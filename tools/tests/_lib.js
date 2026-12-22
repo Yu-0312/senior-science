@@ -196,7 +196,32 @@ function useTheme(PL, name, vars) {
   return PL.col("sim-bg-1", "#0a0f16");
 }
 
+/*
+ * 在 Node 裡載入立體場景：three.js 是真的，只把繪圖器換成空殼。
+ * 立體場景的測試、考題講解的測試、出題用的摘要（tools/exam-brief.js）都要用。
+ */
+function loadScenes() {
+  const fs = require("fs"), path = require("path"), vm = require("vm"), root = path.resolve(__dirname, "../..");
+  const load = f => vm.runInThisContext(fs.readFileSync(path.join(root, f), "utf8"), { filename: f });
+  load("js/vendor/three-lab.min.js");
+  const T = Object.assign({}, globalThis.THREE);
+  T.WebGLRenderer = class {
+    constructor(o) { this.domElement = o.canvas; this.shadowMap = {}; this.renderLists = { dispose() {} }; this.count = 0; }
+    setClearColor() {} setPixelRatio() {} setSize() {} compile() {}
+    render(scene, camera) { this.count += 1; scene.updateMatrixWorld(true); camera.updateMatrixWorld(true); }
+    dispose() {}
+  };
+  T.PMREMGenerator = class { fromScene() { return { texture: new T.CanvasTexture(document.createElement("canvas")) }; } dispose() {} };
+  globalThis.THREE = window.THREE = T;
+  const make = document.createElement.bind(document);
+  document.createElement = t => { const e = make(t); e.isConnected = true; return e; };
+  if (typeof performance !== "undefined") window.performance = performance;
+  ["stage", "parts", "scenes-mech", "scenes-wave", "scenes-em"].forEach(f => load("js/lab3d/" + f + ".js"));
+  return { T, defs: window.PhysicsLab.lab3d.scenes };
+}
+
 module.exports = {
+  loadScenes,
   reporter, allIds, makeRecorder, hashFrame, geomDiff,
   colorMetrics, contrastRatio, cssVars, useTheme
 };
