@@ -251,7 +251,7 @@ function strip(kind, src, name) {
 }
 
 /* ------------------------------- 檔案清單 ------------------------------- */
-/* 送給瀏覽器的程式與樣式。tools/、測試、圖示與 HTML 不動。 */
+/* 送給瀏覽器的程式與樣式。tools/、測試、圖示與 HTML 不動；js/vendor/ 是別人已經壓縮好的程式，檔頭的授權說明也要留著。 */
 function targets(root) {
   const out = [];
   const walk = (rel) => {
@@ -259,7 +259,7 @@ function targets(root) {
     if (!fs.existsSync(abs)) return;
     fs.readdirSync(abs, { withFileTypes: true }).forEach(e => {
       const r = rel + "/" + e.name;
-      if (e.isDirectory()) walk(r);
+      if (e.isDirectory()) { if (e.name !== "vendor") walk(r); }
       else if (/\.(js|css)$/.test(e.name)) out.push(r);
     });
   };

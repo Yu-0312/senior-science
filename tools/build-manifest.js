@@ -90,6 +90,44 @@ function idsIn(file) {
   return [...new Set(collected)];
 }
 
+/*
+ * 哪些實驗有立體器材（2026-12）
+ * js/lab3d/scenes-*.js 用 scene("實驗 id", {...}) 登記。目錄、側欄、搜尋要在還沒載入立體引擎之前
+ * 就知道哪些實驗有「立體」標籤，所以一樣真的跑一次、產生一張表；新增場景只要寫在 scenes 檔裡，不必另外登記。
+ */
+const SCENE_DIR = path.join(ROOT, "js/lab3d");
+function scenesIn(file) {
+  const found = {};
+  const blank = new Proxy(function () { return blank; }, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : blank), apply: () => blank, construct: () => blank });
+  const sandbox = { Math, JSON, Object, Array, String, Number, Set, Map, Float32Array, Proxy, console: { log() {}, warn() {}, error() {} } };
+  sandbox.window = sandbox.self = sandbox;
+  sandbox.THREE = blank; sandbox.document = blank;
+  sandbox.PhysicsLab = { fmt: String, el: blank, lab3d: { scene: (id, def) => { found[id] = def; }, scenes: {}, parts: blank } };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(SCENE_DIR, file), "utf8"), sandbox, { filename: file });
+  return found;
+}
+function readScenes() {
+  const out = {};
+  if (!fs.existsSync(SCENE_DIR)) return out;
+  fs.readdirSync(SCENE_DIR).filter(f => /^scenes-.+\.js$/.test(f)).sort().forEach(file => {
+    const part = file.replace(/^scenes-|\.js$/g, ""), found = scenesIn(file);
+    Object.keys(found).forEach(id => {
+      if (out[id]) { console.error("同一個實驗在兩個場景檔裡：" + id); process.exit(1); }
+      out[id] = part;
+    });
+  });
+  return out;
+}
+
+/* 有考題講解的實驗（js/exam-cards.js）。首頁、按鈕只需要知道「哪些實驗有題目、考點是什麼」，題目本身等按下去才下載 */
+function readExams() {
+  const file = path.join(ROOT, "js/exam-cards.js"), sandbox = { window: {} };
+  if (!fs.existsSync(file)) return {};
+  vm.createContext(sandbox); vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: "exam-cards.js" });
+  return Object.fromEntries(Object.entries(sandbox.window.PhysicsLabExamCards || {}).map(([id, card]) => [id, card.point]));
+}
+
 function main() {
   const files = fs.readdirSync(EXP_DIR).filter(f => f.endsWith(".js")).sort();
   const map = {};
@@ -111,6 +149,15 @@ function main() {
     process.exit(1);
   }
 
+  const scenes = readScenes(), lost = Object.keys(scenes).filter(id => !map[id]);
+  if (lost.length) {
+    console.error("立體場景對不到實驗：" + lost.join("、"));
+    process.exit(1);
+  }
+
+  const exams = readExams(), stray = Object.keys(exams).filter(id => !map[id]);
+  if (stray.length) { console.error("考題對不到實驗：" + stray.join("、")); process.exit(1); }
+
   const body = `/*
  * experiment-manifest.js — 自動產生，請勿手動編輯
  *
@@ -121,6 +168,12 @@ function main() {
  * 重新產生：node tools/build-manifest.js
  */
 window.PhysicsLabExperimentFiles = ${JSON.stringify(map, null, 2)};
+
+/* 有立體器材的實驗：id → js/lab3d/scenes-<名稱>.js */
+window.PhysicsLabScenes = ${JSON.stringify(scenes, null, 2)};
+
+/* 有「考題站起來」的實驗（題目在 js/exam-cards.js，按下去才下載） */
+window.PhysicsLabExams = ${JSON.stringify(exams)};
 `;
   fs.writeFileSync(OUT, body, "utf8");
 
@@ -131,9 +184,12 @@ window.PhysicsLabExperimentFiles = ${JSON.stringify(map, null, 2)};
 
   console.log("已產生 js/experiment-manifest.js");
   console.log("  實驗檔 " + files.length + " 個，登記 " + totalIds + " 個實驗");
+  console.log("  有立體器材的實驗 " + Object.keys(scenes).length + " 個");
+  console.log("  有考題講解的實驗 " + Object.keys(exams).length + " 個");
   console.log("  原本首次載入需要 " + (bytes / 1024).toFixed(0) + " KB 的實驗程式碼");
   console.log("  改為延遲載入後，開啟一個實驗最多只需 " + (largest.size / 1024).toFixed(0) +
     " KB（" + largest.f + "）");
 }
 
-main();
+if (require.main === module) main();
+module.exports = { readScenes, scenesIn, readExams, SCENE_DIR };

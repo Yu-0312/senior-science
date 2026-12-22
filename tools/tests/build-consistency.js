@@ -59,7 +59,7 @@ function walk(d, out) {
   });
   return out;
 }
-const real = [].concat(walk("js"), walk("css"));
+const real = [].concat(walk("js"), walk("css")).filter(p => /\.(js|css)$/.test(p));     // 授權文字、說明檔不必離線
 const uncached = real.filter(p => listed.indexOf(p) < 0);
 ok(uncached.length === 0, "所有 js/css 都在快取清單裡", uncached.join(", "));
 

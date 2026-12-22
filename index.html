@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261116-2110";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261223-0122";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261116-2110" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261116-2110" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261223-0122" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261223-0122" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,7 +76,7 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261116-2110" />
+  <link rel="stylesheet" href="css/style.css?v=20261223-0122" />
 
   <!-- MathJax（LaTeX 公式排版） -->
   <script>
@@ -318,6 +318,16 @@
           <section class="catalog" id="catalog" aria-labelledby="catalog-title">
             <div class="section-label" id="catalog-title" data-sec="01">課程目錄</div>
             <p class="section-intro">從運動學到近代物理共 12 個模組。先選模組，再挑想做的實驗；做過的會打勾。</p>
+            <div class="catalog-3d" id="catalog-3d" hidden>
+              <h3 class="catalog-3d-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>立體器材</h3>
+              <p class="catalog-3d-text">這幾個實驗的器材可以用手轉，也可以直接切到正面、側面和俯視。</p>
+              <ul class="catalog-3d-list" id="catalog-3d-list"></ul>
+            </div>
+            <div class="catalog-3d" id="catalog-exam" hidden>
+              <h3 class="catalog-3d-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20l3-7h12l3 7z"/><path d="M9 13V5h6v8M12 5V2"/></svg>考題站起來</h3>
+              <p class="catalog-3d-text">先在考卷上選答案，再讓題目裡的圖立起來，一個選項一個選項試給你看。</p>
+              <ul class="catalog-3d-list"></ul>
+            </div>
             <div class="catalog-explorer">
               <div class="catalog-modules" id="catalog-modules" role="tablist" aria-label="學習模組"></div>
               <div class="catalog-panel" id="catalog-panel" role="tabpanel" tabindex="0"></div>
@@ -573,7 +583,10 @@
     <button class="stage-nav" id="stage-prev" type="button" aria-label="上一個實驗" title="上一個實驗（←）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
     <button class="stage-nav" id="stage-next" type="button" aria-label="下一個實驗" title="下一個實驗（→）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <span class="stage-spacer"></span>
-    <span class="stage-keys" aria-hidden="true"><kbd>空白</kbd> 播放 · <kbd>R</kbd> 重設 · <kbd>←</kbd><kbd>→</kbd> 換實驗 · <kbd>/</kbd> 選單 · <kbd>G</kbd> 圖表</span>
+    <span class="stage-keys" aria-hidden="true"><kbd>空白</kbd> 播放 · <kbd>R</kbd> 重設 · <kbd>←</kbd><kbd>→</kbd> 換實驗 · <kbd>/</kbd> 選單 · <kbd>G</kbd> 圖表 · <kbd>N</kbd> 講下一步</span>
+    <button class="stage-btn stage-tour" id="stage-tour" type="button" title="照著步驟講一遍：按一下示範，再按一下往下講（N）" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h6v6H5zM13 13h6v6h-6zM11 8h5v5"/></svg><span>帶著講一遍</span></button>
+    <button class="stage-btn" id="stage-exam" type="button" title="考題站起來：先看考卷，再讓圖立起來講解" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20l3-7h12l3 7z"/><path d="M9 13V5h6v8"/></svg><span>考題</span></button>
+    <button class="stage-btn" id="stage-share" type="button" title="把現在這組參數變成 QR code，學生用手機掃（Q）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span>給學生掃</span></button>
     <button class="stage-btn stage-theme" id="stage-theme" type="button" title="切換深色／淺色（投影機偏暗時用淺色）"></button>
     <button class="stage-btn" id="stage-chart" type="button" title="把結果圖放大到主畫面（G）" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>放大圖表</span></button>
     <button class="stage-btn" id="stage-full" type="button" title="全螢幕（F）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>全螢幕</span></button>
@@ -592,15 +605,15 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261116-2110"></script>
-  <script src="js/safe.js?v=20261116-2110"></script>
-  <script src="js/curriculum.js?v=20261116-2110"></script>
-  <script src="js/advanced-curriculum.js?v=20261116-2110"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261116-2110"></script>
-  <script src="js/extension-registry.js?v=20261116-2110"></script>
-  <script src="js/open-curriculum.js?v=20261116-2110"></script>
-  <script src="js/school-curriculum.js?v=20261116-2110"></script>
-  <script src="js/exam-curriculum.js?v=20261116-2110"></script>
+  <script src="js/site-config.js?v=20261223-0122"></script>
+  <script src="js/safe.js?v=20261223-0122"></script>
+  <script src="js/curriculum.js?v=20261223-0122"></script>
+  <script src="js/advanced-curriculum.js?v=20261223-0122"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261223-0122"></script>
+  <script src="js/extension-registry.js?v=20261223-0122"></script>
+  <script src="js/open-curriculum.js?v=20261223-0122"></script>
+  <script src="js/school-curriculum.js?v=20261223-0122"></script>
+  <script src="js/exam-curriculum.js?v=20261223-0122"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -608,9 +621,9 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261116-2110"></script>
+  <script src="js/experiment-manifest.js?v=20261223-0122"></script>
 
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261116-2110"></script>
+  <script src="js/app.js?v=20261223-0122"></script>
 </body>
 </html>

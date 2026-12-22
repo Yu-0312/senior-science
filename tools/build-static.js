@@ -60,8 +60,25 @@ function loadCurriculum() {
   return {
     curriculum: sandbox.window.PhysicsLabCurriculum,
     site: sandbox.window.PhysicsLabSite || {},
-    qbank: sandbox.window.PhysicsLabQuestionBank || {}
+    qbank: sandbox.window.PhysicsLabQuestionBank || {},
+    scenes: loadScenes()
   };
+}
+
+/*
+ * 立體器材的文案（想一想的問題、解答、每個鏡位要看什麼）直接從場景檔拿。
+ * 場景檔開頭只登記資料，真正搭器材的 build() 不會被呼叫，所以用空殼就跑得起來。
+ */
+function loadScenes() {
+  const dir = path.join(ROOT, "js/lab3d"), found = {};
+  if (!fs.existsSync(dir)) return found;
+  const blank = new Proxy(function () { return blank; }, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : blank), apply: () => blank, construct: () => blank });
+  const sandbox = { THREE: blank, document: blank, console, PhysicsLab: { fmt: String, el: blank, lab3d: { scene: (id, def) => { found[id] = def; }, scenes: {}, parts: blank } } };
+  sandbox.window = sandbox.self = sandbox;
+  vm.createContext(sandbox);
+  fs.readdirSync(dir).filter(f => /^scenes-.+\.js$/.test(f)).sort()
+    .forEach(f => vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), sandbox, { filename: f }));
+  return found;
 }
 
 /* ---------------------------------------------------------------------------
@@ -308,7 +325,7 @@ ${o.body}
 /* ---------------------------------------------------------------------------
    單一實驗頁
    --------------------------------------------------------------------------- */
-function experimentPage(exp, mod, moduleIndex, site, prev, next) {
+function experimentPage(exp, mod, moduleIndex, site, prev, next, scene) {
   const formula = plainFormula(exp.formula);
   const description = (exp.concept || "").slice(0, 150);
   const canonical = site.siteUrl + "p/" + exp.id + ".html";
@@ -317,12 +334,27 @@ function experimentPage(exp, mod, moduleIndex, site, prev, next) {
   const points = (exp.points || [])
     .map(p => `      <li>${escapeHtml(p)}</li>`).join("\n");
 
+  // 有立體器材的實驗：把「想一想」和換個角度要看的重點寫出來，還沒打開模擬也讀得到
+  const solid = !scene ? "" : `
+  <section class="license-section">
+    <h2>立體器材</h2>
+    <p>這個實驗的器材可以用手轉，也可以直接切換角度：</p>
+    <ul>
+${scene.views.filter(v => v.say).map(v => `      <li><strong>${escapeHtml(v.label)}</strong>　${escapeHtml(v.say)}</li>`).join("\n")}
+    </ul>
+    <details class="static-think">
+      <summary>想一想：${escapeHtml(scene.question)}</summary>
+      <p>${escapeHtml(scene.answer)}</p>
+    </details>
+  </section>
+`;
+
   const body = `  <p class="license-kicker">模組${escapeHtml(mod.no)} · ${escapeHtml(mod.title)}</p>
   <h1>${escapeHtml(exp.title)}</h1>
   <p class="license-lead">${escapeHtml(exp.concept)}</p>
   <div class="license-meta">
     <span>${escapeHtml(mod.track || "108 課綱")}</span>
-    <span>互動模擬</span>
+    <span>互動模擬</span>${scene ? "\n    <span>立體器材</span>" : ""}
     <span>繁體中文</span>
   </div>
 
@@ -337,7 +369,7 @@ function experimentPage(exp, mod, moduleIndex, site, prev, next) {
 ${points}
     </ul>
   </section>
-
+${solid}
   <section class="license-section">
     <h2>動手操作</h2>
     <p>這個實驗有可以直接操作的模擬：調參數、用碼錶和量角器量測、記錄資料，並自動作圖求出物理量。</p>
@@ -494,10 +526,10 @@ ${rows}
 /* ---------------------------------------------------------------------------
    總索引頁
    --------------------------------------------------------------------------- */
-function indexPage(modules, site, total) {
+function indexPage(modules, site, total, scenes) {
   const sections = modules.map(mod => {
     const items = mod.experiments.map(exp =>
-      `      <li><a href="p/${escapeHtml(exp.id)}.html">${escapeHtml(exp.title)}</a><span>${escapeHtml((exp.concept || "").slice(0, 60))}…</span></li>`
+      `      <li><a href="p/${escapeHtml(exp.id)}.html">${escapeHtml(exp.title)}${scenes[exp.id] ? ' <em class="tag-3d">立體</em>' : ""}</a><span>${escapeHtml((exp.concept || "").slice(0, 60))}…</span></li>`
     ).join("\n");
     return `  <section class="license-section">
     <h2>模組${escapeHtml(mod.no)}　${escapeHtml(mod.title)}<small>（${mod.experiments.length} 個實驗）</small></h2>
@@ -553,7 +585,7 @@ function resolveSiteUrl(site) {
    主流程
    --------------------------------------------------------------------------- */
 function main() {
-  const { curriculum, site, qbank } = loadCurriculum();
+  const { curriculum, site, qbank, scenes } = loadCurriculum();
   if (!curriculum || !Array.isArray(curriculum.modules)) {
     console.error("找不到課程資料，請確認 js/curriculum.js 是否正常。");
     process.exit(1);
@@ -581,7 +613,7 @@ function main() {
     const pageName = item.exp.id + ".html";
     const sheetName = "worksheet-" + item.exp.id + ".html";
     fs.writeFileSync(path.join(OUT_DIR, pageName),
-      experimentPage(item.exp, item.mod, i, conf, prev, next), "utf8");
+      experimentPage(item.exp, item.mod, i, conf, prev, next, scenes[item.exp.id]), "utf8");
     fs.writeFileSync(path.join(OUT_DIR, sheetName),
       worksheetPage(item.exp, item.mod, conf, qbank), "utf8");
     written.add(pageName); written.add(sheetName);
@@ -590,7 +622,7 @@ function main() {
   const stale = [...before].filter(f => !written.has(f));
 
   fs.writeFileSync(path.join(ROOT, "experiments.html"),
-    indexPage(curriculum.modules, conf, flat.length), "utf8");
+    indexPage(curriculum.modules, conf, flat.length, scenes), "utf8");
 
   /* sitemap */
   const urls = [

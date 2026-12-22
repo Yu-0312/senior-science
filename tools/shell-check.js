@@ -21,6 +21,8 @@
  *   · 實驗頁的 Ctrl／⌘+R 被攔下來當成「重設實驗」，沒辦法重新整理
  *   · 自訂實驗室放著不動也每秒重畫 60 次
  *
+ * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」。
+ *
  * 每一項都留在這裡。和 stage-fit-check.js 一樣不在 run-all 之列（CI 沒有瀏覽器），發佈前手動跑。
  */
 "use strict";
@@ -351,6 +353,76 @@ const section = t => console.log("\n=== " + t + " ===");
       "教師演示版：Ctrl+F 頁內搜尋、⌘+G、Alt+1 都不攔");
     ok(await press(p, { key: "/" }) , "教師演示版：單獨按 / 仍然開實驗選單");
     await p.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("分享、導覽與立體器材");
+  {
+    // 分享連結：打開就是當時的參數；同一頁面不會因為 # 後面多了參數而找不到實驗
+    const p = await open("/index.html#pendulum?s=0~1.2_1~3&v=2d", { wait: 2200 });
+    const st = await p.evaluate(() => Array.from(document.querySelectorAll("#sim-root input[type=range]")).slice(0, 2).map(i => Number(i.value)));
+    ok(Math.abs(st[0] - 1.2) < 0.06 && Math.abs(st[1] - 3) < 0.11, "分享連結打開就是當時的參數", st.join("、"));
+    await p.evaluate(() => document.querySelector("#sim-root")._labShareBtn.click()); await p.waitForTimeout(300);
+    const box = await p.evaluate(() => { const b = document.querySelector(".share-box"), i = b && b.querySelector(".share-link"); return { link: i ? i.value.split("#")[1] : "", qr: b ? b.querySelectorAll("svg path").length : 0 }; });
+    ok(/^pendulum\?s=.*&v=2d$/.test(box.link) && box.qr === 2, "分享面板有連結和 QR code，而且記得是平面圖", box.link);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !document.querySelector(".share-box") && location.hash.startsWith("#pendulum")), "Esc 關掉面板，還在同一個實驗");
+
+    // 教師版：一直按 N 從頭講到尾；導覽開著時 Esc 先收導覽、不會直接離開演示
+    await p.click("#exp-present"); await p.waitForTimeout(1200);
+    await p.evaluate(() => document.body.focus());
+    await p.keyboard.press("n"); await p.waitForTimeout(500);
+    const t0 = await p.evaluate(() => (document.querySelector(".sim-tour-count") || {}).textContent || "");
+    await p.keyboard.press("n"); await p.waitForTimeout(500);
+    const t1 = await p.evaluate(() => (document.querySelector(".sim-tour-count") || {}).textContent || "");
+    ok(/^1 \//.test(t0) && /^2 \//.test(t1), "教師版按 N 開始導覽，再按往下一步", t0 + " → " + t1);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => !document.querySelector(".sim-tour") && document.body.classList.contains("stage-only")), "導覽開著時按 Esc 只收掉導覽，不會離開演示");
+    ok(!p.errors.length, "過程中沒有 JS 錯誤", p.errors.join("；"));
+    await p.context().close();
+
+    // 考題站起來：分享連結（x=1）打開就是考卷；教師版按 N 讓圖站起來，Esc 收起考卷但不離開演示
+    const x = await open("/index.html#pendulum?x=1", { wait: 2600 });
+    await x.waitForFunction(() => { const b = document.querySelector(".exam-btn.is-main"); return b && !b.disabled; }, null, { timeout: 20000 }).catch(() => {});
+    ok(await x.evaluate(() => document.querySelectorAll(".exam-opt").length === 4 && !document.querySelector(".sim-tour")), "考題連結打開是還沒解的考卷");
+    await x.click(".exam-opt"); await x.click(".exam-btn.is-main"); await x.waitForTimeout(700);
+    ok(await x.evaluate(() => !!document.querySelector(".sim-tour") && !document.querySelector(".exam-board").hidden), "按下去圖站起來，出現黑板和下一步");
+    await x.click('.exam-opt >> nth=1'); await x.waitForTimeout(400);
+    ok(await x.evaluate(() => document.querySelectorAll(".exam-opt")[1].classList.contains("is-now")), "點選項直接跳到那一項");
+    await x.keyboard.press("Escape"); await x.waitForTimeout(200);
+    await x.evaluate(() => window.PhysicsLab.tour.close()); await x.click("#exp-present"); await x.waitForTimeout(1300);
+    ok(await x.evaluate(() => !document.querySelector(".exam") && !/x=1/.test(location.hash)), "收起考卷之後切到教師版，考卷不會自己又攤開");
+    await x.click("#stage-exam"); await x.waitForFunction(() => { const b = document.querySelector(".stage-side .exam") && document.querySelector(".exam-btn.is-main"); return b && !b.disabled; }, null, { timeout: 20000 }).catch(() => {});
+    await x.evaluate(() => document.body.focus()); await x.keyboard.press("n"); await x.waitForTimeout(700);
+    ok(await x.evaluate(() => /^1 \//.test((document.querySelector(".sim-tour-count") || {}).textContent || "")), "教師版按 N 讓圖站起來");
+    ok(await x.evaluate(() => window.PhysicsLab.share.url().endsWith("#pendulum?x=1")), "看考題時分享的是考卷，不是解到一半的畫面");
+    await x.keyboard.press("Escape"); await x.waitForTimeout(400);
+    ok(await x.evaluate(() => !document.querySelector(".exam") && !document.querySelector(".sim-tour") && document.body.classList.contains("stage-only")), "按 Esc 收起考卷，還在演示");
+    // 演示列的按鈕會隨實驗增減：不管多窄，實驗名稱看得到、每顆按鈕都在畫面裡；沒有題目的實驗不出現「考題」
+    const bars = [];
+    for (const [w, hgt] of [[360, 740], [390, 844], [721, 900], [844, 390], [1024, 768], [1280, 720]]) {
+      await x.setViewportSize({ width: w, height: hgt }); await x.waitForTimeout(160);
+      bars.push(...await x.evaluate(w => {
+        const bar = document.getElementById("stage-bar"), low = bar.getBoundingClientRect().bottom, t = document.getElementById("stage-picker-title");
+        const out = [...bar.querySelectorAll("button")].filter(b => b.getClientRects().length).filter(b => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < 0 || r.bottom > low + 0.5; }).map(b => w + "：" + b.id);
+        return t.clientWidth < Math.min(110, t.scrollWidth) ? out.concat(w + "：實驗名稱只剩 " + t.clientWidth) : out;
+      }, w));
+    }
+    ok(!bars.length, "演示列在手機到筆電的寬度都放得下", bars.join("；"));
+    await x.evaluate(() => { location.hash = "#newton2"; }); await x.waitForTimeout(1200);
+    ok(await x.evaluate(() => !document.getElementById("stage-exam").getClientRects().length), "沒有題目的實驗不出現「考題」按鈕");
+    ok(!x.errors.length, "考題講解過程沒有 JS 錯誤", x.errors.join("；"));
+    await x.context().close();
+
+    // 立體標籤：目錄、搜尋都列得出來
+    const h = await open("/index.html", { wait: 900 });
+    const n = await h.evaluate(() => ({ chips: document.querySelectorAll("#catalog-3d-list a").length, all: Object.keys(window.PhysicsLabScenes || {}).length }));
+    ok(n.chips === n.all && n.all >= 16, "首頁列出每一個有立體器材的實驗", n.chips + " / " + n.all);
+    const e8 = await h.evaluate(() => [document.querySelectorAll("#catalog-exam a").length, Object.keys(window.PhysicsLabExams || {}).length]);
+    ok(e8[0] === e8[1] && e8[1] >= 8, "首頁列出每一題考題講解", e8.join(" / "));
+    await h.keyboard.press("/"); await h.waitForTimeout(150); await h.keyboard.type("立體"); await h.waitForTimeout(200);
+    ok(await h.evaluate(k => document.querySelectorAll("#palette-list .palette-item").length === k, n.all), "搜尋「立體」一次列出全部");
+    await h.context().close();
   }
 
   /* ------------------------------------------------------------------ */

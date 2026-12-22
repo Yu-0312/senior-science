@@ -235,3 +235,26 @@ window.PhysicsLabExperimentFiles = {
   "beats": "waves.js",
   "resonance-tube": "waves.js"
 };
+
+/* 有立體器材的實驗：id → js/lab3d/scenes-<名稱>.js */
+window.PhysicsLabScenes = {
+  "lorentz": "em",
+  "solenoid-field": "em",
+  "ac-generator": "em",
+  "dc-motor": "em",
+  "ampere-force": "em",
+  "electric-potential": "em",
+  "pendulum": "mech",
+  "conical-pendulum": "mech",
+  "atwood": "mech",
+  "kepler-orbits": "mech",
+  "gas": "mech",
+  "ripple-tank": "wave",
+  "lens": "wave",
+  "double-slit": "wave",
+  "malus-law": "wave",
+  "em-polarization": "wave"
+};
+
+/* 有「考題站起來」的實驗（題目在 js/exam-cards.js，按下去才下載） */
+window.PhysicsLabExams = {"lorentz":"迴轉半徑與週期","ac-generator":"中性面與電動勢的最大值","ampere-force":"載流導線受的磁力","kepler-orbits":"克卜勒三大定律","double-slit":"雙狹縫的條紋間距","lens":"凸透鏡成像","pendulum":"單擺的週期","gas":"溫度與分子運動","solenoid-field":"螺線管內的磁場","dc-motor":"換向器與力矩","electric-potential":"電位與電位能","conical-pendulum":"水平圓周運動","atwood":"連接體與張力","ripple-tank":"水波的干涉","malus-law":"光的偏振","em-polarization":"電磁波是橫波"};

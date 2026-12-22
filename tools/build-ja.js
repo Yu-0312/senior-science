@@ -240,15 +240,23 @@ function listFiles(dir, re, out = []) {
 }
 const rel = p => path.relative(ROOT, p).split(path.sep).join("/");
 const HTML = ["index.html", "lab.html", "licensing.html", "duo/index.html", "duo/embed.html"];
-const JS = listFiles(path.join(ROOT, "js"), /\.js$/).map(rel).concat(["duo/duo.js", "sw.js"]);
+// 第三方程式庫（three.js 精簡包）沒有要翻的字，日文版直接用中文版那一份，不另外複製 600 KB
+// 考題講解照台灣的考卷與課綱出題，日文版不放
+const TW_ONLY = ["js/exam-cards.js", "js/sim-exam.js"];
+const JS = listFiles(path.join(ROOT, "js"), /\.js$/).map(rel).filter(f => !f.startsWith("js/vendor/") && !TW_ONLY.includes(f)).concat(["duo/duo.js", "sw.js"]);
 const COPY = listFiles(path.join(ROOT, "css"), /\.css$/).map(rel).concat(["duo/duo.css"])
   .concat(listFiles(path.join(ROOT, "icons"), /\.(png|svg|ico|webp)$/).map(rel));
 
 const outputs = [];
 HTML.forEach(f => outputs.push([f, localizeHtml(translateHtml(fs.readFileSync(path.join(ROOT, f), "utf8"), f))]));
 JS.forEach(f => {
-  let s = translateJs(fs.readFileSync(path.join(ROOT, f), "utf8"), f);
+  let src = fs.readFileSync(path.join(ROOT, f), "utf8");
+  // 考題只有中文版：題目表清空，考點也就不必翻譯
+  if (f === "js/experiment-manifest.js") src = src.replace(/window\.PhysicsLabExams = \{[^}]*\}/, "window.PhysicsLabExams = {}");
+  let s = translateJs(src, f);
   if (f === "sw.js") s = s.replace(/"physics-lab-" \+ BUILD/, '"physics-lab-ja-" + BUILD').replace('const PAGE_LANG = "zh-Hant"', 'const PAGE_LANG = "ja"');
+  if (f === "sw.js") s = s.replace('"js/vendor/', '"../js/vendor/');
+  if (f === "sw.js") TW_ONLY.forEach(x => { s = s.replace('  "' + x + '",\n', ""); });
   if (f === "js/site-config.js") s = s.split(BASE).join(BASE + "ja/");
   outputs.push([f, localizeCommon(s)]);
 });
