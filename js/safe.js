@@ -24,7 +24,8 @@
   function hashId(hash) {
     const raw = String(hash == null ? "" : hash).replace(/^#/, "");
     if (!raw) return "";
-    try { return decodeURIComponent(raw); } catch (e) { return ""; }
+    // 「?」後面是分享連結帶的參數（sim-share.js），不屬於 id
+    try { return decodeURIComponent(raw.split("?")[0]); } catch (e) { return ""; }
   }
 
   const isPlain = v => !!v && typeof v === "object" && !Array.isArray(v);

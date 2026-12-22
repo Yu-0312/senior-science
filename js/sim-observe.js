@@ -755,6 +755,8 @@
     if (body && (body.classList.contains("demo-mode") || body.classList.contains("stage-only"))) return;
     const id = context.id, root = context.root;
     if (!root || !root.isConnected) return;     // 沒掛在頁面上（測試替身）：不出題，也不留輪詢計時器
+    // 「帶我做一遍」「考題站起來」進行中，滑桿是導覽在拉：不跳出觀察題打斷
+    const guided = () => root.classList.contains("is-touring") || root.classList.contains("is-exam");
     const loops = context.loops || [];
     const handWritten = !!(OBSERVE_POINTS[id] && OBSERVE_POINTS[id].length);
     const sliders = context.sliders || [];
@@ -807,7 +809,7 @@
       if (previousTick) previousTick(dt, t);
       const nowR = performance.now();
       if (nowR - lastRing >= 150) { lastRing = nowR; ring.push(snap()); if (ring.length > 16) ring.shift(); }
-      if (!playArmed || cardOpen()) return;
+      if (!playArmed || cardOpen() || guided()) return;
       // 進場就自動播放的穩態動畫：學生還沒碰實驗台之前不計時，免得一打開頁面就跳出問題
       if (!userAt() && root.classList.contains("is-ambient")) return;
       const now = performance.now();
@@ -818,7 +820,7 @@
       if (playMs >= 4000 && !GLOBAL_INPUT.down) firePlay(true);
     };
     function firePlay(running) {
-      if (!playArmed || cardOpen()) return;
+      if (!playArmed || cardOpen() || guided()) return;
       const q = samples.length >= 6 ? playQuestion(context, samples) : null;
       if (window.PhysicsLabDebugObserve) console.log("observe-play", id, running, Math.round(playMs), samples.length, !!q);
       if (!q) {
@@ -854,7 +856,7 @@
     let changing = null, lastInput = 0;
     const sliderVals = () => sliders.map(s => s.read());
     root.addEventListener("input", e => {
-      if (!paramArmed || cardOpen()) return;
+      if (!paramArmed || cardOpen() || guided()) return;
       const k = sliders.findIndex(s => s.el === e.target);
       if (k < 0) return;
       lastInput = Date.now();
@@ -879,7 +881,7 @@
         if (now - lastInput > 700 && !cardOpen()) stable = { at: now, readouts: snap(), values: sliderVals() };
         return;
       }
-      if (now - lastInput < 900 || GLOBAL_INPUT.down || cardOpen()) return;
+      if (now - lastInput < 900 || GLOBAL_INPUT.down || cardOpen() || guided()) return;
       const c = changing; changing = null;
       const s = sliders[c.k];
       const x1 = s.read();

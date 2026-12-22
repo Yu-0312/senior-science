@@ -33,6 +33,7 @@ function fakeStorage(seed) {
 R.section("網址的 # 片段");
 R.ok(S.hashId("#pendulum") === "pendulum", "一般 id");
 R.ok(S.hashId("#%E5%96%AE%E6%93%BA") === "單擺", "百分比編碼照常解開");
+R.ok(S.hashId("#pendulum?s=0~2.5_1~3&v=3d:side") === "pendulum", "分享連結的參數不會被當成 id 的一部分");
 R.ok(S.hashId("#%E0%A4%A") === "", "格式壞掉的編碼回空字串，不丟例外");
 R.ok(S.hashId("#%") === "" && S.hashId("") === "" && S.hashId(null) === "", "空的、只有 % 的都安全");
 
