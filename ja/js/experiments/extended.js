@@ -14,7 +14,7 @@
     "center-of-mass": topic("momentum", ["左の質量", 1, 10, 3, "kg"], ["右の質量", 1, 10, 7, "kg"], "重心の位置", (a, b) => 10 * b / (a + b), "m"),
     "force-time-profile": topic("impulse", ["力積 J", 5, 80, 30, "N·s"], ["力がはたらく時間 Δt", 0.1, 4, 1, "s"], "平均の力", (a, b) => a / b, "N"),
     "rocket-equation": topic("rocket", ["噴き出す速さ vₑ", 500, 5000, 2400, "m/s"], ["質量比 m₀/m_f", 1.1, 8, 3, ""], "速度の変化 Δv", (a, b) => a * Math.log(b), "m/s"),
-    "work-angle": topic("work", ["外力 F", 5, 100, 48, "N"], ["角度 θ", 0, 180, 35, "°"], "単位変位あたりの仕事", (a, b) => a * Math.cos(b * Math.PI / 180), "J/m"),
+    "work-angle": topic("work", ["外力 F", 5, 100, 48, "N"], ["角度 θ", 0, 180, 35, "°"], "単位変位あたりの仕事", (a, b) => a * PL.cosd(b), "J/m"),
     "power-lab": topic("power", ["仕事 W", 100, 3000, 1200, "J"], ["かかった時間 t", 1, 30, 8, "s"], "平均の仕事率", (a, b) => a / b, "W"),
     "friction-thermal": topic("energy", ["摩擦係数 μ", 0.05, 1, 0.32, ""], ["すべった距離 d", 1, 20, 8, "m"], "変わった熱量 Q", (a, b) => a * 9.8 * b, "J"),
     "banked-curve": topic("orbit", ["カーブの半径 r", 20, 200, 85, "m"], ["傾きの角 θ", 2, 45, 18, "°"], "設計速度", (a, b) => Math.sqrt(a * 9.8 * Math.tan(b * Math.PI / 180)), "m/s"),
@@ -33,17 +33,13 @@
     "kirchhoff": topic("circuit", ["電源電圧 V", 1, 24, 12, "V"], ["枝の抵抗 R", 1, 100, 24, "Ω"], "枝の電流", (a, b) => a / b, "A"),
     "meter-loading": topic("circuit", ["測る抵抗 R", 10, 10000, 1200, "Ω"], ["電圧計の内部抵抗", 1000, 100000, 10000, "Ω"], "並列で測ったときの誤差", (a, b) => 100 * a / (a + b), "%"),
     "electrostatic-shield": topic("field", ["外からの電場の強さ E", 1, 100, 45, "V/m"], ["遮へいの厚さ", 1, 12, 5, "mm"], "殻の中の電場の強さ", () => 0, "V/m"),
-    "ampere-force": topic("magnetic", ["電流 I", 0.1, 10, 3, "A"], ["角度 θ", 0, 180, 90, "°"], "電流が受ける力（相対値）", (a, b) => a * Math.sin(b * Math.PI / 180)),
+    "ampere-force": topic("magnetic", ["電流 I", 0.1, 10, 3, "A"], ["角度 θ", 0, 180, 90, "°"], "電流が受ける力（相対値）", (a, b) => a * PL.sind(b)),
     "motional-emf": topic("magnetic", ["導体の速さ v", 0.1, 12, 4, "m/s"], ["磁場 B", 0.05, 2, 0.8, "T"], "誘導電圧（相対値）", (a, b) => a * b),
-    "coil-torque": topic("magnetic", ["コイルの電流 I", 0.1, 8, 3, "A"], ["回転角 θ", 0, 180, 70, "°"], "力のモーメント（相対値）", (a, b) => a * Math.sin(b * Math.PI / 180)),
+    "coil-torque": topic("magnetic", ["コイルの電流 I", 0.1, 8, 3, "A"], ["回転角 θ", 0, 180, 70, "°"], "力のモーメント（相対値）", (a, b) => a * PL.sind(b)),
     "blackbody": topic("cosmos", ["表面温度 T", 2000, 14000, 5800, "K"], ["半径の比", 0.2, 8, 1, "R☉"], "ピークの波長", (a) => 2898000 / a, "nm")
   };
 
-  function fillPill(ctx, x, y, label, value, w, tint) {
-    D.rect(ctx, x, y, w, 27, { fill: PL.theme.shade(0.72), stroke: tint, width: 1, r: 6 });
-    D.text(ctx, label, x + 9, y + 11, { color: PL.col("text-faint"), size: 8.5 });
-    D.text(ctx, value, x + 9, y + 22, { color: tint, size: 10.5, weight: "700" });
-  }
+  const fillPill = (ctx, x, y, t, v, w, c) => PL.apparatus.readoutPill(ctx, x, y, t, v, c, w);
 
   /* 場景共用小工具 */
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1275,7 +1271,9 @@
     const meters = [[(Lx + xa) / 2, T, I1, "I₁"], [xa, T + (B - T) * 0.7, I2, "I₂"], [xb, T + (B - T) * 0.7, I2, "I₃"]];
     meters.forEach(q => {
       AP.dial(ctx, q[0], q[1], 24 * s, q[2] / rng, { max: rng, unit: "A" });
-      AP.valueChip(ctx, q[0] + 30 * s, q[1] - 30 * s, q[3] + " = " + PL.fmt(q[2], 2) + " A", "rgba(126,222,190,0.95)");
+      // 支路的標籤放左側，放右側會被畫布切掉
+      const v = q[3] + " = " + PL.fmt(q[2], 2) + " A";
+      AP.valueChip(ctx, q[0] + (q[1] > T ? -30 * s - AP.chipWidth(v) : 30 * s), q[1] - 30 * s, v, "rgba(126,222,190,0.95)");
     });
     [[xa, T], [xa, B]].forEach(p => AP.brassDisc(ctx, p[0], p[1], 5 * s));
     D.text(ctx, "節点 P", xa + 10 * s, T + 20 * s, { color: PL.col("text"), size: 11, weight: "700" });
@@ -1689,6 +1687,7 @@
         once.before();
         drawScene(cv, cfg, a, b, time, result, Object.assign({ dt: dt > 0 ? dt : 0, running: !!(anim && anim.running), clock: anim ? anim.t : 0, st }, once.kit(time)));
         once.after();
+        cv.state = { a, b, v: result, t: time };
         r.set(result, Math.abs(result) < 1 ? 3 : 2); r2.set(b, cfg.b[4] === "" ? 2 : 1);
         chart.setCap(PL.ui.relationChart(chart, {
           a: cfg.a, b: cfg.b, av: a, bv: b,

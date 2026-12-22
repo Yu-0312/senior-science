@@ -147,6 +147,7 @@
     }
     map.base = baseLum;
     map.cells.fill(baseLum);
+    map.w = W; map.h = H; map.labels = []; map.boxes = []; map.cards = [];
   }
 
   // 把 ctx 目前的變換套到邏輯座標上，取得畫布上的實際位置。
@@ -158,22 +159,184 @@
     return { x: (m.a * x + m.c * y + m.e) / dpr, y: (m.b * x + m.d * y + m.f) / dpr };
   }
 
-  // 記錄一塊填色覆蓋的區域亮度（供之後判斷文字要用什麼墨色）。
-  function noteFill(ctx, color, x, y, w, h) {
+  // 亮度 ↔ 同亮度的灰階值（半透明的面疊上去之後是什麼亮度，要在灰階值上混）
+  const grayOf = L => L <= 0.0031308 ? L * 12.92 : 1.055 * Math.pow(L, 1 / 2.4) - 0.055;
+  const lumOf = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+
+  // 記錄一塊填色覆蓋的區域亮度（供之後判斷文字要用什麼墨色）。plain：只記亮度，不當成一個框
+  function noteFill(ctx, color, x, y, w, h, plain, opacity) {
     const map = ctx._labInkMap;
     if (!map || !map.cells) return;
-    const rgb = parseColor(color);
-    if (!rgb || rgb[3] < 0.45) return;                    // 太透明就不算遮蔽
+    const rgb = parseColor(color), alpha = rgb ? rgb[3] * (opacity || 1) * (ctx.globalAlpha == null ? 1 : ctx.globalAlpha) : 0;
+    if (alpha < 0.3) return;                              // 太透明就不算遮蔽
     const a = toDevice(ctx, x, y), b = toDevice(ctx, x + w, y + h);
     if (!a || !b) return;
-    const lum = luminance(rgb);
-    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) / INK_CELL));
-    const x1 = Math.min(map.cols - 1, Math.floor(Math.max(a.x, b.x) / INK_CELL));
-    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) / INK_CELL));
-    const y1 = Math.min(map.rows - 1, Math.floor(Math.max(a.y, b.y) / INK_CELL));
+    const own = luminance(rgb), xa = Math.min(a.x, b.x), xb = Math.max(a.x, b.x), ya = Math.min(a.y, b.y), yb = Math.max(a.y, b.y);
+    const blend = under => alpha > 0.97 ? own : lumOf(grayOf(under) * (1 - alpha) + grayOf(own) * alpha);
+    // 半透明的卡片：先看它蓋住的地方原本多亮，再算疊上去之後的亮度
+    const cell = (px, py) => map.cells[Math.max(0, Math.min(map.rows - 1, Math.floor(py / INK_CELL))) * map.cols + Math.max(0, Math.min(map.cols - 1, Math.floor(px / INK_CELL)))];
+    const lum = blend(cell((xa + xb) / 2, (ya + yb) / 2));
+    // 格子中心被蓋到才算；只沾到邊就改掉整格的話，框外面緊鄰的標籤會選錯顏色
+    const x0 = Math.max(0, Math.ceil(xa / INK_CELL - 0.5)), x1 = Math.min(map.cols - 1, Math.floor(xb / INK_CELL - 0.5));
+    const y0 = Math.max(0, Math.ceil(ya / INK_CELL - 0.5)), y1 = Math.min(map.rows - 1, Math.floor(yb / INK_CELL - 0.5));
     for (let gy = y0; gy <= y1; gy++) {
-      for (let gx = x0; gx <= x1; gx++) map.cells[gy * map.cols + gx] = lum;
+      for (let gx = x0; gx <= x1; gx++) { const i = gy * map.cols + gx; map.cells[i] = blend(map.cells[i]); }
     }
+    if (!plain) noteBox(map, xa, ya, xb, yb, lum);
+  }
+
+  /*
+   * 實驗自己用 ctx 畫的底色也要算進去。
+   * 說明卡、螢幕、黑板常常是 rrPath() 或 fillRect() 直接填的，沒有經過 PL.draw，
+   * 亮度網格不知道那裡變暗了，寫在上面的淺色字就被換成深色。只看純色的填色；漸層由畫的人自己登記。
+   */
+  function watchFills(ctx) {
+    if (typeof CanvasRenderingContext2D === "undefined" || !(ctx instanceof CanvasRenderingContext2D)) return;
+    const begin = ctx.beginPath, fill = ctx.fill, rect = ctx.fillRect;
+    ctx.beginPath = function () { ctx._labRR = null; begin.call(ctx); };
+    ctx.fill = function (path) {
+      fill.apply(ctx, arguments);                          // 參數原封不動：fill()、fill("evenodd")、fill(Path2D) 都有人用
+      const r = path && typeof path === "object" ? null : ctx._labRR;
+      if (r && typeof ctx.fillStyle === "string" && r[2] >= 24 && r[3] >= 10) noteFill(ctx, ctx.fillStyle, r[0], r[1], r[2], r[3]);
+    };
+    ctx.fillRect = function (x, y, w, h) {
+      rect.call(ctx, x, y, w, h);
+      if (w >= 24 && h >= 10 && typeof ctx.fillStyle === "string") noteFill(ctx, ctx.fillStyle, x, y, w, h, true);
+    };
+  }
+
+  /*
+   * 標籤讓位
+   * --------
+   * 兩百多個實驗的標註都是各自算座標畫上去的，參數拉到某些值就會疊在一起，或有一截跑出畫布。
+   * 所以每一格都記下「已經寫了哪些字、畫了哪些底框」，寫下一個標籤之前先看它會不會壓到前面的字：
+   * 會的話往上或往下挪一點，被邊界切掉一小截的往裡面推；要移太遠才挪得開就照原位寫，不硬擠。
+   * 只處理水平的字。寫在小框（砝碼、膠囊標籤、顯示窗）裡的字一律不動。
+   */
+  function noteBox(map, x0, y0, x1, y1, lum) {
+    if (!map.labels) return;
+    // 後來畫上去的底框會蓋掉底下的字，那些字不必再讓
+    if (map.labels.length) map.labels = map.labels.filter(b => { const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; return !(cx > x0 && cx < x1 && cy > y0 && cy < y1); });
+    const n = map.count = (map.count || 0) + 1;              // 第幾個畫的：同一個位置有好幾層時，以最上面那層為準
+    if (y1 - y0 < 64) { map.boxes.push([x0, y0, x1, y1, lum, n]); if (map.boxes.length > 60) map.boxes.shift(); }
+    // 卡片：裡面的字以卡片底色為準，不會被旁邊的長條圖帶偏
+    if (y1 - y0 >= 40 && x1 - x0 >= 80 && (x1 - x0) * (y1 - y0) < map.w * map.h * 0.5) { map.cards.push([x0, y0, x1, y1, lum, n]); if (map.cards.length > 12) map.cards.shift(); }
+  }
+  const widthMemo = new Map();
+  function textWidth(ctx, s) {
+    const k = ctx.font + "|" + s;
+    let w = widthMemo.get(k);
+    if (w === undefined) {
+      const m = ctx.measureText(s); w = m && m.width || 0;
+      if (widthMemo.size > 4000) widthMemo.clear();
+      widthMemo.set(k, w);
+    }
+    return w;
+  }
+  /* 器材層直接寫在砝碼、量尺上的字不經過 D.text：登記位置，後面的標籤才知道要閃開 */
+  function noteLabel(ctx, s, x, y, size, align, base) {
+    const map = ctx._labInkMap;
+    if (!map || !map.labels || !s) return;
+    let t = null;
+    try { t = ctx.getTransform(); } catch (e) { return; }
+    if (!t) return;
+    const dpr = ctx._labDpr || 1, w = textWidth(ctx, String(s));
+    const x0 = x - (align === "center" ? w / 2 : align === "right" ? w : 0), y0 = y - size * (base === "middle" ? 0.5 : 0.82);
+    // 轉過角度的字（斜面上的木塊）取外接矩形
+    const xs = [], ys = [];
+    [[x0, y0], [x0 + w, y0], [x0, y0 + size], [x0 + w, y0 + size]].forEach(q => { xs.push((t.a * q[0] + t.c * q[1] + t.e) / dpr); ys.push((t.b * q[0] + t.d * q[1] + t.f) / dpr); });
+    map.labels.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), String(s)]);
+  }
+  const MIN_TEXT = 10.5;      // 畫布上的字最小就這麼大（公開的工程標註也不該比這更小）
+  const AS_IS = { x: 0, y: 0, grow: 1 };
+  // 螢幕上不到 9 px 的字最多放大 1.25 倍
+  const enlarge = px => px > 3 && px < FINE_PRINT - 0.05 ? Math.min(1.25, FINE_PRINT / px) : 1;
+  // 這個點落在哪一張卡片上（最晚畫的優先）；不在卡片上就是 null
+  function cardAt(map, x, y) {
+    for (let i = map.cards.length - 1; i >= 0; i--) { const c = map.cards[i]; if (x > c[0] && x < c[2] && y > c[1] && y < c[3]) return c; }
+    return null;
+  }
+  // 整行字都在裡面的那個框（最晚畫的優先）：深色儀表上的淺色錶面、卡片裡的反白列都算
+  function boxAround(map, x0, y0, x1, y1) {
+    let best = null;
+    for (const list of [map.boxes, map.cards]) for (let i = list.length - 1; i >= 0; i--) {
+      const b = list[i];
+      if (x0 > b[0] - 2 && x1 < b[2] + 2 && y0 > b[1] - 2 && y1 < b[3] + 2) { if (!best || b[5] > best[5]) best = b; break; }
+    }
+    return best;
+  }
+  /* 這行字底下的亮度：先看字自己那一列的左中右；三點不一致，再加上下兩列取中位數，
+     不會被旁邊一小條長條圖、一顆圓點帶偏 */
+  function lumUnder(map, b) {
+    const at = (x, y) => map.cells[Math.max(0, Math.min(map.rows - 1, Math.floor(y / INK_CELL))) * map.cols + Math.max(0, Math.min(map.cols - 1, Math.floor(x / INK_CELL)))];
+    const xs = [b[0] + 1, (b[0] + b[2]) / 2, b[2] - 1], num = (p, q) => p - q;
+    const row = xs.map(x => at(x, (b[1] + b[3]) / 2)).sort(num);
+    if (row[2] - row[0] < 0.15) return row[1];
+    return row.concat(xs.map(x => at(x, b[1] - 5)), xs.map(x => at(x, b[3] + 5))).sort(num)[4];
+  }
+  function placeLabel(ctx, s, x, y, size, align, base) {
+    const map = ctx._labInkMap;
+    if (!map || !map.labels || !s) return AS_IS;
+    let t = null;
+    try { t = ctx.getTransform(); } catch (e) { return AS_IS; }
+    if (!t) return AS_IS;
+    // 轉過角度的字不挪位置，只看要不要放大
+    if (Math.abs(t.b) > 1e-3 || Math.abs(t.c) > 1e-3 || !(t.a > 0)) return { x: 0, y: 0, grow: enlarge(size * Math.hypot(t.a, t.b) / (ctx._labPx || 1)) };
+    const dpr = ctx._labDpr || 1, k = t.a / dpr, L = map.labels, W = map.w, H = map.h;
+    let w = textWidth(ctx, s) * k, h = size * k;
+    if (!(w > 0)) return AS_IS;
+    const ax = (t.a * x + t.e) / dpr, ay = (t.d * y + t.f) / dpr;
+    const left = q => ax - (align === "center" ? q / 2 : align === "right" || align === "end" ? q : 0);
+    const top = q => ay - q * (base === "middle" ? 0.5 : base === "top" || base === "hanging" ? 0.05 : base === "bottom" ? 0.98 : 0.82);
+    const mx = left(w) + w / 2, my = top(h) + h / 2;
+    let pill = null;
+    for (let i = map.boxes.length - 1; i >= 0 && !pill; i--) {
+      const b = map.boxes[i];
+      // 框要裝得下這行字才算「寫在框裡」；字底下剛好有一顆小圓點不算
+      if (mx > b[0] && mx < b[2] && my > b[1] && my < b[3] && b[3] - b[1] < h * 2.9 && b[2] - b[0] < w * 2.4 + 30 && b[2] - b[0] > w * 0.75) pill = b;
+    }
+    // 太小的字放大到看得清楚；寫在框裡的最多撐滿那個框
+    const z = (ctx._labDpr || 1) / (ctx._labPx || 1);        // 手機上整台縮小時，字要補回來
+    const want = Math.max(map.w < 470 ? 10 : MIN_TEXT, z < 1 ? 9.4 / z : 0);
+    let grow = h < want ? Math.min(1.35, want / h) : 1;
+    if (pill && grow > 1) grow = Math.max(1, Math.min(grow, (pill[2] - pill[0] - 5) / w));
+    // 從卡片裡開始寫、卻會衝出卡片右緣的句子：縮小一點塞回去（最多縮到 0.8 倍）
+    if (!pill && grow === 1 && (align == null || align === "left" || align === "start")) {
+      const c = cardAt(map, ax + 1, my);
+      if (c && ax - c[0] < (c[2] - c[0]) * 0.6 && ax + w > c[2] - 5) grow = Math.max(0.8, Math.min(1, (c[2] - 5 - ax) / w));
+    }
+    w *= grow; h *= grow;
+    const x0 = left(w), y0 = top(h), x1 = x0 + w, y1 = y0 + h;
+    let dx = 0, dy = 0;
+    // 寫在讀數框、卡片裡的字：再擠也留在框裡，不能閃到框外面去
+    const home = pill || boxAround(map, x0, y0, x1, y1);
+    if (!pill) {
+      if (w < W - 8) {
+        if (x0 < 3 && x0 > -w * 0.75) dx = 3 - x0; else if (x1 > W - 3 && x1 < W + w * 0.75) dx = W - 3 - x1;
+      }
+      if (y0 < 2 && y0 > -h * 0.9) dy = 2 - y0; else if (y1 > H - 2 && y1 < H + h * 0.9) dy = H - 2 - y1;
+      const hit = d => {
+        for (let i = 0; i < L.length; i++) {
+          const b = L[i], ox = Math.min(x1 + dx, b[2]) - Math.max(x0 + dx, b[0]), oy = Math.min(y1 + d, b[3]) - Math.max(y0 + d, b[1]);
+          if (ox > 1.5 && oy > 1.5 && ox * oy > 0.07 * Math.min(w * h, (b[2] - b[0]) * (b[3] - b[1]))) return b;
+        }
+        return null;
+      };
+      const first = hit(dy);
+      // 同一句話在同一個位置寫兩次是描邊或加粗，不是重疊
+      if (first && !(first[4] === s && Math.abs(first[0] - x0) < 4 && Math.abs(first[1] - y0) < 4)) {
+        const up = y0 + dy + h / 2 < (first[1] + first[3]) / 2 ? -1 : 1;
+        for (const dir of [up, -up]) {
+          let d = dy, b = first, n = 0;
+          while (b && n++ < 4) { d = dir < 0 ? b[1] - 1 - y1 : b[3] + 1 - y0; b = hit(d); }
+          if (!b && Math.abs(d - dy) <= h * 1.9 && y0 + d >= 1 && y1 + d <= H - 1 && (!home || y0 + d > home[1] - 1 && y1 + d < home[3] + 1)) { dy = d; break; }
+        }
+      }
+    }
+    const at = [x0 + dx, y0 + dy, x1 + dx, y1 + dy, s];
+    L.push(at);
+    const on = pill || boxAround(map, ...at) || cardAt(map, (at[0] + at[2]) / 2, (at[1] + at[3]) / 2);
+    return { x: dx / k, y: dy / (t.d / dpr || 1), grow, pill: !!pill, lum: on && on[4] != null ? on[4] : lumUnder(map, at) };
   }
 
   // 查詢某點底下的背景亮度
@@ -193,13 +356,38 @@
    * 把顏色壓暗到指定亮度，但完全保留色相與飽和度比例。
    * 在「線性光」空間等比例縮放三個通道，紅還是紅、綠還是綠，只是變深。
    */
-  function toLuminance(rgb, target) {
+  function toLuminance(rgb, target, least) {
     const toLinear = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
     const toSrgb = c => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
     const current = luminance(rgb);
     if (current <= 0.001) return rgb;
-    const k = Math.max(0.05, target / current);
+    const k = Math.max(least || 0.05, target / current);
     return [0, 1, 2].map(i => Math.max(0, Math.min(255, toSrgb(Math.min(1, toLinear(rgb[i]) * k))))).concat([rgb[3]]);
+  }
+
+  /*
+   * 儀表刻度、軸上的數字是實驗自己用 ctx.fillText 寫的，畫布縮到五百多像素寬時只剩 6～8 px。
+   * 在螢幕上不到 9 px 就放大一點（最多 1.25 倍，免得擠出它的格子）；畫面夠大時完全不動。
+   */
+  const FINE_PRINT = 9;
+  function keepLegible(ctx) {
+    if (typeof CanvasRenderingContext2D === "undefined" || !(ctx instanceof CanvasRenderingContext2D) || !ctx.getTransform) return;
+    const raw = ctx.fillText, sizes = new Map();
+    ctx.fillText = function (s, x, y, maxW) {
+      const f = ctx.font;
+      let px = sizes.get(f);
+      if (px == null) { const m = /(\d+(?:\.\d+)?)px/.exec(f); px = m ? Number(m[1]) : 0; if (sizes.size < 400) sizes.set(f, px); }
+      if (px > 0 && px < 12 && !ctx._labExact) {
+        const t = ctx.getTransform(), k = enlarge(px * Math.hypot(t.a, t.b) / (ctx._labPx || 1));
+        if (k > 1) {
+          ctx.font = f.replace(/\d+(?:\.\d+)?px/, (px * k).toFixed(2) + "px");
+          if (maxW === undefined) raw.call(ctx, s, x, y); else raw.call(ctx, s, x, y, maxW);
+          ctx.font = f;
+          return;
+        }
+      }
+      if (maxW === undefined) raw.call(ctx, s, x, y); else raw.call(ctx, s, x, y, maxW);
+    };
   }
 
   /*
@@ -218,7 +406,7 @@
    */
   const inkMemo = { key: "", map: new Map() };
 
-  function ink(ctx, color, x, y, kind) {
+  function ink(ctx, color, x, y, kind, over) {
     /*
      * 漸層／圖樣物件直接放行。
      * 下面的快取鍵是 color + "|" …，物件轉字串一律是 "[object CanvasGradient]"，
@@ -226,7 +414,7 @@
      * （木塊的木紋漸層跑到小車車身上）。器材本來就是固定色，不需要墨色調整。
      */
     if (typeof color !== "string") return color;
-    const bg = backdropLum(ctx, x, y);
+    const bg = over == null ? backdropLum(ctx, x, y) : over;
     const key = cacheKey();
     if (inkMemo.key !== key) { inkMemo.key = key; inkMemo.map.clear(); }
     // 背景亮度分到 40 個級距就夠了：再細也看不出差別，但快取命中率差很多
@@ -238,6 +426,44 @@
     return res;
   }
 
+  /*
+   * 字：對比至少 4.5（WCAG AA）。
+   * 線條與圖形只要看得到就好，字要讀得到；而且實驗台、草地、木頭櫃這些中間調的底色，
+   * 白字和彩色字都不夠清楚，原本那幾條規則（只處理很淺或很深的底）管不到。
+   * 先決定往深還是往淺，再保留色相把亮度推到對比夠的地方；半透明的字最後補不透明度。
+   */
+  const TEXT_CONTRAST = 4.5, MID_LUM = 0.2;
+  function mixWhite(rgb, target) {
+    let lo = 0, hi = 1, out = rgb;
+    for (let i = 0; i < 12; i++) {
+      const m = (lo + hi) / 2;
+      out = [0, 1, 2].map(k => Math.round(rgb[k] + (255 - rgb[k]) * m)).concat([rgb[3]]);
+      if (luminance(out) < target) lo = m; else hi = m;
+    }
+    return out;
+  }
+  function inkText(color, rgb, lum, bg, pale, dark) {
+    const a = rgb[3], darken = bg > MID_LUM;
+    let out = rgb;
+    if (pale && darken) out = parseColor(rgba(LIGHT_INK, a < 1 ? Math.min(1, a * 1.25) : 1));
+    else if (dark && !darken) out = parseColor(rgba(DARK_INK, a < 1 ? Math.min(1, a * 1.25) : 1));
+    if (contrast(luminance(out), bg) < TEXT_CONTRAST) {
+      out = darken ? toLuminance(out, Math.max(0.006, (bg + 0.05) / TEXT_CONTRAST - 0.05), 0.004)
+                   : mixWhite(out, Math.min(0.98, (bg + 0.05) * TEXT_CONTRAST - 0.05));
+    }
+    if (out[3] < 1 && out[3] > 0) {
+      const v = 255 * (bg <= 0.0031308 ? bg * 12.92 : 1.055 * Math.pow(Math.min(1, bg), 1 / 2.4) - 0.055);
+      const seen = q => contrast(luminance([0, 1, 2].map(k => out[k] * q + v * (1 - q))), bg);
+      // 本來就刻意畫得很淡的字（浮水印、淡出中的提示）不搶回來，只補一般的次要說明
+      if (out[3] >= 0.4) {
+        let q = out[3];
+        while (q < 1 && seen(q) < 4) q = Math.min(1, q + 0.05);
+        if (q !== out[3]) out = out.slice(0, 3).concat([q]);
+      }
+    }
+    return out === rgb ? color : rgba(out, out[3]);
+  }
+
   function inkCompute(color, bg, kind) {
     const rgb = parseColor(color);
     if (!rgb) return color;
@@ -245,6 +471,7 @@
     const chroma = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
     const pale = isPaleNeutral(rgb);
     const dark = lum <= 0.12 && chroma <= 0.16;
+    if (kind === "text") return inkText(color, rgb, lum, bg, pale, dark);
 
     /*
      * 主題衍生色用作填色面時直接放行（見上方登記簿的說明）。
@@ -352,6 +579,10 @@
     if (a !== 0 && (a >= 1e5 || a < 1e-3)) return n.toExponential(2);
     return n.toFixed(d).replace(/\.?0+$/, m => (m.indexOf(".") >= 0 ? "" : m));
   }
+
+  /* 角度直接用「度」：cos 90° 就是 0。用弧度算會得到 6e-17，讀數就寫成 2.70e-31，投影出來很難解釋 */
+  const tidy = v => (Math.abs(v) < 1e-12 ? 0 : v);
+  const sind = d => tidy(Math.sin(d * Math.PI / 180)), cosd = d => tidy(Math.cos(d * Math.PI / 180));
 
   const el = (tag, cls, parent) => {
     const e = document.createElement(tag);
@@ -469,11 +700,6 @@
     };
   }
 
-  function markGuideStep(node, step) {
-    const simRoot = node && node.closest && node.closest(".lab-sim");
-    if (simRoot && typeof simRoot._labSetProcedureStep === "function") simRoot._labSetProcedureStep(step);
-  }
-
   /* -------------------------------------------------------------------------
      建置情境（Build context）
 
@@ -493,22 +719,14 @@
   function registerControl(reset) {
     if (buildContext && typeof reset === "function") buildContext.controls.push(reset);
   }
-
-  function workflowFor(profile) {
-    const subject = profile.moduleTitle || "このテーマ";
-    const steps = {
-      methods: ["測定の条件を決める", "1 回ずつ値を記録する", "平均、ばらつき、残差で読み解く"],
-      mechanics: ["物体とはじめの条件を決める", "モデルを動かして運動を見る", "測定値とグラフで関係を確かめる"],
-      orbital: ["はじめの条件とスケールを決める", "軌道や場の変化を見る", "モデルの予想と測定値を比べる"],
-      thermal: ["系の状態と範囲を決める", "熱の条件を変えてやりとりを見る", "データから保存や状態の変化を読み解く"],
-      waves: ["波源と媒質の値を調整する", "再生して観測点を 1 つに決める", "波形、振動数、位相を比べる"],
-      optics: ["光源と光学器具を置く", "光の道すじ、像、しま模様を見る", "測定を記録して幾何の関係を確かめる"],
-      circuit: ["電源と部品の値を決める", "回路の状態を変えてメーターを読む", "測定値やグラフで回路の法則を確かめる"],
-      magnetism: ["電流、磁場、コイルを設定する", "向きと作用を表示する", "ベクトル、グラフ、計算値を比べる"],
-      modern: ["ミクロな条件と材料を選ぶ", "観測や統計の過程を動かす", "分布とグラフから量子的な現象を読み解く"]
-    };
-    return steps[profile.family] || ["" + subject + " のパラメータを決める", "モデルを動かして現象を見る", "データを読んで公式とつなげる"];
+  /*
+   * 可以存進分享連結的狀態（sim-share.js）：每個控制項登記「讀」與「寫」。
+   * 寫入走和學生親手操作同一條路（派發事件），實驗不必知道值是從網址來的。
+   */
+  function registerState(kind, get, set, extra) {
+    if (buildContext) buildContext.states.push(Object.assign({ kind, get, set, initial: get() }, extra || {}));
   }
+  const fire = (node, type) => { try { node.dispatchEvent(new Event(type, { bubbles: true })); } catch (e) {} };
 
   function downloadText(filename, text, type) {
     const link = document.createElement("a");
@@ -524,7 +742,6 @@
    *
    * opts:
    *   brief: false          不要任務導讀
-   *   procedure: false      不要實驗流程（連同命令列的流程按鈕）
    *   instrument: false     不要畫布底部的儀器識別條
    *   controls: "side"|"bottom"|"none"
    *     side   預設：參數在右側
@@ -541,10 +758,8 @@
     root._labProfile = profile;
     if (root.dataset) { root.dataset.labFamily = profile.family; root.dataset.labCode = profile.code; }
     root._labReadouts = [];
-    const workflow = workflowFor(profile);
     const brief = learningBriefFor(profile);
     const wantBrief = opts.brief !== false;
-    const wantProcedure = opts.procedure !== false;
     const wantInstrument = opts.instrument !== false;
     const controlsMode = opts.controls === "bottom" || opts.controls === "none" ? opts.controls : "side";
     const wantReadouts = opts.readouts !== "none";
@@ -552,8 +767,7 @@
     root.dataset.labLayout = controlsMode;
     // 同一個 root 重建時，上一次留下的旗標要清掉（以前只會設、不會收）
     if (!wantBrief) root.dataset.labNoBrief = "1"; else delete root.dataset.labNoBrief;
-    if (!wantProcedure) root.dataset.labNoProcedure = "1"; else delete root.dataset.labNoProcedure;
-    root.classList.remove("show-procedure", "show-wiggle", "is-ambient");
+    root.classList.remove("show-wiggle", "is-ambient", "is-touring", "is-3d");
     const commandBar = el("div", "sim-command-bar", root);
     const commandTitle = el("div", "sim-command-title", commandBar);
     const stageLabel = el("span", "sim-command-stage", commandTitle); stageLabel.textContent = profile.stage;
@@ -561,7 +775,7 @@
     const commandTools = el("div", "sim-command-tools", commandBar);
     /*
      * 演示模式（給老師上台用）：預設維持完整教學版；按下後把鷹架（任務導讀、
-     * 實驗流程、判讀、衍生量、因果、右側概念卡…）收起，只留畫布、控制項、
+     * 判讀、衍生量、因果、右側概念卡…）收起，只留畫布、控制項、
      * 讀數、播放與圖表——回到 PhET 那種「打開就能拖、拖了就有現象」的直覺。
      * 選擇記在 localStorage，切了就一直維持，不必每個實驗重按。
      */
@@ -569,16 +783,19 @@
      * 指令列只留「各自做不同事」的按鈕（2026-10 整理）：
      *   · 演示模式 → 拿掉按鈕。首頁的「教師演示版」已經是同一件事的唯一入口，
      *     兩個地方都能切換時，老師常常不知道自己現在在哪一種模式。狀態仍讀 localStorage。
-     *   · 實驗指南＋分步演示 → 合併成「實驗流程」：按一下展開，流程卡裡有「下一步」。
+     *   · 實驗指南＋分步演示 → 「帶我做一遍」（sim-tour.js）：照這個實驗自己的滑桿與讀數一步一步走。
      *   · 專注模式 → 拿掉。它和全螢幕、收合目錄做的是同一件事（把畫面讓給實驗台）。
      */
     const demoBtn = el("button", "sim-command sim-command-demo", commandTools); demoBtn.type = "button"; demoBtn.setAttribute("aria-pressed", "false");
     demoBtn.hidden = true;
-    const guideBtn = el("button", "sim-command", commandTools); guideBtn.type = "button"; guideBtn.textContent = "実験の手順"; guideBtn.setAttribute("aria-expanded", "false");
+    // 導覽外掛載好、而且這個實驗排得出步驟時才會顯示
+    const guideBtn = el("button", "sim-command sim-command-tour", commandTools); guideBtn.type = "button"; guideBtn.textContent = "いっしょにやってみる"; guideBtn.setAttribute("aria-pressed", "false"); guideBtn.hidden = true;
+    root._labTourBtn = guideBtn;
+    const shareBtn = el("button", "sim-command", commandTools); shareBtn.type = "button"; shareBtn.textContent = "この画面を共有"; shareBtn.hidden = true;
+    root._labShareBtn = shareBtn;
     const exportBtn = el("button", "sim-command", commandTools); exportBtn.type = "button"; exportBtn.textContent = "測定値を書き出す";
     const screenBtn = el("button", "sim-command", commandTools); screenBtn.type = "button"; screenBtn.textContent = "画面を保存";
     const fullBtn = el("button", "sim-command sim-command-full", commandTools); fullBtn.type = "button"; fullBtn.textContent = "全画面";
-    if (!wantProcedure) guideBtn.hidden = true;
 
     const learningBrief = wantBrief ? el("section", "sim-learning-brief", root) : null;
     if (learningBrief) {
@@ -594,47 +811,11 @@
       });
     }
 
-    const procedure = wantProcedure ? el("section", "sim-procedure", root) : null;
-    let activeStep = -1;
-    const setProcedureStep = step => {
-      if (!procedure) return;
-      activeStep = Math.max(0, Math.min(workflow.length - 1, step));
-      paintSteps();
-    };
-    let paintSteps = () => {};
-    if (procedure) {
-      const procedureHead = el("div", "sim-procedure-head", procedure);
-      const procedureTitle = el("span", "sim-panel-title", procedureHead); procedureTitle.textContent = "実験の手順";
-      const procedureState = el("span", "sim-procedure-state", procedureHead); procedureState.textContent = "準備中";
-      const procedureNext = el("button", "sim-procedure-next", procedureHead); procedureNext.type = "button"; procedureNext.textContent = "手順を次へ";
-      procedureNext.addEventListener("click", () => setProcedureStep((activeStep + 1) % workflow.length));
-      const procedureSteps = el("ol", "sim-procedure-steps", procedure);
-      const procedureNote = el("p", "sim-procedure-note", procedure); procedureNote.textContent = "どの手順も、下で操作できるパラメータ、シミュレーション、測定値に対応しています。";
-      paintSteps = () => {
-        procedureSteps.innerHTML = "";
-        workflow.forEach((text, index) => {
-          const item = el("li", "sim-procedure-step" + (index === activeStep ? " active" : ""), procedureSteps);
-          const number = el("span", "sim-step-number", item); number.textContent = String(index + 1);
-          const copy = el("span", "sim-step-copy", item); copy.textContent = text;
-        });
-        procedureState.textContent = activeStep < 0 ? "準備中" : "第 " + (activeStep + 1) + " / " + workflow.length + " 段階";
-      };
-      root._labSetProcedureStep = setProcedureStep;
-      paintSteps();
-    }
-
-    if (wantProcedure) {
-      guideBtn.addEventListener("click", () => {
-        const visible = root.classList.toggle("show-procedure");
-        guideBtn.setAttribute("aria-expanded", String(visible));
-        if (visible && activeStep < 0) setProcedureStep(0);
-      });
-    }
     function applyDemoMode(on, persist) {
       document.body.classList.toggle("demo-mode", on);
       demoBtn.textContent = on ? "フル表示" : "演示モード";
       demoBtn.title = on
-        ? "フル表示に戻す：課題、手順、読み取りのヒントなどを表示します"
+        ? "フル表示に戻す：課題や読み取りのヒントなどを表示します"
         : "演示モード：キャンバス、操作、再生だけを残します。授業での提示向け";
       demoBtn.setAttribute("aria-pressed", String(on));
       // 只有使用者主動切換才寫回 localStorage；建置時套用狀態不寫，
@@ -732,12 +913,42 @@
       const readoutHint = el("span", "sim-panel-hint", readoutHead); readoutHint.textContent = "モデルで計算";
       readouts = el("div", "sim-readouts", readoutPanel);
     }
-    return { root, profile, workflow, brief, learningBrief, commandBar, procedure, setProcedureStep, stage, visual, canvasWrap, instrumentStrip, controlDeck, controls, readoutPanel, readouts, options: opts };
+    return { root, profile, brief, learningBrief, commandBar, stage, visual, canvasWrap, instrumentStrip, controlDeck, controls, readoutPanel, readouts, options: opts };
   }
 
   /* --------------------------- 響應式畫布 --------------------------- */
-  function createCanvas(wrap, aspect, maxW) {
+  /*
+   * 整台放大（2026-12）
+   *
+   * 實驗是照「畫布約 640–770 px 寬」畫的（自學版在筆電上就是這個寬度），
+   * 器材大小、線寬、字級都寫成固定的 px。教師演示版把同一張畫布拉到 980–1,500 px，
+   * 固定的 px 卻不會跟著變大：砝碼縮成一小顆、軸上的數字只有 9.5 px，
+   * 投影出來後排完全看不到，中間則空出一大片牆。
+   *
+   * 所以把「畫布在網頁上佔多大」和「實驗用什麼座標畫」分開：
+   * 畫布比設計寬度大的時候，cv.W／cv.H 仍回報接近設計時的尺寸，
+   * 多出來的部分由 ctx 的縮放一次放大，器材、箭頭、字一起變大，比例和自學版相同。
+   *
+   * 放大倍率同時受寬與高限制（取小的那個）：教師版的高度常被視窗壓矮，
+   * 只看寬度放大的話，直的方向會比設計時還擠。手機反過來整台縮一點，見 stageZoom。
+   * 量測工具、把手與指標事件都用 cv.W 與實際寬度的比例換算，不必知道這件事。
+   */
+  const STAGE_REF_W = 680, STAGE_MIN_W = 460, STAGE_MIN_ZOOM = 0.78;
+  function stageZoom(w, h, aspect, minH, stage) {
+    const z = Math.min(w / STAGE_REF_W, h / (STAGE_REF_W * aspect));
+    if (z > 1.04) return z;
+    /*
+     * 反過來，太窄或太矮的時候整台縮一點（最多縮到 0.78 倍，字由 D.text 補回來）：
+     *   · 手機：實驗台的畫布只有 360 px 上下，而器材之間的間距多半是固定的 px，硬塞會疊在一起、跑出畫布
+     *   · 上半是器材、下半是圖表的實驗：不夠高時圖表會被壓成一條線（實驗自己用 opts.minH 說明要多高）
+     */
+    return Math.max(STAGE_MIN_ZOOM, Math.min(1, stage ? w / STAGE_MIN_W : 1, minH ? h / minH : 1));
+  }
+
+  /* opts.minH：這個實驗的版面至少要這麼高才排得下（座標 px）。窄螢幕先整台縮到 0.78 倍，還不夠就讓畫布高一點 */
+  function createCanvas(wrap, aspect, maxW, opts) {
     aspect = aspect || 0.6;
+    const minH = opts && opts.minH || 0;
     /*
      * 寬度上限
      *
@@ -753,8 +964,15 @@
     maxW = Math.max(maxW || 780, 1500);
     const canvas = el("canvas", "sim-canvas", wrap);
     const ctx = canvas.getContext("2d");
-    const cv = { canvas, ctx, W: 640, H: 400, dpr: 1, _resizeCbs: [], profile: wrap._labProfile || profileFor() };
+    keepLegible(ctx); watchFills(ctx);
+    const cv = { canvas, ctx, W: 640, H: 400, cssW: 0, cssH: 0, zoom: 1, dpr: 1, _resizeCbs: [], profile: wrap._labProfile || profileFor() };
     canvas._labCv = cv;
+    /*
+     * 狀態出口（立體器材用，見 sim-3d.js）：實驗在 draw() 裡寫 cv.state = {...}，
+     * 有人在聽（正在看立體畫面）就通知一聲。沒有人聽時只是存著，不花什麼時間。
+     */
+    let state = null;
+    Object.defineProperty(cv, "state", { get: () => state, set(v) { state = v; if (cv.onState) cv.onState(v); } });
     // 弱參照：畫布只在「尺寸變了要重畫」時才需要找回它的實驗；不該因此把整個實驗留在記憶體裡
     const ownerRef = buildContext && typeof WeakRef === "function" ? new WeakRef(buildContext) : null;
 
@@ -810,20 +1028,23 @@
       if (!wrap._stageMaxH && wrap.classList && wrap.classList.contains("sim-chart")) {
         viewportCap = Math.min(viewportCap, Math.max(200, Math.min(340, vh ? vh * 0.42 : 340)));
       }
-      const h = Math.round(Math.min(w * aspect, viewportCap));
+      const h = Math.round(Math.min(Math.max(w * aspect, minH * STAGE_MIN_ZOOM), viewportCap));
       // 2x 已足夠清晰，避免高 DPI 手機以 3x / 4x 重繪每個即時圖表。
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const px = Math.min(2, window.devicePixelRatio || 1);
+      const zoom = stageZoom(w, h, aspect, minH, !!(wrap.classList && wrap.classList.contains("sim-canvas-wrap")));
+      const lw = w / zoom, lh = h / zoom, dpr = px * zoom;
       // 尺寸沒變就不重設：canvas.width 一指定就清空，只畫一次的結果圖會因版面第一次量測而永遠空白
-      if (cv.W === w && cv.H === h && cv.dpr === dpr && canvas.width === Math.round(w * dpr) && canvas.height === Math.round(h * dpr)) return;
-      cv.W = w; cv.H = h; cv.dpr = dpr;
+      if (cv.cssW === w && cv.cssH === h && cv.dpr === dpr && canvas.width === Math.round(w * px) && canvas.height === Math.round(h * px)) return;
+      cv.W = lw; cv.H = lh; cv.dpr = dpr;
+      cv.cssW = w; cv.cssH = h; cv.zoom = zoom;
       canvas.style.width = w + "px";
       canvas.style.height = h + "px";
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      canvas.width = Math.round(w * px);
+      canvas.height = Math.round(h * px);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx._labDpr = dpr;
+      ctx._labDpr = dpr; ctx._labPx = px;
       // 尺寸變了就重建亮度網格，否則墨色判斷會沿用舊格線。
-      resetInkMap(ctx, w, h, themeName() === "light" ? 0.92 : 0.04);
+      resetInkMap(ctx, lw, lh, themeName() === "light" ? 0.92 : 0.04);
     }
     cv.fit = fit;
     cv.onResize = fn => cv._resizeCbs.push(fn);
@@ -858,9 +1079,9 @@
      * 實驗台變成一片空白。尺寸有變就重設，並在暫停時主動重畫一格。
      */
     cv.refit = () => {
-      const pw = cv.W, ph = cv.H;
+      const pw = cv.cssW, ph = cv.cssH;
       fit();
-      if (cv.W === pw && cv.H === ph && canvas.width === Math.round(cv.W * cv.dpr)) {
+      if (cv.cssW === pw && cv.cssH === ph && canvas.width === Math.round(cv.W * cv.dpr)) {
         // 尺寸沒變：fit() 不會清畫布，暫停中照樣補畫一格即可，不必通知其他依賴尺寸的元件
       } else cv._resizeCbs.forEach(f => f());
       repaintOwner();
@@ -1024,7 +1245,25 @@
   }
 
   /* --------------------------- 控制項 --------------------------- */
+  /*
+   * 滑桿的一格要踩得到預設值和兩端，角度還要停得在 30°、45°、60°。
+   *
+   * 有 48 個實驗的 86 根滑桿把一格寫成「量程 ÷ 100」：0～90° 的一格是 0.9°，
+   * 預設的 38° 會被瀏覽器修成 37.8°，老師想停在 60° 只停得到 60.3°，3 kg 會變成 2.98 kg。
+   * 踩不到的改用不比原本粗的 1、2、5 × 10ⁿ；本來就踩得到的，維持實驗自己的設定。
+   */
+  function niceStep(o) {
+    const raw = o.step == null ? 1 : Number(o.step), min = Number(o.min), max = Number(o.max);
+    if (!(raw > 0) || o.fmt) return raw;
+    const marks = [max, Number(o.value)].concat(o.unit === "°" ? [30, 45, 60, 90].filter(v => v > min && v < max) : []);
+    const on = s => marks.every(v => Math.abs((v - min) / s - Math.round((v - min) / s)) < 1e-6);
+    if (on(raw)) return raw;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    return [10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05].map(k => +(k * p).toPrecision(2)).find(s => s <= raw * 1.25 && on(s)) || raw;
+  }
+
   function slider(parent, o) {
+    const step = niceStep(o), digits = Math.max(o.digits == null ? 1 : o.digits, step === o.step ? 0 : -Math.floor(Math.log10(step) + 1e-9));
     const wrap = el("div", "ctrl-slider", parent);
     const head = el("div", "ctrl-head", wrap);
     const lab = el("span", "ctrl-label", head); lab.textContent = o.label;
@@ -1032,12 +1271,12 @@
     const input = el("input", null, wrap);
     input.type = "range";
     input.setAttribute("aria-label", o.ariaLabel || o.label || "数値スライダー");
-    input.min = o.min; input.max = o.max; input.step = o.step == null ? 1 : o.step;
+    input.min = o.min; input.max = o.max; input.step = step;
     input.value = o.value;
-    const f = o.fmt || (v => fmt(v, o.digits == null ? 1 : o.digits));
+    const f = o.fmt || (v => fmt(v, digits));
     const show = v => { val.textContent = f(v) + (o.unit ? " " + o.unit : ""); };
     show(+input.value);
-    input.addEventListener("input", () => { show(+input.value); o.onInput && o.onInput(+input.value); markGuideStep(wrap, 0); });
+    input.addEventListener("input", () => { show(+input.value); o.onInput && o.onInput(+input.value); });
     // 一鍵歸零時回到初始值，並觸發實驗自己的 onInput（多半會順便清掉歷史資料）
     /*
      * 「全部重設」走 onReset。多數實驗不必設定，沿用 onInput 即可；
@@ -1054,6 +1293,7 @@
      * 探測引擎會掃描這些滑桿、量出「調整它會讓哪個讀數怎麼變」，
      * 因此每個實驗都能自動得知自己的物理關係，不必逐檔撰寫。
      */
+    registerState("number", () => +input.value, v => { input.value = String(v); fire(input, "input"); }, { get min() { return Number(input.min); }, get max() { return Number(input.max); } });
     if (buildContext) {
       buildContext.sliders.push({
         el: input,
@@ -1061,7 +1301,8 @@
         unit: o.unit || "",
         min: Number(o.min), max: Number(o.max),
         initial: Number(o.value),
-        digits: o.digits == null ? 1 : o.digits,
+        digits,
+        named: !!o.fmt,                      // 刻度是名稱（原子核、波段…）而不是數值：導覽不說「從 0 拉到 16」
         read: () => +input.value,
         write(v) {
           input.value = String(v);
@@ -1103,9 +1344,11 @@
       oe.value = op.value; oe.textContent = op.label;
     });
     if (o.value != null) sel.value = o.value;
-    sel.addEventListener("change", () => { o.onChange && o.onChange(sel.value); markGuideStep(wrap, 0); });
+    sel.addEventListener("change", () => { o.onChange && o.onChange(sel.value); });
     const initial = sel.value;
     registerControl(() => { sel.value = initial; o.onChange && o.onChange(sel.value); });
+    const values = o.options.map(op => String(op.value));
+    registerState("text", () => String(sel.value), v => { if (values.includes(v) && String(sel.value) !== v) { sel.value = v; fire(sel, "change"); fire(sel, "input"); } }, { options: values });
     return { el: sel, get: () => sel.value, set: v => sel.value = v };
   }
 
@@ -1113,8 +1356,9 @@
     const wrap = el("label", "ctrl-check", parent);
     const input = el("input", null, wrap); input.type = "checkbox"; input.checked = !!o.checked;
     const span = el("span", null, wrap); span.textContent = o.label;
-    input.addEventListener("change", () => { o.onChange && o.onChange(input.checked); markGuideStep(wrap, 0); });
+    input.addEventListener("change", () => { o.onChange && o.onChange(input.checked); });
     registerControl(() => { input.checked = !!o.checked; o.onChange && o.onChange(input.checked); });
+    registerState("text", () => input.checked ? "1" : "0", v => { if ((v === "1") !== input.checked) { input.checked = v === "1"; fire(input, "change"); fire(input, "input"); } }, { options: ["0", "1"] });
     return { el: input, get: () => input.checked, set: v => input.checked = v };
   }
 
@@ -1147,6 +1391,7 @@
      */
     if (o.trigger && buildContext) {
       buildContext.hasTrigger = true;
+      b.dataset.trigger = "1";         // 空白鍵在這支實驗就是按它
       // 記住觸發鈕的文字（發射／釋放…），供傳輸列提示「從這裡開始」
       if (!buildContext.triggerLabel) buildContext.triggerLabel = label;
       const ctx = buildContext;
@@ -1154,12 +1399,11 @@
         onClick();
         const primary = ctx.loops && ctx.loops[0];
         if (primary) { try { primary.start(); } catch (e) {} }
-        markGuideStep(row, 1);
       });
       return b;
     }
 
-    b.addEventListener("click", () => { onClick(); if (o.primary) markGuideStep(row, 1); });
+    b.addEventListener("click", () => onClick());
     return b;
   }
 
@@ -1233,7 +1477,8 @@
     box.setAttribute("aria-live", "polite");
     function set(label, tone, progress) {
       box.dataset.tone = tone || "info";
-      text.textContent = label;
+      if (text._raw === label) { if (bar) bar.style.width = Math.round(clamp(progress == null ? 0 : progress, 0, 1) * 100) + "%"; return; }
+      text._raw = label; text.textContent = label; if (String(label).indexOf("_") >= 0) subscripts(text);
       if (bar) bar.style.width = Math.round(clamp(progress == null ? 0 : progress, 0, 1) * 100) + "%";
     }
     set(o.label || "—", o.tone, o.progress);
@@ -1345,7 +1590,7 @@
     const t = el("span", "sim-magnifier-title", head); t.textContent = o.title || "拡大表示";
     const mode = el("span", "sim-magnifier-mode", head); mode.textContent = o.mode || "";
     if (o.note) { const n = el("p", "sim-magnifier-note", wrap); n.textContent = o.note; }
-    const c = createCanvas(wrap, o.aspect || 0.26);
+    const c = createCanvas(wrap, o.aspect || 0.26, undefined, { minH: o.minH });
     return { canvas: c, wrap, setMode(txt) { mode.textContent = txt; } };
   }
 
@@ -1365,7 +1610,7 @@
       row.dataset.tone = r.tone || "";
       const name = el("div", "sim-causality-name", row); name.innerHTML = r.name;
       const flow = el("div", "sim-causality-flow is-empty", row); flow.textContent = "—";
-      const note = el("div", "sim-causality-note", row); note.textContent = r.note || "";
+      const note = el("div", "sim-causality-note", row); note.innerHTML = r.note || "";       // 說明裡有 <strong>，和名稱一樣當 HTML 放
       return { flow };
     });
     return {
@@ -1466,13 +1711,13 @@
       v = clamp(Math.round(nv / step) * step, o.min, o.max); show();
       if (fire === false) return;
       if (callback) callback(v);
-      markGuideStep(wrap, 0);
       if (v !== prev) { try { box.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {} }
     };
     dec.addEventListener("click", () => set(v - step));
     inc.addEventListener("click", () => set(v + step));
     show();
     registerControl(() => set(o.value));
+    registerState("number", () => v, nv => set(nv), { min: Number(o.min), max: Number(o.max) });
     /*
      * 步進器和滑桿一樣是「有範圍的數值輸入」，同樣要登記給自動探測引擎。
      * 少了這一步，只用步進器的實驗（拋體、雙狹縫、光電效應…）就完全探測不到。
@@ -1507,13 +1752,22 @@
         else value = op.value;
         chips.forEach(x => x.paint());
         if (o.onChange) o.onChange(multi ? [...value] : value, op.value);
-        markGuideStep(row, 0);
         // 和步進器同理：選項晶片是按鈕，補發 input 讓暫停時也會重繪
         try { row.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
       });
       chips.push({ paint }); paint();
     });
     const initial = multi ? [...(o.value || [])] : o.value;
+    const names = o.options.map(op => String(op.value));
+    registerState("text", () => multi ? names.filter(n => [...value].map(String).includes(n)).join(" ") : String(value == null ? "" : value), t => {
+      const pick = multi ? t.split(" ").filter(n => names.includes(n)) : names.includes(t) ? [t] : null;
+      if (!pick) return;
+      const real = pick.map(n => o.options[names.indexOf(n)].value);
+      value = multi ? new Set(real) : real[0];
+      chips.forEach(x => x.paint());
+      if (o.onChange) o.onChange(multi ? [...value] : value);
+      fire(row, "input");
+    }, { options: names });
     registerControl(() => {
       value = multi ? new Set(initial) : initial;
       chips.forEach(x => x.paint());
@@ -1719,44 +1973,58 @@
     return shape + effect;
   }
 
-  function instrumentChrome(ctx, W, H, profile) {
-    const family = profile && profile.family || "general";
-    const light = themeName() === "light";
-    // 儀器台外框在淺色主題要用深墨，否則整條刻度尺會消失在白底上。
-    const faint = light ? "rgba(22,32,46,0.22)" : "rgba(255,255,255,0.10)";
-    const dim = light ? "rgba(22,32,46,0.10)" : "rgba(255,255,255,0.055)";
-    const accent = col("m-color", col("accent"));
-    ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = faint; ctx.fillStyle = dim;
-    const y = H - 12;
-    // 淺色底下同樣的低透明度會幾乎看不見，統一放大裝飾線的不透明度。
-    const tint = (r, g, b, a) => "rgba(" + r + "," + g + "," + b + "," + Math.min(0.85, a * (light ? 2.6 : 1)) + ")";
-    if (family === "mechanics" || family === "optics") {
-      ctx.fillRect(14, y, W - 28, 5); ctx.strokeRect(14.5, y + 0.5, W - 29, 4);
-      for (let x = 24; x < W - 20; x += 24) { ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x, y + (x % 72 === 24 ? 5 : 3)); ctx.stroke(); }
-    } else if (family === "circuit") {
-      const py = H - 16; ctx.strokeStyle = tint(42, 116, 214, 0.14);
-      [[16, 76], [W * 0.30, W * 0.53], [W * 0.68, W - 18]].forEach((span, i) => {
-        ctx.beginPath(); ctx.moveTo(span[0], py + (i % 2 ? 5 : 0)); ctx.lineTo(span[1], py + (i % 2 ? 5 : 0)); ctx.stroke();
-        [span[0], span[1]].forEach(x => { ctx.beginPath(); ctx.arc(x, py + (i % 2 ? 5 : 0), 2.3, 0, TAU); ctx.fillStyle = tint(42, 116, 214, 0.22); ctx.fill(); });
-      });
-    } else if (family === "thermal") {
-      ctx.fillRect(14, y - 2, W - 28, 7); ctx.strokeRect(14.5, y - 1.5, W - 29, 6);
-      for (let x = 26; x < W - 20; x += 20) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 8, y); ctx.stroke(); }
-    } else if (family === "waves") {
-      ctx.strokeStyle = tint(20, 150, 168, 0.16); ctx.beginPath();
-      for (let x = 14; x <= W - 14; x += 5) { const yy = y + Math.sin((x - 14) / 14) * 2.5; x === 14 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
-      ctx.stroke();
-    } else if (family === "magnetism") {
-      ctx.strokeStyle = tint(140, 92, 224, 0.14);
-      for (let x = 24; x < W - 22; x += 30) { ctx.beginPath(); ctx.arc(x, y - 1, 9, Math.PI, 0); ctx.stroke(); }
-    } else if (family === "orbital" || family === "modern") {
-      ctx.strokeStyle = tint(42, 116, 214, 0.12);
-      for (let x = 20; x < W - 16; x += 28) { ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.stroke(); }
+  /*
+   * 下標：Unicode 沒有下標的 y、g、c、A、B…，所以標籤裡原本只好寫成 v_y、W_g、m_A，
+   * 學生看到的就是一條底線。畫布上把底線後面那一段縮小、往下移；網頁文字換成 <sub>（subscripts）。
+   */
+  const SUB = /([A-Za-z\u0370-\u03ff₀-₉])_(\([^()]{1,8}\)|[A-Za-z0-9ᵢ]{1,3}|[\u03b1-\u03c9\u4e00-\u9fff])/g;
+  const subParts = str => {
+    const out = []; let at = 0, m; SUB.lastIndex = 0;
+    while ((m = SUB.exec(str))) { out.push([str.slice(at, m.index + 1), false], [m[2].replace(/^\(|\)$/g, ""), true]); at = m.index + m[0].length; }
+    if (at < str.length) out.push([str.slice(at), false]);
+    return out;
+  };
+  function write(ctx, how, str, x, y, size, align, font) {
+    str = String(str);
+    SUB.lastIndex = 0;
+    if (str.indexOf("_") < 0 || !SUB.test(str)) { ctx[how](str, x, y); return; }
+    const parts = subParts(str), f0 = ctx.font, f1 = font(+(size * 0.74).toFixed(2));
+    const wide = q => { ctx.font = q[1] ? f1 : f0; const m = ctx.measureText(q[0]); return m && m.width || 0; };
+    const w = parts.map(wide), all = w.reduce((a, b) => a + b, 0), al = ctx.textAlign;
+    let px = x - (align === "center" ? all / 2 : align === "right" || align === "end" ? all : 0);
+    ctx.textAlign = "left";
+    parts.forEach((q, i) => { ctx.font = q[1] ? f1 : f0; ctx[how](q[0], px, q[1] ? y + size * 0.2 : y); px += w[i]; });
+    ctx.font = f0; ctx.textAlign = al;
+  }
+  function subscripts(node) {
+    if (!node || !document.createTreeWalker || typeof NodeFilter === "undefined") return;
+    const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), hits = [];
+    while (w.nextNode()) { const t = w.currentNode; SUB.lastIndex = 0; if (t.data.indexOf("_") >= 0 && SUB.test(t.data)) hits.push(t); }
+    hits.forEach(t => {
+      const f = document.createDocumentFragment();
+      subParts(t.data).forEach(q => { if (q[1]) { const s = document.createElement("sub"); s.textContent = q[0]; f.appendChild(s); } else f.appendChild(document.createTextNode(q[0])); });
+      t.parentNode.replaceChild(f, t);
+    });
+  }
+
+  const FONT_STACK = "'Segoe UI','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Meiryo',system-ui,sans-serif";
+  /* 圖表標題常常剛好壓在桌緣上（一半木頭、一半方格紙）：底下深淺不一時，先墊一塊淡淡的底再寫 */
+  function plate(ctx, str, x, y, o) {
+    const map = ctx._labInkMap;
+    if (map && map.cells && ctx.roundRect) {
+      ctx.save();
+      ctx.font = " " + o.size + "px " + FONT_STACK;
+      const w = textWidth(ctx, String(str)) + 16, h = o.size + 7, x0 = x - w / 2, y0 = y - o.size - 1;
+      let lo = 1, hi = 0;
+      for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) { const v = backdropLum(ctx, x0 + w * i / 4, y0 + h * j / 2); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      if (hi - lo > 0.2) {
+        const c = themeName() === "light" ? "rgba(255,255,255,0.9)" : "rgba(18,24,34,0.9)";
+        ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 5); ctx.fill();
+        noteFill(ctx, c, x0, y0, w, h);
+      }
+      ctx.restore();
     }
-    ctx.fillStyle = accent; ctx.globalAlpha = light ? 0.78 : 0.62; ctx.font = "8px system-ui, sans-serif";
-    ctx.fillText((profile && profile.code || "PHY") + " / CALIBRATED", 15, H - 18);
-    ctx.textAlign = "right"; ctx.fillStyle = faint; ctx.fillText("INTERACTIVE LAB", W - 15, H - 18);
-    ctx.restore();
+    D.text(ctx, str, x, y, o);
   }
 
   /* --------------------------- 繪圖助手 --------------------------- */
@@ -1842,11 +2110,31 @@
       const size = o.size || 13;
       ctx.save();
       // 取字身中段當取樣點，比基線更貼近文字實際覆蓋的位置。
-      ctx.fillStyle = ink(ctx, o.color || "#e6edf3", x, y - size * 0.32);
-      ctx.font = (o.weight || "") + " " + size + "px 'Segoe UI','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Meiryo',system-ui,sans-serif";
+      const font = q => (o.weight || "") + " " + q + "px " + FONT_STACK;
+      ctx.font = font(size);
       ctx.textAlign = o.align || "left";
       ctx.textBaseline = o.baseline || "alphabetic";
-      ctx.fillText(str, x, y);
+      const p = placeLabel(ctx, String(str), x, y, size, o.align, o.baseline);
+      if (p.grow !== 1) ctx.font = font(+(size * p.grow).toFixed(2));
+      const paint = ink(ctx, o.color || "#e6edf3", x + p.x, y + p.y - size * 0.32, "text", p.lum);
+      /*
+       * 字的外圈描一層淡淡的底色（地圖標註的做法）：深色字描淺邊、淺色字描深邊。平坦的背景上看不出來，
+       * 但標籤壓在木塊、磁鐵、電阻這些有花紋的器材上時，字的邊緣就不會糊進去。
+       * 寫在小框裡的字本來就有底色，不必描。
+       */
+      ctx._labExact = true;           // 大小在這裡就決定好了：描邊和字、主字和下標要一樣大，不讓 keepLegible 只放大其中一個
+      if (!p.pill && o.halo !== false && ctx.strokeText) {
+        const c = parseColor(paint);
+        if (c && c[3] > 0.45) {
+          const bg = p.lum == null ? backdropLum(ctx, x, y - size * 0.32) : p.lum;
+          ctx.strokeStyle = luminance(c) > bg ? "rgba(8,12,18,0.46)" : "rgba(255,255,255,0.7)";
+          ctx.lineWidth = Math.max(2, size * p.grow * 0.24); ctx.lineJoin = "round";
+          write(ctx, "strokeText", str, x + p.x, y + p.y, size * p.grow, o.align, font);
+        }
+      }
+      ctx.fillStyle = paint;
+      write(ctx, "fillText", str, x + p.x, y + p.y, size * p.grow, o.align, font);
+      ctx._labExact = false;
       ctx.restore();
     },
     /*
@@ -1950,7 +2238,6 @@
         ctx.beginPath(); ctx.moveTo(p[0], p[1] + p[3] * mark); ctx.lineTo(p[0], p[1]); ctx.lineTo(p[0] + p[2] * mark, p[1]); ctx.stroke();
       });
       ctx.restore();
-      instrumentChrome(ctx, W, H, cv.profile);
     }
   };
 
@@ -1989,7 +2276,7 @@
         }
         if (o.xlabel) D.text(ctx, o.xlabel, box.x + box.w - 4, box.y + box.h - 6, { color: col("text-faint"), size: 11, align: "right" });
         if (o.ylabel) D.text(ctx, o.ylabel, box.x + 6, box.y + 12, { color: col("text-faint"), size: 11 });
-        if (o.title) D.text(ctx, o.title, box.x + box.w / 2, box.y - 6, { color: col("text-dim"), size: 11.5, align: "center" });
+        if (o.title) plate(ctx, o.title, box.x + box.w / 2, box.y - 6, { color: col("text-dim"), size: 11.5, align: "center" });
       },
       grid(nx, ny) {
         const light = themeName() === "light";
@@ -2132,8 +2419,6 @@
     if (!root._labReadouts || !root._labReadouts.length) hideCommand("測定値を書き出す");
     // 沒有畫布（理論上不該發生）就不要提供截圖
     if (!root.querySelector(".sim-visual-panel canvas")) hideCommand("画面を保存");
-    // 沒有鷹架區塊時，分步演示沒有東西可以推進
-    if (!root.querySelector(".sim-procedure")) hideCommand("実験の手順");
 
     const primary = loops[0] || null;
     const anyRunning = () => loops.some(l => l.running);
@@ -2415,7 +2700,7 @@
           if (root._plAbort) { try { root._plAbort.abort(); } catch (e) {} }
           const ac = typeof AbortController === "function" ? new AbortController() : null;
           root._plAbort = ac;
-          const context = { root, id, profile, loops: [], controls: [], canvases: [], sliders: [], readouts: [], resetButtons: [], tools: null, onTick: null,
+          const context = { root, id, profile, loops: [], controls: [], canvases: [], sliders: [], states: [], readouts: [], resetButtons: [], tools: null, onTick: null,
             signal: ac ? ac.signal : undefined,
             dispose(fn) { if (ac) ac.signal.addEventListener("abort", () => { try { fn(); } catch (e) {} }, { once: true }); } };
           // 畫布各自有一個看容器寬度的 ResizeObserver，以前沒有人呼叫 destroy()；迴圈也在這裡補停一次
@@ -2431,6 +2716,7 @@
             buildContext = previous;
           }
           try { finishBuild(context, api); } catch (e) { console.warn("ビルドの仕上げに失敗：" + id, e); }
+          try { subscripts(root); } catch (e) {}
           // 把停止流程接上，離開實驗時一併清掉工具層與計時器。
           if (api && typeof api.stop === "function") {
             const originalStop = api.stop;
@@ -2458,8 +2744,8 @@
     draw: D,
     graph,
     loop,
-    col, fmt, clamp, lerp, TAU, el,
-    lesson, templateGuide,
+    col, fmt, sind, cosd, clamp, lerp, TAU, el,
+    lesson, templateGuide, subscripts,
     /* 給工具層（sim-tools.js）用的內部掛鉤 */
     _hooks: {
       onStageCanvas(fn) { canvasHooks.push(fn); },
@@ -2476,7 +2762,8 @@
        * 畫完之後用這個把「這一塊大致是什麼亮度」登記進去，
        * 之後疊在上面的標註文字才會選對墨色。
        */
-      note(ctx, color, x, y, w, h) { noteFill(ctx, color, x, y, w, h); },
+      note: noteFill,
+      noteLabel,
       /* 供稽核工具判斷某個顏色是否為主題衍生（已隨主題調整、不該再被墨色層改動） */
       isThemeSurface,
       /* 畫在實驗台背景上的中性裝飾線／面。深色主題是半透明白，淺色主題自動換成半透明深墨。 */

@@ -235,3 +235,26 @@ window.PhysicsLabExperimentFiles = {
   "beats": "waves.js",
   "resonance-tube": "waves.js"
 };
+
+/* 有立體器材的實驗：id → js/lab3d/scenes-<名稱>.js */
+window.PhysicsLabScenes = {
+  "lorentz": "em",
+  "solenoid-field": "em",
+  "ac-generator": "em",
+  "dc-motor": "em",
+  "ampere-force": "em",
+  "electric-potential": "em",
+  "pendulum": "mech",
+  "conical-pendulum": "mech",
+  "atwood": "mech",
+  "kepler-orbits": "mech",
+  "gas": "mech",
+  "ripple-tank": "wave",
+  "lens": "wave",
+  "double-slit": "wave",
+  "malus-law": "wave",
+  "em-polarization": "wave"
+};
+
+/* 有「考題站起來」的實驗（題目在 js/exam-cards.js，按下去才下載） */
+window.PhysicsLabExams = {};

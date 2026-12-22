@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261116-2110";
+const BUILD = "20261223-0122";
 const CACHE = "physics-lab-ja-" + BUILD;
 /*
  * 第三方資源（釘死版本的 MathJax、Google Fonts）另放一個不隨 BUILD 清掉的快取。
@@ -27,6 +27,7 @@ async function trimCdnCache() {
 const CORE = ["./", "index.html", "licensing.html", "manifest.json"];
 const VERSIONED = [
   "css/style.css",
+  "css/bench.css",
   "js/site-config.js",
   "js/safe.js",
   "js/experiment-manifest.js",
@@ -43,6 +44,9 @@ const VERSIONED = [
   "js/sim-insight.js",
   "js/sim-a11y.js",
   "js/sim-record.js",
+  "js/sim-3d.js",
+  "js/sim-tour.js",
+  "js/sim-share.js",
   "js/sim-observe.js",
   "js/teaching-notes.js",
   "js/app.js",
@@ -75,6 +79,14 @@ const EXPERIMENTS = [
   "js/experiments/exam-optics-thermal.js",
   "js/experiments/exam-electric.js",
   "js/experiments/exam-modern.js",
+  // 立體器材：第一次打開有立體畫面的實驗才下載
+  "../js/vendor/three-lab.min.js",
+  "js/lab3d/stage.js",
+  "js/lab3d/parts.js",
+  "js/lab3d/scenes-mech.js",
+  "js/lab3d/scenes-wave.js",
+  "js/lab3d/scenes-em.js",
+  // 考題站起來：按下按鈕才下載
   // 自訂實驗室（lab.html）：只有打開那一頁才用得到，跟實驗程式一樣不在安裝時預載
   "css/lab.css",
   "js/lab/lab-engine.js",

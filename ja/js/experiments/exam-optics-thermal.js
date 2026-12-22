@@ -788,7 +788,10 @@
       const dir = st.k === 0 || st.k === 2 ? 1 : -1;
       D.arrow(ctx, xr + wall + 30, yCrown + 10 - dir * 12, xr + wall + 30, yCrown + 10 + dir * 12, { color: STROKES[st.k][2], width: 2.4, head: 8 });
       T(ctx, STROKES[st.k][0], 12, 24, { size: 15, color: STROKES[st.k][2], weight: "700" });
-      T(ctx, STROKES[st.k][1], 12, 42, { size: 11.5, color: col("text") });
+      // 手機上右邊就是 P–V 圖，一行放不下：在逗號的地方換行
+      const say = STROKES[st.k][1], cut = W < 520 ? say.indexOf("、", say.length * 0.3) : -1;
+      T(ctx, cut > 0 ? say.slice(0, cut) : say, 12, 42, { size: 11.5, color: col("text") });
+      if (cut > 0) T(ctx, say.slice(cut + 1), 12, 57, { size: 11.5, color: col("text") });
 
       // ---------- P–V 圖 ----------
       const gx = Math.round(W * 0.53), gy = Math.round(H * 0.08), gw = Math.round(W * 0.44), gh = Math.round(H * 0.38);
@@ -817,8 +820,8 @@
       });
       const mx = gx + gw * phi / 720;
       D.arrow(ctx, mx, ty - 10, mx, ty - 1, { color: col("text"), width: 2, head: 6 });
-      T(ctx, "クランク軸 1 回転目", gx + gw * 0.25, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
-      T(ctx, "2 回転目（1 サイクル = 2 回転）", gx + gw * 0.75, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
+      T(ctx, W < 520 ? "1 回転目" : "クランク軸 1 回転目", gx + gw * 0.25, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
+      T(ctx, W < 520 ? "2 回転目" : "2 回転目（1 サイクル = 2 回転）", gx + gw * 0.75, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
       // 每循環能量流
       const ey = ty + 44, eh = Math.min(H - ey - 10, 130);
       if (eh > 60) {
@@ -968,7 +971,7 @@
       ctx.font = "700 10.5px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText("10 μm", sbx + 5 * pu, sby - 6); ctx.textAlign = "left";
       ctx.restore();
       T(ctx, "顕微鏡の視野：水の中の花粉の粒子（時間 ×10）", mx, my - Rv - 18, { size: 12, align: "center", color: col("text"), weight: "700" });
-      card(ctx, Math.max(8, mx - Rv), Math.min(H - 30, my + Rv + 8), [["青い点：粒子にぶつかる水分子（イメージ。実際は小さすぎて見えない）", col("text-dim")]], { size: 10.5 });
+      card(ctx, Math.max(8, mx - Rv), Math.min(H - 30, my + Rv + 8), [[W < 520 ? "青い点：水分子（模式図）" : "青い点：粒子にぶつかる水分子（イメージ。実際は小さすぎて見えない）", col("text-dim")]], { size: 10.5 });
 
       // ---------- 燒杯中的墨水 ----------
       const cx = W * 0.76, base = benchY + 6, bw = Math.min(W * 0.36, (benchY - 50) * 1.8), pm = (bw - 8) / (2 * HX), bh = (2 * HY / 0.85) * pm + 4;
@@ -982,7 +985,7 @@
       G.th = { y0: thTop, y1: colBot };
       AP.thermometer(ctx, thx, thTop, thBot, tw, sT.get() / 100);
       T(ctx, sT.get() + " °C", thx - 8, thTop + 10, { size: 11.5, align: "right", color: col("text"), weight: "700" });
-      T(ctx, "静かな水の中で広がるインク（早送り：1 秒 = 1 時間）", cx, Math.max(16, thTop - 8), { size: 12, align: "center", color: col("text"), weight: "700" });
+      T(ctx, W < 520 ? "インクの拡散（1 秒 = 1 時間）" : "静かな水の中で広がるインク（早送り：1 秒 = 1 時間）", cx, Math.max(16, thTop - 8), { size: 12, align: "center", color: col("text"), weight: "700" });
       T(ctx, "t = " + fmt(inkT / 3600, 1) + " h", cx - bw / 2 + 6, wy + 16, { size: 11, color: col("text") });
       // ⟨x²⟩–t 圖
       const box = { x: Math.round(W * 0.56), y: benchY + 34, w: Math.round(W * 0.41), h: H - benchY - 62 };
@@ -995,7 +998,7 @@
         const last = hist[hist.length - 1]; gr.dot(last[0], last[1], { r: 4, color: light ? "#4527a0" : "#b39ddb" });
         gr.label(7, 2 * Di * 7 * 3600 * 1e6, "理論 2Dt", { dx: 4, dy: -6, size: 10.5, color: col("text-dim") });
       }
-      card(ctx, Math.round(W * 0.53), 12, [["⟨x²⟩ = 2Dt → 距離 ∝ √t", col("text"), "700"], ["½ m v² の平均 = 3/2 kT", col("text")]], { size: 11 });
+      card(ctx, Math.round(W * 0.53), 12, [["⟨x²⟩ = 2Dt → 距離 ∝ √t", col("text"), "700"], ["½ m v² の平均 = 3/2 kT", col("text")]].slice(0, W < 520 ? 1 : 2), { size: 11 });
 
       const g0 = grains[0];
       hG.place(mx + (g0.x + a) * pu + 4, my + g0.y * pu);

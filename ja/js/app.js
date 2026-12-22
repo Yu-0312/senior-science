@@ -29,6 +29,14 @@
   // 建立扁平的實驗索引（含所屬模組），供導覽與搜尋使用
   const FLAT = [];
   C.modules.forEach(m => m.experiments.forEach((e, i) => FLAT.push({ exp: e, mod: m, indexInMod: i })));
+  // 有立體器材（可以轉著看）的實驗：目錄、側欄、搜尋都標出來。表由 tools/build-manifest.js 產生
+  const SCENES = window.PhysicsLabScenes || {};
+  const has3d = id => Object.prototype.hasOwnProperty.call(SCENES, id);
+  function tag3d(parent) {
+    const tag = el("span", "tag-3d", parent);
+    tag.textContent = "立体"; tag.title = "回して見られる立体装置があります";
+    return tag;
+  }
   /*
    * 以 id 查實驗用「沒有原型的物件」：網址 #constructor、#toString 這類字串在一般物件上
    * 會查到 Object.prototype 的東西，被當成實驗打開就整頁壞掉（tools/tests/safe-test.js）。
@@ -327,19 +335,30 @@
    * 引擎和器材層是必要的，載不到就回報失敗；其餘外掛少一支只是少一個輔助功能，不擋實驗。
    * 失敗後下一次開實驗會整組重試（loadScript 不快取失敗）。
    */
-  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js"];
+  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/sim-share.js"];
+  /* 立體器材、導覽、分享的樣式跟著引擎載入（css/bench.css），首頁不必先下載。載不到也不擋實驗 */
+  let benchCss = null;
+  function ensureBenchCss() {
+    if (!benchCss) benchCss = new Promise(resolve => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet"; link.href = versioned("css/bench.css");
+      link.onload = link.onerror = () => resolve(); setTimeout(resolve, 4000);
+      document.head.appendChild(link);
+    });
+    return benchCss;
+  }
   let enginePromise = null;
   function ensureEngine() {
     const PL = engine();
     if (PL && PL.apparatus) return Promise.resolve(true);
     if (!enginePromise) {
       const optional = f => loadScript(versioned(f)).catch(err => { console.warn(err); });
-      // 插入順序就是執行順序：引擎 → 五支外掛 → 器材層 → 觀察點（觀察點要在第一個實驗建置前掛好鉤子）
+      // 插入順序就是執行順序：引擎 → 八支外掛 → 器材層 → 觀察點（觀察點要在第一個實驗建置前掛好鉤子）
       const core = loadScript(versioned("js/sim-core.js"));
       const addons = ENGINE_ADDONS.map(optional);
       const apparatus = loadScript(versioned("js/sim-apparatus.js"));
       addons.push(optional("js/sim-observe.js"));
-      enginePromise = Promise.all([core, apparatus].concat(addons))
+      enginePromise = Promise.all([core, apparatus, ensureBenchCss()].concat(addons))
         .then(() => !!(engine() && engine().apparatus))
         .catch(err => { console.error(err); return false; })
         .then(ok => { if (!ok) enginePromise = null; return ok; });
@@ -517,6 +536,7 @@
         item.dataset.id = e.id;
         const idx = el("span", "idx", item); idx.textContent = i + 1; idx.setAttribute("aria-hidden", "true");
         const name = el("span", "exp-name", item); name.textContent = e.title;
+        if (has3d(e.id)) tag3d(item);
         const chk = el("span", "check", item); chk.textContent = "✓"; chk.setAttribute("aria-hidden", "true");
         const done = el("span", "sr-only check-text", item); done.textContent = "（完了）";
       });
@@ -619,7 +639,7 @@
     const next = context.sequence[context.index + 1];
     if (previous && byId[previous.id]) makeExperimentPathStep(steps, "前の段階", byId[previous.id], false);
     makeExperimentPathStep(steps, "いま", byId[id], true);
-    if (next && byId[next.id]) makeExperimentPathStep(steps, "次の段階", byId[next.id], false);
+    if (next && byId[next.id]) makeExperimentPathStep(steps, "次へ", byId[next.id], false);
   }
 
   function renderLearningOutput(f) {
@@ -722,6 +742,27 @@
       list[to].focus();
     });
     selectCatalogModule(catalogModule);
+    renderCatalog3d();
+  }
+  /* 可以轉著看的實驗、有考題講解的實驗：目錄上方各一排連結，點了直接打開 */
+  function renderCatalog3d() {
+    const exams = window.PhysicsLabExams || {};
+    [["#catalog-3d", has3d, ""], ["#catalog-exam", id => exams[id], "?x=1", id => exams[id]]].forEach(row => renderCatalogRow(...row));
+  }
+  /* label：考題那一排寫考點（同一批實驗，寫實驗名稱的話兩排會一模一樣） */
+  function renderCatalogRow(name, pick, query, label) {
+    const box = $(name), list = box && box.querySelector("ul");
+    if (!list) return;
+    const items = FLAT.filter(f => pick(f.exp.id));
+    box.hidden = !items.length;
+    list.innerHTML = "";
+    items.forEach(f => {
+      const a = el("a", "catalog-3d-item", el("li", null, list));
+      a.href = "#" + f.exp.id + query;
+      a.style.setProperty("--m-color", f.mod.color);
+      a.textContent = label ? label(f.exp.id) : f.exp.title.replace(/[：（(].*$/, "");
+      a.title = f.exp.title;
+    });
   }
   function selectCatalogModule(id, reveal) {
     const m = C.modules.find(x => x.id === id) || C.modules[0];
@@ -773,6 +814,7 @@
       // 排在同一行會把名稱擠成一個字一行
       const text = el("span", "catalog-exp-text", a);
       const name = el("span", "catalog-exp-name", text); name.textContent = exp.title;
+      if (has3d(exp.id)) { name.appendChild(document.createTextNode(" ")); tag3d(name); }
       if (viewed.has(exp.id)) { const sr = el("span", "sr-only", text); sr.textContent = "（完了）"; }
       if (exp.exam && exp.exam.tag) { const tag = el("span", "catalog-exp-tag", text); tag.textContent = exp.exam.tag; }
     });
@@ -2262,7 +2304,7 @@
     searchIndex = FLAT.map(f => ({
       f,
       title: f.exp.title.toLowerCase(),
-      mod: (f.mod.title + " 単元" + f.mod.no).toLowerCase(),
+      mod: (f.mod.title + " 単元" + f.mod.no + (has3d(f.exp.id) ? " 立体装置 立体 3d" : "")).toLowerCase(),
       body: (f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + plainFormula(String(f.exp.formula || "").replace(/<[^>]*>/g, " ").replace(/\\[()[\]]/g, " "))).toLowerCase()
     }));
     return searchIndex;
@@ -2326,6 +2368,7 @@
     const mod = el("span", "palette-mod", a); mod.textContent = "単元" + f.mod.no + " · " + f.mod.title;
     const title = el("span", "palette-title", a);
     if (terms && terms.length) appendHighlighted(title, f.exp.title, terms); else title.textContent = f.exp.title;
+    if (has3d(f.exp.id)) { title.appendChild(document.createTextNode(" ")); tag3d(title); }
     if (viewed.has(f.exp.id)) { const done = el("span", "palette-done", a); done.textContent = "済み"; }
     const desc = el("span", "palette-desc", a); desc.textContent = f.exp.concept;
     a.addEventListener("click", () => {
@@ -2565,6 +2608,7 @@
    * 撐滿實驗台；右欄的滑桿照樣能拉，曲線即時更新。再按一次（或 Esc）搬回右欄。
    * 搬的是同一個 DOM 節點，圖表的繪圖程式不需要知道自己被搬過。
    */
+  const tour = () => { const PL = engine(); return PL && PL.tour; };
   function updateStageChartBtn() {
     const btn = $("#stage-chart"), root = $("#sim-root");
     if (!btn || !root) return;
@@ -3152,7 +3196,7 @@
         return;
       }
       status.textContent = navigator.onLine
-        ? "基本の内容はオフラインで使えます。下のボタンを押すと、" + FLAT.length + " 個の実験、チャレンジ版、自由実験室、数式の表示をまとめて保存し（約 1.3 MB）、ネットがなくても開けるようになります。"
+        ? "基本の内容はオフラインで使えます。下のボタンを押すと、" + FLAT.length + " 個の実験、チャレンジ版、自由実験室、数式の表示をまとめて保存し（約 1.5 MB）、ネットがなくても開けるようになります。"
         : "いまネットにつながっていません。一度見た実験はそのまま開けます。";
     }
     describe();
@@ -3262,6 +3306,8 @@
     const stageNext = $("#stage-next"); if (stageNext) stageNext.addEventListener("click", () => stepStage(1));
     const stageFull = $("#stage-full"); if (stageFull) stageFull.addEventListener("click", toggleStageFullscreen);
     const stageChart = $("#stage-chart"); if (stageChart) stageChart.addEventListener("click", () => toggleStageChart());
+    const stageShare = $("#stage-share"); if (stageShare) stageShare.addEventListener("click", () => { const PL = engine(); if (PL && PL.share) PL.share.open(); });
+    const stageTour = $("#stage-tour"); if (stageTour) stageTour.addEventListener("click", () => { if (tour()) tour().toggle(); stageTour.blur(); });
     const stageThemeBtn = $("#stage-theme");
     if (stageThemeBtn) stageThemeBtn.addEventListener("click", () => {
       applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light");
@@ -3362,11 +3408,13 @@
           return;   // 選單開著時，方向鍵與空白鍵留給搜尋框
         }
         if (e.key === "Escape" && $("#sim-root").classList.contains("stage-chart-big")) { toggleStageChart(false); return; }
+        if (e.key === "Escape" && tour() && tour().open) { tour().close(); return; }
         if (e.key === "Escape" && !document.fullscreenElement) { exitStageMode(); return; }
         // 按著 Ctrl／⌘／Alt 的是瀏覽器的組合鍵（⌘F 頁內搜尋、⌘G 找下一個、⌘1 切分頁），不能攔
         if (e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
           if (e.key === "/") { e.preventDefault(); openStageMenu(); return; }
           if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleStageFullscreen(); return; }
+          if (e.key === "q" || e.key === "Q") { const s = $("#stage-share"); if (s) { e.preventDefault(); s.click(); } return; }
           if ((e.key === "g" || e.key === "G") && $("#stage-chart") && !$("#stage-chart").hidden) { e.preventDefault(); toggleStageChart(); return; }
           if (e.key === "1" || e.key === "2" || e.key === "3") {
             const tab = document.querySelector('#sim-root .stage-tab[data-pane="' + STAGE_PANES[+e.key - 1].key + '"]');
@@ -3392,7 +3440,8 @@
         const noMod = !e.ctrlKey && !e.metaKey && !e.altKey;
         if (!onWidget && e.key === " " && !e.repeat && noMod) {
           const playBtn = document.querySelector(".sim-transport-play");
-          if (playBtn && !playBtn.hidden) { e.preventDefault(); playBtn.click(); }
+          const go = playBtn && !playBtn.hidden ? playBtn : document.querySelector("#sim-root [data-trigger]");   // 沒有播放鍵的實驗：空白鍵＝發射、釋放
+          if (go) { e.preventDefault(); go.click(); }
         }
         /*
          * R＝全部重設；S＝單步。自學與上台都少一次滑鼠移動。
@@ -3402,6 +3451,11 @@
         if ((e.key === "r" || e.key === "R") && !e.repeat && noMod) {
           const resetBtn = document.querySelector(".sim-transport-reset");
           if (resetBtn && !resetBtn.hidden) { e.preventDefault(); resetBtn.click(); }
+        }
+        // N＝帶我做一遍：第一下開始，之後「示範／下一步」；Shift+N 回上一步
+        if ((e.key === "n" || e.key === "N") && !e.repeat && noMod && tour()) {
+          e.preventDefault();
+          if (e.shiftKey) tour().prev(); else tour().next();
         }
         if ((e.key === "s" || e.key === "S") && !e.repeat && noMod) {
           const stepBtn = document.querySelector(".sim-transport-btn");

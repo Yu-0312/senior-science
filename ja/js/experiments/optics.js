@@ -94,7 +94,8 @@
       D.arrow(ctx, ix, iy, cx, cy, { color: "#ffe08a", width: 2.4 });
       D.text(ctx, "入射", (ix + cx) / 2 - 26, (iy + cy) / 2 + 4, { color: "#ffe08a", size: 12 });
       // 反射：亮度依反射率
-      D.arrow(ctx, cx, cy, rx, ry, { color: "rgba(255,224,138," + (0.25 + 0.75 * Rf).toFixed(2) + ")", width: 1 + 2 * Rf, label: "反射 " + Math.round(Rf * 100) + "%" });
+      D.arrow(ctx, cx, cy, rx, ry, { color: "rgba(255,224,138," + (0.25 + 0.75 * Rf).toFixed(2) + ")", width: 1 + 2 * Rf });
+      D.text(ctx, "反射 " + Math.round(Rf * 100) + "%", rx + 6, ry - 6, { color: "#ffe08a", size: 12 });   // 光再暗，字也要看得到
       if (!tir) {
         D.arrow(ctx, cx, cy, tx, ty, { color: MC(), width: 1 + 1.6 * (1 - Rf) + 0.4, label: "屈折", lx: 8, ly: 14 });
         rTh2.set(th2 * 180 / Math.PI, 1);
@@ -288,6 +289,7 @@
                        : "正立で拡大した虚像");
       }
       rZone.set(zoneOf(u, Math.abs(f), conv));
+      cv.state = { conv, f: Math.abs(f), u, v, m, real, hObj: OBJ_H_CM, lens: LENS_CM, bench: BENCH_CM, screen: screenCm, off: offRail, t: clock.t };
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
@@ -741,7 +743,7 @@
         D.text(ctx, "d", slitX + 26, ay - 6, { color: "rgba(140,110,30,0.9)", size: 11, weight: "700" });
       }
       D.text(ctx, mode === "single" ? "単スリット" : "二重スリット d=" + sD.get().toFixed(2) + "mm",
-        slitX, H - 40, { color: PL.col("text-dim"), size: 11, align: "center" });
+        slitX, 17, { color: PL.col("text-dim"), size: 11, align: "center" });
 
       // 偵測器：裝上去就看得到，關聯「知道路徑」與「條紋消失」
       if (cDetect.get() && mode !== "single") {
@@ -802,6 +804,7 @@
       rCount.set(hits.length, 0);
       rVis.set(vis, 2);
       rMode.set(mode === "double" && !cDetect.get() ? "干渉あり" : "干渉なし");
+      cv.state = { lam: sLam.get(), rgb: lamColor, d: sD.get(), a: sW.get(), L: sL.get(), mode, detect: cDetect.get(), hits, flying, half, dx, vis, rate: sRate.get(), at: intensity, peak: mode === "single" ? 1 : 4 };
     }
 
     /* 可見光波長轉近似顏色，讓「換波長」在畫面上看得出來 */
@@ -1021,7 +1024,7 @@
     const randAng = k => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return (x - Math.floor(x)) * Math.PI; };
     function draw(dt) {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const th = sTh.get() * Math.PI / 180, cy = H * 0.46, I = Math.cos(th) ** 2;
+      const th = sTh.get() * Math.PI / 180, cy = H * 0.46, I = PL.cosd(sTh.get()) ** 2;
       const p1x = W * 0.36, p2x = W * 0.62, r = 40;
       g2x = p2x; gcy = cy;
       const AP = PL.apparatus;

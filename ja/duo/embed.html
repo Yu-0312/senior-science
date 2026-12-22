@@ -14,7 +14,7 @@
       if (maxh > 0) window.PhysicsLabCanvasMaxH = maxh;
     })();
   </script>
-  <link rel="stylesheet" href="../css/style.css?v=20261116-2110" />
+  <link rel="stylesheet" href="../css/style.css?v=20261223-0122" />
   <style>
     html, body { margin: 0; padding: 0; background: transparent; }
     /* 主站的實驗台版面用 container query（名稱 lab）切換左右兩欄；嵌入頁要自己提供這個容器 */
@@ -30,6 +30,8 @@
     .lab-sim { gap: 10px; }
     /* 觸控：播放鍵與滑桿拇指放大，手機與平板好按 */
     .sim-transport-play, .sim-transport-btn, .sim-transport-reset { min-height: 42px; border-radius: 12px; }
+    /* 這一頁沒有模組色，播放鍵用的是深綠色的強調色，深色字會看不清楚 */
+    [data-theme="light"] .sim-transport-play:not(.is-playing) { color: #fff; }
     input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; }
     input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
     /* 被外層指定為「這一題要動的滑桿」時加上提示框 */
@@ -39,21 +41,21 @@
 <body>
   <div id="sim-root"><div class="embed-status" id="boot-status">シミュレーションを読み込んでいます…</div></div>
 
-  <script src="../js/site-config.js?v=20261116-2110"></script>
-  <script src="../js/curriculum.js?v=20261116-2110"></script>
-  <script src="../js/advanced-curriculum.js?v=20261116-2110"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261116-2110"></script>
-  <script src="../js/extension-registry.js?v=20261116-2110"></script>
-  <script src="../js/open-curriculum.js?v=20261116-2110"></script>
-  <script src="../js/school-curriculum.js?v=20261116-2110"></script>
-  <script src="../js/exam-curriculum.js?v=20261116-2110"></script>
-  <script src="../js/sim-core.js?v=20261116-2110"></script>
-  <script src="../js/sim-tools.js?v=20261116-2110"></script>
-  <script src="../js/sim-insight.js?v=20261116-2110"></script>
-  <script src="../js/sim-observe.js?v=20261116-2110"></script>
-  <script src="../js/teaching-notes.js?v=20261116-2110"></script>
-  <script src="../js/sim-a11y.js?v=20261116-2110"></script>
-  <script src="../js/experiment-manifest.js?v=20261116-2110"></script>
+  <script src="../js/site-config.js?v=20261223-0122"></script>
+  <script src="../js/curriculum.js?v=20261223-0122"></script>
+  <script src="../js/advanced-curriculum.js?v=20261223-0122"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261223-0122"></script>
+  <script src="../js/extension-registry.js?v=20261223-0122"></script>
+  <script src="../js/open-curriculum.js?v=20261223-0122"></script>
+  <script src="../js/school-curriculum.js?v=20261223-0122"></script>
+  <script src="../js/exam-curriculum.js?v=20261223-0122"></script>
+  <script src="../js/sim-core.js?v=20261223-0122"></script>
+  <script src="../js/sim-tools.js?v=20261223-0122"></script>
+  <script src="../js/sim-insight.js?v=20261223-0122"></script>
+  <script src="../js/sim-observe.js?v=20261223-0122"></script>
+  <script src="../js/teaching-notes.js?v=20261223-0122"></script>
+  <script src="../js/sim-a11y.js?v=20261223-0122"></script>
+  <script src="../js/experiment-manifest.js?v=20261223-0122"></script>
   <script>
     (function () {
       "use strict";

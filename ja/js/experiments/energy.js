@@ -223,7 +223,7 @@
       // 只在這裡處理切換。先前另外掛了一個 addEventListener，
       // 兩個處理器會互相抵銷（一個設 true、另一個馬上 toggle 回 false）。
       if (!fellOff && !stopped) running = !running;
-    }, { primary: true });
+    }, { primary: true, trigger: true });
     PL.ui.button(row, "始点にもどす", resetRun);
 
     PL.ui.note(L.controls,
@@ -454,12 +454,14 @@
          * 能量明明變成 4.5 倍，畫面卻看不出任何差別，
          * 「質量」這根滑桿對學生來說等於沒有作用。
          *
-         * 改用固定的參考能量（最大質量 × g × 最高起點），
-         * 於是重的滑板長條就是明顯比較高，
-         * 而「三根長條加起來的高度不變」這個守恆的重點仍然成立。
+         * 後來改用固定的參考能量（最大質量 × g × 最高起點），重的滑板長條明顯比較高，
+         * 但預設的 1,328 J 只有滿格的八分之一，三根長條小到看不出誰在變。
+         * 現在和電表一樣分檔：總能量落在哪一檔就用哪一檔的滿格值（寫在卡片右上角），
+         * 同一檔裡質量變大長條就變高，「三根加起來的高度不變」這個守恆的重點也仍然成立。
          */
-        const REF = 90 * g * 12;
+        const REF = [2000, 5000, 12000].find(q => total <= q * 0.9) || 12000;
         const scale = REF / barH;
+        D.text(ctx, "最大目盛 " + REF + " J", barX + barW, barY + 4, { color: PL.col("text-faint"), size: 9, align: "right" });
         let cursor = barY + barH + 12;
         items.forEach((item, i) => {
           const w = barW / 3 - 6;
@@ -674,7 +676,7 @@
        */
       const bx = W - 160, by = 30, bw = 104, rowH = 17;   // 卡片寬 bw + 60，要整張留在畫布內
       const scale = bw / Math.max(1, Math.abs(Wg) * 1.6);
-      AP().infoCard && AP().infoCard(ctx, bx - 10, by - 24, bw + 60, 3 * (rowH + 12) + 40);
+      AP().infoCard && AP().infoCard(ctx, bx - 10, by - 24, bw + 60, 3 * (rowH + 18) + 44);
       D.text(ctx, "仕事の比較", bx, by - 8, { color: PL.col("text-dim"), size: 10.5, weight: "700" });
       /*
        * 淡色長條是走完全程的總功（讀數欄位的值），實色是小球「目前為止」做了多少功：
@@ -685,7 +687,7 @@
       [["重力の仕事 W_g", Wg, WgNow, PL.col("ok")],
        ["摩擦力の仕事 W_f", Wf, WfNow, PL.col("danger")],
        ["合力のした仕事", Wg + Wf, WgNow + WfNow, PL.col("accent-2")]].forEach((row, i) => {
-        const y = by + i * (rowH + 12);
+        const y = by + i * (rowH + 18);
         D.text(ctx, row[0], bx, y + 8, { color: PL.col("text-faint"), size: 9.5 });
         D.rect(ctx, bx, y + 12, bw, rowH, { fill: PL.theme.pale(0.07), r: 3 });
         const len2 = Math.min(bw, Math.abs(row[1]) * scale), lenNow = Math.min(bw, Math.abs(row[2]) * scale);
@@ -693,7 +695,7 @@
         if (lenNow > 0.5) D.rect(ctx, bx, y + 12, lenNow, rowH, { fill: row[3], r: 3 });
         D.text(ctx, PL.fmt(row[1], 1) + " J", bx + bw + 4, y + 25, { color: row[3], size: 10 });
       });
-      D.text(ctx, "うすい色＝全体　濃い色＝いままで", bx, by + 3 * (rowH + 12) + 8, { color: PL.col("text-faint"), size: 9 });
+      D.text(ctx, "うすい色＝全体　濃い色＝いままで", bx, by + 3 * (rowH + 18) + 10, { color: PL.col("text-faint"), size: 9 });
 
       PL.ui.caption(cv, sMu.get() <= 0
         ? "摩擦係数が 0：3 つの道すじで合計の仕事はまったく同じ。仕事をしているのは重力だけで、重力の仕事は高さの差だけで決まるから。"

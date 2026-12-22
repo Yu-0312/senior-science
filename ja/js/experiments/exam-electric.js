@@ -539,6 +539,7 @@
         gPuck.place(px * k, py * k);
         if (layers.indexOf("path") >= 0) gB.place(X(B.x) * k, Y(B.y) * k); else gB.hide();
       });
+      cv.state = { S, at: (x, y) => field(x, y, S).V / 1000, key: gridKey, wide: TW, high: TH, x: P.x, y: P.y, trail, q: qs, U: U * 1e3, K: K * 1e3, V: f.V / 1000, moving, stuck, fx: qs * f.ex, fy: qs * f.ey, map: layers.indexOf("map") >= 0, path: layers.indexOf("path") >= 0, A: { x: sX.get() / 100, y: sY.get() / 100 }, B };
       rV.set(f.V / 1000, 1); rU.set(U * 1e3, 2); rK.set(K * 1e3, 2); rW.set((U0 - U) * 1e3, 2); rE.set(Math.hypot(f.ex, f.ey) / 1000, 1);
       const fmtR = a => a.length ? a.map(x => ((x - X1) * 100).toFixed(1) + " cm").join("、") : "なし";
       dv.set(0, fmtR(rts.e)); dv.set(1, fmtR(rts.v)); dv.set(2, qs * QT * VA * 1e3, 2);
@@ -744,7 +745,7 @@
     const sN = PL.ui.slider(L.controls, { label: "こする回数 N", min: 0, max: 40, step: 1, value: 10, unit: "回", digits: 0, onInput: () => draw() });
     const sH = PL.ui.slider(L.controls, { label: "棒と紙くずの距離 h", min: 0.5, max: 10, step: 0.5, value: 3, unit: "cm", digits: 1, onInput: () => { if (!dragging) overPaper(); draw(); } });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "自動で 5 回こする", () => { auto = { t: 0, done: 0 }; clock.start(); }, { primary: true });
+    PL.ui.button(row, "自動で 5 回こする", () => { auto = { t: 0, done: 0 }; clock.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "紙くずの上に持っていく", () => { overPaper(); draw(); });
     const preset = (r, c) => () => { rodM = r; clothM = c; cRod.set(r); cCloth.set(c); push(sN, 10); push(sH, 3); overPaper(); draw(); };
     PL.ui.presets(L.controls, { label: "出題の場面", options: [
@@ -1133,6 +1134,7 @@
         gEnd.place(xr * k, (CY - Rp - 16) * k);
         gComp.place(cx * k, cy * k);
       });
+      cv.state = { I, N, L: Lc, R, dir: dirS, x, B: Bp, B0, Bc, Be, lines: flines, key: fieldKey, at: Bshape };
       rB.set(Bp, 3); rB0.set(B0, 3); rn.set(n, 0); rRat.set(Bc ? Bp / Bc * 100 : 0, 1);
       dv.set(0, Bc, 3); dv.set(1, Be, 3); dv.set(2, Bc ? (Be / Bc).toFixed(3) : "—");
       const ax = Math.abs(x), l = Lc / 2;

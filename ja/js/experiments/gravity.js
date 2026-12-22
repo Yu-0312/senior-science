@@ -59,7 +59,7 @@
    */
   PL.register("centripetal", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, undefined, { minH: 350 });
     let ang = 0, broken = false, fly = null, drop = 0, dropV = 0, gone = false;
     const sM = PL.ui.slider(L.controls, { label: "ゴム栓の質量 m", min: 0.01, max: 0.05, step: 0.005, value: 0.02, unit: "kg", digits: 3 });
     const sR = PL.ui.slider(L.controls, { label: "半径 r", min: 0.2, max: 0.8, step: 0.05, value: 0.5, unit: "m", digits: 2 });

@@ -190,6 +190,7 @@
 
       rRp.set(rp, 3); rRa.set(ra, 3); rV1.set(v1 * VK, 2); rV2.set(v2 * VK, 2);
       rTA.set(TA, 3); rTB.set(TB, 3); rK.set(kA, 2);
+      cv.state = { e, a, aB, M: MA, thB, TA, TB, r, v: v * VK, v1: v1 * VK, v2: v2 * VK, rp, ra };
       vd.set(e < 0.02 ? "e ≈ 0：ほぼ円軌道で、速さはほとんど変わらない。A が 1 周するのに " + fm(TA, 2) + " 年"
         : "e = " + fm(e, 2) + "：近日点の速さは遠日点の " + fm((1 + e) / (1 - e), 2) + " 倍（v₁/v₂ = r₂/r₁）", e < 0.02 ? "info" : "ok");
     }
@@ -472,7 +473,7 @@
       D.line(ctx, cx + 12 * Math.cos(phi), 44, cx, 44, "rgba(220,60,50,0.9)", 2.4);
       AP.steel(ctx, cx - 3, 52, 6, 6, 10);
       // 控制盒（牆上）與電纜
-      const bw = 168, bh = 66, bx = W - bw - 14, by = H - bh - 40;
+      const bw = W < 520 ? 132 : 168, bh = W < 520 ? 56 : 66, bx = W - bw - 14, by = H - bh - 40;
       AP.cable(ctx, [{ x: cx + 18, y: 42 }, { x: bx + bw / 2, y: 42 }, { x: bx + bw / 2, y: by }], "rgb(44,46,52)", 2.6, 3);
       AP.powerSupply(ctx, bx, by, bw, bh, fm(w * 60 / TAU, 1) + " rpm", { knob: (w - 1) / 8 });
       G.f0 = bx + 14; G.fl = bw - 64;
@@ -523,7 +524,12 @@
         const fL = u * Math.tan(th) / (r * s);
         D.arrow(ctx, B.bx, B.by, B.bx + (cx - B.bx) * fL, B.by + (yb - B.by) * fL, { color: col("ok"), width: 2.4, head: 8, dash: [5, 3], label: "合力（向心）", lx: -40, ly: 16 });
       }
-      // 右側受力圖（側視）
+      const Tn = m * g / Math.cos(th), P = TAU / w;
+      // 右側受力圖（側視）。手機上放不下兩張卡片：擺錘上已經畫了同樣的三支力，只留兩行式子
+      if (W < 520) {
+        T(ctx, "T sinθ = mω²r（向心力）", W - 12, 54, { color: col("text"), size: 11, align: "right" });
+        T(ctx, "P = 2π√(h/g) = " + fm(P, 2) + " s", W - 12, 72, { color: col("warn"), size: 11.5, weight: "700", align: "right" });
+      } else {
       const cw = Math.min(222, W * 0.3), cx0 = W - cw - 12, cy0 = 44;
       card(ctx, cx0, cy0, cw, [["力の図（横から見た図、mg を単位とする）", col("text"), 11, "700"]]);
       AP.infoCard(ctx, cx0, cy0 + 32, cw, 118);
@@ -535,16 +541,18 @@
       T(ctx, "T cosθ", Ox + 5, Oy - u2 + 10, { color: col("text-dim"), size: 10 });
       if (tx > 2) D.arrow(ctx, Ox, Oy, Ox - tx, Oy, { color: col("ok"), width: 2.2, head: 6 });
       T(ctx, "T sinθ = 合力", Ox - Math.max(tx, 4) - 4, Oy + 14, { color: col("ok"), size: 10, align: "left" });
-      const Tn = m * g / Math.cos(th), P = TAU / w;
       card(ctx, cx0, cy0 + 156, cw, [
         ["T cosθ = mg → T = " + fm(1 / Math.cos(th), 2) + " mg", col("text"), 11],
         ["T sinθ = mω²r（向心力）", col("text"), 11],
         ["tanθ = ω²r / g = " + fm(Math.tan(th), 2), col("text"), 11],
         ["P = 2π√(h/g) = " + fm(P, 2) + " s", col("warn"), 11.5, "700"]
       ]);
+      }
 
       rTh.set(th / DEG, 1); rR.set(r, 3); rH.set(h, 3); rV.set(w * r, 3); rP.set(P, 3); rT.set(Tn, 3); rF.set(m * w * w * r, 3);
       dv.set(0, Tn * Math.cos(th), 3); dv.set(1, m * g, 3); dv.set(2, Tn * Math.sin(th), 3); dv.set(3, m * w * w * r, 3);
+      const l2 = Math.min(1.6, 1.3 * l);
+      cv.state = { w, l, m, th, r, h, phi, T: Tn, P, mg: m * g, two: chk.get() ? { l: l2, th: theta(w, l2) } : null };
       if (th === 0) vd.set("ω² ≤ g/L（ω ≤ " + fm(Math.sqrt(g / l), 2) + " rad/s）：回り方が遅すぎて糸が開かず、おもりはつるした点の真下で回っているだけ", "warn");
       else vd.set("θ = " + fm(th / DEG, 1) + "°：T = mg/cosθ = " + fm(1 / Math.cos(th), 2) + " mg。周期は h = " + fm(h, 2) + " m だけで決まり、質量には関係しない", "ok");
     }
@@ -773,6 +781,7 @@
 
       // 節線數：滿足 (n − ½)λ < d 的 n 有幾個，兩側各一條
       const be = sBe.get() * DEG, t2 = Math.asin(Math.sin(be) * sRa.get()), nmax = Math.ceil(sD.get() / la + 0.5) - 1;
+      cv.state = { mode, F, wt: t * TAU * 0.9, la, wide: TWC, high: THC, f: sF.get(), al: sAl.get(), be: sBe.get(), ra: sRa.get(), w: sW.get(), d: sD.get(), t2: t2 / DEG, lines: 2 * nmax };
       rL.set(la, 2); rRef.set(sAl.get(), 0); rT2.set(t2 / DEG, 1); rL2.set(la * sRa.get(), 2); rLw.set(la / sW.get(), 2); rN.set(2 * nmax, 0);
       const msg = {
         reflect: ["入射角 " + fm(sAl.get(), 0) + "° = 反射角 " + fm(sAl.get(), 0) + "°：反射波と入射波が交わって格子もようになる", "ok"],

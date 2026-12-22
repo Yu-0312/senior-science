@@ -1097,7 +1097,7 @@
     }
 
     function refresh() {
-      rLoud.set(loudness() * 100, 0);
+      rLoud.set(Math.round(loudness() * 100), 0);
       rFirst.set(firstResonance(), 3);
       const fit = panel.draw([1 / sF.get(), sLen.get()]);
       if (fit && fit.slope > 0) {

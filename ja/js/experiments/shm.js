@@ -159,6 +159,7 @@
       D.arrow(ctx, bx, by + 18, bx, by + 18 + g * 3.2, { color: PL.col("danger"), width: 2.2, label: "mg" });
       D.text(ctx, g < 2.5 ? "月の上と同じ" : g < 5 ? "火星の上と同じ" : g < 11 ? "地球の表面" : "木星の近くと同じ", W - 20, 34, { color: PL.col("text"), size: 12, align: "right", weight: "700" });
       rT.set(TAU / w, 2); rTh.set(th * 180 / Math.PI, 1);
+      cv.state = { L: Lm, g, th, th0, T: TAU / w };
     }
     const anim = PL.loop(dt => { if (dt && !grabbed) t += dt; draw(); });
     cv.onResize(draw); anim.start();

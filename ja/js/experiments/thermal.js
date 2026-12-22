@@ -408,6 +408,7 @@
           { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
       }
 
+      cv.state = { ps: particles, x: pistonX, high: BOX_H, T: sT.get(), P: pressure, V: s.volume, vrms: s.vrms, v0: speedScale() };
       rP.set(pressure, 3);
       rV.set(s.volume, 3);
       rPV.set(pressure * s.volume, 3);
@@ -581,7 +582,7 @@
     const s2 = PL.ui.slider(L.controls, { label: "物体 2 の温度", min: 0, max: 100, step: 1, value: 20, unit: "°C", digits: 0, onInput: reset });
     const sm2 = PL.ui.slider(L.controls, { label: "物体 2 の質量", min: 0.5, max: 4, step: 0.5, value: 1, unit: "kg", digits: 1, onInput: reset });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "ふれさせる", () => { running = true; anim.start(); }, { primary: true });
+    PL.ui.button(row, "ふれさせる", () => { running = true; anim.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "リセット", reset);
     const rTf = PL.ui.readout(L.readouts, { label: "熱平衡の温度", unit: "°C" });
     const rT1 = PL.ui.readout(L.readouts, { label: "物体 1", unit: "°C" });
@@ -875,38 +876,29 @@
       D.line(ctx, thrX, barY - 8, thrX, barY + barH + 8, PL.col("warn"), 2.2);
       D.text(ctx, "おさえる力の境目", thrX, barY + barH + 20, { color: PL.col("warn"), size: 10, align: "center" });
 
-      const chainY = 110, bw = (pw - 36) / 3, bh = 54;
+      const chainY = 116, bw = (pw - 36) / 3, bh = 60;
       const chainBox = (i, title, sub, color, on) => {
         const x = px + i * (bw + 12);
-        D.rect(ctx, x, chainY, bw, bh, {
-          fill: on ? color : PL.theme.shade(0.4),
-          stroke: on ? color : PL.theme.pale(0.22), width: 1.5, r: 8
-        });
-        const ink = on ? "#141414" : PL.col("text-dim");
-        D.text(ctx, title, x + bw / 2, chainY + 20, { color: ink, size: 12, align: "center", weight: "700" });
-        D.text(ctx, sub, x + bw / 2, chainY + 40, { color: on ? "#222" : PL.col("text-faint"), size: 9.5, align: "center" });
+        D.rect(ctx, x, chainY, bw, bh, { fill: PL.theme.shade(0.4), stroke: on ? color : PL.theme.pale(0.22), width: on ? 2 : 1.5, r: 8 });
+        // 亮起來的那一格直接填（走 D.rect 會被墨色層壓暗成咖啡色）；顏色登記進去，上面的字才會選對
+        if (on) { PL.apparatus.rrPath(ctx, x + 1, chainY + 1, bw - 2, bh - 2, 7); ctx.fillStyle = color; ctx.fill(); }
+        D.text(ctx, title, x + bw / 2, chainY + (bw > 74 ? 24 : 35), { color: on ? "#141414" : PL.col("text-dim"), size: 13, align: "center", weight: "700" });
+        if (bw > 74) D.text(ctx, sub, x + bw / 2, chainY + 45, { color: on ? "#222222" : PL.col("text-faint"), size: 10.5, align: "center" });
         if (i < 2) D.text(ctx, "→", x + bw + 6, chainY + bh / 2 + 4, { color: PL.col("text-dim"), size: 14, align: "center" });
       };
       chainBox(0, "化学エネルギー", "アルコールランプ", "#e8c39e", heat > 5 && stage <= 2);
       chainBox(1, "内部エネルギー", "管の中の気体の圧力が上がる", "#e57373", stage >= 1);
       chainBox(2, "力学的エネルギー", "栓が運動エネルギーを得る", "#64b5f6", stage >= 3);
 
-      D.text(ctx, "108 課綱との対応", px, chainY + bh + 36, { color: PL.col("text-faint"), size: 10, weight: "700" });
-      D.text(ctx, "中学理科 · 物質とエネルギー／エネルギー資源：内部エネルギー、熱の移動、熱機関の紹介", px, chainY + bh + 54,
-        { color: PL.col("text-dim"), size: 10 });
-      D.text(ctx, "高校の必修でエネルギー保存（定性的）→ 選択で熱力学 → このサイトの heat-engine の効率の実験", px, chainY + bh + 70,
-        { color: PL.col("text-dim"), size: 10 });
-
-      const noteY = chainY + bh + 92;
-      D.rect(ctx, px, noteY, pw - 16, 78, { fill: PL.theme.shade(0.25), stroke: PL.theme.pale(0.16), width: 1, r: 8 });
-      D.text(ctx, stageName(stage), px + 12, noteY + 22, { color: MC(), size: 13, weight: "700" });
-      const tip = stage <= 1 ? "熱が伝わって内部エネルギーが増える。泡は水が沸騰に近づき、水蒸気が増えているしるし。"
-        : stage === 2 ? "圧力が栓をおさえる力に近づく：栓が細かくふるえはじめ、もうすぐ飛ぶ。"
-        : stage === 3 ? "気体が膨張して栓に仕事をする：内部エネルギー ↓、栓の力学的エネルギー ↑。管の口に白いけむりが出る。"
-        : "白いけむりが消えて、演示は終わり。もう一度見るにはリセットを押す。これはくり返し動く熱機関ではない。";
-      D.text(ctx, tip, px + 12, noteY + 46, { color: PL.col("text-dim"), size: 10.5 });
-      D.text(ctx, "108 課綱：中学の内部エネルギー／熱機関 → 高校の熱力学へのつながり", px + 12, noteY + 66,
-        { color: PL.col("text-faint"), size: 9.5 });
+      // 現在走到哪一步。每一步兩句，分兩行寫，窄畫面也放得下（課綱對應寫在頁面下方，不佔實驗台）
+      const noteY = chainY + bh + 26;
+      D.rect(ctx, px, noteY, pw - 16, 82, { fill: PL.theme.shade(0.25), stroke: PL.theme.pale(0.16), width: 1, r: 8 });
+      D.text(ctx, stageName(stage), px + 12, noteY + 24, { color: MC(), size: 13.5, weight: "700" });
+      const tip = stage <= 1 ? ["熱が伝わり、内部エネルギーが増える。", "泡は、水が沸騰に近づき水蒸気が増えたしるし。"]
+        : stage === 2 ? ["圧力が栓の抵抗に近づく。", "栓が細かく震え始め、もうすぐ飛び出す。"]
+        : stage === 3 ? ["気体が膨張し、栓に仕事をする。", "内部エネルギー ↓、栓の力学的エネルギー ↑。管の口に白い霧が出る。"]
+        : ["白い霧が消えて、演示はおしまい。", "これは連続して回る熱機関ではありません。もう一度見るにはリセットを押します。"];
+      tip.forEach((line, i) => D.text(ctx, line, px + 12, noteY + 47 + i * 20, { color: PL.col("text-dim"), size: 11.5 }));
 
       rStage.set(stageName(stage));
       rU.set(U, 1);

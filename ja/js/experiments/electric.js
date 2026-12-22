@@ -679,7 +679,7 @@
     const guideNote = PL.ui.note(L.controls, "");
     const guideRow = PL.ui.buttonRow(L.controls);
     const guidePrev = PL.ui.button(guideRow, "前へ", () => setGuideStep(guideStep - 1));
-    const guideNext = PL.ui.button(guideRow, "次の段階", () => setGuideStep(guideStep + 1), { primary: true });
+    const guideNext = PL.ui.button(guideRow, "次へ", () => setGuideStep(guideStep + 1), { primary: true });
 
     const rI = PL.ui.readout(L.readouts, { label: "電流 I", unit: "A" });
     const rU = PL.ui.readout(L.readouts, { label: "端子電圧 U", unit: "V" });
@@ -885,7 +885,7 @@
    */
   PL.register("resistors", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.56);
+    const cv = PL.canvas.create(L.canvasWrap, 0.56, undefined, { minH: 300 });
     let flow = 0;
     const sCfg = PL.ui.select(L.controls, { label: "つなぎ方", value: "series", options: [{ value: "series", label: "直列" }, { value: "parallel", label: "並列" }], onChange: draw });
     const sR1 = PL.ui.slider(L.controls, { label: "抵抗 R₁", min: 1, max: 20, step: 1, value: 6, unit: "Ω", digits: 0, onInput: draw });
@@ -895,14 +895,15 @@
     const rItot = PL.ui.readout(L.readouts, { label: "全体の電流", unit: "A" });
     const rBranch = PL.ui.readout(L.readouts, { label: "枝の電流", unit: "A" });
     /* 電阻方塊：長度正比於電阻值，因此「哪一顆比較大」用看的就知道 */
-    function resBox(ctx, x, y, r, lab, volts, amps) {
+    function resBox(ctx, x, y, r, lab, volts, amps, side) {
       const w = 26 + r * 3.4;                     // 1Ω→29px、20Ω→94px
       /* 畫成真的線繞電阻，但長度仍正比於阻值——「這顆比較擋」的視覺隱喻要留著，
          只是把課本符號換成學生在實驗桌上會拿到的那個東西。 */
       PL.apparatus.resistorBox(ctx, x + w / 2, y, w, null, false);
       D.text(ctx, lab + " = " + r + " Ω", x + w / 2, y - 19, { color: MC(), size: 10.5, align: "center", weight: "700" });
-      D.text(ctx, PL.fmt(volts, 1) + " V ／ " + PL.fmt(amps, 2) + " A", x + w / 2, y + 30,
-        { color: PL.col("text-dim"), size: 10, align: "center" });
+      // 串聯時電阻正下方是伏特計的兩條導線：數字寫到外側，不和導線疊在一起
+      D.text(ctx, PL.fmt(volts, 1) + " V ／ " + PL.fmt(amps, 2) + " A", side ? x + (side < 0 ? -8 : w + 8) : x + w / 2, y + (side ? 24 : 30),
+        { color: PL.col("text-dim"), size: 10, align: side ? (side < 0 ? "right" : "left") : "center" });
       return w;
     }
 
@@ -945,32 +946,33 @@
       AP.circuitBoard(ctx, W, H, false);
       /* 接上數位電表：伏特計並聯在電阻兩端、安培計串在主線上——課本量測串並聯的做法 */
       const x0 = 56, x1 = W - 56, top = Math.round(H * 0.28), cy = Math.round(H * 0.8);
-      const MW = 76, MH = 92, blue = "rgb(52,98,178)";
+      const tight = W < 520, MW = tight ? 66 : 76, MH = tight ? 80 : 92, off = tight ? 68 : 88, blue = "rgb(52,98,178)";   // 手機上電表小一號，三顆才排得下
       const meterAt = (cx, y, val, unit) => AP.multimeter(ctx, cx - MW / 2, y, MW, MH, PL.fmt(val, val >= 10 ? 1 : 2), { unit });
       // 電池組：高度正比於電壓
-      const bh = Math.max(26, 12 + V * 1.6), by = (top + cy) / 2 - bh / 2;
+      const bh = Math.max(26, 12 + V * 1.6), mid = tight ? (top + cy - MH + 14) / 2 : (top + cy) / 2, by = mid - bh / 2;
       WIRELINE(ctx, x0, top, x0, cy, WIRECOLOR, 2);
       AP.battery(ctx, x0 - 15, by, 30, bh);
-      rg = { W, series, mid: (top + cy) / 2 }; gV.place(x0, by);
-      D.text(ctx, V + " V", x0 - 21, by + bh / 2 + 4, { color: PL.col("text"), size: 12, align: "right", weight: "700" });
+      rg = { W, series, mid }; gV.place(x0, by);
+      D.text(ctx, V + " V", x0 - 25, by + bh / 2 + 4, { color: PL.col("text"), size: 12, align: "right", weight: "700" });
       // 主線上的安培計（坐在下方導線上，兩個接孔就是導線的斷點）
-      const amX = Math.round(W * 0.26), amY = cy - MH + 14;
+      // 窄畫面讓開左邊那顆伏特計（串聯時它在中線左邊 off px）
+      const amX = Math.round(series ? Math.min(W * 0.26, W / 2 - off - MW - 10) : W * 0.26), amY = cy - MH + 14;
       WIRELINE(ctx, x1, top, x1, cy, WIRECOLOR, 2);
       WIRELINE(ctx, x0, cy, amX - MW * 0.18, cy, WIRECOLOR, 2); WIRELINE(ctx, amX + MW * 0.18, cy, x1, cy, WIRECOLOR, 2);
       currentDots(ctx, x1, cy, amX + MW * 0.18, cy, Itot); currentDots(ctx, amX - MW * 0.18, cy, x0, cy, Itot);
       meterAt(amX, amY, Itot, "A");
-      D.text(ctx, "電流計（直列）", amX + MW / 2 + 8, amY + 14, { color: PL.col("text-dim"), size: 10 });
+      D.text(ctx, "電流計（直列）", amX, amY + MH + 15, { color: PL.col("text-dim"), size: 10, align: "center" });
       const vlead = (ax, ay, bx2, low, jack) => AP.cable(ctx, [{ x: ax, y: ay }, { x: ax, y: low }, { x: bx2, y: low }, jack], blue, 1.8, 0);
       if (series) {
         // 串聯：兩顆電阻首尾相接，電流處處相同；兩顆伏特計各量一顆電阻的電壓
         const w1 = 26 + R1 * 3.4, w2 = 26 + R2 * 3.4, startX = (W - (w1 + w2 + 30)) / 2;
         WIRELINE(ctx, x0, top, startX, top, WIRECOLOR, 2); currentDots(ctx, x0, top, startX, top, Itot);
-        resBox(ctx, startX, top, R1, "R₁", Itot * R1, Itot);
+        resBox(ctx, startX, top, R1, "R₁", Itot * R1, Itot, -1);
         WIRELINE(ctx, startX + w1, top, startX + w1 + 30, top, WIRECOLOR, 2); currentDots(ctx, startX + w1, top, startX + w1 + 30, top, Itot);
-        resBox(ctx, startX + w1 + 30, top, R2, "R₂", Itot * R2, Itot);
+        resBox(ctx, startX + w1 + 30, top, R2, "R₂", Itot * R2, Itot, 1);
         WIRELINE(ctx, startX + w1 + 30 + w2, top, x1, top, WIRECOLOR, 2); currentDots(ctx, startX + w1 + 30 + w2, top, x1, top, Itot);
         const vy = top + 44, low = vy + MH + 8;
-        [[W / 2 - 88, startX, startX + w1, Itot * R1], [W / 2 + 88, startX + w1 + 30, startX + w1 + 30 + w2, Itot * R2]].forEach(m => {
+        [[W / 2 - off, startX, startX + w1, Itot * R1], [W / 2 + off, startX + w1 + 30, startX + w1 + 30 + w2, Itot * R2]].forEach(m => {
           const jk = { black: { x: m[0] - MW * 0.18, y: vy + MH - 14 }, red: { x: m[0] + MW * 0.18, y: vy + MH - 14 } };
           vlead(m[1], top, jk.black.x, low, jk.black); vlead(m[2], top, jk.red.x, low + 5, jk.red);
           meterAt(m[0], vy, m[3], "V");
@@ -1054,7 +1056,8 @@
         ctx.moveTo(pcx + Math.cos(a) * r0, pcy + Math.sin(a) * r0); ctx.lineTo(pcx + Math.cos(a) * R * 0.95, pcy + Math.sin(a) * R * 0.95);
       }
       ctx.stroke(); ctx.restore();
-      (bipolar ? ["−", "0", "+"] : ["0", "0.5", "1"]).forEach((tx, i) => {
+      // 手機上錶面太小，三個數字會疊成一團：只留指針和單位
+      if (R >= 24) (bipolar ? ["−", "0", "+"] : ["0", "0.5", "1"]).forEach((tx, i) => {
         const a = -Math.PI / 2 + (i - 1) * span;
         D.text(ctx, tx, pcx + Math.cos(a) * R * 0.52, pcy + Math.sin(a) * R * 0.52 + 3, { color: "#33363c", size: 8.5, align: "center", weight: "700" });
       });

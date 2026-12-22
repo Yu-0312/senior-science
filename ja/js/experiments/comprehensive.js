@@ -32,24 +32,7 @@
     "surface-tension": lab("surface", ["毛細管の半径", 0.1, 2.5, 0.45, "mm", 0.01, 2], ["表面張力 γ", 0.02, 0.09, 0.072, "N/m", 0.001, 3], "毛細管で上がる高さ", "cm", (radius, gamma) => 2 * gamma * 0.94 / (1000 * 9.8 * radius * 1e-3) * 100, (radius, gamma, height) => "管が細いほど液面は高く上がる：" + PL.fmt(height, 2) + " cm", (x, gamma) => 2 * gamma * 0.94 / (1000 * 9.8 * x * 1e-3) * 100)
   };
 
-  /*
-   * 讀數小卡的寬度隨文字長度收縮。原本寫死 156～180px：桌機畫布 900px 寬時剛好，
-   * 手機畫布只有 350px，一張卡就佔掉一半寬度，蓋住右上角的公式與標註。
-   */
-  function cardWidth(ctx, title, value, maxW) {
-    if (!ctx || typeof ctx.measureText !== "function") return maxW;
-    ctx.save();
-    ctx.font = "9px system-ui, sans-serif"; const a = ctx.measureText(String(title)).width || 0;
-    ctx.font = "700 11px system-ui, sans-serif"; const b = ctx.measureText(String(value)).width || 0;
-    ctx.restore();
-    const w = Math.ceil(Math.max(a, b) + 22);
-    return isFinite(w) && w > 0 ? Math.max(64, Math.min(maxW, w)) : maxW;
-  }
-  function label(ctx, x, y, title, value, color) {
-    D.rect(ctx, x, y, cardWidth(ctx, title, value, 156), 36, { fill: PL.theme.shade(0.82), stroke: color, width: 1, r: 6 });
-    D.text(ctx, title, x + 10, y + 13, { color: PL.col("text-faint"), size: 9 });
-    D.text(ctx, value, x + 10, y + 27, { color, size: 11, weight: "700" });
-  }
+  const label = (ctx, x, y, title, value, color) => PL.apparatus.readoutPill(ctx, x, y, title, value, color, 156);
 
   /* ---------- 場景共用小工具 ---------- */
   const AP = PL.apparatus;
@@ -820,8 +803,12 @@
     ctx.strokeStyle = PL.theme.isLight() ? "rgba(70,110,140,0.85)" : "rgba(200,226,240,0.8)"; ctx.lineWidth = 2.2; ctx.strokeRect(tx0, tTop, tx1 - tx0, tb - tTop);
     AP.steel(ctx, tx0 - 6 * s, tb, tx1 - tx0 + 12 * s, 8 * s, -8);
     const Wt = m * 9.8e-3, Bf = Math.min(Wt, V * 9.8e-3) * (rho < 1.03 ? 1 : 0) + (rho >= 1.03 ? V * 9.8e-3 : 0), sc = F => (8 + 60 * F / 20) * s, cy = top + side / 2, dn = Math.min(sc(Wt), benchY + 30 * s - cy);
-    D.arrow(ctx, ox + side / 2 + 14 * s, cy, ox + side / 2 + 14 * s, cy + dn, { color: "#e0473c", width: 3, label: "重力 " + PL.fmt(Wt, 2) + " N", lsize: 10.5 });
-    D.arrow(ctx, ox - side / 2 - 14 * s, cy, ox - side / 2 - 14 * s, cy - sc(Bf), { color: "#2f7fd8", width: 3, label: "浮力 " + PL.fmt(Bf, 2) + " N", lsize: 10.5 });
+    // 標籤寫在箭頭外側的水裡：寫在箭頭尖端會跨在水面上，一半底色深、一半淺，兩邊都看不清楚
+    const gx = ox + side / 2 + 14 * s, fx = ox - side / 2 - 14 * s, ly = Math.max(cy, wTop + 14 * s);
+    D.arrow(ctx, gx, cy, gx, cy + dn, { color: "#e0473c", width: 3 });
+    D.arrow(ctx, fx, cy, fx, cy - sc(Bf), { color: "#2f7fd8", width: 3 });
+    D.text(ctx, "重力 " + PL.fmt(Wt, 2) + " N", gx + 10 * s, ly + 4 * s, { color: PL.col("danger"), size: 11.5, weight: "700" });
+    D.text(ctx, "浮力 " + PL.fmt(Bf, 2) + " N", fx - 10 * s, ly + 4 * s, { color: PL.col("accent-2"), size: 11.5, align: "right", weight: "700" });
     TX(ctx, "② 水に入れる", ox, tTop - 14 * s, 11.5, "center");
     const verdict = rho < 0.97 ? "密度が水より小さい → 水面に浮く。沈んでいる部分 " + PL.fmt(Math.min(1, rho) * 100, 0) + "%" : rho < 1.03 ? "密度が水と同じくらい → 水中で止まる" : "密度が水より大きい → 底まで沈む";
     TX(ctx, "近いもの：" + mat[0] + "　" + verdict, W / 2, benchY + 26 * s, 12, "center");
@@ -924,7 +911,7 @@
       // 還在爬升時，用虛線標出最後會停的高度：先預測，再看水爬上去
       if (Math.abs(h - heq[i]) > 0.02 && lift === 0) D.line(ctx, x - tw / 2 - 5 * s, eqTop, x + tw / 2 + 5 * s, eqTop, sel ? "#e0843a" : PL.col("text-dim"), 1.2, [3, 3]);
       TX(ctx, PL.fmt(h, h < 10 ? 2 : 1) + " cm", x + tw / 2 + 5 * s, top + 4, sel ? 12 : 10, "left", null, sel ? 1 : 0);
-      TX(ctx, (sel ? "この " : "") + "r = " + PL.fmt(rr, 2) + " mm", x, benchY + 20 * s, 10, "center", sel ? null : PL.col("text-dim"), sel ? 1 : 0);
+      TX(ctx, (sel && W >= 600 ? "この " : "") + "r = " + PL.fmt(rr, 2) + " mm", x, benchY + 18 * s, 10, "center", sel ? null : PL.col("text-dim"), sel ? 1 : 0);
       if (heq[i] * ppc > wy - tubeTop0 - 4 * s) TX(ctx, "（管の長さをこえる）", x, tubeTop0 - 4 * s, 9.5, "center", "#e0473c", 0);
     });
     if (st.grips) st.grips[0].place(dx1 - 34 * s, tubeTop + 19 * s);   // 抓管架右端（左端靠畫布邊，提示文字會被切掉）
@@ -953,7 +940,7 @@
     TX(ctx, "拡大図：へこんだ液面", ix, iy + ir + 16 * s, 10.5, "center");
     TX(ctx, "表面張力が管の壁にそって上に引く", ix, iy - ir - 10 * s, 10.5, "center", "#e0473c");
     TX(ctx, "液体：" + liq, W - 16 * s, 44 * s, 11, "right");
-    TX(ctx, "h = 2γcosθ / (ρgr)：管が細く γ が大きいほど高く上がる", W / 2, H - 12 * s, 11, "center");
+    TX(ctx, "h = 2γcosθ / (ρgr)：管が細く γ が大きいほど高く上がる", W - 14 * s, H - 12 * s, 11, "right");
     label(ctx, 20, 18, "毛細管で上がる高さ", PL.fmt(hh, 2) + " cm", c);
   };
 

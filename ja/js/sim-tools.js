@@ -351,8 +351,9 @@
     let dpr = 1, needsPaint = true, raf = 0, destroyed = false;
 
     function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = cv.W, h = cv.H;
+      // 版面尺寸用 cssW／cssH，繪圖座標用 cv.W／cv.H（大畫布整台放大時兩者不同，見 sim-core 的 stageZoom）
+      const px = Math.min(2, window.devicePixelRatio || 1), w = cv.cssW || cv.W, h = cv.cssH || cv.H;
+      dpr = px * (cv.zoom || 1);
       /*
        * 對齊主畫布：.sim-canvas-wrap 有內距，畫布並不是從容器的左上角開始。
        * 用畫布自己回報的 offset 定位，工具的座標系才會和畫布逐像素重合。
@@ -363,8 +364,8 @@
       host.style.height = h + "px";
       overlay.style.width = w + "px";
       overlay.style.height = h + "px";
-      overlay.width = Math.round(w * dpr);
-      overlay.height = Math.round(h * dpr);
+      overlay.width = Math.round(w * px);
+      overlay.height = Math.round(h * px);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       needsPaint = true;
     }

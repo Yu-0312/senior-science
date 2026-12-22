@@ -1,0 +1,245 @@
+/*
+ * bench.css — 實驗台外掛的樣式：立體器材、帶我做一遍、分享
+ *
+ * 只有打開實驗才用得到，所以不放在 style.css（首頁不必先下載）；
+ * 由 app.js 的 ensureEngine() 和引擎一起載入。顏色一律用 style.css 定義的變數。
+ */
+
+/* ===========================================================================
+   立體器材（sim-3d.js、lab3d/）
+   工具列在畫布上方：左邊切換立體／平面，中間是鏡位，右邊標示器材名稱。
+   畫面上只留三樣東西：一個主讀數、一句解說、需要時才出現的標籤。
+   =========================================================================== */
+.view3d-bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 12px 0; flex: none; }
+.view3d-bar button {
+  font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1; min-height: 32px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-dim); cursor: pointer;
+  white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+}
+.view3d-bar button:hover { color: var(--text); border-color: var(--text-faint); }
+.view3d-bar button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.view3d-seg { display: inline-flex; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--tint-2); }
+.view3d-seg button { border: 0; min-height: 28px; padding: 0 14px; }
+.view3d-seg button.is-on { background: var(--accent); color: var(--on-accent); }
+.view3d-seg button.is-loading { opacity: .65; cursor: progress; }
+.view3d-cams { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.view3d-cams[hidden], .view3d-parts[hidden] { display: none; }
+.view3d-cams button.is-on, .view3d-parts.is-on { color: var(--text); border-color: var(--text); }
+.view3d-parts { margin-left: auto; }
+.view3d-note { margin: 0; font-size: 12.5px; color: var(--text-dim); }
+
+.sim-canvas-wrap.is-3d { position: relative; }
+.sim-canvas-wrap.is-3d > canvas.sim-canvas { visibility: hidden; }
+.sim-canvas-wrap.is-3d > .sim-handles, .sim-canvas-wrap.is-3d > .sim-tool-host { display: none; }
+.lab-sim.is-3d .sim-visual-panel > .sim-caption, .lab-sim.is-3d .sim-canvas-wrap > .sim-caption { display: none; }
+.lab-sim.is-3d .sim-tools-bar { display: none; }
+body.stage-only .sim-visual-panel > .sim-canvas-wrap.is-3d { flex: 1 1 auto; }
+.lab3d {
+  position: absolute; inset: 8px 12px 12px; overflow: hidden; border-radius: 12px; isolation: isolate;
+  background: radial-gradient(115% 95% at 50% 36%, #fdfbf5 0%, #efe9dd 50%, #d8cfbf 100%);
+  --lab-ink: #20262c; --lab-dim: #55606a; --lab-pill: rgba(255, 253, 248, .9); --lab-edge: rgba(50, 44, 34, .16);
+}
+.lab3d.is-night {
+  background: radial-gradient(115% 95% at 50% 34%, #41505f 0%, #232d38 48%, #10151b 100%);
+  --lab-ink: #f2f0ea; --lab-dim: #b4bdc5; --lab-pill: rgba(22, 28, 35, .84); --lab-edge: rgba(255, 255, 255, .16);
+}
+.lab3d-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; cursor: grab; touch-action: pan-y; outline: none; }
+body.stage-only .lab3d-canvas, :fullscreen .lab3d-canvas { touch-action: none; }
+.lab3d.is-grab .lab3d-canvas { cursor: grabbing; }
+.lab3d-canvas:focus-visible { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent); }
+.lab3d-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; transition: opacity .35s; }
+.lab3d-tag {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 13px; font-weight: 700; line-height: 1.25; padding: 3px 9px;
+  border-radius: 7px; color: var(--lab-ink); background: var(--lab-pill); border: 1px solid var(--lab-edge); will-change: transform;
+}
+.lab3d-tag[hidden] { display: none; }
+.lab3d-tag.is-part { font-weight: 600; font-size: 12.5px; color: var(--lab-ink); border-style: dashed; }
+.lab3d-tag.is-vec { font-family: "Times New Roman", "Noto Serif TC", serif; font-style: italic; font-size: 17px; padding: 1px 8px 2px; }
+.lab3d-tag.is-blue { color: #fff; background: #2f6fc4; border-color: transparent; }
+.lab3d-tag.is-warn { color: #2b1d02; background: #ffc34d; border-color: transparent; }
+.lab3d-tag.is-red { color: #fff; background: #bf3b30; border-color: transparent; }
+.lab3d-tag.is-green { color: #fff; background: #1f7a5a; border-color: transparent; }
+.lab3d-tag.is-text { font-family: inherit; font-style: normal; font-size: 13px; }
+.lab3d-hero {
+  position: absolute; right: 12px; top: 12px; text-align: right; pointer-events: none; color: var(--lab-ink); font-variant-numeric: tabular-nums;
+  padding: 7px 14px 9px; border-radius: 12px; background: color-mix(in srgb, var(--lab-pill) 82%, transparent);
+}
+.lab3d-hero-k { display: block; font-size: 13px; font-weight: 600; color: var(--lab-dim); }
+.lab3d-hero b { font-size: clamp(30px, 4.4vw, 58px); font-weight: 800; line-height: 1.05; letter-spacing: -.01em; }
+.lab3d-hero i { font-style: normal; font-size: clamp(14px, 1.5vw, 20px); font-weight: 700; margin-left: 5px; color: var(--lab-dim); }
+.lab3d-cap {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; width: max-content; max-width: min(900px, calc(100% - 28px));
+  padding: 9px 15px; border-radius: 10px; font-size: 14px; font-weight: 600; line-height: 1.55; color: var(--lab-ink); text-wrap: balance;
+  background: var(--lab-pill); border: 1px solid var(--lab-edge); pointer-events: none;
+}
+body.stage-only .lab3d-cap { font-size: clamp(14px, 1.25vw, 19px); }
+.lab3d-tip { position: absolute; left: 12px; top: 12px; margin: 0; font-size: 12px; color: var(--lab-dim); pointer-events: none; padding: 4px 9px; border-radius: 8px; background: color-mix(in srgb, var(--lab-pill) 82%, transparent); }
+.lab3d-tip[hidden] { display: none; }
+@media (max-width: 760px) {
+  .view3d-bar { padding: 8px 10px 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .view3d-bar::-webkit-scrollbar { display: none; }
+  .view3d-cams { flex-wrap: nowrap; }
+  .view3d-parts { margin-left: 0; }
+  .sim-canvas-wrap.is-3d { min-height: 380px; }
+  .lab3d { inset: 8px; }
+  .lab3d-hero { right: 8px; top: 8px; padding: 5px 10px 6px; }
+  .lab3d-cap { bottom: 8px; font-size: 13px; padding: 7px 11px; }
+  .lab3d-tag { font-size: 12px; }
+}
+@media (pointer: coarse) { .view3d-bar button { min-height: 40px; } .view3d-seg button { min-height: 36px; } }
+@media print { .view3d-bar, .lab3d { display: none; } .sim-canvas-wrap.is-3d > canvas.sim-canvas { visibility: visible; } }
+
+/* ===========================================================================
+   帶我做一遍（sim-tour.js）
+   放在畫布正下方、跟著版面走，不蓋住器材。現在該動、該看的東西外面加一圈主色框。
+   =========================================================================== */
+.sim-tour {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; flex: none;
+  margin: 0 12px 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel-solid));
+}
+.sim-tour p { margin: 0; }
+.sim-tour-count { font-size: 12.5px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-tour-text { font-size: 15px; font-weight: 650; line-height: 1.6; color: var(--text); text-wrap: pretty; }
+.sim-tour.is-done .sim-tour-text { font-weight: 750; }
+.sim-tour-live { margin-top: 4px !important; font-size: 13.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.sim-tour-live[hidden] { display: none; }
+.sim-tour-live b { font-size: 17px; color: var(--text); }
+.sim-tour-extra:empty { display: none; }
+.sim-tour-answer { margin: 6px 0 0 !important; font-size: 15px; line-height: 1.6; color: var(--text); font-weight: 750; }
+.sim-tour-points { margin: 8px 0 0; padding: 0 0 0 1.5em; font-size: 14px; line-height: 1.7; color: var(--text-dim); columns: 2 260px; column-gap: 28px; }
+.sim-tour-points li { break-inside: avoid; }
+.sim-tour-act { display: flex; gap: 8px; align-items: center; }
+.sim-tour-btn, .sim-tour-choice {
+  font: inherit; font-size: 13.5px; font-weight: 700; min-height: 38px; padding: 0 14px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--panel-solid); color: var(--text);
+}
+.sim-tour-btn:hover:not(:disabled), .sim-tour-choice:hover { border-color: var(--text-faint); }
+.sim-tour-btn:disabled { opacity: .45; cursor: default; }
+.sim-tour-btn:focus-visible, .sim-tour-choice:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.sim-tour-btn.is-main { background: var(--accent); color: var(--on-accent); border-color: transparent; min-width: 92px; }
+.sim-tour-btn.is-quit { border-color: transparent; background: none; color: var(--text-dim); padding: 0 8px; }
+.sim-tour-choice { margin: 8px 8px 0 0; min-width: 72px; }
+.sim-tour-choice.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel-solid)); }
+.tour-target { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 8px; animation: tour-ring 1.3s ease-in-out 3; }
+@keyframes tour-ring { 50% { outline-color: color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 8px; } }
+/* 最少留兩行高：每一步的字數不同，畫面才不會一直忽大忽小 */
+body.stage-only .sim-tour { margin: 0 12px 10px; padding: 10px 14px; min-height: 84px; }
+body.stage-only .sim-tour-text, body.stage-only .sim-tour-answer { font-size: clamp(16px, 1.45vw, 23px); line-height: 1.5; }
+body.stage-only .sim-tour-live b { font-size: clamp(18px, 1.6vw, 26px); }
+body.stage-only .sim-tour-points { font-size: clamp(14px, 1.15vw, 18px); line-height: 1.55; margin-top: 4px; }
+.sim-command-tour { border-color: var(--accent) !important; color: var(--accent) !important; font-weight: 800; }
+.sim-command-tour[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent) !important; }
+@media (max-width: 760px) {
+  /* 手機：滑桿在畫布下面，導覽固定在螢幕底部，捲到哪裡都看得到下一步 */
+  .sim-tour { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 60; margin: 0; padding: 10px 12px; grid-template-columns: auto minmax(0, 1fr); box-shadow: 0 10px 34px rgba(0, 0, 0, .28); max-height: 46vh; overflow: auto; }
+  .sim-tour-act { grid-column: 1 / -1; justify-content: flex-end; }
+  .sim-tour-text, .sim-tour-answer { font-size: 14px; }
+  .sim-tour-points { columns: auto; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .tour-target { animation: none; } }
+@media print { .sim-tour { display: none; } .tour-target { outline: none; } }
+.lab-sim.is-touring .lab3d-cap { display: none; }
+
+/* ===========================================================================
+   分享現在這個畫面（sim-share.js）
+   =========================================================================== */
+.share-back { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 16px; background: rgba(10, 14, 20, .62); }
+.share-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; width: min(760px, 100%); max-height: 100%; overflow: auto; padding: 24px; border-radius: 16px; background: var(--panel-solid); color: var(--text); outline: none; box-shadow: 0 24px 70px rgba(0, 0, 0, .4); }
+.share-qr { width: min(300px, 62vw); aspect-ratio: 1; padding: 6px; border-radius: 12px; background: #fff; }
+.share-qr svg { display: block; width: 100%; height: 100%; }
+.share-side h2 { margin: 0 0 6px; font-size: 21px; line-height: 1.35; }
+.share-side p { margin: 0 0 14px; font-size: 14.5px; line-height: 1.65; color: var(--text-dim); }
+.share-link { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--tint-2); color: var(--text); font: inherit; font-size: 13px; }
+.share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.share-btn { font: inherit; font-size: 14px; font-weight: 700; min-height: 40px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+.share-btn.is-main { background: var(--accent); color: var(--on-accent); border-color: transparent; min-width: 104px; }
+.share-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.share-note { margin: 0 0 10px; padding: 9px 13px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); }
+/* 上台時坐最後一排也要掃得到 */
+body.stage-only .share-box { width: min(1080px, 100%); }
+body.stage-only .share-qr { width: min(64vh, 560px); }
+@media (max-width: 640px) { .share-box { grid-template-columns: 1fr; justify-items: center; padding: 18px; gap: 14px; } .share-side { width: 100%; } }
+@media print { .share-back { display: none; } }
+
+/* ===========================================================================
+   考題站起來（sim-exam.js）
+   =========================================================================== */
+.exam { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; margin: 0 12px 12px; }
+.exam:not(.is-up) { grid-template-columns: minmax(0, 1fr); }
+.exam p { margin: 0; }
+.exam-q { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-solid); }
+.exam-kind { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.exam-text { margin-top: 6px !important; font-size: 15.5px; line-height: 1.7; font-weight: 600; color: var(--text); text-wrap: pretty; }
+.exam-opts { display: grid; gap: 6px; margin-top: 10px; }
+.exam-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) 1.4em; gap: 8px; align-items: baseline; width: 100%; text-align: left; font: inherit; font-size: 14.5px; line-height: 1.55; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+.exam-opt:hover { border-color: var(--text-faint); }
+.exam-opt[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel-solid)); }
+.exam-opt.is-now { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.exam-opt:focus-visible, .exam-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.exam-mark { font-style: normal; font-weight: 900; font-size: 1.15em; text-align: right; }
+.exam-opt[data-ok="1"] .exam-mark { color: var(--ok); }
+.exam-opt[data-ok="0"] .exam-mark { color: var(--danger); }
+.exam-opt[data-ok="0"] span { color: var(--text-dim); }
+.exam-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.exam-act[hidden] { display: none; }
+.exam-btn { font: inherit; font-size: 14px; font-weight: 700; min-height: 40px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+.exam-btn.is-main { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.exam-btn:disabled { opacity: .5; cursor: default; }
+.exam-lift { position: absolute; left: 50%; bottom: clamp(12px, 5%, 34px); z-index: 7; transform: translateX(-50%); min-height: 46px; padding: 0 24px; font-size: 16px; white-space: nowrap; box-shadow: 0 12px 28px -10px rgba(30, 18, 6, .55); }
+.is-exam-flat .sim-canvas-wrap { cursor: pointer; }
+/* 黑板：兩種主題都是墨綠底，字用楷體；沒有楷體的裝置用系統字 */
+.exam-board { margin: 0; padding: 14px 18px; list-style: none; border-radius: 12px; border: 7px solid #7a5634; background: #21483b; color: #f3f1e4; overflow: auto; min-height: 120px; font-family: "Kaiti TC", "BiauKai", "DFKai-SB", "KaiTi", "STKaiti", system-ui, sans-serif; font-size: 18px; line-height: 1.6; }
+.exam-board[hidden] { display: none; }
+.exam-line { position: relative; padding: 3px 0; width: fit-content; max-width: 100%; }
+.exam-line em { font-style: normal; display: inline-block; white-space: pre; }
+.exam-line i { font-style: normal; position: relative; opacity: 0; animation: exam-mark 60ms calc(var(--i) * 38ms) both; }
+/* 粉筆：寫到哪個字就在哪個字的右下角 */
+.exam-line i::after { content: ""; position: absolute; left: 70%; top: 55%; width: 20px; height: 7px; border-radius: 3px; background: #fff; transform: rotate(-38deg); opacity: 0; animation: chalk-tip 76ms calc(var(--i) * 38ms); }
+.exam-line[data-ok]::after { content: "✓"; margin-left: .4em; font-weight: 900; color: #8fe0b0; animation: exam-mark .15s calc(var(--n) * 38ms) both; }
+.exam-line[data-ok="0"]::after { content: "✗"; color: #ff9d8f; }
+@keyframes exam-mark { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chalk-tip { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+.exam-paper { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: #b98f5f; perspective: 1500px; overflow: hidden; transition: background .9s; }
+.exam-paper canvas { max-width: 94%; max-height: 94%; box-shadow: 0 12px 34px rgba(30, 18, 6, .4); transition: transform .95s cubic-bezier(.5, 0, .3, 1), opacity .5s .45s; }
+.exam-paper.is-down { background: transparent; pointer-events: none; }
+.exam-paper.is-down canvas { transform: rotateX(64deg) translateY(46%) scale(.92); opacity: 0; }
+/* 還在看考卷時，把立體畫面上的讀數、解說、鏡位鍵收起來 */
+.is-exam-flat .lab3d-hero, .is-exam-flat .lab3d-cap, .is-exam-flat .lab3d-tip, .is-exam-flat .view3d-bar { visibility: hidden; }
+.is-exam .sim-handles, .is-exam .sim-visual-panel > :not(.view3d-bar):not(.sim-canvas-wrap):not(.sim-tour):not(.exam) { display: none; }
+.is-exam .sim-visual-panel { scroll-margin-top: 118px; }
+/* 教師版：蓋在右欄上，右欄加寬 */
+body.stage-only .stage-side { position: relative; }
+body.stage-only #sim-root.is-exam { --stage-side-w: clamp(400px, 34vw, 660px); }
+body.stage-only .stage-side > .exam { position: absolute; inset: 0; z-index: 5; margin: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+body.stage-only .exam:not(.is-up) { grid-template-rows: auto; align-content: start; }
+body.stage-only .exam-text { font-size: clamp(15px, 1.2vw, 21px); line-height: 1.6; }
+body.stage-only .exam-opt { font-size: clamp(14px, 1.1vw, 19px); line-height: 1.45; padding: 7px 11px; }
+body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height: 1.5; }
+@media (max-width: 760px) { .exam { grid-template-columns: minmax(0, 1fr); } .exam.is-up { padding-bottom: 150px; } .exam-board { order: -1; font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .exam-line i { animation: none; opacity: 1; } .exam-line i::after, .exam-line::after { animation: none; } .exam-paper, .exam-paper canvas { transition: none; } }
+@media print { .exam { display: none; } }
+
+/* ===========================================================================
+   演示列放不下的時候（sim-tour.js、sim-share.js、sim-exam.js 會多出三顆按鈕）
+   演示列只出現在實驗頁，窄畫面的排法跟著引擎一起載入，首頁不必先下載。
+   =========================================================================== */
+/* 畫面變窄時，先收起「看圖示就懂」的字，再收起其他的；實驗名稱一定要留得下來 */
+@media (max-width: 1240px) { .stage-theme span, #stage-full span, .stage-exit span { display: none; } }
+@media (max-width: 1000px) { #stage-chart span, #stage-share span { display: none; } }
+@media (max-width: 860px) { .stage-tour span, #stage-exam span, .stage-picker-count { display: none; } }
+@media (max-width: 720px) {
+  /* 手機放不下一整排：第一列是實驗名稱、上一個、下一個、離開；第二列是講課用的按鈕，圖示下面有字 */
+  body.stage-only .stage-bar { flex-wrap: wrap; align-content: center; gap: 6px; height: 104px; padding: 0 8px; }
+  body.stage-only .main { padding-top: 110px; }
+  .stage-picker { max-width: none; flex: 1 1 calc(100% - 144px); padding: 0 10px; }
+  .stage-picker-title { flex: 1; text-align: left; }
+  body.stage-only .stage-spacer { display: none; }
+  .stage-picker-mod { display: none; }
+  .stage-picker-title { font-size: 16px; }
+  .stage-btn { flex: 1 1 0; flex-direction: column; order: 1; gap: 2px; min-width: 0; height: 44px; padding: 0; font-size: 10.5px; }
+  .stage-btn span { display: block !important; }
+  .stage-btn.stage-exit { order: 0; flex: none; width: 40px; height: 40px; }
+  .stage-btn.stage-exit span { display: none !important; }
+}
+@media (max-width: 360px) { .stage-btn { font-size: 9px; } }

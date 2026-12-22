@@ -42,24 +42,7 @@
     "solar-cell": lab("solar", ["照度", 100, 1200, 780, "W/m²", 10, 0], ["パネルの面積", 0.05, 20, 1.8, "m²", 0.05, 2], "電力の出力", "W", (irradiance, area) => irradiance * area * 0.21, (irradiance, area, power) => "発電の効率は 21% とする。出力 " + PL.fmt(power, 1) + " W", (x, area) => x * area * 0.21)
   };
 
-  /*
-   * 讀數小卡的寬度隨文字長度收縮。原本寫死 156～180px：桌機畫布 900px 寬時剛好，
-   * 手機畫布只有 350px，一張卡就佔掉一半寬度，蓋住右上角的公式與標註。
-   */
-  function cardWidth(ctx, title, value, maxW) {
-    if (!ctx || typeof ctx.measureText !== "function") return maxW;
-    ctx.save();
-    ctx.font = "9px system-ui, sans-serif"; const a = ctx.measureText(String(title)).width || 0;
-    ctx.font = "700 11px system-ui, sans-serif"; const b = ctx.measureText(String(value)).width || 0;
-    ctx.restore();
-    const w = Math.ceil(Math.max(a, b) + 22);
-    return isFinite(w) && w > 0 ? Math.max(64, Math.min(maxW, w)) : maxW;
-  }
-  function label(ctx, x, y, title, value, color) {
-    D.rect(ctx, x, y, cardWidth(ctx, title, value, 156), 36, { fill: PL.theme.shade(0.82), stroke: color, width: 1, r: 6 });
-    D.text(ctx, title, x + 10, y + 13, { color: PL.col("text-faint"), size: 9 });
-    D.text(ctx, value, x + 10, y + 27, { color, size: 11, weight: "700" });
-  }
+  const label = (ctx, x, y, title, value, color) => PL.apparatus.readoutPill(ctx, x, y, title, value, color, 156);
 
   /* ---------- 場景共用小工具 ---------- */
   const AP = PL.apparatus;
@@ -427,7 +410,7 @@
     const nl = clamp(Math.round(0.12 / rb / 0.006 * 1.6), 0, 8);
     for (let i = 0; i < nl; i++) { const a = -Math.PI / 2 + (i + 0.5) / nl * Math.PI / 2, r1 = Rb + co / 2, r2 = Rb + cl / 2 + (18 + 10 * Math.sin(t * 3 + i)) * s; ctx.strokeStyle = `rgba(255,120,70,${(0.35 + 0.5 * nl / 8).toFixed(2)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(fxb + Math.cos(a) * r1, fy + Rb + Math.sin(a) * r1); ctx.lineTo(fxb + Math.cos(a) * r2, fy + Rb + Math.sin(a) * r2); ctx.stroke(); }
     ctx.restore();
-    D.text(ctx, "拡大図：コア（屈折率が大きい）をクラッドが包み、光は境界面で全反射をくり返す", cx0 + 14 * s, cy0 + 18 * s, { color: "rgba(214,224,240,0.92)", size: 10.5 });
+    D.text(ctx, "拡大図：コア（屈折率が大きい）をクラッドが包み、光は境界面で全反射をくり返す", cx0 + 14 * s, cy0 + ch - 14 * s, { color: "rgba(214,224,240,0.92)", size: 10.5 });
     D.text(ctx, "曲げの半径 " + PL.fmt(rb, 0) + " mm", fxb + Rb + 20 * s, fy + Rb * 0.5, { color: "rgba(214,224,240,0.92)", size: 10.5, weight: "700" });
     if (nl > 2) D.text(ctx, "曲げすぎ：入射角が小さくなって全反射しなくなり、光がもれる", fxb - 10 * s, cy0 + ch - 12 * s, { color: "rgb(255,150,110)", size: 10.5, align: "right", weight: "700" });
     label(ctx, 20, 18, "伝わる光の強さ", PL.fmt(I, 1) + " %", c);
@@ -1175,6 +1158,7 @@
         once.before(); st._kit = once.kit(elapsed);
         scene(cv, config, av, bv, elapsed, result, st);
         once.after();
+        cv.state = { a: av, b: bv, v: result, t: elapsed };
         reading.set(result, Math.abs(result) >= 100 ? 1 : 3); parameter.set(bv, decimal(config.b)); conclusion.set(config.status(av, bv, result));
         chart.setCap(PL.ui.relationChart(chart, {
           a: config.a, b: config.b, av: av, bv: bv,

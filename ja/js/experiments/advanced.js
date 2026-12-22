@@ -30,7 +30,7 @@
     "thermal-expansion": cfg("expand", ["元の長さ L₀", 0.1, 12, 2.4, "m"], ["温度差 ΔT", 5, 300, 120, "K"], "のび ΔL", "mm", (l, dt) => l * 0.000018 * dt * 1000, (l, dt, change) => change > 10 ? "のび " + PL.fmt(change, 2) + " mm。すき間の 10 mm をこえて、線路が曲がってしまう" : "のび ΔL = " + PL.fmt(change, 2) + " mm。すき間はまだ足りている", (x, dt) => x * 0.000018 * dt * 1000),
     "viscosity-reynolds": cfg("viscosity", ["流れの速さ v", 0.05, 6, 1.7, "m/s"], ["動粘度 ν", 0.1, 6, 1.1, "mm²/s"], "相対的なレイノルズ数 Re", "", (v, nu) => 1000 * v / nu, (v, nu, re) => re < 2300 ? "流れは層流に近い" : "流れが乱流になりそう", (x, nu) => 1000 * x / nu),
     "continuity-hydraulic": cfg("hydraulic", ["大きいピストンの面積比", 1, 30, 12, ""], ["小さいピストンに加える力 F₁", 10, 600, 120, "N"], "持ち上げる力 F₂", "N", (ratio, force) => ratio * force, (ratio, force, out) => "圧力は同じで、動く距離は反比例する。持ち上げる力 " + PL.fmt(out, 0) + " N", (x, force) => x * force),
-    "malus-law": cfg("polarizer", ["偏光の角 θ", 0, 90, 38, "°"], ["入ってくる光の強さ I₀", 1, 100, 72, "a.u."], "通りぬける光の強さ I", "a.u.", (theta, intensity) => intensity * Math.pow(Math.cos(deg(theta)), 2), (theta, intensity, out) => "検光子を " + PL.fmt(theta, 0) + "° に回した。通りぬける光 " + PL.fmt(out, 1), (x, intensity) => intensity * Math.pow(Math.cos(deg(x)), 2)),
+    "malus-law": cfg("polarizer", ["偏光の角 θ", 0, 90, 38, "°"], ["入ってくる光の強さ I₀", 1, 100, 72, "a.u."], "通りぬける光の強さ I", "a.u.", (theta, intensity) => intensity * PL.cosd(theta) ** 2, (theta, intensity, out) => "検光子を " + PL.fmt(theta, 0) + "° に回した。通りぬける光 " + PL.fmt(out, 1), (x, intensity) => intensity * PL.cosd(x) ** 2),
     "thin-film": cfg("thinfilm", ["膜の厚さ t", 20, 900, 320, "nm"], ["見る角度 θ", 0, 70, 18, "°"], "強め合う波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => "いま強め合っているのは約 " + PL.fmt(l, 0) + " nm の光", visibleFilmWavelength),
     "fizeau-light-speed": cfg("fizeau", ["歯車の歯の数 N", 100, 1800, 720, "枚"], ["回転数 f", 1, 10000, 5800, "Hz"], "見積もった光の速さ c", "km/s", (n, f) => 4 * 18 * n * f / 1000, (n, f, c) => "光がさえぎられる条件で見積もった値は " + PL.fmt(c, 0) + " km/s", (x, f) => 4 * 18 * x * f / 1000),
     "rl-transient": cfg("rl", ["インダクタンス L", 0.01, 3, 0.85, "H"], ["抵抗 R", 0.2, 50, 8, "Ω"], "時定数 τ", "s", (l, r) => l / r, (l, r, tau) => "電流は τ=" + PL.fmt(tau, 3) + " s ほどの時間で増えていく", (x, r) => x / r),
@@ -40,29 +40,11 @@
     "hall-effect": cfg("hall", ["電流 I", 0.1, 8, 2.2, "A"], ["磁場 B", 0.05, 2, 0.7, "T"], "ホール電圧 V_H", "mV", (i, b) => 2.5 * i * b, (i, b, voltage) => "ホール電圧の向きで、おもなキャリアがわかる。V_H=" + PL.fmt(voltage, 2) + " mV", (x, b) => 2.5 * x * b),
     "current-balance": cfg("balance", ["電流 I", 0.1, 10, 3.5, "A"], ["磁場 B", 0.05, 1.5, 0.65, "T"], "てんびんにかかる力 F", "N", (i, b) => i * b * 0.18, (i, b, force) => "てんびんの読みで F=BIL を確かめる。いまは " + PL.fmt(force, 3) + " N", (x, b) => x * b * 0.18),
     "eddy-current": cfg("eddy", ["磁石の速さ v", 0.1, 8, 2.3, "m/s"], ["導体の電気伝導率 σ", 0.1, 5, 3.5, ""], "ブレーキの力（相対値）", "N", (v, s) => v * s * 0.45, (v, s, force) => "誘導された渦電流が逆向きの磁気力を生む。ブレーキの力 " + PL.fmt(force, 2) + " N", (x, s) => x * s * 0.45),
-    "em-polarization": cfg("emwave", ["偏光子の角 θ", 0, 90, 32, "°"], ["電場の振幅 E₀", 1, 10, 5, "a.u."], "通りぬける振幅 E", "a.u.", (theta, e) => e * Math.cos(deg(theta)), (theta, e, out) => "電場の向きを選ぶ " + PL.fmt(theta, 0) + "°。通りぬける振幅 " + PL.fmt(out, 2), (x, e) => e * Math.cos(deg(x))),
+    "em-polarization": cfg("emwave", ["偏光子の角 θ", 0, 90, 32, "°"], ["電場の振幅 E₀", 1, 10, 5, "a.u."], "通りぬける振幅 E", "a.u.", (theta, e) => e * PL.cosd(theta), (theta, e, out) => "電場の向きを選ぶ " + PL.fmt(theta, 0) + "°。通りぬける振幅 " + PL.fmt(out, 2), (x, e) => e * PL.cosd(x)),
     "antenna-resonance": cfg("antenna", ["送信の周波数 f", 20, 1000, 280, "MHz"], ["アンテナの長さ L", 0.05, 3, 0.27, "m"], "共振の合い具合", "%", (f, l) => Math.max(0, 100 * (1 - Math.min(1, Math.abs(l - 75 / f) / (75 / f + 0.05)))), (f, l, match) => "λ/4 のいちばんよい長さは約 " + PL.fmt(75 / f, 3) + " m。合い具合 " + PL.fmt(match, 0) + "%", (x, l) => Math.max(0, 100 * (1 - Math.min(1, Math.abs(l - 75 / x) / (75 / x + 0.05))))),
     "radiation-shielding": cfg("radiation", ["遮へいの厚さ x", 0, 20, 6, "cm"], ["吸収係数 μ", 0.03, 0.8, 0.23, "cm⁻¹"], "カウント数の比 I/I₀", "%", (x, mu) => 100 * Math.exp(-mu * x), (x, mu, value) => value < 10 ? "遮へいの効果がはっきり出ている。ただし材料は放射線の種類に合わせて選ぶ" : "まだかなりのカウントが通りぬけている", (x, mu) => 100 * Math.exp(-mu * x))};
 
-  /*
-   * 讀數小卡的寬度隨文字長度收縮。原本寫死 156～180px：桌機畫布 900px 寬時剛好，
-   * 手機畫布只有 350px，一張卡就佔掉一半寬度，蓋住右上角的公式與標註。
-   */
-  function cardWidth(ctx, title, value, maxW) {
-    if (!ctx || typeof ctx.measureText !== "function") return maxW;
-    ctx.save();
-    ctx.font = "9px system-ui, sans-serif"; const a = ctx.measureText(String(title)).width || 0;
-    ctx.font = "700 11px system-ui, sans-serif"; const b = ctx.measureText(String(value)).width || 0;
-    ctx.restore();
-    const w = Math.ceil(Math.max(a, b) + 22);
-    return isFinite(w) && w > 0 ? Math.max(64, Math.min(maxW, w)) : maxW;
-  }
-  function label(ctx, x, y, title, value, width, color) {
-    width = cardWidth(ctx, title, value, width);
-    D.rect(ctx, x, y, width, 33, { fill: PL.theme.shade(0.82), stroke: color, width: 1, r: 6 });
-    D.text(ctx, title, x + 9, y + 12, { color: PL.col("text-faint"), size: 8.5 });
-    D.text(ctx, value, x + 9, y + 25, { color, size: 11, weight: "700" });
-  }
+  const label = (ctx, x, y, title, value, width, color) => PL.apparatus.readoutPill(ctx, x, y, title, value, color, width);
 
   /* ---------- 場景共用小工具 ---------- */
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -167,8 +149,9 @@
     const fl = (32 + 56 * Math.sqrt(m / 5)) * s;
     D.arrow(ctx, cx + box / 2 + 18 * s, cy - box / 2, cx + box / 2 + 18 * s, cy - box / 2 + fl, { color: "#e0473c", width: 2.8, label: "mg" });
     D.arrow(ctx, cx - box / 2 - 18 * s, cy - box / 2, cx - box / 2 - 18 * s, cy - box / 2 - fl, { color: "#2f7fd8", width: 2.8, label: "抵抗" });
-    AP.lcd(ctx, W - 170 * s, 20, 152 * s, 26 * s, "v = " + PL.fmt(vt, 2) + " m/s", { color: "rgb(120,236,255)" });
-    D.text(ctx, "等速で落ちている：抵抗 = 重力", W - 18 * s, 66 * s, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
+    // 右上角是太陽或月亮，字壓上去會看不見：整組往左讓開
+    AP.lcd(ctx, W * 0.77 - 152 * s, 20, 152 * s, 26 * s, "v = " + PL.fmt(vt, 2) + " m/s", { color: "rgb(120,236,255)" });
+    D.text(ctx, "等速で落ちている：抵抗 = 重力", W * 0.77, Math.max(66, 24 + 36 / s) * s, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
     D.text(ctx, "m = " + PL.fmt(m, 2) + " kg", cx, cy + 20 * s, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
     label(ctx, 20, 18, "終端速度 vₜ", PL.fmt(vt, 2) + " m/s", 118, c);
   };
@@ -221,7 +204,7 @@
     const names = { block: "摩擦のない物体（β = 0）", ball: "中身の詰まった球（β ≈ 0.4）", disk: beta < 0.7 ? "中身の詰まった円柱（β ≈ 0.5）" : "輪（β ≈ 1）" };
     D.text(ctx, names[kind], W - 18 * s, 44 * s, { color: PL.col("text"), size: 12.5, align: "right", weight: "700" });
     D.text(ctx, "a = g sinθ / (1 + β)：β が大きいほど、回転に使われるエネルギーが多い", W - 18 * s, 62 * s, { color: PL.col("text-dim"), size: 10.5, align: "right" });
-    D.text(ctx, "残像の間隔 0.25 s", xB - 10 * s, yB - 26 * s, { color: PL.col("text-dim"), size: 10, align: "right" });
+    D.text(ctx, "残像の間隔 0.25 s", W * 0.16, yB - 14 * s, { color: PL.col("text-dim"), size: 10.5 });
     ctx.save(); ctx.strokeStyle = PL.col("warn"); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(xB, yB, 34 * s, Math.PI, Math.PI + thr); ctx.stroke(); ctx.restore();
     D.text(ctx, "θ = " + PL.fmt(th, 0) + "°", xB - 40 * s, yB - 8 * s, { color: PL.col("warn"), size: 10.5, align: "right" });
     label(ctx, 20, 18, "転がり下りる加速度 a", PL.fmt(acc, 2) + " m/s²", 118, c);
@@ -260,7 +243,7 @@
     k.obj(padX, b2 - h2 * 0.5);
     AP.lcd(ctx, W - 176 * s, 20, 158 * s, 24 * s, "v = " + PL.fmt(vNow, 0) + " m/s", { color: "rgb(120,236,255)" });
     const st = tau < 1 ? "点火まで…" : on1 ? "1 段目が燃焼中" : tau < 4 ? "1 段目を切り離した！ 空の機体を捨てる" : on2 ? "2 段目が燃焼中" : "2 段とも燃え終わった：Δv = 2vₑ ln(比)";
-    D.text(ctx, st, W - 18 * s, 66 * s, { color: sep && tau < 4 ? PL.col("danger") : PL.col("text"), size: 12, align: "right", weight: "700" });
+    D.text(ctx, st, W - 18 * s, Math.max(66, 24 + 36 / s) * s, { color: sep && tau < 4 ? PL.col("danger") : PL.col("text"), size: 12, align: "right", weight: "700" });
     if (!sep) D.text(ctx, "1 段目", padX + wr * 0.7, by - h1 * 0.5, { color: PL.col("text-dim"), size: 10 });
     D.text(ctx, "2 段目", padX + wr * 0.7, b2 - h2 * 0.5, { color: PL.col("text-dim"), size: 10 });
     label(ctx, 20, 18, "2 段の Δv の合計", PL.fmt(dv, 0) + " m/s", 118, c);
@@ -297,8 +280,8 @@
     AP.lcd(ctx, W - 160 * s, 20, 142 * s, 24 * s, "ω = " + PL.fmt(w, 1) + " rad/s", { color: "rgb(130,240,170)" });
     D.line(ctx, cx, cy - R - 16 * s, cx + massR, cy - R - 16 * s, PL.col("accent-2"), 1.4, [3, 3]);
     D.text(ctx, "おもりが軸から遠いほど I が大きい", cx + massR + 8 * s, cy - R - 12 * s, { color: PL.col("accent-2"), size: 10.5, weight: "700" });
-    D.text(ctx, "α = τ / I", W - 18 * s, 68 * s, { color: PL.col("text"), size: 12.5, align: "right", weight: "700" });
-    D.text(ctx, "I = " + PL.fmt(I, 2) + " kg·m²，τ = " + PL.fmt(tq, 1) + " N·m", W - 18 * s, 86 * s, { color: PL.col("text-dim"), size: 10.5, align: "right" });
+    D.text(ctx, "α = τ / I", W - 18 * s, Math.max(68, 24 + 36 / s) * s, { color: PL.col("text"), size: 12.5, align: "right", weight: "700" });
+    D.text(ctx, "I = " + PL.fmt(I, 2) + " kg·m²，τ = " + PL.fmt(tq, 1) + " N·m", W - 18 * s, Math.max(86, 24 + 52 / s) * s, { color: PL.col("text-dim"), size: 10.5, align: "right" });
     label(ctx, 20, 18, "角加速度 α", PL.fmt(alpha, 2) + " rad/s²", 118, c);
   };
 
@@ -350,7 +333,7 @@
     D.text(ctx, "オーブンの中 " + PL.fmt(inT, 0) + " °C", wx - 50 * s, top + 36 * s, { color: "#fff", size: 12, align: "right", weight: "700" });
     AP.thermometer(ctx, W - 50 * s, top + 60 * s, top + 170 * s, 11 * s, 0.1);
     D.text(ctx, "室温 20 °C", W - 64 * s, top + 76 * s, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
-    D.text(ctx, "グラスウールの断熱材", wx + sw + gw / 2, floorY - 14 * s, { color: "rgb(110,80,20)", size: 10, align: "center", weight: "700" });
+    D.text(ctx, "グラスウールの断熱材", outX + 10 * s, floorY - 14 * s, { color: PL.col("text-dim"), size: 11, weight: "700" });
     AP.lcd(ctx, W - 170 * s, H * 0.62, 150 * s, 24 * s, "逃げる熱 " + PL.fmt(q, 0) + " W", { color: "rgb(255,160,90)" });
     label(ctx, 20, 18, "熱の流れの速さ", PL.fmt(q, 0) + " W", 104, c);
   };
@@ -694,7 +677,8 @@
     AP.coilWinding(ctx, cxL, T, 110 * s, 20 * s, turns, true);
     D.text(ctx, "インダクタンス L = " + PL.fmt(Lh, 2) + " H", cxL, T - 30 * s, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
     AP.resistorBox(ctx, Rx, mid, 56 * s, null, true);
-    AP.valueChip(ctx, Rx + 16 * s, mid - 8, "R = " + PL.fmt(R, 1) + " Ω", "rgba(255,200,110,0.95)");
+    const rTxt = "R = " + PL.fmt(R, 1) + " Ω";
+    AP.valueChip(ctx, Rx - 16 * s - AP.chipWidth(rTxt), mid - 8, rTxt, "rgba(255,200,110,0.95)");      // 放迴路內側，右邊是示波器
     pin(k, 0, cxL, T); pin(k, 1, Rx, mid + 22 * s);
     AP.bulb(ctx, (Lx + Rx) / 2, B - 22 * s, 17 * s, cur);
     if (!on && tt - 6 * tv < 0.15) AP.muzzleFlash(ctx, Lx + (Rx - Lx) * 0.22 + 18 * s, T - 6 * s, Math.PI / 2, tt - 6 * tv, 0.6 * s);
@@ -1236,6 +1220,7 @@
         once.before();
         scene(cv, config, av, bv, time, result, Object.assign({ dt: dt > 0 ? dt : 0, running: !!(anim && anim.running), clock: anim ? anim.t : 0, st }, once.kit(time)));
         once.after();
+        cv.state = { a: av, b: bv, v: result, t: time };
         reading.set(result, Math.abs(result) >= 100 ? 1 : 3); parameter.set(bv, config.b[4] === "" ? 2 : 2); conclusion.set(config.status(av, bv, result));
         chart.setCap(PL.ui.relationChart(chart, {
           a: config.a, b: config.b, av: av, bv: bv,
