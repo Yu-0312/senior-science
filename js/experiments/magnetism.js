@@ -245,6 +245,7 @@
         AP.cable(ctx, [low.black, { x: ex + 5, y: low.black.y }, { x: ex + 5, y: benchY + 9 }, { x: bx + Rb * 0.36, y: benchY + 9 }, { x: bx + Rb * 0.2, y: benchY - 18 }], "rgb(40,44,52)", 2.4, 2);
       }
       rR.set(rcm, 2); rT.set(TAU / B, 2);
+      cv.state = { v, B, pos, dir, r: rcm, th: thp, thEnd, I: B * 0.5, U: 20 * v * v };
       // r–v 圖
       cc.clear();
       const gg = PL.graph(cc, { x: 36, y: 14, w: cc.W - 48, h: cc.H - 34 }, { x0: 0, x1: 6, y0: 0, y1: 20 });
@@ -605,7 +606,7 @@
           const x = coilX + f * span, dy = -gsign * (16 + 10 * speed) * s;
           D.arrow(ctx, x, cy - dy / 2, x, cy + dy / 2, { color: PL.col("warn"), width: 2.4, head: 7 });
         });
-        D.text(ctx, "I", coilX + 0.3 * span + 10 * s, cy + 4, { color: PL.col("warn"), size: 12, weight: "800" });
+        D.text(ctx, "I", coilX, cy - halfH - 8 * s, { color: PL.col("warn"), size: 14, weight: "800", align: "center" });
       }
       // 導線接到檢流計
       const gw = 92 * s, gx = Math.min(W - gw / 2 - 12, coilX + span / 2 + 150 * s);
@@ -795,8 +796,11 @@
         D.text(ctx, "中性面", cx, cy - R - 34, { color: PL.col("ok"), size: 10, align: "center" });
       }
 
-      // 轉動的線圈：以橢圓投影呈現，寬度 = R·|cosθ|
-      const half = R * Math.cos(m.th);
+      /*
+       * 轉動的線圈：以橢圓投影呈現。磁場在畫面上水平，θ 從中性面（線圈平面垂直於 B）量起，
+       * 所以 θ = 0 時從正面看是一條直線，θ = 90° 才會整面攤開：寬度 = R·|sinθ|。
+       */
+      const half = R * Math.sin(m.th);
       ctx.save();
       // 線圈是銅線，用漸層畫出亮暗面，和其他電磁實驗的線圈長得一樣
       const wg = ctx.createLinearGradient(cx - Math.abs(half), 0, cx + Math.abs(half), 0);
@@ -873,6 +877,7 @@
     function update() {
       const m = model(t);
       draw(); drawChart();
+      cv.state = m;
       rE.set(m.e, 2); rE0.set(m.E0, 2); rRms.set(m.rms, 2);
       rT.set(m.T, 2); rPhi.set(m.phi, 4);
       rAng.set((m.th * 180 / Math.PI) % 360, 0);
@@ -1312,7 +1317,7 @@
      ========================================================================= */
   PL.register("rail-rods", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, 780, { minH: 420 });
     const AP = PL.apparatus;
     const c = color();
 
@@ -1331,7 +1336,8 @@
 
     /* 物理參數：導軌間距 L=0.8 m，兩棒質量各 1 kg，導軌光滑 */
     const Lm = 0.8, M1 = 1, M2 = 1;
-    const PX_PER_M = 110;                    // 導軌長度對應的像素比例
+    // 導軌長度對應的像素比例：窄螢幕縮小，畫面上至少看得到 5.2 m 的導軌，兩棒不會還沒追上就跑出去
+    const pxPerM = () => Math.min(110, (cv.W - 96) / 5.2);
     let v1 = 0, v2 = 0, x1 = 0, x2 = 0, t = 0, settled = 0, merged = false, vStar = 0, KE0 = 0;
     let history = [];
 
@@ -1352,7 +1358,7 @@
       const B = sB.get(), R = sR.get();
       const emf = B * Lm * (v1 - v2), I = emf / R, F = B * Lm * I;
       const rail1 = 78, rail2 = 234, rx0 = 56, rx1 = W - 40;
-      const mToPx = x => rx0 + x * PX_PER_M;
+      const mToPx = x => rx0 + x * pxPerM();
 
       /* 俯視的實驗桌：導軌下方鋪一整片磁鐵，磁場垂直穿入桌面（×） */
       AP.deskTop(ctx, 0, 0, W, 282);
@@ -1470,7 +1476,7 @@
         if (Math.abs(v1 - v2) < 0.02 && v1 > 0) {
           if (settled === 0) v1 = v2 = vStar;
           settled += dt;
-          if (settled > 3.4) reset();
+          if (settled > 3.4 || x2 > (cv.W - 96) / pxPerM() - 0.15) reset();      // 滑到導軌盡頭就從頭再來一次
         } else settled = 0;
         history.push([t, v1, v2]);
         if (history.length > 1200) history.shift();

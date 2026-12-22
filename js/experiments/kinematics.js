@@ -895,8 +895,8 @@
       // 解剖標註：引線指向振針與限位孔（打點的兩個關鍵部位）
       D.line(ctx, tx + 14, tapeY - 16, tx + 46, tapeY - 34, PL.col("text-faint"), 1);
       D.text(ctx, "振針", tx + 48, tapeY - 38, { color: PL.col("text-dim"), size: 9.5 });
-      D.line(ctx, tx + 2, tapeY + 10, tx + 30, tapeY + 30, PL.col("text-faint"), 1);
-      D.text(ctx, "限位孔", tx + 32, tapeY + 34, { color: PL.col("text-dim"), size: 9.5 });
+      D.line(ctx, tx + 2, tapeY + 10, tx - 37, tapeY + 17, PL.col("text-faint"), 1);
+      D.text(ctx, "限位孔", tx - 39, tapeY + 21, { color: PL.col("text-dim"), size: 9.5, align: "right" });
 
       /* 繩子：從小車前緣水平拉到滑輪，再垂下去接重物。滑輪把「水平的拉」轉成「垂直的落」。
          重物隨小車前進而下落——物理上兩者位移相等，但畫面上垂直空間有限，
@@ -949,17 +949,17 @@
       AP.cart(ctx, carX, trackY + 12, cw, ch);
       if (rp) rp.mark(carX, trackY + 12 - ch * 0.5);
       D.text(ctx, "小車", carX, trackY - ch - 10, { color: PL.col("text-dim"), size: 10, align: "center", weight: "700" });
-      // 速度箭頭：長度正比於當前速率，停著時不畫
+      // 速度箭頭：長度正比於當前速率（1 m/s 畫 18 px），停著時不畫
       const vNow = a * t;
       if (t > 0 && vNow > 0) {
-        D.arrow(ctx, carX + cw / 2, trackY + 3, carX + cw / 2 + Math.min(56, vNow * 7), trackY + 3,
-          { color: PL.col("accent-2"), width: 2, label: "v = " + PL.fmt(vNow, 1) });
+        D.arrow(ctx, carX + cw / 2, trackY + 3, carX + cw / 2 + Math.min(60, vNow * 18), trackY + 3,
+          { color: PL.col("accent-2"), width: 2, label: "v = " + vNow.toFixed(1) + " m/s" });
       }
 
       /* ---------- 下半：攤平的紙帶（拿去量的那一張） ---------- */
       const ty = H * 0.78, tapeX0 = 30, tapeX1 = W - 24;
       const tsc = (tapeX1 - tapeX0) / total;
-      D.text(ctx, "取下後攤平的紙帶", tapeX0, ty - 34, { color: PL.col("text-dim"), size: 11 });
+      if (W >= 520) D.text(ctx, "取下後攤平的紙帶", tapeX1 + 10, ty - 32, { color: PL.col("text-dim"), size: 11, align: "right" });
       AP.paperTape(ctx, tapeX0 - 10, tapeX1 + 10, ty, 24);
 
       // 預測點：還沒打到的位置先用淡點標出來，讓「預期」與「實測」可以對照
@@ -988,24 +988,25 @@
       for (let m2 = 1; m2 * CN <= Math.max(0, dots - 0); m2++) {
         const ax = tapeX0 + xn(0) * tsc, bx = tapeX0 + xn(m2 * CN) * tsc;
         if (bx > tapeX1) break;
-        const by2 = ty - 20;
+        const by2 = ty - 27;                              // 括號的短線停在 O、A、B 的上緣，不從字中間穿過去
         D.line(ctx, ax, by2, bx, by2, PL.col("danger"), 1);
         D.line(ctx, ax, by2 - 4, ax, by2 + 4, PL.col("danger"), 1);
         D.line(ctx, bx, by2 - 4, bx, by2 + 4, PL.col("danger"), 1);
         D.text(ctx, "x(" + (cntName[0] || "O") + cntName[m2] + ") = " + PL.fmt(xn(m2 * CN) * 100, 1) + " cm",
-          (ax + bx) / 2, by2 - 7, { color: PL.col("danger"), size: 9.5, align: "center" });
+          (ax + bx) / 2, by2 - 6, { color: PL.col("danger"), size: 9.5, align: "center" });
       }
-      // 點距標註：只標已經打出來的段落，避免預告答案
-      for (let k = 0; k < Math.min(5, Math.max(0, dots - 1)); k++) {
+      // 點距標註：只標已經打出來的段落，避免預告答案。最前面擠在一起的幾段不標，量測時本來就要捨棄
+      for (let k = 0; k < Math.min(N, Math.max(0, dots - 1)); k++) {
         const a1 = tapeX0 + xn(k) * tsc, a2 = tapeX0 + xn(k + 1) * tsc;
+        if (a2 - a1 < 17) continue;
         D.line(ctx, a1, ty + 16, a2, ty + 16, PL.col("text-faint"), 1);
         D.line(ctx, a1, ty + 12, a1, ty + 20, PL.col("text-faint"), 1);
         D.line(ctx, a2, ty + 12, a2, ty + 20, PL.col("text-faint"), 1);
-        D.text(ctx, PL.fmt((xn(k + 1) - xn(k)) * 100, 1), (a1 + a2) / 2, ty + 31,
+        D.text(ctx, ((xn(k + 1) - xn(k)) * 100).toFixed(1), (a1 + a2) / 2, ty + 31,
           { color: PL.col("text-faint"), size: 9, align: "center" });
       }
-      if (dots > 1) D.text(ctx, "點距（cm）", tapeX0, ty + 31, { color: PL.col("text-faint"), size: 9 });
-      D.text(ctx, "紅圈＝計數點：每 5 個間隔取 1 點（0.1 s），先量 O 到各計數點的距離再相減", tapeX0, ty + 45,
+      D.text(ctx, W < 520 ? "灰字是點距（cm）；紅圈是計數點，每 0.1 s 一個"
+        : "灰字是點距（cm）。紅圈＝計數點：每 5 個間隔取 1 點（0.1 s），先量 O 到各計數點的距離再相減", tapeX0, ty + 45,
         { color: PL.col("text-faint"), size: 9.5 });
 
       /* ---------- 讀數 ---------- */
@@ -1022,16 +1023,18 @@
       /* 步驟清單面板：跟著 demo 狀態高亮當前步驟（標準流程的四步） */
       const steps = ["穿紙帶、掛重物", "先啟動計時器", "再釋放小車", "取帶量點距"];
       const curStep = dots === 0 ? (t === 0 ? 0 : 1) : (dots >= N ? 3 : 2);
-      const pw = 158, ph = 4 * 24 + 12, px0 = W - pw - 14, py0 = 16;
+      const slim = W < 520;                                // 手機上只留正在做的那一步，四行的清單會蓋住滑輪和小車
+      const pw = slim ? 118 : 158, ph = slim ? 24 : 4 * 24 + 12, px0 = W - pw - 14, py0 = slim ? 8 : 16;
       D.rect(ctx, px0, py0, pw, ph, { fill: PL.theme.pale(0.06), stroke: PL.col("border"), width: 1, r: 6 });
-      D.text(ctx, "標準流程", px0 + 10, py0 + 14, { color: PL.col("text-dim"), size: 9.5, weight: "700" });
+      if (!slim) D.text(ctx, "標準流程", px0 + 10, py0 + 14, { color: PL.col("text-dim"), size: 9.5, weight: "700" });
       steps.forEach((st, si) => {
-        const sy2 = py0 + 30 + si * 24;
+        if (slim && si !== curStep) return;
+        const sy2 = slim ? py0 + 16 : py0 + 30 + si * 24;
         const on = si === curStep, done = si < curStep;
         D.disc(ctx, px0 + 16, sy2 - 4, 8, { fill: on ? PL.col("warn") : done ? PL.col("ok") : PL.theme.pale(0.14) });
         D.text(ctx, String(si + 1), px0 + 16, sy2 - 1, { color: on || done ? "#04121a" : PL.col("text-dim"), size: 9.5, align: "center", weight: "700" });
         D.text(ctx, st, px0 + 30, sy2, { color: on ? PL.col("warn") : done ? PL.col("text") : PL.col("text-faint"), size: 10, weight: on ? "700" : "" });
-        if (on) D.text(ctx, "◀", px0 + pw - 16, sy2, { color: PL.col("warn"), size: 10 });
+        if (on && !slim) D.text(ctx, "◀", px0 + pw - 16, sy2, { color: PL.col("warn"), size: 10 });
       });
 
       const prog = Math.min(1, dots / (N + 1));

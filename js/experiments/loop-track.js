@@ -366,8 +366,9 @@
       const bxBottom = RAMP_LEN() + FLAT_LEN * 0.5;
       D.arrow(ctx, PX(bxBottom - 0.05), PY(0) - 16, PX(bxBottom - 0.05) + vBottom * sc * 0.10, PY(0) - 16,
         { color: KE_C, width: 2.2, head: 7 });
-      D.text(ctx, "v底 = " + PL.fmt(vBottom, 2) + " m/s（= √(2gh)，隨 g 與 h 改變）",
-        PX(bxBottom - 0.05), PY(0) - 24, { color: KE_C, size: 10 });
+      // 寫在草地上：圓環裡面有支架、背景有房子，字放那裡看不清楚
+      D.text(ctx, "v底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
+        PX(bxBottom - 0.05), PY(0) + 17, { color: KE_C, size: 11, weight: "700" });
 
       // 脫軌點標記
       if (detached) {

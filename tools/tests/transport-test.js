@@ -231,4 +231,49 @@ R.section("全站動態：每個實驗都有時間軸（播放時畫面會動）
   R.ok(still.length === 0, "沒有靜態實驗（" + (still.length ? still.join("、") : "全部都有時間軸") + "）");
 }
 
+R.section("看得到播放鍵的實驗，按下去畫面一定會變");
+{
+  /*
+   * 「單向觸發」的旗標（推一下、釋放物體、接觸…）曾經被當成沒問題放行，
+   * 結果有 9 個實驗的傳輸列留著一顆大大的「播放」，按下去只有時間在走、畫面完全不動，
+   * 要另外去參數區按「推一下」才會開始。這種實驗要把那顆按鈕標成 trigger: true：
+   * 傳輸列的播放會收起來，原本的位置改成提示「從這裡開始：按參數區的…」，空白鍵也改成按它。
+   *
+   * 兩個例外：平行板電容器進場就在播放，預設狀態本來就平衡（沒有電流），動的是「拉滑桿之後的充放電」；
+   * 水波槽的水面先畫在離屏畫布再整張貼上，錄影機看不到內容（瀏覽器裡量過，每秒有三成像素在變）。
+   */
+  const CALM = new Set(["parallel-plate-capacitor", "ripple-tank"]);
+  const dead = [];
+  allIds(PL).filter(id => id !== "__static-probe" && !CALM.has(id)).forEach(id => {
+    LAST = null;
+    const r = document.createElement("div"); r.dataset = { simId: id };
+    const a = PL.get(id).build(r), t = r._labTransport, loop = LAST && LAST.loops && LAST.loops[0];
+    if (t && loop && t.playBtn.hidden !== true) {
+      // 指針轉一點、水波換一張圖，靠的是 rotate 與 putImageData，錄影機沒有記這幾種，這裡補上
+      let turn = "";
+      (LAST.canvases || []).forEach(c => {
+        rec.instrument(c.ctx);
+        ["rotate", "translate", "scale", "drawImage", "putImageData"].forEach(op => {
+          const f = c.ctx[op]; if (typeof f !== "function") return;
+          c.ctx[op] = function (...v) {
+            turn += v.map(n => typeof n === "number" ? n.toFixed(3) : n && n.data ? Array.from(n.data.filter((_, i) => i % 997 === 0)).join() : "").join();
+            return f.apply(this, v);
+          };
+        });
+      });
+      const say = () => (LAST.readouts || []).map(o => o.number).join("|");
+      const look = fn => { turn = ""; const h = hashFrame(rec.capture(fn)); return h + turn + say(); };
+      // 先看靜止的樣子，再真的按播放、一格一格往下跑（單步會讓迴圈停下來，有些實驗要正在播放才放手）
+      const first = look(() => a.rerender && a.rerender()); let moved = false, now = 1e6;
+      const real = window.performance.now, date = Date.now; window.performance.now = () => now; Date.now = () => now;
+      t.playBtn.dispatch("click", {});
+      for (let i = 0; i < 180 && !moved; i++) { now += 25; moved = look(() => window.flushFrames(1)) !== first && i > 1; }
+      window.performance.now = real; Date.now = date;
+      if (!moved) dead.push(id);
+    }
+    try { if (a && a.stop) a.stop(); } catch (e) {}
+  });
+  R.ok(!dead.length, "按播放之後 4 秒內，畫面或讀數會變", dead.join("、"));
+}
+
 R.done();

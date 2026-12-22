@@ -19,7 +19,7 @@
     const sV = PL.ui.slider(L.controls, { label: "推出初速", min: 2, max: 14, step: 0.5, value: 8, unit: "m/s", digits: 1 });
     const sMu = PL.ui.slider(L.controls, { label: "摩擦係數 μ", min: 0, max: 0.4, step: 0.01, value: 0.1, unit: "", digits: 2 });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "推一下", () => { x = 0; v = sV.get(); if (rp) rp.clear(); anim.start(); }, { primary: true });
+    PL.ui.button(row, "推一下", () => { x = 0; v = sV.get(); if (rp) rp.clear(); anim.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "重設", () => { x = 0; v = 0; if (rp) rp.clear(); draw(); });
     PL.ui.note(L.controls, "μ = 0 時滑塊會一直等速前進，這就是慣性。");
     const rV = PL.ui.readout(L.readouts, { label: "速度 v", unit: "m/s" });
@@ -60,8 +60,8 @@
       arrowX0 = px + 32;
       if (moving) grip.hide(); else grip.place(px + 32 + v0 * 4, gy - 60);
       if (mu > 0) {
-        D.arrow(ctx, px - 32, gy - 6, px - 32 - mu * 160, gy - 6,
-          { color: PL.col("danger"), width: 2, label: "f（μ=" + PL.fmt(mu, 2) + "）" });
+        D.arrow(ctx, px - 32, gy - 6, px - 32 - mu * 160, gy - 6, { color: PL.col("danger"), width: 2 });
+        D.text(ctx, "f（μ=" + PL.fmt(mu, 2) + "）", px, gy - 54, { color: PL.col("danger"), size: 12, align: "center" });   // 寫在木箱上方：箭頭旁邊就是木箱，紅字壓在木板上看不清楚
       }
       if (!moving) {
         if (mu <= 0) {
@@ -73,7 +73,7 @@
           const mx = 60 + Math.min(30, d) * sc;
           D.line(ctx, mx, gy - 56, mx, gy + 10, PL.col("warn"), 1.4, [6, 5]);
           D.text(ctx, d > 30 ? "預計滑行 " + PL.fmt(d, 1) + " m（超出畫面）" : "預計停在 " + PL.fmt(d, 1) + " m",
-            mx + 6, gy - 60, { color: PL.col("warn"), size: 10.5 });
+            mx > W - 190 ? mx - 6 : mx + 6, gy - 60, { color: PL.col("warn"), size: 10.5, align: mx > W - 190 ? "right" : "left" });
         }
       }
       PL.ui.caption(cv, mu <= 0
@@ -362,6 +362,7 @@
       const dir = a > 0.01 ? "m₁ 下降" : a < -0.01 ? "m₂ 下降" : "平衡靜止";
       D.text(ctx, dir, cx, H - 16, { color: PL.col("text-dim"), size: 12, align: "center" });
       rA.set(Math.abs(a), 2); rT.set(T, 1);
+      cv.state = { m1, m2, a, T, u: y / Math.max(1, lim()) };
     }
     const anim = PL.loop(dt => { if (dt && !held) { const m1 = s1.get(), m2 = s2.get(); const a = (m1 - m2) * 9.8 / (m1 + m2); v += a * dt * 6; y += v * dt; const lim = (cv.H - 90) / 2 - 14; if (y > lim || y < -lim) { v = 0; } y = PL.clamp(y, -lim, lim); } draw(); });
     cv.onResize(draw); draw();
@@ -377,7 +378,7 @@
     const sm1 = PL.ui.slider(L.controls, { label: "左車質量 m₁", min: 1, max: 8, step: 0.5, value: 2, unit: "kg", digits: 1 });
     const sm2 = PL.ui.slider(L.controls, { label: "右車質量 m₂", min: 1, max: 8, step: 0.5, value: 4, unit: "kg", digits: 1 });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "互推", () => { x1 = 0; x2 = 0; v1 = 0; v2 = 0; pt = 0; tt = 0; phase = "push"; anim.start(); }, { primary: true });
+    PL.ui.button(row, "互推", () => { x1 = 0; x2 = 0; v1 = 0; v2 = 0; pt = 0; tt = 0; phase = "push"; anim.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "重設", () => { phase = "idle"; x1 = x2 = v1 = v2 = 0; tt = -1; });
     PL.ui.note(L.controls, "兩車受力大小相等、方向相反；質量小的車獲得較大加速度。");
     const rA1 = PL.ui.readout(L.readouts, { label: "左車 a₁", unit: "m/s²" });
@@ -584,7 +585,7 @@
       ctx.stroke();
       ctx.restore();
       D.disc(ctx, cx, cy, 5, { fill: PL.col("text-dim") });
-      D.text(ctx, "支點", cx, cy + 68, { color: PL.col("text-faint"), size: 10, align: "center" });
+      D.text(ctx, "支點", cx + 24, cy + 30, { color: PL.col("text-dim"), size: 11 });
 
       /* 一側的砝碼、重量箭頭與力臂標註 */
       function side(dist, m, weight, sign, name, tone, gp) {
@@ -602,8 +603,8 @@
         D.line(ctx, cx, dimY, ax, dimY, PL.col("accent"), 1.5);
         D.line(ctx, cx, dimY - 5, cx, dimY + 5, PL.col("accent"), 1.5);
         D.line(ctx, ax, dimY - 5, ax, dimY + 5, PL.col("accent"), 1.5);
-        D.text(ctx, (sign < 0 ? "d₁ = " : "d₂ = ") + PL.fmt(dist, 1) + " m", (cx + ax) / 2, dimY - 9,
-          { color: PL.col("accent"), size: 10, align: "center" });
+        D.text(ctx, (sign < 0 ? "d₁ = " : "d₂ = ") + PL.fmt(dist, 1) + " m", (cx + ax) / 2, dimY + 15,
+          { color: PL.col("accent"), size: 11, align: "center" });
       }
       tg = { cx, k: sc * c };
       side(d1, m1, W1, -1, "W₁", MC(), gD1);
@@ -886,7 +887,7 @@
       reset();
     }});
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "釋放物體", () => { reset(); released = true; if (model().sliding) anim.start(); else draw(); }, { primary: true });
+    PL.ui.button(row, "釋放物體", () => { reset(); released = true; if (model().sliding) anim.start(); else draw(); }, { primary: true, trigger: true });
     PL.ui.button(row, "重設", reset);
     PL.ui.note(L.controls, "靜止時摩擦力只要平衡重力：<b>fₛ = mg</b>。增加推力只會提高 N 與最大靜摩擦力。 ");
     const rN = PL.ui.readout(L.readouts, { label: "正向力 N", unit: "N" });
@@ -912,7 +913,8 @@
       const AP = PL.apparatus;
       AP.labRoom(ctx, W, H, H - 22, { bench: "wood" });
       AP.wallBlock(ctx, wallX, 0, H - 22, W - wallX, { dir: 1 });
-      AP.massBlock(ctx, bx + bw / 2, by + bh, bw, bh, { color: MC(), label: q.m + " kg", noShadow: true });
+      AP.massBlock(ctx, bx + bw / 2, by + bh, bw, bh, { color: MC(), noShadow: true });
+      D.text(ctx, q.m + " kg", bx - 6, by + bh + 14, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
       if (rp) rp.mark(bx + bw / 2, by + bh / 2);
       // 手把物體壓在牆上：推力的來源
       AP.hand(ctx, bx - 2, by + bh / 2, 1, 1.05);
@@ -988,7 +990,7 @@
     const sMs = PL.ui.slider(L.controls, { label: "靜摩擦係數 μₛ", min: 0.05, max: 0.9, step: 0.02, value: 0.5, unit: "", digits: 2, onInput: () => draw(), onReset: reset });
     const sMk = PL.ui.slider(L.controls, { label: "動摩擦係數 μₖ", min: 0.05, max: 0.7, step: 0.02, value: 0.35, unit: "", digits: 2, onInput: () => draw(), onReset: reset });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "推動", () => { reset(); released = true; anim.start(); }, { primary: true });
+    PL.ui.button(row, "推動", () => { reset(); released = true; anim.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "重設", reset);
     PL.ui.note(L.controls, "下方物體被向右推時，上方物體相對下方有<b>向左滑</b>的趨勢，因此上方所受摩擦力向右。 ");
     const rNeed = PL.ui.readout(L.readouts, { label: "所需摩擦力", unit: "N" });
@@ -1022,8 +1024,11 @@
       D.arrow(ctx, lowerX + lowerW / 2, gy - 18, lowerX + lowerW / 2 + q.F * 0.86, gy - 18, { color: PL.col("accent-2"), width: 2.6, label: "F" });
       pushX0 = lowerX + lowerW / 2; grip.place(pushX0 + q.F * 0.86, gy - 18);
       const upperY = gy - lowerH - upperH / 2;
-      D.arrow(ctx, upperX, upperY, upperX + Math.min(60, q.f * 3), upperY, { color: "#7ee0c0", width: 2.2, label: "上方受 f" });
-      D.arrow(ctx, lowerX, gy - lowerH + 6, lowerX - Math.min(60, q.f * 3), gy - lowerH + 6, { color: PL.col("danger"), width: 2.2, label: "下方受 f" });
+      // 兩支摩擦力箭頭都畫在接觸面旁邊的空白處，不壓在木塊與 m₁、m₂ 的字上
+      const fx1 = upperX + upperW / 2 + 5, fx2 = upperX - upperW / 2 - 5, fy = gy - lowerH - 7, fl = Math.min(60, q.f * 3);
+      D.arrow(ctx, fx1, fy, fx1 + fl, fy, { color: "#7ee0c0", width: 2.2, label: "上方受 f" });
+      D.arrow(ctx, fx2, fy, fx2 - fl, fy, { color: PL.col("danger"), width: 2.2 });
+      D.text(ctx, "下方受 f", fx2 - fl - 4, fy - 6, { color: PL.col("danger"), size: 12, align: "right" });
       D.text(ctx, q.grip ? "靜摩擦足夠：兩物體共同加速" : "靜摩擦不足：上方相對下方往後滑", 24, 30, { color: q.grip ? "#7ee0c0" : PL.col("danger"), size: 12 });
       rNeed.set(q.fNeed, 2); rMax.set(q.fMax, 2); rA.set(q.aTop, 2); rState.set(q.grip ? "不相對滑動" : "發生相對滑動");
       cc.clear();
@@ -1209,7 +1214,7 @@
       reset();
     }});
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "放上輸送帶", () => { reset(); running = true; anim.start(); }, { primary: true });
+    PL.ui.button(row, "放上輸送帶", () => { reset(); running = true; anim.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "重設", reset);
     PL.ui.note(L.controls, "摩擦力方向看<b>物體相對輸送帶</b>的滑動趨勢：物體比帶慢，摩擦力向帶子方向；物體比帶快，方向相反。 ");
     const rF = PL.ui.readout(L.readouts, { label: "摩擦力大小", unit: "N" });
@@ -1347,10 +1352,12 @@
       s = PL.clamp(s, -half, half);
       const d0 = slopeLength * 0.48 + s;
       const point = { x: top.x + down.x * d0, y: top.y + down.y * d0 };
-      AP.massBlock(ctx, point.x + normal.x * 1, point.y + normal.y * 1, 50, 28, { color: MC(), label: q.m + " kg", ang: -q.th, noShadow: true });
+      AP.massBlock(ctx, point.x + normal.x * 1, point.y + normal.y * 1, 50, 28, { color: MC(), ang: -q.th, noShadow: true });
       if (rp) rp.mark(point.x + normal.x * 14, point.y + normal.y * 14);
       const c = { x: point.x + normal.x * 13, y: point.y + normal.y * 13 }, scale = 3.1;
       const moving = Math.abs(v) > 1e-6;
+      // 其他三支力都從木塊中心出發，質量寫在木塊上會被箭頭畫花，改寫在斜面下側
+      D.text(ctx, q.m + " kg", c.x + 30, c.y + 34, { color: PL.col("text"), size: 11.5, weight: "700" });
       D.arrow(ctx, c.x, c.y, c.x, c.y + 50, { color: PL.col("warn"), width: 2.2, label: "mg" });
       D.arrow(ctx, c.x, c.y, c.x + normal.x * 42, c.y + normal.y * 42, { color: "#8db7ff", width: 2.2, label: "N" });
       const appSign = forceDirection === "down" ? 1 : -1, appLen = 30 + q.F * 1.4;
@@ -1361,7 +1368,9 @@
       // 滑動中摩擦力與速度反向；靜止時才是讀數裡那個靜摩擦
       const fric = moving ? -Math.sign(v) * q.muK * q.N : q.friction, isStatic = !moving && q.staticHold;
       const fSign = Math.sign(fric || 0), fLen = Math.min(58, Math.abs(fric) * scale);
-      if (fLen > 0.5) D.arrow(ctx, c.x, c.y, c.x + down.x * fSign * fLen, c.y + down.y * fSign * fLen, { color: isStatic ? "#7ee0c0" : PL.col("danger"), width: 2.4, label: isStatic ? "fₛ" : "fₖ" });
+      // 摩擦力作用在接觸面：從木塊貼著斜面的那一角畫出去，不和其他力擠在木塊裡
+      const fx = c.x + down.x * fSign * 25 - normal.x * 11, fy = c.y + down.y * fSign * 25 - normal.y * 11;
+      if (fLen > 0.5) D.arrow(ctx, fx, fy, fx + down.x * fSign * Math.max(16, fLen), fy + down.y * fSign * Math.max(16, fLen), { lx: fSign > 0 ? -17 : 4, ly: -6, color: isStatic ? "#7ee0c0" : PL.col("danger"), width: 2.4, label: isStatic ? "fₛ" : "fₖ" });
       // 速度箭頭（畫在斜面下側，避開力的箭頭）：長度正比於速率
       if (moving) {
         const vb = { x: point.x - normal.x * 26, y: point.y - normal.y * 26 }, vl = Math.min(80, Math.abs(v) * 30) * Math.sign(v);
@@ -1374,17 +1383,17 @@
        * 這是斜面題最常考、也最常被搞混的一步。
        */
       const gx = W - 186, gy2 = 34, gw = 150;
-      AP.infoCard(ctx, gx - 12, gy2 - 24, gw + 26, 88);
+      AP.infoCard(ctx, gx - 12, gy2 - 24, gw + 26, 112);
       const gMax = Math.max(q.fsMax, sMk.get() * q.N, Math.abs(q.drive), 1) * 1.15;
       D.text(ctx, "沿斜面方向的力比較（N）", gx, gy2 - 8, { color: PL.col("text-dim"), size: 10 });
       [["最大靜摩擦 μₛN", q.fsMax, "#7ee0c0"],
        ["動摩擦 μₖN", sMk.get() * q.N, PL.col("warn")],
        ["驅動力（重力分量＋F）", Math.abs(q.drive), PL.col("accent-2")]].forEach((row, i) => {
-        const yy = gy2 + i * 22;
+        const yy = gy2 + i * 28;
         D.rect(ctx, gx, yy, gw, 11, { fill: PL.theme.pale(0.10), r: 5 });
         D.rect(ctx, gx, yy, gw * Math.min(1, row[1] / gMax), 11, { fill: row[2], r: 5 });
-        D.text(ctx, row[0] + " " + PL.fmt(row[1], 1), gx, yy + 21,
-          { color: row[2], size: 9 });
+        D.text(ctx, row[0] + " " + PL.fmt(row[1], 1), gx, yy + 22,
+          { color: row[2], size: 10 });
       });
 
       const trend = q.drive > 0 ? "若無摩擦，物體傾向下滑" : q.drive < 0 ? "若無摩擦，物體傾向上滑" : "外力與重力分量剛好平衡";
@@ -1464,7 +1473,7 @@
     PL.ui.section(L.controls, "均勻繩條件");
     const sPortion = PL.ui.slider(L.controls, { label: "初始垂落比例 x / L", min: 0.05, max: 0.85, step: 0.01, value: 0.25, unit: "", digits: 2, onInput: reset });
     const sLength = PL.ui.slider(L.controls, { label: "繩總長 L", min: 1, max: 10, step: 0.5, value: 5, unit: "m", digits: 1, onInput: () => draw(), onReset: reset });
-    const row = PL.ui.buttonRow(L.controls); PL.ui.button(row, "釋放繩子", () => { reset(); released = true; anim.start(); }, { primary: true }); PL.ui.button(row, "重設", reset);
+    const row = PL.ui.buttonRow(L.controls); PL.ui.button(row, "釋放繩子", () => { reset(); released = true; anim.start(); }, { primary: true, trigger: true }); PL.ui.button(row, "重設", reset);
     PL.ui.note(L.controls, "只有垂落部分的重量拉動系統，但整條繩都要一起加速，因此 <b>a = (x/L)g</b>。 ");
     const rA = PL.ui.readout(L.readouts, { label: "瞬時加速度 a", unit: "m/s²" }); const rX = PL.ui.readout(L.readouts, { label: "垂落長度 x", unit: "m" }); const rV = PL.ui.readout(L.readouts, { label: "繩速率 v", unit: "m/s" }); const rState = PL.ui.readout(L.readouts, { label: "受力判讀" });
     const cc = PL.ui.chart(PL.ui.charts(root), { title: "垂落比例與加速度", cap: "在光滑桌面上，繩子的總長與總質量會約掉；加速度只由當下垂落比例決定。" });

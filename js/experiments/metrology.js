@@ -29,22 +29,47 @@
   const MC = () => PL.col("m-color", "#4dd0e1");
 
   /*
-   * 金屬色必須隨主題走。
-   * 第一版直接寫死鋼灰 #b9c2cd，在淺色紙感背景上很自然，
-   * 但在深色實驗台上就是一大片刺眼的淺灰——量化稽核抓到它有 20400 px²，
-   * 正是使用者一開始抱怨的「黑中帶白太突兀」。
-   * 深色主題改用槍鐵灰，兩邊都像金屬，但都不會跳出來打人。
+   * 金屬色必須隨主題走：淺色主題是磨過的不鏽鋼，深色主題改用槍鐵灰，兩邊都像金屬、都不刺眼。
+   * 每一種是 [上緣, 中段, 下緣]，畫成漸層。直接用 ctx 填，不走 D.rect：
+   * 淺灰的面在淺色主題會被墨色層當成裝飾線壓成深藍，整支卡尺變成一根黑條，刻度也跟著看不見。
    */
+  const TONES = {
+    body:  [["#e6ebf1", "#c6ced8", "#a9b3c0"], ["#6a7683", "#525d69", "#414b56"]],
+    slide: [["#d5dce5", "#b2bdca", "#94a1b1"], ["#5a6571", "#465059", "#363f49"]],
+    drum:  [["#8f9aa8", "#dfe5ec", "#7f8a98"], ["#39434d", "#66727f", "#2f3841"]],
+    anvil: [["#97a2b0", "#e4e9ef", "#8894a2"], ["#404a55", "#6d7986", "#363f49"]],
+    frame: [["#566372", "#3e4956", "#2d3641"], ["#46515d", "#343e48", "#272f38"]]
+  };
+  const tone = k => TONES[k][PL.theme.isLight() ? 0 : 1];
   const METAL = {
-    body:  () => PL.theme.isLight() ? "#b9c2cd" : "#4a545f",
-    face:  () => PL.theme.isLight() ? "#cdd5de" : "#5a6672",
-    slide: () => PL.theme.isLight() ? "#8fa0b4" : "#3d4854",
-    frame: () => PL.theme.isLight() ? "#3a4450" : "#2a323c",
-    anvil: () => PL.theme.isLight() ? "#c8ced6" : "#59636f",
-    drum:  () => PL.theme.isLight() ? "#b6bec8" : "#4f5964",
-    tick:  () => PL.theme.isLight() ? "rgba(22,32,46,0.78)" : "rgba(228,236,246,0.82)",
+    edge:  () => PL.theme.isLight() ? "rgba(40,52,68,0.62)" : "rgba(196,208,222,0.42)",
+    tick:  () => PL.theme.isLight() ? "rgba(22,32,46,0.82)" : "rgba(228,236,246,0.82)",
     label: () => PL.theme.isLight() ? "#2b3440" : "#dfe7f1"
   };
+  /* 一塊鋼件：影子落在桌上，面是漸層，再描一圈細邊；亮度登記進墨色層，刻度與數字才會選對顏色 */
+  function metal(ctx, kind, path, box, flat) {
+    const c = tone(kind), [x, y, w, h] = box;
+    ctx.save();
+    if (!flat) { ctx.save(); ctx.translate(1.5, 3); path(); ctx.fillStyle = "rgba(18,12,6,0.24)"; ctx.fill(); ctx.restore(); }
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, c[0]); g.addColorStop(0.42, c[1]); g.addColorStop(1, c[2]);
+    path(); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = METAL.edge(); ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+    PL.theme.note(ctx, c[1], x, y, w, h);
+  }
+  const box = (ctx, kind, x, y, w, h, r, flat) => { if (w > 0) metal(ctx, kind, () => PL.apparatus.rrPath(ctx, x, y, w, h, r || 0), [x, y, w, h], flat); };
+  const poly = (ctx, kind, pts) => {
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), x = Math.min(...xs), y = Math.min(...ys);
+    metal(ctx, kind, () => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); }, [x, y, Math.max(...xs) - x, Math.max(...ys) - y]);
+  };
+  /* 待測物：黃銅圓棒 */
+  function rod(ctx, x, y, w, h) {
+    if (w < 1) return;
+    ctx.fillStyle = "rgba(18,12,6,0.24)"; ctx.fillRect(x + 1, y + 4, w, h);
+    PL.apparatus.brass(ctx, x, y, w, h);
+    ctx.strokeStyle = "rgba(92,68,22,0.7)"; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
 
   /* splitmix32：出題用的亂數，相鄰種子也要給出不相關的題目 */
   function rng(seed) {
@@ -60,7 +85,12 @@
   PL.register("vernier-micrometer", { build(root) {
     // 量具整尺要橫向鋪開：參數移到畫布下方
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
-    const cv = PL.canvas.create(L.canvasWrap, 0.42, 900);
+    /*
+     * 讀數要靠放大窗，但教師演示版會收起畫布下方的面板，放大窗也跟著不見，投影出來根本讀不到。
+     * 所以教師版把放大窗畫進同一張畫布，畫布也高一點；自學版維持畫布下方那一個。
+     */
+    const staged = document.body.classList.contains("demo-mode");
+    const cv = PL.canvas.create(L.canvasWrap, staged ? 0.58 : 0.42, 900, { minH: staged ? 372 : 236 });
 
     let tool = "vernier";        // vernier | micrometer
     let divisions = 50;          // 游標分度：10 / 20 / 50
@@ -195,7 +225,7 @@
       title: "讀數放大窗",
       mode: "講解模式 · 已標出對齊",
       note: "整尺看不出 0.02 mm 的錯位（不到半個像素），真的卡尺也要湊近看，讀數就靠這個放大窗。",
-      aspect: 0.30
+      aspect: 0.30, minH: 150
     });
 
     /* 步驟教學：兩把量具的流程不同，切換時整段換掉 */
@@ -319,111 +349,106 @@
       return "再看一次放大窗裡標成綠色的那一格。";
     }
 
-    /* ---------------- 繪圖：游標卡尺 ---------------- */
+    // 講解模式、或練習時已經作答：才把對齊的那一格標出來
+    const tell = () => mode === "learn" || answered != null;
+
+    /* ---------------- 繪圖：游標卡尺 ----------------
+     * 兩把尺的刻線在主尺下緣碰在一起，對不對齊用看的就知道；
+     * 固定爪、活動爪的量測面都在各自 0 刻線左邊 10 px，所以爪子之間的距離就是讀數。
+     */
     function drawVernier(ctx, W, H) {
       // 畫面上的游標停在 shown（播放時會滑動）；視窗位置跟著真實讀數 value，
       // 拖曳把手時凍結視窗，否則指標底下的尺一直捲動、手感會失控
       const d = decompose(shown), dv0 = decompose();
-      const pad = 40;
-      const mmPx = (W - pad * 2) / 96;                 // 畫面顯示約 96 mm 的區段
-      const view0 = gripV.dragging && geo.view0 != null ? geo.view0 : Math.max(0, Math.min(VERNIER_MAX - 96, dv0.M - 74));
-      geo = { view0, pad, mmPx };
-      const X = mm => pad + (mm - view0) * mmPx;
-      const barY = H * 0.40;
-
-      // 主尺本體
-      D.rect(ctx, pad - 26, barY, W - pad * 2 + 40, 34,
-        { fill: METAL.body(), stroke: PL.theme.pale(0.35), r: 3 });
-      D.rect(ctx, pad - 26, barY, W - pad * 2 + 40, 9, { fill: METAL.face() });
-      // 固定爪
-      D.rect(ctx, X(view0 + 2) - 12, barY + 34, 14, 54, { fill: METAL.body(), stroke: PL.theme.pale(0.35), r: 2 });
-      // 主尺刻度：每 mm 一小格、每 5 mm 中格、每 10 mm 長格加數字
-      for (let mm = Math.ceil(view0); mm <= view0 + 96; mm += 1) {
-        const x = X(mm);
-        if (x < pad - 24 || x > W - pad + 14) continue;
-        const long = mm % 10 === 0, mid = mm % 5 === 0;
-        D.line(ctx, x, barY + 9, x, barY + 9 + (long ? 17 : mid ? 12 : 8),
-          METAL.tick(), long ? 1.4 : 1);
-        if (long) {
-          D.text(ctx, String(mm / 10), x, barY + 9 + 27,
-            { color: METAL.label(), size: 10, align: "center", weight: "700" });
-        }
-      }
-      D.text(ctx, "cm", W - pad + 4, barY + 30, { color: METAL.label(), size: 9.5 });
-
-      // 游標本體（0 線對齊 snapped 值）
+      const pad = 40, C = 10, mmPx = (W - pad * 2) / 136;          // 畫面寬約 136 mm：量爪、主尺和整把游標尺都看得到
+      const view0 = gripV.dragging && geo.view0 != null ? geo.view0 : Math.max(0, dv0.M - 84);
+      const barY = staged ? 66 : H * 0.34, barH = 34, edge = barY + barH, tip = edge + 78, fixed = pad - C;
       const vLen = divisions === 10 ? 9 : divisions === 20 ? 19 : 49;   // 游標總長 = n−1 mm
-      const vx = X(d.snapped);
-      D.rect(ctx, vx - 10, barY + 30, vLen * mmPx + 22, 30,
-        { fill: METAL.slide(), stroke: PL.theme.pale(0.45), r: 3 });
-      // 活動爪
-      D.rect(ctx, vx - 10, barY + 60, 14, 42, { fill: METAL.slide(), stroke: PL.theme.pale(0.45), r: 2 });
-      // 游標刻度：n 格佔 n−1 mm
-      const step = (vLen / divisions) * mmPx;
-      for (let i = 0; i <= divisions; i += 1) {
-        const x = vx + i * step;
-        const tall = divisions === 50 ? i % 10 === 0 : i % 5 === 0;
-        D.line(ctx, x, barY + 30, x, barY + 30 + (tall ? 16 : 10),
-          i === d.k ? PL.col("ok") : METAL.tick(), i === d.k ? 2 : 1);
-        if (tall && divisions !== 50) {
-          D.text(ctx, String(i), x, barY + 30 + 26, { color: METAL.label(), size: 8.5, align: "center" });
+      const X = mm => pad + (mm - view0) * mmPx, vx = X(d.snapped), face = vx - C, step = (vLen / divisions) * mmPx;
+
+      const k0 = zoomFrom(d);
+      geo = { view0, pad, mmPx, low: tip, from: [vx + (k0 - 0.4) * step, edge - 19, (zoomSpan() + 0.8) * step, 48] };
+      leads(ctx, W);
+
+      // 主尺、固定爪、待測物：物體比畫面長時，中間用折斷線省略一段，左邊那一截從 0 開始
+      const main = from => {
+        poly(ctx, "body", [[fixed - 12, barY + 2], [fixed - 12, barY - 8], [fixed - 6, barY - 26], [fixed - 2, barY - 26], [fixed, barY - 8], [fixed, barY + 2]]);
+        poly(ctx, "body", [[fixed - 15, edge - 2], [fixed, edge - 2], [fixed, tip], [fixed - 5, tip], [fixed - 15, tip - 34]]);
+        rod(ctx, fixed, edge + 34, pad + (dv0.snapped - from) * mmPx - C - fixed, 32);
+        box(ctx, "body", pad - 26, barY, W - pad + 12, barH, 3);
+        for (let mm = Math.ceil(from); mm <= VERNIER_MAX; mm += 1) {
+          const x = pad + (mm - from) * mmPx, long = mm % 10 === 0;
+          if (x > W - 18) break;
+          D.line(ctx, x, edge - (long ? 17 : mm % 5 === 0 ? 12 : 8), x, edge, METAL.tick(), long ? 1.4 : 1);
+          if (long) D.text(ctx, String(mm / 10), x, barY + 12, { color: METAL.label(), size: 10, align: "center", weight: "700" });
         }
+        D.text(ctx, "cm", pad - 23, barY + 12, { color: METAL.label(), size: 9.5 });
+      };
+      if (view0 > 0) {
+        const zig = (x, side) => {
+          ctx.save(); ctx.beginPath(); ctx.moveTo(side < 0 ? 0 : W, barY - 40);
+          for (let y = barY - 40, i = 0; y <= tip + 10; y += 6, i++) ctx.lineTo(x + (i % 2 ? 3 : -3), y);
+          ctx.lineTo(side < 0 ? 0 : W, tip + 10); ctx.closePath(); ctx.clip();
+        };
+        zig(pad + 14, -1); main(0); ctx.restore();
+        zig(pad + 21, 1); main(view0); ctx.restore();
+      } else main(0);
+
+      // 游標：包住主尺的滑框（上緣一條、下緣是刻著游標的斜面）、活動爪、指輪
+      const vw = vLen * mmPx + C + 14;
+      D.disc(ctx, vx + Math.min(34, vw * 0.4), edge + 44, 8, { fill: tone("frame")[1] });
+      poly(ctx, "slide", [[face, barY - 5], [face, barY - 8], [face + 2, barY - 26], [face + 6, barY - 26], [face + 12, barY - 8], [face + 12, barY - 5]]);
+      poly(ctx, "slide", [[face, edge + 38], [face + 15, edge + 38], [face + 15, tip - 34], [face + 5, tip], [face, tip]]);
+      box(ctx, "slide", face, barY - 7, vw, 8, 2);
+      box(ctx, "slide", face, edge, vw, 44, 3);
+      PL.apparatus.brassDisc(ctx, face + vw * 0.62, barY - 10, 4.5);
+      const named = step * 5 > 17 ? 5 : 10, lit = tell() && !act;
+      for (let i = 0; i <= divisions; i += 1) {
+        const x = vx + i * step, tall = i % 5 === 0;
+        D.line(ctx, x, edge, x, edge + (tall ? 15 : 9), METAL.tick(), 1);
+        if (i % named === 0) D.text(ctx, String(i), x, edge + 26, { color: METAL.label(), size: 8.5, align: "center" });
       }
-      D.text(ctx, PL.fmt(precision(), 2) + " mm", vx + vLen * mmPx * 0.5, barY + 26,
-        { color: METAL.label(), size: 9, align: "center" });
-
-      // 測量物：長度就是讀數 value；量爪張開時（shown > value）兩者之間看得到空隙
-      D.rect(ctx, X(view0 + 2) + 2, barY + 46, Math.max(2, X(dv0.snapped) - 12 - (X(view0 + 2) + 2)), 26,
-        { fill: "rgba(120,140,165,0.35)", stroke: PL.theme.pale(0.3), r: 2 });
+      if (lit) { const x = vx + d.k * step; D.line(ctx, x, edge - 13, x, edge + 15, PL.col("ok"), 2.4); }
+      D.text(ctx, precision() + " mm", vx - 4, edge + 39, { color: METAL.label(), size: 9 });
       // 把手抓活動爪：學生真的是用拇指推這一片
-      gripV.place(vx - 3, barY + 88); gripM.hide();
-
+      gripV.place(vx - 3, tip - 20); gripM.hide();
       return d;
     }
 
-    /* 游標卡尺的放大窗：只放大共線格附近的幾格 */
-    function magVernier(c) {
-      const { ctx, W, H } = c;
-      c.clear(); D.bg(c);
-      const d = decompose(shown);
-      const span = divisions === 10 ? 6 : divisions === 20 ? 8 : 10;   // 放大顯示幾格游標
-      const k0 = Math.max(0, Math.min(divisions - span, d.k - Math.floor(span / 2)));
-      const vLenMm = divisions === 10 ? 9 : divisions === 20 ? 19 : 49;
-      const perMm = (W - 60) / (span * vLenMm / divisions);
-      const X = mm => 30 + (mm - (d.snapped + k0 * vLenMm / divisions)) * perMm;
-
-      const topY = H * 0.14, botY = H * 0.56;
-      D.rect(ctx, 22, topY - 6, W - 44, 30, { fill: PL.theme.shade(0.3), stroke: PL.theme.pale(0.26), width: 1, r: 4 });
-      D.rect(ctx, 22, botY - 6, W - 44, 32, { fill: PL.theme.shade(0.18), stroke: PL.theme.pale(0.26), width: 1, r: 4 });
-      D.text(ctx, "主尺", 28, topY + 8, { color: PL.col("text-faint"), size: 9 });
-      D.text(ctx, "游標", 28, botY + 8, { color: PL.col("text-faint"), size: 9 });
-
-      // 主尺整毫米線
-      const startMm = Math.floor(d.snapped + k0 * vLenMm / divisions) - 1;
-      for (let mm = startMm; mm <= startMm + span + 2; mm += 1) {
+    /* 游標卡尺的放大窗：只放大共線格附近的幾格。練習時那一格不放在正中間，否則等於告訴他答案 */
+    const zoomSpan = () => divisions === 20 ? 8 : 6;
+    const zoomFrom = d => {
+      const lead = mode === "learn" ? Math.floor(zoomSpan() / 2) : 1 + Math.abs(seed) % (zoomSpan() - 1);
+      return Math.max(0, Math.min(divisions - zoomSpan(), d.k - lead));
+    };
+    function zoomVernier(ctx, W, H) {
+      const d = decompose(shown), span = zoomSpan(), k0 = zoomFrom(d);
+      const vLenMm = divisions === 10 ? 9 : divisions === 20 ? 19 : 49, per = vLenMm / divisions;
+      const perMm = (W - 60) / (span * per), start = d.snapped + k0 * per, X = mm => 30 + (mm - start) * perMm;
+      const edge = Math.round(H * 0.5), th = Math.min(64, H * 0.38);
+      box(ctx, "body", -6, edge - th, W + 12, th, 0);
+      box(ctx, "slide", -6, edge, W + 12, th, 0, true);
+      // 主尺的整毫米線往上、游標的格線往下，在同一條邊上碰頭
+      for (let mm = Math.floor(start) - 1; mm <= Math.min(VERNIER_MAX, start + span + 2); mm += 1) {
         const x = X(mm);
-        if (x < 24 || x > W - 24) continue;
-        D.line(ctx, x, topY, x, topY + 22, PL.col("text-dim"), 1.2);
-        D.text(ctx, String(mm), x, topY - 8, { color: PL.col("text-faint"), size: 8.5, align: "center" });
+        if (mm < 0 || x < 8 || x > W - 8) continue;
+        D.line(ctx, x, edge - th * (mm % 5 === 0 ? 0.56 : 0.44), x, edge, METAL.tick(), 1.5);
+        D.text(ctx, String(mm), x, edge - th * 0.66, { color: METAL.label(), size: 10, align: "center" });
       }
-      // 游標格線
-      for (let i = k0; i <= k0 + span; i += 1) {
-        const x = X(d.snapped + i * vLenMm / divisions);
-        if (x < 24 || x > W - 24) continue;
-        const hit = i === d.k;
-        D.line(ctx, x, botY, x, botY + 24, hit ? PL.col("ok") : PL.col("text-dim"), hit ? 2.4 : 1.2);
-        D.text(ctx, String(i), x, botY + 36,
-          { color: hit ? PL.col("ok") : PL.col("text-faint"), size: 8.5, align: "center",
-            weight: hit ? "700" : "400" });
+      for (let i = Math.max(0, k0 - 1); i <= Math.min(divisions, k0 + span + 1); i += 1) {
+        const x = X(d.snapped + i * per), hit = i === d.k && tell();
+        if (x < 8 || x > W - 8) continue;
+        D.line(ctx, x, edge, x, edge + th * (i % 5 === 0 ? 0.56 : 0.44), METAL.tick(), 1.5);
+        D.text(ctx, String(i), x, edge + th * 0.66 + 8, { color: hit ? PL.col("ok") : METAL.label(), size: 10, align: "center", weight: hit ? "800" : "" });
       }
-      // 共線指示：把上下兩條線連起來，「對齊」這件事才看得見
-      if (mode === "learn") {
-        const x = X(d.snapped + d.k * vLenMm / divisions);
-        if (x > 24 && x < W - 24) {
-          D.line(ctx, x, topY + 22, x, botY, PL.col("ok"), 1.4, [4, 3]);
-          D.text(ctx, "共線 k = " + d.k, x + 6, (topY + botY) / 2 + 4,
-            { color: PL.col("ok"), size: 10, weight: "700" });
-        }
+      D.text(ctx, "主尺", 12, edge - th - 5, { color: PL.col("text-dim"), size: 9.5 });
+      D.text(ctx, "游標", 12, edge + th + 13, { color: PL.col("text-dim"), size: 9.5 });
+      // 共線指示：把上下兩條線連成一條，「對齊」這件事才看得見
+      if (tell()) {
+        const x = X(d.snapped + d.k * per);
+        D.line(ctx, x, edge - th * 0.56, x, edge + th * 0.56, PL.col("ok"), 3);
+        const right = x > W - 90;
+        D.text(ctx, "共線 k = " + d.k, x + (right ? -8 : 8), edge + th * 0.26, { color: PL.col("ok"), size: 11, weight: "700", align: right ? "right" : "left" });
       }
     }
 
@@ -436,7 +461,7 @@
      */
     function drawMicrometer(ctx, W, H) {
       const m = microParts(shown), mv = microParts();
-      const cy = H * 0.5;
+      const cy = staged ? 84 : H * 0.4;
       const k = PL.clamp((Math.min(W, 900) - 230) / 50, 3, 12);     // 每 mm 幾 px
       const total = 160 + 50 * k, x0 = (W - total) / 2;
       const xa = x0 + 34;                         // 砧座端面
@@ -444,86 +469,117 @@
       const xs0 = xsl + 8;                        // 套管上的 0 刻線
       const xT = xs0 + shown * k;                 // 微分筒左緣
       const xSp = xa + shown * k;                 // 螺桿端面
-      // C 形框架
-      ctx.save();
-      ctx.strokeStyle = METAL.frame(); ctx.lineWidth = 18; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      ctx.beginPath(); ctx.moveTo(xa - 14, cy - 8); ctx.lineTo(xa - 14, cy + 52); ctx.lineTo(xsl + 2, cy + 52); ctx.lineTo(xsl + 2, cy + 10); ctx.stroke();
+      // C 形框架：烤漆的鑄件，下緣是圓弧
+      const foot = cy + 68, f = tone("frame"), bend = Math.min(44, (xsl - xa) * 0.3);
+      geo = { xs0, k, low: foot + 32, from: [xT - 34, cy - 38, 70, 76] };
+      leads(ctx, W);
+      const frame = (dx, dy, color, w) => {
+        ctx.beginPath(); ctx.moveTo(xa - 14 + dx, cy - 6 + dy); ctx.lineTo(xa - 14 + dx, cy + 20 + dy);
+        ctx.quadraticCurveTo(xa - 14 + dx, foot + dy, xa - 14 + bend + dx, foot + dy); ctx.lineTo(xsl + 2 - bend + dx, foot + dy);
+        ctx.quadraticCurveTo(xsl + 2 + dx, foot + dy, xsl + 2 + dx, cy + 20 + dy); ctx.lineTo(xsl + 2 + dx, cy + 6 + dy);
+        ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+      };
+      ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      frame(1.5, 4, "rgba(18,12,6,0.26)", 22); frame(0, 0, f[2], 22); frame(0, -0.5, f[1], 18); frame(-3, -4, "rgba(255,255,255,0.16)", 2.5);
       ctx.restore();
-      D.text(ctx, "量程 0 – 25 mm · 一格 0.01 mm", (xa + xsl) / 2, cy + 80, { color: PL.col("text-dim"), size: 10, align: "center" });
+      D.text(ctx, "量程 0 – 25 mm · 一格 0.01 mm", (xa + xsl) / 2, foot + 28, { color: PL.col("text-dim"), size: 10, align: "center" });
       // 砧座
-      D.rect(ctx, xa - 24, cy - 12, 24, 24, { fill: METAL.anvil(), r: 2 });
+      box(ctx, "anvil", xa - 24, cy - 12, 24, 24, 2);
       // 待測物：厚度就是讀數 value，夾在砧座與螺桿之間
-      D.rect(ctx, xa, cy - 25, Math.max(2, mv.snapped * k), 50, { fill: "#c9a227", stroke: PL.theme.pale(0.3), r: 2 });
+      rod(ctx, xa, cy - 27, Math.max(2, mv.snapped * k), 54);
       // 測微螺桿（從套管伸出來）
-      D.rect(ctx, xSp, cy - 9, Math.max(0, xsl - xSp), 18, { fill: METAL.anvil(), stroke: PL.theme.pale(0.3), r: 2 });
+      box(ctx, "anvil", xSp, cy - 9, Math.max(0, xsl - xSp), 18, 1);
       // 固定套管與刻度：上排整毫米、下排半毫米（只看得到微分筒左緣以左的部分）
-      // 套管右段收在微分筒裡面，只畫到微分筒左緣
-      D.rect(ctx, xsl, cy - 13, Math.max(8, xT + 6 - xsl), 26, { fill: METAL.anvil(), stroke: PL.theme.pale(0.3), r: 3 });
+      box(ctx, "anvil", xsl, cy - 19, Math.max(8, xT + 6 - xsl), 38, 3);
       ctx.save(); ctx.beginPath(); ctx.rect(xsl, cy - 40, Math.max(0, xT - xsl), 80); ctx.clip();
       for (let i = 0; i <= 25; i += 1) {
         const x = xs0 + i * k;
-        D.line(ctx, x, cy - (i % 5 === 0 ? 11 : 8), x, cy, METAL.tick(), 1.2);
-        if (i % 5 === 0) D.text(ctx, String(i), x, cy - 15, { color: METAL.label(), size: 8.5, align: "center" });
+        D.line(ctx, x, cy - (i % 5 === 0 ? 9 : 6), x, cy, METAL.tick(), 1.2);
+        if (i % 5 === 0) D.text(ctx, String(i), x, cy - 10, { color: METAL.label(), size: 8.5, align: "center" });
         // 下排的半毫米線：錯開半格，這排就是最常被漏看的那一排
         if (i < 25) D.line(ctx, x + k / 2, cy, x + k / 2, cy + 8, METAL.tick(), 1.2);
       }
       ctx.restore();
       D.line(ctx, xsl, cy, xT + 2, cy, PL.col("danger"), 1.4);   // 基準線
-      // 微分筒：圓周 50 格，轉一圈前進 0.5 mm
-      const dw = 88, R = 27;
-      D.rect(ctx, xT, cy - 31, dw, 62, { fill: METAL.drum(), stroke: PL.theme.pale(0.35), r: 5 });
-      D.rect(ctx, xT, cy - 31, 5, 62, { fill: METAL.slide(), r: 2 });
+      // 微分筒：圓周 50 格，轉一圈前進 0.5 mm。左緣是斜面，刻線就刻在斜面上
+      const dw = 88, R = 30;
+      poly(ctx, "drum", [[xT, cy - 23], [xT + 9, cy - 34], [xT + dw, cy - 34], [xT + dw, cy + 34], [xT + 9, cy + 34], [xT, cy + 23]]);
       for (let i = 0; i < 50; i += 1) {
         const ph = (i - m.thimble) / 50 * TAU, cz = Math.cos(ph);
         if (cz < 0.12) continue;                   // 轉到背面的格線看不到
-        const y = cy - R * Math.sin(ph), big = i % 5 === 0;
+        const y = cy - R * Math.sin(ph), big = i % 5 === 0, x = xT + 1 + Math.max(0, Math.abs(y - cy) - 23) * 0.82;
         ctx.globalAlpha = Math.min(1, cz * 1.6);
-        D.line(ctx, xT + 5, y, xT + 5 + (big ? 13 : 8), y, METAL.tick(), 1);
-        if (big && cz > 0.55) D.text(ctx, String(i), xT + 21, y + 3, { color: METAL.label(), size: 8.5 });
+        D.line(ctx, x, y, xT + (big ? 17 : 11), y, METAL.tick(), 1);
+        if (big && cz > 0.55) D.text(ctx, String(i), xT + 20, y + 3, { color: METAL.label(), size: 8.5 });
         ctx.globalAlpha = 1;
       }
-      // 棘輪旋柄：學生真的是轉這裡
-      D.rect(ctx, xT + dw, cy - 15, 24, 30, { fill: METAL.slide(), stroke: PL.theme.pale(0.35), r: 4 });
-      for (let i = 1; i < 6; i += 1) D.line(ctx, xT + dw + i * 4, cy - 13, xT + dw + i * 4, cy + 13, PL.theme.pale(0.25), 1);
-      geo = { xs0, k };
+      // 滾花與棘輪旋柄：學生真的是轉這裡
+      for (let i = 0; i < 10; i += 1) D.line(ctx, xT + 44 + i * 4, cy - 33, xT + 44 + i * 4, cy + 33, PL.theme.isLight() ? "rgba(40,52,68,0.2)" : "rgba(10,14,20,0.35)", 1.2);
+      box(ctx, "slide", xT + dw, cy - 15, 24, 30, 4);
+      for (let i = 1; i < 6; i += 1) D.line(ctx, xT + dw + i * 4, cy - 13, xT + dw + i * 4, cy + 13, METAL.edge(), 1);
       gripM.place(xT + dw + 12, cy); gripV.hide();
       return m;
     }
 
-    function magMicrometer(c) {
-      const { ctx, W, H } = c;
-      c.clear(); D.bg(c);
-      const m = microParts(shown);
-      const baseY = H * 0.52;
-      // 固定套管：把整毫米與半毫米兩排分開畫，並標出半毫米是否露出
-      const mm0 = Math.max(0, Math.floor(m.sleeve) - 1);
-      const per = (W - 90) / 4;
-      const X = v => 44 + (v - mm0) * per;
-      D.rect(ctx, 30, baseY - 40, W - 60, 38, { fill: PL.theme.shade(0.28), stroke: PL.theme.pale(0.26), width: 1, r: 4 });
-      D.rect(ctx, 30, baseY, W - 60, 34, { fill: PL.theme.shade(0.16), stroke: PL.theme.pale(0.26), width: 1, r: 4 });
-      for (let i = 0; i <= 4; i += 1) {
-        const x = X(mm0 + i);
-        D.line(ctx, x, baseY - 34, x, baseY - 6, PL.col("text-dim"), 1.4);
-        D.text(ctx, String(mm0 + i), x, baseY - 40, { color: PL.col("text-faint"), size: 9, align: "center" });
-        const xh = X(mm0 + i + 0.5);
-        if (xh < W - 32) {
-          const shown = (mm0 + i + 0.5) <= m.sleeve + 1e-9;
-          D.line(ctx, xh, baseY + 4, xh, baseY + 26,
-            shown ? PL.col("warn") : PL.theme.pale(0.18), shown ? 2.4 : 1.2);
+    /* 測微器的放大窗：微分筒的左緣固定在畫面中間，套管在底下進出、微分筒在右邊轉，和湊近看真的測微器一樣 */
+    function zoomMicrometer(ctx, W, H) {
+      const m = microParts(shown), cy = H * 0.5, hs = Math.min(46, H * 0.22), ht = hs + 14;
+      const per = PL.clamp(W / 9, 44, 84), xE = W * 0.56, X = v => xE + (v - m.snapped) * per;
+      box(ctx, "anvil", -6, cy - hs, xE + 14, hs * 2, 0);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, xE, H); ctx.clip();
+      for (let i = 0; i <= 25; i += 1) {
+        const x = X(i), xh = X(i + 0.5);
+        if (x > -20 && x < xE + 0.5) {
+          D.line(ctx, x, cy - hs * (i % 5 === 0 ? 0.5 : 0.38), x, cy, METAL.tick(), 1.6);
+          if (tell() || i % 5 === 0) D.text(ctx, String(i), x, cy - hs * 0.58, { color: METAL.label(), size: 10, align: "center" });
         }
+        if (i < 25 && xh > -20 && xh < xE + 0.5) D.line(ctx, xh, cy, xh, cy + hs * 0.42, tell() && Math.abs(i + 0.5 - m.sleeve) < 1e-9 ? PL.col("warn") : METAL.tick(), 1.6);
       }
-      D.text(ctx, "上排：整毫米", 34, baseY - 46, { color: PL.col("text-faint"), size: 9 });
-      D.text(ctx, "下排：半毫米（露出才算 +0.5）", 34, baseY + 46, { color: PL.col("text-faint"), size: 9 });
-      // 目前套管讀數的位置
+      ctx.restore();
+      D.line(ctx, 0, cy, xE + 2, cy, PL.col("danger"), 2);
+      poly(ctx, "drum", [[xE, cy - hs - 2], [xE + 14, cy - ht], [W + 6, cy - ht], [W + 6, cy + ht], [xE + 14, cy + ht], [xE, cy + hs + 2]]);
+      const R = ht * 2.5;
+      for (let i = 0; i < 50; i += 1) {
+        const ph = (i - m.thimble) / 50 * TAU, y = cy - R * Math.sin(ph), big = i % 5 === 0;
+        if (Math.cos(ph) < 0.3 || Math.abs(y - cy) > ht - 5) continue;
+        D.line(ctx, xE + 2 + Math.max(0, Math.abs(y - cy) - hs - 2), y, xE + (big ? 34 : 22), y, METAL.tick(), 1.5);
+        if (big || tell()) D.text(ctx, String(i), xE + 40, y + 4, { color: METAL.label(), size: big ? 11 : 9.5, weight: big ? "700" : "" });
+      }
+      D.text(ctx, "上排：整毫米", 12, cy - hs - 7, { color: PL.col("text-dim"), size: 9.5 });
+      D.text(ctx, "下排：半毫米（露出才算 +0.5）", 12, cy + hs + 14, { color: PL.col("text-dim"), size: 9.5 });
+      if (!tell()) return;
       const xs = X(m.sleeve);
-      if (xs > 32 && xs < W - 32) {
-        D.line(ctx, xs, baseY - 44, xs, baseY + 32, PL.col("ok"), 1.6, [4, 3]);
-        D.text(ctx, "套管 " + PL.fmt(m.sleeve, 1) + " mm", xs + 6, baseY - 48,
-          { color: PL.col("ok"), size: 10, weight: "700" });
+      if (xs > 12) {
+        D.line(ctx, xs, cy - hs, xs, cy + hs, PL.col("ok"), 2, [5, 4]);
+        D.text(ctx, "套管 " + PL.fmt(m.sleeve, 1) + " mm", Math.min(xs + 4, xE - 4), cy - hs - 7, { color: PL.col("ok"), size: 11, weight: "700", align: "right" });
       }
-      // 微分筒格數
-      D.text(ctx, "微分筒 " + PL.fmt(m.thimble, 1) + " 格 × 0.01 = " + PL.fmt(m.thimble * 0.01, 3) + " mm",
-        W - 34, baseY + 46, { color: PL.col("text-dim"), size: 10, align: "right" });
+      D.text(ctx, "微分筒 " + PL.fmt(m.thimble, 1) + " 格 × 0.01 = " + PL.fmt(m.thimble * 0.01, 3) + " mm", W - 12, W < 560 ? cy + ht + 14 : cy + 4,
+        { color: PL.col("ok"), size: 11, weight: "700", align: "right" });
+    }
+
+    /*
+     * 放大窗：自學版畫在下方的面板；教師版畫在同一張畫布的下半部，器材上用細框標出放大的是哪裡，
+     * 兩條虛線接到放大窗（先畫虛線再畫器材，線才不會從器材上面壓過去）。
+     */
+    const guide = a => PL.theme.isLight() ? "rgba(28,78,140," + a + ")" : "rgba(160,205,255," + a + ")";
+    const zoomTop = () => geo.low + 26;
+    function leads(ctx, W) {
+      if (!staged) return;
+      const [x, y, w, h] = geo.from;
+      ctx.save(); ctx.strokeStyle = guide(0.6); ctx.lineWidth = 1.3; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(22, zoomTop()); ctx.moveTo(x + w, y + h); ctx.lineTo(W - 22, zoomTop()); ctx.stroke(); ctx.restore();
+    }
+    function drawZoom(main) {
+      const zoom = tool === "vernier" ? zoomVernier : zoomMicrometer;
+      if (!staged) { const c = mag.canvas; c.clear(); D.bg(c); zoom(c.ctx, c.W, c.H); return; }
+      const { ctx, W, H } = main, x = 16, y = zoomTop(), w = W - 32, h = Math.min(170, H - y - 14);
+      if (h < 80) return;
+      ctx.save(); PL.apparatus.rrPath(ctx, ...geo.from, 5); ctx.strokeStyle = guide(0.85); ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+      ctx.save(); PL.apparatus.rrPath(ctx, x, y, w, h, 8); ctx.clip();
+      const bg = PL.theme.isLight() ? "#f4f1ea" : "#141b25";
+      ctx.fillStyle = bg; ctx.fillRect(x, y, w, h); PL.theme.note(ctx, bg, x, y, w, h);
+      ctx.translate(x, y); zoom(ctx, w, h); ctx.restore();
+      ctx.save(); PL.apparatus.rrPath(ctx, x, y, w, h, 8); ctx.strokeStyle = guide(0.85); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
     }
 
     /* ---------------- 量測動作（播放時） ----------------
@@ -588,7 +644,6 @@
         dv.set(1, digits + " 位小數");
         dv.set(2, "否，不估讀");
         dv.tone(2, "warn");
-        magVernier(mag.canvas);
       } else {
         const m = drawMicrometer(ctx, W, H);
         digits = 3;
@@ -600,8 +655,9 @@
         dv.set(1, "3 位小數");
         dv.set(2, "是，末位必估");
         dv.tone(2, "bad");
-        magMicrometer(mag.canvas);
       }
+
+      drawZoom(cv);
 
       // 練習模式把答案蓋住，否則等於直接給答案
       const hide = mode === "practice" && answered == null;

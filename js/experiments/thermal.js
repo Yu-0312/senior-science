@@ -408,6 +408,7 @@
           { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
       }
 
+      cv.state = { ps: particles, x: pistonX, high: BOX_H, T: sT.get(), P: pressure, V: s.volume, vrms: s.vrms, v0: speedScale() };
       rP.set(pressure, 3);
       rV.set(s.volume, 3);
       rPV.set(pressure * s.volume, 3);
@@ -581,7 +582,7 @@
     const s2 = PL.ui.slider(L.controls, { label: "物體2 溫度", min: 0, max: 100, step: 1, value: 20, unit: "°C", digits: 0, onInput: reset });
     const sm2 = PL.ui.slider(L.controls, { label: "物體2 質量", min: 0.5, max: 4, step: 0.5, value: 1, unit: "kg", digits: 1, onInput: reset });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "接觸", () => { running = true; anim.start(); }, { primary: true });
+    PL.ui.button(row, "接觸", () => { running = true; anim.start(); }, { primary: true, trigger: true });
     PL.ui.button(row, "重設", reset);
     const rTf = PL.ui.readout(L.readouts, { label: "熱平衡溫度", unit: "°C" });
     const rT1 = PL.ui.readout(L.readouts, { label: "物體1", unit: "°C" });
@@ -875,38 +876,29 @@
       D.line(ctx, thrX, barY - 8, thrX, barY + barH + 8, PL.col("warn"), 2.2);
       D.text(ctx, "阻力門檻", thrX, barY + barH + 20, { color: PL.col("warn"), size: 10, align: "center" });
 
-      const chainY = 110, bw = (pw - 36) / 3, bh = 54;
+      const chainY = 116, bw = (pw - 36) / 3, bh = 60;
       const chainBox = (i, title, sub, color, on) => {
         const x = px + i * (bw + 12);
-        D.rect(ctx, x, chainY, bw, bh, {
-          fill: on ? color : PL.theme.shade(0.4),
-          stroke: on ? color : PL.theme.pale(0.22), width: 1.5, r: 8
-        });
-        const ink = on ? "#141414" : PL.col("text-dim");
-        D.text(ctx, title, x + bw / 2, chainY + 20, { color: ink, size: 12, align: "center", weight: "700" });
-        D.text(ctx, sub, x + bw / 2, chainY + 40, { color: on ? "#222" : PL.col("text-faint"), size: 9.5, align: "center" });
+        D.rect(ctx, x, chainY, bw, bh, { fill: PL.theme.shade(0.4), stroke: on ? color : PL.theme.pale(0.22), width: on ? 2 : 1.5, r: 8 });
+        // 亮起來的那一格直接填（走 D.rect 會被墨色層壓暗成咖啡色）；顏色登記進去，上面的字才會選對
+        if (on) { PL.apparatus.rrPath(ctx, x + 1, chainY + 1, bw - 2, bh - 2, 7); ctx.fillStyle = color; ctx.fill(); }
+        D.text(ctx, title, x + bw / 2, chainY + (bw > 74 ? 24 : 35), { color: on ? "#141414" : PL.col("text-dim"), size: 13, align: "center", weight: "700" });
+        if (bw > 74) D.text(ctx, sub, x + bw / 2, chainY + 45, { color: on ? "#222222" : PL.col("text-faint"), size: 10.5, align: "center" });
         if (i < 2) D.text(ctx, "→", x + bw + 6, chainY + bh / 2 + 4, { color: PL.col("text-dim"), size: 14, align: "center" });
       };
       chainBox(0, "化學能", "酒精燈", "#e8c39e", heat > 5 && stage <= 2);
       chainBox(1, "內能", "管氣壓力升高", "#e57373", stage >= 1);
       chainBox(2, "機械能", "塞子獲得動能", "#64b5f6", stage >= 3);
 
-      D.text(ctx, "108 對應", px, chainY + bh + 36, { color: PL.col("text-faint"), size: 10, weight: "700" });
-      D.text(ctx, "國中自然 · 物質與能量／能源：內能、熱傳遞與熱機簡介", px, chainY + bh + 54,
-        { color: PL.col("text-dim"), size: 10 });
-      D.text(ctx, "高中必修能量守恆（定性）→ 選修熱力學 → 本站 heat-engine 效率實驗", px, chainY + bh + 70,
-        { color: PL.col("text-dim"), size: 10 });
-
-      const noteY = chainY + bh + 92;
-      D.rect(ctx, px, noteY, pw - 16, 78, { fill: PL.theme.shade(0.25), stroke: PL.theme.pale(0.16), width: 1, r: 8 });
-      D.text(ctx, stageName(stage), px + 12, noteY + 22, { color: MC(), size: 13, weight: "700" });
-      const tip = stage <= 1 ? "熱傳遞增加內能；氣泡表示水接近沸騰、蒸氣變多。"
-        : stage === 2 ? "壓力逼近塞子阻力：塞子開始微震，即將噴出。"
-        : stage === 3 ? "氣體膨脹對塞子做功：內能 ↓、塞子機械能 ↑，管口出現白霧。"
-        : "白霧消散，演示結束。要再看一次請按重設，這不是連續循環的熱機。";
-      D.text(ctx, tip, px + 12, noteY + 46, { color: PL.col("text-dim"), size: 10.5 });
-      D.text(ctx, "108：國中內能／熱機 → 高中熱力學銜接點", px + 12, noteY + 66,
-        { color: PL.col("text-faint"), size: 9.5 });
+      // 現在走到哪一步。每一步兩句，分兩行寫，窄畫面也放得下（課綱對應寫在頁面下方，不佔實驗台）
+      const noteY = chainY + bh + 26;
+      D.rect(ctx, px, noteY, pw - 16, 82, { fill: PL.theme.shade(0.25), stroke: PL.theme.pale(0.16), width: 1, r: 8 });
+      D.text(ctx, stageName(stage), px + 12, noteY + 24, { color: MC(), size: 13.5, weight: "700" });
+      const tip = stage <= 1 ? ["熱傳遞增加內能。", "氣泡表示水接近沸騰、蒸氣變多。"]
+        : stage === 2 ? ["壓力逼近塞子阻力。", "塞子開始微震，即將噴出。"]
+        : stage === 3 ? ["氣體膨脹，對塞子做功。", "內能 ↓、塞子機械能 ↑，管口出現白霧。"]
+        : ["白霧消散，演示結束。", "這不是連續循環的熱機，再看一次請按重設。"];
+      tip.forEach((line, i) => D.text(ctx, line, px + 12, noteY + 47 + i * 20, { color: PL.col("text-dim"), size: 11.5 }));
 
       rStage.set(stageName(stage));
       rU.set(U, 1);

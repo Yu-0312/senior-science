@@ -259,7 +259,7 @@
   PL.register("bohr-hydrogen", { build(root) {
     const AP = ap();
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62, 900);
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, 900, { minH: 420 });
     const En = n => -13.6 / (n * n), lamOf = (a, b) => 1240 / (En(a) - En(b));
     const SER = ["", "來曼系（紫外）", "巴耳末系", "帕申系（紅外）", "布拉克系（紅外）", "蒲芬德系（紅外）"], HN = { 3: "H_α", 4: "H_β", 5: "H_γ", 6: "H_δ" };
     let mode = "fix", clock = null, lines = {}, photons = [], st = null, geo = null;
@@ -878,7 +878,7 @@
   PL.register("nuclear-chain-reaction", { build(root) {
     const AP = ap();
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.6, 900);
+    const cv = PL.canvas.create(L.canvasWrap, 0.6, 900, { minH: 410 });
     const NU = 2.5, CAP = 140;
     let clock = null, nuc = [], ns = [], frags = [], fl = [], gen = [], fis = 0, started = false, geo = null;
     PL.ui.section(L.controls, "反應爐");
@@ -1007,7 +1007,7 @@
       // 理論：N_g = k^g（從 1 個中子開始）
       if (started) { ctx.save(); ctx.beginPath(); ctx.rect(bx, 34, w0 - 44, by - 34); ctx.clip(); ctx.strokeStyle = PL.col("accent"); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.beginPath(); for (let j = 0; j < nb; j++) { const v = Math.pow(K, g0 + j), y = Y(Math.max(1, v)); j ? ctx.lineTo(bx + (j + 0.5) * bw, y) : ctx.moveTo(bx + (j + 0.5) * bw, y); } ctx.stroke(); ctx.restore(); }
       D.text(ctx, "代數 g　　虛線：N_g = k^g", x0 + w0 - 10, by + 24, { color: PL.col("text-dim"), size: 9 * k, align: "right" });
-      const dcy = 10 + ch + (H - 24 - ch) * 0.52, dr = Math.min(48, (H - 24 - ch) * 0.42, w0 * 0.22);
+      const dcy = 10 + ch + (H - 62 - ch) * 0.5, dr = Math.min(48, (H - 62 - ch) * 0.4, w0 * 0.2);
       AP.dial(ctx, x0 + dr * 1.3, dcy, dr, PL.clamp(K / 3, 0, 1), { max: 3, majors: 3, unit: "k", ghost: 1 / 3 });
       const state = K > 1.03 ? "超臨界" : K < 0.97 ? "次臨界" : "臨界";
       D.text(ctx, "k = " + K.toFixed(2), x0 + dr * 2.8 + 6, dcy - 6, { color: PL.col("text"), size: 15 * k, weight: "700" });
