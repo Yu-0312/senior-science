@@ -3,8 +3,8 @@
 在**專案根目錄**執行：
 
 ```bash
-node tools/tests/run-all.js          # 全部（約 30 秒）
-node tools/tests/run-all.js --fast   # 略過兩支耗時稽核（約 5 秒）
+node tools/tests/run-all.js          # 全部（約 4 分鐘）
+node tools/tests/run-all.js --fast   # 略過兩支耗時稽核（約 2 分鐘）
 node tools/tests/render-test.js      # 單獨跑某一支
 node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要給大一點的堆積（約 2.4 GB）
 ```
@@ -35,11 +35,17 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `lab-test.js` | 自訂實驗室的力學引擎、電路求解、光線追蹤對照課本公式，以及擺放時的吸附（40 項） |
 | `wording-test.js` | 學生看得到的文字不用破折號「——」，中文句子不用半形標點（只看字串與 HTML 文字，不看註解） |
 | `ja-test.js` | 日文版：每個字串都有翻譯、`ja/` 和重跑 `build-ja` 的結果相同、日文不用「——」「〜しましょう」「ぜひ」「することができます」，也不留中文字形 |
-| `control-response-test.js` | **暫停狀態下**每一根滑桿、每一個步進器（− +）都要造成看得見的改變；選項晶片列出沒有立即反應的 |
+| `control-response-test.js` | **暫停狀態下**每一根滑桿、每一個步進器（− +）都要造成看得見的改變；選項晶片列出沒有立即反應的。另外守住每根滑桿都停得在預設值、兩端與 30°、45°、60° |
+| `transport-test.js` | 播放鍵：不重複、不會按了沒反應。每個看得到「播放」的實驗都真的播放一次，4 秒內畫面或讀數要變；要先「推一下」「放開」才會動的實驗，播放鍵收起來、改成提示 |
 | `formula-text-test.js` | 公式轉純文字（說明頁 `p/` 與離線退路共用）：不認得的 LaTeX 指令不可被吃掉，⇌、↑↓、上下標、向量箭頭等都要保留 |
 | `safe-test.js` | 外部輸入的防線（`js/safe.js`）：壞掉的網址片段、`#constructor` 這類查到原型的 id、形狀不對的 localStorage、學習計劃與匯入存檔的逐筆檢查，都不能讓網站停在空白頁 |
 | `lifecycle-test.js` | 離開實驗（`api.stop`）或在同一個 root 上重建之後，root 上不留監聽器、沒有還在跑的 `setInterval`、`ResizeObserver` 全部 disconnect、動畫迴圈都停了；上一個實驗留下的旗標會清掉；過期的建置不會再把記錄表插進畫面。新增掛在 root 上的監聽器請用 `context.signal`，計時器與觀察器用 `context.dispose` 登記 |
 | `minify-test.js` | 部署時拿掉註解與縮排的工具（`tools/minify.js`）：除號／正規表示式／註解的斜線分得清、字串與樣板字串裡長得像註解的內容原樣保留、行數不變、看不懂就放棄；全站會送出去的檔案都處理得了；本機不會誤把原始碼改掉 |
+| `label-test.js` | 畫布上的標籤：任何底色上對比都夠、撞在一起會讓開、快被切掉會拉回來、寫在卡片裡的不跑出去、`v_max` 畫成真的下標；畫布放大與縮小的規則 |
+| `scene3d-test.js` | 立體器材：把 three.js 的繪圖器換成空殼，16 個場景真的搭起來，每個鏡位擺一次、每根滑桿推到兩端、每個選項切一次，位置與角度都要是有限的數字，解說與大讀數不能出現 undefined；收掉之後不留監聽器 |
+| `tour-test.js` | 帶我做一遍：226 個實驗都排得出步驟、句子完整；每一句「成正比」「和平方成反比」都把滑桿拉大再量一次，倍數對得上才算數；整套走完滑桿回到原位 |
+| `exam-test.js` | 考題站起來：題目用到的滑桿、讀數、鏡位都存在，字數放得進考卷；有寫 `try` 的選項真的拉一次滑桿，量到的倍數要和「正確／錯誤」一致；每一題從攤開考卷走到對答案，收起來之後滑桿回到原位。出題時可以只驗一題：`node tools/tests/exam-test.js lorentz` |
+| `share-test.js` | 分享連結：每個控制項改掉、做成連結、重新打開後一模一樣；亂寫的網址不會壞；QR code 用另外寫的解碼器讀得回原文，糾錯碼也對 |
 | `record-test.js` | 實驗記錄表：記一行存下當下的參數與讀數、點一列滑桿與讀數都回到那一列、讀數算不出來時不報錯、欄位變更時舊紀錄作廢 |
 
 `meaning-audit` 與 `control-response-test` 看起來重疊，其實守的是不同狀態：
@@ -57,6 +63,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 深色主題的白方塊、淺色主題的黑底板、左右不等高、滑桿拉了沒反應。
 **發佈前請實際打開瀏覽器看過。**
 教師演示版的「一頁不捲動」另有瀏覽器實測：`node tools/stage-fit-check.js`（需要 Playwright，不在 run-all 之列）。
+立體器材真的畫到螢幕上之後的問題（一片空白、標籤疊在一起、解說蓋住讀數）由 `node tools/scene3d-check.js` 在三種螢幕大小下檢查。
 應用外殼（`js/app.js`、`duo/duo.js`、`sw.js`）在這些測試裡一行都不會被執行，它的路由、存檔、搜尋、離線退路、換實驗後的殘留與快捷鍵由 `node tools/shell-check.js` 在真的瀏覽器裡驗（同樣需要 Playwright）。
 
 ## 測試自己出過的錯（避免重蹈）
@@ -76,6 +83,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | 41 個正常實驗被判成壞的 | harness 的事件不會冒泡，掛在容器上的監聽器等於不存在 |
 | 28 支正常滑桿被判成沒反應 | harness 的 `querySelectorAll` 不支援逗號選擇器，回傳 0 筆 |
 | 陰影對比「引擎算 1.50、測試算 1.20」 | 測試的相對亮度漏了 gamma 反轉，先去改了引擎才發現錯在稽核 |
+| 引擎包在 `ctx.fillText` 外面的那一層從來沒有生效 | 探測引擎把畫布靜音之後用 `delete` 還原，連引擎自己包的也一起刪掉；要記住原本的再放回去 |
 | 半衰期滑桿被判成沒反應 | 錄影只記文字座標不記文字內容，座標軸縮放後兩張圖雜湊相同 |
 
 上面五筆全部發生在同一天、同一支新稽核上。共通點是：
