@@ -102,11 +102,11 @@ R.section("重建時清掉上一個實驗留在 root 上的旗標");
 {
   const root = makeRoot(ids[0]);
   PL.get(ids[0]).build(root);
-  root.dataset.labNoBrief = "1"; root.dataset.labNoProcedure = "1";
-  root.classList.add("show-procedure"); root.classList.add("is-ambient");
+  root.dataset.labNoBrief = "1";
+  root.classList.add("is-ambient"); root.classList.add("is-3d");
   PL.get(ids[1]).build(root);
-  R.ok(root.dataset.labNoBrief === undefined && root.dataset.labNoProcedure === undefined, "data-lab-no-brief／no-procedure 不會沿用到下一個實驗");
-  R.ok(!root.classList.contains("show-procedure") && !root.classList.contains("is-ambient"), "show-procedure／is-ambient 不會沿用到下一個實驗");
+  R.ok(root.dataset.labNoBrief === undefined, "data-lab-no-brief 不會沿用到下一個實驗");
+  R.ok(!root.classList.contains("is-3d") && !root.classList.contains("is-ambient"), "is-3d／is-ambient 不會沿用到下一個實驗");
   R.ok(root.dataset.simId === ids[1], "data-sim-id 是新的實驗", root.dataset.simId);
   if (root._plAbort) root._plAbort.abort();
 }

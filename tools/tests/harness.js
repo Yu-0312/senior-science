@@ -344,7 +344,10 @@ const CORE_ORDER = [
   "js/sim-a11y.js",
   "js/sim-observe.js",
   "js/teaching-notes.js",
-  "js/experiment-manifest.js"
+  "js/experiment-manifest.js",      // sim-3d 要用裡面的場景表，所以排在它前面
+  "js/sim-3d.js",
+  "js/sim-tour.js",
+  "js/sim-share.js"
 ];
 
 function run(rel) {

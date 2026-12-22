@@ -124,7 +124,12 @@
 
   function probe(context, api) {
     const sliders = context.sliders.slice(0, MAX_SLIDERS);
-    const readouts = context.readouts;
+    /*
+     * 「模型判讀」「成像」這類讀數寫的是一句話，只是句子裡剛好有數字。
+     * 以前會從句子裡挖出數字當成讀數，結果有一批實驗的預測題變成
+     * 「把張力調大，這時『模型判讀』會怎麼變？」——學生根本看不懂在問什麼。只留真正的數值讀數。
+     */
+    const readouts = context.readouts.filter(r => r.number != null || (/^\s*[-−+]?\d/.test(String(r.value)) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(String(r.value))));
     if (!sliders.length || !readouts.length) return null;
     const rerender = api && typeof api.rerender === "function" ? api.rerender : null;
     if (!rerender) return null;
@@ -897,8 +902,10 @@
     const ctxs = (context.canvases || []).map(cv => cv && cv.ctx).filter(c => c instanceof Ctx);
     if (!ctxs.length) return null;
     const noop = function () {};
+    // 引擎自己也包了幾個（fillText 放大過小的字、fill 登記底色）：還原成原本那一個，不是一律刪掉
+    const own = ctxs.map(c => MUTE.map(m => Object.prototype.hasOwnProperty.call(c, m) ? c[m] : null));
     ctxs.forEach(c => MUTE.forEach(m => { c[m] = noop; }));
-    return () => ctxs.forEach(c => MUTE.forEach(m => { delete c[m]; }));
+    return () => ctxs.forEach((c, i) => MUTE.forEach((m, j) => { if (own[i][j]) c[m] = own[i][j]; else delete c[m]; }));
   }
 
   PL._hooks.onBuilt((context, api) => {

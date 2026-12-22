@@ -85,6 +85,13 @@
      光具座
      --------------------------------------------------------------- */
 
+  /* 刻度數字的字級：畫面放大時照原尺寸，畫面小的時候放大到讀得到（最多 1.35 倍） */
+  function legible(ctx, base, most) {
+    let k = 1;
+    try { const t = ctx.getTransform(); k = Math.hypot(t.a, t.b) / (ctx._labPx || ctx._labDpr || 1); } catch (e) {}
+    return Math.round(Math.max(base, Math.min(base * (most || 1.35), 10.5 / (k || 1))) * 10) / 10;
+  }
+
   /*
    * 導軌。回傳 { y, top, pxPerCm }，元件用 top 當安裝面。
    * cm0 是導軌左端代表的公分讀數，讓刻度和實驗的座標系對得起來。
@@ -108,12 +115,14 @@
     steel(ctx, x1 - 7, y - 5, 12, h + 10, 14);
     steel(ctx, x2 - 5, y - 5, 12, h + 10, 14);
 
-    // 刻度：每 1 cm 短線、每 5 cm 中線、每 10 cm 長線加數字
+    // 刻度：每 1 cm 短線、每 5 cm 中線、每 10 cm 長線加數字；數字擠不下時改成隔 20、50 cm 才標一個
     ctx.save();
     ctx.lineWidth = 1;
-    ctx.font = "9px system-ui,sans-serif";
+    const fs = legible(ctx, 9);
+    ctx.font = fs + "px system-ui,sans-serif";
     ctx.textAlign = "center";
     const totalCm = (x2 - x1) / pxPerCm;
+    const every = [10, 20, 50, 100, 200].find(n => n * pxPerCm >= fs * 0.62 * String(Math.round(cm0 + totalCm)).length + 7) || 200;
     for (let c = 0; c <= totalCm; c++) {
       const cm = cm0 + c;
       const gx = Math.round(x1 + c * pxPerCm) + 0.5;
@@ -122,9 +131,13 @@
       ctx.strokeStyle = major ? "rgba(28,34,44,0.85)" : "rgba(38,46,58,0.5)";
       const len = major ? 9 : mid ? 6 : 3.5;
       ctx.beginPath(); ctx.moveTo(gx, y + h - 1); ctx.lineTo(gx, y + h - 1 - len); ctx.stroke();
-      if (major) {
-        ctx.fillStyle = "rgba(24,30,40,0.9)";
+      if (major && cm % every === 0) {
+        ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 2.4; ctx.lineJoin = "round";
+        ctx.strokeText(String(cm), gx, y + h - 11);
+        ctx.fillStyle = "rgb(20,26,36)";
         ctx.fillText(String(cm), gx, y + h - 11);
+        ctx.lineWidth = 1;
+        PL.theme.noteLabel(ctx, String(cm), gx, y + h - 11, fs, "center");
       }
     }
     ctx.restore();
@@ -387,6 +400,7 @@
     g.addColorStop(1, "rgb(178,185,196)");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    PL.theme.note(ctx, "rgb(220,225,232)", cx - r * 0.7, cy - r * 0.7, r * 1.4, r * 1.4, true);      // 白色盤面：深色主題下，盤上的字也要用深色寫
     ctx.strokeStyle = "rgba(60,70,84,0.6)"; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
 
@@ -809,11 +823,14 @@
    * (x,y) 是晶片左上角；tint 給邊框與數字上色。
    * 底色用 panel-2 主題變數——深色主題是暗面板、淺色主題自動變白，不會出現黑洞。
    */
-  function valueChip(ctx, x, y, text, tint) {
+  function chipWidth(text) {
     // 中日文字約是英數字的 1.6 倍寬；只用字數估寬，中文標籤會衝出晶片外
     let tw = 0;
     for (const ch of String(text)) tw += /[\u2E80-\u9FFF\uFF00-\uFFEF]/.test(ch) ? 10 : 6.2;
-    const w = Math.max(34, tw + 12), h = 17;
+    return Math.max(34, tw + 12);
+  }
+  function valueChip(ctx, x, y, text, tint) {
+    const w = chipWidth(text), h = 17;
     D.rect(ctx, x, y, w, h, { fill: PL.col("panel-2", "rgba(10,14,20,0.62)"), stroke: tint || PL.col("accent-2", "rgba(120,190,255,0.7)"), width: 1, r: 5 });
     D.text(ctx, text, x + w / 2, y + 12, { color: tint || PL.col("accent-2", "rgba(120,190,255,0.95)"), size: 9.5, align: "center", weight: "700" });
     return { x, y, w, h };
@@ -1234,6 +1251,7 @@
     g.addColorStop(0.4, "rgb(62,70,84)");
     g.addColorStop(1, "rgb(38,44,55)");
     ctx.fillStyle = g; ctx.fillRect(cx - w / 2, top, w, h);
+    note(ctx, "rgb(62,70,84)", cx - w / 2, top, w, h);
     ctx.strokeStyle = "rgba(150,164,184,0.55)"; ctx.lineWidth = 1;
     ctx.strokeRect(cx - w / 2 + 0.5, top + 0.5, w - 1, h - 1);
     ctx.strokeStyle = "rgba(18,22,28,0.7)"; ctx.lineWidth = 1.4;
@@ -1348,6 +1366,8 @@
       wg.addColorStop(1, "rgba(58,142,182,0.40)");
     }
     ctx.fillStyle = wg; ctx.fillRect(x0 + 2, wy, w - 4, baseY - wy - 2);
+    // 水色是漸層，引擎看不到：自己登記，寫在水裡的字才會選對顏色
+    PL.theme.note(ctx, tint ? tint : "rgb(90,170,204)", x0 + 2, wy, w - 4, baseY - wy - 2, true, 0.55);
     // 水面
     ctx.fillStyle = "rgba(198,238,250,0.75)";
     ctx.beginPath(); ctx.ellipse(cx, wy, w / 2 - 2, 3.4, 0, 0, TAU); ctx.fill();
@@ -1382,14 +1402,15 @@
     ctx.strokeStyle = "rgba(120,108,70,0.6)"; ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, yTop + 0.5, w - 1, yBot - yTop - 1);
     ctx.save();
-    ctx.font = "8px system-ui,sans-serif"; ctx.textAlign = "left";
+    const fs = Math.min(legible(ctx, 8), 9.5), every = [5, 10, 20, 50].find(n => n * pxPerCm >= fs * 1.35) || 50;
+    ctx.font = fs + "px system-ui,sans-serif"; ctx.textAlign = "left";
     const n = Math.floor((yBot - yTop) / pxPerCm);
     for (let c = 0; c <= n; c++) {
       const gy = Math.round(yTop + c * pxPerCm) + 0.5;
       const major = c % 5 === 0;
       ctx.strokeStyle = "rgba(70,62,40,0.8)"; ctx.lineWidth = major ? 1.1 : 0.8;
       ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + (major ? 11 : 6), gy); ctx.stroke();
-      if (major && c) { ctx.fillStyle = "rgba(60,52,32,0.9)"; ctx.fillText(String(c), x + 12, gy + 3); }
+      if (major && c && c % every === 0) { ctx.fillStyle = "rgba(60,52,32,0.9)"; ctx.fillText(String(c), x + (c > 99 ? 8 : 11), gy + fs * 0.36); }
     }
     ctx.restore();
   }
@@ -1743,6 +1764,7 @@
     ctx.arcTo(x, y + h, x, y, r);
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
+    ctx._labRR = [x, y, w, h];          // 引擎在填色時登記這塊底色（sim-core 的 watchFills）
   }
 
   /* 把 [r,g,b] 調亮（k>0）或調暗（k<0） */
@@ -2331,6 +2353,32 @@
 
 
   /*
+   * 主要讀數的小卡：上面一行小字說這是什麼，下面一行大字寫多少。一百多個模板實驗共用。
+   * 寬度隨文字收縮；畫布窄的時候往角落靠、矮一點，才不會壓到照比例縮小的器材與圖卡。
+   * (x, y) 是左上角；x 在右半邊時 maxW 是右緣到 x 的距離，卡片靠右對齊。
+   */
+  function readoutPill(ctx, x, y, title, value, color, maxW) {
+    const W = ctx._labInkMap && ctx._labInkMap.w || 800, narrow = W < 600, vs = narrow ? 12 : 13;
+    // 手機：讀數列就在畫布正下方，同一個數字不必再蓋住半個畫面
+    if (W < 500) return { x, y, w: 0, h: 0 };
+    ctx.save();
+    const wide = (font, s) => { ctx.font = font + " system-ui, sans-serif"; const m = ctx.measureText(String(s)); return m && m.width || 0; };
+    const w = Math.max(64, Math.ceil(Math.max(wide("10.5px", title), wide("700 " + vs + "px", value)) + 20)), h = narrow ? 34 : 38;
+    ctx.restore();
+    if (maxW && x > W / 2) x = x + maxW - w;
+    if (narrow) { x = x < 40 ? Math.min(x, 10) : Math.min(x, W - w - 10); y = y < 40 ? Math.min(y, 8) : y; }
+    ctx.save();
+    rrPath(ctx, x, y, w, h, 7);
+    ctx.fillStyle = isLight() ? "rgba(255,255,255,0.93)" : "rgba(22,28,38,0.93)"; ctx.fill();
+    ctx.strokeStyle = PL.theme.ink(ctx, color, x + w / 2, y); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+    note(ctx, isLight() ? "#fbfcfd" : "#161c26", x, y, w, h);
+    D.text(ctx, title, x + 10, y + (narrow ? 13 : 14), { color: PL.col("text-dim"), size: 10.5 });
+    D.text(ctx, value, x + 10, y + (narrow ? 27 : 30), { color, size: vs, weight: "700" });
+    return { x, y, w, h };
+  }
+
+  /*
    * 資訊卡：場景裡要放長條比較、小圖表時的襯底。
    * 直接畫在木桌或磚牆上會看不清楚，墊一張卡片（深色主題是深色卡）再畫。
    */
@@ -2592,6 +2640,7 @@
       } else ctx.fillStyle = "#fff";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(o.label, 0, -h / 2 + 0.5);
+      PL.theme.noteLabel(ctx, o.label, 0, -h / 2, fs, "center", "middle");
     }
     ctx.restore();
   }
@@ -2626,6 +2675,7 @@
       ctx.fillStyle = "rgba(255,248,232,0.9)"; ctx.fill();
       ctx.fillStyle = "rgba(60,36,14,0.95)"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(o.label, 0, -h / 2 + 0.5);
+      PL.theme.noteLabel(ctx, o.label, 0, -h / 2, fs, "center", "middle");
     }
     ctx.restore();
   }
@@ -3065,8 +3115,9 @@
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, 11, 0, TAU); ctx.fill();
       ctx.strokeStyle = "rgba(20,26,36,0.6)"; ctx.lineWidth = 1; ctx.stroke();
       if (massText) {
-        ctx.fillStyle = "#fff"; ctx.font = "700 8px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff"; ctx.font = "700 9px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(massText, hx, hy + 0.5);
+        PL.theme.noteLabel(ctx, massText, hx, hy, 9, "center", "middle");
       }
       return { x: hx, y: hy };
     };
@@ -3446,6 +3497,7 @@
     const gg = ctx.createLinearGradient(0, pistonY, 0, botY);
     gg.addColorStop(0, rgbStr(gc, 0.30)); gg.addColorStop(1, rgbStr(gc, 0.45));
     ctx.fillStyle = gg; ctx.fillRect(x + 3, pistonY, w - 6, botY - pistonY);
+    PL.theme.note(ctx, o.gas || "#e57373", x + 3, pistonY, w - 6, botY - pistonY, true, 0.4);      // 氣體的顏色是漸層，登記給文字選墨色
     if (o.particles) {
       const rnd = seeded(7), n = o.particles, t = o.t || 0;
       ctx.fillStyle = rgbStr(shadeRgb(gc, -0.3), 0.85);
@@ -3652,16 +3704,21 @@
     ctx.fillStyle = lg; ctx.fillRect(lx, ly, lw, lh);
     ctx.fillStyle = "rgb(24,30,24)"; ctx.font = "700 " + Math.round(lh * 0.62) + "px 'Courier New',monospace";
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    ctx.fillText(text || "0.00", lx + lw - 6, ly + lh / 2 + 1);
-    if (o.unit) { ctx.font = "700 9px system-ui,sans-serif"; ctx.textAlign = "left"; ctx.fillText(o.unit, lx + 4, ly + 9); }
-    // 旋鈕
-    const kx = x + w / 2, ky = ly + lh + (h - lh - 40) / 2 + 6, kr = Math.min(w * 0.22, 18);
+    // 單位寫在左上角，數字靠右：兩個都要放得進液晶，大小在這裡就算好（_labExact：不再另外放大）
+    const px = Math.max(1, 1 / ((ctx._labDpr || 1) / (ctx._labPx || 1))), us = Math.min(9 * px, w * 0.13), gap = w < 72 ? 3 : 6;
+    const room = lw - gap - 4 - (o.unit ? 3 + String(o.unit).length * us * 0.68 : 0), tm = ctx.measureText(text || "0.00");
+    if (tm && tm.width > room) ctx.font = "700 " + Math.max(8, Math.round(lh * 0.62) * room / tm.width).toFixed(1) + "px 'Courier New',monospace";
+    ctx._labExact = true;
+    ctx.fillText(text || "0.00", lx + lw - gap, ly + lh / 2 + 1);
+    if (o.unit) { ctx.font = "700 " + us.toFixed(1) + "px system-ui,sans-serif"; ctx.textAlign = "left"; ctx.fillText(o.unit, lx + 4, ly + us); }
+    ctx._labExact = false;
+    // 旋鈕：上面要留一行檔位的字，電表小的時候旋鈕跟著縮，字才不會壓在液晶上
+    const jy = y + h - 14, kTop = ly + lh + 11, kr = Math.max(6, Math.min(w * 0.22, 18, (jy - 7 - kTop) / 2)), kx = x + w / 2, ky = (kTop + jy - 7) / 2;
     ctx.fillStyle = "rgb(70,76,86)"; ctx.beginPath(); ctx.arc(kx, ky, kr, 0, TAU); ctx.fill();
     ctx.fillStyle = "rgb(30,32,38)"; ctx.fillRect(kx - 2.5, ky - kr + 2, 5, kr * 0.9);
     ctx.fillStyle = "rgba(236,240,246,0.8)"; ctx.font = "8px system-ui,sans-serif"; ctx.textAlign = "center";
     ["V", "Ω", "A"].forEach((t, i) => { const a = -Math.PI / 2 + (i - 1) * 0.8; ctx.fillText(t, kx + Math.cos(a) * (kr + 7), ky + Math.sin(a) * (kr + 7)); });
     // 接孔
-    const jy = y + h - 14;
     const red = { x: x + w * 0.68, y: jy }, black = { x: x + w * 0.32, y: jy };
     ctx.fillStyle = "rgb(200,40,36)"; ctx.beginPath(); ctx.arc(red.x, red.y, 4.5, 0, TAU); ctx.fill();
     ctx.fillStyle = "rgb(20,20,22)"; ctx.beginPath(); ctx.arc(black.x, black.y, 4.5, 0, TAU); ctx.fill();
@@ -3967,11 +4024,16 @@
     ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fillRect(x + 2, y + 2, w - 4, h * 0.34);
     const fs = o.size || Math.max(8, Math.min(h * 0.64, 26));
-    ctx.font = "700 " + fs + "px 'Courier New',ui-monospace,monospace";
+    // 手機上字要補大一點，但不能超出數字窗：大小在這裡一次算好
+    const mono = q => "700 " + q.toFixed(2) + "px 'Courier New',ui-monospace,monospace", want = legible(ctx, fs, Math.min(1.25, h * 0.86 / fs));
+    ctx.font = mono(want);
+    const tm = ctx.measureText(String(text)), inset = Math.min(5, w * 0.06);
+    if (tm && tm.width > w - inset * 2) ctx.font = mono(want * (w - inset * 2) / tm.width);
     ctx.fillStyle = fg; ctx.shadowColor = fg; ctx.shadowBlur = 5;
     const al = o.align || "right";
-    ctx.textAlign = al; ctx.textBaseline = "middle";
-    ctx.fillText(String(text), al === "center" ? x + w / 2 : al === "left" ? x + 5 : x + w - 5, y + h / 2 + 1);
+    ctx.textAlign = al; ctx.textBaseline = "middle"; ctx._labExact = true;
+    ctx.fillText(String(text), al === "center" ? x + w / 2 : al === "left" ? x + inset : x + w - inset, y + h / 2 + 1);
+    ctx._labExact = false;
     ctx.restore();
     note(ctx, bg, x, y, w, h);
   }
@@ -4011,26 +4073,33 @@
     g.addColorStop(0, rgbStr(shadeRgb(face, 0.3))); g.addColorStop(1, rgbStr(shadeRgb(face, -0.25)));
     rrPath(ctx, x, y, w, h, 6); ctx.fillStyle = g; ctx.fill();
     ctx.strokeStyle = "rgba(30,36,46,0.55)"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = "rgb(44,50,60)"; rrPath(ctx, x + 5, y + 5, w - 10, h - 10, 4); ctx.fill();
-    note(ctx, "rgb(44,50,60)", x + 5, y + 5, w - 10, h - 10);
-    const lh = Math.max(12, Math.min(24, h * 0.36));
-    lcd(ctx, x + 10, y + 10, w * 0.58, lh, text == null ? "0.00" : text, { color: o.color || "rgb(255,132,96)" });
-    const kr = Math.max(5, Math.min(10, h * 0.15)), kx = x + w - 11 - kr, ky = y + 10 + lh / 2;
+    // 手機上機殼只有四十幾 px 高：邊框、端子、旋鈕跟著縮，數字窗、名稱、端子才不會疊在一起
+    const k = Math.max(0.6, Math.min(1, w / 116, h / 56)), pad = 5 * k;
+    ctx.fillStyle = "rgb(44,50,60)"; rrPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 4 * k); ctx.fill();
+    note(ctx, "rgb(44,50,60)", x + pad, y + pad, w - pad * 2, h - pad * 2);
+    const lh = Math.max(12 * k, Math.min(24, h * 0.36));
+    lcd(ctx, x + pad * 2, y + pad * 2, w * 0.58, lh, text == null ? "0.00" : text, { color: o.color || "rgb(255,132,96)" });
+    const kr = Math.max(5 * k, Math.min(10, h * 0.15)), kx = x + w - 11 * k - kr, ky = y + pad * 2 + lh / 2;
     ctx.fillStyle = "rgb(22,24,28)"; ctx.beginPath(); ctx.arc(kx, ky, kr, 0, TAU); ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 1.5;
     const ka = -Math.PI * 1.25 + (o.knob == null ? 0.5 : clamp01(o.knob)) * Math.PI * 1.5;
     ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + Math.cos(ka) * kr * 0.85, ky + Math.sin(ka) * kr * 0.85); ctx.stroke();
+    const ty = y + h - 13 * k;
+    const red = { x: x + w - 36 * k, y: ty }, black = { x: x + w - 17 * k, y: ty };
     if (o.label) {
-      ctx.fillStyle = "rgba(220,226,236,0.85)"; ctx.font = "700 8.5px system-ui,sans-serif";
-      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-      ctx.fillText(o.label, x + 11, y + h - 9);
+      // 名稱寫在數字窗下面、端子左邊；放不下就寫到機殼外面（上方，貼著畫布上緣的改寫下方）
+      const fs = legible(ctx, 8.5), face8 = q => "700 " + q.toFixed(2) + "px system-ui,sans-serif", room = red.x - 6 * k - x - pad * 2 - 1;
+      ctx.font = face8(fs);
+      const m = ctx.measureText(o.label), fit = m && m.width ? Math.min(1, room / m.width) : 1;
+      if (fit > 0.84 && y + pad * 2 + lh + fs * fit * 0.86 < y + h - pad * 1.4) {
+        ctx.fillStyle = "rgba(220,226,236,0.85)"; ctx.font = face8(fs * fit); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        ctx._labExact = true; ctx.fillText(o.label, x + pad * 2 + 1, y + h - 9 * k); ctx._labExact = false;
+      } else D.text(ctx, o.label, x + w / 2, y > 16 ? y - 4 : y + h + 12, { color: PL.col("text-dim"), size: 9.5, align: "center" });
     }
-    const ty = y + h - 13;
-    const red = { x: x + w - 36, y: ty }, black = { x: x + w - 17, y: ty };
     [[red, "rgb(214,52,44)"], [black, "rgb(30,30,34)"]].forEach(p => {
-      ctx.fillStyle = p[1]; ctx.beginPath(); ctx.arc(p[0].x, p[0].y, 5, 0, TAU); ctx.fill();
+      ctx.fillStyle = p[1]; ctx.beginPath(); ctx.arc(p[0].x, p[0].y, 5 * k, 0, TAU); ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1; ctx.stroke();
-      brassDisc(ctx, p[0].x, p[0].y, 2);
+      brassDisc(ctx, p[0].x, p[0].y, 2 * k);
     });
     return { red, black };
   }
@@ -4227,21 +4296,31 @@
     rrPath(ctx, fx, fy, fw, fh, r * 0.1); ctx.fillStyle = face; ctx.fill();
     note(ctx, "rgb(244,241,230)", fx, fy, fw, fh);
     const px = cx, py = cy + r * 0.22, R2 = r * 0.9, a0 = Math.PI * 1.22, a1 = Math.PI * 1.78;
-    const n = o.majors || 5, sub = 5, fs = Math.max(7, r * 0.2);
+    const n = o.majors || 5, sub = 5, fs = Math.max(8, r * 0.2);
     ctx.save();
     ctx.font = fs + "px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    // 小表面的刻度數字會疊成一團：量一下最寬的數字，放不下就隔幾個寫一個（零和滿刻度一定寫）
+    const lab = i => { const v = (o.max || 0) * i / n; return Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(v < 1 ? 2 : 1); };
+    let wide = 0; for (let i = 0; i <= n; i++) { const m = ctx.measureText(lab(i)); wide = Math.max(wide, (m && m.width) || fs); }
+    const gap = R2 * 0.64 * (a1 - a0) / n;
+    let every = 1; while (every < n && (gap * every < wide + 2.5 || n % every)) every++;
     for (let i = 0; i <= n * sub; i++) {
       const a = a0 + (a1 - a0) * i / (n * sub), major = i % sub === 0;
       ctx.strokeStyle = "rgba(40,44,52,0.85)"; ctx.lineWidth = major ? 1.3 : 0.8;
       const rr = major ? R2 * 0.8 : R2 * 0.88;
       ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * R2, py + Math.sin(a) * R2); ctx.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); ctx.stroke();
       if (major && o.max != null) {
-        const v = o.max * i / (n * sub);
-        ctx.fillStyle = "rgba(34,38,46,0.92)";
-        ctx.fillText(Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(v < 1 ? 2 : 1), px + Math.cos(a) * R2 * 0.64, py + Math.sin(a) * R2 * 0.64);
+        if ((i / sub) % every === 0) {
+          ctx.fillStyle = "rgba(34,38,46,0.92)";
+          ctx.fillText(lab(i / sub), px + Math.cos(a) * R2 * 0.64, py + Math.sin(a) * R2 * 0.64);
+        }
       }
     }
-    if (o.unit) { ctx.font = "700 " + Math.max(8, r * 0.26) + "px system-ui,sans-serif"; ctx.fillStyle = "rgba(34,38,46,0.85)"; ctx.fillText(o.unit, px, py - R2 * 0.3); }
+    if (o.unit) {
+      const us = Math.max(8, r * 0.26); ctx.font = "700 " + us + "px system-ui,sans-serif";
+      const m = ctx.measureText(o.unit), low = o.max != null && (m && m.width || us) + wide > R2 * 0.96;   // 錶面太小：單位寫在下半部的兩顆接線柱中間，不和兩端的數字擠
+      ctx.fillStyle = low ? "rgba(236,240,246,0.9)" : "rgba(34,38,46,0.85)"; ctx.fillText(o.unit, px, low ? cy + r * 0.62 : py - R2 * 0.3);
+    }
     if (o.ghost != null) {
       const ag = a0 + (a1 - a0) * clamp01(o.ghost);
       ctx.fillStyle = "rgba(40,150,90,0.95)";
@@ -4335,7 +4414,7 @@
     candle, laser,
     lens, screen, projectedFlame, glassPlate, curvedMirror, semiCircleGlass, protractor,
     battery, bulb, meter, wire, resistorBox, fuse,
-    cable, valueChip, knifeSwitch, rheostat,
+    cable, valueChip, chipWidth, knifeSwitch, rheostat,
     symWire, symJunction, symBattery, symResistor, symRheostat, symBulb, symMeter, symSwitch, symFuse,
     standRod, crossArm, weight, weightStack, stackPlan, woodBlock, ramp, pulley, cord, bob, ruler, springScale, beaker,
     wallPost,
@@ -4347,7 +4426,7 @@
     targetBoard, building, cliff,
     smokePuff, muzzleFlash, dustKick, confetti, splash,
     /* 器材 v2：力學 */
-    paperTape, infoCard, spokedWheel, cannon, cannonWheelDrop, sportBall, massBlock, crate, table, car, boatTop, person, skateboard,
+    paperTape, infoCard, readoutPill, spokedWheel, cannon, cannonWheelDrop, sportBall, massBlock, crate, table, car, boatTop, person, skateboard,
     wallBlock, ceilingBeam, hookPlate, rope, conveyor, hand, forceTableTop, knifeEdge,
     coasterCar, airTrack, glider, fanCart, billiardTable, poolBall, launcher,
     deskTop, circuitBoard, turntable, airTable, stopper, flywheel,
@@ -4551,7 +4630,13 @@
     let layer = host._simHandles;
     if (!layer) {
       layer = host._simHandles = PL.el("div", "sim-handles", host);
-      // 第一次出現把手時，在畫面角落提示「可以直接拖」；開始拖之後就收起來
+      /*
+       * 在畫面角落提示「可以直接拖」。以前每個實驗、每次打開都壓在左下角，剛好蓋住座標軸或讀數；
+       * 現在只在前三個實驗出現、五秒後淡掉，只要真的拖過一次就不再提示。
+       */
+      const seen = hintCount();
+      if (seen >= 3) return handleAt(cv, o, host, layer);
+      hintCount(seen + 1);
       const hint = PL.el("div", "sim-handle-hint", layer);
       hint.textContent = "在實驗台上按住拖曳，就能直接操作";
       layer._hint = hint;
@@ -4571,6 +4656,16 @@
         if (host.isConnected) setTimeout(fitHint, 0);
       } catch (e) { /* 測試替身沒有版面資訊 */ }
     }
+    return handleAt(cv, o, host, layer);
+  };
+  const HINT_KEY = "pl-hint-drag";
+  let hintMem = 0;
+  function hintCount(v) {
+    if (v == null) { try { return Number(localStorage.getItem(HINT_KEY)) || hintMem; } catch (e) { return hintMem; } }
+    hintMem = v; try { localStorage.setItem(HINT_KEY, String(v)); } catch (e) {}
+    return v;
+  }
+  function handleAt(cv, o, host, layer) {
     const ctl = dragController(cv, host);
     const h = PL.el("div", "sim-handle", layer);
     h.tabIndex = 0;
@@ -4608,6 +4703,7 @@
       el: h, pos: null,
       _start() {
         dragging = true; h.classList.add("is-dragging"); layer.classList.add("is-active", "was-used");
+        if (hintCount() < 9) hintCount(9);
         if (o.onGrab) o.onGrab();
       },
       _move(p) {
@@ -4666,7 +4762,7 @@
       get dragging() { return dragging; }
     };
     return api;
-  };
+  }
 
   /*
    * 一次性的運動跑完就停，拖回起點重來（PL.motion.replay）

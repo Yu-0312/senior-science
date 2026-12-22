@@ -204,4 +204,25 @@ R.ok(true, "（僅供參考）暫停時切換沒有立即反應的選項：" + c
 R.ok(true, "（僅供參考）只改讀數、不改畫面的滑桿：" + textOnly.length + " 支",
   textOnly.length ? "\n    " + textOnly.slice(0, 25).join("\n    ") : "—");
 
+/*
+ * 瀏覽器會把滑桿的值修到最近的一格。一格如果寫成「量程 ÷ 100」，
+ * 預設的 38° 一動就變 37.8°，60° 只停得到 60.3°。引擎的 niceStep() 會換成踩得到的格子，這裡守住結果。
+ */
+R.section("滑桿停得在預設值、兩端與常用角度");
+{
+  const off = []; let seen = 0, ctx = null;
+  PL._hooks.onBuilt(c => { ctx = c; });
+  ids.forEach(id => {
+    const root = document.createElement("div"); root.dataset = { simId: id };
+    let api = null; try { api = PL.get(id).build(root); } catch (e) { return; }
+    ctx.sliders.filter(s => s.el.tagName === "INPUT").forEach(s => {
+      seen += 1;
+      const step = Number(s.el.step), marks = [s.initial, s.max].concat(s.unit === "°" && !s.named ? [30, 45, 60, 90].filter(v => v > s.min && v < s.max) : []);
+      marks.filter(v => Math.abs((v - s.min) / step - Math.round((v - s.min) / step)) > 1e-6).forEach(v => off.push(id + "「" + s.label + "」" + v + "（一格 " + step + "）"));
+    });
+    try { if (api && api.stop) api.stop(); } catch (e) {}
+  });
+  R.ok(seen > 400 && !off.length, "每根滑桿都停得到該停的地方", off.length ? off.slice(0, 12).join("、") : seen + " 支");
+}
+
 R.done();
