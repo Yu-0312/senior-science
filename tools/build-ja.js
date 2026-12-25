@@ -116,6 +116,8 @@ const PUNCT_ONLY = /^[^A-Za-z0-9\u4e00-\u9fff]*[，；][^A-Za-z0-9\u4e00-\u9fff]
 function lookup(text, file, line, ctx) {
   if (!CJK.test(text)) return PUNCT_ONLY.test(text) ? text.replace(/，/g, "、").replace(/；/g, "。") : null;
   total++;
+  // 同一個詞在不同地方要翻得不一樣（首頁的「自己動手」和步驟名稱「動手」）：鍵寫成「檔名#中文」
+  if (Object.prototype.hasOwnProperty.call(dict, file + "#" + text)) { hit++; return dict[file + "#" + text]; }
   if (Object.prototype.hasOwnProperty.call(dict, text)) { hit++; return dict[text]; }
   if (!missing.has(text)) missing.set(text, []);
   const list = missing.get(text);
