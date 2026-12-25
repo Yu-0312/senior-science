@@ -266,8 +266,12 @@ const section = t => console.log("\n=== " + t + " ===");
     for (let k = 0; k <= 40; k += 1) await drag(k / 40);      // 從頭拉到尾，中間一定會經過挑戰的目標
     await p.waitForTimeout(150); v = await now();
     ok(/猜對了/.test(v.verdict) && /→/.test(v.verdict), w + "：拉過一段才公布，而且附上量到的數字", v.verdict);
+    // 手機上答案長在滑桿下面：放手之後要捲到看得見，滑桿也還在畫面上
+    const seen = () => p.evaluate(() => { const y = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; }, g = y(".path-go"), t = y(".path-verdict"), i = y(".is-key input[type=range]"); return g[1] <= innerHeight && t[0] > 60 && t[1] <= g[0] && i[0] > 60; });
+    await p.evaluate(() => document.querySelector(".is-key input[type=range]").dispatchEvent(new Event("change", { bubbles: true }))); await p.waitForTimeout(900);
+    ok(await seen(), w + "：放開滑桿，答案、滑桿和下一步都在畫面上");
     await p.click(".path-go"); await p.waitForTimeout(500); v = await now();
-    ok(v.step === "why" && v.formula, w + "：看懂，規律和公式"); 
+    ok(v.step === "why" && v.formula && await p.evaluate(() => document.querySelector(".path-go").getBoundingClientRect().bottom <= innerHeight), w + "：看懂，規律和公式，下一步不用捲就看得到");
     await p.click(".path-go"); await p.waitForTimeout(500); v = await now();
     ok(v.step === "use" && /第 1 題，共 \d 題/.test(v.count) && await p.evaluate(() => Array.from(document.querySelectorAll(".path-use > *, .path-use .practice-item")).filter(e => e.matches(".practice-item, .sim-challenge, .sim-puzzle") && e.checkVisibility()).length === 1), w + "：練習，一次一題", v.count);
     ok(v.wide <= 0, w + "：沒有左右捲動");
@@ -297,7 +301,11 @@ const section = t => console.log("\n=== " + t + " ===");
         location.hash = "#" + id; let R = null;
         for (let i = 0; i < 120; i += 1) { await wait(25); R = document.querySelector("#sim-root"); if (R && R.dataset.simId === id && R.querySelector(".path-title")) break; }
         const P = PhysicsLab.path; if (!R || !P || !document.querySelector("#exp-view.is-path")) { out.push(id + "：沒套用"); continue; }
-        for (const s of P.steps) { P.go(s); if (!document.querySelector(".path-card").children.length || document.documentElement.scrollWidth > innerWidth) out.push(id + "：" + s); }
+        for (const s of P.steps) {
+          P.go(s); if (!document.querySelector(".path-card").children.length || document.documentElement.scrollWidth > innerWidth) out.push(id + "：" + s);
+          // 公式一條一行（課程寫在同一對 \( \) 裡，用 \quad 隔開）；擠成一行會被卡片切掉
+          if (s === "why") { const want = PhysicsLabCurriculum.modules.flatMap(m => m.experiments).find(e => e.id === id).formula.split(/\\q?quad/).length, f = document.querySelector(".path-formula"); if (!f || f.children.length !== want || /quad|\\/.test(f.textContent.replace(/\\\(.*?\\\)/g, ""))) out.push(id + "：公式 " + (f ? f.children.length : 0) + "/" + want + " 行"); }
+        }
       }
       return out;
     });

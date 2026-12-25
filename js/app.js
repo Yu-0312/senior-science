@@ -989,6 +989,16 @@
     }
   }
 
+  /*
+   * 一條式子一行。課程把一個實驗的公式寫在同一對 \( \) 裡、用 \quad 隔開，
+   * 但行內公式不會自己斷行：在一步一步的卡片裡後半截被切掉，在手機的完整版面則整排縮到原來的六成。
+   */
+  function showFormula(box, src) {
+    box.innerHTML = String(src || "").replace(/^\s*\\\(|\\\)\s*$/g, "").split(/,?\s*\\q?quad\s*/)
+      .filter(t => t.trim()).map(t => "<div>\\( " + t.trim() + " \\)</div>").join("");
+    typeset(box);
+  }
+
   window.addEventListener("mathjax-ready", () => {
     if (!window.MathJax || !MathJax.typesetPromise || !pendingTypeset.size) return;
     const nodes = [...pendingTypeset].filter(n => n.isConnected);
@@ -1383,7 +1393,7 @@
   /* 自學版的版面：一步一步（預設，js/sim-path.js）或一次看全部 */
   const stepwise = () => store.get("pl-layout", "path") !== "all";
   window.addEventListener("pl-layout", () => { if (currentId) openExp(currentId); });
-  window.addEventListener("pl-typeset", e => typeset(e.detail));
+  window.addEventListener("pl-formula", e => showFormula(e.detail.box, e.detail.src));
 
   function openExp(id) {
     const f = byId[id];
@@ -1492,7 +1502,6 @@
 
     // 教材：公式與重點
     $("#guide-concept").textContent = exp.concept;
-    $("#guide-formula").innerHTML = exp.formula;
     const ul = $("#guide-points"); ul.innerHTML = "";
     exp.points.forEach(p => { const li = el("li", null, ul); li.textContent = p; });
     /*
@@ -1504,7 +1513,7 @@
       if (token !== openToken) return;
       if (quiz()) quiz().render(f);
     });
-    typeset($("#guide-formula"));
+    showFormula($("#guide-formula"), exp.formula);
 
     /*
      * 學習單入口

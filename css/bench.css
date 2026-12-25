@@ -307,6 +307,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-text { margin: 0 0 12px; color: var(--text-dim); font-size: 15px; line-height: 1.8; }
 .path-law { margin: 0 0 14px; color: var(--text); font-size: 16px; font-weight: 700; line-height: 1.75; }
 .path-formula { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); font-size: 16px; line-height: 1.8; overflow-x: auto; }
+.path-formula > div + div { margin-top: 6px; }
+.path-formula mjx-container > svg, .formula-box mjx-container > svg { max-width: 100%; height: auto; }
 .path-points { display: grid; gap: 7px; margin: 0 0 14px; padding: 0 0 0 20px; color: var(--text); font-size: 15px; line-height: 1.7; }
 .path-points li::marker { color: var(--accent); }
 .path-exam { margin: 0 0 14px; font-size: 14.5px; line-height: 1.75; }
@@ -339,6 +341,9 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .is-path .path-side > .sim-control-deck { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .lab-sim.is-path:not([data-step="try"]) .path-acts { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border-soft); }
 .lab-sim.is-path[data-step="guess"] .path-acts { padding-bottom: 0; margin-bottom: 0; border: 0; }
+/* 內容比螢幕長的時候，「下一步」停在畫面底部，不用捲下去找 */
+.lab-sim.is-path:is([data-step="why"], [data-step="use"]) .path-acts:has(> .path-go) { position: sticky; bottom: 0; z-index: 3; margin-top: 2px; padding-top: 12px; background: var(--panel-solid); }
+.lab-sim.is-path:is([data-step="why"], [data-step="use"]) .path-acts:has(> .path-go)::before { content: ""; position: absolute; inset: auto 0 100%; height: 14px; background: linear-gradient(to top, var(--panel-solid), transparent); pointer-events: none; }
 .is-path .sim-control-deck > .sim-panel-head { display: none; }
 .is-path .sim-control-deck > .sim-controls { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 0; border: 0; background: none; }
 .is-path .sim-controls > * { width: auto; max-width: none; margin-inline: 0; }
@@ -358,6 +363,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-side > .sim-tour .sim-tour-btn.is-main { grid-column: 1 / -1; order: -1; min-height: 50px; font-size: 16px; font-weight: 800; }
 /* 同一個畫面只有一顆實心的按鈕：卡片上的下一步。播放、發射是「想看再按」，用淺色 */
 .lab-sim.is-path .sim-transport-play:not([hidden]), .lab-sim.is-path .is-go .btn-primary { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); box-shadow: none; font-weight: 800; }
+/* 有滑桿要拉的實驗，播放是「想看再按」，進場時不用抖動引人去按 */
+.lab-sim.is-path:not(.is-free) .sim-transport-play.wiggle { animation: none; box-shadow: none; }
 .lab-sim.is-path.is-free:not(.is-tried)[data-step="try"] :is(.sim-transport-play:not([hidden]), .is-go .btn-primary) { background: var(--btn-primary, var(--accent)); color: var(--on-accent, #fff); }
 .is-path .is-key .ctrl-label, .is-path .is-key .ctrl-head { color: var(--text); font-weight: 800; }
 .path-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; min-height: 44px; margin-top: 6px; }
@@ -405,6 +412,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .lab-sim.is-path .sim-visual-panel { grid-column: 1; grid-row: 2; }
   .lab-sim.is-path[data-step="why"]:has(> .sim-charts .sim-chart) .sim-visual-panel { grid-row: 3; }
   .lab-sim.is-path > .sim-insight-block { grid-column: 1; grid-row: 4; }
+  .lab-sim.is-path:is([data-step="guess"], [data-step="try"]) .path-acts:has(> .path-go) { position: sticky; bottom: 0; z-index: 3; margin-top: 8px; padding-block: 8px 14px; background: var(--panel-solid); }
 }
 @container lab (max-width: 759px) {
   .lab-sim.is-path { gap: 10px; }
@@ -434,6 +442,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .is-path .path-side > .sim-transport > .sim-transport-time { display: none; }
   .lab-sim.is-path:not([data-step="try"]):not([data-step="why"]) .view3d-bar { display: none; }
   .path-title { font-size: 18px; }
+  .path-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .path-choice { padding: 6px 4px; text-align: center; line-height: 1.35; }
   .lab-sim.is-path:not(.is-exam) .sim-canvas-wrap.is-3d { min-height: min(300px, 37svh); }
 }
 

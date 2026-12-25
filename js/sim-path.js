@@ -22,6 +22,7 @@
   if (!PL || !PL._hooks) return;
   const el = PL.el, STEPS = [["guess", "先猜"], ["try", "動手"], ["why", "看懂"], ["use", "練習"]];
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const glide = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const say = (tag, cls, parent, text) => { const n = el(tag, cls, parent); n.textContent = text; if (PL.subscripts) PL.subscripts(n); return n; };
   const button = (cls, parent, text, fn) => { const b = say("button", cls, parent, text); b.type = "button"; b.addEventListener("click", fn); return b; };
@@ -43,7 +44,7 @@
     const steps = STEPS.filter(s => s[0] !== "guess" || canGuess);
     const guessKey = "pl-guess-" + id, WORD = { up: "變大", down: "變小", flat: "幾乎不變" };
     const X = rel ? quote(rel.slider.label) : "", Y = rel ? quote(rel.readout.label) : "";
-    const num = (v, r) => PL.fmt(v, 2) + (r && r.unit ? " " + r.unit : "");
+    const num = (v, r) => PL.fmt(v, 2) + (r && r.unit ? "\u00a0" + r.unit : "");
 
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
     const saved = read("pl-path", {})[id] || {}, done = new Set(saved.d || []);
@@ -74,7 +75,7 @@
     };
     group("量一量", all(".sim-tool-btn"));
     if (transport && !transport.hidden) group("放慢看", [transport.querySelector(".sim-transport-btn"), transport.querySelector(".sim-speed")]);
-    const recordBtn = (context.sliders || []).length && (context.readouts || []).some(r => r.number != null) && button("sim-command", null, "記錄表", () => { more(true); shut(); const r = q(".sim-record"); if (r) r.scrollIntoView({ block: "center", behavior: "smooth" }); });
+    const recordBtn = (context.sliders || []).length && (context.readouts || []).some(r => r.number != null) && button("sim-command", null, "記錄表", () => { more(true); shut(); const r = q(".sim-record"); if (r) r.scrollIntoView({ block: "center", behavior: glide }); });
     group("記下來", [recordBtn].concat(all(".sim-command-tools .sim-command:not(.sim-command-tour):not(.sim-command-exam):not(.sim-command-demo)")));
     group("版面", [button("sim-command path-all", null, "一次看全部", () => { write("pl-layout", "all"); window.dispatchEvent(new CustomEvent("pl-layout")); })]);
     const shut = () => { tools.open = false; };
@@ -134,6 +135,12 @@
       return box;
     }
 
+    /* 手機上剛長出來的答案和按鈕常在畫面外面：row 是按鈕那一列，out 是它上面的答案 */
+    const bring = (row, out) => {
+      const r = row.getBoundingClientRect(), lack = Math.max(r.bottom - innerHeight, out ? out.getBoundingClientRect().bottom - r.top : 0);
+      if (lack > 0) scrollBy({ top: lack + 10, behavior: glide });
+    };
+
     const CARD = {
       guess() {
         head(q(".sim-predict-question").textContent);
@@ -148,7 +155,7 @@
           const b = button("path-choice", list, WORD[k], () => {
             picked = k; write(guessKey, k); done.add("guess"); marks();
             const old = q('.sim-predict-choice[data-key="' + k + '"]'); if (old && !old.disabled) old.click();
-            paint();
+            paint(); bring(row);
           });
           b.dataset.key = k;
         });
@@ -178,7 +185,7 @@
       why() {
         head(rel && law() ? "量到的規律" : "這個實驗在講什麼");
         if (rel && law()) para(law(), "path-law");
-        if (lesson.formula) { const f = el("div", "path-formula", card); f.innerHTML = lesson.formula; window.dispatchEvent(new CustomEvent("pl-typeset", { detail: f })); }
+        if (lesson.formula) window.dispatchEvent(new CustomEvent("pl-formula", { detail: { box: el("div", "path-formula", card), src: lesson.formula } }));
         if (lesson.concept) para(lesson.concept);
         if (Array.isArray(lesson.points) && lesson.points.length) { const ul = el("ul", "path-points", card); lesson.points.forEach(p => say("li", null, ul, p)); }
         if (lesson.exam && lesson.exam.how) { const d = el("details", "path-exam", card); say("summary", null, d, "考題怎麼問"); say("p", null, d, lesson.exam.how); }
@@ -233,7 +240,7 @@
         a.textContent = "下一個：" + next.querySelector(".nav-title").textContent;
       }
       if (right < list.length) button("path-link", row, "回去做沒答對的", () => { item = Math.max(0, list.findIndex(n => !solved(n))); useCard(); focusCard(); });
-      button("path-link", row, "寫一句結論、印學習單", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: "smooth" }); });
+      button("path-link", row, "寫一句結論、印學習單", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: glide }); });
     }
     const home = () => { if (practice && finish && !finish.contains(practice)) finish.appendChild(practice); if (challenge) { challenge.classList.remove("is-off"); root.appendChild(challenge); } };
 
@@ -259,7 +266,7 @@
       if (!user) return;
       focusCard();
       const y = bar.getBoundingClientRect().top;
-      if (y < 0 || y > innerHeight * 0.5) bar.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (y < 0 || y > innerHeight * 0.5) bar.scrollIntoView({ block: "start", behavior: glide });
       fit(); if (api && api.rerender) requestAnimationFrame(() => { try { api.rerender(); } catch (e) {} });
     }
 
@@ -272,8 +279,14 @@
         if (CARD.try.show) CARD.try.show();
         if (used >= 0.6 && !tried) { tried = true; done.add("try"); keep(); CARD.try.paint(); }
       };
-      seen(); rel.slider.el.addEventListener("input", seen);
-      const box = rel.slider.el.closest(".ctrl-stepper"); if (box) box.addEventListener("click", () => setTimeout(seen, 0));
+      // 放手之後才捲過去，拖到一半畫面不動
+      let shown = tried;
+      const reveal = () => {
+        const row = card.querySelector(".path-acts"), out = card.querySelector(".path-out"); if (at !== "try" || !tried || shown || !row || !out) return;
+        shown = true; bring(row, out);
+      };
+      seen(); rel.slider.el.addEventListener("input", seen); side.addEventListener("change", reveal);
+      const box = rel.slider.el.closest(".ctrl-stepper"); if (box) box.addEventListener("click", () => setTimeout(() => { seen(); reveal(); }, 0));
     } else {                                          // 沒有「一個量帶著一個量變」的實驗：動過任何一樣東西就算
       const any = e => { if (tried || at !== "try" || !e.isTrusted || e.target.closest(".path-card")) return; tried = true; done.add("try"); keep(); root.classList.add("is-tried"); CARD.try.paint(); };
       root.classList.toggle("is-tried", tried); side.addEventListener("click", any); side.addEventListener("input", any); if (visual) visual.addEventListener("pointerdown", any);
