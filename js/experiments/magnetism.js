@@ -1152,7 +1152,7 @@
     PL.ui.note(L.controls, "只有 v = E/B 的離子能直線穿過速度選擇器；進入磁場區後 r = mv/qB，落點離入口 2r ∝ m。換不同質量多射幾次，底片上會留下一排感光痕。");
     const rV = PL.ui.readout(L.readouts, { label: "選擇速率 v=E/B", unit: "" });
     const rR = PL.ui.readout(L.readouts, { label: "迴轉半徑 r", unit: "" });
-    const rLand = PL.ui.readout(L.readouts, { label: "落點 ∝ m" });
+    const rLand = PL.ui.readout(L.readouts, { label: "落點離入口 2r", unit: "" });      // 只放數值：以前寫「2r = 8.00」，網站自己量關係時讀到的是那個 2
     const rUnits = () => sM.get() * sE.get() / (sB.get() * sB.get());     // r = mv/qB = mE/(qB²)，相對單位
     // 兩台電源的旋鈕上下拖改 E、B；底片上的預測落點左右拖＝換一種質量的離子（落點 2r ∝ m）
     const gE = PL.ui.handle(cv, relGrip(sE, 0.05, "選擇器電壓旋鈕（上下拖改 E）"));
@@ -1283,7 +1283,7 @@
         AP.cable(ctx, [e2.red, { x: x1 - 44 * s, y: yE - 2 }], "rgb(186,54,48)", 2.2, 10);
         AP.cable(ctx, [e2.black, { x: x1 - 22 * s, y: yE - 2 }], "rgb(40,44,52)", 2.2, 10);
       }
-      rV.set(v, 2); rR.set(ru, 2); rLand.set("2r = " + PL.fmt(2 * ru, 2));
+      rV.set(v, 2); rR.set(ru, 2); rLand.set(2 * ru, 2);
     }
     function addMark() { const m = sM.get(); if (!marks.some(mk => Math.abs(mk.m - m) < 1e-6)) marks.push({ r: rUnits(), m }); }
     const anim = PL.loop(dt => {

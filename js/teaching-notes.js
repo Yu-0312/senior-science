@@ -519,27 +519,18 @@
       { name: "推論的依據", tone: "b", note: "要看的不是「大部分粒子直線通過」，是<strong>極少數被反彈回來</strong>。" +
         "這在均勻分布的模型下機率幾乎為零，因此正電荷必定<strong>集中在極小的核</strong>裡。" }
     ]},
+    // 讀數永遠是 0，自動量不出關係；而「改什麼都還是 0」正是這個實驗要教的
+    "electrostatic-shield": { title: "殼內為什麼是零", rows: [
+      { name: "外加場強 E", tone: "c", note: "改了也沒用：不管外面多強，<strong>殼內都是 0</strong>。外面越強，外表面的感應電荷就越多，剛好把它抵銷。" },
+      { name: "屏蔽厚度", tone: "c", note: "也不影響。電荷只待在表面，殼再薄都擋得住靜電場。" },
+      { name: "感應電荷", tone: "b", note: "一側聚正電、一側聚負電，它們在殼內造出的電場和外加的<strong>大小相同、方向相反</strong>。" }
+    ]},
     "incline-friction-coefficient": { title: "臨界角測 μs 的因果", rows: [
       { name: "傾角", tone: "a", note: "決定重力沿斜面的分量。角度越大，下滑的趨勢越強。" },
       { name: "臨界角", tone: "b", note: "由<strong>接觸面的材質</strong>決定，tan θc = μs。這是這個實驗要測的量。" },
       { name: "質量", tone: "c", note: "完全不影響臨界角，mg 在等式兩邊同時出現，消掉了。換更重的物體重測，臨界角一樣。" }
     ]}
   };
-
-  /* =====================================================================
-     衍生量卡：把中間量攤開
-     ===================================================================== */
-  const DERIVED = {
-    "wheatstone": [
-      { label: "左臂長度比 L₁/L₂", hint: "滑線分成的兩段" },
-      { label: "標準電阻 Rs", unit: "Ω", hint: "已知的比較基準" },
-      { label: "Rx = Rs × L₁/L₂", unit: "Ω", hint: "平衡時才成立" }
-    ],
-    "truss-bridge": [
-      { label: "支點反力", unit: "N", hint: "先由整體平衡求出" },
-      { label: "節點受力數", hint: "每個節點列兩條方程" },
-      { label: "最大桿件內力", unit: "N", hint: "決定要用多粗的桿" }
-    ]};
 
   /* 情境預設：這兩個實驗的關鍵操作點需要特別指出 */
   const PRESETS = {
@@ -604,12 +595,6 @@
     if (cz && !(ctx.root.querySelector && ctx.root.querySelector(".sim-causality"))) {
       const host = ctx.root.querySelector(".sim-readout-panel") || ctx.root;
       PL.ui.causality(host, cz);
-    }
-
-    const dv = DERIVED[id];
-    if (dv && !(ctx.root.querySelector && ctx.root.querySelector(".sim-derived"))) {
-      const host = ctx.root.querySelector(".sim-readout-panel") || ctx.root;
-      PL.ui.derived(host, dv);
     }
 
     const pf = PRESETS[id];

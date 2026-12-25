@@ -41,9 +41,12 @@ allIds(PL).forEach(id => {
   const diffs = [];
   a.forEach((v, i) => {
     if (v !== b[i]) return;                // 本來就會變（亂數、時間）的讀數不比
-    if (c[i] !== undefined && c[i] !== v) diffs.push(v + " → " + c[i]);
+    if (c[i] !== undefined && c[i] !== v) diffs.push([i, v + " → " + c[i]]);
   });
-  if (diffs.length) polluted.push(id + "：" + diffs.slice(0, 2).join("；"));
+  // 氣體分子的初速是亂數，偶爾兩次剛好一樣就漏掉了：有差異時多建四次，自己會變的不算
+  const again = diffs.length ? [0, 1, 2, 3].map(() => snapshot(id, true)) : [];
+  const real = diffs.filter(([i]) => again.every(q => q && q[i] === a[i])).map(d => d[1]);
+  if (real.length) polluted.push(id + "：" + real.slice(0, 2).join("；"));
 });
 R.ok(polluted.length === 0, "探測沒有在任何實驗留下狀態", polluted.slice(0, 12).join("\n      "));
 R.done();

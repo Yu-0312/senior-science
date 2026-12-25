@@ -148,6 +148,7 @@
     PL.ui.button(row, "重設", reset);
     const rN = PL.ui.readout(L.readouts, { label: "剩餘核數", unit: "" });
     const rHl = PL.ui.readout(L.readouts, { label: "經過半衰期", unit: "個" });
+    const r10 = PL.ui.readout(L.readouts, { label: "10 秒後平均剩下", unit: "" });      // 不必等它衰變完，就看得出半衰期長短差多少
     function reset() { t = 0; nuclei = []; for (let i = 0; i < N0; i++) nuclei.push(1); }
     reset();
     /* 曲線上「剩一半」的那一點：左右拖改半衰期。橫軸跟著 T½ 縮放，所以用相對拖曳（每 80 px 加倍） */
@@ -190,7 +191,7 @@
       for (let k = 1; k <= 4; k++) { g.vline(k * sT.get(), { color: "rgba(255,255,255,0.15)", dash: [2, 3], width: 1 }); }
       g.dot(Math.min(t, Tm), remain, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
       gT.place(bx + bw / 5, by + bh / 2);
-      rN.set(remain, 0); rHl.set(t / sT.get(), 2);
+      rN.set(remain, 0); rHl.set(t / sT.get(), 2); r10.set(N0 * Math.pow(0.5, 10 / sT.get()), 0);
     }
     const anim = PL.loop(dt => {
       if (dt) { t += dt; const T = sT.get(); const pDecay = 1 - Math.pow(0.5, dt / T); nuclei = nuclei.map(a => a && Math.random() < pDecay ? 0 : a); if (t > T * 5) anim.stop(); }
@@ -210,7 +211,8 @@
     PL.ui.button(PL.ui.buttonRow(L.controls), "換一顆油滴", () => { n = 1 + Math.floor(Math.random() * 5); mass = (2 + Math.random() * 3) * 1e-15; y = 0; }, { primary: true });
     PL.ui.note(L.controls, "調電壓讓油滴懸浮：qE = mg。測得電量都是基本電荷 e 的整數倍。");
     const rQ = PL.ui.readout(L.readouts, { label: "油滴電量 q", unit: "C" });
-    const rN = PL.ui.readout(L.readouts, { label: "= 基本電荷", unit: "×e" });
+    const rN = PL.ui.readout(L.readouts, { label: "是基本電荷的", unit: "倍" });
+    const rF = PL.ui.readout(L.readouts, { label: "電力是重力的", unit: "倍" });         // 調到 1 倍就懸浮
     const rState = PL.ui.readout(L.readouts, { label: "狀態" });
     // 極板上下拖調電壓找懸浮點（放在下極板，提示框才不會被畫布頂端切掉）；油滴本身可以拖回視野中央再觀察
     let mg = null;
@@ -243,7 +245,7 @@
       D.arrow(ctx, cx + 22, dropY, cx + 22, dropY + 30, { color: PL.col("warn"), width: 2, label: "mg" });
       if (E > 0) D.arrow(ctx, cx - 22, dropY, cx - 22, dropY - PL.clamp(q * E * 4e13, 6, 40), { color: "#5aa2ff", width: 2, label: "qE" });
       const bal = Math.abs(Fnet) < mass * g * 0.04;
-      rQ.set(q, 2); rN.set(Math.round(q / e), 0); rState.set(bal ? "懸浮 ✓" : Fnet > 0 ? "上升" : "下降");
+      rQ.set(q, 2); rN.set(Math.round(q / e), 0); rF.set(q * E / (mass * g), 2); rState.set(bal ? "懸浮 ✓" : Fnet > 0 ? "上升" : "下降");
     }
     const anim = PL.loop(dt => { if (dt) { const q = n * e, E = sV.get() / d, Fnet = q * E - mass * g; y += (Fnet / (mass * g)) * dt * 42; y = PL.clamp(y, -(cv.H - 110), cv.H - 110); } draw(); });
     cv.onResize(draw); anim.start();

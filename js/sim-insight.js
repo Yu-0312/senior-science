@@ -122,6 +122,28 @@
     if (rerender) { try { rerender(); } catch (e) {} }
   }
 
+  /*
+   * 探測時實驗停在 t = 0，有些「沒差」只是因為還沒開始跑：碰撞前的總動能當然和回復係數無關，碰撞後就不是了。
+   * 這些組合不能說「沒有關係」。tools/tests/still-test.js 會把每一條「沒有關係」放著跑 6 秒，漏登記就會失敗。
+   */
+  const TIMED = {
+    "chase-and-meet": ["甲 初速 v₀>當前間距 Δx", "甲 加速度 a>當前間距 Δx", "甲 加速度 a>速度差 v甲 − v乙", "乙 初速 v₀>當前間距 Δx", "乙 初速 v₀>乙位置", "乙 加速度 a>當前間距 Δx", "乙 加速度 a>速度差 v甲 − v乙", "乙 加速度 a>乙位置"],
+    "rope-over-edge": ["繩總長 L>瞬時加速度 a"],
+    "conveyor-friction": ["物體初速 v₀>摩擦力大小"],
+    "collision": ["回復係數 e>總動能 K"],
+    "energy-track": ["質量 m>高度 h", "摩擦係數 μ>高度 h", "摩擦係數 μ>位能 U"],
+    "spring": ["質量 m>回復力 F"],
+    "newton-cooling": ["散熱快慢 k（保溫程度）>與室溫溫差"],
+    "four-stroke-engine": ["轉速（油門）>曲軸角度（一循環 720°）", "轉速（油門）>汽缸內壓力", "壓縮比 r = V最大 / V最小>曲軸角度（一循環 720°）", "壓縮比 r = V最大 / V最小>汽缸內壓力"],
+    "capacitor": ["電阻 R>電流 I", "電容 C>電流 I"],
+    "ac-generator": ["角速度 ω>磁通量 Φ（單匝）"],
+    "rail-rods": ["迴路電阻 R>感應電動勢 ε"],
+    "halflife": ["半衰期 T½>剩餘核數"]
+  };
+  PL._timed = TIMED;
+  /* 預設狀態下還沒作用的滑桿（變阻器還沒接進電路）：量到的「沒差」同樣不算數 */
+  const IDLE = { "circuit-sandbox": ["滑動變阻器"] };
+
   function probe(context, api) {
     const sliders = context.sliders.slice(0, MAX_SLIDERS);
     /*
@@ -234,10 +256,13 @@
      * 例如「低溫 T𝚌」滑桿配上「低溫 T𝚌」讀數，會產生
      * 「低溫 T𝚌 增加時 低溫 T𝚌 變大」這種毫無資訊的敘述。
      */
-    const useful = relations.filter(r => {
-      const echo = r.xs.every((x, i) => Math.abs(r.ys[i] - x) <= Math.abs(x) * 1e-6 + 1e-9);
-      return !echo;
-    });
+    const word = t => String(t).replace(/<[^>]*>/g, "").replace(/[^\u4e00-\u9fff]/g, "");
+    const same = r => r.xs.every((x, i) => Math.abs(r.ys[i] - x) <= Math.abs(x) * 1e-6 + 1e-9);
+    // 換了單位的同一件事：「透鏡位置 x/D」對「目前透鏡位置 x」
+    const twin = r => r.exponent != null && Math.abs(r.exponent - 1) < 0.01 && word(r.slider.label).length > 2 && word(r.readout.label).endsWith(word(r.slider.label));
+    // 抄滑桿、而且別的滑桿都動不了的讀數是設定值，不是結果：拿別的滑桿去比，只會得到「屏蔽厚度和外加場強沒有關係」這種廢話
+    const settings = new Set(relations.filter(r => twin(r) || (same(r) && relations.every(q => q === r || q.readout !== r.readout || q.direction === "flat"))).map(r => r.readout));
+    const useful = relations.filter(r => !same(r) && !settings.has(r.readout));
     if (!useful.length) return null;
 
     /*
@@ -277,14 +302,21 @@
       } finally {
         restoreSliders(sliders, originalsNow, rerender);
       }
-      // 沒通過複驗的，降級成「在目前設定下沒有變化」，不當成定律陳述
-      flats.forEach(r => { if (!r.confirmedFlat) r.direction = "clamped"; });
+      // 沒通過複驗的、跑起來其實有差的，降級成「在目前設定下沒有變化」，不當成定律陳述
+      const timed = TIMED[context.id] || [];
+      flats.forEach(r => { r.timed = timed.includes(r.slider.label + ">" + r.readout.label); if (!r.confirmedFlat || r.timed || (IDLE[context.id] || []).includes(r.slider.label)) r.direction = "clamped"; });
     }
 
-    // 主關係：變化幅度最大、且是單調的那一組，最適合拿來出預測題
+    /*
+     * 主關係：拿來出「先猜」、挑戰與導覽的那一組，要單調、變化明顯，而且是這個實驗的主角。
+     * 以前只挑變化幅度最大的，單擺因此變成「只動重力 g」、拋體變成「發射角對最大高度」。
+     * 排在前面的滑桿與讀數通常就是主角（單擺的擺長對週期、拋體的初速對射程），
+     * 所以越後面的分數越低；前面的沒什麼影響時，後面影響大的還是會勝出。
+     */
     const monotonic = useful.filter(r => r.direction === "up" || r.direction === "down");
-    const primary = (monotonic.length ? monotonic : useful)
-      .slice().sort((a, b) => b.relative - a.relative)[0];
+    const lead = r => r.relative * Math.max(0.3, 1 - 0.2 * sliders.indexOf(r.slider)) * Math.max(0.5, 1 - 0.08 * readouts.indexOf(r.readout)) + (r.exponent != null ? 0.05 : 0);
+    const pool = monotonic.length ? monotonic : useful.filter(r => r.direction !== "clamped"), scaled = pool.filter(r => !r.slider.named);      // 刻度是名稱的（選哪一種原子核）不能說「從 0 拉到 16」
+    const primary = (scaled.length ? scaled : pool).slice().sort((a, b) => lead(b) - lead(a))[0];
 
     /*
      * 有教學價值的不變性：這個讀數對「別的」變因有明顯反應，卻獨獨對這一個沒有。
@@ -335,7 +367,7 @@
     const r = insight.primary;
     if (!r || r.direction === "peak" || r.direction === "clamped") return null;
 
-    const storeKey = "pl-predict-" + context.id;
+    const storeKey = "pl-guess-" + context.id;       // 2026-12 換過挑題的方式，舊的 pl-predict- 答的是別的問題
     let answered = null;
     try { answered = JSON.parse(localStorage.getItem(storeKey)); } catch (e) {}
 
@@ -475,11 +507,13 @@
     if (!r) return null;
 
     const unit = r.readout.unit ? " " + r.readout.unit : "";
+    const reading = () => (r.readout.number != null ? r.readout.number : numeric(r.readout.value)), start = reading();
     let target, describe, test;
 
     if (r.direction === "peak") {
-      // 非單調：找極大值最有意思
+      // 非單調：找極大值最有意思。一打開就在最大值的（安培力的夾角預設 90°）沒得找，不出
       target = r.max;
+      if (start >= target * 0.97) return null;
       describe = "調整「" + r.slider.label + "」，讓「" + r.readout.label + "」達到最大值（約 " +
         fmtValue(target) + unit + "）";
       test = value => value >= target * 0.97;
@@ -488,10 +522,12 @@
     } else {
       // 取行程中段附近的一個「好看的數字」當目標，避免剛好落在滑桿兩端
       const lo = Math.min(r.first, r.last), hi = Math.max(r.first, r.last);
-      const raw = lo + (hi - lo) * 0.62;
-      const mag = Math.pow(10, Math.floor(Math.log10(Math.abs(raw) || 1)) - 1);
-      target = Math.round(raw / mag) * mag;
-      if (target <= lo || target >= hi) target = raw;
+      const nice = k => {
+        const raw = lo + (hi - lo) * k, mag = Math.pow(10, Math.floor(Math.log10(Math.abs(raw) || 1)) - 1), t = Math.round(raw / mag) * mag;
+        return t <= lo || t >= hi ? raw : t;
+      };
+      target = nice(0.62);
+      if (Math.abs(start - target) <= Math.abs(target) * 0.05) target = nice(0.35);      // 預設值剛好就是答案，換一個
       describe = "調整「" + r.slider.label + "」，讓「" + r.readout.label + "」達到 " +
         fmtValue(target) + unit + "（容差 ±3%）";
       test = value => Math.abs(value - target) <= Math.abs(target) * 0.03;
@@ -549,8 +585,23 @@
     });
     if (cleared) hintBtn.hidden = true;
 
+    /*
+     * 停在目標上才算達成，滑過去不算。以前滑桿從頭拉到尾，中間經過目標的那一瞬間就寫成「已達成」，
+     * 學生還沒看到題目就解完了。自學版的四步裡，走到「練習」才開始判定。
+     */
+    let hold = 0;
+    const armed = () => !context.root.classList.contains("is-path") || context.root.dataset.step === "use";
+    function clear() {
+      if (cleared || !test(reading()) || !armed()) return;
+      cleared = true;
+      panel.classList.add("is-cleared");
+      state.textContent = "已達成";
+      try { localStorage.setItem(storeKey, JSON.stringify(true)); } catch (e) {}
+      panel.dispatchEvent(new Event("pl-cleared"));
+    }
+    if (context.dispose) context.dispose(() => clearTimeout(hold));
     function update() {
-      const value = r.readout.number != null ? r.readout.number : numeric(r.readout.value);
+      const value = reading();
       if (value == null) { live.textContent = "目前讀數：—"; return; }
       const ok = test(value);
       live.textContent = "目前「" + r.readout.label + "」= " + fmtValue(value) + unit +
@@ -564,16 +615,14 @@
         ratio = Math.max(0, Math.min(1, 1 - err / 0.6));
       }
       meterFill.style.width = (ratio * 100).toFixed(1) + "%";
-      if (ok && !cleared) {
-        cleared = true;
-        panel.classList.add("is-cleared");
-        state.textContent = "已達成";
-        try { localStorage.setItem(storeKey, JSON.stringify(true)); } catch (e) {}
-      }
+      // 播放中每 0.2 秒會再判定一次，不能每次都重新計時；離開目標才歸零
+      if (!ok || cleared || !armed()) { clearTimeout(hold); hold = 0; }
+      else if (!hold) hold = setTimeout(() => { hold = 0; clear(); }, 500);
     }
 
-    // 學生每次動滑桿就重新判定
-    context.sliders.forEach(s => s.el.addEventListener("input", update));
+    // 學生每次動滑桿就重新判定。讀數要等這一次重繪完才會更新，馬上讀會讀到上一格的舊值：停在目標上卻說還沒到
+    const soon = () => requestAnimationFrame(() => setTimeout(update, 0));
+    context.sliders.forEach(s => s.el.addEventListener("input", soon));
     panel._labUpdate = update;
     update();
     return panel;
@@ -922,6 +971,8 @@
     const unmute = muteCanvases(context);
     try {
       insight = probe(context, api);
+      // 趁模型還在探測、畫面不上色的時候，順便把題目需要的那幾個點量好（sim-quiz.js）
+      if (insight && PL._quiz) insight.quiz = PL._quiz(context, api, insight);
     } catch (e) {
       console.warn("學習鷹架建立失敗", e);
       return;
