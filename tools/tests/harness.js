@@ -79,6 +79,7 @@ function makeEl(tag) {
     set className(v) { classes.clear(); String(v || "").split(/\s+/).forEach(x => x && classes.add(x)); },
 
     appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
+    append(...list) { list.forEach(c => this.appendChild(typeof c === "object" ? c : module.exports.document.createTextNode(String(c)))); },
     insertBefore(c, ref) {
       const i = ref ? this.children.indexOf(ref) : -1;
       if (i >= 0) this.children.splice(i, 0, c); else this.children.push(c);
@@ -340,7 +341,7 @@ const CORE_ORDER = [
   "js/sim-core.js",
   "js/sim-apparatus.js",
   "js/sim-tools.js",
-  "js/sim-insight.js",
+  "js/sim-insight.js", "js/sim-quiz.js",
   "js/sim-a11y.js",
   "js/sim-observe.js",
   "js/teaching-notes.js",

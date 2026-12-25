@@ -139,7 +139,7 @@ body.stage-only .sim-tour-points { font-size: clamp(14px, 1.15vw, 18px); line-he
 }
 @media (prefers-reduced-motion: reduce) { .tour-target { animation: none; } }
 @media print { .sim-tour { display: none; } .tour-target { outline: none; } }
-.lab-sim.is-touring .lab3d-cap { display: none; }
+.lab-sim.is-touring .lab3d-cap, .lab-sim.is-path.is-quiet .lab3d-cap { display: none; }
 
 /* ===========================================================================
    分享現在這個畫面（sim-share.js）
@@ -243,3 +243,219 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .stage-btn.stage-exit span { display: none !important; }
 }
 @media (max-width: 360px) { .stage-btn { font-size: 9px; } }
+
+/* ===========================================================================
+   自學版：左邊實驗台，右邊一張卡，一次只做一件事（sim-path.js）
+   #exp-view.is-path 由 app.js 在建置之前就加上，不屬於這一步的區塊從一開始就不出現。
+   顏色只留一種重點色：要按的那顆鍵、這一步的標籤、要盯著看的那個讀數。
+   =========================================================================== */
+#exp-view.is-path :is(#exp-toc, #exp-lead, #guide-card, #finish-card, #exp-learning-path, .exp-level-badge, .exp-level-hint),
+#exp-view.is-path:not(.show-more) #learning-output { display: none; }
+#exp-view.is-path .exp-header { margin-bottom: 12px; }
+/* 教材欄收起來了，寬螢幕上那一欄讓給實驗台 */
+#exp-view.is-path .content-grid { grid-template-columns: minmax(0, 1fr); }
+#exp-view.is-path .content-grid > .card:first-child, #exp-view.is-path .content-grid > .card:first-child > .card-body { overflow: visible; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+#exp-view.is-path .learning-output { margin-top: 18px; }
+
+/* 收起來的區塊：不屬於四步的都先藏，後來才插進來的也一樣 */
+.lab-sim.is-path > :not(.path-bar):not(.sim-stage):not(.path-more):not(.sim-charts):not(.sim-a11y):not(.sim-insight-block) { display: none; }
+.lab-sim.is-path > .sim-insight-block, .lab-sim.is-path > .sim-charts { display: none; }
+.lab-sim.is-path[data-step="why"] > .sim-charts { display: block; }
+.lab-sim.is-path[data-step="why"] > .sim-insight-block:has(.sim-causality) { display: block; }
+.is-path .sim-visual-panel > :is(.sim-panel-head, .sim-instrument-strip, .sim-learning-brief, .sim-predict, .sim-tool-bar, .sim-notes) { display: none; }
+.lab-sim.is-path:not([data-step="why"]) .sim-derived, .lab-sim.is-path.is-quiet .sim-verdict { display: none; }
+.show-more .lab-sim.is-path > :is(.sim-record, .sim-relations, .sim-notes) { display: block; }
+/* 文字版讀數給報讀器用：看不到，但是讀得到、Tab 走到就會出現 */
+.lab-sim.is-path > .sim-a11y:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.show-more .lab-sim.is-path > .sim-a11y { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+
+/* 上面一列：四個步驟 */
+.path-bar { position: relative; scroll-margin-top: calc(var(--topbar-h, 65px) + 10px); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.path-steps ol { display: flex; gap: 2px; margin: 0; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); list-style: none; }
+.path-step { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px 0 10px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.path-step:hover { color: var(--text); }
+.path-step:focus-visible, .path-tools > summary:focus-visible, .path-link:focus-visible, .path-choice:focus-visible, .path-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.path-step-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--text) 10%, transparent); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.path-step.is-now { background: var(--panel-solid); color: var(--text); box-shadow: 0 1px 5px rgba(20, 40, 70, .16); }
+.path-step.is-now .path-step-n { background: var(--btn-primary, var(--accent)); color: var(--on-accent, #fff); }
+.path-step.is-done .path-step-n { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+
+/* 工具：量一量、放慢看、記下來、版面 */
+.path-tools { position: relative; }
+.path-tools > summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: var(--text-dim); font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; }
+.path-tools > summary::-webkit-details-marker { display: none; }
+.path-tools > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.path-tools > summary:hover, .path-tools[open] > summary { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.path-tools-box { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; gap: 14px; width: min(340px, calc(100vw - 28px)); padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel-solid); box-shadow: 0 22px 50px -22px rgba(10, 20, 40, .5); }
+.path-tools-group > p { margin: 0 0 7px; color: var(--text-dim); font-size: 12.5px; font-weight: 700; }
+.path-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.path-tools-row .sim-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0; border: 0; }
+
+/* 右邊那張卡 */
+/*
+ * 右欄是同一張卡：卡片內容、播放鍵、滑桿都直接排在裡面，由上往下就是操作的順序。
+ * 「動手」這一步，滑桿夾在說明和「下一步」中間；其他步驟，滑桿排在最後，想試再試。
+ */
+.path-side { display: flex; flex-direction: column; min-width: 0; padding: 20px; border: 1px solid var(--border-soft); border-radius: 16px; background: var(--panel-solid); }
+.path-card { display: contents; }
+.path-card > * { order: 1; }
+.path-card > .path-acts { order: 2; }
+.lab-sim.is-path .path-side > .sim-transport { order: 3; }
+.lab-sim.is-path .path-side > .sim-control-deck { order: 4; }
+.lab-sim.is-path[data-step="try"] .path-card > :is(.path-range, .path-out, .path-acts) { order: 5; }
+.path-title { margin: 0 0 12px; color: var(--text); font-size: 19px; font-weight: 800; line-height: 1.55; letter-spacing: 0; outline: none; text-wrap: pretty; }
+.path-text { margin: 0 0 12px; color: var(--text-dim); font-size: 15px; line-height: 1.8; }
+.path-law { margin: 0 0 14px; color: var(--text); font-size: 16px; font-weight: 700; line-height: 1.75; }
+.path-formula { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); font-size: 16px; line-height: 1.8; overflow-x: auto; }
+.path-points { display: grid; gap: 7px; margin: 0 0 14px; padding: 0 0 0 20px; color: var(--text); font-size: 15px; line-height: 1.7; }
+.path-points li::marker { color: var(--accent); }
+.path-exam { margin: 0 0 14px; font-size: 14.5px; line-height: 1.75; }
+.path-exam > summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.path-exam > p { margin: 8px 0 0; color: var(--text-dim); }
+.path-choices { display: grid; gap: 9px; }
+.path-choice { min-height: 50px; padding: 8px 16px; border: 1.5px solid var(--border); border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+.path-choice:hover { border-color: var(--accent); }
+.path-choice.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.path-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 16px; }
+.path-acts .path-go { flex: 1 1 100%; display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 8px 16px; border-radius: 12px; font-size: 16px; font-weight: 800; line-height: 1.45; text-align: center; text-decoration: none; }
+.path-link { min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.path-acts > .sim-command-tour.path-link { min-width: 0; border: 0; background: none; box-shadow: none; font-weight: 700; }
+.path-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.path-link[hidden] { display: none; }
+.path-range { display: flex; align-items: center; gap: 12px; margin-top: 8px; color: var(--text-dim); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.path-meter { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.path-meter i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent); transition: width .15s; }
+.path-verdict { display: grid; gap: 3px; margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--warn, #b26a00) 12%, transparent); color: var(--text); font-size: 14.5px; line-height: 1.7; }
+.path-verdict.is-ok { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.path-verdict strong { font-size: 15.5px; }
+
+/* 控制項：先留要動的那一個，其他收在「其他設定」 */
+.is-path .path-side > .sim-transport { display: flex; gap: 10px; margin: 0 0 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+.is-path .path-side > .sim-transport[hidden] { display: none; }
+.is-path .path-side > .sim-transport::before { display: none; }
+.is-path .path-side > .sim-transport > :not(.sim-transport-play):not(.sim-transport-time) { display: none; }
+.is-path .path-side > .sim-transport > .sim-transport-play:not([hidden]) { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; font-size: 16px; }
+.is-path .path-side > .sim-transport:has(> .sim-transport-play[hidden]) { display: none; }
+.is-path .path-side > .sim-control-deck { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.lab-sim.is-path:not([data-step="try"]) .path-acts { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border-soft); }
+.lab-sim.is-path[data-step="guess"] .path-acts { padding-bottom: 0; margin-bottom: 0; border: 0; }
+.is-path .sim-control-deck > .sim-panel-head { display: none; }
+.is-path .sim-control-deck > .sim-controls { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 0; border: 0; background: none; }
+.is-path .sim-controls > * { width: auto; max-width: none; margin-inline: 0; }
+.is-path .sim-controls > .is-go { order: -2; }
+.is-path .sim-controls > .is-key { order: -1; }
+.lab-sim.is-path[data-step="try"] .sim-control-deck:not(.show-rest) .sim-controls > .is-rest, .is-path .sim-control-deck.is-many:not(.show-rest) .sim-controls > .is-rest { display: none; }
+.lab-sim.is-path:not([data-step="try"]) .sim-control-deck:not(.is-many) .path-rest { display: none; }
+/* 導覽和考題：右欄換成那一步的說明，控制項只留現在講到的那一個 */
+.path-side:has(> .sim-tour) > .path-card, .lab-sim.is-path.is-touring .path-side > .sim-transport, .lab-sim.is-path:is(.is-touring, .is-exam) .path-foot { display: none; }
+.lab-sim.is-path:is(.is-touring, .is-exam) .sim-controls > :not(.tour-target):not(:has(.tour-target)) { display: none; }
+.lab-sim.is-path:is(.is-touring, .is-exam) .sim-controls > .is-rest:is(.tour-target, :has(.tour-target)) { display: revert; }
+.path-side > .sim-tour { position: static; z-index: auto; grid-template-columns: minmax(0, 1fr); gap: 10px; max-height: none; margin: 0 0 18px; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+.path-side > .sim-tour .sim-tour-text { font-size: 17px; font-weight: 750; line-height: 1.65; }
+.path-side > .sim-tour .sim-tour-points { columns: auto; }
+.path-side > .sim-tour .sim-tour-act { display: grid; grid-template-columns: 1fr 1fr; grid-column: auto; margin-top: 4px; }
+.path-side > .sim-tour .sim-tour-btn { min-height: 44px; font-size: 14.5px; border-radius: 12px; }
+.path-side > .sim-tour .sim-tour-btn.is-main { grid-column: 1 / -1; order: -1; min-height: 50px; font-size: 16px; font-weight: 800; }
+/* 同一個畫面只有一顆實心的按鈕：卡片上的下一步。播放、發射是「想看再按」，用淺色 */
+.lab-sim.is-path .sim-transport-play:not([hidden]), .lab-sim.is-path .is-go .btn-primary { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); box-shadow: none; font-weight: 800; }
+.lab-sim.is-path.is-free:not(.is-tried)[data-step="try"] :is(.sim-transport-play:not([hidden]), .is-go .btn-primary) { background: var(--btn-primary, var(--accent)); color: var(--on-accent, #fff); }
+.is-path .is-key .ctrl-label, .is-path .is-key .ctrl-head { color: var(--text); font-weight: 800; }
+.path-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; min-height: 44px; margin-top: 6px; }
+.is-path .path-foot .sim-transport-reset { margin-left: auto; padding: 0 2px; border: 0; background: none; color: var(--text-dim); font-size: 14px; }
+.lab-sim.is-path[data-step="guess"] :is(.path-side > .sim-transport, .path-side > .sim-control-deck) { display: none; }
+
+/* 左邊：畫布和一排讀數，不再一格一個框 */
+.is-path .sim-visual-panel { border: 1px solid var(--border-soft); border-radius: 16px; background: var(--panel-solid); box-shadow: none; overflow: clip; }
+.is-path .sim-canvas-wrap { width: 100%; margin-inline: auto; }
+.is-path .sim-readout-panel { border: 0; background: none; }
+.is-path .sim-readout-head { display: none; }
+.is-path .sim-readout-panel .sim-readouts, .is-path .sim-visual-panel .sim-readouts { display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 10px 18px 14px; border-top: 1px solid var(--border-soft); }
+.is-path .sim-readouts .readout { display: flex; flex-direction: column-reverse; min-width: 0; padding: 4px 0; border: 0; background: none; box-shadow: none; }
+.is-path .sim-readouts .readout-label { color: var(--text-dim); font-size: 12.5px; }
+.is-path .sim-readouts .readout-value { font-size: 18px; }
+.is-path .sim-readouts .readout.is-key { order: -1; }
+.is-path .sim-readouts .readout.is-key .readout-value { color: var(--accent); font-size: 24px; line-height: 1.15; }
+.is-path .sim-readouts .readout.is-key .readout-label { color: var(--accent); font-weight: 700; }
+.lab-sim.is-path > .sim-charts { margin: 0; }
+
+/* 練習：一次一題 */
+.path-count { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--text-dim); font-size: 13.5px; font-weight: 700; }
+.path-dots { display: inline-flex; gap: 6px; }
+.path-dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.path-dots i.is-done { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.path-dots i.is-now { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.path-use .is-off { display: none; }
+.path-use .practice-list { display: block; }
+.path-use :is(.practice-item, .sim-challenge, .sim-puzzle) { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.path-use :is(.practice-status, .practice-type) { display: none; }
+.path-use .practice-head { display: none; }
+.path-use :is(.practice-question, .sim-challenge-text, .sim-puzzle-question) { margin: 0 0 12px; color: var(--text); font-size: 17px; font-weight: 700; line-height: 1.65; }
+
+/* 頁尾的「更多」 */
+.path-more { justify-self: center; align-self: center; min-height: 44px; margin: 6px auto 0; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.path-more::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.path-more[aria-expanded="true"]::after { margin-bottom: -1px; transform: rotate(-135deg); }
+.path-more:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+
+@container lab (min-width: 760px) {
+  .lab-sim.is-path { grid-template-columns: minmax(0, 1fr) clamp(320px, 32%, 420px); grid-template-rows: none; column-gap: 18px; row-gap: 12px; }
+  .lab-sim.is-path > .path-bar { grid-column: 1 / -1; grid-row: 1; }
+  .lab-sim.is-path .path-side { grid-column: 2; grid-row: 2 / span 4; }
+  .lab-sim.is-path > .sim-charts { grid-column: 1; grid-row: 2; }
+  .lab-sim.is-path .sim-visual-panel { grid-column: 1; grid-row: 2; }
+  .lab-sim.is-path[data-step="why"]:has(> .sim-charts .sim-chart) .sim-visual-panel { grid-row: 3; }
+  .lab-sim.is-path > .sim-insight-block { grid-column: 1; grid-row: 4; }
+}
+@container lab (max-width: 759px) {
+  .lab-sim.is-path { gap: 10px; }
+  .lab-sim.is-path > .path-bar { order: 0; }
+  .lab-sim.is-path > .sim-charts { order: 1; }
+  .lab-sim.is-path > .sim-stage { overflow: visible; display: flex; flex-direction: column; gap: 10px; order: 2; padding: 0; border: 0; background: none; box-shadow: none; }
+  .lab-sim.is-path > .sim-insight-block { order: 3; }
+  .is-path .sim-visual-panel { order: 1; }
+  .is-path .path-side { order: 2; }
+  .lab-sim.is-path:not([data-step="why"]) .sim-caption { display: none; }
+  .lab-sim.is-path[data-step="why"] .sim-visual-panel { position: static; order: 3; }
+  .lab-sim.is-path > .path-more { order: 9; }
+  /* 往下拉參數的時候，實驗台留在畫面上 */
+  .is-path .sim-visual-panel { border-radius: 14px; }
+  .lab-sim.is-path:not(.is-exam):not(.no-stick) .sim-visual-panel { position: sticky; top: var(--topbar-h, 65px); z-index: 6; }
+  .is-path .sim-visual-panel .sim-readouts { flex-wrap: nowrap; gap: 20px; padding: 6px 12px 9px; overflow-x: auto; scrollbar-width: none; }
+  .is-path .sim-readouts .readout { flex: none; }
+  .is-path .sim-readouts .readout-value { font-size: 16px; }
+  .is-path .sim-readouts .readout.is-key .readout-value { font-size: 20px; }
+  .path-steps { flex: 1; }
+  .path-steps ol { justify-content: space-between; padding: 3px; }
+  .path-steps li { flex: 1; }
+  .path-step { justify-content: center; width: 100%; min-height: 42px; padding: 0 4px; gap: 5px; font-size: 14px; }
+  .path-step-n { width: 20px; height: 20px; font-size: 11.5px; }
+  .path-tools > summary { padding: 0 10px; }
+  .path-side { padding: 16px; }
+  .is-path .path-side > .sim-transport > .sim-transport-time { display: none; }
+  .lab-sim.is-path:not([data-step="try"]):not([data-step="why"]) .view3d-bar { display: none; }
+  .path-title { font-size: 18px; }
+  .lab-sim.is-path:not(.is-exam) .sim-canvas-wrap.is-3d { min-height: min(300px, 37svh); }
+}
+
+/* 觀察題排在右欄最上面：和步驟卡同一個樣子，不另外蓋一層 */
+.path-side > .sim-observe-backdrop { order: 0; position: static; inset: auto; z-index: auto; display: block; padding: 0; background: none; backdrop-filter: none; pointer-events: auto; }
+.path-side > .sim-observe-backdrop .sim-observe-card { width: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.path-side:has(> .sim-observe-backdrop) > :not(.sim-observe-backdrop) { display: none; }
+
+/* 實驗頁的頂欄與標題：只留找得到路的東西 */
+.app:has(#exp-view.is-path:not([style*="none"])) .topbar :is(a[href="duo/"], a[href="lab.html"]) { display: none; }
+@media (max-width: 760px) {
+  #exp-view.is-path .exp-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; margin-bottom: 8px; padding-top: 0; }
+  #exp-view.is-path .exp-crumb { grid-column: 1; font-size: 12px; }
+  #exp-view.is-path .exp-crumb > :is(a:first-child, a:first-child + .sep, .exp-exam-tag) { display: none; }
+  #exp-view.is-path #exp-title { grid-column: 1; margin: 0; font-size: 20px; line-height: 1.35; }
+  #exp-view.is-path .exp-present { grid-column: 2; grid-row: 1 / span 2; width: 42px; height: 42px; min-height: 0; padding: 0; justify-content: center; }
+  #exp-view.is-path .exp-present span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* 考題站起來：考卷在左邊，題目和黑板換掉右欄；收起考卷就回到原本那一步 */
+.path-side:has(> .exam) > :not(.exam):not(.sim-control-deck) { display: none; }
+.path-side > .exam + .sim-control-deck, .path-side:has(> .exam) > .sim-control-deck:has(.tour-target) { margin-top: 16px; }
+.path-side > .exam { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.path-side > .exam .exam-q { padding: 0; border: 0; background: none; }
+.lab-sim.is-path.is-exam > :is(.path-bar, .path-more) { display: none; }

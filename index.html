@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261223-0122";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-0016";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261223-0122" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261223-0122" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-0016" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-0016" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,7 +76,7 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261223-0122" />
+  <link rel="stylesheet" href="css/style.css?v=20261226-0016" />
 
   <!-- MathJax（LaTeX 公式排版） -->
   <script>
@@ -199,6 +199,7 @@
                 <a class="btn-hero" id="hero-resume" href="#home" hidden><span class="btn-hero-k">繼續上次</span><span class="btn-hero-v" id="hero-resume-title">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 <a class="btn-hero" id="hero-start" href="#home">從第一個實驗開始<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 <button class="btn-hero ghost" id="hero-browse" type="button">看課程目錄<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+                <button class="hero-review" id="hero-review" type="button" hidden></button>
               </div>
               <dl class="hero-stats">
                 <div><dt class="hstat-l">學習模組</dt><dd class="hstat-n" id="stat-mod">0</dd></div>
@@ -278,7 +279,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></svg>
                 </span>
                 <span class="hero-mode-name">自學完整版</span>
-                <span class="hero-mode-desc">有任務說明、讀圖提示和一步步的引導</span>
+                <span class="hero-mode-desc">先猜、動手、看懂、練習，一次只做一步</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>開始自學</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </button>
               <a class="hero-mode duo" id="enter-duo" href="duo/">
@@ -306,7 +307,6 @@
                 <span class="hero-mode-go" aria-hidden="true"><span>開始動手</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </a>
             </div>
-            <p class="hero-mode-hint">前兩種模式用的是同一批實驗，只差在畫面上放多少東西；「關卡挑戰版」把每個實驗做成一關；「自訂實驗室」可以自己搭實驗。</p>
           </section>
 
           <!--
@@ -315,22 +315,31 @@
             「第一個還沒做的實驗」，在首頁沒有辦法看一個模組裡到底有哪些實驗。
             現在合成一個目錄：左邊選模組，右邊列出那個模組的每一個實驗，都是可以直接開的連結。
           -->
-          <section class="catalog" id="catalog" aria-labelledby="catalog-title">
+          <section class="catalog" id="catalog" aria-labelledby="catalog-title" data-view="module">
             <div class="section-label" id="catalog-title" data-sec="01">課程目錄</div>
-            <p class="section-intro">從運動學到近代物理共 12 個模組。先選模組，再挑想做的實驗；做過的會打勾。</p>
-            <div class="catalog-3d" id="catalog-3d" hidden>
-              <h3 class="catalog-3d-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>立體器材</h3>
-              <p class="catalog-3d-text">這幾個實驗的器材可以用手轉，也可以直接切到正面、側面和俯視。</p>
-              <ul class="catalog-3d-list" id="catalog-3d-list"></ul>
-            </div>
-            <div class="catalog-3d" id="catalog-exam" hidden>
-              <h3 class="catalog-3d-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20l3-7h12l3 7z"/><path d="M9 13V5h6v8M12 5V2"/></svg>考題站起來</h3>
-              <p class="catalog-3d-text">先在考卷上選答案，再讓題目裡的圖立起來，一個選項一個選項試給你看。</p>
-              <ul class="catalog-3d-list"></ul>
+            <!-- 同一份目錄的四種排法，一次只攤開一種（2026-12）：以前四塊全部疊在首頁上 -->
+            <div class="catalog-views" id="catalog-views" role="group" aria-label="目錄的排法">
+              <button type="button" data-view="module" aria-pressed="true">照模組</button>
+              <button type="button" data-view="path" aria-pressed="false">國中到大學</button>
+              <button type="button" data-view="3d" aria-pressed="false">立體器材</button>
+              <button type="button" data-view="exam" aria-pressed="false">考題站起來</button>
             </div>
             <div class="catalog-explorer">
               <div class="catalog-modules" id="catalog-modules" role="tablist" aria-label="學習模組"></div>
               <div class="catalog-panel" id="catalog-panel" role="tabpanel" tabindex="0"></div>
+            </div>
+            <div class="learning-ladder" id="learning-ladder">
+              <p class="learning-ladder-intro">選一個主題，從國中看得到的現象開始，接著是高中的模型和量測，最後到大學延伸。</p>
+              <div class="path-tabs" id="path-tabs" role="tablist" aria-label="選擇銜接主題"></div>
+              <div class="path-timeline" id="path-timeline"></div>
+            </div>
+            <div class="catalog-panel catalog-set" id="catalog-3d">
+              <p class="catalog-intro">這幾個實驗的器材可以用手轉，也可以直接切到正面、側面和俯視。</p>
+              <ol class="catalog-list"></ol>
+            </div>
+            <div class="catalog-panel catalog-set" id="catalog-exam">
+              <p class="catalog-intro">先在考卷上選答案，再讓題目裡的圖立起來，一個選項一個選項試給你看。</p>
+              <ol class="catalog-list"></ol>
             </div>
           </section>
 
@@ -338,31 +347,31 @@
             <div class="study-center-head">
               <div>
                 <div class="section-label compact" id="study-center-title" data-sec="02">學習中心</div>
-                <p class="study-center-intro">進度存在這台裝置上，可以排每天要做的實驗，下次打開從上次停的地方繼續。</p>
+                <p class="study-center-intro">進度存在這台裝置上，下次打開從上次停的地方繼續。</p>
               </div>
-              <div class="save-status" id="save-status" aria-live="polite">存檔在這台裝置</div>
+              <div class="save-status" id="save-status" aria-live="polite"></div>
             </div>
-            <div class="study-grid">
-              <article class="study-card today-card" id="today-plan-card">
-                <div class="study-card-kicker">今日任務</div>
-                <h3 id="today-plan-title">尚未建立計劃</h3>
-                <p id="today-plan-summary">選好天數，就會把還沒做的實驗平均排進每天的任務。</p>
-                <div class="today-progress">
-                  <div class="today-progress-label"><span id="today-progress-text">0 / 0</span><span id="today-progress-percent">0%</span></div>
-                  <div class="today-progress-bar"><div id="today-progress-fill"></div></div>
-                </div>
-                <div class="study-card-actions compact-actions">
-                  <button class="study-btn primary" id="btn-next-unseen" type="button">下一個未完成</button>
-                </div>
-                <div class="today-task-list" id="today-task-list"></div>
-                <div class="review-focus">
-                  <div class="review-focus-title">複習優先</div>
-                  <div class="review-focus-list" id="review-focus-list"></div>
-                </div>
-              </article>
-              <article class="study-card plan-card">
-                <div class="study-card-kicker">學習計劃設計</div>
-                <h3>產生每日實驗任務</h3>
+            <article class="study-card today-card" id="today-plan-card">
+              <h3 id="today-plan-title">下一個實驗</h3>
+              <p id="today-plan-summary">進度會存在這台裝置上。</p>
+              <div class="today-progress" hidden>
+                <div class="today-progress-label"><span id="today-progress-text">0 / 0</span><span id="today-progress-percent">0%</span></div>
+                <div class="today-progress-bar"><div id="today-progress-fill"></div></div>
+              </div>
+              <div class="study-card-actions compact-actions">
+                <button class="study-btn primary" id="btn-next-unseen" type="button">開始做</button>
+              </div>
+              <div class="today-task-list" id="today-task-list"></div>
+              <div class="review-focus" id="review-focus" hidden>
+                <div class="review-focus-title" id="review-focus-title">答錯過的，今天再做一次</div>
+                <div class="review-focus-list" id="review-focus-list"></div>
+              </div>
+            </article>
+            <!-- 偶爾才用到的三件事：收成三列，要用再打開 -->
+            <div class="study-folds">
+              <details class="study-fold">
+                <summary>排每日計劃</summary>
+                <p>選好天數，還沒做的實驗會照課程順序平均排進每一天。</p>
                 <div class="plan-controls">
                   <label>
                     <span>計劃天數</span>
@@ -386,10 +395,9 @@
                   <button class="study-btn primary" id="btn-create-plan" type="button">建立學習計劃</button>
                   <button class="study-btn" id="btn-clear-plan" type="button">清除計劃</button>
                 </div>
-              </article>
-              <article class="study-card save-card">
-                <div class="study-card-kicker">學習存檔</div>
-                <h3>備份、還原進度</h3>
+              </details>
+              <details class="study-fold">
+                <summary>備份、還原進度</summary>
                 <p>包含看過的實驗、練習題、章節檢核、學習反思和計劃設定。</p>
                 <div class="study-card-actions">
                   <button class="study-btn primary" id="home-export-save" type="button">匯出存檔</button>
@@ -397,10 +405,9 @@
                   <button class="study-btn danger" id="btn-reset" type="button">重設進度</button>
                 </div>
                 <input id="import-save-file" type="file" accept="application/json,.json" hidden />
-              </article>
-              <article class="study-card offline-card">
-                <div class="study-card-kicker">離線與安裝</div>
-                <h3 id="offline-title">沒有網路也能用</h3>
+              </details>
+              <details class="study-fold">
+                <summary id="offline-title">沒有網路也能用</summary>
                 <p id="offline-status">正在檢查離線狀態…</p>
                 <div class="study-card-actions">
                   <button class="study-btn primary" id="btn-install" type="button" hidden>安裝到主畫面</button>
@@ -410,19 +417,12 @@
                   <div class="offline-progress-bar"><div id="offline-progress-fill"></div></div>
                   <span id="offline-progress-text">準備中…</span>
                 </div>
-              </article>
+              </details>
             </div>
           </section>
 
-          <section class="learning-ladder" id="learning-ladder" aria-labelledby="learning-ladder-title">
-            <div class="section-label" id="learning-ladder-title" data-sec="03">銜接學習路徑</div>
-            <p class="learning-ladder-intro">選一個主題，從國中看得到的現象開始，接著是高中的模型和量測，最後到大學延伸；每一步都能直接打開對應的實驗。</p>
-            <div class="path-tabs" id="path-tabs" role="tablist" aria-label="選擇銜接主題"></div>
-            <div class="path-timeline" id="path-timeline"></div>
-          </section>
-
           <section class="openness" aria-labelledby="openness-title">
-            <div class="section-label" id="openness-title" data-sec="04">關於這個專案</div>
+            <div class="section-label" id="openness-title" data-sec="03">關於這個專案</div>
             <div class="hero-highlight" role="note" aria-label="設計理念">
               <span class="hero-highlight-k" aria-hidden="true">NOTE</span>
               <!--
@@ -605,15 +605,15 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261223-0122"></script>
-  <script src="js/safe.js?v=20261223-0122"></script>
-  <script src="js/curriculum.js?v=20261223-0122"></script>
-  <script src="js/advanced-curriculum.js?v=20261223-0122"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261223-0122"></script>
-  <script src="js/extension-registry.js?v=20261223-0122"></script>
-  <script src="js/open-curriculum.js?v=20261223-0122"></script>
-  <script src="js/school-curriculum.js?v=20261223-0122"></script>
-  <script src="js/exam-curriculum.js?v=20261223-0122"></script>
+  <script src="js/site-config.js?v=20261226-0016"></script>
+  <script src="js/safe.js?v=20261226-0016"></script>
+  <script src="js/curriculum.js?v=20261226-0016"></script>
+  <script src="js/advanced-curriculum.js?v=20261226-0016"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261226-0016"></script>
+  <script src="js/extension-registry.js?v=20261226-0016"></script>
+  <script src="js/open-curriculum.js?v=20261226-0016"></script>
+  <script src="js/school-curriculum.js?v=20261226-0016"></script>
+  <script src="js/exam-curriculum.js?v=20261226-0016"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -621,9 +621,9 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261223-0122"></script>
+  <script src="js/experiment-manifest.js?v=20261226-0016"></script>
 
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261223-0122"></script>
+  <script src="js/app.js?v=20261226-0016"></script>
 </body>
 </html>

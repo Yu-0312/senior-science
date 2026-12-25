@@ -100,6 +100,7 @@
     const card = (window.PhysicsLabExamCards || {})[context.id], root = context.root;
     if (!card) return Promise.resolve(null);
     const visual = root.querySelector(".sim-visual-panel"), wrap = root.querySelector(".sim-canvas-wrap");
+    const path = root.classList.contains("is-path") && root.querySelector(".path-side");          // 一步一步的版面：題目排進右欄
     const side = document.body.classList.contains("stage-only") && root.querySelector(".stage-side");
     const v3 = context.view3d, stage = () => (v3 && v3.on && v3.stage) || null, flatBefore = v3 && !v3.on && !v3.busy;
     // 題目給的條件先擺好；收起考卷時全部放回原位
@@ -109,7 +110,7 @@
     let raised = false, sheet = null, gone = false, timer = 0;
 
     /* ---------------- 題目與黑板 ---------------- */
-    const box = el("section", "exam"); if (side || !wrap.after) (side || visual).appendChild(box); else wrap.after(box);
+    const box = el("section", "exam"); if (side || path || !wrap.after) (side || path || visual).appendChild(box); else wrap.after(box);
     box.setAttribute("aria-label", "考題講解");
     const q = el("div", "exam-q", box);
     const kind = el("p", "exam-kind", q); kind.textContent = (right.length > 1 ? "多選題" : "單選題") + " · 考點：" + card.point;
@@ -195,6 +196,7 @@
       up.remove(); wrap.removeEventListener("click", tap);
       context.sliders.forEach((s, i) => { if (Math.abs(s.read() - before[i]) > 1e-9) s.write(before[i]); });
       box.remove(); root.classList.remove("is-exam", "is-exam-flat");
+      if (path && !leaving) path.parentNode.parentNode.querySelector(".path-bar").scrollIntoView({ block: "nearest" });      // 四步的標籤回來了，要看得到
       if (flatBefore && v3) v3.set(false);
       try { window.dispatchEvent(new Event("resize")); } catch (e) {}
     }

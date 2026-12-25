@@ -189,17 +189,21 @@ const section = t => console.log("\n=== " + t + " ===");
       const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
       set("pl-progress", ["pendulum"]); set("pl-practice-done", ["pendulum-q0"]); set("pl-practice-answers", { "pendulum-q0": 1 });
       set("pl-checkpoint-shm", { score: 1, total: 3 }); set("pl-reflection-pendulum", "hi"); set("pl-record-pendulum", []);
+      set("pl-path", { pendulum: { s: "why", d: ["guess"] } }); set("pl-guess-pendulum", "up"); set("pl-review", { "pendulum-q0": { d: "2026-01-01", n: 0 } });
       set("pl-theme", "dark"); localStorage.setItem("pl-lab-v1", "{\"v\":1,\"seq\":1,\"items\":[],\"wires\":[]}");
     };
     const p = await open("/index.html", { init: seed });
     let dialogs = 0; p.on("dialog", d => { dialogs += 1; d.dismiss(); });
+    // 計劃、備份、離線收成三列（2026-12），要用再打開
+    ok(await p.evaluate(() => document.querySelectorAll(".study-fold").length === 3 && !document.querySelector("#btn-reset").checkVisibility()), "重設進度平常收著，不和每天要按的按鈕擺在一起");
+    for (const f of await p.$$(".study-fold > summary")) await f.click();
     await p.click("#btn-reset"); await p.waitForTimeout(200);
     ok(dialogs === 0 && await p.evaluate(() => !document.querySelector("#confirm").hidden && document.activeElement.id === "confirm-cancel"), "用頁面內的確認框（不是瀏覽器的 confirm），預設焦點在「取消」");
     await p.keyboard.press("Escape"); await p.waitForTimeout(150);
     ok(await p.evaluate(() => document.querySelector("#confirm").hidden && localStorage.getItem("pl-progress") === "[\"pendulum\"]"), "Esc 取消，進度還在");
     await p.click("#btn-reset"); await p.click("#confirm-ok"); await p.waitForTimeout(200);
     const left = await p.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf("pl-") === 0).sort());
-    const learning = left.filter(k => !/^pl-(theme|lab-v1|sidebar-collapsed|demo-mode|offline-cached)$/.test(k));
+    const learning = left.filter(k => !/^pl-(theme|lab-v1|sidebar|sidebar-collapsed|layout|demo-mode|offline-cached)$/.test(k));
     ok(learning.length === 0, "學習進度全部清掉（練習題、檢核、結論、記錄表都算）", "還留著：" + learning.join(", "));
     ok(left.indexOf("pl-theme") >= 0 && left.indexOf("pl-lab-v1") >= 0, "主題與自訂實驗室的作品不算學習進度，留著");
 
@@ -226,7 +230,7 @@ const section = t => console.log("\n=== " + t + " ===");
     const p = await open("/index.html#pendulum", { wait: 1500 });
     const mode = () => p.evaluate(() => ({
       stage: document.body.classList.contains("stage-only"), demo: document.body.classList.contains("demo-mode"),
-      predict: !!(document.querySelector(".sim-predict") && document.querySelector(".sim-predict").getClientRects().length),
+      predict: !!(document.querySelector(".path-choices") && document.querySelector(".path-choices").getClientRects().length),
       crumb: !!document.querySelector("#exp-crumb").getClientRects().length, hash: location.hash
     }));
     await p.click("#exp-present"); await p.waitForTimeout(1500);
@@ -237,6 +241,86 @@ const section = t => console.log("\n=== " + t + " ===");
     m = await mode();
     ok(!m.stage && !m.demo && m.predict && m.crumb, "離開演示後再開實驗是完整版（以前會一直停在沒有預測與麵包屑的精簡版）", JSON.stringify(m));
     await p.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("自學版：一次只做一步");
+  for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const w = size.width + " 寬", p = await open("/index.html#pendulum", { wait: 1800, viewport: size, init: "if (!sessionStorage.s) { sessionStorage.s = 1; localStorage.setItem('pl-view3d', '2d'); }" });
+    const now = () => p.evaluate(() => {
+      const on = s => { const e = document.querySelector(s); return !!(e && e.checkVisibility()); }, q = s => (document.querySelector(s) || {}).textContent || "";
+      return { step: PhysicsLab.path && PhysicsLab.path.step, title: q(".path-title"), choices: on(".path-choices"), slider: on(".sim-controls .is-key"), rest: document.querySelectorAll(".sim-controls > .is-rest").length,
+        restOn: Array.from(document.querySelectorAll(".sim-controls > .is-rest")).filter(e => e.checkVisibility()).length, verdict: q(".path-verdict"), formula: on(".path-formula"), count: q(".path-count"),
+        solid: Array.from(document.querySelectorAll(".path-side button, .path-side a")).filter(e => e.checkVisibility() && getComputedStyle(e).backgroundColor === getComputedStyle(document.querySelector(".path-step.is-now .path-step-n")).backgroundColor).length,
+        wide: document.documentElement.scrollWidth - innerWidth, more: on(".sim-record") };
+    });
+    let v = await now();
+    ok(v.step === "guess" && v.choices && !v.slider && !v.verdict, w + "：先猜，只有一個問題，滑桿和答案都還沒出現", v.title);
+    await p.click('.path-choice[data-key="up"]'); await p.waitForTimeout(100);
+    ok(!(await now()).verdict, w + "：猜了不會馬上說對錯");
+    ok(await p.evaluate(() => (localStorage.getItem("pl-progress") || "[]") === "[]"), w + "：只猜答案不算做過");
+    await p.click(".path-go"); await p.waitForTimeout(400); v = await now();
+    ok(v.step === "try" && v.slider && v.rest > 0 && v.restOn === 0, w + "：動手，只留要動的那一根，其他收在「其他設定」", v.title);
+    const drag = to => p.evaluate(k => { const i = document.querySelector(".is-key input[type=range]"); i.value = +i.min + (i.max - i.min) * k; i.dispatchEvent(new Event("input", { bubbles: true })); }, to);
+    await drag(.4); await p.waitForTimeout(120); ok(!(await now()).verdict, w + "：只動一點點還不公布");
+    for (let k = 0; k <= 40; k += 1) await drag(k / 40);      // 從頭拉到尾，中間一定會經過挑戰的目標
+    await p.waitForTimeout(150); v = await now();
+    ok(/猜對了/.test(v.verdict) && /→/.test(v.verdict), w + "：拉過一段才公布，而且附上量到的數字", v.verdict);
+    await p.click(".path-go"); await p.waitForTimeout(500); v = await now();
+    ok(v.step === "why" && v.formula, w + "：看懂，規律和公式"); 
+    await p.click(".path-go"); await p.waitForTimeout(500); v = await now();
+    ok(v.step === "use" && /第 1 題，共 \d 題/.test(v.count) && await p.evaluate(() => Array.from(document.querySelectorAll(".path-use > *, .path-use .practice-item")).filter(e => e.matches(".practice-item, .sim-challenge, .sim-puzzle") && e.checkVisibility()).length === 1), w + "：練習，一次一題", v.count);
+    ok(v.wide <= 0, w + "：沒有左右捲動");
+    const task = () => p.evaluate(() => { const c = document.querySelector(".path-use .sim-challenge"); return c ? (c.classList.contains("is-cleared") ? "達成" : "未達成") : ""; });
+    ok(await task() === "未達成", w + "：剛才拉滑桿經過目標不算，挑戰還是沒做過的樣子");
+    for (let k = 0; k <= 80; k += 1) { await drag(k / 80); await p.waitForTimeout(40); if (await p.evaluate(() => document.querySelector(".sim-challenge").classList.contains("is-hit"))) break; }
+    await p.waitForTimeout(700);
+    ok(await task() === "達成" && await p.evaluate(() => document.querySelector(".path-go").textContent === "下一題"), w + "：停在目標上才算達成，出現「下一題」");
+    // 答錯會記下來；四個步驟都跳得過去；做到哪一步記得住
+    await p.evaluate(() => { for (let i = 0; i < 8 && !Array.from(document.querySelectorAll(".path-use .practice-option")).some(b => b.checkVisibility()); i += 1) document.querySelector(".path-acts button").click(); });
+    await p.waitForTimeout(150);
+    await p.evaluate(() => { const o = Array.from(document.querySelectorAll(".path-use .practice-option")).filter(b => b.checkVisibility()); for (const b of o) { b.click(); if (b.classList.contains("is-incorrect")) break; } });
+    await p.waitForTimeout(150);
+    const wrong = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("pl-review") || "{}")).length + "/" + document.querySelectorAll(".practice-option.is-incorrect").length);
+    ok(wrong === "1/1" || wrong === "0/0", w + "：答錯的題目記進複習清單", wrong);
+    await p.reload(); await p.waitForTimeout(1800);
+    ok((await now()).step === "use", w + "：重新整理後停在上次那一步");
+    ok(!p.errors.length, w + "：過程中沒有 JS 錯誤", p.errors.join(" | "));
+    await p.context().close();
+  }
+  {
+    // 226 個實驗都走得完四步，沒有一個排不出來（完整的版面數字在 design-qa.md）
+    const p = await open("/index.html#newton2", { wait: 1500, init: "window.PhysicsLabNoAutoplay = true; localStorage.setItem('pl-view3d', '2d');" });
+    const bad = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), out = [], ids = PhysicsLabCurriculum.modules.flatMap(m => m.experiments.map(e => e.id));
+      for (const id of ids) {
+        location.hash = "#" + id; let R = null;
+        for (let i = 0; i < 120; i += 1) { await wait(25); R = document.querySelector("#sim-root"); if (R && R.dataset.simId === id && R.querySelector(".path-title")) break; }
+        const P = PhysicsLab.path; if (!R || !P || !document.querySelector("#exp-view.is-path")) { out.push(id + "：沒套用"); continue; }
+        for (const s of P.steps) { P.go(s); if (!document.querySelector(".path-card").children.length || document.documentElement.scrollWidth > innerWidth) out.push(id + "：" + s); }
+      }
+      return out;
+    });
+    ok(!bad.length && !p.errors.length, "226 個實驗都走得完每一步", bad.slice(0, 5).concat(p.errors.slice(0, 3)).join("；"));
+    await p.context().close();
+  }
+  {
+    // 導覽排在右欄，猜答案不問第二次；考題換掉右欄，收起來回到原本那一步
+    const p = await open("/index.html#pendulum?step=try", { wait: 1800, init: "localStorage.setItem('pl-view3d', '2d')" });
+    await p.click(".sim-command-tour"); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => !!document.querySelector(".path-side > .sim-tour") && !document.querySelector(".sim-tour-choice") && !document.querySelector(".path-title").checkVisibility()), "「帶我做一遍」排在右欄，不和步驟卡疊在一起");
+    await p.evaluate(() => PhysicsLab.tour.close()); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => document.querySelector(".path-title").checkVisibility() && PhysicsLab.path.step === "try"), "結束導覽回到原本那一步");
+    await p.context().close();
+    // 從首頁中段點進去，要從實驗頁的最上面開始（平滑捲動以前會被打斷，停在半路）
+    const h = await open("/index.html", { init: `localStorage.setItem("pl-review", JSON.stringify({ "pendulum-q0": { d: "2026-01-01", n: 0 } }))` });
+    ok(await h.evaluate(() => /今天有 1 題該複習/.test(document.querySelector("#hero-review").textContent) && document.querySelectorAll("#review-focus-list a").length === 1), "首頁列出今天該複習的題目");
+    await h.click("#review-focus-list a");
+    await h.waitForFunction(() => document.querySelector(".path-use .practice-item"), null, { timeout: 20000 }).catch(() => {}); await h.waitForTimeout(300);      // 題目比實驗台晚到
+    const at = await h.evaluate(() => ({ y: Math.round(scrollY), step: PhysicsLab.path.step, due: !!Array.from(document.querySelectorAll(".practice-item.is-due")).find(e => e.checkVisibility()) }));
+    ok(at.y === 0 && at.step === "use" && at.due, "點了直接到那一題，而且從頁首開始", JSON.stringify(at));
+    ok(!h.errors.length, "沒有 JS 錯誤", h.errors.join(" | "));
+    await h.context().close();
   }
 
   /* ------------------------------------------------------------------ */
@@ -254,12 +338,15 @@ const section = t => console.log("\n=== " + t + " ===");
     });
     ok(info.head === "BUTTON/false" && /^A\/#/.test(info.item) && info.brand === "A/#home", "目錄的模組是按鈕、實驗與品牌是連結", JSON.stringify(info));
     ok(info.current === "page" && info.openHead === "true", "目前的實驗標成 aria-current，所在模組標成展開");
+    ok(await p.evaluate(() => !document.querySelector("#sidebar").checkVisibility()), "自學版的側欄預設收著，實驗台多出一截寬度");
+    await p.click("#sidebar-toggle"); await p.waitForTimeout(350);
     await p.focus("#module-list .module-head"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
     ok(await p.evaluate(() => document.querySelector("#module-list .module").classList.contains("open")), "鍵盤可以展開模組");
     const before = await p.evaluate(() => location.hash);
     await p.evaluate(() => document.body.focus());
     await p.keyboard.press("Alt+ArrowRight"); await p.waitForTimeout(200);
     ok(await p.evaluate(() => location.hash) === before, "Alt＋方向鍵留給瀏覽器，不會換實驗");
+    await p.click(".path-tools > summary"); await p.click(".path-all"); await p.waitForTimeout(1500);      // 「一次看全部」的版面才有本頁導覽
     const toc = await p.evaluate(() => Array.from(document.querySelectorAll("#exp-toc .exp-toc-link")).map(b => b.textContent));
     ok(toc.length >= 4 && toc[0] === "實驗台", "本頁導覽依畫面順序列出區塊", toc.join(" → "));
     await p.context().close();
@@ -416,7 +503,8 @@ const section = t => console.log("\n=== " + t + " ===");
 
     // 立體標籤：目錄、搜尋都列得出來
     const h = await open("/index.html", { wait: 900 });
-    const n = await h.evaluate(() => ({ chips: document.querySelectorAll("#catalog-3d-list a").length, all: Object.keys(window.PhysicsLabScenes || {}).length }));
+    await h.click('#catalog-views [data-view="3d"]'); await h.click('#catalog-views [data-view="exam"]');
+    const n = await h.evaluate(() => ({ chips: document.querySelectorAll("#catalog-3d a").length, all: Object.keys(window.PhysicsLabScenes || {}).length }));
     ok(n.chips === n.all && n.all >= 16, "首頁列出每一個有立體器材的實驗", n.chips + " / " + n.all);
     const e8 = await h.evaluate(() => [document.querySelectorAll("#catalog-exam a").length, Object.keys(window.PhysicsLabExams || {}).length]);
     ok(e8[0] === e8[1] && e8[1] >= 8, "首頁列出每一題考題講解", e8.join(" / "));

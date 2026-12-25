@@ -119,70 +119,6 @@
     magnetism: { junior: "國中自然：磁鐵、磁場與電流磁效應", senior: "高中物理：安培力、電磁感應、馬達與發電機", next: "大學電磁學：場的疊加、畢奧－沙伐定律與感應方程", observe: "切換電流、磁場或運動方向，先預測再核對向量、指針與感應電壓的方向。", exam: "方向題先用右手定則或楞次定律，大小題再代入向量夾角與有效長度。" },
     modern: { junior: "國中自然：原子、輻射、光譜與宇宙觀察", senior: "高中物理：光電效應、原子模型、核物理與相對論", next: "大學現代物理：量子態、能階與統計詮釋", observe: "改變能量尺度、波長或量子數，觀察量測值是否呈現門檻、離散或統計分布。", exam: "先辨認題目是守恆、量子化、相對論或統計問題；不要把微觀事件的隨機性當成公式失效。" }
   };
-  // 離開模組時用三題收束概念；題目刻意著重判斷與模型，不要求背誦公式。
-  const MODULE_CHECKPOINTS = {
-    kinematics: [
-      { prompt: "在速度－時間圖中，圖線的斜率代表哪一個物理量？", choices: ["位移", "加速度", "平均速率", "質量"], correct: 1, explanation: "速度改變得多快就是加速度，因此 v-t 圖的斜率是加速度；圖下方面積才對應位移。" },
-      { prompt: "忽略空氣阻力時，不同質量的物體從同一高度同時自由落下，結果是？", choices: ["較重者先落地", "較輕者先落地", "同時落地", "要看物體體積"], correct: 2, explanation: "自由落體的加速度都是 g，質量會同時影響重力與慣性，所以不影響落下時間。" },
-      { prompt: "平地拋體最適合拆成哪兩個彼此獨立的運動？", choices: ["水平方向等速、鉛直方向等加速度", "水平方向等加速、鉛直方向等速", "兩方向都等速", "兩方向都做圓周運動"], correct: 0, explanation: "忽略空氣阻力後，水平方向沒有合力，鉛直方向只受重力，兩方向可分開分析。" }
-    ],
-    newton: [
-      { prompt: "物體靜止貼在粗糙牆面上時，牆面提供的靜摩擦力通常為何？", choices: ["永遠等於 μsN", "恰好平衡物體的重力，未必達最大值", "一定為零", "方向一定向下"], correct: 1, explanation: "靜摩擦力會在最大靜摩擦力範圍內自行調整；靜止時它常向上平衡重力。" },
-      { prompt: "牛頓第二定律中的 F 指的是？", choices: ["單一最大的力", "物體受的合力", "重力", "摩擦力"], correct: 1, explanation: "F = ma 中的 F 是所有外力的向量和。畫受力圖後，才能正確列出各方向的合力。" },
-      { prompt: "一對作用力與反作用力的正確敘述是？", choices: ["都作用在同一物體上", "大小相等、方向相反，作用在不同物體上", "會互相抵消所以不能讓物體運動", "只有靜止物體才有"], correct: 1, explanation: "作用力與反作用力分別作用在兩個物體上，因此不會在同一個受力圖中互相抵消。" }
-    ],
-    momentum: [
-      { prompt: "碰撞過程若系統受到的外力衝量可忽略，哪一個量守恆？", choices: ["每個物體的動量", "系統總動量", "系統動能", "每個物體的速度"], correct: 1, explanation: "外力衝量可忽略時，系統總動量守恆；個別物體的動量與速度仍可能改變。" },
-      { prompt: "力－時間圖下方的面積代表？", choices: ["功", "動量", "衝量", "功率"], correct: 2, explanation: "衝量 J = FΔt，也等於動量的改變量 Δp；在 F-t 圖上就是曲線下的面積。" },
-      { prompt: "完全非彈性碰撞後，兩物體黏在一起。通常何者正確？", choices: ["總動量與總動能都守恆", "只有總動量守恆", "只有總動能守恆", "兩者都不守恆"], correct: 1, explanation: "黏在一起代表部分動能轉成內能、聲音或形變能，但若外力可忽略，總動量仍守恆。" }
-    ],
-    energy: [
-      { prompt: "對一個物體所做的合功，等於哪一個量的改變？", choices: ["位能", "動能", "質量", "動量"], correct: 1, explanation: "功能定理指出 Wnet = ΔK；合力做的總功直接決定動能改變。" },
-      { prompt: "有摩擦力時，機械能減少最常表示能量轉成？", choices: ["熱與內能", "質量", "電荷", "完全消失"], correct: 0, explanation: "能量不會消失，摩擦會把可見的機械能轉成內能、聲音等較難回收的形式。" },
-      { prompt: "若只受保守力作用，物體從高處滑下時通常是？", choices: ["位能增加、動能減少", "位能減少、動能增加，總機械能不變", "總機械能一定增加", "速度保持不變"], correct: 1, explanation: "重力位能會轉成動能；只要沒有非保守力做功，兩者的總和維持不變。" }
-    ],
-    gravity: [
-      { prompt: "「向心力」在圓周運動中最正確的意思是？", choices: ["一種額外的新力", "所有指向圓心的真實力合力", "永遠等於重力", "永遠與速度同方向"], correct: 1, explanation: "向心力不是另外一種力，是「提供向心加速度的那個合力」的稱呼，可能是張力、摩擦力或重力。" },
-      { prompt: "衛星繞行地球時，主要提供向心力的是？", choices: ["引擎推力", "地球萬有引力", "離心力", "空氣阻力"], correct: 1, explanation: "衛星持續自由落向地球，萬有引力改變其速度方向，形成軌道。" },
-      { prompt: "兩物體距離加倍時，萬有引力大小變成原本的？", choices: ["2 倍", "1/2", "1/4", "4 倍"], correct: 2, explanation: "萬有引力與距離平方成反比：F ∝ 1/r²，距離加倍會讓力降為四分之一。" }
-    ],
-    shm: [
-      { prompt: "簡諧運動的平衡位置有什麼特徵？", choices: ["速度一定為零", "恢復力為零", "位能一定最大", "加速度一定最大"], correct: 1, explanation: "平衡位置是恢復力為零的位置；通過此處時速度通常最大。" },
-      { prompt: "理想彈簧振子的週期 T = 2π√(m/k)，因此小振幅下週期不取決於？", choices: ["質量", "彈簧勁度", "振幅", "m 與 k 的比值"], correct: 2, explanation: "理想簡諧運動中，週期由質量與彈簧勁度決定，改變小振幅不改變週期。" },
-      { prompt: "受迫振動最容易發生共振的條件是？", choices: ["驅動頻率接近系統固有頻率", "振幅為零", "完全沒有外力", "質量無限大"], correct: 0, explanation: "外力供能的節奏與系統固有頻率相近時，能量累積最有效，振幅會明顯放大。" }
-    ],
-    thermal: [
-      { prompt: "兩個不同溫度的物體接觸後，熱量自發傳遞方向通常是？", choices: ["低溫到高溫", "高溫到低溫", "一定雙向相等", "與溫度無關"], correct: 1, explanation: "在沒有外加做功時，能量以熱的形式由高溫物體流向低溫物體，直到熱平衡。" },
-      { prompt: "下列哪一項最能區分溫度與熱量？", choices: ["兩者都是能量單位", "溫度描述狀態，熱量是因溫差傳遞的能量", "熱量只存在於固體", "溫度越高質量一定越大"], correct: 1, explanation: "溫度是系統狀態的量；熱量是能量跨越系統邊界的傳遞方式。" },
-      { prompt: "純物質在熔化或沸騰的過程中持續吸熱，溫度通常？", choices: ["持續上升", "持續下降", "大致維持不變", "一定變成零"], correct: 2, explanation: "相變期間吸收的能量主要用來改變分子間排列與位能，稱為潛熱。" }
-    ],
-    waves: [
-      { prompt: "波速、頻率與波長的關係式是？", choices: ["v = fλ", "v = f/λ", "v = λ/f", "f = vλ"], correct: 0, explanation: "每秒通過 f 個波長，每個波長長度為 λ，因此波速 v = fλ。" },
-      { prompt: "固定同一條繩子的張力與線密度，改變波源頻率時，最先固定不變的是？", choices: ["波速", "波長", "週期", "節點數"], correct: 0, explanation: "波速由介質性質決定；頻率變高時，波長會相應縮短以維持 v = fλ。" },
-      { prompt: "兩個同相且振幅相近的波在同一位置相遇，最容易出現？", choices: ["建設性干涉，振幅增大", "完全消失", "波速停止", "頻率變成零"], correct: 0, explanation: "同相波峰遇波峰、波谷遇波谷，位移相加，形成建設性干涉。" }
-    ],
-    optics: [
-      { prompt: "光從空氣斜射入玻璃時，折射光通常會？", choices: ["偏離法線", "靠近法線", "沿界面傳播", "停止傳播"], correct: 1, explanation: "進入折射率較大的介質時光速變小，依司乃耳定律折射角變小，因此靠近法線。" },
-      { prompt: "雙狹縫干涉條紋間距 Δx 與下列何者成正比？", choices: ["狹縫間距 d", "螢幕距離 L", "狹縫數量", "光強度"], correct: 1, explanation: "Δx = λL/d；螢幕距離愈遠或波長愈長，條紋愈疏。" },
-      { prompt: "凸透鏡把遠方物體成像在紙屏上時，所成的像通常是？", choices: ["正立虛像", "倒立實像", "沒有像", "只有彩色影子"], correct: 1, explanation: "能投影到紙屏上的必為實像；凸透鏡對焦遠物時形成倒立實像。" }
-    ],
-    electric: [
-      { prompt: "在串聯電路中，各元件通過的電流大小通常？", choices: ["相同", "與電阻成正比", "都為零", "每個節點後必增加"], correct: 0, explanation: "串聯只有一條路徑，穩態下每秒通過各截面的電荷量相同，因此電流相同。" },
-      { prompt: "歐姆定律適用的電阻元件，電壓與電流關係為？", choices: ["U = IR", "U = I/R", "U = R/I", "U 與 I 無關"], correct: 0, explanation: "在溫度等條件近似固定時，電壓 U 與電流 I 成正比，比例常數是電阻 R。" },
-      { prompt: "將電壓表正確接入電路時，通常應該？", choices: ["與待測元件串聯", "與待測元件並聯", "直接短接電源兩端", "放在任意位置都相同"], correct: 1, explanation: "電壓表量兩端的電位差，內電阻很大，因此應並聯在待測元件兩端。" }
-    ],
-    magnetism: [
-      { prompt: "導體中產生感應電動勢的必要條件是？", choices: ["磁通量改變", "磁場完全靜止且沒有相對運動", "電阻為零", "導體沒有閉合迴路"], correct: 0, explanation: "法拉第定律指出感應電動勢來自磁通量的改變；閉合迴路才會形成可量到的感應電流。" },
-      { prompt: "楞次定律所描述的感應電流方向是？", choices: ["永遠增強原磁通量變化", "阻礙磁通量的改變", "與磁場方向無關", "永遠順時針"], correct: 1, explanation: "感應效應會反抗造成它的磁通量變化，這反映能量守恆。" },
-      { prompt: "載流直導線在均勻磁場中受力大小 F = BIL sinθ，何時最大？", choices: ["導線與磁場平行", "導線與磁場垂直", "電流為零", "磁場為零"], correct: 1, explanation: "sin 90° = 1，所以電流方向與磁場垂直時，安培力最大。" }
-    ],
-    modern: [
-      { prompt: "光電效應中，即使增強光強度，仍無法打出電子的情況是？", choices: ["頻率低於臨界頻率", "頻率高於臨界頻率", "金屬表面平滑", "電子數量太多"], correct: 0, explanation: "單一光子的能量 E = hf；頻率低於臨界值時，每個光子能量都不足以克服逸出功。" },
-      { prompt: "原子光譜呈現離散譜線，最直接反映什麼概念？", choices: ["能階量子化", "所有能量連續", "光速會隨顏色大幅不同", "電子完全靜止"], correct: 0, explanation: "電子只能在特定能階間躍遷，吸收或放出的光子能量因此呈現離散值。" },
-      { prompt: "放射性衰變的正確敘述是？", choices: ["每一顆原子在固定時刻衰變", "單次衰變可精準預測", "大量原子遵循可預測的半衰期統計規律", "半衰期會因樣品量加倍而加倍"], correct: 2, explanation: "個別原子何時衰變具有隨機性，但大量原子整體會呈現穩定的指數衰減與半衰期。" }
-    ]
-  };
-
   function auditCurriculum() {
     const ids = FLAT.map(f => f.exp.id);
     const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
@@ -213,23 +149,6 @@
     return audit;
   }
 
-  function auditCheckpointBank() {
-    const moduleIds = C.modules.map(module => module.id);
-    const missingModules = moduleIds.filter(id => !Array.isArray(MODULE_CHECKPOINTS[id]) || MODULE_CHECKPOINTS[id].length !== 3);
-    const invalidQuestions = moduleIds.flatMap(id => (MODULE_CHECKPOINTS[id] || []).filter(question =>
-      !question.prompt || !Array.isArray(question.choices) || question.choices.length !== 4 || question.correct < 0 || question.correct >= question.choices.length || !question.explanation
-    ).map(question => ({ moduleId: id, prompt: question.prompt || "" })));
-    const audit = {
-      modules: moduleIds.length,
-      questions: moduleIds.reduce((total, id) => total + (MODULE_CHECKPOINTS[id] || []).length, 0),
-      missingModules,
-      invalidQuestions
-    };
-    window.PhysicsLabCheckpointAudit = audit;
-    if (missingModules.length || invalidQuestions.length) console.error("章節檢核題庫稽核失敗", audit);
-    return audit;
-  }
-
   /*
    * localStorage 一律經過 safe.js：讀出來的形狀不對就退回預設值。
    * 以前這裡直接 new Set(JSON.parse(…))，存檔只要被寫成一個數字，網站每次開都停在空白頁。
@@ -241,9 +160,7 @@
   let viewed = new Set(store.strings("pl-progress"));
   let currentSim = null;
   let currentId = null;
-  let checkpointState = null;
   let openToken = 0;      // 延遲載入時用來辨識「這次開啟是否仍然有效」
-  let pendingChapterTarget = null;
   let initialized = false;
 
   function todayKey(date) {
@@ -335,7 +252,7 @@
    * 引擎和器材層是必要的，載不到就回報失敗；其餘外掛少一支只是少一個輔助功能，不擋實驗。
    * 失敗後下一次開實驗會整組重試（loadScript 不快取失敗）。
    */
-  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/sim-share.js"];
+  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/sim-share.js"];
   /* 立體器材、導覽、分享的樣式跟著引擎載入（css/bench.css），首頁不必先下載。載不到也不擋實驗 */
   let benchCss = null;
   function ensureBenchCss() {
@@ -357,7 +274,7 @@
       const core = loadScript(versioned("js/sim-core.js"));
       const addons = ENGINE_ADDONS.map(optional);
       const apparatus = loadScript(versioned("js/sim-apparatus.js"));
-      addons.push(optional("js/sim-observe.js"));
+      addons.push(optional("js/sim-observe.js"), optional("js/sim-path.js"));      // 自學版的步驟排在最後：前面的區塊都插好了才收得起來
       enginePromise = Promise.all([core, apparatus, ensureBenchCss()].concat(addons))
         .then(() => !!(engine() && engine().apparatus))
         .catch(err => { console.error(err); return false; })
@@ -377,11 +294,17 @@
   function ensureQuestionBank() {
     if (window.PhysicsLabQuestionBank) return Promise.resolve(true);
     if (!questionBankPromise) {
-      questionBankPromise = loadScript(versioned("js/question-bank.js"))
+      questionBankPromise = Promise.all(["js/question-bank.js", "js/practice.js"].map(src => loadScript(versioned(src))))
         .then(() => true)
         .catch(err => { console.error(err); questionBankPromise = null; return false; });
     }
     return questionBankPromise;
+  }
+  /* 題目練習與章節檢核（js/practice.js）：和題庫一起下載，第一次用到才建起來。還沒下載就回傳 null */
+  let practice = null;
+  function quiz() {
+    if (!practice && window.PhysicsLabPractice) practice = window.PhysicsLabPractice({ $, el, C, byId, store, engine, fmtNumber, todayKey, typeset, updateFinish, openExp, bridges: TEXTBOOK_BRIDGES });
+    return practice;
   }
 
   /*
@@ -451,12 +374,12 @@
    * 用 requestAnimationFrame 等一格，是要先讓瀏覽器完成重新排版，
    * 這時量到的容器寬度才是收合後的值。
    */
-  function applySidebarCollapsed(collapsed) {
+  function applySidebarCollapsed(collapsed, byUser) {
     const app = document.querySelector(".app");
     if (!app) return;
     if (collapsed) app.setAttribute("data-sidebar", "collapsed");
     else app.removeAttribute("data-sidebar");
-    store.set("pl-sidebar-collapsed", !!collapsed);
+    if (byUser) store.set("pl-sidebar", !!collapsed);            // 只記自己按的：以前每次開頁都寫，改預設值也不會生效
 
     const btn = $("#sidebar-toggle");
     if (btn) {
@@ -742,26 +665,33 @@
       list[to].focus();
     });
     selectCatalogModule(catalogModule);
-    renderCatalog3d();
+    document.querySelectorAll("#catalog-views button").forEach(b => {
+      b.hidden = b.dataset.view === "exam" && !Object.keys(window.PhysicsLabExams || {}).length;      // 日文版沒有考題
+      b.addEventListener("click", () => setCatalogView(b.dataset.view));
+    });
   }
-  /* 可以轉著看的實驗、有考題講解的實驗：目錄上方各一排連結，點了直接打開 */
-  function renderCatalog3d() {
-    const exams = window.PhysicsLabExams || {};
-    [["#catalog-3d", has3d, ""], ["#catalog-exam", id => exams[id], "?x=1", id => exams[id]]].forEach(row => renderCatalogRow(...row));
+  /* 目錄的排法：照模組、國中到大學、立體器材、考題。一次只攤開一種，切過去才產生內容 */
+  function setCatalogView(view) {
+    const sec = $("#catalog"), exams = window.PhysicsLabExams || {};
+    if (!sec) return;
+    sec.dataset.view = view;
+    document.querySelectorAll("#catalog-views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    if (view === "path") renderLearningLadder();
+    if (view === "3d") renderCatalogRow("#catalog-3d", has3d, "");
+    if (view === "exam") renderCatalogRow("#catalog-exam", id => exams[id], "?x=1", id => exams[id]);
   }
-  /* label：考題那一排寫考點（同一批實驗，寫實驗名稱的話兩排會一模一樣） */
+  /* 一份挑好的清單，樣子和模組裡的清單一樣。label：考題那一份寫考點，不然兩份會一模一樣 */
   function renderCatalogRow(name, pick, query, label) {
-    const box = $(name), list = box && box.querySelector("ul");
+    const list = $(name + " .catalog-list");
     if (!list) return;
-    const items = FLAT.filter(f => pick(f.exp.id));
-    box.hidden = !items.length;
     list.innerHTML = "";
-    items.forEach(f => {
-      const a = el("a", "catalog-3d-item", el("li", null, list));
-      a.href = "#" + f.exp.id + query;
-      a.style.setProperty("--m-color", f.mod.color);
-      a.textContent = label ? label(f.exp.id) : f.exp.title.replace(/[：（(].*$/, "");
-      a.title = f.exp.title;
+    FLAT.filter(f => pick(f.exp.id)).forEach((f, i) => {
+      const id = f.exp.id, done = viewed.has(id), a = el("a", "catalog-exp" + (done ? " is-done" : ""), el("li", null, list));
+      a.href = "#" + id + query;
+      const idx = el("span", "catalog-exp-idx", a); idx.textContent = done ? "✓" : String(i + 1); idx.setAttribute("aria-hidden", "true");
+      const text = el("span", "catalog-exp-text", a);
+      el("span", "catalog-exp-name", text).textContent = label ? label(id) : f.exp.title;
+      el("span", "catalog-exp-tag", text).textContent = label ? f.exp.title : f.mod.title;
     });
   }
   function selectCatalogModule(id, reveal) {
@@ -836,7 +766,7 @@
   function showCatalogModule(id) {
     catalogModule = id;
     const jump = () => {
-      selectCatalogModule(id, true);
+      setCatalogView("module"); selectCatalogModule(id, true);
       const sec = $("#catalog");
       if (sec) sec.scrollIntoView({ block: "start" });
       const tab = document.getElementById("catalog-tab-" + id);
@@ -853,7 +783,6 @@
     if (heroExperimentCount) heroExperimentCount.textContent = C.totalExperiments;
     buildCatalog();
     refreshHomeProgress();
-    renderLearningLadder();
     // 統計數字
     $("#stat-mod").textContent = C.totalModules;
     $("#stat-exp").textContent = C.totalExperiments;
@@ -1067,366 +996,6 @@
     if (nodes.length) MathJax.typesetPromise(nodes).catch(() => {});
   });
 
-  function compactText(text, fallback, limit) {
-    const raw = String(text || fallback || "").replace(/<[^>]*>/g, "").replace(/\\[()[\]]/g, "").replace(/\s+/g, " ").trim();
-    return raw.length > limit ? raw.slice(0, limit - 1) + "…" : raw;
-  }
-
-  function getPracticeDone() {
-    return new Set(store.strings("pl-practice-done"));
-  }
-
-  function setPracticeDone(id, done) {
-    const state = getPracticeDone();
-    if (done) state.add(id); else state.delete(id);
-    store.set("pl-practice-done", [...state]);
-  }
-
-  function getPracticeAnswers() {
-    return store.object("pl-practice-answers");
-  }
-
-  function setPracticeAnswer(id, answer) {
-    const state = getPracticeAnswers();
-    state[id] = answer;
-    store.set("pl-practice-answers", state);
-  }
-
-  function makeChoices(correctOption, distractors, seed) {
-    const options = distractors.slice(0, 3);
-    const correct = Math.abs(seed || 0) % (options.length + 1);
-    options.splice(correct, 0, correctOption);
-    return { options, correct };
-  }
-
-  /*
-   * 誘答選項的來源
-   * 樣板題原本的誘答是「只需背下名詞」這類明顯錯誤的敘述，用刪去法就能全對。
-   * 改成從「同模組其他實驗的學習重點」取材：每個選項都是真的物理敘述，
-   * 只是描述的不是這一個實驗，學生必須真的分辨概念才選得出來。
-   */
-  function neighbourDistractors(f, count, offset) {
-    const siblings = f.mod.experiments.filter(e => e.id !== f.exp.id && Array.isArray(e.points) && e.points.length);
-    /*
-     * 自己實驗的學習重點一個都不能當誘答：有些主題（如光譜與能階躍遷）
-     * 的兄弟實驗會出現相同敘述，若正解與某選項一模一樣，題目就有兩個
-     * 正確答案。先把本實驗全部重點集合成 Set，取樣時跳過。
-     */
-    const own = new Set((f.exp.points || []).map(p => compactText(p, f.exp.title, 72)));
-    const picked = [];
-    const shift = offset || 0;
-    // 以 order 當起點等距取樣，讓同一個實驗每次進來的誘答固定，方便師生討論。
-    for (let i = 0; i < siblings.length && picked.length < count; i += 1) {
-      const item = siblings[(f.order * 3 + shift + i * 5) % siblings.length];
-      const text = compactText(item.points[(f.order + shift + i) % item.points.length], item.title, 72);
-      if (text && !picked.includes(text) && !own.has(text)) picked.push(text);
-    }
-    while (picked.length < count) picked.push("這個現象與實驗中量測的物理量沒有直接關係。");
-    return picked;
-  }
-
-  /*
-   * 手寫題的選項洗牌。題庫裡正解固定寫在第 0 位（撰寫方便），渲染前若不洗牌，
-   * 「答案永遠是 A」等於把評量結果送給會看位置的學生。用與計算題同一套
-   * 「實驗 + 日期」種子決定順序：同一個學生同一天看到的排列固定，方便檢討。
-   */
-  function shuffleAuthoredQuestion(q, salt) {
-    const hash = questionSeed(String(salt || ""));
-    let state = (hash >>> 0) || 1;
-    const rand = () => {
-      state = (state + 0x9e3779b9) >>> 0;
-      let z = state;
-      z = Math.imul(z ^ (z >>> 16), 0x21f0aaad) >>> 0;
-      z = Math.imul(z ^ (z >>> 15), 0x735a2d97) >>> 0;
-      return ((z ^ (z >>> 15)) >>> 0) / 4294967296;
-    };
-    const options = q.options.slice();
-    let correct = q.correct;
-    // Fisher–Yates：洗選項的同時跟著搬正解索引
-    for (let i = options.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(rand() * (i + 1));
-      [options[i], options[j]] = [options[j], options[i]];
-      if (correct === i) correct = j; else if (correct === j) correct = i;
-    }
-    return Object.assign({}, q, { options, correct });
-  }
-
-  function buildPracticeQuestions(f) {
-    const { exp, mod } = f;
-    // 有逐題撰寫的題目就優先使用（渲染前洗牌）；其餘實驗由樣板生成。
-    const authored = window.PhysicsLabQuestionBank && window.PhysicsLabQuestionBank[exp.id];
-    if (Array.isArray(authored) && authored.length) {
-      return authored.map((q, i) => shuffleAuthoredQuestion(q, exp.id + "#" + i));
-    }
-
-    const points = Array.isArray(exp.points) && exp.points.length ? exp.points : [exp.concept || exp.title];
-    const core = compactText(points[0], exp.title, 72);
-    const support = compactText(points[1] || exp.concept, exp.title, 72);
-    const bridge = TEXTBOOK_BRIDGES[mod.id] || {};
-    const conceptChoices = makeChoices(core, neighbourDistractors(f, 3, 0), f.order);
-    /*
-     * 第二題改問「結論歸屬」：四句都是真的物理敘述，只有一句是這個實驗支持的。
-     * 正解取本實驗的第二個學習重點，誘答取別的實驗的重點（取樣偏移與第一題錯開，
-     * 不會出現同一句話在兩題裡重複登場）。
-     */
-    const claimChoices = makeChoices(
-      support,
-      neighbourDistractors(f, 3, 2),
-      f.order + 1
-    );
-    /*
-     * 第三題改問「觀察方法」：正解是本模組的觀察建議，誘答是其他模組的——
-     * 它們也都是正確的方法，只是用在這裡會文不對題。
-     */
-    const otherBridges = Object.keys(TEXTBOOK_BRIDGES).filter(id => id !== mod.id);
-    const methodDistractors = [];
-    for (let i = 0; i < otherBridges.length && methodDistractors.length < 3; i += 1) {
-      const text = TEXTBOOK_BRIDGES[otherBridges[(f.order + i) % otherBridges.length]].observe;
-      if (!methodDistractors.includes(text)) methodDistractors.push(text);
-    }
-    const methodChoices = makeChoices(
-      bridge.observe || "固定其他條件，只改變一個量，對照讀數與圖形的變化。",
-      methodDistractors,
-      f.order + 2
-    );
-    return [
-      {
-        type: "單選題 · 觀念",
-        prompt: "下列何者最能說明「" + exp.title + "」的主要觀念？",
-        options: conceptChoices.options,
-        correct: conceptChoices.correct,
-        hint: "操作模擬時一次只動一個滑桿，先看讀數，再看圖形的斜率、面積或峰值是否同步改變。",
-        answer: "把參數的變化連回這個概念：" + core + "。若觀察結果不同，通常代表還有另一個條件沒有固定。"
-      },
-      {
-        type: "單選題 · 結論歸屬",
-        prompt: "四位同學各自寫下一句「看完模擬後的結論」，其中只有一句是「" + exp.title + "」的結果撐得住的。是哪一句？",
-        options: claimChoices.options,
-        correct: claimChoices.correct,
-        hint: "先把每句話裡的「因為什麼、所以什麼」圈出來，再回頭對照模擬裡實際量到的關係。",
-        answer: "本實驗支持的敘述是：「" + support + "」。其餘選句都是課程裡真實的物理，但屬於其他實驗的結論，放在這裡就是文不對題。"
-      },
-      {
-        type: "單選題 · 觀察方法",
-        prompt: "想用「" + exp.title + "」的模擬把關係看清楚，下列哪一組操作建議最合適？",
-        options: methodChoices.options,
-        correct: methodChoices.correct,
-        hint: "好的觀察流程會先固定條件、一次改一個量，並把讀數或圖形的變化記下來比對。",
-        answer: "本模組的建議流程：" + (bridge.observe || "固定其他條件，只改變一個量，對照讀數與圖形的變化。") + " 其餘選項是其他主題（如光學、電路）的正確方法，用在這個實驗會量錯東西。"
-      }
-    ];
-  }
-
-  /*
-   * 隨機化計算題
-   * 每個學生、每一天拿到的數值都不同，必須真的算出一個數字並輸入。
-   * 種子由「實驗 id + 使用者裝置代號 + 日期」決定：同一天重新整理是同一題
-   * （不會因為想換簡單的題目就一直重整），隔天或換人才會換題。
-   */
-  function deviceSeed() {
-    let seed = store.get("pl-seed", null);
-    if (typeof seed !== "number") {
-      seed = Math.floor(Math.random() * 2147483647);
-      store.set("pl-seed", seed);
-    }
-    return seed;
-  }
-
-  function questionSeed(expId) {
-    const base = deviceSeed() + todayKey().replace(/-/g, "");
-    let hash = 2166136261;
-    const text = expId + "|" + base;
-    for (let i = 0; i < text.length; i += 1) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return hash >>> 0;
-  }
-
-  function renderNumericQuestion(root, f, index) {
-    if (typeof window.PhysicsLabBuildNumericQuestion !== "function") return false;
-    const q = window.PhysicsLabBuildNumericQuestion(f.exp.id, questionSeed(f.exp.id));
-    if (!q) return false;
-
-    const id = f.exp.id + "-num";
-    const done = getPracticeDone();
-    const solved = done.has(id);
-
-    const item = el("article", "practice-item practice-numeric", root);
-    const head = el("div", "practice-head", item);
-    const type = el("span", "practice-type", head);
-    type.textContent = "Q" + (index + 1) + " · " + q.type;
-    const status = el("span", "practice-status", head);
-    status.textContent = solved ? "答對" : "待作答";
-
-    const prompt = el("p", "practice-question", item);
-    prompt.textContent = q.prompt;
-
-    const row = el("div", "numeric-row", item);
-    const input = el("input", "numeric-input", row);
-    input.type = "text";
-    input.inputMode = "decimal";
-    input.autocomplete = "off";
-    input.placeholder = "輸入你算出的數值";
-    input.setAttribute("aria-label", "作答欄位");
-    if (q.unit) { const unit = el("span", "numeric-unit", row); unit.textContent = q.unit; }
-    const submit = el("button", "numeric-submit", row);
-    submit.type = "button"; submit.textContent = "檢查答案";
-
-    const feedback = el("p", "practice-feedback" + (solved ? " is-correct" : ""), item);
-    feedback.hidden = !solved;
-    if (solved) feedback.textContent = "答對了。正確答案 " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "");
-
-    const actions = el("div", "practice-actions", item);
-    const hintBtn = el("button", "practice-btn", actions);
-    hintBtn.type = "button"; hintBtn.textContent = "看提示"; hintBtn.setAttribute("aria-expanded", "false");
-    const stepBtn = el("button", "practice-btn", actions);
-    stepBtn.type = "button"; stepBtn.textContent = "看逐步解法"; stepBtn.setAttribute("aria-expanded", "false");
-    const newBtn = el("button", "practice-btn", actions);
-    newBtn.type = "button"; newBtn.textContent = "換一題";
-
-    const hint = el("div", "practice-detail", item); hint.hidden = true; hint.textContent = q.hint || "";
-    const steps = el("ol", "practice-detail numeric-steps", item); steps.hidden = true;
-    (q.steps || []).forEach(line => { const li = el("li", null, steps); li.textContent = line; });
-
-    const toggle = (btn, panel) => btn.addEventListener("click", () => {
-      panel.hidden = !panel.hidden;
-      btn.setAttribute("aria-expanded", String(!panel.hidden));
-    });
-    toggle(hintBtn, hint);
-    toggle(stepBtn, steps);
-
-    newBtn.addEventListener("click", () => {
-      // 換一題＝換種子；已作答狀態一併清掉
-      store.set("pl-seed", Math.floor(Math.random() * 2147483647));
-      setPracticeDone(id, false);
-      renderPractice(f);
-    });
-
-    function grade() {
-      const raw = input.value.trim().replace(/[，,\s]/g, "");
-      const value = Number(raw);
-      feedback.hidden = false;
-      if (!raw || !isFinite(value)) {
-        feedback.classList.remove("is-correct");
-        feedback.textContent = "請先輸入一個數值。";
-        return;
-      }
-      // 用相對容差，避免學生因為四捨五入位數不同被判錯
-      const tol = q.tolerance || 0.03;
-      const ok = Math.abs(value - q.answer) <= Math.abs(q.answer) * tol + 1e-9;
-      feedback.classList.toggle("is-correct", ok);
-      if (ok) {
-        feedback.textContent = "答對了。正確答案 " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "") +
-          "（容差 ±" + (tol * 100).toFixed(0) + "%）";
-        status.textContent = "答對";
-        setPracticeDone(id, true);
-        steps.hidden = false;
-        stepBtn.setAttribute("aria-expanded", "true");
-      } else {
-        const off = ((value - q.answer) / q.answer) * 100;
-        feedback.textContent = "還不對。你的答案比正確值" + (off > 0 ? "大" : "小") +
-          " " + Math.abs(off).toFixed(0) + "%，先檢查單位換算與公式的移項方向。";
-        status.textContent = "再試一次";
-      }
-    }
-
-    submit.addEventListener("click", grade);
-    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); grade(); } });
-    return true;
-  }
-
-  function renderPractice(f) {
-    const root = $("#practice-list");
-    if (!root) return;
-    const done = getPracticeDone();
-    const answers = getPracticeAnswers();
-    root.innerHTML = "";
-    const questions = buildPracticeQuestions(f);
-    questions.forEach((q, index) => {
-      const id = f.exp.id + "-q" + index;
-      const item = el("article", "practice-item", root);
-      const head = el("div", "practice-head", item);
-      const type = el("span", "practice-type", head); type.textContent = "Q" + (index + 1) + " · " + q.type;
-      const savedAnswer = Number(answers[id]);
-      const solved = savedAnswer === q.correct || done.has(id);
-      const selectedAnswer = savedAnswer === q.correct ? savedAnswer : (solved ? q.correct : null);
-      const status = el("span", "practice-status", head); status.textContent = solved ? "答對" : "待作答";
-      const prompt = el("p", "practice-question", item);
-      prompt.textContent = q.prompt;
-      if (q.formula) {
-        // 公式是題幹的輔助行，不能蓋掉題目本身問什麼
-        const formula = el("span", "practice-formula", prompt); formula.innerHTML = q.formula;
-      }
-      const choices = el("div", "practice-options", item);
-      choices.setAttribute("role", "radiogroup");
-      choices.setAttribute("aria-label", "第 " + (index + 1) + " 題選項");
-      const optionButtons = [];
-      q.options.forEach((choice, choiceIndex) => {
-        const option = el("button", "practice-option", choices); option.type = "button";
-        option.setAttribute("role", "radio");
-        option.setAttribute("aria-checked", String(selectedAnswer === choiceIndex));
-        if (solved) {
-          option.disabled = true;
-          if (choiceIndex === q.correct) option.classList.add("is-correct");
-        }
-        const label = el("span", "practice-option-key", option); label.textContent = String.fromCharCode(65 + choiceIndex);
-        const text = el("span", "practice-option-text", option); text.textContent = choice;
-        optionButtons.push(option);
-      });
-      const feedback = el("p", "practice-feedback" + (solved ? " is-correct" : ""), item);
-      feedback.setAttribute("aria-live", "polite");
-      feedback.hidden = !solved;
-      if (solved) feedback.textContent = "答對了，這個判斷可以帶進下一題。";
-      const actions = el("div", "practice-actions", item);
-      const hintBtn = el("button", "practice-btn", actions); hintBtn.type = "button"; hintBtn.textContent = "看提示"; hintBtn.setAttribute("aria-expanded", "false");
-      const answerBtn = el("button", "practice-btn", actions); answerBtn.type = "button"; answerBtn.textContent = "看解析"; answerBtn.setAttribute("aria-expanded", "false");
-      const hint = el("div", "practice-detail", item); hint.hidden = true;
-      const hintLabel = el("strong", null, hint); hintLabel.textContent = "提示：";
-      hint.append(document.createTextNode(q.hint));
-      const answer = el("div", "practice-detail", item); answer.hidden = true;
-      const answerLabel = el("strong", null, answer); answerLabel.textContent = "解析：";
-      answer.append(document.createTextNode(q.answer));
-      hintBtn.addEventListener("click", () => {
-        hint.hidden = !hint.hidden;
-        hintBtn.setAttribute("aria-expanded", String(!hint.hidden));
-      });
-      answerBtn.addEventListener("click", () => {
-        answer.hidden = !answer.hidden;
-        answerBtn.setAttribute("aria-expanded", String(!answer.hidden));
-      });
-      optionButtons.forEach((option, choiceIndex) => option.addEventListener("click", () => {
-        if (solved) return;
-        optionButtons.forEach(button => {
-          button.classList.remove("is-incorrect");
-          button.setAttribute("aria-checked", "false");
-        });
-        option.setAttribute("aria-checked", "true");
-        feedback.hidden = false;
-        if (choiceIndex !== q.correct) {
-          option.classList.add("is-incorrect");
-          feedback.classList.remove("is-correct");
-          feedback.textContent = "再想想：" + q.hint;
-          return;
-        }
-        optionButtons.forEach(button => { button.disabled = true; });
-        option.classList.add("is-correct");
-        feedback.classList.remove("is-incorrect");
-        feedback.classList.add("is-correct");
-        feedback.textContent = "答對了，這個判斷可以帶進下一題。";
-        status.textContent = "答對";
-        answer.hidden = false;
-        answerBtn.setAttribute("aria-expanded", "true");
-        setPracticeAnswer(id, choiceIndex);
-        setPracticeDone(id, true);
-      }));
-    });
-    // 有隨機計算題的實驗，把它接在選擇題後面當作最後一題
-    renderNumericQuestion(root, f, questions.length);
-    typeset(root);
-    updateFinish();
-  }
-
   /* ------------------------------- 實驗進度：觀察點 → 完成實驗 -------------------------------
    * 實驗中由 sim-observe.js 在兩個階段彈出觀察題（播放時、改變參數後），
    * 這裡把進度畫在教材欄的「實驗進度」清單，全部觀察完再引導到最下方的總結題。
@@ -1475,7 +1044,7 @@
     });
   }
   function nudgeFinish() {
-    if (OBS.nudged) return;
+    if (OBS.nudged || $("#exp-view").classList.contains("is-path")) return;
     const st = finishStats();
     if (st.total && st.right === st.total) return;
     OBS.nudged = true;
@@ -1710,65 +1279,34 @@
   }
 
   /*
-   * 複習優先清單
-   * 原本只是「完成比例最低的三個模組」，那其實是「還沒讀」而不是「需要複習」。
-   * 改成綜合三個訊號排序，並直接告訴使用者為什麼這個模組排在前面：
-   *   1. 章節檢核答錯或略過（最強訊號：已經讀過但概念沒抓穩）
-   *   2. 練習題答錯過
-   *   3. 還沒讀完的比例
+   * 該複習的：答錯過、今天到期的題目（practice.js 記在 pl-review），加上沒有全對的章節檢核。
+   * 以前列的是「還沒讀完的模組」，那是進度，不是複習；而且點下去開的是沒做過的實驗。
    */
-  function reviewPriority(mod) {
-    const done = mod.experiments.filter(exp => viewed.has(exp.id)).length;
-    const total = mod.experiments.length || 1;
-    const checkpoint = store.get("pl-checkpoint-" + mod.id, null);
-    const answers = getPracticeAnswers();
-
-    let wrong = 0;
-    const doneSet = getPracticeDone();
-    mod.experiments.forEach(exp => {
-      Object.keys(answers).forEach(key => {
-        if (key.indexOf(exp.id + "-q") !== 0) return;
-        // 正解索引隨日期洗牌，不能拿保存的選項序號與原始題庫比對；
-        // 以「有作答紀錄但沒有答對標記」判定錯誤，與排列方式無關。
-        if (!doneSet.has(key)) wrong += 1;
-      });
-    });
-
-    let score = (1 - done / total) * 40;                       // 未讀比例：最多 40 分
-    let reason = "尚未讀完";
-    if (checkpoint && checkpoint.skipped) { score += 45; reason = "章節檢核略過"; }
-    else if (checkpoint && checkpoint.score != null && checkpoint.total) {
-      const rate = checkpoint.score / checkpoint.total;
-      if (rate < 1) { score += (1 - rate) * 60; reason = "檢核 " + checkpoint.score + "/" + checkpoint.total; }
-    }
-    if (wrong > 0) { score += Math.min(30, wrong * 12); reason = "練習答錯 " + wrong + " 題"; }
-    return { mod, done, total, score, reason, pct: done / total };
-  }
-
   function renderReviewFocus() {
-    const root = $("#review-focus-list");
-    if (!root) return;
-    root.innerHTML = "";
-    const modules = C.modules.map(reviewPriority)
-      .filter(item => item.score > 0)
-      .sort((a, b) => b.score - a.score || a.mod.no - b.mod.no)
-      .slice(0, 3);
-    if (!modules.length) {
-      const row = el("div", "review-focus-item", root);
-      const name = el("span", "review-focus-name", row);
-      name.textContent = "目前沒有需要優先複習的模組，繼續往下一章前進吧。";
-      return;
-    }
-    modules.forEach(item => {
-      const row = el("button", "review-focus-item", root);
-      row.type = "button";
-      row.style.setProperty("--m-color", item.mod.color);
-      const name = el("span", "review-focus-name", row);
-      name.textContent = "模組 " + item.mod.no + " · " + item.mod.title + "（" + item.reason + "）";
-      const meta = el("span", "review-focus-meta", row); meta.textContent = item.done + " / " + item.total;
-      const firstUnseen = item.mod.experiments.find(exp => !viewed.has(exp.id)) || item.mod.experiments[0];
-      row.addEventListener("click", () => { if (firstUnseen) location.hash = "#" + firstUnseen.id; });
+    const box = $("#review-focus"), root = $("#review-focus-list");
+    if (!box || !root) return;
+    const all = store.object("pl-review"), today = todayKey(), due = {};
+    Object.keys(all).forEach(key => {
+      const id = key.replace(/-(?:[qm]\d+|num)$/, "");
+      if (byId[id] && all[key] && all[key].d <= today) due[id] = (due[id] || 0) + 1;
     });
+    root.innerHTML = "";
+    const row = (color, name, meta, href, go) => {
+      const a = el(href ? "a" : "button", "review-focus-item", root);
+      if (href) a.href = href; else { a.type = "button"; a.addEventListener("click", go); }
+      a.style.setProperty("--m-color", color);
+      el("span", "review-focus-name", a).textContent = name;
+      el("span", "review-focus-meta", a).textContent = meta;
+    };
+    Object.keys(due).sort((a, b) => byId[a].order - byId[b].order).slice(0, 5)
+      .forEach(id => row(byId[id].mod.color, byId[id].exp.title, "答錯過 " + due[id] + " 題", "#" + id + "?step=use"));
+    C.modules.forEach(m => {
+      const c = store.get("pl-checkpoint-" + m.id, null);
+      if (c && c.total && c.score != null && c.score < c.total) row(m.color, "模組" + m.no + " · " + m.title, "章節檢核 " + c.score + " / " + c.total, "", () => showCatalogModule(m.id));
+    });
+    box.hidden = !root.children.length;
+    const n = Object.values(due).reduce((a, b) => a + b, 0), hero = $("#hero-review");      // 首頁最上面也提一句，沒有就不出現
+    if (hero) { hero.hidden = !n; hero.textContent = "今天有 " + n + " 題該複習"; hero.onclick = () => box.scrollIntoView({ block: "center", behavior: "smooth" }); }
   }
 
   function renderStudyCenter() {
@@ -1793,8 +1331,9 @@
     const progressBox = document.querySelector("#today-plan-card .today-progress");
     if (progressBox) progressBox.hidden = !today;
     if (!plan) {
-      title.textContent = "尚未建立計劃";
-      summary.textContent = "選擇天數後，系統會把尚未完成的實驗平均分配到每日任務。";
+      const next = FLAT.find(f => !viewed.has(f.exp.id));
+      title.textContent = next ? "下一個：" + next.exp.title : "全部做過一遍了";
+      summary.textContent = (next ? "模組" + next.mod.no + " · " + next.mod.title + "。" : "") + "到現在做過 " + viewed.size + " / " + FLAT.length + " 個實驗。";
       renderTodayTasks(null, -1);
       return;
     }
@@ -1841,6 +1380,11 @@
     old.parentNode.replaceChild(next, old);
     return next;
   }
+  /* 自學版的版面：一步一步（預設，js/sim-path.js）或一次看全部 */
+  const stepwise = () => store.get("pl-layout", "path") !== "all";
+  window.addEventListener("pl-layout", () => { if (currentId) openExp(currentId); });
+  window.addEventListener("pl-typeset", e => typeset(e.detail));
+
   function openExp(id) {
     const f = byId[id];
     if (!f) { location.hash = ""; return; }
@@ -1849,7 +1393,7 @@
      * 以前放在函式最後，整頁內容剛換完就設捲動位置，等於強迫同步排版一次
      * （CPU 節流 4 倍時約 100 ms，是開實驗第二貴的一步）。剛載入網址時本來就在頁首，不必動。
      */
-    if (booted) { const main = $(".main"); if (main && main.scrollTop) main.scrollTop = 0; window.scrollTo(0, 0); }
+    if (booted) { const main = $(".main"); if (main && main.scrollTop) main.scrollTop = 0; window.scrollTo({ top: 0, behavior: "instant" }); }
     stopCurrentSim(); currentId = id;
     syncDemoMode();   // 一定在建置實驗之前：sim-core 建置時才讀模式
     const { exp, mod } = f;
@@ -1860,6 +1404,7 @@
 
     showView("exp");
     const view = $("#exp-view");
+    view.classList.toggle("is-path", stepwise() && !stageFlag());      // 建置之前就先收起來，畫面才不會跳一下
     view.style.setProperty("--m-color", mod.color);
     document.documentElement.style.setProperty("--m-color", mod.color); // 讓 canvas 也能取用模組色
 
@@ -1917,6 +1462,7 @@
     const simRoot = freshSimRoot();
     const token = ++openToken;
     const mount = () => {
+      view.classList.toggle("is-path", stepwise() && !stageFlag());
       simRoot.innerHTML = "";
       const loading = el("div", "sim-loading", simRoot);
       loading.setAttribute("role", "status");
@@ -1941,7 +1487,7 @@
     mount();
     // 本頁導覽那一列先把位置佔住（免得內容晚一格被往下推），內容等畫面排好再填
     const toc = $("#exp-toc");
-    if (toc) toc.hidden = document.body.classList.contains("stage-only");
+    if (toc) toc.hidden = view.classList.contains("is-path") || document.body.classList.contains("stage-only");
     scheduleExpToc();
 
     // 教材：公式與重點
@@ -1956,7 +1502,7 @@
      */
     ensureExperiment(exp.id).then(() => ensureQuestionBank()).then(() => {
       if (token !== openToken) return;
-      renderPractice(f);
+      if (quiz()) quiz().render(f);
     });
     typeset($("#guide-formula"));
 
@@ -2004,6 +1550,7 @@
    * 學生在捷運上斷線一下就以為這個實驗不存在。
    */
   function showSimProblem(root, state, retry) {
+    $("#exp-view").classList.remove("is-path");      // 模擬開不起來就沒有步驟可走：把概念、公式、題目攤開來，至少還能讀
     const box = el("div", "empty sim-problem", root);
     box.setAttribute("role", "alert");
     const msg = el("p", "sim-problem-text", box);
@@ -2067,7 +1614,7 @@
     const nav = $("#exp-toc");
     if (!nav) return;
     // 教師演示版是一頁式實驗台，沒有往下的內容
-    if (document.body.classList.contains("stage-only") || $("#exp-view").style.display === "none") {
+    if (document.body.classList.contains("stage-only") || $("#exp-view").matches('.is-path, [style*="display: none"]')) {
       if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
       nav.innerHTML = ""; tocTargets = []; nav.hidden = true;
       return;
@@ -2083,7 +1630,7 @@
     });
     found.sort((a, b) => a.top - b.top);
     // 和現在這一列完全一樣（同樣的區塊、同樣的節點）就不重建，目前標示的那一格也不會閃一下
-    if (!nav.hidden && found.length === tocTargets.length && nav.children.length === found.length &&
+    if (!nav.hidden && found.length === tocTargets.length && nav.children.length === found.length + 1 &&
         found.every((x, i) => tocTargets[i].key === x.key && tocTargets[i].node === x.node)) return;
     if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
     nav.innerHTML = "";
@@ -2099,6 +1646,9 @@
       node.classList.add("toc-anchor");
       tocTargets.push({ key, node });
     });
+    // 「一次看全部」的版面從這裡換回一步一步
+    const back = el("button", "exp-toc-link exp-toc-path", nav); back.type = "button"; back.textContent = "一步一步來";
+    back.addEventListener("click", () => { store.set("pl-layout", "path"); openExp(currentId); });
     nav.hidden = tocTargets.length < 3;
     if (nav.hidden || typeof IntersectionObserver !== "function") return;
     // 以視窗上方三分之一那條線為準：穿過那條線的區塊就是「目前在看」的
@@ -2176,7 +1726,7 @@
      * （步進器的初始化、情境預設），以前這些也被當成動手操作：拋體運動一打開就被記成做過，
      * 用方向鍵掃過去照樣會把進度灌滿。
      */
-    const onInteract = e => { if (e.isTrusted && dwellId === id) completeExperiment(id); };
+    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
     dwellAbort = typeof AbortController === "function" ? new AbortController() : null;
     ["pointerdown", "input", "change"].forEach(type =>
       simRoot.addEventListener(type, onInteract, dwellAbort ? { passive: true, signal: dwellAbort.signal } : { once: true, passive: true })
@@ -2221,8 +1771,10 @@
       if (start) start.hidden = !!target;
       if (target) {
         resume.href = "#" + target.exp.id;
-        const title = $("#hero-resume-title"); if (title) title.textContent = target.exp.title;
-        resume.setAttribute("aria-label", "繼續上次的實驗：" + target.exp.title);
+        const at = store.object("pl-path")[target.exp.id] || {}, step = !(at.d || []).includes("use") && { try: "動手", why: "看懂", use: "練習" }[at.s];
+        const name = target.exp.title + (step ? "，" + step : "");
+        const title = $("#hero-resume-title"); if (title) title.textContent = name;
+        resume.setAttribute("aria-label", "繼續上次的實驗：" + name);
       }
     }
   }
@@ -2270,8 +1822,8 @@
    * 重設完打開實驗，題目照樣顯示「答對」。現在把這些一起清掉；
    * 主題、側欄收合、離線下載與自訂實驗室的作品不是學習進度，留著。
    */
-  const PROGRESS_KEYS = ["pl-progress", "pl-last-viewed", "pl-practice-done", "pl-practice-answers", "pl-study-plan", "pl-seed", "pl-observe-done"];
-  const PROGRESS_PREFIXES = ["pl-checkpoint-", "pl-reflection-", "pl-predict-", "pl-puzzle-", "pl-challenge-", "pl-record-"];
+  const PROGRESS_KEYS = ["pl-progress", "pl-last-viewed", "pl-practice-done", "pl-practice-answers", "pl-study-plan", "pl-seed", "pl-observe-done", "pl-review"];
+  const PROGRESS_PREFIXES = ["pl-checkpoint-", "pl-reflection-", "pl-predict-", "pl-guess-", "pl-path", "pl-puzzle-", "pl-challenge-", "pl-record-"];
   function resetProgress() {
     confirmDialog({
       title: "清除全部學習進度？",
@@ -2941,132 +2493,6 @@
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
-  /* ------------------------------- 章節檢核 ------------------------------- */
-  function showChapterCheckpoint(mod, nextMod) {
-    /*
-     * 章節檢核的選項也要洗牌。
-     * 題目資料為了撰寫方便常把正解放在第一個（生物、地科版 36 題全部是 A），
-     * 直接照順序顯示，學生很快就會發現「檢核一律選 A」，三題等於白考。
-     * 與練習題共用同一套「裝置 + 日期」種子：同一天重開順序不變，方便檢討；隔天換一種排列。
-     */
-    const questions = (MODULE_CHECKPOINTS[mod.id] || []).map((q, i) => {
-      const mixed = shuffleAuthoredQuestion({ options: q.choices, correct: q.correct }, "checkpoint:" + mod.id + "#" + i);
-      return Object.assign({}, q, { choices: mixed.options, correct: mixed.correct });
-    });
-    if (!questions || !questions.length) { openExp(pendingChapterTarget); return; }
-    checkpointState = { mod, nextMod, questions, index: 0, answers: [], completed: false };
-    const root = $("#chapter-checkpoint");
-    root.style.setProperty("--checkpoint-color", mod.color);
-    root.hidden = false;
-    document.body.classList.add("checkpoint-active");
-    renderCheckpoint();
-    setTimeout(() => $("#checkpoint-panel").focus(), 0);
-  }
-
-  function renderCheckpoint() {
-    const state = checkpointState;
-    const root = $("#checkpoint-content");
-    if (!state || !root) return;
-    root.innerHTML = "";
-
-    const kicker = el("p", "checkpoint-kicker", root);
-    kicker.textContent = "離開前整理 · 模組 " + state.mod.no;
-    const title = el("h2", "checkpoint-title", root); title.id = "checkpoint-title";
-    title.textContent = state.mod.title + "章節檢核";
-
-    if (state.completed) {
-      renderCheckpointResult(root, state);
-      return;
-    }
-
-    const intro = el("p", "checkpoint-intro", root);
-    intro.textContent = "切換到「" + state.nextMod.title + "」前，先用 3 題確認這一章的重點都懂了。";
-    const progress = el("div", "checkpoint-progress", root);
-    const progressLabel = el("span", null, progress); progressLabel.textContent = "第 " + (state.index + 1) + " / " + state.questions.length + " 題";
-    const progressBar = el("div", "checkpoint-progress-bar", progress);
-    const progressFill = el("div", "checkpoint-progress-fill", progressBar);
-    progressFill.style.width = ((state.index + 1) / state.questions.length * 100) + "%";
-
-    const question = state.questions[state.index];
-    const questionTitle = el("h3", "checkpoint-question", root); questionTitle.textContent = question.prompt;
-    const choices = el("div", "checkpoint-choices", root);
-    const selected = state.answers[state.index];
-    question.choices.forEach((choice, choiceIndex) => {
-      const button = el("button", "checkpoint-choice", choices); button.type = "button";
-      button.disabled = selected !== undefined;
-      if (selected !== undefined) {
-        if (choiceIndex === question.correct) button.classList.add("correct");
-        else if (choiceIndex === selected) button.classList.add("incorrect");
-      }
-      const index = el("span", "checkpoint-choice-index", button); index.textContent = String.fromCharCode(65 + choiceIndex);
-      const label = el("span", "checkpoint-choice-label", button); label.textContent = choice;
-      button.addEventListener("click", () => {
-        if (checkpointState.answers[checkpointState.index] !== undefined) return;
-        checkpointState.answers[checkpointState.index] = choiceIndex;
-        renderCheckpoint();
-      });
-    });
-
-    if (selected !== undefined) {
-      const feedback = el("p", "checkpoint-feedback", root);
-      const correct = selected === question.correct;
-      feedback.innerHTML = "<strong>" + (correct ? "答對了。" : "再想一下，這題要看的是：") + "</strong>" + question.explanation;
-    }
-
-    const actions = el("div", "checkpoint-actions", root);
-    const skip = el("button", "checkpoint-skip", actions); skip.type = "button"; skip.textContent = "略過檢核，繼續";
-    skip.addEventListener("click", () => leaveCheckpoint());
-    if (selected !== undefined) {
-      const next = el("button", "checkpoint-next", actions); next.type = "button";
-      next.textContent = state.index === state.questions.length - 1 ? "查看結果" : "下一題";
-      next.addEventListener("click", () => {
-        if (checkpointState.index < checkpointState.questions.length - 1) {
-          checkpointState.index += 1;
-        } else {
-          checkpointState.completed = true;
-          const score = checkpointState.answers.reduce((total, answer, index) => total + (answer === checkpointState.questions[index].correct ? 1 : 0), 0);
-          store.set("pl-checkpoint-" + checkpointState.mod.id, { score, total: checkpointState.questions.length, completedAt: new Date().toISOString() });
-        }
-        renderCheckpoint();
-      });
-    }
-  }
-
-  function renderCheckpointResult(root, state) {
-    const score = state.answers.reduce((total, answer, index) => total + (answer === state.questions[index].correct ? 1 : 0), 0);
-    const result = el("div", "checkpoint-result-score", root); result.textContent = score;
-    const total = el("span", null, result); total.textContent = " / " + state.questions.length;
-    const note = el("p", "checkpoint-result-note", root);
-    note.textContent = score === state.questions.length
-      ? "三題都對，可以往下一章了。"
-      : "已記錄本次結果。下面的題目可作為回到這一章時優先複習的起點。";
-    const review = el("div", "checkpoint-review", root);
-    state.questions.forEach((question, index) => {
-      const item = el("div", "checkpoint-review-item", review);
-      const correct = state.answers[index] === question.correct;
-      item.classList.add(correct ? "correct" : "incorrect");
-      item.textContent = (correct ? "已掌握 · " : "待複習 · ") + question.explanation;
-    });
-    const actions = el("div", "checkpoint-actions", root);
-    const next = el("button", "checkpoint-next", actions); next.type = "button";
-    next.textContent = "進入「" + state.nextMod.title + "」";
-    next.addEventListener("click", () => leaveCheckpoint());
-  }
-
-  function leaveCheckpoint() {
-    const target = pendingChapterTarget;
-    // 略過也要留下記錄，否則每次跨章節都會再被同一組題目攔一次。
-    if (checkpointState && !checkpointState.completed) {
-      store.set("pl-checkpoint-" + checkpointState.mod.id, { score: null, skipped: true, completedAt: new Date().toISOString() });
-    }
-    checkpointState = null;
-    pendingChapterTarget = null;
-    const root = $("#chapter-checkpoint");
-    root.hidden = true;
-    document.body.classList.remove("checkpoint-active");
-    if (target && byId[target]) openExp(target);
-  }
-
   /*
    * 章節檢核該不該跳出來
    * 原本只要跨模組就一定攔一次：用方向鍵翻過章節交界、或回頭複習舊章節，
@@ -3085,7 +2511,7 @@
     if (!currentMod || !targetMod || currentMod.id === targetMod.id) return false;
     if (stageFlag()) return false;   // 老師上台切實驗時不能跳出學生用的章節小考
     if (checkpointDone(currentMod.id)) return false;
-    if (!Array.isArray(MODULE_CHECKPOINTS[currentMod.id]) || !MODULE_CHECKPOINTS[currentMod.id].length) return false;
+    if (!quiz() || !(quiz().checkpoints[currentMod.id] || []).length) return false;      // 題目還沒下載到就不攔
     const total = currentMod.experiments.length;
     const seen = currentMod.experiments.filter(e => viewed.has(e.id)).length;
     if (!total || seen / total < CHECKPOINT_MIN_RATIO) return false;
@@ -3114,20 +2540,14 @@
       showView("home"); document.title = "物理實驗室｜台灣中學互動物理";
       if (wasExp) { selectCatalogModule(pickCatalogModule()); refreshHomeProgress(); }
       // 從實驗頁回來要回到頁首；一開站就在首頁時不動（免得打斷瀏覽器還原的捲動位置）
-      if (wasExp && booted) window.scrollTo(0, 0);
+      if (wasExp && booted) window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
     const target = byId[id];
     if (!target) { location.hash = ""; return; }
     const current = currentId ? byId[currentId] : null;
     if (shouldShowCheckpoint(current && current.mod, target.mod)) {
-      pendingChapterTarget = id;
-      if (checkpointState && checkpointState.mod.id === current.mod.id) {
-        checkpointState.nextMod = target.mod;
-        renderCheckpoint();
-      } else {
-        showChapterCheckpoint(current.mod, target.mod);
-      }
+      quiz().checkpoint(current.mod, target.mod, id);
       return;
     }
     openExp(id);
@@ -3274,7 +2694,6 @@
   /* ------------------------------- 啟動 ------------------------------- */
   function init() {
     auditCurriculum();
-    auditCheckpointBank();
     buildSidebar();
     buildHome();
     renderStudyCenter();
@@ -3285,9 +2704,9 @@
     });
     const sideBtn = $("#sidebar-toggle");
     if (sideBtn) {
-      applySidebarCollapsed(store.get("pl-sidebar-collapsed", false));
+      applySidebarCollapsed(store.get("pl-sidebar", stepwise()));
       sideBtn.addEventListener("click", () => {
-        applySidebarCollapsed(!document.querySelector(".app").matches('[data-sidebar="collapsed"]'));
+        applySidebarCollapsed(!document.querySelector(".app").matches('[data-sidebar="collapsed"]'), true);
       });
     }
     $("#menu-toggle").addEventListener("click", toggleSidebar);
@@ -3393,11 +2812,11 @@
         trapFocus(palette.querySelector(".palette-panel"), e);
         return;
       }
-      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.repeat && !checkpointState && !document.body.classList.contains("stage-only")) {
+      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.repeat && !(practice && practice.checking) && !document.body.classList.contains("stage-only")) {
         e.preventDefault(); openPalette(); return;
       }
-      if (checkpointState) {
-        if (e.key === "Escape") leaveCheckpoint();
+      if (practice && practice.checking) {
+        if (e.key === "Escape") practice.leaveCheckpoint();
         trapFocus($("#checkpoint-panel"), e);
         return;
       }
