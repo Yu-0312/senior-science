@@ -1385,7 +1385,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
   border-left: 2px solid var(--m-color, var(--accent)); background: color-mix(in srgb, var(--m-color, var(--accent)) 7%, var(--panel-2)); color: var(--text); white-space: nowrap;
 }
 .practice-formula mjx-container { margin: 0 !important; }
-.practice-formula mjx-container svg { max-width: none; }
+.practice-formula mjx-container > svg { max-width: 100%; height: auto; }
 .practice-options { display: grid; gap: 8px; margin-top: 11px; }
 .practice-option {
   display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 9px 11px;
