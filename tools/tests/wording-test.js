@@ -114,6 +114,18 @@ R.ok(count > 500, "掃到 " + count + " 段中文字串（太少表示掃描器�
 R.ok(dash.length === 0, "沒有破折號「——」（" + dash.length + " 處）", dash.slice(0, 10).join("\n      "));
 R.ok(half.length === 0, "中文句子沒有半形標點（" + half.length + " 處）", half.slice(0, 10).join("\n      "));
 
+/*
+ * 選項在顯示前會洗牌（主站 practice.js、關卡版 duo.js），解析寫「選 D 的人」就會指到別的選項；
+ * 關卡版的選項前面是數字，錯題清單裡更沒有選項可以對照。所以解析一律直接講選項的內容。
+ */
+R.section("解析不用 A～D 指稱選項");
+const LETTER = /(?:選項?|選択肢) ?[A-D](?![A-Za-z0-9₀-₉])|(?:^|[。；（])[A-D](?![A-Za-z0-9₀-₉]) ?(?![=≈∝< ]|(?:變為|は) ?\d)/;
+const ja = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i18n/ja.json"), "utf8"));
+const bank = [...fs.readFileSync(path.join(__dirname, "../../js/question-bank.js"), "utf8").matchAll(/\banswer"?: ("(?:[^"\\]|\\.)*")/g)].map(m => JSON.parse(m[1]));
+const lettered = bank.concat(bank.map(t => ja[t] || "")).filter(t => LETTER.test(t)).map(t => t.slice(0, 80));
+R.ok(bank.length > 120 && !lettered.length, "題庫 " + bank.length + " 題的中文與日文解析都沒有（" + lettered.length + " 處）", lettered.slice(0, 8).join("\n      "));
+R.ok(LETTER.test("選 D 的人只看到摩擦力變大") && LETTER.test("也變大；D 誤以為 Q 會減少") && LETTER.test("です。A は逆です") && !LETTER.test("長螺線管。B = μ₀nI"), "規則抓得到以前的寫法，也不會把磁場 B 當成選項");
+
 R.section("掃描器自己");
 const probe = jsStrings([
   "const a = '甲——乙'; // 註解——不算",
