@@ -119,7 +119,7 @@
       g2.fn(tt => v0 + a * tt, { color: PL.col("accent-2"), width: 2.2 });
       g2.dot(t, s.v, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
 
-      rT.set(t, 2); rX.set(s.x, 1); rV.set(s.v, 1);
+      rT.set(t, 2); rX.set(s.x, 1); rV.set(s.v, 1); r3.set(v0 + 3 * a, 1);
     }
     let rp = null;
     function reset() { t = 0; hist = []; cur = { x: 0, v: sV.get() }; if (rp) rp.clear(); draw(); }
@@ -131,6 +131,8 @@
     const rT = PL.ui.readout(L.readouts, { label: "時刻 t", unit: "s" });
     const rX = PL.ui.readout(L.readouts, { label: "位置 x", unit: "m" });
     const rV = PL.ui.readout(L.readouts, { label: "速さ v", unit: "m/s" });
+    // 停在起點時「速度 v」就是初速，怎麼調 a 都不會動；這一格不必播放就看得出加速度在做什麼
+    const r3 = PL.ui.readout(L.readouts, { label: "3 秒後の速度", unit: "m/s" });
     // 改 a 會讓整條路的比例尺重算、車跟著平移；箭頭起點在按下時凍住，才不會越拖越遠
     let aX0 = 0, aG = null;
     const grip = PL.ui.handle(cv, { slider: sA, label: "加速度 a（矢印をドラッグ：アクセル／ブレーキ）", toValue: x => (x - (aG == null ? aX0 : aG)) / 9,
@@ -177,6 +179,9 @@
     const rT = PL.ui.readout(L.readouts, { label: "落ちるまでの時間", unit: "s" });
     const rV = PL.ui.readout(L.readouts, { label: "速さ v", unit: "m/s" });
     const rY = PL.ui.readout(L.readouts, { label: "残りの高さ", unit: "m" });
+    // 還沒放手就能比較的兩格：高度和 g 決定了落地要多久、落地時多快
+    const rTF = PL.ui.readout(L.readouts, { label: "着地までの時間", unit: "s" });
+    const rVF = PL.ui.readout(L.readouts, { label: "着地時の速さ", unit: "m/s" });
     /* 把手抓塔頂的電磁鐵（連同吸著的球）上下拖改 h。畫面平常把 h 縮放成整座塔：
        往下拖時凍住按下時的比例尺，塔頂與球跟著手降；往上拖（加高）時塔已頂到畫面，
        改成拖到畫布頂端＝80 m、刻度跟著重標。放手再重新縮放 */
@@ -248,6 +253,7 @@
       gg.dot(Math.min(t, tFall), fv, { color: m, glow: m });
 
       rT.set(landed ? t : Math.min(t, tFall), 2); rV.set(fv, 1); rY.set(Math.max(0, h - fallen), 1);
+      rTF.set(Math.sqrt(2 * h / g), 2); rVF.set(Math.sqrt(2 * g * h), 1);
       if (fallen >= h && !landed) { landed = true; landAge = 0; }
     }
     let acc = 0;

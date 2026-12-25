@@ -1,0 +1,328 @@
+/*
+ * sim-path.js — 自學版：左邊實驗台，右邊一張卡，一次只做一件事
+ *
+ * 量到的問題（2026-12，226 個實驗的中位數，1366×768）：自學版一頁有 6 個畫面長，
+ * 第一個畫面就有 54 個可以按的東西，同一段說明重複三次；猜答案的題目排在讀數後面，
+ * 再往下捲就先看到答案。東西都有用，但是同時攤開，學生不知道從哪裡開始。
+ *
+ * 這裡沒有拿掉任何功能，只是換成四步，一次看一步：
+ *   先猜   只有一個問題
+ *   動手   只留要動的那個參數，拉過一段之後才公布猜得對不對
+ *   看懂   結果圖、量到的規律、公式、重點
+ *   練習   挑戰與題目，一次一題
+ * 碼錶、單步、匯出這些收進「工具」；記錄表、課本銜接、學習單收進頁尾的「更多」。
+ * 想一次看全部的人按「一次看全部」，就回到原本的版面（記在 pl-layout）。
+ *
+ * 只搬動和收合現有的區塊，不重做它們：預測、挑戰、題目、結果圖都還是原本的模組在管。
+ * 教師演示版、關卡挑戰版、自訂實驗室都不套用。
+ */
+(function () {
+  "use strict";
+  const PL = window.PhysicsLab;
+  if (!PL || !PL._hooks) return;
+  const el = PL.el, STEPS = [["guess", "予想"], ["try", "操作"], ["why", "理解"], ["use", "練習"]];
+  const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const say = (tag, cls, parent, text) => { const n = el(tag, cls, parent); n.textContent = text; if (PL.subscripts) PL.subscripts(n); return n; };
+  const button = (cls, parent, text, fn) => { const b = say("button", cls, parent, text); b.type = "button"; b.addEventListener("click", fn); return b; };
+  const quote = t => "「" + t + "」";
+
+  function wanted(root) {
+    const view = document.getElementById("exp-view"), body = document.body.classList;
+    return !!(view && view.contains(root) && view.classList.contains("is-path") && !body.contains("stage-only") && !body.contains("demo-mode"));
+  }
+
+  function build(context, api) {
+    const root = context.root, view = document.getElementById("exp-view"), id = context.id;
+    const q = s => root.querySelector(s), all = s => Array.from(root.querySelectorAll(s));
+    const stage = q(".sim-stage"), visual = q(".sim-visual-panel"), deck = q(".sim-control-deck"), controls = q(".sim-controls");
+    const transport = q(".sim-transport"), practice = document.getElementById("practice-list"), finish = document.getElementById("finish-card");
+    const lesson = PL.lesson(id) || {}, ins = context.insight || null;
+    const rel = ins && ins.primary && !ins.primary.slider.named && /^(up|down|flat|peak)$/.test(ins.primary.direction) ? ins.primary : null;
+    const canGuess = !!(rel && rel.direction !== "peak" && q(".sim-predict"));
+    const steps = STEPS.filter(s => s[0] !== "guess" || canGuess);
+    const guessKey = "pl-guess-" + id, WORD = { up: "大きくなる", down: "小さくなる", flat: "ほとんど変わらない" };
+    const X = rel ? quote(rel.slider.label) : "", Y = rel ? quote(rel.readout.label) : "";
+    const num = (v, r) => PL.fmt(v, 2) + (r && r.unit ? " " + r.unit : "");
+
+    /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
+    const saved = read("pl-path", {})[id] || {}, done = new Set(saved.d || []);
+    let at = "", used = 0, lo = Infinity, hi = -Infinity, tried = done.has("try");      // tried：動手這一步夠了，可以看懂為什麼
+    const keep = () => { const m = read("pl-path", {}); m[id] = { s: at, d: Array.from(done) }; write("pl-path", m); };
+
+    root.classList.add("is-path"); root.classList.toggle("is-free", !rel);
+    const charts = q(".sim-charts-reveal"); if (charts) charts.click();       // 結果圖到「看懂」才出現，不必再蓋一層
+    const wrap = q(".sim-canvas-wrap");
+
+    /* ---------- 上面一列：四個步驟＋工具 ---------- */
+    const bar = el("div", "path-bar"); root.insertBefore(bar, root.firstChild);
+    const nav = el("nav", "path-steps", bar); nav.setAttribute("aria-label", "学習の手順");
+    const row = el("ol", null, nav), tabs = {};
+    steps.forEach((s, i) => {
+      const b = tabs[s[0]] = button("path-step", el("li", null, row), "", () => go(s[0], true));
+      b.textContent = "";
+      const n = el("span", "path-step-n", b); n.textContent = String(i + 1);
+      const t = el("span", "path-step-name", b); t.textContent = s[1];
+    });
+    const tools = el("details", "path-tools", bar);
+    say("summary", null, tools, "ツール").setAttribute("aria-label", "ツール：ストップウォッチ、スロー、共有、書き出し");
+    const box = el("div", "path-tools-box", tools);
+    const group = (title, nodes) => {
+      nodes = nodes.filter(Boolean); if (!nodes.length) return;
+      const g = el("div", "path-tools-group", box); say("p", null, g, title);
+      const r = el("div", "path-tools-row", g); nodes.forEach(n => r.appendChild(n));
+    };
+    group("測る", all(".sim-tool-btn"));
+    if (transport && !transport.hidden) group("ゆっくり見る", [transport.querySelector(".sim-transport-btn"), transport.querySelector(".sim-speed")]);
+    const recordBtn = (context.sliders || []).length && (context.readouts || []).some(r => r.number != null) && button("sim-command", null, "記録表", () => { more(true); shut(); const r = q(".sim-record"); if (r) r.scrollIntoView({ block: "center", behavior: "smooth" }); });
+    group("記録する", [recordBtn].concat(all(".sim-command-tools .sim-command:not(.sim-command-tour):not(.sim-command-exam):not(.sim-command-demo)")));
+    group("レイアウト", [button("sim-command path-all", null, "全部をまとめて見る", () => { write("pl-layout", "all"); window.dispatchEvent(new CustomEvent("pl-layout")); })]);
+    const shut = () => { tools.open = false; };
+    const outside = e => { if (tools.open && !tools.contains(e.target)) shut(); };
+    const esc = e => { if (e.key === "Escape" && tools.open) { shut(); tools.firstChild.focus(); e.stopPropagation(); } };
+    document.addEventListener("click", outside); bar.addEventListener("keydown", esc);
+    box.addEventListener("click", e => { if (e.target.closest(".sim-tool-btn, .sim-command")) shut(); });
+
+    /* ---------- 右邊：一張卡＋這一步用得到的控制項 ---------- */
+    const side = el("section", "path-side", stage), card = el("div", "path-card", side);
+    side.setAttribute("aria-label", "いまのステップ");
+    if (transport) side.appendChild(transport);
+    if (deck) side.appendChild(deck);
+    const kids = controls ? Array.from(controls.children) : [];
+    const keyBox = rel && kids.find(n => n.contains(rel.slider.el)), goBtn = q("[data-trigger]"), goRow = goBtn && kids.find(n => n.contains(goBtn));
+    if (keyBox) keyBox.classList.add("is-key");
+    if (keyBox && keyBox.classList.contains("ctrl-stepper")) {      // 加減鍵一次跳一格，走完整段要按幾十下：多給一根滑桿
+      const s = rel.slider, bar = el("input", null, keyBox); bar.type = "range"; bar.min = s.min; bar.max = s.max; bar.step = (s.max - s.min) / 100; bar.value = s.read();
+      bar.setAttribute("aria-label", s.label);
+      bar.addEventListener("input", () => { s.write(Number(bar.value)); });
+      keyBox.addEventListener("input", e => { if (e.target !== bar) bar.value = s.read(); });
+    }
+    if (goRow) goRow.classList.add("is-go");
+    const rest = kids.filter(n => n !== keyBox && n !== goRow && !n.hidden);
+    const spare = rest.filter(n => !/ctrl-section|ctrl-note|sim-presets/.test(n.className)).length;
+    const foot = deck && el("div", "path-foot", deck);
+    if (deck && (rel ? spare : spare > 2)) {
+      rest.forEach(n => n.classList.add("is-rest")); deck.classList.toggle("is-many", spare > 2);
+      const open = button("path-link path-rest", foot, "ほかの設定（" + spare + "）", () => {
+        const on = deck.classList.toggle("show-rest"); open.setAttribute("aria-expanded", String(on));
+        open.textContent = on ? "ほかの設定を閉じる" : "ほかの設定（" + spare + "）";
+      });
+      open.setAttribute("aria-expanded", "false");
+    }
+    const reset = transport && transport.querySelector(".sim-transport-reset");
+    if (reset && foot) { reset.classList.add("path-link"); foot.appendChild(reset); }
+    if (rel) all(".readout").forEach(b => { const l = b.querySelector(".readout-label"); if (l && l.textContent === rel.readout.label) b.classList.add("is-key"); });
+    const readouts = q(".sim-readout-panel"); if (readouts && visual && !visual.contains(readouts)) visual.appendChild(readouts);
+
+    /* ---------- 頁尾：記錄表、課本銜接、學習單 ---------- */
+    const moreBtn = button("path-more", root, "記録表・教科書とのつながり・ワークシート", () => more(!view.classList.contains("show-more")));
+    function more(on) { view.classList.toggle("show-more", on); moreBtn.setAttribute("aria-expanded", String(on)); }
+    more(false);
+
+    /* ---------- 四張卡 ---------- */
+    const head = text => { const h = say("h2", "path-title", card, text); h.tabIndex = -1; return h; };
+    const para = (text, cls) => say("p", cls || "path-text", card, text);
+    const acts = () => el("div", "path-acts", card);
+    const law = () => (PL.tour && PL.tour.lawOf && rel ? PL.tour.lawOf(rel) : "");
+    const after = s => steps[Math.min(steps.length - 1, steps.findIndex(x => x[0] === s) + 1)][0];
+    const guessed = () => { const g = read(guessKey, null); return WORD[g] ? g : null; };
+    function verdict() {
+      const g = canGuess && guessed(); if (!g) return null;
+      const ok = g === rel.direction, box = el("div", "path-verdict" + (ok ? " is-ok" : ""), card);
+      say("strong", null, box, ok ? "予想どおり" : "予想とちがいました");
+      say("span", null, box, "あなたの予想は「" + WORD[g] + "」。測った結果" + (ok ? "も、" : "は、") + WORD[rel.direction] + "：" + num(rel.first, rel.readout) + " → " + num(rel.last, rel.readout) + "。");
+      return box;
+    }
+
+    const CARD = {
+      guess() {
+        head(q(".sim-predict-question").textContent);
+        const list = el("div", "path-choices", card), row = acts(); let picked = guessed();
+        const paint = () => {
+          list.querySelectorAll("button").forEach(b => { const on = b.dataset.key === picked; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
+          row.innerHTML = "";
+          if (picked) button("btn btn-primary path-go", row, "動かして確かめる", () => { done.add("guess"); go("try", true); });
+          else button("path-link", row, "予想せずに動かす", () => go("try", true));
+        };
+        ["up", "down", "flat"].forEach(k => {
+          const b = button("path-choice", list, WORD[k], () => {
+            picked = k; write(guessKey, k); done.add("guess"); marks();
+            const old = q('.sim-predict-choice[data-key="' + k + '"]'); if (old && !old.disabled) old.click();
+            paint();
+          });
+          b.dataset.key = k;
+        });
+        paint();
+      },
+      try() {
+        const go1 = goBtn ? goBtn.textContent.trim() : transport && !transport.hidden && !transport.querySelector(".sim-transport-play").hidden ? "再生" : "";
+        if (rel) {
+          head("" + X + "：" + PL.fmt(rel.slider.min, rel.slider.digits) + " から " + PL.fmt(rel.slider.max, rel.slider.digits) + " までゆっくり動かして、見るのは" + Y);
+          const range = el("div", "path-range", card), m = (say("span", null, range, "動かした範囲"), el("div", "path-meter", range)), i = el("i", null, m); range.setAttribute("aria-hidden", "true");
+          const show = () => { i.style.width = Math.round(Math.min(1, used / 0.6) * 100) + "%"; };
+          show(); CARD.try.show = show;
+        } else {
+          const b = root.querySelectorAll(".sim-learning-step dd");
+          head("動かしてみよう"); para((go1 ? "" + quote(go1) + "で始めます。" : "") + (b[0] ? b[0].textContent : "一度に変えるのは 1 つだけ。値と画面がどう変わるかを見ます。"));
+          if (b[1]) para("ここを見る：" + b[1].textContent);
+        }
+        const out = el("div", "path-out", card), row = acts();
+        const paint = () => {
+          out.innerHTML = ""; row.innerHTML = "";
+          if (tried) { const v = verdict(); if (v) out.appendChild(v); else if (law()) say("p", "path-verdict is-ok", out, law()); }
+          button(tried ? "btn btn-primary path-go" : "path-link", row, tried ? "なぜかを理解する" : "あとにする", () => { done.add("try"); go("why", true); });
+          const lead = root._labTourBtn; if (lead) { lead.classList.add("path-link"); row.appendChild(lead); }
+        };
+        CARD.try.paint = paint; paint();
+      },
+      why() {
+        head(rel && law() ? "測ってわかったこと" : "この実験で扱うこと");
+        if (rel && law()) para(law(), "path-law");
+        if (lesson.formula) { const f = el("div", "path-formula", card); f.innerHTML = lesson.formula; window.dispatchEvent(new CustomEvent("pl-typeset", { detail: f })); }
+        if (lesson.concept) para(lesson.concept);
+        if (Array.isArray(lesson.points) && lesson.points.length) { const ul = el("ul", "path-points", card); lesson.points.forEach(p => say("li", null, ul, p)); }
+        if (lesson.exam && lesson.exam.how) { const d = el("details", "path-exam", card); say("summary", null, d, "テストでの問われ方"); say("p", null, d, lesson.exam.how); }
+        button("btn btn-primary path-go", acts(), "問題で確かめる", () => { done.add("why"); go("use", true); });
+      },
+      use() { useCard(); }
+    };
+
+    /* ---------- 練習：挑戰、題目、考題，一次一個 ---------- */
+    const challenge = q(".sim-challenge") || q(".sim-puzzle");
+    let item = -1;                                   // -1：還沒翻過，先停在今天要複習的題目，沒有的話停在第一題沒做的
+    const solved = n => n.classList.contains("is-cleared") || n.classList.contains("is-solved") || !!n.querySelector(".practice-feedback.is-correct:not([hidden])");
+    function useCard() {
+      const list = (challenge ? [challenge] : []).concat(practice ? Array.from(practice.children) : []);
+      const exam = q(".sim-command-exam"), total = list.length + (exam && !exam.hidden ? 1 : 0);
+      if (item < 0 && practice && practice.children.length) { const d = list.findIndex(n => n.classList.contains("is-due")); item = d >= 0 ? d : Math.max(0, list.findIndex(n => !solved(n))); }
+      const now = Math.max(0, Math.min(item, total));
+      card.innerHTML = "";
+      const top = el("div", "path-count", card);
+      if (now < total) {
+        say("span", null, top, "第 " + (now + 1) + " 問目／全 " + total + " 問");
+        const dots = el("span", "path-dots", top); dots.setAttribute("aria-hidden", "true");
+        for (let i = 0; i < total; i += 1) el("i", i === now ? "is-now" : list[i] && solved(list[i]) ? "is-done" : "", dots);
+      }
+      const host = el("div", "path-use", card);
+      if (challenge) host.appendChild(challenge);
+      if (practice) host.appendChild(practice);
+      list.forEach((n, i) => n.classList.toggle("is-off", i !== now));
+      if (list[now] === challenge && challenge && challenge._labUpdate && !solved(challenge)) challenge._labUpdate();      // 前面留下的位置剛好就在目標上，也算
+      const row = acts();
+      if (now < list.length) {
+        const ok = solved(list[now]);
+        button(ok ? "btn btn-primary path-go" : "path-link", row, now + 1 < total ? (ok ? "次の問題" : "この問題はあとで") : "終わり", () => { item = now + 1; useCard(); focusCard(); });
+        if (now) button("path-link", row, "前の問題", () => { item = now - 1; useCard(); focusCard(); });
+        return;
+      }
+      if (now < total) {
+        head("テストの問題でもう一度"); card.insertBefore(card.lastChild, row);
+        const p = para("問題の図が立ち上がって、いまの器具になります。選択肢を一つずつ確かめます。"); card.insertBefore(p, row);
+        const b = button("btn btn-primary path-go", row, "問題を開く", () => { done.add("use"); keep(); marks(); exam.click(); });
+        b.setAttribute("aria-label", "立体で見る問題を開く");
+        button("path-link", row, "あとにする", () => { item = now + 1; useCard(); focusCard(); });
+        return;
+      }
+      done.add("use"); marks(); keep();
+      const right = list.filter(solved).length, next = document.getElementById("nav-next");
+      host.remove();
+      const h = head("この実験は終わりです"); card.insertBefore(h, row);
+      if (list.length) card.insertBefore(para(right === list.length ? "すべて正解です。" : list.length + " 問中 " + right + " 問正解。まちがえた問題はもう一度できます。"), row);
+      if (next && next.getAttribute("href")) {
+        const a = el("a", "btn btn-primary path-go", row); a.href = next.getAttribute("href");
+        a.textContent = "次：" + next.querySelector(".nav-title").textContent;
+      }
+      if (right < list.length) button("path-link", row, "まちがえた問題に戻る", () => { item = Math.max(0, list.findIndex(n => !solved(n))); useCard(); focusCard(); });
+      button("path-link", row, "結論を書く・ワークシートを印刷", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: "smooth" }); });
+    }
+    const home = () => { if (practice && finish && !finish.contains(practice)) finish.appendChild(practice); if (challenge) { challenge.classList.remove("is-off"); root.appendChild(challenge); } };
+
+    /* ---------- 換步驟 ---------- */
+    function marks() {
+      steps.forEach((s, i) => {
+        const b = tabs[s[0]], ok = done.has(s[0]) && s[0] !== at;
+        b.classList.toggle("is-now", s[0] === at); b.classList.toggle("is-done", ok);
+        if (s[0] === at) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+        b.firstChild.textContent = ok ? "✓" : String(i + 1);
+        b.setAttribute("aria-label", s[1] + (done.has(s[0]) ? "（済み）" : ""));
+      });
+    }
+    function focusCard() { const h = card.querySelector(".path-title") || card; if (!h.hasAttribute("tabindex")) h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) {} }
+    const quiet = () => {
+      const on = at === "why" || (at === "try" && innerWidth > 760), v = context.view3d;
+      root.classList.toggle("is-quiet", !on); if (v && v.captions && !root.classList.contains("is-touring")) v.captions(on);
+    };
+    function go(step, user) {
+      if (at === "use" && step !== "use") home();
+      at = step; root.dataset.step = step; card.innerHTML = ""; CARD[step]();
+      marks(); keep(); quiet();
+      if (!user) return;
+      focusCard();
+      const y = bar.getBoundingClientRect().top;
+      if (y < 0 || y > innerHeight * 0.5) bar.scrollIntoView({ block: "start", behavior: "smooth" });
+      fit(); if (api && api.rerender) requestAnimationFrame(() => { try { api.rerender(); } catch (e) {} });
+    }
+
+    /* 拉過六成的範圍就算看過，這時才公布答案 */
+    if (rel) {
+      const seen = () => {
+        const v = Number(rel.slider.read()); if (!isFinite(v)) return;
+        lo = Math.min(lo, v); hi = Math.max(hi, v); used = (hi - lo) / (rel.slider.max - rel.slider.min || 1);
+        if (at !== "try") return;
+        if (CARD.try.show) CARD.try.show();
+        if (used >= 0.6 && !tried) { tried = true; done.add("try"); keep(); CARD.try.paint(); }
+      };
+      seen(); rel.slider.el.addEventListener("input", seen);
+      const box = rel.slider.el.closest(".ctrl-stepper"); if (box) box.addEventListener("click", () => setTimeout(seen, 0));
+    } else {                                          // 沒有「一個量帶著一個量變」的實驗：動過任何一樣東西就算
+      const any = e => { if (tried || at !== "try" || !e.isTrusted || e.target.closest(".path-card")) return; tried = true; done.add("try"); keep(); root.classList.add("is-tried"); CARD.try.paint(); };
+      root.classList.toggle("is-tried", tried); side.addEventListener("click", any); side.addEventListener("input", any); if (visual) visual.addEventListener("pointerdown", any);
+    }
+
+    /* 畫布不要高過一個畫面：題目、讀數、畫布要同時看得到 */
+    function fit() {
+      const cv = q(".sim-canvas"); if (!cv || !wrap || !visual) return;
+      const ratio = cv.clientHeight / (cv.clientWidth || 1); if (!ratio) return;
+      if (innerWidth < 1000) {                        // 直拿的手機：實驗台黏在上面，不能佔掉半個螢幕；縮了還是太高就不黏
+        wrap.style.maxWidth = innerHeight > innerWidth ? Math.round(innerHeight * (innerWidth < 600 ? 0.29 : 0.36) / ratio) + "px" : "";
+        root.classList.toggle("no-stick", visual.offsetHeight > innerHeight * 0.55); return;
+      }
+      if (innerHeight < 560) { wrap.style.maxWidth = ""; return; }
+      const cap = q(".sim-caption"), rd = q(".sim-readout-panel");
+      const room = innerHeight - (visual.getBoundingClientRect().top + scrollY) - (cap ? cap.offsetHeight : 0) - (rd ? Math.min(150, rd.offsetHeight) : 0) - 34;
+      wrap.style.maxWidth = Math.round(Math.max(460, room / ratio + 12)) + "px";
+    }
+    let timer = 0;
+    const resized = () => { clearTimeout(timer); timer = setTimeout(() => { fit(); quiet(); if (api && api.rerender) { try { api.rerender(); } catch (e) {} } }, 140); };
+    addEventListener("resize", resized);
+
+    /* 題庫比實驗台晚到；答對一題時主要按鈕要跟著換 */
+    const watch = practice && new MutationObserver(() => { if (at === "use" && item < 99) useCard(); });
+    if (watch) watch.observe(practice, { childList: true });
+    const answered = e => { if (at === "use" && e.target.closest && e.target.closest(".path-use")) setTimeout(() => { if (at === "use") { const f = document.activeElement; useCard(); if (f && f.isConnected) f.focus({ preventScroll: true }); } }, 0); };
+    card.addEventListener("click", answered);
+    if (challenge) challenge.addEventListener("pl-cleared", () => { if (at === "use" && !challenge.classList.contains("is-off")) useCard(); });
+
+    if (context.dispose) context.dispose(() => {
+      if (watch) watch.disconnect();
+      home(); clearTimeout(timer); removeEventListener("resize", resized); document.removeEventListener("click", outside);
+      view.classList.remove("show-more");
+    });
+    const asked = (/[?&]step=(\w+)/.exec(location.hash) || [])[1];             // #pendulum?step=use：從複習清單、老師給的連結直接到那一步
+    const first = tabs[asked] ? asked : saved.s && tabs[saved.s] && !done.has("use") ? saved.s : done.has("use") ? "try" : steps[0][0];
+    go(first, false); fit();
+    PL.path = { go: s => { if (tabs[s]) go(s, true); }, get step() { return at; }, steps: steps.map(s => s[0]), more };
+    if (api && api.rerender) { try { api.rerender(); } catch (e) {} }
+  }
+
+  PL._hooks.onBuilt((context, api) => {
+    PL.path = null;
+    if (!wanted(context.root)) return;
+    try { build(context, api); }
+    catch (e) {                                     // 排不出來就用原本的版面，不能讓學生看到一半的頁面
+      console.warn("自習のレイアウトを作れないので、元のレイアウトを使います", e);
+      const v = document.getElementById("exp-view"); if (v) v.classList.remove("is-path");
+      context.root.classList.remove("is-path");
+    }
+  });
+})();

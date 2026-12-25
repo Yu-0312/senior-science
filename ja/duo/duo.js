@@ -41,7 +41,7 @@
   function fmt(v) {
     if (v == null || !isFinite(v)) return "—";
     const a = Math.abs(v);
-    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(2).replace("e", "×10^").replace("+", "");
+    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(2).replace(/e\+?(-?\d+)$/, (m, p) => "×10" + p.replace(/[-\d]/g, c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]));
     return String(Number(v.toPrecision(3)));
   }
   const withUnit = (v, unit) => fmt(v) + (unit ? " " + unit : "");

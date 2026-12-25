@@ -23,7 +23,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261223-0122";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-0016";
         document.head.appendChild(pre);
       }
     })();
@@ -46,8 +46,8 @@
   <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261223-0122" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261223-0122" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-0016" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-0016" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理実験室" />
@@ -56,7 +56,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+JP:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+JP:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261223-0122" />
+  <link rel="stylesheet" href="css/style.css?v=20261226-0016" />
 
   <script>
     window.MathJax = {
@@ -147,6 +147,7 @@
                 <a class="btn-hero" id="hero-resume" href="#home" hidden><span class="btn-hero-k">前回の続き</span><span class="btn-hero-v" id="hero-resume-title">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 <a class="btn-hero" id="hero-start" href="#home">最初の実験から始める<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 <button class="btn-hero ghost" id="hero-browse" type="button">単元一覧を見る<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+                <button class="hero-review" id="hero-review" type="button" hidden></button>
               </div>
               <dl class="hero-stats">
                 <div><dt class="hstat-l">単元</dt><dd class="hstat-n" id="stat-mod">0</dd></div>
@@ -222,7 +223,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></svg>
                 </span>
                 <span class="hero-mode-name">自習用（フル版）</span>
-                <span class="hero-mode-desc">課題の説明、グラフの読み方のヒント、一歩ずつのガイド付き</span>
+                <span class="hero-mode-desc">予想・操作・理解・練習を 1 ステップずつ</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>自習を始める</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </button>
               <a class="hero-mode duo" id="enter-duo" href="duo/">
@@ -250,25 +251,32 @@
                 <span class="hero-mode-go" aria-hidden="true"><span>組み立てを始める</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </a>
             </div>
-            <p class="hero-mode-hint">最初の 2 つは同じ実験を使っていて、画面に出す情報の量が違うだけです。「チャレンジ版」は実験ごとにステージになっていて、「自由実験室」では自分で実験を組み立てられます。</p>
           </section>
 
-          <section class="catalog" id="catalog" aria-labelledby="catalog-title">
+          <section class="catalog" id="catalog" aria-labelledby="catalog-title" data-view="module">
             <div class="section-label" id="catalog-title" data-sec="01">単元一覧</div>
-            <p class="section-intro">運動の表し方から原子と宇宙まで、全部で 12 単元あります。単元を選んでから、やりたい実験を選んでください。取り組んだ実験にはチェックが付きます。</p>
-            <div class="catalog-3d" id="catalog-3d" hidden>
-              <h3 class="catalog-3d-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>立体装置</h3>
-              <p class="catalog-3d-text">これらの実験の装置は手で回せます。正面、横、真上からの見え方にも切り替えられます。</p>
-              <ul class="catalog-3d-list" id="catalog-3d-list"></ul>
-            </div>
-            <div class="catalog-3d" id="catalog-exam" hidden>
-              <h3 class="catalog-3d-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20l3-7h12l3 7z"/><path d="M9 13V5h6v8M12 5V2"/></svg>問題の図が立ち上がる</h3>
-              <p class="catalog-3d-text">まず答えを選び、問題の図を立体にして、選択肢を一つずつ確かめます。</p>
-              <ul class="catalog-3d-list"></ul>
+            <div class="catalog-views" id="catalog-views" role="group" aria-label="目次の並べ方">
+              <button type="button" data-view="module" aria-pressed="true">単元別</button>
+              <button type="button" data-view="path" aria-pressed="false">中学から大学へ</button>
+              <button type="button" data-view="3d" aria-pressed="false">立体装置</button>
+              <button type="button" data-view="exam" aria-pressed="false">問題の図が立ち上がる</button>
             </div>
             <div class="catalog-explorer">
               <div class="catalog-modules" id="catalog-modules" role="tablist" aria-label="単元"></div>
               <div class="catalog-panel" id="catalog-panel" role="tabpanel" tabindex="0"></div>
+            </div>
+            <div class="learning-ladder" id="learning-ladder">
+              <p class="learning-ladder-intro">テーマを選びます。中学で見える現象から始めて、高校のモデルと測定、最後に大学の内容へ進みます。</p>
+              <div class="path-tabs" id="path-tabs" role="tablist" aria-label="テーマを選ぶ"></div>
+              <div class="path-timeline" id="path-timeline"></div>
+            </div>
+            <div class="catalog-panel catalog-set" id="catalog-3d">
+              <p class="catalog-intro">これらの実験の装置は手で回せます。正面、横、真上からの見え方にも切り替えられます。</p>
+              <ol class="catalog-list"></ol>
+            </div>
+            <div class="catalog-panel catalog-set" id="catalog-exam">
+              <p class="catalog-intro">まず答えを選び、問題の図を立体にして、選択肢を一つずつ確かめます。</p>
+              <ol class="catalog-list"></ol>
             </div>
           </section>
 
@@ -276,31 +284,30 @@
             <div class="study-center-head">
               <div>
                 <div class="section-label compact" id="study-center-title" data-sec="02">学習センター</div>
-                <p class="study-center-intro">進み具合はこの端末に保存されます。毎日やる実験の予定も立てられ、次に開いたときは前回の続きから始められます。</p>
+                <p class="study-center-intro">進み具合はこの端末に保存され、次に開くと続きから始められます。</p>
               </div>
-              <div class="save-status" id="save-status" aria-live="polite">この端末に保存</div>
+              <div class="save-status" id="save-status" aria-live="polite"></div>
             </div>
-            <div class="study-grid">
-              <article class="study-card today-card" id="today-plan-card">
-                <div class="study-card-kicker">今日の予定</div>
-                <h3 id="today-plan-title">まだ計画がありません</h3>
-                <p id="today-plan-summary">日数を選ぶと、まだやっていない実験を毎日の予定に均等に割り振ります。</p>
-                <div class="today-progress">
-                  <div class="today-progress-label"><span id="today-progress-text">0 / 0</span><span id="today-progress-percent">0%</span></div>
-                  <div class="today-progress-bar"><div id="today-progress-fill"></div></div>
-                </div>
-                <div class="study-card-actions compact-actions">
-                  <button class="study-btn primary" id="btn-next-unseen" type="button">次の未完了の実験</button>
-                </div>
-                <div class="today-task-list" id="today-task-list"></div>
-                <div class="review-focus">
-                  <div class="review-focus-title">復習を優先</div>
-                  <div class="review-focus-list" id="review-focus-list"></div>
-                </div>
-              </article>
-              <article class="study-card plan-card">
-                <div class="study-card-kicker">学習計画</div>
-                <h3>毎日の実験の予定を作る</h3>
+            <article class="study-card today-card" id="today-plan-card">
+              <h3 id="today-plan-title">次の実験</h3>
+              <p id="today-plan-summary">進み具合はこの端末に保存されます。</p>
+              <div class="today-progress" hidden>
+                <div class="today-progress-label"><span id="today-progress-text">0 / 0</span><span id="today-progress-percent">0%</span></div>
+                <div class="today-progress-bar"><div id="today-progress-fill"></div></div>
+              </div>
+              <div class="study-card-actions compact-actions">
+                <button class="study-btn primary" id="btn-next-unseen" type="button">始める</button>
+              </div>
+              <div class="today-task-list" id="today-task-list"></div>
+              <div class="review-focus" id="review-focus" hidden>
+                <div class="review-focus-title" id="review-focus-title">まちがえた問題を、今日もう一度</div>
+                <div class="review-focus-list" id="review-focus-list"></div>
+              </div>
+            </article>
+            <div class="study-folds">
+              <details class="study-fold">
+                <summary>毎日の計画を立てる</summary>
+                <p>日数を選ぶと、まだの実験を単元の順に毎日へ振り分けます。</p>
                 <div class="plan-controls">
                   <label>
                     <span>日数</span>
@@ -324,10 +331,9 @@
                   <button class="study-btn primary" id="btn-create-plan" type="button">計画を作る</button>
                   <button class="study-btn" id="btn-clear-plan" type="button">計画を消す</button>
                 </div>
-              </article>
-              <article class="study-card save-card">
-                <div class="study-card-kicker">学習データ</div>
-                <h3>進み具合のバックアップと復元</h3>
+              </details>
+              <details class="study-fold">
+                <summary>進み具合のバックアップと復元</summary>
                 <p>見た実験、練習問題、単元チェック、ふり返り、計画の設定が含まれます。</p>
                 <div class="study-card-actions">
                   <button class="study-btn primary" id="home-export-save" type="button">データを書き出す</button>
@@ -335,10 +341,9 @@
                   <button class="study-btn danger" id="btn-reset" type="button">進み具合をリセット</button>
                 </div>
                 <input id="import-save-file" type="file" accept="application/json,.json" hidden />
-              </article>
-              <article class="study-card offline-card">
-                <div class="study-card-kicker">オフラインとインストール</div>
-                <h3 id="offline-title">ネットがなくても使えます</h3>
+              </details>
+              <details class="study-fold">
+                <summary id="offline-title">ネットがなくても使えます</summary>
                 <p id="offline-status">オフラインの状態を確認しています…</p>
                 <div class="study-card-actions">
                   <button class="study-btn primary" id="btn-install" type="button" hidden>ホーム画面に追加</button>
@@ -348,19 +353,12 @@
                   <div class="offline-progress-bar"><div id="offline-progress-fill"></div></div>
                   <span id="offline-progress-text">準備しています…</span>
                 </div>
-              </article>
+              </details>
             </div>
           </section>
 
-          <section class="learning-ladder" id="learning-ladder" aria-labelledby="learning-ladder-title">
-            <div class="section-label" id="learning-ladder-title" data-sec="03">つながりで学ぶ</div>
-            <p class="learning-ladder-intro">テーマを 1 つ選んでください。中学で見た現象から始めて、高校のモデルと測定、最後に大学の内容へ進みます。どの段階からも対応する実験を開けます。</p>
-            <div class="path-tabs" id="path-tabs" role="tablist" aria-label="テーマを選ぶ"></div>
-            <div class="path-timeline" id="path-timeline"></div>
-          </section>
-
           <section class="openness" aria-labelledby="openness-title">
-            <div class="section-label" id="openness-title" data-sec="04">このプロジェクトについて</div>
+            <div class="section-label" id="openness-title" data-sec="03">このプロジェクトについて</div>
             <div class="hero-highlight" role="note" aria-label="設計の考え方">
               <span class="hero-highlight-k" aria-hidden="true">NOTE</span>
               <p><b>結論はあらかじめ書いたものではなく、測って出したものです。</b>単振り子の <span class="nowrap formula-inline">T ∝ √L</span>や「振幅で周期は変わらない」こと、二重スリットの <span class="nowrap formula-inline">Δx ∝ λL / d</span>も、プログラムが実際にパラメータを動かしてモデルから測った結果です。</p>
@@ -516,18 +514,18 @@
     </div>
   </section>
 
-  <script src="js/site-config.js?v=20261223-0122"></script>
-  <script src="js/safe.js?v=20261223-0122"></script>
-  <script src="js/curriculum.js?v=20261223-0122"></script>
-  <script src="js/advanced-curriculum.js?v=20261223-0122"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261223-0122"></script>
-  <script src="js/extension-registry.js?v=20261223-0122"></script>
-  <script src="js/open-curriculum.js?v=20261223-0122"></script>
-  <script src="js/school-curriculum.js?v=20261223-0122"></script>
-  <script src="js/exam-curriculum.js?v=20261223-0122"></script>
+  <script src="js/site-config.js?v=20261226-0016"></script>
+  <script src="js/safe.js?v=20261226-0016"></script>
+  <script src="js/curriculum.js?v=20261226-0016"></script>
+  <script src="js/advanced-curriculum.js?v=20261226-0016"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261226-0016"></script>
+  <script src="js/extension-registry.js?v=20261226-0016"></script>
+  <script src="js/open-curriculum.js?v=20261226-0016"></script>
+  <script src="js/school-curriculum.js?v=20261226-0016"></script>
+  <script src="js/exam-curriculum.js?v=20261226-0016"></script>
 
-  <script src="js/experiment-manifest.js?v=20261223-0122"></script>
+  <script src="js/experiment-manifest.js?v=20261226-0016"></script>
 
-  <script src="js/app.js?v=20261223-0122"></script>
+  <script src="js/app.js?v=20261226-0016"></script>
 </body>
 </html>

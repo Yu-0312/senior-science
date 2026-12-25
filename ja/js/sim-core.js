@@ -572,11 +572,13 @@
     return out === rgb ? color : rgba(out, out[3]);
   }
 
+  /* 科學記號寫成課本的樣子：4.80×10⁻¹⁹，不是程式的 4.80e-19 */
+  const sci = (n, d) => n.toExponential(d).replace(/e\+?(-?\d+)$/, (m, p) => "×10" + p.replace(/[-\d]/g, c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]));
   function fmt(n, d) {
     if (!isFinite(n)) return "—";
     d = d == null ? 2 : d;
     const a = Math.abs(n);
-    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return n.toExponential(2);
+    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return sci(n, 2);
     return n.toFixed(d).replace(/\.?0+$/, m => (m.indexOf(".") >= 0 ? "" : m));
   }
 
@@ -1999,7 +2001,7 @@
   function subscripts(node) {
     if (!node || !document.createTreeWalker || typeof NodeFilter === "undefined") return;
     const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), hits = [];
-    while (w.nextNode()) { const t = w.currentNode; SUB.lastIndex = 0; if (t.data.indexOf("_") >= 0 && SUB.test(t.data)) hits.push(t); }
+    while (w.nextNode()) { const t = w.currentNode; SUB.lastIndex = 0; if (t.data.indexOf("_") >= 0 && t.data.indexOf("\\(") < 0 && SUB.test(t.data)) hits.push(t); }      // 還沒排版的公式不能拆
     hits.forEach(t => {
       const f = document.createDocumentFragment();
       subParts(t.data).forEach(q => { if (q[1]) { const s = document.createElement("sub"); s.textContent = q[0]; f.appendChild(s); } else f.appendChild(document.createTextNode(q[0])); });
@@ -2744,7 +2746,7 @@
     draw: D,
     graph,
     loop,
-    col, fmt, sind, cosd, clamp, lerp, TAU, el,
+    col, fmt, sci, sind, cosd, clamp, lerp, TAU, el,
     lesson, templateGuide, subscripts,
     /* 給工具層（sim-tools.js）用的內部掛鉤 */
     _hooks: {

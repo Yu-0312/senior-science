@@ -1805,14 +1805,16 @@
         const rho = 1.10e-6;                    // 鎳鉻合金
         const A = Math.PI * Math.pow(dmm / 2000, 2);
         const R = rho * len / A;
+        // 課本的寫法：1.96×10⁻⁷，不是 1.96e-7
+        const sci = (n, d) => n.toExponential(d).replace(/e\+?(-?\d+)$/, (m, p) => "×10" + p.replace(/[-\d]/g, c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]));
         return {
           prompt: "ニクロム線（ρ = 1.10×10⁻⁶ Ω·m）の長さが " + len.toFixed(1) +
             " m、直径が " + dmm.toFixed(1) + " mm です。この抵抗 R を求めなさい。",
           answer: R,
           steps: [
-            "半径 r = " + dmm.toFixed(1) + " mm ÷ 2 = " + (dmm / 2).toFixed(2) + " mm = " + (dmm / 2000).toExponential(2) + " m",
-            "断面積 A = πr² = " + A.toExponential(3) + " m²",
-            "R = ρℓ/A = 1.10×10⁻⁶ × " + len.toFixed(1) + " ÷ " + A.toExponential(3),
+            "半径 r = " + dmm.toFixed(1) + " mm ÷ 2 = " + (dmm / 2).toFixed(2) + " mm = " + sci(dmm / 2000, 2) + " m",
+            "断面積 A = πr² = " + sci(A, 3) + " m²",
+            "R = ρℓ/A = 1.10×10⁻⁶ × " + len.toFixed(1) + " ÷ " + sci(A, 3),
             "R ≈ " + R.toFixed(2) + " Ω"
           ]
         };

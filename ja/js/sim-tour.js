@@ -107,12 +107,14 @@
     if (!opts.steps && PL.exam && PL.exam.active) PL.exam.close();
     const root = context.root, visual = root.querySelector(".sim-visual-panel");
     if (!visual) return null;
-    const steps = opts.steps || plan(context);
+    // 一步一步的版面：右欄本來就是「現在這一步」，導覽排在那裡；猜答案在第一步已經做過，不再問一次
+    const lane = !opts.steps && root.classList.contains("is-path") && root.querySelector(".path-side");
+    const steps = opts.steps || plan(context).filter(s => !(lane && s.choices));
     if (!steps.length) return null;
 
     // 緊跟在畫布下面：有些實驗的畫布下方還有步驟卡、放大窗，接在最後面就看不到了
     const box = el("section", "sim-tour"), under = visual.querySelector(".sim-canvas-wrap");
-    if (under && under.after) under.after(box); else visual.appendChild(box);
+    if (lane) lane.insertBefore(box, lane.firstChild); else if (under && under.after) under.after(box); else visual.appendChild(box);
     box.setAttribute("aria-label", opts.name || "ステップごとの案内");
     const count = el("p", "sim-tour-count", box);
     const body = el("div", "sim-tour-body", box); body.setAttribute("aria-live", "polite");
@@ -217,7 +219,7 @@
           b.addEventListener("click", () => { extra.querySelectorAll("button").forEach(q => q.classList.toggle("is-on", q === b)); });
         });
       } else if (s.kind === "watch") {
-        light([s.target]);
+        if (!lane) light([s.target]);          // 排在右欄時，這一步的主要按鈕就是它，不必同一顆鍵出現兩次
         if ((context.loops || []).some(l => l.running)) { text.textContent = "もう動いています。まずは何も変えずに、最初から最後まで見てください。"; done = true; next.textContent = "次へ"; }
         else next.textContent = s.target.textContent.trim();
       } else if (s.kind === "drag") {

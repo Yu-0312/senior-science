@@ -401,6 +401,14 @@
   /* ------------------------------------------------------------------
      引擎：掛進每個實驗建置完成後的生命週期
      ------------------------------------------------------------------ */
+  /* 一步一步的版面：問題排進右邊那一欄，不蓋住實驗台；只在「動手」這一步問 */
+  function mountCard(root, card) {
+    const side = root && root.classList.contains("is-path") && root.querySelector(".path-side");
+    if (side) { side.insertBefore(card, side.firstChild); card.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    else document.body.appendChild(card);
+  }
+  const offStep = root => root.classList.contains("is-path") && root.dataset.step !== "try";
+
   PL._hooks.onBuilt && PL._hooks.onBuilt(function (context) {
     if (document.documentElement.hasAttribute("data-embed-lab")) return;   // 關卡版有自己的題目
     // 教師演示：老師自己掌控節奏，觀察卡會把動畫停下來、蓋住實驗台
@@ -450,7 +458,7 @@
           return (v == null || typeof v !== "number") ? null : v;
         }
         function checkNear() {
-          if (busy) return;
+          if (busy || offStep(context.root)) return;
           points.forEach((p, i) => {
             if (!armed[i] || !p.near) return;
             const v = readValue(p);
@@ -468,7 +476,7 @@
         }
         context.onTick = function (dt, t) {
           if (previousTick) previousTick(dt, t);
-          if (busy) return;
+          if (busy || offStep(context.root)) return;
           points.forEach((p, i) => {
             if (!armed[i]) return;
             if (p.near) return;                       // near 型由 checkNear 處理
@@ -502,7 +510,7 @@
         busy = false;
         if (wasRunning) context.loops.forEach(l => { try { l.start(); } catch (e) {} });
       }, function onAnswered(correct) { AUTO.mark(context.id, "play", correct); });
-      document.body.appendChild(card);
+      mountCard(context.root, card);
     }
   });
 
@@ -557,7 +565,7 @@
   function nice(v) {
     if (v == null || !isFinite(v)) return "—";
     const a = Math.abs(v);
-    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(2).replace("e", "×10^").replace("+", "");
+    if (a !== 0 && (a >= 1e5 || a < 1e-3)) return PL.sci(v, 2);
     return String(Number(v.toPrecision(3)));
   }
   const withUnit = (v, u) => nice(v) + (u ? " " + u : "");
@@ -756,7 +764,7 @@
     const id = context.id, root = context.root;
     if (!root || !root.isConnected) return;     // 沒掛在頁面上（測試替身）：不出題，也不留輪詢計時器
     // 「帶我做一遍」「考題站起來」進行中，滑桿是導覽在拉：不跳出觀察題打斷
-    const guided = () => root.classList.contains("is-touring") || root.classList.contains("is-exam");
+    const guided = () => root.classList.contains("is-touring") || root.classList.contains("is-exam") || offStep(root);
     const loops = context.loops || [];
     const handWritten = !!(OBSERVE_POINTS[id] && OBSERVE_POINTS[id].length);
     const sliders = context.sliders || [];
@@ -789,7 +797,7 @@
         busy = false;
         if (wasRunning) loops.forEach(l => { try { l.start(); } catch (e) {} });
       }, function onAnswered(correct) { AUTO.mark(id, stage, correct); });
-      document.body.appendChild(card);
+      mountCard(context.root, card);
       return true;
     };
     // 指標與鍵盤狀態用模組層的單一監聽器（GLOBAL_INPUT），不在每次建置時往 window 加監聽——
@@ -856,7 +864,8 @@
     let changing = null, lastInput = 0;
     const sliderVals = () => sliders.map(s => s.read());
     root.addEventListener("input", e => {
-      if (!paramArmed || cardOpen() || guided()) return;
+      // 一步一步的版面自己會問「變大還變小」，不必再問一次
+      if (!paramArmed || cardOpen() || guided() || root.classList.contains("is-path")) return;
       const k = sliders.findIndex(s => s.el === e.target);
       if (k < 0) return;
       lastInput = Date.now();

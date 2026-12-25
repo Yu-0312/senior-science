@@ -119,70 +119,6 @@
     magnetism: { junior: "中学理科：磁石、磁界、電流がつくる磁界", senior: "高校物理：電流が磁場から受ける力、電磁誘導、モーター、発電機", next: "大学の電磁気学：場の重ね合わせ、ビオ・サバールの法則、誘導の式", observe: "電流、磁場、動く向きを切り替えて、ベクトル、針、誘導起電力の向きを先に予想してから確かめます。", exam: "向きを問う問題はまず右ねじの法則やフレミングの左手の法則、レンツの法則を使い、大きさの問題では角度と磁場の中にある長さを代入します。" },
     modern: { junior: "中学理科：原子、放射線、スペクトル、宇宙の観察", senior: "高校物理：光電効果、原子模型、原子核、相対性理論", next: "大学の現代物理：量子状態、エネルギー準位、確率による解釈", observe: "エネルギーの大きさ、波長、量子数を変えて、測定値にしきい値があるか、とびとびになるか、確率的に散らばるかを見ます。", exam: "まず、保存則、量子化、相対論、統計のどの問題なのかを見分けます。ミクロな現象がばらつくのは、公式が成り立たないからではありません。" }
   };
-  // 離開模組時用三題收束概念；題目刻意著重判斷與模型，不要求背誦公式。
-  const MODULE_CHECKPOINTS = {
-    kinematics: [
-      { prompt: "速度－時間グラフで、グラフの傾きはどの物理量を表しますか？", choices: ["変位", "加速度", "平均の速さ", "質量"], correct: 1, explanation: "速度がどれだけ速く変わるかが加速度なので、v-t グラフの傾きは加速度です。変位に対応するのはグラフの下の面積です。" },
-      { prompt: "空気抵抗を無視して、質量の違う物体を同じ高さから同時に落とすとどうなりますか？", choices: ["重いほうが先に着く", "軽いほうが先に着く", "同時に着く", "物体の体積による"], correct: 2, explanation: "自由落下の加速度はどれも g です。質量は重力と慣性の両方に効くので、落ちる時間には影響しません。" },
-      { prompt: "水平な地面での放物運動は、どの 2 つの独立した運動に分けるとよいですか？", choices: ["水平方向は等速、鉛直方向は等加速度", "水平方向は等加速度、鉛直方向は等速", "どちらの方向も等速", "どちらの方向も円運動"], correct: 0, explanation: "空気抵抗を無視すると、水平方向には合力がなく、鉛直方向は重力だけなので、2 つの方向を別々に考えられます。" }
-    ],
-    newton: [
-      { prompt: "物体が粗い壁に押しつけられて静止しているとき、壁からの静止摩擦力はふつうどうなっていますか？", choices: ["いつも μsN に等しい", "ちょうど重力とつり合っていて、最大値とは限らない", "必ず 0", "向きは必ず下向き"], correct: 1, explanation: "静止摩擦力は最大摩擦力の範囲内で大きさが変わります。止まっているときは、上向きに重力とつり合っていることが多いです。" },
-      { prompt: "運動方程式の F は何を表していますか？", choices: ["いちばん大きい 1 つの力", "物体が受ける合力", "重力", "摩擦力"], correct: 1, explanation: "F = ma の F は、すべての外力のベクトル和です。力を図に描いてから、方向ごとに合力を書きます。" },
-      { prompt: "作用と反作用について正しいものはどれですか？", choices: ["どちらも同じ物体にはたらく", "大きさが等しく向きが反対で、別々の物体にはたらく", "打ち消し合うので物体を動かせない", "止まっている物体だけにある"], correct: 1, explanation: "作用と反作用はそれぞれ別の物体にはたらくので、1 つの物体の力の図の中で打ち消し合うことはありません。" }
-    ],
-    momentum: [
-      { prompt: "衝突のあいだに系が受ける外力の力積を無視できるとき、保存されるのはどれですか？", choices: ["それぞれの物体の運動量", "系全体の運動量", "系の運動エネルギー", "それぞれの物体の速度"], correct: 1, explanation: "外力の力積を無視できれば、系全体の運動量は保存されます。物体 1 つ 1 つの運動量や速度は変わってもかまいません。" },
-      { prompt: "力－時間グラフの下の面積は何を表しますか？", choices: ["仕事", "運動量", "力積", "仕事率"], correct: 2, explanation: "力積 J = FΔt は運動量の変化 Δp に等しく、F-t グラフではグラフの下の面積になります。" },
-      { prompt: "完全非弾性衝突で 2 つの物体がくっついたとき、ふつう正しいのはどれですか？", choices: ["運動量の和も運動エネルギーの和も保存される", "運動量の和だけが保存される", "運動エネルギーの和だけが保存される", "どちらも保存されない"], correct: 1, explanation: "くっつくと運動エネルギーの一部が内部エネルギーや音、変形のエネルギーに変わります。それでも外力を無視できれば、運動量の和は保存されます。" }
-    ],
-    energy: [
-      { prompt: "物体にされた仕事の合計は、どの量の変化に等しいですか？", choices: ["位置エネルギー", "運動エネルギー", "質量", "運動量"], correct: 1, explanation: "仕事と運動エネルギーの関係 W = ΔK から、合力がした仕事がそのまま運動エネルギーの変化になります。" },
-      { prompt: "摩擦があるとき、力学的エネルギーが減るのは、ふつうエネルギーが何に変わったからですか？", choices: ["熱と内部エネルギー", "質量", "電荷", "完全に消えた"], correct: 0, explanation: "エネルギーはなくなりません。摩擦によって、目に見える力学的エネルギーが内部エネルギーや音など、取り出しにくい形に変わります。" },
-      { prompt: "保存力だけがはたらくとき、物体が高い所からすべり下りるとどうなりますか？", choices: ["位置エネルギーが増え、運動エネルギーが減る", "位置エネルギーが減り、運動エネルギーが増え、力学的エネルギーの和は変わらない", "力学的エネルギーの和は必ず増える", "速度は変わらない"], correct: 1, explanation: "重力による位置エネルギーが運動エネルギーに変わります。保存力以外の力が仕事をしなければ、2 つの和は一定です。" }
-    ],
-    gravity: [
-      { prompt: "円運動の「向心力」の意味として最も正しいものはどれですか？", choices: ["別にある新しい力", "中心を向く実際の力の合力", "いつも重力に等しい", "いつも速度と同じ向き"], correct: 1, explanation: "向心力は別の種類の力ではなく、「向心加速度を生む合力」の呼び名です。張力、摩擦力、重力などがその役をします。" },
-      { prompt: "人工衛星が地球のまわりを回るとき、向心力のおもなもとは何ですか？", choices: ["エンジンの推力", "地球の万有引力", "遠心力", "空気抵抗"], correct: 1, explanation: "衛星はずっと地球に向かって落ち続けていて、万有引力が速度の向きを変えることで軌道になります。" },
-      { prompt: "2 つの物体の距離を 2 倍にすると、万有引力の大きさははじめの何倍になりますか？", choices: ["2 倍", "1/2", "1/4", "4 倍"], correct: 2, explanation: "万有引力は距離の 2 乗に反比例します（F ∝ 1/r²）。距離が 2 倍になると、力は 4 分の 1 になります。" }
-    ],
-    shm: [
-      { prompt: "単振動のつり合いの位置にはどんな特徴がありますか？", choices: ["速度は必ず 0", "復元力が 0", "位置エネルギーが必ず最大", "加速度が必ず最大"], correct: 1, explanation: "つり合いの位置は復元力が 0 になる位置です。ここを通るとき、速さはふつう最大になります。" },
-      { prompt: "理想的なばね振り子の周期は T = 2π√(m/k) です。振幅が小さいとき、周期に関係しないのはどれですか？", choices: ["質量", "ばね定数", "振幅", "m と k の比"], correct: 2, explanation: "理想的な単振動では、周期は質量とばね定数で決まり、振幅を変えても周期は変わりません。" },
-      { prompt: "強制振動で共振が起こりやすい条件はどれですか？", choices: ["外から加える振動数が固有振動数に近い", "振幅が 0", "外力がまったくない", "質量が無限に大きい"], correct: 0, explanation: "外力がエネルギーを与えるリズムが固有振動数に近いと、エネルギーが効率よくたまり、振幅が大きくなります。" }
-    ],
-    thermal: [
-      { prompt: "温度の違う 2 つの物体を接触させると、熱は自然にどちら向きに移りますか？", choices: ["低温から高温", "高温から低温", "必ず両方向に同じだけ", "温度とは関係ない"], correct: 1, explanation: "外から仕事を加えなければ、エネルギーは熱として高温の物体から低温の物体へ移り、熱平衡になるまで続きます。" },
-      { prompt: "温度と熱量の違いを最もよく表しているのはどれですか？", choices: ["どちらもエネルギーの単位", "温度は状態を表し、熱量は温度差によって移るエネルギー", "熱量は固体にしかない", "温度が高いほど質量は必ず大きい"], correct: 1, explanation: "温度は系の状態を表す量で、熱量はエネルギーが系の境界をこえて移る形の 1 つです。" },
-      { prompt: "純物質がとけたり沸騰したりしているあいだ、熱を吸収し続けても温度はふつうどうなりますか？", choices: ["上がり続ける", "下がり続ける", "ほぼ一定", "必ず 0 になる"], correct: 2, explanation: "状態変化のあいだに吸収したエネルギーは、おもに分子の並び方や分子間の位置エネルギーを変えるのに使われます。これを潜熱といいます。" }
-    ],
-    waves: [
-      { prompt: "波の速さ、振動数、波長の関係式はどれですか？", choices: ["v = fλ", "v = f/λ", "v = λ/f", "f = vλ"], correct: 0, explanation: "1 秒間に f 個の波長分が通り、1 波長の長さが λ なので、波の速さは v = fλ です。" },
-      { prompt: "同じひもの張力と線密度を変えずに波源の振動数を変えたとき、変わらないのはどれですか？", choices: ["波の速さ", "波長", "周期", "節の数"], correct: 0, explanation: "波の速さは媒質の性質で決まります。振動数を上げると、v = fλ を保つように波長が短くなります。" },
-      { prompt: "同位相で振幅の近い 2 つの波が同じ場所で出会うと、何が起こりやすいですか？", choices: ["強め合う干渉で振幅が大きくなる", "完全に消えた", "波が止まる", "振動数が 0 になる"], correct: 0, explanation: "同位相なら山と山、谷と谷が重なって変位が足し合わされ、強め合います。" }
-    ],
-    optics: [
-      { prompt: "光が空気からガラスに斜めに入ると、屈折した光はふつうどうなりますか？", choices: ["法線から遠ざかる", "法線に近づく", "境界面に沿って進む", "進まなくなる"], correct: 1, explanation: "屈折率の大きい媒質に入ると光の速さが小さくなり、屈折の法則から屈折角が小さくなるので、法線に近づきます。" },
-      { prompt: "二重スリットの干渉じまの間隔 Δx に比例するのはどれですか？", choices: ["スリットの間隔 d", "スクリーンまでの距離 L", "スリットの数", "光の強さ"], correct: 1, explanation: "Δx = λL/d なので、スクリーンが遠いほど、また波長が長いほど、しまの間隔は広くなります。" },
-      { prompt: "凸レンズで遠くの物体の像を紙のスクリーンに映したとき、像はふつうどうなっていますか？", choices: ["正立の虚像", "倒立の実像", "像はできない", "色のついた影だけ"], correct: 1, explanation: "スクリーンに映せるのは必ず実像です。凸レンズで遠くの物体にピントを合わせると倒立の実像ができます。" }
-    ],
-    electric: [
-      { prompt: "直列回路で、それぞれの部品を流れる電流の大きさはふつうどうなっていますか？", choices: ["同じ", "抵抗に比例する", "すべて 0", "分岐点を通るたびに増える"], correct: 0, explanation: "直列回路は道が 1 本だけなので、定常状態ではどの断面を 1 秒間に通る電荷も同じで、電流は等しくなります。" },
-      { prompt: "オームの法則が成り立つ抵抗で、電圧と電流の関係はどれですか？", choices: ["U = IR", "U = I/R", "U = R/I", "U と I は関係ない"], correct: 0, explanation: "温度などの条件がほぼ一定なら、電圧 U は電流 I に比例し、比例定数が抵抗 R です。" },
-      { prompt: "電圧計を回路に正しくつなぐには、ふつうどうしますか？", choices: ["測りたい部品と直列につなぐ", "測りたい部品と並列につなぐ", "電源の両端に直接つなぐ", "どこにつないでも同じ"], correct: 1, explanation: "電圧計は両端の電位差を測る器具で、内部抵抗がとても大きいので、測りたい部品の両端に並列につなぎます。" }
-    ],
-    magnetism: [
-      { prompt: "導体に誘導起電力が生じるために必要な条件はどれですか？", choices: ["磁束が変化する", "磁場が止まっていて相対運動もない", "抵抗が 0", "導体が閉じた回路になっていない"], correct: 0, explanation: "ファラデーの電磁誘導の法則から、誘導起電力は磁束の変化から生じます。閉じた回路になっていれば、測れる誘導電流が流れます。" },
-      { prompt: "レンツの法則が表している誘導電流の向きはどれですか？", choices: ["いつも元の磁束の変化を強める", "磁束の変化を妨げる", "磁場の向きとは関係ない", "いつも時計回り"], correct: 1, explanation: "誘導の効果は、その原因になった磁束の変化に逆らう向きに生じます。これはエネルギー保存則の表れです。" },
-      { prompt: "一様な磁場の中で電流が流れる導線が受ける力は F = BIL sinθ です。最大になるのはいつですか？", choices: ["導線が磁場と平行", "導線が磁場と垂直", "電流が 0", "磁場が 0"], correct: 1, explanation: "sin 90° = 1 なので、電流の向きが磁場と垂直のとき、電流が磁場から受ける力が最大になります。" }
-    ],
-    modern: [
-      { prompt: "光電効果で、光を強くしても電子が飛び出さないのはどんなときですか？", choices: ["振動数が限界振動数より小さい", "振動数が限界振動数より大きい", "金属の表面がなめらか", "電子の数が多すぎる"], correct: 0, explanation: "光子 1 個のエネルギーは E = hf です。振動数が限界値より小さいと、どの光子も仕事関数をこえるエネルギーを持ちません。" },
-      { prompt: "原子のスペクトルがとびとびの線になることは、何を最もよく表していますか？", choices: ["エネルギー準位がとびとびであること", "エネルギーはすべて連続", "光の速さが色によって大きく違う", "電子が完全に止まっている"], correct: 0, explanation: "電子は決まったエネルギー準位のあいだでしか移れないので、吸収・放出する光子のエネルギーもとびとびの値になります。" },
-      { prompt: "放射性崩壊について正しいものはどれですか？", choices: ["どの原子も決まった時刻に崩壊する", "1 回の崩壊を正確に予測できる", "たくさんの原子は、予測できる半減期の統計的な規則にしたがう", "試料の量を 2 倍にすると半減期も 2 倍になる"], correct: 2, explanation: "1 個の原子がいつ崩壊するかはランダムですが、たくさん集まると、安定した指数関数的な減少と半減期が現れます。" }
-    ]
-  };
-
   function auditCurriculum() {
     const ids = FLAT.map(f => f.exp.id);
     const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
@@ -213,23 +149,6 @@
     return audit;
   }
 
-  function auditCheckpointBank() {
-    const moduleIds = C.modules.map(module => module.id);
-    const missingModules = moduleIds.filter(id => !Array.isArray(MODULE_CHECKPOINTS[id]) || MODULE_CHECKPOINTS[id].length !== 3);
-    const invalidQuestions = moduleIds.flatMap(id => (MODULE_CHECKPOINTS[id] || []).filter(question =>
-      !question.prompt || !Array.isArray(question.choices) || question.choices.length !== 4 || question.correct < 0 || question.correct >= question.choices.length || !question.explanation
-    ).map(question => ({ moduleId: id, prompt: question.prompt || "" })));
-    const audit = {
-      modules: moduleIds.length,
-      questions: moduleIds.reduce((total, id) => total + (MODULE_CHECKPOINTS[id] || []).length, 0),
-      missingModules,
-      invalidQuestions
-    };
-    window.PhysicsLabCheckpointAudit = audit;
-    if (missingModules.length || invalidQuestions.length) console.error("単元チェックの問題データのチェックに失敗", audit);
-    return audit;
-  }
-
   /*
    * localStorage 一律經過 safe.js：讀出來的形狀不對就退回預設值。
    * 以前這裡直接 new Set(JSON.parse(…))，存檔只要被寫成一個數字，網站每次開都停在空白頁。
@@ -241,9 +160,7 @@
   let viewed = new Set(store.strings("pl-progress"));
   let currentSim = null;
   let currentId = null;
-  let checkpointState = null;
   let openToken = 0;      // 延遲載入時用來辨識「這次開啟是否仍然有效」
-  let pendingChapterTarget = null;
   let initialized = false;
 
   function todayKey(date) {
@@ -335,7 +252,7 @@
    * 引擎和器材層是必要的，載不到就回報失敗；其餘外掛少一支只是少一個輔助功能，不擋實驗。
    * 失敗後下一次開實驗會整組重試（loadScript 不快取失敗）。
    */
-  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/sim-share.js"];
+  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/sim-share.js"];
   /* 立體器材、導覽、分享的樣式跟著引擎載入（css/bench.css），首頁不必先下載。載不到也不擋實驗 */
   let benchCss = null;
   function ensureBenchCss() {
@@ -357,7 +274,7 @@
       const core = loadScript(versioned("js/sim-core.js"));
       const addons = ENGINE_ADDONS.map(optional);
       const apparatus = loadScript(versioned("js/sim-apparatus.js"));
-      addons.push(optional("js/sim-observe.js"));
+      addons.push(optional("js/sim-observe.js"), optional("js/sim-path.js"));      // 自學版的步驟排在最後：前面的區塊都插好了才收得起來
       enginePromise = Promise.all([core, apparatus, ensureBenchCss()].concat(addons))
         .then(() => !!(engine() && engine().apparatus))
         .catch(err => { console.error(err); return false; })
@@ -377,11 +294,17 @@
   function ensureQuestionBank() {
     if (window.PhysicsLabQuestionBank) return Promise.resolve(true);
     if (!questionBankPromise) {
-      questionBankPromise = loadScript(versioned("js/question-bank.js"))
+      questionBankPromise = Promise.all(["js/question-bank.js", "js/practice.js"].map(src => loadScript(versioned(src))))
         .then(() => true)
         .catch(err => { console.error(err); questionBankPromise = null; return false; });
     }
     return questionBankPromise;
+  }
+  /* 題目練習與章節檢核（js/practice.js）：和題庫一起下載，第一次用到才建起來。還沒下載就回傳 null */
+  let practice = null;
+  function quiz() {
+    if (!practice && window.PhysicsLabPractice) practice = window.PhysicsLabPractice({ $, el, C, byId, store, engine, fmtNumber, todayKey, typeset, updateFinish, openExp, bridges: TEXTBOOK_BRIDGES });
+    return practice;
   }
 
   /*
@@ -451,12 +374,12 @@
    * 用 requestAnimationFrame 等一格，是要先讓瀏覽器完成重新排版，
    * 這時量到的容器寬度才是收合後的值。
    */
-  function applySidebarCollapsed(collapsed) {
+  function applySidebarCollapsed(collapsed, byUser) {
     const app = document.querySelector(".app");
     if (!app) return;
     if (collapsed) app.setAttribute("data-sidebar", "collapsed");
     else app.removeAttribute("data-sidebar");
-    store.set("pl-sidebar-collapsed", !!collapsed);
+    if (byUser) store.set("pl-sidebar", !!collapsed);            // 只記自己按的：以前每次開頁都寫，改預設值也不會生效
 
     const btn = $("#sidebar-toggle");
     if (btn) {
@@ -742,26 +665,33 @@
       list[to].focus();
     });
     selectCatalogModule(catalogModule);
-    renderCatalog3d();
+    document.querySelectorAll("#catalog-views button").forEach(b => {
+      b.hidden = b.dataset.view === "exam" && !Object.keys(window.PhysicsLabExams || {}).length;      // 日文版沒有考題
+      b.addEventListener("click", () => setCatalogView(b.dataset.view));
+    });
   }
-  /* 可以轉著看的實驗、有考題講解的實驗：目錄上方各一排連結，點了直接打開 */
-  function renderCatalog3d() {
-    const exams = window.PhysicsLabExams || {};
-    [["#catalog-3d", has3d, ""], ["#catalog-exam", id => exams[id], "?x=1", id => exams[id]]].forEach(row => renderCatalogRow(...row));
+  /* 目錄的排法：照模組、國中到大學、立體器材、考題。一次只攤開一種，切過去才產生內容 */
+  function setCatalogView(view) {
+    const sec = $("#catalog"), exams = window.PhysicsLabExams || {};
+    if (!sec) return;
+    sec.dataset.view = view;
+    document.querySelectorAll("#catalog-views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    if (view === "path") renderLearningLadder();
+    if (view === "3d") renderCatalogRow("#catalog-3d", has3d, "");
+    if (view === "exam") renderCatalogRow("#catalog-exam", id => exams[id], "?x=1", id => exams[id]);
   }
-  /* label：考題那一排寫考點（同一批實驗，寫實驗名稱的話兩排會一模一樣） */
+  /* 一份挑好的清單，樣子和模組裡的清單一樣。label：考題那一份寫考點，不然兩份會一模一樣 */
   function renderCatalogRow(name, pick, query, label) {
-    const box = $(name), list = box && box.querySelector("ul");
+    const list = $(name + " .catalog-list");
     if (!list) return;
-    const items = FLAT.filter(f => pick(f.exp.id));
-    box.hidden = !items.length;
     list.innerHTML = "";
-    items.forEach(f => {
-      const a = el("a", "catalog-3d-item", el("li", null, list));
-      a.href = "#" + f.exp.id + query;
-      a.style.setProperty("--m-color", f.mod.color);
-      a.textContent = label ? label(f.exp.id) : f.exp.title.replace(/[：（(].*$/, "");
-      a.title = f.exp.title;
+    FLAT.filter(f => pick(f.exp.id)).forEach((f, i) => {
+      const id = f.exp.id, done = viewed.has(id), a = el("a", "catalog-exp" + (done ? " is-done" : ""), el("li", null, list));
+      a.href = "#" + id + query;
+      const idx = el("span", "catalog-exp-idx", a); idx.textContent = done ? "✓" : String(i + 1); idx.setAttribute("aria-hidden", "true");
+      const text = el("span", "catalog-exp-text", a);
+      el("span", "catalog-exp-name", text).textContent = label ? label(id) : f.exp.title;
+      el("span", "catalog-exp-tag", text).textContent = label ? f.exp.title : f.mod.title;
     });
   }
   function selectCatalogModule(id, reveal) {
@@ -836,7 +766,7 @@
   function showCatalogModule(id) {
     catalogModule = id;
     const jump = () => {
-      selectCatalogModule(id, true);
+      setCatalogView("module"); selectCatalogModule(id, true);
       const sec = $("#catalog");
       if (sec) sec.scrollIntoView({ block: "start" });
       const tab = document.getElementById("catalog-tab-" + id);
@@ -853,7 +783,6 @@
     if (heroExperimentCount) heroExperimentCount.textContent = C.totalExperiments;
     buildCatalog();
     refreshHomeProgress();
-    renderLearningLadder();
     // 統計數字
     $("#stat-mod").textContent = C.totalModules;
     $("#stat-exp").textContent = C.totalExperiments;
@@ -1067,366 +996,6 @@
     if (nodes.length) MathJax.typesetPromise(nodes).catch(() => {});
   });
 
-  function compactText(text, fallback, limit) {
-    const raw = String(text || fallback || "").replace(/<[^>]*>/g, "").replace(/\\[()[\]]/g, "").replace(/\s+/g, " ").trim();
-    return raw.length > limit ? raw.slice(0, limit - 1) + "…" : raw;
-  }
-
-  function getPracticeDone() {
-    return new Set(store.strings("pl-practice-done"));
-  }
-
-  function setPracticeDone(id, done) {
-    const state = getPracticeDone();
-    if (done) state.add(id); else state.delete(id);
-    store.set("pl-practice-done", [...state]);
-  }
-
-  function getPracticeAnswers() {
-    return store.object("pl-practice-answers");
-  }
-
-  function setPracticeAnswer(id, answer) {
-    const state = getPracticeAnswers();
-    state[id] = answer;
-    store.set("pl-practice-answers", state);
-  }
-
-  function makeChoices(correctOption, distractors, seed) {
-    const options = distractors.slice(0, 3);
-    const correct = Math.abs(seed || 0) % (options.length + 1);
-    options.splice(correct, 0, correctOption);
-    return { options, correct };
-  }
-
-  /*
-   * 誘答選項的來源
-   * 樣板題原本的誘答是「只需背下名詞」這類明顯錯誤的敘述，用刪去法就能全對。
-   * 改成從「同模組其他實驗的學習重點」取材：每個選項都是真的物理敘述，
-   * 只是描述的不是這一個實驗，學生必須真的分辨概念才選得出來。
-   */
-  function neighbourDistractors(f, count, offset) {
-    const siblings = f.mod.experiments.filter(e => e.id !== f.exp.id && Array.isArray(e.points) && e.points.length);
-    /*
-     * 自己實驗的學習重點一個都不能當誘答：有些主題（如光譜與能階躍遷）
-     * 的兄弟實驗會出現相同敘述，若正解與某選項一模一樣，題目就有兩個
-     * 正確答案。先把本實驗全部重點集合成 Set，取樣時跳過。
-     */
-    const own = new Set((f.exp.points || []).map(p => compactText(p, f.exp.title, 72)));
-    const picked = [];
-    const shift = offset || 0;
-    // 以 order 當起點等距取樣，讓同一個實驗每次進來的誘答固定，方便師生討論。
-    for (let i = 0; i < siblings.length && picked.length < count; i += 1) {
-      const item = siblings[(f.order * 3 + shift + i * 5) % siblings.length];
-      const text = compactText(item.points[(f.order + shift + i) % item.points.length], item.title, 72);
-      if (text && !picked.includes(text) && !own.has(text)) picked.push(text);
-    }
-    while (picked.length < count) picked.push("この現象は、実験で測っている物理量とは直接関係しません。");
-    return picked;
-  }
-
-  /*
-   * 手寫題的選項洗牌。題庫裡正解固定寫在第 0 位（撰寫方便），渲染前若不洗牌，
-   * 「答案永遠是 A」等於把評量結果送給會看位置的學生。用與計算題同一套
-   * 「實驗 + 日期」種子決定順序：同一個學生同一天看到的排列固定，方便檢討。
-   */
-  function shuffleAuthoredQuestion(q, salt) {
-    const hash = questionSeed(String(salt || ""));
-    let state = (hash >>> 0) || 1;
-    const rand = () => {
-      state = (state + 0x9e3779b9) >>> 0;
-      let z = state;
-      z = Math.imul(z ^ (z >>> 16), 0x21f0aaad) >>> 0;
-      z = Math.imul(z ^ (z >>> 15), 0x735a2d97) >>> 0;
-      return ((z ^ (z >>> 15)) >>> 0) / 4294967296;
-    };
-    const options = q.options.slice();
-    let correct = q.correct;
-    // Fisher–Yates：洗選項的同時跟著搬正解索引
-    for (let i = options.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(rand() * (i + 1));
-      [options[i], options[j]] = [options[j], options[i]];
-      if (correct === i) correct = j; else if (correct === j) correct = i;
-    }
-    return Object.assign({}, q, { options, correct });
-  }
-
-  function buildPracticeQuestions(f) {
-    const { exp, mod } = f;
-    // 有逐題撰寫的題目就優先使用（渲染前洗牌）；其餘實驗由樣板生成。
-    const authored = window.PhysicsLabQuestionBank && window.PhysicsLabQuestionBank[exp.id];
-    if (Array.isArray(authored) && authored.length) {
-      return authored.map((q, i) => shuffleAuthoredQuestion(q, exp.id + "#" + i));
-    }
-
-    const points = Array.isArray(exp.points) && exp.points.length ? exp.points : [exp.concept || exp.title];
-    const core = compactText(points[0], exp.title, 72);
-    const support = compactText(points[1] || exp.concept, exp.title, 72);
-    const bridge = TEXTBOOK_BRIDGES[mod.id] || {};
-    const conceptChoices = makeChoices(core, neighbourDistractors(f, 3, 0), f.order);
-    /*
-     * 第二題改問「結論歸屬」：四句都是真的物理敘述，只有一句是這個實驗支持的。
-     * 正解取本實驗的第二個學習重點，誘答取別的實驗的重點（取樣偏移與第一題錯開，
-     * 不會出現同一句話在兩題裡重複登場）。
-     */
-    const claimChoices = makeChoices(
-      support,
-      neighbourDistractors(f, 3, 2),
-      f.order + 1
-    );
-    /*
-     * 第三題改問「觀察方法」：正解是本模組的觀察建議，誘答是其他模組的——
-     * 它們也都是正確的方法，只是用在這裡會文不對題。
-     */
-    const otherBridges = Object.keys(TEXTBOOK_BRIDGES).filter(id => id !== mod.id);
-    const methodDistractors = [];
-    for (let i = 0; i < otherBridges.length && methodDistractors.length < 3; i += 1) {
-      const text = TEXTBOOK_BRIDGES[otherBridges[(f.order + i) % otherBridges.length]].observe;
-      if (!methodDistractors.includes(text)) methodDistractors.push(text);
-    }
-    const methodChoices = makeChoices(
-      bridge.observe || "ほかの条件は変えずに 1 つの量だけを変え、測定値とグラフの変化を見比べます。",
-      methodDistractors,
-      f.order + 2
-    );
-    return [
-      {
-        type: "選択問題 · 考え方",
-        prompt: "「" + exp.title + "」の考え方を最もよく説明しているのはどれですか？",
-        options: conceptChoices.options,
-        correct: conceptChoices.correct,
-        hint: "シミュレーションでは一度に 1 本のスライダーだけを動かします。まず測定値を見て、次にグラフの傾き、面積、ピークが一緒に変わるかを見ます。",
-        answer: "パラメータの変化をこの考え方に結びつけます：" + core + "。結果が違って見えるときは、たいてい固定し忘れた条件がもう 1 つあります。"
-      },
-      {
-        type: "選択問題 · どの実験の結論か",
-        prompt: "4 人がそれぞれ「シミュレーションを見てわかったこと」を 1 文で書きました。「" + exp.title + "」の結果から言えるのは 1 つだけです。どれですか？",
-        options: claimChoices.options,
-        correct: claimChoices.correct,
-        hint: "それぞれの文の「何が原因で、何が起きるか」に印をつけてから、シミュレーションで実際に測った関係と比べます。",
-        answer: "この実験から言えるのは「" + support + "」です。ほかの文も物理としては正しいのですが、別の実験の結論なので、ここには当てはまりません。"
-      },
-      {
-        type: "選択問題 · 観察の進め方",
-        prompt: "「" + exp.title + "」のシミュレーションで関係をはっきり見るには、どの手順が最も適していますか？",
-        options: methodChoices.options,
-        correct: methodChoices.correct,
-        hint: "よい観察では、まず条件をそろえ、一度に 1 つの量だけを変えて、測定値やグラフの変化を記録して比べます。",
-        answer: "この単元のおすすめの手順：" + (bridge.observe || "ほかの条件は変えずに 1 つの量だけを変え、測定値とグラフの変化を見比べます。") + " ほかの選択肢はほかのテーマ（光や電気回路など）では正しい方法ですが、この実験に使うとちがうものを測ってしまいます。"
-      }
-    ];
-  }
-
-  /*
-   * 隨機化計算題
-   * 每個學生、每一天拿到的數值都不同，必須真的算出一個數字並輸入。
-   * 種子由「實驗 id + 使用者裝置代號 + 日期」決定：同一天重新整理是同一題
-   * （不會因為想換簡單的題目就一直重整），隔天或換人才會換題。
-   */
-  function deviceSeed() {
-    let seed = store.get("pl-seed", null);
-    if (typeof seed !== "number") {
-      seed = Math.floor(Math.random() * 2147483647);
-      store.set("pl-seed", seed);
-    }
-    return seed;
-  }
-
-  function questionSeed(expId) {
-    const base = deviceSeed() + todayKey().replace(/-/g, "");
-    let hash = 2166136261;
-    const text = expId + "|" + base;
-    for (let i = 0; i < text.length; i += 1) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return hash >>> 0;
-  }
-
-  function renderNumericQuestion(root, f, index) {
-    if (typeof window.PhysicsLabBuildNumericQuestion !== "function") return false;
-    const q = window.PhysicsLabBuildNumericQuestion(f.exp.id, questionSeed(f.exp.id));
-    if (!q) return false;
-
-    const id = f.exp.id + "-num";
-    const done = getPracticeDone();
-    const solved = done.has(id);
-
-    const item = el("article", "practice-item practice-numeric", root);
-    const head = el("div", "practice-head", item);
-    const type = el("span", "practice-type", head);
-    type.textContent = "Q" + (index + 1) + " · " + q.type;
-    const status = el("span", "practice-status", head);
-    status.textContent = solved ? "正解" : "未回答";
-
-    const prompt = el("p", "practice-question", item);
-    prompt.textContent = q.prompt;
-
-    const row = el("div", "numeric-row", item);
-    const input = el("input", "numeric-input", row);
-    input.type = "text";
-    input.inputMode = "decimal";
-    input.autocomplete = "off";
-    input.placeholder = "計算した値を入力";
-    input.setAttribute("aria-label", "解答欄");
-    if (q.unit) { const unit = el("span", "numeric-unit", row); unit.textContent = q.unit; }
-    const submit = el("button", "numeric-submit", row);
-    submit.type = "button"; submit.textContent = "答え合わせ";
-
-    const feedback = el("p", "practice-feedback" + (solved ? " is-correct" : ""), item);
-    feedback.hidden = !solved;
-    if (solved) feedback.textContent = "正解です。答えは " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "");
-
-    const actions = el("div", "practice-actions", item);
-    const hintBtn = el("button", "practice-btn", actions);
-    hintBtn.type = "button"; hintBtn.textContent = "ヒントを見る"; hintBtn.setAttribute("aria-expanded", "false");
-    const stepBtn = el("button", "practice-btn", actions);
-    stepBtn.type = "button"; stepBtn.textContent = "解き方を順に見る"; stepBtn.setAttribute("aria-expanded", "false");
-    const newBtn = el("button", "practice-btn", actions);
-    newBtn.type = "button"; newBtn.textContent = "別の問題";
-
-    const hint = el("div", "practice-detail", item); hint.hidden = true; hint.textContent = q.hint || "";
-    const steps = el("ol", "practice-detail numeric-steps", item); steps.hidden = true;
-    (q.steps || []).forEach(line => { const li = el("li", null, steps); li.textContent = line; });
-
-    const toggle = (btn, panel) => btn.addEventListener("click", () => {
-      panel.hidden = !panel.hidden;
-      btn.setAttribute("aria-expanded", String(!panel.hidden));
-    });
-    toggle(hintBtn, hint);
-    toggle(stepBtn, steps);
-
-    newBtn.addEventListener("click", () => {
-      // 換一題＝換種子；已作答狀態一併清掉
-      store.set("pl-seed", Math.floor(Math.random() * 2147483647));
-      setPracticeDone(id, false);
-      renderPractice(f);
-    });
-
-    function grade() {
-      const raw = input.value.trim().replace(/[，,\s]/g, "");
-      const value = Number(raw);
-      feedback.hidden = false;
-      if (!raw || !isFinite(value)) {
-        feedback.classList.remove("is-correct");
-        feedback.textContent = "先に数値を入力してください。";
-        return;
-      }
-      // 用相對容差，避免學生因為四捨五入位數不同被判錯
-      const tol = q.tolerance || 0.03;
-      const ok = Math.abs(value - q.answer) <= Math.abs(q.answer) * tol + 1e-9;
-      feedback.classList.toggle("is-correct", ok);
-      if (ok) {
-        feedback.textContent = "正解です。答えは " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "") +
-          "（許容誤差 ±" + (tol * 100).toFixed(0) + "%）";
-        status.textContent = "正解";
-        setPracticeDone(id, true);
-        steps.hidden = false;
-        stepBtn.setAttribute("aria-expanded", "true");
-      } else {
-        const off = ((value - q.answer) / q.answer) * 100;
-        feedback.textContent = "まだ違います。正しい値より" + (off > 0 ? "大きく" : "小さく") +
-          " " + Math.abs(off).toFixed(0) + "% ずれています。単位の換算と式の変形の向きを確かめてください。";
-        status.textContent = "もう一度";
-      }
-    }
-
-    submit.addEventListener("click", grade);
-    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); grade(); } });
-    return true;
-  }
-
-  function renderPractice(f) {
-    const root = $("#practice-list");
-    if (!root) return;
-    const done = getPracticeDone();
-    const answers = getPracticeAnswers();
-    root.innerHTML = "";
-    const questions = buildPracticeQuestions(f);
-    questions.forEach((q, index) => {
-      const id = f.exp.id + "-q" + index;
-      const item = el("article", "practice-item", root);
-      const head = el("div", "practice-head", item);
-      const type = el("span", "practice-type", head); type.textContent = "Q" + (index + 1) + " · " + q.type;
-      const savedAnswer = Number(answers[id]);
-      const solved = savedAnswer === q.correct || done.has(id);
-      const selectedAnswer = savedAnswer === q.correct ? savedAnswer : (solved ? q.correct : null);
-      const status = el("span", "practice-status", head); status.textContent = solved ? "正解" : "未回答";
-      const prompt = el("p", "practice-question", item);
-      prompt.textContent = q.prompt;
-      if (q.formula) {
-        // 公式是題幹的輔助行，不能蓋掉題目本身問什麼
-        const formula = el("span", "practice-formula", prompt); formula.innerHTML = q.formula;
-      }
-      const choices = el("div", "practice-options", item);
-      choices.setAttribute("role", "radiogroup");
-      choices.setAttribute("aria-label", "第 " + (index + 1) + " 問の選択肢");
-      const optionButtons = [];
-      q.options.forEach((choice, choiceIndex) => {
-        const option = el("button", "practice-option", choices); option.type = "button";
-        option.setAttribute("role", "radio");
-        option.setAttribute("aria-checked", String(selectedAnswer === choiceIndex));
-        if (solved) {
-          option.disabled = true;
-          if (choiceIndex === q.correct) option.classList.add("is-correct");
-        }
-        const label = el("span", "practice-option-key", option); label.textContent = String.fromCharCode(65 + choiceIndex);
-        const text = el("span", "practice-option-text", option); text.textContent = choice;
-        optionButtons.push(option);
-      });
-      const feedback = el("p", "practice-feedback" + (solved ? " is-correct" : ""), item);
-      feedback.setAttribute("aria-live", "polite");
-      feedback.hidden = !solved;
-      if (solved) feedback.textContent = "正解です。この判断は次の問題にも使えます。";
-      const actions = el("div", "practice-actions", item);
-      const hintBtn = el("button", "practice-btn", actions); hintBtn.type = "button"; hintBtn.textContent = "ヒントを見る"; hintBtn.setAttribute("aria-expanded", "false");
-      const answerBtn = el("button", "practice-btn", actions); answerBtn.type = "button"; answerBtn.textContent = "解説を見る"; answerBtn.setAttribute("aria-expanded", "false");
-      const hint = el("div", "practice-detail", item); hint.hidden = true;
-      const hintLabel = el("strong", null, hint); hintLabel.textContent = "ヒント：";
-      hint.append(document.createTextNode(q.hint));
-      const answer = el("div", "practice-detail", item); answer.hidden = true;
-      const answerLabel = el("strong", null, answer); answerLabel.textContent = "解説：";
-      answer.append(document.createTextNode(q.answer));
-      hintBtn.addEventListener("click", () => {
-        hint.hidden = !hint.hidden;
-        hintBtn.setAttribute("aria-expanded", String(!hint.hidden));
-      });
-      answerBtn.addEventListener("click", () => {
-        answer.hidden = !answer.hidden;
-        answerBtn.setAttribute("aria-expanded", String(!answer.hidden));
-      });
-      optionButtons.forEach((option, choiceIndex) => option.addEventListener("click", () => {
-        if (solved) return;
-        optionButtons.forEach(button => {
-          button.classList.remove("is-incorrect");
-          button.setAttribute("aria-checked", "false");
-        });
-        option.setAttribute("aria-checked", "true");
-        feedback.hidden = false;
-        if (choiceIndex !== q.correct) {
-          option.classList.add("is-incorrect");
-          feedback.classList.remove("is-correct");
-          feedback.textContent = "もう一度考えてみよう：" + q.hint;
-          return;
-        }
-        optionButtons.forEach(button => { button.disabled = true; });
-        option.classList.add("is-correct");
-        feedback.classList.remove("is-incorrect");
-        feedback.classList.add("is-correct");
-        feedback.textContent = "正解です。この判断は次の問題にも使えます。";
-        status.textContent = "正解";
-        answer.hidden = false;
-        answerBtn.setAttribute("aria-expanded", "true");
-        setPracticeAnswer(id, choiceIndex);
-        setPracticeDone(id, true);
-      }));
-    });
-    // 有隨機計算題的實驗，把它接在選擇題後面當作最後一題
-    renderNumericQuestion(root, f, questions.length);
-    typeset(root);
-    updateFinish();
-  }
-
   /* ------------------------------- 實驗進度：觀察點 → 完成實驗 -------------------------------
    * 實驗中由 sim-observe.js 在兩個階段彈出觀察題（播放時、改變參數後），
    * 這裡把進度畫在教材欄的「實驗進度」清單，全部觀察完再引導到最下方的總結題。
@@ -1475,7 +1044,7 @@
     });
   }
   function nudgeFinish() {
-    if (OBS.nudged) return;
+    if (OBS.nudged || $("#exp-view").classList.contains("is-path")) return;
     const st = finishStats();
     if (st.total && st.right === st.total) return;
     OBS.nudged = true;
@@ -1710,65 +1279,34 @@
   }
 
   /*
-   * 複習優先清單
-   * 原本只是「完成比例最低的三個模組」，那其實是「還沒讀」而不是「需要複習」。
-   * 改成綜合三個訊號排序，並直接告訴使用者為什麼這個模組排在前面：
-   *   1. 章節檢核答錯或略過（最強訊號：已經讀過但概念沒抓穩）
-   *   2. 練習題答錯過
-   *   3. 還沒讀完的比例
+   * 該複習的：答錯過、今天到期的題目（practice.js 記在 pl-review），加上沒有全對的章節檢核。
+   * 以前列的是「還沒讀完的模組」，那是進度，不是複習；而且點下去開的是沒做過的實驗。
    */
-  function reviewPriority(mod) {
-    const done = mod.experiments.filter(exp => viewed.has(exp.id)).length;
-    const total = mod.experiments.length || 1;
-    const checkpoint = store.get("pl-checkpoint-" + mod.id, null);
-    const answers = getPracticeAnswers();
-
-    let wrong = 0;
-    const doneSet = getPracticeDone();
-    mod.experiments.forEach(exp => {
-      Object.keys(answers).forEach(key => {
-        if (key.indexOf(exp.id + "-q") !== 0) return;
-        // 正解索引隨日期洗牌，不能拿保存的選項序號與原始題庫比對；
-        // 以「有作答紀錄但沒有答對標記」判定錯誤，與排列方式無關。
-        if (!doneSet.has(key)) wrong += 1;
-      });
-    });
-
-    let score = (1 - done / total) * 40;                       // 未讀比例：最多 40 分
-    let reason = "まだ全部見ていない";
-    if (checkpoint && checkpoint.skipped) { score += 45; reason = "単元チェックをスキップ"; }
-    else if (checkpoint && checkpoint.score != null && checkpoint.total) {
-      const rate = checkpoint.score / checkpoint.total;
-      if (rate < 1) { score += (1 - rate) * 60; reason = "チェック " + checkpoint.score + "/" + checkpoint.total; }
-    }
-    if (wrong > 0) { score += Math.min(30, wrong * 12); reason = "練習でまちがえた問題：" + wrong + " 問"; }
-    return { mod, done, total, score, reason, pct: done / total };
-  }
-
   function renderReviewFocus() {
-    const root = $("#review-focus-list");
-    if (!root) return;
-    root.innerHTML = "";
-    const modules = C.modules.map(reviewPriority)
-      .filter(item => item.score > 0)
-      .sort((a, b) => b.score - a.score || a.mod.no - b.mod.no)
-      .slice(0, 3);
-    if (!modules.length) {
-      const row = el("div", "review-focus-item", root);
-      const name = el("span", "review-focus-name", row);
-      name.textContent = "いま優先して復習する単元はありません。次の単元に進んでください。";
-      return;
-    }
-    modules.forEach(item => {
-      const row = el("button", "review-focus-item", root);
-      row.type = "button";
-      row.style.setProperty("--m-color", item.mod.color);
-      const name = el("span", "review-focus-name", row);
-      name.textContent = "単元 " + item.mod.no + " · " + item.mod.title + "（" + item.reason + "）";
-      const meta = el("span", "review-focus-meta", row); meta.textContent = item.done + " / " + item.total;
-      const firstUnseen = item.mod.experiments.find(exp => !viewed.has(exp.id)) || item.mod.experiments[0];
-      row.addEventListener("click", () => { if (firstUnseen) location.hash = "#" + firstUnseen.id; });
+    const box = $("#review-focus"), root = $("#review-focus-list");
+    if (!box || !root) return;
+    const all = store.object("pl-review"), today = todayKey(), due = {};
+    Object.keys(all).forEach(key => {
+      const id = key.replace(/-(?:[qm]\d+|num)$/, "");
+      if (byId[id] && all[key] && all[key].d <= today) due[id] = (due[id] || 0) + 1;
     });
+    root.innerHTML = "";
+    const row = (color, name, meta, href, go) => {
+      const a = el(href ? "a" : "button", "review-focus-item", root);
+      if (href) a.href = href; else { a.type = "button"; a.addEventListener("click", go); }
+      a.style.setProperty("--m-color", color);
+      el("span", "review-focus-name", a).textContent = name;
+      el("span", "review-focus-meta", a).textContent = meta;
+    };
+    Object.keys(due).sort((a, b) => byId[a].order - byId[b].order).slice(0, 5)
+      .forEach(id => row(byId[id].mod.color, byId[id].exp.title, "まちがい " + due[id] + " 問", "#" + id + "?step=use"));
+    C.modules.forEach(m => {
+      const c = store.get("pl-checkpoint-" + m.id, null);
+      if (c && c.total && c.score != null && c.score < c.total) row(m.color, "単元" + m.no + " · " + m.title, "単元チェック " + c.score + " / " + c.total, "", () => showCatalogModule(m.id));
+    });
+    box.hidden = !root.children.length;
+    const n = Object.values(due).reduce((a, b) => a + b, 0), hero = $("#hero-review");      // 首頁最上面也提一句，沒有就不出現
+    if (hero) { hero.hidden = !n; hero.textContent = "今日の復習は " + n + " 問"; hero.onclick = () => box.scrollIntoView({ block: "center", behavior: "smooth" }); }
   }
 
   function renderStudyCenter() {
@@ -1793,8 +1331,9 @@
     const progressBox = document.querySelector("#today-plan-card .today-progress");
     if (progressBox) progressBox.hidden = !today;
     if (!plan) {
-      title.textContent = "まだ計画がありません";
-      summary.textContent = "日数を選ぶと、まだやっていない実験を毎日の予定に均等に割り振ります。";
+      const next = FLAT.find(f => !viewed.has(f.exp.id));
+      title.textContent = next ? "次：" + next.exp.title : "全部の実験を一通り終えました";
+      summary.textContent = (next ? "単元" + next.mod.no + " · " + next.mod.title + "。" : "") + "これまでに " + viewed.size + " / " + FLAT.length + " 個の実験をしました。";
       renderTodayTasks(null, -1);
       return;
     }
@@ -1841,6 +1380,11 @@
     old.parentNode.replaceChild(next, old);
     return next;
   }
+  /* 自學版的版面：一步一步（預設，js/sim-path.js）或一次看全部 */
+  const stepwise = () => store.get("pl-layout", "path") !== "all";
+  window.addEventListener("pl-layout", () => { if (currentId) openExp(currentId); });
+  window.addEventListener("pl-typeset", e => typeset(e.detail));
+
   function openExp(id) {
     const f = byId[id];
     if (!f) { location.hash = ""; return; }
@@ -1849,7 +1393,7 @@
      * 以前放在函式最後，整頁內容剛換完就設捲動位置，等於強迫同步排版一次
      * （CPU 節流 4 倍時約 100 ms，是開實驗第二貴的一步）。剛載入網址時本來就在頁首，不必動。
      */
-    if (booted) { const main = $(".main"); if (main && main.scrollTop) main.scrollTop = 0; window.scrollTo(0, 0); }
+    if (booted) { const main = $(".main"); if (main && main.scrollTop) main.scrollTop = 0; window.scrollTo({ top: 0, behavior: "instant" }); }
     stopCurrentSim(); currentId = id;
     syncDemoMode();   // 一定在建置實驗之前：sim-core 建置時才讀模式
     const { exp, mod } = f;
@@ -1860,6 +1404,7 @@
 
     showView("exp");
     const view = $("#exp-view");
+    view.classList.toggle("is-path", stepwise() && !stageFlag());      // 建置之前就先收起來，畫面才不會跳一下
     view.style.setProperty("--m-color", mod.color);
     document.documentElement.style.setProperty("--m-color", mod.color); // 讓 canvas 也能取用模組色
 
@@ -1917,6 +1462,7 @@
     const simRoot = freshSimRoot();
     const token = ++openToken;
     const mount = () => {
+      view.classList.toggle("is-path", stepwise() && !stageFlag());
       simRoot.innerHTML = "";
       const loading = el("div", "sim-loading", simRoot);
       loading.setAttribute("role", "status");
@@ -1941,7 +1487,7 @@
     mount();
     // 本頁導覽那一列先把位置佔住（免得內容晚一格被往下推），內容等畫面排好再填
     const toc = $("#exp-toc");
-    if (toc) toc.hidden = document.body.classList.contains("stage-only");
+    if (toc) toc.hidden = view.classList.contains("is-path") || document.body.classList.contains("stage-only");
     scheduleExpToc();
 
     // 教材：公式與重點
@@ -1956,7 +1502,7 @@
      */
     ensureExperiment(exp.id).then(() => ensureQuestionBank()).then(() => {
       if (token !== openToken) return;
-      renderPractice(f);
+      if (quiz()) quiz().render(f);
     });
     typeset($("#guide-formula"));
 
@@ -2004,6 +1550,7 @@
    * 學生在捷運上斷線一下就以為這個實驗不存在。
    */
   function showSimProblem(root, state, retry) {
+    $("#exp-view").classList.remove("is-path");      // 模擬開不起來就沒有步驟可走：把概念、公式、題目攤開來，至少還能讀
     const box = el("div", "empty sim-problem", root);
     box.setAttribute("role", "alert");
     const msg = el("p", "sim-problem-text", box);
@@ -2067,7 +1614,7 @@
     const nav = $("#exp-toc");
     if (!nav) return;
     // 教師演示版是一頁式實驗台，沒有往下的內容
-    if (document.body.classList.contains("stage-only") || $("#exp-view").style.display === "none") {
+    if (document.body.classList.contains("stage-only") || $("#exp-view").matches('.is-path, [style*="display: none"]')) {
       if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
       nav.innerHTML = ""; tocTargets = []; nav.hidden = true;
       return;
@@ -2083,7 +1630,7 @@
     });
     found.sort((a, b) => a.top - b.top);
     // 和現在這一列完全一樣（同樣的區塊、同樣的節點）就不重建，目前標示的那一格也不會閃一下
-    if (!nav.hidden && found.length === tocTargets.length && nav.children.length === found.length &&
+    if (!nav.hidden && found.length === tocTargets.length && nav.children.length === found.length + 1 &&
         found.every((x, i) => tocTargets[i].key === x.key && tocTargets[i].node === x.node)) return;
     if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
     nav.innerHTML = "";
@@ -2099,6 +1646,9 @@
       node.classList.add("toc-anchor");
       tocTargets.push({ key, node });
     });
+    // 「一次看全部」的版面從這裡換回一步一步
+    const back = el("button", "exp-toc-link exp-toc-path", nav); back.type = "button"; back.textContent = "1 ステップずつ";
+    back.addEventListener("click", () => { store.set("pl-layout", "path"); openExp(currentId); });
     nav.hidden = tocTargets.length < 3;
     if (nav.hidden || typeof IntersectionObserver !== "function") return;
     // 以視窗上方三分之一那條線為準：穿過那條線的區塊就是「目前在看」的
@@ -2176,7 +1726,7 @@
      * （步進器的初始化、情境預設），以前這些也被當成動手操作：拋體運動一打開就被記成做過，
      * 用方向鍵掃過去照樣會把進度灌滿。
      */
-    const onInteract = e => { if (e.isTrusted && dwellId === id) completeExperiment(id); };
+    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
     dwellAbort = typeof AbortController === "function" ? new AbortController() : null;
     ["pointerdown", "input", "change"].forEach(type =>
       simRoot.addEventListener(type, onInteract, dwellAbort ? { passive: true, signal: dwellAbort.signal } : { once: true, passive: true })
@@ -2221,8 +1771,10 @@
       if (start) start.hidden = !!target;
       if (target) {
         resume.href = "#" + target.exp.id;
-        const title = $("#hero-resume-title"); if (title) title.textContent = target.exp.title;
-        resume.setAttribute("aria-label", "前回の実験の続き：" + target.exp.title);
+        const at = store.object("pl-path")[target.exp.id] || {}, step = !(at.d || []).includes("use") && { try: "操作", why: "理解", use: "練習" }[at.s];
+        const name = target.exp.title + (step ? "、" + step : "");
+        const title = $("#hero-resume-title"); if (title) title.textContent = name;
+        resume.setAttribute("aria-label", "前回の実験の続き：" + name);
       }
     }
   }
@@ -2270,8 +1822,8 @@
    * 重設完打開實驗，題目照樣顯示「答對」。現在把這些一起清掉；
    * 主題、側欄收合、離線下載與自訂實驗室的作品不是學習進度，留著。
    */
-  const PROGRESS_KEYS = ["pl-progress", "pl-last-viewed", "pl-practice-done", "pl-practice-answers", "pl-study-plan", "pl-seed", "pl-observe-done"];
-  const PROGRESS_PREFIXES = ["pl-checkpoint-", "pl-reflection-", "pl-predict-", "pl-puzzle-", "pl-challenge-", "pl-record-"];
+  const PROGRESS_KEYS = ["pl-progress", "pl-last-viewed", "pl-practice-done", "pl-practice-answers", "pl-study-plan", "pl-seed", "pl-observe-done", "pl-review"];
+  const PROGRESS_PREFIXES = ["pl-checkpoint-", "pl-reflection-", "pl-predict-", "pl-guess-", "pl-path", "pl-puzzle-", "pl-challenge-", "pl-record-"];
   function resetProgress() {
     confirmDialog({
       title: "学習の進み具合をすべて消しますか？",
@@ -2941,132 +2493,6 @@
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
-  /* ------------------------------- 章節檢核 ------------------------------- */
-  function showChapterCheckpoint(mod, nextMod) {
-    /*
-     * 章節檢核的選項也要洗牌。
-     * 題目資料為了撰寫方便常把正解放在第一個（生物、地科版 36 題全部是 A），
-     * 直接照順序顯示，學生很快就會發現「檢核一律選 A」，三題等於白考。
-     * 與練習題共用同一套「裝置 + 日期」種子：同一天重開順序不變，方便檢討；隔天換一種排列。
-     */
-    const questions = (MODULE_CHECKPOINTS[mod.id] || []).map((q, i) => {
-      const mixed = shuffleAuthoredQuestion({ options: q.choices, correct: q.correct }, "checkpoint:" + mod.id + "#" + i);
-      return Object.assign({}, q, { choices: mixed.options, correct: mixed.correct });
-    });
-    if (!questions || !questions.length) { openExp(pendingChapterTarget); return; }
-    checkpointState = { mod, nextMod, questions, index: 0, answers: [], completed: false };
-    const root = $("#chapter-checkpoint");
-    root.style.setProperty("--checkpoint-color", mod.color);
-    root.hidden = false;
-    document.body.classList.add("checkpoint-active");
-    renderCheckpoint();
-    setTimeout(() => $("#checkpoint-panel").focus(), 0);
-  }
-
-  function renderCheckpoint() {
-    const state = checkpointState;
-    const root = $("#checkpoint-content");
-    if (!state || !root) return;
-    root.innerHTML = "";
-
-    const kicker = el("p", "checkpoint-kicker", root);
-    kicker.textContent = "次へ進む前のまとめ · 単元 " + state.mod.no;
-    const title = el("h2", "checkpoint-title", root); title.id = "checkpoint-title";
-    title.textContent = state.mod.title + " 単元チェック";
-
-    if (state.completed) {
-      renderCheckpointResult(root, state);
-      return;
-    }
-
-    const intro = el("p", "checkpoint-intro", root);
-    intro.textContent = "「" + state.nextMod.title + "」に進む前に、3 問でこの単元のポイントを確認します。";
-    const progress = el("div", "checkpoint-progress", root);
-    const progressLabel = el("span", null, progress); progressLabel.textContent = "第 " + (state.index + 1) + " / " + state.questions.length + " 問";
-    const progressBar = el("div", "checkpoint-progress-bar", progress);
-    const progressFill = el("div", "checkpoint-progress-fill", progressBar);
-    progressFill.style.width = ((state.index + 1) / state.questions.length * 100) + "%";
-
-    const question = state.questions[state.index];
-    const questionTitle = el("h3", "checkpoint-question", root); questionTitle.textContent = question.prompt;
-    const choices = el("div", "checkpoint-choices", root);
-    const selected = state.answers[state.index];
-    question.choices.forEach((choice, choiceIndex) => {
-      const button = el("button", "checkpoint-choice", choices); button.type = "button";
-      button.disabled = selected !== undefined;
-      if (selected !== undefined) {
-        if (choiceIndex === question.correct) button.classList.add("correct");
-        else if (choiceIndex === selected) button.classList.add("incorrect");
-      }
-      const index = el("span", "checkpoint-choice-index", button); index.textContent = String.fromCharCode(65 + choiceIndex);
-      const label = el("span", "checkpoint-choice-label", button); label.textContent = choice;
-      button.addEventListener("click", () => {
-        if (checkpointState.answers[checkpointState.index] !== undefined) return;
-        checkpointState.answers[checkpointState.index] = choiceIndex;
-        renderCheckpoint();
-      });
-    });
-
-    if (selected !== undefined) {
-      const feedback = el("p", "checkpoint-feedback", root);
-      const correct = selected === question.correct;
-      feedback.innerHTML = "<strong>" + (correct ? "正解です。" : "もう一度考えてみよう。この問題で見るところは：") + "</strong>" + question.explanation;
-    }
-
-    const actions = el("div", "checkpoint-actions", root);
-    const skip = el("button", "checkpoint-skip", actions); skip.type = "button"; skip.textContent = "チェックを飛ばして進む";
-    skip.addEventListener("click", () => leaveCheckpoint());
-    if (selected !== undefined) {
-      const next = el("button", "checkpoint-next", actions); next.type = "button";
-      next.textContent = state.index === state.questions.length - 1 ? "結果を見る" : "次の問題";
-      next.addEventListener("click", () => {
-        if (checkpointState.index < checkpointState.questions.length - 1) {
-          checkpointState.index += 1;
-        } else {
-          checkpointState.completed = true;
-          const score = checkpointState.answers.reduce((total, answer, index) => total + (answer === checkpointState.questions[index].correct ? 1 : 0), 0);
-          store.set("pl-checkpoint-" + checkpointState.mod.id, { score, total: checkpointState.questions.length, completedAt: new Date().toISOString() });
-        }
-        renderCheckpoint();
-      });
-    }
-  }
-
-  function renderCheckpointResult(root, state) {
-    const score = state.answers.reduce((total, answer, index) => total + (answer === state.questions[index].correct ? 1 : 0), 0);
-    const result = el("div", "checkpoint-result-score", root); result.textContent = score;
-    const total = el("span", null, result); total.textContent = " / " + state.questions.length;
-    const note = el("p", "checkpoint-result-note", root);
-    note.textContent = score === state.questions.length
-      ? "3 問とも正解です。次の単元に進めます。"
-      : "今回の結果を記録しました。下の問題は、この単元に戻ってきたときの復習の手がかりになります。";
-    const review = el("div", "checkpoint-review", root);
-    state.questions.forEach((question, index) => {
-      const item = el("div", "checkpoint-review-item", review);
-      const correct = state.answers[index] === question.correct;
-      item.classList.add(correct ? "correct" : "incorrect");
-      item.textContent = (correct ? "できた · " : "要復習 · ") + question.explanation;
-    });
-    const actions = el("div", "checkpoint-actions", root);
-    const next = el("button", "checkpoint-next", actions); next.type = "button";
-    next.textContent = "次へ：「" + state.nextMod.title + "」";
-    next.addEventListener("click", () => leaveCheckpoint());
-  }
-
-  function leaveCheckpoint() {
-    const target = pendingChapterTarget;
-    // 略過也要留下記錄，否則每次跨章節都會再被同一組題目攔一次。
-    if (checkpointState && !checkpointState.completed) {
-      store.set("pl-checkpoint-" + checkpointState.mod.id, { score: null, skipped: true, completedAt: new Date().toISOString() });
-    }
-    checkpointState = null;
-    pendingChapterTarget = null;
-    const root = $("#chapter-checkpoint");
-    root.hidden = true;
-    document.body.classList.remove("checkpoint-active");
-    if (target && byId[target]) openExp(target);
-  }
-
   /*
    * 章節檢核該不該跳出來
    * 原本只要跨模組就一定攔一次：用方向鍵翻過章節交界、或回頭複習舊章節，
@@ -3085,7 +2511,7 @@
     if (!currentMod || !targetMod || currentMod.id === targetMod.id) return false;
     if (stageFlag()) return false;   // 老師上台切實驗時不能跳出學生用的章節小考
     if (checkpointDone(currentMod.id)) return false;
-    if (!Array.isArray(MODULE_CHECKPOINTS[currentMod.id]) || !MODULE_CHECKPOINTS[currentMod.id].length) return false;
+    if (!quiz() || !(quiz().checkpoints[currentMod.id] || []).length) return false;      // 題目還沒下載到就不攔
     const total = currentMod.experiments.length;
     const seen = currentMod.experiments.filter(e => viewed.has(e.id)).length;
     if (!total || seen / total < CHECKPOINT_MIN_RATIO) return false;
@@ -3114,20 +2540,14 @@
       showView("home"); document.title = "物理実験室｜動かして学ぶ中高の物理";
       if (wasExp) { selectCatalogModule(pickCatalogModule()); refreshHomeProgress(); }
       // 從實驗頁回來要回到頁首；一開站就在首頁時不動（免得打斷瀏覽器還原的捲動位置）
-      if (wasExp && booted) window.scrollTo(0, 0);
+      if (wasExp && booted) window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
     const target = byId[id];
     if (!target) { location.hash = ""; return; }
     const current = currentId ? byId[currentId] : null;
     if (shouldShowCheckpoint(current && current.mod, target.mod)) {
-      pendingChapterTarget = id;
-      if (checkpointState && checkpointState.mod.id === current.mod.id) {
-        checkpointState.nextMod = target.mod;
-        renderCheckpoint();
-      } else {
-        showChapterCheckpoint(current.mod, target.mod);
-      }
+      quiz().checkpoint(current.mod, target.mod, id);
       return;
     }
     openExp(id);
@@ -3274,7 +2694,6 @@
   /* ------------------------------- 啟動 ------------------------------- */
   function init() {
     auditCurriculum();
-    auditCheckpointBank();
     buildSidebar();
     buildHome();
     renderStudyCenter();
@@ -3285,9 +2704,9 @@
     });
     const sideBtn = $("#sidebar-toggle");
     if (sideBtn) {
-      applySidebarCollapsed(store.get("pl-sidebar-collapsed", false));
+      applySidebarCollapsed(store.get("pl-sidebar", stepwise()));
       sideBtn.addEventListener("click", () => {
-        applySidebarCollapsed(!document.querySelector(".app").matches('[data-sidebar="collapsed"]'));
+        applySidebarCollapsed(!document.querySelector(".app").matches('[data-sidebar="collapsed"]'), true);
       });
     }
     $("#menu-toggle").addEventListener("click", toggleSidebar);
@@ -3393,11 +2812,11 @@
         trapFocus(palette.querySelector(".palette-panel"), e);
         return;
       }
-      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.repeat && !checkpointState && !document.body.classList.contains("stage-only")) {
+      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.repeat && !(practice && practice.checking) && !document.body.classList.contains("stage-only")) {
         e.preventDefault(); openPalette(); return;
       }
-      if (checkpointState) {
-        if (e.key === "Escape") leaveCheckpoint();
+      if (practice && practice.checking) {
+        if (e.key === "Escape") practice.leaveCheckpoint();
         trapFocus($("#checkpoint-panel"), e);
         return;
       }

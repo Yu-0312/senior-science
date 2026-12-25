@@ -1,0 +1,173 @@
+/*
+ * sim-quiz.js — 量測題：答案由實驗台自己量出來
+ *
+ * 226 個實驗裡只有 41 個有專屬題目，其他 185 個以前用樣板出題
+ * （「下列何者最能說明『拋體運動』的主要觀念？」選項是別的實驗的重點），刪去法就能答，量不出懂不懂。
+ *
+ * 模型本來就知道答案：sim-insight.js 進場時已經量過每根滑桿對每個讀數的影響。
+ * 這裡把量到的關係變成四種題目，問的都是考試真的會問的事：
+ *   幾倍   只把 X 變成 2 倍，Y 變成幾倍（誘答是把平方當正比、把反比當正比）
+ *   無關   哪一個改了，Y 不會變
+ *   轉折   X 從小到大，Y 是一直變大，還是先變大再變小
+ *   挑一個 X 變大，哪一個讀數反而變小
+ * 每一題都能按「在實驗台上試」，滑桿真的拉一次給學生看。不必寫題目、不呼叫 AI，改了模型答案也會跟著對。
+ *
+ * 幾倍題一定實際量兩個點，和冪次差超過 2% 就不出；量不出乾淨關係的實驗，由 app.js 退回原本的題目。
+ */
+(function () {
+  "use strict";
+  const PL = window.PhysicsLab;
+  if (!PL || !PL._hooks) return;
+  const TIMES = { "0.0625": "16 分の 1", "0.125": "8 分の 1", "0.25": "4 分の 1", "0.5": "半分", "1": "変わらない", "2": "2 倍", "4": "4 倍", "6": "6 倍", "8": "8 倍", "16": "16 倍" };
+  /* 冪次 → [X 變幾倍, 正解, 誘答…, 規律, 最常見的誤會] */
+  const POWER = {
+    "1": [2, 2, [4, 1, 0.5], "2 つは比例します", ""],
+    "2": [2, 4, [2, 1, 8], "2 乗に比例します", "2 倍を選ぶと、ただの比例と考えたことになります。"],
+    "3": [2, 8, [2, 6, 4], "3 乗に比例します", "6 倍を選ぶと、3 乗を「3 をかける」と考えたことになります。"],
+    "4": [2, 16, [2, 4, 8], "4 乗に比例します", "8 倍を選ぶと、2 に 4 をかけたことになります。4 乗は 2 を 4 回かけます。"],
+    "1.5": [4, 8, [4, 16, 2], "その 2 乗が、もう一方の 3 乗に比例します", "4 倍を選ぶと、ただの比例と考えたことになります。"],
+    "0.5": [4, 2, [4, 16, 1], "平方根に比例します", "4 倍を選ぶと、ただの比例と考えたことになります。"],
+    "-1": [2, 0.5, [2, 0.25, 1], "2 つは反比例します", "2 倍を選ぶと、向きが逆になります。"],
+    "-2": [2, 0.25, [0.5, 4, 1], "2 乗に反比例します", "半分を選ぶと、ただの反比例と考えたことになります。"],
+    "-3": [2, 0.125, [0.5, 0.25, 1], "3 乗に反比例します", "半分を選ぶと、ただの反比例と考えたことになります。"],
+    "-0.5": [4, 0.5, [0.25, 2, 1], "平方根に反比例します", "4 分の 1 を選ぶと、ただの反比例と考えたことになります。"]
+  };
+  const quote = t => "「" + t + "」";
+  const plain = r => !r.slider.named && !/時間|經過|^ 分ごとに半分になります。$|^いま再生したあいだ、「$|^たった半減期の回数$|^ちょっと止めます：しばらく再生しましたが、測定値は変わりましたか？$|^つり合いの位置を通るときの速さ（最大の速さ）$|^ばね振り子がつり合いの位置を通る瞬間、エネルギーの状態はどうなっていますか？$|^まず「温度差」が何回半分になったかを数えて、そこからそのときの水温を求める。$|^コイルは電流の変化をさまたげる：スイッチを入れると、電流は時定数 τ = L\/R でだんだん増える$|^半減期 T½ が 1 回たつと、はじめに 400 個あった原子はおよそ何個残りますか？$|^半減期が n 回たつと、はじめの量のどれだけが残りますか？$|^後ろの車が止まった状態から発進します。速さが等しくなったとき間隔が最大になり、そこから縮みはじめます。$|^時刻 t \(s\)$|^時刻 t$|^時刻のカーソル（ドラッグして各時刻を見る）$|^時定数 $|^時定数 RC$|^時定数 τ = RC$|^時定数 τ$|^時定数 τ=L\/R$|^時定数 τ=RC$|^時定数は RC$|^書き出した時刻$|^音源が音速をこえると、前にいる観測者には、音源が通りすぎるまでまったく音が聞こえません。$/.test(r.slider.label) && r.slider.label !== r.readout.label;
+  const value = r => { if (r.number != null) return r.number; const m = /^\s*([-−+]?\d[\d,.]*(?:[eE][-+]?\d+)?)/.exec(String(r.value)); return m ? Number(m[1].replace(/,/g, "").replace("−", "-")) : null; };
+  const show = (v, o) => PL.fmt(v, Math.abs(v) >= 100 ? 0 : 2) + (o.unit ? (o.unit === "°" ? "°" : " " + o.unit) : "");
+  const seedOf = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+  function measure(context, api, ins) {
+    const sliders = ins.sliders, base = sliders.map(s => s.read()), out = [];
+    const put = (s, v) => { s.write(v); api.rerender(); };
+    const at = (s, v, r) => { put(s, v); const y = value(r); put(s, base[sliders.indexOf(s)]); return y; };
+    const lands = (s, v) => { const step = Number(s.el.step) || 0; return v >= s.min - 1e-9 && v <= s.max + 1e-9 && (!step || Math.abs((v - s.min) / step - Math.round((v - s.min) / step)) < 1e-6); };
+    /* 找一個好念、又停得到的起點，讓 x 和 k 倍的 x 都在範圍裡；優先用預設值附近 */
+    const startOf = (s, k) => {
+      const step = Number(s.el.step) || (s.max - s.min) / 100, d = base[sliders.indexOf(s)] || 1; let best = null, score = 1e9;
+      for (let i = 0, v = s.min; v * k <= s.max + 1e-9 && i < 1200; i += 1, v = s.min + i * step) {
+        const x = Number(v.toPrecision(6)); if (!(x > 0) || !lands(s, x * k)) continue;
+        const c = String(x).replace(/[.0]+$/, "").length * 0.8 + Math.abs(Math.log(x / Math.abs(d)));
+        if (c < score) { score = c; best = x; }
+      }
+      return best;
+    };
+    const ask = (kind, o) => out.push(Object.assign({ kind }, o));
+
+    /* 幾倍 */
+    ins.relations.filter(r => plain(r) && r.exponent != null && (r.r2 || 0) > 0.9995).forEach(r => {
+      const key = Object.keys(POWER).find(n => Math.abs(r.exponent - n) < 0.03); if (!key) return;
+      const [k, right, wrong, law, slip] = POWER[key], x0 = startOf(r.slider, k); if (x0 == null) return;
+      const x1 = Number((x0 * k).toPrecision(6)), y0 = at(r.slider, x0, r.readout), y1 = at(r.slider, x1, r.readout);
+      if (!y0 || y1 == null || Math.abs(y1 / y0 / right - 1) > 0.02) return;
+      ask("times", {
+        rel: r, weight: key === "1" ? 1 : 4, from: x0, to: x1,
+        prompt: "変えるのは" + quote(r.slider.label) + "：" + show(x0, r.slider) + " → " + show(x1, r.slider) + "。ほかはそのままで、" + quote(r.readout.label) + "はもとの何倍になりますか？",
+        right: TIMES[right], wrong: wrong.map(v => TIMES[v]),
+        answer: quote(r.readout.label) + "：" + show(y0, r.readout) + " → " + show(y1, r.readout) + "、" + law + "。" + slip
+      });
+    });
+    /* 無關 */
+    ins.relations.filter(r => plain(r) && r.direction === "flat").forEach(r => {
+      const others = ins.relations.filter(o => o.readout === r.readout && plain(o) && /up|down|peak/.test(o.direction) && o.relative > 0.08);
+      if (others.length < 2) return;
+      ask("same", {
+        rel: r, weight: 3, from: r.slider.min, to: r.slider.max,
+        prompt: "次のどれを変えると、" + quote(r.readout.label) + "は変わらないままですか？",
+        right: r.slider.label, wrong: others.slice(0, 3).map(o => o.slider.label),
+        answer: "" + quote(r.slider.label) + "：" + show(r.slider.min, r.slider) + " から " + show(r.slider.max, r.slider) + "、" + quote(r.readout.label) + "はずっと " + show(r.first, r.readout) + "。ほかのどれかを動かすと、いっしょに変わります。"
+      });
+    });
+    /* 轉折 */
+    ins.relations.filter(r => plain(r) && r.direction === "peak" && r.relative > 0.12).slice(0, 2).forEach(r => {
+      const pts = []; for (let i = 0; i <= 12; i += 1) { put(r.slider, r.slider.min + (r.slider.max - r.slider.min) * i / 12); pts.push([r.slider.read(), value(r.readout)]); }
+      put(r.slider, base[sliders.indexOf(r.slider)]);
+      if (pts.some(p => p[1] == null)) return;
+      const ys = pts.map(p => p[1]), span = Math.max(...ys) - Math.min(...ys), turns = [];
+      for (let i = 1, dir = 0; i < ys.length; i += 1) { const d = ys[i] - ys[i - 1]; if (Math.abs(d) < span * 0.015) continue; const s = Math.sign(d); if (s !== dir) { turns.push(s); dir = s; } }
+      // 一路平平的、只在一個點突然變（輸送帶和物體同速的那一刻摩擦力是零）不算轉折，問「先變大再變小」會誤導
+      const moving = ys.filter((y, i) => i && Math.abs(y - ys[i - 1]) >= span * 0.015).length;
+      if (turns.length !== 2 || moving < 5) return;
+      // 十三個點只夠看走勢；最高點落在哪裡，再到那附近細量一次
+      const top = turns[0] > 0, i = ys.indexOf(top ? Math.max(...ys) : Math.min(...ys)), a = pts[Math.max(0, i - 1)][0], b = pts[Math.min(12, i + 1)][0];
+      let m = pts[i];
+      for (let k = 0; k <= 24; k += 1) { put(r.slider, a + (b - a) * k / 24); const y = value(r.readout); if (y != null && (top ? y > m[1] : y < m[1])) m = [r.slider.read(), y]; }
+      put(r.slider, base[sliders.indexOf(r.slider)]);
+      ask("turn", {
+        rel: r, weight: 5, from: r.slider.min, to: r.slider.max,
+        prompt: "" + quote(r.slider.label) + "：" + show(r.slider.min, r.slider) + " から " + show(r.slider.max, r.slider) + "、" + quote(r.readout.label) + "はどう変わりますか？",
+        right: top ? "大きくなってから小さくなる" : "小さくなってから大きくなる", wrong: ["ずっと大きくなる", "ずっと小さくなる", top ? "小さくなってから大きくなる" : "大きくなってから小さくなる"],
+        answer: "" + quote(r.slider.label) + "が " + show(m[0], r.slider) + " のあたりで最も" + (top ? "大きく" : "小さく") + "、" + quote(r.readout.label) + "が " + show(m[1], r.readout) + "。"
+      });
+    });
+    /* 挑一個 */
+    sliders.forEach(s => {
+      const list = ins.relations.filter(r => r.slider === s && plain(r) && (r.direction === "flat" || r.relative > 0.08));
+      [["down", "小さくなる"], ["up", "大きくなる"], ["flat", "まったく変わらない"]].some(([dir, word]) => {
+        const hit = list.filter(r => r.direction === dir), other = list.filter(r => r.direction !== dir && r.direction !== "clamped" && r.direction !== "peak");
+        if (hit.length !== 1 || other.length < 2) return false;
+        const r = hit[0];
+        ask("pick", {
+          rel: r, weight: 2, from: s.min, to: s.max,
+          prompt: "変えるのは" + quote(s.label) + "だけです。大きくすると、次のどの値が" + word + "？",
+          right: r.readout.label, wrong: other.slice(0, 3).map(o => o.readout.label),
+          answer: quote(r.readout.label) + (dir === "flat" ? "はずっと " + show(r.first, r.readout) : "：" + show(r.first, r.readout) + " → " + show(r.last, r.readout)) + "。"
+        });
+        return true;
+      });
+    });
+    /* 變大還是變小：前面幾種湊不滿時才用，而且不重複「先猜」問過的那一組 */
+    ins.relations.filter(r => plain(r) && r !== ins.primary && /up|down/.test(r.direction) && r.relative > 0.15).sort((a, b) => (b.direction === "down") - (a.direction === "down") || b.relative - a.relative).slice(0, 2).forEach(r => ask("way", {
+      rel: r, weight: 0, from: r.slider.min, to: r.slider.max,
+      prompt: "" + quote(r.slider.label) + "を大きくします。ほかはそのままで、" + quote(r.readout.label) + "はどう変わりますか？",
+      right: r.direction === "up" ? "大きくなる" : "小さくなる", wrong: [r.direction === "up" ? "小さくなる" : "大きくなる", "変わらない", "大きくなってから小さくなる"],
+      answer: quote(r.readout.label) + "：" + show(r.first, r.readout) + " → " + show(r.last, r.readout) + "。"
+    }));
+
+    for (let pass = 0; pass < 2; pass += 1) sliders.forEach((s, i) => s.write(base[i]));
+    api.rerender();
+    return choose(out);
+  }
+
+  /* 挑三題：種類盡量不同，也盡量不要三題都問同一個讀數 */
+  function choose(all) {
+    const picked = [], used = new Set();
+    while (picked.length < 3 && all.length) {
+      const cost = q => q.weight - picked.filter(p => p.kind === q.kind).length * 5 - picked.filter(p => p.rel.readout === q.rel.readout).length - picked.filter(p => p.rel.slider === q.rel.slider).length * 1.5;
+      all.sort((a, b) => cost(b) - cost(a));
+      const q = all.shift(), key = q.rel.slider.label + "|" + q.rel.readout.label;
+      if (used.has(key) || new Set(q.wrong.concat(q.right)).size < q.wrong.length + 1) continue;
+      used.add(key); picked.push(q);
+    }
+    return picked;
+  }
+
+  /* 滑桿真的拉一次：從 a 到 b，約 1.4 秒 */
+  function sweep(context, s, a, b) {
+    const deck = context.root.querySelector(".sim-control-deck"), t0 = performance.now(); if (deck) deck.classList.add("show-rest");
+    const tick = now => {
+      if (!context.root.isConnected) return;
+      const k = Math.min(1, Math.max(0, (now - t0 - 350) / 1100)), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      s.write(a + (b - a) * e);
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    s.write(a); requestAnimationFrame(tick);
+  }
+
+  PL._quiz = (context, api, ins) => { try { return measure(context, api, ins); } catch (e) { console.warn("測定の問題を作れません", e); return []; } };
+  let current = null;
+  PL._hooks.onBuilt(context => { current = context; if (context.dispose) context.dispose(() => { if (current === context) current = null; }); });
+  /* app.js 要題目時呼叫：選項順序照實驗名稱固定，存下來的答案才對得上 */
+  PL.quiz = id => {
+    const ctx = current, list = ctx && ctx.id === id && ctx.insight && ctx.insight.quiz || [];
+    return list.map((q, n) => {
+      const seed = seedOf(id + n), at = seed % (q.wrong.length + 1), options = q.wrong.slice(); options.splice(at, 0, q.right);
+      return {
+        measured: true, type: "測って答える問題", prompt: q.prompt, options, correct: at,
+        hint: "わからないときは実験台で試せます。動かすのは" + quote(q.rel.slider.label) + "だけ、見るのは" + quote(q.rel.readout.label) + "。",
+        answer: q.answer, run: () => sweep(ctx, q.rel.slider, q.from, q.to)
+      };
+    });
+  };
+})();

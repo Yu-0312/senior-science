@@ -516,7 +516,7 @@
       rR.set(resistance(), 3);
       const fit = panel.draw([sLen.get() / A, resistance()]);
       if (fit && fit.slope > 0) {
-        rRho.set(fit.slope.toExponential(2));
+        rRho.set(PL.sci(fit.slope, 2));
         const e = errorPct(fit.slope, MATERIALS[key].rho);
         rErr.set(e == null ? "—" : e.toFixed(1));
       } else { rRho.set("2 回以上"); rErr.set("—"); }
@@ -582,7 +582,7 @@
       grip.place(x1 + 7, y);
 
       // 放左上角：左下角會被「可直接拖曳」提示蓋住
-      D.text(ctx, mat.label + "：ρ = " + mat.rho.toExponential(2) + " Ω·m",
+      D.text(ctx, mat.label + "：ρ = " + PL.sci(mat.rho, 2) + " Ω·m",
         16, 22, { color: PL.col("text-faint"), size: 11 });
     }
 
@@ -869,6 +869,10 @@
         curve.push([t, temperature(t)]);
         if (curve.length > 1200) curve.shift();
       }
+      show();
+    }, 40);
+    // 讀數和畫面一起更新：以前讀數只寫在迴圈裡，網站自己量關係時一直讀到舊的，就說散熱快慢和「溫差減半所需時間」沒有關係
+    function show() {
       draw();
       const env = sEnv.get(), T = temperature(t);
       rT.set(T, 1);
@@ -876,14 +880,14 @@
       rHalf.set(Math.log(2) / sK.get(), 0);
       const fit = drawCharts();
       rFit.set(fit ? Math.abs(fit.slope).toFixed(4) : "データを集めているところ");
-    }, 40);
+    }
 
     [sT0, sEnv, sK].forEach(s => s.el.addEventListener("input", reset));
     cv.onResize(draw); rawChart.onResize(drawCharts); logChart.onResize(drawCharts);
     anim.start();
     return {
       stop() { anim.stop(); cv.destroy(); rawChart.destroy(); logChart.destroy(); },
-      rerender() { draw(); drawCharts(); }
+      rerender: show
     };
   }});
 

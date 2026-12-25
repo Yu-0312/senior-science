@@ -155,7 +155,9 @@
       const total = m * g * h;
       const topKE = Math.max(0, m * g * (h - 2 * R));       // 到環頂還剩多少動能
       const critKE = 0.5 * m * g * R;                        // 環頂維持圓周所需的最小動能
-      return { total, topKE, critKE, margin: topKE - critKE, m, g, R, h };
+      // 剛好臨界（h = 2.5R）時相減會剩 -2×10⁻¹⁶，那是浮點誤差：當成 0，徽章才不會在課本的標準答案上亮紅燈
+      const gap = topKE - critKE;
+      return { total, topKE, critKE, margin: Math.abs(gap) < total * 1e-9 ? 0 : gap, m, g, R, h };
     }
 
     /* ---------------- 讀數 ---------------- */
