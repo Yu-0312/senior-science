@@ -250,7 +250,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
    #exp-view.is-path 由 app.js 在建置之前就加上，不屬於這一步的區塊從一開始就不出現。
    顏色只留一種重點色：要按的那顆鍵、這一步的標籤、要盯著看的那個讀數。
    =========================================================================== */
-#exp-view.is-path :is(#exp-toc, #exp-lead, #guide-card, #finish-card, #exp-learning-path, .exp-level-badge, .exp-level-hint),
+#exp-view.is-path :is(#exp-toc, #exp-lead, #guide-card, #finish-card, #exp-learning-path),
 #exp-view.is-path:not(.show-more) #learning-output { display: none; }
 #exp-view.is-path .exp-header { margin-bottom: 12px; }
 /* 教材欄收起來了，寬螢幕上那一欄讓給實驗台 */
@@ -472,7 +472,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 @media (max-width: 760px) {
   #exp-view.is-path .exp-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; margin-bottom: 8px; padding-top: 0; }
   #exp-view.is-path .exp-crumb { grid-column: 1; font-size: 12px; }
-  #exp-view.is-path .exp-crumb > :is(a:first-child, a:first-child + .sep, .exp-exam-tag) { display: none; }
+  #exp-view.is-path .exp-crumb :is(a:first-child, .sep, .exp-crumb-here, .exp-exam-book) { display: none; }      /* 一行只放模組和考試範圍 */
+  #exp-view.is-path .exp-exam-tag { margin-left: 2px; }
   #exp-view.is-path #exp-title { grid-column: 1; margin: 0; font-size: 20px; line-height: 1.35; }
   #exp-view.is-path .exp-present { grid-column: 2; grid-row: 1 / span 2; width: 42px; height: 42px; min-height: 0; padding: 0; justify-content: center; }
   #exp-view.is-path .exp-present span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

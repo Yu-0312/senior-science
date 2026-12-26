@@ -23,7 +23,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-1541";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-1935";
         document.head.appendChild(pre);
       }
     })();
@@ -46,8 +46,8 @@
   <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-1541" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-1541" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-1935" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-1935" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理実験室" />
@@ -56,7 +56,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+JP:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+JP:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261226-1541" />
+  <link rel="stylesheet" href="css/style.css?v=20261226-1935" />
 
   <script>
     window.MathJax = {
@@ -255,11 +255,22 @@
 
           <section class="catalog" id="catalog" aria-labelledby="catalog-title" data-view="module">
             <div class="section-label" id="catalog-title" data-sec="01">単元一覧</div>
-            <div class="catalog-views" id="catalog-views" role="group" aria-label="目次の並べ方">
-              <button type="button" data-view="module" aria-pressed="true">単元別</button>
-              <button type="button" data-view="path" aria-pressed="false">中学から大学へ</button>
-              <button type="button" data-view="3d" aria-pressed="false">立体装置</button>
-              <button type="button" data-view="exam" aria-pressed="false">問題の図が立ち上がる</button>
+            <div class="catalog-bar-top">
+              <div class="catalog-views" id="catalog-views" role="group" aria-label="目次の並べ方">
+                <button type="button" data-view="module" aria-pressed="true">単元別</button>
+                <button type="button" data-view="path" aria-pressed="false">中学から大学へ</button>
+                <button type="button" data-view="3d" aria-pressed="false">立体装置</button>
+                <button type="button" data-view="exam" aria-pressed="false">問題の図が立ち上がる</button>
+              </div>
+              <label class="catalog-scope">
+                <span>範囲</span>
+                <select class="scope-select" id="catalog-scope">
+                  <option value="">すべて</option>
+                  <option value="gsat">台湾の共通テストの範囲</option>
+                  <option value="ast">台湾の科目別試験の範囲</option>
+                  <option value="junior">中学の範囲</option>
+                </select>
+              </label>
             </div>
             <div class="catalog-explorer">
               <div class="catalog-modules" id="catalog-modules" role="tablist" aria-label="単元"></div>
@@ -310,6 +321,15 @@
                 <p>日数を選ぶと、まだの実験を単元の順に毎日へ振り分けます。</p>
                 <div class="plan-controls">
                   <label>
+                    <span>範囲</span>
+                    <select class="scope-select" id="plan-scope">
+                      <option value="">すべて</option>
+                      <option value="gsat">台湾の共通テストの範囲</option>
+                      <option value="ast">台湾の科目別試験の範囲</option>
+                      <option value="junior">中学の範囲</option>
+                    </select>
+                  </label>
+                  <label>
                     <span>日数</span>
                     <select id="plan-days">
                       <option value="7">7 日間の集中</option>
@@ -322,11 +342,8 @@
                     <span>日数を入力</span>
                     <input id="custom-days" type="number" min="3" max="120" value="21" />
                   </label>
-                  <label>
-                    <span>1 日の時間（分）</span>
-                    <input id="plan-minutes" type="number" min="10" max="180" step="5" value="35" />
-                  </label>
                 </div>
+                <p class="plan-preview" id="plan-preview" aria-live="polite"></p>
                 <div class="study-card-actions">
                   <button class="study-btn primary" id="btn-create-plan" type="button">計画を作る</button>
                   <button class="study-btn" id="btn-clear-plan" type="button">計画を消す</button>
@@ -514,18 +531,18 @@
     </div>
   </section>
 
-  <script src="js/site-config.js?v=20261226-1541"></script>
-  <script src="js/safe.js?v=20261226-1541"></script>
-  <script src="js/curriculum.js?v=20261226-1541"></script>
-  <script src="js/advanced-curriculum.js?v=20261226-1541"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261226-1541"></script>
-  <script src="js/extension-registry.js?v=20261226-1541"></script>
-  <script src="js/open-curriculum.js?v=20261226-1541"></script>
-  <script src="js/school-curriculum.js?v=20261226-1541"></script>
-  <script src="js/exam-curriculum.js?v=20261226-1541"></script>
+  <script src="js/site-config.js?v=20261226-1935"></script>
+  <script src="js/safe.js?v=20261226-1935"></script>
+  <script src="js/curriculum.js?v=20261226-1935"></script>
+  <script src="js/advanced-curriculum.js?v=20261226-1935"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261226-1935"></script>
+  <script src="js/extension-registry.js?v=20261226-1935"></script>
+  <script src="js/open-curriculum.js?v=20261226-1935"></script>
+  <script src="js/school-curriculum.js?v=20261226-1935"></script>
+  <script src="js/exam-curriculum.js?v=20261226-1935"></script>
 
-  <script src="js/experiment-manifest.js?v=20261226-1541"></script>
+  <script src="js/experiment-manifest.js?v=20261226-1935"></script>
 
-  <script src="js/app.js?v=20261226-1541"></script>
+  <script src="js/app.js?v=20261226-1935"></script>
 </body>
 </html>

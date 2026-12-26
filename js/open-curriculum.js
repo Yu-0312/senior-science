@@ -75,7 +75,7 @@
       description: "從描述運動、畫圖，到用模型預測振動與天體運動。",
       stages: [
         { level: "國中打底", kind: "junior", note: "先用反應尺、超音波測距與自由落體，把位置與時間量出來。", ids: ["reaction-time", "motion-sensor", "freefall"] },
-        { level: "高中建模", kind: "senior", note: "再用運動圖像、牛頓定律與能量守恆解題。", ids: ["uniform-accel", "newton2", "energy-track"] },
+        { level: "高中建模", kind: "senior", note: "再用運動圖像、牛頓定律與能量守恆解題，一路算到繞著地球轉的衛星。", ids: ["uniform-accel", "newton2", "energy-track", "conical-pendulum", "satellite-orbit"] },
         { level: "大學延伸", kind: "university", note: "最後把轉動、物理擺與耦合振子放上實驗台，看多物體系統怎麼動。", ids: ["rotation-dynamics", "physical-pendulum", "coupled-oscillators"] }
       ]
     },
@@ -84,39 +84,39 @@
       title: "熱與能量",
       description: "從溫度與熱傳遞，走到能量流動及不可逆過程。",
       stages: [
-        { level: "國中打底", kind: "junior", note: "先分辨溫度、熱與物態變化，並用試管噴塞理解內能如何轉成機械能。", ids: ["gas-laws", "heat", "phase-change", "heat-engine-principle"] },
-        { level: "高中建模", kind: "senior", note: "用熱力學第一定律、熱傳遞與熱量計把能量帳量出來。", ids: ["thermo1", "heat-transfer", "calorimetry-mixing"] },
+        { level: "國中打底", kind: "junior", note: "先分辨溫度、熱與物態變化，看熱怎麼傳、怎麼量，再用試管噴塞理解內能如何轉成機械能。", ids: ["heat", "heat-transfer", "calorimetry-mixing", "phase-change", "brownian-diffusion", "heat-engine-principle", "four-stroke-engine"] },
+        { level: "高中建模", kind: "senior", note: "用熱功當量和熱力學第一定律把能量帳算清楚，再從分子的碰撞看懂氣體的壓力。", ids: ["friction-thermal", "thermo1", "gas", "gas-laws"] },
         { level: "大學延伸", kind: "university", note: "用導熱棒與冷卻曲線，把熱流寫成可以量測的定律。", ids: ["heat-conduction", "newton-cooling"] }
       ]
     },
     {
       id: "wave-optics",
       title: "波動與光",
-      description: "由可見的振動與聲音出發，逐步讀懂干涉、繞射與頻譜。",
+      description: "由可見的振動與聲音出發，逐步讀懂干涉與繞射。",
       stages: [
-        { level: "國中打底", kind: "junior", note: "從波的種類、聲音特性與光影現象建立畫面。", ids: ["wave-types", "sound-properties", "shadow-pinhole"] },
-        { level: "高中建模", kind: "senior", note: "以疊加、駐波與干涉繞射連結波形和觀測結果。", ids: ["superposition", "standing-wave", "double-slit", "diffraction"] },
-        { level: "大學延伸", kind: "university", note: "再從弦的諧波聽出音色，並比較近場與遠場繞射。", ids: ["string-harmonic-spectrum", "fresnel-diffraction"] }
+        { level: "國中打底", kind: "junior", note: "從波的種類、聲音特性與光影現象建立畫面。", ids: ["wave-types", "sound-properties", "sound-vacuum", "shadow-pinhole", "plane-mirror"] },
+        { level: "高中建模", kind: "senior", note: "以疊加、駐波與干涉繞射連結波形和觀測結果。", ids: ["superposition", "standing-wave", "ripple-tank", "apparent-depth", "double-slit", "diffraction"] },
+        { level: "大學延伸", kind: "university", note: "再聽兩支音叉的拍、用光柵把譜線分開，並比較近場與遠場繞射。", ids: ["beats", "grating", "fresnel-diffraction"] }
       ]
     },
     {
       id: "electromagnetism",
       title: "電與磁",
-      description: "從安全量測電路，到訊號處理與磁場疊加的進階模型。",
+      description: "從安全量測電路，到電磁感應與訊號處理。",
       stages: [
-        { level: "國中打底", kind: "junior", note: "先以電壓、電流、電阻和磁場方向建立操作感。", ids: ["ohms", "resistors", "current-field"] },
-        { level: "高中建模", kind: "senior", note: "進一步量測電容、電磁感應與交流共振的變化。", ids: ["capacitor", "induction", "rlc-resonance"] },
-        { level: "大學延伸", kind: "university", note: "最後用頻率響應與電流元疊加描述真實系統。", ids: ["bode-low-pass", "biot-savart-axis"] }
+        { level: "國中打底", kind: "junior", note: "先以摩擦起電、電壓、電流、電阻和磁場方向建立操作感。", ids: ["triboelectric", "ohms", "resistors", "current-field", "solenoid-field"] },
+        { level: "高中建模", kind: "senior", note: "從電荷之間的力、等位線與電容，走到電磁感應和發電機。", ids: ["coulomb", "equipotential-mapping", "parallel-plate-capacitor", "induction", "ac-generator"] },
+        { level: "大學延伸", kind: "university", note: "最後看電容怎麼充放電、電路怎麼共振，用頻率響應描述真實系統。", ids: ["capacitor", "rlc-resonance", "bode-low-pass"] }
       ]
     },
     {
       id: "modern",
       title: "光、原子與量子",
-      description: "從色光與光譜的可見現象，走向量子化的能階模型。",
+      description: "從色光與原子的可見線索，走向量子化的能階模型。",
       stages: [
-        { level: "國中打底", kind: "junior", note: "先透過色光混合、色散與稜鏡觀察光的線索。", ids: ["rgb-color-mixing", "dispersion", "prism-spectrometer"] },
-        { level: "高中建模", kind: "senior", note: "以光電效應、發射光譜與油滴實驗建立量子化的觀念。", ids: ["photoelectric", "spectroscopy", "millikan"] },
-        { level: "大學延伸", kind: "university", note: "最後用散射實驗與蓋革計數，看原子核與量子的隨機性。", ids: ["rutherford", "geiger-statistics"] }
+        { level: "國中打底", kind: "junior", note: "先看色光怎麼混合、三稜鏡怎麼把白光分開，再認識原子的結構。", ids: ["rgb-color-mixing", "dispersion", "atom-structure"] },
+        { level: "高中建模", kind: "senior", note: "以散射、光電效應、發射光譜與油滴實驗建立原子核與量子化的觀念。", ids: ["rutherford", "photoelectric", "spectroscopy", "millikan", "bohr-hydrogen", "matter-wave", "mass-energy"] },
+        { level: "大學延伸", kind: "university", note: "最後用分光計量譜線、用蓋革計數看衰變的隨機性，再走進半導體。", ids: ["prism-spectrometer", "geiger-statistics", "semiconductor-led"] }
       ]
     }
   ];

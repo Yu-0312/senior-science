@@ -109,7 +109,7 @@
       ]
     },
     {
-      no: "3", id: "momentum", title: "運動量と衝突", track: "物理（力学）", color: "#ba68c8",
+      no: "3", id: "momentum", title: "運動量と衝突", track: "物理（力学・熱）", color: "#ba68c8",
       intro: "運動量、力積、衝突：外力がなければ系全体の運動量は保存され、弾性衝突では運動エネルギーも保存されます。",
       experiments: [
         { id: "collision", title: "一直線上の衝突", interactive: I,
@@ -139,7 +139,7 @@
       ]
     },
     {
-      no: "4", id: "energy", title: "仕事とエネルギー", track: "物理基礎 · 物理（力学）", color: "#81c784",
+      no: "4", id: "energy", title: "仕事とエネルギー", track: "物理基礎 · 物理（力学・熱）", color: "#81c784",
       intro: "仕事、運動エネルギー、位置エネルギー：力学的エネルギー保存則、仕事率、仕事とエネルギーの関係、保存力。",
       experiments: [
         { id: "work-power", title: "仕事と仕事率", interactive: I,
@@ -217,7 +217,7 @@
       ]
     },
     {
-      no: "7", id: "thermal", title: "流体と熱", track: "物理（熱）", color: "#e57373",
+      no: "7", id: "thermal", title: "流体と熱", track: "物理基礎 · 物理（力学・熱）", color: "#e57373",
       intro: "浮力とベルヌーイの定理、理想気体と気体の分子運動、気体の法則、熱力学の基本法則。",
       experiments: [
         { id: "buoyancy", title: "浮力とアルキメデスの原理", interactive: I,

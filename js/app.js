@@ -45,65 +45,6 @@
   FLAT.forEach((f, i) => { f.order = i; byId[f.exp.id] = f; });
   const LEARNING_PATHS = Array.isArray(C.learningPaths) ? C.learningPaths : [];
 
-  /*
-   * 學段標記：這個實驗在哪一級。
-   * 國中／高中是課綱本體；大學延伸是「銜接用的先修直覺」，必須在頁面上講清楚，
-   * 否則自學的高中生會以為自己必須先學完拉格朗日量才能玩這個網站。
-   */
-  function levelForExperiment(id) {
-    let universityNote = "";
-    let seniorNote = "";
-    let juniorNote = "";
-    LEARNING_PATHS.forEach(path => {
-      (path.stages || []).forEach(stage => {
-        if (!(stage.ids || []).includes(id)) return;
-        if (stage.kind === "university") universityNote = stage.note || "大學普通物理先修直覺";
-        if (stage.kind === "senior") seniorNote = stage.note || "高中課綱";
-        if (stage.kind === "junior") juniorNote = stage.note || "國中打底";
-      });
-    });
-    if (universityNote) {
-      return {
-        kind: "university",
-        label: "大學延伸",
-        hint: "高中課綱之後的銜接：用同一個現象多走一步。不需要先修大學課程，當成「以後會學到什麼」即可。" +
-          (universityNote ? " " + universityNote : "")
-      };
-    }
-    if (seniorNote || juniorNote) {
-      return {
-        kind: "senior",
-        label: "高中課綱",
-        hint: "對應 108 課綱高中物理。" + (seniorNote || juniorNote)
-      };
-    }
-    return {
-      kind: "senior",
-      label: "高中課綱",
-      hint: "以課綱概念為主；路徑裡有大學延伸的步驟會另外標出來。"
-    };
-  }
-
-  function paintLevelBadge(id) {
-    const host = $("#exp-header") || document.querySelector(".exp-header");
-    if (!host) return;
-    const old = host.querySelector(".exp-level-badge");
-    if (old) old.remove();
-    const info = levelForExperiment(id);
-    const badge = el("span", "exp-level-badge is-" + info.kind);
-    badge.textContent = info.label;
-    badge.title = info.hint;
-    badge.setAttribute("role", "note");
-    badge.setAttribute("aria-label", info.label + "。" + info.hint);
-    const title = $("#exp-title");
-    if (title && title.parentNode) title.parentNode.insertBefore(badge, title.nextSibling);
-    else host.appendChild(badge);
-    const oldHint = host.querySelector(".exp-level-hint");
-    if (oldHint) oldHint.remove();
-    const hint = el("p", "exp-level-hint is-" + info.kind);
-    hint.textContent = info.hint;
-    if (title && title.parentNode) title.parentNode.insertBefore(hint, badge.nextSibling);
-  }
   let activeLearningPath = LEARNING_PATHS[0] ? LEARNING_PATHS[0].id : "";
   const TEXTBOOK_BRIDGES = {
     kinematics: { junior: "國中自然：速率、平均速度與運動記錄", senior: "高中物理：直線運動、向量與運動圖像", next: "大學普通物理：運動的微分與積分描述", observe: "固定其他條件，只改變一個初始量，對照位置、速度、加速度與圖形。", exam: "遇到題目先選定參考方向，再用圖形的斜率或面積把文字情境翻成物理量。" },
@@ -154,6 +95,28 @@
    * 以前這裡直接 new Set(JSON.parse(…))，存檔只要被寫成一個數字，網站每次開都停在空白頁。
    */
   const store = SAFE.makeStore(() => window.localStorage);
+  /*
+   * 考試範圍：學測、分科，還是課綱沒有的延伸（表在 js/exam-curriculum.js）。
+   * 選了範圍，目錄、「下一個」、每日計劃和實驗頁的前後都只走這個範圍；存在 pl-scope，空白是全部。
+   */
+  const TW = Object.keys(window.PhysicsLabExams || {}).length > 0;      // 日文版沒有考題，也不標台灣的考試範圍
+  const SCOPE_KEY = "pl-scope", SCOPE_KINDS = { gsat: "學測範圍", ast: "分科範圍", junior: "國中基礎" };
+  const knownScope = kind => (TW && Object.prototype.hasOwnProperty.call(SCOPE_KINDS, kind) ? kind : "");
+  let scopeKind = knownScope(store.get(SCOPE_KEY, ""));
+  const scopeOf = id => (TW && C.scopeOf(id)) || { kind: "", label: "", books: [], fits: () => true };
+  const inScope = f => scopeOf(f.exp.id).fits(scopeKind);
+  /* 前一個或後一個實驗：選了範圍就跳過範圍外的 */
+  function near(f, step) {
+    for (let i = f.order + step; FLAT[i]; i += step) if (inScope(FLAT[i])) return FLAT[i];
+    return null;
+  }
+  function setScope(kind) {
+    scopeKind = knownScope(kind);
+    if (scopeKind) store.set(SCOPE_KEY, scopeKind); else store.remove(SCOPE_KEY);
+    document.querySelectorAll(".scope-select").forEach(n => { n.value = scopeKind; });
+    setCatalogView($("#catalog").dataset.view);
+    refreshHomeProgress(); renderStudyCenter(true);
+  }
   const STUDY_PLAN_KEY = "pl-study-plan";
   const readPlan = () => SAFE.cleanPlan(store.get(STUDY_PLAN_KEY, null), id => !!byId[id]);
 
@@ -330,7 +293,7 @@
    * 使用者按「下一個實驗」的機率很高，在瀏覽器閒置時先把相鄰的檔案抓下來，
    * 切換時就不會有等待。用 requestIdleCallback 確保不跟當前的操作搶資源。
    */
-  function prefetchNeighbours(order) {
+  function prefetchNeighbours(f) {
     // 使用者開了省流量模式，或處於 2G／慢速連線時，不要偷偷多抓檔案
     const net = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (net && (net.saveData || /2g/.test(net.effectiveType || ""))) return;
@@ -338,8 +301,7 @@
     idle(() => {
       if (updatePending) return;   // 預先抓檔會觸發整頁重新整理（見 loadScript），等使用者自己換頁
       const PL = engine();
-      [order - 1, order + 1].forEach(i => {
-        const item = FLAT[i];
+      [near(f, -1), near(f, 1)].forEach(item => {
         if (!item || (PL && PL.has(item.exp.id))) return;
         const file = EXPERIMENT_FILES[item.exp.id];
         // 一定要帶版本號：js/ 是一年 immutable 快取，不帶版本的網址部署後會拿到舊程式，
@@ -646,7 +608,7 @@
     });
     // 分頁慣例：左右／上下鍵在分頁之間移動並選取，Home／End 到頭尾
     tabs.addEventListener("keydown", e => {
-      const list = Array.from(tabs.querySelectorAll(".catalog-tab"));
+      const list = Array.from(tabs.querySelectorAll(".catalog-tab:not([hidden])"));
       const at = list.indexOf(document.activeElement);
       if (at < 0) return;
       let to = -1;
@@ -661,8 +623,12 @@
     });
     selectCatalogModule(catalogModule);
     document.querySelectorAll("#catalog-views button").forEach(b => {
-      b.hidden = b.dataset.view === "exam" && !Object.keys(window.PhysicsLabExams || {}).length;      // 日文版沒有考題
+      b.hidden = b.dataset.view === "exam" && !TW;
       b.addEventListener("click", () => setCatalogView(b.dataset.view));
+    });
+    document.querySelectorAll(".scope-select").forEach(n => {
+      n.closest("label").hidden = !TW; n.value = scopeKind;
+      n.addEventListener("change", () => setScope(n.value));
     });
   }
   /* 目錄的排法：照模組、國中到大學、立體器材、考題。一次只攤開一種，切過去才產生內容 */
@@ -680,7 +646,9 @@
     const list = $(name + " .catalog-list");
     if (!list) return;
     list.innerHTML = "";
-    FLAT.filter(f => pick(f.exp.id)).forEach((f, i) => {
+    const chosen = FLAT.filter(f => pick(f.exp.id) && inScope(f));
+    if (!chosen.length) el("li", "catalog-none", list).textContent = "這個範圍裡沒有。把範圍改回「全部」就看得到。";
+    chosen.forEach((f, i) => {
       const id = f.exp.id, done = viewed.has(id), a = el("a", "catalog-exp" + (done ? " is-done" : ""), el("li", null, list));
       a.href = "#" + id + query;
       const idx = el("span", "catalog-exp-idx", a); idx.textContent = done ? "✓" : String(i + 1); idx.setAttribute("aria-hidden", "true");
@@ -689,8 +657,11 @@
       el("span", "catalog-exp-tag", text).textContent = label ? f.exp.title : f.mod.title;
     });
   }
+  /* 模組裡選定範圍的實驗；整個模組都不在範圍裡（例如學測不考簡諧運動）就不列 */
+  const labsIn = m => m.experiments.filter(exp => scopeOf(exp.id).fits(scopeKind));
   function selectCatalogModule(id, reveal) {
-    const m = C.modules.find(x => x.id === id) || C.modules[0];
+    let m = C.modules.find(x => x.id === id) || C.modules[0];
+    if (!labsIn(m).length) m = C.modules.find(x => labsIn(x).length) || m;
     catalogModule = m.id;
     const tabs = $("#catalog-modules"), panel = $("#catalog-panel");
     if (!tabs || !panel) return;
@@ -707,8 +678,7 @@
     panel.innerHTML = "";
 
     const index = C.modules.indexOf(m);
-    const done = m.experiments.filter(exp => viewed.has(exp.id)).length;
-    const total = m.experiments.length;
+    const labs = labsIn(m), done = labs.filter(exp => viewed.has(exp.id)).length, total = labs.length;
     const head = el("div", "catalog-head", panel);
     const no = el("span", "catalog-no", head); no.textContent = String(index + 1).padStart(2, "0"); no.setAttribute("aria-hidden", "true");
     const titles = el("div", "catalog-titles", head);
@@ -722,7 +692,7 @@
     el("i", null, meter).style.width = (total ? done / total * 100 : 0) + "%";
     const label = el("span", "catalog-progress-label", progress);
     label.textContent = "做過 " + done + " / " + total + " 個實驗";
-    const next = m.experiments.find(exp => !viewed.has(exp.id)) || m.experiments[0];
+    const next = labs.find(exp => !viewed.has(exp.id)) || labs[0];
     const go = el("a", "catalog-go", bar);
     go.href = "#" + next.id;
     const goText = el("span", null, go);
@@ -730,18 +700,15 @@
     go.insertAdjacentHTML("beforeend", ARROW_SVG);
 
     const list = el("ol", "catalog-list", panel);
-    m.experiments.forEach((exp, i) => {
+    labs.forEach((exp, i) => {
       const li = el("li", null, list);
       const a = el("a", "catalog-exp" + (viewed.has(exp.id) ? " is-done" : ""), li);
       a.href = "#" + exp.id;
       const idx = el("span", "catalog-exp-idx", a); idx.textContent = viewed.has(exp.id) ? "✓" : String(i + 1); idx.setAttribute("aria-hidden", "true");
-      // 名稱和課綱標籤疊成兩行：標籤常常比名稱還長（「必修物理 光的折射 · 選修物理III 3-1」），
-      // 排在同一行會把名稱擠成一個字一行
       const text = el("span", "catalog-exp-text", a);
       const name = el("span", "catalog-exp-name", text); name.textContent = exp.title;
       if (has3d(exp.id)) { name.appendChild(document.createTextNode(" ")); tag3d(name); }
       if (viewed.has(exp.id)) { const sr = el("span", "sr-only", text); sr.textContent = "（已完成）"; }
-      if (exp.exam && exp.exam.tag) { const tag = el("span", "catalog-exp-tag", text); tag.textContent = exp.exam.tag; }
     });
     refreshCatalogCounts();
   }
@@ -749,12 +716,13 @@
     document.querySelectorAll("#catalog-modules .catalog-tab").forEach(tab => {
       const m = C.modules.find(x => x.id === tab.dataset.mod);
       if (!m) return;
-      const done = m.experiments.filter(exp => viewed.has(exp.id)).length;
+      const labs = labsIn(m), done = labs.filter(exp => viewed.has(exp.id)).length;
       const count = tab.querySelector(".catalog-tab-count");
-      if (count) count.textContent = done + "/" + m.experiments.length;
-      tab.classList.toggle("is-complete", done === m.experiments.length);
+      if (count) count.textContent = done + "/" + labs.length;
+      tab.hidden = !labs.length;
+      tab.classList.toggle("is-complete", done === labs.length);
       // 不另設 aria-label：名稱直接取看得到的字（模組名稱＋進度），語音控制照著畫面念才叫得到（WCAG 2.5.3）
-      tab.title = "做過 " + done + " / " + m.experiments.length + " 個實驗";
+      tab.title = "做過 " + done + " / " + labs.length + " 個實驗";
     });
   }
   /* 從別的地方（麵包屑、複習清單）跳到首頁目錄的某個模組 */
@@ -781,8 +749,6 @@
     // 統計數字
     $("#stat-mod").textContent = C.totalModules;
     $("#stat-exp").textContent = C.totalExperiments;
-    const start = $("#hero-start");
-    if (start && FLAT[0]) start.href = "#" + FLAT[0].exp.id;
   }
 
   /* ------------------------------- 實驗頁 ------------------------------- */
@@ -1179,10 +1145,19 @@
     return Math.max(3, Math.min(120, Number.isFinite(raw) ? Math.round(raw) : 30));
   }
 
-  function getPlanMinutesValue() {
-    const input = $("#plan-minutes");
-    const raw = Number(input && input.value);
-    return Math.max(10, Math.min(180, Number.isFinite(raw) ? Math.round(raw) : 35));
+  /* 一個實驗照四步做完大約 8 分鐘；每天幾分鐘由範圍和天數算出來，不必自己填 */
+  const LAB_MINUTES = 8;
+  function planDraft() {
+    const scoped = FLAT.filter(inScope).map(f => f.exp.id), unseen = scoped.filter(id => !viewed.has(id)), ids = unseen.length ? unseen : scoped;
+    const days = Math.min(getPlanDaysValue(), ids.length), most = Math.ceil(ids.length / days), least = Math.floor(ids.length / days);
+    return { ids, days, most, least, again: !unseen.length, minutes: Math.max(10, Math.min(180, Math.round(most * LAB_MINUTES / 5) * 5)) };
+  }
+  function planPreview() {
+    const box = $("#plan-preview"); if (!box) return;
+    const p = planDraft(), what = scopeKind ? SCOPE_KINDS[scopeKind] : "全部";
+    box.textContent = (p.again ? what + " " + p.ids.length + " 個都做過了，會從頭再排一輪。" : what + "還有 " + p.ids.length + " 個沒做。") +
+      "排 " + p.days + " 天，每天 " + (p.least === p.most ? p.most : p.least + " 到 " + p.most) + " 個，大約 " + p.minutes + " 分鐘。" +
+      (p.most > 8 ? "一天這麼多很難做完，把天數拉長，或先選一個範圍。" : "");
   }
 
   /*
@@ -1207,27 +1182,14 @@
   }
 
   function createStudyPlan() {
-    const days = getPlanDaysValue();
-    const minutes = getPlanMinutesValue();
-    const unseen = FLAT.map(f => f.exp.id).filter(id => !viewed.has(id));
-    const fallback = FLAT.map(f => f.exp.id);
-    const ids = unseen.length ? unseen : fallback;
-    const plan = {
-      version: 1,
-      createdAt: new Date().toISOString(),
-      startDate: todayKey(),
-      days,
-      minutes,
-      totalTasks: ids.length,
-      schedule: distributePlan(ids, days)
-    };
-    store.set(STUDY_PLAN_KEY, plan);
+    const { ids, days, minutes } = planDraft();
+    store.set(STUDY_PLAN_KEY, { version: 1, createdAt: new Date().toISOString(), startDate: todayKey(), days, minutes, totalTasks: ids.length, schedule: distributePlan(ids, days) });
     renderStudyCenter();
     showSaveStatus("已建立 " + days + " 天學習計劃", "ok");
   }
 
   function goNextUnseen() {
-    const target = FLAT.find(f => !viewed.has(f.exp.id)) || FLAT[0];
+    const target = FLAT.find(f => !viewed.has(f.exp.id) && inScope(f)) || FLAT.find(inScope);
     if (target) location.hash = "#" + target.exp.id;
   }
 
@@ -1241,14 +1203,15 @@
     const select = $("#plan-days");
     const customWrap = $("#custom-days-wrap");
     const custom = $("#custom-days");
-    const minutes = $("#plan-minutes");
     if (!select) return;
     const days = plan ? plan.days : getPlanDaysValue();
     const preset = ["7", "14", "30"].includes(String(days));
     select.value = preset ? String(days) : "custom";
     if (customWrap) customWrap.hidden = select.value !== "custom";
     if (custom && !preset) custom.value = days;
-    if (minutes) minutes.value = plan ? plan.minutes : minutes.value;
+    $("#btn-create-plan").textContent = plan ? "重排計劃" : "建立學習計劃";
+    $("#btn-clear-plan").hidden = !plan;
+    planPreview();
   }
   /*
    * 使用者自己改了「計劃天數」：只切換自訂欄位，不能把選單改回現有計劃的天數。
@@ -1258,6 +1221,7 @@
   function onPlanDaysChange() {
     const select = $("#plan-days"), customWrap = $("#custom-days-wrap");
     if (select && customWrap) customWrap.hidden = select.value !== "custom";
+    planPreview();
   }
 
   function renderTodayTasks(plan, dayIndex) {
@@ -1314,12 +1278,13 @@
     if (hero) { hero.hidden = !n; hero.textContent = "今天有 " + n + " 題該複習"; hero.onclick = () => box.scrollIntoView({ block: "center", behavior: "smooth" }); }
   }
 
-  function renderStudyCenter() {
+  /* keepDays：只是換了範圍，正在選的天數不要被現有計劃蓋掉 */
+  function renderStudyCenter(keepDays) {
     const title = $("#today-plan-title");
     const summary = $("#today-plan-summary");
     if (!title || !summary) return;
     const plan = readPlan();
-    syncPlanControls(plan);
+    if (keepDays) planPreview(); else syncPlanControls(plan);
     const allPlanned = plan ? plan.schedule.flatMap(day => day.ids).filter(id => byId[id]) : [];
     const allDone = allPlanned.filter(id => viewed.has(id)).length;
     const currentIndex = plan ? dayDiff(plan.startDate) : -1;
@@ -1336,9 +1301,9 @@
     const progressBox = document.querySelector("#today-plan-card .today-progress");
     if (progressBox) progressBox.hidden = !today;
     if (!plan) {
-      const next = FLAT.find(f => !viewed.has(f.exp.id));
+      const mine = FLAT.filter(inScope), next = mine.find(f => !viewed.has(f.exp.id));
       title.textContent = next ? "下一個：" + next.exp.title : "全部做過一遍了";
-      summary.textContent = (next ? "模組" + next.mod.no + " · " + next.mod.title + "。" : "") + "到現在做過 " + viewed.size + " / " + FLAT.length + " 個實驗。";
+      summary.textContent = (next ? "模組" + next.mod.no + " · " + next.mod.title + "。" : "") + (scopeKind ? SCOPE_KINDS[scopeKind] : "") + "到現在做過 " + mine.filter(f => viewed.has(f.exp.id)).length + " / " + mine.length + " 個實驗。";
       renderTodayTasks(null, -1);
       return;
     }
@@ -1348,7 +1313,7 @@
       renderTodayTasks(null, -1);
       return;
     }
-    title.textContent = "第 " + (currentIndex + 1) + " 天 · " + plan.minutes + " 分鐘";
+    title.textContent = "第 " + (currentIndex + 1) + " 天，大約 " + plan.minutes + " 分鐘";
     summary.textContent = "今日安排 " + todayTotal + " 個實驗；整份計劃已完成 " + allDone + " / " + allPlanned.length + " 個。";
     renderTodayTasks(plan, currentIndex);
   }
@@ -1443,18 +1408,18 @@
     here.setAttribute("aria-current", "page");
     $("#exp-title").textContent = exp.title;
     $("#exp-lead").textContent = exp.concept;
-    // 學測／分科／課本實驗對應：標題上方一枚標籤，教材區多一段「考題怎麼問」
-    const examTag = exp.exam && exp.exam.tag;
-    if (examTag) {
-      const b = el("span", "exp-exam-tag", crumb);
-      b.textContent = examTag;
+    // 學測、分科，還是課綱沒有的延伸；教材區另外有一段「考題怎麼問」
+    const where = scopeOf(id);
+    if (where.label) {
+      const b = el("span", "exp-exam-tag", crumb); b.textContent = where.label;
+      b.title = where.kind === "gsat" ? "學測和分科測驗都考" : where.kind === "ast" ? "分科測驗才考" : where.kind === "extra" ? "課綱沒有，當成以後會學到的就好" : "國中自然教過，高中會再用到";
+      if (where.books.length) el("span", "exp-exam-book", b).textContent = where.books.join("、");
     }
     const examBox = $("#guide-exam");
     if (examBox) {
       examBox.hidden = !(exp.exam && exp.exam.how);
       $("#guide-exam-how").textContent = exp.exam && exp.exam.how ? exp.exam.how : "";
     }
-    paintLevelBadge(id);
     renderExperimentLearningPath(id);
     renderLearningOutput(f);
 
@@ -1486,7 +1451,7 @@
         }
         scheduleExpToc();
         setTimeout(scheduleExpToc, 60);  // 預測、記錄表這些區塊由鉤子晚一拍才插入
-        prefetchNeighbours(f.order);
+        prefetchNeighbours(f);
       });
     };
     mount();
@@ -1538,7 +1503,7 @@
     }
 
     // 上一個 / 下一個
-    const prev = FLAT[f.order - 1], next = FLAT[f.order + 1];
+    const prev = near(f, -1), next = near(f, 1);
     setNav($("#nav-prev"), prev, "上一個實驗");
     setNav($("#nav-next"), next, "下一個實驗");
 
@@ -1773,7 +1738,7 @@
       const target = byId[store.get("pl-last-viewed", "")];
       resume.hidden = !target;
       // 兩顆主按鈕不同時出現：做過實驗的人看到「繼續上次」，第一次來的人看到「從第一個實驗開始」
-      if (start) start.hidden = !!target;
+      if (start) { start.hidden = !!target; start.href = "#" + FLAT.find(inScope).exp.id; }
       if (target) {
         resume.href = "#" + target.exp.id;
         const at = store.object("pl-path")[target.exp.id] || {}, step = !(at.d || []).includes("use") && { try: "動手", why: "看懂", use: "練習" }[at.s];
@@ -1946,10 +1911,10 @@
       const picks = [];
       const last = byId[store.get("pl-last-viewed", "")];
       if (last) picks.push(["繼續上次", last]);
-      const next = FLAT.find(f => !viewed.has(f.exp.id) && f !== last);
+      const next = FLAT.find(f => !viewed.has(f.exp.id) && inScope(f) && f !== last);
       if (next) picks.push(["還沒做過", next]);
       if (currentId && byId[currentId]) {
-        const after = FLAT[byId[currentId].order + 1];
+        const after = near(byId[currentId], 1);
         if (after && !picks.some(x => x[1] === after)) picks.push(["下一個實驗", after]);
       }
       picks.forEach(([label, f]) => {
@@ -2418,8 +2383,8 @@
     const count = $("#stage-picker-count");
     if (count) count.textContent = (f.mod.experiments.indexOf(f.exp) + 1) + " / " + f.mod.experiments.length;
     const prev = $("#stage-prev"), next = $("#stage-next");
-    if (prev) prev.disabled = !FLAT[f.order - 1];
-    if (next) next.disabled = !FLAT[f.order + 1];
+    if (prev) prev.disabled = !near(f, -1);
+    if (next) next.disabled = !near(f, 1);
   }
   function renderStageMenu(query) {
     const list = $("#stage-menu-list");
@@ -2461,7 +2426,7 @@
   function toggleStageMenu() { const menu = $("#stage-menu"); if (menu && menu.hidden) openStageMenu(); else closeStageMenu(); }
   function stepStage(delta) {
     const f = currentId && byId[currentId];
-    const target = f && FLAT[f.order + delta];
+    const target = f && near(f, delta);
     if (target) location.hash = "#" + target.exp.id;
   }
   function toggleStageFullscreen() {
@@ -2780,6 +2745,7 @@
       event.target.value = "";
     });
     $("#plan-days").addEventListener("change", onPlanDaysChange);
+    $("#custom-days").addEventListener("input", planPreview);
     $("#btn-create-plan").addEventListener("click", createStudyPlan);
     $("#btn-clear-plan").addEventListener("click", clearStudyPlan);
     $("#btn-next-unseen").addEventListener("click", goNextUnseen);
@@ -2858,8 +2824,8 @@
         const f = byId[currentId];
         // 按著修飾鍵的方向鍵是瀏覽器或系統的（Alt+← 上一頁、⌘+← 行首），不能拿來換實驗
         const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
-        if (plain && !onWidget && f && e.key === "ArrowRight" && FLAT[f.order + 1]) { location.hash = "#" + FLAT[f.order + 1].exp.id; }
-        if (plain && !onWidget && f && e.key === "ArrowLeft" && FLAT[f.order - 1]) { location.hash = "#" + FLAT[f.order - 1].exp.id; }
+        const beside = plain && !onWidget && f && (e.key === "ArrowRight" ? near(f, 1) : e.key === "ArrowLeft" && near(f, -1));
+        if (beside) location.hash = "#" + beside.exp.id;
         // 空白鍵＝播放／暫停（PhET 慣例）：雙手留在鍵盤上就能推進 demo
         const noMod = !e.ctrlKey && !e.metaKey && !e.altKey;
         if (!onWidget && e.key === " " && !e.repeat && noMod) {

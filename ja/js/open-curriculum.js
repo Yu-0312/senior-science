@@ -75,7 +75,7 @@
       description: "運動を表し、グラフを描くところから、モデルで振動や天体の運動を予測するところまで。",
       stages: [
         { level: "中学理科の基礎", kind: "junior", note: "まず反応時間を測るものさし、超音波距離センサー、自由落下で、位置と時間を測る。", ids: ["reaction-time", "motion-sensor", "freefall"] },
-        { level: "高校：モデルを立てる", kind: "senior", note: "次に運動のグラフ、ニュートンの法則、エネルギー保存で問題を解く。", ids: ["uniform-accel", "newton2", "energy-track"] },
+        { level: "高校：モデルを立てる", kind: "senior", note: "次に運動のグラフ、ニュートンの法則、エネルギー保存で問題を解き、地球を回る人工衛星まで計算する。", ids: ["uniform-accel", "newton2", "energy-track", "conical-pendulum", "satellite-orbit"] },
         { level: "大学への発展", kind: "university", note: "最後に回転、実体振り子、連成振動を実験台にのせて、いくつもの物体がある系の動きを見る。", ids: ["rotation-dynamics", "physical-pendulum", "coupled-oscillators"] }
       ]
     },
@@ -84,39 +84,39 @@
       title: "熱とエネルギー",
       description: "温度と熱の移動から、エネルギーの流れと不可逆な変化まで。",
       stages: [
-        { level: "中学理科の基礎", kind: "junior", note: "まず温度、熱、状態変化を区別し、試験管の栓が飛ぶ実験で内部エネルギーが力学的エネルギーに変わるしくみをつかむ。", ids: ["gas-laws", "heat", "phase-change", "heat-engine-principle"] },
-        { level: "高校：モデルを立てる", kind: "senior", note: "熱力学第一法則、熱の移動、熱量計で、エネルギーの出入りを数字で測る。", ids: ["thermo1", "heat-transfer", "calorimetry-mixing"] },
+        { level: "中学理科の基礎", kind: "junior", note: "まず温度、熱、状態変化を区別し、熱の伝わり方と測り方を見てから、試験管の栓が飛ぶ実験で内部エネルギーが力学的エネルギーに変わるしくみをつかむ。", ids: ["heat", "heat-transfer", "calorimetry-mixing", "phase-change", "brownian-diffusion", "heat-engine-principle", "four-stroke-engine"] },
+        { level: "高校：モデルを立てる", kind: "senior", note: "熱の仕事当量と熱力学第一法則でエネルギーの出入りを計算し、分子の衝突から気体の圧力を理解する。", ids: ["friction-thermal", "thermo1", "gas", "gas-laws"] },
         { level: "大学への発展", kind: "university", note: "熱を伝える棒と冷却曲線で、熱の流れを測れる法則として書く。", ids: ["heat-conduction", "newton-cooling"] }
       ]
     },
     {
       id: "wave-optics",
       title: "波と光",
-      description: "目に見える振動や音から始めて、干渉、回折、スペクトルを少しずつ読み解く。",
+      description: "目に見える振動や音から始めて、干渉と回折を少しずつ読み解く。",
       stages: [
-        { level: "中学理科の基礎", kind: "junior", note: "波の種類、音の性質、光と影の現象でイメージをつくる。", ids: ["wave-types", "sound-properties", "shadow-pinhole"] },
-        { level: "高校：モデルを立てる", kind: "senior", note: "重ね合わせ、定常波、干渉と回折で、波形と観察結果を結びつける。", ids: ["superposition", "standing-wave", "double-slit", "diffraction"] },
-        { level: "大学への発展", kind: "university", note: "さらに弦の倍振動から音色を聞き分け、近い場と遠い場の回折を比べる。", ids: ["string-harmonic-spectrum", "fresnel-diffraction"] }
+        { level: "中学理科の基礎", kind: "junior", note: "波の種類、音の性質、光と影の現象でイメージをつくる。", ids: ["wave-types", "sound-properties", "sound-vacuum", "shadow-pinhole", "plane-mirror"] },
+        { level: "高校：モデルを立てる", kind: "senior", note: "重ね合わせ、定常波、干渉と回折で、波形と観察結果を結びつける。", ids: ["superposition", "standing-wave", "ripple-tank", "apparent-depth", "double-slit", "diffraction"] },
+        { level: "大学への発展", kind: "university", note: "さらに 2 本の音叉のうなりを聞き、回折格子でスペクトル線を分け、近い場と遠い場の回折を比べる。", ids: ["beats", "grating", "fresnel-diffraction"] }
       ]
     },
     {
       id: "electromagnetism",
       title: "電気と磁気",
-      description: "安全に回路を測るところから、信号処理や磁場の重ね合わせの発展モデルまで。",
+      description: "安全に回路を測るところから、電磁誘導と信号処理まで。",
       stages: [
-        { level: "中学理科の基礎", kind: "junior", note: "まず電圧、電流、抵抗、磁場の向きを、手を動かしてつかむ。", ids: ["ohms", "resistors", "current-field"] },
-        { level: "高校：モデルを立てる", kind: "senior", note: "次にコンデンサー、電磁誘導、交流の共振の変化を測る。", ids: ["capacitor", "induction", "rlc-resonance"] },
-        { level: "大学への発展", kind: "university", note: "最後に周波数特性と電流の小部分の重ね合わせで、実際の装置を表す。", ids: ["bode-low-pass", "biot-savart-axis"] }
+        { level: "中学理科の基礎", kind: "junior", note: "まず摩擦による帯電、電圧、電流、抵抗、磁場の向きを、手を動かしてつかむ。", ids: ["triboelectric", "ohms", "resistors", "current-field", "solenoid-field"] },
+        { level: "高校：モデルを立てる", kind: "senior", note: "電荷どうしの力、等電位線、コンデンサーから、電磁誘導と発電機へ進む。", ids: ["coulomb", "equipotential-mapping", "parallel-plate-capacitor", "induction", "ac-generator"] },
+        { level: "大学への発展", kind: "university", note: "最後にコンデンサーの充電と放電、回路の共振を見て、周波数特性で実際の装置を表す。", ids: ["capacitor", "rlc-resonance", "bode-low-pass"] }
       ]
     },
     {
       id: "modern",
       title: "光、原子と量子",
-      description: "光の色やスペクトルといった目に見える現象から、量子化されたエネルギー準位のモデルへ。",
+      description: "光の色と原子の手がかりから、量子化されたエネルギー準位のモデルへ。",
       stages: [
-        { level: "中学理科の基礎", kind: "junior", note: "まず光の色の混ぜ合わせ、分散、プリズムで光の手がかりを観察する。", ids: ["rgb-color-mixing", "dispersion", "prism-spectrometer"] },
-        { level: "高校：モデルを立てる", kind: "senior", note: "光電効果、輝線スペクトル、油滴実験で量子化の考え方をつかむ。", ids: ["photoelectric", "spectroscopy", "millikan"] },
-        { level: "大学への発展", kind: "university", note: "最後に散乱実験とガイガーカウンターで、原子核と量子のでたらめさを見る。", ids: ["rutherford", "geiger-statistics"] }
+        { level: "中学理科の基礎", kind: "junior", note: "まず光の色の混ざり方と、プリズムが白色光を分けるようすを見てから、原子のつくりを知る。", ids: ["rgb-color-mixing", "dispersion", "atom-structure"] },
+        { level: "高校：モデルを立てる", kind: "senior", note: "散乱、光電効果、輝線スペクトル、油滴実験で、原子核と量子化の考え方をつかむ。", ids: ["rutherford", "photoelectric", "spectroscopy", "millikan", "bohr-hydrogen", "matter-wave", "mass-energy"] },
+        { level: "大学への発展", kind: "university", note: "最後に分光計でスペクトル線を測り、ガイガーカウンターで崩壊のでたらめさを見て、半導体へ進む。", ids: ["prism-spectrometer", "geiger-statistics", "semiconductor-led"] }
       ]
     }
   ];

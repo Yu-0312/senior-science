@@ -313,6 +313,7 @@ body.checkpoint-active { overflow: hidden; }
   min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer;
   background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 750;
 }
+.study-btn[hidden], .catalog-scope[hidden] { display: none; }
 .study-btn:hover { color: var(--accent); border-color: var(--accent); }
 .study-btn.primary { color: var(--on-accent); background: var(--accent); border-color: transparent; }
 .study-btn.primary:hover { color: var(--on-accent); filter: brightness(1.06); }
@@ -405,32 +406,6 @@ body.checkpoint-active { overflow: hidden; }
 .exp-path-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 9px; }
 .exp-path-eyebrow { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 11px; font-weight: 800; letter-spacing: 1px; }
 
-/* 學段徽章：大學延伸必須一眼看出，避免高中生誤以為門檻過高 */
-.exp-level-badge {
-  display: inline-block; margin: 6px 0 0; padding: 3px 10px;
-  border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
-  border: 1px solid transparent;
-}
-.exp-level-badge.is-senior {
-  color: var(--m-ink, var(--accent));
-  background: color-mix(in srgb, var(--m-color, var(--accent)) 14%, transparent);
-  border-color: color-mix(in srgb, var(--m-color, var(--accent)) 35%, transparent);
-}
-.exp-level-badge.is-university {
-  color: #e8d4ff;
-  background: color-mix(in srgb, #c795ff 22%, transparent);
-  border-color: color-mix(in srgb, #c795ff 50%, transparent);
-}
-[data-theme="light"] .exp-level-badge.is-university { color: #5a2d8a; }
-.exp-level-hint {
-  margin: 8px 0 0; max-width: 52em;
-  color: var(--text-faint); font-size: 12px; line-height: 1.6;
-}
-.exp-level-hint.is-university {
-  color: var(--text-dim);
-  border-left: 3px solid #c795ff;
-  padding-left: 10px;
-}
 .exp-path-summary { color: var(--text-faint); font-size: 11px; white-space: nowrap; }
 .exp-path-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .exp-path-step {
@@ -2005,9 +1980,6 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 #exp-view .exp-crumb { flex-basis: 100%; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; }
 #exp-view .exp-crumb b { font-weight: 800; }
 #exp-view .exp-header h1, #exp-view .exp-header h2 { margin: 0; font-size: 25px; line-height: 1.3; }
-#exp-view .exp-level-badge { margin: 0; }
-#exp-view .exp-level-hint:not(.is-university) { display: none; }
-#exp-view .exp-level-hint.is-university { flex-basis: 100%; margin: 4px 0 0; }
 #exp-view .exp-header .lead { flex-basis: 100%; max-width: none; margin: 2px 0 0; font-size: 13.5px; line-height: 1.65; }
 #exp-view .exp-learning-path { flex-basis: 100%; margin-top: 12px; }
 
@@ -2538,6 +2510,7 @@ html[data-boot="exp"] #home-view { display: none; }
 .study-fold > :not(summary):not([hidden]) { margin: 0 20px 18px; }
 .study-fold > p { color: var(--text-dim); font-size: 13.5px; line-height: 1.7; }
 .study-fold .plan-controls { max-width: 560px; }
+.plan-preview { margin: 12px 0 0; color: var(--text); font-size: 13.5px; line-height: 1.7; }
 .study-card h3 { font-family: var(--font-display); font-size: 19px; font-weight: 900; letter-spacing: 0.02em; }
 .study-btn { min-height: 38px; padding: 0 16px; border-radius: 999px; }
 .study-btn.danger { color: var(--text-faint); }
@@ -2661,13 +2634,13 @@ html[data-boot="exp"] #home-view { display: none; }
 @media (prefers-reduced-motion: reduce) { .sim-handle::after { animation: none; } }
 @media print { .sim-handles { display: none; } }
 
-/* 學測／課本實驗對應標籤與「考題怎麼問」 */
+/* 考試範圍：學測、分科、國中基礎、課外延伸 */
 .exp-exam-tag {
-  display: inline-block; margin-left: 10px; padding: 2px 9px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 700; line-height: 1.6; vertical-align: 1px;
-  color: var(--warn-ink, var(--text)); background: color-mix(in srgb, var(--warn) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text-dim); font-size: 11.5px; font-weight: 700; line-height: 1.7; vertical-align: 1px;
 }
+.exp-exam-book { margin-left: 7px; font-weight: 500; }
+/* 「考題怎麼問」 */
 .guide-exam { border-left: 3px solid var(--warn); padding: 2px 0 2px 12px; }
 .guide-exam p { margin: 0; }
 
@@ -3045,8 +3018,14 @@ body.palette-open { overflow: hidden; }
 
 /* ---------------------------- 首頁：課程目錄 ---------------------------- */
 .catalog { scroll-margin-top: calc(var(--topbar-h) + 16px); }
-/* 同一份目錄的四種排法，一次只攤開一種 */
-.catalog-views { display: inline-flex; gap: 2px; max-width: 100%; margin-top: 18px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+/* 同一份目錄的四種排法，一次只攤開一種；右邊選考試範圍 */
+.catalog-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; margin-top: 18px; }
+.catalog-scope { display: inline-flex; align-items: center; gap: 9px; color: var(--text-dim); font-size: 13.5px; font-weight: 700; }
+.catalog-scope select { min-height: 44px; padding: 0 34px 0 14px; border: 1px solid var(--border); border-radius: 12px; background-color: var(--panel-solid); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.catalog-scope select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.catalog[data-view="path"] .catalog-scope { visibility: hidden; }          /* 國中到大學那一份本來就是跨範圍的 */
+.catalog-none { grid-column: 1 / -1; padding: 10px 8px; color: var(--text-dim); font-size: 14px; }
+.catalog-views { display: inline-flex; gap: 2px; max-width: 100%; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .catalog-views button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 14.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .catalog-views button[hidden] { display: none; }
 .catalog-views button:hover { color: var(--text); }
@@ -3067,6 +3046,7 @@ body.palette-open { overflow: hidden; }
   border: 0; border-radius: 10px; background: transparent; color: var(--text-dim); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer;
   transition: background 0.14s, color 0.14s;
 }
+.catalog-tab[hidden] { display: none; }                      /* 這個模組不在選定的考試範圍裡 */
 .catalog-tab:hover { background: var(--hover); color: var(--text); }
 .catalog-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .catalog-tab-no { color: var(--m-ink, var(--accent)); font-family: var(--font-mono); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -3135,8 +3115,11 @@ body.palette-open { overflow: hidden; }
   .catalog-go { width: 100%; justify-content: center; }
   .catalog-list { grid-template-columns: minmax(0, 1fr); }
   .catalog-exp { min-height: 46px; }
-  .catalog-views { display: flex; }
+  .catalog-views { display: flex; flex: 1 1 100%; }
   .catalog-views button { flex: 1 1 auto; padding: 0 6px; }
+  .catalog-scope { flex: 1 1 100%; }
+  .catalog-scope select { flex: 1; }
+  .catalog[data-view="path"] .catalog-scope { display: none; }
 }
 
 .hero-highlight { margin-top: 24px; }

@@ -13,7 +13,7 @@
 
   const MODULES = [
     {
-      no: "一", id: "kinematics", title: "運動學", track: "必修 · 選修力學一", color: "#4dd0e1",
+      no: "一", id: "kinematics", title: "運動學", track: "必修物理 · 選修物理Ⅰ", color: "#4dd0e1",
       intro: "描述物體怎麼運動：位置、位移、速度與加速度，等加速度運動、自由落體、拋體運動與相對運動。",
       experiments: [
         { id: "uniform-accel", title: "等加速度直線運動", interactive: I,
@@ -39,7 +39,7 @@
       ]
     },
     {
-      no: "二", id: "newton", title: "牛頓運動定律與力", track: "必修 · 選修力學一", color: "#ff8a65",
+      no: "二", id: "newton", title: "牛頓運動定律與力", track: "必修物理 · 選修物理Ⅰ", color: "#ff8a65",
       intro: "力怎麼改變運動狀態：慣性、F = ma、作用與反作用，以及斜面、摩擦、張力與連接體問題。",
       experiments: [
         { id: "inertia", title: "慣性與牛頓第一運動定律", interactive: I,
@@ -109,7 +109,7 @@
       ]
     },
     {
-      no: "三", id: "momentum", title: "動量與碰撞", track: "選修力學一", color: "#ba68c8",
+      no: "三", id: "momentum", title: "動量與碰撞", track: "選修物理Ⅱ", color: "#ba68c8",
       intro: "動量、衝量與碰撞：沒有外力時系統總動量守恆，彈性碰撞另滿足動能守恆。",
       experiments: [
         { id: "collision", title: "一維碰撞", interactive: I,
@@ -139,7 +139,7 @@
       ]
     },
     {
-      no: "四", id: "energy", title: "功與能量", track: "必修 · 選修力學一", color: "#81c784",
+      no: "四", id: "energy", title: "功與能量", track: "必修物理 · 選修物理Ⅱ", color: "#81c784",
       intro: "功、動能與位能：力學能守恆，功率、功能定理與保守力的概念。",
       experiments: [
         { id: "work-power", title: "功與功率", interactive: I,
@@ -165,7 +165,7 @@
       ]
     },
     {
-      no: "五", id: "gravity", title: "圓周運動與萬有引力", track: "必修 · 選修力學一", color: "#ffd54f",
+      no: "五", id: "gravity", title: "圓周運動與萬有引力", track: "必修物理 · 選修物理Ⅰ", color: "#ffd54f",
       intro: "等速圓周運動與向心力，牛頓萬有引力、人造衛星、克卜勒行星運動定律與角動量守恆。",
       experiments: [
         { id: "circular", title: "等速圓周運動", interactive: I,
@@ -191,7 +191,7 @@
       ]
     },
     {
-      no: "六", id: "shm", title: "簡諧運動", track: "選修力學一", color: "#4fc3f7",
+      no: "六", id: "shm", title: "簡諧運動", track: "選修物理Ⅰ", color: "#4fc3f7",
       intro: "彈簧振子與單擺：回復力與位移成正比的週期運動，位移、速度、加速度與能量的變化。",
       experiments: [
         { id: "spring", title: "彈簧振子", interactive: I,
@@ -217,7 +217,7 @@
       ]
     },
     {
-      no: "七", id: "thermal", title: "流體與熱學", track: "選修力學二與熱學", color: "#e57373",
+      no: "七", id: "thermal", title: "流體與熱學", track: "必修物理 · 選修物理Ⅱ", color: "#e57373",
       intro: "浮力與白努利原理、理想氣體與分子動能論、氣體定律，以及熱力學基本定律。",
       experiments: [
         { id: "buoyancy", title: "浮力與阿基米德原理", interactive: I,
@@ -251,7 +251,7 @@
       ]
     },
     {
-      no: "八", id: "waves", title: "波動與聲音", track: "必修 · 選修波動光學", color: "#7986cb",
+      no: "八", id: "waves", title: "波動與聲音", track: "必修物理 · 選修物理Ⅲ", color: "#7986cb",
       intro: "橫波與縱波的性質、波的疊加與干涉、駐波、都卜勒效應、拍與聲音的共鳴。",
       experiments: [
         { id: "wave-types", title: "橫波與縱波", interactive: I,
@@ -281,7 +281,7 @@
       ]
     },
     {
-      no: "九", id: "optics", title: "光學", track: "必修 · 選修波動光學", color: "#f06292",
+      no: "九", id: "optics", title: "光學", track: "必修物理 · 選修物理Ⅲ", color: "#f06292",
       intro: "光的反射與折射、面鏡與透鏡成像，以及干涉、繞射、偏振與色散等波動性質。",
       experiments: [
         { id: "snell", title: "反射與折射（司乃耳定律）", interactive: I,
@@ -323,7 +323,7 @@
       ]
     },
     {
-      no: "十", id: "electric", title: "電場與電路", track: "必修 · 選修電磁學", color: "#4db6ac",
+      no: "十", id: "electric", title: "電場與電路", track: "必修物理 · 選修物理Ⅳ、Ⅴ", color: "#4db6ac",
       intro: "庫侖定律、電場與電位、電容器，以及歐姆定律、閉合電路、電阻串並聯與電路分析。",
       experiments: [
         { id: "coulomb", title: "庫侖定律", interactive: I,
@@ -365,7 +365,7 @@
       ]
     },
     {
-      no: "十一", id: "magnetism", title: "磁場與電磁感應", track: "必修 · 選修電磁學", color: "#9575cd",
+      no: "十一", id: "magnetism", title: "磁場與電磁感應", track: "必修物理 · 選修物理Ⅳ", color: "#9575cd",
       intro: "載流導線的磁場、勞侖茲力、法拉第電磁感應與楞次定律，以及交流發電機與變壓器。",
       experiments: [
         { id: "current-field", title: "載流導線的磁場", interactive: I,
@@ -399,7 +399,7 @@
       ]
     },
     {
-      no: "十二", id: "modern", title: "近代物理與宇宙學", track: "必修 · 選修近代物理", color: "#ffb74d",
+      no: "十二", id: "modern", title: "近代物理與宇宙學", track: "必修物理 · 選修物理Ⅴ", color: "#ffb74d",
       intro: "光電效應、原子模型、物質波、狹義相對論、原子核與放射性，以及大霹靂與宇宙膨脹。",
       experiments: [
         { id: "photoelectric", title: "光電效應", interactive: I,

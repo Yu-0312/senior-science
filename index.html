@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-1541";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-1935";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-1541" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-1541" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-1935" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-1935" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,7 +76,7 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261226-1541" />
+  <link rel="stylesheet" href="css/style.css?v=20261226-1935" />
 
   <!-- MathJax（LaTeX 公式排版） -->
   <script>
@@ -318,11 +318,23 @@
           <section class="catalog" id="catalog" aria-labelledby="catalog-title" data-view="module">
             <div class="section-label" id="catalog-title" data-sec="01">課程目錄</div>
             <!-- 同一份目錄的四種排法，一次只攤開一種（2026-12）：以前四塊全部疊在首頁上 -->
-            <div class="catalog-views" id="catalog-views" role="group" aria-label="目錄的排法">
-              <button type="button" data-view="module" aria-pressed="true">照模組</button>
-              <button type="button" data-view="path" aria-pressed="false">國中到大學</button>
-              <button type="button" data-view="3d" aria-pressed="false">立體器材</button>
-              <button type="button" data-view="exam" aria-pressed="false">考題站起來</button>
+            <div class="catalog-bar-top">
+              <div class="catalog-views" id="catalog-views" role="group" aria-label="目錄的排法">
+                <button type="button" data-view="module" aria-pressed="true">照模組</button>
+                <button type="button" data-view="path" aria-pressed="false">國中到大學</button>
+                <button type="button" data-view="3d" aria-pressed="false">立體器材</button>
+                <button type="button" data-view="exam" aria-pressed="false">考題站起來</button>
+              </div>
+              <!-- 考試範圍：選了之後，目錄、下一個實驗和每日計劃都只走這個範圍 -->
+              <label class="catalog-scope">
+                <span>範圍</span>
+                <select class="scope-select" id="catalog-scope">
+                  <option value="">全部</option>
+                  <option value="gsat">學測範圍</option>
+                  <option value="ast">分科範圍</option>
+                  <option value="junior">國中基礎</option>
+                </select>
+              </label>
             </div>
             <div class="catalog-explorer">
               <div class="catalog-modules" id="catalog-modules" role="tablist" aria-label="學習模組"></div>
@@ -371,8 +383,17 @@
             <div class="study-folds">
               <details class="study-fold">
                 <summary>排每日計劃</summary>
-                <p>選好天數，還沒做的實驗會照課程順序平均排進每一天。</p>
+                <p>選好範圍和天數，還沒做的實驗會照課程順序平均排進每一天。</p>
                 <div class="plan-controls">
+                  <label>
+                    <span>範圍</span>
+                    <select class="scope-select" id="plan-scope">
+                      <option value="">全部</option>
+                      <option value="gsat">學測範圍</option>
+                      <option value="ast">分科範圍</option>
+                      <option value="junior">國中基礎</option>
+                    </select>
+                  </label>
                   <label>
                     <span>計劃天數</span>
                     <select id="plan-days">
@@ -386,11 +407,8 @@
                     <span>自訂天數</span>
                     <input id="custom-days" type="number" min="3" max="120" value="21" />
                   </label>
-                  <label>
-                    <span>每日分鐘</span>
-                    <input id="plan-minutes" type="number" min="10" max="180" step="5" value="35" />
-                  </label>
                 </div>
+                <p class="plan-preview" id="plan-preview" aria-live="polite"></p>
                 <div class="study-card-actions">
                   <button class="study-btn primary" id="btn-create-plan" type="button">建立學習計劃</button>
                   <button class="study-btn" id="btn-clear-plan" type="button">清除計劃</button>
@@ -605,15 +623,15 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261226-1541"></script>
-  <script src="js/safe.js?v=20261226-1541"></script>
-  <script src="js/curriculum.js?v=20261226-1541"></script>
-  <script src="js/advanced-curriculum.js?v=20261226-1541"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261226-1541"></script>
-  <script src="js/extension-registry.js?v=20261226-1541"></script>
-  <script src="js/open-curriculum.js?v=20261226-1541"></script>
-  <script src="js/school-curriculum.js?v=20261226-1541"></script>
-  <script src="js/exam-curriculum.js?v=20261226-1541"></script>
+  <script src="js/site-config.js?v=20261226-1935"></script>
+  <script src="js/safe.js?v=20261226-1935"></script>
+  <script src="js/curriculum.js?v=20261226-1935"></script>
+  <script src="js/advanced-curriculum.js?v=20261226-1935"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261226-1935"></script>
+  <script src="js/extension-registry.js?v=20261226-1935"></script>
+  <script src="js/open-curriculum.js?v=20261226-1935"></script>
+  <script src="js/school-curriculum.js?v=20261226-1935"></script>
+  <script src="js/exam-curriculum.js?v=20261226-1935"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -621,9 +639,9 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261226-1541"></script>
+  <script src="js/experiment-manifest.js?v=20261226-1935"></script>
 
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261226-1541"></script>
+  <script src="js/app.js?v=20261226-1935"></script>
 </body>
 </html>

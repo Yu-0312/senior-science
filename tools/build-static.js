@@ -325,7 +325,7 @@ ${o.body}
 /* ---------------------------------------------------------------------------
    單一實驗頁
    --------------------------------------------------------------------------- */
-function experimentPage(exp, mod, moduleIndex, site, prev, next, scene) {
+function experimentPage(exp, mod, moduleIndex, site, prev, next, scene, scope) {
   const formula = plainFormula(exp.formula);
   const description = (exp.concept || "").slice(0, 150);
   const canonical = site.siteUrl + "p/" + exp.id + ".html";
@@ -353,7 +353,7 @@ ${scene.views.filter(v => v.say).map(v => `      <li><strong>${escapeHtml(v.labe
   <h1>${escapeHtml(exp.title)}</h1>
   <p class="license-lead">${escapeHtml(exp.concept)}</p>
   <div class="license-meta">
-    <span>${escapeHtml(mod.track || "108 課綱")}</span>
+    ${(scope ? [scope.label].concat(scope.books) : [mod.track]).map(t => `<span>${escapeHtml(t)}</span>`).join("\n    ")}
     <span>互動模擬</span>${scene ? "\n    <span>立體器材</span>" : ""}
     <span>繁體中文</span>
   </div>
@@ -396,7 +396,7 @@ ${solid}
       description: exp.concept,
       inLanguage: "zh-Hant",
       learningResourceType: "互動模擬",
-      educationalLevel: mod.track || "高中",
+      educationalLevel: scope && scope.books.length ? scope.books.join("、") : mod.track,
       isAccessibleForFree: true,
       license: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       url: canonical
@@ -593,6 +593,8 @@ function main() {
   const siteUrl = resolveSiteUrl(site);
   OG_IMAGE = siteUrl + "icons/og-card.png";
   const conf = { siteUrl, build: site.build || "dev" };
+  // 日文版是在 ja/ 底下跑同一支腳本，那裡沒有 build-ja.js；考試範圍是台灣的，日文版改寫模組的冊別
+  const zh = fs.existsSync(path.join(ROOT, "tools", "build-ja.js"));
 
   /*
    * 不整個刪掉重建：直接覆寫。
@@ -613,7 +615,7 @@ function main() {
     const pageName = item.exp.id + ".html";
     const sheetName = "worksheet-" + item.exp.id + ".html";
     fs.writeFileSync(path.join(OUT_DIR, pageName),
-      experimentPage(item.exp, item.mod, i, conf, prev, next, scenes[item.exp.id]), "utf8");
+      experimentPage(item.exp, item.mod, i, conf, prev, next, scenes[item.exp.id], zh && curriculum.scopeOf(item.exp.id)), "utf8");
     fs.writeFileSync(path.join(OUT_DIR, sheetName),
       worksheetPage(item.exp, item.mod, conf, qbank), "utf8");
     written.add(pageName); written.add(sheetName);
@@ -655,7 +657,7 @@ function main() {
   fs.writeFileSync(path.join(ROOT, "sitemap.xml"), sitemap, "utf8");
 
   // 有日文版（tools/build-ja.js）的站，robots.txt 也列出 ja/sitemap.xml
-  const jaSitemap = fs.existsSync(path.join(ROOT, "tools", "build-ja.js")) ? "Sitemap: " + siteUrl + "ja/sitemap.xml\n" : "";
+  const jaSitemap = zh ? "Sitemap: " + siteUrl + "ja/sitemap.xml\n" : "";
   const robots = "User-agent: *\nAllow: /\n\nSitemap: " + siteUrl + "sitemap.xml\n" + jaSitemap;
   fs.writeFileSync(path.join(ROOT, "robots.txt"), robots, "utf8");
 
