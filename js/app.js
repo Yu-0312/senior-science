@@ -284,26 +284,21 @@
   }
 
   /*
-   * 題庫（question-bank.js）也走延遲載入。
+   * 題庫也走延遲載入：共用的部分（question-bank.js、practice.js）加上這個模組的題目（js/questions/<模組>.js）。
    *
-   * 它只有「題目練習」這一區用得到，但卻是核心腳本裡最重的一份之一；
-   * 留在首屏等於讓每個只看模擬的學生都先付這筆流量。改成第一次要渲染
-   * 題目時才載（SW 仍會預先快取，第二次起等同本地）。
+   * 只有「題目練習」用得到，留在首屏等於讓每個只看模擬的學生都先付這筆流量。
+   * 模組檔要等 question-bank.js 執行完才能登記，所以先用 preload 抓下來，輪到它再執行。
+   * 任何一支載不到都不擋：題目會少，但下次打開實驗會重抓（loadScript 不快取失敗）。
    */
-  let questionBankPromise = null;
-  function ensureQuestionBank() {
-    if (window.PhysicsLabQuestionBank) return Promise.resolve(true);
-    if (!questionBankPromise) {
-      questionBankPromise = Promise.all(["js/question-bank.js", "js/practice.js"].map(src => loadScript(versioned(src))))
-        .then(() => true)
-        .catch(err => { console.error(err); questionBankPromise = null; return false; });
-    }
-    return questionBankPromise;
+  function ensureQuestions(modId) {
+    const file = versioned("js/questions/" + modId + ".js"), fail = err => { console.error(err); };
+    if (!loadedFiles.has(file)) preloadScript(file);
+    return Promise.all(["js/question-bank.js", "js/practice.js"].map(src => loadScript(versioned(src)))).then(() => loadScript(file)).catch(fail);
   }
   /* 題目練習與章節檢核（js/practice.js）：和題庫一起下載，第一次用到才建起來。還沒下載就回傳 null */
   let practice = null;
   function quiz() {
-    if (!practice && window.PhysicsLabPractice) practice = window.PhysicsLabPractice({ $, el, C, byId, store, engine, fmtNumber, todayKey, typeset, updateFinish, openExp, bridges: TEXTBOOK_BRIDGES });
+    if (!practice && window.PhysicsLabPractice) practice = window.PhysicsLabPractice({ $, el, C, byId, store, engine, fmtNumber, todayKey, typeset, updateFinish, openExp });
     return practice;
   }
 
@@ -1297,7 +1292,7 @@
     if (!box || !root) return;
     const all = store.object("pl-review"), today = todayKey(), due = {};
     Object.keys(all).forEach(key => {
-      const id = key.replace(/-(?:[qm]\d+|num)$/, "");
+      const id = key.replace(/-(?:[qmw]\d+|num)$/, "");
       if (byId[id] && all[key] && all[key].d <= today) due[id] = (due[id] || 0) + 1;
     });
     root.innerHTML = "";
@@ -1509,9 +1504,10 @@
      * 題庫排在模擬的程式後面抓：它在頁面下方，卻有 37 KB，以前和引擎同時下載，
      * 慢速連線上會把實驗台出現的時間往後推約 0.2 秒。
      */
-    ensureExperiment(exp.id).then(() => ensureQuestionBank()).then(() => {
+    ensureExperiment(exp.id).then(() => ensureQuestions(mod.id)).then(() => {
       if (token !== openToken) return;
-      if (quiz()) quiz().render(f);
+      const count = quiz() ? quiz().render(f) : 0, list = $("#practice-list");
+      if (!count && list) { list.innerHTML = ""; el("p", "practice-empty", list).textContent = "題目還沒下載好。連上網路，重新打開這個實驗就會出現。"; }
     });
     showFormula($("#guide-formula"), exp.formula);
 

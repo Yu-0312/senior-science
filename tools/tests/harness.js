@@ -365,6 +365,8 @@ function run(rel) {
 }
 
 CORE_ORDER.forEach(run);
+/* 題目依模組分檔（正式站打開那個模組的實驗才下載） */
+fs.readdirSync(path.join(ROOT, "js/questions")).sort().forEach(f => run("js/questions/" + f));
 
 /* 實驗檔全部載入（正式站是延遲載入，測試裡一次載完比較簡單） */
 const expDir = path.join(ROOT, "js/experiments");

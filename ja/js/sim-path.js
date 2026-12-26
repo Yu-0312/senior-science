@@ -210,11 +210,18 @@
     let item = -1;                                   // -1：還沒翻過，先停在今天要複習的題目，沒有的話停在第一題沒做的
     const solved = n => n.classList.contains("is-cleared") || n.classList.contains("is-solved") || !!n.querySelector(".practice-feedback.is-correct:not([hidden])");
     function useCard() {
-      const list = (challenge ? [challenge] : []).concat(practice ? Array.from(practice.children) : []);
-      const exam = q(".sim-command-exam"), total = list.length + (exam && !exam.hidden ? 1 : 0);
-      if (item < 0 && practice && practice.children.length) { const d = list.findIndex(n => n.classList.contains("is-due")); item = d >= 0 ? d : Math.max(0, list.findIndex(n => !solved(n))); }
+      const quiz = practice ? Array.from(practice.querySelectorAll(".practice-item")) : [], list = (challenge ? [challenge] : []).concat(quiz);
+      const exam = q(".sim-command-exam"), total = list.length + (exam && !exam.hidden ? 1 : 0), missing = practice && practice.querySelector(".practice-empty");
+      if (item < 0 && quiz.length) { const d = list.findIndex(n => n.classList.contains("is-due")); item = d >= 0 ? d : Math.max(0, list.findIndex(n => !solved(n))); }
       const now = Math.max(0, Math.min(item, total));
       card.innerHTML = "";
+      // 只要讀的題目和最後的「做完了」：控制項先收起來，手機上實驗台也不必一直黏在上面；挑戰和量測題要用到實驗台，照舊
+      root.classList.toggle("is-reading", !list[now] || (list[now] !== challenge && !list[now].querySelector(".practice-run")));
+      if (!total) {                                    // 沒有挑戰任務的實驗，題目比這一步晚到：先等，不能直接算做完
+        head(missing ? "問題がまだ届いていません" : "問題を読み込んでいます"); para(missing ? "ネットにつないで、この実験を開き直すと表示されます。" : "すぐに表示されます。");
+        if (missing) button("path-link", acts(), "「理解」にもどる", () => go("why", true));
+        return;
+      }
       const top = el("div", "path-count", card);
       if (now < total) {
         say("span", null, top, "第 " + (now + 1) + " 問目／全 " + total + " 問");
@@ -229,8 +236,8 @@
       const row = acts();
       if (now < list.length) {
         const ok = solved(list[now]);
-        button(ok ? "btn btn-primary path-go" : "path-link", row, now + 1 < total ? (ok ? "次の問題" : "この問題はあとで") : "終わり", () => { item = now + 1; useCard(); focusCard(); });
-        if (now) button("path-link", row, "前の問題", () => { item = now - 1; useCard(); focusCard(); });
+        button(ok ? "btn btn-primary path-go" : "path-link", row, now + 1 < total ? (ok ? "次の問題" : "この問題はあとで") : "終わり", () => { item = now + 1; useCard(); turn(); });
+        if (now) button("path-link", row, "前の問題", () => { item = now - 1; useCard(); turn(); });
         return;
       }
       if (now < total) {
@@ -238,7 +245,7 @@
         const p = para("問題の図が立ち上がって、いまの器具になります。選択肢を一つずつ確かめます。"); card.insertBefore(p, row);
         const b = button("btn btn-primary path-go", row, "問題を開く", () => { done.add("use"); keep(); marks(); exam.click(); });
         b.setAttribute("aria-label", "立体で見る問題を開く");
-        button("path-link", row, "あとにする", () => { item = now + 1; useCard(); focusCard(); });
+        button("path-link", row, "あとにする", () => { item = now + 1; useCard(); turn(); });
         return;
       }
       done.add("use"); marks(); keep();
@@ -250,8 +257,14 @@
         const a = el("a", "btn btn-primary path-go", row); a.href = next.getAttribute("href");
         a.textContent = "次：" + next.querySelector(".nav-title").textContent;
       }
-      if (right < list.length) button("path-link", row, "まちがえた問題に戻る", () => { item = Math.max(0, list.findIndex(n => !solved(n))); useCard(); focusCard(); });
+      if (right < list.length) button("path-link", row, "まちがえた問題に戻る", () => { item = Math.max(0, list.findIndex(n => !solved(n))); useCard(); turn(); });
       button("path-link", row, "結論を書く・ワークシートを印刷", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: glide }); });
+    }
+    /* 換到下一題：題目要從頭看得到，不能停在上一題捲到的位置 */
+    function turn() {
+      focusCard();
+      const stuck = visual && getComputedStyle(visual).position === "sticky" ? visual.getBoundingClientRect().bottom : bar.getBoundingClientRect().bottom, top = document.querySelector(".topbar"), lid = Math.max(stuck, top ? top.getBoundingClientRect().bottom : 0);
+      const y = card.getBoundingClientRect().top; if (y < lid || y > innerHeight * 0.6) scrollBy({ top: y - Math.min(lid, innerHeight * 0.5) - 14, behavior: glide });
     }
     const home = () => { if (practice && finish && !finish.contains(practice)) finish.appendChild(practice); if (challenge) { challenge.classList.remove("is-off"); root.appendChild(challenge); } };
 
@@ -273,7 +286,7 @@
     function go(step, user) {
       if (at === "use" && step !== "use") home();
       if (step === "use" && context.modes && context.modes.away()) context.modes.home();      // 題目都是照一打開的選項量的
-      at = step; root.dataset.step = step; card.innerHTML = ""; CARD[step]();
+      at = step; root.dataset.step = step; root.classList.remove("is-reading"); card.innerHTML = ""; CARD[step]();
       marks(); keep(); quiet();
       if (!user) return;
       focusCard();
@@ -336,7 +349,19 @@
     /* 題庫比實驗台晚到；答對一題時主要按鈕要跟著換 */
     const watch = practice && new MutationObserver(() => { if (at === "use" && item < 99) useCard(); });
     if (watch) watch.observe(practice, { childList: true });
-    const answered = e => { if (at === "use" && e.target.closest && e.target.closest(".path-use")) setTimeout(() => { if (at === "use") { const f = document.activeElement; useCard(); if (f && f.isConnected) f.focus({ preventScroll: true }); } }, 0); };
+    const answered = e => {
+      if (at !== "use" || !e.target.closest || !e.target.closest(".path-use")) return;
+      const box = e.target.closest(".practice-option, .numeric-submit") && e.target.closest(".practice-item");
+      setTimeout(() => {
+        if (at !== "use") return;
+        const f = document.activeElement; useCard(); if (f && f.isConnected) f.focus({ preventScroll: true });
+        if (!box) return;
+        /* 答完的解析（答錯是提示）要看得到，不能停在畫面外面；鍵盤和螢幕閱讀器也從解析接著往下 */
+        const ok = solved(box), out = ok && box.querySelector(".practice-why, .numeric-steps") || box.querySelector(".practice-feedback");
+        if (ok) { out.tabIndex = -1; out.focus({ preventScroll: true }); }
+        bring(ok ? card.querySelector(".path-acts") : out, ok ? out : null);
+      }, 0);
+    };
     card.addEventListener("click", answered);
     if (challenge) challenge.addEventListener("pl-cleared", () => { if (at === "use" && !challenge.classList.contains("is-off")) useCard(); });
 

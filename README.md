@@ -158,7 +158,8 @@ flowchart LR
 
 練習的內容：
 
-- **量測題**（`sim-quiz.js`）：41 個實驗有專屬題目，其他的由實驗台自己出題：X 變 2 倍 Y 變幾倍、哪一個改了不會變、一路調上去會不會先變大再變小。答案是模型量出來的，不呼叫 AI；每題都有「在實驗台上試」。`practice-test` 會換一組取樣點把每一題重新量一次。
+- **題目全部是逐題寫的**（`js/questions/<模組>.js`，493 題）：每個實驗至少兩題，一題問觀念、一題要動手算；選項對應真的迷思或常見的計算失誤，解析說明那個選項為什麼會吸引人。`bank-test` 把 214 題計算題照題目重新算一遍，也檢查答案不能靠位置或長短猜到。
+- **量測題**（`sim-quiz.js`）：只有兩題的實驗，中間夾一題由實驗台自己出的：X 變 2 倍 Y 變幾倍、哪一個改了不會變、一路調上去會不會先變大再變小。答案是模型量出來的，不呼叫 AI，可以按「在實驗台上試」。`practice-test` 會換一組取樣點把每一題重新量一次。
 - **答錯的題目會回來**（`practice.js`）：隔天、再 3 天、再 7 天，首頁的學習中心列出今天該複習的，點了直接到那一題。
 - **考題站起來**：有考題的實驗排在最後一題。
 - **帶我做一遍**（`sim-tour.js`）：打開一個實驗，兩三根滑桿、五六個讀數，常常不知道先動哪一個。按下去就照著「這個實驗自己」一步一步走：先猜、看它動、只拉一根滑桿並盯住一個讀數、換另一根、最後說出結論。每一步可以自己拉，也可以按「示範一次」。句子裡的「成正比」「和平方成反比」都來自探測引擎實際量到的數字，`tour-test` 會逐條把滑桿拉大再量一次，對不上就不能發佈。它取代了以前只有 8 種通用文字的「實驗流程」。
@@ -180,7 +181,7 @@ flowchart LR
     R --> Q3["數據判讀"]
     R --> Q4["比例推理"]
     R --> Q5["控制變因"]
-    B["question-bank.js"] --> Q6["情境題・計算題"]
+    B["js/questions/<br/>question-bank.js"] --> Q6["情境題・計算題"]
     Q1 & Q2 & Q3 & Q4 & Q5 & Q6 --> K{"答對？"}
     K -- 否 --> W["排到最後再出一次<br/>收進錯題本"] --> K
     K -- 是 --> P(["過關・解鎖下一關"])
@@ -195,7 +196,7 @@ flowchart LR
 | 數據判讀 | 表格數字由模型算出；判斷正比／反比／平方關係，或推估中間值 | 探測掃描的取樣點 |
 | 比例推理 | 「X 變 4 倍，Y 變幾倍？」 | 擬合出的冪次（R² > 0.995 才出題） |
 | 控制變因 | 找出完全不影響 Y 的那個參數 | 多工作點複驗過的不變量 |
-| 情境題 | 把關係放進需要做決定的情境；以及題庫逐題撰寫的題目 | 探測結果、`question-bank.js` |
+| 情境題 | 把關係放進需要做決定的情境；以及題庫逐題撰寫的題目 | 探測結果、`js/questions/` |
 | 計算題 | 每次數值都不同 | `question-bank.js` 的 numericBank |
 
 答錯的題目會排到最後再出一次，答對才過關，並收進「錯題本」。進度存在學生自己的瀏覽器（`localStorage` 的 `duo2-state`）。每一關有自己的網址（`duo/#實驗id`），老師可以直接把某一關傳給學生。
@@ -409,7 +410,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-41 支稽核守著不同的東西：226 個實驗在兩種主題下都能建置與重繪、主要實驗對照解析解、每根滑桿都造成看得見的改變（**動畫跑著時與暫停時分開量**）、圖表曲線與底板的對比、量具讀數規則、觸控目標尺寸、壓縮後的首次載入大小、全站版本號一致性。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+42 支稽核守著不同的東西：226 個實驗在兩種主題下都能建置與重繪、主要實驗對照解析解、每根滑桿都造成看得見的改變（**動畫跑著時與暫停時分開量**）、圖表曲線與底板的對比、量具讀數規則、觸控目標尺寸、壓縮後的首次載入大小、全站版本號一致性。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -496,7 +497,7 @@ senior-science/
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
-│  └─ tests/              41 支自動化稽核
+│  └─ tests/              42 支自動化稽核
 └─ js/
    ├─ site-config.js      正式網址、版本號
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
@@ -517,7 +518,8 @@ senior-science/
    ├─ teaching-notes.js   各實驗的判讀、實驗流程與注意事項
    ├─ experiment-manifest.js       實驗 → 檔案對照（自動產生）
    ├─ *-curriculum.js     教材資料（概念、公式、學習重點）
-   ├─ question-bank.js    章節檢核與隨機化計算題
+   ├─ question-bank.js    題庫的共用部分：登記題目、每次數值都不同的計算題
+   ├─ questions/          逐題寫的練習題，一個模組一個檔案（打開那個模組的實驗才下載）
    ├─ experiments/        26 個互動模擬註冊檔（226 個實驗分佈其中）
    ├─ lab3d/              立體器材：攝影棚（stage）、零件庫（parts）、16 個場景（scenes-*）
    ├─ vendor/             別人寫的程式：three.js（只打包用得到的部分）
@@ -533,6 +535,7 @@ senior-science/
 | `js/sim-bench.js` | 105 個模板式量測台共用的外殼（`PL.bench`），以及它們的第二個物理量（`PL.second`，一行一個實驗：名稱、單位、公式、小數位） |
 | `js/sim-insight.js` | 探測引擎。掃描滑桿與讀數，用對數迴歸求出冪次關係並以中文陳述 |
 | `js/teaching-notes.js` | 各實驗的判讀文字、實體實驗流程與注意事項 |
+| `js/questions/*.js` | 練習題。每題是 `[題目, [正解, 誘答, 誘答, 誘答], 解析, 提示, 種類, 公式]`，正解固定寫第一個，顯示時會換位置；改完跑 `bank-test` |
 | `js/exam-cards.js` | 考題講解的題目。格式見 `docs/exam-cards.md`；改完跑 `build-manifest` 和 `exam-test` |
 | `js/lab3d/scenes-*.js` | 立體場景。`scene("實驗 id", { question, answer, views, build })`；標籤與目錄由 `build-manifest` 自動掃描 |
 | `css/bench.css` | 立體器材、導覽、分享的樣式，和引擎一起載入，首頁不必先下載 |
@@ -622,9 +625,10 @@ flowchart LR
 1. 在對應的課程資料檔新增一筆實驗資料，或呼叫 `PhysicsLabCurriculum.extendCatalog("來源名稱", { 模組ID: [實驗資料] })`。
 2. 設定 `id`、`title`、`interactive`、`concept`、`formula`、`points`。
 3. 在 `js/experiments/*.js` 用**同一個 id** 註冊模擬。
-4. 執行 `node tools/build-manifest.js` 更新對照表（關卡挑戰版會自動多出這一關，題目由探測引擎量到的關係產生，不需另外寫）；新增 JS 檔要在 `index.html` 加 `<script>`，離線用的要同步更新 `sw.js` 的清單。
-5. `node tools/bump-version.js --build`：換掉全站版本號（`site-config.js`、`sw.js`、每一頁的 `?v=`），並重建說明頁與日文版。
-6. `node tools/tests/run-all.js`，然後**打開瀏覽器實際看過**。
+4. 在 `js/questions/<模組>.js` 用同一個 id 寫至少兩題（一題觀念、一題計算）；計算題在 `bank-test.js` 的 `CALC` 補一行算式。
+5. 執行 `node tools/build-manifest.js` 更新對照表（關卡挑戰版會自動多出這一關）；新增 JS 檔要在 `index.html` 加 `<script>`，離線用的要同步更新 `sw.js` 的清單。
+6. `node tools/bump-version.js --build`：換掉全站版本號（`site-config.js`、`sw.js`、每一頁的 `?v=`），並重建說明頁與日文版。
+7. `node tools/tests/run-all.js`，然後**打開瀏覽器實際看過**。
 
 ### 幫實驗加立體器材
 

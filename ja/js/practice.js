@@ -8,7 +8,6 @@
 window.PhysicsLabPractice = function (app) {
   "use strict";
   const { $, el, C, byId, store, engine, fmtNumber, todayKey, typeset, updateFinish, openExp } = app;
-  const TEXTBOOK_BRIDGES = app.bridges;
 
   // 離開模組時用三題收束概念；題目刻意著重判斷與模型，不要求背誦公式。
   const MODULE_CHECKPOINTS = {
@@ -74,11 +73,6 @@ window.PhysicsLabPractice = function (app) {
     ]
   };
 
-  function compactText(text, fallback, limit) {
-    const raw = String(text || fallback || "").replace(/<[^>]*>/g, "").replace(/\\[()[\]]/g, "").replace(/\s+/g, " ").trim();
-    return raw.length > limit ? raw.slice(0, limit - 1) + "…" : raw;
-  }
-
   function getPracticeDone() {
     return new Set(store.strings("pl-practice-done"));
   }
@@ -116,43 +110,9 @@ window.PhysicsLabPractice = function (app) {
     store.set("pl-review", all);
   }
 
-  function makeChoices(correctOption, distractors, seed) {
-    const options = distractors.slice(0, 3);
-    const correct = Math.abs(seed || 0) % (options.length + 1);
-    options.splice(correct, 0, correctOption);
-    return { options, correct };
-  }
-
   /*
-   * 誘答選項的來源
-   * 樣板題原本的誘答是「只需背下名詞」這類明顯錯誤的敘述，用刪去法就能全對。
-   * 改成從「同模組其他實驗的學習重點」取材：每個選項都是真的物理敘述，
-   * 只是描述的不是這一個實驗，學生必須真的分辨概念才選得出來。
-   */
-  function neighbourDistractors(f, count, offset) {
-    const siblings = f.mod.experiments.filter(e => e.id !== f.exp.id && Array.isArray(e.points) && e.points.length);
-    /*
-     * 自己實驗的學習重點一個都不能當誘答：有些主題（如光譜與能階躍遷）
-     * 的兄弟實驗會出現相同敘述，若正解與某選項一模一樣，題目就有兩個
-     * 正確答案。先把本實驗全部重點集合成 Set，取樣時跳過。
-     */
-    const own = new Set((f.exp.points || []).map(p => compactText(p, f.exp.title, 72)));
-    const picked = [];
-    const shift = offset || 0;
-    // 以 order 當起點等距取樣，讓同一個實驗每次進來的誘答固定，方便師生討論。
-    for (let i = 0; i < siblings.length && picked.length < count; i += 1) {
-      const item = siblings[(f.order * 3 + shift + i * 5) % siblings.length];
-      const text = compactText(item.points[(f.order + shift + i) % item.points.length], item.title, 72);
-      if (text && !picked.includes(text) && !own.has(text)) picked.push(text);
-    }
-    while (picked.length < count) picked.push("この現象は、実験で測っている物理量とは直接関係しません。");
-    return picked;
-  }
-
-  /*
-   * 手寫題的選項洗牌。題庫裡正解固定寫在第 0 位（撰寫方便），渲染前若不洗牌，
-   * 「答案永遠是 A」等於把評量結果送給會看位置的學生。用與計算題同一套
-   * 「實驗 + 日期」種子決定順序：同一個學生同一天看到的排列固定，方便檢討。
+   * 選項洗牌：用與計算題同一套「實驗 + 日期」種子決定順序，
+   * 同一個學生同一天看到的排列固定，方便檢討；換一天、換一個人就不一樣，抄位置沒有用。
    */
   function shuffleAuthoredQuestion(q, salt) {
     const hash = questionSeed(String(salt || ""));
@@ -175,74 +135,25 @@ window.PhysicsLabPractice = function (app) {
     return Object.assign({}, q, { options, correct });
   }
 
+  /*
+   * 這個實驗要問哪幾題
+   *
+   * 226 個實驗都有逐題寫的題目（js/questions/）。只有兩題的，中間插一題「量測題」（sim-quiz.js）：
+   * 答案由這個實驗台自己量出來，可以按「在實驗台上試」，把題目和剛才做的實驗接起來。
+   * 正比那種一眼就知道的量測題（weight 1 以下）不放，寧可只問兩題。
+   * 題庫載不到（離線、第一次開）時，先用量測題頂著。
+   *
+   * key 是存檔用的代號：-q 是原本就有專屬題目的實驗；-w 是後來才補寫的
+   * （這些實驗以前的 -q 是樣板題，舊紀錄不能套到新題目上）；-m 是量測題。
+   */
   function buildPracticeQuestions(f) {
-    const { exp, mod } = f;
-    // 有逐題撰寫的題目就優先使用（渲染前洗牌）；其餘實驗由樣板生成。
-    const authored = window.PhysicsLabQuestionBank && window.PhysicsLabQuestionBank[exp.id];
-    if (Array.isArray(authored) && authored.length) {
-      return authored.map((q, i) => shuffleAuthoredQuestion(q, exp.id + "#" + i));
-    }
-
-    // 沒有專屬題目：先用實驗台自己量出來的題目（sim-quiz.js），不夠兩題才拿樣板補
-    const PL = engine(), measured = PL && PL.quiz ? PL.quiz(exp.id) : [];
-    if (measured.length > 1) return measured;
-
-    const points = Array.isArray(exp.points) && exp.points.length ? exp.points : [exp.concept || exp.title];
-    const core = compactText(points[0], exp.title, 72);
-    const support = compactText(points[1] || exp.concept, exp.title, 72);
-    const bridge = TEXTBOOK_BRIDGES[mod.id] || {};
-    const conceptChoices = makeChoices(core, neighbourDistractors(f, 3, 0), f.order);
-    /*
-     * 第二題改問「結論歸屬」：四句都是真的物理敘述，只有一句是這個實驗支持的。
-     * 正解取本實驗的第二個學習重點，誘答取別的實驗的重點（取樣偏移與第一題錯開，
-     * 不會出現同一句話在兩題裡重複登場）。
-     */
-    const claimChoices = makeChoices(
-      support,
-      neighbourDistractors(f, 3, 2),
-      f.order + 1
-    );
-    /*
-     * 第三題改問「觀察方法」：正解是本模組的觀察建議，誘答是其他模組的——
-     * 它們也都是正確的方法，只是用在這裡會文不對題。
-     */
-    const otherBridges = Object.keys(TEXTBOOK_BRIDGES).filter(id => id !== mod.id);
-    const methodDistractors = [];
-    for (let i = 0; i < otherBridges.length && methodDistractors.length < 3; i += 1) {
-      const text = TEXTBOOK_BRIDGES[otherBridges[(f.order + i) % otherBridges.length]].observe;
-      if (!methodDistractors.includes(text)) methodDistractors.push(text);
-    }
-    const methodChoices = makeChoices(
-      bridge.observe || "ほかの条件は変えずに 1 つの量だけを変え、測定値とグラフの変化を見比べます。",
-      methodDistractors,
-      f.order + 2
-    );
-    return measured.concat([
-      {
-        type: "選択問題 · 考え方",
-        prompt: "「" + exp.title + "」の考え方を最もよく説明しているのはどれですか？",
-        options: conceptChoices.options,
-        correct: conceptChoices.correct,
-        hint: "シミュレーションでは一度に 1 本のスライダーだけを動かします。まず測定値を見て、次にグラフの傾き、面積、ピークが一緒に変わるかを見ます。",
-        answer: "パラメータの変化をこの考え方に結びつけます：" + core + "。結果が違って見えるときは、たいてい固定し忘れた条件がもう 1 つあります。"
-      },
-      {
-        type: "選択問題 · どの実験の結論か",
-        prompt: "4 人がそれぞれ「シミュレーションを見てわかったこと」を 1 文で書きました。「" + exp.title + "」の結果から言えるのは 1 つだけです。どれですか？",
-        options: claimChoices.options,
-        correct: claimChoices.correct,
-        hint: "それぞれの文の「何が原因で、何が起きるか」に印をつけてから、シミュレーションで実際に測った関係と比べます。",
-        answer: "この実験から言えるのは「" + support + "」です。ほかの文も物理としては正しいのですが、別の実験の結論なので、ここには当てはまりません。"
-      },
-      {
-        type: "選択問題 · 観察の進め方",
-        prompt: "「" + exp.title + "」のシミュレーションで関係をはっきり見るには、どの手順が最も適していますか？",
-        options: methodChoices.options,
-        correct: methodChoices.correct,
-        hint: "よい観察では、まず条件をそろえ、一度に 1 つの量だけを変えて、測定値やグラフの変化を記録して比べます。",
-        answer: "この単元のおすすめの手順：" + (bridge.observe || "ほかの条件は変えずに 1 つの量だけを変え、測定値とグラフの変化を見比べます。") + " ほかの選択肢はほかのテーマ（光や電気回路など）では正しい方法ですが、この実験に使うとちがうものを測ってしまいます。"
-      }
-    ].slice(measured.length, 2));
+    const id = f.exp.id, PL = engine(), measured = (PL && PL.quiz ? PL.quiz(id) : []).map((q, i) => Object.assign(q, { key: "-m" + i }));
+    const bank = (window.PhysicsLabQuestionBank || {})[id] || [], letter = bank.length > 2 ? "-q" : "-w";
+    const written = bank.map((q, i) => Object.assign(shuffleAuthoredQuestion(q, id + "#" + i), { key: letter + i }));
+    if (!written.length) return measured;
+    const link = written.length === 2 && measured.find(q => q.weight > 1);
+    if (link) written.splice(1, 0, link);
+    return written;
   }
 
   /*
@@ -371,15 +282,15 @@ window.PhysicsLabPractice = function (app) {
     const done = getPracticeDone();
     const answers = getPracticeAnswers();
     root.innerHTML = "";
-    const questions = buildPracticeQuestions(f);
+    const questions = buildPracticeQuestions(f), loaded = !!(window.PhysicsLabQuestionBank || {})[f.exp.id];
     questions.forEach((q, index) => {
-      const id = f.exp.id + (q.measured ? "-m" : "-q") + index;      // 換過題目的另外記，舊答案才不會套到新題目上
+      const id = f.exp.id + q.key;
       const due = isDue(id);
-      const item = el("article", "practice-item" + (due ? " is-due" : ""), root);
-      const head = el("div", "practice-head", item);
-      const type = el("span", "practice-type", head); type.textContent = "Q" + (index + 1) + " · " + q.type;
       const savedAnswer = Number(answers[id]);
       const solved = !due && (savedAnswer === q.correct || done.has(id));
+      const item = el("article", "practice-item" + (due ? " is-due" : "") + (solved ? " is-solved" : ""), root);
+      const head = el("div", "practice-head", item);
+      const type = el("span", "practice-type", head); type.textContent = "Q" + (index + 1) + " · " + q.type;
       const selectedAnswer = savedAnswer === q.correct ? savedAnswer : (solved ? q.correct : null);
       const status = el("span", "practice-status", head); status.textContent = solved ? "正解" : "未回答";
       const prompt = el("p", "practice-question", item);
@@ -407,10 +318,10 @@ window.PhysicsLabPractice = function (app) {
       const feedback = el("p", "practice-feedback" + (solved ? " is-correct" : ""), item);
       feedback.setAttribute("aria-live", "polite");
       feedback.hidden = !solved;
-      if (solved) feedback.textContent = "正解です。この判断は次の問題にも使えます。";
+      if (solved) feedback.textContent = "正解です。";
       const actions = el("div", "practice-actions", item);
-      const hintBtn = el("button", "practice-btn", actions); hintBtn.type = "button"; hintBtn.textContent = "ヒントを見る"; hintBtn.setAttribute("aria-expanded", "false");
-      const answerBtn = el("button", "practice-btn", actions); answerBtn.type = "button"; answerBtn.textContent = "解説を見る"; answerBtn.setAttribute("aria-expanded", "false");
+      const hintBtn = el("button", "practice-btn practice-ask", actions); hintBtn.type = "button"; hintBtn.textContent = "ヒントを見る"; hintBtn.setAttribute("aria-expanded", "false");
+      const answerBtn = el("button", "practice-btn practice-ask", actions); answerBtn.type = "button"; answerBtn.textContent = "解説を見る"; answerBtn.setAttribute("aria-expanded", String(solved));
       if (q.run) {
         const runBtn = el("button", "practice-btn practice-run", actions); runBtn.type = "button"; runBtn.textContent = "実験台で試す";
         runBtn.addEventListener("click", q.run);
@@ -418,7 +329,7 @@ window.PhysicsLabPractice = function (app) {
       const hint = el("div", "practice-detail", item); hint.hidden = true;
       const hintLabel = el("strong", null, hint); hintLabel.textContent = "ヒント：";
       hint.append(document.createTextNode(q.hint));
-      const answer = el("div", "practice-detail", item); answer.hidden = true;
+      const answer = el("div", "practice-detail practice-why", item); answer.hidden = !solved;
       const answerLabel = el("strong", null, answer); answerLabel.textContent = "解説：";
       answer.append(document.createTextNode(q.answer));
       hintBtn.addEventListener("click", () => {
@@ -441,6 +352,7 @@ window.PhysicsLabPractice = function (app) {
           option.classList.add("is-incorrect");
           feedback.classList.remove("is-correct");
           feedback.textContent = "もう一度考えてみよう：" + q.hint;
+          hintBtn.hidden = hint.hidden = true;                 // 提示已經寫在上面了
           noteAnswer(id, false);
           return;
         }
@@ -448,8 +360,9 @@ window.PhysicsLabPractice = function (app) {
         option.classList.add("is-correct");
         feedback.classList.remove("is-incorrect");
         feedback.classList.add("is-correct");
-        feedback.textContent = "正解です。この判断は次の問題にも使えます。";
+        feedback.textContent = "正解です。";
         status.textContent = "正解";
+        item.classList.add("is-solved"); hint.hidden = true;
         answer.hidden = false;
         answerBtn.setAttribute("aria-expanded", "true");
         setPracticeAnswer(id, choiceIndex);
@@ -458,12 +371,13 @@ window.PhysicsLabPractice = function (app) {
     });
     // 有隨機計算題的實驗，把它接在選擇題後面當作最後一題
     const numeric = renderNumericQuestion(root, f, questions.length);
-    // 改版後已經不存在的題目，從複習清單拿掉，不然會一直說「答錯過」卻找不到那一題
-    const all = store.object("pl-review"), live = questions.map((q, i) => f.exp.id + (q.measured ? "-m" : "-q") + i).concat(numeric ? f.exp.id + "-num" : []);
-    const gone = Object.keys(all).filter(k => k.replace(/-(?:[qm]\d+|num)$/, "") === f.exp.id && !live.includes(k));
-    if (gone.length) { gone.forEach(k => delete all[k]); store.set("pl-review", all); }
+    // 改版後已經不存在的題目，從複習清單拿掉，不然會一直說「答錯過」卻找不到那一題（題庫沒載到時不能清，題目還在）
+    const all = store.object("pl-review"), live = questions.map(q => f.exp.id + q.key).concat(numeric ? f.exp.id + "-num" : []);
+    const gone = Object.keys(all).filter(k => k.replace(/-(?:[qmw]\d+|num)$/, "") === f.exp.id && !live.includes(k));
+    if (loaded && gone.length) { gone.forEach(k => delete all[k]); store.set("pl-review", all); }
     typeset(root);
     updateFinish();
+    return questions.length + (numeric ? 1 : 0);
   }
 
   /* ------------------------------- 章節檢核 ------------------------------- */

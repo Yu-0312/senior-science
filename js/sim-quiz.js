@@ -1,8 +1,7 @@
 /*
  * sim-quiz.js — 量測題：答案由實驗台自己量出來
  *
- * 226 個實驗裡只有 41 個有專屬題目，其他 185 個以前用樣板出題
- * （「下列何者最能說明『拋體運動』的主要觀念？」選項是別的實驗的重點），刪去法就能答，量不出懂不懂。
+ * 每個實驗都有逐題寫的題目（js/questions/）；這裡再補一題能馬上在實驗台上驗證的，把題目和剛才做的實驗接起來。
  *
  * 模型本來就知道答案：sim-insight.js 進場時已經量過每根滑桿對每個讀數的影響。
  * 這裡把量到的關係變成四種題目，問的都是考試真的會問的事：
@@ -12,7 +11,7 @@
  *   挑一個 X 變大，哪一個讀數反而變小
  * 每一題都能按「在實驗台上試」，滑桿真的拉一次給學生看。不必寫題目、不呼叫 AI，改了模型答案也會跟著對。
  *
- * 幾倍題一定實際量兩個點，和冪次差超過 2% 就不出；量不出乾淨關係的實驗，由 app.js 退回原本的題目。
+ * 幾倍題一定實際量兩個點，和冪次差超過 2% 就不出；量不出乾淨關係的實驗就只出寫好的題目。
  */
 (function () {
   "use strict";
@@ -165,7 +164,7 @@
     return list.map((q, n) => {
       const seed = seedOf(id + n), at = seed % (q.wrong.length + 1), options = q.wrong.slice(); options.splice(at, 0, q.right);
       return {
-        measured: true, type: "量測題", prompt: q.prompt, options, correct: at,
+        measured: true, type: "量測題", weight: q.weight, prompt: q.prompt, options, correct: at,
         hint: "想不出來就在實驗台試一次：只動" + quote(q.rel.slider.label) + "，看" + quote(q.rel.readout.label) + "。",
         answer: q.answer, run: () => { if (ctx.modes && ctx.modes.away()) ctx.modes.home(); sweep(ctx, q.rel.slider, q.from, q.to); }
       };

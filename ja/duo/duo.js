@@ -20,6 +20,18 @@
 
   const C = window.PhysicsLabCurriculum;
   const BANK = window.PhysicsLabQuestionBank || {};
+  /* 題目依模組分檔（js/questions/），開關卡時和實驗台同時下載。載不到就少這兩題，其他題目照出 */
+  const asked = {};
+  function loadQuestions(modId) {
+    if (!asked[modId]) asked[modId] = new Promise(resolve => {
+      const tag = document.createElement("script"), build = (window.PhysicsLabSite || {}).build;
+      tag.src = "../js/questions/" + modId + ".js" + (build ? "?v=" + build : "");
+      tag.onload = resolve;
+      tag.onerror = () => { delete asked[modId]; tag.remove(); resolve(); };
+      document.head.appendChild(tag);
+    });
+    return asked[modId];
+  }
   const buildNumeric = window.PhysicsLabBuildNumericQuestion || null;
   const $ = (s, root) => (root || document).querySelector(s);
   const el = (tag, cls, parent, text) => {
@@ -602,6 +614,7 @@
     // 畫布高度上限：視窗高扣掉關卡頂欄與實驗台的播放列，整個實驗台一眼看得完
     const maxh = Math.max(240, Math.min(620, window.innerHeight - (window.innerWidth < 960 ? 330 : 240)));
     setFrame("embed.html?id=" + encodeURIComponent(id) + "&theme=light&maxh=" + maxh);
+    L.questions = loadQuestions(f.mod.id); L.turn = (L.turn || 0) + 1;
     clearTimeout(L.timeout);
     L.timeout = setTimeout(() => labReady(true), 9000);   // 載不到也要能出題（退回觀念題）
     if (SAFE.hashId(location.hash) !== id) history.pushState(null, "", "#" + encodeURIComponent(id));
@@ -614,10 +627,15 @@
     try { L.lab = failed ? null : frame.contentWindow.DuoLab || null; S = L.lab ? L.lab.summary : null; } catch (e) { L.lab = null; }
     // 每次滑桿變動都立刻判定（只靠輪詢的話，快速拖過目標值會被漏掉）
     if (L.lab) { try { L.lab.onChange(() => { if (typeof L.onLabChange === "function") L.onLabChange(); }); } catch (e) {} }
-    L.items = buildItems(L.f, S);
-    L.queue = L.items.slice();
-    L.total = L.items.length;
-    next();
+    // 題目檔很小，通常比實驗台早到；網路慢時最多多等 2 秒
+    const f = L.f, turn = L.turn;
+    Promise.race([L.questions, new Promise(r => setTimeout(r, 2000))]).then(() => {
+      if (!L.f || L.turn !== turn) return;                 // 等的時候已經離開這一關
+      L.items = buildItems(f, S);
+      L.queue = L.items.slice();
+      L.total = L.items.length;
+      next();
+    });
   }
 
   function closeLesson() {

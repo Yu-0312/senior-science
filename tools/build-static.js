@@ -49,7 +49,7 @@ function loadCurriculum() {
     "js/school-curriculum.js",
     "js/exam-curriculum.js",
     "js/question-bank.js"
-  ];
+  ].concat(fs.readdirSync(path.join(ROOT, "js/questions")).sort().map(f => "js/questions/" + f));
   for (const file of files) {
     const full = path.join(ROOT, file);
     if (!fs.existsSync(full)) continue;

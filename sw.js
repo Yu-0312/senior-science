@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261226-1444";
+const BUILD = "20261226-1541";
 const CACHE = "physics-lab-" + BUILD;
 /*
  * 第三方資源（釘死版本的 MathJax、Google Fonts）另放一個不隨 BUILD 清掉的快取。
@@ -83,6 +83,19 @@ const EXPERIMENTS = [
   "js/experiments/exam-optics-thermal.js",
   "js/experiments/exam-electric.js",
   "js/experiments/exam-modern.js",
+  // 練習題：打開那個模組的實驗才下載
+  "js/questions/electric.js",
+  "js/questions/energy.js",
+  "js/questions/gravity.js",
+  "js/questions/kinematics.js",
+  "js/questions/magnetism.js",
+  "js/questions/modern.js",
+  "js/questions/momentum.js",
+  "js/questions/newton.js",
+  "js/questions/optics.js",
+  "js/questions/shm.js",
+  "js/questions/thermal.js",
+  "js/questions/waves.js",
   // 立體器材：第一次打開有立體畫面的實驗才下載
   "js/vendor/three-lab.min.js",
   "js/lab3d/stage.js",

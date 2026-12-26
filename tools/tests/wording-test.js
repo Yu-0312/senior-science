@@ -11,6 +11,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { window } = require("./harness.js");
 const { reporter } = require("./_lib.js");
 const R = reporter();
 
@@ -121,9 +122,11 @@ R.ok(half.length === 0, "中文句子沒有半形標點（" + half.length + " �
 R.section("解析不用 A～D 指稱選項");
 const LETTER = /(?:選項?|選択肢) ?[A-D](?![A-Za-z0-9₀-₉])|(?:^|[。；（])[A-D](?![A-Za-z0-9₀-₉]) ?(?![=≈∝< ]|(?:變為|は) ?\d)/;
 const ja = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i18n/ja.json"), "utf8"));
-const bank = [...fs.readFileSync(path.join(__dirname, "../../js/question-bank.js"), "utf8").matchAll(/\banswer"?: ("(?:[^"\\]|\\.)*")/g)].map(m => JSON.parse(m[1]));
-const lettered = bank.concat(bank.map(t => ja[t] || "")).filter(t => LETTER.test(t)).map(t => t.slice(0, 80));
-R.ok(bank.length > 120 && !lettered.length, "題庫 " + bank.length + " 題的中文與日文解析都沒有（" + lettered.length + " 處）", lettered.slice(0, 8).join("\n      "));
+const bank = Object.values(window.PhysicsLabQuestionBank).flat().flatMap(q => [q.answer, q.hint]);
+// 「1 番目の選択肢」「4 番目は」：日文解析用順序指稱也一樣會指錯（中文的由 bank-test 檢查）
+const NTH = /[1-4１-４] ?番目(?:の選択肢|は|と|も)/;
+const lettered = bank.concat(bank.map(t => ja[t] || "")).filter(t => LETTER.test(t) || NTH.test(t)).map(t => t.slice(0, 80));
+R.ok(bank.length > 900 && !lettered.length, "題庫 " + bank.length + " 段解析與提示，中文與日文都沒有（" + lettered.length + " 處）", lettered.slice(0, 8).join("\n      "));
 R.ok(LETTER.test("選 D 的人只看到摩擦力變大") && LETTER.test("也變大；D 誤以為 Q 會減少") && LETTER.test("です。A は逆です") && !LETTER.test("長螺線管。B = μ₀nI"), "規則抓得到以前的寫法，也不會把磁場 B 當成選項");
 
 R.section("掃描器自己");

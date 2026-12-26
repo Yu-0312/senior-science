@@ -4,7 +4,8 @@
  *   1. 量測題（sim-quiz.js）：題目說「變成 4 倍」，就真的去拉滑桿量一次。
  *      用的取樣點和出題時不同，等於另外驗算一遍。
  *   2. 答錯的題目（practice.js）：隔天、再 3 天、再 7 天回來；三次都對才從清單拿掉。
- *   3. 章節檢核：12 個模組各 3 題，選項、正解、解析都齊全（以前在每個人的瀏覽器裡檢查，現在移到這裡）。
+ *   3. 每個實驗實際出的題目：寫好的兩題或三題，中間夾一題量測題，不再有樣板題。
+ *   4. 章節檢核：12 個模組各 3 題，選項、正解、解析都齊全（以前在每個人的瀏覽器裡檢查，現在移到這裡）。
  */
 "use strict";
 require("./harness.js");
@@ -54,10 +55,11 @@ const shifted = n => { day = n; };
 global.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(2026, 11, 25 + day); } };
 const store = { get: (k, d) => (k in mem ? mem[k] : d), set: (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); }, object: k => Object.assign({}, mem[k] || {}), strings: k => (mem[k] || []).slice(), remove: k => { delete mem[k]; } };
 const C = window.PhysicsLabCurriculum, f = { exp: C.modules[0].experiments[0], mod: C.modules[0], order: 0, indexInMod: 0 };
+const REAL_BANK = window.PhysicsLabQuestionBank;
 window.PhysicsLabQuestionBank = { [f.exp.id]: [0, 1].map(i => ({ type: "單選題", prompt: "題目 " + i, options: ["對", "錯一", "錯二", "錯三"], correct: 0, hint: "提示", answer: "解析" })) };
 window.PhysicsLabBuildNumericQuestion = null;
 const P = window.PhysicsLabPractice({ $: s => (s === "#practice-list" ? list : null), el: PL.el, C, byId: {}, store, engine: () => PL, fmtNumber: v => String(v), todayKey: key, typeset() {}, updateFinish() {}, openExp() {}, bridges: {} });
-const id = f.exp.id + "-q0", item = () => list.querySelectorAll(".practice-item")[0];
+const id = f.exp.id + "-w0", item = () => list.querySelectorAll(".practice-item")[0];
 const pick = right => { const b = item().querySelectorAll(".practice-option").find(o => (o.querySelector(".practice-option-text").textContent === "對") === right); b.click(); };
 const due = () => item().classList.contains("is-due"), open = () => !item().querySelectorAll(".practice-option")[0].disabled;
 P.render(f); pick(false);
@@ -73,9 +75,28 @@ shifted(11); P.render(f); pick(true);
 R.ok(!mem["pl-review"][id], "三次都對：從清單拿掉");
 mem["pl-review"] = { [f.exp.id + "-q9"]: { d: "2026-12-01", n: 0 }, "別的實驗-q9": { d: "2026-12-01", n: 0 } }; P.render(f);
 R.ok(!mem["pl-review"][f.exp.id + "-q9"] && mem["pl-review"]["別的實驗-q9"], "改版後不存在的題目自動清掉，不動別的實驗");
+mem["pl-review"] = { [id]: { d: "2026-12-01", n: 0 } }; const bank2 = window.PhysicsLabQuestionBank; window.PhysicsLabQuestionBank = {}; const left = P.render(f);
+R.ok(mem["pl-review"][id], "題庫沒載到（離線）的時候，複習紀錄留著");
+R.ok(left === 0 && /if \(!count && list\)/.test(fs.readFileSync(path.join(ROOT, "js/app.js"), "utf8")), "一題都沒有時回報 0 題，由 app.js 說明原因，不是一片空白", String(left));
+window.PhysicsLabQuestionBank = bank2;
 global.Date = RealDate;
 
-/* ---------- 3. 章節檢核 ---------- */
+/* ---------- 3. 每個實驗實際會出哪幾題 ---------- */
+R.section("每個實驗出的題目");
+window.PhysicsLabQuestionBank = REAL_BANK; Object.keys(mem).forEach(k => delete mem[k]);
+const counts = {}, odd = []; let linked = 0;
+C.modules.forEach(mod => mod.experiments.forEach((exp, i) => {
+  ctx = null; const api = PL.get(exp.id).build(document.createElement("div")), c = ctx;
+  P.render({ exp, mod, order: 0, indexInMod: i });
+  const cards = list.querySelectorAll(".practice-item"), types = cards.map(n => n.querySelector(".practice-type").textContent.replace(/^Q\d+ · /, "")), at = types.indexOf("量測題"), own = REAL_BANK[exp.id].length;
+  counts[cards.length] = (counts[cards.length] || 0) + 1;
+  if (at >= 0) linked += 1;
+  if (cards.length < 2 || cards.length > 4 || (at >= 0 && (at !== 1 || own !== 2)) || types.filter(t => t !== "量測題").length !== own) odd.push(exp.id + "：" + types.join("、"));
+  try { (c.loops || []).forEach(l => l.stop()); if (api && api.stop) api.stop(); } catch (e) {}
+}));
+R.ok(!odd.length, "每個實驗 2 到 4 題，寫好的題目都在；量測題夾在兩題中間（" + linked + " 個實驗有）", odd.slice(0, 5).join("；") || JSON.stringify(counts));
+
+/* ---------- 4. 章節檢核 ---------- */
 R.section("章節檢核題庫");
 const wrong = C.modules.filter(m => (P.checkpoints[m.id] || []).length !== 3 || P.checkpoints[m.id].some(q => !q.prompt || !q.explanation || !Array.isArray(q.choices) || q.choices.length !== 4 || !(q.correct >= 0 && q.correct < 4)));
 R.ok(!wrong.length, C.modules.length + " 個模組各 3 題，四個選項、正解與解析都齊全", wrong.map(m => m.id).join("、"));
