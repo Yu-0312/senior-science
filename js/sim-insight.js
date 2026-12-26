@@ -978,8 +978,8 @@
     const noop = function () {};
     // 引擎自己也包了幾個（fillText 放大過小的字、fill 登記底色）：還原成原本那一個，不是一律刪掉
     const own = ctxs.map(c => MUTE.map(m => Object.prototype.hasOwnProperty.call(c, m) ? c[m] : null));
-    ctxs.forEach(c => MUTE.forEach(m => { c[m] = noop; }));
-    return () => ctxs.forEach((c, i) => MUTE.forEach((m, j) => { if (own[i][j]) c[m] = own[i][j]; else delete c[m]; }));
+    ctxs.forEach(c => { c._muted = true; MUTE.forEach(m => { c[m] = noop; }); });      // _muted：引擎的繪圖函式看到就直接返回，不必排標籤、算對比
+    return () => ctxs.forEach((c, i) => { c._muted = false; MUTE.forEach((m, j) => { if (own[i][j]) c[m] = own[i][j]; else delete c[m]; }); });
   }
 
   /*

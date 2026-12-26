@@ -4625,6 +4625,19 @@
     return ctl;
   }
 
+  /*
+   * 畫布在外框裡的位置和縮放。一格影格只量一次：每個把手每次重畫都量的話，
+   * 「量位置、改位置、再量」會讓瀏覽器一格裡重排好幾次，開拋體運動光這件事就花掉四分之一的時間。
+   */
+  function boxOf(cv, host) {
+    const c = cv.canvas, b = cv._box;
+    if (b && b.host === host && b.W === cv.W && b.H === cv.H) return b;
+    const r = c.getBoundingClientRect ? c.getBoundingClientRect() : {}, hr = host.getBoundingClientRect ? host.getBoundingClientRect() : {};
+    const box = { host, W: cv.W, H: cv.H, sx: (r.width || cv.W) / cv.W, sy: (r.height || cv.H) / cv.H, ox: r.width ? r.left - hr.left : c.offsetLeft, oy: r.height ? r.top - hr.top : c.offsetTop, hw: hr.width || 0 };
+    if (!r.width) return box;                                         // 還沒排到畫面上，下一次再量
+    cv._box = box; requestAnimationFrame(() => { if (cv._box === box) cv._box = null; });
+    return box;
+  }
   PL.ui.handle = function handle(cv, o) {
     const host = cv.canvas.parentElement || cv.canvas.parentNode;
     let layer = host._simHandles;
@@ -4745,10 +4758,8 @@
       place(x, y) {
         if (!isFinite(x) || !isFinite(y)) { h.hidden = true; hd.pos = null; return api; }
         px = x; py = y; hd.pos = { x, y };
-        const r = cv.canvas.getBoundingClientRect ? cv.canvas.getBoundingClientRect() : {}, hr = host.getBoundingClientRect ? host.getBoundingClientRect() : {};
-        const sx = (r.width || cv.W) / cv.W, sy = (r.height || cv.H) / cv.H;
-        const ox = r.width ? r.left - hr.left : cv.canvas.offsetLeft, oy = r.height ? r.top - hr.top : cv.canvas.offsetTop;
-        const hx = ox + px * sx, hw = hr.width || 0;
+        if (cv.ctx && cv.ctx._muted) return api;                      // 正在探測規律，畫面不更新；探測完會真的重畫一次
+        const { ox, oy, sx, sy, hw } = boxOf(cv, host), hx = ox + px * sx;
         h.style.transform = "translate(" + hx + "px," + (oy + py * sy) + "px)";
         if (hw > 0) {
           const end = hx + tipHalf > hw - 4, start = !end && hx - tipHalf < 4;

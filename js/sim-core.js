@@ -2251,6 +2251,8 @@
       ctx.restore();
     }
   };
+  /* 探測規律時畫布是靜音的（sim-insight 的 muteCanvases），只要讀數：排標籤、算對比、畫彈簧都跳過。開一個實驗約省一半時間 */
+  Object.keys(D).forEach(k => { const draw = D[k]; D[k] = function (at) { if (at && (at._muted || (at.ctx && at.ctx._muted))) return; draw.apply(D, arguments); }; });
 
   /* ---------------------- 可重複使用的 Graph 座標系 ---------------------- */
   // 整齊刻度：步距 1、2、2.5、5 × 10ⁿ；pad 時範圍向外擴到刻度上。回傳陣列附 digits（標示用小數位）
