@@ -119,6 +119,12 @@
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
   }});
 
+  /*
+   * 單一透鏡或面鏡成的像：放大率為負就是倒立的實像，為正就是正立的虛像；大小看 |m|。
+   * 凹透鏡與凸面鏡的虛像一定是縮小的，以前一律寫「正立放大虛像」。
+   */
+  const imageOf = m => { const k = Math.abs(m); return m > 0 ? (k > 1 ? "正立放大虛像" : "正立縮小虛像") : Math.abs(k - 1) < 0.005 ? "倒立等大實像" : k > 1 ? "倒立放大實像" : "倒立縮小實像"; };
+
   /* 透鏡成像
    *
    * 這一版把示意圖換成光具座：導軌上有蠟燭、透鏡與光屏，刻度是真的公分。
@@ -133,21 +139,21 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
     const cv = PL.canvas.create(L.canvasWrap, 0.58);
     const BENCH_CM = 120, LENS_CM = 45, OBJ_H_CM = 12;
-    const sType = PL.ui.select(L.controls, { label: "透鏡", value: "conv", options: [{ value: "conv", label: "凸透鏡（會聚）" }, { value: "div", label: "凹透鏡（發散）" }], onChange: draw });
+    const sType = PL.ui.select(L.controls, { label: "透鏡", value: "conv", mode: true, options: [{ value: "conv", label: "凸透鏡（會聚）" }, { value: "div", label: "凹透鏡（發散）" }], onChange: draw });
     const sF = PL.ui.slider(L.controls, { label: "焦距 |f|", min: 8, max: 30, step: 1, value: 15, unit: "cm", digits: 0, onInput: draw });
-    const sP = PL.ui.slider(L.controls, { label: "物距 u", min: 10, max: 40, step: 1, value: 34, unit: "cm", digits: 0, onInput: draw });
-    const rQ = PL.ui.readout(L.readouts, { label: "像距 v", unit: "cm" });
+    const sP = PL.ui.slider(L.controls, { label: "物距 p", min: 10, max: 40, step: 1, value: 34, unit: "cm", digits: 0, onInput: draw });
+    const rQ = PL.ui.readout(L.readouts, { label: "像距 q", unit: "cm" });
     const rM = PL.ui.readout(L.readouts, { label: "放大率 m", unit: "" });
     const rType = PL.ui.readout(L.readouts, { label: "成像" });
     const rZone = PL.ui.readout(L.readouts, { label: "物距所在區間" });
 
     function zoneOf(u, f, conv) {
       if (!conv) return "凹透鏡：恆為正立縮小虛像";
-      if (Math.abs(u - f) < 0.5) return "u = f：不成像（射出平行光）";
-      if (u < f) return "u < f：正立放大虛像（放大鏡）";
-      if (Math.abs(u - 2 * f) < 0.5) return "u = 2f：倒立等大實像";
-      if (u > 2 * f) return "u > 2f：倒立縮小實像（照相機）";
-      return "f < u < 2f：倒立放大實像（投影機）";
+      if (Math.abs(u - f) < 0.5) return "p = f：不成像（射出平行光）";
+      if (u < f) return "p < f：正立放大虛像（放大鏡）";
+      if (Math.abs(u - 2 * f) < 0.5) return "p = 2f：倒立等大實像";
+      if (u > 2 * f) return "p > 2f：倒立縮小實像（照相機）";
+      return "f < p < 2f：倒立放大實像（投影機）";
     }
 
     // 直接抓蠟燭在導軌上滑：位置換算成物距（透鏡固定在 LENS_CM）
@@ -285,8 +291,7 @@
         rQ.set("不成像"); rM.set("—"); rType.set("射出平行光");
       } else {
         rQ.set(v, 1); rM.set(m, 2);
-        rType.set(real ? (Math.abs(m) > 1 ? "倒立放大實像" : Math.abs(m) < 1 ? "倒立縮小實像" : "倒立等大實像")
-                       : "正立放大虛像");
+        rType.set(imageOf(m));
       }
       rZone.set(zoneOf(u, Math.abs(f), conv));
       cv.state = { conv, f: Math.abs(f), u, v, m, real, hObj: OBJ_H_CM, lens: LENS_CM, bench: BENCH_CM, screen: screenCm, off: offRail, t: clock.t };
@@ -300,10 +305,10 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
     const cv = PL.canvas.create(L.canvasWrap, 0.58);
     const BENCH_CM = 120, MIRROR_CM = 104, OBJ_H_CM = 12;
-    const sType = PL.ui.select(L.controls, { label: "面鏡", value: "concave", options: [{ value: "concave", label: "凹面鏡（會聚）" }, { value: "convex", label: "凸面鏡（發散）" }], onChange: draw });
+    const sType = PL.ui.select(L.controls, { label: "面鏡", value: "concave", mode: true, options: [{ value: "concave", label: "凹面鏡（會聚）" }, { value: "convex", label: "凸面鏡（發散）" }], onChange: draw });
     const sF = PL.ui.slider(L.controls, { label: "焦距 |f|", min: 8, max: 30, step: 1, value: 18, unit: "cm", digits: 0, onInput: draw });
-    const sP = PL.ui.slider(L.controls, { label: "物距 u", min: 10, max: 50, step: 1, value: 30, unit: "cm", digits: 0, onInput: draw });
-    const rQ = PL.ui.readout(L.readouts, { label: "像距 v", unit: "cm" });
+    const sP = PL.ui.slider(L.controls, { label: "物距 p", min: 10, max: 50, step: 1, value: 30, unit: "cm", digits: 0, onInput: draw });
+    const rQ = PL.ui.readout(L.readouts, { label: "像距 q", unit: "cm" });
     const rM = PL.ui.readout(L.readouts, { label: "放大率 m", unit: "" });
     const rType = PL.ui.readout(L.readouts, { label: "成像" });
     // 直接抓蠟燭在導軌上滑：面鏡固定在導軌右端，位置換算成物距
@@ -392,7 +397,7 @@
         D.arrow(ctx, img.x, cy, img.x, img.y, { color: MC(), width: 2.4, label: virtual ? "虛像" : "實像", dash: virtual ? [4, 3] : null });
         const vcm = (xm - img.x) / pxPerCm, m = -(img.y - cy) / hoPx;
         rQ.set(vcm, 1); rM.set(m, 2);
-        rType.set(virtual ? "正立放大虛像" : (Math.abs(m) > 1 ? "倒立放大實像" : "倒立縮小實像"));
+        rType.set(imageOf(m));
         if (virtual) D.text(ctx, "虛像在鏡後，光屏接不到", xm, cy - 86, { color: PL.col("text-dim"), size: 11, align: "center" });
       } else {
         rQ.set("不成像"); rM.set("—"); rType.set("反射後為平行光");
@@ -570,7 +575,7 @@
     PL.ui.section(L.controls, "狹縫");
     let mode = "double";
     PL.ui.chipGroup(L.controls, {
-      value: "double",
+      value: "double", mode: "狹縫",
       options: [
         { value: "double", label: "雙縫" },
         { value: "single", label: "單縫" },
@@ -581,7 +586,7 @@
 
     PL.ui.section(L.controls, "發射方式");
     const sRate = PL.ui.slider(L.controls, { label: "每秒光子數", min: 1, max: 400, step: 1, value: 1, unit: "顆/s", digits: 0 });
-    const cDetect = PL.ui.checkbox(L.controls, { label: "在縫上裝偵測器（測量走哪條縫）", checked: false, onChange: clear });
+    const cDetect = PL.ui.checkbox(L.controls, { label: "在縫上裝偵測器（測量走哪條縫）", checked: false, mode: true, onChange: clear });
 
     const row = PL.ui.buttonRow(L.controls);
     const bPause = PL.ui.button(row, "暫停發射", () => { paused = !paused; bPause.textContent = paused ? "繼續發射" : "暫停發射"; }, { primary: true });
@@ -593,7 +598,7 @@
       "接著按「一次打 500 顆」，條紋會自己長出來：干涉不是光子之間互相作用，單一光子就會。" +
       "然後打開偵測器，條紋立刻消失；關掉又回來。最後比較「雙縫」與「兩單縫相加」，差的就是干涉項。");
 
-    const rDx = PL.ui.readout(L.readouts, { label: "條紋間距 Δx", unit: "mm" });
+    const rDx = PL.ui.readout(L.readouts, { label: "條紋間距 Δy", unit: "mm" });
     const rCount = PL.ui.readout(L.readouts, { label: "累積光子", unit: "顆" });
     const rVis = PL.ui.readout(L.readouts, { label: "條紋對比度", unit: "" });
     const rMode = PL.ui.readout(L.readouts, { label: "干涉狀態" });
@@ -617,7 +622,7 @@
       return Math.max(6, dx * 6);
     }
     function fringeSpacing() {
-      // Δx = λL/d，λ 由 nm 轉 m、d 由 mm 轉 m，結果再轉回 mm
+      // Δy = λL/d，λ 由 nm 轉 m、d 由 mm 轉 m，結果再轉回 mm
       return (sLam.get() * 1e-9) * sL.get() / (sD.get() * 1e-3) * 1000;
     }
 
@@ -668,7 +673,7 @@
      * 取樣範圍必須只涵蓋「一個條紋間距」的一半，不能掃過整個螢幕。
      * 因為單縫繞射的包絡本身就會由中央往外遞減，掃太寬的話，
      * 即使完全沒有干涉也會量到 0.46 的假對比度——那是包絡的起伏，
-     * 不是條紋。限制在 ±Δx/2 之內，包絡幾乎是平的，量到的才是干涉條紋本身。
+     * 不是條紋。限制在 ±Δy/2 之內，包絡幾乎是平的，量到的才是干涉條紋本身。
      */
     function visibility() {
       const window = fringeSpacing() / 2;
@@ -787,7 +792,7 @@
           if (Y < 30 || Y > H - 56) continue;
           D.line(ctx, screenX + 42, Y, screenX + 50, Y, m, 1.4);
         }
-        D.text(ctx, "Δx=" + dx.toFixed(2) + "mm", screenX - 4, 18,
+        D.text(ctx, "Δy = " + dx.toFixed(2) + " mm", screenX - 4, 18,
           { color: m, size: 10, weight: "700" });
       }
 
@@ -800,10 +805,10 @@
             ? "單縫只有繞射包絡，沒有細條紋。"
             : "每一顆光子落在哪裡是隨機的，但累積起來就是干涉圖樣。");
 
-      rDx.set(dx, 3);
+      rDx.set(mode === "double" && !cDetect.get() ? dx : "沒有條紋", 3);      // 單縫、裝了偵測器都沒有等距的條紋可以量
       rCount.set(hits.length, 0);
       rVis.set(vis, 2);
-      rMode.set(mode === "double" && !cDetect.get() ? "有干涉" : "無干涉");
+      rMode.set(mode === "single" ? "只有繞射" : mode === "double" && !cDetect.get() ? "有干涉" : "無干涉");
       cv.state = { lam: sLam.get(), rgb: lamColor, d: sD.get(), a: sW.get(), L: sL.get(), mode, detect: cDetect.get(), hits, flying, half, dx, vis, rate: sRate.get(), at: intensity, peak: mode === "single" ? 1 : 4 };
     }
 
@@ -888,11 +893,12 @@
   PL.register("diffraction", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
-    const sA = PL.ui.slider(L.controls, { label: "狹縫寬 a", min: 20, max: 120, step: 5, value: 60, unit: "", digits: 0, onInput: () => draw() });
+    const sA = PL.ui.slider(L.controls, { label: "狹縫寬 a", min: 20, max: 120, step: 5, value: 60, unit: "μm", digits: 0, onInput: () => draw() });
     const sLam = PL.ui.slider(L.controls, { label: "波長 λ", min: 400, max: 700, step: 10, value: 550, unit: "nm", digits: 0, onInput: () => draw() });
-    PL.ui.note(L.controls, "狹縫越窄、波長越長，中央亮紋越寬，繞射越明顯。第一暗紋在 a sinθ = λ 的位置。");
-    const rW = PL.ui.readout(L.readouts, { label: "中央亮紋半寬（相對）", unit: "" });
-    const UM = 1.2;                                   // 光屏位置的顯示範圍（相對單位）
+    PL.ui.note(L.controls, "狹縫越窄、波長越長，中央亮紋越寬，繞射越明顯。第一暗紋在 a sinθ = λ 的位置，光屏在 2 m 外。");
+    const rW = PL.ui.readout(L.readouts, { label: "中央亮紋半寬 λL/a", unit: "mm" });
+    const rTh = PL.ui.readout(L.readouts, { label: "第一暗紋的角度 θ", unit: "°" });
+    const UM = 1.2, MM = 80;                          // 光屏位置的顯示範圍（內部單位）；1 單位 = 80 mm（L = 2 m）
     /*
      * 狹縫寬在畫面上的開口：刻意畫得比真實比例大，讓上刀片可以用手拖。
      * 開口占板高 GAP0 ~ GAP0 + GAPK；拖曳把手就是下刀片的邊緣。
@@ -987,12 +993,12 @@
       D.text(ctx, lit < 1 ? "從正面看光屏（等光傳到）" : "從正面看光屏", gx + 6, by + bh2 - 8, { color: "rgba(230,236,248,0.75)", size: 9.5 });
       /* 下方：強度曲線 */
       const gy = by + bh2 + 26, gh = H - gy - 22;
-      const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: -UM, x1: UM, y0: 0, y1: 1.05 });
-      g.frame({ title: "繞射強度分佈 I ∝ sinc²", xlabel: "光屏位置" }); g.grid(6, 4);
-      g.fn(I, { color: col, width: 2.2, samples: 320 });
-      g.vline(u1, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
-      g.vline(-u1, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
-      rW.set(u1, 3);
+      const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: -UM * MM, x1: UM * MM, y0: 0, y1: 1.05 });
+      g.frame({ title: "繞射強度分佈 I ∝ sinc²", xlabel: "光屏位置 (mm)" }); g.grid(6, 4);
+      g.fn(x => I(x / MM), { color: col, width: 2.2, samples: 320 });
+      g.vline(u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
+      g.vline(-u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
+      rW.set(u1 * MM, 1); rTh.set(Math.asin(sLam.get() / 1000 / a) * 180 / Math.PI, 2);
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };

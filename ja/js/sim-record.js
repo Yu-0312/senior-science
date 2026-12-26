@@ -33,11 +33,14 @@
 
     const key = "pl-record-" + context.id;
     let rows = load(key).filter(r => r && Array.isArray(r.s) && Array.isArray(r.r));
-    const cols = sliders.map(s => ({ label: s.label, unit: s.unit, digits: s.digits }))
-      .concat(readouts.map(r => ({ label: r.label, unit: r.unit, digits: 3 })));
+    const modes = (context.states || []).filter(s => s.mode), word = (s, v) => (s.labels ? s.labels[s.options.indexOf(v)] : v === "1" ? "あり" : "なし");
+    /* 選項（凸透鏡或凹透鏡）也記一欄，不然兩種混在一起就看不懂；同一個量已經有讀數的，不再重複記滑桿 */
+    const cols = modes.map(s => ({ label: s.mode, unit: "", cell: row => word(s, row.m[modes.indexOf(s)]), param: true }))
+      .concat(sliders.map((s, i) => ({ label: s.label, unit: s.unit, cell: row => num(row.s[i], s.digits), raw: row => row.s[i], param: true })).filter(c => !readouts.some(r => r.label === c.label)))
+      .concat(readouts.map((r, i) => ({ label: r.label, unit: r.unit, cell: row => num(row.r[i], 3), raw: row => row.r[i] })));
     // 實驗改版、欄位變了，舊紀錄就對不上了：直接作廢，免得數字錯欄
     const sig = cols.map(c => c.label).join("|");
-    rows = rows.filter(r => r.sig === sig);
+    rows = rows.filter(r => r.sig === sig && (!modes.length || Array.isArray(r.m)));
 
     const panel = el("section", "sim-record");
     panel.setAttribute("aria-label", "実験の記録表");
@@ -56,15 +59,15 @@
     const table = el("table", null, wrap);
     const thead = el("thead", null, table), tr = el("tr", null, thead);
     el("th", null, tr).textContent = "#";
-    cols.forEach((c, i) => {
-      const th = el("th", i < sliders.length ? "is-param" : null, tr);
+    cols.forEach(c => {
+      const th = el("th", c.param ? "is-param" : null, tr);
       th.textContent = c.label + (c.unit ? "（" + c.unit + "）" : "");
       th.scope = "col";
     });
     const tbody = el("tbody", null, table);
 
     function add() {
-      const row = { sig, s: sliders.map(s => s.read()), r: readouts.map(r => r.number) };
+      const row = { sig, m: modes.map(s => s.get()), s: sliders.map(s => s.read()), r: readouts.map(r => r.number) };
       rows.push(row);
       if (rows.length > MAX_ROWS) rows.shift();
       commit();
@@ -72,7 +75,8 @@
       if (last && last.scrollIntoView) last.scrollIntoView({ block: "nearest" });
     }
     function apply(row) {
-      // 套用參數：逐根滑桿寫回（write 會觸發實驗自己的 onInput，畫面與讀數跟著更新）
+      // 套用參數：先換回當時的選項，再逐根滑桿寫回（write 會觸發實驗自己的 onInput，畫面與讀數跟著更新）
+      modes.forEach((s, i) => { if (s.get() !== row.m[i]) s.set(row.m[i]); });
       sliders.forEach((s, i) => { if (isNum(row.s[i])) s.write(row.s[i]); });
     }
     function commit() { save(key, rows); render(); }
@@ -83,8 +87,7 @@
         r.tabIndex = 0;
         r.title = "クリックでスライダーをこの行の設定に戻す";
         el("td", "idx", r).textContent = String(i + 1);
-        row.s.forEach((v, k) => { el("td", "is-param", r).textContent = num(v, cols[k].digits); });
-        row.r.forEach((v, k) => { el("td", null, r).textContent = num(v, 3); });
+        cols.forEach(c => { el("td", c.param ? "is-param" : null, r).textContent = c.cell(row); });
         r.addEventListener("click", () => apply(row));
         r.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); apply(row); } });
       });
@@ -96,7 +99,7 @@
     function download() {
       const q = v => '"' + String(v).replace(/"/g, '""') + '"';
       const lines = [["#"].concat(cols.map(c => c.label + (c.unit ? " (" + c.unit + ")" : ""))).map(q).join(",")];
-      rows.forEach((row, i) => lines.push([i + 1].concat(row.s, row.r).map(v => q(v == null ? "" : v)).join(",")));
+      rows.forEach((row, i) => lines.push([i + 1].concat(cols.map(c => (c.raw || c.cell)(row))).map(v => q(v == null ? "" : v)).join(",")));
       const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = "physics-lab-" + context.id + "-records.csv";

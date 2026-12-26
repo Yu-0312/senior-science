@@ -204,7 +204,7 @@
 
     PL.ui.section(L.controls, "軌道形狀");
     PL.ui.chipGroup(L.controls, {
-      value: trackKey,
+      value: trackKey, mode: "軌道形狀",
       options: Object.keys(TRACKS).map(k => ({ value: k, label: TRACKS[k].label })),
       onChange: k => { trackKey = k; resetRun(); }
     });
@@ -599,11 +599,11 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.6);
     const m = 1, g = 9.8; let s = 0;
     const sPath = PL.ui.select(L.controls, { label: "選擇路徑", value: "diag", options: [{ value: "diag", label: "路徑一：直線" }, { value: "L", label: "路徑二：先下後平" }, { value: "arc", label: "路徑三：繞遠弧線" }], onChange: () => { s = 0; } });
-    const sMu = PL.ui.slider(L.controls, { label: "摩擦係數 μ（非保守）", min: 0, max: 0.4, step: 0.02, value: 0.2, unit: "", digits: 2 });
+    const sMu = PL.ui.slider(L.controls, { label: "摩擦阻力 f（大小固定）", min: 0, max: 4, step: 0.1, value: 2, unit: "N", digits: 1 });
     const row = PL.ui.buttonRow(L.controls);
     // 「出發」是單向觸發（回到 A 再走一次），傳輸列的播放鍵因此收起，只留單步與速度
     PL.ui.button(row, "出發", () => { s = 0; anim.start(); }, { primary: true, trigger: true });
-    PL.ui.note(L.controls, "重力做功只看起點與終點高度差（與路徑無關）；摩擦做功則與路徑長度有關。按「出發」看小球沿路徑走，右上角的長條邊走邊累積；也可以直接把小球拖到路徑上任一點。");
+    PL.ui.note(L.controls, "重力做功只看起點與終點高度差（與路徑無關）；大小固定的摩擦阻力，做功和路徑長度成正比。按「出發」看小球沿路徑走，右上角的長條邊走邊累積；也可以直接把小球拖到路徑上任一點。");
     const rWg = PL.ui.readout(L.readouts, { label: "重力功 W_g", unit: "J" });
     const rWf = PL.ui.readout(L.readouts, { label: "摩擦功 W_f", unit: "J" });
     const rLen = PL.ui.readout(L.readouts, { label: "路徑長", unit: "m" });
@@ -655,7 +655,12 @@
       D.disc(ctx, PX(B), PY(B), 6, { fill: PL.col("warn") }); D.text(ctx, "B", PX(B) + 8, PY(B) + 4, { color: PL.col("warn"), size: 13 });
       // 長度與功
       let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-      const Wg = m * g * (A.y - B.y), Wf = -sMu.get() * m * g * len;
+      /*
+       * 阻力取固定大小 f，W_f = −f × 路徑長。
+       * 不能寫成 μmg × 路徑長：坡上的正向力是 mg cos θ，算下來 μmg cos θ × 斜長 = μmg × 水平距離，
+       * 三條路的水平距離一樣，摩擦功反而會一樣大，這個實驗就說不通了。
+       */
+      const Wg = m * g * (A.y - B.y), Wf = -sMu.get() * len;
       // 移動點：走過的距離 d = s × 路徑長；走過的那一段路徑加亮
       const dNow = s * len, pNow = at(dNow);
       ctx.save(); ctx.strokeStyle = PL.col("danger"); ctx.globalAlpha = 0.75; ctx.lineWidth = 3.5; ctx.lineCap = "round"; ctx.beginPath();
@@ -666,11 +671,11 @@
       grip.place(PX(pNow), PY(pNow) - 9);
 
       /*
-       * 摩擦係數這根滑桿原本只改變讀數上的數字，畫面完全沒反應。
+       * 摩擦這根滑桿原本只改變讀數上的數字，畫面完全沒反應。
        * 這個實驗的整個重點就是「重力功與路徑無關、摩擦功與路徑長有關」，
        * 看不到差別的話滑桿等於白放。
        *
-       * 改成畫一組能量長條：重力功固定不動，摩擦功隨 μ 與路徑長一起長，
+       * 改成畫一組能量長條：重力功固定不動，摩擦功隨 f 與路徑長一起長，
        * 淨功 = 兩者相加。切換路徑時重力功那一條紋風不動，
        * 摩擦那一條卻明顯變長——這就是「保守力」與「非保守力」的差別。
        */
@@ -683,7 +688,7 @@
        * 重力功只跟已經下降的高度有關——先下後平的路徑一開始就做完，之後完全不長；
        * 摩擦功則每走一步都在累積。邊走邊看，兩種力的差別比只看終點更清楚。
        */
-      const WgNow = m * g * (A.y - pNow.y), WfNow = -sMu.get() * m * g * dNow;
+      const WgNow = m * g * (A.y - pNow.y), WfNow = -sMu.get() * dNow;
       [["重力功 W_g", Wg, WgNow, PL.col("ok")],
        ["摩擦功 W_f", Wf, WfNow, PL.col("danger")],
        ["淨功", Wg + Wf, WgNow + WfNow, PL.col("accent-2")]].forEach((row, i) => {
@@ -698,7 +703,7 @@
       D.text(ctx, "淡色＝全程　實色＝目前為止", bx, by + 3 * (rowH + 18) + 10, { color: PL.col("text-faint"), size: 9 });
 
       PL.ui.caption(cv, sMu.get() <= 0
-        ? "摩擦係數為 0：三條路徑的淨功完全相同，因為只有重力在做功，而重力功只看高度差。"
+        ? "摩擦阻力為 0：三條路徑的淨功完全相同，因為只有重力在做功，而重力功只看高度差。"
         : "切換三條路徑看看：重力功那一條長度紋風不動（只看高度差），" +
           "摩擦功那一條卻隨路徑變長，這就是保守力和非保守力的差別。");
       rWg.set(Wg, 1); rWf.set(Wf, 1); rLen.set(len, 1);

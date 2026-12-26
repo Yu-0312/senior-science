@@ -20,20 +20,22 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let t = 0;
     const sI = PL.ui.slider(L.controls, { label: "電流 I", min: 1, max: 10, step: 0.5, value: 5, unit: "A", digits: 1 });
+    const sR = PL.ui.slider(L.controls, { label: "羅盤離導線 r", min: 1, max: 5, step: 0.1, value: 3, unit: "cm", digits: 1, onInput: () => draw() });
     const sDir = PL.ui.select(L.controls, { label: "電流方向", value: "out", options: [{ value: "out", label: "流出頁面 ⊙" }, { value: "in", label: "流入頁面 ⊗" }] });
-    PL.ui.note(L.controls, "安培右手定則：大拇指指電流方向，四指環繞方向即磁場方向。B 與距離成反比。");
-    const rB = PL.ui.readout(L.readouts, { label: "近處磁場（相對）", unit: "" });
+    PL.ui.note(L.controls, "安培右手定則：大拇指指電流方向，四指環繞方向即磁場方向。B 與電流成正比、與距離成反比。這裡的羅盤只受導線影響，先不管地磁。");
+    const rB = PL.ui.readout(L.readouts, { label: "羅盤處的磁場 B", unit: "μT" });
+    const rE = PL.ui.readout(L.readouts, { label: "是地磁水平分量（36 μT）的", unit: "倍" });
     // 第一個小羅盤可以拿起來繞著導線移動：走到哪，指針都沿該處的圓切線（右手定則）
-    let probe = { r: 28 + 3 * 26, a: Math.PI / 4 }, cg = null;
+    let ang = Math.PI / 4, cg = null;
     const grip = PL.ui.handle(cv, { label: "小羅盤（拖到導線周圍任一點）",
-      onDrag: (x, y) => { if (!cg) return; probe = { r: PL.clamp(Math.hypot(x - cg.cx, y - cg.cy), 30, cg.card - 14), a: Math.atan2(y - cg.cy, x - cg.cx) }; draw(); } });
+      onDrag: (x, y) => { if (!cg) return; ang = Math.atan2(y - cg.cy, x - cg.cx); sR.set(Math.round(PL.clamp(Math.hypot(x - cg.cx, y - cg.cy) / cg.cm, 1, 5) * 10) / 10); draw(); } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const cx = W / 2, cy = H / 2, out = sDir.get() === "out", ccw = out ? 1 : -1, I = sI.get();
       const AP = PL.apparatus;
       /* 奧斯特實驗（俯視）：直導線垂直穿過一塊硬紙板，紙板上的鐵粉排成同心圓，小羅盤沿圓切線指向 */
       AP.deskTop(ctx, 0, 0, W, H);
-      const card = Math.min(W, H) * 0.46;
+      const card = Math.min(W, H) * 0.46, cm = (card - 14) / 5.2;      // 畫面上 1 cm 是幾個像素
       ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.fillRect(cx - card + 4, cy - card + 5, card * 2, card * 2);
       ctx.fillStyle = PL.theme.isLight() ? "#f3f0e6" : "#d8d3c4"; ctx.fillRect(cx - card, cy - card, card * 2, card * 2);
       PL.theme.note(ctx, "#ece8dc", cx - card, cy - card, card * 2, card * 2);
@@ -45,7 +47,7 @@
         ctx.strokeStyle = "rgba(50,50,56,0.55)"; ctx.lineWidth = 1;
         for (let i = 0; i < 900; i++) {
           const rr = 18 + Math.pow(rnd(), 0.8) * card * 1.35, a = rnd() * TAU;
-          const keep = Math.min(1, (I / 5) * 60 / rr);
+          const keep = Math.min(1, (I / 5) * 1.4 * cm / rr);
           if (rnd() > keep) continue;
           const px = cx + rr * Math.cos(a), py = cy + rr * Math.sin(a), ta = a + Math.PI / 2 + (rnd() - 0.5) * 0.25;
           ctx.beginPath(); ctx.moveTo(px - Math.cos(ta) * 2.5, py - Math.sin(ta) * 2.5); ctx.lineTo(px + Math.cos(ta) * 2.5, py + Math.sin(ta) * 2.5); ctx.stroke();
@@ -65,10 +67,10 @@
        * 暫停時調整電流更是毫無反應。現在把兩件事都畫進去：
        * 往外一圈比一圈淡（距離反比），拉大電流則整體變濃、箭頭變長。
        */
-      const B0 = 28;                                   // 參考半徑，用來把 B 正規化
       for (let ri = 1; ri <= 5; ri++) {
-        const R = 28 + ri * 26;
-        const B = (I / 5) * (B0 / R);                  // 相對場強：I=5、r=28 時為 1
+        const R = ri * cm;                             // 一圈差 1 cm
+        const B = (I / 5) * 0.6 / ri;                  // 只決定濃淡和箭頭長度
+        D.text(ctx, ri + " cm", cx + 3, cy - R - 3, { color: "#4a4458", size: 9.5 });
         D.ring(ctx, cx, cy, R, "rgba(149,117,205," + PL.fmt(Math.min(0.75, 0.12 + B * 0.42), 3) + ")",
           Math.min(3.2, 0.8 + B * 1.5));
         const a = ccw * (t * 0.6) + ri;
@@ -77,13 +79,14 @@
         D.arrow(ctx, ax - Math.cos(ta) * len, ay - Math.sin(ta) * len,
           ax + Math.cos(ta) * len, ay + Math.sin(ta) * len, { color: MC(), width: 1.6, head: 6 });
       }
-      // 四個小羅盤擺在第三圈上：N 極沿磁場方向（逆時針或順時針）
+      // 三個小羅盤固定在 3 cm 那一圈，另一個由滑桿或手決定位置：N 極沿磁場方向（逆時針或順時針）
       [0, 1, 2, 3].forEach(k => {
-        const a = k ? k * Math.PI / 2 + Math.PI / 4 : probe.a, R = k ? 28 + 3 * 26 : probe.r;
-        AP.compass(ctx, cx + R * Math.cos(a), cy + R * Math.sin(a), 13, a + ccw * Math.PI / 2);
+        const a = k ? k * Math.PI / 2 + Math.PI / 4 : ang, R = (k ? 3 : sR.get()) * cm;
+        AP.compass(ctx, cx + R * Math.cos(a), cy + R * Math.sin(a), Math.min(13, cm * 0.42), a + ccw * Math.PI / 2);
       });
-      cg = { cx, cy, card }; grip.place(cx + probe.r * Math.cos(probe.a), cy + probe.r * Math.sin(probe.a));
-      rB.set(I, 1);
+      cg = { cx, cy, cm }; grip.place(cx + sR.get() * cm * Math.cos(ang), cy + sR.get() * cm * Math.sin(ang));
+      const B = 20 * I / sR.get();                     // μ₀I/2πr，I 用 A、r 用 cm，結果是 μT
+      rB.set(B, 1); rE.set(B / 36, 2);
     }
     const anim = PL.loop(dt => { if (dt) t += dt * sI.get(); draw(); });
     cv.onResize(draw); anim.start();
@@ -104,23 +107,26 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let ang = 0;
-    // r(cm) = K·v/B（m/q 取 1 的相對單位）；球管半徑 8 cm；粒子槍在球心下方 0.55 倍半徑處
-    const K = 3.2, RB_CM = 8, GUN = 0.55, RIN = 0.96, RMAX = RB_CM * (RIN + GUN) / 2;
+    // 電子 m/e = 5.686×10⁻¹² kg/C：v 用 10⁶ m/s、B 用 mT 時，r(cm) = 0.5686·v/B，T(ns) = 35.72/B。
+    // 球管半徑 8 cm；粒子槍在球心下方 0.55 倍半徑處
+    const K = 0.5686, RB_CM = 8, GUN = 0.55, RIN = 0.96, RMAX = RB_CM * (RIN + GUN) / 2;
     PL.ui.section(L.controls, "粒子與磁場");
-    const sV = PL.ui.slider(L.controls, { label: "速率 v", min: 1, max: 6, step: 0.5, value: 3, unit: "", digits: 1 });
-    const sB = PL.ui.slider(L.controls, { label: "磁場 B", min: 1, max: 6, step: 0.5, value: 3, unit: "", digits: 1 });
-    const sQ = PL.ui.select(L.controls, { label: "電荷", value: "neg", options: [{ value: "neg", label: "負電荷 −（電子束）" }, { value: "pos", label: "正電荷 +" }], onChange: () => ang = 0 });
+    const sV = PL.ui.slider(L.controls, { label: "速率 v", min: 2, max: 16, step: 1, value: 8, unit: "×10⁶ m/s", digits: 0 });
+    const sB = PL.ui.slider(L.controls, { label: "磁場 B", min: 0.5, max: 3, step: 0.1, value: 1.5, unit: "mT", digits: 1 });
+    const sQ = PL.ui.select(L.controls, { label: "電荷", value: "neg", options: [{ value: "neg", label: "負電荷 −（電子束）" }, { value: "pos", label: "正電荷 +（正電子）" }], onChange: () => ang = 0 });
     PL.ui.note(L.controls, "磁力恆垂直於速度，使帶電粒子作等速率圓周運動；半徑 r = mv/qB。B 穿入畫面時正電荷逆時針、負電荷順時針。v 太大或 B 太小，圓大到會打上玻璃壁。");
     const rR = PL.ui.readout(L.readouts, { label: "迴轉半徑 r", unit: "cm" });
-    const rT = PL.ui.readout(L.readouts, { label: "週期 T（相對）", unit: "" });
+    const rT = PL.ui.readout(L.readouts, { label: "週期 T", unit: "ns" });
     // 右側兩台電源的旋鈕上下拖：線圈電流 → B、加速電壓 → v（畫面太窄沒畫電源時就不提供）
-    const gB = PL.ui.handle(cv, relGrip(sB, 0.04, "線圈電流旋鈕（上下拖改 B）"));
-    const gV = PL.ui.handle(cv, relGrip(sV, 0.04, "加速電壓旋鈕（上下拖改 v）"));
+    const gB = PL.ui.handle(cv, relGrip(sB, 0.02, "線圈電流旋鈕（上下拖改 B）"));
+    const gV = PL.ui.handle(cv, relGrip(sV, 0.11, "加速電壓旋鈕（上下拖改 v）"));
     const cc = PL.ui.chart(PL.ui.charts(root), { title: "迴轉半徑 r – 速率 v", cap: "r = mv/qB：定磁場下半徑與速率成正比（直線過原點）；磁場越強、斜率越小。虛線是球管裝得下的最大半徑。" });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const AP = PL.apparatus, Lt = PL.theme.isLight();
       const v = sV.get(), B = sB.get(), pos = sQ.get() === "pos", dir = pos ? 1 : -1;
+      // 旋鈕位置（0–1）；線圈電流：130 匝、半徑 15 cm 的亥姆霍茲線圈每 1 A 約 0.78 mT；加速電壓 U = mv²/2e
+      const nv = (v - 2) / 14, nB = (B - 0.5) / 2.5, I = B / 0.78, U = 2.843 * v * v;
       const benchY = Math.round(H * 0.88);
       AP.labRoom(ctx, W, H, benchY, {});
       const Rb = Math.min(W * 0.19, benchY * 0.29, (benchY - 58) / 2.76), bx = W * 0.4, by = 28 + Rb * 1.38;
@@ -167,7 +173,7 @@
       ctx.fillStyle = gi; ctx.beginPath(); ctx.arc(bx, by, Rb, 0, TAU); ctx.fill();
       PL.theme.note(ctx, "rgb(30,38,52)", bx - Rb, by - Rb, Rb * 2, Rb * 2);
       // B 穿入畫面：叉叉越密代表磁場越強
-      const bN = (B - 1) / 5, sp = Math.max(10, Math.round(Rb * (0.36 - bN * 0.17)));
+      const bN = nB, sp = Math.max(10, Math.round(Rb * (0.36 - bN * 0.17)));
       ctx.save(); ctx.beginPath(); ctx.arc(bx, by, Rin, 0, TAU); ctx.clip();
       ctx.strokeStyle = "rgba(200,214,236," + PL.fmt(0.16 + bN * 0.24, 2) + ")"; ctx.lineWidth = 1;
       ctx.beginPath();
@@ -235,8 +241,8 @@
       }
       if (sw >= 84) { gB.place(px0 + sw - 18.5, benchY - 89); gV.place(px0 + sw - 18.5, benchY - 35); } else { gB.hide(); gV.hide(); }
       if (sw >= 84) {
-        const top = AP.powerSupply(ctx, px0, benchY - 108, sw, 50, "I " + PL.fmt(B * 0.5, 2) + "A", { label: "線圈電流", knob: (B - 1) / 5, color: "rgb(130,230,255)" });
-        const low = AP.powerSupply(ctx, px0, benchY - 54, sw, 50, "U " + Math.round(20 * v * v) + "V", { label: "加速電壓", knob: (v - 1) / 5 });
+        const top = AP.powerSupply(ctx, px0, benchY - 108, sw, 50, "I " + PL.fmt(I, 2) + "A", { label: "線圈電流", knob: nB, color: "rgb(130,230,255)" });
+        const low = AP.powerSupply(ctx, px0, benchY - 54, sw, 50, "U " + Math.round(U) + "V", { label: "加速電壓", knob: nv });
         // 導線從機身右側繞出去，不壓住面板上的字
         const ex = px0 + sw + 8, upY = benchY - 120;
         AP.cable(ctx, [top.red, { x: ex, y: top.red.y }, { x: ex, y: upY }, { x: bx + ro * 0.8, y: by + ro * 0.62 }], "rgb(186,54,48)", 2.4, 4);
@@ -244,18 +250,18 @@
         AP.cable(ctx, [low.red, { x: ex, y: low.red.y }, { x: ex, y: benchY + 5 }, { x: bx + Rb * 0.32, y: benchY + 5 }, { x: bx + Rb * 0.2, y: benchY - 30 }], "rgb(186,54,48)", 2.4, 2);
         AP.cable(ctx, [low.black, { x: ex + 5, y: low.black.y }, { x: ex + 5, y: benchY + 9 }, { x: bx + Rb * 0.36, y: benchY + 9 }, { x: bx + Rb * 0.2, y: benchY - 18 }], "rgb(40,44,52)", 2.4, 2);
       }
-      rR.set(rcm, 2); rT.set(TAU / B, 2);
-      cv.state = { v, B, pos, dir, r: rcm, th: thp, thEnd, I: B * 0.5, U: 20 * v * v };
+      rR.set(rcm, 2); rT.set(35.72 / B, 1);
+      cv.state = { v, B, nv, nB, pos, dir, r: rcm, th: thp, thEnd, I, U };
       // r–v 圖
       cc.clear();
-      const gg = PL.graph(cc, { x: 36, y: 14, w: cc.W - 48, h: cc.H - 34 }, { x0: 0, x1: 6, y0: 0, y1: 20 });
-      gg.frame({ xlabel: "v", ylabel: "r (cm)" }); gg.grid(6, 4);
+      const gg = PL.graph(cc, { x: 36, y: 14, w: cc.W - 48, h: cc.H - 34 }, { x0: 0, x1: 16, y0: 0, y1: 20 });
+      gg.frame({ xlabel: "v (×10⁶ m/s)", ylabel: "r (cm)" }); gg.grid(8, 4);
       gg.hline(RMAX, { color: PL.col("text-faint"), dash: [4, 4], width: 1 });
-      gg.label(0.15, RMAX, "管壁", { color: PL.col("text-faint"), size: 10, dy: -5 });
+      gg.label(0.4, RMAX, "管壁", { color: PL.col("text-faint"), size: 10, dy: -5 });
       gg.fn(vv => K * vv / B, { color: MC(), width: 2.2 });
       gg.dot(v, rcm, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
     }
-    const anim = PL.loop(dt => { if (dt) ang += sB.get() * dt * 0.9; draw(); });
+    const anim = PL.loop(dt => { if (dt) ang += sB.get() * dt * 1.8; draw(); });
     cv.onResize(draw); cc.onResize(draw); anim.start();
     return { stop() { anim.stop(); cv.destroy(); cc.destroy(); }, rerender: draw };
   }});
@@ -277,28 +283,28 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.56, 860);
 
-    let x = -1.2, v = 0, t = 0, mode = "manual", auto = 1;
+    let x = -0.6, v = 0, t = 0, mode = "manual", auto = 1;
     let history = [];
 
     PL.ui.section(L.controls, "磁鐵");
     /* 磁鐵位置原本只在迴圈裡同步，暫停時拉滑桿磁鐵不會移動——
        而「自己拉滑桿」本來就是這個實驗預設的操作方式。 */
-    const sPos = PL.ui.slider(L.controls, { label: "磁鐵位置", min: -1.5, max: 1.5, step: 0.01, value: -1.2, unit: "", digits: 2,
+    const sPos = PL.ui.slider(L.controls, { label: "磁鐵位置", min: -15, max: 15, step: 0.1, value: -6, unit: "cm", digits: 1,
       // 只在暫停時直接搬磁鐵；播放中交給迴圈由位置差算速度（舊版播放中也直接設 x，速度永遠是 0、拉滑桿不會感應）
-      onInput: v => { if (mode === "manual" && !anim.running) x = v; } });
-    const sStrength = PL.ui.slider(L.controls, { label: "磁鐵強度", min: 0.4, max: 2.5, step: 0.1, value: 1.2, unit: "", digits: 1 });
+      onInput: v => { if (mode === "manual" && !anim.running) x = v / 10; } });
+    const sStrength = PL.ui.slider(L.controls, { label: "磁鐵強度（磁極處）", min: 0.08, max: 0.5, step: 0.02, value: 0.24, unit: "T", digits: 2 });
     const sTurns = PL.ui.stepper(L.controls, { label: "線圈匝數 N", value: 20, min: 5, max: 60, step: 5 });
 
     PL.ui.section(L.controls, "推動方式");
     const chips = PL.ui.chipGroup(L.controls, {
-      value: "manual",
+      value: "manual", mode: "推動方式",
       options: [
         { value: "manual", label: "自己拉滑桿" },
         { value: "slow", label: "自動·慢" },
         { value: "fast", label: "自動·快" }
       ],
       onChange: v2 => {
-        mode = v2;
+        mode = v2; sPos.show(v2 === "manual");      // 自動推動時這根滑桿沒有作用，收起來
         auto = v2 === "fast" ? 1.6 : 0.55;
         if (v2 !== "manual") { x = -1.5; history = []; }
       }
@@ -309,10 +315,10 @@
       "產生電動勢的是磁通量的變化，不是磁通量本身。" +
       "接著比較自動慢與自動快：磁通量的最高點完全一樣，電動勢卻差很多。");
 
-    const rFlux = PL.ui.readout(L.readouts, { label: "磁通量 Φ", unit: "" });
-    const rEmf = PL.ui.readout(L.readouts, { label: "感應電動勢 ε", unit: "" });
+    const rFlux = PL.ui.readout(L.readouts, { label: "磁通量 Φ（一匝）", unit: "mWb" });
+    const rEmf = PL.ui.readout(L.readouts, { label: "感應電動勢 ε", unit: "mV" });
     const rDir = PL.ui.readout(L.readouts, { label: "電流方向" });
-    const rSpeed = PL.ui.readout(L.readouts, { label: "磁鐵速度", unit: "" });
+    const rSpeed = PL.ui.readout(L.readouts, { label: "磁鐵速度", unit: "cm/s" });
     /*
      * 直接抓磁鐵推進、拉出線圈：拖曳走「磁鐵位置」滑桿，迴圈由位置變化算出速度，
      * 拖得越快電動勢越大、停住就歸零。為了讓感應電流即時出現，抓起時若在暫停就開始計時，
@@ -321,29 +327,31 @@
     // 相對拖曳：一按下磁鐵不會跳到游標處（那一跳會被算成極快的推動、檢流計亂甩）
     let ig = null, ist = null;
     const grip = PL.ui.handle(cv, { slider: sPos, label: "磁鐵（左右拖推進、拉出線圈）",
-      toValue: px => { if (!ist) ist = { px, v: sPos.get() }; return ist.v + (px - ist.px) / ig.scale; },
-      onGrab: () => { ist = null; if (mode !== "manual") { mode = "manual"; chips.set("manual"); sPos.set(x); } if (!anim.running) anim.start(); } });
+      toValue: px => { if (!ist) ist = { px, v: sPos.get() }; return ist.v + (px - ist.px) / ig.scale * 10; },
+      onGrab: () => { ist = null; if (mode !== "manual") { mode = "manual"; chips.set("manual"); sPos.show(true); sPos.set(x * 10); } if (!anim.running) anim.start(); } });
 
     const charts = PL.el("div", "sim-charts", root);
     const w1 = PL.el("div", "sim-chart", charts);
     PL.el("div", "chart-title", w1).textContent = "磁通量 Φ 與感應電動勢 ε";
-    const cvG = PL.canvas.create(w1, 0.5);
+    const cvG = PL.canvas.create(w1, 0.62);
     PL.el("div", "cap", w1).textContent =
-      "ε = −N·dΦ/dt。Φ 的最高點剛好是 ε 的零點：山頂的斜率是零，所以最大值處沒有電動勢。";
+      "ε = −N·dΦ/dt。沿著直虛線往下對：Φ 到最高點的時候，ε 剛好穿過零。山頂的斜率是零，所以最大值處沒有電動勢。";
 
     /*
      * 磁通量模型
      * 用高斯函數近似「磁鐵靠近線圈時穿過的磁通量」：中心最大、兩側衰減。
      * 這是教學用的簡化，重點是形狀對，微分之後才會出現正確的雙峰電動勢。
+     * 線圈截面 5 cm²：Φ（mWb）= B（T）× 0.5。程式裡的位置 1.0 就是 10 cm。
      */
     function flux(pos) {
-      return sStrength.get() * Math.exp(-Math.pow(pos / 0.42, 2));
+      return 0.5 * sStrength.get() * Math.exp(-Math.pow(pos / 0.42, 2));
     }
-    /* ε = −N dΦ/dt = −N (dΦ/dx)(dx/dt)，dΦ/dx 用中央差分 */
+    /* ε = −N dΦ/dt = −N (dΦ/dx)(dx/dt)，dΦ/dx 用中央差分；Φ 是 mWb，算出來就是 mV */
     function emf(pos, speed) {
       const dPhidx = (flux(pos + 0.005) - flux(pos - 0.005)) / 0.01;
-      return -sTurns.get() * dPhidx * speed * 0.35;
+      return -sTurns.get() * dPhidx * speed;
     }
+    const FULL = 15;                                 // 檢流計滿刻度 15 mV
 
     function scene() {
       const { ctx, W, H } = cv;
@@ -385,7 +393,7 @@
        * 學生拉這根滑桿時畫面上找不到任何線索。
        * 改成磁鐵尺寸與周圍磁力線的密度都隨強度改變。
        */
-      const strength = sStrength.get();
+      const strength = sStrength.get() * 5;
       const magW = 24 + strength * 8, magH = 18 + strength * 6;
       // 磁力線：強度越大畫得越多
       const lines = Math.round(2 + strength * 2);
@@ -413,19 +421,18 @@
       const gx = W * 0.83, gy = cy;
       AP.wire(ctx, [{ x: cx + coilW / 2 + 7, y: cy - coilH / 2 + 6 }, { x: gx - 30, y: gy - 26 }], "rgb(186,54,48)", 2.8);
       AP.wire(ctx, [{ x: cx + coilW / 2 + 7, y: cy + coilH / 2 - 6 }, { x: gx - 30, y: gy + 26 }], "rgb(58,96,168)", 2.8);
-      AP.meter(ctx, gx, gy - 6, 26, 0.5 + Math.max(-0.5, Math.min(0.5, e * 0.5)), null);
-      D.text(ctx, "檢流計", gx, gy + 52, { color: PL.col("text-faint"), size: 10, align: "center" });
+      AP.meter(ctx, gx, gy - 6, 26, 0.5 + Math.max(-0.5, Math.min(0.5, e / FULL / 2)), null);
+      D.text(ctx, "檢流計 ±" + FULL + " mV", gx, gy + 52, { color: PL.col("text-faint"), size: 10, align: "center" });
       // 指針：偏轉角正比於電動勢，方向就是電流方向
-      const maxE = 3.2;
-      const ang = Math.max(-1, Math.min(1, e / maxE)) * 0.85;
+      const ang = Math.max(-1, Math.min(1, e / FULL)) * 0.85;
       D.ring(ctx, gx, gy + 14, 30, PL.theme.pale(0.22), 1);
       D.line(ctx, gx, gy + 14, gx + Math.sin(ang) * 26, gy + 14 - Math.cos(ang) * 26,
-        Math.abs(e) > 0.05 ? PL.col("danger") : PL.col("text-faint"), 2.4);
+        Math.abs(e) > 0.02 ? PL.col("danger") : PL.col("text-faint"), 2.4);
       D.disc(ctx, gx, gy + 14, 3, { fill: PL.theme.pale(0.5) });
       D.text(ctx, "0", gx, gy - 18, { color: PL.col("text-faint"), size: 9, align: "center" });
 
       // 感應電流的方向：楞次定律
-      if (Math.abs(e) > 0.05) {
+      if (Math.abs(e) > 0.02) {
         const dirText = e > 0 ? "順時針（由右看）" : "逆時針（由右看）";
         D.text(ctx, dirText, cx, cy - coilH / 2 - 26,
           { color: PL.col("accent-2"), size: 11.5, align: "center", weight: "700" });
@@ -442,9 +449,9 @@
       }
 
       rFlux.set(phi, 3);
-      rEmf.set(e, 3);
-      rSpeed.set(Math.abs(v), 2);
-      rDir.set(Math.abs(e) <= 0.05 ? "無" : (e > 0 ? "順時針" : "逆時針"));
+      rEmf.set(e, 2);
+      rSpeed.set(Math.abs(v) * 10, 1);
+      rDir.set(Math.abs(e) <= 0.02 ? "無" : (e > 0 ? "順時針" : "逆時針"));
 
       PL.ui.caption(cv, Math.abs(v) < 0.02 && Math.abs(x) < 0.15
         ? "磁鐵停在線圈正中央：磁通量此刻最大，但它沒有在變化，所以電動勢是零。"
@@ -453,21 +460,30 @@
           : "感應電動勢正比於磁通量的變化率，不是磁通量本身；方向永遠反抗這個變化。");
     }
 
+    /*
+     * Φ–t 在上、ε–t 在下，共用同一條時間軸（單位不同，本來就不該畫在同一個座標上）。
+     * 直虛線標出 Φ 到頂的時刻：往下對，ε 剛好穿過零。
+     * ε 的刻度只跟著匝數與磁鐵強度換檔，不跟著速度換，慢推和快推的高低才比得出來。
+     */
     function chart() {
       cvG.clear();
-      const span = 6;
-      const recent = history.filter(p => p[0] > t - span);
-      const gph = PL.graph(cvG, { x: 46, y: 14, w: cvG.W - 60, h: cvG.H - 34 },
-        { x0: Math.max(0, t - span), x1: Math.max(span, t), y0: -3.4, y1: 3.4 });
-      gph.frame({ xlabel: "t (s)" });
-      gph.grid(6, 4);
-      gph.hline(0, { color: PL.theme.pale(0.3), width: 1 });
-      if (recent.length > 1) {
-        gph.curve(recent.map(p => [p[0], p[1]]), { color: MC(), width: 2.2 });          // Φ
-        gph.curve(recent.map(p => [p[0], p[2]]), { color: PL.col("accent-2"), width: 2.2 }); // ε
+      const span = 6, x0 = Math.max(0, t - span), x1 = Math.max(span, t), recent = history.filter(p => p[0] > t - span);
+      const h = (cvG.H - 62) / 2, peak = sTurns.get() * flux(0) * 0.8578 / 0.42 * 1.7;
+      const eMax = [2, 5, 10, 20, 50, 100].find(q => q >= peak) || 100;
+      const top = PL.graph(cvG, { x: 46, y: 14, w: cvG.W - 60, h }, { x0, x1, y0: 0, y1: 0.28 });
+      const low = PL.graph(cvG, { x: 46, y: 14 + h + 24, w: cvG.W - 60, h }, { x0, x1, y0: -eMax, y1: eMax });
+      top.frame({ ylabel: "Φ (mWb)", tickCount: 2 }); top.grid(6, 2);
+      low.frame({ ylabel: "ε (mV)", xlabel: "t (s)", tickCount: 2 }); low.grid(6, 4);
+      for (let k = 1; k < recent.length; k++) {
+        const p = recent[k - 1], q = recent[k];
+        if (p[2] * q[2] < 0 && q[1] > 0.02) {
+          const at = p[0] + (q[0] - p[0]) * p[2] / (p[2] - q[2]); [top, low].forEach(g => g.vline(at, { color: PL.theme.pale(0.45), width: 1, dash: [4, 4] }));
+        }
       }
-      gph.label(Math.max(0, t - span) + 0.15, 3.0, "Φ 磁通量", { color: MC(), size: 10 });
-      gph.label(Math.max(0, t - span) + 0.15, 2.4, "ε 電動勢", { color: PL.col("accent-2"), size: 10 });
+      if (recent.length > 1) {
+        top.curve(recent.map(p => [p[0], p[1]]), { color: MC(), width: 2.2 });
+        low.curve(recent.map(p => [p[0], p[2]]), { color: PL.col("accent-2"), width: 2.2 });
+      }
     }
 
     function drawAll() { scene(); chart(); }
@@ -482,7 +498,7 @@
            * 這裡做指數平滑：拖的時候讀數穩定，放手後幾個影格內衰減到零，
            * 「停住就沒有電動勢」這個結論仍然成立。
            */
-          const target = sPos.get();
+          const target = sPos.get() / 10;
           const instant = Math.max(-6, Math.min(6, (target - x) / Math.max(dt, 1e-3)));
           v = v * 0.55 + instant * 0.45;
           if (Math.abs(v) < 0.02) v = 0;
@@ -491,7 +507,7 @@
           x += auto * dt;
           v = auto;
           if (x > 1.5) { x = -1.5; }
-          sPos.set(Math.max(-1.5, Math.min(1.5, x)));
+          sPos.set(Math.max(-15, Math.min(15, x * 10)));
         }
         history.push([t, flux(x), emf(x, v)]);
         if (history.length > 700) history.shift();
@@ -942,12 +958,12 @@
 
     PL.ui.section(L.controls, "電源與負載");
     const srcChips = PL.ui.chipGroup(L.controls, {
-      value: "ac",
+      value: "ac", mode: "電源",
       options: [{ value: "ac", label: "交流 ~" }, { value: "dc", label: "直流 =" }],
       onChange: draw
     });
     const loadChips = PL.ui.chipGroup(L.controls, {
-      value: "on",
+      value: "on", mode: "負載",
       options: [{ value: "on", label: "接通" }, { value: "off", label: "空載" }],
       onChange: draw
     });
@@ -1143,27 +1159,28 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.7);
     let y = 0, ang = 0, phase = "acc", wait = 0, marks = [];
-    const sE = PL.ui.slider(L.controls, { label: "選擇器電場 E", min: 1, max: 8, step: 0.5, value: 4, unit: "", digits: 1, onInput: newFilm });
-    const sB = PL.ui.slider(L.controls, { label: "磁場 B", min: 1, max: 6, step: 0.5, value: 3, unit: "", digits: 1, onInput: newFilm });
-    const sM = PL.ui.slider(L.controls, { label: "離子質量 m", min: 1, max: 6, step: 0.5, value: 3, unit: "", digits: 1, onInput: reset });
+    const sE = PL.ui.slider(L.controls, { label: "選擇器電場 E", min: 10, max: 80, step: 5, value: 40, unit: "kV/m", digits: 0, onInput: newFilm });
+    const sB = PL.ui.slider(L.controls, { label: "磁場 B", min: 0.1, max: 0.6, step: 0.05, value: 0.3, unit: "T", digits: 2, onInput: newFilm });
+    const sM = PL.ui.slider(L.controls, { label: "離子質量 m", min: 10, max: 60, step: 1, value: 20, unit: "u", digits: 0, onInput: reset });
     const row = PL.ui.buttonRow(L.controls);
     PL.ui.button(row, "射入離子", () => { reset(); anim.start(); }, { primary: true });
     PL.ui.button(row, "換新底片", () => { marks = []; draw(); });
-    PL.ui.note(L.controls, "只有 v = E/B 的離子能直線穿過速度選擇器；進入磁場區後 r = mv/qB，落點離入口 2r ∝ m。換不同質量多射幾次，底片上會留下一排感光痕。");
-    const rV = PL.ui.readout(L.readouts, { label: "選擇速率 v=E/B", unit: "" });
-    const rR = PL.ui.readout(L.readouts, { label: "迴轉半徑 r", unit: "" });
-    const rLand = PL.ui.readout(L.readouts, { label: "落點離入口 2r", unit: "" });      // 只放數值：以前寫「2r = 8.00」，網站自己量關係時讀到的是那個 2
-    const rUnits = () => sM.get() * sE.get() / (sB.get() * sB.get());     // r = mv/qB = mE/(qB²)，相對單位
+    PL.ui.note(L.controls, "只有 v = E/B 的離子能直線穿過速度選擇器；進入磁場區後 r = mv/qB，落點離入口 2r ∝ m。每個離子帶 +e。試試 m = 20 和 22：這是氖的兩種同位素，當年就是這樣分出來的。");
+    const rV = PL.ui.readout(L.readouts, { label: "選擇速率 v=E/B", unit: "×10⁵ m/s" });
+    const rR = PL.ui.readout(L.readouts, { label: "迴轉半徑 r", unit: "cm" });
+    const rLand = PL.ui.readout(L.readouts, { label: "落點離入口 2r", unit: "cm" });      // 只放數值：以前寫「2r = 8.00」，網站自己量關係時讀到的是那個 2
+    const MQ = 1.0364e-3;                                                  // 1 u ÷ e，配上 kV/m、T、cm 的換算
+    const rUnits = () => MQ * sM.get() * sE.get() / (sB.get() * sB.get());     // r = mv/qB = mE/(qB²)，單位 cm
     // 兩台電源的旋鈕上下拖改 E、B；底片上的預測落點左右拖＝換一種質量的離子（落點 2r ∝ m）
-    const gE = PL.ui.handle(cv, relGrip(sE, 0.05, "選擇器電壓旋鈕（上下拖改 E）"));
-    const gB = PL.ui.handle(cv, relGrip(sB, 0.04, "電磁鐵電流旋鈕（上下拖改 B）"));
+    const gE = PL.ui.handle(cv, relGrip(sE, 0.5, "選擇器電壓旋鈕（上下拖改 E）"));
+    const gB = PL.ui.handle(cv, relGrip(sB, 0.004, "電磁鐵電流旋鈕（上下拖改 B）"));
     let msg = null;
-    const gM = PL.ui.handle(cv, { slider: sM, label: "落點（左右拖換離子質量 m）", toValue: x => (x - msg.sx) / (2 * msg.U) * sB.get() * sB.get() / sE.get() });
+    const gM = PL.ui.handle(cv, { slider: sM, label: "落點（左右拖換離子質量 m）", toValue: x => (x - msg.sx) / (2 * msg.U) * sB.get() * sB.get() / (MQ * sE.get()) });
     function geo() {
       const W = cv.W, H = cv.H, s = PL.clamp(Math.min(W / 800, H / 560), 0.5, 1.6);
       const sx = Math.round(W * 0.16), srcTop = 12 * s, srcH = 40 * s, plateY = Math.round(H * 0.4);
       const accY = srcTop + srcH + 14 * s, selTop = accY + 22 * s, selBot = plateY - 16 * s;
-      return { W, H, s, sx, srcTop, srcH, plateY, accY, selTop, selBot, x0: sx - 36 * s, x1: W - 16, yE: plateY + 7, y1: H - 32 * s, U: 95 * s };
+      return { W, H, s, sx, srcTop, srcH, plateY, accY, selTop, selBot, x0: sx - 36 * s, x1: W - 16, yE: plateY + 7, y1: H - 32 * s, U: 9.2 * s };              // U：畫面上 1 cm 是幾個像素
     }
     const arcPt = (G, r, th) => ({ x: G.sx + r - r * Math.cos(th), y: G.yE + r * Math.sin(th) });
     function endAngle(G, r) {
@@ -1197,7 +1214,7 @@
       pg.addColorStop(0, Lt ? "rgb(150,158,172)" : "rgb(84,92,106)"); pg.addColorStop(1, Lt ? "rgb(102,110,124)" : "rgb(48,54,66)");
       ctx.fillStyle = pg; ctx.fill();
       PL.theme.note(ctx, Lt ? "rgb(124,132,146)" : "rgb(64,70,84)", x0, yE, x1 - x0, y1 - yE);
-      const bN = (B - 1) / 5, sp = Math.max(16, Math.round((46 - bN * 20) * s));
+      const bN = (B - 0.1) / 0.5, sp = Math.max(16, Math.round((46 - bN * 20) * s));
       ctx.save(); dPath(ctx, x0, yE, x1 - x0, y1 - yE, rr); ctx.clip();
       ctx.strokeStyle = "rgba(226,232,244," + PL.fmt(0.2 + bN * 0.25, 2) + ")"; ctx.lineWidth = 1; ctx.beginPath();
       for (let x = x0 + sp / 2; x < x1; x += sp) for (let yy = yE + sp / 2; yy < y1; yy += sp) { ctx.moveTo(x - 3.5, yy - 3.5); ctx.lineTo(x + 3.5, yy + 3.5); ctx.moveTo(x - 3.5, yy + 3.5); ctx.lineTo(x + 3.5, yy - 3.5); }
@@ -1219,7 +1236,7 @@
       const sps = Math.max(12, (30 - bN * 14) * s);
       for (let yy = selTop + sps / 2; yy < selBot; yy += sps) [-0.5, 0.5].forEach(f => { const x = sx + f * gx; ctx.moveTo(x - 2.5, yy - 2.5); ctx.lineTo(x + 2.5, yy + 2.5); ctx.moveTo(x - 2.5, yy + 2.5); ctx.lineTo(x + 2.5, yy - 2.5); });
       ctx.stroke(); ctx.restore();
-      const nE = 2 + Math.round((E - 1) / 7 * 4);
+      const nE = 2 + Math.round((E - 10) / 70 * 4);
       for (let i = 0; i < nE; i++) { const yy = selTop + (i + 0.5) * sh / nE; D.arrow(ctx, sx + gx - 3, yy, sx - gx + 3, yy, { color: "rgba(255,190,80,0.8)", width: 1.2, head: 4 }); }
       AP.steel(ctx, sx - gx - pw, selTop, pw, sh, -12); AP.steel(ctx, sx + gx, selTop, pw, sh, 8);
       ctx.fillStyle = "rgba(80,130,220,0.7)"; ctx.fillRect(sx - gx - 2, selTop, 2, sh);
@@ -1242,14 +1259,16 @@
       ctx.fillStyle = Lt ? "rgb(222,226,212)" : "rgb(176,182,168)"; ctx.fillRect(sx + 6, fy, x1 - sx - 6, fh);
       PL.theme.note(ctx, "rgb(206,210,196)", sx + 6, fy, x1 - sx - 6, fh);
       ctx.strokeStyle = "rgba(60,64,70,0.6)"; ctx.lineWidth = 1; ctx.beginPath();
-      for (let d = 0.5; sx + d * U < x1 - 4; d += 0.5) { const x = Math.round(sx + d * U) + 0.5; ctx.moveTo(x, fy + fh); ctx.lineTo(x, fy + fh - (d % 1 === 0 ? 5 : 3)); }
+      for (let d = 5; sx + d * U < x1 - 4; d += 5) { const x = Math.round(sx + d * U) + 0.5; ctx.moveTo(x, fy + fh); ctx.lineTo(x, fy + fh - (d % 10 === 0 ? 5 : 3)); }
       ctx.stroke();
+      // 底片刻度：離入口幾公分
+      for (let d = 10; sx + d * U < x1 - 26; d += 10) D.text(ctx, d + (d === 10 ? " cm" : ""), sx + d * U, fy + fh + 14, { color: "rgba(238,242,250,0.9)", size: 9.5, align: "center" });
       D.text(ctx, "底片", x1 - 4, fy - 9, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
       marks.forEach(mk => {
         const mxp = sx + 2 * mk.r * U;
         if (mxp > x1 - 6) return;
         ctx.fillStyle = "rgba(46,30,70,0.88)"; ctx.fillRect(mxp - 2, fy, 4, fh);
-        D.text(ctx, "m=" + PL.fmt(mk.m, 1), mxp, fy - 9, { color: PL.col("text-dim"), size: 9.5, align: "center" });
+        D.text(ctx, mk.m + " u", mxp, fy - 9, { color: PL.col("text-dim"), size: 9.5, align: "center" });
       });
       // 預測軌跡（虛線）與離子本身
       ctx.save(); ctx.strokeStyle = "rgba(255,226,140,0.55)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
@@ -1270,8 +1289,8 @@
       if (bw >= 80) { const kx = 11 + Math.max(5, Math.min(10, 7.5 * s)), ky = 16 * s + 10 + Math.max(12, Math.min(24, 18 * s)) / 2; gE.place(px0 + bw - kx, ky); gB.place(px0 + 2 * bw + 12 - kx, ky); } else { gE.hide(); gB.hide(); }
       if (bw >= 80) {
         const h = 50 * s, top = 16 * s;
-        const e1 = AP.powerSupply(ctx, px0, top, bw, h, "E " + PL.fmt(E, 1), { label: "選擇器電壓", knob: (E - 1) / 7 });
-        const e2 = AP.powerSupply(ctx, px0 + bw + 12, top, bw, h, "B " + PL.fmt(B, 1), { label: "電磁鐵電流", knob: (B - 1) / 5, color: "rgb(130,230,255)" });
+        const e1 = AP.powerSupply(ctx, px0, top, bw, h, E + " kV/m", { label: "選擇器電場", knob: (E - 10) / 70 });
+        const e2 = AP.powerSupply(ctx, px0 + bw + 12, top, bw, h, PL.fmt(B, 2) + " T", { label: "電磁鐵磁場", knob: bN, color: "rgb(130,230,255)" });
         AP.cable(ctx, [e1.red, { x: e1.red.x, y: top + h + 12 * s }, { x: sx + gx + pw / 2, y: selTop }], "rgb(186,54,48)", 2.2, 6);
         AP.cable(ctx, [e1.black, { x: e1.black.x, y: top + h + 18 * s }, { x: sx - gx - pw / 2, y: selTop }], "rgb(40,44,52)", 2.2, 8);
         if (W >= 600 && plateY - (top + h) > 110 * s) {
@@ -1283,7 +1302,7 @@
         AP.cable(ctx, [e2.red, { x: x1 - 44 * s, y: yE - 2 }], "rgb(186,54,48)", 2.2, 10);
         AP.cable(ctx, [e2.black, { x: x1 - 22 * s, y: yE - 2 }], "rgb(40,44,52)", 2.2, 10);
       }
-      rV.set(v, 2); rR.set(ru, 2); rLand.set(2 * ru, 2);
+      rV.set(v / 100, 2); rR.set(ru, 1); rLand.set(2 * ru, 1);
     }
     function addMark() { const m = sM.get(); if (!marks.some(mk => Math.abs(mk.m - m) < 1e-6)) marks.push({ r: rUnits(), m }); }
     const anim = PL.loop(dt => {

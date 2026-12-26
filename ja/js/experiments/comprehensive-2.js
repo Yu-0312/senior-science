@@ -10,34 +10,49 @@
     return { kind, a, b, output, unit, calc, status, chart };
   }
 
+  /* 隔震：地面晃動傳到建築的比例。r = f·T₀ 是頻率比，阻尼比 ζ = 0.15；r > √2 才開始有隔震效果 */
+  const quake = (f, period) => { const r = f * period, z = 0.3 * r; return Math.sqrt((1 + z * z) / (Math.pow(1 - r * r, 2) + z * z)); };
+  /* 光纖：每公里損耗 0.2 dB（1550 nm 的單模光纖）；彎曲半徑小於約 1 cm 才明顯漏光 */
+  const bendLoss = r => 30 * Math.exp(-r / 3), fiber = (l, r) => 100 * Math.pow(10, -(0.2 * l + bendLoss(r)) / 10);
+  /*
+   * 驗電器：棒子讓金箔帶上感應電 q′ ≈ q·a/(r + a)（a = 6 cm，球和桿的大小）。
+   * 張開到「庫侖斥力和重力平衡」為止：tan x · sin² x = K q′²，x 是半張角，沒有封閉解，用二分法解。
+   */
+  const leaves = (q, r) => {
+    const s = 0.00677 * Math.pow(6 * q / (r + 6), 2); let lo = 0, hi = 1.5;
+    for (let i = 0; i < 40; i++) { const x = (lo + hi) / 2; Math.tan(x) * Math.sin(x) * Math.sin(x) < s ? lo = x : hi = x; }
+    return Math.min(85, (lo + hi) * 180 / Math.PI);
+  };
+  /* 直流馬達：k = 0.05 V·s/rad（也是 N·m/A）、線圈電阻 1 Ω。負載決定電流，轉起來的反電動勢吃掉其餘的電壓 */
+  const motor = (v, load) => { const i = Math.min(load / 0.05, v); return { i, w: (v - i) / 0.05 }; };
+  const EM = 1.759, beam = (v, b) => 100 * Math.sqrt(2 * v / (EM * 1e11)) / (b * 1e-3);      // 電子束半徑（cm）
+
+  const east = (d, n) => (Math.abs(d) < 0.5 * 10 ** -n ? "真北" : (d < 0 ? "西へ " : "東へ ") + PL.fmt(Math.abs(d), n) + "°");      // 方位用東西說，不用負角度
+
   const LABS = {
     "calorimetry-mixing": lab("calorimetry", ["湯の温度", 35, 98, 82, "°C", 1, 0], ["水の温度", 0, 30, 18, "°C", 1, 0], "熱平衡の温度", "°C", (hot, cold) => (hot * 1.4 + cold) / 2.4, (hot, cold, temp) => "湯の質量は水の 1.4 倍とする。最後の温度は " + PL.fmt(temp, 1) + "°C", (x, cold) => (x * 1.4 + cold) / 2.4),
     "string-wave-speed": lab("string", ["張力 T", 1, 250, 65, "N", 1, 0], ["線密度 μ", 0.2, 12, 2.4, "g/m", 0.1, 1], "波の速さ v", "m/s", (tension, density) => Math.sqrt(tension / (density / 1000)), (tension, density, speed) => "v = √(T/μ) = " + PL.fmt(speed, 1) + " m/s", (x, density) => Math.sqrt(x / (density / 1000))),
     "sound-properties": lab("sound", ["周波数 f", 80, 2200, 440, "Hz", 1, 0], ["振幅（相対値）", 0.05, 2, 0.8, "", 0.01, 2], "音の強さのレベル", "dB", (frequency, amplitude) => 55 + 20 * Math.log10(Math.max(0.05, amplitude)), (frequency, amplitude, db) => "振動数 " + PL.fmt(frequency, 0) + " Hz で音の高さが決まる。音の強さのレベル " + PL.fmt(db, 1) + " dB", (x, amplitude) => 55 + 20 * Math.log10(Math.max(0.05, amplitude))),
     "echo-ultrasound": lab("echo", ["反射が返るまでの時間", 0.001, 0.2, 0.042, "s", 0.001, 3], ["音の速さ", 300, 360, 343, "m/s", 1, 0], "障害物までの距離", "m", (time, speed) => time * speed / 2, (time, speed, distance) => "音は往復するので、距離 = vt/2 = " + PL.fmt(distance, 2) + " m", (x, speed) => x * speed / 2),
-    "seismic-waves": lab("seismic", ["地面のゆれの振動数", 0.2, 8, 2.6, "Hz", 0.01, 2], ["免震の周期", 0.2, 5, 1.8, "s", 0.01, 2], "応答（相対値）", "", (frequency, period) => 1 / Math.sqrt(0.08 + Math.pow(1 - frequency * period, 2)), (frequency, period, response) => response > 2 ? "共振に近く、建物のゆれが大きくなっている" : "免震で応答が小さくなっている", (x, period) => 1 / Math.sqrt(0.08 + Math.pow(1 - x * period, 2))),
+    "seismic-waves": lab("seismic", ["地面のゆれの振動数", 0.2, 8, 2.6, "Hz", 0.01, 2], ["免震の周期", 0.2, 5, 1.8, "s", 0.01, 2], "応答（相対値）", "倍", quake, (frequency, period, response) => response > 2 ? "共振に近く、建物のゆれが大きくなっている" : response > 1 ? "まだ免震の効果がない：振動数の比が 1.41 を超える必要がある" : "免震が効いている：建物のゆれは地面より小さい", quake),
     "shadow-pinhole": lab("pinhole", ["物体までの距離", 0.2, 8, 2.5, "m", 0.1, 1], ["スクリーンまでの距離", 0.05, 2, 0.45, "m", 0.01, 2], "像の倍率", "倍", (objectDistance, screenDistance) => screenDistance / objectDistance, (objectDistance, screenDistance, scale) => "ピンホールの像は倒立で、倍率は約 " + PL.fmt(scale, 2) + " 倍", (x, screenDistance) => screenDistance / x),
-    "rgb-color-mixing": lab("rgb", ["赤の光の強さ R", 0, 100, 76, "%", 1, 0], ["緑の光の強さ G", 0, 100, 54, "%", 1, 0], "感じる明るさ Y", "%", (red, green) => 0.2126 * red + 0.7152 * green + 0.0722 * 42, (red, green, light) => "青は 42% に固定。感じる明るさ " + PL.fmt(light, 0) + "%（緑の重みがいちばん大きい）", (x, green) => 0.2126 * x + 0.7152 * green + 0.0722 * 42),
-    "fiber-optics": lab("fiber", ["光ファイバーの長さ", 1, 120, 35, "km", 1, 0], ["曲げの半径", 1, 80, 24, "mm", 1, 0], "伝わる光の強さ", "%", (length, radius) => 100 * Math.exp(-length * (0.006 + 0.12 / radius)), (length, radius, intensity) => intensity < 50 ? "曲げや距離のせいで、はっきり弱くなっている" : "全反射で光を導いているので、強さはほとんど保たれている", (x, radius) => 100 * Math.exp(-x * (0.006 + 0.12 / radius))),
-    "human-eye": lab("eye", ["物体までの距離", 0.1, 8, 0.5, "m", 0.01, 2], ["水晶体の焦点距離", 0.012, 0.08, 0.019, "m", 0.001, 3], "像ができる距離", "cm", (objectDistance, focal) => 100 / (1 / focal - 1 / objectDistance), (objectDistance, focal, image) => image > 0 && image < 4 ? "像が網膜の位置に近い" : "焦点距離を変えるか、めがねをかけないとはっきり見えない", (x, focal) => 100 / (1 / focal - 1 / x)),
+    "rgb-color-mixing": lab("rgb", ["赤の光の強さ R", 0, 100, 76, "%", 1, 0], ["緑の光の強さ G", 0, 100, 54, "%", 1, 0], "感じる明るさ Y", "%", (red, green, blue) => 0.2126 * red + 0.7152 * green + 0.0722 * blue, (red, green, light) => "感じる明るさ " + PL.fmt(light, 0) + "%。同じ強さでも、緑がいちばん明るく、青がいちばん暗く見える"),
+    "fiber-optics": lab("fiber", ["光ファイバーの長さ", 1, 120, 35, "km", 1, 0], ["曲げの半径", 1, 80, 24, "mm", 1, 0], "伝わる光の強さ", "%", fiber, (length, radius, intensity) => bendLoss(radius) > 1 ? "曲げがきつすぎる：曲がったところから光がもれる" : intensity < 50 ? "距離が長すぎる：増幅器が必要（1 km ごとに 0.2 dB 減る）" : "全反射で光を運び、ほとんどの光が届く", fiber),
+    "human-eye": lab("eye", ["物体までの距離", 0.1, 8, 0.5, "m", 0.01, 2], ["水晶体の焦点距離", 0.016, 0.024, 0.0192, "m", 0.0001, 4], "像ができる距離", "cm", (objectDistance, focal) => 100 / (1 / focal - 1 / objectDistance), (objectDistance, focal, image) => Math.abs(image - 2) < 0.03 ? "像がちょうど網膜の上にでき、はっきり見える" : image < 2 ? "像が網膜の前にできる：近視の状態で、凹レンズのめがねが必要" : "像が網膜の後ろにできる：遠視や老眼の状態で、凸レンズのめがねが必要", (x, focal) => 100 / (1 / focal - 1 / x)),
     "camera-exposure": lab("camera", ["F 値 N", 1.4, 22, 5.6, "", 0.1, 1], ["シャッター時間", 0.001, 2, 0.08, "s", 0.001, 3], "露出（相対値）", "", (fNumber, time) => time * 100 / (fNumber * fNumber), (fNumber, time, exposure) => exposure < 0.3 ? "露出が少なめで、暗く写りそう" : exposure > 1.4 ? "露出が多めで、明るい所が白とびしそう" : "露出はちょうどよい範囲", (x, time) => time * 100 / (x * x)),
-    "electrostatic-induction": lab("induction", ["帯電した棒の電気量", 0.1, 10, 3.8, "μC", 0.1, 1], ["距離", 1, 30, 8, "cm", 0.1, 1], "箔の開く角", "°", (charge, distance) => Math.min(85, 18 * charge / Math.sqrt(distance)), (charge, distance, angle) => "誘導で箔に同じ符号の電荷がたまってしりぞけ合い、開く角 " + PL.fmt(angle, 1) + "°", (x, distance) => Math.min(85, 18 * x / Math.sqrt(distance))),
+    "electrostatic-induction": lab("induction", ["帯電した棒の電気量", 0.1, 10, 3.8, "μC", 0.1, 1], ["距離", 1, 30, 8, "cm", 0.1, 1], "箔の開く角", "°", leaves, (charge, distance, angle) => "誘導で箔に同じ符号の電荷がたまってしりぞけ合い、開く角 " + PL.fmt(angle, 1) + "°", leaves),
     "electric-heating": lab("heating", ["電圧 V", 3, 240, 110, "V", 1, 0], ["抵抗 R", 1, 200, 44, "Ω", 1, 0], "発熱の電力", "W", (voltage, resistance) => voltage * voltage / resistance, (voltage, resistance, power) => "P = V²/R = " + PL.fmt(power, 1) + " W", (x, resistance) => x * x / resistance),
     "household-circuit": lab("house", ["全体の電力", 100, 9000, 3600, "W", 10, 0], ["ブレーカーの定格電流", 5, 40, 20, "A", 1, 0], "負荷率", "%", (power, breaker) => power / (110 * breaker) * 100, (power, breaker, load) => load > 100 ? "定格電流をこえている。保護装置が回路を切るはず" : "負荷は定格の範囲内：" + PL.fmt(load, 0) + "%", (x, breaker) => x / (110 * breaker) * 100),
     "rlc-resonance": lab("rlc", ["インダクタンス L", 1, 200, 35, "mH", 1, 0], ["電気容量 C", 0.1, 200, 12, "μF", 0.1, 1], "共振周波数", "Hz", (inductance, capacitance) => 1 / (TAU * Math.sqrt(inductance * 1e-3 * capacitance * 1e-6)), (inductance, capacitance, frequency) => "誘導リアクタンスと容量リアクタンスが等しいとき共振する：" + PL.fmt(frequency, 1) + " Hz", (x, capacitance) => 1 / (TAU * Math.sqrt(x * 1e-3 * capacitance * 1e-6))),
-    "compass-field": lab("compass", ["外からの磁場", 0, 120, 48, "μT", 1, 0], ["外からの磁場の向き", -90, 90, 28, "°", 1, 0], "磁針の振れの角", "°", (field, angle) => Math.atan2(field * Math.sin(rad(angle)), 48 + field * Math.cos(rad(angle))) * 180 / Math.PI, (field, angle, deflect) => "地磁気と外からの磁場が重なり、磁針の振れ " + PL.fmt(deflect, 1) + "°", (x, angle) => Math.atan2(x * Math.sin(rad(angle)), 48 + x * Math.cos(rad(angle))) * 180 / Math.PI),
-    "electromagnet": lab("electromagnet", ["コイルの巻き数 N", 10, 800, 240, "回", 1, 0], ["電流 I", 0.1, 5, 1.7, "A", 0.1, 1], "磁場（相対値）", "mT", (turns, current) => turns * current * 0.03, (turns, current, field) => "鉄心で磁場を集められる。相対的な強さ " + PL.fmt(field, 1) + " mT", (x, current) => x * current * 0.03),
-    "dc-motor": lab("motor", ["コイルの電流 I", 0.1, 8, 2.6, "A", 0.1, 1], ["負荷の力のモーメント", 0, 4, 1.2, "N·m", 0.1, 1], "回転数（相対値）", "rpm", (current, load) => Math.max(0, 520 * current - 260 * load), (current, load, speed) => speed > 0 ? "整流子が力のモーメントの向きを保つ。回転数 " + PL.fmt(speed, 0) + " rpm" : "負荷がモーターの出せる力のモーメントをこえている", (x, load) => Math.max(0, 520 * x - 260 * load)),
-    "cathode-ray-em": lab("cathode", ["加速電圧 V", 20, 450, 180, "V", 1, 0], ["磁場 B", 0.2, 5, 1.4, "mT", 0.1, 1], "見積もった e/m", "×10¹¹ C/kg", (voltage, field) => 2 * voltage / Math.pow(field * 1e-3, 2) / Math.pow(0.075, 2) / 1e11, (voltage, field, ratio) => {
-      /*
-       * 以前寫「電子軌跡半徑固定 7.5 cm」——那是參考環，不是電子束。電子束半徑 r = √(2V·m/e)/B 會隨 V、B 改變，
-       * 只有光圈疊上 7.5 cm 環時，用 r = 7.5 cm 代入才算得出正確的 e/m；沒疊上時算出來的數字沒有意義。
-       */
-      const beam = 0.337 * Math.sqrt(voltage) / field;
-      return Math.abs(beam - 7.5) < 0.4
-        ? "光の輪が 7.5 cm の目印の輪に重なった：e/m ≈ " + PL.fmt(ratio, 2) + " ×10¹¹ C/kg（理論値 1.76）"
-        : "電子線の半径 " + PL.fmt(beam, 1) + " cm。まだ 7.5 cm の目印の輪に重なっていない。先に V か B を調節すると、計算した e/m に意味が出る";
-    }, (x, field) => 2 * x / Math.pow(field * 1e-3, 2) / Math.pow(0.075, 2) / 1e11),
+    "compass-field": lab("compass", ["外からの磁場", 0, 120, 48, "μT", 1, 0], ["外からの磁場の向き", -90, 90, 28, "°", 1, 0], "磁針の振れの角", "°", (field, angle) => Math.atan2(field * Math.sin(rad(angle)), 36 + field * Math.cos(rad(angle))) * 180 / Math.PI, (field, angle, deflect) => "地磁気と外からの磁場が重なり、磁針は" + east(deflect, 1), (x, angle) => Math.atan2(x * Math.sin(rad(angle)), 36 + x * Math.cos(rad(angle))) * 180 / Math.PI),
+    "electromagnet": lab("electromagnet", ["コイルの巻き数 N", 10, 800, 240, "回", 1, 0], ["電流 I", 0.1, 5, 1.7, "A", 0.1, 1], "鉄しんの端の磁場", "mT", (turns, current) => turns * current * 0.08 * Math.PI, (turns, current, field) => "鉄しんで磁場は約 20 倍：" + PL.fmt(field, 0) + " mT", (x, current) => x * current * 0.08 * Math.PI),
+    "dc-motor": lab("motor", ["電源電圧 V", 1, 12, 6, "V", 0.1, 1], ["負荷の力のモーメント", 0, 0.4, 0.1, "N·m", 0.01, 2], "回転の速さ", "rpm", (v, load) => motor(v, load).w * 30 / Math.PI, (v, load, speed) => speed > 0 ? "負荷が重いほど、電流は大きく、回転はおそい" : "負荷が重すぎて回らない：逆起電力がなく、電流が最大になってコイルが焼ける", (x, load) => motor(x, load).w * 30 / Math.PI),
+    /*
+     * e/m 是常數，調 V 或 B 只會改變電子束的半徑。以前主讀數是「假設半徑剛好 7.5 cm 算出來的 e/m」，
+     * 圈沒疊上參考環時數字從 0.03 跳到 16，看起來像 e/m 會跟著電壓變。
+     * 現在主讀數是半徑 r；e/m 用尺量得到的 r（讀到 0.1 cm）去算，圈越大量得越準。
+     */
+    "cathode-ray-em": lab("cathode", ["加速電圧 V", 20, 450, 180, "V", 1, 0], ["磁場 B", 0.2, 5, 1.4, "mT", 0.1, 1], "電子線の半径 r", "cm", beam, (voltage, field, r) => r > 7.8 ? "円が大きすぎて、電子が管の壁に当たる：B を大きくするか V を小さくする" : r < 2 ? "円が小さすぎて、0.1 cm の読みちがいが大きくひびく：円を大きくすると正確に測れる" : "V や B をどう変えても、計算した e/m は同じ", beam),
     "spectroscopy": lab("spectrum", ["エネルギー準位の差 ΔE", 1.2, 5.4, 2.4, "eV", 0.01, 2], ["輝線の強さ", 0.1, 1, 0.68, "", 0.01, 2], "出る光の波長", "nm", (energy) => 1240 / energy, (energy, intensity, wavelength) => "準位のあいだを移って出る " + PL.fmt(wavelength, 0) + " nm の輝線", (x) => 1240 / x),
     "solar-cell": lab("solar", ["照度", 100, 1200, 780, "W/m²", 10, 0], ["パネルの面積", 0.05, 20, 1.8, "m²", 0.05, 2], "電力の出力", "W", (irradiance, area) => irradiance * area * 0.21, (irradiance, area, power) => "発電の効率は 21% とする。出力 " + PL.fmt(power, 1) + " W", (x, area) => x * area * 0.21)
   };
@@ -313,7 +328,7 @@
   /* 色光三原色：紅、綠、藍三盞投射燈打在黑幕上，重疊處相加混色 */
   SC["rgb-color-mixing"] = k => {
     const { ctx, W, H, a: R, b: G, t, s, c, v: Yl, st } = k;
-    const B = 42, fy = H * 0.9;
+    const B = st.c3, fy = H * 0.9;
     AP.labRoom(ctx, W, H, fy, { bench: "none" }); AP.woodFloor(ctx, W, H, fy);
     const bx0 = 18 * s, by0 = 80 * s, bw = W * 0.6, bh = fy - by0 - 6 * s;
     ctx.fillStyle = "rgb(16,16,20)"; ctx.fillRect(bx0, by0, bw, bh); noteC(ctx, "rgb(16,16,20)", bx0, by0, bw, bh);
@@ -345,10 +360,10 @@
     });
     ctx.restore();
     lamps.forEach((lx, i) => { ctx.fillStyle = "rgb(40,42,48)"; AP.rrPath(ctx, lx - 12 * s, by0 - 10 * s, 24 * s, 22 * s, 4 * s); ctx.fill(); ctx.fillStyle = ["rgb(255,70,60)", "rgb(80,255,110)", "rgb(90,120,255)"][i]; ctx.beginPath(); ctx.arc(lx, by0 + 10 * s, 6 * s, 0, Math.PI); ctx.fill(); });
-    // 紅、綠燈旁的調光推桿：把手抓的就是這兩個推桿（藍燈固定，不給推桿）
+    // 三盞燈旁的調光推桿：把手抓的就是這三個推桿
     // 手機畫面 s 很小，推桿會頂到左上角的讀數卡，至少從 y = 70 開始
     const fy0 = Math.max(by0 + 8 * s, 70), fh = 60 * s;
-    [[lamps[0] - 28 * s, R, "rgb(255,70,60)", "赤のライトの明るさ"], [lamps[1] + 28 * s, G, "rgb(80,255,110)", "緑のライトの明るさ"]].forEach((f, i) => {
+    [[lamps[0] - 28 * s, R, "rgb(255,70,60)", "赤のライトの明るさ"], [lamps[1] + 28 * s, G, "rgb(80,255,110)", "緑のライトの明るさ"], [lamps[2] + 28 * s, B, "rgb(110,140,255)", "青いライトの明るさ"]].forEach((f, i) => {
       ctx.fillStyle = "rgba(200,206,218,0.28)"; AP.rrPath(ctx, f[0] - 3 * s, fy0, 6 * s, fh, 3 * s); ctx.fill();
       const fl = fh * f[1] / 100;
       if (fl > 1) { ctx.fillStyle = f[2]; AP.rrPath(ctx, f[0] - 3 * s, fy0 + fh - fl, 6 * s, fl, 3 * s); ctx.fill(); }
@@ -358,7 +373,7 @@
     st.geo = { fy0, fh };
     TX(ctx, "赤 " + PL.fmt(R, 0) + "%", P[0][0] - rr * 0.55, P[0][1] - rr * 0.45, 11, "center", "#ffb0a8");
     TX(ctx, "緑 " + PL.fmt(G, 0) + "%", P[1][0] + rr * 0.55, P[1][1] - rr * 0.45, 11, "center", "#b0ffb8");
-    TX(ctx, "青 42%（固定）", P[2][0], P[2][1] + rr * 0.78, 11, "center", "#b8c8ff");
+    TX(ctx, "青 " + PL.fmt(B, 0) + "%", P[2][0], P[2][1] + rr * 0.78, 11, "center", "#b8c8ff");
     const r8 = Math.round(R * 2.55), g8 = Math.round(G * 2.55), b8 = Math.round(B * 2.55), hex = "#" + [r8, g8, b8].map(q => q.toString(16).padStart(2, "0")).join("").toUpperCase();
     const px = W * 0.68, pw = W - px - 22 * s, py = by0, ph = Math.min(bh, pw * 1.8);
     ctx.fillStyle = "rgb(30,32,38)"; AP.rrPath(ctx, px, py, pw, ph, 14 * s); ctx.fill();
@@ -407,12 +422,12 @@
     const seg = 34 * s, sh = (t * 60 * s) % (2 * seg);
     for (let x = fx0 - 2 * seg + sh, i = 0; x < fxb; x += seg, i++) { const y = fy + (i % 2 ? 1 : -1) * co / 2; x === fx0 - 2 * seg + sh ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
     ctx.stroke(); ctx.shadowBlur = 0;
-    const nl = clamp(Math.round(0.12 / rb / 0.006 * 1.6), 0, 8);
+    const nl = clamp(Math.round(2.2 * Math.sqrt(bendLoss(rb))), 0, 8);
     for (let i = 0; i < nl; i++) { const a = -Math.PI / 2 + (i + 0.5) / nl * Math.PI / 2, r1 = Rb + co / 2, r2 = Rb + cl / 2 + (18 + 10 * Math.sin(t * 3 + i)) * s; ctx.strokeStyle = `rgba(255,120,70,${(0.35 + 0.5 * nl / 8).toFixed(2)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(fxb + Math.cos(a) * r1, fy + Rb + Math.sin(a) * r1); ctx.lineTo(fxb + Math.cos(a) * r2, fy + Rb + Math.sin(a) * r2); ctx.stroke(); }
     ctx.restore();
     D.text(ctx, "拡大図：コア（屈折率が大きい）をクラッドが包み、光は境界面で全反射をくり返す", cx0 + 14 * s, cy0 + ch - 14 * s, { color: "rgba(214,224,240,0.92)", size: 10.5 });
     D.text(ctx, "曲げの半径 " + PL.fmt(rb, 0) + " mm", fxb + Rb + 20 * s, fy + Rb * 0.5, { color: "rgba(214,224,240,0.92)", size: 10.5, weight: "700" });
-    if (nl > 2) D.text(ctx, "曲げすぎ：入射角が小さくなって全反射しなくなり、光がもれる", fxb - 10 * s, cy0 + ch - 12 * s, { color: "rgb(255,150,110)", size: 10.5, align: "right", weight: "700" });
+    if (nl > 1) D.text(ctx, "曲げすぎ：入射角が小さくなって全反射しなくなり、光がもれる", fxb - 10 * s, cy0 + ch - 12 * s, { color: "rgb(255,150,110)", size: 10.5, align: "right", weight: "700" });
     label(ctx, 20, 18, "伝わる光の強さ", PL.fmt(I, 1) + " %", c);
   };
 
@@ -438,7 +453,7 @@
     noteC(ctx, "rgb(250,244,238)", ex - er * 0.6, ey - er * 0.6, er * 1.2, er * 1.2);
     ctx.fillStyle = "rgba(190,226,250,0.7)"; ctx.beginPath(); ctx.arc(xl - 0.05 * ppc, ey, 0.55 * ppc, Math.PI * 0.62, Math.PI * 1.38); ctx.fill();
     ctx.fillStyle = "rgb(90,130,170)"; ctx.fillRect(xl - 3 * s, ey - 0.62 * ppc, 5 * s, 0.4 * ppc); ctx.fillRect(xl - 3 * s, ey + 0.22 * ppc, 5 * s, 0.4 * ppc);
-    const lt = clamp(0.012 / f, 0.15, 1) * 0.55 * ppc, lh = 0.42 * ppc;
+    const lt = clamp(1.9 - f * 65, 0.3, 0.9) * 0.55 * ppc, lh = 0.42 * ppc;
     ctx.fillStyle = "rgba(210,230,250,0.85)"; ctx.beginPath(); ctx.ellipse(xl + lt * 0.3, ey, lt, lh, 0, 0, PL.TAU); ctx.fill(); ctx.strokeStyle = "rgba(90,130,170,0.8)"; ctx.lineWidth = 1.2; ctx.stroke();
     const good = vi > 0 && vi < 10, xi = good ? xl + vi * ppc : xr + 3 * ppc, yT = ey - oh * 0.8, yi = ey + (ey - yT) * (good ? Math.min(0.6, vi / (dO * 100)) : 0.1);
     const hits = [-0.3, 0, 0.3].map(q => ey + q * ppc);
@@ -470,14 +485,15 @@
     const vx = W - 120 * s, vy = 110 * s, vr = 70 * s;
     ctx.save(); ctx.beginPath(); ctx.arc(vx, vy, vr, 0, PL.TAU); ctx.fillStyle = "rgb(246,246,240)"; ctx.fill(); ctx.clip();
     noteC(ctx, "rgb(246,246,240)", vx - vr * 0.7, vy - vr * 0.7, vr * 1.4, vr * 1.4);
-    const bp = clamp(blur * 30, 0, 18) * s, n = bp > 0.5 ? 10 : 1;
-    ctx.globalAlpha = n > 1 ? 0.18 : 1;
-    for (let i = 0; i < n; i++) { const a = i / n * PL.TAU; D.text(ctx, "E", vx + Math.cos(a) * bp, vy + 26 * s + Math.sin(a) * bp, { color: "#1b1f27", size: Math.round(70 * s), align: "center", weight: "700" }); }
+    const bp = clamp((blur - 0.03) * 60, 0, 18) * s, n = bp > 0.5 ? 60 : 1;
+    // 直接寫字：D.text 會把疊在一起的標籤互相推開
+    ctx.globalAlpha = n > 1 ? 0.045 : 1; ctx.fillStyle = "#1b1f27"; ctx.textAlign = "center"; ctx.font = "700 " + Math.round(70 * s) + "px system-ui,sans-serif";
+    for (let i = 0; i < n; i++) { const a = i * 2.39996, q = n > 1 ? bp * Math.sqrt((i + 0.5) / n) : 0; ctx.fillText("E", vx + Math.cos(a) * q, vy + 26 * s + Math.sin(a) * q); }
     ctx.restore();
     ctx.strokeStyle = "rgba(60,70,80,0.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(vx, vy, vr, 0, PL.TAU); ctx.stroke();
     TX(ctx, "目に見えるもの", vx, vy + vr + 18 * s, 10.5, "center");
-    const verdict = !good ? "物体が焦点より内側：実像はできない" : xi < xr - 0.1 * ppc ? "像が網膜の前にできる → ぼやけて見える（近視と同じ）" : xi > xr + 0.1 * ppc ? "像が網膜の後ろにできる → ぼやけて見える" : "像がちょうど網膜の上にできる → はっきり見える";
-    TX(ctx, verdict, W * 0.5, fy + 26 * s, 12, "center", good && Math.abs(xi - xr) <= 0.1 * ppc ? "#2f9a5a" : "#e0473c");
+    const verdict = !good ? "物体が焦点より内側：実像はできない" : xi < xr - 0.03 * ppc ? "像が網膜の前にできる → ぼやけて見える（近視と同じ）" : xi > xr + 0.03 * ppc ? "像が網膜の後ろ → ぼやけて見える（遠視のように）" : "像がちょうど網膜の上にできる → はっきり見える";
+    TX(ctx, verdict, W * 0.5, fy + 26 * s, 12, "center", good && Math.abs(xi - xr) <= 0.03 * ppc ? "#2f9a5a" : "#e0473c");
     TX(ctx, "焦点距離 " + PL.fmt(f * 100, 1) + " cm：水晶体が厚いほど焦点距離は短い", W * 0.5, 44 * s, 11, "center");
     label(ctx, 20, 18, "像ができる距離", PL.fmt(vi, 2) + " cm", c);
   };
@@ -731,7 +747,9 @@
   SC["compass-field"] = k => {
     const { ctx, W, H, a: B, b: th, t, s, c, v: dfl, st } = k;
     AP.deskTop(ctx, 0, 0, W, H);
-    const cx = W * 0.34, cy = H * 0.52, r = 84 * s, sc = 1.35 * s, a0 = -Math.PI / 2, ar = th * Math.PI / 180;
+    const cx = W * 0.34, cy = H * 0.48, r = 84 * s, a0 = -Math.PI / 2, ar = th * Math.PI / 180;
+    // 箭頭放大到剛好用滿右邊的卡片：三支的長度比不變，小磁場也看得清楚
+    const vs = Math.min(190 / (36 + Math.max(0, Math.cos(ar) * B)), 105 / Math.max(1, Math.abs(Math.sin(ar)) * B), 2.4) * s;
     ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.arc(cx, cy, r * 1.9, 0, PL.TAU); ctx.fill();
     // 磁鐵與指南針中心的距離：外加磁場越強代表磁鐵擺得越近（GRIPS 反解同一條式子）
     const dist = r + (34 + 90 * (1 - Math.min(B, 120) / 120)) * s, mx = cx - Math.sin(ar) * dist, my = cy + Math.cos(ar) * dist;
@@ -750,22 +768,25 @@
     AP.compass(ctx, cx, cy, r, a0 + nd * Math.PI / 180);
     if (st.fresh && Math.abs(dfl) > 0.5 && W >= 520) TX(ctx, "磁石を置いたところ：再生を押して、磁針が合成された磁場の向きに振れるのを見る", cx, cy - r * 1.9 - 44 * s, 10.5, "center", PL.col("text-dim"), 0);
     for (let dg = 0; dg < 360; dg += 10) { const a = dg * Math.PI / 180; ctx.strokeStyle = "rgba(40,40,40,0.55)"; ctx.lineWidth = dg % 90 ? 1 : 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8); ctx.lineTo(cx + Math.cos(a) * r * (dg % 30 ? 0.74 : 0.68), cy + Math.sin(a) * r * (dg % 30 ? 0.74 : 0.68)); ctx.stroke(); }
-    const ox = W * 0.76, oy = H * 0.8, eL = 48 * sc, bx = Math.sin(ar) * B * sc, by = -Math.cos(ar) * B * sc;
+    const ox = W * 0.76, oy = H * 0.8, eL = 36 * vs, bx = Math.sin(ar) * B * vs, by = -Math.cos(ar) * B * vs;
     AP.infoCard(ctx, ox - 140 * s, oy - 262 * s, 280 * s, 290 * s);
     ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = PL.theme.pale(0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ox + bx, oy + by); ctx.lineTo(ox + bx, oy + by - eL); ctx.lineTo(ox, oy - eL); ctx.stroke(); ctx.restore();
     D.arrow(ctx, ox, oy, ox, oy - eL, { color: "#2f9a5a", width: 3, head: 8 });
     if (B > 1) D.arrow(ctx, ox, oy, ox + bx, oy + by, { color: "#e0843a", width: 3, head: 8 });
     D.arrow(ctx, ox, oy, ox + bx, oy + by - eL, { color: "#e0473c", width: 3.4, head: 9 });
-    TX(ctx, "地磁気 48 μT（北向き）", ox - 8 * s, oy - eL - 8 * s, 10.5, "right", "#2f9a5a");
-    TX(ctx, "外からの磁場 " + PL.fmt(B, 0) + " μT", ox + bx + 6 * s, oy + by + 14 * s, 10.5, "left", "#e0843a");
-    TX(ctx, "合成された磁場（磁針の向き）", ox + bx + 6 * s, oy + by - eL - 6 * s, 10.5, "left", "#e0473c");
+    // 三個標籤都留在卡片裡：靠近邊緣就往內推
+    const tag = (txt, x, y, col) => { const half = [...txt].reduce((q, ch) => q + (ch > "\u2e7f" ? 5.4 : 3.2), 6); TX(ctx, txt, clamp(x, ox - 140 * s + half, ox + 140 * s - half), y, 10.5, "center", col); };
+    const sd = bx < 0 ? -1 : 1;
+    tag("地磁気の水平成分 36 μT", ox - sd * 62 * s, oy - eL * 0.5, "#2f9a5a");
+    if (B > 1) tag("外からの磁場 " + PL.fmt(B, 0) + " μT", ox + bx * 0.7 + sd * 46 * s, oy + by * 0.7 + 18 * s, "#e0843a");
+    tag("合成された磁場（磁針の向き）", ox + bx, oy + by - eL - 10 * s, "#e0473c");
     TX(ctx, "ベクトルの合成（矢印の長さ ∝ 磁場）", ox, oy - 242 * s, 11, "center");
-    D.arrow(ctx, 30 * s, 110 * s, 30 * s, 70 * s, { color: "#2f9a5a", width: 3, head: 8 });
-    TX(ctx, "北（地磁気の N）", 42 * s, 84 * s, 11, "left", "#2f9a5a");
+    D.arrow(ctx, 30 * s, 126 * s, 30 * s, 86 * s, { color: "#2f9a5a", width: 3, head: 8 });
+    TX(ctx, "北（地磁気の N）", 42 * s, 102 * s, 11, "left", "#2f9a5a");
     // 外場方向限在 ±90°，磁鐵永遠擺在指南針下半圈；文字放上方才不會被磁鐵壓住
-    TX(ctx, "磁針の振れ " + PL.fmt(dfl, 1) + "°", cx, cy - r * 1.9 - 22 * s, 12.5, "center");
+    TX(ctx, "磁針は" + east(dfl, 1), cx, cy - r * 1.9 - 22 * s, 12.5, "center");
     // 手機畫面上方太擠，第二行會壓到讀數卡；外場方向在滑桿上本來就看得到
-    if (W >= 520) TX(ctx, "外からの磁場の向き：北から " + PL.fmt(th, 0) + "°", cx, cy - r * 1.9 - 4 * s, 10.5, "center", PL.col("text-dim"), 0);
+    if (W >= 520) TX(ctx, "外からの磁場" + east(th, 0), cx, cy - r * 1.9 - 4 * s, 10.5, "center", PL.col("text-dim"), 0);
     label(ctx, 20, 18, "磁針の振れの角", PL.fmt(dfl, 1) + "°", c);
   };
 
@@ -786,24 +807,24 @@
     const w1 = [{ x: nx + nw, y: c0 }, { x: nx + 70 * s, y: c0 - 20 * s }, { x: ps.red.x, y: benchY - 110 * s }, ps.red], w2 = [{ x: nx + nw, y: c1 }, { x: nx + 80 * s, y: c1 + 10 * s }, { x: ps.black.x, y: benchY - 96 * s }, ps.black];
     AP.cable(ctx, w1, "rgb(186,54,48)", 2.6 * s, 4); AP.cable(ctx, w2, "rgb(40,44,52)", 2.6 * s, 4);
     AP.flowDots(ctx, w1.slice().reverse(), t, 10 + 14 * I, { gap: 16 * s });
-    const nl = clamp(Math.round(B / 6), 0, 6);
+    const nl = clamp(Math.round(B / 50), 0, 6);
     ctx.save(); ctx.setLineDash([4, 5]); ctx.strokeStyle = PL.theme.isLight() ? "rgba(90,70,160,0.45)" : "rgba(190,170,255,0.45)"; ctx.lineWidth = 1.3;
     for (let i = 1; i <= nl; i++) { const w = (18 + i * 16) * s; ctx.beginPath(); ctx.ellipse(nx, (nTop + nBot) / 2 + 8 * s, w, (nBot - nTop) / 2 + 24 * s + i * 8 * s, 0, 0, PL.TAU); ctx.stroke(); }
     ctx.restore();
-    const nc = clamp(Math.round(B / 1.5), 0, 24);
+    const nc = clamp(Math.round(B / 12.6), 0, 24);
     let y = nBot + 16 * s;
     const clip = (x, yy, a) => { ctx.save(); ctx.translate(x, yy); ctx.rotate(a); ctx.strokeStyle = "rgb(170,178,190)"; ctx.lineWidth = 1.6 * s; AP.rrPath(ctx, -3.5 * s, 0, 7 * s, 16 * s, 3.5 * s); ctx.stroke(); ctx.restore(); };
     for (let i = 0; i < nc; i++) { const col = i % 3, row = Math.floor(i / 3); clip(nx + (col - 1) * 9 * s + Math.sin(t * 2 + i) * 1.2, y + row * 14 * s, (col - 1) * 0.35); }
     for (let i = 0; i < 18; i++) clip(nx - 60 * s + (i % 9) * 14 * s, benchY - 6 * s - Math.floor(i / 9) * 3 * s, 1.4 + (i % 4) * 0.4);
     TX(ctx, "クリップを " + nc + " 本持ち上げた", nx + 30 * s, nBot + 30 * s, 12);
     TX(ctx, "コイル " + PL.fmt(N, 0) + " 回巻き", nx - nw - 10 * s, (c0 + c1) / 2, 11, "right");
-    TX(ctx, "B ∝ N × I（鉄心があると磁場はさらに強い）", W - 18 * s, 44 * s, 12, "right");
-    label(ctx, 20, 18, "磁場（相対値）", PL.fmt(B, 1) + " mT", c);
+    TX(ctx, "B ∝ N × I（コイルの長さ 10 cm、鉄しんで磁場は約 20 倍）", W - 18 * s, 44 * s, 12, "right");
+    label(ctx, 20, 18, "鉄しんの端の磁場", PL.fmt(B, 0) + " mT", c);
   };
 
   /* 直流馬達：磁場中的線圈通電受力轉動，換向器每半圈換一次電流方向；帶動絞盤把重物吊起 */
   SC["dc-motor"] = k => {
-    const { ctx, W, H, a: I, b: tq, t, s, c, v: rpm, cfg, st } = k;
+    const { ctx, W, H, a: V, b: tq, t, s, c, v: rpm, cfg, st } = k;
     const benchY = H * 0.86;
     AP.labRoom(ctx, W, H, benchY, {});
     const mx = W * 0.34, my = H * 0.44, gap = 150 * s, ang = t * Math.min(rpm / 60 * PL.TAU, 9) * 0.25;
@@ -820,7 +841,7 @@
     AP.steel(ctx, mx - 3 * s, my - chh - 16 * s, 6 * s, 2 * chh + 60 * s, 10);
     ctx.fillStyle = "rgb(214,168,72)"; ctx.fillRect(mx - 10 * s, ay - 6 * s, 9 * s, 14 * s); ctx.fillRect(mx + 1 * s, ay - 6 * s, 9 * s, 14 * s);
     [-1, 1].forEach(sd => { ctx.fillStyle = "rgb(60,64,72)"; ctx.fillRect(mx + sd * 12 * s - (sd < 0 ? 12 * s : 0), ay - 3 * s, 12 * s, 7 * s); });
-    const ps = AP.powerSupply(ctx, 24 * s, benchY - 70 * s, 136 * s, 68 * s, PL.fmt(I, 1) + " A", { label: "直流電源", knob: fr(I, cfg.a) });
+    const ps = AP.powerSupply(ctx, 24 * s, benchY - 70 * s, 136 * s, 68 * s, PL.fmt(V, 1) + " V", { label: "直流電源", knob: fr(V, cfg.a) });
     AP.cable(ctx, [ps.red, { x: ps.red.x, y: ay + 40 * s }, { x: mx - 24 * s, y: ay }], "rgb(186,54,48)", 2.6 * s, 4);
     AP.cable(ctx, [ps.black, { x: ps.black.x + 20 * s, y: ay + 56 * s }, { x: mx + 24 * s, y: ay + 30 * s }, { x: mx + 24 * s, y: ay }], "rgb(40,44,52)", 2.6 * s, 4);
     const dx = W * 0.72, dy = my - 134 * s, dR = 22 * s;
@@ -835,20 +856,20 @@
     AP.cord(ctx, dx + dR, dy, dx + dR, wt);
     AP.weight(ctx, dx + dR, wt, ww, ww * 0.8, null);
     const kn = psKnob(24 * s, benchY - 70 * s, 136 * s, 68 * s); put(st, 0, kn.x, kn.y); put(st, 1, dx + dR, wt + ww * 0.4);
-    TX(ctx, "負荷の力のモーメント " + PL.fmt(tq, 1) + " N·m", dx + dR - ww / 2 - 8 * s, wt + ww * 0.5, 10.5, "right");
+    TX(ctx, "負荷の力のモーメント " + PL.fmt(tq, 2) + " N·m", dx + dR - ww / 2 - 8 * s, wt + ww * 0.5, 10.5, "right");
     if (rpm <= 0) TX(ctx, "負荷が重すぎて、モーターが回らない！", mx, my - chh - 40 * s, 12, "center", "#e0473c");
     else { ctx.save(); ctx.strokeStyle = "#e0843a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mx, my - chh - 12 * s, 36 * s, 8 * s, 0, 0.2, Math.PI * 1.7); ctx.stroke(); ctx.restore(); TX(ctx, PL.fmt(rpm, 0) + " rpm", mx, my - chh - 28 * s, 11.5, "center", "#e0843a"); }
     TX(ctx, "整流子 + ブラシ", mx, ay + 26 * s, 10, "center", PL.col("text-dim"), 0);
-    TX(ctx, "回転数 ∝ 電流による力のモーメント − 負荷の力のモーメント", W - 18 * s, 44 * s, 11.5, "right");
-    label(ctx, 20, 18, "回転数（相対値）", PL.fmt(rpm, 0) + " rpm", c);
+    TX(ctx, "電圧 V = 逆起電力（速く回るほど大きい）+ IR", W - 18 * s, 44 * s, 11.5, "right");
+    label(ctx, 20, 18, "回転の速さ", PL.fmt(rpm, 0) + " rpm", c);
   };
 
   /* 荷質比 e/m：細束電子管裡的電子被磁場彎成圓圈；圈剛好疊在 7.5 cm 參考環上時，算出的 e/m 才準 */
   SC["cathode-ray-em"] = k => {
-    const { ctx, W, H, a: V, b: Bm, t, s, c, v: em, st, cfg } = k;
+    const { ctx, W, H, a: V, b: Bm, t, s, c, v: rT, st, cfg } = k, em = LABS["cathode-ray-em"].own[0][2](V, Bm);
     const benchY = H * 0.88;
     AP.labRoom(ctx, W, H, benchY, {});
-    const ppc = 11 * s, cx = W * 0.38, cy = H * 0.46, Rs = 8.5 * ppc, rT = 0.337 * Math.sqrt(V) / Bm;
+    const ppc = 11 * s, cx = W * 0.38, cy = H * 0.46, Rs = 8.5 * ppc;
     ctx.fillStyle = "rgb(14,16,22)"; ctx.fillRect(cx - Rs * 1.9, 30 * s, Rs * 3.8, benchY - 30 * s); noteC(ctx, "rgb(14,16,22)", cx - Rs * 1.9, 30 * s, Rs * 3.8, benchY - 30 * s);
     const ring = (dx, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(cx + dx, cy, Rs * 1.45, 0, PL.TAU); ctx.stroke(); };
     ring(-6 * s, "rgb(110,66,30)", 12 * s);
@@ -891,10 +912,10 @@
       st.grips[1].place(kx, H * 0.16 + 84 * s + 10 + lh / 2);
     }
     const ok = Math.abs(rT - 7.5) < 0.4;
-    TX(ctx, ok ? "光の輪が目印の輪に重なった → e/m が正しく求まった！" : "V か B を調節して、光の輪を 7.5 cm の輪に重ねる", W - 16 * s, H * 0.16 + 176 * s, 11, "right", ok ? "#2f9a5a" : "#e0843a");
-    TX(ctx, "実際の値 e/m = 1.76 × 10¹¹ C/kg", W - 16 * s, H * 0.16 + 196 * s, 10.5, "right", PL.col("text-dim"), 0);
+    TX(ctx, ok ? "光の輪が 7.5 cm の輪に重なる：半径を最も正確に測れる" : "V か B を調節して、光の輪を 7.5 cm の輪に重ねる", W - 16 * s, H * 0.16 + 176 * s, 11, "right", ok ? "#2f9a5a" : "#e0843a");
+    TX(ctx, "計算した値 " + PL.fmt(em, 2) + "、文献の値 1.76（× 10¹¹ C/kg）", W - 16 * s, H * 0.16 + 196 * s, 10.5, "right", PL.col("text-dim"), 0);
     TX(ctx, "e/m = 2V / (B² r²)", W - 16 * s, 40 * s, 12.5, "right");
-    label(ctx, 20, 18, "見積もった e/m（×10¹¹）", PL.fmt(em, 2) + " C/kg", c);
+    label(ctx, 20, 18, "電子線の半径 r", PL.fmt(rT, 1) + " cm", c);
   };
 
   /* 原子光譜：放電管裡的原子從高能階跳回低能階放出光子，分光鏡看到一條亮線；λ = 1240/ΔE */
@@ -1004,8 +1025,8 @@
     "rlc-resonance": "周波数が f₀ = 1/(2π√LC) のとき誘導リアクタンスと容量リアクタンスが等しく、電流が最大になる。ラジオの選局はこのしくみ",
     "compass-field": "方位磁針は、地磁気と外からの磁場を合成した向きを指す。外からの磁場が強いほど大きく振れる",
     "electromagnet": "電流が流れるコイルは磁石のようになり、鉄心を入れるとさらに強くなる。巻き数が多く電流が大きいほど、多くのクリップを持ち上げる",
-    "dc-motor": "磁場の中のコイルは力を受けて回り、整流子が半回転ごとに電流の向きを変えるので回り続ける。負荷が大きいほどゆっくり回る",
-    "cathode-ray-em": "電子は磁場の中で円運動をする。r = mv/(eB) なので、軌道の半径を測れば比電荷 e/m が計算できる",
+    "dc-motor": "磁場の中で電流の流れるコイルが力を受けて回る。整流子が半回転ごとに電流の向きを変えるので回り続ける。負荷が重いほど、電流は大きく、回転はおそい",
+    "cathode-ray-em": "電子は磁場の中で円運動をする。r = mv/(eB)。電圧や磁場で変わるのは半径だけで、計算した比電荷 e/m は同じ",
     "spectroscopy": "電子が高い準位から低い準位へ移ると光子を出す。エネルギーの差が大きいほど波長は短い：λ(nm) = 1240/ΔE(eV)",
     "solar-cell": "太陽電池パネルは光のエネルギーを電気エネルギーに変える。照度が強く面積が大きいほど発電の電力は大きい（効率 約 21%）"
   };
@@ -1071,11 +1092,12 @@
    * 把手建立後放進 st.grips，場景算出物件位置時呼叫 place()；場景把反解要用的幾何放在 st.geo。
    */
   const GRIPS = {
-    "rgb-color-mixing": (cv, st, a, b) => {
+    "rgb-color-mixing": (cv, st, a, b, c) => {
       const fader = sl => (x, y) => { const g = st.geo; if (!g) return sl.get(); return (g.fy0 + g.fh - y) / g.fh * 100; };
       st.grips = [
         PL.ui.handle(cv, { slider: a, label: "赤のライトの明るさのレバー", toValue: fader(a) }),
-        PL.ui.handle(cv, { slider: b, label: "緑のライトの明るさのレバー", toValue: fader(b) })
+        PL.ui.handle(cv, { slider: b, label: "緑のライトの明るさのレバー", toValue: fader(b) }),
+        PL.ui.handle(cv, { slider: c, label: "青いライトのつまみ", toValue: fader(c) })
       ];
     },
     "human-eye": (cv, st, a) => {
@@ -1116,7 +1138,7 @@
     "household-circuit": mk([["a", "電線にそって右に引く＝器具をもっとつける"], ["b", "ブレーカー（上下に引いて定格電流を変える）", 140]]),
     "rlc-resonance": mk([["a", "コイル（左右に引いてインダクタンスを変える）", 90, "xy", true], ["b", "コンデンサー（上下に引いて電気容量を変える）", 70, "xy", true]]),
     "electromagnet": mk([["a", "コイル（上下に引いて巻き数を変える）", 140], ["b", "電源のつまみ（上下に引いて電流を変える）", 140]]),
-    "dc-motor": mk([["a", "電源のつまみ（上下に引いて電流を変える）", 140], ["b", "負荷のおもり（下に引く＝重くする）", 120, "-y"]]),
+    "dc-motor": mk([["a", "電源のつまみ（上下に引いて電圧を変える）", 140], ["b", "負荷のおもり（下に引く＝重くする）", 120, "-y"]]),
     "spectroscopy": mk([["a", "高い準位（上下に引いて準位の差 ΔE を変える）"], ["b", "放電管（上下に引いて明るさを変える）", 140]]),
     "solar-cell": mk([["a", "太陽（上に引く＝雲が晴れて照度が強くなる）", 160], ["b", "太陽電池パネル（ドラッグして並べる面積を変える）"]])
   };
@@ -1126,49 +1148,22 @@
    * 原本關係圖掃頻率，畫出來是一條水平線。改掃振幅，才看得到 dB 的對數關係。
    */
   if (LABS["sound-properties"]) LABS["sound-properties"].sweep = "b";
+  LABS["rgb-color-mixing"].c = ["青い光の強さ B", 0, 100, 42, "%", 1, 0];
+  // 要用到場景模型的第二個物理量（其他的在 sim-bench.js）
+  LABS["dc-motor"].own = [["コイルの電流 I", "A", (v, load) => motor(v, load).i, 2], ["逆起電力 kω", "V", (v, load) => 0.05 * motor(v, load).w, 2]];
+  LABS["cathode-ray-em"].own = [["r から計算した e/m", "×10¹¹ C/kg", (v, b) => 2 * v / Math.pow(b * 1e-3 * Math.max(0.1, Math.round(beam(v, b) * 10) / 10) / 100, 2) / 1e11, 2], ["電子の速さ", "×10⁶ m/s", v => Math.sqrt(2 * EM * v / 10), 2]];
 
   Object.keys(LABS).forEach(id => { LABS[id].id = id; });
 
-  Object.keys(LABS).forEach(id => {
-    PL.register(id, { build(root) {
-      const config = LABS[id], L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, 0.59, 920);
-      PL.ui.caption(cv, CAP[id] || "");
-      const decimal = param => param[6] == null ? 2 : param[6];
-      const step = param => param[5] == null ? (param[2] - param[1]) / 100 : param[5];
-      PL.ui.section(L.controls, "操作の条件");
-      const a = PL.ui.slider(L.controls, { label: config.a[0], min: config.a[1], max: config.a[2], value: config.a[3], step: step(config.a), unit: config.a[4], digits: decimal(config.a), onInput: () => render() });
-      const b = PL.ui.slider(L.controls, { label: config.b[0], min: config.b[1], max: config.b[2], value: config.b[3], step: step(config.b), unit: config.b[4], digits: decimal(config.b), onInput: () => render() });
-      PL.ui.note(L.controls, PL.templateGuide(id, config));
-      const buttons = PL.ui.buttonRow(L.controls); let animation;
-      /* 播放／暫停由引擎的傳輸列統一提供，實驗不再自備 */
-      PL.ui.button(buttons, "リセット", () => { a.set(config.a[3]); b.set(config.b[3]); once.reset(); render(); });
-      const reading = PL.ui.readout(L.readouts, { label: config.output, unit: config.unit });
-      const parameter = PL.ui.readout(L.readouts, { label: config.b[0], unit: config.b[4] });
-      const conclusion = PL.ui.readout(L.readouts, { label: "モデルの読み取り" });
-      const chart = PL.ui.chart(PL.ui.charts(root), { title: config.output + "関係のグラフ", cap: "グラフは 2 つ目のパラメータを固定しています。明るい点はいまの操作条件です。グラフの傾向を、このページの公式や装置の様子と結びつけて見ます。" });
-      let elapsed = 0;
-      const st = { dt: 0, running: false, fresh: true };
-      // 一次性的動作（發射、煞車、加熱…）跑完就停，拖回起點重來
-      const once = PL.motion.onceDriver(cv, { get: () => elapsed, set: v => { elapsed = v; }, render: () => render() });
-      if (GRIPS[id]) GRIPS[id](cv, st, a, b);
-      function render(dt) {
-        const av = a.get(), bv = b.get(), result = config.calc(av, bv);
-        st.dt = dt > 0 ? dt : 0; st.running = !!(animation && animation.running);
-        st.fresh = !st.running && (!animation || animation.t === 0);
-        once.before(); st._kit = once.kit(elapsed);
-        scene(cv, config, av, bv, elapsed, result, st);
-        once.after();
-        cv.state = { a: av, b: bv, v: result, t: elapsed };
-        reading.set(result, Math.abs(result) >= 100 ? 1 : 3); parameter.set(bv, decimal(config.b)); conclusion.set(config.status(av, bv, result));
-        chart.setCap(PL.ui.relationChart(chart, {
-          a: config.a, b: config.b, av: av, bv: bv,
-          calc: config.calc, output: config.output, unit: config.unit, sweep: config.sweep
-        }));
+  Object.keys(LABS).forEach(id => PL.register(id, { build(root) {
+    const st = { dt: 0, running: false, fresh: true };
+    return PL.bench(root, id, LABS[id], {
+      section: "操作の条件", caption: CAP[id],
+      setup(B) { if (GRIPS[id]) GRIPS[id](B.cv, st, B.a, B.b, B.c); },
+      scene(B, s) {
+        st.dt = s.dt; st.running = s.running; st.fresh = !s.running && s.clock === 0; st._kit = s.kit; st.c3 = s.c;
+        scene(B.cv, B.cfg, s.a, s.b, s.t, s.v, st);
       }
-      animation = PL.loop(dt => { if (dt) elapsed = once.advance(elapsed, dt); render(dt); });
-      once.attach(animation);
-      cv.onResize(() => render()); chart.onResize(() => render()); render(); animation.start();
-      return { stop() { animation.stop(); cv.destroy(); chart.destroy(); }, rerender: render };
-    }});
-  });
+    });
+  } }));
 })();

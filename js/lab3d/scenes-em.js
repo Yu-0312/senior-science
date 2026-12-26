@@ -22,7 +22,7 @@
       const { P, M, V, world, label, part } = k, { at, grp, box, cyl, lathe, annulus, helix } = P;
       const CY = 19.2, RB = 8, RC = 10.6;
       // 機座：兩個數位窗直接報出線圈電流與加速電壓
-      const psu = P.power({ w: 24, h: 6.2, d: 13, chan: [{ name: "線圈電流", color: "#86e6ff", init: "1.50 A" }, { name: "加速電壓", color: "#ffd27a", init: "180 V" }] });
+      const psu = P.power({ w: 24, h: 6.2, d: 13, chan: [{ name: "線圈電流", color: "#86e6ff", init: "1.92 A" }, { name: "加速電壓", color: "#ffd27a", init: "182 V" }] });
       world.add(psu);
       // 兩個線圈：米色骨架、銅線繞組，軸沿 z
       const rings = new T.Group();
@@ -70,7 +70,7 @@
       return {
         update(s) {
           const g = gy, cy = g + s.r;
-          psu.disp[0].set(PL.fmt(s.I, 2) + " A"); psu.disp[1].set(Math.round(s.U) + " V"); psu.knob[0].set((s.B - 1) / 5); psu.knob[1].set((s.v - 1) / 5);
+          psu.disp[0].set(PL.fmt(s.I, 2) + " A"); psu.disp[1].set(Math.round(s.U) + " V"); psu.knob[0].set(s.nB); psu.knob[1].set(s.nv);
           const key = [s.r.toFixed(3), s.dir, s.thEnd.toFixed(3)].join();
           if (key !== lastKey) {
             lastKey = key;
@@ -83,7 +83,7 @@
           a.set(x, y, 0); av.set(a, b.set(x + s.dir * Math.cos(s.th) * L, y + Math.sin(s.th) * L, 0));
           af.set(a, b.set(x + (0 - x) / s.r * L * 0.8, y + (CY + cy - y) / s.r * L * 0.8, 0));
           const e = pts[N - 1]; hit.visible = s.thEnd < TAU - 1e-6; if (hit.visible) hit.position.set(e.x, CY + e.y, 0.2);
-          const n = Math.round(4 + (s.B - 1) / 5 * 9);
+          const n = Math.round(4 + s.nB * 9);
           bs.forEach((q, i) => { if (i < n) q.ar.set(a.set(q.x, CY + q.y, 14), b.set(q.x, CY + q.y, -14)); else q.ar.visible = false; });
           tv.show(av.visible); tf.show(af.visible);
         },
@@ -293,7 +293,7 @@
       const half = s => { const g = new T.Mesh(new T.ExtrudeGeometry((() => { const sh = new T.Shape(); sh.absarc(0, 0, 2.1, 0.16, Math.PI - 0.16, false); sh.absarc(0, 0, 1.2, Math.PI - 0.16, 0.16, true); sh.closePath(); return sh; })(), { depth: 3, bevelEnabled: false, curveSegments: 28 }), M.brass()); g.rotation.z = s > 0 ? 0 : Math.PI; g.position.z = 9.6; return g; }; rot.add(half(1), half(-1)); const iso = cyl(1.2, 3.2, M.black(), 30); iso.rotation.x = Math.PI / 2; iso.position.z = 11.1; rot.add(iso);
       [1, -1].forEach(s => rot.add(P.tube([V(0, s * 1.1, GEN.b), V(0, s * 1.6, GEN.b + 1.2), V(0, s * 1.65, 9.9)], 0.2, M.copper(), 18)));
       [-10.4, 15].forEach(z => bearing(k, Y, z)); world.add(at(box(12.6, 2, 4, M.wood(), 0.3), 0, 1.1, 11.1)); const j1 = brush(k, Y, 1, 11.1, 2.1), j2 = brush(k, Y, -1, 11.1, 2.1);
-      const ps = P.power({ w: 12, h: 6.2, d: 7.8, chan: [{ name: "線圈電流", color: "#ffd27a", init: "2.6 A" }] }); ps.position.set(-15, 0, 15); ps.rotation.y = 0.16; world.add(ps);
+      const ps = P.power({ w: 15, h: 6.2, d: 7.8, chan: [{ name: "電壓", color: "#ffd27a", init: "6.0 V" }, { name: "電流", color: "#86e6ff", init: "2.0 A" }] }); ps.position.set(-16.2, 0, 15); ps.rotation.y = 0.16; world.add(ps);
       world.add(P.cable(j1, V(-10.6, 7.8, 12.4), 0xb3382e, { r: 0.22, da: V(0.5, 0, 1), db: V(0.6, 0, 1), out: 3, bow: 4 }), P.cable(j2, V(-13, 7.8, 12.4), 0x2b2f36, { r: 0.22, da: V(-1, 0, 0), db: V(0.3, 0, -1), out: 2, bow: 1 }));
       const tach = P.counter({ w: 11, h: 5.4, d: 6.4, name: "轉速計", color: "#8dffb0", init: "0 rpm" }); tach.position.set(15.5, 0, 14.5); tach.rotation.y = -0.16; world.add(tach);
       // 絞盤與負載
@@ -305,15 +305,15 @@
       return {
         update(s) {
           const ang = s.t * Math.min(s.v / 60 * TAU, 9) * 0.25 + 1.05, sn = Math.sin(ang), c = Math.cos(ang); rot.rotation.z = -ang;
-          const L = 1 + s.a * 0.72, live = Math.abs(sn) > 0.17;
+          const cur = Math.min(s.b / 0.05, s.a), ld = s.b * 10, L = 1 + cur * 0.72, live = Math.abs(sn) > 0.17 && cur > 0.02;      // 負載力矩 ÷ 0.05 N·m/A 就是線圈電流，最大到 V/R
           // 右邊那條的電流永遠進去、左邊那條永遠出來 → 右邊受力向下、左邊向上，力矩方向不變
           [0, 1].forEach(i => { const g = i ? -1 : 1, x = sn * GEN.a * g, y = Y + c * GEN.a * g, right = x > 0; if (live) { F[i].set(a.set(x, y, 0), b.set(x, y + (right ? -L : L), 0)); const z = right ? -1 : 1; I[i].set(a.set(x * 1.0, y, -z * 4.2), b.set(x, y, z * 4.2)); } else F[i].visible = I[i].visible = false; tF[i].show(live); });
-          I.forEach(q => q.traverse(o => { o.renderOrder = 8; })); tI.show(live); t0.show(!live && s.v > 0);
-          ps.disp[0].set(fmt(s.a, 1) + " A"); ps.knob[0].set(s.a / 8); tach.set(fmt(s.v, 0) + " rpm");
-          const w = 1.5 + s.b * 0.42, lift = s.v > 0 ? ((s.t * s.v / 1200) % 1) * 6 : 0, ty = 5.2 + lift; load.scale.set(w, 1.6 + s.b * 0.5, w); load.position.set(2.5, ty, -15); cord.set(a.set(2.5, Y, -15), b.set(2.5, ty + 1.2 + s.b * 0.4, -15));
+          I.forEach(q => q.traverse(o => { o.renderOrder = 8; })); tI.show(live); t0.show(Math.abs(sn) <= 0.17 && s.v > 0);
+          ps.disp[0].set(fmt(s.a, 1) + " V"); ps.disp[1].set(fmt(cur, 1) + " A"); ps.knob[0].set((s.a - 1) / 11); ps.knob[1].set(cur / 8); tach.set(fmt(s.v, 0) + " rpm");
+          const w = 1.5 + ld * 0.42, lift = s.v > 0 ? ((s.t * s.v / 1200) % 1) * 6 : 0, ty = 5.2 + lift; load.scale.set(w, 1.6 + ld * 0.5, w); load.position.set(2.5, ty, -15); cord.set(a.set(2.5, Y, -15), b.set(2.5, ty + 1.2 + ld * 0.4, -15));
         },
         hero: s => ({ label: "轉速", value: s.v, unit: "rpm", digits: 0 }),
-        caption: s => s.v <= 0 ? "負載太重，磁力給的力矩不夠，馬達轉不動。把電流調大，或把負載減輕。"
+        caption: s => s.v <= 0 ? "負載太重，電流已經到最大還是轉不動，線圈會發燙。把電壓調高，或把負載減輕。"
           : "橘、綠兩邊會輪流轉到右側，但換向器讓「在右邊的那一條」電流永遠往裡面流，所以它永遠被往下推。"
       };
     }
@@ -353,9 +353,9 @@
           fB.set(o, b.set(6.2, Y, 0)); fI.set(o, b.set(-e.x * 6.2, Y, -e.z * 6.2)); const F = clamp((1.2 + s.a * 0.92) * Math.abs(sn), 0, 11); if (Math.abs(sn) > 0.02) fF.set(o, b.set(0, Y + F, 0)); else fF.visible = false;
           tF.show(fF.visible); w1.set(a.set(e.x * (L - 0.6), top + 0.6, e.z * (L - 0.6)), b.set(9.4, top + 2.4, -13.4)); w2.set(a.set(-e.x * (L - 0.6), top + 0.6, -e.z * (L - 0.6)), b.set(5.4, top + 2.4, -13.6));
           const v = 1.2 + s.a * 1.1; run.forEach((g, i) => { const u = (((i / run.length * 2 * L + s.t * v) % (2 * L)) + 2 * L) % (2 * L) - L; g.position.set(-e.x * u, Y + 0.55, -e.z * u); });
-          tA.move(V(Math.cos(th / 2) * 4.4, Y, -Math.sin(th / 2) * 4.4)).set("θ = " + fmt(s.b, 0) + "°"); ds.set("F = " + fmt(s.v, 2)); ps.disp[0].set(fmt(s.a, 1) + " A"); ps.knob[0].set(s.a / 10);
+          tA.move(V(Math.cos(th / 2) * 4.4, Y, -Math.sin(th / 2) * 4.4)).set("θ = " + fmt(s.b, 0) + "°"); ds.set("F = " + fmt(s.v, 2) + " N"); ps.disp[0].set(fmt(s.a, 1) + " A"); ps.knob[0].set(s.a / 10);
         },
-        hero: s => ({ label: "安培力（相對值）", value: s.v, unit: "" }),
+        hero: s => ({ label: "安培力 F", value: s.v, unit: "N" }),
         caption: s => Math.abs(Math.sin(s.b * DEG)) < 0.03 ? "銅棒和磁場平行，電流再大也不受力。"
           : Math.abs(s.b - 90) < 4 ? "銅棒和磁場垂直，力最大。電流、磁場、力三個方向互相垂直，用右手開掌比一次看看。"
             : "只有垂直磁場的那一段電流會受力，所以是 BIL sinθ。力的方向不變，一直是往上。"

@@ -54,7 +54,7 @@ window.PhysicsLabPractice = function (app) {
     ],
     optics: [
       { prompt: "光從空氣斜射入玻璃時，折射光通常會？", choices: ["偏離法線", "靠近法線", "沿界面傳播", "停止傳播"], correct: 1, explanation: "進入折射率較大的介質時光速變小，依司乃耳定律折射角變小，因此靠近法線。" },
-      { prompt: "雙狹縫干涉條紋間距 Δx 與下列何者成正比？", choices: ["狹縫間距 d", "螢幕距離 L", "狹縫數量", "光強度"], correct: 1, explanation: "Δx = λL/d；螢幕距離愈遠或波長愈長，條紋愈疏。" },
+      { prompt: "雙狹縫干涉條紋間距 Δy 與下列何者成正比？", choices: ["狹縫間距 d", "螢幕距離 L", "狹縫數量", "光強度"], correct: 1, explanation: "Δy = λL/d；螢幕距離愈遠或波長愈長，條紋愈疏。" },
       { prompt: "凸透鏡把遠方物體成像在紙屏上時，所成的像通常是？", choices: ["正立虛像", "倒立實像", "沒有像", "只有彩色影子"], correct: 1, explanation: "能投影到紙屏上的必為實像；凸透鏡對焦遠物時形成倒立實像。" }
     ],
     electric: [

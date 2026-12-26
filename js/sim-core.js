@@ -729,6 +729,11 @@
     if (buildContext) buildContext.states.push(Object.assign({ kind, get, set, initial: get() }, extra || {}));
   }
   const fire = (node, type) => { try { node.dispatchEvent(new Event(type, { bubbles: true })); } catch (e) {} };
+  /*
+   * mode：這個選項一換，同一根滑桿帶出來的規律就不一樣（凸透鏡／凹透鏡、接著電池／拔掉）。
+   * 標了之後 sim-insight.js 會重新量、記錄表會多一欄。選單和核取方塊寫 true（用自己的標題），晶片沒有標題，寫上名稱。
+   */
+  const modeName = o => (o.mode === true ? o.label : o.mode || "");
 
   function downloadText(filename, text, type) {
     const link = document.createElement("a");
@@ -1296,8 +1301,9 @@
      * 因此每個實驗都能自動得知自己的物理關係，不必逐檔撰寫。
      */
     registerState("number", () => +input.value, v => { input.value = String(v); fire(input, "input"); }, { get min() { return Number(input.min); }, get max() { return Number(input.max); } });
+    let meta = null;
     if (buildContext) {
-      buildContext.sliders.push({
+      buildContext.sliders.push(meta = {
         el: input,
         label: o.label || o.ariaLabel || "參數",
         unit: o.unit || "",
@@ -1327,11 +1333,10 @@
         if (step != null) input.step = String(step);
         const v = clamp(+input.value, min, max);
         input.value = String(v); show(v);
-        if (buildContext) {
-          const meta = buildContext.sliders.find(x => x.el === input);
-          if (meta) { meta.min = Number(min); meta.max = Number(max); }
-        }
+        if (meta) { meta.min = Number(min); meta.max = Number(max); }
       },
+      /* 這個選項用不到的滑桿收起來（等溫過程的溫度）：off 的滑桿不量、不出題、不進記錄表 */
+      show(on) { wrap.hidden = !on; if (meta) meta.off = !on; },
       label: lab, valueEl: val, showUnit: show
     };
   }
@@ -1350,7 +1355,7 @@
     const initial = sel.value;
     registerControl(() => { sel.value = initial; o.onChange && o.onChange(sel.value); });
     const values = o.options.map(op => String(op.value));
-    registerState("text", () => String(sel.value), v => { if (values.includes(v) && String(sel.value) !== v) { sel.value = v; fire(sel, "change"); fire(sel, "input"); } }, { options: values });
+    registerState("text", () => String(sel.value), v => { if (values.includes(v) && String(sel.value) !== v) { sel.value = v; fire(sel, "change"); fire(sel, "input"); } }, { options: values, mode: modeName(o), labels: o.options.map(op => op.label) });
     return { el: sel, get: () => sel.value, set: v => sel.value = v };
   }
 
@@ -1360,7 +1365,7 @@
     const span = el("span", null, wrap); span.textContent = o.label;
     input.addEventListener("change", () => { o.onChange && o.onChange(input.checked); });
     registerControl(() => { input.checked = !!o.checked; o.onChange && o.onChange(input.checked); });
-    registerState("text", () => input.checked ? "1" : "0", v => { if ((v === "1") !== input.checked) { input.checked = v === "1"; fire(input, "change"); fire(input, "input"); } }, { options: ["0", "1"] });
+    registerState("text", () => input.checked ? "1" : "0", v => { if ((v === "1") !== input.checked) { input.checked = v === "1"; fire(input, "change"); fire(input, "input"); } }, { options: ["0", "1"], mode: modeName(o) });
     return { el: input, get: () => input.checked, set: v => input.checked = v };
   }
 
@@ -1418,7 +1423,7 @@
      * setUnit 讓實驗在切換時同步改單位，也一併更新 record.unit，測試與無障礙朗讀才讀得到正確的單位。
      */
     let unit = o.unit || "";
-    const record = { label: o.label, unit, value: "—", number: null };
+    const record = { label: o.label, unit, value: "—", number: null, second: !!o.second };      // second：陪襯的第二個物理量，不拿來當主角
     const simRoot = parent.closest && parent.closest(".lab-sim");
     if (simRoot && simRoot._labReadouts) simRoot._labReadouts.push(record);
     if (buildContext) buildContext.readouts.push(record);
@@ -1769,7 +1774,7 @@
       chips.forEach(x => x.paint());
       if (o.onChange) o.onChange(multi ? [...value] : value);
       fire(row, "input");
-    }, { options: names });
+    }, { options: names, mode: modeName(o), labels: o.options.map(op => String(op.label).replace(/<[^>]*>/g, "")) });
     registerControl(() => {
       value = multi ? new Set(initial) : initial;
       chips.forEach(x => x.paint());

@@ -887,7 +887,7 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.56, undefined, { minH: 300 });
     let flow = 0;
-    const sCfg = PL.ui.select(L.controls, { label: "つなぎ方", value: "series", options: [{ value: "series", label: "直列" }, { value: "parallel", label: "並列" }], onChange: draw });
+    const sCfg = PL.ui.select(L.controls, { label: "つなぎ方", value: "series", mode: true, options: [{ value: "series", label: "直列" }, { value: "parallel", label: "並列" }], onChange: draw });
     const sR1 = PL.ui.slider(L.controls, { label: "抵抗 R₁", min: 1, max: 20, step: 1, value: 6, unit: "Ω", digits: 0, onInput: draw });
     const sR2 = PL.ui.slider(L.controls, { label: "抵抗 R₂", min: 1, max: 20, step: 1, value: 3, unit: "Ω", digits: 0, onInput: draw });
     const sV = PL.ui.slider(L.controls, { label: "電圧 V", min: 1, max: 24, step: 1, value: 12, unit: "V", digits: 0, onInput: draw });
@@ -1184,7 +1184,7 @@
     const sR3 = PL.ui.slider(L.controls, { label: "R₃", min: 1, max: 20, step: 1, value: 9, unit: "Ω", digits: 0, onInput: () => draw() });
     const sRx = PL.ui.slider(L.controls, { label: "Rₓ（未知）", min: 1, max: 20, step: 1, value: 6, unit: "Ω", digits: 0, onInput: () => draw() });
     PL.ui.note(L.controls, "検流計が 0 になればつり合い：R₁Rₓ = R₂R₃。R₃ の接点はそのままドラッグできます。再生中は検流計の青い線の上の電荷を見ます。つり合うと止まって動かなくなります。");
-    const rG = PL.ui.readout(L.readouts, { label: "検流計", unit: "" });
+    const rG = PL.ui.readout(L.readouts, { label: "検流計の電流", unit: "mA" });
     const rBal = PL.ui.readout(L.readouts, { label: "状態" });
     const rRx = PL.ui.readout(L.readouts, { label: "つり合ったときの Rₓ", unit: "Ω" });
     const EMF = 6, RG = 5, V_PER_A = 70;          // 電池 6 V、檢流計內阻 5 Ω；每 1 A 對應 70 px/s
@@ -1259,7 +1259,7 @@
       [T, B, Ln, Rn].forEach(p => AP.brassDisc(ctx, p.x, p.y, 4));
       const balanced = Math.abs(R1 * Rx - R2 * R3) < 0.5;
       if (balanced) D.text(ctx, "検流計の枝の電流 = 0", cx, cy + 46, { color: PL.col("ok"), size: 11, align: "center", weight: "700" });
-      rG.set(diff * 100, 1); rBal.set(balanced ? "つり合い ✓" : "つり合っていない"); rRx.set(R2 * R3 / R1, 2);
+      rG.set(solve().Ig * 1000, 1); rBal.set(balanced ? "つり合い ✓" : "つり合っていない"); rRx.set(R2 * R3 / R1, 2);
     }
     cv.onResize(() => draw()); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: () => draw() };
@@ -1270,14 +1270,14 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.56);
     let t = 0;
-    const sV = PL.ui.slider(L.controls, { label: "入る速さ v", min: 2, max: 10, step: 0.5, value: 6, unit: "", digits: 1 });
-    const sE = PL.ui.slider(L.controls, { label: "偏向電圧 V", min: -10, max: 10, step: 0.5, value: 6, unit: "", digits: 1 });
-    PL.ui.note(L.controls, "板のあいだでは水平方向が等速度、鉛直方向が等加速度で、軌道は放物線になります。放物運動と同じです。");
-    const rY = PL.ui.readout(L.readouts, { label: "板のあいだで曲がった量", unit: "" });
+    const sV = PL.ui.slider(L.controls, { label: "入る速さ v", min: 2, max: 8, step: 0.5, value: 6, unit: "×10⁷ m/s", digits: 1 });
+    const sE = PL.ui.slider(L.controls, { label: "偏向電圧 V", min: -1000, max: 1000, step: 50, value: 600, unit: "V", digits: 0 });
+    PL.ui.note(L.controls, "板の間では水平に等速、鉛直に等加速度なので、放物運動と同じ放物線になります。偏向板は長さ 9 cm、間隔 2 cm。電子は負の電荷をもつので、正の極板へ曲がります。");
+    const rY = PL.ui.readout(L.readouts, { label: "板の間でのずれ（上向きが正）", unit: "mm" });
     const rAng = PL.ui.readout(L.readouts, { label: "出ていく角度", unit: "°" });
     // 螢光屏上的亮點上下拖＝調偏轉電壓讓電子打到那裡；電子槍左右拖改加速（入射速度）
     let edg = null;
-    const gSpot = PL.ui.handle(cv, { slider: sE, label: "蛍光面の光る点（上下に引いて偏向電圧を変える）", toValue: (x, y) => -(y - edg.cy) * edg.v * edg.v / edg.f });
+    const gSpot = PL.ui.handle(cv, { slider: sE, label: "蛍光面の光る点（上下に引いて偏向電圧を変える）", toValue: (x, y) => -(y - edg.cy) * edg.v * edg.v / edg.f * 100 });
     const gGun = PL.ui.handle(cv, relGrip(sV, 0.05, "電子銃（左右に引いて入る速さを変える）", true));
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -1285,8 +1285,9 @@
        * 修正：舊版 K = 0.9E/v²（px⁻¹）大了約三個數量級，預設值下電子一進板就撞上極板；
        * 而且往 y 正向（下方的負極板）偏——電子帶負電，應偏向正極板。
        * 改用板長歸一：出板偏轉 = 132·E/v² px（預設約 22 px，小於半板距 37 px），朝正極板（上方）。
+       * 這個比例就是真的尺寸：板距 2 cm 畫成 74 px，y = eVL²/(2mdv²) = 0.356·(V/100)/v² cm（L = 9 cm、v 以 10⁷ m/s 計）。
        */
-      const cy = H / 2 - 8, plateL = 128, plateR = W * 0.58, gap = 74, v = sV.get(), E = sE.get(), Lp = plateR - plateL, K = -132 * E / (v * v) / (Lp * Lp);
+      const cy = H / 2 - 8, plateL = 128, plateR = W * 0.58, gap = 74, v = sV.get(), E = sE.get() / 100, Lp = plateR - plateL, K = -132 * E / (v * v) / (Lp * Lp);
       const AP = PL.apparatus;
       AP.labRoom(ctx, W, H, cy + 150, {});
       [W * 0.22, W * 0.78].forEach(sx => { AP.steel(ctx, sx - 4, cy + 120, 8, 30, 8); AP.steel(ctx, sx - 22, cy + 146, 44, 6, -6); });
@@ -1353,7 +1354,9 @@
         ctx.fillStyle = "rgba(160,255,200,0.3)";
         ctx.beginPath(); ctx.arc(scrX + 8, cy + hitY, 8, 0, Math.PI * 2); ctx.fill();
       }
-      rY.set(Math.abs(yR), 1); rAng.set(Math.atan(slope) * 180 / Math.PI, 1);
+      // 用真的尺寸算：偏轉 y、出射角 tanθ = 2y/L（畫面的水平比例和鉛直不同，不能直接量畫面的角度）
+      const yc = 3.5616 * E / (v * v), hitPlate = xHit !== Infinity;
+      rY.set(hitPlate ? "極板に当たる" : yc * 10, 1); rAng.set(hitPlate ? null : Math.atan(2 * yc / 9) * 180 / Math.PI, 1);
     }
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); });
     cv.onResize(draw); anim.start();

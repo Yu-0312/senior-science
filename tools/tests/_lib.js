@@ -220,8 +220,22 @@ function loadScenes() {
   return { T, defs: window.PhysicsLab.lab3d.scenes };
 }
 
+/*
+ * 有些滑桿只在某個選項用得到（等壓過程才調溫度），平常收著。
+ * 要量它有沒有作用，得先切到用得到它的那個選項。回傳切回來的函式；每個選項都試過還是收著就回傳 null。
+ */
+function showSlider(ctx, slider) {
+  if (!slider || !slider.off) return () => {};
+  for (const s of (ctx.states || []).filter(x => x.mode)) {
+    const home = s.get();
+    for (const o of s.options) { s.set(String(o)); if (!slider.off) return () => s.set(String(home)); }
+    s.set(String(home));
+  }
+  return null;
+}
+
 module.exports = {
-  loadScenes,
+  loadScenes, showSlider,
   reporter, allIds, makeRecorder, hashFrame, geomDiff,
   colorMetrics, contrastRatio, cssVars, useTheme
 };

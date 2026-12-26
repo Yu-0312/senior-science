@@ -324,9 +324,9 @@
           inst.count = n; inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
           pis.position.x = X0 + s.x * W; glowP += (Math.min(1, f / 5) - glowP) * 0.3; flash.material.opacity = glowP * 0.5;
           const u = (s.T - 100) / 800; hot.emissiveIntensity = u * u * 3.2 + u * 0.3; glow.material.opacity = u * 0.55; td.set(s.T + " K"); const L = 1.5 + u * (H - 4); mer.scale.y = L; mer.position.y = L / 2;
-          smooth = s.P; cnt.set(smooth ? fmt(smooth, 1) : "量測中");
+          smooth = s.P; cnt.set(smooth ? fmt(smooth, 0) + " kPa" : "量測中");
         },
-        hero: s => ({ label: "壓力（數撞擊量出來的）", value: s.P ? fmt(s.P, 1) : "按播放", unit: "" }),
+        hero: s => ({ label: "壓力（數撞擊量出來的）", value: s.P ? fmt(s.P, 0) : "按播放", unit: s.P ? "kPa" : "" }),
         caption: s => s.x < 0.4 ? "活塞壓進來，分子沒有變快，但每秒撞到活塞的次數變多，所以壓力變大。"
           : s.T > 560 ? "溫度高，分子跑得快（橘紅色），撞得又密又重，體積不變壓力也會上升。"
             : "壓力不是套公式算的，是一顆一顆數分子撞上活塞。藍色跑得慢、橘紅色跑得快。"

@@ -324,9 +324,9 @@
           inst.count = n; inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
           pis.position.x = X0 + s.x * W; glowP += (Math.min(1, f / 5) - glowP) * 0.3; flash.material.opacity = glowP * 0.5;
           const u = (s.T - 100) / 800; hot.emissiveIntensity = u * u * 3.2 + u * 0.3; glow.material.opacity = u * 0.55; td.set(s.T + " K"); const L = 1.5 + u * (H - 4); mer.scale.y = L; mer.position.y = L / 2;
-          smooth = s.P; cnt.set(smooth ? fmt(smooth, 1) : "測定中");
+          smooth = s.P; cnt.set(smooth ? fmt(smooth, 0) + " kPa" : "測定中");
         },
-        hero: s => ({ label: "圧力（衝突を数えて測定）", value: s.P ? fmt(s.P, 1) : "再生を押す", unit: "" }),
+        hero: s => ({ label: "圧力（衝突を数えて測定）", value: s.P ? fmt(s.P, 0) : "再生を押す", unit: s.P ? "kPa" : "" }),
         caption: s => s.x < 0.4 ? "ピストンを押しこんでも分子は速くなりません。でも 1 秒間にピストンにぶつかる回数が増えるので、圧力が大きくなります。"
           : s.T > 560 ? "温度が高いと分子は速く動き（オレンジ色）、何度も強くぶつかります。体積が同じでも圧力は上がります。"
             : "この圧力は式で計算したものではなく、ピストンにぶつかる分子を 1 個ずつ数えたものです。青は遅い分子、オレンジは速い分子です。"

@@ -30,7 +30,7 @@
     ],
     optics: [
       { id: "malus-law", title: "馬呂士定律與偏振片", interactive: I, concept: "線偏振光通過分析器時，透射光強取決於兩偏振方向的夾角。", formula: R`\( I=I_0\cos^2\theta \)`, points: ["平行時透光最強", "互相垂直時理想上全暗", "強度與 cos²θ 成正比", "偏光太陽眼鏡是應用"] },
-      { id: "thin-film", title: "薄膜干涉與結構色", interactive: I, concept: "肥皂泡或油膜上下表面的反射光會產生光程差，不同厚度對不同波長形成增強或相消。", formula: R`\( 2nt=(m+\tfrac12)\lambda \)`, points: ["顏色隨厚度與觀察角變化", "反射可能伴隨半波損失", "白光可分出彩色條紋", "蝴蝶翅膀與油膜有結構色"] },
+      { id: "thin-film", title: "薄膜干涉與結構色", interactive: I, concept: "肥皂泡或油膜上下表面的反射光會產生光程差，不同厚度對不同波長形成增強或相消。", formula: R`\( 2nt\cos\theta_2=(m+\tfrac12)\lambda \)`, points: ["顏色隨厚度與觀察角變化", "反射可能伴隨半波損失", "白光可分出彩色條紋", "蝴蝶翅膀與油膜有結構色"] },
       { id: "fizeau-light-speed", title: "斐索齒輪與光速量測", interactive: I, concept: "讓光通過旋轉齒輪前往遠方反射鏡並折返，調整轉速使回光被下一齒遮住，可估算光速。", formula: R`\( c\approx4dNf \)`, points: ["往返路徑增加可量測時間", "遮光條件連結齒數與轉速", "光速極大但仍可實驗量測", "是歷史上重要的地面測量法"] }
     ],
     electric: [

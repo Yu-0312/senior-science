@@ -66,6 +66,8 @@
   const EL = "H水素 Heヘリウム Liリチウム Beベリリウム Bホウ素 C炭素 N窒素 O酸素 Fフッ素 Neネオン Naナトリウム Mgマグネシウム Alアルミニウム Siケイ素 Pリン S硫黄 Cl塩素 Arアルゴン Kカリウム Caカルシウム".split(" ").map(s => ({ s: s.replace(/[^A-Za-z]/g, ""), zh: s.replace(/[A-Za-z]/g, "") }));
   // 各元素的穩定同位素質量數（第一個是自然界最多的）
   const STABLE = "1 2|4 3|7 6|9|11 10|12 13|14 15|16 18 17|19|20 22 21|23|24 26 25|27|28 29 30|31|32 34 33 36|35 37|40 36 38|39 41|40 44 42 48 43 46".split("|").map(s => s.split(" ").map(Number));
+  // 目前觀測過的同位素，中子數最少與最多到哪裡（Z = 1～20；上限超過滑桿範圍的不列）。範圍外的組合只是數字，不是真的原子核
+  const N_LEAST = [0, 1, 1, 2, 2, 2, 2, 3, 4, 5, 6, 6, 7, 8, 10, 10, 11, 11, 12, 14], N_MOST = [6, 8, 10, 12, 16, 17, 18, 20, 22, 24];
   PL.register("atom-structure", { build(root) {
     const AP = ap();
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
@@ -207,7 +209,8 @@
       if (q) D.text(ctx, (Math.abs(q) > 1 ? Math.abs(q) : "") + (q > 0 ? "+" : "−"), sx + sw + 3, sy - fs * 0.56, { size: fs * 0.42, color: q > 0 ? "#d9463b" : "#2f6fd0", weight: "700" });
       const st = STABLE[z - 1], nick = z === 1 ? ["", "軽水素", "重水素", "三重水素"][A] || "" : "";
       const name = el.zh + "-" + A + (nick ? "（" + nick + "）" : "");
-      const iso = A === st[0] ? "いちばん多い核種" : st.includes(A) ? "安定な同位体" : "不安定（放射性）";
+      const few = n < N_LEAST[z - 1], many = n > (N_MOST[z - 1] || Infinity);
+      const iso = A === st[0] ? "いちばん多い核種" : st.includes(A) ? "安定な同位体" : few ? "中性子が少なすぎて、見つかっていない原子核" : many ? "中性子が多すぎて、見つかっていない原子核" : "不安定（放射性）";
       const ion = q === 0 ? "中性の原子" : q > 0 ? "陽イオン（電子が少ない：" + q + " 個）" : "陰イオン（電子が多い：" + -q + " 個）";
       const fz = 11 * k, ly = sy + fs * 0.5;
       D.text(ctx, name + "｜" + ion, x0 + w0 / 2, ly, { color: PL.col("text"), size: fz, align: "center", weight: "700" });
@@ -243,7 +246,7 @@
       rA.set(A, 0); rQ.set(q, 0);
       const mN = z * 1.007276 + n * 1.008665, mT = mN + ne * 0.000549;
       rM.set(mT, 4); rF.set(mN / mT * 100, 3); rR.set(1.2 * Math.cbrt(A), 2);
-      vd.set(name + "：" + ion + "、" + iso + (z === 1 && A === 3 ? "（三重水素は β 崩壊する）" : z === 6 && A === 14 ? "（炭素 14 は年代測定に使う）" : ""), q !== 0 ? "warn" : iso === "不安定（放射性）" ? "bad" : "ok");
+      vd.set(name + "：" + ion + "、" + iso + (z === 1 && A === 3 ? "（三重水素は β 崩壊する）" : z === 6 && A === 14 ? "（炭素 14 は年代測定に使う）" : ""), q !== 0 ? "warn" : st.includes(A) ? "ok" : "bad");
       cz.set(0, "Z = " + z + " → " + el.zh + "（" + el.s + "）"); cz.set(1, "N = " + n + " → A = " + A); cz.set(2, ne + " 個の電子 → " + (q === 0 ? "中性" : (q > 0 ? "+" : "−") + Math.abs(q) + "e"));
     }
     clock = PL.motion.clock(() => draw(), { ambient: true });
@@ -530,7 +533,7 @@
       const p = h / (lm * 1e-9);
       rLam.set(lm, 4); rP.set(p * 1e24, 3); rV.set(p / me / 1e6, 3); rDy.set(dy, 3);
       dv.set(0, lm, 4); dv.set(1, lm / Math.sqrt(1836), 5); dv.set(2, lm / 1836, 6);
-      vd.set("λ = " + lm.toFixed(3) + " nm（可視光より約 " + Math.round(550 / lm) + " 倍短い）→ しまの間隔 " + dy.toFixed(2) + " mm" + (dy < 0.3 ? "：とても細かい。λ が短い波ほど分解能が高い" : ""), dy < 0.3 ? "warn" : "ok");
+      vd.set("λ = " + lm.toFixed(3) + " nm（可視光より約 " + PL.fmt(Number((550 / lm).toPrecision(2)), 0) + " 倍短い）→ しまの間隔 " + dy.toFixed(2) + " mm" + (dy < 0.3 ? "：とても細かい。λ が短い波ほど分解能が高い" : ""), dy < 0.3 ? "warn" : "ok");
     }
     reset();
     clock = PL.motion.clock(dt => { step(Math.min(dt, 0.05)); draw(); }, { ambient: true });
@@ -713,8 +716,9 @@
     PL.ui.section(L.controls, "原子核");
     const sIdx = PL.ui.slider(L.controls, { label: "原子核", min: 0, max: NUC.length - 1, step: 1, value: 3, fmt: v => (NUC[PL.clamp(Math.round(v), 0, NUC.length - 1)] || NUC[0])[0], onInput: () => draw() });
     const sSep = PL.ui.slider(L.controls, { label: "原子核をばらばらにする（エネルギーを加える）", min: 0, max: 100, step: 1, value: 0, unit: "%", digits: 0, onInput: () => draw() });
-    const chip = PL.ui.chipGroup(L.controls, { value: "one", options: [{ value: "one", label: "原子核 1 つ" }, { value: "fis", label: "ウラン 235 の分裂" }, { value: "fus", label: "重水素と三重水素の融合" }], onChange: v => { mode = v; stripT0 = clock ? clock.t : 0; draw(); } });
-    const go = (m, i) => { mode = m; stripT0 = clock ? clock.t : 0; chip.set(m); if (i != null) { sIdx.set(i); sSep.set(0); } draw(); };
+    const chip = PL.ui.chipGroup(L.controls, { value: "one", mode: "見るもの", options: [{ value: "one", label: "原子核 1 つ" }, { value: "fis", label: "ウラン 235 の分裂" }, { value: "fus", label: "重水素と三重水素の融合" }], onChange: v => go(v) });
+    /* 分裂與融合只看整個反應，用不到「哪一種原子核」「拆開多少」：兩根滑桿收起來 */
+    const go = (m, i) => { mode = m; stripT0 = clock ? clock.t : 0; chip.set(m); [sIdx, sSep].forEach(s => s.show(m === "one")); if (i != null) { sIdx.set(i); sSep.set(0); } draw(); };
     PL.ui.presets(L.controls, { label: "出題の場面", options: [
       { label: "ヘリウム 4（α 粒子）", apply: () => go("one", 3) }, { label: "鉄 56（いちばん安定な付近）", apply: () => go("one", 10) },
       { label: "ウラン 235", apply: () => go("one", 15) }, { label: "²³⁵U の分裂でどれだけのエネルギーが出る？", apply: () => go("fis") }, { label: "²H + ³H の融合でどれだけのエネルギーが出る？", apply: () => go("fus") }] });

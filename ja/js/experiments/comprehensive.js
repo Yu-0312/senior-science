@@ -9,26 +9,29 @@
     return { kind, a, b, output, unit, calc, status, chart };
   }
 
+  /* 複擺：繞支點的轉動慣量 I = I_c + md²（平行軸定理），木板 m = 2.6 kg */
+  const pivotPeriod = (ic, d) => TAU * Math.sqrt((ic + 2.6 * d * d) / (2.6 * 9.8 * d));
+
   const LABS = {
     "motion-sensor": lab("sensor", ["動いた距離", 0.5, 16, 8, "m", 0.1, 1], ["かかった時間", 0.2, 12, 3.2, "s", 0.1, 1], "平均の速度", "m/s", (d, t) => d / t, (d, t, v) => "位置－時間グラフの傾き = " + PL.fmt(v, 2) + " m/s", (x, t) => x / t),
     "reaction-time": lab("reaction", ["車の速さ", 5, 35, 18, "m/s", 0.1, 1], ["反応時間", 0.1, 2, 0.75, "s", 0.01, 2], "反応するまでに進む距離", "m", (v, t) => v * t, (v, t, d) => "ブレーキを踏む前にもう進んだ距離 " + PL.fmt(d, 1) + " m", (x, t) => x * t),
     "lever-machine": lab("lever", ["負荷", 20, 1000, 360, "N", 1, 0], ["力点のうで / 作用点のうで", 0.2, 5, 2.4, "", 0.1, 1], "必要な力", "N", (load, ratio) => load / ratio, (load, ratio, force) => "うでの長さの比 " + PL.fmt(ratio, 1) + "。必要な力は約 " + PL.fmt(force, 0) + " N", (x, ratio) => x / ratio),
     "pulley-system": lab("pulley", ["荷物の重さ", 50, 1200, 480, "N", 1, 0], ["支える糸の本数", 1, 6, 3, "本", 1, 0], "実際に必要な力", "N", (load, segments) => load / segments / 0.82, (load, segments, force) => "摩擦を考えると効率は約 82%。必要な力 " + PL.fmt(force, 0) + " N", (x, segments) => x / segments / 0.82),
     "contact-pressure": lab("pressure", ["垂直に押す力 F", 80, 1400, 640, "N", 1, 0], ["ふれている面積", 2, 500, 80, "cm²", 1, 0], "圧力", "kPa", (force, area) => force / (area * 1e-4) / 1000, (force, area, p) => "面積が小さいほど圧力は大きい：" + PL.fmt(p, 1) + " kPa", (x, area) => x / (area * 1e-4) / 1000),
-    "truss-bridge": lab("truss", ["荷重", 100, 3000, 1200, "N", 10, 0], ["橋の長さ", 2, 20, 8, "m", 0.1, 1], "部材にかかる最大の力", "N", (load, span) => load * (1 + span / 16), (load, span, force) => "支点の間隔が大きいほど、まん中の部材にかかる力が目立つ", (x, span) => x * (1 + span / 16)),
+    "truss-bridge": lab("truss", ["荷重", 100, 3000, 1200, "N", 10, 0], ["橋の長さ", 2, 20, 8, "m", 0.1, 1], "上弦の中央にかかる力", "N", (load, span) => load * span / 8, (load, span, force) => force > load / 2 / Math.sin(Math.atan(24 / span)) ? "いちばん力がかかるのは上弦の中央：橋の長さが 2 倍なら力も 2 倍" : "橋が短い：いちばん力がかかるのは斜めの部材", (x, span) => x * span / 8),
     "water-rocket": lab("rocket", ["噴射の推力", 10, 900, 260, "N", 1, 0], ["ロケット全体の質量", 0.1, 4, 1.1, "kg", 0.05, 2], "はじめの加速度", "m/s²", (thrust, mass) => Math.max(0, thrust / mass - 9.8), (thrust, mass, a) => "推力から重力を引いた力で、ロケットは " + PL.fmt(a, 1) + " m/s² で上向きに加速する", (x, mass) => Math.max(0, x / mass - 9.8)),
     "crumple-zone": lab("crumple", ["車の質量", 300, 2200, 1200, "kg", 10, 0], ["止まるまでの時間", 0.03, 1.5, 0.32, "s", 0.01, 2], "衝撃をやわらげる平均の力", "kN", (mass, time) => mass * 14 / time / 1000, (mass, time, force) => "止まるまでの時間を長くすると、平均の力は " + PL.fmt(force, 1) + " kN", (x, time) => x * 14 / time / 1000),
-    "skateboard-push": lab("skate", ["押す力がはたらく時間", 0.1, 2, 0.7, "s", 0.01, 2], ["相手の質量", 25, 120, 65, "kg", 1, 0], "相手の速さ", "m/s", (time, mass) => 150 * time / mass, (time, mass, v) => "同じ力積なら、質量の小さいほうが速い：" + PL.fmt(v, 2) + " m/s", (x, mass) => 150 * x / mass),
+    "skateboard-push": lab("skate", ["押す力がはたらく時間", 0.1, 2, 0.7, "s", 0.01, 2], ["相手の質量", 25, 120, 65, "kg", 1, 0], "相手の速さ", "m/s", (time, mass) => 150 * time / mass, (time, mass) => "2 人が受ける力積は同じ。" + (mass > 60 ? "相手のほうが重く、A より遅い" : mass < 60 ? "相手のほうが軽く、A より速い" : "重さが同じなので、速さも同じ"), (x, mass) => 150 * x / mass),
     "energy-forms": lab("energy", ["入れたエネルギー", 100, 5000, 1800, "J", 10, 0], ["変換効率", 10, 95, 68, "%", 1, 0], "役に立つ出力", "J", (energy, efficiency) => energy * efficiency / 100, (energy, efficiency, out) => "損失 " + PL.fmt(energy - out, 0) + " J の多くは熱や音になる", (x, efficiency) => x * efficiency / 100),
     "simple-machine-efficiency": lab("machine", ["入れた仕事", 100, 4000, 1200, "J", 10, 0], ["摩擦による損失", 0, 45, 18, "%", 1, 0], "役に立つ仕事", "J", (work, loss) => work * (1 - loss / 100), (work, loss, out) => "効率 " + PL.fmt(out / work * 100, 1) + "%。エネルギー全体は保存されている", (x, loss) => x * (1 - loss / 100)),
-    "hydroelectric-power": lab("hydro", ["流量 Q", 0.05, 30, 5.5, "m³/s", 0.05, 2], ["落差 h", 2, 180, 42, "m", 1, 0], "理論上の電力", "kW", (flow, height) => 1000 * 9.8 * flow * height * 0.82 / 1000, (flow, height, power) => "タービンの効率を 82% とする。出力は約 " + PL.fmt(power, 0) + " kW", (x, height) => 1000 * 9.8 * x * height * 0.82 / 1000),
-    "wind-turbine": lab("wind", ["羽根の半径", 0.5, 60, 18, "m", 0.1, 1], ["風速", 2, 28, 10, "m/s", 0.1, 1], "理論上の電力", "kW", (radius, speed) => 0.5 * 1.2 * Math.PI * radius * radius * Math.pow(speed, 3) * 0.38 / 1000, (radius, speed, power) => "出力は風速の 3 乗で変わる。約 " + PL.fmt(power, 1) + " kW", (x, speed) => 0.5 * 1.2 * Math.PI * x * x * Math.pow(speed, 3) * 0.38 / 1000),
+    "hydroelectric-power": lab("hydro", ["流量 Q", 0.05, 30, 5.5, "m³/s", 0.05, 2], ["落差 h", 2, 180, 42, "m", 1, 0], "出力", "kW", (flow, height) => 1000 * 9.8 * flow * height * 0.82 / 1000, (flow, height, power) => "タービンの効率を 82% とする。出力は約 " + PL.fmt(power, 0) + " kW", (x, height) => 1000 * 9.8 * x * height * 0.82 / 1000),
+    "wind-turbine": lab("wind", ["羽根の半径", 0.5, 60, 18, "m", 0.1, 1], ["風速", 2, 28, 10, "m/s", 0.1, 1], "出力", "kW", (radius, speed) => 0.5 * 1.2 * Math.PI * radius * radius * Math.pow(speed, 3) * 0.38 / 1000, (radius, speed, power) => "風のエネルギーの 38% を取り出す。出力は約 " + PL.fmt(power, 1) + " kW", (x, speed) => 0.5 * 1.2 * Math.PI * x * x * Math.pow(speed, 3) * 0.38 / 1000),
     "cavendish-balance": lab("cavendish", ["大きい鉛の球の質量", 1, 120, 40, "kg", 1, 0], ["球の中心どうしの距離", 0.05, 1.4, 0.32, "m", 0.01, 2], "ねじれの角", "μrad", (mass, distance) => 0.8 * mass / (distance * distance), (mass, distance, angle) => "とても弱い引力で、約 " + PL.fmt(angle, 2) + " μrad 回る", (x, distance) => 0.8 * x / (distance * distance)),
-    "physical-pendulum": lab("pendulum", ["慣性モーメント I", 0.02, 4, 0.72, "kg·m²", 0.01, 2], ["重心までの距離 d", 0.02, 1.5, 0.42, "m", 0.01, 2], "周期 T", "s", (inertia, distance) => TAU * Math.sqrt(inertia / (2.6 * 9.8 * distance)), (inertia, distance, period) => "慣性モーメントが大きいほど周期は長い：" + PL.fmt(period, 2) + " s", (x, distance) => TAU * Math.sqrt(x / (2.6 * 9.8 * distance))),
+    "physical-pendulum": lab("pendulum", ["重心のまわりの慣性モーメント I_c", 0.02, 2, 0.3, "kg·m²", 0.01, 2], ["重心までの距離 d", 0.05, 1.5, 0.42, "m", 0.01, 2], "周期 T", "s", pivotPeriod, (inertia, distance, period) => { const best = Math.sqrt(inertia / 2.6); return Math.abs(distance - best) < 0.02 ? "この d でいちばん速くゆれる：d = √(I_c/m)" : distance < best ? "支点が重心に近すぎる：もどす力のモーメントが小さく、ゆっくりゆれる" : "支点が重心から十分遠い：単振り子に近づき、d が大きいほどゆっくり"; }, pivotPeriod),
     "torsion-pendulum": lab("torsion", ["慣性モーメント I", 0.01, 3, 0.48, "kg·m²", 0.01, 2], ["ねじれ定数 κ", 0.02, 5, 0.74, "N·m/rad", 0.01, 2], "周期 T", "s", (inertia, kappa) => TAU * Math.sqrt(inertia / kappa), (inertia, kappa, period) => "線が硬いほど速く振動する：" + PL.fmt(period, 2) + " s", (x, kappa) => TAU * Math.sqrt(x / kappa)),
     "resonance-phase-lag": lab("phase", ["加える振動数 f", 0.1, 6, 1.4, "Hz", 0.01, 2], ["固有振動数 f₀", 0.2, 6, 2.1, "Hz", 0.01, 2], "位相差", "°", (frequency, natural) => Math.abs(Math.atan2(0.35 * frequency * natural, natural * natural - frequency * frequency) * 180 / Math.PI), (frequency, natural, phase) => "共振に近いと位相差が急に変わる。いまは " + PL.fmt(phase, 0) + "°", (x, natural) => Math.abs(Math.atan2(0.35 * x * natural, natural * natural - x * x) * 180 / Math.PI)),
     "density-lab": lab("density", ["物体の質量", 10, 2000, 420, "g", 1, 0], ["物体の体積", 10, 1800, 520, "cm³", 1, 0], "物体の密度", "g/cm³", (mass, volume) => mass / volume, (mass, volume, density) => density < 1 ? "密度が水より小さいので浮く" : density > 1 ? "密度が水より大きいので沈む" : "密度が水に近いので、水中で止まる", (x, volume) => x / volume),
-    "atmospheric-pressure": lab("atmosphere", ["標高", 0, 5000, 350, "m", 10, 0], ["半球の面積", 0.01, 0.24, 0.08, "m²", 0.01, 2], "圧力の差による力", "kN", (height, area) => 101.3 * Math.exp(-height / 8500) * area, (height, area, force) => "外の大気圧で " + PL.fmt(force, 2) + " kN の力がかかる", (x, area) => 101.3 * Math.exp(-x / 8500) * area),
+    "atmospheric-pressure": lab("atmosphere", ["標高", 0, 5000, 350, "m", 10, 0], ["半球の口の面積", 0.01, 0.24, 0.08, "m²", 0.01, 2], "圧力の差による力", "kN", (height, area) => 101.3 * Math.exp(-height / 8500) * area, (height, area, force) => "外の大気圧で " + PL.fmt(force, 2) + " kN の力がかかる", (x, area) => 101.3 * Math.exp(-x / 8500) * area),
     "surface-tension": lab("surface", ["毛細管の半径", 0.1, 2.5, 0.45, "mm", 0.01, 2], ["表面張力 γ", 0.02, 0.09, 0.072, "N/m", 0.001, 3], "毛細管で上がる高さ", "cm", (radius, gamma) => 2 * gamma * 0.94 / (1000 * 9.8 * radius * 1e-3) * 100, (radius, gamma, height) => "管が細いほど液面は高く上がる：" + PL.fmt(height, 2) + " cm", (x, gamma) => 2 * gamma * 0.94 / (1000 * 9.8 * x * 1e-3) * 100)
   };
 
@@ -261,6 +264,12 @@
     const tTop = H * 0.5, n = 6, hT = Math.min(70 * s, Lb / 5);
     AP.table(ctx, bx0 - 120 * s, bx0 + 20 * s, tTop, floorY, { thick: 12 * s });
     AP.table(ctx, bx1 - 20 * s, bx1 + 120 * s, tTop, floorY, { thick: 12 * s });
+    /*
+     * 每根桿件真正的受力（載重掛在正中央、兩端簡支，桁架高 h = 2 m）：
+     *   弦桿：對對面的節點取力矩，F = (P/2)·x ÷ h，x 是節點到最近支座的距離，越靠中央越大
+     *   斜桿：鉛直分力要撐住 P/2，每一根都一樣大，(P/2) ÷ sin α
+     */
+    const chord = u => load / 2 * Math.min(u, 1 - u) * span / 2, web = load / 2 / Math.sin(Math.atan(24 / span));
     const k1 = clamp(fmax / 6000, 0, 1), target = k1 * 16 * s;
     if (!st.sagF) st.sagF = PL.motion.follower(0, { omega: 12, zeta: 0.1 });
     const F = st.sagF;
@@ -276,11 +285,11 @@
     const stick = (p, q, col, w) => { ctx.strokeStyle = "rgb(120,84,40)"; ctx.lineWidth = w + 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
     const cm = (a, tint) => `rgb(${Math.round(226 + (tint[0] - 226) * a)},${Math.round(196 + (tint[1] - 196) * a)},${Math.round(140 + (tint[2] - 140) * a)})`;
     for (let i = 0; i < n; i++) {
-      const a = Math.min(1, k1 * ratio * (0.4 + 0.6 * Math.sin(Math.PI * (i + 0.5) / n)));
-      stick(bot(i), bot(i + 1), cm(a, [60, 110, 220]), 4 * s);
-      stick(bot(i), top(i), cm(a * 0.8, i < n / 2 ? [220, 60, 50] : [60, 110, 220]), 3 * s);
-      stick(top(i), bot(i + 1), cm(a * 0.8, i < n / 2 ? [60, 110, 220] : [220, 60, 50]), 3 * s);
-      if (i < n - 1) stick(top(i), top(i + 1), cm(a, [220, 60, 50]), 4 * s);
+      const q = f => Math.min(1, Math.sqrt(f / 4500) * ratio), w = q(web);
+      stick(bot(i), bot(i + 1), cm(q(chord((i + 0.5) / n)), [60, 110, 220]), 4 * s);
+      stick(bot(i), top(i), cm(w, i < n / 2 ? [220, 60, 50] : [60, 110, 220]), 3 * s);
+      stick(top(i), bot(i + 1), cm(w, i < n / 2 ? [60, 110, 220] : [220, 60, 50]), 3 * s);
+      if (i < n - 1) stick(top(i), top(i + 1), cm(q(chord((i + 1) / n)), [220, 60, 50]), 4 * s);
     }
     for (let i = 0; i <= n; i++) AP.brassDisc(ctx, bot(i).x, bot(i).y, 2.4 * s);
     const mid = bot(n / 2), ww = (20 + 30 * Math.sqrt(fr(load, cfg.a))) * s;
@@ -296,8 +305,8 @@
     D.arrow(ctx, bx0, tTop + 28 * s, bx1, tTop + 28 * s, { color: PL.col("text-dim"), width: 1.4, head: 6 });
     D.arrow(ctx, bx1, tTop + 28 * s, bx0, tTop + 28 * s, { color: PL.col("text-dim"), width: 1.4, head: 6 });
     // 標示放在吊繩左側：橋面下沉時砝碼和吊繩會經過正中央
-    D.text(ctx, "橋の長さ " + PL.fmt(span, 1) + " m", W / 2 - ww / 2 - 10 * s, tTop + 44 * s, { color: PL.col("text"), size: 11, align: "right", weight: "700" });
-    label(ctx, 20, 18, "部材にかかる最大の力", PL.fmt(fmax, 0) + " N", c);
+    D.text(ctx, "橋の長さ " + PL.fmt(span, 1) + " m、トラスの高さ 2 m", W / 2 - ww / 2 - 10 * s, tTop + 44 * s, { color: PL.col("text"), size: 11, align: "right", weight: "700" });
+    label(ctx, 20, 18, "上弦の中央にかかる力", PL.fmt(fmax, 0) + " N", c);
   };
 
   /* 水火箭：操場上的寶特瓶火箭，推力大、質量小就飛得猛 */
@@ -559,7 +568,7 @@
     AP.lcd(ctx, W - 168 * s, 16 * s, 152 * s, 26 * s, PL.fmt(P, 0) + " kW", { color: "rgb(255,210,110)" });
     TX(ctx, "およそ " + PL.fmt(P, 0) + " 世帯分の電気をまかなえる（1 世帯 平均 約 1 kW）", W - 16 * s, 62 * s, 10.5, "right");
     TX(ctx, "P = ρgQh × 効率 82%", W - 16 * s, 80 * s, 11.5, "right");
-    label(ctx, 20, 18, "理論上の電力", PL.fmt(P, 0) + " kW", c);
+    label(ctx, 20, 18, "出力", PL.fmt(P, 0) + " kW", c);
   };
 
   /* 風力發電機：葉片越長、風越強，發電越多（P ∝ r²v³）；旁邊的人是比例尺 */
@@ -604,7 +613,7 @@
     TX(ctx, "風速 " + PL.fmt(v, 1) + " m/s（" + bf + "）", W - 16 * s, 62 * s, 11, "right");
     TX(ctx, "羽根が回る面積 A = πr² = " + PL.fmt(Math.PI * r * r, 0) + " m²", W - 16 * s, 80 * s, 11, "right");
     TX(ctx, "P ∝ r² v³：風速が 2 倍になると電力は 8 倍", W - 16 * s, 98 * s, 10.5, "right", PL.col("text-dim"), 0);
-    label(ctx, 20, 18, "理論上の電力", PL.fmt(P, P < 10 ? 2 : 1) + " kW", c);
+    label(ctx, 20, 18, "出力", PL.fmt(P, P < 10 ? 2 : 1) + " kW", c);
   };
 
   /* 卡文迪西扭秤：大鉛球吸引小鉛球讓細絲扭轉一點點，靠「光槓桿」把偏轉放大來讀 */
@@ -655,7 +664,7 @@
     ctx.fillStyle = "rgba(40,160,90,0.9)"; ctx.fillRect(zx + dx * spp - 1, sy - 5 * s, 2, 5 * s);
     TX(ctx, "光の点の移動 Δx = 2θL = " + PL.fmt(dx * k2, dx * k2 < 10 ? 2 : 1) + " " + un + "（L = 5 m）", sx0 + sw, sy - 12 * s, 10.5, "right");
     TX(ctx, "鏡", cx + 10 * s, my - 8 * s, 9.5, "left", null, 0);
-    TX(ctx, "ねじれの角はとても小さいので、光てこで拡大して読む", W * 0.79, ly + 26 * s, 10.5, "center", PL.col("text-dim"), 0);
+    TX(ctx, "小球 0.73 kg。ねじれの角はとても小さく、光のてこで拡大して読む", W * 0.79, ly + 26 * s, 10.5, "center", PL.col("text-dim"), 0);
     label(ctx, 20, 18, "ねじれの角 θ", PL.fmt(th, 2) + " μrad", c);
   };
 
@@ -682,7 +691,7 @@
     D.text(ctx, "d", pw / 2 + 13 * s, dpx / 2 + 4, { color: "#e0473c", size: 11, weight: "700" });
     ctx.restore();
     AP.brassDisc(ctx, px, py, 4 * s);
-    const qx = W * 0.72, qy = 36 * s, Lq = I / (2.6 * d), maxL = benchY - 60 * s - qy, lq = Math.min(Lq * Lp, maxL);
+    const qx = W * 0.72, qy = 36 * s, Lq = (I + 2.6 * d * d) / (2.6 * d), maxL = benchY - 60 * s - qy, lq = Math.min(Lq * Lp, maxL);
     AP.steel(ctx, qx - 40 * s, qy - 8 * s, 80 * s, 8 * s, 8);
     const bxq = qx + Math.sin(th) * lq, byq = qy + Math.cos(th) * lq;
     ctx.save(); ctx.globalAlpha = 0.85; AP.cord(ctx, qx, qy, bxq, byq); AP.bob(ctx, bxq, byq, 10 * s); ctx.restore();
@@ -690,8 +699,8 @@
     TX(ctx, "相当する単振り子の長さ L = I/(md) = " + PL.fmt(Lq, Lq < 1 ? 2 : 1) + " m", qx - 48 * s, qy, 11, "right");
     TX(ctx, "（実体振り子と同じ周期）", qx - 48 * s, qy + 16 * s, 10, "right", PL.col("text-dim"), 0);
     AP.lcd(ctx, W - 160 * s, H * 0.62, 140 * s, 26 * s, "T = " + PL.fmt(T, 2) + " s", { color: "rgb(130,240,170)" });
-    TX(ctx, "T = 2π√(I / mgd)、板の m = 2.6 kg", W - 16 * s, H * 0.62 + 46 * s, 10.5, "right");
-    TX(ctx, "おもりが大きく外にあるほど → I は大きい", px, benchY + 26 * s, 10.5, "center", PL.col("text-dim"), 0);
+    TX(ctx, "T = 2π√(I / mgd)、I = I_c + md²、板 m = 2.6 kg", W - 16 * s, H * 0.62 + 46 * s, 10.5, "right");
+    TX(ctx, "おもりが重いほど I_c は大きい", px, benchY + 26 * s, 10.5, "center", PL.col("text-dim"), 0);
     label(ctx, 20, 18, "周期 T", PL.fmt(T, 2) + " s", c);
   };
 
@@ -950,7 +959,7 @@
     "lever-machine": "てこの原理：力 × 力点のうで = 荷物 × 作用点のうで。支点が荷物に近いほど小さな力ですむ",
     "pulley-system": "滑車の組み合わせでは n 本の糸でいっしょに荷物を支えるので、理想的には重さの 1/n の力ですむ。ただし糸の端は n 倍長く引く",
     "contact-pressure": "同じ体重でも、ふれている面積が小さいほど圧力は大きい。ハイヒールは雪にしずみ、スノーシューは雪の上に浮く（p = F/A）",
-    "truss-bridge": "トラスは荷重を各部材に分ける：上の部材は圧縮、下の部材は引っぱりを受け、橋が長いほど部材にかかる力は大きい",
+    "truss-bridge": "トラスは荷重を部材に分ける。上弦は圧縮、下弦は引っ張り。橋の長さが 2 倍なら、弦材にかかる力も 2 倍",
     "water-rocket": "水が下に噴き出し、その反作用でロケットは上へ押される。推力が重力より大きくないと飛べない：a = F/m − g",
     "crumple-zone": "運動量の変化が同じなら、クラッシャブルゾーンで衝突の時間を長くすると、衝突の平均の力は小さくなる（FΔt = mΔv）",
     "skateboard-push": "2 人が押し合うと、大きさが等しく向きが逆の力積を受ける。質量の小さいほうが速くすべる",
@@ -1053,46 +1062,18 @@
 
   Object.keys(LABS).forEach(id => { LABS[id].id = id; });
 
-  Object.keys(LABS).forEach(id => {
-    PL.register(id, { build(root) {
-      const config = LABS[id], L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, 0.59, 920);
-      PL.ui.caption(cv, CAP[id] || "");
-      const decimal = param => param[6] == null ? 2 : param[6];
-      const step = param => param[5] == null ? (param[2] - param[1]) / 100 : param[5];
-      PL.ui.section(L.controls, "操作の条件");
-      const a = PL.ui.slider(L.controls, { label: config.a[0], min: config.a[1], max: config.a[2], value: config.a[3], step: step(config.a), unit: config.a[4], digits: decimal(config.a), onInput: () => render() });
-      const b = PL.ui.slider(L.controls, { label: config.b[0], min: config.b[1], max: config.b[2], value: config.b[3], step: step(config.b), unit: config.b[4], digits: decimal(config.b), onInput: () => render() });
-      PL.ui.note(L.controls, PL.templateGuide(id, config));
-      const buttons = PL.ui.buttonRow(L.controls); let animation;
-      /* 播放／暫停由引擎的傳輸列統一提供，實驗不再自備 */
-      PL.ui.button(buttons, "リセット", () => { a.set(config.a[3]); b.set(config.b[3]); once.reset(); render(); });
-      const reading = PL.ui.readout(L.readouts, { label: config.output, unit: config.unit });
-      const parameter = PL.ui.readout(L.readouts, { label: config.b[0], unit: config.b[4] });
-      const conclusion = PL.ui.readout(L.readouts, { label: "モデルの読み取り" });
-      const chart = PL.ui.chart(PL.ui.charts(root), { title: config.output + "関係のグラフ", cap: "グラフは 2 つ目のパラメータを固定しています。明るい点はいまの操作条件です。グラフの傾向を、このページの公式や装置の様子と結びつけて見ます。" });
-      let elapsed = 0;
-      const st = { dt: 0, running: false, fresh: true };
-      // 一次性的動作（發射、煞車、加熱…）跑完就停，拖回起點重來
-      const once = PL.motion.onceDriver(cv, { get: () => elapsed, set: v => { elapsed = v; }, render: () => render() });
-      if (GRIPS[id]) GRIPS[id](cv, st, a, b, () => render(), () => { if (animation && !animation.running) animation.start(); });
-      if (SG[id]) st.grips = SG[id].map(([k, label, f]) => PL.ui.handle(cv, { slider: k ? b : a, label, toValue: (x, y) => st.g && f(x, y, st.g, config) }));
-      function render(dt) {
-        const av = a.get(), bv = b.get(), result = config.calc(av, bv);
-        st.dt = dt > 0 ? dt : 0; st.running = !!(animation && animation.running);
-        st.fresh = !st.running && (!animation || animation.t === 0);
-        once.before(); st._kit = once.kit(elapsed);
-        scene(cv, config, av, bv, elapsed, result, st);
-        once.after();
-        reading.set(result, Math.abs(result) >= 100 ? 1 : 3); parameter.set(bv, decimal(config.b)); conclusion.set(config.status(av, bv, result));
-        chart.setCap(PL.ui.relationChart(chart, {
-          a: config.a, b: config.b, av: av, bv: bv,
-          calc: config.calc, output: config.output, unit: config.unit, sweep: config.sweep
-        }));
+  Object.keys(LABS).forEach(id => PL.register(id, { build(root) {
+    const st = { dt: 0, running: false, fresh: true };
+    return PL.bench(root, id, LABS[id], {
+      section: "操作の条件", caption: CAP[id],
+      setup(B) {
+        if (GRIPS[id]) GRIPS[id](B.cv, st, B.a, B.b, () => B.render(), () => { if (B.loop && !B.loop.running) B.loop.start(); });
+        if (SG[id]) st.grips = SG[id].map(([k, label, f]) => PL.ui.handle(B.cv, { slider: k ? B.b : B.a, label, toValue: (x, y) => st.g && f(x, y, st.g, B.cfg) }));
+      },
+      scene(B, s) {
+        st.dt = s.dt; st.running = s.running; st.fresh = !s.running && s.clock === 0; st._kit = s.kit;
+        scene(B.cv, B.cfg, s.a, s.b, s.t, s.v, st);
       }
-      animation = PL.loop(dt => { if (dt) elapsed = once.advance(elapsed, dt); render(dt); });
-      once.attach(animation);
-      cv.onResize(() => render()); chart.onResize(() => render()); render(); animation.start();
-      return { stop() { animation.stop(); cv.destroy(); chart.destroy(); }, rerender: render };
-    }});
-  });
+    });
+  } }));
 })();

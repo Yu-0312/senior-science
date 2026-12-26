@@ -75,7 +75,7 @@
     const used = [];
     const move = (r, lead) => {
       used.push(r.slider);
-      steps.push({ kind: "move", rel: r, text: lead + "「" + r.slider.label + "」，從 " + val(r.slider.min, r.slider.digits) + " 拉到 " + withUnit(val(r.slider.max, r.slider.digits), r.slider.unit) + "。眼睛盯著「" + r.readout.label + "」。" });
+      steps.push({ kind: "move", rel: r, text: lead + "「" + r.slider.label + "」，從 " + val(r.from, r.slider.digits) + " 拉到 " + withUnit(val(r.to, r.slider.digits), r.slider.unit) + "。眼睛盯著「" + r.readout.label + "」。" });
     };
     if (main) {
       move(main, "只拉");

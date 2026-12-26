@@ -26,17 +26,17 @@ allIds(PL).forEach(id => {
   if (list.length) some += 1;
   const base = c ? c.sliders.map(s => s.read()) : [];
   const read = (s, v, r) => { s.write(v); api.rerender(); const y = num(r); s.write(base[c.sliders.indexOf(s)]); api.rerender(); return y; };
-  const span = (s, r) => { const ys = []; for (let i = 0; i <= 17; i += 1) ys.push(read(s, s.min + (s.max - s.min) * i / 17, r)); const m = Math.max(...ys.map(Math.abs), 1e-12); return { ys, rel: (Math.max(...ys) - Math.min(...ys)) / m }; };
+  const span = (s, r, lo, hi) => { const ys = []; for (let i = 0; i <= 17; i += 1) ys.push(read(s, (lo == null ? s.min : lo) + ((hi == null ? s.max : hi) - (lo == null ? s.min : lo)) * i / 17, r)); const m = Math.max(...ys.map(Math.abs), 1e-12); return { ys, rel: (Math.max(...ys) - Math.min(...ys)) / m }; };
   const of = label => c.sliders.find(s => s.label === label);
   list.forEach(q => {
     total += 1; kinds[q.kind] = (kinds[q.kind] || 0) + 1;
     const s = q.rel.slider, r = q.rel.readout; let ok = true;
     if (new Set(q.wrong.concat(q.right)).size !== q.wrong.length + 1) ok = false;
     if (q.kind === "times") { const a = read(s, q.from, r), b = read(s, q.to, r); ok = ok && Math.abs(b / a / TIMES[q.right] - 1) < 0.03; }
-    if (q.kind === "same") ok = ok && span(s, r).rel < 0.02 && q.wrong.every(w => span(of(w), r).rel > 0.03);
-    if (q.kind === "turn") { const y = span(s, r).ys, top = q.right[1] === "變" && q.right.indexOf("大") < q.right.indexOf("小"), m = y.indexOf(top ? Math.max(...y) : Math.min(...y)); ok = ok && m > 0 && m < y.length - 1; }
-    if (q.kind === "way") { const y = span(s, r).ys; ok = ok && (q.right === "變大" ? y[y.length - 1] > y[0] : y[y.length - 1] < y[0]); }
-    if (q.kind === "pick") { const y = span(s, r).ys, d = y[y.length - 1] - y[0]; ok = ok && (/變小/.test(q.prompt) ? d < 0 : /變大/.test(q.prompt) ? d > 0 : span(s, r).rel < 0.02); }
+    if (q.kind === "same") ok = ok && span(s, r, q.from, q.to).rel < 0.02 && q.wrong.every(w => { const o = c.insight.relations.find(x => x.slider === of(w) && x.readout === r); return span(of(w), r, o.from, o.to).rel > 0.03; });
+    if (q.kind === "turn") { const y = span(s, r, q.from, q.to).ys, top = q.right[1] === "變" && q.right.indexOf("大") < q.right.indexOf("小"), m = y.indexOf(top ? Math.max(...y) : Math.min(...y)); ok = ok && m > 0 && m < y.length - 1; }
+    if (q.kind === "way") { const y = span(s, r, q.from, q.to).ys; ok = ok && (q.right === "變大" ? y[y.length - 1] > y[0] : y[y.length - 1] < y[0]); }
+    if (q.kind === "pick") { const y = span(s, r, q.from, q.to).ys, d = y[y.length - 1] - y[0]; ok = ok && (/變小/.test(q.prompt) ? d < 0 : /變大/.test(q.prompt) ? d > 0 : span(s, r, q.from, q.to).rel < 0.02); }
     if (!ok) bad.push(id + " " + q.kind + "：" + q.prompt + " → " + q.right);
   });
   try { (c.loops || []).forEach(l => l.stop()); if (api && api.stop) api.stop(); } catch (e) {}

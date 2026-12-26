@@ -92,7 +92,7 @@
   PL.register("apparent-depth", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
-    const sMode = PL.ui.select(L.controls, { label: "見る向き", value: "coin", options: [
+    const sMode = PL.ui.select(L.controls, { label: "見る向き", value: "coin", mode: true, options: [
       { value: "coin", label: "岸から水の中の硬貨を見下ろす" },
       { value: "lamp", label: "水にもぐって岸の明かりを見上げる" }], onChange: () => draw() });
     const sH = PL.ui.slider(L.controls, { label: "物体から水面までの距離 h", min: 4, max: 30, step: 0.5, value: 20, unit: "cm", digits: 1, onInput: () => draw() });
@@ -230,7 +230,7 @@
 
       rH.set(g.h, 1); rA.set(g.a1 / DEG, 1);
       if (g.tir) {
-        rD.set("見えない"); rK.set("—");
+        rD.set("見えない"); rK.set("—"); rA.set("—");
         vd.set("臨界角 " + fmt(Math.asin(1 / g.n) / DEG, 1) + "° をこえた：水面が鏡のようになり、見えるのは水中の景色の全反射。岸の明かりは見えない", "bad");
       } else {
         rD.set(g.d, 1); rK.set(g.h / g.d, 2);

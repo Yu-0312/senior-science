@@ -20,8 +20,8 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.5, 860);
     let electrons = [], acc = 0, Wf = 2.3;
     PL.ui.section(L.controls, "光源");
-    const sF = PL.ui.stepper(L.controls, { label: "当てる光の振動数 f (×10¹⁴ Hz)", value: 8, min: 3, max: 12, step: 0.5, digits: 1 });
-    const sI = PL.ui.stepper(L.controls, { label: "光の強さ (%)", value: 60, min: 0, max: 100, step: 10 });
+    const sF = PL.ui.stepper(L.controls, { label: "当てる光の振動数 f", unit: "×10¹⁴ Hz", value: 8, min: 3, max: 12, step: 0.5, digits: 1 });
+    const sI = PL.ui.stepper(L.controls, { label: "光の強さ", unit: "%", value: 60, min: 0, max: 100, step: 10 });
     PL.ui.section(L.controls, "金属（仕事関数 W）");
     PL.ui.chipGroup(L.controls, { value: 2.3, options: [{ value: 2.3, label: "ナトリウム 2.3" }, { value: 2.9, label: "カルシウム 2.9" }, { value: 4.3, label: "タングステン 4.3" }], onChange: v => { Wf = v; electrons = []; } });
     PL.ui.note(L.controls, "振動数が限界振動数 f₀ より高くないと光電子は出ません。光を強くしても増えるのは電子の数だけで、Kmax は変わりません。");
@@ -146,9 +146,9 @@
     const row = PL.ui.buttonRow(L.controls);
     PL.ui.button(row, "崩壊を始める", () => { anim.start(); }, { primary: true });
     PL.ui.button(row, "リセット", reset);
-    const rN = PL.ui.readout(L.readouts, { label: "残っている原子核の数", unit: "" });
+    const rN = PL.ui.readout(L.readouts, { label: "残っている原子核の数", unit: "個" });
     const rHl = PL.ui.readout(L.readouts, { label: "たった半減期の回数", unit: "個" });
-    const r10 = PL.ui.readout(L.readouts, { label: "10 秒後の平均の残り", unit: "" });      // 不必等它衰變完，就看得出半衰期長短差多少
+    const r10 = PL.ui.readout(L.readouts, { label: "10 秒後の平均の残り", unit: "個" });      // 不必等它衰變完，就看得出半衰期長短差多少
     function reset() { t = 0; nuclei = []; for (let i = 0; i < N0; i++) nuclei.push(1); }
     reset();
     /* 曲線上「剩一半」的那一點：左右拖改半衰期。橫軸跟著 T½ 縮放，所以用相對拖曳（每 80 px 加倍） */
@@ -206,30 +206,37 @@
   PL.register("millikan", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.72);
-    const e = 1.6e-19, g = 9.8, d = 0.01; let y = 0, n = 3, mass = 3e-15;
+    const e = 1.6e-19, g = 9.8, d = 0.01;
+    /*
+     * 每顆油滴帶 n 個基本電荷，並且一定能在電源的範圍內懸浮（180–520 V）。
+     * 以前質量是另外亂數決定的，常常要 700 V、900 V 才撐得住，學生怎麼調都調不到。
+     */
+    let y = 160, n = 3, mass = massFor(3, 360), held = 0; const log = [];
+    function massFor(k, vBal) { return k * e * vBal / (d * g); }
     const sV = PL.ui.slider(L.controls, { label: "電圧 V", min: 0, max: 600, step: 5, value: 200, unit: "V", digits: 0 });
-    PL.ui.button(PL.ui.buttonRow(L.controls), "別の油滴にする", () => { n = 1 + Math.floor(Math.random() * 5); mass = (2 + Math.random() * 3) * 1e-15; y = 0; }, { primary: true });
-    PL.ui.note(L.controls, "電圧を調節して油滴を止めます：qE = mg。測った電気量はどれも電気素量 e の整数倍です。");
-    const rQ = PL.ui.readout(L.readouts, { label: "油滴の電気量 q", unit: "C" });
+    PL.ui.button(PL.ui.buttonRow(L.controls), "別の油滴にする", () => { let k; do k = 1 + Math.floor(Math.random() * 5); while (k === n); n = k; mass = massFor(n, 180 + Math.random() * 340); y = 160; held = 0; draw(); }, { primary: true });
+    PL.ui.note(L.controls, "電圧を少しずつ変えて、油滴を空中で止めます。このとき qE = mg なので、電気量 q = mgd/V が求まります（板の間隔 d = 1 cm）。油滴を何個か替えて下の数直線を見ると、どれも e の整数倍にあります。");
+    const rM = PL.ui.readout(L.readouts, { label: "油滴の重さ mg", unit: "×10⁻¹⁴ N" });
+    const rQ = PL.ui.readout(L.readouts, { label: "油滴の電気量 q = mgd/V", unit: "×10⁻¹⁹ C" });
     const rN = PL.ui.readout(L.readouts, { label: "電気素量の", unit: "倍" });
     const rF = PL.ui.readout(L.readouts, { label: "電気力は重力の", unit: "倍" });         // 調到 1 倍就懸浮
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
     // 極板上下拖調電壓找懸浮點（放在下極板，提示框才不會被畫布頂端切掉）；油滴本身可以拖回視野中央再觀察
     let mg = null;
     const gV = PL.ui.handle(cv, relGrip(sV, 2, "極板の電圧（上下に引いて V を調節）"));
-    const gDrop = PL.ui.handle(cv, { label: "油滴（視野にもどしてもう一度観察）", onDrag: (x, py) => { if (mg) { y = PL.clamp(mg.botY - 20 - py, -(cv.H - 110), cv.H - 110); draw(); } } });
+    const gDrop = PL.ui.handle(cv, { label: "油滴（視野にもどしてもう一度観察）", onDrag: (x, py) => { if (mg) { y = PL.clamp(mg.botY - 20 - py, -(cv.H - 154), cv.H - 154); draw(); } } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const q = n * e, E = sV.get() / d, Fnet = q * E - mass * g;
-      const topY = 40, botY = H - 40, cx = W / 2;
+      const topY = 40, botY = H - 84, cx = W / 2;
       const AP = PL.apparatus;
       /* 密立根裝置：兩片黃銅平行板（中間夾透明絕緣環），側面打光，用顯微鏡看油滴 */
-      AP.labRoom(ctx, W, H, H - 12, {});
+      AP.labRoom(ctx, W, H, H - 56, {});
       AP.brass(ctx, cx - 100, topY - 12, 200, 12); AP.brass(ctx, cx - 100, botY, 200, 12);
       ctx.fillStyle = "rgba(210,236,248,0.18)"; ctx.fillRect(cx - 92, topY, 184, botY - topY);
       ctx.strokeStyle = PL.theme.isLight() ? "rgba(90,130,160,0.5)" : "rgba(206,232,244,0.5)"; ctx.lineWidth = 1.5;
       ctx.strokeRect(cx - 92, topY, 184, botY - topY);
-      AP.steel(ctx, cx - 60, botY + 12, 120, H - 12 - botY - 12, 6);
+      AP.steel(ctx, cx - 60, botY + 12, 120, H - 56 - botY - 12, 6);
       // 側光燈與顯微鏡
       AP.lampHouse(ctx, cx - 120, (topY + botY) / 2, 0.7, "rgb(255,248,225)");
       ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = "#fff6d0";
@@ -243,11 +250,25 @@
       mg = { botY }; gV.place(cx + 70, botY + 6); gDrop.place(cx, dropY);
       D.disc(ctx, cx, dropY, 7, { fill: "#ffe08a", glow: "#ffe08a", glowSize: 12 });
       D.arrow(ctx, cx + 22, dropY, cx + 22, dropY + 30, { color: PL.col("warn"), width: 2, label: "mg" });
-      if (E > 0) D.arrow(ctx, cx - 22, dropY, cx - 22, dropY - PL.clamp(q * E * 4e13, 6, 40), { color: "#5aa2ff", width: 2, label: "qE" });
-      const bal = Math.abs(Fnet) < mass * g * 0.04;
-      rQ.set(q, 2); rN.set(Math.round(q / e), 0); rF.set(q * E / (mass * g), 2); rState.set(bal ? "止まっている ✓" : Fnet > 0 ? "上がる" : "下がる");
+      if (E > 0) D.arrow(ctx, cx - 22, dropY, cx - 22, dropY - Math.max(6, 30 * q * E / (mass * g)), { color: "#5aa2ff", width: 2, label: "qE" });
+      const bal = Math.abs(Fnet) < mass * g * 0.02, qm = mass * g * d / sV.get() / 1e-19;
+      /* 量過的油滴標在數線上：電量不會落在兩格中間，這就是「電荷量子化」的證據 */
+      const nx0 = 40, nx1 = W - 40, ny = H - 26, X = v => nx0 + (nx1 - nx0) * v / 8.8;
+      ctx.fillStyle = PL.theme.isLight() ? "rgb(250,250,247)" : "rgb(24,29,40)"; ctx.fillRect(0, H - 56, W, 56); PL.theme.note(ctx, PL.theme.isLight() ? "rgb(250,250,247)" : "rgb(24,29,40)", 0, H - 56, W, 56);
+      D.line(ctx, nx0, ny, nx1, ny, PL.col("text-dim"), 1.4);
+      for (let k = 0; k <= 5; k++) {
+        D.line(ctx, X(1.6 * k), ny - 6, X(1.6 * k), ny + 5, PL.col("text-dim"), 1.4);
+        D.text(ctx, k ? (k > 1 ? k : "") + "e" : "0", X(1.6 * k), ny + 18, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      }
+      D.text(ctx, "測った油滴 " + log.length + " 個　電気量 q（×10⁻¹⁹ C）", nx0, H - 42, { color: PL.col("text"), size: 10.5, weight: "700" });
+      log.forEach((v, i) => D.disc(ctx, X(v), ny - 5 - 5 * log.slice(0, i).filter(o => Math.abs(o - v) < 0.5).length, 3.6, { fill: MC() }));
+      rM.set(mass * g * 1e14, 2); rF.set(q * E / (mass * g), 2);
+      rQ.set(bal ? qm : "浮いて止まると求まる", 2); rN.set(bal ? qm / 1.6 : "まず空中で止める", 2);
+      rState.set(bal ? "止まっている ✓" : Fnet > 0 ? "上がる" : "下がる");
     }
-    const anim = PL.loop(dt => { if (dt) { const q = n * e, E = sV.get() / d, Fnet = q * E - mass * g; y += (Fnet / (mass * g)) * dt * 42; y = PL.clamp(y, -(cv.H - 110), cv.H - 110); } draw(); });
+    const anim = PL.loop(dt => { if (dt) { const q = n * e, E = sV.get() / d, Fnet = q * E - mass * g; y += (Fnet / (mass * g)) * dt * 42; y = PL.clamp(y, -(cv.H - 154), cv.H - 154);
+      // 懸浮滿半秒就記一筆，同一顆油滴只記一次
+      if (held >= 0) { held = Math.abs(Fnet) < mass * g * 0.02 ? held + dt : 0; if (held > 0.5) { log.push(mass * g * d / sV.get() / 1e-19); if (log.length > 40) log.shift(); held = -1; } } } draw(); });
     cv.onResize(draw); anim.start();
     return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
@@ -269,15 +290,17 @@
     const V0 = 260, bins = [0, 0, 0, 0];               // 0–10°、10–30°、30–90°、90–180°
     let alphas = [], ghosts = [], flashes = [], hi = null, seed = 7, acc = 0;
     const sZ = PL.ui.slider(L.controls, { label: "原子核の電荷 Z", min: 20, max: 90, step: 1, value: 79, unit: "", digits: 0 });
-    const sB = PL.ui.slider(L.controls, { label: "衝突パラメータ b", min: 0, max: 60, step: 2, value: 20, unit: "", digits: 0, onInput: () => { if (hi) hi.hl = false; hi = spawn(sB.get(), true); alphas.push(hi); } });
-    PL.ui.note(L.controls, "ほとんどの α 粒子はほぼまっすぐ通りぬけます。衝突パラメータ b が小さく原子核に近いほど散乱角は大きく、正面から近づくとはね返されます。右下は、蛍光スクリーンの角度ごとの光った回数の合計です。");
+    const sB = PL.ui.slider(L.controls, { label: "衝突パラメータ b", min: 0, max: 240, step: 8, value: 80, unit: "fm", digits: 0, onInput: () => { if (hi) hi.hl = false; hi = spawn(bpx(), true); alphas.push(hi); } });
+    PL.ui.note(L.controls, "多くの α 粒子（5 MeV）はほぼまっすぐ通ります。衝突パラメータ b が小さく原子核に近いほど、散乱角は大きく、正面ではね返されます。右下は蛍光板の角度ごとの光った回数です。1 fm = 10⁻¹⁵ m。");
     const rAng = PL.ui.readout(L.readouts, { label: "この粒子の散乱角", unit: "°" });
+    const rMin = PL.ui.readout(L.readouts, { label: "原子核に最も近づく距離", unit: "fm" });
+    const FM = 4, bpx = () => sB.get() / FM;         // 畫面上 1 px = 4 fm：Z = 79、5 MeV 時 kq₁q₂/2E = 23 fm，正好是下面的 5.75 px
     // 抓住入射的那條瞄準線上下移：離「正對原子核的中線」多遠就是瞄準參數 b
-    const grip = PL.ui.handle(cv, { slider: sB, label: "ねらいの線（上下に引いて衝突パラメータ b を変える）", toValue: (x, y) => cv.H / 2 - y });
+    const grip = PL.ui.handle(cv, { slider: sB, label: "ねらいの線（上下に引いて衝突パラメータ b を変える）", toValue: (x, y) => (cv.H / 2 - y) * FM });
     const rBack = PL.ui.readout(L.readouts, { label: "はね返った（>90°）割合", unit: "%" });
     const rnd = () => { seed = (seed * 1664525 + 1013904223) | 0; return ((seed >>> 8) & 0xffffff) / 0xffffff; };
     const nucleus = () => ({ x: cv.W * 0.58, y: cv.H / 2 });
-    const Kof = () => sZ.get() / 79 * 5.75 * V0 * V0;    // Z = 79、b = 10 時散射角約 60°
+    const Kof = () => sZ.get() / 79 * 5.75 * V0 * V0;    // Z = 79、b = 40 fm（10 px）時散射角約 60°
     const theta = b => b <= 0 ? 180 : 2 * Math.atan(Kof() / (V0 * V0 * b)) * 180 / Math.PI;
     function spawn(b, highlight) { const N = nucleus(); return { x: -8, y: N.y - b, vx: V0, vy: 0, tr: [-8, N.y - b], hl: highlight }; }
     function step(p, dt) {
@@ -301,12 +324,12 @@
         ghosts.push({ tr: p.tr, age: 0, hl: p.hl }); if (ghosts.length > 24) ghosts.shift();
         return false;
       });
-      if (!alphas.includes(hi)) { hi = spawn(sB.get(), true); alphas.push(hi); }
+      if (!alphas.includes(hi)) { hi = spawn(bpx(), true); alphas.push(hi); }
       flashes.forEach(f => f.age += dt / 0.9); flashes = flashes.filter(f => f.age < 1);
       ghosts.forEach(g => g.age += dt); ghosts = ghosts.filter(g => g.age < 6);
     }
     function warm() { for (let i = 0; i < 200; i++) tick(1 / 60); }
-    function restart() { alphas = []; ghosts = []; flashes = []; hi = spawn(sB.get(), true); alphas.push(hi); warm(); }
+    function restart() { alphas = []; ghosts = []; flashes = []; hi = spawn(bpx(), true); alphas.push(hi); warm(); }
     function trail(ctx, tr, color, w) {
       if (tr.length < 4) return;
       ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
@@ -315,7 +338,7 @@
     }
     function draw() {
       const { ctx, W, H } = cv; cv.clear();
-      const AP = PL.apparatus, N = nucleus(), Z = sZ.get(), nr = 4 + 4 * Math.cbrt(Z / 79), b = sB.get();
+      const AP = PL.apparatus, N = nucleus(), Z = sZ.get(), nr = 4 + 4 * Math.cbrt(Z / 79), b = bpx();
       // 固定暗色的放大視窗
       const bg = ctx.createRadialGradient(N.x, N.y, 10, N.x, N.y, Math.max(W, H) * 0.8);
       bg.addColorStop(0, "rgb(28,36,56)"); bg.addColorStop(1, "rgb(8,11,20)");
@@ -376,7 +399,8 @@
         });
       }
       D.text(ctx, "イメージ：原子核は約 10⁻¹⁴ m、原子は約 10⁻¹⁰ m で、実際の大きさは 1 万倍違う", 12, H - 10, { color: "rgba(200,212,236,0.55)", size: 9.5 });
-      rAng.set(theta(b), 1); rBack.set(total ? bins[3] / total * 100 : 0, 2);
+      const K = Kof() / (V0 * V0) * FM, bf = sB.get();   // 能量與角動量守恆：r_min = K + √(K² + b²)
+      rAng.set(theta(b), 1); rMin.set(K + Math.hypot(K, bf), 0); rBack.set(total ? bins[3] / total * 100 : 0, 2);
     }
     restart();
     const anim = PL.loop(dt => { if (dt) tick(Math.min(dt, 0.04)); draw(); });

@@ -502,6 +502,7 @@ senior-science/
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
    ├─ app.js              導覽、搜尋、進度、主題、PWA
    ├─ sim-core.js         模擬引擎：UI、canvas、繪圖、graph、動畫迴圈、墨色層
+   ├─ sim-bench.js        模板式量測台：105 個實驗共用的外殼，和每個實驗的第二個物理量
    ├─ sim-insight.js      模型探測：量出實際的物理關係
    ├─ sim-tools.js        碼錶、量角器、尺
    ├─ sim-a11y.js         畫布的文字替代與 aria-live
@@ -529,6 +530,7 @@ senior-science/
 | --- | --- |
 | `js/site-config.js` | 正式網址、版本號。**改了 js/css 一定要更新版本號** |
 | `js/sim-core.js` | 模擬引擎。UI 元件、canvas、繪圖、graph、動畫迴圈、時間控制列、主題感知的墨色層 |
+| `js/sim-bench.js` | 105 個模板式量測台共用的外殼（`PL.bench`），以及它們的第二個物理量（`PL.second`，一行一個實驗：名稱、單位、公式、小數位） |
 | `js/sim-insight.js` | 探測引擎。掃描滑桿與讀數，用對數迴歸求出冪次關係並以中文陳述 |
 | `js/teaching-notes.js` | 各實驗的判讀文字、實體實驗流程與注意事項 |
 | `js/exam-cards.js` | 考題講解的題目。格式見 `docs/exam-cards.md`；改完跑 `build-manifest` 和 `exam-test` |

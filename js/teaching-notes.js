@@ -27,11 +27,11 @@
   const PL = window.PhysicsLab;
   if (!PL || !PL._hooks) return;
 
-  /* 讀數存取：回傳數值與顯示字串，找不到就給 null */
+  /* 讀數存取：回傳數值與顯示字串；讀數裡沒有這一項就找同名的滑桿，都沒有才給 null */
   function reader(ctx) {
     return function (label) {
       const r = (ctx.readouts || []).find(x => x.label === label);
-      if (!r) return { n: null, s: "" };
+      if (!r) { const s = sliderOf(ctx, label); return s ? { n: s.read(), s: String(s.read()) } : { n: null, s: "" }; }
       return { n: r.number, s: String(r.value == null ? "" : r.value) };
     };
   }
@@ -54,12 +54,16 @@
       if (/滑|動/.test(s)) return ["已經滑動：摩擦力變成動摩擦，比最大靜摩擦小", "bad"];
       return ["仍然靜止：靜摩擦力自動等於外力，還沒到上限", "ok"];
     },
-    "wall-friction": r => {
+    /*
+     * 滑動之後讀到的是動摩擦，它本來就比最大靜摩擦小：拿「實際摩擦力 ≤ 上限」當判準，
+     * 物體已經在滑了還會說撐得住。所以先看實驗自己判定的狀態。
+     */
+    "wall-friction": (r, ctx) => {
       const f = r("實際摩擦力 f").n, max = r("最大靜摩擦").n;
       if (f == null || max == null) return null;
-      return f <= max + 1e-9
-        ? ["撐得住：所需摩擦力 " + PL.fmt(f, 1) + " N ≤ 最大靜摩擦 " + PL.fmt(max, 1) + " N", "ok"]
-        : ["撐不住，物體下滑：所需 " + PL.fmt(f, 1) + " N > 上限 " + PL.fmt(max, 1) + " N", "bad"];
+      return /滑/.test(r("判讀結果").s)
+        ? ["撐不住，往下滑：重量 " + PL.fmt(val(ctx, "物體質量 m", 0) * 9.8, 1) + " N 超過最大靜摩擦 " + PL.fmt(max, 1) + " N，現在是動摩擦 " + PL.fmt(f, 1) + " N", "bad"]
+        : ["撐得住：所需摩擦力 " + PL.fmt(f, 1) + " N ≤ 最大靜摩擦 " + PL.fmt(max, 1) + " N", "ok"];
     },
     "table-hanger": r => {
       const a = r("系統加速度 a").n;
@@ -84,28 +88,27 @@
         : ["已經滑動：超過臨界角 " + PL.fmt(tc, 1) + "°", "bad"];
     },
     "incline-applied-force": r => {
-      const f = r("實際摩擦力").n, max = r("最大靜摩擦").n;
+      const f = r("實際摩擦力").n, max = r("最大靜摩擦").n, s = r("受力判讀").s;
       if (f == null || max == null) return null;
-      return Math.abs(f) <= max + 1e-9
-        ? ["靜止：靜摩擦力還在能力範圍內", "ok"]
-        : ["開始滑動：需要的摩擦力已超過最大靜摩擦", "bad"];
+      return /滑/.test(s)
+        ? [s + "：要擋住它，摩擦力得超過上限 " + PL.fmt(max, 1) + " N，現在只剩動摩擦 " + PL.fmt(f, 1) + " N", "bad"]
+        : ["靜止：靜摩擦力 " + PL.fmt(f, 1) + " N，還沒到上限 " + PL.fmt(max, 1) + " N", "ok"];
     },
+    /* 重物一直掛得好好的，鉛直分量合計永遠等於重量；會變的是繩子要出多大的力 */
     "two-rope-equilibrium": r => {
-      const sum = r("鉛直分量合計").n;
-      if (sum == null) return null;
-      return Math.abs(sum) < 0.5
-        ? ["平衡：兩繩鉛直分量合計恰好抵銷重量", "ok"]
-        : ["不平衡：鉛直方向還差 " + PL.fmt(Math.abs(sum), 1) + " N", "warn"];
+      const sum = r("鉛直分量合計").n, top = Math.max(r("左繩張力 Tₗ").n, r("右繩張力 Tᵣ").n);
+      if (!(sum > 0) || !isFinite(top)) return null;
+      return top > sum
+        ? ["平衡，但繩子太平：比較吃力的那條要出 " + PL.fmt(top, 1) + " N，是重量的 " + PL.fmt(top / sum, 1) + " 倍", "warn"]
+        : ["平衡：兩條繩子往上的分量合計 " + PL.fmt(sum, 1) + " N，剛好等於重量", "ok"];
     },
     /* --- 彈性限度：課本一定會提醒，但模擬常常忽略 --- */
-    "hookes-law": (r, ctx) => {
+    "hookes-law": r => {
       const x = r("伸長量 x").n;
-      const s = sliderOf(ctx, "伸長量 x") || sliderOf(ctx, "掛載質量 m");
       if (x == null) return null;
-      const limit = s ? s.max * 0.75 : Infinity;
-      return x <= limit
+      return x <= 60                                   // 畫面上這條彈簧原長約 20 cm
         ? ["在彈性限度內：F 與 x 成正比，斜率就是勁度 k", "ok"]
-        : ["接近彈性限度：真實彈簧到這裡會開始偏離直線，甚至永久變形", "warn"];
+        : ["拉到 " + PL.fmt(x, 0) + " cm，是原長的好幾倍：真的彈簧早就超過彈性限度，回不到原長了", "warn"];
     },
     /* --- 能量：摩擦有沒有把力學能吃掉 --- */
     "energy-track": r => {
@@ -115,21 +118,23 @@
         ? ["力學能守恆：沒有摩擦，動能與位能此消彼長，總量不變", "ok"]
         : ["力學能不守恆：已有 " + PL.fmt(q / tot * 100, 0) + "% 變成熱能，回不去了", "warn"];
     },
-    "vertical-circle": r => {
-      const v = r("頂點速率").n, vm = r("過頂最小速率").n;
-      if (v == null || vm == null) return null;
-      if (Math.abs(v - vm) < 0.05) return ["剛好臨界：頂點繩張力恰為零", "warn"];
+    "vertical-circle": (r, ctx) => {
+      const v = r("頂點速率").n, vm = r("過頂最小速率").n, v0 = val(ctx, "最低點速率 v₀", 0);
+      if (vm == null) return null;
+      // v₀² ≤ 2gr：升不到圓心的高度，繩子一直是緊的，只會來回擺，不會脫離圓周
+      if (v0 * v0 <= 2 * vm * vm) return ["升不到圓心的高度：只在下半圈來回擺，繩子一直是緊的", "info"];
+      if (v != null && Math.abs(v - vm) < 0.05) return ["剛好臨界：頂點繩張力恰為零", "warn"];
       return v > vm
         ? ["順利過頂：頂點速率 " + PL.fmt(v, 2) + " > 臨界 " + PL.fmt(vm, 2) + " m/s", "ok"]
         : ["過不了頂：速率不足 √(gr)，繩會鬆脫、物體脫離圓周", "bad"];
     },
     "simple-machine-efficiency": r => {
-      const eff = r("有用輸出功").n, loss = r("摩擦損耗").n;
+      const eff = r("有用輸出功").n, loss = r("摩擦生熱").n;
       if (eff == null || loss == null) return null;
       const ratio = eff / Math.max(1e-9, eff + loss);
       return ratio > 0.7
         ? ["效率 " + PL.fmt(ratio * 100, 0) + "%：多數的功都用在有用輸出上", "ok"]
-        : ["效率只有 " + PL.fmt(ratio * 100, 0) + "%：大半的功被摩擦吃掉了", "warn"];
+        : ["效率只有 " + PL.fmt(ratio * 100, 0) + "%：每 100 J 的功，有 " + PL.fmt(100 - ratio * 100, 0) + " J 變成摩擦生熱", "warn"];
     },
     /* --- 光學：折射 vs 全反射 --- */
     "snell": r => {
@@ -186,30 +191,26 @@
         ? ["三個測站以上：可以交會出震央位置", "ok"]
         : ["只有 " + n + " 個測站：圓還交不出唯一的交點，至少需要三站", "warn"];
     },
-    "damped-oscillation": (r, ctx) => {
-      const beta = r("阻尼 β").n;
-      const w0 = val(ctx, "自然角頻率 ω₀", null);
-      if (beta == null) return null;
-      if (w0 == null) {
-        return beta < 0.35
-          ? ["欠阻尼：振幅逐漸衰減，但仍在來回振盪", "ok"]
-          : ["阻尼很大：振幅衰減得非常快，接近不再振盪", "warn"];
-      }
-      if (Math.abs(beta - w0) < 0.02) return ["臨界阻尼：最快回到平衡且不過衝", "warn"];
-      return beta < w0
+    "damped-oscillation": r => {
+      const q = r("阻尼比 β ÷ ω₀").n;
+      if (q == null) return null;
+      if (Math.abs(q - 1) < 0.02) return ["臨界阻尼：最快回到平衡且不過衝", "warn"];
+      return q < 1
         ? ["欠阻尼：仍會來回振盪，振幅逐漸衰減", "ok"]
         : ["過阻尼：不再振盪，緩慢爬回平衡位置", "bad"];
     },
-    "photoelectric": (r, ctx) => {
+    "photoelectric": r => {
       const k = r("最大動能 Kmax").n, f0 = r("底限頻率 f₀").n;
-      const f = val(ctx, "入射光頻率 f", null);
       if (k == null) return null;
       if (k <= 1e-9) {
         return ["沒有光電子逸出：光的頻率低於底限頻率" +
-          (f0 != null ? "（" + PL.fmt(f0, 2) + "）" : "") + "，再亮也沒用", "bad"];
+          (f0 != null ? "（" + PL.fmt(f0, 2) + "×10¹⁴ Hz）" : "") + "，再亮也沒用", "bad"];
       }
       return ["有光電子逸出：最大動能 " + PL.fmt(k, 2) + " eV。增加光強只會增加電子數，不會增加動能", "ok"];
     },
+    "e-deflection": r => r("板內偏轉量（向上為正）").n == null
+      ? ["撞上極板：偏轉超過板距的一半，把電壓調小或讓電子快一點", "bad"]
+      : ["穿過偏轉板：出板後不再受力，沿直線打到螢光屏", "ok"],
     /* --- 方法類：不判對錯，提示該檢查什麼 --- */
     "energy-forms": r => {
       const eff = r("轉換效率").n;
@@ -259,12 +260,12 @@
       steps: [
         "<strong>粗測</strong>：用遠處窗景在光屏上成像，此時屏距約等於 f，先有個概念。",
         "把物、透鏡、光屏排在光具座上，<strong>三者中心等高共軸</strong>。",
-        "調整位置直到光屏上出現最清晰的像，記下<strong>物距 u 與像距 v</strong>。",
-        "換 5 組以上不同的 u 重複。",
-        "用 <strong>1/v 對 1/u 作圖</strong>，兩軸截距都是 1/f（直線斜率為 −1）。"
+        "調整位置直到光屏上出現最清晰的像，記下<strong>物距 p 與像距 q</strong>。",
+        "換 5 組以上不同的 p 重複。",
+        "用 <strong>1/q 對 1/p 作圖</strong>，兩軸截距都是 1/f（直線斜率為 −1）。"
       ],
       rule: "三者<strong>不共軸</strong>是最常見的系統誤差，像會歪掉且判斷不出最清晰的位置。" +
-        "另外 u 必須大於 f 才成實像，u < f 時光屏上永遠接不到像。"
+        "另外 p 必須大於 f 才成實像，p < f 時光屏上永遠接不到像。"
     },
     "lens-displacement": {
       title: "實驗流程：位移法（共軛法）測焦距",
@@ -276,28 +277,28 @@
         "換不同的 D 重複幾次，取平均。"
       ],
       rule: "位移法的好處是<strong>不必量物距與像距</strong>。透鏡中心的位置很難量準，" +
-        "這個方法完全避開它，只量兩個成像位置的相對距離，所以比 1/u+1/v 法準。"
+        "這個方法完全避開它，只量兩個成像位置的相對距離，所以比 1/p+1/q 法準。"
     },
     "lens": {
       title: "實驗流程：凸透鏡成像規律",
       steps: [
         "先確認焦距 f，並在光具座上標出 <strong>f 與 2f</strong> 的位置。",
-        "把物依序放在 <strong>u > 2f、u = 2f、f < u < 2f、u = f、u < f</strong> 五個區間。",
+        "把物依序放在 <strong>p > 2f、p = 2f、f < p < 2f、p = f、p < f</strong> 五個區間。",
         "每一個區間都在光屏上找像，記錄<strong>倒立／正立、放大／縮小、實像／虛像</strong>。",
-        "u = f 時光屏上接不到像（平行光射出），u < f 時要從透鏡另一側<strong>用眼睛看</strong>虛像。",
-        "整理成表格，對照 1/u + 1/v = 1/f 驗算。"
+        "p = f 時光屏上接不到像（平行光射出），p < f 時要從透鏡另一側<strong>用眼睛看</strong>虛像。",
+        "整理成表格，對照 1/p + 1/q = 1/f 驗算。"
       ],
-      rule: "<strong>虛像接不到光屏上</strong>。u < f 時不是實驗失敗，是成了正立放大的虛像，" +
+      rule: "<strong>虛像接不到光屏上</strong>。p < f 時不是實驗失敗，是成了正立放大的虛像，" +
         "要移開光屏、從透鏡另一側直接看。這一點每年都考。"
     },
     "mirror": {
       title: "實驗流程：面鏡成像規律",
       steps: [
         "用平行光找出凹面鏡的<strong>焦點</strong>，量出焦距 f（約為曲率半徑的一半）。",
-        "把物放在 <strong>u > 2f、u = 2f、f < u < 2f、u < f</strong> 各區間。",
-        "凹面鏡在 u > f 時成實像，可用光屏承接；<strong>u < f 成正立放大虛像</strong>，要用眼睛看。",
+        "把物放在 <strong>p > 2f、p = 2f、f < p < 2f、p < f</strong> 各區間。",
+        "凹面鏡在 p > f 時成實像，可用光屏承接；<strong>p < f 成正立放大虛像</strong>，要用眼睛看。",
         "換凸面鏡重做：不論物在哪裡，凸面鏡永遠成<strong>正立縮小虛像</strong>。",
-        "以 1/u + 1/v = 1/f 驗算，並注意<strong>凸面鏡的 f 取負值</strong>。"
+        "以 1/p + 1/q = 1/f 驗算，並注意<strong>凸面鏡的 f 取負值</strong>。"
       ],
       rule: "符號規則是這一題最常錯的地方：<strong>凸面鏡焦距為負、虛像的像距為負</strong>。" +
         "算出負的像距不是算錯，負號就表示這是虛像。"
@@ -470,7 +471,7 @@
     ]},
     "conservative": { title: "保守力與非保守力", rows: [
       { name: "重力做的功", tone: "a", note: "只看起點與終點的<strong>高度差</strong>，與走哪條路完全無關。保守力的定義就是這樣。" },
-      { name: "摩擦做的功", tone: "b", note: "與<strong>路徑長度</strong>成正比。繞遠路就損失更多，而且永遠是負功、拿不回來。" },
+      { name: "摩擦做的功", tone: "b", note: "阻力大小固定時，做功與<strong>路徑長度</strong>成正比。繞遠路就損失更多，而且永遠是負功、拿不回來。" },
       { name: "能否定義位能", tone: "c", note: "只有保守力才能定義位能。摩擦力沒有「摩擦位能」這種東西，因為它的功取決於路徑。" }
     ]},
     "newton-cooling": { title: "冷卻速率由什麼決定", rows: [

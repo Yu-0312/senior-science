@@ -379,7 +379,8 @@
          * 那個讀數是模型在可達的設定下實際算出來的，一定調得到。
          * 取樣點選離預設值最遠的內側點（不選端點，避免「拉到底」就過關）。
          */
-        const xi = (x.initial - x.min) / ((x.max - x.min) || 1) * (target.ys.length - 1);
+        const lastX = target.xs[target.xs.length - 1];
+        const xi = Math.max(0, Math.min(1, (x.initial - target.xs[0]) / ((lastX - target.xs[0]) || 1))) * (target.ys.length - 1);
         const i0 = Math.max(0, Math.min(target.ys.length - 2, Math.floor(xi)));
         const measured = S.current && S.current[target.r];
         const initialY = measured != null && isFinite(measured) ? measured : target.ys[i0] + (target.ys[i0 + 1] - target.ys[i0]) * (xi - i0);

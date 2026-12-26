@@ -53,7 +53,8 @@
       }
       return best;
     };
-    const ask = (kind, o) => out.push(Object.assign({ kind }, o));
+    const pick = context.modes ? context.modes.pick() : "";              // 規律會跟著選項變的實驗，題目寫明是哪一個選項
+    const ask = (kind, o) => out.push(Object.assign({ kind }, o, { prompt: pick + o.prompt }));
 
     /* 幾倍 */
     ins.relations.filter(r => plain(r) && r.exponent != null && (r.r2 || 0) > 0.9995).forEach(r => {
@@ -73,15 +74,15 @@
       const others = ins.relations.filter(o => o.readout === r.readout && plain(o) && /up|down|peak/.test(o.direction) && o.relative > 0.08);
       if (others.length < 2) return;
       ask("same", {
-        rel: r, weight: 3, from: r.slider.min, to: r.slider.max,
+        rel: r, weight: 3, from: r.from, to: r.to,
         prompt: "次のどれを変えると、" + quote(r.readout.label) + "は変わらないままですか？",
         right: r.slider.label, wrong: others.slice(0, 3).map(o => o.slider.label),
-        answer: "" + quote(r.slider.label) + "：" + show(r.slider.min, r.slider) + " から " + show(r.slider.max, r.slider) + "、" + quote(r.readout.label) + "はずっと " + show(r.first, r.readout) + "。ほかのどれかを動かすと、いっしょに変わります。"
+        answer: "" + quote(r.slider.label) + "：" + show(r.from, r.slider) + " から " + show(r.to, r.slider) + "、" + quote(r.readout.label) + "はずっと " + show(r.first, r.readout) + "。ほかのどれかを動かすと、いっしょに変わります。"
       });
     });
     /* 轉折 */
     ins.relations.filter(r => plain(r) && r.direction === "peak" && r.relative > 0.12).slice(0, 2).forEach(r => {
-      const pts = []; for (let i = 0; i <= 12; i += 1) { put(r.slider, r.slider.min + (r.slider.max - r.slider.min) * i / 12); pts.push([r.slider.read(), value(r.readout)]); }
+      const pts = []; for (let i = 0; i <= 12; i += 1) { put(r.slider, r.from + (r.to - r.from) * i / 12); pts.push([r.slider.read(), value(r.readout)]); }
       put(r.slider, base[sliders.indexOf(r.slider)]);
       if (pts.some(p => p[1] == null)) return;
       const ys = pts.map(p => p[1]), span = Math.max(...ys) - Math.min(...ys), turns = [];
@@ -95,8 +96,8 @@
       for (let k = 0; k <= 24; k += 1) { put(r.slider, a + (b - a) * k / 24); const y = value(r.readout); if (y != null && (top ? y > m[1] : y < m[1])) m = [r.slider.read(), y]; }
       put(r.slider, base[sliders.indexOf(r.slider)]);
       ask("turn", {
-        rel: r, weight: 5, from: r.slider.min, to: r.slider.max,
-        prompt: "" + quote(r.slider.label) + "：" + show(r.slider.min, r.slider) + " から " + show(r.slider.max, r.slider) + "、" + quote(r.readout.label) + "はどう変わりますか？",
+        rel: r, weight: 5, from: r.from, to: r.to,
+        prompt: "" + quote(r.slider.label) + "：" + show(r.from, r.slider) + " から " + show(r.to, r.slider) + "、" + quote(r.readout.label) + "はどう変わりますか？",
         right: top ? "大きくなってから小さくなる" : "小さくなってから大きくなる", wrong: ["ずっと大きくなる", "ずっと小さくなる", top ? "小さくなってから大きくなる" : "大きくなってから小さくなる"],
         answer: "" + quote(r.slider.label) + "が " + show(m[0], r.slider) + " のあたりで最も" + (top ? "大きく" : "小さく") + "、" + quote(r.readout.label) + "が " + show(m[1], r.readout) + "。"
       });
@@ -109,7 +110,7 @@
         if (hit.length !== 1 || other.length < 2) return false;
         const r = hit[0];
         ask("pick", {
-          rel: r, weight: 2, from: s.min, to: s.max,
+          rel: r, weight: 2, from: r.from, to: r.to,
           prompt: "変えるのは" + quote(s.label) + "だけです。大きくすると、次のどの値が" + word + "？",
           right: r.readout.label, wrong: other.slice(0, 3).map(o => o.readout.label),
           answer: quote(r.readout.label) + (dir === "flat" ? "はずっと " + show(r.first, r.readout) : "：" + show(r.first, r.readout) + " → " + show(r.last, r.readout)) + "。"
@@ -119,7 +120,7 @@
     });
     /* 變大還是變小：前面幾種湊不滿時才用，而且不重複「先猜」問過的那一組 */
     ins.relations.filter(r => plain(r) && r !== ins.primary && /up|down/.test(r.direction) && r.relative > 0.15).sort((a, b) => (b.direction === "down") - (a.direction === "down") || b.relative - a.relative).slice(0, 2).forEach(r => ask("way", {
-      rel: r, weight: 0, from: r.slider.min, to: r.slider.max,
+      rel: r, weight: 0, from: r.from, to: r.to,
       prompt: "" + quote(r.slider.label) + "を大きくします。ほかはそのままで、" + quote(r.readout.label) + "はどう変わりますか？",
       right: r.direction === "up" ? "大きくなる" : "小さくなる", wrong: [r.direction === "up" ? "小さくなる" : "大きくなる", "変わらない", "大きくなってから小さくなる"],
       answer: quote(r.readout.label) + "：" + show(r.first, r.readout) + " → " + show(r.last, r.readout) + "。"
@@ -166,7 +167,7 @@
       return {
         measured: true, type: "測って答える問題", prompt: q.prompt, options, correct: at,
         hint: "わからないときは実験台で試せます。動かすのは" + quote(q.rel.slider.label) + "だけ、見るのは" + quote(q.rel.readout.label) + "。",
-        answer: q.answer, run: () => sweep(ctx, q.rel.slider, q.from, q.to)
+        answer: q.answer, run: () => { if (ctx.modes && ctx.modes.away()) ctx.modes.home(); sweep(ctx, q.rel.slider, q.from, q.to); }
       };
     });
   };

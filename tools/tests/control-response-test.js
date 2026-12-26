@@ -16,10 +16,19 @@
  * 所以每次派發事件後都要 flushFrames() —— 少了這一步，這支測試會全部誤報。
  */
 require("./harness.js");
-const { reporter, allIds, makeRecorder, hashFrame } = require("./_lib.js");
+const { reporter, allIds, makeRecorder, hashFrame, showSlider } = require("./_lib.js");
 const PL = window.PhysicsLab;
 const R = reporter();
 const rec = makeRecorder();
+
+let CTX = null;
+PL._hooks.onBuilt(c => { CTX = c; });
+/* 平常收著的滑桿：先切到用得到它的選項再量，量完切回來。每個選項都試過還是看不到，就是死的 */
+function reveal(input) {
+  const back = showSlider(CTX, CTX && CTX.sliders.find(s => s.el === input));
+  if (back) flush();
+  return back && (() => { back(); flush(); });
+}
 
 const ids = allIds(PL);
 const dead = [];        // 拉了完全沒反應
@@ -65,6 +74,8 @@ ids.forEach(id => {
       .filter(v => isFinite(v) && Math.abs(v - cur) > (max - min) * 1e-3);
     if (!targets.length) return;
     checkedSliders++;
+    const back = reveal(input);
+    if (!back) { dead.push(`${id} · ${labelOf(input) || input.getAttribute("aria-label")}：收著，而且沒有任何選項會讓它出現`); return; }
 
     /*
      * 前後兩次要做「完全相同的動作」，只有滑桿的值不同。
@@ -110,7 +121,7 @@ ids.forEach(id => {
     function restore() {
       input.value = String(cur);
       dispatch(input, "input");
-      flush();
+      flush(); back();
     }
   });
 

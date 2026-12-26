@@ -446,7 +446,7 @@
     ],
     shm: [
       /* 阻尼振動與相位關係已併入主模組，讓「阻尼」在「共振」之前登場（跳階修正）。 */
-      { id: "coupled-oscillators", title: "耦合振子與能量交換", interactive: I, concept: "兩個以彈簧連結的振子會週期性交換能量，形成拍與正常模態。", formula: R`\( E_1+E_2=\text{定值} \)`, points: ["能量在振子間傳遞", "總能量近似守恆", "可見拍的包絡", "正常模態有固定相位"] }
+      { id: "coupled-oscillators", title: "耦合振子與能量交換", interactive: I, concept: "兩個以彈簧連結的振子會週期性交換能量，形成拍與正常模態。", formula: R`\( E_1+E_2=\text{定值},\quad f_{\text{交換}}=f_2-f_1 \)`, points: ["能量在振子間傳遞", "總能量近似守恆", "可見拍的包絡", "正常模態有固定相位"] }
     ],
     thermal: [
       { id: "hydrostatic-pressure", title: "液體壓力與深度", interactive: I, concept: "靜止液體內壓力隨深度線性增加，與容器形狀無關。", formula: R`\( P=P_0+\rho gh \)`, points: ["深度越大壓力越大", "同深度壓力相同", "與容器形狀無關", "水壩底部更厚"] },

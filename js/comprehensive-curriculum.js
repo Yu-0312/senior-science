@@ -18,7 +18,7 @@
       { id: "lever-machine", title: "槓桿、支點與省力", interactive: I, concept: "槓桿平衡時兩側力矩相等；延長施力臂可用較小的力舉起重物，但需要拉動較長距離。", formula: R`\( F_{\text{施}}d_{\text{施}}=F_{\text{阻}}d_{\text{阻}} \)`, points: ["支點到作用線距離是力臂", "省力與省距離不能同時取得", "鉗子與撬棒都是槓桿", "平衡看合力矩是否為零"] },
       { id: "pulley-system", title: "定滑輪、動滑輪與機械利益", interactive: I, concept: "定滑輪改變施力方向，動滑輪以多段繩支撐重物而省力；摩擦會降低實際效率。", formula: R`\( MA=\frac{F_{\text{負載}}}{F_{\text{施力}}}\approx n \)`, points: ["支撐繩段越多越省力", "需拉動更長的繩子", "理想情況輸入功等於輸出功", "摩擦使效率小於 100%"] },
       { id: "contact-pressure", title: "壓力、受力面積與壓強", interactive: I, concept: "同樣的力作用在較小面積上會產生較大的壓強，能解釋針尖、雪鞋與履帶的設計。", formula: R`\( P=\frac{F}{A} \)`, points: ["壓力是垂直作用於表面的力", "壓強是每單位面積的力", "面積變小壓強變大", "單位為帕 Pa"] },
-      { id: "truss-bridge", title: "桁架橋與結構受力", interactive: I, concept: "橋梁以三角形桁架分散載重；改變載重位置與支撐跨度，觀察桿件的拉力與壓力。", formula: R`\( \sum F_x=0,\quad \sum F_y=0,\quad \sum\tau=0 \)`, points: ["三角形結構較穩定", "支撐反力由平衡決定", "中間載重通常使彎矩變大", "拉桿與壓桿承受不同作用"] }
+      { id: "truss-bridge", title: "桁架橋與結構受力", interactive: I, concept: "橋梁以三角形桁架分散載重；改變載重位置與支撐跨度，觀察桿件的拉力與壓力。", formula: R`\( \sum F=0,\ \sum\tau=0\ \Rightarrow\ F_{\text{上弦中央}}=\dfrac{PL}{4h} \)`, points: ["三角形結構較穩定", "支撐反力由平衡決定", "中間載重通常使彎矩變大", "拉桿與壓桿承受不同作用"] }
     ],
     momentum: [
       { id: "water-rocket", title: "水火箭與反作用力", interactive: I, concept: "加壓空氣把水高速向下噴出，火箭因反作用力向上加速；水量與壓力會改變推力與飛行結果。", formula: R`\( F\approx\dot m v_e,\quad \Delta p_{\text{火箭}}=-\Delta p_{\text{水}} \)`, points: ["噴出的水帶走向下動量", "火箭不需依靠空氣推進", "壓力提高可增加初始推力", "水量過多會增加總質量"] },
@@ -35,7 +35,7 @@
       { id: "cavendish-balance", title: "卡文迪西扭秤與萬有引力常數", interactive: I, concept: "兩個鉛球間極微弱的萬有引力會扭轉細線；量測角位移可反推重力常數的量級。", formula: R`\( F=G\frac{Mm}{r^2},\quad \tau=\kappa\theta \)`, points: ["實驗量到的是極微弱作用力", "注意距離平方反比", "扭絲提供回復力矩", "G 可連結地球與天體尺度"] }
     ],
     shm: [
-      { id: "physical-pendulum", title: "物理擺與轉動慣量", interactive: I, concept: "剛體繞固定軸小角度擺動時，週期同時取決於轉動慣量、質量與質心到支點距離。", formula: R`\( T=2\pi\sqrt{\frac{I}{mgd}} \)`, points: ["質量分布影響週期", "不是所有擺都等同單擺", "小角度近似簡諧運動", "可用週期研究轉動慣量"] },
+      { id: "physical-pendulum", title: "物理擺與轉動慣量", interactive: I, concept: "剛體繞固定軸小角度擺動時，週期同時取決於轉動慣量、質量與質心到支點距離。", formula: R`\( T=2\pi\sqrt{\frac{I}{mgd}},\quad I=I_c+md^2 \)`, points: ["質量分布影響週期", "不是所有擺都等同單擺", "小角度近似簡諧運動", "可用週期研究轉動慣量"] },
       { id: "torsion-pendulum", title: "扭擺與扭轉常數", interactive: I, concept: "物體扭轉細線後，回復力矩與轉角成正比，形成角度上的簡諧運動。", formula: R`\( \tau=-\kappa\theta,\quad T=2\pi\sqrt{\frac{I}{\kappa}} \)`, points: ["扭轉常數類似彈簧勁度", "轉動慣量越大週期越長", "角位移與回復力矩反向", "扭擺可量測材料性質"] },
       { id: "resonance-phase-lag", title: "受迫振動的相位差", interactive: I, concept: "外力頻率逐漸接近系統固有頻率時，振幅變大且位移相對驅動力的相位會快速改變。", formula: R`\( \tan\phi=\frac{2\beta\omega}{\omega_0^2-\omega^2} \)`, points: ["共振附近振幅最大", "低頻時近似同相", "高頻時近似反相", "阻尼會降低峰值並加寬共振"] }
     ],
@@ -65,7 +65,7 @@
       { id: "string-wave-speed", title: "弦波速、張力與線密度", interactive: I, concept: "繩上的橫波速率由張力與每單位長度的質量決定；張力越大波走得越快。", formula: R`\( v=\sqrt{\frac{T}{\mu}} \)`, points: ["波速由介質性質決定", "張力增加使波速增加", "線密度增加使波速降低", "頻率與波長以 v=f\lambda 連結"] },
       { id: "sound-properties", title: "音調、響度與音色", interactive: I, concept: "聲音的頻率決定音調，振幅影響響度，波形中的泛音成分則形成不同音色。", formula: R`\( f=\frac{1}{T},\quad \beta=10\log_{10}(I/I_0) \)`, points: ["頻率高聽起來音調高", "振幅大通常較響", "相同音調可有不同音色", "人耳可聽範圍有限"] },
       { id: "echo-ultrasound", title: "回聲定位與超音波測距", interactive: I, concept: "發出脈衝後量測回波往返時間，利用聲速即可算出障礙物距離；超音波常用於測距與影像。", formula: R`\( d=\frac{vt}{2} \)`, points: ["除以二是因為聲波往返", "溫度會稍微改變聲速", "超音波頻率高於聽覺範圍", "蝙蝠與聲納都用回聲定位"] },
-      { id: "seismic-waves", title: "地震波與防震隔離", interactive: I, concept: "地震振動經由地面傳到建築；基礎隔震把系統固有頻率調低，可減少建築共振反應。", formula: R`\( a_{\text{反應}}\propto\frac{1}{|\omega_0^2-\omega^2|} \)`, points: ["P 波與 S 波傳播方式不同", "共振會放大搖晃", "隔震延長結構週期", "阻尼器可耗散振動能量"] }
+      { id: "seismic-waves", title: "地震波與防震隔離", interactive: I, concept: "地震振動經由地面傳到建築；基礎隔震把系統固有頻率調低，可減少建築共振反應。", formula: R`\( \text{相對反應}\approx\dfrac{1}{|1-(f/f_0)^2|}\ (\text{阻尼小時}) \)`, points: ["P 波與 S 波傳播方式不同", "共振會放大搖晃", "隔震延長結構週期", "阻尼器可耗散振動能量"] }
     ],
     optics: [
       { id: "shadow-pinhole", title: "光的直線傳播與針孔成像", interactive: I, concept: "光沿直線前進會形成影子；針孔讓不同方向的光在光屏上交叉，形成倒立的實像。", formula: R`\( \frac{h_i}{h_o}=\frac{d_i}{d_o} \)`, points: ["影子的邊界反映光直線傳播", "針孔像倒立", "螢幕距離影響像大小", "孔太大會模糊、太小會變暗"] },
@@ -83,7 +83,7 @@
     magnetism: [
       { id: "compass-field", title: "指南針與地磁場", interactive: I, concept: "指南針磁針會沿合磁場方向轉動；附近磁鐵或通電導線可改變指向。", formula: R`\( \vec B_{\text{合}}=\vec B_{\text{地}}+\vec B_{\text{外}} \)`, points: ["磁針北端指向磁場方向", "地磁場提供背景方向", "靠近磁鐵偏轉較大", "羅盤需遠離鐵磁性物品"] },
       { id: "electromagnet", title: "電磁鐵與線圈磁場", interactive: I, concept: "通電線圈的磁場會隨電流與匝數增加而增強；加入鐵芯可大幅集中磁場。", formula: R`\( B\approx\mu\frac{NI}{\ell} \)`, points: ["電流方向決定磁極", "匝數越多磁場越強", "鐵芯提高磁導率", "電鈴與繼電器都用電磁鐵"] },
-      { id: "dc-motor", title: "直流馬達與換向器", interactive: I, concept: "通電線圈在磁場中受力矩而轉動；換向器在半圈後反轉電流，讓力矩維持同一轉向。", formula: R`\( \tau=NIAB\sin\theta \)`, points: ["線圈兩側受方向相反的安培力", "力偶形成轉動力矩", "換向器讓馬達持續轉動", "負載增加時轉速下降"] }
+      { id: "dc-motor", title: "直流馬達與換向器", interactive: I, concept: "通電線圈在磁場中受力矩而轉動；換向器在半圈後反轉電流，讓力矩維持同一轉向。", formula: R`\( \tau=NIAB\sin\theta,\quad V=k\omega+IR \)`, points: ["線圈兩側受方向相反的安培力", "力偶形成轉動力矩", "換向器讓馬達持續轉動", "負載增加時轉速下降"] }
     ],
     modern: [
       { id: "cathode-ray-em", title: "陰極射線管與電子比電荷", interactive: I, concept: "電子先經電壓加速，再受磁場偏轉成圓弧；由半徑、磁場與加速電壓可估算電子的比電荷。", formula: R`\( \frac{e}{m}=\frac{2V}{B^2r^2} \)`, points: ["磁力提供向心力", "偏轉半徑可量測", "e/m 是電子的重要常數", "陰極射線證明電子帶負電"] },

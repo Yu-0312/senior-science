@@ -323,8 +323,8 @@
     let t = 0, landed = false, shots = [], landAge = 0, clock = 0, rp = null;
 
     PL.ui.section(L.controls, "発射のパラメータ");
-    const sV = PL.ui.stepper(L.controls, { label: "初速度 v₀ (m/s)", value: 24, min: 5, max: 45, step: 1, onInput: onParam });
-    const sA = PL.ui.stepper(L.controls, { label: "発射角 θ (°)", value: 45, min: 5, max: 85, step: 1, onInput: onParam });
+    const sV = PL.ui.stepper(L.controls, { label: "初速度 v₀", unit: "m/s", value: 24, min: 5, max: 45, step: 1, onInput: onParam });
+    const sA = PL.ui.stepper(L.controls, { label: "発射角 θ", unit: "°", value: 45, min: 5, max: 85, step: 1, onInput: onParam });
     const sH = PL.ui.slider(L.controls, { label: "砲台の高さ h₀", min: 0, max: 15, step: 0.5, value: 0, unit: "m", digits: 1, onInput: onParam });
 
     PL.ui.section(L.controls, "撃ち出すもの");
@@ -335,7 +335,7 @@
     });
 
     PL.ui.section(L.controls, "条件");
-    const cDrag = PL.ui.checkbox(L.controls, { label: "空気抵抗を入れる", checked: false, onChange: onParam });
+    const cDrag = PL.ui.checkbox(L.controls, { label: "空気抵抗を入れる", checked: false, mode: true, onChange: onParam });
     const sTarget = PL.ui.slider(L.controls, { label: "的までの距離", min: 10, max: 120, step: 1, value: 55, unit: "m", digits: 0, onInput: onParam });
 
     PL.ui.section(L.controls, "表示");
@@ -389,10 +389,10 @@
       // 上限保護：極端參數下不要讓迴圈失控
       for (let step = 0; step < 12000; step += 1) {
         const speed = Math.hypot(vx, vy);
-        vx += -k * speed * vx * dt;
-        vy += (-g - k * speed * vy) * dt;
-        const prevX = x, prevY = y;
-        x += vx * dt; y += vy * dt;
+        // 位置多加 ½a·dt²：沒有空氣阻力時，結果和課本公式完全相同
+        const ax = -k * speed * vx, ay = -g - k * speed * vy, prevX = x, prevY = y;
+        x += vx * dt + 0.5 * ax * dt * dt; y += vy * dt + 0.5 * ay * dt * dt;
+        vx += ax * dt; vy += ay * dt;
         time += dt;
         if (y > peak) peak = y;
         if (y <= 0) {
@@ -400,10 +400,10 @@
           const frac = prevY / (prevY - y || 1);
           x = prevX + (x - prevX) * frac;
           time -= dt * (1 - frac);
-          path.push([x, 0, Math.hypot(vx, vy)]);
+          path.push([x, 0, Math.hypot(vx - ax * dt * (1 - frac), vy - ay * dt * (1 - frac))]);
           break;
         }
-        if (step % 3 === 0) path.push([x, y, speed]);
+        if (step % 3 === 0) path.push([x, y, Math.hypot(vx, vy)]);
       }
       return { path, range: x, peak, time, ammo, v0, th, h0 };
     }
@@ -434,10 +434,10 @@
       let x = 0, y = h0, vx = v0 * Math.cos(th), vy = v0 * Math.sin(th);
       for (let i = 0; i < 4000; i += 1) {
         const speed = Math.hypot(vx, vy);
-        vx += -k * speed * vx * dt;
-        vy += (-g - k * speed * vy) * dt;
-        x += vx * dt; y += vy * dt;
-        if (y <= 0) break;
+        const ax = -k * speed * vx, ay = -g - k * speed * vy, px = x, py = y;
+        x += vx * dt + 0.5 * ax * dt * dt; y += vy * dt + 0.5 * ay * dt * dt;
+        vx += ax * dt; vy += ay * dt;
+        if (y <= 0) { x = px + (x - px) * py / (py - y || 1); break; }
       }
       return Math.max(0, x);
     }

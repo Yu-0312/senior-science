@@ -17,16 +17,16 @@
     let t = 0;
     const sType = PL.ui.select(L.controls, { label: "波的種類", value: "trans", options: [{ value: "trans", label: "橫波（如繩波）" }, { value: "long", label: "縱波（如聲波）" }] });
     const sF = PL.ui.slider(L.controls, { label: "頻率 f", min: 0.3, max: 1.5, step: 0.1, value: 0.7, unit: "Hz", digits: 1 });
-    const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 6, max: 26, step: 1, value: 18, unit: "", digits: 0 });
+    const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 2, max: 9, step: 0.5, value: 6, unit: "cm", digits: 1 });
     PL.ui.note(L.controls,
       "紅色質點只在原地振動，波形卻向右傳遞，傳過去的是能量，不是介質。" +
-      "波速由介質決定，所以提高頻率不會讓波跑得比較快，只會讓波長變短：λ = v / f。");
-    const rV = PL.ui.readout(L.readouts, { label: "波速 v（由介質決定）", unit: "" });
-    const rLam = PL.ui.readout(L.readouts, { label: "波長 λ = v/f", unit: "" });
+      "波速由介質決定，所以提高頻率不會讓波跑得比較快，只會讓波長變短：λ = v / f。繩子全長 3 m。");
+    const rV = PL.ui.readout(L.readouts, { label: "波速 v（由介質決定）", unit: "m/s" });
+    const rLam = PL.ui.readout(L.readouts, { label: "波長 λ = v/f", unit: "m" });
     // 抓住抖繩子（推彈簧）的那隻手：橫波上下拖、縱波左右拖，離中心多遠就是振幅 A
     let gMid = 0;
     const grip = PL.ui.handle(cv, { slider: sA, label: "手（拖曳改振幅 A）",
-      toValue: (x, y) => sType.get() === "trans" ? Math.abs(y - gMid) : Math.abs(x - 16) / 0.7 });
+      toValue: (x, y) => (sType.get() === "trans" ? Math.abs(y - gMid) : Math.abs(x - 16) / 0.7) / 3 });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       /*
@@ -39,7 +39,7 @@
        * 改變頻率改的是波長。現在固定 v，由 λ = v/f 反推 k。
        */
       const midY = H / 2, V = W * 0.30, f = sF.get();
-      const lambda = V / f, k = TAU / lambda, w = TAU * f, A = sA.get();
+      const lambda = V / f, k = TAU / lambda, w = TAU * f, A = sA.get() * 3;      // 振幅畫 1 cm = 3 px
       const AP = PL.apparatus;
       AP.labRoom(ctx, W, H, H - 28, {});
       if (sType.get() === "trans") {
@@ -69,8 +69,8 @@
       }
       gMid = midY;
       if (sType.get() === "trans") grip.place(34, midY - A); else grip.place(16 + A * 0.7, midY);
-      // 以「畫面寬度為 1」的無因次尺度呈現，讓兩個讀數可以直接互相印證
-      rV.set(V / W, 2); rLam.set(lambda / W, 2);
+      // 繩子（彈簧）全長 3 m，剛好是整個畫面的寬
+      rV.set(3 * V / W, 2); rLam.set(3 * lambda / W, 2);
     }
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); });
     cv.onResize(draw); anim.start();
@@ -82,11 +82,11 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.7);
     let t = 0;
-    const sA1 = PL.ui.slider(L.controls, { label: "波1 振幅", min: 5, max: 25, step: 1, value: 16, unit: "", digits: 0 });
-    const sA2 = PL.ui.slider(L.controls, { label: "波2 振幅", min: 5, max: 25, step: 1, value: 16, unit: "", digits: 0 });
+    const sA1 = PL.ui.slider(L.controls, { label: "波1 振幅", min: 5, max: 25, step: 1, value: 16, unit: "mV", digits: 0 });
+    const sA2 = PL.ui.slider(L.controls, { label: "波2 振幅", min: 5, max: 25, step: 1, value: 16, unit: "mV", digits: 0 });
     const sPh = PL.ui.slider(L.controls, { label: "相位差 Δφ", min: 0, max: 360, step: 5, value: 0, unit: "°", digits: 0 });
     const rState = PL.ui.readout(L.readouts, { label: "干涉結果" });
-    const rSum = PL.ui.readout(L.readouts, { label: "合成振幅", unit: "" });
+    const rSum = PL.ui.readout(L.readouts, { label: "合成振幅", unit: "mV" });
     // 示波器上直接調訊號：兩條波右端上下拖改振幅；波 2 中段左右拖＝把它相對波 1 平移（相位差）
     let sg = null, phSt = null;
     const gA1 = PL.ui.handle(cv, { slider: sA1, label: "波 1 波峰（上下拖改振幅）", toValue: (x, y) => (sg.r0 - y) / sg.amp });
@@ -121,7 +121,7 @@
       ctx.restore();
       const sum = Math.sqrt(A1 * A1 + A2 * A2 + 2 * A1 * A2 * Math.cos(ph));
       rState.set(sPh.get() < 30 || sPh.get() > 330 ? "相長干涉" : Math.abs(sPh.get() - 180) < 30 ? "相消干涉" : "部分干涉");
-      rSum.set(sum, 1);
+      rSum.set(sum / amp, 1);        // 除掉畫面比例：兩個 16 同相疊加就是 32
     }
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); });
     cv.onResize(draw); anim.start();
@@ -203,7 +203,7 @@
     let t = 0, wavefronts = [], emitAcc = 0, sourceX = 0;
 
     PL.ui.section(L.controls, "音源");
-    const sVs = PL.ui.slider(L.controls, { label: "音源速度 vₛ", min: 0, max: 480, step: 10, value: 90, unit: "m/s", digits: 0, onInput: () => drawAll(), onReset: reset });
+    const sVs = PL.ui.slider(L.controls, { label: "音源速度 vₛ", min: 0, max: 400, step: 10, value: 90, unit: "m/s", digits: 0, onInput: () => drawAll(), onReset: reset });
     const sF0 = PL.ui.slider(L.controls, { label: "原始頻率 f₀", min: 200, max: 1200, step: 20, value: 600, unit: "Hz", digits: 0, onInput: () => drawAll(), onReset: reset });
 
     PL.ui.section(L.controls, "觀測者");
@@ -232,7 +232,6 @@
     const rFront = PL.ui.readout(L.readouts, { label: "接近時 f′", unit: "Hz" });
     const rBack = PL.ui.readout(L.readouts, { label: "遠離時 f′", unit: "Hz" });
     const rNow = PL.ui.readout(L.readouts, { label: "觀測者當下 f′", unit: "Hz" });
-    const rMach = PL.ui.readout(L.readouts, { label: "馬赫數 vₛ/v聲" });
 
     const cc = PL.ui.chart(PL.ui.charts(root), {
       title: "觀測者聽到的頻率隨時間變化",
@@ -254,16 +253,21 @@
     /*
      * 移動音源的都卜勒公式（觀測者靜止）
      *   f′ = f₀ · v / (v − vₛ·cosθ)
-     * θ 是音源速度方向與「音源到觀測者」連線的夾角。
+     * θ 是音源速度方向與「發聲的那個位置到觀測者」連線的夾角。
      * 正對著來時 cosθ = 1，得到最高頻；正在遠離時 cosθ = −1，得到最低頻。
+     *
+     * 現在聽到的聲音是 Δ 秒前發出來的，那時音源還在後面 vₛΔ 的地方：
+     *   cΔ = √((dx + vₛΔ)² + dy²)    解這個二次式就得到 Δ
+     * 超音速時，馬赫錐還沒掃過觀測者之前無解，也就是什麼都聽不到（回傳 NaN）；
+     * 掃過之後取比較晚發出的那一個，音源正在遠離，所以音調偏低。
      */
     function observedFreq(sx, obsX, obsY, vs) {
-      const dx = obsX - sx, dy = obsY;
-      const dist = Math.hypot(dx, dy) || 1e-6;
-      const cosT = dx / dist;                 // 音源沿 +x 前進
-      const denom = C_SOUND - vs * cosT;
-      if (denom <= 1e-6) return Infinity;     // 超音速且正對觀測者：波前同時抵達
-      return sF0.get() * C_SOUND / denom;
+      const dx = obsX - sx, dy = obsY, c2 = C_SOUND * C_SOUND - vs * vs;
+      const disc = C_SOUND * C_SOUND * dx * dx + c2 * dy * dy;
+      if (Math.abs(c2) < 1e-6 || disc < 0 || (c2 < 0 && dx >= 0)) return NaN;
+      const delay = (dx * vs + Math.sqrt(disc)) / c2;
+      const cosT = delay > 1e-9 ? (dx + vs * delay) / (C_SOUND * delay) : 0;
+      return sF0.get() * C_SOUND / (C_SOUND - vs * cosT);
     }
 
     function scene() {
@@ -324,7 +328,7 @@
       // 閃燈：頻率固定，和聲音無關，但讓畫面活起來
       const blink = Math.floor(t * 4) % 2 === 0;
       AP.ambulanceTop(ctx, carX, roadY - 8, 44, blink);
-      D.text(ctx, vs + " m/s", carX, roadY + 32, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, vs + " m/s（" + PL.fmt(mach, 2) + " 馬赫）", carX, roadY + 32, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
 
       // 觀測者
       const obsY = sObsY.get();
@@ -339,13 +343,12 @@
       dg = { cx: W / 2, sc, roadY };
       gCar.place(carX, roadY - 8); gObs.place(ox, oy + (obsY < 12 ? 22 : 0));
       const fNow = observedFreq(sourceX, 0, obsY, vs);
-      const fFront = sF0.get() * C_SOUND / Math.max(1e-6, C_SOUND - vs);
+      const fFront = vs < C_SOUND ? sF0.get() * C_SOUND / (C_SOUND - vs) : NaN;      // 超音速時前方沒有聲音
       const fBack = sF0.get() * C_SOUND / (C_SOUND + vs);
 
-      rFront.set(isFinite(fFront) ? fFront : 99999, 0);
+      rFront.set(vs < C_SOUND ? fFront : "聽不到", 0);
       rBack.set(fBack, 0);
-      rNow.set(isFinite(fNow) ? Math.min(fNow, 99999) : 99999, 0);
-      rMach.set(mach, 2);
+      rNow.set(isFinite(fNow) ? fNow : "還聽不到", 0);
 
       PL.ui.caption(cv, mach > 1.001
         ? "音源比聲音還快：波前來不及散開，疊成一個馬赫錐。錐面經過的瞬間就是音爆，在那之前觀測者完全聽不到。"
@@ -380,7 +383,7 @@
         while (emitAcc >= 1) { emitAcc -= 1; wavefronts.push({ t, x: sourceX }); }
         wavefronts = wavefronts.filter(w => t - w.t < 3.6);
         const f = observedFreq(sourceX, 0, sObsY.get(), sVs.get());
-        history.push([t, isFinite(f) ? f : sF0.get() * 6]);
+        history.push([t, f]);
         if (history.length > 600) history.shift();
       }
       drawAll();
@@ -443,7 +446,7 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.5);
     let t = 0; const v = 343;
-    const sType = PL.ui.select(L.controls, { label: "管型", value: "closed", options: [{ value: "closed", label: "閉管（一端封閉）" }, { value: "open", label: "開管（兩端開口）" }] });
+    const sType = PL.ui.select(L.controls, { label: "管型", value: "closed", mode: true, options: [{ value: "closed", label: "閉管（一端封閉）" }, { value: "open", label: "開管（兩端開口）" }] });
     const sN = PL.ui.slider(L.controls, { label: "諧波 n", min: 1, max: 5, step: 1, value: 1, unit: "", digits: 0 });
     const sL = PL.ui.slider(L.controls, { label: "管長 L", min: 0.2, max: 1, step: 0.05, value: 0.5, unit: "m", digits: 2 });
     PL.ui.note(L.controls, "聲音是縱波：管內空氣沿著管子前後振動。閉管的封閉端是位移的節、開口端是腹；開管兩端都是腹。紅點是做了記號的空氣分子。");

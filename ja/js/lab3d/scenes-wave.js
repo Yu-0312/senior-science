@@ -185,7 +185,7 @@
       const c1 = cone(), c2 = cone(), am = M.flat(0xe08a10), rays = Array.from({ length: 6 }, () => { const l = P.link(0.085, am, 8); l.userData.shadow = false; l.renderOrder = 4; world.add(l); return l; }), back = Array.from({ length: 3 }, () => { const l = P.dash(26, 0.055, M.flat(0xe08a10, 0.75)); world.add(l); return l; });
       const dots = Array.from({ length: 30 }, () => { const s = P.glow(0xffe9b0, 1.5, 0.95); s.renderOrder = 6; world.add(s); return s; });
       const tO = label("物体", obj, { cls: "is-text" }), tI = label("像", V(0, 0, 0), { cls: "is-warn is-text" }); obj.userData.tag = V(0, Y + HO + 1.4, 0);
-      part("レンズ", V(LX(45), Y + R + 1, 0)); part("スクリーン（すりガラス）", sg).at.userData.tag = V(0, Y + SH / 2 + 1, 0); part("光学台", V(-22, RY, 3), { dy: 22 }); part("物体までの距離の区分：赤 u＜f、黄 f～2f、緑 u＞2f", V(LX(20), RY, 3), { dy: 46 });
+      part("レンズ", V(LX(45), Y + R + 1, 0)); part("スクリーン（すりガラス）", sg).at.userData.tag = V(0, Y + SH / 2 + 1, 0); part("光学台", V(-22, RY, 3), { dy: 22 }); part("物体までの距離の区分：赤 p＜f、黄 f～2f、緑 p＞2f", V(LX(20), RY, 3), { dy: 46 });
       const a = V(0, 0, 0), b = V(0, 0, 0); let ways = [];
       return {
         update(s) {
@@ -209,7 +209,7 @@
           ghost.visible = !s.real && !par; if (ghost.visible) { const q = Math.abs(s.m); ghost.scale.setScalar(Math.min(q, 5)); ghost.position.set(xi, Y, 0); }
           tI.show(!par && !(s.real && s.off)).set(s.real ? "実像" : "虚像").move(V(clamp(xi, -31, 31), s.real ? Math.max(Y + s.m * HO, Y - SH / 2) : Y + s.m * HO + 1, 0)); tI.dy = s.real ? 18 : -16;
         },
-        hero: s => ({ label: "像までの距離 v", value: isFinite(s.v) ? s.v : "像はできない", unit: isFinite(s.v) ? "cm" : "", digits: 1 }),
+        hero: s => ({ label: "像までの距離 q", value: isFinite(s.v) ? s.v : "像はできない", unit: isFinite(s.v) ? "cm" : "", digits: 1 }),
         caption: s => !s.conv ? "凹レンズは光を広げます。広がった光を逆向きにのばすと 1 点に集まるので、いつも正立で縮小した虚像になり、スクリーンには映りません。"
           : !isFinite(s.v) ? "ろうそくがちょうど焦点にあると、出ていく光はたがいに平行で、どこにも集まりません。だから像はできません。"
             : s.off ? "光が 1 点に集まる前に光学台の端に来てしまい、スクリーンにはぼやけた光しか映りません。ろうそくを少し遠ざけてください。"
@@ -230,7 +230,7 @@
     views: [
       { id: "main", label: "全体", az: -40, el: 21, r: 88, at: [0, 9, 0] },
       { id: "top", label: "上から波の重なりを見る", say: "2 つのスリットの後ろの波を上から見ます。山と山がいつも重なる向きと、いつも打ち消し合う向きがあり、スクリーンに届くと明るいしまと暗いしまになります。", az: 0, el: 84, r: 78, at: s => [(DS.slit + dsX(s.L || 1.5)) / 2 + 1, 12, 0] },
-      { id: "screen", label: "スクリーンを見る", say: "となり合う明るいしまの間隔が Δx です。スリットの間隔をせまくする、スクリーンを遠ざける、赤い光に変える、のどれでもしまは広がります。", az: -66, el: 14, r: 50, at: s => [dsX(s.L || 1.5), 12.5, 0] },
+      { id: "screen", label: "スクリーンを見る", say: "となり合う明るいしまの間隔が Δy です。スリットの間隔をせまくする、スクリーンを遠ざける、赤い光に変える、のどれでもしまは広がります。", az: -66, el: 14, r: 50, at: s => [dsX(s.L || 1.5), 12.5, 0] },
       { id: "slit", label: "スリット", az: -48, el: 12, r: 24, at: [DS.slit, 12, 0] }
     ],
     build(k) {
@@ -297,9 +297,9 @@
           U.amp.value = 0.95; beam.material.color.copy(col); beam.material.opacity = 0.12 + Math.min(0.6, s.rate / 400); lglow.material.color.copy(col); ph.material.color.copy(col);
           let n = 0; s.flying.forEach(q => { if (n >= NP) return; const X = -19.6 + q.progress * (xs + 19.6), z = X > XS ? q.y * DS.mm * (X - XS) / D : 0; if (Math.abs(z) > 14) return; ph.setMatrixAt(n, m4.makeTranslation(X, Y + 0.25, z)); if (n < halo.length) { halo[n].position.set(X, Y + 0.25, z); halo[n].material.color.copy(col); halo[n].visible = true; } n++; }); ph.count = n; ph.instanceMatrix.needsUpdate = true; for (let i = n; i < halo.length; i++) halo[i].visible = false;
           const show = !single && !s.detect && s.mode === "double" && dz < 26; tD.show(show); bl.visible = show; bt.forEach(q => { q.visible = show; });
-          if (show) { const yb = Y - SH / 2 + 2.3, X = xs - 0.5; bl.set(a.set(X, yb, 0), b.set(X, yb, dz)); bt.forEach((q, i) => q.set(a.set(X, yb - 0.6, i * dz), b.set(X, yb + 0.6, i * dz))); tD.move(V(X, yb, dz / 2)).set("Δx = " + fmt(s.dx, 2) + " mm"); }
+          if (show) { const yb = Y - SH / 2 + 2.3, X = xs - 0.5; bl.set(a.set(X, yb, 0), b.set(X, yb, dz)); bt.forEach((q, i) => q.set(a.set(X, yb - 0.6, i * dz), b.set(X, yb + 0.6, i * dz))); tD.move(V(X, yb, dz / 2)).set("Δy = " + fmt(s.dx, 2) + " mm"); }
         },
-        hero: s => ({ label: "しまの間隔 Δx", value: s.dx, unit: "mm" }),
+        hero: s => ({ label: "しまの間隔 Δy", value: s.dx, unit: "mm" }),
         caption: s => s.mode === "single" ? "スリットが 1 つだけだと、波は広がるだけで重なる相手がありません。だから細いしまはできません。"
           : s.detect ? "光子がどちらのスリットを通ったかを調べると、しまは消え、それぞれのスリットで広がった光だけが残ります。"
             : s.mode === "sum" ? "これは単スリット 2 本分の結果をそのまま足したもので、干渉はありません。二重スリットと比べると、明暗のしまがなくなっています。"

@@ -91,7 +91,7 @@
     let mode = "points", layers = ["eq", "field", "flow"], recs = [], flowS = 0;
 
     PL.ui.section(L.controls, "電極の形");
-    const cMode = PL.ui.chipGroup(L.controls, { value: "points", options: [
+    const cMode = PL.ui.chipGroup(L.controls, { value: "points", mode: "電極", options: [
       { value: "points", label: "2 つの点電極" }, { value: "plates", label: "平行板電極" }, { value: "pp", label: "点と板" }],
       onChange: v => { mode = v; recs = []; draw(); } });
     const sV = PL.ui.slider(L.controls, { label: "電源電圧 V₀", min: 2, max: 12, step: 1, value: 6, unit: "V", digits: 0, onInput: () => { recs = []; draw(); } });
@@ -339,7 +339,7 @@
     const sQ2 = PL.ui.slider(L.controls, { label: "Q₂", min: -5, max: 5, step: 0.5, value: -3, unit: "μC", digits: 1, onInput: () => resetPuck() });
     const sD = PL.ui.slider(L.controls, { label: "2 つの球の距離 d", min: 20, max: 75, step: 1, value: 50, unit: "cm", digits: 0, onInput: () => resetPuck() });
     PL.ui.section(L.controls, "試験電荷（帯電した小さな円板、m = 5 g）");
-    const cQ = PL.ui.chipGroup(L.controls, { value: "p", options: [{ value: "p", label: "+q = +0.1 μC" }, { value: "n", label: "−q = −0.1 μC" }],
+    const cQ = PL.ui.chipGroup(L.controls, { value: "p", mode: "置く電荷", options: [{ value: "p", label: "+q = +0.1 μC" }, { value: "n", label: "−q = −0.1 μC" }],
       onChange: v => { qs = v === "p" ? 1 : -1; resetPuck(); } });
     const sX = PL.ui.slider(L.controls, { label: "はなす位置 x", min: 2, max: 118, step: 1, value: 48, unit: "cm", digits: 0, onInput: () => resetPuck() });
     const sY = PL.ui.slider(L.controls, { label: "はなす位置 y", min: 2, max: 58, step: 1, value: 14, unit: "cm", digits: 0, onInput: () => resetPuck() });
@@ -563,7 +563,7 @@
     const EPS = 8.85e-12, PXMM = 14, PXCM = 12, CX = 330;
     let conn = true, Qlock = 0, base = null, flowS = 0, flowA = 0, lastQ = null;
     PL.ui.section(L.controls, "電池");
-    const cSw = PL.ui.chipGroup(L.controls, { value: "on", options: [{ value: "on", label: "電池をつないだまま" }, { value: "off", label: "電池を外す" }], onChange: v => setConn(v === "on") });
+    const cSw = PL.ui.chipGroup(L.controls, { value: "on", mode: "電池", options: [{ value: "on", label: "電池をつないだまま" }, { value: "off", label: "電池を外す" }], onChange: v => setConn(v === "on") });
     const sVb = PL.ui.slider(L.controls, { label: "電池の電圧 ε", min: 1.5, max: 12, step: 0.5, value: 6, unit: "V", digits: 1, onInput: () => draw() });
     PL.ui.section(L.controls, "コンデンサー");
     const sD = PL.ui.slider(L.controls, { label: "極板の間隔 d", min: 2, max: 10, step: 0.5, value: 4, unit: "mm", digits: 1, onInput: () => draw() });

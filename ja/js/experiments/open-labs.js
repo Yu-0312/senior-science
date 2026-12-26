@@ -8,8 +8,8 @@
   const LABS = {
     "u-tube-manometer": cfg("manometer", ["圧力の差 ΔP", 100, 18000, 5600, "Pa", 100, 0], ["液体の密度 ρ", 700, 13600, 1000, "kg/m³", 100, 0], "液面の高さの差", "cm", (p, rho) => p / (rho * 9.8) * 100, (a, b, o) => "圧力の差で " + PL.fmt(o, 1) + " cm の液面の差ができる"),
     "metal-specific-heat": cfg("calorimetry", ["金属のはじめの温度", 40, 180, 120, "°C", 1, 0], ["水のはじめの温度", 0, 40, 18, "°C", 1, 0], "熱平衡の温度", "°C", (tm, tw) => (0.35 * 0.45 * tm + 0.25 * 4.18 * tw) / (0.35 * 0.45 + 0.25 * 4.18), (a, b, o) => "混ぜたあとに近づく温度 " + PL.fmt(o, 1) + "°C"),
-    "heat-conduction": cfg("conduction", ["両端の温度差 ΔT", 5, 180, 70, "°C", 1, 0], ["棒の長さ L", 0.1, 2, 0.6, "m", 0.01, 2], "熱が伝わる速さ", "W", (dt, length) => 205 * 0.00012 * dt / length, (a, b, o) => "銅の棒で一定になった熱の流れは約 " + PL.fmt(o, 1) + " W"),
-    "seismic-triangulation": cfg("seismic", ["P 波と S 波の到着時刻の差", 1, 120, 28, "s", 1, 0], ["P 波の速さ", 4, 9, 6.2, "km/s", 0.1, 1], "観測点までの距離", "km", (dt, vp) => dt / (1 / 3.6 - 1 / vp), (a, b, o) => "1 つの観測点で見積もった震源までの距離 " + PL.fmt(o, 0) + " km"),
+    "heat-conduction": cfg("conduction", ["両端の温度差 ΔT", 5, 180, 70, "°C", 1, 0], ["棒の長さ L", 0.1, 2, 0.6, "m", 0.01, 2], "熱が伝わる速さ", "W", (dt, length) => 400 * 0.00012 * dt / length, (a, b, o) => "銅の棒で一定になった熱の流れは約 " + PL.fmt(o, 1) + " W"),
+    "seismic-triangulation": cfg("seismic", ["P 波と S 波の到着時刻の差", 1, 120, 28, "s", 1, 0], ["P 波の速さ", 4, 9, 6.2, "km/s", 0.1, 1], "観測点までの距離", "km", (dt, vp) => dt / (1.73 / vp - 1 / vp), (a, b, o) => "1 つの観測点で見積もった震源までの距離 " + PL.fmt(o, 0) + " km"),
     "string-harmonic-spectrum": cfg("harmonic", ["弦の長さ L", 0.2, 2.4, 0.8, "m", 0.01, 2], ["張力 T", 5, 240, 80, "N", 1, 0], "基本振動数 f₁", "Hz", (length, tension) => Math.sqrt(tension / 0.003) / (2 * length), (a, b, o) => "2 倍振動と 3 倍振動はそれぞれ " + PL.fmt(o * 2, 1) + "、" + PL.fmt(o * 3, 1) + " Hz"),
     "noise-barrier": cfg("noise", ["距離 r", 5, 160, 35, "m", 1, 0], ["防音壁でさえぎる量", 0, 35, 18, "dB", 1, 0], "音の強さ（相対値）", "%", (r, il) => 10000 / (r * r) * Math.pow(10, -il / 10), (a, b, o) => o < 1 ? "防音壁と距離で、音の強さは大きく下がっている" : "まだ距離を離すか、さえぎる量を増やす必要がある"),
     "lens-combination": cfg("lenses", ["凸レンズの焦点距離 f₁", 20, 60, 40, "cm", 1, 0], ["凹レンズの焦点距離 f₂", -180, -80, -120, "cm", 1, 0], "合成焦点距離", "cm", (f1, f2) => f1 * f2 / (f1 + f2), (a, b, o) => o > 0 ? "組み合わせても光を集める系のまま" : "凹レンズで、光を広げる系になる"),
@@ -18,7 +18,7 @@
     "voltage-divider": cfg("divider", ["入力電圧 Vᵢₙ", 1, 24, 12, "V", 0.5, 1], ["下の抵抗の割合", 0.05, 0.95, 0.42, "", 0.01, 2], "出力電圧 Vₒᵤₜ", "V", (vin, ratio) => vin * ratio, (a, b, o) => "R₂ が全体の抵抗にしめる割合 " + PL.fmt(b * 100, 0) + "%"),
     "rc-timer": cfg("rc", ["時刻 t", 0, 10, 2.2, "s", 0.1, 1], ["時定数 RC", 0.2, 5, 1.5, "s", 0.1, 1], "コンデンサーの電圧", "V", (t, tau) => 9 * (1 - Math.exp(-t / tau)), (a, b, o) => "時定数 " + PL.fmt(a / b, 2) + " 個分の時間がたった"),
     "electrolysis": cfg("electrolysis", ["電流 I", 0.1, 8, 2.4, "A", 0.1, 1], ["電流を流した時間 t", 10, 1800, 420, "s", 10, 0], "析出した銅の質量", "mg", (current, time) => current * time * 63.5 / (2 * 96485) * 1000, (a, b, o) => "流れた電気量 Q = " + PL.fmt(a * b, 0) + " C"),
-    "tangent-galvanometer": cfg("galvanometer", ["コイルの電流 I", 0, 5, 1.6, "A", 0.1, 1], ["コイルの半径 r", 0.04, 0.25, 0.1, "m", 0.01, 2], "磁針の振れの角", "°", (i, r) => Math.atan((4 * Math.PI * 1e-7 * 40 * i / (2 * r)) / 46e-6) * 180 / Math.PI, (a, b, o) => "磁針は地磁気とコイルの磁場を合成した向きを指す"),
+    "tangent-galvanometer": cfg("galvanometer", ["コイルの電流 I", 0, 0.5, 0.15, "A", 0.01, 2], ["コイルの半径 r", 0.04, 0.25, 0.1, "m", 0.01, 2], "磁針の振れの角", "°", (i, r) => Math.atan((4 * Math.PI * 1e-7 * 40 * i / (2 * r)) / 36e-6) * 180 / Math.PI, (a, b, o) => "磁針は地磁気とコイルの磁場を合成した向きを指す"),
     "cyclotron-frequency": cfg("cyclotron", ["磁場 B", 0.1, 3, 1.2, "T", 0.1, 1], ["粒子の質量比 m/mₚ", 0.2, 4, 1, "", 0.1, 1], "サイクロトロン振動数", "MHz", (b, ratio) => 15.25 * b / ratio, (a, b, o) => "相対性理論を考えなくてよい範囲では、軌道の半径に関係しない"),
     "mutual-induction": cfg("mutual", ["電流の変化の速さ ΔI/Δt", 0.1, 80, 18, "A/s", 0.1, 1], ["相互インダクタンス M", 0.001, 0.2, 0.04, "H", 0.001, 3], "誘導電圧", "V", (rate, mutual) => rate * mutual, (a, b, o) => "変化が速いほど、二次コイルの誘導電圧は大きい"),
     "geiger-statistics": cfg("geiger", ["平均のカウント率 R", 0.1, 200, 15, "回/s", 0.1, 1], ["測定時間", 1, 600, 60, "s", 1, 0], "統計的な標準偏差 σ", "回", (rate, time) => Math.sqrt(rate * time), (rate, time, o) => "全体のカウント数は約 " + PL.fmt(rate * time, 0) + " 回。相対誤差は約 " + PL.fmt(o / (rate * time) * 100, 1) + "%"),
@@ -197,14 +197,14 @@
       const ty = ry + rh / 2 + 8 * s + drop * (benchY - ry - 20 * s);
       ctx.fillStyle = "rgb(200,60,50)"; ctx.beginPath(); ctx.arc(x, ty, 4 * s, 0, PL.TAU); ctx.fill(); ctx.fillStyle = "rgb(170,176,186)"; ctx.fillRect(x - 0.8 * s, ty - 10 * s, 1.6 * s, 8 * s);
     }
-    AP.flowDots(ctx, [{ x: x0 + 20 * s, y: ry }, { x: x1 - 6 * s, y: ry }], t, 10 + 90 * clamp(P / 10, 0, 1), { color: "rgba(255,230,140,0.95)", gap: 26 * s, r: 2.4 * s });
+    AP.flowDots(ctx, [{ x: x0 + 20 * s, y: ry }, { x: x1 - 6 * s, y: ry }], t, 10 + 90 * clamp(P / 20, 0, 1), { color: "rgba(255,230,140,0.95)", gap: 26 * s, r: 2.4 * s });
     AP.thermometer(ctx, x0 + 26 * s, ry - 80 * s, ry - 8 * s, 8 * s, Th / 200); AP.thermometer(ctx, x1 - 16 * s, ry - 80 * s, ry - 8 * s, 8 * s, 20 / 200);
     TX(ctx, PL.fmt(Th, 0) + "°C", x0 + 38 * s, ry - 70 * s, 11, "left", "#d0553a"); TX(ctx, "20°C", x1 - 4 * s, ry - 70 * s, 11, "left", "#2f7fd8");
     const yd = ry - 30 * s;
     D.arrow(ctx, x0, yd, x1, yd, { color: PL.col("text-dim"), width: 1.3, head: 5 }); D.arrow(ctx, x1, yd, x0, yd, { color: PL.col("text-dim"), width: 1.3, head: 5 });
     TX(ctx, "銅の棒の長さ L = " + PL.fmt(Lr, 2) + " m", (x0 + x1) / 2, yd - 8 * s, 11, "center");
     TX(ctx, "ろうがとけ、熱い端のほうから画びょうが落ちていく", W - 16 * s, benchY + 22 * s, 10.5, "right", PL.col("text-dim"), 0);
-    TX(ctx, "P = kAΔT / L（銅は k = 205 W/m·K）", W - 16 * s, 42 * s, 11.5, "right");
+    TX(ctx, "P = kAΔT / L（銅 k = 400 W/m·K、A = 1.2 cm²）", W - 16 * s, 42 * s, 11.5, "right");
     label(ctx, 20, 18, "熱が伝わる速さ", PL.fmt(P, 2) + " W", c);
   };
 
@@ -239,7 +239,7 @@
     D.arrow(ctx, X(tP), dy0 + dh - 26 * s, X(tP + dt), dy0 + dh - 26 * s, { color: PL.col("text-dim"), width: 1.4, head: 5 });
     TX(ctx, "到着時刻の差 " + PL.fmt(dt, 0) + " s", (X(tP) + X(tP + dt)) / 2, dy0 + dh - 32 * s, 10.5, "center");
     TX(ctx, "観測点 A の地震計の記録（時間軸 0–" + Tm + " s）", dx0 + dw / 2, dy0 - 10 * s, 11, "center");
-    TX(ctx, "d = Δt ÷ (1/vₛ − 1/vₚ)，vₛ = 3.6 km/s", W - 16 * s, dy0 + dh + 26 * s, 11, "right");
+    TX(ctx, "d = Δt ÷ (1/vₛ − 1/vₚ)，vₛ = vₚ/1.73 = " + PL.fmt(vp / 1.73, 1) + " km/s", W - 16 * s, dy0 + dh + 26 * s, 11, "right");
     TX(ctx, "P 波の速さ vₚ = " + PL.fmt(vp, 1) + " km/s", W - 16 * s, dy0 + dh + 46 * s, 11, "right", PL.col("text-dim"), 0);
     label(ctx, 20, 12, "観測点までの距離", PL.fmt(d, 0) + " km", c);
   };
@@ -580,12 +580,12 @@
     ctx.lineWidth = 3 * s; ctx.strokeStyle = "rgb(214,52,44)"; ctx.beginPath(); ctx.moveTo(cx, cy - 4 * s); ctx.lineTo(cx + nx, cy - 4 * s + ny); ctx.stroke();
     ctx.strokeStyle = "rgb(52,98,178)"; ctx.beginPath(); ctx.moveTo(cx, cy - 4 * s); ctx.lineTo(cx - nx, cy - 4 * s - ny); ctx.stroke();
     AP.ringCoil(ctx, cx, cy, Rc * 0.32, Rc, { part: "front", turns: 5, depth: 10 * s, w: 3 * s });
-    const ps = AP.powerSupply(ctx, W * 0.56, benchY - 70 * s, 140 * s, 68 * s, PL.fmt(I, 1) + " A", { label: "電流", knob: fr(I, cfg.a) });
+    const ps = AP.powerSupply(ctx, W * 0.56, benchY - 70 * s, 140 * s, 68 * s, PL.fmt(I, 2) + " A", { label: "電流", knob: fr(I, cfg.a) });
     AP.cable(ctx, [{ x: cx - 12 * s, y: benchY - 12 * s }, { x: cx + 40 * s, y: benchY - 3 * s }, { x: ps.red.x, y: benchY - 3 * s }, ps.red], "rgb(186,54,48)", 2.4 * s, 2);
     AP.cable(ctx, [{ x: cx + 12 * s, y: benchY - 12 * s }, { x: cx + 50 * s, y: benchY - 6 * s }, { x: ps.black.x, y: benchY - 6 * s }, ps.black], "rgb(40,44,52)", 2.4 * s, 2);
     // 電流光點：速率 ∝ I，從電源 + 極沿導線進線圈、繞線圈前半圈，再回到 − 極；I = 0 時沒有電流就不畫
-    if (I > 0.02) {
-      const sI = t * 16 * s * I, fo = { gap: 18 * s, r: 2.2 * s, glow: 4 };
+    if (I > 0.004) {
+      const sI = t * 160 * s * I, fo = { gap: 18 * s, r: 2.2 * s, glow: 4 };
       PL.motion.flow(ctx, [ps.red, { x: ps.red.x, y: benchY - 3 * s }, { x: cx + 40 * s, y: benchY - 3 * s }, { x: cx - 12 * s, y: benchY - 12 * s }], sI, fo);
       PL.motion.flow(ctx, coilFront(cx + 5 * s, cy, Rc * 0.32, Rc, false), sI, fo);
       PL.motion.flow(ctx, [{ x: cx + 12 * s, y: benchY - 12 * s }, { x: cx + 50 * s, y: benchY - 6 * s }, { x: ps.black.x, y: benchY - 6 * s }, ps.black], sI, fo);
@@ -596,11 +596,11 @@
     const kt = knobTip(kn, fr(I, cfg.a)); gripOf(k, 0).place(kt.x, kt.y);
     const ix = W * 0.8, iy = H * 0.3, ir = 62 * s;
     AP.compass(ctx, ix, iy, ir, -Math.PI / 2 + rdN);
-    const bE = 46, bC = Math.tan(ra) * bE, sc = 1.2 * s;
+    const bE = 36, bC = Math.tan(ra) * bE, sc = 1.5 * s;
     D.arrow(ctx, ix, iy + ir + 80 * s, ix, iy + ir + 80 * s - bE * sc, { color: "#2f9a5a", width: 2.6, head: 7 });
-    D.arrow(ctx, ix, iy + ir + 80 * s, ix + Math.min(bC, 120) * sc, iy + ir + 80 * s, { color: "#e0843a", width: 2.6, head: 7 });
-    D.arrow(ctx, ix, iy + ir + 80 * s, ix + Math.min(bC, 120) * sc, iy + ir + 80 * s - bE * sc, { color: "#e0473c", width: 3, head: 8 });
-    TX(ctx, "地磁気", ix - 6 * s, iy + ir + 60 * s, 10, "right", "#2f9a5a"); TX(ctx, "コイルの磁場", ix + 6 * s, iy + ir + 96 * s, 10, "left", "#e0843a");
+    D.arrow(ctx, ix, iy + ir + 80 * s, ix + Math.min(bC, 96) * sc, iy + ir + 80 * s, { color: "#e0843a", width: 2.6, head: 7 });
+    D.arrow(ctx, ix, iy + ir + 80 * s, ix + Math.min(bC, 96) * sc, iy + ir + 80 * s - bE * sc, { color: "#e0473c", width: 3, head: 8 });
+    TX(ctx, "地磁気 36 μT", ix - 6 * s, iy + ir + 60 * s, 10, "right", "#2f9a5a"); TX(ctx, "コイルの磁場 " + PL.fmt(bC, 0) + " μT", ix + 6 * s, iy + ir + 96 * s, 10, "left", "#e0843a");
     TX(ctx, "上から見た図：磁針の振れ " + PL.fmt(th, 1) + "°", ix, iy - ir - 12 * s, 11, "center");
     TX(ctx, "コイルの半径 " + PL.fmt(r * 100, 0) + " cm、40 回巻き", cx, cy - Rc - 12 * s, 10.5, "center");
     TX(ctx, "tan θ = Bコイル / B地磁気", W - 16 * s, 42 * s, 12, "right");
@@ -785,11 +785,11 @@
     TX(ctx, "z = " + PL.fmt(z * 100, 0) + " cm", Math.max(cx + 30 * s, (cx + px) / 2), yd + 18 * s, 10.5, "center", "#e0843a");
     TX(ctx, "ホール素子のプローブ", px + 30 * s, cy - 12 * s, 10, "left", PL.col("text-dim"), 0);
     /*
-     * 探棒尖端旁的小羅盤：線圈軸線沿東西向擺放，地磁水平分量（46 μT）指北（穿入畫面）。
+     * 探棒尖端旁的小羅盤：線圈軸線沿東西向擺放，地磁水平分量（臺灣約 36 μT）指北（穿入畫面）。
      * 磁針停在合磁場方向 tan θ = B / B地磁；探棒一移動，B 改變，磁針擺過頭再阻尼停下。
      * 靠近線圈中心 B 大、磁針幾乎轉向軸線；遠離後 B 衰減，磁針轉回指北。
      */
-    const thN = follow(k, "needle", Math.atan(Bz / 46), { omega: 4.2, zeta: 0.16 }), ccy = cy + 22 * s;
+    const thN = follow(k, "needle", Math.atan(Bz / 36), { omega: 4.2, zeta: 0.16 }), ccy = cy + 22 * s;
     ctx.fillStyle = "rgb(248,248,244)"; ctx.beginPath(); ctx.ellipse(px, ccy, 18 * s, 7 * s, 0, 0, PL.TAU); ctx.fill(); ctx.strokeStyle = "rgb(190,150,70)"; ctx.lineWidth = 1.6; ctx.stroke();
     const nx = Math.sin(thN) * 15 * s, ny = -Math.cos(thN) * 5.5 * s;
     ctx.lineWidth = 2.4 * s; ctx.strokeStyle = "rgb(214,52,44)"; ctx.beginPath(); ctx.moveTo(px, ccy); ctx.lineTo(px + nx, ccy + ny); ctx.stroke();
@@ -896,55 +896,28 @@
 
   Object.keys(LABS).forEach(id => { LABS[id].id = id; });
 
-  Object.entries(LABS).forEach(([id, config]) => {
-    // 蓋革統計改為下方專屬實作：一秒一秒計數，σ≈√N 要自己跑出來
-    if (id === "geiger-statistics") return;
-    PL.register(id, { build(root) {
-      const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, 0.58, 920);
-      PL.ui.caption(cv, CAP[id] || "");
-      const digits = param => param[6] == null ? 2 : param[6];
-      // st.aLive：播放中由 TICK 推進的連續值（滑桿本身有步距，直接讀會一格一格跳）；使用者一動滑桿就作廢
-      const st = {};
-      // onInput 會把滑桿值當第一個參數傳進來，render 的第一個參數是 dt，所以要包一層
-      const a = PL.ui.slider(L.controls, { label: config.a[0], min: config.a[1], max: config.a[2], value: config.a[3], step: config.a[5], unit: config.a[4], digits: digits(config.a), onInput: () => { st.aLive = null; render(); } });
-      const b = PL.ui.slider(L.controls, { label: config.b[0], min: config.b[1], max: config.b[2], value: config.b[3], step: config.b[5], unit: config.b[4], digits: digits(config.b), onInput: () => render() });
-      const aNow = () => st.aLive != null ? st.aLive : a.get();
-      const grips = GRIPS[id] ? GRIPS[id](cv, a, b, st, config) : [];
-      PL.ui.note(L.controls, PL.templateGuide(id, config));
-      PL.ui.note(L.controls, "この問題では測定点を続けて記録できます。データの数に上限はありません。記録した点は、関係のグラフに白丸でかかれます。");
-      const records = [];
-      const actions = PL.ui.buttonRow(L.controls);
-      PL.ui.button(actions, "測定点を記録", () => { records.push({ a: aNow(), b: b.get(), out: config.calc(aNow(), b.get()) }); render(); }, { primary: true });
-      PL.ui.button(actions, "記録を消す", () => { records.length = 0; render(); });
-      const readout = PL.ui.readout(L.readouts, { label: config.output, unit: config.unit });
-      const aReadout = PL.ui.readout(L.readouts, { label: config.a[0], unit: config.a[4] });
-      const bReadout = PL.ui.readout(L.readouts, { label: config.b[0], unit: config.b[4] });
-      const nReadout = PL.ui.readout(L.readouts, { label: "測定の記録", unit: "件" });
-      const conclusion = PL.ui.readout(L.readouts, { label: "モデルの読み取り" });
-      const chart = PL.ui.chart(PL.ui.charts(root), { title: config.output + "関係のグラフ", cap: "グラフは 2 つ目のパラメータを固定しています。明るい点はいまの設定、白丸はこれまでに記録したすべての測定データです。" });
-      let elapsed = 0, animation;
-      // 一次性的動作跑完就停，拖回起點重來
-      const once = PL.motion.onceDriver(cv, { get: () => elapsed, set: v => { elapsed = v; }, render: () => render() });
-      function render(dt) {
-        dt = dt > 0 ? dt : 0;
-        if (dt && TICK[id]) { TICK[id](dt, a, b, st, config); if (st.ended && animation && animation.running) animation.stop(); }
-        const av = aNow(), bv = b.get(), out = config.calc(av, bv);
-        once.before();
-        scene(cv, config, av, bv, out, elapsed, Object.assign({ dt, running: !!(animation && animation.running), st, grips }, once.kit(elapsed)));
-        once.after();
-        readout.set(out, Math.abs(out) < 10 ? 3 : 2); aReadout.set(av, digits(config.a)); bReadout.set(bv, digits(config.b)); nReadout.set(records.length, 0); conclusion.set(config.status(av, bv, out));
-        chart.setCap(PL.ui.relationChart(chart, {
-          a: config.a, b: config.b, av: av, bv: bv,
-          calc: config.calc, output: config.output, unit: config.unit, sweep: config.sweep,
-          extra: function (g) { records.forEach(p => g.dot(p.a, p.out, { color: PL.col("text-dim"), r: 3 })); }
-        }));
-      }
-      animation = PL.loop(dt => { if (dt) elapsed = once.advance(elapsed, dt); render(dt); });
-      once.attach(animation);
-      cv.onResize(() => render()); chart.onResize(() => render()); render(); animation.start();
-      return { stop() { animation.stop(); cv.destroy(); chart.destroy(); }, rerender: () => render() };
-    }});
-  });
+  // 蓋革統計有下方專屬的實作：一秒一秒計數，σ≈√N 要自己跑出來
+  Object.keys(LABS).filter(id => id !== "geiger-statistics").forEach(id => PL.register(id, { build(root) {
+    // st.aLive：播放中由 TICK 推進的連續值（滑桿本身有步距，直接讀會一格一格跳）；使用者一動滑桿就作廢
+    const st = {}, records = [];
+    let grips = [];
+    const now = B => st.aLive != null ? st.aLive : B.a.get();
+    return PL.bench(root, id, LABS[id], {
+      caption: CAP[id], ratio: 0.58, places: v => v < 10 ? 3 : 2, live: now,
+      input(B, key) { if (key === "a") st.aLive = null; },
+      buttons(B) {
+        PL.ui.note(B.L.controls, "この問題では測定点を続けて記録できます。データの数に上限はありません。記録した点は、関係のグラフに白丸でかかれます。");
+        const row = PL.ui.buttonRow(B.L.controls);
+        PL.ui.button(row, "測定点を記録", () => { records.push({ a: now(B), out: B.cfg.calc(now(B), B.b.get()) }); B.render(); }, { primary: true });
+        PL.ui.button(row, "記録を消す", () => { records.length = 0; B.render(); });
+      },
+      setup(B) { if (GRIPS[id]) grips = GRIPS[id](B.cv, B.a, B.b, st, B.cfg); },
+      tick(B, dt) { if (TICK[id]) { TICK[id](dt, B.a, B.b, st, B.cfg); if (st.ended && B.loop && B.loop.running) B.loop.stop(); } },
+      scene(B, s) { scene(B.cv, B.cfg, s.a, s.b, s.v, s.t, Object.assign({ dt: s.dt, running: s.running, st, grips }, s.kit)); },
+      records: () => records.length,
+      extra: (B, g) => records.forEach(p => g.dot(p.a, p.out, { color: PL.col("text-dim"), r: 3 }))
+    });
+  } }));
 
   /*
    * 蓋革統計：一秒一秒計數

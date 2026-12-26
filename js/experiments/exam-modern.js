@@ -66,6 +66,8 @@
   const EL = "H氫 He氦 Li鋰 Be鈹 B硼 C碳 N氮 O氧 F氟 Ne氖 Na鈉 Mg鎂 Al鋁 Si矽 P磷 S硫 Cl氯 Ar氬 K鉀 Ca鈣".split(" ").map(s => ({ s: s.replace(/[^A-Za-z]/g, ""), zh: s.replace(/[A-Za-z]/g, "") }));
   // 各元素的穩定同位素質量數（第一個是自然界最多的）
   const STABLE = "1 2|4 3|7 6|9|11 10|12 13|14 15|16 18 17|19|20 22 21|23|24 26 25|27|28 29 30|31|32 34 33 36|35 37|40 36 38|39 41|40 44 42 48 43 46".split("|").map(s => s.split(" ").map(Number));
+  // 目前觀測過的同位素，中子數最少與最多到哪裡（Z = 1～20；上限超過滑桿範圍的不列）。範圍外的組合只是數字，不是真的原子核
+  const N_LEAST = [0, 1, 1, 2, 2, 2, 2, 3, 4, 5, 6, 6, 7, 8, 10, 10, 11, 11, 12, 14], N_MOST = [6, 8, 10, 12, 16, 17, 18, 20, 22, 24];
   PL.register("atom-structure", { build(root) {
     const AP = ap();
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
@@ -207,7 +209,8 @@
       if (q) D.text(ctx, (Math.abs(q) > 1 ? Math.abs(q) : "") + (q > 0 ? "+" : "−"), sx + sw + 3, sy - fs * 0.56, { size: fs * 0.42, color: q > 0 ? "#d9463b" : "#2f6fd0", weight: "700" });
       const st = STABLE[z - 1], nick = z === 1 ? ["", "氕", "氘", "氚"][A] || "" : "";
       const name = el.zh + "-" + A + (nick ? "（" + nick + "）" : "");
-      const iso = A === st[0] ? "最常見的核種" : st.includes(A) ? "穩定同位素" : "不穩定（放射性）";
+      const few = n < N_LEAST[z - 1], many = n > (N_MOST[z - 1] || Infinity);
+      const iso = A === st[0] ? "最常見的核種" : st.includes(A) ? "穩定同位素" : few ? "中子太少，沒有人看過這種原子核" : many ? "中子太多，沒有人看過這種原子核" : "不穩定（放射性）";
       const ion = q === 0 ? "中性原子" : q > 0 ? "陽離子（少 " + q + " 個電子）" : "陰離子（多 " + -q + " 個電子）";
       const fz = 11 * k, ly = sy + fs * 0.5;
       D.text(ctx, name + "｜" + ion, x0 + w0 / 2, ly, { color: PL.col("text"), size: fz, align: "center", weight: "700" });
@@ -243,7 +246,7 @@
       rA.set(A, 0); rQ.set(q, 0);
       const mN = z * 1.007276 + n * 1.008665, mT = mN + ne * 0.000549;
       rM.set(mT, 4); rF.set(mN / mT * 100, 3); rR.set(1.2 * Math.cbrt(A), 2);
-      vd.set(name + "：" + ion + "，" + iso + (z === 1 && A === 3 ? "（氚會 β 衰變）" : z === 6 && A === 14 ? "（碳-14 用於定年）" : ""), q !== 0 ? "warn" : iso === "不穩定（放射性）" ? "bad" : "ok");
+      vd.set(name + "：" + ion + "，" + iso + (z === 1 && A === 3 ? "（氚會 β 衰變）" : z === 6 && A === 14 ? "（碳-14 用於定年）" : ""), q !== 0 ? "warn" : st.includes(A) ? "ok" : "bad");
       cz.set(0, "Z = " + z + " → " + el.zh + "（" + el.s + "）"); cz.set(1, "N = " + n + " → A = " + A); cz.set(2, ne + " 個電子 → " + (q === 0 ? "中性" : (q > 0 ? "+" : "−") + Math.abs(q) + "e"));
     }
     clock = PL.motion.clock(() => draw(), { ambient: true });
@@ -530,7 +533,7 @@
       const p = h / (lm * 1e-9);
       rLam.set(lm, 4); rP.set(p * 1e24, 3); rV.set(p / me / 1e6, 3); rDy.set(dy, 3);
       dv.set(0, lm, 4); dv.set(1, lm / Math.sqrt(1836), 5); dv.set(2, lm / 1836, 6);
-      vd.set("λ = " + lm.toFixed(3) + " nm（比可見光短約 " + Math.round(550 / lm) + " 倍）→ 條紋間距 " + dy.toFixed(2) + " mm" + (dy < 0.3 ? "：很密，λ 短的波鑑別率高" : ""), dy < 0.3 ? "warn" : "ok");
+      vd.set("λ = " + lm.toFixed(3) + " nm（比可見光短約 " + PL.fmt(Number((550 / lm).toPrecision(2)), 0) + " 倍）→ 條紋間距 " + dy.toFixed(2) + " mm" + (dy < 0.3 ? "：很密，λ 短的波鑑別率高" : ""), dy < 0.3 ? "warn" : "ok");
     }
     reset();
     clock = PL.motion.clock(dt => { step(Math.min(dt, 0.05)); draw(); }, { ambient: true });
@@ -713,8 +716,9 @@
     PL.ui.section(L.controls, "原子核");
     const sIdx = PL.ui.slider(L.controls, { label: "原子核", min: 0, max: NUC.length - 1, step: 1, value: 3, fmt: v => (NUC[PL.clamp(Math.round(v), 0, NUC.length - 1)] || NUC[0])[0], onInput: () => draw() });
     const sSep = PL.ui.slider(L.controls, { label: "把原子核拆開（外加能量）", min: 0, max: 100, step: 1, value: 0, unit: "%", digits: 0, onInput: () => draw() });
-    const chip = PL.ui.chipGroup(L.controls, { value: "one", options: [{ value: "one", label: "單一原子核" }, { value: "fis", label: "鈾-235 分裂" }, { value: "fus", label: "氘氚融合" }], onChange: v => { mode = v; stripT0 = clock ? clock.t : 0; draw(); } });
-    const go = (m, i) => { mode = m; stripT0 = clock ? clock.t : 0; chip.set(m); if (i != null) { sIdx.set(i); sSep.set(0); } draw(); };
+    const chip = PL.ui.chipGroup(L.controls, { value: "one", mode: "看哪一種", options: [{ value: "one", label: "單一原子核" }, { value: "fis", label: "鈾-235 分裂" }, { value: "fus", label: "氘氚融合" }], onChange: v => go(v) });
+    /* 分裂與融合只看整個反應，用不到「哪一種原子核」「拆開多少」：兩根滑桿收起來 */
+    const go = (m, i) => { mode = m; stripT0 = clock ? clock.t : 0; chip.set(m); [sIdx, sSep].forEach(s => s.show(m === "one")); if (i != null) { sIdx.set(i); sSep.set(0); } draw(); };
     PL.ui.presets(L.controls, { label: "考題情境", options: [
       { label: "氦-4（α 粒子）", apply: () => go("one", 3) }, { label: "鐵-56（最穩定附近）", apply: () => go("one", 10) },
       { label: "鈾-235", apply: () => go("one", 15) }, { label: "²³⁵U 分裂放多少能？", apply: () => go("fis") }, { label: "²H + ³H 融合放多少能？", apply: () => go("fus") }] });

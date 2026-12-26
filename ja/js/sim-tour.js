@@ -75,7 +75,7 @@
     const used = [];
     const move = (r, lead) => {
       used.push(r.slider);
-      steps.push({ kind: "move", rel: r, text: lead + "「" + r.slider.label + "」だけ。" + val(r.slider.min, r.slider.digits) + " から " + withUnit(val(r.slider.max, r.slider.digits), r.slider.unit) + " まで。見るのは「" + r.readout.label + "」。" });
+      steps.push({ kind: "move", rel: r, text: lead + "「" + r.slider.label + "」だけ。" + val(r.from, r.slider.digits) + " から " + withUnit(val(r.to, r.slider.digits), r.slider.unit) + " まで。見るのは「" + r.readout.label + "」。" });
     };
     if (main) {
       move(main, "動かすのは");

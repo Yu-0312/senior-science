@@ -119,6 +119,12 @@
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
   }});
 
+  /*
+   * 單一透鏡或面鏡成的像：放大率為負就是倒立的實像，為正就是正立的虛像；大小看 |m|。
+   * 凹透鏡與凸面鏡的虛像一定是縮小的，以前一律寫「正立放大虛像」。
+   */
+  const imageOf = m => { const k = Math.abs(m); return m > 0 ? (k > 1 ? "正立で拡大した虚像" : "正立で縮小した虚像") : Math.abs(k - 1) < 0.005 ? "倒立で同じ大きさの実像" : k > 1 ? "倒立で拡大した実像" : "倒立で縮小した実像"; };
+
   /* 透鏡成像
    *
    * 這一版把示意圖換成光具座：導軌上有蠟燭、透鏡與光屏，刻度是真的公分。
@@ -133,21 +139,21 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
     const cv = PL.canvas.create(L.canvasWrap, 0.58);
     const BENCH_CM = 120, LENS_CM = 45, OBJ_H_CM = 12;
-    const sType = PL.ui.select(L.controls, { label: "レンズ", value: "conv", options: [{ value: "conv", label: "凸レンズ（光を集める）" }, { value: "div", label: "凹レンズ（光を広げる）" }], onChange: draw });
+    const sType = PL.ui.select(L.controls, { label: "レンズ", value: "conv", mode: true, options: [{ value: "conv", label: "凸レンズ（光を集める）" }, { value: "div", label: "凹レンズ（光を広げる）" }], onChange: draw });
     const sF = PL.ui.slider(L.controls, { label: "焦点距離 |f|", min: 8, max: 30, step: 1, value: 15, unit: "cm", digits: 0, onInput: draw });
-    const sP = PL.ui.slider(L.controls, { label: "物体までの距離 u", min: 10, max: 40, step: 1, value: 34, unit: "cm", digits: 0, onInput: draw });
-    const rQ = PL.ui.readout(L.readouts, { label: "像までの距離 v", unit: "cm" });
+    const sP = PL.ui.slider(L.controls, { label: "物体までの距離 p", min: 10, max: 40, step: 1, value: 34, unit: "cm", digits: 0, onInput: draw });
+    const rQ = PL.ui.readout(L.readouts, { label: "像までの距離 q", unit: "cm" });
     const rM = PL.ui.readout(L.readouts, { label: "倍率 m", unit: "" });
     const rType = PL.ui.readout(L.readouts, { label: "像" });
     const rZone = PL.ui.readout(L.readouts, { label: "物体までの距離の範囲" });
 
     function zoneOf(u, f, conv) {
       if (!conv) return "凹レンズ：いつも正立で縮小した虚像";
-      if (Math.abs(u - f) < 0.5) return "u = f：像はできない（平行光線になって出ていく）";
-      if (u < f) return "u < f：正立で拡大した虚像（虫めがね）";
-      if (Math.abs(u - 2 * f) < 0.5) return "u = 2f：倒立で同じ大きさの実像";
-      if (u > 2 * f) return "u > 2f：倒立で縮小した実像（カメラ）";
-      return "f < u < 2f：倒立で拡大した実像（プロジェクター）";
+      if (Math.abs(u - f) < 0.5) return "p = f：像はできない（平行光線になって出ていく）";
+      if (u < f) return "p < f：正立で拡大した虚像（虫めがね）";
+      if (Math.abs(u - 2 * f) < 0.5) return "p = 2f：倒立で同じ大きさの実像";
+      if (u > 2 * f) return "p > 2f：倒立で縮小した実像（カメラ）";
+      return "f < p < 2f：倒立で拡大した実像（プロジェクター）";
     }
 
     // 直接抓蠟燭在導軌上滑：位置換算成物距（透鏡固定在 LENS_CM）
@@ -285,8 +291,7 @@
         rQ.set("像はできない"); rM.set("—"); rType.set("平行光線になって出ていく");
       } else {
         rQ.set(v, 1); rM.set(m, 2);
-        rType.set(real ? (Math.abs(m) > 1 ? "倒立で拡大した実像" : Math.abs(m) < 1 ? "倒立で縮小した実像" : "倒立で同じ大きさの実像")
-                       : "正立で拡大した虚像");
+        rType.set(imageOf(m));
       }
       rZone.set(zoneOf(u, Math.abs(f), conv));
       cv.state = { conv, f: Math.abs(f), u, v, m, real, hObj: OBJ_H_CM, lens: LENS_CM, bench: BENCH_CM, screen: screenCm, off: offRail, t: clock.t };
@@ -300,10 +305,10 @@
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
     const cv = PL.canvas.create(L.canvasWrap, 0.58);
     const BENCH_CM = 120, MIRROR_CM = 104, OBJ_H_CM = 12;
-    const sType = PL.ui.select(L.controls, { label: "鏡", value: "concave", options: [{ value: "concave", label: "凹面鏡（光を集める）" }, { value: "convex", label: "凸面鏡（光を広げる）" }], onChange: draw });
+    const sType = PL.ui.select(L.controls, { label: "鏡", value: "concave", mode: true, options: [{ value: "concave", label: "凹面鏡（光を集める）" }, { value: "convex", label: "凸面鏡（光を広げる）" }], onChange: draw });
     const sF = PL.ui.slider(L.controls, { label: "焦点距離 |f|", min: 8, max: 30, step: 1, value: 18, unit: "cm", digits: 0, onInput: draw });
-    const sP = PL.ui.slider(L.controls, { label: "物体までの距離 u", min: 10, max: 50, step: 1, value: 30, unit: "cm", digits: 0, onInput: draw });
-    const rQ = PL.ui.readout(L.readouts, { label: "像までの距離 v", unit: "cm" });
+    const sP = PL.ui.slider(L.controls, { label: "物体までの距離 p", min: 10, max: 50, step: 1, value: 30, unit: "cm", digits: 0, onInput: draw });
+    const rQ = PL.ui.readout(L.readouts, { label: "像までの距離 q", unit: "cm" });
     const rM = PL.ui.readout(L.readouts, { label: "倍率 m", unit: "" });
     const rType = PL.ui.readout(L.readouts, { label: "像" });
     // 直接抓蠟燭在導軌上滑：面鏡固定在導軌右端，位置換算成物距
@@ -392,7 +397,7 @@
         D.arrow(ctx, img.x, cy, img.x, img.y, { color: MC(), width: 2.4, label: virtual ? "虚像" : "実像", dash: virtual ? [4, 3] : null });
         const vcm = (xm - img.x) / pxPerCm, m = -(img.y - cy) / hoPx;
         rQ.set(vcm, 1); rM.set(m, 2);
-        rType.set(virtual ? "正立で拡大した虚像" : (Math.abs(m) > 1 ? "倒立で拡大した実像" : "倒立で縮小した実像"));
+        rType.set(imageOf(m));
         if (virtual) D.text(ctx, "虚像は鏡の後ろにできるので、スクリーンに映らない", xm, cy - 86, { color: PL.col("text-dim"), size: 11, align: "center" });
       } else {
         rQ.set("像はできない"); rM.set("—"); rType.set("反射すると平行光線になる");
@@ -570,7 +575,7 @@
     PL.ui.section(L.controls, "スリット");
     let mode = "double";
     PL.ui.chipGroup(L.controls, {
-      value: "double",
+      value: "double", mode: "スリット",
       options: [
         { value: "double", label: "二重スリット" },
         { value: "single", label: "単スリット" },
@@ -581,7 +586,7 @@
 
     PL.ui.section(L.controls, "光子の出し方");
     const sRate = PL.ui.slider(L.controls, { label: "1 秒あたりの光子の数", min: 1, max: 400, step: 1, value: 1, unit: "個/s", digits: 0 });
-    const cDetect = PL.ui.checkbox(L.controls, { label: "スリットに検出器をつける（どちらのスリットを通ったか測る）", checked: false, onChange: clear });
+    const cDetect = PL.ui.checkbox(L.controls, { label: "スリットに検出器をつける（どちらのスリットを通ったか測る）", checked: false, mode: true, onChange: clear });
 
     const row = PL.ui.buttonRow(L.controls);
     const bPause = PL.ui.button(row, "発射を止める", () => { paused = !paused; bPause.textContent = paused ? "発射を続ける" : "発射を止める"; }, { primary: true });
@@ -593,7 +598,7 @@
       "次に「500 個を一度に」を押すと、しまがひとりでに現れます。干渉は光子どうしがはたらき合うのではなく、光子 1 個でも起こります。" +
       "それから検出器をつけると、しまはすぐに消え、外すとまた現れます。最後に「二重スリット」と「単スリット 2 本分のたし算」を比べると、違いが干渉の項です。");
 
-    const rDx = PL.ui.readout(L.readouts, { label: "しまの間隔 Δx", unit: "mm" });
+    const rDx = PL.ui.readout(L.readouts, { label: "しまの間隔 Δy", unit: "mm" });
     const rCount = PL.ui.readout(L.readouts, { label: "たまった光子", unit: "個" });
     const rVis = PL.ui.readout(L.readouts, { label: "しまのコントラスト", unit: "" });
     const rMode = PL.ui.readout(L.readouts, { label: "干渉の状態" });
@@ -617,7 +622,7 @@
       return Math.max(6, dx * 6);
     }
     function fringeSpacing() {
-      // Δx = λL/d，λ 由 nm 轉 m、d 由 mm 轉 m，結果再轉回 mm
+      // Δy = λL/d，λ 由 nm 轉 m、d 由 mm 轉 m，結果再轉回 mm
       return (sLam.get() * 1e-9) * sL.get() / (sD.get() * 1e-3) * 1000;
     }
 
@@ -668,7 +673,7 @@
      * 取樣範圍必須只涵蓋「一個條紋間距」的一半，不能掃過整個螢幕。
      * 因為單縫繞射的包絡本身就會由中央往外遞減，掃太寬的話，
      * 即使完全沒有干涉也會量到 0.46 的假對比度——那是包絡的起伏，
-     * 不是條紋。限制在 ±Δx/2 之內，包絡幾乎是平的，量到的才是干涉條紋本身。
+     * 不是條紋。限制在 ±Δy/2 之內，包絡幾乎是平的，量到的才是干涉條紋本身。
      */
     function visibility() {
       const window = fringeSpacing() / 2;
@@ -787,7 +792,7 @@
           if (Y < 30 || Y > H - 56) continue;
           D.line(ctx, screenX + 42, Y, screenX + 50, Y, m, 1.4);
         }
-        D.text(ctx, "Δx=" + dx.toFixed(2) + "mm", screenX - 4, 18,
+        D.text(ctx, "Δy = " + dx.toFixed(2) + " mm", screenX - 4, 18,
           { color: m, size: 10, weight: "700" });
       }
 
@@ -800,10 +805,10 @@
             ? "単スリットには回折の包絡線だけがあり、細いしまはありません。"
             : "光子 1 個 1 個がどこに着くかはでたらめですが、たまっていくと干渉の模様になります。");
 
-      rDx.set(dx, 3);
+      rDx.set(mode === "double" && !cDetect.get() ? dx : "しまがない", 3);      // 單縫、裝了偵測器都沒有等距的條紋可以量
       rCount.set(hits.length, 0);
       rVis.set(vis, 2);
-      rMode.set(mode === "double" && !cDetect.get() ? "干渉あり" : "干渉なし");
+      rMode.set(mode === "single" ? "回折だけ" : mode === "double" && !cDetect.get() ? "干渉あり" : "干渉なし");
       cv.state = { lam: sLam.get(), rgb: lamColor, d: sD.get(), a: sW.get(), L: sL.get(), mode, detect: cDetect.get(), hits, flying, half, dx, vis, rate: sRate.get(), at: intensity, peak: mode === "single" ? 1 : 4 };
     }
 
@@ -888,11 +893,12 @@
   PL.register("diffraction", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
-    const sA = PL.ui.slider(L.controls, { label: "スリットの幅 a", min: 20, max: 120, step: 5, value: 60, unit: "", digits: 0, onInput: () => draw() });
+    const sA = PL.ui.slider(L.controls, { label: "スリットの幅 a", min: 20, max: 120, step: 5, value: 60, unit: "μm", digits: 0, onInput: () => draw() });
     const sLam = PL.ui.slider(L.controls, { label: "波長 λ", min: 400, max: 700, step: 10, value: 550, unit: "nm", digits: 0, onInput: () => draw() });
-    PL.ui.note(L.controls, "スリットが細く、波長が長いほど、中央の明るい部分は広く、回折が目立ちます。最初の暗い所は a sinθ = λ の位置です。");
-    const rW = PL.ui.readout(L.readouts, { label: "中央の明るい部分の半分の幅（相対値）", unit: "" });
-    const UM = 1.2;                                   // 光屏位置的顯示範圍（相對單位）
+    PL.ui.note(L.controls, "スリットが狭く、波長が長いほど、中央の明線は広く、回折がはっきりします。1 番目の暗線は a sinθ = λ の位置、スクリーンは 2 m 先です。");
+    const rW = PL.ui.readout(L.readouts, { label: "中央の明線の半分の幅 λL/a", unit: "mm" });
+    const rTh = PL.ui.readout(L.readouts, { label: "1 番目の暗線の角度 θ", unit: "°" });
+    const UM = 1.2, MM = 80;                          // 光屏位置的顯示範圍（內部單位）；1 單位 = 80 mm（L = 2 m）
     /*
      * 狹縫寬在畫面上的開口：刻意畫得比真實比例大，讓上刀片可以用手拖。
      * 開口占板高 GAP0 ~ GAP0 + GAPK；拖曳把手就是下刀片的邊緣。
@@ -987,12 +993,12 @@
       D.text(ctx, lit < 1 ? "スクリーンを正面から見た図（光が届いたら）" : "スクリーンを正面から見た図", gx + 6, by + bh2 - 8, { color: "rgba(230,236,248,0.75)", size: 9.5 });
       /* 下方：強度曲線 */
       const gy = by + bh2 + 26, gh = H - gy - 22;
-      const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: -UM, x1: UM, y0: 0, y1: 1.05 });
-      g.frame({ title: "回折の強さの分布 I ∝ sinc²", xlabel: "スクリーン上の位置" }); g.grid(6, 4);
-      g.fn(I, { color: col, width: 2.2, samples: 320 });
-      g.vline(u1, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
-      g.vline(-u1, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
-      rW.set(u1, 3);
+      const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: -UM * MM, x1: UM * MM, y0: 0, y1: 1.05 });
+      g.frame({ title: "回折の強さの分布 I ∝ sinc²", xlabel: "スクリーンの位置 (mm)" }); g.grid(6, 4);
+      g.fn(x => I(x / MM), { color: col, width: 2.2, samples: 320 });
+      g.vline(u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
+      g.vline(-u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
+      rW.set(u1 * MM, 1); rTh.set(Math.asin(sLam.get() / 1000 / a) * 180 / Math.PI, 2);
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };

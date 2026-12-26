@@ -222,18 +222,27 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.6, 840);
 
     const BOX_W = 1.0, BOX_H = 0.62;      // 容器的模型尺寸（無單位，僅作幾何用）
+    /*
+     * 模型裡的數字換成真的單位（以前讀數寫「壓力 4.832」，沒有單位，也沒辦法和 nRT 對帳）：
+     *   一顆代表 10²¹ 個氮氣分子，汽缸全長是 5 L。
+     *   300 K 時模型的方均根速率 V0 = 0.42 × 1.15，對應氮氣的 √(3RT/M) = 517 m/s。
+     *   模型的壓力是「單位時間、單位長度的動量變化」，兩邊各自滿足 P·V = N·k·T，比值是常數 PK。
+     */
+    const KB = 1.380649e-23, DOT = 1e21, VMAX = 5, V0 = 0.42 * 1.15;
+    const MS = Math.sqrt(3 * 8.314 * 300 / 0.028) / V0, KEK = 1.5 * KB * 300 * 1e21 / (0.5 * V0 * V0);
+    const PK = DOT * KB * 300 * 2 * BOX_H / (VMAX * 1e-3 * V0 * V0) / 1000;
     let particles = [];
     let pistonX = 0.78;                    // 活塞位置（0～1，佔容器寬的比例）
-    let impulseAcc = 0, sampleTime = 0, pressure = 0;
-    let speedHist = new Array(28).fill(0);
+    let impulseAcc = 0, sampleTime = 0, shown = 0, pressure = 0;
+    let speedHist = new Array(25).fill(0);
 
     PL.ui.section(L.controls, "気体の状態");
     const sN = PL.ui.slider(L.controls, { label: "分子の数 N", min: 20, max: 240, step: 10, value: 90, unit: "個", digits: 0, onInput: rebuild });
     const sT = PL.ui.slider(L.controls, { label: "温度 T", min: 100, max: 900, step: 25, value: 300, unit: "K", digits: 0, onInput: retemp });
     /* 活塞位置原本只在 stepPhysics 裡讀取，暫停時推活塞畫面完全不動——
        而「把體積壓小」正是波以耳定律要學生親手做的那個動作。 */
-    const sPiston = PL.ui.slider(L.controls, { label: "ピストンの位置（体積）", min: 0.25, max: 0.98, step: 0.01, value: 0.78, unit: "", digits: 2,
-      onInput: v => { pistonX = v; } });
+    const sPiston = PL.ui.slider(L.controls, { label: "体積 V", min: 1.25, max: 4.9, step: 0.05, value: 3.9, unit: "L", digits: 2,
+      onInput: v => { pistonX = v / VMAX; count(); } });
 
     PL.ui.section(L.controls, "表示");
     const layers = PL.ui.chipGroup(L.controls, {
@@ -248,19 +257,18 @@
     PL.ui.button(row, "分子をまきなおす", rebuild, { primary: true });
 
     PL.ui.note(L.controls,
-      "圧力の値は PV=nRT で計算したものではなく、分子が右側のピストンに実際にぶつかったときの運動量の変化を数えたものです。" +
+      "1 粒は窒素分子 10²¹ 個を表します。圧力の値は PV = nRT で計算したものではなく、400 秒の間に分子が 1 粒ずつピストンに何回、どれだけの強さで当たるかを数えて足したものです。" +
       "温度を固定して、ピストンをゆっくり左へ押します。体積が小さくなると圧力は大きくなりますが、P×V はほとんど変わりません（ボイルの法則）。" +
       "次に温度を 100 K から 900 K まで上げて、分子が速くなり、速さの分布全体が右へ移る様子を見ます。");
 
-    const rP = PL.ui.readout(L.readouts, { label: "圧力（測定値）", unit: "" });
-    const rV = PL.ui.readout(L.readouts, { label: "体積 V", unit: "" });
-    const rPV = PL.ui.readout(L.readouts, { label: "P × V", unit: "" });
-    const rVrms = PL.ui.readout(L.readouts, { label: "二乗平均速度", unit: "" });
-    const rKE = PL.ui.readout(L.readouts, { label: "平均の運動エネルギー", unit: "" });
+    const rP = PL.ui.readout(L.readouts, { label: "圧力 P（測定）", unit: "kPa" });
+    const rPV = PL.ui.readout(L.readouts, { label: "P × V", unit: "J" });
+    const rVrms = PL.ui.readout(L.readouts, { label: "二乗平均速度", unit: "m/s" });
+    const rKE = PL.ui.readout(L.readouts, { label: "平均の運動エネルギー", unit: "×10⁻²¹ J" });
 
     // 活塞左右推拉 → 體積；電熱板旋鈕上下拖 → 溫度
     let gOx = 0, gBw = 1;
-    const gPiston = PL.ui.handle(cv, { slider: sPiston, label: "ピストン（左右に押したり引いたりして体積を変える）", toValue: x => (x - 7 - gOx) / gBw });
+    const gPiston = PL.ui.handle(cv, { slider: sPiston, label: "ピストン（左右に押したり引いたりして体積を変える）", toValue: x => (x - 7 - gOx) / gBw * VMAX });
     const gHeat = PL.ui.handle(cv, relGrip(sT, 5, "ホットプレートのつまみ（上下に引いて温度を調節）"));
 
     const cc = PL.ui.chart(PL.ui.charts(root), {
@@ -274,8 +282,13 @@
     function rebuild() {
       const n = sN.get();
       particles = [];
+      /*
+       * 兩個方向的速度各自是常態分布，合起來才是馬克士威分布。
+       * 分子之間不互撞，一開始灑成什麼樣子就會一直是那樣：
+       * 以前用均勻亂數灑，直方圖永遠是一塊平台，和旁邊畫的理論曲線對不起來。
+       */
       for (let i = 0; i < n; i += 1) {
-        const sp = speedScale() * (0.5 + Math.random() * 1.1);
+        const sp = speedScale() * 1.15 * Math.sqrt(-Math.log(1 - Math.random()));
         const a = Math.random() * TAU;
         particles.push({
           x: Math.random() * pistonX * BOX_W * 0.94 + 0.02,
@@ -284,7 +297,15 @@
           flash: 0
         });
       }
-      impulseAcc = 0; sampleTime = 0; pressure = 0;
+      /*
+       * 顆數不多，亂數抽出來的能量會偏一點，而且左右、上下兩個方向分到的不一樣多；
+       * 分子不互撞，這個偏差會一直留著（壓力因此可能差到 8%）。兩個方向各自校正，P×V 才對得上 nRT。
+       */
+      const half = speedScale() * 1.15 / Math.SQRT2, scale = key => {
+        const k = half / (Math.sqrt(particles.reduce((s, p) => s + p[key] * p[key], 0) / Math.max(1, n)) || 1);
+        particles.forEach(p => { p[key] *= k; });
+      };
+      scale("vx"); scale("vy"); count();
     }
 
     /* 改溫度時不重灑，而是等比例縮放速度——這樣看得出「同一群分子變快了」 */
@@ -293,13 +314,28 @@
       const current = Math.sqrt(particles.reduce((s, p) => s + p.vx * p.vx + p.vy * p.vy, 0) /
         Math.max(1, particles.length)) || 1e-6;
       const k = target * 1.15 / current;
-      particles.forEach(p => { p.vx *= k; p.vy *= k; });
-      impulseAcc = 0; sampleTime = 0;
+      particles.forEach(p => { p.vx *= k; p.vy *= k; }); count();
+    }
+    /*
+     * 條件一改，就把這群分子往後 400 秒會怎麼撞活塞數一遍：撞幾下、每下給多少動量。
+     * 分子之間不互撞，每一顆什麼時候撞、撞幾次都直接算得出來，不必真的等 400 秒。
+     * 數得不夠久讀數會亂跳：0.5 秒只撞到七、八下，誤差四成；40 秒約 0.5%，400 秒約 0.05%。
+     * 播放時繼續往下累計。
+     */
+    function count() {
+      const COUNT = 400, right = pistonX * BOX_W;
+      impulseAcc = 0; sampleTime = COUNT; shown = 0;
+      particles.forEach(p => {
+        const v = Math.abs(p.vx), x = Math.min(p.x, right); if (v < 1e-6) return;
+        const first = (p.vx > 0 ? right - x : right + x) / v;
+        if (first <= COUNT) impulseAcc += 2 * v * (1 + Math.floor((COUNT - first) * v / (2 * right)));
+      });
+      pressure = impulseAcc / (COUNT * BOX_H);
     }
     rebuild();
 
     function stepPhysics(dt) {
-      pistonX = sPiston.get();
+      pistonX = sPiston.get() / VMAX;
       const right = pistonX * BOX_W;
       const sub = 2, h = dt / sub;
       for (let k = 0; k < sub; k += 1) {
@@ -323,18 +359,8 @@
           }
         });
       }
-      /*
-       * 壓力要取平均，不能只看最近一次的取樣窗。
-       * 200 顆分子在 0.25 秒內大約只撞到活塞 25 次，單一窗口的
-       * 卜瓦松雜訊可以讓讀數在 12 到 100 之間亂跳，波以耳定律
-       * 完全看不出來。實際的壓力計也是在做時間平均。
-       */
-      sampleTime += dt;
-      if (sampleTime >= 0.5) {
-        const instant = impulseAcc / (sampleTime * BOX_H);
-        pressure = pressure > 0 ? pressure * 0.7 + instant * 0.3 : instant;
-        impulseAcc = 0; sampleTime = 0;
-      }
+      sampleTime += dt; shown += dt;
+      if (shown >= 0.5) { pressure = impulseAcc / (sampleTime * BOX_H); shown = 0; }
     }
 
     function stats() {
@@ -380,6 +406,8 @@
       // 推桿末端的握把
       AP.brassDisc(ctx, W - pad, oy + boxH / 2, 8);
       D.text(ctx, "ピストン", pistonPx + 7, oy - 10, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      const nrt = particles.length * DOT * KB * sT.get();
+      D.text(ctx, "測った P × V = " + PL.fmt(pressure * PK * pistonX * VMAX, 0) + " J、理論の nRT = " + PL.fmt(nrt, 0) + " J", ox, oy - 10, { color: PL.col("text"), size: 11, weight: "700" });
       gOx = ox; gBw = boxW; gPiston.place(pistonPx + 7, oy + boxH / 2);
       gHeat.place(ox + boxW * 0.45 + 36, oy + boxH + 25);
 
@@ -408,12 +436,11 @@
           { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
       }
 
-      cv.state = { ps: particles, x: pistonX, high: BOX_H, T: sT.get(), P: pressure, V: s.volume, vrms: s.vrms, v0: speedScale() };
-      rP.set(pressure, 3);
-      rV.set(s.volume, 3);
-      rPV.set(pressure * s.volume, 3);
-      rVrms.set(s.vrms, 3);
-      rKE.set(s.ke, 4);
+      cv.state = { ps: particles, x: pistonX, high: BOX_H, T: sT.get(), P: pressure * PK, V: pistonX * VMAX, vrms: s.vrms * MS, v0: speedScale() };
+      rP.set(pressure * PK, 1);
+      rPV.set(pressure * PK * pistonX * VMAX, 0);      // kPa × L = J
+      rVrms.set(s.vrms * MS, 0);
+      rKE.set(s.ke * KEK, 2);
 
       PL.ui.caption(cv,
         "圧力の値は、分子が実際にピストンにぶつかるときの運動量の変化を数えて求めています。ピストンを左へ押すと衝突が増え、圧力が上がります。");
@@ -421,30 +448,27 @@
 
     function chart() {
       cc.clear();
-      // 統計速率直方圖
+      /*
+       * 統計速率直方圖。橫軸固定、縱軸是真的顆數：
+       * 以前兩軸都跟著溫度縮放，加熱之後圖形一模一樣，看不出「往右移、變矮變寬」。
+       */
+      const VX = 2000, TOP = 32, N = particles.length, bin = VX / speedHist.length;
       speedHist.fill(0);
-      const vmax = Math.max(0.3, speedScale() * 3.2);
-      particles.forEach(p => {
-        const sp = Math.hypot(p.vx, p.vy);
-        const i = Math.floor(sp / vmax * speedHist.length);
-        if (i >= 0 && i < speedHist.length) speedHist[i] += 1;
-      });
-      const maxN = Math.max(1, ...speedHist);
-      const gph = PL.graph(cc, { x: 46, y: 14, w: cc.W - 60, h: cc.H - 36 },
-        { x0: 0, x1: vmax, y0: 0, y1: 1.18 });
-      gph.frame({ xlabel: "速さ", ylabel: "数（相対値）" });
-      gph.grid(5, 4);
+      particles.forEach(p => { const i = Math.floor(Math.hypot(p.vx, p.vy) * MS / bin); if (i < speedHist.length) speedHist[i] += 1; });
+      const gph = PL.graph(cc, { x: 46, y: 14, w: cc.W - 60, h: cc.H - 36 }, { x0: 0, x1: VX, y0: 0, y1: TOP });
+      gph.frame({ xlabel: "速さ (m/s)", ylabel: "分子の粒の数" });
+      gph.grid(5, 3);
       speedHist.forEach((n, i) => {
         if (!n) return;
-        const a = vmax * i / speedHist.length, b = vmax * (i + 1) / speedHist.length;
-        const x0 = gph.X(a), x1 = gph.X(b), h = n / maxN;
-        D.rect(cc.ctx, x0, gph.Y(h), Math.max(1, x1 - x0 - 1), gph.Y(0) - gph.Y(h),
+        const x0 = gph.X(bin * i), x1 = gph.X(bin * (i + 1));
+        D.rect(cc.ctx, x0, gph.Y(n), Math.max(1, x1 - x0 - 1), gph.Y(0) - gph.Y(n),
           { fill: "rgba(150,190,230,0.38)" });
       });
-      /* 二維的馬克士威分布：f(v) ∝ v·exp(−v²/2σ²) */
-      const sigma = speedScale() * 0.82;
-      const peak = sigma * Math.exp(-0.5);
-      gph.fn(v => (v * Math.exp(-v * v / (2 * sigma * sigma))) / (peak || 1), { color: MC(), width: 2.2, samples: 200 });
+      /* 二維的馬克士威分布：f(v) = v/σ²·exp(−v²/2σ²)，乘上顆數與格寬就是每一格該有幾顆 */
+      const sigma = speedScale() * 1.15 / Math.SQRT2 * MS, rms = sigma * Math.SQRT2;
+      gph.fn(v => N * bin * v / (sigma * sigma) * Math.exp(-v * v / (2 * sigma * sigma)), { color: MC(), width: 2.2, samples: 200 });
+      D.line(cc.ctx, gph.X(rms), gph.Y(0), gph.X(rms), gph.Y(TOP) + 16, PL.theme.pale(0.5), 1.2, [4, 3]);
+      D.text(cc.ctx, "二乗平均速度 " + PL.fmt(rms, 0) + " m/s", gph.X(rms) + 6, gph.Y(TOP) + 14, { color: PL.col("text-dim"), size: 11 });
     }
 
     function drawAll() { scene(); chart(); }
@@ -466,16 +490,20 @@
   PL.register("gas-laws", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
-    const sProc = PL.ui.select(L.controls, { label: "過程", value: "iso", options: [{ value: "iso", label: "等温（ボイル）" }, { value: "isobar", label: "定圧（シャルル）" }], onChange: () => draw() });
-    const sDrive = PL.ui.slider(L.controls, { label: "調節", min: 0.4, max: 1.6, step: 0.02, value: 1, unit: "×", digits: 2, onInput: () => draw() });
+    const sProc = PL.ui.select(L.controls, { label: "過程", value: "iso", mode: true, options: [{ value: "iso", label: "等温（ボイル）" }, { value: "isobar", label: "定圧（シャルル）" }], onChange: () => pick() });
+    /* 等溫時學生動的是體積、等壓時動的是溫度：各給一根有名字、有單位的滑桿，用不到的那根收起來 */
+    const sV = PL.ui.slider(L.controls, { label: "体積 V", min: 0.8, max: 3.2, step: 0.04, value: 2, unit: "L", digits: 2, onInput: () => draw() });
+    const sT = PL.ui.slider(L.controls, { label: "温度 T", min: 120, max: 480, step: 5, value: 300, unit: "K", digits: 0, onInput: () => draw() });
+    const pick = () => { const iso = sProc.get() === "iso"; sV.show(iso); sT.show(!iso); draw(); };
+    sT.show(false);
     PL.ui.note(L.controls, "再生を押して、シリンダーの中の分子を見ます。等温ではピストンを直接つかんで押し下げると、分子の速さは変わりませんが、ピストンにぶつかる回数が増えて圧力が大きくなります。定圧ではホットプレートを引いて温度を上げると、分子が速くなり、ピストンが押し上げられて体積が大きくなります。");
     const rP = PL.ui.readout(L.readouts, { label: "圧力 P", unit: "kPa" });
     const rV = PL.ui.readout(L.readouts, { label: "体積 V", unit: "L" });
     const rT = PL.ui.readout(L.readouts, { label: "温度 T", unit: "K" });
-    function state() {
-      const d = sDrive.get();
-      if (sProc.get() === "iso") { const V = 2 * d, T = 300, P = 300 * 2 / V; return { V, T, P }; }
-      const T = 300 * d, V = 2 * d, P = 300; return { V, T, P };
+    const rC = PL.ui.readout(L.readouts, { label: "P × V ÷ T", unit: "J/K" });
+    function state() {                       // 一瓶 0.24 mol 的氣體：300 kPa、2 L、300 K，P × V ÷ T 一直是 2 J/K
+      if (sProc.get() === "iso") { const V = sV.get(); return { V, T: 300, P: 600 / V }; }
+      const T = sT.get(); return { V: 2 * T / 300, T, P: 300 };
     }
     /*
      * 汽缸裡的分子：位置用「佔氣柱寬、高的比例」存，活塞一動整群跟著壓扁或拉開。
@@ -498,11 +526,11 @@
     const clock = PL.motion.clock(dt => draw(dt));
     let geo = null;
     // 等溫：抓活塞壓；等壓：活塞自由浮動，學生能動的是加熱板
-    const gPiston = PL.ui.handle(cv, { slider: sDrive, label: "ピストン（上下に引いて体積を変える）",
-      toValue: (x, y) => geo ? (geo.cylBot - (y + 6)) / geo.fullH * 3.2 / 2 : sDrive.get() });
+    const gPiston = PL.ui.handle(cv, { slider: sV, label: "ピストン（上下に引いて体積を変える）",
+      toValue: (x, y) => geo ? (geo.cylBot - (y + 6)) / geo.fullH * 3.2 : sV.get() });
     let heatStart = null;
-    const gHeat = PL.ui.handle(cv, { slider: sDrive, label: "ホットプレート（上下に引いて温度を調節）",
-      toValue: (x, y) => { if (!heatStart) heatStart = { y, v: sDrive.get() }; return heatStart.v + (heatStart.y - y) / 140 * 1.2; },
+    const gHeat = PL.ui.handle(cv, { slider: sT, label: "ホットプレート（上下に引いて温度を調節）",
+      toValue: (x, y) => { if (!heatStart) heatStart = { y, v: sT.get() }; return heatStart.v + (heatStart.y - y) / 140 * 360; },
       onRelease: () => { heatStart = null; } });
     function draw(dt) {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -561,12 +589,12 @@
       else { gPiston.hide(); gHeat.place(cylX + cylW / 2 + 34, H - 40); }
       // P–V 圖
       const bx = cylX + cylW + 40, by = 40, bw = W - bx - 20, bh = H - 70;
-      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: 3.4, y0: 0, y1: 700 });
+      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: 4, y0: 0, y1: 800 });
       g.frame({ title: "P – V グラフ", xlabel: "V (L)", ylabel: "P (kPa)" }); g.grid(4, 4);
       if (sProc.get() === "iso") g.fn(V => 300 * 2 / V, { color: MC(), width: 2.2, samples: 120 });
       else g.curve([[0.8, 300], [3.2, 300]], { color: MC(), width: 2.2 });
       g.dot(s.V, s.P, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
-      rP.set(s.P, 0); rV.set(s.V, 2); rT.set(s.T, 0);
+      rP.set(s.P, 0); rV.set(s.V, 2); rT.set(s.T, 0); rC.set(s.P * s.V / s.T, 2);
     }
     cv.onResize(() => draw()); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: () => draw() };
@@ -763,7 +791,7 @@
 
     const rStage = PL.ui.readout(L.readouts, { label: "いまの段階" });
     const rU = PL.ui.readout(L.readouts, { label: "管の中の気体の内部エネルギー（相対値）" });
-    const rP = PL.ui.readout(L.readouts, { label: "圧力のたまり具合" });
+    const rP = PL.ui.readout(L.readouts, { label: "圧力のたまり具合（100% で栓が飛ぶ）", unit: "%" });
     const rWork = PL.ui.readout(L.readouts, { label: "栓の力学的エネルギー" });
     const rFog = PL.ui.readout(L.readouts, { label: "白いけむりの濃さ" });
     PL.ui.button(PL.ui.buttonRow(L.controls), "リセット", reset);
@@ -902,7 +930,7 @@
 
       rStage.set(stageName(stage));
       rU.set(U, 1);
-      rP.set((pRatio * 100).toFixed(0) + "% 境目 " + th);
+      rP.set(PL.clamp(pRatio, 0, 1) * 100, 0);
       rWork.set(stage >= 3 ? (0.5 * corkV * corkV).toFixed(2) : "0");
       rFog.set(fog > 0.02 ? (fog * 100).toFixed(0) + "%" : "—");
       if (verdict && verdict.set) {

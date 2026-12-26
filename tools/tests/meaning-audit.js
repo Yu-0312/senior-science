@@ -23,7 +23,7 @@
  *                               （FatalProcessOutOfMemory）。掛鉤只能註冊一次。
  */
 require("./harness.js");
-const { reporter, allIds, makeRecorder, hashFrame } = require("./_lib.js");
+const { reporter, allIds, makeRecorder, hashFrame, showSlider } = require("./_lib.js");
 const PL = window.PhysicsLab;
 const R = reporter();
 const rec = makeRecorder();
@@ -53,7 +53,7 @@ function makeInstance(id, label, value) {
   (ctx.canvases || []).forEach(c => rec.instrument(c && c.ctx));
   if (label != null) {
     const sl = (ctx.sliders || []).find(x => x.label === label);
-    if (sl) { try { sl.write(value); } catch (e) {} }
+    if (sl) { showSlider(ctx, sl); try { sl.write(value); } catch (e) {} }
   }
   return { api, ctx, loop: (ctx.loops || [])[0] };
 }

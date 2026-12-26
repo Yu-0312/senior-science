@@ -428,7 +428,7 @@
       const vCrit = Math.sqrt(sG.get() * sR.get());
       rE.set(E.total, 2);
       rVb.set(speedAt(0), 2);
-      rVt.set(vTop, 2);
+      rVt.set(sH.get() < 2 * sR.get() ? "到不了環頂" : vTop, 2);
       rVc.set(vCrit, 2);
       rHm.set(hMin(), 2);
       rRatio.set(hMin() > 0 ? sH.get() / hMin() : 0, 2);

@@ -118,7 +118,7 @@
     PL.ui.section(L.controls, "実験の設定");
     const sL = PL.ui.slider(L.controls, { label: "振り子の長さ L（つるした点から球の中心まで）", min: 0.20, max: 1.60, step: 0.05, value: 0.40, unit: "m", digits: 2 });
     const sN = PL.ui.stepper(L.controls, { label: "1 回に測る往復の数 n", min: 5, max: 50, step: 5, value: 20 });
-    const cErr = PL.ui.checkbox(L.controls, { label: "時間を測るときの反応の誤差を入れる（±0.2 s）", checked: true });
+    const cErr = PL.ui.checkbox(L.controls, { label: "時間を測るときの反応の誤差を入れる（±0.2 s）", checked: true, mode: true });
     const row = PL.ui.buttonRow(L.controls);
     const bRec = PL.ui.button(row, "1 回記録", () => record(), { primary: true });
     PL.ui.button(row, "データを消す", () => { panel.clear(); refresh(); });
@@ -892,7 +892,7 @@
   }});
 
   /* ==================================================================
-     模組九 · 凸透鏡成像規律（1/v – 1/u 作圖求焦距）
+     模組九 · 凸透鏡成像規律（1/q – 1/p 作圖求焦距）
      ================================================================== */
   PL.register("lens-focal-measurement", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
@@ -900,23 +900,23 @@
     const F_TRUE = 0.15;             // 公尺；學生要量出來的焦距
 
     PL.ui.section(L.controls, "光学台");
-    const sU = PL.ui.slider(L.controls, { label: "物体までの距離 u（物体からレンズまで）", min: 0.18, max: 0.80, step: 0.02, value: 0.30, unit: "m", digits: 2 });
+    const sU = PL.ui.slider(L.controls, { label: "物体までの距離 p（物体からレンズまで）", min: 0.18, max: 0.80, step: 0.02, value: 0.30, unit: "m", digits: 2 });
     const cErr = PL.ui.checkbox(L.controls, { label: "ピント合わせの誤差を入れる（±2 mm）", checked: true });
     const row = PL.ui.buttonRow(L.controls);
     PL.ui.button(row, "ピントを合わせて記録", () => record(), { primary: true });
     PL.ui.button(row, "データを消す", () => { panel.clear(); refresh(); });
     PL.ui.note(L.controls,
       "物体が焦点に近いほど、像までの距離はぐんと遠くなり、像も大きくなります。だからプロジェクターではスクリーンを遠くに置きます。" +
-      "1/u と 1/v をグラフにすると傾き −1 の直線になり、どちらの軸の切片も 1/f です。");
+      "1/p と 1/q をグラフにすると傾き −1 の直線になり、どちらの軸の切片も 1/f です。");
 
-    const rV = PL.ui.readout(L.readouts, { label: "像までの距離 v", unit: "m" });
-    const rMag = PL.ui.readout(L.readouts, { label: "倍率 |v/u|" });
+    const rV = PL.ui.readout(L.readouts, { label: "像までの距離 q", unit: "m" });
+    const rMag = PL.ui.readout(L.readouts, { label: "倍率 |q/p|" });
     const rF = PL.ui.readout(L.readouts, { label: "求めた焦点距離 f", unit: "m" });
     const rSlope = PL.ui.readout(L.readouts, { label: "直線の傾き（理論 −1）" });
 
     const panel = fitPanel(root, {
-      title: "1/v – 1/u グラフ", xLabel: "1/u (1/m)", yLabel: "1/v (1/m)", xMax: 6, yMax: 6, xTolerance: 0.05,
-      cap: "1/u + 1/v = 1/f から 1/v = −1/u + 1/f。傾きは −1 で、縦軸の切片が 1/f のはずです。"
+      title: "1/q – 1/p グラフ", xLabel: "1/p (1/m)", yLabel: "1/q (1/m)", xMax: 6, yMax: 6, xTolerance: 0.05,
+      cap: "1/p + 1/q = 1/f から 1/q = −1/p + 1/f。傾きは −1 で、縦軸の切片が 1/f のはずです。"
     });
 
     // 成像公式；對焦誤差加在像距上（實際實驗中就是螢幕位置抓不準）
@@ -944,12 +944,12 @@
      *    經透鏡後會聚到同一點——像就是光真的匯聚的地方，不是畫上去的。
      *  · 可以抓蠟燭改物距，也可以抓光屏前後移動自己對焦：光屏不在會聚點時，
      *    光點在屏前就交叉（或還沒交會）打在屏上散成一片，像就糊了。
-     *    「對焦並記錄」會先把光屏推到最清晰的位置，讀數仍以清晰成像的像距 v 為準。
+     *    「對焦並記錄」會先把光屏推到最清晰的位置，讀數仍以清晰成像的像距 q 為準。
      */
     const C_PX = 150;                  // 光點速率（px/s），只是讓傳播方向看得見
     let screenM = null;                // 光屏離透鏡的距離（m）；null＝自動對焦在像距上
     let geo = { lensX: 0, scale: 1, W: 0 };
-    const gripObj = PL.ui.handle(cv, { slider: sU, label: "ろうそく（物体までの距離 u）", toValue: x => (geo.lensX - x) / geo.scale });
+    const gripObj = PL.ui.handle(cv, { slider: sU, label: "ろうそく（物体までの距離 p）", toValue: x => (geo.lensX - x) / geo.scale });
     const gripScr = PL.ui.handle(cv, { label: "スクリーン（前後に動かしてピントを合わせる）",
       onDrag: x => { screenM = PL.clamp((x - geo.lensX) / geo.scale, 30 / geo.scale, (geo.W - 34 - geo.lensX) / geo.scale); draw(); } });
 
@@ -1034,10 +1034,10 @@
 
       // 距離標示
       D.arrow(ctx, objX, axisY + 44, lensX, axisY + 44, { color: PL.col("text-faint"), width: 1.2, head: 6 });
-      D.text(ctx, "u = " + u.toFixed(2) + " m", (objX + lensX) / 2, axisY + 40, { color: PL.col("text-dim"), size: 11, align: "center" });
+      D.text(ctx, "p = " + u.toFixed(2) + " m", (objX + lensX) / 2, axisY + 40, { color: PL.col("text-dim"), size: 11, align: "center" });
       if (onScreen) {
         D.arrow(ctx, lensX, axisY + 44, imgX, axisY + 44, { color: PL.col("text-faint"), width: 1.2, head: 6 });
-        D.text(ctx, "v = " + v.toFixed(2) + " m", (lensX + imgX) / 2, axisY + 40, { color: PL.col("text-dim"), size: 11, align: "center" });
+        D.text(ctx, "q = " + v.toFixed(2) + " m", (lensX + imgX) / 2, axisY + 40, { color: PL.col("text-dim"), size: 11, align: "center" });
       }
     }
 

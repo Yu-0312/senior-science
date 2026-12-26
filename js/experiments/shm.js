@@ -229,9 +229,9 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let t = 0; const w0 = 2 * Math.PI * 1.0; // 自然頻率 f0 = 1 Hz
     const sF = PL.ui.slider(L.controls, { label: "驅動頻率 f", min: 0.2, max: 2, step: 0.02, value: 0.6, unit: "Hz", digits: 2 });
-    const sD = PL.ui.slider(L.controls, { label: "阻尼 γ", min: 0.5, max: 8, step: 0.1, value: 2, unit: "", digits: 1 });
+    const sD = PL.ui.slider(L.controls, { label: "阻尼 γ", min: 0.5, max: 8, step: 0.1, value: 2, unit: "s⁻¹", digits: 1 });
     PL.ui.note(L.controls, "當驅動頻率接近自然頻率 f₀＝1 Hz 時，振幅出現尖峰；阻尼越小峰越高。");
-    const rAmp = PL.ui.readout(L.readouts, { label: "穩態振幅", unit: "" });
+    const rAmp = PL.ui.readout(L.readouts, { label: "振幅是驅動端的", unit: "倍" });
     const rF0 = PL.ui.readout(L.readouts, { label: "自然頻率 f₀", unit: "Hz" });
     // 沒有實體旋鈕可抓：讓學生沿共振曲線左右拖工作點來改驅動頻率，振子振幅即時跟著變
     let gX = null;

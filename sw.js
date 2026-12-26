@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261226-0206";
+const BUILD = "20261226-1444";
 const CACHE = "physics-lab-" + BUILD;
 /*
  * 第三方資源（釘死版本的 MathJax、Google Fonts）另放一個不隨 BUILD 清掉的快取。
@@ -41,6 +41,7 @@ const VERSIONED = [
   "js/question-bank.js",
   "js/practice.js",
   "js/sim-core.js",
+  "js/sim-bench.js",
   "js/sim-tools.js",
   "js/sim-insight.js",
   "js/sim-quiz.js",

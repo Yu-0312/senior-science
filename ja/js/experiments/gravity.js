@@ -352,7 +352,7 @@
         D.text(ctx, "最高点での速さが足りない：糸がたるみ、バケツが円からはずれて水がこぼれた！", cx, H - 30, { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
       }
       if (mode === "circle" && beta === 0 && !anim.running) grip.place(vX0 + sV.get() * 7, cy + R + 36); else grip.hide();
-      rTop.set(vt2 > 0 ? Math.sqrt(vt2) : 0, 2); rT.set(m * sV.get() * sV.get() / r + m * g, 1); rMin.set(vmin, 2);
+      rTop.set(vt2 > 0 ? Math.sqrt(vt2) : "てっぺんに届かない", 2); rT.set(m * sV.get() * sV.get() / r + m * g, 1); rMin.set(vmin, 2);
     }
     const anim = PL.loop(dt => {
       if (dt) {

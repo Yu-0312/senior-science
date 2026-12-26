@@ -132,7 +132,7 @@
     /* ---------------- 控制項 ---------------- */
     PL.ui.section(L.controls, "量具");
     const toolChips = PL.ui.chipGroup(L.controls, {
-      value: "vernier",
+      value: "vernier", mode: "量具",
       options: [
         { value: "vernier", label: "游標卡尺" },
         { value: "micrometer", label: "螺旋測微器" }
@@ -165,7 +165,7 @@
 
     PL.ui.section(L.controls, "模式");
     PL.ui.chipGroup(L.controls, {
-      value: "learn",
+      value: "learn", mode: "模式",
       options: [
         { value: "learn", label: "認識量具" },
         { value: "practice", label: "讀數練習" }

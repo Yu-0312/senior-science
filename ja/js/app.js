@@ -270,12 +270,12 @@
     if (PL && PL.apparatus) return Promise.resolve(true);
     if (!enginePromise) {
       const optional = f => loadScript(versioned(f)).catch(err => { console.warn(err); });
-      // 插入順序就是執行順序：引擎 → 八支外掛 → 器材層 → 觀察點（觀察點要在第一個實驗建置前掛好鉤子）
-      const core = loadScript(versioned("js/sim-core.js"));
+      // 插入順序就是執行順序：引擎 → 量測台外殼 → 外掛 → 器材層 → 觀察點（觀察點要在第一個實驗建置前掛好鉤子）
+      const core = loadScript(versioned("js/sim-core.js")), bench = loadScript(versioned("js/sim-bench.js"));      // 105 個實驗靠量測台外殼建起來，和引擎一樣是必要的
       const addons = ENGINE_ADDONS.map(optional);
       const apparatus = loadScript(versioned("js/sim-apparatus.js"));
       addons.push(optional("js/sim-observe.js"), optional("js/sim-path.js"));      // 自學版的步驟排在最後：前面的區塊都插好了才收得起來
-      enginePromise = Promise.all([core, apparatus, ensureBenchCss()].concat(addons))
+      enginePromise = Promise.all([core, bench, apparatus, ensureBenchCss()].concat(addons))
         .then(() => !!(engine() && engine().apparatus))
         .catch(err => { console.error(err); return false; })
         .then(ok => { if (!ok) enginePromise = null; return ok; });

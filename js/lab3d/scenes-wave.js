@@ -185,7 +185,7 @@
       const c1 = cone(), c2 = cone(), am = M.flat(0xe08a10), rays = Array.from({ length: 6 }, () => { const l = P.link(0.085, am, 8); l.userData.shadow = false; l.renderOrder = 4; world.add(l); return l; }), back = Array.from({ length: 3 }, () => { const l = P.dash(26, 0.055, M.flat(0xe08a10, 0.75)); world.add(l); return l; });
       const dots = Array.from({ length: 30 }, () => { const s = P.glow(0xffe9b0, 1.5, 0.95); s.renderOrder = 6; world.add(s); return s; });
       const tO = label("物", obj, { cls: "is-text" }), tI = label("像", V(0, 0, 0), { cls: "is-warn is-text" }); obj.userData.tag = V(0, Y + HO + 1.4, 0);
-      part("透鏡", V(LX(45), Y + R + 1, 0)); part("光屏（毛玻璃）", sg).at.userData.tag = V(0, Y + SH / 2 + 1, 0); part("光具座", V(-22, RY, 3), { dy: 22 }); part("物距分區：紅 u＜f、黃 f～2f、綠 u＞2f", V(LX(20), RY, 3), { dy: 46 });
+      part("透鏡", V(LX(45), Y + R + 1, 0)); part("光屏（毛玻璃）", sg).at.userData.tag = V(0, Y + SH / 2 + 1, 0); part("光具座", V(-22, RY, 3), { dy: 22 }); part("物距分區：紅 p＜f、黃 f～2f、綠 p＞2f", V(LX(20), RY, 3), { dy: 46 });
       const a = V(0, 0, 0), b = V(0, 0, 0); let ways = [];
       return {
         update(s) {
@@ -209,7 +209,7 @@
           ghost.visible = !s.real && !par; if (ghost.visible) { const q = Math.abs(s.m); ghost.scale.setScalar(Math.min(q, 5)); ghost.position.set(xi, Y, 0); }
           tI.show(!par && !(s.real && s.off)).set(s.real ? "實像" : "虛像").move(V(clamp(xi, -31, 31), s.real ? Math.max(Y + s.m * HO, Y - SH / 2) : Y + s.m * HO + 1, 0)); tI.dy = s.real ? 18 : -16;
         },
-        hero: s => ({ label: "像距 v", value: isFinite(s.v) ? s.v : "不成像", unit: isFinite(s.v) ? "cm" : "", digits: 1 }),
+        hero: s => ({ label: "像距 q", value: isFinite(s.v) ? s.v : "不成像", unit: isFinite(s.v) ? "cm" : "", digits: 1 }),
         caption: s => !s.conv ? "凹透鏡把光散開，散開的光反向延長才交在一點，所以永遠是正立、縮小的虛像，光屏接不到。"
           : !isFinite(s.v) ? "蠟燭剛好放在焦點上，射出去的光互相平行，永遠不會聚在一起，所以不成像。"
             : s.off ? "光還沒聚到一點，導軌就到底了，所以光屏上只有模糊的一團。把蠟燭移遠一點。"
@@ -230,7 +230,7 @@
     views: [
       { id: "main", label: "全景", az: -40, el: 21, r: 88, at: [0, 9, 0] },
       { id: "top", label: "俯視波的疊加", say: "俯視兩條縫後面的波：有些方向兩邊的波峰一直碰在一起，有些方向一直互相抵消，打到光屏上就是亮紋和暗紋。", az: 0, el: 84, r: 78, at: s => [(DS.slit + dsX(s.L || 1.5)) / 2 + 1, 12, 0] },
-      { id: "screen", label: "看光屏", say: "兩條亮紋之間的距離就是 Δx。兩縫靠近一點、光屏推遠一點，或是換成紅光，條紋都會變寬。", az: -66, el: 14, r: 50, at: s => [dsX(s.L || 1.5), 12.5, 0] },
+      { id: "screen", label: "看光屏", say: "兩條亮紋之間的距離就是 Δy。兩縫靠近一點、光屏推遠一點，或是換成紅光，條紋都會變寬。", az: -66, el: 14, r: 50, at: s => [dsX(s.L || 1.5), 12.5, 0] },
       { id: "slit", label: "狹縫", az: -48, el: 12, r: 24, at: [DS.slit, 12, 0] }
     ],
     build(k) {
@@ -297,9 +297,9 @@
           U.amp.value = 0.95; beam.material.color.copy(col); beam.material.opacity = 0.12 + Math.min(0.6, s.rate / 400); lglow.material.color.copy(col); ph.material.color.copy(col);
           let n = 0; s.flying.forEach(q => { if (n >= NP) return; const X = -19.6 + q.progress * (xs + 19.6), z = X > XS ? q.y * DS.mm * (X - XS) / D : 0; if (Math.abs(z) > 14) return; ph.setMatrixAt(n, m4.makeTranslation(X, Y + 0.25, z)); if (n < halo.length) { halo[n].position.set(X, Y + 0.25, z); halo[n].material.color.copy(col); halo[n].visible = true; } n++; }); ph.count = n; ph.instanceMatrix.needsUpdate = true; for (let i = n; i < halo.length; i++) halo[i].visible = false;
           const show = !single && !s.detect && s.mode === "double" && dz < 26; tD.show(show); bl.visible = show; bt.forEach(q => { q.visible = show; });
-          if (show) { const yb = Y - SH / 2 + 2.3, X = xs - 0.5; bl.set(a.set(X, yb, 0), b.set(X, yb, dz)); bt.forEach((q, i) => q.set(a.set(X, yb - 0.6, i * dz), b.set(X, yb + 0.6, i * dz))); tD.move(V(X, yb, dz / 2)).set("Δx = " + fmt(s.dx, 2) + " mm"); }
+          if (show) { const yb = Y - SH / 2 + 2.3, X = xs - 0.5; bl.set(a.set(X, yb, 0), b.set(X, yb, dz)); bt.forEach((q, i) => q.set(a.set(X, yb - 0.6, i * dz), b.set(X, yb + 0.6, i * dz))); tD.move(V(X, yb, dz / 2)).set("Δy = " + fmt(s.dx, 2) + " mm"); }
         },
-        hero: s => ({ label: "條紋間距 Δx", value: s.dx, unit: "mm" }),
+        hero: s => ({ label: "條紋間距 Δy", value: s.dx, unit: "mm" }),
         caption: s => s.mode === "single" ? "只開一條縫，波只會散開，沒有第二個波跟它疊，所以沒有細條紋。"
           : s.detect ? "一去量光子走哪一條縫，條紋就不見了，只剩兩條縫各自散開的光。"
             : s.mode === "sum" ? "這是把兩條單縫的結果直接相加，沒有干涉。跟雙縫比一比，少掉的就是一明一暗的條紋。"

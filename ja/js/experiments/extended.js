@@ -8,6 +8,14 @@
   function topic(kind, a, b, output, calc, unit) {
     return { kind, a, b, output, calc, unit: unit || "" };
   }
+  /* 從靜止放開，t 秒後剩下的比例（ω₀ = 2.8 s⁻¹）：欠阻尼取包絡線；過阻尼是兩個指數，慢的那個拖住，所以 β 再大反而回得更慢 */
+  function settle(b, t) {
+    const d = b * b - 7.84; if (d < 0) return Math.exp(-b * t);
+    const q = Math.sqrt(Math.max(d, 1e-9)), s1 = b - q, s2 = b + q;
+    return (s2 * Math.exp(-s1 * t) - s1 * Math.exp(-s2 * t)) / (s2 - s1);
+  }
+  /* 空氣柱：管口有音叉推、水面是節點，共鳴強度 ∝ 1/√(cos²kL + ε²)，在 L = λ/4、3λ/4… 最大（聲速 343 m/s） */
+  const ring = (cm, f) => 100 * 0.12 / Math.hypot(Math.cos(TAU * f / 343 * cm / 100), 0.12);
   const T = {
     "apparent-weight": topic("elevator", ["乗っている人の質量 m", 20, 100, 60, "kg"], ["加速度 a", -8, 8, 2, "m/s²"], "体重計の読み N", (a, b) => a * (9.8 + b), "N"),
     "spring-series-parallel": topic("spring", ["ばね k₁", 10, 80, 35, "N/m"], ["ばね k₂", 10, 80, 50, "N/m"], "直列の合成ばね定数", (a, b) => a * b / (a + b), "N/m"),
@@ -19,23 +27,23 @@
     "friction-thermal": topic("energy", ["摩擦係数 μ", 0.05, 1, 0.32, ""], ["すべった距離 d", 1, 20, 8, "m"], "変わった熱量 Q", (a, b) => a * 9.8 * b, "J"),
     "banked-curve": topic("orbit", ["カーブの半径 r", 20, 200, 85, "m"], ["傾きの角 θ", 2, 45, 18, "°"], "設計速度", (a, b) => Math.sqrt(a * 9.8 * Math.tan(b * Math.PI / 180)), "m/s"),
     // β 上限 6 s⁻¹：要能超過 ω₀ ≈ 2.8，才看得到臨界與過阻尼
-    "damped-oscillation": topic("oscillation", ["はじめの振幅 A₀", 1, 12, 7, "cm"], ["減衰 β", 0.05, 6, 0.3, "s⁻¹"], "5 秒後の振幅", (a, b) => a * Math.exp(-5 * b), "cm"),
+    "damped-oscillation": topic("oscillation", ["はじめの振幅 A₀", 1, 12, 7, "cm"], ["減衰 β", 0.05, 6, 0.3, "s⁻¹"], "5 秒後に残る振幅", (a, b) => a * settle(b, 5), "cm"),
     // 交換頻率＝模態差 (ω₂ − ω₁)/2π，不是 √(κ/m)/2π（見 SC 的耦合振子）
-    "coupled-oscillators": topic("oscillation", ["結合ばねのばね定数", 1, 30, 12, "N/m"], ["質量 m", 0.2, 5, 1, "kg"], "やりとりの振動数", (a, b) => (Math.sqrt(3) - 1) * Math.sqrt(a / b) / TAU, "Hz"),
+    "coupled-oscillators": topic("oscillation", ["結合ばねのばね定数", 1, 30, 6, "N/m"], ["質量 m", 0.2, 5, 1, "kg"], "やりとりの振動数", (a, b) => (Math.sqrt(40 + 2 * a) - Math.sqrt(40)) / Math.sqrt(b) / TAU, "Hz"),
     "hydrostatic-pressure": topic("thermal", ["深さ h", 0, 30, 12, "m"], ["液体の密度 ρ", 600, 1400, 1000, "kg/m³"], "ゲージ圧", (a, b) => a * b * 9.8 / 1000, "kPa"),
     "phase-change": topic("thermal", ["質量 m", 0.1, 4, 1, "kg"], ["加熱の電力", 100, 2000, 800, "W"], "とけるまでの時間", (a, b) => a * 334000 / b, "s"),
     "reflection-boundary": topic("wave", ["パルスの振幅", 1, 12, 7, "cm"], ["反射する端（0 固定／1 自由）", 0, 1, 0, ""], "反射の位相", (a, b) => b < 0.5 ? 180 : 0, "°"),
     "sound-intensity": topic("wave", ["距離 r", 1, 30, 8, "m"], ["音源の振幅", 1, 10, 5, ""], "音の強さ（相対値）", (a, b) => b * b / (a * a)),
-    "air-column-resonance": topic("wave", ["空気の柱の長さ L", 5, 120, 19.5, "cm"], ["音さの振動数 f", 100, 800, 440, "Hz"], "基本振動から求めた音の速さ", (a, b) => 4 * a / 100 * b, "m/s"),
+    "air-column-resonance": topic("wave", ["空気の柱の長さ L", 5, 120, 19.5, "cm"], ["音さの振動数 f", 100, 800, 440, "Hz"], "共鳴の強さ", ring, "%"),
     "critical-angle": topic("optics", ["媒質の屈折率 n₁", 1.1, 2.4, 1.5, ""], ["入射角 θ", 0, 90, 48, "°"], "臨界角", (a) => Math.asin(1 / a) * 180 / Math.PI, "°"),
     "refraction-slab": topic("optics", ["ガラスの厚さ", 1, 30, 12, "mm"], ["入射角 θ", 0, 75, 42, "°"], "横のずれ", (a, b) => { const th = b * Math.PI / 180, r = Math.asin(Math.sin(th) / 1.5); return a * Math.sin(th - r) / Math.cos(r); }, "mm"),
     "optical-instruments": topic("optics", ["対物レンズの焦点距離 fₒ", 100, 1600, 800, "mm"], ["接眼レンズの焦点距離 fₑ", 5, 80, 25, "mm"], "角倍率", (a, b) => a / b, "×"),
     "kirchhoff": topic("circuit", ["電源電圧 V", 1, 24, 12, "V"], ["枝の抵抗 R", 1, 100, 24, "Ω"], "枝の電流", (a, b) => a / b, "A"),
-    "meter-loading": topic("circuit", ["測る抵抗 R", 10, 10000, 1200, "Ω"], ["電圧計の内部抵抗", 1000, 100000, 10000, "Ω"], "並列で測ったときの誤差", (a, b) => 100 * a / (a + b), "%"),
+    "meter-loading": topic("circuit", ["測る抵抗 R", 10, 10000, 1200, "Ω"], ["電圧計の内部抵抗", 1000, 100000, 10000, "Ω"], "並列で測ったときの誤差", (a, b) => 100 * a / (a + 2 * b), "%"),
     "electrostatic-shield": topic("field", ["外からの電場の強さ E", 1, 100, 45, "V/m"], ["遮へいの厚さ", 1, 12, 5, "mm"], "殻の中の電場の強さ", () => 0, "V/m"),
-    "ampere-force": topic("magnetic", ["電流 I", 0.1, 10, 3, "A"], ["角度 θ", 0, 180, 90, "°"], "電流が受ける力（相対値）", (a, b) => a * PL.sind(b)),
-    "motional-emf": topic("magnetic", ["導体の速さ v", 0.1, 12, 4, "m/s"], ["磁場 B", 0.05, 2, 0.8, "T"], "誘導電圧（相対値）", (a, b) => a * b),
-    "coil-torque": topic("magnetic", ["コイルの電流 I", 0.1, 8, 3, "A"], ["回転角 θ", 0, 180, 70, "°"], "力のモーメント（相対値）", (a, b) => a * PL.sind(b)),
+    "ampere-force": topic("magnetic", ["電流 I", 0.1, 10, 3, "A"], ["角度 θ", 0, 180, 90, "°"], "磁場から受ける力 F", (a, b) => 0.1 * a * PL.sind(b), "N"),
+    "motional-emf": topic("magnetic", ["導体の速さ v", 0.1, 12, 4, "m/s"], ["磁場 B", 0.05, 2, 0.8, "T"], "誘導起電力 ε", (a, b) => a * b, "V"),
+    "coil-torque": topic("magnetic", ["コイルの電流 I", 0.1, 8, 3, "A"], ["回転角 θ", 0, 180, 70, "°"], "力のモーメント τ", (a, b) => 0.1 * a * PL.sind(b), "N·m"),
     "blackbody": topic("cosmos", ["表面温度 T", 2000, 14000, 5800, "K"], ["半径の比", 0.2, 8, 1, "R☉"], "ピークの波長", (a) => 2898000 / a, "nm")
   };
 
@@ -709,8 +717,7 @@
 
   /*
    * 阻尼振動（固定 ω₀，精確解，每週期自動重新釋放；紙板越大 β 越大）
-   *   欠阻尼 x = A₀e^(−βt)cos(ω′t)，ω′ = √(ω₀²−β²)；臨界 x = A₀e^(−ω₀t)(1 + ω₀t)
-   *   過阻尼 x = A₀e^(−βt)(cosh γt + (β/γ)sinh γt)，γ = √(β²−ω₀²)
+   *   x = A₀·settle(β, t)·cos(ω′t)，ω′ = √(ω₀²−β²)；臨界與過阻尼不振盪，ω′ 取 0
    */
   SC["damped-oscillation"] = k => {
     const { cv, ctx, a: A0, b: beta, t, c, v: val } = k;
@@ -719,21 +726,8 @@
     // 拖小車時時間歸零（拉開＝A₀），放手即釋放、首輪不淡入
     if (S.gr[0].dragging) S.t0 = t;
     const s = (t - (S.t0 || 0)) % CYCLE, ramp = Math.min(1, s / FADE + (t - S.t0 < CYCLE));
-    let xCm, env;
-    if (beta < W0 - 1e-6) {
-      const wd = Math.sqrt(W0 * W0 - beta * beta);
-      xCm = A0 * Math.exp(-beta * s) * Math.cos(wd * s);
-      env = A0 * Math.exp(-beta * s);
-    } else if (beta > W0 + 1e-6) {
-      const ga = Math.sqrt(beta * beta - W0 * W0);
-      xCm = A0 * Math.exp(-beta * s) * (Math.cosh(ga * s) + (beta / ga) * Math.sinh(ga * s));
-      env = Math.abs(xCm);
-    } else {
-      xCm = A0 * Math.exp(-W0 * s) * (1 + W0 * s);
-      env = Math.abs(xCm);
-    }
-    const sg = S.sg || 1;
-    xCm *= ramp * sg;
+    const wd = Math.sqrt(Math.max(0, W0 * W0 - beta * beta)), top = u => A0 * settle(beta, u), at = u => top(u) * Math.cos(wd * u);
+    const sg = S.sg || 1, xCm = at(s) * ramp * sg, env = top(s);
     const maxHalf = (g.W - g.wallX - 90 - g.cartW) / 2;
     const sc = maxHalf / 12;
     const eqX = g.wallX + 76 + g.cartW / 2 + maxHalf / 2;
@@ -750,30 +744,24 @@
     D.text(ctx, "β = " + PL.fmt(beta, 2) + " s⁻¹ · " + regime[0] + "（ω₀ = 2.8 s⁻¹）", g.W - 18, 24, { color: c, size: 11, align: "right", weight: "700" });
     D.text(ctx, regime[1] + "。厚紙が大きいほど減衰が大きい", g.W - 18, 40, { color: PL.col("text-faint"), size: 10, align: "right" });
     const pts = [];
-    for (let u = 0; u <= s; u += CYCLE / 240) {
-      let xv;
-      if (beta < W0 - 1e-6) xv = Math.cos(Math.sqrt(W0 * W0 - beta * beta) * u);
-      else if (beta > W0 + 1e-6) { const ga = Math.sqrt(beta * beta - W0 * W0); xv = Math.cosh(ga * u) + (beta / ga) * Math.sinh(ga * u); }
-      else xv = 1 + W0 * u;
-      pts.push([u - s, A0 * Math.exp(-beta * u) * xv * ramp * sg]);
-    }
+    for (let u = 0; u <= s; u += CYCLE / 240) pts.push([u - s, at(u) * ramp * sg]);
     const envPts = [];
-    if (beta < W0 - 1e-6) for (let u = 0; u <= s; u += CYCLE / 120) envPts.push([u - s, A0 * Math.exp(-beta * u)]);
+    if (wd) for (let u = 0; u <= s; u += CYCLE / 120) envPts.push([u - s, top(u)]);
     const norm = p => p.map(q => [q[0], q[1] / Math.max(1e-9, A0)]);
     oscStrip(cv, 184, CYCLE, [{ pts: norm(pts), color: c, width: 2.2 }, { pts: norm(envPts), color: PL.col("warn"), width: 1.4, dash: [5, 4] }],
       "x – t（オレンジの点線 = 包絡線 ±A₀e^(−βt)）", { lines: [{ x: 5 - s, color: PL.col("accent-2") }], winLabel: "はなす →" });
-    fillPill(ctx, 18, 18, "5 秒後の振幅", PL.fmt(val, 2) + " cm", 118, c);
+    fillPill(ctx, 18, 18, "5 秒後に残る振幅", PL.fmt(val, 2) + " cm", 118, c);
   };
 
   /*
-   * 耦合振子（牆—κ—車1—κ—車2—κ—牆）：模態 ω₁=√(κ/m)、ω₂=√(3κ/m)；只拉開車1：
+   * 耦合振子（牆—k—車1—κ—車2—k—牆，k = 40 N/m）：模態 ω₁=√(k/m)、ω₂=√((k+2κ)/m)；只拉開車1：
    *   x₁ = A cos(Δt)cos(ω̄t)、x₂ = A sin(Δt)sin(ω̄t)，能量以模態差來回搬運
    */
   SC["coupled-oscillators"] = k => {
     const { cv, ctx, a: kap, b: mm, t, c, v: val } = k;
     const g = oscStage(cv);
     const m = Math.max(1e-6, mm);
-    const w1 = Math.sqrt(kap / m), w2 = Math.sqrt(3 * kap / m);
+    const w1 = Math.sqrt(40 / m), w2 = Math.sqrt((40 + 2 * kap) / m);
     const wm = (w1 + w2) / 2, dm = (w2 - w1) / 2;
     const Apx = Math.min(44, (g.W - 260) / 4), S = k.st;
     // 拖振子一時時間歸零，拉開量＝A，放手才交換能量
@@ -797,7 +785,7 @@
     AP.cart(ctx, c2x, g.railY, g.cartW, 36, { cargo: true });
     D.text(ctx, "振動子 1", c1x, g.railY + 32, { color: PL.theme.pale(0.7), size: 10, align: "center" });
     D.text(ctx, "振動子 2", c2x, g.railY + 32, { color: PL.theme.pale(0.7), size: 10, align: "center" });
-    D.text(ctx, "エネルギーがまん中のばねを通って行き来する：一方が小さくなると、もう一方が大きくなる", g.W / 2, 30, { color: PL.col("text-faint"), size: 10.5, align: "center" });
+    D.text(ctx, "両側のばね 40 N/m。中央のばねが硬いほど、エネルギーは速く移る", g.W / 2, 30, { color: PL.col("text-faint"), size: 10.5, align: "center" });
     const Tex = Math.PI / Math.max(1e-9, dm);
     const win = Math.min(30, Math.max(Tex * 1.15, 4));
     const pts1 = [], pts2 = [];
@@ -1020,12 +1008,12 @@
     ctx.strokeStyle = L ? "rgba(84,124,152,0.8)" : "rgba(206,232,244,0.85)"; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(cx - jw / 2, jTop); ctx.lineTo(cx - jw / 2, benchY); ctx.lineTo(cx + jw / 2, benchY); ctx.lineTo(cx + jw / 2, jTop); ctx.stroke();
     // 管內空氣柱的駐波（管口腹點、水面節點）
-    const Lpx = wY - tubeTop, osc = Math.sin(t * 9);
+    const Lpx = wY - tubeTop, osc = Math.sin(t * 9), kL = TAU * f / 343 * Lcm / 100, loud = vs / 100;
     if (Lpx > 6) {
       ctx.save(); ctx.strokeStyle = "rgba(255,170,60,0.9)"; ctx.lineWidth = 1.8;
       [1, -1].forEach(sg => {
         ctx.beginPath();
-        for (let i = 0; i <= 30; i++) { const d = Lpx * i / 30, amp = tw * 0.36 * Math.cos(Math.PI / 2 * d / Lpx) * osc * sg; i ? ctx.lineTo(cx + amp, tubeTop + d) : ctx.moveTo(cx + amp, tubeTop + d); }
+        for (let i = 0; i <= 30; i++) { const d = Lpx * i / 30, amp = tw * (0.05 + 0.33 * loud) * Math.sin(kL * (1 - d / Lpx)) * osc * sg; i ? ctx.lineTo(cx + amp, tubeTop + d) : ctx.moveTo(cx + amp, tubeTop + d); }
         ctx.stroke();
       });
       ctx.restore();
@@ -1046,13 +1034,13 @@
     }
     D.arrow(ctx, cx - tw / 2 - 8 * s, wY, cx - tw / 2 - 8 * s, tubeTop, { color: c, width: 2 });
     gp(k, 0, cx, tubeTop + 16 * s, (x, y) => (wY - y + 16 * s) / p);   // 抓管身上下移
-    D.text(ctx, "L = " + PL.fmt(Lcm, 0) + " cm", cx - jw / 2 - 8 * s, (tubeTop + wY) / 2 + 4, { color: c, size: 12, align: "right", weight: "700" });
-    D.text(ctx, "管の口：腹", cx - jw / 2 - 8 * s, tubeTop + 4 * s, { color: PL.col("warn"), size: 10.5, align: "right", weight: "700" });
+    D.text(ctx, "L = " + PL.fmt(Lcm, 1) + " cm", cx - jw / 2 - 8 * s, (tubeTop + wY) / 2 + 4, { color: c, size: 12, align: "right", weight: "700" });
+    D.text(ctx, loud > 0.7 ? "管の口：腹、音が最も大きい" : "管の口が腹ではなく、音は小さい", cx - jw / 2 - 8 * s, tubeTop + 4 * s, { color: PL.col("warn"), size: 10.5, align: "right", weight: "700" });
     D.text(ctx, "水面：節", cx - jw / 2 - 8 * s, wY + 14 * s, { color: PL.col("accent-2"), size: 10.5, align: "right", weight: "700" });
     D.text(ctx, PL.fmt(f, 0) + " Hz の音さ", cx + 22 * s, tubeTop - fh * 0.6, { color: PL.col("text"), size: 11, weight: "700" });
-    D.text(ctx, "λ = 4L = " + PL.fmt(Lcm * 4, 0) + " cm", W * 0.7, H * 0.36, { color: PL.col("text"), size: 12, weight: "700" });
-    D.text(ctx, "v = fλ = 4fL", W * 0.7, H * 0.36 + 20, { color: PL.col("text-dim"), size: 11 });
-    fillPill(ctx, 18, 18, "音の速さ v = 4fL", PL.fmt(vs, 0) + " m/s", 120, c);
+    D.text(ctx, "λ = v/f = " + PL.fmt(34300 / f, 0) + " cm", W * 0.7, H * 0.36, { color: PL.col("text"), size: 12, weight: "700" });
+    D.text(ctx, "L = λ/4、3λ/4、5λ/4… で共鳴", W * 0.7, H * 0.36 + 20, { color: PL.col("text-dim"), size: 11 });
+    fillPill(ctx, 18, 18, "共鳴の強さ", PL.fmt(vs, 0) + " %", 104, c);
   };
 
   /* 臨界角：雷射沿半徑射向半圓玻璃磚圓心，亮度依菲涅耳分配 */
@@ -1251,7 +1239,7 @@
   SC["kirchhoff"] = k => {
     const { ctx, W, H, a: V, b: R, t, s, c } = k;
     AP.circuitBoard(ctx, W, H, false);
-    const I2 = V / R, I1 = 2 * I2, rng = niceCeil(I1);
+    const I2 = V / R, I3 = V / 24, I1 = I2 + I3, rng = niceCeil(I1);
     const Lx = W * 0.13, T = H * 0.22, B = H * 0.8, mid = (T + B) / 2, xa = W * 0.55, xb = W * 0.86;
     const red = "rgb(186,54,48)", blk = "rgb(40,44,52)";
     AP.cable(ctx, [{ x: Lx, y: mid - 36 * s }, { x: Lx, y: T }, { x: xa, y: T }], red, 3.2 * s, 3);
@@ -1260,15 +1248,15 @@
     AP.cable(ctx, [{ x: xa, y: B }, { x: Lx, y: B }, { x: Lx, y: mid + 36 * s }], blk, 3.2 * s, 3);
     const sp = I => Math.min(170, 26 * I) * s;
     AP.flowDots(ctx, [{ x: Lx, y: mid - 36 * s }, { x: Lx, y: T }, { x: xa, y: T }], t, sp(I1));
-    AP.flowDots(ctx, [{ x: xa, y: T }, { x: xa, y: B }], t, sp(I2));
+    AP.flowDots(ctx, [{ x: xa, y: T }, { x: xa, y: B }], t, sp(I3));
     AP.flowDots(ctx, [{ x: xa, y: T }, { x: xb, y: T }, { x: xb, y: B }, { x: xa, y: B }], t, sp(I2));
     AP.flowDots(ctx, [{ x: xa, y: B }, { x: Lx, y: B }, { x: Lx, y: mid + 36 * s }], t, sp(I1));
     ctx.save(); ctx.translate(Lx, mid); ctx.rotate(Math.PI / 2); AP.battery(ctx, -34 * s, -22 * s, 68 * s, 44 * s); ctx.restore();
     AP.valueChip(ctx, Lx + 28 * s, mid - 9, PL.fmt(V, 1) + " V", "rgba(120,190,255,0.95)");
     AP.knifeSwitch(ctx, (Lx + xa) / 2, B + 3 * s, 46 * s, 0);
-    [[xa, "R"], [xb, "R"]].forEach(q => { AP.resistorBox(ctx, q[0], T + (B - T) * 0.33, 50 * s, null, true); AP.valueChip(ctx, q[0] + 16 * s, T + (B - T) * 0.33 - 8, PL.fmt(R, 0) + " Ω", "rgba(255,200,110,0.95)"); });
+    [[xa, 24], [xb, R]].forEach(q => { AP.resistorBox(ctx, q[0], T + (B - T) * 0.33, 50 * s, null, true); AP.valueChip(ctx, q[0] + 16 * s, T + (B - T) * 0.33 - 8, PL.fmt(q[1], 0) + " Ω", "rgba(255,200,110,0.95)"); });
     wiper(k, xb, T + (B - T) * 0.33, 50 * s, k.cfg.b, R);
-    const meters = [[(Lx + xa) / 2, T, I1, "I₁"], [xa, T + (B - T) * 0.7, I2, "I₂"], [xb, T + (B - T) * 0.7, I2, "I₃"]];
+    const meters = [[(Lx + xa) / 2, T, I1, "I₁"], [xa, T + (B - T) * 0.7, I3, "I₃"], [xb, T + (B - T) * 0.7, I2, "I₂"]];
     meters.forEach(q => {
       AP.dial(ctx, q[0], q[1], 24 * s, q[2] / rng, { max: rng, unit: "A" });
       // 支路的標籤放左側，放右側會被畫布切掉
@@ -1277,7 +1265,7 @@
     });
     [[xa, T], [xa, B]].forEach(p => AP.brassDisc(ctx, p[0], p[1], 5 * s));
     D.text(ctx, "節点 P", xa + 10 * s, T + 20 * s, { color: PL.col("text"), size: 11, weight: "700" });
-    D.text(ctx, "I₁ = I₂ + I₃  →  " + PL.fmt(I1, 2) + " = " + PL.fmt(I2, 2) + " + " + PL.fmt(I2, 2) + "（A）", W / 2, H - 14 * s, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
+    D.text(ctx, "I₁ = I₂ + I₃  →  " + PL.fmt(I1, 2) + " = " + PL.fmt(I2, 2) + " + " + PL.fmt(I3, 2) + "（A）", W / 2, H - 14 * s, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
     fillPill(ctx, 18, 18, "枝の電流 I₂ = V/R", PL.fmt(I2, 2) + " A", 130, c);
   };
 
@@ -1408,7 +1396,7 @@
     if (fl > 3) D.arrow(ctx, O.x, O.y, O.x, O.y - fl, { color: PL.col("danger"), width: 3.2, label: "F", lsize: 13 });
     else D.text(ctx, "F = 0（導線が磁場と平行）", O.x, O.y - 18 * s, { color: PL.col("danger"), size: 11.5, align: "center", weight: "700" });
     D.text(ctx, "F = BIL sinθ。向きは導線にも磁場にも垂直", W * 0.44, H - 16 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
-    fillPill(ctx, 18, 18, "電流が受ける力（相対値）", PL.fmt(F, 2), 110, c);
+    fillPill(ctx, 18, 18, "磁場から受ける力 F", PL.fmt(F, 2) + " N", 110, c);
   };
 
   /* 動生電動勢（俯視）：導體棒在導軌上滑 */
@@ -1456,9 +1444,9 @@
     if (moving) {
       D.arrow(ctx, xr + 12 * s, bmid + 30 * s, xr + 12 * s, bmid - 20 * s, { color: "rgb(255,220,90)", width: 2, label: "I", lsize: 11 });
     }
-    D.text(ctx, "ε = BLv = " + PL.fmt(emf, 2), rx0 - 26 * s, ry2 + 34 * s, { color: PL.col("text"), size: 12, weight: "700" });
-    D.text(ctx, "L", rx1 - 18 * s, bmid + 4, { color: "rgb(255,210,160)", size: 12, weight: "700" });
-    fillPill(ctx, 18, 18, "誘導電圧（相対値）", PL.fmt(emf, 2), 118, c);
+    D.text(ctx, "ε = BLv = " + PL.fmt(emf, 2) + " V", rx0 - 26 * s, ry2 + 34 * s, { color: PL.col("text"), size: 12, weight: "700" });
+    D.text(ctx, "L = 1 m", rx1 - 18 * s, bmid + 4, { color: "rgb(255,210,160)", size: 12, weight: "700" });
+    fillPill(ctx, 18, 18, "誘導起電力 ε", PL.fmt(emf, 2) + " V", 118, c);
   };
 
   /* 線圈力矩（斜視）：線圈繞鉛直軸轉 */
@@ -1507,7 +1495,7 @@
     AP.cable(ctx, [{ x: cm.x + 12 * sc, y: cm.y }, { x: cm.x + 50 * s, y: H - 14 * s }, { x: bp.x + 64 * s + 1, y: bp.y + 20 * s }], "rgb(40,44,52)", 2.2 * s, 6);
     D.text(ctx, "θ = " + PL.fmt(th, 0) + "°（法線と B のなす角）", W - 18 * s, 44 * s, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
     D.text(ctx, Math.abs(Math.sin(rad(th))) < 0.05 ? "コイルの面が磁場に垂直：力のモーメントは 0" : "力のモーメント τ ∝ I sinθ", W - 18 * s, 62 * s, { color: PL.col("text-dim"), size: 10.5, align: "right" });
-    fillPill(ctx, 18, 18, "力のモーメント（相対値）", PL.fmt(tq, 2), 104, c);
+    fillPill(ctx, 18, 18, "力のモーメント τ", PL.fmt(tq, 2) + " N·m", 112, c);
   };
 
   /* 黑體：光子波長由 n(λ) ∝ λ⁻⁴/(e^(hc/λkT) − 1) 抽樣；把手拖峰值線＝改溫度 */
@@ -1636,7 +1624,7 @@
     "phase-change": "氷がとけているあいだは熱を吸収し続けても、温度は 0 °C のまま。とけるまでの時間 t = mL / P",
     "reflection-boundary": "ひもの端が固定：反射したパルスは上下が逆（位相差 180°）。端が自由：反射したパルスは上下そのまま",
     "sound-intensity": "音のエネルギーはまわりに広がる：距離が 2 倍になると、音の強さは 4 分の 1",
-    "air-column-resonance": "管の口が腹、水面が節：基本振動の共鳴では L = λ/4 なので v = 4fL",
+    "air-column-resonance": "管の口が腹、水面が節のとき共鳴する：L = λ/4、3λ/4…。はじめて音が最大のとき v = 4fL",
     "critical-angle": "光がガラスから空気へ進むとき、入射角が臨界角をこえると全反射する：sin θc = 1/n",
     "refraction-slab": "光は平行なガラスブロックを通っても向きは変わらず、横に d ずれるだけ。ガラスが厚く入射角が大きいほど、大きくずれる",
     "optical-instruments": "望遠鏡の角倍率 M = fₒ / fₑ：対物レンズの焦点距離が長く、接眼レンズの焦点距離が短いほど大きく見える",
@@ -1663,51 +1651,24 @@
   // 同 kind 多實驗共用，帶 id 讓場景分辨
   Object.keys(T).forEach(id => { T[id].id = id; });
 
-  Object.keys(T).forEach(id => {
-    PL.register(id, { build(root) {
-      const cfg = T[id], L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, 0.58, 860);
-      PL.ui.caption(cv, CAP[id] || "");
-      PL.ui.section(L.controls, "実験の条件");
-      const sa = PL.ui.slider(L.controls, { label: cfg.a[0], min: cfg.a[1], max: cfg.a[2], value: cfg.a[3], step: (cfg.a[2] - cfg.a[1]) / 100, unit: cfg.a[4], digits: cfg.a[4] === "" ? 2 : 1, onInput: () => render() });
-      const sb = PL.ui.slider(L.controls, { label: cfg.b[0], min: cfg.b[1], max: cfg.b[2], value: cfg.b[3], step: (cfg.b[2] - cfg.b[1]) / 100, unit: cfg.b[4], digits: cfg.b[4] === "" ? 2 : 1, onInput: () => render() });
-      PL.ui.note(L.controls, PL.templateGuide(id, cfg));
-      const row = PL.ui.buttonRow(L.controls);
-      let anim;
-      /* 播放／暫停由傳輸列提供 */
-      PL.ui.button(row, "リセット", () => { sa.set(cfg.a[3]); sb.set(cfg.b[3]); once.reset(); render(); });
-      const r = PL.ui.readout(L.readouts, { label: cfg.output, unit: cfg.unit });
-      const r2 = PL.ui.readout(L.readouts, { label: cfg.b[0], unit: cfg.b[4] });
-      const chart = PL.ui.chart(PL.ui.charts(root), { title: cfg.output + "関係のグラフ", cap: "グラフは 2 つ目の条件をいまの値に固定しています。どれかのパラメータを動かすと、傾向といまの測定点を比べられます。" });
-      let time = 0;
-      const st = { cv, sa, sb, redraw: () => render() };
-      // 一次性的動作跑完就停，拖回起點重來
-      const once = PL.motion.onceDriver(cv, { get: () => time, set: v => { time = v; }, render: () => render() });
-      function render(dt) {
-        const a = sa.get(), b = sb.get(), result = cfg.calc(a, b);
-        once.before();
-        drawScene(cv, cfg, a, b, time, result, Object.assign({ dt: dt > 0 ? dt : 0, running: !!(anim && anim.running), clock: anim ? anim.t : 0, st }, once.kit(time)));
-        once.after();
-        cv.state = { a, b, v: result, t: time };
-        r.set(result, Math.abs(result) < 1 ? 3 : 2); r2.set(b, cfg.b[4] === "" ? 2 : 1);
-        chart.setCap(PL.ui.relationChart(chart, {
-          a: cfg.a, b: cfg.b, av: a, bv: b,
-          calc: cfg.calc, output: cfg.output, unit: cfg.unit, sweep: cfg.sweep
-        }));
-      }
-      // 可直接抓的器材：建立一次，位置由場景每格更新
-      if (GRIPS[id]) GRIPS[id](st);
-      st.gr = (GR[id] || []).map(q => {
-        const n = q.slice(1), sl = { a: sa, b: sb }[q[0]];
-        const h = PL.ui.handle(cv, sl ? { slider: sl, label: n + "（" + cfg[q[0]][0] + "）", toValue: (x, y) => h.f(x, y) }
-          : { label: n, onDrag: (x, y) => { h.f(x, y); render(); } });
-        return h;
-      });
-      anim = PL.loop(dt => { if (dt) time = once.advance(time, dt); render(dt); });
-      once.attach(anim);
-      // 包一層：render 的 dt 只來自迴圈
-      cv.onResize(() => render()); chart.onResize(() => render()); render(); anim.start();
-      return { stop() { anim.stop(); cv.destroy(); chart.destroy(); }, rerender: render };
-    }});
-  });
+  Object.keys(T).forEach(id => PL.register(id, { build(root) {
+    const st = {};
+    return PL.bench(root, id, T[id], {
+      section: "実験の条件", caption: CAP[id], ratio: 0.58, width: 860,
+      digits: p => p[4] === "" ? 2 : 1, places: v => v < 1 ? 3 : 2,
+      setup(B) {
+        Object.assign(st, { cv: B.cv, sa: B.a, sb: B.b, redraw: () => B.render() });
+        // 可直接抓的器材：建立一次，位置由場景每格更新
+        if (GRIPS[id]) GRIPS[id](st);
+        st.gr = (GR[id] || []).map(q => {
+          const n = q.slice(1), sl = B[q[0]];
+          const h = PL.ui.handle(B.cv, sl ? { slider: sl, label: n + "（" + B.cfg[q[0]][0] + "）", toValue: (x, y) => h.f(x, y) }
+            : { label: n, onDrag: (x, y) => { h.f(x, y); B.render(); } });
+          return h;
+        });
+      },
+      scene(B, s) { drawScene(B.cv, B.cfg, s.a, s.b, s.t, s.v, Object.assign({ dt: s.dt, running: s.running, clock: s.clock, st }, s.kit)); }
+    });
+  } }));
 
 })();

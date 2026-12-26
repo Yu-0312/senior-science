@@ -145,7 +145,7 @@
   const IDLE = { "circuit-sandbox": ["すべり抵抗器"] };
 
   function probe(context, api) {
-    const sliders = context.sliders.slice(0, MAX_SLIDERS);
+    const sliders = context.sliders.filter(s => !s.off).slice(0, MAX_SLIDERS);
     /*
      * 「模型判讀」「成像」這類讀數寫的是一句話，只是句子裡剛好有數字。
      * 以前會從句子裡挖出數字當成讀數，結果有一批實驗的預測題變成
@@ -181,21 +181,44 @@
 
       sliders.forEach((slider, si) => {
         if (!isFinite(slider.min) || !isFinite(slider.max) || slider.max <= slider.min) return;
-        const xs = [], series = readouts.map(() => []);
-        for (let i = 0; i < SAMPLES; i += 1) {
-          const target = slider.min + (slider.max - slider.min) * (i / (SAMPLES - 1));
-          const sample = readAt(slider, target);
-          xs.push(sample.x);
-          sample.values.forEach((v, ri) => series[ri].push(v));
-        }
+        const sweep = (from, to) => {
+          const sx = [], sy = readouts.map(() => []);
+          for (let i = 0; i < SAMPLES; i += 1) {
+            const sample = readAt(slider, from + (to - from) * (i / (SAMPLES - 1)));
+            sx.push(sample.x);
+            sample.values.forEach((v, ri) => sy[ri].push(v));
+          }
+          return { xs: sx, series: sy };
+        };
+        const full = sweep(slider.min, slider.max);
+        /*
+         * 有些讀數只在一段範圍內有值：電子撞上極板就沒有偏轉量、超音速時前方聽不到聲音。
+         * 以前只要有一點沒有值，整組關係就丟掉；現在改在有值的那一段重新量一次，
+         * from／to 記下這一段，提問和導覽都用它，不會叫學生拉到沒有數字的地方。
+         */
+        const parts = new Map(), pick = ri => {
+          const s = full.series[ri];
+          if (!s.some(v => v == null)) return { xs: full.xs, ys: s, from: slider.min, to: slider.max };
+          let a = -1, best = null;
+          for (let i = 0; i <= s.length; i += 1) {
+            if (i < s.length && s[i] != null) { if (a < 0) a = i; }
+            else if (a >= 0) { if (!best || i - 1 - a > best[1] - best[0]) best = [a, i - 1]; a = -1; }
+          }
+          if (!best || best[1] - best[0] < 2) return null;            // 有值的不到三點，看不出趨勢
+          const from = full.xs[best[0]], to = full.xs[best[1]], key = from + ":" + to;
+          if (!parts.has(key)) parts.set(key, sweep(from, to));
+          const p = parts.get(key);
+          return p.series[ri].some(v => v == null) ? null : { xs: p.xs, ys: p.series[ri], from, to };
+        };
+        const picked = readouts.map((r, ri) => (deterministic[ri] ? pick(ri) : null));
         // 掃完就把這支滑桿放回原位。否則下一支滑桿會在「上一支停在最大值」的
         // 狀態下量測，等於每次的工作點都不同，量出來的關係會受掃描順序影響。
         slider.write(originals[si]);
 
         readouts.forEach((readout, ri) => {
-          if (!deterministic[ri]) return;
-          const ys = series[ri];
-          if (ys.some(v => v == null)) return;
+          const got = picked[ri];
+          if (!got) return;
+          const xs = got.xs, ys = got.ys;
           const first = ys[0], last = ys[ys.length - 1];
           const span = Math.max(...ys) - Math.min(...ys);
           const scale = Math.max(...ys.map(Math.abs));
@@ -220,7 +243,7 @@
 
           relations.push({
             slider, readout, direction, relative,
-            first, last,
+            from: got.from, to: got.to, first, last,
             min: Math.min(...ys), max: Math.max(...ys),
             xs: xs.slice(), ys: ys.slice(),
             // 只有擬合極好才敢說是幾次方關係
@@ -315,7 +338,8 @@
      */
     const monotonic = useful.filter(r => r.direction === "up" || r.direction === "down");
     const lead = r => r.relative * Math.max(0.3, 1 - 0.2 * sliders.indexOf(r.slider)) * Math.max(0.5, 1 - 0.08 * readouts.indexOf(r.readout)) + (r.exponent != null ? 0.05 : 0);
-    const pool = monotonic.length ? monotonic : useful.filter(r => r.direction !== "clamped"), scaled = pool.filter(r => !r.slider.named);      // 刻度是名稱的（選哪一種原子核）不能說「從 0 拉到 16」
+    const star = monotonic.filter(r => !r.readout.second);      // 第二個物理量只在主讀數沒有單調關係時才當主角
+    const pool = star.length ? star : monotonic.length ? monotonic : useful.filter(r => r.direction !== "clamped"), scaled = pool.filter(r => !r.slider.named);      // 刻度是名稱的（選哪一種原子核）不能說「從 0 拉到 16」
     const primary = (scaled.length ? scaled : pool).slice().sort((a, b) => lead(b) - lead(a))[0];
 
     /*
@@ -380,7 +404,7 @@
 
     const question = el("p", "sim-predict-question", panel);
     question.textContent = "「" + r.slider.label + "」を " +
-      fmtValue(r.slider.min, r.slider.digits) + " から " + fmtValue(r.slider.max, r.slider.digits) +
+      fmtValue(r.from, r.slider.digits) + " から " + fmtValue(r.to, r.slider.digits) +
       (r.slider.unit ? " " + r.slider.unit : "") +
       " にすると、「" + r.readout.label + "」はどう変わりますか？";
 
@@ -508,13 +532,14 @@
 
     const unit = r.readout.unit ? " " + r.readout.unit : "";
     const reading = () => (r.readout.number != null ? r.readout.number : numeric(r.readout.value)), start = reading();
+    const pick = context.modes ? context.modes.pick() : "";
     let target, describe, test;
 
     if (r.direction === "peak") {
       // 非單調：找極大值最有意思。一打開就在最大值的（安培力的夾角預設 90°）沒得找，不出
       target = r.max;
       if (start >= target * 0.97) return null;
-      describe = "「" + r.slider.label + "」を調整して、「" + r.readout.label + "」を最大にします（約 " +
+      describe = pick + "「" + r.slider.label + "」を調整して、「" + r.readout.label + "」を最大にします（約 " +
         fmtValue(target) + unit + "）";
       test = value => value >= target * 0.97;
     } else if (r.direction === "flat" || r.direction === "clamped") {
@@ -528,7 +553,7 @@
       };
       target = nice(0.62);
       if (Math.abs(start - target) <= Math.abs(target) * 0.05) target = nice(0.35);      // 預設值剛好就是答案，換一個
-      describe = "「" + r.slider.label + "」を調整して、「" + r.readout.label + "」を " +
+      describe = pick + "「" + r.slider.label + "」を調整して、「" + r.readout.label + "」を " +
         fmtValue(target) + unit + " にします（許容誤差 ±3%）";
       test = value => Math.abs(value - target) <= Math.abs(target) * 0.03;
     }
@@ -770,7 +795,7 @@
     const steps = root.querySelectorAll(".sim-learning-step dd");
     if (steps && steps.length >= 1) {
       steps[0].textContent = "まず「" + r.slider.label + "」のスライダーだけを " +
-        fmtValue(r.slider.min, r.slider.digits) + " から " + fmtValue(r.slider.max, r.slider.digits) +
+        fmtValue(r.from, r.slider.digits) + " から " + fmtValue(r.to, r.slider.digits) +
         (r.slider.unit ? " " + r.slider.unit : "") + " まで動かします。ほかはさわりません。";
     }
     if (steps && steps.length >= 2) {
@@ -860,7 +885,7 @@
     // 把量測到的數值填進去，讓面板不只有文字還有實際範圍
     let k = 0;
     drivers.slice(0, 3).forEach(r => {
-      api.set(k++, r.slider.label + " " + PL.fmt(r.slider.min, 2) + " → " + PL.fmt(r.slider.max, 2) +
+      api.set(k++, r.slider.label + " " + PL.fmt(r.from, 2) + " → " + PL.fmt(r.to, 2) +
         "　のとき " + primary.label + " " + PL.fmt(r.first, 3) + " → " + PL.fmt(r.last, 3));
     });
     peaks.slice(0, 1).forEach(r => {
@@ -896,7 +921,7 @@
     const sliders = insight.sliders || [];
     if (sliders.length < 2) return null;
 
-    const originals = sliders.map(s => s.read());
+    const originals = sliders.map(s => (isFinite(s.initial) ? s.initial : s.read()));      // 換選項之後會重建，那時滑桿不一定在原位
     const opts = [];
 
     const setOnly = (target, value) => () => {
@@ -907,12 +932,12 @@
     opts.push({
       label: primary.slider.label + " 最小",
       hint: "影響のいちばん大きい変数を下限にして、変化の一方の端を見ます",
-      apply: setOnly(primary.slider, primary.slider.min)
+      apply: setOnly(primary.slider, primary.from)
     });
     opts.push({
       label: primary.slider.label + " 最大",
       hint: "影響のいちばん大きい変数を上限にして、ひとつ前と比べます",
-      apply: setOnly(primary.slider, primary.slider.max)
+      apply: setOnly(primary.slider, primary.to)
     });
 
     const inv = (insight.invariants || [])[0];
@@ -920,7 +945,7 @@
       opts.push({
         label: "「" + inv.slider.label + "」が無関係か確かめる",
         hint: "上限まで動かしても、「" + inv.readout.label + "」はまったく変わらないはずです",
-        apply: setOnly(inv.slider, inv.slider.max)
+        apply: setOnly(inv.slider, inv.to)
       });
     }
 
@@ -957,9 +982,30 @@
     return () => ctxs.forEach((c, i) => MUTE.forEach((m, j) => { if (own[i][j]) c[m] = own[i][j]; else delete c[m]; }));
   }
 
+  /*
+   * 會改變規律的選項
+   * ----------------
+   * 凸透鏡換成凹透鏡、電池接著改成拔掉、等溫改成等壓：同一根滑桿帶出來的規律可能整個反過來。
+   * 以前只在一打開時量一次，選了凹透鏡，畫面旁邊還是寫著凸透鏡的規律。
+   * 現在標了 mode 的選項一換就重新量，引用規律的句子、面板、導覽都跟著換；
+   * 題目是用一打開的選項量的，題目裡會寫明是哪一個。
+   * 哪些選項該標，由 tools/tests/mode-test.js 逐一換過來比對。
+   */
+  function modesOf(context) {
+    const list = (context.states || []).filter(s => s.mode), away = s => s.get() !== s.initial;
+    const label = s => "「" + s.labels[s.options.indexOf(s.get())] + "」";
+    return {
+      list, key: () => list.map(s => s.get()).join("|"), away: () => list.some(away),
+      home: () => list.forEach(s => { if (away(s)) s.set(s.initial); }),
+      pick: () => { const own = list.filter(s => s.labels); return own.length ? "" + own.map(label).join("、") + "のとき、" : ""; },
+      say: () => "いまは" + list.filter(away).map(s => (s.labels ? "" + label(s) : (s.get() === "1" ? "オン：" : "オフ：") + "「" + s.mode + "」")).join("、")
+    };
+  }
+
   PL._hooks.onBuilt((context, api) => {
     // 測試用：關掉探測，量「沒被探測過」的初始狀態（tools/tests/probe-pollution-test.js）
     if (window.PhysicsLabNoProbe) return;
+    const modes = context.modes = modesOf(context);
     let insight = null;
     /*
      * PL.probing：探測期間為 true。
@@ -967,23 +1013,27 @@
      * 物種滅絕…）會在學生什麼都還沒碰之前就被觸發，打開實驗看到的是一個已經壞掉的初始畫面。
      * 這類狀態在記住之前先檢查 PL.probing，探測時只算當下的值、不要記住。
      */
-    PL.probing = true;
-    const unmute = muteCanvases(context);
-    try {
-      insight = probe(context, api);
-      // 趁模型還在探測、畫面不上色的時候，順便把題目需要的那幾個點量好（sim-quiz.js）
-      if (insight && PL._quiz) insight.quiz = PL._quiz(context, api, insight);
-    } catch (e) {
-      console.warn("学習のサポート部分の作成に失敗", e);
-      return;
-    } finally {
-      PL.probing = false;
-      if (unmute) {
-        unmute();
-        // 探測最後的還原是在靜音時畫的；真正畫一次，暫停中的實驗才不會停在空白畫布
-        if (api && typeof api.rerender === "function") { try { api.rerender(); } catch (e) {} }
+    const measure = extra => {
+      PL.probing = true;
+      const unmute = muteCanvases(context);
+      try {
+        const got = probe(context, api);
+        if (got && extra) extra(got);
+        return got;
+      } catch (e) {
+        console.warn("学習のサポート部分の作成に失敗", e);
+        return null;
+      } finally {
+        PL.probing = false;
+        if (unmute) {
+          unmute();
+          // 探測最後的還原是在靜音時畫的；真正畫一次，暫停中的實驗才不會停在空白畫布
+          if (api && typeof api.rerender === "function") { try { api.rerender(); } catch (e) {} }
+        }
       }
-    }
+    };
+    // 趁模型還在探測、畫面不上色的時候，順便把題目需要的那幾個點量好（sim-quiz.js）
+    insight = measure(got => { if (PL._quiz) got.quiz = PL._quiz(context, api, got); });
     if (!insight) return;
     context.insight = insight;
 
@@ -999,10 +1049,29 @@
     const causal = buildCausality(context, insight);
     const puzzle = causal ? null : buildPuzzle(context, insight);
     if (puzzle) host.appendChild(puzzle);
-    host.appendChild(buildSummary(context, insight));
-    if (causal) host.appendChild(causal);
-    const presets = buildPresets(context, insight);
-    if (presets) host.appendChild(presets);
+    /* 這三塊寫的都是量到的規律：換了選項要重建，所以各留一個記號記住位置 */
+    const slots = [buildSummary, buildCausality, buildPresets].map(make => {
+      const mark = el("span", null, host), node = make === buildCausality ? causal : make(context, insight); mark.hidden = true;
+      if (node) host.appendChild(node);
+      return { make, mark, node };
+    });
+    if (modes.list.length) {
+      const base = insight, first = modes.key(); let now = first;
+      const again = e => {
+        // 選單和核取方塊先發 input、後發 change，實驗自己要等到 change 才換過去：等它換完再量
+        if (e.type === "input" && /^(SELECT|INPUT)$/.test(e.target.tagName)) return;
+        const key = modes.key(); if (PL.probing || key === now) return;      // 探測時步進器也會發 input
+        now = key;
+        if (api && api.rerender) { try { api.rerender(); } catch (e) {} }        // 暫停時選項的新讀數要下一格才會寫上去；不先重畫，探測會以為讀數自己在變
+        const got = key === first ? base : measure();
+        context.insight = insight = Object.assign({ relations: [], invariants: [], primary: null, sliders: base.sliders, readouts: base.readouts }, got, { quiz: base.quiz });
+        slots.forEach(s => { if (s.node) s.node.remove(); s.node = s.make(context, insight); if (s.node && s.mark.parentNode) s.mark.parentNode.insertBefore(s.node, s.mark.nextSibling); });
+        refineBrief(context, insight);
+        context.root.dispatchEvent(new CustomEvent("pl-rule"));
+      };
+      const lopt = context.signal ? { signal: context.signal } : false;
+      context.root.addEventListener("input", again, lopt); context.root.addEventListener("change", again, lopt);
+    }
 
     /*
      * 桌面版面比例：實驗台是主角，教學鷹架是配角。

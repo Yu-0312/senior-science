@@ -152,7 +152,7 @@
     }
     const anim = PL.loop(dt => {
       if (dt) {
-        const a = sF.get() / sM.get(); v += a * dt; x += v * dt; t += dt;
+        const a = sF.get() / sM.get(); x += v * dt + 0.5 * a * dt * dt; v += a * dt; t += dt;
         while (t >= nextDot) { dots.push(x); nextDot += DT_DOT; }
         if (x >= 24) { x = 24; rp.end(); }           // 跑到軌道盡頭就停（不自己重跑）
       }
@@ -256,8 +256,9 @@
     const sMs = PL.ui.slider(L.controls, { label: "静止摩擦係数 μₛ", min: 0.1, max: 0.9, step: 0.02, value: 0.5, unit: "", digits: 2, onInput: () => draw() });
     const sMk = PL.ui.slider(L.controls, { label: "動摩擦係数 μₖ", min: 0.05, max: 0.8, step: 0.02, value: 0.3, unit: "", digits: 2, onInput: () => draw() });
     const mass = 2, N = mass * 9.8;
+    const muK = () => Math.min(sMk.get(), sMs.get());      // 滑動後的摩擦不會比最大靜摩擦還大，μₖ 調過頭就以 μₛ 計算
     const PX_PER_M = 40;
-    PL.ui.note(L.controls, "引く力をゆっくり大きくします。F が最大摩擦力をこえるまでは木片は動かず、静止摩擦力 f = F です。こえたとたんに急にすべり出し、摩擦力は μₖN に下がります。引く力の矢印の先をそのままドラッグできます。");
+    PL.ui.note(L.controls, "引く力を少しずつ大きくします。F が最大摩擦力を超えないうちは木片は動かず、静止摩擦力 f = F です。超えると急にすべり出し、摩擦力は μₖN に下がります。μₖ は μₛ より大きくならないので、超えたときは μₛ で計算します。引く力の矢印の先をドラッグできます。");
     const rF = PL.ui.readout(L.readouts, { label: "摩擦力 f", unit: "N" });
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
     const rA = PL.ui.readout(L.readouts, { label: "加速度 a", unit: "m/s²" });
@@ -265,7 +266,7 @@
     const grip = PL.ui.handle(cv, { slider: sF, label: "引く力 F（矢印をドラッグ）", toValue: px => (px - geo.x0) / 5 });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const F = sF.get(), fsMax = sMs.get() * N, fk = sMk.get() * N, moving = F > fsMax;
+      const F = sF.get(), fsMax = sMs.get() * N, fk = muK() * N, moving = F > fsMax;
       const f = moving ? fk : F, a = moving ? (F - fk) / mass : 0;
       const AP = PL.apparatus;
       const gy = 124;
@@ -308,7 +309,7 @@
       if (dt) {
         const F = sF.get(), moving = F > sMs.get() * N;
         if (moving) {
-          v += (F - sMk.get() * N) / mass * dt; x += v * dt;
+          const a = (F - muK() * N) / mass; x += v * dt + 0.5 * a * dt * dt; v += a * dt;
           // 滑到桌面盡頭就停；把木塊拖回起點（或再按播放）重新拉一次
           if (120 + x * PX_PER_M > cv.W - 150) { x = (cv.W - 270) / PX_PER_M; v = 0; rp.end(); }
         } else v = 0;
@@ -1291,7 +1292,7 @@
     const sMs = PL.ui.slider(L.controls, { label: "静止摩擦係数 μₛ", min: 0.1, max: 0.9, step: 0.02, value: 0.5, unit: "", digits: 2, onInput: () => draw() });
     const sMk = PL.ui.slider(L.controls, { label: "動摩擦係数 μₖ", min: 0.05, max: 0.7, step: 0.02, value: 0.35, unit: "", digits: 2, onInput: () => draw() });
     PL.ui.section(L.controls, "外力の向き");
-    PL.ui.chipGroup(L.controls, { value: forceDirection, options: [{ value: "up", label: "斜面にそって上へ引く" }, { value: "down", label: "斜面にそって下へ押す" }], onChange: value => { forceDirection = value; draw(); } });
+    PL.ui.chipGroup(L.controls, { value: forceDirection, mode: "外力の向き", options: [{ value: "up", label: "斜面にそって上へ引く" }, { value: "down", label: "斜面にそって下へ押す" }], onChange: value => { forceDirection = value; draw(); } });
     PL.ui.note(L.controls, "まず、摩擦がないとしたら物体がどちらへすべろうとするかを判断します。静止摩擦力は必ずその<b>逆向き</b>です。再生を押して、物体が動くか、どちらへ動くかを見ます。F の矢印の先をそのままドラッグして外力を変えることもできます。 ");
     const rN = PL.ui.readout(L.readouts, { label: "垂直抗力 N", unit: "N" });
     const rF = PL.ui.readout(L.readouts, { label: "実際の摩擦力", unit: "N" });

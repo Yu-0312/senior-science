@@ -170,7 +170,7 @@
       const cur = (a, b2, r) => (Vof(a) - Vof(b2)) / r;
       out.aI = (idx.has("A1") && idx.has("A2")) ? Math.abs(cur("A1", "A2", 0.05)) : 0;
       out.vV = (idx.has("V1") && idx.has("V2")) ? Math.abs(Vof("V1") - Vof("V2")) : 0;
-      out.bulbP = (idx.has("bulbL") && idx.has("bulbR")) ? Math.abs(cur("bulbL", "bulbR", BULB_R)) ** 2 * BULB_R : 0;
+      out.bulbP = (!burnt && idx.has("bulbL") && idx.has("bulbR")) ? Math.abs(cur("bulbL", "bulbR", BULB_R)) ** 2 * BULB_R : 0;
       out.batI = (idx.has("bat+") && idx.has("bat−")) ? Math.abs((E - (Vof("bat+") - Vof("bat−"))) / E_R) : 0;
       out.short = out.batI > 10;
       rBat.set(out.batI, 2); rA.set(out.aI, 3); rV.set(out.vV, 2); rP.set(out.bulbP, 2);
@@ -291,10 +291,11 @@
       else if (burnt) { msg = "豆電球が切れました。「新しい豆電球」を押すと続けられます"; tint = PL.col("danger"); }
       else if (sol.bulbP > BULB_P_MAX) { msg = "電力 " + PL.fmt(sol.bulbP, 1) + " W が定格の " + BULB_P_MAX + " W をこえ、フィラメントが切れました"; tint = PL.col("danger"); }
       else if (!wires.length) { msg = "端子（銅色の小さな丸）を 2 つクリックすると配線できます"; tint = PL.col("text-dim"); }
-      if (msg) D.text(ctx, W / 2, 22, msg, { color: tint, size: 12, align: "center", weight: "700" });
+      if (msg) D.text(ctx, msg, W / 2, view === "schematic" ? 42 : 22, { color: tint, size: 12, align: "center", weight: "700" });
       if (sol.short) shortFlash = 1;
 
-      rBat.set(sol.batI, 2); rA.set(sol.aI, 3); rV.set(sol.vV, 2); rP.set(sol.bulbP, 2);
+      const clean = i => Math.abs(i) < 5e-4 ? 0 : i;             // 伏特計只分走幾微安，不要印成 4.57×10⁻⁶ A
+      rBat.set(clean(sol.batI), 2); rA.set(clean(sol.aI), 3); rV.set(sol.vV, 2); rP.set(sol.bulbP, 2);
     }
 
     /* 動畫：電流跑點 + 短路閃爍 */

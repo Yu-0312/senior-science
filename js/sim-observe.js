@@ -149,7 +149,7 @@
     "lens": [
       {
         t: 0.0,
-        near: { target: "slider", label: "物距 u", op: "cross", value: 15 },
+        near: { target: "slider", label: "物距 p", op: "cross", value: 15 },
         title: "物距跨過焦距：實像變成虛像",
         hint: "把蠟燭從遠處慢慢移近透鏡。一跨過焦距 f，屏上的實像就消失，變成在物體同側的放大虛像（成像公式算出的 q 變成負的）。",
         quiz: {
@@ -266,7 +266,7 @@
     "photoelectric": [
       {
         t: 0.0,
-        near: { target: "slider", label: "入射光頻率 f (×10¹⁴ Hz)", op: "cross", value: 5.56 },
+        near: { target: "slider", label: "入射光頻率 f", op: "cross", value: 5.56 },
         title: "調頻率：低於門檻再多光也沒用",
         hint: "把頻率慢慢調高。頻率低於門檻 f₀ 時，不論光多強都沒有電子飛出；一跨過 f₀，電子立刻出現。",
         quiz: {
@@ -663,7 +663,7 @@
           q: "那如果把「" + rel.slider.label + "」調大，「" + r.label + "」會？",
           choices: ["變大", "變小", "幾乎不變"],
           correct: rel.direction === "up" ? 0 : 1,
-          explain: "實驗台掃描：「" + rel.slider.label + "」從 " + withUnit(rel.slider.min, rel.slider.unit) + " 調到 " + withUnit(rel.slider.max, rel.slider.unit) +
+          explain: "實驗台掃描：「" + rel.slider.label + "」從 " + withUnit(rel.from, rel.slider.unit) + " 調到 " + withUnit(rel.to, rel.slider.unit) +
             "，這時「" + r.label + "」由 " + withUnit(rel.first, r.unit) + " 變成 " + withUnit(rel.last, r.unit) + "。等一下自己調調看，驗證這個結果。"
         }
       };
@@ -708,7 +708,7 @@
         q: "調整之後，「" + r.label + "」怎麼變了？",
         choices: ["變大", "變小", "幾乎不變"],
         correct: grows ? 0 : 1,
-        explain: "實驗台掃描：「" + slider.label + "」從 " + withUnit(rel.slider.min, slider.unit) + " 調到 " + withUnit(rel.slider.max, slider.unit) +
+        explain: "實驗台掃描：「" + slider.label + "」從 " + withUnit(rel.from, slider.unit) + " 調到 " + withUnit(rel.to, slider.unit) +
           "，這時「" + r.label + "」由 " + withUnit(rel.first, r.unit) + " 變成 " + withUnit(rel.last, r.unit) + "。現在它是 " + withUnit(r.number, r.unit) + "。"
       }
     };
@@ -865,7 +865,7 @@
     const sliderVals = () => sliders.map(s => s.read());
     root.addEventListener("input", e => {
       // 一步一步的版面自己會問「變大還變小」，不必再問一次
-      if (!paramArmed || cardOpen() || guided() || root.classList.contains("is-path")) return;
+      if (!paramArmed || PL.probing || cardOpen() || guided() || root.classList.contains("is-path")) return;
       const k = sliders.findIndex(s => s.el === e.target);
       if (k < 0) return;
       lastInput = Date.now();

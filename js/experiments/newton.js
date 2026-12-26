@@ -152,7 +152,7 @@
     }
     const anim = PL.loop(dt => {
       if (dt) {
-        const a = sF.get() / sM.get(); v += a * dt; x += v * dt; t += dt;
+        const a = sF.get() / sM.get(); x += v * dt + 0.5 * a * dt * dt; v += a * dt; t += dt;
         while (t >= nextDot) { dots.push(x); nextDot += DT_DOT; }
         if (x >= 24) { x = 24; rp.end(); }           // 跑到軌道盡頭就停（不自己重跑）
       }
@@ -256,8 +256,9 @@
     const sMs = PL.ui.slider(L.controls, { label: "靜摩擦係數 μₛ", min: 0.1, max: 0.9, step: 0.02, value: 0.5, unit: "", digits: 2, onInput: () => draw() });
     const sMk = PL.ui.slider(L.controls, { label: "動摩擦係數 μₖ", min: 0.05, max: 0.8, step: 0.02, value: 0.3, unit: "", digits: 2, onInput: () => draw() });
     const mass = 2, N = mass * 9.8;
+    const muK = () => Math.min(sMk.get(), sMs.get());      // 滑動後的摩擦不會比最大靜摩擦還大，μₖ 調過頭就以 μₛ 計算
     const PX_PER_M = 40;
-    PL.ui.note(L.controls, "把拉力慢慢加大：F 還沒超過最大靜摩擦時木塊不動，靜摩擦 f = F；一超過就突然滑出去，摩擦掉到 μₖN。可直接拖拉力箭頭的尖端。");
+    PL.ui.note(L.controls, "把拉力慢慢加大：F 還沒超過最大靜摩擦時木塊不動，靜摩擦 f = F；一超過就突然滑出去，摩擦掉到 μₖN。μₖ 不會比 μₛ 大，調過頭時就用 μₛ 計算。可直接拖拉力箭頭的尖端。");
     const rF = PL.ui.readout(L.readouts, { label: "摩擦力 f", unit: "N" });
     const rState = PL.ui.readout(L.readouts, { label: "狀態" });
     const rA = PL.ui.readout(L.readouts, { label: "加速度 a", unit: "m/s²" });
@@ -265,7 +266,7 @@
     const grip = PL.ui.handle(cv, { slider: sF, label: "拉力 F（拖曳箭頭）", toValue: px => (px - geo.x0) / 5 });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const F = sF.get(), fsMax = sMs.get() * N, fk = sMk.get() * N, moving = F > fsMax;
+      const F = sF.get(), fsMax = sMs.get() * N, fk = muK() * N, moving = F > fsMax;
       const f = moving ? fk : F, a = moving ? (F - fk) / mass : 0;
       const AP = PL.apparatus;
       const gy = 124;
@@ -308,7 +309,7 @@
       if (dt) {
         const F = sF.get(), moving = F > sMs.get() * N;
         if (moving) {
-          v += (F - sMk.get() * N) / mass * dt; x += v * dt;
+          const a = (F - muK() * N) / mass; x += v * dt + 0.5 * a * dt * dt; v += a * dt;
           // 滑到桌面盡頭就停；把木塊拖回起點（或再按播放）重新拉一次
           if (120 + x * PX_PER_M > cv.W - 150) { x = (cv.W - 270) / PX_PER_M; v = 0; rp.end(); }
         } else v = 0;
@@ -1291,7 +1292,7 @@
     const sMs = PL.ui.slider(L.controls, { label: "靜摩擦係數 μₛ", min: 0.1, max: 0.9, step: 0.02, value: 0.5, unit: "", digits: 2, onInput: () => draw() });
     const sMk = PL.ui.slider(L.controls, { label: "動摩擦係數 μₖ", min: 0.05, max: 0.7, step: 0.02, value: 0.35, unit: "", digits: 2, onInput: () => draw() });
     PL.ui.section(L.controls, "外力方向");
-    PL.ui.chipGroup(L.controls, { value: forceDirection, options: [{ value: "up", label: "沿斜面向上拉" }, { value: "down", label: "沿斜面向下推" }], onChange: value => { forceDirection = value; draw(); } });
+    PL.ui.chipGroup(L.controls, { value: forceDirection, mode: "外力方向", options: [{ value: "up", label: "沿斜面向上拉" }, { value: "down", label: "沿斜面向下推" }], onChange: value => { forceDirection = value; draw(); } });
     PL.ui.note(L.controls, "先判斷若沒有摩擦時物體想往哪裡滑；靜摩擦力必定朝<b>相反方向</b>。按播放看物體動不動、往哪裡動；也可以直接拖 F 箭頭的尖端改變外力。 ");
     const rN = PL.ui.readout(L.readouts, { label: "正向力 N", unit: "N" });
     const rF = PL.ui.readout(L.readouts, { label: "實際摩擦力", unit: "N" });

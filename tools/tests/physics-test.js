@@ -118,7 +118,7 @@ R.section("理想氣體：等溫下 P×V 應保持定值（壓力由實際碰撞
   s.set("分子數 N", 240); s.set("溫度 T", 300);
   const samples = [];
   [0.9, 0.7, 0.5, 0.35].forEach(v => {
-    s.set("活塞位置（體積）", v);
+    s.set("體積 V", v * 5);
     s.step(10);                                   // 先讓壓力統計穩定
     let acc = 0, n = 0;
     for (let i = 0; i < 10 * 60; i++) {           // 再對讀數取時間平均
@@ -130,7 +130,9 @@ R.section("理想氣體：等溫下 P×V 應保持定值（壓力由實際碰撞
   const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
   const spread = Math.max.apply(null, samples) - Math.min.apply(null, samples);
   R.ok(spread / mean < 0.04, "四種體積下 P×V 的離散度 < 4%（時間平均後）",
-    samples.map(x => PL.fmt(x, 3)).join(", ") + "（離散 " + PL.fmt(spread / mean * 100, 1) + "%）");
+    samples.map(x => PL.fmt(x, 0)).join(", ") + " J（離散 " + PL.fmt(spread / mean * 100, 1) + "%）");
+  const nRT = 240 * 1e21 * 1.380649e-23 * 300;
+  R.ok(Math.abs(mean / nRT - 1) < 0.03, "數撞擊量出來的 P×V 等於 nRT", "量到 " + PL.fmt(mean, 0) + " J，理論 " + PL.fmt(nRT, 0) + " J");
   s.stop();
 }
 
@@ -176,9 +178,10 @@ R.section("模板量測台：輸出讀數都有單位");
     "optical-instruments", "kirchhoff", "meter-loading", "electrostatic-shield", "blackbody"];
   const missing = ids.filter(id => { const s = open(id); const u = s.ctx.readouts[0] && s.ctx.readouts[0].unit; s.stop(); return !u; });
   R.ok(!missing.length, ids.length + " 個模板實驗的輸出都有單位", missing.join("、"));
-  const a = open("air-column-resonance");
-  R.ok(close(a.get("基頻聲速"), 343, 0.01), "空氣柱共鳴的預設值就在共鳴點（440 Hz、19.5 cm → 約 343 m/s）",
-    "得 " + PL.fmt(a.get("基頻聲速"), 1) + " m/s");
+  const a = open("air-column-resonance"), at = L => { a.set("空氣柱長度 L", L); return a.get("共鳴強度"); };
+  const first = 34300 / 440 / 4;
+  R.ok(at(19.5) > 98 && at(first * 3) > 98 && at(first * 2) < 15, "空氣柱：440 Hz 在 19.5 cm 和 3 倍長的地方共鳴，2 倍長的地方不共鳴",
+    [19.5, first * 2, first * 3].map(L => PL.fmt(L, 1) + " cm → " + PL.fmt(at(L), 0) + "%").join("，"));
   a.stop();
 }
 
