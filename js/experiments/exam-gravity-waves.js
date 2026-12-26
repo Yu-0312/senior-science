@@ -167,7 +167,9 @@
       D.line(ctx, SX, SY, pA.x, pA.y, LT() ? "rgba(150,80,20,0.7)" : "rgba(255,200,140,0.7)", 1.2);
       D.arrow(ctx, pA.x, pA.y, pA.x + dx / dl * v * 4.2, pA.y + dy / dl * v * 4.2, { color: col("accent-2"), width: 2, head: 7 });
       AP.planet(ctx, pA.x, pA.y, 8, [214, 120, 70]);
-      T(ctx, "A  v = " + fm(v * VK, 1) + " km/s", pA.x + 12, pA.y - 12, { color: col("text"), size: 11, weight: "700" });
+      // 走到兩張說明卡底下時，速率改寫在行星下面
+      const cw = Math.min(220, W - SX - 16), under = pA.y < 124 && (pA.x + 116 > W - cw - 12 || pA.x < 16 + Math.min(262, SX - 40));
+      T(ctx, "A  v = " + fm(v * VK, 1) + " km/s", pA.x + 12, pA.y + (under ? 24 : -12), { color: col("text"), size: 11, weight: "700" });
       // 行星 B
       const bx = SX + aB * s * Math.cos(thB), by = SY - aB * s * Math.sin(thB);
       AP.planet(ctx, bx, by, 7, [70, 140, 230], "earth");
@@ -180,7 +182,6 @@
         ["每塊 Δt = T/12，面積都是 " + fm(Math.PI * a * b / 12, 3) + " AU²", col("text-dim"), 10.5],
         ["r₁v₁ = r₂v₂：" + fm(rp * v1 * VK, 1) + " = " + fm(ra * v2 * VK, 1) + " AU·km/s", col("text"), 11]
       ]);
-      const cw = Math.min(220, W - SX - 16);
       card(ctx, W - cw - 12, 12, cw, [
         ["第三定律：T² ∝ a³", col("accent-2"), 12, "700"],
         ["A：a = " + fm(a, 2) + " AU，T = " + fm(TA, 2) + " 年", col("text"), 11],
@@ -914,14 +915,14 @@
       const dr = Math.abs(r2 - r1), nl = dr / la, ph2 = sgn < 0 ? nl + 0.5 : nl, fr = Math.abs(ph2 - Math.round(ph2));
       const cw = Math.min(228, W - railX - gw - 34);
       if (cw > 150) card(ctx, W - cw - 10, 12, cw, [
-        ["相長：Δr = nλ", col("ok"), 11.5, "700"], ["相消：Δr = (n + ½)λ", col("accent-2"), 11.5, "700"],
+        ["建設性：Δr = nλ", col("ok"), 11.5, "700"], ["破壞性：Δr = (n + ½)λ", col("accent-2"), 11.5, "700"],
         ["λ = v/f = 343/" + fm(sF.get(), 0) + " = " + fm(la, 3) + " m", col("text"), 11],
         ["此處 Δr = " + fm(dr, 3) + " m = " + fm(nl, 2) + " λ", col("text"), 11],
-        sgn < 0 ? ["反接：相長、相消位置互換", col("danger"), 11, "700"] : ["兩喇叭同相（接同一訊號）", col("text-faint"), 10.5]
+        sgn < 0 ? ["反接：大聲、小聲的位置互換", col("danger"), 11, "700"] : ["兩喇叭同相（接同一訊號）", col("text-faint"), 10.5]
       ]);
       const I1 = 1 / (r1 * r1);
       rLam.set(la, 3); rR1.set(r1, 3); rR2.set(r2, 3); rDr.set(nl, 2); rI.set(I / I1, 2); rDb.set(dB, 1); rSp.set(la * Ld / d, 2);
-      vd.set(fr < 0.12 ? "相長：大聲（約單一喇叭的 " + fm(I / I1, 1) + " 倍）" : fr > 0.38 ? "相消：小聲（兩波幾乎互相抵消）" : "介於相長與相消之間", fr < 0.12 ? "ok" : fr > 0.38 ? "info" : "warn", I / mx);
+      vd.set(fr < 0.12 ? "建設性：大聲（約單一喇叭的 " + fm(I / I1, 1) + " 倍）" : fr > 0.38 ? "破壞性：小聲（兩波幾乎互相抵消）" : "介於兩者之間", fr < 0.12 ? "ok" : fr > 0.38 ? "info" : "warn", I / mx);
     }
     clock = PL.motion.clock(() => draw(), { ambient: true });
     cv.onResize(() => draw()); draw();

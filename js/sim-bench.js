@@ -11,7 +11,7 @@
  *   這裡替每個實驗補上真正會跟著變的第二個（有些有第三個）物理量：
  *     實驗代號: [[名稱, 單位, (a, b, v, c) => 值, 小數位], …]      a、b、c 是滑桿，v 是主讀數
  *   挑選的原則：和主讀數一起看，才看得出一件事。
- *     滑輪組：施力變小了，要做的功沒有變；毛細管：越細爬得越高，撐起的水卻越少；
+ *     滑輪組：施力變小了，要作的功沒有變；毛細管：越細爬得越高，撐起的水卻越少；
  *     RL 電路：時間常數變了，最後的電流不一定變。
  *   公式放在一起，truth-test 才能逐條和課本公式對帳。
  */
@@ -34,22 +34,22 @@
     "reaction-time": [["停車總距離（煞車 μ = 0.7）", "m", (v, t) => v * t + v * v / (2 * 0.7 * G), 1]],
     "terminal-velocity": [["此時的阻力 = 重力", "N", m => m * G, 2]],
     "apparent-weight": [["是平常體重的", "倍", (m, a) => (G + a) / G, 2]],
-    "spring-series-parallel": [["並聯等效勁度", "N/m", (p, q) => p + q, 1]],
+    "spring-series-parallel": [["並聯等效 k", "N/m", (p, q) => p + q, 1]],
     "rolling-motion": [["轉動分走的動能", "%", b => 100 * b / (1 + b), 1]],
     "lever-machine": [["負載升 10 cm，施力端要壓", "cm", (w, r) => 10 * r, 1]],
-    "pulley-system": [["負載升 1 m 要做的功", "J", w => w / 0.82, 0]],
+    "pulley-system": [["負載升 1 m 要作的功", "J", w => w / 0.82, 0]],
     "contact-pressure": [["相當於幾個大氣壓", "倍", (f, a, p) => p / 101.3, 2]],
     "truss-bridge": [["端部斜桿受力", "N", (p, l) => p / 2 / Math.sin(Math.atan(24 / l)), 0]],
     "center-of-mass": [["兩邊到質心的距離比 d₁ ÷ d₂", "", (p, q) => q / p, 2]],
     "force-time-profile": [["0.5 kg 的球，速度變化", "m/s", j => j / 0.5, 1]],
     "rocket-equation": [["燃料占起飛質量", "%", (v, r) => 100 * (1 - 1 / r), 1]],
-    "multistage-rocket": [["達到第一宇宙速度的", "%", (v, r, d) => d / 7900 * 100, 0]],
+    "multistage-rocket": [["達到繞地球所需速率的", "%", (v, r, d) => d / 7900 * 100, 0]],
     "water-rocket": [["推力 ÷ 重力", "倍", (f, m) => f / (m * G), 2]],
     "crumple-zone": [["平均減速度", "g", (m, t) => 14 / t / G, 1]],
     "skateboard-push": [["A 同學（60 kg）的速度", "m/s", t => 150 * t / 60, 2]],
 
     /* ---------- 能量 ---------- */
-    "work-angle": [["不做功的分力 F sin θ", "N", (f, d) => f * sin(d), 1]],
+    "work-angle": [["不作功的分力 F sin θ", "N", (f, d) => f * sin(d), 1]],
     "power-lab": [["換算成馬力", "hp", (w, t) => w / t / 746, 3]],
     "friction-thermal": [["剛好滑這麼遠的初速", "m/s", (m, d) => Math.sqrt(2 * m * G * d), 2]],
     "energy-forms": [["損耗的能量", "J", (e, n) => e * (1 - n / 100), 0]],
@@ -65,7 +65,7 @@
     "damped-oscillation": [["阻尼比 β ÷ ω₀", "", (x, b) => b / 2.8, 2]],
     "coupled-oscillators": [["能量來回一趟要", "s", (k, m, f) => 1 / f, 1]],
     "physical-pendulum": [["繞支點的轉動慣量 I", "kg·m²", (i, d) => i + 2.6 * d * d, 3], ["等效單擺長 I/(md)", "m", (i, d) => (i + 2.6 * d * d) / (2.6 * d), 3]],
-    "torsion-pendulum": [["扭轉 30° 的回復力矩", "N·m", (i, k) => k * PI / 6, 3]],
+    "torsion-pendulum": [["扭轉 30° 的恢復力矩", "N·m", (i, k) => k * PI / 6, 3]],
     "resonance-phase-lag": [["振幅放大", "倍", (f, n) => { const r = f / n; return 1 / Math.hypot(1 - r * r, 0.35 * r); }, 2]],
 
     /* ---------- 流體與熱 ---------- */
@@ -114,7 +114,7 @@
 
     /* ---------- 電 ---------- */
     "kirchhoff": [["另一支路 I₃（24 Ω）", "A", v => v / 24, 3], ["總電流 I₁ = I₂ + I₃", "A", (v, r) => v / r + v / 24, 3]],
-    "meter-loading": [["電壓表讀到（真值 6 V）", "V", (r, m) => 12 * m / (r + 2 * m), 2]],
+    "meter-loading": [["伏特計讀到（真值 6 V）", "V", (r, m) => 12 * m / (r + 2 * m), 2]],
     "electrostatic-shield": [["殼外表面的感應電荷", "pC/m²", e => 8.854 * e, 0]],
     "electrostatic-induction": [["感應電量占棒子的", "%", (q, r) => 600 / (r + 6), 1]],
     "electric-heating": [["電流 I = V/R", "A", (v, r) => v / r, 2]],

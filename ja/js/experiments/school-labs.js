@@ -380,12 +380,12 @@
         rAngle.set(angle, 1); draw();
       } });
     const rAngle = PL.ui.readout(L.readouts, { label: "いまの傾きの角 θ", unit: "°" });
-    const rCrit = PL.ui.readout(L.readouts, { label: "臨界角 θc", unit: "°" });
-    const rMu = PL.ui.readout(L.readouts, { label: "μs = tan θc" });
+    const rCrit = PL.ui.readout(L.readouts, { label: "臨界角 θ_c", unit: "°" });
+    const rMu = PL.ui.readout(L.readouts, { label: "μₛ = tan θ_c" });
     const rAvg = PL.ui.readout(L.readouts, { label: "何回かの平均 μs" });
 
     const panel = fitPanel(root, {
-      title: "μs – 質量グラフ", xLabel: "m (kg)", yLabel: "μs = tan θc", xMax: 2.2, yMax: 0.9, xTolerance: 0.05,
+      title: "μₛ – 質量グラフ", xLabel: "m (kg)", yLabel: "μₛ = tan θ_c", xMax: 2.2, yMax: 0.9, xTolerance: 0.05,
       cap: "理論上は水平な線になるはずです。傾き≈0 は、静止摩擦係数が質量で変わらず、2 つの面の材質だけで決まることを表します。"
     });
 
@@ -445,7 +445,7 @@
       D.rect(ctx, 14, 14, 190, 30, { fill: PL.theme.shade(0.45), stroke: stateColor, r: 6 });
       D.text(ctx, state, 24, 34, { color: stateColor, size: 13, weight: "700" });
 
-      D.text(ctx, "臨界角 θc = " + thc.toFixed(1) + "° ， μs = tan θc = " + SURFACES[key].mu.toFixed(2),
+      D.text(ctx, "臨界角 θ_c = " + thc.toFixed(1) + "° ， μₛ = tan θ_c = " + SURFACES[key].mu.toFixed(2),
         14, H - 20, { color: PL.col("text-faint"), size: 11 });
     }
 
@@ -1134,7 +1134,7 @@
       D.arrow(ctx, tubeX - 20, top, tubeX - 20, waterY, { color: PL.col("accent-2"), width: 1.5, head: 7 });
       D.text(ctx, "L = " + Lm.toFixed(3) + " m", tubeX - 26, (top + waterY) / 2, { color: PL.col("accent-2"), size: 12, align: "right" });
 
-      // 管內駐波：開口是波腹、水面是波節
+      // 管內駐波：開口是腹點、水面是節點
       ctx.save();
       ctx.strokeStyle = MC(); ctx.lineWidth = 2; ctx.globalAlpha = 0.35 + loud * 0.65;
       ctx.beginPath();

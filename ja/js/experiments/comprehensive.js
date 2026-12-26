@@ -17,7 +17,7 @@
     "reaction-time": lab("reaction", ["車の速さ", 5, 35, 18, "m/s", 0.1, 1], ["反応時間", 0.1, 2, 0.75, "s", 0.01, 2], "反応するまでに進む距離", "m", (v, t) => v * t, (v, t, d) => "ブレーキを踏む前にもう進んだ距離 " + PL.fmt(d, 1) + " m", (x, t) => x * t),
     "lever-machine": lab("lever", ["負荷", 20, 1000, 360, "N", 1, 0], ["力点のうで / 作用点のうで", 0.2, 5, 2.4, "", 0.1, 1], "必要な力", "N", (load, ratio) => load / ratio, (load, ratio, force) => "うでの長さの比 " + PL.fmt(ratio, 1) + "。必要な力は約 " + PL.fmt(force, 0) + " N", (x, ratio) => x / ratio),
     "pulley-system": lab("pulley", ["荷物の重さ", 50, 1200, 480, "N", 1, 0], ["支える糸の本数", 1, 6, 3, "本", 1, 0], "実際に必要な力", "N", (load, segments) => load / segments / 0.82, (load, segments, force) => "摩擦を考えると効率は約 82%。必要な力 " + PL.fmt(force, 0) + " N", (x, segments) => x / segments / 0.82),
-    "contact-pressure": lab("pressure", ["垂直に押す力 F", 80, 1400, 640, "N", 1, 0], ["ふれている面積", 2, 500, 80, "cm²", 1, 0], "圧力", "kPa", (force, area) => force / (area * 1e-4) / 1000, (force, area, p) => "面積が小さいほど圧力は大きい：" + PL.fmt(p, 1) + " kPa", (x, area) => x / (area * 1e-4) / 1000),
+    "contact-pressure": lab("pressure", ["垂直に押す力 F", 80, 1400, 640, "N", 1, 0], ["ふれている面積", 2, 500, 80, "cm²", 1, 0], "圧縮", "kPa", (force, area) => force / (area * 1e-4) / 1000, (force, area, p) => "面積が小さいほど圧力は大きい：" + PL.fmt(p, 1) + " kPa", (x, area) => x / (area * 1e-4) / 1000),
     "truss-bridge": lab("truss", ["荷重", 100, 3000, 1200, "N", 10, 0], ["橋の長さ", 2, 20, 8, "m", 0.1, 1], "上弦の中央にかかる力", "N", (load, span) => load * span / 8, (load, span, force) => force > load / 2 / Math.sin(Math.atan(24 / span)) ? "いちばん力がかかるのは上弦の中央：橋の長さが 2 倍なら力も 2 倍" : "橋が短い：いちばん力がかかるのは斜めの部材", (x, span) => x * span / 8),
     "water-rocket": lab("rocket", ["噴射の推力", 10, 900, 260, "N", 1, 0], ["ロケット全体の質量", 0.1, 4, 1.1, "kg", 0.05, 2], "はじめの加速度", "m/s²", (thrust, mass) => Math.max(0, thrust / mass - 9.8), (thrust, mass, a) => "推力から重力を引いた力で、ロケットは " + PL.fmt(a, 1) + " m/s² で上向きに加速する", (x, mass) => Math.max(0, x / mass - 9.8)),
     "crumple-zone": lab("crumple", ["車の質量", 300, 2200, 1200, "kg", 10, 0], ["止まるまでの時間", 0.03, 1.5, 0.32, "s", 0.01, 2], "衝撃をやわらげる平均の力", "kN", (mass, time) => mass * 14 / time / 1000, (mass, time, force) => "止まるまでの時間を長くすると、平均の力は " + PL.fmt(force, 1) + " kN", (x, time) => x * 14 / time / 1000),
@@ -243,8 +243,8 @@
     TX(ctx, "しずむ深さ 約 " + PL.fmt(dep, 0) + " cm", ax + 8 * s, gy + dp / 2 + 4, 12);
     D.arrow(ctx, cx - ph * 0.5, footY - ph * 1.08, cx - ph * 0.5, footY - ph * 1.08 + clamp(20 + F * 0.05, 20, 90) * s, { color: "#e0473c", width: 3, label: "F = " + PL.fmt(F, 0) + " N", lsize: 11, lx: -64 });
     TX(ctx, "はいているもの：" + ["ハイヒール", "スノーブーツ", "スノーシュー（かんじき）"][kind] + "、ふれている面積 " + PL.fmt(A, 0) + " cm²", W / 2, H - 16 * s, 12, "center");
-    TX(ctx, "p = F / A", W - 18 * s, 44 * s, 13, "right");
-    label(ctx, 20, 18, "圧力 p", PL.fmt(p, 1) + " kPa", c);
+    TX(ctx, "P = F / A", W - 18 * s, 44 * s, 13, "right");
+    label(ctx, 20, 18, "圧力 P", PL.fmt(p, 1) + " kPa", c);
   };
 
   /* 桁架橋：冰棒棍橋樑架在兩張桌子之間，中央吊重物，受壓紅、受拉藍 */

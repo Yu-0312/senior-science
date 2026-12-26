@@ -47,7 +47,7 @@
       AP.airTrack(ctx, ox - 8, W - 38, gy);
       const w1 = 40 + sm1.get() * 7, w2 = 40 + sm2.get() * 7;
       const p = sm1.get() * v1 + sm2.get() * v2, K = 0.5 * sm1.get() * v1 * v1 + 0.5 * sm2.get() * v2 * v2;
-      // 緩衝器種類就是回復係數：彈簧撞針（e≈1）、橡皮筋（中間）、黏土（e≈0，碰後黏在一起）
+      // 緩衝器種類就是恢復係數：彈簧撞針（e≈1）、橡皮筋（中間）、黏土（e≈0，碰後黏在一起）
       const e = se.get(), bumper = e >= 0.9 ? "spring" : e <= 0.1 ? "clay" : "rubber";
       AP.glider(ctx, ox + x1 * sc, gy, w1, 34, { tint: "#b48ad6", label: "m₁", bumperSide: 1, bumper });
       AP.glider(ctx, ox + x2 * sc, gy, w2, 34, { tint: "#7ec7ff", label: "m₂", bumperSide: -1, bumper });

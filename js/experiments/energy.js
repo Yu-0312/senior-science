@@ -71,7 +71,7 @@
       D.arrow(ctx, px - 30 * k, gy - 130 * k, px - 30 * k + v * 24 * k, gy - 130 * k, { color: "#e0843a", width: 2.5, label: "v" });
       if (A.dial) { A.dial(ctx, W - 74 * k, 70 * k, 38 * k, fx * v / 80, { max: 80, unit: "W", majors: 4 }); D.text(ctx, "功率 P = F cosθ · v", W - 74 * k, 22 * k, { color: PL.col("text"), size: 11, align: "center", weight: "700" }); }
       if (A.lcd) A.lcd(ctx, 20 * k, 20 * k, 150 * k, 26 * k, "W = " + PL.fmt(W_, 1) + " J", { color: "rgb(130,240,170)" });
-      PL.ui.caption(cv, "只有沿移動方向的分力 F cosθ 才做功：W = F cosθ × 位移");
+      PL.ui.caption(cv, "只有沿移動方向的分力 F cosθ 才作功：W = F cosθ × 位移");
       rW.set(W_, 1); rP.set(fx * v, 1); rFx.set(fx, 1);
     }
     const anim = PL.loop(dt => { if (dt) { const F = sF.get(), th = sTh.get() * Math.PI / 180, v = sV.get(); const dx = v * dt; x += dx; W_ += F * Math.cos(th) * dx; if (x >= 16) { x = 16; rp.end(); } } draw(); });
@@ -228,7 +228,7 @@
 
     PL.ui.note(L.controls,
       "先把摩擦設成 0，注意三根長條的總和一直不變，不管軌道怎麼起伏。" +
-      "接著把摩擦調大：總機械能會一路轉成熱能，最後滑板者停下來，但四根長條的總和仍然守恆。" +
+      "接著把摩擦調大：總力學能會一路轉成熱能，最後滑板者停下來，但四根長條的總和仍然守恆。" +
       "再把質量從 20 改到 90 kg，看看到達最低點的速率會不會改變。");
 
     const rH = PL.ui.readout(L.readouts, { label: "高度 h", unit: "m" });
@@ -485,12 +485,12 @@
         D.text(ctx, "衝出軌道了！降低起始高度或加一點摩擦再試一次", W / 2, topY + 14,
           { color: PL.col("danger"), size: 13, align: "center", weight: "700" });
       } else if (stopped) {
-        D.text(ctx, "摩擦把機械能全部轉成熱能，停下來了", W / 2, topY + 14,
+        D.text(ctx, "摩擦把力學能全部轉成熱能，停下來了", W / 2, topY + 14,
           { color: PL.col("warn"), size: 13, align: "center", weight: "700" });
       }
 
       PL.ui.caption(cv, tk.note + (sFric.get() > 0
-        ? "　目前有摩擦：機械能會持續轉成熱能，但四項能量的總和仍然守恆。"
+        ? "　目前有摩擦：力學能會持續轉成熱能，但四項能量的總和仍然守恆。"
         : "　目前無摩擦：動能與位能互換，總和是定值。"));
 
       const e = energies();
@@ -541,7 +541,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.72);
     const g = 9.8; let phase = "ready", y = 0, v = 0, comp = 0;
     const sX = PL.ui.slider(L.controls, { label: "彈簧壓縮量 x", min: 0.1, max: 0.6, step: 0.05, value: 0.4, unit: "m", digits: 2, onInput: r });
-    const sK = PL.ui.slider(L.controls, { label: "彈簧勁度 k", min: 100, max: 800, step: 20, value: 400, unit: "N/m", digits: 0, onInput: r });
+    const sK = PL.ui.slider(L.controls, { label: "彈性常數 k", min: 100, max: 800, step: 20, value: 400, unit: "N/m", digits: 0, onInput: r });
     const sM = PL.ui.slider(L.controls, { label: "物體質量 m", min: 0.5, max: 4, step: 0.5, value: 1, unit: "kg", digits: 1, onInput: r });
     const row = PL.ui.buttonRow(L.controls);
     PL.ui.button(row, "釋放", () => { r(); comp = sX.get(); phase = "spring"; anim.start(); }, { primary: true, trigger: true });
@@ -603,7 +603,7 @@
     const row = PL.ui.buttonRow(L.controls);
     // 「出發」是單向觸發（回到 A 再走一次），傳輸列的播放鍵因此收起，只留單步與速度
     PL.ui.button(row, "出發", () => { s = 0; anim.start(); }, { primary: true, trigger: true });
-    PL.ui.note(L.controls, "重力做功只看起點與終點高度差（與路徑無關）；大小固定的摩擦阻力，做功和路徑長度成正比。按「出發」看小球沿路徑走，右上角的長條邊走邊累積；也可以直接把小球拖到路徑上任一點。");
+    PL.ui.note(L.controls, "重力作功只看起點與終點高度差（與路徑無關）；大小固定的摩擦阻力，作功和路徑長度成正比。按「出發」看小球沿路徑走，右上角的長條邊走邊累積；也可以直接把小球拖到路徑上任一點。");
     const rWg = PL.ui.readout(L.readouts, { label: "重力功 W_g", unit: "J" });
     const rWf = PL.ui.readout(L.readouts, { label: "摩擦功 W_f", unit: "J" });
     const rLen = PL.ui.readout(L.readouts, { label: "路徑長", unit: "m" });
@@ -682,9 +682,9 @@
       const bx = W - 160, by = 30, bw = 104, rowH = 17;   // 卡片寬 bw + 60，要整張留在畫布內
       const scale = bw / Math.max(1, Math.abs(Wg) * 1.6);
       AP().infoCard && AP().infoCard(ctx, bx - 10, by - 24, bw + 60, 3 * (rowH + 18) + 44);
-      D.text(ctx, "做功比較", bx, by - 8, { color: PL.col("text-dim"), size: 10.5, weight: "700" });
+      D.text(ctx, "作功比較", bx, by - 8, { color: PL.col("text-dim"), size: 10.5, weight: "700" });
       /*
-       * 淡色長條是走完全程的總功（讀數欄位的值），實色是小球「目前為止」做了多少功：
+       * 淡色長條是走完全程的總功（讀數欄位的值），實色是小球「目前為止」作了多少功：
        * 重力功只跟已經下降的高度有關——先下後平的路徑一開始就做完，之後完全不長；
        * 摩擦功則每走一步都在累積。邊走邊看，兩種力的差別比只看終點更清楚。
        */
@@ -703,7 +703,7 @@
       D.text(ctx, "淡色＝全程　實色＝目前為止", bx, by + 3 * (rowH + 18) + 10, { color: PL.col("text-faint"), size: 9 });
 
       PL.ui.caption(cv, sMu.get() <= 0
-        ? "摩擦阻力為 0：三條路徑的淨功完全相同，因為只有重力在做功，而重力功只看高度差。"
+        ? "摩擦阻力為 0：三條路徑的淨功完全相同，因為只有重力在作功，而重力功只看高度差。"
         : "切換三條路徑看看：重力功那一條長度紋風不動（只看高度差），" +
           "摩擦功那一條卻隨路徑變長，這就是保守力和非保守力的差別。");
       rWg.set(Wg, 1); rWf.set(Wf, 1); rLen.set(len, 1);
@@ -718,7 +718,7 @@
       }
       draw();
     });
-    /* 把手抓小球：拖到路徑上哪一點，就看到走到那裡為止重力與摩擦各做了多少功 */
+    /* 把手抓小球：拖到路徑上哪一點，就看到走到那裡為止重力與摩擦各作了多少功 */
     let geo = null;
     const grip = PL.ui.handle(cv, { label: "小球（沿路徑拖曳）",
       onDrag: (x, y) => {

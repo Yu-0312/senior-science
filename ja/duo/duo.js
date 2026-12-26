@@ -360,7 +360,7 @@
     const target = mono[0] || rels.find(r => r.direction === "peak");
     if (target) {
       const x = X(target), y = Y(target);
-      // 「調到最大」題：若預設就已經在最大值（例如安培力的夾角預設 90°），改出指定值題，免得一進來就過關
+      // 「調到最大」題：若預設就已經在最大值（例如磁力的夾角預設 90°），改出指定值題，免得一進來就過關
       const startY = S.current ? S.current[target.r] : null;
       const peakDone = target.direction === "peak" && startY != null && startY >= target.max * 0.97;
       if (target.direction === "peak" && !peakDone) {

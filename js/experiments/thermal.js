@@ -15,9 +15,9 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let bob = 0;
-    const sObj = PL.ui.slider(L.controls, { label: "物體密度 ρ物", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0 });
-    const sFl = PL.ui.slider(L.controls, { label: "流體密度 ρ流", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0 });
-    PL.ui.note(L.controls, "水的密度約 1000 kg/m³。沒入比例 = ρ物 / ρ流；比值 ≥ 1 就下沉。");
+    const sObj = PL.ui.slider(L.controls, { label: "物體密度 ρ_物", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0 });
+    const sFl = PL.ui.slider(L.controls, { label: "流體密度 ρ_流", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0 });
+    PL.ui.note(L.controls, "水的密度約 1000 kg/m³。沒入比例 = ρ_物 / ρ_流；比值 ≥ 1 就下沉。");
     const rState = PL.ui.readout(L.readouts, { label: "狀態" });
     const rSub = PL.ui.readout(L.readouts, { label: "沒入比例", unit: "%" });
     const rFb = PL.ui.readout(L.readouts, { label: "浮力 / 重力" });
@@ -68,16 +68,16 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.62);
     PL.ui.section(L.controls, "浸入量測");
-    const sRho = PL.ui.slider(L.controls, { label: "物體密度 ρ物", min: 1200, max: 8000, step: 100, value: 2700, unit: "kg/m³", digits: 0, onInput: () => draw() });
+    const sRho = PL.ui.slider(L.controls, { label: "物體密度 ρ_物", min: 1200, max: 8000, step: 100, value: 2700, unit: "kg/m³", digits: 0, onInput: () => draw() });
     const sVol = PL.ui.slider(L.controls, { label: "物體體積 V", min: 100, max: 800, step: 25, value: 300, unit: "cm³", digits: 0, onInput: () => draw() });
     const sSub = PL.ui.slider(L.controls, { label: "浸入比例", min: 0, max: 100, step: 5, value: 0, unit: "%", digits: 0, onInput: () => draw() });
     const sFluid = PL.ui.select(L.controls, { label: "液體", value: "1000", options: [{ value: "1000", label: "水（1000 kg/m³）" }, { value: "800", label: "酒精（800 kg/m³）" }, { value: "1260", label: "鹽水（1260 kg/m³）" }], onChange: () => draw() });
-    PL.ui.note(L.controls, "先讀取空氣中的示數，再逐漸浸入液體；兩次彈簧秤示數之差就是浮力。按播放放手後，金屬塊在彈簧上晃幾下才停住，浸在液體裡晃得少、停得快；也可以直接抓著金屬塊上下拖，改變浸入比例。");
+    PL.ui.note(L.controls, "先讀取空氣中的讀數，再逐漸浸入液體；兩次彈簧秤讀數之差就是浮力。按播放放手後，金屬塊在彈簧上晃幾下才停住，浸在液體裡晃得少、停得快；也可以直接抓著金屬塊上下拖，改變浸入比例。");
     const rW = PL.ui.readout(L.readouts, { label: "空氣中重量 W", unit: "N" });
-    const rT = PL.ui.readout(L.readouts, { label: "彈簧秤示數 T", unit: "N" });
-    const rFb = PL.ui.readout(L.readouts, { label: "示數差／浮力 F_b", unit: "N" });
+    const rT = PL.ui.readout(L.readouts, { label: "彈簧秤讀數 T", unit: "N" });
+    const rFb = PL.ui.readout(L.readouts, { label: "讀數差／浮力 F_b", unit: "N" });
     const rVd = PL.ui.readout(L.readouts, { label: "排開液體體積", unit: "cm³" });
-    const chart = PL.ui.chart(PL.ui.charts(root), { title: "彈簧秤示數與浸入比例", cap: "物體尚未完全浸沒時，排水量增加，浮力增加，彈簧秤示數線性下降；完全浸沒後示數維持不變。" });
+    const chart = PL.ui.chart(PL.ui.charts(root), { title: "彈簧秤讀數與浸入比例", cap: "物體尚未完全浸沒時，排水量增加，浮力增加，彈簧秤讀數線性下降；完全浸沒後讀數維持不變。" });
     function data() {
       const rho = sRho.get(), volCm = sVol.get(), frac = sSub.get() / 100, rhoL = Number(sFluid.get()), vol = volCm * 1e-6;
       const W = rho * vol * 9.8, Fb = rhoL * vol * frac * 9.8;
@@ -87,7 +87,7 @@
      * 彈簧秤的指針不是瞬間跳到新讀數：金屬塊掛在彈簧上是一個彈簧–質量系統，
      * 浮力一改變就上下振動，再由阻力慢慢消耗掉，最後指針停在 T = W − F_b（讀數仍以此式為準）。
      * 阻尼隨浸入比例變大——在空氣中幾乎只靠空氣阻力，泡進液體裡黏滯阻力大得多，晃兩下就停。
-     * t = 0 時手還托著金屬塊、彈簧沒有伸長（示數 0）；按播放才放手。
+     * t = 0 時手還托著金屬塊、彈簧沒有伸長（讀數 0）；按播放才放手。
      */
     let xr = 0, vr = 0;                      // 指針目前指的拉力（N）與其變化率
     const KPX = 1.2;                          // 每 1 N 拉力，彈簧多伸長幾 px（掛鉤下的細繩跟著變長）
@@ -741,9 +741,9 @@
   /*
    * 熱機原理：試管噴塞（國中經典演示，教學模型對齊公開國中實驗設計）
    *
-   * 不是卡諾效率，而是「受熱氣體膨脹做功 → 內能變機械能」：
+   * 不是卡諾效率，而是「受熱氣體膨脹作功 → 內能變力學能」：
    *   酒精燈加熱 → 水汽化、管內壓力升高 → 壓力剛好克服塞子阻力 → 塞子射出
-   *   → 氣體對外做功、內能下降 → 管口白霧（水蒸氣遇冷液化，不是蒸氣本身）
+   *   → 氣體對外作功、內能下降 → 管口白霧（水蒸氣遇冷液化，不是蒸氣本身）
    * 台灣 108：國中自然「物質與能量／能源」內能與熱機簡介；
    * 高中必修能量守恆定性 → 選修熱力學 → 本站 heat-engine（效率與卡諾）。
    */
@@ -752,7 +752,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.72, 920);
     const AP = PL.apparatus;
 
-    /* 0待加熱 1加熱 2壓力升高 3膨脹做功 4白霧消散 —— 一次性，不自動循環 */
+    /* 0待加熱 1加熱 2壓力升高 3膨脹作功 4白霧消散 —— 一次性，不自動循環 */
     let stage = 0, U = 0, corkX = 0, corkV = 0, fog = 0, bubble = 0, elapsed = 0, heatIn = 0;
 
     function reset() {
@@ -792,17 +792,17 @@
     const rStage = PL.ui.readout(L.readouts, { label: "目前階段" });
     const rU = PL.ui.readout(L.readouts, { label: "管氣內能（相對）" });
     const rP = PL.ui.readout(L.readouts, { label: "壓力進度（滿 100% 塞子就噴出）", unit: "%" });
-    const rWork = PL.ui.readout(L.readouts, { label: "塞子機械能" });
+    const rWork = PL.ui.readout(L.readouts, { label: "塞子力學能" });
     const rFog = PL.ui.readout(L.readouts, { label: "白霧強度" });
     PL.ui.button(PL.ui.buttonRow(L.controls), "重設", reset);
 
     PL.ui.causality(L.canvasWrap.parentNode, {
       title: "熱機原理：能量怎麼走",
       rows: [
-        { name: "火焰 → 內能", tone: "a", note: "化學能先變成熱；熱傳遞使水與管氣內能上升，這是吸熱，不是做功。" },
-        { name: "內能 → 機械能", tone: "b", note: "壓力剛好克服塞子阻力時，氣體膨脹推塞子：對外做功，自身內能下降。" },
-        { name: "白霧 ≠ 水蒸氣", tone: "c", note: "水蒸氣看不見。白霧是做功後溫度下降，水蒸氣遇冷液化成的小液滴。" },
-        { name: "不是連續熱機", tone: "d", note: "噴一次就結束；完整熱機需要循環、排熱與持續供熱，這只是做功原理演示。" }
+        { name: "火焰 → 內能", tone: "a", note: "化學能先變成熱；熱傳遞使水與管氣內能上升，這是吸熱，不是作功。" },
+        { name: "內能 → 力學能", tone: "b", note: "壓力剛好克服塞子阻力時，氣體膨脹推塞子：對外作功，自身內能下降。" },
+        { name: "白霧 ≠ 水蒸氣", tone: "c", note: "水蒸氣看不見。白霧是作功後溫度下降，水蒸氣遇冷液化成的小液滴。" },
+        { name: "不是連續熱機", tone: "d", note: "噴一次就結束；完整熱機需要循環、排熱與持續供熱，這只是作功原理演示。" }
       ]
     });
 
@@ -811,7 +811,7 @@
       steps: [
         "先看<strong>火焰與水量</strong>，預測：加熱越強、塞子越緊，噴出會更早還是更晚？",
         "盯著<strong>壓力條</strong>：要累積到超過塞子阻力線才會噴，不是瞬間滿。",
-        "塞子<strong>射出的同一瞬間</strong>管口出現白霧，表示內能正在變成機械能。",
+        "塞子<strong>射出的同一瞬間</strong>管口出現白霧，表示內能正在變成力學能。",
         "白霧幾秒內消散：液滴散開／蒸發，不是「蒸氣變回水」一句話能帶過。",
         "按重設換一組參數，比較壓力爬升速度與噴出時機。"
       ],
@@ -823,14 +823,14 @@
     const derived = PL.ui.derived(L.canvasWrap.parentNode, [
       { label: "已輸入熱（化學→內能）", unit: "", hint: "∝ 加熱功率 × 時間" },
       { label: "噴出前壓力進度", unit: "%", hint: "U 相對阻力門檻" },
-      { label: "噴出後剩餘內能", unit: "", hint: "做功後下降，不是歸零" }
+      { label: "噴出後剩餘內能", unit: "", hint: "作功後下降，不是歸零" }
     ]);
 
     const thr = () => sFriction.get();
     // 學生動手的兩件事：調酒精燈火焰（上下拖）、把塞子塞緊（往下壓）；塞子噴出後就不能再抓
     const gLamp = PL.ui.handle(cv, relGrip(sHeat, 0.8, "酒精燈火焰（上下拖調加熱功率）"));
     const gCork = PL.ui.handle(cv, relGrip(sFriction, -0.6, "塞子（往下壓塞緊）"));
-    const stageName = s => ["待加熱", "加熱中：氣泡", "壓力升高", "膨脹做功：塞子射出", "白霧消散"][s] || "—";
+    const stageName = s => ["待加熱", "加熱中：氣泡", "壓力升高", "膨脹作功：塞子射出", "白霧消散"][s] || "—";
 
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -916,7 +916,7 @@
       };
       chainBox(0, "化學能", "酒精燈", "#e8c39e", heat > 5 && stage <= 2);
       chainBox(1, "內能", "管氣壓力升高", "#e57373", stage >= 1);
-      chainBox(2, "機械能", "塞子獲得動能", "#64b5f6", stage >= 3);
+      chainBox(2, "力學能", "塞子獲得動能", "#64b5f6", stage >= 3);
 
       // 現在走到哪一步。每一步兩句，分兩行寫，窄畫面也放得下（課綱對應寫在頁面下方，不佔實驗台）
       const noteY = chainY + bh + 26;
@@ -924,7 +924,7 @@
       D.text(ctx, stageName(stage), px + 12, noteY + 24, { color: MC(), size: 13.5, weight: "700" });
       const tip = stage <= 1 ? ["熱傳遞增加內能。", "氣泡表示水接近沸騰、蒸氣變多。"]
         : stage === 2 ? ["壓力逼近塞子阻力。", "塞子開始微震，即將噴出。"]
-        : stage === 3 ? ["氣體膨脹，對塞子做功。", "內能 ↓、塞子機械能 ↑，管口出現白霧。"]
+        : stage === 3 ? ["氣體膨脹，對塞子作功。", "內能 ↓、塞子力學能 ↑，管口出現白霧。"]
         : ["白霧消散，演示結束。", "這不是連續循環的熱機，再看一次請按重設。"];
       tip.forEach((line, i) => D.text(ctx, line, px + 12, noteY + 47 + i * 20, { color: PL.col("text-dim"), size: 11.5 }));
 
@@ -957,7 +957,7 @@
         if (stage === 1 && U > th * 0.72) stage = 2;
         if (stage === 2 && U >= th) {
           stage = 3;
-          // 一次性做功：部分內能轉成塞子機械能，其餘留在管氣／散失
+          // 一次性作功：部分內能轉成塞子力學能，其餘留在管氣／散失
           const work = U * 0.45;
           U -= work;
           corkV = Math.sqrt(Math.max(0, work * 2.4));

@@ -389,8 +389,8 @@
   const rot90 = { k: "rot", label: "向き", kind: "select", def: 0, rotation: true, options: [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]] };
 
   def("battery", {
-    cat: "elec", name: "電池", desc: "起電力 E、内部抵抗 r。赤が正極",
-    params: [{ k: "E", label: "起電力 E", min: 0.5, max: 24, step: 0.5, unit: "V", def: 3 }, { k: "r", label: "内部抵抗 r", min: 0.05, max: 10, step: 0.05, unit: "Ω", def: 0.5 }, rot90],
+    cat: "elec", name: "電池", desc: "起電力 ε、内部抵抗 r。赤が正極",
+    params: [{ k: "E", label: "起電力 ε", min: 0.5, max: 24, step: 0.5, unit: "V", def: 3 }, { k: "r", label: "内部抵抗 r", min: 0.05, max: 10, step: 0.05, unit: "Ω", def: 0.5 }, rot90],
     size: () => ({ w: 22, h: 12 }), terms: twoTerms(22), circuit: it => ({ kind: "battery", E: it.p.E, r: it.p.r }),
     draw(ctx, it, V) {
       const w = 22 * V.s, h = 12 * V.s;
@@ -446,7 +446,7 @@
   });
 
   def("rheostat", {
-    cat: "elec", name: "可変抵抗", desc: "すべり抵抗器：つまみを動かして R を変える",
+    cat: "elec", name: "可変抵抗", desc: "つまみを動かして抵抗を変える",
     params: [{ k: "Rmax", label: "最大抵抗", min: 5, max: 200, step: 1, unit: "Ω", def: 50 }, { k: "frac", label: "つまみの位置", min: 0.02, max: 1, step: 0.01, unit: "", def: 0.5 }, rot90],
     size: () => ({ w: 30, h: 10 }), terms: twoTerms(30), circuit: it => ({ kind: "resistor", R: it.p.Rmax * it.p.frac }),
     draw(ctx, it, V) {
@@ -484,7 +484,7 @@
   function meterItem(type, name, desc, letter, kind, ranges, def0) {
     def(type, {
       cat: "elec", name, desc,
-      params: [{ k: "range", label: "測定範囲", kind: "select", def: def0, options: ranges.map(v => [v, v + " " + letter]) }, rot90],
+      params: [{ k: "range", label: "レンジ", kind: "select", def: def0, options: ranges.map(v => [v, v + " " + letter]) }, rot90],
       size: () => ({ w: 20, h: 20 }), terms: () => [{ x: -9, y: 7 }, { x: 9, y: 7 }], circuit: () => ({ kind }),
       draw(ctx, it, V) {
         const rt = it.rt || {}, val = kind === "ammeter" ? rt.I || 0 : rt.V || 0;

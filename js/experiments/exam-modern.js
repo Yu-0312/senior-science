@@ -550,7 +550,7 @@
   /* ================================================================
      X 射線管：連續譜與特性譜
      燈絲放出電子，被高電壓加速撞上靶材：減速放出連續譜（制動輻射），
-     最短波長 λmin = hc/eV = 1.24/V(kV) nm；電壓超過靶材 K 層門檻才出現 Kα、Kβ 尖峰。
+     最短波長 λ_min = hc/eV = 1.24/V(kV) nm；電壓超過靶材 K 層門檻才出現 Kα、Kβ 尖峰。
      右側光譜是偵測器即時累積的計數（帶統計起伏），虛線為理論曲線。
      ================================================================ */
   const TGT = { W: { n: "鎢", Z: 74, ka: 0.0209, kb: 0.0184, vk: 69.5, c: "#9aa6b8" }, Mo: { n: "鉬", Z: 42, ka: 0.0711, kb: 0.0632, vk: 20.0, c: "#c4c9d0" }, Cu: { n: "銅", Z: 29, ka: 0.1542, kb: 0.1392, vk: 8.98, c: "#c8794a" } };
@@ -560,7 +560,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.58, 900);
     const NB = 125, BW = 0.002, X1 = 0.25, SIG = 0.0017;
     let tg = "Mo", clock = null, counts = new Array(NB).fill(0), T = 0, pinned = null, xr = [], geo = null;
-    // 理論光譜（任意單位）：Kramers 連續譜 Z·I·(1/λmin − 1/λ)/λ² ＋ 高斯形的 Kα、Kβ
+    // 理論光譜（任意單位）：Kramers 連續譜 Z·I·(1/λ_min − 1/λ)/λ² ＋ 高斯形的 Kα、Kβ
     const lmin = () => 1.24 / sV.get();
     function S(l, V, I, key) {
       const g = TGT[key], lm = 1.24 / V; let s = l > lm ? g.Z * I * (1 / lm - 1 / l) / (l * l) : 0;
@@ -588,23 +588,23 @@
       { label: "電壓加倍", hint: "先釘選，再按這個比較", apply: () => set(tg, Math.min(100, sV.get() * 2)) },
       { label: "換銅靶（同電壓）", apply: () => set("Cu", sV.get()) },
       { label: "鎢靶 60 kV（未達門檻）", apply: () => set("W", 60) }, { label: "鎢靶 90 kV", apply: () => set("W", 90) }] });
-    PL.ui.note(L.controls, "截止波長只看電壓（eV = hc/λmin），與靶材無關；特性峰的位置只看靶材，與電壓無關，但電壓要超過 K 層門檻才出現；管電流只改變強度。先「釘選」再改電壓或靶材，就能比較兩條光譜。");
+    PL.ui.note(L.controls, "截止波長只看電壓（eV = hc/λ_min），與靶材無關；特性峰的位置只看靶材，與電壓無關，但電壓要超過 K 層門檻才出現；管電流只改變強度。先「釘選」再改電壓或靶材，就能比較兩條光譜。");
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rLm = PL.ui.readout(L.readouts, { label: "截止波長 λmin = 1.24/V", unit: "nm" });
+    const rLm = PL.ui.readout(L.readouts, { label: "截止波長 λ_min = 1.24/V", unit: "nm" });
     const rE = PL.ui.readout(L.readouts, { label: "光子最大能量 eV", unit: "keV" });
     const rKa = PL.ui.readout(L.readouts, { label: "靶材 Kα 波長", unit: "nm" });
     const rVk = PL.ui.readout(L.readouts, { label: "K 層門檻電壓", unit: "kV" });
     const rI = PL.ui.readout(L.readouts, { label: "總強度（相對，∝ IZV²）" });
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
-      { label: "電子動能 eV", unit: "×10⁻¹⁵ J" }, { label: "截止波長 λmin", unit: "×10⁻¹¹ m" },
-      { label: "反推 h = eVλmin / c", unit: "×10⁻³⁴ J·s", hint: "由截止波長求普朗克常數" }]);
+      { label: "電子動能 eV", unit: "×10⁻¹⁵ J" }, { label: "截止波長 λ_min", unit: "×10⁻¹¹ m" },
+      { label: "反推 h = eVλ_min / c", unit: "×10⁻³⁴ J·s", hint: "由截止波長求普朗克常數" }]);
     PL.ui.causality(L.canvasWrap.parentNode, { title: "誰決定光譜的哪一部分", rows: [
-      { name: "加速電壓 V", tone: "a", note: "決定 λmin（連續譜的左端）。與靶材無關。" },
+      { name: "加速電壓 V", tone: "a", note: "決定 λ_min（連續譜的左端）。與靶材無關。" },
       { name: "靶材", tone: "b", note: "決定特性峰的位置（內層電子能階差）。與電壓無關，但 V 要超過門檻。" },
-      { name: "管電流 I", tone: "c", note: "電子越多，整條光譜等比例變高；λmin 與峰的位置都不動。" }] });
+      { name: "管電流 I", tone: "c", note: "電子越多，整條光譜等比例變高；λ_min 與峰的位置都不動。" }] });
     const gV = PL.ui.handle(cv, relGrip(sV, 0.4, "高壓電源旋鈕（上下拖改 V）"));
     const gI = PL.ui.handle(cv, relGrip(sI, 0.25, "燈絲電源旋鈕（上下拖改管電流）"));
-    const gLm = PL.ui.handle(cv, { slider: sV, label: "截止波長 λmin（左右拖）", toValue: x => geo ? 1.24 / Math.max(0.0124, geo.inv(x)) : sV.get() });
+    const gLm = PL.ui.handle(cv, { slider: sV, label: "截止波長 λ_min（左右拖）", toValue: x => geo ? 1.24 / Math.max(0.0124, geo.inv(x)) : sV.get() });
     function step(dt) {
       acquire(dt);
       const n = pois(dt * sI.get() * 1.6 * Math.sqrt(sV.get() / 35));
@@ -679,7 +679,7 @@
       if (pinned) { G.fn(pinned.f, { color: PL.col("text-dim"), width: 1.5, dash: [5, 4], samples: 600 }); }
       G.fn(l => S(l, V, I, tg), { color: PL.col("accent"), width: 1.3, samples: 600 });
       G.vline(lm, { color: "#d9463b", width: 1.5, dash: [3, 3] });
-      D.text(ctx, "λmin = " + lm.toFixed(4) + " nm", G.X(lm) + 4, box.y + 14, { color: "#d9463b", size: 10.5 * k, weight: "700" });
+      D.text(ctx, "λ_min = " + lm.toFixed(4) + " nm", G.X(lm) + 4, box.y + 14, { color: "#d9463b", size: 10.5 * k, weight: "700" });
       gLm.place(G.X(lm), box.y + box.h - 12);
       [["Kα", g.ka], ["Kβ", g.kb]].forEach(([nm, l], i) => {
         const x = G.X(l);
@@ -687,12 +687,12 @@
         else { D.line(ctx, x, box.y + box.h * 0.35, x, box.y + box.h, PL.col("text-faint"), 1, [2, 3]); if (!i) D.text(ctx, "Kα（需 V > " + g.vk + " kV）", x + 3, box.y + box.h * 0.35 - 4, { color: PL.col("text-dim"), size: 9.5 * k }); }
       });
       if (pinned) D.text(ctx, "虛線：釘選的 " + pinned.lab, box.x + box.w, box.y + 14, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
-      D.text(ctx, slim ? "λmin = 1.24 / V(kV) nm" : "eV = hc/λmin ⇒ λmin(nm) = 1.24 / V(kV)", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
+      D.text(ctx, slim ? "λ_min = 1.24 / V(kV) nm" : "eV = hc/λ_min ⇒ λ_min(nm) = 1.24 / V(kV)", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
 
       rLm.set(lm, 4); rE.set(V, 1); rKa.set(g.ka, 4); rVk.set(g.vk, 2); rI.set(I * g.Z * V * V / (20 * 42 * 35 * 35) * 100, 0);
       const eV = 1.602e-19 * V * 1e3, lmM = lm * 1e-9;
       dv.set(0, eV * 1e15, 3); dv.set(1, lmM * 1e11, 3); dv.set(2, eV * lmM / 2.998e8 * 1e34, 3);
-      vd.set(V > g.vk ? "V = " + V + " kV > " + g.vk + " kV：" + g.n + "的 Kα（" + g.ka + " nm）、Kβ 特性峰出現；λmin = " + lm.toFixed(4) + " nm" : "V 未達" + g.n + "的 K 層門檻 " + g.vk + " kV：只有連續譜，λmin = " + lm.toFixed(4) + " nm", V > g.vk ? "ok" : "warn");
+      vd.set(V > g.vk ? "V = " + V + " kV > " + g.vk + " kV：" + g.n + "的 Kα（" + g.ka + " nm）、Kβ 特性峰出現；λ_min = " + lm.toFixed(4) + " nm" : "V 未達" + g.n + "的 K 層門檻 " + g.vk + " kV：只有連續譜，λ_min = " + lm.toFixed(4) + " nm", V > g.vk ? "ok" : "warn");
     }
     reset();
     clock = PL.motion.clock(dt => { step(Math.min(dt, 0.05)); draw(); }, { ambient: true });
@@ -701,8 +701,8 @@
   }});
 
   /* ================================================================
-     質能守恆：核子天平與每核子結合能曲線
-     左盤放分開的質子與中子，右盤放結合好的原子核——右盤比較輕，少掉的 Δm 就是結合能 E = Δmc²。
+     質能守恆：核子天平與每核子束縛能曲線
+     左盤放分開的質子與中子，右盤放結合好的原子核——右盤比較輕，少掉的 Δm 就是束縛能 E = Δmc²。
      把右盤的原子核往上拉開（要外加能量），質量就慢慢補回來；選「分裂／融合」看反應前後誰重。
      ================================================================ */
   const MP = 1.007276, MN = 1.008665, MH = 1.007825, ME = 0.000549, U = 931.494;
@@ -710,7 +710,7 @@
   const NUC = [["氘", "H", 1, 2, 2.014102], ["氚", "H", 1, 3, 3.016049], ["氦-3", "He", 2, 3, 3.016029], ["氦-4", "He", 2, 4, 4.002603], ["鋰-6", "Li", 3, 6, 6.015123], ["鋰-7", "Li", 3, 7, 7.016003],
     ["碳-12", "C", 6, 12, 12], ["氧-16", "O", 8, 16, 15.994915], ["氖-20", "Ne", 10, 20, 19.99244], ["鈣-40", "Ca", 20, 40, 39.962591], ["鐵-56", "Fe", 26, 56, 55.934936], ["鎳-62", "Ni", 28, 62, 61.928345],
     ["氪-92", "Kr", 36, 92, 91.926156], ["鋇-141", "Ba", 56, 141, 140.914411], ["鉛-208", "Pb", 82, 208, 207.976652], ["鈾-235", "U", 92, 235, 235.04393], ["鈾-238", "U", 92, 238, 238.050788]];
-  const BE = i => { const [, , Z, A, M] = NUC[i]; return (Z * MH + (A - Z) * MN - M) * U; };   // 結合能（MeV）
+  const BE = i => { const [, , Z, A, M] = NUC[i]; return (Z * MH + (A - Z) * MN - M) * U; };   // 束縛能（MeV）
   // 反應：左盤（反應前）、右盤（反應後）；"n" 為中子
   const RX = { fis: { l: [15, "n"], r: [13, 12, "n", "n", "n"], eq: "²³⁵U + n → ¹⁴¹Ba + ⁹²Kr + 3n" }, fus: { l: [0, 1], r: [3, "n"], eq: "²H + ³H → ⁴He + n" } };
   PL.register("mass-energy", { build(root) {
@@ -728,19 +728,19 @@
     PL.ui.presets(L.controls, { label: "考題情境", options: [
       { label: "氦-4（α 粒子）", apply: () => go("one", 3) }, { label: "鐵-56（最穩定附近）", apply: () => go("one", 10) },
       { label: "鈾-235", apply: () => go("one", 15) }, { label: "²³⁵U 分裂放多少能？", apply: () => go("fis") }, { label: "²H + ³H 融合放多少能？", apply: () => go("fus") }] });
-    PL.ui.note(L.controls, "1 u 的質量相當於 931.5 MeV。原子核比組成它的核子輕，少掉的質量就是結合能。分裂與融合都是往「每核子結合能曲線」的高處走，所以都放能。");
+    PL.ui.note(L.controls, "1 u 的質量相當於 931.5 MeV。原子核比組成它的核子輕，少掉的質量就是束縛能。分裂與融合都是往「每核子束縛能曲線」的高處走，所以都放能。");
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
     const rL = PL.ui.readout(L.readouts, { label: "左盤質量", unit: "u" });
     const rR = PL.ui.readout(L.readouts, { label: "右盤質量", unit: "u" });
     const rDm = PL.ui.readout(L.readouts, { label: "質量差 Δm", unit: "u" });
     const rE = PL.ui.readout(L.readouts, { label: "E = Δm × 931.5", unit: "MeV" });
-    const rBA = PL.ui.readout(L.readouts, { label: "每核子結合能 B/A", unit: "MeV" });
+    const rBA = PL.ui.readout(L.readouts, { label: "每核子束縛能 B/A", unit: "MeV" });
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
-      { label: "質量虧損 Δm（完全結合）", unit: "u" }, { label: "結合能／放出能量", unit: "MeV", hint: "E = Δmc²，1 u ↔ 931.5 MeV" },
-      { label: "每核子結合能 B/A 變化", hint: "往曲線高處走就放能" }]);
+      { label: "質量虧損 Δm（完全結合）", unit: "u" }, { label: "束縛能／放出能量", unit: "MeV", hint: "E = Δmc²，1 u ↔ 931.5 MeV" },
+      { label: "每核子束縛能 B/A 變化", hint: "往曲線高處走就放能" }]);
     const cz = PL.ui.causality(L.canvasWrap.parentNode, { title: "質量與能量怎麼互換", rows: [
       { name: "核子結合", tone: "a", note: "質量變小，少掉的 Δm 以能量（γ 射線、動能）放出。" },
-      { name: "把核拆開", tone: "b", note: "要外加結合能 B，質量才會補回核子總和。" },
+      { name: "把核拆開", tone: "b", note: "要外加束縛能 B，質量才會補回核子總和。" },
       { name: "核反應", tone: "c", note: "產物的平均 B/A 較大 ⇒ 反應後總質量較小 ⇒ 放能。分裂、融合都是。" }] });
     const gIdx = PL.ui.handle(cv, { slider: sIdx, label: "曲線上的原子核（左右拖換核種）",
       toValue: x => { if (!geo) return sIdx.get(); const A = geo.invA(x); let b = 0; NUC.forEach((n, i) => { if (Math.abs(n[3] - A) < Math.abs(NUC[b][3] - A)) b = i; }); return b; } });
@@ -846,14 +846,14 @@
       } else gSep.hide();
       if (!slim) D.text(ctx, "（傾斜程度放大顯示）", bx + 10, pyv + 64, { color: PL.col("text-faint"), size: 9 * k });
 
-      // ---------- 每核子結合能曲線 ----------
+      // ---------- 每核子束縛能曲線 ----------
       const x0 = LW + 8, w0 = W - x0 - 10;
       AP.infoCard(ctx, x0, 10, w0, H - 24);
       const box = { x: x0 + 34, y: 44, w: w0 - 46, h: H - 24 - 90 };
       const G = PL.graph(cv, box, { x0: 0, x1: 240, y0: 0, y1: 10 });
       G.frame({ xlabel: "質量數 A", ylabel: slim ? "B/A" : "B/A (MeV)" }); G.grid(4, 4);
       geo = { invA: x => (x - box.x) / box.w * 240 };
-      D.text(ctx, "每核子結合能曲線", x0 + 12, 30, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
+      D.text(ctx, "每核子束縛能曲線", x0 + 12, 30, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
       // 半經驗質量公式畫平滑曲線（A ≥ 10），輕核用實測點
       G.fn(A => { if (A < 10) return NaN; const Z = A / (1.98 + 0.0155 * Math.pow(A, 2 / 3)); return (15.75 * A - 17.8 * Math.pow(A, 2 / 3) - 0.711 * Z * (Z - 1) / Math.cbrt(A) - 23.7 * (A - 2 * Z) ** 2 / A) / A; }, { color: PL.col("text-dim"), width: 1.6, samples: 230 });
       NUC.forEach((n, j) => G.dot(n[3], BE(j) / n[3], { r: 3, color: PL.col("text-dim") }));
@@ -871,8 +871,8 @@
       cz.set(0, mode === "one" ? "−" + full.toFixed(4) + " u → +" + (full * U).toFixed(1) + " MeV" : "—");
       cz.set(1, mode === "one" ? "已拆開 " + Math.round(sep * 100) + "%：補回 " + (sep * full).toFixed(4) + " u" : "—");
       cz.set(2, mode === "one" ? "—" : "B/A " + bA.toFixed(2) + " → " + bB.toFixed(2) + " MeV");
-      vd.set(mode === "one" ? nuc[0] + "：Δm = " + full.toFixed(4) + " u → 結合能 " + (full * U).toFixed(1) + " MeV（每核子 " + bB.toFixed(2) + " MeV）" + (i === 10 || i === 11 ? "，接近曲線最高點" : "")
-        : (mode === "fis" ? "分裂" : "融合") + "：平均每核子結合能 " + bA.toFixed(2) + " → " + bB.toFixed(2) + " MeV，質量少了 " + dm.toFixed(4) + " u，放出 " + (dm * U).toFixed(1) + " MeV", "ok");
+      vd.set(mode === "one" ? nuc[0] + "：Δm = " + full.toFixed(4) + " u → 束縛能 " + (full * U).toFixed(1) + " MeV（每核子 " + bB.toFixed(2) + " MeV）" + (i === 10 || i === 11 ? "，接近曲線最高點" : "")
+        : (mode === "fis" ? "分裂" : "融合") + "：平均每核子束縛能 " + bA.toFixed(2) + " → " + bB.toFixed(2) + " MeV，質量少了 " + dm.toFixed(4) + " u，放出 " + (dm * U).toFixed(1) + " MeV", "ok");
     }
     clock = PL.motion.clock(dt => step(Math.min(dt, 0.05)), { ambient: true });
     cv.onResize(() => draw()); draw();

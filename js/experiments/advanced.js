@@ -53,7 +53,7 @@
     "viscosity-reynolds": cfg("viscosity", ["流速 v", 0.05, 6, 1.7, "m/s"], ["動黏度 ν", 0.1, 6, 1.1, "mm²/s"], "雷諾數 Re（管徑 1 mm）", "", (v, nu) => 1000 * v / nu, (v, nu, re) => re < 2300 ? "流況偏向層流" : "流況可能轉為紊流", (x, nu) => 1000 * x / nu),
     "continuity-hydraulic": cfg("hydraulic", ["大活塞面積比", 1, 30, 12, ""], ["小活塞施力 F₁", 10, 600, 120, "N"], "舉升力 F₂", "N", (ratio, force) => ratio * force, (ratio, force, out) => "壓力相同，位移則反比；舉升力 " + PL.fmt(out, 0) + " N", (x, force) => x * force),
     "malus-law": cfg("polarizer", ["偏振夾角 θ", 0, 90, 38, "°"], ["入射強度 I₀", 1, 100, 72, "a.u."], "透射強度 I", "a.u.", (theta, intensity) => intensity * PL.cosd(theta) ** 2, (theta, intensity, out) => "分析器轉至 " + PL.fmt(theta, 0) + "°；透射 " + PL.fmt(out, 1), (x, intensity) => intensity * PL.cosd(x) ** 2),
-    "thin-film": cfg("thinfilm", ["薄膜厚度 t", 20, 900, 320, "nm"], ["觀察角 θ", 0, 70, 18, "°"], "相長波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => l < 360 ? "膜太薄：可見光都互相抵消，看起來是黑的" : l > 780 ? "增強的在紅外線，眼睛看不到明顯的顏色" : "目前增強接近 " + PL.fmt(l, 0) + " nm 的色光", visibleFilmWavelength),
+    "thin-film": cfg("thinfilm", ["薄膜厚度 t", 20, 900, 320, "nm"], ["觀察角 θ", 0, 70, 18, "°"], "反射最強的波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => l < 360 ? "膜太薄：可見光都互相抵消，看起來是黑的" : l > 780 ? "增強的在紅外線，眼睛看不到明顯的顏色" : "目前增強接近 " + PL.fmt(l, 0) + " nm 的色光", visibleFilmWavelength),
     "fizeau-light-speed": cfg("fizeau", ["齒輪齒數 N", 100, 1800, 720, "齒"], ["轉速 f", 0, 24, 8, "轉/s"], "回來的光剩下", "%", gearGlow, (n, f, i) => { const m = gearShift(n, f); return i < 6 && m < 0.6 ? "第一次完全變暗：c = 4dNf = " + PL.fmt(4 * 8633 * n * f / 1e8, 2) + " × 10⁸ m/s" : m < 0.5 ? "還沒完全變暗：轉速再加快一點" : "已經超過第一次變暗，光從下一個齒縫回來了"; }, gearGlow),
     "rl-transient": cfg("rl", ["電感 L", 0.01, 3, 0.85, "H"], ["電阻 R", 0.2, 50, 8, "Ω"], "時間常數 τ", "s", (l, r) => l / r, (l, r, tau) => "電流以 τ=" + PL.fmt(tau, 3) + " s 的尺度上升", (x, r) => x / r),
     "diode-rectifier": cfg("rectifier", ["輸入振幅 V₀", 1, 24, 12, "V"], ["濾波電容 C", 0, 3000, 900, "μF"], "平均輸出 V", "V", (v, c) => v * rectified(c).mean, (v, c, out) => c < 1 ? "沒有電容：平均值是振幅的 2/π（約 64%）" : rectified(c).low > 0.8 ? "漣波已經很小，接近穩定的直流" : "谷底還很深：電容再加大一點", (x, c) => x * rectified(c).mean),
@@ -633,7 +633,7 @@
     const sw = AP.nmColor(lam, 1);
     ctx.fillStyle = sw || "rgb(120,120,130)"; AP.rrPath(ctx, cx0 + 12 * s, cy0 + ch - 26 * s, 26 * s, 16 * s, 3); ctx.fill();
     D.text(ctx, lam < 360 ? "太薄：可見光都抵消（黑膜）" : "增強 λ ≈ " + PL.fmt(lam, 0) + " nm", cx0 + 44 * s, cy0 + ch - 14 * s, { color: PL.col("text"), size: 11, weight: "700" });
-    label(ctx, 20, 18, "相長波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
+    label(ctx, 20, 18, "反射最強的波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
   };
 
   /* 斐左測光速：光穿過轉動齒輪的縫，到遠方山頂的鏡子再回來 */
@@ -952,7 +952,7 @@
   };
 
   /*
-   * 電流天平：U 形磁鐵放在電子秤上，通電導線受力，反作用力讓讀數改變
+   * 電流天平：U 形磁鐵放在電子秤上，載流導線受力，反作用力讓讀數改變
    *
    * 播放時電荷沿電源線流動，流速 ∝ 電流 I。改變 I 或 B 時，磁力瞬間改變，
    * 但秤盤（彈性元件 + 磁鐵質量）要晃幾下才停：讀數以阻尼振盪追到新值，
@@ -1079,7 +1079,7 @@
     label(ctx, 20, 18, "透射振幅 E", PL.fmt(E, 2), 104, c);
   };
 
-  /* 天線共振：天線長度接近 λ/4 時，遠處的場強計讀數最大 */
+  /* 天線共振：天線長度接近 λ/4 時，遠處的電場強度計讀數最大 */
   /*
    * 上下拉伸縮天線的尖端 → 天線長度；轉發射機旋鈕（左右拖，每 40 px 加倍）→ 頻率。
    * 天線比 λ/4 長時畫面會縮放、尖端固定在頂端，所以頂端以上改用對數高度（再往上拉仍會變長）。
@@ -1117,7 +1117,7 @@
     AP.steel(ctx, rx - 2 * s, gy - 120 * s, 4 * s, 112 * s, 12);
     ctx.fillStyle = "rgb(56,62,72)"; AP.rrPath(ctx, rx - 44 * s, gy - 70 * s, 88 * s, 62 * s, 6 * s); ctx.fill();
     for (let i = 0; i < 10; i++) { const on = i < Math.round(mq * 10); ctx.fillStyle = on ? (i < 6 ? "rgb(90,220,120)" : i < 8 ? "rgb(250,210,60)" : "rgb(250,90,70)") : "rgba(255,255,255,0.12)"; ctx.fillRect(rx - 36 * s + i * 7.4 * s, gy - 40 * s, 5 * s, 22 * s); }
-    D.text(ctx, "場強計", rx, gy - 52 * s, { color: "rgb(220,226,236)", size: 10, align: "center", weight: "700" });
+    D.text(ctx, "電場強度計", rx, gy - 52 * s, { color: "rgb(220,226,236)", size: 10, align: "center", weight: "700" });
     D.text(ctx, "天線長 L = " + PL.fmt(Lm, 2) + " m", ax + 22 * s, gy - 20 * s - ah, { color: PL.col("text"), size: 11, weight: "700" });
     D.text(ctx, "λ = c / f = " + PL.fmt(300 / fM, 2) + " m", W - 18 * s, 44 * s, { color: PL.col("text"), size: 12, align: "right", weight: "700" });
     label(ctx, 20, 18, "共振強度", PL.fmt(match, 0) + " %", 110, c);
@@ -1188,7 +1188,7 @@
     "semiconductor-led": "LED 電壓超過能隙才會發光；能隙越大，發出的光波長越短（偏藍）",
     "oscilloscope": "示波器水平軸是時間、垂直軸是電壓：一個完整波形的寬度就是週期",
     "hall-effect": "電流通過磁場中的薄片，載子被推向一側，兩側之間出現霍爾電壓",
-    "current-balance": "通電導線受磁力 F = BIL；牛頓第三定律讓磁鐵受到反向的力，電子秤讀數跟著變",
+    "current-balance": "載流導線受磁力 F = BIL；牛頓第三定律讓磁鐵受到反向的力，電子秤讀數跟著變",
     "eddy-current": "磁鐵在導體管內運動，管壁產生渦電流，渦電流的磁場阻礙磁鐵下落",
     "em-polarization": "電磁波是橫波：金屬柵網只讓與鐵絲垂直的電場分量通過，E = E₀ cosθ",
     "antenna-resonance": "天線長度約為四分之一波長時共振，發射與接收效率最好",

@@ -22,18 +22,18 @@
     PL.ui.section(L.controls, "光源");
     const sF = PL.ui.stepper(L.controls, { label: "入射光頻率 f", unit: "×10¹⁴ Hz", value: 8, min: 3, max: 12, step: 0.5, digits: 1 });
     const sI = PL.ui.stepper(L.controls, { label: "光強度", unit: "%", value: 60, min: 0, max: 100, step: 10 });
-    PL.ui.section(L.controls, "金屬（逸出功 W）");
+    PL.ui.section(L.controls, "金屬（功函數 W）");
     PL.ui.chipGroup(L.controls, { value: 2.3, options: [{ value: 2.3, label: "鈉 2.3" }, { value: 2.9, label: "鈣 2.9" }, { value: 4.3, label: "鎢 4.3" }], onChange: v => { Wf = v; electrons = []; } });
-    PL.ui.note(L.controls, "頻率須高於底限頻率 f₀ 才有光電子；增加光強只增加電子數、不改變 Kmax。");
+    PL.ui.note(L.controls, "頻率須高於底限頻率 f₀ 才有光電子；增加光強度只增加電子數、不改變 Kmax。");
     const rK = PL.ui.readout(L.readouts, { label: "最大動能 Kmax", unit: "eV" });
     const rF0 = PL.ui.readout(L.readouts, { label: "底限頻率 f₀", unit: "×10¹⁴ Hz" });
-    const rVs = PL.ui.readout(L.readouts, { label: "遏止電壓 Vₛ", unit: "V" });
-    const rW = PL.ui.readout(L.readouts, { label: "逸出功 W", unit: "eV" });
+    const rVs = PL.ui.readout(L.readouts, { label: "截止電壓 Vₛ", unit: "V" });
+    const rW = PL.ui.readout(L.readouts, { label: "功函數 W", unit: "eV" });
     const charts = PL.el("div", "sim-charts", root);
     const w1 = PL.el("div", "sim-chart", charts); PL.el("div", "chart-title", w1).textContent = "最大動能 Kmax – 頻率 f";
     const cvK = PL.canvas.create(w1, 0.6); PL.el("div", "cap", w1).textContent = "Kmax = hf − W：直線斜率為 h、與 f 軸交點即底限頻率 f₀，與金屬種類無關（只平移）。";
     const w2 = PL.el("div", "sim-chart", charts); PL.el("div", "chart-title", w2).textContent = "光電流 – 電壓 I–V";
-    const cvV = PL.canvas.create(w2, 0.6); PL.el("div", "cap", w2).textContent = "反向電壓達遏止電壓 Vₛ 時電流歸零（eVₛ = Kmax）；飽和電流正比於光強。";
+    const cvV = PL.canvas.create(w2, 0.6); PL.el("div", "cap", w2).textContent = "反向電壓達截止電壓 Vₛ 時電流歸零（eVₛ = Kmax）；飽和電流正比於光強度。";
     // 換光源：燈管上下拖改頻率（顏色跟著變）；光束左右拖改強度——對照「頻率決定有沒有、強度只決定多少」
     const gF = PL.ui.handle(cv, relGrip(sF, 0.05, "光源（上下拖改頻率 f）"));
     const gI = PL.ui.handle(cv, relGrip(sI, 0.8, "光束（左右拖改光強度）", true));

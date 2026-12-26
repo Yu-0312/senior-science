@@ -123,7 +123,7 @@
   }
 
   /*
-   * 探測時實驗停在 t = 0，有些「沒差」只是因為還沒開始跑：碰撞前的總動能當然和回復係數無關，碰撞後就不是了。
+   * 探測時實驗停在 t = 0，有些「沒差」只是因為還沒開始跑：碰撞前的總動能當然和恢復係數無關，碰撞後就不是了。
    * 這些組合不能說「沒有關係」。tools/tests/still-test.js 會把每一條「沒有關係」放著跑 6 秒，漏登記就會失敗。
    */
   const TIMED = {
@@ -142,7 +142,7 @@
   };
   PL._timed = TIMED;
   /* 預設狀態下還沒作用的滑桿（變阻器還沒接進電路）：量到的「沒差」同樣不算數 */
-  const IDLE = { "circuit-sandbox": ["すべり抵抗器"] };
+  const IDLE = { "circuit-sandbox": ["可変抵抗"] };
 
   function probe(context, api) {
     const sliders = context.sliders.filter(s => !s.off).slice(0, MAX_SLIDERS);
@@ -536,7 +536,7 @@
     let target, describe, test;
 
     if (r.direction === "peak") {
-      // 非單調：找極大值最有意思。一打開就在最大值的（安培力的夾角預設 90°）沒得找，不出
+      // 非單調：找極大值最有意思。一打開就在最大值的（磁力的夾角預設 90°）沒得找，不出
       target = r.max;
       if (start >= target * 0.97) return null;
       describe = pick + "「" + r.slider.label + "」を調整して、「" + r.readout.label + "」を最大にします（約 " +

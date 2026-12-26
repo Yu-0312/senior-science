@@ -1682,50 +1682,32 @@
    * 以前搜尋結果是第三個「畫面」，網址卻沒有跟著變：在實驗頁搜尋之後把字清掉，
    * 畫面停在舊的結果上，點側欄的同一個實驗也回不去（hash 沒變，不會觸發 hashchange）。
    *
-   * 比對範圍：標題、模組名稱、概念、學習重點，以及公式的可讀版本（F = ma、T ∝ √L）。
-   * 標題命中排最前面，其次是模組，最後才是內文。
+   * 怎麼比對在 js/search.js（打開面板才下載）：e=mc2、平拋、多普勒、單擺的週期都找得到。
+   * 那一支載不到時（離線又沒存過）退回最簡單的：標題裡有沒有這幾個字。
    */
-  let searchIndex = null;
-  function buildSearchIndex() {
-    if (searchIndex) return searchIndex;
-    searchIndex = FLAT.map(f => ({
-      f,
-      title: f.exp.title.toLowerCase(),
-      mod: (f.mod.title + " 単元" + f.mod.no + (has3d(f.exp.id) ? " 立体装置 立体 3d" : "")).toLowerCase(),
-      body: (f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula)).toLowerCase()
-    }));
-    return searchIndex;
+  let finder = null;
+  function ensureSearch() {
+    return loadScript(versioned("js/search.js")).then(() => {
+      if (finder || !window.PhysicsLabSearch) return;
+      const S = window.PhysicsLabSearch, index = S.build(FLAT.map(f => ({ f, id: f.exp.id, title: f.exp.title,
+        mod: f.mod.title + " 単元" + f.mod.no + (has3d(f.exp.id) ? " 立体装置 立体 3d" : ""),
+        body: f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula) })));
+      finder = { find: (q, limit) => S.search(index, q, limit), marks: S.marks };
+    }).catch(err => { console.warn(err); });
   }
-  function searchExperiments(query) {
-    const terms = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return [];
-    const squash = text => text.replace(/\s+/g, "");
-    const scored = [];
-    buildSearchIndex().forEach(item => {
-      let score = 0;
-      for (const term of terms) {
-        const t = squash(term);
-        if (item.title.includes(term) || squash(item.title).includes(t)) score += item.title.indexOf(term) === 0 ? 120 : 100;
-        else if (item.mod.includes(term)) score += 40;
-        else if (item.body.includes(term) || squash(item.body).includes(t)) score += 10;
-        else return;   // 每個詞都要命中
-      }
-      scored.push({ item, score });
-    });
-    return scored.sort((a, b) => b.score - a.score || a.item.f.order - b.item.f.order).map(x => x.item.f);
+  function searchExperiments(query, limit) {
+    if (finder) return finder.find(query, limit);
+    const q = (query || "").trim().toLowerCase();
+    return { hits: q ? FLAT.filter(f => f.exp.title.toLowerCase().includes(q)) : [], terms: [], shown: null };
   }
   /* 把命中的字標起來（用 DOM 節點，不經過 innerHTML：查詢字串是使用者輸入） */
   function appendHighlighted(parent, text, terms) {
-    const lower = text.toLowerCase();
     let at = 0;
-    while (at < text.length) {
-      let best = -1, len = 0;
-      terms.forEach(term => { const i = lower.indexOf(term, at); if (i >= 0 && (best < 0 || i < best)) { best = i; len = term.length; } });
-      if (best < 0) break;
-      if (best > at) parent.appendChild(document.createTextNode(text.slice(at, best)));
-      const mark = el("mark", null, parent); mark.textContent = text.slice(best, best + len);
-      at = best + len;
-    }
+    (finder ? finder.marks(text, terms) : []).forEach(([from, to]) => {
+      if (from > at) parent.appendChild(document.createTextNode(text.slice(at, from)));
+      const mark = el("mark", null, parent); mark.textContent = text.slice(from, to);
+      at = to;
+    });
     if (at < text.length) parent.appendChild(document.createTextNode(text.slice(at)));
   }
   const PALETTE_LIMIT = 40;
@@ -1770,8 +1752,7 @@
     if (!list) return;
     list.innerHTML = "";
     const q = (query || "").trim();
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) {
+    if (!q) {
       // 還沒打字：給「接著做」的捷徑，面板一打開就有東西可以按
       const picks = [];
       const last = byId[store.get("pl-last-viewed", "")];
@@ -1787,12 +1768,12 @@
         addPaletteItem(list, f, null);
       });
       const tip = el("p", "palette-tip", list);
-      tip.textContent = "実験の名前（単振り子、レンズ）、用語（運動量保存）、公式の記号（F = ma）で探せます。";
+      tip.textContent = "実験の名前（単振り子、レンズ）、身のまわりのもの（電気代、虹）、式（F=ma、E=mc2）で探せます。";
       if (count) count.textContent = "全 " + FLAT.length + " 実験";
       setPaletteActive(picks.length ? 0 : -1, false);
       return;
     }
-    const hits = searchExperiments(q);
+    const { hits, terms, shown } = searchExperiments(q);
     if (!hits.length) {
       const empty = el("p", "palette-empty", list);
       empty.textContent = "「" + q + "」に合う実験は見つかりませんでした。別の言い方で試すか、「すべての実験」から探してください。";
@@ -1800,6 +1781,7 @@
       setPaletteActive(-1, false);
       return;
     }
+    if (shown) { const as = el("p", "palette-tip", list); as.textContent = "「" + shown + "」の結果を表示しています"; }      // 打楞次、找到的是冷次：說一聲這裡用哪一個寫法
     hits.slice(0, PALETTE_LIMIT).forEach(f => addPaletteItem(list, f, terms));
     if (hits.length > PALETTE_LIMIT) {
       const more = el("p", "palette-tip", list);
@@ -1817,6 +1799,7 @@
     const trigger = $("#search-open"); if (trigger) trigger.setAttribute("aria-expanded", "true");
     if (typeof initial === "string") input.value = initial;
     renderPalette(input.value);
+    if (!finder) ensureSearch().then(() => { if (!root.hidden && input.value.trim()) renderPalette(input.value); });
     input.focus(); input.select();
   }
   function closePalette(restoreFocus) {
@@ -2256,30 +2239,37 @@
     const list = $("#stage-menu-list");
     if (!list) return;
     list.innerHTML = "";
-    const q = (query || "").trim().toLowerCase();
-    let count = 0;
-    C.modules.forEach(m => {
-      const items = m.experiments.filter(exp => !q || exp.title.toLowerCase().includes(q) || m.title.toLowerCase().includes(q));
-      if (!items.length) return;
+    const q = (query || "").trim();
+    const add = (group, exp, color) => {
+      const item = el("button", "stage-menu-item" + (exp.id === currentId ? " current" : ""), group);
+      item.type = "button"; item.textContent = exp.title;
+      if (color) item.style.setProperty("--m-color", color);
+      item.addEventListener("click", () => { closeStageMenu(); location.hash = "#" + exp.id; });
+    };
+    if (q) {
+      // 老師在找要演示的實驗：先看標題、別的說法和模組名稱，都沒有才看內文。最像的排第一個，按 Enter 就是它
+      let hits = searchExperiments(q, 40).hits;
+      if (!hits.length) hits = searchExperiments(q).hits;
+      if (!hits.length) { const empty = el("p", "stage-menu-empty", list); empty.textContent = "合う実験が見つかりません"; return; }
+      const group = el("div", "stage-menu-mod", list);
+      hits.forEach(f => add(group, f.exp, f.mod.color));
+      return;
+    }
+    C.modules.forEach((m, i) => {
       const group = el("div", "stage-menu-mod", list);
       group.style.setProperty("--m-color", m.color);
       const head = el("p", "stage-menu-mod-title", group);
-      head.innerHTML = "<span>" + String(C.modules.indexOf(m) + 1).padStart(2, "0") + "</span>";
+      head.innerHTML = "<span>" + String(i + 1).padStart(2, "0") + "</span>";
       head.appendChild(document.createTextNode(m.title));
-      items.forEach(exp => {
-        const item = el("button", "stage-menu-item" + (exp.id === currentId ? " current" : ""), group);
-        item.type = "button"; item.textContent = exp.title;
-        item.addEventListener("click", () => { closeStageMenu(); location.hash = "#" + exp.id; });
-        count++;
-      });
+      m.experiments.forEach(exp => add(group, exp));
     });
-    if (!count) { const empty = el("p", "stage-menu-empty", list); empty.textContent = "合う実験が見つかりません"; }
   }
   function openStageMenu() {
     const menu = $("#stage-menu"); if (!menu) return;
     const input = $("#stage-menu-input");
     if (input) input.value = "";
     renderStageMenu("");
+    if (!finder) ensureSearch().then(() => { if (!menu.hidden && input && input.value) renderStageMenu(input.value); });
     menu.hidden = false;
     $("#stage-picker").setAttribute("aria-expanded", "true");
     setTimeout(() => { if (input) input.focus(); }, 0);
@@ -2469,7 +2459,7 @@
         return;
       }
       status.textContent = navigator.onLine
-        ? "基本の内容はオフラインで使えます。下のボタンを押すと、" + FLAT.length + " 個の実験、チャレンジ版、自由実験室をまとめて保存し（約 1.5 MB）、ネットがなくても開けるようになります。"
+        ? "基本の内容はオフラインで使えます。下のボタンを押すと、" + FLAT.length + " 個の実験、チャレンジ版、自由実験室をまとめて保存し（約 1 MB）、ネットがなくても開けるようになります。"
         : "いまネットにつながっていません。一度見た実験はそのまま開けます。";
     }
     describe();

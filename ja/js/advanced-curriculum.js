@@ -11,7 +11,7 @@
       { id: "terminal-velocity", title: "空気抵抗と終端速度", interactive: I, concept: "落ちる速さが大きくなると空気抵抗も大きくなります。抵抗が重力とつり合うと合力が 0 になり、物体は終端速度で等速で落ちます。", formula: R`\( mg = bv_t^2,\quad v_t=\sqrt{mg/b} \)`, points: ["抵抗の向きはいつも速度と逆", "終端速度のとき加速度は 0", "面積が大きいか、媒質が濃いと、終端速度は小さい", "雨粒やパラシュートがその例"] }
     ],
     newton: [
-      { id: "rolling-motion", title: "すべらずに転がる運動とエネルギーの分かれ方", interactive: I, concept: "物体がすべらずに斜面を転がり下りるとき、並進の運動エネルギーと回転の運動エネルギーを同時にもちます。慣性モーメントが違うと加速度が変わります。", formula: R`\( mgh=\frac12mv^2+\frac12I\omega^2,\quad v=\omega R \)`, points: ["中身の詰まった球は、ふつう輪より先にゴールする", "すべらない条件 v=ωR", "エネルギーが並進と回転に分かれる", "静止摩擦力は全体として仕事をしない"] }
+      { id: "rolling-motion", title: "すべらずに転がる運動とエネルギーの分かれ方", interactive: I, concept: "物体がすべらずに斜面を転がり下りるとき、並進の運動エネルギーと回転の運動エネルギーを同時にもちます。慣性モーメントが違うと加速度が変わります。", formula: R`\( mgh=\frac12mv^2+\frac12I\omega^2,\quad v=\omega R,\quad I=\beta mR^2 \)`, points: ["中身の詰まった球は、ふつう輪より先にゴールする", "すべらない条件 v=ωR", "エネルギーが並進と回転に分かれる", "静止摩擦力は全体として仕事をしない"] }
     ],
     momentum: [
       { id: "multistage-rocket", title: "多段ロケットと切り離し", interactive: I, concept: "燃料を使い切った段を切り離すと、残りの質量が小さくなり、燃料をより効率よく速度の変化に変えられます。", formula: R`\( \Delta v=\sum v_{e,i}\ln\frac{m_{0,i}}{m_{f,i}} \)`, points: ["切り離すたびに、そのあと加速すべき質量が減る", "段を分けると速度の増加を積み重ねられる", "進むしくみは運動量保存", "機体そのものの質量も考える必要がある"] }
@@ -20,9 +20,9 @@
       { id: "rotation-dynamics", title: "回転の運動方程式と角加速度", interactive: I, concept: "固定軸のある剛体に力のモーメントを加えると、角加速度が生じます。同じ力のモーメントなら、慣性モーメントが大きいほど回転の速さを変えにくくなります。", formula: R`\( \tau=I\alpha,\quad \omega=\omega_0+\alpha t \)`, points: ["力のモーメントが回転を引き起こす", "I は直線運動の質量にあたる", "うでが長いほど力のモーメントは大きい", "角加速度の向きは右ねじの向きで決める"] }
     ],
     thermal: [
-      { id: "heat-transfer", title: "伝導、対流、放射", interactive: I, concept: "熱は、伝導、流体の対流、電磁波の放射で伝わります。材料、表面、温度差が冷える速さにどう影響するかを比べます。", formula: R`\( \dot Q_{cond}=kA\frac{\Delta T}{L},\quad P_{rad}\propto T^4 \)`, points: ["伝導は粒子の衝突で伝わる", "対流は流体全体の流れで伝わる", "放射には媒質がいらない", "保温は熱が伝わる速さを小さくする"] },
+      { id: "heat-transfer", title: "伝導、対流、放射", interactive: I, concept: "熱は、伝導、流体の対流、電磁波の放射で伝わります。材料、表面、温度差が冷える速さにどう影響するかを比べます。", formula: R`\( \dot Q_{cond}=\frac{kA\,\Delta T}{L}=\frac{A\,\Delta T}{R},\quad P_{rad}\propto T^4 \)`, points: ["伝導は粒子の衝突で伝わる", "対流は流体全体の流れで伝わる", "放射には媒質がいらない", "保温は熱が伝わる速さを小さくする"] },
       { id: "thermal-expansion", title: "熱膨張とバイメタル", interactive: I, concept: "温度が上がると、固体、液体、気体の大きさは増えます。膨張率の違う 2 種類の金属をはり合わせた板は、熱すると曲がります。", formula: R`\( \Delta L=\alpha L_0\Delta T \)`, points: ["のびる量は元の長さと温度差に比例する", "材料によって α は違う", "線路にはすき間をあけておく必要がある", "バイメタルは温度で切りかわるスイッチに使える"] },
-      { id: "viscosity-reynolds", title: "粘性抵抗とレイノルズ数", interactive: I, concept: "流体の粘性は相対的な動きをさまたげます。レイノルズ数を使うと、流れが層流に近いか乱流に近いかを判断できます。", formula: R`\( F_d=6\pi\eta rv,\quad Re=\frac{\rho vD}{\eta} \)`, points: ["粘度が大きいと抵抗も大きい", "レイノルズ数が小さいと層流になりやすい", "レイノルズ数が大きいと乱流になりやすい", "血液の流れ、管の流れ、空気抵抗とつながる"] },
+      { id: "viscosity-reynolds", title: "粘性抵抗とレイノルズ数", interactive: I, concept: "流体の粘性は相対的な動きをさまたげます。レイノルズ数を使うと、流れが層流に近いか乱流に近いかを判断できます。", formula: R`\( F_d=6\pi\eta rv,\quad Re=\frac{\rho vD}{\eta}=\frac{vD}{\nu} \)`, points: ["粘度が大きいと抵抗も大きい", "レイノルズ数が小さいと層流になりやすい", "レイノルズ数が大きいと乱流になりやすい", "血液の流れ、管の流れ、空気抵抗とつながる"] },
       { id: "continuity-hydraulic", title: "連続の式と水圧機", interactive: I, concept: "圧縮されない流体が管の中を流れるとき、流量は保存されます。閉じこめた液体は、パスカルの原理で圧力を伝え、力を大きくできます。", formula: R`\( A_1v_1=A_2v_2,\quad \frac{F_1}{A_1}=\frac{F_2}{A_2} \)`, points: ["断面がせまくなると流れが速くなる", "どの断面でも流量は同じ", "水圧機は小さな力で重い物を持ち上げられる", "力を大きくしてもエネルギー保存はやぶれない"] }
     ],
     waves: [
@@ -42,8 +42,8 @@
     magnetism: [
       { id: "hall-effect", title: "ホール効果とキャリアの向き", interactive: I, concept: "電流が流れている半導体を垂直な磁場に置くと、キャリアがローレンツ力で片側に寄ってホール電圧が生じます。これで、おもなキャリアが正か負かを判断できます。", formula: R`\( V_H=\frac{IB}{nqt} \)`, points: ["ホール電圧は電流と磁場に比例する", "電圧の向きでキャリアの符号がわかる", "うすいほど信号は大きい", "磁気センサーのもとになる"] },
       { id: "current-balance", title: "電流てんびんと、電流が磁場から受ける力の測定", interactive: I, concept: "電流が流れる導線を一様な磁場の中に置き、てんびんで小さな力を測って、力と I、B、L の関係を確かめます。", formula: R`\( F=BIL \)`, points: ["力を電流に対してグラフにすると、傾きが求まる", "導線は磁場に垂直に置く", "電流の向きを逆にして比べられる", "電磁気の力を数量的に調べる実験"] },
-      { id: "eddy-current", title: "渦電流と磁気ブレーキ", interactive: I, concept: "磁石を導体に近づけると、導体の中に渦電流が生じ、レンツの法則にしたがって相対的な動きをさまたげます。ふれずにブレーキをかけられます。", formula: R`\( \varepsilon=-\frac{d\Phi_B}{dt} \)`, points: ["誘導電流の向きは磁束の変化をさまたげる", "速いほどブレーキがよく効く", "導体を外の回路につなぐ必要はない", "ジェットコースターやメーターでよく使われる"] },
-      { id: "em-polarization", title: "電磁波の偏光", interactive: I, concept: "電磁波の電場と磁場は、どちらも進む向きに垂直です。偏光子は、決まった向きに振動する電場だけを選びます。", formula: R`\( \vec E\perp\vec B\perp\vec k \)`, points: ["電磁波は横波", "電場の向きで偏光の向きを決める", "2 枚の偏光子で通りぬける強さを調節できる", "無線通信ではアンテナの偏光の向きを合わせる必要がある"] },
+      { id: "eddy-current", title: "渦電流と磁気ブレーキ", interactive: I, concept: "磁石を導体に近づけると、導体の中に渦電流が生じ、レンツの法則にしたがって相対的な動きをさまたげます。ふれずにブレーキをかけられます。", formula: R`\( \varepsilon=-\frac{d\Phi_B}{dt},\quad F\propto\sigma v \)`, points: ["誘導電流の向きは磁束の変化をさまたげる", "速いほどブレーキがよく効く", "導体を外の回路につなぐ必要はない", "ジェットコースターやメーターでよく使われる"] },
+      { id: "em-polarization", title: "電磁波の偏光", interactive: I, concept: "電磁波の電場と磁場は、どちらも進む向きに垂直です。偏光子は、決まった向きに振動する電場だけを選びます。", formula: R`\( \vec E\perp\vec B\perp\vec k,\quad E=E_0\cos\theta,\quad I=I_0\cos^2\theta \)`, points: ["電磁波は横波", "電場の向きで偏光の向きを決める", "2 枚の偏光子で通りぬける強さを調節できる", "無線通信ではアンテナの偏光の向きを合わせる必要がある"] },
       { id: "antenna-resonance", title: "アンテナの共振と波長", interactive: I, concept: "アンテナの長さが電磁波の波長の決まった割合に近いと、電流の分布が共振して、送受信の効率が上がります。", formula: R`\( L\approx\lambda/4,\quad c=\lambda f \)`, points: ["周波数が高いほど波長は短い", "4 分の 1 波長のアンテナがよく使われる", "長さが合わないと送受信の効率が下がる", "アンテナの向きは偏光と関係がある"] }
     ],
     modern: [

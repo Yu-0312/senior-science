@@ -27,7 +27,7 @@
     const sm2 = PL.ui.slider(L.controls, { label: "質量 m₂", min: 1, max: 6, step: 0.5, value: 3, unit: "kg", digits: 1, onInput: reset });
     const su1 = PL.ui.slider(L.controls, { label: "初速 u₁", min: 0, max: 8, step: 0.5, value: 5, unit: "m/s", digits: 1, onInput: reset });
     const su2 = PL.ui.slider(L.controls, { label: "初速 u₂", min: -8, max: 0, step: 0.5, value: -2, unit: "m/s", digits: 1, onInput: reset });
-    const se = PL.ui.slider(L.controls, { label: "回復係數 e", min: 0, max: 1, step: 0.05, value: 1, unit: "", digits: 2, onInput: reset });
+    const se = PL.ui.slider(L.controls, { label: "恢復係數 e", min: 0, max: 1, step: 0.05, value: 1, unit: "", digits: 2, onInput: reset });
     const row = PL.ui.buttonRow(L.controls);
     /* 播放／暫停由引擎的傳輸列統一提供（還附單步與速度），實驗不再自備，避免兩個開關互相打架。 */
     PL.ui.button(row, "重設", reset);
@@ -47,7 +47,7 @@
       AP.airTrack(ctx, ox - 8, W - 38, gy);
       const w1 = 40 + sm1.get() * 7, w2 = 40 + sm2.get() * 7;
       const p = sm1.get() * v1 + sm2.get() * v2, K = 0.5 * sm1.get() * v1 * v1 + 0.5 * sm2.get() * v2 * v2;
-      // 緩衝器種類就是回復係數：彈簧撞針（e≈1）、橡皮筋（中間）、黏土（e≈0，碰後黏在一起）
+      // 緩衝器種類就是恢復係數：彈簧撞針（e≈1）、橡皮筋（中間）、黏土（e≈0，碰後黏在一起）
       const e = se.get(), bumper = e >= 0.9 ? "spring" : e <= 0.1 ? "clay" : "rubber";
       AP.glider(ctx, ox + x1 * sc, gy, w1, 34, { tint: "#b48ad6", label: "m₁", bumperSide: 1, bumper });
       AP.glider(ctx, ox + x2 * sc, gy, w2, 34, { tint: "#7ec7ff", label: "m₂", bumperSide: -1, bumper });

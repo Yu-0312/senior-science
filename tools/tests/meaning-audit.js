@@ -31,7 +31,7 @@ const rec = makeRecorder();
 document.documentElement.getAttribute = () => "dark";
 
 /* 這裡的「沒有關係」本身就是要教的結論：
-   法拉第籠的殼內場強恆為零，不管外加場多強、殼多厚。
+   法拉第籠的殼內電場恆為零，不管外加場多強、殼多厚。
    一條貼在零的水平線正是重點，不是畫錯。 */
 const FLAT_OK = new Set(["electrostatic-shield"]);
 

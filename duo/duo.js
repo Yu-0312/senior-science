@@ -360,7 +360,7 @@
     const target = mono[0] || rels.find(r => r.direction === "peak");
     if (target) {
       const x = X(target), y = Y(target);
-      // 「調到最大」題：若預設就已經在最大值（例如安培力的夾角預設 90°），改出指定值題，免得一進來就過關
+      // 「調到最大」題：若預設就已經在最大值（例如磁力的夾角預設 90°），改出指定值題，免得一進來就過關
       const startY = S.current ? S.current[target.r] : null;
       const peakDone = target.direction === "peak" && startY != null && startY >= target.max * 0.97;
       if (target.direction === "peak" && !peakDone) {
@@ -645,7 +645,7 @@
     sh.setAttribute("role", "alertdialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-labelledby", "sheet-title");
     el("h3", null, sh, "等等，先別走！").id = "sheet-title";
     const left = L.queue.length + (L.phase === "answer" ? 1 : 0);
-    el("p", null, sh, "這一關" + (left > 0 ? "只剩 " + left + " 題" : "快完成了") + "。現在離開，這一關的進度不會保存。");
+    el("p", null, sh, "這一關" + (left > 0 ? "只剩 " + left + " 題" : "快完成了") + "。現在離開，這一關的進度不會存下來。");
     const stay = el("button", "btn primary", sh, "繼續作答"); stay.type = "button";
     const leave = el("button", "btn ghost", sh, "離開這一關"); leave.type = "button";
     const done = () => { back.remove(); document.removeEventListener("keydown", onKey, true); };

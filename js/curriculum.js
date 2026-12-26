@@ -80,7 +80,7 @@
           points: ["上方物體有向後滑動趨勢，受摩擦力向前", "靜摩擦力不必等於 μₛN", "先以整體求共同加速度", "f需要超過最大靜摩擦才會滑動"] },
         { id: "two-rope-equilibrium", title: "兩繩懸掛與三力平衡", interactive: I,
           concept: "重物經由兩條繩子懸掛時，繩張力的水平分量互相平衡、鉛直分量合起來平衡重力。改變兩繩角度，觀察繩子越水平時張力為何急遽增加。",
-          formula: R`\( \sum F_x=0,\quad \sum F_y=0,\quad T_L=\dfrac{mg\cos\theta_R}{\sin(\theta_L+\theta_R)} \)`,
+          formula: R`\( \sum F_x=0,\quad \sum F_y=0,\quad T_l=\dfrac{mg\cos\theta_r}{\sin(\theta_l+\theta_r)} \)`,
           points: ["平衡條件是各方向合力為零", "張力方向沿繩子", "繩子越平，張力越大", "可用分量或力的平行四邊形分析"] },
         { id: "conveyor-friction", title: "輸送帶上的摩擦力方向", interactive: I,
           concept: "物體放到移動中的輸送帶後，摩擦力總是抵抗兩者的相對滑動。比較輸送帶與物體的速度，判讀摩擦力方向、物體加速度與最後同速的時刻。",
@@ -99,13 +99,13 @@
           formula: R`\( \tau = F d,\quad \sum \tau_{\text{順}} = \sum \tau_{\text{逆}} \)`,
           points: ["力矩 = 力 × 力臂", "力臂為支點到作用線的垂直距離", "合力矩為零才平衡", "槓桿與天平原理"] },
         { id: "force-table", title: "力的合成與分解（力桌）", interactive: I,
-          concept: "在力桌上以繩與砝碼施加數個共點力，改變大小與方向，觀察合力（向量和）與能使系統平衡的平衡力；平衡力與合力等大反向。",
+          concept: "在力桌上以繩與砝碼施加數個共點力，改變大小與方向，觀察合力（向量和）與能使系統平衡的平衡力；平衡力與合力大小相等、方向相反。",
           formula: R`\( \vec{F}_{\text{合}} = \vec{F}_1 + \vec{F}_2,\quad \vec{F}_{\text{平衡}} = -\vec{F}_{\text{合}} \)`,
-          points: ["力是向量，依平行四邊形相加", "合力可分解為兩垂直分量", "平衡力與合力等大反向", "三力平衡則首尾相接成封閉三角形"] },
+          points: ["力是向量，依平行四邊形相加", "合力可分解為兩垂直分量", "平衡力與合力大小相等、方向相反", "三力平衡則首尾相接成封閉三角形"] },
         { id: "hookes-law", title: "虎克定律與彈簧", interactive: I,
-          concept: "在彈性限度內，彈簧伸長量與所受拉力成正比，比例常數即彈簧勁度 k。掛不同砝碼量測伸長，F–x 圖為過原點的直線，斜率就是 k。",
+          concept: "在彈性限度內，彈簧伸長量與所受拉力成正比，比例常數就是彈性常數 k。掛不同砝碼量測伸長，F–x 圖為過原點的直線，斜率就是 k。",
           formula: R`\( F = kx,\quad k = \dfrac{F}{x} \)`,
-          points: ["伸長量與外力成正比", "F–x 圖斜率為勁度 k", "超過彈性限度不再成立", "串聯變軟、並聯變硬"] }
+          points: ["伸長量與外力成正比", "F–x 圖的斜率是彈性常數 k", "超過彈性限度不再成立", "串聯變軟、並聯變硬"] }
       ]
     },
     {
@@ -113,9 +113,9 @@
       intro: "動量、衝量與碰撞：沒有外力時系統總動量守恆，彈性碰撞另滿足動能守恆。",
       experiments: [
         { id: "collision", title: "一維碰撞", interactive: I,
-          concept: "兩物體碰撞時系統總動量守恆；彈性碰撞另滿足動能守恆，非彈性碰撞則有動能損失。調整回復係數觀察碰後速度。",
+          concept: "兩物體碰撞時系統總動量守恆；彈性碰撞另滿足動能守恆，非彈性碰撞則有動能損失。調整恢復係數觀察碰後速度。",
           formula: R`\( m_1u_1 + m_2u_2 = m_1v_1 + m_2v_2,\quad e = \dfrac{v_2-v_1}{u_1-u_2} \)`,
-          points: ["動量恆守恆", "彈性碰撞動能不變", "完全非彈性碰後合為一體", "回復係數 e 介於 0 與 1"] },
+          points: ["動量恆守恆", "彈性碰撞動能不變", "完全非彈性碰後合為一體", "恢復係數 e 介於 0 與 1"] },
         { id: "momentum-cons", title: "動量守恆定律", interactive: I,
           concept: "系統不受外力（或外力和為零）時，總動量保持不變，源自牛頓第三定律。觀察碰撞前後總動量向量恆定。",
           formula: R`\( \sum \vec{p} = \sum m\vec{v} = \text{定值} \)`,
@@ -130,7 +130,7 @@
           points: ["各分量獨立守恆", "等質量彈性碰撞後夾 90°", "撞球檯上的應用", "瞄準參數決定散射角"] },
         { id: "recoil", title: "反衝與爆炸", interactive: I,
           concept: "靜止系統分裂時各部分動量大小相等、方向相反，總動量仍為零。示範槍枝後座與火箭推進。",
-          formula: R`\( 0 = m_1v_1 + m_2v_2,\quad v_1 = -\dfrac{m_2}{m_1}v_2 \)`,
+          formula: R`\( 0 = MV + mv,\quad V = -\dfrac{m}{M}\,v \)`,
           points: ["火箭推進原理", "槍枝後座力", "總動量守恆為零", "質量小者速度大"] },
         { id: "ballistic-pendulum", title: "彈道擺", interactive: I,
           concept: "子彈射入懸掛的木塊並嵌入，再一起擺高。碰撞瞬間動量守恆求合體速度，之後用力學能守恆求上升高度，就能反推子彈初速，是動量與能量的常見綜合題。",
@@ -143,11 +143,11 @@
       intro: "功、動能與位能：力學能守恆，功率、功能定理與保守力的概念。",
       experiments: [
         { id: "work-power", title: "功與功率", interactive: I,
-          concept: "力沿位移方向所做的功，以及做功的快慢（功率）。改變施力大小與方向角，觀察有效作功與功率。",
+          concept: "力沿位移方向所作的功，以及作功的快慢（功率）。改變施力大小與方向角，觀察有效作功與功率。",
           formula: R`\( W = Fs\cos\theta,\quad P = \dfrac{W}{t} = Fv \)`,
-          points: ["功是純量", "垂直方向的力不做功", "1 W = 1 J/s", "功率為作功速率"] },
+          points: ["功是純量", "垂直方向的力不作功", "1 W = 1 J/s", "功率為作功速率"] },
         { id: "work-energy", title: "功能定理", interactive: I,
-          concept: "合力對物體所做的淨功等於其動能的變化。對滑塊施力一段距離，觀察速度與動能如何隨淨功增加。",
+          concept: "合力對物體所作的淨功等於其動能的變化。對滑塊施力一段距離，觀察速度與動能如何隨淨功增加。",
           formula: R`\( W_{net} = \Delta K = \tfrac{1}{2}mv^2 - \tfrac{1}{2}mv_0^2 \)`,
           points: ["淨功改變動能", "連結力與運動", "適用變力問題", "負功使物體減速"] },
         { id: "energy-track", title: "軌道上的力學能守恆", interactive: I,
@@ -157,11 +157,11 @@
         { id: "potential", title: "重力位能與彈性位能", interactive: I,
           concept: "物體因位置或形變而儲存的能量。壓縮彈簧再釋放，觀察彈性位能轉為動能再轉為重力位能。",
           formula: R`\( U_g = mgh,\quad U_s = \tfrac{1}{2}kx^2 \)`,
-          points: ["位能與參考點有關", "彈性位能與形變平方成正比", "皆為保守力位能", "位能可完全轉為動能"] },
+          points: ["位能與參考點有關", "彈性位能與伸長量的平方成正比", "皆為保守力位能", "位能可完全轉為動能"] },
         { id: "conservative", title: "保守力與非保守力", interactive: I,
-          concept: "保守力做功與路徑無關；非保守力（如摩擦）會消耗力學能。比較同一物體走不同路徑時力學能的變化。",
+          concept: "保守力作功與路徑無關；非保守力（如摩擦）會消耗力學能。比較同一物體走不同路徑時力學能的變化。",
           formula: R`\( W_{\text{保守}} = -\Delta U,\quad \oint \vec{F}_{\text{保守}}\cdot d\vec{r} = 0 \)`,
-          points: ["重力、彈力為保守力", "摩擦力為非保守力", "保守力做功只看起訖點", "非保守力使力學能不守恆"] }
+          points: ["重力、彈力為保守力", "摩擦力為非保守力", "保守力作功只看起訖點", "非保守力使力學能不守恆"] }
       ]
     },
     {
@@ -186,18 +186,18 @@
           points: ["τ = Iα 為轉動版牛頓第二定律", "轉動慣量是轉動的慣性", "質量離軸越遠越難轉動", "轉動動能 ½Iω²"] },
         { id: "vertical-circle", title: "鉛直圓周運動", interactive: I,
           concept: "繩繫小球（或水桶）在鉛直面內轉動時，速率與繩張力隨高度改變；要通過最高點，最高點速率至少需 √(gr)，否則繩鬆脫、物體脫離圓周。",
-          formula: R`\( v_{\text{頂}}^2 \ge gr,\quad T_{\text{底}} = \dfrac{mv^2}{r} + mg,\quad T_{\text{頂}} = \dfrac{mv^2}{r} - mg \)`,
+          formula: R`\( v_{\text{頂}}^2 = v_0^2 - 4gr \ge gr,\quad T_{\text{底}} = \dfrac{mv_0^2}{r} + mg,\quad T_{\text{頂}} = \dfrac{mv_{\text{頂}}^2}{r} - mg \)`,
           points: ["最高點最小速率 √(gr)", "最低點張力最大", "最高點靠重力提供部分向心力", "水桶甩水不灑的原理"] }
       ]
     },
     {
       no: "六", id: "shm", title: "簡諧運動", track: "選修物理Ⅰ", color: "#4fc3f7",
-      intro: "彈簧振子與單擺：回復力與位移成正比的週期運動，位移、速度、加速度與能量的變化。",
+      intro: "彈簧振子與單擺：恢復力與位移成正比的週期運動，位移、速度、加速度與能量的變化。",
       experiments: [
         { id: "spring", title: "彈簧振子", interactive: I,
-          concept: "彈簧回復力與位移成正比且方向相反，使物體作簡諧運動；動能與彈性位能週期性互換。調整質量與勁度觀察週期。",
+          concept: "彈簧恢復力與位移成正比且方向相反，使物體作簡諧運動；動能與彈性位能週期性互換。調整質量與彈性常數，觀察週期。",
           formula: R`\( F = -kx,\quad T = 2\pi\sqrt{\dfrac{m}{k}},\quad x = A\cos(\omega t) \)`,
-          points: ["回復力 F = −kx", "週期與振幅無關", "平衡點速度最大", "端點加速度最大"] },
+          points: ["恢復力 F = −kx", "週期與振幅無關", "平衡點速度最大", "端點加速度最大"] },
         { id: "pendulum", title: "單擺", interactive: I,
           concept: "小角度擺動時單擺近似簡諧運動，週期只與擺長和重力有關，與質量、振幅無關。調整擺長觀察週期並可測 g。",
           formula: R`\( T = 2\pi\sqrt{\dfrac{L}{g}},\quad \theta = \theta_0\cos(\omega t) \)`,
@@ -209,10 +209,10 @@
         { id: "damped-oscillation", title: "阻尼振動", interactive: I,
           concept: "摩擦或阻力會使振幅逐漸衰減；調整阻尼比較欠阻尼、臨界阻尼與過阻尼。",
           formula: R`\( A(t)=A_0e^{-\beta t} \)`,
-          points: ["阻尼消耗機械能", "振幅隨時間衰減", "臨界阻尼最快回到平衡", "避震器的原理"] },
+          points: ["阻尼消耗力學能", "振幅隨時間衰減", "臨界阻尼最快回到平衡", "避震器的原理"] },
         { id: "resonance", title: "共振", interactive: I,
           concept: "外力頻率接近系統自然頻率時，振幅急遽增大。掃動驅動頻率，觀察振幅在共振點附近的尖峰與阻尼影響。",
-          formula: R`\( f_{\text{驅動}} \approx f_0,\quad A_{max}\propto \dfrac{1}{\text{阻尼}} \)`,
+          formula: R`\( f \approx f_0\ \text{時振幅最大},\quad A_{max}\propto \dfrac{1}{\gamma} \)`,
           points: ["能量最有效傳遞", "橋樑共振破壞", "樂器與收音機選台", "阻尼越小尖峰越高"] }
       ]
     },
@@ -225,16 +225,16 @@
           formula: R`\( F_b = \rho_{\text{流}}\,g\,V_{\text{排}},\quad \dfrac{V_{\text{沒}}}{V} = \dfrac{\rho_{\text{物}}}{\rho_{\text{流}}} \)`,
           points: ["浮力等於排開流體重量", "沉浮取決於密度比較", "沒入比例 = 密度比", "潛水艇與熱氣球原理"] },
         { id: "spring-scale-buoyancy", title: "彈簧秤量浮力", interactive: I,
-          concept: "將物體懸掛於彈簧秤並逐漸浸入水中，彈簧秤示數因浮力而變小。以空氣中與液體中的示數差，可直接量得浮力。",
+          concept: "將物體懸掛於彈簧秤並逐漸浸入水中，彈簧秤讀數因浮力而變小。以空氣中與液體中的讀數差，可直接量得浮力。",
           formula: R`\( F_b = W - T = \rho_{\text{液}}gV_{\text{排}} \)`,
-          points: ["彈簧秤示數為繩張力", "示數差就是浮力", "完全浸沒後浮力不再增加", "可反推排開液體的體積"] },
+          points: ["彈簧秤讀數為繩張力", "讀數差就是浮力", "完全浸沒後浮力不再增加", "可反推排開液體的體積"] },
         { id: "bernoulli", title: "白努利原理", interactive: I,
           concept: "理想流體流速快處壓力小，源自能量守恆。改變管徑，觀察流速與壓力此消彼長，並示範機翼升力。",
           formula: R`\( P + \tfrac{1}{2}\rho v^2 + \rho gh = \text{定值} \)`,
           points: ["流速快壓力低", "連續方程 A₁v₁ = A₂v₂", "機翼升力來源", "文氏管與噴霧器"] },
         { id: "gas", title: "理想氣體與分子動能論", interactive: I,
           concept: "氣體由大量隨機運動的分子組成；溫度反映分子平均動能，分子撞擊器壁形成壓力。調整溫度與體積觀察分子運動與壓力。",
-          formula: R`\( PV = nRT,\quad \tfrac{1}{2}m\langle v^2\rangle = \tfrac{3}{2}kT \)`,
+          formula: R`\( PV = nRT = NkT,\quad \tfrac{1}{2}m\langle v^2\rangle = \tfrac{3}{2}kT \)`,
           points: ["溫度越高分子平均速率越大", "壓力來自分子碰撞", "PV = nRT 理想氣體方程", "體積縮小壓力增大"] },
         { id: "gas-laws", title: "氣體定律（波以耳/查理）", interactive: I,
           concept: "理想氣體壓力、體積、溫度互相牽動：定溫時 PV 定值，定壓時 V∝T。切換過程，觀察 P–V 圖上的變化。",
@@ -245,7 +245,7 @@
           formula: R`\( Q = mc\Delta T,\quad m_1c_1\Delta T_1 = m_2c_2\Delta T_2 \)`,
           points: ["熱量由高溫流向低溫", "比熱是升溫難易的量度", "熱平衡時溫度相同", "熱量守恆（無散失）"] },
         { id: "thermo1", title: "熱力學第一定律", interactive: I,
-          concept: "系統內能變化等於吸收的熱量減去對外所做的功，是能量守恆的表現。切換等溫、等壓、絕熱過程觀察能量帳。",
+          concept: "系統內能變化等於吸收的熱量減去對外所作的功，是能量守恆的表現。切換等溫、等壓、絕熱過程觀察能量帳。",
           formula: R`\( \Delta U = Q - W,\quad W = \int P\,dV \)`,
           points: ["內能為狀態函數", "熱與功皆為能量傳遞", "等溫、絕熱等過程分析", "絕熱過程 Q = 0"] }
       ]
@@ -259,16 +259,16 @@
           formula: R`\( v = f\lambda,\quad T = \dfrac{1}{f} \)`,
           points: ["繩波為橫波", "聲波為縱波", "波速由介質決定", "質點振動 vs 波形移動"] },
         { id: "superposition", title: "波的疊加與干涉", interactive: I,
-          concept: "兩波相遇時位移相加；相位相同則相長、相反則相消。調整兩波相位差，觀察合成波的相長與相消。",
-          formula: R`\( \text{相長：}\Delta = n\lambda,\quad \text{相消：}\Delta = (n+\tfrac{1}{2})\lambda \)`,
-          points: ["重疊原理", "相長與相消干涉", "路徑差決定干涉結果", "水波槽實驗"] },
+          concept: "兩波相遇時位移相加；相位相同時振幅變大（建設性干涉），相反時互相抵消（破壞性干涉）。調整兩波的相位差，觀察合成波怎麼變。",
+          formula: R`\( \text{建設性：}\Delta = n\lambda,\quad \text{破壞性：}\Delta = (n+\tfrac{1}{2})\lambda \)`,
+          points: ["重疊原理", "建設性與破壞性干涉", "路徑差決定干涉結果", "水波槽實驗"] },
         { id: "standing-wave", title: "弦上的駐波", interactive: I,
-          concept: "兩列同頻率、反向前進的波疊加形成駐波；弦上只能存在特定的共振頻率（諧波）。切換諧波階數觀察波節與波腹。",
+          concept: "兩列同頻率、反向前進的波疊加形成駐波；弦上只能存在特定的共振頻率（諧波）。切換諧波階數觀察節點與腹點。",
           formula: R`\( L = n\dfrac{\lambda}{2},\quad f_n = \dfrac{nv}{2L},\quad n = 1,2,3\ldots \)`,
-          points: ["波節不動波腹振幅最大", "只有特定頻率能共振", "n = 1 為基頻", "頻率為基頻整數倍"] },
+          points: ["節點不動腹點振幅最大", "只有特定頻率能共振", "n = 1 為基頻", "頻率為基頻整數倍"] },
         { id: "doppler", title: "都卜勒效應", interactive: I,
           concept: "波源與觀察者相對運動時，觀察到的頻率改變；接近時變高、遠離時變低。移動波源，觀察前後波長被壓縮與拉長。",
-          formula: R`\( f' = f\,\dfrac{v \pm v_o}{v \mp v_s} \)`,
+          formula: R`\( f' = f_0\,\dfrac{v \pm v_o}{v \mp v_s} \)`,
           points: ["接近時頻率升高", "遠離時頻率降低", "波源前方波長被壓縮", "測速與天文紅移"] },
         { id: "beats", title: "拍", interactive: I,
           concept: "兩個頻率相近的波疊加時，合成振幅週期性強弱變化形成拍；拍頻等於兩頻率之差。調整兩頻率觀察拍的快慢。",
@@ -334,14 +334,14 @@
           concept: "導體兩端電壓與電流成正比，比值為電阻。調整電壓與電阻，觀察電流與功率如何變化。",
           formula: R`\( V = IR,\quad P = IV = I^2R = \dfrac{V^2}{R} \)`,
           points: ["電阻阻礙電流", "V 與 I 成正比", "功率 P = IV", "電阻發熱效應"] },
-        { id: "iv-measurement", title: "伏安法量電阻與 U-I 作圖", interactive: I,
-          concept: "安培計必須串聯、電壓計必須並聯在被測電阻兩端。改變可變電阻並記錄 U、I，從 U-I 圖斜率求得被測電阻。",
-          formula: R`\( U = IR,\quad R = \dfrac{\Delta U}{\Delta I} \)`,
-          points: ["安培計串聯、電壓計並聯", "先選擇合適量程", "U-I 圖斜率即電阻", "至少量測多組資料再判讀"] },
-        { id: "closed-circuit-emf", title: "閉合電路：電動勢與內電阻量測", interactive: I,
-          concept: "真實電源可視為理想電動勢 E 串聯內阻 r。改變外電阻並記錄路端電壓與電流，從量測圖線的截距和斜率反推出電動勢與內阻。",
-          formula: R`\( E = U + Ir,\quad U = E - Ir,\quad I = \dfrac{E}{R+r} \)`,
-          points: ["路端電壓隨電流增加而下降", "U-I 圖截距為 E、斜率為 -r", "短路電流 I_s = E/r", "負載功率最大時 R = r"] },
+        { id: "iv-measurement", title: "伏特計與安培計測電阻（V–I 圖）", interactive: I,
+          concept: "安培計必須串聯、伏特計必須並聯在被測電阻兩端。改變可變電阻，記錄電壓 V 與電流 I，由 V–I 圖的斜率求出待測電阻。",
+          formula: R`\( V = IR,\quad R = \dfrac{\Delta V}{\Delta I} \)`,
+          points: ["安培計串聯、伏特計並聯", "先選合適的檔位", "V–I 圖的斜率就是電阻", "多量幾組再判讀"] },
+        { id: "closed-circuit-emf", title: "電池的電動勢與內電阻", interactive: I,
+          concept: "真實的電源可以看成理想的電動勢 ε 串聯內電阻 r。改變外電阻，記錄端電壓與電流，由圖的截距和斜率反推電動勢與內電阻。",
+          formula: R`\( \varepsilon = V + Ir,\quad V = \varepsilon - Ir,\quad I = \dfrac{\varepsilon}{R+r} \)`,
+          points: ["端電壓隨電流增加而下降", "V–I 圖的截距是 ε、斜率是 −r", "短路電流 I_s = ε/r", "負載功率最大時 R = r"] },
         { id: "resistors", title: "電阻的串聯與並聯", interactive: I,
           concept: "串聯電阻相加、電流相同；並聯電阻倒數相加、電壓相同。切換接法，觀察等效電阻、分壓與分流。",
           formula: R`\( R_s = \sum R_i,\quad \dfrac{1}{R_p} = \sum \dfrac{1}{R_i} \)`,
@@ -356,17 +356,17 @@
           points: ["平衡時檢流計電流為零", "平衡條件：對邊乘積相等", "與電源電壓無關", "可精密量測未知電阻"] },
         { id: "e-deflection", title: "帶電粒子在電場中的偏轉", interactive: I,
           concept: "帶電粒子水平射入平行板間的均勻電場，水平方向等速、鉛直方向受電力等加速，軌跡為拋物線，跟拋體運動一樣，這是陰極射線管與示波器的原理。",
-          formula: R`\( a = \dfrac{qE}{m},\quad y = \dfrac{qE}{2m}\left(\dfrac{L}{v}\right)^2 \)`,
+          formula: R`\( E = \dfrac{V}{d},\quad a = \dfrac{qE}{m},\quad y = \dfrac{qE}{2m}\left(\dfrac{L}{v}\right)^2 \)`,
           points: ["水平等速、鉛直等加速", "軌跡為拋物線（類比拋體）", "偏轉量與電場成正比、與 v² 成反比", "示波器與映像管原理"] },
         { id: "circuit-sandbox", title: "電路工坊：自由接線實驗室", interactive: I,
-          concept: "桌上擺著電池組、閘刀開關、小燈泡、滑動變阻器與兩顆電表。點擊接線柱把它們自由接起來，電路會即時計算：燈泡會亮、電表指針會動，把電池兩極直接接起來還會短路。切到電路圖模式，課本符號就長在器材的位置上。",
+          concept: "桌上擺著電池組、閘刀開關、小燈泡、可變電阻與兩顆電表。點擊接線柱把它們自由接起來，電路會即時計算：燈泡會亮、電表指針會動，把電池兩極直接接起來還會短路。切到電路圖模式，課本符號就長在器材的位置上。",
           formula: R`\( \varepsilon = I(r+R),\quad P = I^2R,\quad \text{MNA 節點電壓法即時求解} \)`,
           points: ["安培計串聯、伏特計並聯", "短路時電流只受內阻限制", "串聯分壓、並聯分流自由比較", "實物圖與電路圖一一對應"] }
       ]
     },
     {
       no: "十一", id: "magnetism", title: "磁場與電磁感應", track: "必修物理 · 選修物理Ⅳ", color: "#9575cd",
-      intro: "載流導線的磁場、勞侖茲力、法拉第電磁感應與楞次定律，以及交流發電機與變壓器。",
+      intro: "載流導線的磁場、勞侖茲力、法拉第電磁感應與冷次定律，以及交流發電機與變壓器。",
       experiments: [
         { id: "current-field", title: "載流導線的磁場", interactive: I,
           concept: "電流在周圍產生磁場，方向由安培右手定則決定，直線導線的磁場與距離成反比。調整電流觀察磁場方向與強弱。",
@@ -379,8 +379,8 @@
         { id: "induction", title: "電磁感應（法拉第定律）", interactive: I,
           concept: "磁通量改變會在線圈感應出電動勢；變化越快電動勢越大。移動磁鐵穿過線圈，觀察感應電流的產生與方向。",
           formula: R`\( \varepsilon = -N\dfrac{\Delta\Phi}{\Delta t},\quad \Phi = BA\cos\theta \)`,
-          points: ["磁通量變化才有感應電流", "變化越快電動勢越大", "楞次定律定方向", "發電機的基本原理"] },
-        { id: "lenz", title: "楞次定律", interactive: I,
+          points: ["磁通量變化才有感應電流", "變化越快電動勢越大", "冷次定律定方向", "發電機的基本原理"] },
+        { id: "lenz", title: "冷次定律", interactive: I,
           concept: "感應電流的磁場總是反抗原磁通量的變化，體現能量守恆。觀察磁鐵接近與遠離時感應電流方向如何反抗運動。",
           formula: R`\( \varepsilon = -N\dfrac{d\Phi}{dt} \)`,
           points: ["反抗磁通變化", "能量守恆的展現", "電磁煞車應用", "感應電流方向的判準"] },
@@ -390,7 +390,7 @@
           points: ["旋轉線圈產生交流電", "電動勢隨轉速增大", "磁通與電動勢相位差 90°", "發電廠怎麼發電"] },
         { id: "transformer", title: "變壓器", interactive: I,
           concept: "利用電磁感應改變交流電壓，電壓比等於匝數比；理想變壓器功率守恆。調整匝數比，觀察升壓/降壓與電流的反向變化。",
-          formula: R`\( \dfrac{V_s}{V_p} = \dfrac{N_s}{N_p},\quad V_pI_p = V_sI_s \)`,
+          formula: R`\( \dfrac{V_2}{V_1} = \dfrac{N_2}{N_1},\quad V_1I_1 = V_2I_2 \)`,
           points: ["電壓比 = 匝數比", "升壓則降流", "理想變壓器功率守恆", "高壓輸電降低損耗"] },
         { id: "mass-spec", title: "質譜儀（速度選擇器）", interactive: I,
           concept: "先用互相垂直的電場與磁場組成速度選擇器，只有 v = E/B 的離子能直線通過；接著進入磁場區作圓周運動，半徑正比於質量，於是不同質量的離子分開落點，可測質量。",
@@ -403,9 +403,9 @@
       intro: "光電效應、原子模型、物質波、狹義相對論、原子核與放射性，以及大霹靂與宇宙膨脹。",
       experiments: [
         { id: "photoelectric", title: "光電效應", interactive: I,
-          concept: "光照射金屬時若頻率足夠高即射出電子；光以光子形式攜帶能量，證明光的粒子性。調整頻率與光強觀察光電子。",
+          concept: "光照射金屬時若頻率足夠高即射出電子；光以光子形式攜帶能量，證明光的粒子性。調整頻率與光強度觀察光電子。",
           formula: R`\( E = hf,\quad hf = W + K_{max},\quad K_{max} = hf - W \)`,
-          points: ["需超過底限頻率才有電子", "增加光強只增加電子數", "光子能量與頻率成正比", "愛因斯坦以此獲諾貝爾獎"] },
+          points: ["需超過底限頻率才有電子", "增加光強度只增加電子數", "光子能量與頻率成正比", "愛因斯坦以此獲諾貝爾獎"] },
         { id: "halflife", title: "原子核與放射性半衰期", interactive: I,
           concept: "不穩定原子核放出 α、β、γ 射線而衰變，每經一個半衰期數量減半。調整半衰期，觀察衰變曲線與剩餘核數。",
           formula: R`\( N = N_0\left(\tfrac{1}{2}\right)^{t/T_{1/2}} \)`,
@@ -428,8 +428,8 @@
       { id: "measurement-error", title: "量測、不確定度與有效數字", interactive: I, concept: "用同一把尺反覆量測固定長度；每筆讀值會因讀取雜訊、儀器解析度與零點偏移略有不同，從讀值分布建立平均值與不確定度。", formula: R`\( \bar x=\frac{1}{n}\sum x_i,\quad u(\bar x)\sim\frac{s}{\sqrt n} \)`, points: ["每一個點是一筆獨立讀值，散開不等於做錯", "解析度決定讀值可分辨到多細", "重複量測讓平均值更穩定，但不會消除系統誤差", "結果可寫成平均值 ± 不確定度，並附單位"] }
     ],
     newton: [
-      { id: "apparent-weight", title: "超重與失重（電梯）", interactive: I, concept: "電梯加速時體重計讀數為支持力 N=m(g+a)，不是固定的 mg。", formula: R`\( N=m(g+a) \)`, points: ["向上加速會超重", "向下加速會失重", "自由落體時 N=0", "重量 mg 不隨運動改變"] },
-      { id: "spring-series-parallel", title: "彈簧串聯與並聯", interactive: I, concept: "兩彈簧串聯會變軟、並聯會變硬；以等效勁度比較相同外力下的伸長。", formula: R`\( \frac{1}{k_s}=\frac{1}{k_1}+\frac{1}{k_2},\quad k_p=k_1+k_2 \)`, points: ["串聯伸長量相加", "並聯受力分攤", "等效勁度決定變形", "符合虎克定律"] }
+      { id: "apparent-weight", title: "視重與失重（電梯）", interactive: I, concept: "電梯加速時，體重計的讀數是正向力 N=m(g+a)，叫做視重，不是固定的 mg。", formula: R`\( N=m(g+a) \)`, points: ["向上加速時視重變大", "向下加速時視重變小", "自由落體時 N=0，就是失重", "重量 mg 不隨運動改變"] },
+      { id: "spring-series-parallel", title: "彈簧串聯與並聯", interactive: I, concept: "兩彈簧串聯會變軟、並聯會變硬；用等效彈性常數比較相同外力下的伸長。", formula: R`\( \frac{1}{k_s}=\frac{1}{k_1}+\frac{1}{k_2},\quad k_p=k_1+k_2 \)`, points: ["串聯伸長量相加", "並聯受力分攤", "等效彈性常數決定變形", "符合虎克定律"] }
     ],
     momentum: [
       { id: "center-of-mass", title: "質心與系統運動", interactive: I, concept: "系統內部物體可互相移動，但在外力為零時質心依然做等速直線運動。", formula: R`\( x_{cm}=\frac{\sum m_ix_i}{\sum m_i} \)`, points: ["質心是質量加權平均位置", "內力不改變質心運動", "爆炸後質心軌跡連續", "適用多物體系統"] },
@@ -437,9 +437,9 @@
       { id: "rocket-equation", title: "火箭推進與質量流失", interactive: I, concept: "火箭向後噴出燃氣而向前加速；觀察噴氣速度與燃料消耗如何影響推進結果。", formula: R`\( \Delta v=v_e\ln\frac{m_0}{m_f} \)`, points: ["反衝來自動量守恆", "不需要空氣也能推進", "排氣速度越大增速越大", "燃料使初始質量變大"] }
     ],
     energy: [
-      { id: "work-angle", title: "功與力的夾角", interactive: I, concept: "只有沿位移方向的力分量做功；拖動力的方向，觀察正功、零功與負功。", formula: R`\( W=Fs\cos\theta \)`, points: ["平行位移做功最大", "垂直位移不做功", "反向力做負功", "功是能量轉移"] },
-      { id: "power-lab", title: "功率與效率", interactive: I, concept: "在相同做功下，完成時間越短，功率越大；加入損耗後可比較輸入與有用輸出。", formula: R`\( P=\frac{W}{t}=Fv,\quad \eta=\frac{P_{out}}{P_{in}} \)`, points: ["功率描述做功快慢", "同功不同時間功率不同", "效率小於等於 1", "常見於馬達與爬樓梯"] },
-      { id: "friction-thermal", title: "摩擦耗散與熱能", interactive: I, concept: "滑塊受摩擦後，機械能減少並轉為內能；調整摩擦係數比較停止距離與熱量。", formula: R`\( W_f=-f_kd,\quad Q=f_kd \)`, points: ["非保守力改變機械能", "摩擦做負功", "損失的機械能轉為內能", "能量仍守恆"] }
+      { id: "work-angle", title: "功與力的夾角", interactive: I, concept: "只有沿位移方向的力分量作功；拖動力的方向，觀察正功、零功與負功。", formula: R`\( W=Fs\cos\theta \)`, points: ["平行位移作功最大", "垂直位移不作功", "反向力作負功", "功是能量轉移"] },
+      { id: "power-lab", title: "功率與效率", interactive: I, concept: "在相同作功下，完成時間越短，功率越大；加入損耗後可比較輸入與有用輸出。", formula: R`\( P=\frac{W}{t}=Fv,\quad \eta=\frac{P_{out}}{P_{in}} \)`, points: ["功率描述作功快慢", "同功不同時間功率不同", "效率小於等於 1", "常見於馬達與爬樓梯"] },
+      { id: "friction-thermal", title: "摩擦耗散與熱能", interactive: I, concept: "滑塊受摩擦後，力學能減少並轉為內能；調整摩擦係數比較停止距離與熱量。", formula: R`\( W_f=-f_kd,\quad Q=f_kd \)`, points: ["非保守力改變力學能", "摩擦作負功", "損失的力學能轉為內能", "能量仍守恆"] }
     ],
     gravity: [
       { id: "banked-curve", title: "傾斜彎道與向心力", interactive: I, concept: "車在傾斜彎道上可由正向力的水平分量提供向心力；改變速度與傾角判讀是否打滑。", formula: R`\( \tan\theta=\frac{v^2}{rg} \)`, points: ["正向力的水平分量提供向心力", "傾角決定設計速度", "過快或過慢需摩擦補償", "道路與賽車彎道應用"] }
@@ -454,7 +454,7 @@
     ],
     waves: [
       { id: "reflection-boundary", title: "波的反射與邊界", interactive: I, concept: "波遇固定端反射會反相，遇自由端反射不反相；切換邊界條件觀察脈衝回傳。", formula: R`\( y_{\text{反}}=\pm y_{\text{入}} \)`, points: ["固定端反相", "自由端同相", "反射波速不變", "疊加可形成駐波"] },
-      { id: "sound-intensity", title: "聲音強度與分貝", interactive: I, concept: "聲強與振幅平方成正比，分貝尺度是對數尺度；調整距離與振幅比較聽覺變化。", formula: R`\( \beta=10\log_{10}(I/I_0) \)`, points: ["分貝是對數單位", "距離增加聲強下降", "振幅影響響度", "頻率影響音調"] },
+      { id: "sound-intensity", title: "聲音強度與分貝", interactive: I, concept: "聲強與振幅平方成正比，分貝尺度是對數尺度；調整距離與振幅比較聽覺變化。", formula: R`\( I\propto\frac{1}{r^2},\quad \beta=10\log_{10}(I/I_0) \)`, points: ["分貝是對數單位", "距離增加聲強下降", "振幅影響響度", "頻率影響音調"] },
       { id: "air-column-resonance", title: "共鳴管與空氣柱", interactive: I, concept: "改變空氣柱長度，尋找聲音最響的共鳴位置，並由相鄰共鳴長度求波長。", formula: R`\( L_n=(2n-1)\frac{\lambda}{4} \)`, points: ["一端閉管為四分之一波長", "相鄰共鳴差 λ/2", "頻率由音叉決定", "可量測聲速"] }
     ],
     optics: [
@@ -463,15 +463,15 @@
       { id: "optical-instruments", title: "顯微鏡與望遠鏡", interactive: I, concept: "複合顯微鏡以物鏡形成放大實像，再由目鏡放大；望遠鏡則將遠物成像於焦平面。", formula: R`\( M_{tel}=f_o/f_e \)`, points: ["物鏡負責集光成像", "目鏡負責角放大", "焦距比決定倍率", "像面需對焦"] }
     ],
     electric: [
-      { id: "kirchhoff", title: "基爾霍夫電路定律", interactive: I, concept: "在分岔點電流守恆、在閉合迴路電位升降總和為零；調整支路電阻解讀各支路電流。", formula: R`\( \sum I_{in}=\sum I_{out},\quad \sum\Delta V=0 \)`, points: ["電荷守恆給出節點定律", "能量守恆給出迴路定律", "支路電流可不同", "適用複雜電路"] },
-      { id: "meter-loading", title: "電表內阻與量測負載效應", interactive: I, concept: "真實電壓表與電流表都有內阻，接入電路會改變原本狀態；調整內阻比較量測誤差。", formula: R`\( R_V\gg R,\quad R_A\ll R \)`, points: ["電壓表應高內阻", "電流表應低內阻", "量測工具會擾動系統", "需注意接法與量程"] },
+      { id: "kirchhoff", title: "克希荷夫電路定律", interactive: I, concept: "在分岔點電流守恆、在閉合迴路電位升降總和為零；調整支路電阻解讀各支路電流。", formula: R`\( \sum I_{in}=\sum I_{out},\quad \sum\Delta V=0 \)`, points: ["電荷守恆給出節點定律", "能量守恆給出迴路定律", "支路電流可不同", "適用複雜電路"] },
+      { id: "meter-loading", title: "電表內阻與量測負載效應", interactive: I, concept: "真實伏特計與安培計都有內阻，接入電路會改變原本狀態；調整內阻比較量測誤差。", formula: R`\( R_V\gg R,\quad R_A\ll R \)`, points: ["伏特計應高內阻", "安培計應低內阻", "量測工具會擾動系統", "要注意接法與檔位"] },
       { id: "electrostatic-shield", title: "靜電屏蔽與法拉第籠", interactive: I, concept: "導體在靜電平衡時內部電場為零，電荷分布在表面；觀察外部電荷如何被金屬殼屏蔽。", formula: R`\( E_{\text{導體內}}=0 \)`, points: ["自由電荷重新分布", "導體內部等電位", "空腔可屏蔽外電場", "汽車金屬殼是應用"] }
     ],
     magnetism: [
-      { id: "ampere-force", title: "安培力的方向與大小", interactive: I, concept: "通電直導線置於磁場中受到安培力；改變電流方向、磁場方向與夾角，觀察受力。", formula: R`\( F=BIL\sin\theta \)`, points: ["力垂直電流與磁場", "夾角 90° 時最大", "反轉電流力反向", "馬達的基礎"] },
-      { id: "motional-emf", title: "動生電動勢", interactive: I, concept: "導體棒切割磁力線時，移動電荷受洛倫茲力而兩端產生電位差。", formula: R`\( \varepsilon=BLv \)`, points: ["速度越快電壓越大", "棒長越大電壓越大", "方向可用右手定則", "發電機的局部模型"] },
-      { id: "rail-rods", title: "雙棒導軌：電磁剎車與動量傳遞", interactive: I, concept: "兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被安培力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。", formula: R`\( \varepsilon=BL(v_1-v_2),\quad F=BIL,\quad m_1v_{10}=(m_1+m_2)v^* \)`, points: ["相對速度才決定感應電動勢", "安培力使快棒減速、慢棒加速", "達共同速度後電流歸零", "動能損失＝迴路焦耳熱"] },
-      { id: "coil-torque", title: "通電線圈的力矩", interactive: I, concept: "線圈在磁場中兩側受安培力形成力偶，驅動轉子旋轉；改變角度觀察力矩。", formula: R`\( \tau=NIAB\sin\theta \)`, points: ["平面平行磁場時力矩最大", "法線平行磁場時力矩為零", "直流馬達需要換向", "線圈匝數增加力矩增大"] }
+      { id: "ampere-force", title: "載流導線受的磁力", interactive: I, concept: "載流直導線放在磁場裡會受到磁力；改變電流方向、磁場方向與夾角，觀察受力。", formula: R`\( F=BIL\sin\theta \)`, points: ["力垂直電流與磁場", "夾角 90° 時最大", "反轉電流力反向", "馬達的基礎"] },
+      { id: "motional-emf", title: "動生電動勢", interactive: I, concept: "導體棒切割磁力線時，移動電荷受勞侖茲力而兩端產生電位差。", formula: R`\( \varepsilon=BLv \)`, points: ["速度越快電壓越大", "棒長越大電壓越大", "方向可用右手定則", "發電機的局部模型"] },
+      { id: "rail-rods", title: "雙棒導軌：電磁煞車與動量傳遞", interactive: I, concept: "兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被磁力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。", formula: R`\( \varepsilon=BL(v_1-v_2),\quad F=BIL,\quad m_1v_0=(m_1+m_2)v^* \)`, points: ["相對速度才決定感應電動勢", "磁力使快棒減速、慢棒加速", "達共同速度後電流歸零", "動能損失＝迴路焦耳熱"] },
+      { id: "coil-torque", title: "載流線圈的力矩", interactive: I, concept: "線圈在磁場中兩側受磁力形成力偶，驅動轉子旋轉；改變角度觀察力矩。", formula: R`\( \tau=NIAB\sin\theta \)`, points: ["平面平行磁場時力矩最大", "法線平行磁場時力矩為零", "直流馬達需要換向", "線圈匝數增加力矩增大"] }
     ],
     modern: [
       { id: "blackbody", title: "黑體輻射與恆星顏色", interactive: I, concept: "黑體光譜峰值隨溫度升高而向短波移動；恆星顏色可反映表面溫度。", formula: R`\( \lambda_{max}T=b \)`, points: ["溫度越高峰值越偏藍", "總輻射功率隨 T^4 增加", "黑體是理想吸收體", "可估計恆星溫度"] }

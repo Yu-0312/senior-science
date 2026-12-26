@@ -12,7 +12,7 @@
     let t = 0, ph = 0, hist = [], prevX = null, prevCross = null, crossGaps = [];
     const resetHist = () => { hist = []; prevX = null; prevCross = null; crossGaps = []; };
     const sM = PL.ui.slider(L.controls, { label: "質量 m", min: 0.5, max: 6, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: resetHist });
-    const sK = PL.ui.slider(L.controls, { label: "勁度 k", min: 5, max: 60, step: 1, value: 20, unit: "N/m", digits: 0, onInput: resetHist });
+    const sK = PL.ui.slider(L.controls, { label: "彈性常數 k", min: 5, max: 60, step: 1, value: 20, unit: "N/m", digits: 0, onInput: resetHist });
     const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2.5, step: 0.1, value: 1.6, unit: "m", digits: 1 });
     const row = PL.ui.buttonRow(L.controls);
     /* 播放／暫停由引擎的傳輸列統一提供（還附單步與速度），實驗不再自備，避免兩個開關互相打架。 */
@@ -21,7 +21,7 @@
     const rX = PL.ui.readout(L.readouts, { label: "位移 x", unit: "m" });
     const rV = PL.ui.readout(L.readouts, { label: "速度 v", unit: "m/s" });
     const rA = PL.ui.readout(L.readouts, { label: "加速度 a", unit: "m/s²" });
-    const rF = PL.ui.readout(L.readouts, { label: "回復力 F", unit: "N" });
+    const rF = PL.ui.readout(L.readouts, { label: "恢復力 F", unit: "N" });
     // 抓滑車左右拉開：離平衡多遠就是振幅 A，放手從靜止開始振（相位 0 或 π 看拉向哪邊）
     let grabbed = false, geo = null;
     const grip = PL.ui.handle(cv, { slider: sA, label: "滑車（左右拉開設定振幅，放手振動）",
@@ -173,7 +173,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let t = 0;
     const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2, step: 0.1, value: 1.5, unit: "m", digits: 1 });
-    const sK = PL.ui.slider(L.controls, { label: "勁度 k", min: 5, max: 40, step: 1, value: 16, unit: "N/m", digits: 0 });
+    const sK = PL.ui.slider(L.controls, { label: "彈性常數 k", min: 5, max: 40, step: 1, value: 16, unit: "N/m", digits: 0 });
     const rE = PL.ui.readout(L.readouts, { label: "總能 E", unit: "J" });
     const rK = PL.ui.readout(L.readouts, { label: "動能 K", unit: "J" });
     const rU = PL.ui.readout(L.readouts, { label: "位能 U", unit: "J" });

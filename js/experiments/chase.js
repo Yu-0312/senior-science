@@ -2,11 +2,11 @@
  *
  * 為什麼值得單獨做一個：
  * 「後車比前車快，遲早追上」——這句話只對了一半，而學生幾乎都背成全對。
- * 前車在剎車 → 它終會停下 → 後車一定追得上，只是這段時間夠不夠而已；
+ * 前車在煞車 → 它終會停下 → 後車一定追得上，只是這段時間夠不夠而已；
  * 前車在加速 → 它越來越快 → 速度相等的那一刻若還沒追上，之後就永遠追不上了。
  *
  * 這個「速度相等是間距的極值」是整個單元的鑰匙，但它在課本上只是一行字。
- * 做成模擬之後可以直接看：Δx−t 曲線的最高點就落在 v甲 = v乙 的那一刻。
+ * 做成模擬之後可以直接看：Δx−t 曲線的最高點就落在 v_甲 = v_乙 的那一刻。
  *
  * 三張圖各自回答不同的問題，所以用分頁而不是硬塞在一起：
  *   x−t   兩條位置曲線的交點 = 相遇
@@ -32,11 +32,11 @@
     /* ---------------- 控制項 ---------------- */
     PL.ui.section(L.controls, "情境");
     const scenarios = {
-      brake:  { label: "勻速追剎車", va: 12, aa: 0,   vb: 20, ab: -4,
-                note: "前車剎停後不再移動。後車一定追得上。如果套公式算出來前車在停車後還會倒退，那就是算錯了。" },
-      start:  { label: "勻速追起步", va: 15, aa: 0,   vb: 0,  ab: 2,
+      brake:  { label: "等速追煞車", va: 12, aa: 0,   vb: 20, ab: -4,
+                note: "前車煞停後不再移動。後車一定追得上。如果套公式算出來前車在停車後還會倒退，那就是算錯了。" },
+      start:  { label: "等速追起步", va: 15, aa: 0,   vb: 0,  ab: 2,
                 note: "前車從靜止起步並持續加速。速度相等的那一刻若還沒追上，之後就再也追不上了。" },
-      accel:  { label: "起步追勻速", va: 0,  aa: 3,   vb: 10, ab: 0,
+      accel:  { label: "起步追等速", va: 0,  aa: 3,   vb: 10, ab: 0,
                 note: "後車從靜止起步。速度相等時間距最大，之後才開始縮小。" }
     };
     let scenarioKey = "brake";
@@ -97,13 +97,13 @@
 
     PL.ui.note(L.controls,
       "「後車比前車快，遲早追上」這句話只對了一半。" +
-      "前車在剎車，它終會停下，你遲早追得上，只是這段觀察時間夠不夠而已；" +
+      "前車在煞車，它終會停下，你遲早追得上，只是這段觀察時間夠不夠而已；" +
       "前車在加速，它越來越快，速度相等的那一刻若還沒追上，之後就永遠追不上了。" +
       "先按「跳到速度相等」，再看下方 Δx−t 圖：那一刻正好是間距的極值。");
 
     /* ---------------- 運動學 ----------------
-     * 兩車都是等加速度直線運動，但必須處理「剎停後不再倒退」：
-     * 直接套 x = v₀t + ½at² 會讓剎停的車開始往回走，這是本單元最經典的錯誤。
+     * 兩車都是等加速度直線運動，但必須處理「煞停後不再倒退」：
+     * 直接套 x = v₀t + ½at² 會讓煞停的車開始往回走，這是本單元最經典的錯誤。
      */
     function motion(v0, a, tt) {
       const tStop = a < 0 ? -v0 / a : Infinity;     // 減速到零的時刻
@@ -135,7 +135,7 @@
     const catchTime = () => analysis().tc;
     const closest = () => analysis().near;
 
-    /* 速度相等的時刻（含剎停後速度為零的情況，用掃描比解析式穩健） */
+    /* 速度相等的時刻（含煞停後速度為零的情況，用掃描比解析式穩健） */
     function equalSpeedTimeRaw() {
       let prev = carA(0).v - carB(0).v, best = null;
       for (let i = 1; i <= 2400; i++) {
@@ -169,7 +169,7 @@
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—", meter: true });
     const rT = PL.ui.readout(L.readouts, { label: "時間 t", unit: "s" });
     const rGap = PL.ui.readout(L.readouts, { label: "當前間距 Δx", unit: "m" });
-    const rDv = PL.ui.readout(L.readouts, { label: "速度差 v甲 − v乙", unit: "m/s" });
+    const rDv = PL.ui.readout(L.readouts, { label: "速度差 v_甲 − v_乙", unit: "m/s" });
     const rXa = PL.ui.readout(L.readouts, { label: "甲位置", unit: "m" });
     const rXb = PL.ui.readout(L.readouts, { label: "乙位置", unit: "m" });
 
@@ -238,7 +238,7 @@
 
     function drawCar(ctx, x, y, color, name, v, stopped) {
       const w = 52, h = 24;
-      // 剎車燈：剎停或減速中亮起，這是「前車在剎車」最直接的視覺線索
+      // 煞車燈：煞停或減速中亮起，這是「前車在煞車」最直接的視覺線索
       PL.apparatus.carTop(ctx, x, y, w, color, { brake: stopped || v < 0.05 });
       // 速度箭頭：長度正比於速率
       if (v > 0.05) {
@@ -251,16 +251,16 @@
 
     /* ---------------- 三張圖 ---------------- */
     const tabs = PL.ui.chartTabs(PL.ui.charts(root), {
-      title: "圖像判讀",
+      title: "看圖判讀",
       aspect: 0.42,
       views: [
         {
-          label: "x − t 圖像",
+          label: "x − t 圖",
           cap: "兩條位置曲線相交的那一刻就是追上；交點之前，兩條線的縱座標差就是還剩多少間距。",
           draw(c) { drawXT(c); }
         },
         {
-          label: "v − t 圖像",
+          label: "v − t 圖",
           cap: "兩條線的交點是「速度相等」。交點之前乙比甲快，間距還在拉開；交點之後甲比乙快，間距開始縮小。",
           draw(c) { drawVT(c); }
         },

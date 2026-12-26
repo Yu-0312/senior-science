@@ -64,7 +64,7 @@ R.section("彈簧振子：T = 2π√(m/k)");
 {
   const s = open("spring");
   [[2, 20], [6, 5], [0.5, 60]].forEach(([m, k]) => {
-    s.set("質量 m", m); s.set("勁度 k", k);
+    s.set("質量 m", m); s.set("彈性常數 k", k);
     const want = 2 * Math.PI * Math.sqrt(m / k);
     R.ok(close(s.get("週期 T"), want), "m=" + m + " k=" + k,
       "得 " + PL.fmt(s.get("週期 T"), 3) + "，理論 " + PL.fmt(want, 3));

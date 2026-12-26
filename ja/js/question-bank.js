@@ -80,9 +80,9 @@
             deg + "° になったとき木片がすべり出しました。この面の静止摩擦係数 μs を求めなさい。",
           answer: mu,
           steps: [
-            "すべり出す直前：mg sinθc = μs · mg cosθc",
-            "両辺の m と g が消える → μs = tanθc（だから " + mass.toFixed(1) + " kg は使わない条件）",
-            "μs = tan " + deg + "° ≈ " + mu.toFixed(3)
+            "すべり出す直前：mg sinθ_c = μₛ · mg cosθ_c",
+            "両辺の m と g が消える → μₛ = tanθ_c（だから " + mass.toFixed(1) + " kg は使わない条件）",
+            "μₛ = tan " + deg + "° ≈ " + mu.toFixed(3)
           ]
         };
       }

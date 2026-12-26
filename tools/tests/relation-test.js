@@ -15,7 +15,7 @@ const PL = window.PhysicsLab;
 const R = reporter();
 document.documentElement.getAttribute = () => "dark";
 
-/* 這裡的「沒有關係」本身就是結論：法拉第籠殼內場強恆為零 */
+/* 這裡的「沒有關係」本身就是結論：法拉第籠殼內電場恆為零 */
 const FLAT_OK = new Set(["electrostatic-shield"]);
 
 const FILES = ["extended", "advanced", "comprehensive", "comprehensive-2", "open-labs"];

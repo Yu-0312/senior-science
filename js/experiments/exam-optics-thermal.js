@@ -466,7 +466,7 @@
      反射光的偏振（布魯斯特角）
      入射雷射是非偏振光：沿光線同時畫「點」（垂直入射面＝平行水面的振動 s）
      與「短線」（在入射面內的振動 p），大小代表振幅。反射與折射依菲涅耳公式分配；
-     tan θB = n₂/n₁ 時 Rp = 0，反射光只剩點——完全偏振，且反射光 ⟂ 折射光。
+     tan θ_B = n₂/n₁ 時 Rp = 0，反射光只剩點——完全偏振，且反射光 ⟂ 折射光。
      偏光片正面朝向觀察者：透光軸水平（φ = 0）讓 s 通過，鉛直（太陽眼鏡）擋掉 s。
      ===================================================================== */
   function fresnel(n1, n2, ti) {
@@ -504,15 +504,15 @@
     const sP = PL.ui.slider(L.controls, { label: "偏光片透光軸與水平夾角 φ", min: 0, max: 180, step: 1, value: 0, unit: "°", digits: 0, onInput: () => draw() });
     const thB = () => Math.atan(sN.get()) / DEG;
     PL.ui.presets(L.controls, { label: "考題情境", options: [
-      { label: "水 n = 1.33", hint: "θB ≈ 53°", apply: () => { sN.set(1.33); draw(); } },
-      { label: "玻璃 n = 1.50", hint: "θB ≈ 56°", apply: () => { sN.set(1.5); draw(); } },
-      { label: "設為布魯斯特角", hint: "tan θB = n₂/n₁", apply: () => { sTh.set(Math.round(thB() * 2) / 2); draw(); } },
+      { label: "水 n = 1.33", hint: "θ_B ≈ 53°", apply: () => { sN.set(1.33); draw(); } },
+      { label: "玻璃 n = 1.50", hint: "θ_B ≈ 56°", apply: () => { sN.set(1.5); draw(); } },
+      { label: "設為布魯斯特角", hint: "tan θ_B = n₂/n₁", apply: () => { sTh.set(Math.round(thB() * 2) / 2); draw(); } },
       { label: "戴偏光太陽眼鏡", hint: "透光軸鉛直，擋掉水平振動的眩光", apply: () => { sP.set(90); draw(); } }
     ]});
     PL.ui.note(L.controls, "藍點＝垂直入射面（平行水面）的振動，綠短線＝在入射面內的振動。拖雷射筆改入射角，轉偏光片上的金色把手看光度計怎麼變。");
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rB = PL.ui.readout(L.readouts, { label: "布魯斯特角 θB = tan⁻¹ n₂", unit: "°" });
-    const rT = PL.ui.readout(L.readouts, { label: "折射角 θt", unit: "°" });
+    const rB = PL.ui.readout(L.readouts, { label: "布魯斯特角 θ_B = tan⁻¹ n₂", unit: "°" });
+    const rT = PL.ui.readout(L.readouts, { label: "折射角 θ_t", unit: "°" });
     const rAng = PL.ui.readout(L.readouts, { label: "反射光與折射光夾角", unit: "°" });
     const rR = PL.ui.readout(L.readouts, { label: "反射率 R（非偏振入射）", unit: "%" });
     const rPol = PL.ui.readout(L.readouts, { label: "反射光偏振度", unit: "%" });
@@ -565,11 +565,11 @@
       polMarks(ctx, las, P0, t, v, 1, 1, 1);
       polMarks(ctx, P0, pc, t, v, aS / mx, aP / mx, 0.65 + 0.35 * Math.min(1, R * 5));
       polMarks(ctx, P0, tEnd, t, v / n2, tS / mt, tP / mt, 0.9);
-      // 角度：θ₁、θt，以及反射光與折射光的夾角
+      // 角度：θ₁、θ_t，以及反射光與折射光的夾角
       arcA(ctx, X0, ys, 34, -Math.PI / 2 - th, -Math.PI / 2, col("text"));
       T(ctx, "θ₁", X0 - 8 - 40 * Math.sin(th / 2), ys - 40 * Math.cos(th / 2), { size: 12, align: "right", color: col("text"), weight: "700" });
       arcA(ctx, X0, ys, 34, Math.PI / 2 - tt, Math.PI / 2, col("text"));
-      T(ctx, "θt", X0 + 6 + 40 * Math.sin(tt / 2), ys + 44 * Math.cos(tt / 2) + 4, { size: 12, color: col("text"), weight: "700" });
+      T(ctx, "θ_t", X0 + 6 + 40 * Math.sin(tt / 2), ys + 44 * Math.cos(tt / 2) + 4, { size: 12, color: col("text"), weight: "700" });
       const angR = -(Math.PI / 2 - th), angT = Math.PI / 2 - tt, between = 180 - (th + tt) / DEG, atB = Math.abs(th - tB) < 0.6 * DEG;
       if (atB) {
         const k = 14, a = { x: Math.cos(angR) * k, y: Math.sin(angR) * k }, b = { x: Math.cos(angT) * k, y: Math.sin(angT) * k };
@@ -598,16 +598,16 @@
         gr.vline(th / DEG, { color: col("danger"), width: 1.4 });
         gr.label(22, 0.9, "Rs（點）", { color: sc, size: 10.5 });
         gr.label(22, 0.76, "Rp（線）", { color: pcl, size: 10.5 });
-        gr.label(tB / DEG, 0.3, "θB", { color: col("ok"), size: 11, dx: 3, weight: "700" });
+        gr.label(tB / DEG, 0.3, "θ_B", { color: col("ok"), size: 11, dx: 3, weight: "700" });
       }
-      card(ctx, 12, 12, [["tan θB = n₂ / n₁", col("text"), "700"], ["θB = tan⁻¹(" + n2.toFixed(2) + ") = " + fmt(tB / DEG, 1) + "°", col("ok"), "600"], ["θB + θt = 90°", col("text")]], { size: 12 });
+      card(ctx, 12, 12, [["tan θ_B = n₂ / n₁", col("text"), "700"], ["θ_B = tan⁻¹(" + n2.toFixed(2) + ") = " + fmt(tB / DEG, 1) + "°", col("ok"), "600"], ["θ_B + θ_t = 90°", col("text")]], { size: 12 });
 
       hLas.place(las.x, las.y);
       hPol.place(pc.x + Math.sin(phi - Math.PI / 2) * 30, pc.y - Math.cos(phi - Math.PI / 2) * 30);
       const pol = (F.Rs - F.Rp) / (F.Rs + F.Rp);
       rB.set(tB / DEG, 1); rT.set(tt / DEG, 1); rAng.set(between, 1); rR.set(R * 100, 2); rPol.set(pol * 100, 1); rI.set(Iout * 100, 2);
       if (atB) vd.set("布魯斯特角：反射光只剩垂直入射面（平行水面）的振動，是完全偏振，而且反射光 ⟂ 折射光" + (Iout < 0.002 ? "；偏光片透光軸鉛直，眩光被完全擋掉" : ""), "ok");
-      else vd.set("反射光部分偏振（偏振度 " + fmt(pol * 100, 0) + "%）：入射角" + (th < tB ? "再加大" : "再減小") + "到 θB = " + fmt(tB / DEG, 1) + "° 時才完全偏振", "info");
+      else vd.set("反射光部分偏振（偏振度 " + fmt(pol * 100, 0) + "%）：入射角" + (th < tB ? "再加大" : "再減小") + "到 θ_B = " + fmt(tB / DEG, 1) + "° 時才完全偏振", "info");
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
@@ -644,7 +644,7 @@
   const STROKES = [
     ["① 進氣行程", "進氣門開，活塞下行，吸入汽油＋空氣", "#42a5f5"],
     ["② 壓縮行程", "兩門關閉，活塞上行壓縮混合氣（靠飛輪慣性）", "#ffa726"],
-    ["③ 動力行程", "火星塞點火，高溫高壓氣體推活塞往下，對外做功", "#ef5350"],
+    ["③ 動力行程", "火星塞點火，高溫高壓氣體推活塞往下，對外作功", "#ef5350"],
     ["④ 排氣行程", "排氣門開，活塞上行把廢氣推出（帶走 Q出）", "#9e9e9e"]
   ];
 
@@ -655,11 +655,11 @@
     const sR = PL.ui.slider(L.controls, { label: "壓縮比 r = V最大 / V最小", min: 6, max: 12, step: 0.5, value: 9, digits: 1, onInput: () => draw() });
     PL.ui.presets(L.controls, { label: "情境", options: [
       { label: "怠速 800 rpm", apply: () => { sRpm.set(800); draw(); } },
-      { label: "全油門 6000 rpm", hint: "每循環做功不變，每秒循環數變多 → 功率變大", apply: () => { sRpm.set(6000); draw(); } },
+      { label: "全油門 6000 rpm", hint: "每循環作功不變，每秒循環數變多 → 功率變大", apply: () => { sRpm.set(6000); draw(); } },
       { label: "低壓縮比 r = 6", apply: () => { sR.set(6); draw(); } },
       { label: "高壓縮比 r = 12", hint: "壓縮比越大，理想效率越高", apply: () => { sR.set(12); draw(); } }
     ]});
-    PL.ui.note(L.controls, "直接拖進氣管上的油門拉桿改轉速；抓住飛輪可以用手慢慢轉曲軸，一格一格看四個行程。只有動力行程對外做功，其餘三個行程靠飛輪的慣性帶過。");
+    PL.ui.note(L.controls, "直接拖進氣管上的油門拉桿改轉速；抓住飛輪可以用手慢慢轉曲軸，一格一格看四個行程。只有動力行程對外作功，其餘三個行程靠飛輪的慣性帶過。");
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
       { label: "Q入（每循環）", unit: "J" }, { label: "W = Q入 − Q出", unit: "J" }, { label: "Q出（廢氣＋冷卻）", unit: "J" }, { label: "η = W / Q入", unit: "%" }]);
@@ -842,8 +842,8 @@
       const kw = c.W * rpm / 120 / 1000;
       rS.set(STROKES[st.k][0].slice(2)); rA.set(phi, 0); rP.set(st.P, 0); rE.set(c.eta * 100, 1); rW.set(kw, 2);
       dv.set(0, QIN, 0); dv.set(1, c.W, 0); dv.set(2, QIN - c.W, 0); dv.set(3, c.eta * 100, 1);
-      vd.set(st.k === 2 ? "動力行程：燃氣推動活塞，是四個行程中唯一對外做功的行程（內能 → 機械能）"
-        : st.k === 1 ? "壓縮行程：飛輪的慣性推活塞上行，外界對氣體做功，混合氣溫度升高"
+      vd.set(st.k === 2 ? "動力行程：燃氣推動活塞，是四個行程中唯一對外作功的行程（內能 → 力學能）"
+        : st.k === 1 ? "壓縮行程：飛輪的慣性推活塞上行，外界對氣體作功，混合氣溫度升高"
           : st.k === 0 ? "進氣行程：活塞下行吸入混合氣，靠飛輪慣性帶動" : "排氣行程：廢氣帶著無法利用的熱 Q出 離開，所以 η 不可能 100%",
         st.k === 2 ? "ok" : st.k === 3 ? "warn" : "info");
     }

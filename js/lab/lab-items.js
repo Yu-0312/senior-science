@@ -389,8 +389,8 @@
   const rot90 = { k: "rot", label: "方向", kind: "select", def: 0, rotation: true, options: [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]] };
 
   def("battery", {
-    cat: "elec", name: "電池", desc: "電動勢 E、內電阻 r；紅色為正極",
-    params: [{ k: "E", label: "電動勢 E", min: 0.5, max: 24, step: 0.5, unit: "V", def: 3 }, { k: "r", label: "內電阻 r", min: 0.05, max: 10, step: 0.05, unit: "Ω", def: 0.5 }, rot90],
+    cat: "elec", name: "電池", desc: "電動勢 ε、內電阻 r；紅色為正極",
+    params: [{ k: "E", label: "電動勢 ε", min: 0.5, max: 24, step: 0.5, unit: "V", def: 3 }, { k: "r", label: "內電阻 r", min: 0.05, max: 10, step: 0.05, unit: "Ω", def: 0.5 }, rot90],
     size: () => ({ w: 22, h: 12 }), terms: twoTerms(22), circuit: it => ({ kind: "battery", E: it.p.E, r: it.p.r }),
     draw(ctx, it, V) {
       const w = 22 * V.s, h = 12 * V.s;
@@ -446,7 +446,7 @@
   });
 
   def("rheostat", {
-    cat: "elec", name: "可變電阻", desc: "滑動變阻器：拉動滑片改變 R",
+    cat: "elec", name: "可變電阻", desc: "拉動滑片改變電阻",
     params: [{ k: "Rmax", label: "最大電阻", min: 5, max: 200, step: 1, unit: "Ω", def: 50 }, { k: "frac", label: "滑片位置", min: 0.02, max: 1, step: 0.01, unit: "", def: 0.5 }, rot90],
     size: () => ({ w: 30, h: 10 }), terms: twoTerms(30), circuit: it => ({ kind: "resistor", R: it.p.Rmax * it.p.frac }),
     draw(ctx, it, V) {
@@ -484,7 +484,7 @@
   function meterItem(type, name, desc, letter, kind, ranges, def0) {
     def(type, {
       cat: "elec", name, desc,
-      params: [{ k: "range", label: "量程", kind: "select", def: def0, options: ranges.map(v => [v, v + " " + letter]) }, rot90],
+      params: [{ k: "range", label: "檔位", kind: "select", def: def0, options: ranges.map(v => [v, v + " " + letter]) }, rot90],
       size: () => ({ w: 20, h: 20 }), terms: () => [{ x: -9, y: 7 }, { x: 9, y: 7 }], circuit: () => ({ kind }),
       draw(ctx, it, V) {
         const rt = it.rt || {}, val = kind === "ammeter" ? rt.I || 0 : rt.V || 0;
@@ -494,7 +494,7 @@
           if (AP()) AP().meter(ctx, 0, -1 * s, 8.5 * s, Math.max(-0.08, Math.min(1.05, val / range)), letter);
         });
         const x = V.X(it.x), y = V.Y(it.y);
-        chip(ctx, (over ? "超過量程 " : "") + fmt(val, Math.abs(val) < 10 ? 3 : 2) + " " + letter, x, y + 11 * V.s + 8, { size: 11, color: over ? "#e5483b" : ink() });
+        chip(ctx, (over ? "超過檔位 " : "") + fmt(val, Math.abs(val) < 10 ? 3 : 2) + " " + letter, x, y + 11 * V.s + 8, { size: 11, color: over ? "#e5483b" : ink() });
         if (val < -1e-6 * range) text(ctx, "接反了（指針反偏）", x, y - 11 * V.s - 6, { size: 10.5, color: "#e5483b" });
       }
     });
@@ -830,7 +830,7 @@
 
   def("gauge", {
     cat: "tool", name: "測力計", desc: "很硬的彈簧秤：串在繩或物體間讀拉力",
-    params: [{ k: "k", label: "勁度", min: 50, max: 2000, step: 10, unit: "N/m", def: 400 }, { k: "L0", label: "外殼長", min: 8, max: 40, step: 1, unit: "cm", def: 14 }],
+    params: [{ k: "k", label: "彈性常數", min: 50, max: 2000, step: 10, unit: "N/m", def: 400 }, { k: "L0", label: "外殼長", min: 8, max: 40, step: 1, unit: "cm", def: 14 }],
     tool: true, connector: true, gauge: true, makeEnds: twoEnds(14, true),
     draw(ctx, it, V, E) {
       const a = E[0], b = E[1], ang = Math.atan2(b.y - a.y, b.x - a.x), L = Math.hypot(b.x - a.x, b.y - a.y);

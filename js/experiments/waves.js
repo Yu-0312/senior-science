@@ -120,7 +120,7 @@
       ctx.fillStyle = "#7dff9a"; ctx.fillText("CH1 + CH2  合成波", scr.x + 8, rows[2] - scr.h * 0.13);
       ctx.restore();
       const sum = Math.sqrt(A1 * A1 + A2 * A2 + 2 * A1 * A2 * Math.cos(ph));
-      rState.set(sPh.get() < 30 || sPh.get() > 330 ? "相長干涉" : Math.abs(sPh.get() - 180) < 30 ? "相消干涉" : "部分干涉");
+      rState.set(sPh.get() < 30 || sPh.get() > 330 ? "建設性干涉" : Math.abs(sPh.get() - 180) < 30 ? "破壞性干涉" : "部分干涉");
       rSum.set(sum / amp, 1);        // 除掉畫面比例：兩個 16 同相疊加就是 32
     }
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); });
@@ -135,13 +135,13 @@
     let t = 0;
     const sN = PL.ui.slider(L.controls, { label: "諧波 n", min: 1, max: 6, step: 1, value: 3, unit: "", digits: 0 });
     const sV = PL.ui.slider(L.controls, { label: "波速 v", min: 40, max: 200, step: 10, value: 120, unit: "m/s", digits: 0 });
-    PL.ui.note(L.controls, "兩端固定，只有特定頻率能形成駐波：波節不動、波腹振幅最大。");
+    PL.ui.note(L.controls, "兩端固定，只有特定頻率能形成駐波：節點不動、腹點振幅最大。");
     const rF = PL.ui.readout(L.readouts, { label: "頻率 fₙ", unit: "Hz" });
-    const rNodes = PL.ui.readout(L.readouts, { label: "波節數" });
-    // 重物往下拉＝加大張力→波速變快；第一個波腹左右拖＝改變一段弦上容納幾個半波長（諧波 n）
+    const rNodes = PL.ui.readout(L.readouts, { label: "節點數" });
+    // 重物往下拉＝加大張力→波速變快；第一個腹點左右拖＝改變一段弦上容納幾個半波長（諧波 n）
     let swg = null;
     const gW = PL.ui.handle(cv, relGrip(sV, -1.2, "重物（上下拖改張力／波速）"));
-    const gN = PL.ui.handle(cv, { slider: sN, label: "第一個波腹（左右拖改諧波 n）", toValue: x => swg.Ls / (2 * Math.max(4, x - swg.x0)) });
+    const gN = PL.ui.handle(cv, { slider: sN, label: "第一個腹點（左右拖改諧波 n）", toValue: x => swg.Ls / (2 * Math.max(4, x - swg.x0)) });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const AP = PL.apparatus;
@@ -174,7 +174,7 @@
       ctx.beginPath(); for (let x = x0; x <= x1; x += 2) ctx.lineTo(x, midY + A * Math.abs(Math.sin(k * (x - x0)))); ctx.stroke(); ctx.restore();
       ctx.save(); ctx.strokeStyle = MC(); ctx.lineWidth = 2.6; ctx.beginPath();
       for (let x = x0; x <= x1; x += 2) { const y = midY - 2 * A * 0.5 * Math.sin(k * (x - x0)) * Math.cos(w * t); x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); ctx.restore();
-      // 波節
+      // 節點
       for (let i = 0; i <= n; i++) { const x = x0 + Ls * i / n; D.disc(ctx, x, midY, 4, { fill: PL.col("danger") }); }
       D.line(ctx, x0, midY - A - 10, x0, midY + A + 10, PL.col("text-faint"), 3); D.line(ctx, x1, midY - A - 10, x1, midY + A + 10, PL.col("text-faint"), 3);
       const f = n * sV.get() / (2 * 4); // fₙ = n v /2L（L 以相對單位）

@@ -25,7 +25,7 @@ R.section("探測結果要符合已知物理");
   ["pendulum", "擺長 L", "週期 T", 0.5, "T ∝ √L"],
   ["pendulum", "重力 g", "週期 T", -0.5, "T ∝ 1/√g"],
   ["spring", "質量 m", "週期 T", 0.5, "T ∝ √m"],
-  ["spring", "勁度 k", "週期 T", -0.5, "T ∝ 1/√k"],
+  ["spring", "彈性常數 k", "週期 T", -0.5, "T ∝ 1/√k"],
   ["ohms", "電壓 V", "電流 I", 1, "I ∝ V"]
 ].forEach(([id, sl, ro, wantExp, desc]) => {
   if (!PL.has(id)) return;

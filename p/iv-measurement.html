@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>伏安法量電阻與 U-I 作圖｜物理實驗室 · 電場與電路</title>
-<meta name="description" content="安培計必須串聯、電壓計必須並聯在被測電阻兩端。改變可變電阻並記錄 U、I，從 U-I 圖斜率求得被測電阻。" />
+<title>伏特計與安培計測電阻（V–I 圖）｜物理實驗室 · 電場與電路</title>
+<meta name="description" content="安培計必須串聯、伏特計必須並聯在被測電阻兩端。改變可變電阻，記錄電壓 V 與電流 I，由 V–I 圖的斜率求出待測電阻。" />
 <link rel="canonical" href="https://senior-science.vercel.app/p/iv-measurement.html" />
 <meta property="og:type" content="article" />
-<meta property="og:title" content="伏安法量電阻與 U-I 作圖｜物理實驗室 · 電場與電路" />
-<meta property="og:description" content="安培計必須串聯、電壓計必須並聯在被測電阻兩端。改變可變電阻並記錄 U、I，從 U-I 圖斜率求得被測電阻。" />
+<meta property="og:title" content="伏特計與安培計測電阻（V–I 圖）｜物理實驗室 · 電場與電路" />
+<meta property="og:description" content="安培計必須串聯、伏特計必須並聯在被測電阻兩端。改變可變電阻，記錄電壓 V 與電流 I，由 V–I 圖的斜率求出待測電阻。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/p/iv-measurement.html" />
 <meta property="og:site_name" content="物理實驗室" />
@@ -19,10 +19,10 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2136" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2136" />
-<link rel="stylesheet" href="../css/formula.css?v=20261226-2136" />
-<link rel="stylesheet" href="../css/style.css?v=20261226-2136" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2235" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2235" />
+<link rel="stylesheet" href="../css/formula.css?v=20261226-2235" />
+<link rel="stylesheet" href="../css/style.css?v=20261226-2235" />
 <script>
 (function () {
   try {
@@ -34,7 +34,7 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"伏安法量電阻與 U-I 作圖","description":"安培計必須串聯、電壓計必須並聯在被測電阻兩端。改變可變電阻並記錄 U、I，從 U-I 圖斜率求得被測電阻。","inLanguage":"zh-Hant","learningResourceType":"互動模擬","educationalLevel":"國中自然、選修物理Ⅴ","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/p/iv-measurement.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"伏特計與安培計測電阻（V–I 圖）","description":"安培計必須串聯、伏特計必須並聯在被測電阻兩端。改變可變電阻，記錄電壓 V 與電流 I，由 V–I 圖的斜率求出待測電阻。","inLanguage":"zh-Hant","learningResourceType":"互動模擬","educationalLevel":"國中自然、選修物理Ⅴ","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/p/iv-measurement.html"}</script>
 </head>
 <body class="static-page">
 <header class="license-topbar">
@@ -46,8 +46,8 @@
 </header>
 <main class="license-page">
   <p class="license-kicker">模組十 · 電場與電路</p>
-  <h1>伏安法量電阻與 U-I 作圖</h1>
-  <p class="license-lead">安培計必須串聯、電壓計必須並聯在被測電阻兩端。改變可變電阻並記錄 U、I，從 U-I 圖斜率求得被測電阻。</p>
+  <h1>伏特計與安培計測電阻（V–I 圖）</h1>
+  <p class="license-lead">安培計必須串聯、伏特計必須並聯在被測電阻兩端。改變可變電阻，記錄電壓 V 與電流 I，由 V–I 圖的斜率求出待測電阻。</p>
   <div class="license-meta">
     <span>分科範圍</span>
     <span>國中自然</span>
@@ -58,16 +58,16 @@
 
   <section class="license-section">
     <h2>會用到的公式</h2>
-    <p class="static-formula"><span class="fm" role="math" aria-label="U = IR, R = ΔU/ΔI"><i>U</i><span class="fm-m">=</span><wbr><i>IR</i>, <span class="fm-q"> </span><wbr><i>R</i><span class="fm-m">=</span><wbr><span class="fm-f"><span>Δ<i>U</i></span><span>Δ<i>I</i></span></span></span></p>
+    <p class="static-formula"><span class="fm" role="math" aria-label="V = IR, R = ΔV/ΔI"><i>V</i><span class="fm-m">=</span><wbr><i>IR</i>, <span class="fm-q"> </span><wbr><i>R</i><span class="fm-m">=</span><wbr><span class="fm-f"><span>Δ<i>V</i></span><span>Δ<i>I</i></span></span></span></p>
   </section>
 
   <section class="license-section">
     <h2>學習重點</h2>
     <ul>
-      <li>安培計串聯、電壓計並聯</li>
-      <li>先選擇合適量程</li>
-      <li>U-I 圖斜率即電阻</li>
-      <li>至少量測多組資料再判讀</li>
+      <li>安培計串聯、伏特計並聯</li>
+      <li>先選合適的檔位</li>
+      <li>V–I 圖的斜率就是電阻</li>
+      <li>多量幾組再判讀</li>
     </ul>
   </section>
 
@@ -75,14 +75,14 @@
     <h2>動手操作</h2>
     <p>這個實驗有可以直接操作的模擬：調參數、用碼錶和量角器量測、記錄資料，並自動作圖求出物理量。</p>
     <div class="license-cta">
-      <a class="static-cta" href="../index.html#iv-measurement">開啟「伏安法量電阻與 U-I 作圖」互動模擬</a>
+      <a class="static-cta" href="../index.html#iv-measurement">開啟「伏特計與安培計測電阻（V–I 圖）」互動模擬</a>
       <a href="worksheet-iv-measurement.html">列印學習單</a>
     </div>
   </section>
 
   <nav class="license-section static-nav">
     <a href="ohms.html">← 歐姆定律與電路</a>
-    <a href="closed-circuit-emf.html">閉合電路：電動勢與內電阻量測 →</a>
+    <a href="closed-circuit-emf.html">電池的電動勢與內電阻 →</a>
   </nav>
 </main>
 </body>

@@ -482,7 +482,7 @@
       ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
       frame(1.5, 4, "rgba(18,12,6,0.26)", 22); frame(0, 0, f[2], 22); frame(0, -0.5, f[1], 18); frame(-3, -4, "rgba(255,255,255,0.16)", 2.5);
       ctx.restore();
-      D.text(ctx, "量程 0 – 25 mm · 一格 0.01 mm", (xa + xsl) / 2, foot + 28, { color: PL.col("text-dim"), size: 10, align: "center" });
+      D.text(ctx, "範圍 0 – 25 mm · 一格 0.01 mm", (xa + xsl) / 2, foot + 28, { color: PL.col("text-dim"), size: 10, align: "center" });
       // 砧座
       box(ctx, "anvil", xa - 24, cy - 12, 24, 24, 2);
       // 待測物：厚度就是讀數 value，夾在砧座與螺桿之間

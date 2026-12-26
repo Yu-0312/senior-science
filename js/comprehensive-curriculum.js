@@ -11,13 +11,13 @@
 
   const ADDITIONS = {
     kinematics: [
-      { id: "motion-sensor", title: "超音波測距與位置—時間圖", interactive: I, concept: "測距感測器定時記錄人或車的位置，可直接得到位置—時間圖並由斜率判讀速度。", formula: R`\( v=\frac{\Delta x}{\Delta t} \)`, points: ["水平圖線代表靜止", "斜率越大速度越快", "斜率正負代表運動方向", "感測器可取代手動計時"] },
+      { id: "motion-sensor", title: "超音波測距與位置—時間圖", interactive: I, concept: "測距感測器定時記錄人或車的位置，可直接得到位置—時間圖並由斜率判讀速度。", formula: R`\( v=\frac{\Delta x}{\Delta t} \)`, points: ["水平線代表靜止", "斜率越大速度越快", "斜率正負代表運動方向", "感測器可取代手動計時"] },
       { id: "reaction-time", title: "反應時間與平均速率", interactive: I, concept: "駕駛或接尺時，反應時間內物體仍會前進；把速率乘上反應時間可估算反應距離。", formula: R`\( d=vt,\quad \bar v=\frac{\text{路程}}{\text{時間}} \)`, points: ["反應距離與速率成正比", "疲勞會增加反應時間", "煞車距離另受摩擦影響", "平均速率以總路程除總時間"] }
     ],
     newton: [
       { id: "lever-machine", title: "槓桿、支點與省力", interactive: I, concept: "槓桿平衡時兩側力矩相等；延長施力臂可用較小的力舉起重物，但需要拉動較長距離。", formula: R`\( F_{\text{施}}d_{\text{施}}=F_{\text{阻}}d_{\text{阻}} \)`, points: ["支點到作用線距離是力臂", "省力與省距離不能同時取得", "鉗子與撬棒都是槓桿", "平衡看合力矩是否為零"] },
       { id: "pulley-system", title: "定滑輪、動滑輪與機械利益", interactive: I, concept: "定滑輪改變施力方向，動滑輪以多段繩支撐重物而省力；摩擦會降低實際效率。", formula: R`\( MA=\frac{F_{\text{負載}}}{F_{\text{施力}}}\approx n \)`, points: ["支撐繩段越多越省力", "需拉動更長的繩子", "理想情況輸入功等於輸出功", "摩擦使效率小於 100%"] },
-      { id: "contact-pressure", title: "壓力、受力面積與壓強", interactive: I, concept: "同樣的力作用在較小面積上會產生較大的壓強，能解釋針尖、雪鞋與履帶的設計。", formula: R`\( P=\frac{F}{A} \)`, points: ["壓力是垂直作用於表面的力", "壓強是每單位面積的力", "面積變小壓強變大", "單位為帕 Pa"] },
+      { id: "contact-pressure", title: "壓力與受力面積", interactive: I, concept: "同樣的力作用在較小的面積上，壓力比較大。針尖、雪鞋與履帶都用到這一點。", formula: R`\( P=\frac{F}{A} \)`, points: ["壓力是每單位面積受到的正向力", "力和面積都會影響壓力", "同樣的力，面積變小壓力變大", "單位為帕 Pa"] },
       { id: "truss-bridge", title: "桁架橋與結構受力", interactive: I, concept: "橋梁以三角形桁架分散載重；改變載重位置與支撐跨度，觀察桿件的拉力與壓力。", formula: R`\( \sum F=0,\ \sum\tau=0\ \Rightarrow\ F_{\text{上弦中央}}=\dfrac{PL}{4h} \)`, points: ["三角形結構較穩定", "支撐反力由平衡決定", "中間載重通常使彎矩變大", "拉桿與壓桿承受不同作用"] }
     ],
     momentum: [
@@ -32,24 +32,24 @@
       { id: "wind-turbine", title: "風力發電與葉片掃掠面積", interactive: I, concept: "風機擷取流過葉片掃掠面積的動能；風速對功率的影響接近三次方。", formula: R`\( P\approx\tfrac12\rho Av^3\eta \)`, points: ["風速稍增可大幅提高功率", "葉片越長掃掠面積越大", "理論效率存在上限", "實際輸出需考量切入與停機風速"] }
     ],
     gravity: [
-      { id: "cavendish-balance", title: "卡文迪西扭秤與萬有引力常數", interactive: I, concept: "兩個鉛球間極微弱的萬有引力會扭轉細線；量測角位移可反推重力常數的量級。", formula: R`\( F=G\frac{Mm}{r^2},\quad \tau=\kappa\theta \)`, points: ["實驗量到的是極微弱作用力", "注意距離平方反比", "扭絲提供回復力矩", "G 可連結地球與天體尺度"] }
+      { id: "cavendish-balance", title: "卡文迪西扭秤與萬有引力常數", interactive: I, concept: "兩個鉛球間極微弱的萬有引力會扭轉細線；量測角位移可反推重力常數的量級。", formula: R`\( F=G\frac{Mm}{r^2},\quad \tau=\kappa\theta \)`, points: ["實驗量到的是極微弱作用力", "注意距離平方反比", "扭絲提供恢復力矩", "G 可連結地球與天體尺度"] }
     ],
     shm: [
       { id: "physical-pendulum", title: "物理擺與轉動慣量", interactive: I, concept: "剛體繞固定軸小角度擺動時，週期同時取決於轉動慣量、質量與質心到支點距離。", formula: R`\( T=2\pi\sqrt{\frac{I}{mgd}},\quad I=I_c+md^2 \)`, points: ["質量分布影響週期", "不是所有擺都等同單擺", "小角度近似簡諧運動", "可用週期研究轉動慣量"] },
-      { id: "torsion-pendulum", title: "扭擺與扭轉常數", interactive: I, concept: "物體扭轉細線後，回復力矩與轉角成正比，形成角度上的簡諧運動。", formula: R`\( \tau=-\kappa\theta,\quad T=2\pi\sqrt{\frac{I}{\kappa}} \)`, points: ["扭轉常數類似彈簧勁度", "轉動慣量越大週期越長", "角位移與回復力矩反向", "扭擺可量測材料性質"] },
-      { id: "resonance-phase-lag", title: "受迫振動的相位差", interactive: I, concept: "外力頻率逐漸接近系統固有頻率時，振幅變大且位移相對驅動力的相位會快速改變。", formula: R`\( \tan\phi=\frac{2\beta\omega}{\omega_0^2-\omega^2} \)`, points: ["共振附近振幅最大", "低頻時近似同相", "高頻時近似反相", "阻尼會降低峰值並加寬共振"] }
+      { id: "torsion-pendulum", title: "扭擺與扭轉常數", interactive: I, concept: "物體扭轉細線後，恢復力矩與轉角成正比，形成角度上的簡諧運動。", formula: R`\( \tau=-\kappa\theta,\quad T=2\pi\sqrt{\frac{I}{\kappa}} \)`, points: ["扭轉常數就像彈簧的彈性常數", "轉動慣量越大週期越長", "角位移與恢復力矩反向", "扭擺可量測材料性質"] },
+      { id: "resonance-phase-lag", title: "受迫振動的相位差", interactive: I, concept: "外力頻率逐漸接近系統自然頻率時，振幅變大且位移相對驅動力的相位會快速改變。", formula: R`\( \tan\phi=\frac{2\beta\omega}{\omega_0^2-\omega^2},\quad \omega=2\pi f \)`, points: ["共振附近振幅最大", "低頻時近似同相", "高頻時近似反相", "阻尼會降低峰值並加寬共振"] }
     ],
     thermal: [
       {
         id: "heat-engine-principle",
-        title: "熱機原理：試管噴塞與內能做功",
+        title: "熱機原理：試管噴塞與內能作功",
         interactive: I,
-        concept: "國中經典熱機演示：酒精燈加熱試管中的少量水，水汽化使管內氣體壓力升高；當壓力剛好足以克服塞子阻力時，氣體膨脹把塞子推出，部分內能轉為塞子的機械能。噴出後管口的白霧是水蒸氣遇冷液化的小液滴，不是水蒸氣本身。這說明熱機的做功原理與能量由化學能→內能→機械能的轉換，但不是能連續循環工作的完整熱機。",
-        formula: R`\( \text{化學能}\to\text{內能}\to\text{機械能};\quad \Delta U=Q-W \)`,
+        concept: "國中經典熱機演示：酒精燈加熱試管中的少量水，水汽化使管內氣體壓力升高；當壓力剛好足以克服塞子阻力時，氣體膨脹把塞子推出，部分內能轉為塞子的力學能。噴出後管口的白霧是水蒸氣遇冷液化的小液滴，不是水蒸氣本身。這說明熱機的作功原理與能量由化學能→內能→力學能的轉換，但不是能連續循環工作的完整熱機。",
+        formula: R`\( \text{化學能}\to\text{內能}\to\text{力學能};\quad \Delta U=Q-W \)`,
         points: [
           "熱傳遞改變內能：吸熱時管氣內能上升",
           "壓力剛好克服塞子阻力才會噴出（臨界條件）",
-          "氣體膨脹做功時自身內能下降、塞子獲得機械能",
+          "氣體膨脹作功時自身內能下降、塞子獲得力學能",
           "白霧是液化小液滴，不是水蒸氣",
           "台灣108：國中自然『物質與能量／能源』內能與熱機簡介",
           "高中銜接：必修能量守恆定性 → 選修熱力學 → heat-engine 效率",
@@ -65,7 +65,7 @@
       { id: "string-wave-speed", title: "弦波速、張力與線密度", interactive: I, concept: "繩上的橫波速率由張力與每單位長度的質量決定；張力越大波走得越快。", formula: R`\( v=\sqrt{\frac{T}{\mu}} \)`, points: ["波速由介質性質決定", "張力增加使波速增加", "線密度增加使波速降低", "頻率與波長以 v=f\lambda 連結"] },
       { id: "sound-properties", title: "音調、響度與音色", interactive: I, concept: "聲音的頻率決定音調，振幅影響響度，波形中的泛音成分則形成不同音色。", formula: R`\( f=\frac{1}{T},\quad \beta=10\log_{10}(I/I_0) \)`, points: ["頻率高聽起來音調高", "振幅大通常較響", "相同音調可有不同音色", "人耳可聽範圍有限"] },
       { id: "echo-ultrasound", title: "回聲定位與超音波測距", interactive: I, concept: "發出脈衝後量測回波往返時間，利用聲速即可算出障礙物距離；超音波常用於測距與影像。", formula: R`\( d=\frac{vt}{2} \)`, points: ["除以二是因為聲波往返", "溫度會稍微改變聲速", "超音波頻率高於聽覺範圍", "蝙蝠與聲納都用回聲定位"] },
-      { id: "seismic-waves", title: "地震波與防震隔離", interactive: I, concept: "地震振動經由地面傳到建築；基礎隔震把系統固有頻率調低，可減少建築共振反應。", formula: R`\( \text{相對反應}\approx\dfrac{1}{|1-(f/f_0)^2|}\ (\text{阻尼小時}) \)`, points: ["P 波與 S 波傳播方式不同", "共振會放大搖晃", "隔震延長結構週期", "阻尼器可耗散振動能量"] }
+      { id: "seismic-waves", title: "地震波與防震隔離", interactive: I, concept: "地震振動經由地面傳到建築；基礎隔震把系統自然頻率調低，可減少建築共振反應。", formula: R`\( \text{相對反應}\approx\dfrac{1}{|1-(f/f_0)^2|}\ (\text{阻尼小時}) \)`, points: ["P 波與 S 波傳播方式不同", "共振會放大搖晃", "隔震延長結構週期", "阻尼器可耗散振動能量"] }
     ],
     optics: [
       { id: "shadow-pinhole", title: "光的直線傳播與針孔成像", interactive: I, concept: "光沿直線前進會形成影子；針孔讓不同方向的光在光屏上交叉，形成倒立的實像。", formula: R`\( \frac{h_i}{h_o}=\frac{d_i}{d_o} \)`, points: ["影子的邊界反映光直線傳播", "針孔像倒立", "螢幕距離影響像大小", "孔太大會模糊、太小會變暗"] },
@@ -81,14 +81,14 @@
       { id: "rlc-resonance", title: "RLC 串聯共振與相位", interactive: I, concept: "交流電路中的電感與電容在特定頻率互相抵銷電抗，使電流最大；頻率兩側的電壓與電流相位不同。", formula: R`\( f_0=\frac{1}{2\pi\sqrt{LC}} \)`, points: ["共振時感抗等於容抗", "串聯電流在共振時最大", "電阻決定峰值寬度", "收音機可用共振選台"] }
     ],
     magnetism: [
-      { id: "compass-field", title: "指南針與地磁場", interactive: I, concept: "指南針磁針會沿合磁場方向轉動；附近磁鐵或通電導線可改變指向。", formula: R`\( \vec B_{\text{合}}=\vec B_{\text{地}}+\vec B_{\text{外}} \)`, points: ["磁針北端指向磁場方向", "地磁場提供背景方向", "靠近磁鐵偏轉較大", "羅盤需遠離鐵磁性物品"] },
-      { id: "electromagnet", title: "電磁鐵與線圈磁場", interactive: I, concept: "通電線圈的磁場會隨電流與匝數增加而增強；加入鐵芯可大幅集中磁場。", formula: R`\( B\approx\mu\frac{NI}{\ell} \)`, points: ["電流方向決定磁極", "匝數越多磁場越強", "鐵芯提高磁導率", "電鈴與繼電器都用電磁鐵"] },
-      { id: "dc-motor", title: "直流馬達與換向器", interactive: I, concept: "通電線圈在磁場中受力矩而轉動；換向器在半圈後反轉電流，讓力矩維持同一轉向。", formula: R`\( \tau=NIAB\sin\theta,\quad V=k\omega+IR \)`, points: ["線圈兩側受方向相反的安培力", "力偶形成轉動力矩", "換向器讓馬達持續轉動", "負載增加時轉速下降"] }
+      { id: "compass-field", title: "指南針與地磁場", interactive: I, concept: "指南針磁針會沿合磁場方向轉動；附近磁鐵或載流導線可改變指向。", formula: R`\( \vec B_{\text{合}}=\vec B_{\text{地}}+\vec B_{\text{外}} \)`, points: ["磁針北端指向磁場方向", "地磁場提供背景方向", "靠近磁鐵偏轉較大", "羅盤需遠離鐵磁性物品"] },
+      { id: "electromagnet", title: "電磁鐵與線圈磁場", interactive: I, concept: "載流線圈的磁場會隨電流與匝數增加而增強；加入鐵芯可大幅集中磁場。", formula: R`\( B\approx\mu\frac{NI}{\ell} \)`, points: ["電流方向決定磁極", "匝數越多磁場越強", "鐵芯提高磁導率", "電鈴與繼電器都用電磁鐵"] },
+      { id: "dc-motor", title: "直流馬達與換向器", interactive: I, concept: "載流線圈在磁場中受力矩而轉動；換向器在半圈後反轉電流，讓力矩維持同一轉向。", formula: R`\( \tau=NIAB\sin\theta,\quad V=k\omega+IR \)`, points: ["線圈兩側受方向相反的磁力", "力偶形成轉動力矩", "換向器讓馬達持續轉動", "負載增加時轉速下降"] }
     ],
     modern: [
       { id: "cathode-ray-em", title: "陰極射線管與電子比電荷", interactive: I, concept: "電子先經電壓加速，再受磁場偏轉成圓弧；由半徑、磁場與加速電壓可估算電子的比電荷。", formula: R`\( \frac{e}{m}=\frac{2V}{B^2r^2} \)`, points: ["磁力提供向心力", "偏轉半徑可量測", "e/m 是電子的重要常數", "陰極射線證明電子帶負電"] },
       { id: "spectroscopy", title: "發射光譜與元素指紋", interactive: I, concept: "原子中的電子在能階間躍遷時只能放出特定波長，形成每種元素獨特的線光譜。", formula: R`\( \Delta E=hf=\frac{hc}{\lambda} \)`, points: ["每種元素有獨特的譜線組合", "每條譜線對應一個能階差", "比對譜線位置可辨識元素", "天文學可用光譜分析恆星"] },
-      { id: "solar-cell", title: "太陽能電池與光伏轉換", interactive: I, concept: "半導體吸收光子後產生電子與電洞，內建電場將它們分離而輸出電能；照度與面積影響輸出。", formula: R`\( P_{\text{out}}=IA\eta \)`, points: ["光子能量需跨過能隙", "照度提高通常增加電流", "面積越大輸出越大", "效率受材料與溫度影響"] }
+      { id: "solar-cell", title: "太陽能電池與光電轉換", interactive: I, concept: "半導體吸收光子後產生電子與電洞，內建電場將它們分離而輸出電能；照度與面積影響輸出。", formula: R`\( P_{\text{out}}=IA\eta \)`, points: ["光子能量需跨過能隙", "照度提高通常增加電流", "面積越大輸出越大", "效率受材料與溫度影響"] }
     ]
   };
 

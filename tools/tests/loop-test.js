@@ -62,12 +62,12 @@ R.section("環頂速率 v = √(2g(h−2R))，臨界值 √(gR)");
   [1.2, 1.6, 2.4].forEach(h => {
     set("釋放高度 h", h);
     const want = Math.sqrt(Math.max(0, 2 * 9.8 * (h - 0.8)));
-    R.ok(Math.abs(get("最高點速度 v頂") - want) < 0.01,
-      "h = " + h + " → v頂 = " + PL.fmt(want, 3), "得 " + PL.fmt(get("最高點速度 v頂"), 3));
+    R.ok(Math.abs(get("最高點速度 v_頂") - want) < 0.01,
+      "h = " + h + " → v_頂 = " + PL.fmt(want, 3), "得 " + PL.fmt(get("最高點速度 v_頂"), 3));
   });
-  R.ok(Math.abs(get("臨界速度 v頂,min") - Math.sqrt(9.8 * 0.4)) < 1e-9,
+  R.ok(Math.abs(get("臨界速度 v_(頂,min)") - Math.sqrt(9.8 * 0.4)) < 1e-9,
     "臨界速度 = √(gR) = " + PL.fmt(Math.sqrt(9.8 * 0.4), 3),
-    "得 " + PL.fmt(get("臨界速度 v頂,min"), 3));
+    "得 " + PL.fmt(get("臨界速度 v_(頂,min)"), 3));
 }
 
 R.section("動能裕度 ΔEk = mg(h − 2.5R)");
@@ -84,7 +84,7 @@ R.section("動能裕度 ΔEk = mg(h − 2.5R)");
 R.section("h = 2R：爬得上去，但過不去（不可以硬滑過）");
 {
   set("環半徑 R", 0.4); set("釋放高度 h", 0.8);
-  R.ok(Math.abs(get("最高點速度 v頂")) < 1e-6, "環頂速率為 0", "得 " + get("最高點速度 v頂"));
+  R.ok(Math.abs(get("最高點速度 v_頂")) < 1e-6, "環頂速率為 0", "得 " + get("最高點速度 v_頂"));
   R.ok(derived(2) < 0, "動能裕度為負", PL.fmt(derived(2), 3) + " J");
   R.ok(/過不去|不足/.test(verdictText()), "判定為過不去", verdictText());
 }
@@ -93,9 +93,9 @@ R.section("h = 2.5R：剛好臨界");
 {
   set("釋放高度 h", 1.0);
   R.ok(Math.abs(derived(2)) < 0.02, "動能裕度 ≈ 0", PL.fmt(derived(2), 4) + " J");
-  R.ok(Math.abs(get("最高點速度 v頂") - get("臨界速度 v頂,min")) < 0.01,
+  R.ok(Math.abs(get("最高點速度 v_頂") - get("臨界速度 v_(頂,min)")) < 0.01,
     "環頂速率剛好等於臨界速率",
-    PL.fmt(get("最高點速度 v頂"), 3) + " vs " + PL.fmt(get("臨界速度 v頂,min"), 3));
+    PL.fmt(get("最高點速度 v_頂"), 3) + " vs " + PL.fmt(get("臨界速度 v_(頂,min)"), 3));
   R.ok(/剛好臨界/.test(verdictText()), "判定為剛好臨界（不是過不去）", verdictText());
 }
 

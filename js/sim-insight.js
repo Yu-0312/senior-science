@@ -123,16 +123,16 @@
   }
 
   /*
-   * 探測時實驗停在 t = 0，有些「沒差」只是因為還沒開始跑：碰撞前的總動能當然和回復係數無關，碰撞後就不是了。
+   * 探測時實驗停在 t = 0，有些「沒差」只是因為還沒開始跑：碰撞前的總動能當然和恢復係數無關，碰撞後就不是了。
    * 這些組合不能說「沒有關係」。tools/tests/still-test.js 會把每一條「沒有關係」放著跑 6 秒，漏登記就會失敗。
    */
   const TIMED = {
-    "chase-and-meet": ["甲 初速 v₀>當前間距 Δx", "甲 加速度 a>當前間距 Δx", "甲 加速度 a>速度差 v甲 − v乙", "乙 初速 v₀>當前間距 Δx", "乙 初速 v₀>乙位置", "乙 加速度 a>當前間距 Δx", "乙 加速度 a>速度差 v甲 − v乙", "乙 加速度 a>乙位置"],
+    "chase-and-meet": ["甲 初速 v₀>當前間距 Δx", "甲 加速度 a>當前間距 Δx", "甲 加速度 a>速度差 v_甲 − v_乙", "乙 初速 v₀>當前間距 Δx", "乙 初速 v₀>乙位置", "乙 加速度 a>當前間距 Δx", "乙 加速度 a>速度差 v_甲 − v_乙", "乙 加速度 a>乙位置"],
     "rope-over-edge": ["繩總長 L>瞬時加速度 a"],
     "conveyor-friction": ["物體初速 v₀>摩擦力大小"],
-    "collision": ["回復係數 e>總動能 K"],
+    "collision": ["恢復係數 e>總動能 K"],
     "energy-track": ["質量 m>高度 h", "摩擦係數 μ>高度 h", "摩擦係數 μ>位能 U"],
-    "spring": ["質量 m>回復力 F"],
+    "spring": ["質量 m>恢復力 F"],
     "newton-cooling": ["散熱快慢 k（保溫程度）>與室溫溫差"],
     "four-stroke-engine": ["轉速（油門）>曲軸角度（一循環 720°）", "轉速（油門）>汽缸內壓力", "壓縮比 r = V最大 / V最小>曲軸角度（一循環 720°）", "壓縮比 r = V最大 / V最小>汽缸內壓力"],
     "capacitor": ["電阻 R>電流 I", "電容 C>電流 I"],
@@ -142,7 +142,7 @@
   };
   PL._timed = TIMED;
   /* 預設狀態下還沒作用的滑桿（變阻器還沒接進電路）：量到的「沒差」同樣不算數 */
-  const IDLE = { "circuit-sandbox": ["滑動變阻器"] };
+  const IDLE = { "circuit-sandbox": ["可變電阻"] };
 
   function probe(context, api) {
     const sliders = context.sliders.filter(s => !s.off).slice(0, MAX_SLIDERS);
@@ -536,7 +536,7 @@
     let target, describe, test;
 
     if (r.direction === "peak") {
-      // 非單調：找極大值最有意思。一打開就在最大值的（安培力的夾角預設 90°）沒得找，不出
+      // 非單調：找極大值最有意思。一打開就在最大值的（磁力的夾角預設 90°）沒得找，不出
       target = r.max;
       if (start >= target * 0.97) return null;
       describe = pick + "調整「" + r.slider.label + "」，讓「" + r.readout.label + "」達到最大值（約 " +

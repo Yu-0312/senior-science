@@ -274,7 +274,7 @@
    *
    *   · 磁鐵停在線圈正中央——磁通量最大，但感應電動勢是零
    *   · 推得越快電動勢越大，磁通量的最大值卻完全沒變
-   *   · 電流方向永遠反抗磁通量的改變（楞次定律），進去和出來反向
+   *   · 電流方向永遠反抗磁通量的改變（冷次定律），進去和出來反向
    *
    * 依 PhET 的原則，用認得出來的器材（磁鐵、線圈、檢流計指針），
    * 並且讓「停住就沒電」這件事立刻看得到。
@@ -431,7 +431,7 @@
       D.disc(ctx, gx, gy + 14, 3, { fill: PL.theme.pale(0.5) });
       D.text(ctx, "0", gx, gy - 18, { color: PL.col("text-faint"), size: 9, align: "center" });
 
-      // 感應電流的方向：楞次定律
+      // 感應電流的方向：冷次定律
       if (Math.abs(e) > 0.02) {
         const dirText = e > 0 ? "順時針（由右看）" : "逆時針（由右看）";
         D.text(ctx, dirText, cx, cy - coilH / 2 - 26,
@@ -523,7 +523,7 @@
     };
   }});
 
-  /* 楞次定律 —— 手拿磁鐵推進、拉出線圈，檢流計告訴你電流往哪走
+  /* 冷次定律 —— 手拿磁鐵推進、拉出線圈，檢流計告訴你電流往哪走
    *
    * 舊版只有一塊磁鐵在線圈旁來回晃，「接近」模式其實有一半時間在遠離；
    * 沒有檢流計，也看不到感應電流在線圈上的方向。
@@ -695,7 +695,7 @@
   /* 交流發電機 */
   /* 交流發電機 —— 中性面才是重點
    *
-   * 學生會背 e = nBAω·sin(ωt)，但問「線圈轉到中性面時電動勢是多少」
+   * 學生會背 e = NBAω·sin(ωt)，但問「線圈轉到中性面時電動勢是多少」
    * 常常答「最大」——因為那時磁通量最大。這正好答反了。
    *
    * 中性面（線圈平面垂直於 B）的磁通量是極大值，而極值處的變化率是零，
@@ -711,8 +711,8 @@
     let t = 0, hist = [];
 
     PL.ui.section(L.controls, "發電機參數");
-    const sN = PL.ui.stepper(L.controls, { label: "匝數 n", value: 50, min: 10, max: 200, step: 10, unit: "匝", digits: 0, onChange: reset });
-    const sB = PL.ui.stepper(L.controls, { label: "磁感應強度 B", value: 0.5, min: 0.1, max: 2, step: 0.1, unit: "T", digits: 1, onChange: reset });
+    const sN = PL.ui.stepper(L.controls, { label: "匝數 N", value: 50, min: 10, max: 200, step: 10, unit: "匝", digits: 0, onChange: reset });
+    const sB = PL.ui.stepper(L.controls, { label: "磁場 B", value: 0.5, min: 0.1, max: 2, step: 0.1, unit: "T", digits: 1, onChange: reset });
     const sW = PL.ui.stepper(L.controls, { label: "角速度 ω", value: 3, min: 0.5, max: 8, step: 0.5, unit: "rad/s", digits: 1, onChange: reset });
     const sR = PL.ui.stepper(L.controls, { label: "外電阻 R", value: 10, min: 1, max: 100, step: 1, unit: "Ω", digits: 0, onChange: reset });
 
@@ -729,7 +729,7 @@
     const layers = PL.ui.chipGroup(L.controls, {
       multi: true, value: ["field", "neutral", "flow"],
       options: [
-        { value: "field", label: "磁感線" },
+        { value: "field", label: "磁力線" },
         { value: "neutral", label: "中性面" },
         { value: "normal", label: "法線 n̂" },
         { value: "flow", label: "電流流動" }
@@ -761,9 +761,9 @@
 
     const A = 0.02;                 // 線圈面積（m²），固定值
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rE = PL.ui.readout(L.readouts, { label: "瞬時電動勢 e", unit: "V" });
-    const rE0 = PL.ui.readout(L.readouts, { label: "峰值 E₀ = nBAω", unit: "V" });
-    const rRms = PL.ui.readout(L.readouts, { label: "有效值 E₀/√2", unit: "V" });
+    const rE = PL.ui.readout(L.readouts, { label: "瞬時電動勢 ε", unit: "V" });
+    const rE0 = PL.ui.readout(L.readouts, { label: "峰值 ε₀ = NBAω", unit: "V" });
+    const rRms = PL.ui.readout(L.readouts, { label: "有效值 ε₀/√2", unit: "V" });
     const rT = PL.ui.readout(L.readouts, { label: "週期 T", unit: "s" });
     const rPhi = PL.ui.readout(L.readouts, { label: "磁通量 Φ（單匝）", unit: "Wb" });
     const rAng = PL.ui.readout(L.readouts, { label: "轉角 θ（從中性面起）", unit: "°" });
@@ -788,7 +788,7 @@
       const cx = W * 0.30, cy = H * 0.46, R = Math.min(W * 0.13, H * 0.26);
       acR = R; grip.place(cx, cy);
 
-      // 磁極靴與磁感線
+      // 磁極靴與磁力線
       const AP = PL.apparatus;
       AP.benchTop(ctx, W, H, cy + R + 42);
       AP.polePiece(ctx, cx - R - 46, cy - R * 0.9, 22, R * 1.8, true);
@@ -796,7 +796,7 @@
       AP.polePiece(ctx, cx + R + 24, cy - R * 0.9, 22, R * 1.8, false);
       D.text(ctx, "S", cx + R + 35, cy + 5, { color: "#fff", size: 14, align: "center", weight: "700" });
       if (layers.has("field")) {
-        // 磁感線密度隨 B：這是 B 這根滑桿唯一看得見的地方
+        // 磁力線密度隨 B：這是 B 這根滑桿唯一看得見的地方
         const lines = PL.clamp(Math.round(2 + m.B * 3), 3, 9);
         for (let i = 0; i < lines; i += 1) {
           const y = cy - R * 0.8 + i * (R * 1.6 / Math.max(1, lines - 1));
@@ -854,14 +854,14 @@
         { color: PL.col("text-dim"), size: 11, align: "center" });
 
       PL.ui.caption(cv, Math.abs(Math.sin(m.th)) < 0.08
-        ? "正在通過中性面：線圈平面垂直於 B，磁通量這時最大，但變化率是零，所以 e = 0，而且電流正要換向。"
-        : "電動勢 e = nBAω·sin θ 與磁通量 Φ = BA·cos θ 錯開四分之一週期：Φ 的極值正好是 e 的零點。");
+        ? "正在通過中性面：線圈平面垂直於 B，磁通量這時最大，但變化率是零，所以 ε = 0，而且電流正要換向。"
+        : "電動勢 ε = NBAω·sin θ 與磁通量 Φ = BA·cos θ 錯開四分之一週期：Φ 的極值正好是 ε 的零點。");
     }
 
     /* Φ 與 e 同框（雙尺度）：兩條線錯開四分之一週期是本單元的核心圖像 */
     const chart = PL.ui.chart(PL.ui.charts(root), {
-      title: "e − t 與 Φ − t 波形",
-      cap: "e 與 Φ 錯開四分之一週期：Φ 過極值（中性面）時 e = 0；波形每次穿過橫軸，電流換向一次。"
+      title: "ε–t 圖與 Φ–t 圖",
+      cap: "ε 與 Φ 錯開四分之一週期：Φ 在極值（中性面）時 ε = 0；波形每次穿過橫軸，電流換向一次。"
     });
 
     function drawChart() {
@@ -899,7 +899,7 @@
       rAng.set((m.th * 180 / Math.PI) % 360, 0);
 
       const nearNeutral = Math.abs(Math.sin(m.th)) < 0.08;
-      if (nearNeutral) vd.set("過中性面：e = 0，電流換向", "warn");
+      if (nearNeutral) vd.set("過中性面：ε = 0，電流換向", "warn");
       else if (m.e > 0) vd.set("電動勢為正（e = " + PL.fmt(m.e, 2) + " V）", "ok");
       else vd.set("電動勢為負（e = " + PL.fmt(m.e, 2) + " V），電流反向", "ok");
     }
@@ -920,10 +920,10 @@
   /* 變壓器 */
   /* 變壓器 —— 理想變壓器與「誰決定誰」
    *
-   * 學生都背得出 U₁/U₂ = n₁/n₂，但問「把負載換成更耗電的，原線圈電流會怎麼變」
+   * 學生都背得出 V₁/V₂ = n₁/n₂，但問「把負載換成更耗電的，原線圈電流會怎麼變」
    * 就答不出來。原因是課本只給了比例式，沒講因果方向，而這一題的因果是分岔的：
    *
-   *   電壓：原邊決定副邊   （U₂ 由 U₁ 與匝數比決定）
+   *   電壓：原邊決定副邊   （V₂ 由 V₁ 與匝數比決定）
    *   電流：副邊決定原邊   （I₂ 由負載決定，再回頭決定 I₁）
    *   功率：輸出決定輸入   （負載越重，輸入功率越大）
    *
@@ -939,9 +939,9 @@
     let t = 0;
 
     PL.ui.section(L.controls, "變壓器參數");
-    const sNp = PL.ui.stepper(L.controls, { label: "原線圈匝數 n₁", value: 200, min: 20, max: 800, step: 20, unit: "匝", digits: 0, onChange: draw });
-    const sNs = PL.ui.stepper(L.controls, { label: "副線圈匝數 n₂", value: 200, min: 20, max: 800, step: 20, unit: "匝", digits: 0, onChange: draw });
-    const sVp = PL.ui.stepper(L.controls, { label: "輸入電壓 U₁", value: 220, min: 10, max: 400, step: 10, unit: "V", digits: 0, onChange: draw });
+    const sNp = PL.ui.stepper(L.controls, { label: "原線圈匝數 N₁", value: 200, min: 20, max: 800, step: 20, unit: "匝", digits: 0, onChange: draw });
+    const sNs = PL.ui.stepper(L.controls, { label: "副線圈匝數 N₂", value: 200, min: 20, max: 800, step: 20, unit: "匝", digits: 0, onChange: draw });
+    const sVp = PL.ui.stepper(L.controls, { label: "輸入電壓 V₁", value: 220, min: 10, max: 400, step: 10, unit: "V", digits: 0, onChange: draw });
     const sR = PL.ui.stepper(L.controls, { label: "負載電阻 R", value: 440, min: 10, max: 2000, step: 10, unit: "Ω", digits: 0, onChange: draw });
 
     PL.ui.presets(L.controls, {
@@ -983,7 +983,7 @@
       "最後把電源切成直流：磁通量不再變化，副邊完全沒有輸出。");
 
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rVs = PL.ui.readout(L.readouts, { label: "副線圈電壓 U₂", unit: "V" });
+    const rVs = PL.ui.readout(L.readouts, { label: "副線圈電壓 V₂", unit: "V" });
     const rIs = PL.ui.readout(L.readouts, { label: "副線圈電流 I₂", unit: "A" });
     const rIp = PL.ui.readout(L.readouts, { label: "原線圈電流 I₁", unit: "A" });
     const rP = PL.ui.readout(L.readouts, { label: "功率 P₁ = P₂", unit: "W" });
@@ -991,15 +991,15 @@
     const cz = PL.ui.causality(L.canvasWrap.parentNode, {
       title: "制約關係（誰決定誰）",
       rows: [
-        { name: "電壓", tone: "a", note: "原 → 副：由原線圈電壓和匝數比決定。副邊接什麼負載都不會改變 U₂。" },
+        { name: "電壓", tone: "a", note: "原 → 副：由原線圈電壓和匝數比決定。副邊接什麼負載都不會改變 V₂。" },
         { name: "電流", tone: "b", note: "副 → 原：I₂ 由負載決定，再依匝數比回頭決定 I₁。這是最常被搞反的一條。" },
         { name: "功率", tone: "c", note: "輸出 → 輸入：負載越重，輸出功率越大，輸入功率跟著變大。理想變壓器 P₁ = P₂。" }
       ]
     });
 
     // 原、副線圈上下拖＝多繞或拆掉幾匝；負載燈泡上下拖改電阻（步進器，直接 set 後重畫）
-    const gN1 = PL.ui.handle(cv, relGrip(sNp, 4, "原線圈（上下拖改匝數 n₁）"));
-    const gN2 = PL.ui.handle(cv, relGrip(sNs, 4, "副線圈（上下拖改匝數 n₂）"));
+    const gN1 = PL.ui.handle(cv, relGrip(sNp, 4, "原線圈（上下拖改匝數 N₁）"));
+    const gN2 = PL.ui.handle(cv, relGrip(sNs, 4, "副線圈（上下拖改匝數 N₂）"));
     const gR = PL.ui.handle(cv, relGrip(sR, 8, "負載（上下拖改電阻 R）"));
     /* 理想變壓器：不計損耗，P₁ = P₂ */
     function model() {
@@ -1052,7 +1052,7 @@
         ctx.translate(x, cy); ctx.rotate(Math.PI / 2);
         AP.coilWinding(ctx, 0, 0, half * 2 - 6, 12, turns, true);
         ctx.restore();
-        D.text(ctx, (side === "p" ? "n₁ = " : "n₂ = ") + n + " 匝", x, cy + coreH / 2 + 18,
+        D.text(ctx, (side === "p" ? "N₁ = " : "N₂ = ") + n + " 匝", x, cy + coreH / 2 + 18,
           { color, size: 11, align: "center", weight: "700" });
       }
       coil(cx - coreW / 2, m.n1, PL.col("accent-2"), "p");
@@ -1066,7 +1066,7 @@
       D.line(ctx, lx, ty, lx, by, PL.col("accent-2"), 2);
       D.ring(ctx, lx, cy, 17, PL.col("accent-2"), 2);
       D.text(ctx, m.ac ? "~" : "=", lx, cy + 6, { color: PL.col("accent-2"), size: 17, align: "center", weight: "700" });
-      D.text(ctx, "U₁ = " + PL.fmt(m.U1, 0) + " V", lx + 4, ty - 10, { color: PL.col("accent-2"), size: 11, weight: "700" });
+      D.text(ctx, "V₁ = " + PL.fmt(m.U1, 0) + " V", lx + 4, ty - 10, { color: PL.col("accent-2"), size: 11, weight: "700" });
       D.text(ctx, "I₁ = " + PL.fmt(m.I1, 2) + " A", lx + 4, by + 16, { color: PL.col("accent-2"), size: 11 });
 
       // 副邊迴路
@@ -1094,7 +1094,7 @@
         D.disc(ctx, rx, cy + 22, 3, { fill: PL.col("danger") });
         D.text(ctx, "空載（斷路）", rx, cy + 4, { color: PL.col("text-faint"), size: 10, align: "center" });
       }
-      D.text(ctx, "U₂ = " + PL.fmt(m.U2, 0) + " V", rx - 4, ty - 10,
+      D.text(ctx, "V₂ = " + PL.fmt(m.U2, 0) + " V", rx - 4, ty - 10,
         { color: PL.col("danger"), size: 11, align: "right", weight: "700" });
       D.text(ctx, "I₂ = " + PL.fmt(m.I2, 2) + " A", rx - 4, by + 16,
         { color: PL.col("danger"), size: 11, align: "right" });
@@ -1119,7 +1119,7 @@
       PL.ui.caption(cv, !m.ac
         ? "直流輸入：鐵芯裡的磁通量固定不變，沒有變化就沒有感應電動勢，副線圈完全沒有輸出。變壓器只能變交流。"
         : !m.loaded
-          ? "空載：副線圈仍然有電壓 U₂，但電路斷開所以沒有電流，輸入功率也接近零。電壓與電流是兩回事。"
+          ? "空載：副線圈仍然有電壓 V₂，但電路斷開所以沒有電流，輸入功率也接近零。電壓與電流是兩回事。"
           : "匝數比決定電壓比，電壓比又決定電流比（方向相反）。理想變壓器不產生也不消耗功率：P₁ = P₂。");
     }
 
@@ -1128,7 +1128,7 @@
       draw();
       rVs.set(m.U2, 1); rIs.set(m.I2, 2); rIp.set(m.I1, 2); rP.set(m.P, 1);
 
-      cz.set(0, "U₁ " + PL.fmt(m.U1, 0) + "V　×" + PL.fmt(m.ratio, 2) + " →　U₂ " + PL.fmt(m.U2, 0) + "V");
+      cz.set(0, "V₁ " + PL.fmt(m.U1, 0) + "V　×" + PL.fmt(m.ratio, 2) + " →　V₂ " + PL.fmt(m.U2, 0) + "V");
       cz.set(1, "I₂ " + PL.fmt(m.I2, 2) + "A　×" + PL.fmt(m.ratio, 2) + " →　I₁ " + PL.fmt(m.I1, 2) + "A");
       cz.set(2, "P₂ " + PL.fmt(m.P, 1) + "W　=　P₁ " + PL.fmt(m.P, 1) + "W");
 
@@ -1332,7 +1332,7 @@
   const AP = PL.apparatus;
   const color = () => PL.col("m-color", "#35e0cf");
   /* =========================================================================
-     雙棒導軌：電磁剎車與動量傳遞（對應經典「雙棒導軌模型」）
+     雙棒導軌：電磁煞車與動量傳遞（對應經典「雙棒導軌模型」）
      ========================================================================= */
   PL.register("rail-rods", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
@@ -1344,13 +1344,13 @@
     const sR = PL.ui.slider(L.controls, { label: "迴路電阻 R", min: 0.5, max: 6, step: 0.5, value: 2, unit: "Ω", digits: 1 });
     const sV0 = PL.ui.slider(L.controls, { label: "棒1初速 v₀", min: 1, max: 6, step: 0.5, value: 3, unit: "m/s", digits: 1, onInput: reset });
     PL.ui.note(L.controls,
-      "棒1在磁場裡切割磁力線，迴路出現感應電流：快棒被安培力煞車、慢棒被推動。" +
+      "棒1在磁場裡切割磁力線，迴路出現感應電流：快棒被磁力煞車、慢棒被推動。" +
       "注意 v–t 圖上兩條線收斂到同一條水平線，那就是用動量守恆算出的共同速度，" +
       "少掉的動能變成了迴路的焦耳熱。改變 B 或 R，只改變「多久」收斂，不改變收斂到哪。");
 
     const rEmf = PL.ui.readout(L.readouts, { label: "感應電動勢 ε", unit: "V" });
     const rI = PL.ui.readout(L.readouts, { label: "感應電流 I", unit: "A" });
-    const rF = PL.ui.readout(L.readouts, { label: "安培力 F", unit: "N" });
+    const rF = PL.ui.readout(L.readouts, { label: "磁力 F", unit: "N" });
     const rQ = PL.ui.readout(L.readouts, { label: "已生焦耳熱", unit: "J" });
 
     /* 物理參數：導軌間距 L=0.8 m，兩棒質量各 1 kg，導軌光滑 */
@@ -1421,7 +1421,7 @@
       const p1 = rod(Math.min(x1, x2 - 0.35), c, "棒1");
       const p2 = rod(Math.max(x2, x1 + 0.35), PL.col("accent-3"), "棒2");
       p1Start = mToPx(1.2); grip.place(p1 + v1 * 16, rail1 - 22);
-      // 安培力箭頭：快棒受力與運動反向（煞車）、慢棒同向（推動）——兩棒力等大反向
+      // 磁力箭頭：快棒受力與運動反向（煞車）、慢棒同向（推動）——兩棒力大小相等、方向相反
       const Fnow = sB.get() * Lm * Math.abs(sB.get() * Lm * (v1 - v2) / Math.max(0.05, sR.get()));
       const Flen = Math.min(44, 6 + Fnow * 26);
       if (Flen > 9) {
@@ -1479,7 +1479,7 @@
         t += dt;
         const B = sB.get(), R = sR.get();
         const emf = B * Lm * (v1 - v2), I = emf / R, F = B * Lm * I;
-        // 安培力：快棒減速、慢棒加速（一對交互作用，靠磁場傳遞動量）
+        // 磁力：快棒減速、慢棒加速（一對交互作用，靠磁場傳遞動量）
         v1 -= (F / M1) * dt * Math.sign(v1 - v2 || 1);
         v2 += (F / M2) * dt * Math.sign(v1 - v2 || 1);
         x1 += v1 * dt; x2 += v2 * dt;

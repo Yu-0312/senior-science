@@ -450,7 +450,7 @@
   };
 
 
-  /* 分壓器：滑動變阻器接在電源兩端，滑片與接地端之間取出的電壓 = Vᵢₙ × R₂/(R₁+R₂) */
+  /* 分壓器：可變電阻接在電源兩端，滑片與接地端之間取出的電壓 = Vᵢₙ × R₂/(R₁+R₂) */
   SC["voltage-divider"] = k => {
     const { ctx, W, H, a: Vin, b: q, t, s, c, v: Vo, cfg } = k;
     const benchY = H * 0.8;
@@ -477,7 +477,7 @@
     const fo = { gap: 20 * s, r: 2.3 * s, glow: 4 };
     PL.motion.flow(ctx, [ps.red, { x: ps.red.x, y: benchY + 16 * s }, { x: p.tubeR.x, y: benchY + 16 * s }, p.tubeR, { x: p.tubeR.x, y: tubeY }, { x: p.tubeL.x, y: tubeY }, p.tubeL, { x: p.tubeL.x - 20 * s, y: benchY + 28 * s }, { x: ps.black.x, y: benchY + 28 * s }, ps.black], t * vI * Vin, fo);
     if (Vo > 0.05) PL.motion.flow(ctx, [{ x: rh.slider.x, y: tubeY }, { x: rh.slider.x, y: rodY }, p.rodR, { x: dl.red.x, y: p.rodR.y - 30 * s }, dl.red, { x: dl.red.x, y: byl + 16 * s }, { x: bxl + 8 * s, y: byl + 16 * s }, { x: bxl - 8 * s, y: byl + 16 * s }, { x: dl.black.x, y: jy }, { x: p.tubeL.x - 14 * s, y: jy }, p.tubeL], t * vI * Vo, fo);
-    // 把手：滑動變阻器的滑片（R₂ 佔的比例），以及電源旋鈕（Vᵢₙ）
+    // 把手：可變電阻的滑片（R₂ 佔的比例），以及電源旋鈕（Vᵢₙ）
     const kn = knobAt(20 * s, benchY - 74 * s, 140 * s, 72 * s);
     stOf(k).div = { x0: rx - rw / 2 + 6, w: rw - 12, kn };
     gripOf(k, 0).place(rh.slider.x, rodY - 18);
@@ -825,7 +825,7 @@
   GRIPS["fresnel-diffraction"] = (cv, a, b, st) => [PL.ui.handle(cv, { slider: b, label: "光屏（拖曳改距離 z）",
     toValue: x => { const g = st.fres; return g ? (x - g.px - 30 * g.s) / (g.W * 0.34) * 6 : b.get(); } })];
   GRIPS["voltage-divider"] = (cv, a, b, st, C) => [
-    PL.ui.handle(cv, { slider: b, label: "滑動變阻器的滑片", toValue: x => { const g = st.div; return g ? (x - g.x0) / g.w : b.get(); } }),
+    PL.ui.handle(cv, { slider: b, label: "可變電阻的滑片", toValue: x => { const g = st.div; return g ? (x - g.x0) / g.w : b.get(); } }),
     PL.ui.handle(cv, { slider: a, label: "電源旋鈕（輸入電壓）", toValue: (x, y) => { const g = st.div; return g ? lerpA(C, knobFrac(g.kn, x, y)) : a.get(); } })];
   GRIPS["rc-timer"] = (cv, a, b, st) => [PL.ui.handle(cv, { slider: a, label: "時間游標（拖曳看各時刻）",
     toValue: x => { const g = st.rc; return g ? (x - g.gx0) / (g.gx1 - g.gx0) * 10 : a.get(); } })];

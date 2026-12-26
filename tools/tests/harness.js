@@ -350,6 +350,7 @@ const CORE_ORDER = [
   "js/sim-3d.js",
   "js/sim-tour.js",
   "js/qr.js",
+  "js/search.js",
   "js/sim-share.js"
 ];
 

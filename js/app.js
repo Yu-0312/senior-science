@@ -47,17 +47,17 @@
 
   let activeLearningPath = LEARNING_PATHS[0] ? LEARNING_PATHS[0].id : "";
   const TEXTBOOK_BRIDGES = {
-    kinematics: { junior: "國中自然：速率、平均速度與運動記錄", senior: "高中物理：直線運動、向量與運動圖像", next: "大學普通物理：運動的微分與積分描述", observe: "固定其他條件，只改變一個初始量，對照位置、速度、加速度與圖形。", exam: "遇到題目先選定參考方向，再用圖形的斜率或面積把文字情境翻成物理量。" },
+    kinematics: { junior: "國中自然：速率、平均速度與運動記錄", senior: "高中物理：直線運動、向量與運動關係圖", next: "大學普通物理：運動的微分與積分描述", observe: "固定其他條件，只改變一個初始量，對照位置、速度、加速度與圖形。", exam: "遇到題目先選定參考方向，再用圖形的斜率或面積把文字情境翻成物理量。" },
     newton: { junior: "國中自然：力、摩擦力與生活中的運動", senior: "高中物理：牛頓運動定律、受力圖與平衡", next: "大學力學：多自由度系統與拉格朗日建模", observe: "先辨認每一個力的方向，再改變外力、質量或摩擦力，觀察加速度與平衡如何改變。", exam: "遇到題目先畫受力圖，選座標軸後才列合力方程；摩擦力方向要看相對滑動趨勢。" },
     momentum: { junior: "國中自然：碰撞、反作用與安全緩衝", senior: "高中物理：動量、衝量與碰撞守恆", next: "大學力學：質心系與多維碰撞", observe: "比較作用前後的速度與方向，先圈出系統邊界，再看總量是否改變。", exam: "先判斷碰撞時間內外力衝量是否可忽略；能守恆的是系統總動量，不一定是每個物體的動量。" },
-    energy: { junior: "國中自然：能量轉換、功與簡單機械", senior: "高中物理：功能定理、位能與力學能守恆", next: "大學力學：保守力、勢能函數與廣義能量", observe: "追蹤同一時刻的動能、位能與耗散能，並比較總量是否維持不變。", exam: "先選系統與參考面，再判斷摩擦、外力或彈力是否讓你能直接使用能量守恆。" },
+    energy: { junior: "國中自然：能量轉換、功與簡單機械", senior: "高中物理：功能定理、位能與力學能守恆", next: "大學力學：保守力、位能函數與廣義能量", observe: "追蹤同一時刻的動能、位能與耗散能，並比較總量是否維持不變。", exam: "先選系統與參考面，再判斷摩擦、外力或彈力是否讓你能直接使用能量守恆。" },
     gravity: { junior: "國中自然：重力、重量與天體觀察", senior: "高中物理：圓周運動、萬有引力與衛星", next: "大學力學：軌道、角動量與二體問題", observe: "分開看速度方向、加速度方向與向心力來源，再調整半徑或速率比較關係。", exam: "不要把向心力當成新的一種力；先找出是哪一個真實力提供指向圓心的合力。" },
-    shm: { junior: "國中自然：週期運動、擺與彈簧", senior: "高中物理：簡諧運動、週期、相位與共振", next: "大學物理：微分方程、相空間與受迫振動", observe: "改變振幅、質量或勁度後，同時看位置、速度、能量與時間圖形的相位關係。", exam: "先辨認平衡位置與恢復力方向，再從週期、振幅或相位讀出題目要求的量。" },
-    thermal: { junior: "國中自然：溫度、熱傳遞與物態變化", senior: "高中物理：熱力學、氣體、流體與熱機", next: "大學熱學：狀態方程、熵與不可逆過程", observe: "先分清系統吸熱或放熱，再改變一個狀態量，對照溫度、壓力、體積與能量。", exam: "先寫出系統邊界與能量流向；熱、溫度與內能不是同一個量，單位與守恆條件也不同。" },
+    shm: { junior: "國中自然：週期運動、擺與彈簧", senior: "高中物理：簡諧運動、週期、相位與共振", next: "大學物理：微分方程、相空間與受迫振動", observe: "改變振幅、質量或彈性常數後，同時看位置、速度、能量與時間圖形的相位關係。", exam: "先辨認平衡位置與恢復力方向，再從週期、振幅或相位讀出題目要求的量。" },
+    thermal: { junior: "國中自然：溫度、熱傳遞與物態變化", senior: "高中物理：熱力學、氣體、流體與熱機", next: "大學熱學：狀態方程式、熵與不可逆過程", observe: "先分清系統吸熱或放熱，再改變一個狀態量，對照溫度、壓力、體積與能量。", exam: "先寫出系統邊界與能量流向；熱、溫度與內能不是同一個量，單位與守恆條件也不同。" },
     waves: { junior: "國中自然：波、聲音與振動現象", senior: "高中物理：波速、疊加、干涉、駐波與都卜勒效應", next: "大學物理：傅立葉分析、波動方程與頻譜", observe: "固定介質條件後改變頻率、振幅或相位，觀察波長、節點與合成波如何變化。", exam: "先寫 v=fλ，再依題意判斷哪一個量由波源決定、哪一個量由介質決定。" },
-    optics: { junior: "國中自然：光的直進、反射、折射與色光", senior: "高中物理：幾何光學、干涉、繞射與偏振", next: "大學光學：波前、近場繞射與光譜", observe: "改變光源、元件位置或波長，對照光路、像的位置、條紋或光強分布。", exam: "先畫光路或幾何圖，標出已知距離與角度；再決定應使用成像、折射或波動關係。" },
-    electric: { junior: "國中自然：電流、電壓、電阻與生活電路", senior: "高中物理：電場、直流電路、電容與交流電路", next: "大學電磁學：微分方程、頻率響應與訊號處理", observe: "每次只改一個元件或電源參數，同時讀取電壓、電流與圖形，找出因果關係。", exam: "先標示電流方向、節點與量測位置；串並聯、基爾霍夫定律與能量觀點要依電路結構選用。" },
-    magnetism: { junior: "國中自然：磁鐵、磁場與電流磁效應", senior: "高中物理：安培力、電磁感應、馬達與發電機", next: "大學電磁學：場的疊加、畢奧－沙伐定律與感應方程", observe: "切換電流、磁場或運動方向，先預測再核對向量、指針與感應電壓的方向。", exam: "方向題先用右手定則或楞次定律，大小題再代入向量夾角與有效長度。" },
+    optics: { junior: "國中自然：光的直進、反射、折射與色光", senior: "高中物理：幾何光學、干涉、繞射與偏振", next: "大學光學：波前、近場繞射與光譜", observe: "改變光源、元件位置或波長，對照光路、像的位置、條紋或光強度分布。", exam: "先畫光路或幾何圖，標出已知距離與角度；再決定應使用成像、折射或波動關係。" },
+    electric: { junior: "國中自然：電流、電壓、電阻與生活電路", senior: "高中物理：電場、直流電路、電容與交流電路", next: "大學電磁學：微分方程、頻率響應與訊號處理", observe: "每次只改一個元件或電源參數，同時讀取電壓、電流與圖形，找出因果關係。", exam: "先標示電流方向、節點與量測位置；串並聯、克希荷夫定律與能量觀點要依電路結構選用。" },
+    magnetism: { junior: "國中自然：磁鐵、磁場與電流磁效應", senior: "高中物理：載流導線受的磁力、電磁感應、馬達與發電機", next: "大學電磁學：場的疊加、必歐－沙伐定律與感應方程", observe: "切換電流、磁場或運動方向，先預測再核對向量、指針與感應電壓的方向。", exam: "方向題先用右手定則或冷次定律，大小題再代入向量夾角與有效長度。" },
     modern: { junior: "國中自然：原子、輻射、光譜與宇宙觀察", senior: "高中物理：光電效應、原子模型、核物理與相對論", next: "大學現代物理：量子態、能階與統計詮釋", observe: "改變能量尺度、波長或量子數，觀察量測值是否呈現門檻、離散或統計分布。", exam: "先辨認題目是守恆、量子化、相對論或統計問題；不要把微觀事件的隨機性當成公式失效。" }
   };
   function auditCurriculum() {
@@ -551,7 +551,7 @@
     if (!root) return;
     const { exp, mod } = f;
     const bridge = TEXTBOOK_BRIDGES[mod.id] || {
-      junior: "國中自然：以生活現象建立直覺", senior: "高中物理：以模型、圖像與量測建立關係", next: "大學入門：以更一般的數學模型延伸", observe: "每次只改變一個條件，對照讀數、圖像與現象。", exam: "先把題目的情境翻成物理量與關係式，再選擇合適模型。"
+      junior: "國中自然：以生活現象建立直覺", senior: "高中物理：以模型、圖形與量測建立關係", next: "大學入門：以更一般的數學模型延伸", observe: "每次只改變一個條件，對照讀數、圖形與現象。", exam: "先把題目的情境翻成物理量與關係式，再選擇合適模型。"
     };
     root.innerHTML = "";
 
@@ -1682,50 +1682,32 @@
    * 以前搜尋結果是第三個「畫面」，網址卻沒有跟著變：在實驗頁搜尋之後把字清掉，
    * 畫面停在舊的結果上，點側欄的同一個實驗也回不去（hash 沒變，不會觸發 hashchange）。
    *
-   * 比對範圍：標題、模組名稱、概念、學習重點，以及公式的可讀版本（F = ma、T ∝ √L）。
-   * 標題命中排最前面，其次是模組，最後才是內文。
+   * 怎麼比對在 js/search.js（打開面板才下載）：e=mc2、平拋、多普勒、單擺的週期都找得到。
+   * 那一支載不到時（離線又沒存過）退回最簡單的：標題裡有沒有這幾個字。
    */
-  let searchIndex = null;
-  function buildSearchIndex() {
-    if (searchIndex) return searchIndex;
-    searchIndex = FLAT.map(f => ({
-      f,
-      title: f.exp.title.toLowerCase(),
-      mod: (f.mod.title + " 模組" + f.mod.no + (has3d(f.exp.id) ? " 立體器材 3d" : "")).toLowerCase(),
-      body: (f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula)).toLowerCase()
-    }));
-    return searchIndex;
+  let finder = null;
+  function ensureSearch() {
+    return loadScript(versioned("js/search.js")).then(() => {
+      if (finder || !window.PhysicsLabSearch) return;
+      const S = window.PhysicsLabSearch, index = S.build(FLAT.map(f => ({ f, id: f.exp.id, title: f.exp.title,
+        mod: f.mod.title + " 模組" + f.mod.no + (has3d(f.exp.id) ? " 立體器材 3d" : ""),
+        body: f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula) })));
+      finder = { find: (q, limit) => S.search(index, q, limit), marks: S.marks };
+    }).catch(err => { console.warn(err); });
   }
-  function searchExperiments(query) {
-    const terms = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return [];
-    const squash = text => text.replace(/\s+/g, "");
-    const scored = [];
-    buildSearchIndex().forEach(item => {
-      let score = 0;
-      for (const term of terms) {
-        const t = squash(term);
-        if (item.title.includes(term) || squash(item.title).includes(t)) score += item.title.indexOf(term) === 0 ? 120 : 100;
-        else if (item.mod.includes(term)) score += 40;
-        else if (item.body.includes(term) || squash(item.body).includes(t)) score += 10;
-        else return;   // 每個詞都要命中
-      }
-      scored.push({ item, score });
-    });
-    return scored.sort((a, b) => b.score - a.score || a.item.f.order - b.item.f.order).map(x => x.item.f);
+  function searchExperiments(query, limit) {
+    if (finder) return finder.find(query, limit);
+    const q = (query || "").trim().toLowerCase();
+    return { hits: q ? FLAT.filter(f => f.exp.title.toLowerCase().includes(q)) : [], terms: [], shown: null };
   }
   /* 把命中的字標起來（用 DOM 節點，不經過 innerHTML：查詢字串是使用者輸入） */
   function appendHighlighted(parent, text, terms) {
-    const lower = text.toLowerCase();
     let at = 0;
-    while (at < text.length) {
-      let best = -1, len = 0;
-      terms.forEach(term => { const i = lower.indexOf(term, at); if (i >= 0 && (best < 0 || i < best)) { best = i; len = term.length; } });
-      if (best < 0) break;
-      if (best > at) parent.appendChild(document.createTextNode(text.slice(at, best)));
-      const mark = el("mark", null, parent); mark.textContent = text.slice(best, best + len);
-      at = best + len;
-    }
+    (finder ? finder.marks(text, terms) : []).forEach(([from, to]) => {
+      if (from > at) parent.appendChild(document.createTextNode(text.slice(at, from)));
+      const mark = el("mark", null, parent); mark.textContent = text.slice(from, to);
+      at = to;
+    });
     if (at < text.length) parent.appendChild(document.createTextNode(text.slice(at)));
   }
   const PALETTE_LIMIT = 40;
@@ -1770,8 +1752,7 @@
     if (!list) return;
     list.innerHTML = "";
     const q = (query || "").trim();
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) {
+    if (!q) {
       // 還沒打字：給「接著做」的捷徑，面板一打開就有東西可以按
       const picks = [];
       const last = byId[store.get("pl-last-viewed", "")];
@@ -1787,12 +1768,12 @@
         addPaletteItem(list, f, null);
       });
       const tip = el("p", "palette-tip", list);
-      tip.textContent = "可以打實驗名稱（單擺、透鏡）、概念（動量守恆）或公式裡的符號（F = ma）。";
+      tip.textContent = "可以打實驗名稱（單擺、透鏡）、生活裡的東西（電費、彩虹）或公式（F=ma、E=mc2）。";
       if (count) count.textContent = "共 " + FLAT.length + " 個實驗";
       setPaletteActive(picks.length ? 0 : -1, false);
       return;
     }
-    const hits = searchExperiments(q);
+    const { hits, terms, shown } = searchExperiments(q);
     if (!hits.length) {
       const empty = el("p", "palette-empty", list);
       empty.textContent = "找不到符合「" + q + "」的實驗。換一個說法試試，或到「全部實驗」逐一瀏覽。";
@@ -1800,6 +1781,7 @@
       setPaletteActive(-1, false);
       return;
     }
+    if (shown) { const as = el("p", "palette-tip", list); as.textContent = "顯示「" + shown + "」的結果"; }      // 打楞次、找到的是冷次：說一聲這裡用哪一個寫法
     hits.slice(0, PALETTE_LIMIT).forEach(f => addPaletteItem(list, f, terms));
     if (hits.length > PALETTE_LIMIT) {
       const more = el("p", "palette-tip", list);
@@ -1817,6 +1799,7 @@
     const trigger = $("#search-open"); if (trigger) trigger.setAttribute("aria-expanded", "true");
     if (typeof initial === "string") input.value = initial;
     renderPalette(input.value);
+    if (!finder) ensureSearch().then(() => { if (!root.hidden && input.value.trim()) renderPalette(input.value); });
     input.focus(); input.select();
   }
   function closePalette(restoreFocus) {
@@ -2256,30 +2239,37 @@
     const list = $("#stage-menu-list");
     if (!list) return;
     list.innerHTML = "";
-    const q = (query || "").trim().toLowerCase();
-    let count = 0;
-    C.modules.forEach(m => {
-      const items = m.experiments.filter(exp => !q || exp.title.toLowerCase().includes(q) || m.title.toLowerCase().includes(q));
-      if (!items.length) return;
+    const q = (query || "").trim();
+    const add = (group, exp, color) => {
+      const item = el("button", "stage-menu-item" + (exp.id === currentId ? " current" : ""), group);
+      item.type = "button"; item.textContent = exp.title;
+      if (color) item.style.setProperty("--m-color", color);
+      item.addEventListener("click", () => { closeStageMenu(); location.hash = "#" + exp.id; });
+    };
+    if (q) {
+      // 老師在找要演示的實驗：先看標題、別的說法和模組名稱，都沒有才看內文。最像的排第一個，按 Enter 就是它
+      let hits = searchExperiments(q, 40).hits;
+      if (!hits.length) hits = searchExperiments(q).hits;
+      if (!hits.length) { const empty = el("p", "stage-menu-empty", list); empty.textContent = "找不到符合的實驗"; return; }
+      const group = el("div", "stage-menu-mod", list);
+      hits.forEach(f => add(group, f.exp, f.mod.color));
+      return;
+    }
+    C.modules.forEach((m, i) => {
       const group = el("div", "stage-menu-mod", list);
       group.style.setProperty("--m-color", m.color);
       const head = el("p", "stage-menu-mod-title", group);
-      head.innerHTML = "<span>" + String(C.modules.indexOf(m) + 1).padStart(2, "0") + "</span>";
+      head.innerHTML = "<span>" + String(i + 1).padStart(2, "0") + "</span>";
       head.appendChild(document.createTextNode(m.title));
-      items.forEach(exp => {
-        const item = el("button", "stage-menu-item" + (exp.id === currentId ? " current" : ""), group);
-        item.type = "button"; item.textContent = exp.title;
-        item.addEventListener("click", () => { closeStageMenu(); location.hash = "#" + exp.id; });
-        count++;
-      });
+      m.experiments.forEach(exp => add(group, exp));
     });
-    if (!count) { const empty = el("p", "stage-menu-empty", list); empty.textContent = "找不到符合的實驗"; }
   }
   function openStageMenu() {
     const menu = $("#stage-menu"); if (!menu) return;
     const input = $("#stage-menu-input");
     if (input) input.value = "";
     renderStageMenu("");
+    if (!finder) ensureSearch().then(() => { if (!menu.hidden && input && input.value) renderStageMenu(input.value); });
     menu.hidden = false;
     $("#stage-picker").setAttribute("aria-expanded", "true");
     setTimeout(() => { if (input) input.focus(); }, 0);

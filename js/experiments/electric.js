@@ -223,9 +223,9 @@
     });
 
     function onChange() { /* 參數改變時保持燒毀狀態，讓學生看到後果不會自動消失 */ }
-    // 實物圖上抓滑動變阻器的滑片左右推（串聯模式是兩顆固定電阻盒，沒有滑片可抓）；電池盒上下拖調電壓
+    // 實物圖上抓可變電阻的滑片左右推（串聯模式是兩顆固定電阻盒，沒有滑片可抓）；電池盒上下拖調電壓
     let rhX = 0;
-    const gR = PL.ui.handle(cv, { slider: sR, label: "滑動變阻器滑片（左右推改 R）",
+    const gR = PL.ui.handle(cv, { slider: sR, label: "可變電阻的滑片（左右推改 R）",
       toValue: x => +sR.el.min + (x - rhX) / 80 * (sR.el.max - sR.el.min) });
     const gV = PL.ui.handle(cv, relGrip(sV, 0.12, "電源（上下拖調電壓 V）"));
 
@@ -356,7 +356,7 @@
       }
 
       /* --------------------------------------------------------------
-       * 實物模式：器材擺在桌上（電池盒、閘刀開關、滑動變阻器、燈座）
+       * 實物模式：器材擺在桌上（電池盒、閘刀開關、可變電阻、燈座）
        * -------------------------------------------------------------- */
       function drawPhysical() {
         A.cable(ctx, [{ x: x0, y: y1 }, { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], wireColor, 3.6, 5);
@@ -385,7 +385,7 @@
           A.fuse(ctx, fx, y1, fuseBlown);
         }
 
-        // 滑動變阻器（右側）：滑片位置就是 R 滑桿
+        // 可變電阻（右側）：滑片位置就是 R 滑桿
         const drawRheo = (rx, lab) => {
           A.rheostat(ctx, rx, by + 9, 92, rFrac);
           A.valueChip(ctx, rx + 24, by - 52, lab, "rgba(126,222,190,0.9)");
@@ -488,17 +488,17 @@
     };
   }});
 
-  /* 伏安法量電阻：安培計串聯、電壓計並聯，記錄 U-I 資料 */
+  /* 伏特計與安培計測電阻：安培計串聯、伏特計並聯，記錄 V–I 資料 */
   PL.register("iv-measurement", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const AP = PL.apparatus;
     const cv = PL.canvas.create(L.canvasWrap, 0.58);
-    let records = [], feedback = "調整可變電阻後，記錄一組電壓計與安培計讀值。";
+    let records = [], feedback = "調整可變電阻後，記錄一組伏特計與安培計讀值。";
     PL.ui.section(L.controls, "量測電路");
-    const sE = PL.ui.slider(L.controls, { label: "電源電壓 E", min: 3, max: 12, step: 0.5, value: 9, unit: "V", digits: 1, onInput: () => draw() });
+    const sE = PL.ui.slider(L.controls, { label: "電源電壓 ε", min: 3, max: 12, step: 0.5, value: 9, unit: "V", digits: 1, onInput: () => draw() });
     const sR = PL.ui.slider(L.controls, { label: "被測電阻 R", min: 2, max: 20, step: 1, value: 8, unit: "Ω", digits: 0, onInput: () => { records = []; feedback = "被測電阻已更換，請重新量測。"; draw(); } });
     const sRv = PL.ui.slider(L.controls, { label: "可變電阻 Rᵥ", min: 1, max: 40, step: 1, value: 10, unit: "Ω", digits: 0, onInput: () => draw() });
-    PL.ui.note(L.controls, "量測接線：安培計 A 與被測電阻串聯；電壓計 V 並聯在被測電阻兩端。可直接拖曳滑動變阻器的滑片；播放時導線上的亮點速率正比於電流，電壓計那兩條線幾乎沒有電流流過。");
+    PL.ui.note(L.controls, "量測接線：安培計 A 與被測電阻串聯；伏特計 V 並聯在被測電阻兩端。可直接拖曳可變電阻的滑片；播放時導線上的亮點速率正比於電流，伏特計那兩條線幾乎沒有電流流過。");
     /*
      * 檢視切換：實物圖用新器材（電池盒、圓形電表、編織導線），
      * 電路圖用課本符號，兩者共用同一個迴路外框。
@@ -516,17 +516,17 @@
       if (records.some(p => Math.abs(p.Rv - s.Rv) < 1e-8)) { feedback = "這個可變電阻位置已記錄，請先調整 Rᵥ。"; draw(); return; }
       records.push({ I: s.I, U: s.U, Rv: s.Rv });
       if (records.length > 9) records.shift();
-      feedback = "已記錄第 " + records.length + " 組資料：U=" + PL.fmt(s.U, 2) + " V、I=" + PL.fmt(s.I, 3) + " A。";
+      feedback = "已記錄第 " + records.length + " 組資料：V=" + PL.fmt(s.U, 2) + " V、I=" + PL.fmt(s.I, 3) + " A。";
       draw();
     }, { primary: true });
     PL.ui.button(actions, "清空資料", () => { records = []; feedback = "量測資料已清空。"; draw(); });
     const rI = PL.ui.readout(L.readouts, { label: "安培計 I", unit: "A" });
-    const rU = PL.ui.readout(L.readouts, { label: "電壓計 U", unit: "V" });
-    const rNowR = PL.ui.readout(L.readouts, { label: "目前 U/I", unit: "Ω" });
+    const rU = PL.ui.readout(L.readouts, { label: "伏特計 V", unit: "V" });
+    const rNowR = PL.ui.readout(L.readouts, { label: "目前 V/I", unit: "Ω" });
     const rFit = PL.ui.readout(L.readouts, { label: "作圖斜率 R", unit: "Ω" });
     const rN = PL.ui.readout(L.readouts, { label: "已記錄資料", unit: "組" });
     const note = PL.ui.note(L.controls, feedback);
-    const chart = PL.ui.chart(PL.ui.charts(root), { title: "U-I 量測圖", cap: "水平軸為電流 I、垂直軸為電壓 U；直線斜率即被測電阻 R。" });
+    const chart = PL.ui.chart(PL.ui.charts(root), { title: "V–I 量測圖", cap: "水平軸為電流 I、垂直軸為電壓 V；直線斜率即被測電阻 R。" });
     function state() {
       const E = sE.get(), R = sR.get(), Rv = sRv.get(), I = E / (R + Rv);
       return { E, R, Rv, I, U: I * R };
@@ -541,7 +541,7 @@
     /*
      * 動態：主迴路上的亮點代表流動的電荷，速率正比於電流 I（每 1 A 約 90 px/s），
      * 所以調大 Rᵥ 時整圈一起慢下來——串聯電路電流處處相同。
-     * 理想電壓計內阻極大，並聯的那兩條藍線上電荷不動。
+     * 理想伏特計內阻極大，並聯的那兩條藍線上電荷不動。
      * 指針式電表的指針有轉動慣量與阻尼，換檔或調電阻後會晃一下再停在讀數上。
      */
     let sMain = 0;
@@ -550,8 +550,8 @@
     const clock = PL.motion.clock(dt => { sMain += Math.min(280, 90 * state().I) * dt; draw(dt); });
     const RV_MAX = 40;
     let rhGeo = { x0: 0, span: 1 };
-    // 把手抓滑動變阻器的滑片：滑片離左端越遠，接入電路的電阻線越長
-    const grip = PL.ui.handle(cv, { slider: sRv, label: "滑動變阻器滑片（Rᵥ）", toValue: x => (x - rhGeo.x0) / rhGeo.span * RV_MAX });
+    // 把手抓可變電阻的滑片：滑片離左端越遠，接入電路的電阻線越長
+    const grip = PL.ui.handle(cv, { slider: sRv, label: "可變電阻的滑片（Rᵥ）", toValue: x => (x - rhGeo.x0) / rhGeo.span * RV_MAX });
     function meter(x, y, value, max, label, unit, needle, dt) {
       const { ctx } = cv;
       // 圓形金屬框電表（實物級）；frac 帶動指針，指針用阻尼追隨器擺到讀數
@@ -577,7 +577,7 @@
         AP.symMeter(ctx, W * 0.47, top, "A", PL.fmt(s.I, 2) + " A", ink, MC());
         AP.symRheostat(ctx, rvx, top, false, ink, "Rᵥ=" + s.Rv + "Ω");
         AP.symResistor(ctx, rx, bot, false, ink, "被測 R=" + s.R + "Ω");
-        // 電壓計的並聯跨接線
+        // 伏特計的並聯跨接線
         AP.symWire(ctx, [{ x: rx - 36, y: bot }, { x: rx - 36, y: vy }, { x: vx - 15, y: vy }], "rgba(58,96,168,0.9)", 1.5);
         AP.symWire(ctx, [{ x: rx + 36, y: bot }, { x: rx + 36, y: vy }, { x: vx + 15, y: vy }], "rgba(58,96,168,0.9)", 1.5);
         AP.symJunction(ctx, rx - 36, bot, ink); AP.symJunction(ctx, rx + 36, bot, ink);
@@ -586,7 +586,7 @@
         D.text(ctx, "A 串聯、V 並聯，跟實物圖的位置一一對應", W / 2, 20, { color: PL.col("text-faint"), size: 10, align: "center" });
         grip.hide();
       } else {
-        // 實物圖：編織導線＋電池盒＋圓形電表；右上角是課堂用的滑動變阻器
+        // 實物圖：編織導線＋電池盒＋圓形電表；右上角是課堂用的可變電阻
         const rhW = Math.min(124, W * 0.2), rhX = right - rhW / 2 - 30, frac = PL.clamp(s.Rv / RV_MAX, 0, 1);
         // 先算出變阻器接線柱與滑片位置（與 AP.rheostat 的幾何一致），導線畫完再把變阻器蓋上去
         const rhHw = rhW / 2, rodY = top + 2 - 34;
@@ -617,7 +617,7 @@
       chart.clear();
       const xmax = Math.max(1.3, ...records.map(p => p.I * 1.15), s.I * 1.15), ymax = Math.max(10, ...records.map(p => p.U * 1.15), s.U * 1.15);
       const g = PL.graph(chart, { x: 42, y: 16, w: chart.W - 58, h: chart.H - 40 }, { x0: 0, x1: xmax, y0: 0, y1: ymax });
-      g.frame({ xlabel: "I (A)", ylabel: "U (V)" }); g.grid(5, 5);
+      g.frame({ xlabel: "I (A)", ylabel: "電壓 (V)" }); g.grid(5, 5);
       g.fn(i => s.R * i, { color: MC(), width: 2.1 });
       records.forEach(p => g.dot(p.I, p.U, { color: PL.col("accent-2"), glow: PL.col("accent-2") }));
       g.dot(s.I, s.U, { color: PL.col("warn"), glow: PL.col("warn") });
@@ -628,7 +628,7 @@
     return { stop() { clock.stop(); cv.destroy(); chart.destroy(); }, rerender: () => draw() };
   }});
 
-  /* 閉合電路：伏安法、安阻法、伏阻法與內電阻量測 */
+  /* 閉合電路：用伏特計＋安培計、只用安培計、只用伏特計三種方法量內電阻 */
   PL.register("closed-circuit-emf", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.6);
@@ -636,21 +636,21 @@
 
     PL.ui.section(L.controls, "電源與負載");
     const clearForSourceChange = () => { records = []; feedback = "電源設定已變更，舊的量測資料已清除。"; draw(); };
-    const sE = PL.ui.stepper(L.controls, { label: "電動勢 E", min: 1.5, max: 12, step: 0.5, value: 3, unit: "V", digits: 1, onInput: clearForSourceChange });
+    const sE = PL.ui.stepper(L.controls, { label: "電動勢 ε", min: 1.5, max: 12, step: 0.5, value: 3, unit: "V", digits: 1, onInput: clearForSourceChange });
     const sr = PL.ui.stepper(L.controls, { label: "內電阻 r", min: 0.1, max: 4, step: 0.1, value: 0.5, unit: "Ω", digits: 1, onInput: clearForSourceChange });
     const sR = PL.ui.slider(L.controls, { label: "外電阻 R（滑片）", min: 0.5, max: 30, step: 0.5, value: 12, unit: "Ω", digits: 1, onInput: () => { feedback = ""; draw(); } });
-    PL.ui.section(L.controls, "儀表設定");
-    const sAmRange = PL.ui.select(L.controls, { label: "電流表量程", value: "0.6", options: [{ value: "0.6", label: "0 - 0.6 A" }, { value: "3", label: "0 - 3 A" }], onChange: () => draw() });
-    const sVmRange = PL.ui.select(L.controls, { label: "電壓表量程", value: "3", options: [{ value: "3", label: "0 - 3 V" }, { value: "15", label: "0 - 15 V" }], onChange: () => draw() });
+    PL.ui.section(L.controls, "電表檔位");
+    const sAmRange = PL.ui.select(L.controls, { label: "安培計檔位", value: "0.6", options: [{ value: "0.6", label: "0 - 0.6 A" }, { value: "3", label: "0 - 3 A" }], onChange: () => draw() });
+    const sVmRange = PL.ui.select(L.controls, { label: "伏特計檔位", value: "3", options: [{ value: "3", label: "0 - 3 V" }, { value: "15", label: "0 - 15 V" }], onChange: () => draw() });
     const stateNote = PL.ui.note(L.controls, "閉合開關後可改變滑片位置；每個設定值可記錄成一組量測資料。");
 
     PL.ui.section(L.controls, "量測控制");
     const methodChips = PL.ui.chipGroup(L.controls, {
       value: method,
       options: [
-        { value: "va", label: "伏安法", color: MC() },
-        { value: "ar", label: "安阻法" },
-        { value: "vr", label: "伏阻法" }
+        { value: "va", label: "伏特計＋安培計", color: MC() },
+        { value: "ar", label: "只用安培計" },
+        { value: "vr", label: "只用伏特計" }
       ],
       onChange: value => { method = value; draw(); }
     });
@@ -682,17 +682,17 @@
     const guideNext = PL.ui.button(guideRow, "下一步", () => setGuideStep(guideStep + 1), { primary: true });
 
     const rI = PL.ui.readout(L.readouts, { label: "電流 I", unit: "A" });
-    const rU = PL.ui.readout(L.readouts, { label: "路端電壓 U", unit: "V" });
-    const rIr = PL.ui.readout(L.readouts, { label: "內壓降 Ir", unit: "V" });
+    const rU = PL.ui.readout(L.readouts, { label: "端電壓 V", unit: "V" });
+    const rIr = PL.ui.readout(L.readouts, { label: "內電阻的電壓 Ir", unit: "V" });
     const rP = PL.ui.readout(L.readouts, { label: "負載功率", unit: "W" });
     const rLoss = PL.ui.readout(L.readouts, { label: "內耗功率", unit: "W" });
     const rEta = PL.ui.readout(L.readouts, { label: "效率 η", unit: "%" });
-    const rMeter = PL.ui.readout(L.readouts, { label: "儀表量程狀態", unit: "" });
-    const rFit = PL.ui.readout(L.readouts, { label: "量測擬合 E、r", unit: "" });
+    const rMeter = PL.ui.readout(L.readouts, { label: "電表檔位狀態", unit: "" });
+    const rFit = PL.ui.readout(L.readouts, { label: "量到的 ε、r", unit: "" });
 
     const charts = PL.ui.charts(root);
-    const fitChart = PL.ui.chart(charts, { title: "量測擬合圖", cap: "每次調整外電阻後記錄一點；累積至少兩點即可用對應的線性關係求 E 與 r。" });
-    const charChart = PL.ui.chart(charts, { title: "路端特性 U-I 圖", cap: "開路時 U = E；電流愈大，內壓降 Ir 愈大，路端電壓愈低。" });
+    const fitChart = PL.ui.chart(charts, { title: "由數據求 ε 與 r", cap: "每次調整外電阻後記錄一點；至少兩點就能畫出直線，求出 ε 與 r。" });
+    const charChart = PL.ui.chart(charts, { title: "端電壓與電流的關係（V–I 圖）", cap: "開路時 V = ε；電流愈大，內電阻上的電壓 Ir 愈大，端電壓愈低。" });
 
     function circuitState() {
       const E = sE.get(), r = sr.get(), R = sR.get();
@@ -724,17 +724,17 @@
     }
 
     function measurementMeta() {
-      if (method === "va") return { title: "伏安法：U-I 圖（截距 E、斜率 -r）", x: "I (A)", y: "U (V)", eq: p => p.E - p.r * p.x };
-      if (method === "ar") return { title: "安阻法：1/I-R 圖", x: "R (Ω)", y: "1/I (A⁻¹)", eq: p => (p.x + p.r) / p.E };
-      return { title: "伏阻法：R/U-R 圖", x: "R (Ω)", y: "R/U (Ω/V)", eq: p => (p.x + p.r) / p.E };
+      if (method === "va") return { title: "伏特計＋安培計：V–I 圖（截距 ε、斜率 −r）", x: "I (A)", y: "電壓 (V)", eq: p => p.E - p.r * p.x };
+      if (method === "ar") return { title: "只用安培計：1/I–R 圖", x: "R (Ω)", y: "1/I (A⁻¹)", eq: p => (p.x + p.r) / p.E };
+      return { title: "只用伏特計：R/V–R 圖", x: "R (Ω)", y: "R/V (Ω/V)", eq: p => (p.x + p.r) / p.E };
     }
 
     const GUIDE_STEPS = [
-      "確認電動勢、內電阻與兩個電表量程；預設值可直接開始量測。",
-      "閉合開關，先以 R = 12 Ω 記錄第一組路端電壓與電流。",
+      "確認電動勢、內電阻與兩個電表的檔位；預設值可以直接開始量。",
+      "閉合開關，先以 R = 12 Ω 記錄第一組端電壓與電流。",
       "將外電阻調大到 R = 24 Ω，記錄第二組資料。",
       "將外電阻調小到 R = 3 Ω，記錄第三組資料。",
-      "查看量測擬合圖，將推得的 E、r 與上方設定值比較。"
+      "查看由數據求出來的 ε、r，和上方的設定值比一比。"
     ];
 
     function setGuideStep(next) {
@@ -755,8 +755,8 @@
     /*
      * 動態：
      *  · 主迴路的亮點是流動的電荷，速率正比於電流 I；開關一斷開，整圈電荷立刻停住（I = 0）。
-     *    R 調小時電流變大、亮點加快，同時伏特計讀數下降——內壓降 Ir 變大的直接證據。
-     *  · 電荷穿過電池盒時也在流動：內電阻 r 就在這段路上，所以 E = U + Ir。
+     *    R 調小時電流變大、亮點加快，同時伏特計讀數下降——內電阻上的電壓 Ir 變大的直接證據。
+     *  · 電荷穿過電池盒時也在流動：內電阻 r 就在這段路上，所以 ε = V + Ir。
      *  · 兩個指針式電表有轉動慣量與阻尼：閉合開關或調電阻後，指針晃一下才停在讀數上。
      *  · 閘刀開關合上／拉開有一小段轉動過程。
      */
@@ -767,15 +767,15 @@
     const clock = PL.motion.clock(dt => { sMain += Math.min(300, 160 * circuitState().I) * dt; draw(dt); });
     let rhGeo = { x0: 0, span: 1 };
     const rMin = () => Number(sR.el.min), rMax = () => Number(sR.el.max);
-    // 把手抓滑動變阻器的滑片：滑片離左端越遠，接入電路的電阻線越長，R 越大
-    const grip = PL.ui.handle(cv, { slider: sR, label: "滑動變阻器滑片（外電阻 R）",
+    // 把手抓可變電阻的滑片：滑片離左端越遠，接入電路的電阻線越長，R 越大
+    const grip = PL.ui.handle(cv, { slider: sR, label: "可變電阻的滑片（外電阻 R）",
       toValue: x => rMin() + (x - rhGeo.x0) / rhGeo.span * (rMax() - rMin()) });
 
     function drawCircuit(dt) {
       const { ctx, W, H } = cv, s = circuitState();
       cv.clear(); D.bg(cv);
       const AP = PL.apparatus;
-      /* 俯視的實驗桌：電池盒、閘刀開關、安培計、滑動變阻器、伏特計用導線接成閉合電路 */
+      /* 俯視的實驗桌：電池盒、閘刀開關、安培計、可變電阻、伏特計用導線接成閉合電路 */
       AP.circuitBoard(ctx, W, H, false);
       const top = H * 0.30, bottom = H * 0.76, left = 46, right = W - 44;
       const switchX = left + 64, meterX = W * 0.46, resistorX = W * 0.74, sourceX = W * 0.30;
@@ -783,11 +783,11 @@
       const red = "rgb(186,54,48)", black = "rgb(40,44,52)", blue = "rgb(52,98,178)";
       const meter = (x, y, value, unit, label, limit, needle) => {
         const over = value > limit + 1e-8;
-        // 超量程時指針打到底（略超過滿刻度），未超量程時阻尼擺到讀數
+        // 超出檔位時指針打到底（略超過滿刻度），沒有超出時阻尼擺到讀數
         const f = needle.update(over ? 1.04 : PL.clamp(value / limit, 0, 1), dt, clock.running);
         AP.meter(ctx, x, y, 26, PL.clamp(f, 0, 1.04), label);
-        D.text(ctx, over ? "超量程！" : PL.fmt(value, 2) + " " + unit, x, y + 50, { color: over ? PL.col("danger") : PL.col("text"), size: 11, align: "center", weight: "700" });
-        D.text(ctx, "量程 0–" + PL.fmt(limit, 1) + " " + unit, x, y + 64, { color: PL.col("text-dim"), size: 9, align: "center" });
+        D.text(ctx, over ? "超出範圍！" : PL.fmt(value, 2) + " " + unit, x, y + 50, { color: over ? PL.col("danger") : PL.col("text"), size: 11, align: "center", weight: "700" });
+        D.text(ctx, "範圍 0–" + PL.fmt(limit, 1) + " " + unit, x, y + 64, { color: PL.col("text-dim"), size: 9, align: "center" });
       };
       // 上排：開關 → 安培計 → 變阻器
       const open01 = PL.clamp(blade.update(closed ? 0 : 1, dt, clock.running), 0, 1.05);
@@ -796,11 +796,11 @@
       const rh = AP.rheostat(ctx, resistorX, top + 16, resistorW, PL.clamp((s.R - rMin()) / Math.max(1e-9, rMax() - rMin()), 0, 1));
       rhGeo = { x0: rh.posts.rodL.x, span: rh.posts.rodR.x - rh.posts.rodL.x };
       // 標籤抬高到滑片把手之上，免得被把手蓋住
-      D.text(ctx, (W < 520 ? "R = " : "滑動變阻器 R = ") + PL.fmt(s.R, 1) + " Ω", resistorX, top - 60, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, (W < 520 ? "R = " : "可變電阻 R = ") + PL.fmt(s.R, 1) + " Ω", resistorX, top - 60, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       // 下排：電池盒（內阻 r）與伏特計
       const bh = 44;
       AP.battery(ctx, sourceX - batteryW / 2, bottom - bh / 2, batteryW, bh);
-      D.text(ctx, "E = " + PL.fmt(s.E, 1) + " V　r = " + PL.fmt(s.r, 1) + " Ω", sourceX, bottom + bh / 2 + 18, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, "ε = " + PL.fmt(s.E, 1) + " V　r = " + PL.fmt(s.r, 1) + " Ω", sourceX, bottom + bh / 2 + 18, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       const vmX = W * 0.62, vmY = bottom - 8;
       // 導線（主迴路紅線，伏特計並聯在電池兩端用藍線）
       const jackY = top + 8 + 26 * 1.12 + 4;
@@ -822,7 +822,7 @@
       meter(vmX, vmY, s.U, "V", "V", +sVmRange.get(), needleV);
       grip.place(rh.slider.x, rh.slider.y - 6);
       if (closed) D.arrow(ctx, meterX + 36, top - 18, resistorX - resistorW / 2 - 10, top - 18, { color: PL.col("warn"), width: 1.8, label: "I" });
-      D.text(ctx, closed ? "閉合電路：E = U + Ir" : "開關斷開：I = 0，U = E", W < 520 ? W * 0.36 : W / 2, 24, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
+      D.text(ctx, closed ? "閉合電路：ε = V + Ir" : "開關斷開：I = 0，V = ε", W < 520 ? W * 0.36 : W / 2, 24, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
     }
 
     function drawFitChart(s) {
@@ -844,7 +844,7 @@
       const maxI = Math.max(1, Math.min(20, s.E / s.r));
       charChart.clear(); D.bg(charChart);
       const g = PL.graph(charChart, { x: 38, y: 24, w: charChart.W - 52, h: charChart.H - 42 }, { x0: 0, x1: maxI, y0: 0, y1: Math.max(1, s.E * 1.12) });
-      g.frame({ title: "U-I 特性：開路 U=E，斜率=-r", xlabel: "I (A)", ylabel: "U (V)" }); g.grid(5, 4);
+      g.frame({ title: "V–I 圖：開路時 V = ε，斜率 = −r", xlabel: "I (A)", ylabel: "電壓 (V)" }); g.grid(5, 4);
       g.fn(i => Math.max(0, s.E - i * s.r), { color: "#5aa2ff", width: 2.3 });
       g.dot(0, s.E, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
       if (closed) g.dot(s.I, s.U, { color: PL.col("warn"), glow: PL.col("warn"), r: 4.5 });
@@ -857,13 +857,13 @@
       switchBtn.textContent = closed ? "斷開開關 S" : "閉合開關 S";
       recordBtn.disabled = !closed;
       const defaultNote = closed
-        ? "目前可記錄第 " + (records.length + 1) + " 組資料。改變 R 後再記錄，使用 " + ({ va: "伏安法", ar: "安阻法", vr: "伏阻法" }[method]) + " 擬合。"
+        ? "目前可記錄第 " + (records.length + 1) + " 組資料。改變 R 後再記錄。現在的方法：" + ({ va: "伏特計＋安培計", ar: "只用安培計", vr: "只用伏特計" }[method]) + "。"
         : "開關已斷開，電流為 0。閉合後才能記錄有效量測點。";
       stateNote.textContent = feedback || defaultNote;
       updateGuide(); drawCircuit(dt); drawFitChart(s); drawCharacteristic(s);
       rI.set(s.I, 3); rU.set(s.U, 3); rIr.set(s.drop, 3); rP.set(s.loadP, 3); rLoss.set(s.lossP, 3); rEta.set(s.eta, 1);
-      rMeter.set(ammeterOver || voltmeterOver ? (ammeterOver ? "電流表超量程" : "電壓表超量程") : "量程正常");
-      rFit.set(fit ? "E=" + PL.fmt(fit.E, 2) + " V；r=" + PL.fmt(fit.r, 2) + " Ω" : "記錄至少 2 個不同設定");
+      rMeter.set(ammeterOver || voltmeterOver ? (ammeterOver ? "安培計超出範圍" : "伏特計超出範圍") : "檔位合適");
+      rFit.set(fit ? "ε=" + PL.fmt(fit.E, 2) + " V；r=" + PL.fmt(fit.r, 2) + " Ω" : "記錄至少 2 個不同設定");
     }
 
     cv.onResize(() => draw()); fitChart.onResize(() => draw()); charChart.onResize(() => draw()); draw();

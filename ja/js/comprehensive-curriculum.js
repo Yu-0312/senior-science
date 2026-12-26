@@ -37,7 +37,7 @@
     shm: [
       { id: "physical-pendulum", title: "実体振り子と慣性モーメント", interactive: I, concept: "剛体が固定軸のまわりに小さく振れるとき、周期は慣性モーメント、質量、重心から支点までの距離のすべてで決まります。", formula: R`\( T=2\pi\sqrt{\frac{I}{mgd}},\quad I=I_c+md^2 \)`, points: ["質量の分布が周期に影響する", "どんな振り子も単振り子と同じになるわけではない", "振れが小さければほぼ単振動", "周期から慣性モーメントを調べられる"] },
       { id: "torsion-pendulum", title: "ねじれ振り子とねじれ定数", interactive: I, concept: "物体が細い線をねじると、元にもどろうとする力のモーメントは回転角に比例し、角度についての単振動になります。", formula: R`\( \tau=-\kappa\theta,\quad T=2\pi\sqrt{\frac{I}{\kappa}} \)`, points: ["ねじれ定数はばね定数のようなもの", "慣性モーメントが大きいほど周期は長い", "回転角と、元にもどろうとする力のモーメントは逆向き", "ねじれ振り子で材料の性質を測れる"] },
-      { id: "resonance-phase-lag", title: "強制振動の位相のずれ", interactive: I, concept: "外から加える振動数が系の固有振動数に近づくと、振幅が大きくなり、加える力に対する変位の位相が急に変わります。", formula: R`\( \tan\phi=\frac{2\beta\omega}{\omega_0^2-\omega^2} \)`, points: ["共振の近くで振幅が最大", "振動数が低いときはほぼ同じ位相", "振動数が高いときはほぼ逆の位相", "減衰があるとピークは低く、共振の幅は広くなる"] }
+      { id: "resonance-phase-lag", title: "強制振動の位相のずれ", interactive: I, concept: "外から加える振動数が系の固有振動数に近づくと、振幅が大きくなり、加える力に対する変位の位相が急に変わります。", formula: R`\( \tan\phi=\frac{2\beta\omega}{\omega_0^2-\omega^2},\quad \omega=2\pi f \)`, points: ["共振の近くで振幅が最大", "振動数が低いときはほぼ同じ位相", "振動数が高いときはほぼ逆の位相", "減衰があるとピークは低く、共振の幅は広くなる"] }
     ],
     thermal: [
       {

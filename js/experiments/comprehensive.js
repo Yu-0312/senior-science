@@ -17,7 +17,7 @@
     "reaction-time": lab("reaction", ["車速", 5, 35, 18, "m/s", 0.1, 1], ["反應時間", 0.1, 2, 0.75, "s", 0.01, 2], "反應距離", "m", (v, t) => v * t, (v, t, d) => "尚未煞車前已前進 " + PL.fmt(d, 1) + " m", (x, t) => x * t),
     "lever-machine": lab("lever", ["負載", 20, 1000, 360, "N", 1, 0], ["施力臂 / 阻力臂", 0.2, 5, 2.4, "", 0.1, 1], "所需施力", "N", (load, ratio) => load / ratio, (load, ratio, force) => "力臂比 " + PL.fmt(ratio, 1) + "；施力約 " + PL.fmt(force, 0) + " N", (x, ratio) => x / ratio),
     "pulley-system": lab("pulley", ["負載重量", 50, 1200, 480, "N", 1, 0], ["支撐繩段", 1, 6, 3, "段", 1, 0], "實際施力", "N", (load, segments) => load / segments / 0.82, (load, segments, force) => "考慮摩擦後效率約 82%；施力 " + PL.fmt(force, 0) + " N", (x, segments) => x / segments / 0.82),
-    "contact-pressure": lab("pressure", ["垂直力 F", 80, 1400, 640, "N", 1, 0], ["接觸面積", 2, 500, 80, "cm²", 1, 0], "壓強", "kPa", (force, area) => force / (area * 1e-4) / 1000, (force, area, p) => "面積越小，壓強越大：" + PL.fmt(p, 1) + " kPa", (x, area) => x / (area * 1e-4) / 1000),
+    "contact-pressure": lab("pressure", ["垂直力 F", 80, 1400, 640, "N", 1, 0], ["接觸面積", 2, 500, 80, "cm²", 1, 0], "壓力", "kPa", (force, area) => force / (area * 1e-4) / 1000, (force, area, p) => "面積越小，壓力越大：" + PL.fmt(p, 1) + " kPa", (x, area) => x / (area * 1e-4) / 1000),
     "truss-bridge": lab("truss", ["載重", 100, 3000, 1200, "N", 10, 0], ["橋跨", 2, 20, 8, "m", 0.1, 1], "上弦中央受力", "N", (load, span) => load * span / 8, (load, span, force) => force > load / 2 / Math.sin(Math.atan(24 / span)) ? "最吃力的是上弦中央：橋跨加倍，受力就加倍" : "橋很短：最吃力的反而是斜桿", (x, span) => x * span / 8),
     "water-rocket": lab("rocket", ["噴射推力", 10, 900, 260, "N", 1, 0], ["火箭總質量", 0.1, 4, 1.1, "kg", 0.05, 2], "初始加速度", "m/s²", (thrust, mass) => Math.max(0, thrust / mass - 9.8), (thrust, mass, a) => "淨推力使火箭以 " + PL.fmt(a, 1) + " m/s² 向上加速", (x, mass) => Math.max(0, x / mass - 9.8)),
     "crumple-zone": lab("crumple", ["車輛質量", 300, 2200, 1200, "kg", 10, 0], ["停止時間", 0.03, 1.5, 0.32, "s", 0.01, 2], "平均緩衝力", "kN", (mass, time) => mass * 14 / time / 1000, (mass, time, force) => "把停止時間拉長，平均力降為 " + PL.fmt(force, 1) + " kN", (x, time) => x * 14 / time / 1000),
@@ -27,9 +27,9 @@
     "hydroelectric-power": lab("hydro", ["流量 Q", 0.05, 30, 5.5, "m³/s", 0.05, 2], ["落差 h", 2, 180, 42, "m", 1, 0], "輸出功率", "kW", (flow, height) => 1000 * 9.8 * flow * height * 0.82 / 1000, (flow, height, power) => "渦輪效率取 82%；輸出約 " + PL.fmt(power, 0) + " kW", (x, height) => 1000 * 9.8 * x * height * 0.82 / 1000),
     "wind-turbine": lab("wind", ["葉片半徑", 0.5, 60, 18, "m", 0.1, 1], ["風速", 2, 28, 10, "m/s", 0.1, 1], "輸出功率", "kW", (radius, speed) => 0.5 * 1.2 * Math.PI * radius * radius * Math.pow(speed, 3) * 0.38 / 1000, (radius, speed, power) => "風能取到 38%；輸出約 " + PL.fmt(power, 1) + " kW", (x, speed) => 0.5 * 1.2 * Math.PI * x * x * Math.pow(speed, 3) * 0.38 / 1000),
     "cavendish-balance": lab("cavendish", ["大鉛球質量", 1, 120, 40, "kg", 1, 0], ["球心距離", 0.05, 1.4, 0.32, "m", 0.01, 2], "扭轉角", "μrad", (mass, distance) => 0.8 * mass / (distance * distance), (mass, distance, angle) => "極微弱引力造成約 " + PL.fmt(angle, 2) + " μrad 的偏轉", (x, distance) => 0.8 * x / (distance * distance)),
-    "physical-pendulum": lab("pendulum", ["繞質心的轉動慣量 I_c", 0.02, 2, 0.3, "kg·m²", 0.01, 2], ["質心距離 d", 0.05, 1.5, 0.42, "m", 0.01, 2], "週期 T", "s", pivotPeriod, (inertia, distance, period) => { const best = Math.sqrt(inertia / 2.6); return Math.abs(distance - best) < 0.02 ? "這個 d 擺得最快：d = √(I_c/m)" : distance < best ? "支點太靠近質心：回復力矩小，擺得慢" : "支點離質心夠遠：越來越像單擺，d 越大越慢"; }, pivotPeriod),
+    "physical-pendulum": lab("pendulum", ["繞質心的轉動慣量 I_c", 0.02, 2, 0.3, "kg·m²", 0.01, 2], ["質心距離 d", 0.05, 1.5, 0.42, "m", 0.01, 2], "週期 T", "s", pivotPeriod, (inertia, distance, period) => { const best = Math.sqrt(inertia / 2.6); return Math.abs(distance - best) < 0.02 ? "這個 d 擺得最快：d = √(I_c/m)" : distance < best ? "支點太靠近質心：恢復力矩小，擺得慢" : "支點離質心夠遠：越來越像單擺，d 越大越慢"; }, pivotPeriod),
     "torsion-pendulum": lab("torsion", ["轉動慣量 I", 0.01, 3, 0.48, "kg·m²", 0.01, 2], ["扭轉常數 κ", 0.02, 5, 0.74, "N·m/rad", 0.01, 2], "週期 T", "s", (inertia, kappa) => TAU * Math.sqrt(inertia / kappa), (inertia, kappa, period) => "扭絲越硬，擺動越快：" + PL.fmt(period, 2) + " s", (x, kappa) => TAU * Math.sqrt(x / kappa)),
-    "resonance-phase-lag": lab("phase", ["驅動頻率 f", 0.1, 6, 1.4, "Hz", 0.01, 2], ["固有頻率 f₀", 0.2, 6, 2.1, "Hz", 0.01, 2], "相位差", "°", (frequency, natural) => Math.abs(Math.atan2(0.35 * frequency * natural, natural * natural - frequency * frequency) * 180 / Math.PI), (frequency, natural, phase) => "接近共振時相位快速跨越；目前 " + PL.fmt(phase, 0) + "°", (x, natural) => Math.abs(Math.atan2(0.35 * x * natural, natural * natural - x * x) * 180 / Math.PI)),
+    "resonance-phase-lag": lab("phase", ["驅動頻率 f", 0.1, 6, 1.4, "Hz", 0.01, 2], ["自然頻率 f₀", 0.2, 6, 2.1, "Hz", 0.01, 2], "相位差", "°", (frequency, natural) => Math.abs(Math.atan2(0.35 * frequency * natural, natural * natural - frequency * frequency) * 180 / Math.PI), (frequency, natural, phase) => "接近共振時相位快速跨越；目前 " + PL.fmt(phase, 0) + "°", (x, natural) => Math.abs(Math.atan2(0.35 * x * natural, natural * natural - x * x) * 180 / Math.PI)),
     "density-lab": lab("density", ["物體質量", 10, 2000, 420, "g", 1, 0], ["物體體積", 10, 1800, 520, "cm³", 1, 0], "物體密度", "g/cm³", (mass, volume) => mass / volume, (mass, volume, density) => density < 1 ? "密度小於水，會漂浮" : density > 1 ? "密度大於水，會下沉" : "密度接近水，可懸浮", (x, volume) => x / volume),
     "atmospheric-pressure": lab("atmosphere", ["海拔高度", 0, 5000, 350, "m", 10, 0], ["半球開口面積", 0.01, 0.24, 0.08, "m²", 0.01, 2], "壓差合力", "kN", (height, area) => 101.3 * Math.exp(-height / 8500) * area, (height, area, force) => "外界大氣壓造成 " + PL.fmt(force, 2) + " kN 合力", (x, area) => 101.3 * Math.exp(-x / 8500) * area),
     "surface-tension": lab("surface", ["毛細管半徑", 0.1, 2.5, 0.45, "mm", 0.01, 2], ["液面張力 γ", 0.02, 0.09, 0.072, "N/m", 0.001, 3], "毛細上升高度", "cm", (radius, gamma) => 2 * gamma * 0.94 / (1000 * 9.8 * radius * 1e-3) * 100, (radius, gamma, height) => "管徑越細，液面上升越高：" + PL.fmt(height, 2) + " cm", (x, gamma) => 2 * gamma * 0.94 / (1000 * 9.8 * x * 1e-3) * 100)
@@ -243,8 +243,8 @@
     TX(ctx, "陷入約 " + PL.fmt(dep, 0) + " cm", ax + 8 * s, gy + dp / 2 + 4, 12);
     D.arrow(ctx, cx - ph * 0.5, footY - ph * 1.08, cx - ph * 0.5, footY - ph * 1.08 + clamp(20 + F * 0.05, 20, 90) * s, { color: "#e0473c", width: 3, label: "F = " + PL.fmt(F, 0) + " N", lsize: 11, lx: -64 });
     TX(ctx, "腳下：" + ["高跟鞋", "雪靴", "雪鞋（踩雪板）"][kind] + "，接觸面積 " + PL.fmt(A, 0) + " cm²", W / 2, H - 16 * s, 12, "center");
-    TX(ctx, "p = F / A", W - 18 * s, 44 * s, 13, "right");
-    label(ctx, 20, 18, "壓強 p", PL.fmt(p, 1) + " kPa", c);
+    TX(ctx, "P = F / A", W - 18 * s, 44 * s, 13, "right");
+    label(ctx, 20, 18, "壓力 P", PL.fmt(p, 1) + " kPa", c);
   };
 
   /* 桁架橋：冰棒棍橋樑架在兩張桌子之間，中央吊重物，受壓紅、受拉藍 */
@@ -971,7 +971,7 @@
     "cavendish-balance": "卡文迪西用扭秤量到兩球之間極微弱的萬有引力，並由此算出重力常數 G",
     "physical-pendulum": "複擺的週期由轉動慣量和支點到質心的距離決定，和長度 L = I/(md) 的單擺週期相同",
     "torsion-pendulum": "扭擺的週期 T = 2π√(I/κ)；「400 天鐘」就是利用扭擺週期很長來計時",
-    "resonance-phase-lag": "驅動頻率低時物體跟著動；接近固有頻率時落後 90°、振幅最大；頻率很高時幾乎反相",
+    "resonance-phase-lag": "驅動頻率低時物體跟著動；接近自然頻率時落後 90°、振幅最大；頻率很高時幾乎反相",
     "density-lab": "密度 = 質量 ÷ 體積：比水小的物體浮在水面，比水大的物體沉到底",
     "atmospheric-pressure": "馬德堡半球：球內抽成真空，大氣壓把兩半球緊緊壓住；高山上氣壓較小，比較容易拉開",
     "surface-tension": "表面張力讓水沿著細管往上爬：管徑越細，水面上升越高"

@@ -1420,7 +1420,7 @@
       attach(p, 0, a, 0, -U.wSize(0.5).h / 2); attach(p, 1, b, 0, -U.wSize(0.2).h / 2);
       const s = S("sensor", 320, 70, { mode: "v" }); attach(s, 0, a);
     } },
-    { name: "水平拋射與斜拋", desc: "初速 4 m/s、仰角 45°", build() {
+    { name: "水平拋射與斜向拋射", desc: "初速 4 m/s、仰角 45°", build() {
       S("ball", 30, WORLD.floor - 5, { r: 4, m: 0.1, e: 0.5, v0: 4, ang0: 45 });
       const r = S("ruler", 200, WORLD.floor - 4); r.ends = [{ x: 30, y: WORLD.floor - 1, at: null }, { x: 230, y: WORLD.floor - 1, at: null }];
       const s = S("sensor", 300, 50, { mode: "h" }); attach(s, 0, state.items[0]);

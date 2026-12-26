@@ -54,47 +54,47 @@ function open(id) {
 R.section("變壓器：理想變壓器的四條關係");
 {
   const s = open("transformer");
-  s.set("原線圈匝數 n₁", 200); s.set("副線圈匝數 n₂", 400);
-  s.set("輸入電壓 U₁", 220); s.set("負載電阻 R", 440);
-  R.ok(Math.abs(s.get("副線圈電壓 U₂") - 440) < 1e-6, "U₂ = U₁·n₂/n₁ = 440 V",
-    "得 " + PL.fmt(s.get("副線圈電壓 U₂"), 2));
-  R.ok(Math.abs(s.get("副線圈電流 I₂") - 1) < 1e-6, "I₂ = U₂/R = 1 A",
+  s.set("原線圈匝數 N₁", 200); s.set("副線圈匝數 N₂", 400);
+  s.set("輸入電壓 V₁", 220); s.set("負載電阻 R", 440);
+  R.ok(Math.abs(s.get("副線圈電壓 V₂") - 440) < 1e-6, "V₂ = V₁·n₂/n₁ = 440 V",
+    "得 " + PL.fmt(s.get("副線圈電壓 V₂"), 2));
+  R.ok(Math.abs(s.get("副線圈電流 I₂") - 1) < 1e-6, "I₂ = V₂/R = 1 A",
     "得 " + PL.fmt(s.get("副線圈電流 I₂"), 3));
   R.ok(Math.abs(s.get("原線圈電流 I₁") - 2) < 1e-6, "I₁ = I₂·n₂/n₁ = 2 A",
     "得 " + PL.fmt(s.get("原線圈電流 I₁"), 3));
-  R.ok(Math.abs(s.get("功率 P₁ = P₂") - 440) < 1e-6, "P = U₂I₂ = 440 W",
+  R.ok(Math.abs(s.get("功率 P₁ = P₂") - 440) < 1e-6, "P = V₂I₂ = 440 W",
     "得 " + PL.fmt(s.get("功率 P₁ = P₂"), 2));
 
-  R.section("變壓器：功率守恆 U₁I₁ = U₂I₂（多組匝數比抽驗）");
+  R.section("變壓器：功率守恆 V₁I₁ = V₂I₂（多組匝數比抽驗）");
   const bad = [];
   [[100, 400], [400, 100], [200, 200], [60, 180]].forEach(([n1, n2]) => {
-    s.set("原線圈匝數 n₁", n1); s.set("副線圈匝數 n₂", n2);
+    s.set("原線圈匝數 N₁", n1); s.set("副線圈匝數 N₂", n2);
     const p1 = s.get("原線圈電流 I₁") * 220;
-    const p2 = s.get("副線圈電壓 U₂") * s.get("副線圈電流 I₂");
+    const p2 = s.get("副線圈電壓 V₂") * s.get("副線圈電流 I₂");
     if (Math.abs(p1 - p2) > 1e-6) bad.push(n1 + ":" + n2 + " → " + PL.fmt(p1, 2) + " ≠ " + PL.fmt(p2, 2));
   });
   R.ok(bad.length === 0, "四組匝數比都滿足 P₁ = P₂", bad.join("；"));
 
   R.section("變壓器：因果方向");
-  s.set("原線圈匝數 n₁", 200); s.set("副線圈匝數 n₂", 200); s.set("負載電阻 R", 440);
-  const u2a = s.get("副線圈電壓 U₂"), i1a = s.get("原線圈電流 I₁");
+  s.set("原線圈匝數 N₁", 200); s.set("副線圈匝數 N₂", 200); s.set("負載電阻 R", 440);
+  const u2a = s.get("副線圈電壓 V₂"), i1a = s.get("原線圈電流 I₁");
   s.set("負載電阻 R", 110);        // 負載變重
-  R.ok(Math.abs(s.get("副線圈電壓 U₂") - u2a) < 1e-6,
-    "換負載不改變 U₂（電壓由原邊決定）", PL.fmt(u2a, 1) + " → " + PL.fmt(s.get("副線圈電壓 U₂"), 1));
+  R.ok(Math.abs(s.get("副線圈電壓 V₂") - u2a) < 1e-6,
+    "換負載不改變 V₂（電壓由原邊決定）", PL.fmt(u2a, 1) + " → " + PL.fmt(s.get("副線圈電壓 V₂"), 1));
   R.ok(s.get("原線圈電流 I₁") > i1a * 3.5,
     "負載變重 → I₁ 跟著變大（電流由副邊決定）",
     PL.fmt(i1a, 2) + " A → " + PL.fmt(s.get("原線圈電流 I₁"), 2) + " A");
 
   R.section("變壓器：直流與空載");
   R.ok(s.chip("直流 ="), "找得到直流切換");
-  R.ok(Math.abs(s.get("副線圈電壓 U₂")) < 1e-9, "直流輸入 → 副邊沒有電壓",
-    "得 " + s.get("副線圈電壓 U₂"));
+  R.ok(Math.abs(s.get("副線圈電壓 V₂")) < 1e-9, "直流輸入 → 副邊沒有電壓",
+    "得 " + s.get("副線圈電壓 V₂"));
   R.ok(/直流/.test(s.verdict()), "判定指出直流不會有輸出", s.verdict());
   s.chip("交流 ~");
   s.chip("空載");
-  R.ok(s.get("副線圈電壓 U₂") > 0 && Math.abs(s.get("副線圈電流 I₂")) < 1e-9,
+  R.ok(s.get("副線圈電壓 V₂") > 0 && Math.abs(s.get("副線圈電流 I₂")) < 1e-9,
     "空載 → 有電壓、沒有電流",
-    "U₂ = " + PL.fmt(s.get("副線圈電壓 U₂"), 1) + " V，I₂ = " + s.get("副線圈電流 I₂"));
+    "V₂ = " + PL.fmt(s.get("副線圈電壓 V₂"), 1) + " V，I₂ = " + s.get("副線圈電流 I₂"));
 
   R.section("變壓器：因果面板存在且三列");
   R.ok(s.root.querySelectorAll(".sim-causality-row").length === 3, "三列制約關係");
@@ -102,40 +102,40 @@ R.section("變壓器：理想變壓器的四條關係");
   s.stop();
 }
 
-R.section("交流發電機：E₀ = nBAω");
+R.section("交流發電機：ε₀ = NBAω");
 {
   const s = open("ac-generator");
   const A = 0.02;
   [[50, 0.5, 3], [100, 1.0, 2], [20, 2.0, 8]].forEach(([n, B, w]) => {
-    s.set("匝數 n", n); s.set("磁感應強度 B", B); s.set("角速度 ω", w);
+    s.set("匝數 N", n); s.set("磁場 B", B); s.set("角速度 ω", w);
     const want = n * B * A * w;
-    R.ok(Math.abs(s.get("峰值 E₀ = nBAω") - want) < 1e-9,
-      "n=" + n + " B=" + B + " ω=" + w + " → E₀ = " + PL.fmt(want, 3),
-      "得 " + PL.fmt(s.get("峰值 E₀ = nBAω"), 3));
+    R.ok(Math.abs(s.get("峰值 ε₀ = NBAω") - want) < 1e-9,
+      "n=" + n + " B=" + B + " ω=" + w + " → ε₀ = " + PL.fmt(want, 3),
+      "得 " + PL.fmt(s.get("峰值 ε₀ = NBAω"), 3));
   });
-  R.ok(Math.abs(s.get("有效值 E₀/√2") - s.get("峰值 E₀ = nBAω") / Math.SQRT2) < 1e-9,
+  R.ok(Math.abs(s.get("有效值 ε₀/√2") - s.get("峰值 ε₀ = NBAω") / Math.SQRT2) < 1e-9,
     "有效值 = 峰值 / √2");
   R.ok(Math.abs(s.get("週期 T") - 2 * Math.PI / 8) < 1e-9, "T = 2π/ω");
 
   R.section("交流發電機：中性面的磁通量最大，但電動勢為零");
-  s.set("匝數 n", 50); s.set("磁感應強度 B", 0.5); s.set("角速度 ω", 3);
+  s.set("匝數 N", 50); s.set("磁場 B", 0.5); s.set("角速度 ω", 3);
   // 建置後 t = 0 就在中性面
-  R.ok(Math.abs(s.get("瞬時電動勢 e")) < 1e-9, "中性面 e = 0",
-    "得 " + s.get("瞬時電動勢 e"));
+  R.ok(Math.abs(s.get("瞬時電動勢 ε")) < 1e-9, "中性面 ε = 0",
+    "得 " + s.get("瞬時電動勢 ε"));
   R.ok(Math.abs(s.get("磁通量 Φ（單匝）") - 0.5 * 0.02) < 1e-9,
     "中性面 Φ 為最大值 BA = 0.01 Wb", "得 " + PL.fmt(s.get("磁通量 Φ（單匝）"), 4));
   R.ok(Math.abs(s.get("轉角 θ（從中性面起）")) < 1e-9, "轉角從中性面起算為 0°");
   R.ok(/中性面/.test(s.verdict()), "判定指出正在通過中性面", s.verdict());
 
-  R.section("交流發電機：轉四分之一週期後 e 達峰值、Φ 歸零");
+  R.section("交流發電機：轉四分之一週期後 ε 達峰值、Φ 歸零");
   {
     const loop = (s.ctx.loops || [])[0];
     const quarter = (2 * Math.PI / 3) / 4;
     for (let i = 0; i < Math.round(quarter * 200); i++) loop.stepOnce(1 / 200);
     if (s.api.rerender) s.api.rerender();
-    R.ok(Math.abs(Math.abs(s.get("瞬時電動勢 e")) - s.get("峰值 E₀ = nBAω")) < 0.02,
+    R.ok(Math.abs(Math.abs(s.get("瞬時電動勢 ε")) - s.get("峰值 ε₀ = NBAω")) < 0.02,
       "四分之一週期後 |e| 達峰值",
-      PL.fmt(Math.abs(s.get("瞬時電動勢 e")), 3) + " vs " + PL.fmt(s.get("峰值 E₀ = nBAω"), 3));
+      PL.fmt(Math.abs(s.get("瞬時電動勢 ε")), 3) + " vs " + PL.fmt(s.get("峰值 ε₀ = NBAω"), 3));
     R.ok(Math.abs(s.get("磁通量 Φ（單匝）")) < 0.0005, "同一刻 Φ 過零",
       "得 " + PL.fmt(s.get("磁通量 Φ（單匝）"), 5));
   }

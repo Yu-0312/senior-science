@@ -466,7 +466,7 @@
      反射光的偏振（布魯斯特角）
      入射雷射是非偏振光：沿光線同時畫「點」（垂直入射面＝平行水面的振動 s）
      與「短線」（在入射面內的振動 p），大小代表振幅。反射與折射依菲涅耳公式分配；
-     tan θB = n₂/n₁ 時 Rp = 0，反射光只剩點——完全偏振，且反射光 ⟂ 折射光。
+     tan θ_B = n₂/n₁ 時 Rp = 0，反射光只剩點——完全偏振，且反射光 ⟂ 折射光。
      偏光片正面朝向觀察者：透光軸水平（φ = 0）讓 s 通過，鉛直（太陽眼鏡）擋掉 s。
      ===================================================================== */
   function fresnel(n1, n2, ti) {
@@ -504,15 +504,15 @@
     const sP = PL.ui.slider(L.controls, { label: "偏光板の透過軸と水平のなす角 φ", min: 0, max: 180, step: 1, value: 0, unit: "°", digits: 0, onInput: () => draw() });
     const thB = () => Math.atan(sN.get()) / DEG;
     PL.ui.presets(L.controls, { label: "出題の場面", options: [
-      { label: "水 n = 1.33", hint: "θB ≈ 53°", apply: () => { sN.set(1.33); draw(); } },
-      { label: "ガラス n = 1.50", hint: "θB ≈ 56°", apply: () => { sN.set(1.5); draw(); } },
-      { label: "ブリュースター角にする", hint: "tan θB = n₂/n₁", apply: () => { sTh.set(Math.round(thB() * 2) / 2); draw(); } },
+      { label: "水 n = 1.33", hint: "θ_B ≈ 53°", apply: () => { sN.set(1.33); draw(); } },
+      { label: "ガラス n = 1.50", hint: "θ_B ≈ 56°", apply: () => { sN.set(1.5); draw(); } },
+      { label: "ブリュースター角にする", hint: "tan θ_B = n₂/n₁", apply: () => { sTh.set(Math.round(thB() * 2) / 2); draw(); } },
       { label: "偏光サングラスをかける", hint: "透過軸が鉛直で、水平に振動するまぶしい光をさえぎる", apply: () => { sP.set(90); draw(); } }
     ]});
     PL.ui.note(L.controls, "青い点＝入射面に垂直（水面に平行）な振動、緑の短い線＝入射面の中の振動です。レーザーポインターを引くと入射角が変わり、偏光板の金色の取っ手を回すと照度計の値が変わります。");
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rB = PL.ui.readout(L.readouts, { label: "ブリュースター角 θB = tan⁻¹ n₂", unit: "°" });
-    const rT = PL.ui.readout(L.readouts, { label: "屈折角 θt", unit: "°" });
+    const rB = PL.ui.readout(L.readouts, { label: "ブリュースター角 θ_B = tan⁻¹ n₂", unit: "°" });
+    const rT = PL.ui.readout(L.readouts, { label: "屈折角 θ_t", unit: "°" });
     const rAng = PL.ui.readout(L.readouts, { label: "反射光と屈折光のなす角", unit: "°" });
     const rR = PL.ui.readout(L.readouts, { label: "反射率 R（偏光していない光を入れた場合）", unit: "%" });
     const rPol = PL.ui.readout(L.readouts, { label: "反射光の偏光度", unit: "%" });
@@ -565,11 +565,11 @@
       polMarks(ctx, las, P0, t, v, 1, 1, 1);
       polMarks(ctx, P0, pc, t, v, aS / mx, aP / mx, 0.65 + 0.35 * Math.min(1, R * 5));
       polMarks(ctx, P0, tEnd, t, v / n2, tS / mt, tP / mt, 0.9);
-      // 角度：θ₁、θt，以及反射光與折射光的夾角
+      // 角度：θ₁、θ_t，以及反射光與折射光的夾角
       arcA(ctx, X0, ys, 34, -Math.PI / 2 - th, -Math.PI / 2, col("text"));
       T(ctx, "θ₁", X0 - 8 - 40 * Math.sin(th / 2), ys - 40 * Math.cos(th / 2), { size: 12, align: "right", color: col("text"), weight: "700" });
       arcA(ctx, X0, ys, 34, Math.PI / 2 - tt, Math.PI / 2, col("text"));
-      T(ctx, "θt", X0 + 6 + 40 * Math.sin(tt / 2), ys + 44 * Math.cos(tt / 2) + 4, { size: 12, color: col("text"), weight: "700" });
+      T(ctx, "θ_t", X0 + 6 + 40 * Math.sin(tt / 2), ys + 44 * Math.cos(tt / 2) + 4, { size: 12, color: col("text"), weight: "700" });
       const angR = -(Math.PI / 2 - th), angT = Math.PI / 2 - tt, between = 180 - (th + tt) / DEG, atB = Math.abs(th - tB) < 0.6 * DEG;
       if (atB) {
         const k = 14, a = { x: Math.cos(angR) * k, y: Math.sin(angR) * k }, b = { x: Math.cos(angT) * k, y: Math.sin(angT) * k };
@@ -598,16 +598,16 @@
         gr.vline(th / DEG, { color: col("danger"), width: 1.4 });
         gr.label(22, 0.9, "Rs（点）", { color: sc, size: 10.5 });
         gr.label(22, 0.76, "Rp（線）", { color: pcl, size: 10.5 });
-        gr.label(tB / DEG, 0.3, "θB", { color: col("ok"), size: 11, dx: 3, weight: "700" });
+        gr.label(tB / DEG, 0.3, "θ_B", { color: col("ok"), size: 11, dx: 3, weight: "700" });
       }
-      card(ctx, 12, 12, [["tan θB = n₂ / n₁", col("text"), "700"], ["θB = tan⁻¹(" + n2.toFixed(2) + ") = " + fmt(tB / DEG, 1) + "°", col("ok"), "600"], ["θB + θt = 90°", col("text")]], { size: 12 });
+      card(ctx, 12, 12, [["tan θ_B = n₂ / n₁", col("text"), "700"], ["θ_B = tan⁻¹(" + n2.toFixed(2) + ") = " + fmt(tB / DEG, 1) + "°", col("ok"), "600"], ["θ_B + θ_t = 90°", col("text")]], { size: 12 });
 
       hLas.place(las.x, las.y);
       hPol.place(pc.x + Math.sin(phi - Math.PI / 2) * 30, pc.y - Math.cos(phi - Math.PI / 2) * 30);
       const pol = (F.Rs - F.Rp) / (F.Rs + F.Rp);
       rB.set(tB / DEG, 1); rT.set(tt / DEG, 1); rAng.set(between, 1); rR.set(R * 100, 2); rPol.set(pol * 100, 1); rI.set(Iout * 100, 2);
       if (atB) vd.set("ブリュースター角：反射光は入射面に垂直（水面に平行）な振動だけになり、完全に偏光する。しかも反射光 ⟂ 屈折光" + (Iout < 0.002 ? "。偏光板の透過軸が鉛直なので、まぶしい光は完全にさえぎられる" : ""), "ok");
-      else vd.set("反射光は一部だけ偏光している（偏光度 " + fmt(pol * 100, 0) + "%）：入射角を" + (th < tB ? "もっと大きくして" : "もっと小さくして") + " θB = " + fmt(tB / DEG, 1) + "° にすると完全に偏光する", "info");
+      else vd.set("反射光は一部だけ偏光している（偏光度 " + fmt(pol * 100, 0) + "%）：入射角を" + (th < tB ? "もっと大きくして" : "もっと小さくして") + " θ_B = " + fmt(tB / DEG, 1) + "° にすると完全に偏光する", "info");
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };

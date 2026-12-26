@@ -39,7 +39,7 @@
     const sN1 = PL.ui.slider(L.controls, { label: "媒質 1 の屈折率 n₁", min: 1, max: 2.4, step: 0.05, value: 1, unit: "", digits: 2, onInput: () => draw() });
     const sN2 = PL.ui.slider(L.controls, { label: "媒質 2 の屈折率 n₂", min: 1, max: 2.4, step: 0.05, value: 1.5, unit: "", digits: 2, onInput: () => draw() });
     const rTh2 = PL.ui.readout(L.readouts, { label: "屈折角 θ₂", unit: "°" });
-    const rTIR = PL.ui.readout(L.readouts, { label: "臨界角 θc", unit: "°" });
+    const rTIR = PL.ui.readout(L.readouts, { label: "臨界角 θ_c", unit: "°" });
     // 直接抓雷射筆繞盤心轉：位置換算成與法線的夾角
     let cx0 = 0, cy0 = 0;
     const grip = PL.ui.handle(cv, { slider: sTh, label: "レーザーポインター（入射角）",

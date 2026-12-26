@@ -1011,8 +1011,8 @@
         D.text(ctx, ((xn(k + 1) - xn(k)) * 100).toFixed(1), (a1 + a2) / 2, ty + 31,
           { color: PL.col("text-faint"), size: 9, align: "center" });
       }
-      D.text(ctx, W < 520 ? "灰字是點距（cm）；紅圈是計數點，每 0.1 s 一個"
-        : "灰字是點距（cm）。紅圈＝計數點：每 5 個間隔取 1 點（0.1 s），先量 O 到各計數點的距離再相減", tapeX0, ty + 45,
+      D.text(ctx, W < 520 ? "灰字是點距（cm）；紅圈是取的點，每 0.1 s 一個"
+        : "灰字是點距（cm）。紅圈＝取的點：每 5 個間隔取 1 點（0.1 s），先量 O 到各紅圈的距離再相減", tapeX0, ty + 45,
         { color: PL.col("text-faint"), size: 9.5 });
 
       /* ---------- 讀數 ---------- */

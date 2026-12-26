@@ -167,7 +167,9 @@
       D.line(ctx, SX, SY, pA.x, pA.y, LT() ? "rgba(150,80,20,0.7)" : "rgba(255,200,140,0.7)", 1.2);
       D.arrow(ctx, pA.x, pA.y, pA.x + dx / dl * v * 4.2, pA.y + dy / dl * v * 4.2, { color: col("accent-2"), width: 2, head: 7 });
       AP.planet(ctx, pA.x, pA.y, 8, [214, 120, 70]);
-      T(ctx, "A  v = " + fm(v * VK, 1) + " km/s", pA.x + 12, pA.y - 12, { color: col("text"), size: 11, weight: "700" });
+      // 走到兩張說明卡底下時，速率改寫在行星下面
+      const cw = Math.min(220, W - SX - 16), under = pA.y < 124 && (pA.x + 116 > W - cw - 12 || pA.x < 16 + Math.min(262, SX - 40));
+      T(ctx, "A  v = " + fm(v * VK, 1) + " km/s", pA.x + 12, pA.y + (under ? 24 : -12), { color: col("text"), size: 11, weight: "700" });
       // 行星 B
       const bx = SX + aB * s * Math.cos(thB), by = SY - aB * s * Math.sin(thB);
       AP.planet(ctx, bx, by, 7, [70, 140, 230], "earth");
@@ -180,7 +182,6 @@
         ["どの部分も Δt = T/12 で、面積はすべて " + fm(Math.PI * a * b / 12, 3) + " AU²", col("text-dim"), 10.5],
         ["r₁v₁ = r₂v₂：" + fm(rp * v1 * VK, 1) + " = " + fm(ra * v2 * VK, 1) + " AU·km/s", col("text"), 11]
       ]);
-      const cw = Math.min(220, W - SX - 16);
       card(ctx, W - cw - 12, 12, cw, [
         ["第 3 法則：T² ∝ a³", col("accent-2"), 12, "700"],
         ["A：a = " + fm(a, 2) + " AU，T = " + fm(TA, 2) + " 年", col("text"), 11],
@@ -921,7 +922,7 @@
       ]);
       const I1 = 1 / (r1 * r1);
       rLam.set(la, 3); rR1.set(r1, 3); rR2.set(r2, 3); rDr.set(nl, 2); rI.set(I / I1, 2); rDb.set(dB, 1); rSp.set(la * Ld / d, 2);
-      vd.set(fr < 0.12 ? "強め合い：大きく聞こえる（スピーカー 1 つのときの約 " + fm(I / I1, 1) + " 倍）" : fr > 0.38 ? "弱め合い：小さく聞こえる（2 つの波がほぼ打ち消し合う）" : "強め合いと弱め合いのあいだ", fr < 0.12 ? "ok" : fr > 0.38 ? "info" : "warn", I / mx);
+      vd.set(fr < 0.12 ? "強め合い：大きく聞こえる（スピーカー 1 つのときの約 " + fm(I / I1, 1) + " 倍）" : fr > 0.38 ? "弱め合い：小さく聞こえる（2 つの波がほぼ打ち消し合う）" : "そのあいだ", fr < 0.12 ? "ok" : fr > 0.38 ? "info" : "warn", I / mx);
     }
     clock = PL.motion.clock(() => draw(), { ambient: true });
     cv.onResize(() => draw()); draw();

@@ -467,7 +467,7 @@
     fillPill(ctx, 18, 18, "燃え終わったときの Δv", PL.fmt(dv, 0) + " m/s", 124, c);
   };
 
-  /* 拉力做功：木箱前進 1 m */
+  /* 拉力作功：木箱前進 1 m */
   SC["work-angle"] = k => {
     const { ctx, W, H, a: F, b: th, t, s, c, v: Wv } = k;
     const floorY = H * 0.74;
@@ -1066,7 +1066,7 @@
     D.line(ctx, cx, cy - R * 0.95, cx, cy + R * 0.95, "rgba(40,48,60,0.6)", 1, [5, 4]);
     const th = rad(thDeg), ri = R * 0.9, tc = rad(thC);
     D.line(ctx, cx, cy, cx - ri * Math.sin(tc), cy + ri * Math.cos(tc), "rgba(230,140,30,0.9)", 1.2, [3, 3]);
-    D.text(ctx, "θc", cx - ri * 0.86 * Math.sin(tc) + 8 * s, cy + ri * 0.86 * Math.cos(tc) + 4, { color: "rgb(200,110,20)", size: 10.5, weight: "700" });
+    D.text(ctx, "θ_c", cx - ri * 0.86 * Math.sin(tc) + 8 * s, cy + ri * 0.86 * Math.cos(tc) + 4, { color: "rgb(200,110,20)", size: 10.5, weight: "700" });
     const P0 = { x: cx - ri * Math.sin(th), y: cy + ri * Math.cos(th) };
     const beam = (x1, y1, x2, y2, a) => {
       ctx.save(); ctx.strokeStyle = `rgba(255,46,36,${a})`; ctx.lineWidth = 2.4 * s; ctx.shadowColor = "rgba(255,40,30,0.9)"; ctx.shadowBlur = 8 * a;
@@ -1100,11 +1100,11 @@
     const mt = mats.find(q => Math.abs(q[1] - n1) < 0.04);
     D.text(ctx, (mt ? mt[0] : "透明な媒質") + "  n = " + PL.fmt(n1, 2), cx + R * 0.34, cy + gr * 0.5, { color: "rgba(30,60,110,0.85)", size: 10.5, align: "center", weight: "700" });
     const tx = W * 0.76;
-    D.text(ctx, "臨界角 θc = " + PL.fmt(thC, 1) + "°", tx, H * 0.3, { color: PL.col("text"), size: 13, align: "center", weight: "700" });
-    D.text(ctx, "sin θc = 1 / n", tx, H * 0.3 + 20, { color: PL.col("text-dim"), size: 11, align: "center" });
+    D.text(ctx, "臨界角 θ_c = " + PL.fmt(thC, 1) + "°", tx, H * 0.3, { color: PL.col("text"), size: 13, align: "center", weight: "700" });
+    D.text(ctx, "sin θ_c = 1 / n", tx, H * 0.3 + 20, { color: PL.col("text-dim"), size: 11, align: "center" });
     // 分兩行：一行寫完會壓到左邊的刻度盤
     (tir ? ["全反射！", "光はガラスの中だけ"] : ["臨界角より小さい", "光は屈折して出ていく"]).forEach((q, i) => D.text(ctx, q, tx, H * 0.3 + 46 + i * 18, { color: tir ? PL.col("danger") : c, size: 12, align: "center", weight: "700" }));
-    fillPill(ctx, 18, 18, "臨界角 θc", PL.fmt(thC, 1) + "°", 110, c);
+    fillPill(ctx, 18, 18, "臨界角 θ_c", PL.fmt(thC, 1) + "°", 110, c);
   };
 
   /* 平行玻璃磚（插針法俯視）：玻璃中光點 c/1.5，出射光平行側移 d */
@@ -1236,7 +1236,7 @@
     fillPill(ctx, 18, 18, "角倍率 M", PL.fmt(M, 1) + " 倍", 110, c);
   };
 
-  /* 基爾霍夫電流定律：並聯電路三安培計 */
+  /* 克希荷夫電流定律：並聯電路三安培計 */
   SC["kirchhoff"] = k => {
     const { ctx, W, H, a: V, b: R, t, s, c } = k;
     AP.circuitBoard(ctx, W, H, false);
@@ -1357,7 +1357,7 @@
     fillPill(ctx, 18, 18, "殻の中の電場の強さ", "0 V/m", 104, c);
   };
 
-  /* 安培力（斜視）：銅棒與 B 夾角 θ */
+  /* 磁力（斜視）：銅棒與 B 夾角 θ */
   SC["ampere-force"] = k => {
     const { ctx, W, H, a: I, b: th, t, s, c, v: F } = k;
     AP.deskTop(ctx, 0, 0, W, H);
@@ -1626,7 +1626,7 @@
     "reflection-boundary": "ひもの端が固定：反射したパルスは上下が逆（位相差 180°）。端が自由：反射したパルスは上下そのまま",
     "sound-intensity": "音のエネルギーはまわりに広がる：距離が 2 倍になると、音の強さは 4 分の 1",
     "air-column-resonance": "管の口が腹、水面が節のとき共鳴する：L = λ/4、3λ/4…。はじめて音が最大のとき v = 4fL",
-    "critical-angle": "光がガラスから空気へ進むとき、入射角が臨界角をこえると全反射する：sin θc = 1/n",
+    "critical-angle": "光がガラスから空気へ進むとき、入射角が臨界角をこえると全反射する：sin θ_c = 1/n",
     "refraction-slab": "光は平行なガラスブロックを通っても向きは変わらず、横に d ずれるだけ。ガラスが厚く入射角が大きいほど、大きくずれる",
     "optical-instruments": "望遠鏡の角倍率 M = fₒ / fₑ：対物レンズの焦点距離が長く、接眼レンズの焦点距離が短いほど大きく見える",
     "kirchhoff": "節点に流れこむ電流は、流れ出る電流に等しい：I₁ = I₂ + I₃",

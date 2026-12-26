@@ -15,9 +15,9 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let bob = 0;
-    const sObj = PL.ui.slider(L.controls, { label: "物体の密度 ρ物体", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0 });
-    const sFl = PL.ui.slider(L.controls, { label: "流体の密度 ρ流体", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0 });
-    PL.ui.note(L.controls, "水の密度は約 1000 kg/m³ です。沈んでいる割合 = ρ物体 / ρ流体 で、比が 1 以上なら沈みます。");
+    const sObj = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0 });
+    const sFl = PL.ui.slider(L.controls, { label: "流体の密度 ρ_流体", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0 });
+    PL.ui.note(L.controls, "水の密度は約 1000 kg/m³ です。沈んでいる割合 = ρ_物体 / ρ_流体 で、比が 1 以上なら沈みます。");
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
     const rSub = PL.ui.readout(L.readouts, { label: "沈んでいる割合", unit: "%" });
     const rFb = PL.ui.readout(L.readouts, { label: "浮力 / 重力" });
@@ -68,7 +68,7 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.62);
     PL.ui.section(L.controls, "沈めて測る");
-    const sRho = PL.ui.slider(L.controls, { label: "物体の密度 ρ物体", min: 1200, max: 8000, step: 100, value: 2700, unit: "kg/m³", digits: 0, onInput: () => draw() });
+    const sRho = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 1200, max: 8000, step: 100, value: 2700, unit: "kg/m³", digits: 0, onInput: () => draw() });
     const sVol = PL.ui.slider(L.controls, { label: "物体の体積 V", min: 100, max: 800, step: 25, value: 300, unit: "cm³", digits: 0, onInput: () => draw() });
     const sSub = PL.ui.slider(L.controls, { label: "沈めた割合", min: 0, max: 100, step: 5, value: 0, unit: "%", digits: 0, onInput: () => draw() });
     const sFluid = PL.ui.select(L.controls, { label: "液体", value: "1000", options: [{ value: "1000", label: "水（1000 kg/m³）" }, { value: "800", label: "アルコール（800 kg/m³）" }, { value: "1260", label: "食塩水（1260 kg/m³）" }], onChange: () => draw() });
@@ -87,7 +87,7 @@
      * 彈簧秤的指針不是瞬間跳到新讀數：金屬塊掛在彈簧上是一個彈簧–質量系統，
      * 浮力一改變就上下振動，再由阻力慢慢消耗掉，最後指針停在 T = W − F_b（讀數仍以此式為準）。
      * 阻尼隨浸入比例變大——在空氣中幾乎只靠空氣阻力，泡進液體裡黏滯阻力大得多，晃兩下就停。
-     * t = 0 時手還托著金屬塊、彈簧沒有伸長（示數 0）；按播放才放手。
+     * t = 0 時手還托著金屬塊、彈簧沒有伸長（讀數 0）；按播放才放手。
      */
     let xr = 0, vr = 0;                      // 指針目前指的拉力（N）與其變化率
     const KPX = 1.2;                          // 每 1 N 拉力，彈簧多伸長幾 px（掛鉤下的細繩跟著變長）
@@ -741,9 +741,9 @@
   /*
    * 熱機原理：試管噴塞（國中經典演示，教學模型對齊公開國中實驗設計）
    *
-   * 不是卡諾效率，而是「受熱氣體膨脹做功 → 內能變機械能」：
+   * 不是卡諾效率，而是「受熱氣體膨脹作功 → 內能變力學能」：
    *   酒精燈加熱 → 水汽化、管內壓力升高 → 壓力剛好克服塞子阻力 → 塞子射出
-   *   → 氣體對外做功、內能下降 → 管口白霧（水蒸氣遇冷液化，不是蒸氣本身）
+   *   → 氣體對外作功、內能下降 → 管口白霧（水蒸氣遇冷液化，不是蒸氣本身）
    * 台灣 108：國中自然「物質與能量／能源」內能與熱機簡介；
    * 高中必修能量守恆定性 → 選修熱力學 → 本站 heat-engine（效率與卡諾）。
    */
@@ -752,7 +752,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.72, 920);
     const AP = PL.apparatus;
 
-    /* 0待加熱 1加熱 2壓力升高 3膨脹做功 4白霧消散 —— 一次性，不自動循環 */
+    /* 0待加熱 1加熱 2壓力升高 3膨脹作功 4白霧消散 —— 一次性，不自動循環 */
     let stage = 0, U = 0, corkX = 0, corkV = 0, fog = 0, bubble = 0, elapsed = 0, heatIn = 0;
 
     function reset() {
@@ -957,7 +957,7 @@
         if (stage === 1 && U > th * 0.72) stage = 2;
         if (stage === 2 && U >= th) {
           stage = 3;
-          // 一次性做功：部分內能轉成塞子機械能，其餘留在管氣／散失
+          // 一次性作功：部分內能轉成塞子力學能，其餘留在管氣／散失
           const work = U * 0.45;
           U -= work;
           corkV = Math.sqrt(Math.max(0, work * 2.4));

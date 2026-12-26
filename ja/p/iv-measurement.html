@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>電流計・電圧計による抵抗の測定と U-I グラフ｜物理実験室 · 電場と電気回路</title>
-<meta name="description" content="電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら U と I を記録し、U-I グラフの傾きから抵抗の値を求めます。" />
+<title>電流計と電圧計による抵抗の測定（V–I グラフ）｜物理実験室 · 電場と電気回路</title>
+<meta name="description" content="電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら電圧 V と電流 I を記録し、V–I グラフの傾きから抵抗の値を求めます。" />
 <link rel="canonical" href="https://senior-science.vercel.app/ja/p/iv-measurement.html" />
 <meta property="og:type" content="article" />
-<meta property="og:title" content="電流計・電圧計による抵抗の測定と U-I グラフ｜物理実験室 · 電場と電気回路" />
-<meta property="og:description" content="電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら U と I を記録し、U-I グラフの傾きから抵抗の値を求めます。" />
+<meta property="og:title" content="電流計と電圧計による抵抗の測定（V–I グラフ）｜物理実験室 · 電場と電気回路" />
+<meta property="og:description" content="電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら電圧 V と電流 I を記録し、V–I グラフの傾きから抵抗の値を求めます。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/ja/p/iv-measurement.html" />
 <meta property="og:site_name" content="物理実験室" />
@@ -19,10 +19,10 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2136" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2136" />
-<link rel="stylesheet" href="../css/formula.css?v=20261226-2136" />
-<link rel="stylesheet" href="../css/style.css?v=20261226-2136" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2235" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2235" />
+<link rel="stylesheet" href="../css/formula.css?v=20261226-2235" />
+<link rel="stylesheet" href="../css/style.css?v=20261226-2235" />
 <script>
 (function () {
   try {
@@ -33,7 +33,7 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"電流計・電圧計による抵抗の測定と U-I グラフ","description":"電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら U と I を記録し、U-I グラフの傾きから抵抗の値を求めます。","inLanguage":"zh-Hant","learningResourceType":"シミュレーション","educationalLevel":"物理基礎 · 物理（電磁気）","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/ja/p/iv-measurement.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"電流計と電圧計による抵抗の測定（V–I グラフ）","description":"電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら電圧 V と電流 I を記録し、V–I グラフの傾きから抵抗の値を求めます。","inLanguage":"zh-Hant","learningResourceType":"シミュレーション","educationalLevel":"物理基礎 · 物理（電磁気）","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/ja/p/iv-measurement.html"}</script>
 </head>
 <body class="static-page">
 <header class="license-topbar">
@@ -45,8 +45,8 @@
 </header>
 <main class="license-page">
   <p class="license-kicker">単元 10 · 電場と電気回路</p>
-  <h1>電流計・電圧計による抵抗の測定と U-I グラフ</h1>
-  <p class="license-lead">電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら U と I を記録し、U-I グラフの傾きから抵抗の値を求めます。</p>
+  <h1>電流計と電圧計による抵抗の測定（V–I グラフ）</h1>
+  <p class="license-lead">電流計は直列に、電圧計は測る抵抗の両端に並列につなぎます。可変抵抗を変えながら電圧 V と電流 I を記録し、V–I グラフの傾きから抵抗の値を求めます。</p>
   <div class="license-meta">
     <span>物理基礎 · 物理（電磁気）</span>
     <span>シミュレーション</span>
@@ -55,7 +55,7 @@
 
   <section class="license-section">
     <h2>使う公式</h2>
-    <p class="static-formula"><span class="fm" role="math" aria-label="U = IR, R = ΔU/ΔI"><i>U</i><span class="fm-m">=</span><wbr><i>IR</i>, <span class="fm-q"> </span><wbr><i>R</i><span class="fm-m">=</span><wbr><span class="fm-f"><span>Δ<i>U</i></span><span>Δ<i>I</i></span></span></span></p>
+    <p class="static-formula"><span class="fm" role="math" aria-label="V = IR, R = ΔV/ΔI"><i>V</i><span class="fm-m">=</span><wbr><i>IR</i>, <span class="fm-q"> </span><wbr><i>R</i><span class="fm-m">=</span><wbr><span class="fm-f"><span>Δ<i>V</i></span><span>Δ<i>I</i></span></span></span></p>
   </section>
 
   <section class="license-section">
@@ -63,7 +63,7 @@
     <ul>
       <li>電流計は直列、電圧計は並列</li>
       <li>まず適切な測定範囲を選ぶ</li>
-      <li>U-I グラフの傾きが抵抗</li>
+      <li>V–I グラフの傾きが抵抗</li>
       <li>いくつかのデータをとってから読み取る</li>
     </ul>
   </section>
@@ -72,7 +72,7 @@
     <h2>やってみる</h2>
     <p>この実験には、そのまま操作できるシミュレーションがあります。パラメータを変え、ストップウォッチや分度器で測り、データを記録すると、自動でグラフを描いて物理量を求めます。</p>
     <div class="license-cta">
-      <a class="static-cta" href="../index.html#iv-measurement">「電流計・電圧計による抵抗の測定と U-I グラフ」のシミュレーションを開く</a>
+      <a class="static-cta" href="../index.html#iv-measurement">「電流計と電圧計による抵抗の測定（V–I グラフ）」のシミュレーションを開く</a>
       <a href="worksheet-iv-measurement.html">ワークシートを印刷</a>
     </div>
   </section>

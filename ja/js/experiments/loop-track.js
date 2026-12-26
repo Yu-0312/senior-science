@@ -1,4 +1,4 @@
-/* 力學能守恆與圓環軌道 —— 過山車能不能過得了圓環
+/* 力學能守恆與圓環軌道 —— 雲霄飛車能不能過得了圓環
  *
  * 這一題的答案 h ≥ 2.5R 幾乎每個學生都背得出來，但問「為什麼不是 2R」
  * 就答不上來。差的那 0.5R 來自一個完全不同的條件：
@@ -163,9 +163,9 @@
     /* ---------------- 讀數 ---------------- */
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—", meter: true });
     const rE = PL.ui.readout(L.readouts, { label: "力学的エネルギー E", unit: "J" });
-    const rVb = PL.ui.readout(L.readouts, { label: "いちばん下の速さ v底", unit: "m/s" });
-    const rVt = PL.ui.readout(L.readouts, { label: "てっぺんの速さ v頂", unit: "m/s" });
-    const rVc = PL.ui.readout(L.readouts, { label: "ぎりぎりの速さ v頂,min", unit: "m/s" });
+    const rVb = PL.ui.readout(L.readouts, { label: "いちばん下の速さ v_底", unit: "m/s" });
+    const rVt = PL.ui.readout(L.readouts, { label: "てっぺんの速さ v_頂", unit: "m/s" });
+    const rVc = PL.ui.readout(L.readouts, { label: "ぎりぎりの速さ v_(頂,min)", unit: "m/s" });
     const rHm = PL.ui.readout(L.readouts, { label: "最小の高さ h_min", unit: "m" });
     const rRatio = PL.ui.readout(L.readouts, { label: "高さの比 h/h_min" });
 
@@ -187,8 +187,8 @@
     PL.ui.procedure(L.controls, {
       title: "なぜ 2R ではなく 2.5R なのか",
       steps: [
-        "h を <strong>2R</strong> にする：エネルギーは球をちょうどてっぺんまで持ち上げられるが、v頂 = 0 なので、てっぺんの手前で落ちてしまう。",
-        "てっぺんで円運動を続けるには、向心力が少なくとも重力と同じ必要がある：<strong>mv²/R ≥ mg</strong>、つまり v頂 ≥ √(gR)。",
+        "h を <strong>2R</strong> にする：エネルギーは球をちょうどてっぺんまで持ち上げられるが、v_頂 = 0 なので、てっぺんの手前で落ちてしまう。",
+        "てっぺんで円運動を続けるには、向心力が少なくとも重力と同じ必要がある：<strong>mv²/R ≥ mg</strong>、つまり v_頂 ≥ √(gR)。",
         "この運動エネルギーを高さに直す：½mv² = ½mgR は、さらに <strong>0.5R</strong> 分にあたる。2 つを合わせて h ≥ 2.5R。"
       ],
       rule: "「上がれる」と「通りぬけられる」は別の条件。2R まで上がるエネルギーがあるかだけを計算するのが、この問題でいちばん多い失点。"
@@ -362,14 +362,14 @@
        * 底部速度指示。
        * 重力加速度只改變速率、不改變軌道形狀與臨界高度，
        * 因此在靜止畫面上原本完全看不出 g 有沒有變。
-       * 這裡把 v底 = √(2gh) 畫成一支箭頭：換到月球重力，箭頭就明顯變短。
+       * 這裡把 v_底 = √(2gh) 畫成一支箭頭：換到月球重力，箭頭就明顯變短。
        */
       const vBottom = speedAt(0);
       const bxBottom = RAMP_LEN() + FLAT_LEN * 0.5;
       D.arrow(ctx, PX(bxBottom - 0.05), PY(0) - 16, PX(bxBottom - 0.05) + vBottom * sc * 0.10, PY(0) - 16,
         { color: KE_C, width: 2.2, head: 7 });
       // 寫在草地上：圓環裡面有支架、背景有房子，字放那裡看不清楚
-      D.text(ctx, "v底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
+      D.text(ctx, "v_底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
         PX(bxBottom - 0.05), PY(0) + 17, { color: KE_C, size: 11, weight: "700" });
 
       // 脫軌點標記

@@ -80,9 +80,9 @@
             deg + "° 時木塊開始下滑。求此接觸面的靜摩擦係數 μs。",
           answer: mu,
           steps: [
-            "即將滑動時：mg sinθc = μs · mg cosθc",
-            "兩邊的 m 與 g 相消 → μs = tanθc（所以 " + mass.toFixed(1) + " kg 是多餘條件）",
-            "μs = tan " + deg + "° ≈ " + mu.toFixed(3)
+            "即將滑動時：mg sinθ_c = μₛ · mg cosθ_c",
+            "兩邊的 m 與 g 相消 → μₛ = tanθ_c（所以 " + mass.toFixed(1) + " kg 是多餘條件）",
+            "μₛ = tan " + deg + "° ≈ " + mu.toFixed(3)
           ]
         };
       }
@@ -246,7 +246,7 @@
         const k = rand(8, 40, 2);
         const T = 2 * Math.PI * Math.sqrt(m / k);
         return {
-          prompt: "把 " + m.toFixed(1) + " kg 的滑車接上勁度 " + k + " N/m 的彈簧，在無摩擦軌道上振動。求振動週期 T。",
+          prompt: "把 " + m.toFixed(1) + " kg 的滑車接上彈性常數 " + k + " N/m 的彈簧，在無摩擦軌道上振動。求振動週期 T。",
           answer: T,
           steps: [
             "m/k = " + m.toFixed(1) + " ÷ " + k + " = " + (m / k).toFixed(4) + " s²",
@@ -289,7 +289,7 @@
         const A = rand(0.04, 0.30, 0.02);
         const E = 0.5 * k * A * A;
         return {
-          prompt: "勁度 " + k + " N/m 的彈簧振子以 " + (A * 100).toFixed(0) + " cm 的振幅振動。求系統的總力學能 E。",
+          prompt: "彈性常數 " + k + " N/m 的彈簧振子以 " + (A * 100).toFixed(0) + " cm 的振幅振動。求系統的總力學能 E。",
           answer: E,
           steps: [
             "E = ½kA² = ½ × " + k + " × " + A.toFixed(2) + "²",
@@ -304,7 +304,7 @@
       type: "計算題 · 每次數值不同",
       unit: "m/s",
       tolerance: 0.03,
-      hint: "導軌光滑、安培力是系統內力，動量守恆：m₁v₀ = (m₁+m₂)v*。",
+      hint: "導軌光滑，兩棒受的磁力大小相等、方向相反，動量守恆：m₁v₀ = (m₁+m₂)v*。",
       generate(rand) {
         const m1 = rand(0.4, 2.0, 0.2);
         const m2 = rand(0.6, 2.4, 0.2);
@@ -317,7 +317,7 @@
             "求兩棒達共同速度後的速度 v*，以及過程中迴路產生的焦耳熱 Q。",
           answer: vStar,
           steps: [
-            "安培力是兩棒之間的一對交互作用（等大反向），系統合外力為零 → 動量守恆",
+            "兩棒受的磁力大小相等、方向相反，系統所受外力的合力為零 → 動量守恆",
             "m₁v₀ = (m₁+m₂)v* → v* = " + m1.toFixed(1) + " × " + v0.toFixed(1) + " ÷ " + (m1 + m2).toFixed(1) + " = " + vStar.toFixed(3) + " m/s",
             "焦耳熱 = 動能損失 = ½m₁v₀² − ½(m₁+m₂)v*² = " + Q.toFixed(3) + " J",
             "（看清楚題目問的是速度還是熱，兩個答案都在上面）"

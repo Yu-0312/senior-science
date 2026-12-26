@@ -162,7 +162,7 @@
         }
         if (mx < 2e-6) break;
       }
-      // 電場線：從正電極表面出發，沿 −∇V 一路走到負電極
+      // 電力線：從正電極表面出發，沿 −∇V 一路走到負電極
       lines = [];
       const p = E[0], seeds = [];
       if (p.bar) {
@@ -250,7 +250,7 @@
             arrowHead(ctx, a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]), 5, "rgba(255,232,160,0.9)");
           });
         }
-        // 導電紙上的電流：沿電場線由正電極流向負電極（速率跟著 V₀）
+        // 導電紙上的電流：沿電力線由正電極流向負電極（速率跟著 V₀）
         if (layers.indexOf("flow") >= 0) lp.forEach(l => PL.motion.flow(ctx, l, flowS, { gap: 34, r: 2.1, color: "#ffd45a", glow: 4 }));
         // 記錄點
         recs.forEach(r => {
@@ -657,7 +657,7 @@
           ctx.restore();
         }
         D.text(ctx, "κ = " + m.k.toFixed(1), slabL + pw / 2, yt + gap / 2 + 4, { size: 11 * S, align: "center", weight: "700", color: light() ? "rgb(140,80,10)" : "rgb(255,200,120)" });
-        // 電場線：密度 ∝ E（兩區 E 相同，都等於 V/d）
+        // 電力線：密度 ∝ E（兩區 E 相同，都等於 V/d）
         const nL = clamp(Math.round(m.E / 150), 0, 36), fc = light() ? "rgba(196,104,10,0.85)" : "rgba(255,196,90,0.8)";
         for (let i = 0; i < nL; i++) {
           const x = pl + (i + 0.5) * pw / nL;

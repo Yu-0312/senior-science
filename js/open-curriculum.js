@@ -29,7 +29,7 @@
     magnetism: [
       { id: "tangent-galvanometer", title: "正切電流計與地磁場", interactive: I, concept: "圓形線圈磁場與地磁場疊加，磁針偏角的正切可用來連結線圈電流與地磁場。", formula: R`\( \tan\theta=\dfrac{\mu_0NI}{2rB_E} \)`, points: ["磁針沿合磁場方向", "電流越大偏角越大", "線圈半徑會影響磁場", "可估測地磁場量級"] },
       { id: "cyclotron-frequency", title: "迴旋加速器與迴旋頻率", interactive: I, concept: "帶電粒子在垂直磁場中繞圓運動，非相對論近似下迴旋頻率與速率、半徑無關。", formula: R`\( f=\dfrac{qB}{2\pi m} \)`, points: ["磁力提供向心力", "頻率與磁場成正比", "頻率與粒子質量成反比", "高速時需考慮相對論修正"] },
-      { id: "mutual-induction", title: "互感與變壓器耦合", interactive: I, concept: "原線圈電流改變會使副線圈磁通量改變，因而感應出電動勢；改變越快，感應電壓越大。", formula: R`\( \varepsilon=-M\dfrac{\Delta I}{\Delta t} \)`, points: ["只有變動電流才會感應", "互感量取決於線圈耦合", "方向遵守楞次定律", "是變壓器運作的原理"] }
+      { id: "mutual-induction", title: "互感與變壓器耦合", interactive: I, concept: "原線圈電流改變會使副線圈磁通量改變，因而感應出電動勢；改變越快，感應電壓越大。", formula: R`\( \varepsilon=-M\dfrac{\Delta I}{\Delta t} \)`, points: ["只有變動電流才會感應", "互感量取決於線圈耦合", "方向遵守冷次定律", "是變壓器運作的原理"] }
     ],
     modern: [
       { id: "geiger-statistics", title: "蓋革計數與隨機誤差", interactive: I, concept: "放射性衰變是隨機事件；固定時間內的計數會上下波動，標準差約為計數平方根。", formula: R`\( \sigma_N\approx\sqrt{N} \)`, points: ["衰變無法預測單一原子何時發生", "計數越多相對誤差越小", "背景計數要扣除", "可用重複量測判讀統計波動"] }
@@ -59,7 +59,7 @@
       { id: "bode-low-pass", title: "RC 低通濾波器的頻率響應", interactive: I, concept: "RC 低通濾波器會保留低頻、衰減高頻。掃描輸入頻率可觀察增益曲線，並連結電路設計與訊號處理的波德圖概念。", formula: R`\( |H(f)|=\dfrac{1}{\sqrt{1+(f/f_c)^2}} \)`, points: ["截止頻率是增益降為 -3 dB 的位置", "低頻近似完整通過", "高頻增益約隨頻率反比下降", "波德圖通常使用對數頻率軸"] }
     ],
     magnetism: [
-      { id: "biot-savart-axis", title: "畢奧－沙伐定律與圓線圈軸線磁場", interactive: I, concept: "圓形線圈上每一小段電流都對軸線點貢獻磁場，疊加後可得到軸向磁場分布。", formula: R`\( B(z)=\dfrac{\mu_0NIR^2}{2(R^2+z^2)^{3/2}} \)`, points: ["磁場由電流元疊加而成", "線圈中心的磁場最大", "離開中心後磁場快速減弱", "是亥姆霍茲線圈與磁場校正的基礎"] }
+      { id: "biot-savart-axis", title: "必歐－沙伐定律與圓線圈軸線磁場", interactive: I, concept: "圓形線圈上每一小段電流都對軸線點貢獻磁場，疊加後可得到軸向磁場分布。", formula: R`\( B(z)=\dfrac{\mu_0NIR^2}{2(R^2+z^2)^{3/2}} \)`, points: ["磁場由電流元疊加而成", "線圈中心的磁場最大", "離開中心後磁場快速減弱", "是亥姆霍茲線圈與磁場校正的基礎"] }
     ],
     modern: [
       
@@ -75,7 +75,7 @@
       description: "從描述運動、畫圖，到用模型預測振動與天體運動。",
       stages: [
         { level: "國中打底", kind: "junior", note: "先用反應尺、超音波測距與自由落體，把位置與時間量出來。", ids: ["reaction-time", "motion-sensor", "freefall"] },
-        { level: "高中建模", kind: "senior", note: "再用運動圖像、牛頓定律與能量守恆解題，一路算到繞著地球轉的衛星。", ids: ["uniform-accel", "newton2", "energy-track", "conical-pendulum", "satellite-orbit"] },
+        { level: "高中建模", kind: "senior", note: "再用運動關係圖、牛頓定律與能量守恆解題，一路算到繞著地球轉的衛星。", ids: ["uniform-accel", "newton2", "energy-track", "conical-pendulum", "satellite-orbit"] },
         { level: "大學延伸", kind: "university", note: "最後把轉動、物理擺與耦合振子放上實驗台，看多物體系統怎麼動。", ids: ["rotation-dynamics", "physical-pendulum", "coupled-oscillators"] }
       ]
     },
@@ -84,7 +84,7 @@
       title: "熱與能量",
       description: "從溫度與熱傳遞，走到能量流動及不可逆過程。",
       stages: [
-        { level: "國中打底", kind: "junior", note: "先分辨溫度、熱與物態變化，看熱怎麼傳、怎麼量，再用試管噴塞理解內能如何轉成機械能。", ids: ["heat", "heat-transfer", "calorimetry-mixing", "phase-change", "brownian-diffusion", "heat-engine-principle", "four-stroke-engine"] },
+        { level: "國中打底", kind: "junior", note: "先分辨溫度、熱與物態變化，看熱怎麼傳、怎麼量，再用試管噴塞理解內能如何轉成力學能。", ids: ["heat", "heat-transfer", "calorimetry-mixing", "phase-change", "brownian-diffusion", "heat-engine-principle", "four-stroke-engine"] },
         { level: "高中建模", kind: "senior", note: "用熱功當量和熱力學第一定律把能量帳算清楚，再從分子的碰撞看懂氣體的壓力。", ids: ["friction-thermal", "thermo1", "gas", "gas-laws"] },
         { level: "大學延伸", kind: "university", note: "用導熱棒與冷卻曲線，把熱流寫成可以量測的定律。", ids: ["heat-conduction", "newton-cooling"] }
       ]

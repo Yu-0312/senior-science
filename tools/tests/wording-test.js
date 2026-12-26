@@ -104,7 +104,7 @@ files.forEach(f => {
     const where = f.replace(/^\.\//, "") + ":" + s.line + "  ";
     let m;
     if ((m = s.text.match(/.{0,12}——.{0,12}/))) dash.push(where + m[0]);
-    // 中文後面的半形標點；v頂,min 這種下標（後面緊接小寫英文）不算
+    // 中文後面的半形標點；v_(頂,min) 這種下標（後面緊接小寫英文）不算
     const re = /[一-鿿）」][,;:?!](?![a-z\d/])/g;
     while ((m = re.exec(s.text))) half.push(where + s.text.slice(Math.max(0, m.index - 10), m.index + 10));
   });

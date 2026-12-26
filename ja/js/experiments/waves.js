@@ -138,7 +138,7 @@
     PL.ui.note(L.controls, "両端を固定すると、決まった振動数でしか定常波はできません。節は動かず、腹は振幅が最大です。");
     const rF = PL.ui.readout(L.readouts, { label: "振動数 fₙ", unit: "Hz" });
     const rNodes = PL.ui.readout(L.readouts, { label: "節の数" });
-    // 重物往下拉＝加大張力→波速變快；第一個波腹左右拖＝改變一段弦上容納幾個半波長（諧波 n）
+    // 重物往下拉＝加大張力→波速變快；第一個腹點左右拖＝改變一段弦上容納幾個半波長（諧波 n）
     let swg = null;
     const gW = PL.ui.handle(cv, relGrip(sV, -1.2, "おもり（上下に引いて張力／波の速さを変える）"));
     const gN = PL.ui.handle(cv, { slider: sN, label: "最初の腹（左右に引いて倍振動 n を変える）", toValue: x => swg.Ls / (2 * Math.max(4, x - swg.x0)) });
@@ -174,7 +174,7 @@
       ctx.beginPath(); for (let x = x0; x <= x1; x += 2) ctx.lineTo(x, midY + A * Math.abs(Math.sin(k * (x - x0)))); ctx.stroke(); ctx.restore();
       ctx.save(); ctx.strokeStyle = MC(); ctx.lineWidth = 2.6; ctx.beginPath();
       for (let x = x0; x <= x1; x += 2) { const y = midY - 2 * A * 0.5 * Math.sin(k * (x - x0)) * Math.cos(w * t); x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); ctx.restore();
-      // 波節
+      // 節點
       for (let i = 0; i <= n; i++) { const x = x0 + Ls * i / n; D.disc(ctx, x, midY, 4, { fill: PL.col("danger") }); }
       D.line(ctx, x0, midY - A - 10, x0, midY + A + 10, PL.col("text-faint"), 3); D.line(ctx, x1, midY - A - 10, x1, midY + A + 10, PL.col("text-faint"), 3);
       const f = n * sV.get() / (2 * 4); // fₙ = n v /2L（L 以相對單位）

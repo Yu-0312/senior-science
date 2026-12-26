@@ -103,7 +103,7 @@
     PL.ui.button(row, "記錄這一點", () => { if (recs.length < 60) recs.push({ x: sX.get(), y: sY.get(), v: sV.get() * phiAt(sX.get(), sY.get()) }); draw(); }, { primary: true });
     PL.ui.button(row, "清除紀錄", () => { recs = []; draw(); });
     PL.ui.chipGroup(L.controls, { multi: true, value: ["eq", "field", "flow"], options: [
-      { value: "eq", label: "等位線" }, { value: "field", label: "電場線" }, { value: "flow", label: "電荷流動" }],
+      { value: "eq", label: "等位線" }, { value: "field", label: "電力線" }, { value: "flow", label: "電荷流動" }],
       onChange: v => { layers = v; draw(); } });
     function setup(m, d, x, y) { mode = m; cMode.set(m); recs = []; push(sD, d); push(sX, x); push(sY, y); draw(); }
     PL.ui.presets(L.controls, { label: "考題情境", options: [
@@ -114,8 +114,8 @@
       "電源供應器正、負極接兩個電極，導電紙上有微弱電流流過。",
       "伏特計黑棒（COM）夾在<b>負電極</b>當作 0 V，紅棒當探針在紙上移動。",
       "找出讀數相同的點，按「記錄這一點」；連起來就是一條等位線。",
-      "換一個電壓值重複；再畫出處處與等位線垂直的電場線（高電位 → 低電位）。"],
-      rule: "伏特計讀的是「探針與負電極的電位差」。探針沿等位線移動時讀數不變，表示電荷沿等位線移動時電力不做功。", ruleTag: "重點" });
+      "換一個電壓值重複；再畫出處處與等位線垂直的電力線（高電位 → 低電位）。"],
+      rule: "伏特計讀的是「探針與負電極的電位差」。探針沿等位線移動時讀數不變，表示電荷沿等位線移動時電力不作功。", ruleTag: "重點" });
 
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
     const rV = PL.ui.readout(L.readouts, { label: "探針電位 V", unit: "V" });
@@ -125,7 +125,7 @@
       { label: "探針與負極的電位差", unit: "V" },
       { label: "此處 E = |ΔV/Δd|", unit: "V/cm", hint: "等位線越密越大" },
       { label: "V₀/d（平行板理論值）" },
-      { label: "+1 μC 由探針移到負極，電力做功", unit: "μJ", hint: "W = q(V_A − V_B)" }]);
+      { label: "+1 μC 由探針移到負極，電力作功", unit: "μJ", hint: "W = q(V_A − V_B)" }]);
 
     /* 拉普拉斯方程式數值解（phi 為 0～1，乘上 V₀ 就是電位） */
     const phi = new Float64Array(NX * NY), fix = new Uint8Array(NX * NY);
@@ -162,7 +162,7 @@
         }
         if (mx < 2e-6) break;
       }
-      // 電場線：從正電極表面出發，沿 −∇V 一路走到負電極
+      // 電力線：從正電極表面出發，沿 −∇V 一路走到負電極
       lines = [];
       const p = E[0], seeds = [];
       if (p.bar) {
@@ -250,7 +250,7 @@
             arrowHead(ctx, a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]), 5, "rgba(255,232,160,0.9)");
           });
         }
-        // 導電紙上的電流：沿電場線由正電極流向負電極（速率跟著 V₀）
+        // 導電紙上的電流：沿電力線由正電極流向負電極（速率跟著 V₀）
         if (layers.indexOf("flow") >= 0) lp.forEach(l => PL.motion.flow(ctx, l, flowS, { gap: 34, r: 2.1, color: "#ffd45a", glow: 4 }));
         // 記錄點
         recs.forEach(r => {
@@ -303,7 +303,7 @@
         const cx0 = 182, cw = VW - 124 - cx0 - 14, slim = cv.W < 520;
         AP.infoCard(ctx, cx0, 12, cw, 62);
         D.text(ctx, "E = −ΔV/Δd　　W_AB = q(V_A − V_B)", cx0 + 12, 36, { size: slim ? 17 : 14, weight: "800", color: PL.col("text") });
-        D.text(ctx, slim ? "等位線越密 → 電場越強" : "電場線 ⊥ 等位線，由高電位指向低電位；等位線越密 → 電場越強", cx0 + 12, 60, { size: slim ? 16 : 11.5, color: PL.col("text-dim") });
+        D.text(ctx, slim ? "等位線越密 → 電場越強" : "電力線 ⊥ 等位線，由高電位指向低電位；等位線越密 → 電場越強", cx0 + 12, 60, { size: slim ? 16 : 11.5, color: PL.col("text-dim") });
         gProbe.place((t.x + 20) * k, (t.y - 26) * k);
         const em = P(E[1].x, 8);
         gElec.place(em.x * k, em.y * k);
@@ -316,7 +316,7 @@
       const step = V0 > 8 ? 2 : 1, near = Math.round(V / step) * step;
       if (pv >= 0.996) vd.set("探針碰到正電極：V = V₀ = " + V0 + " V（整塊電極是等位體）", "warn");
       else if (pv <= 0.004) vd.set("探針碰到負電極：V = 0（伏特計黑棒就接在這裡）", "warn");
-      else if (Math.abs(V - near) < 0.06 && near > 0 && near < V0) vd.set("探針在 " + near + " V 等位線上：沿這條線移動電荷，電力不做功", "ok");
+      else if (Math.abs(V - near) < 0.06 && near > 0 && near < V0) vd.set("探針在 " + near + " V 等位線上：沿這條線移動電荷，電力不作功", "ok");
       else vd.set("探針電位 " + V.toFixed(2) + " V，電場 " + Em.toFixed(2) + " V/cm" + (mode === "plates" && Math.abs(tx - 12) < d / 2 - 1 && Math.abs(ty - 8) < 3.5 ? "；板間等位線等距，是均勻電場" : "，方向指向電位較低處"), "info");
     }
     cv.onResize(() => draw()); draw();
@@ -334,7 +334,7 @@
     const KC = 8.99e9, QT = 1e-7, MS = 0.005, RS = 0.03, RP = 0.015, TW = 1.2, TH = 0.6, X1 = 0.35, Y0 = 0.3, SLOW = 0.25;
     const NXg = 61, NYg = 31;
     let qs = 1, layers = ["map", "path", "axis"];
-    PL.ui.section(L.controls, "場源電荷（絕緣柱上的金屬球）");
+    PL.ui.section(L.controls, "產生電場的電荷（絕緣柱上的金屬球）");
     const sQ1 = PL.ui.slider(L.controls, { label: "Q₁", min: -5, max: 5, step: 0.5, value: 3, unit: "μC", digits: 1, onInput: () => resetPuck() });
     const sQ2 = PL.ui.slider(L.controls, { label: "Q₂", min: -5, max: 5, step: 0.5, value: -3, unit: "μC", digits: 1, onInput: () => resetPuck() });
     const sD = PL.ui.slider(L.controls, { label: "兩球距離 d", min: 20, max: 75, step: 1, value: 50, unit: "cm", digits: 0, onInput: () => resetPuck() });
@@ -360,12 +360,12 @@
     const rV = PL.ui.readout(L.readouts, { label: "所在處電位 V", unit: "kV" });
     const rU = PL.ui.readout(L.readouts, { label: "電位能 U = qV", unit: "mJ" });
     const rK = PL.ui.readout(L.readouts, { label: "動能 K", unit: "mJ" });
-    const rW = PL.ui.readout(L.readouts, { label: "電力做功 W = U₀ − U", unit: "mJ" });
+    const rW = PL.ui.readout(L.readouts, { label: "電力作功 W = U₀ − U", unit: "mJ" });
     const rE = PL.ui.readout(L.readouts, { label: "電場量值 E", unit: "kN/C" });
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
       { label: "連線上 E = 0（距 Q₁）", unit: "", hint: "同號在中間、異號在小電荷外側" },
       { label: "連線上 V = 0（距 Q₁）", unit: "", hint: "電位是純量，直接相加" },
-      { label: "由無窮遠搬到放手點，外力做功 qV", unit: "mJ" }]);
+      { label: "由無窮遠搬到放手點，外力作功 qV", unit: "mJ" }]);
 
     const src = () => [{ x: X1, y: Y0, q: sQ1.get() * 1e-6 }, { x: X1 + sD.get() / 100, y: Y0, q: sQ2.get() * 1e-6 }];
     function field(x, y, S) {
@@ -525,7 +525,7 @@
         if (!crowded) D.text(ctx, fz > 1 ? "V = kQ/r　　U = qV" : "V = kQ/r　U = qV　W_A→B = q(V_A − V_B) = −ΔU", 24, by + 22, { size: 12.5 * fz, weight: "800", color: PL.col("text") });
         if (layers.indexOf("path") >= 0) {
           D.text(ctx, "路徑① W = " + (W1 * 1e3).toFixed(2) + " mJ　路徑② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + (crowded ? 26 : 42), { size: 11.5 * Math.min(fz, 1.15), color: PL.col("text") });
-          D.text(ctx, fz > 1 ? "兩條路徑做的功一樣多" : "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 電力做功與路徑無關", 24, by + (crowded ? 54 : 60), { size: 11.5 * fz, color: PL.col("ok"), weight: "700" });
+          D.text(ctx, fz > 1 ? "兩條路徑作的功一樣多" : "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 電力作功與路徑無關", 24, by + (crowded ? 54 : 60), { size: 11.5 * fz, color: PL.col("ok"), weight: "700" });
         } else D.text(ctx, "正電荷往電位低處加速；負電荷往電位高處加速", 24, by + 46, { size: 11.5 * Math.min(fz, 1.3), color: PL.col("text-dim") });
         const ex0 = 404, ew = VW - 14 - ex0;
         AP.infoCard(ctx, ex0, by, ew, bh);
@@ -566,7 +566,7 @@
     let conn = true, Qlock = 0, base = null, flowS = 0, flowA = 0, lastQ = null;
     PL.ui.section(L.controls, "電池");
     const cSw = PL.ui.chipGroup(L.controls, { value: "on", mode: "電池", options: [{ value: "on", label: "接著電池" }, { value: "off", label: "斷開電池" }], onChange: v => setConn(v === "on") });
-    const sVb = PL.ui.slider(L.controls, { label: "電池電壓 ε", min: 1.5, max: 12, step: 0.5, value: 6, unit: "V", digits: 1, onInput: () => draw() });
+    const sVb = PL.ui.slider(L.controls, { label: "電池電壓 V₀", min: 1.5, max: 12, step: 0.5, value: 6, unit: "V", digits: 1, onInput: () => draw() });
     PL.ui.section(L.controls, "電容器");
     const sD = PL.ui.slider(L.controls, { label: "板距 d", min: 2, max: 10, step: 0.5, value: 4, unit: "mm", digits: 1, onInput: () => draw() });
     const sA = PL.ui.slider(L.controls, { label: "板面積 A", min: 100, max: 400, step: 25, value: 225, unit: "cm²", digits: 0, onInput: () => draw() });
@@ -593,7 +593,7 @@
       { label: "接著電池・插入介電質", apply: scen(true, 4, 0, 4, 100) },
       { label: "斷開電池・插入介電質", apply: scen(false, 4, 0, 4, 100) }] });
     const cz = PL.ui.causality(L.canvasWrap.parentNode, { title: "先分清楚：電池接著還是斷開？", rows: [
-      { name: "接著電池", tone: "a", note: "電池把兩板電位差維持在 ε：V 固定，Q = CV 跟著 C 變" },
+      { name: "接著電池", tone: "a", note: "電池把兩板的電位差維持在 V₀：V 固定，Q = CV 跟著 C 變" },
       { name: "斷開電池", tone: "b", note: "電荷無路可走：Q 固定，V = Q/C 跟著 C 變" },
       { name: "E 與 U", tone: "c", note: "E = V/d；U = ½CV² = Q²/(2C)" }] });
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
@@ -657,7 +657,7 @@
           ctx.restore();
         }
         D.text(ctx, "κ = " + m.k.toFixed(1), slabL + pw / 2, yt + gap / 2 + 4, { size: 11 * S, align: "center", weight: "700", color: light() ? "rgb(140,80,10)" : "rgb(255,200,120)" });
-        // 電場線：密度 ∝ E（兩區 E 相同，都等於 V/d）
+        // 電力線：密度 ∝ E（兩區 E 相同，都等於 V/d）
         const nL = clamp(Math.round(m.E / 150), 0, 36), fc = light() ? "rgba(196,104,10,0.85)" : "rgba(255,196,90,0.8)";
         for (let i = 0; i < nL; i++) {
           const x = pl + (i + 0.5) * pw / nL;
@@ -709,7 +709,7 @@
         // 畫布上的關鍵式
         AP.infoCard(ctx, 352, 12, VW - 366, 70);
         D.text(ctx, slim ? "C = κε₀A/d　　Q = CV" : "C = κε₀A/d　Q = CV　E = V/d　U = ½CV²", 366, 38, { size: 14 * (slim ? 1.25 : 1), weight: "800", color: PL.col("text") });
-        D.text(ctx, conn ? "接著電池 → V 固定（= ε），Q 隨 C 改變" : "斷開電池 → Q 固定，V = Q/C 隨 C 改變", 366, 64, { size: 12 * (slim ? 1.3 : 1), weight: "700", color: conn ? PL.col("accent") : PL.col("warn") });
+        D.text(ctx, conn ? "接著電池 → V 固定（= V₀），Q 隨 C 改變" : "斷開電池 → Q 固定，V = Q/C 隨 C 改變", 366, 64, { size: 12 * (slim ? 1.3 : 1), weight: "700", color: conn ? PL.col("accent") : PL.col("warn") });
         gTop.place(CX * k, (yt - 30) * k);
         gSlab.place((slabL + pw - 14) * k, (yt + gap / 2) * k);
         gArea.place((pl + 6) * k, (yb + 26) * k);

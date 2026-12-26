@@ -18,18 +18,18 @@
   const ring = (cm, f) => 100 * 0.12 / Math.hypot(Math.cos(TAU * f / 343 * cm / 100), 0.12);
   const T = {
     "apparent-weight": topic("elevator", ["乘客質量 m", 20, 100, 60, "kg"], ["加速度 a", -8, 8, 2, "m/s²"], "體重計讀數 N", (a, b) => a * (9.8 + b), "N"),
-    "spring-series-parallel": topic("spring", ["彈簧 k₁", 10, 80, 35, "N/m"], ["彈簧 k₂", 10, 80, 50, "N/m"], "串聯等效勁度", (a, b) => a * b / (a + b), "N/m"),
+    "spring-series-parallel": topic("spring", ["彈簧 k₁", 10, 80, 35, "N/m"], ["彈簧 k₂", 10, 80, 50, "N/m"], "串聯等效 k", (a, b) => a * b / (a + b), "N/m"),
     "center-of-mass": topic("momentum", ["左側質量", 1, 10, 3, "kg"], ["右側質量", 1, 10, 7, "kg"], "質心位置", (a, b) => 10 * b / (a + b), "m"),
     "force-time-profile": topic("impulse", ["衝量 J", 5, 80, 30, "N·s"], ["作用時間 Δt", 0.1, 4, 1, "s"], "平均力", (a, b) => a / b, "N"),
     "rocket-equation": topic("rocket", ["噴氣速度 vₑ", 500, 5000, 2400, "m/s"], ["質量比 m₀/m_f", 1.1, 8, 3, ""], "速度改變 Δv", (a, b) => a * Math.log(b), "m/s"),
-    "work-angle": topic("work", ["外力 F", 5, 100, 48, "N"], ["夾角 θ", 0, 180, 35, "°"], "單位位移做功", (a, b) => a * PL.cosd(b), "J/m"),
-    "power-lab": topic("power", ["做功 W", 100, 3000, 1200, "J"], ["完成時間 t", 1, 30, 8, "s"], "平均功率", (a, b) => a / b, "W"),
+    "work-angle": topic("work", ["外力 F", 5, 100, 48, "N"], ["夾角 θ", 0, 180, 35, "°"], "單位位移作功", (a, b) => a * PL.cosd(b), "J/m"),
+    "power-lab": topic("power", ["作功 W", 100, 3000, 1200, "J"], ["完成時間 t", 1, 30, 8, "s"], "平均功率", (a, b) => a / b, "W"),
     "friction-thermal": topic("energy", ["摩擦係數 μ", 0.05, 1, 0.32, ""], ["滑行距離 d", 1, 20, 8, "m"], "轉化熱量 Q", (a, b) => a * 9.8 * b, "J"),
     "banked-curve": topic("orbit", ["彎道半徑 r", 20, 200, 85, "m"], ["傾角 θ", 2, 45, 18, "°"], "設計速率", (a, b) => Math.sqrt(a * 9.8 * Math.tan(b * Math.PI / 180)), "m/s"),
     // β 上限 6 s⁻¹：要能超過 ω₀ ≈ 2.8，才看得到臨界與過阻尼
     "damped-oscillation": topic("oscillation", ["初始振幅 A₀", 1, 12, 7, "cm"], ["阻尼 β", 0.05, 6, 0.3, "s⁻¹"], "5 秒後還剩", (a, b) => a * settle(b, 5), "cm"),
     // 交換頻率＝模態差 (ω₂ − ω₁)/2π，不是 √(κ/m)/2π（見 SC 的耦合振子）
-    "coupled-oscillators": topic("oscillation", ["耦合勁度", 1, 30, 6, "N/m"], ["質量 m", 0.2, 5, 1, "kg"], "交換頻率", (a, b) => (Math.sqrt(40 + 2 * a) - Math.sqrt(40)) / Math.sqrt(b) / TAU, "Hz"),
+    "coupled-oscillators": topic("oscillation", ["耦合彈簧 k", 1, 30, 6, "N/m"], ["質量 m", 0.2, 5, 1, "kg"], "交換頻率", (a, b) => (Math.sqrt(40 + 2 * a) - Math.sqrt(40)) / Math.sqrt(b) / TAU, "Hz"),
     "hydrostatic-pressure": topic("thermal", ["深度 h", 0, 30, 12, "m"], ["液體密度 ρ", 600, 1400, 1000, "kg/m³"], "表壓", (a, b) => a * b * 9.8 / 1000, "kPa"),
     "phase-change": topic("thermal", ["質量 m", 0.1, 4, 1, "kg"], ["加熱功率", 100, 2000, 800, "W"], "熔化時間", (a, b) => a * 334000 / b, "s"),
     "reflection-boundary": topic("wave", ["脈衝振幅", 1, 12, 7, "cm"], ["反射端（0 固定／1 自由）", 0, 1, 0, ""], "反射相位", (a, b) => b < 0.5 ? 180 : 0, "°"),
@@ -39,9 +39,9 @@
     "refraction-slab": topic("optics", ["玻璃厚度", 1, 30, 12, "mm"], ["入射角 θ", 0, 75, 42, "°"], "側向位移", (a, b) => { const th = b * Math.PI / 180, r = Math.asin(Math.sin(th) / 1.5); return a * Math.sin(th - r) / Math.cos(r); }, "mm"),
     "optical-instruments": topic("optics", ["物鏡焦距 fₒ", 100, 1600, 800, "mm"], ["目鏡焦距 fₑ", 5, 80, 25, "mm"], "角放大率", (a, b) => a / b, "×"),
     "kirchhoff": topic("circuit", ["電源電壓 V", 1, 24, 12, "V"], ["支路電阻 R", 1, 100, 24, "Ω"], "支路電流", (a, b) => a / b, "A"),
-    "meter-loading": topic("circuit", ["待測電阻 R", 10, 10000, 1200, "Ω"], ["電壓表內阻", 1000, 100000, 10000, "Ω"], "並聯量測誤差", (a, b) => 100 * a / (a + 2 * b), "%"),
-    "electrostatic-shield": topic("field", ["外加場強 E", 1, 100, 45, "V/m"], ["屏蔽厚度", 1, 12, 5, "mm"], "殼內場強", () => 0, "V/m"),
-    "ampere-force": topic("magnetic", ["電流 I", 0.1, 10, 3, "A"], ["夾角 θ", 0, 180, 90, "°"], "安培力 F", (a, b) => 0.1 * a * PL.sind(b), "N"),
+    "meter-loading": topic("circuit", ["待測電阻 R", 10, 10000, 1200, "Ω"], ["伏特計內阻", 1000, 100000, 10000, "Ω"], "並聯量測誤差", (a, b) => 100 * a / (a + 2 * b), "%"),
+    "electrostatic-shield": topic("field", ["外加電場 E", 1, 100, 45, "V/m"], ["屏蔽厚度", 1, 12, 5, "mm"], "殼內電場", () => 0, "V/m"),
+    "ampere-force": topic("magnetic", ["電流 I", 0.1, 10, 3, "A"], ["夾角 θ", 0, 180, 90, "°"], "磁力 F", (a, b) => 0.1 * a * PL.sind(b), "N"),
     "motional-emf": topic("magnetic", ["導體速度 v", 0.1, 12, 4, "m/s"], ["磁場 B", 0.05, 2, 0.8, "T"], "感應電動勢 ε", (a, b) => a * b, "V"),
     "coil-torque": topic("magnetic", ["線圈電流 I", 0.1, 8, 3, "A"], ["轉角 θ", 0, 180, 70, "°"], "力矩 τ", (a, b) => 0.1 * a * PL.sind(b), "N·m"),
     "blackbody": topic("cosmos", ["表面溫度 T", 2000, 14000, 5800, "K"], ["半徑比例", 0.2, 8, 1, "R☉"], "峰值波長", (a) => 2898000 / a, "nm")
@@ -207,7 +207,7 @@
     else D.text(ctx, "a = 0", aX, aY, { color: PL.col("warn"), size: 12, align: "center", weight: "700" });
     gp(k, 0, aX, aY - acc * 9 * s, (x, y) => (aY - y) / (9 * s));
     const up = acc > 0.05, dn = acc < -0.05;
-    D.text(ctx, up ? "超重：N > mg" : dn ? "失重：N < mg" : "N = mg", W - 18 * s, 66, { color: up ? PL.col("danger") : dn ? PL.col("accent-2") : c, size: 12.5, align: "right", weight: "700" });
+    D.text(ctx, up ? "視重變大：N > mg" : dn ? "視重變小：N < mg" : "N = mg", W - 18 * s, 66, { color: up ? PL.col("danger") : dn ? PL.col("accent-2") : c, size: 12.5, align: "right", weight: "700" });
     fillPill(ctx, W - 148, 20, "體重計讀數", PL.fmt(N, 0) + " N", 128, c);
   };
 
@@ -253,7 +253,7 @@
     D.text(ctx, "x = " + PL.fmt(eP / wob / pxPerM * 100, 1) + " cm", xP + Math.max(62 * s, 36 * s + 34), topY + L0 + eP + 4 * s, { color: c, size: 11, weight: "700" });
     D.text(ctx, "串聯：k = k₁k₂ / (k₁ + k₂)", xS, 34 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
     D.text(ctx, "並聯：k = k₁ + k₂", xP, 34 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
-    fillPill(ctx, 18, H - 24 * s - 40, "串聯等效勁度", PL.fmt(kS, 2) + " N/m", 124, c);
+    fillPill(ctx, 18, H - 24 * s - 40, "串聯等效 k", PL.fmt(kS, 2) + " N/m", 124, c);
   };
 
   /* 質心：木尺質量忽略，I = m₁d₁² + m₂d₂²、τ = g(m₂d₂ − m₁d₁)cosθ；條件一改就扶平，播放才放手 */
@@ -467,7 +467,7 @@
     fillPill(ctx, 18, 18, "燒完時的 Δv", PL.fmt(dv, 0) + " m/s", 124, c);
   };
 
-  /* 拉力做功：木箱前進 1 m */
+  /* 拉力作功：木箱前進 1 m */
   SC["work-angle"] = k => {
     const { ctx, W, H, a: F, b: th, t, s, c, v: Wv } = k;
     const floorY = H * 0.74;
@@ -501,9 +501,9 @@
     D.arrow(ctx, x0, floorY + 48 * s, x0 + dPx, floorY + 48 * s, { color: "#1f8a50", width: 2.8, label: "位移 d = 1 m", lsize: 11 });
     const neg = Wv < -0.05;
     D.text(ctx, "W = F cosθ · d = " + PL.fmt(Wv, 1) + " J", W - 18 * s, 44 * s, { color: neg ? PL.col("danger") : c, size: 13, align: "right", weight: "700" });
-    if (th > 90.5) D.text(ctx, "拉力有往後的分量：對木箱做負功", W - 18 * s, 64 * s, { color: PL.col("danger"), size: 10.5, align: "right" });
-    else if (Math.abs(th - 90) < 0.6) D.text(ctx, "拉力與位移垂直：不做功", W - 18 * s, 64 * s, { color: PL.col("text-dim"), size: 10.5, align: "right" });
-    fillPill(ctx, 18, 18, "每公尺做功", PL.fmt(Wv, 1) + " J", 118, c);
+    if (th > 90.5) D.text(ctx, "拉力有往後的分量：對木箱作負功", W - 18 * s, 64 * s, { color: PL.col("danger"), size: 10.5, align: "right" });
+    else if (Math.abs(th - 90) < 0.6) D.text(ctx, "拉力與位移垂直：不作功", W - 18 * s, 64 * s, { color: PL.col("text-dim"), size: 10.5, align: "right" });
+    fillPill(ctx, 18, 18, "每公尺作功", PL.fmt(Wv, 1) + " J", 118, c);
   };
 
   /* 捲揚機吊重物：P = W/t */
@@ -1066,7 +1066,7 @@
     D.line(ctx, cx, cy - R * 0.95, cx, cy + R * 0.95, "rgba(40,48,60,0.6)", 1, [5, 4]);
     const th = rad(thDeg), ri = R * 0.9, tc = rad(thC);
     D.line(ctx, cx, cy, cx - ri * Math.sin(tc), cy + ri * Math.cos(tc), "rgba(230,140,30,0.9)", 1.2, [3, 3]);
-    D.text(ctx, "θc", cx - ri * 0.86 * Math.sin(tc) + 8 * s, cy + ri * 0.86 * Math.cos(tc) + 4, { color: "rgb(200,110,20)", size: 10.5, weight: "700" });
+    D.text(ctx, "θ_c", cx - ri * 0.86 * Math.sin(tc) + 8 * s, cy + ri * 0.86 * Math.cos(tc) + 4, { color: "rgb(200,110,20)", size: 10.5, weight: "700" });
     const P0 = { x: cx - ri * Math.sin(th), y: cy + ri * Math.cos(th) };
     const beam = (x1, y1, x2, y2, a) => {
       ctx.save(); ctx.strokeStyle = `rgba(255,46,36,${a})`; ctx.lineWidth = 2.4 * s; ctx.shadowColor = "rgba(255,40,30,0.9)"; ctx.shadowBlur = 8 * a;
@@ -1100,11 +1100,11 @@
     const mt = mats.find(q => Math.abs(q[1] - n1) < 0.04);
     D.text(ctx, (mt ? mt[0] : "透明介質") + "  n = " + PL.fmt(n1, 2), cx + R * 0.34, cy + gr * 0.5, { color: "rgba(30,60,110,0.85)", size: 10.5, align: "center", weight: "700" });
     const tx = W * 0.76;
-    D.text(ctx, "臨界角 θc = " + PL.fmt(thC, 1) + "°", tx, H * 0.3, { color: PL.col("text"), size: 13, align: "center", weight: "700" });
-    D.text(ctx, "sin θc = 1 / n", tx, H * 0.3 + 20, { color: PL.col("text-dim"), size: 11, align: "center" });
+    D.text(ctx, "臨界角 θ_c = " + PL.fmt(thC, 1) + "°", tx, H * 0.3, { color: PL.col("text"), size: 13, align: "center", weight: "700" });
+    D.text(ctx, "sin θ_c = 1 / n", tx, H * 0.3 + 20, { color: PL.col("text-dim"), size: 11, align: "center" });
     // 分兩行：一行寫完會壓到左邊的刻度盤
     (tir ? ["全反射！", "光完全留在玻璃裡"] : ["還沒超過臨界角", "光可以折射出去"]).forEach((q, i) => D.text(ctx, q, tx, H * 0.3 + 46 + i * 18, { color: tir ? PL.col("danger") : c, size: 12, align: "center", weight: "700" }));
-    fillPill(ctx, 18, 18, "臨界角 θc", PL.fmt(thC, 1) + "°", 110, c);
+    fillPill(ctx, 18, 18, "臨界角 θ_c", PL.fmt(thC, 1) + "°", 110, c);
   };
 
   /* 平行玻璃磚（插針法俯視）：玻璃中光點 c/1.5，出射光平行側移 d */
@@ -1236,7 +1236,7 @@
     fillPill(ctx, 18, 18, "角放大率 M", PL.fmt(M, 1) + " 倍", 110, c);
   };
 
-  /* 基爾霍夫電流定律：並聯電路三安培計 */
+  /* 克希荷夫電流定律：並聯電路三安培計 */
   SC["kirchhoff"] = k => {
     const { ctx, W, H, a: V, b: R, t, s, c } = k;
     AP.circuitBoard(ctx, W, H, false);
@@ -1354,10 +1354,10 @@
     D.text(ctx, "籠外紙條被吸偏", gx, pB + 16 * s, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
     D.text(ctx, "殼厚 " + PL.fmt(th, 1) + " mm", cR - 2, cB + 16 * s, { color: PL.col("text-dim"), size: 10, align: "right" });
     AP.lcd(ctx, W / 2 - 64 * s, 12, 128 * s, 22 * s, "E外 = " + PL.fmt(E, 0) + " V/m", { color: "rgb(130,210,255)", size: 12 * s });
-    fillPill(ctx, 18, 18, "殼內場強", "0 V/m", 104, c);
+    fillPill(ctx, 18, 18, "殼內電場", "0 V/m", 104, c);
   };
 
-  /* 安培力（斜視）：銅棒與 B 夾角 θ */
+  /* 磁力（斜視）：銅棒與 B 夾角 θ */
   SC["ampere-force"] = k => {
     const { ctx, W, H, a: I, b: th, t, s, c, v: F } = k;
     AP.deskTop(ctx, 0, 0, W, H);
@@ -1397,7 +1397,7 @@
     if (fl > 3) D.arrow(ctx, O.x, O.y, O.x, O.y - fl, { color: PL.col("danger"), width: 3.2, label: "F", lsize: 13 });
     else D.text(ctx, "F = 0（導線與磁場平行）", O.x, O.y - 18 * s, { color: PL.col("danger"), size: 11.5, align: "center", weight: "700" });
     D.text(ctx, "F = BIL sinθ，方向垂直於導線與磁場", W * 0.44, H - 16 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
-    fillPill(ctx, 18, 18, "安培力 F", PL.fmt(F, 2) + " N", 110, c);
+    fillPill(ctx, 18, 18, "磁力 F", PL.fmt(F, 2) + " N", 110, c);
   };
 
   /* 動生電動勢（俯視）：導體棒在導軌上滑 */
@@ -1610,14 +1610,14 @@
 
   /* 畫布下方說明列 */
   const CAP = {
-    "apparent-weight": "電梯加速上升時體重計讀數變大（超重），加速下降時變小（失重）：N = m(g + a)",
+    "apparent-weight": "電梯加速上升時體重計讀數變大，加速下降時變小：N = m(g + a)",
     "spring-series-parallel": "同一個 200 g 砝碼：串聯時兩條彈簧各伸長一次、總伸長最大；並聯時兩條一起分擔",
     "center-of-mass": "支點放在質心，木尺就能水平平衡：m₁d₁ = m₂d₂",
     "force-time-profile": "力感測器記下碰撞的 F–t 曲線：曲線下面積是衝量 J；緩衝越久，平均力越小",
     "rocket-equation": "燃料噴得越快、燃料占比越高，燒完時速度越大：Δv = vₑ ln(m₀/m_f)",
-    "work-angle": "只有沿位移方向的分力 F cosθ 做功；θ > 90° 時做負功",
+    "work-angle": "只有沿位移方向的分力 F cosθ 作功；θ > 90° 時作負功",
     "power-lab": "把重物舉高 3 m 需要的功固定，完成得越快，功率越大：P = W / t",
-    "friction-thermal": "摩擦力做的功全部變成熱：Q = μmgd（木塊質量 1 kg）",
+    "friction-thermal": "摩擦力作的功全部變成熱：Q = μmgd（木塊質量 1 kg）",
     "banked-curve": "傾斜路面的正向力提供向心力：tanθ = v² / (rg)，以設計速率過彎不需要摩擦力",
     "damped-oscillation": "紙板越大、空氣阻尼越大，振幅衰減得越快；β 超過 ω₀ 就不再來回振盪",
     "coupled-oscillators": "只拉開一台車，能量會沿中間的彈簧在兩台車之間來回搬運",
@@ -1626,7 +1626,7 @@
     "reflection-boundary": "繩端固定：反射脈衝倒立（相位差 180°）；繩端自由：反射脈衝正立",
     "sound-intensity": "聲音的能量向四周擴散：距離加倍，聲強剩四分之一",
     "air-column-resonance": "管口是腹點、水面是節點才會共鳴：L = λ/4、3λ/4…；第一次最大聲時 v = 4fL",
-    "critical-angle": "光由玻璃射向空氣，入射角超過臨界角就發生全反射：sin θc = 1/n",
+    "critical-angle": "光由玻璃射向空氣，入射角超過臨界角就發生全反射：sin θ_c = 1/n",
     "refraction-slab": "光穿過平行玻璃磚後方向不變，只側移 d；玻璃越厚、入射角越大，側移越多",
     "optical-instruments": "望遠鏡的角放大率 M = fₒ / fₑ：物鏡焦距越長、目鏡焦距越短，放大越多",
     "kirchhoff": "流入節點的電流等於流出的電流：I₁ = I₂ + I₃",

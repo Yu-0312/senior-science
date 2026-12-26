@@ -1607,7 +1607,7 @@
   /*
    * 因果面板：「誰決定誰」。
    * 變壓器是最好的例子——電壓是原邊決定副邊，電流卻是副邊決定原邊。
-   * 學生會背 U₁/U₂ = n₁/n₂，但問「負載變重時原線圈電流怎麼變」就答不出來，
+   * 學生會背 V₁/V₂ = n₁/n₂，但問「負載變重時原線圈電流怎麼變」就答不出來，
    * 因為課本沒把因果方向講清楚。這個面板專門講這件事。
    */
   function causality(parent, o) {
@@ -2252,7 +2252,7 @@
     }
   };
   /* 探測規律時畫布是靜音的（sim-insight 的 muteCanvases），只要讀數：排標籤、算對比、畫彈簧都跳過。開一個實驗約省一半時間 */
-  Object.keys(D).forEach(k => { const draw = D[k]; D[k] = function (at) { if (at && (at._muted || (at.ctx && at.ctx._muted))) return; draw.apply(D, arguments); }; });
+  Object.keys(D).forEach(k => { const draw = D[k]; D[k] = function (at) { if (at && (at._muted === true || (at.ctx && at.ctx._muted === true))) return; draw.apply(D, arguments); }; });
 
   /* ---------------------- 可重複使用的 Graph 座標系 ---------------------- */
   // 整齊刻度：步距 1、2、2.5、5 × 10ⁿ；pad 時範圍向外擴到刻度上。回傳陣列附 digits（標示用小數位）

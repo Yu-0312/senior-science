@@ -1,4 +1,4 @@
-/* 力學能守恆與圓環軌道 —— 過山車能不能過得了圓環
+/* 力學能守恆與圓環軌道 —— 雲霄飛車能不能過得了圓環
  *
  * 這一題的答案 h ≥ 2.5R 幾乎每個學生都背得出來，但問「為什麼不是 2R」
  * 就答不上來。差的那 0.5R 來自一個完全不同的條件：
@@ -163,9 +163,9 @@
     /* ---------------- 讀數 ---------------- */
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—", meter: true });
     const rE = PL.ui.readout(L.readouts, { label: "總力學能 E", unit: "J" });
-    const rVb = PL.ui.readout(L.readouts, { label: "底部速度 v底", unit: "m/s" });
-    const rVt = PL.ui.readout(L.readouts, { label: "最高點速度 v頂", unit: "m/s" });
-    const rVc = PL.ui.readout(L.readouts, { label: "臨界速度 v頂,min", unit: "m/s" });
+    const rVb = PL.ui.readout(L.readouts, { label: "底部速度 v_底", unit: "m/s" });
+    const rVt = PL.ui.readout(L.readouts, { label: "最高點速度 v_頂", unit: "m/s" });
+    const rVc = PL.ui.readout(L.readouts, { label: "臨界速度 v_(頂,min)", unit: "m/s" });
     const rHm = PL.ui.readout(L.readouts, { label: "最小高度 h_min", unit: "m" });
     const rRatio = PL.ui.readout(L.readouts, { label: "高度比 h/h_min" });
 
@@ -187,8 +187,8 @@
     PL.ui.procedure(L.controls, {
       title: "為什麼是 2.5R 而不是 2R",
       steps: [
-        "把 h 設成 <strong>2R</strong>：能量剛好把小球舉到環頂，但 v頂 = 0，它在環頂之前就掉下來了。",
-        "環頂要維持圓周運動，向心力至少要等於重力：<strong>mv²/R ≥ mg</strong>，也就是 v頂 ≥ √(gR)。",
+        "把 h 設成 <strong>2R</strong>：能量剛好把小球舉到環頂，但 v_頂 = 0，它在環頂之前就掉下來了。",
+        "環頂要維持圓周運動，向心力至少要等於重力：<strong>mv²/R ≥ mg</strong>，也就是 v_頂 ≥ √(gR)。",
         "把這份動能換算成高度：½mv² = ½mgR，相當於再多 <strong>0.5R</strong>。兩者相加得 h ≥ 2.5R。"
       ],
       rule: "「爬得上去」和「過得去」是兩個不同的條件。只算能量夠不夠爬到 2R，是這一題最常見的失分點。"
@@ -356,20 +356,20 @@
       D.text(ctx, "動能 Ek", 112, 24, { color: KE_C, size: 9.5 });
       D.disc(ctx, 168, 21, 4, { fill: PE_C });
       D.text(ctx, "位能 Ep", 176, 24, { color: PE_C, size: 9.5 });
-      D.text(ctx, "二者之和（總機械能）始終不變", 232, 24, { color: PL.col("text-faint"), size: 9.5 });
+      D.text(ctx, "二者之和（總力學能）始終不變", 232, 24, { color: PL.col("text-faint"), size: 9.5 });
 
       /*
        * 底部速度指示。
        * 重力加速度只改變速率、不改變軌道形狀與臨界高度，
        * 因此在靜止畫面上原本完全看不出 g 有沒有變。
-       * 這裡把 v底 = √(2gh) 畫成一支箭頭：換到月球重力，箭頭就明顯變短。
+       * 這裡把 v_底 = √(2gh) 畫成一支箭頭：換到月球重力，箭頭就明顯變短。
        */
       const vBottom = speedAt(0);
       const bxBottom = RAMP_LEN() + FLAT_LEN * 0.5;
       D.arrow(ctx, PX(bxBottom - 0.05), PY(0) - 16, PX(bxBottom - 0.05) + vBottom * sc * 0.10, PY(0) - 16,
         { color: KE_C, width: 2.2, head: 7 });
       // 寫在草地上：圓環裡面有支架、背景有房子，字放那裡看不清楚
-      D.text(ctx, "v底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
+      D.text(ctx, "v_底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
         PX(bxBottom - 0.05), PY(0) + 17, { color: KE_C, size: 11, weight: "700" });
 
       // 脫軌點標記
@@ -380,15 +380,15 @@
       }
 
       PL.ui.caption(cv, E.margin >= -Math.max(1e-9, E.total * 1e-9)
-        ? "小球下降時重力位能轉化為動能，總機械能 E = mgh 保持不變；環頂動能不低於 ½mgR，因此通得過。"
+        ? "小球下降時重力位能轉化為動能，總力學能 E = mgh 保持不變；環頂動能不低於 ½mgR，因此通得過。"
         : "能量不足：環頂動能比 ½mgR 少了 " + PL.fmt(-E.margin, 3) + " J，" +
           "軌道無法提供向下的力，小球會在環頂之前脫離軌道。");
     }
 
     /* ---------------- 能量–高度圖 ---------------- */
     const chart = PL.ui.chart(PL.ui.charts(root), {
-      title: "能量–高度圖像（Ep + Ek = E）",
-      cap: "小球下降時重力位能轉化為動能，總機械能保持不變；環頂動能須不小於 ½mgR 才能通過，對應 h_min = 2.5R。"
+      title: "能量–高度圖（Ep + Ek = E）",
+      cap: "小球下降時重力位能轉化為動能，總力學能保持不變；環頂動能須不小於 ½mgR 才能通過，對應 h_min = 2.5R。"
     });
 
     function drawChart() {
@@ -404,7 +404,7 @@
       g.fn(y => E.m * E.g * y, { color: PE_C, width: 2.4 });
       g.fn(y => Math.max(0, E.total - E.m * E.g * y), { color: KE_C, width: 2.4 });
       g.hline(E.total, { color: PL.col("text-dim"), dash: [6, 5], width: 1.6 });
-      g.label(0.05, E.total + eMax * 0.03, "總機械能 E = mgh（水平 → 守恆）",
+      g.label(0.05, E.total + eMax * 0.03, "總力學能 E = mgh（水平 → 守恆）",
         { color: PL.col("text-dim"), size: 9.5 });
       // 環頂位置與臨界動能
       const topY = 2 * sR.get();

@@ -550,7 +550,7 @@
   /* ================================================================
      X 射線管：連續譜與特性譜
      燈絲放出電子，被高電壓加速撞上靶材：減速放出連續譜（制動輻射），
-     最短波長 λmin = hc/eV = 1.24/V(kV) nm；電壓超過靶材 K 層門檻才出現 Kα、Kβ 尖峰。
+     最短波長 λ_min = hc/eV = 1.24/V(kV) nm；電壓超過靶材 K 層門檻才出現 Kα、Kβ 尖峰。
      右側光譜是偵測器即時累積的計數（帶統計起伏），虛線為理論曲線。
      ================================================================ */
   const TGT = { W: { n: "タングステン", Z: 74, ka: 0.0209, kb: 0.0184, vk: 69.5, c: "#9aa6b8" }, Mo: { n: "モリブデン", Z: 42, ka: 0.0711, kb: 0.0632, vk: 20.0, c: "#c4c9d0" }, Cu: { n: "銅", Z: 29, ka: 0.1542, kb: 0.1392, vk: 8.98, c: "#c8794a" } };
@@ -560,7 +560,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.58, 900);
     const NB = 125, BW = 0.002, X1 = 0.25, SIG = 0.0017;
     let tg = "Mo", clock = null, counts = new Array(NB).fill(0), T = 0, pinned = null, xr = [], geo = null;
-    // 理論光譜（任意單位）：Kramers 連續譜 Z·I·(1/λmin − 1/λ)/λ² ＋ 高斯形的 Kα、Kβ
+    // 理論光譜（任意單位）：Kramers 連續譜 Z·I·(1/λ_min − 1/λ)/λ² ＋ 高斯形的 Kα、Kβ
     const lmin = () => 1.24 / sV.get();
     function S(l, V, I, key) {
       const g = TGT[key], lm = 1.24 / V; let s = l > lm ? g.Z * I * (1 / lm - 1 / l) / (l * l) : 0;
@@ -588,23 +588,23 @@
       { label: "電圧を 2 倍", hint: "先に固定してから、これを押して比べる", apply: () => set(tg, Math.min(100, sV.get() * 2)) },
       { label: "銅に変える（同じ電圧）", apply: () => set("Cu", sV.get()) },
       { label: "タングステン 60 kV（しきい値に届かない）", apply: () => set("W", 60) }, { label: "タングステン 90 kV", apply: () => set("W", 90) }] });
-    PL.ui.note(L.controls, "最短波長は電圧だけで決まり（eV = hc/λmin）、ターゲットには関係しません。特性 X 線のピークの位置はターゲットだけで決まり、電圧には関係しませんが、電圧が K 殻のしきい値をこえないと出ません。管電流は強さだけを変えます。先に「固定」してから電圧やターゲットを変えると、2 本のスペクトルを比べられます。");
+    PL.ui.note(L.controls, "最短波長は電圧だけで決まり（eV = hc/λ_min）、ターゲットには関係しません。特性 X 線のピークの位置はターゲットだけで決まり、電圧には関係しませんが、電圧が K 殻のしきい値をこえないと出ません。管電流は強さだけを変えます。先に「固定」してから電圧やターゲットを変えると、2 本のスペクトルを比べられます。");
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rLm = PL.ui.readout(L.readouts, { label: "最短波長 λmin = 1.24/V", unit: "nm" });
+    const rLm = PL.ui.readout(L.readouts, { label: "最短波長 λ_min = 1.24/V", unit: "nm" });
     const rE = PL.ui.readout(L.readouts, { label: "光子の最大エネルギー eV", unit: "keV" });
     const rKa = PL.ui.readout(L.readouts, { label: "ターゲットの Kα の波長", unit: "nm" });
     const rVk = PL.ui.readout(L.readouts, { label: "K 殻のしきい値電圧", unit: "kV" });
     const rI = PL.ui.readout(L.readouts, { label: "全体の強さ（相対値、∝ IZV²）" });
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
-      { label: "電子の運動エネルギー eV", unit: "×10⁻¹⁵ J" }, { label: "最短波長 λmin", unit: "×10⁻¹¹ m" },
-      { label: "逆算した h = eVλmin / c", unit: "×10⁻³⁴ J·s", hint: "最短波長からプランク定数を求める" }]);
+      { label: "電子の運動エネルギー eV", unit: "×10⁻¹⁵ J" }, { label: "最短波長 λ_min", unit: "×10⁻¹¹ m" },
+      { label: "逆算した h = eVλ_min / c", unit: "×10⁻³⁴ J·s", hint: "最短波長からプランク定数を求める" }]);
     PL.ui.causality(L.canvasWrap.parentNode, { title: "スペクトルのどの部分を何が決めるか", rows: [
-      { name: "加速電圧 V", tone: "a", note: "λmin（連続 X 線の左端）を決める。ターゲットには関係しない。" },
+      { name: "加速電圧 V", tone: "a", note: "λ_min（連続 X 線の左端）を決める。ターゲットには関係しない。" },
       { name: "ターゲット", tone: "b", note: "特性 X 線のピークの位置（内側の電子の準位の差）を決める。電圧には関係しないが、V はしきい値をこえる必要がある。" },
-      { name: "管電流 I", tone: "c", note: "電子が多いほど、スペクトル全体が同じ割合で高くなる。λmin もピークの位置も動かない。" }] });
+      { name: "管電流 I", tone: "c", note: "電子が多いほど、スペクトル全体が同じ割合で高くなる。λ_min もピークの位置も動かない。" }] });
     const gV = PL.ui.handle(cv, relGrip(sV, 0.4, "高電圧電源のつまみ（上下に引いて V を変える）"));
     const gI = PL.ui.handle(cv, relGrip(sI, 0.25, "フィラメント電源のつまみ（上下に引いて管電流を変える）"));
-    const gLm = PL.ui.handle(cv, { slider: sV, label: "最短波長 λmin（左右に引く）", toValue: x => geo ? 1.24 / Math.max(0.0124, geo.inv(x)) : sV.get() });
+    const gLm = PL.ui.handle(cv, { slider: sV, label: "最短波長 λ_min（左右に引く）", toValue: x => geo ? 1.24 / Math.max(0.0124, geo.inv(x)) : sV.get() });
     function step(dt) {
       acquire(dt);
       const n = pois(dt * sI.get() * 1.6 * Math.sqrt(sV.get() / 35));
@@ -679,7 +679,7 @@
       if (pinned) { G.fn(pinned.f, { color: PL.col("text-dim"), width: 1.5, dash: [5, 4], samples: 600 }); }
       G.fn(l => S(l, V, I, tg), { color: PL.col("accent"), width: 1.3, samples: 600 });
       G.vline(lm, { color: "#d9463b", width: 1.5, dash: [3, 3] });
-      D.text(ctx, "λmin = " + lm.toFixed(4) + " nm", G.X(lm) + 4, box.y + 14, { color: "#d9463b", size: 10.5 * k, weight: "700" });
+      D.text(ctx, "λ_min = " + lm.toFixed(4) + " nm", G.X(lm) + 4, box.y + 14, { color: "#d9463b", size: 10.5 * k, weight: "700" });
       gLm.place(G.X(lm), box.y + box.h - 12);
       [["Kα", g.ka], ["Kβ", g.kb]].forEach(([nm, l], i) => {
         const x = G.X(l);
@@ -687,12 +687,12 @@
         else { D.line(ctx, x, box.y + box.h * 0.35, x, box.y + box.h, PL.col("text-faint"), 1, [2, 3]); if (!i) D.text(ctx, "Kα（V > " + g.vk + " kV）", x + 3, box.y + box.h * 0.35 - 4, { color: PL.col("text-dim"), size: 9.5 * k }); }
       });
       if (pinned) D.text(ctx, "点線：固定した " + pinned.lab, box.x + box.w, box.y + 14, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
-      D.text(ctx, slim ? "λmin = 1.24 / V(kV) nm" : "eV = hc/λmin ⇒ λmin(nm) = 1.24 / V(kV)", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
+      D.text(ctx, slim ? "λ_min = 1.24 / V(kV) nm" : "eV = hc/λ_min ⇒ λ_min(nm) = 1.24 / V(kV)", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
 
       rLm.set(lm, 4); rE.set(V, 1); rKa.set(g.ka, 4); rVk.set(g.vk, 2); rI.set(I * g.Z * V * V / (20 * 42 * 35 * 35) * 100, 0);
       const eV = 1.602e-19 * V * 1e3, lmM = lm * 1e-9;
       dv.set(0, eV * 1e15, 3); dv.set(1, lmM * 1e11, 3); dv.set(2, eV * lmM / 2.998e8 * 1e34, 3);
-      vd.set(V > g.vk ? "V = " + V + " kV > " + g.vk + " kV：" + g.n + "の Kα（" + g.ka + " nm）と Kβ の特性 X 線が出ている。λmin = " + lm.toFixed(4) + " nm" : "V が " + g.n + "の K 殻のしきい値 " + g.vk + " kV に届かない：連続 X 線だけ。λmin = " + lm.toFixed(4) + " nm", V > g.vk ? "ok" : "warn");
+      vd.set(V > g.vk ? "V = " + V + " kV > " + g.vk + " kV：" + g.n + "の Kα（" + g.ka + " nm）と Kβ の特性 X 線が出ている。λ_min = " + lm.toFixed(4) + " nm" : "V が " + g.n + "の K 殻のしきい値 " + g.vk + " kV に届かない：連続 X 線だけ。λ_min = " + lm.toFixed(4) + " nm", V > g.vk ? "ok" : "warn");
     }
     reset();
     clock = PL.motion.clock(dt => { step(Math.min(dt, 0.05)); draw(); }, { ambient: true });
@@ -701,8 +701,8 @@
   }});
 
   /* ================================================================
-     質能守恆：核子天平與每核子結合能曲線
-     左盤放分開的質子與中子，右盤放結合好的原子核——右盤比較輕，少掉的 Δm 就是結合能 E = Δmc²。
+     質能守恆：核子天平與每核子束縛能曲線
+     左盤放分開的質子與中子，右盤放結合好的原子核——右盤比較輕，少掉的 Δm 就是束縛能 E = Δmc²。
      把右盤的原子核往上拉開（要外加能量），質量就慢慢補回來；選「分裂／融合」看反應前後誰重。
      ================================================================ */
   const MP = 1.007276, MN = 1.008665, MH = 1.007825, ME = 0.000549, U = 931.494;
@@ -710,7 +710,7 @@
   const NUC = [["重水素", "H", 1, 2, 2.014102], ["三重水素", "H", 1, 3, 3.016049], ["ヘリウム 3", "He", 2, 3, 3.016029], ["ヘリウム 4", "He", 2, 4, 4.002603], ["リチウム 6", "Li", 3, 6, 6.015123], ["リチウム 7", "Li", 3, 7, 7.016003],
     ["炭素 12", "C", 6, 12, 12], ["酸素 16", "O", 8, 16, 15.994915], ["ネオン 20", "Ne", 10, 20, 19.99244], ["カルシウム 40", "Ca", 20, 40, 39.962591], ["鉄 56", "Fe", 26, 56, 55.934936], ["ニッケル 62", "Ni", 28, 62, 61.928345],
     ["クリプトン 92", "Kr", 36, 92, 91.926156], ["バリウム 141", "Ba", 56, 141, 140.914411], ["鉛 208", "Pb", 82, 208, 207.976652], ["ウラン 235", "U", 92, 235, 235.04393], ["ウラン 238", "U", 92, 238, 238.050788]];
-  const BE = i => { const [, , Z, A, M] = NUC[i]; return (Z * MH + (A - Z) * MN - M) * U; };   // 結合能（MeV）
+  const BE = i => { const [, , Z, A, M] = NUC[i]; return (Z * MH + (A - Z) * MN - M) * U; };   // 束縛能（MeV）
   // 反應：左盤（反應前）、右盤（反應後）；"n" 為中子
   const RX = { fis: { l: [15, "n"], r: [13, 12, "n", "n", "n"], eq: "²³⁵U + n → ¹⁴¹Ba + ⁹²Kr + 3n" }, fus: { l: [0, 1], r: [3, "n"], eq: "²H + ³H → ⁴He + n" } };
   PL.register("mass-energy", { build(root) {
@@ -846,7 +846,7 @@
       } else gSep.hide();
       if (!slim) D.text(ctx, "（かたむきは強調して表示）", bx + 10, pyv + 64, { color: PL.col("text-faint"), size: 9 * k });
 
-      // ---------- 每核子結合能曲線 ----------
+      // ---------- 每核子束縛能曲線 ----------
       const x0 = LW + 8, w0 = W - x0 - 10;
       AP.infoCard(ctx, x0, 10, w0, H - 24);
       const box = { x: x0 + 34, y: 44, w: w0 - 46, h: H - 24 - 90 };

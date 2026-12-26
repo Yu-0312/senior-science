@@ -274,7 +274,7 @@
    *
    *   · 磁鐵停在線圈正中央——磁通量最大，但感應電動勢是零
    *   · 推得越快電動勢越大，磁通量的最大值卻完全沒變
-   *   · 電流方向永遠反抗磁通量的改變（楞次定律），進去和出來反向
+   *   · 電流方向永遠反抗磁通量的改變（冷次定律），進去和出來反向
    *
    * 依 PhET 的原則，用認得出來的器材（磁鐵、線圈、檢流計指針），
    * 並且讓「停住就沒電」這件事立刻看得到。
@@ -431,7 +431,7 @@
       D.disc(ctx, gx, gy + 14, 3, { fill: PL.theme.pale(0.5) });
       D.text(ctx, "0", gx, gy - 18, { color: PL.col("text-faint"), size: 9, align: "center" });
 
-      // 感應電流的方向：楞次定律
+      // 感應電流的方向：冷次定律
       if (Math.abs(e) > 0.02) {
         const dirText = e > 0 ? "時計回り（右から見て）" : "反時計回り（右から見て）";
         D.text(ctx, dirText, cx, cy - coilH / 2 - 26,
@@ -523,7 +523,7 @@
     };
   }});
 
-  /* 楞次定律 —— 手拿磁鐵推進、拉出線圈，檢流計告訴你電流往哪走
+  /* 冷次定律 —— 手拿磁鐵推進、拉出線圈，檢流計告訴你電流往哪走
    *
    * 舊版只有一塊磁鐵在線圈旁來回晃，「接近」模式其實有一半時間在遠離；
    * 沒有檢流計，也看不到感應電流在線圈上的方向。
@@ -695,7 +695,7 @@
   /* 交流發電機 */
   /* 交流發電機 —— 中性面才是重點
    *
-   * 學生會背 e = nBAω·sin(ωt)，但問「線圈轉到中性面時電動勢是多少」
+   * 學生會背 e = NBAω·sin(ωt)，但問「線圈轉到中性面時電動勢是多少」
    * 常常答「最大」——因為那時磁通量最大。這正好答反了。
    *
    * 中性面（線圈平面垂直於 B）的磁通量是極大值，而極值處的變化率是零，
@@ -711,8 +711,8 @@
     let t = 0, hist = [];
 
     PL.ui.section(L.controls, "発電機のパラメータ");
-    const sN = PL.ui.stepper(L.controls, { label: "巻き数 n", value: 50, min: 10, max: 200, step: 10, unit: "回", digits: 0, onChange: reset });
-    const sB = PL.ui.stepper(L.controls, { label: "磁束密度 B", value: 0.5, min: 0.1, max: 2, step: 0.1, unit: "T", digits: 1, onChange: reset });
+    const sN = PL.ui.stepper(L.controls, { label: "巻き数 N", value: 50, min: 10, max: 200, step: 10, unit: "回", digits: 0, onChange: reset });
+    const sB = PL.ui.stepper(L.controls, { label: "磁場 B", value: 0.5, min: 0.1, max: 2, step: 0.1, unit: "T", digits: 1, onChange: reset });
     const sW = PL.ui.stepper(L.controls, { label: "角速度 ω", value: 3, min: 0.5, max: 8, step: 0.5, unit: "rad/s", digits: 1, onChange: reset });
     const sR = PL.ui.stepper(L.controls, { label: "外部抵抗 R", value: 10, min: 1, max: 100, step: 1, unit: "Ω", digits: 0, onChange: reset });
 
@@ -762,7 +762,7 @@
     const A = 0.02;                 // 線圈面積（m²），固定值
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
     const rE = PL.ui.readout(L.readouts, { label: "瞬間の起電力 e", unit: "V" });
-    const rE0 = PL.ui.readout(L.readouts, { label: "最大値 E₀ = nBAω", unit: "V" });
+    const rE0 = PL.ui.readout(L.readouts, { label: "最大値 E₀ = NBAω", unit: "V" });
     const rRms = PL.ui.readout(L.readouts, { label: "実効値 E₀/√2", unit: "V" });
     const rT = PL.ui.readout(L.readouts, { label: "周期 T", unit: "s" });
     const rPhi = PL.ui.readout(L.readouts, { label: "磁束 Φ（1 巻き）", unit: "Wb" });
@@ -788,7 +788,7 @@
       const cx = W * 0.30, cy = H * 0.46, R = Math.min(W * 0.13, H * 0.26);
       acR = R; grip.place(cx, cy);
 
-      // 磁極靴與磁感線
+      // 磁極靴與磁力線
       const AP = PL.apparatus;
       AP.benchTop(ctx, W, H, cy + R + 42);
       AP.polePiece(ctx, cx - R - 46, cy - R * 0.9, 22, R * 1.8, true);
@@ -796,7 +796,7 @@
       AP.polePiece(ctx, cx + R + 24, cy - R * 0.9, 22, R * 1.8, false);
       D.text(ctx, "S", cx + R + 35, cy + 5, { color: "#fff", size: 14, align: "center", weight: "700" });
       if (layers.has("field")) {
-        // 磁感線密度隨 B：這是 B 這根滑桿唯一看得見的地方
+        // 磁力線密度隨 B：這是 B 這根滑桿唯一看得見的地方
         const lines = PL.clamp(Math.round(2 + m.B * 3), 3, 9);
         for (let i = 0; i < lines; i += 1) {
           const y = cy - R * 0.8 + i * (R * 1.6 / Math.max(1, lines - 1));
@@ -855,7 +855,7 @@
 
       PL.ui.caption(cv, Math.abs(Math.sin(m.th)) < 0.08
         ? "中性面を通っているところ：コイルの面が B に垂直で、磁束はいま最大ですが、変化の速さが 0 なので e = 0 です。電流はここで向きが変わります。"
-        : "起電力 e = nBAω·sin θ と磁束 Φ = BA·cos θ は 4 分の 1 周期ずれています。Φ の極値がちょうど e の 0 の所です。");
+        : "起電力 e = NBAω·sin θ と磁束 Φ = BA·cos θ は 4 分の 1 周期ずれています。Φ の極値がちょうど e の 0 の所です。");
     }
 
     /* Φ 與 e 同框（雙尺度）：兩條線錯開四分之一週期是本單元的核心圖像 */
@@ -920,10 +920,10 @@
   /* 變壓器 */
   /* 變壓器 —— 理想變壓器與「誰決定誰」
    *
-   * 學生都背得出 U₁/U₂ = n₁/n₂，但問「把負載換成更耗電的，原線圈電流會怎麼變」
+   * 學生都背得出 V₁/V₂ = n₁/n₂，但問「把負載換成更耗電的，原線圈電流會怎麼變」
    * 就答不出來。原因是課本只給了比例式，沒講因果方向，而這一題的因果是分岔的：
    *
-   *   電壓：原邊決定副邊   （U₂ 由 U₁ 與匝數比決定）
+   *   電壓：原邊決定副邊   （V₂ 由 V₁ 與匝數比決定）
    *   電流：副邊決定原邊   （I₂ 由負載決定，再回頭決定 I₁）
    *   功率：輸出決定輸入   （負載越重，輸入功率越大）
    *
@@ -941,7 +941,7 @@
     PL.ui.section(L.controls, "変圧器のパラメータ");
     const sNp = PL.ui.stepper(L.controls, { label: "一次コイルの巻き数 n₁", value: 200, min: 20, max: 800, step: 20, unit: "回", digits: 0, onChange: draw });
     const sNs = PL.ui.stepper(L.controls, { label: "二次コイルの巻き数 n₂", value: 200, min: 20, max: 800, step: 20, unit: "回", digits: 0, onChange: draw });
-    const sVp = PL.ui.stepper(L.controls, { label: "入力電圧 U₁", value: 220, min: 10, max: 400, step: 10, unit: "V", digits: 0, onChange: draw });
+    const sVp = PL.ui.stepper(L.controls, { label: "入力電圧 V₁", value: 220, min: 10, max: 400, step: 10, unit: "V", digits: 0, onChange: draw });
     const sR = PL.ui.stepper(L.controls, { label: "負荷の抵抗 R", value: 440, min: 10, max: 2000, step: 10, unit: "Ω", digits: 0, onChange: draw });
 
     PL.ui.presets(L.controls, {
@@ -983,7 +983,7 @@
       "最後に電源を直流に切りかえます。磁束が変化しなくなるので、二次側にはまったく出力がありません。");
 
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
-    const rVs = PL.ui.readout(L.readouts, { label: "二次コイルの電圧 U₂", unit: "V" });
+    const rVs = PL.ui.readout(L.readouts, { label: "二次コイルの電圧 V₂", unit: "V" });
     const rIs = PL.ui.readout(L.readouts, { label: "二次コイルの電流 I₂", unit: "A" });
     const rIp = PL.ui.readout(L.readouts, { label: "一次コイルの電流 I₁", unit: "A" });
     const rP = PL.ui.readout(L.readouts, { label: "電力 P₁ = P₂", unit: "W" });
@@ -991,7 +991,7 @@
     const cz = PL.ui.causality(L.canvasWrap.parentNode, {
       title: "何が何を決めるか",
       rows: [
-        { name: "電圧", tone: "a", note: "一次 → 二次：一次コイルの電圧と巻き数の比で決まる。二次側にどんな負荷をつないでも U₂ は変わらない。" },
+        { name: "電圧", tone: "a", note: "一次 → 二次：一次コイルの電圧と巻き数の比で決まる。二次側にどんな負荷をつないでも V₂ は変わらない。" },
         { name: "電流", tone: "b", note: "二次 → 一次：I₂ は負荷で決まり、それが巻き数の比を通して I₁ を決める。いちばん逆に覚えやすい関係。" },
         { name: "仕事率", tone: "c", note: "出力 → 入力：負荷が重いほど出力の電力が大きく、入力の電力もいっしょに大きくなる。理想的な変圧器では P₁ = P₂。" }
       ]
@@ -1052,7 +1052,7 @@
         ctx.translate(x, cy); ctx.rotate(Math.PI / 2);
         AP.coilWinding(ctx, 0, 0, half * 2 - 6, 12, turns, true);
         ctx.restore();
-        D.text(ctx, (side === "p" ? "n₁ = " : "n₂ = ") + n + " 回巻き", x, cy + coreH / 2 + 18,
+        D.text(ctx, (side === "p" ? "N₁ = " : "N₂ = ") + n + " 回巻き", x, cy + coreH / 2 + 18,
           { color, size: 11, align: "center", weight: "700" });
       }
       coil(cx - coreW / 2, m.n1, PL.col("accent-2"), "p");
@@ -1066,7 +1066,7 @@
       D.line(ctx, lx, ty, lx, by, PL.col("accent-2"), 2);
       D.ring(ctx, lx, cy, 17, PL.col("accent-2"), 2);
       D.text(ctx, m.ac ? "~" : "=", lx, cy + 6, { color: PL.col("accent-2"), size: 17, align: "center", weight: "700" });
-      D.text(ctx, "U₁ = " + PL.fmt(m.U1, 0) + " V", lx + 4, ty - 10, { color: PL.col("accent-2"), size: 11, weight: "700" });
+      D.text(ctx, "V₁ = " + PL.fmt(m.U1, 0) + " V", lx + 4, ty - 10, { color: PL.col("accent-2"), size: 11, weight: "700" });
       D.text(ctx, "I₁ = " + PL.fmt(m.I1, 2) + " A", lx + 4, by + 16, { color: PL.col("accent-2"), size: 11 });
 
       // 副邊迴路
@@ -1094,7 +1094,7 @@
         D.disc(ctx, rx, cy + 22, 3, { fill: PL.col("danger") });
         D.text(ctx, "負荷なし（回路が開いている）", rx, cy + 4, { color: PL.col("text-faint"), size: 10, align: "center" });
       }
-      D.text(ctx, "U₂ = " + PL.fmt(m.U2, 0) + " V", rx - 4, ty - 10,
+      D.text(ctx, "V₂ = " + PL.fmt(m.U2, 0) + " V", rx - 4, ty - 10,
         { color: PL.col("danger"), size: 11, align: "right", weight: "700" });
       D.text(ctx, "I₂ = " + PL.fmt(m.I2, 2) + " A", rx - 4, by + 16,
         { color: PL.col("danger"), size: 11, align: "right" });
@@ -1119,7 +1119,7 @@
       PL.ui.caption(cv, !m.ac
         ? "直流を入れた場合：鉄心の中の磁束は一定で変化しないので誘導起電力は生じず、二次コイルにはまったく出力がありません。変圧器が変えられるのは交流だけです。"
         : !m.loaded
-          ? "負荷なしの場合：二次コイルには電圧 U₂ がありますが、回路が開いているので電流は流れず、入力の電力もほぼ 0 です。電圧と電流は別のものです。"
+          ? "負荷なしの場合：二次コイルには電圧 V₂ がありますが、回路が開いているので電流は流れず、入力の電力もほぼ 0 です。電圧と電流は別のものです。"
           : "巻き数の比で電圧の比が決まり、電圧の比で電流の比が決まります（逆の比）。理想的な変圧器は電力を生みも消費もしません：P₁ = P₂。");
     }
 
@@ -1128,7 +1128,7 @@
       draw();
       rVs.set(m.U2, 1); rIs.set(m.I2, 2); rIp.set(m.I1, 2); rP.set(m.P, 1);
 
-      cz.set(0, "U₁ " + PL.fmt(m.U1, 0) + "V　×" + PL.fmt(m.ratio, 2) + " →　U₂ " + PL.fmt(m.U2, 0) + "V");
+      cz.set(0, "V₁ " + PL.fmt(m.U1, 0) + "V　×" + PL.fmt(m.ratio, 2) + " →　V₂ " + PL.fmt(m.U2, 0) + "V");
       cz.set(1, "I₂ " + PL.fmt(m.I2, 2) + "A　×" + PL.fmt(m.ratio, 2) + " →　I₁ " + PL.fmt(m.I1, 2) + "A");
       cz.set(2, "P₂ " + PL.fmt(m.P, 1) + "W　=　P₁ " + PL.fmt(m.P, 1) + "W");
 
@@ -1332,7 +1332,7 @@
   const AP = PL.apparatus;
   const color = () => PL.col("m-color", "#35e0cf");
   /* =========================================================================
-     雙棒導軌：電磁剎車與動量傳遞（對應經典「雙棒導軌模型」）
+     雙棒導軌：電磁煞車與動量傳遞（對應經典「雙棒導軌模型」）
      ========================================================================= */
   PL.register("rail-rods", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
@@ -1421,7 +1421,7 @@
       const p1 = rod(Math.min(x1, x2 - 0.35), c, "棒 1");
       const p2 = rod(Math.max(x2, x1 + 0.35), PL.col("accent-3"), "棒 2");
       p1Start = mToPx(1.2); grip.place(p1 + v1 * 16, rail1 - 22);
-      // 安培力箭頭：快棒受力與運動反向（煞車）、慢棒同向（推動）——兩棒力等大反向
+      // 磁力箭頭：快棒受力與運動反向（煞車）、慢棒同向（推動）——兩棒力大小相等、方向相反
       const Fnow = sB.get() * Lm * Math.abs(sB.get() * Lm * (v1 - v2) / Math.max(0.05, sR.get()));
       const Flen = Math.min(44, 6 + Fnow * 26);
       if (Flen > 9) {
@@ -1479,7 +1479,7 @@
         t += dt;
         const B = sB.get(), R = sR.get();
         const emf = B * Lm * (v1 - v2), I = emf / R, F = B * Lm * I;
-        // 安培力：快棒減速、慢棒加速（一對交互作用，靠磁場傳遞動量）
+        // 磁力：快棒減速、慢棒加速（一對交互作用，靠磁場傳遞動量）
         v1 -= (F / M1) * dt * Math.sign(v1 - v2 || 1);
         v2 += (F / M2) * dt * Math.sign(v1 - v2 || 1);
         x1 += v1 * dt; x2 += v2 * dt;

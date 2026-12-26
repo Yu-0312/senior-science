@@ -181,7 +181,7 @@
     const rA = PL.ui.readout(L.readouts, { label: "加速度 a", unit: "m/s²" });
     const rN = PL.ui.readout(L.readouts, { label: "垂直抗力 N", unit: "×mg" });
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
-    const cc = PL.ui.chart(PL.ui.charts(root), { title: "加速度 a と傾きの角 θ", cap: "a = g(sinθ − μcosθ)。θ ≤ 摩擦角 θc = tan⁻¹μ のとき物体は静止します（a = 0）。" });
+    const cc = PL.ui.chart(PL.ui.charts(root), { title: "加速度 a と傾きの角 θ", cap: "a = g(sinθ − μcosθ)。θ ≤ 摩擦角 θ_c = tan⁻¹μ のとき物体は静止します（a = 0）。" });
     // 抓斜面頂端繞底角轉：抬高就是加大傾角（底角固定在 (50, H−40)）
     const grip = PL.ui.handle(cv, { slider: sTh, label: "斜面のてっぺん（下の角のまわりに回して傾きの角 θ を変える）", toValue: (x, y) => Math.atan2(cv.H - 40 - y, x - 50) * 180 / Math.PI });
     function draw() {
@@ -227,7 +227,7 @@
       const gg = PL.graph(cc, { x: 36, y: 14, w: cc.W - 48, h: cc.H - 34 }, { x0: 0, x1: 60, y0: 0, y1: 10 });
       gg.frame({ xlabel: "θ (°)", ylabel: "a (m/s²)" }); gg.grid(6, 5);
       gg.fn(deg => { const r = deg * Math.PI / 180; return Math.tan(r) > mu ? 9.8 * (Math.sin(r) - mu * Math.cos(r)) : 0; }, { color: MC(), width: 2.2, samples: 90 });
-      const thc = Math.atan(mu) * 180 / Math.PI; gg.vline(thc, { color: "rgba(255,255,255,0.25)", dash: [3, 3] }); gg.label(thc + 1, 9.2, "θc", { color: PL.col("text-faint"), size: 10 });
+      const thc = Math.atan(mu) * 180 / Math.PI; gg.vline(thc, { color: "rgba(255,255,255,0.25)", dash: [3, 3] }); gg.label(thc + 1, 9.2, "θ_c", { color: PL.col("text-faint"), size: 10 });
       gg.dot(sTh.get(), a, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
     }
     const anim = PL.loop(dt => {
@@ -1091,7 +1091,7 @@
     }
     /*
      * 繩結（與重物）的位移 p（px，相對平衡點）與速度 vel（px/s）。
-     * 繩子的勁度取「受力較大的那條在平衡時伸長 STRETCH px」，所以不論多重都只晃幾個像素到十幾個像素；
+     * 繩子的彈性常數取「受力較大的那條在平衡時伸長 STRETCH px」，所以不論多重都只晃幾個像素到十幾個像素；
      * 畫面上 1 m 當作 PX_PER_M px，用來把 N/kg 換成 px/s²。
      */
     const STRETCH = 9, PX_PER_M = 100;

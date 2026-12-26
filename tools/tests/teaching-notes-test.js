@@ -29,7 +29,7 @@ R.section("判定徽章：內容要指向這個實驗自己的物理");
   ["critical-angle", /臨界角|全反射/],
   ["photoelectric", /底限頻率|光電子|動能/],
   ["household-circuit", /負載|斷路器/],
-  ["hookes-law", /彈性限度|勁度/],
+  ["hookes-law", /彈性限度|彈性常數/],
   ["damped-oscillation", /阻尼/],
   ["energy-track", /力學能|熱能/],
   ["stacked-block-friction", /摩擦|滑動/],

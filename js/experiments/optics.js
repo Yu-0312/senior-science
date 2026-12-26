@@ -39,7 +39,7 @@
     const sN1 = PL.ui.slider(L.controls, { label: "介質1 折射率 n₁", min: 1, max: 2.4, step: 0.05, value: 1, unit: "", digits: 2, onInput: () => draw() });
     const sN2 = PL.ui.slider(L.controls, { label: "介質2 折射率 n₂", min: 1, max: 2.4, step: 0.05, value: 1.5, unit: "", digits: 2, onInput: () => draw() });
     const rTh2 = PL.ui.readout(L.readouts, { label: "折射角 θ₂", unit: "°" });
-    const rTIR = PL.ui.readout(L.readouts, { label: "臨界角 θc", unit: "°" });
+    const rTIR = PL.ui.readout(L.readouts, { label: "臨界角 θ_c", unit: "°" });
     // 直接抓雷射筆繞盤心轉：位置換算成與法線的夾角
     let cx0 = 0, cy0 = 0;
     const grip = PL.ui.handle(cv, { slider: sTh, label: "雷射筆（入射角）",
@@ -604,7 +604,7 @@
     const rMode = PL.ui.readout(L.readouts, { label: "干涉狀態" });
 
     const cc = PL.ui.chart(PL.ui.charts(root), {
-      title: "螢幕上的光強分布",
+      title: "螢幕上的光強度分布",
       cap: "曲線是理論強度，長條是實際累積到的光子數。光子越多，長條越貼近曲線，機率分布就是這樣一顆一顆打出來的。"
     });
 

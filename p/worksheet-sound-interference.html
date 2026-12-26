@@ -19,11 +19,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2136" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2136" />
-<link rel="stylesheet" href="../css/formula.css?v=20261226-2136" />
-<link rel="stylesheet" href="../css/sheet.css?v=20261226-2136" />
-<link rel="stylesheet" href="../css/style.css?v=20261226-2136" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2235" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2235" />
+<link rel="stylesheet" href="../css/formula.css?v=20261226-2235" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261226-2235" />
+<link rel="stylesheet" href="../css/style.css?v=20261226-2235" />
 <script>
 (function () {
   try {
@@ -97,7 +97,7 @@
     </div>
     <section class="sheet-block">
       <h2><span class="sheet-num">5</span>用公式驗算</h2>
-      <p>會用到的公式：<span class="sheet-formula"><span class="fm" role="math" aria-label="Δr = nλ （相長）, Δr = (n + ½)λ （相消）, λ = v/f">Δ<i>r</i><span class="fm-m">=</span><wbr><i>nλ</i> <span class="fm-t">（相長）</span>, <span class="fm-q"> </span><wbr>Δ<i>r</i><span class="fm-m">=</span><wbr>(<i>n</i><span class="fm-b">+</span><span class="fm-f is-small"><span>1</span><span>2</span></span>)<i>λ</i> <span class="fm-t">（相消）</span>, <span class="fm-q"> </span><wbr><i>λ</i><span class="fm-m">=</span><wbr><span class="fm-f"><span><i>v</i></span><span><i>f</i></span></span></span></span></p>
+      <p>會用到的公式：<span class="sheet-formula"><span class="fm" role="math" aria-label="Δr = nλ （建設性）, Δr = (n + ½)λ （破壞性）, λ = v/f">Δ<i>r</i><span class="fm-m">=</span><wbr><i>nλ</i> <span class="fm-t">（建設性）</span>, <span class="fm-q"> </span><wbr>Δ<i>r</i><span class="fm-m">=</span><wbr>(<i>n</i><span class="fm-b">+</span><span class="fm-f is-small"><span>1</span><span>2</span></span>)<i>λ</i> <span class="fm-t">（破壞性）</span>, <span class="fm-q"> </span><wbr><i>λ</i><span class="fm-m">=</span><wbr><span class="fm-f"><span><i>v</i></span><span><i>f</i></span></span></span></span></p>
       <p>從表裡挑一組數據代進去，和量到的比比看。</p>
       <div class="sheet-space"></div>
       <p>算出來是 <span class="sheet-blank" style="width:7em"></span>，量到的是 <span class="sheet-blank" style="width:7em"></span>，差了 <span class="sheet-blank" style="width:5em"></span> %。</p>
@@ -106,7 +106,7 @@
     <section class="sheet-block">
       <h2><span class="sheet-num">6</span>算一算</h2>
       <p>兩喇叭接同一訊號源，發出 500 Hz 的同相聲波（聲速 340 m/s）。麥克風到兩喇叭的距離分別為 3.00 m 與 3.34 m，此處聽到的聲音如何？</p>
-      <ol class="sheet-options"><li><b>A</b>最大聲（相長）</li><li><b>B</b>介於兩者之間</li><li><b>C</b>無法判斷，必須知道喇叭間距</li><li><b>D</b>最小聲（相消）</li></ol>
+      <ol class="sheet-options"><li><b>A</b>最大聲（建設性干涉）</li><li><b>B</b>介於兩者之間</li><li><b>C</b>無法判斷，必須知道喇叭間距</li><li><b>D</b>最小聲（破壞性干涉）</li></ol>
       <p class="sheet-small">算式</p><div class="sheet-space"></div>
     </section>
     <section class="sheet-block">
@@ -133,8 +133,8 @@
     <summary>老師看：答案（不會印出來）</summary>
     <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>訊號頻率 f（Hz）</th><th>波長 λ = v/f（m）</th></tr></thead><tbody><tr><td>250</td><td>1.372</td></tr><tr><td>500</td><td>0.686</td></tr><tr><td>750</td><td>0.457</td></tr><tr><td>1000</td><td>0.343</td></tr><tr><td>1250</td><td>0.274</td></tr><tr><td>1500</td><td>0.229</td></tr></tbody></table></div>
     <p><b>規律</b>　0.5 倍，成反比。</p>
-    <p><b>第 6 題</b>　D。λ = 340/500 = 0.68 m，路徑差 Δr = 0.34 m = λ/2，同相波源相消，聲音最小。選「相長」是以為兩距離接近就相長；「必須知道喇叭間距」忽略了判斷只需要路徑差。實驗台的「第一個小聲處」情境中，Δr/λ 讀數正好是 0.50。</p>
-    <p><b>第 7 題</b>　A。中垂線上 Δr = 0，反接後兩波相位差 180°，相長變相消，相長、相消的位置整個互換。選「音調變高」混淆了相位與頻率；選「一半」則是以為只是少了一個喇叭的貢獻。勾選「喇叭 B 反接」，中線上的強度曲線會從峰變成谷。</p>
+    <p><b>第 6 題</b>　D。λ = 340/500 = 0.68 m，路徑差 Δr = 0.34 m = λ/2，兩個同相的波源在這裡是破壞性干涉，聲音最小。選「最大聲」是以為兩距離接近就會加強；「必須知道喇叭間距」忽略了判斷只需要路徑差。實驗台的「第一個小聲處」情境中，Δr/λ 讀數正好是 0.50。</p>
+    <p><b>第 7 題</b>　A。中垂線上 Δr = 0，反接後兩波相位差 180°，建設性變成破壞性，大聲和小聲的位置整個互換。選「音調變高」混淆了相位與頻率；選「一半」則是以為只是少了一個喇叭的貢獻。勾選「喇叭 B 反接」，中線上的強度曲線會從峰變成谷。</p>
   </details>
 </main>
 </body>

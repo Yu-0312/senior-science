@@ -393,7 +393,7 @@
       const E1 = P.fieldWave(0xe0661a, 64, 0.075), B1 = P.fieldWave(0x2f78d6, 64, 0.055), E2 = P.fieldWave(0xe0661a, 64, 0.075), B2 = P.fieldWave(0x2f78d6, 64, 0.055); world.add(E1, B1, E2, B2);
       const go = P.arrow(0x7a8590, 0.2); go.set(V(-19, Y - 8, 0), V(-9, Y - 8, 0)); world.add(go); label("波前進的方向", V(-14, Y - 8, 0), { cls: "is-text", dy: 16 });
       const tE = label("電場 E", V(-15, Y + 5, 0), { cls: "is-warn is-text" }), tB = label("磁場 B", V(-12, Y, 4.6), { cls: "is-blue is-text" }); label("透射軸", g, { cls: "is-text" }); g.userData.tag = V(0, 0, 0);
-      part("發射號角", V(XT, Y + 5, 0)); part("接收號角", V(XR, Y + 5, 0)); part("金屬柵網", V(0, Y - R - 1.4, 0), { dy: 20 }); part("場強計", V(17.5, 10, 11));
+      part("發射號角", V(XT, Y + 5, 0)); part("接收號角", V(XR, Y + 5, 0)); part("金屬柵網", V(0, Y - R - 1.4, 0), { dy: 20 }); part("電場強度計", V(17.5, 10, 11));
       const kw = TAU / 7.4;
       return {
         update(s) {

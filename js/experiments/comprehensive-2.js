@@ -54,7 +54,7 @@
      */
     "cathode-ray-em": lab("cathode", ["加速電壓 V", 20, 450, 180, "V", 1, 0], ["磁場 B", 0.2, 5, 1.4, "mT", 0.1, 1], "電子束半徑 r", "cm", beam, (voltage, field, r) => r > 7.8 ? "圈太大，電子打到管壁：把 B 調大或 V 調小" : r < 2 ? "圈太小，尺差 0.1 cm 就差很多：圈大一點才量得準" : "V、B 怎麼調，算出來的 e/m 都一樣", beam),
     "spectroscopy": lab("spectrum", ["能階差 ΔE", 1.2, 5.4, 2.4, "eV", 0.01, 2], ["譜線強度", 0.1, 1, 0.68, "", 0.01, 2], "發射波長", "nm", (energy) => 1240 / energy, (energy, intensity, wavelength) => "能階躍遷發出 " + PL.fmt(wavelength, 0) + " nm 譜線", (x) => 1240 / x),
-    "solar-cell": lab("solar", ["照度", 100, 1200, 780, "W/m²", 10, 0], ["面板面積", 0.05, 20, 1.8, "m²", 0.05, 2], "電力輸出", "W", (irradiance, area) => irradiance * area * 0.21, (irradiance, area, power) => "光伏效率取 21%；輸出 " + PL.fmt(power, 1) + " W", (x, area) => x * area * 0.21)
+    "solar-cell": lab("solar", ["照度", 100, 1200, 780, "W/m²", 10, 0], ["面板面積", 0.05, 20, 1.8, "m²", 0.05, 2], "電力輸出", "W", (irradiance, area) => irradiance * area * 0.21, (irradiance, area, power) => "光電轉換效率取 21%；輸出 " + PL.fmt(power, 1) + " W", (x, area) => x * area * 0.21)
   };
 
   const label = (ctx, x, y, title, value, color) => PL.apparatus.readoutPill(ctx, x, y, title, value, color, 156);
@@ -149,7 +149,7 @@
       ctx.fillStyle = "rgb(46,50,58)"; ctx.fillRect(gx - 8 * s, sy - 30 * s, 16 * s, 8 * s); ctx.fillRect(gx - 8 * s, sy + 14 * s, 16 * s, 8 * s); ctx.fillRect(gx - 8 * s, sy - 30 * s, 4 * s, 52 * s);
       ctx.fillStyle = lit ? "rgb(90,240,120)" : "rgb(200,60,50)"; ctx.beginPath(); ctx.arc(gx + 3 * s, sy - 26 * s, 2.5 * s, 0, PL.TAU); ctx.fill();
       AP.steel(ctx, gx - 2 * s, sy + 22 * s, 4 * s, benchY - sy - 22 * s, 10);
-      TX(ctx, "光電門 " + (i ? "B" : "A"), gx, sy - 38 * s, 10, "center", null, 0);
+      TX(ctx, "光電閘 " + (i ? "B" : "A"), gx, sy - 38 * s, 10, "center", null, 0);
     });
     const dt = 1.2 / v * 1000;
     AP.lcd(ctx, x0 + 0.46 * Ls, benchY - 30 * s, 120 * s, 22 * s, "Δt " + PL.fmt(dt, dt < 10 ? 2 : 1) + " ms", { color: "rgb(255,200,110)" });
@@ -1026,8 +1026,8 @@
     "household-circuit": "家用電壓 110 V，總電流 I = P/V；超過斷路器的額定電流就會跳脫，避免電線過熱起火",
     "rlc-resonance": "頻率等於 f₀ = 1/(2π√LC) 時感抗等於容抗，電路電流最大；收音機就是這樣選台",
     "compass-field": "指南針指向地磁場與外加磁場的合磁場方向：外加磁場越強，偏轉越大",
-    "electromagnet": "通電線圈像磁鐵，放進鐵芯磁性更強：匝數越多、電流越大，吸起的迴紋針越多",
-    "dc-motor": "磁場中的通電線圈受力轉動，換向器每半圈改變電流方向讓它一直轉；負載越重，電流越大、轉得越慢",
+    "electromagnet": "載流線圈像磁鐵，放進鐵芯磁性更強：匝數越多、電流越大，吸起的迴紋針越多",
+    "dc-motor": "磁場中的載流線圈受力轉動，換向器每半圈改變電流方向讓它一直轉；負載越重，電流越大、轉得越慢",
     "cathode-ray-em": "電子在磁場中做圓周運動，r = mv/(eB)；電壓和磁場只改變半徑，算出來的荷質比 e/m 都一樣",
     "spectroscopy": "電子從高能階跳回低能階放出光子，能量差越大、波長越短：λ(nm) = 1240/ΔE(eV)",
     "solar-cell": "太陽能板把光能轉成電能：照度越強、面積越大，發電功率越大（效率約 21%）"

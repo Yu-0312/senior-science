@@ -22,7 +22,7 @@
     const ctx = cv.ctx;                          // 供各繪圖輔助函式共用
     let view = "physical";          // physical | schematic
     let swClosed = true;
-    let rheoR = 6;                  // 滑動變阻器 Ω
+    let rheoR = 6;                  // 可變電阻 Ω
     // 預設接好示範電路：開頁就是一個會亮的迴路，學生再自由改接
     let wires = [
       { a: "bat+", b: "swL" }, { a: "swR", b: "A1" }, { a: "A2", b: "bulbL" },
@@ -68,14 +68,14 @@
       onChange: v => { view = v; }
     });
     PL.ui.section(L.controls, "部品のパラメータ");
-    const sRheo = PL.ui.slider(L.controls, { label: "すべり抵抗器", min: 0.5, max: 20, step: 0.5, value: 6, unit: "Ω", digits: 1, onInput: v => { rheoR = v; draw(); } });
-    const sE = PL.ui.slider(L.controls, { label: "電池の起電力 E", min: 1.5, max: 9, step: 0.5, value: 6, unit: "V", digits: 1, onInput: draw });
+    const sRheo = PL.ui.slider(L.controls, { label: "可変抵抗", min: 0.5, max: 20, step: 0.5, value: 6, unit: "Ω", digits: 1, onInput: v => { rheoR = v; draw(); } });
+    const sE = PL.ui.slider(L.controls, { label: "電池の起電力 ε", min: 1.5, max: 9, step: 0.5, value: 6, unit: "V", digits: 1, onInput: draw });
     /*
-     * 實物圖上滑動變阻器的滑片可以直接推。用相對拖曳：接線柱就在滑片附近，
+     * 實物圖上可變電阻的滑片可以直接推。用相對拖曳：接線柱就在滑片附近，
      * 點接線柱時會順帶抓起這個把手，相對拖曳在「只點不拖」時不改變阻值，接線照常。
      */
     let rst = null;
-    const grip = PL.ui.handle(cv, { slider: sRheo, label: "すべり抵抗器の接点（左右に動かして抵抗を変える）",
+    const grip = PL.ui.handle(cv, { slider: sRheo, label: "可変抵抗器の接点（左右に動かして抵抗を変える）",
       onGrab: () => { rst = null; }, toValue: x => { if (!rst) rst = { x, v: sRheo.get() }; return rst.v + (x - rst.x) * 20 / (GEO.rheo.w - 12); } });
     PL.ui.note(L.controls, "端子（銅色の小さな丸）を 2 つクリックするとつながります。選んだ端子をもう一度クリックすると取り消します。ナイフスイッチの本体をクリックすると開け閉めできます。");
     const row = PL.ui.buttonRow(L.controls);
@@ -244,7 +244,7 @@
       // 燈泡
       const bright = burnt ? 0 : PL.clamp(sol.bulbP / BULB_P_MAX, 0, 1);
       AP.bulb(ctx, GEO.bulb.cx, GEO.bulb.cy, GEO.bulb.r, bright);
-      // 滑動變阻器
+      // 可變電阻
       AP.rheostat(ctx, GEO.rheo.cx, GEO.rheo.baseY, GEO.rheo.w, PL.clamp(rheoR / 20, 0, 1));
       // 接線進行中（已選一個接線柱）先收起把手，免得蓋住「已選…」提示、也不會搶點擊
       if (pending) grip.hide(); else grip.place(GEO.rheo.cx - GEO.rheo.w / 2 + 6 + (GEO.rheo.w - 12) * PL.clamp(rheoR / 20, 0, 1), GEO.rheo.baseY - 40);
