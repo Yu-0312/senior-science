@@ -39,11 +39,12 @@
     const stage = q(".sim-stage"), visual = q(".sim-visual-panel"), deck = q(".sim-control-deck"), controls = q(".sim-controls");
     const transport = q(".sim-transport"), practice = document.getElementById("practice-list"), finish = document.getElementById("finish-card");
     const lesson = PL.lesson(id) || {}, ins = context.insight || null;
-    const rel = ins && ins.primary && !ins.primary.slider.named && /^(up|down|flat|peak)$/.test(ins.primary.direction) ? ins.primary : null;
+    const lead = i => (i && i.primary && !i.primary.slider.named && /^(up|down|flat|peak)$/.test(i.primary.direction) ? i.primary : null);
+    const base = lead(ins); let rel = base;             // rel 會跟著選項換（凸透鏡 → 凹透鏡），見 pl-rule
     const canGuess = !!(rel && rel.direction !== "peak" && q(".sim-predict"));
     const steps = STEPS.filter(s => s[0] !== "guess" || canGuess);
     const guessKey = "pl-guess-" + id, WORD = { up: "變大", down: "變小", flat: "幾乎不變" };
-    const X = rel ? quote(rel.slider.label) : "", Y = rel ? quote(rel.readout.label) : "";
+    const X = () => quote(rel.slider.label), Y = () => quote(rel.readout.label);
     const num = (v, r) => PL.fmt(v, 2) + (r && r.unit ? "\u00a0" + r.unit : "");
 
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
@@ -90,21 +91,29 @@
     if (transport) side.appendChild(transport);
     if (deck) side.appendChild(deck);
     const kids = controls ? Array.from(controls.children) : [];
-    const keyBox = rel && kids.find(n => n.contains(rel.slider.el)), goBtn = q("[data-trigger]"), goRow = goBtn && kids.find(n => n.contains(goBtn));
-    if (keyBox) keyBox.classList.add("is-key");
-    if (keyBox && keyBox.classList.contains("ctrl-stepper")) {      // 加減鍵一次跳一格，走完整段要按幾十下：多給一根滑桿
-      const s = rel.slider, bar = el("input", null, keyBox); bar.type = "range"; bar.min = s.min; bar.max = s.max; bar.step = (s.max - s.min) / 100; bar.value = s.read();
+    const goBtn = q("[data-trigger]"), goRow = goBtn && kids.find(n => n.contains(goBtn));
+    let keyBox = null, open = null;
+    /* 標出現在要動的那一個參數、要盯的那一個讀數 */
+    function point() {
+      const next = (rel && kids.find(n => n.contains(rel.slider.el))) || null;
+      if (keyBox && keyBox !== next) { keyBox.classList.remove("is-key"); if (open) keyBox.classList.add("is-rest"); }
+      if (next) { next.classList.add("is-key"); next.classList.remove("is-rest"); }
+      keyBox = next;
+      all(".readout").forEach(b => { const l = b.querySelector(".readout-label"); b.classList.toggle("is-key", !!(rel && l && l.textContent === rel.readout.label)); });
+      if (!next || !next.classList.contains("ctrl-stepper") || next.querySelector("input")) return;
+      const s = rel.slider, bar = el("input", null, next); bar.type = "range"; bar.min = s.min; bar.max = s.max; bar.step = (s.max - s.min) / 100; bar.value = s.read();      // 加減鍵一次跳一格，走完整段要按幾十下：多給一根滑桿
       bar.setAttribute("aria-label", s.label);
       bar.addEventListener("input", () => { s.write(Number(bar.value)); });
-      keyBox.addEventListener("input", e => { if (e.target !== bar) bar.value = s.read(); });
+      next.addEventListener("input", e => { if (e.target !== bar) bar.value = s.read(); });
     }
+    point();
     if (goRow) goRow.classList.add("is-go");
     const rest = kids.filter(n => n !== keyBox && n !== goRow && !n.hidden);
     const spare = rest.filter(n => !/ctrl-section|ctrl-note|sim-presets/.test(n.className)).length;
     const foot = deck && el("div", "path-foot", deck);
     if (deck && (rel ? spare : spare > 2)) {
       rest.forEach(n => n.classList.add("is-rest")); deck.classList.toggle("is-many", spare > 2);
-      const open = button("path-link path-rest", foot, "其他設定（" + spare + "）", () => {
+      open = button("path-link path-rest", foot, "其他設定（" + spare + "）", () => {
         const on = deck.classList.toggle("show-rest"); open.setAttribute("aria-expanded", String(on));
         open.textContent = on ? "收起其他設定" : "其他設定（" + spare + "）";
       });
@@ -112,7 +121,6 @@
     }
     const reset = transport && transport.querySelector(".sim-transport-reset");
     if (reset && foot) { reset.classList.add("path-link"); foot.appendChild(reset); }
-    if (rel) all(".readout").forEach(b => { const l = b.querySelector(".readout-label"); if (l && l.textContent === rel.readout.label) b.classList.add("is-key"); });
     const readouts = q(".sim-readout-panel"); if (readouts && visual && !visual.contains(readouts)) visual.appendChild(readouts);
 
     /* ---------- 頁尾：記錄表、課本銜接、學習單 ---------- */
@@ -128,7 +136,7 @@
     const after = s => steps[Math.min(steps.length - 1, steps.findIndex(x => x[0] === s) + 1)][0];
     const guessed = () => { const g = read(guessKey, null); return WORD[g] ? g : null; };
     function verdict() {
-      const g = canGuess && guessed(); if (!g) return null;
+      const g = canGuess && rel === base && guessed(); if (!g) return null;            // 猜的是一打開的那個選項
       const ok = g === rel.direction, box = el("div", "path-verdict" + (ok ? " is-ok" : ""), card);
       say("strong", null, box, ok ? "猜對了" : "和你猜的不一樣");
       say("span", null, box, "你猜" + WORD[g] + "，量到的" + (ok ? "也是" : "是") + WORD[rel.direction] + "：" + num(rel.first, rel.readout) + " → " + num(rel.last, rel.readout) + "。");
@@ -141,6 +149,7 @@
       if (lack > 0) scrollBy({ top: lack + 10, behavior: glide });
     };
 
+    const again = () => { if (rel && rel !== base) para(context.modes.say() + "，規律重新量過。", "path-text path-mode"); };
     const CARD = {
       guess() {
         head(q(".sim-predict-question").textContent);
@@ -164,10 +173,12 @@
       try() {
         const go1 = goBtn ? goBtn.textContent.trim() : transport && !transport.hidden && !transport.querySelector(".sim-transport-play").hidden ? "播放" : "";
         if (rel) {
-          head("把" + X + "從 " + PL.fmt(rel.slider.min, rel.slider.digits) + " 慢慢拉到 " + PL.fmt(rel.slider.max, rel.slider.digits) + "，盯著" + Y);
+          head("把" + X() + "從 " + PL.fmt(rel.from, rel.slider.digits) + " 慢慢拉到 " + PL.fmt(rel.to, rel.slider.digits) + "，盯著" + Y()); again();
           const range = el("div", "path-range", card), m = (say("span", null, range, "拉過的範圍"), el("div", "path-meter", range)), i = el("i", null, m); range.setAttribute("aria-hidden", "true");
           const show = () => { i.style.width = Math.round(Math.min(1, used / 0.6) * 100) + "%"; };
           show(); CARD.try.show = show;
+        } else if (base) {                              // 這個選項底下沒有「一個量帶著一個量變」（變壓器接直流電、直接看核分裂）
+          head("換了選項，看看哪裡不一樣"); para(context.modes.say() + "。對照畫面和讀數，再換回來比較。");
         } else {
           const b = root.querySelectorAll(".sim-learning-step dd");
           head("動手試試看"); para((go1 ? "按" + quote(go1) + "開始。" : "") + (b[0] ? b[0].textContent : "一次只改一個參數，看讀數和畫面怎麼變。"));
@@ -183,7 +194,7 @@
         CARD.try.paint = paint; paint();
       },
       why() {
-        head(rel && law() ? "量到的規律" : "這個實驗在講什麼");
+        head(rel && law() ? "量到的規律" : "這個實驗在講什麼"); again();
         if (rel && law()) para(law(), "path-law");
         if (lesson.formula) window.dispatchEvent(new CustomEvent("pl-formula", { detail: { box: el("div", "path-formula", card), src: lesson.formula } }));
         if (lesson.concept) para(lesson.concept);
@@ -261,6 +272,7 @@
     };
     function go(step, user) {
       if (at === "use" && step !== "use") home();
+      if (step === "use" && context.modes && context.modes.away()) context.modes.home();      // 題目都是照一打開的選項量的
       at = step; root.dataset.step = step; card.innerHTML = ""; CARD[step]();
       marks(); keep(); quiet();
       if (!user) return;
@@ -272,9 +284,10 @@
 
     /* 拉過六成的範圍就算看過，這時才公布答案 */
     if (rel) {
+      const mine = e => rel && !PL.probing && rel.slider.el.contains(e.target);
       const seen = () => {
-        const v = Number(rel.slider.read()); if (!isFinite(v)) return;
-        lo = Math.min(lo, v); hi = Math.max(hi, v); used = (hi - lo) / (rel.slider.max - rel.slider.min || 1);
+        const v = rel ? Number(rel.slider.read()) : NaN; if (!isFinite(v)) return;
+        lo = Math.min(lo, v); hi = Math.max(hi, v); used = (hi - lo) / (rel.to - rel.from || 1);
         if (at !== "try") return;
         if (CARD.try.show) CARD.try.show();
         if (used >= 0.6 && !tried) { tried = true; done.add("try"); keep(); CARD.try.paint(); }
@@ -285,8 +298,19 @@
         const row = card.querySelector(".path-acts"), out = card.querySelector(".path-out"); if (at !== "try" || !tried || shown || !row || !out) return;
         shown = true; bring(row, out);
       };
-      seen(); rel.slider.el.addEventListener("input", seen); side.addEventListener("change", reveal);
-      const box = rel.slider.el.closest(".ctrl-stepper"); if (box) box.addEventListener("click", () => setTimeout(() => { seen(); reveal(); }, 0));
+      seen(); side.addEventListener("input", e => { if (mine(e)) seen(); }); side.addEventListener("change", reveal);
+      side.addEventListener("click", e => { if (mine(e) && rel.slider.el.classList.contains("ctrl-stepper")) setTimeout(() => { seen(); reveal(); }, 0); });
+      /* 換了會改變規律的選項：要動的參數、要看的讀數、量到的規律整組換過，重新拉一次 */
+      root.addEventListener("pl-rule", () => {
+        const now = context.insight, off = context.modes.away();
+        const was = r => ins.relations.find(o => o.slider === r.slider && o.readout === r.readout), moves = r => /^(up|down|peak)$/.test(r.direction) && !r.slider.named;
+        const twin = now.relations.find(r => r.slider === base.slider && r.readout === base.readout && moves(r)), main = lead(now);
+        // 同一組還看得到變化就沿用；不然挑「換了選項才跟著變」的那一組（拔掉電池，板距才會帶動電壓）
+        rel = !off ? base : twin || now.relations.find(r => moves(r) && (!was(r) || was(r).direction !== r.direction)) || (main && moves(main) ? main : null);
+        point(); used = 0; lo = Infinity; hi = -Infinity; shown = tried = !rel || (!off && done.has("try"));
+        if (at === "try" || at === "why") { card.innerHTML = ""; CARD[at](); }
+        seen();
+      }, context.signal ? { signal: context.signal } : false);
     } else {                                          // 沒有「一個量帶著一個量變」的實驗：動過任何一樣東西就算
       const any = e => { if (tried || at !== "try" || !e.isTrusted || e.target.closest(".path-card")) return; tried = true; done.add("try"); keep(); root.classList.add("is-tried"); CARD.try.paint(); };
       root.classList.toggle("is-tried", tried); side.addEventListener("click", any); side.addEventListener("input", any); if (visual) visual.addEventListener("pointerdown", any);

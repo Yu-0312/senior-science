@@ -227,6 +227,7 @@
 
     let announceTimer = 0;
     function announce(changed) {
+      if (PL.probing) return;                    // 換選項之後重新量的那一輪，步進器也會發 input
       clearTimeout(announceTimer);
       announceTimer = setTimeout(() => {
         paintList();
@@ -240,6 +241,7 @@
       }, 350);
     }
 
+    context.root.addEventListener("pl-rule", () => announce(), context.signal ? { signal: context.signal } : false);
     sliders.forEach(s => {
       s.el.addEventListener("input", () => announce(s));
       s.el.addEventListener("change", () => announce(s));
