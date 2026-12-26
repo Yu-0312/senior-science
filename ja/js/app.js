@@ -427,20 +427,27 @@
 
       const list = el("div", "exp-list", mod);
       list.id = listId;
-      m.experiments.forEach((e, i) => {
-        const item = el("a", "exp-item", list);
-        item.href = "#" + e.id;
-        item.dataset.id = e.id;
-        const idx = el("span", "idx", item); idx.textContent = i + 1; idx.setAttribute("aria-hidden", "true");
-        const name = el("span", "exp-name", item); name.textContent = e.title;
-        if (has3d(e.id)) tag3d(item);
-        const chk = el("span", "check", item); chk.textContent = "✓"; chk.setAttribute("aria-hidden", "true");
-        const done = el("span", "sr-only check-text", item); done.textContent = "（完了）";
-      });
+      // 展開那個模組才排它的實驗：側欄平常收著，一開頁就排 226 列是白做
+      sideFill[m.id] = () => {
+        delete sideFill[m.id];
+        m.experiments.forEach((e, i) => {
+          const item = el("a", "exp-item", list);
+          item.href = "#" + e.id;
+          item.dataset.id = e.id;
+          const idx = el("span", "idx", item); idx.textContent = i + 1; idx.setAttribute("aria-hidden", "true");
+          const name = el("span", "exp-name", item); name.textContent = e.title;
+          if (has3d(e.id)) tag3d(item);
+          const chk = el("span", "check", item); chk.textContent = "✓"; chk.setAttribute("aria-hidden", "true");
+          const done = el("span", "sr-only check-text", item); done.textContent = "（完了）";
+        });
+        markSidebar();
+      };
     });
-    refreshViewedMarks();
+    markSidebar();
   }
+  const sideFill = {};
   function setModuleOpen(mod, open) {
+    if (open && sideFill[mod.dataset.mod]) sideFill[mod.dataset.mod]();
     mod.classList.toggle("open", open);
     const head = mod.querySelector(".module-head");
     if (head) head.setAttribute("aria-expanded", String(open));
@@ -1493,6 +1500,7 @@
 
   function highlightSidebar(id, modId) {
     document.querySelectorAll(".exp-item.active").forEach(x => { x.classList.remove("active"); x.removeAttribute("aria-current"); });
+    if (sideFill[modId]) sideFill[modId]();
     const item = document.querySelector('.exp-item[data-id="' + CSS.escape(id) + '"]');
     if (item) {
       item.classList.add("active");
@@ -1565,15 +1573,22 @@
     refreshViewedMarks();
     startDwell(id);
   }
-  function refreshViewedMarks() {
+  function markSidebar() {
     document.querySelectorAll(".exp-item").forEach(it => {
       it.classList.toggle("viewed", viewed.has(it.dataset.id));
     });
     const pct = Math.round(viewed.size / C.totalExperiments * 100);
     const fill = $("#progress-fill"); if (fill) fill.style.width = pct + "%";
     const lab = $("#progress-count"); if (lab) lab.textContent = viewed.size + " / " + C.totalExperiments;
-    refreshHomeProgress();
+  }
+  function refreshViewedMarks() { markSidebar(); paintHome(); }
+  /* 首頁看不到的時候（直接開實驗、正在做實驗）先不排，回到首頁那一刻再排 */
+  let homeState = "none";                                // none 還沒排過、stale 進度變了還沒重排、fresh
+  function paintHome(now) {
+    if (!now && currentId != null) { if (homeState === "fresh") homeState = "stale"; return; }
+    if (homeState === "none") buildHome(); else refreshHomeProgress();
     renderStudyCenter();
+    homeState = "fresh";
   }
   /* 首頁：目錄的個人進度＋英雄區的「繼續上次」。第一次來的人看到的是「從第一個實驗開始」。 */
   function refreshHomeProgress() {
@@ -2360,7 +2375,8 @@
       freshSimRoot();
       clearExpToc();
       showView("home"); document.title = "物理実験室｜動かして学ぶ中高の物理";
-      if (wasExp) { selectCatalogModule(pickCatalogModule()); refreshHomeProgress(); }
+      if (homeState !== "fresh") paintHome(true);
+      if (wasExp) selectCatalogModule(pickCatalogModule());
       // 從實驗頁回來要回到頁首；一開站就在首頁時不動（免得打斷瀏覽器還原的捲動位置）
       if (wasExp && booted) window.scrollTo({ top: 0, behavior: "instant" });
       return;
@@ -2532,8 +2548,7 @@
   function init() {
     auditCurriculum();
     buildSidebar();
-    buildHome();
-    renderStudyCenter();
+    if (!byId[SAFE.hashId(location.hash)]) paintHome(true);
     applyTheme(preferredTheme());
 
     $("#theme-toggle").addEventListener("click", () => {

@@ -2371,7 +2371,7 @@ html[data-boot="exp"] #home-view { display: none; }
 }
 .hero-mode-icon svg { width: 22px; height: 22px; }
 .hero-mode-name { font-family: var(--font-display); font-size: 23px; font-weight: 900; line-height: 1.3; letter-spacing: 0.02em; }
-.hero-mode-desc { margin-top: 6px; color: var(--text-dim); font-size: 13.5px; line-height: 1.65; }
+.hero-mode-desc { margin-top: 6px; color: var(--text-dim); font-size: 13.5px; line-height: 1.65; text-wrap: balance; }
 .hero-mode-go {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
   margin-top: auto; padding-top: 18px; font-size: 13px; font-weight: 700; color: var(--mode-c);
@@ -2464,6 +2464,7 @@ html[data-boot="exp"] #home-view { display: none; }
 .openness-card h3 { margin: 8px 0 10px; font-family: var(--font-display); font-size: 19px; font-weight: 900; line-height: 1.4; letter-spacing: 0.02em; color: var(--text); }
 .openness-card p { margin: 0; color: var(--text-dim); font-size: 13.5px; line-height: 1.8; }
 .openness-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px !important; }
+.openness-card .study-btn { margin-top: 14px; }
 .openness-links a {
   display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px;
   color: var(--text); font-size: 12.5px; font-weight: 600; text-decoration: none; transition: border-color 0.15s, color 0.15s;
@@ -2997,7 +2998,7 @@ body.palette-open { overflow: hidden; }
 .catalog-titles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .catalog-title { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 900; line-height: 1.3; letter-spacing: 0.02em; color: var(--text); }
 .catalog-track { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); font-size: 11.5px; white-space: nowrap; }
-.catalog-intro { max-width: 64ch; margin: 12px 0 0; color: var(--text-dim); font-size: 14px; line-height: 1.8; }
+.catalog-intro { max-width: 64ch; margin: 12px 0 0; color: var(--text-dim); font-size: 14px; line-height: 1.8; text-wrap: pretty; }
 .catalog-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; padding: 14px 0;
   border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft);
