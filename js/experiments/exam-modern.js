@@ -152,7 +152,8 @@
         if (nuc && i === 2) return;
         ball(ctx, lx - 44 * k, wy + 16 + i * 17, 5, p[1]); D.text(ctx, p[0], lx, wy + 20 + i * 17, { color: LT, size: fs, align: "right" });
       });
-      D.text(ctx, nuc ? "A = Z + N = " + z + " + " + (A - z) + " = " + A + "　（核子：質子與中子）" : "虛線只是示意：電子沒有固定軌道，實際是一團「電子雲」",
+      const short = cv.W < 520, sum = z + " + " + (A - z) + " = " + A;
+      D.text(ctx, nuc ? (short ? "A = " + sum : "A = Z + N = " + sum + "　（核子：質子與中子）") : short ? "虛線只是示意，不是真的軌道" : "虛線只是示意：電子沒有固定軌道，實際是一團「電子雲」",
         wx + 12, wy + wh - 34, { color: LD, size: fs });
     }
     function scaleView(ctx, wx, wy, ww, wh, t, k) {
@@ -166,17 +167,19 @@
       D.ring(ctx, cx, cy, R, "rgba(150,190,255,0.4)", 1, [4, 4]);
       D.disc(ctx, cx, cy, 0.8, { fill: "#ff6a5a" }); D.ring(ctx, cx, cy, 8, "#ffd27a", 1.4);
       D.line(ctx, cx + 6, cy - 6, cx + 34, cy - 34, "#ffd27a", 1.2);
-      D.text(ctx, "原子核在這裡（照比例不到 1 像素）", cx + 37, cy - 36, { color: "#ffd27a", size: 11 * k, weight: "700" });
+      const short = cv.W < 520;
+      D.text(ctx, short ? "原子核在這裡" : "原子核在這裡（照比例不到 1 像素）", cx + 37, cy - 36, { color: "#ffd27a", size: 11 * k, weight: "700" });
       D.text(ctx, "原子直徑 ~10⁻¹⁰ m", cx, cy - R - 8, { color: LD, size: 10.5 * k, align: "center" });
-      ["原子核 ~10⁻¹⁵ m：半徑只有原子的十萬分之一", "原子若放大成直徑 100 m 的體育場，核只有約 1 mm（一粒芝麻）", "但原子 99.9% 以上的質量都在核裡"].forEach((tx, i) =>
+      (short ? ["原子核只有原子的十萬分之一", "原子像 100 m 的體育場，核只有 1 mm", "但 99.9% 以上的質量在核裡"]
+        : ["原子核 ~10⁻¹⁵ m：半徑只有原子的十萬分之一", "原子若放大成直徑 100 m 的體育場，核只有約 1 mm（一粒芝麻）", "但原子 99.9% 以上的質量都在核裡"]).forEach((tx, i) =>
         D.text(ctx, tx, wx + 12, wy + wh - 62 + i * 16, { color: i === 2 ? "#ffd27a" : LT, size: 10.5 * k }));
     }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const iv = (s, a, b) => PL.clamp(Math.round(s.get()), a, b), t = clock ? clock.t : 0, z = iv(sZ, 1, 20), n = iv(sN, 0, 28), ne = iv(sE, 0, 20), A = z + n, q = z - ne, el = EL[z - 1], k = PL.clamp(W / 820, 0.62, 1.2);
+      const iv = (s, a, b) => PL.clamp(Math.round(s.get()), a, b), t = clock ? clock.t : 0, z = iv(sZ, 1, 20), n = iv(sN, 0, 28), ne = iv(sE, 0, 20), A = z + n, q = z - ne, el = EL[z - 1], slim = W < 520, k = slim ? 0.85 : PL.clamp(W / 820, 0.62, 1.2);      // 手機：字不縮小，改成寫短一點
       AP.labRoom(ctx, W, H, H - 14);
       const wx = 10, wy = 10, ww = Math.round(W * 0.58), wh = H - 26;
-      darkWin(ctx, wx, wy, ww, wh, { model: "原子模型（示意，大小不成比例）", nucleus: "放大原子核", scale: "真實比例：原子核有多小？" }[view]);
+      darkWin(ctx, wx, wy, ww, wh, { model: slim ? "原子模型（示意）" : "原子模型（示意，大小不成比例）", nucleus: "放大原子核", scale: "真實比例：原子核有多小？" }[view]);
       hits = [];
       ctx.save(); AP.rrPath(ctx, wx, wy, ww, wh, 9); ctx.clip();
       if (view === "scale") scaleView(ctx, wx, wy, ww, wh, t, k); else modelView(ctx, wx, wy, ww, wh, t, k, z, A, ne);
@@ -195,7 +198,7 @@
         D.text(ctx, f[0], bx + 26, by + 20 * k, { color: PL.col("text"), size: 12 * k, weight: "700" });
         D.text(ctx, f[1], bx + 10, by + 38 * k, { color: PL.col("text"), size: 10.5 * k });
         D.text(ctx, f[2], bx + 10, by + 54 * k, { color: PL.col("text-dim"), size: 10.5 * k });
-      } else if (view !== "scale") D.text(ctx, "點一下任一顆粒子，看它的電性", wx + ww - 12, wy + wh - 34 - 16 * k, { color: "#ffd27a", size: 10.5 * k, align: "right" });
+      } else if (view !== "scale") D.text(ctx, slim ? "點一顆粒子，看電性" : "點一下任一顆粒子，看它的電性", wx + ww - 12, wy + wh - 34 - 16 * k, { color: "#ffd27a", size: 10.5 * k, align: "right" });
       ctx.restore();
 
       // 右上：核種符號卡 ᴬ_Z X
@@ -213,10 +216,10 @@
       const iso = A === st[0] ? "最常見的核種" : st.includes(A) ? "穩定同位素" : few ? "中子太少，沒有人看過這種原子核" : many ? "中子太多，沒有人看過這種原子核" : "不穩定（放射性）";
       const ion = q === 0 ? "中性原子" : q > 0 ? "陽離子（少 " + q + " 個電子）" : "陰離子（多 " + -q + " 個電子）";
       const fz = 11 * k, ly = sy + fs * 0.5;
-      D.text(ctx, name + "｜" + ion, x0 + w0 / 2, ly, { color: PL.col("text"), size: fz, align: "center", weight: "700" });
+      D.text(ctx, name + "｜" + (slim ? ion.replace(/（.*/, "") : ion), x0 + w0 / 2, ly, { color: PL.col("text"), size: fz, align: "center", weight: "700" });
       D.text(ctx, "A = Z + N = " + z + " + " + n + " = " + A, x0 + w0 / 2, ly + 18 * k, { color: PL.col("text-dim"), size: fz, align: "center" });
       // 粒子性質小表：考題最常問的電性與質量比
-      const tb = ly + 30 * k, c1 = x0 + 14, c2 = x0 + w0 * 0.42, c3 = x0 + w0 * 0.66;
+      const tb = ly + 30 * k, c1 = x0 + (slim ? 8 : 14), c2 = x0 + w0 * (slim ? 0.38 : 0.42), c3 = x0 + w0 * (slim ? 0.62 : 0.66);
       if (tb + 70 * k < wy + h1) {
         D.line(ctx, x0 + 10, tb - 4, x0 + w0 - 10, tb - 4, PL.col("text-faint"), 1);
         [["粒子", "電荷", "質量"], ["質子 p", "+e", "1.007 u"], ["中子 n", "0", "1.009 u"], ["電子 e", "−e", "0.00055 u"]].forEach((r, i) => {
@@ -224,7 +227,7 @@
           if (i) ball(ctx, c1 + 4, yy - 4, 4, [P_RGB, N_RGB, E_RGB][i - 1]);
           D.text(ctx, r[0], c1 + (i ? 12 : 0), yy, o); D.text(ctx, r[1], c2, yy, o); D.text(ctx, r[2], c3, yy, o);
         });
-        D.text(ctx, "Z 定元素、N 定同位素、電子數定電性", x0 + w0 / 2, tb + 84 * k, { color: PL.col("text-dim"), size: 10 * k, align: "center" });
+        if (!slim) D.text(ctx, "Z 定元素、N 定同位素、電子數定電性", x0 + w0 / 2, tb + 84 * k, { color: PL.col("text-dim"), size: 10 * k, align: "center" });
       }
 
       // 右下：三個粒子盒（放在桌上的淺盤）
@@ -309,11 +312,12 @@
     }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const ni = NI(), nf = NF(), k = PL.clamp(W / 860, 0.62, 1.2), t = clock ? clock.t : 0;
+      const ni = NI(), nf = NF(), t = clock ? clock.t : 0;
+      const slim = W < 520, k = slim ? 1 : PL.clamp(W / 860, 0.62, 1.2);      // 手機：字維持看得清楚的大小，次要的字不寫
       AP.labRoom(ctx, W, H, H - 12);
       const sh = Math.round(PL.clamp(H * 0.2, 74, 112)), ah = H - sh - 26, ww = Math.round(W * 0.43);
       // ---------- 放大的氫原子 ----------
-      darkWin(ctx, 10, 10, ww, ah, "放大一個氫原子（軌道依 r ∝ n² 畫）");
+      darkWin(ctx, 10, 10, ww, ah, slim ? "軌道 r ∝ n²" : "放大一個氫原子（軌道依 r ∝ n² 畫）");
       const acx = 10 + ww / 2, acy = 18 + ah / 2, Rm = Math.min(ww, ah) * 0.43, sc = Rm / Math.max(16, ni * ni);
       const u = st.ph === "dwell" ? 1 : Math.min(1, st.tp / 0.4), ea = u * u * (3 - 2 * u);
       const lv = st.ph === "dwell" ? st.n * st.n : st.from * st.from + (st.to * st.to - st.from * st.from) * ea;
@@ -321,7 +325,7 @@
       for (let n = 1; n <= 6; n++) {
         const r = n * n * sc;
         D.ring(ctx, acx, acy, r, n === ni ? "rgba(127,231,255,0.75)" : n === nf ? "rgba(255,210,110,0.7)" : "rgba(160,190,230,0.28)", n === ni || n === nf ? 1.6 : 1, [3, 4]);
-        if (r > 12 && r < Rm * 1.08) D.text(ctx, "n=" + n, acx + r * 0.71 + 3, acy - r * 0.71 - 3, { color: LD, size: 9.5 * k });
+        if (r > (slim ? 26 : 12) && r < Rm * 1.08) D.text(ctx, "n=" + n, acx + r * 0.71 + 3, acy - r * 0.71 - 3, { color: LD, size: 9.5 * k });
       }
       D.disc(ctx, acx, acy, 4, { fill: "#ff6a5a", glow: "#ff6a5a", glowSize: 10 });
       const er = lv * sc, ex = acx + er * Math.cos(st.ang), ey = acy + er * Math.sin(st.ang);
@@ -333,55 +337,57 @@
         if (i === photons.length - 1) D.text(ctx, Math.round(p.lam) + " nm", acx + (d + 6) * ca, acy + (d + 6) * sa, { color: c, size: 10.5 * k, weight: "700" });
       });
       D.disc(ctx, ex, ey, 5, { fill: "#6fb0ff", glow: "#6fb0ff", glowSize: 10 });
-      if (st.ph !== "dwell") D.text(ctx, st.ph === "fall" ? "放出光子 hf = ΔE" : "吸收能量（碰撞激發）", ex + 8, ey - 8, { color: st.ph === "fall" ? "#ffd27a" : "#7fe7ff", size: 10.5 * k, weight: "700" });
-      D.text(ctx, "電子只能在這些軌道上；a₀ = 0.053 nm", 20, ah - 2, { color: LD, size: 10 * k });
+      const say = st.ph === "fall" ? (slim ? "放出光子" : "放出光子 hf = ΔE") : slim ? "吸收能量" : "吸收能量（碰撞激發）", sayInk = { color: st.ph === "fall" ? "#ffd27a" : "#7fe7ff", size: 10.5 * k, weight: "700" };
+      if (st.ph !== "dwell") slim ? D.text(ctx, say, 20, 44, sayInk) : D.text(ctx, say, ex + 8, ey - 8, sayInk);
+      D.text(ctx, slim ? "a₀ = 0.053 nm" : "電子只能在這些軌道上；a₀ = 0.053 nm", 20, ah - 2, { color: LD, size: 10 * k });
       ctx.restore();
 
       // ---------- 能階圖 ----------
-      const ex0 = 20 + ww, ew = W - ex0 - 10, top = 10 + 44 * k, hh = ah - 44 * k - 30 * k;
+      const ex0 = 20 + ww, ew = W - ex0 - 10, top = 10 + (slim ? 50 : 44) * k, hh = ah - 44 * k - (slim ? 36 : 30) * k;
       AP.infoCard(ctx, ex0, 10, ew, ah);
       const yOf = n => top + hh * Math.pow(n, -0.9);
       geo = { y: yOf };
-      D.text(ctx, "能階圖 Eₙ = −13.6 / n² eV（縱軸未依比例）", ex0 + 10, 28, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
+      D.text(ctx, slim ? "Eₙ = −13.6 / n² eV" : "能階圖 Eₙ = −13.6 / n² eV（縱軸未依比例）", ex0 + 10, 28, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
       D.line(ctx, ex0 + 30, top, ex0 + ew - 12, top, PL.col("text-faint"), 1, [4, 4]);
-      D.text(ctx, "n = ∞（游離）0 eV", ex0 + ew - 14, top - 4, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
-      const vx = ex0 + ew - 118;
+      D.text(ctx, slim ? "游離 0" : "n = ∞（游離）0 eV", ex0 + ew - 14, top - 4, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
+      const vx = ex0 + ew - (slim ? 72 : 118), labelled = n => !slim || n < 3 || n === ni || (n === nf && ni - nf > 1);      // 上面幾階靠得太近，手機上只標用到的
       for (let n = 1; n <= 6; n++) {
         const y = yOf(n), on = n === ni || n === nf;
         D.line(ctx, ex0 + 30, y, ex0 + ew - 12, y, on ? PL.col("text") : PL.col("text-dim"), on ? 2 : 1.2);
-        D.text(ctx, "n=" + n, ex0 + 8, y + 4, { color: PL.col("text"), size: 10 * k, weight: on ? "700" : "" });
-        D.text(ctx, En(n).toFixed(2), vx, y - 3, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
+        if (!labelled(n)) continue;
+        D.text(ctx, "n=" + n, ex0 + (slim ? 5 : 8), y + 4, { color: PL.col("text"), size: 10 * k, weight: on ? "700" : "" });
+        if (n < 3 || (!slim && (n !== 5 || yOf(5) - yOf(6) > 11))) D.text(ctx, En(n).toFixed(2), vx, y - 3, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
       }
       // 已發生過的躍遷（淡）與目前指定的躍遷（亮），依落回能階分組排列，像課本的能階圖
-      const ax = (a, b) => ex0 + 46 * k + (b - 1) * (vx - 60 - ex0 - 46 * k) / 4.2 + (a - b - 1) * 9 * k;
+      const ax = (a, b) => slim ? ex0 + 38 + (b - 1) * 9 + (a - b - 1) * 5 : ex0 + 46 * k + (b - 1) * (vx - 60 - ex0 - 46 * k) / 4.2 + (a - b - 1) * 9 * k;
       Object.keys(lines).forEach(key => { const [a, b] = key.split("-").map(Number); D.arrow(ctx, ax(a, b), yOf(a), ax(a, b), yOf(b) - 2, { color: lamColor(lamOf(a, b)), width: 1.6, head: 6 }); });
       const cc = lamColor(lamOf(ni, nf));
       if (mode === "fix") D.arrow(ctx, ax(ni, nf), yOf(ni), ax(ni, nf), yOf(nf) - 2, { color: cc, width: 3.2, head: 9 });
-      [1, 2, 3].forEach(b => { if (Object.keys(lines).some(s => s.endsWith("-" + b)) || (mode === "fix" && nf === b)) D.text(ctx, SER[b].replace(/（.*/, ""), ax(b + 1, b) - 4, yOf(b) + 14 * k, { color: PL.col("text-dim"), size: 9.5 * k }); });
+      [1, 2, 3].forEach(b => { if (Object.keys(lines).some(s => s.endsWith("-" + b)) || (mode === "fix" && nf === b)) D.text(ctx, SER[b].replace(/（.*/, ""), slim ? ex0 + 32 : ax(b + 1, b) - 4, yOf(b) + 14 * k, { color: PL.col("text-dim"), size: 9.5 * k }); });
       // 電子在能階圖上的位置（隨躍遷上下移動）
       // 電子沿著正在發生的躍遷箭頭上下移動；停留時待在該能階上
-      const yl = st.ph === "dwell" ? yOf(st.n) : yOf(st.from) + (yOf(st.to) - yOf(st.from)) * ea, hx = ex0 + ew - 34;
+      const yl = st.ph === "dwell" ? yOf(st.n) : yOf(st.from) + (yOf(st.to) - yOf(st.from)) * ea, hx = ex0 + ew - (slim ? 22 : 34), lx = hx - (slim ? 36 : 56);
       const exD = st.ph === "dwell" ? (mode === "fix" ? ax(ni, nf) : ex0 + 30 + 12) : ax(Math.max(st.from, st.to), Math.min(st.from, st.to));
       D.disc(ctx, exD, yl, 5, { fill: "#4a90ff", glow: "#4a90ff", glowSize: 8 });
       D.ring(ctx, hx, yOf(ni), 9, "#2a9fd8", 2); D.text(ctx, "激發到", hx, yOf(ni) + 26, { color: PL.col("text-dim"), size: 9 * k, align: "center" });
-      D.arrow(ctx, hx - 56, yOf(nf) - 14, hx - 56, yOf(nf) - 1, { color: "#e39400", width: 2.4, head: 7 });
-      D.text(ctx, "落回", hx - 56, yOf(nf) + 24, { color: PL.col("text-dim"), size: 9 * k, align: "center" });
-      gHi.place(hx, yOf(ni)); gLo.place(hx - 56, yOf(nf) - 6);
-      D.text(ctx, mode === "cascade" ? "由 n = " + ni + " 往下跳，最多 " + ni * (ni - 1) / 2 + " 種光子 = C(" + ni + ",2)" : "hf = E_" + ni + " − E_" + nf + " = " + (En(ni) - En(nf)).toFixed(2) + " eV",
+      D.arrow(ctx, lx, yOf(nf) - 14, lx, yOf(nf) - 1, { color: "#e39400", width: 2.4, head: 7 });
+      D.text(ctx, "落回", lx, yOf(nf) + 24, { color: PL.col("text-dim"), size: 9 * k, align: "center" });
+      gHi.place(hx, yOf(ni)); gLo.place(lx, yOf(nf) - 6);
+      D.text(ctx, mode === "cascade" ? (slim ? "最多 " + ni * (ni - 1) / 2 + " 種光子" : "由 n = " + ni + " 往下跳，最多 " + ni * (ni - 1) / 2 + " 種光子 = C(" + ni + ",2)") : (slim ? "hf = " : "hf = E_" + ni + " − E_" + nf + " = ") + (En(ni) - En(nf)).toFixed(2) + " eV",
         ex0 + 10, 10 + ah - 10, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
 
       // ---------- 放電管 → 光柵分光儀 ----------
-      const sy = H - sh - 12, tx1 = Math.min(150, W * 0.17), sx0 = tx1 + 18, sw = W - 10 - sx0, tcy = sy + sh * 0.42;
+      const sy = H - sh - 12, tx1 = Math.min(150, W * (slim ? 0.2 : 0.17)), sx0 = tx1 + 18, sw = W - 10 - sx0, tcy = sy + sh * 0.42;
       const glow = 0.55 + 0.15 * Math.sin(t * 6);
       glass(ctx, 14, tcy - 6, tx1 - 18, 12, 6);
       ctx.fillStyle = `rgba(255,110,200,${glow})`; ctx.shadowColor = "rgba(255,110,200,0.9)"; ctx.shadowBlur = 10; ctx.fillRect(22, tcy - 2.5, tx1 - 34, 5); ctx.shadowBlur = 0;
       AP.steel(ctx, 10, tcy - 8, 8, 16); AP.steel(ctx, tx1 - 8, tcy - 8, 8, 16);
-      D.text(ctx, "氫氣放電管", (tx1 + 10) / 2, tcy + 24, { color: PL.col("text"), size: 10 * k, align: "center", weight: "700" });
+      D.text(ctx, slim ? "氫氣" : "氫氣放電管", (tx1 + 10) / 2, tcy + 24, { color: PL.col("text"), size: 10 * k, align: "center", weight: "700" });
       D.text(ctx, "→ 光柵 →", (tx1 + 10) / 2, tcy + 38, { color: PL.col("text-dim"), size: 9.5 * k, align: "center" });
-      darkWin(ctx, sx0, sy, sw, sh, "分光儀：每放出一個光子，譜線就亮一點");
+      darkWin(ctx, sx0, sy, sw, sh, slim ? "分光儀" : "分光儀：每放出一個光子，譜線就亮一點");
       const X = l => sx0 + 12 + Math.log(l / 80) / Math.log(2000 / 80) * (sw - 24), by = sy + sh - 20;
       for (let l = 380; l < 750; l += 3) { ctx.fillStyle = AP.nmColor(l, 0.55); ctx.fillRect(X(l), by, X(l + 3) - X(l) + 0.6, 5); }
-      [100, 200, 400, 700, 1000, 2000].forEach(l => { D.line(ctx, X(l), by + 5, X(l), by + 9, LD, 1); D.text(ctx, l + (l === 2000 ? " nm" : ""), X(l), by + 17, { color: LD, size: 8.5 * k, align: l === 2000 ? "right" : "center" }); });
+      (slim ? [100, 200, 400, 700, 2000] : [100, 200, 400, 700, 1000, 2000]).forEach(l => { D.line(ctx, X(l), by + 5, X(l), by + 9, LD, 1); D.text(ctx, l + (l === 2000 ? " nm" : ""), X(l), by + 17, { color: LD, size: 8.5 * k, align: l === 2000 ? "right" : "center" }); });
       [["紫外", 85], ["可見光", 470], ["紅外", 1300]].forEach(p => D.text(ctx, p[0], X(p[1]), sy + 32, { color: LD, size: 9 * k }));
       let nLines = 0;
       Object.keys(lines).forEach(key => {
@@ -458,7 +464,7 @@
     }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const t = clock ? clock.t : 0, k = PL.clamp(W / 860, 0.62, 1.2), V = sV.get(), d = sD.get(), Lm = sL.get(), lm = lam(), dy = dY();
+      const t = clock ? clock.t : 0, slim = W < 520, k = slim ? 0.85 : PL.clamp(W / 860, 0.62, 1.2), V = sV.get(), d = sD.get(), Lm = sL.get(), lm = lam(), dy = dY();
       AP.labRoom(ctx, W, H, H - 14);
       const LW = Math.round(W * 0.6), ty0 = Math.round(H * 0.07), ty1 = Math.round(H * 0.5), gy = (ty0 + ty1) / 2, mm = (ty1 - ty0 - 40) / 10;
       AP.steel(ctx, 120, ty1, 10, H - 14 - ty1); AP.steel(ctx, LW - 60, ty1, 10, H - 14 - ty1);
@@ -476,7 +482,7 @@
       const sx = Math.round(14 + (LW - 20) * 0.4), dv2 = 8 + (d - 40) / 80 * 26, s0 = sx + 46, sr = LW - 34 - s0, scr = s0 + (Lm - 0.3) / 0.5 * sr;
       geo = { s0, sr, len1: sx - (gx + 58), len2: scr - sx };
       [[ty0 + 8, gy - dv2 / 2 - 2], [gy - dv2 / 2 + 2, gy + dv2 / 2 - 2], [gy + dv2 / 2 + 2, ty1 - 8]].forEach(p => AP.steel(ctx, sx - 3, p[0], 6, p[1] - p[0]));
-      D.text(ctx, "雙狹縫 d", sx - 8, ty0 + 20, { color: PL.col("text"), size: 10.5 * k, align: "right", weight: "700" });
+      D.text(ctx, "雙狹縫 d", slim ? sx : sx - 8, slim ? ty0 - 5 : ty0 + 20, { color: PL.col("text"), size: 10.5 * k, align: slim ? "center" : "right", weight: "700" });
       ctx.fillStyle = "rgb(60,150,100)"; ctx.fillRect(scr, gy - 5 * mm - 6, 6, 10 * mm + 12);
       D.text(ctx, "螢光幕", scr - 6, gy - 5 * mm - 2, { color: PL.col("text"), size: 10.5 * k, align: "right", weight: "700" });
       // 物質波：狹縫前是平面波，穿過兩縫後是兩組圓形波（畫面上的波長依 λ 縮放）
@@ -510,7 +516,7 @@
       }
       // 右：螢光幕正面（點）＋ 統計分布
       const x0 = LW + 10, w0 = W - x0 - 10, fh = Math.round(H * 0.5);
-      darkWin(ctx, x0, 10, w0, fh, "螢光幕正面：電子一顆一顆打上去");
+      darkWin(ctx, x0, 10, w0, fh, slim ? "螢光幕正面" : "螢光幕正面：電子一顆一顆打上去");
       const X = y => x0 + 10 + (y + 5) / 10 * (w0 - 20);
       ctx.fillStyle = "rgba(170,255,190,0.85)";
       for (let i = 0; i < hy.length; i++) ctx.fillRect(X(hy[i]) - 0.8, 30 + hv[i] * (fh - 44), 1.6, 1.6);
@@ -527,7 +533,7 @@
       ctx.stroke(); ctx.restore();
       D.line(ctx, x0 + 10, base, x0 + w0 - 10, base, PL.col("text-faint"), 1);
       [-5, 0, 5].forEach(y => D.text(ctx, y + " mm", X(y), base + 13, { color: PL.col("text-dim"), size: 9 * k, align: y < 0 ? "left" : y > 0 ? "right" : "center" }));
-      D.text(ctx, "落點統計（虛線：機率分布）　Δy = λL/d = " + dy.toFixed(2) + " mm", x0 + 10, cy0 + 16, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
+      D.text(ctx, (slim ? "Δy = λL/d = " : "落點統計（虛線：機率分布）　Δy = λL/d = ") + dy.toFixed(2) + " mm", x0 + 10, cy0 + 16, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
       if (dy > 0.25) { D.line(ctx, X(0), cy0 + 24, X(dy), cy0 + 24, PL.col("accent"), 1.5); D.text(ctx, "Δy", X(dy) + 3, cy0 + 28, { color: PL.col("accent"), size: 10 * k }); }
 
       const p = h / (lm * 1e-9);
@@ -607,7 +613,7 @@
     }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const t = clock ? clock.t : 0, k = PL.clamp(W / 860, 0.62, 1.2), V = sV.get(), I = sI.get(), g = TGT[tg], lm = lmin();
+      const t = clock ? clock.t : 0, slim = W < 520, k = slim ? 0.85 : PL.clamp(W / 860, 0.62, 1.2), V = sV.get(), I = sI.get(), g = TGT[tg], lm = lmin();
       AP.labRoom(ctx, W, H, H - 14);
       const LW = Math.round(W * 0.53), cyT = Math.round(H * 0.25), hh = Math.round(H * 0.13), ax = Math.round(LW * 0.66), dy0 = Math.round(cyT + hh + H * 0.2);
       // 管身與支架
@@ -619,7 +625,7 @@
       const fg = 0.35 + I / 40 * 0.65;
       ctx.strokeStyle = `rgba(255,${120 + I * 2},60,${fg})`; ctx.lineWidth = 2; ctx.shadowColor = "#ffa040"; ctx.shadowBlur = 4 + I / 3; ctx.beginPath();
       for (let i = 0; i <= 8; i++) { const yy = cyT - 10 + i * 2.5; i ? ctx.lineTo(46 + (i % 2) * 4, yy) : ctx.moveTo(46, yy); } ctx.stroke(); ctx.shadowBlur = 0;
-      D.text(ctx, "燈絲（陰極）", 30, cyT + 36, { color: PL.col("text-dim"), size: 10 * k });
+      D.text(ctx, slim ? "燈絲" : "燈絲（陰極）", 30, cyT + 36, { color: PL.col("text-dim"), size: 10 * k });
       // 陽極：銅棒＋斜面靶
       const cg = ctx.createLinearGradient(0, cyT - 12, 0, cyT + 12); cg.addColorStop(0, "rgb(222,150,100)"); cg.addColorStop(0.5, "rgb(184,110,64)"); cg.addColorStop(1, "rgb(130,72,40)");
       ctx.fillStyle = cg; ctx.fillRect(ax, cyT - 14, LW - 8 - ax, 28);
@@ -628,7 +634,7 @@
       D.text(ctx, g.n + "靶（陽極）", ax + 34, cyT - 22, { color: PL.col("text"), size: 10.5 * k, align: "center", weight: "700" });
       // 電子流：速率 ∝ √V、密度 ∝ I
       AP.flowDots(ctx, [{ x: 54, y: cyT }, { x: ax - 6, y: cyT }], t, 80 + 200 * Math.sqrt(V / 100), { color: "rgba(80,160,255,0.95)", gap: PL.clamp(34 - I * 0.7, 8, 34), r: 2.4 });
-      D.text(ctx, "e⁻ 被電壓 V 加速", (54 + ax) / 2, cyT - 12, { color: "#2f7fd0", size: 10 * k, align: "center" });
+      D.text(ctx, slim ? "e⁻ 加速" : "e⁻ 被電壓 V 加速", (54 + ax) / 2, cyT - 12, { color: "#2f7fd0", size: 10 * k, align: "center" });
       D.disc(ctx, ax - 6, cyT + 2, 5 + 2 * Math.sin(t * 20), { fill: "rgba(255,240,180,0.9)", glow: "#ffe08a", glowSize: 14 });
       // X 射線：從靶面往下射出，穿過鈹窗到偵測器
       ctx.save(); ctx.strokeStyle = PL.theme.isLight() ? "rgba(130,50,190,0.85)" : "rgba(210,150,255,0.9)"; ctx.lineWidth = 1.6;
@@ -652,7 +658,7 @@
       AP.cable(ctx, [{ x: p1 + pw - 17, y: py + 45 }, { x: 20, y: py - 24 }, { x: 22, y: cyT + 16 }], "rgb(40,40,44)", 2.2, 6);
       AP.cable(ctx, [{ x: p2 + pw - 36, y: py + 49 }, { x: 34, y: py - 34 }, { x: 34, y: cyT + 20 }], "rgb(230,170,40)", 1.8, 6);
       AP.powerSupply(ctx, p1, py, pw, 58, V.toFixed(1) + " kV", { knob: (V - 8) / 92, label: "高壓電源 V" });
-      AP.powerSupply(ctx, p2, py + 4, pw, 54, I + " mA", { knob: (I - 2) / 38, label: "燈絲電源（管電流）", color: "rgb(130,230,255)" });
+      AP.powerSupply(ctx, p2, py + 4, pw, 54, I + " mA", { knob: (I - 2) / 38, label: slim ? "管電流 I" : "燈絲電源（管電流）", color: "rgb(130,230,255)" });
       const kn = (x, h) => ({ x: x + pw - 11 - Math.max(5, Math.min(10, h * 0.15)), y: Math.max(12, Math.min(24, h * 0.36)) / 2 + 10 });
       const k1 = kn(p1, 58), k2 = kn(p2, 54);
       gV.place(k1.x, py + k1.y); gI.place(k2.x, py + 4 + k2.y);
@@ -665,8 +671,8 @@
       const G = PL.graph(cv, box, { x0: 0, x1: X1, y0: 0, y1: ymax * 1.08 });
       G.frame({ ticks: false, xlabel: "λ (nm)", ylabel: "強度" }); G.grid(5, 4);
       geo = { inv: x => (x - box.x) / box.w * X1 };
-      D.text(ctx, "X 射線光譜（偵測器即時累積）", x0 + 12, 30, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
-      [0, 0.05, 0.1, 0.15, 0.2, 0.25].forEach(l => D.text(ctx, l === 0 ? "0" : l.toFixed(2), G.X(l), box.y + box.h + 13, { color: PL.col("text-dim"), size: 9 * k, align: "center" }));
+      D.text(ctx, slim ? "X 射線光譜" : "X 射線光譜（偵測器即時累積）", x0 + 12, 30, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
+      (slim ? [0, 0.1, 0.2] : [0, 0.05, 0.1, 0.15, 0.2, 0.25]).forEach(l => D.text(ctx, l === 0 ? "0" : l.toFixed(2), G.X(l), box.y + box.h + 13, { color: PL.col("text-dim"), size: 9 * k, align: "center" }));
       const sc = T > 0 ? 1 / (T * KC * BW) : 0;
       ctx.fillStyle = PL.theme.isLight() ? "rgba(120,60,190,0.6)" : "rgba(190,140,255,0.62)";
       for (let i = 0; i < NB; i++) { const v = Math.min(counts[i] * sc, ymax * 1.08); if (v > 0) { const y = G.Y(v); ctx.fillRect(G.X(i * BW), y, G.X(BW) - G.X(0) - 0.4, box.y + box.h - y); } }
@@ -681,7 +687,7 @@
         else { D.line(ctx, x, box.y + box.h * 0.35, x, box.y + box.h, PL.col("text-faint"), 1, [2, 3]); if (!i) D.text(ctx, "Kα（需 V > " + g.vk + " kV）", x + 3, box.y + box.h * 0.35 - 4, { color: PL.col("text-dim"), size: 9.5 * k }); }
       });
       if (pinned) D.text(ctx, "虛線：釘選的 " + pinned.lab, box.x + box.w, box.y + 14, { color: PL.col("text-dim"), size: 9.5 * k, align: "right" });
-      D.text(ctx, "eV = hc/λmin ⇒ λmin(nm) = 1.24 / V(kV)", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
+      D.text(ctx, slim ? "λmin = 1.24 / V(kV) nm" : "eV = hc/λmin ⇒ λmin(nm) = 1.24 / V(kV)", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
 
       rLm.set(lm, 4); rE.set(V, 1); rKa.set(g.ka, 4); rVk.set(g.vk, 2); rI.set(I * g.Z * V * V / (20 * 42 * 35 * 35) * 100, 0);
       const eV = 1.602e-19 * V * 1e3, lmM = lm * 1e-9;
@@ -751,11 +757,11 @@
     function strip(ctx, x, y, w, h, t, k) {
       AP.infoCard(ctx, x, y, w, h);
       ctx.save(); AP.rrPath(ctx, x, y, w, h, 7); ctx.clip();
-      const p = Math.min(0.999, Math.max(0, t - stripT0) / 3.2), cx = x + w * 0.62, cy = y + h * 0.58, fl = (a, b) => p > a && p < b;
+      const p = Math.min(0.999, Math.max(0, t - stripT0) / 3.2), slim = cv.W < 520, cx = x + w * (slim ? 0.82 : 0.62), cy = y + h * 0.58, fl = (a, b) => p > a && p < b;
       if (mode === "one") {
         const i = PL.clamp(Math.round(sIdx.get()), 0, NUC.length - 1), Z = NUC[i][2], A = NUC[i][3], m = Math.min(A, 14), u = Math.min(1, p / 0.45);
         for (let j = 0; j < m; j++) { const a = j * 2.4, r = (1 - u) * h * 0.4 + 5 * Math.sqrt(j / m) * 1.6; ball(ctx, cx + r * Math.cos(a) * 1.6, cy + r * Math.sin(a), 5, j < Math.round(m * Z / A) ? P_RGB : N_RGB); }
-        if (fl(0.45, 0.85)) { D.ring(ctx, cx, cy, 10 + (p - 0.45) * 160, "rgba(255,210,110," + (0.85 - p).toFixed(2) + ")", 2); D.text(ctx, "γ：E = Δmc²", cx + 30, cy - 10, { color: "#e39400", size: 11 * k, weight: "700" }); }
+        if (fl(0.45, 0.85)) { D.ring(ctx, cx, cy, 10 + (p - 0.45) * 160, "rgba(255,210,110," + (0.85 - p).toFixed(2) + ")", 2); D.text(ctx, slim ? "γ" : "γ：E = Δmc²", cx + (slim ? 16 : 30), cy - 10, { color: "#e39400", size: 11 * k, weight: "700" }); }
       } else if (mode === "fis") {
         const hit = Math.min(1, p / 0.3);
         if (p < 0.3) ball(ctx, cx - 90 + 90 * hit, cy, 4, N_RGB);
@@ -787,7 +793,7 @@
     }
     function draw(dt) {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const t = clock ? clock.t : 0, k = PL.clamp(W / 860, 0.62, 1.2), i = PL.clamp(Math.round(sIdx.get()), 0, NUC.length - 1), sep = mode === "one" ? sSep.get() / 100 : 0, nuc = NUC[i];
+      const t = clock ? clock.t : 0, slim = W < 520, k = slim ? 0.85 : PL.clamp(W / 860, 0.62, 1.2), i = PL.clamp(Math.round(sIdx.get()), 0, NUC.length - 1), sep = mode === "one" ? sSep.get() / 100 : 0, nuc = NUC[i];
       AP.labRoom(ctx, W, H, H - 14);
       const LW = Math.round(W * 0.55);
       // 兩盤內容與質量
@@ -804,7 +810,7 @@
       }
       const dm = lm - rm, full = mode === "one" ? lm - (nuc[4] - nuc[2] * ME) : dm;
       // 上方：反應式＋小動畫
-      const sh = Math.round(H * 0.2);
+      const sh = Math.round(H * (slim ? 0.24 : 0.2));
       strip(ctx, 10, 10, LW - 14, sh, t, k);
       D.text(ctx, mode === "one" ? "核子結合" : mode === "fis" ? "核分裂" : "核融合", 20, 28, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
       D.text(ctx, eq, 20, 28 + 18 * k, { color: PL.col("text"), size: 11 * k });
@@ -820,7 +826,7 @@
       D.line(ctx, bx, pyv, bx + 46 * Math.sin(th), pyv + 46 * Math.cos(th), "#d9463b", 2);
       ctx.save(); ctx.strokeStyle = PL.col("text-dim"); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(bx, pyv, 50, Math.PI / 2 - 0.3, Math.PI / 2 + 0.3); ctx.stroke(); ctx.restore();
       const hang = (H - pyv) * 0.42, pw = bl * 0.86, hits = [];
-      [[Lx, Ly, left, "左盤：" + (mode === "one" ? "分開的質子＋中子" : "反應前"), lm], [Rx, Ry, right, "右盤：" + (mode === "one" ? "結合成原子核" : "反應後"), rm]].forEach(([x, y, items, lab, m], s) => {
+      [[Lx, Ly, left, (slim ? "" : "左盤：") + (mode === "one" ? (slim ? "分開的核子" : "分開的質子＋中子") : "反應前"), lm], [Rx, Ry, right, (slim ? "" : "右盤：") + (mode === "one" ? (slim ? "原子核" : "結合成原子核") : "反應後"), rm]].forEach(([x, y, items, lab, m], s) => {
         const py = y + hang;
         D.line(ctx, x, y, x - pw / 2 + 4, py, PL.col("text-dim"), 1); D.line(ctx, x, y, x + pw / 2 - 4, py, PL.col("text-dim"), 1);
         AP.steel(ctx, x - pw / 2, py, pw, 5, 10);
@@ -838,27 +844,27 @@
         gam.forEach(g => { const r = h0.R + 6 + g.age * 70; D.line(ctx, Rx + r * Math.cos(g.a), Ry + hang - h0.R + r * Math.sin(g.a), Rx + (r + 10) * Math.cos(g.a), Ry + hang - h0.R + (r + 10) * Math.sin(g.a), "rgba(255,190,60," + (1 - g.age).toFixed(2) + ")", 2); });
         if (sep > 0.01) D.text(ctx, "已外加 " + (sep * full * U).toFixed(1) + " MeV", Rx, Ry + hang - h0.R * 2 - 40 - sep * 30, { color: "#e39400", size: 10.5 * k, align: "center", weight: "700" });
       } else gSep.hide();
-      D.text(ctx, "（傾斜程度放大顯示）", bx + 10, pyv + 64, { color: PL.col("text-faint"), size: 9 * k });
+      if (!slim) D.text(ctx, "（傾斜程度放大顯示）", bx + 10, pyv + 64, { color: PL.col("text-faint"), size: 9 * k });
 
       // ---------- 每核子結合能曲線 ----------
       const x0 = LW + 8, w0 = W - x0 - 10;
       AP.infoCard(ctx, x0, 10, w0, H - 24);
       const box = { x: x0 + 34, y: 44, w: w0 - 46, h: H - 24 - 90 };
       const G = PL.graph(cv, box, { x0: 0, x1: 240, y0: 0, y1: 10 });
-      G.frame({ xlabel: "質量數 A", ylabel: "B/A (MeV)" }); G.grid(4, 4);
+      G.frame({ xlabel: "質量數 A", ylabel: slim ? "B/A" : "B/A (MeV)" }); G.grid(4, 4);
       geo = { invA: x => (x - box.x) / box.w * 240 };
       D.text(ctx, "每核子結合能曲線", x0 + 12, 30, { color: PL.col("text"), size: 11.5 * k, weight: "700" });
       // 半經驗質量公式畫平滑曲線（A ≥ 10），輕核用實測點
       G.fn(A => { if (A < 10) return NaN; const Z = A / (1.98 + 0.0155 * Math.pow(A, 2 / 3)); return (15.75 * A - 17.8 * Math.pow(A, 2 / 3) - 0.711 * Z * (Z - 1) / Math.cbrt(A) - 23.7 * (A - 2 * Z) ** 2 / A) / A; }, { color: PL.col("text-dim"), width: 1.6, samples: 230 });
       NUC.forEach((n, j) => G.dot(n[3], BE(j) / n[3], { r: 3, color: PL.col("text-dim") }));
-      [[3, "⁴He", 6, -6], [0, "²H", 6, 4], [10, "⁵⁶Fe", -10, -10], [15, "²³⁵U", -16, -8]].forEach(([j, s, dx, dy]) => G.label(NUC[j][3], BE(j) / NUC[j][3], s, { dx, dy, color: PL.col("text"), size: 10 * k }));
-      D.text(ctx, "鐵、鎳附近最高 → 最穩定", G.X(58), G.Y(9.3), { color: "#d9463b", size: 10 * k, align: "center", weight: "700" });
+      [[3, "⁴He", 6, -6], [0, "²H", 6, 4], [10, "⁵⁶Fe", -10, -10], [15, "²³⁵U", -16, -8]].filter(p => !slim || (p[0] !== i && p[0] !== 10)).forEach(([j, s, dx, dy]) => G.label(NUC[j][3], BE(j) / NUC[j][3], s, { dx, dy, color: PL.col("text"), size: 10 * k }));
+      D.text(ctx, slim ? "鐵附近最高" : "鐵、鎳附近最高 → 最穩定", G.X(slim ? 150 : 58), G.Y(9.3), { color: "#d9463b", size: 10 * k, align: "center", weight: "700" });
       const arrow = (a, b, c) => D.arrow(ctx, G.X(NUC[a][3]), G.Y(BE(a) / NUC[a][3]), G.X(NUC[b][3]), G.Y(BE(b) / NUC[b][3]), { color: c, width: 2.2, head: 8 });
-      if (mode === "fis") { arrow(15, 13, "#e39400"); arrow(15, 12, "#e39400"); D.text(ctx, "分裂：往高處走 → 放能", G.X(150), G.Y(6.3), { color: "#e39400", size: 10.5 * k, weight: "700", align: "center" }); }
-      else if (mode === "fus") { arrow(0, 3, "#e39400"); arrow(1, 3, "#e39400"); D.text(ctx, "← 融合：往高處走 → 放能", G.X(10), G.Y(4.6), { color: "#e39400", size: 10.5 * k, weight: "700" }); }
-      if (mode === "one") { G.dot(nuc[3], bB, { r: 6, color: "#d9463b", glow: "#d9463b" }); gIdx.place(G.X(nuc[3]), G.Y(bB)); G.label(nuc[3], bB, nuc[0] + "：" + bB.toFixed(2) + " MeV", { dx: nuc[3] > 150 ? -24 : 22, dy: 26, color: "#d9463b", size: 10.5 * k, align: nuc[3] > 150 ? "right" : "left" }); }
+      if (mode === "fis") { arrow(15, 13, "#e39400"); arrow(15, 12, "#e39400"); D.text(ctx, slim ? "分裂也放能" : "分裂：往高處走 → 放能", G.X(150), G.Y(6.3), { color: "#e39400", size: 10.5 * k, weight: "700", align: "center" }); }
+      else if (mode === "fus") { arrow(0, 3, "#e39400"); arrow(1, 3, "#e39400"); D.text(ctx, slim ? "← 融合放能" : "← 融合：往高處走 → 放能", G.X(10), G.Y(4.6), { color: "#e39400", size: 10.5 * k, weight: "700" }); }
+      if (mode === "one") { G.dot(nuc[3], bB, { r: 6, color: "#d9463b", glow: "#d9463b" }); gIdx.place(G.X(nuc[3]), G.Y(bB)); G.label(nuc[3], bB, nuc[0] + (slim ? " " + bB.toFixed(2) : "：" + bB.toFixed(2) + " MeV"), { dx: nuc[3] > 150 ? -24 : 22, dy: 26, color: "#d9463b", size: 10.5 * k, align: nuc[3] > 150 ? "right" : "left" }); }
       else gIdx.hide();
-      D.text(ctx, "E = Δmc²，1 u ↔ 931.5 MeV", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
+      D.text(ctx, slim ? "1 u ↔ 931.5 MeV" : "E = Δmc²，1 u ↔ 931.5 MeV", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
 
       rL.set(lm, 5); rR.set(rm, 5); rDm.set(dm, 5); rE.set(dm * U, 2); rBA.set(bB, 3);
       dv.set(0, full, 5); dv.set(1, full * U, 2); dv.set(2, bA.toFixed(2) + " → " + bB.toFixed(2) + " MeV");
@@ -963,7 +969,7 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       layoutCore();
-      const t = clock ? clock.t : 0, k = PL.clamp(W / 860, 0.62, 1.2), G = geo, d = sRod.get() / 100, wl = sW.get() / 100, K = kOf();
+      const t = clock ? clock.t : 0, slim = W < 520, k = slim ? 0.85 : PL.clamp(W / 860, 0.62, 1.2), G = geo, d = sRod.get() / 100, wl = sW.get() / 100, K = kOf();
       AP.labRoom(ctx, W, H, H - 12);
       // 壓力槽（鋼殼）與爐心
       AP.steel(ctx, G.ix0 - 12, G.vt, G.ix1 - G.ix0 + 24, H - 22 - G.vt, -6);
@@ -983,7 +989,7 @@
       const rodBot = G.iy0 + d * G.span;
       G.rods.forEach(x => { const rg = ctx.createLinearGradient(x - 5, 0, x + 5, 0); rg.addColorStop(0, "rgb(50,54,62)"); rg.addColorStop(0.5, "rgb(110,116,128)"); rg.addColorStop(1, "rgb(40,44,50)"); ctx.fillStyle = rg; ctx.fillRect(x - 5, 0, 10, rodBot); });
       AP.steel(ctx, G.ix0 - 12, G.vt, G.ix1 - G.ix0 + 24, 12, 10);
-      D.text(ctx, "控制棒（硼）", G.rods[0] - 10, 14, { color: PL.col("text"), size: 10.5 * k, align: "right", weight: "700" });
+      D.text(ctx, slim ? "控制棒" : "控制棒（硼）", G.rods[0] - 10, 14, { color: PL.col("text"), size: 10.5 * k, align: "right", weight: "700" });
       // 中子源、碎片、閃光、中子
       ball(ctx, G.ix0 + 4, (G.iy0 + G.iy1) / 2, 6, [200, 200, 90]);
       frags.forEach(p => ball(ctx, p.x, p.y, 4, p.c, 1 - p.age / 0.8));
@@ -997,7 +1003,7 @@
       // ---------- 右：每一代中子數（對數）＋ k 錶 ----------
       const x0 = G.LW + 22, w0 = W - x0 - 10, ch = Math.round(H * 0.6);
       AP.infoCard(ctx, x0, 10, w0, ch);
-      D.text(ctx, "每一代的中子數 N_g（對數刻度）", x0 + 10, 28, { color: PL.col("text"), size: 11 * k, weight: "700" });
+      D.text(ctx, slim ? "每一代的中子數" : "每一代的中子數 N_g（對數刻度）", x0 + 10, 28, { color: PL.col("text"), size: 11 * k, weight: "700" });
       const last = gen.length - 1, g0 = Math.max(0, last - 11), nb = 12, bx = x0 + 34, bw = (w0 - 44) / nb, by = 10 + ch - 26, bh = ch - 70;
       const mx = Math.max(10, ...gen.slice(g0).map(v => v || 0), Math.pow(Math.max(K, 1), Math.min(last, 11))), lmx = Math.log10(mx * 1.5);
       const Y = v => by - Math.log10(Math.max(1, v)) / lmx * bh;
@@ -1006,20 +1012,20 @@
       for (let j = 0; j < nb; j++) {
         const g = g0 + j, v = gen[g] || 0, x = bx + j * bw;
         if (v > 0) { ctx.fillStyle = g <= done ? (K > 1.03 ? "rgba(220,90,60,0.8)" : K < 0.97 ? "rgba(70,140,220,0.8)" : "rgba(60,170,110,0.85)") : "rgba(150,150,160,0.5)"; ctx.fillRect(x + 2, Y(v), bw - 4, by - Y(v)); }
-        D.text(ctx, String(g), x + bw / 2, by + 12, { color: PL.col("text-dim"), size: 8.5 * k, align: "center" });
+        if (!slim || j % 3 === 0) D.text(ctx, String(g), x + bw / 2, by + 12, { color: PL.col("text-dim"), size: 8.5 * k, align: "center" });
       }
       // 理論：N_g = k^g（從 1 個中子開始）
       if (started) { ctx.save(); ctx.beginPath(); ctx.rect(bx, 34, w0 - 44, by - 34); ctx.clip(); ctx.strokeStyle = PL.col("accent"); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.beginPath(); for (let j = 0; j < nb; j++) { const v = Math.pow(K, g0 + j), y = Y(Math.max(1, v)); j ? ctx.lineTo(bx + (j + 0.5) * bw, y) : ctx.moveTo(bx + (j + 0.5) * bw, y); } ctx.stroke(); ctx.restore(); }
-      D.text(ctx, "代數 g　　虛線：N_g = k^g", x0 + w0 - 10, by + 24, { color: PL.col("text-dim"), size: 9 * k, align: "right" });
+      D.text(ctx, slim ? "代數 g" : "代數 g　　虛線：N_g = k^g", x0 + w0 - 10, by + 24, { color: PL.col("text-dim"), size: 9 * k, align: "right" });
       const dcy = 10 + ch + (H - 62 - ch) * 0.5, dr = Math.min(48, (H - 62 - ch) * 0.4, w0 * 0.2);
       AP.dial(ctx, x0 + dr * 1.3, dcy, dr, PL.clamp(K / 3, 0, 1), { max: 3, majors: 3, unit: "k", ghost: 1 / 3 });
       const state = K > 1.03 ? "超臨界" : K < 0.97 ? "次臨界" : "臨界";
       D.text(ctx, "k = " + K.toFixed(2), x0 + dr * 2.8 + 6, dcy - 6, { color: PL.col("text"), size: 15 * k, weight: "700" });
-      D.text(ctx, state + (K > 1.03 ? "：越來越快" : K < 0.97 ? "：逐漸熄滅" : "：穩定進行"), x0 + dr * 2.8 + 6, dcy + 14, { color: K > 1.03 ? "#d9463b" : K < 0.97 ? "#2f6fd0" : "#2e9d5c", size: 11 * k, weight: "700" });
+      D.text(ctx, slim ? state : state + (K > 1.03 ? "：越來越快" : K < 0.97 ? "：逐漸熄滅" : "：穩定進行"), x0 + dr * 2.8 + 6, dcy + 14, { color: K > 1.03 ? "#d9463b" : K < 0.97 ? "#2f6fd0" : "#2e9d5c", size: 11 * k, weight: "700" });
       const lg = [["鈾-235", [120, 190, 80]], ["中子", [200, 214, 240]], ["分裂碎片", [230, 160, 80]]];
-      lg.forEach((p, j) => { const x = x0 + 10 + j * Math.min(84, w0 / 3); ball(ctx, x + 4, H - 40, 4.5, p[1]); D.text(ctx, p[0], x + 12, H - 36, { color: PL.col("text"), size: 10 * k }); });
-      D.text(ctx, "一代實際約 10⁻⁴ s，畫面放慢上萬倍", x0 + 10, H - 18, { color: PL.col("text-dim"), size: 9 * k });
-      if (!started) D.text(ctx, "按「射入一個中子」開始統計", x0 + w0 / 2, 10 + ch / 2, { color: PL.col("text-dim"), size: 12 * k, align: "center", weight: "700" });
+      lg.forEach((p, j) => { const x = x0 + (slim ? 2 + j % 2 * w0 * 0.55 : 10 + j * Math.min(84, w0 / 3)), y = slim ? H - 38 + (j >> 1) * 16 : H - 40; ball(ctx, x + 4, y, 4.5, p[1]); D.text(ctx, p[0], x + 12, y + 4, { color: PL.col("text"), size: 10 * k }); });
+      if (!slim) D.text(ctx, "一代實際約 10⁻⁴ s，畫面放慢上萬倍", x0 + 10, H - 18, { color: PL.col("text-dim"), size: 9 * k });
+      if (!started) D.text(ctx, slim ? "按「射入一個中子」" : "按「射入一個中子」開始統計", x0 + w0 / 2, 10 + ch / 2, { color: PL.col("text-dim"), size: 12 * k, align: "center", weight: "700" });
 
       const obs = done >= 1 && gen[done - 1] ? gen[done] / gen[done - 1] : null;
       rK.set(K, 3); rSt.set(state); rG.set(started ? done : 0, 0); rN.set(started ? Math.round(gen[done] || 0) : 0, 0); rF.set(Math.round(fis), 0); rE.set(Math.round(fis) * 200, 0);

@@ -633,8 +633,8 @@
     AP.cable(ctx, [ps.red, { x: ps.red.x, y: cy - Rm * 1.08 - 8 * s }, { x: cx + Rm * 0.4, y: cy - Rm * 1.08 - 8 * s }, { x: cx + Rm * 0.4, y: cy - Rm * 0.7 }], "rgb(186,54,48)", 2.4 * s, 2);
     AP.cable(ctx, [ps.black, { x: ps.black.x, y: cy - Rm * 1.08 - 16 * s }, { x: cx - Rm * 0.4, y: cy - Rm * 1.08 - 16 * s }, { x: cx - Rm * 0.4, y: cy - Rm * 0.7 }], "rgb(40,44,52)", 2.4 * s, 2);
     TX(ctx, "磁場 B = " + PL.fmt(B, 1) + " T（垂直穿入紙面 ⊗）", W - 16 * s, H * 0.2 + 100 * s, 11, "right");
-    TX(ctx, "粒子質量 = " + PL.fmt(mr, 1) + " 倍質子", W - 16 * s, H * 0.2 + 120 * s, 11, "right");
-    TX(ctx, "f = qB / (2πm)：與半徑無關", W - 16 * s, H * 0.2 + 146 * s, 12, "right");
+    TX(ctx, "粒子質量 = " + PL.fmt(mr, 1) + " 倍質子", W - 16 * s, H * 0.2 + 100 * s + Math.max(20 * s, 16), 11, "right");
+    TX(ctx, "f = qB / (2πm)：與半徑無關", W - 16 * s, H * 0.2 + 100 * s + Math.max(46 * s, 34), 12, "right");
     label(ctx, 20, 18, "迴旋頻率", PL.fmt(f, 2) + " MHz", c);
   };
 

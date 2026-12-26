@@ -644,7 +644,8 @@
     TX(ctx, "常見電器功率（對數刻度）", x0 + 12 * s, y0 + 18 * s, 10.5);
     const X = w => x0 + 16 * s + (cw - 32 * s) * clamp(Math.log10(w) / Math.log10(20000) * 1.15 - 0.15, 0, 1), by2 = y0 + 44 * s;
     ctx.fillStyle = PL.theme.pale(0.25); ctx.fillRect(x0 + 16 * s, by2 - 2, cw - 32 * s, 4);
-    [[5, "手機充電"], [60, "筆電"], [1200, "吹風機"], [1800, "快煮壺"]].forEach((p, i) => { const x = X(p[0]); ctx.fillStyle = PL.col("text-dim"); ctx.fillRect(x - 1, by2 - 6 * s, 2, 12 * s); TX(ctx, p[1], x, by2 + 22 * s + (i % 2) * 14 * s, 9.5, "center", PL.col("text-dim"), 0); TX(ctx, p[0] + " W", x, by2 + 50 * s + (i % 2) * 14 * s, 9, "center", PL.col("text-dim"), 0); });
+    const slim = W < 520;
+    [[5, "手機充電"], [60, "筆電"], [1200, "吹風機"], [1800, "快煮壺"]].slice(0, slim ? 3 : 4).forEach((p, i) => { const x = slim ? Math.max(X(p[0]), x0 + 28) : X(p[0]), y1 = slim ? by2 + 18 : by2 + 22 * s + (i % 2) * 14 * s, y2 = slim ? by2 + 32 : by2 + 50 * s + (i % 2) * 14 * s; ctx.fillStyle = PL.col("text-dim"); ctx.fillRect(x - 1, by2 - 6 * s, 2, 12 * s); TX(ctx, p[1], x, y1, 9.5, "center", PL.col("text-dim"), 0); TX(ctx, p[0] + " W", x, y2, 9, "center", PL.col("text-dim"), 0); });
     const xm = X(Math.max(P, 0.1));
     ctx.fillStyle = "#e0473c"; ctx.beginPath(); ctx.moveTo(xm, by2 - 4 * s); ctx.lineTo(xm - 7 * s, by2 - 16 * s); ctx.lineTo(xm + 7 * s, by2 - 16 * s); ctx.closePath(); ctx.fill();
     TX(ctx, "這個電熱絲 " + PL.fmt(P, P < 10 ? 2 : 0) + " W", clamp(xm, x0 + 60 * s, x0 + cw - 60 * s), y0 + ch - 12 * s, 11, "center", "#e0473c");
@@ -676,16 +677,17 @@
     ctx.beginPath(); ctx.moveTo(px + pw, wy); ctx.lineTo(wx1, wy); ctx.stroke(); ctx.restore();
     ctx.strokeStyle = "rgb(60,110,190)"; ctx.lineWidth = 4 * s; ctx.beginPath(); ctx.moveTo(px + pw, wy + 10 * s); ctx.lineTo(wx1, wy + 10 * s); ctx.stroke();
     if (on) AP.flowDots(ctx, [{ x: px + pw, y: wy }, { x: wx1, y: wy }], t, 20 + I * 4, { gap: 18 * s });
-    let sum = 0; const n = APPL.length, cw = (W - px - pw - 40 * s) / n;
+    // 手機：卡片加寬、上下錯開兩排，名稱和瓦數才放得下
+    let sum = 0; const n = APPL.length, cw = (W - px - pw - 40 * s) / n, slim = W < 520, cardW = cw * (slim ? 1.6 : 0.8), cardH = slim ? 30 : 40 * s;
     APPL.forEach((ap, i) => {
       sum += ap[1];
-      const act = sum <= P + 1 && on, x = px + pw + 30 * s + i * cw + cw / 2, top = fy - 70 * s - (i % 2) * 36 * s;
+      const act = sum <= P + 1 && on, x = px + pw + 30 * s + i * cw + cw / 2, top = slim ? fy - 38 - (i % 2) * 36 : fy - 70 * s - (i % 2) * 36 * s;
       ctx.strokeStyle = act ? "rgb(186,54,48)" : "rgba(120,120,120,0.6)"; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(x, wy); ctx.lineTo(x, top); ctx.stroke();
-      ctx.fillStyle = act ? "rgb(250,244,220)" : (L ? "rgb(210,210,206)" : "rgb(70,72,78)"); AP.rrPath(ctx, x - cw * 0.4, top, cw * 0.8, 40 * s, 6 * s); ctx.fill();
-      ctx.strokeStyle = "rgba(40,44,52,0.5)"; ctx.lineWidth = 1; ctx.stroke(); noteC(ctx, act ? "rgb(250,244,220)" : (L ? "rgb(210,210,206)" : "rgb(70,72,78)"), x - cw * 0.4, top, cw * 0.8, 40 * s);
-      if (act) { ctx.save(); ctx.shadowColor = "rgba(255,210,90,0.95)"; ctx.shadowBlur = 10; ctx.fillStyle = "rgb(255,210,90)"; ctx.beginPath(); ctx.arc(x + cw * 0.3, top + 8 * s, 3 * s, 0, PL.TAU); ctx.fill(); ctx.restore(); }
-      TX(ctx, ap[0], x, top + 18 * s, 10, "center");
-      TX(ctx, ap[1] + " W", x, top + 32 * s, 9, "center", PL.col("text-dim"), 0);
+      ctx.fillStyle = act ? "rgb(250,244,220)" : (L ? "rgb(210,210,206)" : "rgb(70,72,78)"); AP.rrPath(ctx, x - cardW / 2, top, cardW, cardH, 6 * s); ctx.fill();
+      ctx.strokeStyle = "rgba(40,44,52,0.5)"; ctx.lineWidth = 1; ctx.stroke(); noteC(ctx, act ? "rgb(250,244,220)" : (L ? "rgb(210,210,206)" : "rgb(70,72,78)"), x - cardW / 2, top, cardW, cardH);
+      if (act) { ctx.save(); ctx.shadowColor = "rgba(255,210,90,0.95)"; ctx.shadowBlur = 10; ctx.fillStyle = "rgb(255,210,90)"; ctx.beginPath(); ctx.arc(x + cardW / 2 - cw * 0.1, top + 8 * s, 3 * s, 0, PL.TAU); ctx.fill(); ctx.restore(); }
+      TX(ctx, ap[0], x, top + (slim ? 12 : 18 * s), 10, "center");
+      TX(ctx, ap[1] + " W", x, top + (slim ? 25 : 32 * s), 9, "center", PL.col("text-dim"), 0);
     });
     /*
      * 沿電線拖的把手：第 i 台電器的位置對應「開到第 i 台」的累計功率，中間線性內插，
@@ -698,8 +700,8 @@
     const nOn = APPL.filter((ap, i) => APPL.slice(0, i + 1).reduce((a, b) => a + b[1], 0) <= P + 1).length;
     AP.dial(ctx, px + pw / 2, py + ph + 66 * s, 44 * s, clamp(load / 150, 0, 1), { max: 150, unit: "%", majors: 3 });
     TX(ctx, "負載率", px + pw / 2, py + ph + 12 * s, 10.5, "center");
-    TX(ctx, "總功率 " + PL.fmt(P, 0) + " W → 電流 I = P/V = " + PL.fmt(I, 1) + " A（110 V）", W - 18 * s, 44 * s, 11.5, "right");
-    TX(ctx, tripped ? "超過 " + PL.fmt(Ir, 0) + " A → 斷路器跳脫，全部斷電！" : over ? "電流超過額定，電線發熱中…" : "開著 " + nOn + " 件電器，負載 " + PL.fmt(load, 0) + "%", W - 18 * s, 64 * s, 11.5, "right", over ? "#e0473c" : "#2f9a5a");
+    TX(ctx, "總功率 " + PL.fmt(P, 0) + " W → 電流 I = P/V = " + PL.fmt(I, 1) + " A（110 V）", W - 18 * s, slim ? 20 : 44 * s, 11.5, "right");
+    TX(ctx, tripped ? "超過 " + PL.fmt(Ir, 0) + " A → 斷路器跳脫，全部斷電！" : over ? "電流超過額定，電線發熱中…" : "開著 " + nOn + " 件電器，負載 " + PL.fmt(load, 0) + "%", W - 18 * s, slim ? 37 : 64 * s, 11.5, "right", over ? "#e0473c" : "#2f9a5a");
     label(ctx, 20, 18, "負載率", PL.fmt(load, 0) + " %", c);
   };
 
@@ -992,18 +994,18 @@
     const ix = hx + hw + 14 * s;
     ctx.fillStyle = "rgb(220,224,230)"; AP.rrPath(ctx, ix, gy - hh + 10 * s, 70 * s, 50 * s, 5 * s); ctx.fill();
     AP.lcd(ctx, ix + 6 * s, gy - hh + 18 * s, 58 * s, 18 * s, PL.fmt(P, 0) + "W", { color: "rgb(130,240,170)", size: 11 });
-    D.text(ctx, "變流器", ix + 35 * s, gy - hh + 52 * s, { color: "#333", size: 9, align: "center" });
-    let sum = 0;
+    D.text(ctx, "變流器", ix + 35 * s, gy - hh + (W < 520 ? 76 : 52) * s, { color: "#333", size: 9, align: "center" });
+    let sum = 0; const slim = W < 520;
     LOADS.forEach((ld, i) => {
       sum += ld[1]; const on = sum <= P, x = hx + 14 * s + i * (hw - 28 * s) / 6, y = gy - hh + 30 * s, w = (hw - 28 * s) / 6 - 6 * s;
       ctx.fillStyle = on ? "rgb(255,236,170)" : (L ? "rgb(170,182,196)" : "rgb(30,36,46)"); ctx.fillRect(x, y, w, 50 * s); noteC(ctx, on ? "rgb(255,236,170)" : (L ? "rgb(170,182,196)" : "rgb(30,36,46)"), x, y + 20 * s, w, 30 * s);
       if (on) { ctx.save(); ctx.shadowColor = "rgba(255,210,110,0.9)"; ctx.shadowBlur = 10; ctx.fillStyle = "rgb(255,214,110)"; ctx.beginPath(); ctx.arc(x + w / 2, y + 12 * s, 4 * s, 0, PL.TAU); ctx.fill(); ctx.restore(); }
-      TX(ctx, ld[0], x + w / 2, y + 32 * s, 9.5, "center");
-      TX(ctx, ld[1] + " W", x + w / 2, y + 45 * s, 8.5, "center", null, 0);
+      TX(ctx, ld[0], x + w / 2, y + (slim ? (i % 2 ? 26 : 47) : 32) * s, 9.5, "center");      // 手機：名稱上下錯開，瓦數不寫
+      if (!slim) TX(ctx, ld[1] + " W", x + w / 2, y + 45 * s, 8.5, "center", null, 0);
     });
     TX(ctx, "太陽能板 " + PL.fmt(A, 2) + " m²（每片約 1 m²）", hx + hw / 2, rt - 12 * s, 11, "center");
-    TX(ctx, "照度 " + PL.fmt(G, 0) + " W/m²" + (G < 400 ? "（多雲）" : G > 900 ? "（晴天正午）" : ""), W - 16 * s, 44 * s, 11.5, "right");
-    TX(ctx, "P = 照度 × 面積 × 效率 21%", W - 16 * s, 64 * s, 11.5, "right");
+    TX(ctx, "照度 " + PL.fmt(G, 0) + " W/m²" + (G < 400 ? "（多雲）" : G > 900 ? "（晴天正午）" : ""), W - 16 * s, slim ? 20 : 44 * s, 11.5, "right");
+    TX(ctx, "P = 照度 × 面積 × 效率 21%", W - 16 * s, slim ? 37 : 64 * s, 11.5, "right");
     TX(ctx, "亮燈的電器：這些功率可以同時供應（依序累加）", W / 2, H - 12 * s, 10.5, "center", PL.col("text-dim"), 0);
     label(ctx, 20, 18, "電力輸出", PL.fmt(P, 1) + " W", c);
   };

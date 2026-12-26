@@ -586,7 +586,7 @@
       ctx.stroke();
       ctx.restore();
       D.disc(ctx, cx, cy, 5, { fill: PL.col("text-dim") });
-      D.text(ctx, "支點", cx + 24, cy + 30, { color: PL.col("text-dim"), size: 11 });
+      D.text(ctx, "支點", cx + 24, cy + (W < 520 ? 44 : 30), { color: PL.col("text-dim"), size: 11 });
 
       /* 一側的砝碼、重量箭頭與力臂標註 */
       function side(dist, m, weight, sign, name, tone, gp) {
@@ -851,7 +851,7 @@
       D.spring(ctx, cx, topY, cx, topY + natural + ext, 10, 11, MC());
       A.weight(ctx, cx, topY + natural + ext, 44, 36, m + " kg");
       grip.place(cx, topY + natural + ext + 18);
-      if (fresh && m > 0) D.text(ctx, "手托住砝碼 · 按播放放手", cx + 30, topY + natural + 20, { color: PL.col("text-dim"), size: 11 });
+      if (fresh && m > 0) D.text(ctx, "手托住砝碼 · 按播放放手", 12, 16, { color: PL.col("text-dim"), size: 11 });      // 寫在砝碼旁邊會蓋住尺、又被圖表切掉
 
       // 伸長量標註
       D.line(ctx, cx + 34, topY + natural, cx + 34, topY + natural + ext, PL.col("accent-2"), 2);

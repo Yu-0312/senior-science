@@ -90,7 +90,7 @@
     const lw = tbW - 40 * s, lh = Math.min(H * 0.42, lw * 0.7);
     const scr = AP.laptop(ctx, tbX + 10 * s, tbTop - lh - 2, lw, lh);
     const tau = k.once(T + 0.4), u = clamp(tau / T, 0, 1);
-    screenPlot(ctx, scr, [[0, 0], [T / 12, d / 16]], { dot: [u * T / 12, u * d / 16], xl: "t (s)", yl: "x (m)" });
+    screenPlot(ctx, scr, [[0, 0], [T / 12, d / 16]], { dot: [u * T / 12, u * d / 16], xl: "t (s)", yl: scr.w < 150 ? "" : "x (m)" });      // 手機上螢幕太小，縱軸的字會和「斜率」疊在一起
     D.text(ctx, "斜率 = " + PL.fmt(v, 2) + " m/s", scr.x + scr.w - 8, scr.y + 14, { color: "rgb(140,224,255)", size: 10, align: "right", weight: "700" });
     const snX = tbX + tbW - 14 * s, snY = tbTop - 22 * s;
     ctx.fillStyle = "rgb(40,44,52)"; AP.rrPath(ctx, snX - 16 * s, snY - 16 * s, 30 * s, 32 * s, 4 * s); ctx.fill();
@@ -656,7 +656,7 @@
     ctx.fillStyle = "rgb(250,248,238)"; ctx.fillRect(sx0, sy, sw, 26 * s); ctx.strokeStyle = "rgba(60,60,50,0.6)"; ctx.strokeRect(sx0 + 0.5, sy + 0.5, sw - 1, 26 * s - 1);
     noteC(ctx, "rgb(250,248,238)", sx0, sy, sw, 26 * s);
     for (let i = 0; i <= 10; i++) { const x = zx + R * i / 10 * spp; ctx.fillStyle = "rgba(40,40,40,0.8)"; ctx.fillRect(x - 0.5, sy, 1, i % 5 ? 6 * s : 10 * s); if (i % 5 === 0) { const lv = R * i / 10 * k2; TX(ctx, PL.fmt(lv, Math.abs(lv - Math.round(lv)) > 1e-6 ? 1 : 0), x, sy + 21 * s, 9, "center", "#333", 0); } }
-    TX(ctx, un, sx0 + sw - 5 * s, sy + 21 * s, 9, "right", "#333", 1);
+    if (W < 520) TX(ctx, un, sx0 + sw + 3, sy + 11, 9, "left"); else TX(ctx, un, sx0 + sw - 5 * s, sy + 21 * s, 9, "right", "#333", 1);
     ctx.save(); ctx.strokeStyle = "rgba(255,40,30,0.85)"; ctx.lineWidth = 1.5; ctx.shadowColor = "rgba(255,40,30,0.8)"; ctx.shadowBlur = 5;
     ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(cx + 5 * s, my); ctx.lineTo(spot, sy + 13 * s); ctx.stroke();
     ctx.fillStyle = "rgb(255,60,40)"; ctx.beginPath(); ctx.arc(spot, sy + 13 * s, 3.5 * s, 0, PL.TAU); ctx.fill(); ctx.restore();
@@ -664,7 +664,8 @@
     ctx.fillStyle = "rgba(40,160,90,0.9)"; ctx.fillRect(zx + dx * spp - 1, sy - 5 * s, 2, 5 * s);
     TX(ctx, "光點位移 Δx = 2θL = " + PL.fmt(dx * k2, dx * k2 < 10 ? 2 : 1) + " " + un + "（L = 5 m）", sx0 + sw, sy - 12 * s, 10.5, "right");
     TX(ctx, "鏡子", cx + 10 * s, my - 8 * s, 9.5, "left", null, 0);
-    TX(ctx, "小球 0.73 kg；扭轉角極小，只能靠光槓桿放大讀出", W * 0.79, ly + 26 * s, 10.5, "center", PL.col("text-dim"), 0);
+    if (W < 520) TX(ctx, "扭轉角極小，要用光槓桿放大才讀得出來", 12, 20, 10.5, "left", PL.col("text-dim"), 0);
+    else TX(ctx, "小球 0.73 kg；扭轉角極小，只能靠光槓桿放大讀出", W * 0.79, ly + 26 * s, 10.5, "center", PL.col("text-dim"), 0);
     label(ctx, 20, 18, "扭轉角 θ", PL.fmt(th, 2) + " μrad", c);
   };
 
