@@ -321,7 +321,6 @@ function flushFrames(times) {
 }
 def("flushFrames", flushFrames);
 window.flushFrames = flushFrames;
-def("MathJax", undefined);
 def("ResizeObserver", ResizeObserverStub);
 def("IntersectionObserver", IntersectionObserverStub);
 window.ResizeObserver = ResizeObserverStub;
@@ -330,6 +329,7 @@ window.IntersectionObserver = IntersectionObserverStub;
 /* ---------------- 依序載入站台程式 ---------------- */
 const CORE_ORDER = [
   "js/site-config.js",
+  "js/formula.js",
   "js/curriculum.js",
   "js/advanced-curriculum.js",
   "js/comprehensive-curriculum.js",
@@ -349,6 +349,7 @@ const CORE_ORDER = [
   "js/experiment-manifest.js",      // sim-3d 要用裡面的場景表，所以排在它前面
   "js/sim-3d.js",
   "js/sim-tour.js",
+  "js/qr.js",
   "js/sim-share.js"
 ];
 

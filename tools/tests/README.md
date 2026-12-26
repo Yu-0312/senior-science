@@ -43,7 +43,9 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `ja-test.js` | 日文版：每個字串都有翻譯、`ja/` 和重跑 `build-ja` 的結果相同、日文不用「——」「〜しましょう」「ぜひ」「することができます」，也不留中文字形 |
 | `control-response-test.js` | **暫停狀態下**每一根滑桿、每一個步進器（− +）都要造成看得見的改變；選項晶片列出沒有立即反應的。另外守住每根滑桿都停得在預設值、兩端與 30°、45°、60° |
 | `transport-test.js` | 播放鍵：不重複、不會按了沒反應。每個看得到「播放」的實驗都真的播放一次，4 秒內畫面或讀數要變；要先「推一下」「放開」才會動的實驗，播放鍵收起來、改成提示 |
-| `formula-text-test.js` | 公式轉純文字（說明頁 `p/` 與離線退路共用）：不認得的 LaTeX 指令不可被吃掉，⇌、↑↓、上下標、向量箭頭等都要保留 |
+| `formula-text-test.js` | 公式排版（`js/formula.js`）：課程與題庫用到的每個 LaTeX 指令都認得，⇌、↑↓、上下標、向量箭頭都要保留；畫面上的 HTML 標籤成對，字母與數字和純文字版本一致 |
+| `homework-test.js` | 作業連結：做出來的連結讀得回同一份清單、認不得的實驗略過、最多 30 個；做完的判斷和自學版的四步一致；結果文字列得出每個實驗做完沒、對幾題 |
+| `worksheet-test.js` | 學習單：`tools/lab-data.json` 是現在的實驗量出來的（沒有過期），表格裡的值滑桿停得到，規律那一題的答案重新量一次也對，QR code 掃得回那個實驗 |
 | `safe-test.js` | 外部輸入的防線（`js/safe.js`）：壞掉的網址片段、`#constructor` 這類查到原型的 id、形狀不對的 localStorage、學習計劃與匯入存檔的逐筆檢查，都不能讓網站停在空白頁 |
 | `lifecycle-test.js` | 離開實驗（`api.stop`）或在同一個 root 上重建之後，root 上不留監聽器、沒有還在跑的 `setInterval`、`ResizeObserver` 全部 disconnect、動畫迴圈都停了；上一個實驗留下的旗標會清掉；過期的建置不會再把記錄表插進畫面。新增掛在 root 上的監聽器請用 `context.signal`，計時器與觀察器用 `context.dispose` 登記 |
 | `minify-test.js` | 部署時拿掉註解與縮排的工具（`tools/minify.js`）：除號／正規表示式／註解的斜線分得清、字串與樣板字串裡長得像註解的內容原樣保留、行數不變、看不懂就放棄；全站會送出去的檔案都處理得了；本機不會誤把原始碼改掉 |

@@ -279,6 +279,15 @@ COPY.filter(f => /\.css$/.test(f)).forEach(f => {
 // 說明頁、學習單、索引：用翻好的 build-static.js 在 ja/ 底下重跑一次
 const staticSrc = translateJs(fs.readFileSync(path.join(ROOT, "tools/build-static.js"), "utf8"), "tools/build-static.js");
 
+// 學習單的量測資料（tools/lab-data.json）：名稱和單位是實驗裡的字，照那個實驗檔的翻譯
+const labData = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/lab-data.json"), "utf8"));
+const labFiles = JSON.parse(/window\.PhysicsLabExperimentFiles\s*=\s*(\{[\s\S]*?\});/.exec(fs.readFileSync(path.join(ROOT, "js/experiment-manifest.js"), "utf8"))[1].replace(/,\s*\}/, "}"));
+Object.keys(labData).forEach(id => {
+  const d = labData[id], say = t => { const ja = lookup(t, "js/experiments/" + labFiles[id], 0, "學習單 " + id); return ja == null ? t : ja; };
+  ["x", "xu", "y", "yu"].forEach(k => { d[k] = say(d[k]); });
+  (d.keep || []).forEach(k => { k[0] = say(k[0]); k[2] = say(k[2]); });
+});
+
 const missingCount = missing.size;
 console.log("日文版：" + hit + " / " + total + " 個字串已翻譯，還缺 " + missingCount + " 種");
 
@@ -297,6 +306,7 @@ if (MODE === "todo") {
   const tmp = path.join(OUT, "tools", "build-static.js");
   fs.mkdirSync(path.dirname(tmp), { recursive: true });
   fs.writeFileSync(tmp, staticSrc);
+  fs.writeFileSync(path.join(OUT, "tools", "lab-data.json"), JSON.stringify(labData));
   try {
     execFileSync(process.execPath, [tmp], { cwd: OUT, env: Object.assign({}, process.env, { SITE_URL: BASE + "ja/" }), stdio: "ignore" });
   } finally {

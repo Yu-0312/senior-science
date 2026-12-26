@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   /* 讀數的朗讀文字：單位只接在數字後面（「不適用」「至少 2 筆」後面不掛單位），與畫面上的讀數一致 */
-  const valueText = r => (r.value || "—") + (r.unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(String(r.value)) ? " " + r.unit : "");
+  const valueText = r => (r.value || "—") + (r.unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(String(r.value)) ? PL.unitText(r.unit) : "");
   const PL = window.PhysicsLab;
   if (!PL || !PL._hooks) return;
 
@@ -35,7 +35,7 @@
   function parameterSentence(sliders) {
     return sliders.map(s => {
       const value = PL.fmt(s.read(), s.digits);
-      return s.label + " " + value + (s.unit ? " " + s.unit : "");
+      return s.label + " " + value + PL.unitText(s.unit);
     }).join("，");
   }
 
@@ -203,7 +203,7 @@
         const row = el("div", "sim-a11y-row", list);
         const dt = el("dt", null, row); dt.textContent = s.label;
         const dd = el("dd", null, row);
-        dd.textContent = PL.fmt(s.read(), s.digits) + (s.unit ? " " + s.unit : "") +
+        dd.textContent = PL.fmt(s.read(), s.digits) + PL.unitText(s.unit) +
           "（可調範圍 " + PL.fmt(s.min, s.digits) + " 至 " + PL.fmt(s.max, s.digits) + "）";
       });
       readouts.forEach(r => {

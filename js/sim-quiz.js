@@ -34,19 +34,19 @@
   const quote = t => "「" + t + "」";
   const plain = r => !r.slider.named && !/時間|經過/.test(r.slider.label) && r.slider.label !== r.readout.label;
   const value = r => { if (r.number != null) return r.number; const m = /^\s*([-−+]?\d[\d,.]*(?:[eE][-+]?\d+)?)/.exec(String(r.value)); return m ? Number(m[1].replace(/,/g, "").replace("−", "-")) : null; };
-  const show = (v, o) => PL.fmt(v, Math.abs(v) >= 100 ? 0 : 2) + (o.unit ? (o.unit === "°" ? "°" : " " + o.unit) : "");
+  const show = (v, o) => PL.fmt(v, Math.abs(v) >= 100 ? 0 : 2) + PL.unitText(o.unit);
   const seedOf = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
   function measure(context, api, ins) {
     const sliders = ins.sliders, base = sliders.map(s => s.read()), out = [];
     const put = (s, v) => { s.write(v); api.rerender(); };
     const at = (s, v, r) => { put(s, v); const y = value(r); put(s, base[sliders.indexOf(s)]); return y; };
-    const lands = (s, v) => { const step = Number(s.el.step) || 0; return v >= s.min - 1e-9 && v <= s.max + 1e-9 && (!step || Math.abs((v - s.min) / step - Math.round((v - s.min) / step)) < 1e-6); };
+    const lands = (s, v) => v >= s.min - 1e-9 && v <= s.max + 1e-9 && Math.abs((v - s.from0) / s.step - Math.round((v - s.from0) / s.step)) < 1e-6;
     /* 找一個好念、又停得到的起點，讓 x 和 k 倍的 x 都在範圍裡；優先用預設值附近 */
     const startOf = (s, k) => {
-      const step = Number(s.el.step) || (s.max - s.min) / 100, d = base[sliders.indexOf(s)] || 1; let best = null, score = 1e9;
-      for (let i = 0, v = s.min; v * k <= s.max + 1e-9 && i < 1200; i += 1, v = s.min + i * step) {
-        const x = Number(v.toPrecision(6)); if (!(x > 0) || !lands(s, x * k)) continue;
+      const d = base[sliders.indexOf(s)] || 1; let best = null, score = 1e9;
+      for (let i = 0, v = s.min; v * k <= s.max + 1e-9 && i < 1200; i += 1, v = s.min + i * s.step) {
+        const x = Number(v.toPrecision(6)); if (!(x > 0) || !lands(s, x) || !lands(s, x * k)) continue;
         const c = String(x).replace(/[.0]+$/, "").length * 0.8 + Math.abs(Math.log(x / Math.abs(d)));
         if (c < score) { score = c; best = x; }
       }

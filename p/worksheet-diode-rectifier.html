@@ -4,11 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>二極體整流與濾波 學習單｜物理實驗室</title>
-<meta name="description" content="可列印的「二極體整流與濾波」實驗學習單，含資料記錄表格、作圖區與由圖求值欄位。" />
+<meta name="description" content="可列印的「二極體整流與濾波」學習單，正反兩面 A4：量「輸入振幅 V₀」和「平均輸出 V」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
 <link rel="canonical" href="https://senior-science.vercel.app/p/worksheet-diode-rectifier.html" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="二極體整流與濾波 學習單｜物理實驗室" />
-<meta property="og:description" content="可列印的「二極體整流與濾波」實驗學習單，含資料記錄表格、作圖區與由圖求值欄位。" />
+<meta property="og:description" content="可列印的「二極體整流與濾波」學習單，正反兩面 A4：量「輸入振幅 V₀」和「平均輸出 V」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/p/worksheet-diode-rectifier.html" />
 <meta property="og:site_name" content="物理實驗室" />
@@ -19,9 +19,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-1935" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-1935" />
-<link rel="stylesheet" href="../css/style.css?v=20261226-1935" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2106" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2106" />
+<link rel="stylesheet" href="../css/formula.css?v=20261226-2106" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261226-2106" />
+<link rel="stylesheet" href="../css/style.css?v=20261226-2106" />
 <script>
 (function () {
   try {
@@ -44,94 +46,80 @@
 </header>
 <main class="license-page">
   <div class="worksheet">
+    <div class="sheet-front">
     <div class="worksheet-head">
       <div>
         <p class="license-kicker">模組十 · 電場與電路</p>
-        <h1>二極體整流與濾波　學習單</h1>
+        <h1>二極體整流與濾波</h1>
+        <p class="sheet-who"><span>班級</span><span>座號</span><span>姓名</span></p>
       </div>
-      <div class="worksheet-meta">
-        <span>班級 ____________</span>
-        <span>座號 ______</span>
-        <span>姓名 ____________</span>
-      </div>
+      <figure class="sheet-qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code"><path fill="#fff" d="M0 0h41v41H0z"/><path fill="#111" d="M4 4h7v1h-7zM15 4h9v1h-9zM27 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM16 5h5v1h-5zM22 5h1v1h-1zM24 5h2v1h-2zM27 5h2v1h-2zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h2v1h-2zM17 6h1v1h-1zM22 6h2v1h-2zM26 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h1v1h-1zM16 7h3v1h-3zM20 7h5v1h-5zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h3v1h-3zM18 8h1v1h-1zM22 8h3v1h-3zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h5v1h-5zM19 9h2v1h-2zM22 9h2v1h-2zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM13 11h1v1h-1zM15 11h2v1h-2zM19 11h4v1h-4zM25 11h2v1h-2zM4 12h1v1h-1zM7 12h1v1h-1zM9 12h2v1h-2zM12 12h1v1h-1zM15 12h1v1h-1zM17 12h2v1h-2zM20 12h1v1h-1zM22 12h1v1h-1zM25 12h5v1h-5zM31 12h1v1h-1zM6 13h1v1h-1zM8 13h2v1h-2zM11 13h1v1h-1zM14 13h4v1h-4zM20 13h2v1h-2zM24 13h1v1h-1zM28 13h4v1h-4zM35 13h2v1h-2zM5 14h2v1h-2zM9 14h2v1h-2zM14 14h2v1h-2zM17 14h2v1h-2zM20 14h1v1h-1zM22 14h3v1h-3zM30 14h3v1h-3zM34 14h3v1h-3zM6 15h1v1h-1zM9 15h1v1h-1zM11 15h7v1h-7zM19 15h2v1h-2zM22 15h1v1h-1zM25 15h2v1h-2zM29 15h2v1h-2zM32 15h2v1h-2zM35 15h2v1h-2zM5 16h1v1h-1zM7 16h6v1h-6zM15 16h2v1h-2zM18 16h1v1h-1zM20 16h1v1h-1zM22 16h4v1h-4zM27 16h4v1h-4zM33 16h1v1h-1zM36 16h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM13 17h1v1h-1zM18 17h2v1h-2zM22 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM34 17h3v1h-3zM5 18h4v1h-4zM10 18h6v1h-6zM18 18h3v1h-3zM23 18h1v1h-1zM27 18h1v1h-1zM29 18h3v1h-3zM35 18h1v1h-1zM4 19h2v1h-2zM8 19h2v1h-2zM11 19h1v1h-1zM16 19h3v1h-3zM20 19h2v1h-2zM24 19h5v1h-5zM30 19h1v1h-1zM32 19h2v1h-2zM35 19h1v1h-1zM9 20h2v1h-2zM12 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM21 20h1v1h-1zM24 20h3v1h-3zM28 20h1v1h-1zM30 20h1v1h-1zM32 20h1v1h-1zM35 20h1v1h-1zM5 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM11 21h8v1h-8zM20 21h3v1h-3zM25 21h4v1h-4zM31 21h1v1h-1zM33 21h1v1h-1zM8 22h3v1h-3zM14 22h2v1h-2zM21 22h1v1h-1zM25 22h1v1h-1zM28 22h3v1h-3zM34 22h3v1h-3zM4 23h1v1h-1zM6 23h2v1h-2zM9 23h1v1h-1zM15 23h2v1h-2zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h3v1h-3zM28 23h2v1h-2zM31 23h1v1h-1zM4 24h2v1h-2zM7 24h4v1h-4zM12 24h2v1h-2zM16 24h2v1h-2zM21 24h1v1h-1zM25 24h1v1h-1zM28 24h1v1h-1zM5 25h2v1h-2zM9 25h1v1h-1zM11 25h2v1h-2zM15 25h1v1h-1zM17 25h1v1h-1zM19 25h1v1h-1zM21 25h1v1h-1zM23 25h1v1h-1zM25 25h1v1h-1zM28 25h3v1h-3zM33 25h1v1h-1zM35 25h2v1h-2zM4 26h4v1h-4zM9 26h2v1h-2zM13 26h3v1h-3zM20 26h2v1h-2zM23 26h3v1h-3zM28 26h4v1h-4zM33 26h1v1h-1zM36 26h1v1h-1zM5 27h4v1h-4zM13 27h2v1h-2zM18 27h2v1h-2zM24 27h4v1h-4zM31 27h3v1h-3zM35 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h2v1h-2zM14 28h2v1h-2zM18 28h1v1h-1zM20 28h2v1h-2zM24 28h2v1h-2zM28 28h5v1h-5zM36 28h1v1h-1zM12 29h1v1h-1zM15 29h3v1h-3zM21 29h1v1h-1zM23 29h2v1h-2zM26 29h3v1h-3zM32 29h2v1h-2zM35 29h2v1h-2zM4 30h7v1h-7zM13 30h4v1h-4zM20 30h3v1h-3zM24 30h1v1h-1zM26 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h4v1h-4zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM14 31h1v1h-1zM16 31h1v1h-1zM21 31h3v1h-3zM25 31h2v1h-2zM28 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM13 32h1v1h-1zM15 32h4v1h-4zM22 32h1v1h-1zM25 32h2v1h-2zM28 32h6v1h-6zM35 32h2v1h-2zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM18 33h3v1h-3zM22 33h1v1h-1zM25 33h1v1h-1zM27 33h1v1h-1zM30 33h1v1h-1zM32 33h2v1h-2zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h3v1h-3zM17 34h4v1h-4zM25 34h4v1h-4zM32 34h1v1h-1zM34 34h1v1h-1zM36 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM21 35h2v1h-2zM24 35h2v1h-2zM28 35h3v1h-3zM4 36h7v1h-7zM12 36h1v1h-1zM15 36h3v1h-3zM19 36h1v1h-1zM25 36h1v1h-1zM28 36h2v1h-2zM32 36h2v1h-2zM35 36h1v1h-1z"/></svg><figcaption>掃了直接開實驗</figcaption></figure>
     </div>
 
-    <section class="worksheet-block ws-mission">
-      <h2><span class="ws-num">1</span>本次任務</h2>
-      <p class="ws-hook">打開模擬，操作、量測、作圖，最後用數據說明你的結論。下面三件事都做到，任務就完成了：</p>
-      <ul class="ws-goals">
-        <li><span class="ws-box"></span>半波整流只保留一半波形</li>
-        <li><span class="ws-box"></span>全波整流頻率加倍</li>
-        <li><span class="ws-box"></span>濾波電容在峰值充電</li>
-      </ul>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">1</span>先猜</h2>
+      <p>把「輸入振幅 V₀」從 2 V 調到 14 V，其他都不動，「平均輸出 V」會怎麼變？</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>變大</span><span><i class="sheet-box"></i>變小</span><span><i class="sheet-box"></i>先變大再變小</span><span><i class="sheet-box"></i>幾乎不變</span></p>
+      <p class="sheet-small">我這樣想，是因為</p><p class="sheet-line"></p>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">2</span>大部分的人第一次都會在這裡出錯</h2>
-      <div class="ws-trap">
-        <p>電壓下降的那一段，是誰在供電？</p>
-      </div>
-      <p class="ws-trap-note">先記住這一點，做完實驗回來看看自己有沒有犯這個錯。</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">3</span>動手前，先預測（圈選你的答案）</h2>
-      <p>交流電經過全波整流之後，還是忽高忽低。加上一個大電容可以變平穩，原因是？</p>
-      <div class="ws-predict">
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">A</span>電容把交流的頻率變高了</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">B</span>電容擋住了所有的電流</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">C</span>電壓高時存電，電壓低時放電補上</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">D</span>電容把低的部分反轉成高的</label>
-      </div>
-      <p class="worksheet-lines">我的理由：_______________________________________________________</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">4</span>操作步驟檢核（做到才打勾）</h2>
-      <div class="ws-step"><span class="ws-box"></span>打開模擬，先只改<strong>一個</strong>變因，其他滑桿固定。</div>
-      <div class="ws-step"><span class="ws-box"></span>記錄改變前的讀值，再慢慢改變它，觀察哪個量跟著變。</div>
-      <div class="ws-step"><span class="ws-box"></span>換另一個變因重做一次，比較兩次的差別。</div>
-      <div class="ws-step"><span class="ws-box"></span>把數據填進下面的表格，完成作圖與斜率計算。</div>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">5</span>資料記錄</h2>
-      <p>每次只改變一個變因，其餘固定。把改變的量與量測到的量記在表格裡（單位記得先寫）。</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">2</span>動手量</h2>
+      <p>只動「輸入振幅 V₀」，照左邊的值一個一個調，把畫面上的「平均輸出 V」抄下來。其他維持一打開的樣子：濾波電容 C 900 μF。</p>
       <div class="worksheet-table-wrap">
       <table class="worksheet-table">
-        <thead>
-          <tr><th>次數</th><th>改變的量（　　　　）</th><th>量測到的量（　　　　）</th><th>備註</th></tr>
-        </thead>
+        <thead><tr><th>輸入振幅 V₀（V）</th><th>平均輸出 V（V）</th><th>自己再算的量：</th></tr></thead>
         <tbody>
-        <tr><td>1</td><td></td><td></td><td></td></tr>
-        <tr><td>2</td><td></td><td></td><td></td></tr>
-        <tr><td>3</td><td></td><td></td><td></td></tr>
-        <tr><td>4</td><td></td><td></td><td></td></tr>
-        <tr><td>5</td><td></td><td></td><td></td></tr>
-        <tr><td>6</td><td></td><td></td><td></td></tr>
+        <tr><td>2</td><td></td><td></td></tr>
+        <tr><td>4</td><td></td><td></td></tr>
+        <tr><td>6</td><td></td><td></td></tr>
+        <tr><td>8</td><td></td><td></td></tr>
+        <tr><td>10</td><td></td><td></td></tr>
+        <tr><td>12</td><td></td><td></td></tr>
+        <tr><td>14</td><td></td><td></td></tr>
         </tbody>
       </table>
       </div>
     </section>
 
-    <section class="worksheet-block worksheet-grid-block">
-      <h2><span class="ws-num">6</span>作圖</h2>
-      <p>把資料點畫上去，如果不是直線，想想看要把哪一軸換成平方、平方根或倒數才會變直。</p>
-      <div class="worksheet-grid" aria-hidden="true"></div>
+    <section class="sheet-block is-plot">
+      <h2><span class="sheet-num">3</span>畫圖</h2>
+      <p>縱軸的刻度自己訂，讓點散開到大半張格子。如果連起來是彎的，試試把其中一個量平方、開根號或取倒數，寫在表格第三欄再畫一次。</p>
+      <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="作圖用的格子"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="14" y="280">0</text><text x="86" y="280">2</text><text x="158" y="280">4</text><text x="230" y="280">6</text><text x="302" y="280">8</text><text x="374" y="280">10</text><text x="446" y="280">12</text><text x="518" y="280">14</text><text class="is-name" x="20" y="14" text-anchor="start">平均輸出 V（V）</text><text class="is-name" x="646" y="296" text-anchor="end">輸入振幅 V₀（V）</text></svg>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">7</span>由圖求值</h2>
-      <p class="worksheet-lines">直線斜率 = ________________　　截距 = ________________</p>
-      <p class="worksheet-lines">由斜率求得的物理量 = ________________</p>
-      <p class="worksheet-lines">與公認值的誤差 = ____________ %　　可能的誤差來源：____________________</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">4</span>找規律</h2>
+      <p>「輸入振幅 V₀」從 2 V 變成 4 V，是原來的 2 倍，「平均輸出 V」會是原來的 <span class="sheet-blank" style="width:4em"></span> 倍。</p>
+      <p>所以「平均輸出 V」和「輸入振幅 V₀」的關係是：</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>成正比</span><span><i class="sheet-box"></i>和平方成正比</span><span><i class="sheet-box"></i>和平方根成正比</span><span><i class="sheet-box"></i>成反比</span><span><i class="sheet-box"></i>和平方成反比</span><span><i class="sheet-box"></i>都不是</span></p>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">8</span>一句話結論</h2>
-      <p class="ws-hook">如果只能說一句話，你會怎麼跟沒做過這個實驗的人解釋你發現了什麼？</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
+    </div>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">5</span>用公式驗算</h2>
+      <p>會用到的公式：<span class="sheet-formula"><span class="fm" role="math" aria-label="V_out ≈ |V₀ sin ωt|"><i>V</i><sub><i>out</i></sub><span class="fm-m">≈</span><wbr>|<i>V</i><sub>0</sub> sin <i>ωt</i>|</span></span></p>
+      <p>從表裡挑一組數據代進去，和量到的比比看。</p>
+      <div class="sheet-space"></div>
+      <p>算出來是 <span class="sheet-blank" style="width:7em"></span>，量到的是 <span class="sheet-blank" style="width:7em"></span>，差了 <span class="sheet-blank" style="width:5em"></span> %。</p>
+    </section>
+
+    <section class="sheet-block">
+      <h2><span class="sheet-num">6</span>想一想</h2>
+      <p>交流電經過全波整流之後，還是忽高忽低。加上一個大電容可以變平穩，原因是？</p>
+      <ol class="sheet-options"><li><b>A</b>電容把交流的頻率變高了</li><li><b>B</b>電容擋住了所有的電流</li><li><b>C</b>電壓高時存電，電壓低時放電補上</li><li><b>D</b>電容把低的部分反轉成高的</li></ol>
+      <p class="sheet-small">為什麼不是其他三個？</p><p class="sheet-line"></p><p class="sheet-line"></p>
+    </section>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">7</span>算一算</h2>
+      <p>60 Hz 的交流電經過全波整流後，輸出每秒有幾個峰？</p>
+      <ol class="sheet-options"><li><b>A</b>60 個</li><li><b>B</b>120 個</li><li><b>C</b>30 個</li><li><b>D</b>240 個</li></ol>
+      <p class="sheet-small">算式</p><div class="sheet-space"></div>
+    </section>
+
+    <section class="sheet-block">
+      <h2><span class="sheet-num">8</span>一句話結論</h2>
+      <p>跟沒做過這個實驗的人說：你發現了什麼？</p><p class="sheet-line"></p><p class="sheet-line"></p>
     </section>
 
     <p class="worksheet-foot">物理實驗室（https://senior-science.vercel.app/）· 採 CC BY-NC-SA 4.0 授權，歡迎教學使用與改編</p>
@@ -139,8 +127,16 @@
 
   <div class="worksheet-actions">
     <button type="button" onclick="window.print()">列印這張學習單</button>
+    <span>正反兩面 A4</span>
     <a href="diode-rectifier.html">回到實驗說明</a>
   </div>
+  <details class="sheet-key">
+    <summary>老師看：答案（不會印出來）</summary>
+    <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>輸入振幅 V₀（V）</th><th>平均輸出 V（V）</th></tr></thead><tbody><tr><td>2</td><td>1.925</td></tr><tr><td>4</td><td>3.851</td></tr><tr><td>6</td><td>5.776</td></tr><tr><td>8</td><td>7.701</td></tr><tr><td>10</td><td>9.627</td></tr><tr><td>12</td><td>11.552</td></tr><tr><td>14</td><td>13.477</td></tr></tbody></table></div>
+    <p><b>規律</b>　2 倍，成正比。</p>
+    <p><b>第 6 題</b>　C。電壓升高時電容被充電，電壓降下來時它就放電撐住輸出，波動就變小了。電容越大、負載電流越小，掉得越慢，漣波越小。把負半邊反轉過來是二極體做的事。</p>
+    <p><b>第 7 題</b>　B。全波整流把負的半週也翻上來，一個週期有 2 個峰，60 × 2 = 120。半波整流只留一半，每秒 60 個。電源沒做好時喇叭會有 120 Hz 的嗡嗡聲，就是這個。</p>
+  </details>
 </main>
 </body>
 </html>

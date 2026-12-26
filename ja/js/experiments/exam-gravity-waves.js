@@ -333,9 +333,9 @@
         G.mx = cx; G.my = ly - 26; G.kv = Math.min(20, (W - 250 - cx) / 12);
         const ax = G.mx, ay = G.my, kv = G.kv;
         D.line(ctx, ax, ay, ax + 12 * kv, ay, PL.theme.pale(0.25), 4);
-        [[VC, "円", col("ok")], [VE, "脱出", col("danger")]].forEach(([vv, lb, c]) => {
+        [[VC, "円", col("ok"), -11], [VE, "脱出", col("danger"), 18]].forEach(([vv, lb, c, dy]) => {      // 兩個刻度靠得近：一個寫上面、一個寫下面
           D.line(ctx, ax + vv * kv, ay - 7, ax + vv * kv, ay + 7, c, 2);
-          T(ctx, lb + " " + fm(vv, 1), ax + vv * kv, ay - 11, { color: c, size: 10, align: "center" });
+          T(ctx, lb + " " + fm(vv, 1), ax + vv * kv, ay + dy, { color: c, size: 10.5, align: "center" });
         });
         D.arrow(ctx, ax, ay, ax + Math.max(0.5, v0 * kv), ay, { color: col("accent-2"), width: 3, head: 9 });
         T(ctx, "v₀ = " + fm(v0, 1) + " km/s", ax - 6, ay + 4, { color: col("accent-2"), size: 12, align: "right", weight: "700" });
@@ -344,7 +344,7 @@
         // 小窗：兩顆衛星的軌道（切到「兩顆衛星」情境看完整比較）
         const iw = Math.min(170, W * 0.22), ix = W - iw - 12, iy = H - iw - 12, ic = iw / 2, kk = (ic - 14) / (RE + 36000);
         AP.infoCard(ctx, ix, iy, iw, iw);
-        T(ctx, "2 つの衛星（場面を切りかえて比べる）", ix + 8, iy + 15, { color: col("text-dim"), size: 9.5 });
+        T(ctx, iw < 150 ? "2 つの衛星" : "2 つの衛星（場面を切りかえて比べる）", ix + 8, iy + 15, { color: col("text-dim"), size: 9.5 });
         D.disc(ctx, ix + ic, iy + ic + 6, Math.max(3, RE * kk), { fill: "rgb(70,130,200)" });
         [[oA, angA, col("accent-2")], [oB, angB, col("m-color")]].forEach(([o, an, c]) => {
           D.ring(ctx, ix + ic, iy + ic + 6, o.r * kk, c, 1, [3, 3]);

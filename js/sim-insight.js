@@ -368,7 +368,7 @@
 
   function describeRelation(r) {
     const x = r.slider.label, y = r.readout.label;
-    const unit = r.readout.unit ? " " + r.readout.unit : "";
+    const unit = PL.unitText(r.readout.unit);
     if (r.direction === "flat") {
       return y + " 幾乎不受 " + x + " 影響（全程維持在 " + fmtValue(r.first) + unit + "）";
     }
@@ -405,7 +405,7 @@
     const question = el("p", "sim-predict-question", panel);
     question.textContent = "把「" + r.slider.label + "」從 " +
       fmtValue(r.from, r.slider.digits) + " 調到 " + fmtValue(r.to, r.slider.digits) +
-      (r.slider.unit ? " " + r.slider.unit : "") +
+      PL.unitText(r.slider.unit) +
       "，這時「" + r.readout.label + "」會怎麼變？";
 
     const options = [
@@ -425,7 +425,7 @@
       const verdict = el("strong", null, result);
       verdict.textContent = correct ? "預測正確。" : "和實際不同。";
       const detail = el("span", null, result);
-      const unit = r.readout.unit ? " " + r.readout.unit : "";
+      const unit = PL.unitText(r.readout.unit);
       const change = r.first !== 0 ? Math.abs((r.last - r.first) / r.first) * 100 : null;
       detail.textContent = "實際上 " + r.readout.label + " 從 " + fmtValue(r.first) + unit +
         " 變成 " + fmtValue(r.last) + unit +
@@ -530,7 +530,7 @@
     const r = insight.primary;
     if (!r) return null;
 
-    const unit = r.readout.unit ? " " + r.readout.unit : "";
+    const unit = PL.unitText(r.readout.unit);
     const reading = () => (r.readout.number != null ? r.readout.number : numeric(r.readout.value)), start = reading();
     const pick = context.modes ? context.modes.pick() : "";
     let target, describe, test;
@@ -796,7 +796,7 @@
     if (steps && steps.length >= 1) {
       steps[0].textContent = "先只動「" + r.slider.label + "」這一個滑桿，從 " +
         fmtValue(r.from, r.slider.digits) + " 拉到 " + fmtValue(r.to, r.slider.digits) +
-        (r.slider.unit ? " " + r.slider.unit : "") + "，其他都不要碰。";
+        PL.unitText(r.slider.unit) + "，其他都不要碰。";
     }
     if (steps && steps.length >= 2) {
       steps[1].textContent = "盯住讀數「" + r.readout.label + "」，看它往哪個方向變、變了多少倍。";

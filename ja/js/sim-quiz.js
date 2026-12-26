@@ -34,19 +34,19 @@
   const quote = t => "「" + t + "」";
   const plain = r => !r.slider.named && !/時間|經過|^ 分ごとに半分になります。$|^60 Hz の交流を全波整流すると、出力には毎秒いくつの山ができますか？$|^RL 回路の時定数は割り算で、かけ算ではない。$|^いま再生したあいだ、「$|^たった半減期の回数$|^だんだん高くなり、通るとき最高になる$|^ちょっと止めます：しばらく再生しましたが、測定値は変わりましたか？$|^つり合いの位置を通るときの速さ（最大の速さ）$|^ばね振り子がつり合いの位置を通る瞬間、エネルギーの状態はどうなっていますか？$|^まず「温度差」が何回半分になったかを数えて、そこからそのときの水温を求める。$|^まず全部で何秒かかるかを求め、その前までに落ちた距離を見る。$|^まず時定数 RC を求める。$|^コイルは電流の変化をさまたげる：スイッチを入れると、電流は時定数 τ = L\/R でだんだん増える$|^シャッターが開いている間に、しずくはどれだけ動くだろう。$|^交流を全波整流しても、まだ電圧が上がったり下がったりします。大きなコンデンサーを加えると平らになるのはなぜですか？$|^半減期 T½ が 1 回たつと、はじめに 400 個あった原子はおよそ何個残りますか？$|^半減期が n 回たつと、はじめの量のどれだけが残りますか？$|^後ろの車が止まった状態から発進します。速さが等しくなったとき間隔が最大になり、そこから縮みはじめます。$|^救急車が一定の速さで近づいてきます。まだ通りすぎていません。この間に聞こえる音の高さはどうですか？$|^時刻 t \(s\)$|^時刻 t$|^時刻のカーソル（ドラッグして各時刻を見る）$|^時定数 $|^時定数 RC$|^時定数 τ = RC$|^時定数 τ$|^時定数 τ=L\/R$|^時定数 τ=RC$|^時定数は RC$|^書き出した時刻$|^水が水平な管を流れ、途中でせまくなっています。せまいところの水は、広いところと比べてどうですか？$|^氷水の入ったなべを火にかけます。氷はまだ残っています。この間、温度はどうなりますか？$|^池に葉が浮いていて、下を水の波が通りすぎます。葉はおもにどう動きますか？$|^波がそこで止められ、通らないから$|^音源が音速をこえると、前にいる観測者には、音源が通りすぎるまでまったく音が聞こえません。$/.test(r.slider.label) && r.slider.label !== r.readout.label;
   const value = r => { if (r.number != null) return r.number; const m = /^\s*([-−+]?\d[\d,.]*(?:[eE][-+]?\d+)?)/.exec(String(r.value)); return m ? Number(m[1].replace(/,/g, "").replace("−", "-")) : null; };
-  const show = (v, o) => PL.fmt(v, Math.abs(v) >= 100 ? 0 : 2) + (o.unit ? (o.unit === "°" ? "°" : " " + o.unit) : "");
+  const show = (v, o) => PL.fmt(v, Math.abs(v) >= 100 ? 0 : 2) + PL.unitText(o.unit);
   const seedOf = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
   function measure(context, api, ins) {
     const sliders = ins.sliders, base = sliders.map(s => s.read()), out = [];
     const put = (s, v) => { s.write(v); api.rerender(); };
     const at = (s, v, r) => { put(s, v); const y = value(r); put(s, base[sliders.indexOf(s)]); return y; };
-    const lands = (s, v) => { const step = Number(s.el.step) || 0; return v >= s.min - 1e-9 && v <= s.max + 1e-9 && (!step || Math.abs((v - s.min) / step - Math.round((v - s.min) / step)) < 1e-6); };
+    const lands = (s, v) => v >= s.min - 1e-9 && v <= s.max + 1e-9 && Math.abs((v - s.from0) / s.step - Math.round((v - s.from0) / s.step)) < 1e-6;
     /* 找一個好念、又停得到的起點，讓 x 和 k 倍的 x 都在範圍裡；優先用預設值附近 */
     const startOf = (s, k) => {
-      const step = Number(s.el.step) || (s.max - s.min) / 100, d = base[sliders.indexOf(s)] || 1; let best = null, score = 1e9;
-      for (let i = 0, v = s.min; v * k <= s.max + 1e-9 && i < 1200; i += 1, v = s.min + i * step) {
-        const x = Number(v.toPrecision(6)); if (!(x > 0) || !lands(s, x * k)) continue;
+      const d = base[sliders.indexOf(s)] || 1; let best = null, score = 1e9;
+      for (let i = 0, v = s.min; v * k <= s.max + 1e-9 && i < 1200; i += 1, v = s.min + i * s.step) {
+        const x = Number(v.toPrecision(6)); if (!(x > 0) || !lands(s, x) || !lands(s, x * k)) continue;
         const c = String(x).replace(/[.0]+$/, "").length * 0.8 + Math.abs(Math.log(x / Math.abs(d)));
         if (c < score) { score = c; best = x; }
       }

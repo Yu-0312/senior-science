@@ -796,7 +796,7 @@
       const rh = AP.rheostat(ctx, resistorX, top + 16, resistorW, PL.clamp((s.R - rMin()) / Math.max(1e-9, rMax() - rMin()), 0, 1));
       rhGeo = { x0: rh.posts.rodL.x, span: rh.posts.rodR.x - rh.posts.rodL.x };
       // 標籤抬高到滑片把手之上，免得被把手蓋住
-      D.text(ctx, "すべり抵抗器 R = " + PL.fmt(s.R, 1) + " Ω", resistorX, top - 60, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, (W < 520 ? "R = " : "すべり抵抗器 R = ") + PL.fmt(s.R, 1) + " Ω", resistorX, top - 60, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       // 下排：電池盒（內阻 r）與伏特計
       const bh = 44;
       AP.battery(ctx, sourceX - batteryW / 2, bottom - bh / 2, batteryW, bh);
@@ -822,7 +822,7 @@
       meter(vmX, vmY, s.U, "V", "V", +sVmRange.get(), needleV);
       grip.place(rh.slider.x, rh.slider.y - 6);
       if (closed) D.arrow(ctx, meterX + 36, top - 18, resistorX - resistorW / 2 - 10, top - 18, { color: PL.col("warn"), width: 1.8, label: "I" });
-      D.text(ctx, closed ? "閉回路：E = U + Ir" : "スイッチが切れている：I = 0、U = E", W / 2, 24, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
+      D.text(ctx, closed ? "閉回路：E = U + Ir" : "スイッチが切れている：I = 0、U = E", W < 520 ? W * 0.36 : W / 2, 24, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
     }
 
     function drawFitChart(s) {

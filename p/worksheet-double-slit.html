@@ -4,11 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>雙縫干涉 學習單｜物理實驗室</title>
-<meta name="description" content="可列印的「雙縫干涉」實驗學習單，含資料記錄表格、作圖區與由圖求值欄位。" />
+<meta name="description" content="可列印的「雙縫干涉」學習單，正反兩面 A4：量「縫間距 d」和「條紋間距 Δy」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
 <link rel="canonical" href="https://senior-science.vercel.app/p/worksheet-double-slit.html" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="雙縫干涉 學習單｜物理實驗室" />
-<meta property="og:description" content="可列印的「雙縫干涉」實驗學習單，含資料記錄表格、作圖區與由圖求值欄位。" />
+<meta property="og:description" content="可列印的「雙縫干涉」學習單，正反兩面 A4：量「縫間距 d」和「條紋間距 Δy」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/p/worksheet-double-slit.html" />
 <meta property="og:site_name" content="物理實驗室" />
@@ -19,9 +19,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-1935" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-1935" />
-<link rel="stylesheet" href="../css/style.css?v=20261226-1935" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2106" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2106" />
+<link rel="stylesheet" href="../css/formula.css?v=20261226-2106" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261226-2106" />
+<link rel="stylesheet" href="../css/style.css?v=20261226-2106" />
 <script>
 (function () {
   try {
@@ -44,94 +46,79 @@
 </header>
 <main class="license-page">
   <div class="worksheet">
+    <div class="sheet-front">
     <div class="worksheet-head">
       <div>
         <p class="license-kicker">模組九 · 光學</p>
-        <h1>雙縫干涉　學習單</h1>
+        <h1>雙縫干涉</h1>
+        <p class="sheet-who"><span>班級</span><span>座號</span><span>姓名</span></p>
       </div>
-      <div class="worksheet-meta">
-        <span>班級 ____________</span>
-        <span>座號 ______</span>
-        <span>姓名 ____________</span>
-      </div>
+      <figure class="sheet-qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code"><path fill="#fff" d="M0 0h41v41H0z"/><path fill="#111" d="M4 4h7v1h-7zM12 4h5v1h-5zM18 4h2v1h-2zM21 4h2v1h-2zM25 4h3v1h-3zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM21 5h1v1h-1zM23 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM23 6h1v1h-1zM25 6h1v1h-1zM28 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h3v1h-3zM18 7h1v1h-1zM21 7h2v1h-2zM24 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM22 8h3v1h-3zM26 8h2v1h-2zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h2v1h-2zM20 9h1v1h-1zM23 9h1v1h-1zM25 9h1v1h-1zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h2v1h-2zM19 11h4v1h-4zM25 11h4v1h-4zM4 12h1v1h-1zM8 12h1v1h-1zM10 12h3v1h-3zM14 12h2v1h-2zM21 12h5v1h-5zM27 12h7v1h-7zM36 12h1v1h-1zM4 13h1v1h-1zM7 13h3v1h-3zM11 13h1v1h-1zM13 13h3v1h-3zM17 13h4v1h-4zM22 13h1v1h-1zM27 13h1v1h-1zM29 13h1v1h-1zM33 13h3v1h-3zM5 14h2v1h-2zM8 14h3v1h-3zM13 14h4v1h-4zM19 14h1v1h-1zM21 14h1v1h-1zM25 14h1v1h-1zM27 14h2v1h-2zM33 14h1v1h-1zM4 15h1v1h-1zM6 15h3v1h-3zM11 15h3v1h-3zM15 15h2v1h-2zM18 15h2v1h-2zM21 15h7v1h-7zM30 15h1v1h-1zM4 16h2v1h-2zM7 16h5v1h-5zM13 16h1v1h-1zM16 16h3v1h-3zM22 16h1v1h-1zM24 16h1v1h-1zM27 16h2v1h-2zM30 16h1v1h-1zM32 16h2v1h-2zM35 16h2v1h-2zM4 17h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM13 17h4v1h-4zM20 17h2v1h-2zM23 17h1v1h-1zM25 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM33 17h1v1h-1zM5 18h9v1h-9zM15 18h1v1h-1zM17 18h2v1h-2zM20 18h1v1h-1zM22 18h2v1h-2zM25 18h1v1h-1zM27 18h4v1h-4zM32 18h1v1h-1zM34 18h2v1h-2zM4 19h4v1h-4zM9 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM17 19h2v1h-2zM21 19h1v1h-1zM23 19h3v1h-3zM29 19h2v1h-2zM32 19h2v1h-2zM5 20h2v1h-2zM9 20h2v1h-2zM13 20h1v1h-1zM15 20h5v1h-5zM21 20h1v1h-1zM24 20h3v1h-3zM28 20h1v1h-1zM30 20h1v1h-1zM32 20h1v1h-1zM35 20h1v1h-1zM4 21h3v1h-3zM8 21h1v1h-1zM13 21h2v1h-2zM17 21h1v1h-1zM19 21h3v1h-3zM25 21h3v1h-3zM33 21h2v1h-2zM5 22h2v1h-2zM9 22h2v1h-2zM13 22h2v1h-2zM18 22h2v1h-2zM22 22h1v1h-1zM24 22h1v1h-1zM27 22h1v1h-1zM29 22h3v1h-3zM33 22h1v1h-1zM35 22h1v1h-1zM5 23h2v1h-2zM8 23h1v1h-1zM11 23h2v1h-2zM14 23h1v1h-1zM17 23h2v1h-2zM20 23h1v1h-1zM24 23h1v1h-1zM26 23h1v1h-1zM28 23h1v1h-1zM31 23h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h3v1h-3zM15 24h3v1h-3zM20 24h1v1h-1zM23 24h1v1h-1zM26 24h2v1h-2zM30 24h4v1h-4zM35 24h2v1h-2zM4 25h2v1h-2zM7 25h2v1h-2zM11 25h1v1h-1zM17 25h1v1h-1zM22 25h3v1h-3zM27 25h1v1h-1zM29 25h1v1h-1zM31 25h1v1h-1zM34 25h2v1h-2zM6 26h1v1h-1zM8 26h4v1h-4zM14 26h3v1h-3zM18 26h2v1h-2zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h3v1h-3zM34 26h2v1h-2zM11 27h3v1h-3zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h3v1h-3zM25 27h1v1h-1zM27 27h4v1h-4zM36 27h1v1h-1zM4 28h4v1h-4zM9 28h2v1h-2zM14 28h1v1h-1zM18 28h1v1h-1zM21 28h1v1h-1zM23 28h10v1h-10zM12 29h1v1h-1zM15 29h1v1h-1zM17 29h1v1h-1zM19 29h2v1h-2zM22 29h1v1h-1zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM4 30h7v1h-7zM12 30h1v1h-1zM15 30h1v1h-1zM18 30h4v1h-4zM24 30h3v1h-3zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h2v1h-2zM35 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM18 31h1v1h-1zM20 31h3v1h-3zM25 31h1v1h-1zM28 31h1v1h-1zM32 31h1v1h-1zM35 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h1v1h-1zM16 32h3v1h-3zM22 32h1v1h-1zM24 32h1v1h-1zM28 32h6v1h-6zM35 32h2v1h-2zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h1v1h-1zM18 33h1v1h-1zM20 33h1v1h-1zM23 33h1v1h-1zM26 33h3v1h-3zM30 33h6v1h-6zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h5v1h-5zM20 34h4v1h-4zM26 34h1v1h-1zM30 34h4v1h-4zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM21 35h5v1h-5zM27 35h3v1h-3zM4 36h7v1h-7zM12 36h5v1h-5zM18 36h4v1h-4zM24 36h3v1h-3zM28 36h1v1h-1zM30 36h1v1h-1zM36 36h1v1h-1z"/></svg><figcaption>掃了直接開實驗</figcaption></figure>
     </div>
 
-    <section class="worksheet-block ws-mission">
-      <h2><span class="ws-num">1</span>本次任務</h2>
-      <p class="ws-hook">打開模擬，操作、量測、作圖，最後用數據說明你的結論。下面三件事都做到，任務就完成了：</p>
-      <ul class="ws-goals">
-        <li><span class="ws-box"></span>亮紋：路程差為 λ 整數倍</li>
-        <li><span class="ws-box"></span>縫距越小條紋越寬</li>
-        <li><span class="ws-box"></span>波長越長條紋越寬</li>
-      </ul>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">1</span>先猜</h2>
+      <p>把「縫間距 d」從 0.1 mm 調到 0.6 mm，其他都不動，「條紋間距 Δy」會怎麼變？</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>變大</span><span><i class="sheet-box"></i>變小</span><span><i class="sheet-box"></i>先變大再變小</span><span><i class="sheet-box"></i>幾乎不變</span></p>
+      <p class="sheet-small">我這樣想，是因為</p><p class="sheet-line"></p>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">2</span>大部分的人第一次都會在這裡出錯</h2>
-      <div class="ws-trap">
-        <p>條紋是由幾束光疊加出來的？</p>
-      </div>
-      <p class="ws-trap-note">先記住這一點，做完實驗回來看看自己有沒有犯這個錯。</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">3</span>動手前，先預測（圈選你的答案）</h2>
-      <p>雙縫實驗中，把其中一條縫遮起來。光屏上會變成什麼樣子？</p>
-      <div class="ws-predict">
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">A</span>條紋照舊，亮度剩一半</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">B</span>條紋間距變成 2 倍</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">C</span>細密的條紋消失，剩下一片寬的亮帶</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">D</span>全部變暗</label>
-      </div>
-      <p class="worksheet-lines">我的理由：_______________________________________________________</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">4</span>操作步驟檢核（做到才打勾）</h2>
-      <div class="ws-step"><span class="ws-box"></span>打開模擬，先只改<strong>一個</strong>變因，其他滑桿固定。</div>
-      <div class="ws-step"><span class="ws-box"></span>記錄改變前的讀值，再慢慢改變它，觀察哪個量跟著變。</div>
-      <div class="ws-step"><span class="ws-box"></span>換另一個變因重做一次，比較兩次的差別。</div>
-      <div class="ws-step"><span class="ws-box"></span>把數據填進下面的表格，完成作圖與斜率計算。</div>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">5</span>資料記錄</h2>
-      <p>每次只改變一個變因，其餘固定。把改變的量與量測到的量記在表格裡（單位記得先寫）。</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">2</span>動手量</h2>
+      <p>只動「縫間距 d」，照左邊的值一個一個調，把畫面上的「條紋間距 Δy」抄下來。其他維持一打開的樣子：波長 λ 550 nm、單縫寬 a 0.06 mm、屏距 L 1.5 m、每秒光子數 1 顆/s。</p>
       <div class="worksheet-table-wrap">
       <table class="worksheet-table">
-        <thead>
-          <tr><th>次數</th><th>改變的量（　　　　）</th><th>量測到的量（　　　　）</th><th>備註</th></tr>
-        </thead>
+        <thead><tr><th>縫間距 d（mm）</th><th>條紋間距 Δy（mm）</th><th>自己再算的量：</th></tr></thead>
         <tbody>
-        <tr><td>1</td><td></td><td></td><td></td></tr>
-        <tr><td>2</td><td></td><td></td><td></td></tr>
-        <tr><td>3</td><td></td><td></td><td></td></tr>
-        <tr><td>4</td><td></td><td></td><td></td></tr>
-        <tr><td>5</td><td></td><td></td><td></td></tr>
-        <tr><td>6</td><td></td><td></td><td></td></tr>
+        <tr><td>0.1</td><td></td><td></td></tr>
+        <tr><td>0.2</td><td></td><td></td></tr>
+        <tr><td>0.3</td><td></td><td></td></tr>
+        <tr><td>0.4</td><td></td><td></td></tr>
+        <tr><td>0.5</td><td></td><td></td></tr>
+        <tr><td>0.6</td><td></td><td></td></tr>
         </tbody>
       </table>
       </div>
     </section>
 
-    <section class="worksheet-block worksheet-grid-block">
-      <h2><span class="ws-num">6</span>作圖</h2>
-      <p>把資料點畫上去，如果不是直線，想想看要把哪一軸換成平方、平方根或倒數才會變直。</p>
-      <div class="worksheet-grid" aria-hidden="true"></div>
+    <section class="sheet-block is-plot">
+      <h2><span class="sheet-num">3</span>畫圖</h2>
+      <p>縱軸的刻度自己訂，讓點散開到大半張格子。如果連起來是彎的，試試把其中一個量平方、開根號或取倒數，寫在表格第三欄再畫一次。</p>
+      <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="作圖用的格子"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="14" y="280">0</text><text x="104" y="280">0.1</text><text x="194" y="280">0.2</text><text x="284" y="280">0.3</text><text x="374" y="280">0.4</text><text x="464" y="280">0.5</text><text x="554" y="280">0.6</text><text class="is-name" x="20" y="14" text-anchor="start">條紋間距 Δy（mm）</text><text class="is-name" x="646" y="296" text-anchor="end">縫間距 d（mm）</text></svg>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">7</span>由圖求值</h2>
-      <p class="worksheet-lines">直線斜率 = ________________　　截距 = ________________</p>
-      <p class="worksheet-lines">由斜率求得的物理量 = ________________</p>
-      <p class="worksheet-lines">與公認值的誤差 = ____________ %　　可能的誤差來源：____________________</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">4</span>找規律</h2>
+      <p>「縫間距 d」從 0.1 mm 變成 0.2 mm，是原來的 2 倍，「條紋間距 Δy」會是原來的 <span class="sheet-blank" style="width:4em"></span> 倍。</p>
+      <p>所以「條紋間距 Δy」和「縫間距 d」的關係是：</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>成正比</span><span><i class="sheet-box"></i>和平方成正比</span><span><i class="sheet-box"></i>和平方根成正比</span><span><i class="sheet-box"></i>成反比</span><span><i class="sheet-box"></i>和平方成反比</span><span><i class="sheet-box"></i>都不是</span></p>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">8</span>一句話結論</h2>
-      <p class="ws-hook">如果只能說一句話，你會怎麼跟沒做過這個實驗的人解釋你發現了什麼？</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
+    </div>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">5</span>用公式驗算</h2>
+      <p>會用到的公式：<span class="sheet-formula"><span class="fm" role="math" aria-label="d sin θ = mλ, Δy = λL/d"><i>d</i> sin <i>θ</i><span class="fm-m">=</span><wbr><i>mλ</i>, <span class="fm-q"> </span><wbr>Δ<i>y</i><span class="fm-m">=</span><wbr><span class="fm-f"><span><i>λL</i></span><span><i>d</i></span></span></span></span></p>
+      <p>從表裡挑一組數據代進去，和量到的比比看。</p>
+      <div class="sheet-space"></div>
+      <p>算出來是 <span class="sheet-blank" style="width:7em"></span>，量到的是 <span class="sheet-blank" style="width:7em"></span>，差了 <span class="sheet-blank" style="width:5em"></span> %。</p>
+    </section>
+
+    <section class="sheet-block">
+      <h2><span class="sheet-num">6</span>想一想</h2>
+      <p>雙縫實驗中，把其中一條縫遮起來。光屏上會變成什麼樣子？</p>
+      <ol class="sheet-options"><li><b>A</b>條紋照舊，亮度剩一半</li><li><b>B</b>條紋間距變成 2 倍</li><li><b>C</b>細密的條紋消失，剩下一片寬的亮帶</li><li><b>D</b>全部變暗</li></ol>
+      <p class="sheet-small">為什麼不是其他三個？</p><p class="sheet-line"></p><p class="sheet-line"></p>
+    </section>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">7</span>算一算</h2>
+      <p>波長 600 nm，縫距 0.3 mm，光屏在 2 m 外。相鄰亮紋相距多少？</p>
+      <ol class="sheet-options"><li><b>A</b>0.4 mm</li><li><b>B</b>4 mm</li><li><b>C</b>9 mm</li><li><b>D</b>0.25 mm</li></ol>
+      <p class="sheet-small">算式</p><div class="sheet-space"></div>
+    </section>
+
+    <section class="sheet-block">
+      <h2><span class="sheet-num">8</span>一句話結論</h2>
+      <p>跟沒做過這個實驗的人說：你發現了什麼？</p><p class="sheet-line"></p><p class="sheet-line"></p>
     </section>
 
     <p class="worksheet-foot">物理實驗室（https://senior-science.vercel.app/）· 採 CC BY-NC-SA 4.0 授權，歡迎教學使用與改編</p>
@@ -139,8 +126,16 @@
 
   <div class="worksheet-actions">
     <button type="button" onclick="window.print()">列印這張學習單</button>
+    <span>正反兩面 A4</span>
     <a href="double-slit.html">回到實驗說明</a>
   </div>
+  <details class="sheet-key">
+    <summary>老師看：答案（不會印出來）</summary>
+    <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>縫間距 d（mm）</th><th>條紋間距 Δy（mm）</th></tr></thead><tbody><tr><td>0.1</td><td>8.250</td></tr><tr><td>0.2</td><td>4.125</td></tr><tr><td>0.3</td><td>2.750</td></tr><tr><td>0.4</td><td>2.063</td></tr><tr><td>0.5</td><td>1.650</td></tr><tr><td>0.6</td><td>1.375</td></tr></tbody></table></div>
+    <p><b>規律</b>　0.5 倍，成反比。</p>
+    <p><b>第 6 題</b>　C。細條紋是兩條縫的光疊加出來的，只剩一條縫就沒有對象可以干涉。剩下的是單縫的繞射，中間一片寬寬的亮。有些原本的暗紋，反而變亮了。</p>
+    <p><b>第 7 題</b>　B。Δy = λL ÷ d = 600 × 10⁻⁹ × 2 ÷ (0.3 × 10⁻³) = 0.004 m = 4 mm。0.4 mm 是單位換算差了 10 倍，先全部換成公尺就不會錯。</p>
+  </details>
 </main>
 </body>
 </html>

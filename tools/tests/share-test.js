@@ -119,15 +119,15 @@ R.section("QR code 掃得出來");
   const texts = [base + "#pendulum", base + "ja/#ac-generator?s=0~3.5&v=3d:axis", "A", "物理實驗室：單擺 T = 2π√(L/g)", base + "#lens?s=0~12.5_1~30_2~" + encodeURIComponent("凹透鏡") + "&v=3d:-34.5,12.2,88.1,0,20.5,-3"];
   for (let n = 5; n <= 500; n += 11) texts.push((base + "#kepler-orbits?s=0~0.35_1~12.75_2~3&v=3d&x=" + "abcXYZ0123456789".repeat(40)).slice(0, n));
   texts.forEach(t => {
-    try { const M = PL.share.qr(t), d = decode(M); vers[d.ver + d.level] = 1; masks.add(d.mask); if (d.text !== t) bad.push("讀到「" + d.text.slice(0, 30) + "」"); }
+    try { const M = window.PhysicsLabQR.matrix(t), d = decode(M); vers[d.ver + d.level] = 1; masks.add(d.mask); if (d.text !== t) bad.push("讀到「" + d.text.slice(0, 30) + "」"); }
     catch (e) { bad.push(t.length + " 字元：" + e.message); }
   });
   R.ok(!bad.length, "每一張都讀得回原來的文字，糾錯碼也對", bad.length ? list(bad) : texts.length + " 張");
   R.ok(Object.keys(vers).length >= 12, "各種大小都測到", Object.keys(vers).join(" "));
   R.ok(masks.size >= 4, "遮罩有依內容挑選", [...masks].sort().join(" "));
-  R.ok(PL.share.qr("x".repeat(600)) === null, "太長的內容回報做不出來，不會畫出掃不到的圖");
-  const svg = PL.share.qrSvg(base + "#pendulum");
-  R.ok(/^<svg[^>]*viewBox="0 0 (\d+) \1"/.test(svg) && Number(/viewBox="0 0 (\d+)/.exec(svg)[1]) === PL.share.qr(base + "#pendulum").length + 8, "圖的四周留了四格白邊");
+  R.ok(window.PhysicsLabQR.matrix("x".repeat(600)) === null, "太長的內容回報做不出來，不會畫出掃不到的圖");
+  const svg = window.PhysicsLabQR.svg(base + "#pendulum");
+  R.ok(/^<svg[^>]*viewBox="0 0 (\d+) \1"/.test(svg) && Number(/viewBox="0 0 (\d+)/.exec(svg)[1]) === window.PhysicsLabQR.matrix(base + "#pendulum").length + 8, "圖的四周留了四格白邊");
 }
 
 R.done();

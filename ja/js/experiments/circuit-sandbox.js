@@ -36,11 +36,12 @@
     let T = {};                     // termId -> { x, y, comp }
     let GEO = {};                   // 每次繪圖重算的元件幾何
     function layout(W, H) {
-      const benchY = H - 128, topY = 128;
-      GEO.bat = { x: 0.10 * W + 6, y: benchY - 30, w: 78, h: 60 };
+      // 手機的畫布矮：上下各留 128 的話，燈泡、電表、變阻器會擠成一堆
+      const low = H < 420, benchY = H - (low ? H * 0.24 : 128), topY = low ? H * 0.17 : 128;
+      GEO.bat = { x: low ? 0.04 * W : 0.10 * W + 6, y: benchY - 30, w: 78, h: 60 };
       GEO.sw = { cx: 0.30 * W, baseY: benchY + 2, w: 64 };
-      GEO.ammeter = { cx: 0.46 * W, cy: benchY - 52, r: 30 };
-      GEO.bulb = { cx: 0.50 * W, cy: topY + 26, r: 22 };
+      GEO.ammeter = { cx: (low ? 0.48 : 0.46) * W, cy: benchY - 52, r: 30 };
+      GEO.bulb = { cx: (low ? 0.62 : 0.50) * W, cy: topY + 26, r: 22 };
       GEO.rheo = { cx: 0.78 * W, baseY: benchY + 2, w: 96 };
       GEO.voltmeter = { cx: 0.87 * W, cy: topY + 62, r: 30 };
       T = {

@@ -27,7 +27,7 @@ svg { display: block; }
 .top { position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(10px); border-bottom: 2px solid var(--line); }
 .top-in { display: flex; align-items: center; gap: 16px; max-width: 1080px; margin: 0 auto; padding: 10px 16px; }
 .logo { flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 2px; text-decoration: none; font-weight: 900; font-size: 26px; letter-spacing: -0.02em; }
-.logo-mark { color: var(--green); }
+.logo-mark { color: var(--green-d); }
 /* 回主站：獨立的一顆箭頭，放在標誌左邊 */
 .top-back { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px; border-radius: 12px; color: var(--muted); text-decoration: none; }
 .top-back:hover { background: var(--bg-2); color: var(--ink); }

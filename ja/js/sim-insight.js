@@ -368,7 +368,7 @@
 
   function describeRelation(r) {
     const x = r.slider.label, y = r.readout.label;
-    const unit = r.readout.unit ? " " + r.readout.unit : "";
+    const unit = PL.unitText(r.readout.unit);
     if (r.direction === "flat") {
       return y + " は " + x + " の影響をほとんど受けません（ずっと " + fmtValue(r.first) + unit + "）";
     }
@@ -405,7 +405,7 @@
     const question = el("p", "sim-predict-question", panel);
     question.textContent = "「" + r.slider.label + "」を " +
       fmtValue(r.from, r.slider.digits) + " から " + fmtValue(r.to, r.slider.digits) +
-      (r.slider.unit ? " " + r.slider.unit : "") +
+      PL.unitText(r.slider.unit) +
       " にすると、「" + r.readout.label + "」はどう変わりますか？";
 
     const options = [
@@ -425,7 +425,7 @@
       const verdict = el("strong", null, result);
       verdict.textContent = correct ? "予想どおりです。" : "実際とは違いました。";
       const detail = el("span", null, result);
-      const unit = r.readout.unit ? " " + r.readout.unit : "";
+      const unit = PL.unitText(r.readout.unit);
       const change = r.first !== 0 ? Math.abs((r.last - r.first) / r.first) * 100 : null;
       detail.textContent = "実際には " + r.readout.label + " は " + fmtValue(r.first) + unit +
         " → " + fmtValue(r.last) + unit +
@@ -530,7 +530,7 @@
     const r = insight.primary;
     if (!r) return null;
 
-    const unit = r.readout.unit ? " " + r.readout.unit : "";
+    const unit = PL.unitText(r.readout.unit);
     const reading = () => (r.readout.number != null ? r.readout.number : numeric(r.readout.value)), start = reading();
     const pick = context.modes ? context.modes.pick() : "";
     let target, describe, test;
@@ -796,7 +796,7 @@
     if (steps && steps.length >= 1) {
       steps[0].textContent = "まず「" + r.slider.label + "」のスライダーだけを " +
         fmtValue(r.from, r.slider.digits) + " から " + fmtValue(r.to, r.slider.digits) +
-        (r.slider.unit ? " " + r.slider.unit : "") + " まで動かします。ほかはさわりません。";
+        PL.unitText(r.slider.unit) + " まで動かします。ほかはさわりません。";
     }
     if (steps && steps.length >= 2) {
       steps[1].textContent = "測定値「" + r.readout.label + "」を見て、どちらにどれくらい（何倍）変わるかを確かめます。";

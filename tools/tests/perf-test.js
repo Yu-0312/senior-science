@@ -70,13 +70,13 @@ R.ok(biggest.n < 40 * 1024,
 R.section("第三方資源不擋首屏");
 {
   /*
-   * MathJax（tex-svg.js，gzip 約 660 KB）以前在首頁就 async 載入，首頁卻沒有任何公式。
-   * 改成 app.js 第一次要排公式時才載；這裡確保它不會被「順手」加回 index.html。
+   * 程式一律放在自己的網站：以前公式要從 cdn.jsdelivr.net 抓約 660 KB 的 MathJax，學校擋掉那個網域時公式就排不出來。
+   * 這裡確保不會有人「順手」再把第三方腳本加回來。
    */
-  R.ok(!/<script[^>]+mathjax/i.test(html), "index.html 沒有直接載入 MathJax（由 app.js 需要時才載）");
-  const app = fs.readFileSync("js/app.js", "utf8");
-  const mj = (app.match(/MATHJAX_SRC\s*=\s*"([^"]+)"/) || [])[1] || "";
-  R.ok(/mathjax@\d+\.\d+\.\d+\//.test(mj), "MathJax 網址釘死完整版本號", mj || "找不到 MATHJAX_SRC");
+  const outside = [];
+  ["index.html", "lab.html", "duo/index.html", "duo/embed.html"].forEach(f => Array.from(fs.readFileSync(f, "utf8").matchAll(/<script[^>]+src="(https?:[^"]+)"/g)).forEach(m => outside.push(f + " → " + m[1])));
+  ["js/app.js", "js/practice.js"].forEach(f => { if (/https:\/\/cdn\./.test(fs.readFileSync(f, "utf8"))) outside.push(f + " 會載入 CDN 上的程式"); });
+  R.ok(!outside.length, "沒有任何一頁載入第三方腳本（公式由 js/formula.js 自己排）", outside.join("、"));
   // Google Fonts 的樣式表必須是非阻塞的（media="print" 載完再切換），否則第三方網域卡住就整頁白屏
   ["index.html", "duo/index.html"].forEach(f => {
     const page = fs.readFileSync(f, "utf8");

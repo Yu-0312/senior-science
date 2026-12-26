@@ -167,6 +167,25 @@ flowchart LR
 
 網址後面加 `?step=try`、`?step=why`、`?step=use`，可以直接打開某一步，例如 `#pendulum?step=use`。
 
+<a id="homework"></a>
+
+### 老師派作業（`js/homework.js`）
+
+首頁的「給老師」按「出一份作業」，從目錄點選實驗，就得到一個連結和 QR code，貼到班上的群組就好：
+
+```mermaid
+flowchart LR
+    T["老師從目錄<br/>點幾個實驗"] --> L["一個連結<br/>#hw?l=pendulum.newton2"]
+    L --> S["學生打開：清單、大約幾分鐘、<br/>做到第幾個"]
+    S --> D["照順序做完<br/>（下一個實驗跟著作業走）"]
+    D --> C["複製結果<br/>座號姓名、每個實驗做完沒、題目對幾題"]
+    C --> T
+```
+
+- 沒有帳號，也沒有後端：作業內容全部寫在網址裡，學生的進度只存在自己的瀏覽器。老師看到的是學生貼回來的那段文字。
+- 一份最多 30 個實驗；網址裡認不得的實驗會略過。
+- **每個實驗有自己的學習單**（`p/worksheet-<實驗>.html`）：正反兩面 A4，照「先猜、量、畫圖、找規律、用公式驗算、想一想」排。要動哪一根滑桿、調哪幾個值、看哪個讀數，都是 `tools/build-lab-data.js` 把那個實驗真的做一次量出來的（`tools/lab-data.json`，210 個實驗）；右上角的 QR code 掃了直接開實驗，網頁最下面有老師用的答案，不會印出來。
+
 <a id="duo"></a>
 
 ### 關卡挑戰版（`duo/`）
@@ -321,7 +340,8 @@ flowchart LR
 - **換實驗不留東西**：每次建置實驗有一個 `AbortController`（`context.signal`／`context.dispose`），掛在實驗台上的監聽器、ResizeObserver 與輪詢計時器都登記在上面，離開實驗或重建時一併收掉；主站每開一個實驗也換一個新的 `#sim-root`。連開幾十個實驗，節點數與監聽器數不會增加（`lifecycle-test` 與 `shell-check` 把關）。
 - **PWA 與離線**：可安裝到主畫面；Service Worker 只預先快取主要程式，實驗程式打開時才快取。需要完整離線時可主動下載全部實驗，有進度回報。
 - **可被搜尋引擎索引的靜態層**：`tools/build-static.js` 由課程資料自動產生 226 個實驗說明頁、226 份可列印學習單、總索引頁、`sitemap.xml` 與 `robots.txt`，並附結構化資料（schema.org LearningResource）。
-- **給老師的可列印學習單**：每個實驗一張，含實驗目的、公式、動手前預測、資料記錄表格、方格作圖區、由圖求值與誤差欄位。
+- **每個實驗自己的學習單**：正反兩面 A4，表格裡的值、要看的讀數、找規律的問法都照那個實驗量到的結果出，附老師用的答案。見[老師派作業](#homework)。
+- **公式不靠外面的程式**：`js/formula.js`（壓縮後約 5 KB）把課程裡的 LaTeX 排成 HTML，分數、根號、上下標、向量箭頭都有，報讀器念的是純文字版本。以前第一次看到公式要從 CDN 下載 660 KB 的 MathJax，學校擋掉那個網域時就排不出來。
 
 ---
 
@@ -403,7 +423,7 @@ flowchart LR
 
 ### 本機使用
 
-互動模擬本身可在 `file://` 執行，但 MathJax 排版與 PWA 快取需要 `http://`：
+互動模擬本身可在 `file://` 執行，但離線快取（PWA）需要 `http://`：
 
 ```bash
 python3 -m http.server 8080   # 然後開 http://localhost:8080
@@ -420,7 +440,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-43 支稽核守著不同的東西：226 個實驗在兩種主題下都能建置與重繪、主要實驗對照解析解、每根滑桿都造成看得見的改變（**動畫跑著時與暫停時分開量**）、圖表曲線與底板的對比、量具讀數規則、觸控目標尺寸、壓縮後的首次載入大小、全站版本號一致性。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+45 支稽核守著不同的東西：226 個實驗在兩種主題下都能建置與重繪、主要實驗對照解析解、每根滑桿都造成看得見的改變（**動畫跑著時與暫停時分開量**）、圖表曲線與底板的對比、量具讀數規則、觸控目標尺寸、壓縮後的首次載入大小、全站版本號一致性。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -448,7 +468,7 @@ node tools/shell-check.js              # 壞掉的網址與存檔、載入失敗
 
 ## 技術架構
 
-純前端靜態網站，不使用框架。HTML / CSS / JavaScript / Canvas 2D / MathJax / Service Worker / Web App Manifest。
+純前端靜態網站，不使用框架。HTML / CSS / JavaScript / Canvas 2D / Service Worker / Web App Manifest。
 
 ```mermaid
 flowchart LR
@@ -491,7 +511,7 @@ senior-science/
 ├─ p/                    226 個實驗說明頁 + 226 份學習單（自動產生）
 ├─ ja/                   日文版（由 tools/build-ja.js 自動產生，不要手改）
 ├─ i18n/ja.json          日文對照表：中文字串 → 日文
-├─ css/style.css
+├─ css/                  style.css 首頁就載；bench、formula、homework、sheet 用到才載
 ├─ icons/
 ├─ docs/images/          README 用的截圖
 ├─ docs/exam-cards.md    考題講解的出題說明（含給 AI 用的提示詞）
@@ -499,6 +519,7 @@ senior-science/
 ├─ tools/
 │  ├─ build-manifest.js   產生實驗 → 檔案的對照表
 │  ├─ build-static.js     產生靜態說明頁、學習單、sitemap、robots
+│  ├─ build-lab-data.js   把每個實驗做一次，量出學習單要用的值（lab-data.json）
 │  ├─ verify-static.js    驗證靜態頁產出
 │  ├─ build-ja.js         依 i18n/ja.json 產生日文版 ja/
 │  ├─ bump-version.js     一個指令換掉全站版本號（--build 順便重建產生的頁面）
@@ -507,11 +528,13 @@ senior-science/
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
-│  └─ tests/              43 支自動化稽核
+│  └─ tests/              45 支自動化稽核
 └─ js/
    ├─ site-config.js      正式網址、版本號
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
+   ├─ formula.js          公式排版：LaTeX → HTML 與純文字（實驗頁、題目、說明頁、學習單共用）
    ├─ app.js              導覽、搜尋、進度、主題、PWA
+   ├─ homework.js         老師派作業：選實驗、做連結、學生的作業清單（按了才下載）
    ├─ sim-core.js         模擬引擎：UI、canvas、繪圖、graph、動畫迴圈、墨色層
    ├─ sim-bench.js        模板式量測台：105 個實驗共用的外殼，和每個實驗的第二個物理量
    ├─ sim-insight.js      模型探測：量出實際的物理關係
@@ -522,7 +545,8 @@ senior-science/
    ├─ sim-quiz.js         量測題：把量到的關係變成題目
    ├─ practice.js         題目練習、答錯的題目幾天後回來、章節檢核（和題庫一起延遲載入）
    ├─ sim-tour.js         帶我做一遍：從探測結果排出這個實驗的步驟
-   ├─ sim-share.js        分享連結與 QR code
+   ├─ sim-share.js        分享連結
+   ├─ qr.js               QR code（分享、作業、學習單共用）
    ├─ sim-exam.js         考題站起來：考卷、黑板、逐項試給學生看（按下去才下載）
    ├─ exam-cards.js       考題講解的題目
    ├─ teaching-notes.js   各實驗的判讀、實驗流程與注意事項
@@ -548,9 +572,11 @@ senior-science/
 | `js/questions/*.js` | 練習題。每題是 `[題目, [正解, 誘答, 誘答, 誘答], 解析, 提示, 種類, 公式]`，正解固定寫第一個，顯示時會換位置；改完跑 `bank-test` |
 | `js/exam-cards.js` | 考題講解的題目。格式見 `docs/exam-cards.md`；改完跑 `build-manifest` 和 `exam-test` |
 | `js/lab3d/scenes-*.js` | 立體場景。`scene("實驗 id", { question, answer, views, build })`；標籤與目錄由 `build-manifest` 自動掃描 |
+| `js/formula.js` | 公式排版。`rich(latex)` 是畫面上的 HTML，`plain(latex)` 是純文字。課程用到新的 LaTeX 指令時在這裡補，`formula-text-test` 會告訴你缺哪一個 |
 | `css/bench.css` | 立體器材、導覽、分享的樣式，和引擎一起載入，首頁不必先下載 |
 | `js/experiments/*.js` | 互動模擬註冊檔。以 `PhysicsLab.register(id, def)` 註冊，id 必須與教材資料一致 |
 | `tools/build-static.js` | 由課程資料產生靜態說明頁、學習單、sitemap 與 robots |
+| `tools/build-lab-data.js` | 真的操作每個實驗，挑出最能說明規律的滑桿和讀數，記下取樣點與規律，給學習單用。**改了實驗的滑桿範圍或公式要重跑**，`worksheet-test` 會檢查有沒有過期 |
 | `tools/build-ja.js` | 產生日文版 `ja/`。原始碼維持中文，依 `i18n/ja.json` 把看得到的字串換成日文 |
 | `vercel.json` | 建置指令與快取標頭。`sw.js` 不快取、帶版本號的 js/css 快取一年 |
 | `.github/workflows/deploy.yml` | 建置與測試檢查。**部署由 Vercel 負責，這裡不部署** |

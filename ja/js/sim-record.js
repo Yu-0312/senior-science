@@ -64,6 +64,7 @@
       th.textContent = c.label + (c.unit ? "（" + c.unit + "）" : "");
       th.scope = "col";
     });
+    if (PL.subscripts) PL.subscripts(tr);
     const tbody = el("tbody", null, table);
 
     function add() {

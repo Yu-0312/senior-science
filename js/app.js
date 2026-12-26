@@ -105,8 +105,18 @@
   let scopeKind = knownScope(store.get(SCOPE_KEY, ""));
   const scopeOf = id => (TW && C.scopeOf(id)) || { kind: "", label: "", books: [], fits: () => true };
   const inScope = f => scopeOf(f.exp.id).fits(scopeKind);
-  /* 前一個或後一個實驗：選了範圍就跳過範圍外的 */
+  /*
+   * 老師出的作業（js/homework.js）：這裡只記要做哪幾個實驗。
+   * 還沒全部做完之前，在作業裡的實驗按「下一個」走的是作業的順序，最後一個接回作業清單。
+   */
+  const finished = id => ((store.object("pl-path")[id] || {}).d || []).includes("use");
+  function homework(id) {
+    const h = store.object("pl-hw"), ids = (Array.isArray(h.ids) ? h.ids : []).filter(x => byId[x]), left = ids.filter(x => !finished(x)).length;
+    return ids.length && (!id || (left && ids.includes(id))) ? { ids, name: String(h.name || ""), left, at: ids.indexOf(id) } : null;
+  }
+  /* 前一個或後一個實驗：在作業裡就照作業，選了範圍就跳過範圍外的 */
   function near(f, step) {
+    const hw = homework(f.exp.id); if (hw) return byId[hw.ids[hw.at + step]] || null;
     for (let i = f.order + step; FLAT[i]; i += step) if (inScope(FLAT[i])) return FLAT[i];
     return null;
   }
@@ -215,17 +225,16 @@
    * 引擎和器材層是必要的，載不到就回報失敗；其餘外掛少一支只是少一個輔助功能，不擋實驗。
    * 失敗後下一次開實驗會整組重試（loadScript 不快取失敗）。
    */
-  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/sim-share.js"];
+  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/qr.js", "js/sim-share.js"];
   /* 立體器材、導覽、分享的樣式跟著引擎載入（css/bench.css），首頁不必先下載。載不到也不擋實驗 */
-  let benchCss = null;
-  function ensureBenchCss() {
-    if (!benchCss) benchCss = new Promise(resolve => {
+  const lateCss = {};
+  function ensureCss(file) {
+    return lateCss[file] || (lateCss[file] = new Promise(resolve => {
       const link = document.createElement("link");
-      link.rel = "stylesheet"; link.href = versioned("css/bench.css");
+      link.rel = "stylesheet"; link.href = versioned(file);
       link.onload = link.onerror = () => resolve(); setTimeout(resolve, 4000);
       document.head.appendChild(link);
-    });
-    return benchCss;
+    }));
   }
   let enginePromise = null;
   function ensureEngine() {
@@ -238,7 +247,7 @@
       const addons = ENGINE_ADDONS.map(optional);
       const apparatus = loadScript(versioned("js/sim-apparatus.js"));
       addons.push(optional("js/sim-observe.js"), optional("js/sim-path.js"));      // 自學版的步驟排在最後：前面的區塊都插好了才收得起來
-      enginePromise = Promise.all([core, bench, apparatus, ensureBenchCss()].concat(addons))
+      enginePromise = Promise.all([core, bench, apparatus, ensureCss("css/bench.css")].concat(addons))
         .then(() => !!(engine() && engine().apparatus))
         .catch(err => { console.error(err); return false; })
         .then(ok => { if (!ok) enginePromise = null; return ok; });
@@ -258,6 +267,14 @@
     if (!loadedFiles.has(file)) preloadScript(file);
     return Promise.all(["js/question-bank.js", "js/practice.js"].map(src => loadScript(versioned(src)))).then(() => loadScript(file)).catch(fail);
   }
+  /* 老師出作業（js/homework.js）：平常用不到，要用才下載 */
+  let homeworkTool = null;
+  function ensureHomework() {
+    return Promise.all([loadScript(versioned("js/homework.js")), ensureCss("css/homework.css")]).then(() => homeworkTool || (homeworkTool = window.PhysicsLabHomework({
+      $, el, byId, store, setCatalogView, base: () => location.origin + location.pathname, needQr: () => loadScript(versioned("js/qr.js")).catch(() => {}),
+      minutes: n => Math.max(10, Math.round(n * LAB_MINUTES / 5) * 5) }))).catch(err => { console.error(err); return null; });
+  }
+
   /* 題目練習與章節檢核（js/practice.js）：和題庫一起下載，第一次用到才建起來。還沒下載就回傳 null */
   let practice = null;
   function quiz() {
@@ -752,220 +769,44 @@
   }
 
   /* ------------------------------- 實驗頁 ------------------------------- */
-  const pendingTypeset = new Set();
-
   /*
-   * MathJax 載不到時的退路
+   * 公式：課程與題庫寫的是 LaTeX，由 js/formula.js 排成 HTML（分數上下疊、根號、上下標）。
    *
-   * 由來：MathJax 從 cdn.jsdelivr.net 載，而 Service Worker 對跨網域資源
-   * 是「網路優先、失敗看快取」——但那份快取從來沒被寫入過，所以離線時必定失敗。
-   * 失敗時 typeset() 只是把節點丟進 pendingTypeset 等一個永遠不會來的事件，
-   * 畫面上就留著 \(T \propto \sqrt{L}\) 這種原始碼。首頁 hero 就有兩處，
-   * 等於主打「離線可用」的 PWA 一離線就先讓學生看到壞掉的字串。
-   *
-   * 這裡把 tools/build-static.js 為靜態頁寫的同一套 LaTeX→純文字轉換
-   * 縮成瀏覽器版：載不到就退成「T ∝ √L」，讀得懂，也不會看起來像壞掉。
+   * 以前用 MathJax：第一次看到公式要先從 cdn.jsdelivr.net 抓約 660 KB，學校擋掉那個網域、或離線又沒存過時，
+   * 只能退成純文字。現在排公式的程式和樣式都在自己的網站裡，打開就有，也跟著離線。
    */
-  const GREEK = {
-    pi: "π", theta: "θ", lambda: "λ", mu: "μ", rho: "ρ", alpha: "α", beta: "β",
-    gamma: "γ", Delta: "Δ", delta: "δ", omega: "ω", Omega: "Ω", sigma: "σ",
-    varepsilon: "ε", epsilon: "ε", phi: "φ", tau: "τ", nu: "ν", eta: "η",
-    kappa: "κ", psi: "ψ", varphi: "φ", xi: "ξ", zeta: "ζ", chi: "χ",
-    Gamma: "Γ", Lambda: "Λ", Phi: "Φ", Psi: "Ψ", Sigma: "Σ", Theta: "Θ", Pi: "Π"
-  };
-  const SYM = {
-    propto: "∝", times: "×", cdot: "·", pm: "±", approx: "≈", neq: "≠",
-    leq: "≤", geq: "≥", ll: "≪", gg: "≫", to: "→", Rightarrow: "⇒",
-    infty: "∞", quad: " ", qquad: "  ", left: "", right: "", displaystyle: "",
-    mathrm: "", text: "", ldots: "…", cdots: "⋯", dots: "…",
-    // 2026-11 補齊：以前沒有的指令直接被吃掉，⇌、↑↓ 這些箭頭在離線時整個消失
-    leftarrow: "←", leftrightarrow: "↔", rightleftharpoons: "⇌", leftrightarrows: "⇄",
-    uparrow: "↑", downarrow: "↓", mp: "∓", equiv: "≡", sim: "∼", supset: "⊃", perp: "⊥",
-    parallel: "∥", mid: "|", oplus: "⊕", nabla: "∇", oint: "∮", langle: "⟨", rangle: "⟩"
-  };
-  const ACCENT = { vec: "\u20d7", bar: "\u0304", tilde: "\u0303", dot: "\u0307", hat: "\u0302", overline: "\u0305" };
-  const OPERATOR = new Set(["∝", "×", "·", "±", "≈", "≠", "≤", "≥", "≪", "≫", "→", "⇒", "←", "↔", "⇌", "⇄", "≡", "⊃", "⊥", "|"]);
-  const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", n: "ⁿ", i: "ⁱ" };
-  const SUB = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋" };
-  const isAtomic = s => /^[A-Za-z0-9ℏℓπθλμρσταβγδεφωνηΔΩ]+$/.test(s);
-
-  // 從 index（必須是 "{"）讀出成對的大括號內容；分子分母本身會含大括號，
-  // 所以必須數深度，不能用正規表示式。
-  function readGroup(src, index) {
-    if (src[index] !== "{") return null;
-    let depth = 0;
-    for (let i = index; i < src.length; i++) {
-      if (src[i] === "{") depth++;
-      else if (src[i] === "}" && --depth === 0) return { body: src.slice(index + 1, i), end: i + 1 };
-    }
-    return null;
-  }
-  function fraction(a, b) {
-    if (isAtomic(a) && isAtomic(b)) return a + "/" + b;
-    return "(" + (isAtomic(a) ? a : "(" + a + ")") + "/" + (isAtomic(b) ? b : "(" + b + ")") + ")";
-  }
-  function mapScript(body, table) {
-    let out = "";
-    for (const ch of body) { if (!table[ch]) return null; out += table[ch]; }
-    return out;
-  }
-  function plainFormula(latex) {
-    const src = String(latex || "");
-    let out = "", i = 0;
-    while (i < src.length) {
-      const ch = src[i];
-      if (ch === "\\") {
-        const m = /^[A-Za-z]+/.exec(src.slice(i + 1));
-        if (!m) { i += 2; continue; }
-        const name = m[0];
-        let j = i + 1 + name.length;
-        while (src[j] === " ") j++;
-        if (name === "dfrac" || name === "frac" || name === "tfrac") {
-          const a = readGroup(src, j); if (!a) { i = j; continue; }
-          const b = readGroup(src, a.end); if (!b) { i = a.end; continue; }
-          out += fraction(plainFormula(a.body), plainFormula(b.body)); i = b.end; continue;
-        }
-        if (name === "sqrt") {
-          const a = readGroup(src, j);
-          if (a) { out += "√" + (isAtomic(a.body) ? plainFormula(a.body) : "(" + plainFormula(a.body) + ")"); i = a.end; continue; }
-        }
-        if (name === "mathrm" || name === "text") {
-          const a = readGroup(src, j);
-          if (a) { out += a.body.replace(/\\[,;: ]/g, " ").replace(/\\!/g, "").replace(/\\([A-Za-z]+) ?/g, (m, n) => SYM[n] != null ? SYM[n] : GREEK[n] || m); i = a.end; continue; }
-        }
-        // \xrightarrow[下]{上} → 「 →(上／下) 」；\overset、\underset → 「符號(上／下)」
-        if (name === "xrightarrow") {
-          let below = "";
-          if (src[j] === "[") { const close = src.indexOf("]", j); below = plainFormula(src.slice(j + 1, close)); j = close + 1; while (src[j] === " ") j++; }
-          const a = readGroup(src, j);
-          const label = [a ? plainFormula(a.body) : "", below].filter(Boolean).join("／");
-          out += " →" + (label ? "(" + label + ")" : "") + " "; i = a ? a.end : j; continue;
-        }
-        if (name === "overset" || name === "underset") {
-          const a = readGroup(src, j), b = a ? readGroup(src, a.end) : null;
-          if (a && b) {
-            const base = plainFormula(b.body), note = plainFormula(a.body);
-            out += base.endsWith(")") && name === "underset" ? base.slice(0, -1) + "／" + note + ")" : base + "(" + note + ")";
-            i = b.end; continue;
-          }
-        }
-        if (ACCENT[name]) {
-          const a = readGroup(src, j);
-          if (a) { out += plainFormula(a.body) + ACCENT[name]; i = a.end; continue; }
-          if (/[A-Za-z]/.test(src[j] || "")) { out += src[j] + ACCENT[name]; i = j + 1; continue; }   // \vec B
-        }
-        // 希臘字母是變數，\Delta P 要黏成 ΔP；運算子則要留空白，∝ √L 才讀得順
-        if (GREEK[name]) { out += GREEK[name]; i = j; continue; }
-        if (name in SYM) {
-          const sym = SYM[name];
-          if (sym && OPERATOR.has(sym)) out += (/\s$/.test(out) || !out ? "" : " ") + sym + " ";
-          else out += sym;
-          i = j; continue;
-        }
-        out += name; i = j; continue;
-      }
-      if (ch === "^" && src[i + 1] === "\\") { i += 1; continue; }   // ^\circ：上標的是符號本身
-      if (ch === "^" || ch === "_") {
-        const table = ch === "^" ? SUP : SUB;
-        const g = readGroup(src, i + 1);
-        const body = g ? g.body : src[i + 1];
-        const mapped = body == null ? null : mapScript(plainFormula(body), table);
-        if (mapped != null) { out += mapped; i = g ? g.end : i + 2; continue; }
-        out += ch + (g ? "(" + plainFormula(g.body) + ")" : body || "");
-        i = g ? g.end : i + 2; continue;
-      }
-      if (ch === "{" || ch === "}" || ch === "$") { i++; continue; }
-      out += ch; i++;
-    }
-    return out.replace(/\s{2,}/g, " ");
-  }
-
-  /* 把節點底下所有文字裡的 \( … \) 與 \[ … \] 換成可讀文字 */
+  const FORMULA = window.PhysicsLabFormula || { plain: s => String(s || ""), rich: s => String(s || "") };
   const MATH_RE = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
-  function renderPlainMath(node) {
-    if (!node || !node.nodeType) return;
-    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
-    const hits = [];
-    let t;
-    while ((t = walker.nextNode())) if (t.nodeValue && t.nodeValue.indexOf("\\") >= 0) hits.push(t);
-    hits.forEach(n => {
-      n.nodeValue = n.nodeValue.replace(MATH_RE, (_, a, b) => plainFormula(a != null ? a : b));
-    });
-  }
-
-  let mathFailed = false;
-  function failMath() {
-    if (mathFailed) return;
-    if (window.MathJax && MathJax.typesetPromise) return;   // 只是還沒跑完，不是失敗
-    mathFailed = true;
-    pendingTypeset.clear();
-    renderPlainMath(document.body);
-  }
-  window.addEventListener("mathjax-failed", failMath);
-
-  /*
-   * MathJax 延遲載入（2026-11）
-   *
-   * 以前 index.html 一打開就 async 載入 tex-svg.js（壓縮後約 660 KB），首頁卻一條公式都沒有。
-   * 現在改成第一次有節點真的含公式、要排版時才插入 script：只看首頁、Duo、自訂實驗室的人完全不用付這筆流量。
-   * 逾時的計時器也改成從「開始載入」起算，而不是從開站起算——以前首頁停留超過 5 秒才進實驗，
-   * MathJax 根本還沒開始抓就被判定失敗。
-   */
-  const MATHJAX_SRC = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js";
-  let mathRequested = false;
-  function requestMathJax() {
-    if (mathRequested || mathFailed) return;
-    mathRequested = true;
-    /*
-     * 先走 CORS：這樣 Service Worker 才能存成一般回應（不透明回應不能放心快取），離線也能排公式。
-     * 但有些校園代理伺服器會拿掉 Access-Control-Allow-Origin，檔案明明抓得到，
-     * 瀏覽器卻因為 CORS 檢查失敗而觸發 onerror——公式全部退成純文字。
-     * 所以 CORS 失敗時再用一般方式載一次；這次不會被快取，但至少線上排得出來。
-     */
-    const load = cors => {
-      const tag = document.createElement("script");
-      tag.src = MATHJAX_SRC;
-      tag.async = true;
-      if (cors) tag.crossOrigin = "anonymous";
-      tag.onerror = () => { tag.remove(); if (cors && !mathFailed) load(false); else failMath(); };
-      // 被代理伺服器換成空檔或錯誤頁時 onerror 不會觸發：載完卻沒有 MathJax 本體（version）就當失敗
-      tag.onload = () => { if (!(window.MathJax && MathJax.version)) failMath(); };
-      document.head.appendChild(tag);
-    };
-    load(true);
-    // 慢速行動網路下載 660 KB 需要數秒，留 15 秒；真正離線時 onerror 會更早觸發
-    setTimeout(failMath, 15000);
-  }
-  const hasMath = node => /\\\(|\\\[|\$\$/.test(node.textContent || "");
-
+  /* 把節點底下文字裡的 \( … \) 換成排好的公式，V_A、h_min 換成真的下標 */
   function typeset(node) {
     if (!node) return;
-    if (window.MathJax && MathJax.typesetPromise) {
-      MathJax.typesetPromise([node]).catch(() => {});
-    } else if (mathFailed) {
-      renderPlainMath(node);
-    } else if (hasMath(node)) {
-      pendingTypeset.add(node);
-      requestMathJax();
-    }
+    const PL = engine(), text = node.textContent || "";
+    if (/\\[([]/.test(text)) renderMath(node);
+    if (text.indexOf("_") >= 0 && PL && PL.subscripts) PL.subscripts(node);
+  }
+  function renderMath(node) {
+    ensureCss("css/formula.css");
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), hits = [];
+    for (let t; (t = walker.nextNode());) if (/\\[([]/.test(t.nodeValue)) hits.push(t);
+    hits.forEach(n => {
+      const out = document.createDocumentFragment(), src = n.nodeValue; let at = 0;
+      src.replace(MATH_RE, (all, a, b, i) => {
+        const box = document.createElement("span"); box.innerHTML = FORMULA.rich(a != null ? a : b);
+        out.append(src.slice(at, i), box.firstChild); at = i + all.length;
+      });
+      out.append(src.slice(at)); n.replaceWith(out);
+    });
   }
 
   /*
    * 一條式子一行。課程把一個實驗的公式寫在同一對 \( \) 裡、用 \quad 隔開，
-   * 但行內公式不會自己斷行：在一步一步的卡片裡後半截被切掉，在手機的完整版面則整排縮到原來的六成。
+   * 但整串排成一行在一步一步的卡片裡放不下，在手機上更會擠成好幾截。
    */
   function showFormula(box, src) {
+    ensureCss("css/formula.css");
     box.innerHTML = String(src || "").replace(/^\s*\\\(|\\\)\s*$/g, "").split(/,?\s*\\q?quad\s*/)
-      .filter(t => t.trim()).map(t => "<div>\\( " + t.trim() + " \\)</div>").join("");
-    typeset(box);
+      .filter(t => t.trim()).map(t => "<div>" + FORMULA.rich(t.trim()) + "</div>").join("");
   }
-
-  window.addEventListener("mathjax-ready", () => {
-    if (!window.MathJax || !MathJax.typesetPromise || !pendingTypeset.size) return;
-    const nodes = [...pendingTypeset].filter(n => n.isConnected);
-    pendingTypeset.clear();
-    if (nodes.length) MathJax.typesetPromise(nodes).catch(() => {});
-  });
 
   /* ------------------------------- 實驗進度：觀察點 → 完成實驗 -------------------------------
    * 實驗中由 sim-observe.js 在兩個階段彈出觀察題（播放時、改變參數後），
@@ -1406,6 +1247,11 @@
     const here = el("span", "exp-crumb-here", crumb);
     here.textContent = "第 " + (f.indexInMod + 1) + " / " + mod.experiments.length + " 個實驗";
     here.setAttribute("aria-current", "page");
+    const hw = homework(id);
+    if (hw) {                                        // 在做老師的作業：回得去作業清單，也看得到做到第幾個
+      const back = el("a", "exp-crumb-link exp-crumb-mod"); back.href = "#hw"; back.textContent = "作業 " + (hw.at + 1) + " / " + hw.ids.length;
+      crumb.replaceChild(back, modLink); here.previousElementSibling.remove(); here.remove();
+    }
     $("#exp-title").textContent = exp.title;
     $("#exp-lead").textContent = exp.concept;
     // 學測、分科，還是課綱沒有的延伸；教材區另外有一段「考題怎麼問」
@@ -1473,6 +1319,7 @@
       if (token !== openToken) return;
       const count = quiz() ? quiz().render(f) : 0, list = $("#practice-list");
       if (!count && list) { list.innerHTML = ""; el("p", "practice-empty", list).textContent = "題目還沒下載好。連上網路，重新打開這個實驗就會出現。"; }
+      typeset(ul);
     });
     showFormula($("#guide-formula"), exp.formula);
 
@@ -1505,7 +1352,7 @@
     // 上一個 / 下一個
     const prev = near(f, -1), next = near(f, 1);
     setNav($("#nav-prev"), prev, "上一個實驗");
-    setNav($("#nav-next"), next, "下一個實驗");
+    setNav($("#nav-next"), next || (hw && { back: true }), "下一個實驗");
 
     // 進度與側邊高亮
     markVisited(id);
@@ -1539,8 +1386,10 @@
   /* 上一個／下一個是連結：沒有的那一邊拿掉 href（連結沒有 disabled），報讀器也讀得出「不可用」 */
   function setNav(link, target, dir) {
     link.querySelector(".nav-dir").textContent = dir;
-    link.querySelector(".nav-title").textContent = target ? target.exp.title : "—";
-    if (target) { link.href = "#" + target.exp.id; link.removeAttribute("aria-disabled"); }
+    const back = !!(target && target.back);
+    link.classList.toggle("is-back", back);
+    link.querySelector(".nav-title").textContent = back ? "回到作業清單" : target ? target.exp.title : "—";
+    if (target) { link.href = back ? "#hw" : "#" + target.exp.id; link.removeAttribute("aria-disabled"); }
     else { link.removeAttribute("href"); link.setAttribute("aria-disabled", "true"); }
   }
 
@@ -1733,7 +1582,8 @@
       // 首頁開著時才重畫目錄面板；在實驗頁時下一次回首頁（route）會重畫
       if (currentId == null) selectCatalogModule(pickCatalogModule()); else refreshCatalogCounts();
     }
-    const resume = $("#hero-resume"), start = $("#hero-start");
+    const resume = $("#hero-resume"), start = $("#hero-start"), hw = homework(), hwLink = $("#hero-hw");
+    if (hwLink) { hwLink.hidden = !(hw && hw.left); hwLink.textContent = "老師出的作業還有 " + (hw ? hw.left : 0) + " 個實驗"; }
     if (resume) {
       const target = byId[store.get("pl-last-viewed", "")];
       resume.hidden = !target;
@@ -1827,7 +1677,7 @@
       f,
       title: f.exp.title.toLowerCase(),
       mod: (f.mod.title + " 模組" + f.mod.no + (has3d(f.exp.id) ? " 立體器材 3d" : "")).toLowerCase(),
-      body: (f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + plainFormula(String(f.exp.formula || "").replace(/<[^>]*>/g, " ").replace(/\\[()[\]]/g, " "))).toLowerCase()
+      body: (f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula)).toLowerCase()
     }));
     return searchIndex;
   }
@@ -1969,6 +1819,7 @@
     document.documentElement.removeAttribute("data-boot");
     $("#home-view").style.display = name === "home" ? "" : "none";
     $("#exp-view").style.display = name === "exp" ? "" : "none";
+    $("#hw-view").style.display = name === "hw" ? "" : "none";
     // 版面依畫面切換：首頁沒有側欄與目錄鈕（首頁自己就有目錄），實驗頁才有
     const app = document.querySelector(".app");
     if (app) app.setAttribute("data-view", name);
@@ -2494,6 +2345,7 @@
   function route() {
     closePalette(false);
     const id = SAFE.hashId(location.hash);
+    if (id === "hw") { openHomework(location.hash); return; }
     if (!id || id === "home") {
       const wasExp = currentId != null;
       setStageFlag(false);
@@ -2523,6 +2375,21 @@
     openExp(id);
   }
 
+  /* 作業頁：連結帶著清單就記下來（換成這一份），沒帶就打開記著的那一份 */
+  function openHomework(hash) {
+    setStageFlag(false); syncDemoMode();
+    openToken += 1; cancelDwell(); stopCurrentSim(); currentId = null; freshSimRoot(); clearExpToc();
+    const token = openToken, linked = hash.indexOf("?") > 0;
+    ensureHomework().then(tool => {
+      if (token !== openToken) return;
+      const fresh = tool && linked && tool.parse(hash); if (fresh) store.set("pl-hw", fresh);
+      showView("hw"); window.scrollTo({ top: 0, behavior: "instant" });
+      document.title = "作業｜物理實驗室";
+      if (tool) tool.view($("#hw-view"), linked ? fresh : homework(), linked);
+      else { $("#hw-view").innerHTML = ""; el("p", "hw-meta", $("#hw-view")).textContent = "作業頁沒有載入成功，可能是網路不穩。重新整理再試一次。"; }
+    });
+  }
+
   function startApp() {
     if (initialized) return;
     initialized = true;
@@ -2539,7 +2406,7 @@
     document.documentElement.removeAttribute("data-boot");
     const main = $("#main-content") || document.body;
     const app = document.querySelector(".app"); if (app) app.setAttribute("data-view", "error");
-    main.querySelectorAll("#home-view, #exp-view").forEach(n => { n.style.display = "none"; });
+    main.querySelectorAll("#home-view, #exp-view, #hw-view").forEach(n => { n.style.display = "none"; });
     const box = el("section", "boot-failure", main);
     box.setAttribute("role", "alert");
     const h = el("h1", null, box); h.textContent = "網站沒有順利啟動";
@@ -2586,7 +2453,7 @@
         return;
       }
       status.textContent = navigator.onLine
-        ? "基本內容已可離線使用。按下方按鈕可把全部 " + FLAT.length + " 個實驗、關卡挑戰版、自訂實驗室與公式排版一次存起來（約 1.5 MB），之後沒有網路也能開。"
+        ? "基本內容已可離線使用。按下方按鈕可把全部 " + FLAT.length + " 個實驗、關卡挑戰版和自訂實驗室一次存起來（約 1.5 MB），之後沒有網路也能開。"
         : "目前沒有網路連線。已經看過的實驗仍可正常開啟。";
     }
     describe();
@@ -2748,6 +2615,7 @@
     $("#custom-days").addEventListener("input", planPreview);
     $("#btn-create-plan").addEventListener("click", createStudyPlan);
     $("#btn-clear-plan").addEventListener("click", clearStudyPlan);
+    $("#btn-homework").addEventListener("click", () => ensureHomework().then(tool => { if (tool) tool.pick(); }));
     $("#btn-next-unseen").addEventListener("click", goNextUnseen);
 
     // 搜尋面板：頂欄的搜尋列、首頁的按鈕、鍵盤（/、Ctrl+K）都開同一個

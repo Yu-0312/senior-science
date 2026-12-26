@@ -4,32 +4,28 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261226-1935";
+const BUILD = "20261226-2106";
 const CACHE = "physics-lab-ja-" + BUILD;
-/*
- * 第三方資源（釘死版本的 MathJax、Google Fonts）另放一個不隨 BUILD 清掉的快取。
- * 它們的網址本身就帶版本（mathjax@3.2.2、gstatic 的字型檔名含雜湊），不會過期；
- * 每次發版都清掉重抓，只是讓學生白白再下載一次 660 KB。
- */
+/* Google Fonts 另放一個不隨 BUILD 清掉的快取：字型檔名含雜湊，不會過期，每次發版都清掉只是讓學生白白再下載一次 */
 const CDN_CACHE = "physics-lab-cdn-v1";
-/* 與 js/app.js 的 MATHJAX_SRC 相同（build-consistency 會檢查）：「下載全部實驗」時一起存，離線也能排公式 */
-const MATHJAX = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js";
 /* 第三方快取的上限：中文字型切成上百個 unicode-range 檔，逛久了會一直累積，超過就從最舊的刪 */
 const CDN_MAX_ENTRIES = 160;
 async function trimCdnCache() {
   const cache = await caches.open(CDN_CACHE);
   const keys = await cache.keys();
-  // MathJax 本體不刪：它是唯一一個離線排公式必須的檔案
-  const extra = keys.filter(k => k.url !== MATHJAX).slice(0, Math.max(0, keys.length - CDN_MAX_ENTRIES));
-  await Promise.all(extra.map(k => cache.delete(k)));
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - CDN_MAX_ENTRIES)).map(k => cache.delete(k)));
 }
 
 const CORE = ["./", "index.html", "licensing.html", "manifest.json"];
 const VERSIONED = [
   "css/style.css",
   "css/bench.css",
+  "css/formula.css",
+  "css/homework.css",
+  "css/sheet.css",
   "js/site-config.js",
   "js/safe.js",
+  "js/formula.js",
   "js/experiment-manifest.js",
   "js/curriculum.js",
   "js/advanced-curriculum.js",
@@ -40,6 +36,7 @@ const VERSIONED = [
   "js/exam-curriculum.js",
   "js/question-bank.js",
   "js/practice.js",
+  "js/homework.js",
   "js/sim-core.js",
   "js/sim-bench.js",
   "js/sim-tools.js",
@@ -49,6 +46,7 @@ const VERSIONED = [
   "js/sim-record.js",
   "js/sim-3d.js",
   "js/sim-tour.js",
+  "js/qr.js",
   "js/sim-share.js",
   "js/sim-path.js",
   "js/sim-observe.js",
@@ -154,6 +152,8 @@ self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
+      // 公式改由 js/formula.js 排之後用不到 MathJax：把以前存在學生裝置上的 2 MB 清掉
+      .then(() => caches.open(CDN_CACHE)).then(cdn => cdn.keys().then(keys => Promise.all(keys.filter(k => /mathjax/i.test(k.url)).map(k => cdn.delete(k))))).catch(() => {})
       .then(() => self.clients.claim())
   );
 });
@@ -176,17 +176,6 @@ self.addEventListener("message", event => {
           type: "cache-progress", done, total: OFFLINE_ASSETS.length
         }));
       }
-      /*
-       * MathJax 改成需要時才載之後，沒開過任何實驗的人按「下載全部實驗」再離線，公式會全部退成純文字。
-       * 這裡一併存進第三方快取（走 CORS，存得到一般回應）；失敗不影響實驗檔。
-       */
-      try {
-        const cdn = await caches.open(CDN_CACHE);
-        if (!(await cdn.match(MATHJAX))) {
-          const res = await fetch(MATHJAX, { mode: "cors", credentials: "omit" });
-          if (res.ok) await cdn.put(MATHJAX, res);
-        }
-      } catch (e) { /* 校園網路擋 jsdelivr 時，公式會退成可讀的純文字 */ }
       const clients = await self.clients.matchAll();
       clients.forEach(c => c.postMessage({ type: "cache-complete", total: OFFLINE_ASSETS.length }));
     })
@@ -204,17 +193,16 @@ self.addEventListener("fetch", e => {
    * 跨網域資源
    *
    * 以前是「網路優先、失敗看快取」，但從來沒有任何地方把它們寫進快取，
-   * 所以離線時必定失敗：公式退成純文字、標題字型消失——主打離線可用的 PWA 一離線就變樣。
+   * 所以離線時必定失敗：標題字型消失——主打離線可用的 PWA 一離線就變樣。
    *
    * 現在分兩種：
-   *   - 內容不會變的（釘死版本的 jsdelivr、gstatic 字型檔）：快取優先，第一次抓到就存起來。
+   *   - 內容不會變的（gstatic 字型檔）：快取優先，第一次抓到就存起來。
    *   - 字型 CSS（fonts.googleapis.com，同一個網址內容會依瀏覽器調整）：先給快取、背景更新。
    * 只存「成功且非不透明」的回應：不透明回應看不到狀態碼，可能把錯誤頁存起來，
    * 而且瀏覽器會把它當成好幾 MB 計入配額。
    */
   if (url.origin !== location.origin) {
-    const immutable = url.hostname === "cdn.jsdelivr.net" && /@\d+\.\d+\.\d+\//.test(url.pathname) ||
-      url.hostname === "fonts.gstatic.com";
+    const immutable = url.hostname === "fonts.gstatic.com";
     const revalidate = url.hostname === "fonts.googleapis.com";
     if (!immutable && !revalidate) return;   // 其他第三方一律交給瀏覽器，不攔截
     const store = res => {

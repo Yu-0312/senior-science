@@ -56,28 +56,15 @@
     if (a !== 0 && (a >= 1e5 || a < 1e-3)) return v.toExponential(2).replace(/e\+?(-?\d+)$/, (m, p) => "×10" + p.replace(/[-\d]/g, c => "⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".indexOf(c)]));
     return String(Number(v.toPrecision(3)));
   }
-  const withUnit = (v, unit) => fmt(v) + (unit ? " " + unit : "");
+  const withUnit = (v, unit) => fmt(v) + (!unit ? "" : /^[°%]$/.test(unit) ? unit : " " + unit);
   const shade = (hex, amt) => {
     const n = parseInt(String(hex).replace("#", ""), 16);
     if (isNaN(n)) return hex;
     const f = c => Math.max(0, Math.min(255, Math.round(c * (1 + amt))));
     return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(f).map(c => c.toString(16).padStart(2, "0")).join("");
   };
-  // 題庫與公式裡的 LaTeX 轉成可讀純文字（題庫只用到一小組指令）
-  function plainTex(src) {
-    let s = String(src || "").replace(/\\\(|\\\)|\$\$/g, "");
-    for (let i = 0; i < 4; i++) {
-      s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
-    }
-    const sym = { ge: "≥", geq: "≥", le: "≤", leq: "≤", pm: "±", mp: "∓", ell: "ℓ", hbar: "ℏ", infty: "∞", to: "→", neq: "≠", gg: "≫", ll: "≪", sin: "sin ", cos: "cos ", tan: "tan ", ln: "ln ", log: "log ", displaystyle: "", " ": " ", pi: "π", theta: "θ", lambda: "λ", mu: "μ", rho: "ρ", omega: "ω", Delta: "Δ", alpha: "α", beta: "β", varepsilon: "ε", epsilon: "ε", phi: "φ", tau: "τ", propto: "∝", times: "×", cdot: "·", approx: "≈", quad: "  ", qquad: "  ", left: "", right: "", mathrm: "", text: "", vec: "", ",": " ", ";": " " };
-    s = s.replace(/\\([a-zA-Z]+|[,; ])/g, (m, w) => (w in sym ? sym[w] : w));
-    const sup = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "-": "⁻", "n": "ⁿ" };
-    s = s.replace(/\^\{([^{}]*)\}|\^(\S)/g, (m, a, b) => { const t = a != null ? a : b; return t.split("").every(c => sup[c]) ? t.split("").map(c => sup[c]).join("") : "^" + t; });
-    const sub = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", o: "ₒ", e: "ₑ", x: "ₓ", n: "ₙ", s: "ₛ", t: "ₜ", m: "ₘ", k: "ₖ", p: "ₚ" };
-    s = s.replace(/_\{([^{}]*)\}|_(\S)/g, (m, a, b) => { const t = a != null ? a : b; return t.split("").every(c => sub[c]) ? t.split("").map(c => sub[c]).join("") : t; });
-    s = s.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
-    return s;
-  }
+  // 選項裡的公式用純文字，題目下面那一行排成真的分數和根號；和主站用同一支 js/formula.js
+  const plainTex = src => window.PhysicsLabFormula.plain(src);
 
   /* ------------------------------ 進度 ------------------------------ */
   const KEY = "duo2-state";
@@ -507,7 +494,7 @@
       const order = shuffle(q.options.map((_, i) => i));
       const isCalc = /計算|^電気料金は kWh で数えた電力量で決まる$/.test(q.type || "");
       quiz.push({ kind: isCalc ? "calc" : "scenario", title: (q.type || "").split("·").pop().trim() || "場面の問題",
-        prompt: q.prompt, formula: q.formula ? plainTex(q.formula) : "",
+        prompt: q.prompt, formula: q.formula || "",
         options: order.map(i => q.options[i]), correct: order.indexOf(q.correct), hint: q.hint, explain: q.answer });
     });
     if (buildNumeric) {
@@ -721,7 +708,7 @@
       el("div", null, sc, item.scenario);
     }
     el("p", "q-prompt", main, item.prompt);
-    if (item.formula) el("div", "q-formula", main, item.formula);
+    if (item.formula) el("div", "q-formula", main).innerHTML = window.PhysicsLabFormula.rich(item.formula);
     if (item.note) el("p", "q-note", main, item.note);
     if (item.table) renderTable(item.table);
 

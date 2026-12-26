@@ -1,0 +1,68 @@
+/* sheet.css — 可以印的學習單（p/worksheet-*.html）。螢幕上看得清楚，印出來正反兩面 A4 */
+.worksheet { max-width: 760px; }
+.worksheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--border); }
+.worksheet-head h1 { margin: 4px 0 0; font-size: 26px; line-height: 1.35; }
+.sheet-who { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 16px 0 0; color: var(--text-dim); font-size: 13.5px; }
+.sheet-who span::after { content: ""; display: inline-block; width: 74px; margin-left: 8px; border-bottom: 1px solid currentColor; }
+.sheet-who span:last-child::after { width: 120px; }
+.sheet-qr { flex: none; margin: 0; text-align: center; }
+.sheet-qr svg { display: block; width: 104px; height: 104px; border-radius: 6px; }
+.sheet-qr figcaption { margin-top: 4px; color: var(--text-dim); font-size: 11.5px; }
+.sheet-block { padding: 15px 0; border-bottom: 1px solid var(--border-soft); }
+.sheet-block h2 { display: flex; align-items: center; margin: 0 0 6px; font-size: 16.5px; }
+.sheet-num { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 9px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 12.5px; font-weight: 800; }
+.sheet-block p, .sheet-key p { max-width: none; margin: 6px 0 0; color: var(--text); font-size: 14px; line-height: 1.85; }
+.sheet-block .sheet-small { color: var(--text-dim); font-size: 13px; }
+.sheet-block .sheet-pick { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.sheet-pick span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.sheet-box { width: 14px; height: 14px; border: 1.5px solid var(--text-dim); border-radius: 3px; }
+.sheet-blank { display: inline-block; border-bottom: 1px solid var(--text-dim); vertical-align: -2px; }
+.sheet-block .sheet-line { height: 27px; margin: 0; border-bottom: 1px solid var(--border); }
+.sheet-space { height: 92px; margin-top: 4px; border: 1px dashed var(--border); border-radius: 8px; }
+.sheet-options { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.sheet-options li { display: flex; gap: 10px; color: var(--text); font-size: 14px; line-height: 1.7; }
+.sheet-options b { color: var(--text-dim); }
+.sheet-formula { font-size: 1.05em; }
+.worksheet-table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+.worksheet-table th, .worksheet-table td { width: 33.3%; height: 30px; padding: 5px 10px; border: 1px solid var(--border); color: var(--text); font-size: 13.5px; text-align: left; font-variant-numeric: tabular-nums; }
+.worksheet-table th { background: var(--panel-2); font-weight: 700; }
+.sheet-plot { display: block; width: 100%; height: auto; margin-top: 10px; }
+.sheet-plot path { fill: none; stroke: var(--border-soft); stroke-width: 1; }
+.sheet-plot .is-main { stroke: var(--border); }
+.sheet-plot .is-axis { stroke: var(--text); stroke-width: 1.6; }
+.sheet-plot text { fill: var(--text-dim); font-size: 11.5px; text-anchor: middle; }
+.sheet-plot .is-name { fill: var(--text); font-size: 12.5px; font-weight: 700; }
+.worksheet-foot { margin-top: 14px; color: var(--text-faint); font-size: 11.5px; }
+.worksheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; max-width: 760px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-soft); color: var(--text-dim); font-size: 13.5px; }
+.worksheet-actions button { min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14.5px; font-weight: 750; cursor: pointer; }
+.worksheet-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-dim); }
+.sheet-key { max-width: 760px; margin-top: 18px; padding: 0 18px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--panel-solid); }
+.sheet-key[open] { padding-bottom: 16px; }
+.sheet-key > summary { display: flex; align-items: center; min-height: 50px; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.sheet-key .worksheet-table { max-width: 420px; }
+@media (max-width: 760px) {
+  .worksheet-head { flex-direction: row; gap: 12px; }
+  .worksheet-head h1 { font-size: 22px; }
+  .sheet-qr svg { width: 82px; height: 82px; }
+  .worksheet-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+@page { size: A4; margin: 12mm 14mm; }
+@media print {
+  :root { --text: #111; --text-dim: #333; --text-faint: #555; --border: #888; --border-soft: #ccc; --panel-2: #f1f1f1; --bg: #fff; }
+  .worksheet-actions, .license-topbar, .sheet-key { display: none !important; }
+  body.static-page .license-page { width: 100%; margin: 0; }
+  .worksheet { max-width: none; }
+  .sheet-block { padding: 8px 0 4px; border: 0; break-inside: avoid; }
+  .sheet-block p, .sheet-options li { font-size: 12.5px; line-height: 1.65; }
+  .sheet-block .sheet-small { font-size: 11.5px; }
+  .worksheet-table th, .worksheet-table td { height: 25px; padding: 2px 10px; font-size: 12.5px; }
+  .worksheet-head { padding-bottom: 9px; border-bottom-color: #333; }
+  .worksheet-head h1 { font-size: 22px; }
+  .sheet-who { margin-top: 10px; }
+  .sheet-qr svg { width: 92px; height: 92px; }
+  /* 正面剛好一張 A4：表格長短不同，剩下的高度都給作圖的格子 */
+  .sheet-front { display: flex; flex-direction: column; height: 272mm; break-after: page; }
+  .sheet-front .is-plot { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  .sheet-front .sheet-plot { flex: 1 1 0; min-height: 0; margin-top: 4px; }
+  .worksheet-foot { margin-top: 8px; }
+}

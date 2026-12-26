@@ -239,7 +239,7 @@
     AP.ruler(ctx, xS + 30 * s, topY - 8 * s, benchY - 14 * s, pxPerM / 100);
     D.line(ctx, xS - 24 * s, natS, xS + 28 * s, natS, pale, 1, [4, 3]);
     D.text(ctx, "自然の長さ", xS - 26 * s, natS + 4, { color: pale, size: 9.5, align: "right" });
-    D.text(ctx, "x = " + PL.fmt((e1 + e2) / wob / pxPerM * 100, 1) + " cm", xS + 56 * s, y - 4 * s, { color: c, size: 11, weight: "700" });
+    D.text(ctx, "x = " + PL.fmt((e1 + e2) / wob / pxPerM * 100, 1) + " cm", xS + Math.max(56 * s, 30 * s + 34), y - 4 * s, { color: c, size: 11, weight: "700" });
     D.text(ctx, "k₁", xS - R1 - 14 * s, topY + (L0 + e1) / 2, { color: col1, size: 11, weight: "700" });
     D.text(ctx, "k₂", xS - R2 - 14 * s, topY + L0 + e1 + (L0 + e2) / 2, { color: col2, size: 11, weight: "700" });
     const eP = F / (k1 + k2) * pxPerM * wob;
@@ -250,7 +250,7 @@
     AP.weight(ctx, xP, topY + L0 + eP + 12 * s, 30 * s, 24 * s, "200g");
     AP.ruler(ctx, xP + 36 * s, topY - 6 * s, Math.min(benchY - 14 * s, topY + L0 + 0.2 * pxPerM + 50 * s), pxPerM / 100);
     D.line(ctx, xP - 30 * s, topY + L0, xP + 34 * s, topY + L0, pale, 1, [4, 3]);
-    D.text(ctx, "x = " + PL.fmt(eP / wob / pxPerM * 100, 1) + " cm", xP + 62 * s, topY + L0 + eP + 4 * s, { color: c, size: 11, weight: "700" });
+    D.text(ctx, "x = " + PL.fmt(eP / wob / pxPerM * 100, 1) + " cm", xP + Math.max(62 * s, 36 * s + 34), topY + L0 + eP + 4 * s, { color: c, size: 11, weight: "700" });
     D.text(ctx, "直列：k = k₁k₂ / (k₁ + k₂)", xS, 34 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
     D.text(ctx, "並列：k = k₁ + k₂", xP, 34 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
     fillPill(ctx, 18, H - 24 * s - 40, "直列の合成ばね定数", PL.fmt(kS, 2) + " N/m", 124, c);
@@ -1102,7 +1102,8 @@
     const tx = W * 0.76;
     D.text(ctx, "臨界角 θc = " + PL.fmt(thC, 1) + "°", tx, H * 0.3, { color: PL.col("text"), size: 13, align: "center", weight: "700" });
     D.text(ctx, "sin θc = 1 / n", tx, H * 0.3 + 20, { color: PL.col("text-dim"), size: 11, align: "center" });
-    D.text(ctx, tir ? "全反射！ 光はすべてガラスの中に残る" : "まだ臨界角をこえていない：光は屈折して外に出られる", tx, H * 0.3 + 46, { color: tir ? PL.col("danger") : c, size: 12, align: "center", weight: "700" });
+    // 分兩行：一行寫完會壓到左邊的刻度盤
+    (tir ? ["全反射！", "光はガラスの中だけ"] : ["臨界角より小さい", "光は屈折して出ていく"]).forEach((q, i) => D.text(ctx, q, tx, H * 0.3 + 46 + i * 18, { color: tir ? PL.col("danger") : c, size: 12, align: "center", weight: "700" }));
     fillPill(ctx, 18, 18, "臨界角 θc", PL.fmt(thC, 1) + "°", 110, c);
   };
 

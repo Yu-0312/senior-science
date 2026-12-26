@@ -88,180 +88,12 @@ const escapeHtml = s => String(s == null ? "" : s)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/*
- * 公式是 LaTeX，靜態頁不載入 MathJax，需要轉成可讀文字。
- *
- * 這裡不能用正規表示式處理 \dfrac{}{}：分子分母本身常含有大括號
- * （例如 \dfrac{4\pi^{2}}{g}），單層的 [^{}]* 會整個比對失敗，
- * 接著大括號被剝掉，T² = 4π²L/g 就會變成錯誤的 T² = 4π²gL。
- * 因此改用會數括號深度的小型解析器。
- */
-const GREEK = {
-  pi: "π", theta: "θ", lambda: "λ", mu: "μ", rho: "ρ", alpha: "α", beta: "β",
-  gamma: "γ", Delta: "Δ", delta: "δ", omega: "ω", Omega: "Ω", varepsilon: "ε",
-  epsilon: "ε", phi: "φ", sigma: "σ", tau: "τ", nu: "ν", eta: "η",
-  kappa: "κ", psi: "ψ", varphi: "φ", xi: "ξ", zeta: "ζ", chi: "χ",
-  Gamma: "Γ", Lambda: "Λ", Phi: "Φ", Psi: "Ψ", Sigma: "Σ", Theta: "Θ", Pi: "Π"
-};
+/* 公式：js/formula.js 把 LaTeX 排成 HTML（rich）和純文字（plain，給報讀器），和實驗頁用同一支 */
+const FORMULA = require(path.join(__dirname, "..", "js", "formula.js"));
 
-/*
- * 箭頭與關係符號（2026-11 補齊）
- * 以前表裡沒有的指令一律「直接略過」：N₂ + 3H₂ ⇌ 2NH₃ 變成「N₂+3H₂2NH₃」、
- * 「濃度↑ → 速率↑」掉了箭頭只剩「濃度 → 速率」，三站共 81 條公式在說明頁上意思走樣。
- * tools/tests/formula-text-test.js 會檢查課程裡用到的每一個指令都在這裡有對應。
- */
-const SYMBOLS = {
-  times: "×", cdot: "·", approx: "≈", Rightarrow: " ⇒ ", rightarrow: " → ", to: " → ",
-  leftarrow: " ← ", leftrightarrow: " ↔ ", rightleftharpoons: " ⇌ ", leftrightarrows: " ⇄ ",
-  uparrow: "↑", downarrow: "↓",
-  propto: " ∝ ", pm: "±", mp: "∓", leq: "≤", geq: "≥", neq: "≠", ne: "≠", le: "≤", ge: "≥",
-  equiv: " ≡ ", sim: "∼", gg: " ≫ ", ll: " ≪ ", supset: " ⊃ ", perp: " ⊥ ", parallel: "∥", mid: " | ", oplus: "⊕",
-  nabla: "∇", oint: "∮", langle: "⟨", rangle: "⟩",
-  infty: "∞", ell: "ℓ", hbar: "ℏ", partial: "∂", circ: "°", degree: "°",
-  cdots: "⋯", ldots: "…", dots: "…", sum: "Σ", int: "∫", quad: " ", qquad: "  "
-};
-/* 加在字母上的記號：向量箭頭、平均值橫線、波浪號（Unicode 組合字元） */
-const ACCENTS = { vec: "\u20d7", bar: "\u0304", tilde: "\u0303", dot: "\u0307", hat: "\u0302", overline: "\u0305" };
-const HANDLED = ["dfrac", "frac", "tfrac", "sqrt", "text", "mathrm", "xrightarrow", "overset", "underset", "left", "right"]
-  .concat(Object.keys(GREEK), Object.keys(SYMBOLS), Object.keys(ACCENTS),
-    ["sin", "cos", "tan", "cot", "sec", "csc", "ln", "log", "exp", "arcsin", "arccos", "arctan", "max", "min"]);
-
-/* 上下標：只換 Unicode 有、而且中文字型普遍有字形的字元 */
-// 字母上標只有 ⁿ ⁱ 少數幾個，混用會變成「[A]^m[B]ⁿ」這種一半換一半沒換的寫法，乾脆只換數字與正負號
-const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻" };
-const SUB = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋" };
-function mapScript(body, table) {
-  if (!body) return null;
-  let out = "";
-  for (const c of body) { if (!table[c]) return null; out += table[c]; }
-  return out;
-}
-
-/* LaTeX 用空白當指令名的結尾，那個空白不是真的空格：\Delta P 應該是 ΔP */
-const skipSpace = (src, i) => { while (i < src.length && src[i] === " ") i += 1; return i; };
-
-// 從 index 位置（必須是 "{"）讀出成對的大括號內容
-function readGroup(src, index) {
-  if (src[index] !== "{") return null;
-  let depth = 0;
-  for (let i = index; i < src.length; i += 1) {
-    if (src[i] === "{") depth += 1;
-    else if (src[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return { body: src.slice(index + 1, i), end: i + 1 };
-    }
-  }
-  return null;
-}
-
-// 單一符號（不需要括號保護）
-const isAtomic = s => /^[A-Za-z0-9ℏℓπθλμρσταβγδεφωνηΔΩ]+$/.test(s);
-
-/*
- * 分式的括號規則
- * 「(4π^2)/g L」會被讀成 4π²/(gL)，意思完全相反，因此只要有一邊不是
- * 單一符號，就把整個分式再包一層括號，確保後面接東西時不會被誤讀。
- */
-function fraction(a, b) {
-  if (isAtomic(a) && isAtomic(b)) return a + "/" + b;
-  return "(" + (isAtomic(a) ? a : "(" + a + ")") + "/" + (isAtomic(b) ? b : "(" + b + ")") + ")";
-}
-
-function plainFormula(latex) {
-  const src = String(latex || "");
-  let out = "";
-  let i = 0;
-  while (i < src.length) {
-    const ch = src[i];
-    if (ch !== "\\") {
-      // ^\circ、^\prime：上標的是符號本身，直接交給後面的指令（以前會留下「6.5^°C」）
-      if (ch === "^" && src[i + 1] === "\\") { i += 1; continue; }
-      if (ch === "^" || ch === "_") {
-        const group = readGroup(src, i + 1);
-        const raw = group ? group.body : src[i + 1];
-        const next = group ? group.end : i + 2;
-        if (raw != null && raw !== "\\") {
-          const inner = plainFormula(raw);
-          // ^{\circ}：整個上標就是一個符號時，不留插入號（以前輸出「90^°」）
-          if (ch === "^" && /^\\(circ|prime)$/.test(raw.trim())) { out += inner; i = next; continue; }
-          /*
-           * 數字與正負號換成 Unicode 上下標：N_2 → N₂、Zn^{2+} → Zn²⁺、10^{-15} → 10⁻¹⁵。
-           * 說明頁是給搜尋引擎與列印看的，「H_2SO_4」對學生來說是亂碼。
-           * 字母下標（K_a、E_a）的上下標字形在中文字型裡常常缺字，維持 _ 的寫法。
-           */
-          const mapped = mapScript(inner, ch === "^" ? SUP : SUB);
-          if (mapped != null) { out += mapped; i = next; continue; }
-          // e^{-E_a/RT}：多字元的上標裡有運算子時要包括號，否則讀成 e^-E_a 再除以 RT
-          out += ch + (ch === "^" && inner.length > 1 && /[-+/*=\s]/.test(inner) ? "(" + inner + ")" : inner);
-          i = next; continue;
-        }
-      }
-      if (ch === "{" || ch === "}") { i += 1; continue; }
-      out += ch; i += 1; continue;
-    }
-
-    const name = (src.slice(i + 1).match(/^[a-zA-Z]+/) || [""])[0];
-    if (!name) { i += 2; continue; }                       // \( \) \[ \] \, \; 等
-    let cursor = i + 1 + name.length;
-
-    if (name === "dfrac" || name === "frac" || name === "tfrac") {
-      const a = readGroup(src, cursor);
-      const b = a ? readGroup(src, a.end) : null;
-      if (a && b) {
-        out += fraction(plainFormula(a.body), plainFormula(b.body));
-        i = b.end; continue;
-      }
-    }
-    if (name === "sqrt") {
-      const a = readGroup(src, cursor);
-      if (a) { const inner = plainFormula(a.body); out += "√" + (isAtomic(inner) ? inner : "(" + inner + ")"); i = a.end; continue; }
-    }
-    if (name === "text" || name === "mathrm") {
-      const a = readGroup(src, cursor);
-      // 文字模式裡的間距指令（\, \; \ ）照樣是空白；\cdot、\mu 這類符號也照樣換，不能原樣留下反斜線
-      if (a) { out += a.body.replace(/\\[,;: ]/g, " ").replace(/\\!/g, "").replace(/\\([A-Za-z]+) ?/g, (m, n) => SYMBOLS[n] != null ? SYMBOLS[n] : GREEK[n] || m); i = a.end; continue; }
-    }
-    // \xrightarrow[下方]{上方} → 「 →(上方／下方) 」
-    if (name === "xrightarrow") {
-      let below = "";
-      let j = skipSpace(src, cursor);
-      if (src[j] === "[") { const close = src.indexOf("]", j); below = plainFormula(src.slice(j + 1, close)); j = close + 1; }
-      const a = readGroup(src, skipSpace(src, j));
-      const above = a ? plainFormula(a.body) : "";
-      const label = [above, below].filter(Boolean).join("／");
-      out += " →" + (label ? "(" + label + ")" : "") + " ";
-      i = a ? a.end : j; continue;
-    }
-    // \overset{上}{符號}、\underset{下}{符號} → 「符號(上／下)」
-    if (name === "overset" || name === "underset") {
-      const a = readGroup(src, cursor), b = a ? readGroup(src, a.end) : null;
-      if (a && b) {
-        const base = plainFormula(b.body), note = plainFormula(a.body);
-        out += base.endsWith(")") && name === "underset" ? base.slice(0, -1) + "／" + note + ")" : base + "(" + note + ")";
-        i = b.end; continue;
-      }
-    }
-    if (ACCENTS[name]) {
-      const a = readGroup(src, cursor);
-      if (a) { out += plainFormula(a.body) + ACCENTS[name]; i = a.end; continue; }
-      // \vec B（不加大括號）：記號加在下一個字母上
-      const c = skipSpace(src, cursor);
-      if (/[A-Za-z]/.test(src[c] || "")) { out += src[c] + ACCENTS[name]; i = c + 1; continue; }
-    }
-    if (GREEK[name]) { out += GREEK[name]; i = skipSpace(src, cursor); continue; }
-    if (SYMBOLS[name] != null) { out += SYMBOLS[name]; i = skipSpace(src, cursor); continue; }
-
-    // 函數名要保留：\tan\theta_c 掉了 tan 就變成看不懂的 θ_c
-    const functions = ["sin", "cos", "tan", "cot", "sec", "csc", "ln", "log", "exp",
-      "arcsin", "arccos", "arctan", "max", "min"];
-    if (functions.indexOf(name) >= 0) { out += name + " "; i = skipSpace(src, cursor); continue; }
-
-    if (name === "left" || name === "right") { i = cursor; continue; }
-
-    i = skipSpace(src, cursor);                            // 其餘未知指令直接略過
-  }
-  return out.replace(/\s+/g, " ").trim();
-}
+/* 下標：重點、題目和標籤裡的 V_A、h_min 換成真的下標，和實驗頁（sim-core.js 的 subscripts）同一個寫法 */
+const SUB = /([A-Za-z\u0370-\u03ff₀-₉])_(\([^()]{1,8}\)|[A-Za-z0-9ᵢ]{1,3}|[\u03b1-\u03c9\u4e00-\u9fff])/g;
+const subscripts = html => html.replace(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<[^>]*>)|[^<]+/g, (all, tag) => tag || all.replace(SUB, (m, a, b) => a + "<sub>" + b.replace(/^\(|\)$/g, "") + "</sub>"));
 
 /*
  * 社群分享預覽圖（og:image）。LINE、Facebook、Discord 分享連結時顯示的那張卡片；
@@ -293,7 +125,7 @@ ${OG_IMAGE ? `<meta property="og:image" content="${escapeHtml(OG_IMAGE)}" />
 <meta name="color-scheme" content="dark light" />
 <link rel="icon" type="image/svg+xml" href="${o.base}icons/icon.svg?v=${o.build}" />
 <link rel="apple-touch-icon" href="${o.base}icons/icon-192.png?v=${o.build}" />
-<link rel="stylesheet" href="${o.base}css/style.css?v=${o.build}" />
+${(o.css || []).map(f => `<link rel="stylesheet" href="${o.base}${f}?v=${o.build}" />\n`).join("")}<link rel="stylesheet" href="${o.base}css/style.css?v=${o.build}" />
 <script>
 (function () {
   try {
@@ -315,7 +147,7 @@ ${o.jsonLd ? '<script type="application/ld+json">' + JSON.stringify(o.jsonLd) + 
   </div>
 </header>
 <main class="license-page">
-${o.body}
+${subscripts(o.body)}
 </main>
 </body>
 </html>
@@ -326,7 +158,6 @@ ${o.body}
    單一實驗頁
    --------------------------------------------------------------------------- */
 function experimentPage(exp, mod, moduleIndex, site, prev, next, scene, scope) {
-  const formula = plainFormula(exp.formula);
   const description = (exp.concept || "").slice(0, 150);
   const canonical = site.siteUrl + "p/" + exp.id + ".html";
   const appUrl = "../index.html#" + encodeURIComponent(exp.id);
@@ -360,7 +191,7 @@ ${scene.views.filter(v => v.say).map(v => `      <li><strong>${escapeHtml(v.labe
 
   <section class="license-section">
     <h2>會用到的公式</h2>
-    <p class="static-formula">${escapeHtml(formula)}</p>
+    <p class="static-formula">${FORMULA.rich(exp.formula)}</p>
   </section>
 
   <section class="license-section">
@@ -387,7 +218,7 @@ ${solid}
   return layout({
     title: exp.title + "｜物理實驗室 · " + mod.title,
     description: description,
-    canonical, base: "../", build: site.build,
+    canonical, base: "../", build: site.build, css: ["css/formula.css"],
     body,
     jsonLd: {
       "@context": "https://schema.org",
@@ -407,77 +238,104 @@ ${solid}
 /* ---------------------------------------------------------------------------
    學習單（可列印）
    老師最需要的不是再一個網站，而是一張能印出來帶進教室的紙。
+   正面做實驗、背面寫題目，兩頁 A4。要動哪個量、調哪幾個值、看哪個讀數，都來自
+   tools/lab-data.json（tools/build-lab-data.js 把每個實驗真的做一次量出來的），不是通用的空表格。
    --------------------------------------------------------------------------- */
-function worksheetPage(exp, mod, site, qbank) {
-  const formula = plainFormula(exp.formula);
-  const rows = Array.from({ length: 6 }, (_, i) =>
-    `        <tr><td>${i + 1}</td><td></td><td></td><td></td></tr>`).join("\n");
-  const points = (exp.points || []).slice(0, 3).map(p =>
-    `        <li><span class="ws-box"></span>${escapeHtml(p)}</li>`).join("\n");
-  // 題庫第一題當「動手前先預測」：誘答全是真實迷思，圈選完進模擬驗證
-  const qs = (qbank && qbank[exp.id]) || [];
-  const q1 = qs.length ? qs[0] : null;
-  const q1Opts = q1 ? q1.options.map((o, i) =>
-    `        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">${"ABCD"[i] || "?"}</span>${escapeHtml(o)}</label>`).join("\n") : "";
-  const trapText = q1 ? escapeHtml(q1.hint) : "先寫下一個你覺得大部分人都會搞錯的地方，做完實驗回來看看自己有沒有猜對。";
-  const num = n => `<h2><span class="ws-num">${n}</span>${""}</h2>`;
+const LAB_FILE = path.join(__dirname, "lab-data.json");
+const LAB = fs.existsSync(LAB_FILE) ? JSON.parse(fs.readFileSync(LAB_FILE, "utf8")) : {};
+/* 冪次 → 規律怎麼說。選項固定這幾個，題目才看不出答案 */
+const LAWS = [[1, "成正比"], [2, "和平方成正比"], [0.5, "和平方根成正比"], [-1, "成反比"], [-2, "和平方成反比"]];
+const RARE = { "3": "和立方成正比", "4": "和四次方成正比", "-3": "和立方成反比", "-0.5": "和平方根成反比", "1.5": "平方和立方成正比" };
+const amount = (v, unit) => v + (unit === "°" ? "°" : unit ? " " + unit : "");
+const headed = (name, unit) => name + (unit ? "（" + unit + "）" : "");
+const pickOne = list => `<p class="sheet-pick">${list.map(t => `<span><i class="sheet-box"></i>${escapeHtml(t)}</span>`).join("")}</p>`;
+const blank = n => `<span class="sheet-blank" style="width:${n}em"></span>`;
+
+/* SVG 裡沒有 <sub>：把下標那幾個字縮小往下移，後面的字再移回來 */
+const axisName = (name, unit) => escapeHtml(headed(name, unit)).replace(SUB, (all, a, b, at, whole) => a + '<tspan dy="3" font-size="9">' + b + "</tspan>" + (at + all.length < whole.length ? '<tspan dy="-3">\u200b</tspan>' : ""));
+/* 作圖格子：軸的名字印好，橫軸的刻度照表裡的值，縱軸留給學生自己訂 */
+function plotSvg(d) {
+  const W = 660, H = 300, L = 14, B = H - 34, R = W - 14, T = 24, step = 18, lines = [];
+  for (let x = L; x <= R + 0.5; x += step) lines.push(`<path d="M${x} ${T}V${B}"${Math.round((x - L) / step) % 4 ? "" : ' class="is-main"'}/>`);
+  for (let y = B; y >= T - 0.5; y -= step) lines.push(`<path d="M${L} ${y}H${R}"${Math.round((B - y) / step) % 4 ? "" : ' class="is-main"'}/>`);
+  let ticks = "";
+  if (d) {
+    const xs = d.rows.map(r => r[0]), u = xs[1] - xs[0], even = xs.every((x, i) => !i || Math.abs(x - xs[i - 1] - u) < u * 1e-3), n = xs.length;
+    if (even) {
+      const zero = xs[0] <= u * 2.01, from = zero ? 0 : xs[0] - u, count = Math.round((xs[n - 1] - from) / u), gap = Math.floor((R - L) / step / (count + 0.5)) * step;
+      if (gap >= step) for (let i = zero ? 0 : 1; i <= count; i += 1) ticks += `<text x="${L + i * gap}" y="${B + 14}">${Number((from + i * u).toPrecision(6))}</text>`;
+    }
+  }
+  return `<svg class="sheet-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="作圖用的格子">${lines.join("")}<path class="is-axis" d="M${L} ${T - 6}V${B}H${R + 6}"/>${ticks}<text class="is-name" x="${L + 6}" y="14" text-anchor="start">${d ? axisName(d.y, d.yu) : ""}</text><text class="is-name" x="${R}" y="${H - 4}" text-anchor="end">${d ? axisName(d.x, d.xu) : ""}</text></svg>`;
+}
+
+/* 找規律：問法跟著量到的關係走。回傳 [題目 HTML, 答案文字] */
+function lawBlock(d) {
+  const x = "「" + d.x + "」", y = "「" + d.y + "」";
+  if (d.p != null) {
+    const k = d.pair ? d.pair[1] / d.pair[0] : Math.abs(d.p) % 1 ? 4 : 2, times = Number(Math.pow(k, d.p).toPrecision(3)), said = LAWS.find(l => l[0] === d.p);
+    const list = LAWS.map(l => l[1]); if (!said) list[1] = RARE[String(d.p)];
+    return [`<p>${escapeHtml(d.pair ? x + "從 " + amount(d.pair[0], d.xu) + " 變成 " + amount(d.pair[1], d.xu) + "，是原來的 " + Math.round(k) + " 倍" : x + "變成原來的 " + k + " 倍時")}，${escapeHtml(y)}會是原來的 ${blank(4)} 倍。</p>
+      <p>所以${escapeHtml(y)}和${escapeHtml(x)}的關係是：</p>
+      ${pickOne(list.concat("都不是"))}`, times + " 倍，" + (said ? said[1] : RARE[String(d.p)]) + "。"];
+  }
+  if (d.turn) {
+    const top = d.turn > 0;
+    return [`<p>${escapeHtml(x)}從小調到大，${escapeHtml(y)}先 ${blank(4)} 再 ${blank(4)}。</p>
+      <p>${escapeHtml(y)}最${top ? "大" : "小"}的時候，${escapeHtml(x)}大約是 ${blank(6)}${d.xu ? " " + escapeHtml(d.xu) : ""}。表裡的值不夠細，就回實驗在那附近多量幾個。</p>`,
+    "先變" + (top ? "大再變小" : "小再變大") + "，轉折大約在 " + amount(d.at, d.xu) + "。"];
+  }
+  const dir = d.way > 0 ? "一直變大" : "一直變小", pace = { even: "一樣多", more: "越來越多", less: "越來越少" }[d.pace];
+  return [`<p>${escapeHtml(x)}從小調到大，${escapeHtml(y)}：</p>
+      ${pickOne(["一直變大", "一直變小", "先變大再變小"])}
+      ${pace ? `<p>${escapeHtml(x)}每次多一樣多，${escapeHtml(y)}每次改變的量：</p>
+      ${pickOne(["一樣多", "越來越多", "越來越少"])}` : `<p>改變最明顯的一段，是${escapeHtml(x)}在 ${blank(4)} 到 ${blank(4)} 之間。</p>`}`, dir + (pace ? "，每次改變的量" + pace : "") + "。"];
+}
+
+function worksheetPage(exp, mod, site, qbank, qr) {
+  const d = LAB[exp.id], url = site.siteUrl + "#" + exp.id, qs = ((qbank && qbank[exp.id]) || []).slice(0, 2);
+  const law = d && lawBlock(d), first = d && d.rows[0], last = d && d.rows[d.rows.length - 1], keep = d && (d.keep || []).map(k => k[0] + " " + amount(k[1], k[2])).join("、");
+  const rows = (d ? d.rows : [1, 2, 3, 4, 5, 6].map(() => ["", ""])).map(r => `        <tr><td>${r[0]}</td><td></td><td></td></tr>`).join("\n");
+  const say = t => escapeHtml(t), lines = n => Array.from({ length: n }, () => `<p class="sheet-line"></p>`).join("");
+  const questions = qs.map((q, i) => `
+    <section class="sheet-block">
+      <h2><span class="sheet-num">${i + 6}</span>${q.type === "計算題" ? "算一算" : "想一想"}</h2>
+      <p>${say(q.prompt)}</p>
+      <ol class="sheet-options">${q.options.map((o, k) => `<li><b>${"ABCD"[k]}</b>${say(o)}</li>`).join("")}</ol>
+      ${q.type === "計算題" ? `<p class="sheet-small">算式</p><div class="sheet-space"></div>` : `<p class="sheet-small">為什麼不是其他三個？</p>${lines(2)}`}
+    </section>`).join("");
+  const key = !d && !qs.length ? "" : `
+  <details class="sheet-key">
+    <summary>老師看：答案（不會印出來）</summary>
+    ${d ? `<div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>${say(headed(d.x, d.xu))}</th><th>${say(headed(d.y, d.yu))}</th></tr></thead><tbody>${d.rows.map(r => `<tr><td>${r[0]}</td><td>${say(r[1])}</td></tr>`).join("")}</tbody></table></div>
+    <p><b>規律</b>　${say(law[1])}</p>` : ""}
+    ${qs.map((q, i) => `<p><b>第 ${i + 6} 題</b>　${"ABCD"[q.correct]}。${say(q.answer)}</p>`).join("\n    ")}
+  </details>`;
 
   const body = `  <div class="worksheet">
+    <div class="sheet-front">
     <div class="worksheet-head">
       <div>
-        <p class="license-kicker">模組${escapeHtml(mod.no)} · ${escapeHtml(mod.title)}</p>
-        <h1>${escapeHtml(exp.title)}　學習單</h1>
+        <p class="license-kicker">模組${say(mod.no)} · ${say(mod.title)}</p>
+        <h1>${say(exp.title)}</h1>
+        <p class="sheet-who"><span>班級</span><span>座號</span><span>姓名</span></p>
       </div>
-      <div class="worksheet-meta">
-        <span>班級 ____________</span>
-        <span>座號 ______</span>
-        <span>姓名 ____________</span>
-      </div>
+      <figure class="sheet-qr">${qr.svg(url)}<figcaption>掃了直接開實驗</figcaption></figure>
     </div>
 
-    <section class="worksheet-block ws-mission">
-      <h2><span class="ws-num">1</span>本次任務</h2>
-      <p class="ws-hook">打開模擬，操作、量測、作圖，最後用數據說明你的結論。下面三件事都做到，任務就完成了：</p>
-      <ul class="ws-goals">
-${points}
-      </ul>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">1</span>先猜</h2>
+${d ? `      <p>把「${say(d.x)}」從 ${say(amount(first[0], d.xu))} 調到 ${say(amount(last[0], d.xu))}，其他都不動，「${say(d.y)}」會怎麼變？</p>
+      ${pickOne(["變大", "變小", "先變大再變小", "幾乎不變"])}
+      <p class="sheet-small">我這樣想，是因為</p>${lines(1)}` : `      <p>還沒打開實驗之前，先寫下你覺得會看到什麼。</p>${lines(2)}`}
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">2</span>大部分的人第一次都會在這裡出錯</h2>
-      <div class="ws-trap">
-        <p>${trapText}</p>
-      </div>
-      <p class="ws-trap-note">先記住這一點，做完實驗回來看看自己有沒有犯這個錯。</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">3</span>動手前，先預測（圈選你的答案）</h2>
-${q1 ? `      <p>${escapeHtml(q1.prompt)}</p>
-      <div class="ws-predict">
-${q1Opts}
-      </div>
-      <p class="worksheet-lines">我的理由：_______________________________________________________</p>` :
-`      <p>先不要動手。看著實驗目標，寫下你預期會看到什麼現象、哪個量會變大：</p>
-      <p class="worksheet-lines">我的預測：_______________________________________________________</p>`}
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">4</span>操作步驟檢核（做到才打勾）</h2>
-      <div class="ws-step"><span class="ws-box"></span>打開模擬，先只改<strong>一個</strong>變因，其他滑桿固定。</div>
-      <div class="ws-step"><span class="ws-box"></span>記錄改變前的讀值，再慢慢改變它，觀察哪個量跟著變。</div>
-      <div class="ws-step"><span class="ws-box"></span>換另一個變因重做一次，比較兩次的差別。</div>
-      <div class="ws-step"><span class="ws-box"></span>把數據填進下面的表格，完成作圖與斜率計算。</div>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">5</span>資料記錄</h2>
-      <p>每次只改變一個變因，其餘固定。把改變的量與量測到的量記在表格裡（單位記得先寫）。</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">2</span>動手量</h2>
+${d ? `      <p>只動「${say(d.x)}」，照左邊的值一個一個調，把畫面上的「${say(d.y)}」抄下來。${keep ? "其他維持一打開的樣子：" + say(keep) + "。" : ""}</p>` : `      <p>一次只改一個量，其他維持一打開的樣子。先寫下你要改的量、要看的量和單位。</p>`}
       <div class="worksheet-table-wrap">
       <table class="worksheet-table">
-        <thead>
-          <tr><th>次數</th><th>改變的量（　　　　）</th><th>量測到的量（　　　　）</th><th>備註</th></tr>
-        </thead>
+        <thead><tr><th>${d ? say(headed(d.x, d.xu)) : "改變的量："}</th><th>${d ? say(headed(d.y, d.yu)) : "量到的量："}</th><th>自己再算的量：</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
@@ -485,40 +343,46 @@ ${rows}
       </div>
     </section>
 
-    <section class="worksheet-block worksheet-grid-block">
-      <h2><span class="ws-num">6</span>作圖</h2>
-      <p>把資料點畫上去，如果不是直線，想想看要把哪一軸換成平方、平方根或倒數才會變直。</p>
-      <div class="worksheet-grid" aria-hidden="true"></div>
+    <section class="sheet-block is-plot">
+      <h2><span class="sheet-num">3</span>畫圖</h2>
+      <p>${d ? "縱軸的刻度自己訂，讓點散開到大半張格子。" : "橫軸放改變的量，縱軸放量到的量，刻度自己訂。"}如果連起來是彎的，試試把其中一個量平方、開根號或取倒數，寫在表格第三欄再畫一次。</p>
+      ${plotSvg(d)}
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">7</span>由圖求值</h2>
-      <p class="worksheet-lines">直線斜率 = ________________　　截距 = ________________</p>
-      <p class="worksheet-lines">由斜率求得的物理量 = ________________</p>
-      <p class="worksheet-lines">與公認值的誤差 = ____________ %　　可能的誤差來源：____________________</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">4</span>找規律</h2>
+${d ? "      " + law[0] : `      <p>你發現了什麼？用「什麼變大，什麼就跟著怎麼變」的句子寫。</p>${lines(3)}`}
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">8</span>一句話結論</h2>
-      <p class="ws-hook">如果只能說一句話，你會怎麼跟沒做過這個實驗的人解釋你發現了什麼？</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
+    </div>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">5</span>用公式驗算</h2>
+      <p>會用到的公式：<span class="sheet-formula">${FORMULA.rich(exp.formula)}</span></p>
+      <p>從表裡挑一組數據代進去，和量到的比比看。</p>
+      <div class="sheet-space"></div>
+      <p>算出來是 ${blank(7)}，量到的是 ${blank(7)}，差了 ${blank(5)} %。</p>
+    </section>
+${questions}
+
+    <section class="sheet-block">
+      <h2><span class="sheet-num">${qs.length + 6}</span>一句話結論</h2>
+      <p>跟沒做過這個實驗的人說：你發現了什麼？</p>${lines(2)}
     </section>
 
-    <p class="worksheet-foot">物理實驗室（${escapeHtml(site.siteUrl)}）· 採 CC BY-NC-SA 4.0 授權，歡迎教學使用與改編</p>
+    <p class="worksheet-foot">物理實驗室（${say(site.siteUrl)}）· 採 CC BY-NC-SA 4.0 授權，歡迎教學使用與改編</p>
   </div>
 
   <div class="worksheet-actions">
     <button type="button" onclick="window.print()">列印這張學習單</button>
-    <a href="${escapeHtml(exp.id)}.html">回到實驗說明</a>
-  </div>`;
-
+    <span>正反兩面 A4</span>
+    <a href="${say(exp.id)}.html">回到實驗說明</a>
+  </div>${key}`;
 
   return layout({
     title: exp.title + " 學習單｜物理實驗室",
-    description: "可列印的「" + exp.title + "」實驗學習單，含資料記錄表格、作圖區與由圖求值欄位。",
+    description: "可列印的「" + exp.title + "」學習單，正反兩面 A4：" + (d ? "量「" + d.x + "」和「" + d.y + "」的關係，" : "") + "有記錄表、作圖格子、題目和老師用的答案。",
     canonical: site.siteUrl + "p/worksheet-" + exp.id + ".html",
-    base: "../", build: site.build,
+    base: "../", build: site.build, css: ["css/formula.css", "css/sheet.css"],
     body
   });
 }
@@ -595,6 +459,7 @@ function main() {
   const conf = { siteUrl, build: site.build || "dev" };
   // 日文版是在 ja/ 底下跑同一支腳本，那裡沒有 build-ja.js；考試範圍是台灣的，日文版改寫模組的冊別
   const zh = fs.existsSync(path.join(ROOT, "tools", "build-ja.js"));
+  const qr = require(path.join(ROOT, "js/qr.js"));
 
   /*
    * 不整個刪掉重建：直接覆寫。
@@ -617,7 +482,7 @@ function main() {
     fs.writeFileSync(path.join(OUT_DIR, pageName),
       experimentPage(item.exp, item.mod, i, conf, prev, next, scenes[item.exp.id], zh && curriculum.scopeOf(item.exp.id)), "utf8");
     fs.writeFileSync(path.join(OUT_DIR, sheetName),
-      worksheetPage(item.exp, item.mod, conf, qbank), "utf8");
+      worksheetPage(item.exp, item.mod, conf, qbank, qr), "utf8");
     written.add(pageName); written.add(sheetName);
   });
 
@@ -680,4 +545,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { plainFormula, HANDLED };
+module.exports = {};

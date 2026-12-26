@@ -568,7 +568,7 @@
     if (a !== 0 && (a >= 1e5 || a < 1e-3)) return PL.sci(v, 2);
     return String(Number(v.toPrecision(3)));
   }
-  const withUnit = (v, u) => nice(v) + (u ? " " + u : "");
+  const withUnit = (v, u) => nice(v) + PL.unitText(u);
   const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   const TREND = {

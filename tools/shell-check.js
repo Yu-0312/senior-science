@@ -21,7 +21,7 @@
  *   · 實驗頁的 Ctrl／⌘+R 被攔下來當成「重設實驗」，沒辦法重新整理
  *   · 自訂實驗室放著不動也每秒重畫 60 次
  *
- * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」。
+ * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」、考試範圍、老師派作業。
  *
  * 每一項都留在這裡。和 stage-fit-check.js 一樣不在 run-all 之列（CI 沒有瀏覽器），發佈前手動跑。
  */
@@ -65,7 +65,7 @@ const section = t => console.log("\n=== " + t + " ===");
     const page = await ctx.newPage();
     page.errors = [];
     page.on("pageerror", e => page.errors.push(e.message));
-    // 外部資源（字型、MathJax）不影響這裡要驗的事，擋掉讓測試不依賴網路
+    // 外部資源（Google Fonts）不影響這裡要驗的事，擋掉讓測試不依賴網路
     await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     if (opts.route) await opts.route(page);
     await page.goto(base + url);
@@ -332,6 +332,66 @@ const section = t => console.log("\n=== " + t + " ===");
   }
 
   /* ------------------------------------------------------------------ */
+  section("考試範圍");
+  {
+    const p = await open("/index.html");
+    const cat = () => p.evaluate(() => ({ tabs: Array.from(document.querySelectorAll("#catalog-modules .catalog-tab")).filter(t => t.checkVisibility()).length, ids: Array.from(document.querySelectorAll("#catalog-panel .catalog-exp")).map(a => a.getAttribute("href").slice(1)) }));
+    const all = await cat(), plan = () => p.evaluate(() => document.querySelector("#plan-preview").textContent), whole = await plan();
+    await p.selectOption("#catalog-scope", "gsat"); await p.waitForTimeout(250);
+    const some = await cat(), wrong = await p.evaluate(ids => ids.filter(id => !PhysicsLabCurriculum.scopeOf(id).fits("gsat")), some.ids);
+    ok(all.tabs === 12 && some.tabs > 0 && some.tabs < 12 && some.ids.length && !wrong.length, "選「學測範圍」，目錄只剩範圍內的模組和實驗", some.tabs + " 個模組，第一個有 " + some.ids.length + " 個實驗");
+    ok(await plan() !== whole, "每日計劃的估計跟著變", whole + " → " + await plan());
+    // 實驗頁的「下一個」也只走範圍內的；重新整理還記得
+    await p.goto(base + "/index.html#" + some.ids[0]); await p.waitForTimeout(1500);
+    const next = [];
+    for (let i = 0; i < 4; i += 1) { const id = await p.evaluate(() => (document.querySelector("#nav-next").getAttribute("href") || "").slice(1)); if (!id) break; next.push(id); await p.evaluate(h => { location.hash = h; }, "#" + id); await p.waitForTimeout(500); }
+    ok(next.length === 4 && await p.evaluate(ids => ids.every(id => PhysicsLabCurriculum.scopeOf(id).fits("gsat")), next), "連按四次下一個實驗，都在學測範圍裡", next.join(" → "));
+    await p.goto(base + "/index.html"); await p.reload(); await p.waitForTimeout(700);
+    ok(await p.evaluate(() => document.querySelector("#catalog-scope").value === "gsat"), "重新整理後還記得範圍");
+    ok(!p.errors.length, "沒有 JS 錯誤", p.errors.join(" | "));
+    await p.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("老師派作業");
+  {
+    // 老師：挑三個實驗、取名稱、拿到連結和 QR code
+    const t = await open("/index.html");
+    await t.click("#btn-homework"); await t.waitForSelector(".hw-bar"); await t.waitForTimeout(300);
+    const row = i => t.locator("#catalog-panel .catalog-exp").nth(i);
+    await row(0).click(); await row(2).click(); await row(2).press("Space"); await row(1).press("Space");      // 按兩次是取消，鍵盤也能選
+    await t.click('.catalog-tab[data-mod="shm"]'); await t.waitForTimeout(200); await row(1).click();
+    await t.fill(".hw-name", "第三章 練習"); await t.waitForTimeout(200);
+    const link = await t.$eval(".hw-url", n => n.value), picked = await t.evaluate(() => PhysicsLabCurriculum.modules.flatMap(m => m.experiments.map(e => e.id)));
+    const ids = (link.match(/l=([^&]+)/) || [])[1] || "";
+    ok(ids.split(".").length === 3 && ids.split(".").every(id => picked.includes(id)) && t.url().indexOf("#hw?") < 0, "從目錄點三個實驗（滑鼠、鍵盤都行），得到一個連結", link.replace(base, ""));
+    await t.click('.hw-bar button:has-text("QR code")'); await t.waitForSelector(".hw-qr svg", { timeout: 5000 }).catch(() => {});
+    ok(await t.evaluate(() => !!document.querySelector(".hw-qr svg path")), "同一個連結的 QR code，在瀏覽器裡自己畫");
+    ok(!t.errors.length, "老師這邊沒有 JS 錯誤", t.errors.join(" | "));
+    await t.context().close();
+
+    // 學生：打開連結，照順序做，做完把結果貼回去
+    const s = await open(link.replace(base, ""), { viewport: { width: 390, height: 844 } });
+    ok(await s.evaluate(() => /第三章 練習/.test(document.querySelector("#hw-view").innerText) && document.querySelectorAll(".hw-list > *").length === 3 && document.documentElement.scrollWidth <= innerWidth), "手機打開作業：名稱、三個實驗，沒有左右捲動");
+    await s.click(".hw-go"); await s.waitForSelector("#sim-root .path-card", { timeout: 20000 }); await s.waitForTimeout(700);
+    const at = await s.evaluate(() => ({ id: location.hash.slice(1), crumb: document.querySelector("#exp-crumb").innerText, next: document.querySelector("#nav-next").getAttribute("href") }));
+    ok(at.id === ids.split(".")[0] && /作業\s*1 \/ 3/.test(at.crumb) && at.next === "#" + ids.split(".")[1], "開始做第一個；上面寫作業 1 / 3，下一個照作業的順序", JSON.stringify(at).replace(/\\n/g, " "));
+    await s.evaluate(list => { const m = {}; list.slice(0, 2).forEach((id, i) => { m[id] = { s: "use", d: ["guess", "try", "why", "use"], r: 3 - i, n: 3 }; }); localStorage.setItem("pl-path", JSON.stringify(m)); }, ids.split("."));
+    await s.goto(base + "/index.html#hw"); await s.reload(); await s.waitForSelector(".hw-out", { state: "attached" }); await s.waitForTimeout(300);
+    await s.click(".hw-hand summary");      // 還沒全部做完時收著，要交再打開
+    await s.fill(".hw-who input", "12 王小明"); await s.waitForTimeout(100);
+    const out = await s.$eval(".hw-out", n => n.value);
+    ok(/12 王小明/.test(out) && (out.match(/：做完/g) || []).length === 2 && /3\/3/.test(out) && /還沒做/.test(out), "做完兩個之後的結果：座號姓名、每個實驗做完沒、答對幾題", out.replace(/\n/g, " ⏎ "));
+    await s.evaluate(id => { location.hash = "#" + id; }, ids.split(".")[2]); await s.waitForTimeout(1500);
+    ok(await s.evaluate(() => document.querySelector("#nav-next").getAttribute("href") === "#hw"), "最後一個實驗的「下一個」是回到作業清單");
+    ok(!s.errors.length, "學生這邊沒有 JS 錯誤", s.errors.join(" | "));
+    await s.context().close();
+    const bad = await open("/index.html#hw?l=nope");
+    ok(/連結不完整/.test(await bad.evaluate(() => document.querySelector("#hw-view").innerText)) && !bad.errors.length, "連結壞掉時說清楚，不停在空白頁");
+    await bad.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
   section("鍵盤與語意");
   {
     const p = await open("/index.html#pendulum", { wait: 1500 });
@@ -370,7 +430,7 @@ const section = t => console.log("\n=== " + t + " ===");
     }));
     ok(cat.selected === "newton" && cat.links, "首頁目錄用方向鍵換模組，實驗都是連結", cat.title);
     ok(cat.sidebar === "none", "首頁不放側欄（目錄只有一份）");
-    // 首頁不會觸發 MathJax：上面不可以留著 \\( … \\) 這種要等排版的原始碼
+    // 首頁不會觸發公式排版：上面不可以留著 \\( … \\) 這種原始碼
     ok(await p.evaluate(() => !/\\\(|\\\[/.test(document.querySelector("#home-view").innerText)), "首頁沒有未排版的公式原始碼");
     await p.context().close();
   }

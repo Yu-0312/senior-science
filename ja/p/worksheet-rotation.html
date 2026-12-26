@@ -4,11 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>剛体の回転と慣性モーメント ワークシート｜物理実験室</title>
-<meta name="description" content="印刷できる「剛体の回転と慣性モーメント」のワークシートです。データの記録表、グラフ用紙、グラフから値を求める欄があります。" />
+<meta name="description" content="印刷できる「剛体の回転と慣性モーメント」のワークシート。A4 の両面：「外から加える力のモーメント τ」と「角加速度 α」の関係を測る。記録表、グラフ用のます目、問題、先生用の答えつき。" />
 <link rel="canonical" href="https://senior-science.vercel.app/ja/p/worksheet-rotation.html" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="剛体の回転と慣性モーメント ワークシート｜物理実験室" />
-<meta property="og:description" content="印刷できる「剛体の回転と慣性モーメント」のワークシートです。データの記録表、グラフ用紙、グラフから値を求める欄があります。" />
+<meta property="og:description" content="印刷できる「剛体の回転と慣性モーメント」のワークシート。A4 の両面：「外から加える力のモーメント τ」と「角加速度 α」の関係を測る。記録表、グラフ用のます目、問題、先生用の答えつき。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/ja/p/worksheet-rotation.html" />
 <meta property="og:site_name" content="物理実験室" />
@@ -19,9 +19,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-1935" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-1935" />
-<link rel="stylesheet" href="../css/style.css?v=20261226-1935" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261226-2106" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261226-2106" />
+<link rel="stylesheet" href="../css/formula.css?v=20261226-2106" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261226-2106" />
+<link rel="stylesheet" href="../css/style.css?v=20261226-2106" />
 <script>
 (function () {
   try {
@@ -43,103 +45,96 @@
 </header>
 <main class="license-page">
   <div class="worksheet">
+    <div class="sheet-front">
     <div class="worksheet-head">
       <div>
         <p class="license-kicker">単元5 · 円運動と万有引力</p>
-        <h1>剛体の回転と慣性モーメント　ワークシート</h1>
+        <h1>剛体の回転と慣性モーメント</h1>
+        <p class="sheet-who"><span>組</span><span>番</span><span>名前</span></p>
       </div>
-      <div class="worksheet-meta">
-        <span>クラス ____________</span>
-        <span>番号 ______</span>
-        <span>名前 ____________</span>
-      </div>
+      <figure class="sheet-qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code"><path fill="#fff" d="M0 0h41v41H0z"/><path fill="#111" d="M4 4h7v1h-7zM12 4h5v1h-5zM18 4h2v1h-2zM21 4h2v1h-2zM25 4h3v1h-3zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM21 5h1v1h-1zM23 5h1v1h-1zM25 5h2v1h-2zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h3v1h-3zM17 6h1v1h-1zM19 6h1v1h-1zM23 6h1v1h-1zM25 6h1v1h-1zM28 6h1v1h-1zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h3v1h-3zM18 7h1v1h-1zM21 7h2v1h-2zM24 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h3v1h-3zM18 8h1v1h-1zM22 8h3v1h-3zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM20 9h1v1h-1zM23 9h1v1h-1zM25 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h2v1h-2zM15 11h1v1h-1zM19 11h4v1h-4zM25 11h3v1h-3zM4 12h1v1h-1zM8 12h1v1h-1zM10 12h3v1h-3zM14 12h2v1h-2zM21 12h5v1h-5zM27 12h7v1h-7zM36 12h1v1h-1zM4 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM14 13h2v1h-2zM17 13h4v1h-4zM22 13h1v1h-1zM25 13h1v1h-1zM27 13h1v1h-1zM29 13h1v1h-1zM33 13h3v1h-3zM5 14h2v1h-2zM10 14h1v1h-1zM15 14h2v1h-2zM19 14h1v1h-1zM21 14h1v1h-1zM27 14h2v1h-2zM33 14h1v1h-1zM5 15h3v1h-3zM9 15h1v1h-1zM11 15h2v1h-2zM15 15h2v1h-2zM18 15h2v1h-2zM21 15h7v1h-7zM30 15h1v1h-1zM4 16h2v1h-2zM7 16h1v1h-1zM10 16h5v1h-5zM16 16h3v1h-3zM22 16h1v1h-1zM24 16h1v1h-1zM27 16h2v1h-2zM30 16h4v1h-4zM35 16h2v1h-2zM4 17h1v1h-1zM6 17h1v1h-1zM8 17h1v1h-1zM12 17h2v1h-2zM15 17h1v1h-1zM20 17h2v1h-2zM23 17h1v1h-1zM25 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM33 17h1v1h-1zM5 18h1v1h-1zM7 18h4v1h-4zM12 18h2v1h-2zM16 18h3v1h-3zM20 18h1v1h-1zM22 18h2v1h-2zM25 18h1v1h-1zM27 18h1v1h-1zM29 18h2v1h-2zM34 18h2v1h-2zM4 19h2v1h-2zM9 19h1v1h-1zM12 19h2v1h-2zM15 19h4v1h-4zM21 19h1v1h-1zM23 19h3v1h-3zM27 19h6v1h-6zM5 20h1v1h-1zM9 20h3v1h-3zM13 20h1v1h-1zM16 20h4v1h-4zM21 20h1v1h-1zM24 20h3v1h-3zM28 20h1v1h-1zM30 20h1v1h-1zM32 20h1v1h-1zM35 20h1v1h-1zM4 21h3v1h-3zM14 21h1v1h-1zM17 21h1v1h-1zM19 21h3v1h-3zM25 21h3v1h-3zM33 21h2v1h-2zM4 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM17 22h3v1h-3zM22 22h1v1h-1zM24 22h1v1h-1zM27 22h1v1h-1zM29 22h3v1h-3zM33 22h1v1h-1zM35 22h1v1h-1zM4 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM11 23h4v1h-4zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM26 23h1v1h-1zM28 23h4v1h-4zM4 24h3v1h-3zM10 24h2v1h-2zM13 24h3v1h-3zM17 24h1v1h-1zM20 24h1v1h-1zM23 24h1v1h-1zM26 24h2v1h-2zM30 24h1v1h-1zM32 24h2v1h-2zM35 24h2v1h-2zM4 25h6v1h-6zM12 25h1v1h-1zM14 25h1v1h-1zM16 25h2v1h-2zM22 25h3v1h-3zM27 25h1v1h-1zM35 25h1v1h-1zM6 26h1v1h-1zM8 26h5v1h-5zM14 26h3v1h-3zM18 26h2v1h-2zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h3v1h-3zM33 26h3v1h-3zM6 27h1v1h-1zM11 27h1v1h-1zM13 27h1v1h-1zM16 27h2v1h-2zM19 27h3v1h-3zM25 27h1v1h-1zM27 27h1v1h-1zM29 27h2v1h-2zM36 27h1v1h-1zM4 28h4v1h-4zM9 28h2v1h-2zM14 28h1v1h-1zM18 28h1v1h-1zM21 28h1v1h-1zM23 28h4v1h-4zM28 28h5v1h-5zM12 29h2v1h-2zM15 29h1v1h-1zM17 29h1v1h-1zM19 29h2v1h-2zM22 29h1v1h-1zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM4 30h7v1h-7zM12 30h4v1h-4zM17 30h5v1h-5zM24 30h3v1h-3zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h2v1h-2zM35 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM18 31h1v1h-1zM20 31h3v1h-3zM25 31h1v1h-1zM28 31h1v1h-1zM32 31h1v1h-1zM35 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h1v1h-1zM14 32h1v1h-1zM18 32h1v1h-1zM22 32h1v1h-1zM24 32h1v1h-1zM28 32h6v1h-6zM35 32h2v1h-2zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h1v1h-1zM15 33h2v1h-2zM20 33h1v1h-1zM23 33h1v1h-1zM26 33h3v1h-3zM30 33h3v1h-3zM34 33h2v1h-2zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h2v1h-2zM16 34h2v1h-2zM20 34h4v1h-4zM26 34h1v1h-1zM30 34h3v1h-3zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM16 35h1v1h-1zM21 35h5v1h-5zM27 35h3v1h-3zM33 35h1v1h-1zM4 36h7v1h-7zM12 36h3v1h-3zM16 36h1v1h-1zM18 36h4v1h-4zM24 36h7v1h-7zM36 36h1v1h-1z"/></svg><figcaption>読み取ると実験が開く</figcaption></figure>
     </div>
 
-    <section class="worksheet-block ws-mission">
-      <h2><span class="ws-num">1</span>今回の課題</h2>
-      <p class="ws-hook">シミュレーションを開いて、操作し、測定し、グラフを描き、最後にデータを使って結論を説明します。次の 3 つができたら課題は完了です。</p>
-      <ul class="ws-goals">
-        <li><span class="ws-box"></span>τ = Iα は運動方程式の回転版</li>
-        <li><span class="ws-box"></span>慣性モーメントは回転の慣性</li>
-        <li><span class="ws-box"></span>質量が軸から遠いほど回しにくい</li>
-      </ul>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">1</span>予想</h2>
+      <p>「外から加える力のモーメント τ」を 2 N·m から 12 N·m まで変えます。ほかはそのままです。「角加速度 α」はどう変わりますか？</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>大きくなる</span><span><i class="sheet-box"></i>小さくなる</span><span><i class="sheet-box"></i>大きくなってから小さくなる</span><span><i class="sheet-box"></i>ほとんど変わらない</span></p>
+      <p class="sheet-small">そう考えた理由</p><p class="sheet-line"></p>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">2</span>初めてのときに多くの人がまちがえるところ</h2>
-      <div class="ws-trap">
-        <p>同じ質量でも、軸から遠いほどどうなるだろう。</p>
-      </div>
-      <p class="ws-trap-note">ここを覚えておいて、実験が終わったら同じまちがいをしていないか見てみます。</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">3</span>やる前に予想する（答えに○をつける）</h2>
-      <p>同じ重さの棒が 2 本あり、1 本は重さが真ん中に、もう 1 本は両端に集まっています。真ん中を持って左右に回すとき、回しにくいのはどちらですか？</p>
-      <div class="ws-predict">
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">A</span>真ん中に集まっているほう</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">B</span>両端に集まっているほう</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">C</span>同じ。重さが同じだから</label>
-        <label class="ws-pick"><input type="checkbox" disabled><span class="ws-pick-key">D</span>同じ。長さが同じだから</label>
-      </div>
-      <p class="worksheet-lines">理由：_______________________________________________________</p>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">4</span>手順のチェック（できたら ✓）</h2>
-      <div class="ws-step"><span class="ws-box"></span>シミュレーションを開き、まず<strong>1 つ</strong>の条件だけを変えて、ほかのスライダーは固定する。</div>
-      <div class="ws-step"><span class="ws-box"></span>変える前の値を記録してから少しずつ変え、どの量がいっしょに変わるか見る。</div>
-      <div class="ws-step"><span class="ws-box"></span>別の条件でもう一度やり、2 回の違いを比べる。</div>
-      <div class="ws-step"><span class="ws-box"></span>データを下の表に書きこみ、グラフを描いて傾きを計算する。</div>
-    </section>
-
-    <section class="worksheet-block">
-      <h2><span class="ws-num">5</span>データの記録</h2>
-      <p>1 回に変える条件は 1 つだけで、ほかは固定します。変えた量と測った量を表に書きます（先に単位を書いておきます）。</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">2</span>測る</h2>
+      <p>動かすのは「外から加える力のモーメント τ」だけです。左の値に順に合わせ、画面の「角加速度 α」を書き写します。ほかは開いたときのまま：慣性モーメント I 4 kg·m²。</p>
       <div class="worksheet-table-wrap">
       <table class="worksheet-table">
-        <thead>
-          <tr><th>回</th><th>変えた量（　　　　）</th><th>測った量（　　　　）</th><th>メモ</th></tr>
-        </thead>
+        <thead><tr><th>外から加える力のモーメント τ（N·m）</th><th>角加速度 α（rad/s²）</th><th>計算した量：</th></tr></thead>
         <tbody>
-        <tr><td>1</td><td></td><td></td><td></td></tr>
-        <tr><td>2</td><td></td><td></td><td></td></tr>
-        <tr><td>3</td><td></td><td></td><td></td></tr>
-        <tr><td>4</td><td></td><td></td><td></td></tr>
-        <tr><td>5</td><td></td><td></td><td></td></tr>
-        <tr><td>6</td><td></td><td></td><td></td></tr>
+        <tr><td>2</td><td></td><td></td></tr>
+        <tr><td>4</td><td></td><td></td></tr>
+        <tr><td>6</td><td></td><td></td></tr>
+        <tr><td>8</td><td></td><td></td></tr>
+        <tr><td>10</td><td></td><td></td></tr>
+        <tr><td>12</td><td></td><td></td></tr>
         </tbody>
       </table>
       </div>
     </section>
 
-    <section class="worksheet-block worksheet-grid-block">
-      <h2><span class="ws-num">6</span>グラフ</h2>
-      <p>データの点を描きます。直線にならなければ、どちらかの軸を 2 乗、平方根、逆数のどれにすればまっすぐになるか考えます。</p>
-      <div class="worksheet-grid" aria-hidden="true"></div>
+    <section class="sheet-block is-plot">
+      <h2><span class="sheet-num">3</span>グラフ</h2>
+      <p>縦軸の目盛りは自分で決め、点がます目いっぱいに広がるようにする。つないで曲線になったら、どちらかの量を 2 乗、平方根、逆数にして表の 3 列目に書き、もう一度かいてみる。</p>
+      <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="グラフ用のます目"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="14" y="280">0</text><text x="104" y="280">2</text><text x="194" y="280">4</text><text x="284" y="280">6</text><text x="374" y="280">8</text><text x="464" y="280">10</text><text x="554" y="280">12</text><text class="is-name" x="20" y="14" text-anchor="start">角加速度 α（rad/s²）</text><text class="is-name" x="646" y="296" text-anchor="end">外から加える力のモーメント τ（N·m）</text></svg>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">7</span>グラフから値を求める</h2>
-      <p class="worksheet-lines">直線の傾き = ________________　　切片 = ________________</p>
-      <p class="worksheet-lines">傾きから求めた物理量 = ________________</p>
-      <p class="worksheet-lines">理論値とのずれ = ____________ %　　考えられる誤差の原因：____________________</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">4</span>きまりを見つける</h2>
+      <p>「外から加える力のモーメント τ」を 2 N·m から 4 N·m に変えると 2 倍で、「角加速度 α」は元の <span class="sheet-blank" style="width:4em"></span> 倍になる。</p>
+      <p>だから「角加速度 α」と「外から加える力のモーメント τ」の関係は：</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>比例</span><span><i class="sheet-box"></i>2 乗に比例</span><span><i class="sheet-box"></i>平方根に比例</span><span><i class="sheet-box"></i>反比例</span><span><i class="sheet-box"></i>2 乗に反比例</span><span><i class="sheet-box"></i>どれでもない</span></p>
     </section>
 
-    <section class="worksheet-block">
-      <h2><span class="ws-num">8</span>ひとことでまとめる</h2>
-      <p class="ws-hook">ひとことだけで説明するとしたら、この実験をしたことがない人に、わかったことをどう伝えますか？</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
-      <p class="worksheet-lines">_______________________________________________________________</p>
+    </div>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">5</span>公式で確かめる</h2>
+      <p>使う公式：<span class="sheet-formula"><span class="fm" role="math" aria-label="τ = Iα, I = Σm_i r_i², K = ½Iω²"><i>τ</i><span class="fm-m">=</span><wbr><i>Iα</i>, <span class="fm-q"> </span><wbr><i>I</i><span class="fm-m">=</span><wbr><span class="fm-n">Σ</span><i>m</i><sub><i>i</i></sub><i>r</i><span class="fm-s"><sup>2</sup><sub><i>i</i></sub></span>, <span class="fm-q"> </span><wbr><i>K</i><span class="fm-m">=</span><wbr><span class="fm-f is-small"><span>1</span><span>2</span></span><i>Iω</i><sup>2</sup></span></span></p>
+      <p>表から 1 組を選んで代入し、測った値と比べる。</p>
+      <div class="sheet-space"></div>
+      <p>計算では <span class="sheet-blank" style="width:7em"></span>、測った値は <span class="sheet-blank" style="width:7em"></span>、違いは <span class="sheet-blank" style="width:5em"></span> %。</p>
     </section>
 
-    <p class="worksheet-foot">物理実験室（https://senior-science.vercel.app/ja/）· CC BY-NC-SA 4.0。授業での利用や改変は自由です</p>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">6</span>考える</h2>
+      <p>同じ重さの棒が 2 本あり、1 本は重さが真ん中に、もう 1 本は両端に集まっています。真ん中を持って左右に回すとき、回しにくいのはどちらですか？</p>
+      <ol class="sheet-options"><li><b>A</b>真ん中に集まっているほう</li><li><b>B</b>両端に集まっているほう</li><li><b>C</b>同じ。重さが同じだから</li><li><b>D</b>同じ。長さが同じだから</li></ol>
+      <p class="sheet-small">ほかの 3 つが違う理由</p><p class="sheet-line"></p><p class="sheet-line"></p>
+    </section>
+    <section class="sheet-block">
+      <h2><span class="sheet-num">7</span>計算する</h2>
+      <p>慣性モーメント 2 kg·m² の車輪に 6 N·m のモーメントを加え、静止から回します。4 秒後の角速度はいくらですか？</p>
+      <ol class="sheet-options"><li><b>A</b>3 rad/s</li><li><b>B</b>24 rad/s</li><li><b>C</b>12 rad/s</li><li><b>D</b>48 rad/s</li></ol>
+      <p class="sheet-small">計算</p><div class="sheet-space"></div>
+    </section>
+
+    <section class="sheet-block">
+      <h2><span class="sheet-num">8</span>ひとことでまとめる</h2>
+      <p>この実験をしていない人に、わかったことを伝える。</p><p class="sheet-line"></p><p class="sheet-line"></p>
+    </section>
+
+    <p class="worksheet-foot">物理実験室（https://senior-science.vercel.app/ja/）· CC BY-NC-SA 4.0 ライセンス。授業での利用、改変を歓迎します</p>
   </div>
 
   <div class="worksheet-actions">
     <button type="button" onclick="window.print()">このワークシートを印刷</button>
+    <span>A4 の両面</span>
     <a href="rotation.html">実験の説明にもどる</a>
   </div>
+  <details class="sheet-key">
+    <summary>先生用：答え（印刷されません）</summary>
+    <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>外から加える力のモーメント τ（N·m）</th><th>角加速度 α（rad/s²）</th></tr></thead><tbody><tr><td>2</td><td>0.50</td></tr><tr><td>4</td><td>1</td></tr><tr><td>6</td><td>1.50</td></tr><tr><td>8</td><td>2</td></tr><tr><td>10</td><td>2.50</td></tr><tr><td>12</td><td>3</td></tr></tbody></table></div>
+    <p><b>きまり</b>　2 倍。比例。</p>
+    <p><b>問 6</b>　B。慣性モーメントは、質量に「軸からの距離の 2 乗」をかけて足したものです。両端に重さがあると軸から遠く、慣性モーメントがずっと大きいので、回すのも止めるのも大変です。綱渡りの人が長い棒を持つのも同じ理由です。</p>
+    <p><b>問 7</b>　C。角加速度 α = 6 ÷ 2 = 3 rad/s²、4 秒後は ω = 3 × 4 = 12 rad/s です。3 は角加速度で角速度ではありません。24 は回った角度 ½αt²、48 は 3 つの数をすべてかけたものです。</p>
+  </details>
 </main>
 </body>
 </html>

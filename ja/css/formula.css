@@ -1,0 +1,41 @@
+/* formula.css — 公式（js/formula.js 產生的 HTML）。實驗頁、說明頁和學習單共用 */
+.fm { display: inline-block; font-family: "Times New Roman", Times, "STIX Two Text", "Noto Serif", serif; font-size: 1.16em; font-style: normal; font-weight: 400; line-height: 1.25; letter-spacing: 0; font-variant-numeric: lining-nums; white-space: nowrap; }
+.fm wbr { white-space: normal; }      /* 太長時只在等號、箭頭後面換行，分數不會和前面的字拆開 */
+.fm i { font-style: italic; }
+.fm sup, .fm sub { font-size: 0.7em; line-height: 1; }
+.fm sup { vertical-align: 0.62em; }
+.fm sub { vertical-align: -0.32em; }
+.fm-m { margin: 0 0.28em; }
+.fm-b { margin: 0 0.2em; }
+.fm-q { display: inline-block; width: 1.6em; }
+.fm-n { display: inline-block; margin-right: 0.08em; font-size: 1.25em; line-height: 1; vertical-align: -0.1em; }
+.fm-t { font-family: var(--font-sans, system-ui, sans-serif); font-size: 0.88em; white-space: nowrap; }
+.fm sub .fm-t, .fm sup .fm-t { font-size: 0.96em; }
+/* 分數：分母上緣是分數線；middle 對齊的位置正好接近等號 */
+.fm-f { display: inline-block; margin: 0 0.12em; text-align: center; vertical-align: middle; }
+.fm-f > span { display: block; padding: 0 0.22em; line-height: 1.3; }
+.fm-f > span + span { border-top: 1.3px solid currentColor; }
+.fm-f.is-small, .fm sup .fm-f, .fm sub .fm-f, .fm-f .fm-f { font-size: 0.78em; }
+/* 根號與括號：用可以拉長的線條畫，裡面有分數時跟著長高 */
+.fm-r, .fm-g { display: inline-flex; align-items: stretch; vertical-align: baseline; }
+.fm-r > span, .fm-g > span { align-self: baseline; }
+.fm-r > span { padding: 0.06em 0.12em 0 0.06em; border-top: 1.3px solid currentColor; }
+.fm-r > svg { flex: none; width: 0.62em; height: auto; margin-right: -0.5px; overflow: visible; }
+.fm-g > .fm-p { flex: none; width: 0.34em; height: auto; margin: 0 0.05em; }
+.fm-r path, .fm-g > .fm-p path { fill: none; stroke: currentColor; stroke-width: 1.3px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fm-r:has(.fm-f:not(.is-small)), .fm-g { vertical-align: middle; }
+.fm-g + sup { vertical-align: 1.7em; }
+/* 向量、平均值、時間導數 */
+.fm-a { position: relative; display: inline-block; line-height: 1.25; }
+.fm-a::before { position: absolute; left: 0; right: 0; text-align: center; font-style: normal; font-size: 0.8em; line-height: 1; pointer-events: none; }
+.fm-a.is-vec { padding-top: 0.18em; }
+.fm-a.is-vec::before { content: "→"; top: -0.14em; right: auto; left: 50%; font-size: 0.78em; transform: translateX(-40%); }
+.fm-a.is-vec.is-high::before { top: -0.36em; }
+.fm-a:is(.is-bar, .is-overline)::before { content: ""; top: 0.12em; left: 0.14em; right: 0.02em; border-top: 1.2px solid currentColor; }
+.fm-a.is-dot::before { content: "˙"; top: -0.16em; font-size: 1.15em; }
+.fm-a.is-hat::before { content: "ˆ"; top: -0.08em; }
+.fm-a.is-tilde::before { content: "˜"; top: -0.08em; }
+.fm-s { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1; }
+.fm-s sup, .fm-s sub { vertical-align: baseline; }
+.fm-o { display: inline-flex; flex-direction: column; align-items: center; margin: 0 0.3em; vertical-align: middle; line-height: 1.1; }
+.fm-o small { font-size: 0.7em; }

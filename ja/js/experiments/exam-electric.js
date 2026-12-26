@@ -300,10 +300,10 @@
         }
         ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(t.x, t.y, 2.2, 0, TAU); ctx.fill();
         // 畫布上的關鍵式
-        const cx0 = 182, cw = VW - 124 - cx0 - 14;
+        const cx0 = 182, cw = VW - 124 - cx0 - 14, slim = cv.W < 520;
         AP.infoCard(ctx, cx0, 12, cw, 62);
-        D.text(ctx, "E = −ΔV/Δd　　W_AB = q(V_A − V_B)", cx0 + 12, 36, { size: 14, weight: "800", color: PL.col("text") });
-        D.text(ctx, "電気力線 ⊥ 等電位線。高い電位から低い電位へ向かう。等電位線が密 → 電場が強い", cx0 + 12, 60, { size: 11.5, color: PL.col("text-dim") });
+        D.text(ctx, "E = −ΔV/Δd　　W_AB = q(V_A − V_B)", cx0 + 12, 36, { size: slim ? 17 : 14, weight: "800", color: PL.col("text") });
+        D.text(ctx, slim ? "等電位線が密 → 電場が強い" : "電気力線 ⊥ 等電位線。高い電位から低い電位へ向かう。等電位線が密 → 電場が強い", cx0 + 12, 60, { size: slim ? 16 : 11.5, color: PL.col("text-dim") });
         gProbe.place((t.x + 20) * k, (t.y - 26) * k);
         const em = P(E[1].x, 8);
         gElec.place(em.x * k, em.y * k);
@@ -469,11 +469,12 @@
           contour(grid, NXg, NYg, 0, (a, b, c, e) => { ctx.moveTo(ox + a * cw, oy + b * ch); ctx.lineTo(ox + c * cw, oy + e * ch); });
           ctx.stroke(); ctx.setLineDash([]);
         }
+        const fz = cv.W < 520 ? 1.4 : 1;      // 手機上整張圖縮小，字跟著放大
         // 連線（軸）上的 E = 0 與 V = 0
         if (layers.indexOf("axis") >= 0) {
           D.line(ctx, ox, Y(Y0), ox + t.w, Y(Y0), PL.col("text-faint"), 1, [3, 4]);
-          rts.v.forEach(x => { ctx.fillStyle = PL.col("accent"); ctx.beginPath(); ctx.moveTo(X(x), Y(Y0) - 6); ctx.lineTo(X(x) + 6, Y(Y0)); ctx.lineTo(X(x), Y(Y0) + 6); ctx.lineTo(X(x) - 6, Y(Y0)); ctx.closePath(); ctx.fill(); tag(ctx, "V = 0", X(x), Y(Y0) + 26, { align: "center", color: PL.col("accent"), size: 10 }); });
-          rts.e.forEach(x => { D.line(ctx, X(x) - 6, Y(Y0) - 6, X(x) + 6, Y(Y0) + 6, "#8e44ad", 2.4); D.line(ctx, X(x) - 6, Y(Y0) + 6, X(x) + 6, Y(Y0) - 6, "#8e44ad", 2.4); tag(ctx, "E = 0", X(x), Y(Y0) - 14, { align: "center", color: "#8e44ad", size: 10 }); });
+          rts.v.forEach(x => { ctx.fillStyle = PL.col("accent"); ctx.beginPath(); ctx.moveTo(X(x), Y(Y0) - 6); ctx.lineTo(X(x) + 6, Y(Y0)); ctx.lineTo(X(x), Y(Y0) + 6); ctx.lineTo(X(x) - 6, Y(Y0)); ctx.closePath(); ctx.fill(); tag(ctx, "V = 0", X(x), Y(Y0) + 26, { align: "center", color: PL.col("accent"), size: 10 * fz }); });
+          rts.e.forEach(x => { D.line(ctx, X(x) - 6, Y(Y0) - 6, X(x) + 6, Y(Y0) + 6, "#8e44ad", 2.4); D.line(ctx, X(x) - 6, Y(Y0) + 6, X(x) + 6, Y(Y0) - 6, "#8e44ad", 2.4); tag(ctx, "E = 0", X(x), Y(Y0) - 14, { align: "center", color: "#8e44ad", size: 10 * fz }); });
         }
         // 兩條路徑：A（放手點）→ B
         let W1 = 0, W2 = 0;
@@ -490,11 +491,11 @@
           ctx.strokeStyle = PL.col("accent-2"); ctx.beginPath(); ctx.moveTo(X(A.x), Y(A.y)); ctx.lineTo(X(B.x), Y(B.y)); ctx.stroke();
           ctx.strokeStyle = PL.col("accent-3"); ctx.beginPath(); ctx.moveTo(X(A.x), Y(A.y)); ctx.quadraticCurveTo(X(cxp), Y(cyp), X(B.x), Y(B.y)); ctx.stroke();
           ctx.setLineDash([]);
-          D.text(ctx, "①", X(A.x + (B.x - A.x) * 0.3) + 5, Y(A.y + (B.y - A.y) * 0.3) - 5, { color: PL.col("accent-2"), size: 12, weight: "800" });
-          D.text(ctx, "②", X(p2(0.5).x) + 4, Y(p2(0.5).y) - 4, { color: PL.col("accent-3"), size: 12, weight: "800" });
+          D.text(ctx, "①", X(A.x + (B.x - A.x) * 0.3) + 5, Y(A.y + (B.y - A.y) * 0.3) - 5, { color: PL.col("accent-2"), size: 12 * fz, weight: "800" });
+          D.text(ctx, "②", X(p2(0.5).x) + 4, Y(p2(0.5).y) - 4, { color: PL.col("accent-3"), size: 12 * fz, weight: "800" });
           D.disc(ctx, X(B.x), Y(B.y), 6, { fill: PL.col("panel-solid"), stroke: PL.col("text"), width: 2 });
-          D.text(ctx, "B", X(B.x) + 9, Y(B.y) + 4, { size: 12, weight: "800", color: PL.col("text") });
-          D.text(ctx, "A", X(A.x) - 22, Y(A.y) + 4, { size: 12, weight: "800", color: PL.col("text") });
+          D.text(ctx, "B", X(B.x) + 9, Y(B.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
+          D.text(ctx, "A", X(A.x) - 22, Y(A.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
         }
         // 金屬球（絕緣柱頂端，俯視）
         S.forEach((c, i) => {
@@ -504,7 +505,7 @@
           gr.addColorStop(0, "rgb(250,252,255)"); gr.addColorStop(0.55, c.q > 0 ? "rgb(226,150,140)" : c.q < 0 ? "rgb(140,170,226)" : "rgb(176,184,196)"); gr.addColorStop(1, c.q > 0 ? "rgb(150,50,40)" : c.q < 0 ? "rgb(40,70,150)" : "rgb(90,98,110)");
           ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
           raw(ctx, c.q > 0 ? "+" : c.q < 0 ? "−" : "0", cx, cy + 6, "#fff", 17, "center", "800");
-          tag(ctx, (i ? "Q₂ = " : "Q₁ = ") + (c.q > 0 ? "+" : "") + (c.q * 1e6).toFixed(1) + " μC", cx, cy + r + 20, { align: "center", color: c.q >= 0 ? POS : NEG, size: 10.5 });
+          tag(ctx, (i ? "Q₂ = " : "Q₁ = ") + (c.q > 0 ? "+" : "") + (c.q * 1e6).toFixed(1) + " μC", cx, cy + r + 20, { align: "center", color: c.q >= 0 ? POS : NEG, size: 10.5 * fz });
         });
         // 軌跡與試驗電荷
         if (trail.length > 1) { ctx.strokeStyle = "rgba(255,190,40,0.85)"; ctx.lineWidth = 2; ctx.beginPath(); trail.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.stroke(); }
@@ -520,11 +521,12 @@
         // 下方：關鍵式與能量長條
         const by = t.y + t.h + 18, bh = VH - by - 8;
         AP.infoCard(ctx, 14, by, 380, bh);
-        D.text(ctx, "V = kQ/r　U = qV　W_A→B = q(V_A − V_B) = −ΔU", 24, by + 22, { size: 12.5, weight: "800", color: PL.col("text") });
+        const crowded = fz > 1 && layers.indexOf("path") >= 0;      // 手機上放兩行就好
+        if (!crowded) D.text(ctx, fz > 1 ? "V = kQ/r　　U = qV" : "V = kQ/r　U = qV　W_A→B = q(V_A − V_B) = −ΔU", 24, by + 22, { size: 12.5 * fz, weight: "800", color: PL.col("text") });
         if (layers.indexOf("path") >= 0) {
-          D.text(ctx, "道すじ① W = " + (W1 * 1e3).toFixed(2) + " mJ　道すじ② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + 42, { size: 11.5, color: PL.col("text") });
-          D.text(ctx, "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 静電気力の仕事は道すじによらない", 24, by + 60, { size: 11.5, color: PL.col("ok"), weight: "700" });
-        } else D.text(ctx, "正電荷は電位の低いほうへ、負電荷は電位の高いほうへ加速する", 24, by + 46, { size: 11.5, color: PL.col("text-dim") });
+          D.text(ctx, "道すじ① W = " + (W1 * 1e3).toFixed(2) + " mJ　道すじ② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + (crowded ? 26 : 42), { size: 11.5 * Math.min(fz, 1.15), color: PL.col("text") });
+          D.text(ctx, fz > 1 ? "2 つの道で仕事は同じ" : "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 静電気力の仕事は道すじによらない", 24, by + (crowded ? 54 : 60), { size: 11.5 * fz, color: PL.col("ok"), weight: "700" });
+        } else D.text(ctx, "正電荷は電位の低いほうへ、負電荷は電位の高いほうへ加速する", 24, by + 46, { size: 11.5 * Math.min(fz, 1.3), color: PL.col("text-dim") });
         const ex0 = 404, ew = VW - 14 - ex0;
         AP.infoCard(ctx, ex0, by, ew, bh);
         const zx = ex0 + 108 + (ew - 180) / 2, half = (ew - 180) / 2, bars = [["U = qV", U * 1e3, U >= 0 ? POS : NEG], ["K", K * 1e3, "#27ae60"], ["U + K", (U + K) * 1e3, PL.col("text-dim")]];
@@ -620,7 +622,7 @@
       const so = sw.update(conn ? 0 : 1, dt, running);
       cv.clear(); D.bg(cv);
       scaled(cv, (ctx, VH, k) => {
-        const benchY = VH - 58;
+        const benchY = VH - 58, slim = cv.W < 520, S = slim ? 1.4 : 1;
         AP.labRoom(ctx, VW, VH, benchY, {});
         const yb = benchY - 86, gap = sD.get() * PXMM, pw = Math.sqrt(sA.get()) * PXCM, pl = CX - pw / 2, pr = CX + pw / 2, yt = yb - gap, f = m.f;
         const slabL = pl + (1 - f) * pw;
@@ -629,9 +631,9 @@
         ctx.fillStyle = light() ? "rgb(176,128,80)" : "rgb(92,64,40)"; ctx.fillRect(10, 128, 300, 9);
         ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(10, 137, 300, 4);
         [40, 280].forEach(x => AP.steel(ctx, x - 3, 137, 6, 22, 10));
-        const ps = AP.powerSupply(ctx, 22, 64, 132, 62, sVb.get().toFixed(1) + " V", { label: "電池（直流電源）", knob: (sVb.get() - 1.5) / 10.5 });
+        const ps = AP.powerSupply(ctx, 22, 64, 132, 62, sVb.get().toFixed(1) + " V", { label: slim ? "電池" : "電池（直流電源）", knob: (sVb.get() - 1.5) / 10.5 });
         const ks = AP.knifeSwitch(ctx, 232, 128, 78, so);
-        D.text(ctx, conn ? "スイッチを入れた" : "スイッチを切った", 232, 104, { size: 10.5, align: "center", color: conn ? PL.col("ok") : PL.col("warn"), weight: "700" });
+        D.text(ctx, conn ? "スイッチを入れた" : "スイッチを切った", 232, 104, { size: 10.5 * S, align: "center", color: conn ? PL.col("ok") : PL.col("warn"), weight: "700" });
         // 支架：鐵架＋橫桿＋絕緣棒吊著上極板
         AP.standRod(ctx, 96, benchY, yt - 64);
         AP.crossArm(ctx, 96, yt - 52, CX + 8);
@@ -654,7 +656,7 @@
           ctx.fillStyle = "rgba(214,58,48,0.55)"; ctx.beginPath(); ctx.ellipse(2.2, 0, 2.4, 1.6, 0, 0, TAU); ctx.fill();
           ctx.restore();
         }
-        D.text(ctx, "κ = " + m.k.toFixed(1), slabL + pw / 2, yt + gap / 2 + 4, { size: 11, align: "center", weight: "700", color: light() ? "rgb(140,80,10)" : "rgb(255,200,120)" });
+        D.text(ctx, "κ = " + m.k.toFixed(1), slabL + pw / 2, yt + gap / 2 + 4, { size: 11 * S, align: "center", weight: "700", color: light() ? "rgb(140,80,10)" : "rgb(255,200,120)" });
         // 電場線：密度 ∝ E（兩區 E 相同，都等於 V/d）
         const nL = clamp(Math.round(m.E / 150), 0, 36), fc = light() ? "rgba(196,104,10,0.85)" : "rgba(255,196,90,0.8)";
         for (let i = 0; i < nL; i++) {
@@ -675,7 +677,7 @@
           g.addColorStop(0, "rgb(224,230,238)"); g.addColorStop(1, "rgb(132,142,156)");
           ctx.fillStyle = g; ctx.fillRect(pl, y, pw, 7);
           ctx.strokeStyle = "rgba(40,48,60,0.7)"; ctx.lineWidth = 1; ctx.strokeRect(pl, y, pw, 7);
-          D.text(ctx, label, pl - 8, y + 7, { size: 13, align: "right", weight: "800", color: label[0] === "+" ? POS : NEG });
+          D.text(ctx, label, pl - 8, y + 7, { size: 13 * (slim ? 1.2 : 1), align: "right", weight: "800", color: label[0] === "+" ? POS : NEG });
         };
         plate(yt - 7, "+Q"); plate(yb, "−Q");
         xs.forEach(x => { D.disc(ctx, x, yt + 3.5, 2.6, { fill: POS }); D.disc(ctx, x, yb - 3.5, 2.6, { fill: NEG }); });
@@ -690,10 +692,10 @@
         }
         // 板距標示
         D.line(ctx, pl - 22, yt, pl - 22, yb, PL.col("text-dim"), 1);
-        D.text(ctx, "d = " + sD.get().toFixed(1) + " mm", pl - 28, (yt + yb) / 2 + 4, { size: 11, align: "right", color: PL.col("text") });
+        D.text(ctx, "d = " + sD.get().toFixed(1) + " mm", pl - 28, (yt + yb) / 2 + 4, { size: 11 * S, align: "right", color: PL.col("text") });
         // 電表與導線
         const mmX = VW - 112, mm = AP.multimeter(ctx, mmX, benchY - 150, 98, 146, m.V.toFixed(2));
-        D.text(ctx, "電圧計", mmX + 49, benchY - 156, { size: 11, align: "center", weight: "700", color: PL.col("text") });
+        D.text(ctx, "電圧計", mmX + 49, benchY - 156, { size: 11 * S, align: "center", weight: "700", color: PL.col("text") });
         const wR = [ps.red, ks.left], wT = [ks.right, { x: ks.right.x, y: yt - 30 }, { x: pl + 8, y: yt - 7 }], wB = [ps.black, { x: 120, y: yb + 30 }, { x: pl + 8, y: yb + 7 }];
         AP.cable(ctx, wR, "rgb(200,46,40)", 2.4, 8); AP.cable(ctx, wT, "rgb(200,46,40)", 2.4, 6); AP.cable(ctx, wB, "rgb(36,36,40)", 2.4, 10);
         AP.cable(ctx, [mm.red, { x: pr - 8, y: yt - 7 }], "rgb(200,46,40)", 1.8, 30);
@@ -706,8 +708,8 @@
         }
         // 畫布上的關鍵式
         AP.infoCard(ctx, 352, 12, VW - 366, 70);
-        D.text(ctx, "C = κε₀A/d　Q = CV　E = V/d　U = ½CV²", 366, 38, { size: 14, weight: "800", color: PL.col("text") });
-        D.text(ctx, conn ? "電池をつないだまま → V が一定（= ε）、Q は C とともに変わる" : "電池を外す → Q が一定、V = Q/C は C とともに変わる", 366, 64, { size: 12, weight: "700", color: conn ? PL.col("accent") : PL.col("warn") });
+        D.text(ctx, slim ? "C = κε₀A/d　　Q = CV" : "C = κε₀A/d　Q = CV　E = V/d　U = ½CV²", 366, 38, { size: 14 * (slim ? 1.25 : 1), weight: "800", color: PL.col("text") });
+        D.text(ctx, conn ? "電池をつないだまま → V が一定（= ε）、Q は C とともに変わる" : "電池を外す → Q が一定、V = Q/C は C とともに変わる", 366, 64, { size: 12 * (slim ? 1.3 : 1), weight: "700", color: conn ? PL.col("accent") : PL.col("warn") });
         gTop.place(CX * k, (yt - 30) * k);
         gSlab.place((slabL + pw - 14) * k, (yt + gap / 2) * k);
         gArea.place((pl + 6) * k, (yb + 26) * k);
@@ -842,14 +844,15 @@
       scaled(cv, (ctx, VH, k) => {
         AP.labRoom(ctx, VW, VH, benchY, {});
         // 摩擦起電序列（牆上的掛圖）
+        const slim = cv.W < 520, S = slim ? 1.4 : 1;      // 手機上整張圖縮小，字要跟著放大，放不下的寫短一點
         AP.infoCard(ctx, 14, 12, 500, 74);
-        D.text(ctx, "帯電列", 26, 32, { size: 12.5, weight: "800", color: PL.col("text") });
-        D.text(ctx, "← 電子を失いやすい（正に帯電）　　電子を受け取りやすい（負に帯電）→", 500, 32, { size: 10.5, align: "right", color: PL.col("text-dim") });
+        D.text(ctx, "帯電列", 26, 32, { size: 12.5 * S, weight: "800", color: PL.col("text") });
+        D.text(ctx, slim ? "← 正に帯電しやすい　　負に帯電しやすい →" : "← 電子を失いやすい（正に帯電）　　電子を受け取りやすい（負に帯電）→", 500, 32, { size: 10.5 * S, align: "right", color: PL.col("text-dim") });
         const ri = RODS[rodM][1], ci = CLOTHS[clothM][1];
         SER.forEach((nm, i) => {
           const x = 26 + i * 68, on = i === ri || i === ci;
           D.rect(ctx, x, 42, 60, 24, { fill: on ? (i === Math.min(ri, ci) ? "rgba(214,58,48,0.22)" : "rgba(44,102,206,0.22)") : PL.col("panel-2"), stroke: on ? PL.col("text") : PL.col("border"), width: on ? 1.8 : 1, r: 5 });
-          D.text(ctx, nm, x + 30, 59, { size: 12, align: "center", weight: on ? "800" : "500", color: PL.col("text") });
+          D.text(ctx, nm, x + 30, 59, { size: 12 * S, align: "center", weight: on ? "800" : "500", color: PL.col("text") });
         });
         const xa = 26 + Math.min(ri, ci) * 68 + 30, xb = 26 + Math.max(ri, ci) * 68 + 30;
         D.arrow(ctx, xa, 79, xb, 79, { color: NEG, width: 1.8, head: 7 });
@@ -857,15 +860,16 @@
         // 計數卡：電荷守恆
         AP.infoCard(ctx, 528, 12, VW - 542, 96);
         const fq = q => (q > 0 ? "+" : q < 0 ? "−" : "") + Math.abs(q * 1e9).toFixed(2) + " nC";
-        D.text(ctx, RODS[rodM][0] + "：" + fq(m.Qr), 540, 34, { size: 12.5, weight: "800", color: m.Qr < 0 ? NEG : m.Qr > 0 ? POS : PL.col("text") });
-        D.text(ctx, CLOTHS[clothM][0] + "：" + fq(m.Qc), 540, 54, { size: 12.5, weight: "800", color: m.Qc < 0 ? NEG : m.Qc > 0 ? POS : PL.col("text") });
-        D.text(ctx, "合計：0（電荷の保存）　Q = ne", 540, 74, { size: 11.5, weight: "700", color: PL.col("ok") });
-        D.text(ctx, "● 1 つが 10⁹ 個の電子。e = 1.6×10⁻¹⁹ C", 540, 96, { size: 10, color: PL.col("text-dim") });
-        tag(ctx, "① 棒を布の上に引いて往復させてこする　② 紙くずの上に持っていき、ゆっくり下げる", VW / 2, 140, { align: "center", size: 12, color: PL.col("text-dim") });
+        D.text(ctx, RODS[rodM][0] + "：" + fq(m.Qr), 540, 34, { size: 12.5 * S, weight: "800", color: m.Qr < 0 ? NEG : m.Qr > 0 ? POS : PL.col("text") });
+        D.text(ctx, CLOTHS[clothM][0] + "：" + fq(m.Qc), 540, 55, { size: 12.5 * S, weight: "800", color: m.Qc < 0 ? NEG : m.Qc > 0 ? POS : PL.col("text") });
+        D.text(ctx, slim ? "合計：0 nC" : "合計：0（電荷の保存）　Q = ne", 540, 76, { size: 11.5 * S, weight: "700", color: PL.col("ok") });
+        D.text(ctx, slim ? "● 1 つが電子 10⁹ 個" : "● 1 つが 10⁹ 個の電子。e = 1.6×10⁻¹⁹ C", 540, 97, { size: 10 * S, color: PL.col("text-dim") });
+        tag(ctx, "① 棒を布の上に引いて往復させてこする　② 紙くずの上に持っていき、ゆっくり下げる", VW / 2, 140, { align: "center", size: 12 * S, color: PL.col("text-dim") });
         // 紙屑盤
         ctx.fillStyle = "rgba(200,230,245,0.35)"; ctx.fillRect(TX - 110, trayY - 4, 220, 8);
         ctx.strokeStyle = "rgba(120,170,200,0.8)"; ctx.lineWidth = 1.2; ctx.strokeRect(TX - 110, trayY - 4, 220, 8);
-        D.text(ctx, "小さな紙くず", TX + 118, trayY + 2, { size: 10.5, color: PL.col("text-dim") });
+        if (slim) D.text(ctx, "小さな紙くず", TX, benchY + 24, { size: 12 * S, align: "center", weight: "700", color: PL.col("text") });
+        else D.text(ctx, "小さな紙くず", TX + 118, trayY + 2, { size: 10.5, color: PL.col("text-dim") });
         // 布料
         const cw = 230, cxL = cloth.x - cw / 2;
         const clothCol = { fur: ["rgb(150,104,62)", "rgb(196,148,96)"], silk: ["rgb(206,190,230)", "rgb(244,236,252)"], cotton: ["rgb(222,220,210)", "rgb(248,246,238)"] }[clothM];
@@ -874,7 +878,7 @@
         AP.rrPath(ctx, cxL, furTop, cw, benchY - furTop + 2, 5); ctx.fillStyle = cg; ctx.fill();
         if (clothM === "fur") { ctx.strokeStyle = "rgba(90,56,26,0.7)"; ctx.lineWidth = 1; ctx.beginPath(); for (let x = cxL + 4; x < cxL + cw - 2; x += 5) { ctx.moveTo(x, furTop + 4); ctx.lineTo(x + 2, furTop - 3 - ((x * 7) % 4)); } ctx.stroke(); }
         else { ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cxL + 10, furTop + 4); ctx.lineTo(cxL + cw - 10, furTop + 4); ctx.stroke(); }
-        D.text(ctx, CLOTHS[clothM][0], cloth.x, benchY + 22, { size: 12, align: "center", weight: "700", color: PL.col("text") });
+        D.text(ctx, CLOTHS[clothM][0], cloth.x, benchY + (slim ? 24 : 22), { size: 12 * S, align: "center", weight: "700", color: PL.col("text") });
         // 布料上的電荷（與棒等量異號）
         const mk = (x, y, sgn) => { ctx.fillStyle = sgn < 0 ? NEG : POS; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill(); };
         for (let i = 0; i < m.n; i++) mk(cxL + 8 + (i % 40) * (cw - 16) / 39, furTop + 4 + Math.floor(i / 40) * 5, -m.sg);
@@ -907,7 +911,7 @@
           const x = rx + 12 + (i % 40) * (RL - 24) / 39, y = ry + (m.n > 40 ? (i < 40 ? 4.5 : 9.5) : 7);
           ctx.fillStyle = m.sg < 0 ? "rgb(18,56,170)" : "rgb(200,30,24)"; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill();
         }
-        D.text(ctx, RODS[rodM][0] + "（" + (m.sg < 0 ? "電子を受け取る → 負に帯電" : "電子を失う → 正に帯電") + "）", rod.x, ry - 10, { size: 11.5, align: "center", weight: "700", color: m.n ? (m.sg < 0 ? NEG : POS) : PL.col("text") });
+        D.text(ctx, RODS[rodM][0] + "（" + (m.sg < 0 ? "電子を受け取る → 負に帯電" : "電子を失う → 正に帯電") + "）", rod.x, ry - 10, { size: 11.5 * S, align: "center", weight: "700", color: m.n ? (m.sg < 0 ? NEG : POS) : PL.col("text") });
         // 正在搬家的電子
         parts.forEach(p => {
           const u = clamp(p.t / 0.6, 0, 1);
@@ -920,7 +924,7 @@
         // 距離標示
         if (Math.abs(rod.x - TX) < 110 && rb < trayY - 4) {
           D.line(ctx, TX + 132, rb, TX + 132, trayY, PL.col("text-dim"), 1, [3, 3]);
-          D.text(ctx, "h = " + ((trayY - rb) / PXCM).toFixed(1) + " cm", TX + 138, (rb + trayY) / 2 + 4, { size: 11, color: PL.col("text") });
+          D.text(ctx, (slim ? "" : "h = ") + ((trayY - rb) / PXCM).toFixed(1) + " cm", TX + 138, (rb + trayY) / 2 + 4, { size: 11 * S, color: PL.col("text") });
         }
         gRod.place((rod.x + 60) * k, rod.y * k);
         gCloth.place((cloth.x - 80) * k, (furTop + 6) * k);
@@ -1089,7 +1093,7 @@
         ctx.fillStyle = "rgb(58,64,76)"; AP.rrPath(ctx, mx, BENCH - 62, 150, 58, 7); ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.stroke();
         AP.lcd(ctx, mx + 10, BENCH - 54, 130, 28, Bp.toFixed(2) + " mT", { color: "rgb(130,230,255)" });
-        raw(ctx, "テスラメーター（ホール素子のプローブ）", mx + 75, BENCH - 12, "rgba(230,236,244,0.9)", 10, "center", "600");
+        raw(ctx, cv.W < 520 ? "テスラメーター" : "テスラメーター（ホール素子のプローブ）", mx + 75, BENCH - 11, "rgba(230,236,244,0.9)", cv.W < 520 ? 17 : 10, "center", "600");
         AP.cable(ctx, [{ x: rodEnd, y: CY }, { x: mx + 140, y: BENCH - 62 }], "rgb(36,36,40)", 2, 20);
         // 指南針
         let cx = comp.x, cy = comp.y;
@@ -1100,11 +1104,12 @@
         while (tgt - needle.value > Math.PI) tgt -= TAU;
         while (tgt - needle.value < -Math.PI) tgt += TAU;
         AP.compass(ctx, cx, cy, 17, needle.update(tgt, dt, running));
-        D.text(ctx, "方位磁針の N 極が磁場の向きを指す", cx, cy - 23, { size: 10, align: "center", color: PL.col("text-dim") });
+        const fz = cv.W < 520 ? 1.4 : 1;      // 手機上整張圖縮小，字跟著放大
+        D.text(ctx, "方位磁針の N 極が磁場の向きを指す", cx, cy - 23, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
         // 畫布上的關鍵式
         AP.infoCard(ctx, 14, 10, 262, 50);
-        D.text(ctx, "B = μ₀nI，n = N/L", 24, 30, { size: 14, weight: "800", color: PL.col("text") });
-        D.text(ctx, "右手の 4 本の指を電流にそわせると、親指が N 極を指す", 24, 50, { size: 11, color: PL.col("text-dim") });
+        D.text(ctx, "B = μ₀nI，n = N/L", 24, 30, { size: 14 * Math.min(fz, 1.2), weight: "800", color: PL.col("text") });
+        D.text(ctx, "右手の 4 本の指を電流にそわせると、親指が N 極を指す", 24, 50, { size: 11 * fz, color: PL.col("text-dim") });
         // B–x 圖（橫軸與上方實景對齊）
         const gy0 = 340, gh = VH - gy0 - 10;
         AP.infoCard(ctx, 14, gy0, VW - 28, gh);
@@ -1113,17 +1118,17 @@
         ctx.fillStyle = light() ? "rgba(204,128,60,0.12)" : "rgba(204,128,60,0.16)"; ctx.fillRect(xl, ytop - 6, Lp, ybase - ytop + 6);
         D.line(ctx, X(-30), ybase, X(30), ybase, PL.col("text-dim"), 1.2);
         D.line(ctx, X(-30), ybase, X(-30), ytop - 8, PL.col("text-dim"), 1.2);
-        for (let t = -30; t <= 30; t += 10) { D.line(ctx, X(t), ybase, X(t), ybase + 4, PL.col("text-dim"), 1); D.text(ctx, String(t), X(t), ybase + 15, { size: 9.5, align: "center", color: PL.col("text-dim") }); }
-        D.text(ctx, "x (cm)", X(30) + 8, ybase + 4, { size: 10, color: PL.col("text-dim") });
-        D.text(ctx, "B (mT)　0～" + ymax, X(-30) + 6, gy0 + 18, { size: 10.5, weight: "700", color: PL.col("text") });
+        for (let t = -30; t <= 30; t += 10) { D.line(ctx, X(t), ybase, X(t), ybase + 4, PL.col("text-dim"), 1); D.text(ctx, String(t), X(t), ybase + 15, { size: 9.5 * fz, align: "center", color: PL.col("text-dim") }); }
+        D.text(ctx, "x (cm)", X(30) + 8, ybase + 4, { size: 10 * fz, color: PL.col("text-dim") });
+        D.text(ctx, "B (mT)　0～" + ymax, X(-30) + 6, gy0 + 18, { size: 10.5 * fz, weight: "700", color: PL.col("text") });
         if (B0 > 0) {
           D.line(ctx, X(-30), Y(B0), X(30), Y(B0), PL.col("accent"), 1, [5, 4]);
-          D.text(ctx, "μ₀nI", X(30) + 4, Y(B0) + 4, { size: 10, color: PL.col("accent"), weight: "700" });
+          D.text(ctx, "μ₀nI", X(30) + 4, Y(B0) + 4, { size: 10 * fz, color: PL.col("accent"), weight: "700" });
           D.line(ctx, X(-30), Y(B0 / 2), X(30), Y(B0 / 2), PL.col("warn"), 1, [2, 4]);
-          D.text(ctx, "½μ₀nI", X(30) + 4, Y(B0 / 2) + 4, { size: 10, color: PL.col("warn"), weight: "700" });
+          D.text(ctx, "½μ₀nI", X(30) + 4, Y(B0 / 2) + 4, { size: 10 * fz, color: PL.col("warn"), weight: "700" });
         }
-        D.text(ctx, "管の口", xl, ytop - 10, { size: 10, align: "center", color: PL.col("text-dim") });
-        D.text(ctx, "管の口", xr, ytop - 10, { size: 10, align: "center", color: PL.col("text-dim") });
+        D.text(ctx, "管の口", xl, ytop - 10, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
+        D.text(ctx, "管の口", xr, ytop - 10, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
         ctx.strokeStyle = PL.col("text-faint"); ctx.lineWidth = 1.2; ctx.beginPath();
         for (let t = -30; t <= 30.01; t += 0.5) { const yy = Y(Bax(t)); t > -30 ? ctx.lineTo(X(t), yy) : ctx.moveTo(X(t), yy); }
         ctx.stroke();

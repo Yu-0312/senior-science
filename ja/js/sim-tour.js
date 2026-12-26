@@ -26,7 +26,7 @@
   const steady = () => { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } };
   const val = (v, digits) => PL.fmt(v, digits == null ? 2 : digits);
   const plain = s => String(s).replace(/_\(?|\)$/g, "");            // 標籤裡的下標（v_y）在畫面上是 <sub>，比對時去掉底線
-  const withUnit = (v, unit) => v + (unit ? " " + unit : "");
+  const withUnit = (v, unit) => v + PL.unitText(unit);
 
   /* ---------------- 把實測關係說成一句話 ---------------- */
   function lawOf(r) {

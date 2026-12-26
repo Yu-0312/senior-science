@@ -109,6 +109,7 @@
     try { v = JSON.parse(value); } catch (e) { return false; }
     const strings = a => Array.isArray(a) && a.every(x => typeof x === "string");
     if (key === "pl-progress" || key === "pl-practice-done") return strings(v);
+    if (key === "pl-hw") return isPlain(v) && strings(v.ids);
     if (key === "pl-practice-answers" || key === "pl-review" || key === "pl-path") return isPlain(v);
     if (key === "pl-study-plan") return !!cleanPlan(v);
     if (key === "pl-theme") return v === "light" || v === "dark";

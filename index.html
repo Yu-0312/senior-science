@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-1935";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261226-2106";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-1935" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-1935" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261226-2106" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261226-2106" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,32 +76,7 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261226-1935" />
-
-  <!-- MathJax（LaTeX 公式排版） -->
-  <script>
-    window.MathJax = {
-      tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
-      svg: { fontCache: "global" },
-      startup: {
-        ready: () => {
-          MathJax.startup.defaultReady();
-          window.dispatchEvent(new Event("mathjax-ready"));
-        }
-      },
-      options: { skipHtmlTags: ["script", "noscript", "style", "textarea"], enableMenu: false }
-    };
-  </script>
-  <!--
-    MathJax 改為「第一次真的要排公式時」才由 app.js 載入（requestMathJax）。
-
-    由來：tex-svg.js 壓縮後約 660 KB、解壓後 2.1 MB，是整個首頁其他資源加起來的四倍；
-    首頁本身一條公式都沒有，卻每次都在背景下載、解析，和真正要用的 CSS／JS 搶頻寬與主執行緒。
-    版本也從 @3 釘死到 3.2.2：版本範圍網址在 CDN 上只能短期快取，釘死的網址可以長期快取，
-    Service Worker 也才能放心把它存起來離線用。
-    載不到時（離線、校園網路擋 jsdelivr）由 app.js 把公式退成可讀的純文字（T ∝ √L）。
-  -->
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="css/style.css?v=20261226-2106" />
 </head>
 
 <body>
@@ -199,6 +174,7 @@
                 <a class="btn-hero" id="hero-resume" href="#home" hidden><span class="btn-hero-k">繼續上次</span><span class="btn-hero-v" id="hero-resume-title">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 <a class="btn-hero" id="hero-start" href="#home">從第一個實驗開始<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
                 <button class="btn-hero ghost" id="hero-browse" type="button">看課程目錄<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+                <a class="hero-review" id="hero-hw" href="#hw" hidden></a>
                 <button class="hero-review" id="hero-review" type="button" hidden></button>
               </div>
               <dl class="hero-stats">
@@ -443,10 +419,7 @@
             <div class="section-label" id="openness-title" data-sec="03">關於這個專案</div>
             <div class="hero-highlight" role="note" aria-label="設計理念">
               <span class="hero-highlight-k" aria-hidden="true">NOTE</span>
-              <!--
-                這兩條關係直接寫成文字，不經過 MathJax：首頁沒有任何地方會觸發排版
-                （MathJax 是開實驗時才載的），以前第一次進站的人在這裡看到的是 \(T \propto \sqrt{L}\) 的原始碼。
-              -->
+              <!-- 這兩條關係直接寫成文字：首頁沒有任何地方會觸發公式排版 -->
               <p><b>結論是量出來的，不是寫死的。</b>單擺的 <span class="nowrap formula-inline">T ∝ √L</span>、振幅不影響週期，雙狹縫的 <span class="nowrap formula-inline">Δx ∝ λL / d</span>，都是程式實際調參數、跑模型量出來的。</p>
             </div>
             <div class="openness-grid">
@@ -464,8 +437,9 @@
                 </p>
               </article>
               <article class="openness-card">
-                <h3>給老師的資源</h3>
-                <p>每個實驗都有學習單，包含實驗目的、記錄表格、作圖區和由圖求值的欄位，可以直接印給學生用。上課用起來有什麼問題或需求，歡迎回報。</p>
+                <h3>給老師</h3>
+                <p>從目錄挑幾個實驗，做成一個連結貼給學生。學生不用註冊，打開就照順序做，做完把結果複製給你。每個實驗也有一張可以印的學習單。</p>
+                <button class="study-btn primary" id="btn-homework" type="button">出一份作業</button>
               </article>
             </div>
           </section>
@@ -549,6 +523,8 @@
             <a class="nav-btn next" id="nav-next" href="#home"><span class="nav-dir">下一個實驗</span><span class="nav-title">—</span></a>
           </nav>
         </section>
+        <!-- 作業頁：打開老師給的連結才會用到，內容由 js/homework.js 產生 -->
+        <section id="hw-view" style="display:none"></section>
       </main>
     </div>
   </div>
@@ -623,15 +599,16 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261226-1935"></script>
-  <script src="js/safe.js?v=20261226-1935"></script>
-  <script src="js/curriculum.js?v=20261226-1935"></script>
-  <script src="js/advanced-curriculum.js?v=20261226-1935"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261226-1935"></script>
-  <script src="js/extension-registry.js?v=20261226-1935"></script>
-  <script src="js/open-curriculum.js?v=20261226-1935"></script>
-  <script src="js/school-curriculum.js?v=20261226-1935"></script>
-  <script src="js/exam-curriculum.js?v=20261226-1935"></script>
+  <script src="js/site-config.js?v=20261226-2106"></script>
+  <script src="js/safe.js?v=20261226-2106"></script>
+  <script src="js/formula.js?v=20261226-2106"></script>
+  <script src="js/curriculum.js?v=20261226-2106"></script>
+  <script src="js/advanced-curriculum.js?v=20261226-2106"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261226-2106"></script>
+  <script src="js/extension-registry.js?v=20261226-2106"></script>
+  <script src="js/open-curriculum.js?v=20261226-2106"></script>
+  <script src="js/school-curriculum.js?v=20261226-2106"></script>
+  <script src="js/exam-curriculum.js?v=20261226-2106"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -639,9 +616,9 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261226-1935"></script>
+  <script src="js/experiment-manifest.js?v=20261226-2106"></script>
 
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261226-1935"></script>
+  <script src="js/app.js?v=20261226-2106"></script>
 </body>
 </html>

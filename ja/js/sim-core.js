@@ -582,6 +582,9 @@
     return n.toFixed(d).replace(/\.?0+$/, m => (m.indexOf(".") >= 0 ? "" : m));
   }
 
+  /* 數字後面的單位：5 m/s 要空一格，52.8° 和 60% 不空 */
+  const unitText = u => (!u ? "" : /^[°%]$/.test(u) ? u : " " + u);
+
   /* 角度直接用「度」：cos 90° 就是 0。用弧度算會得到 6e-17，讀數就寫成 2.70e-31，投影出來很難解釋 */
   const tidy = v => (Math.abs(v) < 1e-12 ? 0 : v);
   const sind = d => tidy(Math.sin(d * Math.PI / 180)), cosd = d => tidy(Math.cos(d * Math.PI / 180));
@@ -1281,7 +1284,7 @@
     input.min = o.min; input.max = o.max; input.step = step;
     input.value = o.value;
     const f = o.fmt || (v => fmt(v, digits));
-    const show = v => { val.textContent = f(v) + (o.unit ? " " + o.unit : ""); };
+    const show = v => { val.textContent = f(v) + unitText(o.unit); };
     show(+input.value);
     input.addEventListener("input", () => { show(+input.value); o.onInput && o.onInput(+input.value); });
     // 一鍵歸零時回到初始值，並觸發實驗自己的 onInput（多半會順便清掉歷史資料）
@@ -1309,7 +1312,7 @@
         unit: o.unit || "",
         min: Number(o.min), max: Number(o.max),
         initial: Number(o.value),
-        digits,
+        digits, step, from0: Number(o.min),      // 停得到的值：from0 加上整數個 step
         named: !!o.fmt,                      // 刻度是名稱（原子核、波段…）而不是數值：導覽不說「從 0 拉到 16」
         read: () => +input.value,
         write(v) {
@@ -1431,7 +1434,7 @@
      * 單位只掛在數字後面：沒有值（「—」）或文字狀態（「不適用」「至少 2 筆」「資料累積中」）時，
      * 掛上單位會變成「不適用 °」「至少 2 筆 m/s²」，讀起來像壞掉的數字。
      */
-    const paint = () => { v.textContent = record.value + (unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(String(record.value)) ? " " + unit : ""); };
+    const paint = () => { v.textContent = record.value + (unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(String(record.value)) ? unitText(unit) : ""); if (String(record.value).indexOf("_") >= 0) subscripts(v); };
     return {
       set: (val, digits) => {
         // 沒有值（null／undefined）或算不出來（NaN、∞）一律顯示「—」，不要把 null、NaN 原樣印給學生看
@@ -1571,7 +1574,7 @@
         b.classList.toggle("is-active", k === i);
         b.setAttribute("aria-selected", k === i ? "true" : "false");
       });
-      if (defs[i] && defs[i].cap) cap.textContent = defs[i].cap;
+      if (defs[i] && defs[i].cap) { cap.textContent = defs[i].cap; subscripts(cap); }
       draw();
     }
     function draw() {
@@ -1736,7 +1739,7 @@
         unit: o.unit || "",
         min: Number(o.min), max: Number(o.max),
         initial: Number(o.value),
-        digits: dg,
+        digits: dg, step, from0: 0,
         read: () => v,
         write(nv) { set(nv); }
       });
@@ -1792,7 +1795,8 @@
     const p = el("div", "cap", w);
     if (o.cap) p.textContent = o.cap;
     // 讓關係圖可以在每次重繪時改寫說明，把「這條曲線在說什麼」講成具體的話
-    c.setCap = function (text) { if (text) p.textContent = text; };
+    let shown = o.cap || "";
+    c.setCap = function (text) { if (text && text !== shown) { shown = p.textContent = text; subscripts(p); } };
     return c;
   }
 
@@ -1919,7 +1923,7 @@
      * 再太寬（教師版右欄、手機）就拆成兩行。
      */
     const sym = t => String(t).split(/\s+/).pop();
-    const xs = (n, u) => n + " = " + fmt(x, 2) + (u ? " " + u : ""), ys = n => n + " = " + fmt(y, Math.abs(y) >= 100 ? 1 : 3) + (o.unit ? " " + o.unit : "");
+    const xs = (n, u) => n + " = " + fmt(x, 2) + unitText(u), ys = n => n + " = " + fmt(y, Math.abs(y) >= 100 ? 1 : 3) + unitText(o.unit);
     const fs = B.w < 360 ? 10.5 : 11.5;
     ctx.save(); ctx.font = "700 " + fs + "px sans-serif";
     const wide = t => ctx.measureText(t).width + 16;
@@ -2752,7 +2756,7 @@
     graph,
     loop,
     col, fmt, sci, sind, cosd, clamp, lerp, TAU, el,
-    lesson, templateGuide, subscripts,
+    lesson, templateGuide, subscripts, unitText,
     /* 給工具層（sim-tools.js）用的內部掛鉤 */
     _hooks: {
       onStageCanvas(fn) { canvasHooks.push(fn); },

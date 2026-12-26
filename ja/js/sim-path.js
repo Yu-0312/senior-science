@@ -45,12 +45,13 @@
     const steps = STEPS.filter(s => s[0] !== "guess" || canGuess);
     const guessKey = "pl-guess-" + id, WORD = { up: "大きくなる", down: "小さくなる", flat: "ほとんど変わらない" };
     const X = () => quote(rel.slider.label), Y = () => quote(rel.readout.label);
-    const num = (v, r) => PL.fmt(v, 2) + (r && r.unit ? "\u00a0" + r.unit : "");
+    const num = (v, r) => PL.fmt(v, 2) + PL.unitText(r && r.unit).replace(" ", "\u00a0");
 
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
     const saved = read("pl-path", {})[id] || {}, done = new Set(saved.d || []);
     let at = "", used = 0, lo = Infinity, hi = -Infinity, tried = done.has("try");      // tried：動手這一步夠了，可以看懂為什麼
-    const keep = () => { const m = read("pl-path", {}); m[id] = { s: at, d: Array.from(done) }; write("pl-path", m); };
+    let score = {};                                  // 練習做完時記下答對幾題（作業頁要用）
+    const keep = () => { const m = read("pl-path", {}); m[id] = Object.assign(m[id] || {}, { s: at, d: Array.from(done) }, score); write("pl-path", m); };
 
     root.classList.add("is-path"); root.classList.toggle("is-free", !rel);
     const charts = q(".sim-charts-reveal"); if (charts) charts.click();       // 結果圖到「看懂」才出現，不必再蓋一層
@@ -63,7 +64,7 @@
     steps.forEach((s, i) => {
       const b = tabs[s[0]] = button("path-step", el("li", null, row), "", () => go(s[0], true));
       b.textContent = "";
-      const n = el("span", "path-step-n", b); n.textContent = String(i + 1);
+      const n = el("span", "path-step-n", b); n.textContent = String(i + 1); n.setAttribute("aria-hidden", "true");
       const t = el("span", "path-step-name", b); t.textContent = s[1];
     });
     const tools = el("details", "path-tools", bar);
@@ -248,14 +249,15 @@
         button("path-link", row, "あとにする", () => { item = now + 1; useCard(); turn(); });
         return;
       }
-      done.add("use"); marks(); keep();
       const right = list.filter(solved).length, next = document.getElementById("nav-next");
+      if (list.length) score = { r: right, n: list.length };
+      done.add("use"); marks(); keep();
       host.remove();
       const h = head("この実験は終わりです"); card.insertBefore(h, row);
       if (list.length) card.insertBefore(para(right === list.length ? "すべて正解です。" : list.length + " 問中 " + right + " 問正解。まちがえた問題はもう一度できます。"), row);
       if (next && next.getAttribute("href")) {
         const a = el("a", "btn btn-primary path-go", row); a.href = next.getAttribute("href");
-        a.textContent = "次：" + next.querySelector(".nav-title").textContent;
+        a.textContent = (next.classList.contains("is-back") ? "" : "次：") + next.querySelector(".nav-title").textContent;
       }
       if (right < list.length) button("path-link", row, "まちがえた問題に戻る", () => { item = Math.max(0, list.findIndex(n => !solved(n))); useCard(); turn(); });
       button("path-link", row, "結論を書く・ワークシートを印刷", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: glide }); });
