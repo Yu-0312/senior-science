@@ -646,6 +646,11 @@ body.stage-only #sim-root:has(.moments.is-guided:not([hidden])):not(.is-touring,
   .guide-steps { display: grid; grid-template-columns: auto repeat(var(--guide-count), minmax(0,1fr)) auto; gap: 3px; }
   .moments button.guide-tab { min-width: 0; min-height: 44px; padding-inline: 6px; }
 }
+/* 立體器材有自己的開場問題，平面圖的圖說也可能先揭曉結論。 */
+body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big)
+  .sim-visual-panel:has(.moments.is-guided:not([hidden])) :is(.lab3d-cap,.sim-caption,.sim-handle-hint) {
+  display: none;
+}
 /* 低矮投影幕必須能回到第一列按鈕，不能讓置中把它推到視窗外。 */
 body.stage-only .sim-visual-panel:has(.moments.is-guided:not([hidden])) {
   justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain;

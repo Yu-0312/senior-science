@@ -189,7 +189,8 @@
       if (!changing && !e.target.closest(".sim-speed") && e.target.closest(".sim-transport button, .sim-controls button, .sim-presets button")) clear();
     }, opts);
     c.root.addEventListener("pointerdown", e => {
-      if (e.target.closest(".sim-handle,canvas")) clear();
+      // 旋轉立體器材只改視角，沒有改實驗條件，講解應該留著。
+      if (e.target.closest(".sim-handle,canvas:not(.lab3d-canvas)")) clear();
     }, opts);
     const api = { select, clear, get index() { return active; }, items: spec.items, kind: spec.kind };
     c.root._teacherMoments = api;

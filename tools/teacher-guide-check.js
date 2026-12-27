@@ -20,7 +20,7 @@ async function verify(browser) {
   const guided = async (phase, n) => {
     await p.waitForFunction(end => location.hash.endsWith(end) && document.querySelector(".guide-tab[aria-current=step]"), "guide=" + phase + "&teach=" + n);
     assert.equal(await p.locator(".guide-answer").isVisible(), false, "討論前不可先露出解答");
-    assert.equal(await p.locator(".moment-jump:visible,.moments-note:visible,.stage-side .sim-predict:visible").count(), 0);
+    assert.equal(await p.locator(".moment-jump:visible,.moments-note:visible,.stage-side .sim-predict:visible,.sim-visual-panel .sim-caption:visible,.lab3d-cap:visible,.sim-handle-hint:visible").count(), 0);
   };
   const key = k => p.keyboard.press(k);
   const main = () => p.click(".guide-main");
