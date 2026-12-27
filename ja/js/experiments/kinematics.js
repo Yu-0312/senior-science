@@ -158,8 +158,28 @@
       reset: () => { t = 0; hist = []; cur = { x: 0, v: sV.get() }; },
       redraw: draw
     });
+    function seek(seconds) {
+      anim.stop(); rp.clear();
+      // 老師可以先改加速度再跳回任一格，依目前設定重畫這趟的整段歷史。
+      const v0 = sV.get(), a = sA.get();
+      t = seconds;
+      hist = Array.from({ length: t * 20 + 1 }, (_, i) => {
+        const u = i / 20;
+        return [u, v0 * u + a * u * u / 2, v0 + a * u];
+      });
+      const last = hist[hist.length - 1];
+      cur = { x: last[1], v: last[2] };
+      anim.seek(t); if (t === TMAX) rp.end();
+      draw();
+    }
+    const moments = [
+      { label: "始点", note: "速度のグラフで時刻ゼロの切片が初速度です。傾きは何を表しますか？", apply() { seek(0); } },
+      { label: "3 秒後", note: "初速度に加速度と 3 秒の積を足したのが今の速度です。予想と合っていますか？", apply() { seek(3); } },
+      { label: "4 秒後", note: "出発からここまで、速度のグラフと時間軸で囲まれた面積が変位です。軸の下は負とします。", apply() { seek(4); } },
+      { label: "8 秒後", note: "前半と後半の 4 秒間ずつで速度の変化を比べます。加速度が一定なので、どちらも同じだけ変化します。", apply() { seek(TMAX); } }
+    ];
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 自由落體 */
@@ -170,7 +190,7 @@
     // 已落下距離 fy 與速度 fv 逐格積分：落下途中改 g，球從當下的位置與速度繼續加速（高度 h 是起始條件，改它才重來）
     let fy = 0, fv = 0;
     let rp = null;
-    const reset = () => { t = 0; landed = false; strobe = []; landAge = 0; fy = 0; fv = 0; if (rp) rp.clear(); };
+    const reset = () => { t = 0; landed = false; strobe = []; landAge = 0; fy = 0; fv = 0; acc = 0; if (rp) rp.clear(); };
     const sH = PL.ui.slider(L.controls, { label: "はじめの高さ h", min: 5, max: 80, step: 1, value: 45, unit: "m", digits: 0, onInput: reset });
     const sG = PL.ui.slider(L.controls, { label: "重力加速度 g", min: 1.6, max: 20, step: 0.1, value: 9.8, unit: "m/s²", digits: 1, onInput: () => draw(), onReset: reset });
     const row = PL.ui.buttonRow(L.controls);
@@ -273,13 +293,31 @@
     // 落地就停；把鋼球拖回電磁鐵下（或再按「釋放」）重新開始，拖到半路可以倒帶看任一時刻
     rp = PL.motion.replay(cv, {
       loop: anim, label: "鋼球（電磁石の下にもどすとやり直し）",
-      snapshot: () => ({ t, fy, fv, landed, landAge, sb: strobe, n: strobe.length }),
-      restore: st => { t = st.t; fy = st.fy; fv = st.fv; landed = st.landed; landAge = st.landAge; strobe = st.sb.slice(0, st.n); },
-      reset: () => { t = 0; landed = false; strobe = []; landAge = 0; fy = 0; fv = 0; },
+      snapshot: () => ({ t, fy, fv, landed, landAge, acc, sb: strobe, n: strobe.length }),
+      restore: st => { t = st.t; fy = st.fy; fv = st.fv; landed = st.landed; landAge = st.landAge; acc = st.acc; strobe = st.sb.slice(0, st.n); },
+      reset: () => { t = 0; landed = false; strobe = []; landAge = 0; fy = 0; fv = 0; acc = 0; },
       redraw: draw
     });
+    function seek(fraction) {
+      anim.stop(); reset();
+      const h = sH.get(), g = sG.get();
+      t = fraction * Math.sqrt(2 * h / g);
+      fv = g * t; landed = fraction === 1; fy = landed ? h : g * t * t / 2;
+      // 以原來的頻閃間隔回填殘影，續播時從上次閃光接著計時。
+      const flashes = Math.floor(t / 0.18);
+      for (let i = 1; i <= flashes; i++) strobe.push(g * (i * 0.18) ** 2 / 2);
+      acc = t - flashes * 0.18;
+      anim.seek(t); if (landed) rp.end();
+      draw();
+    }
+    const moments = [
+      { label: "放す直前", note: "静止した鋼球を放します。落下時間の半分で、どこまで落ちるでしょうか？", apply() { seek(0); } },
+      { label: "時間の半分", note: "速さは着地時の半分ですが、落ちた距離は全体の 4 分の 1 です。", apply() { seek(0.5); } },
+      { label: "高さの半分", note: "高さの半分を落ちるのに、時間は約 7 割かかります。後半は速いので短い時間で落ちます。", apply() { seek(Math.SQRT1_2); } },
+      { label: "着地時", note: "地面に触れる直前が最も速くなります。速度のグラフの下の三角形の面積が、落下した高さです。", apply() { seek(1); } }
+    ];
     cv.onResize(draw); draw();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 拋體運動 */
@@ -383,32 +421,46 @@
 
       const dt = 0.004;
       let x = 0, y = h0, vx = v0 * Math.cos(th), vy = v0 * Math.sin(th);
-      const path = [[0, h0, Math.hypot(vx, vy)]];
-      let peak = h0, time = 0;
+      // 每個點保留時間與速度分量。插入頂點與落點後，各點並非等時距。
+      let time = 0, apex = null;
+      const path = [[x, y, time, vx, vy]];
 
       // 上限保護：極端參數下不要讓迴圈失控
       for (let step = 0; step < 12000; step += 1) {
         const speed = Math.hypot(vx, vy);
         // 位置多加 ½a·dt²：沒有空氣阻力時，結果和課本公式完全相同
-        const ax = -k * speed * vx, ay = -g - k * speed * vy, prevX = x, prevY = y;
-        x += vx * dt + 0.5 * ax * dt * dt; y += vy * dt + 0.5 * ay * dt * dt;
-        vx += ax * dt; vy += ay * dt;
-        time += dt;
-        if (y > peak) peak = y;
-        if (y <= 0) {
-          // 線性內插回到 y = 0 的那一刻，射程才不會受步長影響
-          const frac = prevY / (prevY - y || 1);
-          x = prevX + (x - prevX) * frac;
-          time -= dt * (1 - frac);
-          path.push([x, 0, Math.hypot(vx - ax * dt * (1 - frac), vy - ay * dt * (1 - frac))]);
-          break;
+        const ax = -k * speed * vx, ay = -g - k * speed * vy;
+        if (vy > 0 && vy + ay * dt <= 0) {
+          // 有阻力時，最高點不一定在飛行時間的一半。直接解這一格內 vᵧ = 0 的時刻。
+          const up = -vy / ay;
+          apex = [x + vx * up + 0.5 * ax * up * up, y + 0.5 * vy * up, time + up, vx + ax * up, 0];
+          path.push(apex);
         }
-        if (step % 3 === 0) path.push([x, y, Math.hypot(vx, vy)]);
+        const end = y + vy * dt + 0.5 * ay * dt * dt <= 0;
+        const d = end ? 2 * y / (Math.sqrt(vy * vy - 2 * ay * y) - vy) : dt;
+        x += vx * d + 0.5 * ax * d * d; y += vy * d + 0.5 * ay * d * d;
+        vx += ax * d; vy += ay * d; time += d;
+        if (end) { path.push([x, 0, time, vx, vy]); break; }
+        if (step % 3 === 0 && time > path[path.length - 1][2]) path.push([x, y, time, vx, vy]);
       }
-      return { path, range: x, peak, time, ammo, v0, th, h0 };
+      return { path, range: x, peak: apex[1], apex, time, ammo, v0, th, h0 };
     }
 
     let model = simulate();
+    function pointAt(seconds) {
+      const path = model.path;
+      let lo = 0, hi = path.length - 1;
+      if (seconds >= model.time) return path[hi];
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (path[mid][2] <= seconds) lo = mid; else hi = mid;
+      }
+      const a = path[lo], b = path[hi];
+      if (seconds === a[2]) return a;
+      const dt = seconds - a[2], f = dt / (b[2] - a[2]);
+      const vx = a[3] + f * (b[3] - a[3]), vy = a[4] + f * (b[4] - a[4]);
+      return [a[0] + (a[3] + vx) * dt / 2, a[1] + (a[4] + vy) * dt / 2, seconds, vx, vy];
+    }
 
     function onParam() { t = 0; landed = false; landAge = 0; model = simulate(); if (rp) rp.clear(); }
 
@@ -506,16 +558,14 @@
       if (layers.has("marks")) {
         D.line(ctx, px(range), oy - 7, px(range), oy + 7, m, 2);
         D.text(ctx, "R=" + PL.fmt(range, 1) + "m", px(range) + (near ? 16 : 0), oy - 13, { color: m, size: 10, align: near ? "left" : "center", weight: "700" });
-        const apex = path.reduce((best, p) => (p[1] > best[1] ? p : best), path[0]);
+        const apex = model.apex;
         D.line(ctx, px(apex[0]), py(apex[1]), px(apex[0]), oy, PL.theme.pale(0.3), 1, [3, 3]);
         const low = near && py(apex[1]) > oy - 90;
         D.text(ctx, "H=" + PL.fmt(peak, 1) + "m", low ? px(range) + 16 : px(apex[0]) + 5, low ? oy - 42 : py(apex[1]) - 8, { color: PL.col("text-dim"), size: 10, weight: "700" });
       }
 
       // 飛行中的發射物與頻閃殘影（每 0.2 s 一顆：水平間距相等、鉛直間距越來越大）
-      const frac = time > 0 ? Math.min(1, t / time) : 0;
-      const idx = Math.min(path.length - 1, Math.max(0, Math.floor(frac * (path.length - 1))));
-      const now = path[idx];
+      const now = pointAt(t);
       const bx = px(now[0]), by = py(now[1]);
       if (rp) rp.mark(bx, by);
       const rpx = PL.clamp(model.ammo.radius * sc * 2.6, 8, 12);
@@ -524,8 +574,8 @@
       if (flying && time > 0) {
         ctx.save(); ctx.globalAlpha = 0.28;
         for (let tt = 0.2; tt < Math.min(t, time) - 0.05; tt += 0.2) {
-          const k = Math.min(path.length - 1, Math.floor(tt / time * (path.length - 1)));
-          AP.sportBall(ctx, px(path[k][0]), py(path[k][1]), rpx * 0.9, kind, tt * 6);
+          const past = pointAt(tt);
+          AP.sportBall(ctx, px(past[0]), py(past[1]), rpx * 0.9, kind, tt * 6);
         }
         ctx.restore();
       }
@@ -542,9 +592,8 @@
         .forEach(([gp, x, y]) => inAir || x > W - 10 ? gp.hide() : gp.place(x, y));
       D.text(ctx, sA.get() + "°", ox - 8, pivotY - 30, { color: PL.col("accent-2"), size: 12, weight: "700" });
 
-      if (layers.has("vcomp") && path.length > 1 && flying) {
-        const nxt = path[Math.min(path.length - 1, idx + 1)];
-        const dx = nxt[0] - now[0], dy = nxt[1] - now[1];
+      if (layers.has("vcomp") && inAir) {
+        const dx = now[3], dy = now[4];
         const norm = Math.hypot(dx, dy) || 1;
         const len = 34;
         D.arrow(ctx, bx, by, bx + dx / norm * len, by, { color: PL.col("accent-2"), width: 2, head: 7, label: "vₓ" });
@@ -564,7 +613,7 @@
         : "いまは真空：軌道は完全に対称で、何を撃っても結果は同じ。うすい残像は 0.2 秒ごと。");
 
       rR.set(range, 1); rHm.set(peak, 1); rTf.set(time, 2);
-      rS.set(now[2], 1); rHit.set(hitDistance, 1);
+      rS.set(Math.hypot(now[3], now[4]), 1); rHit.set(hitDistance, 1);
     }
 
     function chart() {
@@ -610,9 +659,24 @@
       restore: q => { t = q.t; landed = q.landed; landAge = q.landAge; shots = q.sh.slice(); },
       reset: () => { t = 0; landed = false; landAge = 0; }, redraw: scene });
 
+    function seek(seconds) {
+      anim.stop(); rp.clear();
+      // 跳到落點是預覽，不會在歷次落點中重複新增一筆。
+      t = clock = seconds; landAge = 0; landed = t >= model.time;
+      anim.seek(t); if (landed) rp.end();
+      drawAll();
+    }
+    const moments = [
+      { label: "発射前", note: "初速度を水平成分と鉛直成分に分けます。最高点でゼロになるのはどちらでしょうか？", apply() { seek(0); } },
+      { label: "上昇中", note: "球はまだ上昇中ですが、速度の上向きの成分は小さくなっています。重力はずっと下向きです。", apply() { seek(model.apex[2] / 2); } },
+      { label: "最高点", note: "鉛直方向の速度はゼロでも、水平方向の速度は右向きです。球は前に進み、重力も働き続けています。", apply() { seek(model.apex[2]); } },
+      { label: "下降中", note: "今は鉛直方向の速度が下向きです。最高点の前後で、水平方向の速度の向きは変わりましたか？", apply() { seek((model.apex[2] + model.time) / 2); } },
+      { label: "着地の瞬間", note: "発射台の真下から着地点までの水平距離が射程です。空気抵抗を加えて比べてみます。", apply() { seek(model.time); } }
+    ];
     cv.onResize(scene); cvR.onResize(chart);
     drawAll(); anim.start();
     return {
+      moments,
       stop() { anim.stop(); cv.destroy(); cvR.destroy(); },
       rerender() { model = simulate(); drawAll(); }
     };

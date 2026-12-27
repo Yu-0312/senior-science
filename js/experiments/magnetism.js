@@ -513,6 +513,7 @@
     cv.onResize(scene); cvG.onResize(chart);
     drawAll(); anim.start();
     return {
+      resetScene() { x = sPos.get() / 10; v = 0; history = []; t = 0; },
       stop() { anim.stop(); cv.destroy(); cvG.destroy(); },
       rerender: drawAll
     };
@@ -533,7 +534,8 @@
     const P = 3.4, TEND = P * 0.62;     // 一次：停 → 移動 → 停住就結束（不自己重來）
     let t = 0, ended = false;            // 進場時磁鐵停在遠處：先猜會推還是會拉，再按播放
     const sPole = PL.ui.select(L.controls, { label: "朝向線圈的磁極", value: "N", options: [{ value: "N", label: "N 極" }, { value: "S", label: "S 極" }] });
-    const sMode = PL.ui.select(L.controls, { label: "磁鐵動作", value: "approach", options: [{ value: "approach", label: "接近線圈" }, { value: "leave", label: "遠離線圈" }], onChange: () => { hand = null; t = 0; ended = false; draw(); } });
+    function resetScene() { hand = null; t = 0; ended = false; }
+    const sMode = PL.ui.select(L.controls, { label: "磁鐵動作", value: "approach", options: [{ value: "approach", label: "接近線圈" }, { value: "leave", label: "遠離線圈" }], onChange: () => { resetScene(); draw(); } });
     /*
      * 自己用手推拉磁鐵：抓起後磁鐵跟著游標走，拖曳速度就是 v——
      * 推向線圈＝接近、拉離＝遠離，檢流計偏轉正比於速度，停手就歸零。
@@ -687,7 +689,7 @@
       draw();
     });
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { resetScene, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 交流發電機 */

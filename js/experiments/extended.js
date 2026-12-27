@@ -904,18 +904,30 @@
   };
 
   /* 波的反射：甩繩脈衝在端點反射 */
+  const sceneScale = (W, H) => clamp(Math.min(W / 800, H / 464), 0.5, 1.7);
+  function ropeTrack(W, s) {
+    const wallX = 66 * s, handX = W - 96 * s;
+    // 示意繩的實長固定。畫布重排時，脈衝寬度和波速都跟著螢幕上的繩長換算。
+    const scale = (handX - wallX) / (800 - 66 - 96);
+    return { wallX, handX, sig: 24 * scale, v: 190 * scale };
+  }
+  // 教師比較反射端時，直接讓反射脈衝離開左端三分之一繩長，看清波峰或波谷。
+  T["reflection-boundary"].sceneTime = ({ cv }) => {
+    const { wallX, handX, sig, v } = ropeTrack(cv.W, sceneScale(cv.W, cv.H));
+    return (2 * sig + (handX - wallX) * 4 / 3) / v;
+  };
   SC["reflection-boundary"] = k => {
     const { ctx, W, H, a: amp0, b: endB, t, s, c } = k;
     const fixed = endB < 0.5;
     const benchY = H * 0.84;
     AP.labRoom(ctx, W, H, benchY, {});
-    const ropeY = H * 0.5, wallX = 66 * s, handX = W - 96 * s;
+    const ropeY = H * 0.5, { wallX, handX, sig, v } = ropeTrack(W, s);
     if (fixed) AP.wallBlock(ctx, wallX, 0, benchY, wallX, { dir: -1 });
     else {
       AP.steel(ctx, wallX - 3 * s, H * 0.14, 6 * s, benchY - H * 0.14, -4);
       AP.steel(ctx, wallX - 26 * s, benchY - 8 * s, 52 * s, 8 * s, -10);
     }
-    const A = (14 + 42 * fr(amp0, k.cfg.a)) * s, sig = 24 * s, v = 190 * s;
+    const A = (14 + 42 * fr(amp0, k.cfg.a)) * s;
     const tau = k.once(2 * (handX - wallX) / v + 1.1);
     const cpos = handX + 2 * sig - v * tau, img = 2 * wallX - cpos, sg = fixed ? -1 : 1;
     const gf = x => A * Math.exp(-(x / sig) * (x / sig));
@@ -1623,7 +1635,7 @@
   function drawScene(cv, cfg, a, b, t, value, x) {
     const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
     const f = SC[cfg.id];
-    if (f) f(Object.assign({ cv, ctx, W, H, cfg, a, b, t, v: value, c: color(), s: clamp(Math.min(W / 800, H / 464), 0.5, 1.7) }, x));
+    if (f) f(Object.assign({ cv, ctx, W, H, cfg, a, b, t, v: value, c: color(), s: sceneScale(W, H) }, x));
   }
 
   // 關係圖掃 b：掃振幅只會是水平線
@@ -1636,7 +1648,7 @@
   Object.keys(T).forEach(id => PL.register(id, { build(root) {
     const st = {};
     return PL.bench(root, id, T[id], {
-      section: "實驗條件", caption: CAP[id], ratio: 0.58, width: 860,
+      section: "實驗條件", caption: CAP[id], ratio: 0.58, width: 860, sceneTime: T[id].sceneTime,
       digits: p => p[4] === "" ? 2 : 1, places: v => v < 1 ? 3 : 2,
       setup(B) {
         Object.assign(st, { cv: B.cv, sa: B.a, sb: B.b, redraw: () => B.render() });

@@ -211,6 +211,14 @@
     B.loop = PL.loop(dt => { if (dt && !(o.hold && o.hold(B))) B.time = once.advance(B.time, dt); render(dt); });
     once.attach(B.loop);
     cv.onResize(() => render()); chart.onResize(() => render(0, true)); render(); B.loop.start();
-    return { stop() { B.loop.stop(); cv.destroy(); chart.destroy(); }, rerender: () => render(0, true) };
+    return {
+      stop() { B.loop.stop(); cv.destroy(); chart.destroy(); },
+      rerender: () => render(0, true),
+      resetScene: o.sceneTime && (() => {
+        once.reset();
+        B.time = o.sceneTime(B);
+        B.loop.seek(B.time);
+      })
+    };
   };
 })();

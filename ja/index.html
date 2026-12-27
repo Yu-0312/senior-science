@@ -23,7 +23,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261227-1912";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261227-1925";
         document.head.appendChild(pre);
       }
     })();
@@ -46,8 +46,8 @@
   <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261227-1912" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261227-1912" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261227-1925" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261227-1925" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理実験室" />
@@ -56,7 +56,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+JP:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+JP:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261227-1912" />
+  <link rel="stylesheet" href="css/style.css?v=20261227-1925" />
 </head>
 
 <body>
@@ -499,6 +499,7 @@
     <button class="stage-nav" id="stage-next" type="button" aria-label="次の実験" title="次の実験（→）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <span class="stage-spacer"></span>
     <span class="stage-keys" aria-hidden="true"><kbd>スペース</kbd> 再生 · <kbd>R</kbd> リセット · <kbd>←</kbd><kbd>→</kbd> 実験を切り替え · <kbd>/</kbd> メニュー · <kbd>G</kbd> グラフ · <kbd>N</kbd> 次を説明</span>
+    <button class="stage-btn" id="stage-moments" type="button" title="解説ポイントの表示と非表示を切り替える（K）" aria-label="解説ポイント" aria-controls="teacher-moments" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l4-6m4 0 4 6"/><circle cx="4.5" cy="17" r="2.5"/><circle cx="12" cy="7" r="2.5"/><circle cx="19.5" cy="17" r="2.5"/></svg><span>解説ポイント</span></button>
     <button class="stage-btn stage-tour" id="stage-tour" type="button" title="手順どおりに説明：1 回押すとお手本、もう 1 回押すと次へ（N）" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h6v6H5zM13 13h6v6h-6zM11 8h5v5"/></svg><span>順番に説明</span></button>
     <button class="stage-btn" id="stage-exam" type="button" title="問題の図が立ち上がる：まず問題を読み、図を立体にして解説" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20l3-7h12l3 7z"/><path d="M9 13V5h6v8"/></svg><span>問題</span></button>
     <button class="stage-btn" id="stage-share" type="button" title="今の設定を QR コードにします。生徒はスマホで読み取れます（Q）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span>QR で配る</span></button>
@@ -519,18 +520,18 @@
     </div>
   </section>
 
-  <script src="js/site-config.js?v=20261227-1912"></script>
-  <script src="js/safe.js?v=20261227-1912"></script>
-  <script src="js/curriculum.js?v=20261227-1912"></script>
-  <script src="js/advanced-curriculum.js?v=20261227-1912"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261227-1912"></script>
-  <script src="js/extension-registry.js?v=20261227-1912"></script>
-  <script src="js/open-curriculum.js?v=20261227-1912"></script>
-  <script src="js/school-curriculum.js?v=20261227-1912"></script>
-  <script src="js/exam-curriculum.js?v=20261227-1912"></script>
+  <script src="js/site-config.js?v=20261227-1925"></script>
+  <script src="js/safe.js?v=20261227-1925"></script>
+  <script src="js/curriculum.js?v=20261227-1925"></script>
+  <script src="js/advanced-curriculum.js?v=20261227-1925"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261227-1925"></script>
+  <script src="js/extension-registry.js?v=20261227-1925"></script>
+  <script src="js/open-curriculum.js?v=20261227-1925"></script>
+  <script src="js/school-curriculum.js?v=20261227-1925"></script>
+  <script src="js/exam-curriculum.js?v=20261227-1925"></script>
 
-  <script src="js/experiment-manifest.js?v=20261227-1912"></script>
+  <script src="js/experiment-manifest.js?v=20261227-1925"></script>
 
-  <script src="js/app.js?v=20261227-1912"></script>
+  <script src="js/app.js?v=20261227-1925"></script>
 </body>
 </html>

@@ -160,7 +160,7 @@
       if (current !== context) return;
       const applied = apply(context, data);
       if (data.exam && PL.tour && PL.tour.openExam) PL.tour.openExam(context);
-      if (!applied) return;
+      if (!applied || context.root._teacherMoments) return;
       const stage = context.root.querySelector(".sim-stage"), n = el("p", "share-note", null); n.setAttribute("role", "status");
       n.textContent = "リンクの設定を反映しました。もとの設定にもどすには「すべてリセット」を押してください。";
       if (stage && stage.parentNode) { stage.parentNode.insertBefore(n, stage); setTimeout(() => n.remove(), 9000); }

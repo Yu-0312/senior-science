@@ -90,6 +90,16 @@ flowchart LR
 
 ### 教師演示版：一頁式實驗台
 
+在首頁選「教師演示版」，或在任一實驗按「教師演示」。點畫布上方的節點，實驗會暫停並顯示一句講解。可直接從最後一個節點往回講，按播放或單步就能繼續觀察。
+
+| 上課時想做的事 | 可直接投影的例子 |
+|---|---|
+| 停在特定時刻。10 個實驗有 41 個時刻，依當下參數計算 | [拋體最高點](https://senior-science.vercel.app/#projectile?teach=3) 看速度分量、[單擺向左通過最低點](https://senior-science.vercel.app/#pendulum?teach=2) 看張力、[二維碰撞](https://senior-science.vercel.app/#collision2d?teach=3) 比較交換衝量前後的速度箭頭 |
+| 切換整組條件。31 個實驗有 108 組教學情境 | [透鏡成像](https://senior-science.vercel.app/#lens?teach=3) 從放大實像跳到虛像、[波的反射](https://senior-science.vercel.app/#reflection-boundary?teach=1) 對照固定端與自由端 |
+| 一次改一個變因。其餘 185 個實驗依各自的量測關係提供 555 個比較點 | [終端速度](https://senior-science.vercel.app/#terminal-velocity?teach=1) 改變物體質量，保留老師調好的阻力係數 |
+
+選好節點後，複製網址貼入簡報，下次會直接開在同一節點。按 `K` 收合或展開，焦點在節點上時用 `←`、`→` 切換，`Home`、`End` 跳到首尾。調整控制項或繼續播放會收起這句講解。若要讓學生自己操作，按 `Q` 提供自學版的 QR code。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/teacher-dark.webp">
   <img src="docs/images/teacher-light.webp" alt="教師演示版：左邊是實驗台畫布與下方一列量測讀數，右邊是播放控制、參數分頁、示範重點與課堂提問" width="100%">
@@ -458,7 +468,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-52 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+55 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -546,7 +556,7 @@ senior-science/
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
-│  └─ tests/              52 支自動化稽核
+│  └─ tests/              55 支自動化稽核
 └─ js/
    ├─ site-config.js      正式網址、版本號
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
@@ -564,6 +574,8 @@ senior-science/
    ├─ sim-quiz.js         量測題：把量到的關係變成題目
    ├─ practice.js         題目練習、答錯的題目幾天後回來、章節檢核（和題庫一起延遲載入）
    ├─ sim-tour.js         帶我做一遍：從探測結果排出這個實驗的步驟
+   ├─ teacher-moments.js  教師節點、講解、鍵盤操作與簡報連結
+   ├─ teacher-presets.js  能獨立套用的情境參數與講解
    ├─ sim-share.js        分享連結
    ├─ qr.js               QR code（分享、作業、學習單共用）
    ├─ sim-exam.js         考題站起來：考卷、黑板、逐項試給學生看（按下去才下載）

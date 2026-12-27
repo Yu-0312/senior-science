@@ -4,6 +4,8 @@
   const PL = window.PhysicsLab, D = PL.draw;
   const MC = () => PL.col("m-color", "#ba68c8");
   const CB = "#7ec7ff";
+  // 滑桿最小的非零初速是 0.5 m/s，碰撞運算的尾差不應顯示成極小的速度或總動量。
+  const cleanGlider = v => Math.abs(v) < 1e-12 ? 0 : v;
   /* 兩台滑車的初速把手：抓箭頭尖端左右拖。只在「剛重設、還沒開動」時出現——
      拖的是初始條件，跑到一半改的話滑車會瞬間跳回起點，手就抓不住了 */
   function arrowGrips(cv, su1, su2, unit) {
@@ -29,7 +31,7 @@
       const v1 = su1.get(), v2 = su2.get(), common = (m1 * v1 + m2 * v2) / sum;
       const separation = (se ? se.get() : 0) * (v1 - v2);
       Object.assign(state, { x1: start1, x2: start2, v1, v2, fresh: true,
-        after1: common - m2 / sum * separation, after2: common + m1 / sum * separation });
+        after1: cleanGlider(common - m2 / sum * separation), after2: cleanGlider(common + m1 / sum * separation) });
     }
     start();
     const anim = PL.loop(dt => {
@@ -50,8 +52,26 @@
     });
     const rp = PL.motion.replay(cv, { loop: anim, label: "滑車 m₁（拖回起點重新開始）",
       snapshot: () => Object.assign({}, state), restore: q => Object.assign(state, q), reset: start, redraw: draw });
+    // 理想碰撞的前後兩刻共用同一組位置與時間，只有速度改變。由碰前續播，下一格就碰撞。
+    function seek(contact, after) {
+      anim.stop(); rp.clear(); start();
+      let t = 0;
+      if (contact && state.v1 > state.v2) {
+        t = (start2 - start1) / (state.v1 - state.v2);
+        state.x1 = state.x2 = start1 + state.v1 * t;
+        state.fresh = false;
+        if (after) { state.v1 = state.after1; state.v2 = state.after2; }
+      }
+      anim.seek(t); draw();
+    }
+    const moments = [
+      { label: "起點", note: "先把向右定為正。兩車的動量要帶正負號相加，才是總動量。", apply() { seek(false, false); } },
+      { label: "碰撞前", note: "看兩車接觸前的總動量和總動能。若兩車都靜止，請先調大一車的初速。", apply() { seek(true, false); } },
+      { label: "碰撞後", note: se ? "總動量不變。比較碰撞前後的總動能，再把恢復係數調成 1 試試。"
+        : "兩車黏在一起，速度相同。總動量守恆，減少的動能轉成了形變能和熱。", apply() { seek(true, true); } }
+    ];
     return {
-      state, anim,
+      state, anim, moments,
       reset() { start(); rp.clear(); },
       centers(w1, w2, bumper, y) {
         // 緩衝器伸出車身的長度與 AP.glider 相同，黏住時兩團黏土的邊緣正好接觸。
@@ -91,7 +111,7 @@
       AP.benchTop(ctx, W, H, gy + 30);
       AP.airTrack(ctx, 22, W - 22, gy);
       const w1 = 40 + sm1.get() * 7, w2 = 40 + sm2.get() * 7;
-      const p = sm1.get() * v1 + sm2.get() * v2, K = 0.5 * sm1.get() * v1 * v1 + 0.5 * sm2.get() * v2 * v2;
+      const p = cleanGlider(sm1.get() * v1 + sm2.get() * v2), K = 0.5 * sm1.get() * v1 * v1 + 0.5 * sm2.get() * v2 * v2;
       // 緩衝器種類就是恢復係數：彈簧撞針（e≈1）、橡皮筋（中間）、黏土（e≈0，碰後黏在一起）
       const e = se.get(), bumper = e >= 0.9 ? "spring" : e === 0 ? "clay" : "rubber";
       const [a, b] = run.centers(w1, w2, bumper, gy - 17);
@@ -111,7 +131,7 @@
       rStat.set(se.get() >= 0.99 ? "彈性碰撞" : se.get() <= 0.01 ? "完全非彈性" : "非彈性碰撞");
     }
     cv.onResize(draw); run.anim.start();
-    return { stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments: run.moments, stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 動量守恆（動量向量與長條） */
@@ -164,7 +184,7 @@
       rP.set(p, 1); rK.set(K, 1);
     }
     cv.onResize(draw); run.anim.start();
-    return { stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments: run.moments, stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 衝量與動量定理 */
@@ -232,8 +252,17 @@
     rp = PL.motion.replay(cv, { loop: anim, label: "風扇車（拖回起點重新開始）",
       snapshot: () => t, restore: q => { t = q; },
       reset: () => { t = 0; }, redraw: draw });
+    function seek(seconds) {
+      anim.stop(); rp.clear(); t = seconds; anim.seek(t); draw();
+    }
+    const moments = [
+      { label: "起點", note: "風扇車還沒動。先看力與時間圍成的長方形，預測最後的速度。", apply() { seek(0); } },
+      { label: "施力一半", note: "力保持不變。虛線左側的面積是總衝量的一半，當前速度也達到末速的一半。", apply() { seek(sDt.get() / 2); } },
+      { label: "停止施力", note: "長方形的面積等於衝量。用質量乘上速度變化，兩個結果相同嗎？", apply() { seek(sDt.get()); } },
+      { label: "滑行中", note: "風扇停了，車仍等速前進。這段時間沒有新增衝量，動量維持不變。", apply() { seek(sDt.get() + 0.25); } }
+    ];
     cv.onResize(draw); draw();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 二維碰撞 */
@@ -241,7 +270,8 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let p1, p2, done, rp = null;
-    const sB = PL.ui.slider(L.controls, { label: "瞄準參數 b", min: -1, max: 1, step: 0.05, value: 0.4, unit: "×2R", digits: 2, onInput: reset });
+    const ticks = 20;   // 一個白球直徑分成幾格
+    const sB = PL.ui.slider(L.controls, { label: "瞄準參數 b", min: -1, max: 1, step: 1 / ticks, value: 0.4, unit: "×2R", digits: 2, onInput: reset });
     const sMr = PL.ui.slider(L.controls, { label: "質量比 m₂/m₁", min: 0.3, max: 3, step: 0.1, value: 1, unit: "", digits: 1, onInput: reset });
     const row = PL.ui.buttonRow(L.controls);
     PL.ui.button(row, "發射", reset, { primary: true, trigger: true });
@@ -280,6 +310,9 @@
       const X = o => ox + o.x * scale, Y = o => oy + o.y * scale;
       AP.poolBall(ctx, X(p2), Y(p2), p2.r * scale, "#d9463b", 3);
       AP.poolBall(ctx, X(p1), Y(p1), p1.r * scale, "#f4f2ea", null);
+      if (Math.abs(Math.hypot(p1.x - p2.x, p1.y - p2.y) - p1.r - p2.r) < 1e-9) {
+        D.line(ctx, X(p1), Y(p1), X(p2), Y(p2), "rgba(20,32,40,0.8)", 1.5, [4, 3]);
+      }
       if (rp) rp.mark(X(p1), Y(p1));
       // 發射前抓白球上下移改瞄準參數 b（偏離中線的距離 ÷ 2R）；打完停下後在起點留一顆淡白球，拖它就重擺下一球
       oY = oy;
@@ -300,25 +333,34 @@
       const ty = p.vy ? (halfH - p.r - Math.sign(p.vy) * p.y) / Math.abs(p.vy) : Infinity;
       return Math.max(0, Math.min(tx, ty));
     }
+    // 動畫與跳選共用同一個碰撞解。偏移恰等於半徑和時只有擦邊，沒有法向衝量。
+    function contactX() {
+      const d = p1.r + p2.r;
+      return Math.abs(p1.y) < d ? -Math.sqrt(d * d - p1.y * p1.y) : null;
+    }
+    function collide() {
+      const d = p1.r + p2.r, nx = -p1.x / d, ny = -p1.y / d;
+      const impulse = 2 * p1.vx * nx / (1 / p1.m + 1 / p2.m);
+      p1.vx -= impulse * nx / p1.m; p1.vy -= impulse * ny / p1.m;
+      p2.vx = impulse * nx / p2.m; p2.vy = impulse * ny / p2.m;
+      done = true;
+    }
+    function move(dt) {
+      p1.x += p1.vx * dt; p1.y += p1.vy * dt;
+      p2.x += p2.vx * dt; p2.y += p2.vy * dt;
+    }
+    const railTime = () => Math.min(timeToRail(p1), timeToRail(p2));
     const anim = PL.loop(dt => {
       if (dt && !rp.ended) {
         // 球 2 靜止在原點。先走到兩球剛好相切，再沿球心連線交換衝量。
         // 若等到下一格才判斷，快轉時白球可能已經越過球心，連散射方向都會相反。
-        const d = p1.r + p2.r;
-        if (!done && Math.abs(p1.y) < d) {
-          const contactX = -Math.sqrt(d * d - p1.y * p1.y);
-          const hit = (contactX - p1.x) / p1.vx;
-          if (hit <= dt) {
-            dt -= hit; p1.x = contactX;
-            const nx = -contactX / d, ny = -p1.y / d;
-            const impulse = 2 * p1.vx * nx / (1 / p1.m + 1 / p2.m);
-            p1.vx -= impulse * nx / p1.m; p1.vy -= impulse * ny / p1.m;
-            p2.vx = impulse * nx / p2.m; p2.vy = impulse * ny / p2.m;
-            done = true;
-          }
+        const x = done ? null : contactX();
+        if (x !== null) {
+          const hit = (x - p1.x) / p1.vx;
+          if (hit <= dt + 1e-12) { dt = Math.max(0, dt - hit); p1.x = x; collide(); }
         }
-        const rail = Math.min(timeToRail(p1), timeToRail(p2)), travel = Math.min(dt, rail);
-        p1.x += p1.vx * travel; p1.y += p1.vy * travel; p2.x += p2.vx * travel; p2.y += p2.vy * travel;
+        const rail = railTime();
+        move(Math.min(dt, rail));
         if (dt >= rail) rp.end();   // 任一球碰到檯邊就停，保留兩球位置供比較
       }
       draw();
@@ -327,8 +369,44 @@
       snapshot: () => ({ a: Object.assign({}, p1), b: Object.assign({}, p2), done }),
       restore: q => { p1 = Object.assign({}, q.a); p2 = Object.assign({}, q.b); done = q.done; },
       reset: () => { const keep = rp; rp = null; reset(); rp = keep; }, redraw: draw });
+    function seek(phase) {
+      anim.stop(); reset();
+      const adjusted = contactX() === null;
+      if (adjusted) {
+        // 一般發射仍可擦過。只有跳選示範時，把偏移往中線移到最近的有效刻度。
+        const limit = (p1.r + p2.r) / (2 * R);
+        sB.set(Math.sign(p1.y) * (Math.ceil(limit * ticks) - 1) / ticks);
+        sB.el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      let t = 0;
+      if (phase > 0) {
+        const x = contactX();
+        t = (x - p1.x) / p1.vx; p1.x = x;
+        // 碰前和交換衝量那一刻，兩球的位置不變，可直接對照速度箭頭。
+        if (phase >= 2) collide();
+        if (phase === 3) {
+          const dt = Math.min(0.65, railTime() / 2);
+          move(dt); t += dt;
+        }
+      }
+      anim.seek(t); draw();
+      return adjusted;
+    }
+    const moments = [
+      ["起點", "白球往右，紅球原本靜止。兩球在上下方向的總動量是多少？"],
+      ["碰撞前", "兩球就要交換衝量了。看連接球心的虛線，預測紅球會往哪裡走。"],
+      ["碰撞瞬間", "兩球受到大小相等、方向相反的衝量。紅球原本靜止，所以沿球心連線飛出。"],
+      ["碰撞後", "兩球等質量、其中一球原本靜止時，彈性斜碰後的夾角是 90°。若有一球停住，夾角就沒有定義。"]
+    ].map(([label, explanation], phase) => {
+      let adjusted = false;
+      return {
+        label,
+        get note() { return (adjusted ? "原本會擦過或錯開，已把白球移近中線。" : "") + explanation; },
+        apply() { adjusted = seek(phase); }
+      };
+    });
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 反衝與爆炸 */

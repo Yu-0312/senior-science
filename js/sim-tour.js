@@ -287,6 +287,7 @@
     }
     next.addEventListener("click", go); back.addEventListener("click", prev); quit.addEventListener("click", () => close());
 
+    if (root._teacherMoments) root._teacherMoments.clear();
     root.classList.add("is-touring");
     active = { box, context, go, prev, close, steps, show, exam: !!opts.steps, get at() { return at; }, get done() { return done; } };
     mark(context, true);

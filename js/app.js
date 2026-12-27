@@ -1330,7 +1330,11 @@
     loading.setAttribute("role", "status");
     loading.textContent = "載入互動模擬…";
     const formula = ensureFormula();
-    const ready = Promise.all([ensureExperiment(exp.id), formula]).then(([state]) => state);
+    // 節點只在老師演示時下載。先掛完探測、導覽與分享，才能讀到此實驗的實測關係。
+    const teaching = stageFlag() && ensureEngine().then(ok => ok && Promise.all(
+      ["js/teacher-moments.js", "js/teacher-presets.js"].map(file => loadScript(versioned(file)).catch(err => console.warn(err)))
+    ));
+    const ready = Promise.all([ensureExperiment(exp.id), formula, teaching]).then(([state]) => state);
     ready.then(state => {
       if (token !== openToken) return;
       simRoot.innerHTML = "";
@@ -2191,7 +2195,11 @@
         const vs = getComputedStyle(visual);
         chrome += (parseFloat(vs.borderTopWidth) || 0) + (parseFloat(vs.borderBottomWidth) || 0) + (parseFloat(vs.paddingTop) || 0) + (parseFloat(vs.paddingBottom) || 0);
         const cap = Math.floor(stage.clientHeight - chrome - 2);
-        if (cap > 0 && Math.abs((wrap._stageMaxH || 0) - cap) > 1) { wrap._stageMaxH = cap; wrap._stageMinH = 160; refitCanvas(main); }
+        // 右欄改為寬版時高度可能不變，仍須依最後的欄寬重排畫布。
+        const width = wrap.clientWidth;
+        if (cap > 0 && (Math.abs((wrap._stageMaxH || 0) - cap) > 1 || wrap._stageWidth !== width)) {
+          wrap._stageWidth = width; wrap._stageMaxH = cap; wrap._stageMinH = 160; refitCanvas(main);
+        }
       };
 
       const tabsBar = side.querySelector(".stage-tabs");
@@ -2248,7 +2256,6 @@
       };
 
       setDensity(0, false);
-      fitMain();
       let chosen = null;
       const tryPlan = (plan, d, wide, tight) => {
         setDensity(d, wide, tight);
@@ -2461,6 +2468,9 @@
     }
     const target = byId[id];
     if (!target) { location.hash = ""; return; }
+    // 老師可直接把某個節點的網址放進講義，普通的實驗連結依舊用自學版開啟。
+    const teach = new URLSearchParams(location.hash.split("?")[1] || "").get("teach");
+    if (/^[1-9]\d?$/.test(teach)) setStageFlag(true);
     const current = currentId ? byId[currentId] : null;
     if (shouldShowCheckpoint(current && current.mod, target.mod)) {
       quiz().checkpoint(current.mod, target.mod, id);
@@ -2818,6 +2828,11 @@
           if (e.key === "/") { e.preventDefault(); openStageMenu(); return; }
           if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleStageFullscreen(); return; }
           if (e.key === "q" || e.key === "Q") { const s = $("#stage-share"); if (s) { e.preventDefault(); s.click(); } return; }
+          if (!e.isComposing && (e.key === "k" || e.key === "K")) {
+            const b = $("#stage-moments");
+            if (b && !b.hidden) { e.preventDefault(); b.click(); }
+            return;
+          }
           if ((e.key === "g" || e.key === "G") && $("#stage-chart") && !$("#stage-chart").hidden) { e.preventDefault(); toggleStageChart(); return; }
           if (e.key === "1" || e.key === "2" || e.key === "3") {
             const tab = document.querySelector('#sim-root .stage-tab[data-pane="' + STAGE_PANES[+e.key - 1].key + '"]');

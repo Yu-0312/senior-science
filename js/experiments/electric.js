@@ -206,7 +206,8 @@
     });
 
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "換新燈泡／保險絲", () => { burnt = false; fuseBlown = false; burnFlash = 0; }, { primary: true });
+    function replaceParts() { burnt = false; fuseBlown = false; burnFlash = 0; }
+    PL.ui.button(row, "換新燈泡／保險絲", replaceParts, { primary: true });
 
     PL.ui.note(L.controls,
       "把電壓一路調高，看看會先發生什麼事。這顆燈泡的額定功率是 " + BULB_MAX_POWER + " W。" +
@@ -483,6 +484,7 @@
     cv.onResize(scene); cc.onResize(chart);
     drawAll(); anim.start();
     return {
+      resetScene: replaceParts,
       stop() { anim.stop(); cv.destroy(); cc.destroy(); },
       rerender: drawAll
     };

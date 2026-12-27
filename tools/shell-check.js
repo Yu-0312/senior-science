@@ -323,6 +323,48 @@ const section = t => console.log("\n=== " + t + " ===");
   }
 
   /* ------------------------------------------------------------------ */
+  section("教師演示關鍵節點");
+  {
+    const p = await open("/index.html#projectile?teach=3");
+    const now = () => p.evaluate(() => {
+      const q = s => document.querySelector(s);
+      return {
+        hash: location.hash, visible: !!q(".moments")?.checkVisibility(),
+        active: q('.moment-jump[aria-pressed="true"]')?.textContent || "",
+        note: q(".moments-note")?.innerText || "", time: q(".sim-transport")?.innerText,
+        guide: !!PhysicsLab.tour?.open
+      };
+    });
+    let a = await now();
+    ok(a.visible && a.active.includes("最高點") && a.note.includes("鉛直速度為零") && a.time.includes("1.73 s"),
+      "從簡報連結直接停在最高點，講解與時間同步", a.active);
+    await p.locator(".moment-jump").last().click();
+    await p.keyboard.press("ArrowLeft"); a = await now();
+    ok(a.active.includes("下降中") && a.hash === "#projectile?teach=4", "用方向鍵倒回前一格，網址可直接重開");
+    await p.keyboard.press("Home"); await p.keyboard.press("ArrowRight"); a = await now();
+    ok(a.hash === "#projectile?teach=2" && a.active.includes("上升中"), "焦點在節點時 Home 與方向鍵只改節點");
+    await p.click(".sim-transport-play"); await p.waitForTimeout(250);
+    const live = await now();
+    ok(!live.active && live.time !== a.time && live.hash === "#projectile", "從節點接著播放，移除已失效的說明與節點網址");
+    await p.keyboard.press("k"); const hidden = !(await now()).visible;
+    await p.keyboard.press("k");
+    ok(hidden && (await now()).visible, "K 收合與展開節點");
+    await p.keyboard.press("n"); const guided = (await now()).guide;
+    await p.keyboard.press("k"); a = await now();
+    ok(guided && !a.guide && a.visible && !p.errors.length, "從帶著講一遍用 K 切回自由選點", p.errors.join("、"));
+    await p.goto(base + "/index.html#projectile?s=0~32_1~30&teach=3");
+    await p.waitForFunction(() => document.querySelector(".sim-transport")?.innerText.includes("1.63 s"));
+    await p.locator(".moment-jump").nth(3).click();
+    ok((await now()).hash === "#projectile?s=0~32_1~30&teach=4", "先還原 32 m/s、30° 再計算最高點，換到下降中也保留參數");
+    await p.evaluate(() => { location.hash = "closed-circuit-emf"; });
+    await p.waitForSelector('#sim-root[data-sim-id="closed-circuit-emf"] .moment-jump');
+    await p.locator(".moment-jump").first().click(); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => {
+      const wrap = document.querySelector(".sim-visual-panel .sim-canvas-wrap");
+      return wrap.querySelector("canvas.sim-canvas").getBoundingClientRect().right <= wrap.getBoundingClientRect().right + 1;
+    }), "切換到寬側欄實驗再選節點，畫布寬度隨欄位重算");
+    await p.context().close();
+  }
   section("教師演示與精簡版");
   {
     const p = await open("/index.html#pendulum", { wait: 1500 });
@@ -331,6 +373,8 @@ const section = t => console.log("\n=== " + t + " ===");
       predict: !!(document.querySelector(".path-choices") && document.querySelector(".path-choices").getClientRects().length),
       crumb: !!document.querySelector("#exp-crumb").getClientRects().length, hash: location.hash
     }));
+    ok(await p.evaluate(() => !document.querySelector(".moments") && !performance.getEntriesByType("resource").some(r => /teacher-(moments|presets)\.js/.test(r.name))),
+      "直接開自學版不下載教師專用模組");
     await p.click("#exp-present"); await p.waitForTimeout(1500);
     let m = await mode();
     ok(m.stage && m.demo && m.hash === "#pendulum", "實驗頁的「教師演示」直接把同一個實驗切成一頁式實驗台");

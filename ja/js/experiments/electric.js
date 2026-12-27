@@ -206,7 +206,8 @@
     });
 
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "新しい豆電球／ヒューズに交換", () => { burnt = false; fuseBlown = false; burnFlash = 0; }, { primary: true });
+    function replaceParts() { burnt = false; fuseBlown = false; burnFlash = 0; }
+    PL.ui.button(row, "新しい豆電球／ヒューズに交換", replaceParts, { primary: true });
 
     PL.ui.note(L.controls,
       "電圧をどんどん上げて、先に何が起こるか見てみます。この豆電球の定格電力は " + BULB_MAX_POWER + " W。" +
@@ -483,6 +484,7 @@
     cv.onResize(scene); cc.onResize(chart);
     drawAll(); anim.start();
     return {
+      resetScene: replaceParts,
       stop() { anim.stop(); cv.destroy(); cc.destroy(); },
       rerender: drawAll
     };

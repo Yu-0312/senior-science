@@ -65,6 +65,12 @@ async function check(browser, base, w, h) {
       const raf = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
       const side = document.querySelector(".stage-side");
       if (!side) return { missing: true };
+      const moments = [...document.querySelectorAll(".moment-jump")];
+      if (!moments.length) return { missing: "沒有教師演示節點" };
+      moments[Math.floor(moments.length / 2)].click();
+      await new Promise(res => setTimeout(res, 200));
+      await raf();
+      if (!document.querySelector(".moments-note")?.checkVisibility()) return { missing: "節點沒有講解" };
       // 內容長高時程式會自己重排（最慢一秒）；電腦忙的時候晚一點才排好，等它一下，最後還放不下才算
       const excess = async () => { let v = side.scrollHeight - side.clientHeight; for (let k = 0; v > 2 && k < 14; k++) { await new Promise(res => setTimeout(res, 150)); v = side.scrollHeight - side.clientHeight; } return v; };
       let over = await excess();
@@ -81,7 +87,7 @@ async function check(browser, base, w, h) {
       return {
         blank: Math.sqrt(q / n - (a / n) ** 2) < 3,
         page: document.scrollingElement.scrollHeight - innerHeight,
-        over, left: vis ? vis.scrollHeight - vis.clientHeight : 0,
+        over, left: vis ? Math.max(vis.scrollHeight - vis.clientHeight, vis.scrollWidth - vis.clientWidth) : 0,
         scroll: side.classList.contains("is-overflowing")
       };
     });

@@ -3,6 +3,12 @@
   "use strict";
   const PL = window.PhysicsLab, D = PL.draw, TAU = PL.TAU;
   const MC = () => PL.col("m-color", "#4fc3f7");
+  // 四分之一週期的整數倍，正弦或餘弦應恰為零。清除 π 換算的浮點尾差，讀數和立體場景才會一致。
+  const cleanTrig = v => Math.abs(v) < 8 * Number.EPSILON ? 0 : v;
+  // 每次點選才依目前的參數換算相位與秒數，換過擺長或彈簧後仍能精確停在端點。
+  function phaseMoments(items, seek) {
+    return items.map(([fraction, label, note]) => ({ label, note, apply() { seek(fraction); } }));
+  }
 
   /* 彈簧振子 */
   PL.register("spring", { build(root) {
@@ -11,7 +17,8 @@
     // ph 是累加的相位（ω 每格積分）：播放中改 m 或 k，振子從當下的相位接著振，不會瞬間跳位置
     let t = 0, ph = 0, hist = [], prevX = null, prevCross = null, crossGaps = [];
     const resetHist = () => { hist = []; prevX = null; prevCross = null; crossGaps = []; };
-    const sM = PL.ui.slider(L.controls, { label: "質量 m", min: 0.5, max: 6, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: resetHist });
+    const sM = PL.ui.slider(L.controls, { label: "質量 m", min: 0.5, max: 6, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: resetHist,
+      onReset: () => { t = ph = 0; resetHist(); } });
     const sK = PL.ui.slider(L.controls, { label: "ばね定数 k", min: 5, max: 60, step: 1, value: 20, unit: "N/m", digits: 0, onInput: resetHist });
     const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2.5, step: 0.1, value: 1.6, unit: "m", digits: 1 });
     const row = PL.ui.buttonRow(L.controls);
@@ -30,7 +37,7 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const m = sM.get(), k = sK.get(), A = sA.get(), w = Math.sqrt(k / m);
-      const x = A * Math.cos(ph), v = -A * w * Math.sin(ph), a = -w * w * x, F = -k * x;
+      const x = A * cleanTrig(Math.cos(ph)), v = -A * w * cleanTrig(Math.sin(ph)), a = -w * w * x, F = -k * x;
       const AP = PL.apparatus;
       // 幾何：牆在左，滑軌貫穿全場，平衡點讓最大振幅的滑塊兩端都撞不到牆
       const wallX = 34, cartW = 48, ay = 66, railY = ay + 27;
@@ -76,7 +83,7 @@
       const bx = 40, by = 158, bw = W - 80, bh = H - by - 14, Tw = TAU / w;
       const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: Math.max(0, t - Tw), x1: Math.max(Tw, t), y0: -A * 1.15, y1: A * 1.15 });      // 第一個週期從左邊畫起，之後整個窗往前捲
       g.frame({ title: "x（青）・v÷ω（紫、90° 進む）・a÷ω²（オレンジ、逆の位相）", xlabel: "t (s)" }); g.grid(4, 2);
-      const win = hist.filter(h => h[0] > t - Tw);
+      const win = hist.filter(h => h[0] >= t - Tw);
       const xs = win.map(h => [h[0], h[1]]);
       const vs = win.map(h => [h[0], h[2] / w]);
       const as = win.map(h => [h[0], h[3] / (w * w)]);
@@ -96,7 +103,7 @@
         t += dt;
         const m = sM.get(), k = sK.get(), A = sA.get(), w = Math.sqrt(k / m);
         ph += w * dt;
-        const xn = A * Math.cos(ph);
+        const xn = A * cleanTrig(Math.cos(ph));
         // 週期量測：x 由負轉正的瞬間是「同一相位」，相鄰兩次間隔即實測週期
         if (prevX !== null && prevX < 0 && xn >= 0) {
           if (prevCross !== null) {
@@ -106,13 +113,32 @@
           prevCross = t;
         }
         prevX = xn;
-        hist.push([t, xn, -A * w * Math.sin(ph), -w * w * xn]);
+        hist.push([t, xn, -A * w * cleanTrig(Math.sin(ph)), -w * w * xn]);
         if (hist.length > 900) hist.shift();
       }
       draw();
     });
+    const moments = phaseMoments([
+      [0, "右端", "速度はゼロですが、左向きの復元力は最大です。放すと台車はどちらへ進みますか？"],
+      [0.25, "中央を左へ", "ばねが自然長に戻り、復元力はゼロです。台車は左向きに進み、速さは最大です。"],
+      [0.5, "左端", "変位は負で、復元力は右向きです。グラフで変位と加速度の符号を見比べてください。"],
+      [0.75, "中央を右へ", "同じ変位ゼロでも、今度は速度が正です。位置だけで進む向きは分かりますか？"],
+      [1, "1 周期", "台車が右端に戻り、位置も速度も初めと同じになります。"]
+    ], fraction => {
+      anim.stop(); resetHist();
+      const w = Math.sqrt(sK.get() / sM.get()), A = sA.get();
+      ph = fraction * TAU; t = ph / w;
+      // 用相同的解析式補回曲線，不把跳轉當成實際量到的過零事件。
+      const n = Math.round(fraction * 120);
+      for (let i = 0; i <= n; i++) {
+        const angle = n ? ph * i / n : 0, x = A * cleanTrig(Math.cos(angle));
+        hist.push([angle / w, x, -A * w * cleanTrig(Math.sin(angle)), -w * w * x]);
+      }
+      prevX = hist[n][1];
+      anim.seek(t); draw();
+    });
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 單擺 */
@@ -120,9 +146,9 @@
     const L = PL.ui.layout(root, { chrome: "quiet", instrument: false });
     const cv = PL.canvas.create(L.canvasWrap, 0.72);
     let t = 0;
-    const sL = PL.ui.slider(L.controls, { label: "糸の長さ L", min: 0.5, max: 4, step: 0.1, value: 2, unit: "m", digits: 1 });
+    const sL = PL.ui.slider(L.controls, { label: "糸の長さ L", min: 0.5, max: 4, step: 0.1, value: 2, unit: "m", digits: 1, onReset: () => { t = 0; } });
     const sG = PL.ui.slider(L.controls, { label: "重力 g", min: 1.6, max: 20, step: 0.1, value: 9.8, unit: "m/s²", digits: 1 });
-    const sTh = PL.ui.slider(L.controls, { label: "はじめの角度 θ₀", min: 2, max: 18, step: 1, value: 12, unit: "°", digits: 0 });
+    const sTh = PL.ui.slider(L.controls, { label: "はじめの角度 θ₀", min: 2, max: 18, step: 1, value: 8, unit: "°", digits: 0 });
     const rT = PL.ui.readout(L.readouts, { label: "周期 T", unit: "s" });
     const rTh = PL.ui.readout(L.readouts, { label: "いまの角度", unit: "°" });
     PL.ui.note(L.controls, "振れが小さいとき、周期は振り子の長さと重力だけで決まり、おもりの質量や振幅には関係しません。おもりを直接引いてはなすこともできます。");
@@ -139,7 +165,7 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const Lm = sL.get(), g = sG.get(), th0 = sTh.get() * Math.PI / 180, w = Math.sqrt(g / Lm);
-      const th = th0 * Math.cos(w * t);
+      const th = th0 * cleanTrig(Math.cos(w * t));
       const A = PL.apparatus;
       const px = W / 2, py = 46, Lpx = Math.min((H - 96), (W * 0.42)) * (Lm / 4) + 40;
 
@@ -162,8 +188,18 @@
       cv.state = { L: Lm, g, th, th0, T: TAU / w };
     }
     const anim = PL.loop(dt => { if (dt && !grabbed) t += dt; draw(); });
+    const moments = phaseMoments([
+      [0, "右端", "静止したおもりを放します。重力の接線方向の成分がおもりを最下点へ引きます。"],
+      [0.25, "最下点を左へ", "位置エネルギーは最小で、速さは最大です。糸がおもりの進む向きを変えるため、張力は重力より大きくなります。"],
+      [0.5, "左端", "おもりが一瞬止まります。角度は初めと同じ大きさで、向きは逆です。ここまでで半周期です。"],
+      [0.75, "最下点を右へ", "再び最下点を通ります。前回とは逆向きで、前の通過から半周期だけたっています。"],
+      [1, "1 周期", "元の端まで戻ると 1 往復です。糸の長さを 2 倍にすると、周期も 2 倍になりますか？"]
+    ], fraction => {
+      anim.stop(); t = fraction * TAU / Math.sqrt(sG.get() / sL.get());
+      anim.seek(t); draw();
+    });
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
 
@@ -172,7 +208,7 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let t = 0;
-    const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2, step: 0.1, value: 1.5, unit: "m", digits: 1 });
+    const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2, step: 0.1, value: 1.5, unit: "m", digits: 1, onReset: () => { t = 0; } });
     const sK = PL.ui.slider(L.controls, { label: "ばね定数 k", min: 5, max: 40, step: 1, value: 16, unit: "N/m", digits: 0 });
     const rE = PL.ui.readout(L.readouts, { label: "エネルギーの合計 E", unit: "J" });
     const rK = PL.ui.readout(L.readouts, { label: "運動エネルギー K", unit: "J" });
@@ -184,7 +220,7 @@
       onGrab: () => { grabbed = true; }, onRelease: () => { grabbed = false; if (!anim.running) anim.start(); } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const A = sA.get(), k = sK.get(), w = Math.sqrt(k / 1), x = A * Math.cos(w * t);
+      const A = sA.get(), k = sK.get(), w = Math.sqrt(k / 1), x = A * cleanTrig(Math.cos(w * t));
       const E = 0.5 * k * A * A, U = 0.5 * k * x * x, K = E - U;
       // 振子
       /*
@@ -219,8 +255,17 @@
       rE.set(E, 1); rK.set(K, 1); rU.set(U, 1);
     }
     const anim = PL.loop(dt => { if (dt && !grabbed) t += dt; draw(); });
+    const moments = phaseMoments([
+      [0, "右端", "台車は静止し、力学的エネルギーはすべて伸びたばねに蓄えられています。"],
+      [0.125, "半分ずつ", "運動エネルギーと位置エネルギーが等しくなります。位置エネルギーは変位の 2 乗に比例するので、変位は振幅を √2 で割った値です。"],
+      [0.25, "つり合いの位置", "ばねが自然長に戻り、位置エネルギーはゼロです。運動エネルギーが力学的エネルギーのすべてを占めます。"],
+      [0.5, "左端", "ばねを同じ長さだけ縮めても伸ばしても、蓄えられるエネルギーは同じです。"]
+    ], fraction => {
+      anim.stop(); t = fraction * TAU / Math.sqrt(sK.get());
+      anim.seek(t); draw();
+    });
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 共振 */

@@ -496,3 +496,58 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .lab-sim.is-path.is-exam > :is(.path-bar, .path-more) { display: none; }
 /* 最窄的手機（320 px）：放不下編號，只留「先猜、動手、看懂、練習」四個詞 */
 @media (max-width: 350px) { .path-step-n { display: none; } .path-step { padding: 0 6px; } .path-tools > summary { padding: 0 6px; } }
+
+/* 教師演示的講解節點。列高由 fitMain 和畫布共用，圖表與考題接手時騰出整個畫面。 */
+#stage-moments[aria-expanded="true"] {
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel-solid));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.moments[hidden], .moments-note[hidden], :is(.is-exam,.is-touring,.stage-chart-big) .moments { display: none !important; }
+.moments { flex: none; min-width: 0; width: 100%; padding: 10px 14px; border-bottom: 1px solid var(--border-soft); }
+.moments-row, .moments-steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.moments-row { gap: 7px 16px; }
+.moments-title { font-size: clamp(14px,1.05vw,19px); color: var(--text-dim); line-height: 1.4; }
+.moments-steps { flex: 1 1 auto; min-width: 0; }
+.moment-jump {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 7px 13px; min-height: 40px; border: 1px solid var(--border); border-radius: 10px;
+  font: inherit; font-size: clamp(15px,1.12vw,21px); line-height: 1.3; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--panel-solid); color: var(--text); cursor: pointer; overflow-wrap: anywhere;
+}
+.moment-index { font-family: var(--font-mono); font-weight: 600; font-size: 0.8em; color: var(--accent); }
+.moment-jump:hover { color: var(--accent); border-color: var(--accent); }
+.moment-jump:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.moment-jump[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.moment-jump[aria-pressed="true"] .moment-index { color: inherit; }
+.moments-note {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 14px; margin-top: 10px; padding-left: 12px;
+  border-left: 3px solid var(--accent); color: var(--text); font-weight: 600; line-height: 1.48;
+  font-size: clamp(16px,1.32vw,24px); overflow-wrap: anywhere;
+}
+.moment-reading { color: var(--accent); font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .moment-jump { min-height: 44px; } }
+@media (max-width: 1150px) { #stage-moments span { display: none; } }
+@media (max-width: 1050px) {
+  .stage-picker-mod,.stage-picker-count { display: none; }
+  .moments { padding: 9px; }
+  .moment-jump { padding: 7px 10px; gap: 5px; }
+}
+@media (max-width: 720px) {
+  .moments-row { display: block; }
+  .moments-steps { margin-top: 6px; gap: 5px; }
+  .moment-jump { flex: 1 1 auto; padding: 7px 8px; font-size: 14px; }
+  .moment-index { display: none; }
+  .moments-note { padding-left: 9px; }
+}
+
+/* 教師演示：數字與單位要看得完整。讀數變高時，實驗台會重算畫布可用高度。 */
+body.stage-only .stage-side .sim-preset { max-width: 100%; white-space: normal; text-wrap: balance; }
+body.stage-only .stage-dock .readout { padding-inline: 8px; container-type: inline-size; }
+body.stage-only .stage-dock .readout-value { font-size: clamp(18px, min(1.5vw, 11cqi), 26px); }
+body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) .readout { padding-inline: 6px; }
+body.stage-only .stage-dock :is(.readout-value, .readout-label) {
+  white-space: normal; overflow-wrap: anywhere; text-wrap: balance; overflow: visible;
+}
+body.stage-only .stage-dock .readout.is-text .readout-value {
+  display: block; -webkit-line-clamp: unset; line-clamp: unset;
+}
