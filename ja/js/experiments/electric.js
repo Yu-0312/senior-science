@@ -832,7 +832,7 @@
       const y1 = Math.max(1, ...all.map(p => p.y), method === "va" ? s.E : 0) * 1.18;
       fitChart.clear(); D.bg(fitChart);
       const g = PL.graph(fitChart, { x: 38, y: 24, w: fitChart.W - 52, h: fitChart.H - 42 }, { x0: 0, x1, y0: 0, y1 });
-      g.frame({ title: meta.title, xlabel: meta.x, ylabel: meta.y }); g.grid(5, 4);
+      g.frame({ title: fitChart.W < 420 ? meta.title.split("：").pop() : meta.title, xlabel: meta.x, ylabel: meta.y }); g.grid(5, 4);      // 窄的時候只留圖名，讓「已記錄 n 點」有位置
       const fit = lineFit(pts);
       if (fit) g.fn(x => fit.m * x + fit.b, { color: MC(), width: 2.2 });
       pts.forEach(p => g.dot(p.x, p.y, { color: PL.col("accent-2"), glow: PL.col("accent-2") }));

@@ -130,4 +130,23 @@ const fd = PL.ui.relationChart(recordingCanvas(600, 300), falling);
 R.ok(fd.indexOf("反而變小") >= 0 && fd.indexOf("減少得越來越慢") >= 0 && fd.indexOf("增加得") < 0,
   "下降曲線的形狀說明不會寫成「增加得越來越快」", fd);
 
+R.section("目前這一條曲線看得出形狀（2026-12：36 張圖被拉到底的虛線壓成平線）");
+{
+  const squashed = [], lostDot = [];
+  Object.keys(all).forEach(f => Object.keys(all[f]).forEach(id => {
+    const cfg = all[f][id]; if (!cfg || typeof cfg.calc !== "function" || FLAT_OK.has(id)) return;
+    const spec = Object.assign({ av: cfg.a[3], bv: cfg.b[3] }, cfg), rec = recordingCanvas(560, 300);
+    PL.ui.relationChart(rec, spec);
+    const ticks = rec.texts.filter(o => o.x < 52 && /^[-−]?[\d,]+(\.\d+)?$/.test(o.t)).map(o => Number(o.t.replace(/,/g, "").replace("−", "-")));
+    if (ticks.length < 2) return;
+    const top = Math.max.apply(null, ticks), low = Math.min.apply(null, ticks), sweepB = cfg.sweep === "b", axis = sweepB ? cfg.b : cfg.a, fixed = sweepB ? cfg.a[3] : cfg.b[3];
+    const ys = []; for (let i = 0; i <= 60; i++) { const x = axis[1] + (axis[2] - axis[1]) * i / 60, y = sweepB ? cfg.calc(fixed, x) : cfg.calc(x, fixed); if (isFinite(y)) ys.push(Math.min(top, Math.max(low, y))); }
+    const tall = (Math.max.apply(null, ys) - Math.min.apply(null, ys)) / (top - low), now = cfg.calc(cfg.a[3], cfg.b[3]);
+    if (tall < 0.2) squashed.push(id + " " + Math.round(tall * 100) + "%");
+    if (now > top || now < low) lostDot.push(id);
+  }));
+  R.ok(!squashed.length, "目前這條至少占圖高的 20%", squashed.join("、"));
+  R.ok(!lostDot.length, "目前的操作點一定在圖裡", lostDot.join("、"));
+}
+
 R.done();

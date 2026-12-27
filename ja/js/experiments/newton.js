@@ -1182,7 +1182,7 @@
         : swing ? "いまの Tₗ = " + PL.fmt(tl, 1) + " N、Tᵣ = " + PL.fmt(tr, 1) + " N" + (W < 560 ? "" : "（ゆれていて、張力が大きくなったり小さくなったりする）")
         : "静止：Tₗ、Tᵣ、mg の 3 力がつり合っている",
         16, 24, { color: PL.col("text"), size: 12, weight: "700" });
-      rTL.set(q.tl, 1); rTR.set(q.tr, 1); rV.set(q.tl * Math.sin(q.l) + q.tr * Math.sin(q.r), 1); rState.set("ΣFₓ = 0，ΣFᵧ = 0");
+      rTL.set(q.tl, 1); rTR.set(q.tr, 1); rV.set(q.tl * Math.sin(q.l) + q.tr * Math.sin(q.r), 1); rState.set("ΣF_x = 0，ΣF_y = 0");
       cc.clear();
       let yMax = 0;
       for (let a = 12; a <= 78; a += 1) { const pp = model(a, sR.get()); yMax = Math.max(yMax, pp.tl, pp.tr); }

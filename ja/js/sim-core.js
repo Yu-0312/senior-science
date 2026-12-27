@@ -1846,9 +1846,12 @@
     const ys = series.reduce((s, g) => s.concat(g.pts.map(p => p[1])), []);
     let lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
     if (hi - lo <= Math.abs(hi) * 1e-3) { lo -= Math.abs(lo) * 0.1 || 1; hi += Math.abs(hi) * 0.1 || 1; }   // 水平線
+    const cur = series.find(s => s.tag === "cur"), result = at(axisVal, otherVal);
+    [lo, hi] = relationRange(cc, [axis[0], other[0], o.output].join("|"), lo, hi, cur ? cur.pts.map(p => p[1]) : [], result);
     const pad = (hi - lo) * 0.08;
-    // 留白不跨過零（全正的量不該出現「−8」刻度），再擴到整齊刻度上
-    const yticks = niceTicks(lo < 0 ? lo - pad : Math.max(0, lo - pad), hi > 0 ? hi + pad : Math.min(0, hi + pad), cc.H < 150 ? 3 : 4, true);
+    // 留白不跨過零（全正的量不該出現「−8」刻度），再擴到整齊刻度上。多一格刻度如果比較省空間（±108 擴成 ±150 而不是 ±200）就用多一格的
+    const ranged = n => niceTicks(lo < 0 ? lo - pad : Math.max(0, lo - pad), hi > 0 ? hi + pad : Math.min(0, hi + pad), n, true), tall = t => t[t.length - 1] - t[0];
+    const few = ranged(cc.H < 150 ? 3 : 4), more = ranged(cc.H < 150 ? 4 : 5), yticks = tall(more) < tall(few) * 0.85 ? more : few;
     const xticks = niceTicks(axis[1], axis[2], cc.W < 360 ? 3 : cc.W < 640 ? 4 : 6);
     lo = yticks[0]; hi = yticks[yticks.length - 1];
 
@@ -1867,33 +1870,100 @@
       if (s.tag === "cur") return;
       g.curve(s.pts, { color: col("text-faint"), width: 1.4, dash: [5, 4] });
     });
-    const cur = series.find(s => s.tag === "cur");
     if (cur) g.curve(cur.pts, { color: main, width: 2.4 });
-    const result = at(axisVal, otherVal);
     if (isFinite(result)) g.dot(axisVal, result, { color: col("accent-2"), glow: col("accent-2") });
 
-    // 淡曲線標籤貼右端（原本「左緣 x、右端 y」會飄到左上角）：上面那條標在線上方、下面那條標在下方，避開標籤寬度內的曲線
-    const fs = cc.W < 480 ? 9.5 : 10, R = B.x + B.w - 6, top = B.y + 12, bottom = B.y + B.h - 5;
-    const tags = series.filter(s => s.tag !== "cur").map(s => {
-      const text = (cc.W < 480 ? String(other[0]).split(/\s+/).pop() : other[0]) + " = " + fmt(s.ov, 2) + (other[4] ? " " + other[4] : "");
-      cc.ctx.save(); cc.ctx.font = fs + "px sans-serif";
-      const left = R - ((cc.ctx.measureText(text) || {}).width || text.length * fs * 0.7) - 4;
-      cc.ctx.restore();
-      const ys = s.pts.filter(p => g.X(p[0]) >= left).map(p => g.Y(p[1]));
-      if (!ys.length) ys.push(g.Y(s.pts[s.pts.length - 1][1]));
-      return { y: g.Y(s.pts[s.pts.length - 1][1]), hi: Math.min.apply(null, ys), lo: Math.max.apply(null, ys), text };
-    }).sort((p, q) => p.y - q.y);
-    tags.forEach((t, k) => {
-      const below = k === tags.length - 1 && (tags.length > 1 || t.hi < top + 6) && t.lo + 13 <= bottom;
-      t.ty = Math.max(top, Math.min(bottom, below ? t.lo + 13 : t.hi - 5));
-    });
-    if (tags.length === 2 && tags[1].ty - tags[0].ty < 13) {
-      tags[0].ty = Math.max(top, tags[1].ty - 13); tags[1].ty = Math.max(tags[1].ty, tags[0].ty + 13);
-    }
-    tags.forEach(t => D.text(cc.ctx, t.text, R, t.ty, { color: col("text-faint"), size: fs, align: "right" }));
+    paleLabels(cc, g, series.filter(s => s.tag !== "cur"), cur, other);
     relationHover(cc, o, g, axis, x => at(x, otherVal));
 
     return describeRelation(axis, other, at, otherVal, o.output);
+  }
+
+  /*
+   * 縱軸範圍：目前這一條（粗線）要看得出形狀。
+   *
+   * 以前三條線一起決定範圍。另一根滑桿拉到底的那條虛線如果高出幾十倍，目前這條就被壓成貼著橫軸的平線：
+   * 105 張關係圖有 36 張是這樣（電功率、接觸面積與壓力、距離與照度…），學生要看的偏偏就是那一條。
+   * 現在虛線太高就讓它衝出上緣，在衝出去的地方標名字。
+   * 像 1/r² 這種在一端衝很高的，以目前的操作點為準；中間有尖峰的（共振）尖峰要留著。
+   * 拉滑桿時範圍盡量不動，粗線才看得出變高變低；快要看不見或衝出去了才重新取。
+   */
+  function relationRange(cc, key, lo, hi, ys, now) {
+    const n = ys.length; if (n < 3) return [lo, hi];
+    let a = Math.min.apply(null, ys), b = Math.max.apply(null, ys), steep = false;
+    const mid = ys.slice().sort((p, q) => p - q)[n >> 1], typical = Math.max(mid, isFinite(now) ? now : mid);
+    if (lo >= 0 && (b === ys[0] || b === ys[n - 1]) && typical - lo < (b - lo) * 0.12) { b = lo + (typical - lo) * 8; steep = true; }
+    const span = b - a, last = cc._relY, probing = cc.ctx && cc.ctx._muted === true;      // 進場探測時滑桿來回拉，那時的範圍不算
+    if (!(span > 0) || probing) return [lo, hi];
+    if (last && last.key === key && a >= last.lo - 1e-9 && b <= last.hi * (1 + 1e-9) && span >= (last.hi - last.lo) * 0.2) return [last.lo, last.hi];
+    if (span < (hi - lo) * 0.3 || steep) {
+      if (hi > 0) hi = Math.min(hi, b + (steep ? 0 : span * 0.9));
+      if (lo < 0) lo = Math.max(lo, a - span * 0.5);
+    }
+    cc._relY = { key, lo, hi };
+    return [lo, hi];
+  }
+
+  /*
+   * 兩條淡曲線的名字。位置要同時：不壓到任何一條線、貼著自己那一條、離別條夠遠（不然看不出是誰的名字）。
+   * 先試右端，再試衝出上緣的地方、左端、曲線中段的旁邊；都沒有就不標：圖說已經講了虛線是什麼，標錯邊比沒標還糟。
+   */
+  function paleLabels(cc, g, pale, cur, other) {
+    if (!pale.length) return;
+    const B = g.box, ctx = cc.ctx, fs = cc.W < 480 ? 9.5 : 10, R = B.x + B.w - 6, L = B.x + 6, top = B.y + 12, bottom = B.y + B.h - 5;
+    const inside = p => p[1] >= B.y - 1 && p[1] <= B.y + B.h + 1;
+    // 像素座標；陡的地方補點，量距離才準
+    const px = s => {
+      const out = [], y = v => Math.max(B.y - 40, Math.min(B.y + B.h + 40, v));
+      s.pts.forEach((p, i) => {
+        const q = [g.X(p[0]), y(g.Y(p[1]))], last = out[out.length - 1];
+        const n = i ? Math.min(30, Math.floor(Math.abs(q[1] - last[1]) / 6)) : 0;
+        for (let k = 1; k <= n; k++) out.push([last[0] + (q[0] - last[0]) * k / (n + 1), last[1] + (q[1] - last[1]) * k / (n + 1)]);
+        out.push(q);
+      });
+      return out;
+    };
+    // 兩端的值要分得出來：0.0157 和 0.024 都寫 0.02、0.001 寫成 0，就多給幾位
+    let digits = 2; const val = v => fmt(v, digits);
+    while (digits < 6 && pale.some((s, i) => (s.ov !== 0 && Number(val(s.ov)) === 0) || pale.some((q, j) => j > i && q.ov !== s.ov && val(q.ov) === val(s.ov)))) digits += 1;
+    const lines = pale.concat(cur ? [cur] : []).map(px), taken = [];
+    const rows = pale.map((s, k) => {
+      const text = (cc.W < 480 ? String(other[0]).split(/\s+/).pop() : other[0]) + " = " + val(s.ov) + unitText(other[4]);
+      ctx.save(); ctx.font = fs + "px sans-serif";
+      const wide = ((ctx.measureText(text) || {}).width || text.length * fs * 0.7) * 1.06 + 4; ctx.restore();
+      return { text, wide, P: lines[k], mean: lines[k].reduce((t, p) => t + p[1], 0) / lines[k].length };
+    }).sort((p, q) => p.mean - q.mean);      // 上面那條排前面
+    const gap = (x0, y, wide, P) => {      // 標籤的框到一條線的距離；0 就是壓到了
+      let d = 1e9; const x1 = x0 + wide, y0 = y - fs, y1 = y + 3;
+      for (const p of P) { const dx = Math.max(x0 - p[0], 0, p[0] - x1), dy = Math.max(y0 - p[1], 0, p[1] - y1); d = Math.min(d, dx * dx + dy * dy); }
+      return Math.sqrt(d);
+    };
+    rows.forEach((t, k) => {
+      const low = k === rows.length - 1 && rows.length > 1, P = t.P, tries = [], end = P[P.length - 1];
+      const beside = x0 => {
+        const y = P.filter(p => p[0] >= x0 - 2 && p[0] <= x0 + t.wide + 2).map(p => p[1]); if (!y.length) return;
+        const up = [x0, Math.max(top, Math.min.apply(null, y) - 5)], down = [x0, Math.min(bottom, Math.max.apply(null, y) + 13)];
+        low ? tries.push(down, up) : tries.push(up, down);
+      };
+      const off = !P.some(inside);
+      if (off) { t.text += " ↑"; t.wide += fs; tries.push([R - t.wide, top]); }      // 整條都在圖的上方
+      if (inside(end)) beside(R - t.wide);
+      for (let i = P.length - 1; i > 0; i--) if (inside(P[i]) !== inside(P[i - 1]) && Math.min(P[i][1], P[i - 1][1]) < B.y) { tries.push([P[i][0] + 8, top], [P[i][0] - 8 - t.wide, top]); break; }
+      if (inside(P[0])) beside(L);
+      [0.12, 0.2, 0.35, 0.5, 0.65, 0.8].forEach(f => { const p = P[Math.round((P.length - 1) * f)]; if (inside(p)) { tries.push([p[0] + 8, p[1] + 3], [p[0] - 8 - t.wide, p[1] + 3]); beside(p[0] - t.wide / 2); } });
+      const others = lines.filter(Q => Q !== P);
+      const same = cur && P.every((p, i) => i % 7 || gap(p[0], p[1], 0, lines[lines.length - 1]) < 6);      // 和粗線重疊：這個量沒有影響，兩個名字疊在一起標
+      const spot = tries.find(c => {
+        const x0 = c[0], y = c[1];
+        if (x0 < B.x + 3 || x0 + t.wide > B.x + B.w - 3 || y - fs < B.y + 1 || y + 3 > B.y + B.h - 1) return false;
+        if (taken.some(b => x0 < b[2] && x0 + t.wide > b[0] && y - fs < b[3] + 1 && y + 3 > b[1] - 1)) return false;
+        const own = gap(x0, y, t.wide, P), rest = Math.min.apply(null, others.map(Q => gap(x0, y, t.wide, Q)).concat(1e9));
+        return own >= 1.5 && rest >= 1.5 && (off || (own <= 14 && (same || rest >= own + 5)));
+      });
+      if (!spot) return;
+      taken.push([spot[0], spot[1] - fs, spot[0] + t.wide, spot[1] + 3]);
+      D.text(ctx, t.text, spot[0], spot[1], { color: col("text-faint"), size: fs });
+    });
   }
 
   /*

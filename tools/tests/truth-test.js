@@ -236,7 +236,7 @@ const T = {
   "grating": [(n, l) => ({ "縫距 d": 1e6 / n, "第一級角度": deg(asin(l * n / 1e6)) })],
   /* 薄膜：亮的條件是光程差加半波長等於整數倍；檢查讀到的波長真的符合某一級 */
   "thin-film": [(t, a, v) => { const opd = 2 * 1.33 * t * cos(deg(asin(sin(a) / 1.33))), m = Math.round(opd / v["反射最強的波長 λ"] - 0.5); return { "反射最強的波長 λ": opd / (m + 0.5), "膜裡的折射角 θ₂": a > 0.5 ? deg(asin(sin(a) / 1.33)) : undefined }; }, { own: true }],
-  "fresnel-diffraction": [(a, z) => { const n = pow(a * 1e-3, 2) / (532e-9 * z); return { "菲涅耳數 Nᶠ": n, "中心亮度是入射光的": hypot(1 - Math.cos(PI * n), Math.sin(PI * n)) ** 2 }; }, { floor: 0.01 }],
+  "fresnel-diffraction": [(a, z) => { const n = pow(a * 1e-3, 2) / (532e-9 * z); return { "菲涅耳數 N_F": n, "中心亮度是入射光的": hypot(1 - Math.cos(PI * n), Math.sin(PI * n)) ** 2 }; }, { floor: 0.01 }],
   "prism-spectrometer": [(A, D) => ({ "折射率 n": sin((A + D) / 2) / sin(A / 2), "對稱光路的入射角": (A + D) / 2 })],
   "rgb-color-mixing": [(r, gg, b) => ({ "感知亮度 Y": 0.2126 * r + 0.7152 * gg + 0.0722 * b })],
   "camera-exposure": [(n, t) => ({ "相對曝光量": 100 * t / (n * n), "曝光值 EV": 2 * log2(n) - log2(t) })],

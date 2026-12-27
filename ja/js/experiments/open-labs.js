@@ -22,8 +22,8 @@
     "cyclotron-frequency": cfg("cyclotron", ["磁場 B", 0.1, 3, 1.2, "T", 0.1, 1], ["粒子の質量比 m/mₚ", 0.2, 4, 1, "", 0.1, 1], "サイクロトロン振動数", "MHz", (b, ratio) => 15.25 * b / ratio, (a, b, o) => "相対性理論を考えなくてよい範囲では、軌道の半径に関係しない"),
     "mutual-induction": cfg("mutual", ["電流の変化の速さ ΔI/Δt", 0.1, 80, 18, "A/s", 0.1, 1], ["相互インダクタンス M", 0.001, 0.2, 0.04, "H", 0.001, 3], "誘導電圧", "V", (rate, mutual) => rate * mutual, (a, b, o) => "変化が速いほど、二次コイルの誘導電圧は大きい"),
     "geiger-statistics": cfg("geiger", ["平均のカウント率 R", 0.1, 200, 15, "回/s", 0.1, 1], ["測定時間", 1, 600, 60, "s", 1, 0], "統計的な標準偏差 σ", "回", (rate, time) => Math.sqrt(rate * time), (rate, time, o) => "全体のカウント数は約 " + PL.fmt(rate * time, 0) + " 回。相対誤差は約 " + PL.fmt(o / (rate * time) * 100, 1) + "%"),
-    "fresnel-diffraction": cfg("fresnel", ["穴の半径 a", 0.1, 2.4, 0.8, "mm", 0.1, 1], ["伝わる距離 z", 0.2, 6, 1.5, "m", 0.1, 1], "フレネル数 Nᶠ", "", (radius, distance) => (radius * 1e-3) ** 2 / (532e-9 * distance), (a, b, o) => o > 1 ? "近い場の回折が目立つので、フレネル領域を考える必要がある" : "遠い場の回折の条件にだんだん近づいている"),
-    "bode-low-pass": cfg("bode", ["信号の周波数 f", 10, 20000, 1000, "Hz", 10, 0], ["遮断周波数 f𝚌", 100, 10000, 1800, "Hz", 100, 0], "電圧利得", "dB", (frequency, cutoff) => 20 * Math.log10(1 / Math.sqrt(1 + (frequency / cutoff) ** 2)), (a, b, o) => "f=f𝚌 のとき利得は -3 dB。高い周波数の信号はだんだん取り除かれる"),
+    "fresnel-diffraction": cfg("fresnel", ["穴の半径 a", 0.1, 2.4, 0.8, "mm", 0.1, 1], ["伝わる距離 z", 0.2, 6, 1.5, "m", 0.1, 1], "フレネル数 N_F", "", (radius, distance) => (radius * 1e-3) ** 2 / (532e-9 * distance), (a, b, o) => o > 1 ? "近い場の回折が目立つので、フレネル領域を考える必要がある" : "遠い場の回折の条件にだんだん近づいている"),
+    "bode-low-pass": cfg("bode", ["信号の周波数 f", 10, 20000, 1000, "Hz", 10, 0], ["遮断周波数 f_c", 100, 10000, 1800, "Hz", 100, 0], "電圧利得", "dB", (frequency, cutoff) => 20 * Math.log10(1 / Math.sqrt(1 + (frequency / cutoff) ** 2)), (a, b, o) => "f = f_c のとき利得は -3 dB。高い周波数の信号はだんだん取り除かれる"),
     "biot-savart-axis": cfg("biot", ["軸方向の距離 z", 0, 0.35, 0.08, "m", 0.01, 2], ["コイルの半径 R", 0.03, 0.2, 0.09, "m", 0.01, 2], "軸上の磁場 B", "μT", (z, radius) => 4 * Math.PI * 1e-7 * 50 * 0.8 * radius ** 2 / (2 * (radius ** 2 + z ** 2) ** 1.5) * 1e6, (a, b, o) => "コイルの中心で磁場が最大。軸にそって離れると急に弱くなる")};
 
   const label = (ctx, x, y, title, value, color) => PL.apparatus.readoutPill(ctx, x, y, title, value, color, 180);
@@ -718,8 +718,8 @@
     const center = NF >= 1 ? (Math.round(NF) % 2 === 1 ? "明" : "暗") : "明";
     TX(ctx, "スクリーン上の模様（拡大）", ix, iy - ir - 12 * s, 11, "center");
     TX(ctx, "中心" + center + "：約 " + Math.max(1, Math.round(NF)) + " 個のフレネル帯", ix, iy + ir + 20 * s, 11, "center");
-    TX(ctx, "Nꜰ = a² / (λz)，λ = 532 nm", W * 0.42, 42 * s, 12, "center");
-    label(ctx, 20, 18, "フレネル数 Nꜰ", PL.fmt(NF, NF < 10 ? 2 : 1), c);
+    TX(ctx, "N_F = a² / (λz)，λ = 532 nm", W * 0.42, 42 * s, 12, "center");
+    label(ctx, 20, 18, "フレネル数 N_F", PL.fmt(NF, NF < 10 ? 2 : 1), c);
   };
 
   /* 低通濾波器：RC 電路讓低頻通過、擋掉高頻；示波器比較輸入（黃）與輸出（藍）的振幅 */
@@ -754,7 +754,7 @@
     ctx.strokeStyle = PL.theme.pale(0.4); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx0, gy1); ctx.lineTo(gx1, gy1); ctx.stroke();
     ctx.strokeStyle = "#2f7fd8"; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= 80; i++) { const ff = 10 * Math.pow(2000, i / 80), g = Math.max(-40, 20 * Math.log10(1 / Math.sqrt(1 + (ff / fc) ** 2))); i ? ctx.lineTo(X(ff), Y(g)) : ctx.moveTo(X(ff), Y(g)); } ctx.stroke();
     ctx.fillStyle = "#e0473c"; ctx.beginPath(); ctx.arc(X(f), Y(Math.max(-40, gdb)), 4 * s, 0, PL.TAU); ctx.fill();
-    TX(ctx, "利得（dB）と周波数", gx0, gy0 - 8 * s, 10, "left"); TX(ctx, "−3 dB @ f꜀", X(fc) + 4 * s, Y(-3) - 4 * s, 9.5, "left", PL.col("text-dim"), 0);
+    TX(ctx, "利得（dB）と周波数", gx0, gy0 - 8 * s, 10, "left"); TX(ctx, "−3 dB @ f_c", X(fc) + 4 * s, Y(-3) - 4 * s, 9.5, "left", PL.col("text-dim"), 0);
     TX(ctx, "低い音は通り、高い音はさえぎられる：スピーカーのネットワークもフィルター", W - 16 * s, 42 * s, 11, "right");
     label(ctx, 20, 18, "電圧利得", PL.fmt(gdb, 2) + " dB", c);
   };

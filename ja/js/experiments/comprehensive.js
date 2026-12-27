@@ -540,7 +540,7 @@
     ctx.strokeStyle = "rgb(190,200,212)"; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.arc(tcx, tcy, rr, 0, PL.TAU); ctx.stroke();
     for (let i = 0; i < 7; i++) { const a = sp + i * PL.TAU / 7; ctx.beginPath(); ctx.moveTo(tcx, tcy); ctx.quadraticCurveTo(tcx + Math.cos(a + 0.5) * rr * 0.7, tcy + Math.sin(a + 0.5) * rr * 0.7, tcx + Math.cos(a) * rr, tcy + Math.sin(a) * rr); ctx.stroke(); }
     AP.brassDisc(ctx, tcx, tcy, 3.5 * s);
-    AP.lcd(ctx, phX + 50 * s, gy - phH + 10 * s, 30 * s, 16 * s, "⚡", { color: "rgb(255,220,110)", align: "center" });
+    AP.lcd(ctx, phX + 50 * s, gy - phH + 10 * s, 30 * s, 16 * s, "kW", { color: "rgb(255,220,110)", align: "center" });
     const twX = W * 0.64, twT = gy - 118 * s;
     ctx.save(); ctx.strokeStyle = L ? "rgb(110,118,130)" : "rgb(150,158,170)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(twX - 16 * s, gy); ctx.lineTo(twX, twT); ctx.lineTo(twX + 16 * s, gy);

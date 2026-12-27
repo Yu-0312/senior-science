@@ -22,8 +22,8 @@
     "cyclotron-frequency": cfg("cyclotron", ["磁場 B", 0.1, 3, 1.2, "T", 0.1, 1], ["粒子質量比 m/mₚ", 0.2, 4, 1, "", 0.1, 1], "迴旋頻率", "MHz", (b, ratio) => 15.25 * b / ratio, (a, b, o) => "非相對論近似下與軌道半徑無關"),
     "mutual-induction": cfg("mutual", ["電流變化率 ΔI/Δt", 0.1, 80, 18, "A/s", 0.1, 1], ["互感量 M", 0.001, 0.2, 0.04, "H", 0.001, 3], "感應電壓", "V", (rate, mutual) => rate * mutual, (a, b, o) => "改變越快，副線圈感應電壓越大"),
     "geiger-statistics": cfg("geiger", ["平均計數率 R", 0.1, 200, 15, "次/s", 0.1, 1], ["量測時間", 1, 600, 60, "s", 1, 0], "統計標準差 σ", "次", (rate, time) => Math.sqrt(rate * time), (rate, time, o) => "總計數約 " + PL.fmt(rate * time, 0) + " 次；相對誤差約 " + PL.fmt(o / (rate * time) * 100, 1) + "%"),
-    "fresnel-diffraction": cfg("fresnel", ["孔徑半徑 a", 0.1, 2.4, 0.8, "mm", 0.1, 1], ["傳播距離 z", 0.2, 6, 1.5, "m", 0.1, 1], "菲涅耳數 Nᶠ", "", (radius, distance) => (radius * 1e-3) ** 2 / (532e-9 * distance), (a, b, o) => o > 1 ? "近場繞射明顯，需考慮菲涅耳區" : "已逐漸接近遠場繞射的條件"),
-    "bode-low-pass": cfg("bode", ["訊號頻率 f", 10, 20000, 1000, "Hz", 10, 0], ["截止頻率 f𝚌", 100, 10000, 1800, "Hz", 100, 0], "電壓增益", "dB", (frequency, cutoff) => 20 * Math.log10(1 / Math.sqrt(1 + (frequency / cutoff) ** 2)), (a, b, o) => "f=f𝚌 時增益為 -3 dB；高頻訊號被逐漸濾除"),
+    "fresnel-diffraction": cfg("fresnel", ["孔徑半徑 a", 0.1, 2.4, 0.8, "mm", 0.1, 1], ["傳播距離 z", 0.2, 6, 1.5, "m", 0.1, 1], "菲涅耳數 N_F", "", (radius, distance) => (radius * 1e-3) ** 2 / (532e-9 * distance), (a, b, o) => o > 1 ? "近場繞射明顯，需考慮菲涅耳區" : "已逐漸接近遠場繞射的條件"),
+    "bode-low-pass": cfg("bode", ["訊號頻率 f", 10, 20000, 1000, "Hz", 10, 0], ["截止頻率 f_c", 100, 10000, 1800, "Hz", 100, 0], "電壓增益", "dB", (frequency, cutoff) => 20 * Math.log10(1 / Math.sqrt(1 + (frequency / cutoff) ** 2)), (a, b, o) => "f = f_c 時增益為 -3 dB；高頻訊號被逐漸濾除"),
     "biot-savart-axis": cfg("biot", ["軸向距離 z", 0, 0.35, 0.08, "m", 0.01, 2], ["線圈半徑 R", 0.03, 0.2, 0.09, "m", 0.01, 2], "軸線磁場 B", "μT", (z, radius) => 4 * Math.PI * 1e-7 * 50 * 0.8 * radius ** 2 / (2 * (radius ** 2 + z ** 2) ** 1.5) * 1e6, (a, b, o) => "線圈中心磁場最大；沿軸向離開後快速衰減")};
 
   const label = (ctx, x, y, title, value, color) => PL.apparatus.readoutPill(ctx, x, y, title, value, color, 180);
@@ -718,8 +718,8 @@
     const center = NF >= 1 ? (Math.round(NF) % 2 === 1 ? "亮" : "暗") : "亮";
     TX(ctx, "光屏上的圖樣（放大）", ix, iy - ir - 12 * s, 11, "center");
     TX(ctx, "中心" + center + "：約 " + Math.max(1, Math.round(NF)) + " 個菲涅耳帶", ix, iy + ir + 20 * s, 11, "center");
-    TX(ctx, "Nꜰ = a² / (λz)，λ = 532 nm", W * 0.42, 42 * s, 12, "center");
-    label(ctx, 20, 18, "菲涅耳數 Nꜰ", PL.fmt(NF, NF < 10 ? 2 : 1), c);
+    TX(ctx, "N_F = a² / (λz)，λ = 532 nm", W * 0.42, 42 * s, 12, "center");
+    label(ctx, 20, 18, "菲涅耳數 N_F", PL.fmt(NF, NF < 10 ? 2 : 1), c);
   };
 
   /* 低通濾波器：RC 電路讓低頻通過、擋掉高頻；示波器比較輸入（黃）與輸出（藍）的振幅 */
@@ -754,7 +754,7 @@
     ctx.strokeStyle = PL.theme.pale(0.4); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx0, gy1); ctx.lineTo(gx1, gy1); ctx.stroke();
     ctx.strokeStyle = "#2f7fd8"; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= 80; i++) { const ff = 10 * Math.pow(2000, i / 80), g = Math.max(-40, 20 * Math.log10(1 / Math.sqrt(1 + (ff / fc) ** 2))); i ? ctx.lineTo(X(ff), Y(g)) : ctx.moveTo(X(ff), Y(g)); } ctx.stroke();
     ctx.fillStyle = "#e0473c"; ctx.beginPath(); ctx.arc(X(f), Y(Math.max(-40, gdb)), 4 * s, 0, PL.TAU); ctx.fill();
-    TX(ctx, "增益（dB）vs 頻率", gx0, gy0 - 8 * s, 10, "left"); TX(ctx, "−3 dB @ f꜀", X(fc) + 4 * s, Y(-3) - 4 * s, 9.5, "left", PL.col("text-dim"), 0);
+    TX(ctx, "增益（dB）vs 頻率", gx0, gy0 - 8 * s, 10, "left"); TX(ctx, "−3 dB @ f_c", X(fc) + 4 * s, Y(-3) - 4 * s, 9.5, "left", PL.col("text-dim"), 0);
     TX(ctx, "低音通過、高音被擋：喇叭分頻器就是濾波器", W - 16 * s, 42 * s, 11, "right");
     label(ctx, 20, 18, "電壓增益", PL.fmt(gdb, 2) + " dB", c);
   };
