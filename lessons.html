@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="每個物理單元一堂示範課。從預測問題開始，依序投影 4 或 5 個實驗節點，搭配可展開的教師講解提示。">
+<title>12 單元示範課｜物理實驗室</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f6f1;margin:0;color:#142f33;font:16px/1.65 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+a{color:inherit;text-decoration:none}
+a,select,button,summary{cursor:pointer}
+:focus-visible{outline:3px solid #bf6115;outline-offset:3px}
+.wrap{max-width:1200px;width:92%;margin:0 auto}
+.top{background:#103c38;color:white;padding:34px 0 36px}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:32px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:650;letter-spacing:2px;color:#c3eedd}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,4vw,48px);line-height:1.35;letter-spacing:2px;margin:10px 0}
+.top p{color:#e6f1eb;max-width:37em;text-wrap:pretty}
+.art{width:min(34%,340px);flex:none}
+nav{padding:22px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,select,.go,nav a{font:inherit;font-weight:650;line-height:1.45;font-size:15px;background:white;min-height:44px;color:#105849;padding:10px 15px;border-radius:9px;border:1px solid #c9d6ce}
+select{max-width:100%;margin-right:auto}
+nav a:last-child,.go{border-color:#086446;background:#086446;color:white}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding-bottom:28px;align-items:stretch}
+article{border-radius:16px;padding:24px 26px 21px;border:1px solid #d5e1d9;background:white;display:flex;flex-direction:column;scroll-margin-top:12px}
+article:target{outline:3px solid #45997c}
+header{color:#086446;font-size:15px;letter-spacing:1px;font-weight:650;display:flex;align-items:center;gap:10px}
+header b{font:650 17px/1.1 ui-monospace,monospace;letter-spacing:0;background:#e1f3e9;border-radius:8px;padding:8px}
+h2{font-size:clamp(20px,2vw,25px);margin:13px 0 7px;line-height:1.45;text-wrap:balance}
+article p{color:#42565c}
+ol{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0 12px;padding:0;list-style:none}
+li{max-width:100%}
+li a{display:flex;gap:7px;align-items:center;padding:8px 11px;min-height:42px;font-size:15px;background:#f3f7f5;border-radius:8px;outline:1px solid #e1ebe4;outline-offset:-1px}
+li b{font:650 14px ui-monospace,monospace;color:#086446}
+details{margin-bottom:15px}
+summary{color:#79511a;font-weight:600;padding:8px 0}
+details p{padding:12px 15px;border-radius:8px;background:#fcf5e5;color:#4e401e}
+footer{display:flex;align-items:center;gap:10px;border-top:1px solid #e0e7e2;padding-top:15px;margin-top:auto}
+footer a{flex:1;text-align:center}
+footer span{margin-left:8px}
+a:hover,button:hover,summary:hover{filter:brightness(.94);text-decoration:underline}
+.end{font-size:14px;color:#526568;padding-bottom:34px}
+@media(max-width:845px){.grid{grid-template-columns:1fr}
+.art{display:none}
+article{padding:19px}
+.top{padding:24px 0}
+nav{padding:14px 0}
+nav a{flex:auto;text-align:center}
+select{width:100%}
+}
+@media(max-width:390px){nav a,button,.go{font-size:14px;padding-inline:10px}
+footer span{margin:0}
+}
+@media print{@page{size:A4;margin:12mm}
+body{background:white;font-size:11pt}
+.wrap{width:100%}
+.top,.top p,.brand{color:#183c34;background:white;padding:0}
+h1{font-size:23pt}
+.top p,.top svg,.art,nav,footer,.end{display:none}
+.grid{display:block}
+article{padding:12px;margin:12px 0;break-inside:avoid;border-radius:0}
+h2{font-size:14pt;margin:5px 0}
+header b{padding:0}
+ol{gap:5px;margin:6px 0}
+li a{min-height:0;font-size:10pt;padding:3px 5px}
+details{margin:0}
+details p{padding:5px 8px}
+summary{display:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap"><div><a class="brand" href="./" target="_blank" rel="noopener"><svg aria-hidden="true" width="30" height="29" viewBox="0 0 32 30" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="16" cy="15" rx="15" ry="6"/><ellipse cx="16" cy="15" rx="15" ry="6" transform="rotate(60 16 15)"/><ellipse cx="16" cy="15" rx="15" ry="6" transform="rotate(-60 16 15)"/><circle cx="16" cy="15" r="1.7" fill="currentColor"/></svg>物理實驗室　/　教師演示</a>
+<h1>12 單元示範課</h1><p>先讓學生猜，再切換畫面驗證。點單一節點可以直接講，開啟整組後按「開始演示」，用 Page Up、Page Down 翻頁。</p></div>
+<svg class="art" viewBox="0 0 340 154" aria-hidden="true" fill="none"><path d="M8 128H332M170 6V144" stroke="#88b6a8" stroke-dasharray="4 6"/><path d="M22 128Q170 -80 318 128" stroke="#bdebd6" stroke-width="2.5"/><g fill="#c0e9d5"><circle cx="22" cy="128" r="5"/><circle cx="96" cy="50" r="5"/><circle cx="244" cy="50" r="5"/><circle cx="318" cy="128" r="5"/></g><circle cx="170" cy="24" r="13" stroke="#ffcb77"/><circle cx="170" cy="24" r="6" fill="#ffcb77"/><path stroke="#ffcb77" stroke-width="2" d="M188 24h52m-8-7 8 7-8 7"/><g fill="#bce1d6" font-family="monospace" font-size="13"><text x="12" y="150">01</text><text x="65" y="46">02</text><text x="162" y="57" fill="#ffcb77">03</text><text x="258" y="46">04</text><text x="310" y="150">05</text></g></svg>
+</div></div>
+<div class="wrap"><nav><select id="jump" aria-label="快速前往單元"><option value="">前往單元</option>
+  <option value="topic1">01　運動學</option>
+  <option value="topic2">02　牛頓運動定律與力</option>
+  <option value="topic3">03　動量與碰撞</option>
+  <option value="topic4">04　功與能量</option>
+  <option value="topic5">05　圓周運動與萬有引力</option>
+  <option value="topic6">06　簡諧運動</option>
+  <option value="topic7">07　流體與熱學</option>
+  <option value="topic8">08　波動與聲音</option>
+  <option value="topic9">09　光學</option>
+  <option value="topic10">10　電場與電路</option>
+  <option value="topic11">11　磁場與電磁感應</option>
+  <option value="topic12">12　近代物理與宇宙學</option></select><a href="./experiments.html">查看全部實驗</a><a href="./#prepare" target="_blank" rel="noopener">自己排一堂課 ↗</a></nav>
+<main class="grid">
+
+<article id="topic1">
+  <header><b>01</b> 運動學</header>
+  <h2>時間過半，球也落了一半嗎？</h2>
+  <p>先請學生在黑板上標出球的位置，再切到第二幕。第三幕留給學生改一次預測。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#freefall?teach=1" title="自由落體"><b>1</b> 釋放前</a></li>
+    <li><a target="_blank" rel="noopener" href="./#freefall?teach=2" title="自由落體"><b>2</b> 時間過半</a></li>
+    <li><a target="_blank" rel="noopener" href="./#freefall?teach=3" title="自由落體"><b>3</b> 高度過半</a></li>
+    <li><a target="_blank" rel="noopener" href="./#freefall?teach=4" title="自由落體"><b>4</b> 剛落地</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>從靜止釋放，落下距離與時間的平方成正比。時間過半只走了四分之一，落下一半則要用掉約七成時間。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23freefall%3Fteach%3D1%22%2C%22%23freefall%3Fteach%3D2%22%2C%22%23freefall%3Fteach%3D3%22%2C%22%23freefall%3Fteach%3D4%22%5D">開啟這 4 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 01 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic2">
+  <header><b>02</b> 牛頓運動定律與力</header>
+  <h2>用力壓住木塊，摩擦力一定更大嗎？</h2>
+  <p>先看水平桌面，再把木塊換到牆上。請學生分兩欄寫出實際摩擦力和最大靜摩擦力。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#friction?teach=1" title="靜摩擦與動摩擦"><b>1</b> 輕拉木塊</a></li>
+    <li><a target="_blank" rel="noopener" href="./#friction?teach=2" title="靜摩擦與動摩擦"><b>2</b> 快要滑動</a></li>
+    <li><a target="_blank" rel="noopener" href="./#friction?teach=3" title="靜摩擦與動摩擦"><b>3</b> 剛超過上限</a></li>
+    <li><a target="_blank" rel="noopener" href="./#wall-friction?teach=2" title="牆面靜摩擦力判讀"><b>4</b> 靜摩擦還有餘裕</a></li>
+    <li><a target="_blank" rel="noopener" href="./#wall-friction?teach=3" title="牆面靜摩擦力判讀"><b>5</b> 用力推，摩擦力沒變</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>推力從 60 N 增至 200 N，牆面能提供的最大靜摩擦力提高了。木塊仍然靜止，實際摩擦力都只需 19.6 N。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23friction%3Fteach%3D1%22%2C%22%23friction%3Fteach%3D2%22%2C%22%23friction%3Fteach%3D3%22%2C%22%23wall-friction%3Fteach%3D2%22%2C%22%23wall-friction%3Fteach%3D3%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 02 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic3">
+  <header><b>03</b> 動量與碰撞</header>
+  <h2>車子黏在一起，什麼量沒變？</h2>
+  <p>先看風扇停轉後車子怎麼動。切到碰撞前，請學生在紙上寫出總動量與總動能。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#impulse?teach=2" title="衝量與動量定理"><b>1</b> 施力一半</a></li>
+    <li><a target="_blank" rel="noopener" href="./#impulse?teach=3" title="衝量與動量定理"><b>2</b> 停止施力</a></li>
+    <li><a target="_blank" rel="noopener" href="./#impulse?teach=4" title="衝量與動量定理"><b>3</b> 滑行中</a></li>
+    <li><a target="_blank" rel="noopener" href="./#momentum-cons?teach=2" title="動量守恆定律"><b>4</b> 碰撞前</a></li>
+    <li><a target="_blank" rel="noopener" href="./#momentum-cons?teach=3" title="動量守恆定律"><b>5</b> 碰撞後</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>沒有外力衝量時，系統總動量維持不變。兩車黏在一起後，部分動能轉成形變能、熱等其他形式的能量。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23impulse%3Fteach%3D2%22%2C%22%23impulse%3Fteach%3D3%22%2C%22%23impulse%3Fteach%3D4%22%2C%22%23momentum-cons%3Fteach%3D2%22%2C%22%23momentum-cons%3Fteach%3D3%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 03 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic4">
+  <header><b>04</b> 功與能量</header>
+  <h2>彈簧多壓一點，能把球推多高？</h2>
+  <p>讓學生用第一幕的高度預測第二幕。再切到彈簧滑車，指出能量儲存和釋放的位置。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#potential?teach=1" title="重力位能與彈性位能"><b>1</b> 0.10 m</a></li>
+    <li><a target="_blank" rel="noopener" href="./#potential?teach=2" title="重力位能與彈性位能"><b>2</b> 0.40 m</a></li>
+    <li><a target="_blank" rel="noopener" href="./#potential?teach=3" title="重力位能與彈性位能"><b>3</b> 0.60 m</a></li>
+    <li><a target="_blank" rel="noopener" href="./#shm-energy?teach=1" title="簡諧運動的能量"><b>4</b> 右端</a></li>
+    <li><a target="_blank" rel="noopener" href="./#shm-energy?teach=3" title="簡諧運動的能量"><b>5</b> 平衡位置</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>同一模型把壓縮量從 0.10 m 增到 0.40 m，理論高度約從 0.20 m 升到 3.27 m。壓縮量變四倍，彈性位能變十六倍。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23potential%3Fteach%3D1%22%2C%22%23potential%3Fteach%3D2%22%2C%22%23potential%3Fteach%3D3%22%2C%22%23shm-energy%3Fteach%3D1%22%2C%22%23shm-energy%3Fteach%3D3%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 04 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic5">
+  <header><b>05</b> 圓周運動與萬有引力</header>
+  <h2>轉得更快，向心加速度會變幾倍？</h2>
+  <p>第二幕固定半徑，第三幕固定線速率。每次切換前都問學生哪個量保持不變。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#circular?teach=1" title="等速圓周運動"><b>1</b> 一秒轉一弧度</a></li>
+    <li><a target="_blank" rel="noopener" href="./#circular?teach=2" title="等速圓周運動"><b>2</b> 角速度加倍</a></li>
+    <li><a target="_blank" rel="noopener" href="./#circular?teach=3" title="等速圓周運動"><b>3</b> 相同線速率的大圓</a></li>
+    <li><a target="_blank" rel="noopener" href="./#satellite-orbit?teach=2" title="人造衛星：軌道速率、週期與脫離速度"><b>4</b> 接近圓軌道</a></li>
+    <li><a target="_blank" rel="noopener" href="./#satellite-orbit?teach=4" title="人造衛星：軌道速率、週期與脫離速度"><b>5</b> 比較高低軌衛星</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>半徑固定時，速率加倍使向心加速度變四倍。速率固定時，半徑加倍使它減半。最後請學生比較兩顆衛星的週期。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23circular%3Fteach%3D1%22%2C%22%23circular%3Fteach%3D2%22%2C%22%23circular%3Fteach%3D3%22%2C%22%23satellite-orbit%3Fteach%3D2%22%2C%22%23satellite-orbit%3Fteach%3D4%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 05 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic6">
+  <header><b>06</b> 簡諧運動</header>
+  <h2>經過同一個最低點，速度相同嗎？</h2>
+  <p>第二幕與第四幕都停在最低點。先請學生用手比出速度方向，再看畫面。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#pendulum?teach=1" title="單擺"><b>1</b> 右端</a></li>
+    <li><a target="_blank" rel="noopener" href="./#pendulum?teach=2" title="單擺"><b>2</b> 向左過最低點</a></li>
+    <li><a target="_blank" rel="noopener" href="./#pendulum?teach=3" title="單擺"><b>3</b> 左端</a></li>
+    <li><a target="_blank" rel="noopener" href="./#pendulum?teach=4" title="單擺"><b>4</b> 向右過最低點</a></li>
+    <li><a target="_blank" rel="noopener" href="./#pendulum?teach=5" title="單擺"><b>5</b> 一個週期</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>理想單擺兩次通過最低點的速率相同，方向相反。第五幕的位置和運動狀態都回到起點，才完成一個週期。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23pendulum%3Fteach%3D1%22%2C%22%23pendulum%3Fteach%3D2%22%2C%22%23pendulum%3Fteach%3D3%22%2C%22%23pendulum%3Fteach%3D4%22%2C%22%23pendulum%3Fteach%3D5%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 06 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic7">
+  <header><b>07</b> 流體與熱學</header>
+  <h2>進入水中，彈簧秤為何讀得更小？</h2>
+  <p>先記下物體在空氣中的讀數。每一幕都用起始讀數減去當下讀數，最後改換液體。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#spring-scale-buoyancy?teach=1" title="彈簧秤量浮力"><b>1</b> 先秤空氣中的重量</a></li>
+    <li><a target="_blank" rel="noopener" href="./#spring-scale-buoyancy?teach=2" title="彈簧秤量浮力"><b>2</b> 一半浸入水中</a></li>
+    <li><a target="_blank" rel="noopener" href="./#spring-scale-buoyancy?teach=3" title="彈簧秤量浮力"><b>3</b> 完全浸入水中</a></li>
+    <li><a target="_blank" rel="noopener" href="./#spring-scale-buoyancy?teach=4" title="彈簧秤量浮力"><b>4</b> 把水換成酒精</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>從半浸改成全浸，排開水的體積加倍，浮力由 1.96 N 增至 3.92 N。改成酒精時，排開相同體積的液體較輕。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23spring-scale-buoyancy%3Fteach%3D1%22%2C%22%23spring-scale-buoyancy%3Fteach%3D2%22%2C%22%23spring-scale-buoyancy%3Fteach%3D3%22%2C%22%23spring-scale-buoyancy%3Fteach%3D4%22%5D">開啟這 4 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 07 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic8">
+  <header><b>08</b> 波動與聲音</header>
+  <h2>更響的聲音，音調也更高嗎？</h2>
+  <p>先比較波峰的高度和間距，再把 440 Hz 的兩幕排在一起。最後才切到 880 Hz。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#wave-types?teach=2" title="橫波與縱波"><b>1</b> 頻率加倍</a></li>
+    <li><a target="_blank" rel="noopener" href="./#wave-types?teach=3" title="橫波與縱波"><b>2</b> 振幅加倍</a></li>
+    <li><a target="_blank" rel="noopener" href="./#sound-properties?teach=1" title="音調、響度與音色"><b>3</b> 微弱的 440 Hz</a></li>
+    <li><a target="_blank" rel="noopener" href="./#sound-properties?teach=2" title="音調、響度與音色"><b>4</b> 提高振幅</a></li>
+    <li><a target="_blank" rel="noopener" href="./#sound-properties?teach=4" title="音調、響度與音色"><b>5</b> 頻率升高一個八度</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>振幅增加時，畫面中的聲級升高，頻率維持 440 Hz。保持振幅並把頻率加倍，音調升高一個八度，波長減半。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23wave-types%3Fteach%3D2%22%2C%22%23wave-types%3Fteach%3D3%22%2C%22%23sound-properties%3Fteach%3D1%22%2C%22%23sound-properties%3Fteach%3D2%22%2C%22%23sound-properties%3Fteach%3D4%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 08 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic9">
+  <header><b>09</b> 光學</header>
+  <h2>只差一度，折射光去哪裡了？</h2>
+  <p>先用手指出法線，交換入射與出射介質。再逐一看 41°、42° 和更換介質後的 42°。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#snell?teach=2" title="反射與折射（司乃耳定律）"><b>1</b> 空氣進玻璃</a></li>
+    <li><a target="_blank" rel="noopener" href="./#snell?teach=3" title="反射與折射（司乃耳定律）"><b>2</b> 玻璃進空氣</a></li>
+    <li><a target="_blank" rel="noopener" href="./#critical-angle?teach=1" title="全反射與臨界角"><b>3</b> 臨界角下方</a></li>
+    <li><a target="_blank" rel="noopener" href="./#critical-angle?teach=2" title="全反射與臨界角"><b>4</b> 多一度就全反射</a></li>
+    <li><a target="_blank" rel="noopener" href="./#critical-angle?teach=3" title="全反射與臨界角"><b>5</b> 同角度改換介質</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>玻璃射向空氣時，這組參數的臨界角約 41.81°。改用折射率 1.33 的介質射向空氣後，臨界角提高到約 48.75°。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23snell%3Fteach%3D2%22%2C%22%23snell%3Fteach%3D3%22%2C%22%23critical-angle%3Fteach%3D1%22%2C%22%23critical-angle%3Fteach%3D2%22%2C%22%23critical-angle%3Fteach%3D3%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 09 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic10">
+  <header><b>10</b> 電場與電路</header>
+  <h2>同樣兩顆電阻，換接法會怎樣？</h2>
+  <p>先找出串聯電路中兩顆電阻的電流。切到並聯，再回到同一組串聯，請學生核對兩次預測。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#resistors?teach=1" title="電阻的串聯與並聯"><b>1</b> 串聯時電流相同</a></li>
+    <li><a target="_blank" rel="noopener" href="./#resistors?teach=2" title="電阻的串聯與並聯"><b>2</b> 電阻大，分壓也大</a></li>
+    <li><a target="_blank" rel="noopener" href="./#resistors?teach=4" title="電阻的串聯與並聯"><b>3</b> 同一對電阻改並聯</a></li>
+    <li><a target="_blank" rel="noopener" href="./#resistors?teach=2" title="電阻的串聯與並聯"><b>4</b> 電阻大，分壓也大</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>6 Ω 與 3 Ω 串聯接上 12 V 時，兩顆電阻分到 8 V 和 4 V。並聯後兩端都是 12 V，兩路電流相加為 6 A。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23resistors%3Fteach%3D1%22%2C%22%23resistors%3Fteach%3D2%22%2C%22%23resistors%3Fteach%3D4%22%2C%22%23resistors%3Fteach%3D2%22%5D">開啟這 4 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 10 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic11">
+  <header><b>11</b> 磁場與電磁感應</header>
+  <h2>磁鐵愈強，指針偏得愈多嗎？</h2>
+  <p>先保持磁鐵靜止，記下指針位置。到最後兩幕分別按播放，對照 N 極靠近和遠離時的偏轉方向。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#induction?teach=1" title="電磁感應（法拉第定律）"><b>1</b> 磁鐵停在線圈外</a></li>
+    <li><a target="_blank" rel="noopener" href="./#induction?teach=2" title="電磁感應（法拉第定律）"><b>2</b> 磁鐵停在正中央</a></li>
+    <li><a target="_blank" rel="noopener" href="./#induction?teach=3" title="電磁感應（法拉第定律）"><b>3</b> 換更強的磁鐵</a></li>
+    <li><a target="_blank" rel="noopener" href="./#lenz?teach=1" title="冷次定律"><b>4</b> N 極接近</a></li>
+    <li><a target="_blank" rel="noopener" href="./#lenz?teach=2" title="冷次定律"><b>5</b> N 極遠離</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>磁通量很大但保持不變，感應電動勢仍為零。磁通量開始改變，才有感應電動勢。反轉運動方向，指針反向偏轉。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23induction%3Fteach%3D1%22%2C%22%23induction%3Fteach%3D2%22%2C%22%23induction%3Fteach%3D3%22%2C%22%23lenz%3Fteach%3D1%22%2C%22%23lenz%3Fteach%3D2%22%5D">開啟這 5 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 11 課">複製連結</button>
+  </footer>
+</article>
+
+<article id="topic12">
+  <header><b>12</b> 近代物理與宇宙學</header>
+  <h2>把燈調亮就能打出電子嗎？</h2>
+  <p>先讓學生投票選強光或弱光，再比較第二、三幕的飽和電流與截止電壓，最後換金屬。</p>
+  <ol>
+    <li><a target="_blank" rel="noopener" href="./#photoelectric?teach=1" title="光電效應"><b>1</b> 強光也打不出電子</a></li>
+    <li><a target="_blank" rel="noopener" href="./#photoelectric?teach=2" title="光電效應"><b>2</b> 微弱但頻率足夠</a></li>
+    <li><a target="_blank" rel="noopener" href="./#photoelectric?teach=3" title="光電效應"><b>3</b> 同頻率加強光照</a></li>
+    <li><a target="_blank" rel="noopener" href="./#photoelectric?teach=4" title="光電效應"><b>4</b> 同一束光改照鋅</a></li>
+  </ol>
+  <details><summary>講解提示</summary><p>頻率低於底限時，增強光照仍無法打出電子。提高頻率超過底限後，保持頻率再增加光強度，飽和電流提高，截止電壓不變。</p></details>
+  <footer>
+    <a class="go" target="_blank" rel="noopener" href="./#prepare?list=%5B%22%23photoelectric%3Fteach%3D1%22%2C%22%23photoelectric%3Fteach%3D2%22%2C%22%23photoelectric%3Fteach%3D3%22%2C%22%23photoelectric%3Fteach%3D4%22%5D">開啟這 4 幕 <span>↗</span></a>
+    <button type="button" aria-label="複製連結，第 12 課">複製連結</button>
+  </footer>
+</article>
+</main><p class="end">複製整組連結可帶到教室電腦，開啟時會保留原來的個人清單。若要離線投影，請先在上課用的瀏覽器開啟備課清單，按「下載全部實驗」並等候完成。<a href="#" style="text-decoration:underline">回頁首 ↑</a></p></div>
+<script>
+document.getElementById('jump').onchange=e=>{if(e.target.value)location.hash=e.target.value;e.target.value=''};
+for(const button of document.querySelectorAll('footer button')){
+button.setAttribute('aria-live','polite');
+const label=button.getAttribute('aria-label');
+button.onclick=async()=>{
+ const url=button.previousElementSibling.href;
+ try{
+   await navigator.clipboard.writeText(url);
+   button.textContent='已複製';
+   button.setAttribute('aria-label',label.replace('複製連結','已複製連結'));
+   setTimeout(()=>{button.textContent='複製連結';button.setAttribute('aria-label',label)},2000);
+ }
+ catch(e){prompt('複製這堂課的連結',url)}
+}}
+let closed=[];
+window.addEventListener('beforeprint',()=>{closed=Array.from(document.querySelectorAll('details:not([open])'));closed.forEach(d=>d.open=true)});
+window.addEventListener('afterprint',()=>closed.forEach(d=>d.open=false));
+</script>
+</body>
+</html>

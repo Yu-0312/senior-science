@@ -98,6 +98,8 @@ flowchart LR
 | 切換整組條件。47 個實驗有 172 組教學情境 | [透鏡成像](https://senior-science.vercel.app/#lens?teach=3) 從放大實像跳到虛像、[波的反射](https://senior-science.vercel.app/#reflection-boundary?teach=1) 對照固定端與自由端 |
 | 一次改一個變因。其餘 169 個實驗依各自的量測關係提供 507 個比較點 | [終端速度](https://senior-science.vercel.app/#terminal-velocity?teach=1) 改變物體質量，保留老師調好的阻力係數 |
 
+**[12 單元示範課](https://senior-science.vercel.app/lessons.html)** 每個單元有一個可直接投影的提問，先讓學生猜，再按「開啟這 4 幕」或「開啟這 5 幕」依序驗證。講解提示預設收合，列印時會自動展開。
+
 **[開啟備課清單](https://senior-science.vercel.app/#prepare)**，或在教師演示版按 `P`。226 個實驗共有 720 個節點，可以跨實驗排成一堂課。
 
 1. 搜尋「拋體運動 最高點」之類的關鍵字。點名稱直接演示，按旁邊的 `＋` 加入清單。清單空白時也可以直接選「從自由落體到拋體」「折射與全反射」或「單擺與彈簧的能量轉換」。
@@ -535,6 +537,7 @@ flowchart LR
 ```text
 senior-science/
 ├─ index.html            網站入口（首頁、自學版、教師演示版）
+├─ lessons.html          繁中教師示範課，連到可直接投影的備課清單
 ├─ duo/                  關卡挑戰版：index.html、duo.js、duo.css、embed.html（嵌入的實驗台）
 ├─ lab.html              自訂實驗室（拖器材自己搭實驗）
 ├─ experiments.html      全部實驗索引（自動產生）
