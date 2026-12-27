@@ -2451,6 +2451,23 @@
     if (!status || !cacheBtn) return;
 
     const supported = "serviceWorker" in navigator && location.protocol.startsWith("http");
+    let saved = false, busy = false;
+
+    /*
+     * 是不是整套存好了，直接看快取裡的記號（sw.js 的 READY）。
+     * 以前記在 localStorage：快取被瀏覽器清掉它不知道，中文版和日文版還共用同一個，
+     * 在這邊下載過，那邊也寫「已下載完成」。
+     */
+    function checkSaved() {
+      if (!supported || !window.caches || busy) return;
+      caches.match("offline-ready?v=" + ((window.PhysicsLabSite && window.PhysicsLabSite.build) || "")).then(hit => {
+        if (busy) return;
+        saved = !!hit;
+        cacheBtn.textContent = saved ? "ダウンロード完了" : "全実験をダウンロード";
+        cacheBtn.disabled = saved;
+        describe();
+      }).catch(() => {});
+    }
 
     function describe() {
       if (!supported) {
@@ -2458,7 +2475,7 @@
         cacheBtn.disabled = true;
         return;
       }
-      status.textContent = navigator.onLine
+      status.textContent = saved ? "すべての実験、チャレンジ版、自由実験室を保存しました。ネットがなくても開けます。" : navigator.onLine
         ? "基本の内容はオフラインで使えます。下のボタンを押すと、" + FLAT.length + " 個の実験、チャレンジ版、自由実験室をまとめて保存し（約 1 MB）、ネットがなくても開けるようになります。"
         : "いまネットにつながっていません。一度見た実験はそのまま開けます。";
     }
@@ -2479,6 +2496,7 @@
         status.textContent = "オフライン機能の準備ができていません。ページを再読み込みしてもう一度試してください。";
         return;
       }
+      busy = true;
       cacheBtn.disabled = true;
       progress.hidden = false;
       progressText.textContent = "ダウンロードを始めます…";
@@ -2494,18 +2512,19 @@
           progressText.textContent = "" + data.done + " / " + data.total + " 個のファイルをダウンロードしました";
         }
         if (data.type === "cache-complete") {
-          fill.style.width = "100%";
-          progressText.textContent = "完了しました。すべての実験をオフラインで使えます。";
-          cacheBtn.textContent = "ダウンロード完了";
-          // 記住是「哪一版」下載完成：發新版時 SW 會清掉舊快取，旗標也要跟著失效，否則按鈕會永遠停在「已下載完成」
-          try { store.set("pl-offline-cached", (window.PhysicsLabSite && window.PhysicsLabSite.build) || true); } catch (e) {}
+          busy = false;
+          // 中途斷線會漏掉幾個：照實說，讓他再按一次。以前不管漏了幾個都寫「完成」
+          progressText.textContent = data.failed ? data.failed + " 個のファイルを保存できませんでした。ネットにつないでから、もう一度押してください。" : "完了しました。すべての実験をオフラインで使えます。";
+          cacheBtn.disabled = false;
+          checkSaved();
         }
       });
-      const cachedBuild = store.get("pl-offline-cached", false);
-      if (cachedBuild && cachedBuild === ((window.PhysicsLabSite && window.PhysicsLabSite.build) || true)) {
-        cacheBtn.textContent = "ダウンロード完了";
-        cacheBtn.disabled = true;
-      }
+      // 換版時 sw.js 會把存過的整套一起換新，換完這裡跟著更新
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (busy) { busy = false; progress.hidden = true; }     // 下載到一半剛好換版：那一份是舊版的，不用等它
+        checkSaved();
+      });
+      checkSaved();
     }
 
     /*

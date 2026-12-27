@@ -21,7 +21,7 @@
  *   · 實驗頁的 Ctrl／⌘+R 被攔下來當成「重設實驗」，沒辦法重新整理
  *   · 自訂實驗室放著不動也每秒重畫 60 次
  *
- * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」、考試範圍、老師派作業、別種寫法的搜尋、看不到的圖表不畫、自己寫的第一個問題、用手指捲頁不會動到實驗。
+ * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」、考試範圍、老師派作業、別種寫法的搜尋、看不到的圖表不畫、自己寫的第一個問題、用手指捲頁不會動到實驗、存起來的實驗換語言和換版都還在。
  *
  * 每一項都留在這裡。和 stage-fit-check.js 一樣不在 run-all 之列（CI 沒有瀏覽器），發佈前手動跑。
  */
@@ -37,11 +37,19 @@ try { ({ chromium } = require("playwright")); } catch (e) {
 
 const ROOT = path.resolve(__dirname, "..");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const BUILD = /BUILD\s*=\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"))[1];
+let broken = null;      // 符合的網址回 500，模擬下載到一半斷線
+let release = null;     // 設成別的版本號，等於「網站剛剛更新了」
 const server = http.createServer((req, res) => {
   let rel = decodeURIComponent(req.url.split("?")[0]);
   if (rel.endsWith("/")) rel += "index.html";
   const file = path.normalize(path.join(ROOT, rel));
   if (!(file + path.sep).startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+  if (broken && broken.test(rel)) { res.writeHead(500); res.end(); return; }
+  if (release && /\.(html|js|json)$/.test(file)) {
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)], "Cache-Control": "no-cache" });
+    res.end(fs.readFileSync(file, "utf8").split(BUILD).join(release)); return;
+  }
   res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
 });
@@ -708,6 +716,53 @@ const section = t => console.log("\n=== " + t + " ===");
     await p3.goto(base + "/index.html?utm=x#pendulum").catch(() => {}); await p3.waitForTimeout(1500);
     const v = await p3.evaluate(() => ({ styled: getComputedStyle(document.body).fontFamily.indexOf("Times") < 0, problem: !!document.querySelector("#sim-root .sim-problem"), text: (document.querySelector("#sim-root") || {}).textContent || "" }));
     ok(v.styled && v.problem && /沒有網路/.test(v.text), "首頁帶查詢字串離線也開得起來；沒存過的實驗說明是離線", v.text.slice(0, 30));
+    await ctx.close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("離線：全部存起來之後，換語言、網站更新都不會不見");
+  {
+    const p = await open("/index.html", { sw: true });
+    const ctx = p.context();
+    const until = async (page, fn, ms) => { for (let t = 0; t < (ms || 20000); t += 200) { if (await page.evaluate(fn).catch(() => false)) return true; await page.waitForTimeout(200); } return false; };
+    await until(p, () => !!navigator.serviceWorker.controller);
+    const card = page => page.evaluate(() => ({ btn: document.querySelector("#btn-cache-all").textContent, off: document.querySelector("#btn-cache-all").disabled, status: document.querySelector("#offline-status").textContent, note: document.querySelector("#offline-progress-text").textContent }));
+    const save = async () => { await p.evaluate(() => document.querySelector("#btn-cache-all").click()); await until(p, () => /完成|沒有存到/.test(document.querySelector("#offline-progress-text").textContent)); await p.waitForTimeout(300); return card(p); };
+
+    broken = /\/experiments\/(waves|shm)\.js$/;
+    let c = await save();
+    ok(/^2 個檔案沒有存到/.test(c.note) && c.btn === "下載全部實驗" && !c.off, "漏了兩個檔案就照實說，按鈕可以再按", c.note);
+    broken = null;
+    c = await save();
+    ok(/完成/.test(c.note) && c.btn === "已下載完成" && c.off && /都存好了/.test(c.status), "再按一次，全部存好", c.status);
+
+    // 斷網，開一個從來沒打開過的實驗與關卡版
+    const offline = async () => {
+      await ctx.setOffline(true);
+      const a = await ctx.newPage(); await a.goto(base + "/index.html#circuit-sandbox").catch(() => {});
+      const lab = await until(a, () => !!document.querySelector("#sim-root canvas"), 8000);
+      const b = await ctx.newPage(); await b.goto(base + "/duo/").catch(() => {});
+      const duo = await until(b, () => document.querySelectorAll(".unit").length === 12, 8000);
+      await a.close(); await b.close(); await ctx.setOffline(false);
+      return lab && duo;
+    };
+    const ja = await ctx.newPage();
+    await ja.goto(base + "/ja/");
+    await until(ja, async () => { const r = await navigator.serviceWorker.getRegistration("/ja/"); return !!r && !!r.active && r.active.state === "activated"; });
+    await ja.waitForTimeout(500);
+    c = await card(ja);
+    ok(c.btn === "全実験をダウンロード" && !c.off, "日文版沒下載過，就不說下載過了", c.btn);
+    await ja.close();
+    ok(await offline(), "打開過日文版之後斷網，中文版的實驗和關卡版還是打得開");
+
+    release = "29990101-0000";
+    await p.goto(base + "/index.html");
+    const swapped = await until(p, async () => { const k = await caches.keys(); return k.includes("physics-lab-29990101-0000") && !k.some(x => /^physics-lab-2\d{7}-/.test(x) && !/29990101/.test(x)); }, 40000);
+    await p.waitForTimeout(400);
+    c = await card(p);
+    ok(swapped && c.btn === "已下載完成" && await offline(), "網站更新之後不必再按一次，斷網一樣打得開", c.btn);
+    release = null;
+    ok(!p.errors.length, "整段沒有例外", p.errors.join(" | "));
     await ctx.close();
   }
 

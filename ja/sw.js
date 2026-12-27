@@ -4,10 +4,20 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261227-1452";
+const BUILD = "20261227-1658";
 const CACHE = "physics-lab-ja-" + BUILD;
 /* Google Fonts 另放一個不隨 BUILD 清掉的快取：字型檔名含雜湊，不會過期，每次發版都清掉只是讓學生白白再下載一次 */
 const CDN_CACHE = "physics-lab-cdn-v1";
+/*
+ * 同一個網域底下有兩個 Service Worker：中文版管 /，日文版管 /ja/，但快取放在同一個地方。
+ * 以前啟用時是「不是我這一版的就刪」，所以在中文版按過「下載全部實驗」的人，
+ * 只要打開日文版一次，存好的東西就整包不見：離線打不開，畫面上還寫著「已下載完成」。
+ * 現在只清自己這個語言的舊版本，別人的（包括同網域的其他網站）都不碰。
+ */
+const isJa = name => name.startsWith("physics-lab-ja-");
+const isMyOldCache = name => name.startsWith("physics-lab-") && name !== CACHE && name !== CDN_CACHE && isJa(name) === isJa(CACHE);
+/* 「全部存好了」的記號，和檔案放在同一個快取裡：檔案被清掉，記號也跟著不見，頁面不會說錯 */
+const READY = "offline-ready?v=" + BUILD;
 /* 第三方快取的上限：中文字型切成上百個 unicode-range 檔，逛久了會一直累積，超過就從最舊的刪 */
 const CDN_MAX_ENTRIES = 160;
 async function trimCdnCache() {
@@ -140,19 +150,48 @@ const OFFLINE_ASSETS = EXPERIMENT_ASSETS
   .concat(SUBAPP_VERSIONED.map(path => path + "?v=" + BUILD))
   .concat(SUBAPP_PAGES);
 
+/*
+ * 上一版是不是整套存過了？存過的人換版時要一起換，不然網站一更新，
+ * 他存好的實驗就默默不見，等到沒有網路的教室才發現。
+ * 記號是 2026-12 才有的；更早存的人沒有記號，看四個子頁面是不是都在。
+ */
+async function hadEverything() {
+  for (const name of (await caches.keys()).filter(isMyOldCache)) {
+    const old = await caches.open(name);
+    if (await old.match("offline-ready", { ignoreSearch: true })) return true;
+    const pages = await Promise.all(SUBAPP_PAGES.map(page => old.match(page)));
+    if (pages.every(Boolean)) return true;
+  }
+  return false;
+}
+
+/* 把全部實驗存起來。回傳沒存到的檔案數；一個都沒漏才留下「全部存好了」的記號 */
+async function saveEverything(cache, tell) {
+  let done = 0, failed = 0;
+  for (const asset of OFFLINE_ASSETS) {
+    try { await cache.add(asset); } catch (e) { failed += 1; }   // 單一檔案失敗不中斷整體
+    done += 1;
+    if (tell) await tell({ type: "cache-progress", done, total: OFFLINE_ASSETS.length });
+  }
+  if (!failed) await cache.put(READY, new Response(BUILD));
+  return failed;
+}
+
 self.addEventListener("install", e => {
   e.waitUntil(
-    caches.open(CACHE).then(cache =>
+    caches.open(CACHE).then(async cache => {
       // 單一資源失敗（例如新增的檔案還沒上傳）不該讓整個 Service Worker 安裝失敗。
-      Promise.all(ASSETS.map(asset => cache.add(asset).catch(err => console.warn("事前キャッシュをとばしました", asset, err))))
-    ).then(() => self.skipWaiting())
+      await Promise.all(ASSETS.map(asset => cache.add(asset).catch(err => console.warn("事前キャッシュをとばしました", asset, err))));
+      // 這一段是額外的好意：空間不夠之類的狀況，不能害新版裝不起來
+      try { if (await hadEverything()) await saveEverything(cache); } catch (e) {}
+    }).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(isMyOldCache).map(k => caches.delete(k))))
       // 公式改由 js/formula.js 排之後用不到 MathJax：把以前存在學生裝置上的 2 MB 清掉
       .then(() => caches.open(CDN_CACHE)).then(cdn => cdn.keys().then(keys => Promise.all(keys.filter(k => /mathjax/i.test(k.url)).map(k => cdn.delete(k))))).catch(() => {})
       .then(() => self.clients.claim())
@@ -166,20 +205,11 @@ self.addEventListener("activate", e => {
 self.addEventListener("message", event => {
   const data = event.data || {};
   if (data.type !== "cache-all-experiments") return;
+  const tell = async message => (await self.clients.matchAll()).forEach(c => c.postMessage(message));
   event.waitUntil(
-    caches.open(CACHE).then(async cache => {
-      let done = 0;
-      for (const asset of OFFLINE_ASSETS) {
-        try { await cache.add(asset); } catch (e) { /* 單一檔案失敗不中斷整體 */ }
-        done += 1;
-        const clients = await self.clients.matchAll();
-        clients.forEach(c => c.postMessage({
-          type: "cache-progress", done, total: OFFLINE_ASSETS.length
-        }));
-      }
-      const clients = await self.clients.matchAll();
-      clients.forEach(c => c.postMessage({ type: "cache-complete", total: OFFLINE_ASSETS.length }));
-    })
+    caches.open(CACHE)
+      .then(cache => saveEverything(cache, tell))
+      .then(failed => tell({ type: "cache-complete", total: OFFLINE_ASSETS.length, failed }))
   );
 });
 
