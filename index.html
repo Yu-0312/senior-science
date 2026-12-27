@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261227-1938";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261227-2007";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261227-1938" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261227-1938" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261227-2007" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261227-2007" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,7 +76,7 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261227-1938" />
+  <link rel="stylesheet" href="css/style.css?v=20261227-2007" />
 </head>
 
 <body>
@@ -243,7 +243,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
                 </span>
                 <span class="hero-mode-name">教師演示版</span>
-                <span class="hero-mode-desc">畫面精簡，打開就能操作，適合直接投影</span>
+                <span class="hero-mode-desc">選好關鍵節點，排成清單，直接投影講解</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>開始演示</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </button>
               <button class="hero-mode student" id="enter-student" type="button">
@@ -600,15 +600,15 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261227-1938"></script>
-  <script src="js/safe.js?v=20261227-1938"></script>
-  <script src="js/curriculum.js?v=20261227-1938"></script>
-  <script src="js/advanced-curriculum.js?v=20261227-1938"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261227-1938"></script>
-  <script src="js/extension-registry.js?v=20261227-1938"></script>
-  <script src="js/open-curriculum.js?v=20261227-1938"></script>
-  <script src="js/school-curriculum.js?v=20261227-1938"></script>
-  <script src="js/exam-curriculum.js?v=20261227-1938"></script>
+  <script src="js/site-config.js?v=20261227-2007"></script>
+  <script src="js/safe.js?v=20261227-2007"></script>
+  <script src="js/curriculum.js?v=20261227-2007"></script>
+  <script src="js/advanced-curriculum.js?v=20261227-2007"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261227-2007"></script>
+  <script src="js/extension-registry.js?v=20261227-2007"></script>
+  <script src="js/open-curriculum.js?v=20261227-2007"></script>
+  <script src="js/school-curriculum.js?v=20261227-2007"></script>
+  <script src="js/exam-curriculum.js?v=20261227-2007"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -616,9 +616,9 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261227-1938"></script>
+  <script src="js/experiment-manifest.js?v=20261227-2007"></script>
 
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261227-1938"></script>
+  <script src="js/app.js?v=20261227-2007"></script>
 </body>
 </html>

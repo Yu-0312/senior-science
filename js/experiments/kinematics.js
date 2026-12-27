@@ -32,11 +32,17 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const v0 = sV.get(), a = sA.get(), m = MC();
-      let xs = []; for (let i = 0; i <= 40; i++) { const tt = TMAX * i / 40; xs.push(v0 * tt + 0.5 * a * tt * tt); }
-      // 播放中改過 a 時，實際走過的位置可能超出原本的理論範圍，一併納入才不會跑出畫面
-      hist.forEach(h => xs.push(h[1]));
-      const vHist = hist.map(h => h[2]);
       const s = cur;
+      // 途中調整加速度時，保留已走的軌跡，從當下位置和速度接著預測。
+      const predictX = d => s.x + s.v * d + a * d * d / 2;
+      const future = Array.from({ length: 41 }, (_, i) => {
+        const d = (TMAX - t) * i / 40;
+        return [t + d, predictX(d)];
+      });
+      const xs = hist.map(h => h[1]).concat(future.map(p => p[1]));
+      const turn = a ? -s.v / a : 0;
+      if (turn > 0 && turn < TMAX - t) xs.push(predictX(turn));
+      const vHist = hist.map(h => h[2]);
 
       /* 上半實驗台 / 下半兩張圖 */
       // 場景至少 200px 是桌機的設定；手機畫布只有 270px 高時，固定 200 會把下方兩張圖擠出畫布外。
@@ -53,11 +59,11 @@
       const rawMin = Math.min(0, ...xs), rawMax = Math.max(0, ...xs);
       const pad = Math.max(2, (rawMax - rawMin) * 0.06);
       const viewMin = rawMin - pad, viewMax = rawMax + pad;
-      const mapX = x => tX0 + (x - viewMin) / (viewMax - viewMin) * (tX1 - tX0);
-      // 車很大：中心夾在軌道內，讓整台車留在畫面上
+      // 刻度和車心共用同一把尺。先替車身留白，避免起步時位置已在改變，車卻卡在邊界。
       const cartW = Math.min(168, Math.max(108, W * 0.17));
-      const half = cartW * 0.55;
-      const cx = PL.clamp(mapX(s.x), tX0 + half, tX1 - half);
+      const margin = cartW * 0.55 + 6;
+      const mapX = x => margin + (x - viewMin) / (viewMax - viewMin) * (W - 2 * margin);
+      const cx = mapX(s.x);
 
       /* 場景：一條筆直的道路。路面固定不動，車由左往右開 */
       const AP2 = PL.apparatus;
@@ -68,7 +74,7 @@
       ctx.restore();
       D.line(ctx, 0, sceneH, W, sceneH, PL.col("border"), 1);
       const span = viewMax - viewMin;
-      const step = span > 40 ? 10 : span > 16 ? 5 : span > 8 ? 2 : 1;
+      const step = [1, 2, 5, 10, 20, 50, 100, 200].find(n => n * (W - 2 * margin) / span >= 28) || 200;
       for (let gx = Math.ceil(viewMin / step) * step; gx <= viewMax; gx += step) {
         const px = mapX(gx);
         if (px < tX0 - 4 || px > tX1 + 4) continue;
@@ -78,9 +84,9 @@
         D.text(ctx, PL.fmt(gx, step < 1 ? 1 : 0), px, trackY + 31,
           { color: PL.col("text"), size: 9.5, align: "center", weight: "700" });
       }
-      D.text(ctx, "起點", mapX(rawMin < 0 ? rawMin : 0), trackY + 44,
+      D.text(ctx, "起點", mapX(0), trackY + 44,
         { color: PL.col("text-dim"), size: 9.5, align: "center" });
-      D.text(ctx, "車由左往右 · 路面固定不動", tX0, 24,
+      D.text(ctx, "向右為正 · 路面固定不動", tX0, 24,
         { color: PL.col("text"), size: 12, weight: "700" });
       D.text(ctx, "x = " + PL.fmt(s.x, 1) + " m", tX1, 24,
         { color: m, size: 13, align: "right", weight: "700" });
@@ -92,37 +98,45 @@
 
       const bodyTop = trackY - cartW * 0.92 * 0.3 - 6;
       if (Math.abs(s.v) > 0.15) {
-        const aLen = PL.clamp(s.v * 3.5, -72, 72);
+        const aLen = PL.clamp(s.v * 3.5, Math.max(-72, 6 - cx), Math.min(72, W - cx - 6));
         D.arrow(ctx, cx, bodyTop - 20, cx + aLen, bodyTop - 20,
-          { color: PL.col("accent-2"), width: 2.6, label: "v " + PL.fmt(s.v, 1) + " m/s", lsize: 10 });
+          { color: PL.col("accent-2"), width: 2.6, label: "v " + PL.fmt(s.v, 1) + " m/s", lsize: 10, lx: cx + aLen > W - 74 ? -68 : 6 });
       }
       // a 箭頭 9 px／(m/s²)，尖端就是「油門／煞車」把手：播放中拖也即時生效
       if (Math.abs(a) > 0.05) {
         D.arrow(ctx, cx, bodyTop - 42, cx + a * 9, bodyTop - 42,
-          { color: PL.col("warn"), width: 2.2, label: "a " + PL.fmt(a, 1) + " m/s²", lsize: 10 });
+          { color: PL.col("warn"), width: 2.2, label: "a " + PL.fmt(a, 1) + " m/s²", lsize: 10, lx: cx + a * 9 > W - 74 ? -68 : 6 });
       }
       aX0 = cx; grip.place(cx + a * 9, bodyTop - 42);
 
       // 下半：x–t / v–t（全程 0–TMAX）
       const gH = Math.max(88, H - graphTop - 16), gap = 14, gW = (W - 40 - gap) / 2, gx1 = 26, gx2 = 26 + gW + gap;
-      const vend = v0 + a * TMAX; let vmin = Math.min(0, v0, vend, ...vHist), vmax = Math.max(0, v0, vend, ...vHist);
+      const vend = s.v + a * (TMAX - t); let vmin = Math.min(0, v0, vend, ...vHist), vmax = Math.max(0, v0, vend, ...vHist);
       if (vmax - vmin < 2) vmax = vmin + 2;
       let gy0 = Math.min(0, ...xs), gy1 = Math.max(0, ...xs); if (gy1 - gy0 < 2) gy1 = gy0 + 2;
       const g1 = PL.graph(cv, { x: gx1, y: graphTop, w: gW, h: gH }, { x0: 0, x1: TMAX, y0: gy0, y1: gy1 });
       g1.frame({ title: "x – t", xlabel: "t (s)" }); g1.grid(4, 3);
-      g1.fn(tt => v0 * tt + 0.5 * a * tt * tt, { color: PL.col("text-faint"), width: 1.5, dash: [5, 4] });
+      if (t < TMAX) g1.curve(future, { color: PL.col("text-faint"), width: 1.5, dash: [5, 4] });
       if (hist.length > 1) g1.curve(hist.map(h => [h[0], h[1]]), { color: m, width: 2.4 });
       g1.dot(t, s.x, { color: m, glow: m });
       const g2 = PL.graph(cv, { x: gx2, y: graphTop, w: gW, h: gH }, { x0: 0, x1: TMAX, y0: vmin, y1: vmax });
       g2.frame({ title: "v – t（斜率=a）", xlabel: "t (s)" }); g2.grid(4, 3);
-      if (hist.length > 1) g2.area(hist.map(h => [h[0], h[2]]), { fill: "rgba(90,162,255,0.12)" });
-      g2.fn(tt => v0 + a * tt, { color: PL.col("accent-2"), width: 2.2 });
+      const velocities = hist.length ? hist.map(h => [h[0], h[2]]) : [[0, v0]];
+      if (hist.length > 1) g2.area(velocities, { fill: "rgba(90,162,255,0.12)" });
+      g2.curve(velocities.concat([[TMAX, vend]]), { color: PL.col("accent-2"), width: 2.2 });
       g2.dot(t, s.v, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
 
-      rT.set(t, 2); rX.set(s.x, 1); rV.set(s.v, 1); r3.set(v0 + 3 * a, 1);
+      // 已超過 3 秒就從歷史資料插值，之後改 a 不應改寫已量到的速度。
+      const k = t > 3 ? velocities.findIndex(v => v[0] >= 3) : -1;
+      let v3 = s.v + a * (3 - t);
+      if (k > 0) {
+        const [u, v] = velocities[k - 1], [w, z] = velocities[k];
+        v3 = v + (z - v) * (3 - u) / (w - u);
+      }
+      rT.set(t, 2); rX.set(s.x, 1); rV.set(s.v, 1); r3.set(v3, 1);
     }
     let rp = null;
-    function reset() { t = 0; hist = []; cur = { x: 0, v: sV.get() }; if (rp) rp.clear(); draw(); }
+    function reset() { t = 0; hist = []; cur = { x: 0, v: sV.get() }; if (rp) { rp.clear(); anim.seek(0); } draw(); }
     const sV = PL.ui.slider(L.controls, { label: "初速 v₀", min: -8, max: 20, step: 0.5, value: 6, unit: "m/s", digits: 1, onInput: reset });
     const sA = PL.ui.slider(L.controls, { label: "加速度 a", min: -6, max: 6, step: 0.5, value: 2, unit: "m/s²", digits: 1, onInput: () => draw(), onReset: reset });
     const row = PL.ui.buttonRow(L.controls);
@@ -142,6 +156,7 @@
     // 跑滿 TMAX 就停在終點（不再自己從頭重跑）；把車拖回起點、或再按播放，才重新開始
     const anim = PL.loop(dt => {
       if (dt && t < TMAX) {
+        if (!hist.length) hist.push([0, 0, cur.v]);
         const a = sA.get();
         const d = Math.min(dt, TMAX - t);
         t += d;
@@ -188,9 +203,14 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     let t = 0, landed = false, strobe = [], landAge = 0;
     // 已落下距離 fy 與速度 fv 逐格積分：落下途中改 g，球從當下的位置與速度繼續加速（高度 h 是起始條件，改它才重來）
-    let fy = 0, fv = 0;
+    const FLASH = 0.18;
+    let fy = 0, fv = 0, turns = [], lastG = null;
     let rp = null;
-    const reset = () => { t = 0; landed = false; strobe = []; landAge = 0; fy = 0; fv = 0; acc = 0; if (rp) rp.clear(); };
+    function initial() {
+      t = fy = fv = landAge = 0; landed = false; strobe = []; turns = [[0, 0]]; lastG = null;
+    }
+    initial();
+    const reset = () => { initial(); if (rp) rp.clear(); };
     const sH = PL.ui.slider(L.controls, { label: "初始高度 h", min: 5, max: 80, step: 1, value: 45, unit: "m", digits: 0, onInput: reset });
     const sG = PL.ui.slider(L.controls, { label: "重力加速度 g", min: 1.6, max: 20, step: 0.1, value: 9.8, unit: "m/s²", digits: 1, onInput: () => draw(), onReset: reset });
     const row = PL.ui.buttonRow(L.controls);
@@ -215,10 +235,16 @@
       },
       onRelease: () => { hold = null; draw(); } });
 
+    // 途中換 g，從當下的速度與剩餘高度預測落地。用平均速率求剩餘時間，接近地面也很穩定。
+    function arrival() {
+      const remaining = Math.max(0, sH.get() - fy);
+      const speed = Math.sqrt(fv * fv + 2 * sG.get() * remaining);
+      return { speed, dt: 2 * remaining / (fv + speed) };
+    }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const h = sH.get(), g = sG.get(), m = MC();
-      const tFall = Math.sqrt(2 * h / g);
+      const h = sH.get(), m = MC(), end = arrival();
+      const tFall = t + end.dt;
       const groundY = H - 34;
       // 球心從 y0（吸在電磁鐵下）落到 y1（碰到沙坑），這段就是 h。
       // 平常整座塔＝h；拖電磁鐵時比例尺先凍住，塔頂與球才會跟著手上下
@@ -267,46 +293,52 @@
 
       // v–t 迷你圖
       const bx = W - 118, by = 40, bw = 96, bh = 150;
-      const gg = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: tFall, y0: 0, y1: Math.max(g * tFall, fv) });
+      const gg = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: tFall, y0: 0, y1: end.speed });
       gg.frame({ title: "v – t", xlabel: "t" });
-      gg.fn(tt => g * tt, { color: PL.col("accent-2"), width: 2 });
-      gg.dot(Math.min(t, tFall), fv, { color: m, glow: m });
+      const path = turns.concat([[t, fv]]);
+      gg.area(path, { fill: "rgba(90,162,255,0.15)" });
+      gg.curve(path.concat([[tFall, end.speed]]), { color: PL.col("accent-2"), width: 2 });
+      gg.dot(t, fv, { color: m, glow: m });
 
-      rT.set(landed ? t : Math.min(t, tFall), 2); rV.set(fv, 1); rY.set(Math.max(0, h - fallen), 1);
-      rTF.set(Math.sqrt(2 * h / g), 2); rVF.set(Math.sqrt(2 * g * h), 1);
-      if (fallen >= h && !landed) { landed = true; landAge = 0; }
+      rT.set(t, 2); rV.set(fv, 1); rY.set(Math.max(0, h - fallen), 1);
+      rTF.set(tFall, 2); rVF.set(end.speed, 1);
     }
-    let acc = 0;
-    const anim = PL.loop(dt => {
-      if (dt && !landed) {
-        const g = sG.get();
-        const h = sH.get();
-        let d = dt;
-        // 這一格會穿過地面：只走到剛好碰地的那一刻，著地速度才準（不被影格長短影響）
-        if (fy + fv * d + 0.5 * g * d * d >= h) d = (-fv + Math.sqrt(fv * fv + 2 * g * (h - fy))) / g;
-        t += d; fy = Math.min(h, fy + fv * d + 0.5 * g * d * d); fv += g * d; acc += dt;
-        if (acc > 0.18) { acc = 0; strobe.push(fy); }
+    function fall(dt) {
+      const g = sG.get(), end = arrival(), d = Math.min(dt, end.dt);
+      if (lastG !== null && g !== lastG) turns.push([t, fv]);
+      lastG = g;
+      // 即使快轉跨過好幾格，也在真正的閃光時刻計算每個殘影的位置。
+      for (let n = strobe.length + 1; n * FLASH <= t + d + 1e-12; n++) {
+        const u = n * FLASH - t;
+        strobe.push(fy + fv * u + g * u * u / 2);
       }
-      else if (dt && landed) { landAge += dt; if (landAge > 1) rp.end(); }
+      t += d;
+      if (dt >= end.dt) { landed = true; fy = sH.get(); fv = end.speed; }
+      else { fy += fv * d + g * d * d / 2; fv += g * d; }
+    }
+    const anim = PL.loop(dt => {
+      if (dt && !landed) fall(dt);
+      else if (dt && landed) {
+        landAge += dt;
+        if (landAge > 1) rp.end();
+      }
+      if (dt && landed) anim.seek(t);
       draw();
     });
     // 落地就停；把鋼球拖回電磁鐵下（或再按「釋放」）重新開始，拖到半路可以倒帶看任一時刻
     rp = PL.motion.replay(cv, {
       loop: anim, label: "鋼球（拖回電磁鐵下重新開始）",
-      snapshot: () => ({ t, fy, fv, landed, landAge, acc, sb: strobe, n: strobe.length }),
-      restore: st => { t = st.t; fy = st.fy; fv = st.fv; landed = st.landed; landAge = st.landAge; acc = st.acc; strobe = st.sb.slice(0, st.n); },
-      reset: () => { t = 0; landed = false; strobe = []; landAge = 0; fy = 0; fv = 0; acc = 0; },
+      snapshot: () => ({ t, fy, fv, landed, landAge, lastG, sb: strobe, n: strobe.length, turns, count: turns.length }),
+      restore: st => {
+        t = st.t; fy = st.fy; fv = st.fv; landed = st.landed; landAge = st.landAge; lastG = st.lastG;
+        strobe = st.sb.slice(0, st.n); turns = st.turns.slice(0, st.count);
+      },
+      reset: initial,
       redraw: draw
     });
     function seek(fraction) {
       anim.stop(); reset();
-      const h = sH.get(), g = sG.get();
-      t = fraction * Math.sqrt(2 * h / g);
-      fv = g * t; landed = fraction === 1; fy = landed ? h : g * t * t / 2;
-      // 以原來的頻閃間隔回填殘影，續播時從上次閃光接著計時。
-      const flashes = Math.floor(t / 0.18);
-      for (let i = 1; i <= flashes; i++) strobe.push(g * (i * 0.18) ** 2 / 2);
-      acc = t - flashes * 0.18;
+      if (fraction) fall(fraction * arrival().dt);
       anim.seek(t); if (landed) rp.end();
       draw();
     }
@@ -363,7 +395,8 @@
     PL.ui.section(L.controls, "發射參數");
     const sV = PL.ui.stepper(L.controls, { label: "初速 v₀", unit: "m/s", value: 24, min: 5, max: 45, step: 1, onInput: onParam });
     const sA = PL.ui.stepper(L.controls, { label: "發射角 θ", unit: "°", value: 45, min: 5, max: 85, step: 1, onInput: onParam });
-    const sH = PL.ui.slider(L.controls, { label: "砲台高度 h₀", min: 0, max: 15, step: 0.5, value: 0, unit: "m", digits: 1, onInput: onParam });
+    const sH = PL.ui.slider(L.controls, { label: "砲台高度 h₀", min: 0, max: 15, step: 0.5, value: 0, unit: "m", digits: 1, onInput: onParam,
+      onReset: () => { shots = []; onParam(); } });
 
     PL.ui.section(L.controls, "發射物");
     PL.ui.chipGroup(L.controls, {
@@ -405,7 +438,7 @@
     PL.el("div", "chart-title", w1).textContent = "射程 R 對 發射角 θ";
     const cvR = PL.canvas.create(w1, 0.58);
     PL.el("div", "cap", w1).textContent =
-      "真空時 R = v₀²sin2θ/g，45° 最遠、互餘角射程相同。加入空氣阻力後曲線會左傾，最佳角度降到 40° 以下，對稱性也不見了。";
+      "在真空中，發射點和落點等高時，R = v₀²sin2θ/g，45° 最遠，互餘角射程相同。升高砲台或加入空氣阻力後，可從曲線找出最遠的角度。";
 
     /*
      * 數值積分求軌跡
@@ -413,24 +446,28 @@
      * 讀數也從模擬出來的路徑取值，確保「畫面」與「數字」永遠一致。
      * 阻力用 F = ½ρC_dA·v²，方向與速度相反。
      */
-    function simulate() {
+    function simulate(angle = sA.get(), keepPath = true) {
       const ammo = AMMO[ammoKey];
-      const v0 = sV.get(), th = sA.get() * Math.PI / 180, h0 = sH.get();
+      const v0 = sV.get(), th = angle * Math.PI / 180, h0 = sH.get();
       const area = Math.PI * ammo.radius * ammo.radius;
       const k = cDrag.get() ? 0.5 * 1.225 * ammo.drag * area / ammo.mass : 0;
 
-      const dt = 0.004;
       let x = 0, y = h0, vx = v0 * Math.cos(th), vy = v0 * Math.sin(th);
+      // 真空的射程曲線可以直接用解析解，包含高台發射的落差。
+      if (!keepPath && !k) return { range: vx * (vy + Math.sqrt(vy * vy + 2 * g * h0)) / g };
       // 每個點保留時間與速度分量。插入頂點與落點後，各點並非等時距。
       let time = 0, apex = null;
       const path = [[x, y, time, vx, vy]];
 
       // 上限保護：極端參數下不要讓迴圈失控
       for (let step = 0; step < 12000; step += 1) {
-        const speed = Math.hypot(vx, vy);
-        // 位置多加 ½a·dt²：沒有空氣阻力時，結果和課本公式完全相同
-        const ax = -k * speed * vx, ay = -g - k * speed * vy;
-        if (vy > 0 && vy + ay * dt <= 0) {
+        // 氣球高速射出時，阻力會在一格內明顯改變。限制單步的速度變化並取中點加速度。
+        const drag = k * Math.sqrt(vx * vx + vy * vy);
+        const dt = Math.min(0.004, 0.02 / Math.max(1, drag));
+        const mx = vx - drag * vx * dt / 2, my = vy - (g + drag * vy) * dt / 2;
+        const midDrag = k * Math.sqrt(mx * mx + my * my);
+        const ax = -midDrag * mx, ay = -g - midDrag * my;
+        if (keepPath && vy > 0 && vy + ay * dt <= 0) {
           // 有阻力時，最高點不一定在飛行時間的一半。直接解這一格內 vᵧ = 0 的時刻。
           const up = -vy / ay;
           apex = [x + vx * up + 0.5 * ax * up * up, y + 0.5 * vy * up, time + up, vx + ax * up, 0];
@@ -440,9 +477,10 @@
         const d = end ? 2 * y / (Math.sqrt(vy * vy - 2 * ay * y) - vy) : dt;
         x += vx * d + 0.5 * ax * d * d; y += vy * d + 0.5 * ay * d * d;
         vx += ax * d; vy += ay * d; time += d;
-        if (end) { path.push([x, 0, time, vx, vy]); break; }
-        if (step % 3 === 0 && time > path[path.length - 1][2]) path.push([x, y, time, vx, vy]);
+        if (end) { if (keepPath) path.push([x, 0, time, vx, vy]); break; }
+        if (keepPath && step % 3 === 0 && time > path[path.length - 1][2]) path.push([x, y, time, vx, vy]);
       }
+      if (!keepPath) return { range: x };
       return { path, range: x, peak: apex[1], apex, time, ammo, v0, th, h0 };
     }
 
@@ -462,7 +500,10 @@
       return [a[0] + (a[3] + vx) * dt / 2, a[1] + (a[4] + vy) * dt / 2, seconds, vx, vy];
     }
 
-    function onParam() { t = 0; landed = false; landAge = 0; model = simulate(); if (rp) rp.clear(); }
+    function onParam() {
+      t = clock = landAge = 0; landed = false; model = simulate();
+      if (rp) { rp.clear(); anim.seek(0); }
+    }
 
     /* 三個把手：砲管繞砲耳轉（發射角）、砲台上下（高度）、靶左右（距離）。
        都是發射前的設定：飛行中收起；按下時停掉落地動畫，改完不會自己再射一次 */
@@ -475,24 +516,6 @@
     const tgtPx = d => pg.ox + d * Math.min((cv.W - 116) / (Math.max(model.range, d) * 1.18 + 6), (pg.oy - 26) / (Math.max(model.peak, model.h0) * 1.35 + 4));
     const gT = PL.ui.handle(cv, { slider: sTarget, label: "靶（左右拖改距離）", onGrab: halt,
       toValue: x => { let best = 10; for (let d = 10; d <= 120; d++) if (Math.abs(tgtPx(d) - x) < Math.abs(tgtPx(best) - x)) best = d; return best; } });
-
-    /* 射程對角度：有阻力時要逐點積分，才看得到最佳角度的移動 */
-    function rangeAt(angleDeg) {
-      const ammo = AMMO[ammoKey];
-      const v0 = sV.get(), h0 = sH.get(), th = angleDeg * Math.PI / 180;
-      const area = Math.PI * ammo.radius * ammo.radius;
-      const k = cDrag.get() ? 0.5 * 1.225 * ammo.drag * area / ammo.mass : 0;
-      const dt = 0.01;
-      let x = 0, y = h0, vx = v0 * Math.cos(th), vy = v0 * Math.sin(th);
-      for (let i = 0; i < 4000; i += 1) {
-        const speed = Math.hypot(vx, vy);
-        const ax = -k * speed * vx, ay = -g - k * speed * vy, px = x, py = y;
-        x += vx * dt + 0.5 * ax * dt * dt; y += vy * dt + 0.5 * ay * dt * dt;
-        vx += ax * dt; vy += ay * dt;
-        if (y <= 0) { x = px + (x - px) * py / (py - y || 1); break; }
-      }
-      return Math.max(0, x);
-    }
 
     function scene() {
       const { ctx, W, H } = cv;
@@ -561,7 +584,7 @@
         const apex = model.apex;
         D.line(ctx, px(apex[0]), py(apex[1]), px(apex[0]), oy, PL.theme.pale(0.3), 1, [3, 3]);
         const low = near && py(apex[1]) > oy - 90;
-        D.text(ctx, "H=" + PL.fmt(peak, 1) + "m", low ? px(range) + 16 : px(apex[0]) + 5, low ? oy - 42 : py(apex[1]) - 8, { color: PL.col("text-dim"), size: 10, weight: "700" });
+        D.text(ctx, "H=" + PL.fmt(peak, peak < 0.1 ? 3 : 1) + "m", low ? px(range) + 16 : px(apex[0]) + 5, low ? oy - 42 : py(apex[1]) - 8, { color: PL.col("text-dim"), size: 10, weight: "700" });
       }
 
       // 飛行中的發射物與頻閃殘影（每 0.2 s 一顆：水平間距相等、鉛直間距越來越大）
@@ -593,11 +616,10 @@
       D.text(ctx, sA.get() + "°", ox - 8, pivotY - 30, { color: PL.col("accent-2"), size: 12, weight: "700" });
 
       if (layers.has("vcomp") && inAir) {
-        const dx = now[3], dy = now[4];
-        const norm = Math.hypot(dx, dy) || 1;
-        const len = 34;
-        D.arrow(ctx, bx, by, bx + dx / norm * len, by, { color: PL.col("accent-2"), width: 2, head: 7, label: "vₓ" });
-        D.arrow(ctx, bx, by, bx, by - dy / norm * len, { color: PL.col("warn"), width: 2, head: 7, label: "v_y" });
+        // 同一發的箭頭共用固定比例尺，真空中水平分量的箭頭不應在頂點變長。
+        const last = path[path.length - 1], unit = 34 / Math.max(model.v0, Math.hypot(last[3], last[4]));
+        D.arrow(ctx, bx, by, bx + now[3] * unit, by, { color: PL.col("accent-2"), width: 2, head: 7, label: "vₓ" });
+        D.arrow(ctx, bx, by, bx, by - now[4] * unit, { color: PL.col("warn"), width: 2, head: 7, label: "v_y" });
       }
 
       // 落地瞬間給明確回饋——學生要知道自己有沒有打中
@@ -610,16 +632,22 @@
 
       PL.ui.caption(cv, cDrag.get()
         ? "空氣阻力已開啟：軌跡上升與下降不再對稱，質量越小受影響越大。"
-        : "目前為真空狀態：軌跡完全對稱，換任何發射物結果都一樣。淡色殘影每隔 0.2 秒一顆。");
+        : "真空中水平速度不變，換任何發射物結果都一樣。淡色殘影每隔 0.2 秒一顆。");
 
-      rR.set(range, 1); rHm.set(peak, 1); rTf.set(time, 2);
+      rR.set(range, 1); rHm.set(peak, peak < 0.1 ? 3 : 1); rTf.set(time, 2);
       rS.set(Math.hypot(now[3], now[4]), 1); rHit.set(hitDistance, 1);
     }
 
+    let samples, curveKey;
     function chart() {
       cvR.clear();
-      const samples = [];
-      for (let a = 5; a <= 85; a += 5) samples.push([a, rangeAt(a)]);
+      // 每一個能選的整數角都用同一組運動方程。跳選、調角度或移動靶都不必重算整條曲線。
+      const key = [sV.get(), sH.get(), cDrag.get() ? ammoKey : "vacuum"].join();
+      if (curveKey !== key) {
+        samples = [];
+        for (let a = 5; a <= 85; a++) samples.push([a, simulate(a, false).range]);
+        curveKey = key;
+      }
       const maxR = Math.max.apply(null, samples.map(s => s[1]).concat([1]));
       const gph = PL.graph(cvR, { x: 42, y: 14, w: cvR.W - 56, h: cvR.H - 36 }, { x0: 0, x1: 90, y0: 0, y1: maxR * 1.12 });
       gph.frame({ xlabel: "θ (°)", ylabel: "R (m)" });
@@ -629,7 +657,7 @@
       const best = samples.reduce((a, b) => (b[1] > a[1] ? b : a), samples[0]);
       gph.vline(best[0], { color: PL.col("warn"), dash: [4, 3], width: 1.4 });
       gph.label(best[0] + 2, maxR * 0.92, "最遠 " + best[0] + "°", { color: PL.col("warn"), size: 10 });
-      gph.dot(sA.get(), rangeAt(sA.get()), { r: 4.5, color: PL.col("accent-2"), glow: PL.col("accent-2") });
+      gph.dot(sA.get(), model.range, { r: 4.5, color: PL.col("accent-2"), glow: PL.col("accent-2") });
     }
 
     function drawAll() { scene(); chart(); }
@@ -651,6 +679,7 @@
           if (landAge > 1.5) rp.end();
         }
       }
+      if (dt && landed) anim.seek(t);
       scene();
     }, 50);
     // 落地就停；把球拖回砲口（或再按「發射」）重新發射，拖到半路可以看任一時刻的位置與速度
@@ -671,7 +700,7 @@
       { label: "上升中", note: "球還在上升，向上的速度分量卻越來越小。重力一直向下。", apply() { seek(model.apex[2] / 2); } },
       { label: "最高點", note: "鉛直速度為零，水平速度仍向右。球還在往前飛，重力也沒有消失。", apply() { seek(model.apex[2]); } },
       { label: "下降中", note: "現在鉛直速度已經向下。比較最高點前後，水平速度的方向有改變嗎？", apply() { seek((model.apex[2] + model.time) / 2); } },
-      { label: "落地瞬間", note: "從砲台正下方量到落點，就是水平射程。打開空氣阻力再比一次。", apply() { seek(model.time); } }
+      { label: "落地瞬間", note: "從砲台正下方量到落點，就是水平射程。切換空氣阻力，比較兩次的落點。", apply() { seek(model.time); } }
     ];
     cv.onResize(scene); cvR.onResize(chart);
     drawAll(); anim.start();

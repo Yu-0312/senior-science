@@ -13,50 +13,57 @@
   /* 浮力與阿基米德原理 */
   PL.register("buoyancy", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
-    let bob = 0;
-    const sObj = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0 });
-    const sFl = PL.ui.slider(L.controls, { label: "流体の密度 ρ_流体", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0 });
-    PL.ui.note(L.controls, "水の密度は約 1000 kg/m³ です。沈んでいる割合 = ρ_物体 / ρ_流体 で、比が 1 以上なら沈みます。");
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, undefined, { minH: 250 });
+    const boxH = 64;
+    let bob = 0, push = 0, pushV = 0, held = false, geo = null;
+    function reset() { push = pushV = 0; held = false; }
+    const sObj = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0, onInput: reset });
+    const sFl = PL.ui.slider(L.controls, { label: "流体の密度 ρ_流体", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0, onInput: reset });
+    PL.ui.note(L.controls, "浮いている物体の沈んだ部分の割合は、物体と流体の密度の比に等しくなります。密度が等しければ、完全に浸かった物体は液中のどの深さでも静止できます。底まで沈むのは密度比が 1 を超えるときです。");
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
     const rSub = PL.ui.readout(L.readouts, { label: "沈んでいる割合", unit: "%" });
     const rFb = PL.ui.readout(L.readouts, { label: "浮力 / 重力" });
     // 抓木塊往下壓（或往上提）再放手：漂浮的會上下晃回平衡吃水線，下沉的會落回槽底
-    let push = 0, pushV = 0, held = false, geo = null;
     const grip = PL.ui.handle(cv, { label: "物体（押し下げたり持ち上げたりしてはなす）",
       onDrag: (x, y) => { held = true; pushV = 0; push = PL.clamp(y - geo.grabY, geo.lo, geo.hi); draw(); },
       onRelease: () => { held = false; if (!anim.running) anim.start(); } });
     function settle(dt) {
       if (held || !dt || !geo) return;
-      const fl = sObj.get() < sFl.get();
-      pushV += (fl ? -36 * push - 2.4 * pushV : 420 - 3 * pushV) * dt; push += pushV * dt;
-      if (!fl && push >= 0) { push = 0; pushV = 0; }
+      // 浮力取決於當下排水體積。等密度且完全沒入時沒有恢復力，放手後能停在任意深度。
+      const ratio = sObj.get() / sFl.get();
+      while (dt > 0) {
+        const d = Math.min(dt, 1 / 90); dt -= d;
+        const sub = PL.clamp(geo.sub + push / boxH, 0, 1);
+        pushV += (900 * (1 - sub / ratio) - 4 * pushV) * d;
+        push += pushV * d;
+        if (push >= geo.hi) { push = geo.hi; pushV = 0; }
+        if (ratio < 1 && Math.abs(push) < 0.01 && Math.abs(pushV) < 0.05) push = pushV = 0;
+      }
     }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const ro = sObj.get(), rf = sFl.get(), ratio = ro / rf, floats = ratio < 1;
       const AP = PL.apparatus;
-      const surf = 96, tankL = Math.round(W * 0.21), tankR = Math.round(W * 0.79), bottom = H - 30;
+      const surf = 96 + (floats ? bob : 0), tankL = Math.round(W * 0.21), tankR = Math.round(W * 0.79), bottom = H - 30;
       // 玻璃水槽：水面、杯壁與刻度都畫出來，「沒入多少」才量得出來
       AP.benchTop(ctx, W, H, bottom - 2);
-      AP.beaker(ctx, (tankL + tankR) / 2, bottom, tankR - tankL, bottom - surf + 26,
-        (bottom - surf) / (bottom - surf + 26));
-      const boxW = 84, boxH = 64, cx = W / 2;
-      const sub = floats ? ratio : 1;
-      let topY = floats ? surf - boxH * (1 - sub) + bob : surf - 0 + bob;
-      if (!floats) topY = bottom - boxH; // 沉底
-      const rest = topY - bob;
-      geo = { grabY: rest + boxH - 12, lo: surf - boxH - 30 - rest, hi: bottom - boxH - rest };
-      push = PL.clamp(push, geo.lo, geo.hi); topY += push;
+      AP.beaker(ctx, (tankL + tankR) / 2, bottom, tankR - tankL, bottom - 70, (bottom - surf) / (bottom - 70));
+      const boxW = 84, cx = W / 2;
+      const rest = floats ? surf - boxH * (1 - ratio) : ratio === 1 ? (surf + bottom - boxH) / 2 : bottom - boxH;
+      geo = { grabY: rest + boxH - 12, lo: surf - boxH - 30 - rest, hi: bottom - boxH - rest,
+        sub: floats ? ratio : (rest + boxH - surf) / boxH };
+      push = PL.clamp(push, geo.lo, geo.hi);
+      const topY = rest + push, sub = PL.clamp(geo.sub + push / boxH, 0, 1);
       grip.place(cx, topY + boxH - 12);
       AP.woodBlock(ctx, cx, topY + boxH, boxW, boxH, 0);
       D.text(ctx, ro + "", cx, topY + boxH / 2 + 4, { color: "#2b1f10", size: 12, align: "center", weight: "700" });
       // 力向量
       const midX = cx, wY = topY + boxH / 2;
-      D.arrow(ctx, midX - 26, wY, midX - 26, wY + 42, { color: PL.col("warn"), width: 2.4, label: "重力" });
-      const fb = floats ? 1 : ratio < 1 ? ratio : 1 / ratio; // 浮力/重力
-      D.arrow(ctx, midX + 26, wY, midX + 26, wY - 42 * (floats ? 1 : 1 / ratio), { color: PL.col("accent-2"), width: 2.4, label: "浮力" });
-      rState.set(floats ? "浮く" : "沈む"); rSub.set(sub * 100, 0); rFb.set(floats ? "つり合い" : PL.fmt(1 / ratio, 2));
+      const fb = sub / ratio, unit = 42 / Math.max(1, fb);
+      D.arrow(ctx, midX - 26, wY, midX - 26, wY + unit, { color: PL.col("warn"), width: 2.4, label: "重力" });
+      D.arrow(ctx, midX + 26, wY, midX + 26, wY - unit * fb, { color: PL.col("accent-2"), width: 2.4, label: "浮力" });
+      rState.set(held ? "手で保持" : fb > 1 ? "浮上" : fb < 1 ? "沈む" : floats ? "浮く" : "液中で静止");
+      rSub.set(sub * 100, 0); rFb.set(fb === 1 ? "つり合い" : PL.fmt(fb, 2));
     }
     const anim = PL.loop((dt, t) => { bob = Math.sin(t * 1.6) * 3; settle(dt); draw(); });
     cv.onResize(draw); anim.start();

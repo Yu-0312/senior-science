@@ -25,7 +25,7 @@
    */
   function gliderRun(cv, params) {
     const { sm1, sm2, su1, su2, se, start1, start2, draw } = params;
-    const length = 24, state = {};
+    const length = 24, state = {}, launchSpeed = su1.get();
     function start() {
       const m1 = sm1.get(), m2 = sm2.get(), sum = m1 + m2;
       const v1 = su1.get(), v2 = su2.get(), common = (m1 * v1 + m2 * v2) / sum;
@@ -53,26 +53,43 @@
     const rp = PL.motion.replay(cv, { loop: anim, label: "台車 m₁（始点にもどすとやり直し）",
       snapshot: () => Object.assign({}, state), restore: q => Object.assign(state, q), reset: start, redraw: draw });
     // 理想碰撞的前後兩刻共用同一組位置與時間，只有速度改變。由碰前續播，下一格就碰撞。
-    function seek(contact, after) {
-      anim.stop(); rp.clear(); start();
-      let t = 0;
-      if (contact && state.v1 > state.v2) {
-        t = (start2 - start1) / (state.v1 - state.v2);
-        state.x1 = state.x2 = start1 + state.v1 * t;
-        state.fresh = false;
-        if (after) { state.v1 = state.after1; state.v2 = state.after2; }
-      }
-      anim.seek(t); draw();
+    function contactMoment(label, after) {
+      let adjusted = false;
+      return {
+        label,
+        get note() {
+          const intro = adjusted ? "両方とも静止していたため、左の台車の初速度を初期値に戻しました。" : "";
+          if (!after) return intro + "接触直前の全運動量と運動エネルギーの合計を記録します。衝突後も必ず同じ値になるのはどちらですか？";
+          if (!se || se.get() === 0) return intro + "2 台はくっついて同じ速度になります。全運動量は保存され、失われた運動エネルギーは変形や熱に使われます。";
+          if (se.get() === 1) return intro + "反発係数が 1 なので弾性衝突です。全運動量も運動エネルギーの合計も変わりません。";
+          return intro + "全運動量は一定です。衝突前後の運動エネルギーの合計を比べて、反発係数を 1 にして試してみます。";
+        },
+        apply() {
+          anim.stop(); rp.clear(); start();
+          // 左車只能向右、右車只能向左。只有兩車都靜止才需要補回示範初速。
+          adjusted = state.v1 === 0 && state.v2 === 0;
+          if (adjusted) {
+            su1.set(launchSpeed);
+            su1.el.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          const t = (start2 - start1) / (state.v1 - state.v2);
+          state.x1 = state.x2 = start1 + state.v1 * t;
+          state.fresh = false;
+          if (after) { state.v1 = state.after1; state.v2 = state.after2; }
+          anim.seek(t); draw();
+        }
+      };
     }
     const moments = [
-      { label: "始点", note: "右向きを正とします。2 台の運動量を符号も含めて足すと、全運動量になります。", apply() { seek(false, false); } },
-      { label: "衝突直前", note: "接触直前の全運動量と運動エネルギーの合計に注目します。両方とも静止していたら、片方に初速度を与えます。", apply() { seek(true, false); } },
-      { label: "衝突直後", note: se ? "全運動量は一定です。衝突前後の運動エネルギーの合計を比べて、反発係数を 1 にして試してみます。"
-        : "2 台はくっついて同じ速度になります。全運動量は保存され、失われた運動エネルギーは変形や熱に使われます。", apply() { seek(true, true); } }
+      {
+        label: "始点", note: "右向きを正とします。2 台の運動量を符号も含めて足すと、全運動量になります。",
+        apply() { anim.stop(); rp.clear(); start(); anim.seek(0); draw(); }
+      },
+      contactMoment("衝突直前", false), contactMoment("衝突直後", true)
     ];
     return {
       state, anim, moments,
-      reset() { start(); rp.clear(); },
+      reset() { start(); rp.clear(); anim.seek(0); },
       centers(w1, w2, bumper, y) {
         // 緩衝器伸出車身的長度與 AP.glider 相同，黏住時兩團黏土的邊緣正好接觸。
         const nose = bumper === "clay" ? 7.5 : bumper === "spring" ? 12.5 : 5.5;
@@ -127,7 +144,8 @@
       D.text(ctx, PL.fmt(v1, 1) + " m/s", a, y1 - 22, { color: PL.col("text"), size: 12, align: "center" });
       D.text(ctx, PL.fmt(v2, 1) + " m/s", b, gy - 88, { color: PL.col("text"), size: 12, align: "center" });
       grips.place(fresh && !run.anim.running, y1, a, b, k, k, gy - 66);
-      rP.set(p, 1); rK.set(K, 1);
+      // 小初速時，保留足夠位數讓近彈性碰撞的動能差也看得出來。
+      rP.set(p, 1); rK.set(K, K < 10 ? 3 : 1);
       rStat.set(se.get() >= 0.99 ? "弾性衝突" : se.get() <= 0.01 ? "完全非弾性" : "非弾性衝突");
     }
     cv.onResize(draw); run.anim.start();

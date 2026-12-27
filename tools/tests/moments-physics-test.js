@@ -31,6 +31,15 @@ function check(id, test) {
     return !loop.running && Number.isFinite(loop.t) && snapshot() === frames[i];
   });
   R.ok(stable, "播放時逆序跳選，停住後重畫仍與正序相同");
+  if (["spring", "pendulum", "shm-energy"].includes(id)) {
+    const cv = ctx.canvases[0], grip = (cv.canvas.parentElement || cv.canvas.parentNode)._simDrag.list[0];
+    jump(id === "shm-energy" ? 2 : 1);
+    const p = { ...grip.pos }, half = loop.t * 2;
+    grip._start(p); grip._move({ x: p.x - 50, y: p.y }); loop.stepOnce(0.2); grip._end();
+    loop.stop(); api.rerender();
+    R.ok(close(loop.t, half) && grip.pos.x < p.x, "從中點拖至左端再放手，計時對準半週期，扣除手持時間");
+    root._labTransport.resetBtn.click();
+  }
   test({ jump, set, read, loop, ctx, moments });
   root._labTransport.resetBtn.click();
   R.ok(!loop.running && snapshot() === first, "全部重設還原初始時間、設定和讀數");
@@ -43,6 +52,20 @@ check("uniform-accel", ({ jump, set, read, loop }) => {
   R.ok(close(loop.t, 3) && close(read("速度 v"), -2) && close(read("位置 x"), 3), "倒跳至折返後，位移帶正負號");
   loop.stepOnce(0.01);
   R.ok(close(read("位置 x"), 3 - 0.02 - 0.0001), "從該時刻接續積分");
+  set("加速度 a", 3);
+  R.ok(close(read("3 秒後的速度"), -2), "改加速度不會改寫已經過去的第 3 秒速度");
+  jump(1);
+  R.ok(close(read("3 秒後的速度"), 13) && close(read("速度 v"), 13), "重新跳選後以新加速度重建全程");
+  set("初速 v₀", -8); set("加速度 a", -6);
+  const text = PL.draw.text, car = PL.apparatus.car;
+  let origin, center;
+  PL.draw.text = function (c, label, x) { if (label === "起點") origin = x; return text.apply(this, arguments); };
+  PL.apparatus.car = function (c, x) { center = x; return car.apply(this, arguments); };
+  try {
+    jump(0); const start = center;
+    loop.stepOnce(0.5);
+    R.ok(close(start, origin) && center < start && read("位置 x") < 0, "向左行駛時起點仍是零，車沒有卡在邊界");
+  } finally { PL.draw.text = text; PL.apparatus.car = car; }
 });
 
 check("freefall", ({ jump, set, read, loop }) => {
@@ -55,6 +78,21 @@ check("freefall", ({ jump, set, read, loop }) => {
   R.ok(close(loop.t, 1) && close(read("剩餘高度"), 15) && close(read("速率 v"), 10), "時間過半只落下四分之一");
   loop.stepOnce(0.01);
   R.ok(close(read("落下時間"), 1.01) && close(read("速率 v"), 10.1), "落地後倒跳仍可接著落下");
+  set("重力加速度 g", 2.5); jump(1); set("重力加速度 g", 20);
+  R.ok(close(read("落下時間"), 2) && close(read("落地要花的時間"), 3) && close(read("落地時的速率"), 25),
+    "空中改重力，保留已過時間與速度，依剩餘 15 m 預測落地");
+  loop.stepOnce(1.1);
+  R.ok(close(loop.t, 3) && read("剩餘高度") === 0 && close(read("速率 v"), 25), "跨過落點時刻也停在正確時間");
+  jump(1);
+  R.ok(close(loop.t, Math.SQRT1_2) && close(read("剩餘高度"), 15), "重新跳選時全程採用新重力");
+  const orig = PL.apparatus.sportBall;
+  let dots = [];
+  PL.apparatus.sportBall = function (c, x, y, r) { if (r === 11) dots.push(y); return orig.apply(this, arguments); };
+  try {
+    jump(1); const expected = dots;
+    dots = []; jump(0); loop.stepOnce(Math.SQRT1_2);
+    R.ok(dots.length === 3 && dots.every((y, i) => close(y, expected[i])), "單步跨過多次閃光，殘影與直接跳選一致");
+  } finally { PL.apparatus.sportBall = orig; }
 });
 
 check("projectile", ({ jump, set, read, loop, ctx }) => {
@@ -66,10 +104,34 @@ check("projectile", ({ jump, set, read, loop, ctx }) => {
   R.ok(close(read("當前速率"), Math.sqrt(300 + 0.098 ** 2)), "頂點後重新加速");
   jump(4);
   R.ok(close(loop.t, (10 + Math.sqrt(198)) / 9.8) && close(read("當前速率"), Math.sqrt(498)), "落地時間和能量守恆");
+  const arrow = PL.draw.arrow, vx = [];
+  PL.draw.arrow = function (c, x, y, u, v, o) {
+    if (o && o.label === "vₓ") vx.push(u - x);
+    return arrow.apply(this, arguments);
+  };
+  try { jump(1); jump(2); jump(3); } finally { PL.draw.arrow = arrow; }
+  R.ok(vx.length === 3 && vx.every(x => x > 0 && close(x, vx[0])), "真空中水平速度箭頭等長");
   ctx.states.find(c => c.options && c.options.includes("balloon")).set("balloon");
   ctx.states.find(c => c.mode && c.options.includes("1")).set("1");
   jump(2);
   R.ok(loop.t > 0 && loop.t < 10 / 9.8 && read("當前速率") < Math.sqrt(300), "有空氣阻力的氣球更早到達頂點，水平速率降低");
+  set("初速 v₀", 45); set("發射角 θ", 10); set("砲台高度 h₀", 15);
+  const graph = PL.graph;
+  let dot, samples;
+  PL.graph = function (...args) {
+    const g = graph(...args), curve = g.curve, mark = g.dot;
+    g.curve = (pts, o) => { samples = pts; curve(pts, o); };
+    g.dot = (x, y, o) => { dot = [x, y]; mark(x, y, o); };
+    return g;
+  };
+  try { jump(2); } finally { PL.graph = graph; }
+  // 獨立用四階 Runge–Kutta、0.0001 s 步長積分同一平方阻力模型。
+  R.ok(Math.abs(read("射程 R") - 7.00236814) < 0.002 && Math.abs(loop.t - 0.23058249) < 0.0001,
+    "高速氣球頂點及射程符合高精度積分");
+  R.ok(dot[0] === 10 && close(dot[1], read("射程 R")) && close(samples.find(p => p[0] === 10)[1], dot[1]) &&
+    samples.reduce((a, b) => a[1] > b[1] ? a : b)[0] === 8, "圖線、圓點和射程一致，最遠的可選角度為 8°");
+  set("初速 v₀", 5); set("發射角 θ", 5); set("砲台高度 h₀", 0); jump(2);
+  R.ok(Number(ctx.readouts.find(r => r.label === "最大高度").value) > 0, "低角度小高度不會顯示成零");
 });
 
 check("pendulum", ({ jump, set, read, loop, ctx }) => {
@@ -100,6 +162,9 @@ check("spring", ({ jump, set, read, loop }) => {
   R.ok(close(read("速度 v"), 4) && read("加速度 a") === 0 && read("位移 x") === 0 && read("恢復力 F") === 0, "向右通過平衡位置");
   jump(1);
   R.ok(close(read("速度 v"), -4) && read("實測週期（過零量測）") == null, "向左通過平衡位置，跳選不算實測");
+  set("質量 m", 0.5); set("彈性常數 k", 60); jump(1);
+  for (let i = 0; i < 12; i++) loop.stepOnce(0.2);
+  R.ok(Math.abs(read("實測週期（過零量測）") - 2 * Math.PI / Math.sqrt(120)) < 0.0001, "最快振子以四倍速越過零點，量測週期仍準確");
 });
 
 check("shm-energy", ({ jump, set, read, loop }) => {
@@ -110,7 +175,7 @@ check("shm-energy", ({ jump, set, read, loop }) => {
 });
 
 for (const id of ["collision", "momentum-cons"]) {
-  check(id, ({ jump, set, read, loop }) => {
+  check(id, ({ jump, set, read, loop, ctx, moments }) => {
     const e = id === "collision" ? 0.5 : 0;
     if (e) set("恢復係數 e", e);
     set("質量 m₁", 2); set("質量 m₂", 2); set("初速 u₁", 4); set("初速 u₂", 0);
@@ -121,9 +186,18 @@ for (const id of ["collision", "momentum-cons"]) {
     R.ok(close(loop.t, hit) && close(read("總動能 K"), 16), "同一接觸時刻的碰前速度");
     loop.stepOnce(0.01);
     R.ok(close(read("總動能 K"), K), "從碰前單步即達碰後");
-    set("初速 u₁", 0); jump(2);
-    R.ok(loop.t === 0 && read("總動能 K") === 0, "兩車靜止，無碰撞");
+    set("初速 u₁", 0); jump(0);
+    R.ok(loop.t === 0 && read("總動能 K") === 0, "起點保留兩車靜止的設定");
+    jump(2);
+    const u = e ? 5 : 4;
+    R.ok(close(loop.t, (e ? 11 : 13) / u) && close(read("總動量 p"), 2 * u) &&
+      ctx.sliders[2].read() === u && moments[2].note.includes("恢復左車"), "直接跳到碰後，補回左車初速且明確提示");
+    set("初速 u₁", 0); set("初速 u₂", -3); jump(1); jump(2);
+    R.ok(close(read("總動量 p"), -6) && ctx.sliders[2].read() === 0 && !moments[2].note.includes("恢復左車"),
+      "只有右車向左也能碰撞，不更動初速");
     if (e) {
+      set("恢復係數 e", 1); jump(2);
+      R.ok(moments[2].note.includes("彈性碰撞") && close(read("總動能 K"), 9), "係數為 1 時講解和總動能都符合彈性碰撞");
       set("質量 m₁", 1); set("質量 m₂", 1.5); set("初速 u₁", 1.5); set("初速 u₂", -1); set("恢復係數 e", 0.05); jump(2);
       R.ok(read("總動量 p") === 0, "不等質量的動量恰好抵銷，讀數沒有浮點尾差");
     }

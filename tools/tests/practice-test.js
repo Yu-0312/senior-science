@@ -73,6 +73,16 @@ shifted(4); P.render(f); pick(true);
 R.ok(mem["pl-review"][id].d === "2027-01-05", "再答對：7 天後", mem["pl-review"][id].d);
 shifted(11); P.render(f); pick(true);
 R.ok(!mem["pl-review"][id], "三次都對：從清單拿掉");
+// 讓舊答案正好落在本次正解的位置，排除洗牌順序造成的偶然差異。
+mem["pl-review"][id] = { d: key(), n: 1 };
+P.render(f);
+R.ok(due() && open() && item().querySelectorAll(".practice-option").every(b => b.getAttribute("aria-checked") === "false"),
+  "複習時所有選項都未選取，報讀器不會先念出舊答案");
+pick(false); P.render(f);
+R.ok(open() && !item().classList.contains("is-solved") && !mem["pl-practice-done"].includes(id) &&
+  !(id in mem["pl-practice-answers"]) && mem["pl-review"][id].n === 0, "複習答錯後重新打開，不沿用之前的答對紀錄");
+pick(true); P.render(f);
+R.ok(!open() && !due() && mem["pl-review"][id].n === 0, "今天重試可改對，隔天仍會安排複習");
 mem["pl-review"] = { [f.exp.id + "-q9"]: { d: "2026-12-01", n: 0 }, "別的實驗-q9": { d: "2026-12-01", n: 0 } }; P.render(f);
 R.ok(!mem["pl-review"][f.exp.id + "-q9"] && mem["pl-review"]["別的實驗-q9"], "改版後不存在的題目自動清掉，不動別的實驗");
 mem["pl-review"] = { [id]: { d: "2026-12-01", n: 0 } }; const bank2 = window.PhysicsLabQuestionBank; window.PhysicsLabQuestionBank = {}; const left = P.render(f);
@@ -93,6 +103,13 @@ enterNumber("-1,5");
 R.ok(numberCard().querySelector(".practice-feedback").textContent === "請先輸入一個數值。", "錯誤的千分位不能當成正確答案");
 enterNumber("−１．５Ｅ１"); P.render(f);
 R.ok(original === numberPrompt() && numberCard().querySelector(".practice-status").textContent === "答對", "接受課本負號、全形與科學記號，重開同一題保留作答");
+enterNumber("");
+R.ok(numberCard().dataset.solved === "true" && mem["pl-practice-done"].includes(f.exp.id + "-num") &&
+  numberCard().querySelector(".practice-feedback").textContent === "請先輸入一個數值。", "誤送空白只提醒輸入，交作業仍保留這題分數");
+enterNumber("15"); P.render(f);
+R.ok(original === numberPrompt() && numberCard().dataset.solved === "false" && numberCard().querySelector(".practice-feedback").hidden &&
+  !mem["pl-practice-done"].includes(f.exp.id + "-num"), "數值題改答錯誤，重開時保留同一道題且不把它判為答對");
+enterNumber("-15");
 shifted(12); P.render(f);
 const today = numberPrompt();
 R.ok(original !== today && numberCard().querySelector(".practice-feedback").hidden, "隔天的數值題不會先公布答案");

@@ -35,4 +35,25 @@ R.ok(/單擺：做完，題目答對 2\/3/.test(out.value) && /還沒做/.test(o
 mem["pl-path"].newton2 = { s: "use", d: ["use"] };
 const done = page(hw);
 R.ok(/全部做完了/.test(text(done)) && !done.querySelectorAll(".hw-go").length && done.querySelectorAll(".hw-hand")[0].open, "全部做完：結果直接攤開");
+R.section("在另一個分頁做作業");
+const events = document.createElement("div");
+window.addEventListener = events.addEventListener.bind(events);
+window.removeEventListener = events.removeEventListener.bind(events);
+mem["pl-path"] = { newton2: { s: "why", d: ["try"] } };
+const current = page(hw);
+R.ok(current.querySelector(".hw-go").href === "#newton2" && /接著做/.test(text(current)),
+  "還沒做完第一個實驗時，也能接著上次的進度");
+mem["pl-path"].pendulum = { s: "use", d: ["use"], r: 2, n: 3 };
+events.dispatch("storage", { key: "pl-path" });
+const output = current.querySelector(".hw-out"), who = current.querySelector("input");
+R.ok(output && /答對 2\/3/.test(output.value) && /做到一半/.test(output.value), "別頁完成一題就能交作業，結果也標出做到一半的實驗");
+who.value = "02 王同學";
+mem["pl-path"].newton2 = { s: "use", d: ["try", "use"], r: 3, n: 3 };
+events.dispatch("storage", { key: "pl-path" });
+R.ok(current.querySelector("input") === who && /02 王同學/.test(output.value) && /答對 3\/3/.test(output.value) &&
+  !current.querySelector(".hw-go") && current.querySelector(".hw-hand").open, "全部做完，交件內容同步更新且不換掉輸入框");
+events.dispatch("hashchange");
+mem["pl-path"] = {};
+events.dispatch("storage", { key: "pl-path" });
+R.ok(!current.querySelector(".hw-go"), "離開作業頁就停止監聽");
 R.done();

@@ -323,6 +323,9 @@ const section = t => console.log("\n=== " + t + " ===");
   }
 
   /* ------------------------------------------------------------------ */
+  section("教師備課清單");
+  await require("./teacher-check.js")(open, ok);
+
   section("教師演示關鍵節點");
   {
     const p = await open("/index.html#projectile?teach=3");
@@ -382,6 +385,38 @@ const section = t => console.log("\n=== " + t + " ===");
     await p.click("#catalog-panel .catalog-exp"); await p.waitForTimeout(1500);
     m = await mode();
     ok(!m.stage && !m.demo && m.predict && m.crumb, "離開演示後再開實驗是完整版（以前會一直停在沒有預測與麵包屑的精簡版）", JSON.stringify(m));
+    await p.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("手機練習與返回章節");
+  {
+    const p = await open("/index.html#pendulum?step=use", { viewport: { width: 375, height: 740 }, init: paused2D });
+    await p.waitForSelector(".practice-numeric", { state: "attached" });
+    await p.evaluate(() => {
+      const input = document.querySelector(".numeric-input");
+      for (let i = 0; i < 8 && !input.checkVisibility(); i++) document.querySelector(".path-card .path-acts button").click();
+      input.addEventListener("blur", () => { input.dataset.blurred = "1"; });
+    });
+    await p.click(".numeric-input"); await p.fill(".numeric-input", "100000"); await p.keyboard.press("Enter");
+    await p.waitForSelector(".practice-numeric .practice-feedback");
+    ok(await p.evaluate(() => {
+      const n = document.querySelector(".numeric-input");
+      return document.activeElement === n && !n.dataset.blurred;
+    }), "點數值欄位和送出錯誤答案都不會失焦");
+
+    await p.evaluate(() => localStorage.setItem("pl-progress", JSON.stringify(Object.keys(window.PhysicsLabExperimentFiles))));
+    await p.reload(); await p.waitForSelector(".practice-numeric", { state: "attached" });
+    await p.goto(base + "/index.html#gas"); await p.waitForSelector("#chapter-checkpoint");
+    await p.goBack(); await p.waitForSelector("#chapter-checkpoint", { state: "hidden", timeout: 3000 }).catch(() => {});
+    await p.keyboard.press("Escape"); await p.waitForSelector("#sim-root .path-step");
+    ok(await p.evaluate(() => location.hash === "#pendulum?step=use" && document.querySelector("#sim-root").dataset.simId === "pendulum" &&
+      document.querySelector("#chapter-checkpoint").hidden && !localStorage.getItem("pl-checkpoint-shm")),
+      "從檢核畫面用上一頁返回，不記成略過，也不再打開原本要去的章節");
+    await p.goto(base + "/index.html#gas"); await p.waitForSelector(".checkpoint-skip"); await p.click(".checkpoint-skip");
+    await p.waitForSelector('#sim-root[data-sim-id="gas"] .path-step');
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem("pl-checkpoint-shm"))?.skipped) && !p.errors.length,
+      "主動略過時正常記錄並前進", p.errors.join(" | "));
     await p.context().close();
   }
 

@@ -118,6 +118,7 @@
   }
   /* 前一個或後一個實驗：在作業裡就照作業，選了範圍就跳過範圍外的 */
   function near(f, step) {
+    if (stageFlag()) return FLAT[f.order + step] || null;
     const hw = homework(f.exp.id); if (hw) return byId[hw.ids[hw.at + step]] || null;
     for (let i = f.order + step; FLAT[i]; i += step) if (inScope(FLAT[i])) return FLAT[i];
     return null;
@@ -1296,7 +1297,7 @@
     const here = el("span", "exp-crumb-here", crumb);
     here.textContent = "第 " + (f.indexInMod + 1) + " / " + mod.experiments.length + " 実験";
     here.setAttribute("aria-current", "page");
-    const hw = homework(id);
+    const hw = !stageFlag() && homework(id);
     if (hw) {                                        // 在做老師的作業：回得去作業清單，也看得到做到第幾個
       const back = el("a", "exp-crumb-link exp-crumb-mod"); back.href = "#hw"; back.textContent = "課題 " + (hw.at + 1) + " / " + hw.ids.length;
       crumb.replaceChild(back, modLink); here.previousElementSibling.remove(); here.remove();
@@ -1331,9 +1332,15 @@
     loading.textContent = "シミュレーションを読み込んでいます…";
     const formula = ensureFormula();
     // 節點只在老師演示時下載。先掛完探測、導覽與分享，才能讀到此實驗的實測關係。
-    const teaching = stageFlag() && ensureEngine().then(ok => ok && Promise.all(
-      ["js/teacher-moments.js", "js/teacher-presets.js"].map(file => loadScript(versioned(file)).catch(err => console.warn(err)))
-    ));
+    const teaching = stageFlag() && ensureEngine().then(async ok => {
+      if (!ok) return;
+      await Promise.all(["js/teacher-moments.js", "js/teacher-presets.js", "js/teacher-lesson.js"]
+        .map(file => loadScript(versioned(file)).catch(err => console.warn(err))));
+      const lesson = engine().teacherLesson;
+      if (lesson) lesson.configure(() => Promise.all([
+        loadScript(versioned("js/teacher-index.js")), ensureCss("css/lesson.css"), loadScript(versioned("js/teacher-presets.js"))
+      ]), closeStageMenu);
+    });
     const ready = Promise.all([ensureExperiment(exp.id), formula, teaching]).then(([state]) => state);
     ready.then(state => {
       if (token !== openToken) return;
@@ -1355,7 +1362,7 @@
             simRoot.prepend(note);
           }
         }
-        markVisited(id);
+        if (!stageFlag()) markVisited(id);
         arrangeStage();
         setTimeout(arrangeStage, 0);
       } catch (err) {
@@ -1910,8 +1917,10 @@
    * 但新開分頁或回首頁就會清掉，不會讓別人點進來看到一個沒有導覽的頁面。
    */
   const STAGE_KEY = "pl-teacher-stage";
-  function stageFlag() { try { return sessionStorage.getItem(STAGE_KEY) === "1"; } catch (e) { return false; } }
+  let stageInMemory = false;
+  function stageFlag() { try { return stageInMemory || sessionStorage.getItem(STAGE_KEY) === "1"; } catch (e) { return stageInMemory; } }
   function setStageFlag(on) {
+    stageInMemory = on;
     try { if (on) sessionStorage.setItem(STAGE_KEY, "1"); else sessionStorage.removeItem(STAGE_KEY); } catch (e) {}
   }
   function syncStageMode(view) {
@@ -1919,7 +1928,7 @@
     const on = showing === "exp" && stageFlag();
     const was = document.body.classList.contains("stage-only");
     document.body.classList.toggle("stage-only", on);
-    if (!on) { closeStageMenu(); toggleStageChart(false); }
+    if (!on) { closeStageMenu(); toggleStageChart(false); engine()?.teacherLesson?.exit(); }
     else arrangeStage();
     if (on !== was) buildExpToc();
     // 畫布高度依「是否一頁式」計算；切換時讓 sim-core 重新量一次
@@ -2445,6 +2454,11 @@
   function route() {
     closePalette(false);
     const id = SAFE.hashId(location.hash);
+    if (id === "prepare") {
+      setStageFlag(true);
+      openExp("projectile");
+      return;
+    }
     if (id === "hw") { openHomework(location.hash); return; }
     if (!id || id === "home") {
       const wasExp = currentId != null;
@@ -2818,6 +2832,7 @@
         const menu = $("#stage-menu");
         if (menu && !menu.hidden) {
           if (e.key === "Escape") { closeStageMenu(); $("#stage-picker").focus(); }
+          else trapFocus(menu, e, $("#stage-picker"));
           return;   // 選單開著時，方向鍵與空白鍵留給搜尋框
         }
         if (e.key === "Escape" && $("#sim-root").classList.contains("stage-chart-big")) { toggleStageChart(false); return; }

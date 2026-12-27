@@ -80,6 +80,8 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 本專案至今每一個嚴重的畫面問題，都是使用者截圖才發現的：
 深色主題的白方塊、淺色主題的黑底板、左右不等高、滑桿拉了沒反應。
 **發佈前請實際打開瀏覽器看過。**
+備課清單的瀏覽器回歸測試已包含在 `node tools/shell-check.js --2d`。若要重驗已部署的中文版，可使用 `node tools/teacher-check.js https://senior-science.vercel.app/`，涵蓋範例、搜尋、調序、重新整理、跨實驗翻頁、分享隔離、行動版與儲存失敗。這兩支需要 Playwright。
+
 教師演示版的「一頁不捲動」另有瀏覽器實測：`node tools/stage-fit-check.js`（需要 Playwright，不在 run-all 之列）。
 立體器材真的畫到螢幕上之後的問題（一片空白、標籤疊在一起、解說蓋住讀數）由 `node tools/scene3d-check.js` 在三種螢幕大小下檢查。
 應用外殼（`js/app.js`、`duo/duo.js`、`sw.js`）在這些測試裡一行都不會被執行，它的路由、存檔、搜尋、離線退路、換實驗後的殘留與快捷鍵由 `node tools/shell-check.js` 在真的瀏覽器裡驗（同樣需要 Playwright）。

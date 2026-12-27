@@ -25,7 +25,7 @@
    */
   function gliderRun(cv, params) {
     const { sm1, sm2, su1, su2, se, start1, start2, draw } = params;
-    const length = 24, state = {};
+    const length = 24, state = {}, launchSpeed = su1.get();
     function start() {
       const m1 = sm1.get(), m2 = sm2.get(), sum = m1 + m2;
       const v1 = su1.get(), v2 = su2.get(), common = (m1 * v1 + m2 * v2) / sum;
@@ -53,26 +53,43 @@
     const rp = PL.motion.replay(cv, { loop: anim, label: "滑車 m₁（拖回起點重新開始）",
       snapshot: () => Object.assign({}, state), restore: q => Object.assign(state, q), reset: start, redraw: draw });
     // 理想碰撞的前後兩刻共用同一組位置與時間，只有速度改變。由碰前續播，下一格就碰撞。
-    function seek(contact, after) {
-      anim.stop(); rp.clear(); start();
-      let t = 0;
-      if (contact && state.v1 > state.v2) {
-        t = (start2 - start1) / (state.v1 - state.v2);
-        state.x1 = state.x2 = start1 + state.v1 * t;
-        state.fresh = false;
-        if (after) { state.v1 = state.after1; state.v2 = state.after2; }
-      }
-      anim.seek(t); draw();
+    function contactMoment(label, after) {
+      let adjusted = false;
+      return {
+        label,
+        get note() {
+          const intro = adjusted ? "兩車原本都靜止，已恢復左車的預設初速。" : "";
+          if (!after) return intro + "記下兩車接觸前的總動量和總動能。碰撞後，哪一個一定不變？";
+          if (!se || se.get() === 0) return intro + "兩車黏在一起，速度相同。總動量守恆，減少的動能轉成了形變能和熱。";
+          if (se.get() === 1) return intro + "恢復係數為 1，這是彈性碰撞。總動量和總動能都不變。";
+          return intro + "總動量不變。比較碰撞前後的總動能，再把恢復係數調成 1 試試。";
+        },
+        apply() {
+          anim.stop(); rp.clear(); start();
+          // 左車只能向右、右車只能向左。只有兩車都靜止才需要補回示範初速。
+          adjusted = state.v1 === 0 && state.v2 === 0;
+          if (adjusted) {
+            su1.set(launchSpeed);
+            su1.el.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          const t = (start2 - start1) / (state.v1 - state.v2);
+          state.x1 = state.x2 = start1 + state.v1 * t;
+          state.fresh = false;
+          if (after) { state.v1 = state.after1; state.v2 = state.after2; }
+          anim.seek(t); draw();
+        }
+      };
     }
     const moments = [
-      { label: "起點", note: "先把向右定為正。兩車的動量要帶正負號相加，才是總動量。", apply() { seek(false, false); } },
-      { label: "碰撞前", note: "看兩車接觸前的總動量和總動能。若兩車都靜止，請先調大一車的初速。", apply() { seek(true, false); } },
-      { label: "碰撞後", note: se ? "總動量不變。比較碰撞前後的總動能，再把恢復係數調成 1 試試。"
-        : "兩車黏在一起，速度相同。總動量守恆，減少的動能轉成了形變能和熱。", apply() { seek(true, true); } }
+      {
+        label: "起點", note: "先把向右定為正。兩車的動量要帶正負號相加，才是總動量。",
+        apply() { anim.stop(); rp.clear(); start(); anim.seek(0); draw(); }
+      },
+      contactMoment("碰撞前", false), contactMoment("碰撞後", true)
     ];
     return {
       state, anim, moments,
-      reset() { start(); rp.clear(); },
+      reset() { start(); rp.clear(); anim.seek(0); },
       centers(w1, w2, bumper, y) {
         // 緩衝器伸出車身的長度與 AP.glider 相同，黏住時兩團黏土的邊緣正好接觸。
         const nose = bumper === "clay" ? 7.5 : bumper === "spring" ? 12.5 : 5.5;
@@ -127,7 +144,8 @@
       D.text(ctx, PL.fmt(v1, 1) + " m/s", a, y1 - 22, { color: PL.col("text"), size: 12, align: "center" });
       D.text(ctx, PL.fmt(v2, 1) + " m/s", b, gy - 88, { color: PL.col("text"), size: 12, align: "center" });
       grips.place(fresh && !run.anim.running, y1, a, b, k, k, gy - 66);
-      rP.set(p, 1); rK.set(K, 1);
+      // 小初速時，保留足夠位數讓近彈性碰撞的動能差也看得出來。
+      rP.set(p, 1); rK.set(K, K < 10 ? 3 : 1);
       rStat.set(se.get() >= 0.99 ? "彈性碰撞" : se.get() <= 0.01 ? "完全非彈性" : "非彈性碰撞");
     }
     cv.onResize(draw); run.anim.start();

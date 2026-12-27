@@ -229,8 +229,10 @@
     /* ---------- 練習：挑戰、題目、考題，一次一個 ---------- */
     const challenge = q(".sim-challenge") || q(".sim-puzzle");
     let item = -1;                                   // -1：還沒翻過，先停在今天要複習的題目，沒有的話停在第一題沒做的
-    const solved = n => n.classList.contains("is-cleared") || n.classList.contains("is-solved") || !!n.querySelector(".practice-feedback.is-correct:not([hidden])");
+    let updateQuestionAction = null;
+    const solved = n => n.classList.contains("is-cleared") || n.classList.contains("is-solved") || n.dataset.solved === "true";
     function useCard() {
+      updateQuestionAction = null;
       const quiz = practice ? Array.from(practice.querySelectorAll(".practice-item")) : [], list = (challenge ? [challenge] : []).concat(quiz);
       const pending = practice && practice.dataset.state !== "ready";
       const exam = q(".sim-command-exam"), total = list.length + (!pending && exam && !exam.hidden ? 1 : 0);
@@ -264,8 +266,13 @@
       if (list[now] === challenge && challenge && challenge._labUpdate && !solved(challenge)) challenge._labUpdate();      // 前面留下的位置剛好就在目標上，也算
       const row = acts();
       if (now < list.length) {
-        const ok = solved(list[now]);
-        button(ok ? "btn btn-primary path-go" : "path-link", row, pending || now + 1 < total ? (ok ? "下一題" : "先跳過這題") : "做完了", () => { item = now + 1; useCard(); turn(); });
+        const next = button("", row, "", () => { item = now + 1; useCard(); turn(); });
+        updateQuestionAction = () => {
+          const ok = solved(list[now]);
+          next.className = ok ? "btn btn-primary path-go" : "path-link";
+          next.textContent = pending || now + 1 < total ? (ok ? "下一題" : "先跳過這題") : "做完了";
+        };
+        updateQuestionAction();
         if (now) button("path-link", row, "上一題", () => { item = now - 1; useCard(); turn(); });
         return;
       }
@@ -396,20 +403,22 @@
     const watch = practice && new MutationObserver(() => { if (at === "use") useCard(); });
     if (watch) watch.observe(practice, { childList: true });
     const answered = e => {
-      if (at !== "use" || !e.target.closest || !e.target.closest(".path-use")) return;
-      const box = e.target.closest(".practice-option, .numeric-submit") && e.target.closest(".practice-item");
+      if (at !== "use" || !e.target.closest(".practice-option, .numeric-submit, .sim-puzzle-choice")) return;
+      // 只改下一題按鈕。重建整張卡會讓手機的輸入框失焦，連點進欄位也會收起鍵盤。
+      updateQuestionAction?.();
+      const box = e.target.closest(".practice-item");
+      if (!box) return;
       setTimeout(() => {
-        if (at !== "use" || !root.isConnected) return;
-        const f = document.activeElement; useCard(); if (f && f.isConnected) f.focus({ preventScroll: true });
-        if (!box) return;
+        if (at !== "use" || !box.isConnected || box.classList.contains("is-off")) return;
         /* 答完的解析（答錯是提示）要看得到，不能停在畫面外面；鍵盤和螢幕閱讀器也從解析接著往下 */
-        const ok = solved(box), out = ok && box.querySelector(".practice-why, .numeric-steps") || box.querySelector(".practice-feedback");
+        const feedback = box.querySelector(".practice-feedback"), ok = feedback.classList.contains("is-correct");
+        const out = ok ? box.querySelector(".practice-why, .numeric-steps") : feedback;
         if (ok) { out.tabIndex = -1; out.focus({ preventScroll: true }); }
         bring(ok ? card.querySelector(".path-acts") : out, ok ? out : null);
       }, 0);
     };
     card.addEventListener("click", answered);
-    if (challenge) challenge.addEventListener("pl-cleared", () => { if (at === "use" && !challenge.classList.contains("is-off")) useCard(); });
+    if (challenge) challenge.addEventListener("pl-cleared", () => { if (at === "use" && !challenge.classList.contains("is-off")) updateQuestionAction?.(); });
 
     if (context.dispose) context.dispose(() => {
       if (watch) watch.disconnect();

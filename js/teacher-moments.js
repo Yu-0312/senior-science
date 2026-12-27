@@ -9,10 +9,10 @@
   const el = PL.el;
   const stop = c => c.loops.forEach(l => l.stop());
 
-  function plan(c) {
+  function plan(c, legacy = false) {
     if (c.api && c.api.moments?.length) return { kind: "time", title: "關鍵時刻", items: c.api.moments };
     const presets = PL.teacherPresets && PL.teacherPresets[c.id];
-    if (presets?.length) return { kind: "scene", title: "情境比較", items: presets };
+    if (!legacy && presets?.length) return { kind: "scene", title: "情境比較", items: presets };
 
     const rel = c.insight?.primary;
     const slider = rel?.slider || c.sliders.find(s => !s.named) || c.sliders[0];
@@ -73,7 +73,9 @@
     const toggle = document.getElementById("stage-moments");
     const visual = c.root.querySelector(".sim-visual-panel");
     if (!toggle || !visual) return;
-    const spec = plan(c);
+    // 舊簡報可能帶有老師自訂的參數。這些連結保留原本只調一項變因的行為。
+    const legacy = PL.teacherPresetsFromComparison?.includes(c.id) && /[?&]s=/.test(location.hash) && /[?&]teach=[123](&|$)/.test(location.hash);
+    const spec = plan(c, legacy);
     if (!spec || !spec.items.length) return;
     const box = el("section", "moments");
     box.id = "teacher-moments";
@@ -172,8 +174,9 @@
     c.root.addEventListener("pointerdown", e => {
       if (e.target.closest(".sim-handle,canvas")) clear();
     }, opts);
-    const api = { select, clear, get index() { return active; }, items: spec.items };
+    const api = { select, clear, get index() { return active; }, items: spec.items, kind: spec.kind };
     c.root._teacherMoments = api;
+    PL.teacherLesson?.attach(c, api, row);
     c.dispose(() => {
       delete c.root._teacherMoments;
       toggle.hidden = true;
@@ -182,7 +185,11 @@
     const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("teach");
     if (/^[1-9]\d?$/.test(requested)) {
       // sim-share 會在建置結束後才還原滑桿，依回復後的值求最高點等時刻。
-      const jump = () => select(Number(requested) - 1);
+      const jump = () => {
+        if (!c.root.isConnected) return;
+        if (Number(requested) <= keys.length) select(Number(requested) - 1);
+        else link(-1);
+      };
       if (/[?&](s|v)=/.test(location.hash)) setTimeout(jump, 0);
       else jump();
     }

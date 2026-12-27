@@ -64,7 +64,7 @@ patch("sw.js", s => s.replace(/(const BUILD\s*=\s*")[^"]+(")/, "$1" + next + "$2
 
 if (wantBuild) {
   console.log("\n重建產生的頁面…");
-  ["tools/build-manifest.js", "tools/build-static.js", "tools/build-ja.js", "tools/verify-static.js"].forEach(script => {
+  ["tools/build-manifest.js", "tools/build-teacher-index.js", "tools/build-static.js", "tools/build-ja.js", "tools/verify-static.js"].forEach(script => {
     execFileSync(process.execPath, [path.join(ROOT, script)], { cwd: ROOT, stdio: "inherit" });
   });
 } else {

@@ -1013,7 +1013,10 @@ body.stage-only .sim-visual-panel > .sim-panel-head,
 body.stage-only .sim-transport-hint,
 body.stage-only .sim-readout-head,
 body.stage-only .sim-chart .cap,
-body.stage-only #sim-root > :not(.sim-stage):not(.sim-a11y):not(.stage-side):not(.stage-dock) { display: none !important; }
+body.stage-only #sim-root > :not(.sim-stage,.sim-a11y,.stage-side,.stage-dock,.sim-loading,.sim-problem) { display: none !important; }
+body.stage-only #sim-root > :is(.sim-loading,.sim-problem) {
+  grid-column: 1 / -1; grid-row: 1 / -1; align-content: center; overflow: auto; padding: 12px;
+}
 body.stage-only .stage-pane > .sim-insight-block > :not(.sim-presets) { display: none !important; }
 /* 螢幕報讀器用的文字版讀數：視覺上隱藏，但留在無障礙樹裡。 */
 body.stage-only #sim-root > .sim-a11y {

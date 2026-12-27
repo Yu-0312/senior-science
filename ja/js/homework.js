@@ -19,12 +19,12 @@ window.PhysicsLabHomework = function (app) {
     return ids.length ? { ids, name: (q.get("n") || "").trim().slice(0, NAME_MAX) } : null;
   }
   const linkOf = (ids, name) => base() + "#hw?l=" + ids.join(".") + (name ? "&n=" + encodeURIComponent(name) : "");
-  // 每次進入作業頁讀一次。30 份成績不必在輸入姓名的每一個按鍵上反覆解析整份存檔。
   const finished = p => !!p && Array.isArray(p.d) && p.d.includes("use");
+  const started = p => (p.d || []).length > 0;
+  const unfinished = p => started(p) ? "途中" : "まだ";
 
   /* ---------- 學生打開連結看到的那一頁 ---------- */
   function view(root, hw, broken) {
-    const paths = store.object("pl-path"), path = id => paths[id] || {}, isDone = id => finished(path(id));
     root.innerHTML = "";
     const box = el("section", "hw", root);
     if (!hw) {
@@ -33,40 +33,70 @@ window.PhysicsLabHomework = function (app) {
       const a = say("a", "study-btn primary hw-link", el("div", "hw-acts", box), "トップへ戻る"); a.href = "#home";
       return;
     }
-    const left = hw.ids.filter(id => !isDone(id)), next = left.find(id => (path(id).d || []).length) || left[0];
     say("p", "hw-kicker", box, "先生の課題");
     say("h1", "hw-title", box, hw.name || hw.ids.length + " 個の実験");
-    say("p", "hw-meta", box, left.length ? "あと " + left.length + " 個、およそ " + minutes(left.length) + " 分です。進み具合はこの端末に保存されるので、途中で閉じてもかまいません。" : "すべて終わりました。下の結果をコピーして、先生に送ってください。");
-    if (next) {
-      const a = el("a", "btn-hero hw-go", el("div", "hw-acts", box)); a.href = "#" + next;
-      a.textContent = (left.length === hw.ids.length ? "始める：" : "続き：") + byId[next].exp.title;
-    }
+    const meta = el("p", "hw-meta", box);
+    const actions = el("div", "hw-acts", box);
     const list = el("ol", "hw-list", box);
-    hw.ids.forEach((id, i) => {
-      const p = path(id), ok = isDone(id), a = el("a", "catalog-exp" + (ok ? " is-done" : ""), el("li", null, list)); a.href = "#" + id;
-      say("span", "catalog-exp-idx", a, ok ? "✓" : String(i + 1)).setAttribute("aria-hidden", "true");
+    const rows = hw.ids.map((id, i) => {
+      const a = el("a", "catalog-exp", el("li", null, list)); a.href = "#" + id;
+      const index = el("span", "catalog-exp-idx", a); index.setAttribute("aria-hidden", "true");
       say("span", "catalog-exp-name", a, byId[id].exp.title);
-      say("span", "hw-state", a, ok ? score(p) || "完了" : (p.d || []).length ? "途中" : "まだ");
+      const state = el("span", "hw-state", a);
+      return p => {
+        const ok = finished(p);
+        a.classList.toggle("is-done", ok);
+        index.textContent = ok ? "✓" : String(i + 1);
+        state.textContent = ok ? score(p) || "完了" : unfinished(p);
+      };
     });
-    if (left.length < hw.ids.length) handIn(box, hw, !left.length, path);
     const out = el("div", "hw-foot", box);
     button("path-link hw-drop", out, "この課題を片づける", () => { store.remove("pl-hw"); location.hash = "#home"; });
+
+    // 在另一分頁做完也要能直接交作業。保留正在輸入的姓名與焦點，只更新進度及交件內容。
+    let paths, hand;
+    const path = id => paths[id] || {};
+    function refresh() {
+      const current = store.object("pl-path");
+      if (paths && hw.ids.every(id => JSON.stringify(paths[id]) === JSON.stringify(current[id]))) return;
+      paths = current;
+      const left = hw.ids.filter(id => !finished(path(id))), next = left.find(id => started(path(id))) || left[0];
+      meta.textContent = left.length ? "あと " + left.length + " 個、およそ " + minutes(left.length) + " 分です。進み具合はこの端末に保存されるので、途中で閉じてもかまいません。" : "すべて終わりました。下の結果をコピーして、先生に送ってください。";
+      if (next) {
+        if (!actions.parentNode) box.insertBefore(actions, list);
+        const a = actions.firstChild || el("a", "btn-hero hw-go", actions); a.href = "#" + next;
+        a.textContent = (left.length === hw.ids.length && !started(path(next)) ? "始める：" : "続き：") + byId[next].exp.title;
+      } else actions.remove();
+      rows.forEach((paint, i) => paint(path(hw.ids[i])));
+      if (left.length === hw.ids.length) {
+        if (hand) { hand.details.remove(); hand = null; }
+      } else {
+        if (!hand) hand = handIn(out, hw, path);
+        if (!left.length) hand.details.open = true;
+        hand.paint();
+      }
+    }
+    refresh();
+    const changed = e => { if (e.key === "pl-path" || e.key === null) refresh(); };
+    window.addEventListener("storage", changed);
+    window.addEventListener("hashchange", () => window.removeEventListener("storage", changed), { once: true });
   }
   const score = p => (p.n ? "正解 " + p.r + " / " + p.n : "");
   /* 交作業：一段純文字，貼到 Google Classroom、LINE 或信裡都不會跑版 */
-  function handIn(box, hw, open, path) {
-    const d = el("details", "hw-hand", box); d.open = open;
+  function handIn(footer, hw, path) {
+    const d = el("details", "hw-hand"); footer.parentNode.insertBefore(d, footer);
     say("summary", null, d, "結果を先生に送る");
     const lab = el("label", "hw-who", d); say("span", null, lab, "番号と名前");
     const who = el("input", null, lab); who.type = "text"; who.maxLength = 40; who.autocomplete = "off"; who.value = store.get("pl-hw-who", "");
     const out = el("textarea", "hw-out", d); out.readOnly = true; out.rows = Math.min(12, hw.ids.length + 3); out.setAttribute("aria-label", "課題の結果");
     const paint = () => {
       const t = new Date(), two = n => String(n).padStart(2, "0");
-      out.value = ["物理の課題" + (hw.name ? "：" + hw.name : "")].concat(who.value.trim() || [], hw.ids.map((id, i) => (i + 1) + ". " + byId[id].exp.title + "：" + (finished(path(id)) ? "完了" + (score(path(id)) ? "、" + score(path(id)).replace(" / ", "/") : "") : "まだ")),
+      out.value = ["物理の課題" + (hw.name ? "：" + hw.name : "")].concat(who.value.trim() || [], hw.ids.map((id, i) => (i + 1) + ". " + byId[id].exp.title + "：" + (finished(path(id)) ? "完了" + (score(path(id)) ? "、" + score(path(id)).replace(" / ", "/") : "") : unfinished(path(id)))),
         t.getFullYear() + "/" + (t.getMonth() + 1) + "/" + t.getDate() + " " + two(t.getHours()) + ":" + two(t.getMinutes())).join("\n");
     };
     who.addEventListener("input", () => { store.set("pl-hw-who", who.value.trim()); paint(); });
-    paint(); copyButton(el("div", "hw-acts", d), "study-btn primary", "結果をコピー", out);
+    copyButton(el("div", "hw-acts", d), "study-btn primary", "結果をコピー", out);
+    return { details: d, paint };
   }
   function copyButton(row, cls, text, field) {
     const b = button(cls, row, text, () => {

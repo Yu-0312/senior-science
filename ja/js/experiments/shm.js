@@ -20,7 +20,7 @@
     const sM = PL.ui.slider(L.controls, { label: "質量 m", min: 0.5, max: 6, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: resetHist,
       onReset: () => { t = ph = 0; resetHist(); } });
     const sK = PL.ui.slider(L.controls, { label: "ばね定数 k", min: 5, max: 60, step: 1, value: 20, unit: "N/m", digits: 0, onInput: resetHist });
-    const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2.5, step: 0.1, value: 1.6, unit: "m", digits: 1 });
+    const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2.5, step: 0.1, value: 1.6, unit: "m", digits: 1, onInput: resetHist });
     const row = PL.ui.buttonRow(L.controls);
     /* 播放／暫停由引擎的傳輸列統一提供（還附單步與速度），實驗不再自備，避免兩個開關互相打架。 */
     const rT = PL.ui.readout(L.readouts, { label: "周期 T", unit: "s" });
@@ -32,8 +32,13 @@
     // 抓滑車左右拉開：離平衡多遠就是振幅 A，放手從靜止開始振（相位 0 或 π 看拉向哪邊）
     let grabbed = false, geo = null;
     const grip = PL.ui.handle(cv, { slider: sA, label: "台車（左右に引いて振幅を決め、はなすと振動する）",
-      toValue: px => { const d = (px - geo.eqX) / geo.sc; ph = d < 0 ? Math.PI : 0; if (!anim.running) setTimeout(draw); return Math.abs(d); },
-      onGrab: () => { grabbed = true; resetHist(); }, onRelease: () => { grabbed = false; resetHist(); if (!anim.running) anim.start(); } });
+      toValue: px => {
+        const d = (px - geo.eqX) / geo.sc; ph = d < 0 ? Math.PI : 0;
+        t = ph / Math.sqrt(sK.get() / sM.get()); anim.seek(t);
+        if (!anim.running) setTimeout(draw);
+        return Math.abs(d);
+      },
+      onGrab: () => { grabbed = true; resetHist(); }, onRelease: () => { grabbed = false; resetHist(); anim.seek(t); if (!anim.running) anim.start(); } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const m = sM.get(), k = sK.get(), A = sA.get(), w = Math.sqrt(k / m);
@@ -100,21 +105,24 @@
     }
     const anim = PL.loop(dt => {
       if (dt && !grabbed) {
-        t += dt;
         const m = sM.get(), k = sK.get(), A = sA.get(), w = Math.sqrt(k / m);
-        ph += w * dt;
-        const xn = A * cleanTrig(Math.cos(ph));
-        // 週期量測：x 由負轉正的瞬間是「同一相位」，相鄰兩次間隔即實測週期
-        if (prevX !== null && prevX < 0 && xn >= 0) {
-          if (prevCross !== null) {
-            const gap = t - prevCross;
-            if (gap > 0.4 * TAU / w) { crossGaps.push(gap); if (crossGaps.length > 4) crossGaps.shift(); }
+        // 快轉仍每週期取樣至少 48 次。在相鄰位移之間插值，避免把過零時刻延到下一幀。
+        const n = Math.ceil(48 * w * dt / TAU), d = dt / n;
+        for (let i = 0; i < n; i++) {
+          ph += w * d; t += d;
+          const xn = A * cleanTrig(Math.cos(ph));
+          if (prevX !== null && prevX < 0 && xn >= 0) {
+            const cross = t - d * xn / (xn - prevX);
+            if (prevCross !== null) {
+              crossGaps.push(cross - prevCross);
+              if (crossGaps.length > 4) crossGaps.shift();
+            }
+            prevCross = cross;
           }
-          prevCross = t;
+          prevX = xn;
+          hist.push([t, xn, -A * w * cleanTrig(Math.sin(ph)), -w * w * xn]);
         }
-        prevX = xn;
-        hist.push([t, xn, -A * w * cleanTrig(Math.sin(ph)), -w * w * xn]);
-        if (hist.length > 900) hist.shift();
+        if (hist.length > 900) hist.splice(0, hist.length - 900);
       }
       draw();
     });
@@ -158,10 +166,11 @@
       toValue: (x, y) => {
         const a = Math.atan2(x - piv.x, y - piv.y);
         t = a < 0 ? Math.PI / Math.sqrt(sG.get() / sL.get()) : 0;
+        anim.seek(t);
         if (!anim.running) setTimeout(draw);
         return Math.abs(a) * 180 / Math.PI;
       },
-      onGrab: () => { grabbed = true; }, onRelease: () => { grabbed = false; if (!anim.running) anim.start(); } });
+      onGrab: () => { grabbed = true; }, onRelease: () => { grabbed = false; anim.seek(t); if (!anim.running) anim.start(); } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const Lm = sL.get(), g = sG.get(), th0 = sTh.get() * Math.PI / 180, w = Math.sqrt(g / Lm);
@@ -216,8 +225,8 @@
     // 抓滑車拉離平衡：拉多遠就是振幅 A（總能 ½kA² 跟著變），放手從端點開始振
     let grabbed = false, geo = null;
     const grip = PL.ui.handle(cv, { slider: sA, label: "台車（引いて振幅を決め、はなすと振動する）",
-      toValue: px => { const d = (px - geo.eqX) / geo.sc; t = d < 0 ? Math.PI / Math.sqrt(sK.get()) : 0; if (!anim.running) setTimeout(draw); return Math.abs(d); },
-      onGrab: () => { grabbed = true; }, onRelease: () => { grabbed = false; if (!anim.running) anim.start(); } });
+      toValue: px => { const d = (px - geo.eqX) / geo.sc; t = d < 0 ? Math.PI / Math.sqrt(sK.get()) : 0; anim.seek(t); if (!anim.running) setTimeout(draw); return Math.abs(d); },
+      onGrab: () => { grabbed = true; }, onRelease: () => { grabbed = false; anim.seek(t); if (!anim.running) anim.start(); } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const A = sA.get(), k = sK.get(), w = Math.sqrt(k / 1), x = A * cleanTrig(Math.cos(w * t));

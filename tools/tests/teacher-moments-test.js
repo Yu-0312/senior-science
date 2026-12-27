@@ -3,6 +3,8 @@
 require("./harness.js");
 require("../../js/teacher-presets.js");
 require("../../js/teacher-moments.js");
+require("../../js/teacher-index.js");
+const { entry } = require("../build-teacher-index.js");
 const { allIds, reporter } = require("./_lib.js");
 const PL = window.PhysicsLab, R = reporter();
 document.documentElement.getAttribute = () => "light";
@@ -18,6 +20,8 @@ for (const id of allIds(PL)) {
   if (!plan || plan.items.length < 2) issues.push("缺少可比較的節點");
   else {
     const { kind, items } = plan;
+    const legacy = PL.teacherPresetsFromComparison.includes(id) ? PL.teacherMoments.plan(ctx, true) : undefined;
+    if (JSON.stringify(PL.teacherIndex[id]) !== JSON.stringify(entry(plan, legacy))) issues.push("備課索引過期，請執行 node tools/build-teacher-index.js");
     count[kind]++;
     total += items.length;
     if (new Set(items.map(m => m.label)).size !== items.length) issues.push("名稱重複");

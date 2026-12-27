@@ -95,8 +95,15 @@ flowchart LR
 | 上課時想做的事 | 可直接投影的例子 |
 |---|---|
 | 停在特定時刻。10 個實驗有 41 個時刻，依當下參數計算 | [拋體最高點](https://senior-science.vercel.app/#projectile?teach=3) 看速度分量、[單擺向左通過最低點](https://senior-science.vercel.app/#pendulum?teach=2) 看張力、[二維碰撞](https://senior-science.vercel.app/#collision2d?teach=3) 比較交換衝量前後的速度箭頭 |
-| 切換整組條件。31 個實驗有 108 組教學情境 | [透鏡成像](https://senior-science.vercel.app/#lens?teach=3) 從放大實像跳到虛像、[波的反射](https://senior-science.vercel.app/#reflection-boundary?teach=1) 對照固定端與自由端 |
-| 一次改一個變因。其餘 185 個實驗依各自的量測關係提供 555 個比較點 | [終端速度](https://senior-science.vercel.app/#terminal-velocity?teach=1) 改變物體質量，保留老師調好的阻力係數 |
+| 切換整組條件。47 個實驗有 172 組教學情境 | [透鏡成像](https://senior-science.vercel.app/#lens?teach=3) 從放大實像跳到虛像、[波的反射](https://senior-science.vercel.app/#reflection-boundary?teach=1) 對照固定端與自由端 |
+| 一次改一個變因。其餘 169 個實驗依各自的量測關係提供 507 個比較點 | [終端速度](https://senior-science.vercel.app/#terminal-velocity?teach=1) 改變物體質量，保留老師調好的阻力係數 |
+
+**[開啟備課清單](https://senior-science.vercel.app/#prepare)**，或在教師演示版按 `P`。226 個實驗共有 720 個節點，可以跨實驗排成一堂課。
+
+1. 搜尋「拋體運動 最高點」之類的關鍵字。點名稱直接演示，按旁邊的 `＋` 加入清單。清單空白時也可以直接選「從自由落體到拋體」「折射與全反射」或「單擺與彈簧的能量轉換」。
+2. 到「演示順序」調整順序，按「開始演示」或直接選其中一項。用 `Page Up`、`Page Down` 或頁碼兩側的按鈕翻頁。若要比較兩種初速，先調好初速再點「最高點」，按 `P` 選「加入目前節點」，換另一種初速再做一次。
+3. 個人清單自動存在此瀏覽器。換電腦上課時，用「複製清單連結」把整堂課帶走。打開別人的連結會先預覽，保留自己的清單。若修改分享清單，請重新複製連結。
+4. 教室網路不穩時，先在上課用的裝置按「下載全部實驗」，等下載完成後再斷網。教師演示不會改動學生的自學進度。
 
 選好節點後，複製網址貼入簡報，下次會直接開在同一節點。按 `K` 收合或展開，焦點在節點上時用 `←`、`→` 切換，`Home`、`End` 跳到首尾。調整控制項或繼續播放會收起這句講解。若要讓學生自己操作，按 `Q` 提供自學版的 QR code。
 
@@ -546,6 +553,7 @@ senior-science/
 ├─ .github/workflows/deploy.yml  建置與測試檢查（不部署）
 ├─ tools/
 │  ├─ build-manifest.js   產生實驗 → 檔案的對照表
+│  ├─ build-teacher-index.js 由實驗模型產生教師備課索引
 │  ├─ build-static.js     產生靜態說明頁、學習單、sitemap、robots
 │  ├─ build-lab-data.js   把每個實驗做一次，量出學習單要用的值（lab-data.json）
 │  ├─ verify-static.js    驗證靜態頁產出
@@ -575,6 +583,8 @@ senior-science/
    ├─ practice.js         題目練習、答錯的題目幾天後回來、章節檢核（和題庫一起延遲載入）
    ├─ sim-tour.js         帶我做一遍：從探測結果排出這個實驗的步驟
    ├─ teacher-moments.js  教師節點、講解、鍵盤操作與簡報連結
+   ├─ teacher-lesson.js   跨實驗備課、演示順序、分享與本機儲存
+   ├─ teacher-index.js    備課清單開啟時才讀取的節點索引
    ├─ teacher-presets.js  能獨立套用的情境參數與講解
    ├─ sim-share.js        分享連結
    ├─ qr.js               QR code（分享、作業、學習單共用）

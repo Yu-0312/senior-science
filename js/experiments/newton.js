@@ -1281,7 +1281,7 @@
       snapshot: () => ({ v, t, x, running }), restore: q => { ({ v, t, x, running } = q); },
       reset: () => { v = sV0.get(); t = 0; x = 0; running = true; }, redraw: draw });
     cv.onResize(draw); cc.onResize(draw); draw();
-    return { stop() { anim.stop(); cv.destroy(); cc.destroy(); }, rerender: draw };
+    return { resetScene: reset, stop() { anim.stop(); cv.destroy(); cc.destroy(); }, rerender: draw };
   }});
   /* 段考題型：沿斜面外力改變時的摩擦力方向
    *

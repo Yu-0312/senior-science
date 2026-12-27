@@ -77,20 +77,23 @@ window.PhysicsLabPractice = function (app) {
     return new Set(store.strings("pl-practice-done"));
   }
 
-  function setPracticeDone(id, done) {
-    const state = getPracticeDone();
-    if (done) state.add(id); else state.delete(id);
-    store.set("pl-practice-done", [...state]);
-  }
-
   function getPracticeAnswers() {
     return store.object("pl-practice-answers");
   }
 
+  // 複習答錯會把下次日期往後移。兩份舊紀錄都要清掉，否則重開就會沿用上次的「答對」。
   function setPracticeAnswer(id, answer) {
-    const state = getPracticeAnswers();
-    state[id] = answer;
-    store.set("pl-practice-answers", state);
+    const done = getPracticeDone(), answers = getPracticeAnswers();
+    if (answer == null) {
+      if (!done.has(id) && !(id in answers)) return;
+      done.delete(id);
+      delete answers[id];
+    } else {
+      done.add(id);
+      answers[id] = answer;
+    }
+    store.set("pl-practice-answers", answers);
+    store.set("pl-practice-done", [...done]);
   }
 
   /*
@@ -195,6 +198,8 @@ window.PhysicsLabPractice = function (app) {
     const solved = done.has(id) && !due && getPracticeAnswers()[id] === seed;
 
     const item = el("article", "practice-item practice-numeric" + (due ? " is-due" : ""), root);
+    // 空白或格式錯誤只提示輸入，交作業仍依最後一次有效作答計分。
+    item.dataset.solved = String(solved);
     const head = el("div", "practice-head", item);
     const type = el("span", "practice-type", head);
     type.textContent = "Q" + (index + 1) + " · " + q.type;
@@ -242,7 +247,7 @@ window.PhysicsLabPractice = function (app) {
     newBtn.addEventListener("click", () => {
       // 只換這一題，其他實驗的數值和已經排好的選項都不動。
       store.set(key, Number.isSafeInteger(roll) ? roll + 1 : 1);
-      setPracticeDone(id, false);
+      setPracticeAnswer(id, null);
       item.remove();
       renderNumericQuestion(root, f, index);
       typeset(root.lastElementChild);
@@ -267,13 +272,14 @@ window.PhysicsLabPractice = function (app) {
       // 用相對容差，避免學生因為四捨五入位數不同被判錯
       const tol = q.tolerance || 0.03;
       const ok = Math.abs(value - q.answer) <= Math.abs(q.answer) * tol + 1e-9;
+      item.dataset.solved = String(ok);
       feedback.classList.toggle("is-correct", ok);
+      setPracticeAnswer(id, ok ? seed : null);
+      noteAnswer(id, ok);
       if (ok) {
         feedback.textContent = "答對了。正確答案 " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "") +
           "（容差 ±" + (tol * 100).toFixed(0) + "%）";
         status.textContent = "答對";
-        setPracticeAnswer(id, seed);
-        setPracticeDone(id, true); noteAnswer(id, true);
         steps.hidden = false;
         stepBtn.setAttribute("aria-expanded", "true");
       } else {
@@ -281,7 +287,6 @@ window.PhysicsLabPractice = function (app) {
         feedback.textContent = !isFinite(off) ? "還不對，請檢查單位換算與公式的移項方向。" : "還不對。你的答案比正確值" + (off > 0 ? "大" : "小") +
           " " + Math.abs(off).toFixed(0) + "%，先檢查單位換算與公式的移項方向。";
         status.textContent = "再試一次";
-        noteAnswer(id, false);
       }
     }
 
@@ -300,12 +305,10 @@ window.PhysicsLabPractice = function (app) {
     questions.forEach((q, index) => {
       const id = f.exp.id + q.key;
       const due = isDue(id);
-      const savedAnswer = Number(answers[id]);
-      const solved = !due && (savedAnswer === q.correct || done.has(id));
+      const solved = !due && (answers[id] === q.correct || done.has(id));
       const item = el("article", "practice-item" + (due ? " is-due" : "") + (solved ? " is-solved" : ""), root);
       const head = el("div", "practice-head", item);
       const type = el("span", "practice-type", head); type.textContent = "Q" + (index + 1) + " · " + q.type;
-      const selectedAnswer = savedAnswer === q.correct ? savedAnswer : (solved ? q.correct : null);
       const status = el("span", "practice-status", head); status.textContent = solved ? "答對" : "待作答";
       const prompt = el("p", "practice-question", item);
       prompt.textContent = q.prompt;
@@ -320,7 +323,7 @@ window.PhysicsLabPractice = function (app) {
       q.options.forEach((choice, choiceIndex) => {
         const option = el("button", "practice-option", choices); option.type = "button";
         option.setAttribute("role", "radio");
-        option.setAttribute("aria-checked", String(selectedAnswer === choiceIndex));
+        option.setAttribute("aria-checked", String(solved && q.correct === choiceIndex));
         if (solved) {
           option.disabled = true;
           if (choiceIndex === q.correct) option.classList.add("is-correct");
@@ -367,6 +370,7 @@ window.PhysicsLabPractice = function (app) {
           feedback.classList.remove("is-correct");
           feedback.textContent = "再想想：" + q.hint;
           hintBtn.hidden = hint.hidden = true;                 // 提示已經寫在上面了
+          setPracticeAnswer(id, null);
           noteAnswer(id, false);
           return;
         }
@@ -380,7 +384,7 @@ window.PhysicsLabPractice = function (app) {
         answer.hidden = false;
         answerBtn.setAttribute("aria-expanded", "true");
         setPracticeAnswer(id, choiceIndex);
-        setPracticeDone(id, true); noteAnswer(id, true);
+        noteAnswer(id, true);
       }));
     });
     // 有隨機計算題的實驗，把它接在選擇題後面當作最後一題
@@ -400,10 +404,14 @@ window.PhysicsLabPractice = function (app) {
   }
 
   /* ------------------------------- 章節檢核 ------------------------------- */
-  let checkpointState = null, pendingChapterTarget = null;
+  let checkpointState = null;
   function showChapterCheckpoint(mod, nextMod, target) {
-    pendingChapterTarget = target;
-    if (checkpointState && checkpointState.mod.id === mod.id) { checkpointState.nextMod = nextMod; renderCheckpoint(); return; }
+    const hash = window.location.hash;
+    if (checkpointState && checkpointState.mod.id === mod.id) {
+      Object.assign(checkpointState, { nextMod, target, hash });
+      renderCheckpoint();
+      return;
+    }
     /*
      * 章節檢核的選項也要洗牌。
      * 題目資料為了撰寫方便常把正解放在第一個（生物、地科版 36 題全部是 A），
@@ -414,14 +422,15 @@ window.PhysicsLabPractice = function (app) {
       const mixed = shuffleAuthoredQuestion({ options: q.choices, correct: q.correct }, "checkpoint:" + mod.id + "#" + i);
       return Object.assign({}, q, { choices: mixed.options, correct: mixed.correct });
     });
-    if (!questions || !questions.length) { openExp(pendingChapterTarget); return; }
-    checkpointState = { mod, nextMod, questions, index: 0, answers: [], completed: false };
+    if (!questions.length) { openExp(target); return; }
+    checkpointState = { mod, nextMod, target, hash, questions, index: 0, answers: [], completed: false };
     const root = $("#chapter-checkpoint");
     root.style.setProperty("--checkpoint-color", mod.color);
     root.hidden = false;
     document.body.classList.add("checkpoint-active");
     renderCheckpoint();
-    setTimeout(() => $("#checkpoint-panel").focus(), 0);
+    window.addEventListener("hashchange", cancelIfMoved);
+    setTimeout(() => { if (checkpointState) $("#checkpoint-panel").focus(); }, 0);
   }
 
   function renderCheckpoint() {
@@ -514,17 +523,27 @@ window.PhysicsLabPractice = function (app) {
     next.addEventListener("click", () => leaveCheckpoint());
   }
 
+  // 手機按上一頁已由路由接手。收起檢核，不把返回當成略過，也不再開啟舊目標。
+  function cancelIfMoved() {
+    if (checkpointState && checkpointState.hash !== window.location.hash) closeCheckpoint();
+  }
+
+  function closeCheckpoint() {
+    window.removeEventListener("hashchange", cancelIfMoved);
+    checkpointState = null;
+    $("#chapter-checkpoint").hidden = true;
+    document.body.classList.remove("checkpoint-active");
+  }
+
   function leaveCheckpoint() {
-    const target = pendingChapterTarget;
+    cancelIfMoved();
+    if (!checkpointState) return;
+    const { target } = checkpointState;
     // 略過也要留下記錄，否則每次跨章節都會再被同一組題目攔一次。
-    if (checkpointState && !checkpointState.completed) {
+    if (!checkpointState.completed) {
       store.set("pl-checkpoint-" + checkpointState.mod.id, { score: null, skipped: true, completedAt: new Date().toISOString() });
     }
-    checkpointState = null;
-    pendingChapterTarget = null;
-    const root = $("#chapter-checkpoint");
-    root.hidden = true;
-    document.body.classList.remove("checkpoint-active");
+    closeCheckpoint();
     if (target && byId[target]) openExp(target);
   }
 

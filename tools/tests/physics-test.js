@@ -72,6 +72,35 @@ R.section("彈簧振子：T = 2π√(m/k)");
   s.stop();
 }
 
+R.section("浮力：等密度時完全沒入可在任意深度懸浮");
+{
+  const s = open("buoyancy"), cv = s.ctx.canvases[0];
+  const grip = (cv.canvas.parentElement || cv.canvas.parentNode)._simDrag.list[0];
+  const value = label => s.ctx.readouts.find(r => r.label === label).value;
+  const drag = dy => {
+    const p = grip.pos;
+    grip._start(p); grip._move({ x: p.x, y: p.y + dy }); grip._end();
+  };
+  for (const rho of [500, 1000, 1400]) {
+    s.set("流體密度 ρ_流", rho); s.set("物體密度 ρ_物", rho);
+    const y = grip.pos.y;
+    R.ok(value("狀態") === "懸浮" && value("浮力 / 重力") === "平衡" && s.get("沒入比例") === 100 &&
+      y - 52 > 96 && y + 12 < cv.H - 30, "兩者密度都是 " + rho + " 時，整塊沒入且離開槽底");
+    drag(25); s.step(1, 10);
+    R.ok(close(grip.pos.y, y + 25, 1e-9) && value("狀態") === "懸浮", "壓到更深處再放手，深度不變");
+  }
+  s.set("流體密度 ρ_流", 1000); s.set("物體密度 ρ_物", 600);
+  R.ok(value("狀態") === "漂浮" && s.get("沒入比例") === 60, "低密度木塊的平衡吃水比例");
+  drag(48);
+  R.ok(s.get("沒入比例") === 100 && value("浮力 / 重力") === "1.67", "強制全沒入時，依排水量更新浮力");
+  s.step(6, 15);
+  R.ok(value("狀態") === "漂浮" && s.get("沒入比例") === 60, "放手後回到平衡吃水線");
+  s.set("物體密度 ρ_物", 1250);
+  R.ok(value("狀態") === "下沉" && close(grip.pos.y + 12, cv.H - 30, 1e-9) &&
+    close(Number(value("浮力 / 重力")), 0.8), "密度高於水時才沉底，浮力小於重力");
+  s.stop();
+}
+
 R.section("自由落體：v = √(2gh)，落地時間 = √(2h/g)");
 {
   const s = open("freefall");
