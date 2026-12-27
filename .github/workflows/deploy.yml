@@ -21,12 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/checkout@v7
         with:
-          # Node 20 已於 2026-04 結束維護。建置腳本與全部測試都在 Node 22 上跑過
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          # Actions 本身使用 Node 24，專案仍以 Node 22 重建和測試，無需安裝套件。
           node-version: '22'
+          package-manager-cache: false
       # 靜態說明頁、學習單、sitemap 與 robots 都由課程資料自動產生，
       # 這裡重新建置一次，確認它們和實驗清單沒有失去同步。
       - name: Build experiment manifest
