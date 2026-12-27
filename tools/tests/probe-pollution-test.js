@@ -43,9 +43,14 @@ allIds(PL).forEach(id => {
     if (v !== b[i]) return;                // 本來就會變（亂數、時間）的讀數不比
     if (c[i] !== undefined && c[i] !== v) diffs.push([i, v + " → " + c[i]]);
   });
-  // 氣體分子的初速是亂數，偶爾兩次剛好一樣就漏掉了：有差異時多建四次，自己會變的不算
-  const again = diffs.length ? [0, 1, 2, 3].map(() => snapshot(id, true)) : [];
-  const real = diffs.filter(([i]) => again.every(q => q && q[i] === a[i])).map(d => d[1]);
+  /*
+   * 氣體分子的初速是亂數，量到的 P × V 有 94% 是 373、6% 是 372，有沒有探測都一樣。
+   * 只多建四次不探測的，每 25 次就會誤報一次（2026-12-27 推上 GitHub 那次就是）。
+   * 真的被探測弄髒的，每一次探測都會不一樣；亂數跳一格的，不會次次都跳。所以兩邊都多建幾次。
+   */
+  const many = (n, noProbe) => Array.from({ length: n }, () => snapshot(id, noProbe));
+  const clean = diffs.length ? many(8, true) : [], probed = diffs.length ? many(6, false) : [];
+  const real = diffs.filter(([i]) => clean.every(q => q && q[i] === a[i]) && probed.every(q => q && q[i] !== a[i])).map(d => d[1]);
   if (real.length) polluted.push(id + "：" + real.slice(0, 2).join("；"));
 });
 R.ok(polluted.length === 0, "探測沒有在任何實驗留下狀態", polluted.slice(0, 12).join("\n      "));
