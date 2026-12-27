@@ -416,10 +416,29 @@
       const on = at === "why" || (at === "try" && innerWidth > 760), v = context.view3d;
       root.classList.toggle("is-quiet", !on); if (v && v.captions && !root.classList.contains("is-touring")) v.captions(on);
     };
+    // 探索用獨立的實驗台，避免套用預設值時誤判一般操作任務。
+    const exploring = /[?&]explore=1(?:&|$)/.test(location.hash);
+    const bookKey = "pl-path-explore-" + id, returnKey = "pl-explore-return-" + id;
+    const session = window.PhysicsLabSafe.makeStore(() => sessionStorage);
+    function enterExplore() {
+      session.set(returnKey, PL.share?.encode(context).split("?")[1] || "");
+      location.hash = id + "?step=try&explore=1";
+    }
+    function exitExplore(step) {
+      const back = String(session.get(returnKey, "")).split("&").filter(p => /^[sv]=/.test(p));
+      location.hash = id + "?step=" + step + (back.length ? "&" + back.join("&") : "");
+    }
+    let guided = false;
     function go(step, user) {
+      if (guided) return exitExplore(step);
       if (at === "use" && step !== "use") home();
       if (step === "use" && context.modes && context.modes.away()) context.modes.home();      // 題目都是照一打開的選項量的
       at = step; root.dataset.step = step; root.classList.remove("is-reading"); card.innerHTML = ""; CARD[step]();
+      if (step !== "use") {
+        const book = store.object(bookKey);
+        const label = book.solved ? "回顧探索" : book.rows?.length ? "繼續探索" : "分步探索";
+        button("path-link path-explore-entry", card, label, enterExplore);
+      }
       keep(); marks(); quiet();
       if (!user) return;
       (context.canvases || []).forEach(cv => { if (cv.sync) cv.sync(); });
@@ -433,6 +452,27 @@
         if (y < 0 || y > innerHeight * 0.5) bar.scrollIntoView({ block: "start", behavior: glide });
       }
       if (api && api.rerender) requestAnimationFrame(() => { try { api.rerender(); } catch (e) {} });
+    }
+
+    let timer = 0;
+    if (exploring) {
+      const spec = PL.teacherPresets && PL.teacherMoments?.plan(context);
+      if (spec?.items.length && PL.teacherQuestions?.[id] && PL.exploreChecks?.[id] && PL.explore) {
+        guided = true; at = "try"; root.dataset.step = at; marks();
+        root.classList.add("is-exploring", "is-quiet");
+        context.view3d?.captions?.(false);
+        PL.path = { go: s => { if (tabs[s]) exitExplore(s); }, step: at, steps: steps.map(s => s[0]), more };
+        PL.explore.mount(context, spec, { card, store, write, bookKey, exit: exitExplore, turn });
+        fit();
+        const resize = () => { clearTimeout(timer); timer = setTimeout(fit, 140); };
+        addEventListener("resize", resize);
+        context.dispose?.(() => {
+          clearTimeout(timer); removeEventListener("resize", resize); document.removeEventListener("click", outside);
+          view.classList.remove("show-more");
+        });
+        return;
+      }
+      warning.textContent = "探索教材尚未載入。可先自由操作，再重新整理。";
     }
 
     /* 拉過六成的範圍就算看過，這時才公布答案 */
@@ -510,7 +550,6 @@
       const room = innerHeight - (visual.getBoundingClientRect().top + scrollY) - (cap ? cap.offsetHeight : 0) - (rd ? Math.min(150, rd.offsetHeight) : 0) - 34;
       wrap.style.maxWidth = Math.round(Math.max(460, room / ratio + 12)) + "px";
     }
-    let timer = 0;
     const resized = () => { clearTimeout(timer); timer = setTimeout(() => { fit(); quiet(); if (api && api.rerender) { try { api.rerender(); } catch (e) {} } }, 140); };
     addEventListener("resize", resized);
 

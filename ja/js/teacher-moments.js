@@ -27,7 +27,8 @@
       })) };
     }
     const a = Number.isFinite(rel?.from) ? rel.from : slider.min;
-    const b = Number.isFinite(rel?.to) ? rel.to : slider.max;
+    // 彈道擺的碰後擺高須落在擺長內；上緣 100 g 時已超出小幅擺升的模型範圍。
+    const b = c.id === "ballistic-pendulum" && !legacy ? 0.020 : Number.isFinite(rel?.to) ? rel.to : slider.max;
     const at = n => Number((slider.from0 + Math.round((n - slider.from0) / slider.step) * slider.step).toPrecision(12));
     const mid = slider.initial > a && slider.initial < b ? slider.initial : (a + b) / 2;
     const values = [...new Set([a, mid, b].map(at))];

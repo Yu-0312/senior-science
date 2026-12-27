@@ -20,7 +20,7 @@
     siteUrl: "https://senior-science.vercel.app/ja/",
 
     /* 版本號：同時用於快取破壞與 Service Worker */
-    build: "20261227-2157"
+    build: "20261227-2221"
   };
 
   /*

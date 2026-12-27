@@ -991,7 +991,14 @@
     });
 
     cv.onResize(() => draw()); draw();
-    return { stop() { clock.stop(); cv.destroy(); }, rerender: () => draw() };
+    // 探索筆記重播原始樣本，回頭看時不重新取亂數。
+    function sampleBatch(saved) {
+      clearRecords();
+      if (saved?.length) { readings = saved.slice(); draw(); }
+      else bFill.click();
+      return readings.slice();
+    }
+    return { sampleBatch, stop() { clock.stop(); cv.destroy(); }, rerender: () => draw() };
   }});
 
 

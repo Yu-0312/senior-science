@@ -992,7 +992,7 @@
       f => (Math.sqrt(0.5) + f * (Math.sqrt(50) - Math.sqrt(0.5))) ** 2);
     const row = PL.ui.buttonRow(L.controls);
     const bCount = PL.ui.button(row, "計數一次", () => countOnce(), { primary: true });
-    PL.ui.button(row, "連續計數 8 次", () => {
+    const bFill = PL.ui.button(row, "連續計數 8 次", () => {
       for (let i = 0; i < 8; i++) countOnce(true);
       draw();
     });
@@ -1193,6 +1193,13 @@
     resetLive();
     cv.onResize(() => draw()); chart.onResize(() => draw()); draw();
     clock = PL.motion.clock(dt => { stepLive(dt); draw(); });
-    return { stop() { clock.stop(); cv.destroy(); chart.destroy(); }, rerender: () => draw() };
+    // 探索筆記重播原始樣本，回頭看時不重新取亂數。
+    function sampleBatch(saved) {
+      clearTrials();
+      if (saved?.length) { trials = saved.slice(); draw(); }
+      else bFill.click();
+      return trials.slice();
+    }
+    return { sampleBatch, stop() { clock.stop(); cv.destroy(); chart.destroy(); }, rerender: () => draw() };
   }});
 })();

@@ -1270,7 +1270,8 @@
     return next;
   }
   /* 自學版的版面：一步一步（預設，js/sim-path.js）或一次看全部 */
-  const stepwise = () => store.get("pl-layout", "path") !== "all";
+  const exploreRequested = () => /[?&]explore=1(?:&|$)/.test(location.hash);
+  const stepwise = () => exploreRequested() || store.get("pl-layout", "path") !== "all";
   window.addEventListener("pl-layout", () => { if (currentId) openExp(currentId); });
   window.addEventListener("pl-formula", e => showFormula(e.detail.box, e.detail.src));
 
@@ -1370,7 +1371,11 @@
         loadScript(versioned("js/teacher-index.js")), ensureCss("css/lesson.css"), loadScript(versioned("js/teacher-presets.js"))
       ]), closeStageMenu);
     });
-    const ready = Promise.all([ensureExperiment(exp.id), formula, teaching]).then(([state]) => state);
+    const exploring = !stageFlag() && exploreRequested() && ensureEngine().then(async ok => {
+      if (ok) await Promise.all([ensureCss("css/explore.css").catch(err => console.warn(err)), ...["js/teacher-moments.js", "js/teacher-presets.js", "js/teacher-questions.js", "js/explore-checks.js", "js/sim-explore.js"]
+        .map(file => loadScript(versioned(file)).catch(err => console.warn(err)))]);
+    });
+    const ready = Promise.all([ensureExperiment(exp.id), formula, teaching, exploring]).then(([state]) => state);
     ready.then(state => {
       if (token !== openToken) return;
       simRoot.innerHTML = "";
@@ -1653,7 +1658,7 @@
   function startDwell(id) {
     cancelDwell();
     dwellId = id;
-    dwellTimer = setTimeout(() => { if (dwellId === id) completeExperiment(id); }, DWELL_MS);
+    if (!exploreRequested()) dwellTimer = setTimeout(() => { if (dwellId === id) completeExperiment(id); }, DWELL_MS);
     // 動手調整任何參數就立刻算數，不必等滿時間。
     const simRoot = $("#sim-root");
     if (!simRoot) return;
@@ -1662,7 +1667,7 @@
      * （步進器的初始化、情境預設），以前這些也被當成動手操作：拋體運動一打開就被記成做過，
      * 用方向鍵掃過去照樣會把進度灌滿。
      */
-    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices, .step-fallback"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
+    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices, .step-fallback, .path-explore-entry, .explore-nav, .explore-exit"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
     dwellAbort = typeof AbortController === "function" ? new AbortController() : null;
     ["pointerdown", "input", "change"].forEach(type =>
       simRoot.addEventListener(type, onInteract, dwellAbort ? { passive: true, signal: dwellAbort.signal } : { once: true, passive: true })
@@ -2516,6 +2521,7 @@
     // 老師可直接把某個節點的網址放進講義，普通的實驗連結依舊用自學版開啟。
     const teach = new URLSearchParams(location.hash.split("?")[1] || "").get("teach");
     if (/^[1-9]\d?$/.test(teach)) setStageFlag(true);
+    else if (exploreRequested()) setStageFlag(false);
     const current = currentId ? byId[currentId] : null;
     if (shouldShowCheckpoint(current && current.mod, target.mod)) {
       quiz().checkpoint(current.mod, target.mod, id);

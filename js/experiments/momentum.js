@@ -149,7 +149,15 @@
       rStat.set(se.get() >= 0.99 ? "彈性碰撞" : se.get() <= 0.01 ? "完全非彈性" : "非彈性碰撞");
     }
     cv.onResize(draw); run.anim.start();
-    return { moments: run.moments, stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
+    function exploreReadings() {
+      const { x1, x2, v1, v2 } = run.state;
+      return [
+        ["兩車緩衝器間距", PL.fmt(x2 - x1, 2) + " m"],
+        ["滑車 m₁ 的速度", PL.minus(PL.fmt(v1, 2)) + " m/s"],
+        ["滑車 m₂ 的速度", PL.minus(PL.fmt(v2, 2)) + " m/s"]
+      ];
+    }
+    return { moments: run.moments, exploreReadings, stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 動量守恆（動量向量與長條） */
@@ -279,8 +287,18 @@
       { label: "停止施力", note: "長方形的面積等於衝量。用質量乘上速度變化，兩個結果相同嗎？", apply() { seek(sDt.get()); } },
       { label: "滑行中", note: "風扇停了，車仍等速前進。這段時間沒有新增衝量，動量維持不變。", apply() { seek(sDt.get() + 0.25); } }
     ];
+    function exploreReadings() {
+      const F = sF.get(), Dt = sDt.get(), m = sM.get();
+      const accumulated = F * Math.min(t, Dt), total = F * Dt;
+      return [
+        ["已累積衝量", PL.fmt(accumulated, 3) + " N·s"],
+        ["當前速度", PL.fmt(accumulated / m, 2) + " m/s"],
+        ["全程衝量 J=FΔt", PL.fmt(total, 3) + " N·s"],
+        ["全程速度變化 Δv", PL.fmt(total / m, 2) + " m/s"]
+      ];
+    }
     cv.onResize(draw); draw();
-    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, exploreReadings, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 二維碰撞 */
@@ -423,8 +441,13 @@
         apply() { adjusted = seek(phase); }
       };
     });
+    function exploreReadings() {
+      // 檯面只有模型座標，以兩球相切時的球心距為基準，避免把畫布像素當作公尺。
+      const distance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      return [["球心距（以半徑和為準）", PL.fmt(distance / (p1.r + p2.r), 2) + " 倍"]];
+    }
     cv.onResize(draw); anim.start();
-    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, exploreReadings, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 反衝與爆炸 */

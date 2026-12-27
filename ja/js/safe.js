@@ -161,6 +161,14 @@
     if (key.startsWith("pl-numeric-")) return Number.isSafeInteger(v) && v >= 0;
     if (key === "pl-path") return isPlain(v) && (!Object.keys(v).length || !!Object.keys(cleanPaths(v)).length);
     // 練到哪一題、數字草稿與操作區間各自存檔，一筆格式錯誤不能覆蓋有效的進度。
+    if (key.startsWith("pl-path-explore-")) return isPlain(v) && v.rev === 1 &&
+      Number.isInteger(v.at) && v.at >= 0 && typeof v.solved === "boolean" &&
+      Array.isArray(v.rows) && v.rows.length <= 12 && v.at <= v.rows.length &&
+      v.rows.every(r => isPlain(r) && typeof r.note === "string" && r.note.length <= 180 &&
+        (r.samples === undefined || (Array.isArray(r.samples) && r.samples.length <= 20 &&
+          r.samples.every(n => Number.isFinite(n) && n >= 0 && n <= 1000000))) &&
+        Array.isArray(r.cells) && r.cells.length > 0 && r.cells.length <= 32 && r.cells.every(pair =>
+          Array.isArray(pair) && pair.length === 2 && pair.every(t => typeof t === "string" && t.length <= 240)));
     if (key.startsWith("pl-path-use-")) {
       const id = key.slice("pl-path-use-".length);
       return v === "exam" || v === "challenge" || (typeof v === "string" && v.startsWith(id) && /^-(?:[qmw]\d+|num)$/.test(v.slice(id.length)));

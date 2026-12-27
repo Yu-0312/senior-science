@@ -665,3 +665,6 @@ body.stage-only:has(.moments.is-guided:not([hidden])) .stage-keys { display: non
   .moments.is-guided .guide-question { font-size: 16px; }
   .moments.is-guided .guide-answer { line-height: 1.35; }
 }
+
+.path-card > .path-explore-entry { align-self: flex-start; margin: 0 0 10px; padding: 0 14px; border: 1px solid var(--border); border-radius: 14px; }
+.path-card > .path-explore-entry::after { content: "  ⟶"; }

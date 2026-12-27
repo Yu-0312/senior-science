@@ -149,7 +149,15 @@
       rStat.set(se.get() >= 0.99 ? "弾性衝突" : se.get() <= 0.01 ? "完全非弾性" : "非弾性衝突");
     }
     cv.onResize(draw); run.anim.start();
-    return { moments: run.moments, stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
+    function exploreReadings() {
+      const { x1, x2, v1, v2 } = run.state;
+      return [
+        ["台車の緩衝器の間隔", PL.fmt(x2 - x1, 2) + " m"],
+        ["台車 m₁ の速度", PL.minus(PL.fmt(v1, 2)) + " m/s"],
+        ["台車 m₂ の速度", PL.minus(PL.fmt(v2, 2)) + " m/s"]
+      ];
+    }
+    return { moments: run.moments, exploreReadings, stop() { run.anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 動量守恆（動量向量與長條） */
@@ -279,8 +287,18 @@
       { label: "力を止める", note: "長方形の面積が力積です。質量に速度の変化を掛けた値と一致しますか？", apply() { seek(sDt.get()); } },
       { label: "惰性走行中", note: "ファンが止まっても台車は等速で進みます。この間の力積はゼロで、運動量は一定です。", apply() { seek(sDt.get() + 0.25); } }
     ];
+    function exploreReadings() {
+      const F = sF.get(), Dt = sDt.get(), m = sM.get();
+      const accumulated = F * Math.min(t, Dt), total = F * Dt;
+      return [
+        ["この時点までの力積", PL.fmt(accumulated, 3) + " N·s"],
+        ["いまの速度", PL.fmt(accumulated / m, 2) + " m/s"],
+        ["全区間の力積 J=FΔt", PL.fmt(total, 3) + " N·s"],
+        ["全区間の速度変化 Δv", PL.fmt(total / m, 2) + " m/s"]
+      ];
+    }
     cv.onResize(draw); draw();
-    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, exploreReadings, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 二維碰撞 */
@@ -423,8 +441,13 @@
         apply() { adjusted = seek(phase); }
       };
     });
+    function exploreReadings() {
+      // 檯面只有模型座標，以兩球相切時的球心距為基準，避免把畫布像素當作公尺。
+      const distance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      return [["球の中心間距離（半径の和を基準）", PL.fmt(distance / (p1.r + p2.r), 2) + " 倍"]];
+    }
     cv.onResize(draw); anim.start();
-    return { moments, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { moments, exploreReadings, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 
   /* 反衝與爆炸 */

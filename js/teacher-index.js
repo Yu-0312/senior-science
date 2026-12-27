@@ -40,7 +40,7 @@ window.PhysicsLab.teacherIndex = {
   "impulse": {"kind":"time","title":"關鍵時刻","steps":[["起點","風扇車還沒動。先看力與時間圍成的長方形，預測最後的速度。"],["施力一半","力保持不變。虛線左側的面積是總衝量的一半，當前速度也達到末速的一半。"],["停止施力","長方形的面積等於衝量。用質量乘上速度變化，兩個結果相同嗎？"],["滑行中","風扇停了，車仍等速前進。這段時間沒有新增衝量，動量維持不變。"]]},
   "collision2d": {"kind":"time","title":"關鍵時刻","steps":[["起點","白球往右，紅球原本靜止。兩球在上下方向的總動量是多少？"],["碰撞前","兩球就要交換衝量了。看連接球心的虛線，預測紅球會往哪裡走。"],["碰撞瞬間","兩球受到大小相等、方向相反的衝量。紅球原本靜止，所以沿球心連線飛出。"],["碰撞後","兩球等質量、其中一球原本靜止時，彈性斜碰後的夾角是 90°。若有一球停住，夾角就沒有定義。"]]},
   "recoil": {"kind":"compare","title":"砲身質量 M","steps":[["4 kg"],["16 kg"],["30 kg"]]},
-  "ballistic-pendulum": {"kind":"compare","title":"子彈質量 m","steps":[["0.005 kg"],["0.010 kg"],["0.100 kg"]]},
+  "ballistic-pendulum": {"kind":"compare","title":"子彈質量 m","steps":[["0.005 kg"],["0.010 kg"],["0.020 kg"]]},
   "center-of-mass": {"kind":"compare","title":"右側質量","steps":[["1 kg"],["7 kg"],["10 kg"]]},
   "force-time-profile": {"kind":"compare","title":"作用時間 Δt","steps":[["0.10 s"],["1 s"],["4 s"]]},
   "rocket-equation": {"kind":"compare","title":"噴氣速度 vₑ","steps":[["500 m/s"],["2400 m/s"],["5000 m/s"]]},

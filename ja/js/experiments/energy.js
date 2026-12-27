@@ -135,9 +135,11 @@
       energyBars(cv, 40, gy + 60, W - 120, [{ label: "合力のした仕事", v: Wnet, c: MC() }, { label: "運動エネルギー K", v: K, c: KEc }], Math.max(Wnet, K, 10));
       D.text(ctx, "W合力 = (F − f)·s = (" + F + " − " + f + ")·s　　K = ½mv²", 40, gy + 120, { color: PL.col("text-dim"), size: 11 });
       PL.ui.caption(cv, "合力のした仕事 = 運動エネルギーの変化：2 本のバーはいつも同じ長さ");
-      rWn.set(Wnet, 1); rK.set(K, 1); rV.set(v, 2);
+      // 逐格累加和直接平方在半刻度兩側可能只差數個 ulp，避免同一結果顯示成不同數字。
+      const same = Math.abs(Wnet - K) < 1e-12 * Math.max(1, K);
+      rWn.set(same ? K : Wnet, 1); rK.set(K, 1); rV.set(v, 2);
     }
-    const anim = PL.loop(dt => { if (dt) { const F = sF.get(), f = sFr.get(), m = sM.get(); const net = F - f; const a = net / m; const dx = Math.max(0, v) * dt + 0.5 * a * dt * dt; v += a * dt; x += Math.max(0, dx); Wnet += net * Math.max(0, dx); if (x >= 16) { x = 16; rp.end(); } } draw(); });
+    const anim = PL.loop(dt => { if (dt) { const F = sF.get(), f = sFr.get(), m = sM.get(); const net = F - f; const a = net / m; const next = Math.max(0, v + a * dt); const dx = a < 0 && next === 0 ? -v * v / (2 * a) : (v + next) * dt / 2; v = next; x += dx; Wnet += net * dx; if (x >= 16) { x = 16; rp.end(); } } draw(); });
     // 拉到 16 m 尺的盡頭就停；把小車拖回起點（或再按「施力」）重新開始
     rp = PL.motion.replay(cv, { loop: anim, label: "台車（始点までもどすとやり直し）",
       snapshot: () => ({ x, v, Wnet }), restore: q => { x = q.x; v = q.v; Wnet = q.Wnet; },
