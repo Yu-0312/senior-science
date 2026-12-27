@@ -1374,7 +1374,7 @@
     PL.ui.note(L.controls,
       "棒 1 が磁場の中で磁力線を横切ると、回路に誘導電流が流れます。速い棒は磁場から受ける力でブレーキがかかり、遅い棒は押されます。" +
       "v–t グラフの 2 本の線が同じ水平線に近づくことに注目します。それが運動量保存で計算した共通の速さで、" +
-      "減った運動エネルギーは回路のジュール熱になります。B や R を変えても、近づくまでの「時間」が変わるだけで、どこに近づくかは変わりません。");
+      "B や R を変えると、2 本の棒が同じ速さになるまでの時間が変わります。速い棒が先に遅い棒に追いついてぶつかると、衝突でも運動エネルギーが失われます。ジュール熱に数えるのは電流によって生じる熱だけです。");
 
     const rEmf = PL.ui.readout(L.readouts, { label: "誘導起電力 ε", unit: "V" });
     const rI = PL.ui.readout(L.readouts, { label: "誘導電流 I", unit: "A" });
@@ -1385,18 +1385,18 @@
     const Lm = 0.8, M1 = 1, M2 = 1;
     // 棒1 的起點。間距要比「靠磁場收斂要多滑的距離」v₀·R/(2B²L²) 長：一打開的設定是 1.6 m，
     // 兩條線才會慢慢靠攏；以前的設定要滑 7 m，0.4 秒就撞在一起，看不到收斂
-    const START = 0.6, SPAN = 4;
+    const START = 0.6, SPAN = 4, CONTACT = 0.3;
     // 導軌長度對應的像素比例：窄螢幕縮小，畫面上至少看得到 5.2 m 的導軌，兩棒不會還沒追上就跑出去
-    const pxPerM = () => Math.min(110, (cv.W - 96) / 5.2);
-    let v1 = 0, v2 = 0, x1 = 0, x2 = 0, t = 0, settled = 0, merged = false, vStar = 0, KE0 = 0;
+    const pxPerM = () => PL.clamp((cv.W - 96) / 5.2, 1, 110);
+    let v1 = 0, v2 = 0, x1 = 0, x2 = 0, t = 0, settled = 0, impactLoss = 0, vStar = 0, KE0 = 0;
     let history = [];
 
     function reset() {
       v1 = sV0.get(); v2 = 0;
       KE0 = 0.5 * M1 * v1 * v1;
       vStar = M1 * v1 / (M1 + M2);
-      x1 = START; x2 = 2.6; merged = false;    // 公尺
-      t = 0; settled = 0; history = [];
+      x1 = START; x2 = 2.6; impactLoss = 0;    // 公尺
+      t = 0; settled = 0; history = [[0, v1, v2]];
     }
     reset();
 
@@ -1408,7 +1408,9 @@
       const B = sB.get(), R = sR.get();
       const emf = B * Lm * (v1 - v2), I = emf / R, F = B * Lm * I;
       const rail1 = 78, rail2 = 234, rx0 = 56, rx1 = W - 40;
-      const mToPx = x => rx0 + x * pxPerM();
+      // 弱磁場下兩棒可能在到達畫面右邊時仍有速度差，讓視窗跟著它們前進。
+      const offset = Math.max(0, x2 - (rx1 - rx0) / pxPerM() + 0.6);
+      const mToPx = x => rx0 + (x - offset) * pxPerM();
 
       /* 俯視的實驗桌：導軌下方鋪一整片磁鐵，磁場垂直穿入桌面（×） */
       AP.deskTop(ctx, 0, 0, W, 282);
@@ -1427,35 +1429,47 @@
         }
       }
       ctx.restore();
-      D.text(ctx, "磁石：B は机の面に垂直で奥向き（×）", rx1 - 8, rail2 - 10, { color: "rgba(226,206,255,0.9)", size: 10, align: "right", weight: "700" });
 
       // 兩條導軌（鋼條）
       AP.steel(ctx, rx0, rail1, rx1 - rx0, 7, 4);
       AP.steel(ctx, rx0, rail2, rx1 - rx0, 7, 4);
+      // 導軌上的半公尺刻度跟著視窗移動，兩棒同速後仍看得出在前進。
+      for (let px = mToPx(Math.ceil(offset * 2) / 2); px < rx1; px += pxPerM() / 2) {
+        D.line(ctx, px, rail2 + 2, px, rail2 + 6, "rgba(30,40,50,0.6)", 1);
+      }
 
       // 導體棒：1 號（主色）、2 號（紫）
       const rod = (xm, tint, lab) => {
         const px = mToPx(xm);
-        const g = ctx.createLinearGradient(px - 5, 0, px + 5, 0);
-        g.addColorStop(0, "rgba(255,255,255,0.35)");
         const cg = ctx.createLinearGradient(px - 6, 0, px + 6, 0);
         cg.addColorStop(0, "rgb(150,86,40)"); cg.addColorStop(0.45, "rgb(236,170,110)"); cg.addColorStop(1, "rgb(140,80,36)");
         ctx.fillStyle = cg; AP.rrPath(ctx, px - 6, rail1 - 8, 12, rail2 - rail1 + 16, 5); ctx.fill();
         ctx.strokeStyle = "rgba(60,30,10,0.7)"; ctx.lineWidth = 1; ctx.stroke();
         ctx.fillStyle = tint; ctx.fillRect(px - 6, rail1 - 8, 12, 6); ctx.fillRect(px - 6, rail2 + 2, 12, 6);
         const near = Math.abs(x2 - x1) * pxPerM() < 40, left = lab === "棒 1";      // 兩棒靠在一起時，名字往兩邊讓
-        D.text(ctx, lab, near ? px + (left ? 6 : -6) : px, rail2 + 24, { color: tint, size: 10.5, align: near ? (left ? "right" : "left") : "center", weight: "700" });
-        // 速度箭頭
-        const vpx = (lab === "棒 1" ? v1 : v2) * 16;
-        if (Math.abs(vpx) > 4) D.arrow(ctx, px, rail1 - 22, px + vpx, rail1 - 22, { color: tint, width: 2.2, label: "v", lsize: 10 });
+        D.text(ctx, lab, px, rail2 + 24, { color: tint, size: 10.5, align: near ? (left ? "right" : "left") : "center", weight: "700" });
         return px;
       };
-      const p1 = rod(Math.min(x1, x2 - 0.35), c, "棒 1");
-      const p2 = rod(Math.max(x2, x1 + 0.35), PL.col("accent-3"), "棒 2");
-      p1Start = mToPx(START); grip.place(p1 + v1 * 16, rail1 - 22);
+      // 棒寬畫成 12 px，接觸時兩個內緣正好相接。
+      const inset = CONTACT / 2 - 6 / pxPerM();
+      const p1 = rod(x1 + inset, c, "棒 1");
+      const p2 = rod(x2 - inset, PL.col("accent-3"), "棒 2");
+      const spaces = [[rx0, p1 - 8], [p1 + 8, p2 - 8], [p2 + 8, rx1]];
+      const [from, to] = spaces.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a);
+      D.text(ctx, to - from > 185 ? "磁石：B は机の面に垂直で奥向き（×）" : "B ×", to - 4, rail2 - 10,
+        { color: "rgba(226,206,255,0.9)", size: 10, align: "right", weight: "700" });
+      // 同速且靠攏時只畫一支共同速度箭頭，其餘時候把相疊的兩支錯開。
+      const vk = Math.min(16, (W - p1 - 24) / v1, (W - p2 - 24) / Math.max(0.01, v2));
+      const tight = p2 - p1 < v1 * vk + 20;
+      D.arrow(ctx, p1, rail1 - 22, p1 + v1 * vk, rail1 - 22, { color: c, width: 2.2, label: tight && settled ? "v*" : "v", lsize: 10 });
+      if (v2 * vk > 4 && !(tight && settled)) {
+        const y = tight ? rail1 + 55 : rail1 - 22;
+        D.arrow(ctx, p2, y, p2 + v2 * vk, y, { color: PL.col("accent-3"), width: 2.2, label: "v", lsize: 10 });
+      }
+      p1Start = mToPx(START + inset);
+      if (settled) grip.hide(); else grip.place(p1 + v1 * vk, rail1 - 22);
       // 磁力箭頭：快棒受力與運動反向（煞車）、慢棒同向（推動）——兩棒力大小相等、方向相反
-      const Fnow = sB.get() * Lm * Math.abs(sB.get() * Lm * (v1 - v2) / Math.max(0.05, sR.get()));
-      const Flen = Math.min(44, 6 + Fnow * 26);
+      const Flen = Math.min(44, 6 + Math.abs(F) * 26);
       if (Flen > 9) {
         const dir1 = Math.sign(v1 - v2 || 1);
         D.arrow(ctx, p1, rail1 - 40, p1 - dir1 * Flen, rail1 - 40, { color: PL.col("danger"), width: 2.2, label: "F₁", lsize: 10 });
@@ -1486,7 +1500,7 @@
       const bx = 44, byB = 292, bw = W - 88, bh = H - byB - 26;
       const g = PL.graph(cv, { x: bx, y: byB, w: bw, h: bh }, { x0: Math.max(0, t - SPAN), x1: Math.max(SPAN, t), y0: 0, y1: Math.max(1.2, sV0.get() * 1.15) });      // 前 4 秒從左邊畫起，之後整個窗往前捲
       g.frame({ title: "v – t：2 本の棒は運動量保存で決まる共通の速さ v* に近づく", xlabel: "t (s)" }); g.grid(4, 2);
-      const win = history.filter(p => p[0] > t - SPAN);
+      const win = history.filter(p => p[0] >= t - SPAN);
       if (win.length > 1) {
         g.curve(win.map(p => [p[0], p[1]]), { color: c, width: 2.1 });
         g.curve(win.map(p => [p[0], p[2]]), { color: PL.col("accent-3"), width: 2.1 });
@@ -1495,41 +1509,48 @@
       D.text(ctx, "v* = " + PL.fmt(vStar, 2) + " m/s（運動量保存）", bx + bw - 6, g.Y(vStar) - 6, { color: PL.col("ok"), size: 9.5, align: "right" });
       g.dot(t, v1, { color: c, glow: c });
 
-      // 收斂提示
+      // 先撞上的話，兩棒黏在一起也會損失動能，這一部分不屬於迴路的焦耳熱。
+      const Q = Math.max(0, KE0 - 0.5 * M1 * v1 * v1 - 0.5 * M2 * v2 * v2 - impactLoss);
       if (settled > 0) {
-        D.text(ctx, (merged ? "2 本の棒がふれた" : "磁場で運動量のやりとりが終わった") + "：共通の速さ v* = " + PL.fmt(vStar, 2) + " m/s でいっしょに進み、電流は 0", W / 2, 22,
+        const result = W < 460 ? "v* = " + PL.fmt(vStar, 2) + " m/s     I = 0 A"
+          : (impactLoss ? "2 本の棒がふれた" : "磁場で運動量のやりとりが終わった") + "：共通の速さ v* = " + PL.fmt(vStar, 2) + " m/s でいっしょに進み、電流は 0";
+        D.text(ctx, result, W / 2, 22,
           { color: PL.col("ok"), size: 11.5, align: "center", weight: "700" });
-        D.text(ctx, "減った運動エネルギー " + PL.fmt(KE0 - 0.5 * (M1 + M2) * vStar * vStar, 3) + " J は回路のジュール熱になった", W / 2, 38,
+        const energy = impactLoss ? "衝突での損失 " + PL.fmt(impactLoss, 3) + " J、ジュール熱 " + PL.fmt(Q, 3) + " J"
+          : "減った運動エネルギー " + PL.fmt(Q, 3) + " J は回路のジュール熱になった";
+        D.text(ctx, energy, W / 2, 38,
           { color: PL.col("text-faint"), size: 10.5, align: "center" });
       }
 
       rEmf.set(Math.abs(emf), 2); rI.set(Math.abs(I), 2); rF.set(Math.abs(F), 2);
-      const Q = Math.max(0, KE0 - 0.5 * M1 * v1 * v1 - 0.5 * M2 * v2 * v2);
       rQ.set(Q, 3);
     }
 
     const anim = PL.loop(dt => {
       if (dt) {
         t += dt;
-        const B = sB.get(), R = sR.get();
-        const emf = B * Lm * (v1 - v2), I = emf / R, F = B * Lm * I;
-        // 磁力：快棒減速、慢棒加速（一對交互作用，靠磁場傳遞動量）
-        v1 -= (F / M1) * dt * Math.sign(v1 - v2 || 1);
-        v2 += (F / M2) * dt * Math.sign(v1 - v2 || 1);
-        x1 += v1 * dt; x2 += v2 * dt;
-        /*
-         * 磁場收斂需要的滑行距離（v₀·mR/B²L²）常常超過導軌長度，
-         * 棒1 會先追上棒2 —— 接觸瞬間是完全非彈性合併，動量守恆給出
-         * 與磁場收斂完全相同的 v*；之後一起等速前進、電流歸零。
-         */
-        if (x1 > x2 - 0.3) {
-          x1 = x2 - 0.3;
-          if (Math.abs(v1 - v2) > 0.02) { v1 = v2 = (M1 * v1 + M2 * v2) / (M1 + M2); merged = true; }
+        // 質心等速，相對速度 u 滿足 du/dt = −ku。逐格取解析解，快轉或中途調 B、R 時也守恆。
+        const mass = M1 + M2, mu = M1 * M2 / mass;
+        const k = (sB.get() * Lm) ** 2 / (sR.get() * mu), u = v1 - v2;
+        const gap = Math.max(0, x2 - x1 - CONTACT);
+        const advance = -u * Math.expm1(-k * dt) / k;
+        const dx = Math.min(gap, advance);
+        x1 += vStar * dt + M2 / mass * dx;
+        x2 += vStar * dt - M1 / mass * dx;
+        let next = u * Math.exp(-k * dt);
+        if (u > 0 && advance >= gap) {
+          // 接觸前 du/dx = −k，碰後完全非彈性合併。圖上在實際撞擊時刻畫出速度跳變。
+          const hit = u - k * gap, at = t - dt - Math.log1p(-k * gap / u) / k;
+          impactLoss = 0.5 * mu * hit * hit;
+          history.push([at, vStar + M2 / mass * hit, vStar - M1 / mass * hit], [at, vStar, vStar]);
+          next = 0;
         }
-        if (Math.abs(v1 - v2) < 0.02 && v1 > 0) {
-          if (settled === 0) v1 = v2 = vStar;
+        v1 = vStar + M2 / mass * next;
+        v2 = vStar - M1 / mass * next;
+        if (next < 0.0005) {    // 已低於電表顯示精度
+          v1 = v2 = vStar;
           settled += dt;
-          if (settled > 3.4 || x2 > (cv.W - 96) / pxPerM() - 0.15) reset();      // 滑到導軌盡頭就從頭再來一次
+          if (settled > 3.4) reset();
         } else settled = 0;
         history.push([t, v1, v2]);
         if (history.length > 1200) history.shift();

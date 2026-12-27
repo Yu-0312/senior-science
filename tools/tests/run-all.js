@@ -43,7 +43,9 @@ files.forEach(f => {
   } catch (e) {
     const out = String(e.stdout || "") + String(e.stderr || "");
     console.log("✗ " + f.padEnd(24) + "失敗");
-    (out.match(/^\s*✗.*$/gm) || []).slice(0, 6).forEach(l => console.log("     " + l.trim()));
+    const errors = out.match(/^\s*✗.*$/gm);
+    const detail = errors || String(e.stderr || e.message || out).split("\n").filter(Boolean);
+    detail.slice(0, 6).forEach(l => console.log("     " + l.trim().slice(0, 350)));
     failed.push(f);
     fail += 1;
   }

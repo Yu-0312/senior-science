@@ -4,8 +4,10 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261227-1452";
-const CACHE = "physics-lab-ja-" + BUILD;
+const BUILD = "20261227-1702";
+const PAGE_LANG = "ja";
+const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
+const CACHE = PREFIX + BUILD;
 /* Google Fonts 另放一個不隨 BUILD 清掉的快取：字型檔名含雜湊，不會過期，每次發版都清掉只是讓學生白白再下載一次 */
 const CDN_CACHE = "physics-lab-cdn-v1";
 /* 第三方快取的上限：中文字型切成上百個 unicode-range 檔，逛久了會一直累積，超過就從最舊的刪 */
@@ -19,8 +21,6 @@ async function trimCdnCache() {
 const CORE = ["./", "index.html", "licensing.html", "manifest.json"];
 const VERSIONED = [
   "css/style.css",
-  "css/bench.css",
-  "css/formula.css",
   "css/homework.css",
   "css/sheet.css",
   "js/site-config.js",
@@ -34,10 +34,16 @@ const VERSIONED = [
   "js/open-curriculum.js",
   "js/school-curriculum.js",
   "js/exam-curriculum.js",
-  "js/question-bank.js",
-  "js/practice.js",
   "js/homework.js",
   "js/search.js",
+  "js/app.js",
+];
+const EXPERIMENTS = [
+  // 首頁與搜尋用不到模擬引擎。使用時才存，或由「下載全部實驗」一次存好。
+  "css/bench.css",
+  "css/formula.css",
+  "js/question-bank.js",
+  "js/practice.js",
   "js/sim-core.js",
   "js/sim-bench.js",
   "js/sim-tools.js",
@@ -52,9 +58,6 @@ const VERSIONED = [
   "js/sim-path.js",
   "js/sim-observe.js",
   "js/teaching-notes.js",
-  "js/app.js",
-];
-const EXPERIMENTS = [
   "js/sim-apparatus.js",      // 器材繪製層：和實驗程式一樣延遲載入
   "js/experiments/kinematics.js",
   "js/experiments/newton.js",
@@ -136,23 +139,23 @@ const EXPERIMENT_ASSETS = EXPERIMENTS.map(path => path + "?v=" + BUILD);
  */
 const SUBAPP_PAGES = ["duo/", "duo/embed.html", "lab.html", "experiments.html"];
 const SUBAPP_VERSIONED = ["duo/duo.css", "duo/duo.js"];
-const OFFLINE_ASSETS = EXPERIMENT_ASSETS
+const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(SUBAPP_VERSIONED.map(path => path + "?v=" + BUILD))
-  .concat(SUBAPP_PAGES);
+  .concat(SUBAPP_PAGES)
+  .map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener("install", e => {
-  e.waitUntil(
-    caches.open(CACHE).then(cache =>
-      // 單一資源失敗（例如新增的檔案還沒上傳）不該讓整個 Service Worker 安裝失敗。
-      Promise.all(ASSETS.map(asset => cache.add(asset).catch(err => console.warn("事前キャッシュをとばしました", asset, err))))
-    ).then(() => self.skipWaiting())
-  );
+  // 更新到一半斷線時，保留原來可用的版本。addAll 全部成功才會寫入，且只預載核心。
+  e.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
+  // 同一網域的不同 scope 共用 Cache Storage。中文版的前綴還包含日文與 CDN，要排除。
+  const obsolete = name => name !== CACHE && name.startsWith(PREFIX) &&
+    !name.startsWith("physics-lab-cdn-") && (PAGE_LANG === "ja" || !name.startsWith("physics-lab-ja-"));
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(obsolete).map(k => caches.delete(k))))
       // 公式改由 js/formula.js 排之後用不到 MathJax：把以前存在學生裝置上的 2 MB 清掉
       .then(() => caches.open(CDN_CACHE)).then(cdn => cdn.keys().then(keys => Promise.all(keys.filter(k => /mathjax/i.test(k.url)).map(k => cdn.delete(k))))).catch(() => {})
       .then(() => self.clients.claim())
@@ -160,28 +163,87 @@ self.addEventListener("activate", e => {
 });
 
 /*
- * 使用者主動要求把全部實驗存起來離線用。
- * 由網頁透過 postMessage 觸發，完成後回報進度，避免使用者以為當掉了。
+ * 以這個語言、版本實際存好的網址為準，連核心也要查。只列鍵，不把檔案內容讀進記憶體。
+ * 手機中途斷線、儲存空間不足或使用者清過快取，重試只會補缺少的檔案。
  */
+async function missingAssets(cache) {
+  const saved = new Set((await cache.keys()).map(req => req.url));
+  return OFFLINE_ASSETS.filter(url => !saved.has(url));
+}
+const total = OFFLINE_ASSETS.length;
+const downloads = new Set();
+let pending;
+async function downloadAll() {
+  const cache = await caches.open(CACHE);
+  const missing = await missingAssets(cache);
+  let done = total - missing.length;
+  async function next() {
+    while (missing.length) {
+      const url = missing.pop();
+      try { await cache.add(url); } catch (e) { continue; }
+      done++;
+      downloads.forEach(client => client.postMessage({ type: "cache-progress", build: BUILD, done, total }));
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, next));
+  return total - (await missingAssets(cache)).length;
+}
 self.addEventListener("message", event => {
   const data = event.data || {};
-  if (data.type !== "cache-all-experiments") return;
-  event.waitUntil(
-    caches.open(CACHE).then(async cache => {
-      let done = 0;
-      for (const asset of OFFLINE_ASSETS) {
-        try { await cache.add(asset); } catch (e) { /* 單一檔案失敗不中斷整體 */ }
-        done += 1;
-        const clients = await self.clients.matchAll();
-        clients.forEach(c => c.postMessage({
-          type: "cache-progress", done, total: OFFLINE_ASSETS.length
-        }));
-      }
-      const clients = await self.clients.matchAll();
-      clients.forEach(c => c.postMessage({ type: "cache-complete", total: OFFLINE_ASSETS.length }));
-    })
-  );
+  const client = event.source;
+  if (client && data.type === "cache-visited") {
+    // 接管的當下先回覆版本。分頁可能已拿到新版 HTML，也可能還在舊引擎上操作。
+    if (event.ports && event.ports[0]) event.ports[0].postMessage(BUILD);
+    if (data.build !== BUILD || !Array.isArray(data.urls)) return;
+    // 只接受此語言和版本原來就允許離線的網址。沿用瀏覽器的 HTTP 快取，單檔失敗不影響其餘檔案。
+    const used = new Set(data.urls);
+    event.waitUntil(caches.open(CACHE).then(async cache => {
+      const missing = await missingAssets(cache);
+      await Promise.allSettled(missing.filter(url => used.has(url)).map(url => cache.add(url)));
+    }).catch(() => {}));
+    return;
+  }
+  if (!client || (data.type !== "cache-status" && data.type !== "cache-all-experiments")) return;
+  const reply = (type, done) => client.postMessage({ type, build: BUILD, done, total });
+  if (data.type === "cache-status" || (data.build && data.build !== BUILD)) {
+    event.waitUntil(caches.open(CACHE).then(missingAssets).then(
+      missing => reply("cache-status", total - missing.length), () => reply("cache-error", 0)));
+    return;
+  }
+  // 同時按下載的分頁共用一份工作；只有按過的分頁才會收到進度。
+  downloads.add(client);
+  if (!pending) pending = downloadAll().finally(() => { pending = null; downloads.clear(); });
+  event.waitUntil(pending.then(done => reply(done === total ? "cache-complete" : "cache-error", done),
+    () => reply("cache-error", 0)));
 });
+
+// 不跨版本或跨語言拿檔案。瀏覽器拒絕讀取快取時，仍可走網路。
+const lookup = (key, cacheName = CACHE) => caches.match(key, { cacheName }).catch(() => undefined);
+
+// 網路回來的 HTML 可能已換版，但新版安裝若中斷，舊版的離線入口仍要能開。
+// 同一版本的頁面只存一次，首次補存才讀正文核對各頁都有的樣式表版本。
+async function storePage(cache, key, response) {
+  if (await cache.match(key)) return;
+  const html = await response.clone().text();
+  if (html.includes('.css?v=' + BUILD + '"')) await cache.put(key, response);
+}
+
+// 網路一回應就交給頁面，背景寫入則由 waitUntil 保護，避免使用者換頁時被中斷。
+function fetchAndStore(event, key, name = CACHE) {
+  let save;
+  const network = fetch(event.request).then(res => {
+    const cdn = name === CDN_CACHE;
+    if (res.status === 200 && (cdn ? res.type !== "opaque" : res.type === "basic")) {
+      const copy = res.clone();
+      // 導覽用去掉參數的網址作鍵，其他資源則直接用 Request。
+      save = caches.open(name).then(cache => typeof key === "string" ? storePage(cache, key, copy) : cache.put(key, copy));
+      if (cdn) save = save.then(trimCdnCache);
+    }
+    return res;
+  });
+  event.waitUntil(network.then(() => save).catch(() => {}));
+  return network;
+}
 
 self.addEventListener("fetch", e => {
   const req = e.request;
@@ -206,16 +268,9 @@ self.addEventListener("fetch", e => {
     const immutable = url.hostname === "fonts.gstatic.com";
     const revalidate = url.hostname === "fonts.googleapis.com";
     if (!immutable && !revalidate) return;   // 其他第三方一律交給瀏覽器，不攔截
-    const store = res => {
-      if (res && res.ok && res.type !== "opaque") {
-        const copy = res.clone();
-        caches.open(CDN_CACHE).then(c => c.put(req, copy)).then(trimCdnCache).catch(() => {});
-      }
-      return res;
-    };
-    e.respondWith(caches.match(req).then(cached => {
+    e.respondWith(lookup(req, CDN_CACHE).then(cached => {
       if (cached && immutable) return cached;
-      const network = fetch(req).then(store).catch(() => cached);
+      const network = fetchAndStore(e, req, CDN_CACHE).catch(() => cached || Response.error());
       return cached || network;
     }));
     return;
@@ -232,13 +287,8 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate" || req.destination === "document") {
     const key = url.origin + url.pathname;
     e.respondWith(
-      fetch(req).then(res => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match(key).then(cached => cached || offlineFallback(url)))
+      fetchAndStore(e, key).then(res => res.status >= 500 ? lookup(key).then(cached => cached || res) : res)
+        .catch(() => lookup(key).then(cached => cached || offlineFallback(url)))
     );
     return;
   }
@@ -246,15 +296,9 @@ self.addEventListener("fetch", e => {
   // 同網域靜態資源：快取優先。帶 ?v=<版本> 的網址內容不會變，有快取就不必再問一次網路；
   // 其餘（圖示、manifest）先給快取、背景更新（stale-while-revalidate）
   e.respondWith(
-    caches.match(req).then(cached => {
+    lookup(req).then(cached => {
       if (cached && url.searchParams.get("v") === BUILD) return cached;
-      const network = fetch(req).then(res => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => cached || Response.error());
+      const network = fetchAndStore(e, req).catch(() => cached || Response.error());
       return cached || network;
     })
   );
@@ -268,11 +312,16 @@ self.addEventListener("fetch", e => {
  * 畫面是一頁沒有樣式、沒有內容的首頁，看起來像網站壞掉。
  * 只有「本來就是首頁」的網址才回首頁；其他頁面回一張說明，並給回首頁的連結。
  */
-const PAGE_LANG = "ja";
 function offlineFallback(url) {
   const scope = new URL(self.registration.scope);
-  const isHome = url.pathname === scope.pathname || url.pathname === scope.pathname + "index.html";
-  if (isHome) return caches.match(scope.href).then(home => home || offlinePage(scope.href));
+  // 關卡入口的 /duo/ 與 /duo/index.html 是同一頁，離線時也接受書籤裡的寫法。
+  for (const dir of ["", "duo/"]) {
+    const base = new URL(dir, scope);
+    if (url.pathname === base.pathname || url.pathname === base.pathname + "index.html") {
+      const alias = url.pathname === base.pathname ? base.href + "index.html" : base.href;
+      return lookup(alias).then(page => page || offlinePage(scope.href));
+    }
+  }
   return offlinePage(scope.href);
 }
 function offlinePage(home) {

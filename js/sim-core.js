@@ -172,15 +172,25 @@
     const a = toDevice(ctx, x, y), b = toDevice(ctx, x + w, y + h);
     if (!a || !b) return;
     const own = luminance(rgb), xa = Math.min(a.x, b.x), xb = Math.max(a.x, b.x), ya = Math.min(a.y, b.y), yb = Math.max(a.y, b.y);
-    const blend = under => alpha > 0.97 ? own : lumOf(grayOf(under) * (1 - alpha) + grayOf(own) * alpha);
+    // 同一塊面上的底色大多連續相同。沿用上一格的混色結果，避免每一格都重算三次冪。
+    const solid = alpha > 0.97, top = solid ? 0 : grayOf(own) * alpha;
+    const blend = under => solid ? own : lumOf(grayOf(under) * (1 - alpha) + top);
     // 半透明的卡片：先看它蓋住的地方原本多亮，再算疊上去之後的亮度
     const cell = (px, py) => map.cells[Math.max(0, Math.min(map.rows - 1, Math.floor(py / INK_CELL))) * map.cols + Math.max(0, Math.min(map.cols - 1, Math.floor(px / INK_CELL)))];
-    const lum = blend(cell((xa + xb) / 2, (ya + yb) / 2));
+    let previous = cell((xa + xb) / 2, (ya + yb) / 2);
+    const lum = blend(previous);
+    let mixed = lum;
     // 格子中心被蓋到才算；只沾到邊就改掉整格的話，框外面緊鄰的標籤會選錯顏色
     const x0 = Math.max(0, Math.ceil(xa / INK_CELL - 0.5)), x1 = Math.min(map.cols - 1, Math.floor(xb / INK_CELL - 0.5));
     const y0 = Math.max(0, Math.ceil(ya / INK_CELL - 0.5)), y1 = Math.min(map.rows - 1, Math.floor(yb / INK_CELL - 0.5));
-    for (let gy = y0; gy <= y1; gy++) {
-      for (let gx = x0; gx <= x1; gx++) { const i = gy * map.cols + gx; map.cells[i] = blend(map.cells[i]); }
+    for (let gy = y0; x0 <= x1 && gy <= y1; gy++) {
+      const row = gy * map.cols;
+      if (solid) { map.cells.fill(own, row + x0, row + x1 + 1); continue; }
+      for (let i = row + x0; i <= row + x1; i++) {
+        const under = map.cells[i];
+        if (under !== previous) { previous = under; mixed = blend(under); }
+        map.cells[i] = mixed;
+      }
     }
     if (!plain) noteBox(map, xa, ya, xb, yb, lum);
   }
@@ -731,7 +741,34 @@
    * 寫入走和學生親手操作同一條路（派發事件），實驗不必知道值是從網址來的。
    */
   function registerState(kind, get, set, extra) {
-    if (buildContext) buildContext.states.push(Object.assign({ kind, get, set, initial: get() }, extra || {}));
+    // 保留滑桿的 min／max getter，換量具後要按新量程還原。
+    if (buildContext) buildContext.states.push(Object.assign(extra || {}, { kind, get, set, initial: get() }));
+  }
+  /* 分享連結與記錄表都從這裡還原。values 是「控制項 → 值」，少了的選項維持原狀。 */
+  function restoreStates(states, values) {
+    const choices = [], numbers = [];
+    let applied = false;
+    states.forEach(s => {
+      const v = values.get(s);
+      if (s.kind === "number") {
+        if (Number.isFinite(v)) numbers.push([s, v]);
+        return;
+      }
+      const valid = typeof v === "string" && (s.multi
+        ? v === "" || v.split(" ").every(n => s.options.includes(n))
+        : s.options.includes(v));
+      choices.push([s, valid ? v : s.get()]);
+      if (valid) applied = true;
+    });
+    if (!applied && !numbers.length) return false;
+    // 切換量具會重設數字，先選量具再調滑桿。衛星、水波槽則會隨滑桿切換情境，
+    // 最後再核對一次選項。只寫有變的值，免得觸發實驗本身的清空或重設。
+    const put = (s, v) => { if (s.get() !== v) s.set(v); };
+    const select = () => choices.forEach(([s, v]) => put(s, v));
+    select();
+    numbers.forEach(([s, v]) => put(s, clamp(v, s.min, s.max)));
+    select();
+    return true;
   }
   const fire = (node, type) => { try { node.dispatchEvent(new Event(type, { bubbles: true })); } catch (e) {} };
   /*
@@ -1786,7 +1823,7 @@
       chips.forEach(x => x.paint());
       if (o.onChange) o.onChange(multi ? [...value] : value);
       fire(row, "input");
-    }, { options: names, mode: modeName(o), labels: o.options.map(op => String(op.label).replace(/<[^>]*>/g, "")) });
+    }, { options: names, multi, mode: modeName(o), labels: o.options.map(op => String(op.label).replace(/<[^>]*>/g, "")) });
     registerControl(() => {
       value = multi ? new Set(initial) : initial;
       chips.forEach(x => x.paint());
@@ -2871,6 +2908,7 @@
     _hooks: {
       onStageCanvas(fn) { canvasHooks.push(fn); },
       onBuilt(fn) { builtHooks.push(fn); },
+      restoreStates,
       current: currentBuild
     },
     // 主題工具：新寫的實驗可直接用，不必再自己判斷深淺色。

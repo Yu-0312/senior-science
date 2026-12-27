@@ -125,9 +125,9 @@
           formula: R`\( \vec{J} = \int \vec{F}\,dt = \Delta \vec{p},\quad F_{avg} = \dfrac{\Delta p}{\Delta t} \)`,
           points: ["衝量為力–時間圖面積", "延長作用時間可減小衝擊力", "安全氣囊與緩衝墊原理", "衝量與動量同單位"] },
         { id: "collision2d", title: "二維碰撞", interactive: I,
-          concept: "平面碰撞時 x、y 兩方向動量各自守恆。調整入射角與瞄準參數，觀察兩球碰後分飛的方向。",
+          concept: "平面碰撞時，x、y 兩方向的動量各自守恆。讓白球撞向靜止的球，調整瞄準參數與質量比，觀察兩球碰後的方向。",
           formula: R`\( \sum p_x = \text{定值},\quad \sum p_y = \text{定值} \)`,
-          points: ["各分量獨立守恆", "等質量彈性碰撞後夾 90°", "撞球檯上的應用", "瞄準參數決定散射角"] },
+          points: ["各分量獨立守恆", "等質量且一球原本靜止，彈性斜碰後夾 90°", "撞球檯上的應用", "瞄準參數決定散射角"] },
         { id: "recoil", title: "反衝與爆炸", interactive: I,
           concept: "靜止系統分裂時各部分動量大小相等、方向相反，總動量仍為零。示範槍枝後座與火箭推進。",
           formula: R`\( 0 = MV + mv,\quad V = -\dfrac{m}{M}\,v \)`,
@@ -470,7 +470,7 @@
     magnetism: [
       { id: "ampere-force", title: "載流導線受的磁力", interactive: I, concept: "載流直導線放在磁場裡會受到磁力；改變電流方向、磁場方向與夾角，觀察受力。", formula: R`\( F=BIL\sin\theta \)`, points: ["力垂直電流與磁場", "夾角 90° 時最大", "反轉電流力反向", "馬達的基礎"] },
       { id: "motional-emf", title: "動生電動勢", interactive: I, concept: "導體棒切割磁力線時，移動電荷受勞侖茲力而兩端產生電位差。", formula: R`\( \varepsilon=BLv \)`, points: ["速度越快電壓越大", "棒長越大電壓越大", "方向可用右手定則", "發電機的局部模型"] },
-      { id: "rail-rods", title: "雙棒導軌：電磁煞車與動量傳遞", interactive: I, concept: "兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被磁力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。", formula: R`\( \varepsilon=BL(v_1-v_2),\quad F=BIL,\quad m_1v_0=(m_1+m_2)v^* \)`, points: ["相對速度才決定感應電動勢", "磁力使快棒減速、慢棒加速", "達共同速度後電流歸零", "動能損失＝迴路焦耳熱"] },
+      { id: "rail-rods", title: "雙棒導軌：電磁煞車與動量傳遞", interactive: I, concept: "兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1向棒2滑動，迴路產生感應電流。磁力使快棒減速、慢棒加速，兩棒的總動量保持不變。若兩棒在同速前相撞，動能損失還要計入碰撞的部分。", formula: R`\( \varepsilon=BL(v_1-v_2),\quad F=BIL,\quad m_1v_0=(m_1+m_2)v^* \)`, points: ["相對速度才決定感應電動勢", "磁力使快棒減速、慢棒加速", "達共同速度後電流歸零", "沒有碰撞時，動能損失等於迴路焦耳熱"] },
       { id: "coil-torque", title: "載流線圈的力矩", interactive: I, concept: "線圈在磁場中兩側受磁力形成力偶，驅動轉子旋轉；改變角度觀察力矩。", formula: R`\( \tau=NIAB\sin\theta \)`, points: ["平面平行磁場時力矩最大", "法線平行磁場時力矩為零", "直流馬達需要換向", "線圈匝數增加力矩增大"] }
     ],
     modern: [

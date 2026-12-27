@@ -109,9 +109,11 @@
    * 老師出的作業（js/homework.js）：這裡只記要做哪幾個實驗。
    * 還沒全部做完之前，在作業裡的實驗按「下一個」走的是作業的順序，最後一個接回作業清單。
    */
-  const finished = id => ((store.object("pl-path")[id] || {}).d || []).includes("use");
   function homework(id) {
-    const h = store.object("pl-hw"), ids = (Array.isArray(h.ids) ? h.ids : []).filter(x => byId[x]), left = ids.filter(x => !finished(x)).length;
+    const h = store.object("pl-hw");
+    if (!Array.isArray(h.ids)) return null;
+    const ids = [...new Set(h.ids.filter(x => typeof x === "string" && byId[x]))].slice(0, 30);
+    const paths = store.object("pl-path"), left = ids.filter(x => !paths[x] || !paths[x].d.includes("use")).length;
     return ids.length && (!id || (left && ids.includes(id))) ? { ids, name: String(h.name || ""), left, at: ids.indexOf(id) } : null;
   }
   /* 前一個或後一個實驗：在作業裡就照作業，選了範圍就跳過範圍外的 */
@@ -130,7 +132,8 @@
   const STUDY_PLAN_KEY = "pl-study-plan";
   const readPlan = () => SAFE.cleanPlan(store.get(STUDY_PLAN_KEY, null), id => !!byId[id]);
 
-  let viewed = new Set(store.strings("pl-progress"));
+  const readViewed = () => new Set(store.strings("pl-progress").filter(id => byId[id]));
+  let viewed = readViewed();
   let currentSim = null;
   let currentId = null;
   let openToken = 0;      // 延遲載入時用來辨識「這次開啟是否仍然有效」
@@ -145,9 +148,8 @@
   }
 
   function dayDiff(start, end) {
-    const a = new Date(start + "T00:00:00");
-    const b = new Date((end || todayKey()) + "T00:00:00");
-    return Math.floor((b - a) / 86400000);
+    // 比的是日曆上的天數，夏令時間開始的那天只有 23 小時。
+    return (Date.parse(end || todayKey()) - Date.parse(start)) / 86400000;
   }
   /* 站台設定（js/site-config.js） */
   const SITE = window.PhysicsLabSite || {};
@@ -171,12 +173,12 @@
    * 之後延遲載入的實驗檔卻會從網路拿到新版（靜態主機不看 ?v=）——舊引擎配新實驗檔可能直接壞掉。
    * 這時要載任何新檔案，就改成整頁重新整理（網址的 #實驗 會保留，等於直接開新版的那個實驗）。
    */
-  let updatePending = false;
+  let updatePending = false, checkingWorker = null;
 
   /* 先下載、不執行。同一個網址只提示一次；已經載過（或正在載）的不必再提示 */
   const preloaded = new Set();
   function preloadScript(src) {
-    if (preloaded.has(src) || loadedFiles.has(src) || updatePending) return;
+    if (preloaded.has(src) || loadedFiles.has(src) || updatePending || checkingWorker) return;
     preloaded.add(src);
     const link = document.createElement("link");
     link.rel = "preload"; link.as = "script"; link.href = src;
@@ -186,6 +188,7 @@
   }
   function loadScript(src) {
     if (loadedFiles.has(src)) return loadedFiles.get(src);
+    if (checkingWorker) return checkingWorker.then(() => loadScript(src));
     if (updatePending) { location.reload(); return new Promise(() => {}); }
     const promise = new Promise((resolve, reject) => {
       const tag = document.createElement("script");
@@ -219,39 +222,55 @@
    * 都只在「建置實驗」時才有事做，首頁用不到。全部延到第一次開實驗前才載：
    * 首次載入少約 45 KB gzip（引擎）＋ 42 KB（外掛）。
    *
-   * 一次把所有 <script> 插進去（async = false）：瀏覽器平行下載、依插入順序執行，
-   * 所以引擎一定先於外掛，外掛的順序也維持原本 index.html 的順序（鉤子依註冊順序執行）。
+   * 先平行預載，等核心就緒才執行外掛。只靠 async = false 的話，核心一旦下載失敗，
+   * 外掛照樣執行，提早 return 卻被記成載入成功，重試後就再也沒有量測台或自學步驟。
    *
    * 引擎和器材層是必要的，載不到就回報失敗；其餘外掛少一支只是少一個輔助功能，不擋實驗。
    * 失敗後下一次開實驗會整組重試（loadScript 不快取失敗）。
    */
   const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/qr.js", "js/sim-share.js"];
-  /* 立體器材、導覽、分享的樣式跟著引擎載入（css/bench.css），首頁不必先下載。載不到也不擋實驗 */
+  /* 失敗時移除連結，下次開實驗可以重抓。逾時先用基本版面，遲到的樣式仍可用。 */
   const lateCss = {};
   function ensureCss(file) {
-    return lateCss[file] || (lateCss[file] = new Promise(resolve => {
-      const link = document.createElement("link");
+    const prev = lateCss[file];
+    if (prev && !prev.timedOut) return prev.ready;
+    if (prev) prev.link.remove();
+    const link = document.createElement("link");
+    const entry = lateCss[file] = { link };
+    entry.ready = new Promise(resolve => {
       link.rel = "stylesheet"; link.href = versioned(file);
-      link.onload = link.onerror = () => resolve(); setTimeout(resolve, 4000);
+      const timeout = setTimeout(() => { entry.timedOut = true; resolve(false); }, 4000);
+      link.onload = () => { clearTimeout(timeout); entry.timedOut = false; entry.ready = Promise.resolve(true); resolve(true); };
+      link.onerror = () => {
+        clearTimeout(timeout);
+        if (lateCss[file] === entry) delete lateCss[file];
+        link.remove(); resolve(false);
+      };
       document.head.appendChild(link);
-    }));
+    });
+    return entry.ready;
   }
   let enginePromise = null;
   function ensureEngine() {
-    const PL = engine();
-    if (PL && PL.apparatus) return Promise.resolve(true);
-    if (!enginePromise) {
-      const optional = f => loadScript(versioned(f)).catch(err => { console.warn(err); });
-      // 插入順序就是執行順序：引擎 → 量測台外殼 → 外掛 → 器材層 → 觀察點（觀察點要在第一個實驗建置前掛好鉤子）
-      const core = loadScript(versioned("js/sim-core.js")), bench = loadScript(versioned("js/sim-bench.js"));      // 105 個實驗靠量測台外殼建起來，和引擎一樣是必要的
-      const addons = ENGINE_ADDONS.map(optional);
-      const apparatus = loadScript(versioned("js/sim-apparatus.js"));
-      addons.push(optional("js/sim-observe.js"), optional("js/sim-path.js"));      // 自學版的步驟排在最後：前面的區塊都插好了才收得起來
-      enginePromise = Promise.all([core, bench, apparatus, ensureCss("css/bench.css")].concat(addons))
-        .then(() => !!(engine() && engine().apparatus))
-        .catch(err => { console.error(err); return false; })
-        .then(ok => { if (!ok) enginePromise = null; return ok; });
-    }
+    if (enginePromise) return enginePromise;
+    const core = loadScript(versioned("js/sim-core.js")), css = ensureCss("css/bench.css");
+    const files = ["js/sim-bench.js", ...ENGINE_ADDONS, "js/sim-apparatus.js", "js/sim-observe.js"];
+    files.concat("js/sim-path.js").forEach(f => preloadScript(versioned(f)));
+    let partial = false;
+    enginePromise = core.then(async () => {
+      const PL = engine();
+      if (!PL) return false;
+      const results = await Promise.all(files.map(f => loadScript(versioned(f)).catch(err => { console.warn(err); return false; })));
+      if (!PL.bench || !PL.apparatus) return false;
+      // 最後才掛自學步驟，確保前面的規律與觀察點已經註冊。缺件時仍能操作完整實驗台。
+      const styled = await css;
+      partial = results.includes(false) || !styled;
+      if (styled && loadedFiles.has(versioned("js/sim-insight.js"))) {
+        await loadScript(versioned("js/sim-path.js")).catch(err => { console.warn(err); partial = true; });
+      }
+      return true;
+    }).catch(err => { console.error(err); return false; })
+      .then(ok => { if (!ok || partial) enginePromise = null; return ok; });
     return enginePromise;
   }
 
@@ -316,7 +335,7 @@
     if (net && (net.saveData || /2g/.test(net.effectiveType || ""))) return;
     const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1200));
     idle(() => {
-      if (updatePending) return;   // 預先抓檔會觸發整頁重新整理（見 loadScript），等使用者自己換頁
+      if (updatePending || checkingWorker || currentId !== f.exp.id) return;   // 已換頁就不再抓舊頁的相鄰實驗
       const PL = engine();
       [near(f, -1), near(f, 1)].forEach(item => {
         if (!item || (PL && PL.has(item.exp.id))) return;
@@ -478,6 +497,25 @@
     button.addEventListener("click", () => location.hash = "#" + target.exp.id);
   }
 
+  // 模組與銜接主題共用：方向鍵循環選取，Home／End 到頭尾。
+  function bindCatalogTabKeys(tabs) {
+    tabs.addEventListener("keydown", e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      const list = Array.from(tabs.querySelectorAll('[role="tab"]:not([hidden])'));
+      const at = list.indexOf(document.activeElement);
+      if (at < 0) return;
+      let to;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") to = (at + 1) % list.length;
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") to = (at - 1 + list.length) % list.length;
+      else if (e.key === "Home") to = 0;
+      else if (e.key === "End") to = list.length - 1;
+      else return;
+      e.preventDefault();
+      list[to].click();
+      list[to].focus();
+    });
+  }
+
   function renderLearningLadder() {
     const ladder = $("#learning-ladder");
     const tabs = $("#path-tabs");
@@ -488,22 +526,31 @@
     const active = LEARNING_PATHS.find(path => path.id === activeLearningPath) || LEARNING_PATHS[0];
     activeLearningPath = active.id;
     ladder.hidden = false;
-    tabs.innerHTML = "";
-    timeline.innerHTML = "";
-
-    LEARNING_PATHS.forEach(path => {
-      const tab = el("button", "path-tab", tabs);
-      tab.type = "button";
-      tab.textContent = path.title;
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", String(path.id === active.id));
-      tab.classList.toggle("active", path.id === active.id);
-      tab.addEventListener("click", () => {
-        activeLearningPath = path.id;
-        renderLearningLadder();
+    // 切換時只重畫課程內容。重建分頁按鈕會讓鍵盤焦點掉回整份文件。
+    if (!tabs.firstElementChild) {
+      timeline.setAttribute("role", "tabpanel");
+      LEARNING_PATHS.forEach(path => {
+        const tab = el("button", "path-tab", tabs);
+        tab.type = "button";
+        tab.id = "path-tab-" + path.id;
+        tab.textContent = path.title;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", timeline.id);
+        tab.addEventListener("click", () => {
+          activeLearningPath = path.id;
+          renderLearningLadder();
+        });
       });
+      bindCatalogTabKeys(tabs);
+    }
+    timeline.setAttribute("aria-labelledby", "path-tab-" + active.id);
+    tabs.querySelectorAll(".path-tab").forEach(tab => {
+      const selected = tab.id === "path-tab-" + active.id;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.classList.toggle("active", selected);
+      tab.tabIndex = selected ? 0 : -1;
     });
-
+    timeline.innerHTML = "";
     active.stages.forEach((stage, index) => {
       const stageEl = el("article", "path-stage path-" + stage.kind, timeline);
       const stageTop = el("div", "path-stage-top", stageEl);
@@ -589,11 +636,13 @@
     input.placeholder = "寫下你的觀察與原因…";
     input.value = store.get("pl-reflection-" + exp.id, "");
     const actions = el("div", "learning-reflection-actions", reflection);
-    const saved = el("span", "learning-reflection-saved", actions); saved.textContent = input.value ? "已儲存於這台裝置" : "";
+    const saved = el("span", "learning-reflection-saved", actions); saved.setAttribute("role", "status");
+    saved.textContent = input.value ? "已儲存於這台裝置" : "";
     const save = el("button", "learning-reflection-save", actions); save.type = "button"; save.textContent = "儲存結論";
     save.addEventListener("click", () => {
-      store.set("pl-reflection-" + exp.id, input.value.trim());
-      saved.textContent = input.value.trim() ? "已儲存於這台裝置" : "已清除這則結論";
+      const value = input.value.trim();
+      saved.textContent = store.set("pl-reflection-" + exp.id, value)
+        ? (value ? "已儲存於這台裝置" : "已清除這則結論") : "瀏覽器無法儲存變更。";
     });
   }
 
@@ -630,21 +679,7 @@
       const count = el("span", "catalog-tab-count", tab);
       tab.addEventListener("click", () => selectCatalogModule(m.id));
     });
-    // 分頁慣例：左右／上下鍵在分頁之間移動並選取，Home／End 到頭尾
-    tabs.addEventListener("keydown", e => {
-      const list = Array.from(tabs.querySelectorAll(".catalog-tab:not([hidden])"));
-      const at = list.indexOf(document.activeElement);
-      if (at < 0) return;
-      let to = -1;
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") to = (at + 1) % list.length;
-      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") to = (at - 1 + list.length) % list.length;
-      else if (e.key === "Home") to = 0;
-      else if (e.key === "End") to = list.length - 1;
-      if (to < 0) return;
-      e.preventDefault();
-      selectCatalogModule(list[to].dataset.mod);
-      list[to].focus();
-    });
+    bindCatalogTabKeys(tabs);
     selectCatalogModule(catalogModule);
     document.querySelectorAll("#catalog-views button").forEach(b => {
       b.hidden = b.dataset.view === "exam" && !TW;
@@ -782,7 +817,7 @@
    * 以前用 MathJax：第一次看到公式要先從 cdn.jsdelivr.net 抓約 660 KB，學校擋掉那個網域、或離線又沒存過時，
    * 只能退成純文字。現在排公式的程式和樣式都在自己的網站裡，打開就有，也跟著離線。
    */
-  const FORMULA = window.PhysicsLabFormula || { plain: s => String(s || ""), rich: s => String(s || "") };
+  const ensureFormula = () => loadScript(versioned("js/formula.js")).catch(err => { console.warn(err); });
   const MATH_RE = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
   /* 把節點底下文字裡的 \( … \) 換成排好的公式，V_A、h_min 換成真的下標 */
   function typeset(node) {
@@ -792,6 +827,8 @@
     if (/_|-\.?\d/.test(text) && PL && PL.subscripts) PL.subscripts(node);      // 順便把負號 -6 寫成 −6
   }
   function renderMath(node) {
+    const FORMULA = window.PhysicsLabFormula;
+    if (!FORMULA) return;
     ensureCss("css/formula.css");
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), hits = [];
     for (let t; (t = walker.nextNode());) if (/\\[([]/.test(t.nodeValue)) hits.push(t);
@@ -810,6 +847,8 @@
    * 但整串排成一行在一步一步的卡片裡放不下，在手機上更會擠成好幾截。
    */
   function showFormula(box, src) {
+    const FORMULA = window.PhysicsLabFormula;
+    if (!FORMULA) { box.textContent = src || ""; return; }
     ensureCss("css/formula.css");
     box.innerHTML = String(src || "").replace(/^\s*\\\(|\\\)\s*$/g, "").split(/,?\s*\\q?quad\s*/)
       .filter(t => t.trim()).map(t => "<div>" + FORMULA.rich(t.trim()) + "</div>").join("");
@@ -962,19 +1001,21 @@
         return;
       }
 
-      // 保留一份現況，寫入失敗就回復。
-      const backup = {};
-      store.keys("pl-").forEach(key => { const value = store.raw(key); if (value != null) backup[key] = value; });
-      const wipe = () => Object.keys(backup).forEach(key => store.remove(key));
-      wipe();
-      if (!entries.every(([key, value]) => store.setRaw(key, value))) {
-        store.keys("pl-").forEach(key => store.remove(key));
-        Object.entries(backup).forEach(([key, value]) => store.setRaw(key, value));
+      // 只更新通過驗證且確實存在於存檔的項目。舊版存檔不含的作品與被略過的資料都保留。
+      const changes = [];
+      for (const [key, value] of entries) {
+        const before = store.raw(key);
+        if (store.setRaw(key, value)) { changes.push([key, before]); continue; }
+        // 倒序還原，先騰出剛才寫入的空間，避免配額不足讓回復本身也失敗。
+        for (const [k, old] of changes.reverse()) {
+          if (old == null) store.remove(k); else store.setRaw(k, old);
+        }
         showSaveStatus("寫入失敗，已回復原本進度", "warn");
         return;
       }
 
-      viewed = new Set(store.strings("pl-progress"));
+      viewed = readViewed();
+      setScope(store.get(SCOPE_KEY, ""));
       applyTheme(preferredTheme());
       // 側邊目錄的完成標記與展開狀態也要一起重畫，否則畫面與存檔不一致。
       refreshViewedMarks();
@@ -1212,12 +1253,13 @@
      * （CPU 節流 4 倍時約 100 ms，是開實驗第二貴的一步）。剛載入網址時本來就在頁首，不必動。
      */
     if (booted) { const main = $(".main"); if (main && main.scrollTop) main.scrollTop = 0; window.scrollTo({ top: 0, behavior: "instant" }); }
-    stopCurrentSim(); currentId = id;
+    cancelDwell(); stopCurrentSim(); currentId = id;
     syncDemoMode();   // 一定在建置實驗之前：sim-core 建置時才讀模式
     const { exp, mod } = f;
     Object.assign(OBS, { id, stages: [], done: {}, nudged: false });
     document.querySelectorAll(".finish-nudge").forEach(n => n.remove());
-    const plist = $("#practice-list"); if (plist) plist.innerHTML = "";
+    const plist = $("#practice-list");
+    if (plist) { plist.innerHTML = ""; plist.dataset.state = "loading"; }
     updateFinish();
 
     showView("exp");
@@ -1284,30 +1326,43 @@
      */
     const simRoot = freshSimRoot();
     const token = ++openToken;
-    const mount = () => {
-      view.classList.toggle("is-path", stepwise() && !stageFlag());
+    const loading = el("div", "sim-loading", simRoot);
+    loading.setAttribute("role", "status");
+    loading.textContent = "載入互動模擬…";
+    const formula = ensureFormula();
+    const ready = Promise.all([ensureExperiment(exp.id), formula]).then(([state]) => state);
+    ready.then(state => {
+      if (token !== openToken) return;
       simRoot.innerHTML = "";
-      const loading = el("div", "sim-loading", simRoot);
-      loading.setAttribute("role", "status");
-      loading.textContent = "載入互動模擬…";
-      ensureExperiment(exp.id).then(state => {
-        if (token !== openToken) return;          // 使用者已經換到別的實驗，或回首頁了
-        simRoot.innerHTML = "";
-        if (state !== "ready") { showSimProblem(simRoot, state, mount); return; }
-        try {
-          currentSim = engine().get(exp.id).build(simRoot) || {};
-          arrangeStage();
-          setTimeout(arrangeStage, 0);   // 掛載鉤子（示範重點、課堂提問）有時晚一拍才插進來
-        } catch (err) {
-          console.error("模擬載入失敗：" + exp.id, err);
-          showSimProblem(simRoot, "crashed", mount);
+      // 重試時換一個乾淨的 root，也讓量測題依照新的實驗台再出一次。
+      const retry = () => openExp(id);
+      if (state !== "ready") { showSimProblem(simRoot, state, retry); return; }
+      try {
+        currentSim = engine().get(exp.id).build(simRoot) || {};
+        if (!simRoot.classList.contains("is-path")) {
+          view.classList.remove("is-path");
+          if (stepwise() && !stageFlag() && !loadedFiles.has(versioned("js/sim-path.js"))) {
+            const note = el("div", "step-fallback", simRoot);
+            note.setAttribute("role", "status");
+            el("span", null, note).textContent = "自學步驟尚未載入。你可以先操作實驗，或重試載入步驟。";
+            const again = el("button", "study-btn", note);
+            again.type = "button"; again.textContent = "重試";
+            again.addEventListener("click", retry);
+            simRoot.prepend(note);
+          }
         }
-        scheduleExpToc();
-        setTimeout(scheduleExpToc, 60);  // 預測、記錄表這些區塊由鉤子晚一拍才插入
-        prefetchNeighbours(f);
-      });
-    };
-    mount();
+        markVisited(id);
+        arrangeStage();
+        setTimeout(arrangeStage, 0);
+      } catch (err) {
+        console.error("模擬載入失敗：" + exp.id, err);
+        showSimProblem(simRoot, "crashed", retry);
+        return;
+      }
+      scheduleExpToc();
+      setTimeout(scheduleExpToc, 60);
+      prefetchNeighbours(f);
+    });
     // 本頁導覽那一列先把位置佔住（免得內容晚一格被往下推），內容等畫面排好再填
     const toc = $("#exp-toc");
     if (toc) toc.hidden = view.classList.contains("is-path") || document.body.classList.contains("stage-only");
@@ -1322,13 +1377,28 @@
      * 題庫排在模擬的程式後面抓：它在頁面下方，卻有 37 KB，以前和引擎同時下載，
      * 慢速連線上會把實驗台出現的時間往後推約 0.2 秒。
      */
-    ensureExperiment(exp.id).then(() => ensureQuestions(mod.id)).then(() => {
+    const loadPractice = async () => {
+      if (token !== openToken || !plist) return;
+      plist.dataset.state = "loading";
+      plist.replaceChildren();
+      await ensureQuestions(mod.id);
       if (token !== openToken) return;
-      const count = quiz() ? quiz().render(f) : 0, list = $("#practice-list");
-      if (!count && list) { list.innerHTML = ""; el("p", "practice-empty", list).textContent = "題目還沒下載好。連上網路，重新打開這個實驗就會出現。"; }
+      const count = quiz() ? quiz().render(f) : 0;
+      const full = count && (window.PhysicsLabQuestionBank || {})[id];
+      plist.dataset.state = full ? "ready" : "partial";
+      if (!full) {
+        const note = el("div", "practice-empty", plist);
+        note.setAttribute("role", "status");
+        el("p", null, note).textContent = "題目還沒下載好。連上網路後按重試。";
+        const again = el("button", "study-btn", note); again.type = "button"; again.textContent = "重試";
+        again.addEventListener("click", loadPractice);
+      }
       typeset(ul);
-    });
-    showFormula($("#guide-formula"), exp.formula);
+    };
+    ready.then(loadPractice);
+    const formulaBox = $("#guide-formula");
+    formulaBox.textContent = "";
+    formula.then(() => { if (token === openToken) showFormula(formulaBox, exp.formula); });
 
     /*
      * 學習單入口
@@ -1362,7 +1432,6 @@
     setNav($("#nav-next"), next || (hw && { back: true }), "下一個實驗");
 
     // 進度與側邊高亮
-    markVisited(id);
     highlightSidebar(id, mod.id);
     updateStageBar(id);
     document.title = exp.title + "｜物理實驗室";
@@ -1553,7 +1622,7 @@
      * （步進器的初始化、情境預設），以前這些也被當成動手操作：拋體運動一打開就被記成做過，
      * 用方向鍵掃過去照樣會把進度灌滿。
      */
-    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
+    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices, .step-fallback"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
     dwellAbort = typeof AbortController === "function" ? new AbortController() : null;
     ["pointerdown", "input", "change"].forEach(type =>
       simRoot.addEventListener(type, onInteract, dwellAbort ? { passive: true, signal: dwellAbort.signal } : { once: true, passive: true })
@@ -1563,6 +1632,8 @@
   function completeExperiment(id) {
     cancelDwell();
     if (viewed.has(id)) return;
+    // 另一個分頁可能剛完成不同的實驗，寫回前先讀最新的清單。
+    if (store.raw("pl-progress") != null) viewed = readViewed();
     viewed.add(id);
     store.set("pl-progress", [...viewed]);
     refreshViewedMarks();
@@ -1657,12 +1728,12 @@
    * 重設完打開實驗，題目照樣顯示「答對」。現在把這些一起清掉；
    * 主題、側欄收合、離線下載與自訂實驗室的作品不是學習進度，留著。
    */
-  const PROGRESS_KEYS = ["pl-progress", "pl-last-viewed", "pl-practice-done", "pl-practice-answers", "pl-study-plan", "pl-seed", "pl-observe-done", "pl-review"];
-  const PROGRESS_PREFIXES = ["pl-checkpoint-", "pl-reflection-", "pl-predict-", "pl-guess-", "pl-path", "pl-puzzle-", "pl-challenge-", "pl-record-"];
+  const PROGRESS_KEYS = ["pl-progress", "pl-last-viewed", "pl-practice-done", "pl-practice-answers", "pl-study-plan", "pl-seed", "pl-observe-done", "pl-review", "pl-hw", "pl-hw-who"];
+  const PROGRESS_PREFIXES = ["pl-checkpoint-", "pl-reflection-", "pl-predict-", "pl-guess-", "pl-path", "pl-puzzle-", "pl-challenge-", "pl-record-", "pl-numeric-"];
   function resetProgress() {
     confirmDialog({
       title: "清除全部學習進度？",
-      text: "會清掉這台裝置上做過的實驗、練習題與章節檢核的作答、預測與挑戰紀錄、記錄表、一句話結論和學習計劃，而且不能復原。想留一份的話，先按「匯出存檔」。",
+      text: "會清除這台裝置上的學習進度、作答、實驗記錄、結論、學習計劃、作業清單與座號姓名。清除後無法復原，想保留請先匯出存檔。",
       confirmLabel: "全部清除",
       danger: true
     }).then(yes => {
@@ -1687,8 +1758,9 @@
    */
   let finder = null;
   function ensureSearch() {
-    return loadScript(versioned("js/search.js")).then(() => {
+    return Promise.all([loadScript(versioned("js/search.js")), ensureFormula()]).then(() => {
       if (finder || !window.PhysicsLabSearch) return;
+      const FORMULA = window.PhysicsLabFormula || { plain: s => s };
       const S = window.PhysicsLabSearch, index = S.build(FLAT.map(f => ({ f, id: f.exp.id, title: f.exp.title,
         mod: f.mod.title + " 模組" + f.mod.no + (has3d(f.exp.id) ? " 立體器材 3d" : ""),
         body: f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula) })));
@@ -1815,6 +1887,9 @@
   /* ------------------------------- 視圖切換 ------------------------------- */
   function showView(name) {
     document.documentElement.removeAttribute("data-boot");
+    // 轉到另一個語言時還在同一個實驗，保留老師分享的參數、指定步驟和作業清單。
+    const language = $(".lang-link");
+    if (language) language.hash = name === "home" ? "" : location.hash;
     $("#home-view").style.display = name === "home" ? "" : "none";
     $("#exp-view").style.display = name === "exp" ? "" : "none";
     $("#hw-view").style.display = name === "hw" ? "" : "none";
@@ -2292,12 +2367,24 @@
     } catch (e) {}
   }
 
+  const drawerWidth = window.matchMedia("(max-width: 960px)");
   function setSidebarDrawer(open) {
     const side = $("#sidebar"), scrim = $("#scrim"), btn = $("#menu-toggle");
     if (!side) return;
+    const wasOpen = side.classList.contains("open");
     side.classList.toggle("open", open);
+    // 收合動畫還沒播完也不能再 Tab 進去。切回桌機時解除抽屜對焦點的限制。
+    side.inert = drawerWidth.matches && !open;
+    $("#main-content").inert = open;
     if (scrim) scrim.classList.toggle("show", open);
     if (btn) { btn.setAttribute("aria-expanded", String(open)); btn.setAttribute("aria-label", open ? "關閉課程目錄" : "開啟課程目錄"); }
+    if (open) {
+      const active = side.querySelector(".exp-item.active");
+      const target = active?.closest(".module.open") ? active : active?.closest(".module")?.querySelector(".module-head") || side.querySelector(".module-head");
+      target?.focus();
+    } else if (wasOpen) {
+      (drawerWidth.matches ? btn : $("#sidebar-toggle"))?.focus({ preventScroll: true });
+    }
   }
   function closeSidebarMobile() { setSidebarDrawer(false); }
   function toggleSidebar() { setSidebarDrawer(!$("#sidebar").classList.contains("open")); }
@@ -2309,14 +2396,15 @@
    */
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-  function trapFocus(container, event) {
+  function trapFocus(container, event, toggle) {
     if (event.key !== "Tab" || !container) return;
     const items = Array.from(container.querySelectorAll(FOCUSABLE))
       .filter(node => node.offsetParent !== null || node === document.activeElement);
     if (!items.length) return;
     const first = items[0], last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    if (toggle && document.activeElement === toggle) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); (toggle || last).focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); (toggle || first).focus(); }
   }
 
   /*
@@ -2451,6 +2539,10 @@
     if (!status || !cacheBtn) return;
 
     const supported = "serviceWorker" in navigator && location.protocol.startsWith("http");
+    const build = window.PhysicsLabSite && window.PhysicsLabSite.build;
+    const label = cacheBtn.textContent;
+    let ready = false, downloading = false, complete = false;
+    status.setAttribute("role", "status");
 
     function describe() {
       if (!supported) {
@@ -2458,8 +2550,8 @@
         cacheBtn.disabled = true;
         return;
       }
-      status.textContent = navigator.onLine
-        ? "基本內容已可離線使用。按下方按鈕可把全部 " + FLAT.length + " 個實驗、關卡挑戰版和自訂實驗室一次存起來（約 1 MB），之後沒有網路也能開。"
+      status.textContent = complete ? "完成，全部實驗都可以離線使用了。" : navigator.onLine
+        ? "按下方按鈕可把全部 " + FLAT.length + " 個實驗、關卡挑戰版和自訂實驗室一次存起來（約 1 MB），之後沒有網路也能開。"
         : "目前沒有網路連線。已經看過的實驗仍可正常開啟。";
     }
     describe();
@@ -2474,38 +2566,65 @@
     window.addEventListener("online", paintConnection);
     window.addEventListener("offline", paintConnection);
 
+    // 剛從中文版切到日文版時，可能仍是上一個 scope 的 worker 在控制這一頁。
+    function controller() {
+      const worker = supported && navigator.serviceWorker.controller;
+      return worker && worker.scriptURL === new URL("sw.js", location.href).href ? worker : null;
+    }
+    function checkCache() {
+      const worker = controller();
+      if (worker && !downloading) worker.postMessage({ type: "cache-status", build });
+    }
     cacheBtn.addEventListener("click", () => {
-      if (!supported || !navigator.serviceWorker.controller) {
+      const worker = controller();
+      if (!worker || !ready) {
         status.textContent = "離線功能尚未就緒，請重新整理後再試一次。";
+        checkCache();
         return;
       }
-      cacheBtn.disabled = true;
+      downloading = cacheBtn.disabled = true;
+      describe();
       progress.hidden = false;
+      fill.style.width = "0%";
       progressText.textContent = "開始下載…";
-      navigator.serviceWorker.controller.postMessage({ type: "cache-all-experiments" });
+      worker.postMessage({ type: "cache-all-experiments", build });
     });
 
     if (supported) {
       navigator.serviceWorker.addEventListener("message", event => {
         const data = event.data || {};
+        if (!event.source || event.source !== controller() || data.build !== build) return;
+        if (data.type === "cache-status" && downloading) return;
+        if (!["cache-status", "cache-progress", "cache-complete", "cache-error"].includes(data.type)) return;
+        ready = true;
+        fill.style.width = Math.floor(data.done / data.total * 100) + "%";
         if (data.type === "cache-progress") {
-          const pct = Math.round(data.done / data.total * 100);
-          fill.style.width = pct + "%";
           progressText.textContent = "已下載 " + data.done + " / " + data.total + " 個檔案";
+          return;
         }
-        if (data.type === "cache-complete") {
-          fill.style.width = "100%";
-          progressText.textContent = "完成，全部實驗都可以離線使用了。";
-          cacheBtn.textContent = "已下載完成";
-          // 記住是「哪一版」下載完成：發新版時 SW 會清掉舊快取，旗標也要跟著失效，否則按鈕會永遠停在「已下載完成」
-          try { store.set("pl-offline-cached", (window.PhysicsLabSite && window.PhysicsLabSite.build) || true); } catch (e) {}
+        downloading = false;
+        complete = data.done === data.total;
+        cacheBtn.disabled = complete;
+        cacheBtn.textContent = complete ? "已下載完成" : label;
+        progress.hidden = data.type !== "cache-error";
+        describe();
+        if (data.type === "cache-error") {
+          status.textContent = "尚未全部下載。請檢查網路與儲存空間，重試時只會補下載缺少的檔案。";
+          progressText.textContent = "已下載 " + data.done + " / " + data.total + " 個檔案";
+          cacheBtn.textContent = "重試";
         }
       });
-      const cachedBuild = store.get("pl-offline-cached", false);
-      if (cachedBuild && cachedBuild === ((window.PhysicsLabSite && window.PhysicsLabSite.build) || true)) {
-        cacheBtn.textContent = "已下載完成";
-        cacheBtn.disabled = true;
-      }
+      // 裝置可能在上次下載後清過快取。直接查當前版本的檔案，不信任存檔帶來的完成旗標。
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        ready = downloading = complete = cacheBtn.disabled = false;
+        progress.hidden = true;
+        cacheBtn.textContent = label;
+        describe();
+        checkCache();
+      });
+      const card = cacheBtn.closest("details");
+      if (card) card.addEventListener("toggle", () => { if (card.open) checkCache(); });
+      checkCache();
     }
 
     /*
@@ -2538,6 +2657,18 @@
   function init() {
     auditCurriculum();
     buildSidebar();
+    window.addEventListener("storage", event => {
+      if (event.key === "pl-progress" || event.key === null) {
+        viewed = readViewed();
+        refreshViewedMarks();
+      }
+    });
+    // 頁內跳轉不能改寫 #實驗，否則路由會卸載正在做的實驗。
+    $(".skip-link").addEventListener("click", event => {
+      event.preventDefault();
+      const main = $("#main-content");
+      main.focus({ preventScroll: true }); main.scrollIntoView({ block: "start" });
+    });
     if (!byId[SAFE.hashId(location.hash)]) paintHome(true);
     applyTheme(preferredTheme());
 
@@ -2553,6 +2684,7 @@
     }
     $("#menu-toggle").addEventListener("click", toggleSidebar);
     $("#scrim").addEventListener("click", closeSidebarMobile);
+    drawerWidth.addEventListener("change", closeSidebarMobile);
     // 品牌連結（href="#home"）：已經在首頁時 hash 不變，自己捲回頁首
     $("#brand-home").addEventListener("click", () => { if (currentId == null) window.scrollTo({ top: 0, behavior: "smooth" }); });
     // 側欄的實驗是連結：點「目前這個實驗」時 hash 不變、不會換頁，手機上至少要把抽屜收起來
@@ -2581,7 +2713,7 @@
     if (stageInput) {
       stageInput.addEventListener("input", () => renderStageMenu(stageInput.value));
       stageInput.addEventListener("keydown", e => {
-        if (e.key === "Enter") { const first = $("#stage-menu-list .stage-menu-item"); if (first) first.click(); }
+        if (e.key === "Enter" && !e.isComposing) { const first = $("#stage-menu-list .stage-menu-item"); if (first) first.click(); }
       });
     }
     document.addEventListener("pointerdown", e => {
@@ -2597,7 +2729,7 @@
       setStageFlag(demo);   // 教師演示版＝純實驗台；自學完整版維持原本完整介面
       syncDemoMode();
       const last = store.get("pl-last-viewed", "");
-      location.hash = "#" + (demo && last && byId[last] ? last : FLAT[0].exp.id);
+      location.hash = "#" + (demo && last && byId[last] ? last : FLAT.find(inScope).exp.id);
       // 老師要先挑今天要演示的實驗：進場直接把選單打開
       if (demo) setTimeout(openStageMenu, 60);
     }
@@ -2637,6 +2769,7 @@
     const paletteClose = $("#palette-close"); if (paletteClose) paletteClose.addEventListener("click", () => closePalette());
 
     document.addEventListener("keydown", e => {
+      if (e.isComposing || e.keyCode === 229) return;
       // 對話框由上而下：確認框 → 搜尋面板 → 章節檢核。開著的那一個吃掉按鍵，後面的畫面不反應。
       if (confirmState) {
         if (e.key === "Escape") { e.preventDefault(); confirmState.finish(false); }
@@ -2648,7 +2781,7 @@
         if (e.key === "Escape") { e.preventDefault(); closePalette(); }
         else if (e.key === "ArrowDown") { e.preventDefault(); setPaletteActive(paletteActive + 1, true); }
         else if (e.key === "ArrowUp") { e.preventDefault(); setPaletteActive(paletteActive - 1, true); }
-        else if (e.key === "Enter" && !e.isComposing) {
+        else if (e.key === "Enter" && e.target === search) {
           // 注音／倉頡選字時的 Enter 是「確定這個字」，不是「開啟第一筆結果」
           const pick = paletteOptions()[paletteActive];
           if (pick) { e.preventDefault(); pick.click(); }
@@ -2662,6 +2795,13 @@
       if (practice && practice.checking) {
         if (e.key === "Escape") practice.leaveCheckpoint();
         trapFocus($("#checkpoint-panel"), e);
+        return;
+      }
+      const drawer = $("#sidebar.open");
+      if (drawer) {
+        if (e.key === "Escape") { e.preventDefault(); closeSidebarMobile(); }
+        else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); openPalette(); }
+        else trapFocus(drawer, e, $("#menu-toggle"));
         return;
       }
       if (document.body.classList.contains("stage-only")) {
@@ -2727,7 +2867,6 @@
       }
       // 「/」開搜尋面板：從任何地方一鍵找實驗（Ctrl／⌘+K 在上面處理，輸入框裡也有效）
       if (e.key === "/" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); openPalette(); }
-      if (e.key === "Escape") closeSidebarMobile();
     });
 
     let stageResizeTimer = 0;
@@ -2750,18 +2889,36 @@
     // PWA
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-      /*
-       * 新版接管這個分頁時提示一聲。第一次安裝（原本沒有 controller）不算更新，不提示。
-       * 不自動重新整理：學生可能正在填預測、記數據；按「重新整理」或換到還沒載過的實驗時才換新版。
-       */
-      let hadController = !!navigator.serviceWorker.controller;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (!hadController) { hadController = true; return; }
-        updatePending = true;
-        showUpdateNotice();
-      });
+      navigator.serviceWorker.addEventListener("controllerchange", syncWorker);
     }
     initOfflineCard();
+  }
+
+  /*
+   * 更新期間，舊 worker 可能已把網路上的新版首頁交給這個分頁。接管時核對版本，
+   * 同版就補存先前開過的實驗；只有頁面仍是舊版時才提示，以免換題時誤重整。
+   * 等版本回覆的這一小段時間暫緩新腳本，不用等整批檔案存完才繼續操作。
+   */
+  function syncWorker() {
+    const worker = navigator.serviceWorker.controller;
+    if (worker?.scriptURL !== new URL("sw.js", location.href).href) return;
+    const urls = Array.from(document.querySelectorAll('script[src],link[rel="stylesheet"]'), n => n.src || n.href);
+    const channel = new MessageChannel();
+    const check = new Promise(resolve => {
+      // 意外中斷或退回不支援核對的舊 worker 時，避免永久卡在載入中。
+      const timer = setTimeout(() => resolve(null), 3000);
+      channel.port1.onmessage = event => { clearTimeout(timer); resolve(event.data); };
+      worker.postMessage({ type: "cache-visited", build: SITE.build, urls }, [channel.port2]);
+    }).catch(() => null).then(build => {
+      channel.port1.close();
+      if (checkingWorker !== check) return;
+      checkingWorker = null;
+      if (worker !== navigator.serviceWorker.controller) return;
+      updatePending = build !== SITE.build;
+      if (updatePending) showUpdateNotice();
+      else document.querySelector(".update-toast")?.remove();
+    });
+    checkingWorker = check;
   }
 
   /* 新版上線提示：右下角一條，不擋操作；手機版貼底、左右留 16px */

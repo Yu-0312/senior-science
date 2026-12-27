@@ -85,6 +85,100 @@ R.section("自由落體：v = √(2gh)，落地時間 = √(2h/g)");
   s.stop();
 }
 
+R.section("氣墊軌道：碰撞時刻與總動能不受畫布寬度影響");
+{
+  // 兩滑車以 7 m/s 相互接近，起始間距各為 11、13 m。
+  for (const [id, gap, K0, p, mass] of [["collision", 11, 31, 4, 5], ["momentum-cons", 13, 41, 10, 6]]) {
+    const s = open(id);
+    for (const width of [320, 640]) {
+      s.ctx.canvases[0].W = width;
+      s.set("初速 u₁", id === "collision" ? 5 : 4);
+      if (id === "collision") s.set("恢復係數 e", 0);
+      s.step((Math.floor(10 * gap / 7) - 1) / 10, 10);
+      const before = s.get("總動能 K");
+      s.step(0.2, 5);
+      const after = s.get("總動能 K");
+      R.ok(close(before, K0, 1e-9) && close(after, p * p / (2 * mass), 1e-9) && close(s.get("總動量 p"), p, 1e-9),
+        id + "，寬 " + width + " px，完全非彈性碰撞", PL.fmt(before, 2) + " → " + PL.fmt(after, 2) + " J");
+    }
+    if (id === "collision") {
+      // 碰後相對動能是原來的 e² 倍，質心動能不變。跑到軌道盡頭仍須保留結果。
+      s.set("恢復係數 e", 0.5); s.step(8, 5);
+      const common = p * p / (2 * mass);
+      R.ok(close(s.get("總動能 K"), common + 0.25 * (K0 - common), 1e-9), "e = 0.5，滑到軌道盡頭時保留碰後動能");
+    }
+    s.stop();
+  }
+}
+
+R.section("衝量：施力結束時 mΔv = FΔt，影格跨過截止時刻也一樣");
+{
+  const s = open("impulse");
+  for (const [F, dt, m, fps] of [[8, 0.2, 2, 30], [8, 1.2, 2, 8]]) {
+    s.set("作用力 F", F); s.set("作用時間 Δt", dt); s.set("質量 m", m);
+    s.step(dt + 0.4, fps);
+    const v = s.get("當前速度");
+    R.ok(close(m * v, F * dt, 1e-9), F + " N × " + dt + " s，步長 1/" + fps + " s",
+      "量到 " + PL.fmt(v, 3) + " m/s，預期 " + PL.fmt(F * dt / m, 3) + " m/s");
+  }
+  // stepOnce 會繼續推進已停止的迴圈。改走真正播放流程，驗證大衝量時車子不會提早停在畫面邊緣。
+  s.set("作用力 F", 20); s.set("作用時間 Δt", 3); s.set("質量 m", 0.5);
+  const loop = s.ctx.loops[0], clock = Date.now;
+  let now = 1e6;
+  try {
+    Date.now = () => now;
+    loop.setSpeed(4); loop.start();
+    for (let i = 0; i < 25 && loop.running; i++) { now += 50; window.flushFrames(1); }
+  } finally { Date.now = clock; }
+  R.ok(!loop.running && close(s.get("當前速度"), 120, 1e-9), "20 N × 3 s，0.5 kg 車跑完全程才停",
+    "量到 " + PL.fmt(s.get("當前速度"), 2) + " m/s，預期 120 m/s");
+  s.stop();
+}
+
+R.section("二維碰撞：靜止球沿接觸法線飛出，散射角不受步長影響");
+{
+  const s = open("collision2d");
+  for (const [b, ratio, fps] of [[0.4, 1, 60], [0.4, 1, 5], [0.95, 1, 5], [-0.6, 2, 8]]) {
+    s.set("瞄準參數 b", b); s.set("質量比 m₂/m₁", ratio);
+    s.step(2, fps);
+    // 白球的偏移以自身直徑為單位，接觸時兩球心相距 R₁ + R₂。
+    const want = Math.asin(2 * b / (1 + Math.cbrt(ratio))) * 180 / Math.PI;
+    const actual = s.get("球2 散射角"), angle = s.get("夾角");
+    R.ok(close(actual, want, 1e-9) && (ratio === 1 ? close(angle, 90, 1e-9) : angle > 90),
+      "b=" + b + "、質量比 " + ratio + "，步長 1/" + fps + " s",
+      "球 2 量到 " + PL.fmt(actual, 3) + "°，預期 " + PL.fmt(want, 3) + "°");
+  }
+  s.set("質量比 m₂/m₁", 1); s.set("瞄準參數 b", 0); s.step(2, 5);
+  R.ok(s.get("球1 散射角") === null && s.get("球2 散射角") === 0 && s.get("夾角") === null,
+    "等質量正碰，白球停住，只有球 2 有方向");
+  s.set("瞄準參數 b", 1); s.step(2, 5);
+  R.ok(s.get("球2 散射角") === null && s.get("夾角") === null, "擦邊沒有衝量，靜止球沒有散射角");
+  s.stop();
+}
+
+R.section("雙棒導軌：相對速度指數衰減，焦耳熱只來自電流");
+{
+  const s = open("rail-rods");
+  const prepare = (B, R, v) => { s.set("磁場 B", B); s.set("迴路電阻 R", R); s.set("棒1初速 v₀", v); };
+  // 兩棒各 1 kg，L = 0.8 m。相對速度 u 滿足 du/dt = −2(BL)²u/R。
+  for (const [B, ohms, t, fps] of [[1.2, 1, 1, 30], [1.2, 1, 1, 5], [2, 0.5, 0.2, 5]]) {
+    prepare(B, ohms, 3);
+    s.step(t, fps);
+    const u = 3 * Math.exp(-2 * (B * 0.8) ** 2 * t / ohms);
+    const emf = B * 0.8 * u, Q = (9 - u * u) / 4;
+    R.ok(close(s.get("感應電動勢 ε"), emf, 1e-8) && close(s.get("已生焦耳熱"), Q, 1e-8),
+      "B=" + B + " T，R=" + ohms + " Ω，步長 1/" + fps + " s",
+      "量到 " + PL.fmt(s.get("感應電動勢 ε"), 4) + " V，預期 " + PL.fmt(emf, 4) + " V");
+  }
+  // 弱磁場時先碰撞。接觸前相對位移 1.7 m，du/dx = −2(BL)²/R。
+  prepare(0.2, 6, 6);
+  s.step(0.6, 5);
+  const hit = 6 - 2 * (0.2 * 0.8) ** 2 / 6 * 1.7;
+  R.ok(s.get("感應電流 I") === 0 && close(s.get("已生焦耳熱"), (36 - hit * hit) / 4, 1e-8),
+    "追撞後電流歸零，碰撞損失與焦耳熱分開計算", "焦耳熱 " + PL.fmt(s.get("已生焦耳熱"), 4) + " J");
+  s.stop();
+}
+
 R.section("歐姆定律電路：燈泡串在電路裡，I = V/(R+R燈)");
 {
   const s = open("ohms");

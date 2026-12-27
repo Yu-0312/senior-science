@@ -265,7 +265,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .lab-sim.is-path[data-step="why"] > .sim-insight-block:has(.sim-causality) { display: block; }
 .is-path .sim-visual-panel > :is(.sim-panel-head, .sim-instrument-strip, .sim-learning-brief, .sim-predict, .sim-tool-bar, .sim-notes) { display: none; }
 .lab-sim.is-path:not([data-step="why"]) .sim-derived, .lab-sim.is-path.is-quiet .sim-verdict { display: none; }
-.show-more .lab-sim.is-path > :is(.sim-record, .sim-relations, .sim-notes) { display: block; }
+/* 展開更多時，優先於上方多個 :not() 串接的隱藏規則。 */
+#exp-view.show-more .lab-sim.is-path > :is(.sim-record, .sim-relations, .sim-notes) { display: block; }
 /* 文字版讀數給報讀器用：看不到，但是讀得到、Tab 走到就會出現 */
 .lab-sim.is-path > .sim-a11y:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .show-more .lab-sim.is-path > .sim-a11y { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }

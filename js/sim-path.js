@@ -49,10 +49,16 @@
     const num = (v, r) => PL.fmt(v, 2) + PL.unitText(r && r.unit).replace(" ", "\u00a0");
 
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
-    const saved = read("pl-path", {})[id] || {}, done = new Set(saved.d || []);
+    const store = window.PhysicsLabSafe.makeStore(() => localStorage);
+    const saved = store.object("pl-path")[id] || {}, done = new Set(saved.d || []);
     let at = "", used = 0, lo = Infinity, hi = -Infinity, tried = done.has("try");      // tried：動手這一步夠了，可以看懂為什麼
-    let score = {};                                  // 練習做完時記下答對幾題（作業頁要用）
-    const keep = () => { const m = read("pl-path", {}); m[id] = Object.assign(m[id] || {}, { s: at, d: Array.from(done) }, score); write("pl-path", m); };
+    const keep = score => {
+      // 另一個分頁可能剛交完作業。換步驟不能撤銷已做過的題目，也不能用舊成績蓋掉新成績。
+      const m = store.object("pl-path"), latest = m[id] || {};
+      (latest.d || []).forEach(k => done.add(k));
+      m[id] = Object.assign(latest, { s: at, d: Array.from(done) }, score);
+      write("pl-path", m);
+    };
 
     root.classList.add("is-path"); root.classList.toggle("is-free", !rel); root.classList.toggle("has-ask", !!own);
     const charts = q(".sim-charts-reveal"); if (charts) charts.click();       // 結果圖到「看懂」才出現，不必再蓋一層
@@ -79,7 +85,7 @@
     };
     group("量一量", all(".sim-tool-btn"));
     if (transport && !transport.hidden) group("放慢看", [transport.querySelector(".sim-transport-btn"), transport.querySelector(".sim-speed")]);
-    const recordBtn = (context.sliders || []).length && (context.readouts || []).some(r => r.number != null) && button("sim-command", null, "記錄表", () => { more(true); shut(); const r = q(".sim-record"); if (r) r.scrollIntoView({ block: "center", behavior: glide }); });
+    const recordBtn = PL.canRecord && PL.canRecord(context) && button("sim-command", null, "記錄表", () => { more(true); shut(); const r = q(".sim-record"); if (r) r.scrollIntoView({ block: "center", behavior: glide }); });
     group("記下來", [recordBtn].concat(all(".sim-command-tools .sim-command:not(.sim-command-tour):not(.sim-command-exam):not(.sim-command-demo)")));
     group("版面", [button("sim-command path-all", null, "一次看全部", () => { write("pl-layout", "all"); window.dispatchEvent(new CustomEvent("pl-layout")); })]);
     const shut = () => { tools.open = false; };
@@ -226,15 +232,23 @@
     const solved = n => n.classList.contains("is-cleared") || n.classList.contains("is-solved") || !!n.querySelector(".practice-feedback.is-correct:not([hidden])");
     function useCard() {
       const quiz = practice ? Array.from(practice.querySelectorAll(".practice-item")) : [], list = (challenge ? [challenge] : []).concat(quiz);
-      const exam = q(".sim-command-exam"), total = list.length + (exam && !exam.hidden ? 1 : 0), missing = practice && practice.querySelector(".practice-empty");
+      const pending = practice && practice.dataset.state !== "ready";
+      const exam = q(".sim-command-exam"), total = list.length + (!pending && exam && !exam.hidden ? 1 : 0);
       if (item < 0 && quiz.length) { const d = list.findIndex(n => n.classList.contains("is-due")); item = d >= 0 ? d : Math.max(0, list.findIndex(n => !solved(n))); }
       const now = Math.max(0, Math.min(item, total));
       card.innerHTML = "";
       // 只要讀的題目和最後的「做完了」：控制項先收起來，手機上實驗台也不必一直黏在上面；挑戰和量測題要用到實驗台，照舊
       root.classList.toggle("is-reading", !list[now] || (list[now] !== challenge && !list[now].querySelector(".practice-run")));
-      if (!total) {                                    // 沒有挑戰任務的實驗，題目比這一步晚到：先等，不能直接算做完
-        head(missing ? "題目還沒下載好" : "題目下載中"); para(missing ? "連上網路，重新打開這個實驗就會出現。" : "很快就好。");
-        if (missing) button("path-link", acts(), "回去看規律", () => go("why", true));
+      // 挑戰和量測題可以先做，但不能用不完整的題庫計分。題目清單要留在 DOM 供重試時填入。
+      if (!total || (pending && now >= list.length)) {
+        if (practice && finish) finish.appendChild(practice);
+        const retry = practice && practice.querySelector(".practice-empty button");
+        head(retry ? "題目還沒下載好" : "題目下載中").setAttribute("role", "status");
+        if (retry) {
+          const row = acts();
+          button("btn btn-primary path-go", row, "重試", () => { item = -1; retry.click(); });
+          button("path-link", row, "回去看規律", () => go("why", true));
+        }
         return;
       }
       const top = el("div", "path-count", card);
@@ -251,21 +265,24 @@
       const row = acts();
       if (now < list.length) {
         const ok = solved(list[now]);
-        button(ok ? "btn btn-primary path-go" : "path-link", row, now + 1 < total ? (ok ? "下一題" : "先跳過這題") : "做完了", () => { item = now + 1; useCard(); turn(); });
+        button(ok ? "btn btn-primary path-go" : "path-link", row, pending || now + 1 < total ? (ok ? "下一題" : "先跳過這題") : "做完了", () => { item = now + 1; useCard(); turn(); });
         if (now) button("path-link", row, "上一題", () => { item = now - 1; useCard(); turn(); });
         return;
       }
+      const right = list.filter(solved).length;
+      const complete = () => {
+        done.add("use"); marks(); keep({ r: right, n: list.length });
+      };
       if (now < total) {
         head("用考題再練一次"); card.insertBefore(card.lastChild, row);
         const p = para("考卷上的圖會立起來變成現在這組器材，一個選項一個選項試給你看。"); card.insertBefore(p, row);
-        const b = button("btn btn-primary path-go", row, "打開考題", () => { done.add("use"); keep(); marks(); exam.click(); });
+        const b = button("btn btn-primary path-go", row, "打開考題", () => { complete(); exam.click(); });
         b.setAttribute("aria-label", "打開考題站起來");
         button("path-link", row, "先跳過", () => { item = now + 1; useCard(); turn(); });
         return;
       }
-      const right = list.filter(solved).length, next = document.getElementById("nav-next");
-      if (list.length) score = { r: right, n: list.length };
-      done.add("use"); marks(); keep();
+      const next = document.getElementById("nav-next");
+      complete();
       host.remove();
       const h = head("這個實驗做完了"); card.insertBefore(h, row);
       if (list.length) card.insertBefore(para(right === list.length ? "題目全部答對。" : list.length + " 題答對 " + right + " 題，沒答對的可以回頭再試。"), row);
@@ -376,13 +393,13 @@
     addEventListener("resize", resized);
 
     /* 題庫比實驗台晚到；答對一題時主要按鈕要跟著換 */
-    const watch = practice && new MutationObserver(() => { if (at === "use" && item < 99) useCard(); });
+    const watch = practice && new MutationObserver(() => { if (at === "use") useCard(); });
     if (watch) watch.observe(practice, { childList: true });
     const answered = e => {
       if (at !== "use" || !e.target.closest || !e.target.closest(".path-use")) return;
       const box = e.target.closest(".practice-option, .numeric-submit") && e.target.closest(".practice-item");
       setTimeout(() => {
-        if (at !== "use") return;
+        if (at !== "use" || !root.isConnected) return;
         const f = document.activeElement; useCard(); if (f && f.isConnected) f.focus({ preventScroll: true });
         if (!box) return;
         /* 答完的解析（答錯是提示）要看得到，不能停在畫面外面；鍵盤和螢幕閱讀器也從解析接著往下 */
@@ -400,7 +417,7 @@
       view.classList.remove("show-more");
     });
     const asked = (/[?&]step=(\w+)/.exec(location.hash) || [])[1];             // #pendulum?step=use：從複習清單、老師給的連結直接到那一步
-    const first = tabs[asked] ? asked : saved.s && tabs[saved.s] && !done.has("use") ? saved.s : done.has("use") ? "try" : steps[0][0];
+    const first = Object.prototype.hasOwnProperty.call(tabs, asked) ? asked : saved.s && tabs[saved.s] && !done.has("use") ? saved.s : done.has("use") ? "try" : steps[0][0];
     go(first, false); fit();
     PL.path = { go: s => { if (tabs[s]) go(s, true); }, get step() { return at; }, steps: steps.map(s => s[0]), more };
     if (api && api.rerender) { try { api.rerender(); } catch (e) {} }

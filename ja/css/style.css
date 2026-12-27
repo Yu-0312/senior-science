@@ -207,7 +207,10 @@ body.checkpoint-active { overflow: hidden; }
  * 也因此收合後必須手動叫模擬重繪一次——canvas 的尺寸是用容器寬度算的，
  * 容器變了但沒有觸發 ResizeObserver 的話，畫布會維持舊寬度。
  */
-.app[data-sidebar="collapsed"] .sidebar { display: none; }
+/* 桌機收合的偏好不影響手機的抽屜，否則按了目錄只會出現遮罩。 */
+@media (min-width: 961px) {
+  .app[data-sidebar="collapsed"] .sidebar { display: none; }
+}
 
 /*
  * 側欄伸縮把手：貼在側欄右緣、垂直置中的小拉片。
@@ -912,6 +915,11 @@ body.demo-mode .readout-value { font-size: 20px; }
 }
 body:not(.demo-mode) .sim-demo-tip { display: none; }
 
+.step-fallback {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  grid-column: 1 / -1; margin-bottom: 12px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem;
+}
 .sim-loading {
   /* 預留接近實際模擬區的高度：只留 180px 時，載入完成會把下方概念卡整塊推走（CLS 0.52） */
   display: grid; place-items: center; min-height: clamp(320px, 70vh, 760px);
@@ -2845,9 +2853,8 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .icon-btn:hover { transform: none; }
 .menu-toggle { width: 40px; height: 40px; padding: 0; place-items: center; flex: none; }
 
-/* 依畫面切換版面：首頁與錯誤畫面沒有側欄，也不需要目錄鈕 */
-.app[data-view="home"] .sidebar, .app[data-view="home"] .sidebar-handle, .app[data-view="home"] .menu-toggle, .app[data-view="home"] .scrim,
-.app[data-view="error"] .sidebar, .app[data-view="error"] .sidebar-handle, .app[data-view="error"] .menu-toggle { display: none; }
+/* 只有實驗頁需要側欄。即使作業頁樣式還沒下載，也不要顯示目錄鈕。 */
+.app:not([data-view="exp"]) :is(.sidebar, .sidebar-handle, .menu-toggle, .scrim) { display: none; }
 .app[data-view="home"] .main { padding-inline: clamp(16px, 4vw, 48px); }
 #home-view { max-width: 1180px; }
 .sidebar-head { padding: 18px 20px 4px; }

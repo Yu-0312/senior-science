@@ -110,11 +110,29 @@
     redoStack.length = 0;
     updateUndoButtons();
   }
+  // 只排入已完成的編輯。開分享連結、播放或暫停時的臨時擺設都不應覆蓋本機存檔。
+  let pendingSave = null;
+  const SAVE_WARNING = "ブラウザーに変更を保存できません。ページを離れる前に「ファイル」から実験ファイルをダウンロードしてください。";
+  function flushSave() {
+    if (pendingSave === null) return;
+    clearTimeout(saveTimer);
+    try {
+      localStorage.setItem(STORE_KEY, pendingSave);
+    } catch (e) {
+      // 保留待存快照，切回分頁時再試一次，失敗仍能看到備份提示。
+      toast(SAVE_WARNING, 8000);
+      return;
+    }
+    pendingSave = null;
+    const notice = $("#lab-toast");
+    if (notice.textContent === SAVE_WARNING) notice.hidden = true;
+  }
   function changed(opts) {
     sim.dirty = true;
-    if (!opts || opts.save !== false) {
+    if (sim.status === "edit" && (!opts || opts.save !== false)) {
+      pendingSave = serialize();
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => { try { localStorage.setItem(STORE_KEY, sim.status === "edit" ? serialize() : (sim.snapshot || serialize())); } catch (e) {} }, 400);
+      saveTimer = setTimeout(flushSave, 400);
     }
     inspectorKey = "";
     updateEmpty();
@@ -1489,9 +1507,9 @@
 
   /* ============================== 介面雜項 ============================== */
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, duration = 2600) {
     const t = $("#lab-toast"); t.textContent = msg; t.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, duration);
   }
   function status(msg) { $("#lab-status").textContent = msg; }
   function defaultStatus() {
@@ -1591,6 +1609,8 @@
     canvas = $("#lab-canvas"); ctx = canvas.getContext("2d");
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => resize()).observe(canvas.parentNode);
     window.addEventListener("resize", resize);
+    window.addEventListener("pagehide", flushSave);
+    document.addEventListener("visibilitychange", flushSave);
     resize();
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);

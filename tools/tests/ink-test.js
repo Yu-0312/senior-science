@@ -28,6 +28,18 @@ function fakeCtx(baseLum) {
 const DARK_BG = fakeCtx(0.006);
 const LIGHT_BG = fakeCtx(0.90);
 
+R.section("亮度網格的邊界和連續混色");
+{
+  const ctx = fakeCtx(0), cells = ctx._labInkMap.cells;
+  PL.theme.note(ctx, "#fff", -120, 0, 100, 24, true);
+  R.ok(!cells.some(Boolean), "整塊都在畫面外時，不改到下一列或陣列尾端");
+  PL.theme.note(ctx, "#fff", 12, 0, 24, 24, true);
+  R.ok(cells.filter(Boolean).length === 4 && [1, 2, 61, 62].every(i => cells[i] === 1), "不透明填色只寫入中心落在範圍內的格子");
+  PL.theme.note(ctx, "rgba(255,255,255,0.5)", 0, 0, 48, 24, true);
+  R.ok([0, 3, 60, 63].every(i => Math.abs(cells[i] - 0.21404114) < 1e-6) &&
+    [1, 2, 61, 62].every(i => cells[i] === 1), "覆蓋黑白兩種底色時，各格沿用自己的底色混合");
+}
+
 R.section("深色主題：主題衍生的填色面必須原封不動");
 useTheme(PL, "dark", V.dark);
 [["col(sim-bg-1)", PL.col("sim-bg-1", "#0a0f16")],

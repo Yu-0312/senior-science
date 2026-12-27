@@ -21,8 +21,10 @@ const vm = require("vm");
 const ROOT = process.env.PL_ROOT || process.cwd();
 
 /* ---------------- canvas context 替身 ---------------- */
+// 讓探測走和瀏覽器相同的暫停繪圖、還原、重畫流程。其餘影格仍由各測試錄製。
+class CanvasContextStub {}
 function ctxStub() {
-  const c = {
+  const c = Object.assign(new CanvasContextStub(), {
     canvas: null,
     fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, lineCap: "butt", lineJoin: "miter",
     font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic",
@@ -43,7 +45,7 @@ function ctxStub() {
     createPattern() { return null; },
     getImageData() { return { data: new Uint8ClampedArray(4) }; },
     putImageData() {}
-  };
+  });
   return c;
 }
 
@@ -254,6 +256,7 @@ class IntersectionObserverStub {
 const rafQueue = [];
 
 const window = {
+  CanvasRenderingContext2D: CanvasContextStub,
   document, documentElement,
   innerWidth: 1280, innerHeight: 900, devicePixelRatio: 1,
   location: { href: "http://localhost/", hash: "", search: "", pathname: "/" },

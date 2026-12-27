@@ -4,11 +4,14 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>雙棒導軌：電磁煞車與動量傳遞｜物理實驗室 · 磁場與電磁感應</title>
-<meta name="description" content="兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被磁力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。" />
+<meta name="description" content="兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1向棒2滑動，迴路產生感應電流。磁力使快棒減速、慢棒加速，兩棒的總動量保持不變。若兩棒在同速前相撞，動能損失還要計入碰撞的部分。" />
 <link rel="canonical" href="https://senior-science.vercel.app/p/rail-rods.html" />
+<link rel="alternate" hreflang="zh-Hant" href="https://senior-science.vercel.app/p/rail-rods.html" />
+<link rel="alternate" hreflang="ja" href="https://senior-science.vercel.app/ja/p/rail-rods.html" />
+<link rel="alternate" hreflang="x-default" href="https://senior-science.vercel.app/p/rail-rods.html" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="雙棒導軌：電磁煞車與動量傳遞｜物理實驗室 · 磁場與電磁感應" />
-<meta property="og:description" content="兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被磁力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。" />
+<meta property="og:description" content="兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1向棒2滑動，迴路產生感應電流。磁力使快棒減速、慢棒加速，兩棒的總動量保持不變。若兩棒在同速前相撞，動能損失還要計入碰撞的部分。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/p/rail-rods.html" />
 <meta property="og:site_name" content="物理實驗室" />
@@ -19,10 +22,10 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261227-1452" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261227-1452" />
-<link rel="stylesheet" href="../css/formula.css?v=20261227-1452" />
-<link rel="stylesheet" href="../css/style.css?v=20261227-1452" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261227-1702" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261227-1702" />
+<link rel="stylesheet" href="../css/formula.css?v=20261227-1702" />
+<link rel="stylesheet" href="../css/style.css?v=20261227-1702" />
 <script>
 (function () {
   try {
@@ -34,7 +37,7 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"雙棒導軌：電磁煞車與動量傳遞","description":"兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被磁力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。","inLanguage":"zh-Hant","learningResourceType":"互動模擬","educationalLevel":"選修物理Ⅳ","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/p/rail-rods.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"雙棒導軌：電磁煞車與動量傳遞","description":"兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1向棒2滑動，迴路產生感應電流。磁力使快棒減速、慢棒加速，兩棒的總動量保持不變。若兩棒在同速前相撞，動能損失還要計入碰撞的部分。","inLanguage":"zh-Hant","learningResourceType":"互動模擬","educationalLevel":"選修物理Ⅳ","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/p/rail-rods.html"}</script>
 </head>
 <body class="static-page">
 <header class="license-topbar">
@@ -47,7 +50,7 @@
 <main class="license-page">
   <p class="license-kicker">模組十一 · 磁場與電磁感應</p>
   <h1>雙棒導軌：電磁煞車與動量傳遞</h1>
-  <p class="license-lead">兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1以初速滑動時切割磁力線，迴路產生感應電流：棒1被磁力煞車、棒2被推動，直到兩棒同速。動量守恆依然成立，減少的動能變成迴路的焦耳熱。</p>
+  <p class="license-lead">兩根導體棒放在光滑的平行導軌上，磁場垂直紙面。棒1向棒2滑動，迴路產生感應電流。磁力使快棒減速、慢棒加速，兩棒的總動量保持不變。若兩棒在同速前相撞，動能損失還要計入碰撞的部分。</p>
   <div class="license-meta">
     <span>分科範圍</span>
     <span>選修物理Ⅳ</span>
@@ -66,7 +69,7 @@
       <li>相對速度才決定感應電動勢</li>
       <li>磁力使快棒減速、慢棒加速</li>
       <li>達共同速度後電流歸零</li>
-      <li>動能損失＝迴路焦耳熱</li>
+      <li>沒有碰撞時，動能損失等於迴路焦耳熱</li>
     </ul>
   </section>
 

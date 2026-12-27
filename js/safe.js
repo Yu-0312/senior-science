@@ -65,10 +65,29 @@
       /* 一定回傳一般物件 */
       object(k) {
         const v = store.get(k, null);
+        if (k === "pl-path") return cleanPaths(v);
         return isPlain(v) ? v : {};
       }
     };
     return store;
+  }
+
+  /* 每個實驗獨立驗證。老存檔可以只有步驟或完成清單，壞掉的一列不能拖累整份作業。 */
+  const steps = ["guess", "try", "why", "use"];
+  function cleanPaths(value) {
+    const paths = dict();
+    if (!isPlain(value)) return paths;
+    for (const [id, p] of Object.entries(value)) {
+      if (!isPlain(p) || !/^[a-z0-9-]+$/.test(id)) continue;
+      const s = steps.includes(p.s) ? p.s : "";
+      const d = Array.isArray(p.d) ? steps.filter(k => p.d.includes(k)) : [];
+      if (!s && !d.length) continue;
+      const row = paths[id] = { s, d };
+      if (Number.isInteger(p.r) && Number.isInteger(p.n) && p.n > 0 && p.r >= 0 && p.r <= p.n) {
+        row.n = p.n; row.r = p.r;
+      }
+    }
+    return paths;
   }
 
   /*
@@ -78,6 +97,8 @@
   function cleanPlan(plan, knownId) {
     if (!isPlain(plan) || !Array.isArray(plan.schedule) || !plan.schedule.length) return null;
     if (typeof plan.startDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(plan.startDate)) return null;
+    const start = new Date(plan.startDate);
+    if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== plan.startDate) return null;
     const num = (v, lo, hi, d) => (typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
     const schedule = plan.schedule.slice(0, 366).map((day, i) => ({
       day: i + 1,
@@ -104,13 +125,23 @@
   function saveEntryOk(key, value) {
     if (typeof key !== "string" || !/^pl-[A-Za-z0-9_.:-]{1,80}$/.test(key)) return false;
     if (typeof value !== "string" || value.length > MAX_VALUE) return false;
-    if (key === "pl-demo-mode") return value === "0" || value === "1";   // 這一筆存的是原始字串
+    // 顯示偏好直接存原始字串，和其餘 JSON 格式的進度分開檢查。
+    if (key === "pl-demo-mode" || key === "pl-view3d-slow") return value === "0" || value === "1";
+    if (key === "pl-view3d") return value === "2d" || value === "3d";
     let v;
     try { v = JSON.parse(value); } catch (e) { return false; }
     const strings = a => Array.isArray(a) && a.every(x => typeof x === "string");
     if (key === "pl-progress" || key === "pl-practice-done") return strings(v);
     if (key === "pl-hw") return isPlain(v) && strings(v.ids);
-    if (key === "pl-practice-answers" || key === "pl-review" || key === "pl-path") return isPlain(v);
+    // 匯入學習進度也可能帶著自訂實驗或整張記錄表。先驗證容器，避免把原本可讀的作品蓋掉。
+    if (key === "pl-lab-v1") return isPlain(v) && Array.isArray(v.items) &&
+      v.items.every(it => isPlain(it) && typeof it.type === "string" && typeof it.id === "string") &&
+      (v.wires === undefined || Array.isArray(v.wires));
+    if (key.startsWith("pl-record-")) return Array.isArray(v) &&
+      v.every(row => isPlain(row) && typeof row.sig === "string" && Array.isArray(row.s) && Array.isArray(row.r));
+    if (key.startsWith("pl-numeric-")) return Number.isSafeInteger(v) && v >= 0;
+    if (key === "pl-path") return isPlain(v) && (!Object.keys(v).length || !!Object.keys(cleanPaths(v)).length);
+    if (key === "pl-practice-answers" || key === "pl-review") return isPlain(v);
     if (key === "pl-study-plan") return !!cleanPlan(v);
     if (key === "pl-theme") return v === "light" || v === "dark";
     if (key === "pl-seed") return typeof v === "number" && isFinite(v);

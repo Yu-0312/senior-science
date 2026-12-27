@@ -252,7 +252,12 @@
     /* 活塞位置原本只在 stepPhysics 裡讀取，暫停時推活塞畫面完全不動——
        而「把體積壓小」正是波以耳定律要學生親手做的那個動作。 */
     const sPiston = PL.ui.slider(L.controls, { label: "体積 V", min: 1.25, max: 4.9, step: 0.05, value: 3.9, unit: "L", digits: 2,
-      onInput: v => { pistonX = v / VMAX; count(); } });
+      onInput: v => {
+        // 等溫調整只改位置，不改速度。暫停中把活塞推到底也不能讓分子留在缸外。
+        const next = v / VMAX, ratio = next / pistonX;
+        particles.forEach(p => { p.x *= ratio; });
+        pistonX = next; count();
+      } });
 
     PL.ui.section(L.controls, "表示");
     const layers = PL.ui.chipGroup(L.controls, {
@@ -264,7 +269,9 @@
     });
 
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "分子をまきなおす", rebuild, { primary: true });
+    // 探測會反覆調整分子數。沿用同一批初始條件，只有「重新灑點」才重新抽樣。
+    const sample = [];
+    PL.ui.button(row, "分子をまきなおす", () => { sample.length = 0; rebuild(); drawAll(); }, { primary: true });
 
     PL.ui.note(L.controls,
       "1 粒は窒素分子 10²¹ 個を表します。圧力の値は PV = nRT で計算したものではなく、400 秒の間に分子が 1 粒ずつピストンに何回、どれだけの強さで当たるかを数えて足したものです。" +
@@ -298,14 +305,13 @@
        * 以前用均勻亂數灑，直方圖永遠是一塊平台，和旁邊畫的理論曲線對不起來。
        */
       for (let i = 0; i < n; i += 1) {
-        const sp = speedScale() * 1.15 * Math.sqrt(-Math.log(1 - Math.random()));
-        const a = Math.random() * TAU;
-        particles.push({
-          x: Math.random() * pistonX * BOX_W * 0.94 + 0.02,
-          y: Math.random() * BOX_H * 0.94 + 0.02,
-          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-          flash: 0
-        });
+        if (!sample[i]) {
+          const sp = Math.sqrt(-Math.log(1 - Math.random())), a = Math.random() * TAU;
+          sample.push({ x: Math.random() * 0.94 + 0.03, y: Math.random() * BOX_H * 0.94 + 0.02,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
+        }
+        const p = sample[i];
+        particles.push({ x: p.x * pistonX * BOX_W, y: p.y, vx: p.vx, vy: p.vy, flash: 0 });
       }
       /*
        * 顆數不多，亂數抽出來的能量會偏一點，而且左右、上下兩個方向分到的不一樣多；
@@ -463,9 +469,13 @@
        * 統計速率直方圖。橫軸固定、縱軸是真的顆數：
        * 以前兩軸都跟著溫度縮放，加熱之後圖形一模一樣，看不出「往右移、變矮變寬」。
        */
-      const VX = 2000, TOP = 32, N = particles.length, bin = VX / speedHist.length;
+      const VX = 2000, N = particles.length, bin = VX / speedHist.length;
       speedHist.fill(0);
       particles.forEach(p => { const i = Math.floor(Math.hypot(p.vx, p.vy) * MS / bin); if (i < speedHist.length) speedHist[i] += 1; });
+      // 低溫、大量分子時，最高柱和理論曲線都可能超過原本的 32 顆。
+      const sigma = speedScale() * 1.15 / Math.SQRT2 * MS, rms = sigma * Math.SQRT2;
+      const peak = Math.max(N * bin / sigma * Math.exp(-0.5), ...speedHist);
+      const TOP = Math.max(32, Math.ceil((peak + 1) / 8) * 8);
       const gph = PL.graph(cc, { x: 46, y: 14, w: cc.W - 60, h: cc.H - 36 }, { x0: 0, x1: VX, y0: 0, y1: TOP });
       gph.frame({ xlabel: "速さ (m/s)", ylabel: "分子の粒の数" });
       gph.grid(5, 3);
@@ -476,7 +486,6 @@
           { fill: "rgba(150,190,230,0.38)" });
       });
       /* 二維的馬克士威分布：f(v) = v/σ²·exp(−v²/2σ²)，乘上顆數與格寬就是每一格該有幾顆 */
-      const sigma = speedScale() * 1.15 / Math.SQRT2 * MS, rms = sigma * Math.SQRT2;
       gph.fn(v => N * bin * v / (sigma * sigma) * Math.exp(-v * v / (2 * sigma * sigma)), { color: MC(), width: 2.2, samples: 200 });
       D.line(cc.ctx, gph.X(rms), gph.Y(0), gph.X(rms), gph.Y(TOP) + 16, PL.theme.pale(0.5), 1.2, [4, 3]);
       D.text(cc.ctx, "二乗平均速度 " + PL.fmt(rms, 0) + " m/s", gph.X(rms) + 6, gph.Y(TOP) + 14, { color: PL.col("text-dim"), size: 11 });

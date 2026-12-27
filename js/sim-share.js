@@ -21,6 +21,15 @@
   /* ==================== 網址 ==================== */
   const esc = v => encodeURIComponent(v).replace(/[_~.!*'()]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
   const num = v => String(+(+v).toFixed(6));
+  const decimal = text => /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) && Number.isFinite(+text);
+
+  function validView(view) {
+    if (/^(2d|3d|3d:[a-zA-Z][\w-]*)$/.test(view)) return true;
+    if (!view.startsWith("3d:")) return false;
+    const p = view.slice(3).split(",");
+    // cameraAt 送出的方位角已在一圈內，讀入時也先檢查，避免鏡頭耗時逐圈回正。
+    return p.length === 6 && p.every(decimal) && Math.abs(+p[0]) <= 180;
+  }
 
   function encode(context) {
     const out = [];
@@ -49,27 +58,27 @@
       const k = pair.slice(0, 2), v = pair.slice(2);
       if (k === "s=") v.split("_").forEach(item => {
         const at = item.indexOf("~"), i = Number(item.slice(0, at));
-        if (at < 1 || !Number.isInteger(i) || i < 0) return;
+        if (at < 1 || !/^\d+$/.test(item.slice(0, at)) || !Number.isSafeInteger(i)) return;
         try { out.values.push([i, decodeURIComponent(item.slice(at + 1))]); } catch (e) {}
       });
-      else if (k === "v=") out.view = v;
+      else if (k === "v=" && validView(v)) out.view = v;
       else if (k === "x=") out.exam = v === "1";
     });
     return out;
   }
   function apply(context, data) {
-    const states = context.states || [];
-    // 跑兩輪：有些控制項會重設別的控制項（換情境時把滑桿歸位），第二輪才會停在正確的值
-    for (let pass = 0; pass < 2; pass++) data.values.forEach(([i, text]) => {
+    if (!data || data.id !== context.id) return false;
+    const states = context.states || [], values = new Map();
+    data.values.forEach(([i, text]) => {
       const s = states[i]; if (!s) return;
-      try {
-        if (s.kind === "number") { const v = Number(text); if (isFinite(v)) s.set(Math.max(s.min, Math.min(s.max, v))); }
-        else s.set(text);
-      } catch (e) {}
+      if (s.kind === "number") { if (decimal(text)) values.set(s, Number(text)); }
+      else values.set(s, text);
     });
-    if (data.view && context.view3d) applyView(context.view3d, data.view);
+    const applied = PL._hooks.restoreStates(states, values);
+    if (data.view && context.view3d) applyView(context.view3d, data.view, context.signal);
+    return applied;
   }
-  function applyView(v3, view) {
+  function applyView(v3, view, signal) {
     if (view === "2d") { v3.set(false); return; }
     if (view.slice(0, 2) !== "3d") return;
     v3.set(true);
@@ -77,7 +86,7 @@
     let n = 0;
     const wait = setInterval(() => {
       const st = v3.stage; n++;
-      if (n > 80) { clearInterval(wait); return; }
+      if (n > 80 || (signal && signal.aborted)) { clearInterval(wait); return; }
       if (!st) return;
       clearInterval(wait);
       setTimeout(() => {
@@ -91,9 +100,27 @@
 
   /* ==================== 分享面板 ==================== */
   let panel = null, current = null;
-  const urlOf = context => location.origin + location.pathname + location.search + encode(context);
-  function close() { if (!panel) return; panel.remove(); panel = null; document.removeEventListener("keydown", onKey, true); if (close.back && close.back.focus) close.back.focus(); }
-  function onKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }
+  // 實驗設定都在 # 後面。來源網頁附帶的查詢參數不應跟著分享，也可能長到放不進 QR code。
+  const urlOf = context => location.origin + location.pathname + encode(context);
+  function close() {
+    if (!panel) return;
+    panel.remove(); panel = null;
+    document.removeEventListener("keydown", onKey, true);
+    if (close.back && close.back.focus) close.back.focus();
+    close.back = null;
+  }
+  function onKey(e) {
+    // 面板開著時，方向鍵、R、空白鍵等不能操作後方的實驗。
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
+    if (e.key !== "Tab") return;
+    const items = panel.querySelectorAll("input, button");
+    const first = items[0], last = items[items.length - 1], here = document.activeElement;
+    if (here === (e.shiftKey ? first : last) || here === panel.querySelector(".share-box") || !panel.contains(here)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
   function open() {
     if (!current) return;
     if (panel) { close(); return; }
@@ -131,9 +158,9 @@
     // 等探測引擎把滑桿放回原位、建置收尾做完再套用
     setTimeout(() => {
       if (current !== context) return;
-      apply(context, data);
+      const applied = apply(context, data);
       if (data.exam && PL.tour && PL.tour.openExam) PL.tour.openExam(context);
-      if (!data.values.length) return;
+      if (!applied) return;
       const stage = context.root.querySelector(".sim-stage"), n = el("p", "share-note", null); n.setAttribute("role", "status");
       n.textContent = "已套用連結裡的參數。想回到原本的設定，按「全部重設」。";
       if (stage && stage.parentNode) { stage.parentNode.insertBefore(n, stage); setTimeout(() => n.remove(), 9000); }

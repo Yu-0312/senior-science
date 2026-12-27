@@ -184,12 +184,15 @@ window.PhysicsLabPractice = function (app) {
 
   function renderNumericQuestion(root, f, index) {
     if (typeof window.PhysicsLabBuildNumericQuestion !== "function") return false;
-    const q = window.PhysicsLabBuildNumericQuestion(f.exp.id, questionSeed(f.exp.id));
+    const key = "pl-numeric-" + f.exp.id, roll = store.get(key, 0);
+    const seed = questionSeed(roll ? f.exp.id + "-" + roll : f.exp.id);
+    const q = window.PhysicsLabBuildNumericQuestion(f.exp.id, seed);
     if (!q) return false;
 
     const id = f.exp.id + "-num";
     const done = getPracticeDone(), due = isDue(id);
-    const solved = done.has(id) && !due;
+    // 隔天數值變了，昨天的「答對」不能把今天這一題的答案直接公布。
+    const solved = done.has(id) && !due && getPracticeAnswers()[id] === seed;
 
     const item = el("article", "practice-item practice-numeric" + (due ? " is-due" : ""), root);
     const head = el("div", "practice-head", item);
@@ -213,6 +216,7 @@ window.PhysicsLabPractice = function (app) {
     submit.type = "button"; submit.textContent = "檢查答案";
 
     const feedback = el("p", "practice-feedback" + (solved ? " is-correct" : ""), item);
+    feedback.setAttribute("aria-live", "polite");
     feedback.hidden = !solved;
     if (solved) feedback.textContent = "答對了。正確答案 " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "");
 
@@ -236,17 +240,26 @@ window.PhysicsLabPractice = function (app) {
     toggle(stepBtn, steps);
 
     newBtn.addEventListener("click", () => {
-      // 換一題＝換種子；已作答狀態一併清掉
-      store.set("pl-seed", Math.floor(Math.random() * 2147483647));
+      // 只換這一題，其他實驗的數值和已經排好的選項都不動。
+      store.set(key, Number.isSafeInteger(roll) ? roll + 1 : 1);
       setPracticeDone(id, false);
-      renderPractice(f);
+      item.remove();
+      renderNumericQuestion(root, f, index);
+      typeset(root.lastElementChild);
+      updateFinish();
+      queueMicrotask(() => {
+        const input = root.querySelector(".numeric-input");
+        if (input && input.isConnected) input.focus({ preventScroll: true });
+      });
     });
 
     function grade() {
-      const raw = input.value.trim().replace(/[，,\s]/g, "");
+      // 接受全形數字、課本的負號和科學記號。千分位必須每組三位，不能把 1,5 當成 15。
+      const text = input.value.normalize("NFKC").trim().replace(/−/g, "-");
+      const raw = /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text;
       const value = Number(raw);
       feedback.hidden = false;
-      if (!raw || !isFinite(value)) {
+      if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) || !isFinite(value)) {
         feedback.classList.remove("is-correct");
         feedback.textContent = "請先輸入一個數值。";
         return;
@@ -259,12 +272,13 @@ window.PhysicsLabPractice = function (app) {
         feedback.textContent = "答對了。正確答案 " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "") +
           "（容差 ±" + (tol * 100).toFixed(0) + "%）";
         status.textContent = "答對";
+        setPracticeAnswer(id, seed);
         setPracticeDone(id, true); noteAnswer(id, true);
         steps.hidden = false;
         stepBtn.setAttribute("aria-expanded", "true");
       } else {
-        const off = ((value - q.answer) / q.answer) * 100;
-        feedback.textContent = "還不對。你的答案比正確值" + (off > 0 ? "大" : "小") +
+        const off = ((value - q.answer) / Math.abs(q.answer)) * 100;
+        feedback.textContent = !isFinite(off) ? "還不對，請檢查單位換算與公式的移項方向。" : "還不對。你的答案比正確值" + (off > 0 ? "大" : "小") +
           " " + Math.abs(off).toFixed(0) + "%，先檢查單位換算與公式的移項方向。";
         status.textContent = "再試一次";
         noteAnswer(id, false);
@@ -272,7 +286,7 @@ window.PhysicsLabPractice = function (app) {
     }
 
     submit.addEventListener("click", grade);
-    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); grade(); } });
+    input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit.click(); } });
     return true;
   }
 
@@ -374,7 +388,12 @@ window.PhysicsLabPractice = function (app) {
     // 改版後已經不存在的題目，從複習清單拿掉，不然會一直說「答錯過」卻找不到那一題（題庫沒載到時不能清，題目還在）
     const all = store.object("pl-review"), live = questions.map(q => f.exp.id + q.key).concat(numeric ? f.exp.id + "-num" : []);
     const gone = Object.keys(all).filter(k => k.replace(/-(?:[qmw]\d+|num)$/, "") === f.exp.id && !live.includes(k));
-    if (loaded && gone.length) { gone.forEach(k => delete all[k]); store.set("pl-review", all); }
+    // 實驗台載入失敗時，沒有量測題不代表它已經下架。
+    if (loaded && gone.length) {
+      const canMeasure = !!(engine() && engine().quiz && $("#sim-root") && $("#sim-root").dataset.simId === f.exp.id);
+      gone.forEach(k => { if (canMeasure || !/-m\d+$/.test(k)) delete all[k]; });
+      store.set("pl-review", all);
+    }
     typeset(root);
     updateFinish();
     return questions.length + (numeric ? 1 : 0);

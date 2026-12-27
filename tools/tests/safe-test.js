@@ -76,6 +76,8 @@ R.section("localStorage 的形狀不對時");
 R.section("學習計劃");
 {
   const known = id => id !== "gone";
+  R.ok(!S.cleanPlan({ startDate: "2026-02-29", schedule: [{}] }) && !S.cleanPlan({ startDate: "2026-13-01", schedule: [{}] }),
+    "不合法的日曆日期不能變成隔月或第 NaN 天");
   R.ok(S.cleanPlan({ days: 3 }, known) === null, "沒有 schedule 的當成沒有計劃");
   R.ok(S.cleanPlan("x", known) === null && S.cleanPlan(null, known) === null && S.cleanPlan([], known) === null, "不是物件的當成沒有計劃");
   R.ok(S.cleanPlan({ startDate: "昨天", schedule: [{ ids: ["a"] }] }, known) === null, "日期格式不對的當成沒有計劃");
@@ -91,9 +93,24 @@ R.section("學習計劃");
   R.ok(!threw, "清過的計劃可以直接 flatMap");
 }
 
+R.section("各實驗的步驟與成績");
+{
+  const raw = JSON.stringify({ pendulum: { s: "use", d: ["why", "use", "unknown"], r: 2, n: 3 },
+    gas: { s: "constructor", d: 1 }, impulse: { s: "try", d: "use", r: 9, n: 2 }, ohms: null });
+  const paths = S.makeStore(() => fakeStorage({ "pl-path": raw })).object("pl-path");
+  R.ok(paths.pendulum.d.join() === "why,use" && paths.pendulum.r === 2 && paths.pendulum.n === 3,
+    "同一份存檔中正常的作業結果不受影響");
+  R.ok(!paths.gas && !paths.ohms && !paths.impulse.d.length && !paths.impulse.n, "錯誤的欄位不能算做已交作業");
+  R.ok(!S.saveEntryOk("pl-path", '{"pendulum":{"d":5}}') && S.saveEntryOk("pl-path", raw),
+    "全部無效的步驟不匯入，部分損壞時仍可讀取其他實驗");
+}
 R.section("匯入存檔逐筆檢查");
 {
   const good = [
+    ["pl-lab-v1", '{"v":1,"items":[{"id":"i1","type":"ball"}],"wires":[]}'],
+    ["pl-record-pendulum:zh-Hant", '[{"sig":"擺長|週期","s":[1],"r":[2.007]}]'],
+    ["pl-numeric-pendulum", "2"],
+    ["pl-view3d", "2d"], ["pl-view3d", "3d"],
     ["pl-progress", "[\"pendulum\"]"], ["pl-practice-done", "[]"], ["pl-practice-answers", "{\"pendulum-q0\":1}"],
     ["pl-theme", "\"dark\""], ["pl-seed", "12345"], ["pl-demo-mode", "1"], ["pl-reflection-pendulum", "\"擺長越長週期越長\""],
     ["pl-checkpoint-shm", "{\"score\":2,\"total\":3}"], ["pl-record-pendulum", "[]"], ["pl-last-viewed", "\"pendulum\""],
@@ -103,6 +120,9 @@ R.section("匯入存檔逐筆檢查");
   R.ok(rejected.length === 0, "正常的存檔 " + good.length + " 筆全部放行", rejected.join(", "));
 
   const bad = [
+    ["pl-lab-v1", '{"items":5}'], ["pl-lab-v1", '{"items":[null]}'],
+    ["pl-record-pendulum:ja", "[{}]"], ["pl-numeric-pendulum", '"test"'],
+    ["pl-view3d", "42"],
     ["pl-progress", "5"], ["pl-progress", "[1,2]"], ["pl-practice-done", "\"x\""], ["pl-practice-answers", "[]"],
     ["pl-study-plan", "{\"days\":3}"], ["pl-theme", "\"pink\""], ["pl-seed", "\"abc\""], ["pl-demo-mode", "yes"],
     ["pl-reflection-x", "{}"], ["pl-anything", "{oops"], ["other-key", "1"], ["pl-", "1"],

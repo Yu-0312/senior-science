@@ -19,10 +19,12 @@ window.PhysicsLabHomework = function (app) {
     return ids.length ? { ids, name: (q.get("n") || "").trim().slice(0, NAME_MAX) } : null;
   }
   const linkOf = (ids, name) => base() + "#hw?l=" + ids.join(".") + (name ? "&n=" + encodeURIComponent(name) : "");
-  const path = id => store.object("pl-path")[id] || {}, isDone = id => (path(id).d || []).includes("use");
+  // 每次進入作業頁讀一次。30 份成績不必在輸入姓名的每一個按鍵上反覆解析整份存檔。
+  const finished = p => !!p && Array.isArray(p.d) && p.d.includes("use");
 
   /* ---------- 學生打開連結看到的那一頁 ---------- */
   function view(root, hw, broken) {
+    const paths = store.object("pl-path"), path = id => paths[id] || {}, isDone = id => finished(path(id));
     root.innerHTML = "";
     const box = el("section", "hw", root);
     if (!hw) {
@@ -46,13 +48,13 @@ window.PhysicsLabHomework = function (app) {
       say("span", "catalog-exp-name", a, byId[id].exp.title);
       say("span", "hw-state", a, ok ? score(p) || "完了" : (p.d || []).length ? "途中" : "まだ");
     });
-    if (left.length < hw.ids.length) handIn(box, hw, !left.length);
+    if (left.length < hw.ids.length) handIn(box, hw, !left.length, path);
     const out = el("div", "hw-foot", box);
     button("path-link hw-drop", out, "この課題を片づける", () => { store.remove("pl-hw"); location.hash = "#home"; });
   }
   const score = p => (p.n ? "正解 " + p.r + " / " + p.n : "");
   /* 交作業：一段純文字，貼到 Google Classroom、LINE 或信裡都不會跑版 */
-  function handIn(box, hw, open) {
+  function handIn(box, hw, open, path) {
     const d = el("details", "hw-hand", box); d.open = open;
     say("summary", null, d, "結果を先生に送る");
     const lab = el("label", "hw-who", d); say("span", null, lab, "番号と名前");
@@ -60,7 +62,7 @@ window.PhysicsLabHomework = function (app) {
     const out = el("textarea", "hw-out", d); out.readOnly = true; out.rows = Math.min(12, hw.ids.length + 3); out.setAttribute("aria-label", "課題の結果");
     const paint = () => {
       const t = new Date(), two = n => String(n).padStart(2, "0");
-      out.value = ["物理の課題" + (hw.name ? "：" + hw.name : "")].concat(who.value.trim() || [], hw.ids.map((id, i) => (i + 1) + ". " + byId[id].exp.title + "：" + (isDone(id) ? "完了" + (score(path(id)) ? "、" + score(path(id)).replace(" / ", "/") : "") : "まだ")),
+      out.value = ["物理の課題" + (hw.name ? "：" + hw.name : "")].concat(who.value.trim() || [], hw.ids.map((id, i) => (i + 1) + ". " + byId[id].exp.title + "：" + (finished(path(id)) ? "完了" + (score(path(id)) ? "、" + score(path(id)).replace(" / ", "/") : "") : "まだ")),
         t.getFullYear() + "/" + (t.getMonth() + 1) + "/" + t.getDate() + " " + two(t.getHours()) + ":" + two(t.getMinutes())).join("\n");
     };
     who.addEventListener("input", () => { store.set("pl-hw-who", who.value.trim()); paint(); });
@@ -131,5 +133,5 @@ window.PhysicsLabHomework = function (app) {
     mark(); sec.scrollIntoView({ block: "start" });
   }
 
-  return { parse, linkOf, isDone, view, pick, stop };
+  return { parse, linkOf, isDone: id => finished(store.object("pl-path")[id]), view, pick, stop };
 };

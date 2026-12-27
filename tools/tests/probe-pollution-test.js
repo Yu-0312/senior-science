@@ -24,26 +24,42 @@ function snapshot(id, noProbe) {
   const root = document.createElement("div");
   root.dataset = { simId: id };
   let api = null;
-  try { api = PL.get(id).build(root); window.flushFrames(2); } catch (e) { return null; }
-  const ctx = LAST;
-  if (api && api.rerender) { try { api.rerender(); } catch (e) {} }
-  const out = ctx ? (ctx.readouts || []).map(r => r.label + "=" + r.value) : [];
-  try { api && api.stop && api.stop(); } catch (e) {}
-  window.PhysicsLabNoProbe = false;
-  return out;
+  const random = Math.random;
+  // 比較同一群分子。原先兩個不同初速樣本很可能恰好都顯示 373 J，第三次卻變 372 J。
+  let seed = 1;
+  if (id === "gas") Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  try {
+    api = PL.get(id).build(root);
+    window.flushFrames(2);
+    if (api && api.rerender) api.rerender();
+    const out = LAST.readouts.map(r => r.label + "=" + r.value);
+    if (id === "gas") {
+      const cv = LAST.canvases[0];
+      out.push("P × V（未取整）=" + (cv.state.P * cv.state.V).toFixed(8));
+      const volume = LAST.sliders.find(s => s.label === "體積 V");
+      volume.write(volume.min); api.rerender();
+      const outside = cv.state.ps.filter(p => p.x < 0 || p.x > cv.state.x).length;
+      if (outside) throw new Error("壓縮後仍有 " + outside + " 顆分子在汽缸外");
+    }
+    return out;
+  } finally {
+    Math.random = random;
+    window.PhysicsLabNoProbe = false;
+    if (api && api.stop) api.stop();
+  }
 }
 
 R.section("探測前後的初始讀數一致");
 const polluted = [];
 allIds(PL).forEach(id => {
   const a = snapshot(id, true), b = snapshot(id, true), c = snapshot(id, false);
-  if (!a || !b || !c) return;
+  if (c.length !== a.length) polluted.push(id + "：讀數數量不同");
   const diffs = [];
   a.forEach((v, i) => {
     if (v !== b[i]) return;                // 本來就會變（亂數、時間）的讀數不比
     if (c[i] !== undefined && c[i] !== v) diffs.push([i, v + " → " + c[i]]);
   });
-  // 氣體分子的初速是亂數，偶爾兩次剛好一樣就漏掉了：有差異時多建四次，自己會變的不算
+  // 其他隨機或計時讀數若有差異，多建四次排除本來就會變的量。
   const again = diffs.length ? [0, 1, 2, 3].map(() => snapshot(id, true)) : [];
   const real = diffs.filter(([i]) => again.every(q => q && q[i] === a[i])).map(d => d[1]);
   if (real.length) polluted.push(id + "：" + real.slice(0, 2).join("；"));

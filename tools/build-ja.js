@@ -200,10 +200,10 @@ function translateHtml(src, file) {
 /* ---------------------------------------------------------------------------
    日文版專屬的調整：語言、字型、網址、語言切換
    --------------------------------------------------------------------------- */
+const SOURCE_BASE = /siteUrl:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "js/site-config.js"), "utf8"))[1];
 function siteBase() {
-  const env = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  let u = env ? (/^https?:\/\//.test(env) ? env : "https://" + env) : null;
-  if (!u) { const m = /siteUrl:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "js/site-config.js"), "utf8")); u = m ? m[1] : "https://senior-science.vercel.app/"; }
+  const env = process.env.SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || SOURCE_BASE;
+  const u = /^https?:\/\//.test(env) ? env : "https://" + env;
   return u.endsWith("/") ? u : u + "/";
 }
 const BASE = siteBase();
@@ -213,14 +213,16 @@ function localizeCommon(s) {
     .replace(/'PingFang TC','Microsoft JhengHei'/g, JA_FONT)
     .replace(/'PingFang TC'/g, JA_FONT)
     .replace(/"PingFang TC", "Microsoft JhengHei", "Noto Sans TC"/g, '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP"')
+    .replace(/"Noto Sans TC", "PingFang TC", "Microsoft JhengHei"/g, '"Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo"')
     .replace(/"Noto Serif TC", "Noto Serif CJK TC", "Source Han Serif TC", "Songti TC", "PMingLiU"/g, '"Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho"')
     .replace(/toLocale(Time|Date)?String\("zh-TW"/g, 'toLocale$1String("ja-JP"');
 }
 function localizeHtml(s) {
   s = s.replace(/<html lang="zh-Hant"/g, '<html lang="ja"')
-    .replace(/family=Noto\+Serif\+TC/g, "family=Noto+Serif+JP");
-  // 絕對網址（canonical、og:url）改指日文版；hreflang 的對照連結不動
-  s = s.split("\n").map(l => /rel="alternate"/.test(l) ? l : l.split(BASE).join(BASE + "ja/")).join("\n");
+    .replace(/property="og:locale" content="zh_TW"/g, 'property="og:locale" content="ja_JP"')
+    .replace(/family=Noto\+(Serif|Sans)\+TC/g, "family=Noto+$1+JP");
+  // 手寫頁面的來源網址固定，部署時的 SITE_URL 則可能不同。對照連結已含各語言路徑。
+  s = s.split("\n").map(l => l.split(SOURCE_BASE).join(/rel="alternate"/.test(l) ? BASE : BASE + "ja/")).join("\n");
   // 語言切換：中文版的「日本語」連結在日文版指回上一層
   s = s.replace(/href="ja\/" hreflang="ja" lang="ja"/g, 'href="../" hreflang="zh-Hant" lang="zh-Hant"');
   // CC 授權說明頁改連日文版；HTML 註解是寫給維護者的中文，日文版不需要
@@ -256,10 +258,10 @@ JS.forEach(f => {
   // 考題只有中文版：題目表清空，考點也就不必翻譯
   if (f === "js/experiment-manifest.js") src = src.replace(/window\.PhysicsLabExams = \{[^}]*\}/, "window.PhysicsLabExams = {}");
   let s = translateJs(src, f);
-  if (f === "sw.js") s = s.replace(/"physics-lab-" \+ BUILD/, '"physics-lab-ja-" + BUILD').replace('const PAGE_LANG = "zh-Hant"', 'const PAGE_LANG = "ja"');
+  if (f === "sw.js") s = s.replace('const PAGE_LANG = "zh-Hant"', 'const PAGE_LANG = "ja"');
   if (f === "sw.js") s = s.replace('"js/vendor/', '"../js/vendor/');
   if (f === "sw.js") TW_ONLY.forEach(x => { s = s.replace('  "' + x + '",\n', ""); });
-  if (f === "js/site-config.js") s = s.split(BASE).join(BASE + "ja/");
+  if (f === "js/site-config.js") s = s.split(SOURCE_BASE).join(BASE + "ja/");
   outputs.push([f, localizeCommon(s)]);
 });
 // CSS 的 content: "…"（離線提示、檢視欄標題）也是學生看得到的字

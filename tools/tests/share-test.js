@@ -59,7 +59,22 @@ R.section("沒有改過就不寫進網址");
 {
   const a = build("pendulum");
   R.ok(PL.share.encode(a.ctx) === "#pendulum", "預設狀態的連結就是一般連結", PL.share.encode(a.ctx));
+  location.search = "?source=" + "x".repeat(600);
+  R.ok(!PL.share.url().includes("source=") && !!window.PhysicsLabQR.matrix(PL.share.url()), "來源網頁的查詢字串不會跟著分享或塞滿 QR code");
+  location.search = "";
   a.stop();
+}
+
+R.section("相依控制項的還原順序");
+{
+  const sat = build("satellite-orbit");
+  PL.share.apply(sat.ctx, PL.share.parse("#satellite-orbit?s=2~1200"));
+  R.ok(sat.ctx.states[0].get() === "cannon" && sat.ctx.states[2].get() === 1200, "改衛星高度後仍保留分享時的牛頓大砲情境");
+  sat.stop();
+  const gauge = build("vernier-micrometer");
+  PL.share.apply(gauge.ctx, PL.share.parse("#vernier-micrometer?s=3~45_0~micrometer"));
+  R.ok(gauge.ctx.states[3].get() === 25, "先切換到測微器，再依切換後的 25 mm 量程還原");
+  gauge.stop();
 }
 
 R.section("亂寫的網址");
@@ -70,9 +85,25 @@ R.section("亂寫的網址");
   evil.forEach(h => { try { const d = PL.share.parse(h); if (d) PL.share.apply(a.ctx, d); } catch (e) { threw.push(h.slice(0, 40) + "：" + e.message); } });
   R.ok(!threw.length, "都不會丟例外", list(threw));
   R.ok(a.ctx.states.every((s, i) => s.get() === init[i]), "看不懂的值直接忽略，實驗維持預設");
+  const wrong = ["#ohms?s=0~1", "#pendulum?s=0~_1~%20", "#pendulum?s=0~0x2", "#pendulum?s=+0~1"];
+  R.ok(wrong.every(h => !PL.share.apply(a.ctx, PL.share.parse(h))) && a.ctx.states.every((s, i) => s.get() === init[i]), "別的實驗、空白、非十進位與無效索引不套用，也不提示成功");
+  R.ok(["3d:20,15,,4,5,6", "3d:361,20,30,0,0,0", "3dX"].every(v => !PL.share.parse("#pendulum?v=" + v).view) &&
+    ["2d", "3d", "3d:front", "3d:-179.1,20,30,0,0,0"].every(v => PL.share.parse("#pendulum?v=" + v).view === v),
+    "只接受可辨識的視角，六個鏡頭參數不可留空，方位角限定一圈內");
   PL.share.apply(a.ctx, PL.share.parse("#pendulum?s=0~1e99_1~-1e99"));
   R.ok(nums.every(s => s.get() >= s.min && s.get() <= s.max), "超出範圍的數值夾回控制項的上下限", nums.map(s => s.get()).join("、"));
   a.stop();
+  const ohm = build("ohms");
+  const fuse = ohm.ctx.states.findIndex(s => s.kind === "text" && !s.labels && s.get() === "1");
+  R.ok(!PL.share.apply(ohm.ctx, PL.share.parse("#ohms?s=" + fuse + "~bad")) && ohm.ctx.states[fuse].get() === "1", "未知選項不會取消勾選保險絲");
+  ohm.stop();
+  const shot = build("projectile"), i = shot.ctx.states.findIndex(s => s.multi);
+  const start = shot.ctx.states[i].get(), prefix = "#projectile?s=" + i + "~";
+  PL.share.apply(shot.ctx, PL.share.parse(prefix + "traj%20bad"));
+  R.ok(!!start && shot.ctx.states[i].get() === start, "無效的多選值不會改掉原設定");
+  PL.share.apply(shot.ctx, PL.share.parse(prefix));
+  R.ok(shot.ctx.states[i].get() === "", "多選允許全部取消");
+  shot.stop();
 }
 
 /* ==================== QR 解碼器 ====================

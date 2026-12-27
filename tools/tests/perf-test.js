@@ -44,11 +44,14 @@ const eagerGz = eager.reduce((s, p) => s + gzipSize(p), 0) + gzipSize("css/style
  *
  * 2026-11 收緊到 190 KB：模擬引擎 sim-core.js（gzip 45 KB）也改成第一次開實驗前才載
  * （app.js 的 ensureEngine），同時首頁改版多了搜尋面板與課程目錄。合計由約 211 KB 降到約 183 KB。
+ *
+ * 2026-12 收緊到 184 KB：等到搜尋或打開實驗才載入公式排版程式。
  */
 R.section("首次載入（以壓縮後為準）");
-R.ok(eagerGz < 190 * 1024, "首次載入 gzip " + kb(eagerGz) + "（上限 190 KB）",
+R.ok(eagerGz < 184 * 1024, "首次載入 gzip " + kb(eagerGz) + "（上限 184 KB）",
   "原始 " + kb(eagerRaw) + "，" + eager.length + " 支腳本 + style.css + index.html");
 R.ok(eager.indexOf("js/sim-core.js") < 0, "模擬引擎不在首次載入之列（首頁不跑模擬）");
+R.ok(!eager.includes("js/formula.js"), "公式排版在搜尋或閱讀實驗時才載入");
 {
   // 引擎延後載入之後，app.js 啟動時不可以直接用 window.PhysicsLab：首頁上它是 undefined
   const appSrc = fs.readFileSync("js/app.js", "utf8");
@@ -90,6 +93,8 @@ R.section("第三方資源不擋首屏");
 R.section("Service Worker 的預先快取不可以抵銷延遲載入");
 {
   const sw = fs.readFileSync("sw.js", "utf8");
+  R.ok(!/js\/sim-/.test(sw.slice(sw.indexOf("const VERSIONED"), sw.indexOf("const EXPERIMENTS"))),
+    "安裝時不下載模擬引擎與外掛");
   R.ok(/const EXPERIMENT_ASSETS/.test(sw) && /EXPERIMENTS\.map/.test(sw),
     "實驗程式獨立成一份清單，不在安裝時預先抓");
   const installBlock = sw.slice(sw.indexOf('addEventListener("install"'), sw.indexOf('addEventListener("activate"'));

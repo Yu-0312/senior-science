@@ -27,6 +27,9 @@ const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "..");
 const OUT_DIR = path.join(ROOT, "p");
+// 日文版由 build-ja 在獨立的輸出目錄裡跑同一支腳本，那裡沒有 build-ja.js。
+const zh = fs.existsSync(path.join(ROOT, "tools", "build-ja.js"));
+const PAGE_LANG = zh ? "zh-Hant" : "ja";
 
 /* ---------------------------------------------------------------------------
    載入課程資料
@@ -101,19 +104,26 @@ const subscripts = html => html.replace(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/
  */
 let OG_IMAGE = "";
 
-function layout(o) {
+function layout(site, o) {
+  // 從本站網址取相對頁名，保留部署在子目錄時的共同前綴。
+  const root = zh ? site.siteUrl : new URL("../", site.siteUrl).href;
+  const page = o.canonical.slice(site.siteUrl.length);
+  const zhUrl = escapeHtml(root + page), jaUrl = escapeHtml(root + "ja/" + page);
   return `<!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="${PAGE_LANG}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(o.title)}</title>
 <meta name="description" content="${escapeHtml(o.description)}" />
 <link rel="canonical" href="${escapeHtml(o.canonical)}" />
+<link rel="alternate" hreflang="zh-Hant" href="${zhUrl}" />
+<link rel="alternate" hreflang="ja" href="${jaUrl}" />
+<link rel="alternate" hreflang="x-default" href="${zhUrl}" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="${escapeHtml(o.title)}" />
 <meta property="og:description" content="${escapeHtml(o.description)}" />
-<meta property="og:locale" content="zh_TW" />
+<meta property="og:locale" content="${zh ? "zh_TW" : "ja_JP"}" />
 <meta property="og:url" content="${escapeHtml(o.canonical)}" />
 <meta property="og:site_name" content="物理實驗室" />
 ${OG_IMAGE ? `<meta property="og:image" content="${escapeHtml(OG_IMAGE)}" />
@@ -215,7 +225,7 @@ ${solid}
     ${next ? `<a href="${escapeHtml(next.id)}.html">${escapeHtml(next.title)} →</a>` : "<span></span>"}
   </nav>`;
 
-  return layout({
+  return layout(site, {
     title: exp.title + "｜物理實驗室 · " + mod.title,
     description: description,
     canonical, base: "../", build: site.build, css: ["css/formula.css"],
@@ -225,7 +235,7 @@ ${solid}
       "@type": "LearningResource",
       name: exp.title,
       description: exp.concept,
-      inLanguage: "zh-Hant",
+      inLanguage: PAGE_LANG,
       learningResourceType: "互動模擬",
       educationalLevel: scope && scope.books.length ? scope.books.join("、") : mod.track,
       isAccessibleForFree: true,
@@ -378,7 +388,7 @@ ${questions}
     <a href="${say(exp.id)}.html">回到實驗說明</a>
   </div>${key}`;
 
-  return layout({
+  return layout(site, {
     title: exp.title + " 學習單｜物理實驗室",
     description: "可列印的「" + exp.title + "」學習單，正反兩面 A4：" + (d ? "量「" + d.x + "」和「" + d.y + "」的關係，" : "") + "有記錄表、作圖格子、題目和老師用的答案。",
     canonical: site.siteUrl + "p/worksheet-" + exp.id + ".html",
@@ -408,7 +418,7 @@ ${items}
   <p class="license-lead">從國中自然銜接到高中 108 課綱，每個實驗都有可以操作的模擬、可以拖曳的量測工具和可以印的學習單。全部免費、繁體中文原創。</p>
 ${sections}`;
 
-  return layout({
+  return layout(site, {
     title: "全部實驗一覽｜物理實驗室 · 台灣中學互動物理",
     description: total + " 個對齊 108 課綱的互動物理模擬，涵蓋運動學、力學、波動、光學、電磁與近代物理，全部免費使用。",
     canonical: site.siteUrl + "experiments.html",
@@ -457,8 +467,6 @@ function main() {
   const siteUrl = resolveSiteUrl(site);
   OG_IMAGE = siteUrl + "icons/og-card.png";
   const conf = { siteUrl, build: site.build || "dev" };
-  // 日文版是在 ja/ 底下跑同一支腳本，那裡沒有 build-ja.js；考試範圍是台灣的，日文版改寫模組的冊別
-  const zh = fs.existsSync(path.join(ROOT, "tools", "build-ja.js"));
   const qr = require(path.join(ROOT, "js/qr.js"));
 
   /*

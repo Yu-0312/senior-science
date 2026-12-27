@@ -3,6 +3,7 @@
  *
  * 用法（專案根目錄，需要 Playwright）：
  *   node tools/shell-check.js
+ *   node tools/shell-check.js --2d    在沒有硬體加速的機器上使用平面圖，立體器材另跑 scene3d-check.js
  *
  * 由來：tools/tests/ 的二十幾支測試都在 Node 的 DOM 替身裡跑，守的是模擬引擎與每個實驗；
  * 應用外殼（js/app.js、duo/duo.js、sw.js）一行都沒被執行過。2026-11 的 code review 找到的問題
@@ -61,6 +62,9 @@ const section = t => console.log("\n=== " + t + " ===");
   async function open(url, opts) {
     opts = opts || {};
     const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1366, height: 768 }, serviceWorkers: opts.sw ? "allow" : "block" });
+    if (process.argv.includes("--2d")) await ctx.addInitScript(() => {
+      if (location.protocol === "http:" && !localStorage.getItem("pl-view3d")) localStorage.setItem("pl-view3d", "2d");
+    });
     if (opts.init) await ctx.addInitScript(opts.init);
     const page = await ctx.newPage();
     page.errors = [];
@@ -82,6 +86,48 @@ const section = t => console.log("\n=== " + t + " ===");
   }));
 
   /* ------------------------------------------------------------------ */
+  section("引擎、外掛和步驟失敗後原頁重試");
+  const paused2D = "window.PhysicsLabNoAutoplay=true; localStorage.setItem('pl-view3d','2d');";
+  for (const file of ["js/sim-core.js", "js/sim-bench.js", "js/sim-insight.js", "css/bench.css"]) {
+    const block = "**/" + file + "*";
+    const p = await open("/index.html#terminal-velocity", { init: paused2D, route: p => p.route(block, r => r.abort()) });
+    const optional = /insight|css$/.test(file), retry = (optional ? ".step-fallback" : ".sim-problem") + " button";
+    await p.waitForSelector(retry);
+    const v = await view(p);
+    ok(v.canvas === optional, file + (optional ? " 失敗仍能操作實驗" : " 失敗會顯示重試鈕"));
+    await p.unroute(block);
+    await p.click(retry);
+    await p.waitForSelector("#sim-root .path-step");
+    const back = await p.evaluate(() => !!(window.PhysicsLab.bench && document.querySelector("#sim-root canvas")) &&
+      !JSON.parse(localStorage.getItem("pl-progress") || "[]").includes("terminal-velocity"));
+    ok(back && !p.errors.length, file + " 重試可恢復量測台與步驟，按重試不算做過", p.errors.join(" | "));
+    await p.context().close();
+  }
+  {
+    const block = "**/js/questions/shm.js*";
+    const p = await open("/index.html#pendulum?step=use", { init: paused2D, route: p => p.route(block, r => r.abort()) });
+    await p.waitForSelector('#practice-list[data-state="partial"]', { state: "attached" });
+    await p.waitForSelector(".path-card .path-acts button");
+    const partial = await p.evaluate(() => {
+      for (let i = 0; i < 10; i++) {
+        const next = Array.from(document.querySelectorAll(".path-card .path-acts button")).find(b => /跳過|做完了|下一題/.test(b.textContent));
+        if (!next) break;
+        next.click();
+      }
+      return !JSON.parse(localStorage.getItem("pl-path")).pendulum.d.includes("use") &&
+        document.querySelector(".path-card").innerText.includes("題目還沒下載好");
+    });
+    ok(partial, "只收到部分題庫時，走到底也不能誤判練習已完成");
+    await p.unroute(block);
+    await p.click(".path-card .path-acts .path-go");
+    await p.waitForSelector('#practice-list[data-state="ready"]', { state: "attached" });
+    ok((await p.locator(".practice-item").count()) === 4 && !p.errors.length, "原頁重試後載入完整四題", p.errors.join(" | "));
+    await p.locator(".skip-link").focus();
+    await p.keyboard.press("Enter");
+    ok(await p.evaluate(() => location.hash.startsWith("#pendulum?step=use") && document.activeElement.id === "main-content"), "跳到主要內容保留實驗和步驟");
+    await p.context().close();
+  }
+  /* ------------------------------------------------------------------ */
   section("壞掉的網址");
   for (const hash of ["#%E0%A4%A", "#%", "#constructor", "#__proto__", "#toString", "#no-such-experiment"]) {
     const p = await open("/index.html" + hash);
@@ -98,6 +144,14 @@ const section = t => console.log("\n=== " + t + " ===");
 
   /* ------------------------------------------------------------------ */
   section("壞掉的 localStorage");
+  {
+    const p = await open("/index.html", { init: () => {
+      localStorage.setItem("pl-last-viewed", JSON.stringify("pendulum"));
+      localStorage.setItem("pl-path", JSON.stringify({ pendulum: { d: 1 } }));
+    } });
+    ok(!p.errors.length && (await view(p)).tabs === 12, "上次看的實驗步驟損毀時首頁仍能開啟", p.errors.join(" | "));
+    await p.context().close();
+  }
   const badStores = [
     ["pl-progress", "5"], ["pl-progress", "{\"a\":1}"], ["pl-practice-done", "7"], ["pl-practice-answers", "[1]"],
     ["pl-study-plan", "{\"days\":3}"], ["pl-study-plan", "\"x\""], ["pl-last-viewed", "42"], ["pl-theme", "{oops"]
@@ -129,9 +183,38 @@ const section = t => console.log("\n=== " + t + " ===");
     }));
     ok(after.progress === null && after.plan === null && after.evil === null, "形狀不對的那幾筆沒有寫進去", JSON.stringify(after));
     ok(after.done === "[\"pendulum-q0\"]" && after.theme === "dark", "其餘正常的資料照常匯入", after.status);
+    await p.evaluate(() => {
+      localStorage.setItem("pl-progress", JSON.stringify(["pendulum"]));
+      localStorage.setItem("pl-lab-v1", JSON.stringify({ name: "我的實驗" }));
+    });
+    save.data["pl-theme"] = JSON.stringify("light");
+    await p.setInputFiles("#import-save-file", { name: "partial.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(save)) });
+    await p.waitForSelector('html[data-theme="light"]');
+    ok(await p.evaluate(() => JSON.parse(localStorage["pl-progress"])[0] === "pendulum" &&
+      JSON.parse(localStorage["pl-lab-v1"]).name === "我的實驗"), "不完整的存檔不會覆蓋有效進度或清除未包含的自訂實驗");
     await p.reload(); await p.waitForTimeout(700);
     const v = await view(p);
     ok(!p.errors.length && v.home && v.tabs === 12, "匯入後重新整理，網站照常啟動", p.errors.join(" | "));
+    await p.context().close();
+  }
+  {
+    const p = await open("/index.html");
+    await p.evaluate(() => {
+      localStorage.setItem("pl-progress", JSON.stringify(["pendulum"]));
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "pl-reflection-gas") throw new DOMException("full", "QuotaExceededError");
+        return set.call(this, key, value);
+      };
+    });
+    const save = { app: "senior-science", version: 1, data: {
+      "pl-progress": '["gas"]', "pl-reflection-ohms": '"成功寫入的第一筆"', "pl-reflection-gas": '"這一筆空間不夠"'
+    } };
+    await p.setInputFiles("#import-save-file", { name: "quota.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(save)) });
+    await p.waitForFunction(() => document.querySelector("#save-status").textContent.includes("寫入失敗"));
+    ok(await p.evaluate(() => localStorage.getItem("pl-progress") === '["pendulum"]' &&
+      !localStorage.getItem("pl-reflection-ohms") && !localStorage.getItem("pl-reflection-gas")),
+      "匯入到一半超出配額，原進度復原、這次新增的項目撤回");
     await p.context().close();
   }
 
@@ -193,6 +276,8 @@ const section = t => console.log("\n=== " + t + " ===");
       const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
       set("pl-progress", ["pendulum"]); set("pl-practice-done", ["pendulum-q0"]); set("pl-practice-answers", { "pendulum-q0": 1 });
       set("pl-checkpoint-shm", { score: 1, total: 3 }); set("pl-reflection-pendulum", "hi"); set("pl-record-pendulum", []);
+      set("pl-record-pendulum:ja", []); set("pl-numeric-pendulum", 2);
+      localStorage.setItem("pl-view3d", "2d");
       set("pl-path", { pendulum: { s: "why", d: ["guess"] } }); set("pl-guess-pendulum", "up"); set("pl-review", { "pendulum-q0": { d: "2026-01-01", n: 0 } });
       set("pl-theme", "dark"); localStorage.setItem("pl-lab-v1", "{\"v\":1,\"seq\":1,\"items\":[],\"wires\":[]}");
     };
@@ -207,9 +292,10 @@ const section = t => console.log("\n=== " + t + " ===");
     ok(await p.evaluate(() => document.querySelector("#confirm").hidden && localStorage.getItem("pl-progress") === "[\"pendulum\"]"), "Esc 取消，進度還在");
     await p.click("#btn-reset"); await p.click("#confirm-ok"); await p.waitForTimeout(200);
     const left = await p.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf("pl-") === 0).sort());
-    const learning = left.filter(k => !/^pl-(theme|lab-v1|sidebar|sidebar-collapsed|layout|demo-mode|offline-cached)$/.test(k));
+    const learning = left.filter(k => !/^pl-(theme|lab-v1|sidebar|sidebar-collapsed|layout|demo-mode|offline-cached|view3d)$/.test(k));
     ok(learning.length === 0, "學習進度全部清掉（練習題、檢核、結論、記錄表都算）", "還留著：" + learning.join(", "));
-    ok(left.indexOf("pl-theme") >= 0 && left.indexOf("pl-lab-v1") >= 0, "主題與自訂實驗室的作品不算學習進度，留著");
+    ok(left.includes("pl-theme") && left.includes("pl-lab-v1") && await p.evaluate(() => localStorage.getItem("pl-view3d") === "2d"),
+      "保留主題、平面或立體偏好及自訂實驗室的作品");
 
     await p.click("#btn-create-plan"); await p.waitForTimeout(150);
     await p.selectOption("#plan-days", "7"); await p.waitForTimeout(100);
@@ -293,6 +379,13 @@ const section = t => console.log("\n=== " + t + " ===");
     ok(wrong === "1/1" || wrong === "0/0", w + "：答錯的題目記進複習清單", wrong);
     await p.reload(); await p.waitForTimeout(1800);
     ok((await now()).step === "use", w + "：重新整理後停在上次那一步");
+    await p.click(".path-more");
+    v = await now();
+    ok(v.more, w + "：展開更多後，真的看得到記錄表");
+    if (v.more) {
+      await p.click(".sim-record-btn.primary");
+      ok(await p.locator(".sim-record tbody tr").count() === 1 && (await now()).wide <= 0, w + "：能記一行，表格不會撐寬頁面");
+    }
     ok(!p.errors.length, w + "：過程中沒有 JS 錯誤", p.errors.join(" | "));
     await p.context().close();
   }
@@ -377,6 +470,7 @@ const section = t => console.log("\n=== " + t + " ===");
     // 學生：打開連結，照順序做，做完把結果貼回去
     const s = await open(link.replace(base, ""), { viewport: { width: 390, height: 844 } });
     ok(await s.evaluate(() => /第三章 練習/.test(document.querySelector("#hw-view").innerText) && document.querySelectorAll(".hw-list > *").length === 3 && document.documentElement.scrollWidth <= innerWidth), "手機打開作業：名稱、三個實驗，沒有左右捲動");
+    ok(await s.evaluate(() => !document.querySelector("#menu-toggle").checkVisibility() && !document.querySelector("#sidebar").checkVisibility()), "手機作業清單不顯示實驗頁的目錄鈕或側欄");
     await s.click(".hw-go"); await s.waitForSelector("#sim-root .path-card", { timeout: 20000 }); await s.waitForTimeout(700);
     const at = await s.evaluate(() => ({ id: location.hash.slice(1), crumb: document.querySelector("#exp-crumb").innerText, next: document.querySelector("#nav-next").getAttribute("href") }));
     ok(at.id === ids.split(".")[0] && /作業\s*1 \/ 3/.test(at.crumb) && at.next === "#" + ids.split(".")[1], "開始做第一個；上面寫作業 1 / 3，下一個照作業的順序", JSON.stringify(at).replace(/\\n/g, " "));
@@ -434,8 +528,40 @@ const section = t => console.log("\n=== " + t + " ===");
     }));
     ok(cat.selected === "newton" && cat.links, "首頁目錄用方向鍵換模組，實驗都是連結", cat.title);
     ok(cat.sidebar === "none", "首頁不放側欄（目錄只有一份）");
+    await p.click('#catalog-views [data-view="path"]');
+    await p.focus("#path-tabs .active");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Enter");
+    ok(await p.evaluate(() => {
+      const group = document.querySelector("#path-tabs"), second = group.children[1], panel = document.querySelector("#path-timeline");
+      return document.activeElement === second && second.getAttribute("aria-selected") === "true" &&
+        group.querySelectorAll('[tabindex="0"]').length === 1 && second.getAttribute("aria-controls") === panel.id &&
+        panel.getAttribute("aria-labelledby") === second.id;
+    }), "銜接主題用方向鍵切換，按 Enter 後保留焦點，內容標明對應的主題");
+    await p.keyboard.press("End"); await p.keyboard.press("ArrowRight");
+    ok(await p.evaluate(() => document.activeElement === document.querySelector("#path-tabs .path-tab")), "最後一個銜接主題再往右會回到第一個");
     // 首頁不會觸發公式排版：上面不可以留著 \\( … \\) 這種原始碼
     ok(await p.evaluate(() => !/\\\(|\\\[/.test(document.querySelector("#home-view").innerText)), "首頁沒有未排版的公式原始碼");
+    await p.context().close();
+  }
+
+  {
+    const p = await open("/index.html#pendulum?v=2d", { viewport: { width: 320, height: 700 }, wait: 1500 });
+    await p.focus("#menu-toggle"); await p.keyboard.press("Enter");
+    const state = () => p.evaluate(() => {
+      const side = document.querySelector("#sidebar"), btn = document.querySelector("#menu-toggle");
+      return { width: side.offsetWidth, expanded: btn.getAttribute("aria-expanded"), back: document.activeElement === btn,
+        current: document.activeElement === side.querySelector(".exp-item.active"), inert: document.querySelector("#main-content").inert };
+    });
+    let v = await state();
+    ok(v.expanded === "true" && v.width > 0 && v.current && v.inert, "320px 預設可開課程抽屜，焦點進入目前實驗，背景無法誤觸");
+    await p.keyboard.press("Escape"); v = await state();
+    ok(v.expanded === "false" && v.back && !v.inert, "Esc 關閉目錄，焦點回到目錄鈕");
+    await p.click("#menu-toggle");
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.waitForFunction(() => !document.querySelector("#main-content").inert, null, { timeout: 3000 }).catch(() => {});
+    v = await state();
+    ok(v.expanded === "false" && v.width === 0 && !v.inert, "切回桌機解除抽屜限制，側欄仍照桌機偏好收合");
     await p.context().close();
   }
 
@@ -524,6 +650,12 @@ const section = t => console.log("\n=== " + t + " ===");
     await p.evaluate(() => document.querySelector("#sim-root")._labShareBtn.click()); await p.waitForTimeout(300);
     const box = await p.evaluate(() => { const b = document.querySelector(".share-box"), i = b && b.querySelector(".share-link"); return { link: i ? i.value.split("#")[1] : "", qr: b ? b.querySelectorAll("svg path").length : 0 }; });
     ok(/^pendulum\?s=.*&v=2d$/.test(box.link) && box.qr === 2, "分享面板有連結和 QR code，而且記得是平面圖", box.link);
+    await p.keyboard.press("ArrowRight");
+    ok(await p.evaluate(() => location.hash.startsWith("#pendulum") && !!document.querySelector(".share-box")), "分享時方向鍵不會切換實驗");
+    await p.keyboard.press("Shift+Tab");
+    const atClose = await p.evaluate(() => document.activeElement === document.querySelector(".share-row button:last-child"));
+    await p.keyboard.press("Tab");
+    ok(atClose && await p.evaluate(() => document.activeElement === document.querySelector(".share-link")), "Tab 與 Shift+Tab 在分享面板裡循環");
     await p.keyboard.press("Escape"); await p.waitForTimeout(200);
     ok(await p.evaluate(() => !document.querySelector(".share-box") && location.hash.startsWith("#pendulum")), "Esc 關掉面板，還在同一個實驗");
 
@@ -677,6 +809,62 @@ const section = t => console.log("\n=== " + t + " ===");
     const paused = await frames(2000);
     ok(paused <= 8, "暫停 1.5 秒後又回到保險頻率", paused + " 格／2 秒");
     ok(!p.errors.length, "沒有 JS 錯誤", p.errors.slice(0, 2).join(" | "));
+    await p.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("自訂實驗室自動存檔");
+  {
+    const share = Buffer.from(JSON.stringify({ items: [{ id: "i1", type: "ball", x: 300, y: 100 }] })).toString("base64url");
+    const p = await open("/lab.html#lab=" + share, { init: `localStorage.setItem("pl-lab-v1", '{"items":[]}')` });
+    const result = await p.evaluate(async () => {
+      const app = window.PhysicsLabLabApp, key = "pl-lab-v1";
+      const hide = () => window.dispatchEvent(new Event("pagehide"));
+      const shared = app.state.items.length === 1;
+      app.play(); app.play(); app.addItem("ball", 100, 100); app.reset(); hide();
+      const intact = shared && JSON.parse(localStorage.getItem(key)).items.length === 0;
+      app.loadPreset(0); app.loadPreset(1);
+      const snapshot = app.serialize();
+      app.play(); app.state.items[0].x += 100; hide();
+      const saved = localStorage.getItem(key) === snapshot;
+      localStorage.setItem(key, '{"items":[]}'); // 另一分頁後來的編輯
+      app.play(); app.reset(); hide();
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const clean = JSON.parse(localStorage.getItem(key)).items.length === 0;
+      app.addItem("ball", 300, 100);
+      const edited = app.serialize();
+      app.play(); app.play(); app.addItem("ball", 200, 100);
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+      return { intact, saved, clean, paused: localStorage.getItem(key) === edited };
+    });
+    ok(result.intact, "試玩、暫停、重設分享連結不覆蓋本機實驗");
+    ok(result.saved, "編輯後立刻播放、離頁會保存最後一次編輯，不存播放中的座標");
+    ok(result.clean, "已存檔後的離頁或舊計時器不覆蓋其他分頁的更新");
+    ok(result.paused, "分頁隱藏時保存播放前的編輯，不存暫停中的臨時變更");
+    const pending = await p.evaluate(() => {
+      const app = window.PhysicsLabLabApp;
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "pl-lab-v1") throw new DOMException("full", "QuotaExceededError");
+        return set.call(this, key, value);
+      };
+      window.restoreStorage = () => { Storage.prototype.setItem = set; };
+      app.loadPreset(0);
+      return app.serialize();
+    });
+    await p.waitForTimeout(500);
+    ok(await p.locator("#lab-toast").isVisible() && /下載實驗檔/.test(await p.locator("#lab-toast").textContent()), "自動存檔失敗時提示下載備份");
+    await p.click("#lab-file-btn");
+    const [file] = await Promise.all([p.waitForEvent("download"), p.click('[data-act="export"]')]);
+    ok(fs.readFileSync(await file.path(), "utf8") === pending, "儲存空間已滿仍能下載最新編輯");
+    const retried = await p.evaluate(() => {
+      window.restoreStorage();
+      document.dispatchEvent(new Event("visibilitychange"));
+      return localStorage.getItem("pl-lab-v1");
+    });
+    ok(retried === pending && !p.errors.length, "切回分頁後重試尚未寫入的存檔", p.errors.join(" | "));
     await p.context().close();
   }
 

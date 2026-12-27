@@ -77,8 +77,30 @@ mem["pl-review"] = { [f.exp.id + "-q9"]: { d: "2026-12-01", n: 0 }, "別的實�
 R.ok(!mem["pl-review"][f.exp.id + "-q9"] && mem["pl-review"]["別的實驗-q9"], "改版後不存在的題目自動清掉，不動別的實驗");
 mem["pl-review"] = { [id]: { d: "2026-12-01", n: 0 } }; const bank2 = window.PhysicsLabQuestionBank; window.PhysicsLabQuestionBank = {}; const left = P.render(f);
 R.ok(mem["pl-review"][id], "題庫沒載到（離線）的時候，複習紀錄留著");
-R.ok(left === 0 && /if \(!count && list\)/.test(fs.readFileSync(path.join(ROOT, "js/app.js"), "utf8")), "一題都沒有時回報 0 題，由 app.js 說明原因，不是一片空白", String(left));
+R.ok(left === 0, "一題都沒有時回報 0 題，重試按鈕另由瀏覽器實測", String(left));
 window.PhysicsLabQuestionBank = bank2;
+R.section("數值題的輸入和隔日換題");
+window.PhysicsLabBuildNumericQuestion = (_, seed) => ({ type: "計算題", prompt: String(seed), answer: -15 });
+const numberCard = () => list.querySelector(".practice-numeric");
+const numberPrompt = () => numberCard().querySelector(".practice-question").textContent;
+const enterNumber = v => {
+  numberCard().querySelector(".numeric-input").value = v;
+  numberCard().querySelector(".numeric-submit").click();
+};
+P.render(f);
+const original = numberPrompt();
+enterNumber("-1,5");
+R.ok(numberCard().querySelector(".practice-feedback").textContent === "請先輸入一個數值。", "錯誤的千分位不能當成正確答案");
+enterNumber("−１．５Ｅ１"); P.render(f);
+R.ok(original === numberPrompt() && numberCard().querySelector(".practice-status").textContent === "答對", "接受課本負號、全形與科學記號，重開同一題保留作答");
+shifted(12); P.render(f);
+const today = numberPrompt();
+R.ok(original !== today && numberCard().querySelector(".practice-feedback").hidden, "隔天的數值題不會先公布答案");
+enterNumber("-15");
+numberCard().querySelectorAll(".practice-btn").find(b => b.textContent === "換一題").click();
+R.ok(today !== numberPrompt() && list.querySelectorAll(".practice-numeric").length === 1 &&
+  numberCard().querySelector(".practice-feedback").hidden, "換一題只替換當前數值題並清除舊的得分");
+window.PhysicsLabBuildNumericQuestion = null;
 global.Date = RealDate;
 
 /* ---------- 3. 每個實驗實際會出哪幾題 ---------- */
