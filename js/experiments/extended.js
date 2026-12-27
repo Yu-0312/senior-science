@@ -32,7 +32,6 @@
     "coupled-oscillators": topic("oscillation", ["耦合彈簧 k", 1, 30, 6, "N/m"], ["質量 m", 0.2, 5, 1, "kg"], "交換頻率", (a, b) => (Math.sqrt(40 + 2 * a) - Math.sqrt(40)) / Math.sqrt(b) / TAU, "Hz"),
     "hydrostatic-pressure": topic("thermal", ["深度 h", 0, 30, 12, "m"], ["液體密度 ρ", 600, 1400, 1000, "kg/m³"], "表壓", (a, b) => a * b * 9.8 / 1000, "kPa"),
     "phase-change": topic("thermal", ["質量 m", 0.1, 4, 1, "kg"], ["加熱功率", 100, 2000, 800, "W"], "熔化時間", (a, b) => a * 334000 / b, "s"),
-    "reflection-boundary": topic("wave", ["脈衝振幅", 1, 12, 7, "cm"], ["反射端（0 固定／1 自由）", 0, 1, 0, ""], "反射相位", (a, b) => b < 0.5 ? 180 : 0, "°"),
     "sound-intensity": topic("wave", ["距離 r", 1, 30, 8, "m"], ["聲源振幅", 1, 10, 5, ""], "相對聲強", (a, b) => b * b / (a * a)),
     "air-column-resonance": topic("wave", ["空氣柱長度 L", 5, 120, 19.5, "cm"], ["音叉頻率 f", 100, 800, 440, "Hz"], "共鳴強度", ring, "%"),
     "critical-angle": topic("optics", ["介質折射率 n₁", 1.1, 2.4, 1.5, ""], ["入射角 θ", 0, 90, 48, "°"], "臨界角", (a) => Math.asin(1 / a) * 180 / Math.PI, "°"),
@@ -99,7 +98,6 @@
     "coupled-oscillators": ["-振子一（拉開再放手）"],
     "hydrostatic-pressure": ["a潛水員"],
     "phase-change": ["b加熱板旋鈕"],
-    "reflection-boundary": ["a甩繩的手"],
     "sound-intensity": ["a拿聲音計的同學"],
     "air-column-resonance": ["a玻璃管"],
     "optical-instruments": ["a物鏡端"],
@@ -903,58 +901,6 @@
     fillPill(ctx, 18, 18, "熔化所需時間", PL.fmt(tm, 0) + " s", 118, c);
   };
 
-  /* 波的反射：甩繩脈衝在端點反射 */
-  const sceneScale = (W, H) => clamp(Math.min(W / 800, H / 464), 0.5, 1.7);
-  function ropeTrack(W, s) {
-    const wallX = 66 * s, handX = W - 96 * s;
-    // 示意繩的實長固定。畫布重排時，脈衝寬度和波速都跟著螢幕上的繩長換算。
-    const scale = (handX - wallX) / (800 - 66 - 96);
-    return { wallX, handX, sig: 24 * scale, v: 190 * scale };
-  }
-  // 教師比較反射端時，直接讓反射脈衝離開左端三分之一繩長，看清波峰或波谷。
-  T["reflection-boundary"].sceneTime = ({ cv }) => {
-    const { wallX, handX, sig, v } = ropeTrack(cv.W, sceneScale(cv.W, cv.H));
-    return (2 * sig + (handX - wallX) * 4 / 3) / v;
-  };
-  SC["reflection-boundary"] = k => {
-    const { ctx, W, H, a: amp0, b: endB, t, s, c } = k;
-    const fixed = endB < 0.5;
-    const benchY = H * 0.84;
-    AP.labRoom(ctx, W, H, benchY, {});
-    const ropeY = H * 0.5, { wallX, handX, sig, v } = ropeTrack(W, s);
-    if (fixed) AP.wallBlock(ctx, wallX, 0, benchY, wallX, { dir: -1 });
-    else {
-      AP.steel(ctx, wallX - 3 * s, H * 0.14, 6 * s, benchY - H * 0.14, -4);
-      AP.steel(ctx, wallX - 26 * s, benchY - 8 * s, 52 * s, 8 * s, -10);
-    }
-    const A = (14 + 42 * fr(amp0, k.cfg.a)) * s;
-    const tau = k.once(2 * (handX - wallX) / v + 1.1);
-    const cpos = handX + 2 * sig - v * tau, img = 2 * wallX - cpos, sg = fixed ? -1 : 1;
-    const gf = x => A * Math.exp(-(x / sig) * (x / sig));
-    const yAt = x => gf(x - cpos) + sg * gf(x - img);
-    D.line(ctx, wallX, ropeY, handX, ropeY, PL.theme.pale(0.25), 1, [4, 5]);
-    ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-    [["rgb(120,84,40)", 5 * s], ["rgb(206,164,96)", 3.4 * s]].forEach(st => {
-      ctx.strokeStyle = st[0]; ctx.lineWidth = st[1]; ctx.beginPath();
-      for (let i = 0; i <= 140; i++) { const x = wallX + (handX - wallX) * i / 140, y = ropeY - yAt(x); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-      ctx.stroke();
-    });
-    ctx.restore();
-    const endY = ropeY - yAt(wallX);
-    if (fixed) { ctx.strokeStyle = "rgb(150,160,176)"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(wallX + 4 * s, ropeY, 5 * s, 0, PL.TAU); ctx.stroke(); AP.steel(ctx, wallX, ropeY - 4 * s, 4 * s, 8 * s, 6); }
-    else { ctx.strokeStyle = "rgb(198,160,80)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(wallX, endY, 8 * s, 3.5 * s, 0, 0, PL.TAU); ctx.stroke(); }
-    AP.hand(ctx, handX + 6 * s, ropeY - yAt(handX), -1, 0.85 * s, { pull: true, sleeve: "#3b82c4" });
-    gp(k, 0, handX + 6 * s, ropeY - A, (x, y) => inv(((ropeY - y) / s - 14) / 42, k.cfg.a));
-    D.text(ctx, fixed ? "固定端：繩子綁在牆上" : "自由端：套環可沿光滑桿上下滑動", W / 2, 36 * s + 10, { color: PL.col("text"), size: 12.5, align: "center", weight: "700" });
-    if (img > wallX + sig * 0.5) {
-      const lx = clamp(img, wallX + 60 * s, handX - 60 * s);
-      D.text(ctx, fixed ? "反射波倒立（相位差 180°）→" : "反射波正立（同相）→", lx, ropeY + (fixed ? A + 30 * s : -A - 22 * s), { color: fixed ? PL.col("danger") : c, size: 12, align: "center", weight: "700" });
-    } else if (cpos < handX - sig) {
-      D.text(ctx, "← 入射脈衝", clamp(cpos, wallX + 50 * s, handX - 50 * s), ropeY - A - 18 * s, { color: PL.col("warn"), size: 11, align: "center" });
-    }
-    fillPill(ctx, 18, 18, "反射相位", fixed ? "180°（反相）" : "0°（同相）", 118, c);
-  };
-
   /* 聲強與距離：同學拿聲音計遠離喇叭 */
   SC["sound-intensity"] = k => {
     const { ctx, W, H, a: r, b: A, t, s, c, v: I } = k;
@@ -1616,7 +1562,6 @@
     "coupled-oscillators": "只拉開一台車，能量會沿中間的彈簧在兩台車之間來回搬運",
     "hydrostatic-pressure": "越深壓力越大：P = ρgh；換成密度較大的液體，同深度壓力也較大",
     "phase-change": "冰熔化時一直吸熱，溫度卻停在 0 °C；熔化所需時間 t = mL / P",
-    "reflection-boundary": "繩端固定：反射脈衝倒立（相位差 180°）；繩端自由：反射脈衝正立",
     "sound-intensity": "聲音的能量向四周擴散：距離加倍，聲強剩四分之一",
     "air-column-resonance": "管口是腹點、水面是節點才會共鳴：L = λ/4、3λ/4…；第一次最大聲時 v = 4fL",
     "critical-angle": "光由玻璃射向空氣，入射角超過臨界角就發生全反射：sin θ_c = 1/n",
@@ -1635,11 +1580,10 @@
   function drawScene(cv, cfg, a, b, t, value, x) {
     const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
     const f = SC[cfg.id];
-    if (f) f(Object.assign({ cv, ctx, W, H, cfg, a, b, t, v: value, c: color(), s: sceneScale(W, H) }, x));
+    if (f) f(Object.assign({ cv, ctx, W, H, cfg, a, b, t, v: value, c: color(), s: clamp(Math.min(W / 800, H / 464), 0.5, 1.7) }, x));
   }
 
-  // 關係圖掃 b：掃振幅只會是水平線
-  if (T["reflection-boundary"]) T["reflection-boundary"].sweep = "b";
+  // 關係圖掃阻尼，固定初始振幅
   if (T["damped-oscillation"]) T["damped-oscillation"].sweep = "b";
 
   // 同 kind 多實驗共用，帶 id 讓場景分辨
@@ -1648,7 +1592,7 @@
   Object.keys(T).forEach(id => PL.register(id, { build(root) {
     const st = {};
     return PL.bench(root, id, T[id], {
-      section: "實驗條件", caption: CAP[id], ratio: 0.58, width: 860, sceneTime: T[id].sceneTime,
+      section: "實驗條件", caption: CAP[id], ratio: 0.58, width: 860,
       digits: p => p[4] === "" ? 2 : 1, places: v => v < 1 ? 3 : 2,
       setup(B) {
         Object.assign(st, { cv: B.cv, sa: B.a, sb: B.b, redraw: () => B.render() });

@@ -120,7 +120,6 @@ window.PhysicsLabExperimentFiles = {
   "coupled-oscillators": "extended.js",
   "hydrostatic-pressure": "extended.js",
   "phase-change": "extended.js",
-  "reflection-boundary": "extended.js",
   "sound-intensity": "extended.js",
   "air-column-resonance": "extended.js",
   "critical-angle": "extended.js",
@@ -233,7 +232,8 @@ window.PhysicsLabExperimentFiles = {
   "standing-wave": "waves.js",
   "doppler": "waves.js",
   "beats": "waves.js",
-  "resonance-tube": "waves.js"
+  "resonance-tube": "waves.js",
+  "reflection-boundary": "waves.js"
 };
 
 /* 有立體器材的實驗：id → js/lab3d/scenes-<名稱>.js */

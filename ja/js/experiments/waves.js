@@ -546,4 +546,71 @@
     cv.onResize(draw); anim.start();
     return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
+
+  /* 波的反射：甩繩脈衝在端點反射 */
+  PL.register("reflection-boundary", { build(root) {
+    const AP = PL.apparatus, min = 1, max = 12;
+    // 在 800 寬的實驗台中，兩端各留 66 與 96。重排後繩長、波速和脈衝寬度一起縮放。
+    const length = 800 - 66 - 96, speed = 190, sigma = 24;
+    const cfg = {
+      id: "reflection-boundary", kind: "wave", sweep: "b",
+      a: ["パルスの振幅", min, max, 7, "cm"], b: ["反射する端（0 固定／1 自由）", 0, 1, 0, ""],
+      output: "反射の位相", calc: (a, b) => b < 0.5 ? 180 : 0, unit: "°"
+    };
+    const scaleOf = cv => PL.clamp(Math.min(cv.W / 800, cv.H / 464), 0.5, 1.7);
+    let grip;
+    return PL.bench(root, cfg.id, cfg, {
+      section: "実験の条件", ratio: 0.58, width: 860,
+      caption: "ひもの端が固定：反射したパルスは上下が逆（位相差 180°）。端が自由：反射したパルスは上下そのまま",
+      digits: p => p[4] === "" ? 2 : 1, places: v => v < 1 ? 3 : 2,
+      // 跳選時直接讓反射脈衝離開左端三分之一繩長，看清波峰或波谷。
+      sceneTime: () => (2 * sigma + length * 4 / 3) / speed,
+      setup({ cv, a }) {
+        grip = PL.ui.handle(cv, {
+          slider: a, label: "ひもを振る手" + "（" + cfg.a[0] + "）",
+          toValue: (x, y) => min + ((cv.H * 0.5 - y) / scaleOf(cv) - 14) / 42 * (max - min)
+        });
+      },
+      scene({ cv }, { a: amp0, b: endB, kit }) {
+        const { ctx, W, H } = cv, s = scaleOf(cv), c = MC();
+        cv.clear(); D.bg(cv);
+        const fixed = endB < 0.5;
+        const benchY = H * 0.84;
+        AP.labRoom(ctx, W, H, benchY, {});
+        const ropeY = H * 0.5, wallX = 66 * s, handX = W - 96 * s;
+        const scale = (handX - wallX) / length, sig = sigma * scale, v = speed * scale;
+        if (fixed) AP.wallBlock(ctx, wallX, 0, benchY, wallX, { dir: -1 });
+        else {
+          AP.steel(ctx, wallX - 3 * s, H * 0.14, 6 * s, benchY - H * 0.14, -4);
+          AP.steel(ctx, wallX - 26 * s, benchY - 8 * s, 52 * s, 8 * s, -10);
+        }
+        const A = (14 + 42 * ((amp0 - min) / (max - min))) * s;
+        const tau = kit.once(2 * length / speed + 1.1);
+        const cpos = handX + 2 * sig - v * tau, img = 2 * wallX - cpos, sg = fixed ? -1 : 1;
+        const gf = x => A * Math.exp(-(x / sig) * (x / sig));
+        const yAt = x => gf(x - cpos) + sg * gf(x - img);
+        D.line(ctx, wallX, ropeY, handX, ropeY, PL.theme.pale(0.25), 1, [4, 5]);
+        ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+        [["rgb(120,84,40)", 5 * s], ["rgb(206,164,96)", 3.4 * s]].forEach(st => {
+          ctx.strokeStyle = st[0]; ctx.lineWidth = st[1]; ctx.beginPath();
+          for (let i = 0; i <= 140; i++) { const x = wallX + (handX - wallX) * i / 140, y = ropeY - yAt(x); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke();
+        });
+        ctx.restore();
+        const endY = ropeY - yAt(wallX);
+        if (fixed) { ctx.strokeStyle = "rgb(150,160,176)"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(wallX + 4 * s, ropeY, 5 * s, 0, PL.TAU); ctx.stroke(); AP.steel(ctx, wallX, ropeY - 4 * s, 4 * s, 8 * s, 6); }
+        else { ctx.strokeStyle = "rgb(198,160,80)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(wallX, endY, 8 * s, 3.5 * s, 0, 0, PL.TAU); ctx.stroke(); }
+        AP.hand(ctx, handX + 6 * s, ropeY - yAt(handX), -1, 0.85 * s, { pull: true, sleeve: "#3b82c4" });
+        grip.place(handX + 6 * s, ropeY - A);
+        D.text(ctx, fixed ? "固定端：ひもを壁に結んでいる" : "自由端：輪がなめらかな棒にそって上下にすべる", W / 2, 36 * s + 10, { color: PL.col("text"), size: 12.5, align: "center", weight: "700" });
+        if (img > wallX + sig * 0.5) {
+          const lx = PL.clamp(img, wallX + 60 * s, handX - 60 * s);
+          D.text(ctx, fixed ? "反射波は上下が逆（位相差 180°）→" : "反射波は上下そのまま（同じ位相）→", lx, ropeY + (fixed ? A + 30 * s : -A - 22 * s), { color: fixed ? PL.col("danger") : c, size: 12, align: "center", weight: "700" });
+        } else if (cpos < handX - sig) {
+          D.text(ctx, "← 入射パルス", PL.clamp(cpos, wallX + 50 * s, handX - 50 * s), ropeY - A - 18 * s, { color: PL.col("warn"), size: 11, align: "center" });
+        }
+        AP.readoutPill(ctx, 18, 18, "反射の位相", fixed ? "180°（逆の位相）" : "0°（同じ位相）", c, 118);
+      }
+    });
+  }});
 })();
