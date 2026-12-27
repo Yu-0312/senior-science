@@ -118,8 +118,8 @@
   }
   /* 前一個或後一個實驗：在作業裡就照作業，選了範圍就跳過範圍外的 */
   function near(f, step) {
-    if (stageFlag()) return FLAT[f.order + step] || null;
-    const hw = homework(f.exp.id); if (hw) return byId[hw.ids[hw.at + step]] || null;
+    const hw = !stageFlag() && homework(f.exp.id);
+    if (hw) return byId[hw.ids[hw.at + step]] || null;
     for (let i = f.order + step; FLAT[i]; i += step) if (inScope(FLAT[i])) return FLAT[i];
     return null;
   }

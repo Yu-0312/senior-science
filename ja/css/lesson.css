@@ -45,6 +45,8 @@
 .lesson .lesson-add.added:not(.lesson-close) { background:var(--lesson-soft); }
 .lesson-top { display:flex; align-items:center; justify-content:space-between; gap:4px 10px; flex-wrap:wrap; margin:18px 20px 0; min-height:44px; }
 .lesson .lesson-current:not(.lesson-close) { color:var(--accent); font-size:14px; }
+.lesson-guide { color:var(--accent); font-size:14px; font-weight:650; padding:11px 0; }
+.lesson-guide:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .lesson .lesson-queue { list-style:none; margin-bottom:6px; }
 .lesson .lesson-empty { padding:24px 16px; color:var(--text-dim); font-size:15px; line-height:1.7; border:1px dashed var(--border); border-radius:12px; margin-top:10px; }
 .lesson-entry { display:flex; align-items:center; padding:8px 4px; border:1px solid var(--border-soft); background:var(--panel-solid); margin:6px 0; border-radius:10px; }

@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261227-2007";
+const BUILD = "20261227-2022";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -150,6 +150,7 @@ const SUBAPP_VERSIONED = ["duo/duo.css", "duo/duo.js"];
 const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(SUBAPP_VERSIONED.map(path => path + "?v=" + BUILD))
   .concat(SUBAPP_PAGES)
+  .concat(PAGE_LANG === "ja" ? [] : ["lessons.html"])
   .map(path => new URL(path, self.registration.scope).href);
 
 // 同一網域的不同 scope 共用 Cache Storage。中文版的前綴還包含日文與 CDN，要排除。

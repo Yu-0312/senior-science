@@ -271,6 +271,10 @@
       queue.scrollTop = queue.scrollHeight;
     }
     const live = c.api.index >= 0 && decode(location.hash);
+    if (!live && !visiting && document.documentElement.lang !== "ja") {
+      const guide = text("a", "lesson-guide", top, "12 単元の授業例 ↗");
+      guide.href = "lessons.html"; guide.target = "_blank"; guide.rel = "noopener";
+    }
     if (live) button(top, "lesson-current", "＋ 現在の状態を追加", () => add(live), "現在のポイントと設定値を追加");
     if (visiting) button(top, "lesson-current", "自分のリストに戻る", () => {
       visiting = false; draft = personal; position = -1;

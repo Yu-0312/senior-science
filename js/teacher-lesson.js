@@ -271,6 +271,10 @@
       queue.scrollTop = queue.scrollHeight;
     }
     const live = c.api.index >= 0 && decode(location.hash);
+    if (!live && !visiting && document.documentElement.lang !== "ja") {
+      const guide = text("a", "lesson-guide", top, "12 單元示範課 ↗");
+      guide.href = "lessons.html"; guide.target = "_blank"; guide.rel = "noopener";
+    }
     if (live) button(top, "lesson-current", "＋ 加入目前節點", () => add(live), "加入目前節點與參數");
     if (visiting) button(top, "lesson-current", "回到我的清單", () => {
       visiting = false; draft = personal; position = -1;

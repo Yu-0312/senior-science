@@ -18,6 +18,7 @@ async function verify(open, ok) {
   const first = ".lesson-add[data-key='#projectile?teach=3']";
   const queue = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)), store);
   await p.waitForSelector(first);
+  ok(await p.locator(".lesson-guide").getAttribute("href") === "lessons.html", "能從備課清單找到 12 單元示範課");
   ok(await p.locator(".lesson-sample").count() >= 3, "可直接從範例開始備課");
   await p.fill(".lesson-filters input", "−500 V");
   ok((await p.locator(".lesson-jump").first().textContent()) === "-500 V", "課本的數學負號可找到負電壓");
@@ -89,6 +90,16 @@ async function verify(open, ok) {
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem("pl-last-viewed")) === "freefall" &&
     !JSON.parse(localStorage.getItem("pl-progress") || "[]").length), "演示不會覆蓋學生的自學進度與上次位置");
   ok(!p.errors.length, "演示與備課沒有頁面例外", p.errors.join(" | "));
+  await p.evaluate(() => {
+    localStorage.setItem("pl-scope", JSON.stringify("gsat"));
+    localStorage.setItem("pl-hw", JSON.stringify({ ids: ["freefall", "pendulum"] }));
+  });
+  await p.goto(share.split("#")[0] + "#freefall?teach=1");
+  await p.reload(); await wait("freefall", 1);
+  await p.click("#stage-next");
+  await p.waitForSelector('#sim-root[data-sim-id="inertia"] .lesson-tools');
+  ok(await p.evaluate(() => location.hash === "#inertia" && window.PhysicsLabCurriculum.scopeOf("inertia").fits("gsat")),
+    "教師下一個實驗沿用學測範圍，不跳到範圍外的拋體或學生作業的單擺");
   await p.context().close();
 }
 module.exports = verify;
