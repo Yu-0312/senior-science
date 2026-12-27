@@ -408,7 +408,9 @@
     if (side) { side.insertBefore(card, side.firstChild); card.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     else document.body.appendChild(card);
   }
-  const offStep = root => root.classList.contains("is-path") && root.dataset.step !== "try";
+  // 分步探索有自己的觀察與作答卡。一般觀察點不能把它蓋住或偷走焦點。
+  const offStep = root => root.classList.contains("is-exploring") ||
+    (root.classList.contains("is-path") && root.dataset.step !== "try");
 
   PL._hooks.onBuilt && PL._hooks.onBuilt(function (context) {
     if (document.documentElement.hasAttribute("data-embed-lab")) return;   // 關卡版有自己的題目

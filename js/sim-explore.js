@@ -88,12 +88,24 @@
         reading(section, null, row.cells);
       });
     }
+    // 課堂情境的名稱有時正是答案。操作前只給條件，用控制項單位和選單文字呈現。
+    function conditions(item) {
+      let n = 0;
+      return c.states.map((state, k) => {
+        const value = item.values[k];
+        if (state.kind !== "number") return state.labels?.[state.options?.indexOf(String(value))] || "";
+        const control = c.sliders[n++];
+        if (!control || control.named) return "";
+        return control.label + " " + PL.fmt(value, control.digits) + PL.unitText(control.unit);
+      }).filter(Boolean).join(" · ");
+    }
     function investigate(panel, i) {
       const item = items[i], row = book.rows[i];
       say("h3", "path-title", panel, questions[i + 1]);
       const area = el("div", "explore-conditions", panel);
-      const target = comparing ? spec.title + " → " + item.label : item.label;
-      say("p", "explore-target", area, target);
+      const target = comparing ? spec.title + " → " + item.label :
+        kind === "scene" && !row ? conditions(item) : item.label;
+      if (target) PL.subscripts?.(say("p", "explore-target", area, target));
       if (row) {
         pick(i);
         reading(area, book.rows[i - 1]?.cells, row.cells);
@@ -164,7 +176,7 @@
       const track = el("div", "explore-track", panel);
       items.forEach((m, j) => {
         const b = btn(track, "explore-nav", j < book.rows.length ? "✓ " + (j + 1) : String(j + 1), () => go(j));
-        b.disabled = j > book.rows.length; b.setAttribute("aria-label", (j + 1) + " · " + m.label);
+        b.disabled = j > book.rows.length; b.setAttribute("aria-label", (j + 1) + " · " + (kind === "scene" && !book.rows[j] ? questions[j + 1] : m.label));
         if (j === i) b.setAttribute("aria-current", "step");
       });
       if (i < total) investigate(panel, i);

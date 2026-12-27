@@ -164,6 +164,20 @@ async function test(browser) {
     assert.deepEqual((await book(id)).rows, rows);
   }
   assert.deepEqual(await book("incline"), completed);
+  // 手寫觀察點每 300 ms 掃描一次。先等它掃過兩次，避免只驗到手速快的路徑。
+  await page.setViewportSize({ width: 390, height: 844 });
+  await route("photoelectric?step=try&explore=1"); await panel("photoelectric");
+  const label = await page.evaluate(() => window.PhysicsLab.teacherPresets.photoelectric[0].label);
+  assert(!(await q(".explore-panel").innerText()).includes(label));
+  await choose(0);
+  await page.waitForTimeout(750);
+  assert.equal(await q(".sim-observe-backdrop").count(), 0);
+  assert(await q(record).isVisible());
+  await click(record);
+  assert.equal(await q(".explore-target").textContent(), label);
+  assert.equal((await book("photoelectric")).rows.length, 1);
+  await layout("explore-photoelectric");
+  console.log("✓ 光電效應停下來觀察時，記錄鍵仍可操作，記錄後才公布結論");
   assert.deepEqual(errors, []);
   console.log("✓ 時間節點、整組情境、回看筆記、跨實驗隔離與手機寬度");
   await ctx.close();
