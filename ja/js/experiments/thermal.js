@@ -1010,6 +1010,6 @@
     });
 
     cv.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
+    return { resetScene: reset, stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
 })();

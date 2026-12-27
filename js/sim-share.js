@@ -121,19 +121,23 @@
       (e.shiftKey ? last : first).focus();
     }
   }
-  function open() {
+  function open(mode) {
     if (!current) return;
     if (panel) { close(); return; }
     close.back = document.activeElement;
-    const url = urlOf(current), is3d = current.view3d && current.view3d.on;
+    const student = mode === "practice" || mode === "duo";
+    const heading = mode === "practice" ? "自學練習" : mode === "duo" ? "關卡挑戰" : "分享現在這個畫面";
+    const url = student ? new URL((mode === "duo" ? "duo/#" : "./#") + current.id +
+      (mode === "practice" ? "?step=use" : ""), location.href).href : urlOf(current);
+    const is3d = current.view3d && current.view3d.on;
     // 全螢幕時，全螢幕元素以外的東西看不到，所以掛進去
     panel = el("div", "share-back", document.fullscreenElement || document.body);
     panel.addEventListener("click", e => { if (e.target === panel) close(); });
-    const box = el("section", "share-box", panel); box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "分享現在這個畫面"); box.tabIndex = -1;
+    const box = el("section", "share-box", panel); box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", heading); box.tabIndex = -1;
     const code = el("div", "share-qr", box); code.innerHTML = window.PhysicsLabQR.svg(url);
     const side = el("div", "share-side", box);
-    const h = el("h2", null, side); h.textContent = "分享現在這個畫面";
-    const p = el("p", null, side); p.textContent = is3d ? "用手機掃，打開就是同一個實驗、同一組參數、同一個角度。" : "用手機掃，打開就是同一個實驗、同一組參數。";
+    const h = el("h2", null, side); h.textContent = heading;
+    const p = el("p", null, side); p.textContent = student ? PL.lesson(current.id).title + " · " + "用手機掃碼，自己練習這個實驗。" : is3d ? "用手機掃，打開就是同一個實驗、同一組參數、同一個角度。" : "用手機掃，打開就是同一個實驗、同一組參數。";
     const link = el("input", "share-link", side); link.readOnly = true; link.value = url; link.setAttribute("aria-label", "分享連結"); link.addEventListener("focus", () => link.select());
     const row = el("div", "share-row", side);
     const copy = el("button", "share-btn is-main", row); copy.type = "button"; copy.textContent = "複製連結";

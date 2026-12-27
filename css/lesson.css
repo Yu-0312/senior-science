@@ -110,3 +110,7 @@
   .lesson button:not(.lesson-close) { min-height:44px; }
   .lesson .lesson-add:not(.lesson-close),.lesson .lesson-shift:not(.lesson-close) { min-width:44px; }
 }
+.lesson .lesson-caption .lesson-guide-start {
+  margin-left: auto; border-radius: 8px; padding: 0 10px; font-size: 14px;
+  color: var(--accent); background: var(--lesson-soft);
+}

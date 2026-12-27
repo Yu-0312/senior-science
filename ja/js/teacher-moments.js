@@ -40,6 +40,14 @@
     return { kind: "compare", title: slider.label, items, readout: rel?.readout };
   }
 
+  // 只有這些模式能直接控制教案指定的量。切換時沿用模型的 change 回呼，
+  // 讓量程、量具刻度與隱藏的滑桿同步，再套用比較值。
+  const comparisonModes = {
+    "gas-laws": ["iso"],
+    "mass-energy": ["one"],
+    "vernier-micrometer": ["vernier", "50", "learn"],
+    "parallel-plate-capacitor": ["on"]
+  };
   function apply(c, item) {
     const ui = c.root._labTransport;
     stop(c);
@@ -51,15 +59,18 @@
       if (item.values) {
         if (item.values.length !== c.states.length) throw new Error("Invalid teaching preset: " + c.id);
         PL._hooks.restoreStates(c.states, new Map(c.states.map((s, i) => [s, item.values[i]])));
-        // 清除保險絲熔斷、先前移動的磁鐵等會留在個別模型裡的狀態。
-        if (c.api?.resetScene) {
-          c.loops.forEach(l => l.reset());
-          c.api.resetScene();
-        }
       } else {
-        // 只改標出的變因，其他控制項保留老師目前的設定。
+        for (const value of comparisonModes[c.id] || []) {
+          const mode = c.states.find(s => s.options?.includes(value));
+          if (mode && mode.get() !== value) mode.set(value);
+        }
         const s = item.state;
         s.set(s.kind === "number" ? Math.min(s.max, Math.max(s.min, item.value)) : item.value);
+      }
+      // 熔斷的保險絲、射出的塞子等狀態不在控制項裡，每次比較都要回到同一起點。
+      if (c.api?.resetScene) {
+        c.loops.forEach(l => l.reset());
+        c.api.resetScene();
       }
       stop(c);
       if (c.api?.rerender) c.api.rerender();
@@ -89,7 +100,7 @@
     note.setAttribute("role", "status"); note.setAttribute("aria-atomic", "true"); note.hidden = true;
     visual.prepend(box);
     const opts = c.signal ? { signal: c.signal } : false;
-    let active = -1, changing = false;
+    let active = -1, changing = false, guide;
     const keys = spec.items.map((item, i) => {
       const b = el("button", "moment-jump", group); b.type = "button";
       const n = el("span", "moment-index", b); n.setAttribute("aria-hidden", "true");
@@ -109,13 +120,14 @@
     function link(i) {
       const url = new URL(location.href);
       // 分享引擎用原樣的 ~ 分隔欄位，不能讓 URLSearchParams 把它改成 %7E。
-      const parts = (url.hash.split("?")[1] || "").split("&").filter(p => p && !/^(teach|s|x)=/.test(p));
+      const parts = (url.hash.split("?")[1] || "").split("&").filter(p => p && !/^(teach|guide|s|x)=/.test(p));
       if (i >= 0) {
         // 情境自帶整組參數，其他節點須一併記下老師另調的角度、質量等。
         if (spec.kind !== "scene" && PL.share) {
           const values = PL.share.encode(c).match(/[?&](s=[^&]+)/);
           if (values) parts.push(values[1]);
         }
+        if (guide?.phase()) parts.push("guide=" + guide.phase());
         parts.push("teach=" + (i + 1));
       }
       url.hash = c.id + (parts.length ? "?" + parts.join("&") : "");
@@ -124,7 +136,10 @@
     function clear() {
       if (changing || active < 0) return;
       keys[active].setAttribute("aria-pressed", "false");
-      active = -1; note.hidden = true; note.replaceChildren(); link(-1); refit();
+      active = -1; note.hidden = true; note.replaceChildren();
+      if (guide?.phase()) guide.changed();
+      else link(-1);
+      refit();
     }
     function select(i, focus) {
       const item = spec.items[i];
@@ -134,6 +149,7 @@
       if (box.hidden) expand(true);
       changing = true;
       try {
+        guide?.restore();
         apply(c, item);
         active = i;
         keys.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
@@ -143,6 +159,7 @@
         if (item.note) el("span", null, note).textContent = item.note;
         note.hidden = !note.textContent;
         if (PL.subscripts) PL.subscripts(note);
+        guide?.selected();
         if (focus) keys[i].focus({ preventScroll: true });
         link(i);
       } finally { changing = false; refit(); }
@@ -163,32 +180,38 @@
       if (PL.tour?.open) PL.tour.close();
       if (c.root.classList.contains("stage-chart-big")) document.getElementById("stage-chart").click();
       expand(returning || box.hidden);
-      if (!box.hidden) keys[Math.max(0, active)].focus({ preventScroll: true });
+      if (!box.hidden) { if (!guide?.focus()) keys[Math.max(0, active)].focus({ preventScroll: true }); }
       else toggle.focus({ preventScroll: true });
     }, opts);
     c.root.addEventListener("input", clear, opts);
     c.root.addEventListener("change", clear, opts);
     c.root.addEventListener("click", e => {
-      if (!changing && e.target.closest(".sim-transport button, .sim-controls button, .sim-presets button")) clear();
+      if (!changing && !e.target.closest(".sim-speed") && e.target.closest(".sim-transport button, .sim-controls button, .sim-presets button")) clear();
     }, opts);
     c.root.addEventListener("pointerdown", e => {
       if (e.target.closest(".sim-handle,canvas")) clear();
     }, opts);
     const api = { select, clear, get index() { return active; }, items: spec.items, kind: spec.kind };
     c.root._teacherMoments = api;
+    // 較早的自訂比較網址仍用原來的節點，不能套用後來的教案。
+    if (!legacy) guide = PL.teacherGuide?.mount(c, spec, {
+      box, row, select, current: () => active, note, relink: () => link(active), refit
+    });
     PL.teacherLesson?.attach(c, api, row);
     c.dispose(() => {
       delete c.root._teacherMoments;
       toggle.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
     });
-    const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("teach");
+    const params = new URLSearchParams(location.hash.split("?")[1] || "");
+    const requested = params.get("teach"), phase = params.get("guide");
     if (/^[1-9]\d?$/.test(requested)) {
       // sim-share 會在建置結束後才還原滑桿，依回復後的值求最高點等時刻。
       const jump = () => {
         if (!c.root.isConnected) return;
-        if (Number(requested) <= keys.length) select(Number(requested) - 1);
-        else link(-1);
+        if (Number(requested) > keys.length) link(-1);
+        else if (guide && ["start", "step", "end"].includes(phase)) guide.open(phase, Number(requested) - 1);
+        else select(Number(requested) - 1);
       };
       if (/[?&](s|v)=/.test(location.hash)) setTimeout(jump, 0);
       else jump();

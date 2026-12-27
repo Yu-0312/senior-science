@@ -29,12 +29,24 @@
   const withUnit = (v, unit) => v + PL.unitText(unit);
 
   /* ---------------- 把實測關係說成一句話 ---------------- */
-  function lawOf(r) {
+  function lawOf(r, sample) {
     const X = "「" + r.slider.label + "」", Y = "「" + r.readout.label + "」", n = r.exponent;
-    // 「成正比」這種話要講得準：指數與直線程度都要很接近才說，差一點的就只說變大變小
-    const near = v => n != null && (r.r2 == null || r.r2 > 0.9995) && Math.abs(n - v) < 0.025;
-    const range = withUnit(val(r.first), r.readout.unit) + " 到 " + withUnit(val(r.last), r.readout.unit) + "。";
-    if (r.direction === "flat") return Y + "一直停在 " + withUnit(val(r.first), r.readout.unit) + " 附近，它和" + X + "沒有關係。";
+    // 「成正比」這種話要講得準，差一點的就只說變大變小。
+    const near = v => {
+      if (!Number.isFinite(n) || Math.abs(n - v) >= 0.025 || !r.xs?.length || r.xs.length !== r.ys?.length) return false;
+      // 正弦、近軸近似等在短區間也會擬合得很好。逐點驗算比例常數才能斷言冪次。
+      // 牛頓第二定律等實驗的起點是原點，比例常數從非零的取樣點求。
+      const i = r.xs.findIndex(x => x > 0);
+      if (i < 0) return false;
+      const k = r.ys[i] / Math.pow(r.xs[i], v);
+      return Number.isFinite(k) && k !== 0 && r.xs.every((x, i) =>
+        Math.abs(k * Math.pow(x, v) - r.ys[i]) <= Math.abs(r.ys[i]) * 1e-6);
+    };
+    if (r.direction === "peak") return "別只比較兩端。慢慢改變" + X + "，找出" + Y + "在哪裡改變趨勢。";
+    const range = sample ? sample.from + " → " + sample.to + "。" :
+      withUnit(val(r.first), r.readout.unit) + " 到 " + withUnit(val(r.last), r.readout.unit) + "。";
+    if (sample && !sample.standard) return "這次改變" + X + "，觀察到" + Y + "的變化為 " + range;
+    if (r.direction === "flat") return "在這段範圍內，改變" + X + "時，" + Y + "幾乎不變。";
     if (near(1)) return X + "變幾倍，" + Y + "就跟著變幾倍，兩個成正比。";
     if (near(2)) return X + "變 2 倍，" + Y + "變 4 倍，和平方成正比。";
     if (near(3)) return X + "變 2 倍，" + Y + "變 8 倍，和立方成正比。";
@@ -154,47 +166,99 @@
       }
     }
 
-    const reading = r => withUnit(r.value, r.unit);
+    const reading = r => /^[-−+≈~<>≤≥]?\s*\.?\d/.test(String(r.value)) ? withUnit(r.value, r.unit) : String(r.value || "—");
+    const number = r => r.number ?? window.PhysicsLabInsight?.numeric?.(r.value);
+    let span = null, settingUp = false;
+    // input 觸發的重畫可能合併到下一格。取樣時讓模型先用當下的設定重畫，不推進時間。
+    function refresh() {
+      if (context.loops?.length) context.loops.forEach(l => l.render());
+      else context.api?.rerender?.();
+    }
+    function beginSample(rel) {
+      refresh();
+      startText = reading(rel.readout);
+      span = { x: rel.slider.read(), y: number(rel.readout) };
+    }
+    function trackTurn(rel) {
+      const y = number(rel.readout);
+      if (!span || !Number.isFinite(y)) return;
+      const point = { y, text: reading(rel.readout) };
+      if (!span.low || y < span.low.y) span.low = point;
+      if (!span.high || y > span.high.y) span.high = point;
+    }
+    function sampleNow(rel) {
+      const from = startText || reading(rel.readout), to = reading(rel.readout);
+      const matches = (value, expected) => Number.isFinite(value) &&
+        Math.abs(value - expected) <= 1e-6 * Math.max(Math.abs(value), Math.abs(expected));
+      return { from, to, standard: !!span && matches(span.x, rel.from) && matches(span.y, rel.first) &&
+        matches(rel.slider.read(), rel.to) && matches(number(rel.readout), rel.last) };
+    }
     function paintLive() {
       const s = steps[at];
       if (!s || s.kind !== "move" || !s.rel) { live.hidden = true; return; }
       live.hidden = false;
-      const now = reading(s.rel.readout);
+      const now = reading(s.rel.readout), y = number(s.rel.readout);
+      const turn = span && (span.low?.y < Math.min(span.y, y) ? span.low :
+        span.high?.y > Math.max(span.y, y) ? span.high : null);
       live.textContent = "";
       const k = el("span", null, live); k.textContent = s.rel.readout.label + "　";
       const a = el("b", null, live); a.textContent = startText || now;
-      if (startText && startText !== now) { const m = el("span", "sim-tour-to", live); m.textContent = " → "; const b = el("b", null, live); b.textContent = now; }
+      const append = value => {
+        el("span", "sim-tour-to", live).textContent = " → ";
+        el("b", null, live).textContent = value;
+      };
+      // 例如偏振片從平行轉一圈的一半，兩端同樣亮，途中卻會全暗。
+      const showTurn = turn && turn.text !== startText && turn.text !== now;
+      if (showTurn) append(turn.text);
+      if (startText && (startText !== now || showTurn)) append(now);
     }
     function finish() {
       if (done) return;
       done = true;
       const s = steps[at];
-      if (s.kind === "move" && s.rel) { text.textContent = s.after || lawOf(s.rel); if (PL.subscripts) PL.subscripts(text); box.classList.add("is-done"); }
+      if (s.kind === "move" && s.rel) { text.textContent = s.after || lawOf(s.rel, sampleNow(s.rel)); if (PL.subscripts) PL.subscripts(text); box.classList.add("is-done"); }
       next.textContent = at === steps.length - 1 ? "完成" : "下一步";
       paintLive();
       if (opts.onDone) opts.onDone(at);
     }
 
-    /* 示範：先回到最小，再慢慢拉到最大 */
+    /* 跑探測時的有效範圍。有些模型在滑桿盡頭已超音速、成不了像或超過量程。 */
     function demo() {
       const s = steps[at], sl = s.rel ? s.rel.slider : s.slider;
       if (raf) return;
       box.classList.add("is-demo"); next.disabled = true;
-      const v0 = sl.read(), a = s.from == null ? sl.min : s.from, b = s.to == null ? sl.max : s.to, quick = steady(), t0 = performance.now(), T1 = quick ? 1 : 550, T2 = quick ? 2 : 3000;
-      startText = "";
+      clearTimeout(timer);
+      const v0 = sl.read(), a = s.from ?? s.rel?.from ?? sl.min, b = s.to ?? s.rel?.to ?? sl.max, quick = steady(), t0 = performance.now(), T1 = quick ? 1 : 550, T2 = quick ? 2 : 3000;
+      startText = ""; span = null;
+      // 兩支音叉頻率相同才是零拍點，未必在滑桿正中間。用當下的另一支音叉作準。
+      const pivot = context.id === "beats" ? sliders.find(other => other !== sl)?.read() : (a + b) / 2;
+      let pendingTurn = s.rel?.direction === "peak" && pivot > Math.min(a, b) && pivot < Math.max(a, b);
       const ease = u => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      let sampled = false;
       const tick = now => {
         raf = 0;
         if (!active || active.box !== box) return;
         const t = now - t0;
         if (t < T1) put(sl, v0 + (a - v0) * ease(t / T1));
         else {
-          if (!startText) { put(sl, a); if (s.rel) startText = reading(s.rel.readout); }
-          put(sl, a + (b - a) * ease(Math.min(1, (t - T1) / T2)));
+          if (!sampled && s.rel) {
+            sampled = true;
+            put(sl, a);
+            beginSample(s.rel);
+          }
+          const x = a + (b - a) * ease(Math.min(1, (t - T1) / T2));
+          // 減少動態或掉格時，一個影格就可能跨過整段。仍要真正操作並讀取中間那一點。
+          if (pendingTurn && (b > a ? x >= pivot : x <= pivot)) {
+            pendingTurn = false;
+            put(sl, pivot);
+            refresh();
+            trackTurn(s.rel);
+          }
+          put(sl, x);
         }
+        if (t < T1 + T2) { paintLive(); raf = requestAnimationFrame(tick); return; }
+        if (s.rel) refresh();
         paintLive();
-        if (t < T1 + T2) { raf = requestAnimationFrame(tick); return; }
-        put(sl, b);
         timer = setTimeout(() => { box.classList.remove("is-demo"); next.disabled = false; finish(); }, 250);
       };
       raf = requestAnimationFrame(tick);
@@ -203,9 +267,10 @@
     function show(i) {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       clearTimeout(timer);
-      at = i; done = false; seen = null; startText = "";
+      at = i; done = false; seen = null; startText = ""; span = null;
       box.classList.remove("is-done", "is-demo"); next.disabled = false;
       const s = steps[at];
+      settingUp = true;
       restore();
       count.textContent = (at + 1) + " / " + steps.length;
       text.textContent = s.text; extra.textContent = ""; back.disabled = at === 0;
@@ -231,17 +296,19 @@
         const sl = s.rel ? s.rel.slider : s.slider;
         if (st && s.view) { st.setView(s.view); moved3d = true; }
         (s.set || []).forEach(q => put(q[0], q[1]));
-        if (s.from != null) put(sl, s.from);
+        if ((s.from ?? s.rel?.from) != null) put(sl, s.from ?? s.rel.from);
         light([field(sl), s.rel && card(s.rel.readout)]);
         next.textContent = "示範一次";
-        // 剛把滑桿放回原位，讀數要等下一格才會更新；晚一點再記「一開始是多少」
-        if (s.rel) timer = setTimeout(() => { if (!raf && !done) { startText = reading(s.rel.readout); paintLive(); } }, 140);
+        // 學生可能在到達這一步後立即拖動。不能等幾格才記起點。
+        if (s.rel) beginSample(s.rel);
+        seen = [sl.read(), sl.read()];
       } else {
         done = true; next.textContent = "完成";
         if (s.answer) { const a = el("p", "sim-tour-answer", extra); a.textContent = s.answer; }
         const ol = el("ol", "sim-tour-points", extra);
         s.points.forEach(p => { const li = el("li", null, ol); li.textContent = p; });
       }
+      settingUp = false;
       paintLive();
       if (PL.subscripts) PL.subscripts(body);
       refit();
@@ -262,12 +329,14 @@
     // 自己拉也算：走過四成以上的範圍就算看過了
     function onInput(e) {
       const s = steps[at];
-      if (!s || s.kind !== "move" || done || raf || box.classList.contains("is-demo")) return;
+      if (settingUp || !s || s.kind !== "move" || done || raf || box.classList.contains("is-demo")) return;
       const sl = s.rel ? s.rel.slider : s.slider;
       if (e.target !== sl.el && !(sl.el.contains && sl.el.contains(e.target))) return;
       const v = sl.read(); seen = seen ? [Math.min(seen[0], v), Math.max(seen[1], v)] : [v, v];
-      setTimeout(paintLive, 30);
-      if (seen[1] - seen[0] >= (s.to == null ? (sl.max - sl.min) * 0.4 : Math.abs(s.to - s.from) * 0.9)) { clearTimeout(timer); timer = setTimeout(finish, 700); }
+      if (s.rel?.direction === "peak") { refresh(); trackTurn(s.rel); paintLive(); }
+      else setTimeout(() => { if (active?.box === box && steps[at] === s) paintLive(); }, 30);
+      const range = (s.to ?? s.rel?.to ?? sl.max) - (s.from ?? s.rel?.from ?? sl.min);
+      if (seen[1] - seen[0] >= Math.abs(range) * (s.to == null ? 0.4 : 0.9)) { clearTimeout(timer); timer = setTimeout(finish, 700); }
     }
     root.addEventListener("input", onInput);
     const poll = setInterval(() => { if (!done || (steps[at] && steps[at].kind === "move")) paintLive(); }, 200);

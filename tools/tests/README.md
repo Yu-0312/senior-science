@@ -65,6 +65,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `exam-test.js` | 考題站起來：題目用到的滑桿、讀數、鏡位都存在，字數放得進考卷；有寫 `try` 的選項真的拉一次滑桿，量到的倍數要和「正確／錯誤」一致；每一題從攤開考卷走到對答案，收起來之後滑桿回到原位。出題時可以只驗一題：`node tools/tests/exam-test.js lorentz` |
 | `teacher-moments-test.js` | 逐一建立所有實驗，逆序跳選節點，核對說明、暫停狀態及比較值 |
 | `moments-physics-test.js` | 檢查物理時刻、讀數、立體場景、跳選後單步和重設 |
+| `teacher-guide-test.js` | 核對中日文核心提問、各步觀察題與歸納，從其他模式回到教案時核對量具、條件與實際讀數 |
 | `teacher-presets-test.js` | 檢查教學情境的刻度與量測值，從先前熔斷或磁鐵移動的狀態切入也可重現 |
 | `share-test.js` | 分享連結：每個控制項改掉、做成連結、重新打開後一模一樣；亂寫的網址不會壞；QR code 用另外寫的解碼器讀得回原文，糾錯碼也對 |
 | `record-test.js` | 記錄表還原滑桿與模式、暫停時的讀數、舊表相容、儲存失敗提示、中日文分表與跨分頁更新 |
@@ -84,6 +85,8 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 深色主題的白方塊、淺色主題的黑底板、左右不等高、滑桿拉了沒反應。
 **發佈前請實際打開瀏覽器看過。**
 備課清單的瀏覽器回歸測試已包含在 `node tools/shell-check.js --2d`。若要重驗已部署的中文版，可使用 `node tools/teacher-check.js https://senior-science.vercel.app/`，涵蓋範例、搜尋、調序、重新整理、跨實驗翻頁、分享隔離、行動版與儲存失敗。這兩支需要 Playwright。
+
+分步講解另跑 `node tools/teacher-guide-check.js https://senior-science.vercel.app/ chromium`。網址改成 `https://senior-science.vercel.app/ja/` 可測日文，瀏覽器也可指定 `firefox` 或 `webkit`。需先備妥 Playwright 與對應的瀏覽器。涵蓋答案先隱藏、鍵盤操作、自訂參數還原、分享清單重整、跨分頁同步、兩種學生入口與熱機重播。
 
 教師演示版的「一頁不捲動」另有瀏覽器實測：`node tools/stage-fit-check.js`（需要 Playwright，不在 run-all 之列）。
 立體器材真的畫到螢幕上之後的問題（一片空白、標籤疊在一起、解說蓋住讀數）由 `node tools/scene3d-check.js` 在三種螢幕大小下檢查。

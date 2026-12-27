@@ -27,7 +27,7 @@
       if (!meta) continue;
       const items = meta.kind === "scene" ? PL.teacherPresets?.[exp.id] :
         meta.steps.map(([label, note]) => ({ label, note: note || exp.points?.[0] || "" }));
-      if (items?.length) all.set(exp.id, { exp, mod, title: meta.title || "条件の比較", items });
+      if (items?.length) all.set(exp.id, { exp, mod, title: meta.title || "条件の比較", items, questions: PL.teacherQuestions?.[exp.id] });
     }
     return all;
   }
@@ -35,12 +35,16 @@
   // 分享網址和本機資料都只能指定本站實驗。不能把不受信任的字串當成跳轉網址。
   function decode(hash) {
     if (typeof hash !== "string" || hash.length > 1500) return null;
-    const match = /^#([a-z0-9-]+)\?((?:(?:s|v)=[a-zA-Z0-9._~%:+,-]+&)*)teach=([1-9]\d?)$/.exec(hash);
+    const match = /^#([a-z0-9-]+)\?((?:(?:s|v)=[a-zA-Z0-9._~%:+,-]+&)*)(?:guide=(start|step|end)&)?teach=([1-9]\d?)$/.exec(hash);
     if (!match) return null;
-    const unit = catalog.get(match[1]), i = Number(match[3]) - 1;
+    const unit = catalog.get(match[1]), phase = match[3], i = Number(match[4]) - 1;
     if (!unit?.items[i]) return null;
     const old = match[2].includes("s=") && PL.teacherIndex[match[1]].legacy?.[i];
-    return { unit, i, hash, custom: !!match[2], label: old || unit.items[i].label };
+    if (phase && (old || !unit.questions || (phase === "start" && i !== 0) ||
+        (phase === "end" && i !== unit.items.length - 1))) return null;
+    const label = phase === "start" ? "発問" : phase === "end" ? "まとめ" :
+      phase === "step" ? "順に解説" + " · " + unit.items[i].label : old || unit.items[i].label;
+    return { unit, i, hash, custom: !!match[2], label };
   }
   function readList(value) {
     if (!Array.isArray(value) || value.length > 500) return null;
@@ -48,9 +52,23 @@
     return entries.every(Boolean) ? entries : null;
   }
   const saved = () => readList(storage.get(KEY, [])) || [];
+  // 同時在兩個分頁備課，後開的分頁也要接住剛加入的節點。預覽別人的課時只更新自己的副本。
+  function refreshPersonal() {
+    if (!catalog || temporary || !personal) return;
+    const latest = saved();
+    if (latest.length === personal.length && latest.every((v, i) => v.hash === personal[i].hash)) return;
+    personal = latest;
+    if (visiting) return;
+    draft = personal;
+    if (position >= 0) { position = -1; remember(); }
+    if (active()) controls(current);
+    if (dialog?.open) dialog.refreshQueue?.();
+  }
+  window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) refreshPersonal(); });
   function prepare(hash) {
     if (!catalog) catalog = index();
     if (!draft) personal = draft = saved();
+    else refreshPersonal();
     if (!hash.startsWith("#prepare")) return;
     const raw = new URLSearchParams(hash.split("?")[1] || "").get("list");
     if (raw == null) return;
@@ -68,8 +86,9 @@
   }
   async function resume(c, state) {
     if (!state || !Number.isInteger(state.position) || !Array.isArray(state.list)) return;
-    const matches = hash => hash?.replace(/\?.*teach=/, "?teach=");
-    if (matches(state.list[state.position]) !== matches(location.hash)) return;
+    // 允許清單中途切到同一實驗的其他步驟，重整仍接回同一堂課。
+    const entry = state.list[state.position];
+    if (typeof entry !== "string" || entry.split("?")[0] !== location.hash.split("?")[0]) return;
     try {
       if (!catalog) await load();
       if (active() !== c || dialog?.open || !PL.teacherIndex || !PL.teacherPresets) return;
@@ -270,6 +289,10 @@
       update("追加しました" + " " + item.unit.exp.title + " · " + item.label);
       queue.scrollTop = queue.scrollHeight;
     }
+    d.refreshQueue = () => {
+      paintQueue(); mark();
+      notice.textContent = "別のタブで授業リストが更新されました。";
+    };
     const live = c.api.index >= 0 && decode(location.hash);
     if (!live && !visiting && document.documentElement.lang !== "ja") {
       const guide = text("a", "lesson-guide", top, "12 単元の授業例 ↗");
@@ -386,6 +409,12 @@
           const line = make("div", "lesson-caption", block);
           text("h3", "", line, unit.exp.title);
           text("span", "", line, unit.title);
+          if (unit.questions) {
+            const startGuide = button(line, "lesson-guide-start", "順に解説", () => {
+              position = -1; jump("#" + unit.exp.id + "?guide=start&teach=1"); remember();
+            }, "順に解説" + " · " + unit.exp.title);
+            startGuide.title = unit.questions[0];
+          }
           const strip = make("div", "lesson-strip", block);
           const note = text("p", "lesson-preview", block, found[0].note);
           for (const { label, i, note: explanation } of found) {

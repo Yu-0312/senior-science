@@ -483,10 +483,13 @@ const section = t => console.log("\n=== " + t + " ===");
       const wait = ms => new Promise(r => setTimeout(r, ms)), out = [], ids = PhysicsLabCurriculum.modules.flatMap(m => m.experiments.map(e => e.id));
       for (const id of ids) {
         location.hash = "#" + id; let R = null;
-        for (let i = 0; i < 120; i += 1) { await wait(25); R = document.querySelector("#sim-root"); if (R && R.dataset.simId === id && R.querySelector(".path-title")) break; }
-        const P = PhysicsLab.path; if (!R || !P || !document.querySelector("#exp-view.is-path")) { out.push(id + "：沒套用"); continue; }
+        // 慢速裝置首度載入單元可能超過三秒。等這個實驗真正掛上步驟卡，
+        // 不能把前一個實驗留下的 is-path 當成已就緒，或在找不到卡片時中斷全部檢查。
+        const ready = () => R?.dataset.simId === id && R.querySelector(".path-title") && R.querySelector(".path-card");
+        for (let i = 0; i < 400; i += 1) { await wait(25); R = document.querySelector("#sim-root"); if (ready()) break; }
+        const P = PhysicsLab.path; if (!ready() || !P || !document.querySelector("#exp-view.is-path")) { out.push(id + "：沒套用"); continue; }
         for (const s of P.steps) {
-          P.go(s); if (!document.querySelector(".path-card").children.length || document.documentElement.scrollWidth > innerWidth) out.push(id + "：" + s);
+          P.go(s); if (!R.querySelector(".path-card")?.children.length || document.documentElement.scrollWidth > innerWidth) out.push(id + "：" + s);
           // 公式一條一行（課程寫在同一對 \( \) 裡，用 \quad 隔開）；擠成一行會被卡片切掉
           if (s === "why") { const want = PhysicsLabCurriculum.modules.flatMap(m => m.experiments).find(e => e.id === id).formula.split(/\\q?quad/).length, f = document.querySelector(".path-formula"); if (!f || f.children.length !== want || /quad|\\/.test(f.textContent.replace(/\\\(.*?\\\)/g, ""))) out.push(id + "：公式 " + (f ? f.children.length : 0) + "/" + want + " 行"); }
         }

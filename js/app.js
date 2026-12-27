@@ -1363,7 +1363,7 @@
     // 節點只在老師演示時下載。先掛完探測、導覽與分享，才能讀到此實驗的實測關係。
     const teaching = stageFlag() && ensureEngine().then(async ok => {
       if (!ok) return;
-      await Promise.all(["js/teacher-moments.js", "js/teacher-presets.js", "js/teacher-lesson.js"]
+      await Promise.all(["js/teacher-moments.js", "js/teacher-presets.js", "js/teacher-lesson.js", "js/teacher-questions.js", "js/teacher-guide.js"]
         .map(file => loadScript(versioned(file)).catch(err => console.warn(err))));
       const lesson = engine().teacherLesson;
       if (lesson) lesson.configure(() => Promise.all([
@@ -2315,10 +2315,12 @@
       }
       if (!chosen) {
         const last = plans[plans.length - 1];
-        if (!tryPlan(last, 2, true) && !tryPlan(last, 2, true, true)) {
-          // 最後一招：讓分頁自己捲
-          chosen = { plan: last, d: 2, wide: true, caps: [], scroll: true };
-          setDensity(2, true, true); applyGroups(last.groups);
+        // 分步講解時固定翻頁鍵的位置。加寬側欄可能讓讀數多佔一排，
+        // 低矮螢幕會在兩種版面之間來回切換，改讓放不下的參數分頁自己捲動。
+        const wide = !root.querySelector(".moments.is-guided:not([hidden])");
+        if (!(wide && tryPlan(last, 2, wide)) && !tryPlan(last, 2, wide, true)) {
+          chosen = { plan: last, d: 2, wide, caps: [], scroll: true };
+          setDensity(2, wide, true); applyGroups(last.groups);
         }
       }
       side.classList.toggle("is-overflowing", !!chosen.scroll);

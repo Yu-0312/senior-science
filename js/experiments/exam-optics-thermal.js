@@ -851,7 +851,10 @@
         st.k === 2 ? "ok" : st.k === 3 ? "warn" : "info");
     }
     cv.onResize(() => draw()); draw();
-    return { stop() { clock.stop(); cv.destroy(); }, rerender: () => draw() };
+    return {
+      resetScene() { phi = 30; therm = 0; grabbed = false; },
+      stop() { clock.stop(); cv.destroy(); }, rerender: () => draw()
+    };
   }});
 
   /* =====================================================================

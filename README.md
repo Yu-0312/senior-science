@@ -92,6 +92,15 @@ flowchart LR
 
 在首頁選「教師演示版」，或在任一實驗按「教師演示」。點畫布上方的節點，實驗會暫停並顯示一句講解。可直接從最後一個節點往回講，按播放或單步就能繼續觀察。
 
+**[分步講解，從光電效應的提問開始](https://senior-science.vercel.app/#photoelectric?guide=start&teach=1)**
+
+在畫布上方按「分步講解」。已經選好節點時，直接從那一步開始。也可以按 `P`，在備課清單裡從任一實驗的「分步講解」開始上課。繁中、日文各有 226 個核心提問、720 個觀察問題與 226 則歸納。
+
+1. **先提問**。請學生預測頻率或光強度改變會有什麼影響。按「開始觀察」進入第一步。
+2. **每次談一個問題**。點數字可以任選步驟，按「看講解」再揭曉。也可直接投影[固定頻率加強光照](https://senior-science.vercel.app/#photoelectric?guide=step&teach=3)，對照飽和電流和截止電壓。改過參數或播放後，按「回到本步」重現示範。
+3. **回到原問題**。在[歸納](https://senior-science.vercel.app/#photoelectric?guide=end&teach=4)按「看重點」，再讓學生掃描同一實驗的自學或闖關 QR 碼。學生從自己的練習開始。
+4. **用鍵盤或連結接著講**。在分步區用 `←`、`→` 跳步，主按鈕有焦點時按 `Enter` 揭曉或繼續。選定步驟後按 `P` 加入目前節點，或複製網址。重開會先顯示問題。「回到節點」可恢復原本的直接講解。
+
 | 上課時想做的事 | 可直接投影的例子 |
 |---|---|
 | 停在特定時刻。10 個實驗有 41 個時刻，依當下參數計算 | [拋體最高點](https://senior-science.vercel.app/#projectile?teach=3) 看速度分量、[單擺向左通過最低點](https://senior-science.vercel.app/#pendulum?teach=2) 看張力、[二維碰撞](https://senior-science.vercel.app/#collision2d?teach=3) 比較交換衝量前後的速度箭頭 |
@@ -489,7 +498,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-58 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+59 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -584,7 +593,7 @@ senior-science/
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
-│  └─ tests/              58 支自動化稽核
+│  └─ tests/              59 支自動化稽核
 └─ js/
    ├─ site-config.js      正式網址、版本號
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
