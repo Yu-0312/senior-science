@@ -47,6 +47,26 @@
 
 ---
 
+<a id="missions"></a>
+
+## 專題任務與 Threshold
+
+[專題任務館](https://senior-science.vercel.app/missions.html) 收錄 12 單元共 226 個獨立情境。可依實驗、物理量、任務類型或完成進度尋找。先在「自由探索」調整設定，切換「數據比較」對照自己記下的結果，再到「任務挑戰」用新的一組測量證明結論。挑戰不會沿用練習時已知的樣本。圖中運動速度、比例與顏色是教學示意，數值以讀數欄為準。
+
+| 玩法 | 例子 | 過關依據 |
+| --- | --- | --- |
+| 未知量鑑定 | [反向電壓下的光電效應](https://senior-science.vercel.app/missions.html#photoelectric/challenge) | 至少兩筆量測，排除其餘所有候選 |
+| 證據配對 | [兩條送球路線](https://senior-science.vercel.app/missions.html#projectile/challenge) | 選出同時滿足射程及仰角差要求的兩次試射 |
+| 雙條件設計 | [渡輪靠岸窗](https://senior-science.vercel.app/missions.html#relative-motion/challenge) | 比較至少兩組配置，再選擇同時符合時限與靠岸範圍的一組 |
+| 尋找極值 | [倒帶的滑車](https://senior-science.vercel.app/missions.html#uniform-accel/challenge) | 提交極值及兩側相鄰的讀數 |
+| 讀數復原 | [紙帶缺一格](https://senior-science.vercel.app/missions.html#ticker-tape/challenge) | 改變雙控制項，重現每輪指定的讀數 |
+| 臨界點 | [紅燈前的白線](https://senior-science.vercel.app/missions.html#reaction-time/challenge) | 找到結果相反且相鄰的兩個刻度 |
+| 實測排序 | [洛倫茲力](https://senior-science.vercel.app/missions.html#lorentz/challenge) | 逐一量測後，把各組結果按物理量排序 |
+
+專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
+
+[Threshold 3 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
+
 <a id="principles"></a>
 
 ## 設計原則
@@ -504,7 +524,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-61 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+62 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -599,7 +619,7 @@ senior-science/
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
-│  └─ tests/              61 支自動化稽核
+│  └─ tests/              62 支自動化稽核
 └─ js/
    ├─ site-config.js      正式網址、版本號
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔

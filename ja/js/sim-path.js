@@ -438,6 +438,10 @@
         const book = store.object(bookKey);
         const label = book.solved ? "探究を振り返る" : book.rows?.length ? "探究の続きから" : "ステップ探究";
         button("path-link path-explore-entry", card, label, enterExplore);
+        const mission = document.createElement("a");
+        mission.className = "path-link path-mission"; mission.textContent = "探究ミッション ↗";
+        mission.href = "missions.html#" + id; mission.target = "_blank"; mission.rel = "noopener";
+        card.appendChild(mission);
       }
       keep(); marks(); quiet();
       if (!user) return;

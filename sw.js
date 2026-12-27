@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261227-2355";
+const BUILD = "20261228-0750";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -151,8 +151,12 @@ const EXPERIMENT_ASSETS = EXPERIMENTS.map(path => path + "?v=" + BUILD);
  * 以前只存實驗程式，按完之後離線打開關卡版，拿到的是套了錯誤路徑的首頁（見下方 fetch 的說明）。
  * 頁面本身不帶版本號（HTML 一律網路優先），它們引用的 css／js 要帶。
  */
-const SUBAPP_PAGES = ["duo/", "duo/embed.html", "lab.html", "experiments.html"];
-const SUBAPP_VERSIONED = ["duo/duo.css", "duo/duo.js"];
+const SUBAPP_PAGES = ["missions.html", "duo/", "duo/embed.html", "lab.html", "experiments.html"];
+const SUBAPP_VERSIONED = [
+  "js/missions/scene.js", "js/missions/mech-scene.js", "js/missions/wave-scene.js", "js/missions/em-scene.js",
+  "css/missions.css", "js/missions/engine.js", "js/missions/catalog.js",
+  "js/missions/mech.js", "js/missions/wave.js", "js/missions/em.js", "js/missions/plot.js", "js/missions/ui.js",
+  "duo/duo.css", "duo/duo.js"];
 const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(SUBAPP_VERSIONED.map(path => path + "?v=" + BUILD))
   .concat(SUBAPP_PAGES)

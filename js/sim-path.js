@@ -438,6 +438,10 @@
         const book = store.object(bookKey);
         const label = book.solved ? "回顧探索" : book.rows?.length ? "繼續探索" : "分步探索";
         button("path-link path-explore-entry", card, label, enterExplore);
+        const mission = document.createElement("a");
+        mission.className = "path-link path-mission"; mission.textContent = "專題任務 ↗";
+        mission.href = "missions.html#" + id; mission.target = "_blank"; mission.rel = "noopener";
+        card.appendChild(mission);
       }
       keep(); marks(); quiet();
       if (!user) return;

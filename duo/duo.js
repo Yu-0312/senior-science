@@ -1202,6 +1202,8 @@
     let log = item.ask && observationLog(item.ask.see);
     const coach = item.rel ? trialCoach(item, x, S.current[rel.r]) : null;
     const toggle = el("button", "btn small trial-toggle", tools, "分步探索");
+    const mission = el("a", "btn small ghost duo-mission", tools, "專題任務 ↗");
+    mission.href = "../missions.html#" + L.f.exp.id + "/challenge"; mission.target = "_blank"; mission.rel = "noopener";
     const panel = el("div", "trial-panel", task);
     panel.id = "trial-panel";
     toggle.type = "button";

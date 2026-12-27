@@ -29,3 +29,8 @@ yarn-error.log*
 *.tmp
 *.log
 i18n/ja-todo.json
+
+# Local Xcode products
+xcuserdata/
+DerivedData/
+*.xcresult/

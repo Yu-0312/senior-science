@@ -33,6 +33,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `insight-test.js` | 自動關係摘要符合已知物理，且探測不污染滑桿 |
 | `still-test.js` | 「沒有關係」這句話，跑起來也要成立：每一條都把滑桿放最小、放最大各跑 6 秒，同一時刻的讀數差超過 2% 就不准說（碰撞前的總動能當然和恢復係數無關，碰撞後就不是了） |
 | `bank-test.js` | 每個實驗至少兩題；四個選項不同、解析與提示齊全、不用順序指稱選項；正解的位置和長短猜不出來；214 題計算題照題目另外寫算式重新算一遍，誘答裡不能有另一個也對的 |
+| `mission-test.js` | 專題任務全部設定、隱藏量、錯誤重試、雙語計算一致與 226 幅 SVG 圖的幾何數值。可另跑 `node tools/mission-check.js https://senior-science.vercel.app/ chromium --all` 逐題操作瀏覽器 |
 | `explore-test.js` | 兩語 226 題、筆記格式、錯誤重試與取樣回歸。加 `--all` 逐一操作 720 個節點 |
 | `path-test.js` | 自學比較區間、原題續學、跳過與結算、同一實驗的闖關入口 |
 | `duo-lab-test.js` | 226 關的預測、目標、真實滑桿刻度、控制變因、重設與探索條件 |

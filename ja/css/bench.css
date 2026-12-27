@@ -705,3 +705,5 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
 
 .path-card > .path-explore-entry { align-self: flex-start; margin: 0 0 10px; padding: 0 14px; border: 1px solid var(--border); border-radius: 14px; }
 .path-card > .path-explore-entry::after { content: "  ⟶"; }
+.path-mission,.guide-handoff a.guide-link{color:var(--accent);display:inline-flex;align-items:center;min-height:42px;text-underline-offset:4px}
+.guide-handoff a.guide-link{padding-inline:5px;font-size:14px}

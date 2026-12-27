@@ -1,0 +1,370 @@
+import XCTest
+import SwiftUI
+@testable import Threshold
+
+final class ThresholdTests: XCTestCase {
+    func testNoEmissionBelowThreshold() {
+        for flux in 1...5 {
+            let red = Beam(wavelength: 650, flux: Double(flux))
+            XCTAssertEqual(red.energy, 1.90745, accuracy: 0.0001)
+            XCTAssertFalse(red.emits)
+            XCTAssertEqual(red.yield, 0)
+        }
+    }
+
+    func testPhotonRateAndMaximumEnergyAreIndependent() {
+        let dim = Beam(wavelength: 460)
+        let bright = Beam(wavelength: 460, flux: 5)
+        XCTAssertEqual(dim.maximumEnergy, 0.3953, accuracy: 0.0001)
+        XCTAssertEqual(dim.maximumEnergy, bright.maximumEnergy)
+        XCTAssertEqual(bright.yield, 5 * dim.yield)
+        XCTAssertFalse(Beam(wavelength: 460, flux: 0).emits)
+    }
+
+    func testMaterialBoundary() {
+        XCTAssertEqual(Metal.sodium.cutoff, 539.06, accuracy: 0.02)
+        XCTAssertEqual(Metal.zinc.cutoff, 288.34, accuracy: 0.02)
+        for metal in Metal.allCases {
+            for nm in stride(from: 240, through: 700, by: 5) {
+                let beam = Beam(wavelength: Double(nm), metal: metal)
+                XCTAssertEqual(beam.emits, Double(nm) <= metal.cutoff)
+                if beam.emits {
+                    XCTAssertEqual(beam.maximumEnergy + metal.workFunction, beam.energy, accuracy: 1e-10)
+                }
+            }
+        }
+    }
+
+    func testPredictionThroughReplay() {
+        for guess in [true, false] {
+            var lab = Experiment()
+            lab.record()
+            XCTAssertTrue(lab.captures.isEmpty)
+            lab.prediction = guess
+            for trial in Trial.allCases.dropLast() {
+                XCTAssertEqual(lab.trial, trial)
+                XCTAssertFalse(lab.canRecord)
+                switch trial {
+                case .brightness, .flux: lab.beam.flux = 5
+                case .color: lab.beam.wavelength = 460
+                case .material: lab.beam.wavelength = 260
+                default: break
+                }
+                XCTAssertTrue(lab.canRecord)
+                lab.record()
+            }
+            XCTAssertEqual(lab.trial, .conclusion)
+            XCTAssertEqual(lab.captures.map(\.yield), [0,5,5,5])
+            lab.record()
+            XCTAssertEqual(lab.captures.count, 4)
+            lab.choose(.zinc)
+            XCTAssertFalse(lab.beam.emits)
+            lab.choose(.sodium)
+            XCTAssertTrue(lab.beam.emits)
+            XCTAssertEqual(lab.beam.maximumEnergy, 0.7996, accuracy: 0.0001)
+            lab.revisit(0)
+            XCTAssertEqual(lab.beam.wavelength, 650)
+            lab.revisit(3)
+            XCTAssertEqual(lab.beam.metal, .zinc)
+            lab.back()
+            XCTAssertEqual(lab.trial, .material)
+            XCTAssertEqual(lab.captures.count, 3)
+        }
+    }
+
+    @MainActor
+    func testWindows() throws {
+        var lab = Experiment()
+        for i in 0...7 {
+            switch i {
+            case 1: lab.prediction = false; lab.beam.flux = 5
+            case 2: lab.record(); lab.beam.wavelength = 460
+            case 3: lab.record(); lab.beam.flux = 5
+            case 4: lab.record(); lab.beam.wavelength = 260
+            case 5: lab.record()
+            case 6: lab.choose(.zinc)
+            case 7: lab.choose(.sodium)
+            default: break
+            }
+            let size = i == 3 ? CGSize(width: 900, height: 610) : CGSize(width: 1130, height: 730)
+            let view = LabView(experiment: lab, mode: .guided)
+                .frame(width: size.width, height: size.height)
+                .preferredColorScheme(.dark)
+            try capture(view, size: size, name: "Lab-\(i)")
+        }
+    }
+
+    @MainActor
+    private func capture<V: View>(_ view: V, size: CGSize, name: String) throws {
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        XCTAssertEqual(host.bounds.size, size)
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        XCTAssertGreaterThan(png.count, 5000)
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name + ".png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        window.close()
+    }
+
+    func testEveryWavelengthAndEverySample() throws {
+        for sample in Metal.allCases {
+            for nm in stride(from: 240, through: 700, by: 5) {
+                var trial = Mystery(sample: sample)
+                trial.tune(nm)
+                XCTAssertNil(trial.current)
+                XCTAssertNil(trial.revealed)
+                XCTAssertFalse(trial.report.contains(sample.rawValue))
+                trial.identify(sample)
+                XCTAssertNil(trial.guess)
+                XCTAssertTrue(trial.measure())
+                let reading = try XCTUnwrap(trial.current)
+                XCTAssertEqual(reading.emitted, Double(nm) <= sample.cutoff)
+                XCTAssertFalse(trial.measure(), "Repeating the same reading must not count")
+                XCTAssertEqual(trial.readings.count, 1)
+                XCTAssertNil(trial.span)
+                XCTAssertNil(trial.energyBounds)
+            }
+        }
+    }
+
+    func testBlindSearchAlwaysConverges() throws {
+        for sample in Metal.allCases {
+            for seed in stride(from: 240, through: 700, by: 5) {
+                var test = Mystery(sample: sample)
+                test.tune(seed)
+                var lastWidth = 461
+                for _ in 0..<10 {
+                    XCTAssertTrue(test.measure())
+                    if let width = test.span {
+                        XCTAssertLessThan(width, lastWidth)
+                        lastWidth = width
+                    }
+                    if test.canIdentify { break }
+                    test.suggest()
+                    XCTAssertNil(test.current, "A suggestion must be a new test")
+                }
+                let lower = try XCTUnwrap(test.longestYes)
+                let upper = try XCTUnwrap(test.shortestNo)
+                XCTAssertLessThanOrEqual(Double(lower), sample.cutoff)
+                XCTAssertLessThan(sample.cutoff, Double(upper))
+                XCTAssertLessThanOrEqual(upper - lower, Mystery.precision)
+                XCTAssertNotNil(test.energyBounds)
+                XCTAssertNil(test.nextSetting)
+                XCTAssertFalse(test.measure())
+                let matching = Metal.allCases.filter { Double(lower) <= $0.cutoff && $0.cutoff < Double(upper) }
+                XCTAssertEqual(matching, [sample])
+                for wrong in Metal.allCases where wrong != sample {
+                    test.identify(wrong)
+                    XCTAssertNil(test.revealed)
+                    XCTAssertTrue(test.advice.contains("opposite"))
+                }
+                test.identify(sample)
+                XCTAssertEqual(test.revealed, sample)
+                XCTAssertTrue(test.report.contains(sample.rawValue))
+                let saved = test.readings
+                test.tune(seed)
+                XCTAssertEqual(test.current, saved.first)
+                XCTAssertEqual(test.readings, saved)
+                test.another()
+                XCTAssertFalse(test.isSolved)
+                XCTAssertTrue(test.readings.isEmpty)
+                XCTAssertNil(test.guess)
+                XCTAssertFalse(test.hintUsed)
+            }
+        }
+    }
+
+    func testOnlyTightestOppositeOutcomesCount() {
+        var test = Mystery(sample: .magnesium)
+        test.tune(-100)
+        XCTAssertEqual(test.setting, 240)
+        test.tune(350); test.measure()
+        test.tune(670); test.measure()
+        test.tune(320); test.measure()
+        test.tune(300); test.measure()
+        XCTAssertEqual(test.longestYes, 320)
+        XCTAssertEqual(test.shortestNo, 350)
+        XCTAssertEqual(test.span, 30)
+        XCTAssertFalse(test.canIdentify)
+        test.tune(334)
+        XCTAssertEqual(test.setting, 335)
+        test.measure()
+        XCTAssertEqual(test.bracket, "335 ≤ λ₀ < 350 nm")
+        XCTAssertEqual(test.energyBounds, "3.54 < φ ≤ 3.71 eV")
+        XCTAssertTrue(test.canIdentify)
+        test.tune(800)
+        XCTAssertEqual(test.setting, 700)
+    }
+
+    @MainActor
+    func testMysteryWindows() throws {
+        var trial = Mystery(sample: .magnesium)
+        for i in 0...6 {
+            switch i {
+            case 1: trial.measure()
+            case 2: trial.tune(310); trial.measure()
+            case 3: trial.tune(340); trial.measure()
+            case 4: trial.tune(330); trial.measure()
+            case 5: trial.identify(.zinc)
+            case 6: trial.identify(.magnesium)
+            default: break
+            }
+            let size = i == 2 || i == 5 ? CGSize(width: 900, height: 610) : CGSize(width: 1130, height: 730)
+            let view = LabView(mystery: trial, mode: .mystery)
+                .frame(width: size.width, height: size.height)
+                .preferredColorScheme(.dark)
+            try capture(view, size: size, name: "Mystery-\(i)")
+        }
+    }
+
+    func testReadableEnergyAtThreshold() {
+        let red = Beam(wavelength: 540)
+        XCTAssertEqual(red.photonLabel, "2.296 eV")
+        XCTAssertFalse(red.emits)
+        for metal in Metal.allCases {
+            for nm in stride(from: 240, through: 700, by: 5) {
+                let beam = Beam(wavelength: Double(nm), metal: metal)
+                let displayed = (beam.energy * 1000).rounded() / 1000
+                XCTAssertEqual(displayed >= metal.workFunction, beam.emits)
+                XCTAssertEqual(beam.photonLabel, Beam(wavelength: Double(nm)).photonLabel)
+            }
+        }
+    }
+
+    func testNotebookReconstructsEachStep() {
+        var lab = Mystery(sample: .magnesium)
+        for nm in [470, 310, 295, 340, 330] {
+            lab.tune(nm)
+            XCTAssertTrue(lab.measure())
+        }
+        XCTAssertEqual(lab.snapshots.map(\.lower), [nil,310,310,310,330])
+        XCTAssertEqual(lab.snapshots.map(\.upper), [470,470,470,340,340])
+        XCTAssertEqual(lab.snapshots.map(\.moved), [true,true,false,true,true])
+        let original = lab.report
+        XCTAssertFalse(original.contains("Magnesium"))
+        XCTAssertTrue(original.contains("No change to the range"))
+        lab.tune(470)
+        XCTAssertEqual(lab.report, original)
+        lab.identify(.magnesium)
+        XCTAssertNotEqual(lab.report, original)
+        XCTAssertTrue(lab.report.contains("Magnesium"))
+    }
+
+    @MainActor
+    func testMeasurementSheet() throws {
+        var lab = Mystery(sample: .magnesium)
+        for nm in [470, 310, 295, 340, 330] {
+            lab.tune(nm)
+            lab.measure()
+        }
+        let size = CGSize(width: 606, height: 490)
+        let sheet = Notebook(lab: lab, copied: false, copy: {}, close: { _ in })
+            .frame(width: size.width, height: size.height)
+            .preferredColorScheme(.dark)
+        try capture(sheet, size: size, name: "Notebook")
+    }
+
+    @MainActor
+    func testLaunchAndReferenceWindows() throws {
+        let size = CGSize(width: 900, height: 610)
+        let launch = LabView().preferredColorScheme(.dark)
+            .frame(width: size.width, height: size.height)
+        try capture(launch, size: size, name: "Launch")
+        var lab = Experiment()
+        lab.prediction = true
+        lab.beam.flux = 5
+        lab.record()
+        lab.beam.wavelength = 540
+        let edge = LabView(experiment: lab, mode: .guided)
+            .frame(width: size.width, height: size.height).preferredColorScheme(.dark)
+        try capture(edge, size: size, name: "Boundary")
+        let reference = LabView(experiment: lab, mode: .guided, comparing: true)
+            .frame(width: size.width, height: size.height).preferredColorScheme(.dark)
+        try capture(reference, size: size, name: "Compare")
+    }
+
+    func testAllTwelvePairsAndBlindForecast() throws {
+        XCTAssertEqual(Twins.pairs.count,12)
+        for pair in Twins.pairs {
+            var lab = Twins(sample:pair)
+            XCTAssertNil(lab.revealed)
+            for nm in stride(from:240,through:700,by:5) {
+                lab.tune(nm)
+                let count=Twins.metals.filter { Double(nm) <= $0.cutoff }.count
+                let other=4-count
+                XCTAssertEqual(lab.forecast,[other*(other-1),count*other,count*other,count*(count-1)])
+                XCTAssertNil(lab.current)
+            }
+            lab.tune(700); XCTAssertTrue(lab.fire())
+            XCTAssertEqual(lab.possible.count,12)
+            XCTAssertFalse(lab.fire())
+            lab.a=pair.a;lab.b=pair.b;lab.identify();XCTAssertFalse(lab.solved)
+            for nm in [310,275,430] where !lab.unique {
+                lab.tune(nm)
+                let before=lab.forecast
+                XCTAssertTrue(lab.fire())
+                let shot=try XCTUnwrap(lab.current)
+                XCTAssertEqual(before[shot.outcome],lab.possible.count)
+                XCTAssertTrue(lab.possible.contains(pair))
+            }
+            XCTAssertTrue(lab.unique)
+            XCTAssertFalse(lab.fire())
+            lab.a=pair.b;lab.b=pair.a;lab.identify()
+            XCTAssertNotNil(lab.wrong)
+            XCTAssertNil(lab.revealed)
+            lab.a=pair.a;lab.b=pair.b;lab.identify()
+            XCTAssertEqual(lab.revealed,pair)
+            let text=lab.report
+            lab.tune(700);XCTAssertEqual(lab.report,text)
+            lab.next();XCTAssertEqual(lab.shots.count,0)
+            XCTAssertNil(lab.a);XCTAssertNil(lab.b)
+        }
+    }
+
+    @MainActor
+    func testTwinWindows() throws {
+        var pair=Twins(sample:.init(a:.magnesium,b:.zinc))
+        for i in 0...4 {
+            switch i {
+            case 1: pair.fire()
+            case 2: pair.tune(275);pair.fire();pair.tune(430);pair.fire()
+            case 3: pair.a = .zinc;pair.b = .magnesium;pair.identify()
+            case 4: pair.a = .magnesium;pair.b = .zinc;pair.identify()
+            default: break
+            }
+            let size = i == 0 || i == 3 ? CGSize(width:900,height:610) : CGSize(width:1130,height:730)
+            let view=LabView(mode:.twins,twins:pair).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
+            try capture(view,size:size,name:"Twins-\(i)")
+        }
+    }
+
+    func testMinimalWitnessForEveryPairAndOrder() throws {
+        for pair in Twins.pairs {
+            for order in [[275,310,430],[275,430,310],[310,275,430],[310,430,275],[430,275,310],[430,310,275]] {
+                var trial = Twins(sample:pair)
+                trial.tune(240);trial.fire()
+                XCTAssertTrue(trial.proof.isEmpty)
+                for nm in order where !trial.unique {
+                    trial.tune(nm);trial.fire()
+                }
+                let proof=trial.proof
+                XCTAssertFalse(proof.contains { $0.nm == 240 })
+                let survivors=Twins.pairs.filter { p in proof.allSatisfy { p.response($0.nm) == $0.outcome } }
+                XCTAssertEqual(survivors,[pair])
+                for shot in proof {
+                    let other = proof.filter { $0.nm != shot.nm }
+                    XCTAssertGreaterThan(Twins.pairs.filter { p in other.allSatisfy { p.response($0.nm) == $0.outcome } }.count,1)
+                }
+            }
+        }
+    }
+}

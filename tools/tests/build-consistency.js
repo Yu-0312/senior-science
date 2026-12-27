@@ -29,7 +29,7 @@ ok(BUILD === SW_BUILD, "sw.js 的 BUILD 與 site-config 相同",
   "site-config=" + BUILD + " sw=" + SW_BUILD);
 
 console.log("\n=== 所有 HTML 的 ?v= 都等於目前版本 ===");
-const htmls = ["index.html", "experiments.html", "licensing.html", "lab.html", "duo/index.html", "duo/embed.html"]
+const htmls = ["missions.html", "index.html", "experiments.html", "licensing.html", "lab.html", "duo/index.html", "duo/embed.html"]
   .concat(fs.existsSync("p") ? fs.readdirSync("p").map(f => "p/" + f).filter(f => f.endsWith(".html")) : []);
 const bad = [];
 htmls.forEach(f => {
@@ -46,7 +46,7 @@ function grab(name) {
   const m = sw.match(new RegExp("const " + name + " = \\[([\\s\\S]*?)\\];"));
   return m ? Array.from(m[1].matchAll(/"([^"]+)"/g)).map(x => x[1]) : [];
 }
-const listed = [].concat(grab("CORE"), grab("VERSIONED"), grab("EXPERIMENTS"), grab("ICONS"))
+const listed = [].concat(grab("CORE"), grab("VERSIONED"), grab("EXPERIMENTS"), grab("SUBAPP_VERSIONED"), grab("SUBAPP_PAGES"), grab("ICONS"))
   .filter(p => p !== "./");
 const missing = listed.filter(p => !fs.existsSync(p));
 ok(missing.length === 0, "清單裡的檔案都存在（共 " + listed.length + " 筆）", missing.join(", "));

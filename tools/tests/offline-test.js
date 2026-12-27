@@ -151,6 +151,7 @@ async function handoff(worker, pageBuild) {
   R.ok(retry.type === "cache-complete" && requests.join() === "/js/experiments/shm.js", "重試只補缺少的實驗");
   R.ok(await zh.visit("duo/index.html") === "/duo/", "關卡入口的 index.html 和目錄網址相通");
   R.ok(await zh.visit("lessons.html") === "/lessons.html", "完整離線下載包含教師示範課");
+  R.ok(await zh.visit("missions.html") === "/missions.html" && await zh.emit("fetch", { request: { url: origin + "/js/missions/engine.js?v=" + build, mode: "no-cors", method: "GET" } }) === "/js/missions/engine.js", "專題任務館與判定程式可離線讀取");
   R.ok(await zh.visit("duo/embed.html?id=pendulum&maxh=500") === "/duo/embed.html", "關卡實驗台不受參數影響");
   noSpace = true;
   R.ok((await zh.message(download, build)).type === "cache-error", "無法開啟儲存空間也會結束下載並回報失敗");

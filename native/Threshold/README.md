@@ -1,0 +1,34 @@
+# Threshold 3
+
+Can a detector with only two answers identify an unknown metal? In this offline macOS lab, each flash reveals just one fact. Use it to narrow the range of possible cutoffs. Switch between three investigations without losing your measurements. Your work lives in this window. Use Copy lab notes before closing it to keep your results.
+
+## Try it
+
+Open Threshold.xcodeproj, choose the Threshold scheme and My Mac, and press Command-R. Run the tests with Command-U. This project includes its icon, code and tests. No dependency download, account, network connection or XcodeGen installation is required. The deployment target is macOS 14. The reference build used Xcode 26.6. An Xcode app for the 2027 Swift Student Challenge requires Xcode 27 or later.
+
+- Mystery metal. Fire once. If electrons escape, a longer wavelength may still work. If they stay bound, try a shorter wavelength. Aim for one outcome of each kind, then move between them. Set a midpoint moves the dial without firing. Measurements shows how every pulse changed the possible range. A white tick marks your wavelength on each row. Replay an earlier test without adding a pulse. When the gap is 15 nm or less, identify the plate, check the work function, and copy your notes.
+- Twin plates. A single flash tests two distinct plates. Before firing, use the spectrum to preview four counts. Each number tells how many remaining pairs predict that detector result. Compare the largest group at different wavelengths. Try to find an informative test, then fire. Identify both plates from your history and the four cutoffs. A wrong assignment points to a conflicting measurement. After solving, the app shows which recorded flashes suffice to establish the result. Use Evidence to replay them or copy your notes.
+- Guided lab. Predict whether five times as many red photons will release electrons. Change the photon rate, shorten the wavelength, vary the rate at 460 nm, then replace sodium with zinc. Use the starting readings for comparison. Test your explanation at 400 nm and replay your four experiments.
+- Accessibility. Use the spectrum or the arrow keys with focus on the scale. Press Return for the primary measurement action. In Mystery metal, M selects a midpoint and Command-L opens Measurements. P pauses moving diagrams. Twin plates uses a still detector display. Reduce Motion keeps a static illustration. Outcomes have text and shape cues. The detector can announce results with VoiceOver. Enable keyboard navigation in System Settings to focus all controls with Tab.
+
+## Model
+
+Photon energy is hc divided by wavelength. Here hc is approximately 1239.84 eV nm. The detector compares unrounded energy with the work function. An emission at wavelength A and no emission at B imply A ≤ cutoff < B. In energy units, hc/B < work function ≤ hc/A. Bounds shown in eV are rounded outwards. A result outside the current interval may confirm existing evidence without narrowing it.
+
+Work functions are representative sample values. Real surfaces vary. The rate assumes one escaping electron per absorbed photon at or above threshold. No multiphoton effect, surface losses or heating are modeled. The animation is illustrative. The blind detector conceals kinetic energy.
+
+- OpenStax, University Physics Volume 3, section 6.2, The Photoelectric Effect. https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect
+- Georgia State University, HyperPhysics, Work Functions for Photoelectric Effect. https://hyperphysics.phy-astr.gsu.edu/hbase/Tables/photoelec.html
+
+## Code map
+
+- Experiment.swift contains the one-photon energy balance and guided state machine.
+- Mystery.swift manages the blind detector, bounds, hint, evidence history and report.
+- ThresholdApp.swift, Investigation.swift and Notebook.swift implement the guided and blind labs and the notebook.
+- Twins.swift implements elimination over the twelve ordered pairs and identifies redundant measurements. TwinView.swift renders the two detectors and prediction chart.
+- Chamber.swift and Spectrum.swift draw the chamber and the adjustable spectral scale.
+- Tests/ThresholdTests.swift checks physical edges, replay, report freshness, search convergence, paired-plate forecasts, minimal evidence, and rendering. Screenshots are stored in the test result bundle.
+
+## Authorship and use
+
+This is a study prototype developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagram, icon, interface text and tests, and prepared the project. The app uses system fonts and symbols. No submission has been made to Apple. Do not present this code as solely your own. An applicant must satisfy the current rules for individual work, substantial personal technical contributions, disclosure and personally written answers.

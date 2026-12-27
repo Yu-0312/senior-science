@@ -57,7 +57,7 @@ console.log("版本號 " + prev + " → " + next);
 patch("js/site-config.js", s => s.replace(/(build:\s*")[^"]+(")/, "$1" + next + "$2"));
 patch("sw.js", s => s.replace(/(const BUILD\s*=\s*")[^"]+(")/, "$1" + next + "$2"));
 // 手寫的頁面：不管原本是哪一版，?v= 全部換掉
-["index.html", "licensing.html", "lab.html", "duo/index.html", "duo/embed.html", "manifest.json"].forEach(f => {
+["missions.html", "index.html", "licensing.html", "lab.html", "duo/index.html", "duo/embed.html", "manifest.json"].forEach(f => {
   if (!fs.existsSync(path.join(ROOT, f))) return;
   patch(f, s => s.replace(/\?v=[0-9a-zA-Z.-]+/g, "?v=" + next));
 });

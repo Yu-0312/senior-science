@@ -302,6 +302,8 @@
       if (i < total) investigate(task, i);
       else { pick(total - 1); transfer(task, help); }
       notes(panel, task, track, tag);
+      const mission = say("a", "path-link path-mission", panel, "專題任務 ↗");
+      mission.href = "missions.html#" + c.id; mission.target = "_blank"; mission.rel = "noopener";
       btn(panel, "path-link explore-exit", "回到自由操作", () => exit("try"));
       if (user) ui.turn();
     }

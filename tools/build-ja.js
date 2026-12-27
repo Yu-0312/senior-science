@@ -243,7 +243,7 @@ function listFiles(dir, re, out = []) {
   return out;
 }
 const rel = p => path.relative(ROOT, p).split(path.sep).join("/");
-const HTML = ["index.html", "lab.html", "licensing.html", "duo/index.html", "duo/embed.html"];
+const HTML = ["missions.html", "index.html", "lab.html", "licensing.html", "duo/index.html", "duo/embed.html"];
 // 第三方程式庫（three.js 精簡包）沒有要翻的字，日文版直接用中文版那一份，不另外複製 600 KB
 // 考題講解照台灣的考卷與課綱出題，日文版不放
 const TW_ONLY = ["js/exam-cards.js", "js/sim-exam.js"];
