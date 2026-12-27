@@ -99,18 +99,41 @@ window.PhysicsLabPractice = function (app) {
   /*
    * 答錯的題目過幾天再做一次
    * pl-review = { 題目代號: { d: 哪一天再做, n: 隔天之後連對幾次 } }
-   * 答錯 → 明天；到期那天答對 → 再隔 3 天、7 天；三次都對就從清單拿掉。到期時再答錯，重新從明天算起。
-   * 以前這裡只記答對，首頁的「練習答錯 N 題」因此永遠不會出現。
+   * 答錯或看提示後答對 → 明天；到期那天獨立答對 → 再隔 3 天、7 天；三次都對就從清單拿掉。
+   * 學生可以當場訂正拿到分數。複習的間隔要靠隔天自己解出來才會延長。
    */
   const GAPS = [1, 3, 7];
   const later = days => { const t = new Date(); t.setDate(t.getDate() + days); return todayKey(t); };
   const isDue = id => { const r = store.object("pl-review")[id]; return !!(r && r.d <= todayKey()); };
-  function noteAnswer(id, ok) {
-    const all = store.object("pl-review"), r = all[id];
-    if (!ok) all[id] = { d: later(GAPS[0]), n: 0 };
-    else if (r && r.d <= todayKey()) { const n = (r.n || 0) + 1; if (n < GAPS.length) all[id] = { d: later(GAPS[n]), n }; else delete all[id]; }
-    else return;
-    store.set("pl-review", all);
+  function reviewFor(item, id) {
+    item.dataset.practiceId = id;
+    const note = el("p", "practice-review", item);
+    note.setAttribute("aria-live", "polite");
+    function paint(r, complete) {
+      if (r && !/^\d{4}-\d{2}-\d{2}$/.test(r.d)) r = null;
+      const due = r && r.d <= todayKey();
+      item.classList.toggle("is-due", !!due);
+      const state = complete ? "complete" : !r ? "" : due ? "due" : r.n ? "scheduled" : "tomorrow";
+      item.dataset.review = state;
+      note.hidden = !state;
+      if (state === "due") note.textContent = "今日は復習の日です。まずは自力で解いてみてください。";
+      if (state === "tomorrow") note.textContent = "明日もう一度解く問題です。";
+      if (state === "scheduled") note.textContent = "次の復習 " + r.d.slice(5).replace("-", "/");
+      if (complete) note.textContent = "自力で3回連続正解。復習は完了です。";
+    }
+    paint(store.object("pl-review")[id]);
+    return ok => {
+      const all = store.object("pl-review"), r = all[id];
+      const helped = item.dataset.helped === "true";
+      if (!ok || helped) all[id] = { d: later(GAPS[0]), n: 0 };
+      else if (r && r.d <= todayKey()) {
+        const n = (Number.isInteger(r.n) && r.n >= 0 ? r.n : 0) + 1;
+        if (n < GAPS.length) all[id] = { d: later(GAPS[n]), n };
+        else delete all[id];
+      } else return;
+      store.set("pl-review", all);
+      paint(all[id], !all[id]);
+    };
   }
 
   /*
@@ -185,6 +208,26 @@ window.PhysicsLabPractice = function (app) {
     return hash >>> 0;
   }
 
+  // 由數值能辨認的常見誤差，先給一個可驗算的步驟，不直接公布正解。
+  function numberHint(exp, q, value) {
+    const near = x => Math.abs(value - x) <= Math.abs(x) * (q.tolerance || 0.03);
+    if (value && near(-q.answer)) return "絶対値はほぼ合っています。符号を確認してください。";
+    if (exp === "pendulum" || exp === "spring") {
+      if (near(q.answer / (2 * Math.PI))) return "平方根の部分に近い値です。周期を求めるには、さらに 2π を掛けます。";
+      if (near(q.answer / 2)) return "一方の端から反対の端までは半周期です。元の端に戻るまでが1周期です。";
+    }
+    if (exp === "shm-energy") {
+      if (near(q.answer * 10000)) return "振幅を cm から m に換算してから2乗します。";
+      if (near(q.answer * 2)) return "伸びに比例して力が増えます。力と伸びのグラフの下は三角形なので、面積を求めるときは2で割ります。";
+    }
+    if (exp === "wire-resistivity" && near(q.answer / 4)) return "断面積には半径を使います。問題の値は直径なので、2で割ってから2乗します。";
+    if (exp === "lens-focal-measurement" && near(1 / q.answer)) return "1/q に近い値です。もう一度逆数を取ると像までの距離になります。";
+    if (exp === "resonance-tube-sound-speed" && near(q.answer / 4)) return "最初に共鳴するとき、気柱の長さは波長の4分の1です。";
+    const direction = value > q.answer ? "値が大きすぎます。" : "値が小さすぎます。";
+    if (Math.abs(value - q.answer) <= Math.abs(q.answer) * 0.1) return direction + "あと少しです。途中の計算で桁数を多めに残してみてください。";
+    return direction + (q.hint || "単位の換算と式の移項を確認してください。");
+  }
+
   function renderNumericQuestion(root, f, index) {
     if (typeof window.PhysicsLabBuildNumericQuestion !== "function") return false;
     const key = "pl-numeric-" + f.exp.id, roll = store.get(key, 0);
@@ -200,11 +243,13 @@ window.PhysicsLabPractice = function (app) {
     const item = el("article", "practice-item practice-numeric" + (due ? " is-due" : ""), root);
     // 空白或格式錯誤只提示輸入，交作業仍依最後一次有效作答計分。
     item.dataset.solved = String(solved);
+    item.dataset.practiceSeed = String(seed);
     const head = el("div", "practice-head", item);
     const type = el("span", "practice-type", head);
     type.textContent = "Q" + (index + 1) + " · " + q.type;
     const status = el("span", "practice-status", head);
     status.textContent = solved ? "正解" : "未回答";
+    const record = reviewFor(item, id);
 
     const prompt = el("p", "practice-question", item);
     prompt.textContent = q.prompt;
@@ -239,6 +284,7 @@ window.PhysicsLabPractice = function (app) {
 
     const toggle = (btn, panel) => btn.addEventListener("click", () => {
       panel.hidden = !panel.hidden;
+      if (!panel.hidden && item.dataset.solved !== "true") item.dataset.helped = "true";
       btn.setAttribute("aria-expanded", String(!panel.hidden));
     });
     toggle(hintBtn, hint);
@@ -246,7 +292,13 @@ window.PhysicsLabPractice = function (app) {
 
     newBtn.addEventListener("click", () => {
       // 只換這一題，其他實驗的數值和已經排好的選項都不動。
-      store.set(key, Number.isSafeInteger(roll) ? roll + 1 : 1);
+      let next = Number.isSafeInteger(roll) && roll < Number.MAX_SAFE_INTEGER - 8 ? roll + 1 : 1;
+      // 臨界角、擺長等只取有限個刻度，相鄰種子可能抽到同一個題目。
+      for (let i = 0; i < 8; i++, next++) {
+        const candidate = window.PhysicsLabBuildNumericQuestion(f.exp.id, questionSeed(f.exp.id + "-" + next));
+        if (candidate?.prompt !== q.prompt) break;
+      }
+      store.set(key, next);
       setPracticeAnswer(id, null);
       item.remove();
       renderNumericQuestion(root, f, index);
@@ -260,7 +312,9 @@ window.PhysicsLabPractice = function (app) {
 
     function grade() {
       // 接受全形數字、課本的負號和科學記號。千分位必須每組三位，不能把 1,5 當成 15。
-      const text = input.value.normalize("NFKC").trim().replace(/−/g, "-");
+      // 先保留課本的上標邊界，避免 1.5×10⁻² 正規化後被看成 1.5×10−2。
+      const text = input.value.trim().replace(/\s*[×x*]\s*10([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/i, "e$1")
+        .normalize("NFKC").replace(/−/g, "-").replace(/\s*[×x*]\s*10\s*\^\s*([+-]?\d+)$/i, "e$1");
       const raw = /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text;
       const value = Number(raw);
       feedback.hidden = false;
@@ -275,7 +329,7 @@ window.PhysicsLabPractice = function (app) {
       item.dataset.solved = String(ok);
       feedback.classList.toggle("is-correct", ok);
       setPracticeAnswer(id, ok ? seed : null);
-      noteAnswer(id, ok);
+      record(ok);
       if (ok) {
         feedback.textContent = "正解です。答えは " + fmtNumber(q.answer, 3) + (q.unit ? " " + q.unit : "") +
           "（許容誤差 ±" + (tol * 100).toFixed(0) + "%）";
@@ -283,9 +337,8 @@ window.PhysicsLabPractice = function (app) {
         steps.hidden = false;
         stepBtn.setAttribute("aria-expanded", "true");
       } else {
-        const off = ((value - q.answer) / Math.abs(q.answer)) * 100;
-        feedback.textContent = !isFinite(off) ? "正解ではありません。単位の換算と移項の符号を確認してください。" : "まだ違います。正しい値より" + (off > 0 ? "大きく" : "小さく") +
-          " " + Math.abs(off).toFixed(0) + "% ずれています。単位の換算と式の変形の向きを確かめてください。";
+        feedback.textContent = numberHint(f.exp.id, q, value);
+        hint.hidden = true; hintBtn.setAttribute("aria-expanded", "false");
         status.textContent = "もう一度";
       }
     }
@@ -310,6 +363,7 @@ window.PhysicsLabPractice = function (app) {
       const head = el("div", "practice-head", item);
       const type = el("span", "practice-type", head); type.textContent = "Q" + (index + 1) + " · " + q.type;
       const status = el("span", "practice-status", head); status.textContent = solved ? "正解" : "未回答";
+      const record = reviewFor(item, id);
       const prompt = el("p", "practice-question", item);
       prompt.textContent = q.prompt;
       if (q.formula) {
@@ -351,40 +405,45 @@ window.PhysicsLabPractice = function (app) {
       answer.append(document.createTextNode(q.answer));
       hintBtn.addEventListener("click", () => {
         hint.hidden = !hint.hidden;
+        if (!hint.hidden && !item.classList.contains("is-solved")) item.dataset.helped = "true";
         hintBtn.setAttribute("aria-expanded", String(!hint.hidden));
       });
       answerBtn.addEventListener("click", () => {
         answer.hidden = !answer.hidden;
+        if (!answer.hidden && !item.classList.contains("is-solved")) item.dataset.helped = "true";
         answerBtn.setAttribute("aria-expanded", String(!answer.hidden));
       });
+      const excluded = new Set();
       optionButtons.forEach((option, choiceIndex) => option.addEventListener("click", () => {
-        if (solved) return;
-        optionButtons.forEach(button => {
-          button.classList.remove("is-incorrect");
-          button.setAttribute("aria-checked", "false");
-        });
+        if (item.classList.contains("is-solved")) return;
+        optionButtons.forEach(button => button.setAttribute("aria-checked", "false"));
         option.setAttribute("aria-checked", "true");
         feedback.hidden = false;
         if (choiceIndex !== q.correct) {
           option.classList.add("is-incorrect");
+          excluded.add(choiceIndex);
+          status.textContent = "もう一度";
           feedback.classList.remove("is-correct");
-          feedback.textContent = "もう一度考えてみよう：" + q.hint;
-          hintBtn.hidden = hint.hidden = true;                 // 提示已經寫在上面了
+          feedback.textContent = excluded.size === 1 ? "もう一度考えてみよう：" + q.hint :
+            excluded.size === optionButtons.length - 1 ? "残りは1つです。なぜそれが正しいのか、説明してから選んでください。" :
+            q.run ? "「実験台で試す」で値を観察してから、残った選択肢を比べてください。" : "選択肢を2つ除外しました。ヒントを使って残りの選択肢を説明してみてください。";
+          hintBtn.hidden = excluded.size === 1;
+          hint.hidden = true; hintBtn.setAttribute("aria-expanded", "false");
           setPracticeAnswer(id, null);
-          noteAnswer(id, false);
+          record(false);
           return;
         }
         optionButtons.forEach(button => { button.disabled = true; });
         option.classList.add("is-correct");
         feedback.classList.remove("is-incorrect");
         feedback.classList.add("is-correct");
-        feedback.textContent = "正解です。";
+        feedback.textContent = excluded.size ? "解き直して正解です。" : item.dataset.helped ? "正解です。次はヒントなしで試してみてください。" : "正解です。";
         status.textContent = "正解";
         item.classList.add("is-solved"); hint.hidden = true;
         answer.hidden = false;
         answerBtn.setAttribute("aria-expanded", "true");
         setPracticeAnswer(id, choiceIndex);
-        noteAnswer(id, true);
+        record(true);
       }));
     });
     // 有隨機計算題的實驗，把它接在選擇題後面當作最後一題
@@ -405,32 +464,50 @@ window.PhysicsLabPractice = function (app) {
 
   /* ------------------------------- 章節檢核 ------------------------------- */
   let checkpointState = null;
-  function showChapterCheckpoint(mod, nextMod, target) {
+  function startRound(state) {
+    const bank = MODULE_CHECKPOINTS[state.mod.id], record = state.record;
+    // 舊版只存總分，無法推知錯在哪幾題，回來時整章重練。
+    const missed = record?.missed;
+    const valid = Array.isArray(missed) && missed.length > 0 && record.total === bank.length &&
+      record.score === bank.length - missed.length && new Set(missed).size === missed.length &&
+      missed.every(i => Number.isInteger(i) && i >= 0 && i < bank.length);
+    const ids = valid ? missed : bank.map((_, i) => i);
+    const questions = ids.map(i => {
+      const q = bank[i];
+      const salt = "checkpoint:" + state.mod.id + "#" + i + (record ? ":" + (record.reviewedAt || record.completedAt) : "");
+      const mixed = shuffleAuthoredQuestion({ options: q.choices, correct: q.correct }, salt);
+      return { ...q, id: i, choices: mixed.options, correct: mixed.correct };
+    });
+    Object.assign(state, { questions, index: 0, answers: [], completed: false });
+  }
+
+  function finishRound(state) {
+    const missed = state.questions.filter((q, i) => q.correct !== state.answers[i]).map(q => q.id);
+    const total = MODULE_CHECKPOINTS[state.mod.id].length, score = total - missed.length;
+    const old = state.record, now = new Date().toISOString();
+    state.record = { score, total, missed, firstScore: old?.firstScore ?? old?.score ?? score, completedAt: old?.completedAt || now };
+    if (old) state.record.reviewedAt = now;
+    store.set("pl-checkpoint-" + state.mod.id, state.record);
+    state.completed = true;
+  }
+
+  function showChapterCheckpoint(mod, nextMod, target, onClose) {
     const hash = window.location.hash;
     if (checkpointState && checkpointState.mod.id === mod.id) {
-      Object.assign(checkpointState, { nextMod, target, hash });
+      Object.assign(checkpointState, { nextMod, target, hash, onClose });
       renderCheckpoint();
       return;
     }
-    /*
-     * 章節檢核的選項也要洗牌。
-     * 題目資料為了撰寫方便常把正解放在第一個（生物、地科版 36 題全部是 A），
-     * 直接照順序顯示，學生很快就會發現「檢核一律選 A」，三題等於白考。
-     * 與練習題共用同一套「裝置 + 日期」種子：同一天重開順序不變，方便檢討；隔天換一種排列。
-     */
-    const questions = (MODULE_CHECKPOINTS[mod.id] || []).map((q, i) => {
-      const mixed = shuffleAuthoredQuestion({ options: q.choices, correct: q.correct }, "checkpoint:" + mod.id + "#" + i);
-      return Object.assign({}, q, { choices: mixed.options, correct: mixed.correct });
-    });
-    if (!questions.length) { openExp(target); return; }
-    checkpointState = { mod, nextMod, target, hash, questions, index: 0, answers: [], completed: false };
+    if (!MODULE_CHECKPOINTS[mod.id]?.length) { if (target) openExp(target); else onClose?.(); return; }
+    const record = !target ? store.get("pl-checkpoint-" + mod.id, null) : null;
+    checkpointState = { mod, nextMod, target, hash, onClose, record };
+    startRound(checkpointState);
     const root = $("#chapter-checkpoint");
     root.style.setProperty("--checkpoint-color", mod.color);
     root.hidden = false;
     document.body.classList.add("checkpoint-active");
     renderCheckpoint();
     window.addEventListener("hashchange", cancelIfMoved);
-    setTimeout(() => { if (checkpointState) $("#checkpoint-panel").focus(); }, 0);
   }
 
   function renderCheckpoint() {
@@ -438,11 +515,14 @@ window.PhysicsLabPractice = function (app) {
     const root = $("#checkpoint-content");
     if (!state || !root) return;
     root.innerHTML = "";
+    const panel = $("#checkpoint-panel");
+    panel.scrollTop = 0;
 
     const kicker = el("p", "checkpoint-kicker", root);
-    kicker.textContent = "次へ進む前のまとめ · 単元 " + state.mod.no;
+    kicker.textContent = (state.record ? "復習 · 単元 " : "次へ進む前のまとめ · 単元 ") + state.mod.no;
     const title = el("h2", "checkpoint-title", root); title.id = "checkpoint-title";
     title.textContent = state.mod.title + " 単元チェック";
+    panel.focus({ preventScroll: true });
 
     if (state.completed) {
       renderCheckpointResult(root, state);
@@ -450,7 +530,8 @@ window.PhysicsLabPractice = function (app) {
     }
 
     const intro = el("p", "checkpoint-intro", root);
-    intro.textContent = "「" + state.nextMod.title + "」に進む前に、3 問でこの単元のポイントを確認します。";
+    intro.textContent = state.record || !state.nextMod ? "解き直しても初回の点数は記録に残ります。" :
+      "「" + state.nextMod.title + "」に進む前に、3 問でこの単元のポイントを確認します。";
     const progress = el("div", "checkpoint-progress", root);
     const progressLabel = el("span", null, progress); progressLabel.textContent = "第 " + (state.index + 1) + " / " + state.questions.length + " 問";
     const progressBar = el("div", "checkpoint-progress-bar", progress);
@@ -468,7 +549,9 @@ window.PhysicsLabPractice = function (app) {
         if (choiceIndex === question.correct) button.classList.add("correct");
         else if (choiceIndex === selected) button.classList.add("incorrect");
       }
-      const index = el("span", "checkpoint-choice-index", button); index.textContent = String.fromCharCode(65 + choiceIndex);
+      const index = el("span", "checkpoint-choice-index", button);
+      index.textContent = selected !== undefined && choiceIndex === question.correct ? "✓" :
+        choiceIndex === selected ? "×" : String.fromCharCode(65 + choiceIndex);
       const label = el("span", "checkpoint-choice-label", button); label.textContent = choice;
       button.addEventListener("click", () => {
         if (checkpointState.answers[checkpointState.index] !== undefined) return;
@@ -480,46 +563,54 @@ window.PhysicsLabPractice = function (app) {
     if (selected !== undefined) {
       const feedback = el("p", "checkpoint-feedback", root);
       const correct = selected === question.correct;
-      feedback.innerHTML = "<strong>" + (correct ? "正解です。" : "もう一度考えてみよう。この問題で見るところは：") + "</strong>" + question.explanation;
+      feedback.id = "checkpoint-explanation";
+      el("strong", null, feedback).textContent = correct ? "正解です。" : "正解は「" + question.choices[question.correct] + "」。";
+      feedback.append(document.createTextNode(question.explanation));
     }
 
     const actions = el("div", "checkpoint-actions", root);
-    const skip = el("button", "checkpoint-skip", actions); skip.type = "button"; skip.textContent = "チェックを飛ばして進む";
+    const skip = el("button", "checkpoint-skip", actions); skip.type = "button";
+    skip.textContent = !state.target ? "トップへ戻る" : state.record ? "復習を終了して進む" : "チェックを飛ばして進む";
     skip.addEventListener("click", () => leaveCheckpoint());
     if (selected !== undefined) {
       const next = el("button", "checkpoint-next", actions); next.type = "button";
       next.textContent = state.index === state.questions.length - 1 ? "結果を見る" : "次の問題";
+      next.setAttribute("aria-describedby", "checkpoint-explanation");
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: "nearest" });
       next.addEventListener("click", () => {
-        if (checkpointState.index < checkpointState.questions.length - 1) {
-          checkpointState.index += 1;
-        } else {
-          checkpointState.completed = true;
-          const score = checkpointState.answers.reduce((total, answer, index) => total + (answer === checkpointState.questions[index].correct ? 1 : 0), 0);
-          store.set("pl-checkpoint-" + checkpointState.mod.id, { score, total: checkpointState.questions.length, completedAt: new Date().toISOString() });
-        }
+        if (state.index < state.questions.length - 1) state.index += 1;
+        else finishRound(state);
         renderCheckpoint();
       });
     }
   }
 
   function renderCheckpointResult(root, state) {
-    const score = state.answers.reduce((total, answer, index) => total + (answer === state.questions[index].correct ? 1 : 0), 0);
+    const { score, total: count, firstScore, reviewedAt, missed } = state.record;
     const result = el("div", "checkpoint-result-score", root); result.textContent = score;
-    const total = el("span", null, result); total.textContent = " / " + state.questions.length;
+    const total = el("span", null, result); total.textContent = " / " + count;
     const note = el("p", "checkpoint-result-note", root);
-    note.textContent = score === state.questions.length
-      ? "3 問とも正解です。次の単元に進めます。"
-      : "今回の結果を記録しました。下の問題は、この単元に戻ってきたときの復習の手がかりになります。";
+    note.textContent = (reviewedAt ? "初回 " + firstScore + " / " + count + " · " : "") +
+      (missed.length ? "「要復習」の問題をもう一度解いてみてください。" : "この単元の3問はすべて正解です。");
     const review = el("div", "checkpoint-review", root);
     state.questions.forEach((question, index) => {
       const item = el("div", "checkpoint-review-item", review);
       const correct = state.answers[index] === question.correct;
       item.classList.add(correct ? "correct" : "incorrect");
-      item.textContent = (correct ? "できた · " : "要復習 · ") + question.explanation;
+      el("strong", null, item).textContent = (correct ? "できた · " : "要復習 · ") + question.prompt;
+      if (!correct) el("span", null, item).textContent = "あなたの解答「" + question.choices[state.answers[index]] +
+        "」→ 正解「" + question.choices[question.correct] + "」";
+      item.append(document.createTextNode(question.explanation));
     });
     const actions = el("div", "checkpoint-actions", root);
+    if (missed.length) {
+      const retry = el("button", "checkpoint-retry", actions); retry.type = "button";
+      retry.textContent = "間違えた問題を解き直す" + " (" + missed.length + ")";
+      retry.addEventListener("click", () => { startRound(state); renderCheckpoint(); });
+    }
     const next = el("button", "checkpoint-next", actions); next.type = "button";
-    next.textContent = "次へ：「" + state.nextMod.title + "」";
+    next.textContent = state.nextMod ? "次へ：「" + state.nextMod.title + "」" : "トップへ戻る";
     next.addEventListener("click", () => leaveCheckpoint());
   }
 
@@ -538,13 +629,14 @@ window.PhysicsLabPractice = function (app) {
   function leaveCheckpoint() {
     cancelIfMoved();
     if (!checkpointState) return;
-    const { target } = checkpointState;
+    const { target, onClose } = checkpointState;
     // 略過也要留下記錄，否則每次跨章節都會再被同一組題目攔一次。
-    if (!checkpointState.completed) {
+    if (target && !checkpointState.record) {
       store.set("pl-checkpoint-" + checkpointState.mod.id, { score: null, skipped: true, completedAt: new Date().toISOString() });
     }
     closeCheckpoint();
     if (target && byId[target]) openExp(target);
+    else onClose?.();
   }
 
   return {

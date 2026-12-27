@@ -21,9 +21,11 @@
       // 外層告訴我們畫布最高可以多高（見 sim-core 的 embedCap）
       var maxh = Number(params.get("maxh"));
       if (maxh > 0) window.PhysicsLabCanvasMaxH = maxh;
+      // 題目在 t = 0 量測。先讓學生預測，再由學生決定何時播放。
+      window.PhysicsLabNoAutoplay = true;
     })();
   </script>
-  <link rel="stylesheet" href="../css/style.css?v=20261227-2022" />
+  <link rel="stylesheet" href="../css/style.css?v=20261227-2103" />
   <style>
     html, body { margin: 0; padding: 0; background: transparent; }
     /* 主站的實驗台版面用 container query（名稱 lab）切換左右兩欄；嵌入頁要自己提供這個容器 */
@@ -50,22 +52,22 @@
 <body>
   <div id="sim-root"><div class="embed-status" id="boot-status">載入互動模擬…</div></div>
 
-  <script src="../js/site-config.js?v=20261227-2022"></script>
-  <script src="../js/curriculum.js?v=20261227-2022"></script>
-  <script src="../js/advanced-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/extension-registry.js?v=20261227-2022"></script>
-  <script src="../js/open-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/school-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/exam-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/sim-core.js?v=20261227-2022"></script>
-  <script src="../js/sim-bench.js?v=20261227-2022"></script>
-  <script src="../js/sim-tools.js?v=20261227-2022"></script>
-  <script src="../js/sim-insight.js?v=20261227-2022"></script>
-  <script src="../js/sim-observe.js?v=20261227-2022"></script>
-  <script src="../js/teaching-notes.js?v=20261227-2022"></script>
-  <script src="../js/sim-a11y.js?v=20261227-2022"></script>
-  <script src="../js/experiment-manifest.js?v=20261227-2022"></script>
+  <script src="../js/site-config.js?v=20261227-2103"></script>
+  <script src="../js/curriculum.js?v=20261227-2103"></script>
+  <script src="../js/advanced-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/extension-registry.js?v=20261227-2103"></script>
+  <script src="../js/open-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/school-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/exam-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/sim-core.js?v=20261227-2103"></script>
+  <script src="../js/sim-bench.js?v=20261227-2103"></script>
+  <script src="../js/sim-tools.js?v=20261227-2103"></script>
+  <script src="../js/sim-insight.js?v=20261227-2103"></script>
+  <script src="../js/sim-observe.js?v=20261227-2103"></script>
+  <script src="../js/teaching-notes.js?v=20261227-2103"></script>
+  <script src="../js/sim-a11y.js?v=20261227-2103"></script>
+  <script src="../js/experiment-manifest.js?v=20261227-2103"></script>
   <script>
     (function () {
       "use strict";
@@ -83,6 +85,7 @@
       function post(msg) { try { parent.postMessage(msg, location.origin); } catch (e) {} }
       function fail(text) {
         var el = document.getElementById("boot-status");
+        if (!el) { el = document.createElement("div"); simRoot.replaceChildren(el); }
         if (el) { el.className = "embed-status err"; el.textContent = text; }
         post({ type: "lab-error", id: id, message: text });
       }
@@ -102,7 +105,10 @@
         var h = Math.ceil(simRoot.getBoundingClientRect().height);
         if (h >= 160) post({ type: "lab-height", height: h + 8 });
       }
-      if (typeof ResizeObserver !== "undefined") new ResizeObserver(reportHeight).observe(simRoot);
+      // iframe 尚未展開時，WebKit 同一輪排版內同步量高度會觸發觀測迴圈。
+      if (typeof ResizeObserver !== "undefined") new ResizeObserver(function (entries) {
+        if (entries[0].contentRect.width > 0) requestAnimationFrame(reportHeight);
+      }).observe(simRoot);
 
       if (!id) { fail("缺少實驗 id"); return; }
       if (!PL || !PL._hooks) { fail("模擬引擎未載入"); return; }
@@ -119,7 +125,8 @@
         var summary = {
           id: id,
           sliders: sliders.map(function (s) {
-            return { label: s.label, unit: s.unit || "", min: s.min, max: s.max, initial: s.initial, digits: s.digits };
+            return { label: s.label, unit: s.unit || "", min: s.min, max: s.max, initial: s.read(), digits: s.digits,
+              step: s.step, from0: s.from0, off: !!s.off, named: !!s.named };
           }),
           readouts: readouts.map(function (r) { return { label: r.label, unit: r.unit || "" }; }),
           // 建置完成（探測已還原）時的讀數：出調整題時用來避開「一開始就已經達標」的目標
@@ -133,29 +140,66 @@
         };
         // 量不到規律的實驗，第一個問題是自己寫的（teaching-notes.js 的 ASK）；函式不跨 iframe 傳，只傳文字
         var own = PL.ask ? PL.ask(context) : null;
-        if (own) summary.ask = { q: own.q, a: own.a.slice(), ok: own.ok, why: own.why, run: own.run || "" };
+        if (own) summary.ask = { q: own.q, a: own.a.slice(), ok: own.ok, why: own.why, run: own.run || "", see: own.see || "" };
         if (insight && insight.relations) {
-          insight.relations.forEach(function (rel, i) {
+          insight.relations.forEach(function (rel) {
+            var xs = rel.xs, ys = rel.ys;
+            // 氫原子兩個能階會連動。全程掃描 nᵢ 時，從 2 起掃會把 n_f 推到 1。
+            // 限制在預設 n_f 以上，且僅保留於預設 nᵢ 能重現原讀數的關係。
+            if (id === "bohr-hydrogen") {
+              if (rel.slider !== sliders[0]) return;
+              var at = xs.indexOf(summary.sliders[0].initial);
+              if (at < 0 || ys[at] !== summary.current[readouts.indexOf(rel.readout)]) return;
+              var first = xs.findIndex(function (v) { return v > summary.sliders[1].initial; });
+              if (first < 0 || xs.length - first < 2) return;
+              xs = xs.slice(first); ys = ys.slice(first);
+            }
+            var i = summary.relations.length;
             summary.relations.push({
               s: sliders.indexOf(rel.slider), r: readouts.indexOf(rel.readout),
               direction: rel.direction, exponent: rel.exponent, relative: rel.relative,
-              first: rel.first, last: rel.last, min: rel.min, max: rel.max,
-              xs: rel.xs, ys: rel.ys
+              first: ys[0], last: ys[ys.length - 1], min: Math.min.apply(null, ys), max: Math.max.apply(null, ys),
+              xs: xs, ys: ys
             });
             if (rel === insight.primary) summary.primary = i;
             if (insight.invariants.indexOf(rel) >= 0) summary.invariants.push(i);
           });
         }
-        var listeners = [];
+        var listeners = [], pending = false, interactions = 0;
+        var modes = (context.states || []).filter(function (s) { return s.mode && s.kind !== "number"; });
+        var originalModes = modes.map(function (s) { return s.get(); });
         function notify() { listeners.forEach(function (fn) { try { fn(); } catch (e) {} }); }
-        // 讀數要等這一次重繪完才會更新；馬上通知會讀到上一格的舊值
-        function notifySoon() { requestAnimationFrame(function () { setTimeout(notify, 0); }); }
-        sliders.forEach(function (s) { s.el.addEventListener("input", notifySoon); });
-        setInterval(notify, 250);   // 讀數會隨模擬時間變化的實驗也要能即時判定
+        // 在畫布已捲出視窗時，動畫會暫停。即使學生還看得到控制項，也必須用新設定驗算。
+        function notifySoon() {
+          if (PL.probing || pending) return;
+          interactions++; pending = true;
+          setTimeout(function () {
+            pending = false;
+            if (context.loops.some(function (l) { return l.running; })) {
+              context.loops.forEach(function (l) { l.render(); });
+            } else if (api && api.rerender) api.rerender();
+            notify();
+          }, 0);
+        }
+        simRoot.addEventListener("input", notifySoon);
+        simRoot.addEventListener("change", notifySoon);
+        simRoot.addEventListener("click", function (e) {
+          if (e.target.closest("button")) notifySoon();
+        });
 
         window.DuoLab = {
           summary: summary,
           got: function () { return !!own && own.got(); },      // 自己寫的問題：做到看得出答案了沒有
+          observation: function () {
+            var r = own && readouts.find(function (entry) { return entry.label === own.see; });
+            return r ? r.value + (r.unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(r.value) ? PL.unitText(r.unit) : "") : "";
+          },
+          pending: function () { return pending; },
+          interactions: function () { return interactions; },
+          fixed: function (si) {
+            return !sliders[si].off && modes.every(function (s, i) { return s.get() === originalModes[i]; }) &&
+              sliders.every(function (s, i) { return i === si || summary.sliders[i].off || s.read() === summary.sliders[i].initial; });
+          },
           read: function (ri) { var r = readouts[ri]; return r ? readNum(r) : null; },
           slider: function (si) { var s = sliders[si]; return s ? s.read() : null; },
           // 直接設定滑桿（走 sim-core 的 write，會觸發 onInput 與重繪）；給自動測試用
@@ -172,12 +216,20 @@
           focus: function (si) {
             Array.prototype.forEach.call(document.querySelectorAll(".duo-focus"), function (n) { n.classList.remove("duo-focus"); });
             var s = sliders[si];
-            var box = s && s.el && (s.el.closest(".ctrl-slider") || s.el.parentElement);
-            if (box) { box.classList.add("duo-focus"); box.scrollIntoView({ block: "nearest" }); }
+            var box = s && s.el && (s.el.closest(".ctrl-slider, .ctrl-stepper") || s.el.parentElement);
+            if (box) {
+              box.classList.add("duo-focus");
+              var input = box.querySelector("input,button");
+              if (input) input.focus({ preventScroll: true });
+              box.scrollIntoView({ block: "nearest" });
+            }
           },
           reset: function () {
-            var btn = document.querySelector(".sim-transport-reset");
-            if (btn && !btn.hidden) btn.click();
+            var btn = simRoot.querySelector(".sim-transport-reset");
+            if (btn) btn.click();
+            if (api && api.resetScene) api.resetScene();
+            if (own) own = PL.ask(context);
+            notifySoon();
           }
         };
         setTimeout(function () { post({ type: "lab-ready", id: id }); reportHeight(); }, 0);
@@ -189,7 +241,6 @@
           if (PL.has(id)) return true;
           if (!file) return false;
           return loadScript("../js/sim-apparatus.js")
-            .catch(function () {})
             .then(function () { return loadScript("../js/experiments/" + file); })
             .then(function () { return PL.has(id); });
         })
@@ -199,6 +250,7 @@
           try {
             simRoot.dataset.simId = id;
             PL.get(id).build(simRoot);
+            if (!window.DuoLab) fail("模擬載入時發生問題，請重新整理");
           } catch (err) {
             console.error("模擬載入失敗：" + id, err);
             fail("模擬載入時發生問題，請重新整理");

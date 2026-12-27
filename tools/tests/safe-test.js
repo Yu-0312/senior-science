@@ -107,6 +107,14 @@ R.section("各實驗的步驟與成績");
 R.section("匯入存檔逐筆檢查");
 {
   const good = [
+    ["pl-path-use-pendulum", '"pendulum-q2"'], ["pl-path-use-gas", '"gas-num"'],
+    ["pl-path-use-pendulum", '"challenge"'], ["pl-path-use-gas", '"exam"'],
+    ["pl-path-try-pendulum", '{"slider":"擺長","from":0.1,"to":2,"lo":0.2,"hi":0.5}'],
+    ["pl-path-number-pendulum", '{"seed":"4294967295","value":"１.５×10⁻²"}'],
+    ["pl-path-number-gas", '{"seed":"0","value":"−1.5e-"}'],
+    ["pl-review", '{"pendulum-q0":{"d":"2028-02-29","n":1}}'],
+    ["pl-checkpoint-shm", '{"score":2,"total":3,"firstScore":1,"missed":[2]}'],
+    ["pl-checkpoint-shm", '{"score":null,"skipped":true}'],
     ["pl-lab-v1", '{"v":1,"items":[{"id":"i1","type":"ball"}],"wires":[]}'],
     ["pl-record-pendulum:zh-Hant", '[{"sig":"擺長|週期","s":[1],"r":[2.007]}]'],
     ["pl-numeric-pendulum", "2"],
@@ -120,6 +128,14 @@ R.section("匯入存檔逐筆檢查");
   R.ok(rejected.length === 0, "正常的存檔 " + good.length + " 筆全部放行", rejected.join(", "));
 
   const bad = [
+    ["pl-path-use-pendulum", '"spring-q2"'], ["pl-path-use-gas", '"gas-unknown"'],
+    ["pl-path-try-pendulum", '{"slider":"擺長","from":0.1,"to":2,"lo":1,"hi":0.5}'],
+    ["pl-path-number-pendulum", '{"seed":"4294967296","value":"0.3"}'],
+    ["pl-path-number-pendulum", '{"seed":"0","value":"字串"}'], ["pl-path-number-gas", "1"],
+    ["pl-review", '{"pendulum-q0":{"d":"2027-02-29","n":1}}'], ["pl-review", '{"pendulum-q1":7}'],
+    ["pl-checkpoint-shm", '{"score":1,"total":3,"missed":[1,1]}'],
+    ["pl-checkpoint-shm", '{"score":2,"total":3,"missed":[3]}'],
+    ["pl-checkpoint-shm", '{"score":2,"total":3,"firstScore":4,"missed":[]}'],
     ["pl-lab-v1", '{"items":5}'], ["pl-lab-v1", '{"items":[null]}'],
     ["pl-record-pendulum:ja", "[{}]"], ["pl-numeric-pendulum", '"test"'],
     ["pl-view3d", "42"],

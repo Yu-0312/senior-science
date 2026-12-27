@@ -8,13 +8,13 @@
   <meta property="og:title" content="物理 Duo · 実験 1 つが 1 ステージ" />
   <meta property="og:description" content="予想して、実験を動かして、データを読んで、場面の問題を解く。中学から高校までの物理を、その場で操作しながら学べます。" />
   <meta name="theme-color" content="#58cc02" />
-  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261227-2022" />
+  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261227-2103" />
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="../css/formula.css?v=20261227-2022" />
-  <link rel="stylesheet" href="duo.css?v=20261227-2022" />
+  <link rel="stylesheet" href="../css/formula.css?v=20261227-2103" />
+  <link rel="stylesheet" href="duo.css?v=20261227-2103" />
 </head>
 <body>
   <header class="top">
@@ -40,15 +40,26 @@
   <main id="app">
     <section class="view" id="view-map" aria-label="学習マップ">
       <h1 class="sr-only">物理 Duo チャレンジ版：学習マップ</h1>
-      <nav class="units-nav" id="units-nav" aria-label="単元"></nav>
       <div class="continue-card" id="continue-card"></div>
+      <div class="finder">
+        <label class="find-text">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+          <input id="find-level" type="search" aria-label="ステージ・単元を検索" placeholder="ステージ・単元を検索" autocomplete="off">
+        </label>
+        <select id="level-filter" aria-label="ステージを絞り込む">
+          <option value="">すべて</option><option value="active">挑戦中</option>
+          <option value="new">未クリア</option><option value="improve">星3つ未満</option><option value="done">クリア済み</option>
+        </select>
+      </div>
+      <div id="matched" hidden></div>
+      <nav class="units-nav" id="units-nav" aria-label="単元"></nav>
       <div id="units"></div>
     </section>
 
     <section class="view" id="view-review" aria-label="まちがえた問題" hidden>
       <div class="review-head">
         <h1>まちがえた問題</h1>
-        <p>まちがえた問題はここに集まります。そのステージをやり直して正解すると、ここから消えます。</p>
+        <p>クリアしても、まちがえた問題はここに残ります。自分でもう一度解いて正解すると、一覧から消えます。</p>
       </div>
       <div id="review-list"></div>
     </section>
@@ -78,7 +89,7 @@
       <button class="icon-x" id="lesson-close" type="button" aria-label="このステージを出る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="lesson-progress" aria-hidden="true"><i id="lesson-bar"></i></div>
       <span class="combo" id="lesson-combo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 5 5.6 5 10.4A5 5 0 0 1 12 22a5 5 0 0 1-5-5c0-2.6 1.5-4.1 2.6-5.3.3 1.6 1 2.6 2 3.1C11 12 10.4 7 12 2z"/></svg><span id="combo-n">0</span></span>
-      <span class="lesson-step" id="lesson-step">準備中</span>
+      <span class="lesson-step" id="lesson-step" aria-live="polite">準備中</span>
     </div>
     <div class="lesson-body" id="lesson-body">
       <div class="lesson-main" id="lesson-main"></div>
@@ -98,17 +109,18 @@
     </footer>
   </section>
 
-  <script src="../js/site-config.js?v=20261227-2022"></script>
-  <script src="../js/safe.js?v=20261227-2022"></script>
-  <script src="../js/formula.js?v=20261227-2022"></script>
-  <script src="../js/curriculum.js?v=20261227-2022"></script>
-  <script src="../js/advanced-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/extension-registry.js?v=20261227-2022"></script>
-  <script src="../js/open-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/school-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/exam-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/question-bank.js?v=20261227-2022"></script>
-  <script src="duo.js?v=20261227-2022"></script>
+  <script src="../js/site-config.js?v=20261227-2103"></script>
+  <script src="../js/safe.js?v=20261227-2103"></script>
+  <script src="../js/formula.js?v=20261227-2103"></script>
+  <script src="../js/curriculum.js?v=20261227-2103"></script>
+  <script src="../js/advanced-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/extension-registry.js?v=20261227-2103"></script>
+  <script src="../js/open-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/school-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/exam-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/question-bank.js?v=20261227-2103"></script>
+  <script src="../js/duo-progress.js?v=20261227-2103"></script>
+  <script src="duo.js?v=20261227-2103"></script>
 </body>
 </html>

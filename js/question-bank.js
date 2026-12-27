@@ -314,13 +314,12 @@
         return {
           prompt: "質量 " + m1.toFixed(1) + " kg 的導體棒在光滑平行導軌上以 " + v0.toFixed(1) +
             " m/s 滑向前方 " + m2.toFixed(1) + " kg、原本靜止的另一根棒（磁場垂直紙面，兩棒經導軌構成迴路）。" +
-            "假設兩棒全程沒有碰撞，求共同速度 v* 和迴路產生的焦耳熱 Q。",
+            "假設兩棒全程沒有碰撞，求最後的共同速度 v*。",
           answer: vStar,
           steps: [
             "兩棒受的磁力大小相等、方向相反，系統所受外力的合力為零 → 動量守恆",
             "m₁v₀ = (m₁+m₂)v* → v* = " + m1.toFixed(1) + " × " + v0.toFixed(1) + " ÷ " + (m1 + m2).toFixed(1) + " = " + vStar.toFixed(3) + " m/s",
-            "焦耳熱 = 動能損失 = ½m₁v₀² − ½(m₁+m₂)v*² = " + Q.toFixed(3) + " J",
-            "（看清楚題目問的是速度還是熱，兩個答案都在上面）"
+            "延伸：減少的動能轉成焦耳熱，Q = ½m₁v₀² − ½(m₁+m₂)v*² = " + Q.toFixed(3) + " J"
           ]
         };
       }
@@ -343,8 +342,8 @@
           steps: [
             "βt = " + beta.toFixed(2) + " × " + t + " = " + (beta * t).toFixed(2),
             "e^(−βt) = e^(−" + (beta * t).toFixed(2) + ") ≈ " + Math.exp(-beta * t).toFixed(4),
-            "A = " + A0.toFixed(0) + " × " + Math.exp(-beta * t).toFixed(4) + " ≈ " + A.toFixed(2) + " cm",
-            "阻尼不影響週期（欠阻尼），衰減的只有包絡"
+            "A = " + A0.toFixed(0) + " × " + Math.exp(-beta * t).toFixed(4) + " ≈ " + A.toFixed(3) + " cm",
+            "這裡求的是振幅包絡。欠阻尼時，振動週期比沒有阻尼時稍長。"
           ]
         };
       }

@@ -21,9 +21,7 @@
   const PL = window.PhysicsLab;
   if (!PL || !PL._hooks) return;
   const el = PL.el, STEPS = [["guess", "予想"], ["try", "操作"], ["why", "理解"], ["use", "練習"]];
-  const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const glide = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const say = (tag, cls, parent, text) => { const n = el(tag, cls, parent); n.textContent = text; if (PL.subscripts) PL.subscripts(n); return n; };
   const button = (cls, parent, text, fn) => { const b = say("button", cls, parent, text); b.type = "button"; b.addEventListener("click", fn); return b; };
   const quote = t => "「" + t + "」";
@@ -51,11 +49,19 @@
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
     const store = window.PhysicsLabSafe.makeStore(() => localStorage);
     const saved = store.object("pl-path")[id] || {}, done = new Set(saved.d || []);
+    const asked = (/[?&]step=(\w+)/.exec(location.hash) || [])[1];
+    const useKey = "pl-path-use-" + id, numberKey = "pl-path-number-" + id, spanKey = "pl-path-try-" + id;
+    const write = (key, data) => {
+      if (!store.set(key, data)) warning.textContent = "進み具合を保存できません。再読み込みの前に、入力した答えを控えてください。";
+    };
+    let prediction = store.get(guessKey, null);
     let at = "", used = 0, lo = Infinity, hi = -Infinity, tried = done.has("try");      // tried：動手這一步夠了，可以看懂為什麼
     const keep = score => {
       // 另一個分頁可能剛交完作業。換步驟不能撤銷已做過的題目，也不能用舊成績蓋掉新成績。
       const m = store.object("pl-path"), latest = m[id] || {};
       (latest.d || []).forEach(k => done.add(k));
+      // 複習和回頭補題不會降低已交的同一份成績。
+      if (score && latest.n === score.n && latest.r > score.r) score.r = latest.r;
       m[id] = Object.assign(latest, { s: at, d: Array.from(done) }, score);
       write("pl-path", m);
     };
@@ -96,6 +102,7 @@
 
     /* ---------- 右邊：一張卡＋這一步用得到的控制項 ---------- */
     const side = el("section", "path-side", stage), card = el("div", "path-card", side);
+    const warning = el("p", "path-warning", side); warning.setAttribute("role", "status");
     side.setAttribute("aria-label", "いまのステップ");
     if (transport) { side.appendChild(transport); transport.classList.toggle("is-extra", !!(own && own.run && !own.play)); }      // 做法裡沒提到播放：主要按鈕不是它
     if (deck) side.appendChild(deck);
@@ -111,7 +118,7 @@
       const eye = rel ? rel.readout.label : own ? own.see : "";
       all(".readout").forEach(b => { const l = b.querySelector(".readout-label"); b.classList.toggle("is-key", !!(eye && l && l.textContent === eye)); });
       if (!next || !next.classList.contains("ctrl-stepper") || next.querySelector("input")) return;
-      const s = rel.slider, bar = el("input", null, next); bar.type = "range"; bar.min = s.min; bar.max = s.max; bar.step = (s.max - s.min) / 100; bar.value = s.read();      // 加減鍵一次跳一格，走完整段要按幾十下：多給一根滑桿
+      const s = rel.slider, bar = el("input", null, next); bar.type = "range"; bar.min = s.min; bar.max = s.max; bar.step = s.step; bar.value = s.read();      // 和加減鍵使用同一個刻度，滑桿讀值才會和實際設定相同
       bar.setAttribute("aria-label", s.label);
       bar.addEventListener("input", () => { s.write(Number(bar.value)); });
       next.addEventListener("input", e => { if (e.target !== bar) bar.value = s.read(); });
@@ -144,9 +151,8 @@
     const para = (text, cls) => say("p", cls || "path-text", card, text);
     const acts = () => el("div", "path-acts", card);
     const law = () => (PL.tour && PL.tour.lawOf && rel ? PL.tour.lawOf(rel) : "");
-    const after = s => steps[Math.min(steps.length - 1, steps.findIndex(x => x[0] === s) + 1)][0];
     const choices = own ? own.a.map((t, i) => ["a" + i, t]) : Object.keys(WORD).map(k => [k, WORD[k]]);
-    const guessed = () => { const g = read(guessKey, null); return choices.some(c => c[0] === g) ? g : null; };
+    const guessed = () => choices.some(c => c[0] === prediction) ? prediction : null;
     function verdict() {
       if (own) {
         const g = guessed(), ok = !g || g === "a" + own.ok, box = el("div", "path-verdict" + (ok ? " is-ok" : ""), card);
@@ -181,7 +187,7 @@
         list.classList.toggle("is-long", choices.some(c => c[1].length > 5));
         choices.forEach(c => {
           const k = c[0], b = button("path-choice", list, c[1], () => {
-            picked = k; write(guessKey, k); done.add("guess"); marks();
+            picked = prediction = k; write(guessKey, k); done.add("guess"); keep(); marks();
             const old = q('.sim-predict-choice[data-key="' + k + '"]'); if (old && !old.disabled) old.click();
             paint(); bring(row);
           });
@@ -193,8 +199,33 @@
         const go1 = goBtn ? goBtn.textContent.trim() : transport && !transport.hidden && !transport.querySelector(".sim-transport-play").hidden ? "再生" : "";
         if (rel) {
           head("" + X() + "：" + PL.fmt(rel.from, rel.slider.digits) + " から " + PL.fmt(rel.to, rel.slider.digits) + " までゆっくり動かして、見るのは" + Y()); again();
-          const range = el("div", "path-range", card), m = (say("span", null, range, "動かした範囲"), el("div", "path-meter", range)), i = el("i", null, m); range.setAttribute("aria-hidden", "true");
-          const show = () => { i.style.width = Math.round(Math.min(1, used / 0.6) * 100) + "%"; };
+          // 手指不容易停在指定刻度時，也能直接點兩端做比較，讀數仍由原來的實驗台更新。
+          const range = el("div", "path-range", card), s = rel.slider;
+          const end = value => {
+            const title = PL.fmt(value, s.digits) + PL.unitText(s.unit);
+            const b = button("path-end", range, title, () => {
+              if (s.el.classList.contains("stepper-box")) s.write(value);
+              else {
+                s.el.value = String(value);
+                s.el.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+              s.el.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+            b.setAttribute("aria-label", s.label + " " + title);
+            return b;
+          };
+          const low = end(rel.from), meter = el("div", "path-meter", range);
+          const label = say("span", null, meter, "両端を押して比較"), i = el("i", null, meter);
+          const high = end(rel.to);
+          meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", "比較の進み具合");
+          const show = () => {
+            const pct = tried ? 100 : Math.min(99, Math.floor(used / 0.6 * 100));
+            meter.setAttribute("aria-valuenow", String(pct));
+            i.style.width = pct + "%";
+            label.textContent = tried ? "比較済み" : pct ? pct + "%" : "両端を押して比較";
+            low.setAttribute("aria-pressed", String(Number(s.read()) === rel.from));
+            high.setAttribute("aria-pressed", String(Number(s.read()) === rel.to));
+          };
           show(); CARD.try.show = show;
         } else if (own) {
           head("動かしながら見るのは" + quote(own.see)); para(own.run);
@@ -205,11 +236,11 @@
           head("動かしてみよう"); para((go1 ? "" + quote(go1) + "で始めます。" : "") + (b[0] ? b[0].textContent : "一度に変えるのは 1 つだけ。値と画面がどう変わるかを見ます。"));
           if (b[1]) para("ここを見る：" + b[1].textContent);
         }
-        const out = el("div", "path-out", card), row = acts();
+        const out = el("div", "path-out", card), row = acts(); out.setAttribute("role", "status");
         const paint = () => {
           out.innerHTML = ""; row.innerHTML = ""; root.classList.toggle("is-tried", tried);
           if (tried) { const v = verdict(); if (v) out.appendChild(v); else if (law()) say("p", "path-verdict is-ok", out, law()); }
-          button(tried ? "btn btn-primary path-go" : "path-link", row, tried ? "なぜかを理解する" : "あとにする", () => { done.add("try"); go("why", true); });
+          button(tried ? "btn btn-primary path-go" : "path-link", row, tried ? "なぜかを理解する" : "あとにする", () => go("why", true));
           const lead = root._labTourBtn; if (lead) { lead.classList.add("path-link"); row.appendChild(lead); }
         };
         CARD.try.paint = paint; paint();
@@ -222,21 +253,39 @@
         if (Array.isArray(lesson.points) && lesson.points.length) { const ul = el("ul", "path-points", card); lesson.points.forEach(p => say("li", null, ul, p)); }
         if (lesson.exam && lesson.exam.how) { const d = el("details", "path-exam", card); say("summary", null, d, "テストでの問われ方"); say("p", null, d, lesson.exam.how); }
         button("btn btn-primary path-go", acts(), "問題で確かめる", () => { done.add("why"); go("use", true); });
+        if (!tried) button("path-link", card.querySelector(".path-acts"), "操作に戻る", () => go("try", true));
       },
       use() { useCard(); }
     };
 
     /* ---------- 練習：挑戰、題目、考題，一次一個 ---------- */
     const challenge = q(".sim-challenge") || q(".sim-puzzle");
-    let item = -1;                                   // -1：還沒翻過，先停在今天要複習的題目，沒有的話停在第一題沒做的
+    let item = -1;
     let updateQuestionAction = null;
     const solved = n => n.classList.contains("is-cleared") || n.classList.contains("is-solved") || n.dataset.solved === "true";
-    function useCard() {
+    const keyOf = n => !n ? "exam" : n === challenge ? "challenge" : n.dataset.practiceId;
+    const flip = index => { item = index; useCard(); turn(); };
+    // 只保留正在計算的數值。同一個實驗隔天或「換一題」的數字不同，不可沿用。
+    const draftValue = window.PhysicsLabSafe.numericDraft;
+    card.addEventListener("input", e => {
+      const input = e.target;
+      if (!input.classList.contains("numeric-input")) return;
+      const seed = input.closest(".practice-numeric").dataset.practiceSeed;
+      if (seed && draftValue(input.value)) write(numberKey, { seed, value: input.value });
+      else store.remove(numberKey);
+    });
+    function useCard(submit) {
       updateQuestionAction = null;
       const quiz = practice ? Array.from(practice.querySelectorAll(".practice-item")) : [], list = (challenge ? [challenge] : []).concat(quiz);
       const pending = practice && practice.dataset.state !== "ready";
       const exam = q(".sim-command-exam"), total = list.length + (!pending && exam && !exam.hidden ? 1 : 0);
-      if (item < 0 && quiz.length) { const d = list.findIndex(n => n.classList.contains("is-due")); item = d >= 0 ? d : Math.max(0, list.findIndex(n => !solved(n))); }
+      if (item < 0 && quiz.length && !pending) {
+        // 今日複習優先。按題號儲存會在增減量測題時指到別題，改用題庫的穩定代號。
+        const due = list.findIndex(n => n.classList.contains("is-due"));
+        const key = store.get(useKey, null);
+        const last = key === "exam" && total > list.length ? list.length : list.findIndex(n => key && keyOf(n) === key);
+        item = due >= 0 ? due : last >= 0 ? last : Math.max(0, list.findIndex(n => !solved(n)));
+      }
       const now = Math.max(0, Math.min(item, total));
       card.innerHTML = "";
       // 只要讀的題目和最後的「做完了」：控制項先收起來，手機上實驗台也不必一直黏在上面；挑戰和量測題要用到實驗台，照舊
@@ -253,11 +302,32 @@
         }
         return;
       }
-      const top = el("div", "path-count", card);
+      const dots = [];
+      const paintDot = i => {
+        const b = dots[i], ok = list[i] && solved(list[i]);
+        b.classList.toggle("is-done", !!ok);
+        b.setAttribute("aria-label", !list[i] ? "発展問題（採点対象外）" : "第 " + (i + 1) + " 問" + " · " + (ok ? "正解" : "未回答"));
+      };
+      function jumpButtons(parent, count) {
+        const jumps = el("div", "path-dots", parent);
+        jumps.setAttribute("role", "group"); jumps.setAttribute("aria-label", "問題を選ぶ");
+        for (let i = 0; i < count; i += 1) {
+          const b = dots[i] = button("path-jump", jumps, list[i] ? String(i + 1) : "問題", () => flip(i));
+          if (i === now) b.setAttribute("aria-current", "step");
+          paintDot(i);
+        }
+        return jumps;
+      }
       if (now < total) {
-        say("span", null, top, "第 " + (now + 1) + " 問目／全 " + total + " 問");
-        const dots = el("span", "path-dots", top); dots.setAttribute("aria-hidden", "true");
-        for (let i = 0; i < total; i += 1) el("i", i === now ? "is-now" : list[i] && solved(list[i]) ? "is-done" : "", dots);
+        const key = keyOf(list[now]);
+        if (!pending && key && key !== store.get(useKey, null)) write(useKey, key);
+        const top = el("div", "path-count", card);
+        say("span", "path-index", top, list[now] ? "第 " + (now + 1) + " 問目／全 " + list.length + " 問" : "発展問題（採点対象外）");
+        jumpButtons(top, total);
+        if (list[now]?.classList.contains("practice-numeric")) {
+          const input = list[now].querySelector(".numeric-input"), draft = store.object(numberKey);
+          if (input && !input.value && !solved(list[now]) && draft.seed === list[now].dataset.practiceSeed && draft.seed && draftValue(draft.value)) input.value = draft.value;
+        }
       }
       const host = el("div", "path-use", card);
       if (challenge) host.appendChild(challenge);
@@ -266,45 +336,64 @@
       if (list[now] === challenge && challenge && challenge._labUpdate && !solved(challenge)) challenge._labUpdate();      // 前面留下的位置剛好就在目標上，也算
       const row = acts();
       if (now < list.length) {
-        const next = button("", row, "", () => { item = now + 1; useCard(); turn(); });
+        const next = button("", row, "", () => flip(now + 1));
         updateQuestionAction = () => {
           const ok = solved(list[now]);
           next.className = ok ? "btn btn-primary path-go" : "path-link";
-          next.textContent = pending || now + 1 < total ? (ok ? "次の問題" : "この問題はあとで") : "終わり";
+          next.textContent = pending || now + 1 < total ? (ok ? "次の問題" : "この問題はあとで") : "結果を見る";
+          paintDot(now);
         };
         updateQuestionAction();
-        if (now) button("path-link", row, "前の問題", () => { item = now - 1; useCard(); turn(); });
+        if (now) button("path-link", row, "前の問題", () => flip(now - 1));
         return;
       }
-      const right = list.filter(solved).length;
+      const right = list.filter(solved).length, full = right === list.length;
       const complete = () => {
         done.add("use"); marks(); keep({ r: right, n: list.length });
+        store.remove(useKey);
       };
       if (now < total) {
         head("テストの問題でもう一度"); card.insertBefore(card.lastChild, row);
         const p = para("問題の図が立ち上がって、いまの器具になります。選択肢を一つずつ確かめます。"); card.insertBefore(p, row);
-        const b = button("btn btn-primary path-go", row, "問題を開く", () => { complete(); exam.click(); });
+        const b = button("btn btn-primary path-go", row, "問題を開く", () => { if (full) complete(); exam.click(); });
         b.setAttribute("aria-label", "立体で見る問題を開く");
-        button("path-link", row, "あとにする", () => { item = now + 1; useCard(); turn(); });
+        button("path-link", row, "あとにする", () => flip(now + 1));
+        if (now) button("path-link", row, "前の問題", () => flip(now - 1));
         return;
       }
       const next = document.getElementById("nav-next");
-      complete();
-      host.remove();
-      const h = head("この実験は終わりです"); card.insertBefore(h, row);
-      if (list.length) card.insertBefore(para(right === list.length ? "すべて正解です。" : list.length + " 問中 " + right + " 問正解。まちがえた問題はもう一度できます。"), row);
+      // 略過不是作答。讓學生看見還缺哪幾題，回去補做，或明確選擇以已答的成績結束。
+      const left = list.findIndex(n => !solved(n)), finished = full || (submit && right > 0);
+      if (finished) complete(); else write(useKey, keyOf(list[left]));
+      host.hidden = true;
+      const h = head(finished ? "この実験は終わりです" : "もう一度試せる問題があります"); card.insertBefore(h, row);
+      if (list.length) card.insertBefore(para(full ? "すべて正解です。" : list.length + " 問中 " + right + " 問正解。まちがえた問題はもう一度できます。"), row);
+      if (!full) card.insertBefore(jumpButtons(card, list.length), row);
+      if (!finished) {
+        button("btn btn-primary path-go", row, "まちがえた問題に戻る", () => flip(left));
+        if (right) button("path-link", row, "今の得点で終了", () => { useCard(true); turn(); });
+        if (!tried) button("path-link", row, "操作に戻る", () => go("try", true));
+      }
       if (next && next.getAttribute("href")) {
-        const a = el("a", "btn btn-primary path-go", row); a.href = next.getAttribute("href");
+        const a = el("a", finished ? "btn btn-primary path-go" : "path-link", row); a.href = next.getAttribute("href");
         a.textContent = (next.classList.contains("is-back") ? "" : "次：") + next.querySelector(".nav-title").textContent;
       }
-      if (right < list.length) button("path-link", row, "まちがえた問題に戻る", () => { item = Math.max(0, list.findIndex(n => !solved(n))); useCard(); turn(); });
+      if (finished && !full) button("path-link", row, "まちがえた問題に戻る", () => flip(left));
+      if (finished) {
+        const duo = say("a", "path-link path-duo", row, "この実験のステージに挑戦");
+        duo.href = "duo/#" + encodeURIComponent(id);
+      }
       button("path-link", row, "結論を書く・ワークシートを印刷", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: glide }); });
     }
     /* 換到下一題：題目要從頭看得到，不能停在上一題捲到的位置 */
     function turn() {
-      focusCard();
-      const stuck = visual && getComputedStyle(visual).position === "sticky" ? visual.getBoundingClientRect().bottom : bar.getBoundingClientRect().bottom, top = document.querySelector(".topbar"), lid = Math.max(stuck, top ? top.getBoundingClientRect().bottom : 0);
-      const y = card.getBoundingClientRect().top; if (y < lid || y > innerHeight * 0.6) scrollBy({ top: y - Math.min(lid, innerHeight * 0.5) - 14, behavior: glide });
+      // .path-card 是 display:contents，沒有可供聚焦、量位置的實體方框。
+      const anchor = focusCard(), y = anchor.getBoundingClientRect().top;
+      const top = document.querySelector(".topbar"), style = visual && getComputedStyle(visual);
+      const header = top ? top.getBoundingClientRect().bottom : 0;
+      const lid = style?.position === "sticky" ? parseFloat(style.top) + visual.offsetHeight :
+        header + (root.classList.contains("no-stick") && at === "try" ? 80 : 0);
+      if (y < lid + 6 || y > Math.max(lid + 30, innerHeight * 0.35)) scrollBy({ top: y - lid - 14, behavior: glide });
     }
     const home = () => { if (practice && finish && !finish.contains(practice)) finish.appendChild(practice); if (challenge) { challenge.classList.remove("is-off"); root.appendChild(challenge); } };
 
@@ -318,7 +407,11 @@
         b.lastChild.textContent = done.has(s[0]) ? "（済み）" : "";
       });
     }
-    function focusCard() { const h = card.querySelector(".path-title") || card; if (!h.hasAttribute("tabindex")) h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) {} }
+    function focusCard() {
+      const h = card.querySelector(".path-index") || card.querySelector(".path-title") || side;
+      h.tabIndex = -1; h.focus({ preventScroll: true });
+      return h;
+    }
     const quiet = () => {
       const on = at === "why" || (at === "try" && innerWidth > 760), v = context.view3d;
       root.classList.toggle("is-quiet", !on); if (v && v.captions && !root.classList.contains("is-touring")) v.captions(on);
@@ -327,33 +420,53 @@
       if (at === "use" && step !== "use") home();
       if (step === "use" && context.modes && context.modes.away()) context.modes.home();      // 題目都是照一打開的選項量的
       at = step; root.dataset.step = step; root.classList.remove("is-reading"); card.innerHTML = ""; CARD[step]();
-      marks(); keep(); quiet();
+      keep(); marks(); quiet();
       if (!user) return;
       (context.canvases || []).forEach(cv => { if (cv.sync) cv.sync(); });
-      focusCard();
-      const y = bar.getBoundingClientRect().top;
-      if (y < 0 || y > innerHeight * 0.5) bar.scrollIntoView({ block: "start", behavior: glide });
-      fit(); if (api && api.rerender) requestAnimationFrame(() => { try { api.rerender(); } catch (e) {} });
+      // 從指定步驟的連結進來，改步驟後重整仍回到自己剛選的那一步。
+      if (asked) history.replaceState(history.state, "", location.hash.replace(/([?&]step=)\w+/, "$1" + step));
+      fit();
+      if (innerWidth < 760 || step === "use") turn();
+      else {
+        focusCard();
+        const y = bar.getBoundingClientRect().top;
+        if (y < 0 || y > innerHeight * 0.5) bar.scrollIntoView({ block: "start", behavior: glide });
+      }
+      if (api && api.rerender) requestAnimationFrame(() => { try { api.rerender(); } catch (e) {} });
     }
 
     /* 拉過六成的範圍就算看過，這時才公布答案 */
     if (rel) {
-      const mine = e => rel && !PL.probing && rel.slider.el.contains(e.target);
+      // 只記住主選項已比較過的區間；重新整理或收到參數連結時，不擅自改動實驗台。
+      const span = store.object(spanKey);
+      if (!tried && span.slider === base.slider.label && span.from === base.from && span.to === base.to &&
+          Number.isFinite(span.lo) && Number.isFinite(span.hi) && span.lo >= base.slider.min && span.lo <= span.hi && span.hi <= base.slider.max) {
+        lo = span.lo; hi = span.hi;
+      }
+      // 步進器附加的滑桿與 .stepper-box 是同層元素，放開時的 change 不會經過 .stepper-box。
+      const mine = e => rel && !PL.probing && (keyBox || rel.slider.el).contains(e.target);
       const seen = () => {
         const v = rel ? Number(rel.slider.read()) : NaN; if (!isFinite(v)) return;
         lo = Math.min(lo, v); hi = Math.max(hi, v); used = (hi - lo) / (rel.to - rel.from || 1);
         if (at !== "try") return;
+        if (used >= 0.6 && !tried) {
+          tried = true; done.add("try"); keep(); store.remove(spanKey); CARD.try.paint();
+        }
         if (CARD.try.show) CARD.try.show();
-        if (used >= 0.6 && !tried) { tried = true; done.add("try"); keep(); CARD.try.paint(); }
       };
       // 放手之後才捲過去，拖到一半畫面不動
       let shown = tried;
       const reveal = () => {
+        if (at === "try" && !tried && rel === base && used > 0) {
+          write(spanKey, { slider: base.slider.label, from: base.from, to: base.to, lo, hi });
+        }
         const row = card.querySelector(".path-acts"), out = card.querySelector(".path-out"); if (at !== "try" || !tried || shown || !row || !out) return;
         shown = true; bring(row, out);
       };
-      seen(); side.addEventListener("input", e => { if (mine(e)) seen(); }); side.addEventListener("change", reveal);
-      side.addEventListener("click", e => { if (mine(e) && rel.slider.el.classList.contains("ctrl-stepper")) setTimeout(() => { seen(); reveal(); }, 0); });
+      seen();
+      side.addEventListener("input", e => { if (mine(e) && at === "try") seen(); });
+      side.addEventListener("change", e => { if (mine(e)) reveal(); });
+      side.addEventListener("click", e => { if (mine(e) && e.target.closest(".stepper-btn")) reveal(); });
       /* 換了會改變規律的選項：要動的參數、要看的讀數、量到的規律整組換過，重新拉一次 */
       root.addEventListener("pl-rule", () => {
         const now = context.insight, off = context.modes.away();
@@ -387,8 +500,10 @@
       const cv = q(".sim-canvas"); if (!cv || !wrap || !visual) return;
       const ratio = cv.clientHeight / (cv.clientWidth || 1); if (!ratio) return;
       if (innerWidth < 1000) {                        // 直拿的手機：實驗台黏在上面，不能佔掉半個螢幕；縮了還是太高就不黏
-        wrap.style.maxWidth = innerHeight > innerWidth ? Math.round(innerHeight * (innerWidth < 600 ? 0.29 : 0.36) / ratio) + "px" : "";
-        root.classList.toggle("no-stick", visual.offsetHeight > innerHeight * 0.55); return;
+        // 儀器的刻度與錶盤有固定間距。窄螢幕寧可取消置頂，也不把整台再壓縮到畫不下。
+        const part = innerWidth < 600 ? 0.29 : 0.36;
+        wrap.style.maxWidth = innerHeight > innerWidth ? Math.max(300, Math.round(innerHeight * part / ratio)) + "px" : "";
+        root.classList.toggle("no-stick", visual.offsetHeight > Math.min(innerHeight * 0.55, innerHeight - 270)); return;
       }
       if (innerHeight < 560) { wrap.style.maxWidth = ""; return; }
       const cap = q(".sim-caption"), rd = q(".sim-readout-panel");
@@ -408,6 +523,7 @@
       updateQuestionAction?.();
       const box = e.target.closest(".practice-item");
       if (!box) return;
+      if (box.classList.contains("practice-numeric") && solved(box)) store.remove(numberKey);
       setTimeout(() => {
         if (at !== "use" || !box.isConnected || box.classList.contains("is-off")) return;
         /* 答完的解析（答錯是提示）要看得到，不能停在畫面外面；鍵盤和螢幕閱讀器也從解析接著往下 */
@@ -425,8 +541,8 @@
       home(); clearTimeout(timer); removeEventListener("resize", resized); document.removeEventListener("click", outside);
       view.classList.remove("show-more");
     });
-    const asked = (/[?&]step=(\w+)/.exec(location.hash) || [])[1];             // #pendulum?step=use：從複習清單、老師給的連結直接到那一步
-    const first = Object.prototype.hasOwnProperty.call(tabs, asked) ? asked : saved.s && tabs[saved.s] && !done.has("use") ? saved.s : done.has("use") ? "try" : steps[0][0];
+    const resume = saved.s && tabs[saved.s] && (!done.has("use") || (saved.s === "use" && store.get(useKey, null)));
+    const first = Object.prototype.hasOwnProperty.call(tabs, asked) ? asked : resume ? saved.s : done.has("use") ? "try" : steps[0][0];
     go(first, false); fit();
     PL.path = { go: s => { if (tabs[s]) go(s, true); }, get step() { return at; }, steps: steps.map(s => s[0]), more };
     if (api && api.rerender) { try { api.rerender(); } catch (e) {} }

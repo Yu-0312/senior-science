@@ -33,6 +33,9 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `insight-test.js` | 自動關係摘要符合已知物理，且探測不污染滑桿 |
 | `still-test.js` | 「沒有關係」這句話，跑起來也要成立：每一條都把滑桿放最小、放最大各跑 6 秒，同一時刻的讀數差超過 2% 就不准說（碰撞前的總動能當然和恢復係數無關，碰撞後就不是了） |
 | `bank-test.js` | 每個實驗至少兩題；四個選項不同、解析與提示齊全、不用順序指稱選項；正解的位置和長短猜不出來；214 題計算題照題目另外寫算式重新算一遍，誘答裡不能有另一個也對的 |
+| `path-test.js` | 自學比較區間、原題續學、跳過與結算、同一實驗的闖關入口 |
+| `duo-lab-test.js` | 226 關的預測、目標、真實滑桿刻度、控制變因、重設與探索條件 |
+| `duo-progress-test.js` | 數字格式和誤差邊界、錯題比對、還原補答與作答回饋 |
 | `practice-test.js` | 量測題換一組取樣點重新量，答案要一樣；每個實驗實際出的是寫好的兩、三題加一題量測題；答錯的題目隔天、再 3 天、再 7 天回來，離線時紀錄不會被清掉；12 個模組的章節檢核齊全 |
 | `scope-test.js` | 226 個實驗都歸到一個考試範圍（學測、分科、國中、課外），沒有重複；首頁「國中到大學」的學段、模組寫的冊別和那張表一致 |
 | `metrology-test.js` | 量具讀數規則（游標不估讀、測微器必估讀、半毫米陷阱） |
@@ -84,7 +87,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 
 教師演示版的「一頁不捲動」另有瀏覽器實測：`node tools/stage-fit-check.js`（需要 Playwright，不在 run-all 之列）。
 立體器材真的畫到螢幕上之後的問題（一片空白、標籤疊在一起、解說蓋住讀數）由 `node tools/scene3d-check.js` 在三種螢幕大小下檢查。
-應用外殼（`js/app.js`、`duo/duo.js`、`sw.js`）在這些測試裡一行都不會被執行，它的路由、存檔、搜尋、離線退路、換實驗後的殘留與快捷鍵由 `node tools/shell-check.js` 在真的瀏覽器裡驗（同樣需要 Playwright）。
+路由、存檔、搜尋、離線退路、換實驗和快捷鍵由 `node tools/shell-check.js` 在瀏覽器裡驗證。關卡的完整作答與錯題重練用 `node tools/duo-check.js http://localhost:8000/`，儲存失敗、重複計分與多分頁用 `node tools/duo-storage-check.js http://localhost:8000/`。三者均需 Playwright，後兩者需先啟動本機伺服器。
 
 ## 測試自己出過的錯（避免重蹈）
 

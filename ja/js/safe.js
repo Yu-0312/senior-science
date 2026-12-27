@@ -122,6 +122,25 @@
    * 值是「localStorage 裡的原始字串」（多半是 JSON 文字）。
    */
   const MAX_VALUE = 512 * 1024;
+  // 尚未輸完的「-」或「1.5×10^」也可以暫存。送出時才判斷是否為完整的數值。
+  const numericDraft = value => typeof value === "string" && value.length <= 64 && /^[+−.,eExX×*^\d\s-]+$/.test(value.normalize("NFKC"));
+  function checkpointOk(v) {
+    if (v === null) return true;
+    if (!isPlain(v)) return false;
+    if (v.skipped === true) return v.score == null;
+    const score = n => Number.isSafeInteger(n) && n >= 0 && n <= v.total;
+    if (!Number.isSafeInteger(v.total) || v.total < 1 || !score(v.score)) return false;
+    if (v.firstScore !== undefined && !score(v.firstScore)) return false;
+    // 舊存檔沒有逐題索引。新存檔的錯題不能重複，也不能與總分矛盾。
+    return v.missed === undefined || (Array.isArray(v.missed) && v.missed.length === v.total - v.score &&
+      new Set(v.missed).size === v.missed.length && v.missed.every(i => score(i) && i < v.total));
+  }
+  function reviewOk(v) {
+    if (!isPlain(v) || typeof v.d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.d)) return false;
+    const day = new Date(v.d);
+    return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === v.d &&
+      (v.n === undefined || (Number.isSafeInteger(v.n) && v.n >= 0));
+  }
   function saveEntryOk(key, value) {
     if (typeof key !== "string" || !/^pl-[A-Za-z0-9_.:-]{1,80}$/.test(key)) return false;
     if (typeof value !== "string" || value.length > MAX_VALUE) return false;
@@ -141,17 +160,27 @@
       v.every(row => isPlain(row) && typeof row.sig === "string" && Array.isArray(row.s) && Array.isArray(row.r));
     if (key.startsWith("pl-numeric-")) return Number.isSafeInteger(v) && v >= 0;
     if (key === "pl-path") return isPlain(v) && (!Object.keys(v).length || !!Object.keys(cleanPaths(v)).length);
-    if (key === "pl-practice-answers" || key === "pl-review") return isPlain(v);
+    // 練到哪一題、數字草稿與操作區間各自存檔，一筆格式錯誤不能覆蓋有效的進度。
+    if (key.startsWith("pl-path-use-")) {
+      const id = key.slice("pl-path-use-".length);
+      return v === "exam" || v === "challenge" || (typeof v === "string" && v.startsWith(id) && /^-(?:[qmw]\d+|num)$/.test(v.slice(id.length)));
+    }
+    if (key.startsWith("pl-path-number-")) return isPlain(v) && typeof v.seed === "string" && /^\d{1,10}$/.test(v.seed) &&
+      Number(v.seed) <= 0xffffffff && numericDraft(v.value);
+    if (key.startsWith("pl-path-try-")) return isPlain(v) && typeof v.slider === "string" &&
+      [v.from, v.to, v.lo, v.hi].every(Number.isFinite) && v.lo <= v.hi;
+    if (key === "pl-practice-answers") return isPlain(v);
+    if (key === "pl-review") return isPlain(v) && Object.values(v).every(reviewOk);
     if (key === "pl-study-plan") return !!cleanPlan(v);
     if (key === "pl-theme") return v === "light" || v === "dark";
     if (key === "pl-seed") return typeof v === "number" && isFinite(v);
     if (key === "pl-last-viewed") return typeof v === "string";
     if (key.indexOf("pl-reflection-") === 0) return typeof v === "string";
-    if (key.indexOf("pl-checkpoint-") === 0) return v === null || isPlain(v);
+    if (key.indexOf("pl-checkpoint-") === 0) return checkpointOk(v);
     return true;   // 其他鍵只要求是合法 JSON；讀的那一端各自有預設值
   }
 
-  const api = { dict, hashId, isPlain, makeStore, cleanPlan, saveEntryOk };
+  const api = { dict, hashId, isPlain, makeStore, cleanPlan, numericDraft, saveEntryOk };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.PhysicsLabSafe = api;
 })(typeof window !== "undefined" ? window : null);

@@ -1144,10 +1144,13 @@
   function renderReviewFocus() {
     const box = $("#review-focus"), root = $("#review-focus-list");
     if (!box || !root) return;
-    const all = store.object("pl-review"), today = todayKey(), due = {};
+    const all = store.object("pl-review"), today = todayKey(), due = {}, oldest = {};
     Object.keys(all).forEach(key => {
       const id = key.replace(/-(?:[qmw]\d+|num)$/, "");
-      if (byId[id] && all[key] && all[key].d <= today) due[id] = (due[id] || 0) + 1;
+      if (byId[id] && all[key] && all[key].d <= today) {
+        due[id] = (due[id] || 0) + 1;
+        if (!oldest[id] || all[key].d < oldest[id]) oldest[id] = all[key].d;
+      }
     });
     root.innerHTML = "";
     const row = (color, name, meta, href, go) => {
@@ -1157,15 +1160,41 @@
       el("span", "review-focus-name", a).textContent = name;
       el("span", "review-focus-meta", a).textContent = meta;
     };
-    Object.keys(due).sort((a, b) => byId[a].order - byId[b].order).slice(0, 5)
-      .forEach(id => row(byId[id].mod.color, byId[id].exp.title, "答錯過 " + due[id] + " 題", "#" + id + "?step=use"));
+    const ids = Object.keys(due).sort((a, b) => String(oldest[a]).localeCompare(String(oldest[b])) || byId[a].order - byId[b].order);
+    const addDue = id => row(byId[id].mod.color, byId[id].exp.title, "待複習 " + due[id] + " 題", "#" + id + "?step=use");
+    ids.slice(0, 5).forEach(addDue);
+    if (ids.length > 5) row("var(--accent)", "顯示全部複習題", "+" + (ids.length - 5), "", e => {
+      const more = e.currentTarget;
+      ids.slice(5).forEach(id => { addDue(id); more.before(root.lastChild); });
+      root.children[5].focus();
+      more.remove();
+    });
+    let checkpoints = 0;
     C.modules.forEach(m => {
       const c = store.get("pl-checkpoint-" + m.id, null);
-      if (c && c.total && c.score != null && c.score < c.total) row(m.color, "模組" + m.no + " · " + m.title, "章節檢核 " + c.score + " / " + c.total, "", () => showCatalogModule(m.id));
+      if (!c || !c.total || c.score == null || c.score >= c.total) return;
+      checkpoints++;
+      row(m.color, "模組" + m.no + " · " + m.title, "重做檢核 " + c.score + " / " + c.total, "", async e => {
+        const button = e.currentTarget, hash = location.hash;
+        button.disabled = true;
+        try {
+          await loadScript(versioned("js/practice.js"));
+          if (button.isConnected && location.hash === hash) quiz().checkpoint(m, null, null, () => {
+            renderStudyCenter(true);
+            (root.querySelector("button") || root.firstChild || $("#btn-next-unseen"))?.focus({ preventScroll: true });
+          });
+        } catch {
+          button.lastChild.textContent = "載入失敗，按這裡重試";
+        } finally { button.disabled = false; }
+      });
     });
     box.hidden = !root.children.length;
-    const n = Object.values(due).reduce((a, b) => a + b, 0), hero = $("#hero-review");      // 首頁最上面也提一句，沒有就不出現
-    if (hero) { hero.hidden = !n; hero.textContent = "今天有 " + n + " 題該複習"; hero.onclick = () => box.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    const n = Object.values(due).reduce((a, b) => a + b, 0), hero = $("#hero-review");
+    if (hero) {
+      hero.hidden = box.hidden;
+      hero.textContent = n ? "今天有 " + n + " 題該複習" : "待複習的章節檢核 " + checkpoints;
+      hero.onclick = () => { box.scrollIntoView({ block: "center" }); root.firstChild?.focus({ preventScroll: true }); };
+    }
   }
 
   /* keepDays：只是換了範圍，正在選的天數不要被現有計劃蓋掉 */

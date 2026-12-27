@@ -300,6 +300,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
  */
 .path-side { display: flex; flex-direction: column; min-width: 0; padding: 20px; border: 1px solid var(--border-soft); border-radius: 16px; background: var(--panel-solid); }
 .path-card { display: contents; }
+.path-warning { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--warn, #b26a00); font-size: 14px; line-height: 1.6; }
+.path-warning:empty { display: none; }
 .path-card > * { order: 1; }
 .path-card > .path-acts { order: 2; }
 .lab-sim.is-path .path-side > .sim-transport { order: 3; }
@@ -325,9 +327,14 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-acts > .sim-command-tour.path-link { min-width: 0; border: 0; background: none; box-shadow: none; font-weight: 700; }
 .path-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .path-link[hidden] { display: none; }
-.path-range { display: flex; align-items: center; gap: 12px; margin-top: 8px; color: var(--text-dim); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.path-meter { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
-.path-meter i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent); transition: width .15s; }
+.path-range { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--text-dim); font-size: 13px; font-weight: 700; }
+.path-end, .path-jump { flex: 1; min-width: 0; min-height: 44px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.path-end:hover, .path-jump:hover { border-color: var(--accent); }
+.path-end[aria-pressed="true"], .path-jump[aria-current] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.path-end:focus-visible, .path-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.path-meter { flex: 1.1; position: relative; text-align: center; padding-bottom: 12px; }
+.path-meter::after, .path-meter i { content: ""; position: absolute; inset: auto 0 0; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.path-meter i { width: 0; background: var(--accent); transition: width .15s; }
 .path-verdict { display: grid; gap: 3px; margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--warn, #b26a00) 12%, transparent); color: var(--text); font-size: 14.5px; line-height: 1.7; }
 .path-verdict.is-ok { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .path-verdict strong { font-size: 15.5px; }
@@ -394,11 +401,12 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .lab-sim.is-path > .sim-charts { margin: 0; }
 
 /* 練習：一次一題 */
-.path-count { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--text-dim); font-size: 13.5px; font-weight: 700; }
-.path-dots { display: inline-flex; gap: 6px; }
-.path-dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 16%, transparent); }
-.path-dots i.is-done { background: color-mix(in srgb, var(--accent) 55%, transparent); }
-.path-dots i.is-now { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.path-count { margin-bottom: 12px; color: var(--text-dim); font-size: 13.5px; font-weight: 700; }
+.path-index { display: block; outline: none; }
+.path-dots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.path-jump { flex: 1 0 36px; max-width: 62px; position: relative; }
+.path-jump.is-done::after { content: "✓"; position: absolute; top: -4px; right: -3px; color: var(--on-accent); background: var(--btn-primary, var(--accent)); font-size: 11px; width: 16px; line-height: 16px; border-radius: 50%; }
+.path-use[hidden] { display: none; }
 .path-use .is-off { display: none; }
 .path-use .practice-list { display: block; }
 .path-use :is(.practice-item, .sim-challenge, .sim-puzzle) { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -457,9 +465,10 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .path-steps { flex: 1; }
   .path-steps ol { justify-content: space-between; padding: 3px; }
   .path-steps li { flex: 1; }
-  .path-step { justify-content: center; width: 100%; min-height: 42px; padding: 0 4px; gap: 5px; font-size: 14px; }
+  .path-step { justify-content: center; width: 100%; min-height: 44px; padding: 0 4px; gap: 5px; font-size: 14px; }
   .path-step-n { width: 20px; height: 20px; font-size: 11.5px; }
-  .path-tools > summary { padding: 0 10px; }
+  .path-tools > summary { min-height: 44px; padding: 0 10px; }
+  .path-side .path-link { min-height: 44px; }
   .path-side { padding: 16px; }
   .is-path .path-side > .sim-transport > .sim-transport-time { display: none; }
   .lab-sim.is-path:not([data-step="try"]):not([data-step="why"]) .view3d-bar { display: none; }
@@ -495,7 +504,13 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-side > .exam .exam-q { padding: 0; border: 0; background: none; }
 .lab-sim.is-path.is-exam > :is(.path-bar, .path-more) { display: none; }
 /* 最窄的手機（320 px）：放不下編號，只留「先猜、動手、看懂、練習」四個詞 */
-@media (max-width: 350px) { .path-step-n { display: none; } .path-step { padding: 0 6px; } .path-tools > summary { padding: 0 6px; } }
+@media (max-width: 380px) {
+  .path-step-n { display: none; }
+  .path-step { padding: 0 4px; }
+  .path-step.is-done .path-step-name::after { content: "✓"; color: var(--accent); font-size: 11px; }
+  .path-tools > summary { padding: 0 6px; }
+  .path-tools-box { width: calc(100vw - 24px); }
+}
 
 /* 教師演示的講解節點。列高由 fitMain 和畫布共用，圖表與考題接手時騰出整個畫面。 */
 #stage-moments[aria-expanded="true"] {

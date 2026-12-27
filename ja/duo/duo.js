@@ -68,6 +68,13 @@
 
   /* ------------------------------ 進度 ------------------------------ */
   const KEY = "duo2-state";
+  const progress = window.DuoProgress;
+  const runPrefix = "duo-run-v1-" + document.documentElement.lang + "-";
+  const runs = new Map();
+  const FLAT = [];
+  C.modules.forEach((m, mi) => m.experiments.forEach(exp => FLAT.push({ exp, mod: m, mi })));
+  const byId = SAFE.dict();
+  FLAT.forEach((f, i) => { f.order = i; byId[f.exp.id] = f; });
   /*
    * 讀進度時逐欄檢查形狀。以前直接 Object.assign(預設值, 存檔)：存檔裡只要有一欄不對
    * （streak 是 null、mistakes 不是陣列），renderStats 第一行就丟例外，整個關卡地圖畫不出來。
@@ -79,29 +86,73 @@
     const done = SAFE.dict();
     if (SAFE.isPlain(raw.done)) Object.keys(raw.done).forEach(id => {
       const rec = raw.done[id];
-      if (SAFE.isPlain(rec)) done[id] = { stars: Math.max(1, Math.min(3, Math.round(num(rec.stars)) || 1)), at: num(rec.at) };
+      if (byId[id] && SAFE.isPlain(rec)) done[id] = { stars: Math.max(1, Math.min(3, Math.round(num(rec.stars)) || 1)), at: num(rec.at), token: text(rec.token) };
     });
     const streak = SAFE.isPlain(raw.streak) ? raw.streak : {};
     const mistakes = (Array.isArray(raw.mistakes) ? raw.mistakes : [])
-      .filter(m => SAFE.isPlain(m) && typeof m.id === "string" && typeof m.prompt === "string")
-      .map(m => ({ id: m.id, kind: text(m.kind), prompt: m.prompt, answer: text(m.answer), explain: text(m.explain) }))
+      .filter(m => SAFE.isPlain(m) && typeof m.id === "string" && byId[m.id] && typeof m.prompt === "string")
+      .map(m => ({ id: m.id, kind: text(m.kind), prompt: m.prompt, answer: text(m.answer), explain: text(m.explain),
+        item: progress.question(m.item), tried: text(m.tried), lang: text(m.lang) }))
       .slice(0, 80);
-    return { xp: Math.round(num(raw.xp)), done, streak: { count: Math.round(num(streak.count)), last: text(streak.last) }, mistakes };
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const recent = [today(), [yesterday.getFullYear(), yesterday.getMonth() + 1, yesterday.getDate()].join("-")].includes(streak.last);
+    return { xp: Math.round(num(raw.xp)), done, streak: { count: recent ? Math.round(num(streak.count)) : 0, last: text(streak.last) }, mistakes };
   }
   const state = loadState();
-  const save = () => store.set(KEY, state);
-
-  const FLAT = [];
-  C.modules.forEach((m, mi) => m.experiments.forEach(exp => FLAT.push({ exp, mod: m, mi })));
-  const byId = SAFE.dict();   // 沒有原型：byId["constructor"] 是 undefined
-  FLAT.forEach((f, i) => { f.order = i; byId[f.exp.id] = f; });
+  let temporary = false;
+  function storageIssue() {
+    temporary = true;
+    if ($("#save-warning")) return;
+    const warning = el("div", "save-warning", document.body, "この端末に保存できません。このタブを閉じたり再読み込みしたりすると進み具合が失われることがあります。");
+    warning.id = "save-warning"; warning.setAttribute("role", "alert");
+    const close = el("button", "", warning, "閉じる");
+    close.addEventListener("click", () => warning.remove());
+  }
+  function save() {
+    if (temporary) return false;
+    if (store.set(KEY, state)) return true;
+    storageIssue();
+    return false;
+  }
+  function sync() { if (!temporary) Object.assign(state, loadState()); }
+  function readRun(id) {
+    if (!byId[id]) return;
+    const run = progress.read(store.get(runPrefix + id, null));
+    if (run && state.done[id]?.token !== run.token) runs.set(id, run);
+    else runs.delete(id);
+  }
+  store.keys(runPrefix).forEach(key => readRun(key.slice(runPrefix.length)));
+  // 另一個分頁可能已經答到下一題或結算過本輪。比較上次看見的實際存檔，
+  // 即使同一毫秒有兩次寫入，也不會讓舊分頁把原本的題目寫回去。
+  function isCurrent() {
+    if (!L.f) return false;
+    if (L.review || L.practiceOnly || temporary) return true;
+    const id = L.f.exp.id;
+    if (store.raw(runPrefix + id) === L.saved && store.object(KEY).done?.[id]?.token === L.previous) return true;
+    sync(); readRun(id); renderStats(); closeLesson();
+    const t = el("div", "toast", document.body, "このステージは別のタブで更新されました。最新の続きから再開してください。");
+    t.setAttribute("role", "status");
+    setTimeout(() => t.remove(), 6000);
+    return false;
+  }
+  function remember() {
+    if (!L.f || L.restoring || L.review || L.practiceOnly || !L.current || L.phase === "done" || (!L.answered && L.selected == null)) return;
+    const id = L.f.exp.id, run = progress.snapshot(L, Date.now());
+    if (!run || state.done[id]?.token === run.token || !isCurrent()) return;
+    runs.set(id, run);
+    if (temporary) return;
+    const raw = JSON.stringify(run);
+    if (store.setRaw(runPrefix + id, raw)) L.saved = raw;
+    else storageIssue();
+  }
+  const visibleMistakes = () => state.mistakes.filter(m => !m.lang || m.lang === document.documentElement.lang);
   const nextUndone = () => FLAT.find(f => !state.done[f.exp.id]) || null;
 
   function renderStats() {
     $("#xp-n").textContent = state.xp;
     $("#streak-n").textContent = state.streak.count;
     $("#done-n").textContent = Object.keys(state.done).length;
-    const n = state.mistakes.length;
+    const n = visibleMistakes().length;
     const badge = $("#review-count");
     badge.hidden = !n; badge.textContent = n;
   }
@@ -116,10 +167,49 @@
   };
   const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>';
 
+  const finder = $("#find-level"), filter = $("#level-filter");
+  function findLevels() {
+    const normalize = s => s.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+    const query = normalize(finder.value), mode = filter.value;
+    const list = $("#matched");
+    list.replaceChildren();
+    list.hidden = !query && !mode;
+    $("#units").hidden = $("#units-nav").hidden = !list.hidden;
+    if (list.hidden) return;
+    const exact = f => Number(f.exp.id === query || normalize(f.exp.title) === query);
+    const results = FLAT.filter(({ exp, mod }) => {
+      const rec = state.done[exp.id];
+      if (mode === "active" && !runs.has(exp.id) || mode === "done" && !rec || mode === "new" && rec ||
+        mode === "improve" && (!rec || rec.stars === 3)) return false;
+      return normalize(mod.title + exp.title + " " + exp.id).includes(query);
+    }).sort((a, b) => exact(b) - exact(a));
+    const info = el("div", "found-head", list);
+    el("span", "", info, results.length ? results.length + " " + "ステージ" : "該当するステージはありません").setAttribute("role", "status");
+    el("button", "find-reset", info, "マップに戻る").onclick = () => {
+      filter.value = finder.value = ""; findLevels(); finder.focus();
+    };
+    results.forEach(({exp,mod}) => {
+      const b = el("button", "found-level", list);
+      b.style.setProperty("--u", mod.color);
+      const title = el("span", "", b);
+      el("small", "", title, mod.title);
+      el("strong", "", title, exp.title);
+      const rec = state.done[exp.id], run = runs.get(exp.id);
+      el("span", "found-state", b, run ? "続ける" + " · " + run.answered + "/" + run.total : rec ? "★".repeat(rec.stars) + " · " + "もう一度" : "スタート" + " ›");
+      b.onclick = () => openLesson(exp.id);
+    });
+  }
+  finder.addEventListener("input", findLevels);
+  filter.addEventListener("change", findLevels);
+  finder.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.isComposing && !e.repeat) $("#matched .found-level")?.click();
+  });
+
   function renderMap() {
     const nav = $("#units-nav"); nav.innerHTML = "";
     const units = $("#units"); units.innerHTML = "";
-    const next = nextUndone();
+    const latest = [...runs].sort((a, b) => b[1].at - a[1].at)[0];
+    const next = latest ? byId[latest[0]] : nextUndone();
 
     // 「繼續」卡：回來的人第一眼就知道下一關是什麼
     const cont = $("#continue-card"); cont.innerHTML = "";
@@ -128,15 +218,23 @@
       ic.style.setProperty("--cu", next.mod.color);
       ic.innerHTML = ICONS.flask;
       const t = el("div", "continue-text", cont);
-      el("p", null, t, (Object.keys(state.done).length ? "前回の続き · " : "最初のステージから · ") + next.mod.title);
+      el("p", null, t, (latest ? "前回の続き · " : Object.keys(state.done).length ? "次のステージ" + " · " : "最初のステージから · ") + next.mod.title);
       el("h2", null, t, next.exp.title);
       const totalDone = Object.keys(state.done).length;
       const meta = el("div", "continue-meta", t);
-      const bar = el("div", "bar", meta); el("i", null, bar).style.width = Math.max(2, Math.round(totalDone / FLAT.length * 100)) + "%";
-      el("small", null, meta, "クリア " + totalDone + " / " + FLAT.length + " ステージ");
-      const go = el("button", "btn primary", cont, totalDone ? "続ける" : "スタート");
+      const run = latest?.[1];
+      const bar = el("div", "bar", meta); el("i", null, bar).style.width = Math.round((run ? run.answered / run.total : totalDone / FLAT.length) * 100) + "%";
+      el("small", null, meta, run ? "完了 " + run.answered + " / " + run.total + " 問" : "クリア " + totalDone + " / " + FLAT.length + " ステージ");
+      const go = el("button", "btn primary", cont, totalDone || run ? "続ける" : "スタート");
       go.type = "button";
       go.addEventListener("click", () => openLesson(next.exp.id));
+    } else {
+      const t = el("div", "continue-text", cont);
+      el("h2", null, t, "全ステージクリア！");
+      const improve = FLAT.filter(f => state.done[f.exp.id].stars < 3);
+      if (improve.length) el("button", "btn primary small", cont, "星3つを目指す").onclick = () => {
+        $("#level-filter").value = "improve"; findLevels();
+      };
     }
 
     C.modules.forEach((m, mi) => {
@@ -184,7 +282,7 @@
         }
       });
     });
-    renderStats();
+    renderStats(); findLevels();
   }
 
   /*
@@ -211,7 +309,7 @@
     } else {
       el("p", null, pop, m.title + " · 第 " + (m.experiments.indexOf(exp) + 1) + " / " + m.experiments.length + " ステージ" + (isNext ? "" : "（順番を飛ばして挑戦できます）"));
     }
-    const go = el("button", "btn", pop, rec ? "もう一度" : "スタート");
+    const go = el("button", "btn", pop, runs.has(exp.id) ? "続ける" : rec ? "もう一度" : "スタート");
     go.type = "button";
     go.addEventListener("click", () => { closePop(); openLesson(exp.id); });
     setTimeout(() => go.focus({ preventScroll: true }), 30);
@@ -259,9 +357,15 @@
   /* ------------------------------ 錯題本 ------------------------------ */
   function renderReview() {
     const list = $("#review-list"); list.innerHTML = "";
-    if (!state.mistakes.length) { el("div", "review-empty", list, "まちがえた問題はまだありません。まちがえると自動でここに入ります。"); return; }
+    const records = visibleMistakes();
+    if (!records.length) { el("div", "review-empty", list, "まちがえた問題はまだありません。まちがえると自動でここに入ります。"); return; }
     const groups = SAFE.dict();
-    state.mistakes.forEach(m => { (groups[m.id] = groups[m.id] || []).push(m); });
+    records.forEach(m => { (groups[m.id] = groups[m.id] || []).push(m); });
+    const set = records.filter(m => m.item).reverse().slice(0, 5);
+    if (set.length > 1) {
+      const b = el("button", "btn primary review-set", list, "まずは " + set.length + " 問");
+      b.onclick = () => openReview(set);
+    }
     Object.keys(groups).forEach(id => {
       const f = byId[id]; if (!f) return;
       const g = el("article", "review-group", list);
@@ -272,21 +376,46 @@
       groups[id].forEach(m => {
         const it = el("div", "review-item", g);
         el("span", "review-kind", it, m.kind);
+        if (m.item?.scenario) el("p", "review-x", it, m.item.scenario);
         el("p", "review-q", it, m.prompt);
-        el("p", "review-a", it, "正解：" + m.answer);
-        if (m.explain) el("p", "review-x", it, m.explain);
+        if (m.item?.table) renderTable(m.item.table, it);
+        const controls = el("div", "review-controls", it);
+        if (m.item) {
+          const retry = el("button", "btn small", controls, "この問題に再挑戦");
+          retry.onclick = () => openReview([m]);
+        }
+        const details = el("details", "", controls);
+        el("summary", "", details, "解答を見る");
+        if (m.tried) el("p", "review-x", details, "前回の解答" + " · " + m.tried);
+        el("p", "review-a", details, "正解：" + m.answer);
+        if (m.explain) el("p", "review-x", details, m.explain);
+        if (!m.item) {
+          const old = el("button", "btn small", details, "復習を終えて一覧から削除");
+          old.onclick = () => {
+            sync();
+            state.mistakes = state.mistakes.filter(r => r.item || r.id !== m.id || r.prompt !== m.prompt);
+            save(); renderStats(); renderReview();
+          };
+        }
       });
     });
   }
 
   function showView(name) {
-    document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === name));
+    document.querySelectorAll(".tab").forEach(t => {
+      t.classList.toggle("active", t.dataset.view === name);
+      t.setAttribute("aria-pressed", String(t.dataset.view === name));
+    });
     $("#view-map").hidden = name !== "map";
     $("#view-review").hidden = name !== "review";
     if (name === "review") renderReview(); else renderMap();
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => showView(t.dataset.view)));
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+    const hash = t.dataset.view === "review" ? "#review" : "";
+    if (hash !== location.hash) history.pushState(null, "", location.pathname + location.search + hash);
+    showView(t.dataset.view);
+  }));
 
   /* =======================================================================
      出題
@@ -330,34 +459,50 @@
     const { exp, mod } = f;
     const items = [];
     // 「模型判讀」「狀態」這類讀數是文字判定，不是可以拿來出題的物理量
-    const qualitative = /判讀|狀態|判定|模式|提示|結論|是否|^4 人がそれぞれ「シミュレーションを見てわかったこと」を 1 文で書きました。「$|^τ = Iα は運動方程式の回転版です。慣性モーメントが大きいほど、回転の状態を変えにくくなります。$|^いくつかのデータをとってから読み取る$|^このまとめを消しました$|^つり合いの判断$|^つり合いは、力のモーメントの合計が 0 かどうかで判断する$|^ばね振り子がつり合いの位置を通る瞬間、エネルギーの状態はどうなっていますか？$|^ひとことでまとめると$|^まず 2 つの物体をひとまとめにして a を求め、f = m₁a で静止摩擦力が足りるか確かめます。$|^まず系が熱を吸収するのか放出するのかを区別し、状態量を 1 つ変えて温度・圧力・体積・エネルギーを見比べます。$|^まず系と基準面を決めます。摩擦や外力、弾性力があるときに、そのまま力学的エネルギー保存則を使えるかを判断します。$|^わからないときはヒント$|^エネルギーの大きさ、波長、量子数を変えて、測定値にしきい値があるか、とびとびになるか、確率的に散らばるかを見ます。$|^オフラインの状態を確認しています…$|^グラフの読み取り$|^データから保存や状態の変化を読み解く$|^データの読み取り$|^パラメータを 1 つ動かし、変化を見てから公式に戻って読み解きます。$|^ヒント $|^ヒントがほしい$|^ヒントはここまで$|^ヒントはこれで全部です$|^ヒントを見る$|^ヒント：$|^フル表示$|^フル表示に戻す：課題、手順、読み取りのヒントなどを表示します$|^フル表示に戻す：課題や読み取りのヒントなどを表示します$|^メーターの測定範囲の状態$|^モデルの読み取り$|^モード$|^何度も振動してから自然に止まる状態$|^何度も測ると統計的なばらつきが読み取れる$|^作者が用意した最初の状態に戻します$|^使うときは名前、元のリンク、ライセンスのリンクを残し、内容を変えたかどうかも書いてください。$|^保存する$|^傾いたカーブでは、垂直抗力の水平成分が向心力になります。速さと傾きの角度を変えて、すべるかどうかを判断します。$|^光源の明るさと距離は分けて考える$|^公開モードです。検索エンジンがすべての内容をインデックスできます。$|^内部エネルギーは状態量$|^再生して、エネルギーの合計が保存されるか見てください。摩擦や非弾性衝突があると合計は減ります。$|^再生中にパラメータを変えると、いまの状態から続きます。「リセット」で最初に戻ります。$|^出典を書き、このページか元のサイトへのリンクを付け、改変したかどうかを書いてください。$|^分布とグラフから量子的な現象を読み解く$|^判断の結果$|^力の判断$|^動きの判断$|^単元データが見つかりません。js\/curriculum\.js を確認してください。$|^同じ時刻の運動エネルギー、位置エネルギー、失われたエネルギーを追いかけて、合計が一定かどうかを比べます。$|^回路の状態を変えてメーターを読む$|^壁にはたらく静止摩擦力$|^大学の熱力学：状態方程式、エントロピー、不可逆過程$|^学習の状況$|^干渉の状態$|^平均、ばらつき、残差で読み解く$|^摩擦係数を 0 にします。物体は力がなくても等速のままで、もともとの運動の状態を続けます。$|^操作のヒント：$|^次のヒント（$|^気体の状態$|^波長は約550 nm、光子1個のエネルギーは約2\.26 eVです。非電離放射線と表示されます。$|^減衰が小さい（減衰振動の）とき、振動子の振幅と周期は時間とともにどう変わりますか？$|^温度は状態を表し、熱量は温度差によって移るエネルギー$|^温度は系の状態を表す量で、熱量はエネルギーが系の境界をこえて移る形の 1 つです。$|^演示モード$|^潜熱は状態を変えるのに使われる$|^物体はいまの状態を保とうとする$|^状態$|^目標に達すると自動でクリアになります。$|^系の状態と範囲を決める$|^系の範囲を決めてから、状態量を 1 つだけ変え、熱量と温度を追いかけます。$|^練習モード · そろう目盛りに印をつけません$|^自動車のサスペンション（ショックアブソーバー）の設計で、いちばん望ましい減衰の状態はどれですか？$|^衝突の前と後で速度と向きを比べます。どこまでを系とするか決めてから、合計が変わるかどうかを見ます。$|^説明モード · そろう目盛りに印をつけています$|^課題の説明、グラフの読み方のヒント、一歩ずつのガイド付き$|^距離センサーは一定時間ごとに人や台車の位置を記録します。そのまま位置－時間グラフが得られ、傾きから速度を読み取れます。$|^選択問題 · エネルギーの状態$|^選択問題 · グラフの読み取り$|^選択問題 · スペクトルの読み取り$|^選択問題 · 保存則の判断$|^選択問題 · 実験の読み取り$|^選択問題 · 比べて判断$|^選択問題 · 端での状態$|^選択問題 · 考え方の判断$|^選択問題 · 記号の読み取り$|^選択問題 · 誤差の読み取り$/;
-    const rels = S ? S.relations.filter(r => r.s >= 0 && r.r >= 0 && S.sliders[r.s] && S.readouts[r.r] && !qualitative.test(S.readouts[r.r].label)) : [];
+    const qualitative = /判讀|狀態|判定|模式|提示|結論|是否|^4 人がそれぞれ「シミュレーションを見てわかったこと」を 1 文で書きました。「$|^τ = Iα は運動方程式の回転版です。慣性モーメントが大きいほど、回転の状態を変えにくくなります。$|^いくつかのデータをとってから読み取る$|^このまとめを消しました$|^つり合いの判断$|^つり合いは、力のモーメントの合計が 0 かどうかで判断する$|^ばね振り子がつり合いの位置を通る瞬間、エネルギーの状態はどうなっていますか？$|^ひとことでまとめると$|^まず 2 つの物体をひとまとめにして a を求め、f = m₁a で静止摩擦力が足りるか確かめます。$|^まず系が熱を吸収するのか放出するのかを区別し、状態量を 1 つ変えて温度・圧力・体積・エネルギーを見比べます。$|^まず系と基準面を決めます。摩擦や外力、弾性力があるときに、そのまま力学的エネルギー保存則を使えるかを判断します。$|^わからないときはヒント$|^エネルギーの大きさ、波長、量子数を変えて、測定値にしきい値があるか、とびとびになるか、確率的に散らばるかを見ます。$|^オフラインの状態を確認しています…$|^グラフの読み取り$|^データから保存や状態の変化を読み解く$|^データの読み取り$|^パラメータを 1 つ動かし、変化を見てから公式に戻って読み解きます。$|^ヒント $|^ヒントがほしい$|^ヒントはここまで$|^ヒントはこれで全部です$|^ヒントを見る$|^ヒント：$|^フル表示$|^フル表示に戻す：課題、手順、読み取りのヒントなどを表示します$|^フル表示に戻す：課題や読み取りのヒントなどを表示します$|^メーターの測定範囲の状態$|^モデルの読み取り$|^モード$|^何度も振動してから自然に止まる状態$|^何度も測ると統計的なばらつきが読み取れる$|^作者が用意した最初の状態に戻します$|^使うときは名前、元のリンク、ライセンスのリンクを残し、内容を変えたかどうかも書いてください。$|^保存する$|^傾いたカーブでは、垂直抗力の水平成分が向心力になります。速さと傾きの角度を変えて、すべるかどうかを判断します。$|^光源の明るさと距離は分けて考える$|^公開モードです。検索エンジンがすべての内容をインデックスできます。$|^内部エネルギーは状態量$|^再生して、エネルギーの合計が保存されるか見てください。摩擦や非弾性衝突があると合計は減ります。$|^再生中にパラメータを変えると、いまの状態から続きます。「リセット」で最初に戻ります。$|^出典を書き、このページか元のサイトへのリンクを付け、改変したかどうかを書いてください。$|^分布とグラフから量子的な現象を読み解く$|^判断の結果$|^力の判断$|^動きの判断$|^単元データが見つかりません。js\/curriculum\.js を確認してください。$|^同じ時刻の運動エネルギー、位置エネルギー、失われたエネルギーを追いかけて、合計が一定かどうかを比べます。$|^回路の状態を変えてメーターを読む$|^壁にはたらく静止摩擦力$|^大学の熱力学：状態方程式、エントロピー、不可逆過程$|^学習の状況$|^干渉の状態$|^平均、ばらつき、残差で読み解く$|^摩擦係数を 0 にします。物体は力がなくても等速のままで、もともとの運動の状態を続けます。$|^操作のヒント：$|^次のヒント（$|^正解です。次はヒントなしで試してみてください。$|^気体の状態$|^波長は約550 nm、光子1個のエネルギーは約2\.26 eVです。非電離放射線と表示されます。$|^減衰が小さい（減衰振動の）とき、振動子の振幅と周期は時間とともにどう変わりますか？$|^温度は状態を表し、熱量は温度差によって移るエネルギー$|^温度は系の状態を表す量で、熱量はエネルギーが系の境界をこえて移る形の 1 つです。$|^演示モード$|^潜熱は状態を変えるのに使われる$|^物体はいまの状態を保とうとする$|^状態$|^目標に達すると自動でクリアになります。$|^系の状態と範囲を決める$|^系の範囲を決めてから、状態量を 1 つだけ変え、熱量と温度を追いかけます。$|^練習モード · そろう目盛りに印をつけません$|^自動車のサスペンション（ショックアブソーバー）の設計で、いちばん望ましい減衰の状態はどれですか？$|^衝突の前と後で速度と向きを比べます。どこまでを系とするか決めてから、合計が変わるかどうかを見ます。$|^説明モード · そろう目盛りに印をつけています$|^課題の説明、グラフの読み方のヒント、一歩ずつのガイド付き$|^距離センサーは一定時間ごとに人や台車の位置を記録します。そのまま位置－時間グラフが得られ、傾きから速度を読み取れます。$|^選択問題 · エネルギーの状態$|^選択問題 · グラフの読み取り$|^選択問題 · スペクトルの読み取り$|^選択問題 · 保存則の判断$|^選択問題 · 実験の読み取り$|^選択問題 · 比べて判断$|^選択問題 · 端での状態$|^選択問題 · 考え方の判断$|^選択問題 · 記号の読み取り$|^選択問題 · 誤差の読み取り$|^選択肢を2つ除外しました。ヒントを使って残りの選択肢を説明してみてください。$/;
+    // 只拿畫面上能操作的數值刻度出題。具名刻度（例如元素名）不能讓學生「調到 3」。
+    const rels = S ? S.relations.filter(r => {
+      const x = S.sliders[r.s], y = S.readouts[r.r];
+      return x && y && !x.off && !x.named && !qualitative.test(y.label) && r.xs.length === r.ys.length &&
+        r.xs.length >= 2 && r.xs.every(Number.isFinite) && r.ys.every(Number.isFinite);
+    }) : [];
     const X = r => S.sliders[r.s], Y = r => S.readouts[r.r];
     const mono = rels.filter(r => (r.direction === "up" || r.direction === "down") && r.relative > 0.08)
       .sort((a, b) => b.relative - a.relative);
-    const primary = S && S.primary >= 0 && S.relations[S.primary] && S.relations[S.primary].r >= 0 ? S.relations[S.primary] : mono[0];
+    const primary = S && S.relations[S.primary];
+    // 曲線看似冪次不代表真的成比例，例如折射角與折射率並不成反比。
+    // 再用每一筆原始數值檢查 y = Cxⁿ，不能只看對數回歸的斜率。
+    function verifiedPower(r) {
+      const n = niceExponent(r.exponent);
+      if (n == null || r.xs.some(x => x < 0 || (!x && n < 0)) || new Set(r.xs).size < 3) return null;
+      const i = r.xs.findIndex(x => x > 0);
+      const c = r.ys[i] / Math.pow(r.xs[i], n);
+      if (!(c > 0 && Number.isFinite(c))) return null;
+      return r.xs.every((x, j) => Math.abs(c * Math.pow(x, n) - r.ys[j]) <= Math.abs(r.ys[j]) * 1e-5) ? n : null;
+    }
 
     /* ① 情境預測：以探測引擎量到的主關係出題，先承諾、做完再揭曉 */
     // 只用「會變」的關係出預測題：暫停在 t=0 量到的「不變」常常只是還沒開始動（例如 v 還等於 v₀），
     // 拿來問「會怎麼變」會教錯觀念。
-    const pr = primary && (primary.direction === "up" || primary.direction === "down") && primary.relative > 0.08 ? primary : mono[0];
+    const pr = mono.includes(primary) ? primary : mono[0];
+    const ask = S && S.ask;
+    const flat = !pr && !ask && rels.includes(primary) && primary.direction === "flat" ? primary : null;
     let prediction = null;
-    if (pr) {
-      const x = X(pr), y = Y(pr);
-      const correct = pr.direction === "up" ? 0 : pr.direction === "down" ? 1 : 2;
-      prediction = { rel: pr, correct };
+    if (!ask && (pr || flat)) {
+      const rel = pr || flat, x = X(rel), y = Y(rel);
+      const correct = rel.direction === "up" ? 0 : rel.direction === "down" ? 1 : 2;
+      prediction = { rel, correct };
       items.push({
         kind: "predict", noPenalty: true,
         title: exp.title,
         scenario: firstSentence(exp.concept),
-        prompt: "まず予想：「" + x.label + "」を " + withUnit(pr.xs[0], x.unit) + " から " + withUnit(pr.xs[pr.xs.length - 1], x.unit) + " にすると、「" + y.label + "」はどう変わりますか？",
+        prompt: "まず予想：「" + x.label + "」を " + settingText(rel.xs[0], x) + " から " + settingText(rel.xs[rel.xs.length - 1], x) + " にすると、「" + y.label + "」はどう変わりますか？",
         note: "外れても減点はありません。次に実験台で確かめます。",
         options: ["大きくなる", "小さくなる", "ほとんど変わらない"], fixedOrder: true, correct, prediction
       });
     }
 
     /* 量不到「一個量帶著一個量變」的實驗，問題是自己寫的（發射、記錄好幾筆、換磁極這一類） */
-    const ask = !pr && S ? S.ask : null;
     if (ask) {
       prediction = { ask, correct: ask.ok };
       items.push({
@@ -368,18 +513,19 @@
     }
 
     /* ② 調整實驗題：把讀數調到目標值 */
-    const target = mono[0] || rels.find(r => r.direction === "peak");
+    const target = ask && ask.run ? null : pr || rels.find(r => r.direction === "peak" && r.relative > 0.08);
     if (target) {
       const x = X(target), y = Y(target);
       // 「調到最大」題：若預設就已經在最大值（例如磁力的夾角預設 90°），改出指定值題，免得一進來就過關
       const startY = S.current ? S.current[target.r] : null;
-      const peakDone = target.direction === "peak" && startY != null && startY >= target.max * 0.97;
-      if (target.direction === "peak" && !peakDone) {
+      const range = target.max - target.min;
+      const peakTol = range * 0.01;
+      if (target.direction === "peak" && target.max > 0 && startY < target.max - peakTol) {
         items.push({ kind: "lab", mode: "peak", rel: target, title: "「" + y.label + "」を最大にする",
           goal: "「" + x.label + "」を調整して、「" + y.label + "」が最大になる設定を見つけます（最大およそ " + withUnit(target.max, y.unit) + "）。",
-          test: v => v >= target.max * 0.97, targetValue: target.max, prediction });
+          test: v => Number.isFinite(v) && v >= target.max - peakTol, targetValue: target.max,
+          targetX: target.xs[target.ys.indexOf(target.max)], tol: peakTol, prediction });
       } else {
-        const lo = Math.min.apply(null, target.ys), hi = Math.max.apply(null, target.ys);
         /*
          * 目標一定要「只動這一根就調得到」。
          *
@@ -389,37 +535,43 @@
          * 那個讀數是模型在可達的設定下實際算出來的，一定調得到。
          * 取樣點選離預設值最遠的內側點（不選端點，避免「拉到底」就過關）。
          */
-        const lastX = target.xs[target.xs.length - 1];
-        const xi = Math.max(0, Math.min(1, (x.initial - target.xs[0]) / ((lastX - target.xs[0]) || 1))) * (target.ys.length - 1);
-        const i0 = Math.max(0, Math.min(target.ys.length - 2, Math.floor(xi)));
-        const measured = S.current && S.current[target.r];
-        const initialY = measured != null && isFinite(measured) ? measured : target.ys[i0] + (target.ys[i0 + 1] - target.ys[i0]) * (xi - i0);
-        const tolFor = g => Number(Math.max(Math.abs(g) * 0.03, (hi - lo) * 0.01).toPrecision(2));
-        const order = [1, 2, 3].concat([0, target.ys.length - 1])
-          .filter(k => k < target.ys.length)
-          .map(k => ({ k, g: Number(target.ys[k].toPrecision(3)) }))
-          .sort((a, b) => (a.k === 0 || a.k === target.ys.length - 1) - (b.k === 0 || b.k === target.ys.length - 1) || Math.abs(b.g - initialY) - Math.abs(a.g - initialY));
-        const chosen = order.find(o => Math.abs(o.g - initialY) > tolFor(o.g) * 1.5) || order[0];
-        const goal = chosen.g;
-        const tol = tolFor(goal);
-        items.push({ kind: "lab", mode: "target", rel: target, title: "「" + y.label + "」の目標：" + withUnit(goal, y.unit),
-          goal: "実験台でパラメータを調整して、「" + y.label + "」を <b>" + withUnit(goal, y.unit) + "</b> にします（誤差 ±" + fmt(tol) + (y.unit ? " " + y.unit : "") + " 以内）。",
-          test: v => Math.abs(v - goal) <= tol, targetValue: goal, tol, prediction });
+        // 大跨度反比曲線不可用全量程下限當容差，否則 17 kPa 的題目會放行 49 kPa。
+        const candidates = target.ys.map((v, k) => {
+          const g = Number(v.toPrecision(3));
+          const tol = Number(((g === 0 ? range * 0.001 : Math.min(Math.abs(g), range) * 0.025)).toPrecision(2));
+          return { k, g, tol, edge: k === 0 || k === target.ys.length - 1,
+            // 優先避開一整段都讀到同一數值的區間，例如還沒有光電子時的零動能。
+            plateau: v === target.ys[k - 1] || v === target.ys[k + 1],
+            gap: Number.isFinite(startY) ? Math.abs(g - startY) : Math.abs(x.initial - target.xs[k]) };
+        }).filter(o => target.xs[o.k] !== x.initial && Math.abs(target.ys[o.k] - o.g) <= o.tol &&
+          (!Number.isFinite(startY) || o.gap > o.tol * 1.5));
+        candidates.sort((a, b) => a.edge - b.edge || a.plateau - b.plateau || b.gap - a.gap);
+        const chosen = candidates[0];
+        if (chosen) {
+          const { g: goal, tol } = chosen;
+          items.push({ kind: "lab", mode: "target", rel: target, title: "「" + y.label + "」の目標：" + withUnit(goal, y.unit),
+            goal: "他の条件は変えずに「" + x.label + "」を調整して、「" + y.label + "」を <b>" + withUnit(goal, y.unit) + "</b> にします（誤差 ±" + withUnit(tol, y.unit) + " 以内）。",
+            test: v => Number.isFinite(v) && Math.abs(v - goal) <= tol + Number.EPSILON * Math.abs(goal),
+            targetValue: goal, targetX: target.xs[chosen.k], tol, prediction });
+        }
       }
-    } else {
+    }
+    if (S && !items.some(q => q.kind === "lab")) {
+      const active = S.sliders.filter(s => !s.off);
+      const need = Math.min(2, active.length);
       items.push({ kind: "lab", mode: "explore", title: "実験台を自由に動かす", prediction,
-        ask: ask && ask.run ? ask : null,
-        goal: ask && ask.run ? ask.run : (S && S.sliders.length ? "パラメータを " + Math.min(2, S.sliders.length) + " 個以上動かし" : "")
-          + (S && S.start ? (S.sliders.length ? "、" : "") + "「" + S.start + "」を押すと何が起きるか見てみます。" : (S && S.sliders.length ? "、画面がどう変わるか見てみます。" : "実験台をよく見て、何が起きているかつかんでから進みます。")) });
+        ask: ask && ask.run ? ask : null, flat, need,
+        goal: ask && ask.run ? ask.run : flat ? "次の設定を変えてください。「" + X(flat).label + "」。変える前と後で比べる値は「" + Y(flat).label + "」。"
+          : need ? "パラメータを " + need + " 個のパラメーターを動かして、画面の変化を観察してください。" : "実験台をよく見て、何が起きているかつかんでから進みます。" });
     }
 
     const quiz = [];
 
     /* ③ 數據判讀：表格數字由模型算出 */
-    const dataRel = mono.find(r => niceExponent(r.exponent) != null && r.xs.every(v => v > 0)) || mono[0];
+    const dataRel = mono.find(r => verifiedPower(r) != null && r.xs.every(v => v > 0)) || pr;
     if (dataRel && dataRel.xs.length >= 5) {
       const x = X(dataRel), y = Y(dataRel);
-      const n = niceExponent(dataRel.exponent);
+      const n = verifiedPower(dataRel);
       if (n != null && dataRel.xs.every(v => v > 0)) {
         const options = shuffle([n, ...shuffle(NICE.map(a => a[0]).filter(k => k !== n && k !== 3)).slice(0, 3)]);
         quiz.push({ kind: "data", title: "データから関係を見つける",
@@ -433,7 +585,8 @@
         const span = dataRel.ys[3] - dataRel.ys[1];
         const opts = [ans, dataRel.ys[1] - span, dataRel.ys[3] + span].map(Number);
         const uniq = opts.filter((v, i) => opts.findIndex(w => Math.abs(w - v) < Math.abs(span) * 0.05) === i);
-        if (uniq.length === 3 && Math.abs(span) > 1e-9) {
+        if (uniq.length === 3 && new Set(opts.map(fmt)).size === 3 &&
+            (ans - dataRel.ys[1]) * (ans - dataRel.ys[3]) < 0) {
           const order = shuffle(uniq);
           quiz.push({ kind: "data", title: "データから見積もる",
             prompt: "下の表は実験台で記録したデータです。「" + x.label + "」= " + withUnit(ask, x.unit) + " のとき、「" + y.label + "」はいくつくらいになりそうですか？",
@@ -446,9 +599,9 @@
     }
 
     /* ④ 比例推理（有乾淨冪次時） */
-    const propRel = mono.find(r => niceExponent(r.exponent) != null && r !== dataRel) || (dataRel && niceExponent(dataRel.exponent) != null ? dataRel : null);
+    const propRel = mono.find(r => verifiedPower(r) != null && r !== dataRel) || (dataRel && verifiedPower(dataRel) != null ? dataRel : null);
     if (propRel) {
-      const n = niceExponent(propRel.exponent);
+      const n = verifiedPower(propRel);
       const k = Math.abs(n) === 0.5 ? 4 : pick([2, 3]);
       const x = X(propRel), y = Y(propRel);
       const ans = Math.pow(k, n);
@@ -458,17 +611,17 @@
       quiz.push({ kind: "reason", title: "比で考える",
         prompt: "ほかの条件は変えずに、「" + x.label + "」だけをはじめの " + k + " 倍にすると、「" + y.label + "」はどうなる？",
         options: order.map(factorText), correct: order.indexOf(ans),
-        explain: relWord(n, y.label, x.label) + "。なので " + k + (n === 1 ? "" : (n > 0 ? "^" + n : "^(" + n + ")")) + " = " + factorText(ans).replace("", "") + "。" });
+        explain: relWord(n, y.label, x.label) + "。「" + x.label + "」が " + k + " 倍にすると、「" + y.label + "」" + factorText(ans) + "。" });
     }
 
     /* ⑤ 控制變因：找出「不影響」的那個參數 */
     const inv = S ? S.invariants.map(i => S.relations[i]).find(r => rels.indexOf(r) >= 0) || null : null;
     if (inv && inv.r >= 0 && inv.s >= 0) {
       const y = Y(inv);
-      if (S.sliders.length >= 3) {
-        const order = shuffle(S.sliders.map((s, i) => i)).slice(0, 4);
-        if (order.indexOf(inv.s) < 0) order[0] = inv.s;
-        const opts = shuffle(order);
+      // 干擾項必須確實改變同一個讀數，不能把第二個不變量也列為選項。
+      const changing = mono.filter(r => r.r === inv.r && r.s !== inv.s).map(r => r.s);
+      if (changing.length >= 2) {
+        const opts = shuffle([inv.s, ...shuffle(changing).slice(0, 3)]);
         quiz.push({ kind: "scenario", title: "条件をそろえる",
           prompt: "クラスメートが言いました。「どのパラメータを変えても「" + y.label + "」は変わるよ。」でも、どう動かしても「" + y.label + "」がほとんど変わらないパラメータが 1 つあります。どれですか？",
           options: opts.map(i => S.sliders[i].label), correct: opts.indexOf(inv.s), canPeek: true,
@@ -482,7 +635,7 @@
     }
 
     /* ⑥ 情境應用：把量到的關係放進一個需要做決定的情境 */
-    const scRel = mono.find(r => r !== target) || mono[0] || null;
+    const scRel = mono.find(r => r.xs.length >= 3 && r.ys.every((v, i) => !i || v !== r.ys[i - 1]));
     if (scRel) {
       const x = X(scRel), y = Y(scRel);
       const wantUp = Math.random() < 0.5;
@@ -496,7 +649,8 @@
       const roles = ["科学展のブースで実演している", "実験の授業の準備をしている", "部活動で実験レポートを書いている", "先生の授業の演示を手伝っている"];
       const order = shuffle(others);
       quiz.push({ kind: "scenario", title: "場面の問題",
-        prompt: "アンさんは" + pick(roles) + "「" + exp.title + "」の実験で、「" + y.label + "」をいまより" + (wantUp ? "大きく" : "小さく") + "したいと思っています。ただし一度に変えられるパラメータは 1 つだけです。効果があるのはどれですか？",
+        prompt: "アンさんは" + pick(roles) + "「" + exp.title + "」。初期設定は「" + x.label + "」= " + settingText(scRel.xs[Math.floor(scRel.xs.length / 2)], x) +
+          "。「" + y.label + "」をいまより" + (wantUp ? "大きく" : "小さく") + "したいと思っています。ただし一度に変えられるパラメータは 1 つだけです。効果があるのはどれですか？",
         options: order, correct: order.indexOf(correctText), canPeek: true,
         explain: "実験台で測った結果：「" + x.label + "」を大きくすると「" + y.label + "」が" + (up ? "大きくなる" : "小さくなる") + "。正解は" + correctText + "。平均をとると測定が正確になるだけで、結果そのものは変わりません。" });
     }
@@ -547,7 +701,7 @@
 
     // 最多 6 題：先保證每種題型至少一題（計算題常排在最後，不能被截掉），再補滿
     const chosen = [];
-    ["data", "reason", "scenario", "calc", "concept"].forEach(k => { const q = quiz.find(x => x.kind === k); if (q) chosen.push(q); });
+    ["data", "reason", "scenario", "calc", "concept"].forEach(k => { const q = (k === "calc" && quiz.find(x => x.numeric)) || quiz.find(x => x.kind === k); if (q) chosen.push(q); });
     quiz.forEach(q => { if (chosen.length < 6 && chosen.indexOf(q) < 0) chosen.push(q); });
     // 題型不要連續重複：把同類題拆開
     const ordered = [];
@@ -577,7 +731,7 @@
   }
 
   window.addEventListener("message", e => {
-    if (e.origin !== location.origin || !e.data) return;
+    if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data || !L.f || L.review) return;
     if (e.data.type === "lab-height") frame.style.height = Math.max(380, Math.min(1400, e.data.height)) + "px";
     if (e.data.type === "lab-ready" && L.f && e.data.id === L.f.exp.id) labReady();
     if (e.data.type === "lab-error" && L.f && e.data.id === L.f.exp.id) labReady(true);
@@ -591,17 +745,26 @@
     try { frame.contentWindow.location.replace(url); } catch (e) { frame.src = url; }
   }
 
-  function openLesson(id) {
+  function start(id) {
     const f = byId[id]; if (!f) return;
+    if (lesson.hidden) L.returnTo = document.activeElement;
+    sync();
+    L.turn = (L.turn || 0) + 1;
+    L.review = false; L.practiceOnly = false; L.onLabChange = null; L.labValue = null;
+    L.token = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    clearTimeout(L.timeout);
     Object.assign(L, { f, items: [], queue: [], index: 0, total: 0, mistakes: 0, answered: 0, lab: null, ready: false, selected: null, phase: "answer", current: null, predictionPick: null, retried: null, firstSeen: 0, firstRight: 0, finishInfo: null });
     clearInterval(L.poll);
     closePop();
     document.querySelectorAll(".toast, .confetti").forEach(n => n.remove());
     lesson.classList.remove("finished", "answered-good");
-    btnAgain.hidden = true;
+    btnAgain.hidden = btnSkip.hidden = btnCheck.hidden = true;
+    btnCheck.disabled = true;
     setCombo(0);
     document.body.classList.add("in-lesson");
     lesson.hidden = false;
+    $("#app").inert = $(".top").inert = true;
+    $("#lesson-close").focus({ preventScroll: true });
     lesson.style.setProperty("--u", f.mod.color);
     main.innerHTML = '<div class="lab-loading"><div><div class="spinner"></div>「' + f.exp.title + '」の実験台を準備しています…</div></div>';
     labBox.hidden = true;
@@ -609,21 +772,54 @@
     setFoot("idle");
     $("#lesson-step").textContent = "準備中";
     $("#lesson-bar").style.width = "4%";
+    $("#lesson-body").scrollTop = 0;
+  }
+
+  function openReview(records) {
+    start(records[0].id);
+    L.review = true;
+    L.items = records.map(m => ({ ...reshuffle(m.item), reviewId: m.id, retry: false, canPeek: false }));
+    L.queue = L.items.slice();
+    L.total = L.queue.length;
+    if (location.hash !== "#review") history.pushState(null, "", "#review");
+    next();
+  }
+
+  function openLesson(id) {
+    const f = byId[id]; if (!f) return;
+    start(id);
+    L.saved = store.raw(runPrefix + id);
+    L.previous = store.object(KEY).done?.[id]?.token;
+    if (!temporary) readRun(id);
     frame.style.height = "520px";
     // 畫布高度上限：視窗高扣掉關卡頂欄與實驗台的播放列，整個實驗台一眼看得完
     const maxh = Math.max(240, Math.min(620, window.innerHeight - (window.innerWidth < 960 ? 330 : 240)));
     setFrame("embed.html?id=" + encodeURIComponent(id) + "&theme=light&maxh=" + maxh);
-    L.questions = loadQuestions(f.mod.id); L.turn = (L.turn || 0) + 1;
+    L.questions = loadQuestions(f.mod.id);
     clearTimeout(L.timeout);
-    L.timeout = setTimeout(() => labReady(true), 9000);   // 載不到也要能出題（退回觀念題）
+    L.timeout = setTimeout(() => labReady(true), 12000);
     if (SAFE.hashId(location.hash) !== id) history.pushState(null, "", "#" + encodeURIComponent(id));
   }
 
-  function labReady(failed) {
-    if (L.ready) return;
+  function labReady(failed, practiceOnly = false) {
+    if (L.ready || !L.f || L.review) return;
     L.ready = true; clearTimeout(L.timeout);
     let S = null;
     try { L.lab = failed ? null : frame.contentWindow.DuoLab || null; S = L.lab ? L.lab.summary : null; } catch (e) { L.lab = null; }
+    const run = runs.get(L.f.exp.id);
+    const needsLab = !run || run.queue.some(q => q.kind === "lab");
+    if (!S && needsLab && !practiceOnly) {
+      main.replaceChildren();
+      el("h2", "q-title", main, "実験台を開けません").id = "lesson-title";
+      el("p", "q-prompt", main, "接続してから再試行するか、先に基礎問題を解きましょう。準備練習では星やXPは増えません。それまでの進み具合は保持されます。");
+      const retry = el("button", "btn primary", main, "実験を再試行");
+      retry.onclick = () => openLesson(L.f.exp.id);
+      const practice = el("button", "btn", main, "先に基礎問題を解く");
+      practice.onclick = () => { L.ready = false; labReady(true, true); };
+      $("#lesson-step").textContent = "";
+      retry.focus(); return;
+    }
+    L.practiceOnly = practiceOnly;
     // 每次滑桿變動都立刻判定（只靠輪詢的話，快速拖過目標值會被漏掉）
     if (L.lab) { try { L.lab.onChange(() => { if (typeof L.onLabChange === "function") L.onLabChange(); }); } catch (e) {} }
     // 題目檔很小，通常比實驗台早到；網路慢時最多多等 2 秒
@@ -631,23 +827,52 @@
     Promise.race([L.questions, new Promise(r => setTimeout(r, 2000))]).then(() => {
       if (!L.f || L.turn !== turn) return;                 // 等的時候已經離開這一關
       L.items = buildItems(f, S);
+      if (run && !practiceOnly && restore(run)) return;
       L.queue = L.items.slice();
       L.total = L.items.length;
       next();
     });
   }
 
-  function closeLesson() {
+  function restore(run) {
+    // 實驗台用本次模型產生的可驗算目標，其他題保留原題目、數值及選項順序。
+    const queue = run.queue.map(item => item.kind === "lab" ? L.items.find(q => q.kind === "lab") : item);
+    if (queue.includes(undefined)) return false;
+    Object.assign(L, { ...run, queue });
+    setCombo(run.combo);
+    if (run.phase === "result") {
+      main.replaceChildren();
+      el("h2", "q-title", main, "前回の解答結果").id = "lesson-title";
+      el("p", "q-prompt", main, run.result.prompt);
+      $("#lesson-step").textContent = run.answered + " / " + run.total;
+      $("#lesson-bar").style.width = Math.round(run.answered / run.total * 100) + "%";
+      setFoot(run.result.mode, run.result.title, run.result.text);
+      btnCheck.hidden = btnCheck.disabled = false;
+      btnCheck.textContent = "続ける"; btnCheck.focus();
+    } else {
+      L.restoring = true;
+      try { next(run.selected); } finally { L.restoring = false; }
+    }
+    return true;
+  }
+
+  function closeLesson(fromHistory = false) {
+    if (L.dismiss) L.dismiss();
     clearInterval(L.poll); clearTimeout(L.timeout);
+    L.onLabChange = null;
     lesson.hidden = true; document.body.classList.remove("in-lesson");
+    $("#app").inert = $(".top").inert = false;
     setFrame("about:blank");
     const info = L.finishInfo;
     L.f = null; L.finishInfo = null;
     lesson.classList.remove("finished", "answered-good");
     document.querySelectorAll(".confetti").forEach(n => n.remove());
-    if (location.hash) history.pushState(null, "", location.pathname + location.search);
-    renderMap();
-    if (info) requestAnimationFrame(() => celebrateOnMap(info));
+    const reviewing = !$("#view-review").hidden;
+    if (!fromHistory) history.replaceState(null, "", location.pathname + location.search + (reviewing ? "#review" : ""));
+    if (reviewing) renderReview(); else renderMap();
+    if (info && !reviewing) requestAnimationFrame(() => celebrateOnMap(info));
+    else (L.returnTo?.isConnected && L.returnTo !== document.body ? L.returnTo :
+      reviewing ? $('.tab[data-view="review"]') : $("#continue-card button") || finder).focus({ preventScroll: true });
   }
   /* 離開確認：用自己的底部面板取代瀏覽器的 confirm（confirm 會凍結畫面，在手機上也很突兀） */
   function confirmLeave() {
@@ -655,12 +880,12 @@
     const back = el("div", "sheet-backdrop", document.body);
     const sh = el("div", "sheet", back);
     sh.setAttribute("role", "alertdialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-labelledby", "sheet-title");
-    el("h3", null, sh, "ちょっと待って").id = "sheet-title";
-    const left = L.queue.length + (L.phase === "answer" ? 1 : 0);
-    el("p", null, sh, "このステージは" + (left > 0 ? "あと " + left + " 問" : "もうすぐ終わり") + "です。いまやめると、このステージの進み具合は保存されません。");
+    el("h3", null, sh, "ひと休みしますか？").id = "sheet-title";
+    el("p", null, sh, temporary ? "進み具合はこのタブでのみ保持されます。" : "この端末に保存しました。次回はここから再開できます。");
     const stay = el("button", "btn primary", sh, "続ける"); stay.type = "button";
     const leave = el("button", "btn ghost", sh, "このステージを出る"); leave.type = "button";
-    const done = () => { back.remove(); document.removeEventListener("keydown", onKey, true); };
+    lesson.inert = true;
+    const done = L.dismiss = () => { back.remove(); L.dismiss = null; lesson.inert = false; $("#lesson-close").focus(); document.removeEventListener("keydown", onKey, true); };
     const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done(); } };
     document.addEventListener("keydown", onKey, true);
     stay.addEventListener("click", done);
@@ -669,13 +894,19 @@
     setTimeout(() => stay.focus(), 30);
   }
   $("#lesson-close").addEventListener("click", () => {
-    if (L.phase === "done" || L.answered === 0) closeLesson(); else confirmLeave();
+    if (L.review || L.practiceOnly || L.phase === "done" || L.answered === 0) closeLesson(); else confirmLeave();
   });
 
   function setFoot(mode, title, text) {
+    if (L.phase === "result" && L.current && mode !== "idle") {
+      L.feedback = { mode, title: title || "", text: text || "", prompt: L.current.prompt || L.current.title };
+      // 答錯時必須等補題排進佇列後再存。
+      queueMicrotask(remember);
+    }
     foot.hidden = false;
     foot.className = "lesson-foot" + (mode === "good" ? " good" : mode === "bad" ? " bad" : mode === "info" ? " info" : "");
     feedback.innerHTML = "";
+    feedback.scrollTop = 0;
     if (title) {
       const h = el("h4", null, feedback);
       h.innerHTML = mode === "good" ? '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>' : mode === "bad" ? '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/></svg>';
@@ -689,13 +920,16 @@
     $("#lesson-step").textContent = Math.min(L.total, doneCount + 1) + " / " + L.total;
   }
 
-  function next() {
+  function next(selected = null) {
     clearInterval(L.poll);
     L.onLabChange = null;
     updateProgress();
     const item = L.queue.shift();
     if (!item) return finish();
     L.current = item; L.selected = null; L.phase = "answer";
+    if (L.review) L.f = byId[item.reviewId];
+    $("#lesson-body").scrollTop = 0;
+    remember();
     main.innerHTML = "";
     setFoot("idle");
     btnSkip.hidden = true;
@@ -705,9 +939,11 @@
     lesson.classList.remove("answered-good");
     const [cls, label, icon] = KIND[item.kind] || KIND.concept;
     const kind = el("span", "q-kind " + cls, main);
-    kind.innerHTML = icon; kind.appendChild(document.createTextNode(item.retry ? label + " · もう一度" : label));
+    kind.innerHTML = icon; kind.appendChild(document.createTextNode((L.review ? L.f.exp.title + " · " : L.practiceOnly ? "準備練習" + " · " : "") + (item.retry ? label + " · もう一度" : label)));
     el("h2", "q-title", main, item.title);
     main.querySelector(".q-title").id = "lesson-title";
+    main.querySelector(".q-title").tabIndex = -1;
+    main.querySelector(".q-title").focus({ preventScroll: true });
 
     const withLab = item.kind === "lab";
     labBox.hidden = !withLab;
@@ -730,18 +966,34 @@
       input.type = "text"; input.inputMode = "decimal"; input.autocomplete = "off"; input.placeholder = "数値を入力";
       input.setAttribute("aria-label", "あなたの答え");
       el("span", "num-unit", row, item.unit || "");
-      input.addEventListener("input", () => { L.selected = input.value.trim(); btnCheck.disabled = !L.selected; });
-      setTimeout(() => input.focus(), 50);
+      input.maxLength = 80;
+      const read = () => {
+        L.selected = input.value.trim(); btnCheck.disabled = !L.selected;
+        if (input.hasAttribute("aria-invalid")) { input.removeAttribute("aria-invalid"); setFoot("idle"); }
+        remember();
+      };
+      input.addEventListener("input", read);
+      if (typeof selected === "string") { input.value = selected; read(); }
+      if (!matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
     } else {
       const box = el("div", "choices", main);
       box.setAttribute("role", "radiogroup");
+      box.setAttribute("aria-label", item.prompt);
       item.options.forEach((opt, i) => {
         const b = el("button", "choice", box);
         b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false");
         el("span", "choice-key", b, String(i + 1));
         el("span", "choice-text", b, opt);
         b.addEventListener("click", () => selectChoice(i));
+        b.addEventListener("keydown", e => {
+          const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!dir || L.phase !== "answer") return;
+          e.preventDefault();
+          const k = (i + dir + item.options.length) % item.options.length;
+          selectChoice(k); box.children[k].focus();
+        });
       });
+      if (Number.isInteger(selected)) selectChoice(selected);
     }
     if (item.canPeek && L.lab) {
       const peek = el("button", "btn small peek", main, "実験台を見る");
@@ -754,8 +1006,8 @@
     }
   }
 
-  function renderTable(t) {
-    const table = el("table", "data", main);
+  function renderTable(t, parent = main) {
+    const table = el("table", "data", parent);
     const tr = el("tr", null, el("thead", null, table));
     t.head.forEach(h => el("th", null, tr, h));
     const tb = el("tbody", null, table);
@@ -768,35 +1020,79 @@
   function selectChoice(i) {
     if (L.phase !== "answer") return;
     L.selected = i;
+    remember();
     main.querySelectorAll(".choice").forEach((b, k) => { b.classList.toggle("selected", k === i); b.setAttribute("aria-checked", String(k === i)); });
     btnCheck.disabled = false;
   }
 
   /* ---------------- 調整實驗題 ---------------- */
   function renderLab(item) {
-    const S = L.lab && L.lab.summary;
+    const lab = L.lab, S = lab.summary;
     const task = el("div", "task", main);
     el("h3", null, task, item.mode === "explore" ? "やること" : "目標").insertAdjacentHTML("afterbegin", item.mode === "explore" ? ICONS.flask : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>');
     const goal = el("p", "task-goal", task); goal.innerHTML = item.goal;
     const hints = el("div", "task-hints", task);
     const tools = el("div", "task-tools", task);
+    const resetBtn = el("button", "btn small ghost", null, "実験台をリセット");
+    resetBtn.type = "button";
+    const active = () => L.current === item && L.lab === lab && L.phase === "answer";
+    const warning = el("p", "task-hint", hints, "他の条件も変わっています。「実験台をリセット」を押して、指定されたパラメーターだけを動かしてください。");
+    warning.setAttribute("role", "status");
+    warning.hidden = true;
+    L.labValue = null;
+    let observed = false, startCount = lab.interactions();
+    btnCheck.disabled = true;
+    resetBtn.addEventListener("click", () => {
+      if (!active()) return;
+      observed = false;
+      btnCheck.disabled = true;
+      warning.hidden = true;
+      lab.reset();
+      startCount = lab.interactions();
+    });
+    // 點選控制項時立即讀數。播放中模型會自行前進，仍要定期檢查。
+    function watch(read) {
+      const tick = () => { if (active() && !lab.pending()) read(); };
+      L.onLabChange = tick;
+      L.poll = setInterval(tick, 200);
+      tick();
+    }
 
     if (item.mode === "explore") {
+      const rel = item.flat;
       const list = el("ul", "task-checklist", task);
-      const need = S && S.sliders.length ? Math.min(2, S.sliders.length) : 0;
-      const li1 = el("li", null, list, item.ask ? "上の手順どおりにやってみる" : need ? "ちがうパラメータを " + need + " 個調整する" : "実験台を観察する");
-      const li2 = el("li", null, list, "見えた変化を 1 つ言えるようにする");
-      const start = S ? S.sliders.map((s, i) => L.lab.slider(i)) : [];
-      const t0 = Date.now();
-      const check = () => {
-        const moved = S ? S.sliders.filter((s, i) => L.lab.slider(i) !== start[i]).length : 0;
-        // 有寫步驟的：做到看得出答案就算；做了一分鐘還沒做到也放行，不把人卡在這裡
-        const ok1 = item.ask ? L.lab.got() || Date.now() - t0 > 60000 : need ? moved >= need : Date.now() - t0 > 4000;
-        li1.classList.toggle("ok", ok1);
-        if (ok1) { li2.classList.add("ok"); btnCheck.disabled = false; btnCheck.textContent = "完了"; }
-      };
-      L.poll = setInterval(check, 300);
+      list.setAttribute("aria-live", "polite");
+      const step = el("li", null, list, item.ask ? "指定された実験結果を観察する" : rel ? "指定されたパラメーターを調整する" : item.need ? "ちがうパラメータを " + item.need + " 個調整する" : "実験台を観察する");
+      const see = item.ask ? item.ask.see : rel ? S.readouts[rel.r].label : "";
+      const value = see ? el("p", "q-note", task) : null;
+      const helpBtn = el("button", "btn small", tools, "うまくいかないとき");
+      helpBtn.type = "button";
+      helpBtn.addEventListener("click", () => {
+        if (!active()) return;
+        setFoot("info", "結果がまだ見えませんか？", "実験台をリセットして、もう一度試せます。スキップすると、ミスが1回記録されます。");
+        btnSkip.hidden = false;
+      });
+      tools.appendChild(resetBtn);
       btnCheck.textContent = "完了";
+      watch(() => {
+        if (item.ask) {
+          // 曾經觀察到即可，例如塞子噴出後又會掉回來。單純等待不能代替操作。
+          observed = observed || lab.got();
+          if (value) value.textContent = see + " · " + (lab.observation() || "—");
+        } else if (rel) {
+          const x = S.sliders[rel.s], y = S.readouts[rel.r], v = lab.read(rel.r);
+          warning.hidden = lab.fixed(rel.s);
+          value.textContent = see + " · " + withUnit(S.current[rel.r], y.unit) + " → " + withUnit(v, y.unit);
+          observed = warning.hidden && lab.slider(rel.s) !== x.initial && Number.isFinite(v) &&
+            Math.abs(v - S.current[rel.r]) <= Math.max(1e-9, Math.abs(S.current[rel.r]) * 0.01);
+          L.labValue = observed ? { x: lab.slider(rel.s), y: v } : null;
+        } else {
+          const moved = S.sliders.filter((s, i) => !s.off && lab.slider(i) !== s.initial).length;
+          observed = item.need ? moved >= item.need : lab.interactions() > startCount;
+        }
+        step.classList.toggle("ok", observed);
+        btnCheck.disabled = !observed;
+      });
       return;
     }
 
@@ -805,75 +1101,85 @@
     const live = el("div", "task-live", task);
     el("span", null, live, "いまの「" + y.label + "」");
     const now = el("strong", null, live, "—");
-    const meter = el("div", "task-meter", task); const fill = el("i", null, meter);
-    const range = Math.abs(rel.max - rel.min) || 1;
-    let hit = false;
-    const update = () => {
-      const v = L.lab.read(rel.r);
-      now.textContent = window.PhysicsLabFormula.minus(withUnit(v, y.unit));
-      if (v == null) return;
-      const ok = item.test(v);
-      const ratio = item.mode === "peak" ? Math.max(0, Math.min(1, (v - rel.min) / range)) : Math.max(0, 1 - Math.abs(v - item.targetValue) / range);
-      fill.style.width = Math.round(ratio * 100) + "%";
-      task.classList.toggle("hit", ok);
-      if (ok && !hit && L.phase === "answer") { hit = true; L.onLabChange = null; L.labValue = { x: L.lab.slider(rel.s), y: v }; resolve(true); }
-    };
-    L.poll = setInterval(update, 200);
-    L.onLabChange = update;
-    update();
-
-    // 分層提示：先告訴你動哪一根，再給方向，最後給大約位置
-    let level = 0;
-    const lines = [
-      "この問題で動かすのは「" + x.label + "」だけです。ほかのパラメータはさわりません（条件をそろえる）。",
-      item.mode === "peak" ? "最小から最大へ、ゆっくり「" + x.label + "」を動かします。値はいったん上がってから下がるので、いちばん高い所が答えです。"
-        : "「" + x.label + "」を大きくすると「" + y.label + "」が" + (rel.direction === "up" ? "大きくなる" : "小さくなる") + "。いまは" + ((L.lab.read(rel.r) || 0) < item.targetValue ? "大きくする向きに調整します" : "小さくする向きに調整します") + "。",
-      "「" + x.label + "」はだいたい " + withUnit(estimateX(rel, item.targetValue), x.unit) + " くらいです。"
-    ];
+    const meter = el("div", "task-meter", task), fill = el("i", null, meter);
+    const gap = Math.abs(S.current[rel.r] - item.targetValue) || Math.abs(rel.max - rel.min) || 1;
+    const targetX = item.targetX ?? estimateX(rel, item.targetValue);
+    // 第二層提示跟著目前的刻度改變，反比關係和越過目標時也能指對方向。
+    let direction = null, level = 0;
+    function showDirection() {
+      if (!direction) return;
+      direction.textContent = item.mode === "peak" ? "両端と中央で試し、どこで測定値が最も大きくなるか比べましょう。"
+        : "「" + x.label + "」を大きくすると「" + y.label + "」が" + (rel.direction === "up" ? "大きくなる" : "小さくなる") + "。" +
+        (lab.slider(rel.s) === targetX ? "目盛りは合っています。他の条件を確認してください。" : "今度は「" + x.label + "」" + (lab.slider(rel.s) < targetX ? "大きくする向きに調整します" : "小さくする向きに調整します") + "。");
+    }
     const hintBtn = el("button", "btn small", tools, "ヒントがほしい");
     hintBtn.type = "button";
     hintBtn.addEventListener("click", () => {
-      if (level >= lines.length) return;
-      el("p", "task-hint", hints, lines[level]);
-      if (level === 0) { try { L.lab.focus(rel.s); } catch (e) {} }
+      if (!active() || level >= 3) return;
       level++;
-      if (level >= lines.length) {
+      if (level === 1) {
+        el("p", "task-hint", hints, "この問題で動かすのは「" + x.label + "」だけです。ほかのパラメータはさわりません（条件をそろえる）。");
+        lab.focus(rel.s);
+      } else if (level === 2) {
+        direction = el("p", "task-hint", hints);
+        showDirection();
+      } else {
+        el("p", "task-hint", hints, "この目盛りを試してください。「" + x.label + "」= " + settingText(targetX, x) + "。");
         hintBtn.disabled = true; hintBtn.textContent = "ヒントはここまで";
         setFoot("info", "それでも合わない？", "スキップしてもかまいません。この問題はミス 1 回として記録されます。");
         btnSkip.hidden = false;
       }
     });
-    const resetBtn = el("button", "btn small ghost", tools, "実験台をリセット");
-    resetBtn.type = "button";
-    resetBtn.addEventListener("click", () => { try { L.lab.reset(); } catch (e) {} });
-    btnCheck.textContent = "答え合わせ";
-    btnCheck.disabled = true;
-    btnCheck.hidden = true;   // 調整題是即時判定，不需要按「檢查」；底部列先收起，把空間讓給實驗台
+    tools.appendChild(resetBtn);
+    btnCheck.hidden = true;
     foot.hidden = true;
     el("p", "q-note task-auto", task, "目標に達すると自動でクリアになります。");
+    watch(() => {
+      const v = lab.read(rel.r), currentX = lab.slider(rel.s);
+      now.textContent = window.PhysicsLabFormula.minus(withUnit(v, y.unit));
+      warning.hidden = lab.fixed(rel.s);
+      const ok = warning.hidden && currentX !== x.initial && item.test(v);
+      const ratio = warning.hidden && Number.isFinite(v) ? Math.max(0, 1 - Math.abs(v - item.targetValue) / gap) : 0;
+      fill.style.width = (ok ? 100 : Math.min(99, Math.round(ratio * 100))) + "%";
+      task.classList.toggle("hit", ok);
+      if (ok) {
+        L.labValue = { x: currentX, y: v };
+        resolve(true);
+      } else showDirection();
+    });
   }
   function estimateX(rel, yTarget) {
-    for (let i = 1; i < rel.xs.length; i++) {
-      const a = rel.ys[i - 1], b = rel.ys[i];
-      if ((yTarget - a) * (yTarget - b) <= 0 && a !== b) return rel.xs[i - 1] + (rel.xs[i] - rel.xs[i - 1]) * (yTarget - a) / (b - a);
-    }
-    return rel.xs[Math.floor(rel.xs.length / 2)];
+    // 只建議真實刻度，內插得到的小數不一定能用步進器選到。
+    const closest = rel.ys.reduce((k, v, i) => Math.abs(v - yTarget) < Math.abs(rel.ys[k] - yTarget) ? i : k, 0);
+    return rel.xs[closest];
+  }
+  function settingText(value, slider) {
+    // 讀數顯示三位有效數字，指定刻度則要能區分例如 1500 和 1503。
+    const v = Number(value.toPrecision(12));
+    return String(v) + (!slider.unit ? "" : /^[°%]$/.test(slider.unit) ? slider.unit : " " + slider.unit);
   }
 
   /* ---------------- 判定 ---------------- */
   function check() {
+    if (!isCurrent()) return;
     if (L.phase === "result") { next(); return; }
-    if (L.phase === "done") return;
+    if (L.phase === "done" || !L.current) return;
     const item = L.current;
     if (item.kind === "lab") {
-      if (item.mode === "explore") return resolve(true);
+      if (item.mode === "explore" && !btnCheck.disabled && !L.lab.pending()) return resolve(true);
       return;   // 調整題由即時判定處理
     }
     if (L.selected == null) return;
     let ok;
     if (item.numeric) {
-      const v = Number(String(L.selected).replace(/[，,]/g, "").replace(/[^\d.eE+-]/g, ""));
-      ok = isFinite(v) && Math.abs(v - item.answer) <= Math.abs(item.answer) * item.tolerance;
+      const v = progress.parse(L.selected);
+      if (v === null) {
+        const input = $(".num-input", main);
+        input.setAttribute("aria-invalid", "true"); input.focus();
+        setFoot("info", "数値の書き方を確認してください", "単位は横に表示されています。数値だけを入力してください。小数や指数表記も使えます（例 0.25、2.5e-1）。");
+        return;
+      }
+      ok = progress.within(v, item.answer, item.tolerance);
     } else {
       ok = L.selected === item.correct;
     }
@@ -881,10 +1187,13 @@
   }
 
   function resolve(ok) {
+    if (L.phase !== "answer" || !isCurrent()) return;
     const item = L.current;
     clearInterval(L.poll);
     L.phase = "result";
     L.answered++;
+    const numeric = $(".num-input", main);
+    if (numeric) numeric.readOnly = true;
     btnSkip.hidden = true;
     main.querySelectorAll(".choice").forEach((b, k) => {
       b.disabled = true;
@@ -901,17 +1210,25 @@
       return;
     }
     if (item.kind === "lab") {
-      clearInterval(L.poll);
+      L.onLabChange = null;
+      main.querySelectorAll(".task button").forEach(b => { b.disabled = true; });
       let text = "";
-      if (item.mode !== "explore" && L.labValue) {
-        const S = L.lab.summary, x = S.sliders[item.rel.s], y = S.readouts[item.rel.r];
-        text = "「" + x.label + "」= " + withUnit(L.labValue.x, x.unit) + " のとき、「" + y.label + "」= " + withUnit(L.labValue.y, y.unit) + "。";
+      if (L.labValue) {
+        const S = L.lab.summary, rel = item.rel || item.flat, x = S.sliders[rel.s], y = S.readouts[rel.r];
+        text = "「" + x.label + "」= " + settingText(L.labValue.x, x) + " のとき、「" + y.label + "」= " + withUnit(L.labValue.y, y.unit) + "。";
       }
       if (item.prediction && L.predictionPick != null) {
         const p = item.prediction, S = L.lab.summary;
         if (p.ask) text += " さっきの予想：あなたは「" + p.ask.a[L.predictionPick] + "」。" + (L.predictionPick === p.correct ? "予想どおりです。" : "答えは「" + p.ask.a[p.correct] + "」。") + p.ask.why;
-        else text += " さっきの予想：あなたは「" + ["大きくなる", "小さくなる", "ほとんど変わらない"][L.predictionPick] + "」を選びました。実験の結果は「" + S.readouts[p.rel.r].label + "」が" + ["大きくなる", "小さくなる", "ほとんど変わらない"][p.correct] +
-          (L.predictionPick === p.correct ? "。当たりです。" : "。予想とは違いました。この結果を覚えておいてください。");
+        else {
+          // 學生可能把滑桿往小調才達標。回到預測的兩個端點，才不會把這次操作的方向當成答案。
+          const r = p.rel, x = S.sliders[r.s], y = S.readouts[r.r];
+          const choices = ["大きくなる", "小さくなる", "ほとんど変わらない"];
+          text += " さっきの予想：あなたは「" + choices[L.predictionPick] + "」。" +
+            "「" + x.label + "」" + settingText(r.xs[0], x) + " → " + settingText(r.xs[r.xs.length - 1], x) +
+            "、「" + y.label + "」が" + choices[p.correct] + "（" + withUnit(r.first, y.unit) + " → " + withUnit(r.last, y.unit) + "）" +
+            (L.predictionPick === p.correct ? "。当たりです。" : "。予想とは違いました。この結果を覚えておいてください。");
+        }
       }
       setFoot("good", item.mode === "explore" ? "よくできました" : "目標達成", text);
       return;
@@ -926,58 +1243,96 @@
       L.mistakes++;
       const answerText = item.numeric ? withUnit(item.answer, item.unit) : item.options[item.correct];
       setFoot("bad", "正しい答え：" + answerText, item.explain || item.hint || "");
-      recordMistake(item, answerText);
+      if (!L.practiceOnly) recordMistake(item, answerText);
       // 答錯的題目排到最後再出一次，直到答對為止（選項順序每次重排，避免背位置）
       {
-        const again = Object.assign({}, item, { retry: true });
-        if (!item.numeric && !item.fixedOrder) {
-          const order = shuffle(item.options.map((_, i) => i));
-          again.options = order.map(i => item.options[i]);
-          again.correct = order.indexOf(item.correct);
-        }
+        const again = { ...reshuffle(item), retry: true };
         L.queue.push(again); L.total++;
       }
     }
-    if (ok && item.retry) clearMistake(item);
+    if (ok && L.review && !item.retry) clearMistake(item);
+  }
+
+  function reshuffle(item) {
+    if (item.numeric || item.fixedOrder) return { ...item };
+    const order = shuffle(item.options.map((_, i) => i));
+    return { ...item, options: order.map(i => item.options[i]), correct: order.indexOf(item.correct) };
   }
 
   function skipLab() {
     // 提示用完仍做不到：給出參考做法再繼續，但這題算一次失誤
     const item = L.current;
+    if (!item || item.kind !== "lab" || L.phase !== "answer" || btnSkip.hidden) return;
     clearInterval(L.poll);
+    L.onLabChange = null;
+    main.querySelectorAll(".task button").forEach(b => { b.disabled = true; });
     L.phase = "result"; L.answered++; L.mistakes++;
     setCombo(0);
     btnSkip.hidden = true;
-    const S = L.lab.summary, x = S.sliders[item.rel.s];
-    setFoot("bad", "この問題はスキップ", "参考：「" + x.label + "」を約 " + withUnit(estimateX(item.rel, item.targetValue), x.unit) + " にします。次にまた挑戦してください。");
+    const S = L.lab.summary;
+    let advice = item.ask ? item.ask.why : item.goal;
+    if (item.flat) {
+      advice = "実験台で測った結果：「" + S.readouts[item.flat.r].label + "」はほとんど「" + S.sliders[item.flat.s].label + "」の影響を受けません。";
+    } else if (item.rel) {
+      const x = S.sliders[item.rel.s];
+      advice = "実験台をリセットし、次の設定を試してください。「" + x.label + "」= " + settingText(item.targetX ?? estimateX(item.rel, item.targetValue), x) + " にします。次にまた挑戦してください。";
+    }
+    setFoot("bad", "この問題はスキップ", advice);
     btnCheck.hidden = false; btnCheck.disabled = false; btnCheck.textContent = "続ける";
   }
 
   function recordMistake(item, answerText) {
-    const prompt = item.prompt || item.title;
-    if (state.mistakes.some(m => m.id === L.f.exp.id && m.prompt === prompt)) return;
-    state.mistakes.unshift({ id: L.f.exp.id, kind: (KIND[item.kind] || KIND.concept)[1], prompt, answer: answerText, explain: item.explain || "" });
+    sync();
+    const id = L.f.exp.id;
+    removeMatching(id, item);
+    state.mistakes.unshift({ id, kind: (KIND[item.kind] || KIND.concept)[1], prompt: item.prompt || item.title,
+      answer: answerText, explain: item.explain || "", lang: document.documentElement.lang,
+      tried: item.numeric ? String(L.selected) : item.options[L.selected], item: progress.question(item) });
     state.mistakes = state.mistakes.slice(0, 80);
     save(); renderStats();
   }
+  function removeMatching(id, item) {
+    const key = progress.identity(id, item);
+    state.mistakes = state.mistakes.filter(m => m.id !== id || (m.lang && m.lang !== document.documentElement.lang) ||
+      (m.item ? progress.identity(id, m.item) !== key : m.prompt !== item.prompt));
+  }
   function clearMistake(item) {
-    const prompt = item.prompt || item.title;
-    state.mistakes = state.mistakes.filter(m => !(m.id === L.f.exp.id && m.prompt === prompt));
+    sync();
+    removeMatching(L.f.exp.id, item);
     save(); renderStats();
   }
 
   function finish() {
+    if (L.phase === "done" || !isCurrent()) return;
     L.phase = "done";
     $("#lesson-bar").style.width = "100%";
     $("#lesson-step").textContent = "完了";
+    $("#lesson-body").scrollTop = 0;
     comboEl.hidden = true;
     labBox.hidden = true; $("#lesson-body").classList.remove("with-lab");
     lesson.classList.remove("answered-good");
     lesson.classList.add("finished");
+    sync();
+    if (L.review || L.practiceOnly) {
+      main.replaceChildren();
+      const result = el("div", "result", main);
+      el("h2", "", result, L.review ? "まちがえた問題の練習が終わりました" : "準備練習が終わりました").id = "lesson-title";
+      el("p", "result-sub", result, "初回正解 " + L.firstRight + " / " + L.firstSeen + " 問");
+      if (L.review) {
+        el("p", "result-take", result, L.firstRight === L.firstSeen ? "自分で正解できた問題を一覧から外しました。" : "解き直しが必要だった問題は残しておきます。別の日にもう一度挑戦できます。");
+      } else {
+        el("button", "btn primary", result, "実験を再試行").onclick = () => openLesson(L.f.exp.id);
+      }
+      btnCheck.disabled = btnCheck.hidden = false; btnCheck.textContent = L.review ? "まちがえた問題に戻る" : "マップに戻る";
+      setFoot("idle"); btnCheck.focus(); return;
+    }
+    if (state.done[L.f.exp.id]?.token === L.token) {
+      renderStats(); closeLesson(); return;
+    }
     const stars = L.mistakes === 0 ? 3 : L.mistakes <= 2 ? 2 : 1;
     const gained = 10 + stars * 5;
     const prev = state.done[L.f.exp.id];
-    state.done[L.f.exp.id] = { stars: Math.max(stars, prev ? prev.stars : 0), at: Date.now() };
+    state.done[L.f.exp.id] = { stars: Math.max(stars, prev ? prev.stars : 0), at: Date.now(), token: L.token };
     state.xp += gained;
     const t = today();
     if (state.streak.last !== t) {
@@ -986,11 +1341,13 @@
       state.streak.count = state.streak.last === yt ? state.streak.count + 1 : 1;
       state.streak.last = t;
     }
-    save(); renderStats();
+    const persisted = save(); renderStats();
 
+    runs.delete(L.f.exp.id);
+    if (persisted && store.object(runPrefix + L.f.exp.id).token === L.token) store.remove(runPrefix + L.f.exp.id);
     // 答對率只算「第一次作答」：重出的題目答對不會把比例灌水
     const acc = L.firstSeen ? Math.round(L.firstRight / L.firstSeen * 100) : 100;
-    const nx = FLAT[L.f.order + 1];
+    const nx = FLAT.slice(L.f.order + 1).find(f => !state.done[f.exp.id]) || nextUndone();
     L.finishInfo = { id: L.f.exp.id, stars, gained, firstTime: !prev, nextId: nx ? nx.exp.id : null };
 
     main.innerHTML = "";
@@ -1001,11 +1358,11 @@
     st.setAttribute("aria-label", stars + " つ星");
     for (let i = 0; i < 3; i++) { st.insertAdjacentHTML("beforeend", STAR); if (i < stars) st.lastChild.classList.add("on"); }
     el("h2", "", r, stars === 3 ? "パーフェクト" : stars === 2 ? "クリア" : "クリア").id = "lesson-title";
-    el("p", "result-sub", r, stars === 3 ? "1 問もまちがえませんでした。" : stars === 2 ? "あと少しでした。もう一度やれば星 3 つが取れます。" : "まちがえた問題は「まちがえた問題」に入れました。もう一度やると、もっと確実になります。");
+    el("p", "result-sub", r, stars === 3 ? "1 問もまちがえませんでした。" : "もう一度やって、星 3 つを目指そう");
     const grid = el("div", "result-grid", r);
     const cells = [
       ["xp", "獲得 XP", gained, '<svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>', ""],
-      ["acc", "正答率", acc, '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z"/></svg>', "%"],
+      ["acc", "初回正答率", acc, '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z"/></svg>', "%"],
       ["streak", "連続日数", state.streak.count, '<svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 5 5.6 5 10.4A5 5 0 0 1 12 22a5 5 0 0 1-5-5c0-2.6 1.5-4.1 2.6-5.3.3 1.6 1 2.6 2 3.1C11 12 10.4 7 12 2z"/></svg>', ""]
     ];
     cells.forEach(([cls, label, v, icon, suffix]) => {
@@ -1017,8 +1374,12 @@
     });
     const take = el("p", "result-take", r);
     el("small", null, take, "このステージで覚えておくこと");
-    take.appendChild(document.createTextNode(L.f.exp.points[0] || firstSentence(L.f.exp.concept)));
+    take.appendChild(document.createTextNode(firstSentence(L.f.exp.concept) || L.f.exp.points[0]));
     const links = el("div", "result-links", r);
+    if (visibleMistakes().some(m => m.id === L.f.exp.id && m.item)) {
+      const review = el("button", "result-link", links, "まちがえた問題に戻る");
+      review.onclick = () => { L.finishInfo = null; closeLesson(); $('.tab[data-view="review"]').click(); };
+    }
     if (nx) {
       const go = el("button", "result-link", links, "次のステージへ：" + nx.exp.title + " ›");
       go.type = "button";
@@ -1075,7 +1436,7 @@
 
   document.addEventListener("keydown", e => {
     if (lesson.hidden || document.querySelector(".sheet-backdrop")) return;
-    if (e.target && e.target.tagName === "INPUT" && e.key !== "Enter") return;
+    if (e.isComposing || e.repeat || (e.target.tagName === "INPUT" && e.key !== "Enter" && e.key !== "Escape")) return;
     if (e.key === "Escape") { $("#lesson-close").click(); return; }
     // 焦點在按鈕上時 Enter 會由瀏覽器觸發那顆按鈕；再補一次 click 會把「檢查」和「繼續」連按兩下，
     // 學生就看不到對錯回饋。只有焦點不在按鈕上時才代按主按鈕。
@@ -1094,6 +1455,7 @@
   renderMap();
   const hash = SAFE.hashId(location.hash);
   if (hash && byId[hash]) openLesson(hash);
+  else if (hash === "review") showView("review");
   /*
    * 瀏覽器「上一頁」：開關卡時網址會帶 #實驗 id。以前按上一頁網址變了但關卡畫面還開著，
    * 再按一次關卡的 ✕ 又會把網址改回去，兩邊對不上。這裡讓網址成為唯一的依據。
@@ -1101,11 +1463,23 @@
   // pushState 建立的歷史紀錄來回切換只會觸發 popstate，手動改網址才會觸發 hashchange——兩個都要聽
   function syncFromUrl() {
     const id = SAFE.hashId(location.hash);
-    if (id && byId[id]) { if (!L.f || L.f.exp.id !== id) openLesson(id); }
-    else if (L.f) closeLesson();
+    if (id && byId[id]) { if (!L.f || L.f.exp.id !== id || L.review) openLesson(id); }
+    else {
+      if (L.f) closeLesson(true);
+      if ((id === "review") !== !$("#view-review").hidden) showView(id === "review" ? "review" : "map");
+    }
   }
   window.addEventListener("hashchange", syncFromUrl);
   window.addEventListener("popstate", syncFromUrl);
+  window.addEventListener("storage", e => {
+    if (temporary || (e.key && e.key !== KEY && !e.key.startsWith(runPrefix))) return;
+    sync(); renderStats();
+    if (!e.key) runs.clear();
+    else if (e.key.startsWith(runPrefix)) readRun(e.key.slice(runPrefix.length));
+    if (lesson.hidden) {
+      if ($("#view-review").hidden) renderMap(); else renderReview();
+    }
+  });
 
   // 給自動測試用：不經過畫面直接檢查出題結果
   window.DuoDebug = { buildItems: (id, S) => buildItems(byId[id], S), state, get current() { return L.current; }, get phase() { return L.phase; } };

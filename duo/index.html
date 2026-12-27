@@ -8,14 +8,14 @@
   <meta property="og:title" content="物理 Duo · 每個實驗都是一關" />
   <meta property="og:description" content="先預測、動手調實驗、讀數據、解情境題。台灣國中到高中物理，全部可即時操作。" />
   <meta name="theme-color" content="#58cc02" />
-  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261227-2022" />
+  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261227-2103" />
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- 字型表不擋首屏（理由同首頁）：先用系統字型畫出來，Google Fonts 到了再換上 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="../css/formula.css?v=20261227-2022" />
-  <link rel="stylesheet" href="duo.css?v=20261227-2022" />
+  <link rel="stylesheet" href="../css/formula.css?v=20261227-2103" />
+  <link rel="stylesheet" href="duo.css?v=20261227-2103" />
 </head>
 <body>
   <!--
@@ -59,15 +59,26 @@
   <main id="app">
     <section class="view" id="view-map" aria-label="學習地圖">
       <h1 class="sr-only">物理 Duo 關卡挑戰：學習地圖</h1>
-      <nav class="units-nav" id="units-nav" aria-label="單元"></nav>
       <div class="continue-card" id="continue-card"></div>
+      <div class="finder">
+        <label class="find-text">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+          <input id="find-level" type="search" aria-label="搜尋關卡或單元" placeholder="搜尋關卡或單元" autocomplete="off">
+        </label>
+        <select id="level-filter" aria-label="篩選關卡">
+          <option value="">全部關卡</option><option value="active">進行中</option>
+          <option value="new">未通過</option><option value="improve">未滿三星</option><option value="done">已通過</option>
+        </select>
+      </div>
+      <div id="matched" hidden></div>
+      <nav class="units-nav" id="units-nav" aria-label="單元"></nav>
       <div id="units"></div>
     </section>
 
     <section class="view" id="view-review" aria-label="錯題本" hidden>
       <div class="review-head">
         <h1>錯題本</h1>
-        <p>答錯過的題目都收在這裡。重練那一關，答對後就會自動移出。</p>
+        <p>通關後，答錯過的題目仍會留在這裡。試著自己再答一次，答對就移出。</p>
       </div>
       <div id="review-list"></div>
     </section>
@@ -98,7 +109,7 @@
       <button class="icon-x" id="lesson-close" type="button" aria-label="離開這一關"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="lesson-progress" aria-hidden="true"><i id="lesson-bar"></i></div>
       <span class="combo" id="lesson-combo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 5 5.6 5 10.4A5 5 0 0 1 12 22a5 5 0 0 1-5-5c0-2.6 1.5-4.1 2.6-5.3.3 1.6 1 2.6 2 3.1C11 12 10.4 7 12 2z"/></svg><span id="combo-n">0</span></span>
-      <span class="lesson-step" id="lesson-step">準備中</span>
+      <span class="lesson-step" id="lesson-step" aria-live="polite">準備中</span>
     </div>
     <div class="lesson-body" id="lesson-body">
       <div class="lesson-main" id="lesson-main"></div>
@@ -118,17 +129,18 @@
     </footer>
   </section>
 
-  <script src="../js/site-config.js?v=20261227-2022"></script>
-  <script src="../js/safe.js?v=20261227-2022"></script>
-  <script src="../js/formula.js?v=20261227-2022"></script>
-  <script src="../js/curriculum.js?v=20261227-2022"></script>
-  <script src="../js/advanced-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/extension-registry.js?v=20261227-2022"></script>
-  <script src="../js/open-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/school-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/exam-curriculum.js?v=20261227-2022"></script>
-  <script src="../js/question-bank.js?v=20261227-2022"></script>
-  <script src="duo.js?v=20261227-2022"></script>
+  <script src="../js/site-config.js?v=20261227-2103"></script>
+  <script src="../js/safe.js?v=20261227-2103"></script>
+  <script src="../js/formula.js?v=20261227-2103"></script>
+  <script src="../js/curriculum.js?v=20261227-2103"></script>
+  <script src="../js/advanced-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/extension-registry.js?v=20261227-2103"></script>
+  <script src="../js/open-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/school-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/exam-curriculum.js?v=20261227-2103"></script>
+  <script src="../js/question-bank.js?v=20261227-2103"></script>
+  <script src="../js/duo-progress.js?v=20261227-2103"></script>
+  <script src="duo.js?v=20261227-2103"></script>
 </body>
 </html>

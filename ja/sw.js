@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261227-2022";
+const BUILD = "20261227-2103";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -44,6 +44,7 @@ const EXPERIMENTS = [
   "css/bench.css",
   "css/formula.css",
   "js/question-bank.js",
+  "js/duo-progress.js",
   "js/practice.js",
   "js/sim-core.js",
   "js/sim-bench.js",
