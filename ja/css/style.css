@@ -778,11 +778,11 @@ button.exp-path-step:hover { border-color: var(--m-ink, var(--m-color, var(--acc
 .sim-canvas-wrap { position: relative; }
 
 /* 離線與安裝 */
-.offline-progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.offline-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
 .offline-progress[hidden] { display: none; }
-.offline-progress-bar { flex: 1; height: 7px; border-radius: 999px; overflow: hidden; background: var(--panel-3); }
+.offline-progress-bar { flex: 1 1 160px; height: 7px; border-radius: 999px; overflow: hidden; background: var(--panel-3); }
 #offline-progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.2s ease; }
-#offline-progress-text { color: var(--text-faint); font-size: 11.5px; white-space: nowrap; }
+#offline-progress-text { color: var(--text-faint); font-size: 11.5px; }     /* 手機上排不下就自己佔一行、自己換行 */
 
 /* 離線時在頂欄給明確提示，避免使用者以為網站壞了 */
 body.is-offline .topbar::after {

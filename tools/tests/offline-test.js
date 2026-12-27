@@ -31,6 +31,7 @@ function worker(dir) {
         keys: async () => [...files.keys()].map(url => ({ url })),
         match: async key => files.get(key),
         put: async (key, response) => files.set(key, await response.text()),
+        delete: async key => files.delete(key),
         async addAll(paths) {
           const urls = paths.map(asset => new URL(asset, scope));
           for (const url of urls) {
@@ -141,17 +142,17 @@ async function handoff(worker, pageBuild) {
   R.section("失敗、重試與同時下載");
   broken = "/js/experiments/shm.js";
   requests.length = 0;
-  const [a, b] = await Promise.all([zh.message(download), zh.message(download)]);
+  const [a, b] = await Promise.all([zh.message(download, build), zh.message(download, build)]);
   R.ok([a, b].every(m => m.type === "cache-error" && m.done === m.total - 1), "漏一個檔案，兩個分頁都收到確實的進度與失敗訊息");
   R.ok(requests.filter(p => p === broken).length === 1, "同時按下載只抓一次");
   requests.length = 0;
   broken = null;
-  const retry = await zh.message(download);
+  const retry = await zh.message(download, build);
   R.ok(retry.type === "cache-complete" && requests.join() === "/js/experiments/shm.js", "重試只補缺少的實驗");
   R.ok(await zh.visit("duo/index.html") === "/duo/", "關卡入口的 index.html 和目錄網址相通");
   R.ok(await zh.visit("duo/embed.html?id=pendulum&maxh=500") === "/duo/embed.html", "關卡實驗台不受參數影響");
   noSpace = true;
-  R.ok((await zh.message(download)).type === "cache-error", "無法開啟儲存空間也會結束下載並回報失敗");
+  R.ok((await zh.message(download, build)).type === "cache-error", "無法開啟儲存空間也會結束下載並回報失敗");
   noSpace = false;
 
   R.section("兩種語言可以各自下載、同時離線使用");
@@ -164,7 +165,7 @@ async function handoff(worker, pageBuild) {
   requests.length = 0;
   await ja.message(download, "outdated");
   R.ok(!requests.length, "舊頁面不會啟動新版下載");
-  const result = await ja.message(download);
+  const result = await ja.message(download, build);
   R.ok(result.type === "cache-complete" && await ja.visit("lab.html") === "/ja/lab.html" &&
     requests.includes("/js/vendor/three-lab.min.js"), "日文版清單含正確的共用 3D 程式與子站");
   const page = await ja.visit("p/pendulum.html");
@@ -172,7 +173,10 @@ async function handoff(worker, pageBuild) {
   const cache = stores.get("physics-lab-" + retry.build);
   cache.delete(origin + "/index.html");
   const status = await zh.message("cache-status");
-  R.ok(status.done === status.total - 1 && (await ja.message("cache-status")).done === result.total,
-    "清掉一個核心檔案後即時偵測缺檔，日文版不受影響");
+  R.ok(cache.has(origin + "/offline-ready?v=" + build) && status.done === status.total - 1 &&
+    (await ja.message("cache-status")).done === result.total, "即使還有完成記號，刪掉一個核心檔案就能偵測缺檔，日文版不受影響");
+  requests.length = 0;
+  const repaired = await zh.message(download, build);
+  R.ok(repaired.done === repaired.total && requests.join() === "/index.html", "修復時只需補回缺少的核心檔案");
   R.done();
 })().catch(e => { console.error(e); process.exit(1); });

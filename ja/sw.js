@@ -4,10 +4,11 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261227-1702";
+const BUILD = "20261227-1912";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
+const READY = new URL("offline-ready?v=" + BUILD, self.registration.scope).href;
 /* Google Fonts 另放一個不隨 BUILD 清掉的快取：字型檔名含雜湊，不會過期，每次發版都清掉只是讓學生白白再下載一次 */
 const CDN_CACHE = "physics-lab-cdn-v1";
 /* 第三方快取的上限：中文字型切成上百個 unicode-range 檔，逛久了會一直累積，超過就從最舊的刪 */
@@ -144,15 +145,32 @@ const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(SUBAPP_PAGES)
   .map(path => new URL(path, self.registration.scope).href);
 
+// 同一網域的不同 scope 共用 Cache Storage。中文版的前綴還包含日文與 CDN，要排除。
+const obsolete = name => name !== CACHE && name.startsWith(PREFIX) &&
+  !name.startsWith("physics-lab-cdn-") && (PAGE_LANG === "ja" || !name.startsWith("physics-lab-ja-"));
+
+// 舊版的完成記號只用來判斷換版時要不要整套下載。更早的版本沒有記號，改看四個子頁面。
+async function hadEverything() {
+  const marker = new URL("offline-ready?v=", self.registration.scope).href;
+  const pages = SUBAPP_PAGES.map(path => new URL(path, self.registration.scope).href);
+  for (const name of (await caches.keys()).filter(obsolete)) {
+    const old = await caches.open(name);
+    const keys = new Set((await old.keys()).map(req => req.url));
+    if (pages.every(page => keys.has(page)) || [...keys].some(url => url.startsWith(marker))) return true;
+  }
+  return false;
+}
+
 self.addEventListener("install", e => {
-  // 更新到一半斷線時，保留原來可用的版本。addAll 全部成功才會寫入，且只預載核心。
-  e.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(async cache => {
+    // 核心下載中斷不能取代舊版；其餘資源若有缺漏，仍可進站只補缺少的部分。
+    await cache.addAll(ASSETS);
+    try { if (await hadEverything()) await downloadAll(); } catch (e) {}
+    await self.skipWaiting();
+  }));
 });
 
 self.addEventListener("activate", e => {
-  // 同一網域的不同 scope 共用 Cache Storage。中文版的前綴還包含日文與 CDN，要排除。
-  const obsolete = name => name !== CACHE && name.startsWith(PREFIX) &&
-    !name.startsWith("physics-lab-cdn-") && (PAGE_LANG === "ja" || !name.startsWith("physics-lab-ja-"));
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(obsolete).map(k => caches.delete(k))))
@@ -186,7 +204,11 @@ async function downloadAll() {
     }
   }
   await Promise.all(Array.from({ length: 4 }, next));
-  return total - (await missingAssets(cache)).length;
+  const saved = total - (await missingAssets(cache)).length;
+  // 記號供舊分頁與後續版本辨認。新版介面始終核對實際檔案，記號本身不算一筆。
+  if (saved === total) await cache.put(READY, new Response(BUILD)).catch(() => {});
+  else await cache.delete(READY).catch(() => {});
+  return saved;
 }
 self.addEventListener("message", event => {
   const data = event.data || {};
@@ -204,7 +226,7 @@ self.addEventListener("message", event => {
     return;
   }
   if (!client || (data.type !== "cache-status" && data.type !== "cache-all-experiments")) return;
-  const reply = (type, done) => client.postMessage({ type, build: BUILD, done, total });
+  const reply = (type, done) => client.postMessage({ type, build: BUILD, done, total, failed: total - done });
   if (data.type === "cache-status" || (data.build && data.build !== BUILD)) {
     event.waitUntil(caches.open(CACHE).then(missingAssets).then(
       missing => reply("cache-status", total - missing.length), () => reply("cache-error", 0)));
@@ -213,8 +235,9 @@ self.addEventListener("message", event => {
   // 同時按下載的分頁共用一份工作；只有按過的分頁才會收到進度。
   downloads.add(client);
   if (!pending) pending = downloadAll().finally(() => { pending = null; downloads.clear(); });
-  event.waitUntil(pending.then(done => reply(done === total ? "cache-complete" : "cache-error", done),
-    () => reply("cache-error", 0)));
+  // 舊分頁沒有帶 build，仍用 cache-complete 的 failed 欄位來解鎖重試。
+  const finish = done => reply(done === total || !data.build ? "cache-complete" : "cache-error", done);
+  event.waitUntil(pending.then(finish, () => finish(0)));
 });
 
 // 不跨版本或跨語言拿檔案。瀏覽器拒絕讀取快取時，仍可走網路。

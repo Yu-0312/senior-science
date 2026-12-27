@@ -59,9 +59,10 @@ allIds(PL).forEach(id => {
     if (v !== b[i]) return;                // 本來就會變（亂數、時間）的讀數不比
     if (c[i] !== undefined && c[i] !== v) diffs.push([i, v + " → " + c[i]]);
   });
-  // 其他隨機或計時讀數若有差異，多建四次排除本來就會變的量。
-  const again = diffs.length ? [0, 1, 2, 3].map(() => snapshot(id, true)) : [];
-  const real = diffs.filter(([i]) => again.every(q => q && q[i] === a[i])).map(d => d[1]);
+  // 氣體已固定抽樣。其他隨機或計時讀數仍保留兩邊多次實測，排除偶爾剛好顯示同一個整數的情況。
+  const many = (n, noProbe) => Array.from({ length: n }, () => snapshot(id, noProbe));
+  const clean = diffs.length ? many(8, true) : [], probed = diffs.length ? many(6, false) : [];
+  const real = diffs.filter(([i]) => clean.every(q => q && q[i] === a[i]) && probed.every(q => q && q[i] !== a[i])).map(d => d[1]);
   if (real.length) polluted.push(id + "：" + real.slice(0, 2).join("；"));
 });
 R.ok(polluted.length === 0, "探測沒有在任何實驗留下狀態", polluted.slice(0, 12).join("\n      "));
