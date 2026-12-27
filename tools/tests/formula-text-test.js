@@ -82,4 +82,14 @@ R.section("排成 HTML");
   R.ok(/role="math" aria-label="v = √\(2gh\)"/.test(rich("v=\\sqrt{2gh}")), "報讀器念的是純文字版本", rich("v=\\sqrt{2gh}"));
   R.ok(/&lt;/.test(rich("\\eta<1")) && !/<1/.test(rich("\\eta<1")), "小於號有跳脫，不會被當成標籤", rich("\\eta<1"));
 }
+
+R.section("內文裡的下標和負號");
+{
+  const fs = require("fs"), path = require("path"), F = require(path.join(process.cwd(), "js/formula.js"));
+  const core = fs.readFileSync(path.join(process.cwd(), "js/sim-core.js"), "utf8"), rule = (src, name) => (src.match(new RegExp("const " + name + " = (?:s => \\([^\\n]*?s\\.replace\\()?(/.*?/g)")) || [])[1];
+  R.ok(String(F.SUB) === rule(core, "SUB"), "畫布（sim-core.js）和內文（formula.js）用同一條下標規則", rule(core, "SUB"));
+  R.ok(rule(fs.readFileSync(path.join(process.cwd(), "js/formula.js"), "utf8"), "minus") === rule(core, "minus"), "負號也是同一條規則", rule(core, "minus"));
+  R.ok(F.inline("θ_c 從 -6 到 v_(頂,min) <b>") === "θ<sub>c</sub> 從 −6 到 v<sub>頂,min</sub> &lt;b&gt;", "θ_c 變真的下標、-6 變 −6，角括號有跳脫", F.inline("θ_c 從 -6 到 v_(頂,min) <b>"));
+  R.ok(F.minus("p-n、5-10、2026-12-27、10⁻³") === "p-n、5-10、2026-12-27、10⁻³", "範圍、日期、p-n 的連字號不動");
+}
 R.done();

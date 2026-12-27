@@ -582,6 +582,8 @@
     return n.toFixed(d).replace(/\.?0+$/, m => (m.indexOf(".") >= 0 ? "" : m));
   }
 
+  /* 負號寫「−」不寫連字號「-」：連字號短一截、位置又低，「-6」看起來像前面多了一撇。只換數字前面的，5-10、p-n 不動 */
+  const minus = s => (s.indexOf("-") < 0 ? s : s.replace(/(^|[\s(（[=＝:：,，、~≈<>≤≥×+/|→「])-(?=\.?\d)/g, "$1−"));
   /* 數字後面的單位：5 m/s 要空一格，52.8° 和 60% 不空 */
   const unitText = u => (!u ? "" : /^[°%]$/.test(u) ? u : " " + u);
 
@@ -1103,17 +1105,24 @@
       if (c.loops.length) c.loops.forEach(l => { try { l.render(); } catch (e) {} });
       else if (c.api && typeof c.api.rerender === "function") { try { c.api.rerender(); } catch (e) {} }
     }
+    /*
+     * 收起來的圖表不畫：自學版只有「看懂」這一步看得到圖表，「動手」時它們是藏起來的，
+     * 以前照樣每一格重畫一次（電池的電動勢與內電阻：兩張看不到的圖占了三成的時間）。
+     * 記在 ctx._hidden，D.*、graph 和 relationChart 看到就直接返回；一露出來，下面的 refit 會補畫。
+     */
+    const chart = !!(wrap.classList && wrap.classList.contains("sim-chart"));
+    const unseen = v => { if (chart) ctx._hidden = v; };
     let raf = 0, lastBox = "";
-    const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        // 只看寬度：畫布高度是我們自己設的，高度變化不該再回頭觸發重設
-        const box = String(Math.round(wrap.getBoundingClientRect().width));
-        if (box === lastBox) return;
-        lastBox = box;
-        cv.refit();
-      });
-    });
+    if (chart) requestAnimationFrame(() => { if (wrap.isConnected) unseen(wrap.getBoundingClientRect().width < 1); });      // 一開始就藏著的，ResizeObserver 不會通知
+    cv.sync = () => {                                     // 自學版換步驟時直接叫一次，圖表和那一步的文字同時出現，不必等下一格
+      // 只看寬度：畫布高度是我們自己設的，高度變化不該再回頭觸發重設
+      const box = String(Math.round(wrap.getBoundingClientRect().width));
+      unseen(box === "0");
+      if (box === lastBox) return;
+      lastBox = box;
+      cv.refit();
+    };
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(cv.sync); });
     ro.observe(wrap);
     cv.destroy = () => ro.disconnect();
     // 只有主視覺畫布（canvasWrap 帶有 _labProfile）需要疊上量測工具，
@@ -1284,7 +1293,7 @@
     input.min = o.min; input.max = o.max; input.step = step;
     input.value = o.value;
     const f = o.fmt || (v => fmt(v, digits));
-    const show = v => { val.textContent = f(v) + unitText(o.unit); };
+    const show = v => { val.textContent = minus(String(f(v))) + unitText(o.unit); };
     show(+input.value);
     input.addEventListener("input", () => { show(+input.value); o.onInput && o.onInput(+input.value); });
     // 一鍵歸零時回到初始值，並觸發實驗自己的 onInput（多半會順便清掉歷史資料）
@@ -1434,7 +1443,7 @@
      * 單位只掛在數字後面：沒有值（「—」）或文字狀態（「不適用」「至少 2 筆」「資料累積中」）時，
      * 掛上單位會變成「不適用 °」「至少 2 筆 m/s²」，讀起來像壞掉的數字。
      */
-    const paint = () => { v.textContent = record.value + (unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(String(record.value)) ? unitText(unit) : ""); if (String(record.value).indexOf("_") >= 0) subscripts(v); };
+    const paint = () => { v.textContent = minus(String(record.value)) + (unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(String(record.value)) ? unitText(unit) : ""); if (String(record.value).indexOf("_") >= 0) subscripts(v); };
     return {
       set: (val, digits) => {
         // 沒有值（null／undefined）或算不出來（NaN、∞）一律顯示「—」，不要把 null、NaN 原樣印給學生看
@@ -1488,7 +1497,7 @@
     function set(label, tone, progress) {
       box.dataset.tone = tone || "info";
       if (text._raw === label) { if (bar) bar.style.width = Math.round(clamp(progress == null ? 0 : progress, 0, 1) * 100) + "%"; return; }
-      text._raw = label; text.textContent = label; if (String(label).indexOf("_") >= 0) subscripts(text);
+      text._raw = label; text.textContent = label; if (/_|-/.test(String(label))) subscripts(text);
       if (bar) bar.style.width = Math.round(clamp(progress == null ? 0 : progress, 0, 1) * 100) + "%";
     }
     set(o.label || "—", o.tone, o.progress);
@@ -1823,6 +1832,7 @@
         等於沒說的句子。
      ======================================================================= */
   function relationChart(cc, o) {
+    if (cc.ctx && cc.ctx._hidden === true) return "";      // 圖說留著原來的，露出來的時候再算
     const sweepB = o.sweep === "b";
     const axis = sweepB ? o.b : o.a;          // 掃描軸（關係圖的 x）
     const other = sweepB ? o.a : o.b;         // 固定軸（畫三條曲線比較）
@@ -2066,7 +2076,7 @@
     return out;
   };
   function write(ctx, how, str, x, y, size, align, font) {
-    str = String(str);
+    str = minus(String(str));
     SUB.lastIndex = 0;
     if (str.indexOf("_") < 0 || !SUB.test(str)) { ctx[how](str, x, y); return; }
     const parts = subParts(str), f0 = ctx.font, f1 = font(+(size * 0.74).toFixed(2));
@@ -2080,7 +2090,7 @@
   function subscripts(node) {
     if (!node || !document.createTreeWalker || typeof NodeFilter === "undefined") return;
     const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), hits = [];
-    while (w.nextNode()) { const t = w.currentNode; SUB.lastIndex = 0; if (t.data.indexOf("_") >= 0 && t.data.indexOf("\\(") < 0 && SUB.test(t.data)) hits.push(t); }      // 還沒排版的公式不能拆
+    while (w.nextNode()) { const t = w.currentNode; SUB.lastIndex = 0; if (t.data.indexOf("\\(") >= 0) continue; const m = minus(t.data); if (m !== t.data) t.data = m; if (m.indexOf("_") >= 0 && SUB.test(m)) hits.push(t); }      // 還沒排版的公式不能拆
     hits.forEach(t => {
       const f = document.createDocumentFragment();
       subParts(t.data).forEach(q => { if (q[1]) { const s = document.createElement("sub"); s.textContent = q[0]; f.appendChild(s); } else f.appendChild(document.createTextNode(q[0])); });
@@ -2133,10 +2143,14 @@
       const len = Math.hypot(x2 - x1, y2 - y1);
       if (len < 0.5) return;
       ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w;
-      if (o.dash) ctx.setLineDash(o.dash);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.setLineDash([]);
-      const hs = Math.min(head, len);
+      // 桿子只畫到箭頭底部，尖端才是尖的；短箭頭只剩三角形。以前桿子一路畫到尖端，
+      // 幾像素長的箭頭看起來是反的：浮力像往下、重力像往上。
+      const hs = Math.min(head, len * 1.6), shaft = len - hs * 0.86;
+      if (shaft > 0) {
+        if (o.dash) ctx.setLineDash(o.dash);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + shaft * Math.cos(ang), y1 + shaft * Math.sin(ang)); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.beginPath();
       ctx.moveTo(x2, y2);
       ctx.lineTo(x2 - hs * Math.cos(ang - 0.42), y2 - hs * Math.sin(ang - 0.42));
@@ -2322,7 +2336,7 @@
     }
   };
   /* 探測規律時畫布是靜音的（sim-insight 的 muteCanvases），只要讀數：排標籤、算對比、畫彈簧都跳過。開一個實驗約省一半時間 */
-  Object.keys(D).forEach(k => { const draw = D[k]; D[k] = function (at) { if (at && (at._muted === true || (at.ctx && at.ctx._muted === true))) return; draw.apply(D, arguments); }; });
+  Object.keys(D).forEach(k => { const draw = D[k]; D[k] = function (at) { if (at && (at._muted === true || at._hidden === true || (at.ctx && (at.ctx._muted === true || at.ctx._hidden === true)))) return; draw.apply(D, arguments); }; });
 
   /* ---------------------- 可重複使用的 Graph 座標系 ---------------------- */
   // 整齊刻度：步距 1、2、2.5、5 × 10ⁿ；pad 時範圍向外擴到刻度上。回傳陣列附 digits（標示用小數位）
@@ -2362,6 +2376,7 @@
         if (o.title) plate(ctx, o.title, box.x + box.w / 2, box.y - 6, { color: col("text-dim"), size: 11.5, align: "center" });
       },
       grid(nx, ny) {
+        if (ctx._hidden === true) return;
         const light = themeName() === "light";
         // nx／ny 可以是段數，或刻度值陣列（格線對齊 niceTicks，框線上的略過）
         const at = (v, a, b) => Array.isArray(v) ? v.map(t => (t - a) / (b - a)).filter(f => f > 1e-6 && f < 1 - 1e-6)
@@ -2383,7 +2398,7 @@
        * 所以框內任一點的背景亮度都一樣，中心是有代表性的。
        */
       curve(pts, o) {
-        o = o || {}; if (pts.length < 2) return;
+        o = o || {}; if (pts.length < 2 || ctx._hidden === true) return;
         ctx.save(); ctx.beginPath();
         ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
         ctx.strokeStyle = ink(ctx, o.color || col("accent"), box.x + box.w / 2, box.y + box.h / 2);
@@ -2394,12 +2409,13 @@
         ctx.stroke(); ctx.restore();
       },
       fn(f, o) {
+        if (ctx._hidden === true) return;
         o = o || {}; const n = o.samples || 160, pts = [];
         for (let i = 0; i <= n; i++) { const x = lerp(dom.x0, dom.x1, i / n); pts.push([x, f(x)]); }
         g.curve(pts, o);
       },
       area(pts, o) {
-        o = o || {}; if (pts.length < 2) return;
+        o = o || {}; if (pts.length < 2 || ctx._hidden === true) return;
         ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
         ctx.beginPath();
         ctx.moveTo(X(pts[0][0]), Y(0));
@@ -2828,7 +2844,7 @@
     graph,
     loop,
     col, fmt, sci, sind, cosd, clamp, lerp, TAU, el,
-    lesson, templateGuide, subscripts, unitText,
+    lesson, templateGuide, subscripts, unitText, minus,
     /* 給工具層（sim-tools.js）用的內部掛鉤 */
     _hooks: {
       onStageCanvas(fn) { canvasHooks.push(fn); },

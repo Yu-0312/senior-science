@@ -218,16 +218,16 @@
       hint: "金屬電阻 R = R₀(1 + αT)，把已知的 R₀、α 與 T 直接代入。",
       generate(rand) {
         const R0 = rand(80, 120, 5);
-        const alpha = 0.00393;
+        const alpha = 0.00385;
         const T = rand(20, 100, 10);
         const R = R0 * (1 + alpha * T);
         return {
-          prompt: "一個白金電阻在 0 °C 時的電阻為 " + R0 + " Ω，溫度係數 α = 0.00393 /°C。" +
+          prompt: "一個白金電阻在 0 °C 時的電阻為 " + R0 + " Ω，溫度係數 α = 0.00385 /°C。" +
             "求它在 " + T + " °C 時的電阻。",
           answer: R,
           steps: [
             "R = R₀(1 + αT)",
-            "R = " + R0 + " × (1 + 0.00393 × " + T + ")",
+            "R = " + R0 + " × (1 + 0.00385 × " + T + ")",
             "R = " + R0 + " × " + (1 + alpha * T).toFixed(5),
             "R ≈ " + R.toFixed(2) + " Ω"
           ]

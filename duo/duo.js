@@ -37,7 +37,7 @@
   const el = (tag, cls, parent, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
+    if (text != null) { if (/_|-\.?\d/.test(text) && window.PhysicsLabFormula) n.innerHTML = window.PhysicsLabFormula.inline(text); else n.textContent = text; }      // F_c 寫成真的下標；inline 會先跳脫
     if (parent) parent.appendChild(n);
     return n;
   };
@@ -356,6 +356,17 @@
       });
     }
 
+    /* 量不到「一個量帶著一個量變」的實驗，問題是自己寫的（發射、記錄好幾筆、換磁極這一類） */
+    const ask = !pr && S ? S.ask : null;
+    if (ask) {
+      prediction = { ask, correct: ask.ok };
+      items.push({
+        kind: "predict", noPenalty: true, title: exp.title,      // 不放 concept 的第一句：這幾個實驗那一句常常就是答案
+        prompt: "先猜猜看：" + ask.q, note: "猜錯不扣分，下一步會在實驗台上驗證。",
+        options: ask.a, fixedOrder: true, correct: ask.ok, prediction
+      });
+    }
+
     /* ② 調整實驗題：把讀數調到目標值 */
     const target = mono[0] || rels.find(r => r.direction === "peak");
     if (target) {
@@ -397,7 +408,8 @@
       }
     } else {
       items.push({ kind: "lab", mode: "explore", title: "動手玩實驗台", prediction,
-        goal: (S && S.sliders.length ? "至少調整 " + Math.min(2, S.sliders.length) + " 個參數" : "")
+        ask: ask && ask.run ? ask : null,
+        goal: ask && ask.run ? ask.run : (S && S.sliders.length ? "至少調整 " + Math.min(2, S.sliders.length) + " 個參數" : "")
           + (S && S.start ? (S.sliders.length ? "，並" : "") + "按「" + S.start + "」看看會發生什麼。" : (S && S.sliders.length ? "，看看畫面怎麼變。" : "觀察實驗台，看清楚發生了什麼再繼續。")) });
     }
 
@@ -772,13 +784,14 @@
     if (item.mode === "explore") {
       const list = el("ul", "task-checklist", task);
       const need = S && S.sliders.length ? Math.min(2, S.sliders.length) : 0;
-      const li1 = el("li", null, list, need ? "調整 " + need + " 個不同的參數" : "觀察實驗台");
+      const li1 = el("li", null, list, item.ask ? "照上面的步驟做一遍" : need ? "調整 " + need + " 個不同的參數" : "觀察實驗台");
       const li2 = el("li", null, list, "說得出一個你看到的變化");
       const start = S ? S.sliders.map((s, i) => L.lab.slider(i)) : [];
       const t0 = Date.now();
       const check = () => {
         const moved = S ? S.sliders.filter((s, i) => L.lab.slider(i) !== start[i]).length : 0;
-        const ok1 = need ? moved >= need : Date.now() - t0 > 4000;
+        // 有寫步驟的：做到看得出答案就算；做了一分鐘還沒做到也放行，不把人卡在這裡
+        const ok1 = item.ask ? L.lab.got() || Date.now() - t0 > 60000 : need ? moved >= need : Date.now() - t0 > 4000;
         li1.classList.toggle("ok", ok1);
         if (ok1) { li2.classList.add("ok"); btnCheck.disabled = false; btnCheck.textContent = "完成"; }
       };
@@ -797,7 +810,7 @@
     let hit = false;
     const update = () => {
       const v = L.lab.read(rel.r);
-      now.textContent = withUnit(v, y.unit);
+      now.textContent = window.PhysicsLabFormula.minus(withUnit(v, y.unit));
       if (v == null) return;
       const ok = item.test(v);
       const ratio = item.mode === "peak" ? Math.max(0, Math.min(1, (v - rel.min) / range)) : Math.max(0, 1 - Math.abs(v - item.targetValue) / range);
@@ -896,8 +909,8 @@
       }
       if (item.prediction && L.predictionPick != null) {
         const p = item.prediction, S = L.lab.summary;
-        const truth = ["變大", "變小", "幾乎不變"][p.correct];
-        text += " 剛才的預測：你選「" + ["變大", "變小", "幾乎不變"][L.predictionPick] + "」，實驗結果是「" + S.readouts[p.rel.r].label + "」會" + truth +
+        if (p.ask) text += " 剛才的預測：你選「" + p.ask.a[L.predictionPick] + "」。" + (L.predictionPick === p.correct ? "猜對了。" : "答案是「" + p.ask.a[p.correct] + "」。") + p.ask.why;
+        else text += " 剛才的預測：你選「" + ["變大", "變小", "幾乎不變"][L.predictionPick] + "」，實驗結果是「" + S.readouts[p.rel.r].label + "」會" + ["變大", "變小", "幾乎不變"][p.correct] +
           (L.predictionPick === p.correct ? "，猜對了。" : "，跟你想的不一樣，記住這個結果。");
       }
       setFoot("good", item.mode === "explore" ? "做得好！" : "達成目標！", text);

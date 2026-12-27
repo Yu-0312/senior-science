@@ -388,8 +388,10 @@
 
   /* ---------------- 1. 先預測再操作（POE） ---------------- */
   function buildPredictPanel(context, insight) {
-    const r = insight.primary;
-    if (!r || r.direction === "peak" || r.direction === "clamped") return null;
+    const own = PL.ask ? PL.ask(context) : null;     // 量不到規律的實驗，問題是自己寫的（teaching-notes.js 的 ASK）
+    const r = insight && insight.primary;
+    if (!own && (!r || r.direction === "peak" || r.direction === "clamped")) return null;
+    const answer = own ? "a" + own.ok : r.direction;
 
     const storeKey = "pl-guess-" + context.id;       // 2026-12 換過挑題的方式，舊的 pl-predict- 答的是別的問題
     let answered = null;
@@ -403,12 +405,12 @@
     note.textContent = "先承諾一個答案，操作時才會真的在「檢查」";
 
     const question = el("p", "sim-predict-question", panel);
-    question.textContent = "把「" + r.slider.label + "」從 " +
+    question.textContent = own ? own.q : "把「" + r.slider.label + "」從 " +
       fmtValue(r.from, r.slider.digits) + " 調到 " + fmtValue(r.to, r.slider.digits) +
       PL.unitText(r.slider.unit) +
       "，這時「" + r.readout.label + "」會怎麼變？";
 
-    const options = [
+    const options = own ? own.a.map((text, i) => ({ key: "a" + i, text })) : [
       { key: "up", text: "變大" },
       { key: "down", text: "變小" },
       { key: "flat", text: "幾乎不變" }
@@ -418,13 +420,23 @@
     result.hidden = true;
 
     function reveal(picked) {
-      const correct = picked === r.direction;
+      const correct = picked === answer;
       result.hidden = false;
       result.innerHTML = "";
       result.classList.toggle("is-correct", correct);
       const verdict = el("strong", null, result);
       verdict.textContent = correct ? "預測正確。" : "和實際不同。";
       const detail = el("span", null, result);
+      Array.from(choices.children).forEach(b => {
+        b.disabled = true;
+        if (b.dataset.key === answer) b.classList.add("is-correct");
+        else if (b.dataset.key === picked) b.classList.add("is-wrong");
+      });
+      if (own) {
+        detail.textContent = (correct ? "" : "答案是「" + own.a[own.ok] + "」。") + own.why;
+        if (own.run) el("p", "sim-predict-cta", result).textContent = "自己做一次確認：" + own.run;
+        return;
+      }
       const unit = PL.unitText(r.readout.unit);
       const change = r.first !== 0 ? Math.abs((r.last - r.first) / r.first) * 100 : null;
       detail.textContent = "實際上 " + r.readout.label + " 從 " + fmtValue(r.first) + unit +
@@ -447,11 +459,6 @@
         cta.textContent = "先別急著改口：只拉「" + r.slider.label + "」，眼睛鎖定「" +
           r.readout.label + "」的讀數，看它到底往上還是往下。讀數不會說謊。";
       }
-      Array.from(choices.children).forEach(b => {
-        b.disabled = true;
-        if (b.dataset.key === r.direction) b.classList.add("is-correct");
-        else if (b.dataset.key === picked) b.classList.add("is-wrong");
-      });
     }
 
     options.forEach(opt => {
@@ -467,7 +474,7 @@
     });
 
     // 已經預測過就直接顯示結果，不用再問一次
-    if (answered === "up" || answered === "down" || answered === "flat") reveal(answered);
+    if (options.some(o => o.key === answered)) reveal(answered);
 
     return panel;
   }
@@ -1034,7 +1041,11 @@
     };
     // 趁模型還在探測、畫面不上色的時候，順便把題目需要的那幾個點量好（sim-quiz.js）
     insight = measure(got => { if (PL._quiz) got.quiz = PL._quiz(context, api, got); });
-    if (!insight) return;
+    if (!insight) {                                  // 沒有滑桿可以探測（冷次定律只有兩個選單），還是有自己寫的問題
+      const ask = buildPredictPanel(context, null), at = context.root.querySelector(".sim-readout-panel") || context.root.querySelector(".sim-stage");
+      if (ask && at && at.parentNode) { at.parentNode.insertBefore(ask, at); veilCharts(context.root, ask, context); }
+      return;
+    }
     context.insight = insight;
 
     const host = el("div", "sim-insight");

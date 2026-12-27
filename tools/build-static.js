@@ -92,8 +92,8 @@ const escapeHtml = s => String(s == null ? "" : s)
 const FORMULA = require(path.join(__dirname, "..", "js", "formula.js"));
 
 /* 下標：重點、題目和標籤裡的 V_A、h_min 換成真的下標，和實驗頁（sim-core.js 的 subscripts）同一個寫法 */
-const SUB = /([A-Za-z\u0370-\u03ff₀-₉])_(\([^()]{1,8}\)|[A-Za-z0-9ᵢ]{1,3}|[\u03b1-\u03c9\u4e00-\u9fff])/g;
-const subscripts = html => html.replace(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<[^>]*>)|[^<]+/g, (all, tag) => tag || all.replace(SUB, (m, a, b) => a + "<sub>" + b.replace(/^\(|\)$/g, "") + "</sub>"));
+const { SUB, minus } = require("../js/formula.js");      // 下標和負號的規則和實驗頁同一份
+const subscripts = html => html.replace(/(<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<[^>]*>)|[^<]+/g, (all, tag) => tag || minus(all).replace(SUB, (m, a, b) => a + "<sub>" + b.replace(/^\(|\)$/g, "") + "</sub>"));
 
 /*
  * 社群分享預覽圖（og:image）。LINE、Facebook、Discord 分享連結時顯示的那張卡片；

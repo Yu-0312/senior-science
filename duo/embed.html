@@ -23,7 +23,7 @@
       if (maxh > 0) window.PhysicsLabCanvasMaxH = maxh;
     })();
   </script>
-  <link rel="stylesheet" href="../css/style.css?v=20261227-0904" />
+  <link rel="stylesheet" href="../css/style.css?v=20261227-1352" />
   <style>
     html, body { margin: 0; padding: 0; background: transparent; }
     /* 主站的實驗台版面用 container query（名稱 lab）切換左右兩欄；嵌入頁要自己提供這個容器 */
@@ -50,22 +50,22 @@
 <body>
   <div id="sim-root"><div class="embed-status" id="boot-status">載入互動模擬…</div></div>
 
-  <script src="../js/site-config.js?v=20261227-0904"></script>
-  <script src="../js/curriculum.js?v=20261227-0904"></script>
-  <script src="../js/advanced-curriculum.js?v=20261227-0904"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261227-0904"></script>
-  <script src="../js/extension-registry.js?v=20261227-0904"></script>
-  <script src="../js/open-curriculum.js?v=20261227-0904"></script>
-  <script src="../js/school-curriculum.js?v=20261227-0904"></script>
-  <script src="../js/exam-curriculum.js?v=20261227-0904"></script>
-  <script src="../js/sim-core.js?v=20261227-0904"></script>
-  <script src="../js/sim-bench.js?v=20261227-0904"></script>
-  <script src="../js/sim-tools.js?v=20261227-0904"></script>
-  <script src="../js/sim-insight.js?v=20261227-0904"></script>
-  <script src="../js/sim-observe.js?v=20261227-0904"></script>
-  <script src="../js/teaching-notes.js?v=20261227-0904"></script>
-  <script src="../js/sim-a11y.js?v=20261227-0904"></script>
-  <script src="../js/experiment-manifest.js?v=20261227-0904"></script>
+  <script src="../js/site-config.js?v=20261227-1352"></script>
+  <script src="../js/curriculum.js?v=20261227-1352"></script>
+  <script src="../js/advanced-curriculum.js?v=20261227-1352"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261227-1352"></script>
+  <script src="../js/extension-registry.js?v=20261227-1352"></script>
+  <script src="../js/open-curriculum.js?v=20261227-1352"></script>
+  <script src="../js/school-curriculum.js?v=20261227-1352"></script>
+  <script src="../js/exam-curriculum.js?v=20261227-1352"></script>
+  <script src="../js/sim-core.js?v=20261227-1352"></script>
+  <script src="../js/sim-bench.js?v=20261227-1352"></script>
+  <script src="../js/sim-tools.js?v=20261227-1352"></script>
+  <script src="../js/sim-insight.js?v=20261227-1352"></script>
+  <script src="../js/sim-observe.js?v=20261227-1352"></script>
+  <script src="../js/teaching-notes.js?v=20261227-1352"></script>
+  <script src="../js/sim-a11y.js?v=20261227-1352"></script>
+  <script src="../js/experiment-manifest.js?v=20261227-1352"></script>
   <script>
     (function () {
       "use strict";
@@ -128,8 +128,12 @@
           // 這個實驗怎麼開始：自帶「釋放／發射」鈕的實驗，傳輸列沒有「播放」
           start: context.hasTrigger ? (context.triggerLabel || "開始") : ((context.loops || []).length ? "播放" : ""),
           primary: -1,
-          invariants: []
+          invariants: [],
+          ask: null
         };
+        // 量不到規律的實驗，第一個問題是自己寫的（teaching-notes.js 的 ASK）；函式不跨 iframe 傳，只傳文字
+        var own = PL.ask ? PL.ask(context) : null;
+        if (own) summary.ask = { q: own.q, a: own.a.slice(), ok: own.ok, why: own.why, run: own.run || "" };
         if (insight && insight.relations) {
           insight.relations.forEach(function (rel, i) {
             summary.relations.push({
@@ -151,6 +155,7 @@
 
         window.DuoLab = {
           summary: summary,
+          got: function () { return !!own && own.got(); },      // 自己寫的問題：做到看得出答案了沒有
           read: function (ri) { var r = readouts[ri]; return r ? readNum(r) : null; },
           slider: function (si) { var s = sliders[si]; return s ? s.read() : null; },
           // 直接設定滑桿（走 sim-core 的 write，會觸發 onInput 與重繪）；給自動測試用

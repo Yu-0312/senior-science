@@ -394,6 +394,7 @@
     card.appendChild(skip);
 
     function close() { backdrop.remove(); }
+    if (PL.subscripts) PL.subscripts(card);            // 讀數名稱裡的 W_net 要排成下標
     backdrop.appendChild(card);
     return backdrop;
   }
@@ -620,7 +621,7 @@
     return {
       kicker: "觀 察 點 · 播 放",
       title: "停一下：剛才播放時，你注意到什麼？",
-      hint: "回想右邊「量測讀數」裡的「" + r.label + "」，或看畫面上對應的東西怎麼動。",
+      hint: "回想讀數「" + r.label + "」，或看畫面上對應的東西怎麼動。",
       resumeText: "繼續播放 ▶",
       quiz: {
         q: "剛才播放的這段時間裡，「" + r.label + "」是怎麼變化的？",
@@ -672,7 +673,7 @@
     return {
       kicker: "觀 察 點 · 播 放",
       title: "停一下：播放了一段時間，讀數有變嗎？",
-      hint: "看右邊「量測讀數」裡的「" + r.label + "」。畫面在動，不代表每個量都在變。",
+      hint: "看讀數「" + r.label + "」。畫面在動，不代表每個量都在變。",
       resumeText: "繼續播放 ▶",
       quiz: {
         q: "剛才播放的這段時間裡，「" + r.label + "」是怎麼變化的？",
@@ -763,8 +764,8 @@
     if (body && (body.classList.contains("demo-mode") || body.classList.contains("stage-only"))) return;
     const id = context.id, root = context.root;
     if (!root || !root.isConnected) return;     // 沒掛在頁面上（測試替身）：不出題，也不留輪詢計時器
-    // 「帶我做一遍」「考題站起來」進行中，滑桿是導覽在拉：不跳出觀察題打斷
-    const guided = () => root.classList.contains("is-touring") || root.classList.contains("is-exam") || offStep(root);
+    // 「帶我做一遍」「考題站起來」進行中，滑桿是導覽在拉：不跳出觀察題打斷。一步一步的版面，先做完「動手」那一件事再問
+    const guided = () => root.classList.contains("is-touring") || root.classList.contains("is-exam") || offStep(root) || (root.classList.contains("is-path") && !root.classList.contains("is-tried"));
     const loops = context.loops || [];
     const handWritten = !!(OBSERVE_POINTS[id] && OBSERVE_POINTS[id].length);
     const sliders = context.sliders || [];
@@ -810,14 +811,15 @@
 
     /* ---------- ① 播放觀察 ---------- */
     let playArmed = stages.indexOf("play") >= 0 && !handWritten && !AUTO.done(id).play;
-    let samples = [], playMs = 0, lastFrame = 0, lastSample = 0, wasRun = false;
+    let samples = [], playMs = 0, lastFrame = 0, lastSample = 0, wasRun = false, waiting = guided();      // waiting：動手那件事剛做完，答案才寫出來，等下一次播放再問
     const previousTick = context.onTick;
     let ring = [], lastRing = 0;
     context.onTick = function (dt, t) {
       if (previousTick) previousTick(dt, t);
       const nowR = performance.now();
       if (nowR - lastRing >= 150) { lastRing = nowR; ring.push(snap()); if (ring.length > 16) ring.shift(); }
-      if (!playArmed || cardOpen() || guided()) return;
+      if (guided()) { waiting = true; samples = []; playMs = 0; }
+      if (!playArmed || cardOpen() || waiting) return;
       // 進場就自動播放的穩態動畫：學生還沒碰實驗台之前不計時，免得一打開頁面就跳出問題
       if (!userAt() && root.classList.contains("is-ambient")) return;
       const now = performance.now();
@@ -843,6 +845,7 @@
       if (!root.isConnected) { clearInterval(pollPlay); clearInterval(pollParam); return; }
       const run = anyRunning();
       if (wasRun && !run && playArmed && !busy && Date.now() - userAt() > 600 && playMs > 900) firePlay(false);
+      if (waiting && !run && !guided()) waiting = false;
       wasRun = run;
       if (!run) lastFrame = 0;
     }, 250);
