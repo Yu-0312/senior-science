@@ -184,8 +184,12 @@
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
       const roadTop = H * 0.20, roadBot = H * 0.78;
-      const px = m => 40 + (m / X_MAX) * (W - 80);
-      cv.calibrate((W - 80) / X_MAX, "m");
+      const A = carA(t), B = carB(t);
+      const xa = A.x, xb = sGap.get() + B.x;
+      // 領先的車快開出畫面時，鏡頭跟著往前（以前速度調大，兩台車兩秒就都不見了）
+      const k = (W - 80) / X_MAX, cam = Math.max(0, Math.max(xa, xb) - X_MAX * 0.86);
+      const px = m => 40 + (m - cam) * k;
+      cv.calibrate(k, "m");
 
       // 俯視的雙線道公路：兩側草地與行道樹
       const AP = PL.apparatus;
@@ -193,13 +197,14 @@
       AP.ground(ctx, 0, W, roadTop, roadBot - roadTop, "asphalt");
       ctx.fillStyle = PL.theme.isLight() ? "#d9dcdf" : "#50555c";
       ctx.fillRect(0, roadTop - 4, W, 4); ctx.fillRect(0, roadBot, W, 4);
-      for (let i = 0; i < 9; i++) AP.tree(ctx, 30 + i * (W - 40) / 8, roadTop - 8, 24, 5 + i);
+      const treeGap = (W - 40) / 8, treeN = Math.floor(cam * k / treeGap);
+      for (let i = 0; i < 10; i++) AP.tree(ctx, 30 + i * treeGap - (cam * k) % treeGap, roadTop - 8, 24, 5 + (treeN + i) % 9);
       // 車道分隔虛線
       const mid = (roadTop + roadBot) / 2;
       ctx.fillStyle = PL.theme.isLight() ? "rgba(255,255,255,0.9)" : "rgba(235,235,200,0.6)";
-      for (let x = 20; x < W; x += 34) ctx.fillRect(x, mid - 1.5, 18, 3);
+      for (let x = 20 - (cam * k) % 34; x < W; x += 34) ctx.fillRect(x, mid - 1.5, 18, 3);
       // 距離刻度
-      for (let m = 0; m <= X_MAX; m += 10) {
+      for (let m = Math.ceil(cam / 10) * 10; m <= cam + X_MAX; m += 10) {
         const x = px(m);
         D.line(ctx, x, roadBot, x, roadBot + 6, PL.theme.pale(0.25), 1);
         if (m % 20 === 0) {
@@ -209,26 +214,28 @@
       }
       D.text(ctx, "x / m", W - 40, roadBot + 18, { color: PL.col("text-faint"), size: 9, align: "right" });
 
-      const A = carA(t), B = carB(t);
-      const xa = A.x, xb = sGap.get() + B.x;
       const laneA = mid + (roadBot - mid) * 0.42;
       const laneB = roadTop + (mid - roadTop) * 0.55;
 
       // 間距標註：把 Δx 畫成一段有端點的線段，而不是只印數字
       const gap = xb - xa;
       if (gap > 0.2) {
-        const y = roadTop - 14;
-        D.line(ctx, px(xa), y, px(xb), y, PL.col("warn"), 1.6);
+        const y = roadTop - 14, left = Math.max(-10, px(xa));
+        D.line(ctx, left, y, px(xb), y, PL.col("warn"), 1.6);
         D.line(ctx, px(xa), y - 5, px(xa), y + 5, PL.col("warn"), 1.6);
         D.line(ctx, px(xb), y - 5, px(xb), y + 5, PL.col("warn"), 1.6);
-        D.text(ctx, "Δx = " + PL.fmt(gap, 1) + " m", (px(xa) + px(xb)) / 2, y - 8,
+        D.text(ctx, "Δx = " + PL.fmt(gap, 1) + " m", (Math.max(0, left) + px(xb)) / 2, y - 8,
           { color: PL.col("warn"), size: 11, align: "center", weight: "700" });
       }
+      // 落後太多、已經在畫面左邊外面的車：寫出它在後面多遠
+      [["甲", xa, laneA], ["乙", xb, laneB]].forEach(([name, x, y]) => {
+        if (px(x) < -30) D.text(ctx, "← " + name + "在後面 " + PL.fmt(Math.max(xa, xb) - x, 0) + " m", 10, y + 4, { color: "#ffffff", size: 11, weight: "800" });
+      });
 
       drawCar(ctx, px(xa), laneA, CAR_A, "甲", A.v, A.stopped);
       drawCar(ctx, px(xb), laneB, CAR_B, "乙", B.v, B.stopped);
       // 把手只在 t = 0（起跑前）出現：拖的是初始條件，改了本來就會回到 t = 0
-      cg = { k: (W - 80) / X_MAX, xa: px(xa), xb: px(xb) };
+      cg = { k, xa: px(xa), xb: px(xb) };
       [[gGap, px(xb) - 22, laneB], [gVa, px(xa) + 29 + sVa.get() * 3.2, laneA], [gVb, px(xb) + 29 + sVb.get() * 3.2, laneB]]
         .forEach(([gp, x, y]) => t === 0 ? gp.place(x, y) : gp.hide());
 
@@ -275,8 +282,12 @@
     function domainX() { return { x0: 0, x1: T_MAX }; }
 
     function drawXT(c) {
+      const tc = catchTime();
+      // 追得上就看到交點為止；追不上就把 12 秒的路程都放進來
+      const xTop = tc != null && tc <= T_MAX ? carA(tc).x * 1.25 : Math.max(carA(T_MAX).x, sGap.get() + carB(T_MAX).x);
+      const yTop = Math.max(X_MAX, Math.ceil(xTop / 40) * 40);
       const g = PL.graph(c, { x: 52, y: 16, w: c.W - 68, h: c.H - 44 },
-        Object.assign(domainX(), { y0: 0, y1: Math.max(60, X_MAX) }));
+        Object.assign(domainX(), { y0: 0, y1: yTop }));
       g.frame({ xlabel: "t (s)", ylabel: "x (m)" });
       g.grid(6, 4);
       const pa = [], pb = [];
@@ -287,15 +298,14 @@
       }
       g.curve(pa, { color: CAR_A, width: 2.4 });
       g.curve(pb, { color: CAR_B, width: 2.4 });
-      const tc = catchTime();
       if (tc != null && tc <= T_MAX) {
         g.dot(tc, carA(tc).x, { color: PL.col("ok"), glow: PL.col("ok"), r: 6 });
-        g.label(tc, carA(tc).x + X_MAX * 0.06, "追上 t = " + PL.fmt(tc, 2) + " s",
+        g.label(tc, carA(tc).x + yTop * 0.06, "追上 t = " + PL.fmt(tc, 2) + " s",
           { color: PL.col("ok"), size: 10 });
       }
       g.vline(t, { color: PL.theme.pale(0.4), dash: [4, 3], width: 1 });
-      g.label(0.2, X_MAX * 0.94, "甲（後車）", { color: CAR_A, size: 10 });
-      g.label(0.2, X_MAX * 0.86, "乙（前車）", { color: CAR_B, size: 10 });
+      g.label(0.2, yTop * 0.94, "甲（後車）", { color: CAR_A, size: 10 });
+      g.label(0.2, yTop * 0.86, "乙（前車）", { color: CAR_B, size: 10 });
     }
 
     function drawVT(c) {

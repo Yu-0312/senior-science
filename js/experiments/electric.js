@@ -117,11 +117,11 @@
         ctx.fillStyle = "rgba(214,232,246,0.55)"; ctx.fillRect(x - 3, cy + rr, 6, benchY - 6 - cy - rr);
         ctx.strokeStyle = "rgba(120,150,180,0.6)"; ctx.lineWidth = 1; ctx.strokeRect(x - 3.5, cy + rr, 7, benchY - 6 - cy - rr);
         AP.steel(ctx, x - 18, benchY - 6, 36, 6, -6);
-        ctx.save(); ctx.globalAlpha = 0.3; D.disc(ctx, x, cy, rr + 4, { fill: q >= 0 ? POS : NEG, glow: q >= 0 ? POS : NEG, glowSize: 14 }); ctx.restore();
+        if (q) { ctx.save(); ctx.globalAlpha = 0.3; D.disc(ctx, x, cy, rr + 4, { fill: q > 0 ? POS : NEG, glow: q > 0 ? POS : NEG, glowSize: 14 }); ctx.restore(); }
         AP.sportBall(ctx, x, cy, rr, "steel");
         const n = Math.min(10, Math.round(Math.abs(q) * 2));
         for (let i = 0; i < n; i++) { const a = i / n * TAU - Math.PI / 2; D.text(ctx, q >= 0 ? "+" : "−", x + Math.cos(a) * rr * 0.62, cy + Math.sin(a) * rr * 0.62 + 4, { color: q >= 0 ? "#b3261e" : "#1d4ed8", size: 10, align: "center", weight: "800" }); }
-        D.text(ctx, (q >= 0 ? "+" : "−") + Math.abs(q) + " μC", x, cy - rr - 8, { color: q >= 0 ? POS : NEG, size: 11, align: "center", weight: "800" });
+        D.text(ctx, (q > 0 ? "+" : q < 0 ? "−" : "") + Math.abs(q) + " μC", x, cy - rr - 8, { color: q > 0 ? POS : q < 0 ? NEG : PL.col("text-dim"), size: 11, align: "center", weight: "800" });
       };
       ball(x1, q1, r1); ball(x2, q2, r2);
       grip.place(x2, (cy + benchY) / 2 + 10);
@@ -556,7 +556,7 @@
       const { ctx } = cv;
       // 圓形金屬框電表（實物級）；frac 帶動指針，指針用阻尼追隨器擺到讀數
       const f = needle.update(PL.clamp(value / max, 0, 1), dt, clock.running);
-      AP.meter(ctx, x, y, 30, PL.clamp(f, 0, 1.03), label);
+      AP.meter(ctx, x, y, 30, PL.clamp(f, 0, 1.03), label, { max });
       D.text(ctx, PL.fmt(value, value < 1 ? 3 : 2) + " " + unit, x, y + 54, { color: PL.col("text-dim"), size: 10, align: "center" });
     }
     function draw(dt) {
@@ -785,7 +785,7 @@
         const over = value > limit + 1e-8;
         // 超出檔位時指針打到底（略超過滿刻度），沒有超出時阻尼擺到讀數
         const f = needle.update(over ? 1.04 : PL.clamp(value / limit, 0, 1), dt, clock.running);
-        AP.meter(ctx, x, y, 26, PL.clamp(f, 0, 1.04), label);
+        AP.meter(ctx, x, y, 26, PL.clamp(f, 0, 1.04), label, { max: limit });
         D.text(ctx, over ? "超出範圍！" : PL.fmt(value, 2) + " " + unit, x, y + 50, { color: over ? PL.col("danger") : PL.col("text"), size: 11, align: "center", weight: "700" });
         D.text(ctx, "範圍 0–" + PL.fmt(limit, 1) + " " + unit, x, y + 64, { color: PL.col("text-dim"), size: 9, align: "center" });
       };
@@ -1255,7 +1255,7 @@
       grip.place(kx + uy * 12, ky - ux * 12);
       // 檢流計指針：有轉動慣量與阻尼，平衡時晃一晃後停在零點
       const nf = needle.update(PL.clamp(0.5 + diff * 2, 0, 1), dt, clock.running);
-      AP.meter(ctx, cx, cy - 6, 22, PL.clamp(nf, 0, 1), "G");
+      AP.meter(ctx, cx, cy - 6, 22, PL.clamp(nf, 0, 1), "G", { marks: ["−", "0", "+"] });
       [T, B, Ln, Rn].forEach(p => AP.brassDisc(ctx, p.x, p.y, 4));
       const balanced = Math.abs(R1 * Rx - R2 * R3) < 0.5;
       if (balanced) D.text(ctx, "檢流計支路電流 = 0", cx, cy + 46, { color: PL.col("ok"), size: 11, align: "center", weight: "700" });
@@ -1316,9 +1316,15 @@
       const pg = ctx.createLinearGradient(0, cy - gap / 2 - 8, 0, cy - gap / 2);
       pg.addColorStop(0, "rgb(110,116,132)"); pg.addColorStop(1, "rgb(180,188,204)");
       ctx.fillStyle = pg;
-      D.rect(ctx, plateL, cy - gap / 2 - 8, plateR - plateL, 8, { fill: POS }); D.text(ctx, "＋", plateL - 14, cy - gap / 2, { color: POS, size: 13 });
-      D.rect(ctx, plateL, cy + gap / 2, plateR - plateL, 8, { fill: NEG }); D.text(ctx, "－", plateL - 14, cy + gap / 2 + 12, { color: NEG, size: 13 });
-      for (let x = plateL + 20; x < plateR; x += 40) D.arrow(ctx, x, cy - gap / 2, x, cy + gap / 2, { color: "rgba(77,182,170,0.28)", width: 1 });
+      // 電壓的正負決定哪一片是正極板，電場箭頭跟著反向；以前固定上正下負，電壓調成負的，電子就畫成往負極板跑
+      const topPos = E >= 0, off = E === 0, side = pos => off ? "rgb(140,148,162)" : pos ? POS : NEG;
+      D.rect(ctx, plateL, cy - gap / 2 - 8, plateR - plateL, 8, { fill: side(topPos) });
+      D.rect(ctx, plateL, cy + gap / 2, plateR - plateL, 8, { fill: side(!topPos) });
+      if (!off) {
+        D.text(ctx, topPos ? "＋" : "－", plateL - 14, cy - gap / 2, { color: side(topPos), size: 13 });
+        D.text(ctx, topPos ? "－" : "＋", plateL - 14, cy + gap / 2 + 12, { color: side(!topPos), size: 13 });
+        for (let x = plateL + 20; x < plateR; x += 40) D.arrow(ctx, x, cy + (topPos ? -1 : 1) * gap / 2, x, cy + (topPos ? 1 : -1) * gap / 2, { color: "rgba(77,182,170,0.5)", width: 1 });
+      }
       // 螢光屏：右側綠色刻度屏
       const scrX = W - 58;
       const sg = ctx.createLinearGradient(scrX, 0, scrX + 14, 0);

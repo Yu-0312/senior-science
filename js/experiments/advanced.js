@@ -186,7 +186,7 @@
     const benchY = H * 0.88;
     AP.labRoom(ctx, W, H, benchY, {});
     const thr = th * Math.PI / 180, xA = 60 * s;
-    const len = Math.min((W - 130 * s) / Math.cos(thr), (benchY - 80 * s) / Math.sin(thr));
+    const len = Math.min((W - 130 * s) / Math.cos(thr), (benchY - 106 * s) / Math.sin(thr));      // 斜坡最陡時，頂端還在左上角的讀數下面
     const xB = xA + len * Math.cos(thr), yA = benchY - 6 * s - len * Math.sin(thr), yB = benchY - 6 * s;
     const nx = Math.sin(thr), ny = -Math.cos(thr);
     AP.poly(ctx, [{ x: xA, y: yA }, { x: xB, y: yB }, { x: xB, y: yB + 8 * s }, { x: xA, y: yA + 8 * s }], "rgb(196,150,96)", "rgba(90,60,30,0.7)");
@@ -393,8 +393,9 @@
     const zx = cx0 + cw / 2, zy = cy0 + ch * 0.46, zg = gapMm * 7 * s;
     ctx.fillStyle = "rgb(120,126,136)"; ctx.fillRect(cx0 + 14 * s, zy - 10 * s, zx - zg / 2 - cx0 - 14 * s, 20 * s); ctx.fillRect(zx + zg / 2, zy - 10 * s, cx0 + cw - 14 * s - zx - zg / 2, 20 * s);
     for (let mm = 0; mm <= 10; mm++) { const x = zx - 35 * s + mm * 7 * s; D.line(ctx, x, zy + 14 * s, x, zy + (mm % 5 ? 18 : 22) * s, PL.col("text-dim"), 1); }
-    D.text(ctx, "伸縮縫放大：剩 " + PL.fmt(gapMm, 1) + " mm（原本 10 mm）", cx0 + 10 * s, cy0 + 16 * s, { color: PL.col("text"), size: 10.5, weight: "700" });
-    D.text(ctx, buckle > 0 ? "縫隙用完 → 鐵軌擠壓挫曲！" : "ΔL = αL₀ΔT = " + PL.fmt(dL, 2) + " mm", cx0 + 10 * s, cy0 + ch - 12 * s, { color: buckle > 0 ? PL.col("danger") : PL.col("text-dim"), size: 10.5, weight: "700" });
+    const slim = cw < 215;      // 手機上卡片窄，只留數字
+    D.text(ctx, slim ? "縫剩 " + PL.fmt(gapMm, 1) + " mm" : "伸縮縫放大：剩 " + PL.fmt(gapMm, 1) + " mm（原本 10 mm）", cx0 + 10 * s, cy0 + 16 * s, { color: PL.col("text"), size: 10.5, weight: "700" });
+    D.text(ctx, buckle > 0 ? (slim ? "縫用完 → 挫曲！" : "縫隙用完 → 鐵軌擠壓挫曲！") : "ΔL = αL₀ΔT = " + PL.fmt(dL, 2) + " mm", cx0 + 10 * s, cy0 + ch - 12 * s, { color: buckle > 0 ? PL.col("danger") : PL.col("text-dim"), size: 10.5, weight: "700" });
     AP.lcd(ctx, W - 150 * s, 20, 132 * s, 24 * s, "ΔT = " + PL.fmt(dT, 0) + " K", { color: "rgb(255,170,90)" });
     label(ctx, 20, 18, "伸長量 ΔL", PL.fmt(dL, 2) + " mm", 110, c);
   };
@@ -833,7 +834,7 @@
     const cw = Math.min(W * 0.24, 190 * s), ch = Math.min(H * 0.5, 210 * s), cx0 = W - cw - 14 * s, cy0 = H * 0.3;
     AP.infoCard(ctx, cx0, cy0, cw, ch);
     D.text(ctx, "能帶圖", cx0 + 10 * s, cy0 + 16 * s, { color: PL.col("text"), size: 10.5, weight: "700" });
-    const gapPx = (Eg / 3.4) * (ch - 70 * s), cb = cy0 + 34 * s, vb = cb + gapPx;
+    const gapPx = (Eg / 3.4) * (ch - 88 * s), cb = cy0 + 34 * s, vb = cb + gapPx;
     ctx.fillStyle = "rgba(80,140,230,0.35)"; ctx.fillRect(cx0 + 16 * s, cb - 10 * s, cw - 32 * s, 10 * s);
     ctx.fillStyle = "rgba(230,120,80,0.35)"; ctx.fillRect(cx0 + 16 * s, vb, cw - 32 * s, 10 * s);
     D.text(ctx, "導帶", cx0 + cw - 18 * s, cb - 13 * s, { color: PL.col("text-dim"), size: 9.5, align: "right" });
@@ -848,7 +849,8 @@
       for (let i = 0; i <= 24; i++) { const x = cx0 + cw * 0.68 + i * 2 * s, y = (cb + vb) / 2 + Math.sin(i * 1.2 - t * 12) * 4 * s; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.stroke();
     }
-    D.text(ctx, "λ = 1240 / E_g = " + PL.fmt(lam, 0) + " nm" + (inv ? (lam < 380 ? "（紫外）" : "（紅外）") : ""), cx0 + 10 * s, cy0 + ch - 12 * s, { color: PL.col("text"), size: 10, weight: "700" });
+    D.text(ctx, (cw < 170 ? "λ = " : "λ = 1240 / E_g = ") + PL.fmt(lam, 0) + " nm", cx0 + 10 * s, cy0 + ch - (inv ? 22 : 12) * s, { color: PL.col("text"), size: 10, weight: "700" });
+    if (inv) D.text(ctx, lam < 380 ? "（紫外線，眼睛看不到）" : "（紅外線，眼睛看不到）", cx0 + 10 * s, cy0 + ch - 7 * s, { color: PL.col("text-dim"), size: 9.5 });
     label(ctx, 20, 18, "發光波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
   };
 

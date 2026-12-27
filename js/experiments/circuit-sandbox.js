@@ -96,7 +96,7 @@
     const rP = PL.ui.readout(L.readouts, { label: "燈泡功率", unit: "W" });
 
     /* ---------------- 電路求解（MNA） ---------------- */
-    const BULB_R = 6, BULB_P_MAX = 9, E_R = 0.3, WIRE_R = 0.02;
+    const BULB_R = 6, BULB_P_MAX = 9, E_R = 0.3, WIRE_R = 0.02, A_MAX = 1.5;
     function solve() {
       const E = sE.get();
       // 節點：只統計有接線的接線柱
@@ -239,8 +239,8 @@
       // 閘刀開關（斷路時閘刀翹起）
       AP.knifeSwitch(ctx, GEO.sw.cx, GEO.sw.baseY, GEO.sw.w, swClosed ? 0 : 1);
       // 電表：指針由解出的電流/電壓驅動
-      AP.meter(ctx, GEO.ammeter.cx, GEO.ammeter.cy, GEO.ammeter.r, PL.clamp(sol.aI / 1.5, 0, 1), "A");
-      AP.meter(ctx, GEO.voltmeter.cx, GEO.voltmeter.cy, GEO.voltmeter.r, PL.clamp(sol.vV / 6, 0, 1), "V");
+      AP.meter(ctx, GEO.ammeter.cx, GEO.ammeter.cy, GEO.ammeter.r, PL.clamp(sol.aI / A_MAX, 0, 1.04), "A", { max: A_MAX });
+      AP.meter(ctx, GEO.voltmeter.cx, GEO.voltmeter.cy, GEO.voltmeter.r, PL.clamp(sol.vV / 10, 0, 1.04), "V", { max: 10 });      // 電池調得到 9 V，滿刻度要比它大
       // 燈泡
       const bright = burnt ? 0 : PL.clamp(sol.bulbP / BULB_P_MAX, 0, 1);
       AP.bulb(ctx, GEO.bulb.cx, GEO.bulb.cy, GEO.bulb.r, bright);
@@ -291,6 +291,7 @@
       if (sol.short) { msg = "短路！" + PL.fmt(sol.batI, 1) + " A 流過電池，電池會發燙甚至損壞，快把這條線拆掉"; tint = PL.col("danger"); }
       else if (burnt) { msg = "燈泡燒毀了，按「換新燈泡」再玩"; tint = PL.col("danger"); }
       else if (sol.bulbP > BULB_P_MAX) { msg = "功率 " + PL.fmt(sol.bulbP, 1) + " W 超過額定 " + BULB_P_MAX + " W，燈絲燒斷了"; tint = PL.col("danger"); }
+      else if (sol.aI > A_MAX) { msg = "安培計超過滿刻度 " + A_MAX + " A：真的電表會打壞，先把可變電阻調大"; tint = PL.col("warn"); }
       else if (!wires.length) { msg = "點擊兩個接線柱（銅色小圓點）開始接線"; tint = PL.col("text-dim"); }
       if (msg) D.text(ctx, msg, W / 2, view === "schematic" ? 42 : 22, { color: tint, size: 12, align: "center", weight: "700" });
       if (sol.short) shortFlash = 1;

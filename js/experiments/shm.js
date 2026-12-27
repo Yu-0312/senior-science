@@ -74,16 +74,16 @@
 
       // x–t、v÷ω–t、a÷ω²–t 三線同軸：除以 ω、ω² 後三條振幅都是 A，相位關係直接可讀
       const bx = 40, by = 158, bw = W - 80, bh = H - by - 14, Tw = TAU / w;
-      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: Tw, y0: -A * 1.15, y1: A * 1.15 });
+      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: Math.max(0, t - Tw), x1: Math.max(Tw, t), y0: -A * 1.15, y1: A * 1.15 });      // 第一個週期從左邊畫起，之後整個窗往前捲
       g.frame({ title: "x（藍）・v÷ω（紫，超前 90°）・a÷ω²（橙，反相）", xlabel: "t (s)" }); g.grid(4, 2);
       const win = hist.filter(h => h[0] > t - Tw);
-      const xs = win.map(h => [h[0] - (t - Tw), h[1]]);
-      const vs = win.map(h => [h[0] - (t - Tw), h[2] / w]);
-      const as = win.map(h => [h[0] - (t - Tw), h[3] / (w * w)]);
+      const xs = win.map(h => [h[0], h[1]]);
+      const vs = win.map(h => [h[0], h[2] / w]);
+      const as = win.map(h => [h[0], h[3] / (w * w)]);
       if (xs.length > 1) g.curve(as, { color: PL.col("warn"), width: 1.4, dash: [5, 4] });
       if (xs.length > 1) g.curve(vs, { color: PL.col("accent-3"), width: 1.6 });
       if (xs.length > 1) g.curve(xs, { color: MC(), width: 2.2 });
-      g.dot(Tw, x, { color: MC(), glow: MC() });
+      g.dot(t, x, { color: MC(), glow: MC() });
       rT.set(TAU / w, 2); rX.set(x, 2); rV.set(v, 2); rA.set(a, 2); rF.set(F, 2);
       // 實測週期：往上過零的間隔平均；至少兩個間隔才顯示，避免開場誤導
       if (crossGaps.length >= 2) {
@@ -189,7 +189,7 @@
       // 振子
       /*
        * sc 以滑桿上限為準的固定比例尺：振幅變大，振子真的跑更遠。
-       * 能量圖的座標軸同樣固定，兩根滑桿的作用都看得出來。
+       * 能量圖的橫軸同樣固定；縱軸分檔，不然 k、A 小的時候整張圖會貼在底線上。
        */
       const A_MAX = 2, K_MAX = 40;
       const AP = PL.apparatus;
@@ -208,13 +208,13 @@
       geo = { eqX, sc }; grip.place(mx, railY - 16);
       // 能量對位置 圖
       const bx = 40, by = 120, bw = W - 80, bh = H - by - 16;
-      const E_MAX = 0.5 * K_MAX * A_MAX * A_MAX;
-      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: -A_MAX, x1: A_MAX, y0: 0, y1: E_MAX * 1.05 });
-      g.frame({ title: "能量對位置：K=½k(A²−x²)，U=½kx²", xlabel: "x (m)" }); g.grid(4, 4);
+      const E_MAX = [1, 2, 4, 8, 12, 24, 48].find(q => E * 1.12 <= q) || 0.5 * K_MAX * A_MAX * A_MAX * 1.05;
+      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: -A_MAX, x1: A_MAX, y0: 0, y1: E_MAX });
+      g.frame({ title: "能量對位置：K=½k(A²−x²)，U=½kx²", xlabel: "x (m)", ylabel: "能量 (J)" }); g.grid(4, 4);
       g.fn(xx => 0.5 * k * xx * xx, { color: MC(), width: 2 });                 // U
       g.fn(xx => 0.5 * k * (A * A - xx * xx), { color: PL.col("accent-2"), width: 2 }); // K
       g.hline(E, { color: PL.col("ok"), dash: [4, 3], width: 1.5 });
-      g.label(-A + 0.05, E, "總能 E", { color: PL.col("ok"), size: 10, dy: -4 });
+      g.label(Math.max(-A + 0.05, -1.55), E, "總能 E", { color: PL.col("ok"), size: 10, dy: -4 });
       g.dot(x, U, { color: MC(), glow: MC() }); g.dot(x, K, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
       rE.set(E, 1); rK.set(K, 1); rU.set(U, 1);
     }

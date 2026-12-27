@@ -370,10 +370,12 @@
     const src = () => [{ x: X1, y: Y0, q: sQ1.get() * 1e-6 }, { x: X1 + sD.get() / 100, y: Y0, q: sQ2.get() * 1e-6 }];
     function field(x, y, S) {
       let V = 0, ex = 0, ey = 0;
-      S.forEach(c => { const dx = x - c.x, dy = y - c.y, r = Math.max(Math.hypot(dx, dy), 0.012), f = KC * c.q / (r * r * r); V += KC * c.q / r; ex += f * dx; ey += f * dy; });
+      // 金屬球：外面和點電荷一樣，裡面電場是零、電位等於球面的電位
+      S.forEach(c => { const dx = x - c.x, dy = y - c.y, r = Math.hypot(dx, dy); if (r < RS) { V += KC * c.q / RS; return; } const f = KC * c.q / (r * r * r); V += KC * c.q / r; ex += f * dx; ey += f * dy; });
       return { V, ex, ey };
     }
     const P = { x: 0.48, y: 0.14, vx: 0, vy: 0, ax: 0, ay: 0 };
+    let works = { key: "" };
     let moving = false, stuck = "", U0 = 0, trail = [], B = { x: 1.02, y: 0.5 }, gridKey = "", grid = new Float64Array(NXg * NYg), escale = 10;
     function accel(S) { const f = field(P.x, P.y, S); P.ax = qs * QT * f.ex / MS; P.ay = qs * QT * f.ey / MS; }
     function resetPuck() {
@@ -409,10 +411,22 @@
       if (!last || Math.hypot(P.x - last[0], P.y - last[1]) > 0.006) { trail.push([P.x, P.y]); if (trail.length > 400) trail.shift(); }
     }
     function workAlong(pt, S) {
-      let W = 0, prev = pt(0);
-      for (let i = 1; i <= 500; i++) {
-        const c = pt(i / 500), f = field((prev.x + c.x) / 2, (prev.y + c.y) / 2, S);
-        W += qs * QT * (f.ex * (c.x - prev.x) + f.ey * (c.y - prev.y)); prev = c;
+      /*
+       * 沿路把 F·Δs 加起來。電荷旁邊的電場變化很快、穿過球面時還會突然變成零，等距切 500 段會差到一倍以上，
+       * 「和路徑無關」反而被自己算出來的數字推翻；所以變化大的地方自動對半切細（自適應辛普森積分）。
+       */
+      const h = 1e-6, g = u => {
+        const a = pt(Math.max(0, u - h)), b = pt(Math.min(1, u + h)), p = pt(u), f = field(p.x, p.y, S), k = 1 / (Math.min(1, u + h) - Math.max(0, u - h));
+        return qs * QT * (f.ex * (b.x - a.x) + f.ey * (b.y - a.y)) * k;
+      };
+      const part = (a, b, fa, fm, fb, whole, n) => {
+        const m = (a + b) / 2, fl = g((a + m) / 2), fr = g((m + b) / 2), l = (m - a) / 6 * (fa + 4 * fl + fm), r = (b - m) / 6 * (fm + 4 * fr + fb);
+        return n <= 0 || Math.abs(l + r - whole) < 1e-9 ? l + r : part(a, m, fa, fl, fm, l, n - 1) + part(m, b, fm, fr, fb, r, n - 1);
+      };
+      let W = 0;
+      for (let i = 0; i < 40; i++) {
+        const a = i / 40, b = (i + 1) / 40, fa = g(a), fm = g((a + b) / 2), fb = g(b);
+        W += part(a, b, fa, fm, fb, (b - a) / 6 * (fa + 4 * fm + fb), 26);
       }
       return W;
     }
@@ -486,13 +500,18 @@
           const cxp = mx + nx * 0.24, cyp = my + ny * 0.24;
           const p1 = u => ({ x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u });
           const p2 = u => ({ x: (1 - u) * (1 - u) * A.x + 2 * u * (1 - u) * cxp + u * u * B.x, y: (1 - u) * (1 - u) * A.y + 2 * u * (1 - u) * cyp + u * u * B.y });
-          W1 = workAlong(p1, S); W2 = workAlong(p2, S);
+          const wk = [A.x, A.y, B.x, B.y, qs, S[0].q, S[1].q, S[1].x].join("|");      // 兩個端點和電荷沒動就不用重算
+          if (wk !== works.key) works = { key: wk, a: workAlong(p1, S), b: workAlong(p2, S) };
+          W1 = works.a; W2 = works.b;
           ctx.setLineDash([4, 4]); ctx.lineWidth = 2;
           ctx.strokeStyle = PL.col("accent-2"); ctx.beginPath(); ctx.moveTo(X(A.x), Y(A.y)); ctx.lineTo(X(B.x), Y(B.y)); ctx.stroke();
           ctx.strokeStyle = PL.col("accent-3"); ctx.beginPath(); ctx.moveTo(X(A.x), Y(A.y)); ctx.quadraticCurveTo(X(cxp), Y(cyp), X(B.x), Y(B.y)); ctx.stroke();
           ctx.setLineDash([]);
-          D.text(ctx, "①", X(A.x + (B.x - A.x) * 0.3) + 5, Y(A.y + (B.y - A.y) * 0.3) - 5, { color: PL.col("accent-2"), size: 12 * fz, weight: "800" });
-          D.text(ctx, "②", X(p2(0.5).x) + 4, Y(p2(0.5).y) - 4, { color: PL.col("accent-3"), size: 12 * fz, weight: "800" });
+          // 編號放在離兩個電量標籤最遠的那一段
+          const far = (p, us) => us.map(u => { const q = p(u), qx = X(q.x), qy = Y(q.y); return { qx, qy, d: Math.min(60, ...S.map(c => Math.hypot((qx - X(c.x)) * 0.6, qy - Y(c.y) - RS * s - 20))) }; }).sort((a, b) => b.d - a.d)[0];
+          const n1 = far(p1, [0.3, 0.5, 0.7]), n2 = far(p2, [0.5, 0.35, 0.65]);
+          D.text(ctx, "①", n1.qx + 5, n1.qy - 5, { color: PL.col("accent-2"), size: 12 * fz, weight: "800" });
+          D.text(ctx, "②", n2.qx + 4, n2.qy - 4, { color: PL.col("accent-3"), size: 12 * fz, weight: "800" });
           D.disc(ctx, X(B.x), Y(B.y), 6, { fill: PL.col("panel-solid"), stroke: PL.col("text"), width: 2 });
           D.text(ctx, "B", X(B.x) + 9, Y(B.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
           D.text(ctx, "A", X(A.x) - 22, Y(A.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
@@ -524,9 +543,9 @@
         const crowded = fz > 1 && layers.indexOf("path") >= 0;      // 手機上放兩行就好
         if (!crowded) D.text(ctx, fz > 1 ? "V = kQ/r　　U = qV" : "V = kQ/r　U = qV　W_A→B = q(V_A − V_B) = −ΔU", 24, by + 22, { size: 12.5 * fz, weight: "800", color: PL.col("text") });
         if (layers.indexOf("path") >= 0) {
-          D.text(ctx, "路徑① W = " + (W1 * 1e3).toFixed(2) + " mJ　路徑② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + (crowded ? 26 : 42), { size: 11.5 * Math.min(fz, 1.15), color: PL.col("text") });
+          D.text(ctx, crowded ? "功：① " + (W1 * 1e3).toFixed(2) + "　② " + (W2 * 1e3).toFixed(2) + " mJ" : "路徑① W = " + (W1 * 1e3).toFixed(2) + " mJ　路徑② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + (crowded ? 26 : 42), { size: 11.5 * Math.min(fz, 1.15), color: PL.col("text") });
           D.text(ctx, fz > 1 ? "兩條路徑作的功一樣多" : "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 電力作功與路徑無關", 24, by + (crowded ? 54 : 60), { size: 11.5 * fz, color: PL.col("ok"), weight: "700" });
-        } else D.text(ctx, "正電荷往電位低處加速；負電荷往電位高處加速", 24, by + 46, { size: 11.5 * Math.min(fz, 1.3), color: PL.col("text-dim") });
+        } else (fz > 1 ? ["正電荷往電位低處加速", "負電荷往電位高處加速"] : ["正電荷往電位低處加速；負電荷往電位高處加速"]).forEach((q, i) => D.text(ctx, q, 24, by + 46 + i * 20, { size: 11.5 * Math.min(fz, 1.3), color: PL.col("text-dim") }));
         const ex0 = 404, ew = VW - 14 - ex0;
         AP.infoCard(ctx, ex0, by, ew, bh);
         const zx = ex0 + 108 + (ew - 180) / 2, half = (ew - 180) / 2, bars = [["U = qV", U * 1e3, U >= 0 ? POS : NEG], ["K", K * 1e3, "#27ae60"], ["U + K", (U + K) * 1e3, PL.col("text-dim")]];
@@ -1070,7 +1089,8 @@
         const lc = light() ? "rgba(40,92,196,0.78)" : "rgba(140,190,255,0.78)";
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, BENCH); ctx.clip();
         ctx.strokeStyle = lc; ctx.lineWidth = 1.3;
-        flines.forEach(pl => [1, -1].forEach(sg => {
+        // 沒有電流就沒有磁場：電流調到 0 時不畫磁力線，也不標 N、S
+        if (I > 0) flines.forEach(pl => [1, -1].forEach(sg => {
           ctx.beginPath(); pl.forEach((p, i) => { const px = X(p[0]), py = CY - sg * p[1] * S; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
           [0.12, 0.5, 0.86].forEach(u => {
             const i = Math.floor(u * (pl.length - 2)), a = pl[i], b = pl[i + 1];
@@ -1083,8 +1103,10 @@
         ctx.restore();
         steel(ctx, xl, Rp); steel(ctx, xr, Rp);
         const nR = dirS > 0;
-        D.text(ctx, nR ? "S" : "N", xl - 16, CY + 6, { size: 17, align: "center", weight: "800", color: nR ? NEG : POS });
-        D.text(ctx, nR ? "N" : "S", xr + 16, CY + 6, { size: 17, align: "center", weight: "800", color: nR ? POS : NEG });
+        if (I > 0) {
+          D.text(ctx, nR ? "S" : "N", xl - 16, CY + 6, { size: 17, align: "center", weight: "800", color: nR ? NEG : POS });
+          D.text(ctx, nR ? "N" : "S", xr + 16, CY + 6, { size: 17, align: "center", weight: "800", color: nR ? POS : NEG });
+        } else D.text(ctx, "沒有電流，就沒有磁場", CX, CY - Rp - 16, { size: 12, align: "center", weight: "700", color: PL.col("warn") });
         // 電源、特斯拉計與導線
         const ps = AP.powerSupply(ctx, 18, BENCH - 66, 150, 62, I.toFixed(2) + " A", { label: "直流電源", knob: I / 3 });
         AP.cable(ctx, [ps.red, { x: xl + rx, y: CY + Rp }], "rgb(200,46,40)", 2.2, 16);
@@ -1105,9 +1127,9 @@
         while (tgt - needle.value < -Math.PI) tgt += TAU;
         AP.compass(ctx, cx, cy, 17, needle.update(tgt, dt, running));
         const fz = cv.W < 520 ? 1.4 : 1;      // 手機上整張圖縮小，字跟著放大
-        D.text(ctx, "指南針 N 極指向磁場方向", cx, cy - 23, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
+        D.text(ctx, "指南針 N 極指向磁場方向", clamp(cx, 90, VW - 90), cy > 60 ? cy - 31 : cy + 42, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
         // 畫布上的關鍵式
-        AP.infoCard(ctx, 14, 10, 262, 50);
+        AP.infoCard(ctx, 14, 10, fz > 1 ? 322 : 262, 50);
         D.text(ctx, "B = μ₀nI，n = N/L", 24, 30, { size: 14 * Math.min(fz, 1.2), weight: "800", color: PL.col("text") });
         D.text(ctx, "右手四指沿電流，拇指指向 N 極", 24, 50, { size: 11 * fz, color: PL.col("text-dim") });
         // B–x 圖（橫軸與上方實景對齊）

@@ -172,16 +172,20 @@
         h: x => 5.2 * Math.pow((x - 12) / 12, 2) + 0.4,
         note: "最低點速度最快，兩側等高處速度相同。"
       },
+      /*
+       * 小丘和雙丘的左邊都要有一面坡：滑板者是從靜止放開的，起點不夠高就翻不過山。
+       * 以前小丘的左邊是平地、雙丘的第二座山比起點高，兩種都永遠翻不過去，說明寫的情形根本看不到。
+       */
       hill: {
         label: "小丘",
         length: 24,
-        h: x => 0.4 + 4.6 * Math.exp(-Math.pow((x - 12) / 3.4, 2)),
-        note: "能量不夠就翻不過去，會在半山腰倒退回來。"
+        h: x => 0.4 + 5.6 * (Math.exp(-Math.pow(x / 4, 2)) + Math.exp(-Math.pow((24 - x) / 4, 2))) + 3 * Math.exp(-Math.pow((x - 12) / 2.4, 2)),
+        note: "能量不夠就翻不過去，會在半山腰倒退回來。把起始位置往左（高處）移，再放一次。"
       },
       double: {
-        label: "雙谷",
+        label: "雙丘",
         length: 26,
-        h: x => 3.2 + 2.6 * Math.cos((x - 3) * 0.52) + 0.02 * x,
+        h: x => 0.4 + 5.6 * (Math.exp(-Math.pow(x / 5, 2)) + Math.exp(-Math.pow((26 - x) / 3.4, 2))) + 1.8 * Math.exp(-Math.pow((x - 9.8) / 1.9, 2)) + 3 * Math.exp(-Math.pow((x - 16.4) / 2, 2)),
         note: "起伏多次，但只要沒有摩擦，回到同高度速度就一樣。"
       },
       ramp: {
@@ -228,7 +232,7 @@
 
     PL.ui.note(L.controls,
       "先把摩擦設成 0，注意三根長條的總和一直不變，不管軌道怎麼起伏。" +
-      "接著把摩擦調大：總力學能會一路轉成熱能，最後滑板者停下來，但四根長條的總和仍然守恆。" +
+      "接著把摩擦調大：動能會一路轉成熱能，最後滑板者停下來，但三根長條加起來還是一樣高。" +
       "再把質量從 20 改到 90 kg，看看到達最低點的速率會不會改變。");
 
     const rH = PL.ui.readout(L.readouts, { label: "高度 h", unit: "m" });
@@ -410,8 +414,11 @@
       if (layers.has("ref")) {
         const h0 = height(Math.min(sStart.get(), tk.length - 1));
         D.line(ctx, 24, py(h0), W - 24, py(h0), PL.theme.pale(0.22), 1, [5, 4]);
-        D.text(ctx, "起始高度 " + PL.fmt(h0, 1) + " m", W - 28, py(h0) - 6,
-          { color: PL.col("text-faint"), size: 10, align: "right" });
+        // U 型谷的右邊是坡道和能量卡片，改寫在兩側坡道中間
+        const mid = W < 600 || trackKey === "valley";
+        const lx = mid ? px(tk.length * 0.5) : py(h0) < 216 && layers.has("bars") ? W - 152 : W - 28, onHead = Math.abs(px(s) - lx) < 60 && Math.abs(height(s) - h0) < 1.2;
+        D.text(ctx, "起始高度 " + PL.fmt(h0, 1) + " m", lx, py(h0) - (onHead ? 66 : 6),      // 人就站在標籤上時寫到頭頂上面
+          { color: PL.col("text-dim"), size: 10, align: mid ? "center" : "right" });
       }
 
       if (layers.has("trail")) {
@@ -481,16 +488,22 @@
       }
 
       // 推到極端時的合理反應
-      if (fellOff) {
+      if (fellOff && trackKey === "ramp") {
+        D.text(ctx, sFric.get() > 0 ? "滑到底了：少掉的位能變成動能和熱能" : "滑到底了：少掉的位能全部變成動能", W / 2, topY + 14,
+          { color: PL.col("ok"), size: 13, align: "center", weight: "700" });
+      } else if (fellOff) {
         D.text(ctx, "衝出軌道了！降低起始高度或加一點摩擦再試一次", W / 2, topY + 14,
           { color: PL.col("danger"), size: 13, align: "center", weight: "700" });
       } else if (stopped) {
-        D.text(ctx, "摩擦把力學能全部轉成熱能，停下來了", W / 2, topY + 14,
+        D.text(ctx, thermal < 0.5 ? "這裡的坡太平，靜摩擦力撐得住，放開也不會滑" : "動能都被摩擦轉成熱能，停下來了", W / 2, topY + 14,
+          { color: PL.col("warn"), size: 13, align: "center", weight: "700" });
+      } else if (running && !v && Math.abs(slope(s)) < 1e-6) {
+        D.text(ctx, "這裡剛好是平的，放開也不會滑", W / 2, topY + 14,
           { color: PL.col("warn"), size: 13, align: "center", weight: "700" });
       }
 
       PL.ui.caption(cv, tk.note + (sFric.get() > 0
-        ? "　目前有摩擦：力學能會持續轉成熱能，但四項能量的總和仍然守恆。"
+        ? "　目前有摩擦：力學能會持續轉成熱能，但三項能量的總和仍然守恆。"
         : "　目前無摩擦：動能與位能互換，總和是定值。"));
 
       const e = energies();
@@ -578,7 +591,8 @@
       AP().ruler && AP().ruler(ctx, cx + 56, 30, groundY - 8, Math.max(4, sc / 10));
       // 能量長條
       const spE = 0.5 * k * comp * comp, ke = 0.5 * m * v * v, pe = m * g * y;
-      energyBars(cv, W * 0.5, 50, W * 0.42, [{ label: "彈性能", v: spE, c: MC() }, { label: "動能", v: ke, c: KEc }, { label: "重力能", v: pe, c: PEc }], Math.max(spE, 0.5 * k * x0 * x0, 1));
+      const ex = Math.max(W * 0.5, cx + 100);           // 不蓋住左邊高度尺的數字
+      energyBars(cv, ex, 50, Math.min(W * 0.42, W - ex - 56), [{ label: "彈性能", v: spE, c: MC() }, { label: "動能", v: ke, c: KEc }, { label: "重力能", v: pe, c: PEc }], Math.max(spE, 0.5 * k * x0 * x0, 1));
       rHmax.set(Hmax, 2); rV.set(v, 2); rH.set(y, 2);
     }
     const anim = PL.loop(dt => {

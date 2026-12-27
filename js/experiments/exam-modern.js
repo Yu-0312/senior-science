@@ -168,7 +168,8 @@
       D.disc(ctx, cx, cy, 0.8, { fill: "#ff6a5a" }); D.ring(ctx, cx, cy, 8, "#ffd27a", 1.4);
       D.line(ctx, cx + 6, cy - 6, cx + 34, cy - 34, "#ffd27a", 1.2);
       const short = cv.W < 520;
-      D.text(ctx, short ? "原子核在這裡" : "原子核在這裡（照比例不到 1 像素）", cx + 37, cy - 36, { color: "#ffd27a", size: 11 * k, weight: "700" });
+      D.text(ctx, "原子核在這裡", cx + 37, cy - 36, { color: "#ffd27a", size: 11 * k, weight: "700" });
+      if (!short) D.text(ctx, "照比例不到 1 像素", cx + 37, cy - 21, { color: "#ffd27a", size: 10 * k });
       D.text(ctx, "原子直徑 ~10⁻¹⁰ m", cx, cy - R - 8, { color: LD, size: 10.5 * k, align: "center" });
       (short ? ["原子核只有原子的十萬分之一", "原子像 100 m 的體育場，核只有 1 mm", "但 99.9% 以上的質量在核裡"]
         : ["原子核 ~10⁻¹⁵ m：半徑只有原子的十萬分之一", "原子若放大成直徑 100 m 的體育場，核只有約 1 mm（一粒芝麻）", "但原子 99.9% 以上的質量都在核裡"]).forEach((tx, i) =>
@@ -397,7 +398,7 @@
       });
       const lsel = lamOf(ni, nf);
       D.line(ctx, X(lsel), sy + 36, X(lsel), by, "rgba(255,255,255,0.5)", 1, [2, 3]);
-      D.text(ctx, lsel.toFixed(0) + " nm" + (nf === 2 ? " " + HN[ni] : ""), X(lsel) + 4, sy + 46, { color: lamColor(lsel), size: 10.5 * k, weight: "700" });
+      D.text(ctx, lsel.toFixed(0) + " nm" + (nf === 2 ? " " + HN[ni] : ""), X(lsel) + (X(lsel) > sx0 + sw - 74 ? -4 : 4), sy + 46, { color: lamColor(lsel), size: 10.5 * k, weight: "700", align: X(lsel) > sx0 + sw - 74 ? "right" : "left" });
       D.text(ctx, "已出現 " + nLines + " 條", sx0 + sw - 10, sy + 17, { color: "#ffd27a", size: 10.5 * k, align: "right", weight: "700" });
 
       const dE = En(ni) - En(nf);
@@ -510,7 +511,7 @@
       const qx = px + pw + 18, qy = ty1 + 18, qw = LW - qx - 4, qh = H - 18 - qy;
       if (qw > 120) {
         AP.infoCard(ctx, qx, qy, qw, qh);
-        const p = h / (lm * 1e-9), f2 = 10.5 * k, rows = ["① eV = p²/2m　→　p = √(2meV) = " + (p * 1e24).toFixed(2) + "×10⁻²⁴", "② λ = h/p ≈ 1.23/√V = " + lm.toFixed(4) + " nm", "③ Δy = λL/d = " + dy.toFixed(2) + " mm"];
+        const p = h / (lm * 1e-9), f2 = 10.5 * k, rows = [(qw < 240 ? "① p = √(2meV) = " : "① eV = p²/2m　→　p = √(2meV) = ") + (p * 1e24).toFixed(2) + "×10⁻²⁴", "② λ = h/p ≈ 1.23/√V = " + lm.toFixed(4) + " nm", "③ Δy = λL/d = " + dy.toFixed(2) + " mm"];
         D.text(ctx, "從電壓到條紋間距", qx + 10, qy + 18, { color: PL.col("text"), size: 11 * k, weight: "700" });
         rows.forEach((r, i) => D.text(ctx, r, qx + 10, qy + 18 + (i + 1) * Math.min(20 * k, (qh - 24) / 3.4), { color: i === 1 ? PL.col("accent") : PL.col("text"), size: f2, weight: i === 1 ? "700" : "" }));
       }
@@ -533,7 +534,7 @@
       ctx.stroke(); ctx.restore();
       D.line(ctx, x0 + 10, base, x0 + w0 - 10, base, PL.col("text-faint"), 1);
       [-5, 0, 5].forEach(y => D.text(ctx, y + " mm", X(y), base + 13, { color: PL.col("text-dim"), size: 9 * k, align: y < 0 ? "left" : y > 0 ? "right" : "center" }));
-      D.text(ctx, (slim ? "Δy = λL/d = " : "落點統計（虛線：機率分布）　Δy = λL/d = ") + dy.toFixed(2) + " mm", x0 + 10, cy0 + 16, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
+      D.text(ctx, (slim ? "Δy = λL/d = " : w0 < 300 ? "落點統計（虛線：機率）　Δy = " : "落點統計（虛線：機率分布）　Δy = λL/d = ") + dy.toFixed(2) + " mm", x0 + 10, cy0 + 16, { color: PL.col("text"), size: 10.5 * k, weight: "700" });
       if (dy > 0.25) { D.line(ctx, X(0), cy0 + 24, X(dy), cy0 + 24, PL.col("accent"), 1.5); D.text(ctx, "Δy", X(dy) + 3, cy0 + 28, { color: PL.col("accent"), size: 10 * k }); }
 
       const p = h / (lm * 1e-9);
@@ -679,7 +680,7 @@
       if (pinned) { G.fn(pinned.f, { color: PL.col("text-dim"), width: 1.5, dash: [5, 4], samples: 600 }); }
       G.fn(l => S(l, V, I, tg), { color: PL.col("accent"), width: 1.3, samples: 600 });
       G.vline(lm, { color: "#d9463b", width: 1.5, dash: [3, 3] });
-      D.text(ctx, "λ_min = " + lm.toFixed(4) + " nm", G.X(lm) + 4, box.y + 14, { color: "#d9463b", size: 10.5 * k, weight: "700" });
+      D.text(ctx, "λ_min = " + lm.toFixed(4) + " nm", G.X(lm) + 4, box.y + (lm < 0.04 ? 29 : 14), { color: "#d9463b", size: 10.5 * k, weight: "700" });
       gLm.place(G.X(lm), box.y + box.h - 12);
       [["Kα", g.ka], ["Kβ", g.kb]].forEach(([nm, l], i) => {
         const x = G.X(l);
@@ -861,7 +862,7 @@
       D.text(ctx, slim ? "鐵附近最高" : "鐵、鎳附近最高 → 最穩定", G.X(slim ? 150 : 58), G.Y(9.3), { color: "#d9463b", size: 10 * k, align: "center", weight: "700" });
       const arrow = (a, b, c) => D.arrow(ctx, G.X(NUC[a][3]), G.Y(BE(a) / NUC[a][3]), G.X(NUC[b][3]), G.Y(BE(b) / NUC[b][3]), { color: c, width: 2.2, head: 8 });
       if (mode === "fis") { arrow(15, 13, "#e39400"); arrow(15, 12, "#e39400"); D.text(ctx, slim ? "分裂也放能" : "分裂：往高處走 → 放能", G.X(150), G.Y(6.3), { color: "#e39400", size: 10.5 * k, weight: "700", align: "center" }); }
-      else if (mode === "fus") { arrow(0, 3, "#e39400"); arrow(1, 3, "#e39400"); D.text(ctx, slim ? "← 融合放能" : "← 融合：往高處走 → 放能", G.X(10), G.Y(4.6), { color: "#e39400", size: 10.5 * k, weight: "700" }); }
+      else if (mode === "fus") { arrow(0, 3, "#e39400"); arrow(1, 3, "#e39400"); D.text(ctx, slim ? "融合放能" : "融合：往高處走 → 放能", G.X(10), G.Y(4.6), { color: "#e39400", size: 10.5 * k, weight: "700" }); }
       if (mode === "one") { G.dot(nuc[3], bB, { r: 6, color: "#d9463b", glow: "#d9463b" }); gIdx.place(G.X(nuc[3]), G.Y(bB)); G.label(nuc[3], bB, nuc[0] + (slim ? " " + bB.toFixed(2) : "：" + bB.toFixed(2) + " MeV"), { dx: nuc[3] > 150 ? -24 : 22, dy: 26, color: "#d9463b", size: 10.5 * k, align: nuc[3] > 150 ? "right" : "left" }); }
       else gIdx.hide();
       D.text(ctx, slim ? "1 u ↔ 931.5 MeV" : "E = Δmc²，1 u ↔ 931.5 MeV", x0 + 12, H - 24, { color: PL.col("text"), size: 10.5 * k, weight: "700" });

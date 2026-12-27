@@ -73,17 +73,19 @@
     const rMg = PL.ui.readout(L.readouts, { label: "需掛墊圈 M = F_c/g", unit: "g" });
     const rT = PL.ui.readout(L.readouts, { label: "週期 T", unit: "s" });
     const K = 0.26;                                  // 透視：水平圓看成橢圓的扁率
+    const TUBE = 112;                                // 玻璃管長：再長的話，半徑縮到最小時墊圈會沉進桌子裡
     const geo = () => { const W = cv.W, H = cv.H, Rmax = Math.min(W * 0.36, H * 0.56); return { W, H, cx: W * 0.44, ty: H * 0.3, Rmax, R: Rmax * sR.get() / 0.8 }; };
     /* 抓管子下方的墊圈上下拉：繩子穿過玻璃管，下端往下拉、上面甩的那段就變短（半徑變小）。
        墊圈高度 = 管口 + 24 + (Rmax − R)/2，反算回 r */
     const grip = PL.ui.handle(cv, { slider: sR, label: "墊圈（上下拉繩改半徑 r）", toValue: (x, y) => {
-      const G = geo(); return (G.Rmax - 2 * (y - 10 - G.ty - 174)) / G.Rmax * 0.8; } });
+      const G = geo(); return (G.Rmax - 2 * (y - 10 - G.ty - TUBE - 24)) / G.Rmax * 0.8; } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const A = AP(), G = geo(), { cx, ty, R, Rmax } = G;
       const m = sM.get(), r = sR.get(), w = sW.get(), Fc = m * w * w * r, Mg = Fc / 9.8 * 1000;
       A.labRoom(ctx, W, H, Math.round(H * 0.93), { window: { x: W * 0.76, y: H * 0.07, w: Math.min(160, W * 0.19), h: H * 0.36 } });
-      const tb = ty + 150, fl = PL.clamp(12 + Fc * 40, 12, R * 0.8);
+      const tb = ty + TUBE, hy = tb + 24 + (Rmax - R) * 0.5 + drop;
+      const fl = PL.clamp(12 + Fc * 40, 12, Math.min(R * 0.8, H - 26 - (tb + 24 + (Rmax - R) * 0.5)));      // Mg 和 F_c 一樣大，兩支箭頭用同一個長度
       let sx, sy;
       if (broken && fly) { sx = fly.x; sy = fly.y; } else { sx = cx + R * Math.cos(ang); sy = ty + K * R * Math.sin(ang); }
       const behind = !broken && Math.sin(ang) < 0;
@@ -101,32 +103,36 @@
       ctx.strokeStyle = PL.theme.isLight() ? "rgba(84,124,152,0.85)" : "rgba(206,232,244,0.8)"; ctx.lineWidth = 1.2; ctx.strokeRect(cx - 6, ty, 12, tb - ty);
       ctx.restore();
       // 管下的繩、迴紋針記號與墊圈
-      const hy = tb + 24 + (Rmax - R) * 0.5 + drop;
       if (broken) A.cord(ctx, cx, hy - 50, cx, hy); else A.cord(ctx, cx, ty, cx, hy);
       if (!broken) { ctx.strokeStyle = "rgb(150,160,176)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(cx, tb + 12, 3, 6, 0, 0, TAU); ctx.stroke(); }
       if (broken) grip.hide(); else grip.place(cx, hy + 10);
-      const n = PL.clamp(Math.round(Mg / 10), 1, 30);
+      // 一片墊圈約 10 g；片數多的時候畫薄一點，疊起來的高度才放得下
+      const n = Math.max(1, Math.round(Mg / 10)), step = Math.min(3.4, 96 / n);
       ctx.strokeStyle = "rgb(150,160,176)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, hy + 3, 4, Math.PI * 1.1, Math.PI * 1.9 + Math.PI * 0.2); ctx.stroke();
       for (let i = 0; i < n; i++) {
-        const yy = hy + 7 + i * 3.4;
+        const yy = hy + 7 + i * step;
         const g = ctx.createLinearGradient(cx - 14, 0, cx + 14, 0);
         g.addColorStop(0, "rgb(96,104,118)"); g.addColorStop(0.4, "rgb(196,204,216)"); g.addColorStop(1, "rgb(104,112,126)");
-        ctx.fillStyle = g; A.rrPath(ctx, cx - 14, yy, 28, 3, 1.5); ctx.fill();
-        ctx.strokeStyle = "rgba(30,36,46,0.45)"; ctx.lineWidth = 0.8; ctx.stroke();
+        ctx.fillStyle = g; A.rrPath(ctx, cx - 14, yy, 28, step * 0.88, Math.min(1.5, step * 0.4)); ctx.fill();
+        ctx.strokeStyle = "rgba(30,36,46,0.45)"; ctx.lineWidth = Math.min(0.8, step * 0.3); ctx.stroke();
       }
-      const wb = hy + 7 + n * 3.4;
-      if (!broken) D.arrow(ctx, cx, wb + 4, cx, wb + 4 + fl, { color: PL.col("danger"), width: 2.4, label: "Mg" });
-      D.text(ctx, "墊圈 " + n + " 片 ≈ " + Math.round(Mg) + " g", cx + 24, hy + 16, { color: PL.col("text"), size: 11, weight: "700" });
-      D.text(ctx, "Mg = mω²r（張力提供向心力）", cx + 24, hy + 32, { color: PL.col("text-dim"), size: 10 });
+      if (!broken) {
+        D.arrow(ctx, cx - 24, hy + 6, cx - 24, hy + 6 + fl, { color: PL.col("danger"), width: 2.4 });
+        D.text(ctx, "Mg", cx - 31, hy + 10 + fl / 2, { color: PL.col("danger"), size: 12, align: "right" });
+      }
+      const ly = Math.min(hy + 16, H - 34);
+      D.text(ctx, Mg < 5 ? "墊圈不到 1 片（約 " + PL.fmt(Mg, 1) + " g）" : "墊圈 " + n + " 片 ≈ " + Math.round(Mg) + " g", cx + 24, ly, { color: PL.col("text"), size: 11, weight: "700" });
+      D.text(ctx, "Mg = mω²r（張力提供向心力）", cx + 24, ly + 16, { color: PL.col("text-dim"), size: 10 });
       // 手握住玻璃管
-      A.hand(ctx, cx + 2, ty + 112, 1, 1, { pull: true, ang: -0.7 });
+      A.hand(ctx, cx + 2, ty + TUBE - 34, 1, 1, { pull: true, ang: -0.7 });
       if (!behind) stopperAndString();
       if (!broken) {
         const ux = cx - sx, uy = ty - sy, ul = Math.hypot(ux, uy) || 1;
         D.arrow(ctx, sx, sy, sx + ux / ul * fl, sy + uy / ul * fl, { color: PL.col("danger"), width: 2.4, label: "F_c" });
         const tx = -Math.sin(ang) * R, tv = K * R * Math.cos(ang), tl = Math.hypot(tx, tv) || 1, vl = PL.clamp(14 + w * r * 9, 14, 90);
         D.arrow(ctx, sx, sy, sx + tx / tl * vl, sy + tv / tl * vl, { color: PL.col("accent-2"), width: 2, label: "v" });
-        D.text(ctx, "r = " + PL.fmt(r, 2) + " m", (cx + sx) / 2, (ty + sy) / 2 - 10, { color: PL.col("text-dim"), size: 10.5, align: "center", weight: "700" });
+        const tiny = R < 90;                             // 半徑很小時球、箭頭都擠在中間，把 r 寫到圓的右邊
+        D.text(ctx, "r = " + PL.fmt(r, 2) + " m", tiny ? cx + R + 26 : (cx + sx) / 2, tiny ? ty - K * R - 14 : (ty + sy) / 2 - 10, { color: PL.col("text-dim"), size: 10.5, align: tiny ? "left" : "center", weight: "700" });
       } else if (fly) {
         const vl = Math.hypot(fly.vx, fly.vy) || 1;
         D.arrow(ctx, sx, sy, sx + fly.vx / vl * 50, sy + fly.vy / vl * 50, { color: PL.col("accent-2"), width: 2, label: "沿切線飛出" });

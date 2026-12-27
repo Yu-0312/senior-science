@@ -67,6 +67,8 @@
     D.arrow(ctx, x, m, x, y2, { color: c, width: 1.3, head: 6 });
     if (label) T(ctx, label, x - 4, m + 4, { size: 12, align: "right", color: c, weight: "700" });
   }
+  /* 折射率對到的介質；對不到常見的就寫「透明介質」，不要把 n = 1.50 也叫做水 */
+  const mediumOf = n => Math.abs(n - 1.33) < 0.025 ? "水" : n >= 1.45 && n <= 1.62 ? "玻璃" : Math.abs(n - 2.42) < 0.03 ? "鑽石" : "透明介質";
   /* 角度弧：由 a0 到 a1（兩者差小於 π） */
   function arcA(ctx, x, y, r, a0, a1, c) {
     ctx.save(); ctx.strokeStyle = PL.theme.ink(ctx, c, x, y); ctx.lineWidth = 1.4;
@@ -97,7 +99,7 @@
       { value: "lamp", label: "潛入水中往上看岸上的燈" }], onChange: () => draw() });
     const sH = PL.ui.slider(L.controls, { label: "物體到水面的距離 h", min: 4, max: 30, step: 0.5, value: 20, unit: "cm", digits: 1, onInput: () => draw() });
     const sA = PL.ui.slider(L.controls, { label: "視線與法線夾角 θ（眼睛那一側）", min: 0, max: 65, step: 1, value: 20, unit: "°", digits: 0, onInput: () => draw() });
-    const sN = PL.ui.slider(L.controls, { label: "水的折射率 n", min: 1.2, max: 1.8, step: 0.01, value: 1.33, digits: 2, onInput: () => draw() });
+    const sN = PL.ui.slider(L.controls, { label: "水或其他介質的折射率 n", min: 1.2, max: 1.8, step: 0.01, value: 1.33, digits: 2, onInput: () => draw() });
     PL.ui.presets(L.controls, { label: "考題情境", options: [
       { label: "垂直往下看", hint: "近法線觀察：視深 ≈ 實深 ÷ n", apply: () => { sMode.set("coin"); sA.set(0); draw(); } },
       { label: "斜著看 50°", hint: "斜看時池底看起來更淺", apply: () => { sMode.set("coin"); sA.set(50); draw(); } },
@@ -166,7 +168,7 @@
       ctx.beginPath(); ctx.moveTo(G.x0, tTop); ctx.lineTo(G.x0, yb); ctx.lineTo(G.x1, yb); ctx.lineTo(G.x1, tTop); ctx.stroke();
       D.line(ctx, G.x0, ys, G.x1, ys, light ? "rgba(20,80,130,0.9)" : "rgba(190,230,255,0.9)", 1.8);
       T(ctx, "空氣 n = 1.00", G.x1 - 8, ys - 8, { size: 11, align: "right", color: col("text-dim") });
-      T(ctx, "水 n = " + g.n.toFixed(2), G.x1 - 8, ys + 18, { size: 11, align: "right", color: col("text") });
+      T(ctx, mediumOf(g.n) + " n = " + g.n.toFixed(2), G.x1 - 8, ys + 18, { size: 11, align: "right", color: col("text") });
 
       // 物體：硬幣放在透明壓克力墊台上（才能改深度）；或吊在水面上方的燈
       if (g.coin) {
@@ -203,7 +205,7 @@
           const nv = g.coin ? -Math.PI / 2 : Math.PI / 2;
           arcA(ctx, P.x, P.y, 26, nv, Math.atan2(E.y - P.y, E.x - P.x), rc);
           arcA(ctx, P.x, P.y, 34, -nv, Math.atan2(O.y - P.y, O.x - P.x), col("accent-2"));
-          const nm2 = g.coin ? "θ空 " : "θ水 ", nm1 = g.coin ? "θ水 " : "θ空 ";
+          const md = mediumOf(g.n), inn = md === "水" ? "θ水 " : md === "玻璃" ? "θ玻璃 " : "θ介質 ", nm2 = g.coin ? "θ空 " : inn, nm1 = g.coin ? inn : "θ空 ";
           T(ctx, nm2 + fmt(g.a2 / DEG, 0) + "°", P.x + 8 + 30 * Math.sin(g.a2 / 2), ys - g.sg * (36 * Math.cos(g.a2 / 2)) + (g.coin ? 0 : 8), { size: 11.5, color: rc, weight: "700" });
           T(ctx, nm1 + fmt(g.a1 / DEG, 0) + "°", P.x + 6, ys + g.sg * 48 + 4, { size: 11.5, color: col("accent-2"), weight: "700" });
         }
@@ -219,7 +221,8 @@
 
       eyeIcon(ctx, E.x, E.y, Math.atan2(P.y - E.y, P.x - E.x), 13);
       if (!g.coin) { ctx.save(); ctx.strokeStyle = "rgba(30,34,40,0.9)"; ctx.lineWidth = 3; AP.rrPath(ctx, E.x - 21, E.y - 15, 42, 30, 9); ctx.stroke(); ctx.restore(); }
-      T(ctx, g.coin ? "眼睛" : "眼睛（戴面鏡）", E.x + 18, E.y - 14, { size: 11.5, color: col("text"), weight: "600" });
+      const eyeL = E.x > W - 290 && E.y < 130;            // 右上角是公式卡片，字改寫到眼睛左邊
+      T(ctx, g.coin ? "眼睛" : "眼睛（戴面鏡）", E.x + (eyeL ? -18 : 18), E.y - 14, { size: 11.5, color: col("text"), weight: "600", align: eyeL ? "right" : "left" });
 
       card(ctx, W - 12, 12, [
         ["n₁ sin θ₁ = n₂ sin θ₂", col("text"), "700"],
@@ -546,7 +549,7 @@
         ctx.strokeStyle = "rgba(220,240,250,0.85)"; ctx.lineWidth = 1.5; ctx.strokeRect(bx0 + 0.5, ys + 0.5, bx1 - bx0 - 1, benchY - ys - 1);
       }
       D.line(ctx, bx0, ys, bx1, ys, light ? "rgba(20,80,130,0.9)" : "rgba(200,235,255,0.9)", 1.6);
-      T(ctx, (n2 < 1.4 ? "水" : "玻璃") + " n₂ = " + n2.toFixed(2), bx1 - 10, benchY - 12, { size: 12, align: "right", color: col("text"), weight: "600" });
+      T(ctx, mediumOf(n2) + " n₂ = " + n2.toFixed(2), bx1 - 10, benchY - 12, { size: 12, align: "right", color: col("text"), weight: "600" });
       T(ctx, "空氣 n₁ = 1.00", bx1 - 10, ys - 8, { size: 11, align: "right", color: col("text-dim") });
       D.line(ctx, X0, ys - H * 0.36, X0, ys + H * 0.3, PL.theme.pale(0.45), 1, [4, 4]);
 
@@ -991,7 +994,7 @@
       const box = { x: Math.round(W * 0.56), y: benchY + 34, w: Math.round(W * 0.41), h: H - benchY - 62 };
       const Di = dInk(TK);
       if (box.h > 40) {
-        const gr = PL.graph(cv, box, { x0: 0, x1: 12, y0: 0, y1: 160 });
+        const top = 2 * Di * 12 * 3600 * 1e6, gr = PL.graph(cv, box, { x0: 0, x1: 12, y0: 0, y1: [20, 40, 80].find(q => top * 1.1 <= q) || 160 });      // 縱軸分檔：室溫時的線才不會貼在底下
         gr.frame({ title: "墨水 ⟨x²⟩–t：直線 → ⟨x²⟩ = 2Dt", xlabel: "t (h)", ylabel: "⟨x²⟩ (mm²)", tickCount: 4 });
         gr.fn(x => 2 * Di * x * 3600 * 1e6, { color: col("text-faint"), width: 1.4, dash: [5, 4] });
         gr.curve(hist, { color: light ? "#4527a0" : "#b39ddb", width: 2.2 });
@@ -1123,7 +1126,7 @@
       // ---------- 掛圖 ----------
       const px = W * 0.03, pw = W * 0.94, ph = H * 0.42;
       AP.whiteboard(ctx, px, 8, pw, ph);
-      const bx0 = W * 0.07, bx1 = W * 0.93, by = Math.round(H * 0.13), bh = Math.round(H * 0.065);
+      const bx0 = W * 0.07, bx1 = W * 0.93, by = Math.max(50, Math.round(H * 0.13)), bh = Math.round(H * 0.065);      // 至少 50：手機上刻度才不會撞到標題
       G.bx0 = bx0; G.bx1 = bx1;
       const X = l => bx1 - (l + 13) / 16 * (bx1 - bx0);
       T(ctx, "電磁波譜（波長取對數刻度）", px + 12, 28, { size: 12.5, color: col("text"), weight: "700" });
@@ -1143,13 +1146,13 @@
         T(ctx, s, X(l), by - 7, { size: 10.5, align: "center", color: col("text-dim") });
       });
       // 可見光放大條（線性 700 → 400 nm）
-      const zx0 = W * 0.38, zx1 = W * 0.62, zy = Math.round(H * 0.29), zv = n => zx0 + (700 - n) / 300 * (zx1 - zx0);
+      const zx0 = W * 0.38, zx1 = W * 0.62, zy = Math.max(Math.round(H * 0.29), by + bh + 24), zv = n => zx0 + (700 - n) / 300 * (zx1 - zx0);
       const zg = ctx.createLinearGradient(zx0, 0, zx1, 0);
       for (let n = 700; n >= 400; n -= 25) zg.addColorStop((700 - n) / 300, AP.nmColor(n));
       ctx.fillStyle = zg; ctx.fillRect(zx0, zy, zx1 - zx0, 12);
       D.line(ctx, X(lg77), by + bh, zx0, zy, col("text-faint"), 1, [3, 3]); D.line(ctx, X(lg47), by + bh, zx1, zy, col("text-faint"), 1, [3, 3]);
       [700, 600, 500, 400].forEach(n => T(ctx, n + "", zv(n), zy + 24, { size: 10, align: "center", color: col("text-dim") }));
-      T(ctx, "可見光 400–700 nm（放大）", zx1 + 8, zy + 10, { size: 10.5, color: col("text"), weight: "600" });
+      T(ctx, "可見光放大（nm）", zx1 + 8, zy + 10, { size: 10.5, color: col("text"), weight: "600" });
       T(ctx, "← 波長較長", bx0, H * 0.4, { size: 11, color: col("text-dim") });
       T(ctx, "頻率、光子能量較高 →", bx1, H * 0.4, { size: 11, align: "right", color: col("text-dim") });
       const cx = X(lg);
@@ -1174,7 +1177,8 @@
       const ry = wy + A + 12;
       D.line(ctx, x0, ry, x0 + lv, ry, col("text"), 1.4);
       D.line(ctx, x0, ry - 5, x0, ry + 5, col("text"), 1.4); D.line(ctx, x0 + lv, ry - 5, x0 + lv, ry + 5, col("text"), 1.4);
-      T(ctx, "λ（示意，非等比例）", x0 + lv + 20, ry + 4, { size: 10.5, color: col("text-dim") });
+      const far = x0 + lv + 160 > dx - 34;            // 波長很長時右邊就是偵測器，寫到尺的下面
+      T(ctx, "λ（示意，非等比例）", far ? x0 + 4 : x0 + lv + 28, far ? ry + 17 : ry + 4, { size: 10.5, color: col("text-dim") });
       // 偵測器
       ctx.save(); const dg = ctx.createLinearGradient(0, benchY - 62, 0, benchY); dg.addColorStop(0, "rgb(70,76,86)"); dg.addColorStop(1, "rgb(36,40,48)");
       ctx.fillStyle = dg; AP.rrPath(ctx, dx - 32, benchY - 62, 64, 62, 6); ctx.fill(); ctx.restore();
@@ -1186,12 +1190,12 @@
       const iy = benchY + 10, ih = H - iy - 6;
       if (ih > 50) {
         AP.infoCard(ctx, W * 0.03, iy, W * 0.94, ih);
-        const tx = W * 0.03 + 10, fs = Math.min(12, ih / 6.2);
+        const tx = W * 0.03 + 10, roomy = ih > (W > 640 ? 60 : 76), fs = Math.min(12, roomy ? (ih - 26) / 4 : (ih - 20) / 3);      // 矮的畫面少寫一行：公式在「看懂」有
         T(ctx, band[0] + "　λ = " + lamStr(lam) + "　f = " + sci(f) + " Hz　E = hc/λ = " + sci(E) + " eV", tx, iy + fs + 4, { size: fs + 0.5, color: col("text"), weight: "700" });
         T(ctx, "來源：" + band[4] + "　｜　應用：" + band[5], tx, iy + 2 * fs + 10, { size: fs, color: col("text") });
         T(ctx, ion ? "游離輻射：E ≥ 10 eV，能把原子中的電子打出去，會破壞 DNA" : uvc ? "非游離，但光子能量足以破壞化學鍵（曬傷、皮膚癌）" : "非游離輻射：光子能量太小，打不出原子中的電子",
           tx, iy + 3 * fs + 16, { size: fs, color: ion ? col("danger") : uvc ? col("warn") : col("ok"), weight: "600" });
-        T(ctx, "c = fλ = 3.0×10⁸ m/s；E = hf = hc/λ，hc ≈ 1240 eV·nm", tx, iy + 4 * fs + 22, { size: fs, color: col("text-dim") });
+        if (roomy) T(ctx, "c = fλ = 3.0×10⁸ m/s；E = hf = hc/λ，hc ≈ 1240 eV·nm", tx, iy + 4 * fs + 22, { size: fs, color: col("text-dim") });
       }
       hCur.place(cx, by + bh / 2);
       hLv.place(x0 + lv, ry);

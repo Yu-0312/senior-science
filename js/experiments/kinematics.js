@@ -482,12 +482,14 @@
         D.text(ctx, target + " m", tx, oy + 32, { color: isHit ? PL.col("ok") : PL.col("danger"), size: 10, align: "center", weight: "700" });
       }
 
+      // 射得很近時，射程、最大高度、落點名稱都擠在砲管上：改寫到落點右邊，一行一個
+      const near = px(range) - ox < 130;
       // 歷次落點：換條件重射時，差異會自己浮現
       if (layers.has("shots")) {
         shots.forEach(s => {
           ctx.fillStyle = "rgba(90,70,50,0.45)";
           ctx.beginPath(); ctx.ellipse(px(s.x), oy + 2, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
-          D.text(ctx, s.label, px(s.x), oy - 7, { color: PL.col("text-dim"), size: 8.5, align: "center" });
+          D.text(ctx, s.label, px(s.x) + (near ? 16 : 0), oy - (Math.abs(px(s.x) - px(range)) < 34 ? 27 : 7), { color: PL.col("text-dim"), size: 8.5, align: near ? "left" : "center" });
         });
       }
 
@@ -503,10 +505,11 @@
 
       if (layers.has("marks")) {
         D.line(ctx, px(range), oy - 7, px(range), oy + 7, m, 2);
-        D.text(ctx, "R=" + PL.fmt(range, 1) + "m", px(range), oy - 13, { color: m, size: 10, align: "center", weight: "700" });
+        D.text(ctx, "R=" + PL.fmt(range, 1) + "m", px(range) + (near ? 16 : 0), oy - 13, { color: m, size: 10, align: near ? "left" : "center", weight: "700" });
         const apex = path.reduce((best, p) => (p[1] > best[1] ? p : best), path[0]);
         D.line(ctx, px(apex[0]), py(apex[1]), px(apex[0]), oy, PL.theme.pale(0.3), 1, [3, 3]);
-        D.text(ctx, "H=" + PL.fmt(peak, 1) + "m", px(apex[0]) + 5, py(apex[1]) - 8, { color: PL.col("text-dim"), size: 10, weight: "700" });
+        const low = near && py(apex[1]) > oy - 90;
+        D.text(ctx, "H=" + PL.fmt(peak, 1) + "m", low ? px(range) + 16 : px(apex[0]) + 5, low ? oy - 42 : py(apex[1]) - 8, { color: PL.col("text-dim"), size: 10, weight: "700" });
       }
 
       // 飛行中的發射物與頻閃殘影（每 0.2 s 一顆：水平間距相等、鉛直間距越來越大）
@@ -553,7 +556,7 @@
         AP.dustKick(ctx, px(range), oy + 2, landAge, 1.1);
         if (isHit) AP.confetti(ctx, px(range), oy - 10, landAge, { seed: Math.round(range * 10) });
         D.text(ctx, isHit ? "命中！" : (range > target ? "太遠了" : "距離不夠"),
-          px(range), oy - 40, { color: isHit ? PL.col("ok") : PL.col("danger"), size: 15, align: "center", weight: "700" });
+          px(range) + (near ? 16 : 0), oy - (near ? 60 : 44), { color: isHit ? PL.col("ok") : PL.col("danger"), size: 15, align: near ? "left" : "center", weight: "700" });
       }
 
       PL.ui.caption(cv, cDrag.get()
@@ -959,7 +962,7 @@
       const vNow = a * t;
       if (t > 0 && vNow > 0) {
         D.arrow(ctx, carX + cw / 2, trackY + 3, carX + cw / 2 + Math.min(60, vNow * 18), trackY + 3,
-          { color: PL.col("accent-2"), width: 2, label: "v = " + vNow.toFixed(1) + " m/s" });
+          { color: PL.col("accent-2"), width: 2, label: "v = " + vNow.toFixed(1) + " m/s", ly: -13 });
       }
 
       /* ---------- 下半：攤平的紙帶（拿去量的那一張） ---------- */

@@ -23,7 +23,7 @@
     const sF = PL.ui.stepper(L.controls, { label: "入射光頻率 f", unit: "×10¹⁴ Hz", value: 8, min: 3, max: 12, step: 0.5, digits: 1 });
     const sI = PL.ui.stepper(L.controls, { label: "光強度", unit: "%", value: 60, min: 0, max: 100, step: 10 });
     PL.ui.section(L.controls, "金屬（功函數 W）");
-    PL.ui.chipGroup(L.controls, { value: 2.3, options: [{ value: 2.3, label: "鈉 2.3" }, { value: 2.9, label: "鈣 2.9" }, { value: 4.3, label: "鎢 4.3" }], onChange: v => { Wf = v; electrons = []; } });
+    PL.ui.chipGroup(L.controls, { value: 2.3, options: [{ value: 2.3, label: "鈉 2.3" }, { value: 2.9, label: "鈣 2.9" }, { value: 4.3, label: "鋅 4.3" }], onChange: v => { Wf = v; electrons = []; } });
     PL.ui.note(L.controls, "頻率須高於底限頻率 f₀ 才有光電子；增加光強度只增加電子數、不改變 Kmax。");
     const rK = PL.ui.readout(L.readouts, { label: "最大動能 Kmax", unit: "eV" });
     const rF0 = PL.ui.readout(L.readouts, { label: "底限頻率 f₀", unit: "×10¹⁴ Hz" });
@@ -40,7 +40,9 @@
     const Eph = () => 0.414 * sF.get(), Kmax = () => Math.max(0, Eph() - Wf), f0 = () => Wf / 0.414, Isat = () => sI.get() / 100;
     function scene() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const cy = H * 0.5, cath = 92, anode = W - 92, emit = Kmax() > 0, col = nmColor(700 - (sF.get() - 3) / 9 * 320);
+      const cy = H * 0.5, cath = 92, anode = W - 92, emit = Kmax() > 0;
+      // 光的顏色照頻率算（λ = c/f）：8×10¹⁴ Hz 是 375 nm 的紫外線，以前畫成綠光
+      const nm = 2998 / sF.get(), col = nm > 780 ? "rgb(150,44,40)" : nm < 380 ? "rgb(158,96,240)" : nmColor(PL.clamp(nm, 400, 700));
       const AP = PL.apparatus;
       /* 光電管：真空玻璃管裡一片光陰極、一支陽極，放在實驗桌上照光 */
       AP.benchTop(ctx, W, H, H - 14);
@@ -87,18 +89,23 @@
       ctx.lineTo(cath - 6, cy + 64);
       ctx.closePath(); ctx.fill();
       ctx.restore();
+      D.text(ctx, "λ = " + PL.fmt(nm, 0) + " nm" + (nm > 780 ? "（紅外線）" : nm < 380 ? "（紫外線）" : "（可見光）"), 12, 20, { color: PL.col("text"), size: 11.5, weight: "700" });
       // 光束箭頭（保留原本的粒子感）
       for (let i = 0; i < 4; i++) { const yy = cy - 48 + i * 32; D.arrow(ctx, 34, yy - 22, cath - 16, cy - 30 + i * 20, { color: col, width: 2 }); }
-      // 光陰極：鋅板質感（金屬漸層）／陽極集電極
+      // 光陰極：金屬板（名稱跟著選的金屬走，以前不管選什麼都寫鋅板）／陽極集電極
       const zk = ctx.createLinearGradient(cath - 16, 0, cath, 0);
       zk.addColorStop(0, "rgb(148,154,166)"); zk.addColorStop(0.5, "rgb(200,206,218)"); zk.addColorStop(1, "rgb(122,128,142)");
       ctx.fillStyle = zk;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cath - 16, cy - 62, 16, 124, 3) : ctx.rect(cath - 16, cy - 62, 16, 124); ctx.fill();
       ctx.strokeStyle = "rgba(70,76,90,0.6)"; ctx.lineWidth = 1; ctx.stroke();
-      D.text(ctx, "光陰極（鋅板）", cath - 8, cy + 78, { color: PL.col("text-dim"), size: 10, align: "center" });
-      D.rect(ctx, anode, cy - 62, 16, 124, { fill: "#3a4658", stroke: "rgba(255,255,255,0.3)", r: 3 }); D.text(ctx, "集電極", anode + 8, cy + 78, { color: PL.col("text-dim"), size: 10, align: "center" });
+      D.text(ctx, Wf < 2.6 ? "光陰極（鈉）" : Wf < 3.5 ? "光陰極（鈣）" : "光陰極（鋅）", cath - 6, cy + 80, { color: PL.col("text-dim"), size: 10, align: "right" });
+      D.rect(ctx, anode, cy - 62, 16, 124, { fill: "#3a4658", stroke: "rgba(255,255,255,0.3)", r: 3 }); D.text(ctx, "集電極", anode + 14, cy + 80, { color: PL.col("text-dim"), size: 10 });
       D.line(ctx, cath, cy + 62, cath, H - 16, PL.col("text-faint"), 2); D.line(ctx, anode + 8, cy + 62, anode + 8, H - 16, PL.col("text-faint"), 2);
-      D.disc(ctx, (cath + anode) / 2, H - 16, 3, { fill: PL.col("warn") }); D.text(ctx, "V", (cath + anode) / 2 + 8, H - 12, { color: PL.col("warn"), size: 11 });
+      // 兩極接到可調電源：桌面上的一條線，中間圈一個 V
+      const vx = anode - 74, vy = H - 24;
+      D.line(ctx, cath, vy, anode + 8, vy, PL.col("text-faint"), 2);
+      D.disc(ctx, vx, vy, 11, { fill: PL.col("panel-solid"), stroke: PL.col("warn"), width: 1.8 });
+      D.text(ctx, "V", vx, vy + 4, { color: PL.col("warn"), size: 11.5, align: "center", weight: "700" });
       electrons.forEach(e => D.disc(ctx, e.x, e.y, 3, { fill: "#5aa2ff", glow: "#5aa2ff", glowSize: 6 }));
       if (!emit) D.text(ctx, "f < f₀：無光電子", (cath + anode) / 2, cy - 76, { color: PL.col("danger"), size: 12, align: "center" });
       rK.set(Kmax(), 2); rF0.set(f0(), 1); rVs.set(Kmax(), 2); rW.set(Wf, 1);
@@ -244,13 +251,17 @@
       AP.steel(ctx, cx + 110, (topY + botY) / 2 - 9, 70, 18, 10);
       AP.steel(ctx, cx + 176, (topY + botY) / 2 - 13, 16, 26, -4);
       D.text(ctx, "顯微鏡", cx + 146, (topY + botY) / 2 - 16, { color: PL.col("text-dim"), size: 10, align: "center" });
-      D.text(ctx, "＋ " + sV.get() + "V", cx - 100, topY - 18, { color: "#d9463b", size: 11, weight: "700" });
-      D.text(ctx, "－", cx - 100, botY + 26, { color: "#2f6fd0", size: 12, weight: "700" });
+      if (E > 0) { D.text(ctx, "＋ " + sV.get() + " V", cx - 100, topY - 18, { color: "#d9463b", size: 11, weight: "700" }); D.text(ctx, "－", cx - 100, botY + 26, { color: "#2f6fd0", size: 12, weight: "700" }); }
+      else D.text(ctx, "0 V：極板不帶電，油滴只受重力", cx, topY - 18, { color: PL.col("text-dim"), size: 11, align: "center", weight: "700" });
       const dropY = PL.clamp(botY - 20 - y, topY + 14, botY - 12);
       mg = { botY }; gV.place(cx + 70, botY + 6); gDrop.place(cx, dropY);
       D.disc(ctx, cx, dropY, 7, { fill: "#ffe08a", glow: "#ffe08a", glowSize: 12 });
       D.arrow(ctx, cx + 22, dropY, cx + 22, dropY + 30, { color: PL.col("warn"), width: 2, label: "mg" });
-      if (E > 0) D.arrow(ctx, cx - 22, dropY, cx - 22, dropY - Math.max(6, 30 * q * E / (mass * g)), { color: "#5aa2ff", width: 2, label: "qE" });
+      if (E > 0) {
+        // 油滴在上面時，太長的電力箭頭會伸出畫面：畫到邊為止，直接寫是重力的幾倍
+        const k = q * E / (mass * g), room = dropY - 14, cut = 30 * k > room;
+        D.arrow(ctx, cx - 22, dropY, cx - 22, dropY - Math.min(room, Math.max(6, 30 * k)), { color: "#5aa2ff", width: 2, label: cut ? "qE = " + PL.fmt(k, 1) + " mg" : "qE", ly: cut ? 6 : -6, lx: cut ? 9 : 6 });
+      }
       const bal = Math.abs(Fnet) < mass * g * 0.02, qm = mass * g * d / sV.get() / 1e-19;
       /* 量過的油滴標在數線上：電量不會落在兩格中間，這就是「電荷量子化」的證據 */
       const nx0 = 40, nx1 = W - 40, ny = H - 26, X = v => nx0 + (nx1 - nx0) * v / 8.8;

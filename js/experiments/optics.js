@@ -192,11 +192,12 @@
       D.line(ctx, x1, cy, x2, cy, PL.theme.pale(0.30), 1.2, [6, 5]);
 
       // 焦點與二倍焦距標記（畫在光軸上，對應五分區）
+      const marks = [];                                 // 名字等光屏畫好再寫：像剛好落在 2F′ 時，光屏會把它蓋住
       [[-2, "2F"], [-1, "F"], [1, "F′"], [2, "2F′"]].forEach(([k, lab]) => {
         const fx = xL + k * Math.abs(f) * pxPerCm;
         if (fx < x1 || fx > x2) return;
         D.line(ctx, fx, cy - 7, fx, cy + 7, PL.theme.pale(0.75), 1.6);
-        D.text(ctx, lab, fx, cy + 21, { color: PL.col("text-dim"), size: 10, align: "center", weight: "600" });
+        marks.push([lab, fx]);
       });
 
       // 成像計算（實正虛負，v > 0 表示像在透鏡右側可用光屏承接）
@@ -232,6 +233,8 @@
           color: offRail ? PL.col("danger") : PL.col("text-dim"), size: 10, align: "center"
         });
       }
+
+      marks.forEach(([lab, fx]) => D.text(ctx, lab, fx, cy + 21, { color: PL.col("text-dim"), size: 10, align: "center", weight: "600" }));
 
       // 透鏡
       A.carrier(ctx, xL, railTop, cy + 54);
@@ -394,7 +397,9 @@
           D.line(ctx, V.x, V.y, img.x, img.y, dash, 1.2, [5, 4]);
           if (hasC) D.line(ctx, xm, yC, img.x, yC, dash, 1.2, [5, 4]);
         }
-        D.arrow(ctx, img.x, cy, img.x, img.y, { color: MC(), width: 2.4, label: virtual ? "虛像" : "實像", dash: virtual ? [4, 3] : null });
+        const huge = img.y > H - 14 || img.y < 14;      // 像太大，箭頭尖端已經在畫面外：名字寫在主軸旁邊
+        D.arrow(ctx, img.x, cy, img.x, img.y, { color: MC(), width: 2.4, label: huge ? "" : virtual ? "虛像" : "實像", dash: virtual ? [4, 3] : null });
+        if (huge) D.text(ctx, virtual ? "虛像太大，超出畫面" : "實像太大，超出畫面", img.x + (img.x > W * 0.7 ? -8 : 8), cy + (img.y > cy ? 22 : -14), { color: MC(), size: 12, align: img.x > W * 0.7 ? "right" : "left" });
         const vcm = (xm - img.x) / pxPerCm, m = -(img.y - cy) / hoPx;
         rQ.set(vcm, 1); rM.set(m, 2);
         rType.set(imageOf(m));
@@ -485,7 +490,7 @@
           if (imgH) A.projectedFlame(c2, screenX, cy, Math.abs(imgH) * Math.max(0.35, clarityNow), true, clarityNow);
         });
       } else { D.line(ctx, screenX, 24, screenX, baseY, PL.col("accent-2"), 3); }
-      D.text(ctx, "光屏", screenX, 20, { color: PL.col("accent-2"), size: 11, align: "center" });
+      D.text(ctx, "光屏", screenX, A.screen ? cy - 101 : 20, { color: PL.col("accent-2"), size: 11, align: "center" });
       // 透鏡：擬真鏡片（描邊＋漸層玻璃）
       if (A.lens) { A.carrier(ctx, lensX, baseY, cy + Math.min(64, H * 0.30) + 6); A.lens(ctx, lensX, cy, Math.min(64, H * 0.30), true); }
       else { ctx.save(); ctx.strokeStyle = MC(); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lensX, 38); ctx.quadraticCurveTo(lensX - 14, cy, lensX, H - 56); ctx.quadraticCurveTo(lensX + 14, cy, lensX, 38); ctx.stroke(); ctx.restore(); }
@@ -524,7 +529,7 @@
         D.text(ctx, clarity > 0.85 ? "清晰像（倒立）" : "模糊像", screenX - 22, cy - 84, { color: clarity > 0.85 ? MC() : PL.col("text-dim"), size: 11, align: "right", weight: "700" });
         if (s.blur > 0.05) D.ring(ctx, screenX, cy - displayH * 0.5, 7 + s.blur * 60, "rgba(240,98,146,0.45)", 1.5);
       }
-      D.text(ctx, "D=" + s.Dcm + " cm", (objectX + screenX) / 2, baseY + 23, { color: PL.col("text-dim"), size: 11, align: "center" });
+      D.text(ctx, "蠟燭到光屏 D = " + s.Dcm + " cm", (objectX + screenX) / 2, baseY - 12, { color: PL.col("text-dim"), size: 11, align: "center" });      // 以前寫在導軌的刻度上，看不清楚
       rX.set(s.x, 1); rFocus.set(s.valid ? (s.blur <= 0.05 ? "清晰" : "尚未清晰") : "D ≤ 4f"); rN.set(recorded.length, 0); note.textContent = feedback;
       const separation = recorded.length === 2 ? Math.abs(recorded[1] - recorded[0]) : 0;
       const measured = recorded.length === 2 ? (s.Dcm * s.Dcm - separation * separation) / (4 * s.Dcm) : 0;
@@ -1066,7 +1071,7 @@
       D.text(ctx, "線偏振光", (p1x + p2x) / 2, cy + r + 4, { color: PL.col("text-dim"), size: 10.5, align: "center" });
       // 照度計：指針就是穿透強度（機械指針有慣性與阻尼）
       AP.carrier(ctx, W - 70, H - 44, cy + 30);
-      AP.meter(ctx, W - 70, cy, 24, PL.clamp(needle.update(I, dt, clock.running), -0.05, 1.05), "照度");
+      AP.meter(ctx, W - 70, cy, 24, PL.clamp(needle.update(I, dt, clock.running), -0.05, 1.05), "I/I₀", { max: 1 });
       rI.set(I, 3);
     }
     cv.onResize(() => draw()); draw();
@@ -1290,7 +1295,18 @@
         const s = mm * lam / d;
         if (Math.abs(s) > 1) continue;
         const th = Math.asin(s), yy = cy + Math.tan(th) * (scr - gx);
-        if (yy < paper.y + 4 || yy > paper.y + paper.h - 4) continue;
+        if (yy < paper.y + 4 || yy > paper.y + paper.h - 4) {
+          // 角度太大、打不到光屏的級次：光還是有，畫到邊緣為止，不然看起來像「只有中央那一點」
+          if (Math.abs(th) > 0.9) continue;
+          const yE = mm > 0 ? paper.y + paper.h : paper.y, xE = gx + (yE - cy) / Math.tan(th), len = Math.hypot(xE - gx, yE - cy);
+          ctx.globalAlpha = 0.28; ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(gx, cy); ctx.lineTo(xE, yE); ctx.stroke();
+          ctx.globalAlpha = 0.45; ctx.strokeStyle = ink; fronts(gx, cy, Math.cos(th), Math.sin(th), len, (t - tIn) * c, 4);
+          ctx.globalAlpha = 1;
+          if (Math.abs(mm) <= 2) D.text(ctx, "m=" + mm + (Math.abs(mm) === 1 ? "（打不到光屏）" : ""), xE + (xE > scr - 40 ? -12 : 6), yE + (mm > 0 ? -2 : 8), { color: PL.col("text-dim"), size: 9.5, align: xE > scr - 40 ? "right" : "left" });
+          if (mm === 1) y1 = yE;
+          continue;
+        }
         if (mm === 1) y1 = yy;
         ctx.globalAlpha = mm === 0 ? 0.8 : 0.5; ctx.strokeStyle = col; ctx.lineWidth = mm === 0 ? 2.2 : 1.6;
         ctx.beginPath(); ctx.moveTo(gx, cy); ctx.lineTo(scr, yy); ctx.stroke();
