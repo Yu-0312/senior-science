@@ -2350,8 +2350,28 @@
     return out;
   }
 
+  /*
+   * 座標軸的刻度：整齊的數字，最多 most 個，而且數字排得下（橫軸看字有多長）。
+   * 以前把範圍切成四等分，而範圍通常是「最大值再多一點」，於是印成 0、5.3、10.6、15.9、21.2，沒辦法從圖上讀數；
+   * 1/f 那種很小的量還會印成五個 0。角度用 15、30、45 這種步距。
+   */
+  function axisTicks(lo, hi, px, most, across, deg) {
+    const span = hi - lo, e0 = Math.floor(Math.log10(span > 0 ? span : 1)) - 2; let out = [lo, hi]; out.digits = 1;
+    const list = deg && span > 20 ? [[5, 0], [10, 0], [15, 0], [30, 0], [45, 0], [90, 0], [180, 0]]
+      : [0, 1, 2, 3].flatMap(i => [1, 2, 2.5, 5].map(k => [k * Math.pow(10, e0 + i), Math.max(0, (k === 2.5 ? 1 : 0) - e0 - i)]));
+    list.some(([step, digits]) => {
+      const a = Math.ceil(lo / step - 1e-9), b = Math.floor(hi / step + 1e-9);
+      if (b - a + 1 > most) return false;
+      const t = Array.from({ length: b - a + 1 }, (_, i) => +((a + i) * step).toPrecision(12)), each = across ? 9 + 5.6 * Math.max(...t.map(v => fmt(v, digits).length)) : 22;
+      if (t.length > 2 && each * (t.length - 1) > px) return false;
+      out = t; out.digits = digits; return true;
+    });
+    return out;
+  }
+
   function graph(cv, box, dom) {
     const ctx = cv.ctx;
+    let marks = null;                                                 // frame() 標了哪些刻度，格線就畫在哪裡
     const X = dx => box.x + (dx - dom.x0) / (dom.x1 - dom.x0) * box.w;
     const Y = dy => box.y + box.h - (dy - dom.y0) / (dom.y1 - dom.y0) * box.h;
     const g = {
@@ -2363,13 +2383,12 @@
         if (dom.y0 < 0 && dom.y1 > 0) D.line(ctx, box.x, Y(0), box.x + box.w, Y(0), col("text-faint", "#62707f"), 1);
         if (dom.x0 < 0 && dom.x1 > 0) D.line(ctx, X(0), box.y, X(0), box.y + box.h, col("text-faint", "#62707f"), 1);
         if (o.ticks !== false) {
-          // 預設等分 tickCount 段；給 xticks／yticks（niceTicks）則標在整齊數值上
-          const n = o.tickCount || 4, c = col("text-faint");
-          const even = (a, b) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
-          const xs = o.xticks || even(dom.x0, dom.x1), ys = o.yticks || even(dom.y0, dom.y1);
-          const xd = o.xticks ? xs.digits : Math.abs(dom.x1 - dom.x0) < 2 ? 2 : 1, yd = o.yticks ? ys.digits : Math.abs(dom.y1 - dom.y0) < 2 ? 2 : 1;
-          xs.forEach(v => D.text(ctx, fmt(v, xd), X(v), box.y + box.h + 13, { color: c, size: 9.5, align: "center" }));
-          ys.forEach(v => D.text(ctx, fmt(v, yd), box.x - 5, Y(v) + 3, { color: c, size: 9.5, align: "right" }));
+          const c = col("text-faint"), most = o.tickCount ? o.tickCount + 2 : 7, angle = /[(（]°[)）]/;
+          const ux = o.xunit || 1;                                    // 橫軸寫成「×10⁶」時，刻度印除過的數字
+          const xs = o.xticks || axisTicks(dom.x0 / ux, dom.x1 / ux, box.w, most, true, angle.test(o.xlabel)), ys = o.yticks || axisTicks(dom.y0, dom.y1, box.h, most, false, angle.test(o.ylabel));
+          marks = { x: xs.map(v => v * ux), y: ys };
+          xs.forEach(v => D.text(ctx, fmt(v, xs.digits), X(v * ux), box.y + box.h + 13, { color: c, size: 9.5, align: "center" }));
+          ys.forEach(v => D.text(ctx, fmt(v, ys.digits), box.x - 5, Y(v) + 3, { color: c, size: 9.5, align: "right" }));
         }
         if (o.xlabel) D.text(ctx, o.xlabel, box.x + box.w - 4, box.y + box.h - 6, { color: col("text-faint"), size: 11, align: "right" });
         if (o.ylabel) D.text(ctx, o.ylabel, box.x + 6, box.y + 12, { color: col("text-faint"), size: 11 });
@@ -2378,7 +2397,8 @@
       grid(nx, ny) {
         if (ctx._hidden === true) return;
         const light = themeName() === "light";
-        // nx／ny 可以是段數，或刻度值陣列（格線對齊 niceTicks，框線上的略過）
+        // 格線對齊刻度（框線上的略過）；沒有標刻度的圖才照 nx／ny 等分
+        if (marks) { nx = Array.isArray(nx) ? nx : marks.x; ny = Array.isArray(ny) ? ny : marks.y; }
         const at = (v, a, b) => Array.isArray(v) ? v.map(t => (t - a) / (b - a)).filter(f => f > 1e-6 && f < 1 - 1e-6)
           : Array.from({ length: Math.max(0, v - 1) }, (_, i) => (i + 1) / v);
         ctx.save(); ctx.strokeStyle = light ? "rgba(30,50,90,0.13)" : "rgba(255,255,255,0.055)"; ctx.lineWidth = 1; ctx.beginPath();
@@ -2428,7 +2448,9 @@
       dot(x, y, o) { o = o || {}; D.disc(ctx, X(x), Y(y), o.r || 4, { fill: o.color || col("accent-2"), glow: o.glow }); },
       vline(x, o) { o = o || {}; D.line(ctx, X(x), box.y, X(x), box.y + box.h, o.color || col("accent-2"), o.width || 1.5, o.dash); },
       hline(y, o) { o = o || {}; D.line(ctx, box.x, Y(y), box.x + box.w, Y(y), o.color || col("accent-2"), o.width || 1.5, o.dash); },
-      label(x, y, str, o) { o = o || {}; D.text(ctx, str, X(x) + (o.dx || 0), Y(y) + (o.dy || 0), o); }
+      label(x, y, str, o) { o = o || {}; D.text(ctx, str, X(x) + (o.dx || 0), Y(y) + (o.dy || 0), o); },
+      /* 還沒有資料：說一聲在等什麼，不要留一張空白的圖 */
+      wait(str) { D.text(ctx, str || "播放的時候，曲線會畫在這裡", box.x + box.w / 2, box.y + box.h * 0.46, { color: col("text-dim"), size: 11.5, align: "center" }); }
     };
     return g;
   }

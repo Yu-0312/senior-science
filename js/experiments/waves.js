@@ -368,7 +368,7 @@
         { color: PL.col("text-faint"), size: 9.5 });
       if (history.length > 1) {
         gph.curve(history.filter(p => isFinite(p[1]) && p[1] < 1e5), { color: MC(), width: 2.2 });
-      }
+      } else gph.wait();
     }
 
     function drawAll() { scene(); chart(); }

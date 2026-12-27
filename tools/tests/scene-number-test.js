@@ -45,10 +45,26 @@ const WRITTEN = new RegExp("^(?:[\\u4e00-\\u9fff（）\\s]*)(" + SYM + ")\\s*=\\
 /* 圖上本來就有好幾個同名的量：氫原子的每一條能階、水面上方的空氣 */
 const OTHER = { "bohr-hydrogen": /^n=/, "apparent-depth": /^空氣/ };
 
+/* 每一張座標圖印了哪些刻度 */
+const axes = []; let frameTexts = null, now = "";
+{
+  const text = PL.draw.text, graph = PL.graph;
+  PL.draw.text = function (ctx, s, x, y, o) { if (frameTexts && o && o.size === 9.5) frameTexts.push([String(s), o.align]); return text.apply(this, arguments); };
+  PL.graph = function (cv, box, dom) {
+    const g = graph(cv, box, dom), frame = g.frame;
+    g.frame = o => {
+      frameTexts = []; const r = frame(o), L = frameTexts; frameTexts = null;
+      if (!o || o.ticks !== false) ["center", "right"].forEach(k => axes.push({ id: now, name: (o && (k === "center" ? o.xlabel : o.ylabel)) || k, t: L.filter(q => q[1] === k).map(q => q[0]) }));
+      return r;
+    };
+    return g;
+  };
+}
+
 const S = { needles: 0, pegged: 0, written: 0, labels: new Set(), labs: new Set(), blank: [], off: [], differ: [] };
 const paths = [];
 allIds(PL).forEach(id => {
-  LAST = null; stage = null;
+  LAST = null; stage = null; now = id;
   const root = document.createElement("div"); root.dataset = { simId: id };
   const api = PL.get(id).build(root), c = LAST, sl = c.sliders, st = c.canvases.find(q => q.isStage), rnd = rng(seedOf(id));
   stage = st && st.ctx;
@@ -92,6 +108,19 @@ R.ok(S.labs.size >= 70 && !S.differ.length, S.labs.size + " 個實驗、" + S.la
 {
   const bad = paths.filter(p => Math.abs(p[0] - p[1]) > 0.011);
   R.ok(paths.length >= 8 && !bad.length, "電位：兩條路徑寫的功一樣（" + paths.length + " 組）", bad.slice(0, 2).map(p => p.join(" ")).join("；"));
+}
+
+R.section("座標軸的刻度");
+{
+  /* 以前把範圍切成四等分，印成 0、5.3、10.6、15.9、21.2，沒辦法從圖上讀數；1/f 的圖印了五個 0 */
+  const value = v => { const m = /^([−-]?[\d.]+)(?:×10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?$/.exec(v); return m ? num(m[1]) * Math.pow(10, m[2] ? Number(m[2].replace(/./g, c => c === "⁻" ? "-" : "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c))) : 0) : NaN; };
+  const bad = [];
+  axes.forEach(q => {
+    const v = q.t.map(value), step = v[1] - v[0], m = step / Math.pow(10, Math.floor(Math.log10(step) + 1e-9));
+    const even = v.every((x, i) => !i || Math.abs(x - v[i - 1] - step) < step * 1e-6), round = [1, 2, 2.5, 5].some(k => Math.abs(m - k) < 1e-6) || [15, 30, 45, 90].includes(step);
+    if (v.length < 2 || v.length > 8 || v.some(isNaN) || !even || !round) bad.push(q.id + "「" + q.name + "」" + q.t.join(" "));
+  });
+  R.ok(axes.length > 800 && !bad.length, new Set(axes.map(q => q.id)).size + " 個實驗的圖，刻度都是整齊的數字（" + axes.length + " 次）", [...new Set(bad)].slice(0, 4).join("；"));
 }
 
 R.section("很短的箭頭");

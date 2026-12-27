@@ -516,7 +516,7 @@
       cvE.clear();
       const span = 12;
       const recent = history.filter(p => p[0] > t - span);
-      const total = Math.max(1, ...history.map(p => p[1] + p[2] + p[3]));
+      const now = energies(), total = Math.max(1, now.K + now.U + now.Q, ...history.map(p => p[1] + p[2] + p[3]));
       const gph = PL.graph(cvE, { x: 44, y: 14, w: cvE.W - 58, h: cvE.H - 36 },
         { x0: Math.max(0, t - span), x1: Math.max(span, t), y0: 0, y1: total * 1.15 });
       gph.frame({ xlabel: "t (s)", ylabel: "エネルギー (J)" });
@@ -527,7 +527,10 @@
         if (sFric.get() > 0) gph.curve(recent.map(p => [p[0], p[3]]), { color: PL.col("warn"), width: 2 });
         gph.curve(recent.map(p => [p[0], p[1] + p[2] + p[3]]), { color: PL.col("ok"), width: 2.4, dash: [5, 4] });
       }
-      gph.label(Math.max(0, t - span) + 0.3, total * 1.05, "運動エネルギー／位置エネルギー／合計", { color: PL.col("text-faint"), size: 9.5 });
+      else gph.wait();
+      // 每條線是什麼：顏色和線一樣，排在右上角
+      let lx = cvE.W - 18;
+      [["合計", PL.col("ok")], sFric.get() > 0 && ["熱", PL.col("warn")], ["位置エネルギー", PL.col("accent-2")], ["運動エネルギー", MC()]].filter(Boolean).forEach(([s, c]) => { D.text(cvE.ctx, s, lx, 27, { color: c, size: 11, weight: "700", align: "right" }); lx -= 36; });
     }
 
     function drawAll() { scene(); chart(); }

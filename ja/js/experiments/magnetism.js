@@ -478,7 +478,7 @@
       if (recent.length > 1) {
         top.curve(recent.map(p => [p[0], p[1]]), { color: MC(), width: 2.2 });
         low.curve(recent.map(p => [p[0], p[2]]), { color: PL.col("accent-2"), width: 2.2 });
-      }
+      } else top.wait();
     }
 
     function drawAll() { scene(); chart(); }
@@ -896,7 +896,7 @@
       const span = Math.max(2, m.T * 2);
       const g = PL.graph(chart, { x: 52, y: 18, w: chart.W - 76, h: chart.H - 46 },
         { x0: Math.max(0, t - span), x1: Math.max(span, t), y0: -m.E0 * 1.25, y1: m.E0 * 1.25 });
-      g.frame({ xlabel: "t (s)", ylabel: "e (V)" });
+      g.frame({ xlabel: "t (s)", ylabel: "ε (V)" });
       g.grid(6, 4);
       g.hline(0, { color: PL.col("text-faint"), width: 1.2 });
       g.hline(m.rms, { color: PL.col("ok"), dash: [4, 3], width: 1.2 });
@@ -910,8 +910,8 @@
         const scale = m.E0 / Math.max(1e-9, m.B * A);
         g.curve(recent.map(p => [p[0], p[2] * scale * 0.72]),
           { color: PL.col("warn"), width: 2, dash: [6, 4] });
-      }
-      g.label(Math.max(0, t - span) + span * 0.02, m.E0 * 1.08, "起電力 e", { color: MC(), size: 10 });
+      } else g.wait();
+      g.label(Math.max(0, t - span) + span * 0.02, m.E0 * 1.08, "起電力 ε", { color: MC(), size: 10 });
       g.label(Math.max(0, t - span) + span * 0.02, m.E0 * 0.9, "磁束 Φ（縮めて表示）",
         { color: PL.col("warn"), size: 10 });
     }

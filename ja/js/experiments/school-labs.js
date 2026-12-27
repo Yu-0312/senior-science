@@ -71,7 +71,7 @@
         const yMax = Math.max(cfg.yMax || 0, ...ys) * 1.12 || 1;
         const g = PL.graph(chart, { x: 46, y: 16, w: chart.W - 60, h: chart.H - 40 },
           { x0: 0, x1: xMax, y0: cfg.yMin != null ? cfg.yMin : 0, y1: yMax });
-        g.frame({ xlabel: cfg.xLabel, ylabel: cfg.yLabel });
+        g.frame({ xlabel: cfg.xLabel, ylabel: cfg.yLabel, xunit: cfg.xUnit });
         g.grid(5, 4);
         const fit = panel.fit();
         if (fit) {
@@ -501,7 +501,7 @@
     const rErr = PL.ui.readout(L.readouts, { label: "理論値とのずれ", unit: "%" });
 
     const panel = fitPanel(root, {
-      title: "R – ℓ/A グラフ", xLabel: "ℓ/A (1/m)", yLabel: "R (Ω)", xTolerance: 1e4,
+      title: "R – ℓ/A グラフ", xLabel: "ℓ/A (×10⁶ 1/m)", yLabel: "R (Ω)", xTolerance: 1e4, xUnit: 1e6,
       cap: "R = ρ·(ℓ/A)。導線をのばしても細くしても、ℓ/A が同じなら抵抗は同じです。傾きが抵抗率 ρ です。"
     });
 
@@ -661,7 +661,7 @@
       g.dot(current[0], current[1], { r: 5, color: PL.col("warn"), glow: PL.col("warn") });
       if (!records.length) {
         D.text(chart.ctx, "点線は理論のグラフ。「1 回記録」を押すと点をとりはじめる",
-          chart.W / 2, chart.H - 14, { color: PL.col("text-faint"), size: 11, align: "center" });
+          chart.W / 2, chart.H - 36, { color: PL.col("text-faint"), size: 11, align: "center" });
       }
       return fit;
     }
@@ -800,7 +800,7 @@
       // 室溫水平線：說明曲線的漸近線在哪裡
       g1.hline(env, { color: PL.col("accent-2"), dash: [5, 4], width: 1.4 });
       g1.label(6, env + 4, "室温 " + env + "°C", { color: PL.col("accent-2"), size: 10 });
-      if (curve.length > 1) g1.curve(curve, { color: MC(), width: 2.4 });
+      if (curve.length > 1) g1.curve(curve, { color: MC(), width: 2.4 }); else g1.wait();
       if (curve.length) g1.dot(curve[curve.length - 1][0], curve[curve.length - 1][1], { r: 5, color: PL.col("warn"), glow: PL.col("warn") });
 
       logChart.clear();
@@ -811,7 +811,7 @@
       g2.frame({ xlabel: "t (s)", ylabel: "ln(T−T室温)" }); g2.grid(6, 5);
       const fit = logPts.length >= 2 ? leastSquares(logPts) : null;
       if (fit) g2.fn(x => fit.slope * x + fit.intercept, { color: PL.col("accent-3"), width: 2.4 });
-      if (logPts.length > 1) g2.curve(logPts, { color: MC(), width: 1.6, dash: [3, 3] });
+      if (logPts.length > 1) g2.curve(logPts, { color: MC(), width: 1.6, dash: [3, 3] }); else g2.wait();
       return fit;
     }
 

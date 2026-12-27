@@ -593,7 +593,7 @@
       const box = { x: 44, y: ys + 26, w: Math.max(80, bx0 - 64), h: benchY - ys - 60 };
       if (box.h > 50) {
         const gr = PL.graph(cv, box, { x0: 0, x1: 90, y0: 0, y1: 1 });
-        gr.frame({ title: "反射率と入射角", ylabel: "R", tickCount: 3 });
+        gr.frame({ title: "反射率と入射角", ylabel: "R", xticks: Object.assign([0, 30, 60, 90], { digits: 0 }), tickCount: 3 });
         const sc = light ? "#1565c0" : "#82b1ff", pcl = light ? "#2e7d32" : "#a5d6a7";
         gr.fn(x => fresnel(1, n2, x * DEG).Rs, { color: sc, width: 2 });
         gr.fn(x => fresnel(1, n2, x * DEG).Rp, { color: pcl, width: 2 });
