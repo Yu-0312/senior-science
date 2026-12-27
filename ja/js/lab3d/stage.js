@@ -435,9 +435,9 @@
     }
 
     /* ---------------- 畫一格 ---------------- */
-    let raf = 0, dead = false, dirty = true, last = 0, slow = 0, frames = 0;
+    let raf = 0, dead = false, dirty = true, last = 0, slow = 0, frames = 0, run = 0, spent = 0, asked = 0;
     let state = null, stateNew = false;
-    function invalidate() { dirty = true; if (!raf && !dead) raf = requestAnimationFrame(frame); }
+    function invalidate() { dirty = true; if (!raf && !dead) { asked = performance.now(); raf = requestAnimationFrame(frame); } }
     function frame(now) {
       raf = 0;
       if (dead || sh.lost || !canvas.isConnected) return;
@@ -466,13 +466,21 @@
       const t0 = performance.now();
       renderer.render(scene, camera);
       placeTags(W, H);
-      // 太慢就先降解析度，再關影子：寧可糊一點，也不要一格一格跳
+      /*
+       * 太慢就先降解析度，再關影子：寧可糊一點，也不要一格一格跳。降到底還是慢（連續幾秒不到 9 格），告訴外面換成平面圖。
+       * 量的是「說要畫」到「輪到我畫」隔了多久：裝置忙不過來才會久，學生自己停下來不動不會被算進去。
+       * 以前只在轉鏡頭的時候量兩格的間隔，單擺在擺、行星在轉的時候反而沒有量，舊手機就一直卡著。
+       */
       frames++;
       if (frames > 4) {
-        slow = slow * 0.9 + (now - (frame.prev || now)) * 0.1;
-        if (busy && slow > 70 && quality > 0.6 && !frame.locked) { quality = Math.max(0.6, quality - 0.2); W = 0; slow = 0; resize(); if (quality <= 0.6) { key.castShadow = false; frame.locked = true; } }
+        const wait = performance.now() - asked;
+        if (asked && wait < 1500) { slow = run ? slow * 0.85 + wait * 0.15 : wait; run += 1; spent = slow > 60 ? spent + wait : 0; }      // 超過 1.5 秒多半是分頁被切到背景
+        if (run > 5 && spent > 700 && quality > 0.6) {
+          quality = Math.max(0.6, quality - 0.2); W = 0; slow = run = spent = 0; resize();
+          if (quality <= 0.6) key.castShadow = false;
+        } else if (run > 7 && spent > 4000 && slow > 115 && quality <= 0.6 && !frame.told) { frame.told = true; if (ui.onSlow) ui.onSlow(); }
       }
-      frame.prev = busy ? now : 0;
+      asked = 0;
       stage.renderMs = performance.now() - t0;
       dirty = false;
       if (busy) invalidate();

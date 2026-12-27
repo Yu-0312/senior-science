@@ -2535,6 +2535,8 @@ html[data-boot="exp"] #home-view { display: none; }
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .sim-handle.is-dragging { cursor: grabbing; }
+/* 手指要按得到：看得到的圈一樣大，按得到的範圍放到 50 px。上下拖一定要按在這裡面，按在外面是捲頁 */
+@media (pointer: coarse) { .sim-handle::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; } }
 .sim-handle-tip {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
   white-space: nowrap; font-weight: 700; font-size: 11.5px; line-height: 1.2;

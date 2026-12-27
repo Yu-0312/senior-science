@@ -314,7 +314,8 @@
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, RE * k * 1.1, 0, TAU); ctx.fill();
         AP.planet(ctx, cx, cy, RE * k, [70, 130, 200], "earth");
         D.ring(ctx, cx, cy, R0 * k, LT() ? "rgba(30,120,80,0.6)" : "rgba(120,230,170,0.55)", 1.2, [3, 6]);
-        T(ctx, "円軌道 v = " + fm(VC, 2) + " km/s", cx + R0 * k * 0.72, cy + R0 * k * 0.74 + 14, { color: col("ok"), size: 10.5 });
+        const lowL = W < 600;                          // 手機的右下角是「兩顆衛星」小窗，改寫在左下
+        T(ctx, "円軌道 v = " + fm(VC, 2) + " km/s", lowL ? Math.max(118, cx - R0 * k * 0.6) : cx + R0 * k * 0.72, cy + R0 * k * 0.74 + (lowL ? 22 : 14), { color: col("ok"), size: 10.5, align: lowL ? "right" : "left" });
         // 預測軌道（虛線）
         const pts = conic(v0);
         ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.4; ctx.strokeStyle = LT() ? "rgba(170,90,10,0.75)" : "rgba(255,200,120,0.7)";
@@ -331,7 +332,8 @@
         D.disc(ctx, bxp, byp, 4.5, { fill: LT() ? "#3a3f48" : "#e8ecf2", stroke: col("warn"), width: 1.5 });
         if (ball.done === "land") D.ring(ctx, bxp, byp, 6 + ball.wait * 10, col("danger"), 2);
         // 速度箭頭：刻度標出圓軌道與脫離速度
-        G.mx = cx; G.my = ly - 26; G.kv = Math.min(20, (W - 250 - cx) / 12);
+        const slim = W < 520;
+        G.mx = cx; G.my = ly - 26; G.kv = Math.min(20, (W - (slim ? 150 : 250) - cx) / 12);      // 手機的卡片窄，箭頭才夠長、拖得準
         const ax = G.mx, ay = G.my, kv = G.kv;
         D.line(ctx, ax, ay, ax + 12 * kv, ay, PL.theme.pale(0.25), 4);
         [[VC, "円", col("ok"), -11], [VE, "脱出", col("danger"), 18]].forEach(([vv, lb, c, dy]) => {      // 兩個刻度靠得近：一個寫上面、一個寫下面
@@ -341,7 +343,7 @@
         D.arrow(ctx, ax, ay, ax + Math.max(0.5, v0 * kv), ay, { color: col("accent-2"), width: 3, head: 9 });
         T(ctx, "v₀ = " + fm(v0, 1) + " km/s", ax - 6, ay + 4, { color: col("accent-2"), size: 12, align: "right", weight: "700" });
         hV.place(ax + v0 * kv, ay);
-        const cw = Math.min(232, W * 0.3);
+        const cw = slim ? 122 : Math.min(232, W * 0.3);
         // 小窗：兩顆衛星的軌道（切到「兩顆衛星」情境看完整比較）
         const iw = Math.min(170, W * 0.22), ix = W - iw - 12, iy = H - iw - 12, ic = iw / 2, kk = (ic - 14) / (RE + 36000);
         AP.infoCard(ctx, ix, iy, iw, iw);
@@ -351,7 +353,13 @@
           D.ring(ctx, ix + ic, iy + ic + 6, o.r * kk, c, 1, [3, 3]);
           D.disc(ctx, ix + ic + o.r * kk * Math.cos(an), iy + ic + 6 - o.r * kk * Math.sin(an), 3, { fill: c });
         });
-        card(ctx, W - cw - 12, 12, cw, [
+        // 手機的卡片放不下整條式子，式子在下面的判讀和「看懂」裡都有
+        if (slim) card(ctx, W - cw - 8, 8, cw, [
+          [kd[1].split("（")[0], kd[0] === "crash" ? col("danger") : kd[0] === "escape" ? col("warn") : col("ok"), 12.5, "700"],
+          ["v₀ / v円 = " + fm(v0 / VC, 2), col("text"), 11],
+          ["山の高さは 1000 km に強調", col("text-faint"), 9.5]
+        ]);
+        else card(ctx, W - cw - 12, 12, cw, [
           ["結果：" + kd[1], kd[0] === "crash" ? col("danger") : kd[0] === "escape" ? col("warn") : col("ok"), 12.5, "700"],
           ["万有引力 = 向心力 → v = √(GM/r)", col("text"), 11],
           ["v₀ / v円 = " + fm(v0 / VC, 2) + "、v脱出 = √2 · v円", col("text-dim"), 11],
@@ -360,7 +368,7 @@
         ]);
       } else {
         hV.hide();
-        const k2 = Math.min(W * 0.36, H * 0.46) / (RE + 36000), ox = W * 0.36, oy = H * 0.52;
+        const slim = W < 520, k2 = Math.min(W * (slim ? 0.23 : 0.36), H * 0.46) / (RE + 36000), ox = W * (slim ? 0.25 : 0.36), oy = H * 0.52;
         Object.assign(G, { ox, k2 });
         AP.planet(ctx, ox, oy, RE * k2, [70, 130, 200], "earth");
         [[oA, angA, "A", col("accent-2"), sHA.get(), 0], [oB, angB, "B", col("m-color"), sHB.get(), Math.PI]].forEach(([o, an, lb, c, h, hang]) => {
@@ -372,10 +380,17 @@
           T(ctx, lb, x + 10, y - 9, { color: c, size: 12, weight: "700" });
           const hx = ox + R * Math.cos(hang);
           D.disc(ctx, hx, oy, 3.5, { fill: c });
-          T(ctx, lb + "：" + fm(h, 0) + " km", hx + 6, oy + (lb === "A" ? 16 : -10), { color: c, size: 10.5 });
+          const back = lb === "A" && !slim && hx + 86 > W - Math.min(250, W * 0.36) - 12;      // 右邊是比較表，標籤改寫在圓內側
+          T(ctx, lb + "：" + fm(h, 0) + " km", hx + (back ? -8 : 6), oy + (lb === "A" ? 16 : -10), { color: c, size: 10.5, align: back ? "right" : "left" });
           (lb === "A" ? hA : hB).place(hx, oy);
         });
         // 比較表：欄位用固定 x，數字才對得齊
+        if (slim) {      // 手機：單位寫在左欄，數字才排得下；小窗和公式不畫
+          const cw = W * 0.5, tx = W - cw - 8, line = (a, b, d, y, c, w) => { T(ctx, a, tx + 8, y, { color: c || col("text"), size: 10.5, weight: "700" }); T(ctx, b, tx + cw * 0.68, y, { color: c || w || col("text"), size: 10.5, align: "right", weight: w ? "700" : "" }); T(ctx, d, tx + cw - 8, y, { color: c || (w ? col("m-color") : col("text")), size: 10.5, align: "right", weight: w ? "700" : "" }); };
+          AP.infoCard(ctx, tx, 8, cw, 118); line("", "A", "B", 24, null, col("accent-2"));
+          [["r（km）", o => fm(o.r, 0)], ["v（km/s）", o => fm(o.v, 2)], ["T（h）", o => fm(o.T / 3600, 2)], ["Ek（GJ）", o => fm(-o.E, 2)], ["U（GJ）", o => fm(2 * o.E, 2)], ["E（GJ）", o => fm(o.E, 2)]]
+            .forEach(([n, f], i) => line(n, f(oA), f(oB), 40 + i * 15.5, i === 5 ? col("warn") : null));
+        } else {
         const cw = Math.min(250, W * 0.36), tx0 = W - cw - 12, ca = tx0 + cw * 0.47, cb = tx0 + cw * 0.8;
         const rows = [["r", fm(oA.r, 0) + " km", fm(oB.r, 0) + " km"], ["v", fm(oA.v, 2) + " km/s", fm(oB.v, 2) + " km/s"],
           ["T", fm(oA.T / 3600, 2) + " h", fm(oB.T / 3600, 2) + " h"], ["Ek", fm(-oA.E, 2) + " GJ", fm(-oB.E, 2) + " GJ"],
@@ -398,6 +413,7 @@
         D.disc(ctx, ix + ic, iy + ic + 8, RE * kk, { fill: "rgb(70,130,200)" });
         ctx.strokeStyle = col("warn"); ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.beginPath();
         conic(v0).forEach((p, i) => i ? ctx.lineTo(ix + ic + p[0] * kk, iy + ic + 8 - p[1] * kk) : ctx.moveTo(ix + ic + p[0] * kk, iy + ic + 8 - p[1] * kk)); ctx.stroke(); ctx.restore();
+        }
       }
       // 讀數：兩種情境都照公式計算，探測引擎掃滑桿時關係一致
       rKind.set(kd[1]);
@@ -526,10 +542,12 @@
         D.arrow(ctx, B.bx, B.by, B.bx + (cx - B.bx) * fL, B.by + (yb - B.by) * fL, { color: col("ok"), width: 2.4, head: 8, dash: [5, 3], label: "合力（向心）", lx: -40, ly: 16 });
       }
       const Tn = m * g / Math.cos(th), P = TAU / w;
+      // 轉得太慢、繩子沒張開時，P = 2π√(h/g) 不成立（它是從 θ > 0 的受力推出來的），只剩定義 P = 2π/ω
+      const pLine = (th > 0 ? "P = 2π√(h/g) = " : "P = 2π/ω = ") + fm(P, 2) + " s";
       // 右側受力圖（側視）。手機上放不下兩張卡片：擺錘上已經畫了同樣的三支力，只留兩行式子
       if (W < 520) {
         T(ctx, "T sinθ = mω²r（向心力）", W - 12, 54, { color: col("text"), size: 11, align: "right" });
-        T(ctx, "P = 2π√(h/g) = " + fm(P, 2) + " s", W - 12, 72, { color: col("warn"), size: 11.5, weight: "700", align: "right" });
+        T(ctx, pLine, W - 12, 72, { color: col("warn"), size: 11.5, weight: "700", align: "right" });
       } else {
       const cw = Math.min(222, W * 0.3), cx0 = W - cw - 12, cy0 = 44;
       card(ctx, cx0, cy0, cw, [["力の図（横から見た図、mg を単位とする）", col("text"), 11, "700"]]);
@@ -546,7 +564,7 @@
         ["T cosθ = mg → T = " + fm(1 / Math.cos(th), 2) + " mg", col("text"), 11],
         ["T sinθ = mω²r（向心力）", col("text"), 11],
         ["tanθ = ω²r / g = " + fm(Math.tan(th), 2), col("text"), 11],
-        ["P = 2π√(h/g) = " + fm(P, 2) + " s", col("warn"), 11.5, "700"]
+        [pLine, col("warn"), 11.5, "700"]
       ]);
       }
 
@@ -909,7 +927,8 @@
       ctx.save(); ctx.fillStyle = "rgb(46,50,58)"; AP.rrPath(ctx, railX - 2, Y0 - 7, 26, 14, 5); ctx.fill(); ctx.restore();
       D.disc(ctx, railX - 4, Y0, 8, { fill: "rgb(168,174,184)", stroke: "rgb(60,64,72)", width: 1.2 });
       const dB = Math.max(20, 70 + 10 * Math.log10(Math.max(1e-9, I)));
-      AP.lcd(ctx, railX - 82, Y0 - 9, 62, 18, fm(dB, 0) + " dB", { size: 12 });
+      // 麥克風拉到左上角時，分貝讀數會蓋住訊號產生器的頻率，改放到右邊
+      AP.lcd(ctx, railX - 82 < X(0) + 148 && Y0 < 78 ? railX + 30 : railX - 82, Y0 - 9, 62, 18, fm(dB, 0) + " dB", { size: 12 });
       hMic.place(railX, Y0);
       // 判讀卡
       const dr = Math.abs(r2 - r1), nl = dr / la, ph2 = sgn < 0 ? nl + 0.5 : nl, fr = Math.abs(ph2 - Math.round(ph2));
@@ -996,7 +1015,7 @@
       for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(px0 + 12, benchY - 50 + i * 7); ctx.lineTo(px0 + pw * 0.45, benchY - 50 + i * 7); ctx.stroke(); }
       T(ctx, "真空ポンプ", px0 + pw * 0.72, benchY - 24, { color: "#e8f2ee", size: 11, align: "center", weight: "700" });
       if (state === "pump" && ring) D.disc(ctx, px0 + pw - 12, benchY - 50, 4, { fill: "#6cff9a", glow: "#6cff9a" });
-      AP.dial(ctx, px0 + pw / 2, benchY - 112, 38, P / P0, { max: 100, unit: "kPa", majors: 4 });
+      AP.dial(ctx, px0 + pw / 2, benchY - 112, 38, P / 120, { max: 120, unit: "kPa", majors: 4 });
       // 抽氣管＋微調放氣閥
       const vx = (px0 + pw + Jx - jw - 30) / 2, vyb = benchY - 28;
       AP.cable(ctx, [{ x: px0 + pw, y: benchY - 30 }, { x: vx, y: vyb }, { x: Jx - jw - 22, y: plateY + 8 }], "rgb(40,40,44)", 5, 6);
@@ -1063,10 +1082,11 @@
       T(ctx, "dB", mx, mtop + 48, { color: "#2a2410", size: 11, align: "center", weight: "700" });
       T(ctx, "r = " + fm(r, 2) + " m", mx, benchY + 18, { color: col("text-dim"), size: 10.5, align: "center" });
       hR.place(mx, mtop + 30);
-      card(ctx, 12, 12, Math.min(270, Jx - 30), [
-        ["音は媒質を伝わる波なので、媒質が必要", col("text"), 12, "700"],
-        ["鐘の中の気圧 " + fm(P, 1) + " kPa（" + fm(P / P0 * 100, P < 10 ? 1 : 0) + "% 気圧）", col("accent-2"), 11],
-        ["音の強さ I ∝ ρ v ω²A²：分子が減る → ρ が小さくなる", col("text-dim"), 11]
+      const cw = Math.min(270, Jx - 30);
+      card(ctx, 12, 12, cw, [
+        [cw < 230 ? "音は媒質が伝える" : "音は媒質を伝わる波なので、媒質が必要", col("text"), 12, "700"],
+        [cw < 230 ? "容器内 " + fm(P, 1) + " kPa" : "鐘の中の気圧 " + fm(P, 1) + " kPa（" + fm(P / P0 * 100, P < 10 ? 1 : 0) + "% 気圧）", col("accent-2"), 11],
+        [cw < 230 ? "I ∝ ρ：空気が減ると小さい音" : "音の強さ I ∝ ρ v ω²A²：分子が減る → ρ が小さくなる", col("text-dim"), 11]
       ]);
 
       rP.set(P, 2); rRho.set(rho(), 3); rV.set(vs(), 1); rI.set(Iout, 4); rDb.set(dB, 1);

@@ -218,16 +218,16 @@
       hint: "金属の抵抗 R = R₀(1 + αT)。わかっている R₀、α、T をそのまま代入する。",
       generate(rand) {
         const R0 = rand(80, 120, 5);
-        const alpha = 0.00393;
+        const alpha = 0.00385;
         const T = rand(20, 100, 10);
         const R = R0 * (1 + alpha * T);
         return {
-          prompt: "白金の抵抗の 0 °C での値は " + R0 + " Ω、温度係数は α = 0.00393 /°C です。" +
+          prompt: "白金の抵抗の 0 °C での値は " + R0 + " Ω、温度係数は α = 0.00385 /°C です。" +
             "" + T + " °C での抵抗を求めなさい。",
           answer: R,
           steps: [
             "R = R₀(1 + αT)",
-            "R = " + R0 + " × (1 + 0.00393 × " + T + ")",
+            "R = " + R0 + " × (1 + 0.00385 × " + T + ")",
             "R = " + R0 + " × " + (1 + alpha * T).toFixed(5),
             "R ≈ " + R.toFixed(2) + " Ω"
           ]

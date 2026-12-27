@@ -189,11 +189,21 @@
       // 壓力管（越窄壓力越低）
       const gauge = (t, label) => {
         const x = x0 + PW * t, h = shape(PW * t, PW), v = v1 * A1 / h; const P = 0.5 * rho * (v1 * v1 - v * v);
-        const gh = Math.max(8, 50 - P / 40), tubeTop = Math.max(26, midY - 170);
-        AP.glassTube(ctx, x, tubeTop, midY - h + 2, 12, midY - h - gh);
+        /* 壓力越低，水柱越矮。壓力差從 600 Pa 到 27 萬 Pa，照比例畫不下，所以壓縮過：只比高低，不能拿尺量。
+           （以前正負號寫反，窄管的水柱反而衝出管口。） */
+        const tubeTop = Math.max(26, midY - 170), full = tubeTop + 22, low = midY - shape(PW * 0.5, PW) - 8;
+        const y = full + (low - full) * -P / (-P + 20000);
+        AP.glassTube(ctx, x, tubeTop, midY - h + 2, 12, y);
         D.text(ctx, label, x, tubeTop - 8, { color: PL.col("text-dim"), size: 10, align: "center", weight: "700" });
+        return { x, y, P };
       };
-      gauge(0.12, "P₁ 高い"); gauge(0.5, "P₂ 低い"); gauge(0.88, "P₃");
+      const g1 = gauge(0.12, "P₁ 高い"), g2 = gauge(0.5, "P₂ 低い"), g3 = gauge(0.88, "P₃ = P₁");
+      // 三支水柱比高低：虛線是 P₁ 的高度，箭頭是窄管少掉的壓力
+      D.line(ctx, g1.x + 9, g1.y, g3.x - 9, g3.y, PL.col("accent-2"), 1.2, [5, 4]);
+      if (g2.y - g1.y > 10) {
+        D.arrow(ctx, g2.x + 16, g1.y, g2.x + 16, g2.y, { color: PL.col("danger"), width: 1.8, head: 7 });
+        D.text(ctx, "低下 " + PL.fmt(-g2.P / 1000, 1) + " kPa", g2.x + 23, (g1.y + g2.y) / 2 + 4, { color: PL.col("danger"), size: 11, weight: "700" });
+      }
       const v2 = v1 * A1 / shape(PW * 0.5, PW);
       midYg = midY; grip.place(x0 + PW * 0.5, midY + shape(PW * 0.5, PW));
       rV2.set(v2, 2); rDp.set(0.5 * rho * (v2 * v2 - v1 * v1), 0);
@@ -432,7 +442,8 @@
       // 壓力過高的警示：把活塞推到極端時該有的反應
       const volume = pistonX;
       if (volume < 0.32) {
-        D.text(ctx, "体積が限界に近く、圧力が急に上がっている", W / 2, oy + boxH + 18,
+        // 活塞推到最左邊時，箱子右半是空的；以前寫在箱子底下，會蓋在電熱板上
+        D.text(ctx, "体積が限界に近く、圧力が急に上がっている", (pistonPx + barX) / 2, oy + 30,
           { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
       }
 
@@ -581,9 +592,6 @@
       flashes.forEach(f => { ctx.globalAlpha = Math.max(0, f.a); const x = gx0 + f.x * gw; ctx.beginPath(); ctx.moveTo(x - 5, pistonY + 1); ctx.lineTo(x + 5, pistonY + 1); ctx.stroke(); });
       ctx.restore();
       D.text(ctx, iso ? "等温 300 K" : PL.fmt(s.T, 0) + " K", cylX + cylW / 2, 18, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-      // 撞擊頻率寫在 P–V 圖右上角（那一角兩種過程的曲線都不會經過；畫布左下角留給把手提示）
-      if (clock.running && rate > 0) D.text(ctx, "分子がピストンにぶつかる回数 " + PL.fmt(rate, 0) + " 回/秒（スロー）", W - 30, 62, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
-      else if (!clock.running && clock.t === 0) D.text(ctx, "再生を押して、シリンダーの中の分子を見る", W - 30, 62, { color: PL.col("text-dim"), size: 10.5, align: "right" });
       geo = { cylBot, fullH };
       if (iso) { gHeat.hide(); gPiston.place(cylX + cylW / 2, pistonY - 6); }
       else { gPiston.hide(); gHeat.place(cylX + cylW / 2 + 34, H - 40); }
@@ -594,6 +602,9 @@
       if (sProc.get() === "iso") g.fn(V => 300 * 2 / V, { color: MC(), width: 2.2, samples: 120 });
       else g.curve([[0.8, 300], [3.2, 300]], { color: MC(), width: 2.2 });
       g.dot(s.V, s.P, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
+      // 撞擊頻率寫在 P–V 圖右上角（那一角兩種過程的曲線都不會經過；畫布左下角留給把手提示）。要等圖的底板畫好再寫，不然會被蓋住
+      if (clock.running && rate > 0) D.text(ctx, "分子がピストンにぶつかる回数 " + PL.fmt(rate, 0) + " 回/秒（スロー）", W - 30, 62, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
+      else if (!clock.running && clock.t === 0) D.text(ctx, "再生を押して、シリンダーの中の分子を見る", W - 30, 62, { color: PL.col("text-dim"), size: 10.5, align: "right" });
       rP.set(s.P, 0); rV.set(s.V, 2); rT.set(s.T, 0); rC.set(s.P * s.V / s.T, 2);
     }
     cv.onResize(() => draw()); draw();
@@ -717,7 +728,11 @@
       // 溫度計貼在汽缸旁：溫度 ∝ 內能
       AP.thermometer(ctx, cylX + cylW + 22, cylBot - cylH + 10, cylBot - 4, 12, PL.clamp((T - 150) / 300, 0, 1));
       D.text(ctx, PL.fmt(T, 0) + " K", cylX + cylW + 22, cylBot - cylH, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
-      if (Q !== 0) D.arrow(ctx, cylX + cylW / 2 - 30, benchY + 2, cylX + cylW / 2 - 30, cylBot - 30, { color: PL.col("danger"), width: 2.2, label: Q > 0 ? "Q 入" : "Q 出" });
+      if (Q !== 0) {                                   // 吸熱往氣體裡指，放熱往外指
+        const qx = cylX + cylW / 2 - 30, yIn = cylBot - 30, yOut = benchY + 2, inn = Q > 0;
+        D.arrow(ctx, qx, inn ? yOut : yIn, qx, inn ? yIn : yOut, { color: PL.col("danger"), width: 2.2 });
+        D.text(ctx, inn ? "Q 入" : "Q 出", qx + 6, yIn - 6, { color: PL.col("danger"), size: 12 });
+      }
       if (Wk !== 0) {
         const py = cylBot - gasH - 12 - 18 - 22, up = Wk > 0;
         D.arrow(ctx, cylX + 16, py + (up ? 0 : -36), cylX + 16, py + (up ? -36 : 0), { color: PL.col("accent-2"), width: 2.2, label: up ? "W（外へ）" : "W（外から気体へ）" });
@@ -725,11 +740,13 @@
       // 能量條
       const bx = cylX + cylW + 80, bw = W - bx - 24; let y = 46;
       AP.infoCard(ctx, bx - 12, 8, bw + 30, 150);
-      const bar = (lab, val, c) => { D.text(ctx, lab, bx, y - 4, { color: PL.col("text-dim"), size: 12 }); D.rect(ctx, bx + 40, y - 14, bw - 40, 16, { fill: "rgba(255,255,255,0.05)", r: 4 }); const mid = (bw - 40) / 2; D.rect(ctx, bx + 40 + mid, y - 14, mid * PL.clamp(val / 100, -1, 1), 16, { fill: c, r: 2 }); D.text(ctx, PL.fmt(val, 0) + " J", bx + bw + 4, y, { color: c, size: 11, align: "right" }); y += 40; };
+      const bar = (lab, val, c) => { D.text(ctx, lab, bx, y - 4, { color: PL.col("text-dim"), size: 12 }); const bl = bw - 88, mid = bl / 2; D.rect(ctx, bx + 40, y - 14, bl, 16, { fill: "rgba(255,255,255,0.05)", r: 4 }); D.rect(ctx, bx + 40 + mid, y - 14, mid * PL.clamp(val / 100, -1, 1), 16, { fill: c, r: 2 }); D.text(ctx, PL.fmt(val, 0) + " J", bx + bw + 4, y, { color: c, size: 11, align: "right" }); y += 40; };
       D.text(ctx, "ΔU = Q − W", bx, 24, { color: PL.col("text-dim"), size: 12 });
       bar("Q", Q, PL.col("danger")); bar("W", Wk, PL.col("accent-2")); bar("ΔU", dU, MC());
       D.text(ctx, dU > 0 ? "内部エネルギーが増える → 温度が上がり、分子が速く動く" : dU < 0 ? "内部エネルギーが減る → 温度が下がり、分子がゆっくり動く" : "内部エネルギーが変わらない → 温度も変わらない", bx, 186, { color: PL.col("text-dim"), size: 11 });
-      const kind = Wk === 0 ? "定積変化：W = 0。吸収した熱がすべて内部エネルギーになる" : Q === 0 ? "断熱変化：Q = 0。外にする仕事はすべて内部エネルギーから出る" : dU === 0 ? "等温変化：ΔU = 0。吸収した熱をすべて仕事に使う" : "";
+      const kind = Wk === 0 ? (Q > 0 ? "定積変化：W = 0。吸収した熱がすべて内部エネルギーになる" : Q < 0 ? "定積変化：W = 0。出した熱はすべて内部エネルギーから出る" : "")
+        : Q === 0 ? (Wk > 0 ? "断熱変化：Q = 0。外にする仕事はすべて内部エネルギーから出る" : "断熱変化：Q = 0。外からされた仕事がすべて内部エネルギーになる")
+        : dU === 0 ? (Q > 0 ? "等温変化：ΔU = 0。吸収した熱をすべて仕事に使う" : "等温変化：ΔU = 0。外からされた仕事がすべて熱として出ていく") : "";
       if (kind) AP.valueChip(ctx, bx, 200, kind, PL.col("warn"));
       rU.set(dU, 0); rTrend.set(dU > 0 ? "温度が上がる" : dU < 0 ? "温度が下がる" : "変わらない");
     }
@@ -925,7 +942,7 @@
       const tip = stage <= 1 ? ["熱が伝わり、内部エネルギーが増える。", "泡は、水が沸騰に近づき水蒸気が増えたしるし。"]
         : stage === 2 ? ["圧力が栓の抵抗に近づく。", "栓が細かく震え始め、もうすぐ飛び出す。"]
         : stage === 3 ? ["気体が膨張し、栓に仕事をする。", "内部エネルギー ↓、栓の力学的エネルギー ↑。管の口に白い霧が出る。"]
-        : ["白い霧が消えて、演示はおしまい。", "これは連続して回る熱機関ではありません。もう一度見るにはリセットを押します。"];
+        : ["白い霧が消えて、演示はおしまい。", "1 回飛ばすと終わりです。もう一度見るにはリセットを押します。"];
       tip.forEach((line, i) => D.text(ctx, line, px + 12, noteY + 47 + i * 20, { color: PL.col("text-dim"), size: 11.5 }));
 
       rStage.set(stageName(stage));

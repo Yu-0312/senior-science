@@ -338,6 +338,11 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .is-path .path-side > .sim-transport > :not(.sim-transport-play):not(.sim-transport-time) { display: none; }
 .is-path .path-side > .sim-transport > .sim-transport-play:not([hidden]) { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; font-size: 16px; }
 .is-path .path-side > .sim-transport:has(> .sim-transport-play[hidden]) { display: none; }
+/* 做法裡沒提到播放的（量尺寸、記錄位置），播放縮小排到控制項下面，不搶第一眼 */
+.lab-sim.is-path .path-side:has(> .sim-transport.is-extra) > .sim-control-deck { order: 3; }
+.lab-sim.is-path .path-side > .sim-transport.is-extra { order: 4; margin: -2px 0 10px; }
+.is-path .path-side > .sim-transport.is-extra > .sim-transport-play:not([hidden]) { flex: 0 0 auto; min-height: 40px; padding: 0 16px; font-size: 14px; }
+.is-path .path-side > .sim-transport.is-extra > .sim-transport-time { display: none; }
 .is-path .path-side > .sim-control-deck { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .lab-sim.is-path:not([data-step="try"]) .path-acts { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border-soft); }
 .lab-sim.is-path:is([data-step="guess"], .is-reading) .path-acts { padding-bottom: 0; margin-bottom: 0; border: 0; }
@@ -362,10 +367,12 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-side > .sim-tour .sim-tour-btn { min-height: 44px; font-size: 14.5px; border-radius: 12px; }
 .path-side > .sim-tour .sim-tour-btn.is-main { grid-column: 1 / -1; order: -1; min-height: 50px; font-size: 16px; font-weight: 800; }
 /* 同一個畫面只有一顆實心的按鈕：卡片上的下一步。播放、發射是「想看再按」，用淺色 */
-.lab-sim.is-path .sim-transport-play:not([hidden]), .lab-sim.is-path .is-go .btn-primary { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); box-shadow: none; font-weight: 800; }
+.lab-sim.is-path .sim-transport-play:not([hidden]), .lab-sim.is-path .is-go .btn-primary, .lab-sim.is-path.has-ask.is-tried .sim-controls .btn-primary { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); box-shadow: none; font-weight: 800; }
+/* 控制項旁邊的說明常常就是答案（「μ = 0 時會一直等速前進」），做到看得出來之後才放出來 */
+.lab-sim.is-path.is-free.has-ask:not(.is-tried) .sim-controls > .ctrl-note { display: none; }
 /* 有滑桿要拉的實驗，播放是「想看再按」，進場時不用抖動引人去按 */
 .lab-sim.is-path:not(.is-free) .sim-transport-play.wiggle { animation: none; box-shadow: none; }
-.lab-sim.is-path.is-free:not(.is-tried)[data-step="try"] :is(.sim-transport-play:not([hidden]), .is-go .btn-primary) { background: var(--btn-primary, var(--accent)); color: var(--on-accent, #fff); }
+.lab-sim.is-path.is-free:not(.is-tried)[data-step="try"] :is(.sim-transport:not(.is-extra) .sim-transport-play:not([hidden]), .is-go .btn-primary) { background: var(--btn-primary, var(--accent)); color: var(--on-accent, #fff); }
 .is-path .is-key .ctrl-label, .is-path .is-key .ctrl-head { color: var(--text); font-weight: 800; }
 .path-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; min-height: 44px; margin-top: 6px; }
 .is-path .path-foot .sim-transport-reset { margin-left: auto; padding: 0 2px; border: 0; background: none; color: var(--text-dim); font-size: 14px; }
@@ -458,6 +465,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .path-title { font-size: 18px; }
   .path-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .path-choice { padding: 6px 4px; text-align: center; line-height: 1.35; }
+  .path-choices.is-long { grid-template-columns: 1fr; gap: 7px; }
+  .path-choices.is-long .path-choice { min-height: 46px; padding: 6px 14px; text-align: left; }
   .lab-sim.is-path:not(.is-exam) .sim-canvas-wrap.is-3d { min-height: min(300px, 37svh); }
 }
 

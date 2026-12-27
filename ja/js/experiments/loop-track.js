@@ -221,8 +221,8 @@
       // 場景：遊樂園。地面就是 y = 0 基準面
       const AP = PL.apparatus;
       AP.outdoor(ctx, W, H, PY(0), { ground: "grass", city: true, sunX: W * 0.12, sunY: 34 });
-      D.text(ctx, "y = 0 の基準面", W - 26, PY(0) + 16,
-        { color: PL.col("text-faint"), size: 9.5, align: "right" });
+      D.text(ctx, "y = 0 の基準面", 78, PY(0) + 18,
+        { color: PL.col("text-faint"), size: 9.5 });
 
       // 高度座標
       for (let y = 0; y <= worldH; y += 0.5) {
@@ -230,7 +230,7 @@
         D.text(ctx, PL.fmt(y, 1), 24, PY(y) + 3,
           { color: PL.col("text-faint"), size: 8.5, align: "right" });
       }
-      D.text(ctx, "高さ / m", 26, PY(worldH) - 8, { color: PL.col("text-faint"), size: 9 });
+      D.text(ctx, "高さ / m", 26, Math.max(44, PY(worldH) - 8), { color: PL.col("text-faint"), size: 9 });
 
       // 軌道：斜坡＋平段＋圓環 —— 雙鋼軌 + 枕木 + 支撐柱
       // 每影格只重畫「跟著球動」的部分；鋼軌與柱子用靜態圖層，改參數時才重畫。
@@ -305,15 +305,15 @@
       D.text(ctx, "はなす高さ h = " + PL.fmt(sH.get(), 2) + " m", PX(0) + 18, PY(sH.get()) - 10,
         { color: MC(), size: 10.5, weight: "700" });
       const hm = hMin();
-      D.line(ctx, PX(RAMP_LEN() + FLAT_LEN - 0.3), PY(hm), PX(RAMP_LEN() + FLAT_LEN + 2 * sR.get() + 0.3), PY(hm),
+      const hmEnd = Math.min(PX(RAMP_LEN() + FLAT_LEN + 2 * sR.get() + 0.3), W - 106);
+      D.line(ctx, PX(RAMP_LEN() + FLAT_LEN - 0.3), PY(hm), hmEnd, PY(hm),
         PL.col("warn"), 1.4, [4, 4]);
-      D.text(ctx, "h_min = 2.5R = " + PL.fmt(hm, 2) + " m",
-        PX(RAMP_LEN() + FLAT_LEN + 2 * sR.get() + 0.32), PY(hm) + 4,
+      D.text(ctx, "h_min = 2.5R = " + PL.fmt(hm, 2) + " m", hmEnd + 5, PY(hm) + 4,
         { color: PL.col("warn"), size: 10 });
-      // 環頂 2R
-      const topY = 2 * sR.get();
-      D.text(ctx, "てっぺん 2R", PX(RAMP_LEN() + FLAT_LEN) , PY(topY) - 10,
-        { color: PL.col("text-faint"), size: 9.5, align: "center" });
+      // 環頂 2R：圓環小的時候，上面緊接著就是 h_min 的虛線，改寫在環頂左邊
+      const topY = 2 * sR.get(), snug = PY(topY) - PY(hm) < 24;
+      D.text(ctx, "てっぺん 2R", PX(RAMP_LEN() + FLAT_LEN - (snug ? 0.7 * sR.get() : 0)) - (snug ? 6 : 0), PY(topY) + (snug ? 6 : -10),
+        { color: PL.col("text-faint"), size: 9.5, align: snug ? "right" : "center" });
 
       // 小球
       let bx, by, v;

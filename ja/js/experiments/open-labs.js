@@ -168,7 +168,7 @@
       const x = x0 + cw * (0.2 + i * 0.3); AP.thermometer(ctx, x, gy0, gy1 + 10 * s, 12 * s, p[0] / 200);
       // 前兩支是初溫：抓液柱頂上下拖就是設定金屬、水的初溫（平衡溫度是算出來的，不給拖）
       if (i < 2) { stOf(k)["msh" + i] = (xx, y) => 200 * thF(gy0, gy1 + 10 * s, 12 * s, y); gripOf(k, i).place(x - 5 * s, Math.max(thY(gy0, gy1 + 10 * s, 12 * s, p[0] / 200), gy0 + 10)); }
-      TX(ctx, PL.fmt(p[0], 1) + "°C", x, gy1 + 26 * s, 11, "center", p[2]); TX(ctx, p[1], x + 14 * s, Y(p[0]) + 4, 9.5, "left", null, 0);
+      TX(ctx, PL.fmt(p[0], 1) + "°C", x, gy1 + 26 * s, 11, "center", p[2]); TX(ctx, cw < 190 ? ["金属", "水", "つり合い"][i] : p[1], x + 14 * s, Y(p[0]) + 4, 9.5, "left", null, 0);
     });
     TX(ctx, "金属が出した熱 = 水が受け取った熱：m金 c金 (T金 − T) = m水 c水 (T − T水)", W / 2, H - 12 * s, 11, "center");
     label(ctx, 20, 18, "熱平衡の温度", PL.fmt(Te, 1) + " °C", c);
@@ -276,7 +276,7 @@
     const Fm = niceCeil(f1 * 4.6), X = f => cx0 + 20 * s + f / Fm * (cw - 40 * s), yb = cy0 + ch - 22 * s, hb = ch - 50 * s;
     ctx.strokeStyle = "rgba(190,205,225,0.4)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx0 + 20 * s, yb); ctx.lineTo(cx0 + cw - 20 * s, yb); ctx.stroke();
     for (let n = 1; n <= 4; n++) { const x = X(n * f1), hh = hb / n; ctx.fillStyle = n === 1 ? "rgb(255,196,90)" : "rgb(110,200,255)"; ctx.fillRect(x - 4 * s, yb - hh, 8 * s, hh); D.text(ctx, n === 1 ? "f₁" : n + "f₁", x, yb - hh - 6 * s, { color: "rgba(220,230,244,0.9)", size: 10, align: "center", weight: "700" }); D.text(ctx, PL.fmt(n * f1, 0), x, yb + 14 * s, { color: "rgba(190,205,225,0.8)", size: 9, align: "center" }); }
-    D.text(ctx, "スペクトル（Hz）", cx0 + 12 * s, cy0 + 16 * s, { color: "rgba(214,224,240,0.9)", size: 10.5, weight: "700" });
+    D.text(ctx, "スペクトル（Hz）", cx0 + cw - 12 * s, cy0 + 16 * s, { color: "rgba(214,224,240,0.9)", size: 10.5, weight: "700", align: "right" });      // 右邊的長條都比較矮，不會撞到
     const nn = Math.round(12 * Math.log2(f1 / 440)) + 57, pc = ((nn % 12) + 12) % 12;
     TX(ctx, "基本振動数 f₁ = √(T/μ) / 2L", W - 16 * s, 42 * s, 12, "right");
     TX(ctx, "音の高さはおよそ " + NOTE[pc] + Math.floor(nn / 12), W - 16 * s, cy0 + 20 * s, 12, "right");
@@ -305,12 +305,15 @@
     ctx.fillStyle = L ? "#f1e6d2" : "#3d3a36"; ctx.fillRect(hx, gy - 44 * s, hwid, 44 * s);
     AP.poly(ctx, [{ x: hx - 6 * s, y: gy - 44 * s }, { x: hx + hwid / 2, y: gy - 70 * s }, { x: hx + hwid + 6 * s, y: gy - 44 * s }], L ? "#b05a3e" : "#6a3024");
     ctx.fillStyle = L ? "rgb(120,160,200)" : "rgb(255,210,120)"; ctx.fillRect(hx + 8 * s, gy - 34 * s, 14 * s, 12 * s); ctx.fillRect(hx + hwid - 22 * s, gy - 34 * s, 14 * s, 12 * s);
-    AP.lcd(ctx, hx - 6 * s, gy - 104 * s, 80 * s, 22 * s, PL.fmt(I, I < 1 ? 3 : 1) + "%", { color: "rgb(255,190,110)" });
-    TX(ctx, "音の強さの計", hx - 12 * s, gy - 88 * s, 10.5, "right");
+    const mtx = Math.min(hx - 6 * s, W - 88 * s);
+    AP.lcd(ctx, mtx, gy - 104 * s, 80 * s, 22 * s, PL.fmt(I, I < 1 ? 3 : 1) + "%", { color: "rgb(255,190,110)" });
+    TX(ctx, "音の強さの計", mtx - 6 * s, gy - 88 * s, 10.5, "right");
     D.arrow(ctx, sx, gy + 30 * s, hx + hwid / 2, gy + 30 * s, { color: PL.col("text-dim"), width: 1.3, head: 5 });
     TX(ctx, "距離 r = " + PL.fmt(r, 0) + " m（対数目盛り）", (sx + hx) / 2, gy + 48 * s, 11, "center");
     if (IL > 0.5) TX(ctx, "防音壁 −" + PL.fmt(IL, 0) + " dB", wx + 6 * s, gy - wh - 10 * s, 10.5, "center");
-    TX(ctx, "1 m の所より約 " + PL.fmt(-10 * Math.log10(Math.max(I, 1e-9) / 100), 0) + " dB", W - 16 * s, 62 * s, 11, "right");
+    // 100% 是「沒有牆、離聲源 10 m」的聲強（模型是 10000/r² %）
+    const less = -10 * Math.log10(Math.max(I, 1e-9) / 100);
+    TX(ctx, (less >= 0 ? "壁なしの 10 m 地点より小さい：" : "壁なしの 10 m 地点より大きい：") + PL.fmt(Math.abs(less), 0) + " dB", W - 16 * s, 62 * s, 11, "right");
     TX(ctx, "音の強さ ∝ 1/r²。それに防音壁による弱まりをかける", W - 16 * s, 42 * s, 11.5, "right");
     label(ctx, 20, 18, "音の強さ（相対値）", PL.fmt(I, I < 1 ? 3 : 2) + " %", c);
   };
@@ -754,7 +757,7 @@
     ctx.strokeStyle = PL.theme.pale(0.4); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx0, gy1); ctx.lineTo(gx1, gy1); ctx.stroke();
     ctx.strokeStyle = "#2f7fd8"; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= 80; i++) { const ff = 10 * Math.pow(2000, i / 80), g = Math.max(-40, 20 * Math.log10(1 / Math.sqrt(1 + (ff / fc) ** 2))); i ? ctx.lineTo(X(ff), Y(g)) : ctx.moveTo(X(ff), Y(g)); } ctx.stroke();
     ctx.fillStyle = "#e0473c"; ctx.beginPath(); ctx.arc(X(f), Y(Math.max(-40, gdb)), 4 * s, 0, PL.TAU); ctx.fill();
-    TX(ctx, "利得（dB）と周波数", gx0, gy0 - 8 * s, 10, "left"); TX(ctx, "−3 dB @ f_c", X(fc) + 4 * s, Y(-3) - 4 * s, 9.5, "left", PL.col("text-dim"), 0);
+    TX(ctx, "利得（dB）と周波数", gx0, gy0 - 8 * s, 10, "left"); TX(ctx, "−3 dB @ f_c", X(fc) > gx1 - 60 * s ? gx1 + 6 * s : X(fc) + 4 * s, X(fc) > gx1 - 60 * s ? Y(-3) + 20 * s : Y(-3) - 4 * s, 9.5, X(fc) > gx1 - 60 * s ? "right" : "left", PL.col("text-dim"), 0);
     TX(ctx, "低い音は通り、高い音はさえぎられる：スピーカーのネットワークもフィルター", W - 16 * s, 42 * s, 11, "right");
     label(ctx, 20, 18, "電圧利得", PL.fmt(gdb, 2) + " dB", c);
   };
@@ -797,7 +800,7 @@
     // 把手抓探棒尖端：沿軸線推拉改變距離 z
     stOf(k).biot = { cx, ppm };
     gripOf(k, 0).place(px, cy);
-    const gx0 = W * 0.42, gx1 = W - 30 * s, gy0 = 92 * s, gy1 = cy - Rc * 0.3 - 30 * s, Bmax = 4 * Math.PI * 1e-7 * 40 / (2 * 0.03) * 1e6;
+    const gx0 = W * 0.42, gx1 = W - 30 * s, gy0 = 92 * s, gy1 = Math.min(cy - Rc * 0.3 - 30 * s, benchY - 162 * s), Bmax = 4 * Math.PI * 1e-7 * 40 / (2 * 0.03) * 1e6;
     if (gy1 - gy0 > 50 * s) {
       AP.infoCard(ctx, gx0 - 12 * s, gy0 - 24 * s, gx1 - gx0 + 24 * s, gy1 - gy0 + 44 * s);
       const X = zz => gx0 + zz / 0.35 * (gx1 - gx0), Y = b => gy1 - Math.sqrt(b / Bmax) * (gy1 - gy0);
@@ -1129,11 +1132,15 @@
       live.ticks.forEach(tk => { const tx = railX + railW * PL.clamp(tk / windowSec, 0, 1); D.line(ctx, tx, stripY + 2, tx, stripY + 12, PL.col("accent-2"), 1.2); });
       if (liveOn) { const cx0 = railX + railW * PL.clamp(live.t / windowSec, 0, 1); D.line(ctx, cx0, stripY - 2, cx0, stripY + 16, PL.col("warn"), 2); }
 
+      const box = { x: 236, y: 40, w: W - 262, h: H - 90 }, x1 = Math.max(8, Math.ceil((trials.length + 1) / 4) * 4);      // 橫軸是「第幾次」，刻度要落在整數
       if (!trials.length) {
-        D.text(ctx, "放射性崩壊はでたらめに起こる：同じ条件でも、毎回カウント数は違う", W / 2, H * 0.52,
-          { color: PL.col("text"), size: 13, align: "center", weight: "700" });
-        D.text(ctx, "R か測定時間を動かすと、予想の目盛りがすぐに長く／短くなる。それから「1 回数える」で確かめる", W / 2, H * 0.52 + 24,
-          { color: PL.col("text-faint"), size: 11, align: "center" });
+        // 還沒有資料：座標先畫好，虛線是這組設定的預期值，拉滑桿就跟著動
+        const top = Math.max(1, nExp * 1.25), mag = Math.pow(10, Math.floor(Math.log10(top))), y1 = [1, 2, 5, 10].find(k => k * mag >= top) * mag;
+        const g0 = PL.graph(cv, box, { x0: 0, x1, y0: 0, y1 });
+        g0.frame({ xlabel: "何回目の測定か", ylabel: "カウント数 N" }); g0.grid(8, 4);
+        g0.hline(nExp, { color: accent(), width: 1.6, dash: [6, 5] });
+        D.text(ctx, "予想 N̄ = " + PL.fmt(nExp, 0), box.x + 8, box.y + 16, { color: accent(), size: 10.5, weight: "700" });
+        D.text(ctx, "毎回のカウント数がここに点でかかれます", box.x + box.w / 2, box.y + box.h * 0.45, { color: PL.col("text-dim"), size: 11.5, align: "center" });
         rN.set("—"); rMean.set("—"); rS.set("—"); rTheory.set("—"); rRel.set("—");
         rTask.set("まだ数えていない：「1 回数える」を押して始める");
         // 結果圖先畫出空座標，不要留一塊空白讓人以為壞掉
@@ -1144,11 +1151,10 @@
         return;
       }
 
-      const box = { x: 220, y: 40, w: W - 250, h: H - 90 };
       const maxN = Math.max(10, ...trials.map(v => v * 1.25));
-      const g = PL.graph(cv, box, { x0: 0, x1: Math.max(8, trials.length + 1), y0: 0, y1: maxN });
+      const g = PL.graph(cv, box, { x0: 0, x1, y0: 0, y1: maxN });
       g.frame({ xlabel: "何回目の測定か", ylabel: "カウント数 N" });
-      g.grid(Math.min(8, trials.length), 4);
+      g.grid(8, 4);
       if (st) {
         g.hline(st.mean, { color: accent(), width: 2 });
         g.hline(st.mean + st.s, { color: PL.col("warn"), width: 1.4, dash: [5, 4] });
@@ -1162,9 +1168,9 @@
 
       chart.clear();
       const cg = PL.graph(chart, { x: 46, y: 16, w: chart.W - 62, h: chart.H - 40 },
-        { x0: 0, x1: Math.max(8, trials.length + 1), y0: 0, y1: maxN });
+        { x0: 0, x1, y0: 0, y1: maxN });
       cg.frame({ xlabel: "回", ylabel: "N" });
-      cg.grid(5, 4);
+      cg.grid(8, 4);
       trials.forEach((v, i) => cg.dot(i + 1, v, { color: PL.col("accent-2"), r: 4 }));
       if (st) {
         cg.hline(st.mean, { color: accent(), width: 2 });

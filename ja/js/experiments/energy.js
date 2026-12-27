@@ -172,16 +172,20 @@
         h: x => 5.2 * Math.pow((x - 12) / 12, 2) + 0.4,
         note: "いちばん低い所で最も速く、両側の同じ高さの所では速さが同じです。"
       },
+      /*
+       * 小丘和雙丘的左邊都要有一面坡：滑板者是從靜止放開的，起點不夠高就翻不過山。
+       * 以前小丘的左邊是平地、雙丘的第二座山比起點高，兩種都永遠翻不過去，說明寫的情形根本看不到。
+       */
       hill: {
         label: "小さな山",
         length: 24,
-        h: x => 0.4 + 4.6 * Math.exp(-Math.pow((x - 12) / 3.4, 2)),
-        note: "エネルギーが足りないと山をこえられず、途中で引き返します。"
+        h: x => 0.4 + 5.6 * (Math.exp(-Math.pow(x / 4, 2)) + Math.exp(-Math.pow((24 - x) / 4, 2))) + 3 * Math.exp(-Math.pow((x - 12) / 2.4, 2)),
+        note: "エネルギーが足りないと越えられず、山の途中で戻ってきます。出発位置を左（高いほう）へ動かして、もう一度放してみよう。"
       },
       double: {
-        label: "2 つの谷",
+        label: "2 つの山",
         length: 26,
-        h: x => 3.2 + 2.6 * Math.cos((x - 3) * 0.52) + 0.02 * x,
+        h: x => 0.4 + 5.6 * (Math.exp(-Math.pow(x / 5, 2)) + Math.exp(-Math.pow((26 - x) / 3.4, 2))) + 1.8 * Math.exp(-Math.pow((x - 9.8) / 1.9, 2)) + 3 * Math.exp(-Math.pow((x - 16.4) / 2, 2)),
         note: "何度も上り下りしますが、摩擦がなければ同じ高さにもどったときの速さは同じです。"
       },
       ramp: {
@@ -228,7 +232,7 @@
 
     PL.ui.note(L.controls,
       "まず摩擦を 0 にします。レールがどう上り下りしても、3 本のバーの合計はずっと変わりません。" +
-      "次に摩擦を大きくします。力学的エネルギーはどんどん熱に変わり、最後にスケートボードの人は止まりますが、4 本のバーの合計はやはり保存されています。" +
+      "次に摩擦を大きくします。運動エネルギーがどんどん熱に変わり、最後にスケートボードの人は止まりますが、3 本のバーを足した高さは変わりません。" +
       "さらに質量を 20 kg から 90 kg に変えて、いちばん低い所での速さが変わるか見てみます。");
 
     const rH = PL.ui.readout(L.readouts, { label: "高さ h", unit: "m" });
@@ -410,8 +414,11 @@
       if (layers.has("ref")) {
         const h0 = height(Math.min(sStart.get(), tk.length - 1));
         D.line(ctx, 24, py(h0), W - 24, py(h0), PL.theme.pale(0.22), 1, [5, 4]);
-        D.text(ctx, "はじめの高さ " + PL.fmt(h0, 1) + " m", W - 28, py(h0) - 6,
-          { color: PL.col("text-faint"), size: 10, align: "right" });
+        // U 型谷的右邊是坡道和能量卡片，改寫在兩側坡道中間
+        const mid = W < 600 || trackKey === "valley";
+        const lx = mid ? px(tk.length * 0.5) : py(h0) < 216 && layers.has("bars") ? W - 152 : W - 28, onHead = Math.abs(px(s) - lx) < 60 && Math.abs(height(s) - h0) < 1.2;
+        D.text(ctx, "はじめの高さ " + PL.fmt(h0, 1) + " m", lx, py(h0) - (onHead ? 66 : 6),      // 人就站在標籤上時寫到頭頂上面
+          { color: PL.col("text-dim"), size: 10, align: mid ? "center" : "right" });
       }
 
       if (layers.has("trail")) {
@@ -481,16 +488,22 @@
       }
 
       // 推到極端時的合理反應
-      if (fellOff) {
+      if (fellOff && trackKey === "ramp") {
+        D.text(ctx, sFric.get() > 0 ? "下まで着いた：減った位置エネルギーは運動エネルギーと熱になった" : "下まで着いた：減った位置エネルギーはすべて運動エネルギーになった", W / 2, topY + 14,
+          { color: PL.col("ok"), size: 13, align: "center", weight: "700" });
+      } else if (fellOff) {
         D.text(ctx, "レールから飛び出した！ はじめの高さを下げるか、摩擦を少し入れてもう一度", W / 2, topY + 14,
           { color: PL.col("danger"), size: 13, align: "center", weight: "700" });
       } else if (stopped) {
-        D.text(ctx, "摩擦で力学的エネルギーがすべて熱になり、止まった", W / 2, topY + 14,
+        D.text(ctx, thermal < 0.5 ? "ここは傾きが小さく、静止摩擦力で止まったまま。放しても滑らない" : "運動エネルギーが摩擦ですべて熱になり、止まった", W / 2, topY + 14,
+          { color: PL.col("warn"), size: 13, align: "center", weight: "700" });
+      } else if (running && !v && Math.abs(slope(s)) < 1e-6) {
+        D.text(ctx, "ここはちょうど平らなので、放しても滑らない", W / 2, topY + 14,
           { color: PL.col("warn"), size: 13, align: "center", weight: "700" });
       }
 
       PL.ui.caption(cv, tk.note + (sFric.get() > 0
-        ? "　いまは摩擦あり：力学的エネルギーは熱に変わり続けますが、4 つのエネルギーの合計は保存されています。"
+        ? "　いまは摩擦あり：力学的エネルギーは熱に変わり続けますが、3 つのエネルギーの合計は保存されています。"
         : "　いまは摩擦なし：運動エネルギーと位置エネルギーが入れかわり、合計は一定です。"));
 
       const e = energies();
@@ -578,7 +591,8 @@
       AP().ruler && AP().ruler(ctx, cx + 56, 30, groundY - 8, Math.max(4, sc / 10));
       // 能量長條
       const spE = 0.5 * k * comp * comp, ke = 0.5 * m * v * v, pe = m * g * y;
-      energyBars(cv, W * 0.5, 50, W * 0.42, [{ label: "弾性エネルギー", v: spE, c: MC() }, { label: "運動エネルギー", v: ke, c: KEc }, { label: "重力による位置エネルギー", v: pe, c: PEc }], Math.max(spE, 0.5 * k * x0 * x0, 1));
+      const ex = Math.max(W * 0.5, cx + 100);           // 不蓋住左邊高度尺的數字
+      energyBars(cv, ex, 50, Math.min(W * 0.42, W - ex - 56), [{ label: "弾性エネルギー", v: spE, c: MC() }, { label: "運動エネルギー", v: ke, c: KEc }, { label: "重力による位置エネルギー", v: pe, c: PEc }], Math.max(spE, 0.5 * k * x0 * x0, 1));
       rHmax.set(Hmax, 2); rV.set(v, 2); rH.set(y, 2);
     }
     const anim = PL.loop(dt => {

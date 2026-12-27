@@ -174,7 +174,7 @@
       const pushing = t < Dt && t > 0;
       AP.fanCart(ctx, px, gy, 70, 28, t, pushing);
       if (rp) rp.mark(px, gy - 14);
-      D.text(ctx, m + " kg", px + 22, gy - 50, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, m + " kg", px + 14, gy - 50, { color: PL.col("text"), size: 10.5, weight: "700" });
       if (t < Dt) D.arrow(ctx, px + 38, gy - 16, px + 38 + F * 5, gy - 16, { color: PL.col("accent-2"), width: 2.4, label: "F" });
       else if (v > 0) D.arrow(ctx, px + 38, gy - 16, px + 38 + v * 5, gy - 16, { color: "#fff", width: 2, label: "v" });
       iX0 = px + 38; if (t === 0) grip.place(px + 38 + F * 5, gy - 16); else grip.hide();
@@ -331,7 +331,7 @@
         D.text(ctx, "両側の運動量の大きさは同じ：M·v₁ = m·v₂ = " + PL.fmt(m * vp2, 1) + " kg·m/s",
           cx, 28, { color: PL.col("text-dim"), size: 11, align: "center" });
       }
-      if (fired) { D.arrow(ctx, cx + x1 * 30, gy - 62, cx + x1 * 30 + v1 * 6, gy - 62, { color: MC(), width: 2, label: "反動" }); D.arrow(ctx, cx + barrel + x2 * 30, gy - 40, cx + barrel + x2 * 30 + v2 * 6, gy - 40, { color: CB, width: 2, label: "砲弾" }); }
+      if (fired) { D.arrow(ctx, cx + x1 * 30, gy - 62, cx + x1 * 30 + v1 * 6, gy - 62, { color: MC(), width: 2, label: "反動" }); D.arrow(ctx, cx + barrel + x2 * 30, gy - 40, cx + barrel + x2 * 30 + v2 * 6, gy - 40, { color: CB, width: 2, label: "砲弾", lx: cx + barrel + x2 * 30 + v2 * 6 > W - 40 ? -v2 * 6 - 4 : 6 }); }      // 箭頭尖端快出畫面時，名字寫在箭頭尾端
       // 動量長條：砲身往左、砲彈往右，一樣長——合起來還是零
       {
         const pv = fired ? m * v2 : m * sE.get(), pw = Math.min(280, W * 0.38), px0 = W / 2, py0 = fired ? 22 : 44, bl = Math.min(pw / 2 - 10, pv * (pw / 2 - 10) / 60);

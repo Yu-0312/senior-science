@@ -260,8 +260,9 @@
     const floorY = H * 0.94;
     AP.labRoom(ctx, W, H, floorY, { bench: "none" });
     AP.woodFloor(ctx, W, H, floorY);
-    const Lb = (160 + (W - 280 * s) * fr(span, cfg.b)), bx0 = W / 2 - Lb / 2, bx1 = W / 2 + Lb / 2;
-    const tTop = H * 0.5, n = 6, hT = Math.min(70 * s, Lb / 5);
+    const Lb = 100 * s + (W - 220 * s) * fr(span, cfg.b), bx0 = W / 2 - Lb / 2, bx1 = W / 2 + Lb / 2;
+    // 桁架高 2 m，和橋跨用同一個比例尺畫：橋跨 2 m 時高度和跨度一樣長，斜桿的角度才是真的
+    const tTop = H * 0.5, n = 6, hT = 2 * Lb / span;
     AP.table(ctx, bx0 - 120 * s, bx0 + 20 * s, tTop, floorY, { thick: 12 * s });
     AP.table(ctx, bx1 - 20 * s, bx1 + 120 * s, tTop, floorY, { thick: 12 * s });
     /*
@@ -300,7 +301,7 @@
       if (W >= 560) D.text(ctx, "手でおもりを支えている · 再生を押すと手をはなす", mid.x + ww / 2 + 12 * s, mid.y + 46 * s + ww * 0.4, { color: PL.col("text-dim"), size: 11 });
     }
     st.geo = { base: tTop - 2, off: 46 * s + ww * 0.4, max: target * 2.5 + 14 * s, W, s, rTable: 60 * s };
-    if (st.grips) { st.grips[0].place(mid.x, mid.y + 46 * s + ww * 0.4); st.grips[1].place(bx1 + 60 * s, tTop + 30 * s); }
+    if (st.grips) { st.grips[0].place(mid.x, mid.y + 46 * s + ww * 0.4); st.grips[1].place(Math.min(bx1 + 60 * s, W - 20 * s), tTop + 30 * s); }
     D.text(ctx, "赤：圧縮　青：引っぱり（色が濃いほど力が大きい）", W / 2, 44 * s, { color: PL.col("text"), size: 12, align: "center", weight: "700" });
     D.arrow(ctx, bx0, tTop + 28 * s, bx1, tTop + 28 * s, { color: PL.col("text-dim"), width: 1.4, head: 6 });
     D.arrow(ctx, bx1, tTop + 28 * s, bx0, tTop + 28 * s, { color: PL.col("text-dim"), width: 1.4, head: 6 });
@@ -376,8 +377,9 @@
     for (let y = floorY - 150 * s; y < floorY; y += 20 * s) { ctx.fillStyle = "rgb(250,200,40)"; ctx.fillRect(wallX, y, 10 * s, 10 * s); ctx.fillStyle = "rgb(30,30,34)"; ctx.fillRect(wallX, y + 10 * s, 10 * s, 10 * s); }
     if (hit && tau < 1.4 + vis) { AP.dustKick(ctx, wallX, floorY - 20 * s, (tau - 1.4), 1.4 * s); for (let i = 0; i < 6; i++) { ctx.fillStyle = "rgba(255,210,90,0.9)"; ctx.fillRect(wallX - 6 * s - i * 5 * s, floorY - 50 * s + Math.sin(i * 3 + tau * 20) * 30 * s, 3 * s, 3 * s); } }
     const cw = Math.min(W * 0.34, 250 * s), ch = 96 * s;
-    AP.infoCard(ctx, 20 * s, 64 * s, cw, ch);
-    const gx0 = 34 * s, gx1 = 20 * s + cw - 12 * s, gy0 = 84 * s, gy1 = 64 * s + ch - 14 * s;
+    const cTop = Math.max(64 * s, 62);                // 上面是「平均撞擊力」卡片
+    AP.infoCard(ctx, 20 * s, cTop, cw, ch);
+    const gx0 = 34 * s, gx1 = 20 * s + cw - 12 * s, gy0 = cTop + 20 * s, gy1 = cTop + ch - 14 * s;
     const Tax = 1.6, hmax = 250, pk = Math.min(1.05, F * Math.PI / 2 / hmax);
     // 車在動，抓不住：改拖感測器 F–t 圖上撞擊脈衝的結束點
     k.st.g = { x0: gx0, w: gx1 - gx0 }; pin(k.st, 0, gx0 + ts / Tax * (gx1 - gx0), gy1);
@@ -385,7 +387,7 @@
     ctx.strokeStyle = "#e0473c"; ctx.lineWidth = 2; ctx.beginPath();
     for (let i = 0; i <= 40; i++) { const tt = ts * i / 40, x = gx0 + tt / Tax * (gx1 - gx0), y = gy1 - pk * Math.sin(Math.PI * i / 40) * (gy1 - gy0); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
     ctx.stroke();
-    D.text(ctx, "衝突の力 F–t（面積 = 運動量の変化、一定）", 30 * s, 78 * s, { color: PL.col("text-dim"), size: 9.5 });
+    D.text(ctx, W < 600 ? "衝突の力 F–t" : "衝突の力 F–t（面積 = 運動量の変化、一定）", 30 * s, cTop + 14 * s, { color: PL.col("text-dim"), size: 9.5 });
     D.text(ctx, (m < 700 ? "軽自動車 " : m < 1500 ? "セダン " : "SUV ") + PL.fmt(m, 0) + " kg、時速 50 km（14 m/s）", W * 0.36, floorY + 26 * s, { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
     D.text(ctx, "止まるまでの時間 " + PL.fmt(ts, 2) + " s", wallX - 10 * s, floorY - 160 * s, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
     label(ctx, 20, 18, "衝突の平均の力", PL.fmt(F, 1) + " kN", c);
@@ -450,7 +452,8 @@
     ctx.lineTo(ax1 + 30 * s, y0 + ch - 34 * s); ctx.quadraticCurveTo(ax1 + 30 * s, ay - wIn / 2 + wU, ax1, ay - wIn / 2 + wU); ctx.closePath(); ctx.fill();
     D.text(ctx, "電気エネルギー " + PL.fmt(E, 0) + " J", ax0, ay - wIn / 2 - 8 * s, { color: PL.col("text"), size: 10.5, weight: "700" });
     D.text(ctx, "光（役に立つ）" + PL.fmt(out, 0) + " J", ax1 + 8 * s, ay - wIn / 2 - 8 * s, { color: "rgb(170,120,10)", size: 10.5, weight: "700" });
-    D.text(ctx, "熱と音（損失）" + PL.fmt(E - out, 0) + " J", ax1 + wL + 36 * s, y0 + ch - 22 * s, { color: "rgb(200,70,40)", size: 10.5, weight: "700" });
+    const slim = W < 600;                              // 手機：靠卡片右緣寫，不超出去
+    D.text(ctx, "熱と音（損失）" + PL.fmt(E - out, 0) + " J", slim ? x0 + cw - 8 : ax1 + wL + 36 * s, y0 + ch - 30 * s - 4, { color: "rgb(200,70,40)", size: 10.5, weight: "700", align: slim ? "right" : "left" });
     D.text(ctx, "効率 " + PL.fmt(eff, 0) + "%：エネルギーは消えない。形が変わっただけ", x0 + 12 * s, y0 + ch - 8 * s, { color: PL.col("text-dim"), size: 9.5 });
     label(ctx, 20, 18, "役に立つ出力", PL.fmt(out, 0) + " J", c);
   };
@@ -502,7 +505,7 @@
     TX(ctx, "役に立つ仕事で 15 kg のバケツを持ち上げる高さ " + PL.fmt(hOut, 1) + " m", wx + sw / 2 + 66 * s, yl + 4, 11);
     const cw = Math.min(W * 0.42, 310 * s), ch = 84 * s, x0 = W - cw - 14 * s, y0 = 14 * s;
     AP.infoCard(ctx, x0, y0, cw, ch);
-    TX(ctx, "エネルギーの分かれ方（長さ ∝ エネルギー、いっぱいで 4000 J）", x0 + 12 * s, y0 + 18 * s, 10.5);
+    TX(ctx, cw < 230 ? "エネルギーの内訳" : "エネルギーの分かれ方（長さ ∝ エネルギー、いっぱいで 4000 J）", x0 + 12 * s, y0 + 18 * s, 10.5);
     const bw0 = cw - 24 * s, bL = bw0 * Win / 4000, bU = bL * (1 - loss / 100), yb = y0 + 30 * s;
     ctx.fillStyle = "rgba(70,190,110,0.92)"; ctx.fillRect(x0 + 12 * s, yb, bU, 16 * s);
     ctx.fillStyle = "rgba(230,90,60,0.92)"; ctx.fillRect(x0 + 12 * s + bU, yb, bL - bU, 16 * s);
@@ -564,7 +567,7 @@
     D.arrow(ctx, ax, top + 12 * s, ax, gy - 22 * s, { color: "#2f7fd8", width: 2, head: 7 });
     D.arrow(ctx, ax, gy - 22 * s, ax, top + 12 * s, { color: "#2f7fd8", width: 2, head: 7 });
     TX(ctx, "落差 h = " + PL.fmt(h, 0) + " m", ax + 8 * s, (top + gy) / 2, 11.5);
-    TX(ctx, "流量 Q = " + PL.fmt(Q, 2) + " m³/s", p0.x + 14 * s, p0.y - 10 * s, 11);
+    TX(ctx, "流量 Q = " + PL.fmt(Q, 2) + " m³/s", p0.x + 14 * s, Math.min(p0.y - 10 * s, gy - phH - 16 * s), 11);      // 水壩很矮時寫到廠房屋頂上方
     AP.lcd(ctx, W - 168 * s, 16 * s, 152 * s, 26 * s, PL.fmt(P, 0) + " kW", { color: "rgb(255,210,110)" });
     TX(ctx, "およそ " + PL.fmt(P, 0) + " 世帯分の電気をまかなえる（1 世帯 平均 約 1 kW）", W - 16 * s, 62 * s, 10.5, "right");
     TX(ctx, "P = ρgQh × 効率 82%", W - 16 * s, 80 * s, 11.5, "right");
@@ -608,11 +611,12 @@
     ctx.save(); ctx.translate(wsX, wsY + 3 * s); ctx.rotate(droop + Math.sin(t * v) * 0.05);
     for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? "#fff" : "#e8573c"; const x0 = i * 9 * s, h0 = 8 * s - i * 1.4 * s, h1 = 8 * s - (i + 1) * 1.4 * s; AP.poly(ctx, [{ x: x0, y: -h0 }, { x: x0 + 9 * s, y: -h1 }, { x: x0 + 9 * s, y: h1 }, { x: x0, y: h0 }], i % 2 ? "#fff" : "#e8573c"); }
     ctx.restore();
-    const bf = v < 5.5 ? "和風" : v < 8 ? "疾風" : v < 10.8 ? "雄風" : v < 17.2 ? "強風" : v < 24.5 ? "大強風" : "暴風";
+    // 風的名稱照中央氣象署的蒲福風級表（2 到 10 級）
+    const bf = [[3.4, "軽風"], [5.5, "軟風"], [8, "和風"], [10.8, "疾風"], [13.9, "雄風"], [17.2, "強風"], [20.8, "疾強風"], [24.5, "大強風"], [99, "全強風"]].find(q => v < q[0])[1];
     AP.lcd(ctx, W - 166 * s, 16 * s, 150 * s, 26 * s, PL.fmt(P, P < 10 ? 2 : 0) + " kW", { color: "rgb(130,240,170)" });
     TX(ctx, "風速 " + PL.fmt(v, 1) + " m/s（" + bf + "）", W - 16 * s, 62 * s, 11, "right");
     TX(ctx, "羽根が回る面積 A = πr² = " + PL.fmt(Math.PI * r * r, 0) + " m²", W - 16 * s, 80 * s, 11, "right");
-    TX(ctx, "P ∝ r² v³：風速が 2 倍になると電力は 8 倍", W - 16 * s, 98 * s, 10.5, "right", PL.col("text-dim"), 0);
+    TX(ctx, v > 25 ? "本物の風車は約 25 m/s を超えると安全のため止まる" : "P ∝ r² v³：風速が 2 倍になると電力は 8 倍", W - 16 * s, 98 * s, 10.5, "right", PL.col(v > 25 ? "warn" : "text-dim"), 0);
     label(ctx, 20, 18, "出力", PL.fmt(P, P < 10 ? 2 : 1) + " kW", c);
   };
 
@@ -848,7 +852,7 @@
     if (alt > 4200) { ctx.fillStyle = L ? "rgba(250,252,255,0.85)" : "rgba(200,210,226,0.55)"; ctx.fillRect(0, gy, W, H - gy); noteC(ctx, L ? "#f4f7fa" : "#707a88", 0, gy, W, H - gy); }
     const cx = W / 2, R = (14 + 56 * (Math.sqrt(A / Math.PI) - 0.056) / 0.22) * s, cy = gy - 34 * s - R;
     ctx.save(); ctx.strokeStyle = "rgb(120,82,44)"; ctx.lineWidth = 5 * s; ctx.beginPath(); ctx.moveTo(cx - 26 * s, gy); ctx.lineTo(cx, cy + R * 0.7); ctx.lineTo(cx + 26 * s, gy); ctx.stroke(); ctx.restore();
-    const need = Math.ceil(F / 0.75), n = Math.min(need, 3), HL = 62 * s, ph = t * 3;
+    const need = Math.ceil(F / 0.75 - 0.02), n = Math.min(need, 3), HL = 62 * s, ph = t * 3;
     [-1, 1].forEach(sd => {
       const x0 = cx + sd * (R + 50 * s), far = x0 + sd * ((n - 1) * HL * 1.05 + HL * 0.45);
       AP.cord(ctx, cx + sd * (R + 8 * s), cy, far, gy - HL * 0.62);
@@ -871,7 +875,7 @@
     ctx.fillStyle = "#e0473c"; ctx.beginPath(); ctx.arc(fx, fy, 4 * s, 0, PL.TAU); ctx.fill();
     // 登山的人沿山坡拖（海拔）；半球的拉環左右拖（大小）。標示往右移，避開把手
     k.st.g = { cx, s, x0: mx0 + 10 * s, w: mw * 0.55 - 10 * s }; pin(k.st, 0, fx, fy); pin(k.st, 1, cx + R + 5 * s, cy);
-    TX(ctx, PL.fmt(alt, 0) + " m", fx + 20 * s, fy + 4, 9.5, "left", null);
+    if (mw > 130) TX(ctx, PL.fmt(alt, 0) + " m", fx + 20 * s, fy + 4, 9.5, "left", null);      // 手機上放不下，正上方那行已經寫了
     TX(ctx, "標高 " + PL.fmt(alt, 0) + " m：大気圧 p = " + PL.fmt(p, 1) + " kPa", W - 18 * s, 44 * s, 11.5, "right");
     TX(ctx, "圧力の差による力 F = p × A = " + PL.fmt(F, 2) + " kN。片側に約 " + need + " 頭の馬が必要（1 頭 約 0.75 kN）", W / 2, H - 14 * s, 11.5, "center");
     label(ctx, 20, 18, "圧力の差による力", PL.fmt(F, 2) + " kN", c);
@@ -1002,11 +1006,11 @@
             render();
           },
           onRelease: () => { st.grabbed = false; play(); } }),
-        // 右邊的桌子往外拖，橋跨就變大（反解場景裡的 Lb = 160 + (W − 280s)·比例）
+        // 右邊的桌子往外拖，橋跨就變大（反解場景裡的 Lb = 100s + (W − 220s)·比例）
         PL.ui.handle(cv, { slider: b, label: "右側の机（ドラッグして橋の長さを変える）",
           toValue: x => {
             const g = st.geo, cfg = LABS["truss-bridge"].b; if (!g) return Number(b.el.value);
-            const u = clamp((2 * (x - g.rTable - g.W / 2) - 160) / Math.max(1, g.W - 280 * g.s), 0, 1);
+            const u = clamp((2 * (x - g.rTable - g.W / 2) - 100 * g.s) / Math.max(1, g.W - 220 * g.s), 0, 1);
             return cfg[1] + u * (cfg[2] - cfg[1]);
           } })
       ];

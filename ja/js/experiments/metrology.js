@@ -902,7 +902,7 @@
 
       AP.labStrip(ctx, W, 92, 86, {});
       D.text(ctx, "課題：この金属の棒を測る（記録 " + readings.length + " 回）", x0, 25, { color: PL.col("text"), size: 12, weight: "700" });
-      D.text(ctx, revealed ? "本当の値 " + trueLength + " mm（比べるためだけ）" : "本当の値はまだ秘密", x1, 25, { color: PL.col("text-faint"), size: 9, align: "right" });
+      D.text(ctx, revealed ? "本当の値 " + trueLength + " mm" : "本当の値はまだ秘密", x1, 25, { color: PL.col("text-faint"), size: 9, align: "right" });
 
       // 尺與棒
       steelRuler(x0, x1, 52, 34);
@@ -916,27 +916,28 @@
       // 所以末端落在尺上 L + b 的位置——讀值整群偏移的原因就在這裡看得到
       const rodEnd = mapX(trueLength + bias);
       steelRod(x0 - 12, rodEnd, 36, 16);
-      D.text(ctx, "棒の端（拡大）", Math.max(x0 + 60, rodEnd - 70), 32, { color: PL.col("text"), size: 9.5, align: "center", weight: "700" });
+      D.text(ctx, "棒の端の拡大図", x0 - 2, 47.5, { color: "#2a3038", size: 9.5, weight: "700" });      // 寫在棒子上：上面一行是標題，擠不下
       grip.place(x0 + 140, 46);
       if (clock.running) {
         const ex = mapX(trueLength + bias + eye);
         D.line(ctx, ex, 30, ex, 92, EYE_C(), 1.6, [3, 2]);
-        D.text(ctx, "視線", ex + 4, 100, { color: EYE_C(), size: 9, weight: "700" });
+        D.text(ctx, "視線", ex + 5, 47, { color: EYE_C(), size: 9, weight: "700" });
       }
 
       // 散布：每一筆是一顆綠點，按記錄順序排開
       const scatterTop = H * 0.28, scatterBottom = H * 0.51;
       D.rect(ctx, x0, scatterTop, x1 - x0, scatterBottom - scatterTop, { fill: "rgba(7,11,17,0.35)", stroke: "rgba(255,255,255,0.15)", r: 5 });
-      D.text(ctx, "毎回の読み（自分で押したもの）", x0 + 10, scatterTop + 17, { color: PL.col("text-faint"), size: 9 });
+      D.text(ctx, "毎回の読み", x0 + 10, scatterTop + 17, { color: PL.col("text-faint"), size: 9 });
       if (revealed) D.line(ctx, mapX(trueLength), scatterTop + 25, mapX(trueLength), scatterBottom - 12, PL.col("warn"), 1.8, [4, 4]);
       D.line(ctx, mapX(result.mean), scatterTop + 25, mapX(result.mean), scatterBottom - 12, PL.col("accent-2"), 2);
-      const rowY = index => scatterTop + 48 + (index % 4) * ((scatterBottom - scatterTop - 68) / 3);
+      const pad = scatterBottom - scatterTop < 120 ? 32 : 48, gap = (scatterBottom - scatterTop - pad - 14) / 3;      // 矮的畫面（手機）四排才不會擠成一排
+      const rowY = index => scatterTop + pad + (index % 4) * gap;
       const flying = new Set(drops.filter(d => d.age < 0.9).map(d => d.idx));
       readings.forEach((value, index) => {
         if (flying.has(index)) return;
         const y = rowY(index);
         D.disc(ctx, mapX(value), y, 5, { fill: color(), glow: color(), glowSize: 7 });
-        D.text(ctx, String(index + 1), mapX(value), y - 9, { color: PL.col("text-faint"), size: 8, align: "center" });
+        if (gap > 15) D.text(ctx, String(index + 1), mapX(value), y - 9, { color: PL.col("text-faint"), size: 8, align: "center" });
       });
       /*
        * 剛記下的那一筆：先在尺上停在當下的視線位置（還沒量化），

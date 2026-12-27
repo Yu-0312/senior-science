@@ -96,7 +96,7 @@
     const rP = PL.ui.readout(L.readouts, { label: "豆電球の電力", unit: "W" });
 
     /* ---------------- 電路求解（MNA） ---------------- */
-    const BULB_R = 6, BULB_P_MAX = 9, E_R = 0.3, WIRE_R = 0.02;
+    const BULB_R = 6, BULB_P_MAX = 9, E_R = 0.3, WIRE_R = 0.02, A_MAX = 1.5;
     function solve() {
       const E = sE.get();
       // 節點：只統計有接線的接線柱
@@ -239,8 +239,8 @@
       // 閘刀開關（斷路時閘刀翹起）
       AP.knifeSwitch(ctx, GEO.sw.cx, GEO.sw.baseY, GEO.sw.w, swClosed ? 0 : 1);
       // 電表：指針由解出的電流/電壓驅動
-      AP.meter(ctx, GEO.ammeter.cx, GEO.ammeter.cy, GEO.ammeter.r, PL.clamp(sol.aI / 1.5, 0, 1), "A");
-      AP.meter(ctx, GEO.voltmeter.cx, GEO.voltmeter.cy, GEO.voltmeter.r, PL.clamp(sol.vV / 6, 0, 1), "V");
+      AP.meter(ctx, GEO.ammeter.cx, GEO.ammeter.cy, GEO.ammeter.r, PL.clamp(sol.aI / A_MAX, 0, 1.04), "A", { max: A_MAX });
+      AP.meter(ctx, GEO.voltmeter.cx, GEO.voltmeter.cy, GEO.voltmeter.r, PL.clamp(sol.vV / 10, 0, 1.04), "V", { max: 10 });      // 電池調得到 9 V，滿刻度要比它大
       // 燈泡
       const bright = burnt ? 0 : PL.clamp(sol.bulbP / BULB_P_MAX, 0, 1);
       AP.bulb(ctx, GEO.bulb.cx, GEO.bulb.cy, GEO.bulb.r, bright);
@@ -291,6 +291,7 @@
       if (sol.short) { msg = "ショート！" + PL.fmt(sol.batI, 1) + " A が電池に流れています。電池が熱くなり、こわれることもあります。すぐにこの線を外してください"; tint = PL.col("danger"); }
       else if (burnt) { msg = "豆電球が切れました。「新しい豆電球」を押すと続けられます"; tint = PL.col("danger"); }
       else if (sol.bulbP > BULB_P_MAX) { msg = "電力 " + PL.fmt(sol.bulbP, 1) + " W が定格の " + BULB_P_MAX + " W をこえ、フィラメントが切れました"; tint = PL.col("danger"); }
+      else if (sol.aI > A_MAX) { msg = "電流計が最大目盛りを超えました：" + A_MAX + " A。実物なら壊れる。先に可変抵抗を大きくしよう"; tint = PL.col("warn"); }
       else if (!wires.length) { msg = "端子（銅色の小さな丸）を 2 つクリックすると配線できます"; tint = PL.col("text-dim"); }
       if (msg) D.text(ctx, msg, W / 2, view === "schematic" ? 42 : 22, { color: tint, size: 12, align: "center", weight: "700" });
       if (sol.short) shortFlash = 1;

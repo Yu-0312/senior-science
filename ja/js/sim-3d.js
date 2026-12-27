@@ -16,7 +16,7 @@
   /* 有立體器材的實驗 → 場景檔。由 tools/build-manifest.js 掃描 js/lab3d/scenes-*.js 產生，新增場景不必改這裡；
      課程目錄、側欄與搜尋也讀同一張表，標上「立體」。 */
   const SCENES = window.PhysicsLabScenes || {};
-  const KEY = "pl-view3d";
+  const KEY = "pl-view3d", SLOW = "pl-view3d-slow";      // SLOW：這台裝置跑立體會卡（自動記下來的），下次先給平面圖
   // 日文版（ja/）和中文版共用同一份 three.js
   const UP = /^ja/.test(document.documentElement.lang || "") ? "../" : "";
   const FILES = [UP + "js/vendor/three-lab.min.js", "js/lab3d/stage.js", "js/lab3d/parts.js"];
@@ -32,6 +32,7 @@
   function wants3d() {
     const p = pref();
     if (p === "2d" || p === "3d") return p === "3d";
+    try { if (localStorage.getItem(SLOW)) return false; } catch (e) {}
     const c = navigator.connection;
     if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return false;
     return !(navigator.deviceMemory && navigator.deviceMemory < 3);
@@ -117,6 +118,12 @@
         Array.from(cams.children).forEach(b => b.classList.toggle("is-on", b.dataset.view === vid));
         const v = def.views.find(q => q.id === vid);
         if (v && v.say) { cap.textContent = v.say; hold = performance.now() + 9000; setTimeout(() => { if (stage) stage.invalidate(); }, 9100); } else hold = 0;
+      };
+      // 解析度降到底還是一格一格跳：換成平面圖，說一聲。自己選過立體的人不替他換
+      stage.ui.onSlow = () => {
+        if (!on || pref() === "3d") return;
+        try { localStorage.setItem(SLOW, "1"); } catch (e) {}
+        setView3d(false); note("この端末では立体表示の動きが重いので、平面図に切り替えました。立体で見たいときは、もう一度「立体装置」を押してください");
       };
       unhold = () => { hold = 0; };
       stage.ui.onView(stage.viewId);

@@ -491,7 +491,7 @@
         const range = Number(it.p.range), over = Math.abs(val) > range * 1.02;
         withRot(ctx, V, it, () => {
           const s = V.s;
-          if (AP()) AP().meter(ctx, 0, -1 * s, 8.5 * s, Math.max(-0.08, Math.min(1.05, val / range)), letter);
+          if (AP()) AP().meter(ctx, 0, -1 * s, 8.5 * s, Math.max(-0.08, Math.min(1.05, val / range)), letter, { max: range });
         });
         const x = V.X(it.x), y = V.Y(it.y);
         chip(ctx, (over ? "範囲オーバー " : "") + fmt(val, Math.abs(val) < 10 ? 3 : 2) + " " + letter, x, y + 11 * V.s + 8, { size: 11, color: over ? "#e5483b" : ink() });

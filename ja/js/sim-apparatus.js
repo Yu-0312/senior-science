@@ -512,7 +512,13 @@
    * 指針式電表（實物級）：圓形金屬框＋米色錶面＋刻度弧＋紅色指針，
    * 底部兩顆接線柱。frac 是指針在量程中的比例 0..1，label 是 A/V 等單位。
    */
-  function meter(ctx, cx, cy, r, frac, label) {
+  function meter(ctx, cx, cy, r, frac, label, o) {
+    /*
+     * o.max（和 o.min）是這一檔的滿刻度，錶面的數字照它寫；中央為零的檢流計用 o.marks 直接給左、中、右三個字。
+     * 以前不論量程都印 0、1、2：0–0.6 A 檔讀到 0.39 A，指針卻指在「1.3」，照著錶面讀一定讀錯。
+     */
+    o = o || {};
+    const lo = o.min || 0, marks = o.marks || (o.max == null ? null : [0, 0.5, 1].map(u => PL.minus(String(+(lo + (o.max - lo) * u).toFixed(2)))));
     // 外殼投影與圓形金屬框
     contactShadow(ctx, cx, cy + r * 1.18, r * 1.7);
     const bg = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.15, cx, cy, r * 1.14);
@@ -540,10 +546,11 @@
       ctx.moveTo(cx + Math.cos(a) * r * 0.88, cy + Math.sin(a) * r * 0.88);
       ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
       ctx.stroke();
-      if (major) {
+      if (major && marks) {
         ctx.fillStyle = "rgba(40,48,60,0.9)";
-        D.text(ctx, String(i / 5), cx + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52 + 3,
-          { color: "rgba(40,48,60,0.9)", size: Math.max(6, r * 0.16), align: "center" });
+        const top = i === 5;
+        D.text(ctx, marks[i / 5], cx + Math.cos(a) * r * (top ? 0.52 : 0.47), cy + Math.sin(a) * r * (top ? 0.42 : 0.4) + 3,
+          { color: "rgba(40,48,60,0.9)", size: Math.max(7, r * 0.27), align: "center", weight: "700" });
       }
     }
     // 指針（紅色，帶尾巴配重）
@@ -558,7 +565,7 @@
     brassDisc(ctx, cx, cy, Math.max(2.4, r * 0.09));
     ctx.strokeStyle = "rgba(70,80,94,0.8)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy + r * 0.78, r * 0.07, 0, TAU); ctx.stroke();
-    if (label) D.text(ctx, label, cx, cy - r * 0.38, { color: "rgba(40,48,60,0.85)", size: Math.max(7, r * 0.2), align: "center", weight: "700" });
+    if (label) D.text(ctx, label, cx, cy + r * 0.52, { color: "rgba(40,48,60,0.85)", size: Math.max(8, r * 0.32), align: "center", weight: "700" });
     // 底部接線柱：紅黑
     ctx.fillStyle = "rgb(196,62,52)";
     D.rect(ctx, cx - r * 0.72 - 4, cy + r * 1.12, 8, 8, { fill: "rgb(196,62,52)", stroke: "rgba(60,20,16,0.8)", r: 2 });
@@ -4304,19 +4311,20 @@
     let wide = 0; for (let i = 0; i <= n; i++) { const m = ctx.measureText(lab(i)); wide = Math.max(wide, (m && m.width) || fs); }
     const gap = R2 * 0.64 * (a1 - a0) / n;
     let every = 1; while (every < n && (gap * every < wide + 2.5 || n % every)) every++;
+    const roomy = R2 * 0.98 > wide + 4;                               // 連 0 和滿刻度都排不下的小錶只留刻度線，數字看旁邊的液晶
     for (let i = 0; i <= n * sub; i++) {
       const a = a0 + (a1 - a0) * i / (n * sub), major = i % sub === 0;
       ctx.strokeStyle = "rgba(40,44,52,0.85)"; ctx.lineWidth = major ? 1.3 : 0.8;
       const rr = major ? R2 * 0.8 : R2 * 0.88;
       ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * R2, py + Math.sin(a) * R2); ctx.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); ctx.stroke();
       if (major && o.max != null) {
-        if ((i / sub) % every === 0) {
+        if (roomy && (i / sub) % every === 0) {
           ctx.fillStyle = "rgba(34,38,46,0.92)";
           ctx.fillText(lab(i / sub), px + Math.cos(a) * R2 * 0.64, py + Math.sin(a) * R2 * 0.64);
         }
       }
     }
-    if (o.unit) {
+    if (o.unit && roomy) {
       const us = Math.max(8, r * 0.26); ctx.font = "700 " + us + "px system-ui,sans-serif";
       const m = ctx.measureText(o.unit), low = o.max != null && (m && m.width || us) + wide > R2 * 0.96;   // 錶面太小：單位寫在下半部的兩顆接線柱中間，不和兩端的數字擠
       ctx.fillStyle = low ? "rgba(236,240,246,0.9)" : "rgba(34,38,46,0.85)"; ctx.fillText(o.unit, px, low ? cy + r * 0.62 : py - R2 * 0.3);
@@ -4553,10 +4561,12 @@
    * o.toValue   (x, y) → 滑桿值；x、y 是畫布座標（與繪圖相同的 CSS px）
    * o.label     把手名稱，例如「雷射筆（入射角）」
    * o.onDrag    (x, y) → 自訂拖曳（不經過滑桿，例如把物體拉離平衡位置）
+   * o.also      { slider, toValue }：同一個動作順便改的另一根滑桿（磁鐵繞著拖是方向，拉近拉遠是強弱）
    * o.onGrab    按下時呼叫
    * o.onRelease 放手時呼叫（例如放開後開始振盪）
    *
    * 不必點中圓圈：在畫布上按下，會抓起附近（72 px 內）最近的把手。
+   * 按下去數值不變，從手指按的地方開始算位移；手機上範圍只有十幾個像素的，手指要多走一點（見 grabAt）。
    */
   /*
    * 就近抓取：學生不必精準點中圓圈。
@@ -4595,29 +4605,41 @@
       begin(hd, e, captureEl) {
         active = hd;
         try { captureEl.setPointerCapture(e.pointerId); } catch (err) {}
-        hd._start();
-        hd._move(local(e));
+        const p = local(e), w = canvas.getBoundingClientRect().width;
+        hd._start(p, e.pointerType === "touch" ? 110 : 60, w ? w / cv.W : 1);
+        hd._move(p);
       },
       move(e) { if (active) active._move(local(e)); },
-      end() { if (active) { const a = active; active = null; a._end(); } }
+      end(undo) { if (active) { const a = active; active = null; a._end(undo); } }
     };
     if (canvas.addEventListener) {
+      /*
+       * 手指按在把手的圈外面，八成是要捲頁：先等一下，橫著拖了才算抓到東西，直的留給瀏覽器捲。
+       * 以前一按就抓，捲過單擺會讓它自己擺起來，捲過光源會改到入射角。按在圈上的不必等。
+       */
+      let wait = null;
       canvas.addEventListener("pointerdown", e => {
         const hd = nearest(local(e));
         if (!hd) return;
+        if (e.pointerType === "touch") { wait = { hd, e }; return; }
         e.preventDefault();
         canvas.style.cursor = "grabbing";
         ctl.begin(hd, e, canvas);
       });
       canvas.addEventListener("pointermove", e => {
         if (active) { ctl.move(e); return; }
+        if (wait && wait.e.pointerId === e.pointerId) {
+          const dx = Math.abs(e.clientX - wait.e.clientX), dy = Math.abs(e.clientY - wait.e.clientY);
+          if (dx > 6 && dx > dy) { const w = wait; wait = null; ctl.begin(w.hd, w.e, canvas); ctl.move(e); }
+          return;
+        }
         if (e.pointerType === "touch") return;
         setNear(nearest(local(e)));
       });
       canvas.addEventListener("pointerleave", () => { if (!active) setNear(null); });
-      const up = () => { if (active) { ctl.end(); canvas.style.cursor = near ? "grab" : ""; } };
-      canvas.addEventListener("pointerup", up);
-      canvas.addEventListener("pointercancel", up);
+      const up = undo => { wait = null; if (active) { ctl.end(undo); canvas.style.cursor = near ? "grab" : ""; } };
+      canvas.addEventListener("pointerup", () => up());
+      canvas.addEventListener("pointercancel", () => up(true));      // 手指其實是要捲頁：瀏覽器接手之後，把剛才動到的一點點還原
       // 觸控：只有按在把手附近時才攔下捲動，其他地方照常捲頁
       canvas.style.touchAction = "pan-y";
     }
@@ -4637,6 +4659,37 @@
     if (!r.width) return box;                                         // 還沒排到畫面上，下一次再量
     cv._box = box; requestAnimationFrame(() => { if (cv._box === box) cv._box = null; });
     return box;
+  }
+  /*
+   * 手指怎麼變成數值。
+   *
+   * 1. 從哪裡算起：從把手現在的位置，加上手指移動了多少。以前直接用手指的座標，
+   *    按在把手旁邊 40 px 的地方，數值當場跳過去；手機上只是想捲頁，也會動到滑桿。
+   *    旋鈕是例外：按在對面那一側往右轉，方向和把手那一側相反，這時照手指真正的位置算，但從現在的值接下去。
+   * 2. 走多快：整根滑桿的範圍在圖上只有十幾個像素的（窄管管壁、花粉的大小、小旋鈕），
+   *    手指一抖就從最小跳到最大。數值變太快的地方，東西就慢慢跟：手指至少走 need 個 CSS px 才走完整個範圍。
+   */
+  function grabAt(p, pos, input, toValue, need, k) {
+    const at = pos || p, g = { x: at.x, y: at.y, px: p.x, py: p.y, bias: 0, was: input ? Number(input.value) : null };
+    g.to = q => { g.x += q.x - g.px; g.y += q.y - g.py; g.px = q.x; g.py = q.y; };
+    if (!toValue || !input) return g;
+    const range = Number(input.max) - Number(input.min), f = (x, y) => Number(toValue(x, y)), d = 5 / k;
+    const v0 = f(at.x, at.y);                                         // 一定要先問把手自己的位置：有的旋鈕把第一次問到的點當起點
+    // 每 1 CSS px 變多少。兩邊各量一次取小的：角度繞一圈回到 0 的地方，有一邊會差一整圈；已經到底的那一邊是 0，不算
+    const less = (a, b) => !a ? b : !b ? a : Math.abs(a) < Math.abs(b) ? a : b;
+    const slope = q => { const c = f(q.x, q.y), x = less(f(q.x + d, q.y) - c, c - f(q.x - d, q.y)) / 5, y = less(f(q.x, q.y + d) - c, c - f(q.x, q.y - d)) / 5; return { x, y, m: Math.hypot(x, y) || 0 }; };
+    if (Math.hypot(p.x - at.x, p.y - at.y) * k > 8) {
+      const s = slope(at), t = slope(p);
+      if (s.m > 0 && t.m > 0 && (s.x * t.x + s.y * t.y) / (s.m * t.m) < 0.6) { g.x = p.x; g.y = p.y; }
+    }
+    const c = g.x === at.x && g.y === at.y ? v0 : f(p.x, p.y);
+    if (isFinite(c) && (g.x !== at.x || g.y !== at.y || Math.abs(g.was - c) <= range * 0.15)) g.bias = g.was - c;
+    g.to = q => {
+      const dx = q.x - g.px, dy = q.y - g.py, n = Math.min(40, Math.ceil(Math.hypot(dx, dy) * k / 3));
+      for (let i = 0; i < n; i++) { const m = slope(g).m * need / range, r = m > 1 ? Math.max(0.08, 1 / m) : 1; g.x += dx / n * r; g.y += dy / n * r; }
+      g.px = q.x; g.py = q.y;
+    };
+    return g;
   }
   PL.ui.handle = function handle(cv, o) {
     const host = cv.canvas.parentElement || cv.canvas.parentNode;
@@ -4690,8 +4743,8 @@
     const tip = PL.el("span", "sim-handle-tip", h); tip.textContent = name;
     // 提示框大約的半寬（中文一字約 12 px）：靠近畫布左右邊緣時改成貼齊那一側，不要被裁掉（手機上最明顯）
     const tipHalf = (String(name).length * 12 + 18) / 2;
-    const input = o.slider && o.slider.el;
-    let px = 0, py = 0, dragging = false;
+    const own = o.slider && o.slider.el, input = own;
+    let px = 0, py = 0, dragging = false, grab = null;
 
     function syncAria() {
       if (!input) return;
@@ -4699,7 +4752,8 @@
       h.setAttribute("aria-valuemax", input.max);
       h.setAttribute("aria-valuenow", input.value);
     }
-    function apply(v) {
+    function apply(v, el) {
+      const input = el || own;
       if (!input || !isFinite(v)) return;
       const min = Number(input.min), max = Number(input.max), st = Number(input.step) || 0;
       let x = PL.clamp(v, min, max);
@@ -4713,21 +4767,26 @@
     }
 
     const hd = {
-      el: h, pos: null,
-      _start() {
+      el: h, pos: null, slider: input, toValue: o.toValue,
+      _start(p, need, k) {
         dragging = true; h.classList.add("is-dragging"); layer.classList.add("is-active", "was-used");
         if (hintCount() < 9) hintCount(9);
         if (o.onGrab) o.onGrab();
+        grab = grabAt(p, hd.pos, input, o.onDrag ? null : o.toValue, need || 60, k || 1);
+        if (o.also) grab.also = Number(o.also.slider.el.value);
       },
       _move(p) {
         if (!dragging) return;
+        grab.to(p); const { x, y } = grab;
         // 自訂拖曳（例如把砝碼往下拉再放手）：交給呼叫端，自己負責重畫
-        if (o.onDrag) { o.onDrag(p.x, p.y); return; }
-        if (o.toValue) apply(o.toValue(p.x, p.y));
+        if (o.onDrag) { o.onDrag(x, y); return; }
+        if (o.toValue) apply(o.toValue(x, y) + grab.bias);
+        if (o.also) apply(o.also.toValue(x, y), o.also.slider.el);
       },
-      _end() {
+      _end(undo) {
         if (!dragging) return;
         dragging = false; h.classList.remove("is-dragging"); layer.classList.remove("is-active");
+        if (undo && !o.onDrag && grab.was != null) { apply(grab.was); if (o.also) apply(grab.also, o.also.slider.el); }
         if (o.onRelease) o.onRelease();
       }
     };
@@ -4740,7 +4799,7 @@
     });
     h.addEventListener("pointermove", e => ctl.move(e));
     h.addEventListener("pointerup", () => ctl.end());
-    h.addEventListener("pointercancel", () => ctl.end());
+    h.addEventListener("pointercancel", () => ctl.end(true));
     h.addEventListener("keydown", e => {
       if (!input) return;
       const st = Number(input.step) || (Number(input.max) - Number(input.min)) / 100;
@@ -4935,7 +4994,7 @@
     "dispersion", "grating", "critical-angle", "refraction-slab", "optical-instruments", "malus-law",
     "thin-film", "fizeau-light-speed", "shadow-pinhole", "rgb-color-mixing", "fiber-optics",
     "electrostatic-induction", "electric-heating", "rlc-resonance", "voltage-divider", "electrolysis",
-    "bode-low-pass", "wire-resistivity", "resistance-vs-temperature", "current-field", "lorentz", "lenz",
+    "bode-low-pass", "wire-resistivity", "resistance-vs-temperature", "current-field", "lorentz",
     "ac-generator", "transformer", "mass-spec", "ampere-force", "motional-emf", "coil-torque", "hall-effect",
     "current-balance", "em-polarization", "antenna-resonance", "electromagnet", "dc-motor",
     "tangent-galvanometer", "cyclotron-frequency", "mutual-induction", "biot-savart-axis", "rutherford",

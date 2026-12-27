@@ -186,7 +186,8 @@
     const count = o.records && PL.ui.readout(L.readouts, { label: "測定の記録", unit: "件" });
     const says = cfg.status && PL.ui.readout(L.readouts, { label: "モデルの読み取り" });
     const chart = PL.ui.chart(PL.ui.charts(root), { title: cfg.output + "関係のグラフ", cap: "光る点がいまの設定です。" });
-    function render(dt) {
+    let drawn = "";
+    function render(dt, force) {
       dt = dt > 0 ? dt : 0;
       if (dt && o.tick) o.tick(B, dt);
       const a = o.live ? o.live(B) : B.a.get(), b = B.b.get(), c = B.c ? B.c.get() : undefined, v = cfg.calc(a, b, c);
@@ -197,6 +198,10 @@
       main.set(v, o.places ? o.places(Math.abs(v)) : Math.abs(v) >= 100 ? 1 : 3); more(a, b, v, c);
       if (count) count.set(o.records(B), 0);
       if (says) says.set(cfg.status(a, b, v));
+      // 關係圖只跟滑桿有關，動畫在跑的時候每一格都一樣：沒變就不重畫（舊手機每格省下幾毫秒）
+      const now = [a, b, c, chart.W, chart.H, chart.ctx && chart.ctx._muted === true, chart.ctx && chart.ctx._hidden === true].join("|");
+      if (now === drawn && !force && !o.extra) return;
+      drawn = now;
       chart.setCap(PL.ui.relationChart(chart, {
         a: cfg.a, b: cfg.b, av: a, bv: b, calc: (x, y) => cfg.calc(x, y, c),
         output: cfg.output, unit: cfg.unit, sweep: cfg.sweep, extra: o.extra && (g => o.extra(B, g))
@@ -205,7 +210,7 @@
     if (o.setup) o.setup(B);
     B.loop = PL.loop(dt => { if (dt && !(o.hold && o.hold(B))) B.time = once.advance(B.time, dt); render(dt); });
     once.attach(B.loop);
-    cv.onResize(() => render()); chart.onResize(() => render()); render(); B.loop.start();
-    return { stop() { B.loop.stop(); cv.destroy(); chart.destroy(); }, rerender: () => render() };
+    cv.onResize(() => render()); chart.onResize(() => render(0, true)); render(); B.loop.start();
+    return { stop() { B.loop.stop(); cv.destroy(); chart.destroy(); }, rerender: () => render(0, true) };
   };
 })();

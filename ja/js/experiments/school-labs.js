@@ -600,7 +600,7 @@
   PL.register("resistance-vs-temperature", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.56);
-    const R0 = 100, ALPHA = 0.00393;        // 白金 Pt100：R = R0(1 + αΔT)
+    const R0 = 100, ALPHA = 0.00385;        // 白金 Pt100：R = R0(1 + αΔT)；α 照 IEC 60751 的定義（0 °C 時 100 Ω、100 °C 時 138.5 Ω）
     const B = 3500, RT25 = 100;             // NTC 熱敏電阻：R = R25·exp(B(1/T − 1/298))
 
     PL.ui.section(L.controls, "湯せんの温度");
@@ -823,7 +823,7 @@
 
       // 燒杯與水：放在隔熱墊上的一杯熱水，水色隨溫度由紅轉藍
       const AP = PL.apparatus;
-      const bx = 46, by = 40, bw = W * 0.4, bh = H - 92;
+      const bx = 46, by = 40, bw = W * (W < 600 ? 0.28 : 0.4), bh = H - 92;      // 手機上杯子畫窄一點，右邊才放得下讀數和溫差
       const water = "rgb(" + Math.round(60 + warm * 175) + "," + Math.round(150 - warm * 100) + "," + Math.round(215 - warm * 160) + ")";
       AP.labRoom(ctx, W, H, by + bh + 6, {});
       ctx.fillStyle = "rgb(214,210,196)"; ctx.fillRect(bx - 8, by + bh, bw + 16, 6);
@@ -854,7 +854,8 @@
 
       // 即時的溫差條，讓「溫差」不只是數字
       const diff = T - env;
-      const barX = tx + 26, barY = by + 22, barW = Math.max(0, Math.min(W - barX - 24, diff * 2.4));
+      // 讓開溫度計旁邊的讀數：水很燙的時候讀數就在最上面
+      const barX = tx + (W < 600 ? 100 : 112), barY = by + 22, barW = Math.max(0, Math.min(W - barX - 34, diff * 2.4));
       AP.infoCard(ctx, barX - 10, barY - 24, Math.min(W - barX - 14, 260), 46);
       D.text(ctx, "温度差 ΔT = " + diff.toFixed(1) + " °C", barX, barY - 6, { color: PL.col("text-dim"), size: 11 });
       D.rect(ctx, barX, barY, barW, 12, { fill: MC(), r: 6 });
@@ -1115,7 +1116,7 @@
       cv.clear(); D.bg(cv);
       const f = sF.get(), Lm = sLen.get(), loud = loudness();
       const tubeX = W * 0.30, tubeW = 66;
-      const top = 40, bottom = H - 40, span = bottom - top;
+      const top = 74, bottom = H - 40, span = bottom - top;      // 管口上面要放得下整支音叉
       const scale = span / 0.62;                        // 0.62 m 對應整支管子
       cv.calibrate(scale, "m");   // 可自己量空氣柱長度，對照理論共鳴長
       const waterY = top + Lm * scale;
@@ -1128,7 +1129,9 @@
       AP.clampHead(ctx, tubeX - 60, bottom - 60, 52, 0);
       AP.glassTube(ctx, tubeX + tubeW / 2, top, bottom, tubeW, waterY);
       rq = { top, k: scale }; grip.place(tubeX + tubeW / 2, waterY);
-      D.text(ctx, "水位", tubeX + tubeW + 10, waterY + 4, { color: PL.col("accent-2"), size: 11 });
+      // 水位很高（管子很短）時，三個字擠在一起會換位置：腹點寫到管口上緣，節點和水位往下排
+      const shortTube = waterY - top < 34;
+      D.text(ctx, "水位", tubeX + tubeW + 10, waterY + (shortTube ? 18 : 4), { color: PL.col("accent-2"), size: 11 });
 
       // 空氣柱長度標示
       D.arrow(ctx, tubeX - 20, top, tubeX - 20, waterY, { color: PL.col("accent-2"), width: 1.5, head: 7 });
@@ -1146,8 +1149,8 @@
       }
       ctx.stroke();
       ctx.globalAlpha = 1; ctx.restore();
-      D.text(ctx, "腹", tubeX + tubeW + 10, top + 12, { color: MC(), size: 10 });
-      D.text(ctx, "節", tubeX + tubeW + 10, waterY - 8, { color: MC(), size: 10 });
+      D.text(ctx, "腹", tubeX + tubeW + 10, top + (shortTube ? 0 : 12), { color: MC(), size: 10 });
+      D.text(ctx, "節", tubeX + tubeW + 10, waterY + (shortTube ? 4 : -8), { color: MC(), size: 10 });
 
       // 音叉：振動幅度固定，聲音大小由共鳴決定
       const forkX = tubeX + tubeW / 2, forkY = top - 22;

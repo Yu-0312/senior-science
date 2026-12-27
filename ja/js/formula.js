@@ -200,7 +200,15 @@
   }
   const rich = latex => { const src = String(latex || "").replace(/\\[()[\]]/g, ""), nodes = parse(src); return '<span class="fm" role="math" aria-label="' + esc(plain(src)) + '">' + html(nodes, false) + "</span>"; };
 
-  const api = { plain, rich, HANDLED };
+  /*
+   * 內文（不是公式）裡的下標和負號：V_A → V<sub>A</sub>、v_(頂,min)、-6 → −6。回傳已經跳脫過的 HTML。
+   * TAIL（下標）和 minus 的規則與 sim-core.js 畫在畫布上的那一份相同（formula-text-test 會比對），關卡版和說明頁用這裡的。
+   */
+  const TAIL = /([A-Za-z\u0370-\u03ff₀-₉])_(\([^()]{1,8}\)|[A-Za-z0-9ᵢ]{1,3}|[\u03b1-\u03c9\u4e00-\u9fff])/g;
+  const minus = s => (s.indexOf("-") < 0 ? s : s.replace(/(^|[\s(（[=＝:：,，、~≈<>≤≥×+/|→「])-(?=\.?\d)/g, "$1−"));
+  const inline = s => esc(minus(String(s == null ? "" : s))).replace(TAIL, (m, a, b) => a + "<sub>" + b.replace(/^\(|\)$/g, "") + "</sub>");
+
+  const api = { plain, rich, inline, minus, SUB: TAIL, HANDLED };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.PhysicsLabFormula = api;
 })(typeof window !== "undefined" ? window : null);

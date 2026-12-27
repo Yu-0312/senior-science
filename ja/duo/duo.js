@@ -37,7 +37,7 @@
   const el = (tag, cls, parent, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
+    if (text != null) { if (/_|-\.?\d/.test(text) && window.PhysicsLabFormula) n.innerHTML = window.PhysicsLabFormula.inline(text); else n.textContent = text; }      // F_c 寫成真的下標；inline 會先跳脫
     if (parent) parent.appendChild(n);
     return n;
   };
@@ -356,6 +356,17 @@
       });
     }
 
+    /* 量不到「一個量帶著一個量變」的實驗，問題是自己寫的（發射、記錄好幾筆、換磁極這一類） */
+    const ask = !pr && S ? S.ask : null;
+    if (ask) {
+      prediction = { ask, correct: ask.ok };
+      items.push({
+        kind: "predict", noPenalty: true, title: exp.title,      // 不放 concept 的第一句：這幾個實驗那一句常常就是答案
+        prompt: "まず予想：" + ask.q, note: "外れても減点はありません。次に実験台で確かめます。",
+        options: ask.a, fixedOrder: true, correct: ask.ok, prediction
+      });
+    }
+
     /* ② 調整實驗題：把讀數調到目標值 */
     const target = mono[0] || rels.find(r => r.direction === "peak");
     if (target) {
@@ -397,7 +408,8 @@
       }
     } else {
       items.push({ kind: "lab", mode: "explore", title: "実験台を自由に動かす", prediction,
-        goal: (S && S.sliders.length ? "パラメータを " + Math.min(2, S.sliders.length) + " 個以上動かし" : "")
+        ask: ask && ask.run ? ask : null,
+        goal: ask && ask.run ? ask.run : (S && S.sliders.length ? "パラメータを " + Math.min(2, S.sliders.length) + " 個以上動かし" : "")
           + (S && S.start ? (S.sliders.length ? "、" : "") + "「" + S.start + "」を押すと何が起きるか見てみます。" : (S && S.sliders.length ? "、画面がどう変わるか見てみます。" : "実験台をよく見て、何が起きているかつかんでから進みます。")) });
     }
 
@@ -772,13 +784,14 @@
     if (item.mode === "explore") {
       const list = el("ul", "task-checklist", task);
       const need = S && S.sliders.length ? Math.min(2, S.sliders.length) : 0;
-      const li1 = el("li", null, list, need ? "ちがうパラメータを " + need + " 個調整する" : "実験台を観察する");
+      const li1 = el("li", null, list, item.ask ? "上の手順どおりにやってみる" : need ? "ちがうパラメータを " + need + " 個調整する" : "実験台を観察する");
       const li2 = el("li", null, list, "見えた変化を 1 つ言えるようにする");
       const start = S ? S.sliders.map((s, i) => L.lab.slider(i)) : [];
       const t0 = Date.now();
       const check = () => {
         const moved = S ? S.sliders.filter((s, i) => L.lab.slider(i) !== start[i]).length : 0;
-        const ok1 = need ? moved >= need : Date.now() - t0 > 4000;
+        // 有寫步驟的：做到看得出答案就算；做了一分鐘還沒做到也放行，不把人卡在這裡
+        const ok1 = item.ask ? L.lab.got() || Date.now() - t0 > 60000 : need ? moved >= need : Date.now() - t0 > 4000;
         li1.classList.toggle("ok", ok1);
         if (ok1) { li2.classList.add("ok"); btnCheck.disabled = false; btnCheck.textContent = "完了"; }
       };
@@ -797,7 +810,7 @@
     let hit = false;
     const update = () => {
       const v = L.lab.read(rel.r);
-      now.textContent = withUnit(v, y.unit);
+      now.textContent = window.PhysicsLabFormula.minus(withUnit(v, y.unit));
       if (v == null) return;
       const ok = item.test(v);
       const ratio = item.mode === "peak" ? Math.max(0, Math.min(1, (v - rel.min) / range)) : Math.max(0, 1 - Math.abs(v - item.targetValue) / range);
@@ -896,8 +909,8 @@
       }
       if (item.prediction && L.predictionPick != null) {
         const p = item.prediction, S = L.lab.summary;
-        const truth = ["大きくなる", "小さくなる", "ほとんど変わらない"][p.correct];
-        text += " さっきの予想：あなたは「" + ["大きくなる", "小さくなる", "ほとんど変わらない"][L.predictionPick] + "」を選びました。実験の結果は「" + S.readouts[p.rel.r].label + "」が" + truth +
+        if (p.ask) text += " さっきの予想：あなたは「" + p.ask.a[L.predictionPick] + "」。" + (L.predictionPick === p.correct ? "予想どおりです。" : "答えは「" + p.ask.a[p.correct] + "」。") + p.ask.why;
+        else text += " さっきの予想：あなたは「" + ["大きくなる", "小さくなる", "ほとんど変わらない"][L.predictionPick] + "」を選びました。実験の結果は「" + S.readouts[p.rel.r].label + "」が" + ["大きくなる", "小さくなる", "ほとんど変わらない"][p.correct] +
           (L.predictionPick === p.correct ? "。当たりです。" : "。予想とは違いました。この結果を覚えておいてください。");
       }
       setFoot("good", item.mode === "explore" ? "よくできました" : "目標達成", text);

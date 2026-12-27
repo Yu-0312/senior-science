@@ -789,7 +789,7 @@
     if (!node) return;
     const PL = engine(), text = node.textContent || "";
     if (/\\[([]/.test(text)) renderMath(node);
-    if (text.indexOf("_") >= 0 && PL && PL.subscripts) PL.subscripts(node);
+    if (/_|-\.?\d/.test(text) && PL && PL.subscripts) PL.subscripts(node);      // 順便把負號 -6 寫成 −6
   }
   function renderMath(node) {
     ensureCss("css/formula.css");

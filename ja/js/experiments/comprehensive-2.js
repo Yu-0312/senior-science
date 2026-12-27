@@ -99,7 +99,7 @@
     TX(ctx, PL.fmt(Te, 1) + "°C", kx + 30 * s, benchY - 40 * s, 12, "left");
     const x0 = W * 0.6, y0 = 60 * s, cw = W - x0 - 16 * s, ch = benchY - y0 - 24 * s;
     AP.infoCard(ctx, x0, y0, cw, ch);
-    const gx0 = x0 + 36 * s, gx1 = x0 + cw - 14 * s, gy0 = y0 + 30 * s, gy1 = y0 + ch - 28 * s;
+    const gx0 = x0 + Math.max(36 * s, 34), gx1 = x0 + cw - 14 * s, gy0 = y0 + 30 * s, gy1 = y0 + ch - 28 * s;
     const X = q => gx0 + q * (gx1 - gx0), Y = T => gy1 - T / 100 * (gy1 - gy0), q0 = clamp(k.once(7.2) / 7, 0, 1);
     TX(ctx, "温度－時間", x0 + 12 * s, y0 + 18 * s, 10.5);
     ctx.strokeStyle = PL.theme.pale(0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx0, gy0 - 4 * s); ctx.lineTo(gx0, gy1); ctx.lineTo(gx1, gy1); ctx.stroke();
@@ -292,7 +292,7 @@
     const { ctx, W, H, a: dO, b: dS, t, s, c, v: mag, st } = k;
     const L = isL(), benchY = H * 0.8;
     AP.labRoom(ctx, W, H, benchY, {});
-    const xo = W * 0.08, ppm = W * 0.6 / (dO + dS), xp = xo + dO * ppm, xs = xp + dS * ppm, hC = Math.max(14 * s, 0.2 * ppm);
+    const xo = W * 0.08, ppm = W * 0.6 / (dO + dS), xp = xo + dO * ppm, xs = xp + dS * ppm, hC = clamp(0.2 * ppm, 14 * s, 96 * s);      // 距離很近時照比例放大會大到看不見火焰，封頂；像的大小仍照光屏距離 ÷ 物距
     const bxh = Math.max(70 * s, 2 * (hC + 30 * s)), ay = benchY - bxh / 2, cb = Math.min(benchY, ay + hC * 0.5 + 12 * s);
     if (cb < benchY - 1) { ctx.fillStyle = PL.theme.isLight() ? "rgb(170,130,84)" : "rgb(110,82,52)"; ctx.fillRect(xo - 20 * s, cb, 40 * s, benchY - cb); }
     const cd = AP.candle(ctx, xo, cb, { h: hC, r: Math.max(4, hC * 0.14) });
@@ -408,7 +408,7 @@
     AP.cable(ctx, [{ x: spx + wr, y: spy }, { x: mx - 50 * s, y: benchY - 24 * s }], "rgb(250,200,60)", 3 * s, 8);
     const mt = AP.multimeter(ctx, mx - 50 * s, benchY - 118 * s, 100 * s, 116 * s, PL.fmt(I, 1), { unit: "%" });
     ctx.save(); ctx.shadowColor = `rgba(255,60,40,${(I / 100).toFixed(2)})`; ctx.shadowBlur = 14; ctx.fillStyle = `rgba(255,80,60,${(0.15 + 0.85 * I / 100).toFixed(2)})`; ctx.beginPath(); ctx.arc(mx - 52 * s, benchY - 24 * s, 4 * s, 0, PL.TAU); ctx.fill(); ctx.restore();
-    TX(ctx, "光パワーメーター", mx, benchY - 126 * s, 10.5, "center");
+    if (s < 0.75) TX(ctx, "光パワーメーター", mx - 58 * s, benchY - 66 * s, 10.5, "right"); else TX(ctx, "光パワーメーター", mx, benchY - 122 * s, 10.5, "center");      // 手機上儀表正上方就是放大圖
     const cx0 = 24 * s, cy0 = 60 * s, cw = W - 48 * s, ch = spy - sr - 30 * s - cy0;
     ctx.fillStyle = "rgb(14,18,28)"; AP.rrPath(ctx, cx0, cy0, cw, ch, 10 * s); ctx.fill(); noteC(ctx, "rgb(14,18,28)", cx0, cy0, cw, ch);
     const Rb = (18 + 1.6 * rb) * s, fy = cy0 + ch * 0.36, fx0 = cx0 + 20 * s, fxb = cx0 + cw * 0.62, cl = 22 * s, co = 9 * s;
@@ -427,7 +427,7 @@
     ctx.restore();
     D.text(ctx, "拡大図：コア（屈折率が大きい）をクラッドが包み、光は境界面で全反射をくり返す", cx0 + 14 * s, cy0 + ch - 14 * s, { color: "rgba(214,224,240,0.92)", size: 10.5 });
     D.text(ctx, "曲げの半径 " + PL.fmt(rb, 0) + " mm", fxb + Rb + 20 * s, fy + Rb * 0.5, { color: "rgba(214,224,240,0.92)", size: 10.5, weight: "700" });
-    if (nl > 1) D.text(ctx, "曲げすぎ：入射角が小さくなって全反射しなくなり、光がもれる", fxb - 10 * s, cy0 + ch - 12 * s, { color: "rgb(255,150,110)", size: 10.5, align: "right", weight: "700" });
+    if (nl > 1) D.text(ctx, "曲げすぎ：入射角が小さくなって全反射しなくなり、光がもれる", fxb - 10 * s, cy0 + ch - 34 * s, { color: "rgb(255,150,110)", size: 10.5, align: "right", weight: "700" });
     label(ctx, 20, 18, "伝わる光の強さ", PL.fmt(I, 1) + " %", c);
   };
 
@@ -436,14 +436,15 @@
     const { ctx, W, H, a: dO, b: f, t, s, c, v: vi, st } = k;
     const L = isL(), fy = H * 0.9;
     AP.labRoom(ctx, W, H, fy, { bench: "none" }); AP.woodFloor(ctx, W, H, fy);
-    const ppc = 118 * s, ex = W * 0.52, ey = H * 0.46, er = 1.2 * ppc, xl = ex - 0.95 * ppc, xr = xl + 2.0 * ppc;
-    const ox = 60 * s + (W * 0.3 - 60 * s) * (1 - Math.log10(dO / 0.1) / Math.log10(80)), oh = clamp(58 * s * (0.5 / dO) ** 0.35, 16 * s, 80 * s);
+    const ppc = 118 * s, ex = W * 0.565, ey = H * 0.46, er = 1.2 * ppc, xl = ex - 0.95 * ppc, xr = xl + 2.0 * ppc;
+    const near = W * 0.21;                          // 視力表最靠近時還在角膜外面（以前會疊到眼球上）
+    const ox = 60 * s + (near - 60 * s) * (1 - Math.log10(dO / 0.1) / Math.log10(80)), oh = clamp(58 * s * (0.5 / dO) ** 0.35, 16 * s, 80 * s);
     ctx.fillStyle = "rgb(250,250,246)"; ctx.fillRect(ox - oh * 0.5, ey - oh, oh, oh); ctx.strokeStyle = "rgba(60,60,60,0.6)"; ctx.lineWidth = 1; ctx.strokeRect(ox - oh * 0.5, ey - oh, oh, oh); noteC(ctx, "rgb(250,250,246)", ox - oh * 0.5, ey - oh, oh, oh);
     D.text(ctx, "E", ox, ey - oh * 0.22, { color: "#1b1f27", size: Math.round(oh * 0.72), align: "center", weight: "700" });
     AP.steel(ctx, ox - 2 * s, ey, 4 * s, fy - ey, 10);
     // 把手抓視力表的立架：左右拖就是改物距（x 位置是物距的對數刻度，反解見 GRIPS）
     if (st.grips) st.grips[0].place(ox, (ey + 44 * s + fy) / 2);
-    st.geo = { x0: 60 * s, x1: W * 0.3 };
+    st.geo = { x0: 60 * s, x1: near };
     TX(ctx, "視力表 " + PL.fmt(dO, 2) + " m", ox, ey + 22 * s, 10.5, "center"); TX(ctx, "（距離は縮尺どおりではない）", ox, ey + 38 * s, 9.5, "center", PL.col("text-dim"), 0);
     ctx.save(); ctx.strokeStyle = "rgb(236,206,120)"; ctx.lineWidth = 14 * s; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(ex + er * 0.8, ey + er * 0.2); ctx.quadraticCurveTo(ex + er * 1.25, ey + er * 0.3, ex + er * 1.45, ey + er * 0.62); ctx.stroke(); ctx.restore();
     const g = ctx.createRadialGradient(ex - er * 0.3, ey - er * 0.3, er * 0.2, ex, ey, er);
@@ -645,10 +646,10 @@
     const X = w => x0 + 16 * s + (cw - 32 * s) * clamp(Math.log10(w) / Math.log10(20000) * 1.15 - 0.15, 0, 1), by2 = y0 + 44 * s;
     ctx.fillStyle = PL.theme.pale(0.25); ctx.fillRect(x0 + 16 * s, by2 - 2, cw - 32 * s, 4);
     const slim = W < 520;
-    [[5, "スマートフォンの充電"], [60, "ノートパソコン"], [1200, "ドライヤー"], [1800, "電気ケトル"]].slice(0, slim ? 3 : 4).forEach((p, i) => { const x = slim ? Math.max(X(p[0]), x0 + 28) : X(p[0]), y1 = slim ? by2 + 18 : by2 + 22 * s + (i % 2) * 14 * s, y2 = slim ? by2 + 32 : by2 + 50 * s + (i % 2) * 14 * s; ctx.fillStyle = PL.col("text-dim"); ctx.fillRect(x - 1, by2 - 6 * s, 2, 12 * s); TX(ctx, p[1], x, y1, 9.5, "center", PL.col("text-dim"), 0); TX(ctx, p[0] + " W", x, y2, 9, "center", PL.col("text-dim"), 0); });
+    [[5, slim ? "スマホ" : "スマートフォンの充電"], [60, "ノートパソコン"], [1200, "ドライヤー"], [1800, "電気ケトル"]].slice(0, slim ? 3 : 4).forEach((p, i) => { const x = slim ? Math.max(X(p[0]), x0 + 28) : X(p[0]), y1 = slim ? by2 + 18 : by2 + 22 * s + (i % 2) * 14 * s, y2 = slim ? by2 + 32 : by2 + 50 * s + (i % 2) * 14 * s; ctx.fillStyle = PL.col("text-dim"); ctx.fillRect(x - 1, by2 - 6 * s, 2, 12 * s); TX(ctx, p[1], x, y1, 9.5, "center", PL.col("text-dim"), 0); TX(ctx, p[0] + " W", x, y2, 9, "center", PL.col("text-dim"), 0); });
     const xm = X(Math.max(P, 0.1));
     ctx.fillStyle = "#e0473c"; ctx.beginPath(); ctx.moveTo(xm, by2 - 4 * s); ctx.lineTo(xm - 7 * s, by2 - 16 * s); ctx.lineTo(xm + 7 * s, by2 - 16 * s); ctx.closePath(); ctx.fill();
-    TX(ctx, "この電熱線 " + PL.fmt(P, P < 10 ? 2 : 0) + " W", clamp(xm, x0 + 60 * s, x0 + cw - 60 * s), y0 + ch - 12 * s, 11, "center", "#e0473c");
+    TX(ctx, (slim ? "" : "この電熱線 ") + PL.fmt(P, P < 10 ? 2 : 0) + " W", clamp(xm, x0 + (slim ? 34 : 60 * s), x0 + cw - (slim ? 34 : 60 * s)), y0 + ch - 12 * s, 11, "center", "#e0473c");
     if (P > 3000) TX(ctx, "電力がふつうのコンセントの限度（約 2 kW）を大きくこえている", W - 18 * s, y0 + ch + 22 * s, 10.5, "right", "#e0473c");
     TX(ctx, "P = V² / R", W - 18 * s, 44 * s, 13, "right");
     label(ctx, 20, 18, "発熱の電力", PL.fmt(P, P < 10 ? 2 : 1) + " W", c);
@@ -668,7 +669,7 @@
     const lvY = tripped ? py + 72 * s : py + 50 * s;
     ctx.fillStyle = tripped ? "rgb(220,60,50)" : "rgb(60,170,90)"; ctx.fillRect(px + pw / 2 - 8 * s, lvY, 16 * s, 12 * s);
     TX(ctx, PL.fmt(Ir, 0) + " A", px + pw / 2, py + 124 * s, 13, "center");
-    TX(ctx, "ブレーカー", px + pw / 2, py - 10 * s, 11, "center");
+    TX(ctx, "ブレーカー", px + pw / 2, py + 21 * s, 11, "center");      // 寫在箱子上緣：箱子上面是「負載率」卡片
     if (over && tt > 1.2 && tt < 1.6) AP.muzzleFlash(ctx, px + pw / 2, lvY, Math.PI / 2, tt - 1.2, 0.8 * s);
     const wy = py + 36 * s, wx1 = W - 30 * s, hot = over && !tripped ? clamp(tt / 1.3, 0, 1) : 0;
     ctx.save(); ctx.lineWidth = 4 * s; ctx.lineCap = "round";
@@ -679,9 +680,10 @@
     if (on) AP.flowDots(ctx, [{ x: px + pw, y: wy }, { x: wx1, y: wy }], t, 20 + I * 4, { gap: 18 * s });
     // 手機：卡片加寬、上下錯開兩排，名稱和瓦數才放得下
     let sum = 0; const n = APPL.length, cw = (W - px - pw - 40 * s) / n, slim = W < 520, cardW = cw * (slim ? 1.6 : 0.8), cardH = slim ? 30 : 40 * s;
+    const left = px + pw + 12 * s, xAt = i => (slim ? left + cardW / 2 + i * (W - 8 - left - cardW) / (n - 1) : px + pw + 30 * s + i * cw + cw / 2);      // 手機的卡片比較寬，最後一張才不會超出畫面
     APPL.forEach((ap, i) => {
       sum += ap[1];
-      const act = sum <= P + 1 && on, x = px + pw + 30 * s + i * cw + cw / 2, top = slim ? fy - 38 - (i % 2) * 36 : fy - 70 * s - (i % 2) * 36 * s;
+      const act = sum <= P + 1 && on, x = xAt(i), top = slim ? fy - 38 - (i % 2) * 36 : fy - 70 * s - (i % 2) * 36 * s;
       ctx.strokeStyle = act ? "rgb(186,54,48)" : "rgba(120,120,120,0.6)"; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(x, wy); ctx.lineTo(x, top); ctx.stroke();
       ctx.fillStyle = act ? "rgb(250,244,220)" : (L ? "rgb(210,210,206)" : "rgb(70,72,78)"); AP.rrPath(ctx, x - cardW / 2, top, cardW, cardH, 6 * s); ctx.fill();
       ctx.strokeStyle = "rgba(40,44,52,0.5)"; ctx.lineWidth = 1; ctx.stroke(); noteC(ctx, act ? "rgb(250,244,220)" : (L ? "rgb(210,210,206)" : "rgb(70,72,78)"), x - cardW / 2, top, cardW, cardH);
@@ -694,14 +696,15 @@
      * 往右拖就是一台台把電器打開。斷路器本身上下拖換一顆不同額定的。
      */
     const xs = [], ps = []; let cum = 0;
-    APPL.forEach((ap, i) => { cum += ap[1]; xs.push(px + pw + 30 * s + i * cw + cw / 2); ps.push(Math.max(100, cum)); });
+    APPL.forEach((ap, i) => { cum += ap[1]; xs.push(xAt(i)); ps.push(Math.max(100, cum)); });
     const seg = (A, B, v) => { for (let i = 1; i < A.length; i++) if (v <= A[i] || i === A.length - 1) return B[i - 1] + (B[i] - B[i - 1]) * clamp((v - A[i - 1]) / (A[i] - A[i - 1]), 0, 1); };
     put(st, 0, seg(ps, xs, P), wy + 5 * s, x => seg(xs, ps, x)); put(st, 1, px + pw / 2, py + 65 * s);
     const nOn = APPL.filter((ap, i) => APPL.slice(0, i + 1).reduce((a, b) => a + b[1], 0) <= P + 1).length;
+    const rest = Math.round(P - APPL.slice(0, nOn).reduce((a, b) => a + b[1], 0));      // 總功率是連續調的，卡片加起來不夠的那一點寫明白
     AP.dial(ctx, px + pw / 2, py + ph + 66 * s, 44 * s, clamp(load / 150, 0, 1), { max: 150, unit: "%", majors: 3 });
     TX(ctx, "負荷率", px + pw / 2, py + ph + 12 * s, 10.5, "center");
     TX(ctx, "全体の電力 " + PL.fmt(P, 0) + " W → 電流 I = P/V = " + PL.fmt(I, 1) + " A（110 V）", W - 18 * s, slim ? 20 : 44 * s, 11.5, "right");
-    TX(ctx, tripped ? "" + PL.fmt(Ir, 0) + " A をこえた → ブレーカーが落ちて、すべて停電！" : over ? "定格をこえる電流で、電線が熱くなっている…" : "使っている器具 " + nOn + " 台、負荷 " + PL.fmt(load, 0) + "%", W - 18 * s, slim ? 37 : 64 * s, 11.5, "right", over ? "#e0473c" : "#2f9a5a");
+    TX(ctx, tripped ? "" + PL.fmt(Ir, 0) + " A をこえた → ブレーカーが落ちて、すべて停電！" : over ? "定格をこえる電流で、電線が熱くなっている…" : "使っている器具 " + nOn + " 台" + (rest >= 5 ? "＋その他 " + rest + " W" : "") + "、負荷 " + PL.fmt(load, 0) + "%", W - 18 * s, slim ? 37 : 64 * s, 11.5, "right", over ? "#e0473c" : "#2f9a5a");
     label(ctx, 20, 18, "負荷率", PL.fmt(load, 0) + " %", c);
   };
 
@@ -1051,15 +1054,6 @@
       toValue: (x, y) => { if (!start) start = { y, v: sl.get() }; return start.v + (start.y - y) / 140 * (cfgP[2] - cfgP[1]); },
       onRelease: () => { start = null; } });
   }
-  /* 自訂拖曳時要同時改另一支滑桿：直接寫值並派發 input，走和使用者拖滑桿同一條路 */
-  function drive(sl, v) {
-    const el = sl.el, min = Number(el.min), max = Number(el.max), stp = Number(el.step) || 0;
-    let x = clamp(v, min, max);
-    if (stp > 0) x = clamp(Number((Math.round((x - min) / stp) * stp + min).toFixed(10)), min, max);
-    if (Number(el.value) === x) return;
-    el.value = String(x);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  }
   /*
    * 精簡版把手（2026-10 第二批）：場景每格用 put() 擺好位置，並附上「畫布座標 → 滑桿值」的反算，
    * 把手就用當下的幾何換算，拖到哪器材就跟到哪。
@@ -1117,12 +1111,8 @@
        * 離中心的距離同時決定外加磁場強度——磁鐵拿近，磁場就強。
        */
       st.grips = [PL.ui.handle(cv, { slider: b, label: "棒磁石（まわりを回すと向きが、近づけたり遠ざけたりすると強さが変わる）",
-        toValue: (x, y) => {
-          const g = st.geo; if (!g) return b.get();
-          const dx = x - g.cx, dy = y - g.cy, dist = Math.hypot(dx, dy);
-          drive(a, 120 * (1 - (dist - g.r - 34 * g.s) / (90 * g.s)));
-          return Math.atan2(-dx, dy) * 180 / Math.PI;
-        } })];
+        toValue: (x, y) => { const g = st.geo; return g ? Math.atan2(g.cx - x, y - g.cy) * 180 / Math.PI : b.get(); },
+        also: { slider: a, toValue: (x, y) => { const g = st.geo; return g ? 120 * (1 - (Math.hypot(x - g.cx, y - g.cy) - g.r - 34 * g.s) / (90 * g.s)) : a.get(); } } })];
     },
     "cathode-ray-em": (cv, st, a, b) => {
       st.grips = [knobGrip(cv, a, LABS["cathode-ray-em"].a, "加速電圧のつまみ（上下に引く）"), knobGrip(cv, b, LABS["cathode-ray-em"].b, "コイルの電流のつまみ（上下に引く）")];
