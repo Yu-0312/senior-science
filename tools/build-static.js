@@ -266,7 +266,7 @@ function plotSvg(d) {
       if (gap >= step) for (let i = zero ? 0 : 1; i <= count; i += 1) ticks += `<text x="${L + i * gap}" y="${B + 14}">${Number((from + i * u).toPrecision(6))}</text>`;
     }
   }
-  return `<svg class="sheet-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="作圖用的格子">${lines.join("")}<path class="is-axis" d="M${L} ${T - 6}V${B}H${R + 6}"/>${ticks}<text class="is-name" x="${L + 6}" y="14" text-anchor="start">${d ? axisName(d.y, d.yu) : ""}</text><text class="is-name" x="${R}" y="${H - 4}" text-anchor="end">${d ? axisName(d.x, d.xu) : ""}</text></svg>`;
+  return `<svg class="sheet-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="作圖用的格子">${lines.join("")}<path class="is-axis" d="M${L} ${T - 6}V${B}H${R + 6}"/>${ticks}<text class="is-name" x="${L + 6}" y="14">${d ? axisName(d.y, d.yu) : ""}</text><text class="is-name is-x" x="${R}" y="${H - 4}">${d ? axisName(d.x, d.xu) : ""}</text></svg>`;
 }
 
 /* 找規律：問法跟著量到的關係走。回傳 [題目 HTML, 答案文字] */

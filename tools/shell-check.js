@@ -631,6 +631,18 @@ const section = t => console.log("\n=== " + t + " ===");
     await p.context().close();
   }
 
+  section("學習單的格子圖");
+  {
+    // 軸名最長的幾張：名字要整個在圖裡（CSS 的 text-anchor 會蓋過屬性，曾經兩頭都被切掉）
+    const p = await open("/p/worksheet-photoelectric.html", { viewport: { width: 820, height: 1160 }, wait: 300 }), cut = [];
+    for (const f of ["p/worksheet-photoelectric", "p/worksheet-parallel-plate-capacitor", "ja/p/worksheet-photoelectric"]) {
+      await p.goto(base + "/" + f + ".html");
+      cut.push(...await p.evaluate(() => Array.from(document.querySelectorAll(".sheet-plot text")).filter(t => { const a = t.getBoundingClientRect(), b = t.ownerSVGElement.getBoundingClientRect(); return a.left < b.left - 0.5 || a.right > b.right + 0.5; }).map(t => t.textContent)));
+    }
+    ok(!cut.length, "軸的名字沒有被切掉", cut.join("、"));
+    await p.context().close();
+  }
+
   section("看不到的圖表不畫");
   {
     // 「動手」這一步圖表是收起來的，以前照樣每一格重畫

@@ -31,7 +31,9 @@
 .sheet-plot .is-main { stroke: var(--border); }
 .sheet-plot .is-axis { stroke: var(--text); stroke-width: 1.6; }
 .sheet-plot text { fill: var(--text-dim); font-size: 11.5px; text-anchor: middle; }
-.sheet-plot .is-name { fill: var(--text); font-size: 12.5px; font-weight: 700; }
+/* 對齊寫在這裡：寫成 text-anchor 屬性會被上一條蓋掉，長的軸名兩頭都被切（最大動能 Kmax、入射光頻率 f（×10¹⁴ Hz）） */
+.sheet-plot .is-name { fill: var(--text); font-size: 12.5px; font-weight: 700; text-anchor: start; }
+.sheet-plot .is-x { text-anchor: end; }
 .worksheet-foot { margin-top: 14px; color: var(--text-faint); font-size: 11.5px; }
 .worksheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; max-width: 760px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-soft); color: var(--text-dim); font-size: 13.5px; }
 .worksheet-actions button { min-height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14.5px; font-weight: 750; cursor: pointer; }

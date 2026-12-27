@@ -67,6 +67,7 @@
       b.textContent = "";
       const n = el("span", "path-step-n", b); n.textContent = String(i + 1); n.setAttribute("aria-hidden", "true");
       const t = el("span", "path-step-name", b); t.textContent = s[1];
+      el("span", "sr-only", b);                                      // 做過了：念給報讀器聽，畫面上是打勾
     });
     const tools = el("details", "path-tools", bar);
     say("summary", null, tools, "ツール").setAttribute("aria-label", "ツール：ストップウォッチ、スロー、共有、書き出し");
@@ -290,7 +291,7 @@
         b.classList.toggle("is-now", s[0] === at); b.classList.toggle("is-done", ok);
         if (s[0] === at) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
         b.firstChild.textContent = ok ? "✓" : String(i + 1);
-        b.setAttribute("aria-label", s[1] + (done.has(s[0]) ? "（済み）" : ""));
+        b.lastChild.textContent = done.has(s[0]) ? "（済み）" : "";
       });
     }
     function focusCard() { const h = card.querySelector(".path-title") || card; if (!h.hasAttribute("tabindex")) h.tabIndex = -1; try { h.focus({ preventScroll: true }); } catch (e) {} }
