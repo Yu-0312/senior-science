@@ -72,6 +72,15 @@ function run(id) {
     PL.el("p", "path-warning", panel);
     const book = () => store.object(bookKey);
     const one = s => card.querySelector(s), all = s => card.querySelectorAll(s);
+    const live = () => context.readouts.map(r => r.value);
+    function toggleNotes(open) {
+      const details = one(".explore-notes");
+      details.open = open; details.dispatch("toggle");
+    }
+    function select(side, i) {
+      const field = all(".explore-select")[side];
+      field.value = String(i); field.dispatch("change");
+    }
     const mount = () => PL.explore.mount(context, spec, { card, bookKey, store, write: store.set, turn() {}, exit() {} });
     if (id === "uniform-accel") {
       // 容器驗證不知道每一課有幾步。課內還要擋下偽造的完成狀態與過期筆記。
@@ -94,7 +103,19 @@ function run(id) {
       choices[spec.kind === "compare" ? i : 0].click();
       assert.ok(!record.disabled && context.loops.every(l => !l.running));
       const preview = all(".explore-conditions tbody tr").map(tr => tr.children.at(-1).textContent);
-      const live = () => context.readouts.map(r => r.value), readings = live();
+      const readings = live();
+      if (i === 1) {
+        const original = book();
+        toggleNotes(true);
+        assert.equal(one(".explore-memo p").textContent, original.rows[0].note);
+        one(".explore-replay").click();
+        assert.equal(one(".path-title").textContent, PL.teacherQuestions[id][1]);
+        toggleNotes(false);
+        assert.deepEqual(live(), readings, "回到尚未記錄的試選，包含原本那批樣本");
+        assert.deepEqual(book(), original);
+        assert.equal(one(".path-title").textContent, PL.teacherQuestions[id][i + 1]);
+        assert.ok(!record.disabled);
+      }
       record.click();
       const saved = book(), measured = saved.rows[i];
       assert.ok(safe.saveEntryOk(bookKey, store.raw(bookKey)) && saved.rows.length === i + 1 && !saved.solved);
@@ -144,10 +165,46 @@ function run(id) {
     const answer = text => all(".explore-check button").find(b => b.textContent === text).click();
     answer(wrong);
     assert.ok(!book().solved && !one(".explore-success") && one(".explore-status").textContent === hint);
+    const retry = book(), last = live();
+    toggleNotes(true);
+    const indices = () => all(".explore-select").map(s => +s.value);
+    const cells = () => all(".explore-evidence-data tbody tr").map(tr => tr.children.map(td => td.textContent));
+    assert.deepEqual(indices(), [0, total - 1], "預設從第一筆比到最後一筆");
+    assert.deepEqual(cells().map(x => x[2]), rows[total - 1].cells.map(x => x[1]));
+    if (id === "gas-laws") {
+      const filter = one(".explore-filter input");
+      filter.checked = true; filter.dispatch("change");
+      const visible = all(".explore-evidence-data tbody tr").filter(tr => !tr.hidden);
+      assert.ok(visible.length > 0 && visible.length < cells().length && visible.every(tr => tr.querySelector(".is-changed")));
+    }
+    one(".explore-replay").click();
+    assert.equal(one(".explore-track button").getAttribute("aria-current"), "step");
+    select(1, 1); select(0, 1);
+    assert.deepEqual(indices(), [1, 0], "選擇另一欄時交換，不能自己跟自己比");
+    assert.equal(all(".explore-track button")[1].getAttribute("aria-current"), "step");
+    assert.equal(one(".explore-memo p").textContent, rows[0].note);
+    toggleNotes(false);
+    assert.deepEqual(book(), retry, "回看不改寫進度或筆記");
+    assert.deepEqual(live(), last);
+    assert.equal(one(".explore-status").textContent, hint);
     answer(right); mount();
     assert.ok(book().solved && one(".explore-success").textContent.includes(right));
     assert.equal(one(".explore-note").textContent, PL.teacherSummaries[id]);
     assert.equal(one("a").href, "duo/#" + id);
+    toggleNotes(true);
+    all(".explore-replay")[1].click(); toggleNotes(false);
+    assert.deepEqual(book().rows, rows);
+    assert.ok(book().solved && one(".explore-success"));
+    if (id === "uniform-accel") {
+      const old = book();
+      old.rows[0].cells = [["原有欄位", "以前的值"], ...rows[0].cells.slice(1).reverse()];
+      store.set(bookKey, old);
+      mount(); toggleNotes(true);
+      assert.equal(cells()[0][1], "—", "新增欄位不可沿用舊資料");
+      assert.equal(cells()[2][1], rows[0].cells[2][1], "欄位重排仍依同名觀察量對齊");
+      assert.deepEqual(cells().at(-1), ["原有欄位", "以前的值", "—"]);
+      toggleNotes(false);
+    }
     one(".explore-restart button").click();
     assert.deepEqual(book(), empty);
   } finally { api.stop?.(); }

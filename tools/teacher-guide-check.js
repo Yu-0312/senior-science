@@ -1,5 +1,6 @@
 /* 用法 node tools/teacher-guide-check.js https://senior-science.vercel.app/ chromium
- * 網址可指定日文 /ja/。用空白的瀏覽器設定檔測試，不會影響自己的備課清單。 */
+ * 網址可指定日文 /ja/。用空白的瀏覽器設定檔測試，不會影響自己的備課清單。
+ * 最後加 --compare 可只跑單頁課堂比較。 */
 "use strict";
 const assert = require("node:assert/strict");
 const engine = process.argv[3] || "chromium";
@@ -24,6 +25,62 @@ async function verify(browser) {
   };
   const key = k => p.keyboard.press(k);
   const main = () => p.click(".guide-main");
+  const board = p.locator(".guide-compare"), live = p.locator(".stage-dock .sim-readouts");
+  const values = () => board.locator(".guide-value").allTextContents();
+  const fits = () => p.evaluate(() => {
+    const nodes = [document.documentElement, ...document.querySelectorAll(".guide-compare,.guide-cell,.guide-actions,.guide-quantity")];
+    return nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className || n.tagName);
+  });
+  await go("#pendulum?s=0~2.5&guide=step&teach=1");
+  await guided("step", 1); await main();
+  await p.click(".guide-pin");
+  assert(await board.isVisible() && !await live.isVisible());
+  await key("ArrowRight"); await guided("step", 2);
+  assert.deepEqual(await values(), ["8°", "？"]);
+  await key("Enter");
+  assert.deepEqual(await values(), ["8°", "0°"]);
+  await p.click(".guide-quantity");
+  const [period, again] = await values();
+  assert.match(period, /^3\.17 s$/);
+  assert.equal(period, again);
+  assert.equal(await board.locator(".guide-arrow").textContent(), "=");
+  await p.click("#stage-theme");
+  assert.deepEqual(await values(), [period, period]);
+  await p.click(".guide-quantity");
+  await p.click(".guide-next"); await guided("step", 3);
+  await main();
+  assert.deepEqual(await values(), ["8°", "−8°"]);
+  await p.click("#stage-moments");
+  assert(!await board.isVisible() && await live.isVisible(), "收合講解時恢復原儀表");
+  await p.click("#stage-moments");
+  const range = p.locator(".sim-controls input[type=range]").first();
+  await range.focus(); await key("ArrowLeft");
+  assert(!await board.isVisible() && await live.isVisible(), "改變條件後收起舊比較");
+  await main(); await guided("step", 3);
+  assert.deepEqual(await values(), ["8°", "？"]);
+  await main();
+  assert.deepEqual(await values(), ["8°", "−8°"]);
+  await p.click(".guide-pin");
+  assert(!await board.isVisible() && await live.isVisible());
+  await p.setViewportSize({ width: 1024, height: 600 });
+  await go("#photoelectric?guide=step&teach=1");
+  await main(); await p.click(".guide-pin"); await p.click(".guide-next");
+  await guided("step", 2);
+  assert.deepEqual(await values(), ["0 eV", "？"]);
+  await main();
+  assert.deepEqual(await values(), ["0 eV", "1.01 eV"]);
+  assert.deepEqual(await fits(), []);
+  const rect = await board.boundingBox();
+  assert(rect.y >= 0 && rect.y + rect.height <= 601 && rect.height < 155, "低矮投影幕須看得到兩筆數據");
+  await p.setViewportSize({ width: 360, height: 740 });
+  await p.locator(".guide-pin").click({ trial: true });
+  assert.deepEqual(await fits(), []);
+  await p.click(".guide-toggle");
+  assert(!await board.isVisible() && await live.isVisible());
+  await p.setViewportSize({ width: 1280, height: 720 });
+  assert.deepEqual(errors, []);
+  console.log("✓ 釘選、遮住讀數、鍵盤揭曉、換量、主題、自由操作與恢復普通演示");
+  if (process.argv.includes("--compare")) return;
   await go("#pendulum?s=0~2.5&teach=2");
   await p.click(".guide-toggle"); await guided("step", 2);
   await key("Enter");

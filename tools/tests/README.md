@@ -36,6 +36,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `explore-test.js` | 兩語 226 題、筆記格式、錯誤重試與取樣回歸。加 `--all` 逐一操作 720 個節點 |
 | `path-test.js` | 自學比較區間、原題續學、跳過與結算、同一實驗的闖關入口 |
 | `duo-lab-test.js` | 226 關的預測、目標、真實滑桿刻度、控制變因、重設與探索條件 |
+| `duo-evidence-test.js` | 挑戰歷程的最接近讀數、跨越區間、達標時證據、提示與重試 |
 | `duo-progress-test.js` | 數字格式和誤差邊界、錯題比對、還原補答與作答回饋 |
 | `practice-test.js` | 量測題換一組取樣點重新量，答案要一樣；每個實驗實際出的是寫好的兩、三題加一題量測題；答錯的題目隔天、再 3 天、再 7 天回來，離線時紀錄不會被清掉；12 個模組的章節檢核齊全 |
 | `scope-test.js` | 226 個實驗都歸到一個考試範圍（學測、分科、國中、課外），沒有重複；首頁「國中到大學」的學段、模組寫的冊別和那張表一致 |
@@ -87,7 +88,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 **發佈前請實際打開瀏覽器看過。**
 備課清單的瀏覽器回歸測試已包含在 `node tools/shell-check.js --2d`。若要重驗已部署的中文版，可使用 `node tools/teacher-check.js https://senior-science.vercel.app/`，涵蓋範例、搜尋、調序、重新整理、跨實驗翻頁、分享隔離、行動版與儲存失敗。這兩支需要 Playwright。
 
-分步講解另跑 `node tools/teacher-guide-check.js https://senior-science.vercel.app/ chromium`。網址改成 `https://senior-science.vercel.app/ja/` 可測日文，瀏覽器也可指定 `firefox` 或 `webkit`。需先備妥 Playwright 與對應的瀏覽器。涵蓋答案先隱藏、鍵盤操作、自訂參數還原、分享清單重整、跨分頁同步、兩種學生入口與熱機重播。
+分步講解另跑 `node tools/teacher-guide-check.js https://senior-science.vercel.app/ chromium`。末尾加 `--compare` 可單獨驗證課堂釘選和比較。網址改成 `https://senior-science.vercel.app/ja/` 可測日文，瀏覽器也可指定 `firefox` 或 `webkit`。需先備妥 Playwright 與對應的瀏覽器。涵蓋答案先隱藏、鍵盤操作、自訂參數還原、分享清單重整、跨分頁同步、兩種學生入口與熱機重播。
 
 教師演示版的「一頁不捲動」另有瀏覽器實測：`node tools/stage-fit-check.js`（需要 Playwright，不在 run-all 之列）。
 立體器材真的畫到螢幕上之後的問題（一片空白、標籤疊在一起、解說蓋住讀數）由 `node tools/scene3d-check.js` 在三種螢幕大小下檢查。

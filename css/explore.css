@@ -1,7 +1,8 @@
 /* 自學的分步探索。控制台仍留在原位供模型驅動，畫面一次只呈現一個操作。 */
 .lab-sim.is-path.is-exploring :is(.path-tools, .path-more, .sim-caption, .path-side > .sim-transport, .path-side > .sim-control-deck, .sim-handle-hint) { display: none; }
 .lab-sim.is-exploring .sim-canvas-wrap { pointer-events: none; }
-.explore-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+.explore-panel, .explore-task { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+.explore-panel [hidden], .explore-panel .explore-status:empty { display: none; }
 .explore-panel :is(p, .path-title) { margin: 0; }
 .explore-panel .path-index { font-size: 14px; font-weight: 750; color: var(--accent); }
 .explore-actions, .explore-track { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 6px; }
@@ -25,10 +26,67 @@
 .explore-thought input { display: block; width: 100%; font-weight: 400; cursor: text; margin-top: 4px; }
 .explore-panel summary { padding-block: 10px; color: var(--text-dim); font-weight: 650; cursor: pointer; }
 .explore-panel .path-link { text-align: start; }
-.explore-notes > div { margin-block: 8px; border-top: 1px solid var(--border-soft); }
-.explore-notes p { white-space: pre-wrap; }
+/* 筆記跟提問放在一起。展開後在原欄比較，不加第二層捲軸。 */
+.explore-notes { min-width: 0; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-solid); }
+.explore-notes > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 12px;
+  list-style: none; color: var(--text); font-size: 14px; font-weight: 700;
+  border-radius: inherit; background: color-mix(in srgb, var(--accent) 5%, var(--panel-solid));
+}
+.explore-notes > summary::-webkit-details-marker { display: none; }
+.explore-summary-action { margin-inline-start: auto; color: var(--accent); }
+.explore-notes > summary::after, .explore-field:has(select)::after {
+  content: ""; width: 7px; height: 7px; flex: none; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(45deg); margin: -4px 2px 0 0; color: var(--accent);
+}
+.explore-notes[open] > summary { border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--border-soft); }
+.explore-notes[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+.explore-evidence { padding: 10px; font-size: 14px; }
+.explore-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; }
+.explore-slot { display: grid; grid-template-rows: 1fr auto; gap: 6px; min-width: 0; --slot-color: var(--accent-2); }
+.explore-slot + .explore-slot { --slot-color: var(--accent); }
+.explore-field, .explore-replay, .explore-return {
+  display: flex; align-items: center; min-width: 0; min-height: 44px; padding: 6px 8px; gap: 6px;
+  background: var(--panel-solid); color: var(--text); border: 1px solid var(--border); border-radius: 9px;
+  font: inherit; line-height: 1.4; font-weight: 650; cursor: pointer;
+}
+/* 原生選單負責觸控與方向鍵。可換行的選項名稱另顯示在選單底下，窄螢幕不省略實驗條件。 */
+.explore-field { position: relative; }
+.explore-field b { color: var(--slot-color); font-size: 15px; }
+.explore-field:has(select)::after { margin-inline-start: auto; color: var(--slot-color); }
+.explore-field:not(:has(select)) { border: 0; cursor: auto; }
+.explore-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.explore-field:focus-within { outline: 2px solid var(--slot-color); outline-offset: 2px; }
+.explore-replay { justify-content: center; color: var(--slot-color); border-color: color-mix(in srgb, var(--slot-color) 60%, var(--border)); }
+.explore-replay[aria-pressed="true"] { color: var(--panel-solid); background: var(--slot-color); border-color: var(--slot-color); }
+.explore-replay[aria-pressed="true"]::before { content: "✓"; }
+.explore-differences { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; min-height: 44px; color: var(--text-dim); }
+.explore-filter { display: flex; align-items: center; gap: 5px; min-height: 44px; color: var(--text); cursor: pointer; }
+.explore-filter input { margin: 0; width: 17px; height: 17px; accent-color: var(--accent); }
+.explore-variable { font-weight: 700; padding: 4px; }
+.explore-setting, .explore-sample-warning { margin-bottom: 6px; color: var(--text-dim); }
+.explore-evidence-data .explore-table thead { background: var(--panel-2); }
+.explore-evidence-data .explore-table thead th { font-weight: 750; }
+.explore-evidence-data .explore-table thead th:nth-child(2) { color: var(--accent-2); }
+.explore-evidence-data .explore-table thead th:nth-child(3) { color: var(--accent); }
+.explore-evidence-data .is-changed { background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset -2px 0 var(--accent); padding-inline-end: 7px; }
+.explore-memo { display: flex; align-items: baseline; gap: 10px; padding: 9px 5px; border-top: 1px solid var(--border-soft); }
+.explore-memo b { flex: none; }
+.explore-memo p { white-space: pre-wrap; min-width: 0; }
+.explore-return { justify-content: center; width: 100%; margin-top: 8px; }
+@media (hover: hover) {
+  .explore-field:has(select):hover, .explore-replay:hover { border-color: var(--slot-color); }
+  .explore-return:hover, .explore-notes > summary:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel-solid)); }
+}
+@media (forced-colors: active) {
+  .explore-replay[aria-pressed="true"] { border: 2px solid Highlight; }
+  .explore-evidence-data .is-changed { text-decoration: underline; }
+}
 @media (max-width: 500px) {
-  .explore-panel { gap: 9px; }
+  .explore-panel, .explore-task { gap: 9px; }
   .explore-pick { padding-inline: 4px; font-size: 14px; }
   .explore-track button { min-height: 44px; }
+  .explore-thought input { font-size: 16px; }
+  .explore-evidence { padding: 8px; }
+  .explore-field { gap: 5px; padding-inline: 6px; }
 }

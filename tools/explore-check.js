@@ -31,7 +31,7 @@ async function test(browser) {
   async function layout(name) {
     if (process.env.EXPLORE_SHOTS) await page.screenshot({ path: process.env.EXPLORE_SHOTS + "/" + name + ".png" });
     const overflow = await page.evaluate(() => [document.documentElement,
-      ...document.querySelectorAll("#sim-root, .path-side, .explore-panel, .explore-actions, .explore-track, .explore-table, .explore-check")]
+      ...document.querySelectorAll("#sim-root, .path-side, .explore-panel, .explore-actions, .explore-track, .explore-table, .explore-check, .explore-evidence, .explore-pair, .explore-field, .explore-memo")]
       .filter(n => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1).map(n => [n.className, n.scrollWidth, n.clientWidth]));
     assert.deepEqual(overflow, [], name + " 不得超出畫面");
   }
@@ -113,6 +113,35 @@ async function test(browser) {
   assert.equal((await book(id)).solved, false);
   assert.equal(await q(".explore-success").count(), 0);
   await layout("explore-retry");
+  const retry = await book(id);
+  const summary = q(".explore-notes summary"), selectors = q(".explore-select"), replay = q(".explore-replay");
+  await summary.press("Enter");
+  await q(".explore-evidence-data tbody").waitFor();
+  const indices = () => selectors.evaluateAll(nodes => nodes.map(n => n.value));
+  assert.deepEqual(await indices(), ["0", "2"]);
+  assert.equal(await q(".explore-memo p").first().textContent(), note);
+  const table = q(".explore-evidence-data tbody tr");
+  assert.equal(await table.count(), retry.rows[0].cells.length);
+  assert(await q(".explore-evidence-data .is-changed").count());
+  await layout("explore-evidence");
+  await selectors.last().selectOption("1");
+  assert.deepEqual(await indices(), ["0", "1"]);
+  await selectors.first().selectOption("1");
+  assert.deepEqual(await indices(), ["1", "0"], "選同一筆交換兩欄");
+  await replay.last().press("Space");
+  assert.equal(await position(), 0);
+  assert.notDeepEqual(await readings(), lastReadings, "模型重現第一筆");
+  assert.deepEqual(await book(id), retry, "回看不改答題位置與筆記");
+  await replay.last().press("Escape");
+  await q(".explore-check").waitFor();
+  assert(await summary.evaluate(n => document.activeElement === n));
+  assert.deepEqual(await readings(), lastReadings);
+  assert.equal(await q(".explore-status").textContent(), hint);
+  await click(".explore-panel .path-title");
+  for (const key of ["r", "s", "n", "Space"]) await page.keyboard.press(key);
+  assert.deepEqual(await readings(), lastReadings, "一般實驗的重設與播放快捷鍵不可改變探索條件");
+  assert(!await q("#sim-root.is-touring").count());
+  console.log("✓ 跨步比較、鍵盤重現模型、保留答錯提示、隔離操作快捷鍵");
   await chooseAnswer(right);
   assert((await q(".explore-success").textContent()).includes(right));
   const completed = await book(id);
@@ -123,6 +152,11 @@ async function test(browser) {
   assert.deepEqual(await readings(), lastReadings, "新情境重整後仍要顯示最後一次的測量結果");
   assert.equal(await q("a.explore-exit").evaluate(a => a.href), new URL("duo/#" + id, base).href);
   await layout("explore-solved");
+  await summary.click(); await replay.first().click();
+  await click(".explore-return");
+  await q(".explore-success").waitFor();
+  assert.deepEqual(await book(id), completed);
+  assert.deepEqual(await readings(), lastReadings);
   await stale.bringToFront();
   await stale.locator(input).fill("另一頁的過期草稿");
   const conflict = stale.locator(".explore-conflict");
@@ -162,6 +196,12 @@ async function test(browser) {
     await q(".explore-notes button").first().click();
     assert.equal(await position(), 0);
     assert.deepEqual((await book(id)).rows, rows);
+    if (width > 1000) await click("#theme-toggle");
+    await layout("explore-review-" + id);
+    if (width > 1000) await click("#theme-toggle");
+    await click(".explore-return");
+    await q(input).waitFor();
+    assert.equal(await position(), 1);
   }
   assert.deepEqual(await book("incline"), completed);
   // 手寫觀察點每 300 ms 掃描一次。先等它掃過兩次，避免只驗到手速快的路徑。

@@ -3,6 +3,42 @@
   "use strict";
   const PL = window.PhysicsLab;
   if (!PL) return;
+  // 只保存當下的字串。後續套用節點時，模型會就地更新 readout 物件。
+  function measure(c, spec, page) {
+    const readings = [], item = spec.items[page - 1];
+    const seconds = PL.teacherMoments.sampleTime(c, spec);
+    const extra = c.api.exploreReadings?.();
+    for (const [label, value] of extra || []) readings.push({ label, value });
+    if (!extra || c.id !== "impulse") for (const r of c.readouts) {
+      const v = String(r.value);
+      if (!v || v === "—" || v.includes("…") || v.length > 24) continue;
+      const numeric = /^[-−+≈~<>≤≥]?\s?\.?\d/.test(v);
+      if (!numeric && r.unit) continue; // 尚未量測、資料累積中等提示
+      readings.push({ label: r.label, unit: r.unit, value: PL.minus(v) + (numeric ? PL.unitText(r.unit) : ""),
+        primary: r === spec.readout, text: !numeric, clock: r.unit === "s" && r.number === seconds });
+    }
+    const settings = c.sliders.map(s => {
+      const display = s.el?.parentNode?.querySelector(".ctrl-value")?.textContent;
+      return s.off ? "" : s.label + " " + (display || PL.fmt(s.read(), s.digits) + PL.unitText(s.unit));
+    });
+    for (const s of c.states) {
+      if (s.options && s.labels) settings.push(s.labels[s.options.indexOf(s.get())] || "");
+    }
+    const label = spec.kind === "compare" ? spec.title + " " + item.label : item.label;
+    return { page, readings, settings, label, seconds };
+  }
+
+  function condition(snapshot, other, kind) {
+    const { label, seconds, settings } = snapshot;
+    let title = label;
+    if (kind !== "time" && other) {
+      // 情境名稱有時已包含答案。另有連動滑桿（例如氫原子能階），兩項都要交代。
+      const changed = settings.filter((v, i) => v && other.settings[i] && v !== other.settings[i]);
+      if (changed.length) title = changed.slice(0, 2).join(" · ") + (changed.length > 2 ? " …" : "");
+    }
+    return title + (Number.isFinite(seconds) ? " · " + PL.fmt(seconds, 3) + " s" : "");
+  }
+
   function mount(c, spec, ui) {
     const questions = PL.teacherQuestions?.[c.id];
     const count = spec.items.length;
@@ -21,6 +57,8 @@
     };
     // 0 是導入，1 到 count 是實驗節點，最後一格回到原先的問題。
     let page = -1, revealed = false, dirty = false, snapshot = null;
+    let pinned = null, live = null, choice = "";
+    const samples = new Map();
     const last = count + 1;
     const strip = make("div", "guide-steps", row);
     strip.setAttribute("role", "group");
@@ -48,6 +86,13 @@
     const prompt = make("div", "guide-question", body);
     const answer = make("div", "guide-answer", body);
     const bar = make("div", "guide-actions", panel);
+    const pin = button("guide-pin", bar, "", () => {
+      pinned = pinned ? null : live;
+      choice = "";
+      paint(); refit();
+      advance.focus({ preventScroll: true });
+    });
+    pin.setAttribute("aria-controls", "guide-compare");
     const back = button("guide-back", bar, "‹", () => go(page - 1));
     back.setAttribute("aria-label", "上一步"); back.title = "上一步（←）";
     const advance = button("guide-main", bar, "", step);
@@ -56,6 +101,57 @@
     const handoff = make("div", "guide-handoff", body);
     button("guide-link", handoff, "自學練習 QR", () => PL.share?.open("practice"));
     button("guide-link", handoff, "關卡挑戰 QR", () => PL.share?.open("duo"));
+    // 暫借投影幕既有的讀數區，一次放大一個量。切回普通演示立即恢復原讀數。
+    const dock = c.root.querySelector(".sim-readout-panel");
+    const compare = make("div", "guide-compare", dock);
+    compare.id = "guide-compare";
+    compare.hidden = true;
+    const pick = button("guide-quantity", compare, "", () => {
+      choice = pairs[(pairs.indexOf(displayed) + 1) % pairs.length].label;
+      showPair(); refit();
+    });
+    const name = make("span", "guide-measure", pick);
+    const cycle = make("span", "guide-cycle", pick);
+    const pair = make("div", "guide-pair", compare);
+    pair.setAttribute("role", "status"); pair.setAttribute("aria-atomic", "true");
+    const side = () => {
+      const cell = make("div", "guide-cell", pair);
+      return { title: make("span", "guide-condition", cell), value: make("strong", "guide-value", cell) };
+    };
+    const fixed = side(), arrow = make("span", "guide-arrow", pair, "→"), active = side();
+    arrow.setAttribute("aria-hidden", "true");
+    let pairs = [], displayed;
+    function showPair() {
+      const same = live.page === pinned.page;
+      // 時間已在條件欄。先比較物理量，不要只讓學生看到時鐘走了幾秒。
+      displayed = pairs.find(p => p.label === choice) || pairs.find(p => p.primary) ||
+        pairs.find(p => !p.text && !p.clock && p.value !== p.now) || pairs.find(p => p.value !== p.now) || pairs[0];
+      pick.disabled = pairs.length < 2;
+      cycle.hidden = pick.disabled;
+      cycle.textContent = "換讀數" + " · " + (pairs.indexOf(displayed) + 1) + " / " + pairs.length;
+      name.textContent = displayed?.label || "無共同讀數";
+      fixed.title.textContent = "釘選" + " " + pinned.page + " · " + condition(pinned, same ? null : live, spec.kind);
+      fixed.value.textContent = displayed?.value || "—";
+      active.title.textContent = same ? "" : live.page + " · " + condition(live, pinned, spec.kind);
+      active.value.textContent = same ? "選另一個步驟來比較" : !revealed ? "？" : displayed?.now || "—";
+      active.value.classList.toggle("is-hint", same);
+      arrow.textContent = !same && revealed && displayed && displayed.value === displayed.now ? "=" : "→";
+      PL.subscripts?.(compare);
+    }
+    function paintComparison() {
+      pin.hidden = !live || dirty || !dock || (!pinned && (!revealed || !live.readings.length));
+      pin.textContent = pinned ? "取消釘選" : "釘選比較";
+      pin.setAttribute("aria-pressed", String(!!pinned));
+      tabs.forEach((t, i) => t.classList.toggle("is-pinned", i === pinned?.page));
+      compare.hidden = !pinned || !live || dirty;
+      if (compare.hidden) return;
+      pairs = [];
+      for (const prior of pinned.readings) {
+        const now = live.readings.find(r => r.label === prior.label && r.unit === prior.unit);
+        if (now) pairs.push({ ...prior, now: now.value });
+      }
+      showPair();
+    }
     const phase = () => page < 0 ? "" : page === 0 ? "start" : page === last ? "end" : "step";
     function paint() {
       const enabled = page >= 0;
@@ -64,6 +160,7 @@
       toggle.textContent = enabled ? "回到節點" : "分步講解";
       toggle.setAttribute("aria-pressed", String(enabled));
       note.hidden = enabled || current() < 0 || !note.textContent;
+      paintComparison();
       if (!enabled) return;
       tabs.forEach((b, i) => {
         if (i === page) b.setAttribute("aria-current", "step");
@@ -88,13 +185,14 @@
       handoff.hidden = !recap || !PL.share || !window.PhysicsLabQR || dirty;
       back.disabled = intro;
       next.disabled = recap;
-      advance.textContent = dirty ? "回到本步" : intro ? "開始觀察" : !revealed ? (recap ? "看重點" : "看講解") :
+      advance.textContent = dirty ? "回到本步" : intro ? "開始觀察" : !revealed ? (recap ? "看重點" : pinned && pinned.page !== page ? "看比較" : "看講解") :
         recap ? "從頭再講" : page === count ? "歸納" : "下一步";
       if (PL.subscripts) PL.subscripts(body);
     }
     function go(to) {
       if (to < 0 || to > last) return;
       const focused = document.activeElement;
+      if (!to) { pinned = null; samples.clear(); }
       page = to;
       select(Math.max(0, Math.min(count - 1, to - 1)));
       if ((focused === back && back.disabled) || (focused === next && next.disabled)) advance.focus({ preventScroll: true });
@@ -105,7 +203,7 @@
       else { revealed = true; paint(); refit(); }
     }
     function close() {
-      page = -1; revealed = dirty = false;
+      page = -1; revealed = dirty = false; pinned = live = null; samples.clear();
       paint(); relink(); refit();
       toggle.focus({ preventScroll: true });
     }
@@ -115,7 +213,7 @@
           document.querySelector("dialog[open],.share-back,#stage-menu:not([hidden])") ||
           !panel.getClientRects().length || e.defaultPrevented || e.ctrlKey ||
           e.altKey || e.metaKey || e.shiftKey || e.isComposing || e.repeat) return;
-      if (e.target !== document.body && !box.contains(e.target) || e.target.closest?.(".lesson-tools")) return;
+      if (e.target !== document.body && e.target !== pick && !box.contains(e.target) || e.target.closest?.(".lesson-tools")) return;
       if (e.key === "Enter" && e.target === document.body) {
         e.preventDefault(); e.stopPropagation(); step(); advance.focus({ preventScroll: true }); return;
       }
@@ -134,6 +232,12 @@
       },
       selected() {
         dirty = revealed = false;
+        live = null;
+        if (phase() === "step") {
+          const batch = PL.teacherMoments.sample(c, samples.get(page));
+          if (batch) samples.set(page, batch);
+          live = measure(c, spec, page);
+        }
         if (page >= 0) snapshot = new Map(c.states.map(s => [s, s.get()]));
         paint();
       },

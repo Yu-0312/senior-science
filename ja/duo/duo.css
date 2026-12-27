@@ -276,6 +276,12 @@ ol.task-goal li + li { margin-top: 6px; }
 .trial-sample.measured { border-color: #86ccec; }
 .trial-sample:disabled { cursor: default; opacity: .55; }
 .trial-sample:hover:not([disabled]) { border-color: var(--blue); }
+.trial-evidence { margin: 14px 0; padding: 1px 12px; text-align: left; border: 2px solid #c8deec; border-radius: 16px; background: white; }
+.trial-evidence summary { cursor: pointer; color: var(--blue-ink); font-size: 15px; font-weight: 900; padding: 11px 0; min-height: 44px; }
+.trial-evidence .task-live { margin: 0 0 12px; font-weight: 700; }
+.trial-evidence .task-live th:first-child { width: 26%; }
+.trial-evidence .task-live tbody tr.achieved > * { color: var(--green-ink); font-weight: 900; }
+.trial-forecast { margin: 0 0 12px; padding: 10px 12px; font-size: 14px; font-weight: 700; line-height: 1.6; border-radius: 12px; background: #f6f0ff; color: #5c2f8b; }
 .trial-find, .lab-dock button { padding: 3px 6px; border: 0; background: transparent; min-height: 42px; font-size: 14px; color: var(--blue-ink); cursor: pointer; }
 .trial-find { display: block; width: 100%; border-radius: 10px; margin: 8px auto 0; background: var(--blue-bg); font-weight: 900; }
 .lab-dock { display: none; }
@@ -303,6 +309,8 @@ ol.task-goal li + li { margin-top: 6px; }
 .feedback h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 900; }
 .feedback h4 svg { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.07); fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
 .feedback p { margin: 4px 0 0; font-size: 14.5px; font-weight: 600; line-height: 1.6; }
+.feedback-hint { display: block; margin: 6px 3px; border: 1px solid currentColor; background: #fff; border-radius: 12px; padding: 6px 14px; min-height: 44px; font-size: 14px; font-weight: 900; color: var(--red-ink); cursor: pointer; }
+.feedback-hint:focus-visible, .trial-evidence summary:focus-visible { outline-color: var(--blue-ink); }
 .good .feedback { color: var(--green-ink); } .good .feedback svg { stroke: var(--green); }
 .bad .feedback { color: var(--red-ink); } .bad .feedback svg { stroke: var(--red); }
 .info .feedback { color: var(--blue-ink); } .info .feedback svg { stroke: var(--blue); }
@@ -392,7 +400,7 @@ ol.task-goal li + li { margin-top: 6px; }
 
 /* ------------------------------ 響應式 ------------------------------ */
 @media (min-width: 961px) {
-  .lesson-body.with-lab .lesson-main:has(.trial-panel:not([hidden])) { max-height: 100%; overflow-y: auto; scrollbar-width: thin; padding: 3px 5px 10px; }
+  .lesson-body.with-lab .lesson-main:has(.task, .trial-evidence) { max-height: 100%; overflow-y: auto; scrollbar-width: thin; padding: 3px 5px 10px; }
 }
 @media (max-width: 960px) {
   .lesson-body { flex-direction: column; align-items: stretch; }
@@ -401,8 +409,9 @@ ol.task-goal li + li { margin-top: 6px; }
   .lesson-lab { flex: none; order: 2; }
   .lesson-body.with-lab:has(.lab-dock) { gap: 6px; scroll-padding-top: 56px; }
   .lab-dock { display: flex; align-items: center; position: sticky; z-index: 2; top: -8px; gap: 5px; font-size: 14px; padding: 0 6px 0 12px; background: #eff9ff; border: 1px solid #bcdef1; border-radius: 12px; margin-bottom: 6px; }
-  .lab-dock span { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
-  .lab-dock button { flex: none; font-size: 13px; font-weight: 900; }
+  .lab-dock span { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.4; padding-block: 4px; }
+  .lab-dock button { flex: none; font-size: 13px; font-weight: 900; min-height: 44px; }
+  .trial-sample, .trial-find { min-height: 44px; }
 }
 @media (max-width: 640px) {
   .top-in { gap: 6px; padding: 8px 10px 8px 4px; }

@@ -2906,6 +2906,8 @@
         const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
         const beside = plain && !onWidget && f && (e.key === "ArrowRight" ? near(f, 1) : e.key === "ArrowLeft" && near(f, -1));
         if (beside) location.hash = "#" + beside.exp.id;
+        // 分步探索自行凍結取樣時刻，不能從隱藏的播放、重設或教學導覽改掉記錄。
+        if ($("#sim-root.is-exploring") && /^[ nrs]$/i.test(e.key)) return;
         // 空白鍵＝播放／暫停（PhET 慣例）：雙手留在鍵盤上就能推進 demo
         const noMod = !e.ctrlKey && !e.metaKey && !e.altKey;
         if (!onWidget && e.key === " " && !e.repeat && noMod) {

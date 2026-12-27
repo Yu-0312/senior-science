@@ -33,11 +33,12 @@ async function test(browser) {
     assert(!await q(".trial-panel").isVisible());
     await click(".trial-toggle");
     assert((await q(".trial-guess").textContent()).includes(prediction.options[picked]));
+    return prediction.options[picked];
   };
   async function layout(name) {
     if (process.env.DUO_SHOTS) await page.screenshot({ path: process.env.DUO_SHOTS + "/" + name + ".png" });
     assert.deepEqual(await page.evaluate(() => [document.documentElement,
-      ...document.querySelectorAll(".lesson-body,.lesson-main,.task,.task-live,.task-tools,.trial-panel,.lab-dock")]
+      ...document.querySelectorAll(".lesson-body,.lesson-main,.task,.task-live,.task-tools,.trial-panel,.lab-dock,.trial-evidence,.feedback,.lesson-foot")]
       .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className)), [], name);
   }
   async function set(index, value) {
@@ -65,9 +66,11 @@ async function test(browser) {
     await phase("result");
     assert.equal(await q(".lab-dock").count(), 0);
     assert.equal(await q("#lesson-foot.good").count(), 1);
+    assert.equal(await q(".trial-evidence[open] thead th[scope=col]").count(), 3);
+    assert(await q(".trial-forecast").textContent());
   }
 
-  await go("pendulum");
+  const guess = await go("pendulum");
   await compare(2); await layout("duo-compare");
   await click(".trial-find");
   assert(!await q(".trial-panel").isVisible());
@@ -81,10 +84,21 @@ async function test(browser) {
   await click(".task-tools .ghost");
   await q(".task-hint").first().waitFor({ state: "hidden" });
   assert.equal(await q(".trial-sample.measured").count(), 0);
+  await compare(2);
+  const measurements = await q(".trial-sample strong").allTextContents();
+  await set((await current()).rel.s, 2.3);
   await reachGoal();
   const evidence = await q("#feedback").textContent();
+  const record = await q(".trial-evidence").textContent();
+  assert(record.includes(guess));
+  assert.equal(await q(".trial-evidence tbody th[scope=row]").count(), 5);
+  assert.deepEqual((await q(".trial-evidence tbody td:last-child").allTextContents()).slice(1, 3), measurements);
+  await layout("duo-evidence");
+  await q(".trial-evidence summary").press("Enter");
+  assert.equal(await q(".trial-evidence[open]").count(), 0, "展開與收合不能跳題");
   await page.reload(); await phase("result");
   assert.equal(await q("#feedback").textContent(), evidence);
+  assert.equal(await q(".trial-evidence").textContent(), record);
   // 照原來的流程完成後續題目，不另添闖關門檻或獎勵。
   await click("#btn-check");
   for (let i = 0; i < 8 && await page.evaluate(() => DuoDebug.phase !== "done"); i++) {
@@ -97,15 +111,54 @@ async function test(browser) {
   await phase("done");
   assert.deepEqual(await page.evaluate(() => [DuoDebug.state.done.pendulum.stars, DuoDebug.state.xp, DuoDebug.state.mistakes.length]), [3, 25, 0]);
   assert(await page.evaluate(() => document.querySelector(".result-take").textContent.includes(PhysicsLab.teacherSummaries.pendulum)));
+  assert.equal(await q(".result .trial-evidence:not([open])").textContent(), record);
   console.log("✓ 手機預測、探索、控制變因、重設、自己達標、續玩、計分與歸納");
+
+  await go("relative-motion");
+  const inverse = await current();
+  assert.equal(inverse.rel.direction, "down");
+  await click(".task-help"); await click(".task-help");
+  const hint = () => q(".task-hint").last().textContent();
+  const before = await hint();
+  await set(inverse.rel.s, 8);
+  const after = await hint();
+  assert.notEqual(before, after);
+  assert(after.includes("4") && after.includes("8") && !after.includes(String(inverse.targetX)), "提示只用已量過的區間");
+  assert.equal(await q(".task-meter").getAttribute("aria-valuetext"), await q(".trial-distance").innerText());
+  await click(".task-help");
+  assert(await q("#btn-skip").isVisible());
+  assert(!(await hint()).includes(String(inverse.targetX)), "最後一層提示也不直接給達標刻度");
+  await click(".task-tools .ghost");
+  assert(!await q("#btn-skip").isVisible());
+  assert(!await q(".task-help").isDisabled());
+  await reachGoal();
+  assert.equal(await q(".trial-evidence tbody tr").count(), 2, "清除前的讀數不得混入本次結果");
+  await click("#btn-check"); await phase("answer");
+  const wrong = await current();
+  await q(".choice").nth((wrong.correct + 1) % wrong.options.length).click();
+  await click("#btn-check"); await phase("result");
+  assert.equal(await q(".choice.right").count(), 0);
+  const tip = await q("#feedback p").textContent();
+  await page.reload(); await phase("result");
+  assert.equal(await q("#feedback p").textContent(), tip);
+  await click(".feedback-hint");
+  assert.notEqual(await q("#feedback p").textContent(), tip);
+  await layout("duo-hint");
+  await click(".feedback-hint");
+  assert((await q("#feedback h4").textContent()).includes(wrong.options[wrong.correct]));
+  assert.equal(await page.evaluate(() => DuoDebug.state.mistakes.length), 1);
+  console.log("✓ 反向調整、縮小區間、重設提示、清空讀數、錯題漸進提示與自主揭答");
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await go("beats"); await compare(3); await layout("duo-turn"); await reachGoal();
+  assert.equal(await q(".trial-evidence tbody tr").count(), 5);
   await go("plane-mirror"); await compare(2); await reachGoal();
   await go("incline-friction-coefficient");
   assert.equal(await q(".trial-sample").count(), 0);
   assert(await q("#btn-check").isDisabled());
   await set(0, 1.2); await click("#btn-check"); await phase("result");
+  const constant = await q(".trial-evidence tbody td:last-child").allTextContents();
+  assert.equal(constant.length, 2); assert.equal(constant[0], constant[1]);
   console.log("✓ 非單調關係、平面鏡上下緣連動、不變量");
 
   await go("em-spectrum");
@@ -114,10 +167,11 @@ async function test(browser) {
   await set(0, -10.3);
   await click("#btn-check"); await phase("result");
   assert((await q("#feedback").textContent()).includes("→"));
+  assert.equal(await q(".trial-evidence tbody tr").count(), 3);
   await page.setViewportSize({ width: 320, height: 680 });
   await go("reflection-boundary");
   assert.equal(await q(".trial-sample").count(), 0);
-  await layout("duo-boundary"); await reachGoal();
+  await layout("duo-boundary"); await reachGoal(); await layout("duo-narrow-evidence");
   assert.deepEqual(errors, []);
   console.log("✓ 情境實驗記下讀數、比較、繩端切換與小螢幕寬度");
   await ctx.close();

@@ -9,6 +9,26 @@
   const el = PL.el;
   const stop = c => c.loops.forEach(l => l.stop());
 
+  // 這幾堂課在起點只有靜止讀數。分步講解與自學探索在同一時刻取樣。
+  const elapsed = { inertia: 0.3, recoil: 0.2, "ballistic-pendulum": 0.5, "work-energy": 0.5, "heat-engine-principle": 1, lenz: 1 };
+  function sample(c, saved) {
+    if (c.api?.sampleBatch) {
+      const batch = c.api.sampleBatch(saved);
+      stop(c);
+      return batch;
+    }
+    const dt = elapsed[c.id], loop = c.loops[0];
+    if (!dt || !loop) return;
+    c.resetButtons.forEach(b => b.click());
+    loop.reset();
+    c.root.querySelector("[data-trigger]")?.click();
+    loop.stop();
+    for (let i = 0; i < dt * 30; i++) loop.stepOnce(1 / 30);
+    stop(c);
+  }
+
+  const sampleTime = (c, spec) => spec.kind === "time" ? c.loops[0]?.t : elapsed[c.id];
+
   function plan(c, legacy = false) {
     if (c.api && c.api.moments?.length) return { kind: "time", title: "注目する瞬間", items: c.api.moments };
     const presets = PL.teacherPresets && PL.teacherPresets[c.id];
@@ -219,6 +239,6 @@
       else jump();
     }
   }
-  PL.teacherMoments = { plan, apply };
+  PL.teacherMoments = { plan, apply, sample, sampleTime };
   PL._hooks.onBuilt(mount);
 })();
