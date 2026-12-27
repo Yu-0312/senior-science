@@ -346,7 +346,8 @@
       camera.updateProjectionMatrix();
       invalidate();
     }
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => resize()) : null;
+    // 改畫布大小會把上面的圖清空；等下一格才畫的話，慢的裝置會閃一下白。馬上接著畫一張
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { const w = W, h = H; resize(); if (w && (w !== W || h !== H)) redraw(); }) : null;
     if (ro) ro.observe(box);
 
     /* ---------------- 器材長出來 ---------------- */
@@ -435,12 +436,14 @@
     }
 
     /* ---------------- 畫一格 ---------------- */
-    let raf = 0, dead = false, dirty = true, last = 0, slow = 0, frames = 0, run = 0, spent = 0, asked = 0;
+    let raf = 0, dead = false, dirty = true, last = 0, slow = 0, frames = 0, run = 0, spent = 0, asked = 0, drop = false;
     let state = null, stateNew = false;
     function invalidate() { dirty = true; if (!raf && !dead) { asked = performance.now(); raf = requestAnimationFrame(frame); } }
+    function redraw() { if (raf) { cancelAnimationFrame(raf); raf = 0; } asked = 0; frame(performance.now()); }
     function frame(now) {
       raf = 0;
       if (dead || sh.lost || !canvas.isConnected) return;
+      if (drop) { drop = false; quality = Math.max(0.6, quality - 0.2); if (quality <= 0.6) key.castShadow = false; W = 0; resize(); }      // 在畫之前換，這一格才不會是空的
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now;
       let busy = false;
       if (tween) {
@@ -475,10 +478,8 @@
       if (frames > 4) {
         const wait = performance.now() - asked;
         if (asked && wait < 1500) { slow = run ? slow * 0.85 + wait * 0.15 : wait; run += 1; spent = slow > 60 ? spent + wait : 0; }      // 超過 1.5 秒多半是分頁被切到背景
-        if (run > 5 && spent > 700 && quality > 0.6) {
-          quality = Math.max(0.6, quality - 0.2); W = 0; slow = run = spent = 0; resize();
-          if (quality <= 0.6) key.castShadow = false;
-        } else if (run > 7 && spent > 4000 && slow > 115 && quality <= 0.6 && !frame.told) { frame.told = true; if (ui.onSlow) ui.onSlow(); }
+        if (run > 5 && spent > 700 && quality > 0.6) { drop = true; slow = run = spent = 0; invalidate(); }
+        else if (run > 7 && spent > 4000 && slow > 115 && quality <= 0.6 && !frame.told) { frame.told = true; if (ui.onSlow) ui.onSlow(); }
       }
       asked = 0;
       stage.renderMs = performance.now() - t0;
@@ -516,7 +517,7 @@
       get state() { return state; },
       get api() { return api; },
       /* 測試與截圖用：不等動畫，直接畫一張定格 */
-      still(id) { endGrow(); setView(id || views[0].id, true); resize(); if (raf) { cancelAnimationFrame(raf); raf = 0; } last = 0; frame(performance.now()); },
+      still(id) { endGrow(); setView(id || views[0].id, true); resize(); last = 0; redraw(); },
       destroy() {
         if (dead) return; dead = true;
         if (raf) cancelAnimationFrame(raf);
