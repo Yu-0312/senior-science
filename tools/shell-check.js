@@ -21,7 +21,7 @@
  *   · 實驗頁的 Ctrl／⌘+R 被攔下來當成「重設實驗」，沒辦法重新整理
  *   · 自訂實驗室放著不動也每秒重畫 60 次
  *
- * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」、考試範圍、老師派作業。
+ * 2026-12 再加：分享連結、教師版的導覽按鍵、首頁與搜尋裡的「立體」、考試範圍、老師派作業、別種寫法的搜尋、看不到的圖表不畫、自己寫的第一個問題、用手指捲頁不會動到實驗。
  *
  * 每一項都留在這裡。和 stage-fit-check.js 一樣不在 run-all 之列（CI 沒有瀏覽器），發佈前手動跑。
  */
@@ -172,6 +172,10 @@ const section = t => console.log("\n=== " + t + " ===");
     ok(v.exp && v.canvas && await p.evaluate(() => document.querySelector("#palette").hidden), "清空再關掉，回到原本的實驗（以前會卡在舊的搜尋結果）");
     await p.keyboard.press("/"); await p.keyboard.type("F = ma"); await p.waitForTimeout(150);
     ok(await p.evaluate(() => document.querySelectorAll("#palette-list .palette-item").length > 0), "公式裡的符號也找得到（F = ma）");
+    const first = async q => { await p.fill("#search-input", q); await p.waitForTimeout(150); return p.evaluate(() => ({ top: (document.querySelector("#palette-list .palette-title") || {}).textContent || "", mark: (document.querySelector("#palette-list mark") || {}).textContent || "", tip: (document.querySelector("#palette-list .palette-tip") || {}).textContent || "" })); };
+    const dop = await first("多普勒"), mc2 = await first("e=mc2"), proj = await first("平拋");
+    ok(/都卜勒/.test(dop.top) && dop.mark === "都卜勒" && dop.tip === "顯示「都卜勒」的結果", "多普勒找得到都卜勒效應，也說了這裡用哪一個寫法", JSON.stringify(dop));
+    ok(/質能/.test(mc2.top) && /拋體/.test(proj.top), "e=mc2、平拋找得到", mc2.top + "、" + proj.top);
     await p.fill("#search-input", "<img src=x onerror=alert(1)>"); await p.waitForTimeout(150);
     ok(await p.evaluate(() => !document.querySelector("#palette-list img") && /找不到/.test(document.querySelector("#palette-list").textContent)), "查詢字串當成文字，不會變成 HTML");
     await p.fill("#search-input", "自由落體"); await p.waitForTimeout(150);
@@ -579,6 +583,67 @@ const section = t => console.log("\n=== " + t + " ===");
     await h.keyboard.press("/"); await h.waitForTimeout(150); await h.keyboard.type("立體"); await h.waitForTimeout(200);
     ok(await h.evaluate(k => document.querySelectorAll("#palette-list .palette-item").length === k, n.all), "搜尋「立體」一次列出全部");
     await h.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("自己寫的第一個問題");
+  {
+    // 量不到規律的實驗（要發射、要記錄好幾筆），問題和做法是人寫的；答案的對錯由 ask-test 守，這裡看畫面
+    const p = await open("/index.html#recoil?step=guess", { wait: 1800 });
+    const card = () => p.evaluate(() => { const g = s => document.querySelector(s), t = n => (n ? n.textContent.trim() : ""), seen = n => !!(n && n.offsetParent);
+      return { title: t(g(".path-title")), choices: document.querySelectorAll(".path-choice").length, verdict: t(g(".path-verdict")), go: t(g(".path-go")), observe: !!g(".sim-observe-backdrop"),
+        knobs: Array.from(document.querySelectorAll("#sim-root .sim-controls .ctrl-slider")).filter(seen).map(n => t(n.querySelector(".ctrl-label"))) }; });
+    const ask = await card();
+    ok(/砲身往後退/.test(ask.title) && ask.choices === 3 && !ask.knobs.length, "先猜：一個問題三個答案，控制項還沒出現", ask.title);
+    await p.evaluate(() => document.querySelectorAll(".path-choice")[0].click()); await p.waitForTimeout(80);
+    await p.evaluate(() => document.querySelector(".path-go").click()); await p.waitForTimeout(400);
+    const todo = await card();
+    ok(todo.knobs.join() === "砲身質量 M" && !todo.verdict, "動手：只留要動的那一根滑桿，還沒做就不公布答案", todo.knobs.join("、"));
+    const fire = () => p.evaluate(() => { const b = Array.from(document.querySelectorAll("#sim-root button")).find(b => b.textContent.trim() === "發射"); b.click(); });
+    await fire(); await p.waitForTimeout(1500); const once = await card();
+    await p.evaluate(() => { const i = document.querySelector("#sim-root .ctrl-slider:not(.is-rest) input"); i.value = 30; ["input", "change"].forEach(t => i.dispatchEvent(new Event(t, { bubbles: true }))); }); await p.waitForTimeout(700);
+    const moved = await card(); await fire(); await p.waitForTimeout(2600); const twice = await card();
+    ok(!once.verdict && !moved.verdict && /答案是「變慢」/.test(twice.verdict) && twice.go === "看懂為什麼", "兩種砲都發射過才公布，而且說得出為什麼", twice.verdict.slice(0, 40));
+    ok(!once.observe && !twice.observe, "做到一半、剛公布答案，都不會跳出別的問題");
+    ok(!p.errors.length, "沒有 JS 錯誤", p.errors.slice(0, 2).join(" | "));
+    await p.context().close();
+  }
+
+  /* ------------------------------------------------------------------ */
+  section("用手指：捲頁不會動到實驗");
+  {
+    /* 真的觸控事件（不是滑鼠）：瀏覽器自己決定要不要捲。以前手指一碰到畫布就抓起最近的把手，捲過單擺它會自己擺起來 */
+    const p = await open("/index.html#pendulum?step=try", { viewport: { width: 390, height: 844 }, wait: 1500, init: () => localStorage.setItem("pl-view3d", "2d") });
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const swipe = async (x, y, dx, dy) => { await touch("touchStart", x, y); for (let i = 1; i <= 12; i++) { await touch("touchMove", x + dx * i / 12, y + dy * i / 12); await p.waitForTimeout(16); } await touch("touchEnd"); await p.waitForTimeout(450); };
+    const look = () => p.evaluate(() => { const h = Array.from(document.querySelectorAll("#sim-root .sim-handle")).find(h => !h.hidden && h.getClientRects().length), b = h.getBoundingClientRect();
+      return { v: Array.from(document.querySelectorAll("#sim-root input[type=range]")).map(i => i.value).join(","), y: scrollY, x0: b.left + b.width / 2, y0: b.top + b.height / 2, sw: h.classList.contains("is-dragging") }; });
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(150);
+    const a = await look(); await swipe(a.x0 + 34, a.y0 + 20, 0, -130);
+    const b = await look(); await p.waitForTimeout(400); const c = await look();
+    ok(b.y - a.y > 60 && b.v === a.v && Math.abs((c.x0 - a.x0)) < 2, "從擺錘旁邊往上滑：頁面捲了，角度沒變，也沒有自己擺起來", "捲 " + Math.round(b.y - a.y) + " px，" + a.v + " → " + b.v);
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(150);
+    const d = await look(); await swipe(d.x0 + 30, d.y0 + 16, 40, 2); const e = await look();
+    ok(e.v !== d.v && e.y === d.y, "橫著拖：抓得到擺錘，頁面不捲", d.v + " → " + e.v);
+    ok(!p.errors.length, "沒有 JS 錯誤", p.errors.slice(0, 2).join(" | "));
+    await p.context().close();
+  }
+
+  section("看不到的圖表不畫");
+  {
+    // 「動手」這一步圖表是收起來的，以前照樣每一格重畫
+    const p = await open("/index.html#iv-measurement?step=use", { wait: 2200, init: `window.__n = { chart: 0, stage: 0 }; { const P = CanvasRenderingContext2D.prototype, own = P.fillText;
+      P.fillText = function () { window.__n[this.canvas.closest(".sim-chart") ? "chart" : "stage"] += 1; return own.apply(this, arguments); }; }` });
+    const count = () => p.evaluate(() => new Promise(done => { window.__n = { chart: 0, stage: 0 }; setTimeout(() => done(window.__n), 700); }));
+    const hidden = await count();
+    ok(hidden.chart === 0 && hidden.stage > 0, "動手時實驗台在動，看不到的圖表一個字都不寫", JSON.stringify(hidden));
+    await p.evaluate(() => Array.from(document.querySelectorAll(".path-bar button")).find(b => /看懂/.test(b.textContent)).click()); await p.waitForTimeout(300);
+    const shown = await p.evaluate(() => Array.from(document.querySelectorAll("#sim-root .sim-chart canvas")).filter(c => c.offsetParent).map(c => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 101) if (d[i] > 200) n += 1; return n / (d.length / 404); }));
+    ok(shown.length > 0 && shown.every(v => v > 0.3), "換到「看懂」，圖表馬上補畫出來", shown.map(v => v.toFixed(2)).join("、"));
+    ok(!p.errors.length, "沒有 JS 錯誤", p.errors.slice(0, 2).join(" | "));
+    await p.context().close();
   }
 
   /* ------------------------------------------------------------------ */
