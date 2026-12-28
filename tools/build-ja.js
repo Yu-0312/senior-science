@@ -225,6 +225,7 @@ function localizeHtml(s) {
   s = s.split("\n").map(l => l.split(SOURCE_BASE).join(/rel="alternate"/.test(l) ? BASE : BASE + "ja/")).join("\n");
   // 語言切換：中文版的「日本語」連結在日文版指回上一層
   s = s.replace(/href="ja\/" hreflang="ja" lang="ja"/g, 'href="../" hreflang="zh-Hant" lang="zh-Hant"');
+  s = s.replace('href="ja/missions.html"', 'href="../missions.html"');
   // CC 授權說明頁改連日文版；HTML 註解是寫給維護者的中文，日文版不需要
   s = s.replace(/(creativecommons\.org\/licenses\/[^"]*?)\/(deed|legalcode)\.zh-hant/g, "$1/$2.ja")
     .replace(/\n?[ \t]*<!--(?!\[)[\s\S]*?-->/g, "");

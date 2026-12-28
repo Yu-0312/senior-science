@@ -55,22 +55,27 @@
     while(target.children.length>slot)target.lastChild.remove();
     target=null;
   }
+  let phase=0.37, activeID;
   const stop=()=>{cancelAnimationFrame(frame);frame=0;};
   function show(parent,m,r,paused) {
     stop();
     const svg=document.createElementNS(namespace,"svg");
     svg.setAttribute("viewBox","0 0 480 160");svg.setAttribute("aria-hidden","true");
     parent.append(svg);
-    render(svg,m,r,0.37);
+    if(activeID!==m.id) { phase=0.37;activeID=m.id; }
+    render(svg,m,r,phase);
     const reduce=matchMedia("(prefers-reduced-motion: reduce)");
     if(paused||reduce.matches)return;
-    let then=0;
+    let then=performance.now();
     function tick(now){
       if(!svg.isConnected||reduce.matches)return;
-      if(now-then>=50&&!document.hidden){
-        then=now;
+      if(now-then>=50){
+        const elapsed=Math.min(100,now-then);then=now;
         const box=svg.getBoundingClientRect();
-        if(box.bottom>0&&box.top<innerHeight)render(svg,m,r,(now%4000)/4000);
+        if(!document.hidden&&box.bottom>0&&box.top<innerHeight){
+          phase=(phase+elapsed/4000)%1;
+          render(svg,m,r,phase);
+        }
       }
       frame=requestAnimationFrame(tick);
     }

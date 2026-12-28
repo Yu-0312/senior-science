@@ -69,11 +69,9 @@
     if (free) s.done = false;
     return s;
   }
-  function write(m,s,free,teacher) {
-    if (teacher) return;
-    const k = storeKey(m,free);
-    memory.set(k,s);
-    try { localStorage.setItem(k,JSON.stringify(s)); } catch { volatile = true; }
+  function raw(k) {
+    try { return volatile ? null : localStorage.getItem(k); }
+    catch { volatile=true;return null; }
   }
   const storageWarning = "記録はこのタブだけに残る。閉じたり更新したりする前にコピーしておこう。";
   let find = "", type = "", unit = "", todo = false, paused = false;
@@ -149,7 +147,9 @@
     const selectRows=!free && (pair || rank);
     const origin="#"+m.id;
     let s=teacher ? fresh(m) : load(m,free), msg="", warn=false, hint=false, reset=false;
-    if (free && !s.rows.length) s.v=0;
+    const storage=storeKey(m,free);
+    let revision=teacher?null:raw(storage);
+    if (free && !s.rows.length && !revision && !memory.has(storage)) s.v=0;
     document.title=m.title+" · "+info.title;
     const top=el("div","breadcrumb",root);
     link(top,"back","‹  探究ミッション一覧","#list");
@@ -166,6 +166,10 @@
     }
     el("p","story",wrap,m.story);
     const prompt=el("p","mobile-goal",wrap,m.goal);
+    const conflict=el("div","warning conflict",wrap);
+    conflict.hidden=true; conflict.setAttribute("role","alert");
+    el("span","",conflict,"別のタブで進捗が更新されたため保存を停止しました。必要な記録を先にダウンロードしてください。");
+    button(conflict,"chip","最新の進捗を読み込む",route,"reload");
     const work=el("div","work",wrap), bench=el("section","bench",work), side=el("section","side",work);
     const bottom=el("section","log",wrap);
     const foot=el("footer","",wrap);
@@ -181,7 +185,18 @@
       if (s.done) return;
       s.cursor=key(m,i,j);msg="";warn=false;paint();
     };
-    function save() { write(m,s,free,teacher); if (!teacher&&volatile) nfo.textContent=storageWarning; }
+    function save() {
+      if (teacher) return;
+      const next=JSON.stringify(s);
+      const other=raw(storage);
+      if(!volatile && other!==revision) { conflict.hidden=false;return; }
+      if(!volatile && next===revision)return;
+      memory.set(storage,s);
+      if(!volatile) {
+        try { localStorage.setItem(storage,next);revision=next; } catch { volatile=true; }
+      }
+      if(volatile) nfo.textContent=storageWarning;
+    }
     function play(k) {
       if (s.done) return;
       s.cursor=k;

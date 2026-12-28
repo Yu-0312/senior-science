@@ -105,6 +105,46 @@ async function test(browser, base=url) {
   await page.locator('.modes a').nth(2).click();
   await page.locator(".fire").click();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("probe-v1-run-"+location.hash.slice(1).split("/")[0])).rows.length),0);
+  if(!base.startsWith("file:")){
+    // Older tabs must not replace a newer log, even when the stale tab measures.
+    const duplicate=await ctx.newPage(),id="projectile";
+    const link=base+"#"+id+"/challenge";
+    await page.goto(link);await page.locator(".mission").waitFor();
+    await duplicate.goto(link);
+    const saved=async()=>page.evaluate(()=>localStorage.getItem("probe-v1-run-projectile"));
+    if(await page.locator(".proof").count()){
+      await page.locator('[data-action="reset"]').click();
+      await page.locator('[data-action="confirm"]').click();
+    }else{
+      await page.locator('[data-action="axis-x-1"]').click();
+      await page.locator(".fire").click();
+    }
+    const newest=await saved();
+    const stale=duplicate.locator('[data-action="reset"]');
+    await stale.click();
+    await duplicate.locator('[data-action="confirm"]').click();
+    assert(await duplicate.locator(".conflict").isVisible());
+    assert.equal(await saved(),newest);
+    await duplicate.locator('[data-action="reload"]').click();
+    assert(await duplicate.locator(".conflict").isHidden());
+    await duplicate.close();
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto(base+"#collision");
+    const pause=page.locator('[data-action="pause"]');
+    await pause.waitFor();
+    await page.waitForTimeout(370);
+    const exact=await page.evaluate(()=>{
+      const before=document.querySelector(".display svg").innerHTML;
+      document.querySelector('[data-action="pause"]').click();
+      return document.querySelector(".display svg").innerHTML===before;
+    });
+    assert(exact,"pause must hold the visible frame");
+    const get=()=>page.locator(".display svg").innerHTML();
+    const frozen=await get();
+    await page.waitForTimeout(280);assert.equal(await get(),frozen);
+    await pause.click();
+    await page.waitForFunction(old=>document.querySelector(".display svg").innerHTML!==old,frozen);
+  }
   assert.deepEqual(errors,[]);
   console.log("PASS",engine,base,suite.length,"missions");
   await ctx.close();

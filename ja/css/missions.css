@@ -163,3 +163,5 @@ footer span{margin-inline-start:auto}
   .topic{font-size:.78rem}
   .readings{gap:9px}
 }
+.conflict{margin:12px 0}
+.conflict button{margin:6px 10px;color:var(--ink)}

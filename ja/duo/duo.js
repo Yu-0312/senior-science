@@ -1202,7 +1202,7 @@
     let log = item.ask && observationLog(item.ask.see);
     const coach = item.rel ? trialCoach(item, x, S.current[rel.r]) : null;
     const toggle = el("button", "btn small trial-toggle", tools, "ステップ探究");
-    const mission = el("a", "btn small ghost duo-mission", tools, "探究ミッション ↗");
+    const mission = el("a", "btn small duo-mission", tools, "探究ミッション ↗");
     mission.href = "../missions.html#" + L.f.exp.id + "/challenge"; mission.target = "_blank"; mission.rel = "noopener";
     const panel = el("div", "trial-panel", task);
     panel.id = "trial-panel";
