@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261228-0801";
+const BUILD = "20261228-0809";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -170,7 +170,9 @@ const obsolete = name => name !== CACHE && name.startsWith(PREFIX) &&
 // 舊版的完成記號只用來判斷換版時要不要整套下載。更早的版本沒有記號，改看四個子頁面。
 async function hadEverything() {
   const marker = new URL("offline-ready?v=", self.registration.scope).href;
-  const pages = SUBAPP_PAGES.map(path => new URL(path, self.registration.scope).href);
+  // 固定比對當時可下載的四頁。新增的專題等頁面不可能出現在早期快取中。
+  const pages = ["duo/", "duo/embed.html", "lab.html", "experiments.html"]
+    .map(path => new URL(path, self.registration.scope).href);
   for (const name of (await caches.keys()).filter(obsolete)) {
     const old = await caches.open(name);
     const keys = new Set((await old.keys()).map(req => req.url));

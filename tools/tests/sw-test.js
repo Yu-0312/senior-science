@@ -109,6 +109,7 @@ const marked = store => !!store && [...store.keys()].some(u => MARK.test(u));
       ["上一版有記號", previous([marker]), true],
       ["更早存的，沒有記號，但四個子頁面都在", previous(pages), true],
       ["只是逛過其中三頁", previous(pages.slice(1)), false],
+      ["三個舊子頁面加專題仍非整套", previous(pages.slice(1).concat("/missions.html")), false],
       ["存的是另一個語言", previous(pages.concat(marker), prefix ? "" : "/ja"), false],
       ["第一次來", new Map(), false]
     ];
@@ -117,7 +118,8 @@ const marked = store => !!store && [...store.keys()].some(u => MARK.test(u));
       await w.fire("install");
       const saved = stores.get(key), status = await w.status();
       const has = path => saved.has(ORIGIN + prefix + path);
-      const actual = has("/js/experiments/shm.js?v=" + BUILD) && pages.every(has);
+      const actual = has("/js/experiments/shm.js?v=" + BUILD) && pages.every(has) &&
+        has("/missions.html") && has("/js/missions/engine.js?v=" + BUILD);
       R.ok(marked(saved) === want && actual === want && (status.done === status.total) === want,
         file + " " + name + (want ? "：安裝時整套重新存好" : "：不替他下載"), status.done + " / " + status.total);
     }
