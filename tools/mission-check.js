@@ -102,9 +102,16 @@ async function test(browser, base=url) {
   await page.getByRole("button",{name:/重新開始|換一題|やり直す|別の問題|最初から/}).first().click();
   await page.locator('[data-action="confirm"]').click();
   assert(await page.locator(".fire").isEnabled());
-  await page.locator('.modes a').nth(2).click();
+  const id=suite.at(-1);
+  const record=()=>page.evaluate(id=>localStorage.getItem("probe-v1-run-"+id),id);
+  const student=await record();
+  assert.equal(JSON.parse(student).rows.length,0);
+  const teach=page.locator('.modes a[href="#'+id+'/teach"]');
+  await teach.click();
+  await page.locator('.modes a[aria-current="page"][href="#'+id+'/teach"]').waitFor();
   await page.locator(".fire").click();
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("probe-v1-run-"+location.hash.slice(1).split("/")[0])).rows.length),0);
+  await page.locator(".display svg").waitFor();
+  assert.equal(await record(),student,"teacher changed the student record");
   if(!base.startsWith("file:")){
     // Older tabs must not replace a newer log, even when the stale tab measures.
     const duplicate=await ctx.newPage(),id="projectile";

@@ -537,7 +537,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-62 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+63 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -632,7 +632,7 @@ senior-science/
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
-│  └─ tests/              62 支自動化稽核
+│  └─ tests/              63 支自動化稽核
 └─ js/
    ├─ site-config.js      正式網址、版本號
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
