@@ -142,7 +142,7 @@
     const row = el("div", "share-row", side);
     const copy = el("button", "share-btn is-main", row); copy.type = "button"; copy.textContent = "リンクをコピー";
     copy.addEventListener("click", () => {
-      const ok = () => { copy.textContent = "コピーしました"; setTimeout(() => { copy.textContent = "リンクをコピー"; }, 1800); };
+      const ok = () => { copy.textContent = "コピー済み"; setTimeout(() => { copy.textContent = "リンクをコピー"; }, 1800); };
       const old = () => { link.focus(); link.select(); try { if (document.execCommand("copy")) ok(); } catch (e) {} };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, old); else old();
     });

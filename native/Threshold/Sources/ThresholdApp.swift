@@ -16,8 +16,9 @@ struct ThresholdApp: App {
 struct LabView: View {
     @State var experiment = Experiment()
     @State var mystery = Mystery()
-    enum Mode { case mystery, twins, guided }
-    @State var mode = Mode.mystery
+    enum Mode { case dark, mystery, twins, guided }
+    @State var mode = Mode.dark
+    @State var detector = DarkMeter()
     @State var twins = Twins()
     @State var comparing = false
     private var displayed: Beam { comparing ? trial.initial : beam }
@@ -38,15 +39,17 @@ struct LabView: View {
             HStack(spacing: 12) {
                 Image(systemName: "waveform.path").foregroundStyle(Color.sea).font(.title)
                 Text("Threshold").font(.system(size: 24, weight: .bold, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.80)
                     .accessibilityLabel("Threshold. Explore the photoelectric effect.")
                 Picker("Lab mode", selection: $mode) {
+                    Text("Dark meter").tag(Mode.dark)
                     Text("Mystery metal").tag(Mode.mystery)
                     Text("Twin plates").tag(Mode.twins)
                     Text("Guided lab").tag(Mode.guided)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 358)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 404)
                     .accessibilityLabel("Lab mode")
                 Spacer()
-                if mode != .twins {
+                if mode != .twins && (mode != .dark || detector.scrub == nil) {
                 Button { paused.toggle() } label: { Label(reduceMotion ? "Still" : paused ? "Play" : "Pause", systemImage: reduceMotion || paused ? "play.fill" : "pause.fill") }
                     .keyboardShortcut("p", modifiers: [])
                     .disabled(reduceMotion || (quiz && experiment.answer == nil && mode == .guided))
@@ -58,7 +61,9 @@ struct LabView: View {
                 }
             }
             .buttonStyle(.borderless).controlSize(.large)
-            if mode == .twins {
+            if mode == .dark {
+                DetectorView(lab: $detector, paused: paused)
+            } else if mode == .twins {
                 TwinView(lab: $twins)
             } else if mode == .mystery {
                 Investigation(lab: $mystery, paused: paused)
@@ -371,6 +376,7 @@ struct LabView: View {
             Text("E = hc / λ\nKₘₐₓ = E − φ  when E ≥ φ").font(.title2.monospaced()).foregroundStyle(Color.sea)
             Text("Here hc ≈ 1239.84 eV·nm. Below the work function φ, no electrons escape and maximum kinetic energy is undefined. The energy bar uses unrounded values.")
             Text("This ideal model assumes one emitted electron per absorbed photon above threshold. Rates are relative to the 1× source. Dot counts, paths and colors are illustrative. Real surfaces vary. Multiphoton effects, losses and heating are excluded.")
+            Text("Dark meter follows the fastest electron along a uniform opposing field. At a barrier of V volts, an electron needs more than V electron volts to pass the collector. A dark meter alone cannot tell if the electron left the surface. The cutaway normalizes each flight to its own duration. Use Scrub flight to inspect kinetic energy as the electron slows and turns.")
             Text("Mystery metal uses a binary detector. A successful pulse means the cutoff is at least that wavelength. The shortest failed pulse bounds it from above. The scale uses 5 nm steps.")
             Text("Twin plates sees two independent surfaces under the same light. Each can emit on its own. The forecast counts how many pairs would produce each reading. It never tests the actual pair until you fire.")
             Text("Reference: Georgia State University, HyperPhysics, Work Functions for Photoelectric Effect. Values are representative and rounded.").foregroundStyle(Color.secondaryInk)

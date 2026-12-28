@@ -1,0 +1,101 @@
+// Replay the same actions on both sites. Include misuse, boundary drags and SVG reuse.
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+class Shape{
+  constructor(localName){this.localName=localName;this.children=[];this.attrs={};}
+  setAttribute(k,v){
+    assert(!/(NaN|undefined|Infinity)/.test(v),k+" "+v.slice(0,80));
+    if(["r","width","height"].includes(k))assert(Number(v)>=0,k+" "+v);
+    this.attrs[k]=v;
+  }
+  getAttribute(k){return this.attrs[k];}
+  append(n){n.parent=this;this.children.push(n);}
+  replaceWith(n){const p=this.parent;p.children[p.children.indexOf(this)]=n;n.parent=p;}
+  get lastChild(){return this.children.at(-1);}
+  remove(){this.parent.children.pop();}
+}
+const partial=process.argv.includes("--partial");
+function tests(prefix){
+  const ctx=vm.createContext({window:{},document:{createElementNS:(_,tag)=>new Shape(tag)}});
+  for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio"]){
+    vm.runInContext(fs.readFileSync(prefix+"js/missions/"+f+".js","utf8"),ctx,{filename:f});
+  }
+  const {catalog,studio:S}=ctx.window.ProbeLab;
+  const ids=catalog.map(a=>a[0]),svg=new Shape("svg"),goals=new Set(),titles=new Set(),results=[];
+  if(!partial){
+    assert.equal(S.labs.size,226);
+    assert.deepEqual([...S.labs.keys()].sort(),Array.from(ids).sort());
+  }
+  let errors=0,frames=0,actions=0;
+  for(const spec of S.labs.values()){
+    const {id,initial,example}=spec;
+    try{
+      assert(ids.includes(id));assert(!titles.has(spec.title),"duplicate title");titles.add(spec.title);
+      assert(!goals.has(spec.goal),"duplicate goal");goals.add(spec.goal);
+      const render=(s,t)=>{
+        frames++;
+        const v=S.frame(spec,s,svg,t);
+        assert(svg.children.length>0);
+        assert(typeof v.reading==="string"&&v.reading.trim().length>0&&!/NaN|Infinity|undefined/.test(v.reading),v.reading);
+        assert(v.won||v.hint,"hint");
+        for(const c of v.controls.values()){
+          assert(c.label && typeof c.key==="string" && c.key.length);
+          assert(c.x>=0&&c.x<=480&&c.y>=0&&c.y<=240,"out of bounds "+c.key);
+        }
+        return v;
+      };
+      let state=initial,view=render(state,0);
+      assert(!view.won,"starts solved");
+      assert.equal(S.act(view,["!missing"]),null);
+      const path=[initial];
+      let spatial=false;
+      if(!partial)assert(example.length>=2,"one action is insufficient");
+      for(const action of example){
+        actions++;
+        assert(!view.won,"redundant step after success");
+        const control=view.controls.get(action[0]);
+        assert(control?.apply,"unavailable "+action[0]);
+        if(control.kind!=="btn")spatial=true;
+        if(control.kind==="drag"){
+          assert.equal(S.act(view,[control.key,-1,1]),null);
+          assert.equal(S.act(view,[control.key,NaN,1]),null);
+        }
+        const next=S.act(view,action);
+        assert(next,"bad action "+JSON.stringify(action));
+        assert(!S.same(state,next),"no-op step "+action[0]);
+        state=next;path.push(next);
+        const v=render(state,.97);
+        view=render(state,.37);
+        assert.equal(v.won,view.won,"timing affects outcome");
+      }
+      assert(spatial,"example never uses the apparatus");
+      assert(view.won,"proof failed "+view.reading);
+      const data=JSON.stringify({actions:example,proof:example});
+      const loaded=S.load(spec,data);
+      assert.equal(loaded.steps.length,path.length);assert(loaded.proof);
+      assert(S.same(loaded.steps.at(-1).state,state));
+      assert.equal(S.load(spec,'{"won":true,"proof":[["!missing"]],"actions":[null]}').proof,null);
+      assert.equal(S.load(spec,'broken').steps.length,1);
+      assert.equal(S.load(spec,JSON.stringify({proof:Array(S.limit+1).fill(example[0])})).proof,null);
+      const shapes=[];
+      for(const s of path){
+        for(const c of S.frame(spec,s).controls.values()){
+          if(!c.apply)continue;
+          shapes.push([c.key,c.kind,c.x,c.y]);
+          const points=c.kind==="drag"?[[0,0],[480,240],[0,240],[480,0],[240,120]]:[[]];
+          for(const point of points){
+            const next=S.act(S.frame(spec,s),[c.key,...point]);
+            assert(next,c.key);
+            render(next,0.55);
+          }
+        }
+      }
+      results.push(JSON.stringify([id,path,shapes]));
+    }catch(e){errors++;console.error(id,e.message.slice(0,142),e.stack.split("\n")[1]);}
+  }
+  console.log(prefix||"zh",S.labs.size,"studios",actions,"steps",frames,"frames",errors,"errors");
+  assert.equal(errors,0);
+  return results;
+}
+const zh=tests("");
+if(!partial)assert(tests("ja/").every((s,i)=>s===zh[i]),"translation changed actions or outcomes");

@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261228-0809";
+const BUILD = "20261228-1043";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -153,6 +153,7 @@ const EXPERIMENT_ASSETS = EXPERIMENTS.map(path => path + "?v=" + BUILD);
  */
 const SUBAPP_PAGES = ["missions.html", "duo/", "duo/embed.html", "lab.html", "experiments.html"];
 const SUBAPP_VERSIONED = [
+  "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
   "js/missions/scene.js", "js/missions/mech-scene.js", "js/missions/wave-scene.js", "js/missions/em-scene.js",
   "css/missions.css", "js/missions/engine.js", "js/missions/catalog.js",
   "js/missions/mech.js", "js/missions/wave.js", "js/missions/em.js", "js/missions/plot.js", "js/missions/ui.js",

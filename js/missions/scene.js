@@ -10,6 +10,7 @@
   let target, slot=0, frame=0;
   const namespace="http://www.w3.org/2000/svg";
   function add(tag,attrs,text){
+    if(!target)return;
     let e=target.children[slot++];
     if(e?.localName!==tag){
       const replacement=document.createElementNS(namespace,tag);
@@ -49,11 +50,18 @@
     P(Array.from({length:n+1},(_,i)=>[x1+i*(x2-x1)/n,y+amp*Math.sin(phase+i/n*2*Math.PI*cycles)]),c,width);
   }
   const draw=(id,fn)=>{if(scenes.has(id))throw Error(id);scenes.set(id,fn);};
-  function render(svg,m,r,t){
+  // Share the SVG primitives with the interactive instruments. During a history
+  // replay there is no SVG target, so no DOM elements need to be allocated.
+  function paint(svg, renderFrame) {
     target=svg;slot=0;
-    scenes.get(m.id)({x:r.x,z:r.z,y:r.ys[0],w:r.ys[1],i:r.i,j:r.j,t});
-    while(target.children.length>slot)target.lastChild.remove();
-    target=null;
+    try { return renderFrame(); }
+    finally {
+      if(target)while(target.children.length>slot)target.lastChild.remove();
+      target=null;
+    }
+  }
+  function render(svg,m,r,t){
+    paint(svg,()=>scenes.get(m.id)({x:r.x,z:r.z,y:r.ys[0],w:r.ys[1],i:r.i,j:r.j,t}));
   }
   let phase=0.37, activeID;
   const stop=()=>{cancelAnimationFrame(frame);frame=0;};
@@ -81,5 +89,5 @@
     }
     frame=requestAnimationFrame(tick);
   }
-  lab.art={tools:{...palette,L,A,C,R,P,W,S,wave,draw},scenes,render,show,stop};
+  lab.art={paint,tools:{...palette,L,A,C,R,P,W,S,wave,draw},scenes,render,show,stop};
 })(window.ProbeLab);

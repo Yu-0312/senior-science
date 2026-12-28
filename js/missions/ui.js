@@ -75,14 +75,26 @@
   }
   const storageWarning = "本次紀錄只保留在這個分頁，關閉或重整前請複製。";
   let find = "", type = "", unit = "", todo = false, paused = false;
-  function library() {
+  let cleanup;
+  function modes(heading,origin,mode) {
+    const routes=el("div","modes",heading);
+    for(const [key,t] of [["studio","動手實作"],["try","自由探索"],["challenge","任務挑戰"],["teach","課堂演示"],["demo","示範節點"]]){
+      const a=link(routes,"",t,origin+(key==="try"?"":"/"+key));
+      if(mode===key)a.setAttribute("aria-current","page");
+    }
+  }
+  function library(studio) {
     document.title = "物理實驗室｜專題任務";
-    const solved = new Set([...cases.values()].filter(m=>load(m,false).done).map(m=>m.id));
+    const solved = new Set([...cases.values()].filter(m=>studio?
+      kit.studio.labs.has(m.id)&&kit.studio.load(kit.studio.labs.get(m.id)).proof:load(m,false).done).map(m=>m.id));
     const head = el("section","intro",root);
     const left = el("div","",head);
     el("p","kicker",left,"FIELD LAB  /  01 — 12");
     el("h1","",left,"專題任務館");
-    el("p","muted",left,"先試出規律，再用自己的量測紀錄過關。");
+    el("p","muted",left,studio?"移動圖上的器材，觀察結果，再想下一步。":"先試出規律，再用自己的量測紀錄過關。");
+    const tabs=el("div","modes switcher",left);
+    const work=link(tabs,"","動手實作","#list"), data=link(tabs,"","量測任務","#measurements");
+    (studio?work:data).setAttribute("aria-current","page");
     const right = el("div","tally",head);
     el("strong","",right,solved.size+" / "+cases.size);
     el("span","",right,"已完成的任務");
@@ -101,17 +113,18 @@
     }
     const units = [...new Set(catalog.map(a=>a[2]))];
     select("全部單元",units.map(t=>[t,t]),unit,t=>unit=t);
-    select("全部玩法",Object.entries(labels),type,t=>type=t);
+    if(!studio)select("全部玩法",Object.entries(labels),type,t=>type=t);
     const remain = button(tools,"chip","未完成",()=>{todo=!todo; results();});
     const count = el("p","muted results",root); count.setAttribute("role","status");
     const lists = el("div","topics",root);
     function results() {
       pressed(remain,todo);
-      lists.replaceChildren();
+      cleanup?.();lists.replaceChildren();
       const rows = catalog.filter(([id])=>{
         const m=cases.get(id), item=lesson.get(id);
-        return m && (!unit || item.unit === unit) && (!type || m.kind === type) && (!todo || !solved.has(id)) &&
-          [id,pad(item.no),item.title,item.unit,m.title,m.story,m.x,...m.y,m.goal].join(" ").toLowerCase().includes(find.trim().toLowerCase());
+        const spec=studio?kit.studio.labs.get(id):null;
+        return m && (!studio||spec) && (!unit || item.unit === unit) && (studio || !type || m.kind === type) && (!todo || !solved.has(id)) &&
+          [id,pad(item.no),item.title,item.unit,m.title,m.story,m.x,...m.y,m.goal,spec?.title,spec?.goal].join(" ").toLowerCase().includes(find.trim().toLowerCase());
       });
       count.textContent = rows.length+" / "+cases.size;
       if (!rows.length) {
@@ -126,16 +139,19 @@
         const grid=el("div","deck",section);
         for (const [id] of group) {
           const m=cases.get(id), info=lesson.get(id);
-          const a=link(grid,"ticket",null,"#"+id);
+          const spec=studio?kit.studio.labs.get(id):null;
+          const a=link(grid,"ticket",null,"#"+id+(studio?"/studio":""));
           a.dataset.kind=m.kind;
           const tag=el("div","row",a);
-          el("span","tag",tag,labels[m.kind]);
+          el("span","tag",tag,studio?info.title:labels[m.kind]);
           el("span","serial",tag,solved.has(id) ? "✓ "+pad(info.no) : pad(info.no));
-          el("h3","",a,m.title);
-          el("p","muted",a,info.title);
-          el("p","question",a,m.goal);
+          if(studio)el("div","preview",a).dataset.preview=id;
+          el("h3","",a,studio?spec.title:m.title);
+          if(!studio)el("p","muted",a,info.title);
+          el("p","question",a,studio?spec.goal:m.goal);
         }
       }
+      if(studio)cleanup=kit.studio.previews(lists);
     }
     search.oninput=()=>{find=search.value;results();};
     results();
@@ -152,18 +168,14 @@
     if (free && !s.rows.length && !revision && !memory.has(storage)) s.v=0;
     document.title=m.title+" · "+info.title;
     const top=el("div","breadcrumb",root);
-    link(top,"back","‹  專題任務館","#list");
+    link(top,"back","‹  專題任務館","#measurements");
     el("span","topic",top,pad(info.no)+"  /  "+info.unit+"  /  "+info.title);
     const wrap=el("article","mission",root);wrap.dataset.kind=m.kind;
     const header=el("div","heading",wrap);
     const name=el("div","",header);
     el("span","tag",name,labels[m.kind]);
     el("h1","",name,m.title);
-    const routes=el("div","modes",header);
-    for (const [key,t] of [["try","自由探索"],["challenge","任務挑戰"],["teach","課堂演示"]]) {
-      const a=link(routes,"",t,origin+(key==="try" ? "" : "/"+key));
-      if (mode===key) a.setAttribute("aria-current","page");
-    }
+    modes(header,origin,mode);
     el("p","story",wrap,m.story);
     const prompt=el("p","mobile-goal",wrap,m.goal);
     const conflict=el("div","warning conflict",wrap);
@@ -423,15 +435,18 @@
     paint();
   }
   function route() {
-    kit.art.stop();
+    cleanup?.();cleanup=null;kit.art.stop();
     const [id,part]=location.hash.slice(1).split("/");
     const m=cases.get(id);
     const mode=["challenge","teach"].includes(part)?part:"try";
-    lang.href=(ja?"../":"ja/")+"missions.html"+(m?location.hash:"#list");
+    lang.href=(ja?"../":"ja/")+"missions.html"+(m||id==="measurements"?location.hash:"#list");
     lang.textContent=ja?"\u7e41\u9ad4\u4e2d\u6587":"\u65e5\u672c\u8a9e";
     lang.lang=ja?"zh-Hant":"ja";
     root.replaceChildren();
-    if(m)start(m,mode);else library();
+    if(m && (part==="studio"||part==="demo") && kit.studio.labs.has(id)){
+      cleanup=kit.studio.mount({root,live,info:lesson.get(id),spec:kit.studio.labs.get(id),
+        teacher:part==="demo",el,button,link,route,modes,storageWarning});
+    }else if(m)start(m,mode);else library(id!=="measurements");
     root.focus({preventScroll:true});window.scrollTo(0,0);
   }
   window.addEventListener("hashchange",route);

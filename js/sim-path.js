@@ -440,7 +440,7 @@
         button("path-link path-explore-entry", card, label, enterExplore);
         const mission = document.createElement("a");
         mission.className = "path-link path-mission"; mission.textContent = "專題任務 ↗";
-        mission.href = "missions.html#" + id; mission.target = "_blank"; mission.rel = "noopener";
+        mission.href = "missions.html#" + id + "/studio"; mission.target = "_blank"; mission.rel = "noopener";
         card.appendChild(mission);
       }
       keep(); marks(); quiet();

@@ -102,7 +102,7 @@
     button("guide-link", handoff, "自主学習 QR", () => PL.share?.open("practice"));
     button("guide-link", handoff, "チャレンジ QR", () => PL.share?.open("duo"));
     const mission = make("a", "guide-link", handoff, "探究ミッション ↗");
-    mission.href = "missions.html#" + c.id + "/teach"; mission.target = "_blank"; mission.rel = "noopener";
+    mission.href = "missions.html#" + c.id + "/demo"; mission.target = "_blank"; mission.rel = "noopener";
     // 暫借投影幕既有的讀數區，一次放大一個量。切回普通演示立即恢復原讀數。
     const dock = c.root.querySelector(".sim-readout-panel");
     const compare = make("div", "guide-compare", dock);

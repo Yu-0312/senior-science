@@ -368,3 +368,154 @@ final class ThresholdTests: XCTestCase {
         }
     }
 }
+
+extension ThresholdTests {
+    func testBothHiddenArrangementsAndControlledComparison() throws {
+        for emitter in DarkMeter.Channel.allCases {
+            var lab = DarkMeter(emitter:emitter)
+            lab.inspect(at:70)
+            XCTAssertNil(lab.scrub)
+            XCTAssertNil(lab.metal(.a))
+            XCTAssertNil(lab.metal(.b))
+            XCTAssertNil(lab.source)
+            XCTAssertFalse(lab.report.contains("Sodium"))
+            XCTAssertEqual(lab.shots.count,1)
+            XCTAssertEqual(lab.current?.a,false)
+            XCTAssertEqual(lab.current?.b,false)
+            XCTAssertFalse(lab.pulse())
+            lab.diagnose(emitter)
+            XCTAssertFalse(lab.opened)
+            lab.setLamp(.bright)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertFalse(lab.current!.a || lab.current!.b)
+            lab.setLamp(.ultraviolet)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertTrue(lab.current!.a && lab.current!.b)
+            lab.setVoltage(-10)
+            lab.pulse()
+            XCTAssertEqual(lab.stage,.investigate)
+            lab.setLamp(.blue)
+            XCTAssertNil(lab.current)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertEqual(lab.stage,.explain)
+            lab.setVoltage(10)
+            lab.setLamp(.bright)
+            XCTAssertEqual(lab.dial,.init(ticks:0))
+            XCTAssertFalse(lab.pulse())
+            lab.diagnose(emitter == .a ? .b : .a)
+            XCTAssertTrue(lab.corrected)
+            XCTAssertNil(lab.source)
+            lab.diagnose(emitter)
+            XCTAssertEqual(lab.stage,.measure)
+            XCTAssertEqual(lab.metal(emitter),.sodium)
+            XCTAssertEqual(lab.interval,"0.00 V < Vₛ ≤ 0.80 V")
+            lab.predict(true)
+            XCTAssertNil(lab.prediction)
+            for _ in 0..<7 where lab.stage == .measure {
+                let gap=lab.high-lab.low
+                lab.midpoint()
+                XCTAssertTrue(lab.useful)
+                XCTAssertTrue(lab.pulse())
+                XCTAssertFalse(lab.pulse())
+                XCTAssertLessThan(lab.high-lab.low,gap)
+            }
+            XCTAssertEqual(lab.stage,.complete)
+            XCTAssertEqual(lab.low,39)
+            XCTAssertEqual(lab.high,40)
+            lab.predict(false)
+            lab.predict(true)
+            XCTAssertEqual(lab.prediction,false)
+            let end=lab.report
+            lab.inspect(at:42)
+            XCTAssertEqual(lab.scrub,42)
+            lab.setVoltage(255)
+            XCTAssertEqual(lab.dial.ticks,80)
+            lab.setVoltage(37)
+            XCTAssertFalse(lab.pulse())
+            XCTAssertEqual(lab.report,end)
+        }
+    }
+
+    func testReplayDescriptionsTrackTheActualBrake() {
+        var lab = DarkMeter(emitter:.a)
+        XCTAssertTrue(lab.flightTip.isEmpty)
+        lab.setVoltage(0)
+        lab.pulse()
+        lab.diagnose(.a)
+        lab.inspect(at:50)
+        lab.setVoltage(0)
+        XCTAssertTrue(lab.flightTip.contains("constant speed"))
+        lab.setVoltage(39)
+        XCTAssertTrue(lab.flightTip.contains("energy left"))
+        lab.setVoltage(40)
+        XCTAssertTrue(lab.flightTip.contains("accelerates back"))
+        XCTAssertEqual(lab.shots.count,2)
+    }
+
+    func testFlightEnergyIsConserved() {
+        let k=DarkMeter.beam(.sodium,.blue).maximumEnergy
+        for i in 0...80 {
+            let v=Double(i)/100
+            let motion=Flight(energy:k,barrier:v)
+            for j in 0...100 {
+                let t=Double(j)/100
+                XCTAssertEqual(motion.kineticEnergy(t)+v*motion.position(t),k,accuracy:1e-10)
+            }
+            if v>k {
+                XCTAssertEqual(motion.kineticEnergy(0.5),0,accuracy:1e-10)
+                XCTAssertEqual(motion.kineticEnergy(1),k,accuracy:1e-10)
+            }
+        }
+    }
+
+    func testDetectorBoundaryForEverySettingAndFlight() {
+        for lamp in DarkMeter.Lamp.allCases {
+            for i in 0...80 {
+                let setting = DarkMeter.Setting(lamp:lamp,ticks:i)
+                for metal in [Metal.sodium,.magnesium] {
+                    let beam=DarkMeter.beam(metal,lamp)
+                    let outcome=DarkMeter.outcome(metal,at:setting)
+                    if lamp == .ultraviolet { XCTAssertEqual(outcome,.crossed) }
+                    else if metal == .magnesium { XCTAssertEqual(outcome,.bound) }
+                    else { XCTAssertEqual(outcome,i<40 ? .crossed : .returned) }
+                    let flight=Flight(energy:beam.maximumEnergy,barrier:setting.volts)
+                    XCTAssertEqual(flight.position(0),0)
+                    XCTAssertEqual(flight.position(1),outcome == .crossed ? 1 : 0,accuracy:1e-10)
+                    if outcome == .returned {
+                        XCTAssertEqual(flight.position(0.5),beam.maximumEnergy/setting.volts,accuracy:1e-10)
+                        XCTAssertEqual(flight.position(0.3),flight.position(0.7),accuracy:1e-10)
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testDarkMeterScreens() throws {
+        var lab=DarkMeter(emitter:.b)
+        for i in 0...12 {
+            switch i {
+            case 1: lab.setLamp(.bright); lab.pulse()
+            case 2: lab.setLamp(.blue); lab.setVoltage(0); lab.pulse()
+            case 3: lab.diagnose(.a)
+            case 4: lab.diagnose(.b)
+            case 5: lab.midpoint();lab.pulse();lab.midpoint()
+            case 6: lab.setVoltage(39);lab.pulse()
+            case 7: lab.predict(true)
+            case 8: lab.setVoltage(80)
+            case 9: lab.inspect(at:50)
+            case 10: lab.setVoltage(40)
+            case 11: lab.setVoltage(39); lab.inspect(at:100)
+            case 12: lab.setVoltage(0)
+            default: break
+            }
+            let size = [1,3,5,7,10,11].contains(i) ? CGSize(width:900,height:610) : CGSize(width:1130,height:730)
+            let view=LabView(mode:.dark,detector:lab).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
+            try capture(view,size:size,name:"Dark-\(i)")
+        }
+        let renderer=ImageRenderer(content:FieldNote(lab:lab))
+        let image=try XCTUnwrap(renderer.nsImage)
+        XCTAssertEqual(image.size.width,600)
+        try capture(FieldNote(lab:lab),size:image.size,name:"FieldNote")
+    }
+}

@@ -1,0 +1,157 @@
+// node tools/studio-check.js https://senior-science.vercel.app/ chromium [--partial]
+// Disposable browser profile. Drive the controls via pointer events and real UI navigation.
+"use strict";
+const assert=require("node:assert/strict");
+const site=new URL("missions.html",process.argv[2]||"http://127.0.0.1:49318/").href;
+const engine=process.argv[3]||"chromium";
+const partial=process.argv.includes("--partial");
+async function run(browser){
+  const ctx=await browser.newContext({viewport:{width:375,height:808},reducedMotion:"reduce",serviceWorkers:"block"});
+  const errors=[];
+  ctx.on("page",p=>p.on("pageerror",e=>errors.push(e.message)));
+  if(site.startsWith("file:"))await ctx.setOffline(true);
+  const page=await ctx.newPage();page.setDefaultTimeout(25000);
+  await page.goto(site,{waitUntil:"domcontentloaded"});
+  const ids=await page.evaluate(()=>Array.from(ProbeLab.studio.labs.keys()));
+  if(!partial)assert.equal(ids.length,226);
+  assert.equal(await page.locator(".ticket").count(),ids.length);
+  const query=page.locator("input[type=search]");
+  await query.fill("projectile");
+  await page.locator('a[href="#projectile/studio"]').click();
+  const board=page.locator(".apparatus");
+  await board.waitFor();
+  const sample=await page.evaluate(()=>{
+    const S=ProbeLab.studio,m=S.labs.get("projectile");
+    const [key,x,y]=m.example[0],c=S.frame(m,m.initial).controls.get(key);
+    return [c.x,c.y,x,y];
+  });
+  await board.scrollIntoViewIfNeeded();
+  const r=await board.boundingBox();
+  const point=(x,y)=>[r.x+r.width*x/480,r.y+r.height*y/240];
+  await page.mouse.move(...point(sample[0],sample[1]));await page.mouse.down();
+  await page.mouse.move(...point(sample[2],sample[3]),{steps:8});
+  assert.equal(await page.locator(".transcript strong").count(),0);
+  await page.mouse.up();
+  await page.waitForSelector(".transcript strong");
+  await page.reload({waitUntil:"domcontentloaded"});
+  assert.equal(await page.locator(".transcript strong").count(),1);
+  await page.locator('[data-action="undo"]').click();
+  assert.equal(await page.locator(".transcript strong").count(),0);
+  await page.locator('[data-action="hint"]').click();
+  assert.equal(await page.locator('[data-action="hint"]').getAttribute("aria-pressed"),"true");
+  await page.locator(".tool.drag").first().focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("Enter");
+  await page.locator(".transcript strong").waitFor();
+  await page.locator('[data-action="restart"]').click();
+  await page.locator('[data-action="confirm"]').click();
+  let total=0;
+  for(let start=0;start<ids.length;start+=15){
+    // Short sessions avoid browser limits on rapid same-document navigations.
+    const p=await ctx.newPage();
+    await p.goto(site,{waitUntil:"domcontentloaded"});
+    const stats=await p.evaluate(async(group)=>{
+      const S=ProbeLab.studio;
+      const visit=async path=>{
+        await new Promise((ok,fail)=>{
+          const timer=setTimeout(()=>fail(Error("route "+path)),6500);
+          addEventListener("hashchange",()=>{clearTimeout(timer);ok();},{once:true});
+          location.hash=path;
+        });
+      };
+      let count=0;const failures=[];
+      for(const id of group){
+        try{
+          const spec=S.labs.get(id),key="probe-studio-v1-"+id;
+          const check=(x,text)=>{if(!x)throw Error(text);};
+          const get=()=>S.load(spec);
+          const safe=()=>check(document.documentElement.scrollWidth<=innerWidth+2,"mobile width");
+          await visit(id+"/studio");
+          const el=document.querySelector(".apparatus");
+          check(el?.querySelector("svg").childElementCount,"scene");safe();
+          check(!document.querySelector(".solved"),"already solved");
+          const send=(type,x,y)=>{
+            const r=el.getBoundingClientRect();
+            el.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:"mouse",isPrimary:true,bubbles:true,button:0,
+              clientX:r.x+x*r.width/480,clientY:r.y+y*r.height/240}));
+          };
+          // Synthetic pointers have no browser-owned capture session.
+          el.setPointerCapture=()=>{};
+          let s=spec.initial;
+          for(const act of spec.example){
+            const v=S.frame(spec,s);
+            const [name,x,y]=act,c=v.controls.get(name);
+            const btn=Array.from(document.querySelectorAll(".tool")).find(b=>b.dataset.tool===name);
+            check(btn&&!btn.disabled,name+" absent");
+            if(c.kind==="drag"){
+              send("pointerdown",c.x,c.y);send("pointermove",x,y);send("pointerup",x,y);
+            }else if(c.kind==="tap"){
+              send("pointerdown",c.x,c.y);send("pointerup",c.x,c.y);
+            }else btn.click();
+            s=S.act(v,act);
+            const actual=get().steps.at(-1).state;
+            check(S.same(actual,s),name+" "+JSON.stringify(actual)+" vs "+JSON.stringify(s));
+            count++;
+          }
+          safe();check(get().proof&&document.querySelector(".solved"),"no proof");
+          const saved=localStorage.getItem(key);
+          await visit(id+"/demo");
+          const nodes=document.querySelectorAll("[data-node]");
+          check(nodes.length===spec.example.length+1,"teacher nodes");
+          nodes[nodes.length-1].click();safe();check(document.querySelector(".solved"),"demo failed");
+          nodes[0].click();check(!document.querySelector(".solved")&&localStorage.getItem(key)===saved,"teacher isolation");
+        }catch(e){failures.push(id+" "+e.message);}
+      }
+      return [count,failures];
+    },ids.slice(start,start+15));
+    total+=stats[0];errors.push(...stats[1]);await p.close();
+    console.log(engine,Math.min(start+15,ids.length),stats[1]);
+  }
+  // The primer tab is still on this exact URL. Reload to get the newer attempt.
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator(".maker.solved").waitFor();
+  const transcript=()=>page.evaluate(()=>localStorage.getItem("probe-studio-v1-projectile"));
+  const before=await transcript();
+  const push=async name=>page.locator('[data-action="'+name+'"]').click();
+  await push("proof");await push("previous-frame");
+  assert.equal(await page.locator(".maker.solved").count(),0);
+  assert(await page.locator(".tool.drag").first().isDisabled());
+  await push("next-frame");assert.equal(await page.locator(".maker.solved").count(),1);
+  await push("leave");assert.equal(await transcript(),before);
+  if(!site.startsWith("file:")){
+    const duplicate=await ctx.newPage();await duplicate.goto(page.url());
+    await push("undo");
+    await duplicate.locator("[data-action=undo]").click();
+    assert(await duplicate.locator(".conflict").isVisible());
+    await duplicate.locator("[data-action=reload]").click();
+    assert(!(await duplicate.locator(".conflict").isVisible()));
+    await duplicate.close();
+  }
+  await page.goto(site+"#projectile/demo");
+  await push("demo-1");
+  assert(page.url().endsWith("#projectile/demo/1"));
+  await page.reload({waitUntil:"domcontentloaded"});
+  assert.equal(await page.locator(".transcript strong").count(),1);
+  await push("share");
+  const val=await page.locator(".studio-share input").inputValue();
+  assert(val.endsWith((site.includes("/ja/")?"/ja/":"/")+"missions.html#projectile/studio"),val);
+  assert.equal(await page.locator(".studio-code svg").count(),1);
+  await push("close-share");
+  assert(!(await page.locator(".studio-share").isVisible()));
+  await page.setViewportSize({width:320,height:620});
+  await page.goto(site+"#spring/studio");await page.locator(".apparatus").waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await push("motion");
+  const svg=()=>page.locator(".apparatus svg").innerHTML();
+  const still=await svg();await page.waitForTimeout(190);
+  assert.equal(still,await svg());
+  console.log("actions",total,"errors",errors.length);
+  assert.deepEqual(errors,[]);
+  console.log("PASS",engine,site,ids.length);
+  await ctx.close();
+}
+(async()=>{
+  const b=await require("playwright")[engine].launch({timeout:90000});
+  try{await run(b);}finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

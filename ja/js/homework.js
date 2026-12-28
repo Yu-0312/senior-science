@@ -100,7 +100,7 @@ window.PhysicsLabHomework = function (app) {
   }
   function copyButton(row, cls, text, field) {
     const b = button(cls, row, text, () => {
-      const ok = () => { b.textContent = "コピーしました"; setTimeout(() => { b.textContent = text; }, 1800); };
+      const ok = () => { b.textContent = "コピー済み"; setTimeout(() => { b.textContent = text; }, 1800); };
       const old = () => { field.focus(); field.select(); try { if (document.execCommand("copy")) ok(); } catch (e) {} };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(field.value).then(ok, old); else old();
     });

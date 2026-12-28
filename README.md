@@ -51,7 +51,20 @@
 
 ## 專題任務與 Threshold
 
-[專題任務館](https://senior-science.vercel.app/missions.html) 收錄 12 單元共 226 個獨立情境。可依實驗、物理量、任務類型或完成進度尋找。先在「自由探索」調整設定，切換「數據比較」對照自己記下的結果，再到「任務挑戰」用新的一組測量證明結論。挑戰不會沿用練習時已知的樣本。圖中運動速度、比例與顏色是教學示意，數值以讀數欄為準。
+[動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也能用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。過關之後可繼續嘗試並回放先前的成功紀錄。
+
+| 實作 | 可以怎麼做 |
+| --- | --- |
+| [雙塔合奏](https://senior-science.vercel.app/missions.html#freefall/studio) | 分別決定兩球的放手時機，讓不同高度的球同拍觸地 |
+| [穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 拖出初速向量並試投，讓球穿過窗口落在靶心 |
+| [繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 分兩段決定船的航向，同時避障和抵銷水流 |
+| [磁扣釋放器](https://senior-science.vercel.app/missions.html#spring/studio) | 裝配台車、拉伸彈簧再解鎖，兼顧速度與儲能 |
+| [找出亮紋間的暗谷](https://senior-science.vercel.app/missions.html#double-slit/studio) | 移動兩支光度探頭，以相鄰暗谷框出第一亮紋 |
+| [盲測金屬的兩條截止線](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 切換光源，在兩組反向電壓下量出光電流消失的邊界 |
+
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含每一步的示意圖與實測值。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
+
+原來的[量測任務](https://senior-science.vercel.app/missions.html#measurements)可從同一題切換。先在自由探索調整設定，切換數據比較對照結果，再用新的一組量測證明結論。圖中運動速度、比例與顏色為教學示意，數值以讀數欄為準。
 
 | 玩法 | 例子 | 過關依據 |
 | --- | --- | --- |
@@ -65,7 +78,7 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-[Threshold 3 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
+[Threshold 4 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，逐格查看電子路徑與動能，並用實測夾出截止電壓。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
 
 <a id="principles"></a>
 
