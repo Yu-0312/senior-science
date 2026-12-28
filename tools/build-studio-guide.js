@@ -95,6 +95,8 @@ function show(n){
  const svg=$('scene');
  svg.querySelectorAll('.hotspot').forEach(node=>node.remove());
  const v=S.frame(spec,records[n].state,svg);
+ const indexOfStage=records[n].state.prior?.length||0;
+ $('goal').textContent=(spec.stages?(indexOfStage+1)+' / '+spec.stages.length+'　':'')+(v.stage?.goal||spec.goal);
  for(const c of v.controls.values())if(c.kind!=='btn'){
   const tap=c.kind==='tap',mark=document.createElementNS('http://www.w3.org/2000/svg',tap?'rect':'circle');
   const attrs=tap?{x:c.x-8,y:c.y-8,width:16,height:16,rx:3}:{cx:c.x,cy:c.y,r:9};
@@ -103,7 +105,7 @@ function show(n){
  }
  $('read').textContent=(v.won?'✓ ':'')+v.reading;
  $('scene').setAttribute('aria-label',spec.title+' · '+v.reading);
- $('take').textContent=v.won?spec.why:v.hint;
+ $('take').textContent=v.won?spec.why:v.met?'已取得對照。下一步會保留這筆讀數，器材回到起點。':v.hint;
  $('back').disabled=n===0;$('next').disabled=n===records.length-1;
  Array.from($('nodes').children).forEach((b,k)=>active(b,k===n));
  $('teacher').href=$('student').href.replace(/studio$/,'demo/'+n);
@@ -128,7 +130,7 @@ function select(r){
 }
 function filter(){
  const unit=$('filter').value,q=$('q').value.trim().toLowerCase();
- const found=rows.filter(r=>(!unit||r.unit===unit)&&[r.id,r.code,r.topic,r.unit,r.spec.title,r.spec.goal].join(' ').toLowerCase().includes(q));
+ const found=rows.filter(r=>(!unit||r.unit===unit)&&[r.id,r.code,r.topic,r.unit,r.spec.title,r.spec.goal,...(r.spec.stages||[]).map(p=>p.goal)].join(' ').toLowerCase().includes(q));
  $('count').textContent=found.length+' / '+rows.length;
  $('menu').replaceChildren();
  for(const r of found){

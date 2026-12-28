@@ -26,7 +26,7 @@ function tests(prefix){
     assert.equal(S.labs.size,226);
     assert.deepEqual([...S.labs.keys()].sort(),Array.from(ids).sort());
   }
-  let errors=0,frames=0,actions=0;
+  let errors=0,frames=0,actions=0,phases=0;
   for(const spec of S.labs.values()){
     const {id,initial,example}=spec;
     try{
@@ -48,11 +48,20 @@ function tests(prefix){
       assert(!view.won,"starts solved");
       assert.equal(S.act(view,["!missing"]),null);
       const path=[initial];
+      if(!partial)assert(spec.stages?.length>=2,"missing inquiry");
+      if(spec.task){
+        assert.equal(S.act(view,["@next"]),null,"phase skip");
+        assert.equal(S.load(spec,JSON.stringify({proof:spec.task.example})).proof,null,"old solution accepted");
+        assert(!view.met,"starts at checkpoint");
+        assert.equal(new Set(spec.stages.map(p=>p.goal)).size,spec.stages.length,"same goal twice");
+        phases+=spec.stages.length;
+      }
       let spatial=false;
       if(!partial)assert(example.length>=2,"one action is insufficient");
       for(const action of example){
         actions++;
         assert(!view.won,"redundant step after success");
+        assert.equal(!!view.met,action[0]==="@next","early or missing checkpoint");
         const control=view.controls.get(action[0]);
         assert(control?.apply,"unavailable "+action[0]);
         if(control.kind!=="btn")spatial=true;
@@ -67,6 +76,19 @@ function tests(prefix){
         const v=render(state,.97);
         view=render(state,.37);
         assert.equal(v.won,view.won,"timing affects outcome");
+        assert.equal(v.met,view.met,"timing affects checkpoint");
+        if(action[0]==="@next"){
+          assert(!view.met&&!view.won,"starts at checkpoint");
+          assert(S.same(state.base,spec.task.initial),"instruments not restored");
+          assert(S.same(state.prior.at(-1),path.at(-2).base),"lost evidence");
+          assert.equal(S.act(view,["@next"]),null,"multiple jumps");
+          const restored=S.load(spec,JSON.stringify({actions:example.slice(0,path.length-1)}));
+          assert(S.same(state,restored.steps.at(-1).state),"checkpoint not restored");
+        }
+      }
+      if(spec.task){
+        assert.equal(state.prior.length,spec.stages.length-1,"skipped inquiry");
+        assert(example.length-state.prior.length>=4,"fewer than four instrument actions");
       }
       assert(spatial,"example never uses the apparatus");
       assert(view.won,"proof failed "+view.reading);
@@ -93,7 +115,7 @@ function tests(prefix){
       results.push(JSON.stringify([id,path,shapes]));
     }catch(e){errors++;console.error(id,e.message.slice(0,142),e.stack.split("\n")[1]);}
   }
-  console.log(prefix||"zh",S.labs.size,"studios",actions,"steps",frames,"frames",errors,"errors");
+  console.log(prefix||"zh",S.labs.size,"studios",phases,"phases",actions,"steps",frames,"frames",errors,"errors");
   assert.equal(errors,0);
   return results;
 }

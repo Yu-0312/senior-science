@@ -501,7 +501,7 @@ extension ThresholdTests {
             case 4: lab.diagnose(.b)
             case 5: lab.midpoint();lab.pulse();lab.midpoint()
             case 6: lab.setVoltage(39);lab.pulse()
-            case 7: lab.predict(true)
+            case 7: lab.predict(true); lab.tuning=false
             case 8: lab.setVoltage(80)
             case 9: lab.inspect(at:50)
             case 10: lab.setVoltage(40)
@@ -517,5 +517,130 @@ extension ThresholdTests {
         let image=try XCTUnwrap(renderer.nsImage)
         XCTAssertEqual(image.size.width,600)
         try capture(FieldNote(lab:lab),size:image.size,name:"FieldNote")
+    }
+
+    func testAllSignalArrangementsAndPowerMargins() throws {
+        for color in Beacon.wavelengths {
+            let options = Beacon.singleSlots
+            for left in options {
+                for right in options where right > left {
+                    var receiver = Beacon(wavelength:color,slots:[left,right])
+                    let threshold = (Beam.hc/Double(color)-2.30)*100
+                    let upper = Int(threshold.rounded(.down))
+                    XCTAssertFalse(receiver.test())
+                    for t in 0...80 {
+                        let row=receiver.sample(t)
+                        XCTAssertEqual(row.ticks,t)
+                        XCTAssertEqual(row.counts.count,8)
+                        XCTAssertEqual(row.signal,t<40 ? .noise : t<=upper ? .clear : .dark)
+                        for i in 0..<8 {
+                            let expected = (i == left || i == right) ? (t<=upper ? 1 : 0) :
+                                (t>=40 ? 0 : options.contains(i) ? 1 : 5)
+                            XCTAssertEqual(row.counts[i],expected)
+                        }
+                    }
+                    XCTAssertTrue(receiver.scans.isEmpty)
+                    for t in [upper+1,upper,40,39] {
+                        receiver.move(t)
+                        XCTAssertTrue(receiver.scan())
+                        if receiver.step != .balance {
+                            XCTAssertFalse(receiver.scan())
+                            XCTAssertFalse(receiver.test())
+                        }
+                    }
+                    XCTAssertEqual(receiver.channelList,"\(left+1) & \(right+1)")
+                    XCTAssertEqual(receiver.step,.balance)
+                    XCTAssertEqual(receiver.span,40...upper)
+                    let drift=try XCTUnwrap(receiver.drift)
+                    var successes=0
+                    for nominal in drift...(80-drift) {
+                        var copy=receiver
+                        copy.move(nominal)
+                        XCTAssertTrue(copy.test())
+                        let expected=(nominal-drift...nominal+drift).allSatisfy { copy.sample($0).signal == .clear }
+                        let result=try XCTUnwrap(copy.stress)
+                        XCTAssertEqual(result.passed,expected)
+                        XCTAssertFalse(copy.scan())
+                        XCTAssertFalse(copy.test())
+                        copy.move(1)
+                        if expected {
+                            successes+=1
+                            XCTAssertEqual(copy.ticks,nominal)
+                            XCTAssertEqual(copy.step,.finished)
+                            XCTAssertNotNil(copy.stress)
+                        } else if nominal != drift {
+                            XCTAssertNil(copy.stress)
+                        }
+                    }
+                    XCTAssertEqual(successes,(upper-40)%2+1)
+                }
+            }
+        }
+    }
+
+    func testPredictionRequiresNewEvidence() {
+        for predictedHigher in [true,false] {
+            var lab=DarkMeter(emitter:.a)
+            for t in [39,40,0] { lab.setVoltage(t);lab.pulse() }
+            lab.diagnose(.a)
+            lab.predict(predictedHigher)
+            XCTAssertTrue(lab.tuning)
+            XCTAssertFalse(lab.report.contains("Both blue rates stop"))
+            XCTAssertFalse(lab.receiver.test())
+            XCTAssertNil(lab.receiver.current)
+            for t in [40,39,80] {
+                lab.receiver.move(t)
+                XCTAssertTrue(lab.receiver.scan())
+            }
+            XCTAssertEqual(lab.receiver.step,.ceiling)
+            XCTAssertTrue(lab.report.contains("Both blue rates stop"))
+            for _ in 0..<7 {
+                guard let m=lab.receiver.midpoint else { break }
+                lab.receiver.move(m)
+                XCTAssertTrue(lab.receiver.scan())
+            }
+            XCTAssertEqual(lab.receiver.step,.balance)
+            XCTAssertTrue(lab.receiver.test())
+            XCTAssertEqual(lab.receiver.stress?.passed,false)
+            XCTAssertFalse(lab.report.contains("Stable:"))
+            if let span=lab.receiver.span { lab.receiver.move((span.lowerBound+span.upperBound)/2) }
+            XCTAssertTrue(lab.receiver.test())
+            XCTAssertEqual(lab.receiver.step,.finished)
+            XCTAssertTrue(lab.report.contains("Stable:"))
+            XCTAssertEqual(lab.prediction,predictedHigher)
+        }
+    }
+
+    @MainActor
+    func testReceiverAtBothWindowSizes() throws {
+        var lab=DarkMeter(emitter:.b)
+        lab.receiver=Beacon(wavelength:410,slots:[2,6])
+        lab.setVoltage(0);lab.pulse();lab.diagnose(.b)
+        for t in [40,39] { lab.setVoltage(t);lab.pulse() }
+        lab.predict(true)
+        for i in 0..<9 {
+            switch i {
+            case 1,2,3,4,5:
+                lab.receiver.move([0,39,40,80,72,73][i])
+                XCTAssertTrue(lab.receiver.scan())
+            case 6: XCTAssertTrue(lab.receiver.test())
+            case 7: lab.receiver.move(56);XCTAssertTrue(lab.receiver.test())
+            case 8: lab.tuning=false
+            default: break
+            }
+            for width in [900,1130] {
+                let size=CGSize(width:width,height:width==900 ? 610 : 730)
+                let view=LabView(mode:.dark,detector:lab).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
+                try capture(view,size:size,name:"Receiver-\(width)-\(i)")
+            }
+        }
+        let image=try XCTUnwrap(FieldNote(lab:lab).copyImage())
+        let bitmap=try XCTUnwrap(NSBitmapImageRep(data:XCTUnwrap(image.tiffRepresentation)))
+        XCTAssertEqual(bitmap.pixelsWide,1200)
+        let png=try XCTUnwrap(bitmap.representation(using:.png,properties:[:]))
+        let attachment=XCTAttachment(data:png,uniformTypeIdentifier:"public.png")
+        attachment.name="ReceiverCard.png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

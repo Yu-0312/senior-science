@@ -225,3 +225,29 @@ footer span{margin-inline-start:auto}
 .studio-code svg{width:100%;height:auto;display:block}
 .studio-share input{font-size:.89rem;width:100%;margin-bottom:14px}
 @media(max-width:390px){.heading .modes{display:flex}.heading .modes a{flex:1 0 28%}.mobile-goal{margin-top:10px}}
+
+/* Milestones in the active investigation */
+.study-path{display:flex;align-items:center;list-style:none;gap:6px;flex-wrap:wrap;padding:0;margin:16px 0 5px;font-size:.89rem;font-weight:690}
+.study-path li{display:flex;align-items:center;color:var(--dim);gap:6px}
+.study-path li+li:before{content:"";height:1px;width:20px;background:#47617f}
+.study-path [aria-current=step],.entry-stages,.pair-grid strong,.paired summary,.study-path .passed{color:var(--sea)}
+.study-path .passed{font-weight:550}
+.entry-stages{font-size:.85rem;margin-bottom:7px;font-weight:650}
+.brief{scroll-margin-top:5rem}
+.tool.btn.advance{background:var(--sea);border-color:var(--sea);color:#0a2832;font-weight:750}
+.paired{font-size:.93rem;margin:4px 0 0}
+.paired summary,.archive summary{cursor:pointer;padding:8px 0;font-weight:650}
+.paired[open]{margin-bottom:12px}
+.pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:5px 0}
+.pair-grid>div{min-width:0}
+.pair-grid .preview{margin:6px 0}
+.pair-reading{font-size:.87rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#e1eaf7}
+.journal .pair-choice{font-size:.87rem;min-height:34px;padding:4px 0}
+.archive{padding-top:10px;border-top:1px solid var(--edge);font-size:.91rem}
+@media(max-width:480px){.pair-grid{gap:7px}.pair-reading{font-size:.82rem}.study-path li+li:before{width:10px}}
+.pin.locked{opacity:.32}
+.target-brief{margin:-7px 0 13px;max-width:75ch}
+.target-brief summary{font-size:.92rem;color:var(--dim);cursor:pointer;min-height:36px;padding:6px 0}
+.target-brief .muted{padding:4px 0 10px}
+.study-path .phase-jump{background:#1c3048;border:1px solid var(--edge);color:var(--dim);font:inherit;cursor:pointer;padding:7px 11px;min-height:40px;border-radius:10px}
+.study-path .phase-jump[aria-current=step]{color:var(--sea);border-color:currentColor}

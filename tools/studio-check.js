@@ -16,10 +16,14 @@ async function run(browser){
   if(!partial)assert.equal(ids.length,226);
   assert.equal(await page.locator(".ticket").count(),ids.length);
   const query=page.locator("input[type=search]");
+  const prior=JSON.stringify({actions:[["aim",139,103],["shoot"]],proof:[["aim",139,103],["shoot"]]});
+  await page.evaluate(value=>localStorage.setItem("probe-studio-v1-projectile",value),prior);
   await query.fill("projectile");
   await page.locator('a[href="#projectile/studio"]').click();
   const board=page.locator(".apparatus");
   await board.waitFor();
+  assert(await page.locator(".archive").isVisible(),"missing previous session");
+  assert.equal(await page.locator(".solved").count(),0,"old solution bypassed inquiry");
   const sample=await page.evaluate(()=>{
     const S=ProbeLab.studio,m=S.labs.get("projectile");
     const [key,x,y]=m.example[0],c=S.frame(m,m.initial).controls.get(key);
@@ -46,7 +50,7 @@ async function run(browser){
   await page.locator('[data-action="restart"]').click();
   await page.locator('[data-action="confirm"]').click();
   let total=0;
-  for(let start=0;start<ids.length;start+=15){
+  for(let start=0;start<ids.length;start+=9){
     // Short sessions avoid browser limits on rapid same-document navigations.
     const p=await ctx.newPage();
     await p.goto(site,{waitUntil:"domcontentloaded"});
@@ -62,7 +66,7 @@ async function run(browser){
       let count=0;const failures=[];
       for(const id of group){
         try{
-          const spec=S.labs.get(id),key="probe-studio-v1-"+id;
+          const spec=S.labs.get(id),key="probe-studio-v2-"+id;
           const check=(x,text)=>{if(!x)throw Error(text);};
           const get=()=>S.load(spec);
           const safe=()=>check(document.documentElement.scrollWidth<=innerWidth+2,"mobile width");
@@ -91,6 +95,14 @@ async function run(browser){
             s=S.act(v,act);
             const actual=get().steps.at(-1).state;
             check(S.same(actual,s),name+" "+JSON.stringify(actual)+" vs "+JSON.stringify(s));
+            if(name==="@next"){
+              check(!get().proof,"checkpoint counted as completion");
+              const stage=s.prior.length;
+              check(document.querySelector(".brief").textContent===spec.stages[stage].goal,"incorrect prompt");
+              check(document.querySelector(".pair-reading").textContent===v.reading,"wrong comparison");
+              check(!document.querySelector(".paired").hidden,"comparison unavailable");
+              check(!document.querySelector(".advance"),"skip button");
+            }
             count++;
           }
           safe();check(get().proof&&document.querySelector(".solved"),"no proof");
@@ -99,20 +111,29 @@ async function run(browser){
           const nodes=document.querySelectorAll("[data-node]");
           check(nodes.length===spec.example.length+1,"teacher nodes");
           nodes[nodes.length-1].click();safe();check(document.querySelector(".solved"),"demo failed");
+          const milestones=document.querySelectorAll(".phase-jump");
+          check(milestones.length===spec.stages.length,"missing milestones");
+          for(const [idx,node] of Array.from(milestones).entries()){
+            node.click();
+            check(document.querySelector(".brief").textContent===spec.stages[idx].goal,"teacher jump");
+          }
           nodes[0].click();check(!document.querySelector(".solved")&&localStorage.getItem(key)===saved,"teacher isolation");
         }catch(e){failures.push(id+" "+e.message);}
       }
       return [count,failures];
-    },ids.slice(start,start+15));
+    },ids.slice(start,start+9));
     total+=stats[0];errors.push(...stats[1]);await p.close();
-    console.log(engine,Math.min(start+15,ids.length),stats[1]);
+    console.log(engine,Math.min(start+9,ids.length),stats[1]);
   }
   // The primer tab is still on this exact URL. Reload to get the newer attempt.
   await page.reload({waitUntil:"domcontentloaded"});
   await page.locator(".maker.solved").waitFor();
-  const transcript=()=>page.evaluate(()=>localStorage.getItem("probe-studio-v1-projectile"));
-  const before=await transcript();
+  const transcript=()=>page.evaluate(()=>localStorage.getItem("probe-studio-v2-projectile"));
   const push=async name=>page.locator('[data-action="'+name+'"]').click();
+  const before=await transcript();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("probe-studio-v1-projectile")),prior);
+  await push("compare-1");assert(await page.locator(".pair-grid").isVisible());
+  assert.equal(await transcript(),before);
   await push("proof");await push("previous-frame");
   assert.equal(await page.locator(".maker.solved").count(),0);
   assert(await page.locator(".tool.drag").first().isDisabled());

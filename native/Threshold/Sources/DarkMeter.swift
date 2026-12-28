@@ -32,6 +32,8 @@ struct DarkMeter {
             setting.label + "   A " + (a ? "on" : "off") + "  B " + (b ? "on" : "off")
         }
     }
+    var receiver = Beacon()
+    var tuning = false
     private let emitter: Channel
     private(set) var dial = Setting()
     private(set) var shots: [Observation] = []
@@ -118,6 +120,7 @@ struct DarkMeter {
     mutating func predict(_ increases: Bool) {
         guard stage == .complete, prediction == nil else { return }
         prediction = increases
+        tuning = true
     }
     var report: String {
         var lines = ["Threshold • The dark meter"] + shots.map(\.summary)
@@ -126,8 +129,9 @@ struct DarkMeter {
             lines.append("A · \(metal(.a)!.rawValue)    B · \(metal(.b)!.rawValue)")
             lines.append("Stopping potential at 460 nm · " + interval)
         }
-        if prediction != nil {
-            lines.append("Five times the photon rate leaves the energy per photon unchanged. The stopping potential stays the same.")
+        if let prediction {
+            lines.append("My prediction for five times the photon rate: " + (prediction ? "Higher" : "The same"))
+            lines += receiver.notes
         }
         return lines.joined(separator: "\n")
     }

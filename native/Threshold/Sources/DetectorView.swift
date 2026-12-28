@@ -12,7 +12,7 @@ struct DetectorView: View {
         case .investigate: "Two dark meters."
         case .explain: "Which one escaped?"
         case .measure: "Catch the turn."
-        case .complete: lab.prediction == nil ? "One last prediction." : "Two kinds of zero."
+        case .complete: lab.prediction == nil ? "Make a prediction." : "Two kinds of zero."
         }
     }
     private var chapter: String {
@@ -24,6 +24,11 @@ struct DetectorView: View {
         }
     }
     var body: some View {
+        if lab.tuning {
+            ReceiverView(lab:$lab,copy:copyCard,copied:copied,announce:announce)
+        } else { tubes }
+    }
+    private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
                 FlightView(lab:lab,paused:paused)
@@ -147,8 +152,12 @@ struct DetectorView: View {
                 .font(.callout).foregroundStyle(Color.sea)
         case .complete:
             interval
-            if let answer=lab.prediction {
-                Text(answer ? "More photons can free more electrons, but no single photon brings more energy." : "Exactly. Each photon still carries the same energy.").foregroundStyle(Color.sea)
+            if lab.prediction != nil {
+                if lab.receiver.step == .finished {
+                    Text("You isolated two violet pulses from a brighter blue background.").foregroundStyle(Color.sea)
+                } else {
+                    Text("Your first prediction is saved. Use the receiver to test it.").foregroundStyle(Color.sea)
+                }
                 Text(lab.scrub != nil ? lab.flightTip : "The fastest electron has 0.395 eV to spare. A brake of 0.40 V stops it. Magnesium never released one under blue light.")
                 Text("You separated escape from arrival using a controlled test.").foregroundStyle(Color.secondaryInk)
             } else {
@@ -192,7 +201,7 @@ struct DetectorView: View {
                     Button("Set blue light · Brake off") {
                         lab.setLamp(.blue)
                         lab.setVoltage(0)
-                    }.buttonStyle(ChoiceStyle(primary:true))
+                    }.buttonStyle(ChoiceStyle(primary:lab.shots.count>1))
                 }
             } else if !lab.canMeasure && stage == .measure {
                 Button("Set midpoint") { lab.midpoint() }
@@ -223,20 +232,22 @@ struct DetectorView: View {
                     Button("The same") { lab.predict(false) }.buttonStyle(ChoiceStyle())
                 }
             } else {
-                Button {
-                    let board=NSPasteboard.general
-                    let renderer=ImageRenderer(content:FieldNote(lab:lab))
-                    renderer.scale=2
-                    let item=NSPasteboardItem()
-                    item.setString(lab.report,forType:.string)
-                    if let data=renderer.nsImage?.tiffRepresentation { item.setData(data,forType:.tiff) }
-                    board.clearContents()
-                    copied=board.writeObjects([item])
-                    if copied { announce("Lab card copied") }
-                } label: { Label(copied ? "Copied" : "Copy lab card",systemImage:"doc.on.doc") }
-                    .buttonStyle(ChoiceStyle(primary:true))
+                Button(lab.receiver.step == .finished ? "View field report" : "Continue receiver test") {
+                    lab.tuning=true
+                }.buttonStyle(ChoiceStyle(primary:true))
             }
         }
+    }
+    private func copyCard() {
+        guard lab.receiver.step == .finished else { return }
+        let board=NSPasteboard.general
+        let image=FieldNote(lab:lab).copyImage()
+        let item=NSPasteboardItem()
+        item.setString(lab.report,forType:.string)
+        if let data=image?.tiffRepresentation { item.setData(data,forType:.tiff) }
+        board.clearContents()
+        copied=board.writeObjects([item])
+        announce(copied ? "Field report copied" : "Could not copy the report")
     }
     private func announce(_ message:String) {
         guard let window=NSApp.keyWindow,NSWorkspace.shared.isVoiceOverEnabled else { return }
@@ -247,6 +258,11 @@ struct DetectorView: View {
 
 struct FieldNote: View {
     let lab: DarkMeter
+    @MainActor func copyImage() -> NSImage? {
+        let renderer=ImageRenderer(content:self)
+        renderer.scale=2
+        return renderer.nsImage
+    }
     var body: some View {
         VStack(alignment:.leading,spacing:17) {
             HStack {
@@ -255,7 +271,7 @@ struct FieldNote: View {
                 Text("\(lab.shots.count) PULSES")
             }.font(.headline.monospaced()).foregroundStyle(Color.sea)
             Text("Two kinds of zero.").font(.largeTitle.bold())
-            Text("Same blue light. Tube \(lab.source ?? "") released electrons that the field sent back. The other surface held on to them.")
+            Text("Same blue light. Tube \(lab.source ?? "") released electrons that the field sent back. The other surface held on to them.").fixedSize(horizontal:false,vertical:true)
             ForEach([80,0,lab.low,lab.high],id:\.self) { voltage in
                 if let shot=lab.shots.first(where:{$0.setting == DarkMeter.Setting(ticks:voltage)}) {
                     HStack {
@@ -269,7 +285,15 @@ struct FieldNote: View {
                 }
             }
             Text(lab.interval).font(.title.bold()).foregroundStyle(Color.sea)
-            Text("Changing the photon rate alone leaves this voltage unchanged.").foregroundStyle(Color.secondaryInk)
+            if let stress=lab.receiver.stress,stress.passed,let drift=lab.receiver.drift {
+                Text("Sodium receiver  /  " + String(lab.receiver.wavelength) + " nm").font(.headline)
+                Text("My 5× prediction: " + (lab.prediction == true ? "Higher" : "The same") + ". Both blue rates stopped at the same boundary.").fixedSize(horizontal:false,vertical:true)
+                if let span=lab.receiver.span {
+                    Text("Clean window: " + DarkMeter.volts(span.lowerBound) + " to " + DarkMeter.volts(span.upperBound))
+                }
+                Text("Pulses " + lab.receiver.channelList + " survived at both extremes.").foregroundStyle(Color.secondaryInk)
+                Text(DarkMeter.volts(stress.center)+" ± "+DarkMeter.volts(drift)).font(.title2.bold()).foregroundStyle(Color.sea)
+            }
         }.monospacedDigit().padding(30).frame(width:600).foregroundStyle(Color.white).background(Color.ink)
     }
 }

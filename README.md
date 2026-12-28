@@ -53,6 +53,10 @@
 
 [動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也能用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。過關之後可繼續嘗試並回放先前的成功紀錄。
 
+每題先做一至多個探究，再完成實作挑戰。例如在「穿窗進籃」先找一條射程夠遠卻撞牆的軌跡，再調整拋射條件。取得證據後按「保留讀數」，下一階段會用同一組器材重新開始。「並排比較」可檢查前一階段或指定紀錄的圖和讀數。「重試本階段」保留前段證據。舊版實作紀錄可在該題下載，分段探究會另外儲存。
+
+[逐題複核](docs/inquiry-review.md) 列出每題調整原因和抽樣結果。可用 `node tools/audit-inquiry.js` 重跑同一組隨機操作，或傳入舊版的 `js/missions` 資料夾比對。
+
 | 實作 | 可以怎麼做 |
 | --- | --- |
 | [雙塔合奏](https://senior-science.vercel.app/missions.html#freefall/studio) | 分別決定兩球的放手時機，讓不同高度的球同拍觸地 |
@@ -78,7 +82,7 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-[Threshold 4 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，逐格查看電子路徑與動能，並用實測夾出截止電壓。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
+[Threshold 5 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，逐格查看電子路徑與動能，並用實測夾出截止電壓。接著用鈉接收器在藍光干擾中找出兩個微弱紫光脈衝，量出有效範圍並驗證電源波動時仍能保留訊號。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
 
 <a id="principles"></a>
 

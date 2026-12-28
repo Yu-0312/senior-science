@@ -46,7 +46,23 @@
     el("span","kicker",name,teacher?"LIVE DEMO":"INTERACTIVE LAB");
     el("h1","",name,spec.title);
     modes(heading,origin,teacher?"demo":"studio");
-    el("p","story brief",wrap,spec.goal);
+    const path=el("ol","study-path",wrap);
+    const brief=el("p","story brief",wrap,spec.goal);
+    brief.tabIndex=-1;
+    const phases=spec.stages||[spec];
+    const phaseLabel=i=>i===phases.length-1?"実践課題":"探究 "+(i+1);
+    const markers=phases.map((part,i)=>{
+      const item=el("li","",path);
+      if(!teacher)return item;
+      const node=samples.findIndex(step=>step.state.prior?.length===i);
+      const jump=button(item,"phase-jump",phaseLabel(i),()=>replay(Math.max(0,node)),"phase-"+i);
+      jump.title=part.goal;
+      return jump;
+    });
+    const destination=el("details","target-brief",wrap);
+    el("summary","",destination,"最後の実践課題を確認する");
+    el("p","muted",destination,spec.goal);
+    let lastPhase=-1,bookmark=null;
     const warning=el("div","warning conflict",wrap);warning.hidden=true;
     warning.setAttribute("role","alert");
     const message=el("span","",warning);
@@ -60,6 +76,17 @@
     const svg=diagram(board);
     const pins=el("div","pins",board);pins.setAttribute("aria-hidden","true");
     const dial=el("div","readings",bench);
+    // Compare against any recorded observation. Draw a still frame, never another timer.
+    const paired=el("details","paired",bench);
+    const compareLabel=el("summary","",paired);
+    const compareBody=el("div","pair-grid",paired);
+    const panels=["比較元","いま"].map(text=>{
+      const p=el("div","",compareBody);
+      const label=el("strong","",p,text);
+      const image=diagram(el("div","preview",p));
+      const value=el("div","pair-reading",p);
+      return {label,image,value};
+    });
     const instruction=el("p","caption",bench);
     const controls=el("div","instrument-controls",bench);
     const precision=el("div","precision",bench);
@@ -67,6 +94,10 @@
     const arrows=el("div","arrows",precision);
     const edits=el("div","small-actions edits",bench);
     const undo=button(edits,"link","↶ 一つ戻す",()=>back(steps.length-2),"undo");
+    const retry=button(edits,"link","この段階をやり直す",()=>{
+      const cut=steps.findLastIndex(step=>step.action?.[0]==="@next");
+      if(cut>0)back(cut);
+    },"retry-stage");
     const restart=button(edits,"link","やり直す",()=>{ask.hidden=false;cancel.focus({preventScroll:true});},"restart");
     const ask=el("div","small-actions",bench);ask.hidden=true;
     el("span","",ask,"今回の操作を消去しますか？");
@@ -86,6 +117,18 @@
     const save=link(row,"link","記録を保存","#");
     save.download=id+"-studio.txt";
     const log=el("ol","transcript",journal);
+    if(!teacher){
+      const old=S.previous(spec);
+      if(old){
+        const box=el("details","archive",journal);
+        el("summary","",box,old.complete?"前の版で達成 · 記録を見る":"前の版の実践記録");
+        el("p","muted",box,"新たに探究の段階が加わりました。以前の記録は保存され、元の操作をダウンロードできます。");
+        const last=old.steps.at(-1);
+        if(old.complete)el("p","",box,S.frame(old.task,last.state).reading);
+        const down=link(box,"link","元の操作をダウンロード","data:application/json;charset=utf-8,"+encodeURIComponent(JSON.stringify({id,actions:old.actions})));
+        down.download=id+"-v1.json";
+      }
+    }
     let playback=null;
     const restore=button(journal,"chip","成功時の操作を確認",()=>{
       review=true;playback=S.history(spec,proof);steps=playback;sync();
@@ -124,7 +167,43 @@
       if(S.same(state,current.state)){
         select(selected);live.textContent=view.reading;return;
       }
-      steps.push({state,action,label:c.label});demo=-1;sync(true);
+      steps.push({state,action,label:action[0]==="@next"?"次の段階の開始":c.label});demo=-1;sync(true);
+      if(action[0]==="@next"){
+        brief.focus({preventScroll:true});
+        if(brief.getBoundingClientRect().top<0)brief.scrollIntoView({block:"start"});
+        live.textContent=brief.textContent;
+      }
+    }
+    function comparison(){
+      const idx=current.state.prior?.length||0;
+      const entered=idx!==lastPhase;
+      if(entered){
+        help=false;bookmark=null;
+        paired.open=false;
+        lastPhase=idx;
+      }
+      brief.textContent=phases[idx].goal;
+      destination.hidden=idx===phases.length-1;
+      markers.forEach((b,i)=>{
+        b.setAttribute("aria-current",i===idx?"step":"false");
+        const passed=i<idx||i===idx&&(view.met||view.won);
+        b.classList.toggle("passed",passed);
+        if(teacher)b.parentElement.setAttribute("aria-current",i===idx?"step":"false");
+        b.textContent=(passed?"✓ ":"")+phaseLabel(i);
+      });
+      const start=steps.findLastIndex(step=>step.action?.[0]==="@next");
+      retry.hidden=review||start<=0||start===steps.length-1;
+      if(!steps.includes(bookmark)||bookmark===current)bookmark=null;
+      const ref=bookmark||steps[start>0?start-1:0];
+      paired.hidden=steps.length===1;
+      if(paired.hidden)return;
+      const number=steps.indexOf(ref);
+      const name=bookmark?"記録 "+number:idx?"前の段階":"始点";
+      const read=S.frame(spec,ref.state,panels[0].image).reading;
+      panels[0].label.textContent=name;
+      panels[0].value.textContent=read;
+      panels[1].value.textContent=S.frame(spec,current.state,panels[1].image).reading;
+      compareLabel.textContent="並べて比較 · "+name+" ↔ "+"いま";
     }
     function feedback(){
       const full=steps.length>S.limit;
@@ -134,10 +213,14 @@
       result.textContent=done?"✓ 実験成功":review?"成功時の操作を確認":full?"記録が上限に達しました":proof?"達成済み・さらに探究":steps.length>1?"変化を観察しよう":"図を操作しよう";
       reason.textContent=done?spec.why:full?"記録をダウンロードしてから、もう一度試せます。":help?view.hint:steps.length>1?current.label+" · "+view.reading:
         [...view.controls.values()].filter(c=>c.apply).map(c=>c.label).join("  ·  ");
-      tip.hidden=done||full;tip.textContent=help?"ヒントを閉じる":"ヒントを見る";
+      if(view.met&&!full){
+        result.textContent="手がかりを発見";
+        reason.textContent="この値を記録すると器具が初期状態に戻ります。次の実験で何が変わるか調べましょう。";
+      }
+      tip.hidden=done||full||view.met;tip.textContent=help?"ヒントを閉じる":"ヒントを見る";
       tip.setAttribute("aria-pressed",String(help));
       next.hidden=!done||teacher;
-      badge.textContent=done?"✓ 実験成功":review?"成功時の操作を確認":teacher?"投影用の実験":"操作パネル";
+      badge.textContent=view.met?"✓ 手がかりを発見":done?"✓ 実験成功":review?"成功時の操作を確認":teacher?"投影用の実験":"操作パネル";
       undo.disabled=restart.disabled=review||steps.length<2;
       restore.hidden=teacher||review||!proof;
       replayBar.hidden=!review;
@@ -197,16 +280,25 @@
     }else demoBox.hidden=true;
     function history(){
       log.replaceChildren();log.scrollTop=0;
-      const lines=[spec.title,spec.goal];
+      const lines=[spec.title,phases[0].goal];
       const ordered=[];
       steps.forEach((step,i)=>{
         if(i===0)return;
         const read=S.frame(spec,step.state).reading;
+        if(step.action[0]==="@next")lines.push("",phases[step.state.prior.length].goal);
         lines.push(i+" · "+step.label+"  "+read);
         if(i<steps.length-24)return;
         const item=el("li","",null);
         el("strong","",item,i+" · "+step.label);
         el("p","muted",item,read);
+        if(step!==current){
+          const b=button(item,"link pair-choice",bookmark===step?"比較を解除":"この記録と比較",()=>{
+            bookmark=bookmark===step?null:step;
+            comparison();history();
+            paired.open=true;compareLabel.focus();
+          },"compare-"+i);
+          b.setAttribute("aria-pressed",String(bookmark===step));
+        }
         ordered.push(item);
       });
       if(steps.length===1)el("li","muted",log,"操作ごとに測定値を記録します。ドラッグは指を離すまでが１回です。");
@@ -225,6 +317,7 @@
         mark.style.left=c.x/4.8+"%";mark.style.top=c.y/2.4+"%";
         mark.classList.toggle("selected",c.key===selected);
         mark.title=c.label;
+        if(!c.apply)mark.classList.add("locked");
       }
       return frame;
     }
@@ -258,17 +351,18 @@
           if(c.kind==="drag"){select(c.key);focusKey(c.key);}
           else apply([c.key]);
         });
+        if(c.key==="@next")b.classList.add("advance");
         b.dataset.tool=c.key;b.dataset.kind=c.kind;
         b.disabled=!c.apply||!ready();
         if(c.kind==="drag"){
-          if(!firstDrag)firstDrag=c.key;
+          if(c.apply&&!firstDrag)firstDrag=c.key;
           b.onkeydown=keys;
         }
       }
-      select(view.controls.get(selected)?.kind==="drag"?selected:firstDrag);
-      feedback();history();nodeURL();
+      select(view.controls.get(selected)?.kind==="drag"&&view.controls.get(selected).apply?selected:firstDrag);
+      comparison();feedback();history();nodeURL();
       live.textContent=view.reading+(view.won?" · "+spec.why:"");
-      if(focus)focusKey(focus);
+      if(focus&&focus!=="@next")focusKey(focus);
     }
     function animate(){
       cancelAnimationFrame(request);

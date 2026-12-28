@@ -12,6 +12,8 @@
 		D028B60511F7AA52177F08C2 /* FlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F2 /* FlightView.swift */; };
 		D028B60511F7AA52177F08C1 /* DetectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F1 /* DetectorView.swift */; };
 		D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F0 /* DarkMeter.swift */; };
+		AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */; };
+		AA2FA35DB8F661C70B7ACAB5 /* ReceiverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */; };
 		522B62EEAA616556ADE20F19 /* ThresholdApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18A7A22485F2A0A2F6216B77 /* ThresholdApp.swift */; };
 		5C5D393EE95E0BBB7899B860 /* TwinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DA2BFE0F3242FB8CC82E153 /* TwinView.swift */; };
 		6A0F84AE2B12810F52A159F4 /* Notebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = F559C51429069ECC1A2D34C3 /* Notebook.swift */; };
@@ -43,6 +45,8 @@
 		C09B4528F121B0254B0022F2 /* FlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightView.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F1 /* DetectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectorView.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F0 /* DarkMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkMeter.swift; sourceTree = "<group>"; };
+		AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Beacon.swift; sourceTree = "<group>"; };
+		AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverView.swift; sourceTree = "<group>"; };
 		7A40533A4B452E7EA607C821 /* Spectrum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spectrum.swift; sourceTree = "<group>"; };
 		8010963FCA06C265378ECEF0 /* Threshold.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Threshold.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		94D33D0BA874250BC4706484 /* ThresholdTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ThresholdTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -94,6 +98,8 @@
 				C09B4528F121B0254B0022F2 /* FlightView.swift */,
 				C09B4528F121B0254B0022F1 /* DetectorView.swift */,
 				C09B4528F121B0254B0022F0 /* DarkMeter.swift */,
+				AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */,
+				AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */,
 				1DA2BFE0F3242FB8CC82E153 /* TwinView.swift */,
 			);
 			path = Sources;
@@ -203,6 +209,8 @@
 				D028B60511F7AA52177F08C2 /* FlightView.swift in Sources */,
 				D028B60511F7AA52177F08C1 /* DetectorView.swift in Sources */,
 				D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */,
+				AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */,
+				AA2FA35DB8F661C70B7ACAB5 /* ReceiverView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -328,7 +336,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -349,7 +357,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.0;
+				MARKETING_VERSION = 5.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -396,7 +404,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -411,7 +419,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.0;
+				MARKETING_VERSION = 5.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

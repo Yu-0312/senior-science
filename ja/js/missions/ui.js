@@ -124,7 +124,7 @@
         const m=cases.get(id), item=lesson.get(id);
         const spec=studio?kit.studio.labs.get(id):null;
         return m && (!studio||spec) && (!unit || item.unit === unit) && (studio || !type || m.kind === type) && (!todo || !solved.has(id)) &&
-          [id,pad(item.no),item.title,item.unit,m.title,m.story,m.x,...m.y,m.goal,spec?.title,spec?.goal].join(" ").toLowerCase().includes(find.trim().toLowerCase());
+          [id,pad(item.no),item.title,item.unit,m.title,m.story,m.x,...m.y,m.goal,spec?.title,spec?.goal,...(spec?.stages||[]).map(p=>p.goal)].join(" ").toLowerCase().includes(find.trim().toLowerCase());
       });
       count.textContent = rows.length+" / "+cases.size;
       if (!rows.length) {
@@ -148,7 +148,8 @@
           if(studio)el("div","preview",a).dataset.preview=id;
           el("h3","",a,studio?spec.title:m.title);
           if(!studio)el("p","muted",a,info.title);
-          el("p","question",a,studio?spec.goal:m.goal);
+          if(spec?.stages)el("div","entry-stages",a,spec.stages.length+" 段階 · "+"証拠を集めてから挑戦");
+          el("p","question",a,studio?spec.stages?.[0].goal||spec.goal:m.goal);
         }
       }
       if(studio)cleanup=kit.studio.previews(lists);

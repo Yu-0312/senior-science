@@ -49,7 +49,7 @@ struct LabView: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 404)
                     .accessibilityLabel("Lab mode")
                 Spacer()
-                if mode != .twins && (mode != .dark || detector.scrub == nil) {
+                if mode != .twins && (mode != .dark || (detector.scrub == nil && !detector.tuning)) {
                 Button { paused.toggle() } label: { Label(reduceMotion ? "Still" : paused ? "Play" : "Pause", systemImage: reduceMotion || paused ? "play.fill" : "pause.fill") }
                     .keyboardShortcut("p", modifiers: [])
                     .disabled(reduceMotion || (quiz && experiment.answer == nil && mode == .guided))
