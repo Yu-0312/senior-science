@@ -54,7 +54,7 @@
     const hot=PL.col("danger"),cold=PL.col("accent-2");
     for (const [x,b,T,col,name] of [[hx,hp,Th,hot,"熱水 1.4m"],[cx2,benchY,Tc,cold,"冷水 m"]]){
       TX(ctx,T+"°C",x,b-bh-65*s,12,"center",col);
-      TX(ctx,name,x,benchY+33*s,11,"center",col);
+      TX(ctx,W<430?(T===Th?"1.4 m":"m"):name,x,benchY+33*s,11,"center",col);
     }
     const q0=clamp(k.once(7.2)/7,0,1), at=T=>Te+(T-Te)*Math.exp(-q0/.16);
     k.cv.state={q:q0};
@@ -87,8 +87,8 @@
       ctx.fillStyle = p[1]; ctx.beginPath(); ctx.arc(X(q0), Y(T(q0)), 4 * s, 0, PL.TAU); ctx.fill(); ctx.restore();
       if (p[0] === Th) k.obj(X(q0), Y(T(q0)));
     });
-    TX(ctx, "1.4m·c·(Tₕ − T) = m·c·(T − Tc)", W - 16*s,42*s,11,"right");
-    TX(ctx, q0===0 ? "1.4 |ΔTₕ| = |ΔTc|" : "1.4 × " + PL.fmt(Th-at(Th),1) + " ≈ " + PL.fmt(at(Tc)-Tc,1) + " °C", (gx0+gx1)/2,benchY+33*s,11,"center");
+    TX(ctx, W<430?"1.4 (Tₕ − T) = T − Tc":"1.4m·c·(Tₕ − T) = m·c·(T − Tc)", W - 16*s,Math.min(42*s,probeTop-45*s-16),11,"right");
+    TX(ctx, q0===0 ? "1.4 |ΔTₕ| = |ΔTc|" : "1.4 × " + PL.fmt(Th-at(Th),1) + " ≈ " + PL.fmt(at(Tc)-Tc,1) + " °C", x0+cw/2,benchY+33*s,11,"center");
     label(ctx, 20, 18, "平衡溫度", PL.fmt(Te, 1) + " °C", c);
   };
 
@@ -124,12 +124,14 @@
       TX(ctx, "光電閘 " + (i ? "B" : "A"), gx, sy - 38 * s, 10, "center", null, 0);
     });
     const dt = 1200/v * (u<.32 ? 1 : Math.min(1,(u-.32)/.46));
-    AP.lcd(ctx, x0 + .55*Ls - 69*s, benchY - 40*s, 138*s, 26*s, (u<.32?"推算 ":"Δt ") + PL.fmt(dt, dt < 10 ? 2 : 1) + " ms", { color: "rgb(255,200,110)" });
+    const clockWidth=Math.min(.43*Ls,Math.max(112,154*s)),clockHeight=Math.max(19,26*s);
+    AP.lcd(ctx, x0+.55*Ls-clockWidth/2, benchY-clockHeight-5*s,clockWidth,clockHeight,
+      (u<.32?"推算 ":"Δt ") + PL.fmt(dt, dt < 10 ? 2 : 1) + " ms", { color:"rgb(255,200,110)",align:"center" });
     const y=sy-76*s;
     D.line(ctx,x0+.32*Ls,y,x0+.78*Ls,y,c,1.6);
     for(const a of [.32,.78]) D.line(ctx,x0+a*Ls,y-5*s,x0+a*Ls,y+22*s,c);
-    TX(ctx, "A→B 相距 1.2 m（動畫已放慢）", x0 + 0.55 * Ls, y-8*s, 10, "center", PL.col("text-dim"), 0);
-    TX(ctx, "張力 T = " + PL.fmt(T, 0) + " N（約掛 " + PL.fmt(m, 1) + " kg）", x1 - 20 * s, benchY + 34 * s, 11, "right");
+    TX(ctx, "A→B 相距 1.2 m（動畫已放慢）", x0 + 0.55 * Ls, y-12*s, 10, "center", PL.col("text-dim"), 0);
+    TX(ctx, "張力 T = " + PL.fmt(T, 0) + " N（約掛 " + PL.fmt(m, 1) + " kg）", x1 - 31 * s, benchY + 34 * s, 11, "right");
     TX(ctx, "線密度 μ = " + PL.fmt(mu, 1) + " g/m（" + (mu < 1 ? "釣魚線" : mu < 5 ? "棉線" : "粗繩") + "）", W - 16 * s, 44 * s, 11, "right");
     TX(ctx, "v = √(T/μ) = " + PL.fmt(v, 1) + " m/s", W - 16 * s, 64 * s, 12.5, "right");
     label(ctx, 20, 18, "波速 v", PL.fmt(v, 1) + " m/s", c);
@@ -175,45 +177,33 @@
     }
     AP.microphone(ctx, mcx, benchY, 58 * s, -1);
     const ox = W * .602, ow = W - ox - 16 * s, oy = Math.max(24, 31*s), oh = benchY - oy - 2;
-    AP.cable(ctx, [{ x: mcx, y: benchY - 3 * s }, { x: ox + 14 * s, y: benchY - 3 * s }], "rgb(40,44,52)", 2.4 * s, 2);
-    // The scope's own bezel is too narrow for the Japanese name. Label the full instrument.
-    // Narrow cabinets have one column of controls rather than two overlapping rows.
-    const narrow = ow < 240, panel = ow*.2;
-    if (narrow) {
-      ctx.save(); ctx.beginPath(); ctx.rect(ox - 2, oy - 2, ow - panel + 2, oh + 7); ctx.clip();
-    }
     const scr = AP.oscilloscope(ctx, ox, oy, ow, oh, {});
-    if (narrow) {
-      ctx.restore(); ctx.save();
-      const x = ox + ow - panel*.5, radius = Math.min(8, panel*.27, oh*.103);
-      ctx.fillStyle = isL() ? "#a5b3c4" : "#434d5b";
-      AP.rrPath(ctx, x - panel*.5 - 3, oy, panel + 3, oh, 4); ctx.fill();
-      for (const [j, angle] of [-.91,.67,-2].entries()) {
-        const y = oy + oh*(.17 + j*.225);
-        D.disc(ctx,x,y,radius,{fill:"#202a36",stroke:"#8594a8",width:1.1});
-        D.line(ctx,x,y,x+radius*.8*Math.cos(angle),y+radius*.8*Math.sin(angle),"#e3ebf2",1.4);
-      }
-      for (const d of [-1,1]) D.disc(ctx,x+d*panel*.21,oy+oh*.86,Math.min(4.4,panel*.13),{
-        fill:d<0?"#eabd41":"#40c1d8",stroke:"#2d3b47",width:1.3});
-      ctx.restore();
-    }
+    const input = scr.ports[0], leadY = benchY + 2;
+    AP.cable(ctx,[{x:mcx,y:benchY-3*s},{x:mcx+16*s,y:leadY},{x:input.x,y:leadY},input],"#657487",Math.max(1.9,2.3*s),1);
     TX(ctx, "示波器", ox + ow/2, oy - 6, 12, "center");
-    const cyc = f * .005, ym = scr.y + scr.h/2, amplitude = Math.max(1, Math.min(scr.h*.34, scr.h/2 - 17));
+    const cyc=f*.005, ym=scr.y+(scr.h+15)/2;
+    const amplitude=Math.max(1,(scr.h-25)/2);
     const ya = pa * amplitude;
     // Power-supply insets and knob size track its actual housing, including on a phone.
     const unit = Math.max(.6, Math.min(1, gw/116, gh/56)), knob = clamp(gh*.15, 5*unit, 10);
     put(st, 0, gx + gw - 11*unit - knob, gy + 10*unit + clamp(gh*.36, 12*unit, 24)/2);
-    put(st, 1, scr.x + scr.w * .6, ym - ya, (x, y) => 2 * (ym - y) / amplitude);
+    // A stable calibration cursor remains available even if the 5 ms
+    // window contains less than a cycle and no crest is visible.
+    const cursor=scr.x+scr.w*.82;
+    put(st,1,cursor,ym-ya,(x,y)=>2*(ym-y)/amplitude);
+    D.line(ctx,scr.x,ym,scr.x+scr.w,ym,"#61a998",.85,[3,3]);
+    D.line(ctx,cursor,ym,cursor,ym-ya,"#80ffdb",1.5);
     ctx.save(); ctx.strokeStyle = "rgb(255,226,90)"; ctx.shadowColor = "rgba(255,226,90,0.8)"; ctx.shadowBlur = 5; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = 0; i <= 240; i++) { const q = i / 240, x = scr.x + q * scr.w, y = scr.y + scr.h / 2 - ya * Math.sin(PL.TAU * (q * cyc - phase)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    for (let i = 0; i <= 240; i++) { const q = i / 240, x = scr.x + q * scr.w, y = ym - ya * Math.sin(PL.TAU * (q * cyc - phase)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
     ctx.stroke(); ctx.restore();
+    D.disc(ctx,cursor,ym-ya,3.4,{fill:"#80ffdb",stroke:"#0a4644"});
     D.text(ctx, "5 ms   n=" + PL.fmt(cyc, 1), scr.x + scr.w/2, scr.y + 13, {
       align:"center", maxWidth:scr.w, color:"#b2f4d1", size:11, halo:false });
     const levelW = Math.min(W*.202, Math.max(76, 100*s)), levelH = Math.max(21, 26*s);
     const levelY = benchY - Math.max(108*s, 51) - levelH;
     AP.lcd(ctx, mcx - levelW/2, levelY, levelW, levelH, PL.fmt(db, 1) + " dB", { color: "rgb(255,190,110)", align:"center" });
     TX(ctx, "聲級計", mcx, levelY - 6, 11, "center");
-    TX(ctx, "λ = "+PL.fmt(343/f,2)+" m", Math.min(W*.277, mcx - levelW/2 - 47), levelY + levelH*.48, 12, "center");
+    TX(ctx, "λ = "+PL.fmt(343/f,2)+" m", Math.min(W*.277, mcx - levelW/2 - 47), levelY - 5, 12, "center");
     const n = Math.round(12 * Math.log2(f / 440)) + 57, pc = ((n % 12) + 12) % 12, oct = Math.floor(n / 12);
     const panelY = benchY + 7, panelH = Math.min(117, H - panelY - 7);
     const kx0 = W*.028 + 5, ky0 = panelY + 8, kw = W*.219/7, kh = panelH - 16;
@@ -314,7 +304,7 @@
     AP.outdoor(ctx, W, H, gy, { t, city: true, hills: true, sunX: W * 0.6 });
     const r=f*Tb, lag=Math.atan2(.3*r,1-r*r)-Math.atan(.3*r);
     const ph=TAU*f*t/2, ag=8*s, xg=ag*Math.sin(ph), xb=R*ag*Math.sin(ph-lag);
-    const bx = W * 0.34, bw = 150 * s, nF = 8, fh = 26 * s, padH = (8 + 26 * fr(Tb, cfg.b)) * s, fy = gy - 12 * s;
+    const bx = W * 0.26, bw = 150 * s, nF = 8, fh = 26 * s, padH = (8 + 26 * fr(Tb, cfg.b)) * s, fy = gy - 12 * s;
     ctx.fillStyle = L ? "#b9b4aa" : "#55524c"; ctx.fillRect(bx - bw / 2 - 26 * s + xg, fy, bw + 52 * s, 16 * s);
     for (let i = 0; i < 4; i++) {
       const px = bx - bw / 2 + 14 * s + i * (bw - 28 * s) / 3, pw = 22 * s, x0 = px + xg, x1 = px + xb;
@@ -341,12 +331,34 @@
     for (let i = 0; i < 5; i++) { const x = 30 * s + i * W / 5 + xg * 1.5; ctx.beginPath(); ctx.moveTo(x, gy + 10 * s); ctx.quadraticCurveTo(x + 6 * s, gy + 4 * s, x + 12 * s, gy + 10 * s); ctx.quadraticCurveTo(x + 18 * s, gy + 16 * s, x + 24 * s, gy + 10 * s); ctx.stroke(); }
     ctx.restore();
     D.arrow(ctx, bx + xg - 30 * s, gy + 30 * s, bx + xg + 30 * s, gy + 30 * s, { color: "#e0843a", width: 2.4, head: 7 }); D.arrow(ctx, bx + xg + 30 * s, gy + 30 * s, bx + xg - 30 * s, gy + 30 * s, { color: "#e0843a", width: 2.4, head: 7 });
-    TX(ctx, "地面左右搖晃 " + PL.fmt(f, 2) + " Hz", bx + 44 * s, gy + 34 * s, 11);
-    TX(ctx, "隔震墊（週期 " + PL.fmt(Tb, 2) + " s）", bx + bw / 2 + 36 * s, fy - padH / 2 + 4, 10.5);
-    AP.dial(ctx, W - 90 * s, H * 0.4, 48 * s, R / 4, { max: 4, unit: "倍", majors: 4 });
-    TX(ctx, "建築反應 ÷ 地面搖晃", W - 90 * s, H * 0.4 - 58 * s, 10.5, "center");
-    TX(ctx, R > 2 ? "接近共振，搖得特別厲害！" : R < 1 ? "隔震有效：比地面搖得還少" : "反應略大於地面", W - 90 * s, H * 0.4 + 62 * s, 11.5, "center", R > 2 ? "#e0473c" : null);
-    TX(ctx, "地面頻率 × 隔震週期 = " + PL.fmt(f * Tb, 2) + "（越接近 1 越危險）", W - 16 * s, 44 * s, 11, "right");
+    // Divide roof displacement amplitude by the base amplitude.
+    // A logarithmic x-axis spans the entire attainable f T₀ range.
+    const left=W*.52,right=W*.96,top=H*.23,bottom=H*.49;
+    const X=q=>left+(right-left)*Math.log10(q/.04)/3,Y=q=>bottom-(bottom-top)*q/4;
+    const accent=R>2?"#ffab72":R<1?"#72efd8":"#eff3ff";
+    D.rect(ctx,left-15,Math.max(8,top-42),right-left+26,bottom-Math.max(8,top-42)+42,
+      {fill:"#142539",stroke:"#566d84",r:8});
+    TX(ctx,"f T₀ = "+PL.fmt(r,2),left-7,top-20,12,"left","#d8e7ff");
+    TX(ctx,PL.fmt(R,2)+" ×",right+3,top-20,13,"right",accent);
+    D.line(ctx,left,Y(1),right,Y(1),"#daaa59",1.3,[4,3]);
+    D.line(ctx,left,bottom,right,bottom,"#7995ad",1);
+    for(const q of [.1,1,10]){
+      const x=X(q);
+      D.line(ctx,x,top,x,bottom+3,"#526d87",1);
+      TX(ctx,String(q),x,bottom+15,10,"center","#cde0f5");
+    }
+    ctx.save();ctx.strokeStyle="#a7d4ff";ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<=144;i++){
+      const q=.04*10**(i/48);
+      if(i)ctx.lineTo(X(q),Y(quake(q,1)));else ctx.moveTo(X(q),Y(quake(q,1)));
+    }
+    ctx.stroke();ctx.restore();
+    D.line(ctx,X(r),Y(R),X(r),bottom,accent,1.6);
+    D.disc(ctx,X(r),Y(R),4,{fill:accent,stroke:"#101820"});
+    TX(ctx,"建築反應 ÷ 地面搖晃",(left+right)/2,bottom+33,11,"center","#dce9ff");
+    TX(ctx,"f = "+PL.fmt(f,2)+" Hz",bx+46*s,gy+37*s,12);
+    TX(ctx,"T₀ = "+PL.fmt(Tb,2)+" s",bx+bw/2+34*s,fy-padH/2+4,12);
+    TX(ctx,R>2?"共振區":R<1?"隔震有效":"振幅放大",right,gy+37*s,12,"right",R>2?PL.col("danger"):PL.col("text"));
     label(ctx, 20, 18, "相對反應", PL.fmt(R, 2) + " 倍", c);
   };
 
@@ -413,7 +425,7 @@
     const cd = AP.candle(ctx, xo, cb, { h: hC, r: Math.max(4, hC * 0.14) });
     const top = cd.flameY - 4 * s, bot = cb - 6 * s;
     // 畫面固定燭光到光屏的總長，針孔所在比例 u = dO/(dO+dS)；拖針孔（光屏距離不變）反解物距
-    put(st, 0, xp, ay + bxh * 0.3, x => { const u = clamp((x - xo) / (0.6 * W), 0.02, 0.98); return u * dS / (1 - u); });
+    put(st, 0, xp, ay + bxh * 0.3, x => { const u = clamp((x - xo) / (0.6 * W), 0.001, 0.999); return u * dS / (1 - u); });
     D.rect(ctx,xp,ay-bxh/2,xs-xp,bxh,{fill:isL()?"#895e37":"#30231b",stroke:"#ab8455"});
     for(const j of [-1,1]) AP.steel(ctx,xp-2*s,ay+j*bxh/4-bxh/4+2*s,4*s,bxh/2-4*s);
     ctx.save();ctx.beginPath();ctx.rect(0,ay-bxh/2,xs,bxh);ctx.clip();
@@ -426,8 +438,8 @@
     AP.steel(ctx,xs,ay-bxh/2,5*s,bxh);
     const yd=benchY+18*s;
     for(const [a,b] of [[xo,xp],[xp,xs]]) if(b-a>8*s) D.arrow(ctx,a,yd,b,yd,{color:PL.col("text-dim"),head:5});
-    TX(ctx,"物距 "+PL.fmt(dO,1)+" m",xo,yd+24*s,11);
-    TX(ctx,"屏距 "+PL.fmt(dS,2)+" m",xs,yd+24*s,11,"right");
+    TX(ctx,W<480?"p = "+PL.fmt(dO,1)+" m":"物距 "+PL.fmt(dO,1)+" m",xo,yd+24*s,11);
+    TX(ctx,W<480?"q = "+PL.fmt(dS,2)+" m":"屏距 "+PL.fmt(dS,2)+" m",xs,yd+24*s,11,"right");
     TX(ctx,"針孔",xp,ay-bxh/2-12*s,11,"center");
     const iw=W*.25, ix=W*.85, iy=H*.38, hp=mag*iw*.97;
     AP.steel(ctx,ix-4*s,iy,8*s,benchY-iy);
@@ -436,8 +448,8 @@
     AP.projectedFlame(ctx,ix,iy,hp,true,1);
     ctx.globalAlpha=1-clamp((.45/dS)**2,.12,1);ctx.fillStyle="#131c29";ctx.fillRect(pap.x,pap.y,iw,iw);ctx.restore();
     TX(ctx,"倒立像",ix,pap.y-12*s,11,"center");
-    TX(ctx,"屏距越遠越暗",ix,pap.y+iw+28*s,10,"center");
-    TX(ctx,"倍率 = 光屏距離 ÷ 物距",W*.5,44*s,12,"center");
+    TX(ctx,W<485?"遠處較暗":"屏距越遠越暗",ix,pap.y+iw+19,11,"center");
+    TX(ctx,W<480?"M = q/p = "+PL.fmt(mag,2):"倍率 = 光屏距離 ÷ 物距",W*.5,44*s,12,"center");
     label(ctx, 20, 18, "像的倍率", PL.fmt(mag, 2) + " 倍", c);
   };
 
@@ -498,8 +510,9 @@
     D.text(ctx, "放大看一個像素", sx + sw / 2, sy + 20 * s, { color: "rgba(220,226,236,0.9)", size: 10, align: "center" });
     ctx.fillStyle = `rgb(${r8},${g8},${b8})`; ctx.fillRect(sx + 10 * s, cy2 + chh + 30 * s, sw - 20 * s, sh - chh - 70 * s);
     D.text(ctx, sw > 133 ? "混出來：" + hex : hex, sx + sw / 2, cy2 + chh + 20 * s, { color: "rgba(220,226,236,0.95)", size: 10.5, align: "center", weight: "700" });
-    TX(ctx, "Y = 0.2126R + 0.7152G + 0.0722B", W - 16 * s, 44 * s, 12, "right");
-    if(W<500) TX(ctx,"Y = "+PL.fmt(Yl,3)+" %",12,44*s,11,"left",c);
+    D.text(ctx,"Y = 0.2126R + 0.7152G + 0.0722B",W-16*s,44*s,
+      {color:PL.col("text"),size:12,weight:"700",align:"right",maxWidth:W<500?W-136:W-185});
+    if(W<500) TX(ctx,"Y = "+PL.fmt(Yl,3)+" %",9,44*s,11,"left",c);
     else label(ctx, 20, 18, "感知亮度 Y", PL.fmt(Yl, 3) + " %", c);
   };
 
@@ -510,7 +523,7 @@
     AP.labRoom(ctx, W, H, benchY, {});
     const lbx = 26 * s, spx = W * 0.42, spy = benchY - 56 * s, sr = 50 * s, mx = W * 0.8;
     ctx.fillStyle = "rgb(52,58,70)"; AP.rrPath(ctx, lbx, benchY - 46 * s, 92 * s, 46 * s, 6 * s); ctx.fill(); noteC(ctx, "rgb(52,58,70)", lbx, benchY - 46 * s, 92 * s, 46 * s);
-    D.text(ctx, "雷射", lbx + 40 * s, benchY - 18 * s, { color: "rgba(230,236,244,0.9)", size: 11, align: "center", weight: "700" });
+    TX(ctx, "雷射", lbx+46*s,benchY-58*s,11.5,"center");
     ctx.save(); ctx.shadowColor = "rgba(255,60,40,0.9)"; ctx.shadowBlur = 10; ctx.fillStyle = "rgb(255,70,50)"; ctx.beginPath(); ctx.arc(lbx + 92 * s, benchY - 24 * s, 3.5 * s, 0, PL.TAU); ctx.fill(); ctx.restore();
     const wr = (16 + 28 * fr(Lk, cfg.a)) * s;
     AP.cable(ctx, [{ x: lbx + 92 * s, y: benchY - 24 * s }, { x: spx - wr, y: spy }], "rgb(250,200,60)", 3 * s, 8);
@@ -520,33 +533,55 @@
     AP.steel(ctx, spx - 6 * s, spy + sr, 12 * s, benchY - spy - sr, 10);
     TX(ctx, "光纖捲 " + PL.fmt(Lk, 0) + " km", spx, spy - sr - 7 * s, 11, "center");
     put(st, 0, spx + wr, spy);
-    AP.cable(ctx, [{ x: spx + wr, y: spy }, { x: mx - 50 * s, y: benchY - 24 * s }], "rgb(250,200,60)", 3 * s, 8);
-    D.rect(ctx,mx-53*s,benchY-78*s,106*s,78*s,{fill:L?"#66788d":"#2f3844",stroke:"#d5af55",r:6});
-    AP.lcd(ctx,mx-47*s,benchY-66*s,94*s,35*s,PL.fmt(I,1)+"%",{align:"center"});
-    TX(ctx,"光功率計",mx,benchY-8*s,10,"center");
-    D.disc(ctx,mx-52*s,benchY-24*s,4*s,{fill:"#fb6242"});
-    const cx0 = 24 * s, cy0 = 60 * s, cw = W - 48 * s, ch = spy - sr - 38 * s - cy0;
+    AP.cable(ctx, [{ x: spx + wr, y: spy }, { x: mx-Math.max(59,67*s), y: benchY - 24 * s }], "rgb(250,200,60)", 3 * s, 8);
+    const meterWidth=Math.max(118,134*s),meterTop=benchY-Math.max(46,78*s);
+    D.rect(ctx,mx-meterWidth/2,meterTop,meterWidth,benchY-meterTop,{fill:isL()?"#dce6f1":"#384459",stroke:isL()?"#556d8a":"#d5af55",r:6});
+    AP.lcd(ctx,mx-meterWidth/2+5,meterTop+5,meterWidth-10,Math.max(19,33*s),
+      PL.fmt(I,I<1?2:1)+"%",{align:"center"});
+    TX(ctx,"光功率計",mx,benchY-6*s-2,11,"center",isL()?"#132f50":"#ebf4ff");
+    D.disc(ctx,mx-meterWidth/2,benchY-24*s,4*s,{fill:"#fb6242"});
+    const cx0=24*s,cy0=W<500?12:60*s,cw=W-48*s,ch=spy-sr-45*s-cy0;
     ctx.fillStyle = "rgb(14,18,28)"; AP.rrPath(ctx, cx0, cy0, cw, ch, 10 * s); ctx.fill(); noteC(ctx, "rgb(14,18,28)", cx0, cy0, cw, ch);
-    const Rb = (18 + 1.4 * rb) * s, fy = cy0 + ch * .38, fx0 = cx0 + 20 * s, fxb = cx0 + cw * .54, cl = 22 * s, co = 9 * s;
-    // 抓放大圖中光纖往下彎的那一段：離彎曲中心的水平距離就是彎曲半徑
-    put(st, 1, fxb + Rb, Math.min(fy + Rb, cy0 + ch - 14 * s), x => ((x - fxb) / s - 18) / 1.4);
-    const path = () => { ctx.beginPath(); ctx.moveTo(fx0, fy); ctx.lineTo(fxb, fy); ctx.arc(fxb, fy + Rb, Rb, -Math.PI / 2, 0); ctx.lineTo(fxb + Rb, cy0 + ch + 2); };
-    ctx.save(); ctx.beginPath(); ctx.rect(cx0, cy0, cw, ch); ctx.clip(); ctx.lineCap = "butt";
-    path(); ctx.strokeStyle = "rgba(170,200,230,0.35)"; ctx.lineWidth = cl; ctx.stroke();
-    path(); ctx.strokeStyle = "rgba(120,170,230,0.45)"; ctx.lineWidth = co; ctx.stroke();
-    ctx.strokeStyle = "rgb(255,90,70)"; ctx.lineWidth = 1.8; ctx.shadowColor = "rgba(255,80,60,0.9)"; ctx.shadowBlur = 6; ctx.beginPath();
-    const seg = 34 * s, sh = (t * 60 * s) % (2 * seg);
-    for (let x = fx0 - 2 * seg + sh, i = 0; x < fxb; x += seg, i++) { const y = fy + (i % 2 ? 1 : -1) * co / 2; x === fx0 - 2 * seg + sh ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-    ctx.lineTo(fxb,fy);ctx.stroke();
-    ctx.globalAlpha=10**(-bendLoss(rb)/10);
-    ctx.beginPath();ctx.arc(fxb,fy+Rb,Rb,-Math.PI/2,0);
-    ctx.lineTo(fxb+Rb,cy0+ch);ctx.stroke();ctx.shadowBlur=0;ctx.globalAlpha=1;
+    const fy=cy0+Math.max(32,ch*.36),fx0=cx0+17*s,fxb=cx0+cw*.46;
+    const cl=22*s,co=9*s,available=cy0+ch-fy-5;
+    const minR=16*s,maxR=Math.max(22*s,Math.min(available,cw*.26));
+    const Rb=minR+(maxR-minR)*fr(rb,cfg.b),end=cy0+ch;
+    put(st,1,fxb+Rb,fy+Rb,x=>1+79*(x-fxb-minR)/(maxR-minR));
+    const path=()=>{
+      ctx.beginPath();ctx.moveTo(fx0,fy);ctx.lineTo(fxb,fy);
+      ctx.arc(fxb,fy+Rb,Rb,-Math.PI/2,0);
+      ctx.lineTo(fxb+Rb,end);
+    };
+    ctx.save();ctx.beginPath();ctx.rect(cx0,cy0,cw,ch);ctx.clip();
+    for(const [w,col]of [[cl,"#384e6c"],[co,"#769ec5"]]){
+      path();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();
+    }
+    // Schematic core and cladding. Keep bounce points on the two
+    // interfaces, and let the light travel along the stationary path.
+    const n=Math.max(2,Math.round((fxb-fx0)/(34*s))),d=(fxb-fx0)/n;
+    const rays=Array.from({length:n+1},(_,j)=>[fx0+j*d,fy+(j%2?1:-1)*co/2]);
+    const bend=[rays.at(-1)],steps=Math.max(3,Math.ceil(Math.PI*Rb/(2*d)));
+    for(let j=1;j<=steps;j++){
+      const phi=j*Math.PI/(2*steps),radius=Rb+((j+n)%2?-1:1)*co/2;
+      bend.push([fxb+radius*Math.sin(phi),fy+Rb-radius*Math.cos(phi)]);
+    }
+    const straight=Math.max(1,Math.ceil((end-fy-Rb)/d));
+    for(let i=1;i<=straight;i++)bend.push([fxb+Rb+((steps+n+i)%2?-1:1)*co/2,fy+Rb+(end-fy-Rb)*i/straight]);
+    const loss=bendLoss(rb),transmit=10**(-loss/10);
+    for(const [points,gain,offset]of [[rays,1,0],[bend,transmit,n*Math.hypot(d,co)]]){
+      ctx.globalAlpha=gain;
+      ctx.beginPath();for(const [x,y]of points)ctx.lineTo(x,y);
+      ctx.strokeStyle="#ff725c";ctx.lineWidth=1.7;ctx.stroke();
+      PL.motion.flow(ctx,points,t*65*s-offset,{gap:52*s,r:2.4*s,color:"#ffc071",glow:5});
+    }
+    ctx.globalAlpha=1;
     const nl = clamp(Math.round(2.2 * Math.sqrt(bendLoss(rb))), 0, 8);
     for (let i = 0; i < nl; i++) { const a = -Math.PI / 2 + (i + 0.5) / nl * Math.PI / 2, r1 = Rb + co / 2, r2 = Rb + cl / 2 + (18 + 10 * Math.sin(t * 3 + i)) * s; ctx.strokeStyle = `rgba(255,120,70,${(0.35 + 0.5 * nl / 8).toFixed(2)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(fxb + Math.cos(a) * r1, fy + Rb + Math.sin(a) * r1); ctx.lineTo(fxb + Math.cos(a) * r2, fy + Rb + Math.sin(a) * r2); ctx.stroke(); }
     ctx.restore();
-    TX(ctx,"纖芯全反射",fx0,fy-22*s,11,"left","#e0ecff");
-    TX(ctx,"彎曲半徑 "+PL.fmt(rb,0)+" mm",cx0+cw-16*s,fy-22*s,11,"right","#e0ecff");
-    if(nl>1) TX(ctx,"彎得太急，光漏出",fx0,cy0+ch-24*s,11,"left","#ff9967");
+    TX(ctx,"纖芯全反射",fx0,fy-14*s-4,11,"left","#e0ecff");
+    TX(ctx,"彎曲半徑 "+PL.fmt(rb,0)+" mm",cx0+cw-16*s,fy-14*s-4,11,"right","#e0ecff");
+    TX(ctx,"L · α = "+PL.fmt(.2*Lk,1)+" dB",fx0,end-13*s-3,11,"left","#a9cfff");
+    TX(ctx,"彎曲 "+PL.fmt(loss,1)+" dB",cx0+cw-16*s,end-13*s-3,11,"right",nl>1?"#ffac88":"#a9cfff");
     label(ctx, 20, 18, "傳輸強度", PL.fmt(I, 1) + " %", c);
   };
 
@@ -564,7 +599,9 @@
     // 把手抓視力表的立架：左右拖就是改物距（x 位置是物距的對數刻度，反解見 GRIPS）
     if (st.grips) st.grips[0].place(ox, (ey + 44 * s + fy) / 2);
     st.geo = { x0: 60 * s, x1: near };
-    TX(ctx, "視力表 " + PL.fmt(dO, 2) + " m", Math.max(60,ox), ey + 27 * s, 10.5, "center"); TX(ctx, "（距離未依比例）", Math.max(66,ox), ey + 27 * s + 18, 9.5, "center", PL.col("text-dim"), 0);
+    const chartX=W<485?W*.16:Math.max(70,ox);
+    TX(ctx, "視力表 " + PL.fmt(dO, 2) + " m", chartX, ey + 33 * s, 10.5, "center");
+    TX(ctx,W<485?"非等比例":"（距離未依比例）",chartX,ey+33*s+17,10,"center",PL.col("text-dim"),0);
     ctx.save(); ctx.strokeStyle = "rgb(236,206,120)"; ctx.lineWidth = 14 * s; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(ex + er * 0.8, ey + er * 0.2); ctx.quadraticCurveTo(ex + er * 1.25, ey + er * 0.3, ex + er * 1.45, ey + er * 0.62); ctx.stroke(); ctx.restore();
     const g = ctx.createRadialGradient(ex - er * 0.3, ey - er * 0.3, er * 0.2, ex, ey, er);
     g.addColorStop(0, "rgb(255,252,248)"); g.addColorStop(1, "rgb(236,214,206)");
@@ -594,7 +631,7 @@
     TX(ctx,"視網膜",ex+er,ey+.91*ppc,10.5,"left","#c0453c");
     D.line(ctx, xl - 0.3 * ppc + 20 * s, ey - 0.8 * ppc + 3 * s, xl, ey - lh * 0.8, PL.col("text-dim"), 1);
     TX(ctx, "水晶體", xl - 0.3 * ppc, ey - 0.8 * ppc, 10.5, "center");
-    const vx = W - 120 * s, vy = 110 * s, vr = 70 * s;
+    const vr = (W<485?51:64)*s, vx = W - 107*s, vy = Math.max(110*s,34+vr);
     ctx.save(); ctx.beginPath(); ctx.arc(vx, vy, vr, 0, PL.TAU); ctx.fillStyle = "rgb(246,246,240)"; ctx.fill(); ctx.clip();
     noteC(ctx, "rgb(246,246,240)", vx - vr * 0.7, vy - vr * 0.7, vr * 1.4, vr * 1.4);
     const bp = clamp((blur - 0.03) * 60, 0, 18) * s, n = bp > 0.5 ? 60 : 1;
@@ -603,10 +640,10 @@
     for (let i = 0; i < n; i++) { const a = i * 2.39996, q = n > 1 ? bp * Math.sqrt((i + 0.5) / n) : 0; ctx.fillText("E", vx + Math.cos(a) * q, vy + 26 * s + Math.sin(a) * q); }
     ctx.restore();
     ctx.strokeStyle = "rgba(60,70,80,0.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(vx, vy, vr, 0, PL.TAU); ctx.stroke();
-    TX(ctx, "眼睛看到的", vx, vy + vr + 18 * s, 10.5, "center");
+    TX(ctx, "眼睛看到的", W<485?vx-vr-4:vx, W<485?vy-vr+6:vy+vr+17, 10.5, W<485?"right":"center");
     const verdict = xi < xr - 0.03 * ppc ? "成像在視網膜前 → 看起來模糊（像近視）" : xi > xr + 0.03 * ppc ? "成像在視網膜後 → 看起來模糊（像遠視）" : "成像剛好落在視網膜上 → 清楚";
     TX(ctx, verdict, W * 0.5, fy + 26 * s, 12, "center", Math.abs(xi - xr) <= 0.03 * ppc ? "#2f9a5a" : "#e0473c");
-    TX(ctx, "焦距 " + PL.fmt(f * 100, 2) + " cm：水晶體越厚，焦距越短", W * 0.5, 44 * s, 11, "center");
+    TX(ctx, "焦距 " + PL.fmt(f * 100, 2) + " cm：水晶體越厚，焦距越短", W * 0.5, Math.min(44*s,vy-vr-9), 11, "center");
     label(ctx, 20, 18, "成像距離", PL.fmt(vi, 2) + " cm", c);
   };
 
@@ -1097,7 +1134,7 @@
     // 第二批：[滑桿, 名稱] 用場景給的反算；[滑桿, 名稱, span, ax, log] 為相對拖曳
     "calorimetry-mixing": mk([["a", "熱水溫度計（上下拖）"], ["b", "冷水溫度計（上下拖）"]]),
     "string-wave-speed": mk([["a", "砝碼（往下拉＝加砝碼、張力變大）"]]),
-    "sound-properties": mk([["a", "訊號產生器旋鈕（上下拖改頻率）", 160], ["b", "示波器波峰（上下拖改振幅）"]]),
+    "sound-properties": mk([["a", "訊號產生器旋鈕（上下拖改頻率）", 160], ["b", "示波器振幅游標（上下拖）"]]),
     "echo-ultrasound": mk([["a", "飛蛾（左右拖改距離）"]]),
     "seismic-waves": mk([["a", "地面搖晃（左右拖改頻率）", 200, "x"], ["b", "隔震墊（上下拖改週期）", 140]]),
     "shadow-pinhole": mk([["a", "針孔（左右拖改物距）"]]),

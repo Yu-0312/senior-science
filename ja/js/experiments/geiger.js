@@ -36,7 +36,7 @@
    */
   PL.register("geiger-statistics", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62, 820, { minH: 334 });
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, 820, { minH: 428 });
     let rate = 15;                 // 次/s
     let windowSec = 10;            // 每次量測的時間窗（s）
     let trials = [];               // 每次量測的總計數
@@ -161,13 +161,15 @@
 
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const st = stats();
+      const st=stats(), stacked=W<590;
       rate = sRate.get(); windowSec = sWin.get();
 
       // 蓋革計數器（實物外觀）：黃色機身 + 數字窗 + 喇叭孔；下方的探管對著放射源
       ctx.save();
       ctx.fillStyle = "rgba(0,0,0,0.16)"; AP.rrPath(ctx, 23, 40, 176, 72, 10); ctx.fill();
-      ctx.fillStyle = "rgb(236,186,40)"; AP.rrPath(ctx, 20, 36, 176, 72, 10); ctx.fill();
+      const body=ctx.createLinearGradient(0,36,0,108);
+      body.addColorStop(0,"#ffdc78");body.addColorStop(.14,"#f4bc31");body.addColorStop(.9,"#e7a728");body.addColorStop(1,"#9f6922");
+      ctx.fillStyle=body; AP.rrPath(ctx, 20, 36, 176, 72, 10); ctx.fill();
       ctx.fillStyle = "rgb(44,48,56)"; AP.rrPath(ctx, 27, 43, 162, 58, 7); ctx.fill();
       ctx.fillStyle = "rgba(200,206,214,0.55)";
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.arc(154 + i * 8, 54 + j * 9, 2, 0, TAU); ctx.fill(); }
@@ -192,7 +194,7 @@
       }
       ctx.fillStyle = "rgb(30,32,38)"; ctx.beginPath(); ctx.ellipse(127, 128, 3, 8, 0, 0, TAU); ctx.fill();
       // 放射源的位置跟著計數率走：越近，進入探管窗口的立體角越大，計數率越高（約 ∝ 1/距離²）
-      const fq = (Math.sqrt(rate) - Math.sqrt(0.5)) / (Math.sqrt(50) - Math.sqrt(0.5)), srcX = 142 + 58 * (1 - PL.clamp(fq, 0, 1));
+      const fq = (Math.sqrt(rate) - Math.sqrt(0.5)) / (Math.sqrt(50) - Math.sqrt(0.5)), srcX = 154 + 38 * (1 - PL.clamp(fq, 0, 1));
       const relative = trials.length > 1 && st.mean > 0 ? st.s / st.mean * 100 : null;
       if (!PL.probing && trials.length >= 8 && (windowSec === 10 || windowSec === 60) && relative != null) {
         comparison[windowSec] = relative;
@@ -218,72 +220,62 @@
       }
       ctx.restore();
       srcGrip.place(srcX, 128);
-      const tubeX = 24, tubeY = 122, tubeH = 34;
-      D.text(ctx, "R = " + PL.fmt(rate, 1) + " 回/s · 時間 " + windowSec + " s", tubeX, 158,
-        { color: PL.col("text-faint"), size: 10 });
-
-      /*
-       * 預期計數量尺：滑桿一動就必須看見圖形變化。
-       * meaning-audit 只比圖形不算文字——若 R／時間窗只改讀數字串，
-       * 畫面雜湊不變，這兩根滑桿就等於擺設。
-       * 幾何量：量尺長度 ∝ √(N̄)，誤差帶高度 ∝ σ=√N̄，
-       * 刻度密度跟著 R 走。三者都由滑桿直接決定。
-       */
+      const tubeX=24;
+      D.text(ctx, "R = " + PL.fmt(rate, 1) + " 回/s · 時間 " + windowSec + " s",tubeX,167,
+        {color:PL.col("text"),size:11.5,weight:"700",maxWidth:184});
+      // 左邊是探測器，量尺顯示一個時間窗的預測標準差，下方即時刻痕才是隨機到達記錄。
       const nExp = Math.max(0, rate * windowSec);
       const sigmaExp = Math.sqrt(nExp);
       const scaleMax = Math.sqrt(50 * 60); // 滑桿上界 R×窗 的量級
-      const compact = H < 311;
-      const railX = tubeX, railY = tubeY + tubeH + (compact ? 10 : 32), railW = 162, railH = 16;
-      const fillRatio = PL.clamp(Math.sqrt(nExp) / scaleMax, 0.02, 1);
-      if (!compact) D.text(ctx, "期待値 μ = R × 測定時間", railX, railY - 6, { color: PL.col("text-faint"), size: 9 });
-      D.rect(ctx, railX, railY, railW, railH, { fill: PL.theme.shade(0.45), stroke: PL.theme.pale(0.22), width: 1, r: 3 });
-      D.rect(ctx, railX + 1, railY + 1, Math.max(2, (railW - 2) * fillRatio), railH - 2,
-        { fill: accent(), r: 2 });
-      // σ 誤差帶：在量尺末端畫豎向鬚線，高度 ∝ √N̄
-      const capX = railX + (railW - 2) * fillRatio + 1;
-      const whisker = PL.clamp(sigmaExp / scaleMax * 14, 2, 14);
-      D.line(ctx, capX, railY + railH / 2 - whisker, capX, railY + railH / 2 + whisker, PL.col("warn"), 2);
-      // 計數率刻度：每秒一格，R 越大刻度越密
-      const tickN = Math.round(rate);
-      const tickTop = railY + railH + 6;
-      D.line(ctx, railX, tickTop + 8, railX + railW, tickTop + 8, PL.theme.pale(0.2), 1);
-      for (let i = 0; i < tickN; i++) {
-        const tx = railX + railW * (i + 0.5) / tickN;
-        D.line(ctx, tx, tickTop + 2, tx, tickTop + 8, PL.col("accent-2"), 1.2);
+      const compact=!stacked&&H<326;
+      const railX=stacked?215:tubeX, railY=stacked?51:(compact?176:202);
+      const railW=stacked?W-railX-18:172, railH=13;
+      const fillRatio=sigmaExp/scaleMax;
+      const railStyle={size:11,color:PL.col("text-dim"),weight:"700",maxWidth:railW};
+      if(!compact) D.text(ctx,"μ = R × Δt = "+PL.fmt(nExp,1),railX,railY-9,railStyle);
+      D.rect(ctx,railX,railY,railW,railH,{fill:PL.theme.shade(.45),stroke:PL.theme.pale(.22),width:1,r:3});
+      D.rect(ctx,railX+1,railY+1,(railW-2)*fillRatio,railH-2,{fill:PL.col("accent-2"),r:2});
+      for(let i=1;i<=5;i++) {
+        const x=railX+1+(railW-2)*10*i/scaleMax;
+        D.line(ctx,x,railY+railH-4,x,railY+railH+1,PL.col("text-dim"),1.2);
       }
+      const tickTop=railY+railH;
       // 已知計數率給出母體 σ，實驗時也可由樣本估計。兩行清楚標出根號內取的是哪一個平均。
       const theoryText = "理論 σ = √μ ≈ " + PL.fmt(sigmaExp, 2);
       const estimateText = st && "標本から推定 √N̄ ≈ " + PL.fmt(st.theory, 2);
-      if (!compact) D.text(ctx, theoryText, railX, tickTop + 26,
-        { color: PL.col("accent-2"), size: 10, weight: "700" });
-      if (st && !compact) D.text(ctx, estimateText, railX, tickTop + 45,
-        { color: accent(), size: 10, weight: "700" });
+      if(!compact) D.text(ctx,theoryText,railX,tickTop+19,{...railStyle,color:PL.col("accent-2")});
+      if(st&&!compact) D.text(ctx,estimateText,railX,tickTop+39,{...railStyle,color:accent()});
+      if(trials.length>1 && !compact) D.text(ctx,"s = "+PL.fmt(st.s,2),railX,tickTop+58,{...railStyle,color:PL.col("text")});
 
       // 本窗時間軸：每一道刻痕是一次「喀」——間隔時密時疏，這就是隨機（泊松）到達
-      const stripY = compact ? H - 22 : tickTop + 72;
+      const stripY=compact?H-29:tickTop+92;
       D.text(ctx, liveOn ? "今回の時間 " + PL.fmt(Math.min(live.t, windowSec), 1) + " / " + windowSec + " s：これまで " + live.n + " 回" : "再生して計数を追う",
-        railX, stripY - 6, { color: PL.col("text-faint"), size: 9 });
+        railX,stripY-6,{...railStyle,size:10.5});
       D.rect(ctx, railX, stripY, railW, 14, { fill: PL.theme.shade(0.45), stroke: PL.theme.pale(0.22), width: 1, r: 3 });
       live.ticks.forEach(tk => { const tx = railX + railW * PL.clamp(tk / windowSec, 0, 1); D.line(ctx, tx, stripY + 2, tx, stripY + 12, PL.col("accent-2"), 1.2); });
       if (liveOn) { const cx0 = railX + railW * PL.clamp(live.t / windowSec, 0, 1); D.line(ctx, cx0, stripY - 2, cx0, stripY + 16, PL.col("warn"), 2); }
 
-      const box = { x: 236, y: 40, w: W - 262, h: H - 90 }, x1 = Math.max(8, Math.ceil((trials.length + 1) / 4) * 4);      // 橫軸是「第幾次」，刻度要落在整數
+      const box=stacked?{x:57,y:217,w:W-84,h:H-275}:{x:251,y:52,w:W-278,h:H-110}, x1 = Math.max(8, Math.ceil((trials.length + 1) / 4) * 4);      // 橫軸是「第幾次」，刻度要落在整數
       const maxN = Math.max(2, nExp + 3 * sigmaExp, (liveOn ? live.n : 0) * 1.12,
         trials.reduce((m, v) => Math.max(m, v * 1.18), 0), st ? (st.mean + st.s) * 1.12 : 0);
-      function prediction(frame, bounds, g) {
+      // 多次量測後，在主圖放大統計波動。下方的紀錄圖仍從零起算。即時累計中的未滿窗計數始終可見。
+      const zoom=!liveOn&&trials.length>1&&nExp>36;
+      const loN=zoom?Math.max(0,Math.floor(trials.reduce((m,n)=>Math.min(m,n-.4*sigmaExp),Math.min(nExp-4*sigmaExp,st.mean-st.s*1.2)))):0;
+      const hiN=zoom?Math.ceil(trials.reduce((m,n)=>Math.max(m,n+.4*sigmaExp),Math.max(nExp+4*sigmaExp,st.mean+st.s*1.2))):maxN;
+      function prediction(frame,bounds,g,loY=0,hiY=maxN) {
         const lo = Math.max(0, nExp - sigmaExp), hi = nExp + sigmaExp;
-        const y = v => bounds.y + bounds.h * (1 - v / maxN);
+        const y=v=>bounds.y+bounds.h*(1-(v-loY)/(hiY-loY));
         D.rect(frame.ctx, bounds.x, y(hi), bounds.w, y(lo) - y(hi), { fill: "rgba(53,167,206,.19)" });
         g.hline(nExp, { color: "#3298bc", width: 1.6, dash: [6, 5] });
       }
-      const g = PL.graph(cv, box, { x0: 0, x1, y0: 0, y1: maxN });
+      const g=PL.graph(cv,box,{x0:0,x1,y0:loN,y1:hiN});
       const ticks = divisions => {
         const step = [1,2,5,10,20,50,100].find(n => x1 / n <= divisions) || 200;
         return Array.from({ length: Math.floor(x1 / step) + 1 }, (_, i) => i * step);
       };
-      g.frame({ xlabel: "何回目の測定か", ylabel: "カウント数 N", xticks: ticks(box.w < 180 ? 4 : 6) }); g.grid(8, 4);
-      prediction(cv, box, g);
-      D.text(ctx, "μ=" + PL.fmt(nExp, 1) + "  σ≈" + PL.fmt(sigmaExp, 2), box.x, box.y - 11,
+      g.frame({xlabel:"何回目の測定か",ylabel:loN>0?"計数 N（拡大）":"カウント数 N",xticks:ticks(box.w<220?4:6)}); g.grid(8,4);
+      prediction(cv,box,g,loN,hiN);
+      D.text(ctx, "μ=" + PL.fmt(nExp, 1) + "  σ≈" + PL.fmt(sigmaExp, 2), box.x, box.y - 15,
         { color: PL.col("text"), size: box.w < 140 ? 10 : 11.5, weight: "700" });
       if (compact) {
         // 橫向投影的高度較少，把兩種估計的來源移到曲線上方。
@@ -314,8 +306,7 @@
         g.hline(st.mean + st.s, { color: PL.col("warn"), width: 1.4, dash: [5, 4] });
         g.hline(Math.max(0, st.mean - st.s), { color: PL.col("warn"), width: 1.4, dash: [5, 4] });
       }
-      D.text(ctx, trials.length > 1 ? "青帯は理論値 μ ± σ、破線は N̄ ± s" : "青帯は理論値 μ ± σ", Math.min(W - 119, box.x + box.w / 2), H - 12,
-        { align: "center", size: 10.5, color: PL.col("text") });
+      D.text(ctx, trials.length > 1 ? "青帯は理論値 μ ± σ、破線は N̄ ± s" : "青帯は理論値 μ ± σ", stacked?W/2:box.x+box.w/2,H-12,{align:"center",size:11.5,color:PL.col("text"),maxWidth:stacked?W-30:box.w-8});
       trials.forEach((v, i) => g.dot(i + 1, v, { color: PL.col("accent-2"), r: 4 }));
       // 正在累積的這一窗：淡色點隨每次喀嚓往上爬，窗結束就變成正式的一筆
       if (liveOn && live.n > 0) g.dot(trials.length + 1, live.n, { color: PL.col("text-dim"), r: 3 });

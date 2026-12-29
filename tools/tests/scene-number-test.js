@@ -63,6 +63,17 @@ const axes = []; let frameTexts = null, now = "";
 
 const S = { needles: 0, pegged: 0, written: 0, labels: new Set(), labs: new Set(), blank: [], off: [], differ: [] };
 const paths = [];
+let signedNeedles=0, forecasts=0;
+// Before release the running readout is zero. Derive the displayed
+// prediction independently from the initial conditions and physical limits.
+function prediction(id,symbol,[a,b,v]){
+  if(id==="recoil")return {V:-b*v/a,v}[symbol];
+  if(id==="ballistic-pendulum"){
+    const V=a*v/(a+b),g=9.8,L=2;
+    const turn=V*V/(2*g),slack=(L+V*V/g)/3;
+    return {V,h:Math.min(turn,slack,2*L)}[symbol];
+  }
+}
 allIds(PL).forEach(id => {
   LAST = null; stage = null; now = id;
   const root = document.createElement("div"); root.dataset = { simId: id };
@@ -82,6 +93,17 @@ allIds(PL).forEach(id => {
       S.needles += 1;
       if (n.o.max == null) { if (!n.o.marks && !n.o.unit) S.blank.push(id + " 的 " + n.name); return; }
       const lo = n.o.min || 0, span = n.o.max - lo, v = lo + span * n.f, is = x => x != null && [1, 1000, 1e-3, 100, 0.01].some(k => Math.abs(x * k - v) <= span * 0.015);
+      if (id==="mutual-induction"&&n.name==="V") {
+        signedNeedles++;
+        // The positive readout is |ε|. The plotted sawtooth changes
+        // direction every half period, so check the needle's sign too.
+        const sign=texts.includes("一次電流減小")?1:texts.includes("一次電流增大")?-1:0;
+        const mag=sl[0].read()*sl[1].read();
+        if(!sign||lo!==-16||n.o.max!==16||Math.abs(v-sign*mag)>1e-9||
+           Math.abs(c.readouts[0].number-mag)>1e-9||st.state.dir!==sign)
+          S.off.push(id+" signed gauge "+v+at);
+        return;
+      }
       if (src.some(x => is(x.get()))) return;
       if (n.f >= 1 && src.some(x => x.get() != null && x.unit === n.name && Math.abs(x.get()) >= n.o.max)) { S.pegged += 1; return; }        // 超過量程，指針打到底
       S.off.push(id + " 的 " + n.name + " 指 " + PL.fmt(v, 3) + at);
@@ -92,6 +114,13 @@ allIds(PL).forEach(id => {
       const same = src.filter(x => x.unit === m[3] && symbolOf(x.label) === m[1]); if (same.length !== 1) return;
       const y = same[0].get(), digits = (m[2].split(".")[1] || "").length; if (y == null || !isFinite(y)) return;
       S.written += 1; S.labels.add(id + m[1] + m[3]); S.labs.add(id);
+      if(t.startsWith("預測 ")&&(id==="recoil"||id==="ballistic-pendulum")){
+        const expected=prediction(id,m[1],sl.map(s=>s.read()));
+        forecasts++;
+        if(!Number.isFinite(expected)||y!==0||Math.abs(expected-num(m[2]))>0.51*Math.pow(10,-digits)+1e-9)
+          S.differ.push(id+" "+t+" expected "+expected+" before release "+y+at);
+        return;
+      }
       if (Math.abs(Math.abs(y) - Math.abs(num(m[2]))) > 0.51 * Math.pow(10, -digits) + 1e-9) S.differ.push(id + " 圖上「" + t + "」，「" + same[0].label + "」是 " + PL.fmt(y, 4) + at);
     });
     if (id === "electric-potential") texts.forEach(t => { const m = /路徑①\s*W = (−?[\d.]+).*路徑②\s*W = (−?[\d.]+)/.exec(t); if (m) paths.push([num(m[1]), num(m[2]), at]); });
@@ -100,6 +129,7 @@ allIds(PL).forEach(id => {
 });
 
 R.section("指針指的數字");
+R.ok(signedNeedles===10&&forecasts===40,"互感電表的正負方向與碰撞前的預測值都納入檢查",signedNeedles+" / "+forecasts);
 R.ok(!S.blank.length, "每個圓形電表都有自己的刻度", S.blank.slice(0, 3).join("；"));
 R.ok(S.needles > 250 && !S.off.length, S.needles + " 次指針，照錶面讀出來的和讀數一樣（其中 " + S.pegged + " 次超過量程、打到底）", [...new Set(S.off)].slice(0, 3).join("；"));
 

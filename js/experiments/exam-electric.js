@@ -53,6 +53,17 @@
     ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
     ctx.fillText(s, x, y); ctx.restore();
   }
+  // The LCD in a standard multimeter has a fixed cap on its digit size.
+  // On a scaled laboratory bench enlarge the whole unit, then return both
+  // jacks in bench coordinates so that leads still terminate at the sockets.
+  function voltageMeter(ctx, x, y, w, h, text, compact) {
+    const z = compact ? 1.23 : 1;
+    ctx.save(); ctx.translate(x,y); ctx.scale(z,z);
+    const pins = AP.multimeter(ctx,0,0,w/z,h/z,text,{unit:"V"});
+    ctx.restore();
+    const pin = p => ({x:x+z*p.x,y:y+z*p.y});
+    return {red:pin(pins.red),black:pin(pins.black)};
+  }
   /* 等值線（marching squares）：F 為 nx×ny 格點值，seg 收到格點座標的線段 */
   function contour(F, nx, ny, lev, seg) {
     for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -85,7 +96,7 @@
      ===================================================================== */
   PL.register("equipotential-mapping", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66, null, {minAspect:0.57});
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, null, {minAspect:.57,minH:306});
     const PW = 24, PH = 16, NX = 73, NY = 49, G = PW / (NX - 1);   // 24×16 cm 導電紙，格點 1/3 cm
     const RA = 0.6, BT = 0.3, BH = 5;                                // 點電極半徑、板電極半厚與半長（cm）
     let mode = "points", layers = ["eq", "field", "flow"], recs = [], flowS = 0;
@@ -185,12 +196,40 @@
     const eqCol = f => "rgb(" + Math.round(120 + 135 * f) + "," + Math.round(150 + 40 * (1 - Math.abs(2 * f - 1))) + "," + Math.round(255 - 135 * f) + ")";
 
     let geo = { ox: 16, oy: 86, s: 26 }, knob = { x: 0, y: 0 };
+    const probe={x:20,y:-26,held:false};
     const gProbe = PL.ui.handle(cv, { slider: sX, label: "伏特計探針（拖到紙上任一點）",
-      onDrag: (x, y) => { const k = cv.W / VW; push(sX, (x / k - 20 - geo.ox) / geo.s); push(sY, (y / k + 26 - geo.oy) / geo.s); } });
+      onGrab(){probe.held=true;},onRelease(){probe.held=false;draw();},
+      onDrag: (x, y) => { const k = cv.W / VW; push(sX,(x/k-probe.x-geo.ox)/geo.s);push(sY,(y/k-probe.y-geo.oy)/geo.s);} });
     const gElec = PL.ui.handle(cv, { slider: sD, label: "負電極（左右拖改間距 d）",
       toValue: x => 2 * ((x * VW / cv.W - geo.ox) / geo.s - 12) });
     const gKnob = relGrip(cv, sV, 0.06, "電源旋鈕（上下拖改電壓 V₀）", true);
 
+    // Fixed 0–12 V colour scale shared by every electrode layout. Reuse the
+    // solved grid while moving the probe. Only the source and geometry can
+    // change the false-colour map, not the red lead position.
+    let tint, tintKey;
+    const tones = [[22,53,101],[31,78,96],[105,78,43],[145,51,39]];
+    function potentialMap(ctx, V0, d, x, y, w, h) {
+      if (!ctx.canvas?.ownerDocument || typeof ctx.drawImage !== "function") return;
+      const key = [V0,d,mode].join("/");
+      if (!tint) {
+        tint = ctx.canvas.ownerDocument.createElement("canvas");
+        tint.width = NX; tint.height = NY;
+      }
+      if (key !== tintKey) {
+        const pen = tint.getContext("2d");
+        if (!pen?.createImageData) return;
+        const img = pen.createImageData(NX,NY);
+        for(let j=0; j<phi.length; j++){
+          const u=clamp(V0*phi[j]/4,0,3), i=Math.min(2,Math.floor(u));
+          for(let c=0;c<3;c++) img.data[4*j+c]=tones[i][c]+(u-i)*(tones[i+1][c]-tones[i][c]);
+          img.data[4*j+3]=255;
+        }
+        pen.putImageData(img,0,0);
+        tintKey=key;
+      }
+      ctx.drawImage(tint,.5,.5,NX-1,NY-1,x,y,w,h);
+    }
     const clock = PL.motion.clock(dt => { flowS += dt * (12 + 5 * sV.get()); draw(); }, { ambient: true });
     function draw() {
       solve();
@@ -199,7 +238,7 @@
       const tx = sX.get(), ty = sY.get(), pv = phiAt(tx, ty), V = V0 * pv, g = grad(tx, ty), Em = V0 * Math.hypot(g[0], g[1]);
       scaled(cv, (ctx, VH, k) => {
         AP.deskTop(ctx, 0, 0, VW, VH);
-        const oy = 86, s = Math.min((VH - oy - 14) / PH, (VW - 150) / PW), ox = 16, pw = PW * s, ph = PH * s;
+        const phone = cv.W<565, oy = phone ? 124:86, s = Math.min((VH-oy-(phone?84:42))/PH,(VW-(phone?189:150))/PW), ox = 16, pw = PW * s, ph = PH * s;
         geo = { ox, oy, s };
         const P = (x, y) => ({ x: ox + x * s, y: oy + y * s });
         // 導電紙（黑色碳膜紙）＋印刷座標格
@@ -207,6 +246,8 @@
         const pg = ctx.createLinearGradient(ox, oy, ox + pw, oy + ph);
         pg.addColorStop(0, "#36393e"); pg.addColorStop(1, "#25272b");
         ctx.fillStyle = pg; ctx.fillRect(ox, oy, pw, ph);
+        const colour = layers.indexOf("eq") >= 0;
+        if (colour) potentialMap(ctx,V0,d,ox,oy,pw,ph);
         PL.theme.note(ctx, "#2e3034", ox, oy, pw, ph);
         ctx.lineWidth = 1;
         for (let pass = 0; pass < 2; pass++) {
@@ -215,8 +256,8 @@
           for (let j = 1; j < PH; j++) if ((j % 4 === 0) === !!pass) { ctx.moveTo(ox, oy + j * s); ctx.lineTo(ox + pw, oy + j * s); }
           ctx.stroke();
         }
-        for (let i = 4; i < PW; i += 4) raw(ctx, String(i), ox + i * s + 3, oy + 12, "rgba(255,255,255,0.42)", 9, "left", "400");
-        raw(ctx, "導電紙（cm）", ox + 6, oy + ph - 7, "rgba(255,255,255,0.45)", 10, "left", "600");
+        for (let i = 4; i < PW; i += 4) raw(ctx, String(i), ox + i * s + 3, oy + (phone?25:13), "rgba(255,255,255,0.78)", phone?23:10, "left", "400");
+        raw(ctx, "導電紙（cm）", ox+(tx<8&&ty>12?pw*.385:6), oy + ph - 7, "rgba(255,255,255,0.8)", phone?23:11, "left", "600");
         const gs = s * G, GX = gx => ox + gx * gs, GY = gy => oy + gy * gs;
         // 等位線（每 1 V 一條；電壓高時每 2 V）
         if (layers.indexOf("eq") >= 0) {
@@ -231,7 +272,13 @@
             const j0 = Math.round(8 / G);
             for (let i = 0; i < NX - 1; i++) {
               const a = phi[j0 * NX + i] - f, b = phi[j0 * NX + i + 1] - f, x = (i + a / (a - b)) * G;
-              if ((a < 0) !== (b < 0) && x > E[0].x && x < E[1].x) { raw(ctx, lv + " V", ox + x * s + 3, oy + 8 * s + (li % 2 ? 16 : -7), eqCol(f), 10); break; }
+              if ((a < 0) !== (b < 0) && x > E[0].x && x < E[1].x) {
+                // A single reference contour is sufficient beside the live
+                // voltmeter on small devices. Keep all visible isolines.
+                if (!phone || lv === Math.round(.5*V0/step)*step)
+                  raw(ctx,lv + " V", ox+x*s+3, oy+8*s+(phone ? -32 : li%2 ? 16 : -7),eqCol(f),phone?24:10);
+                break;
+              }
             }
           }
           // 探針所在的那一條等位線
@@ -273,23 +320,28 @@
         });
         const term = e => e.bar ? P(e.x, 8 - BH + 0.25) : P(e.x, 8);
         // 電源供應器、三用電表與導線
-        const ps = AP.powerSupply(ctx, 16, 12, 150, 62, V0.toFixed(1) + " V", { knob: (V0 - 2) / 10 });
-        raw(ctx, "直流電源", 27, 65, "#eef3fc", cv.W < 520 ? 17 : 13, "left", "600");
-        knob = { x: 16 + 150 - 11 - 9.3, y: 12 + 10 + 11 };
-        const mx = VW - 124, mm = AP.multimeter(ctx, mx, oy, 108, 156, V.toFixed(2), { unit: "DC V" });
-        raw(ctx, "伏特計", mx + 54, oy + 176, light() ? "rgb(60,40,20)" : "rgb(240,220,190)", cv.W < 520 ? 16 : 13, "center");
+        const ps = AP.powerSupply(ctx,16,12,phone?224:150,phone?92:62,phone?"":V0.toFixed(1)+" V",{knob:(V0-2)/10});
+        if (phone) AP.lcd(ctx,26,22,143,37,V0.toFixed(1)+" V",{color:"#ff9772",size:24,align:"center"});
+        raw(ctx,"直流電源",27,phone?89:65,"#eef3fc",phone?22:13,"left","600");
+        knob = { x:phone?219:145.7,y:phone?34:33 };
+        const mw = phone?146:108, mx = VW-mw-16, mh=phone?Math.min(205,VH-379):156;
+        const mm=voltageMeter(ctx,mx,oy,mw,mh,V.toFixed(2),phone);
+        raw(ctx,"伏特計",mx+mw/2,oy+mh+(phone?27:20),light() ? "rgb(60,40,20)" : "rgb(240,220,190)",phone?23:13,"center");
         AP.cable(ctx, [ps.red, term(E[0])], "rgb(200,46,40)", 2.4, 20);
         AP.cable(ctx, [ps.black, term(E[1])], "rgb(36,36,40)", 2.4, 26);
         const tb = E[1].bar ? P(E[1].x, 8 + BH - 0.25) : P(E[1].x, 8);
         AP.cable(ctx, [mm.black, tb], "rgb(36,36,40)", 2, 30);
         // 探針：鋼針＋紅色握柄，導線接回電表紅孔
         const t = P(tx, ty);
-        AP.cable(ctx, [{ x: t.x + 30, y: t.y - 40 }, mm.red], "rgb(200,46,40)", 2, 24);
-        ctx.lineCap = "round";
-        ctx.strokeStyle = "rgb(206,212,220)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + 9, t.y - 12); ctx.stroke();
-        ctx.strokeStyle = "rgb(190,38,34)"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(t.x + 9, t.y - 12); ctx.lineTo(t.x + 30, t.y - 40); ctx.stroke();
-        ctx.strokeStyle = "rgba(255,190,180,0.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(t.x + 10, t.y - 15); ctx.lineTo(t.x + 27, t.y - 37); ctx.stroke();
-        ctx.lineCap = "butt";
+        // 把探針握柄朝紙內收，拖曳期間保持方向。紙邊上的電位與供電讀數不會被握柄遮住。
+        if(!probe.held){const dx=tx>18?-1:1;probe.x=dx*(ty<4?13:20);probe.y=ty<4?38:-26;}
+        const at=d=>[t.x+d*probe.x,t.y+d*probe.y], [xEnd,yEnd]=at(1.53);
+        AP.cable(ctx,[{x:xEnd,y:yEnd},mm.red],"rgb(200,46,40)",2,24);
+        ctx.lineCap="round";
+        D.line(ctx,...at(0),...at(.46),"rgb(206,212,220)",2);
+        D.line(ctx,...at(.46),...at(1.53),"rgb(190,38,34)",8);
+        D.line(ctx,...at(.55),...at(1.4),"rgba(255,190,180,0.6)",2);
+        ctx.lineCap="butt";
         // 探針處的電場方向（⊥ 等位線）
         if (Em > 0.02 && pv > 0.004 && pv < 0.996) {
           const ux = -g[0] / Math.hypot(g[0], g[1]), uy = -g[1] / Math.hypot(g[0], g[1]), len = clamp(14 + Em * 26, 18, 54);
@@ -301,23 +353,36 @@
         }
         ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(t.x, t.y, 2.2, 0, TAU); ctx.fill();
         // Keep a local field reading beside the probe's voltmeter.
-        const ey = oy + 217, ex = mx + 54;
-        D.rect(ctx, mx + 1, ey - 11, 106, 94, { fill: "#172a3d", r: 7, stroke: "#47627a" });
-        D.text(ctx, "|E|", ex, ey + 8, { color: "#f3f9fc", size: 15, align: "center", weight: "700" });
-        D.text(ctx, Em.toFixed(2) + " V/cm", ex, ey + 30, { color: "#ffcf63", size: 14, align: "center", weight: "700" });
+        const ey = oy + mh + (phone?58:61), ex = mx + mw/2;
+        D.rect(ctx, mx + 1, ey - 17, mw-2, phone?130:103, { fill: "#172a3d", r: 7, stroke: "#47627a" });
+        D.text(ctx, "|E|", ex, ey + 8, { color: "#f3f9fc", size: phone?23:15, align: "center", weight: "700" });
+        D.text(ctx, Em.toFixed(2) + " V/cm", ex, ey + (phone?42:30), { color: "#ffcf63", maxWidth:mw-7,size: phone?23:14, align: "center", weight: "700" });
         if (Math.hypot(...g) > 1e-8 && Em > 0) {
-          const a = Math.atan2(-g[1], -g[0]);
-          D.line(ctx, ex - 15 * Math.sin(a), ey + 56 + 15 * Math.cos(a), ex + 15 * Math.sin(a), ey + 56 - 15 * Math.cos(a), "#83e8c5", 2);
-          D.arrow(ctx, ex, ey + 56, ex + 20 * Math.cos(a), ey + 56 + 20 * Math.sin(a), { color: "#ffcf63", width: 2, head: 7 });
+          const a = Math.atan2(-g[1], -g[0]), yd = ey+(phone?77:56);
+          D.line(ctx, ex - 15 * Math.sin(a), yd + 15 * Math.cos(a), ex + 15 * Math.sin(a), yd - 15 * Math.cos(a), "#83e8c5", 2);
+          D.arrow(ctx, ex, yd, ex + 20 * Math.cos(a), yd + 20 * Math.sin(a), { color: "#ffcf63", width: 2, head: 7 });
         }
         // 畫布上的關鍵式
-        const cx0 = 182, cw = VW - 124 - cx0 - 14, slim = cv.W < 520;
-        AP.infoCard(ctx, cx0, 12, cw, 62);
-        D.text(ctx, "E = −ΔV/Δd　　W_AB = q(V_A − V_B)", cx0 + 12, 36, { size: slim ? 17 : 14, weight: "800", color: PL.col("text") });
-        D.text(ctx, slim ? "等位線越密 → 電場越強" : "電力線 ⊥ 等位線，由高電位指向低電位；等位線越密 → 電場越強", cx0 + 12, 60, { size: slim ? 16 : 11.5, color: PL.col("text-dim") });
-        gProbe.place((t.x + 20) * k, (t.y - 26) * k);
+        const cx0 = phone?276:182, cw = VW-cx0-16, slim=phone;
+        AP.infoCard(ctx, cx0, 12, cw, slim?90:62);
+        D.text(ctx, slim?"E = −ΔV/Δd    W = q(V_A − V_B)":"E = −ΔV/Δd　　W_AB = q(V_A − V_B)", cx0 + 12, slim?44:36, {maxWidth:cw-24,size: slim ? 24 : 14, weight: "800", color: PL.col("text") });
+        D.text(ctx, slim ? "等位線越密 → 電場越強" : "電力線 ⊥ 等位線，由高電位指向低電位；等位線越密 → 電場越強", cx0 + 12, slim?82:60, {maxWidth:cw-24,size: slim ? 22 : 11.5, color: PL.col("text-dim") });
+        gProbe.place((t.x+probe.x)*k,(t.y+probe.y)*k);
         const em = P(E[1].x, 8);
-        gElec.place(em.x * k, em.y * k);
+        if (colour) {
+          const y = ey + (phone ? 126:105), grad = ctx.createLinearGradient(mx,y,mx+mw,y);
+          tones.forEach((tone,j)=>grad.addColorStop(j/3,"rgb("+tone.join(",")+")"));
+          D.rect(ctx,mx,y,mw,phone?21:13,{fill:grad,r:4});
+          const x=mx+mw*V/12;
+          D.line(ctx,x,y-3,x,y+(phone?24:16),"#ffffff",phone?4:2);
+          for(const q of [0,12]) raw(ctx,q+" V",mx+mw*q/12,y+(phone?48:29),light()?"#453224":"#f7efe1",phone?23:12,q?"right":"left");
+        }
+        const railY = oy + ph + (phone ? 36 : 21), xL = P(E[0].x,8).x;
+        D.line(ctx,xL,railY,em.x,railY,PL.col("text-dim"),2);
+        for(const x of [xL,em.x]) D.line(ctx,x,railY-8,x,railY+8,PL.col("text-dim"),3);
+        D.disc(ctx,em.x,railY,phone?10:6,{fill:NEG,stroke:PL.col("panel-solid"),width:1.5});
+        tag(ctx,"d = "+PL.fmt(sD.get(),1)+" cm",ox+6,railY+7,{size:phone?23:13});
+        gElec.place(em.x * k, railY * k);
         gKnob.place(knob.x * k, knob.y * k);
       });
       // 讀數與判讀
@@ -342,7 +407,7 @@
      ===================================================================== */
   PL.register("electric-potential", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.64, null, {minAspect:0.56});
+    const cv = PL.canvas.create(L.canvasWrap, 0.64, null, {minAspect:.56,minH:309});
     const KC = 8.99e9, QT = 1e-7, MS = 0.005, RS = 0.03, RP = 0.015, TW = 1.2, TH = 0.6, X1 = 0.35, Y0 = 0.3, SLOW = 0.25;
     const NXg = 61, NYg = 31;
     let qs = 1, layers = ["map", "path", "axis"];
@@ -495,12 +560,33 @@
           contour(grid, NXg, NYg, 0, (a, b, c, e) => { ctx.moveTo(ox + a * cw, oy + b * ch); ctx.lineTo(ox + c * cw, oy + e * ch); });
           ctx.stroke(); ctx.setLineDash([]);
         }
-        const fz = cv.W < 520 ? 1.4 : 1;      // 手機上整張圖縮小，字跟著放大
-        // 連線（軸）上的 E = 0 與 V = 0
-        if (layers.indexOf("axis") >= 0) {
-          D.line(ctx, ox, Y(Y0), ox + t.w, Y(Y0), PL.col("text-faint"), 1, [3, 4]);
-          rts.v.forEach(x => { ctx.fillStyle = PL.col("accent"); ctx.beginPath(); ctx.moveTo(X(x), Y(Y0) - 6); ctx.lineTo(X(x) + 6, Y(Y0)); ctx.lineTo(X(x), Y(Y0) + 6); ctx.lineTo(X(x) - 6, Y(Y0)); ctx.closePath(); ctx.fill(); tag(ctx, "V = 0", X(x), Y(Y0) + 26, { align: "center", color: PL.col("accent"), size: 10 * fz }); });
-          rts.e.forEach(x => { D.line(ctx, X(x) - 6, Y(Y0) - 6, X(x) + 6, Y(Y0) + 6, "#8e44ad", 2.4); D.line(ctx, X(x) - 6, Y(Y0) + 6, X(x) + 6, Y(Y0) - 6, "#8e44ad", 2.4); tag(ctx, "E = 0", X(x), Y(Y0) - 14, { align: "center", color: "#8e44ad", size: 10 * fz }); });
+        const fz = cv.W < 565 ? Math.min(2.38,1.17/k) : 1;
+        const chargeLabel = (p,i) => {
+          const x = X(p.x) + (i?1:-1)*(fz>1?58:13);
+          return { x:clamp(x, fz>1?121:80,VW-(fz>1?121:80)), y:Y(p.y)+RS*s+(fz>1?59:25) };
+        };      // 手機上整張圖縮小，字跟著放大
+        // 連線上的 V = 0 與 E = 0。小螢幕把標注朝上引出，避免壓住試驗電荷或右邊的帶電球。
+        const zeroLabels=[];
+        if(layers.indexOf("axis")>=0){
+          const y=Y(Y0);
+          D.line(ctx,ox,y,ox+t.w,y,PL.col("text-faint"),1,[3,4]);
+          for(const zeroE of [false,true]){
+            const color=zeroE?"#8e44ad":PL.col("accent");
+            for(const pos of zeroE?rts.e:rts.v){
+              const x=X(pos),tx=clamp(x,69,VW-69);
+              if(zeroE){
+                D.line(ctx,x-6,y-6,x+6,y+6,color,2.4);
+                D.line(ctx,x-6,y+6,x+6,y-6,color,2.4);
+              }else{
+                ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+6,y);ctx.lineTo(x,y+6);ctx.lineTo(x-6,y);ctx.closePath();ctx.fill();
+              }
+              const close=[S[1],P,B].some(p=>Math.abs(X(p.x)-tx)<(fz>1?97:52)&&Math.abs(Y(p.y)-y)<(fz>1?92:47));
+              const dy=close?(zeroE?-63:fz>1?133:75):zeroE?-21:fz>1?34:26;
+              if(close)D.line(ctx,x,y+(zeroE?-9:9),tx,y+dy+(zeroE?10:-24),color,1,[3,4]);
+              tag(ctx,zeroE?"E = 0":"V = 0",tx,y+dy,{align:"center",color,size:10*fz});
+              zeroLabels.push({x:tx,y:y+dy});
+            }
+          }
         }
         // 兩條路徑：A（放手點）→ B
         let W1 = 0, W2 = 0;
@@ -520,13 +606,23 @@
           ctx.strokeStyle = PL.col("accent-3"); ctx.beginPath(); ctx.moveTo(X(A.x), Y(A.y)); ctx.quadraticCurveTo(X(cxp), Y(cyp), X(B.x), Y(B.y)); ctx.stroke();
           ctx.setLineDash([]);
           // 編號放在離兩個電量標籤最遠的那一段
-          const far = (p, us) => us.map(u => { const q = p(u), qx = X(q.x), qy = Y(q.y); return { qx, qy, d: Math.min(60, ...S.map(c => Math.hypot((qx - X(c.x)) * 0.6, qy - Y(c.y) - RS * s - 20))) }; }).sort((a, b) => b.d - a.d)[0];
-          const n1 = far(p1, [0.3, 0.5, 0.7]), n2 = far(p2, [0.5, 0.35, 0.65]);
+          const far = (p, us, avoid) => us.flatMap(u => [0,-31,31].map(dy => {
+            const q = p(u), qx = X(q.x), qy = Y(q.y)+dy;
+            const d = Math.min(...S.map((c,i) => {
+              const tag = chargeLabel(c,i);
+              return Math.hypot(Math.max(0,Math.abs(qx+15-tag.x)-(fz>1?121:67)), Math.abs(qy-tag.y));
+            }), ...zeroLabels.map(t=>Math.hypot(Math.max(0,Math.abs(qx+15-t.x)-51),qy-t.y)),
+            Math.hypot(qx-X(A.x),qy-Y(A.y)), Math.hypot(qx-X(B.x),qy-Y(B.y)),
+            avoid ? Math.hypot(qx-avoid.qx,qy-avoid.qy) : Infinity);
+            return { qx,qy,dy,d:Math.min(d,55)-Math.abs(dy)*.55 };
+          })).sort((a,b)=>b.d-a.d)[0];
+          const n1 = far(p1,[.19,.27,.36,.45,.54,.63,.72,.81]), n2 = far(p2,[.17,.23,.31,.42,.49,.58,.69,.77,.84],n1);
+          for (const n of [n1,n2]) if (n.dy) D.line(ctx,n.qx,n.qy-n.dy,n.qx+4,n.qy-6,PL.col("text-dim"),1.25);
           D.text(ctx, "①", n1.qx + 5, n1.qy - 5, { color: PL.col("accent-2"), size: 12 * fz, weight: "800" });
           D.text(ctx, "②", n2.qx + 4, n2.qy - 4, { color: PL.col("accent-3"), size: 12 * fz, weight: "800" });
           D.disc(ctx, X(B.x), Y(B.y), 6, { fill: PL.col("panel-solid"), stroke: PL.col("text"), width: 2 });
           D.text(ctx, "B", X(B.x) + 9, Y(B.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
-          D.text(ctx, "A", X(A.x) - 22, Y(A.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
+          D.text(ctx, "A", X(A.x) - (fz>1?35:22), Y(A.y) + 4, { size: 12 * fz, weight: "800", color: PL.col("text") });
         }
         // 金屬球（絕緣柱頂端，俯視）
         S.forEach((c, i) => {
@@ -536,7 +632,7 @@
           gr.addColorStop(0, "rgb(250,252,255)"); gr.addColorStop(0.55, c.q > 0 ? "rgb(226,150,140)" : c.q < 0 ? "rgb(140,170,226)" : "rgb(176,184,196)"); gr.addColorStop(1, c.q > 0 ? "rgb(150,50,40)" : c.q < 0 ? "rgb(40,70,150)" : "rgb(90,98,110)");
           ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
           raw(ctx, c.q > 0 ? "+" : c.q < 0 ? "−" : "0", cx, cy + 6, "#fff", 17, "center", "800");
-          tag(ctx, (i ? "Q₂ = " : "Q₁ = ") + (c.q > 0 ? "+" : "") + (c.q * 1e6).toFixed(1) + " μC", cx, cy + r + 20, { align: "center", color: c.q >= 0 ? POS : NEG, size: 10.5 * fz });
+          tag(ctx, (i ? "Q₂ = " : "Q₁ = ") + (c.q > 0 ? "+" : "") + (c.q * 1e6).toFixed(1) + " μC", chargeLabel(c,i).x,chargeLabel(c,i).y, { align: "center", color: c.q >= 0 ? POS : NEG, size: 10 * fz });
         });
         // 軌跡與試驗電荷
         if (trail.length > 1) { ctx.strokeStyle = "rgba(255,190,40,0.85)"; ctx.lineWidth = 2; ctx.beginPath(); trail.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.stroke(); }
@@ -553,19 +649,24 @@
         const by = t.y + t.h + 18, bh = VH - by - 8;
         AP.infoCard(ctx, 14, by, 380, bh);
         const crowded = fz > 1 && layers.indexOf("path") >= 0;      // 手機上放兩行就好
+        if (crowded && bh > 94) {
+          for(const [i,value] of [W1,W2].entries()) D.text(ctx, (i ? "②  " : "①  ") + (value*1e3).toFixed(2) + " mJ", 30, by+bh*(.256+i*.31), {size:26,weight:"700",color:i?PL.col("accent-3"):PL.col("accent-2")});
+          D.text(ctx, "兩條路徑作的功一樣多", 30, by+bh*.87, {size:22,weight:"700",maxWidth:345,color:PL.col("ok")});
+        } else {
         if (!crowded) D.text(ctx, fz > 1 ? "V = kQ/r　　U = qV" : "V = kQ/r　U = qV　W_A→B = q(V_A − V_B) = −ΔU", 24, by + 22, { size: 12.5 * fz, weight: "800", color: PL.col("text") });
         if (layers.indexOf("path") >= 0) {
-          D.text(ctx, crowded ? "功：① " + (W1 * 1e3).toFixed(2) + "　② " + (W2 * 1e3).toFixed(2) + " mJ" : "路徑① W = " + (W1 * 1e3).toFixed(2) + " mJ　路徑② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + (crowded ? 26 : 42), { size: 11.5 * Math.min(fz, 1.15), color: PL.col("text") });
-          D.text(ctx, fz > 1 ? "兩條路徑作的功一樣多" : "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 電力作功與路徑無關", 24, by + (crowded ? 54 : 60), { size: 11.5 * fz, color: PL.col("ok"), weight: "700" });
-        } else (fz > 1 ? ["正電荷往電位低處加速", "負電荷往電位高處加速"] : ["正電荷往電位低處加速；負電荷往電位高處加速"]).forEach((q, i) => D.text(ctx, q, 24, by + 46 + i * 20, { size: 11.5 * Math.min(fz, 1.3), color: PL.col("text-dim") }));
+          D.text(ctx, crowded ? "功：① " + (W1 * 1e3).toFixed(2) + "　② " + (W2 * 1e3).toFixed(2) + " mJ" : "路徑① W = " + (W1 * 1e3).toFixed(2) + " mJ　路徑② W = " + (W2 * 1e3).toFixed(2) + " mJ", 24, by + (crowded ? 26 : 42), { maxWidth:354, size: 11.5 * Math.min(fz, 1.8), color: PL.col("text") });
+          D.text(ctx, fz > 1 ? "兩條路徑作的功一樣多" : "q(V_A − V_B) = " + (qs * QT * (VA - field(B.x, B.y, S).V) * 1e3).toFixed(2) + " mJ → 電力作功與路徑無關", 24, by + (crowded ? 54 : 60), { maxWidth:354,size: 11 * fz, color: PL.col("ok"), weight: "700" });
+        } else (fz > 1 ? ["正電荷往電位低處加速", "負電荷往電位高處加速"] : ["正電荷往電位低處加速；負電荷往電位高處加速"]).forEach((q, i) => D.text(ctx, q,24,by+(fz>1?56+i*29:46), { size: 11.5 * Math.min(fz, 1.82), color: PL.col("text-dim") }));
+        }
         const ex0 = 404, ew = VW - 14 - ex0;
         AP.infoCard(ctx, ex0, by, ew, bh);
-        const zx = ex0 + 108 + (ew - 180) / 2, half = (ew - 180) / 2, bars = [["U = qV", U * 1e3, U >= 0 ? POS : NEG], ["K", K * 1e3, "#27ae60"], ["U + K", (U + K) * 1e3, PL.col("text-dim")]];
+        const big = fz > 1 && bh > 94, half = big ? 65 : (ew-180)/2, zx = ex0 + 99 + half, bars = [["U = qV", U * 1e3, U >= 0 ? POS : NEG], ["K", K * 1e3, "#27ae60"], ["U + K", (U + K) * 1e3, PL.col("text-dim")]];
         bars.forEach((b, i) => {
-          const yy = by + 12 + i * (bh - 18) / 3, hh = (bh - 18) / 3 - 5, w = clamp(b[1] / escale, -1, 1) * half;
-          D.text(ctx, b[0], ex0 + 10, yy + hh - 3, { size: 11, weight: "700", color: PL.col("text") });
+          const row = (bh - 12)/3, hh = Math.min(28,row-5), yy = by + 6 + (i+.5)*row - hh/2, w = clamp(b[1] / escale, -1, 1) * half;
+          D.text(ctx, b[0], ex0 + 10, yy + hh*.5 + (big?7:4), { maxWidth:86,size: big?22:11, weight: "700", color: PL.col("text") });
           ctx.fillStyle = b[2]; ctx.fillRect(Math.min(zx, zx + w), yy, Math.abs(w), hh);
-          D.text(ctx, b[1].toFixed(2) + " mJ", ex0 + ew - 10, yy + hh - 3, { size: 11, align: "right", color: PL.col("text") });
+          D.text(ctx, b[1].toFixed(2) + " mJ", ex0 + ew - 10, yy + hh*.5 + (big?7:4), {maxWidth:big?139:100,size:big?22:11, align: "right", color: PL.col("text") });
         });
         D.line(ctx, zx, by + 8, zx, by + bh - 6, PL.col("text-faint"), 1);
         gQ2.place(X(S[1].x) * k, Y(S[1].y) * k);
@@ -592,7 +693,7 @@
      ===================================================================== */
   PL.register("parallel-plate-capacitor", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.64, null, {minAspect:0.55});
+    const cv = PL.canvas.create(L.canvasWrap, 0.64, null, {minAspect:.55,minH:303});
     const EPS = 8.85e-12, PXMM = 14, PXCM = 12, CX = 330;
     let conn = true, Qlock = 0, base = null, flowS = 0, flowA = 0, lastQ = null;
     PL.ui.section(L.controls, "電池");
@@ -637,9 +738,9 @@
     const rU = PL.ui.readout(L.readouts, { label: "儲存能量 U", unit: "nJ" });
 
     let G = { yb: 368, gap: 56, pw: 180, pl: 240, slabL: 420 };
-    const gTop = PL.ui.handle(cv, { slider: sD, label: "上極板（上下拖改板距 d）", toValue: (x, y) => (G.yb - 37 - y * VW / cv.W) / PXMM });
+    const gTop = PL.ui.handle(cv, { slider: sD, label: "上極板（上下拖改板距 d）", toValue: (x, y) => (G.yb - G.grip - y * VW / cv.W) / PXMM });
     const gSlab = PL.ui.handle(cv, { slider: sF, label: "介電質塊（左右拖插入）", toValue: x => (1 - (x * VW / cv.W + 14 - G.pw - G.pl) / G.pw) * 100 });
-    const gArea = PL.ui.handle(cv, { slider: sA, label: "極板邊緣（左右拖改面積 A）", toValue: x => { const side = 2 * (CX - x * VW / cv.W) / PXCM; return side * side; } });
+    const gArea = PL.ui.handle(cv, { slider: sA, label: "極板邊緣（左右拖改面積 A）", toValue: x => { const side = 2 * Math.max(0,CX + 6 - x*VW/cv.W) / PXCM; return side * side; } });
     const clock = PL.motion.clock(dt => draw(dt), { ambient: true });
     function draw(dt) {
       const m = model();
@@ -653,18 +754,23 @@
       const so = sw.update(conn ? 0 : 1, dt, running);
       cv.clear(); D.bg(cv);
       scaled(cv, (ctx, VH, k) => {
-        const benchY = VH - 58, slim = cv.W < 520, S = slim ? 1.4 : 1;
+        const benchY = VH - 58, slim = cv.W < 520, S = slim ? 2.12 : 1;
         AP.labRoom(ctx, VW, VH, benchY, {});
         const yb = benchY - 86, gap = sD.get() * PXMM, pw = Math.sqrt(sA.get()) * PXCM, pl = CX - pw / 2, pr = CX + pw / 2, yt = yb - gap, f = m.f;
         const slabL = pl + (1 - f) * pw;
-        G = { yb, gap, pw, pl, slabL };
+        G = { yb, gap, pw, pl, slabL, grip: slim ? 59 : 30 };
         // 層板：電源與開關放在上面
         ctx.fillStyle = light() ? "rgb(176,128,80)" : "rgb(92,64,40)"; ctx.fillRect(10, 128, 300, 9);
         ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(10, 137, 300, 4);
         [40, 280].forEach(x => AP.steel(ctx, x - 3, 137, 6, 22, 10));
-        const ps = AP.powerSupply(ctx, 22, 64, 132, 62, sVb.get().toFixed(1) + " V", { label: slim ? "電池" : "電池（直流電源）", knob: (sVb.get() - 1.5) / 10.5 });
+        const supplyText = sVb.get().toFixed(1) + " V";
+        const ps = AP.powerSupply(ctx, 14, slim ? 35 : 64, slim ? 158 : 132, slim ? 91 : 62, slim ? "" : supplyText, { label: slim ? null : "電池（直流電源）", knob: (sVb.get() - 1.5) / 10.5 });
+        if (slim) {
+          AP.lcd(ctx,24,45,113,38,supplyText,{size:24,color:"#ff9470",align:"center"});
+          raw(ctx,"電池",31,112,"#eef3fc",23);
+        }
         const ks = AP.knifeSwitch(ctx, 232, 128, 78, so);
-        D.text(ctx, conn ? "開關閉合" : "開關打開", 232, 104, { size: 10.5 * S, align: "center", color: conn ? PL.col("ok") : PL.col("warn"), weight: "700" });
+        D.text(ctx, slim ? (conn ? "S · ON" : "S · OFF") : (conn ? "開關閉合" : "開關打開"), 249, 86, { maxWidth:143, size: 10.5 * S, align: "center", color: conn ? PL.col("ok") : PL.col("warn"), weight: "700" });
         // 支架：鐵架＋橫桿＋絕緣棒吊著上極板
         AP.standRod(ctx, 96, benchY, yt - 64);
         AP.crossArm(ctx, 96, yt - 52, CX + 8);
@@ -687,7 +793,7 @@
           ctx.fillStyle = "rgba(214,58,48,0.55)"; ctx.beginPath(); ctx.ellipse(2.2, 0, 2.4, 1.6, 0, 0, TAU); ctx.fill();
           ctx.restore();
         }
-        D.text(ctx, "κ = " + m.k.toFixed(1), slabL + pw / 2, yt + gap / 2 + 4, { size: 11 * S, align: "center", weight: "700", color: light() ? "rgb(140,80,10)" : "rgb(255,200,120)" });
+        if (!slim && f < .35) D.text(ctx, "κ = " + m.k.toFixed(1), slabL + pw / 2, yt + gap / 2 + 4, { size: 11 * S, align: "center", weight: "700", color: light() ? "rgb(140,80,10)" : "rgb(255,200,120)" });
         // 電力線：密度 ∝ E（兩區 E 相同，都等於 V/d）
         const nL = clamp(Math.round(m.E / 150), 0, 36), fc = light() ? "rgba(196,104,10,0.85)" : "rgba(255,196,90,0.8)";
         for (let i = 0; i < nL; i++) {
@@ -708,13 +814,13 @@
           g.addColorStop(0, "rgb(224,230,238)"); g.addColorStop(1, "rgb(132,142,156)");
           ctx.fillStyle = g; ctx.fillRect(pl, y, pw, 7);
           ctx.strokeStyle = "rgba(40,48,60,0.7)"; ctx.lineWidth = 1; ctx.strokeRect(pl, y, pw, 7);
-          D.text(ctx, label, pl - 8, y + 7, { size: 13 * (slim ? 1.2 : 1), align: "right", weight: "800", color: label[0] === "+" ? POS : NEG });
+          D.text(ctx, label, pl - 8, y + 7, { size: 13 * (slim ? 1.69 : 1), align: "right", weight: "800", color: label[0] === "+" ? POS : NEG });
         };
         plate(yt - 7, "+Q"); plate(yb, "−Q");
         xs.forEach(x => { D.disc(ctx, x, yt + 3.5, 2.6, { fill: POS }); D.disc(ctx, x, yb - 3.5, 2.6, { fill: NEG }); });
         // 介電質表面的極化（束縛）電荷：靠 + 板那面是 −、靠 − 板那面是 +
         if (f > 0 && m.k > 1) {
-          const nb = Math.round(xs.filter(x => x >= slabL).length * (1 - 1 / m.k));
+          const nb = Math.min(Math.max(1,Math.floor(f*pw/11)), Math.round(xs.filter(x => x >= slabL).length * (1 - 1 / m.k)));
           for (let i = 0; i < nb; i++) {
             const x = slabL + (i + 0.5) / nb * f * pw;
             raw(ctx, "−", x, yt + 15, "rgba(44,102,206,0.9)", 10, "center", "800");
@@ -722,7 +828,7 @@
           }
         }
         // A top view shows why the two regions share V and contribute in parallel.
-        const u = 476, v = 117, w = 270, depth = 46, edge = u + w * (1 - f);
+        const u = slim ? 433 : 476, v = slim ? 177 : 117, w = slim ? 317 : 270, depth = 46, edge = u + w * (1 - f);
         D.rect(ctx, u, v, w, depth, { r: 4, fill: "rgba(118,171,192,.19)", stroke: "#7594a6", width: 1.5 });
         if (f > 0) D.rect(ctx, edge, v, w * f, depth, { fill: "rgba(244,170,40,.52)" });
         D.line(ctx, edge, v - 3, edge, v + depth + 3, "#bf6817", 1.7);
@@ -734,13 +840,13 @@
         D.line(ctx, slabL + pw - 12, yt + gap / 2 - 5, slabL + pw - 12, yt + gap / 2 + 5, "#c6f5dc", 1.5);
         // 板距標示
         D.line(ctx, pl - 22, yt, pl - 22, yb, PL.col("text-dim"), 1);
-        D.text(ctx, "d = " + sD.get().toFixed(1) + " mm", pl - 28, (yt + yb) / 2 + 4, { size: 11 * S, align: "right", color: PL.col("text") });
+        D.text(ctx, "d = " + sD.get().toFixed(1) + " mm", pl - 37, (yt + yb) / 2 + 4, { size: 11 * S, align: "right", color: PL.col("text") });
         // 電表與導線
-        const mmX = VW - 112, mm = AP.multimeter(ctx, mmX, benchY - 150, 98, 146, m.V.toFixed(2), { unit: "V" });
-        D.text(ctx, "伏特計", mmX + 49, benchY - 156, { size: 11 * S, align: "center", weight: "700", color: PL.col("text") });
+        const mw = slim ? 137 : 98, mmX = VW - mw - 14, mm = voltageMeter(ctx, mmX, benchY - (slim?197:150), mw, slim?193:146, m.V.toFixed(2), slim);
+        D.text(ctx, "伏特計", mmX + mw*.5, benchY - (slim?212:156), { size: 11 * S, align: "center", weight: "700", color: PL.col("text") });
         const wR = [ps.red, ks.left], wT = [ks.right, { x: ks.right.x, y: yt - 30 }, { x: pl + 8, y: yt - 7 }], wB = [ps.black, { x: 120, y: yb + 30 }, { x: pl + 8, y: yb + 7 }];
         AP.cable(ctx, wR, "rgb(200,46,40)", 2.4, 8); AP.cable(ctx, wT, "rgb(200,46,40)", 2.4, 6); AP.cable(ctx, wB, "rgb(36,36,40)", 2.4, 10);
-        AP.cable(ctx, [mm.red, { x: pr - 8, y: yt - 7 }], "rgb(200,46,40)", 1.8, 30);
+        AP.cable(ctx,[mm.red,{x:mm.red.x,y:benchY},{x:mmX-15,y:benchY},{x:mmX-15,y:yt-34},{x:pr-8,y:yt-34},{x:pr-8,y:yt-7}],"rgb(200,46,40)",1.8,2);
         AP.cable(ctx, [mm.black, { x: pr - 8, y: yb + 7 }], "rgb(36,36,40)", 1.8, 16);
         // 充放電時導線上的電荷流動
         if (flowA > 0.02) {
@@ -749,12 +855,18 @@
           PL.motion.flow(ctx, [[pl + 8, yb + 7], [120, yb + 30], [ps.black.x, ps.black.y]], flowS, o);
         }
         // 畫布上的關鍵式
-        AP.infoCard(ctx, 352, 12, VW - 366, 70);
-        D.text(ctx, slim ? "C = κε₀A/d　　Q = CV" : "C = κε₀A/d　Q = CV　E = V/d　U = ½CV²", 366, 38, { size: 14 * (slim ? 1.25 : 1), weight: "800", color: PL.col("text") });
-        D.text(ctx, conn ? "接著電池 → V 固定（= V₀），Q 隨 C 改變" : "斷開電池 → Q 固定，V = Q/C 隨 C 改變", 366, 64, { size: 12 * (slim ? 1.3 : 1), weight: "700", color: conn ? PL.col("accent") : PL.col("warn") });
-        gTop.place(CX * k, (yt - 30) * k);
+        AP.infoCard(ctx, 326, 12, VW - 340, slim?103:70);
+        D.text(ctx, slim ? "C = κε₀A/d　　Q = CV" : "C = κε₀A/d　Q = CV　E = V/d　U = ½CV²", 344, slim?49:38, { size: slim?25:14, weight: "800", color: PL.col("text") });
+        const state = slim ? (conn ? "接電池 · V 固定" : "斷開 · Q 固定") :
+          (conn ? "接著電池 → V 固定（= V₀），Q 隨 C 改變" : "斷開電池 → Q 固定，V = Q/C 隨 C 改變");
+        D.text(ctx,state,344,slim?91:64,{size:slim?25:12,maxWidth:422,weight:"700",color:conn?PL.col("accent"):PL.col("warn")});
+        const edgeY = yb + (slim ? 63 : 30);
+        D.line(ctx,pl+6,yb+9,pl+6,edgeY,PL.col("accent-2"),2,[4,4]);
+        D.disc(ctx,pl+6,edgeY,slim ? 8 : 5,{fill:PL.col("accent-2")});
+        D.disc(ctx,CX,yt-G.grip,slim?8:5,{fill:PL.col("accent-2")});
+        gTop.place(CX * k, (yt - G.grip) * k);
         gSlab.place((slabL + pw - 14) * k, (yt + gap / 2) * k);
-        gArea.place((pl + 6) * k, (yb + 26) * k);
+        gArea.place((pl + 6) * k, edgeY * k);
       });
       rC.set(m.C * 1e12, 1); rQ.set(m.Q * 1e9, 3); rV.set(m.V, 2); rE.set(m.E / 1000, 2); rU.set(m.U * 1e9, 2);
       cv.state = { q, so, flowS, flowA, conn };
@@ -778,7 +890,7 @@
      ===================================================================== */
   PL.register("triboelectric", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.54, null, {minAspect:0.54});
+    const cv = PL.canvas.create(L.canvasWrap, 0.54, null, {minAspect:.54,minH:288});
     const SER = ["兔毛", "玻璃", "羊毛", "絲綢", "棉布", "橡膠", "塑膠"];
     const RODS = { plastic: ["塑膠尺", 6], glass: ["玻璃棒", 1], rubber: ["橡膠棒", 5] };
     const CLOTHS = { fur: ["毛皮", 0], silk: ["絲綢", 3], cotton: ["棉布", 4] };
@@ -815,6 +927,7 @@
       const n = Math.round(80 * (1 - Math.exp(-sN.get() * rate / 80))), sg = ri > ci ? -1 : 1;
       return { n, sg, rate, Qr: sg * n * DOT * E_C, Qc: -sg * n * DOT * E_C };
     }
+    let roomOffset = 0;
     const benchY = 372, furTop = benchY - 22, trayY = benchY - 4;
     const rod = { x: TX, y: 0 }, cloth = { x: 205 };
     function overPaper() { rod.x = TX; rod.y = trayY - sH.get() * PXCM - RH / 2; }
@@ -858,9 +971,9 @@
       onGrab: () => { dragging = true; auto = null; },
       onRelease: () => { dragging = false; draw(); },
       onDrag: (x, y) => {
-        const k = cv.W / VW, X = x / k - 60, Y = y / k;
+        const k = cv.W / VW, X = x / k - 30, Y = y / k - roomOffset;
         rod.x = clamp(X, 140, VW - 140);
-        rod.y = clamp(Y, 130, furTop - RH / 2);
+        rod.y = clamp(Y,130,(Math.abs(rod.x-TX)<110 ? trayY-.5*PXCM : furTop)-RH/2);
         if (Math.abs(rod.x - cloth.x) < 150 && rod.y + RH / 2 > furTop - 22) { rod.y = furTop - RH / 2; rub(); }
         else { lastRel = null; if (Math.abs(rod.x - TX) < 110 && rod.y + RH / 2 < trayY - 4) { push(sH, (trayY - rod.y - RH / 2) / PXCM); rod.y = trayY - sH.get() * PXCM - RH / 2; } }
         draw();
@@ -886,9 +999,10 @@
       const st = bits.map(b => { const s = liftOf(b, m.Qr); if (s.up) nLift++; b.f.update(s.up ? 1 : 0, dt, running); return s; });
       cv.clear(); D.bg(cv);
       scaled(cv, (ctx, VH, k) => {
-        AP.labRoom(ctx, VW, VH, benchY, {});
+        roomOffset = Math.max(0,VH-432);
+        AP.labRoom(ctx, VW, VH, benchY+roomOffset, {});
         // 摩擦起電序列（牆上的掛圖）
-        const slim = cv.W < 520, S = slim ? 1.4 : 1;      // 手機上整張圖縮小，字要跟著放大，放不下的寫短一點
+        const slim = cv.W < 565, S = slim ? 1.8 : 1;      // 手機上整張圖縮小，字要跟著放大，放不下的寫短一點
         const ri=RODS[rodM][1],ci=CLOTHS[clothM][1];
         const fq=q=>(q>0?"+":q<0?"−":"")+Math.abs(q*1e9).toFixed(2)+" nC";
         AP.infoCard(ctx,14,12,500,slim ? 96 : 74);
@@ -896,17 +1010,17 @@
         if (slim) {
           // Show the two materials being rubbed, ordered as in the complete
           // series below the controls. Each charge follows its own material.
-          const pair=[[RODS[rodM][0],ri,m.Qr],[CLOTHS[clothM][0],ci,m.Qc]].sort((a,b)=>a[1]-b[1]);
+          const pair=[[rodM === "plastic" ? "塑膠直尺" : RODS[rodM][0],ri,m.Qr],[CLOTHS[clothM][0],ci,m.Qc]].sort((a,b)=>a[1]-b[1]);
           pair.forEach(([name,,q],i)=>{
             const x=i?404:120, sign=i?NEG:POS;
             D.rect(ctx,x-97,21,194,78,{fill:PL.col("panel-solid"),stroke:sign,width:2,r:9});
-            D.text(ctx,name,x,50,{size:20,weight:"700",align:"center",maxWidth:178,color:PL.col("text")});
+            D.text(ctx,name,x,50,{size:23,weight:"700",align:"center",maxWidth:186,color:PL.col("text")});
             D.text(ctx,fq(q),x,84,{size:22,weight:"800",align:"center",maxWidth:182,color:q===0?PL.col("text"):sign});
           });
           D.arrow(ctx,226,73,298,73,{color:NEG,width:3,head:12});
           D.text(ctx,"e⁻",262,56,{size:26,weight:"800",align:"center",color:NEG});
           D.text(ctx,"總和：0 nC",657,49,{size:23,weight:"800",align:"center",color:PL.col("ok"),maxWidth:236});
-          D.text(ctx,"一個 ● 是 10⁹ 個電子",657,85,{size:18,align:"center",color:PL.col("text-dim"),maxWidth:236});
+          D.text(ctx,"一個 ● 是 10⁹ 個電子",657,85,{size:22,align:"center",color:PL.col("text-dim"),maxWidth:236});
         } else {
           D.text(ctx,"摩擦起電序列",26,32,{size:12.5,weight:"800",color:PL.col("text")});
           D.text(ctx,"← 易失去電子（帶正電）　　易得到電子（帶負電）→",500,32,{size:10.5,align:"right",maxWidth:356,color:PL.col("text-dim")});
@@ -924,7 +1038,9 @@
           D.text(ctx,"總和：0（電荷守恆）　Q = ne",540,76,{size:11.5,weight:"700",maxWidth:235,color:PL.col("ok")});
           D.text(ctx,"● 代表 10⁹ 個電子　e ≈ 1.6×10⁻¹⁹ C",540,97,{size:10,maxWidth:235,color:PL.col("text-dim")});
         }
-        tag(ctx, "① 把棒拖到布上來回摩擦　② 再拿到紙屑上方，慢慢降低", VW / 2, 140, { align: "center", size: 12 * S, color: PL.col("text-dim") });
+        const instruction = slim ? "① 在布上摩擦棒子　② 降低棒子靠近紙屑" : "① 把棒拖到布上來回摩擦　② 再拿到紙屑上方，慢慢降低";
+        D.text(ctx,instruction,VW/2,slim?148:140,{align:"center",maxWidth:750,size:slim?24:12,weight:"700",color:PL.col("text-dim")});
+        ctx.translate(0,roomOffset);
         // Magnify a neutral paper fragment. Paired charges remain on it even
         // when the rod reverses polarity. Only the dipole direction reverses.
         const lensX = rod.x < 394 ? 600 : 205, lensY = 237, polarized = st.some(p => p.near);
@@ -948,8 +1064,8 @@
         }
         // The lens and its surround are always navy, including in daylight.
         raw(ctx, polarized ? "紙屑極化" : "中性紙屑", lensX, lensY + (polarized ? 55 : -27), "#fff", 12 * S, "center", "700");
-        const statX = lensX + (lensX > 400 ? -95 : 95);
-        D.text(ctx, "Σq = 0", statX, lensY - 8, { color: PL.col("text"), size: 15 * S, align: lensX > 400 ? "right" : "left", weight: "700" });
+        const statX = lensX + (lensX > 400 ? -99 : 99);
+        D.text(ctx, "Σq = 0", statX, lensY - 19, { color: PL.col("text"), size: 15 * S, align: lensX > 400 ? "right" : "left", weight: "700" });
         D.text(ctx, "↑ " + nLift + " / " + bits.length, statX, lensY + 18, { color: PL.col("text"), size: 14 * S, align: lensX > 400 ? "right" : "left" });
         // A graduated height guide next to the tray.
         for (let j = 0; j <= 10; j++) {
@@ -959,7 +1075,7 @@
         // 紙屑盤
         ctx.fillStyle = "rgba(200,230,245,0.35)"; ctx.fillRect(TX - 110, trayY - 4, 220, 8);
         ctx.strokeStyle = "rgba(120,170,200,0.8)"; ctx.lineWidth = 1.2; ctx.strokeRect(TX - 110, trayY - 4, 220, 8);
-        if (slim) D.text(ctx, "碎紙屑", TX, benchY + 24, { size: 12 * S, align: "center", weight: "700", color: PL.col("text") });
+        if (slim) D.text(ctx, "碎紙屑", TX-93, benchY+37, { size: 12 * S, align: "center", weight: "700", color: PL.col("text") });
         else D.text(ctx, "碎紙屑", TX + 118, trayY + 2, { size: 10.5, color: PL.col("text-dim") });
         // 布料
         const cw = 230, cxL = cloth.x - cw / 2;
@@ -969,7 +1085,7 @@
         AP.rrPath(ctx, cxL, furTop, cw, benchY - furTop + 2, 5); ctx.fillStyle = cg; ctx.fill();
         if (clothM === "fur") { ctx.strokeStyle = "rgba(90,56,26,0.7)"; ctx.lineWidth = 1; ctx.beginPath(); for (let x = cxL + 4; x < cxL + cw - 2; x += 5) { ctx.moveTo(x, furTop + 4); ctx.lineTo(x + 2, furTop - 3 - ((x * 7) % 4)); } ctx.stroke(); }
         else { ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cxL + 10, furTop + 4); ctx.lineTo(cxL + cw - 10, furTop + 4); ctx.stroke(); }
-        D.text(ctx, CLOTHS[clothM][0], cloth.x, benchY + (slim ? 24 : 22), { size: 12 * S, align: "center", weight: "700", color: PL.col("text") });
+        D.text(ctx, CLOTHS[clothM][0], cloth.x+19, benchY+(slim?37:22), { size: 12 * S, align: "center", weight: "700", color: PL.col("text") });
         // 布料上的電荷（與棒等量異號）
         const mk = (x, y, sgn) => { ctx.fillStyle = sgn < 0 ? NEG : POS; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill(); };
         for (let i = 0; i < m.n; i++) mk(cxL + 8 + (i % 40) * (cw - 16) / 39, furTop + 4 + Math.floor(i / 40) * 5, -m.sg);
@@ -1002,8 +1118,9 @@
           const x = rx + 12 + (i % 40) * (RL - 24) / 39, y = ry + (m.n > 40 ? (i < 40 ? 4.5 : 9.5) : 7);
           ctx.fillStyle = m.sg < 0 ? "rgb(18,56,170)" : "rgb(200,30,24)"; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill();
         }
-        D.text(ctx, RODS[rodM][0] + (m.n ? "（" + (m.sg < 0 ? "得到電子 → 帶負電" : "失去電子 → 帶正電") + "）" : "（中性）"), rod.x, ry - 10, { size: 11.5 * S, align: "center", weight: "700", color: m.n ? (m.sg < 0 ? NEG : POS) : PL.col("text") });
-        // 正在搬家的電子
+        const transfer = m.n ? (m.sg < 0 ? "得到電子 → 帶負電" : "失去電子 → 帶正電") : "中性";
+        const name = slim ? transfer : RODS[rodM][0] + "（" + transfer + "）";
+        D.text(ctx,name,clamp(rod.x,166,VW-166),ry-(slim?43:17),{size:slim?23:12,maxWidth:slim?299:310,align:"center",weight:"700",color:m.n?(m.sg<0?NEG:POS):PL.col("text")});
         parts.forEach(p => {
           const u = clamp(p.t / 0.6, 0, 1);
           if (p.t < 0) return;
@@ -1015,10 +1132,10 @@
         // 距離標示
         if (Math.abs(rod.x - TX) < 110 && rb < trayY - 4) {
           D.line(ctx, TX + 132, rb, TX + 132, trayY, PL.col("text-dim"), 1, [3, 3]);
-          D.text(ctx, (slim ? "" : "h = ") + ((trayY - rb) / PXCM).toFixed(1) + " cm", TX + 138, (rb + trayY) / 2 + 4, { size: 11 * S, color: PL.col("text") });
+          D.text(ctx, (slim ? "" : "h = ") + ((trayY - rb) / PXCM).toFixed(1) + " cm", TX + 108, (rb + trayY) / 2 + 4, { maxWidth:94,size: 11 * S, color: PL.col("text") });
         }
-        gRod.place((rod.x + 60) * k, rod.y * k);
-        gCloth.place((cloth.x - 80) * k, (furTop + 6) * k);
+        gRod.place((rod.x+30)*k, (rod.y+roomOffset) * k);
+        gCloth.place((cloth.x - 80) * k, (furTop+6+roomOffset) * k);
       });
       const nm = (m.sg < 0 ? CLOTHS[clothM][0] : RODS[rodM][0]);
       rQr.set(m.Qr * 1e9, 2); rQc.set(m.Qc * 1e9, 2); rSum.set(0, 2); rNe.set(m.n, 0); rLift.set(nLift, 0);
@@ -1039,7 +1156,7 @@
      ===================================================================== */
   PL.register("solenoid-field", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.72, null, {minAspect:0.64});
+    const cv = PL.canvas.create(L.canvasWrap, 0.72, null, {minAspect:.64, minH:322});
     const MU = 4e-7 * Math.PI, S = 11, CX = 400, CY = 150, BENCH = 296, NLOOP = 30;
     let dirS = 1, recs = [], scan = null, fieldKey = "", flines = [];
     const comp = { x: 640, y: 78 };
@@ -1132,6 +1249,7 @@
       const running = !!(clock && clock.running);
       cv.clear(); D.bg(cv);
       scaled(cv, (ctx, VH, k) => {
+        const slim = cv.W < 565, fz = slim ? Math.min(2.5,1.17/k) : 1;
         AP.labStrip(ctx, VW, 330, BENCH, {});
         const Lp = Lc * S, Rp = R * S, xl = CX - Lp / 2, xr = CX + Lp / 2;
         const X = xc => CX + xc * S;
@@ -1179,7 +1297,7 @@
         if (I > 0) {
           D.text(ctx, nR ? "S" : "N", xl - 16, CY + 6, { size: 17, align: "center", weight: "800", color: nR ? NEG : POS });
           D.text(ctx, nR ? "N" : "S", xr + 16, CY + 6, { size: 17, align: "center", weight: "800", color: nR ? POS : NEG });
-        } else D.text(ctx, "沒有電流，就沒有磁場", CX, CY - Rp - 16, { size: 12, align: "center", weight: "700", color: PL.col("warn") });
+        } else D.text(ctx, "沒有電流，就沒有磁場", CX, slim ? CY + Rp + 52 : CY-Rp-16, { size: slim ? 22 : 12, align: "center", weight: "700", color: PL.col("warn") });
         if (I > 0) {
           // Front segments carry current down for a north pole at the right.
           const windingX = turns[Math.floor(nt * .28)] + rx;
@@ -1190,19 +1308,20 @@
           D.text(ctx, "B", CX + 45 * dirS, ay + 5, { color: PL.col("text"), align: "center", size: 14, weight: "800" });
         }
         // 電源、特斯拉計與導線
-        const ps = AP.powerSupply(ctx, 18, BENCH - 66, cv.W < 520 ? 188 : 150, 62, I.toFixed(2) + " A", { knob: I / 3 });
-        raw(ctx, "直流電源", 29, BENCH - 15, "#eef3fc", cv.W < 520 ? 17 : 13, "left", "600");
+        const ps = AP.powerSupply(ctx, 18, BENCH - (slim ? 91 : 66), slim ? 211 : 150, slim ? 87 : 62, slim ? "" : I.toFixed(2) + " A", { knob: I / 3 });
+        if (slim) AP.lcd(ctx, 28, BENCH-80, 147, 37, I.toFixed(2)+" A", {color:"#ff9772",size:23,align:"center"});
+        raw(ctx, "直流電源", 29, BENCH - 15, "#eef3fc", slim ? 23 : 13, "left", "600");
         AP.cable(ctx, [ps.red, { x: nR ? xl + rx : xr - rx, y: CY + Rp }], "rgb(200,46,40)", 2.2, 16);
         AP.cable(ctx, [ps.black, { x: nR ? xr - rx : xl + rx, y: CY + Rp }], "rgb(36,36,40)", 2.2, 30);
-        const meterName = cv.W < 520 ? "特斯拉計" : "特斯拉計（霍爾探棒）", meterSize = cv.W < 520 ? 18 : 13;
+        const meterName = slim ? "特斯拉計" : "特斯拉計（霍爾探棒）", meterSize = slim ? 23 : 13;
         ctx.save(); ctx.font = "600 " + meterSize + "px " + FONT;
-        const meterW = Math.max(150, Math.ceil(ctx.measureText(meterName).width) + 20), mx = VW - 18 - meterW;
+        const meterW = Math.max(slim ? 180 : 150, Math.ceil(ctx.measureText(meterName).width) + 20), mx = VW - 18 - meterW;
         ctx.restore();
-        ctx.fillStyle = "rgb(58,64,76)"; AP.rrPath(ctx, mx, BENCH - 62, meterW, 58, 7); ctx.fill();
+        ctx.fillStyle = "rgb(58,64,76)"; AP.rrPath(ctx, mx, BENCH - (slim ? 91 : 62), meterW, slim ? 87 : 58, 7); ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.stroke();
-        AP.lcd(ctx, mx + 10, BENCH - 54, meterW - 20, 28, Bp.toFixed(2) + " mT", { color: "rgb(130,230,255)" });
-        raw(ctx, meterName, mx + meterW / 2, BENCH - 10, "#f4f7fc", meterSize, "center", "600");
-        AP.cable(ctx, [{ x: rodEnd, y: CY }, { x: mx + meterW - 10, y: BENCH - 62 }], "rgb(36,36,40)", 2, 20);
+        AP.lcd(ctx, mx + 10, BENCH - (slim ? 80 : 54), meterW - 20, slim ? 37 : 28, Bp.toFixed(2) + " mT", { color: "rgb(130,230,255)" });
+        raw(ctx, meterName, mx + meterW / 2, BENCH - (slim ? 14 : 10), "#f4f7fc", meterSize, "center", "600");
+        AP.cable(ctx, [{ x: rodEnd, y: CY }, { x: mx + meterW - 10, y: BENCH - (slim ? 91 : 62) }], "rgb(36,36,40)", 2, 20);
         // 指南針
         let cx = comp.x, cy = comp.y;
         const xc = (cx - CX) / S, rc = Math.abs(cy - CY) / S;
@@ -1211,35 +1330,40 @@
         let tgt = I > 0 ? Math.atan2(by, bx) : needle.target;
         while (tgt - needle.value > Math.PI) tgt -= TAU;
         while (tgt - needle.value < -Math.PI) tgt += TAU;
-        AP.compass(ctx, cx, cy, 17, needle.update(tgt, dt, running));
-        const fz = cv.W < 520 ? 1.4 : 1;      // 手機上整張圖縮小，字跟著放大
-        D.text(ctx, "指南針 N 極指向磁場方向", clamp(cx, 106, VW - 106), cy > 60 ? cy - 31 : cy + 42, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
-        // 畫布上的關鍵式
+        if (!slim) D.text(ctx, "指南針 N 極指向磁場方向", clamp(cx, 106, VW - 106), cy > 60 ? cy - 31 : cy + 42, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
+        else D.text(ctx, "N 極沿磁場", 772, 27, { size: 23, align:"right", color:PL.col("text-dim"), maxWidth:277 });
+        // Right hand rule and a separate, physically aligned length rail.
         const rule = "右手四指沿電流，拇指指向 N 極";
-        const split = fz > 1 && D.labelWidth(ctx, rule, 11 * fz) > 320 ? rule.search(/[，、]/) + 1 : 0;
-        const lines = split ? [rule.slice(0, split), rule.slice(split)] : [rule];
-        const ruleW = Math.max(262, ...lines.map(line => 24 + D.labelWidth(ctx, line, 11 * fz) * 1.35));
-        AP.infoCard(ctx, 14, 10, ruleW, split ? 71 : 50);
-        D.text(ctx, "B = μ₀nI，n = N/L", 24, 30, { size: 14 * Math.min(fz, 1.2), weight: "800", color: PL.col("text") });
-        lines.forEach((line, i) => D.text(ctx, line, 24, 50 + i * 21, { size: 11 * fz, color: PL.col("text-dim") }));
-        // B–x 圖（橫軸與上方實景對齊）
-        const gy0 = 340, gh = VH - gy0 - 10;
+        const ruleW = slim ? 453 : Math.max(262,24 + D.labelWidth(ctx, rule, 11)*1.35);
+        AP.infoCard(ctx,14,10,ruleW,slim ? 62 : 50);
+        D.text(ctx,"B₀ = μ₀nI，n = N/L",24,slim ? 34 : 30,{size:slim ? 24 : 14,weight:"800",color:PL.col("text")});
+        D.text(ctx,slim ? "右手握線圈，拇指朝 N" : rule,24,slim ? 62 : 50,{size:slim ? 21 : 11,maxWidth:ruleW-20,color:PL.col("text-dim")});
+        AP.compass(ctx, cx, cy, slim ? 24 : 17, needle.update(tgt, dt, running));
+        // On phones keep the length carriage and Hall probe on separate
+        // tracks. The two stops mark the actual coil ends at the graph scale.
+        const rail = slim ? 377 : 348, gy0 = slim ? 422 : 377, gh = VH - gy0 - 10;
+        const ink = PL.col("accent-2");
+        D.line(ctx, X(-20), rail, X(20), rail, PL.theme.pale(.33), slim ? 4 : 2);
+        D.line(ctx, xl, rail, xr, rail, ink, slim ? 5 : 3);
+        for (const x of [xl,xr]) D.line(ctx,x,rail-10,x,rail+10,ink,slim ? 4 : 2);
+        D.disc(ctx,xr,rail,slim ? 11 : 6,{fill:ink,stroke:PL.col("panel-solid"),width:1.5});
+        D.text(ctx,"L = " + Lc + " cm",30,rail+7,{size:slim ? 23 : 13,weight:"700",color:PL.col("text")});
         AP.infoCard(ctx, 14, gy0, VW - 28, gh);
-        const ybase = gy0 + gh - 26, ytop = gy0 + 30, ladder = [0.5, 1, 2, 3, 5, 10, 15, 25];
+        const ybase = gy0 + gh - (slim ? 36 : 26), ytop = gy0 + (slim ? 65 : 37), ladder = [0.5, 1, 2, 3, 5, 10, 15, 25];
         // 同一線圈固定 B 軸範圍，才可直接把兩次電流的曲線疊在一起比。
         const maxField = MU * n * Number(sI.el.max) * 1000;
         const ymax = ladder.find(v => v >= maxField * 1.12) || 30, Y = b => ybase - b / ymax * (ybase - ytop);
         ctx.fillStyle = light() ? "rgba(204,128,60,0.12)" : "rgba(204,128,60,0.16)"; ctx.fillRect(xl, ytop - 6, Lp, ybase - ytop + 6);
         D.line(ctx, X(-30), ybase, X(30), ybase, PL.col("text-dim"), 1.2);
         D.line(ctx, X(-30), ybase, X(-30), ytop - 8, PL.col("text-dim"), 1.2);
-        for (let t = -30; t <= 30; t += 10) { D.line(ctx, X(t), ybase, X(t), ybase + 4, PL.col("text-dim"), 1); D.text(ctx, String(t), X(t), ybase + 15, { size: 9.5 * fz, align: "center", color: PL.col("text-dim") }); }
-        D.text(ctx, "x (cm)", X(30) + 8, ybase + 4, { size: 10 * fz, color: PL.col("text-dim") });
-        D.text(ctx, "B (mT)　0～" + ymax, X(-30) + 6, gy0 + 18, { size: 10.5 * fz, weight: "700", color: PL.col("text") });
+        for (let t = -30; t <= 30; t += 10) { D.line(ctx, X(t), ybase, X(t), ybase + 4, PL.col("text-dim"), 1); D.text(ctx, String(t), X(t), ybase + (slim ? 25 : 15), { size: 9.5 * fz, align: "center", color: PL.col("text-dim") }); }
+        D.text(ctx, "x (cm)", slim ? X(30)-26 : X(30)+5, slim ? gy0+30 : ybase + 4, { maxWidth:77, size: 10 * fz, color: PL.col("text-dim") });
+        D.text(ctx, "B (mT)　0～" + ymax, X(-30) + 6, gy0 + (slim ? 29 : 16), { size: 10.5 * fz, weight: "700", color: PL.col("text") });
         if (B0 > 0) {
           D.line(ctx, X(-30), Y(B0), X(30), Y(B0), PL.col("accent"), 1, [5, 4]);
-          if (ybase - Y(B0) > 12 * fz) D.text(ctx, "μ₀nI", X(30) + 4, Y(B0) + 4, { size: 10 * fz, color: PL.col("accent"), weight: "700" });
+          if (ybase - Y(B0) > 12 * fz) D.text(ctx, slim?"B₀":"μ₀nI", X(30) + 4, Y(B0) + 4, { maxWidth:58,size: 10 * fz, color: PL.col("accent"), weight: "700" });
           D.line(ctx, X(-30), Y(B0 / 2), X(30), Y(B0 / 2), PL.col("warn"), 1, [2, 4]);
-          if (Y(B0 / 2) - Y(B0) > 12 * fz) D.text(ctx, "½μ₀nI", X(30) + 4, Y(B0 / 2) + 4, { size: 10 * fz, color: PL.col("warn"), weight: "700" });
+          if (Y(B0 / 2) - Y(B0) > 12 * fz) D.text(ctx, slim?"B₀/2":"½μ₀nI", X(30) + 1, Y(B0 / 2) + 4, { maxWidth:65,size: 10 * fz, color: PL.col("warn"), weight: "700" });
         }
         D.text(ctx, "管口", xl, ytop - 10, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
         D.text(ctx, "管口", xr, ytop - 10, { size: 10 * fz, align: "center", color: PL.col("text-dim") });
@@ -1250,7 +1374,7 @@
         D.line(ctx, X(x), ytop - 6, X(x), ybase, PL.col("accent-3"), 1.2, [3, 3]);
         D.disc(ctx, X(x), Y(Bp), 5, { fill: PL.col("accent-3"), stroke: PL.col("panel-solid"), width: 1.5 });
         gProbe.place(tip * k, CY * k);
-        gEnd.place(xr * k, (CY - Rp - 16) * k);
+        gEnd.place(xr * k, rail * k);
         gComp.place(cx * k, cy * k);
       });
       cv.state = { I, N, L: Lc, R, dir: dirS, x, B: Bp, B0, Bc, Be, lines: flines, key: fieldKey, at: Bshape };

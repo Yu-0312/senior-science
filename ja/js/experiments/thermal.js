@@ -111,7 +111,7 @@
   /* 彈簧秤示重差量浮力 */
   PL.register("spring-scale-buoyancy", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap,.62,780,{minH:318});
     PL.ui.section(L.controls, "沈めて測る");
     const sRho = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 1200, max: 8000, step: 100, value: 2700, unit: "kg/m³", digits: 0, onInput: () => draw() });
     const sVol = PL.ui.slider(L.controls, { label: "物体の体積 V", min: 100, max: 800, step: 25, value: 300, unit: "cm³", digits: 0, onInput: () => draw() });
@@ -183,13 +183,13 @@
       const label=(text,x,y,color=PL.col("text"))=>D.text(ctx,text,x,y,{align:"center",size:11,color,weight:"700"});
       label(s.T===0?"糸がたるみ、自然に浮く":"沈めた割合 "+PL.fmt(s.frac*100,0)+"%",cx,floor-10);
       const x=W*.17,w=W*.26;
-      for(const [i,[name,val,color]] of [["空気中",s.W,"#ffce68"],["安定時の値",s.T,"#ff969a"],["体重計の値を下げる",s.Fb,"#88d3ff"]].entries()){
+      for(const [i,[name,val,color]] of [["空気中",s.W,"#ffce68"],["安定時の値",s.T,"#ff969a"],["浮力 W−T",s.Fb,"#88d3ff"]].entries()){
         const y=H*(.14+.211*i);
         label(name,x,y);
         AP.lcd(ctx,x-w/2,y+8,w,24,PL.fmt(val,2)+" N",{color,align:"center"});
       }
       label(s.rhoL+" kg/m³",x,H*.829);
-      label(PL.fmt(s.volCm*s.frac,0)+" cm³",x,H*.75,PL.col("accent-2"));
+      label(PL.fmt(s.volCm*s.frac,0)+" cm³",x,H*.753,PL.col("accent-2"));
       rW.set(s.W, 2); rT.set(s.T, 2); rFb.set(s.Fb, 2); rVd.set(s.volCm * s.frac, 0);
       chart.clear();
       const g = PL.graph(chart, { x: 42, y: 16, w: chart.W - 58, h: chart.H - 40 }, { x0: 0, x1: 100, y0: 0, y1: Math.max(1, s.W * 1.15) });
@@ -204,7 +204,7 @@
   /* 白努利原理 */
   PL.register("bernoulli", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.6);
+    const cv = PL.canvas.create(L.canvasWrap,.6,780,{minH:284});
     const rho=1000,parts=[];
     let flux=0;
     const sV = PL.ui.slider(L.controls, { label: "入口の流れの速さ v₁", min: 1, max: 6, step: 0.5, value: 3, unit: "m/s", digits: 1 });
@@ -279,7 +279,7 @@
         const x = x0 + PW * t, h = shape(PW * t, PW), v = v1 * A1 / h; const P = 0.5 * rho * (v1 * v1 - v * v);
         /* 壓力越低，水柱越矮。壓力差從 600 Pa 到 27 萬 Pa，照比例畫不下，所以壓縮過：只比高低，不能拿尺量。
            （以前正負號寫反，窄管的水柱反而衝出管口。） */
-        const tubeTop = Math.max(26, midY - 170), full = tubeTop + 22, low = midY - shape(PW * 0.5, PW) - 8;
+        const tubeTop = Math.max(47, midY - 170), full = tubeTop + 22, low = midY - shape(PW * 0.5, PW) - 8;
         const y = full + (low - full) * -P / (-P + 20000);
         AP.glassTube(ctx, x, tubeTop, midY - h + 2, 12, y);
         D.text(ctx, label, x, tubeTop - 8, { color: PL.col("text-dim"), size: 10, align: "center", weight: "700" });
@@ -292,10 +292,12 @@
         D.arrow(ctx, g2.x + 16, g1.y, g2.x + 16, g2.y, { color: PL.col("danger"), width: 1.8, head: 7 });
 
       }
-      D.text(ctx,"ΔP = "+PL.fmt(-g2.P/1000,2)+" kPa",g2.x+22,g1.y-8,{size:11,weight:"700",color:PL.col("danger")});
+      D.text(ctx,"ΔP = "+PL.fmt(-g2.P/1000,2)+" kPa",W/2,Math.max(19,g1.y-54),{size:11.5,weight:"700",color:PL.col("danger"),align:"center"});
       D.text(ctx,"液柱高は圧縮表示",W/2,H-7,{align:"center",size:10,color:PL.col("text-dim")});
       const v2 = v1 * A1 / shape(PW * 0.5, PW);
-      midYg = midY; grip.place(x0 + PW * 0.5, midY + shape(PW * 0.5, PW));
+      const throat=midY+shape(PW*.5,PW);
+      D.line(ctx,W/2-8,throat+1,W/2+8,throat+1,PL.col("accent-2"),3);
+      midYg=midY;grip.place(W/2,throat);
       rV2.set(v2, 2); rDp.set(0.5 * rho * (v2 * v2 - v1 * v1), 0);
     }
     const anim=PL.loop(dt=>{
@@ -322,7 +324,7 @@
    */
   PL.register("gas", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.6, 840);
+    const cv = PL.canvas.create(L.canvasWrap,.6,840,{minH:286});
 
     const BOX_W = 1.0, BOX_H = 0.62;      // 容器的模型尺寸（無單位，僅作幾何用）
     /*
@@ -379,6 +381,9 @@
     // 活塞左右推拉 → 體積；電熱板旋鈕上下拖 → 溫度
     let gOx = 0, gBw = 1;
     const gPiston = PL.ui.handle(cv, { slider: sPiston, label: "ピストン（左右に押したり引いたりして体積を変える）", toValue: x => (x - 7 - gOx) / gBw * VMAX });
+    let column={base:1,span:1};
+    const gColumn=PL.ui.handle(cv,{slider:sT,label:"温度計の液柱（上下にドラッグして温度を変える）",
+      toValue:(x,y)=>100+800*((column.base-y)/column.span-.08)/.90});
     const gHeat = PL.ui.handle(cv, relGrip(sT, 5, "ホットプレートのつまみ（上下に引いて温度を調節）"));
 
     const cc = PL.ui.chart(PL.ui.charts(root), {
@@ -549,7 +554,10 @@
       const barX = W - 62;
       D.text(ctx, sT.get() + " K", barX + 16, oy + 12, { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
       const warm = Math.min(1, (sT.get() - 100) / 800);
-      AP.thermometer(ctx, barX + 16, oy + 22, oy + boxH, 16, 0.08 + 0.9 * warm);
+      AP.thermometer(ctx,barX+16,oy+22,oy+boxH,16,.08+.9*warm);
+      const base=oy+boxH-16*.85*1.4,span=base-oy-22;
+      column={base,span};
+      gColumn.place(barX+16,base-span*(.08+.9*warm));
 
       // 壓力過高的警示：把活塞推到極端時該有的反應
       const volume=pistonX;
@@ -614,7 +622,7 @@
   /* 氣體定律（波以耳 / 查理） */
   PL.register("gas-laws", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap,.66,780,{minH:306});
     const sProc = PL.ui.select(L.controls, { label: "過程", value: "iso", mode: true, options: [{ value: "iso", label: "等温（ボイル）" }, { value: "isobar", label: "定圧（シャルル）" }], onChange: () => pick() });
     /* 等溫時學生動的是體積、等壓時動的是溫度：各給一根有名字、有單位的滑桿，用不到的那根收起來 */
     const sV = PL.ui.slider(L.controls, { label: "体積 V", min: 0.8, max: 3.2, step: 0.04, value: 2, unit: "L", digits: 2, onInput: () => draw() });
@@ -653,6 +661,9 @@
     // 等溫：抓活塞壓；等壓：活塞自由浮動，學生能動的是加熱板
     const gPiston = PL.ui.handle(cv, { slider: sV, label: "ピストン（上下に引いて体積を変える）",
       toValue: (x, y) => geo ? (geo.cylBot - (y + 6)) / geo.fullH * 3.2 : sV.get() });
+    let scale={left:0,width:1};
+    // 等壓模式下，從最高溫往下拖加熱板時會碰到螢幕底邊；曲線上的點可以向左降溫。
+    const temperatureDot=PL.ui.handle(cv,{slider:sT,label:"等圧線上の点（左右に動かして温度を変える）",toValue:x=>540*(x-scale.left)/scale.width});
     let heatStart = null;
     const gHeat = PL.ui.handle(cv, { slider: sT, label: "ホットプレート（上下に引いて温度を調節）",
       toValue: (x, y) => { if (!heatStart) heatStart = { y, v: sT.get() }; return heatStart.v + (heatStart.y - y) / 140 * 360; },
@@ -713,7 +724,7 @@
       if (iso) { gHeat.hide(); gPiston.place(cylX + cylW / 2, pistonY - 6); }
       else { gPiston.hide(); gHeat.place(cylX + cylW / 2 + 34, H - 40); }
       // P–V 圖
-      const bx = cylX + cylW + 40, by = 40, bw = W - bx - 20, bh = H - 70;
+      const bx=cylX+cylW+40,by=54,bw=W-bx-20,bh=H-84;
       const g=PL.graph(cv,{x:bx,y:by,w:bw,h:bh},iso?{x0:0,x1:4,y0:0,y1:800}:{x0:0,x1:540,y0:0,y1:4});
       g.frame({title:iso?"P – V グラフ":"V – T グラフ",xlabel:iso?"V (L)":"T (K)",ylabel:iso?"P (kPa)":"V (L)"});
       g.grid(4,4);
@@ -724,6 +735,8 @@
       D.line(ctx,g.X(x),g.Y(y),g.X(x),g.Y(0),color,1.3,[3,3]);
       D.line(ctx,g.X(x),g.Y(y),g.X(0),g.Y(y),color,1.3,[3,3]);
       g.dot(x,y,{color,glow:color});
+      scale={left:bx,width:bw};
+      if(iso)temperatureDot.hide();else temperatureDot.place(g.X(x),g.Y(y));
       const detail=iso?"PV = 600 J":"V/T = 1/150 L/K";
       D.text(ctx,detail,bx+bw-9,by+22,{size:11,weight:"700",align:"right",color});
       if(clock.running&&rate>0)D.text(ctx,"毎秒の衝突 "+PL.fmt(rate,0),W-20,22,{size:10.5,align:"right",color:PL.col("text-dim")});
@@ -736,7 +749,7 @@
   /* 熱平衡與比熱 */
   PL.register("heat", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.56);
+    const cv = PL.canvas.create(L.canvasWrap,.56,780,{minH:304});
     let T1, T2, running = false, tRun = 0;
     const s1 = PL.ui.slider(L.controls, { label: "物体 1 の温度", min: 0, max: 100, step: 1, value: 80, unit: "°C", digits: 0, onInput: reset });
     const sm1 = PL.ui.slider(L.controls, { label: "物体 1 の質量", min: 0.5, max: 4, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: reset });
@@ -782,8 +795,8 @@
       th1 = th2 = { top: tTop, bot: tBot };
       if (running || tRun > 0) { g1.hide(); g2.hide(); }
       else { g1.place(b1 - w1 * 0.22, colY(T1)); g2.place(b2 + w2 * 0.22, colY(T2)); }
-      D.text(ctx, PL.fmt(T1, 0) + "°C", b1+w1*.1, benchY-bh-10, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-      D.text(ctx, PL.fmt(T2, 0) + "°C", b2-w2*.1, benchY-bh-10, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, PL.fmt(T1,1)+"°C",b1,tTop-13, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, PL.fmt(T2,1)+"°C",b2,tTop-13, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
       D.text(ctx, "① " + m1 + " kg", b1, benchY + 16, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       D.text(ctx, "② " + m2 + " kg", b2, benchY + 16, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       // 接觸後熱量經銅板由高溫流向低溫（箭頭越粗，溫差越大）
@@ -833,7 +846,7 @@
   /* 熱力學第一定律 */
   PL.register("thermo1", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.56);
+    const cv = PL.canvas.create(L.canvasWrap,.56,780,{minH:308});
     const sQ = PL.ui.slider(L.controls, { label: "吸収した熱量 Q", min: -50, max: 100, step: 5, value: 60, unit: "J", digits: 0, onInput: draw });
     const sW = PL.ui.slider(L.controls, { label: "外にした仕事 W", min: -50, max: 100, step: 5, value: 40, unit: "J", digits: 0, onInput: draw });
     PL.ui.note(L.controls, "ΔU = Q − W。等温では ΔU=0、定積では W=0（ΔU=Q）、断熱では Q=0（ΔU=−W）。");
@@ -842,6 +855,8 @@
     let tt = 0, pg = null;
     // 活塞高度直接對應作功 W（氣柱 = 0.45 缸高 + 0.5 px/J）；電熱板旋鈕上下拖改吸放熱 Q
     const gW = PL.ui.handle(cv, { slider: sW, label: "ピストン（上下に引く：外にする仕事 W）", toValue: (x, y) => (pg.bot-y-6-pg.h0)/pg.unit });
+    let qScale={mid:0,w:1};
+    const heatDot=PL.ui.handle(cv,{slider:sQ,label:"熱量の棒（左は放熱、右は吸熱）",toValue:x=>300*(x-qScale.mid)/qScale.w});
     const gQ = PL.ui.handle(cv, relGrip(sQ, 0.8, "ホットプレートのつまみ（上下に引く：熱の出入り Q）"));
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -890,13 +905,18 @@
         const dx=v*w/300,mid=bx+bw/2;
         if(v)D.rect(ctx,mid+Math.min(dx,0),y+14,Math.abs(dx),9,{fill:color});
         D.line(ctx,mid,y+12,mid,y+25,PL.col("text"),1);
+        if(i===0){
+          qScale={mid,w};
+          D.disc(ctx,mid+dx,y+18.5,5.5,{fill:color,stroke:PL.col("text"),width:1.25});
+          heatDot.place(mid+dx,y+18.5);
+        }
       };
       bar(0,"Q",Q,PL.col("danger"));
       bar(1,"W",Wk,PL.col("accent-2"));
       bar(2,"ΔU",dU,PL.col(dU>0?"warn":dU<0?"accent-2":"ok"));
       const kind=Wk===0&&Q!==0?"定積":Q===0&&Wk!==0?"断熱":dU===0?"内部エネルギーは一定":"";
       const mid=bx+bw/2;
-      D.text(ctx,kind+"  300 K → "+T+" K",mid,bh+34,{size:11,align:"center",weight:"700"});
+      D.text(ctx,kind+"  300 K → "+T+" K",mid,bh+34,{size:11,align:"center",weight:"700",maxWidth:bw});
       rU.set(dU, 0); rTrend.set(dU > 0 ? "温度が上がる" : dU < 0 ? "温度が下がる" : "変わらない");
     }
     const anim = PL.loop(dt => { if (dt) tt += dt; draw(); });
@@ -1085,7 +1105,9 @@
       D.line(ctx, thrX, barY - 8, thrX, barY + barH + 8, PL.col("warn"), 2.2);
       D.text(ctx, "抵抗力 "+th,PL.clamp(thrX,px+30,px+barW-26), barY + barH + 20, { color: PL.col("warn"), size: 10, align: "center" });
 
-      const chainY=short?77:111,bw=(pw-30)/3,bh=bw>74?(short?51:59):42;
+      const compact=W<467&&H>=280;
+      const chainY=compact?(short?95:127):short?77:111,bw=(pw-30)/3,bh=compact?30:bw>74?(short?51:59):42;
+      if(compact)D.text(ctx,"エネルギーの変換",px,chainY-9,{size:11,color:PL.col("text-dim"),weight:"700"});
       const chainBox = (i, title, sub, color, on) => {
         const x = px + i * (bw + 12);
         D.rect(ctx, x, chainY, bw, bh, { fill: PL.theme.shade(0.4), stroke: on ? color : PL.theme.pale(0.22), width: on ? 2 : 1.5, r: 8 });
@@ -1095,6 +1117,7 @@
           PL.theme.note(ctx,color,x+1,chainY+1,bw-2,bh-2);
         }
         // 長標題依字寬折行，縮小後仍辨得出三種能量的轉換次序。
+        if(compact)title=["化学","内部","力学"][i];
         const wrap=D.labelWidth(ctx,title,13,"700")>bw-5;
         const kana=title.search(/[\u30a0-\u30ff]/);
         const split=kana>0?kana:Math.ceil(title.length/2),lines=wrap?[title.slice(0,split),title.slice(split)]:[title];
@@ -1113,8 +1136,8 @@
       const tip=["試験管内の水が熱を吸収する","圧力上昇","圧力が栓の抵抗に近づく。","白い霧は細かな水滴","白い霧が徐々に消える"][stage];
       D.text(ctx,stageName(stage),px,noteY+18,{color:PL.col("text"),size:12,weight:"600",maxWidth:pw});
       D.text(ctx,heat<=5&&stage<3?"加熱停止":tip,px,noteY+39,{size:11,color:PL.col("text-dim")});
-      if(H>314) D.text(ctx,"U = "+PL.fmt(U,1),px,noteY+63,{size:11,color:PL.col("text")});
-      D.text(ctx,"密閉加熱はシミュレーション専用",px,H-11,{size:10.5,color:PL.col("warn"),weight:"700"});
+      if(H>314) D.text(ctx,"U = "+PL.fmt(U,1)+"（相対値）",px,noteY+63,{size:11,maxWidth:pw,color:PL.col("text")});
+      D.text(ctx,"密閉加熱はシミュレーション専用",W-12,H-11,{size:11,maxWidth:W*.56,align:"right",color:PL.col("warn"),weight:"700"});
       rStage.set(stageName(stage));
       rU.set(U, 1);
       rP.set(PL.clamp(pRatio, 0, 1) * 100, 0);

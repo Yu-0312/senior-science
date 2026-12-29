@@ -3872,7 +3872,7 @@
 
   /*
    * 示波器：機殼 + 螢光幕（固定深色，兩種主題都一樣）+ 旋鈕。
-   * 回傳螢幕區 { x, y, w, h }，呼叫端在裡面畫波形（建議用亮色：黃、青、洋紅）。
+   * 回傳螢幕區 { x, y, w, h } 及兩個接頭中心 ports，呼叫端在裡面畫波形（建議用亮色：黃、青、洋紅）。
    */
   function oscilloscope(ctx, x, y, w, h, o) {
     o = o || {};
@@ -3882,7 +3882,7 @@
     g.addColorStop(0, L ? "rgb(214,218,224)" : "rgb(70,76,86)"); g.addColorStop(1, L ? "rgb(170,176,186)" : "rgb(46,50,58)");
     rrPath(ctx, x, y, w, h, 8); ctx.fillStyle = g; ctx.fill();
     ctx.strokeStyle = "rgba(20,24,30,0.5)"; ctx.lineWidth = 1; ctx.stroke();
-    const panel = Math.min(90, w * 0.2);
+    const panel = Math.max(20, Math.min(90, w * 0.2));
     const sx = x + 10, sy = y + 10, sw = w - panel - 24, sh = h - 20;
     // 螢幕
     ctx.fillStyle = "rgb(10,22,18)"; rrPath(ctx, sx - 3, sy - 3, sw + 6, sh + 6, 5); ctx.fill();
@@ -3897,25 +3897,58 @@
     ctx.strokeStyle = "rgba(120,220,170,0.32)";
     ctx.beginPath(); ctx.moveTo(sx, sy + sh / 2); ctx.lineTo(sx + sw, sy + sh / 2); ctx.moveTo(sx + sw / 2, sy); ctx.lineTo(sx + sw / 2, sy + sh); ctx.stroke();
     note(ctx, "rgb(14,34,26)", sx, sy, sw, sh);
-    // 控制面板：旋鈕與接頭
-    const px = x + w - panel - 6;
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
-      const kx = px + 18 + c * (panel - 30), ky = y + 22 + r * Math.min(34, (h - 60) / 3);
-      ctx.fillStyle = "rgb(40,44,52)"; ctx.beginPath(); ctx.arc(kx, ky, 8, 0, TAU); ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + 6 * Math.cos(-1 + r + c), ky + 6 * Math.sin(-1 + r + c)); ctx.stroke();
+    // One column of dials on a narrow cabinet. Both channels retain
+    // independent sockets. Callers attach the wires to these coordinates.
+    const left = sx + sw + 8, pw = x + w - left - 5, mx = left + pw/2;
+    const jack = Math.max(2.2, Math.min(pw*.17, h*.095, 7.2));
+    const foot = y + h - Math.max(10, Math.min(22, h*.15));
+    const ports = [-1,1].map(d => ({ x: mx + d * pw * .245, y: foot }));
+    const dot = (ax, ay, r, ink) => {
+      ctx.beginPath(); ctx.arc(ax, ay, r, 0, TAU); ctx.fillStyle = ink; ctx.fill();
+    };
+    ctx.save();
+    rrPath(ctx, left, y+6, pw, h-12, 4);
+    ctx.fillStyle = L ? "rgba(33,58,82,.11)" : "rgba(9,18,32,.24)"; ctx.fill();
+    ctx.strokeStyle = L ? "rgba(255,255,255,.52)" : "rgba(200,225,255,.12)";
+    ctx.lineWidth = 1; ctx.stroke();
+    ctx.font = "700 10px system-ui,sans-serif";
+    const tag = o.label && h>100 && ctx.measureText(o.label).width+5 <= pw;
+    const stop = foot - jack - 4 - (tag ? 15 : 0), head = y + 10;
+    const cols = pw >= 51 ? 2 : 1, rows = Math.max(1, Math.min(3, Math.floor((stop-head)/27)));
+    const block = Math.min(42, (stop-head)/rows), rr = Math.max(2, Math.min(11, pw*.32/cols, block*.32));
+    const tick = L ? "#444f5c" : "#c3cfdb", channels = ["#f5cf3d", "#54d4ff"];
+    const face = ctx.createLinearGradient(0,-rr,0,rr);
+    face.addColorStop(0, "#708298"); face.addColorStop(.44, "#424e61"); face.addColorStop(1, "#202835");
+    for (let j=0; j<rows; ++j) for (let c=0; c<cols; ++c) {
+      ctx.save(); ctx.translate(left + (c+.5)*pw/cols, (head+stop)/2 + (j-(rows-1)/2)*block);
+      if (rr >= 5) {
+        ctx.strokeStyle = tick; ctx.beginPath(); ctx.lineWidth = 1;
+        for (let i=0; i<=8; ++i) {
+          const a = (i-4)*.55 - TAU/4, ca = Math.cos(a), sa = Math.sin(a);
+          ctx.moveTo(rr*1.12*ca, rr*1.12*sa);
+          const end = rr*(i%4 ? 1.26 : 1.43);
+          ctx.lineTo(end*ca, end*sa);
+        }
+        ctx.stroke();
+      }
+      dot(0,1.2,rr*1.08,"rgba(6,16,34,.64)");
+      dot(0,0,rr,"#1b2534"); dot(0,-.45,rr*.88,face);
+      ctx.rotate([-.85,.68,.26,-.72,-.45,.45][j*cols+c]);
+      ctx.strokeStyle = cols===2 && !j ? channels[c] : "#e6f1ff";
+      ctx.lineWidth = Math.max(1,rr*.2); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(0,-rr*.3); ctx.lineTo(0,-rr*.83); ctx.stroke();
+      ctx.restore();
     }
-    ["#e0c030", "#30c0e0"].forEach((cc, i) => {
-      const bx = px + 18 + i * (panel - 30), by = y + h - 22;
-      ctx.fillStyle = "rgb(180,150,70)"; ctx.beginPath(); ctx.arc(bx, by, 6, 0, TAU); ctx.fill();
-      ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(bx, by, 3, 0, TAU); ctx.fill();
+    if (tag) {
+      ctx.fillStyle = L ? "#273649" : "#e2eaf7";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.label, mx, stop+7);
+    }
+    ports.forEach(({x,y}, i) => {
+      dot(x,y+.8,jack*1.1,"#192332"); dot(x,y,jack,channels[i]);
+      dot(x,y,jack*.66,"#2b3440"); dot(x,y,jack*.46,"#ced8e1"); dot(x,y,jack*.28,"#121922");
     });
-    if (o.label) {
-      ctx.fillStyle = L ? "rgba(30,36,46,0.8)" : "rgba(220,226,236,0.8)";
-      ctx.font = "700 9px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-      ctx.fillText(o.label, px + panel / 2, y + h - 36);
-    }
-    return { x: sx, y: sy, w: sw, h: sh };
+    ctx.restore();
+    return { x: sx, y: sy, w: sw, h: sh, ports };
   }
 
   /* 喇叭（側視）：箱體 + 錐盆，pulse 0..1 讓錐盆鼓動。facing 1 向右 */
@@ -4408,34 +4441,48 @@
     rrPath(ctx, fx, fy, fw, fh, r * 0.1); ctx.fillStyle = face; ctx.fill();
     note(ctx, "rgb(244,241,230)", fx, fy, fw, fh);
     const px = cx, py = cy + r * 0.22, R2 = r * 0.9, a0 = Math.PI * 1.22, a1 = Math.PI * 1.78;
-    const n = o.majors || 5, sub = 5, fs = Math.max(8, r * 0.2);
+    const n = o.majors || 5, sub = r < 24 ? 2 : 5, fs = Math.max(10, r*.2);
     ctx.save();
-    ctx.font = fs + "px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    // 小表面的刻度數字會疊成一團：量一下最寬的數字，放不下就隔幾個寫一個（零和滿刻度一定寫）
-    const lab = i => { const v = (o.max || 0) * i / n; return Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(v < 1 ? 2 : 1); };
-    let wide = 0; for (let i = 0; i <= n; i++) { const m = ctx.measureText(lab(i)); wide = Math.max(wide, (m && m.width) || fs); }
-    const gap = R2 * 0.64 * (a1 - a0) / n;
-    let every = 1; while (every < n && (gap * every < wide + 2.5 || n % every)) every++;
-    const roomy = R2 * 0.98 > wide + 4;                               // 連 0 和滿刻度都排不下的小錶只留刻度線，數字看旁邊的液晶
-    for (let i = 0; i <= n * sub; i++) {
-      const a = a0 + (a1 - a0) * i / (n * sub), major = i % sub === 0;
-      ctx.strokeStyle = "rgba(40,44,52,0.85)"; ctx.lineWidth = major ? 1.3 : 0.8;
-      const rr = major ? R2 * 0.8 : R2 * 0.88;
-      ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * R2, py + Math.sin(a) * R2); ctx.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); ctx.stroke();
-      if (major && o.max != null) {
-        if (roomy && (i / sub) % every === 0) {
-          ctx.fillStyle = "rgba(34,38,46,0.92)";
-          ctx.fillText(lab(i / sub), px + Math.cos(a) * R2 * 0.64, py + Math.sin(a) * R2 * 0.64);
+    const print = value => String(+value.toFixed(2)).replace("-", "−");
+    const val = i => (o.min || 0) + ((o.max || 0) - (o.min || 0))*i/n;
+    const scale = Array.from({length:n+1}, (_,i) => print(val(i)));
+    // Preserve physical tick intervals even where only the endpoints fit.
+    // No horizontal squeezing of text on small instruments.
+    ctx.font = "600 " + fs + "px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const space = s => ctx.measureText(s).width || fs, arc = R2 * .61;
+    const labels = [];
+    if (o.max != null && r >= 23) {
+      for (let every=1; every<=n; ++every) {
+        if (n % every) continue;
+        const set = [];
+        for (let i=0; i<=n; i+=every) {
+          const a = a0+(a1-a0)*i/n, text=scale[i], width=space(text);
+          const x=px+Math.cos(a)*arc, y=py+Math.sin(a)*arc;
+          if (Math.abs(x-px) + width/2 > fw/2 - 1.5 ||
+              (set.length && x-set[set.length-1].x < (width+set[set.length-1].width)/2+2)) break;
+          set.push({x,y,text,width});
         }
+        if (set.length === 1+n/every) { labels.push(...set); break; }
       }
     }
-    if (o.unit && roomy) {
-      const us = Math.max(8, r * 0.26); ctx.font = "700 " + us + "px system-ui,sans-serif";
-      // Leave room for the top numeral as well as the two extremes.
-      const m = ctx.measureText(o.unit);
-      const low = o.max != null && ((m.width || us) + wide > R2 * .96 || .34 * R2 < (fs+us)/2 + 1.5);
-      ctx.fillStyle = low ? "#f7fbff" : "#22262e";
-      ctx.fillText(o.unit, px, low ? cy + r * 0.62 : py - R2 * 0.3, r*.77);
+    for (let i=0; i<=n*sub; ++i) {
+      const a = a0 + (a1-a0)*i/(n*sub), major = i%sub===0;
+      ctx.strokeStyle = major ? "#242e3d" : "#5b6269"; ctx.lineWidth = major ? 1.4 : .9;
+      const rr = major ? R2*.81 : R2*.89;
+      ctx.beginPath(); ctx.moveTo(px+Math.cos(a)*R2,py+Math.sin(a)*R2);
+      ctx.lineTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr); ctx.stroke();
+    }
+    ctx.fillStyle = "#172432";
+    for (const p of labels) ctx.fillText(p.text,p.x,p.y);
+    if (o.unit) {
+      const us = Math.max(9.8, r*.25);
+      ctx.font = "700 " + us + "px system-ui,sans-serif";
+      if (space(o.unit) < r*.79 && us < r*.58) {
+        ctx.fillStyle = "#f5fbff"; ctx.fillText(o.unit,px,cy+r*.61);
+      } else if (!labels.length && space(o.unit) < r*1.2 && r >= 17) {
+        ctx.fillStyle = "#263440"; ctx.fillText(o.unit,px,py-.48*R2);
+      }
     }
     if (o.ghost != null) {
       const ag = a0 + (a1 - a0) * clamp01(o.ghost);
@@ -4849,18 +4896,33 @@
     if (!input) h.setAttribute("aria-pressed", "false");
     const name = o.label || (o.slider && o.slider.label && o.slider.label.textContent) || "拖曳調整";
     h.setAttribute("aria-label", name);
-    h.title = "拖曳：" + name;
+    // The visible bubble and the accessible name describe this very same grip.
     h.hidden = true;
-    const tip = PL.el("span", "sim-handle-tip", h); tip.textContent = name;
-    // 提示框大約的半寬（中文一字約 12 px）：靠近畫布左右邊緣時改成貼齊那一側，不要被裁掉（手機上最明顯）
-    const tipHalf = (String(name).length * 12 + 18) / 2;
+    const tip = PL.el("span", "sim-handle-tip", h);
+    tip.setAttribute("aria-hidden", "true");
+    const fullName = PL.el("span", "sim-handle-name", tip);
+    // Show the instructions before picking up the object. While moving it
+    // leave a small label and the live value above the student's hand.
+    const shortName = input && String(name).match(/^(.+?)([（(][^（）()]+[）)])$/);
+    fullName.textContent = shortName ? shortName[1] : name;
+    if (shortName) PL.el("span", "sim-handle-how", fullName).textContent = shortName[2];
+    const readout = input && PL.el("b", "sim-handle-setting", tip);
+    let lastMin, lastMax, lastValue, lastText, lastX, lastY, lastW, lastH;
     let px = 0, py = 0, dragging = false, grab = null;
 
     function syncAria() {
       if (!input) return;
-      h.setAttribute("aria-valuemin", input.min);
-      h.setAttribute("aria-valuemax", input.max);
-      h.setAttribute("aria-valuenow", input.value);
+      // The same text the student sees at the control, including the
+      // current unit or the name of a discrete step. No layout reads.
+      const { min, max, value } = input;
+      const text = o.slider.display?.() || String(value);
+      if (min !== lastMin) h.setAttribute("aria-valuemin", lastMin = min);
+      if (max !== lastMax) h.setAttribute("aria-valuemax", lastMax = max);
+      if (value !== lastValue) h.setAttribute("aria-valuenow", lastValue = value);
+      if (text !== lastText) {
+        readout.textContent = lastText = text;
+        h.setAttribute("aria-valuetext", text);
+      }
     }
     function apply(v, el) {
       const input = el || own;
@@ -4963,7 +5025,15 @@
       e.preventDefault();
       apply(Number(input.value) + dir * st * (e.shiftKey ? 10 : 1));
     });
-    if (input) o.slider.el.addEventListener("input", syncAria);
+    if (input) {
+      o.slider.el.addEventListener("input", syncAria);
+      h.addEventListener("keydown", e => {
+        if (e.defaultPrevented && /^(Arrow|Home|End)/.test(e.key)) h.classList.add("is-adjusting");
+      });
+      const release = () => h.classList.remove("is-adjusting");
+      h.addEventListener("keyup", release);
+      h.addEventListener("blur", release);
+    }
     syncAria();
 
     const api = {
@@ -4973,12 +5043,23 @@
         if (!isFinite(x) || !isFinite(y)) { h.hidden = true; hd.pos = null; return api; }
         px = x; py = y; hd.pos = { x, y };
         if (cv.ctx && cv.ctx._muted) return api;                      // 正在探測規律，畫面不更新；探測完會真的重畫一次
-        const { ox, oy, sx, sy, hw } = boxOf(cv, host), hx = ox + px * sx;
-        h.style.transform = "translate(" + hx + "px," + (oy + py * sy) + "px)";
-        if (hw > 0) {
-          const end = hx + tipHalf > hw - 4, start = !end && hx - tipHalf < 4;
-          if (tip.classList.contains("at-end") !== end) tip.classList.toggle("at-end", end);
-          if (tip.classList.contains("at-start") !== start) tip.classList.toggle("at-start", start);
+        syncAria();
+        const { ox, oy, sx, sy, hw } = boxOf(cv, host);
+        const hx = ox + px * sx, hy = oy + py * sy, w = Math.min(hw, cv.W * sx), height = cv.H * sy;
+        if (lastX !== hx || lastY !== hy) h.style.transform = "translate(" + hx + "px," + hy + "px)";
+        // CSS percentages resolve to the actual, possibly wrapped tip.
+        // Keep it within the canvas even on a narrow translated page.
+        if (w > 0 && height > 0) {
+          const left = Math.max(0, ox) + 6, top = oy + 6;
+          const x = hx - left, y = hy - top;
+          if (lastW !== w) tip.style.setProperty("--tip-w", (w - 12) + "px");
+          if (lastH !== height) tip.style.setProperty("--tip-h", (height - 12) + "px");
+          if (lastX !== hx || lastW !== w) tip.style.setProperty("--tip-x", x + "px");
+          if (lastY !== hy || lastH !== height) {
+            tip.style.setProperty("--tip-y", y + "px");
+            tip.classList.toggle("below", y < Math.min(75, height / 2));
+          }
+          lastX = hx; lastY = hy; lastW = w; lastH = height;
         }
         h.hidden = false;
         return api;

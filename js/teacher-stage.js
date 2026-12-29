@@ -91,6 +91,7 @@ window.PhysicsLabStage = function ({ $, el }) {
     const tabs = Array.from(side.querySelectorAll(".stage-tab")).filter(t => !t.hidden);
     const target = tabs.find(t => t.dataset.pane === group[0]);
     if (user) stageTab = key;
+    side.parentElement._teacherMoments?.fitPrevious();
     tabs.forEach(t => {
       const on = t === target;
       t.classList.toggle("is-active", on);
@@ -208,6 +209,7 @@ window.PhysicsLabStage = function ({ $, el }) {
       });
 
       if (stacked) {
+        root._teacherMoments?.fitPrevious();
         // 直式／窄螢幕上下排列時沒有「主畫面」可放大，收回右欄
         if (root.classList.contains("stage-chart-big")) toggleStageChart(false);
         side.classList.remove("is-compact", "is-dense", "is-wide", "is-tight", "is-overflowing", "has-tabs");

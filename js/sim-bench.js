@@ -152,7 +152,7 @@
 
   /* own：實驗自己算的（要用到場景裡的模型），接在共用的後面 */
   function second(parent, id, own) {
-    const defs = (PL.second[id] || []).concat(own || []), outs = defs.map(d => PL.ui.readout(parent, { label: d[0], unit: d[1], second: true }));
+    const defs = (PL.second[id] || []).concat(own || []), outs = defs.map(d => PL.ui.readout(parent, { label: d[0], unit: d[1], second: true, displayLabel: id==="mutual-induction" ? "接 10 Ω 電流大小" : undefined }));
     return (a, b, v, c) => defs.forEach((d, i) => outs[i].set(d[2](a, b, v, c), d[3]));
   }
 
@@ -182,10 +182,11 @@
     const once = B.once = PL.motion.onceDriver(cv, { get: () => B.time, set: v => { B.time = v; }, render: () => render() });
     if (o.buttons) o.buttons(B);
     else PL.ui.button(PL.ui.buttonRow(L.controls), "重設", () => { ["a", "b", "c"].forEach(k => B[k] && B[k].set(cfg[k][3])); once.reset(); render(); });
-    const main = PL.ui.readout(L.readouts, { label: cfg.output, unit: cfg.unit }), more = second(L.readouts, id, cfg.own);
+    const displayLabel = id==="mutual-induction" ? "感應電壓大小 |ε|" : undefined;
+    const main = PL.ui.readout(L.readouts, { label: cfg.output, displayLabel, unit: cfg.unit }), more = second(L.readouts, id, cfg.own);
     const count = o.records && PL.ui.readout(L.readouts, { label: "量測紀錄", unit: "筆" });
     const says = cfg.status && PL.ui.readout(L.readouts, { label: "模型判讀" });
-    const chart = PL.ui.chart(PL.ui.charts(root), { title: cfg.output + "關係圖", cap: "亮點是目前的設定。" });
+    const chart = PL.ui.chart(PL.ui.charts(root), { title: (displayLabel || cfg.output) + "關係圖", cap: "亮點是目前的設定。" });
     let drawn = "";
     function render(dt, force) {
       dt = dt > 0 ? dt : 0;
@@ -207,7 +208,7 @@
       drawn = now;
       chart.setCap(PL.ui.relationChart(chart, {
         a: cfg.a, b: cfg.b, av: a, bv: b, calc: (x, y) => cfg.calc(x, y, c),
-        output: cfg.output, unit: cfg.unit, sweep: cfg.sweep, extra: o.extra && (g => o.extra(B, g))
+        output: displayLabel || cfg.output, unit: cfg.unit, sweep: cfg.sweep, extra: o.extra && (g => o.extra(B, g))
       }));
     }
     if (o.setup) o.setup(B);

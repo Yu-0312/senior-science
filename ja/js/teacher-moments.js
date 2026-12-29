@@ -39,7 +39,7 @@
     "skateboard-push": ["B さんの速さ", "A さん（60 kg）の速さ"],
     recoil: ["砲の後退の速さ |V|"]
   };
-  const teachingName = (c,r) => displayNames[c.id]?.[c.readouts.indexOf(r)] || r.label;
+  const teachingName = (c,r) => displayNames[c.id]?.[c.readouts.indexOf(r)] || r.displayLabel || r.label;
 
   function plan(c, legacy = false) {
     if (c.api && c.api.moments?.length) return { kind: "time", title: "注目する瞬間", items: c.api.moments };
@@ -159,6 +159,86 @@
       return b;
     });
     const refit = () => window.dispatchEvent(new Event("resize"));
+    // In a wide classroom layout keep the preceding diagram in view. Copy
+    // pixels before the jump, never apply a different state to take a shot.
+    // The button is just another route to the original numbered key.
+    let previous, still, stillTitle, difference, before, prior = -1, pending = 0;
+    function captureReadings() {
+      return c.readouts.map(r => {
+        if (!Number.isFinite(r.number) || !r.value || r.allowMissing && r.value === "—") return "";
+        return String(r.value) + PL.unitText(r.unit);
+      });
+    }
+    function compareReadings() {
+      if (prior < 0) return;
+      difference.hidden = true;
+      const now = captureReadings();
+      const changed = i => before[i] && now[i] && before[i] !== now[i];
+      const main = c.readouts.indexOf(spec.readout);
+      const i = changed(main) ? main : c.readouts.findIndex((r,j) => changed(j) && r.label !== "時刻 t");
+      difference.replaceChildren();
+      if (i < 0) return;
+      el("span", null, difference).textContent = teachingName(c,c.readouts[i]);
+      el("strong", null, difference).textContent = before[i] + " → " + now[i];
+    }
+    function forget() {
+      prior = -1;
+      if (previous) previous.hidden = true;
+    }
+    function keepPicture(next) {
+      if (legacy || guide?.phase() || ask || active < 0) { forget(); return; }
+      if (next === active) return;
+      const side = c.root.querySelector(":scope > .stage-side");
+      const cv = c.canvases.find(n => n.isStage)?.canvas;
+      if (!side || !cv?.width || !cv.height || matchMedia("(max-width: 819px)").matches) { forget(); return; }
+      if (!previous) {
+        previous = el("button", "moment-last", side);
+        previous.type = "button";
+        previous.hidden = true;
+        const head = el("span", "last-head", previous);
+        el("span", null, head).textContent = "前の場面";
+        stillTitle = el("strong", null, head);
+        still = el("canvas", null, previous);
+        still.setAttribute("aria-hidden", "true");
+        difference = el("span", "last-change", previous);
+        el("span", "last-return", previous).textContent = "この場面に戻る";
+        previous.addEventListener("click", () => { if (prior >= 0) select(prior, true); }, opts);
+      }
+      const scale = Math.min(1, 860 / cv.width, 530 / cv.height);
+      still.width = Math.max(1, Math.round(scale * cv.width));
+      still.height = Math.max(1, Math.round(scale * cv.height));
+      const ink = still.getContext("2d");
+      ink.imageSmoothingQuality = "high";
+      ink.drawImage(cv, 0, 0, still.width, still.height);
+      prior = active;
+      before = captureReadings();
+      stillTitle.textContent = String(prior + 1).padStart(2, "0") + "  " + spec.items[prior].label;
+      PL.subscripts?.(stillTitle);
+    }
+    function fitPrevious() {
+      if (!previous || pending) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        previous.hidden = true;
+        const side = previous.parentElement;
+        if (prior < 0 || !side?.isConnected || legacy || guide?.phase() || ask || box.hidden ||
+            c.root.matches(".stage-chart-big,.is-touring") || side.classList.contains("is-overflowing") ||
+            getComputedStyle(c.root).gridTemplateColumns.split(" ").length < 2) return;
+        const bounds = side.getBoundingClientRect();
+        const last = Math.max(bounds.top, ...Array.from(side.children, n => n.getBoundingClientRect().bottom));
+        const desired = Math.round((bounds.width-24)*still.height/still.width);
+        const room = Math.min(340, Math.floor(bounds.bottom - last - 14), desired + (difference.textContent ? 132 : 92));
+        if (room < 164) return;
+        previous.style.top = Math.ceil(last - bounds.top + 10) + "px";
+        previous.style.height = room + "px";
+        previous.hidden = false;
+        difference.hidden = !difference.textContent || room < 212;
+        if (difference.scrollHeight > 52 || difference.scrollWidth > difference.clientWidth ||
+            previous.scrollHeight > room || still.clientHeight < 85) difference.hidden = true;
+        if (previous.scrollHeight > room || still.clientHeight < 78) previous.hidden = true;
+      });
+    }
+
     function expand(open) {
       box.hidden = !open;
       toggle.setAttribute("aria-expanded", String(open));
@@ -183,6 +263,7 @@
     function clear() {
       if (changing || active < 0) return;
       keys[active].setAttribute("aria-pressed", "false");
+      forget();
       active = -1; note.hidden = true; note.replaceChildren();
       if (guide?.phase()) guide.changed();
       else link(-1);
@@ -194,6 +275,7 @@
       if (PL.tour?.open) PL.tour.close();
       if (c.root.classList.contains("stage-chart-big")) document.getElementById("stage-chart").click();
       if (box.hidden) expand(true);
+      keepPicture(i);
       changing = true;
       try {
         guide?.restore();
@@ -201,6 +283,9 @@
         const repeat = !guide?.phase() && !legacy;
         const batch = repeat && sample(c, null, true);
         active = i;
+        compareReadings();
+        keys[i].dataset.visited = "";
+        keys[i].setAttribute("aria-description","今回の実演で表示済み");
         keys.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
         note.replaceChildren();
         const r = spec.readout;
@@ -261,9 +346,9 @@
     }, opts);
     c.root.addEventListener("pointerdown", e => {
       // 旋轉立體器材只改視角，沒有改實驗條件，講解應該留著。
-      if (e.target.closest(".sim-handle,canvas:not(.lab3d-canvas)")) clear();
+      if (!e.target.closest(".board-volume,.lab3d,.moment-last") && e.target.closest(".sim-handle,canvas")) clear();
     }, opts);
-    const api = { select, clear, get index() { return active; }, items: spec.items, kind: spec.kind };
+    const api = { select, clear, fitPrevious, get index() { return active; }, items: spec.items, kind: spec.kind };
     c.root._teacherMoments = api;
     // 較早的自訂比較網址仍用原來的節點，不能套用後來的教案。
     if (!legacy) guide = PL.teacherGuide?.mount(c, spec, {
@@ -271,6 +356,8 @@
     });
     PL.teacherLesson?.attach(c, api, row);
     c.dispose(() => {
+      cancelAnimationFrame(pending);
+      previous?.remove();
       delete c.root._teacherMoments;
       toggle.hidden = true;
       toggle.setAttribute("aria-expanded", "false");

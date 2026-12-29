@@ -110,6 +110,10 @@
         vector(aLen,vy,"v "+PL.fmt(s.v,1)+" m/s",PL.col("accent-2"));
       }
       if(Math.abs(a)>.05)vector(a*9,ay,"a "+PL.fmt(a,1)+" m/s²",PL.col("warn"));
+      else {
+        D.ring(ctx,cx,ay,4,PL.col("warn"),2);
+        vector(0,ay,"a 0 m/s²",PL.col("warn"));
+      }
       aX0=cx;grip.place(cx+a*9,ay);
 
       // Both time axes keep the same origin and show the forecast dashed.
@@ -118,13 +122,13 @@
       if (vmax - vmin < 2) vmax = vmin + 2;
       let gy0 = Math.min(0, ...xs), gy1 = Math.max(0, ...xs); if (gy1 - gy0 < 2) gy1 = gy0 + 2;
       const g1 = PL.graph(cv, { x: gx1, y: graphTop, w: gW, h: gH }, { x0: 0, x1: TMAX, y0: gy0, y1: gy1 });
-      g1.frame({ title: "x – t", xlabel: "t (s)" }); g1.grid(4, 3);
+      g1.frame({ title: W < 560 ? "x (m) – t" : "x – t", xlabel: "t (s)", ylabel: W < 560 ? "" : "x (m)" }); g1.grid(4, 3);
       if (t < TMAX) g1.curve(future, { color: PL.col("text-faint"), width: 1.5, dash: [5, 4] });
       if (hist.length > 1) g1.curve(hist.map(h => [h[0], h[1]]), { color: m, width: 2.4 });
       if(t>0&&t<TMAX)g1.vline(t,{color:m,width:1.3,dash:[3,4]});
       g1.dot(t, s.x, { color: m, glow: m });
       const g2 = PL.graph(cv, { x: gx2, y: graphTop, w: gW, h: gH }, { x0: 0, x1: TMAX, y0: vmin, y1: vmax });
-      g2.frame({ title: "v – t（斜率=a）", xlabel: "t (s)" }); g2.grid(4, 3);
+      g2.frame({ title: W < 560 ? "v (m/s) – t" : "v – t（斜率=a）", xlabel: "t (s)", ylabel: W < 560 ? "" : "v (m/s)" }); g2.grid(4, 3);
       const velocities = hist.length ? hist.map(h => [h[0], h[2]]) : [[0, v0]];
       if (hist.length > 1) g2.area(velocities, { fill: "rgba(90,162,255,0.12)" });
       if(t<TMAX)g2.curve([[t,s.v],[TMAX,vend]],{color:PL.col("accent-2"),width:1.9,dash:[6,4]});
@@ -206,7 +210,7 @@
   /* 自由落體 */
   PL.register("freefall", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap,0.66,undefined,{minH:280});
+    const cv = PL.canvas.create(L.canvasWrap,0.66,undefined,{minH:312});
     let t = 0, landed = false, strobe = [], landAge = 0;
     // 已落下距離 fy 與速度 fv 逐格積分：落下途中改 g，球從當下的位置與速度繼續加速（高度 h 是起始條件，改它才重來）
     const FLASH = 0.18;
@@ -287,7 +291,13 @@
       if (t > 0 && !landed) grip.hide(); else grip.place(px0, y0);
       if (rp) rp.mark(px0, py);
       if (landed) AP.dustKick(ctx, px0, groundY + 4, landAge, 1);
-      if (t > 0 && !landed) D.arrow(ctx, px0, py + 18, px0, py + 18 + Math.min(46, fv * 2.4), { color: PL.col("accent-2"), width: 2, label: "v" });
+      if (t > 0 && !landed) {
+        // Use one scale throughout a fall. Shift the full arrow beside
+        // the ball before impact instead of drawing it into the sand.
+        const len = fv * 1.26, tip = Math.min(y1, py + 18 + len);
+        const x = tip === y1 ? px0 - 24 : px0;
+        D.arrow(ctx, x, tip - len, x, tip, { color: PL.col("accent-2"), width: 2.4, label: "v", lx: -16 });
+      }
       // 高度標尺：立在落點旁的測高桿
       const rx = px0 + 36;
       ctx.fillStyle = PL.theme.isLight()?"#edf6f8":"#243b52";
@@ -305,7 +315,7 @@
       // v–t 迷你圖
       const bw=Math.min(W*.31,Math.max(77,W-rx-100)),bx=W-bw-15,by=40,bh=Math.max(78,groundY*.52-34);
       const gg = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: tFall, y0: 0, y1: end.speed });
-      gg.frame({title:"v – t",xlabel:"t (s)",ylabel:bw>144?"v (m/s)":""});
+      gg.frame({title:bw>144?"v – t":"v (m/s) – t",xlabel:"t (s)",ylabel:bw>144?"v (m/s)":""});
       gg.grid(3,3);
       const path = turns.concat([[t, fv]]);
       gg.area(path, { fill: "rgba(90,162,255,0.15)" });
@@ -395,7 +405,7 @@
   PL.register("projectile", { build(root) {
     // 軌跡需要橫向寬畫面；參數移到下方，避免右側欄把射程壓扁
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.52, 860);
+    const cv = PL.canvas.create(L.canvasWrap, .52, 860, { minH: 312 });
     const g = 9.8;
 
     /* 發射物：質量差距刻意拉大，才看得出空氣阻力對輕重物體的差別 */
@@ -537,8 +547,9 @@
     const gAng = PL.ui.handle(cv, { label: "砲管（繞砲耳轉改發射角 θ）", onGrab: halt,
       onDrag: (x, y) => stepTo(sA, Math.atan2(pg.py - y, x - pg.ox) * 180 / Math.PI, () => { onParam(); chart(); }) });
     const gH = PL.ui.handle(cv, { slider: sH, label: "砲台（上下拖改高度 h₀）", onGrab: halt, toValue: (x, y) => (pg.oy - 2 - y) / pg.sc });
-    // 靶的距離也決定畫面比例尺：逐一試算每個距離畫出來的位置，挑離游標最近的，靶才跟得住手
-    const tgtPx = d => pg.ox + d * Math.min((cv.W - 116) / (Math.max(model.range, d) * 1.18 + 6), (pg.oy - 26) / (Math.max(model.peak, model.h0) * 1.35 + 4));
+    // 靶比射程更遠時仍保留可拖的餘量，避免 60 到 120 m 全擠在幾個像素內。
+    const sceneWidth=(r,d)=>Math.max(r*1.18,d*1.18+(120-d)*.3)+6;
+    const tgtPx = d => pg.ox + d * Math.min((cv.W - 116) / sceneWidth(model.range,d), (pg.oy - 26) / (Math.max(model.peak, model.h0) * 1.35 + 4));
     const gT = PL.ui.handle(cv, { slider: sTarget, label: "靶（左右拖改距離）", onGrab: halt,
       toValue: x => { let best = 10; for (let d = 10; d <= 120; d++) if (Math.abs(tgtPx(d) - x) < Math.abs(tgtPx(best) - x)) best = d; return best; } });
 
@@ -551,7 +562,7 @@
       const target = sTarget.get();
 
       const ox = 76, oy = H - 44;
-      const spanX = Math.max(range, target) * 1.18 + 6;
+      const spanX = sceneWidth(range,target);
       const spanY = Math.max(peak, h0) * 1.35 + 4;
       const sc = Math.min((W - ox - 40) / spanX, (oy - 26) / spanY);
       const px = xm => ox + xm * sc;
@@ -567,7 +578,7 @@
         D.line(ctx, px(d), oy, px(d), oy + 6, PL.theme.pale(0.4), 1.2);
         D.text(ctx, String(d), px(d), oy + 18, { color: PL.col("text-dim"), size: 9.5, align: "center" });
       }
-      D.text(ctx, "m", Math.min(W - 18, px(gridStep) - 14), oy + 18, { color: PL.col("text-faint"), size: 9, align: "right" });
+      D.text(ctx, "x (m)", 14, oy + 32, { color: PL.col("text-dim"), size: 11, weight:"650" });
 
       /* 靶：畫在草地上的同心圓靶 + 距離旗 */
       const tx = px(target);
@@ -576,20 +587,20 @@
       const rx = Math.max(10, 1.5 * sc);
       const rangeText="R="+PL.fmt(range,1)+"m";
       const rangeWidth=D.labelWidth(ctx,rangeText,11,"700")+12;
-      const rx0=Math.min(px(range)+14,W-rangeWidth-7);
-      // 落點靠近靶時，旗桿移到靶左側，避免穿過射程讀數。
-      const farPole=tx+rx+6;
-      const flagX=layers.has("marks")&&farPole+24>rx0&&farPole<rx0+rangeWidth+3?tx-rx-25:farPole;
+      const rx0=W-rangeWidth-13;
+      // Keep the flag outside the cannon even at a very short range.
+      const flagX=Math.min(W-31, Math.max(ox+74, tx+rx+6));
       if (tx < W - 16) {
         ["#f4f1ea", "#e0473c", "#f4f1ea", "#e0473c"].forEach((c, i) => {
           ctx.fillStyle = c;
           ctx.beginPath(); ctx.ellipse(tx, oy + 4, rx * (1 - i * 0.24), 3.6 * (1 - i * 0.2), 0, 0, Math.PI * 2); ctx.fill();
         });
+        if (flagX > tx + rx + 7) D.line(ctx, tx, oy + 4, flagX, oy + 4, PL.col("danger"), 1.5, [3,3]);
         AP.flag(ctx, flagX, oy + 4, 40, isHit && landed ? "#2fae62" : "#e0473c", clock);
         D.text(ctx, target + " m", tx, oy + 32, { color: isHit ? PL.col("ok") : PL.col("danger"), size: 10, align: "center", weight: "700" });
       }
 
-      // 射得很近時，射程、最大高度、落點名稱都擠在砲管上：改寫到落點右邊，一行一個
+      // 短射程時避開砲管。
       const near = px(range) - ox < 130;
       // 歷次落點：換條件重射時，差異會自己浮現
       if (layers.has("shots")) {
@@ -620,16 +631,17 @@
 
       if (layers.has("marks")) {
         D.line(ctx, px(range), oy - 7, px(range), oy + 7, m, 2);
-        const covered=flagX+22>=rx0&&flagX<rx0+rangeWidth;
-        const rangeY=oy-(covered?55:18);
-        D.line(ctx,px(range),oy-7,rx0+2,rangeY,m,1.25);
-        D.rect(ctx,rx0,rangeY-10,rangeWidth,20,{fill:PL.col("panel-solid"),r:5});
-        D.text(ctx,rangeText,rx0+rangeWidth/2,rangeY,{color:m,size:11,align:"center",baseline:"middle",weight:"600"});
+        // The height and range belong to the current shot. Give both
+        // numbers a stable place, including a near-vertical short shot.
+        const rangeY = 50;
+        D.rect(ctx,rx0,rangeY-11,rangeWidth,22,{fill:PL.col("panel-solid"),r:5});
+        D.text(ctx,rangeText,rx0+rangeWidth/2,rangeY,{color:m,size:11,align:"center",baseline:"middle",weight:"700"});
+        D.disc(ctx, px(range), oy, 3.5, { fill: m });
         const apex = model.apex;
         D.line(ctx, px(apex[0]), py(apex[1]), px(apex[0]), oy, PL.theme.pale(0.3), 1, [3, 3]);
         D.disc(ctx,px(apex[0]),py(apex[1]),4,{fill:PL.col("panel-solid"),stroke:PL.col("accent-2"),width:2});
-        const low = near && py(apex[1]) > oy - 90;
-        D.text(ctx, "H=" + PL.fmt(peak, peak < 0.1 ? 3 : 1) + "m", low ? px(range) + 16 : px(apex[0]) + 5, low ? oy - 42 : py(apex[1]) - 14, { color: PL.col("text-dim"), size: 10, weight: "700" });
+        const heightText = "H=" + PL.fmt(peak, peak < .1 ? 3 : 1) + "m";
+        D.text(ctx, heightText, rx0 - 11, rangeY, { color: PL.col("text"), size: 11, align: "right", baseline: "middle", weight: "700" });
       }
 
       // 飛行中的發射物與頻閃殘影（每 0.2 s 一顆：水平間距相等、鉛直間距越來越大）
@@ -657,9 +669,11 @@
       AP.cannon(ctx, ox, pivotY, th, { s: CS, fired: flying ? t : null });
       pg = { ox, oy, sc, py: pivotY, drop };
       const inAir = t > 0 && !landed;
-      [[gAng, ox + 56 * Math.cos(th), pivotY - 56 * Math.sin(th)], [gH, ox - 22, pivotY - 2], [gT, tx, oy + 4]]
+      const handleX=ox+56*Math.cos(th),handleY=pivotY-56*Math.sin(th);
+      const closeToBarrel=Math.hypot(tx-handleX,oy+4-handleY)<46||tx-ox<26;
+      [[gAng,handleX,handleY], [gH, ox - 22, pivotY - 2], [gT, tx, oy + (closeToBarrel?27:4)]]
         .forEach(([gp, x, y]) => inAir || x > W - 10 ? gp.hide() : gp.place(x, y));
-      D.text(ctx, sA.get() + "°", ox - 8, pivotY - 30, { color: PL.col("accent-2"), size: 12, weight: "700" });
+      D.text(ctx, sA.get() + "°", ox - 49, pivotY - 30, { color: PL.col("accent-2"), size: 12, weight: "700" });
 
       if (layers.has("vcomp") && inAir) {
         // 同一發的箭頭共用固定比例尺，真空中水平分量的箭頭不應在頂點變長。
@@ -684,12 +698,28 @@
         D.text(ctx, "vᵧ = " + value(now[4]) + " m/s", W - 18, 25, { color: amber, size: 13, weight: "700", align: "right" });
       }
 
+      // 低速或遠靶時，整條路徑可能縮進砲管裡。小窗仍以相同比例放大兩軸。
+      const detailH=Math.min(90,py(peak)-180), detailW=Math.min(W*.49,230);
+      const factor=Math.min(detailW/range,detailH/peak);
+      if (layers.has("traj") && near && detailH>38 && factor>sc*1.35) {
+        const left=22,bottom=90+detailH;
+        D.rect(ctx,10,66,detailW+24,detailH+36,{fill:PL.col("panel-solid"),r:7});
+        D.text(ctx,"等比例放大",left,83,{size:10,color:PL.col("text-dim"),weight:"650"});
+        D.text(ctx,"×"+PL.fmt(factor/sc,1),left+detailW,83,{size:11,align:"right",color:PL.col("text"),weight:"700"});
+        const X=p=>left+p[0]*factor,Y=p=>bottom-p[1]*factor;
+        D.line(ctx,left,bottom,left+detailW,bottom,PL.col("text-dim"),1.1);
+        ctx.save();ctx.strokeStyle=m;ctx.lineWidth=2.1;ctx.setLineDash([4,3]);ctx.beginPath();
+        path.forEach((p,i)=>i?ctx.lineTo(X(p),Y(p)):ctx.moveTo(X(p),Y(p)));ctx.stroke();ctx.restore();
+        D.disc(ctx,X(model.apex),Y(model.apex),3.5,{fill:PL.col("panel-solid"),stroke:m,width:1.5});
+        D.disc(ctx,X(now),Y(now),5,{fill:PL.col("warn"),stroke:PL.col("text"),width:1.1});
+      }
+
       // 落地瞬間給明確回饋——學生要知道自己有沒有打中
       if (landed) {
         AP.dustKick(ctx, px(range), oy + 2, landAge, 1.1);
         if (isHit) AP.confetti(ctx, px(range), oy - 10, landAge, { seed: Math.round(range * 10) });
         D.text(ctx, isHit ? "命中！" : (range > target ? "太遠了" : "距離不夠"),
-          px(range) + (near ? 16 : 0), oy - (near ? 60 : 44), { color: isHit ? PL.col("ok") : PL.col("danger"), size: 15, align: near ? "left" : "center", weight: "700" });
+          W - 15, 24, { color: isHit ? PL.col("ok") : PL.col("danger"), size: 15, align: "right", weight: "700" });
       }
 
       PL.ui.caption(cv, cDrag.get()
@@ -779,7 +809,7 @@
    * 學生能直接看見「船速、水流、船頭方向一改，合速度與去向跟著變」。 */
   PL.register("relative-motion", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap,.6,undefined,{minH:280});
+    const cv = PL.canvas.create(L.canvasWrap,.6,undefined,{minH:486});
     const RW = 60; // 河寬 m
     // 船相對碼頭的位置（x 下游、y 對岸，單位 m）、歷史軌跡、水面波紋相位、抵岸後的停留計時
     let pos = { x: 0, y: 0 }, trail = [[0, 0]], flowPhase = 0, hold = 0, lastLoopT = 0, trailAcc = 0;
@@ -813,7 +843,7 @@
       // 讀數：「若全程維持目前設定」的渡河時間與漂移（滑桿一動就即時更新）
       const cross = vy > 0 ? RW / vy : Infinity, drift = vy > 0 ? vx * cross : 0;
       cv.state = { pos, trail, flowPhase };
-      const bankTop = 58, bankBot = H - 40, riverH = bankBot - bankTop;
+      const dock = 184, bankTop = 58, bankBot = H - dock - 42, riverH = bankBot - bankTop;
       const AP = PL.apparatus, light = PL.theme.isLight();
       // Follow long crossings without changing the aspect ratio in metres.
       const sc=riverH/RW,oy=bankBot,course=pos.x*sc;
@@ -849,8 +879,9 @@
       for (let i = 0; i < 4; i++) {
         const yy = bankBot - riverH * (i + 0.5) / 4;
         if(c>0)D.arrow(ctx, W - 96, yy, W - 96 + c*9, yy, { color: light ? "rgba(255,255,255,0.9)" : "rgba(190,225,250,0.75)", width: 2 });
+        else if (i === 1) D.ring(ctx,W-96,yy,5,light?"#163d62":"#cfe8ff",2);
       }
-      if (pos.y < RW) D.text(ctx, "水流 " + PL.fmt(c, 1) + " m/s", W - 96, bankTop + 16, { color: light ? "#ffffff" : "#d6ecff", size: 10.5, weight: "700" });
+      D.text(ctx, "水流 " + PL.fmt(c, 1) + " m/s", W - 96, bankTop + 16, { color: light ? "#ffffff" : "#d6ecff", size: 10.5, weight: "700" });
       // 實際走過的路徑（改參數時會在轉折處看得出來）
       ctx.save();
       ctx.strokeStyle = light ? "rgba(255,255,255,0.94)" : "rgba(220,235,255,0.86)"; ctx.lineWidth = 2.5; ctx.setLineDash([7, 4]);
@@ -859,23 +890,36 @@
       ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
       AP.boatTop(ctx, bx, by, 46, -Math.PI / 2 + th, { color: "#e2574c" });
       if (rp) rp.mark(bx, by);
-      // The same scale for all arrows. The dashed edge shows vector addition.
-      const unit=Math.min(12,(W-bx-36)/Math.max(.01,vx,c),(bx-27)/Math.max(.01,-b*Math.sin(th)));
-      // Move the vector diagram parallel to itself when there is no room above the bow.
-      const ay=Math.max(by,bankTop+24+vy*unit);
-      if(ay>by+1){
-        D.line(ctx,bx,by+13,bx,ay,light?"#204f73":"#effaff",1.2,[2,4]);
-        D.disc(ctx,bx,ay,3.5,{fill:light?"#204f73":"#effaff"});
+      // Keep one stationary velocity triangle through the whole crossing.
+      // Its origin is the control origin, not the moving boat. This also
+      // avoids dragging across the opposite bank on short vector settings.
+      const panel = H - dock, unit = 13, ax = W * .383, ay = H - 34;
+      const hx = ax + b * Math.sin(th) * unit, hy = ay - vy * unit, tx = ax + vx * unit;
+      const flowTint = light ? "#164269" : "#b4dafa", boatTint = light ? "#5d31a3" : "#ffe08a";
+      const resultTint = light ? "#9f1239" : "#ff9d82";
+      D.rect(ctx, 0, panel, W, dock, { fill: PL.col("panel-solid") });
+      for (let r = 2; r <= 8; r += 2) {
+        ctx.save(); ctx.strokeStyle = PL.theme.pale(.17); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(ax, ay, r * unit, -5 * Math.PI / 6, -Math.PI / 6); ctx.stroke(); ctx.restore();
       }
-      const hx=bx+b*Math.sin(th)*unit,hy=ay-vy*unit,tx=bx+vx*unit;
-      const flowTint=light?"#163d62":"#cfe8ff";
-      if(c>0){
-        D.line(ctx,hx,hy,tx,hy,flowTint,1.6,[4,3]);
-        D.arrow(ctx,bx,ay,bx+c*unit,ay,{color:flowTint,width:2.2,label:"水流",ly:vy*unit<23?15:-6});
-        D.arrow(ctx,bx,ay,tx,hy,{color:light?"#9f1239":"#ff9d82",width:2.8,label:"合"});
+      D.line(ctx, ax, ay - 8 * unit - 4, ax, ay, PL.theme.pale(.36), 1, [3, 4]);
+      D.text(ctx, "vₓ = " + PL.fmt(Math.abs(vx) < .005 ? 0 : vx, 2) + " m/s", 15, panel + 21,
+        { color: resultTint, size: 11.5, weight: "700" });
+      D.text(ctx, "vᵧ = " + PL.fmt(vy, 2) + " m/s", W - 15, panel + 21,
+        { color: resultTint, size: 11.5, align: "right", weight: "700" });
+      D.line(ctx, ax - 7 * unit, ay, ax + 14 * unit, ay, PL.theme.pale(.25), 1);
+      if (c > 0) {
+        D.line(ctx, hx, hy, tx, hy, flowTint, 1.7, [4, 3]);
+        D.arrow(ctx, ax, ay, ax + c * unit, ay, { color: flowTint, width: 2.7, head: 7 });
+        D.text(ctx, "水流", ax + c * unit, ay + 21, { color: flowTint, size: 12, weight: "700" });
+        D.arrow(ctx, ax, ay, tx, hy, { color: resultTint, width: 2.8, head: 8 });
+        D.text(ctx, "合", tx + 10, hy - 7, { color: resultTint, size: 12, weight: "700" });
       }
-      D.arrow(ctx,bx,ay,hx,hy,{color:light?"#3c177b":"#ffe08a",width:2.5,label:c>0?"船":"船＝合",lx:c>0?-21:6});
-      rg={bx,by:ay,fx:W-96,unit};
+      D.arrow(ctx, ax, ay, hx, hy, { color: boatTint, width: 2.6, head: 8 });
+      D.text(ctx, c > 0 ? "船" : "船＝合", Math.max(c > 0 ? 30 : 64, hx - 12), hy - 10,
+        { color: boatTint, align: "right", size: 12, weight: "700" });
+      D.disc(ctx, ax, ay, 3.4, { fill: PL.col("text") });
+      rg={bx:ax,by:ay,fx:W-96,unit};
       gBoat.place(hx,hy);
       gFlow.place(W - 96 + c * 9, bankBot - riverH * 0.375);
       rSpd.set(Math.hypot(vx, vy), 2); rT.set(cross, 2); rD.set(drift, 1);
@@ -935,7 +979,7 @@
    */
   PL.register("ticker-tape", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66, 900);
+    const cv = PL.canvas.create(L.canvasWrap, .66, 900, { minH: 362 });
 
     const N = 13;              // 觀察的打點間隔數
     const SLOW = 0.12;         // 慢動作：真實只有零點幾秒，直接播完全看不清楚
@@ -1045,10 +1089,10 @@
       const range = (T <= .03 ? [.025, .05, .1, .2, .3, .6] : [.1, .2, 1, 2, 4, 8]).find(r => r >= total) || 8;
 
       /* ---------- 上半：實驗台（照真實裝置：計時器→紙帶→小車→繩→滑輪→重物） ---------- */
-      const compact = H < 380, trackY = compact ? Math.max(83, H * .333) : H * .4;
+      const compact = H < 440, trackY = compact ? Math.max(109, H * .304) : H * .375;
       STK.bigH = compact ? 4 : 6; STK.smallH = compact ? 2.5 : 4;
-      wScale = compact ? 30 : 50;
-      const pulleyX = W - 44, pulleyY = trackY + 8, pulleyR = 12;
+      wScale = compact ? 43 : 50;
+      const pulleyX = W - 50, pulleyY = trackY + 8, pulleyR = 12;
       const x0 = 154, x1 = pulleyX - 44;            // 軌道右端留給滑輪
       const sc = (x1 - x0) / range;                 // 每公尺對應的像素
       cv.calibrate(sc, "m");
@@ -1138,7 +1182,7 @@
       {
         const l1 = PL.fmt(sMw.get(), 2) + " kg", l2 = parts.join("＋");
         const tw = Math.max(D.labelWidth(ctx,l1,9.5,"700"),D.labelWidth(ctx,l2,8.5));
-        const bw=tw+12,bx=hangX-ww/2-6-bw,by=Math.max(trackY+43,weightY-3);
+        const bw=tw+12,bx=hangX-ww/2-6-bw,by=PL.clamp(weightY-3,trackY+48,sceneBot-33);
         D.rect(ctx,bx,by,bw,28,{fill:PL.col("panel-solid"),stroke:PL.col("border"),width:1,r:5});
         D.text(ctx, l1, bx + bw - 6, by + 12, { color: PL.col("text"), size: 9.5, align: "right", weight: "700" });
         D.text(ctx, l2, bx + bw - 6, by + 23, { color: PL.col("text-dim"), size: 8.5, align: "right" });
@@ -1154,13 +1198,18 @@
       // 小車（有車廂與兩個輪子）
       AP.cart(ctx, carX, trackY + 12, cw, ch);
       if (rp) rp.mark(carX, trackY + 12 - ch * 0.5);
-      const loadH = 4 + sM.get() * 8;
-      AP.steel(ctx, carX - 12, trackY - 8 - loadH, 24, loadH, -10);
-      D.text(ctx, PL.fmt(sM.get(), 1) + " kg", carX, trackY - ch - 10, { color: PL.col("text-dim"), size: 10, align: "center", weight: "700" });
+      // 0.2 kg 空車，每次多一片 100 g。疊片數對應實際滑桿刻度。
+      const plates=Math.round((sM.get()-.2)*10);
+      for(let i=0;i<plates;i++) {
+        const y=trackY-9-3.5*(i+1);
+        AP.steel(ctx,carX-13,y,26,3.3,i%2?-14:4);
+        D.line(ctx,carX-13,y+2.9,carX+13,y+2.9,"#2d4459",.7);
+      }
+      D.text(ctx, PL.fmt(sM.get(), 1)+" kg",carX,trackY-49,{color:PL.col("text"),size:10.5,align:"center",weight:"700"});
       // 速度箭頭：長度正比於當前速率（1 m/s 畫 18 px），停著時不畫
       const vNow = a * t;
       if (t > 0 && vNow > 0) {
-        D.arrow(ctx, carX + cw / 2, trackY + 3, carX + cw / 2 + Math.min(53, vNow * 18), trackY + 3,
+        D.arrow(ctx, carX + cw / 2, trackY + 3, carX + cw / 2 + Math.min(53, vNow * 18, pulleyX - carX - cw / 2 - 12), trackY + 3,
           { color: PL.col("accent-2"), width: 2 });
         D.text(ctx, "v = " + vNow.toFixed(2) + " m/s", compact?W-15:12,compact?49:22,{color:PL.col("accent-2"),size:10.5,weight:"700",align:compact?"right":"left"});
       }
@@ -1180,6 +1229,17 @@
         if (k < dots) continue;
         const px = tapeX0 + xn(k) * tsc;
         if (px <= tapeX1) D.disc(ctx, px, ty, 2.3, { stroke: "rgba(75,58,34,.65)", width: 1.1 });
+      }
+      // 開始前只圈出等時段，保留預估點的空心記號，實測後才列出讀值。
+      if(!dots){
+        for(let i=0;i<2;i++){
+          const from=tapeX0+xn(i*5)*tsc,to=tapeX0+xn((i+1)*5)*tsc;
+          const color=i?PL.col("accent-2"):MC();
+          D.line(ctx,from,ty-23,to,ty-23,color,3.5,[4,2]);
+          for(const x of [from,to])D.line(ctx,x,ty-27,x,ty-6,color,1.2,[3,2]);
+          if(to-from>26)D.text(ctx,"5T",(from+to)/2,ty-29,{color,size:10,weight:"700",align:"center"});
+          D.ring(ctx,to,ty,5.5,"#147374",1.6);
+        }
       }
       // 實際打出來的點
       for (let k = 0; k < dots; k++) {
@@ -1222,7 +1282,7 @@
         { color: PL.col("danger"), size: 10, weight: "700" });
       D.text(ctx, "紙帶全長 " + PL.fmt(range * 100, 1) + " cm", tapeX1, ty + 47,
         { color: PL.col("text-dim"), size: 10, align: "right" });
-      D.text(ctx, W > 415 ? "○ 預測　● 實測　灰字為點距（cm）" : "○ 預測　● 實測", W / 2 - 12, ty + 47,
+      D.text(ctx, W > 565 ? "○ 預測　● 實測　灰字為點距（cm）" : "○ 預測　● 實測", W / 2 - 12, ty + 47,
         { color: PL.col("text-dim"), size: 10, align: "center" });
 
       /* ---------- 讀數 ---------- */

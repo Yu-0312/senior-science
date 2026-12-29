@@ -18,7 +18,7 @@
 
   PL.register("circuit-sandbox", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66, 900);
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, 900, { minH: 310 });
     const ctx = cv.ctx;                          // 供各繪圖輔助函式共用
     let view = "physical";          // physical | schematic
     let swClosed = true;
@@ -295,7 +295,7 @@
       const tx = (str, x, y) => D.text(ctx, str, x, y, { color:tint, size:11, weight:"700", align:"center" });
       tx(PL.fmt(sE.get(), 1) + " V", GEO.sw.cx, T["bat+"].y - 33);
       tx(swClosed ? "S 閉合" : "S 斷開", GEO.sw.cx, T.swL.y - (swClosed ? 30 : 43));
-      tx(rheoLabel(), GEO.rheo.cx, GEO.rheo.baseY - 56);
+      tx(rheoLabel(), GEO.rheo.cx, GEO.rheo.baseY - 67);
       tx(PL.fmt(sol.aI, 2) + " A", GEO.ammeter.cx, T.A1.y + 20);
       tx(PL.fmt(sol.vV, 2) + " V", GEO.voltmeter.cx, T.V1.y + 30);
       tx(PL.fmt(sol.bulbP, 2) + " W", GEO.bulb.cx, T.bulbL.y - 48);

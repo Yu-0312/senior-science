@@ -629,3 +629,29 @@ body.stage-only .stage-menu:not([hidden]) {
 .stage-menu-item:hover, .stage-menu-item:focus-visible { background: var(--hover); color: var(--accent); }
 .stage-menu-item.current { color: var(--accent); font-weight: 700; }
 .stage-menu-empty { padding: 18px 8px; color: var(--text-faint); font-size: 13px; }
+
+/* This occupies only the unclaimed portion below the last visible pane.
+   It never competes with controls, readouts or the main chart for space. */
+body.stage-only .stage-side {position:relative}
+.stage-side .moment-last[hidden] {display:none}
+.stage-side .moment-last {
+  position:absolute;left:0;right:0;width:100%;min-width:0;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:8px;
+  border-radius:14px;padding:11px;border:1px solid var(--border);color:var(--text);
+  background:var(--panel);cursor:pointer;font:inherit;font-size:.92rem;
+}
+.moment-last .last-head {display:flex;gap:10px;align-items:baseline;text-align:left}
+.moment-last .last-head span {flex:none;opacity:.84;font-size:.85rem}
+.moment-last .last-head strong {overflow-wrap:anywhere;font-size:1rem;line-height:1.32}
+.moment-last canvas {width:100%;height:100%;display:block;border-radius:7px;object-fit:contain}
+.moment-last .last-return {font-weight:700;color:var(--accent);justify-self:end}
+.moment-last .last-return::after {content:"↩";margin-left:7px}
+.stage-side .moment-last:is(:hover,:focus-visible) {border-color:var(--accent)}
+.stage-side .moment-last:focus-visible {outline:3px solid var(--accent);outline-offset:-4px}
+@media print { .stage-side .moment-last {display:none} }
+.moment-last .last-change[hidden] {display:none}
+.moment-last .last-change {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1px 8px;
+  color:var(--text-dim);line-height:1.38;max-height:54px;overflow-wrap:anywhere
+}
+.moment-last .last-change strong {font-size:1rem;color:var(--text);font-variant-numeric:tabular-nums}

@@ -24,7 +24,7 @@
 
   PL.register("loop-track", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.52, 900);
+    const cv = PL.canvas.create(L.canvasWrap, 0.52, 900, {minH:356});
 
     let s = 0;                   // 沿軌道走過的弧長（m）
     let detached = null;         // 脫軌時的狀態 {x, y, vx, vy}
@@ -206,9 +206,9 @@
       const R = sR.get();
       const worldW = RAMP_LEN() + FLAT_LEN + R + 0.28;
       const worldH = Math.max(sH.get(), hMin()) + 0.15;
-      const pad = 46;
-      const sc = Math.min((W - pad * 2) / worldW, (H - 107) / worldH);
-      const ox = pad + (W - pad * 2 - worldW * sc) * .4, oy = H - pad * 0.9;
+      const pad = 58;
+      const sc = Math.min((W - pad * 2) / worldW, (H - 155) / worldH);
+      const ox = pad + (W - pad * 2 - worldW * sc) * .4, oy = H - 51;
       const PX = x => ox + x * sc;
       const PY = y => oy - y * sc;
       cv.calibrate(sc, "m");
@@ -216,8 +216,8 @@
       // 場景：遊樂園。地面就是 y = 0 基準面
       const AP = PL.apparatus;
       AP.outdoor(ctx, W, H, PY(0), { ground: "grass", city: true, sunX: W * 0.12, sunY: 34 });
-      D.text(ctx, "y = 0 基準面", 20, PY(0) + 21,
-        { color: PL.col("text-faint"), size: 9.5 });
+      D.text(ctx, "y = 0 基準面", 14, PY(0) + 36,
+        { color: PL.col("text-dim"), size: 10.5, weight:"650" });
 
       // 高度座標
       for (let y = 0; y <= worldH; y += sc < 35 ? 1 : 0.5) {
@@ -225,7 +225,7 @@
         D.text(ctx, PL.fmt(y, 1), 24, PY(y) + 3,
           { color: PL.col("text-faint"), size: 8.5, align: "right" });
       }
-      D.text(ctx, "高度 / m", 9, 53, { color: PL.col("text-faint"), size: 9 });
+      D.text(ctx, "高度 / m", 8, 89, { color: PL.col("text-dim"), size: 10.5 });
 
       // 軌道：斜坡＋平段＋圓環 —— 雙鋼軌 + 枕木 + 支撐柱
       // 每影格只重畫「跟著球動」的部分；鋼軌與柱子用靜態圖層，改參數時才重畫。
@@ -296,22 +296,25 @@
       // 釋放高度線與 h_min 線
       D.line(ctx, PX(0) - 10, PY(sH.get()), PX(RAMP_LEN() * 0.5), PY(sH.get()),
         MC(), 1.4, [6, 5]);
-      // 文字往右讓出起點，起點上有「釋放點」把手
-      D.text(ctx, "h = " + PL.fmt(sH.get(), 3) + " m", PX(0) + 31, PY(sH.get()) - 8,
-        { color: MC(), size: 10.5, weight: "700" });
+      // 同一列比高度，避免在接近臨界時兩個數值和車廂重疊。
+      D.text(ctx, "h = " + PL.fmt(sH.get(), 3) + " m", 15, 62,
+        { color: MC(), size: 11, weight: "700" });
       const hm = hMin();
       const center = RAMP_LEN() + FLAT_LEN, xC = PX(center);
       D.line(ctx, PX(center - R), PY(hm), PX(center + R), PY(hm), PL.col("warn"), 1.4, [4, 4]);
-      D.text(ctx, "2.5R = " + PL.fmt(hm, 3) + " m", xC, PY(hm) - 6,
-        { color: PL.col("warn"), size: 10, align: "center", weight: "700" });
+      D.text(ctx, "2R = " + PL.fmt(2*R, 2) + " m", W*.47, 62,
+        { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, "2.5R = " + PL.fmt(hm, 3) + " m", W-15, 62,
+        { color: PL.col("warn"), size: 11, align: "right", weight: "700" });
       D.line(ctx, xC, PY(0), xC, PY(2 * R), PL.theme.pale(.52), 1.2, [4, 4]);
-      if (R * sc > 18) D.text(ctx, "2R", xC + 4, PY(R * 1.42), { color: PL.col("text"), size: 10, weight: "700" });
+      const zoomLoop=R*sc<21;
+      if(!zoomLoop)D.text(ctx,"2R",xC,PY(R)+4,{color:PL.col("text"),size:11,align:"center",weight:"700"});
       const stop = event(), mark = pointAt(stop.arc);
       if (stop.type === "turn" || stop.type === "leave") {
         const danger = stop.type === "leave" ? PL.col("danger") : PL.col("warn");
         D.disc(ctx, PX(mark.x), PY(mark.y), 5, { stroke: danger, width: 2 });
-        const endX = Math.min(W - 24, Math.max(xC + 38, PX(mark.x) + 30));
-        const endY = Math.max(PY(hm) + 19, PY(mark.y) - 22);
+        const endX = Math.min(W - 30, xC+R*sc+30);
+        const endY = PY(hm) - 12;
         D.line(ctx, PX(mark.x), PY(mark.y), endX, endY + 4, danger, 1.5);
         D.text(ctx, stop.type === "leave" ? "N = 0" : "v = 0", endX, endY, { color: danger, size: 10, align: "center", weight: "700" });
       }
@@ -376,12 +379,29 @@
        * 這裡把 v_底 = √(2gh) 畫成一支箭頭：換到月球重力，箭頭就明顯變短。
        */
       const vBottom = speedAt(0);
-      const bxBottom = RAMP_LEN() + FLAT_LEN * 0.5;
-      D.arrow(ctx, PX(bxBottom - 0.05), PY(0) - 16, PX(bxBottom - 0.05) + vBottom * Math.min(sc * 0.10, 6), PY(0) - 16,
-        { color: KE_C, width: 2.2, head: 7 });
-      // 寫在草地上：圓環裡面有支架、背景有房子，字放那裡看不清楚
-      D.text(ctx, "v_底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
-        W - 18, PY(0) + 21, { color: KE_C, size: 11, weight: "700", align: "right" });
+      const ay=PY(0)+32,ax=Math.min(133,W*.33);
+      if(vBottom>0)D.arrow(ctx,ax,ay,ax+vBottom*5.1,ay,{color:KE_C,width:2.4,head:7});
+      else D.ring(ctx,ax,ay,4,KE_C,2);
+      D.text(ctx, "v = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
+        W - 14, ay + 4, { color: KE_C, size: 11, weight: "700", align: "right" });
+
+      // 即使放得很高、半徑很小，也能辨認過頂或脫軌的位置。
+      if(zoomLoop) {
+        const ix=W-101,iy=155,rr=42,mag=rr/(R*sc);
+        const lx=x=>ix+(x-center)*rr/R, ly=y=>iy+rr-y*rr/R;
+        D.rect(ctx,ix-89,iy-78,178,134,{fill:PL.col("panel-solid"),r:8});
+        D.ring(ctx,ix,iy,rr,PL.col("danger"),3);
+        D.line(ctx,ix-rr,ly(hm),ix+rr,ly(hm),PL.col("warn"),1.5,[4,3]);
+        D.line(ctx,ix,iy-rr,ix,iy+rr,PL.col("text-dim"),1.4,[4,3]);
+        D.text(ctx,"2R",ix-6,iy+5,{color:PL.col("text"),align:"right",size:11,weight:"700"});
+        D.text(ctx,"×"+PL.fmt(mag,1),ix-82,iy-58,{size:10,color:PL.col("text-dim"),weight:"700"});
+        D.line(ctx,ix+15,iy-rr,ix+48,iy-rr,PL.col("text-dim"),1);
+        D.line(ctx,ix+42,ly(hm),ix+42,iy-rr,PL.col("warn"),1.3);
+        D.text(ctx,"½R",ix+48,iy-rr*1.25+5,{size:11,color:PL.col("warn"),weight:"700"});
+        if(sH.get()<=hm)D.line(ctx,ix-rr-14,ly(sH.get()),ix-rr/2,ly(sH.get()),MC(),1.6,[3,3]);
+        if(stop.type==="leave"||stop.type==="turn")D.ring(ctx,lx(mark.x),ly(mark.y),6,stop.type==="leave"?PL.col("danger"):PL.col("warn"),2);
+        if(s>=loopStart()||detached)D.disc(ctx,lx(bx),ly(by),5,{fill:MC(),stroke:PL.col("text"),width:1.4});
+      }
       PL.ui.caption(cv, stop.type === "pass"
         ? "小球下降時重力位能轉化為動能，總力學能 E = mgh 保持不變；環頂動能不低於 ½mgR，因此通得過。"
         : stop.type === "leave"

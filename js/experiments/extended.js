@@ -121,7 +121,7 @@
       ctx.fillStyle = "rgba(40,48,60,0.6)"; ctx.fillRect(dx + dw / 2 - 0.5, y - dh, 1, dh);
       if (y - 12 * s > (W < 620 ? 96 : 15) && y - 12 * s < H - 5) D.text(ctx, (q + 12) + "F", sx + shaftW + 12 * s, y - 12 * s, { color: L ? "rgba(70,64,56,0.75)" : "rgba(220,226,236,0.6)", size: 12, weight: "700" });
     }
-    const cw = shaftW - 32 * s, ch = Math.min(H * 0.64, 250 * s), cx0 = W / 2 - cw / 2, cy0 = cabY - ch;
+    const cw = shaftW - 32 * s, ch = Math.min(H * .64, 287 * s), cx0 = W / 2 - cw / 2, cy0 = cabY - ch;
     ctx.strokeStyle = L ? "rgba(70,74,82,0.9)" : "rgba(150,158,170,0.8)"; ctx.lineWidth = 1.6;
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * 6 * s, 0); ctx.lineTo(W / 2 + i * 6 * s, cy0 - 8 * s); ctx.stroke(); }
     AP.steel(ctx, W / 2 - 22 * s, cy0 - 10 * s, 44 * s, 10 * s, 6);
@@ -144,12 +144,12 @@
     ctx.fillStyle = "rgb(30,44,38)"; ctx.fillRect(W / 2 + scW * 0.1, fy - 3 * s - scH + 1.8 * s, scW * 0.3, scH - 3.6 * s);
     const ph = ih * (0.46 + 0.3 * fr(m, k.cfg.a)), feet = fy - 3 * s - scH;
     AP.person(ctx, W / 2 - 6 * s, feet, ph, { shirt: "#3f7fcf", facing: 1 });
-    AP.lcd(ctx, ix + 8 * s, iy + 14 * s, Math.min(iw * 0.5, 96 * s), 20 * s, PL.fmt(N, 0) + " N", { color: "rgb(255,150,90)" });
+    AP.lcd(ctx, ix + 8 * s, iy + 10 * s, Math.min(iw - 16 * s, Math.max(84, 112 * s)), Math.max(18, 20 * s), PL.fmt(N, 0) + " N", { color: "rgb(255,150,90)" });
     const kF = 98 * s / Math.max(N, m * 9.8), axx = W / 2 + ph * .16 + 8 * s;
-    D.arrow(ctx, axx, feet - 1, axx, feet - 1 - N * kF, { color: c, width: 2.6, label: "N", lx: -6, ly: -8 });
+    D.arrow(ctx, axx, feet - 1, axx, feet - 1 - N * kF, { color: "#2f7fd8", width: 2.6, label: "N", lx: -6, ly: -8 });
     const by = feet - 102 * s;
     D.arrow(ctx, axx + 18 * s, by, axx + 18 * s, by + m * 9.8 * kF, { color: PL.col("danger"), width: 2.6, label: "mg", lx: 4, ly: 4 });
-    const aX = sx + shaftW + 86 * s, aY = H * 0.5;
+    const aX = sx + shaftW + Math.max(71, 86 * s), aY = H * .58;
     if (Math.abs(acc) > 0.05) D.arrow(ctx, aX, aY, aX, aY - acc * 9 * s, { color: PL.col("warn"), width: 3.2, label: "a" });
     else D.text(ctx, "a = 0", aX, aY, { color: PL.col("warn"), size: 12, align: "center", weight: "700" });
     gp(k, 0, aX, aY - acc * 9 * s, (x, y) => (aY - y) / (9 * s));
@@ -157,7 +157,7 @@
     for (const [i, line] of ["N − mg = ma", "mg = " + PL.fmt(m * 9.8, 0) + " N", "ma = " + PL.fmt(m * acc, 0) + " N"].entries())
       D.text(ctx, line, sx / 2, H * .34 + 19 + i * 21, { color: PL.col("text"), weight: "700", size: 11, align: "center" });
     const up = acc > 0.05, dn = acc < -0.05;
-    D.text(ctx, up ? "視重變大：N > mg" : dn ? "視重變小：N < mg" : "N = mg", W - 18 * s, 78, { color: up ? PL.col("danger") : dn ? PL.col("accent-2") : c, size: 12.5, align: "right", weight: "700" });
+    D.text(ctx, up ? "視重變大：N > mg" : dn ? "視重變小：N < mg" : "N = mg", W - 18 * s, W < 600 ? 47 : 78, { color: up ? PL.col("danger") : dn ? PL.col("accent-2") : c, size: 12.5, align: "right", weight: "700" });
     fillPill(ctx, W - 148, 20, "體重計讀數", PL.fmt(N, 0) + " N", 128, c);
   };
 
@@ -166,15 +166,16 @@
     const { ctx, W, H, a: k1, b: k2, t, s, c, v: kS } = k;
     const benchY = H - Math.max(22, 24 * s);
     AP.labRoom(ctx, W, H, benchY, {});
-    const F = 0.2 * 9.8, L0 = 40 * s, topY = Math.max(62 * s, 43);      // 200 g 砝碼
-    const pxPerM = Math.max(200 * s, (benchY - 18 * s - topY - 2 * L0 - 6 * s - 32 * s) / 0.4);
+    const F = .2 * 9.8, L0 = Math.max(31, 40 * s), topY = Math.max(62 * s, 53);      // 200 g 砝碼
+    const weightW = Math.max(43, 46 * s), weightH = Math.max(20, 24 * s);
+    const pxPerM = (benchY - 18 * s - topY - 2 * L0 - 8 - weightH) / .405;
     const wob = 1 + .025 * Math.exp(-t * .8) * Math.sin(t * 3.4);
     k.cv.state = { wob };
     const col1 = "#3f86d6", col2 = "#e0843a";
     const R1 = (5 + 4 * fr(k1, k.cfg.a)) * s, R2 = (5 + 4 * fr(k2, k.cfg.b)) * s;
-    const xS = W * .215, xP = W * .67;
+    const xS = W * .18, xP = W * .65;
     [xS, xP].forEach(x => { AP.standRod(ctx, x - 80 * s, benchY, topY - 28 * s); AP.crossArm(ctx, x - 80 * s, topY - 16 * s, x); });
-    const pale = PL.theme.pale(0.7), ruler = xS + Math.max(20, 30 * s);
+    const pale = PL.theme.pale(.7), ruler = xS + Math.max(29, 36 * s);
     const e1 = F / k1 * pxPerM * wob, e2 = F / k2 * pxPerM * wob;
     let y = topY - 8 * s;
     D.spring(ctx, xS, y, xS, y + L0 + e1, 9, R1, col1); y += L0 + e1;
@@ -184,8 +185,8 @@
     gp(k, 0, xS, y + 3 * s, (x, Y) => ey(Y - 3 * s, topY - 8 * s));
     y += 6 * s; const y1 = y;
     D.spring(ctx, xS, y, xS, y + L0 + e2, 9, R2, col2); y += L0 + e2;
-    AP.weight(ctx, xS, y + 6 * s, 30 * s, 24 * s, "200g");
-    gp(k, 1, xS, y + 18 * s, (x, Y) => ey(Y - 18 * s, y1));
+    AP.weight(ctx, xS, y + 6, weightW, weightH, "200 g");
+    gp(k, 1, xS, y + 6 + weightH * .5, (x, Y) => ey(Y - 6 - weightH * .5, y1));
     const natS = topY - 8 * s + 2 * L0 + 6 * s;
     AP.ruler(ctx, ruler, natS, benchY - 14 * s, pxPerM / 100);
     D.line(ctx, xS - 24 * s, natS, ruler, natS, pale, 1, [4, 3]);
@@ -197,18 +198,19 @@
       D.text(ctx, value, edge + 5, Y + 4, { color: c, size: 11, weight: "700" });
     };
     extension(ruler + 26, y, e1 + e2);
-    D.text(ctx, "k₁", xS - R1 - 11 * s, topY + (L0 + e1) / 2, { align: "right", color: col1, size: 11, weight: "700" });
-    D.text(ctx, "k₂", xS - R2 - 11 * s, topY + L0 + e1 + (L0 + e2) / 2, { align: "right", color: col2, size: 11, weight: "700" });
+    D.text(ctx, "k₁", xS - R1 - 10, topY + (L0 + e1) / 2, { align: "right", color: col1, size: 11, weight: "700" });
+    D.text(ctx, "k₂", xS - R2 - 10, topY + L0 + e1 + (L0 + e2) / 2, { align: "right", color: col2, size: 11, weight: "700" });
     const eP = F / (k1 + k2) * pxPerM * wob;
     AP.steel(ctx, xP - 28 * s, topY - 6 * s, 56 * s, 6 * s, 8);
     D.spring(ctx, xP - 16 * s, topY, xP - 16 * s, topY + L0 + eP, 9, R1, col1);
     D.spring(ctx, xP + 16 * s, topY, xP + 16 * s, topY + L0 + eP, 9, R2, col2);
     AP.steel(ctx, xP - 26 * s, topY + L0 + eP, 52 * s, 5 * s, 6);
-    AP.weight(ctx, xP, topY + L0 + eP + 12 * s, 30 * s, 24 * s, "200g");
-    AP.ruler(ctx, xP + 36 * s, topY + L0, Math.min(benchY - 14 * s, topY + L0 + 0.2 * pxPerM + 50 * s), pxPerM / 100);
-    D.line(ctx, xP - 30 * s, topY + L0, xP + 34 * s, topY + L0, pale, 1, [4, 3]);
-    D.line(ctx, xP + 20 * s, topY + L0 + eP, xP + 36 * s, topY + L0 + eP, c, 2);
-    extension(xP + 36 * s + 26, topY + L0 + eP, eP);
+    AP.weight(ctx, xP, topY + L0 + eP + 5 * s + 7, weightW, weightH, "200 g");
+    const edgeP = xP + Math.max(29, 36 * s);
+    AP.ruler(ctx, edgeP, topY + L0, Math.min(H * .75 - 36, topY + L0 + .2 * pxPerM + 35 * s), pxPerM / 100);
+    D.line(ctx, xP - 30 * s, topY + L0, edgeP, topY + L0, pale, 1, [4, 3]);
+    D.line(ctx, xP + 20 * s, topY + L0 + eP, edgeP, topY + L0 + eP, c, 2);
+    extension(edgeP + 26, topY + L0 + eP, eP);
     const origin = W * .62, span = W * .33, yy = H * .75;
     const share = k1 / (k1 + k2);
     D.text(ctx, "F₁ + F₂ = 1.96 N", origin + span / 2, yy - 13, { color: PL.col("text"), size: 11, align: "center" });
@@ -216,9 +218,10 @@
     D.line(ctx, origin + share * span, yy, origin + span, yy, col2, 10);
     D.text(ctx, PL.fmt(share * F, 2) + " N", origin, yy + 24, { color: col1, size: 11, weight: "700" });
     D.text(ctx, PL.fmt((1 - share) * F, 2) + " N", origin + span, yy + 24, { color: col2, size: 11, weight: "700", align: "right" });
-    D.text(ctx, "串聯：k = k₁k₂ / (k₁ + k₂)", W * .255, Math.max(17, 24 * s), { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
-    D.text(ctx, "並聯：k = k₁ + k₂", xP, Math.max(17, 24 * s), { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
-    D.text(ctx, "k = " + PL.fmt(kS, 2) + " N/m", xS, H - 9, { color: c, size: 11, align: "center", weight: "700" });
+    D.text(ctx, "串聯：k = k₁k₂ / (k₁ + k₂)", W * .26, Math.max(20, 24 * s), { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
+    D.text(ctx, "並聯：k = k₁ + k₂", W * .744, Math.max(20, 24 * s), { color: PL.col("text"), size: 11.5, align: "center", weight: "700" });
+    D.text(ctx, "k = " + PL.fmt(kS, 2) + " N/m", W * .246, H - 8, { color: c, size: 11, align: "center", weight: "700" });
+    D.text(ctx, "k = " + PL.fmt(k1 + k2, 2) + " N/m", W * .744, H - 8, { color: c, size: 11, align: "center", weight: "700" });
   };
 
   /* 質心：木尺質量忽略，I = m₁d₁² + m₂d₂²、τ = g(m₂d₂ − m₁d₁)cosθ；條件一改就扶平，播放才放手 */
@@ -242,7 +245,7 @@
     const benchY = H * 0.82;
     AP.labRoom(ctx, W, H, benchY, {});
     const Lp = Math.min(W * 0.72, 600 * s), x0 = W / 2 - Lp / 2;
-    const kh = 54 * s, plankH = 12 * s, pivotY = benchY - 6 - kh, plankY = pivotY - plankH;
+    const kh = Math.max(46, 54 * s), plankH = Math.max(12, 12 * s), pivotY = benchY - 6 - kh, plankY = pivotY - plankH;
     const xfm = S.xf == null ? xc : S.xf, xf = x0 + xfm / 10 * Lp;
     S.geo = { x0, Lp, xc };
     const key = [m1, m2, xfm, W, H].join("|");
@@ -274,16 +277,16 @@
     g.addColorStop(0, "rgb(246,222,150)"); g.addColorStop(1, "rgb(204,168,92)");
     ctx.fillStyle = g; ctx.fillRect(x0 - 10 * s, plankY, Lp + 20 * s, plankH);
     ctx.strokeStyle = "rgba(110,80,30,0.7)"; ctx.lineWidth = 1; ctx.strokeRect(x0 - 10 * s, plankY, Lp + 20 * s, plankH);
-    ctx.save(); ctx.font = Math.max(7, 8 * s) + "px system-ui,sans-serif"; ctx.textAlign = "center";
+    ctx.save(); ctx.font = Math.max(9, 8 * s) + "px system-ui,sans-serif"; ctx.textAlign = "center";
     for (let i = 0; i <= 20; i++) {
       const x = Math.round(x0 + i / 20 * Lp) + 0.5;
       ctx.strokeStyle = "rgba(60,44,16,0.8)"; ctx.beginPath(); ctx.moveTo(x, plankY); ctx.lineTo(x, plankY + (i % 2 ? 3 : 6) * s); ctx.stroke();
       if (i % 2 === 0 && i > 0 && i < 20) { ctx.fillStyle = "rgba(60,44,16,0.9)"; ctx.fillText(String(i / 2), x, plankY + plankH - 1.5 * s); }
     }
     ctx.restore();
-    const side = m => (16 + 30 * Math.sqrt(m / 10)) * s;
-    AP.massBlock(ctx, x0, plankY, side(m1), side(m1), { color: "#d0643a", label: PL.fmt(m1, 1) + "kg" });
-    AP.massBlock(ctx, x0 + Lp, plankY, side(m2), side(m2), { color: "#3f7fcf", label: PL.fmt(m2, 1) + "kg" });
+    const side = m => Math.max(17, (16 + 30 * Math.sqrt(m / 10)) * s);
+    AP.massBlock(ctx, x0, plankY, Math.max(52, side(m1)), side(m1), { color: "#d0643a", label: PL.fmt(m1, 1) + " kg" });
+    AP.massBlock(ctx, x0 + Lp, plankY, Math.max(52, side(m2)), side(m2), { color: "#3f7fcf", label: PL.fmt(m2, 1) + " kg" });
     const xcp = x0 + xc / 10 * Lp, r = 7 * s, my = plankY + plankH / 2;
     [0, 1, 2, 3].forEach(q => { ctx.fillStyle = q % 2 ? "#1d232c" : "#f4f4f0"; ctx.beginPath(); ctx.moveTo(xcp, my); ctx.arc(xcp, my, r, q * Math.PI / 2, (q + 1) * Math.PI / 2); ctx.closePath(); ctx.fill(); });
     ctx.strokeStyle = "#1d232c"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(xcp, my, r, 0, PL.TAU); ctx.stroke();
@@ -296,10 +299,10 @@
     D.arrow(ctx, xf, yb, x0, yb, { color: c1, width: 2 });
     D.arrow(ctx, xf, yb, x0 + Lp, yb, { color: c2, width: 2 });
     // ℓ 以可移動的刀口為原點。d 以黑白質心標記為原點，與下方的距離比對應。
-    const compact = H < 316 || W < 530, bottom = Math.min(H - 6, yb + Math.max(16, 16 * s));
+    const compact = H < 340, bottom = Math.min(H - 6, yb + Math.max(16, 16 * s));
     D.text(ctx, "ℓ₁ = " + PL.fmt(d1, 2) + " m", Math.max(46, (x0 + xf) / 2), bottom, { color: c1, size: 11, align: "center", weight: "700" });
     D.text(ctx, "ℓ₂ = " + PL.fmt(d2, 2) + " m", Math.min(W - 46, (xf + x0 + Lp) / 2), bottom, { color: c2, size: 11, align: "center", weight: "700" });
-    const mx = W / 2, my0 = Math.max(80, H * 0.29), armScale = W * 0.38 / Math.max(40, m1 * d1, m2 * d2);
+    const mx = W / 2, my0 = W < 530 ? H * .234 : Math.max(80, H * .29), armScale = W * 0.38 / Math.max(40, m1 * d1, m2 * d2);
     ctx.save();
     ctx.fillStyle = PL.theme.pale(0.16); ctx.fillRect(W * 0.12, my0, W * 0.76, 10 * s);
     ctx.fillStyle = c1; ctx.fillRect(mx, my0, -m1 * d1 * armScale, 10 * s);
@@ -311,7 +314,7 @@
     const msg = balanced ? ["放手後維持水平", c]
       : !S.released ? ["拖動支點，再播放放手", PL.col("warn")]
       : [(net > 0 ? "右側力矩較大：木尺順時針倒向右側" : "左側力矩較大：木尺逆時針倒向左側"), PL.col("danger")];
-    if (!compact) D.text(ctx, msg[0], mx, my0 + 36 * s, { color: msg[1], size: 11.5, align: "center", weight: "700" });
+    if (!compact || W < 530) D.text(ctx, msg[0], mx, my0 + Math.max(29, 36 * s), { color: msg[1], size: 11.5, align: "center", weight: "700" });
     if (Math.abs(th) < 1e-5) {
       const dy = Math.max(my0 + (compact ? 29 : 68) * s, plankY - Math.max(side(m1), side(m2)) - 20 * s);
       for (const [x, mass, color, d, sym] of [[x0, m1, c1, xc, "d₁"], [x0 + Lp, m2, c2, 10 - xc, "d₂"]]) {
@@ -410,7 +413,7 @@
     gp(k,1,X(dt/2),Y(Fpk),(x,y)=>5*16**clamp(((bottom-y)/(bottom-top)*width/.48-.34)/.58,0,1));
 
     const start=lx+lw+Math.max(15,24*s),end=W-16*s,mid=(start+end)/2,w=end-start;
-    const txt=(text,y,sz=11.5,col=PL.col("text"))=>D.text(ctx,text,mid,y,{color:col,size:sz,align:"center",weight:"700"});
+    const txt=(text,y,sz=11.5,col=PL.col("text"))=>D.text(ctx,text,mid,y,{color:col,size:sz,align:"center",weight:"700",maxWidth:w-8});
     const panelY=H*.13,panelH=H*.335;
     AP.infoCard(ctx,start,panelY,w,panelH);
     txt("Fₘₐₓ = "+PL.fmt(Fpk,2)+" N",panelY+panelH*.21,compact?11:14);
@@ -444,7 +447,7 @@
       {color:PL.col("warn"),width:2.6,head:Math.max(8,9*s)});
     k.cv.state={tc,Fpk,Fnow,Jnow,F0,T0,tTick,fTick,inC,soft,pad,travel,phase,velocity};
     fillPill(ctx,18,14,"平均力 F̄ = J/Δt",PL.fmt(Favg,2)+" N",134,c);
-    D.text(ctx,"量程隨設定調整",lx+lw*.7,H*.106,{color:PL.col("text-dim"),size:10.5,align:"center"});
+    D.text(ctx,"量程隨設定調整",lx+lw*(compact?.49:.7),H*.106,{color:PL.col("text-dim"),size:11,align:"center",maxWidth:lw-15});
     txt("0.5 kg 小車 · 向右為正",H*.076,compact?10:12);
   };
 
@@ -459,7 +462,7 @@
     if (tau > t0 + burn) alt += vAt(1) * (tau - t0 - burn);
     const vNow = vAt(u);
     k.cv.state = { u, on, vNow, alt };
-    const gy = H * 0.88, hr = Math.min(H * 0.5, 230 * s), wr = hr * 0.17, padX = W * 0.5;
+    const gy = H * 0.88, hr = Math.min(H * 0.5, 278 * s), wr = hr * 0.17, padX = W * 0.5;
     const baseY = gy - 16 * s, rocketBase = baseY - alt * 0.04 * s;
     const shift = Math.max(0, H * 0.42 - (rocketBase - hr * 0.5));
     AP.outdoor(ctx, W, H, gy + shift, { t, hills: true, sunX: W * 0.84 });
@@ -467,7 +470,7 @@
     const x1 = W * 0.056, x2 = W * 0.285, y1 = H * 0.334, y2 = H * 0.598;
     const X = b => x1 + b * (x2 - x1), Y = b => y2 - vAt(b) / dv * (y2 - y1);
     ctx.save();
-    ctx.fillStyle = "rgba(15,29,49,0.9)"; AP.rrPath(ctx, x1 - 14 * s, y1 - 30 * s, x2 - x1 + 28 * s, y2 - y1 + 60 * s, 9 * s); ctx.fill();
+    ctx.fillStyle = "rgba(15,29,49,0.9)"; AP.rrPath(ctx, x1 - 14 * s, y1 - Math.max(25, 30 * s), x2 - x1 + 28 * s, y2 - y1 + Math.max(50, 60 * s), 9 * s); ctx.fill();
     ctx.strokeStyle = "rgba(206,221,231,.7)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1, y2); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x1, y2); ctx.lineTo(x2, y1); ctx.stroke(); ctx.setLineDash([]);
@@ -477,7 +480,7 @@
     ctx.fillStyle = "#ffc360"; ctx.beginPath(); ctx.arc(X(u), Y(u), 5 * s, 0, PL.TAU); ctx.fill();
     ctx.restore();
     D.text(ctx, "v / Δv", x1, y1 - 11 * s, { color: "#c6f1ff", size: 10.5, weight: "700" });
-    D.text(ctx, "已耗燃料 " + PL.fmt(100 * u, 0) + "%", (x1 + x2) / 2, y2 + 19 * s, { color: "#ffc360", size: 10.5, align: "center", weight: "700" });
+    D.text(ctx, "已耗燃料 " + PL.fmt(100 * u, 0) + "%", (x1 + x2) / 2, y2 + Math.max(16, 19 * s), { color: "#ffc360", size: 10.5, align: "center", weight: "700" });
     const tx = padX - wr - 34 * s, tTop = gy + shift - hr * 1.12;
     if (tTop < H) {
       AP.steel(ctx, tx - 7 * s, tTop, 14 * s, gy + shift - tTop, -8);
@@ -511,8 +514,9 @@
     // 點火前調燃料：m₀/m_f = 1/(1 − 燃料占比)
     gp(k, 0, padX, tau < t0 ? wy1 - 2 - fh : NaN, (x, y) => 1 / (1 - clamp((wy1 - 2 - y) / (wy1 - wy0 - 4), 0, 0.99)));
     D.text(ctx, "燃料", padX + wr / 2 + 6 * s, (wy0 + wy1) / 2, { color: PL.col("text-dim"), size: 10 });
-    AP.lcd(ctx, W - 176 * s, 20, 158 * s, 24 * s, "v = " + PL.fmt(vNow, 0) + " m/s", { color: "rgb(120,236,255)" });
-    AP.lcd(ctx, W - 176 * s, 50, 158 * s, 20 * s, "m/m₀ = " + PL.fmt(1 - fuel0 * u, 2), { color: "rgb(255,200,110)", size: 12 * s });
+    const lcdW = Math.max(132, 158 * s);
+    AP.lcd(ctx, W - 18 * s - lcdW, 14, lcdW, Math.max(25, 24 * s), "v = " + PL.fmt(vNow, 0) + " m/s", { color: "rgb(120,236,255)" });
+    AP.lcd(ctx, W - 18 * s - lcdW, 47, lcdW, Math.max(23, 20 * s), "m/m₀ = " + PL.fmt(1 - fuel0 * u, 2), { color: "rgb(255,200,110)", size: Math.max(11, 12 * s) });
     D.text(ctx, tau <= t0 ? "倒數點火…" : on ? "燃燒中：邊噴邊加速" : "燃料用完：速度 = Δv", W - 18 * s, 90 + 4 * s, { color: PL.col("text"), size: 11, align: "right", weight: "700" });
     // v / Δv 會消去排氣速率；另用固定的 0 至 5 km/s 尺顯示相對噴嘴的排氣設定。
     // 此處是速度圖，點火之前不在火箭本身畫出燃燒或瞬時速度。
@@ -550,8 +554,9 @@
     const tau = hold(k) % 3.4, u = clamp(tau / 2.6, 0, 1), bx = x0 + u * dPx;
     k.cv.state = { u };
     AP.crate(ctx, bx, floorY, cw, chh, {});
-    const thr = rad(th), front = th <= 90;
-    const ax = bx + (front ? cw / 2 : -cw / 2), ay = floorY - chh * 0.6;
+    // A single eyelet above the crate avoids a jump of one crate width
+    // when the hand passes through 90° and the sign of the work changes.
+    const thr = rad(th), ax = bx, ay = floorY - chh - 4 * s;
     const dxr = Math.cos(thr), dyr = -Math.sin(thr), mg = 49 * s;
     const tX = dxr > 1e-3 ? (W - mg - ax) / dxr : dxr < -1e-3 ? (mg - ax) / dxr : 1e9, tY = dyr < -1e-3 ? (ay - H * 0.34 - mg) / -dyr : 1e9;
     const Lr = Math.max(80 * s, Math.min(204 * s, tX, tY)), hx = ax + Lr * dxr, hy = ay + Lr * dyr;
@@ -568,7 +573,7 @@
     D.line(ctx, ax + fx, ay, ax + fx, ay - fy, PL.col("warn"), 1.2, [4, 4]);
     ctx.save(); ctx.strokeStyle = PL.col("warn"); ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(ax, ay, 26 * s, -thr, 0); ctx.stroke(); ctx.restore();
-    const axisY = H * 0.267, axisX = W / 2, half = W * 0.371;
+    const axisY = H * .267, axisX = W / 2, half = W * .384;
     D.line(ctx, axisX - half, axisY, axisX + half, axisY, PL.theme.pale(0.26), 7 * s);
     const proj = PL.col("accent-2");
     D.line(ctx, axisX, axisY, axisX + half * Wv / 100, axisY, Wv < -0.05 ? PL.col("danger") : proj, 7 * s);
@@ -577,7 +582,7 @@
       D.line(ctx, x, axisY - 6 * s, x, axisY + 6 * s, PL.col("text-dim"), 1.5);
       if (n) D.text(ctx, (n > 0 ? "+100" : "−100") + " N", x, axisY + 24 * s, { color: PL.col("text-dim"), size: 10.5, align: "center" });
     }
-    D.text(ctx, "θ = " + PL.fmt(th, 0) + "°   F cosθ = " + PL.fmt(Wv, 1) + " N", axisX, axisY + 24 * s, { color: proj, size: 11, align: "center", weight: "700" });
+    D.text(ctx, "θ = " + PL.fmt(th, 0) + "°   F cosθ = " + PL.fmt(Wv, 1) + " N", axisX, axisY + Math.max(22, 24 * s), { color: proj, size: 11, align: "center", weight: "700" });
     D.arrow(ctx, x0, floorY + 48 * s, x0 + dPx, floorY + 48 * s, { color: "#1f8a50", width: 2.8 });
     D.text(ctx, "位移 d = 1 m", x0 + dPx / 2, floorY + 48 * s + 16, { color: "#1f8a50", size: 11, align: "center" });
     const neg = Wv < -0.05;
@@ -593,18 +598,18 @@
     const benchY = H * 0.86;
     AP.labRoom(ctx, W, H, benchY, {});
     const m = Wk / (9.8 * 3);
-    const sxr = W * 0.64, topY = H * 0.1, pr = 15 * s;
+    const sxr = W * .604, topY = Math.max(62, H * .145), pr = 15 * s;
     AP.standRod(ctx, sxr, benchY, topY);
     AP.crossArm(ctx, sxr, topY + 14 * s, sxr + 84 * s);
     const px = sxr + 84 * s, py = topY + 14 * s + pr + 8 * s;
     AP.cord(ctx, px, topY + 20 * s, px, py);
-    const mx = W * 0.3, mw = 108 * s, mh = 62 * s, drX = mx + mw / 2 + 4 * s, drY = benchY - mh * 0.62, drR = 13 * s;
+    const mx = W * .27, mw = Math.max(111, 108 * s), mh = Math.max(47, 62 * s), drX = mx + mw / 2 + 4 * s, drY = benchY - mh * 0.62, drR = 13 * s;
     const bg = ctx.createLinearGradient(0, benchY - mh, 0, benchY);
     bg.addColorStop(0, "rgb(84,120,170)"); bg.addColorStop(1, "rgb(44,70,112)");
     AP.contactShadow(ctx, mx, benchY + 2, mw * 0.6);
     ctx.fillStyle = bg; AP.rrPath(ctx, mx - mw / 2, benchY - mh, mw, mh, 6 * s); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.14)"; for (let i = 0; i < 5; i++) ctx.fillRect(mx - mw / 2 + 8 * s, benchY - mh + 30 * s + i * 5 * s, 30 * s, 2 * s);
-    AP.lcd(ctx, mx - mw / 2 + 8 * s, benchY - mh + 7 * s, mw - 16 * s, 18 * s, PL.fmt(P, 0) + " W", { color: "rgb(255,180,90)" });
+    AP.lcd(ctx, mx - mw / 2 + 8 * s, benchY - mh + 7 * s, mw - 16 * s, Math.max(19, 18 * s), PL.fmt(P, 1) + " W", { color: "rgb(255,180,90)" });
     // 調速滑軌：往右越快、t 越短
     const ml = mx - mw / 2 + 10 * s, mr = mw - 20 * s;
     D.line(ctx, ml, benchY - 20 * s, ml + mr, benchY - 20 * s, "rgba(20,26,36,0.6)", 4);
@@ -612,7 +617,7 @@
     const tau = k.once(T + 0.4), u = clamp(tau / T, 0, 1);
     AP.brassDisc(ctx, ml + (1 - fr(T, k.cfg.b)) * mr, benchY - 20 * s, 6 * s);
     // 同一張 W–t 圖上，斜率就是平均功率。固定兩軸範圍，換條件仍可比較。
-    const ox = W * 0.113, oy = H * 0.53, xEnd = ox + W * 0.28 * T / 30, yEnd = oy - H * 0.26 * Wk / 3000;
+    const ox = W * .129, oy = H * .501, xEnd = ox + W * .28 * T / 30, yEnd = oy - H * .231 * Wk / 3000;
     D.line(ctx, ox, H * 0.27, ox, oy, PL.col("text-dim"), 1.1);
     D.line(ctx, ox, oy, ox + W * 0.28, oy, PL.col("text-dim"), 1.1);
     D.line(ctx, ox, oy, xEnd, yEnd, PL.theme.pale(0.57), 2, [4, 3]);
@@ -624,7 +629,7 @@
     ctx.beginPath(); ctx.arc(xEnd, yEnd, 5 * s, 0, PL.TAU); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
     D.text(ctx, "3000 J", ox - 5, H * 0.27 + 5, { color: PL.col("text-dim"), align: "right", size: 10 });
     D.text(ctx, "30 s", ox + W * 0.28, oy + 16, { color: PL.col("text-dim"), align: "center", size: 10 });
-    D.text(ctx, PL.fmt(Wk * u, 0) + " J · " + PL.fmt(T * u, 1) + " s", ox + W * 0.09, oy + 16, { color: c, align: "center", size: 11, weight: "700" });
+    D.text(ctx, PL.fmt(Wk * u, 0) + " J · " + PL.fmt(T * u, 1) + " s", ox + W * .076, oy + 16, { color: c, align: "center", size: 11, weight: "700" });
     k.cv.state = { u };
     const bw = (24 + 38 * Math.sqrt(m / 102)) * s, bh = bw * 0.78;
     const liftTop = py + pr + 26 * s, liftBot = benchY - 2;
@@ -640,8 +645,10 @@
     AP.pulley(ctx, px, py, pr);
     ctx.beginPath(); ctx.arc(px, py, pr, a, 0); ctx.strokeStyle = "#b6a684"; ctx.lineWidth = 2; ctx.stroke();
     AP.cord(ctx, px + pr, py, px + pr, loadTop - 6 * s);
-    AP.weight(ctx, px + pr, loadTop, bw, bh, PL.fmt(m, 1) + " kg");
-    const hx = px + pr + bw / 2 + 24 * s;
+    AP.weight(ctx, px + pr, loadTop, bw, bh, null);
+    D.text(ctx, "m = " + PL.fmt(m, 1) + " kg", W - 16, H - 14,
+      { color: PL.col("text"), size: 12, align: "right", weight: "700" });
+    const hx = px + pr + Math.max(36, bw / 2 + 24 * s);
     D.arrow(ctx, hx, liftBot, hx, liftTop + bh, { color: c, width: 2 });
     for (let i = 0; i <= 3; i++) {
       const y = liftBot + (liftTop + bh - liftBot) * i / 3;
@@ -649,8 +656,9 @@
       D.text(ctx, i + " m", hx + 8, y + 4, { color: c, size: 10 });
     }
     D.line(ctx, px + pr + bw / 2, loadTop + bh, hx, loadTop + bh, c, 1.8, [3, 3]);
-    AP.lcd(ctx, W - 132 * s, 20, 114 * s, 24 * s, PL.fmt(Math.min(tau, T), 1) + " s", { color: "rgb(130,240,170)" });
-    D.text(ctx, "計時", W - 138 * s, 36, { color: PL.col("text-dim"), size: 10, align: "right" });
+    const timerW = Math.max(95, 114 * s);
+    AP.lcd(ctx, W - 18 * s - timerW, 18, timerW, Math.max(23, 24 * s), PL.fmt(Math.min(tau, T), 1) + " s", { color: "rgb(130,240,170)" });
+    D.text(ctx, "計時", W - 26 * s - timerW, 35, { color: PL.col("text-dim"), size: 10, align: "right" });
     D.text(ctx, "W = mgh = " + PL.fmt(Wk, 0) + " J", W * 0.221, benchY - mh - 12 * s, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
     fillPill(ctx, 18, 18, "平均功率 P = W/t", PL.fmt(P, 1) + " W", 126, c);
   };
@@ -708,15 +716,16 @@
       D.arrow(ctx, xs, sy - bh - 26 * s, bx, sy - bh - 26 * s, { color: "#1f8a50", width: 2.4 });
     }
     D.text(ctx, "表面：" + names[mat] + "（μ = " + PL.fmt(mu, 2) + "）", x0, sy - 70 * s - 30, { color: PL.col("text"), size: 12.5, weight: "700" });
-    AP.lcd(ctx, W - 150 * s, 20, 132 * s, 26 * s, "Q(t) " + PL.fmt(heat, 1) + " J", { color: "rgb(255,160,90)" });
-    D.text(ctx, "累積熱量", W - 156 * s, 38, { color: PL.col("text-dim"), size: 10, align: "right" });
+    const heatW = Math.max(115, 132 * s);
+    AP.lcd(ctx, W - 18 * s - heatW, 15, heatW, Math.max(22, 26 * s), "Q(t) " + PL.fmt(heat, 1) + " J", { color: "rgb(255,160,90)" });
+    D.text(ctx, "累積熱量", W - 26 * s - heatW, 32, { color: PL.col("text-dim"), size: 10, align: "right" });
     fillPill(ctx, 18, 18, "停止時 Q = μmgd", PL.fmt(Q, 1) + " J", 136, c);
   };
 
   /* 傾斜彎道：左俯視跑道、右車尾剖面受力 */
   SC["banked-curve"] = k => {
     const { ctx, W, H, a: r, b: th, t, s, c, v } = k;
-    const gy = H * 0.86;
+    const gy = H * .775;
     AP.outdoor(ctx, W, H, gy, { t, hills: true, sunX: W * 0.94 });
     const ms = Math.min(H - 60 * s, W * 0.44), mx0 = 16 * s, my0 = (H - ms) / 2 + 12 * s;
     const L = isL();
@@ -741,9 +750,9 @@
     AP.carTop(ctx, 0, 0, 24 * s, "#e0473c"); ctx.restore();
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, PL.TAU); ctx.fill();
     D.line(ctx, cx, cy, cx + R * Math.cos(ph), cy + R * Math.sin(ph), "rgba(255,255,255,0.75)", 1, [3, 3]);
-    D.text(ctx, "r = " + PL.fmt(r, 0) + " m", cx, cy + 16 * s, { color: "#fff", size: 10.5, align: "center", weight: "700" });
+    D.text(ctx, "r = " + PL.fmt(r, 0) + " m", cx, my0 + ms + 21, { color: "#fff", size: 10.5, align: "center", weight: "700" });
     gp(k, 0, cx - R * 0.71, cy + R * 0.71, (x, y) => inv((Math.hypot(x - cx, y - cy) / ms - 0.18) / 0.25, k.cfg.a));
-    D.text(ctx, "俯視 · Δt = 0.5 s", mx0 + 10, my0 + 16, { color: "#fff", size: 10, weight: "700" });
+    D.text(ctx, "俯視 · Δt = 0.5 s", mx0 + 10, my0 - 8, { color: "#fff", size: 10, weight: "700" });
     const thr = rad(th), rl = Math.min(118 * s, W * 0.19), bx = mx0 + ms + (W - mx0 - ms) * 0.52;
     const by = gy - 6 * s - rl * Math.sin(thr);
     const A = { x: bx - rl * Math.cos(thr), y: by + rl * Math.sin(thr) }, B = { x: bx + rl * Math.cos(thr), y: by - rl * Math.sin(thr) };
@@ -775,10 +784,10 @@
     D.text(ctx, "ΣF", nx - 6 * s, gyy - 6 * s, { color: "#1f9d55", size: 10.5, align: "right", weight: "700" });
     ctx.save(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(A.x, A.y, 30 * s, -thr, 0); ctx.stroke(); ctx.restore();
     D.text(ctx, "θ", A.x + 36 * s * Math.cos(thr / 2), A.y - 36 * s * Math.sin(thr / 2) + 4, { color: "#fff", size: 11.5, weight: "700" });
-    const ty = H * 0.215;
-    D.text(ctx, "θ = " + PL.fmt(th, 0) + "°", bx, ty + 24 * s, { color: PL.col("text-dim"), size: 11, align: "center" });
-    D.text(ctx, "v²/r = " + PL.fmt(v * v / r, 2) + " m/s²", bx, ty + 51 * s, { color: c, size: 11, align: "center", weight: "700" });
-    D.text(ctx, "← 圓心方向", A.x, gy + 30 * s, { color: PL.col("text"), size: 10, align: "left" });
+    const ty = Math.max(54, H * .179);
+    D.text(ctx, "θ = " + PL.fmt(th, 0) + "°", bx, ty + Math.max(20, 24 * s), { color: PL.col("text-dim"), size: 11, align: "center" });
+    D.text(ctx, "v²/r = " + PL.fmt(v * v / r, 2) + " m/s²", bx, ty + Math.max(40, 51 * s), { color: c, size: 11, align: "center", weight: "700" });
+    D.text(ctx, "← 圓心方向", A.x, gy + Math.max(52, 58 * s), { color: PL.col("text"), size: 10, align: "left" });
     D.text(ctx, "剖面（從車尾看）", bx, ty, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
     fillPill(ctx, W - 150, 18, "設計速率 v", PL.fmt(v, 1) + " m/s（" + PL.fmt(v * 3.6, 0) + " km/h）", 132, c);
   };
@@ -786,8 +795,8 @@
   /* 振動共用舞台：上半滑軌與彈簧小車，下半 x–t 波形條；以精確解動畫 */
   function oscStage(cv) {
     const { ctx, W, H } = cv;
-    const wallX = 34, cartW = 52, ay = 100, railY = ay + 30;
-    AP.labStrip(ctx, W, 172, railY + 9, {});
+    const wallX = 34, cartW = 52, ay = 123, railY = ay + 30;
+    AP.labStrip(ctx, W, 198, railY + 9, {});
     return { ctx, W, H, wallX, cartW, ay, railY };
   }
 
@@ -837,6 +846,7 @@
     g.frame({ title, xlabel: "t (s)" }); g.grid(4, 2);
     (marks && marks.lines || []).forEach(l => g.vline(l.x, { color: l.color || PL.col("text-faint"), dash: [3, 4] }));
     series.forEach(s => { if (s.pts.length > 1) g.curve(s.pts, { color: s.color, width: s.width || 2, dash: s.dash }); });
+    for (const [time, x, color] of marks.points) g.dot(time, x, { color });
   }
 
   /*
@@ -866,7 +876,8 @@
     const pts=Array.from({length:301},(_,i)=>[CYCLE*i/300,at(CYCLE*i/300)]);
     const curves=[{pts,color:c,width:1.35,dash:[3,3]},{pts:pts.filter(q=>q[0]<=s),color:c,width:2.3}];
     if(wd) for(const d of [-1,1]) curves.push({pts:pts.map(([u])=>[u,d*Math.exp(-beta*u)]),color:PL.col("warn"),width:1.3,dash:[5,4]});
-    oscStrip(cv,184,0,CYCLE,curves,"x/A₀   "+(wd?"橘線為峰值趨勢":""),{lines:[{x:5,color:PL.col("accent-2")}]});
+    oscStrip(cv,216,0,CYCLE,curves,"x/A₀   "+(wd?"橘線為峰值趨勢":""),{lines:[{x:5,color:PL.col("accent-2")}], points:[[s,at(s),c]]});
+    D.text(ctx, "A₀ = " + PL.fmt(A0, 1) + " cm", g.W < 550 ? 12 : 157, 18, { color: c, weight: "700", size: 12 });
     fillPill(ctx, 18, 18, "5 秒後還剩", PL.fmt(val, 2) + " cm", 118, c);
   };
 
@@ -883,6 +894,7 @@
     const Apx = clamp((g.W - 330) / 2,12,44), S = k.st;
     // 拖振子一時時間歸零，拉開量＝A，放手才交換能量
     if (S.gr[0].dragging) S.t0 = t;
+    if (S.t0 > t) S.t0 = 0;
     const A = S.A == null ? 1 : S.A, t1 = t - (S.t0 || 0);
     const x1 = A * Math.cos(dm * t1) * Math.cos(wm * t1);
     const x2 = A * Math.sin(dm * t1) * Math.sin(wm * t1);
@@ -907,13 +919,14 @@
     const win = Math.min(30, Math.max(Tex * 1.15, 4));
     const from=Math.max(0,t1-win), curves=[];
     for(const [F,color] of [[Math.cos,c],[Math.sin,PL.col("accent-3")]]){
-      const pts=Array.from({length:481},(_,i)=>{
-        const q=from+win*i/480;
+      const samples = Math.max(480, Math.ceil(win * w2 * 2));
+      const pts=Array.from({length:samples+1},(_,i)=>{
+        const q=from+win*i/samples;
         return [q,A*F(dm*q)*F(wm*q)];
       });
       curves.push({pts,color,width:1.4,dash:[3,3]},{pts:pts.filter(q=>q[0]<=t1),color,width:2.1});
     }
-    oscStrip(cv,184,from,win,curves,"x₁   /   x₂",{lines:[{x:Tex/2}]});
+    oscStrip(cv,216,from,win,curves,"x₁   /   x₂",{lines:[{x:Tex/2}], points:[[t1,x1,c],[t1,x2,PL.col("accent-3")]]});
     fillPill(ctx, 18, 18, "交換頻率", PL.fmt(val, 3) + " Hz", 118, c);
   };
 
@@ -954,7 +967,7 @@
     ctx.save();ctx.globalAlpha=Math.abs(d)*.55;
     ctx.fillStyle=d<0?"#c39730":"#084355";ctx.fillRect(0,wl,W,bed-wl);ctx.restore();
     AP.ground(ctx, 0, W, bed, H - bed, "sand");
-    const pxPerM = (bed - wl - 64*s) / 30, rx = 22 * s;
+    const pxPerM = (bed - wl - Math.max(52, 68*s)) / 30, rx = 22 * s;
     for (let i = 0; i < 6; i++) {
       ctx.fillStyle = i % 2 ? "rgb(240,240,236)" : "rgb(214,60,52)";
       ctx.fillRect(rx, wl + i * 5 * pxPerM, 8 * s, 5 * pxPerM);
@@ -971,9 +984,9 @@
     AP.bubbles(ctx, dx + 4 * s, wl, 16 * s, Math.max(0, dy - 44 * s - wl), t, Math.round(3 + h / 4), { speed: 40 * s, seed: 5 });
     diver(ctx, dx, dy, 1.05 * s, t);
     gp(k, 0, dx, dy, (x, y) => (y - wl) / pxPerM);
-    const gX=dx+Math.max(59,76*s),meterW=Math.max(78,80*s),meterH=Math.max(15,18*s);
-    AP.dial(ctx, gX, dy, 26 * s, clamp(P / 500, 0, 1), { max: 500, unit: "kPa", majors: 5 });
-    AP.lcd(ctx,gX-meterW/2,dy+28*s,meterW,meterH,PL.fmt(P,1)+" kPa",{color:"rgb(130,240,170)",align:"center"});
+    const gX=dx+Math.max(65,76*s),meterW=Math.max(93,88*s),meterH=Math.max(21,20*s),radius=Math.max(22,26*s);
+    AP.dial(ctx, gX, dy, radius, clamp(P / 500, 0, 1), { max: 500, unit: "kPa", majors: 5 });
+    AP.lcd(ctx,gX-meterW/2,dy+radius+3,meterW,meterH,PL.fmt(P,1)+" kPa",{color:"rgb(130,240,170)",align:"center"});
     const name = rho < 860 ? "油類液體" : rho < 1012 ? "淡水" : rho < 1100 ? "海水" : "濃鹽水";
     D.text(ctx,name+"（ρ = "+PL.fmt(rho,0)+" kg/m³）",W-16*s,W<590?17:wl+24*s,{color:"#fff",size:11.5,align:"right",weight:"700"});
     D.text(ctx,"P = ρgh",W-16*s,wl+42*s,{color:"#fff",size:11,align:"right"});
@@ -1009,8 +1022,9 @@
       fill: face, stroke: edge, r: 13 * s, width: 1.3
     });
     const left = x + .025 * W, right = x + width - .025 * W;
-    label("加熱時間", left, H * .162, dim);
-    AP.lcd(ctx, x + .155 * W, .096 * H, .154 * W, .092 * H, PL.fmt(time, 1) + " s",
+    const narrow = W < 560;
+    if (!narrow) label("加熱時間", left, H * .162, dim);
+    AP.lcd(ctx, narrow ? left : x + .155 * W, .096 * H, narrow ? width * .443 : .154 * W, .092 * H, (narrow ? "t = " : "") + PL.fmt(time, 1) + " s",
       { color: "rgb(255,205,121)", bg: "rgb(20,37,51)" });
     label("Q = " + PL.fmt(time * power / 1000, 1) + " kJ", right, H * .16, ink, 11, "right");
     label("°C", x0 + 8, top + 16, dim, 11);
@@ -1026,7 +1040,7 @@
     D.line(ctx, x0, top, x0, bottom, dim, 1);
     D.line(ctx, L(tm), top, L(tm), bottom, cool, 1, [4, 5]);
     label("0", x0, bottom + H * .062, dim, 11, "center");
-    label(PL.fmt(tm, 1) + " s", L(tm), bottom + H * .062, cool, 11, "center");
+    label(PL.fmt(tm, 1) + " s", Math.min(L(tm), x1 - 67), bottom + H * .062, cool, 11, "center");
     label("t / s", x1 + 5, bottom + H * .062, dim, 11, "right");
     const at = L(time), here = Y(temp);
     D.line(ctx, x0, bottom, L(Math.min(time, tm)), bottom, cool, 3.2);
@@ -1045,7 +1059,7 @@
   // sample is still in view. The live thermometer only runs to 40 °C.
   function boilingPrediction(k, rising, axis) {
     const {ctx,W,H,v:melt,s}=k, end=melt+rising;
-    const x=.425*W, left=x+Math.max(.064*W,29), right=.943*W;
+    const x=.425*W, left=x+Math.max(.064*W,37), right=.943*W;
     const top=.26*H, low=.51*H, X=t=>left+(right-left)*t/axis;
     const { face, ink, grid, edge, cool:ice, warm:water } = heatingPalette();
     const label=(text,x,y,color,align="left",size=11)=>D.text(ctx,text,x,y,{color,align,size,weight:"700"});
@@ -1096,7 +1110,7 @@
     const theta = Math.PI * (1.5 * fr(P, k.cfg.b) - 1.25);
     D.line(ctx, knobX, knobY, knobX + ph * .24 * Math.cos(theta), knobY + ph * .24 * Math.sin(theta), "#fff", 1.7);
     knob(k, 0, knobX, knobY, ph * .28 + 8, k.cfg.b, P);
-    AP.lcd(ctx, cx - plate * .23, bench - ph * .8, plate * .36, ph * .58, PL.fmt(P, 0) + " W");
+    AP.lcd(ctx, cx - plate * .335, bench - ph * .9, plate * .48, ph * .8, PL.fmt(P, 0) + " W");
     const w = W * .201, h = H * .49, rim = base - h, left = cx - w / 2;
     const color = isL() ? "#006989" : "#7ae7ff", edge = isL() ? "#7098ac" : "#a1cee9";
     const radius = w * .062, level = h * .8 * m / 4;
@@ -1186,7 +1200,14 @@
         handles: GR[id], attach: id==="phase-change" ? (st,B)=>{heating={st,B};}:GRIPS[id],
         sceneTime: id === "center-of-mass" ? B => { B.resetPivot(); return 0; }
           : id === "spring-series-parallel" ? () => 0 : undefined,
-        section: "實驗條件", ratio: 0.58, width: 860,
+        section: "實驗條件", ratio: .58, width: 860,
+        minH: {
+          "apparent-weight": 284, "spring-series-parallel": 347, "center-of-mass": 306,
+          "force-time-profile": 308, "rocket-equation": 284, "work-angle": 338,
+          "power-lab": 324, "friction-thermal": 288, "banked-curve": 326,
+          "damped-oscillation": 368, "coupled-oscillators": 368, "hydrostatic-pressure": 296,
+          "phase-change": 318
+        }[id],
         input: id === "phase-change" ? B => {heating.st.forecast=false; B.once.reset();} : null,
         digits: p => p[6] ?? (p[4] === "" ? 2 : 1), places: v => v < 1 ? 3 : 2
       });

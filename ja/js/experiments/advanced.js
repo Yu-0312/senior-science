@@ -88,7 +88,7 @@
   /* 終端速度：空投物資掛著降落傘，雲往上捲動（我們跟著它一起往下掉） */
   // 拉傘緣撐大傘面 → 阻力係數；拉貨箱右上角放大貨箱 → 質量
   GRIPS["terminal-velocity"] = (st, C) => {
-    grip(st, st.sb, "かさのふち（引いて広げる）", (x, y, g) => unfr(Math.pow((2 * Math.abs(x - g.cx) / g.s - 70) / 170, 2), C.b));
+    grip(st, st.sb, "かさのふち（引いて広げる）", (x, y, g) => unfr(Math.pow(clamp((2 * (x - g.cx) / g.s - 70) / 170, 0, 1), 2), C.b));
     grip(st, st.sa, "荷物の箱（角を引いて大きくする）", (x, y, g) => 5 * Math.pow(clamp(((Math.abs(x - g.cx) + (g.cy - y) / 2) / g.s - 28) / 36, 0, 1), 3));
   };
   SC["terminal-velocity"] = k => {
@@ -103,8 +103,8 @@
     const ax = W * 0.14 + ((t * 30 * s) % (W * 0.9)), ay = H * 0.16;
     ctx.fillStyle = isL() ? "rgba(90,100,120,0.8)" : "rgba(180,190,210,0.7)";
     ctx.beginPath(); ctx.ellipse(ax, ay, 14 * s, 3 * s, 0, 0, PL.TAU); ctx.fill(); ctx.fillRect(ax - 3 * s, ay - 9 * s, 5 * s, 18 * s); ctx.fillRect(ax - 13 * s, ay - 5 * s, 4 * s, 5 * s);
-    const cx = W * 0.5 + Math.sin(t * 1.2) * 6 * s, cy = H * 0.56;
-    const cw = (70 + 170 * Math.sqrt(fr(bd, cfg.b))) * s, chh = cw * 0.42, ctop = cy - 170 * s;
+    const cx = W * 0.5 + Math.sin(t * 1.2) * 6 * s, cy = H * .61;
+    const cw = (70 + 170 * Math.sqrt(fr(bd, cfg.b))) * s, chh = cw * .33, ctop = cy - 207 * s;
     const box = (28 + 36 * Math.cbrt(m / 5)) * s;
     const hem = ctop + chh, radius = cw / 2;
     for (let i = 0; i <= 8; i++) {
@@ -148,28 +148,29 @@
     D.text(ctx, PL.fmt(m * 9.8, 2) + " N", x0 + 6, y0 - yScale - 7, { color: PL.col("text"), size: 10 });
     const fl = (32 + 56 * Math.sqrt(m / 5)) * s;
     D.arrow(ctx, cx + box / 2 + 18 * s, cy - box / 2, cx + box / 2 + 18 * s, cy - box / 2 + fl, { color: "#e0473c", width: 2.8, label: "mg", lx: 10, ly: 4 });
-    D.arrow(ctx, cx - box / 2 - 18 * s, cy - box / 2, cx - box / 2 - 18 * s, cy - box / 2 - fl, { color: "#2f7fd8", width: 2.8, label: "抵抗", lx: -38, ly: 12 });
+    D.arrow(ctx, cx - box / 2 - 23 * s, cy - box / 2, cx - box / 2 - 23 * s, cy - box / 2 - fl, { color: "#2f7fd8", width: 2.8, label: "抵抗", lx: -38, ly: 12 });
     // 右上角是太陽或月亮，字壓上去會看不見：整組往左讓開
-    AP.lcd(ctx, W * 0.77 - 152 * s, 20, 152 * s, 26 * s, "v = " + PL.fmt(vt, 3) + " m/s", { color: "rgb(120,236,255)" });
+    const lcdW = Math.max(152 * s, 130);
+    AP.lcd(ctx, W * .78 - lcdW, 12, lcdW, Math.max(26 * s, 23), "v = " + PL.fmt(vt, 3) + " m/s", { color: "rgb(120,236,255)" });
     D.text(ctx, "等速で落ちている：抵抗 = 重力", W - 18 * s, H * .91, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
-    D.text(ctx, "m = " + PL.fmt(m, 2) + " kg", W * .78, cy - box / 2, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+    D.text(ctx, "m = " + PL.fmt(m, 2) + " kg", W * .82, cy - box / 2, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
     label(ctx, 20, 18, "終端速度 vₜ", PL.fmt(vt, 3) + " m/s", 118, c);
   };
 
   /* 滾動：斜面上的滑塊／球／圓柱／圓環，頻閃殘影看得出加速度 */
-  // 抬高／放低斜面頂端 → 斜面角（以斜面底端為支點）；抓起時物體回到頂端
-  GRIPS["rolling-motion"] = st => grip(st, st.sb, "斜面のてっぺん（上下に動かす）", (x, y, g) => toDeg(Math.atan2(g.yB - y, g.xB - g.xA)), 1);
+  // 固定同一條 2 m 軌道的全長，從頂端高度反求傾角。抓起時物體回到頂端。
+  GRIPS["rolling-motion"] = st => grip(st, st.sb, "斜面のてっぺん（上下に動かす）", (x, y, g) => toDeg(Math.asin(clamp((g.yB - y) / g.len, 0, 1))), 1);
   SC["rolling-motion"] = k => {
     const { ctx, W, H, a: beta, b: th, t, s, c, v: acc } = k;
     const benchY = H * 0.88;
     AP.labRoom(ctx, W, H, benchY, {});
     const thr = th * Math.PI / 180, xA = 60 * s;
-    const len = Math.min((W - 130 * s) / Math.cos(thr), (benchY - 106 * s) / Math.sin(thr));      // 斜坡最陡時，頂端還在左上角的讀數下面
+    const len = Math.min(W - 130 * s, (benchY - 106 * s) / Math.sin(deg(40)));      // 斜坡最陡時，頂端還在左上角的讀數下面
     const xB = xA + len * Math.cos(thr), yA = benchY - 6 * s - len * Math.sin(thr), yB = benchY - 6 * s;
     const nx = Math.sin(thr), ny = -Math.cos(thr);
     AP.poly(ctx, [{ x: xA, y: yA }, { x: xB, y: yB }, { x: xB, y: yB + 8 * s }, { x: xA, y: yA + 8 * s }], "rgb(196,150,96)", "rgba(90,60,30,0.7)");
     ctx.fillStyle = "rgb(160,116,64)"; ctx.fillRect(xA, yA + 8 * s, 14 * s, benchY - yA - 8 * s);
-    G(k, { xA, xB, yB }); pin(k, 0, xA + 7 * s, yA);
+    G(k, { xA, xB, yB, len }); pin(k, 0, xA + 7 * s, yA);
     AP.steel(ctx, xB + 2 * s, yB - 18 * s, 6 * s, 20 * s, 6);
     const R = 20 * s, pxPerM = len / 2, aPx = Math.max(0.02, acc) * pxPerM;
     const T = Math.sqrt(2 * (len - 2.6 * R) / aPx), tau = k.once(T + 0.3), tt = Math.min(tau, T);
@@ -220,7 +221,7 @@
     }
     D.text(ctx, "残像の間隔 0.25 s", W * 0.16, yB + 28 * s, { color: PL.col("text-dim"), size: 10.5 });
     ctx.save(); ctx.strokeStyle = PL.col("warn"); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(xB, yB, 34 * s, Math.PI, Math.PI + thr); ctx.stroke(); ctx.restore();
-    D.text(ctx, "θ = " + PL.fmt(th, 0) + "°", xB - 40 * s, yB - 8 * s, { color: PL.col("warn"), size: 10.5, align: "right" });
+    D.text(ctx, "θ = " + PL.fmt(th, 0) + "°", W - 28 * s, yB + 28 * s, { color: PL.col("warn"), size: 11, align: "right", weight: "700" });
     label(ctx, 20, 18, "転がり下りる加速度 a", PL.fmt(acc, 2) + " m/s²", 118, c);
   };
 
@@ -235,7 +236,7 @@
     const v1 = ve * Math.log(1 / (1 - f1 * u1)), vNow = v1 + ve * Math.log(1 / (1 - f1 * u2));
     let alt = 0;
     for (let i = 0; i < 24; i++) { const tt = (i + 0.5) / 24 * tau; const a1 = clamp((tt - 1) / 2.5, 0, 1), a2 = clamp((tt - 4) / 2.5, 0, 1); alt += (ve * Math.log(1 / (1 - f1 * a1)) + ve * Math.log(1 / (1 - f1 * a2))) * tau / 24; }
-    const gy = H * 0.9, hr = Math.min(H * 0.5, 230 * s), wr = hr * 0.15, padX = W * 0.44;
+    const gy = H * .9, hr = Math.min(H * .52, 280 * s), wr = hr * .153, padX = W * (W < 500 ? .348 : .412);
     const h1 = hr * 0.55, h2 = hr * 0.45 - wr * 1.2;
     const base = gy - 14 * s - alt * 0.03 * s;
     const shift = Math.max(0, H * 0.45 - (base - hr * 0.5));
@@ -257,27 +258,28 @@
     rocketBody(ctx, padX, b2, wr * 0.92, h2, f1 * (1 - u2), true, false, "rgb(70,110,200)");
     // 相同質量比下，共用最大排氣速度對應的一級增速作為滿刻度。
     const vmax = cfg.a[2] * Math.log(ratio);
-    const small = W < 500, x0 = W * (small ? .566 : .622), pw = W * .956 - x0, py = H * .385, step = H * .152;
+    const small = W < 500, x0 = W * (small ? .541 : .602), pw = W * .95 - x0, py = H * .385, step = H * .152;
     ctx.save(); ctx.fillStyle = "rgba(15,29,49,.88)"; AP.rrPath(ctx, x0 - 12 * s, py - 25 * s, pw + 24 * s, 2 * step + 42 * s, 9 * s); ctx.fill();
     [v1, vNow - v1].forEach((v, i) => {
       const y = py + step * i, col = i ? "#85cdff" : "#ffd07b";
       ctx.fillStyle = "rgba(202,224,245,.24)"; ctx.fillRect(x0, y + 10 * s, pw, 11 * s);
       ctx.fillStyle = col; ctx.fillRect(x0, y + 10 * s, pw * v / vmax, 11 * s);
-      D.text(ctx, (i ? "Δv₂ = " : "Δv₁ = ") + PL.fmt(v, 2) + " m/s", x0, y, { color: col, size: 11, weight: "700" });
+      D.text(ctx, (i ? "Δv₂ = " : "Δv₁ = ") + PL.fmt(v, 2) + " m/s", x0, y, { color: col, size: 11, weight: "700", maxWidth: pw });
     });
-    D.text(ctx, "vₑ ln r = " + PL.fmt(dv / 2, 2) + " m/s", x0, py + step * 2, { color: "#f3f7ff", size: 10.5, weight: "700" });
+    D.text(ctx, "vₑ ln r = " + PL.fmt(dv / 2, 2) + " m/s", x0, py + step * 2, { color: "#f3f7ff", size: 10.5, weight: "700", maxWidth: pw });
     ctx.restore();
     k.obj(padX, b2 - h2 * 0.5);
     const lcdW = Math.max(148, 158 * s);
     AP.lcd(ctx, W - 18 * s - lcdW, 18 * s, lcdW, Math.max(21, 24 * s), "v = " + PL.fmt(vNow, 1) + " m/s", { color: "rgb(120,236,255)" });
     const st = tau <= 1 ? "点火まで…" : on1 ? "1 段目が燃焼中" : tau <= 4 ? "1 段目を切り離した！ 空の機体を捨てる" : on2 ? "2 段目が燃焼中" : "2 段とも燃え終わった：Δv = 2vₑ ln(比)";
-    D.text(ctx, st, W - 18 * s, Math.max(66, 24 + 36 / s) * s, { color: sep && tau < 4 ? PL.col("danger") : PL.col("text"), size: 12, align: "right", weight: "700" });
+    D.text(ctx, st, W - 18 * s, Math.max(66 * s, 50), { color: sep && tau < 4 ? PL.col("danger") : PL.col("text"), size: 12, align: "right", weight: "700" });
     if (!sep) D.text(ctx, "1 段目", padX + wr * 0.7, by - h1 * 0.5, { color: PL.col("text-dim"), size: 10 });
     D.text(ctx, "2 段目", padX + (small ? -.7 : .7) * wr, b2 - h2 * .5, { color: PL.col("text-dim"), size: 10, align: small ? "right" : "left" });
     if (tau >= 5.4) {
       // 固定縱軸畫出兩段燃燒間的等速滑行；未經過的時刻不畫線。
       const ox = W * .088, oy = H * .82, dx = W * .373 / 6.5, dy = H * .252 / (2 * vmax);
       const X = t => ox + t * dx, Y = v => oy - v * dy, ink = isL() ? "#163751" : "#e3f1ff";
+      AP.infoCard(ctx, ox - 14, oy - .267 * H - 28, dx * 6.5 + 52, .267 * H + 57);
       D.line(ctx, ox, oy - .267 * H, ox, oy, ink, 1.5);
       D.line(ctx, ox, oy, X(6.5) + 4, oy, ink, 1.5);
       D.text(ctx, "v (m/s)", ox - 4, oy - .267 * H - 5, { color: ink, size: 11, weight: "700" });
@@ -304,17 +306,20 @@
   /* 轉動定律：砝碼拉動飛輪；配重往外移，轉動慣量變大 */
   // 沿輻條推拉配重塊 → 轉動慣量；上下拖砝碼（往下＝加砝碼）→ 力矩。抓起時砝碼回到起點
   GRIPS["rotation-dynamics"] = (st, C) => {
-    grip(st, st.sb, "おもり（スポークにそって動かす）", (x, y, g) => unfr((Math.hypot(x - g.cx, y - g.cy) / g.R - 0.26) / 0.64, C.b), 1);
+    grip(st, st.sb, "おもり（スポークにそって動かす）", (x, y, g) => unfr((Math.hypot(x - g.cx, y - g.cy) - g.near) / (g.far - g.near), C.b), 1);
     knobGrip(st, st.sa, "おもり（下に引く＝重くする）", 0.12, false, -1, 1);
   };
   SC["rotation-dynamics"] = k => {
     const { ctx, W, H, a: tq, b: I, t, s, c, v: alpha, cfg } = k;
     const benchY = H * 0.9;
     AP.labRoom(ctx, W, H, benchY, {});
-    const cx = W * 0.329, cy = H * 0.443, R = Math.min(H * 0.3, W * 0.2), rh = 12;
+    const cx = W * .266, cy = H * .45, R = Math.min(H * .3, W * .196), rh = 12;
     AP.steel(ctx, cx - 7 * s, cy, 14 * s, benchY - cy - 8 * s, -6);
     AP.steel(ctx, cx - 60 * s, benchY - 9 * s, 120 * s, 9 * s, -10);
-    const massR = R * (0.26 + 0.64 * fr(I, cfg.b));
+    // Keep the nearest brass weight clear of the hub. Its displacement
+    // is a schematic control for I, not a calibrated radial ruler.
+    const near = Math.max(25, R * .26), far = Math.min(R - 12, R * .9);
+    const massR = near + (far - near) * fr(I, cfg.b);
     const mw = (18 + 26 * fr(tq, cfg.a)) * s, mh = mw * 0.8;
     const drop0 = cy + R * 0.2, maxDrop = benchY - 14 * s - mh - drop0;
     // 落距等於槽半徑乘轉角。依 α 求出到達底端的確切時刻，避免高速封頂後讀數和輪角分離。
@@ -332,21 +337,44 @@
     ctx.fillStyle = "#c75039"; ctx.fillRect(massR - 6, -5, 12, 10);
     AP.brassDisc(ctx, massR, 0, 2.5);
     ctx.restore();
-    const dir = ang + 0.84;
-    ctx.strokeStyle = PL.col("accent-2"); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy, R + 14, ang, dir); ctx.stroke();
-    D.arrow(ctx, ...pointer(dir - 0.08, R + 14), ...pointer(dir + 0.075, R + 14), { color: PL.col("accent-2"), width: 2.4 });
-    AP.cord(ctx, cx + rh, cy, cx + rh, drop0 + drop);
-    AP.weight(ctx, cx + rh, drop0 + drop + 5, mw, mh, null);
-    const ma = ang;
-    G(k, { cx, cy, R }); pin(k, 0, cx + Math.cos(ma) * massR, cy + Math.sin(ma) * massR); pin(k, 1, cx + rh, drop0 + drop + 5 + mh / 2);
-    D.text(ctx, "τ", cx + rh + mw / 2 + 8 * s, drop0 + drop + mh / 2 + 4, { color: PL.col("warn"), size: 12, weight: "700" });
-    AP.lcd(ctx, W - 160 * s, 20, 142 * s, 24 * s, "ω = " + PL.fmt(w, 1) + " rad/s", { color: "rgb(130,240,170)" });
-    const rx = W * 0.772, y0 = H * 0.259, pad = H * 0.082;
+    // 力矩刻度固定在架上，從頂端順時針走半圈代表 20 N·m。
+    // 總轉角另由輪上的紅色配重與 θ 顯示，不讓靜止時的弧長看似已轉過的角度。
+    const arcR=R+14, start=-Math.PI/2, sweep=Math.PI*tq/20, end=start+sweep;
+    const torqueColor=PL.col("warn");
+    ctx.save();
+    ctx.strokeStyle=PL.theme.pale(.22);ctx.lineWidth=5;
+    ctx.beginPath();ctx.arc(cx,cy,arcR,start,start+Math.PI);ctx.stroke();
+    ctx.strokeStyle=torqueColor;ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(cx,cy,arcR,start,end);ctx.stroke();
+    ctx.restore();
+    for(let j=0;j<=4;j++){
+      const a=start+Math.PI*j/4;
+      D.line(ctx,...pointer(a,arcR-3),...pointer(a,arcR+4),PL.col("text-dim"),1.2);
+    }
+    if(sweep*arcR>9)D.arrow(ctx,...pointer(end-10/arcR,arcR),...pointer(end,arcR),{color:torqueColor,width:3.4,head:9});
+    else D.disc(ctx,...pointer(end,arcR),3.5,{fill:torqueColor});
+    D.text(ctx,"τ",cx-12,cy-arcR,{color:torqueColor,size:13,weight:"700",align:"right"});
+    // Pull at the top of the drum and deflect over a fixed pulley.
+    // The drum lever arm is still rh, and the payout is still rh·θ.
+    const pulleyR = Math.max(9, 14 * s), pulleyX = cx + R + Math.max(28, 34 * s), pulleyY = cy - rh + pulleyR;
+    const loadX = pulleyX + pulleyR, loadY = drop0 + drop + 5;
+    AP.steel(ctx, pulleyX - 3, pulleyY, 6, benchY - pulleyY - 4, -7);
+    AP.pulley(ctx, pulleyX, pulleyY, pulleyR);
+    AP.cord(ctx, cx, cy - rh, pulleyX, cy - rh);
+    AP.cord(ctx, loadX, pulleyY, loadX, loadY);
+    AP.weight(ctx, loadX, loadY, mw, mh, null);
+    G(k, { cx, cy, R, near, far });
+    pin(k, 0, cx + Math.cos(ang) * massR, cy + Math.sin(ang) * massR);
+    pin(k, 1, loadX, loadY + mh / 2);
+    D.text(ctx, "τ", loadX + Math.max(mw * .5 + 6, 23), loadY + mh / 2 + 4, { color: PL.col("warn"), size: 12, weight: "700" });
+    const lcdW = Math.max(139, 147 * s);
+    AP.lcd(ctx, W - lcdW - 10, 14, lcdW, Math.max(23, 24 * s), "ω = " + PL.fmt(w, 1) + " rad/s", { color: "rgb(130,240,170)" });
+    const rx = W * .813, y0 = H * .254, pad = H * .086;
     D.text(ctx, "α = τ / I", rx, y0, { color: PL.col("text"), size: 13, align: "center", weight: "700" });
     D.text(ctx, "I = " + PL.fmt(I, 2) + " kg·m²", rx, y0 + pad, { color: PL.col("text-dim"), size: 11, align: "center" });
-    D.text(ctx, "τ = " + PL.fmt(tq, 1) + " N·m", rx, y0 + 2 * pad, { color: PL.col("text-dim"), size: 11, align: "center" });
-    D.text(ctx, "おもりが軸から遠いほど I が大きい", rx, y0 + 3 * pad, { color: PL.col("accent-2"), size: 10.5, align: "center", weight: "700" });
+    D.text(ctx, "τ = " + PL.fmt(tq, 1) + " N·m", rx, y0 + 2 * pad, { color: torqueColor, size: 11, align: "center", weight:"700" });
+    D.text(ctx, W < 560 ? "r ↑ → I ↑" : "おもりが軸から遠いほど I が大きい", rx, y0 + 3 * pad, { color: PL.col("accent-2"), size: 11, align: "center", weight: "700" });
+    D.text(ctx,"α = "+PL.fmt(alpha,alpha<1?3:2)+" rad/s²",rx,y0+4*pad,{color:PL.col("text"),size:11,align:"center",weight:"700"});
     D.text(ctx, "t = " + PL.fmt(tc, 2) + " s", rx, y0 + 5 * pad, { color: c, size: 11, align: "center", weight: "700" });
     D.text(ctx, "θ = " + PL.fmt(ang, 2) + " rad", rx, y0 + 6 * pad, { color: c, size: 11, align: "center", weight: "700" });
     label(ctx, 20, 18, "角加速度 α", PL.fmt(alpha, 2) + " rad/s²", 118, c);
@@ -397,17 +425,27 @@
     const ys = 110 * s - 11 * s * 0.85 * 1.4;
     G(k, { x0: wx + sw, y0: top + 20 * s, ys, s });
     pin(k, 0, wx + sw + gw, top + (floorY - top) * 0.4); pin(k, 1, wx - 36 * s, top + 20 * s + ys * (1 - clamp(inT / 200, 0, 1)));
-    D.text(ctx, "オーブンの中 " + PL.fmt(inT, 0) + " °C", wx - 50 * s, top + 36 * s, { color: "#fff", size: 12, align: "right", weight: "700" });
+    D.text(ctx, "オーブンの中 " + PL.fmt(inT, 0) + " °C", wx - 50 * s, top + 37 * s, { color: "#fff", size: 12, align: "right", weight: "700", maxWidth: wx - 64 * s });
     AP.thermometer(ctx, W - 50 * s, top + 60 * s, top + 170 * s, 11 * s, 0.1);
     D.text(ctx, "室温 20 °C", W - 64 * s, top + 76 * s, { color: PL.col("text"), size: 11.5, align: "right", weight: "700" });
     D.text(ctx,"R = "+PL.fmt(ins,2)+" m²·K/W",W-12,floorY-12,{size:11,align:"right",weight:"700"});
-    AP.lcd(ctx,W-164*s,H*.59,150*s,30*s,PL.fmt(q,1)+" W",{align:"center"});
+    const lcdW = Math.max(120, 150 * s);
+    D.text(ctx, "A = 1.2 m²", W - 70 * s, H * .475, { color: PL.col("text"), size: 11.5, align: "right" });
+    AP.lcd(ctx,W-lcdW-10,H*.58,lcdW,Math.max(24,30*s),PL.fmt(q,1)+" W",{align:"center"});
     label(ctx, 20, 18, "熱の流れの速さ", PL.fmt(q, 0) + " W", 104, c);
   };
 
   /* 熱膨脹：鐵軌之間的伸縮縫，熱天會被吃掉 */
   // 左右拉這段鐵軌的左端 → 原長 L₀（右端固定在伸縮縫）
-  GRIPS["thermal-expansion"] = (st, C) => grip(st, st.sa, "線路の左端（左右に引く）", (x, y, g) => unfr(((g.xr - x) / g.s - 60) / 320, C.a));
+  GRIPS["thermal-expansion"] = (st, C) => grip(st, st.sa, "線路の左端（左右に引く）", (x, y, g) => {
+    // The thermal gap itself depends on L₀. Invert both terms together.
+    let lo = C.a[1], hi = C.a[2];
+    for (let i = 0; i < 15; i++) {
+      const mid = (lo + hi) / 2;
+      if (g.leftOf(mid) > x) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  });
   SC["thermal-expansion"] = k => {
     const { ctx, W, H, a: L0, b: dT, t, s, c, v: dL, cfg } = k;
     const gy=H*.675;
@@ -417,7 +455,10 @@
     for(let x=8*s;x<W;x+=38*s)D.rect(ctx,x,bedY-7*s,23*s,14*s,{fill:"#664427",r:2});
     const gap0 = 10, gapMm = Math.max(0, gap0 - dL), gapPx = gapMm*1.4*s, xj = W * 0.52;
     const buckle = dL > gap0 ? Math.min(26 * s, (dL - gap0) * 1.2 * s) : 0;
-    const seg = (60 + 320 * fr(L0, cfg.a)) * s;
+    const maxSeg = Math.min(xj - 26, 380 * s);
+    const segment = length => 60 * s + (maxSeg - 60 * s) * fr(length, cfg.a);
+    const leftOf = length => xj - Math.max(0, gap0 - .012 * length * dT) * .7 * s - segment(length);
+    const seg = segment(L0);
     const rail = (x0, x1, bend) => {
       ctx.save(); ctx.lineCap = "butt";
       ctx.strokeStyle = "rgb(120,126,136)"; ctx.lineWidth=13*s; ctx.beginPath();
@@ -427,12 +468,12 @@
     rail(Math.max(0, xj - gapPx / 2 - seg), xj - gapPx / 2, buckle);
     rail(xj + gapPx / 2, W, buckle * 0.6);
     if (xj - gapPx / 2 - seg > 0) rail(0, xj - gapPx / 2 - seg - 3 * s, 0);
-    G(k, { xr: xj - gapPx / 2, s }); pin(k, 0, Math.max(12, xj - gapPx / 2 - seg), railY);
+    G(k, { leftOf }); pin(k, 0, leftOf(L0), railY);
     for(const j of [-1,1]) AP.brassDisc(ctx,xj+j*(gapPx/2+9*s),railY,3*s);
     AP.heatWaves(ctx, 0, railY - 8 * s, W, 50 * s, t, clamp(dT / 300, 0, 1));
     D.arrow(ctx, xj - gapPx / 2 - seg, railY - 26 * s, xj - gapPx / 2, railY - 26 * s, { color: PL.col("text"), width: 1.4, head: 6 });
-    D.text(ctx, "L₀ = " + PL.fmt(L0, 1) + " m", xj - gapPx / 2 - seg / 2, railY - 32 * s, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-    const y=H*.22,px=W*.034,w=W*.59,scale=w/18;
+    D.text(ctx, "L₀ = " + PL.fmt(L0, 1) + " m", xj - gapPx / 2 - seg / 2, railY - 42 * s, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+    const y=H*.206,px=W*.034,w=W*.59,scale=w/18;
     AP.infoCard(ctx,px,y-42*s,w,116*s);
     const zero=px+w*.5,dy=gapMm*scale*.5;
     for(const j of [-1,1]){
@@ -525,8 +566,8 @@
   /* 油壓千斤頂：小活塞推一下，大活塞把汽車頂高一點點 */
   // 左右拉大活塞缸壁 → 面積比（缸寬 ∝ √比）；上下拖小活塞上的手（往下＝更用力）→ F₁
   GRIPS["continuity-hydraulic"] = st => {
-    grip(st, st.sa, "大きいピストンのシリンダーの壁（左右に引く）", (x, y, g) => Math.pow(2 * (x - g.xl) / g.ws, 2));
-    knobGrip(st, st.sb, "小さいピストンを押す手（下へ＝強く押す）", 4, false, -1);
+    grip(st, st.sa, "大ピストンの筒壁を左右に引く", (x, y, g) => Math.pow(2 * (x - g.xl) / g.ws, 2));
+    knobGrip(st, st.sb, "小ピストンの手を下へ押すと力が増す", 4, false, -1);
   };
   SC["continuity-hydraulic"] = k => {
     const { ctx, W, H, a: ratio, b: F1, t, s, c, v: F2, cfg } = k;
@@ -571,8 +612,9 @@
     const fa = (14 + 40 * fr(F1, cfg.b)) * s;
     D.arrow(ctx, xs + 22 * s, pS - 70 * s, xs + 22 * s, pS - 70 * s + fa, { color: "#e0473c", width: 3, label: "F₁" });
     const fb=Math.min(85*s,fa*ratio);
-    D.arrow(ctx, xl + wl / 2 + 20 * s, pL + 20 * s, xl + wl / 2 + 20 * s, pL + 20 * s - fb, { color: "#1f9d55", width: 3.4, label: "F₂" });
-    D.text(ctx, "A₂ / A₁ = " + PL.fmt(ratio, 1), (xs + xl) / 2, oilY - 22 * s, { color: PL.theme.pale(0.85), size: 11, align: "center", weight: "700" });
+    const arrowX = xl + Math.max(cl * .6, wl * .5) + 14 * s;
+    D.arrow(ctx, arrowX, pL + 20 * s, arrowX, pL + 20 * s - fb, { color: "#1f9d55", width: 3.4, label: "F₂" });
+    D.text(ctx, "A₂ / A₁ = " + PL.fmt(ratio, 1), (xs + xl) / 2, oilY - 14 * s - 8, { color: PL.theme.pale(0.85), size: 11, align: "center", weight: "700" });
     const top=(str,x,y)=>D.text(ctx,str,W*x,y,{size:11,weight:"700",align:"center"});
     top("F₁ "+F1+" N",.20,22);
     top("F₂ "+PL.fmt(F2,0)+" N",.72,22);
@@ -596,6 +638,8 @@
     PL.register(id, { build(root) {
       return PL.bench.instrument(root, id, cfg, {
         draw: SC[id], caption: CAP[id],
+        minH: ({ "terminal-velocity": 316, "rolling-motion": 283, "multistage-rocket": 300, "rotation-dynamics": 287,
+          "heat-transfer": 283, "thermal-expansion": 283, "continuity-hydraulic": 295 })[id],
         replayScene: id === "multistage-rocket",
         sceneTime: id === "multistage-rocket" ? () => 6.5 : undefined,
         attach(st, B) { if (GRIPS[id]) GRIPS[id](st, B.cfg); }

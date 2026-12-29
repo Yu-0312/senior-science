@@ -853,7 +853,7 @@
 
     let rodDrag = null;
     // 把手抓待測棒：左右推動它，棒的起點就不再對準尺的零點——這就是「零點偏移」
-    const grip = PL.ui.handle(cv, { slider: sBias, label: "測る金属の棒（左右に押してゼロ点のずれを変える）",
+    const grip = PL.ui.handle(cv, { slider: sBias, label: "金属棒を左右に動かしゼロ点を調整",
       toValue: x => { if (!rodDrag) rodDrag = { x, b: sBias.get() }; return rodDrag.b + (x - rodDrag.x) / 8; },
       onRelease: () => { rodDrag = null; } });
     const clock = PL.motion.clock(dt => { stepEye(dt); draw(); });
@@ -885,8 +885,8 @@
       if (!readings.length) {
         AP.labRoom(ctx, W, H, H * 0.74, {});
         D.text(ctx, "同じ金属の棒：ものさしで長さを読む", W / 2, H * 0.099, { color: PL.col("text"), size: 15, align: "center", weight: "700" });
-        D.text(ctx, "「1 回測る」を押すたびに、実際に目盛りを 1 回読んだことにする", W / 2, H * 0.099 + 21,
-          { color: PL.col("text-faint"), size: 11.5, align: "center" });
+        D.text(ctx, "「1 回測る」で目盛りを 1 回読み取る", W / 2, H * 0.099 + 21,
+          { color: PL.col("text-dim"), size: 12, align: "center", maxWidth: W - 24 });
         // 靜態示意：尺（刻度密疏跟解析度）與棒（位置跟零點偏移）
         const x0 = W * 0.104, x1 = W - x0, y = H * 0.74 - 34;
         steelRuler(x0, x1, y, 34);
@@ -949,7 +949,7 @@
       const mapX = value => x0 + (value - min) / (max - min) * (x1 - x0);
 
       AP.labStrip(ctx, W, 92, 86, {});
-      D.text(ctx, "課題：この金属の棒を測る（記録 " + readings.length + " 回）", x0, 25, { color: PL.col("text"), size: 12, weight: "700" });
+      D.text(ctx, W < 520 ? "棒の端の拡大図" + " · n = " + readings.length : "課題：この金属の棒を測る（記録 " + readings.length + " 回）", x0, 25, { color: PL.col("text"), size: 12, weight: "700" });
       D.text(ctx, revealed ? "本当の値 " + trueLength + " mm" : "本当の値はまだ秘密", x1, 25, { color: PL.col("text-faint"), size: 9, align: "right" });
 
       // 尺與棒
@@ -966,8 +966,11 @@
       // 所以末端落在尺上 L + b 的位置——讀值整群偏移的原因就在這裡看得到
       const rodEnd = mapX(trueLength + bias);
       steelRod(x0 - 12, rodEnd, 36, 16);
-      D.text(ctx, "棒の端の拡大図", x0 - 2, 47.5, { color: "#2a3038", size: 9.5, weight: "700" });      // 寫在棒子上：上面一行是標題，擠不下
-      grip.place((x0 + rodEnd) / 2, 46);
+      if (W >= 520 && rodEnd - x0 > 136) D.text(ctx, "棒の端の拡大図", x0 - 2, 47.5, { color: "#2a3038", size: 9.5, weight: "700" });
+      // Mark the observed end without printing a reading before the student
+      // has seen the scale. The dash is the viewing line, not a second end.
+      D.line(ctx, rodEnd, 36, rodEnd, 57, PL.col("text"), 1.5);
+      grip.place(x0 + (rodEnd - x0) * (W < 520 ? .42 : .73), 44);
       if (clock.running) {
         const ex = mapX(trueLength + bias + eye);
         D.line(ctx, ex, 30, ex, 92, EYE_C(), 1.6, [3, 2]);

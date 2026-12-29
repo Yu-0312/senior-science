@@ -14,7 +14,7 @@
   /* 慣性與牛頓第一定律 */
   PL.register("inertia", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.52);
+    const cv = PL.canvas.create(L.canvasWrap, 0.52, undefined, { minH: 231 });
     const guided = PL.ask?.guided?.(root);
     let x = 0, v = 0, launch = 0, rp = null;
     const sV = PL.ui.slider(L.controls, { label: "押し出す初速度", min: 2, max: 14, step: 0.5, value: 8, unit: "m/s", digits: 1 });
@@ -27,7 +27,7 @@
     const rX = PL.ui.readout(L.readouts, { label: "すべる距離", unit: "m" });
     // 推之前可以直接拖初速箭頭的尖端（4 px 代表 1 m/s）；滑行中箭頭是實際速度，就把把手收起來
     let arrowX0 = 0;
-    const grip = PL.ui.handle(cv, { slider: sV, label: "押し出す初速度 v₀（矢印をドラッグ）", toValue: px => (px - arrowX0) / 4 });
+    const grip = PL.ui.handle(cv, { slider: sV, label: "矢印を引いて初速度 v₀ を調整", toValue: px => (px - arrowX0) / 4 });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const gy = H - 40, sc = (W - 120) / 30;
@@ -222,7 +222,7 @@
   /* 斜面受力 */
   PL.register("incline", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, undefined, { minH: 310 });
     let s = 0, v = 0, rp = null;
     const reset = () => { s = 0; v = 0; if (rp) rp.clear(); };
     PL.ui.section(L.controls, "斜面のパラメータ");
@@ -235,19 +235,22 @@
     const rN = PL.ui.readout(L.readouts, { label: "垂直抗力 N", unit: "×mg" });
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
     const cc = PL.ui.chart(PL.ui.charts(root), { title: "加速度 a と傾きの角 θ", cap: "a = g(sinθ − μcosθ)。θ ≤ 摩擦角 θ_c = tan⁻¹μ のとき物体は静止します（a = 0）。" });
-    // 抓斜面頂端繞底角轉：抬高就是加大傾角（底角固定在 (50, H−40)）
-    const grip = PL.ui.handle(cv, { slider: sTh, label: "斜面のてっぺん（下の角のまわりに回して傾きの角 θ を変える）", toValue: (x, y) => Math.atan2(cv.H - 40 - y, x - 50) * 180 / Math.PI });
+    // 木塊、滑動行程及拖曳共用同一個底角。比較尺獨立放在實驗台前緣，
+    // 避開從 5° 到 60° 時法向量和木塊會掃過的範圍。
+    const baseY = () => cv.H - 92;
+    const length = th => Math.min((cv.W - 98) / Math.cos(th), (baseY() - 52) / Math.sin(th));
+    const grip = PL.ui.handle(cv, { slider: sTh, label: "斜面の上端を回し傾き θ を調整", toValue: (x, y) => Math.atan2(baseY() - y, x - 50) * 180 / Math.PI });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const th = sTh.get() * Math.PI / 180, mu = sMu.get(), m = MC();
-      const A = { x: 50, y: H - 40 }; const Lpx = Math.min((W - 120) / Math.cos(th), (H - 90) / Math.sin(th));
+      const A = { x: 50, y: baseY() }, Lpx = length(th);
       const apex = { x: A.x + Lpx * Math.cos(th), y: A.y - Lpx * Math.sin(th) };
-      const foot = { x: apex.x, y: A.y };
       /* 斜面畫成實物斜面板（有厚度、有支撐面），不是一個三角形線框 */
       const AP = PL.apparatus;
       AP.benchTop(ctx, W, H, A.y + 4);
       AP.ramp(ctx, A.x, A.y, Lpx, th);
-      grip.place(A.x + (Lpx - 10) * Math.cos(th), A.y - (Lpx - 10) * Math.sin(th));
+      D.disc(ctx, apex.x, apex.y, 5, { fill: PL.col("accent-2"), stroke: PL.col("text"), width: 1 });
+      grip.place(apex.x, apex.y);
       const u = { x: -Math.cos(th), y: Math.sin(th) }; // 下坡方向
       const n = { x: -Math.sin(th), y: -Math.cos(th) }; // 外法線
       // 斜面上貼的刻度尺（每一格代表斜面長的十分之一）
@@ -262,32 +265,65 @@
       ctx.lineWidth = 1; ctx.beginPath();
       for (let dg = 0; dg <= sTh.get(); dg += 5) { const r0 = dg % 10 === 0 ? 45 : 48, aa = -dg * Math.PI / 180; ctx.moveTo(A.x + Math.cos(aa) * r0, A.y + Math.sin(aa) * r0); ctx.lineTo(A.x + Math.cos(aa) * 52, A.y + Math.sin(aa) * 52); }
       ctx.stroke(); ctx.restore();
-      D.text(ctx, "θ = " + sTh.get() + "°", A.x + 60, A.y - 10, { color: PL.col("text"), size: 12, weight: "700" });
       const s0 = Lpx * 0.24, bs = Math.min(s, Lpx - s0 - 40);      // 木塊從斜面上段放手，力的箭頭才有空間
       cv.state = { bs, Lpx };
       const bx = apex.x + u.x * (bs + s0), by = apex.y + u.y * (bs + s0);
       AP.woodBlock(ctx, bx, by, 54, 34, -th);
-      if (rp) rp.mark(bx, by - 6);
       const cx = bx + n.x * 17, cy = by + n.y * 17;
+      if (rp) rp.mark(cx, cy);
       const tan = Math.tan(th), moving = tan > mu + 1e-6;
       const a = moving ? 9.8 * (Math.sin(th) - mu * Math.cos(th)) : 0;
       const f = moving ? mu * Math.cos(th) : Math.sin(th);
-      const FS = Math.min(74, cy - 16, H - cy - 9, (cx - 16) / Math.max(.1, Math.sin(th)));
+      const FS = Math.min(78, cy - 18, H - 70 - cy, (cx - 14) / Math.max(.1, Math.sin(th)));
+      const down = Math.sin(th), limit = mu * Math.cos(th);
       const X = cx + u.x * FS * Math.sin(th), Y = cy + u.y * FS * Math.sin(th);
       // The dashed parallelogram closes onto the weight vector. N and f
       // exactly cancel its components when the block stays on the ramp.
       D.line(ctx, X, Y, cx, cy + FS, PL.col("text-dim"), 1.3, [3, 4]);
       D.arrow(ctx, cx, cy, cx, cy + FS, { color: PL.col("warn"), width: 2.6, label: "mg" });
       D.arrow(ctx, cx, cy, cx + n.x * FS * Math.cos(th), cy + n.y * FS * Math.cos(th), { color: PL.col("accent-2"), width: 2.6, label: "N" });
-      D.arrow(ctx, cx, cy, X, Y, { color: "#7ee0c0", width: 2, dash: [3, 3] });
-      if (f) D.arrow(ctx, cx, cy, cx - u.x * FS * f, cy - u.y * FS * f, { color: PL.col("danger"), width: 2.4, label: "f" });
-      // Compare the downslope load with maximum available friction on a common scale.
-      const bars = [[Math.sin(th), "mg sinθ", "#7ee0c0"], [mu * Math.cos(th), "μN", PL.col("danger")]];
+      const slopeInk = PL.theme.isLight() ? "#0c7863" : "#7ee0c0";
+      D.arrow(ctx, cx, cy, X, Y, { color: slopeInk, width: 2, dash: [3, 3] });
+      if (f) {
+        D.arrow(ctx, cx, cy, cx - u.x * FS * f, cy - u.y * FS * f, { color: PL.col("danger"), width: 2.8, head: 7 });
+        // Even a short static force has its label outside the wood.
+        const offset = Math.max(32, FS * f + 3);
+        D.text(ctx, "f", cx - u.x * offset - n.x * 11, cy - u.y * offset - n.y * 11 + 4,
+          { color: PL.col("danger"), weight: "700", size: 13, align: "center" });
+      }
+      // With a steep slope the vectors on the block are short and the
+      // right side is clear. Place them head-to-tail there at one scale.
+      // The gap closes exactly for static friction, including at tan θ = μ.
+      const free = W - apex.x - 46;
+      if (free >= 155 && A.y >= 176) {
+        const w = Math.min(free, 265), h = Math.min(224, A.y - 10);
+        const l = apex.x + 32 + (free - w) / 2, top = (A.y - h) / 2;
+        const k = Math.min(w * .55, h - 87), ox = l + w * .63, oy = top + 23;
+        const px = ox + n.x * k * Math.cos(th), py = oy + k + n.y * k * Math.cos(th);
+        const ex = px - u.x * k * f, ey = py - u.y * k * f;
+        AP.infoCard(ctx, l, top, w, h);
+        D.arrow(ctx, ox, oy, ox, oy + k, { color: PL.col("warn"), label: "mg", width: 2.6, ly: -k / 2 + 4 });
+        D.arrow(ctx, ox, oy + k, px, py, { color: PL.col("accent-2"), label: "N", width: 2.6, lx: -18, ly: 7 });
+        if (f) D.arrow(ctx, px, py, ex, ey, { color: PL.col("danger"), width: 2.4 });
+        if (moving) D.arrow(ctx, ox, oy, ex, ey, { color: slopeInk, width: 2.5, dash: [4, 3] });
+        D.ring(ctx, ox, oy, 3, PL.col("text"), 1.4);
+        D.line(ctx, l + 12, top + h - 53, l + w - 12, top + h - 53, PL.col("border"), 1.2);
+        D.text(ctx, "f = " + PL.fmt(f, 3) + " × mg", l + w / 2, top + h - 33, { color: PL.col("danger"), size: 12, weight: "700", align: "center" });
+        D.text(ctx, "ΣF = " + PL.fmt(down - f, 3) + " × mg", l + w / 2, top + h - 13, { color: slopeInk, size: 12, weight: "700", align: "center" });
+      }
+      // A shared 0 … mg scale. The lower track is the available limit,
+      // not the actual static friction; the arrow above shows the latter.
+      const width = Math.min(530, W - 20), x0 = (W - width) / 2, left = x0 + 145, right = x0 + width - 99;
+      AP.infoCard(ctx, x0, H - 64, width, 56);
+      D.text(ctx, "θ = " + sTh.get() + "°", x0 + 36, H - 31, { color: PL.col("text"), size: 13, weight: "700", align: "center" });
+      D.line(ctx, x0 + 71, H - 55, x0 + 71, H - 17, PL.col("border"), 1.5);
+      const bars = [[down, "mg sinθ", slopeInk], [limit, "μN", PL.col("danger")]];
       bars.forEach(([v, label, color], i) => {
-        const y = 30 + i * 22, x = 83, end = x + Math.min(123, W * .21);
-        D.text(ctx, label, x - 10, y + 4, { color, align: "right", size: 11, weight: "700" });
-        D.line(ctx, x, y, end, y, PL.theme.pale(0.22), 5);
-        if (v) D.line(ctx, x, y, x + (end - x) * v, y, color, 5);
+        const y = H - 47 + i * 22;
+        D.text(ctx, label, left - 7, y + 4, { color, align: "right", size: 11, weight: "700" });
+        D.line(ctx, left, y, right, y, PL.theme.pale(0.22), 6);
+        if (v) D.line(ctx, left, y, left + (right - left) * v, y, color, 6);
+        D.text(ctx, PL.fmt(v, 2) + " × mg", right + 7, y + 4, { color, size: 11, weight: "700" });
       });
       rA.set(a, 2); rN.set(Math.cos(th), 2); rState.set(moving ? "すべり下りる" : "静止");
       // a–θ 圖
@@ -299,7 +335,7 @@
       gg.dot(sTh.get(), a, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
     }
     const anim = PL.loop(dt => {
-      if (dt) { const th = sTh.get() * Math.PI / 180, mu = sMu.get(); const a = Math.tan(th) > mu ? 9.8 * (Math.sin(th) - mu * Math.cos(th)) : 0; v += a * dt * 8; s += v * dt; const Lpx = Math.min((cv.W - 120) / Math.cos(th), (cv.H - 90) / Math.sin(th)); if (s > Lpx * 0.76 - 44) { s = Lpx * 0.76 - 44; v = 0; rp.end(); } else if (a === 0) rp.end(); }
+      if (dt) { const th = sTh.get() * Math.PI / 180, mu = sMu.get(); const a = Math.tan(th) > mu ? 9.8 * (Math.sin(th) - mu * Math.cos(th)) : 0; v += a * dt * 8; s += v * dt; const Lpx = length(th); if (s > Lpx * 0.76 - 44) { s = Lpx * 0.76 - 44; v = 0; rp.end(); } else if (a === 0) rp.end(); }
       draw();
     });
     rp = PL.motion.replay(cv, { loop: anim, label: "木片（斜面の上にもどすとやり直し）",
@@ -318,7 +354,7 @@
    */
   PL.register("friction", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, undefined, { minH: 298 });
     let x = 0, v = 0, geo = { x0: 142 }, rp = null;
     const sF = PL.ui.slider(L.controls, { label: "加える力 F", min: 0, max: 30, step: 0.5, value: 12, unit: "N", digits: 1, onInput: () => draw() });
     const sMs = PL.ui.slider(L.controls, { label: "静止摩擦係数 μₛ", min: 0.1, max: 0.9, step: 0.02, value: 0.5, unit: "", digits: 2, onInput: () => draw() });
@@ -375,7 +411,7 @@
       g.curve([[fsMax, fsMax], [fsMax, fk]], { color: PL.col("danger"), width: 2, dash: [3, 3] }); // 掉落
       g.curve([[fsMax, fk], [30, fk]], { color: PL.col("danger"), width: 2 });         // 動摩擦：定值
       g.hline(fsMax, { color: "rgba(255,204,102,0.4)", dash: [2, 3], width: 1 });
-      g.label(1, fsMax, "最大摩擦力", { color: PL.col("warn"), size: 9, dy: -4 });
+      g.label(20, fsMax, "最大摩擦力", { color: PL.col("warn"), size: 9, dy: -4 });
       g.dot(F, f, { color: MC(), glow: MC() });
       if (moving && F <= fsMax) g.curve([[0, fk], [fsMax, fk]], { color: PL.col("danger"), dash: [3, 3], width: 1.3 });
       rF.set(f, 1); rState.set(moving ? "すべる" : "静止"); rA.set(a, 2);
@@ -415,7 +451,7 @@
     // 用手抓住任一邊砝碼上下移（另一邊跟著反向）；抓著時不受力，放手後若在播放就從這裡接著動
     const lim = () => Math.max(1, (cv.H - 160) / 2);
     const pxPerM = 6;
-    const hold = sgn => PL.ui.handle(cv, { label: (sgn > 0 ? "左" : "右") + "おもり（上下に引いて、はじめの位置を決める）",
+    const hold = sgn => PL.ui.handle(cv, { label: (sgn > 0 ? "左" : "右") + "おもりを上下に動かし初期位置を設定",
       onGrab: () => { held = true; }, onRelease: () => { held = false; },
       onDrag: (x, py) => { y0 = y = PL.clamp(sgn * (py - 14 - cv.H / 2), -lim(), lim()); v = 0; draw(); } });
     const g1 = hold(1), g2 = hold(-1);
@@ -455,9 +491,13 @@
       D.text(ctx, "T = " + PL.fmt(T, 2) + " N", W - 20, 29, { align: "right", color: PL.col("accent-2"), size: 12, weight: "700" });
       A.cord(ctx, lx, py, lx, y1); A.cord(ctx, rx, py, rx, y2);
       // 寬度最多 44，兩個並排時才不會黏在一起；再重就往下長
-      const box = mm => { const w = Math.min(44, 26 + mm * 3.4); return [w, 28 * (26 + mm * 3.4) / w]; };
-      A.weight(ctx, lx, y1, ...box(m1), m1 + " kg");
-      A.weight(ctx, rx, y2, ...box(m2), m2 + " kg");
+      const box = mm => [Math.min(44, 39 + mm), 23 + mm * 1.5];
+      for (const [x, y, mass] of [[lx, y1, m1], [rx, y2, m2]]) {
+        const [w, h] = box(mass);
+        A.weight(ctx, x, y, w, h, null);
+        D.rect(ctx, x - w / 2 + 1, y + h / 2 - 9, w - 2, 18, { fill: "#263243", r: 3 });
+        D.text(ctx, mass + " kg", x, y + h / 2 + 4, { align: "center", size: 11, color: "#f6f9ff", weight: "700", maxWidth: w - 4, halo: false });
+      }
       g1.place(lx - 6, y1 + 14); g2.place(rx + 6, y2 + 14);
       const dir = a > 0.01 ? "m₁ が下がる" : a < -0.01 ? "m₂ が下がる" : "つり合って静止";
       const falling = a > 0 ? lx : rx, at = Math.min(H - 33, (a > 0 ? y1 : y2) + 76);
@@ -476,7 +516,7 @@
   /* 牛頓第三定律 */
   PL.register("newton3", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.5);
+    const cv = PL.canvas.create(L.canvasWrap, 0.5, undefined, { minH: 242 });
     let phase = "idle", x1 = 0, x2 = 0, v1 = 0, v2 = 0, pt = 0, tt = -1;
     const sF = PL.ui.slider(L.controls, { label: "押し合う力 F", min: 4, max: 24, step: 1, value: 12, unit: "N", digits: 0 });
     const sm1 = PL.ui.slider(L.controls, { label: "左の台車の質量 m₁", min: 1, max: 8, step: 0.5, value: 2, unit: "kg", digits: 1 });
@@ -489,8 +529,8 @@
     const rA2 = PL.ui.readout(L.readouts, { label: "右の台車 |a₂|", unit: "m/s²" });
     const rF = PL.ui.readout(L.readouts, { label: "力の大きさ", unit: "N" });
     // 互推力把手：抓右車受力箭頭的尖端（4 px/N）。左車的箭頭跟著等長變化——第三定律就在手上
-    let fX0 = 0;
-    const grip = PL.ui.handle(cv, { slider: sF, label: "押し合う力 F（矢印をドラッグ）", toValue: px => (px - fX0) / 4 });
+    let fX0 = 0, forceScale = 4;
+    const grip = PL.ui.handle(cv, { slider: sF, label: "押し合う力 F（矢印をドラッグ）", toValue: px => (px - fX0) / forceScale });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const gy = H - 46, cx = W / 2, F = sF.get();
@@ -510,13 +550,14 @@
       if (phase === "push" || x1 + x2 < 1e-9) {
         D.spring(ctx, bx1 + w1 / 2 + 2, gy - 30, bx2 - w2 / 2 - 2, gy - 30, 5, 6, "#9aa8b8");
       }
-      D.text(ctx, PL.fmt(m1, 1) + " kg", bx1, gy - 40, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-      D.text(ctx, PL.fmt(m2, 1) + " kg", bx2, gy - 40, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, PL.fmt(m1, 1) + " kg", bx1, gy - 47, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, PL.fmt(m2, 1) + " kg", bx2, gy - 47, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
 
       const a1 = F / m1, a2 = F / m2, driving = phase === "push" || tt < 0;
       const scale = Math.min(78, bx1 - 10, W - 10 - bx2) / Math.max(a1, a2);
       if (driving) {
-        const fLen = F * 4;
+        forceScale = Math.min(4, (bx1 + w1 / 2 - 8) / 24, (W - bx2 + w2 / 2 - 8) / 24);
+        const fLen = F * forceScale;
         for (const [bx, w, a, d] of [[bx1, w1, a1, -1], [bx2, w2, a2, 1]]) {
           const origin = bx - d * w / 2, color = PL.col(d < 0 ? "danger" : "accent-2");
           D.arrow(ctx, origin, gy - 61, origin + d * fLen, gy - 61, { color, width: 2.6 });
@@ -535,9 +576,10 @@
           D.text(ctx, PL.fmt(d * v, 2) + " m/s", PL.clamp(bx, 56, W - 56), gy - 90, { align: "center", color: PL.col("accent-2"), size: 11 });
         }
       }
-      D.text(ctx, "Δt = 0.35 s", 22, 29, { color: PL.col("text"), size: 12, weight: "700" });
-      D.text(ctx, "|J| = " + PL.fmt(F * .35, 2) + " N·s", 22, 48, { color: PL.col("text-dim"), size: 11 });
-      D.text(ctx, "右向きが正", 22, 67, { color: PL.col("text-dim"), size: 11 });
+      const narrow = H < 284, meterY = narrow ? 26 : 29;
+      D.text(ctx, "Δt = 0.35 s", 18, meterY, { color: PL.col("text"), size: 12, weight: "700" });
+      D.text(ctx, "|J| = " + PL.fmt(F * .35, 2) + " N·s", narrow ? W / 2 : 18, narrow ? meterY : 48, { color: PL.col("text-dim"), size: 11, align: narrow ? "center" : "left" });
+      D.text(ctx, "右向きが正", narrow ? W - 18 : 18, narrow ? meterY : 67, { color: PL.col("text-dim"), size: 11, align: narrow ? "right" : "left" });
       /* 兩支力感測器接到資料擷取器：互推期間一條 +F、一條 −F，互為鏡像——作用力與反作用力同時出現、同時消失 */
       if (W >= 520 && gy - 120 > Math.min(260, W * .34) * .62 + 18) {
         const lw = Math.min(260, W * 0.34), lh = lw * 0.62, lx = W - lw - 16, ly = 12;
@@ -667,8 +709,8 @@
 
     /* 抓砝碼沿橫桿左右滑：位置就是力臂（只看水平投影，桿子傾斜時一樣準） */
     let tg = { cx: 0, k: 1 };
-    const gD1 = PL.ui.handle(cv, { slider: sD1, label: "左側のおもり（棒にそってすべらせてうでの長さ d₁ を変える）", toValue: x => (tg.cx - x) / tg.k });
-    const gD2 = PL.ui.handle(cv, { slider: sD2, label: "右側のおもり（棒にそってすべらせてうでの長さ d₂ を変える）", toValue: x => (x - tg.cx) / tg.k });
+    const gD1 = PL.ui.handle(cv, { slider: sD1, label: "左のおもりを滑らせて d₁ を調整", toValue: x => (tg.cx - x) / tg.k });
+    const gD2 = PL.ui.handle(cv, { slider: sD2, label: "右のおもりを滑らせて d₂ を調整", toValue: x => (x - tg.cx) / tg.k });
 
     /* 目前的滑桿設定下，桿子最終會停在哪個角度 */
     const targetAng = () => PL.clamp((tau2() - tau1()) / 60, -0.34, 0.34);
@@ -792,7 +834,7 @@
    */
   PL.register("force-table", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.72, undefined, { minH: 372 });
+    const cv = PL.canvas.create(L.canvasWrap, 0.72, undefined, { minH: 425 });
     const sF1 = PL.ui.slider(L.controls, { label: "F₁ の大きさ", min: 1, max: 8, step: 0.5, value: 5, unit: "N", digits: 1, onInput: () => draw() });
     const sA1 = PL.ui.slider(L.controls, { label: "F₁ の向き", min: 0, max: 360, step: 5, value: 30, unit: "°", digits: 0, onInput: () => draw() });
     const sF2 = PL.ui.slider(L.controls, { label: "F₂ の大きさ", min: 1, max: 8, step: 0.5, value: 4, unit: "N", digits: 1, onInput: () => draw() });
@@ -854,13 +896,19 @@
     }
     const clock = PL.motion.clock(dt => { step(dt); draw(); });
     const angOf = (x, y) => ((Math.atan2(-(y - geo.cy), x - geo.cx) * 180 / Math.PI) + 360) % 360;
-    const grips = [[sA1, "F₁ の滑車（ドラッグして向きを変える）"], [sA2, "F₂ の滑車（ドラッグして向きを変える）"], [sA3, "F₃ の滑車（ドラッグしてつり合う向きを探す）"]]
-      .map(([sl, label]) => PL.ui.handle(cv, { slider: sl, label, toValue: (x, y) => angOf(x, y) }));
+    // When pulleys coincide, separate the tabs only. The rope, the actual
+    // pulley and the vector still point at precisely the selected angle.
+    const tabs = Array.from({ length: 3 }, () => ({ dx: 0, dy: 0, grabX: 0, grabY: 0 }));
+    const grips = [[sA1, "F₁ の滑車で向きを調整"], [sA2, "F₂ の滑車で向きを調整"], [sA3, "F₃ の滑車で釣り合いを探す"]]
+      .map(([sl, label], i) => PL.ui.handle(cv, { slider: sl, label,
+        onGrab: () => { const t = tabs[i]; t.grabX = t.dx; t.grabY = t.dy; },
+        toValue: (x, y) => angOf(x - tabs[i].grabX, y - tabs[i].grabY)
+      }));
 
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const areaH = W < 600 ? H - 78 : H;
-      const cx = W / 2, cy = areaH / 2;
+      const narrow = W < 600, areaH = narrow ? H - 116 : H - 36;
+      const cx = W / 2, cy = areaH / 2 + (narrow ? 38 : 30);
       const AP = PL.apparatus;
       /* 真實的力桌（俯視）：盤緣夾滑輪，繩子吊砝碼。砝碼的重量就是那一條繩的拉力 */
       const deskG = ctx.createLinearGradient(0, 0, 0, H);
@@ -868,7 +916,7 @@
       ctx.fillStyle = deskG; ctx.fillRect(0, 0, W, H);
       PL.theme.note(ctx, PL.theme.isLight() ? "#d2ae7c" : "#473422", 0, 0, W, H);
       const f1 = sF1.get(), a1 = sA1.get() * Math.PI / 180, f2 = sF2.get(), a2 = sA2.get() * Math.PI / 180, f3 = sF3.get(), a3 = sA3.get() * Math.PI / 180;
-      const R = Math.min(W, areaH) * 0.36, S = Math.min(15, R * .77 / Math.max(7, f3, Math.hypot(f1 * Math.cos(a1) + f2 * Math.cos(a2), f1 * Math.sin(a1) + f2 * Math.sin(a2))));
+      const R = Math.min(Math.min(W, areaH) * 0.36, Math.min(W, areaH) / 2 - 44), S = Math.min(15, R * .77 / Math.max(7, f3, Math.hypot(f1 * Math.cos(a1) + f2 * Math.cos(a2), f1 * Math.sin(a1) + f2 * Math.sin(a2))));
       geo = { cx, cy, R };
       // 還沒開始：手指按住中心環在正中央，按播放才放手；跑過之後暫停，就直接顯示最後停的位置
       const fresh = clock.t === 0 && !clock.running;
@@ -892,7 +940,28 @@
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, R - 5, 0, Math.PI * 2, true); ctx.clip("evenodd");
       ropes.forEach(([deg, f, tint]) => pulleyAt(deg, "", tint));
       ctx.restore();
-      ropes.forEach(([deg], i) => { const a = -deg * Math.PI / 180; grips[i].place(cx + Math.cos(a) * (R + 6), cy + Math.sin(a) * (R + 6)); });
+      // Split crowded tabs along a tangent. Sum pairwise displacements
+      // so that even 355°, 0° and 5° remain three separate drag targets.
+      ropes.forEach(([deg,, color], i) => {
+        const a = -deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        let delta = 0, multiple = false;
+        for (const [j, [other]] of ropes.entries()) {
+          if (i === j) continue;
+          const d = (deg - other + 540) % 360 - 180;
+          const gap = (R + 24) * Math.abs(d) * Math.PI / 180;
+          if (gap < 46) { delta += (Math.sign(d) || Math.sign(i - j)) * (46 - gap) / 2; multiple = true; }
+        }
+        const px = cx + c * (R + 6), py = cy + s * (R + 6), t = tabs[i];
+        t.dx = multiple ? 18 * c + s * delta : 0;
+        t.dy = multiple ? 18 * s - c * delta : 0;
+        const x = px + t.dx, y = py + t.dy;
+        if (multiple) {
+          D.line(ctx, px, py, x, y, color, 2.5);
+          D.disc(ctx, x, y, 12, { fill: color, stroke: "#fff", width: 1.5 });
+          D.text(ctx, String(i + 1), x, y + 5, { size: 13, weight: "700", align: "center", color: "#ffffff" });
+        }
+        grips[i].place(x, y);
+      });
       // 中心銷與中心環
       D.disc(ctx, cx, cy, PIN, { fill: "rgb(60,66,78)" });
       ctx.strokeStyle = "rgb(150,160,176)"; ctx.lineWidth = 2.5;
@@ -912,12 +981,12 @@
       D.arrow(ctx, rx, ry, rx - rs.x * S, ry - rs.y * S, { color: PL.col("warn"), width: 2, dash: [5, 4] });
       D.arrow(ctx, rx, ry, rx + v3.x * S, ry + v3.y * S, Object.assign({ color: "#c98a1c", width: 2.6, label: crowded ? "" : "F₃" }, beside(v3, 1)));
       {
-        const top = W < 600 ? 9 : 35;
-        AP.infoCard(ctx, 8, top, 83, 63);
+        const top = narrow ? 5 : 35;
+        AP.infoCard(ctx, 8, top, narrow ? W - 16 : 100, narrow ? 30 : 66);
         ropes.forEach(([, f, tint], i) => {
-          const y = top + 15 + i * 19;
-          D.disc(ctx, 18, y - 4, 4, { fill: tint });
-          D.text(ctx, ["F₁ ", "F₂ ", "F₃ "][i] + grams(f), 26, y, { color: PL.col("text"), size: 10, weight: "700" });
+          const x = narrow ? 24 + (W - 16) * i / 3 : 18, y = top + (narrow ? 20 : 15 + i * 19);
+          D.disc(ctx, x, y - 4, 4, { fill: tint });
+          D.text(ctx, ["F₁ ", "F₂ ", "F₃ "][i] + grams(f), x + 9, y, { color: PL.col("text"), size: 11, weight: "700" });
         });
       }
       D.line(ctx, 16, H - 63, 38, H - 63, MC(), 3);
@@ -994,7 +1063,7 @@
       /* 鐵架 + 橫桿：彈簧是掛在實驗架上的，不是憑空吊著 */
       A.benchTop(ctx, W, H, baseY - 6);
       A.standRod(ctx, cx - 78, baseY, topY - 24);
-      A.crossArm(ctx, cx - 78, topY - 14, cx);
+      A.crossArm(ctx, cx - 78, topY - 6, cx);
 
       // 對照用的刻度尺，讓「伸長量」是量出來的
       const pxPerCm = pxPerM / 100;

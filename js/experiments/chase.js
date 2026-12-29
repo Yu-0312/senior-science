@@ -23,7 +23,7 @@
   PL.register("chase-and-meet", { build(root) {
     // 道路與三張時間圖都要橫向空間
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.405, 960);
+    const cv = PL.canvas.create(L.canvasWrap, .405, 960, { minH: 316 });
 
     const T_MAX = 12;                 // 觀察時間長度（s）
     const X_MAX = 160;                // 畫面涵蓋的路程（m）
@@ -173,7 +173,7 @@
     function draw() {
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
-      const roadTop = H * 0.238, roadBot = H * 0.785;
+      const roadTop = H * .238, roadBot = H - 73;
       const A = carA(t), B = carB(t);
       const xa = A.x, xb = sGap.get() + B.x;
       cv.state = { xa, xb, va: A.v, vb: B.v, brakeA: sAa.get() < 0, brakeB: sAb.get() < 0, first: analysis().first, equal: equalSpeedTime() };
@@ -192,32 +192,41 @@
       ctx.fillStyle = PL.theme.isLight() ? "#d9dcdf" : "#50555c";
       ctx.fillRect(0, roadTop - 4, W, 4); ctx.fillRect(0, roadBot, W, 4);
       const treeGap = (W - 40) / 8, treeN = Math.floor(cam * k / treeGap);
-      for (let i = 0; i < 10; i++) AP.tree(ctx, 30 + i * treeGap - (cam * k) % treeGap, roadTop - 8, 24, 5 + (treeN + i) % 9);
+      for (let i = 0; i < 10; i++) AP.tree(ctx, 30 + i * treeGap - (cam * k) % treeGap, roadTop - 28, 22, 5 + (treeN + i) % 9);
       // 車道分隔虛線
       const mid = (roadTop + roadBot) / 2;
       ctx.fillStyle = PL.theme.isLight() ? "rgba(255,255,255,0.9)" : "rgba(235,235,200,0.6)";
       for (let x = 20 - (cam * k) % 34; x < W; x += 34) ctx.fillRect(x, mid - 1.5, 18, 3);
       // 距離刻度
-      const step = 10 * Math.ceil(14 / (k * 10));
+      const step = 10 * Math.ceil(19 / (k * 10));
       for (let m = Math.ceil(cam / step) * step; m <= cam + span; m += step) {
         const x = px(m);
         D.line(ctx, x, roadBot, x, roadBot + 6, PL.theme.pale(0.25), 1);
         if (m % (2 * step) === 0) {
           D.text(ctx, String(m), x, roadBot + 18,
-            { color: PL.col("text-faint"), size: 9, align: "center" });
+            { color: PL.col("text-faint"), size: 11, align: "center" });
         }
       }
-      D.text(ctx, "x / m", W - 40, roadBot + 18, { color: PL.col("text-faint"), size: 9, align: "right" });
+      D.text(ctx, "x / m", W - 40, roadBot + 18, { color: PL.col("text-faint"), size: 11, align: "right" });
+      // 公路上顯示對地速度，另以乙為參照，從同一個零點量甲向前或向後的相對速度。
+      const difference=A.v-B.v, speedSpan=(W-194)*.5, zero=W-19-speedSpan, row=H-23;
+      const length=speedSpan*difference/Math.max(30,A.v,B.v);
+      D.rect(ctx,10,row-18,W-20,36,{fill:"#14273d",r:7});
+      D.text(ctx,"v甲 − v乙 = "+PL.fmt(difference,1)+" m/s",20,row+4,{color:"#f6faff",size:11,weight:"700"});
+      D.line(ctx,zero-speedSpan,row,zero+speedSpan,row,"#465a6e",6);
+      D.line(ctx,zero,row-11,zero,row+11,"#ecf4fa",1.3);
+      if(Math.abs(length)>.1)D.arrow(ctx,zero,row,zero+length,row,{color:difference>0?"#f8cd53":"#80baff",width:5,head:Math.min(10,Math.abs(length)*.65)});
+      else D.ring(ctx,zero,row,4,"#ecf4fa",2);
 
       const laneA = mid + (roadBot - mid) * 0.53;
       const laneB = roadTop + (mid - roadTop) * 0.55;
 
       // 間距標註：把 Δx 畫成一段有端點的線段，而不是只印數字
       const gap = xb - xa;
-      const gapY = roadTop - 5, edge = PL.col(gap < -0.01 ? "danger" : "warn");
+      const gapY = roadTop - 10, edge = PL.col(gap < -0.01 ? "danger" : "warn");
       D.line(ctx, px(xa), gapY, px(xb), gapY, edge, 2);
       for (const x of [px(xa), px(xb)]) D.line(ctx, x, gapY - 4, x, gapY + 4, edge, 1.8);
-      D.text(ctx, "Δx = " + PL.fmt(gap, 1) + " m", Math.max(51, (px(xa) + px(xb)) / 2), gapY - 8,
+      D.text(ctx, "Δx = " + PL.fmt(gap, 1) + " m", PL.clamp((px(xa) + px(xb)) / 2, 66, W - 140), gapY - 8,
         { color: edge, size: 11, align: "center", weight: "700" });
       D.text(ctx, "t = " + PL.fmt(t, 2) + " s", W - 14, gapY - 8,
         { color: PL.col("text"), size: 11, align: "right", weight: "700" });
@@ -244,6 +253,7 @@
         D.arrow(ctx, x + w / 2 + 3, y, x + w / 2 + 3 + v * vs, y,
           { color, width: 2.8, head: 6 });
       }
+      if (t === 0 && v <= .05) D.ring(ctx, x + w / 2 + 3, y, 4, color, 2);
       // 車速讀數可能橫跨分隔虛線，給每台車一個同車色標記和不透光底。
       const value=name+" v = "+PL.fmt(v,1)+" m/s",width=D.labelWidth(ctx,value,11,"800")+16;
       const left=PL.clamp(x-width/2,3,W-width-3),top=y-h/2-18;

@@ -33,7 +33,7 @@
     AP.labRoom(ctx, W, H, benchY, {});
     const side = Math.cbrt(V) * 7.2 * s, mat = rho < 0.3 ? "#f2f2ee" : rho < 0.8 ? "#c8914f" : rho < 1 ? "#e4f3fa" : rho === 1 ? "#8fc9b0" : rho < 2 ? "#5a8fd8" : rho < 4 ? "#a4aab2" : "#7c828c";
     const cube = (x, yb, sd) => { const g = ctx.createLinearGradient(x - sd / 2, yb - sd, x + sd / 2, yb); g.addColorStop(0, mixRgb(mat, "#ffffff", 0.3)); g.addColorStop(1, mixRgb(mat, "#000000", 0.28)); ctx.fillStyle = g; ctx.fillRect(x - sd / 2, yb - sd, sd, sd); ctx.strokeStyle = "rgba(20,24,30,0.55)"; ctx.lineWidth = 1; ctx.strokeRect(x - sd / 2 + 0.5, yb - sd + 0.5, sd - 1, sd - 1); };
-    const bx = W * 0.19, pan = AP.balance(ctx, bx, benchY, 160 * s, PL.fmt(m, 0) + " g");
+    const bx = W * 0.19, pan = AP.balance(ctx, bx, benchY, Math.max(160*s,Math.min(W*.34,126)), PL.fmt(m, 0) + " g");
     cube(bx, pan, side);
     k.st.g = { bx, s }; pin(k.st, 0, bx + side / 2, pan - side / 2);   // 拉方塊右緣改體積
     const edge = pan - side - 9 * s;
@@ -41,7 +41,7 @@
     for (const d of [-1,1]) D.line(ctx, bx + d*side/2, edge - 4*s, bx + d*side/2, edge + 4*s, PL.col("text"), 1.4);
     TX(ctx, "邊長 " + PL.fmt(Math.cbrt(V),2) + " cm", bx, edge - 13*s, 11, "center");
     TX(ctx, "① 秤質量", bx, edge - 40*s, 11.5, "center");
-    const tx0 = W * 0.42, tx1 = W - 24 * s, tTop = benchY - 236 * s, wTop = benchY - 196 * s, tb = benchY - 8 * s;
+    const tx0 = W * 0.42, tx1 = W - 24 * s, tTop = W<550?Math.max(78,benchY-270*s):benchY-236*s, wTop = W<550?tTop+52*s:benchY-196*s, tb = benchY - 8 * s;
     ctx.fillStyle = PL.theme.isLight() ? "rgba(110,180,225,0.32)" : "rgba(60,130,180,0.4)"; ctx.fillRect(tx0, wTop, tx1 - tx0, tb - wTop);
     for (let i = 0; i < 70; i++) { ctx.fillStyle = ["#b89c78", "#8f7a60", "#d8c4a0"][i % 3]; ctx.beginPath(); ctx.arc(tx0 + 4 * s + ((i * 53) % 97) / 97 * (tx1 - tx0 - 8 * s), tb - 3 * s - (i % 4) * 2 * s, 3 * s, 0, PL.TAU); ctx.fill(); }
     [0.1, 0.86, 0.93].forEach((q, j) => { const px = tx0 + (tx1 - tx0) * q; ctx.strokeStyle = "rgba(60,150,80,0.85)"; ctx.lineWidth = 3 * s; ctx.lineCap = "round"; for (let b = -1; b <= 1; b++) { ctx.beginPath(); ctx.moveTo(px + b * 4 * s, tb - 4 * s); ctx.quadraticCurveTo(px + b * 10 * s + Math.sin(t * 1.5 + j + b) * 6 * s, tb - 50 * s, px + b * 6 * s + Math.sin(t * 1.5 + j + b) * 10 * s, tb - (80 - j * 18 + b * 8) * s); ctx.stroke(); } });
@@ -57,21 +57,22 @@
     const Wt = m * 9.8e-3, Bf = Math.min(m, V) * 9.8e-3, cy = top + side / 2;
     const forces = [["↓ 重力", Wt, "danger"], ["↑ 浮力", Bf, "accent-2"]];
     if (rho > 1) forces.push(["↑ 支持力", Wt - Bf, "ok"]);
-    AP.infoCard(ctx,W*.018,59*s,W*.37,16*s+30*s*forces.length);
+    const forceTop=W<500?36:Math.max(61,59*s), lineH=Math.max(20,30*s);
+    AP.infoCard(ctx,W*.018,forceTop,W*.384,lineH*forces.length+9);
     forces.forEach(([name, force, col], i) => {
-      const y = (88 + 30*i)*s, color = PL.col(col), x = ox + side/2 + 19*s;
+      const y = forceTop+lineH*(i+.81)+2, color = PL.col(col), x = ox + side/2 + 19*s;
       TX(ctx, name, W*.034, y, 11, "left", color);
-      TX(ctx, PL.fmt(force, 2) + " N", W*.37, y, 11, "right", color);
-      const d = (i === 0 ? 1 : -1) * 34*s*force/Wt;
+      TX(ctx, PL.fmt(force, 2) + " N", W*.39, y, 11, "right", color);
+      const d = (i === 0 ? 1 : -1)*Math.min(34*s,side*.5+6)*force/Wt;
       const px = i === 1 ? ox - side/2 - 19*s : i === 0 ? x : ox, py = i === 2 ? tb : i === 0 ? cy : top + side - side*Math.min(1,rho)/2;
       if (Math.abs(d) > 1) D.arrow(ctx, px, py, px, py+d, {color, width:2.3, head:Math.min(7,Math.abs(d)*.4)});
     });
-    TX(ctx, "② 放進水裡", ox, Math.min(tTop,top) - 24*s, 11.5, "center");
+    TX(ctx, "② 放進水裡", ox, Math.min(tTop,top) - 17*s, 11.5, "center");
     const verdict = rho < 1 ? "密度比水小 → 浮在水面，沒入 " + PL.fmt(rho*100, 2) + "%" : rho === 1 ? "物體與水的密度相等 → 懸浮" : "密度比水大 → 沉到底";
     const density="ρ = "+PL.fmt(rho,3)+" g/cm³",result=density+"　"+verdict;
     const wrap=D.labelWidth(ctx,result,11.5,"700")>W-20;
     if(wrap)TX(ctx,density,W-18*s,44*s+18,11.5,"right",PL.col("accent-2"));
-    TX(ctx,wrap?verdict:result,W/2,benchY+46*s,11.5,"center");
+    D.text(ctx,wrap?verdict:result,W/2,benchY+Math.max(23,46*s),{size:11.5,align:"center",maxWidth:W-22,color:PL.col("text"),weight:"700"});
     TX(ctx, "ρ = m / V = " + PL.fmt(m, 0) + " g ÷ " + PL.fmt(V, 0) + " cm³", W - 18 * s, 44 * s, 12, "right");
     label(ctx, 20, 18, "物體密度", PL.fmt(rho, 3) + " g/cm³", c);
   };
@@ -104,8 +105,8 @@
       AP.cord(ctx, cx + sd * (R + 8 * s), cy, far, gy - HL * 0.62);
       for (let i = n - 1; i >= 0; i--) horse(ctx, x0 + sd * (HL * 0.45 + i * HL * 1.05), gy, HL, sd, ph + i * 1.3 + (sd > 0 ? 0.7 : 0));
       const ax = cx + sd*(R + 66*s);
-      D.arrow(ctx, ax, cy - 42*s, ax + sd*(15 + 88*F/24.312)*s, cy - 42*s, {color:PL.col("danger"),width:2.5,head:7});
-      if (need > 3) TX(ctx, "×" + need + " 匹", far + sd * 20 * s, gy - HL - 20 * s, 12, sd < 0 ? "left" : "right");
+      D.arrow(ctx, ax, cy - 50*s, ax + sd*(15 + 88*F/24.312)*s, cy - 50*s, {color:PL.col("danger"),width:2.5,head:7});
+      if (need > 3) TX(ctx, "×" + need + " 匹", far + sd * 20 * s, gy - HL - 15 * s, 12, sd < 0 ? "left" : "right");
     });
     for (let i = 0; i < 14; i++) { const a = i * PL.TAU / 14, l = (6 + 22 * p / 101.3) * s, r1 = R + 6 * s + l; D.arrow(ctx, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * (R + 4 * s), cy + Math.sin(a) * (R + 4 * s), { color: "#2f7fd8", width: 1.6, head: 5 }); }
     const g = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
@@ -114,8 +115,8 @@
     AP.brass(ctx, cx - 3 * s, cy - R - 4 * s, 6 * s, R * 2 + 8 * s);
     AP.steel(ctx, cx - 2 * s, cy - R - 16 * s, 4 * s, 12 * s, 8); ctx.fillStyle = "rgb(200,50,40)"; ctx.fillRect(cx - 7 * s, cy - R - 18 * s, 14 * s, 4 * s);
     ctx.strokeStyle = "rgb(150,156,166)"; ctx.lineWidth = 3 * s; [-1, 1].forEach(sd => { ctx.beginPath(); ctx.arc(cx + sd * (R + 5 * s), cy, 5 * s, 0, PL.TAU); ctx.stroke(); });
-    TX(ctx, "球內抽成真空", cx, cy - R - 28 * s, 10.5, "center");
-    const mx0 = W - 270 * s, my0 = 62 * s, mw = 248 * s, mh = 112 * s;
+    TX(ctx,"球內抽成真空",W<555?W*.285:cx,cy-R-49*s,11,"center");
+    const mw=Math.min(W*.474,Math.max(168,248*s)), mx0=W-mw-22*s,my0=Math.max(44,62*s),mh=Math.max(74,112*s);
     AP.infoCard(ctx, mx0, my0, mw, mh);
     AP.poly(ctx, [{ x: mx0 + 10 * s, y: my0 + mh - 8 * s }, { x: mx0 + mw * 0.72, y: my0 + 12 * s }, { x: mx0 + mw - 10 * s, y: my0 + mh - 8 * s }], L ? "#9aa8a0" : "#4a5650");
     AP.poly(ctx, [{ x: mx0 + mw * 0.65, y: my0 + 21 * s }, { x: mx0 + mw * 0.72, y: my0 + 12 * s }, { x: mx0 + mw * 0.75, y: my0 + 21 * s }], "#fff");
@@ -126,7 +127,7 @@
     D.disc(ctx,fx,fy,6*s,{fill:"#e0473c",stroke:"#fff"});
     // 登山的人沿山坡拖（海拔）；半球的拉環左右拖（大小）。標示往右移，避開把手
     k.st.g = { cx, s, x0: mx0 + 10 * s, w: mw * 0.72 - 10 * s }; pin(k.st, 0, fx, fy); pin(k.st, 1, cx + R + 5 * s, cy);
-    TX(ctx,"5 km",mx0+mw-8*s,my0+28*s,10,"right");
+    TX(ctx,"5 km",mx0+mw-10*s,my0+mh-14*s,10.5,"right");
     TX(ctx, "海拔 " + PL.fmt(alt, 0) + " m：大氣壓 p = " + PL.fmt(p, 1) + " kPa", W - 18 * s, 44 * s, 11.5, "right");
     TX(ctx, "每側拉力 F = p × " + PL.fmt(A,2) + " m² = " + PL.fmt(F,2) + " kN", W/2, H-57*s,11.5,"center");
     TX(ctx, "每側 " + need + " 匹　每匹約 0.75 kN", W/2,H-22*s,11,"center");
@@ -147,7 +148,7 @@
     const { ctx, W, H, a: r, b: gam, t, s, c, v: hh, st } = k;
     const L = isL(), benchY = H * 0.88;
     AP.labRoom(ctx, W, H, benchY, {});
-    const dx0 = W * 0.12, dx1 = W * 0.6, dTop = benchY - 64 * s, wy = benchY - 40 * s, tubeTop0 = 100 * s;
+    const dx0 = W * 0.12, dx1 = W * 0.6, dTop = benchY - 64 * s, wy = benchY - 40 * s, tubeTop0 = Math.max(94,104*s);
     ctx.fillStyle = L ? "rgba(110,180,225,0.34)" : "rgba(60,130,180,0.42)"; ctx.fillRect(dx0, wy, dx1 - dx0, benchY - 4 * s - wy);
     const hc = rr => 2 * gam * 0.94 / (9800 * rr * 1e-3) * 100, rs = [r * 2, r, r / 2];
     const heq = rs.map(hc), ppc = (wy - tubeTop0 - 40*s)/Math.max(7,heq[2]);
@@ -167,7 +168,7 @@
     if(st.running || st.dt || lift) st.balance=false;
     const heights=st.balance?heq:st.hs;
     k.cv.state = { hs: heights, lift, scale: s, equilibrium:!!st.balance };
-    const cy = H*.62, statsX = W*.806, ww = W*.349;
+    const cy=H*.601, statsX=W*.80, ww=W*.366;
     AP.infoCard(ctx,statsX-ww/2,cy,ww,H*.273);
     TX(ctx,W<550?"r (mm)":"半徑 (mm)",statsX-ww*.24,cy+H*.055,10,"center");
     TX(ctx,W<550?"h (cm)":st.balance?"平衡 h (cm)":"實測 h (cm)",statsX+ww*.23,cy+H*.055,10,"center");
@@ -195,13 +196,13 @@
       // 還在爬升時，用虛線標出最後會停的高度：先預測，再看水爬上去
       if (lift === 0) D.line(ctx,x-31*s,eqTop,x+31*s,eqTop,sel?PL.col("warn"):PL.col("text"),1.8,[4,3]);
       const yy = cy+H*(.112+.061*i), col=sel?PL.col("warn"):PL.col("text");
-      TX(ctx, ["2r", "r", "r/2"][i], x, benchY+25*s, 11, "center",col);
+      TX(ctx, ["2r", "r", "r/2"][i], x, H-11, 11, "center",col);
       TX(ctx, PL.fmt(rr, 3),statsX-ww*.24,yy,10.5,"center",col);
       TX(ctx, PL.fmt(h,2),statsX+ww*.23,yy,10.5,"center",col);
     });
     if (st.grips) st.grips[0].place(dx1 - 34 * s, tubeTop + 19 * s);   // 抓管架右端（左端靠畫布邊，提示文字會被切掉）
     st.geo = { y0: tubeTop0 + 19 * s, max: 60 * s };
-    if (lift===0) TX(ctx,st.balance?"平衡水柱":"虛線為平衡高度",W*.385,71*s,11,"center");
+    if (lift===0) TX(ctx,st.balance?"平衡水柱":"虛線為平衡高度",W*.30, tubeTop0-18,11,"center");
     ctx.strokeStyle = "rgba(210,240,255,0.9)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(dx0, wy); ctx.lineTo(dx1, wy); ctx.stroke();
     ctx.fillStyle = "rgba(220,240,250,0.12)"; ctx.fillRect(dx0, dTop, dx1 - dx0, benchY - 4 * s - dTop);
     ctx.strokeStyle = L ? "rgba(70,110,140,0.85)" : "rgba(200,226,240,0.8)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(dx0, dTop); ctx.lineTo(dx0, benchY - 4 * s); ctx.lineTo(dx1, benchY - 4 * s); ctx.lineTo(dx1, dTop); ctx.stroke();
@@ -212,7 +213,7 @@
     if (sink) AP.bubbles(ctx,sx-10*s,wy+2,20*s,14*s,t,3,{seed:3});
     TX(ctx,sink?"水黽下沉":"水黽",dx1-4*s,wy-30*s,9.5,"right",sink?PL.col("warn"):PL.col("text"));
     const liq = gam < 0.03 ? "酒精或肥皂水" : gam < 0.06 ? "加了清潔劑的水" : gam < 0.08 ? "清水（約 0.072）" : "表面張力更大的液體";
-    const ix = statsX, iy = H * 0.36, ir = 68 * s;
+    const ix=statsX,iy=H*.354,ir=Math.max(39,68*s);
     ctx.save(); ctx.beginPath(); ctx.arc(ix, iy, ir, 0, PL.TAU); ctx.fillStyle = L ? "#f7fbfd" : "#1a2230"; ctx.fill(); ctx.clip();
     noteC(ctx, L ? "#f7fbfd" : "#1a2230", ix - ir * 0.7, iy - ir * 0.7, ir * 1.4, ir * 1.4);
     const iw = ir * 0.9;
@@ -222,10 +223,10 @@
     ctx.strokeStyle = L ? "rgba(70,90,110,0.7)" : "rgba(200,220,240,0.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ix, iy, ir, 0, PL.TAU); ctx.stroke();
     const al = (10 + 260 * gam) * s;
     [-1, 1].forEach(sd => D.arrow(ctx, ix + sd * iw / 2, iy - 6 * s, ix + sd * iw / 2, iy - 6 * s - al, { color: "#e0473c", width: 2.2, head: 6 }));
-    TX(ctx, "放大：凹液面", ix, iy + ir + 16 * s, 10.5, "center");
-    TX(ctx, "表面張力沿管壁往上拉", ix, iy - ir - 10 * s, 10.5, "center", "#e0473c");
+    TX(ctx, "放大：凹液面", ix, iy+ir+Math.max(16,16*s), 10.5, "center");
+    TX(ctx,W<550?"張力沿管壁上拉":"表面張力沿管壁往上拉",ix,iy-ir-13*s,11,"center","#e0473c");
     TX(ctx, "液體：" + liq, W - 16 * s, 44 * s, 11, "right");
-    TX(ctx, "h = 2γ cos θ / (ρgr)", statsX,benchY+25*s,11,"center");
+    TX(ctx,"h = 2γ cos θ / (ρgr)",statsX,H-11,11,"center");
     label(ctx, 20, 18, "平衡高度", PL.fmt(hh, 2) + " cm", c);
   };
 
@@ -245,7 +246,7 @@
   Object.keys(LABS).forEach(id => PL.register(id, { build(root) {
     let capillary;
     const api = PL.bench.instrument(root, id, LABS[id], {
-      caption: CAP[id], draw: SC[id],
+      caption: CAP[id], draw: SC[id], minH: id==="density-lab"?294:id==="atmospheric-pressure"?276:294,
       input() { if (capillary) capillary.st.balance = false; },
       attach(st, B) {
         if (id === "surface-tension") {

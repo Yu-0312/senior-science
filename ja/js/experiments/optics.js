@@ -34,7 +34,7 @@
    */
   PL.register("snell", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap,.66,780,{minH:254});
     const sTh = PL.ui.slider(L.controls, { label: "入射角 θ₁", min: 0, max: 89, step: 1, value: 35, unit: "°", digits: 0, onInput: () => draw() });
     const sN1 = PL.ui.slider(L.controls, { label: "媒質 1 の屈折率 n₁", min: 1, max: 2.4, step: 0.05, value: 1, unit: "", digits: 2, onInput: () => draw() });
     const sN2 = PL.ui.slider(L.controls, { label: "媒質 2 の屈折率 n₂", min: 1, max: 2.4, step: 0.05, value: 1.5, unit: "", digits: 2, onInput: () => draw() });
@@ -60,7 +60,7 @@
       const A = PL.apparatus;
       const cx = W / 2, cy = H * 0.5;
       cx0 = cx; cy0 = cy;
-      const R = Math.min(W*.261,H*.38);
+      const R = Math.min(W*.245,H*.35);
       const th1 = sTh.get() * Math.PI / 180, n1 = sN1.get(), n2 = sN2.get();
       const t = clock.t;
 
@@ -77,19 +77,19 @@
       // 界面與法線
       D.line(ctx, cx - R, cy, cx + R, cy, PL.theme.pale(0.5), 1.6);
       D.line(ctx, cx, cy - R - 6, cx, cy + R + 6, PL.theme.pale(0.34), 1, [5, 4]);
-      D.text(ctx, "法線", cx + 6, cy - R - 10, { color: PL.col("text-faint"), size: 10 });
-      D.text(ctx, "n₁ = " + PL.fmt(n1, 2), cx - R - 4, cy - 12, { color: PL.col("accent-2"), size: 12, align: "right" });
-      D.text(ctx, "n₂ = " + PL.fmt(n2, 2), cx - R - 4, cy + 20, { color: MC(), size: 12, align: "right" });
+      D.text(ctx, "法線", cx + 19, cy - R - 10, { color: PL.col("text-faint"), size: 10 });
+      D.text(ctx, "n₁ = " + PL.fmt(n1, 2), cx - R - 12, cy - (th1>1.05?76:20), { color: PL.col("accent-2"), size: 12, align: "right" });
+      D.text(ctx, "n₂ = " + PL.fmt(n2, 2), cx - R - 12, cy + 24, { color: MC(), size: 12, align: "right" });
 
       const Ln = R * 0.98;
       // 雷射筆放在入射線的外端，筆身指向盤心
       const ix = cx - Ln * Math.sin(th1), iy = cy - Ln * Math.cos(th1);
-      A.laser(ctx,ix,iy,Math.atan2(cy-iy,cx-ix),{len:Math.min(45,H*.11)});
+      A.laser(ctx,ix,iy,Math.atan2(cy-iy,cx-ix),{len:Math.min(45,H*.109)});
       grip.place(ix, iy);
 
       const sinth2 = n1 * Math.sin(th1) / n2;
-      const tir = sinth2 > 1;
-      const th2 = tir ? 0 : Math.asin(sinth2);
+      const tir = sinth2 > 1+1e-12;
+      const th2 = tir ? 0 : Math.asin(Math.min(1,sinth2));
       const Rf = tir ? 1 : fresnel(n1, n2, th1, th2);
       const rx = cx + Ln * Math.sin(th1), ry = cy - Ln * Math.cos(th1);
       const tx = cx + Ln * Math.sin(th2), ty = cy + Ln * Math.cos(th2);
@@ -119,7 +119,7 @@
         D.text(ctx,"屈折 "+PL.fmt(th2*deg,1)+"°",W-12,cy+40,{align:"right",size:12,weight:"700",color:MC()});
         rTh2.set(th2 * 180 / Math.PI, 1);
       } else {
-        D.text(ctx, "全反射！", cx + 10, cy + 30, { color: PL.col("danger"), size: 13 });
+        D.text(ctx,"全反射！",W-12,cy+40,{color:PL.col("danger"),size:13,align:"right",weight:"700"});
         rTh2.set("全反射");
       }
       rTIR.set(n1 > n2 ? Math.asin(n2 / n1) * 180 / Math.PI : "該当なし");
@@ -131,9 +131,9 @@
       PL.motion.flow(ctx, [[ix, iy], [cx, cy]], t * v1, { gap: v1 / f, r: 2.6, front: true });
       if(Rf>0) PL.motion.flow(ctx, [[cx, cy], [rx, ry]], (t - tHit) * v1, { gap: v1 / f, r: 2.2, alpha: 0.2 + 0.8 * Rf, front: true });
       if (!tir) PL.motion.flow(ctx, [[cx, cy], [tx, ty]], (t - tHit) * v2, { gap: v2 / f, color: PL.theme.isLight() ? "#c2185b" : "#ffd1e3", r: 2.4, alpha: 0.25 + 0.75 * (1 - Rf), front: true });
-      D.text(ctx, "光の速さ v = c/n", cx - R - 4, cy + 44, { color: PL.col("text-faint"), size: 10.5, align: "right" });
-      D.text(ctx, "媒質 1：" + (1 / n1).toFixed(2) + " c", cx - R - 4, cy + 60, { color: PL.col("text-faint"), size: 10.5, align: "right" });
-      D.text(ctx, "媒質 2：" + (1 / n2).toFixed(2) + " c", cx - R - 4, cy + 76, { color: PL.col("text-faint"), size: 10.5, align: "right" });
+      D.text(ctx, W<510?"v = c/n":"光の速さ v = c/n", cx - R - 12, cy + 44, { color: PL.col("text-faint"), size: 10.5, align: "right" });
+      D.text(ctx, (W<510?"v₁ = ":"媒質 1：") + (1 / n1).toFixed(2) + " c", cx - R - 12, cy + 60, { color: PL.col("text-faint"), size: 10.5, align: "right" });
+      D.text(ctx, (W<510?"v₂ = ":"媒質 2：") + (1 / n2).toFixed(2) + " c", cx - R - 12, cy + 76, { color: PL.col("text-faint"), size: 10.5, align: "right" });
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
@@ -157,7 +157,7 @@
   PL.register("lens", { build(root) {
     // 光具座需要橫向寬畫面：參數整列移到畫布下方，透鏡、物與像才放得下
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
-    const cv = PL.canvas.create(L.canvasWrap, 0.58);
+    const cv = PL.canvas.create(L.canvasWrap,.58,780,{minH:292});
     const BENCH_CM = 120, LENS_CM = 45, OBJ_H_CM = 12;
     const sType = PL.ui.select(L.controls, { label: "レンズ", value: "conv", mode: true, options: [{ value: "conv", label: "凸レンズ（光を集める）" }, { value: "div", label: "凹レンズ（光を広げる）" }], onChange: draw });
     const sF = PL.ui.slider(L.controls, { label: "焦点距離 |f|", min: 8, max: 30, step: 1, value: 15, unit: "cm", digits: 0, onInput: draw });
@@ -197,7 +197,7 @@
       const x1 = 44, x2 = W - 44, pxPerCm = (x2 - x1) / BENCH_CM;
       gx1 = x1; gPx = pxPerCm;
       const X = cm => x1 + cm * pxPerCm;
-      const cy=Math.round(H*.46),railTop=H-36;
+      const tight=W<530,cy=Math.round(H*.485),railTop=H-36;
       cv.calibrate(pxPerCm, "cm");
 
       const hoPx = OBJ_H_CM * pxPerCm;          // 物高（畫面像素）
@@ -238,11 +238,11 @@
       // 蠟燭（物）：光軸通過燭台底面，像才會清楚地倒在光軸另一側
       A.carrier(ctx, xo, railTop, cy);
       A.candle(ctx, xo, cy, { h: hoPx-13, r: Math.max(4, hoPx * 0.16) });
-      D.text(ctx, "p = "+u+" cm", xo, cy-hoPx-22, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
+      D.text(ctx, "p = "+u+" cm", tight?W-52:xo, tight?21:cy-hoPx-22, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
 
       // 光屏
-      const half=Math.min(cy-38,Math.max(52,hoPx+8));
-      const hs=Math.min(cy-32,railTop-cy-8,Math.max(55,imgH+9));
+      const half=Math.min(cy-57,Math.max(52,hoPx+8));
+      const hs=Math.min(cy-60,railTop-cy-8,Math.max(55,imgH+9));
       if (screenCm !== null) {
         const xs = X(screenCm);
         const sharp = offRail ? 0.25 : 1;
@@ -250,12 +250,12 @@
         A.screen(ctx, xs, cy, 30, 2*hs, c => {
           if(imgH>1&&!offRail) A.projectedFlame(c,xs,cy+.72*imgH,Math.min(imgH,85),true,sharp);
         });
-        D.text(ctx, offRail ? "スクリーン（レールの端に着いた）" : "スクリーン", xs, cy-hs-10, {
+        D.text(ctx,offRail?(tight?"レール端":"スクリーン（レールの端に着いた）"):"スクリーン",Math.min(W-(offRail?62:34),Math.max(xs,xL+68)),cy-hs-10,{
           color: offRail ? PL.col("danger") : PL.col("text-dim"), size: 10, align: "center"
         });
       }
 
-      marks.forEach(([lab, fx]) => D.text(ctx, lab, fx, cy + 21, { color: PL.col("text-dim"), size: 10, align: "center", weight: "600" }));
+
 
       // 透鏡
       A.carrier(ctx, xL, railTop, cy+half);
@@ -278,7 +278,7 @@
       const yC = Math.abs(Fc - xo) > 1 ? rayY + (cy - rayY) * (xL - xo) / (Fc - xo) : NaN;
       const hasC = isFinite(yC) && Math.abs(yC - cy) < half;
       // 光線裁在導軌上方：射穿檯面的線只會讓畫面變亂，也不是真的會發生的事
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0,screenCm===null?W:X(screenCm),railTop-2); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(0,30,screenCm===null?W:X(screenCm),railTop-32); ctx.clip();
       D.line(ctx, xo, rayY, Atop.x, Atop.y, RAY, 1.8);          // 平行光軸入射
       D.line(ctx, xo, rayY, xL, cy, RAY, 1.8);                   // 通過光心
       const far = Math.max(W, H) * 1.6;
@@ -302,17 +302,26 @@
       // 虛像：把反向延長線畫成虛線，並說明光屏接不到
       if(real&&!offRail&&imgH<=hs) D.disc(ctx,xi,cy+imgH,3.4,{fill:MC(),stroke:"#fff"});
       if(img&&!real) {
-        const visible=img.x>8&&img.y>24;
+        const visible=img.x>8&&img.y>31;
+        ctx.save();ctx.beginPath();ctx.rect(0,29,W,railTop-30);ctx.clip();
         D.line(ctx, Atop.x, Atop.y, img.x, img.y, DASH, 1.2, [5, 4]);
         D.line(ctx, xL, cy, img.x, img.y, DASH, 1.2, [5, 4]);
         if (hasC) D.line(ctx, xL, yC, img.x, yC, DASH, 1.2, [5, 4]);
         if(visible) D.arrow(ctx,img.x,cy,img.x,img.y,{color:MC(),width:2.4,dash:[4,3]});
-        D.text(ctx,visible?"虚像はスクリーンに映らない。レンズの反対側からのぞいて見る":"像は視野の外です",W/2,H-7,{
-          color: PL.col("text-dim"), size: 11, align: "center"
+        ctx.restore();
+        D.text(ctx,visible?(tight?"虚像は投影できない。反対側から観察しよう":"虚像はスクリーンに映らない。レンズの反対側からのぞいて見る"):"像は視野の外です",W*.66,railTop-15,{
+          color: PL.col("text-dim"),size:11,align:"center",maxWidth:W*.625
         });
       }
 
       // ---- 讀數 ----
+      for(const [lab,x] of marks){
+        const blocked=Math.abs(x-xo)<18 || real && Math.abs(x-xi)<15;
+        const dir=blocked?(x<xL?-1:1):0;
+        const y=cy+22+(blocked?11:0);
+        if(blocked)D.line(ctx,x,cy+4,x+12*dir,y-11,PL.col("text-dim"),1);
+        D.text(ctx,lab,x+13*dir,y,{color:PL.col("text"),size:10.5,align:"center",weight:"700"});
+      }
       D.text(ctx,isFinite(v)?"q = "+PL.fmt(v,1)+" cm     m = "+PL.fmt(m,2):"平行光線になって出ていく",14,21,{size:12,weight:"700",color:MC()});
       if (!isFinite(v)) {
         rQ.set("像はできない"); rM.set("—"); rType.set("平行光線になって出ていく");
@@ -330,7 +339,7 @@
   /* 面鏡成像 —— 同樣改成光具座上的實物配置，單位為公分 */
   PL.register("mirror", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
-    const cv = PL.canvas.create(L.canvasWrap, 0.58);
+    const cv = PL.canvas.create(L.canvasWrap,.58,780,{minH:278});
     const BENCH_CM = 120, MIRROR_CM = 104, OBJ_H_CM = 12;
     const sType = PL.ui.select(L.controls, { label: "鏡", value: "concave", mode: true, options: [{ value: "concave", label: "凹面鏡（光を集める）" }, { value: "convex", label: "凸面鏡（光を広げる）" }], onChange: draw });
     const sF = PL.ui.slider(L.controls, { label: "焦点距離 |f|", min: 8, max: 30, step: 1, value: 18, unit: "cm", digits: 0, onInput: draw });
@@ -358,7 +367,7 @@
       const x1 = 44, x2 = W - 44, pxPerCm = (x2 - x1) / BENCH_CM;
       gx1 = x1; gPx = pxPerCm;
       const X = cm => x1 + cm * pxPerCm;
-      const cy = Math.round(H*.46), railTop=H-36;
+      const cy=Math.round(H*.49),railTop=H-36;
       cv.calibrate(pxPerCm, "cm");
 
       const hoPx = OBJ_H_CM * pxPerCm;
@@ -378,17 +387,18 @@
       D.text(ctx, concave ? "凹面鏡" : "凸面鏡", xm, cy - half - 10, { color: MC(), size: 11, align: "center" });
 
       // 焦點與曲率中心
+      const marks=[];
       [[1, "F"], [2, "C"]].forEach(([k, lab]) => {
         const fx = xm - k * f;
         if (fx < x1 || fx > x2) return;
         D.line(ctx, fx, cy - 7, fx, cy + 7, PL.theme.pale(0.75), 1.6);
-        D.text(ctx, lab, fx, cy + 21, { color: PL.col("text-dim"), size: 10, align: "center", weight: "600" });
+        marks.push([lab,fx]);
       });
 
       // 物（蠟燭）
       A.carrier(ctx, xo, railTop, cy);
       A.candle(ctx, xo, cy, { h: hoPx-13, r: Math.max(4, hoPx * 0.16) });
-      D.text(ctx, "p = "+u+" cm", xo, cy-hoPx-22, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
+      D.text(ctx, "p = "+u+" cm", W-54, 23, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
 
       // 光路
       const rayY = cy - hoPx;
@@ -404,7 +414,7 @@
       // 像距由近軸公式決定；斜射線僅畫出實際打在鏡面上的部分。
       const y3=img?img.y-cy:Infinity;
       if(Math.abs(y3)<half) hits.push(surface(y3));
-      ctx.save(); ctx.beginPath(); ctx.rect(2,4,W-4,railTop-8);ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(2,30,W-4,railTop-34);ctx.clip();
       for(const P of hits){
         const point=[P.x,P.y];
         const slope=img?(img.y-P.y)/(img.x-P.x):-hoPx/(u*pxPerCm);
@@ -418,6 +428,12 @@
       }
       ctx.restore();
       grip.place(xo,cy-hoPx*.45);
+      for(const [lab,x] of marks){
+        const blocked=Math.abs(x-xo)<18 || img&&Math.abs(x-img.x)<14;
+        const dx=blocked?(x<xo?-14:14):0;
+        if(blocked)D.line(ctx,x,cy+4,x+dx,cy+23,PL.col("text-dim"),1);
+        D.text(ctx,lab,x+dx,cy+(blocked?35:22),{color:PL.col("text"),size:11,align:"center",weight:"700"});
+      }
       if(img) {
         if(finite) {
           D.arrow(ctx,img.x,cy,img.x,img.y,{color:MC(),width:3,dash:virtual?[4,3]:null});
@@ -425,7 +441,7 @@
         }
         const name=finite?(virtual?"虚像":"実像"):"像は視野の外です";
         D.text(ctx,name+"   q = "+PL.fmt(vcm,1)+" cm",14,23,{color:MC(),size:12,weight:"700"});
-        if(virtual) D.text(ctx,"虚像は鏡の後ろにできるので、スクリーンに映らない",14,42,{color:PL.col("text-dim"),size:11});
+        if(virtual) D.text(ctx,W<560?"鏡の後ろの虚像は投影できない":"虚像は鏡の後ろにできるので、スクリーンに映らない",14,45,{color:PL.col("text-dim"),size:11});
         rQ.set(vcm,1); rM.set(m,2); rType.set(imageOf(m));
       } else {
         D.text(ctx,"反射すると平行光線になる",14,23,{color:MC(),size:12,weight:"700"});
@@ -1038,21 +1054,22 @@
    */
   PL.register("diffraction", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap,.66,820,{minH:362});
     const sA = PL.ui.slider(L.controls, { label: "スリットの幅 a", min: 20, max: 120, step: 5, value: 60, unit: "μm", digits: 0, onInput: () => draw() });
     const sLam = PL.ui.slider(L.controls, { label: "波長 λ", min: 400, max: 700, step: 10, value: 550, unit: "nm", digits: 0, onInput: () => draw() });
-    PL.ui.note(L.controls, "スリットが狭く、波長が長いほど、中央の明線は広く、回折がはっきりします。1 番目の暗線は a sinθ = λ の位置、スクリーンは 2 m 先です。");
+    PL.ui.note(L.controls, "微調整つまみで幅 a を変えよう。スリットが狭いほど、波長が長いほど中央の明線は広がる。第 1 暗線の条件は a sinθ = λ。スクリーンは 2 m 先にある。");
     const rW = PL.ui.readout(L.readouts, { label: "中央の明線の半分の幅 λL/a", unit: "mm" });
     const rTh = PL.ui.readout(L.readouts, { label: "1 番目の暗線の角度 θ", unit: "°" });
     const UM = 1.2, MM = 80;                          // 光屏位置的顯示範圍（內部單位）；1 單位 = 80 mm（L = 2 m）
     /*
-     * 狹縫寬在畫面上的開口：刻意畫得比真實比例大，讓上刀片可以用手拖。
-     * 開口占板高 GAP0 ~ GAP0 + GAPK；拖曳把手就是下刀片的邊緣。
+     * 狹縫寬在畫面上的開口：刻意畫得比真實比例大，呈現上下刀片的位置。
+     * 開口占板高 GAP0 ~ GAP0 + GAPK；把手位在微調輪的指標。
      */
     const GAP0 = 0.08, GAPK = 0.42;
-    let gCy = 0, gPlate = 100;
-    const grip = PL.ui.handle(cv, { slider: sA, label: "スリットの刃（幅）",
-      toValue: (x, y) => 20 + ((2 * (y - 15 - gCy) / gPlate) - GAP0) / GAPK * 100 });
+    let wheelX=0,wheelY=0;
+    const dial=2*Math.PI/3;
+    const grip=PL.ui.handle(cv,{slider:sA,label:"スリットの微調整つまみ（回して幅を変える）",
+      toValue:(x,y)=>70+50*Math.atan2(x-wheelX,wheelY-y)/dial});
     /*
      * 播放時：雷射的平面波前一道道打到狹縫板，只有開口那一段穿過去，
      * 之後以狹縫為中心向外擴散成弧形波前（惠更斯）。
@@ -1070,9 +1087,9 @@
       const sh = Math.round(H * 0.42), tableY = sh - 6, railY = tableY - 26, cyB = Math.round((16 + railY - 22) / 2);
       AP.labStrip(ctx, W, sh, tableY, {});
       AP.bench(ctx, 18, W - 18, railY, { pxPerCm: 5 });
-      const lx = 100, sx = Math.round(W * 0.34), scx = W - 60, hS = (railY - 22 - cyB) * 2, sc = (hS / 2 - 4) / UM;
+      const lx=89, sx=Math.round(Math.max(150,W*.34)), scx = W - 60, hS = (railY - 22 - cyB) * 2, sc = (hS / 2 - 4) / UM;
       const plateH = (railY - 16 - cyB) * 1.4, gapPx = plateH * (GAP0 + GAPK * (a - 20) / 100);
-      gCy = cyB; gPlate = plateH;
+      wheelX=sx-49;wheelY=cyB+Math.min(47,railY-cyB-31);
       // 光走過的距離：沒按過播放（t = 0）就當作已經是穩定狀態
       const t = clock.t, played = t > 0, V = 170, sFront = played ? t * V : Infinity;
       const ox = sx + 4, Ldist = scx - 11 - ox, s2 = sFront - (ox - lx);
@@ -1114,9 +1131,23 @@
       ctx.restore();
       AP.slitPlate(ctx, sx, cyB, plateH, [0], gapPx, col);
       AP.carrier(ctx, sx, railY, cyB + plateH / 2 + 14);
-      D.text(ctx, "単スリット a", sx, cyB - plateH / 2 - 7, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
-      // 把手放在下刀片邊緣下方一點：不蓋住開口，也不壓到上方的「單狹縫 a」標籤
-      grip.place(sx, cyB + gapPx / 2 + 15);
+      D.text(ctx,"a = "+a+" μm",sx,cyB-plateH/2-8, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      // 縫寬只佔幾個畫素。把刀片連到有刻度的微調輪，讓手指能轉到每一格。
+      const angle=dial*(a-70)/50, wx=wheelX,wy=wheelY;
+      AP.steel(ctx,wx,wy-3,sx-wx+2,6);
+      D.line(ctx,sx+7,cyB-gapPx/2,sx+12,cyB-gapPx/2,PL.col("text"),1.4);
+      D.line(ctx,sx+7,cyB+gapPx/2,sx+12,cyB+gapPx/2,PL.col("text"),1.4);
+      D.disc(ctx,wx,wy,27,{fill:"#344051",stroke:"#9aabbc",width:2});
+      D.disc(ctx,wx,wy,17,{fill:"#1e2635",stroke:"#56677a",width:1.4});
+      const at=(a,r)=>[wx+r*Math.sin(a),wy-r*Math.cos(a)];
+      for(let k=-10;k<=10;k++){
+        const th=dial*k/10,major=k%5===0;
+        D.line(ctx,...at(th,major?17:21),...at(th,24),major?"#eaf6ff":"#aabac9",major?1.8:1);
+      }
+      const tip=at(angle,20);
+      D.line(ctx,wx,wy,...tip,"#ffcc69",3);
+      AP.brassDisc(ctx,wx,wy,5);AP.brassDisc(ctx,...tip,4.4);
+      grip.place(...tip);
       // 光屏（側視）：屏面上的亮度就是 sinc² 分布
       const paper = AP.paperScreen(ctx, scx, cyB, 18, hS);
       AP.carrier(ctx, scx, railY, cyB + hS / 2 + 20);
@@ -1124,14 +1155,14 @@
       ctx.globalAlpha = 1;
       D.text(ctx, "スクリーン", scx - 16, paper.y + 10, { color: PL.col("text-dim"), size: 10, align: "right" });
       /* 中間：從正面看光屏的亮紋，橫軸與下方的強度曲線對齊 */
-      const gx = 44, gw = W - gx - 20, by = sh + 20, bh2 = 26;
+      const gx = 44, gw = W - gx - 20, by = sh + 26, bh2 = 26;
       // 中央亮紋的標尺要在暗色亮紋條「之前」畫：墨色對比是依底下已畫的東西判斷，
       // 先畫暗條的話，淺色台上這條標尺會被當成畫在暗底上而變成淺色、看不見
       const cxB = gx + gw / 2, hw = u1 / UM * gw / 2;
       if (hw < gw / 2 - 4) {
         D.line(ctx, cxB - hw, by - 4, cxB + hw, by - 4, PL.col("text-dim"), 1.2);
         D.line(ctx, cxB - hw, by - 7, cxB - hw, by - 1, PL.col("text-dim"), 1.2); D.line(ctx, cxB + hw, by - 7, cxB + hw, by - 1, PL.col("text-dim"), 1.2);
-        D.text(ctx, PL.fmt(u1*MM*2,1)+" mm",cxB-hw-5,by-2, { color: PL.col("text-dim"), align:"right", size: 9.5 });
+        D.text(ctx, PL.fmt(u1*MM*2,1)+" mm",cxB,by-10, { color: PL.col("text"), align:"center", size: 11,weight:"700" });
       }
       ctx.fillStyle = "rgb(18,20,26)"; ctx.fillRect(gx, by, gw, bh2);
       PL.theme.note(ctx, "rgb(18,20,26)", gx, by, gw, bh2);
@@ -1144,7 +1175,7 @@
       g.frame({ title: "回折の強さの分布 I ∝ sinc²", xlabel: "スクリーンの位置 (mm)" }); g.grid(6, 4);
       for(const sign of [-1,1]){
         const x=cxB+sign*hw;
-        D.line(ctx,x,by,x,gy,PL.theme.pale(.52),1,[3,3]);
+        D.line(ctx,x,by+bh2,x,by+bh2+6,PL.theme.pale(.52),1.3);
       }
       g.fn(x => I(x / MM), { color: col, width: 2.2, samples: 320 });
       g.vline(u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
@@ -1165,7 +1196,7 @@
    */
   PL.register("polarization", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.5);
+    const cv = PL.canvas.create(L.canvasWrap,.5,780,{minH:258});
     const sTh = PL.ui.slider(L.controls, { label: "2 枚の偏光板のなす角 θ", min: 0, max: 180, step: 1, value: 45, unit: "°", digits: 0, onInput: () => draw() });
     PL.ui.note(L.controls, "マリュスの法則：2 枚目を通ったあとの強さは I = I₀cos²θ。2 枚が垂直（90°）なら真っ暗です。");
     const rI = PL.ui.readout(L.readouts, { label: "通りぬける光の強さ I/I₀", unit: "" });
@@ -1181,8 +1212,8 @@
     const randAng = k => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return (x - Math.floor(x)) * Math.PI; };
     function draw(dt) {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const th = sTh.get() * Math.PI / 180, cy = H * 0.46, I = PL.cosd(sTh.get()) ** 2;
-      const p1x=W*.355,p2x=W*.607,r=Math.min(40,W*.077);
+      const th = sTh.get() * Math.PI / 180, cy = H * 0.49, I = PL.cosd(sTh.get()) ** 2;
+      const p1x=W*.348,p2x=W*.59,r=Math.min(40,W*.077);
       g2x = p2x; gcy = cy;
       const AP = PL.apparatus;
       /* 光具座上：光源箱 → 偏振片 1 → 偏振片 2 → 照度計 */
@@ -1211,19 +1242,19 @@
       // 通過偏振片2：只剩投影到它透光軸上的分量（cosθ 帶正負號，方向翻轉也照實畫）
       for (let x = p2x + 6; x < W - 100; x += 8) vec(x, th, A1 * Math.cos(th), eCol);
       ctx.restore();
-      const disc = (x, ang, lab) => { AP.polarizer(ctx, x, cy, r, ang); D.arrow(ctx, x, cy, x + r * 0.8 * Math.sin(ang), cy - r * 0.8 * Math.cos(ang), { color: PL.col("accent-2"), width: 2.2 }); D.text(ctx, lab, x, cy - r - 12, { color: PL.col("text"), size: 11, align: "center", weight: "700" }); };
-      disc(p1x, 0, "偏光板 1"); disc(p2x, th, "偏光板 2（θ=" + sTh.get() + "°）");
+      const disc = (x, ang, lab) => { AP.polarizer(ctx, x, cy, r, ang); D.arrow(ctx, x, cy, x + r * 0.8 * Math.sin(ang), cy - r * 0.8 * Math.cos(ang), { color: PL.col("accent-2"), width: 2.2 }); D.text(ctx, lab, x, cy-r-31, { color: PL.col("text"), size: 11, align: "center", weight: "700" }); };
+      disc(p1x,0,"偏光板 1");disc(p2x,th,W<490?"θ = "+sTh.get()+"°":"偏光板 2（θ="+sTh.get()+"°）");
       ctx.save();ctx.strokeStyle=MC();ctx.lineWidth=1.5;ctx.beginPath();
       ctx.arc(p2x,cy,r*.56,-Math.PI/2,th-Math.PI/2);ctx.stroke();ctx.restore();
       D.line(ctx,p2x,cy,p2x,cy-r*.8,PL.theme.pale(.7),1,[3,3]);
       grip.place(p2x + Math.sin(th) * (r + 6), cy - Math.cos(th) * (r + 6));
-      D.text(ctx, "自然光", (98 + p1x - r) / 2, cy + r + 4, { color: PL.col("text-dim"), size: 10.5, align: "center" });
-      D.text(ctx, "直線偏光", (p1x + p2x) / 2, cy + r + 4, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      D.text(ctx, "自然光", (98+p1x-r)/2-17,cy+r+20, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      D.text(ctx, "直線偏光", (p1x+p2x)/2,cy+r+20, { color: PL.col("text-dim"), size: 10.5, align: "center" });
       // 照度計：指針就是穿透強度（機械指針有慣性與阻尼）
       AP.carrier(ctx, W - 70, H - 44, cy + 30);
-      AP.meter(ctx, W - 70, cy, 24, PL.clamp(needle.update(I, dt, clock.running), -0.05, 1.05), "I/I₀", { max: 1 });
+      AP.meter(ctx, W - 70, cy, 28, PL.clamp(needle.update(I, dt, clock.running), -0.05, 1.05), "I/I₀", { max: 1 });
       D.text(ctx,"I₀",(p1x+p2x)/2,cy-r*.56,{align:"center",color:MC(),weight:"700"});
-      AP.lcd(ctx,W-109,cy-64,78,21,(I*100).toFixed(1)+" %",{align:"center"});
+      AP.lcd(ctx,W-105,cy-56,70,22,(I*100).toFixed(1)+" %",{align:"center"});
       cv.state = { ratio: needle.value, I };
       rI.set(I, 3);
     }
@@ -1244,7 +1275,7 @@
    */
   PL.register("dispersion", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap,.62,780,{minH:268});
     const sTh = PL.ui.slider(L.controls, { label: "入射角", min: 20, max: 70, step: 1, value: 45, unit: "°", digits: 0, onInput: () => draw() });
     PL.ui.note(L.controls, "屈折率は波長によって違います。紫の光がいちばん大きく曲がり、赤がいちばん小さく曲がるので、白色光はスペクトルに分かれます。");
     const rSpread = PL.ui.readout(L.readouts, { label: "分散の角（紫−赤）", unit: "°" });
@@ -1406,7 +1437,12 @@
       const spread=ends[0].out&&ends[1].out?Math.acos(PL.clamp(dotp(ends[0].out,ends[1].out),-1,1))*180/Math.PI:0;
       const msg=okEnds?"Δθ = "+spread.toFixed(2)+"°":rays.some(r=>r.face===2)?"一部の色が全反射":"全反射";
       D.text(ctx,msg,sx+72,sy+58,{color:okEnds?MC():PL.col("danger"),align:"center",weight:"700",size:11});
-      D.text(ctx, "n(400) = "+nGlass(400).toFixed(3)+"   n(700) = "+nGlass(700).toFixed(3), A.x-22, A.y-12, { color: PL.col("text-faint"), size: 10.5, align: "center" });
+      if(W<570){
+        for(const [i,nm]of [400,700].entries()){
+          D.line(ctx,12,15+17*i,21,15+17*i,nmInk(nm),3);
+          D.text(ctx,"n("+nm+") = "+nGlass(nm).toFixed(3),26,19+17*i,{color:PL.col("text"),size:11,weight:"600"});
+        }
+      }else D.text(ctx, "n(400) = "+nGlass(400).toFixed(3)+"   n(700) = "+nGlass(700).toFixed(3), A.x-22, A.y-12, { color: PL.col("text-faint"), size: 10.5, align: "center" });
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
@@ -1420,10 +1456,10 @@
    */
   PL.register("grating", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.6);
+    const cv = PL.canvas.create(L.canvasWrap,.6,850,{minH:306});
     const sN = PL.ui.slider(L.controls, { label: "回折格子の溝", min: 100, max: 600, step: 20, value: 300, unit: "本/mm", digits: 0, onInput: () => draw() });
     const sLam = PL.ui.slider(L.controls, { label: "波長 λ", min: 400, max: 700, step: 10, value: 550, unit: "nm", digits: 0, onInput: () => draw() });
-    PL.ui.note(L.controls, "d sinθ = mλ。溝が密で、波長が長いほど、各次数の線は大きく分かれます。");
+    PL.ui.note(L.controls, "拡大図の 2 本目の線をドラッグして間隔 d を変えよう。スクリーンに映る次数と理論上の上限を比べよう。d sinθ = mλ。");
     const rD = PL.ui.readout(L.readouts, { label: "格子定数 d", unit: "nm" });
     const rTh = PL.ui.readout(L.readouts, { label: "1 次の角度", unit: "°" });
     // Both are textual order labels. Only d and θ₁ are measured columns.
@@ -1435,6 +1471,9 @@
      * 剛好是整數個波長、彼此加強的方向；其餘方向互相抵消，所以什麼都沒有。
      * 各級波前走到光屏時亮點才出現；高級次的路徑較長，會晚一點亮。
      */
+    let detail={x:0,k:1};
+    const pitchGrip=PL.ui.handle(cv,{slider:sN,label:"2 本目の線（ドラッグして間隔を変える）",
+      toValue:x=>1000*detail.k/Math.max(1,x-detail.x)});
     const clock = PL.motion.clock(() => draw());
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -1444,7 +1483,7 @@
       // A fixed 80 cm throw and 64 cm aperture. A change of viewport must
       // not change which orders hit the screen. The rim adds 4 px per end.
       const compact = W < 500, gx = Math.min(150,Math.max(111,.23*W));
-      const run = Math.min(W-gx-37,(cy-28)/.4), scr = gx+run;
+      const run = Math.min(W-gx-76,(cy-28)/.4), scr = gx+run;
       AP.labRoom(ctx, W, H, tableY, {});
       AP.bench(ctx, 14, W - 14, railY, { pxPerCm: run/80 });
       AP.carrier(ctx, gx - 64, railY, cy + 7);
@@ -1501,7 +1540,7 @@
         ctx.globalAlpha = 1;
         if (on > 0) { ctx.save(); ctx.globalAlpha = on; D.disc(ctx, scr + 6, yy, mm === 0 ? 6 : 5, { fill: col, glow: col, glowSize: 10 }); ctx.restore(); }
         if(!mm || Math.abs(mm)===visible || visible<=3 && (!compact || run*lam/d>16))
-          D.text(ctx, "m=" + mm, scr+22,yy+4,{color:PL.col("text"),size:10.5,weight:"700"});
+          D.text(ctx, "m=" + mm, scr+24,yy+4,{color:PL.col("text"),size:10.5,weight:"700",maxWidth:W-scr-28});
       }
       ctx.restore();
       ctx.save(); ctx.globalAlpha = 0.9; D.line(ctx, gx - 36, cy, gx - 4, cy, col, 2.4);
@@ -1517,6 +1556,22 @@
         ctx.save(); ctx.strokeStyle = PL.col("text-dim"); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(gx, cy, R, 0, th1); ctx.stroke(); ctx.restore();
         D.text(ctx, "θ₁ = " + PL.fmt(th1 * 180 / Math.PI, 1) + "°",10,51,{color:PL.col("text"),size:10.5,weight:"700"});
       }
+      // 十微米的局部放大圖。第二道刻痕離第一道 d，拖它時所有間距一致改變。
+      const iW=Math.min(164,gx+14), iH=44,iy=railY-iH-9,ix=10;
+      const k=(iW-22)/10,x0=ix+11,pitch=d*.001*k;
+      detail={x:x0,k};
+      D.line(ctx,gx-5,cy+plateH*.5-3,ix+iW,iy,PL.col("text-dim"),1,[3,3]);
+      AP.infoCard(ctx,ix,iy,iW,iH);
+      const xg=x0+pitch,yg=iy+30;
+      D.text(ctx,"d = "+PL.fmt(d*.001,2)+" μm",ix+iW*.5,iy+15,{size:11,weight:"700",align:"center",color:PL.col("text")});
+      D.rect(ctx,x0-4,yg-10,iW-14,20,{r:3,fill:"#243549",stroke:"#768ba3"});
+      for(let j=0;j<=6;j++){
+        const x=x0+j*pitch;
+        if(x>x0+iW-21.98) break;
+        D.line(ctx,x,yg-9,x,yg+9,j===1?"#f4be64":"#b6e7fc",j===1?3:1.6);
+      }
+      D.line(ctx,x0,yg,xg,yg,"#f4be64",1.6);
+      AP.brassDisc(ctx,xg,yg,4.3);pitchGrip.place(xg,yg);
       const screenOrder = visible ? "±" + visible : "0";
       D.text(ctx,"理論上限   ±"+limit,10,17,{size:11,color:PL.col("text"),weight:"700"});
       D.text(ctx,"投影面   "+screenOrder,10,34,{size:11,color:PL.col("accent-2"),weight:"700"});

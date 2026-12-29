@@ -152,7 +152,7 @@
 
   /* own：實驗自己算的（要用到場景裡的模型），接在共用的後面 */
   function second(parent, id, own) {
-    const defs = (PL.second[id] || []).concat(own || []), outs = defs.map(d => PL.ui.readout(parent, { label: d[0], unit: d[1], second: true }));
+    const defs = (PL.second[id] || []).concat(own || []), outs = defs.map(d => PL.ui.readout(parent, { label: d[0], unit: d[1], second: true, displayLabel: id==="mutual-induction" ? "10 Ω の電流の大きさ" : undefined }));
     return (a, b, v, c) => defs.forEach((d, i) => outs[i].set(d[2](a, b, v, c), d[3]));
   }
 
@@ -182,10 +182,11 @@
     const once = B.once = PL.motion.onceDriver(cv, { get: () => B.time, set: v => { B.time = v; }, render: () => render() });
     if (o.buttons) o.buttons(B);
     else PL.ui.button(PL.ui.buttonRow(L.controls), "リセット", () => { ["a", "b", "c"].forEach(k => B[k] && B[k].set(cfg[k][3])); once.reset(); render(); });
-    const main = PL.ui.readout(L.readouts, { label: cfg.output, unit: cfg.unit }), more = second(L.readouts, id, cfg.own);
+    const displayLabel = id==="mutual-induction" ? "誘導起電力の大きさ |ε|" : undefined;
+    const main = PL.ui.readout(L.readouts, { label: cfg.output, displayLabel, unit: cfg.unit }), more = second(L.readouts, id, cfg.own);
     const count = o.records && PL.ui.readout(L.readouts, { label: "測定の記録", unit: "件" });
     const says = cfg.status && PL.ui.readout(L.readouts, { label: "モデルの読み取り" });
-    const chart = PL.ui.chart(PL.ui.charts(root), { title: cfg.output + "関係のグラフ", cap: "光る点がいまの設定です。" });
+    const chart = PL.ui.chart(PL.ui.charts(root), { title: (displayLabel || cfg.output) + "関係のグラフ", cap: "光る点がいまの設定です。" });
     let drawn = "";
     function render(dt, force) {
       dt = dt > 0 ? dt : 0;
@@ -207,7 +208,7 @@
       drawn = now;
       chart.setCap(PL.ui.relationChart(chart, {
         a: cfg.a, b: cfg.b, av: a, bv: b, calc: (x, y) => cfg.calc(x, y, c),
-        output: cfg.output, unit: cfg.unit, sweep: cfg.sweep, extra: o.extra && (g => o.extra(B, g))
+        output: displayLabel || cfg.output, unit: cfg.unit, sweep: cfg.sweep, extra: o.extra && (g => o.extra(B, g))
       }));
     }
     if (o.setup) o.setup(B);

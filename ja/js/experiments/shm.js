@@ -13,7 +13,7 @@
   /* 彈簧振子 */
   PL.register("spring", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet", instrument: false });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap,.62,780,{minH:314});
     // ph 是累加的相位（ω 每格積分）：播放中改 m 或 k，振子從當下的相位接著振，不會瞬間跳位置
     let t = 0, ph = 0, hist = [], prevX = null, prevCross = null, crossGaps = [];
     const resetHist = () => { hist = []; prevX = null; prevCross = null; crossGaps = []; };
@@ -62,8 +62,12 @@
       D.line(ctx, eqX, ay - 52, eqX, railY + 14, "rgba(110,180,255,0.55)", 1.2, dash);
       D.line(ctx, eqX - A * sc, ay - 46, eqX - A * sc, railY + 8, "rgba(255,255,255,0.13)", 1, dash);
       D.line(ctx, eqX + A * sc, ay - 46, eqX + A * sc, railY + 8, "rgba(255,255,255,0.13)", 1, dash);
-      D.text(ctx, "−A", eqX - A * sc, ay-48, { color: PL.theme.pale(0.55), size: 10.5, align: "center" });
-      D.text(ctx, "+A", eqX + A * sc, ay-48, { color: PL.theme.pale(0.55), size: 10.5, align: "center" });
+      // 端點接近平衡位置時，以引線保留兩端真實位置。
+      const offset=Math.max(A*sc,W<535?54:49);
+      if(offset>A*sc)for(const dir of [-1,1])
+        D.line(ctx,eqX+dir*A*sc,ay-37,eqX+dir*offset,ay-46,PL.theme.pale(.55),1);
+      D.text(ctx, "−A", eqX-offset,ay-48,{color:PL.col("text-dim"),size:11,align:"center"});
+      D.text(ctx, "+A", eqX+offset,ay-48,{color:PL.col("text-dim"),size:11,align:"center"});
       D.text(ctx, "つり合いの位置",eqX,ay-48, { color: "rgba(140,196,255,0.9)", size: 10.5, align: "center" });
 
       // 彈簧（端圈套進牆上螺栓、勾進車側眼環）與滑塊
@@ -76,7 +80,7 @@
       // 力與速度箭頭：以「目前設定的最大值」歸一，長度在情況之間可比較
       const fLen = A > 0 ? (F / (k * A)) * 62 : 0, vLen = A * w > 0 ? (v / (A * w)) * 62 : 0;
       cv.state = { x, fLen, vLen };
-      if (Math.abs(fLen) > 3) D.arrow(ctx, mx, ay - 30, mx + fLen, ay - 30, { color: PL.col("ok"), width: 2.4, label: "F", lsize: 11 });
+      if (Math.abs(fLen) > 3) D.arrow(ctx, mx, ay - 25, mx + fLen, ay - 25, { color: PL.col("ok"), width: 2.4, label: "F", lsize: 11 });
       if (Math.abs(vLen) > 3) D.arrow(ctx, mx, railY + 16, mx + vLen, railY + 16, { color: PL.col("accent-3"), width: 2.4, label: "v", lsize: 11 });
       // 位移標註：從平衡位置量到現在位置
       if (Math.abs(mx - eqX) > 5) {
@@ -88,7 +92,7 @@
       }
 
       // x–t、v÷ω–t、a÷ω²–t 三線同軸：除以 ω、ω² 後三條振幅都是 A，相位關係直接可讀
-      const bx = 40, by = 166, bw = W - 80, bh = H - by - 14, Tw = TAU / w;
+      const bx = 40, by = 166, bw = W - 80, bh = H - by - 24, Tw = TAU / w;
       const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: Math.max(0, t - Tw), x1: Math.max(Tw, t), y0: -A * 1.15, y1: A * 1.15 });      // 第一個週期從左邊畫起，之後整個窗往前捲
       g.frame({ xlabel: "t (s)" }); g.grid(4, 2);
       // 圖例與曲線現在位置共用形狀，投影時也能不靠顏色辨認。
@@ -304,6 +308,19 @@
       }
       ctx.save();ctx.strokeStyle=cyan;ctx.lineWidth=2.8;ctx.beginPath();
       ctx.arc(px,py,Lpx,Math.PI/2-th0,Math.PI/2+th0);ctx.stroke();ctx.restore();
+      // 以實際時間回推最近 1/8 週期。過中線時，短弧和殘影在入射側，速度箭頭在另一側。
+      if(t>0&&!grabbed){
+        const lag=Math.min(t,Math.PI/(4*w));
+        ctx.save();
+        for(let i=4;i>0;i--){
+          const a=th0*cleanTrig(Math.cos(w*(t-lag*i/4)));
+          const [qx,qy]=point(a,Lpx);
+          ctx.globalAlpha=.41-.065*i;
+          D.line(ctx,px,py,qx,qy,cyan,1.7);
+          D.disc(ctx,qx,qy,r*.85,{fill:cyan});
+        }
+        ctx.restore();
+      }
       A.cord(ctx,px,py,bx,by);
       A.bob(ctx,bx,by,r);
       piv={x:px,y:py};grip.place(bx,by);
@@ -349,10 +366,17 @@
       // An enlarged scale stays legible even for a short string and a 2° release.
       const left=W*.645,pw=W-left-12,mid=left+pw/2,top=15;
       const bottom=base-14,ph=bottom-top;
-      const center=top+Math.min(ph*.47,pw*.58+48),radius=Math.min(pw*.418,ph*.246);
+      const center=top+Math.min(ph*.515,pw*.58+59),radius=Math.min(pw*.418,ph*.207);
       const fg="#e6f4ff",aux="#9ab8d6",turquoise="#67e3cc";
       D.rect(ctx,left,top,pw,ph,{fill:"#12263d",stroke:"#536c85",width:1.3,r:13});
       D.text(ctx,"θ = "+PL.fmt(th*180/Math.PI,1)+"°",mid,top+24,{color:fg,size:Math.min(16,pw*.125),align:"center",weight:"700"});
+      const speedColor=tangent<0?"#81c9ff":tangent>0?"#ffcb76":fg;
+      const speedX=mid+tangent/(Lm*th0*w)*(pw/2-10);
+      const speed=PL.fmt(Math.abs(tangent),2)+" m/s";
+      D.text(ctx,tangent<0?"← "+speed:tangent>0?speed+" →":speed,mid,top+43,{color:speedColor,size:11.5,align:"center",weight:"700",maxWidth:pw-6});
+      D.rect(ctx,left+9,top+51,pw-18,5,{fill:"#36546d",r:2});
+      D.rect(ctx,Math.min(mid,speedX),top+51,Math.abs(speedX-mid),5,{fill:speedColor,r:2});
+      D.line(ctx,mid,top+49,mid,top+58,fg,1.35);
       const scale=a=>Math.PI/2+a*Math.PI/50;
       for(let deg=-20;deg<=20;deg+=2){
         const a=scale(deg),long=deg%10===0,dx=Math.cos(a),dy=Math.sin(a);
@@ -381,7 +405,9 @@
         ctx.save();ctx.beginPath();
         for(let i=0;i<=80;i++)ctx.lineTo(x0+span*i/80,y0-height*Math.cos(TAU*i/80));
         ctx.lineWidth=2.1;ctx.strokeStyle=turquoise;ctx.stroke();ctx.restore();
-        D.disc(ctx,x0+span*u,y0-height*th/th0,4.3,{fill:"#ffcb76",stroke:"#12263d",width:1.25});
+        const cursor=x0+span*u;
+        D.line(ctx,cursor,y0-height-2,cursor,y0+height+2,speedColor,1.8);
+        D.disc(ctx,cursor,y0-height*th/th0,4.6,{fill:speedColor,stroke:"#12263d",width:1.25});
       }
       D.text(ctx,"T = "+PL.fmt(T,2)+" s",mid,bottom-30,{color:fg,size:12,align:"center",weight:"700"});
       const place=Math.abs(g-1.6)<.05?"月":Math.abs(g-3.7)<.05?"火星":Math.abs(g-9.8)<.05?"地球":"g";
@@ -413,7 +439,7 @@
   /* 簡諧運動的能量 */
   PL.register("shm-energy", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap,.66,780,{minH:326});
     let t = 0;
     const sA = PL.ui.slider(L.controls, { label: "振幅 A", min: 0.5, max: 2, step: 0.1, value: 1.5, unit: "m", digits: 1, onReset: () => { t = 0; } });
     const sK = PL.ui.slider(L.controls, { label: "ばね定数 k", min: 5, max: 40, step: 1, value: 16, unit: "N/m", digits: 0 });
@@ -456,17 +482,21 @@
       AP.cart(ctx, mx, railY, cartW, 32);
       geo = { eqX, sc }; grip.place(mx, railY - 16);
       // 能量對位置 圖
-      const bx=82, by=120, bw=W-164, bh = H - by - 16;
-      const E_MAX = [1, 2, 4, 8, 12, 24, 48].find(q => E * 1.12 <= q) || 0.5 * K_MAX * A_MAX * A_MAX * 1.05;
+      const bx=82, by=132, bw=W-164, bh = H - by - 24;
+      const E_MAX = [1, 2, 4, 8, 12, 24, 48].find(q => E * 1.12 <= q) || 0.5 * K_MAX * A_MAX * A_MAX * 1.2;
       const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: -A_MAX, x1: A_MAX, y0: 0, y1: E_MAX });
-      g.frame({ title: "K = ½k(A² − x²)   U = ½kx²", xlabel: "x (m)", ylabel: "エネルギー (J)" }); g.grid(4, 4);
+      g.frame({ title: "K = ½k(A² − x²)   U = ½kx²",xlabel:"x (m)",ylabel:"J" }); g.grid(4, 4);
       g.fn(xx => 0.5 * k * xx * xx, { color: MC(), width: 2 });                 // U
       g.vline(x,{color:PL.theme.pale(.58),width:1,dash:[4,3]});
       g.curve(Array.from({length:121},(_,i)=>{
         const p=A*(i/60-1);return [p,.5*k*(A*A-p*p)];
       }),{color:kinetic,width:2});
       g.hline(E, { color: PL.col("ok"), dash: [4, 3], width: 1.5 });
-      g.label(Math.max(-A + 0.05, -1.55), E, "エネルギーの合計 E", { color: PL.col("ok"), size: 10, dy: -4 });
+      // E 恆定，跟著等能線讀；不把名稱疊在拋物線、座標軸或標題上。
+      const ex=bx+bw+9,ey=g.Y(E);
+      D.line(ctx,ex-9,ey,ex-2,ey,PL.col("ok"),1.5);
+      D.text(ctx,"E =",ex,ey-2,{size:11,color:PL.col("ok"),weight:"700"});
+      D.text(ctx,PL.fmt(E,1)+" J",ex,ey+14,{size:11,color:PL.col("ok"),weight:"700"});
       g.dot(x, U, { color: MC(), glow: MC() }); g.dot(x,K,{color:kinetic,glow:kinetic});
       rE.set(E, 1); rK.set(K, 1); rU.set(U, 1);
     }
@@ -487,18 +517,21 @@
   /* 共振 */
   PL.register("resonance", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap,.66,780,{minH:334});
     let t = 0; const w0 = 2 * Math.PI * 1.0; // 自然頻率 f0 = 1 Hz
     const sF = PL.ui.slider(L.controls, { label: "加える振動数 f", min: 0.2, max: 2, step: 0.02, value: 0.6, unit: "Hz", digits: 2 });
     const sD = PL.ui.slider(L.controls, { label: "減衰 γ", min: 0.5, max: 8, step: 0.1, value: 2, unit: "s⁻¹", digits: 1 });
-    PL.ui.note(L.controls, "加える振動数が固有振動数 f₀＝1 Hz に近づくと、振幅にするどいピークが出ます。減衰が小さいほどピークは高くなります。");
+    PL.ui.note(L.controls, "曲線上の点を動かし、右の減衰弁を回そう。振幅が最大になる振動数と台車の位相が駆動側より 90° 遅れる振動数は同じかな？");
     const rAmp = PL.ui.readout(L.readouts, { label: "振幅は、ゆらす側の", unit: "倍" });
     const rF0 = PL.ui.readout(L.readouts, { label: "固有振動数 f₀", unit: "Hz" });
     let compareDamping=false;
     for(const slider of [sF,sD]) slider.el.addEventListener("input",()=>{ compareDamping=false; });
-    // 沒有實體旋鈕可抓：讓學生沿共振曲線左右拖工作點來改驅動頻率，振子振幅即時跟著變
+    // 調整頻率與阻尼時，分別對照振幅峰值與四分之一週期的相位落後。
     let gX = null;
     const grip = PL.ui.handle(cv, { slider: sF, label: "動作点（グラフにそって引いて加える振動数 f を変える）", toValue: x => gX(x) });
+    let valveX=0;
+    const valve=PL.ui.handle(cv,{slider:sD,label:"減衰弁（回して減衰を調節）",
+      toValue:(x,y)=>4.25+3.75*Math.atan2(x-valveX,56-y)/(Math.PI*.64)});
     const amp = wd => 1 / Math.sqrt((w0 * w0 - wd * wd) ** 2 + (sD.get() * wd) ** 2) * (w0 * w0);
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -520,8 +553,18 @@
       AP.steel(ctx,W-32,midY-20,15,45,-12);
       D.line(ctx,x+18,midY,W-39,midY,"#a7b8ce",6);
       AP.steel(ctx,W-71,midY-10,41,20,-24);
-      AP.brass(ctx,W-60,midY-15,6,8);
-      AP.brass(ctx,W-64-gamma*.6,midY-19,14+gamma*1.2,5);
+      valveX=W-50;
+      const a=(gamma-4.25)/3.75*Math.PI*.64;
+      const handle=(t,r)=>[valveX+Math.sin(t)*r,midY-Math.cos(t)*r];
+      D.disc(ctx,valveX,midY,21,{fill:"#263343",stroke:"#a2adbf",width:2});
+      for(let i=-4;i<=4;i++){
+        const angle=i*Math.PI*.16;
+        D.line(ctx,...handle(angle,14),...handle(angle,18),"#dbe7f5",1.7);
+      }
+      D.line(ctx,valveX,midY,...handle(a,15),"#fac665",3);
+      AP.brassDisc(ctx,valveX,midY,4.5);
+      AP.brassDisc(ctx,...handle(a,15),4);
+      valve.place(...handle(a,15));
       for(const q of [-1,0,1]){
         const xm=eqX+q*A*eccentricity;
         D.line(ctx,xm,midY-23,xm,railY+7,PL.theme.pale(.38),1,[4,4]);
@@ -532,7 +575,16 @@
       D.text(ctx,"f = "+PL.fmt(sF.get(),2)+" Hz",14,19,{size:11,weight:"700",color:PL.col("text")});
       D.text(ctx,"A × "+PL.fmt(A,2),eqX,19,{size:11,weight:"700",align:"center",color:MC()});
       D.text(ctx,"γ = "+PL.fmt(gamma,1)+" s⁻¹",W-14,19,{size:11,weight:"700",align:"right",color:PL.col("text")});
-      const bx = 40, by = 108, bw = W - 92, bh = H - by - 20;
+      const v0=25,v1=Math.min(W*.56,W-160),y0=110;
+      D.line(ctx,v0,y0,v1,y0,PL.theme.pale(.4),3);
+      for(const [j,s] of ["0°","90°","180°"].entries()){
+        const px=v0+(v1-v0)*j/2;
+        D.line(ctx,px,y0-5,px,y0+4,PL.col("text"),1.1);
+        D.text(ctx,s,px,y0+18,{size:10,color:PL.col("text-dim"),align:"center"});
+      }
+      D.disc(ctx,v0+(v1-v0)*lag/Math.PI,y0,5,{fill:MC(),stroke:PL.col("text"),width:1});
+      D.text(ctx,"台車の遅れ "+PL.fmt(lag*180/Math.PI,1)+"°",W-14,y0+8,{size:11.5,weight:"700",align:"right",color:MC(),maxWidth:W-v1-35});
+      const bx = 40, by = 158, bw = W - 92, bh = H - by - 23;
       const peak=Math.sqrt(w0*w0-gamma*gamma/2)/TAU,amax=amp(TAU*peak);
       // A fixed scale for the three damping comparisons, including the
       // narrow peak at γ = 0.5. Manual scans retain their local detail.

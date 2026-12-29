@@ -16,7 +16,7 @@
   /* 光電效應 */
   PL.register("photoelectric", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.5, 860, { minH: 258 });
+    const cv = PL.canvas.create(L.canvasWrap, 0.5, 860, { minH: 298 });
     let time=0, Wf=2.3;
     PL.ui.section(L.controls, "光源");
     const sF = PL.ui.stepper(L.controls, { label: "当てる光の振動数 f", unit: "×10¹⁴ Hz", value: 8, min: 3, max: 12, step: 0.5, digits: 1 });
@@ -48,7 +48,7 @@
       const freq = sF.get(), level = sI.get(), nm = 2998 / freq;
       const col = nm > 780 ? "rgb(193,63,36)" : nm < 380 ? "rgb(175,110,255)" : nmColor(PL.clamp(nm, 400, 700));
       const cath = Math.min(132,W*.27), anode = W - Math.min(81,W*.176);
-      const top = 81, bottom = H-64, cy = (top+bottom)/2, r = Math.min(84,(bottom-top)/2);
+      const top = 93, bottom = H-73, cy = (top+bottom)/2, r = Math.min(84,(bottom-top)/2);
       const left = cath-42, right = anode+42;
       const enough = Kmax()>0, emit = Isat()>0;
       const gray = PL.col("text-dim"), ink = PL.col("text"), green = PL.col("accent"), sky = PL.col("accent-2");
@@ -72,9 +72,16 @@
       }
       const glass=ctx.createLinearGradient(0,cy-r,0,cy+r);
       ["#73a7bf","#244863","#12293e","#112338","#1f415a","#527d97"].forEach((c,i)=>glass.addColorStop(i/5,c));
+      // A second contour separates the vacuum from the window rim. The
+      // electron paths stay inside the darker clear region at all sizes.
+      box(left-2,cy-r+5,right-left+4,2*r,"rgba(10,28,44,.28)",Math.min(r,42));
       box(left,cy-r,right-left,2*r,glass,Math.min(r,39));
       ctx.strokeStyle=light?"#475e76":"#9ac3d9";ctx.lineWidth=1.5;ctx.stroke();
       PL.theme.note(ctx,"#193149",left,cy-r,right-left,2*r);
+      const inner=ctx.createLinearGradient(left,0,right,0);
+      for(const [p,c] of [[0,"rgba(209,239,255,.40)"],[.12,"rgba(73,169,235,.09)"],[.6,"rgba(34,83,132,0)"],[.94,"rgba(132,226,255,.12)"],[1,"rgba(217,244,255,.38)"]])inner.addColorStop(p,c);
+      box(left+4,cy-r+5,right-left-8,2*r-10,inner,Math.min(r,35));
+      ctx.strokeStyle="rgba(207,241,255,.4)";ctx.lineWidth=1;ctx.stroke();
       for(let i=1;i<10;i++){
         const x=cath+(anode-cath)*i/10;
         ctx.fillStyle="rgba(188,222,255,0.17)";
@@ -93,8 +100,10 @@
       brushed(anode-2,cy-r*.72,12,r*1.44,metal);
       // Incoming photons enter obliquely from inside the front window.
       const lx=cath+Math.min((anode-cath)*.39,103),ly=cy-r+4,angle=Math.atan2(cy-ly,cath-lx);
-      gF.place(lx+18*Math.cos(angle),ly+18*Math.sin(angle));
-      gI.place(cath+13,cy+r*.31);
+      gF.place(lx-6*Math.cos(angle),ly-6*Math.sin(angle));
+      // A visible aperture doubles as the intensity grip even in the dark.
+      const iris=cath+13,iy=cy+r*.51;
+      gI.place(iris,iy);
       if(level>0){
         ctx.save();
         ctx.fillStyle=col;ctx.globalAlpha=.07+level*.002;
@@ -104,7 +113,8 @@
         for(let i=0;i<n;i++){
           const end=cy+Math.sin(i*2.4)*r*.43, t=(time*.7+i*.618+.63)%1;
           const x=lx+(cath+3-lx)*t,y=ly+(end-ly)*t;
-          ctx.beginPath();ctx.moveTo(x+5,y-4);ctx.lineTo(x,y);ctx.stroke();
+          const len=Math.hypot(lx-cath-3,ly-end);
+          ctx.beginPath();ctx.moveTo(x+(lx-cath-3)*7/len,y+(ly-end)*7/len);ctx.lineTo(x,y);ctx.stroke();
           ctx.beginPath();ctx.arc(x,y,2.7,0,TAU);ctx.fill();
         }
         ctx.restore();
@@ -114,6 +124,14 @@
       for(let i=0;i<4;i++)box(-17+i*5,-13,2,26,"#476079",1);
       A.steel(ctx,6,-8,14,16,21);box(18,-7,4,14,level?col:"#455563");
       ctx.restore();
+      // Horizontal rays and the aperture marks represent flux, independent
+      // of the energy carried by each photon.
+      box(iris-14,iy-5,28,10,"#15293b",4);
+      for(let i=0;i<5;i++){
+        const t=PL.clamp(level/20-i,0,1);
+        box(iris-11+i*4.7,iy-3,3,6,"#495e74",1);
+        if(t>0)box(iris-11+i*4.7,iy+3-6*t,3,6*t,col,1);
+      }
       // An evenly spaced stream represents steady illumination even while
       // paused. Flux sets the count. Only Kmax controls speed along the gap.
       const electrons=[];
@@ -121,33 +139,60 @@
         const u=(time*.39*Math.sqrt(Kmax())+(i+.43)/(level/10))%1;
         const x=cath+7+(anode-cath-16)*u, y=cy+Math.sin(i*2.4)*r*.39;
         electrons.push({x,y,vy:Math.sin(i*1.7)*2});
-        ctx.save();ctx.fillStyle="#74ffdc";ctx.shadowColor="#2efce0";ctx.shadowBlur=9;
+        ctx.save();
+        const end=x-5,tail=Math.max(cath+3,end-18*Math.sqrt(Kmax()));
+        if(end>tail){
+          const path=ctx.createLinearGradient(tail,0,end,0);
+          path.addColorStop(0,"rgba(30,224,186,0)");path.addColorStop(1,"rgba(95,251,205,.62)");
+          ctx.fillStyle=path;ctx.fillRect(tail,y-1,end-tail,2);
+        }
+        ctx.fillStyle="#74ffdc";ctx.shadowColor="#2efce0";ctx.shadowBlur=9;
         ctx.beginPath();ctx.arc(x,y,4.5,0,TAU);ctx.fill();ctx.shadowBlur=0;
         ctx.fillStyle="#06382e";ctx.fillRect(x-2.8,y-.85,5.6,1.7);ctx.restore();
       }
-      const tip=!level?"消灯中":!enough?"f < f₀：光電子は出ない":"Kmax = "+PL.fmt(Kmax(),2)+" eV";
-      const meterX=Math.min(W/2+15,(cath+anode)*.5), meterY=H-26;
+      const current=Isat()*100,tip=!level?"消灯中":!enough?"f < f₀":"Iₛ";
+      const meterX=(cath+anode)*.5, meterY=H-29;
       const circuit=light?"#43576e":"#bacada";
+      // The device in the return wire is an ammeter. Keep energy in the
+      // budget at the top, so a bright subthreshold beam reads zero here.
       ctx.save();ctx.strokeStyle=circuit;ctx.lineWidth=2.5;
       ctx.beginPath();ctx.moveTo(cath,cy+r*.72);ctx.lineTo(cath,meterY);
       ctx.lineTo(anode,meterY);ctx.lineTo(anode,cy+r*.72);ctx.stroke();ctx.restore();
-      box(meterX-72,meterY-13,144,26,"#0e2537",6);
-      PL.theme.note(ctx,"#0e2537",meterX-72,meterY-13,144,26);
-      ctx.save();ctx.fillStyle=emit?"#7afadb":"#ffd399";
-      ctx.font="600 "+(small?11.5:12.5)+"px system-ui";ctx.textAlign="center";
-      ctx.fillText(tip,meterX,meterY+4);ctx.restore();
+      const mx=meterX-86;
+      box(mx,meterY-16,172,32,"#3d5267",7);
+      box(mx+2,meterY-14,168,28,"#0e2537",5);
+      PL.theme.note(ctx,"#0e2537",mx,meterY-16,172,32);
+      const lcd=emit?"#7afadb":"#ffd399";
+      ctx.save();ctx.fillStyle=lcd;ctx.font="600 13px system-ui";ctx.textAlign="left";
+      ctx.fillText(tip,mx+9,meterY+4,55);
+      ctx.textAlign="right";ctx.fillText(PL.fmt(current,0)+"%",mx+162,meterY+4);
+      for(let n=0;n<10;n++)box(mx+64+5*n,meterY-6,n===9?4:3,12,current>10*n?lcd:"#39536b",1);
+      ctx.restore();
       text(name,cath+6,cy+r+17,gray,11.5,"left");
       text("集電極",anode-6,cy+r+17,gray,11.5,"right");
       text("λ = "+PL.fmt(nm,0)+" nm"+(nm>780?"（赤外線）":nm<380?"（紫外線）":"（可視光）"),12,20,ink,12,"left");
-      text("真空の光電管",W-13,20,gray,12,"right");
-      // Photon budget and the work-function marker share the same eV scale.
-      const unit=(W-26)/5;
-      box(13,32,W-26,6,light?"#c3d0d9":"#35475c");
-      box(13,32,Math.min(Eph(),Wf)*unit,6,sky);
-      if(enough)box(13+Wf*unit,32,Kmax()*unit,6,green,1);
-      ctx.fillStyle=ink;ctx.fillRect(12+unit*Wf,28,2,14);
-      text("hf "+PL.fmt(Eph(),2)+" eV",13,53,sky,11.5,"left");
-      text("W "+PL.fmt(Wf,1)+" eV",13+unit*Wf,53,ink,11.5);
+      text("f "+PL.fmt(freq,1)+" ×10¹⁴ Hz",W-13,20,ink,12,"right");
+      if(!small)text("真空の光電管",W*.53,20,gray,12);
+      // hf, W and the surplus share a 0–5 eV ruler. Hatch the unpaid
+      // part of the work function. Do not make it look like a negative K.
+      const unit=(W-26)/5,point=e=>13+unit*e,deficit=!enough&&level>0;
+      box(13,30,W-26,9,light?"#c3d0d9":"#35475c");
+      if(level>0){
+        box(13,30,Math.min(Eph(),Wf)*unit,9,sky);
+        if(enough)box(point(Wf),30,Kmax()*unit,9,green,1);
+        else {
+          ctx.save();ctx.beginPath();ctx.rect(point(Eph()),30,(Wf-Eph())*unit,9);ctx.clip();
+          ctx.strokeStyle=light?"#a95b27":"#eab462";ctx.lineWidth=2;ctx.beginPath();
+          for(let x=point(Eph())-10;x<point(Wf);x+=6){ctx.moveTo(x,39);ctx.lineTo(x+6,30)}
+          ctx.stroke();ctx.restore();
+        }
+      }
+      ctx.fillStyle=ink;ctx.fillRect(point(Wf)-1,26,2,18);
+      for(let i=1;i<=4;i++)ctx.fillRect(point(i),36,1,5);
+      text("hf "+PL.fmt(Eph(),2)+" eV",13,58,sky,12,"left");
+      text("W "+PL.fmt(Wf,1)+" eV",W/2,58,ink,12);
+      const budget=emit?"Kmax "+PL.fmt(Kmax(),2)+" eV":deficit?"ΔE "+PL.fmt(Eph()-Wf,2)+" eV":"Kmax —";
+      text(budget,W-13,58,deficit?PL.col("warn"):emit?green:gray,12,"right");
       // A dark tube measures zero current. K and stopping voltage are
       // undefined there. Only the signed energy balance can be negative.
       rK.set(emit ? Kmax() : !level ? "消灯中" : "光電子なし",2);
@@ -161,7 +206,7 @@
     function chartK() {
       const { W, H } = cvK; cvK.clear();
       const g = PL.graph(cvK, { x: 34, y: 14, w: W - 46, h: H - 34 }, { x0: 0, x1: 12, y0: -0.5, y1: 4 });
-      g.frame({ xlabel: "f (×10¹⁴)", ylabel: "Kmax (eV)" }); g.grid(6, 4);
+      g.frame({ xlabel: "f (×10¹⁴ Hz)", ylabel: "Kmax (eV)" }); g.grid(6, 4);
       [2.3, 2.9, 4.3].forEach(wf => g.curve([[wf/0.414,0],[12,0.414*12-wf]], { color: wf === Wf ? MC() : PL.col("text-faint"), width: wf === Wf ? 2.6 : 1.2, dash: wf === Wf ? undefined : [4,4] }));
       g.hline(0, { color: PL.col("text-faint"), width: 1 });
       g.vline(f0(), { color: "rgba(255,255,255,0.25)", dash: [3, 3] }); g.label(f0() + 0.2, 3.5, "f₀", { color: PL.col("text-faint"), size: 10 });
@@ -171,7 +216,7 @@
     function chartV() {
       const { W, H } = cvV; cvV.clear();
       const g = PL.graph(cvV, { x: 30, y: 14, w: W - 42, h: H - 34 }, { x0: -3, x1: 3, y0: 0, y1: 1.15 });
-      g.frame({ xlabel: "V", ylabel: "I" }); g.grid(6, 4);
+      g.frame({ xlabel: "V (V)", ylabel: "I / I₀" }); g.grid(6, 4);
       const Vs = Kmax(), Is = Isat();
       g.fn(V => V >= 0 ? Is : (V <= -Vs ? 0 : Is * (1 + V / (Vs || 1e-3))), { color: MC(), width: 2.2, samples: 120 });
       if (Is > 0) { g.vline(-Vs, { color: "rgba(255,255,255,0.25)", dash: [3, 3] }); g.label(-Vs, 1.05, "−Vₛ", { color: PL.col("text-faint"), size: 10, dx: 2 }); }
@@ -197,7 +242,7 @@
   /* 原子核與放射性半衰期 */
   PL.register("halflife", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.6);
+    const cv = PL.canvas.create(L.canvasWrap, 0.6, 780, {minH:282});
     const N0 = 144; let t = 0, nuclei = [], history = [];
     const sT = PL.ui.slider(L.controls, { label: "半減期 T½", min: 1, max: 6, step: 0.5, value: 3, unit: "s", digits: 1, onInput: () => { reset(); draw(); }, onReset: reset });
     const row = PL.ui.buttonRow(L.controls);
@@ -208,52 +253,80 @@
     const r10 = PL.ui.readout(L.readouts, { label: "10 秒後の平均の残り", unit: "個" });      // 不必等它衰變完，就看得出半衰期長短差多少
     function reset() { t = 0; history = [[0, N0]]; nuclei = []; for (let i = 0; i < N0; i++) nuclei.push(1); }
     reset();
-    /* 曲線上「剩一半」的那一點：左右拖改半衰期。橫軸跟著 T½ 縮放，所以用相對拖曳（每 80 px 加倍） */
-    let grab = null;
-    const gT = PL.ui.handle(cv, { label: "半減期の点（左右に引く）",
-      onGrab: () => { grab = null; },
-      onDrag: x => {
-        if (!grab) grab = { x, T: sT.get() };
-        const v = PL.clamp(Math.round(grab.T * Math.pow(2, (x - grab.x) / 80) * 2) / 2, 1, 6);
-        if (v !== sT.get()) { sT.el.value = String(v); sT.el.dispatchEvent(new Event("input", { bubbles: true })); }
-      } });
+    // Keep the first ten seconds fixed for comparisons. A change of T½
+    // now moves the half-count handle as well as changing the curve.
+    let ruler;
+    const gT=PL.ui.handle(cv,{label:"半減期の点（左右に引く）", slider:sT,
+      toValue:x=>ruler?(x-ruler.left)/ruler.scale:sT.get()});
     function draw() {
-      const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const remain = nuclei.reduce((a, b) => a + b, 0);
-      // 核格
-      const AP = PL.apparatus;
-      /* 教室裡的經典模擬：一盤 144 枚硬幣，每隔一段時間搖一次，翻成反面（灰色）就代表那顆核衰變了 */
-      AP.deskTop(ctx, 0, 0, W, H);
-      const cols = 12, trayW = W * 0.44, cellW = (trayW - 24) / cols, r = Math.min(cellW * 0.42, 13);
-      const rowsN = Math.ceil(N0 / cols), trayH = rowsN * cellW + 24;
-      ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.fillRect(16, 20, trayW, trayH);
-      ctx.fillStyle = PL.theme.isLight() ? "#7a4a2a" : "#4a2e1c"; ctx.fillRect(12, 16, trayW, trayH);
-      ctx.fillStyle = PL.theme.isLight() ? "#2f6b4a" : "#1f4a34"; ctx.fillRect(22, 26, trayW - 20, trayH - 20);
-      PL.theme.note(ctx, "#2a5e42", 22, 26, trayW - 20, trayH - 20);
-      nuclei.forEach((alive, i) => {
-        const cxp = 24 + (i % cols) * cellW + cellW / 2, cyp = 28 + Math.floor(i / cols) * cellW + cellW / 2;
-        const g2 = ctx.createRadialGradient(cxp - r * 0.3, cyp - r * 0.35, 1, cxp, cyp, r);
-        if (alive) { g2.addColorStop(0, "rgb(255,236,150)"); g2.addColorStop(0.7, "rgb(214,166,60)"); g2.addColorStop(1, "rgb(150,108,30)"); }
-        else { g2.addColorStop(0, "rgb(214,218,224)"); g2.addColorStop(0.7, "rgb(150,156,166)"); g2.addColorStop(1, "rgb(100,106,116)"); }
-        ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(cxp, cyp, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = alive ? "rgba(120,84,20,0.7)" : "rgba(70,74,82,0.7)"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(cxp, cyp, r * 0.72, 0, Math.PI * 2); ctx.stroke();
-      });
-      D.text(ctx, "金色＝まだ崩壊していない　灰色＝崩壊した", 16, trayH + 36, { color: PL.col("text"), size: 10.5, weight: "700" });
-      // 衰變曲線
-      const bx = W * .525, by = 28, bw = W - bx - 20, bh = H - 53, Tm = sT.get() * 5;
-      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: Tm, y0: 0, y1: N0 });
-      g.frame({ title: "残っている原子核の数 – 時間", xlabel: "t (s)", ylabel: "N" }); g.grid(5, 4);
-      g.fn(tt => N0 * Math.pow(0.5, tt / sT.get()), { color: MC(), width: 2.2, dash: [6, 4] });
-      D.line(ctx, bx, by + bh / 2, bx + bw / 5, by + bh / 2, PL.col("text-dim"), 1.2, [3, 3]);
-      D.ring(ctx, bx + bw / 5, by + bh / 2, 5.5, MC(), 2);
-      D.text(ctx, "T½ = " + PL.fmt(sT.get(), 1) + " s", bx + bw / 5 + 9, by + bh / 2 - 5, { color: MC(), size: 12, weight: "700" });
-      D.text(ctx, "破線は理論平均", bx + bw - 10, by + 22, { color: MC(), size: 11, align: "right" });
-      if (t > 0) g.curve(history.concat([[t, remain]]), { color: PL.col("accent-2"), width: 2 });
-      for (let k = 1; k <= 4; k++) { g.vline(k * sT.get(), { color: "rgba(255,255,255,0.15)", dash: [2, 3], width: 1 }); }
-      g.dot(Math.min(t, Tm), remain, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
-      gT.place(bx + bw / 5, by + bh / 2);
-      rN.set(remain, 0); rHl.set(t / sT.get(), 2); r10.set(N0 * Math.pow(0.5, 10 / sT.get()), 0);
+      const {ctx,W,H}=cv;cv.clear();D.bg(cv);
+      const remain=nuclei.reduce((a,b)=>a+b,0),T=sT.get(),expected=tt=>N0*Math.pow(.5,tt/T);
+      const A=PL.apparatus,light=PL.theme.isLight(),ink=PL.col("text"),dim=PL.col("text-dim"),
+        theory=light?"#92500b":"#ffb868",trial=PL.col("accent-2");
+      const label=(s,x,y,col=ink,align="left",size=12)=>D.text(ctx,s,x,y,{color:col,size,align,weight:"650"});
+      A.deskTop(ctx,0,0,W,H);
+      // Fit both dimensions of a 12 × 12 tray, including the lower row on
+      // a short projector. Holes make spent counters identifiable by shape.
+      const side=Math.min(W*.39,H-84,362),tx=10,ty=(H-side)/2;
+      const cell=(side-16)/12,r=cell*.421;
+      const round=(x,y,w,h,fill,radius=7)=>{A.rrPath(ctx,x,y,w,h,radius);ctx.fillStyle=fill;ctx.fill()};
+      round(tx+3,ty+4,side,side,"rgba(26,18,13,.30)");
+      const wood=ctx.createLinearGradient(0,ty,0,ty+side);
+      ["#d8a66b","#a06a40","#86502c","#57361e"].forEach((c,i)=>wood.addColorStop([0,.03,.95,1][i],c));
+      round(tx,ty,side,side,wood);round(tx+5,ty+5,side-10,side-10,"#142e29",4);
+      round(tx+6,ty+7,side-12,side-13,light?"#275644":"#1a433c",3);
+      for(let i=1;i<4;i++){
+        const y=ty+8+i*3*cell;
+        ctx.fillStyle=i===2?"rgba(219,240,218,.36)":"rgba(219,240,218,.15)";
+        ctx.fillRect(tx+8,y-.5,side-16,1);
+      }
+      const coin=(x,y,alive,cr)=>{
+        const metal=ctx.createRadialGradient(x-cr*.34,y-cr*.41,.1,x,y,cr);
+        (alive?["#fff3c6","#ebbd4e","#b97719"]:["#e6edf4","#a6b2bc","#637382"]).forEach((c,i)=>metal.addColorStop([0,.65,1][i],c));
+        ctx.beginPath();ctx.arc(x,y,cr,0,TAU);ctx.fillStyle=metal;ctx.fill();
+        if(alive){ctx.strokeStyle="rgba(117,69,4,.7)";ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,cr*.68,0,TAU);ctx.stroke()}
+        else{ctx.fillStyle="#45576a";ctx.beginPath();ctx.arc(x,y,cr*.44,0,TAU);ctx.fill()}
+      };
+      nuclei.forEach((v,i)=>coin(tx+8+(i%12+.5)*cell,ty+8+(Math.floor(i/12)+.5)*cell,v,r));
+      const cx=tx+side/2;
+      label("N = "+remain,cx,ty-13,trial,"center",15);
+      coin(tx+12,ty+side+22,true,6);
+      label("未崩壊",tx+22,ty+side+26,ink,"left",11);
+      coin(tx+side*.51+6,ty+side+22,false,6);
+      label("崩壊後",tx+side*.51+16,ty+side+26,ink,"left",11);
+
+      const bx=tx+side+40,by=48,bw=W-bx-20,bh=H-103;
+      // A long trial expands the axis only after passing the reference.
+      // Grabbing the marker then starts a new run with the initial scale.
+      const Tm=Math.max(10,Math.ceil(t/5)*5);
+      const g=PL.graph(cv,{x:bx,y:by,w:bw,h:bh},{x0:0,x1:Tm,y0:0,y1:150});
+      const fits=bw>285;
+      const dx=Tm>15 ? (fits?5:10) : fits?2.5:5;
+      const xs=Array.from({length:Math.floor(Tm/dx)+1},(_,i)=>i*dx);
+      if(dx===2.5)xs.digits=1;
+      g.frame({xticks:xs,yticks:[0,50,100,150]});g.grid(5,4);
+      const x=g.X(T),y=g.Y(72),at10=expected(10);
+      g.fn(expected,{color:theory,width:2.1,dash:[6,4]});
+      if(t>0)g.curve(history.concat([[t,remain]]),{color:trial,width:2.4});
+      label("72",bx-6,y+4,theory,"right");
+      D.line(ctx,bx,y,x,y,theory,1.3,[3,3]);
+      D.line(ctx,x,y,x,by+bh,theory,1.3,[3,3]);
+      if(Tm>10)g.vline(10,{color:dim,width:1,dash:[3,4]});
+      g.dot(10,at10,{color:theory,r:3});
+      g.dot(t,remain,{color:trial,glow:trial});
+      D.ring(ctx,x,y,6,theory,2.2);
+      // Reserve the top row for the handle's value. At T½=1 it would
+      // otherwise collide with the count axis and at T½=6 with the curve.
+      label("T½ = "+PL.fmt(T,1)+" s",bx,27,theory,"left",14);
+      label("t (s)",bx+bw,27,dim,"right");
+      if(fits)label("N",bx-10,27,dim,"right");
+      const ky=H-17;
+      D.line(ctx,bx-34,ky-5,bx-14,ky-5,theory,2.4,[5,3]);
+      label("N̄(10 s) ≈ "+PL.fmt(at10,1),bx-9,ky,theory);
+      D.line(ctx,bx+bw-61,ky-5,bx+bw-40,ky-5,trial,2.6);
+      label("実測",bx+bw-34,ky,trial);
+      ruler={left:bx,scale:bw/Tm};gT.place(x,y);
+      rN.set(remain, 0); rHl.set(t / sT.get(), 2); r10.set(at10, 1);
       cv.state = { nuclei, t };
     }
     const anim = PL.loop(dt => {
@@ -276,7 +349,7 @@
   /* 密立根油滴實驗 */
   PL.register("millikan", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.72);
+    const cv = PL.canvas.create(L.canvasWrap, 0.72, 780, {minH:333});
     const e = 1.6e-19, g = 9.8, d = 0.01;
     /*
      * 每顆油滴帶 n 個基本電荷，並且一定能在電源的範圍內懸浮（180–520 V）。
@@ -299,15 +372,28 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const q = n * e, E = sV.get() / d, Fnet = q * E - mass * g;
-      const topY = 40, botY = H - 84, cx = W / 2;
+      const topY=40,botY=H-106,cx=W/2,base=H-78;
+      const lampX=cx-117,scopeW=Math.min(82,cx-118),compact=cx<231;
       const AP = PL.apparatus;
       /* 密立根裝置：兩片黃銅平行板（中間夾透明絕緣環），側面打光，用顯微鏡看油滴 */
-      AP.labRoom(ctx, W, H, H - 56, {});
+      AP.labRoom(ctx, W, H, base, {});
       AP.brass(ctx, cx - 100, topY - 12, 200, 12); AP.brass(ctx, cx - 100, botY, 200, 12);
-      ctx.fillStyle = "rgba(210,236,248,0.18)"; ctx.fillRect(cx - 92, topY, 184, botY - topY);
+      // Surface charge density and field both grow with V/d. Vary the number
+      // of polarity marks, and keep each field arrow pointing downward.
+      const fieldFraction=sV.get()/600;
+      if (E>0) {
+        ctx.save();
+        ctx.globalAlpha=fieldFraction*.26;
+        ctx.fillStyle=PL.theme.isLight()?"#2377d1":"#64bcff";
+        ctx.fillRect(cx-92,topY,184,botY-topY);
+        ctx.restore();
+      }
+      const glass=ctx.createLinearGradient(cx-92,0,cx+92,0);
+      for(const [n,c] of [[0,.50],[.07,.21],[.15,.30],[.23,.14],[.91,.08],[1,.37]])glass.addColorStop(n,"rgba(189,227,247,"+c+")");
+      ctx.fillStyle=glass;ctx.fillRect(cx-92,topY,184,botY-topY);
       ctx.strokeStyle = PL.theme.isLight() ? "rgba(90,130,160,0.5)" : "rgba(206,232,244,0.5)"; ctx.lineWidth = 1.5;
       ctx.strokeRect(cx - 92, topY, 184, botY - topY);
-      AP.steel(ctx, cx - 60, botY + 12, 120, H - 56 - botY - 12, 6);
+      AP.steel(ctx, cx - 60, botY + 12, 120, base - botY - 12, 6);
       const midY = (topY + botY) / 2, supplyW = Math.min(123, cx - 128);
       // Field is down. The charge is negative, so the electric force is up.
       if (E > 0) {
@@ -316,7 +402,9 @@
           D.arrow(ctx, off, topY + 12, off, botY - 13, { color: shade, width: 1.2 + sV.get() / 440, dash: [5, 3], head: 8 });
           D.text(ctx, "E", off + 8, midY + 4, { color: shade, size: 11 });
         }
-        for (let dx = -76; dx <= 76; dx += 38) {
+        const marks=2+Math.round(fieldFraction*8);
+        for (let j=0;j<marks;j++) {
+          const dx = -82+164*j/(marks-1);
           for (const [yy, sign] of [[topY - 6, "+"], [botY + 6, "−"]]) {
             D.text(ctx, sign, cx + dx, yy + 4, { size: 11, align: "center", color: "#3a2b1b", weight: "700" });
           }
@@ -329,29 +417,41 @@
         D.line(ctx, wall - (n % 5 ? 5 : 11), yy, wall, yy, PL.col("text-dim"), 1.1);
       }
       D.text(ctx, "d = 1 cm", wall + 16, topY + 19, { color: PL.col("text"), size: 12, weight: "700" });
-      if (supplyW > 76) {
+      if (!compact) {
         const sx = cx - 116 - supplyW, sy = botY - 39;
         const ps = AP.powerSupply(ctx, sx, sy, supplyW, 61, sV.get() + " V", { knob: sV.get() / 600 });
         AP.cable(ctx, [ps.red, { x: sx - 7, y: botY + 9 }, { x: sx - 7, y: topY - 6 }, { x: cx - 98, y: topY - 6 }], "#bb3f30", 2, 1);
         AP.cable(ctx, [ps.black, { x: cx - 110, y: botY + 6 }, { x: cx - 98, y: botY + 6 }], "#242b37", 2, 1);
         AP.steel(ctx, cx - 137, midY + 20, 9, Math.max(1, sy - midY - 20), 5);
+      }else{
+        // A small rotary DC supply still closes the circuit on a phone.
+        const sx=cx-142,sy=botY-9,hot="#c74a3f",cold="#405675";
+        AP.cable(ctx,[{x:sx-13,y:sy},{x:sx-22,y:sy},{x:sx-22,y:topY-6},{x:cx-98,y:topY-6}],hot,2,1);
+        AP.cable(ctx,[{x:sx+13,y:sy},{x:sx+26,y:sy},{x:sx+26,y:botY+6},{x:cx-98,y:botY+6}],cold,2,1);
+        AP.steel(ctx,sx-18,sy-17,36,38,4);
+        D.disc(ctx,sx,sy,13,{fill:"#202d3a",stroke:"#a5b5c8"});
+        const a=Math.PI*(sV.get()/400-1.25);
+        D.line(ctx,sx,sy,sx+10*Math.cos(a),sy+10*Math.sin(a),"#ffe3a4",2.6);
       }
-      AP.steel(ctx, cx + 132, midY + 8, 9, botY - midY + 9, 9);
-      AP.steel(ctx, cx + 108, botY + 17, 66, 11, -4);
+      AP.steel(ctx,cx+132,midY+8,9,botY-midY+9,9);
+      AP.steel(ctx,cx+108,botY+17,scopeW,11,-4);
       AP.steel(ctx, cx - 5, topY - 22, 10, 11, 5);
       D.rect(ctx, cx - 4, topY - 27, 29, 7, { fill: "#384451", r: 4 });
       D.disc(ctx, cx + 30, topY - 24, 9, { fill: "#222731", stroke: "#4b5866" });
       // 側光燈與顯微鏡
-      AP.lampHouse(ctx, cx - 120, (topY + botY) / 2, 0.7, "rgb(255,248,225)");
+      AP.lampHouse(ctx, lampX, (topY + botY) / 2, 0.7, "rgb(255,248,225)");
       ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = "#fff6d0";
       ctx.beginPath(); ctx.moveTo(cx - 118, (topY + botY) / 2 - 6); ctx.lineTo(cx + 92, (topY + botY) / 2 - 40); ctx.lineTo(cx + 92, (topY + botY) / 2 + 40); ctx.lineTo(cx - 118, (topY + botY) / 2 + 6); ctx.fill(); ctx.restore();
-      AP.steel(ctx, cx + 110, (topY + botY) / 2 - 9, 70, 18, 10);
-      AP.steel(ctx, cx + 176, (topY + botY) / 2 - 13, 16, 26, -4);
-      D.text(ctx, "顕微鏡", cx + 146, (topY + botY) / 2 - 16, { color: PL.col("text-dim"), size: 10, align: "center" });
+      AP.steel(ctx,cx+106,midY-9,scopeW-5,18,10);
+      AP.steel(ctx,cx+106+scopeW-14,midY-13,14,26,-4);
+      for(let j=0;j<3;j++)D.line(ctx,cx+111+j*3,midY-9,cx+111+j*3,midY+9,"#4d6477",1.2);
+      D.text(ctx,"顕微鏡",cx+104+scopeW/2,midY-17,{color:PL.col("text-dim"),size:11,align:"center"});
       if (E > 0) { D.text(ctx, "＋ " + sV.get() + " V", cx - 100, topY - 18, { color: "#d9463b", size: 11, weight: "700" }); D.text(ctx, "－", cx - 100, botY + 26, { color: "#2f6fd0", size: 12, weight: "700" }); }
       else D.text(ctx, "0 V", cx - 100, topY - 18, { color: PL.col("text-dim"), size: 11, weight: "700" });
       const span = Math.max(1, botY - topY - 28), dropY = botY - 14 - span * y;
-      mg = { botY, span }; gV.place(cx + 70, botY + 6); gDrop.place(cx, dropY);
+      mg={botY,span};
+      if(compact)gV.place(cx-142,botY-9);
+      else gV.place(cx-136,botY-17); gDrop.place(cx, dropY);
       const ratio = q * E / (mass * g);
       // Both forces share a scale even when the droplet approaches a plate.
       const unit = Math.min(34, botY + 7 - dropY, (dropY - topY + 7) / Math.max(ratio, .01));
@@ -365,20 +465,38 @@
       }
       const bal = Math.abs(Fnet) < mass * g * 0.02, qm = mass * g * d / sV.get() / 1e-19;
       /* 量過的油滴標在數線上：電量不會落在兩格中間，這就是「電荷量子化」的證據 */
-      const nx0 = 40, nx1 = W - 40, ny = H - 26, X = v => nx0 + (nx1 - nx0) * v / 8.8;
-      ctx.fillStyle = PL.theme.isLight() ? "rgb(250,250,247)" : "rgb(24,29,40)"; ctx.fillRect(0, H - 56, W, 56); PL.theme.note(ctx, PL.theme.isLight() ? "rgb(250,250,247)" : "rgb(24,29,40)", 0, H - 56, W, 56);
-      D.line(ctx, nx0, ny, nx1, ny, PL.col("text-dim"), 1.4);
-      for (let k = 0; k <= 5; k++) {
-        D.line(ctx, X(1.6 * k), ny - 6, X(1.6 * k), ny + 5, PL.col("text-dim"), 1.4);
-        D.text(ctx, k ? (k > 1 ? k : "") + "e" : "0", X(1.6 * k), ny + 18, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      const nx0=28,nx1=W-18,ny=H-27,X=v=>nx0+(nx1-nx0)*v/8.8;
+      const strip=PL.theme.isLight()?"rgb(250,250,247)":"rgb(24,29,40)";
+      ctx.fillStyle=strip;ctx.fillRect(0,base,W,H-base);PL.theme.note(ctx,strip,0,base,W,H-base);
+      D.text(ctx,"|q|   ·   e = 1.60 × 10⁻¹⁹ C",16,base+17,{color:PL.col("text"),size:12,weight:"700"});
+      D.text(ctx,"N = "+log.length,W-16,base+17,{align:"right",color:PL.col("text"),size:12,weight:"700"});
+      D.line(ctx,nx0,ny,nx1,ny,PL.col("text-dim"),1.4);
+      for(let k=0;k<=5;k++){
+        const x=X(1.6*k);
+        D.line(ctx,x,ny-5,x,ny+5,PL.col("text-dim"),1.4);
+        D.text(ctx,k?(k>1?k:"")+"e":"0",x,ny+18,{color:PL.col("text-dim"),size:11.5,align:"center"});
+        // Plot the unrounded position. Repeated values share a compact
+        // frequency label rather than an unbounded stack over the apparatus.
+        const bin=log.filter(v=>Math.round(v/1.6)===k);
+        for(const v of bin)D.disc(ctx,X(v),ny-9,3.7,{fill:MC(),stroke:PL.col("text-dim"),width:.8});
+        if(bin.length>1)D.text(ctx,"×"+bin.length,x,ny-17,{size:11,color:PL.col("text"),weight:"650",align:"center"});
       }
-      D.text(ctx, "測った油滴 " + log.length + " 個　電気量 q（×10⁻¹⁹ C）", nx0, H - 42, { color: PL.col("text"), size: 10.5, weight: "700" });
-      log.forEach((v, i) => D.disc(ctx, X(v), ny - 5 - 5 * log.slice(0, i).filter(o => Math.abs(o - v) < 0.5).length, 3.6, { fill: MC() }));
       rM.set(mass * g * 1e14, 2); rF.set(q * E / (mass * g), 2);
       rQ.set(bal ? qm : "浮いて止まると求まる", 2); rN.set(bal ? qm / 1.6 : "まず空中で止める", 2);
       if (bal) D.ring(ctx, cx, dropY, 12, PL.col("ok", "#36ad88"), 2);
-      D.text(ctx, bal ? "qE = mg" : Fnet > 0 ? "qE > mg" : "qE < mg", cx + 143, midY + 40,
-        { size: 12, color: PL.col("text"), weight: "700", align: "center" });
+      const forceX=cx+104+scopeW/2;
+      // Independent scale, normalised to the droplet's own weight.
+      // The centre notch is zero net force. Saturate only the indicator.
+      const pos = Math.max(-1,Math.min(1,ratio-1)), side=bal?"#48d6b3":pos>0?"#4d9cef":"#efac50";
+      D.rect(ctx,forceX-38,midY+25,76,47,{fill:"#142a3f",r:5});
+      D.line(ctx,forceX-29,midY+59,forceX+29,midY+59,"#506579",6);
+      if(!bal)D.line(ctx,forceX,midY+59,forceX+29*pos,midY+59,side,7);
+      D.line(ctx,forceX,midY+51,forceX,midY+67,"#ecf6fc",1.8);
+      D.disc(ctx,forceX+(bal?0:29*pos),midY+59,4.3,{fill:side,stroke:"#fff",width:1});
+
+
+      D.text(ctx,bal?"qE = mg":Fnet>0?"qE > mg ↑":"qE < mg ↓",forceX,midY+41,
+        {size:12,color:bal?"#79ffdf":"#e9f4ff",weight:"700",align:"center"});
       rState.set(bal ? "止まっている ✓" : Fnet > 0 ? "上がる" : "下がる");
       cv.state = { dropY, topY, botY, bal, log };
     }
@@ -402,44 +520,87 @@
    */
   PL.register("rutherford", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, 780, {minH:288});
     const V0 = 260, bins = [0, 0, 0, 0];               // 0–10°、10–30°、30–90°、90–180°
     let alphas = [], ghosts = [], flashes = [], hi = null, seed = 7, acc = 0;
-    let comparing = false;
+    let comparing=false,projectionKey="",projection=[];
     const exitComparison = () => {
       if (!comparing) return;
       comparing = false; ghosts = []; flashes = []; bins.fill(0);
     };
-    const sZ = PL.ui.slider(L.controls, { label: "原子核の電荷 Z", min: 20, max: 90, step: 1, value: 79, unit: "", digits: 0, onInput: () => { exitComparison(); } });
-    const sB = PL.ui.slider(L.controls, { label: "衝突パラメータ b", min: 0, max: 240, step: 8, value: 80, unit: "fm", digits: 0, onInput: () => { exitComparison(); if (hi) hi.hl = false; hi = spawn(bpx(), true); alphas.push(hi); } });
+    const sZ = PL.ui.slider(L.controls, { label: "原子核の電荷 Z", min: 20, max: 90, step: 1, value: 79, unit: "", digits: 0, onInput: () => {
+      // A change of target charge invalidates all old trajectories and hits.
+      exitComparison();alphas=[];ghosts=[];flashes=[];bins.fill(0);acc=0;
+      hi=spawn(bpx(),true);alphas.push(hi);
+    } });
+    const sB = PL.ui.slider(L.controls, { label: "衝突パラメータ b", min: 0, max: 240, step: 8, value: 80, unit: "fm", digits: 0, onInput: () => {
+      exitComparison();
+      // Moving the sight while paused replaces the pending launch. A
+      // pointer move alone is not an additional scattering measurement.
+      if (hi && hi.x < 0 && hi.u < 0) alphas = alphas.filter(p => p !== hi);
+      else if (hi) hi.hl = false;
+      hi = spawn(bpx(), true);
+      alphas.push(hi);
+    } });
     PL.ui.note(L.controls, "多くの α 粒子（5 MeV）はほぼまっすぐ通ります。衝突パラメータ b が小さく原子核に近いほど、散乱角は大きく、正面ではね返されます。右下は蛍光板の角度ごとの光った回数です。1 fm = 10⁻¹⁵ m。");
     const rAng = PL.ui.readout(L.readouts, { label: "この粒子の散乱角", unit: "°" });
     const rMin = PL.ui.readout(L.readouts, { label: "原子核に最も近づく距離", unit: "fm" });
     const FM = 4, bpx = () => sB.get() / FM;         // 畫面上 1 px = 4 fm：Z = 79、5 MeV 時 kq₁q₂/2E = 23 fm，正好是下面的 5.75 px
     // 抓住入射的那條瞄準線上下移：離「正對原子核的中線」多遠就是瞄準參數 b
-    const grip = PL.ui.handle(cv, { slider: sB, label: "ねらいの線（上下に引いて衝突パラメータ b を変える）", toValue: (x, y) => (cv.H / 2 - y) * FM });
+    const fieldHeight=()=>cv.W<672||cv.H<316?Math.max(206,cv.H-70):cv.H;
+    const grip = PL.ui.handle(cv, { slider: sB, vertical: true, label: "ねらいの線（上下に引いて衝突パラメータ b を変える）", toValue: (x, y) => (fieldHeight()/2-y)*FM });
     const rBack = PL.ui.readout(L.readouts, { label: "はね返った（>90°）割合", unit: "%" });
     const rnd = () => { seed = (seed * 1664525 + 1013904223) | 0; return ((seed >>> 8) & 0xffffff) / 0xffffff; };
-    const nucleus = () => ({ x: cv.W * 0.58, y: cv.H / 2 });
+    const nucleus = () => ({ x: cv.W * 0.58, y: fieldHeight()/2 });
     const Kof = () => sZ.get() / 79 * 5.75 * V0 * V0;    // Z = 79、b = 40 fm（10 px）時散射角約 60°
     const theta = b => b <= 0 ? 180 : 2 * Math.atan(Kof() / (V0 * V0 * b)) * 180 / Math.PI;
-    function spawn(b, highlight) { const N = nucleus(); return { x: -8, y: N.y - b, vx: V0, vy: 0, tr: [-8, N.y - b], hl: highlight }; }
-    function step(p, dt) {
-      const N = nucleus(), K = Kof(), n = 8, h = dt / n;
-      for (let i = 0; i < n; i++) {
-        const dx = p.x - N.x, dy = p.y - N.y, r2 = dx * dx + dy * dy + 9, r = Math.sqrt(r2), a = K / r2;
-        p.vx += a * dx / r * h; p.vy += a * dy / r * h; p.x += p.vx * h; p.y += p.vy * h;
+    // The same Coulomb hyperbola drives live and classroom exposures.
+    // Finite time steps with a softened 1/r potential let a low-Z head-on
+    // shot pass straight through the nucleus. Here d(tV₀)/du = r > 0.
+    function orbit(N,K,b,R,u){
+      const e=Math.exp(u)/R,r=K+R*Math.cosh(u),d=R*Math.sinh(u);
+      return {
+        x:N.x+b*b*e-r,y:N.y-b*(1+K*e),
+        vx:V0*(b*b*e-d)/r,vy:-V0*b*K*e/r
+      };
+    }
+    function spawn(b,highlight){
+      const N=nucleus(),K=Kof()/(V0*V0),R=Math.hypot(K,b),d=N.x+8-K;
+      const u=Math.log(R/(d+Math.sqrt(d*d+b*b-K*K)));
+      const p=orbit(N,K,b,R,u);
+      return {...p,b,u,K,R,s:R*Math.sinh(u)+K*u,tr:[p.x,p.y],hl:highlight};
+    }
+    function step(p,dt){
+      const N=nucleus(),{b,K,R}=p;
+      p.s+=dt*V0;
+      let u=Math.asinh(p.s/R);
+      for(let i=0;i<5;i++){
+        const q=(R*Math.sinh(u)+K*u-p.s)/(R*Math.cosh(u)+K);
+        u-=q;if(Math.abs(q)<1e-8)break;
       }
-      p.tr.push(p.x, p.y); if (p.tr.length > 600) p.tr.splice(0, 2);
+      // Resolve closest approach even on a slow display. A small b turns
+      // sharply enough that one long chord would cut through the nucleus.
+      const count=Math.max(1,Math.ceil((u-p.u)/.14));
+      for(let i=1;i<=count;i++){
+        const a=p.u+(u-p.u)*i/count;
+        if(a>=0&&a-(u-p.u)/count<0){
+          const m=orbit(N,K,b,R,0);p.tr.push(m.x,m.y);
+        }
+        const pose=orbit(N,K,b,R,a);
+        p.tr.push(pose.x,pose.y);
+        if(i===count)Object.assign(p,pose);
+      }
+      p.u=u;
+      if(p.tr.length>600)p.tr.splice(0,p.tr.length-600);
     }
     function tick(dt) {
-      const W = cv.W, H = cv.H;
+      const W=cv.W,H=fieldHeight();
       acc += dt * 5;
       while (acc >= 1) { acc -= 1; alphas.push(spawn((rnd() * 2 - 1) * H * 0.48, false)); }
       alphas.forEach(p => step(p, dt));
       alphas = alphas.filter(p => {
         if (p.x < W + 10 && p.x > -20 && p.y > -10 && p.y < H + 10) return true;
-        const deg = Math.atan2(Math.abs(p.vy), p.vx) * 180 / Math.PI;
+        const deg = theta(Math.abs(p.b));
         bins[deg < 10 ? 0 : deg < 30 ? 1 : deg < 90 ? 2 : 3]++;
         flashes.push({ x: PL.clamp(p.x, 3, W - 3), y: PL.clamp(p.y, 3, H - 3), age: 0 });
         ghosts.push({ tr: p.tr, age: 0, hl: p.hl }); if (ghosts.length > 24) ghosts.shift();
@@ -453,27 +614,30 @@
     // 和兩個讀數共用理想庫侖斥力解。雙曲線的徑距 r = K + R cosh(u)，
     // u = 0 恰為最近點，遠處切線的轉角為 2 atan(K/b)，正碰時沿原路折返。
     // 如此截短手機上的視野也不會改變入射能量、最近點與計數。
-    function exposure(b, hl, age) {
+    function trajectory(b) {
+      const H=fieldHeight();
       const N = nucleus(), K = Kof() / (V0 * V0), R = Math.hypot(K, b), tr = [];
       for (let j = -250; j <= 250; j++) {
-        const u = j / 25, r = K + R * Math.cosh(u), e = Math.exp(u) / R;
-        const x = N.x + b * b * e - r, y = N.y - b * (1 + K * e);
-        if (x < 0 || x > cv.W || y < 0 || y > cv.H) {
+        const {x,y}=orbit(N,K,b,R,j/25);
+        if (x < 0 || x > cv.W || y < 0 || y > H) {
           if (!tr.length) continue;
           const ax = tr[tr.length - 2], ay = tr[tr.length - 1];
           const f = Math.min(x < 0 ? ax / (ax - x) : x > cv.W ? (cv.W - ax) / (x - ax) : 1,
-            y < 0 ? ay / (ay - y) : y > cv.H ? (cv.H - ay) / (y - ay) : 1);
+            y < 0 ? ay / (ay - y) : y > H ? (H - ay) / (y - ay) : 1);
           tr.push(ax + f * (x - ax), ay + f * (y - ay));
           break;
         }
         if (!tr.length) tr.push(0, y);
         tr.push(x, y);
       }
-      const deg = theta(Math.abs(b));
+      return tr;
+    }
+    function exposure(b,hl,age){
+      const tr=trajectory(b),H=fieldHeight(),deg=theta(Math.abs(b));
       if (tr.length < 4) return;
       bins[deg < 10 ? 0 : deg < 30 ? 1 : deg < 90 ? 2 : 3]++;
       ghosts.push({ tr, hl, age });
-      if (hl) flashes.push({ x: PL.clamp(tr[tr.length - 2], 3, cv.W - 3), y: PL.clamp(tr[tr.length - 1], 3, cv.H - 3), age: 0 });
+      if (hl) flashes.push({ x: PL.clamp(tr[tr.length - 2], 3, cv.W - 3), y: PL.clamp(tr[tr.length - 1], 3, H - 3), age: 0 });
     }
     function restart() {
       alphas = []; ghosts = []; flashes = [];
@@ -508,6 +672,12 @@
       eg.addColorStop(0, "rgba(120,160,255,0.18)"); eg.addColorStop(0.55, "rgba(120,160,255,0.07)"); eg.addColorStop(1, "rgba(120,160,255,0)");
       ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(N.x, N.y, R, 0, TAU); ctx.fill();
       ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if(!comparing){
+        const key=[W,H,Z,b].join("|");
+        if(key!==projectionKey){projectionKey=key;projection=trajectory(b)}
+        ctx.save();ctx.setLineDash([5,4]);
+        trail(ctx,projection,"rgba(133,228,255,.83)",1.7);ctx.restore();
+      }
       ghosts.forEach(g => {
         if (comparing && g.hl) trail(ctx, g.tr, "#7fe7ff", 2.6);
         else trail(ctx, g.tr, g.hl ? "rgba(127,231,255," + PL.fmt(0.5 * (1 - g.age / 6), 3) + ")" : "rgba(255,210,110," + PL.fmt(0.3 * (1 - g.age / 6), 3) + ")", g.hl ? 1.6 : 1);
@@ -516,14 +686,17 @@
       if (hi) trail(ctx, hi.tr, "rgba(127,231,255,0.95)", 2.2);
       ctx.restore();
       alphas.forEach(p => D.disc(ctx, p.x, p.y, p.hl ? 5 : 2.8, { fill: p.hl ? "#7fe7ff" : "#ffd66e", glow: p.hl ? "#7fe7ff" : undefined, glowSize: 8 }));
-      // 原子核
-      D.disc(ctx, N.x, N.y, nr, { fill: "#ff5a4f", glow: "#ff5a4f", glowSize: 16 });
+      // The luminous halo is schematic. Its small opaque core reveals the
+      // turning point of a head-on approach even for the lowest Z.
+      D.ring(ctx,N.x,N.y,nr,"rgba(255,131,119,.45)",1.4);
+      D.disc(ctx,N.x,N.y,Math.min(nr*.74,Kof()/(V0*V0)*1.15),
+        {fill:"#ff695c",glow:"#ff5248",glowSize:16});
       D.text(ctx, (Z === 79 ? "金の原子核" : "原子核") + "（+" + Z + "e）", N.x, N.y + nr + 21, { color: "#ffb4ab", size: 11.5, align: "center", weight: "700" });
       // 瞄準參數 b：入射線到「正對原子核那條線」的垂直距離
       const hy = N.y - b;
-      grip.place(34, hy);
+      grip.place(43, hy);
       D.line(ctx, 0, hy, comparing ? W - 10 : N.x - 50, hy, "rgba(127,231,255,0.55)", 1, [4, 4]);
-      if (comparing && b >= 6 && hy > 18) {
+      if (comparing && hy > 18) {
         // 兩條漸近線的交點略在原子核左方。
         const x = N.x - Kof() / (V0 * V0), angle = theta(b) * Math.PI / 180;
         const radius = Math.min((W - x) * .54, hy - 12);
@@ -540,7 +713,7 @@
       }
       // Reference to the incident direction for the highlighted approach.
       D.arrow(ctx, 15, hy, 65, hy, { color: "#7fe7ff", width: 2, head: 7 });
-      D.text(ctx, "α", 20, hy - 9, { color: "#7fe7ff", size: 13, weight: "700" });
+      D.text(ctx, "α", 16, hy - 12, { color: "#7fe7ff", size: 13, weight: "700" });
       // 螢光屏上的閃光
       flashes.forEach(f => D.disc(ctx, f.x, f.y, 2.5 + 5 * (1 - f.age), { fill: "rgba(150,255,176," + PL.fmt(1 - f.age, 2) + ")", glow: "rgba(150,255,176,0.9)", glowSize: 10 }));
       // 左上：實驗裝置全貌（鉛盒 α 源 → 金箔 → 硫化鋅螢光屏）；畫面太窄時省略
@@ -560,7 +733,8 @@
       }
       // 右下：螢光屏各角度的累計閃光次數（對數長度，才看得到最稀少的那一格）
       const total = bins[0] + bins[1] + bins[2] + bins[3], pw = 196, ph = 104, px = W - pw - 12, py = H - ph - 12;
-      if (W > 460) {
+      const compact=fieldHeight()<H;
+      if (!compact) {
         AP.rrPath(ctx, px, py, pw, ph, 8); ctx.fillStyle = "rgba(6,10,18,0.82)"; ctx.fill(); ctx.strokeStyle = "rgba(150,255,176,0.35)"; ctx.lineWidth = 1; ctx.stroke();
         D.text(ctx, "蛍光スクリーンで光った回数（散乱角）", px + 10, py + 17, { color: "#d7f7df", size: 10.5, weight: "700" });
         const mx = Math.log10(1 + Math.max(1, ...bins));
@@ -571,10 +745,27 @@
           D.text(ctx, String(bins[i]), px + pw - 10, yy + 4, { color: "#e8f5ec", size: 9.5, align: "right" });
         });
       }
-      D.text(ctx, W < 610 ? "原子核は約 10⁻¹⁴ m" : "イメージ：原子核は約 10⁻¹⁴ m、原子は約 10⁻¹⁰ m で、実際の大きさは 1 万倍違う", 12, H - 10, { color: "#c5d2ec", size: 9.5 });
+      // The narrow view needs the same angular evidence as the projector.
+      // Four independent counters keep the rare backward hits visible.
+      if(compact){
+        const y=H-63,step=(W-16)/4;
+        AP.rrPath(ctx,8,y,W-16,54,7);
+        ctx.fillStyle="rgba(7,19,32,.93)";ctx.fill();
+        ctx.strokeStyle="#435e78";ctx.lineWidth=1;ctx.stroke();
+        ["0–10°","10–30°","30–90°",">90°"].forEach((s,j)=>{
+          const x=8+step*(j+.5);
+          if(j)D.line(ctx,x-step/2,y+7,x-step/2,y+47,"#394f61",1);
+          D.text(ctx,s,x,y+18,{size:11.5,align:"center",color:"#bdcfde"});
+          D.text(ctx,String(bins[j]),x,y+42,{size:16,align:"center",weight:"750",color:j===3?"#ff9f89":"#9af4df"});
+        });
+      } else D.text(ctx,"イメージ：原子核は約 10⁻¹⁴ m、原子は約 10⁻¹⁰ m で、実際の大きさは 1 万倍違う",12,H-10,{color:"#c5d2ec",size:10.5,maxWidth:px-22});
+      const detail="b "+sB.get()+" fm   θ "+PL.fmt(theta(b),1)+"°";
+      const caption=compact?detail:detail+"   ·   5 MeV";
+      D.text(ctx,caption,14,compact?fieldHeight()-13:H-36,{size:13,color:"#9eeaff",weight:"700"});
+      if(b===0)D.arrow(ctx,N.x-35,N.y+7,N.x-92,N.y+7,{color:"#82d9fe",width:2,head:7});
       const K = Kof() / (V0 * V0) * FM, bf = sB.get();   // 能量與角動量守恆：r_min = K + √(K² + b²)
       rAng.set(theta(b), 1); rMin.set(K + Math.hypot(K, bf), 0); rBack.set(total ? bins[3] / total * 100 : 0, 2);
-      cv.state = { N, W, H, b, nr, alphas, ghosts, flashes, hi };
+      cv.state = { N, W, H:fieldHeight(), b, nr, alphas, ghosts, flashes, hi };
     }
     restart();
     const anim = PL.loop(dt => { if (dt) { comparing = false; tick(Math.min(dt, 0.04)); } draw(); });

@@ -24,7 +24,7 @@
   /* 功與功率 */
   PL.register("work-power", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.52, 780, { minH: 298 });
+    const cv = PL.canvas.create(L.canvasWrap, 0.52, 780, { minH: 320 });
     let x = 0, W_ = 0, rp = null;
     const reset = () => { x = 0; W_ = 0; if (rp) rp.clear(); };
     const sF = PL.ui.slider(L.controls, { label: "加える力 F", min: 2, max: 20, step: 1, value: 10, unit: "N", digits: 0, onInput: () => draw(), onReset: reset });
@@ -38,12 +38,13 @@
     const rFx = PL.ui.readout(L.readouts, { label: "仕事をする成分", unit: "N" });
     /* 抓拉繩的手繞掛鉤轉＝改施力角 θ；拖 F 箭頭尖端沿繩方向伸縮＝改施力大小（6k px/N）。邊走邊拖即時生效 */
     let wp = { px: 0, ay: 0, hx: 0, hy: 0, k: 1, th: 0 };
-    const gTh = PL.ui.handle(cv, { slider: sTh, label: "糸を引く手（フックのまわりを回して力の角度 θ を変える）", toValue: (x, y) => Math.atan2(wp.hy - y, x - wp.hx) * 180 / Math.PI });
-    const gF = PL.ui.handle(cv, { slider: sF, label: "加える力 F（糸の向きに矢印をドラッグ）", toValue: (x, y) => ((x - wp.px) * Math.cos(wp.th) + (wp.ay - y) * Math.sin(wp.th)) / (6 * wp.k) });
+    const gTh = PL.ui.handle(cv, { slider: sTh, label: "フックを軸に手を回し θ を調整", toValue: (x, y) => Math.atan2(wp.hy - y, x - wp.hx) * 180 / Math.PI });
+    const gF = PL.ui.handle(cv, { slider: sF, label: "矢印を糸に沿って引く（力 F）", toValue: (x, y) => ((x - wp.px) * Math.cos(wp.th) + (wp.ay - y) * Math.sin(wp.th)) / (6 * wp.k) });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const A = AP(), F = sF.get(), th = sTh.get() * Math.PI / 180, v = sV.get();
-      const k = Math.max(0.6, Math.min(1.5, W / 800)), gy = H * 0.8, sc = (W - 288 * k) / 16, px = 70 * k + Math.min(x, 16) * sc;
+      const k = Math.max(.54, Math.min(1.5, W / 800, H / 428)), gy = H * .8;
+      const sc = (W - 288 * k) / 16, px = 70 * k + Math.min(x, 16) * sc;
       /* 操場上用繩子斜拉一箱木頭雪橇：繩子方向就是施力方向 θ，地上的標線看得出走了多遠 */
       if (A.outdoor) {
         A.outdoor(ctx, W, H, gy, { t: x * 0.3, hills: true, ground: "field", sunX: W * 0.5 });
@@ -63,19 +64,41 @@
         A.hand(ctx, ex + 8 * Math.cos(th), ey - 8 * Math.sin(th), 1, 0.9 * k, { pull: true, ang: -th });
         gTh.place(ex + 8 * Math.cos(th), ey - 8 * Math.sin(th)); wp = { hx, hy };
         ctx.save(); ctx.strokeStyle = PL.col("text-dim"); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 70 * k, hy); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(hx, hy, 34 * k, -th, 0); ctx.stroke(); ctx.restore();
-        D.text(ctx, "θ = " + sTh.get() + "°", hx + 40 * k, hy - 6 * k, { color: PL.col("text"), size: 10.5, weight: "700" });
+        D.text(ctx, "θ = " + sTh.get() + "°", hx + 56 * k, th < .37 ? hy - 22 * k - 8 : hy - 5 * k, { color: PL.col("text"), size: 11, weight: "700" });
       }
-      const ay = gy - 114 * k;
-      D.line(ctx, px + fx * 6 * k, ay - fy * 6 * k, px + fx * 6 * k, ay, PL.col("text-dim"), 1.5, [4, 3]);
-      D.arrow(ctx, px, ay, px + fx * 6 * k, ay - fy * 6 * k, { color: PL.col("accent-2"), width: 2.6, label: "F", ly: -10 });
-      Object.assign(wp, { px, ay, k, th }); gF.place(px + fx * 6 * k, ay - fy * 6 * k);
-      D.arrow(ctx, px, ay, px + fx * 6 * k, ay, { color: "#2fae85", width: 2.2, label: "F cosθ", dash: [3, 3], ly: 14 });
-      /* 速率 v 也要畫得出來：速度箭頭與功率錶（P = F cosθ · v）跟著滑桿變 */
-      D.arrow(ctx, px - 30 * k, gy + 44 * k, px - 30 * k + v * 24 * k, gy + 44 * k, { color: "#e0843a", width: 2.5, label: "v" });
-      D.text(ctx, "Fₓ = " + PL.fmt(fx, 2) + " N", 20 * k, 48 * k + 17, { color: PL.col("text"), size: 12, weight: "700" });
-      D.text(ctx, "x = " + PL.fmt(x, 2) + " m", W / 2, 38 * k, { color: PL.col("text"), size: 11, align: "center" });
-      if (A.dial) { A.dial(ctx, W - 74 * k, 70 * k, 38 * k, fx * v / 80, { max: 80, unit: "W", majors: 4 }); D.text(ctx, "仕事率 P = F cosθ · v", W - 12 * k, 22 * k, { color: PL.col("text"), size: 11, align: "right", weight: "700" }); }
-      if (A.lcd) A.lcd(ctx, 20 * k, 20 * k, 150 * k, 26 * k, "W = " + PL.fmt(W_, 1) + " J", { color: "rgb(130,240,170)" });
+      // Keep one scale for the pull and its projection. The inset stays
+      // still as the sled moves, so it cannot cross the work counter or
+      // become indistinguishable from the hand that rotates the rope.
+      const w = Math.min(W * .46, 250), bottom = Math.min(235, gy - 151 * k);
+      const ox = 30, ay = bottom - 32, sk = Math.min((ay - 41) / 120, (w - 45) / 120);
+      const tipX = ox + fx * 6 * sk, tipY = ay - fy * 6 * sk;
+      if (A.infoCard) A.infoCard(ctx, 10, 8, w, bottom - 8);
+      ctx.save();
+      for (let n = 5; n <= 20; n += 5) {
+        ctx.strokeStyle = PL.col("border"); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(ox, ay, n * 6 * sk, -Math.PI / 2, 0); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(ox, ay); ctx.lineTo(tipX, tipY); ctx.lineTo(tipX, ay); ctx.closePath();
+      ctx.fillStyle = PL.col("accent-2"); ctx.globalAlpha = .13; ctx.fill(); ctx.restore();
+      D.text(ctx, "F = " + PL.fmt(F, 1) + " N", w, 26,
+        { color: PL.col("accent-2"), size: 12, align: "right", weight: "700" });
+      D.line(ctx, ox, ay, 10 + w - 16, ay, PL.col("border"), 1.2);
+      D.line(ctx, tipX, tipY, tipX, ay, PL.col("text-dim"), 1.5, [4, 3]);
+      D.arrow(ctx, ox, ay, tipX, tipY, { color: PL.col("accent-2"), width: 2.8 });
+      Object.assign(wp, { px: ox, ay, k: sk, th }); gF.place(tipX, tipY);
+      D.arrow(ctx, ox, ay, tipX, ay, { color: "#218e72", width: 2.2, dash: [3, 3] });
+      D.disc(ctx, ox, ay, 2.6, { fill: PL.col("text") });
+      D.text(ctx, "F cosθ = " + PL.fmt(fx, 2) + " N", 10 + w * .5, bottom - 10,
+        { color: PL.theme.isLight() ? "#126248" : "#7ee0c0", size: 12, align: "center", weight: "700", maxWidth: w - 12 });
+      const speedY = Math.min(H - 10, gy + Math.max(42, 47 * k));
+      D.arrow(ctx, px - 30 * k, speedY, px - 30 * k + v * 24 * k, speedY, { color: "#e0843a", width: 2.5, label: "v" });
+      const right = W - 15, dialR = Math.max(28, 36 * k), meterW = Math.max(136, 153 * k);
+      if (A.lcd) A.lcd(ctx, right - meterW, 11, meterW, Math.max(26, 26 * k), "W = " + PL.fmt(W_, 1) + " J", { color: "rgb(130,240,170)", align: "center" });
+      D.text(ctx, "x = " + PL.fmt(x, 2) + " m", right, 69 + 10 * k, { color: PL.col("text"), size: 11, align: "right" });
+      if (A.dial) {
+        D.text(ctx, "仕事率 P = F cosθ · v", right, 48 + 8 * k, { color: PL.col("text"), size: 11, align: "right", weight: "700" });
+        A.dial(ctx, right - dialR * 1.1, 91 + dialR, dialR, fx * v / 80, { max: 80, unit: "W", majors: 4 });
+      }
       PL.ui.caption(cv, "仕事をするのは、移動の向きの成分 F cosθ だけ：W = F cosθ × 変位");
       rW.set(W_, 1); rP.set(fx * v, 1); rFx.set(fx, 1);
     }
@@ -111,7 +134,7 @@
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const A = AP(), m = sM.get(), F = sF.get(), f = sFr.get();
       /* 實驗桌上的軌道：手拉彈簧秤以固定的力 F 拉小車，桌前的尺量位移 s——淨功就是 (F − f)·s */
-      const gy = Math.round(H * 0.44), sc = Math.max(60, W - 271) / 16, x0 = 92, px = x0 + Math.min(x, 16) * sc, K = 0.5 * m * v * v;
+      const gy = Math.round(H * 0.44), sc = Math.max(56, W - 291) / 16, x0 = 110, px = x0 + Math.min(x, 16) * sc, K = 0.5 * m * v * v;
       const bw = 40 + m * 7, bh = 24 + m * 2.4;
       cv.state = { x, v, Wnet };
       const force = F - f;
@@ -147,8 +170,8 @@
       A.springScale(ctx, hx, hy, 62, F / 20);
       A.hand(ctx, hx + 78, hy, -1, 0.85, { pull: true });
       D.arrow(ctx, hx + 4, hy - 22, hx + 4 + F * 4, hy - 22, { color: KEc, width: 2.2, label: "F" });
-      if (f > 0) D.arrow(ctx, px - bw / 2, gy - 6, px - bw / 2 - f * 4, gy - 6, { color: THc, width: 2, label: "f" });
-      we = { F0: hx + 4, f0: px - bw / 2 }; gF.place(hx + 4 + F * 4, hy - 22); gFr.place(px - bw / 2 - f * 4, gy - 6);
+      if (f > 0) D.arrow(ctx, px - bw / 2, hy - 22, px - bw / 2 - f * 4, hy - 22, { color: THc, width: 2, label: "f", lx: -10 });
+      we = { F0: hx + 4, f0: px - bw / 2 }; gF.place(hx + 4 + F * 4, hy - 22); gFr.place(px - bw / 2 - f * 4, hy - 22);
       // 累加功與直接平方可能差幾個 ulp。長條、讀數共用同一對值及精度，半秒兩次取樣共用 25 J 量程。
       const work = Math.abs(Wnet - K) < 1e-12 * Math.max(1, K) ? K : Wnet;
       energyBars(cv, 30, gy + 60, W - 118, [{ label: "合力のした仕事", v: work, c: MC() }, { label: "運動エネルギー K", v: K, c: KEc }], Math.max(work, K, 25));
@@ -298,7 +321,7 @@
 
     /* 抓滑板者沿軌道左右拖＝換起始位置（同時回到靜止、等待放開）；拖的是初始條件，不會自己開始滑 */
     let et = { ox: 46, sc: 1 };
-    const grip = PL.ui.handle(cv, { slider: sStart, label: "スケートボードの人（レールにそってドラッグしてはじめの位置を変える）", toValue: x => (x - et.ox) / et.sc });
+    const grip = PL.ui.handle(cv, { slider: sStart, label: "レール上で人の開始位置を調整", toValue: x => (x - et.ox) / et.sc });
 
     function energies() {
       const m = sMass.get();
@@ -448,13 +471,17 @@
         D.line(ctx, 24, py(h0), W - 24, py(h0), PL.theme.pale(0.22), 1, [5, 4]);
         // U 型谷的右邊是坡道和能量卡片，改寫在兩側坡道中間
         const mid = W < 600 || trackKey === "valley";
-        const lx = mid ? px(tk.length * 0.5) : py(h0) < 216 && layers.has("bars") ? W - 152 : W - 28, onHead = Math.abs(px(s) - lx) < 60 && Math.abs(height(s) - h0) < 1.2;
-        if (trackKey === "valley" && !onHead && groundY - py(h0) > 14) {
+        const lx = mid ? px(tk.length * 0.5) : py(h0) < 216 && layers.has("bars") ? W - 152 : W - 28;
+        const levelText = "初めの高さ h = " + PL.fmt(h0, 2) + " m";
+        const half = D.labelWidth(ctx, levelText, 11.5, "700") / 2;
+        const onHead = Math.abs(px(s) - lx + (mid ? 0 : half)) < half + 30 && Math.abs(py(height(s)) - py(h0)) < 51;
+        if (trackKey === "valley" && Math.abs(px(s) - lx) > 35 && groundY - py(h0) > 14) {
           const tint = PL.theme.isLight() ? "#153c63" : "#91dcff";
           D.line(ctx, lx - 6, groundY, lx + 6, groundY, tint, 2);
           D.arrow(ctx, lx, groundY, lx, py(h0), { color: tint, width: 2.2, head: 7 });
         }
-        D.text(ctx, "初めの高さ h = " + PL.fmt(h0, 2) + " m", lx, py(h0) - (onHead ? 66 : 8),      // 人就站在標籤上時寫到頭頂上面
+        const labelY = onHead ? Math.min(py(h0) - 8, py(height(s)) - 66) : py(h0) - 8;
+        D.text(ctx, levelText, lx, Math.max(compact ? 140 : 28, labelY),
           { color: PL.col("text"), size: 11.5, weight: "700", align: mid ? "center" : "right" });
       }
 
@@ -663,6 +690,7 @@
       AP().steel(ctx, cx - 24, springTop - 4, 48, 5, 10);
       const by = zero - y * sc;
       const bs = 26 + m * 6;
+      D.line(ctx, cx - 52, zero - peak * sc, cx + 55, zero - peak * sc, PL.col("warn"), 2, [4, 3]);
       if (phase === "ready") grip.place(cx, by - bs * 0.4); else grip.hide();
       AP().massBlock ? AP().massBlock(ctx, cx, by, bs + 8, bs * 0.8, { color: "#e0703a", label: PL.fmt(m, 1) + " kg", noShadow: true })
                 : D.rect(ctx, cx - 20, by - 20, 40, 20, { fill: MC(), stroke: "rgba(255,255,255,0.4)", r: 4 });
@@ -676,7 +704,6 @@
         D.text(ctx, PL.fmt(i * gap, 1), rulerX + 8, yp + 4, { color: PL.col("text-dim"), size: 10 });
       }
       D.text(ctx, "m", rulerX, 60, { color: PL.col("text"), size: 11 });
-      D.line(ctx, cx - 52, zero - peak * sc, rulerX + 7, zero - peak * sc, PL.col("warn"), 2, [4, 3]);
       D.line(ctx, cx + bs / 2, by, rulerX, by, PL.col("accent-2"), 2);
       // 能量長條
       const spE = 0.5 * k * comp * comp, ke = 0.5 * m * v * v, pe = m * g * y;
@@ -784,8 +811,8 @@
       pts.forEach((p, i) => { const px = PX(p), py = PY(p); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
       ctx.strokeStyle = MC(); ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.beginPath();
       pts.forEach((p, i) => { const px = PX(p), py = PY(p); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.restore();
-      D.disc(ctx, PX(A), PY(A), 6, { fill: PL.col("accent-2") }); D.text(ctx, "A", PX(A) - 14, PY(A) + 4, { color: PL.col("accent-2"), size: 13 });
-      D.disc(ctx, PX(B), PY(B), 6, { fill: PL.col("warn") }); D.text(ctx, "B", PX(B) + 8, PY(B) + 4, { color: PL.col("warn"), size: 13 });
+      D.disc(ctx, PX(A), PY(A), 6, { fill: PL.col("accent-2") }); D.text(ctx, "A", PX(A) - 23, PY(A) + 5, { color: PL.col("accent-2"), size: 13 });
+      D.disc(ctx, PX(B), PY(B), 6, { fill: PL.col("warn") }); D.text(ctx, "B", PX(B) + 16, PY(B) + 5, { color: PL.col("warn"), size: 13 });
       // 長度與功
       let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
       /*

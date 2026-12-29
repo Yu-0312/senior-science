@@ -1345,7 +1345,10 @@
     input.min = o.min; input.max = o.max; input.step = step;
     input.value = o.value;
     const f = o.fmt || (v => fmt(v, digits));
-    const show = v => { val.textContent = minus(String(f(v))) + unitText(o.unit); };
+    const show = v => {
+      val.textContent = minus(String(f(v))) + unitText(o.unit);
+      input.setAttribute("aria-valuetext", val.textContent);
+    };
     show(+input.value);
     input.addEventListener("input", () => { show(+input.value); o.onInput && o.onInput(+input.value); });
     // 一鍵歸零時回到初始值，並觸發實驗自己的 onInput（多半會順便清掉歷史資料）
@@ -1401,7 +1404,7 @@
       },
       /* 這個選項用不到的滑桿收起來（等溫過程的溫度）：off 的滑桿不量、不出題、不進記錄表 */
       show(on) { wrap.hidden = !on; if (meta) meta.off = !on; },
-      label: lab, valueEl: val, showUnit: show
+      label: lab, valueEl: val, showUnit: show, display: () => val.textContent
     };
   }
 
@@ -1486,10 +1489,13 @@
   function readout(parent, o) {
     const box = el("div", "readout", parent);
     const v = el("div", "readout-value", box); v.textContent = "—";
-    const l = el("div", "readout-label", box), name = quantity(o.label || "");
+    // The notebook key remains stable when a visible caption needs to
+    // distinguish magnitude from sign, or prediction from measurement.
+    const text = o.displayLabel || o.label || "";
+    const l = el("div", "readout-label", box), name = quantity(text);
     l.textContent = name;
-    if (o.label && name !== o.label) {
-      el("span", "readout-law", l).textContent = o.label.slice(name.length);
+    if (name !== text) {
+      el("span", "readout-law", l).textContent = text.slice(name.length);
     }
     /*
      * 單位不一定是固定的：同一個讀值欄位換了量具，單位也要跟著換。
@@ -1499,6 +1505,7 @@
     const record = { label: o.label, unit, value: "—", number: null, second: !!o.second };      // second：陪襯的第二個物理量，不拿來當主角
     // A converted control value can be recorded but is not an outcome.
     if (o.setting) record.setting = true;
+    if (o.displayLabel) record.displayLabel = o.displayLabel;
     if (o.allowMissing) record.allowMissing = true;
     const simRoot = parent.closest && parent.closest(".lab-sim");
     if (simRoot && simRoot._labReadouts) simRoot._labReadouts.push(record);
@@ -1819,7 +1826,7 @@
     }
     // Share bounds and step with on-canvas grips so all inputs stay in sync.
     const range = { min: o.min, max: o.max, step, get value() { return v; }, write: nv => set(nv) };
-    return { get: () => v, set: nv => set(nv, false), el: box, range };
+    return { get: () => v, set: nv => set(nv, false), el: box, range, display: () => val.textContent + unitText(o.unit) };
   }
 
   function chipGroup(parent, o) {

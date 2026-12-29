@@ -18,7 +18,7 @@
     const rA = PL.ui.readout(L.readouts, { label: "向心加速度", unit: "m/s²" });
     const rT = PL.ui.readout(L.readouts, { label: "周期 T", unit: "s" });
     // 抓鋼珠往外／往內拖＝改它黏在盤上的半徑（只看離軸心的距離，轉盤照轉）
-    const grip = PL.ui.handle(cv, { slider: sR, label: "鋼球（外に引くと半径 r が大きくなる）", toValue: (x, y) => Math.hypot(x - cv.W / 2, y - cv.H / 2) / (Math.min(cv.W, cv.H) * .32) * 5 });
+    const grip = PL.ui.handle(cv, { slider: sR, label: "鋼球を外に引くと半径 r が増す", toValue: (x, y) => Math.hypot(x - cv.W / 2, y - cv.H / 2) / (Math.min(cv.W, cv.H) * .32) * 5 });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const A = AP();
@@ -84,7 +84,7 @@
     const geo = () => { const W = cv.W, H = cv.H, Rmax = Math.min(W * .355, (H * .7 - TUBE - 82) / .75); return { W, H, cx: W * 0.44, ty: H * 0.3, Rmax, R: Rmax * sR.get() / 0.8 }; };
     /* 抓管子下方的墊圈上下拉：繩子穿過玻璃管，下端往下拉、上面甩的那段就變短（半徑變小）。
        墊圈高度 = 管口 + 24 + (Rmax − R)，反算回 r */
-    const grip = PL.ui.handle(cv, { slider: sR, label: "座金（糸を上下に引いて半径 r を変える）", toValue: (x, y) => {
+    const grip = PL.ui.handle(cv, { slider: sR, label: "糸を上下に引き半径 r を調整", toValue: (x, y) => {
       const G = geo(); return (G.Rmax - (y - 10 - G.ty - TUBE - 24)) / G.Rmax * 0.8; } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -145,12 +145,16 @@
       if (!broken) {
         const ux = cx - sx, uy = ty - sy, ul = Math.hypot(ux, uy) || 1;
         D.arrow(ctx, sx, sy, sx + ux / ul * fl, sy + uy / ul * fl, { color: PL.col("danger"), width: 2.4, label: "F_c", ly: -13, lx: -15 });
-        const tx = -Math.sin(ang) * R, tv = K * R * Math.cos(ang), tl = Math.hypot(tx, tv) || 1, vl = PL.clamp(14 + w * r * 9, 14, 90);
+        const tx = -Math.sin(ang) * R, tv = K * R * Math.cos(ang), tl = Math.hypot(tx, tv) || 1;
+        const edgeX = (tx < 0 ? sx - 18 : W - sx - 22) * tl / Math.max(.01, Math.abs(tx));
+        const edgeY = (tv < 0 ? sy - 56 : H - sy - 34) * tl / Math.max(.01, Math.abs(tv));
+        const vl = Math.min(90, 26 + w * r * 7, edgeX, edgeY);
         D.arrow(ctx, sx, sy, sx + tx / tl * vl, sy + tv / tl * vl, { color: PL.col("accent-2"), width: 2, label: "v" });
         D.text(ctx, "r = " + PL.fmt(r, 2) + " m", 16, 43, { color: PL.col("text"), size: 11 });
       } else if (fly) {
         const vl = Math.hypot(fly.vx, fly.vy) || 1;
-        D.arrow(ctx, sx, sy, sx + fly.vx / vl * 50, sy + fly.vy / vl * 50, { color: PL.col("accent-2"), width: 2, label: "接線の向きに飛んでいく" });
+        D.arrow(ctx, sx, sy, sx + fly.vx / vl * 50, sy + fly.vy / vl * 50, { color: PL.col("accent-2"), width: 2 });
+        D.text(ctx, "接線の向きに飛んでいく", W - 16, 24, { color: PL.col("accent-2"), size: 12, weight: "700", align: "right" });
         D.text(ctx, "スロー ×0.35", 16, 22, { color: PL.col("text-dim"), size: 11, weight: "700" });
       }
       rF.set(Fc, 3); rV.set(w * r, 2); rMg.set(Mg, 1); rT.set(TAU / w, 2);
@@ -187,9 +191,9 @@
     const rL = PL.ui.readout(L.readouts, { label: "角運動量 L", unit: "kg·m²/s" });
     const rW = PL.ui.readout(L.readouts, { label: "角速度 ω", unit: "rad/s" });
     const rV = PL.ui.readout(L.readouts, { label: "速さ v", unit: "m/s" });
-    // 抓小球往洞口拖＝把繩子往下拉、縮短半徑（R = 30 + 42r px）；球照轉，只看離洞口多遠
-    const unit = () => Math.min(51, cv.W * .11, cv.H * .102);
-    const grip = PL.ui.handle(cv, { slider: sR, label: "小球（穴のほうへ引く＝糸を引いて半径を小さくする）", toValue: (x, y) => Math.hypot(x - cv.W / 2, y - cv.H / 2) / unit() });
+    // 抓小球往洞口拖＝把繩子往下拉、縮短半徑；球照轉，只看離洞口多遠
+    const unit = () => Math.min(51, cv.W * .11, cv.H * .094);
+    const grip = PL.ui.handle(cv, { slider: sR, label: "球を穴に引き寄せて半径を縮める", toValue: (x, y) => Math.hypot(x - cv.W / 2, y - cv.H / 2) / unit() });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const A = AP();
@@ -217,8 +221,8 @@
       }
       A.cord ? A.cord(ctx, cx, cy, bx, by) : D.line(ctx, cx, cy, bx, by, MC(), 2);
       // 繩長隨半徑變，紅色箭頭只標力的方向；切向箭頭從球面起算並共用速率比例。
-      const ca = Math.cos(ang), sa = Math.sin(ang), va = 12 + v * 11;
-      D.arrow(ctx, bx - 11 * ca, by - 11 * sa, bx - 27 * ca, by - 27 * sa, { color: PL.col("danger"), width: 3, head: 8 });
+      const ca = Math.cos(ang), sa = Math.sin(ang), va = 12 + v * 11, inward = Math.min(27, .8 * unit() - 6);
+      D.arrow(ctx, bx - 11 * ca, by - 11 * sa, bx - inward * ca, by - inward * sa, { color: PL.col("danger"), width: 3, head: 8 });
       D.arrow(ctx, bx - 12 * sa, by + 12 * ca, bx - va * sa, by + va * ca, { color: PL.col("accent-2"), width: 2.8, label: "v", lx: -sa > .7 ? -12 : 6 });
       A.poolBall ? A.poolBall(ctx, bx, by, 12, "#2f6fd0", null) : D.disc(ctx, bx, by, 11, { fill: MC() });
       grip.place(bx, by);
@@ -274,9 +278,9 @@
     // 固定輪轂 I₀ = 0.15，六個等質量配重提供其餘轉動慣量，I − I₀ 與半徑平方成正比。
     const orbit = () => .90 * Math.sqrt((sI.get() - .15) / 9.85);
     const rg = () => ({ cx: cv.W / 2, cy: cv.H * 0.46, R: Math.min(cv.W, cv.H) * 0.32 });
-    const gI = PL.ui.handle(cv, { slider: sI, label: "おもり（外に押して慣性モーメント I を大きくする）", toValue: (x, y) => {
+    const gI = PL.ui.handle(cv, { slider: sI, label: "おもりを外へ動かすと I が増す", toValue: (x, y) => {
       const G = rg(), u = Math.hypot(x - G.cx, y - G.cy) / (.9 * G.R); return .15 + 9.85 * u * u; } });
-    const gTau = PL.ui.handle(cv, { slider: sTau, label: "外から加える力のモーメント τ（弧にそって矢印をドラッグ）", toValue: (x, y) => {
+    const gTau = PL.ui.handle(cv, { slider: sTau, label: "トルク τ（矢印を弧に沿って引く）", toValue: (x, y) => {
       const G = rg(); return (Math.atan2(y - G.cy, x - G.cx) - 0.12) / 1.1 * 12; } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
@@ -294,7 +298,7 @@
       }
       /* 力矩箭頭的弧長 ∝ τ；配重所在半徑畫成虛線圈，I 一變就看得到 */
       if (A.flywheel) D.ring(ctx, cx, cy, R * orbit(), "rgba(255,210,110,0.55)", 1.4, [4, 4]);
-      const tq = sTau.get(), span = 0.12 + 1.1 * tq / 12;
+      const tq = sTau.get(), span = .12 + 1.1 * tq / 12, ring = R + 23;
       cv.state = { ang, w };
       const gripX = cx + R * orbit() * Math.cos(ang), gripY = cy + R * orbit() * Math.sin(ang);
       gI.place(gripX, gripY);
@@ -303,11 +307,19 @@
       D.text(ctx, "I = " + PL.fmt(sI.get(), 1) + " kg·m²", W - 16, 24, { color: PL.col("text"), size: 12, align: "right" });
       D.text(ctx, "α = τ/I = " + PL.fmt(tq / sI.get(), 2) + " rad/s²", 16, H - 12, { color: PL.col("text"), size: 11, weight: "700" });
       D.text(ctx, "ω = " + PL.fmt(w, 2) + " rad/s", W - 16, H - 12, { color: PL.col("text"), size: 11, align: "right" });
-      gTau.place(cx + (R + 16) * Math.cos(span), cy + (R + 16) * Math.sin(span));
+      // The arrowhead itself is the grip. Show the neutral stop too,
+      // even after the first-visit pointer hints have been dismissed.
+      const tipX = cx + ring * Math.cos(span), tipY = cy + ring * Math.sin(span);
+      gTau.place(tipX, tipY);
+      ctx.save(); ctx.strokeStyle = PL.col("text-faint"); ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]);
+      ctx.beginPath(); ctx.arc(cx, cy, ring, .12, 1.22); ctx.stroke(); ctx.restore();
       if (tq > 0) {
-        ctx.save(); ctx.strokeStyle = PL.col("danger"); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(cx, cy, R + 16, -span, span); ctx.stroke(); ctx.restore();
-        D.arrow(ctx, cx + (R + 16) * Math.cos(span), cy + (R + 16) * Math.sin(span), cx + (R + 16) * Math.cos(span + 0.16), cy + (R + 16) * Math.sin(span + 0.16), { color: PL.col("danger"), width: 2.4, label: "τ" });
-      }
+        ctx.save(); ctx.strokeStyle = PL.col("danger"); ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(cx, cy, ring, .12, span - Math.min(.04, (span - .12) * .5)); ctx.stroke(); ctx.restore();
+        const tail = Math.max(.12, span - .115);
+        D.arrow(ctx, cx + ring * Math.cos(tail), cy + ring * Math.sin(tail), tipX, tipY, { color: PL.col("danger"), width: 2.4, head: 9 });
+      } else D.ring(ctx, tipX, tipY, 5, PL.col("danger"), 2);
+      D.text(ctx, "τ", tipX + 10, tipY + 4, { color: PL.col("danger"), size: 12, weight: "700" });
       rI.set(sI.get(), 1); rA.set(sTau.get() / sI.get(), 2); rW.set(w, 2);
     }
     const anim = PL.loop(dt => { if (dt) { const a = sTau.get() / sI.get(); ang += dt * (w + .5 * a * dt); w += a * dt; } draw(); });
@@ -325,7 +337,7 @@
    */
   PL.register("vertical-circle", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.8, 780, { minH: 416 });
+    const cv = PL.canvas.create(L.canvasWrap, 0.8, 780, { minH: 460 });
     const g = 9.8, m = 1; let beta = 0, omega = 0, dir = 1, mode = "circle", px = 0, py = 0, vx = 0, vy = 0, spin = 0, drops = [];
     const sV = PL.ui.slider(L.controls, { label: "最下点での速さ v₀", min: 2, max: 10, step: 0.5, value: 9, unit: "m/s", digits: 1, onInput: reset });
     const sR = PL.ui.slider(L.controls, { label: "半径 r", min: 1, max: 3, step: 0.5, value: 1.5, unit: "m", digits: 1, onInput: reset });
@@ -337,10 +349,16 @@
     function reset() { beta = 0; omega = sV.get() / sR.get(); dir = 1; mode = "circle"; drops = []; spin = 0; }
     reset();
     const speed2 = b => sV.get() * sV.get() - 2 * g * sR.get() * (1 - Math.cos(b));
+    // Round only at physical thresholds. At v₀=7 m/s and r=1 m,
+    // subtracting 4gr first can put the exact equality below gr.
+    const ratio = () => {
+      const value = sV.get() ** 2 / (g * sR.get());
+      return Math.abs(value - 5) < 1e-10 ? 5 : Math.abs(value - 2) < 1e-10 ? 2 : value;
+    };
     // 開甩前（水桶在最低點、未播放）拖速度箭頭尖端改 v₀（7 px 代表 1 m/s）；甩動中收起
     let vX0 = 0;
-    const grip = PL.ui.handle(cv, { slider: sV, label: "最下点での速さ v₀（矢印をドラッグ）", toValue: x => (x - vX0) / 7 });
-    const geo = () => { const W = cv.W, H = cv.H; return { W, H, cx: W / 2, cy: H * .49, R: Math.min(W, H) * .232 * (46 + 10 * sR.get()) / 66 }; };
+    const grip = PL.ui.handle(cv, { slider: sV, label: "最下点の速さ v₀（矢印を引く）", toValue: x => (x - vX0) / 7 });
+    const geo = () => { const W = cv.W, H = cv.H; return { W, H, cx: W / 2, cy: H * .53, R: Math.min(W, H) * .232 * (46 + 10 * sR.get()) / 66 }; };
     // 水桶：原點在提把頂端（繩子綁的地方），局部 +y 朝外（桶底方向）
     function bucket(ctx, x, y, ang, water) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1.3, 1.3);
@@ -363,22 +381,34 @@
     function draw() {
       const { ctx } = cv; cv.clear(); D.bg(cv);
       const { W, H, cx, cy, R } = geo(), r = sR.get(), A = AP();
-      const q = sV.get() ** 2 / (g * r);
+      const q = ratio();
       const mark = q <= 2 ? Math.acos(1 - q / 2) : q < 5 ? Math.acos((2 - q) / 3) : Math.PI;
       cv.state = { beta, dir, mode, px, py, spin, drops, cx, cy, R, mark };
       /* 鐵架上的轉軸：水桶綁在繩子一端，在鉛直面上繞著轉軸甩 */
       A.labRoom(ctx, W, H, H - 20, { window: { x: W * 0.78, y: H * 0.06, w: Math.min(140, W * 0.17), h: H * 0.3 } });
-      A.standRod(ctx, cx - R - 70, H - 18, cy - 30);
-      A.crossArm(ctx, cx - R - 70, cy, cx);
+      const rod = Math.max(44, cx - R - 70);
+      A.standRod(ctx, rod, H - 18, cy - 30);
+      A.crossArm(ctx, rod, cy-6, cx);
       D.ring(ctx, cx, cy, R, PL.theme.pale(0.35), 1.4, [5, 5]);
       // 最高點的門檻：頂點速率要 ≥ √(gr)
-      const vmin = Math.sqrt(g * r), vt2 = speed2(Math.PI), ok = vt2 >= g * r;
+      const vmin = Math.sqrt(g * r), vt2 = speed2(Math.PI), ok = q >= 5;
       D.line(ctx, cx, cy - R - 8, cx, cy - R + 8, ok ? PL.col("ok", "#3fb950") : PL.col("danger"), 2);
       const color = ok ? PL.col("ok") : PL.col("danger");
       D.text(ctx, "v₀ = " + PL.fmt(sV.get(), 1) + " m/s", 16, 23, { color: PL.col("text"), size: 12, weight: "700" });
       D.text(ctx, "√(5gr) = " + PL.fmt(Math.sqrt(5 * g * r), 2) + " m/s", W - 16, 23, { color, size: 12, align: "right", weight: "700" });
       const event = q <= 2 ? "折り返し" : q < 5 ? "張力がゼロ" : "頂点を通過";
       D.text(ctx, event + "  " + PL.fmt(mark * 180 / Math.PI, 1) + "°", 16, 45, { color, size: 11, weight: "700" });
+      // q = v₀²/(gr) 的兩條界線是 2（剛到水平）與 5（剛能過頂）。
+      const qx=150,qy=68,qUnit=(W-qx-18)/10.5;
+      D.text(ctx,"v₀²/(gr) = "+PL.fmt(q,2),16,qy+4,{color:PL.col("text"),size:11,weight:"700"});
+      D.line(ctx,qx,qy,W-18,qy,PL.theme.pale(.18),8);
+      D.line(ctx,qx,qy,qx+q*qUnit,qy,color,7);
+      for(const n of [2,5]){
+        const x=qx+n*qUnit;
+        D.line(ctx,x,qy-8,x,qy+8,PL.col("text"),1.4);
+        D.text(ctx,String(n),x,qy+22,{color:PL.col("text"),size:10.5,weight:"700",align:"center"});
+      }
+      D.disc(ctx,qx+q*qUnit,qy,4,{fill:PL.col("panel-solid"),stroke:color,width:2});
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI / 2, Math.PI / 2 - mark, true); ctx.stroke(); ctx.restore();
       D.disc(ctx, cx + R * Math.sin(mark), cy + R * Math.cos(mark), 4, { fill: color });
@@ -389,10 +419,18 @@
         bucket(ctx, ax, ay, -beta, 1);
         const v2 = Math.max(0, speed2(beta)), v = Math.sqrt(v2), T = m * v2 / r + m * g * Math.cos(beta);
         const bxm = ax + 36 * Math.sin(beta), bym = ay + 36 * Math.cos(beta);
-        if (T > 0) { const f = PL.clamp(T / 80, 0.12, 0.5); D.arrow(ctx, ax, ay, ax + (cx - ax) * f, ay + (cy - ay) * f, { color: PL.col("danger"), width: 2, label: "T" }); }
-        D.arrow(ctx, bxm, bym, bxm, bym + 40, { color: PL.col("warn"), width: 2, label: "mg" });
-        const vl = v > .01 ? 12 + v * 7 : 0;
-        D.arrow(ctx, bxm, bym, bxm + dir * Math.cos(beta) * vl, bym - dir * Math.sin(beta) * vl, { color: PL.col("accent-2"), width: 2, label: "v" });
+        // Compare both forces on one scale throughout the turn. At
+        // the critical top, tension can shrink continuously to zero.
+        const scaleN = Math.min(3.45, (R - 15) / (m * (100 / r + g)));
+        const tl = Math.max(0, T) * scaleN;
+        if (tl > .5) D.arrow(ctx, ax, ay, ax - Math.sin(beta) * tl, ay - Math.cos(beta) * tl,
+          { color: PL.col("danger"), width: 2.4, label: "T", lx: 12, ly: 5 });
+        D.line(ctx, bxm, bym, bxm, bym + m * g * scaleN, "#f9f3df", 5);
+        D.arrow(ctx, bxm, bym, bxm, bym + m * g * scaleN, { color: PL.col("warn"), width: 2.4, label: "mg", lx: -37, ly: 10 });
+        D.text(ctx, "T = " + PL.fmt(Math.max(0, T), 2) + " N", W - 16, 45,
+          { color: PL.col("text"), size: 11, align: "right", weight: "700" });
+        const dx=dir*Math.cos(beta),dy=-dir*Math.sin(beta),vl=12+v*7;
+        if(v>.01)D.arrow(ctx,bxm+dx*12,bym+dy*12,bxm+dx*vl,bym+dy*vl,{color:PL.col("accent-2"),width:2.4,head:Math.min(8,v*4),label:"v"});
         vX0 = bxm + 12;
       } else {
         bucket(ctx, px, py, spin, 0.15);
@@ -404,7 +442,7 @@
     }
     const anim = PL.loop(dt => {
       if (dt) {
-        const r = sR.get(), G = geo(), scale = G.R / r, q = sV.get() ** 2 / (g * r);
+        const r = sR.get(), G = geo(), scale = G.R / r, q = ratio();
         const release = q > 2 && q < 5 ? Math.acos((2 - q) / 3) : Infinity;
         while (dt > 1e-9) {
           const h = Math.min(dt, 1 / 360); dt -= h;
