@@ -49,7 +49,8 @@ struct DetectorView: View {
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:lab,paused:paused || compare || inspection != nil || report || entry != nil,camera:$camera) { lab.inspect(at:$0) }
+                FlightView(lab:lab,paused:paused || compare || inspection != nil || report || entry != nil,camera:$camera,
+                           adjustBrake:{ lab.slideBrake(to:$0) }) { lab.inspect(at:$0) }
                 instruments
             }
             VStack(alignment:.leading,spacing:12) {
@@ -173,6 +174,11 @@ struct DetectorView: View {
         }
     }
 
+    private var gestureHint: String {
+        if !lab.opened { return stage == .explain ? "Slide to replay" : "Slide the brake" }
+        if lab.scrub != nil { return "Drag the electron" }
+        return lab.tube(.a).flight != nil || lab.tube(.b).flight != nil ? "Catch the glow" : "Drag to turn"
+    }
     private var instruments: some View {
         VStack(spacing:9) {
             HStack(spacing:10) {
@@ -180,7 +186,7 @@ struct DetectorView: View {
                     Label("Inspect",systemImage:"plus.magnifyingglass")
                 }.foregroundStyle(Color.sea).keyboardShortcut("i",modifiers:[])
                     .help("Enlarge a tube and explore its parts (I)")
-                Text(lab.scrub == nil ? "Drag to turn" : "Drag the electron").foregroundStyle(Color.secondaryInk)
+                Text(gestureHint).foregroundStyle(Color.secondaryInk)
                     .accessibilityLabel("Rotate both instruments").accessibilityValue(camera.description)
                 Spacer()
                 ForEach(["Angle","Section","Reverse"],id:\.self) { name in
@@ -230,30 +236,36 @@ struct DetectorView: View {
                             .keyboardShortcut("f",modifiers:[])
                             .help("Drag the electron along its path without adding a pulse (F)")
                     }
+                } else if stage == .explain {
+                    Label("Both pulses",systemImage:"lightbulb.max")
+                        .foregroundStyle(Color.secondaryInk)
+                    Spacer()
+                    Text("460 nm · 1× blue").monospacedDigit().font(.callout)
                 } else {
                     Picker("Lamp",selection:Binding(get:{lab.dial.lamp},set:{lab.setLamp($0)})){
                         ForEach(DarkMeter.Lamp.allCases,id:\.self) { lamp in Text(lamp.rawValue).tag(lamp) }
                     }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:224)
-                        .disabled(stage == .explain)
                         .accessibilityLabel("Lamp setting")
                     Spacer()
                     Text(lab.dial.lamp.description).monospacedDigit().font(.callout)
                 }
             }
             HStack {
-                Text(lab.opened ? "460 nm · Brake" : "Opposing voltage").fontWeight(.semibold)
+                Text(lab.opened ? "460 nm · Brake" : stage == .explain ? "Recorded voltage" : "Opposing voltage").fontWeight(.semibold)
                 Spacer()
                 Text(lab.dial.voltage).monospacedDigit().bold().foregroundStyle(Color.sea)
-                Button { lab.setVoltage(lab.dial.ticks-1) } label: { Image(systemName:"minus") }
-                    .accessibilityLabel("Decrease by 0.01 volts").disabled(lab.dial.ticks==0)
-                Button { lab.setVoltage(lab.dial.ticks+1) } label: { Image(systemName:"plus") }
-                    .accessibilityLabel("Increase by 0.01 volts").disabled(lab.dial.ticks==80)
-            }.disabled(stage == .explain)
-            Slider(value:Binding(get:{ Double(lab.dial.ticks) },set:{lab.setVoltage(Int($0.rounded()))}),in:0...80,step:1)
-                .accessibilityLabel("Opposing voltage").accessibilityValue(lab.dial.voltage)
-                .disabled(stage == .explain)
+                if stage != .explain {
+                    Button { lab.setVoltage(lab.dial.ticks-1) } label: { Image(systemName:"minus") }
+                        .accessibilityLabel("Decrease by 0.01 volts").disabled(lab.dial.ticks==0)
+                    Button { lab.setVoltage(lab.dial.ticks+1) } label: { Image(systemName:"plus") }
+                        .accessibilityLabel("Increase by 0.01 volts").disabled(lab.dial.ticks==80)
+                }
+            }
+            Slider(value:Binding(get:{ Double(lab.dial.ticks) },set:{ voltage(Int($0.rounded())) }),in:0...80,step:stage == .explain ? 80:1)
+                .accessibilityLabel(stage == .explain ? "Replay recorded pulse" : "Opposing voltage")
+                .accessibilityValue(lab.dial.voltage)
             HStack {
-                Button("0 V · Off") { lab.setVoltage(0) }
+                Button("0 V · Off") { voltage(0) }
                 Spacer()
                 if stage == .measure {
                     Button("Midpoint") { lab.midpoint() }.keyboardShortcut("m",modifiers:[])
@@ -265,13 +277,17 @@ struct DetectorView: View {
                         Label(stage == .measure ? "Sensor" : "Move sensor",systemImage:"scope").fontWeight(.semibold)
                     }.foregroundStyle(Color.sea).keyboardShortcut("s",modifiers:[])
                         .help("Count crossings in the measured pulse (S)")
-                } else if stage != .measure { Text("Electrical brake").foregroundStyle(Color.secondaryInk) }
+                } else if stage != .measure { Text(stage == .explain ? "Replay" : "Electrical brake").foregroundStyle(Color.secondaryInk) }
                 Spacer()
-                Button("0.80 V · Full") { lab.setVoltage(80) }
-            }.buttonStyle(.borderless).controlSize(.large).disabled(stage == .explain)
+                Button("0.80 V · Full") { voltage(80) }
+            }.buttonStyle(.borderless).controlSize(.large)
         }.padding(16).panel(18)
     }
 
+    private func voltage(_ tick:Int) {
+        if stage == .explain { lab.slideBrake(to:tick) }
+        else { lab.setVoltage(tick) }
+    }
     private var controlledReplay: some View {
         VStack(alignment:.leading,spacing:8) {
             HStack {
@@ -320,13 +336,13 @@ struct DetectorView: View {
         switch stage {
         case .investigate:
             Text("The first blue pulse left both meters dark. Did any electrons escape?").font(.headline).lineSpacing(2)
-            Text("A meter lights up when an electron reaches the far end. An electrical brake can stop it on the way.")
+            Text("A meter lights up when an electron reaches the far end. The gold slider sets a brake that can turn it back.")
                 .foregroundStyle(Color.secondaryInk)
             Text(investigationTip).foregroundStyle(Color.sea)
         case .explain:
-            Text("Keep the light the same. Switch between these two pulses and watch the meters.")
+            Text("Same light, two brake settings. Slide either gold handle to replay the pulses. Which meter changes?")
             controlledReplay
-            Text("Both meters were dark at 0.80 V. Which tube released electrons that turned back?")
+            Text("At 0.80 V both meters were dark. Which tube released electrons that turned back?")
                 .font(.headline).lineSpacing(2)
             if lab.corrected {
                 Text(lab.replayTip).foregroundStyle(Color.amber)
@@ -399,7 +415,7 @@ struct DetectorView: View {
             return "Same blue light. No brake. Pulse both tubes to compare."
         }
         if lab.shots.count>1 || lab.dial.ticks<80 { return "For a clean comparison, keep blue at 1× and turn the brake all the way off." }
-        return "Change one thing. Will you adjust the light or the brake?"
+        return "Change one thing. Drag either gold slider to release both brakes, or try brighter light."
     }
     @ViewBuilder private var actions: some View {
         switch stage {

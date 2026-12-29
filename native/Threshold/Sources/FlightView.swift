@@ -62,9 +62,11 @@ struct FlightView: View {
     let paused: Bool
     @Environment(\.accessibilityReduceMotion) private var still
     @Binding var camera: BenchCamera
+    let adjustBrake: (Int)->Void
     let inspect: (Int)->Void
     @State private var origin: BenchCamera?
     @State private var trace: FlightDrag?
+    @State private var carriage: BrakeRail.Grip?
     @GestureState private var dragging=false
     @State private var playback = FlightPlayback()
     @Environment(\.scenePhase) private var scene
@@ -80,7 +82,7 @@ struct FlightView: View {
             }
         }
         .onChange(of:dragging) { _,down in
-            if !down { origin=nil; trace=nil }
+            if !down { origin=nil; trace=nil; carriage=nil }
         }
         .onChange(of:input,initial:true) { _,next in
             playback.update(next,at:Date())
@@ -109,24 +111,33 @@ struct FlightView: View {
                     .fontWeight(.semibold).foregroundStyle(color)
             }.accessibilityHidden(true)
             GeometryReader { proxy in
-                VacuumTube(tube:tube,phase:phase,scrub:lab.scrub,camera:camera,viewSize:proxy.size,aperture:aperture)
+                VacuumTube(tube:tube,phase:phase,scrub:lab.scrub,camera:camera,viewSize:proxy.size,aperture:aperture,
+                           brakeReplay:lab.stage == .explain)
                     .overlay {
                         if let percent=lab.scrub, let flight=tube.flight {
                             FlightCursor(flight:flight,percent:percent,camera:camera)
                         }
                     }
                     .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance:2)
+                    .gesture(DragGesture(minimumDistance:0)
                         .updating($dragging) { _,active,_ in active=true }
                         .onChanged { value in
-                            if origin==nil,trace==nil {
-                                if let percent=lab.scrub,let flight=tube.flight {
-                                    trace=FlightDrag(value.startLocation,percent:percent,flight:flight,
-                                                     projection:BenchProjection(proxy.size,camera))
+                            if origin==nil,trace==nil,carriage==nil {
+                                if metal==nil {
+                                    let rail=BrakeRail(view:BenchProjection(proxy.size,camera))
+                                    carriage=rail.grab(value.startLocation,at:lab.dial.ticks)
                                 }
-                                if trace==nil { origin=camera }
+                                if metal != nil {
+                                    trace=FlightDrag.catchFlight(at:value.startLocation,tube:tube,phase:phase,
+                                                               aperture:aperture,cursor:lab.scrub,
+                                                               view:BenchProjection(proxy.size,camera))
+                                }
+                                if trace==nil && carriage==nil { origin=camera }
                             }
-                            if var drag=trace {
+                            if let carriage {
+                                let tick=carriage.tick(value.location)
+                                if tick != lab.dial.ticks { adjustBrake(tick) }
+                            } else if var drag=trace {
                                 let next=drag.seek(value.location)
                                 trace=drag
                                 if lab.scrub != next { inspect(next) }
@@ -134,12 +145,18 @@ struct FlightView: View {
                                 camera=origin.rotated(by:value.translation,in:proxy.size)
                             }
                         }.onEnded { value in
-                            if var drag=trace { inspect(drag.seek(value.location)) }
-                            origin=nil; trace=nil
+                            if let carriage {
+                                let tick=carriage.tick(value.location)
+                                if tick != lab.dial.ticks { adjustBrake(tick) }
+                            } else if var drag=trace { inspect(drag.seek(value.location)) }
+                            origin=nil; trace=nil; carriage=nil
                         })
                     .onTapGesture(count:2) { camera=BenchCamera() }
-                    .help(lab.scrub != nil && tube.flight != nil ?
-                          "Drag the electron to seek. Drag the housing to rotate the tubes." :
+                    .help(metal == nil ?
+                          (lab.stage == .explain ? "Slide the brass handle to replay the two recorded pulses." :
+                            "Drag the brass handle to set both brakes. Drag the housing to turn both tubes.") :
+                          tube.flight != nil ?
+                          "Catch the electron on its lit path. Drag the glass to rotate both tubes." :
                           "Drag either tube to turn both. Double-click to centre the camera.")
             }.frame(minHeight:magnified ? 65 : 74)
             if metal != nil {
@@ -231,6 +248,32 @@ struct FlightDrag {
     static func head(_ percent: Int, _ flight: Flight, _ view: BenchProjection) -> CGPoint {
         let fraction=flight.position(Double(percent)/100)
         return view.screen(InstrumentPoint(FlightProbe.coordinate(fraction)))
+    }
+    /// Pick up a moving electron without opening a separate timeline first.
+    /// The trail is also a target so catching a fast electron never depends
+    /// on reaction time. The passing direction belongs to the displayed frame.
+    static func catchFlight(at point: CGPoint, tube: DarkMeter.Tube, phase: Double,
+                            aperture: Double, cursor: Int?, view: BenchProjection) -> Self? {
+        guard aperture >= 1, let flight=tube.flight, point.x.isFinite, point.y.isFinite else { return nil }
+        if let cursor {
+            return Self(point,percent:cursor,flight:flight,projection:view)
+        }
+        guard phase.isFinite, phase >= 0 else { return nil }
+        let current=Int(min(100,phase*128).rounded())
+        func distance(to n: Int) -> CGFloat {
+            let q=head(n,flight,view)
+            return hypot(q.x-point.x,q.y-point.y)
+        }
+        // Keep a click on the particle at its existing time. Away from
+        // the lit line, rotating either piece of glass remains possible.
+        if distance(to:current) <= 14 {
+            return Self(point,percent:current,flight:flight,projection:view)
+        }
+        let last=flight.closestTime
+        guard let n=(0...last).min(by:{distance(to:$0) < distance(to:$1)}),
+              distance(to:n) <= 8 else { return nil }
+        let timed=last==50 && current>50 ? 100-n : n
+        return Self(point,percent:timed,flight:flight,projection:view)
     }
     init?(_ location: CGPoint, percent: Int, flight: Flight, projection: BenchProjection) {
         guard flight.energy > 0, location.x.isFinite, location.y.isFinite else { return nil }

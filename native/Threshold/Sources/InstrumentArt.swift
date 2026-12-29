@@ -158,3 +158,94 @@ extension Color {
         self.init(red:Double((code>>16)&255)/255,green:Double((code>>8)&255)/255,blue:Double(code&255)/255)
     }
 }
+
+/// A shared voltage carriage on the outside of each opaque sleeve.
+/// The brass pointer and its hit test use the same 81 projected positions.
+/// Only the selected voltage is visible. No material or trajectory is used.
+struct BrakeRail {
+    static func coordinate(_ tick:Int) -> Double {
+        -86 + 172*Double(min(80,max(0,tick)))/80
+    }
+    let view: BenchProjection
+
+    func contact(_ tick:Int) -> CGPoint {
+        view.screen(.init(Self.coordinate(tick),0,46))
+    }
+
+    private func nearest(_ p:CGPoint) -> (tick:Int, distance:Double) {
+        var best=(0,Double.infinity)
+        for i in 0...80 {
+            let q=contact(i), d=hypot(p.x-q.x,p.y-q.y)
+            if d<best.1 { best=(i,d) }
+        }
+        return best
+    }
+
+    /// Preserve a slightly off-centre grab of the handle. A press elsewhere
+    /// on the track sets that position directly. A drag off the track turns
+    /// the instrument, so it must not be claimed by the carriage.
+    struct Grip {
+        let rail: BrakeRail
+        let offset: CGSize
+        func tick(_ p:CGPoint) -> Int {
+            rail.nearest(CGPoint(x:p.x-offset.width,y:p.y-offset.height)).tick
+        }
+    }
+
+    func grab(_ p:CGPoint, at tick:Int) -> Grip? {
+        let radius=max(14,min(22,17*view.scale)), q=contact(tick)
+        guard nearest(p).distance<=radius else { return nil }
+        let diff=CGSize(width:p.x-q.x,height:p.y-q.y)
+        let offset=hypot(diff.width,diff.height)<=radius ? diff : .zero
+        return Grip(rail:self,offset:offset)
+    }
+}
+
+extension InstrumentArt {
+    /// The raised trim and carriage are projected solids. Paint the sides
+    /// facing this camera before each front, with a separate inset scale.
+    func brakeRail(_ tick:Int, playback:Bool) {
+        func trim(_ left:Double,_ right:Double,_ half:Double,_ back:Double,_ face:Double,
+                  _ finish:Finish) {
+            let far=[p(left,half,back),p(right,half,back),p(right,-half,back),p(left,-half,back)]
+            let near=[p(left,half,face),p(right,half,face),p(right,-half,face),p(left,-half,face)]
+            let colors=finish.colors
+            let upper=view.camera.elevation>=0 ? 0 : 2
+            let end=view.camera.yaw>=0 ? 1 : 3
+            for side in [upper,end] {
+                let j=(side+1)%4
+                let strip=path([far[side],far[j],near[j],near[side]],closed:true)
+                pen.fill(strip,with:.color(colors[side==0 ? 2:4]))
+                pen.stroke(strip,with:.color(.black.opacity(0.4)),lineWidth:0.6)
+            }
+            let front=path(near,closed:true)
+            pen.fill(front,with:.linearGradient(Gradient(colors:colors),
+                    startPoint:p((left+right)/2,half,face),endPoint:p((left+right)/2,-half,face)))
+            pen.stroke(front,with:.color(.black.opacity(0.6)),lineWidth:0.7)
+            stroke(near[0],near[1],.white.opacity(0.50),0.8)
+        }
+        trim(-105,105,12,32,37,.steel)
+        let slot=path([p(-101,9,37.5),p(101,9,37.5),p(101,-9,37.5),p(-101,-9,37.5)],closed:true)
+        pen.fill(slot,with:.color(Color(rgb:0x051421)))
+        let x=BrakeRail.coordinate(tick)
+        stroke(p(-86,0,38),p(86,0,38),Color(rgb:0x47667b),2)
+        if tick>0 { stroke(p(-86,0,38),p(x,0,38),.sea,2.5) }
+        for i in stride(from:0,through:80,by:5) where !playback || i==0 || i==80 {
+            let at=BrakeRail.coordinate(i)
+            let major=i%20==0
+            stroke(p(at,8,38),p(at,major ? 3:5.5,38),major ? .white:.secondaryInk,major ? 1.25:0.8)
+        }
+        for end in [-1.0,1.0] {
+            let center=p(end*97,0,38)
+            if playback { ring(center,2.5,.sea,1.35) }
+            else { bolt(center,2.45) }
+        }
+        trim(x-10,x+10,15,38,46,.brass)
+        for offset in [-4.0,0,4] {
+            stroke(p(x+offset,-7,46.5),p(x+offset,7,46.5),.ink.opacity(0.79),1.45)
+            stroke(p(x+offset+1.2,-7,46.5),p(x+offset+1.2,7,46.5),.white.opacity(0.6),0.7)
+        }
+        let index=path([p(x-4,15,46.5),p(x+4,15,46.5),p(x,9,46.5)],closed:true)
+        pen.fill(index,with:.color(.ink))
+    }
+}

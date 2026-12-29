@@ -10,12 +10,15 @@ struct VacuumTube: View {
     let viewSize: CGSize
     var probeTime: Double? = nil
     var aperture=1.0
+    var brakeReplay: Bool? = nil
 
     var body: some View {
         let layout = BenchProjection(viewSize,camera)
         let progress = probeTime ?? scrub.map { Double($0)/100 } ?? min(1,phase*1.28)
         ZStack {
-            Housing(tube:tube, indicator:tube.indicator(at:progress), camera:camera, size:viewSize).equatable()
+            Housing(tube:tube,camera:camera,size:viewSize).equatable()
+            Faces(indicator:tube.indicator(at:progress),camera:camera,size:viewSize,
+                  voltage:tube.metal == nil ? tube.setting.ticks:nil,replaying:brakeReplay).equatable()
             if tube.ready {
                 Canvas { g,_ in
                     let art = InstrumentArt(pen:g,view:layout)
@@ -29,7 +32,7 @@ struct VacuumTube: View {
             if tube.metal != nil {
                 if aperture < 1 {
                     Canvas { g,_ in
-                        InstrumentArt(pen:g,view:layout).shutter(open:aperture)
+                        InstrumentArt(pen:g,view:layout).unseal(aperture,brakeReplay:brakeReplay,ticks:tube.setting.ticks)
                     }
                 }
                 Glass(camera:camera,size:viewSize).equatable()
@@ -37,23 +40,47 @@ struct VacuumTube: View {
         }.accessibilityHidden(true)
     }
 
-    private struct Housing: View, Equatable {
-        let tube: DarkMeter.Tube
-        let indicator: DarkMeter.Indicator
+    /// Drawing the glass, collars and opaque ribs is the expensive pass.
+    /// Only geometry, the illuminated source and the exposed metal matter.
+    /// The instantaneous reading, playback clock and selected voltage do not.
+    struct Housing: View, Equatable {
+        let metal: Metal?
+        let wavelength: Int
         let camera: BenchCamera
         let size: CGSize
+        init(tube:DarkMeter.Tube,camera:BenchCamera,size:CGSize) {
+            metal=tube.metal
+            wavelength=tube.setting.lamp.wavelength
+            self.camera=camera
+            self.size=size
+        }
         var body: some View {
             Canvas { g, _ in
                 let art = InstrumentArt(pen:g,view:BenchProjection(size,camera))
                 art.supports()
-                art.emitter(tube.beam.tint)
-                art.monitor(indicator)
-                art.envelope(isOpen:tube.metal != nil)
-                if let metal = tube.metal {
+                art.emitter(Beam(wavelength:Double(wavelength)).tint)
+                art.monitorBody()
+                art.envelope(isOpen:metal != nil)
+                if let metal {
                     art.contacts(metal:metal)
                 } else {
                     art.shutter()
                 }
+            }
+        }
+    }
+
+    private struct Faces: View, Equatable {
+        let indicator: DarkMeter.Indicator
+        let camera: BenchCamera
+        let size: CGSize
+        let voltage: Int?
+        let replaying: Bool?
+        var body: some View {
+            Canvas { g,_ in
+                let art=InstrumentArt(pen:g,view:BenchProjection(size,camera))
+                art.monitorFace(indicator)
+                if let voltage { art.sleeveFace(replaying,ticks:voltage) }
             }
         }
     }
@@ -98,14 +125,16 @@ extension InstrumentArt {
         glow(q,23,tint,0.56)
         rim(-173,10,tint,2)
     }
-    fileprivate func monitor(_ indicator:DarkMeter.Indicator) {
-        let c:Color=indicator == .lit ? .sea : indicator == .idle ? Color(rgb:0x526780) : .secondaryInk
+    fileprivate func monitorBody() {
         shell(136,203,radius:5,.copper)
         shell(162,174,radius:8,.rubber)
         for x in [162.0,166,170] {rim(x,8,.white.opacity(0.24),1,front:true)}
         shell(195,240,radius:19,.shadow)
         shell(211,235,radius:21,.steel)
         shell(236,246,radius:18,to:10,.shadow)
+    }
+    fileprivate func monitorFace(_ indicator:DarkMeter.Indicator) {
+        let c:Color=indicator == .lit ? .sea : indicator == .idle ? Color(rgb:0x526780) : .secondaryInk
         // The external indicator faces the observer on a swivel.
         let pos=p(222,0,23)
         dot(pos,21,.ink);ring(pos,20,Color(rgb:0x748ca4),1.5)
@@ -170,10 +199,17 @@ extension InstrumentArt {
             rail(a,b,34,0.51,.white.opacity(0.12),2)
             rail(a,b,34,2.54,.black.opacity(0.25),2.5)
         }
+    }
+    fileprivate func unseal(_ open:Double,brakeReplay:Bool?,ticks:Int) {
+        shutter(open:open)
         guard open<0.16 else { return }
         var art=self
         art.pen.opacity *= 1-open/0.16
-        art.lockBadge()
+        art.sleeveFace(brakeReplay,ticks:ticks)
+    }
+    fileprivate func sleeveFace(_ replay:Bool?,ticks:Int) {
+        if let replay { brakeRail(ticks,playback:replay) }
+        else { lockBadge() }
     }
     private func lockBadge() {
         let plate=p(0,0,35)

@@ -249,6 +249,22 @@ struct DarkMeter {
         sensorNote=GateComparison(pair:pair,position:position)
         return true
     }
+    /// A single physical control has two explicit jobs. On a sealed bench
+    /// it sets up a pulse. With both controls in the log, only those actual
+    /// recordings can be recalled. Hysteresis avoids repeated replays as a
+    /// pointer moves across the half-way mark.
+    mutating func slideBrake(to tick:Int) {
+        switch stage {
+        case .investigate: setVoltage(tick)
+        case .explain:
+            guard tick<=37 || tick>=43 else { return }
+            let target=tick<40 ? 0:80
+            guard dial.ticks != target,
+                  let shot=controlPair.first(where:{$0.setting.ticks==target}) else { return }
+            replay(shot)
+        case .complete,.measure: break
+        }
+    }
     mutating func setVoltage(_ value: Int) {
         guard stage != .explain else { return }
         dial.ticks = max(0, min(80, value))
