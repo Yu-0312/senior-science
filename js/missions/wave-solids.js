@@ -1977,7 +1977,7 @@
 
   solid("sound-properties",(k,s)=>{
     const {box,ball,rod,path,mark}=k;
-    k.view(20,22,[236,135,0],424);
+    k.view(-22,22,[236,135,0],424);
     const goal=k.final?[-3,4,0]:[0,0,5];
     const signal=(g,t)=>g.reduce((a,h,i)=>a+.1*h*sin(t*tau*(i+2)),sin(t*tau));
     box([231,206,0],395,18,172,"wood");
@@ -2244,7 +2244,7 @@
     const {box,ball,rod,slide,path}=k;
     const slots=[a,b,c,d],lengths=[18,23,98,123];
     if(!k.final){
-      k.view(-13,17,[239,121,0],468);
+      k.view(12,22,[239,121,0],468);
       k.baseplate(240,225,451,103);
       box([240,118,-17],443,206,21,"wood");box([240,118,-4],431,195,6,"slate");
       const X=i=>177+114*(i%3),Y=i=>i<3?67:129;

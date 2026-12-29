@@ -131,6 +131,42 @@ function run(id) {
         }
         if (i === 3) assert.ok(!bracket, "記錄路徑後不再標出干涉峰距");
       }
+      const checkpoint = PL.teacherPairs[id][1] === i + 1;
+      assert.equal(!!one(".study-focus"), checkpoint, "建議對照的第二次必須用證據判斷");
+      if (checkpoint) {
+        const trial = book();
+        assert.ok(record.disabled, "單按量測還不能寫入");
+        record.click();
+        assert.deepEqual(book(), trial);
+        const estimate = one(".study-estimate"), answers = all(".study-choice"), solutions = [];
+        const respond = x => {
+          if (estimate) {
+            estimate.value = String(x); estimate.dispatch("input");
+            assert.ok(record.disabled, "拖曳途中不採認");
+            estimate.dispatch("change");
+          } else answers[x].click();
+        };
+        assert.ok(one(".study-meter") && (estimate || answers.length >= 3));
+        const count = estimate ? Math.round(+estimate.max / +estimate.step) + 1 : answers.length;
+        for (let n = 0; n < count; n++) {
+          const x = estimate ? n * +estimate.step : n;
+          respond(x);
+          assert.ok(one(".study-verdict").textContent);
+          if (!record.disabled) solutions.push(x);
+        }
+        assert.ok(solutions.length > 0 && solutions.length <= (estimate ? 3 : 1), "判斷要可解，不能全對");
+        assert.deepEqual(book(), trial, "預測與修正不改變進度");
+        respond(solutions[0]);
+        if (spec.kind === "compare") {
+          choices[i - 1].click();
+          assert.ok(record.disabled, "條件不符，先前的判斷不能放行");
+          choices[i].click();
+          // 重新抽樣時，標準差的大小順序可能改變。
+          if (context.api.sampleBatch && record.disabled) {
+            for (const [k] of answers.entries()) { respond(k); if (!record.disabled) break; }
+          }
+        }
+      }
       assert.ok(!record.disabled && context.loops.every(l => !l.running));
       assert.ok(!record.hidden);
       const preview = all(".explore-conditions .explore-table tbody tr").map(tr => tr.children.at(-1).textContent);

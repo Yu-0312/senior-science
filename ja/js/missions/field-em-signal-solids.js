@@ -359,7 +359,7 @@
     const [angle,B,zero]=q,step=[90,60,120][v],a=rad(angle);
     const target=[[-4,4.2,2],[7.93,1,-5.93],[-1.46,2,5.46]][v],cols=["glow","ray","uv"];
     const s=sent?t:0,n=rad(2*step*s),active=cols[Math.ceil(s*2)];
-    k.view(-15,12,[239,123,9],462);
+    k.view(-22,30,[239,123,9],462);
     k.box([240,230,0],418,13,99,"dark");
     k.box([240,222,0],413,4,94,"slate");
     const p=(r,theta,z=24)=>along(139,120,r,theta,z);
@@ -883,6 +883,101 @@
     k.box([378,195,47],74,12,4,"dark");
     k.box(winding(n/2-1),10,24,14,"hot");
     axis(k,"巻数選択",2,6,winding,winding(n/2-1));
+  });
+
+  // Twin load boxes. The white diagonal is U/E + I/(E/r) = 1.
+  // The travelling frame keeps its area while interchanging the two ratios.
+  solid("field-ohms",(k,{v,q,sent,t})=>{
+    const r=[6,4,12][v],loads=[1,2,3,4,6,8,9,12,16,18,24,36];
+    const eta=q.map(R=>R/(r+R));
+    k.view(-12,15,[240,126,1],458);
+    k.baseplate(240,217,438,141,4);
+    k.box([240,100,-33],425,166,38,"slate");
+    k.box([240,99,-12],418,159,6,"dark");
+    for(const x of [43,437])post(k,x,-33,167,217,6);
+    for(let j=0;j<2;j++){
+      const c=j?"blue":"mint",x=59+207*j,u=eta[j],w=u*156,h=(1-u)*112;
+      k.box([x+78,101,-8],183,138,4,"rubber");
+      for(let a=0;a<=4;a++){
+        k.box([x+39*a,99,-4],a?.9:2,113,1,a?"slate":"steel");
+        k.box([x+78,155-28*a,-4],157,a?.9:2,1,a?"slate":"steel");
+      }
+      k.rod([x,43,-1],[x+156,155,-1],1.2,"chrome");
+      k.box([x+w/2,155-h/2,3],w,h,5,c);
+      k.box([x+w/2,155-h/2,6],max(1,w-5),max(1,h-5),1.5,j?"slate":"dark");
+      k.ball([x+w,155-h,8],6,c);
+      // Each plug selects a discrete resistance. A row of twelve brass
+      // contacts keeps the mechanical travel linear in the stop index.
+      k.box([x+78,199,38],180,34,56,"slate");
+      k.box([x+78,199,67],167,21,4,"rubber");
+      const plug=i=>[x+13.8*i+2,199,81];
+      for(let i=0;i<loads.length;i++)cap(k,plug(i)[0],199,70,3.5,4,"brass");
+      const p=plug(loads.indexOf(q[j]));
+      cap(k,p[0],199,75,8,10,"chrome");
+      cap(k,...p,7,6,c);
+      axis(k,j?"抵抗箱 B":"抵抗箱 A",j,loads.length,plug,p);
+      cable(k,[x+9,182,44],[x-9,148,0],c,5,21,2.4);
+      cable(k,[x+147,182,44],[x+165,148,0],"rubber",5,21,2.4);
+      for(const a of [x-9,x+165])cap(k,a,148,0,4,9,"brass");
+    }
+    if(sent){
+      const u=eta[0],a=u**(1-t)*(1-u)**t,w=156*a,h=112*u*(1-u)/a;
+      const x=59+207*t;
+      k.path([[x,155,16],[x+w,155,16],[x+w,155-h,16],[x,155-h,16],[x,155,16]],2.1,"sun");
+      k.ball([x+w,155-h,16],4,"sun");
+    }
+  });
+
+  // A vertical phasor board with two telescopic arrows. The selectors
+  // adjust the original frequency. The right panel uses half the scale.
+  solid("field-rlc-resonance",(k,{v,q,sent,t})=>{
+    const scale=[2,.5,2][v],time=sent?t:1;
+    k.view(-9,12,[240,122,2],462);
+    k.baseplate(240,220,441,129,8);
+    for(const x of [132,343]){
+      k.box([x,105,-22],204,191,30,"slate");
+      k.box([x,104,-5],188,180,6,"dark");
+      for(const d of [-1,1])k.box([x+d*68,210,-20],16,20,35,"rubber");
+    }
+    [1,scale].forEach((f,j)=>{
+      const unit=j?4.9:9.8,x=j?342:131,a=x-unit*3;
+      const L=q[0]*unit*f,C=q[1]*unit/f;
+      for(let i=-4;i<=4;i++){
+        const y=103+19.6*i;
+        k.box([x,y,0],161,i?.9:2,1,i?"slate":"chrome");
+        k.box([x+19.6*i,103,0],.9,161,1,"slate");
+      }
+      const upper=103-L*clip(2*time),tip=upper+C*clip((time-.5)/.35);
+      const base=[a,103,5],elbow=[x,103,5];
+      k.arrow(base,elbow,2.45,"chalk");
+      k.ball(base,3.4,"chrome");
+      if(time>0)k.arrow(elbow,[x,upper,5],2.3,"mint");
+      if(time>=.5){
+        // Slight depth offset keeps opposite arrows visible at resonance.
+        k.rod([x,upper,5],[x+19,upper,9],1.1,"chrome");
+        k.arrow([x+19,upper,9],[x+19,tip,9],2.4,"blue");
+        k.rod([x+19,tip,9],[x,tip,13],1.1,"steel");
+      }
+      if(!sent||time>=.85){
+        k.arrow([a,103,15],[x,tip,15],1.8,"sun");
+        k.ball([x,tip,15],3.2,"brass");
+      }
+    });
+    // A copper inductor and an air capacitor distinguish the two levers.
+    for(let j=0;j<2;j++){
+      const x=125+208*j,c=j?"blue":"mint";
+      k.box([x,202,41],183,35,59,"slate");
+      k.box([x-18,202,72],123,20,5,"rubber");
+      const stop=i=>[x-70+15*i,202,83];
+      for(let i=0;i<8;i++)k.box([x-70+15*i,194,75],1.7,7,2,"steel");
+      const p=stop(q[j]-1);
+      k.box(p,12,24,16,c);
+      k.box([p[0],p[1],92],2,16,2,"chalk");
+      if(j){
+        for(let i=-1;i<=1;i++)k.box([x+65+i*7,202,80],3.5,23,14,"chrome");
+      }else k.coil([x+50,202,80],[x+80,202,80],8,5,1.7,"copper");
+      axis(k,j?"コンデンサーの電圧":"コイルの電圧",j,8,stop,p);
+    }
   });
 
 })(window.ProbeLab);

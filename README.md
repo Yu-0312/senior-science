@@ -70,7 +70,11 @@
 | [讓電橋分清彎曲和溫升](https://senior-science.vercel.app/missions.html?view=3d#wheatstone/teach-field/1/start) | 怎麼配線，才會看出材料彎曲、又不受均勻升溫影響？ |
 | [分派四束光子脈衝](https://senior-science.vercel.app/missions.html?view=3d#photoelectric/teach-field/1/pass) | 每束光的光子數加倍，電子的最大動能也加倍嗎？ |
 
-每個情境都有「先預測、初測、只改一項、再驗證」四個可跳選的節點。初測和再驗證只差一個刻度。老師可在任一步接手操作，或用學生碼讓全班從原始條件動手。221 題可轉動立體器材。另五題以平面圖保留負載面積、電壓向量、相位、脈衝時差及分支機率之間的關係。
+每個情境都有「先預測、初測、只改一項、再驗證」四個可跳選的節點。初測和再驗證只差一個刻度。老師可在任一步接手操作，或用學生碼讓全班從原始條件動手。226 題、678 個情境都可以操作立體器材。拖動標示時，箭頭會跟著滑軌與視角轉向。選「雙圖」就能一邊動手、一邊對照平面上的刻度和推理。
+
+可以先到[立體專題館](https://senior-science.vercel.app/missions.html)看三支光電管。沒有進行中的實作時，封面讓學生預測哪個改變會讓指針動。光量乘五或反向電壓減半，兩個選項都是從同一個初始狀態出發。再按一次還原。封面的讀數不會帶入實作，回訪時會優先顯示「接著做」。
+
+想把抽象關係帶回器材，可以用[定功率負載框](https://senior-science.vercel.app/missions.html?view=3d#ohms/transfer/1)觀察面積，用[電壓向量](https://senior-science.vercel.app/missions.html?view=3d#rlc-resonance/transfer/1)比較相位，也可以比較[兩道示波器訊號](https://senior-science.vercel.app/missions.html?view=3d#bode-low-pass/transfer/1)、[脈衝符合窗](https://senior-science.vercel.app/missions.html?view=3d#geiger-statistics/transfer/2)或[釘盤上的分支機率](https://senior-science.vercel.app/missions.html?view=3d#nuclear-chain-reaction/transfer/3)。
 
 #### 離線備課與學生題卡
 
@@ -86,7 +90,7 @@
 - `node tools/field-archive-check.js https://senior-science.vercel.app/ chromium --all` 用獨立的測試環境重開改版前的學生筆記，核對實測和示範互不干擾。
 - `node tools/fieldbook-check.js 備課簿.html chromium` 使用 Playwright 斷網重開另存的課程，檢查清單、學生題卡和 320 像素版面。
 - `node tools/field-input-check.js https://senior-science.vercel.app/ chromium --all --tiny --touch` 逐一重現 678 個情境的手勢。
-- `node tools/field-space-check.js https://senior-science.vercel.app/ chromium --grips --tiny --touch --teacher --all --variants` 檢查 663 個立體情境的控制位置與教師講解。
+- `node tools/field-space-check.js https://senior-science.vercel.app/ chromium --grips --tiny --touch --teacher --all --variants` 檢查 678 個立體情境的控制位置與教師講解。
 
 ### 分段探究與立體實作
 
@@ -180,8 +184,8 @@ flowchart LR
 
 ### 讓學生一步步探索
 
-- [自學版，以光電效應為例](https://senior-science.vercel.app/#photoelectric?step=try&explore=1) 開啟「分步探索」。每個實驗先動手，讀取當次的數字或現象，再和上一次比較。可試別的條件，選中本步指定條件才能記錄。打開「探索筆記」，任選兩筆、只看不同的讀數或重現模型，回到挑戰仍會保留原本的作答提示。
-- [闖關版，以單擺為例](https://senior-science.vercel.app/duo/#pendulum) 可從「分步探索」試讀兩到三組條件，再自己調到目標。213 關有試讀數值，另外 13 關用各自的操作提示。達標後展開實驗證據，對照自己的預測、試讀和最後的設定。
+- [自學版，以光電效應為例](https://senior-science.vercel.app/#photoelectric?step=try&explore=1) 開啟「分步探索」。每個實驗先動手，讀取當次的數字或現象，再和上一次比較。可試別的條件，選中本步指定條件才能記錄。第二次對照時，130 題依實測值估算目標，96 題請學生判斷方向、狀態或關係。720 個節點中，609 個可拖動刻度或切換取樣時刻。打開「探索筆記」，任選兩筆、只看不同的讀數或重現模型，回到挑戰仍會保留原本的作答提示。
+- [闖關版，以單擺為例](https://senior-science.vercel.app/duo/#pendulum) 可從「分步探索」試讀兩到三組條件，再自己調到目標。213 關有試讀數值，另外 13 關用各自的操作提示。遇到讀數題，可以點選基準列或試填缺少的數值。210 個情境題可把選項放回實驗台逐項測量，學生自己選擇要帶回哪一組。達標後展開實驗證據，對照自己的預測、試讀和最後的設定。
 - 每個實驗可從「先猜」「動手」「看懂」進入探索，也可直接分享 `#實驗代號?step=try&explore=1`。自學版的 226 本探索筆記和原本練習成績分開儲存在此瀏覽器，網址不會夾帶學生筆記。達標後的闖關證據會隨本機這一關的進度暫存。
 
 <a id="teacher"></a>

@@ -4,11 +4,9 @@
 (function(kit){
   "use strict";
   const labs=new Map(),guides=new Map(),limit=8;
-  // A tilted view distorts area, phase, pulse timing and probability
-  // comparisons. Keep these five instruments on calibrated planes.
-  const planar=new Set(["ohms","rlc-resonance","geiger-statistics",
-    "nuclear-chain-reaction","bode-low-pass"]);
-  const hasSpace=id=>!planar.has(id);
+  // Every registered experiment has a spatial instrument. The diagram
+  // remains available alongside it for calibrated readings.
+  const hasSpace=id=>kit.cases.has(id);
   function fieldGuide(id,create){
     if(!kit.cases.has(id)||guides.has(id))throw Error("Bad guide id "+id);
     guides.set(id,create);

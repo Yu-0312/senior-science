@@ -64,8 +64,10 @@ async function run(browser){
       return {items,painted,checksum,engine:c.dataset.engine,marks:visible.length,
         controlBelow:action.bottom>innerHeight+1,
         sceneY:bounds.top,lid:cue?.bottom??0,noteBottom:result.bottom,
-        direct:visible.filter(m=>m.dataset.grip).map(m=>m.dataset.grip),
-        switches:visible.filter(m=>m.dataset.switch).map(m=>m.dataset.switch)};
+        // One coupled grip and one independent grip can address the same
+        // axis. Exercise each handle by its own node, in display order.
+        direct:visible.filter(m=>m.dataset.grip).map(m=>({key:m.dataset.grip,part:m.dataset.action})),
+        switches:visible.filter(m=>m.dataset.switch).map(m=>({key:m.dataset.switch,part:m.dataset.action}))};
     });
     lowest=Math.min(lowest,info.painted/14400);frames++;
     if(info.controlBelow)belowFold++;
@@ -83,9 +85,9 @@ async function run(browser){
     parts+=info.marks;engines[info.engine]=(engines[info.engine]||0)+1;
     return info;
   }
-  async function drag(key,cancel=false){
+  async function drag({key,part},cancel=false){
     const axis=Number(key.slice(1)),before=await settings();
-    const marker=instrument.locator('[data-grip="'+key+'"]');
+    const marker=instrument.locator('[data-grip="'+key+'"][data-action="'+part+'"]');
     await instrument.scrollIntoViewIfNeeded();await paint();
     const rect=await marker.boundingBox(),second=Number(await marker.getAttribute('data-second')??-1);
     if(!rect)throw Error(key+" is not in view");
@@ -124,10 +126,10 @@ async function run(browser){
     }
   }
 
-  async function replace(key,name){
+  async function replace({key,part},name){
     const i=+key.slice(1),before=await settings();
     const count=await p.locator(".field-values select").nth(i).locator("option").count();
-    const marker=instrument.locator('[data-switch="'+key+'"]');
+    const marker=instrument.locator('[data-switch="'+key+'"][data-action="'+part+'"]');
     const start=await marker.textContent();
     for(let j=1;j<=count;j++){
       if(touch)await marker.tap();else await marker.click();
@@ -157,8 +159,8 @@ async function run(browser){
         const original=await inspect(route);
         if(grips){
           if(steps===0&&original.direct.length)await drag(original.direct[0],true);
-          for(const key of original.direct)await drag(key);
-          for(const key of original.switches)await replace(key,route);
+          for(const handle of original.direct)await drag(handle);
+          for(const handle of original.switches)await replace(handle,route);
         }
         if(checked%15===0||!flag("all")){
           const before=await settings();

@@ -1430,7 +1430,7 @@
     const {rod,box,mark}=k;
     // A topographic model: height represents electric potential. All five
     // stations share the same zero, including the low bypass between B and D.
-    k.view(-21,22,[238,133,3],461);k.baseplate(239,220,436,185);
+    k.view(-5,22,[238,133,3],461);k.baseplate(239,220,436,185);
     const station=(x,y)=>[x,y,.58*(y-120)];
     const nodes=[[67,177],[142,103],[240,51],[328,129],[408,177]].map(([x,y])=>station(x,y));
     const joins=[[0,1],[1,2],[2,3],[3,4],[1,3]];

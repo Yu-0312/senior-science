@@ -256,7 +256,7 @@
   solid("field-household-circuit",(k,{v,q,sent,t})=>{
     const bank=[100,200,300,500],loads=[[200,800],[300,1000],[440,860]][v],count=Math.floor(t*8);
     const run=count>4,step=count-(run?4:0),color=["steel","hot","mint"];
-    k.view(18,32,[232,133,0],486);
+    k.view(5,37,[232,133,0],486);
     k.box([239,201,0],425,31,212,"dark");
     k.box([239,185,0],418,5,207,"slate");
     // The centre and front bus pairs are permanently and conditionally
@@ -990,7 +990,7 @@
     const singles=occ.filter(v=>v===1||v===2).length,pairs=occ.filter(v=>v===3).length;
     const excess=pairs>max(0,2*pairs+singles-3);
     const colors=["mint","blue","violet"];
-    k.view(32,24,[233,124,0],480);
+    k.view(22,15,[233,124,0],480);
     k.box([235,216,0],428,37,181,"dark");
     k.box([235,197,0],423,6,178,"slate");
     // Two lobes belong to ONE orbital. All three use the same hydrogenic
@@ -1037,6 +1037,55 @@
       k.box([363+7*charge,216,93],14*abs(charge),9,5,charge>0?"laser":"ray");
       k.box([363,216,97],2,18,3,"chalk");
     }
+  });
+
+  // Two traces share a 4 ms sweep. The lower frequency resolves full
+  // turns hidden in the fast trace. Only the filter changes the amplitude.
+  solid("field-bode-low-pass",(k,{v,q,sent,t})=>{
+    const [fc,delay]=q,f=v===1?2000:1000,settings=[250,500,1000,2000,4000];
+    k.view(-13,12,[240,118,0],456);
+    k.baseplate(240,219,441,127,1);
+    k.box([240,117,-8],412,190,95,"slate");
+    k.box([240,116,40],402,182,10,"dark");
+    k.box([180,116,46],261,166,7,"steel");
+    k.box([180,116,51],253,158,5,"rubber");
+    for(let j=0;j<=8;j++)k.box([64+29*j,116,54],.9,145,.8,"slate");
+    for(let j=0;j<2;j++){
+      const u=j?250:f,gain=1/sqrt(1+(u/fc)**2),lag=atan(u/fc)+TAU*u*delay/1000;
+      const y=79+74*j,active=!sent||j===(t>.68?1:0);
+      for(const d of [-1,0,1])k.box([180,y+27*d,54],232,d?.75:1.4,.9,"slate");
+      const trace=(phase,a,z)=>steps(120,s=>[64+232*s,y-26*a*sin(s*TAU*u*.004-phase),z]);
+      k.path(trace(0,1,55),1.1,active?"chrome":"slate");
+      k.path(trace(lag,gain,57),1.65,j?"glow":"ray");
+      const beam=sent?(j?clip((t-.68)/.32):clip(t/.68)):.25;
+      if(active){
+        const x=64+232*beam,angle=TAU*u*.004*beam;
+        k.rod([x,y-28,59],[x,y+28,59],.8,"sun");
+        k.ball([x,y-26*gain*sin(angle-lag),60],3.1,"sun");
+      }
+      cap(k,298,y,55,3,3,active?"sun":"slate");
+    }
+    // A discrete dial selects fc. A separate delay carriage shifts both
+    // channels by the same time interval along the common horizontal scale.
+    const dial=i=>along(372,81,30,(150-30*i)*PI/180,70);
+    for(let i=0;i<5;i++){
+      const p=dial(i);
+      cap(k,p[0],p[1],49,2.9,7,"chalk");
+    }
+    const j=settings.indexOf(fc);
+    thumb(k,372,81,47,(150-30*j)*PI/180,"hot",22);
+    const point=dial(j);
+    k.rod([372,81,64],point,2.3,"brass");
+    k.ball(point,5,"sun");
+    axis(k,"截止頻率",0,5,dial,point);
+    k.box([372,149,50],110,19,7,"rubber");
+    const stop=i=>[326+i*11.5,149,62];
+    for(let i=0;i<=8;i++)k.box([stop(i)[0],133,49],2,i%4?5:10,2,"steel");
+    const sled=stop(8*delay);
+    k.box(sled,12,23,14,"steel");k.box([sled[0],149,70],2,20,2,"red");
+    axis(k,"傳輸延遲",1,9,stop,sled);
+    for(const x of [338,404])socket(k,x,181,48,x===338?"blue":"mint");
+    cable(k,[338,181,55],[404,181,55],"copper",23,27,2.6);
   });
 
 })(window.ProbeLab);

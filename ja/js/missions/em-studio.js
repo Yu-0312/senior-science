@@ -2756,16 +2756,25 @@ lab("em-spectrum","観測局の二つの周波数窓",
     return [active.join()==="3,6",a*100+"–"+b*100+" MHz    × "+(k?k*100:"–")+" MHz   ·   "+active.length+"/5","光速を波長で割って周波数にし、間にある妨害を探そう。"];
   });
 
+// Shared by the shuttered cover experiment and the full measurement.
+const photoEnergies=[18,30,36];
+function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
+function photocurrent(j,v,flux=1){
+  const stop=photoStop(j);
+  return stop?100*flux*Math.max(0,1-v/stop):0;
+}
+kit.studio.photocurrent=photocurrent;
+
 lab("photoelectric","三つの光で二つの停止電圧を探る",
   "B、C の光子エネルギーはそれぞれ 3.0、3.6 eV。走査記録を使い、両方の管で電流がある点とゼロになる点が隣り合う区間を探そう。仕事関数の推定値を調整する。この金属の仕事関数は 0.1 eV の整数倍。",
   "A の光子は仕事関数に届かない。B と C は光子のエネルギーから停止電圧で分かる最大運動エネルギーを引くと、同じ 2.1 eV になる。電流は集電板に届く電子の割合で決まる。",
   [18,1<<18,-1,28],[["bias",192,207],["scan"],["bias",300,207],["scan"],["bias",318,207],["scan"],["guess",258,37]],([v,mask,pick,guess],u)=>{
     // All energies and retarding voltages are stored in tenths. Normal kinetic
     // energies are uniformly distributed on (0, Kmax) in this ideal tube.
-    const seen=!!(mask&(1<<v)),energies=[18,30,36],pairs=[],readings=[],measured=[];
+    const seen=!!(mask&(1<<v)),pairs=[],readings=[],measured=[];
     for(let j=0;j<3;j++){
-      const energy=energies[j],stop=Math.max(energy-21,0),y=37+j*57,c=[red,blue,violet][j];
-      const name="ABC"[j],i=stop?100*Math.max(0,1-v/stop):0;
+      const energy=photoEnergies[j],stop=photoStop(j),y=37+j*57,c=[red,blue,violet][j];
+      const name="ABC"[j],i=photocurrent(j,v);
       let lo=-1,hi=99;
       for(let q=0;q<=18;q++)if(mask&(1<<q)){
         if(q<stop)lo=q;else hi=Math.min(hi,q);

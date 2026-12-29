@@ -108,6 +108,8 @@ const marked = store => !!store && [...store.keys()].some(u => MARK.test(u));
     R.ok(marked(w.stores.get(name)) && last.type === "cache-complete" && last.failed === 0, file + "：全部存到，留下記號並回報完成", last.total + " 個檔案");
     // The two workers have separate caches. Test the actual URLs in each
     // cache, not just whether the worker downloaded its own stated total.
+    R.ok(w.stores.get(name).has(ORIGIN + "/icons/photoelectric-09.webp?v=" + BUILD),
+      file + " 快取專題館封面的半電壓讀數");
     for (const gallery of ["field", "benches"]) {
       const expected = fs.readdirSync("icons/" + gallery).filter(f => f.endsWith(".webp"))
         .map(f => ORIGIN + "/icons/" + gallery + "/" + f + "?v=" + BUILD).sort();

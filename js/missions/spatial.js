@@ -107,7 +107,10 @@
     const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
     const span=k=>Math.max(...points.map(p=>p[k]))-Math.min(...points.map(p=>p[k]));
     const extent=Math.max(span(0),span(1));
-    if(extent<7)return null;
+    // A pair can reach a mechanical limit with only one stop left.
+    // Keep a short linked track usable while it is still visible.
+    const narrow=!pad&&part.grid?.second!=null&&extent<7;
+    if(extent<(narrow?1:7))return null;
     if(pad&&Math.abs(cross(points[0],points[1],points[2]))<extent*5)return null;
     function nearest(p){
       let distance=Infinity,answer;
@@ -121,7 +124,8 @@
         const area=cross(a,b,c);
         if(Math.abs(area)<.001)continue;
         const u=cross(p,b,c)/area,v=cross(a,p,c)/area;
-        if(u>=0&&v>=0&&u+v<=1)return mix([a,b,c],[u,v,1-u-v]);
+        // On a shared diagonal the two sums can both round just above 1.
+        if(u>=-1e-9&&v>=-1e-9&&u+v<=1+1e-9)return mix([a,b,c],[u,v,1-u-v]);
       }
       for(let i=1;i<(pad?n+1:n);i++){
         const a=points[i-1],b=points[i%n],dx=b[0]-a[0],dy=b[1]-a[1];
@@ -135,7 +139,7 @@
     const start=nearest([x*width,y*height]);
     // An enlarged guide makes closely spaced stops controllable by touch.
     // Keep the initial pick fixed during the entire drag.
-    const gain=Math.min(4,Math.max(1,Math.min(110,width*.35,height*.44)/extent));
+    const gain=Math.min(narrow?16:4,Math.max(1,Math.min(110,width*.35,height*.44)/extent));
     const scale=(x,y)=>[start.x+(x-start.x)*gain,start.y+(y-start.y)*gain];
     const track=points.map(p=>scale(p[0],p[1]));
     return {track,pad,gain,start,read(dx,dy){

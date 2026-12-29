@@ -32,7 +32,13 @@
   border:1px solid var(--edge);border-radius:18px;padding:13px 18px 18px;background:var(--card)
 }
 .field-bar{gap:6px;flex-wrap:wrap;margin-bottom:8px;min-height:37px}
-.field-bar .phase-read{display:inline-flex;gap:9px;align-items:center;margin-right:auto;font-size:.98rem}
+.field-bar .phase-read{display:inline-flex;gap:9px;align-items:center;margin-right:auto;font-size:.98rem;min-width:4.6em}
+.field-bar .phase-read:lang(ja){min-width:6.6em}
+/* A pointer stays attached to one coordinate system even when the status
+   gets shorter during a gesture. Keep its full name for screen readers. */
+@media(max-width:620px){
+  .field-room .field-bar .phase-read{position:absolute;clip-path:inset(100%);width:1px;height:1px;white-space:nowrap;overflow:hidden}
+}
 .field-bar .phase-read:before{content:"";width:8px;height:8px;border:2px solid var(--hot);border-radius:50%}
 .field-bar .phase-read.sent:before{background:var(--sea);border-color:var(--sea)}
 .field-room .field-bar button{font-size:.92rem;min-height:40px;padding:4px 10px}
@@ -374,7 +380,6 @@
   .field-instrument .volume-top .camera-tools{justify-content:center}
   .field-instrument .volume-top,.field-instrument .volume .cameras{gap:4px;padding:5px 4px}
   .field-room .field-bar:has(.field-model){gap:3px;justify-content:space-between}
-  .field-bar:has(.field-model) .phase-read{position:absolute;clip-path:inset(100%);height:1px}
   .field-room .field-bar .field-model{font-size:.92rem}
 }
 
@@ -390,9 +395,9 @@
   font-variant-numeric:tabular-nums;padding:4px 8px;line-height:1.4
 }
 @media(max-width:505px){
-  .field-instrument .volume .cameras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .field-instrument .volume .cameras{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px;gap:4px}
   .field-instrument .volume .cameras [data-action=field-both]{margin-right:0}
-  .field-instrument .volume-notes{bottom:96px}
+  .field-instrument .volume-notes{bottom:54px}
 }
 @media(min-width:1090px) and (max-height:795px){
   .field-instrument.with-model:not(.field-dual) .volume .viewport{aspect-ratio:2.48}
@@ -609,9 +614,30 @@
 }
 @media(max-width:505px){
   .field-instrument.with-model:not(.field-dual) .volume .viewport{
-    max-height:clamp(193px,100svh - 492px,380px)
+    aspect-ratio:1.07;max-height:clamp(233px,100svh - 452px,420px)
   }
 }
 @media(max-width:810px) and (max-height:634px){
   .field-teach .field-task:has(+ .field-bench .with-model) .field-cues{position:static}
+}
+
+/* On phones move the model's label and diagram toggles beside the view
+   switch. The vacated camera row goes to the apparatus. Keep the diagram
+   and the teacher's comparison values at their original scale. */
+.field-bar .field-history{display:none}
+@media(max-width:505px){
+  .field-room .field-bar.field-short{
+    display:grid;grid-template-columns:repeat(3,minmax(31px,1fr)) minmax(39px,1fr) minmax(48px,1.25fr) minmax(42px,1.14fr);
+    column-gap:3px;align-items:center
+  }
+  .field-room .field-bar.field-short:has([data-action=field-zoom]:not([hidden])){
+    grid-template-columns:repeat(3,minmax(31px,1fr)) 38px minmax(47px,1.26fr) minmax(41px,1.1fr) 37px;
+    column-gap:2px
+  }
+  .field-room .field-bar.field-short button{padding-inline:0;min-width:0;min-height:44px}
+  .field-room .field-bar.field-short .link{font-size:0;display:grid;place-content:center;border-radius:9px}
+  .field-room .field-bar.field-short .link:enabled{color:var(--ink)}
+  .field-room .field-bar.field-short .link:enabled:hover{background:var(--flat)}
+  .field-bar.field-short .field-history{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  .field-instrument .volume .cameras button{min-width:0;min-height:42px;line-height:1.25;padding:0}
 }

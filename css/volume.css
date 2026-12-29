@@ -35,3 +35,6 @@
 .grip-guide path.pad{fill:#73eccb26}
 .grip-guide circle{stroke:#073a39;stroke-width:3;fill:#aaffea}
 @media(pointer:coarse){.marks .instrument-mark.adjustable{min-height:40px}}
+
+.marks .instrument-mark .move-direction{display:block;flex:none;width:15px;height:15px;margin-left:4px;pointer-events:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+@media(prefers-contrast:more){.marks .instrument-mark .move-direction{stroke-width:2.65}}

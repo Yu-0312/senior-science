@@ -220,6 +220,50 @@
     if(step==="model")return "?view=3d#"+id+"/studio";
     return "#"+id+(step==="try"?"":"/"+step);
   }
+  // A one-variable prediction. These readings never enter the student's
+  // transcript. The lab opens at its original measured starting point.
+  function lightCover(head){
+    const feature=el("div","featured light-cover",head);
+    const photo=el("div","featured-image light-photo",feature);
+    const view=modelLink(photo,"photoelectric",null,"light-apparatus");
+    view.setAttribute("aria-label","光電管を回して見る");
+    illustration(view,"photoelectric",true);
+    const half=el("img","half-art",view);
+    half.alt="";half.width=640;half.height=320;
+    half.onload=()=>photo.classList.add("ready");
+    half.src=(ja?"../":"")+"icons/photoelectric-09.webp?v="+window.PhysicsLabSite.build;
+    const tubes=["A","B","C"].map(id=>{
+      const tube=el("span","tube-"+id,photo,id);
+      tube.setAttribute("aria-hidden","true");
+      return el("span","",tube);
+    });
+    const cap=el("div","featured-copy",feature);
+    const live=el("div","light-report",cap);
+    live.setAttribute("role","status");live.setAttribute("aria-atomic","true");
+    const values=el("span","light-values",live),full=el("span","sr",live),title=el("strong","",live);
+    values.setAttribute("aria-hidden","true");
+    const keys=el("div","light-keys",cap);
+    const more=button(keys,"","光量 ×5",()=>test("flux"),"more-light");
+    const less=button(keys,"","逆電圧 ÷2",()=>test("half"),"half-bias");
+    modelLink(cap,"photoelectric","実験へ →","launch").setAttribute("aria-label","実験へ →"+" "+lesson.get("photoelectric").title);
+    function test(x){
+      if(x===feature.dataset.test)x="initial";
+      feature.dataset.test=x;
+      const reduced=x==="half",bright=x==="flux",v=reduced?9:18;
+      pressed(more,bright);pressed(less,reduced);
+      const readings=tubes.map((meter,i)=>{
+        const n=Math.round(kit.studio.photocurrent(i,v,bright?5:1));
+        meter.textContent=n+" nA";
+        return "ABC"[i]+" "+n;
+      });
+      full.textContent=(v/10).toFixed(1)+" V · "+readings.join(" nA · ")+" nA";
+      values.textContent=(v/10).toFixed(1)+" V · "+(reduced?readings[2]:"0")+" nA";
+      const question=reduced?"C だけ流れた。A と B は？":bright?"まだゼロ。電圧を変えたら？":"針はゼロ。どうすれば動く？";
+      title.replaceChildren();
+      for(const phrase of question.split(/(?<=。)/))el("span","",title,phrase);
+    }
+    test("initial");
+  }
   function library(studio,guide=false) {
     document.title = guide?"装置図鑑"+" · "+"立体実験室":"物理実験室｜立体実験室";
     const {active,solved,latest,rows:measurements}=guide?{}:inventory(studio);
@@ -257,13 +301,7 @@
       el("span","last-stage",caption,item.label);
       el("span","launch",caption,"続きを開く →");
     }else if(studio){
-      const feature=modelLink(head,"photoelectric",null,"featured");
-      const picture=el("div","featured-image",feature);
-      illustration(picture,"photoelectric",true);
-      const caption=el("div","featured-copy",feature);
-      el("span","kicker",caption,"3D  /  211");
-      el("strong","",caption,"電流がゼロのとき、電子はどこに行った？");
-      el("span","launch",caption,"光電管を回してみる ↗");
+      lightCover(head);
     }else{
       const feature=link(head,"featured",null,"#pendulum");
       const picture=el("div","featured-image",feature);

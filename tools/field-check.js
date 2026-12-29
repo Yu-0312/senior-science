@@ -51,11 +51,11 @@ async function run(browser){
   await open("#field");
   await at(".field-collection").waitFor();
   assert.equal(await at(".field-sample").count(),226);
-  assert.equal(await at(".is-solid").count(),221);
+  assert.equal(await at(".is-solid").count(),226);
   await fit("gallery");
   const search=at(".field-collection [type=search]");
   await search.fill("ohms");
-  assert.equal(await at('[data-sample=ohms] .field-open').getAttribute("href"),"#ohms/transfer/1");
+  assert.equal(await at('[data-sample=ohms] .field-open').getAttribute("href"),"?view=3d#ohms/transfer/1");
   await search.fill("freefall");
   const card=at("[data-sample=freefall]");
   await card.locator("img").waitFor();

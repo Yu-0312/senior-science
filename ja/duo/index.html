@@ -15,14 +15,14 @@
   <meta property="og:title" content="物理 Duo · 実験 1 つが 1 ステージ" />
   <meta property="og:description" content="予想して、実験を動かして、データを読んで、場面の問題を解く。中学から高校までの物理を、その場で操作しながら学べます。" />
   <meta name="theme-color" content="#58cc02" />
-  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261229-2255" />
+  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261230-0016" />
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="../css/formula.css?v=20261229-2255" />
-  <link rel="stylesheet" href="duo.css?v=20261229-2255" />
-  <link rel="stylesheet" href="../css/workspace.css?v=20261229-2255" />
+  <link rel="stylesheet" href="../css/formula.css?v=20261230-0016" />
+  <link rel="stylesheet" href="duo.css?v=20261230-0016" />
+  <link rel="stylesheet" href="../css/workspace.css?v=20261230-0016" />
 </head>
 <body>
   <header class="top">
@@ -75,8 +75,9 @@
     </section>
 
     <aside class="side" aria-label="ステージの説明">
-      <div class="side-card">
-        <h2>ステージの進め方</h2>
+      <nav class="side-card index-card" id="unit-index" aria-label="単元"></nav>
+      <details class="side-card">
+        <summary>ステージの進め方</summary>
         <ol class="howto">
           <li><b class="k predict">場面の予想</b>まず結果を予想。外れても減点はありません</li>
           <li><b class="k lab">実験の調整</b>実験台で測定値を目標の値に合わせます</li>
@@ -85,12 +86,13 @@
           <li><b class="k calc">計算問題</b>ステージによっては毎回数値が変わります</li>
         </ol>
         <p class="side-note">まちがえた問題は最後にもう一度出て、正解するとクリアです。「まちがえた問題」にも記録されます。</p>
-      </div>
-      <div class="side-card">
-        <h2>先生へ</h2>
+        <p class="side-note">題名を選ぶとステージに挑戦できます。画像からは別の立体実習に進めます。進み具合は別々に記録されます。</p>
+      </details>
+      <details class="side-card">
+        <summary>先生へ</summary>
         <p class="side-note">ステージごとに URL があります。ステージを開いてアドレスバーのリンクを生徒に送れば、同じステージに直接入れます。進み具合は生徒の端末に保存されます。</p>
         <a class="btn small" href="../">物理実験室に戻る</a>
-      </div>
+      </details>
     </aside>
   </main>
 
@@ -111,7 +113,7 @@
       <div class="foot-in">
         <div class="feedback" id="feedback" aria-live="polite"></div>
         <div class="foot-actions">
-          <button class="btn ghost" id="btn-skip" type="button" hidden>スキップ</button>
+          <button class="btn ghost" id="btn-skip" type="button" hidden>後で再挑戦</button>
           <button class="btn" id="btn-again" type="button" hidden>もう一度</button>
           <button class="btn primary" id="btn-check" type="button" disabled>答え合わせ</button>
         </div>
@@ -119,20 +121,20 @@
     </footer>
   </section>
 
-  <script src="../js/site-config.js?v=20261229-2255"></script>
-  <script src="../js/missions/instruments.js?v=20261229-2255"></script>
-  <script src="../js/workspace.js?v=20261229-2255"></script>
-  <script src="../js/safe.js?v=20261229-2255"></script>
-  <script src="../js/formula.js?v=20261229-2255"></script>
-  <script src="../js/curriculum.js?v=20261229-2255"></script>
-  <script src="../js/advanced-curriculum.js?v=20261229-2255"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261229-2255"></script>
-  <script src="../js/extension-registry.js?v=20261229-2255"></script>
-  <script src="../js/open-curriculum.js?v=20261229-2255"></script>
-  <script src="../js/school-curriculum.js?v=20261229-2255"></script>
-  <script src="../js/exam-curriculum.js?v=20261229-2255"></script>
-  <script src="../js/question-bank.js?v=20261229-2255"></script>
-  <script src="../js/duo-progress.js?v=20261229-2255"></script>
-  <script src="duo.js?v=20261229-2255"></script>
+  <script src="../js/site-config.js?v=20261230-0016"></script>
+  <script src="../js/missions/instruments.js?v=20261230-0016"></script>
+  <script src="../js/workspace.js?v=20261230-0016"></script>
+  <script src="../js/safe.js?v=20261230-0016"></script>
+  <script src="../js/formula.js?v=20261230-0016"></script>
+  <script src="../js/curriculum.js?v=20261230-0016"></script>
+  <script src="../js/advanced-curriculum.js?v=20261230-0016"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261230-0016"></script>
+  <script src="../js/extension-registry.js?v=20261230-0016"></script>
+  <script src="../js/open-curriculum.js?v=20261230-0016"></script>
+  <script src="../js/school-curriculum.js?v=20261230-0016"></script>
+  <script src="../js/exam-curriculum.js?v=20261230-0016"></script>
+  <script src="../js/question-bank.js?v=20261230-0016"></script>
+  <script src="../js/duo-progress.js?v=20261230-0016"></script>
+  <script src="duo.js?v=20261230-0016"></script>
 </body>
 </html>

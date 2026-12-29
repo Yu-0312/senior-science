@@ -28,7 +28,7 @@
     const elapsed=sent?t*(beats[0]+beats[1]):0;
     const swing=elapsed<beats[0]?-1:1;
     const X=148,Y=q=>24+1.64*q,pivot=[X,24,14];
-    k.view(15,14,[232,118,2],401);
+    k.view(22,30,[232,118,2],401);
     k.baseplate(239,214,392,119);
     for(const x of [65,235]){
       pedestal(k,x,19,-26,14,213);

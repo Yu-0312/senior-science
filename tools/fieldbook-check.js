@@ -80,7 +80,10 @@ async function run(browser,tmp){
   await tap("drawer");
   await p.locator("#q").fill("ohms");
   await p.locator("#q").press("Enter");
-  assert(await p.locator("#model").isHidden());
+  assert(await p.locator("#model").isVisible());
+  await tap("model");
+  await p.locator('#solid[data-id="field-ohms"] canvas').waitFor();
+  await tap("flat");
   assert(await p.locator("#scene").isVisible());
   await tap("qr-toggle");
   await tap("close-qr");

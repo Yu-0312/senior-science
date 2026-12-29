@@ -44,6 +44,28 @@ async function check(browser) {
   await go("list");
   assert.equal(await q(".ticket").count(),226);
   await board("studio");
+  const pristine=await storage(),cover=q(".light-cover"),report=q(".light-report .sr");
+  await q(".light-photo.ready").waitFor();
+  assert.match(await report.textContent(),/1\.8 V · A 0 nA · B 0 nA · C 0 nA/);
+  const flux=q("[data-action=more-light]"),bias=q("[data-action=half-bias]");
+  for(const width of [320,390,513,802,1024,1280]){
+    await p.setViewportSize({width,height:815});
+    const top=await cover.boundingBox();
+    for(const [b,active] of [[flux,"flux"],[bias,"half"],[bias,"initial"]]){
+      assert.ok((await b.boundingBox()).height>=44);
+      await b.click();
+      assert.equal(await cover.getAttribute("data-test"),active);
+      assert.equal(await flux.getAttribute("aria-pressed"),String(active==="flux"));
+      assert.equal(await bias.getAttribute("aria-pressed"),String(active==="half"));
+      assert.equal(await report.textContent(),active==="half"?
+        "0.9 V · A 0 nA · B 0 nA · C 40 nA":"1.8 V · A 0 nA · B 0 nA · C 0 nA");
+      assert.equal(await q(".half-art").evaluate(i=>getComputedStyle(i).opacity),active==="half"?"1":"0");
+      const current=await cover.boundingBox();
+      if(Math.abs(current.height-top.height)>2)issues.push(["cover height",width,active,current.height,top.height]);
+    }
+  }
+  assert.deepEqual(await storage(),pristine);
+  assert.equal(await q(".light-cover .launch").getAttribute("href"),"?view=3d#photoelectric/studio");
   await go("measurements");
   assert.equal(await q(".meter-mini").count(),226);
   assert.equal(await resume.count(),0);
@@ -122,6 +144,12 @@ async function check(browser) {
   await q(".match-row").waitFor();
   assert.equal(await resume.count(),0);
   assert.equal(await q(".recorded,.finished").count(),0);
+  await q("[data-action=half-bias]").press("Enter");
+  await q(".light-cover .launch").click();
+  await q(".maker").waitFor();
+  assert.equal(new URL(p.url()).hash,"#photoelectric/studio");
+  assert.ok((await q(".maker").innerText()).includes("1.8 V"));
+  assert.equal(await p.evaluate(()=>localStorage.getItem("probe-studio-v3-photoelectric")),null);
   console.log(JSON.stringify({site:site.href,engine,issues:issues.slice(0,4),errors:errors.slice(0,3)}));
   assert.equal(issues.length+errors.length,0);
   await ctx.close();

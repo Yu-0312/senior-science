@@ -12,6 +12,12 @@ async function check(b){
   const ctx=await b.newContext({viewport:{width,height:width===320?700:width<600?840:720},serviceWorkers:"block",
     reducedMotion:"reduce",hasTouch:width<600,isMobile:width<600&&engine!=="firefox"});
   if(base.protocol==="file:")await ctx.setOffline(true);
+  if(option("cpu")&&engine!=="chromium")await ctx.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(kind,...args){
+      return kind.startsWith("webgl")?null:get.call(this,kind,...args);
+    };
+  });
   const p=await ctx.newPage(),errs=[],bad=[];
   p.on("pageerror",e=>errs.push(e.message));p.setDefaultTimeout(12000);
   if(dir)fs.mkdirSync(dir,{recursive:true});

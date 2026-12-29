@@ -987,4 +987,108 @@
     });
   });
 
+  // The timing comb translates all five pulses without altering their
+  // separations. The symmetric gate is a pair of coupled brass jaws.
+  solid("field-geiger-statistics",(k,{v,q,sent,t})=>{
+    const delay=[[2,3,2,4,3],[-4,-1,-2,-5,-3],[3,5,4,1,5]][v];
+    const [shift,half]=q,moved=sent?shift*clip(2*t):shift;
+    const X=u=>219+14*u;
+    k.view(10,14,[239,120,2],455);
+    k.baseplate(240,216,437,131,8);
+    k.box([241,114,-26],411,191,38,"slate");
+    k.box([218,103,-5],346,140,6,"dark");
+    for(let i=-11;i<=11;i++)k.box([X(i),102,0],i?.75:1.9,128,2,i?"slate":"chalk");
+    k.box([X(0),102,2],28*half,129,4,"haze");
+    for(let i=0;i<5;i++){
+      const y=54+24*i,dt=delay[i]+moved;
+      const checked=sent&&t>=(.5+(i+1)*.1)-1e-8;
+      const c=!checked?"blue":abs(dt)<=half?"glow":"red";
+      // Keep a coincident pulse visible in front of a gate post at |dt| = half.
+      k.rod([56,y+5,21],[382,y+5,21],1.8,"chrome");
+      const x=X(dt);
+      k.path([[x-10,y+4,25],[x-4,y+4,25],[x,y-10,25],[x+4,y+4,25],[x+10,y+4,25]],1.8,c);
+      k.ball([x,y-10,25],3.3,c);
+      cap(k,417,y-3,-2,10,18,"rubber");cap(k,417,y-3,8,7,6,checked?c:"slate");
+    }
+    for(const d of [-1,1]){
+      const x=X(d*half);
+      k.rod([x,31,16],[x,172,16],2.7,"brass");
+      k.box([x,176,16],10,11,10,"hot");
+    }
+    // Independent, magnified control for the timing window. The blue
+    // timing cursor follows the shift during replay, the setting stays put.
+    const shiftAt=j=>[X(j-6),22,19];
+    k.box([219,22,0],193,12,12,"rubber");
+    const p=shiftAt(shift+6);
+    k.box(p,19,14,11,"blue");k.box([p[0],22,26],2.7,13,3,"chalk");
+    k.rod([X(moved),34,23],[X(moved),29,23],2.8,"ray");
+    axis(k,"B の時間差",0,13,shiftAt,p);
+    const wide=j=>[219+25*(j+1),196,38];
+    k.box([219,198,22],340,27,27,"slate");
+    k.rod([59,196,38],[379,196,38],4,"steel");
+    for(let d of [-1,1]){
+      const a=219+d*50*half;
+      k.box([a,196,40],14,23,13,"hot");
+      k.rod([X(d*half),177,16],[a,185,40],1.7,"brass");
+    }
+    axis(k,"窓の半幅",1,6,wide,wide(2*half-1));
+  });
+
+  // An abstract branching probability demonstrator. Eight equal sectors
+  // carry 0, 1 or 2 pins. The three columns show exact extinction chances,
+  // not a sample path. Two independent roots require both lines to end.
+  solid("field-nuclear-chain-reaction",(k,{v,q,sent,t})=>{
+    const [a,b]=q,c=8-a-b,roots=v===2?2:1;
+    k.view(-14,16,[238,122,5],451);
+    k.baseplate(240,217,434,150,5);
+    k.box([147,111,-21],206,194,26,"slate");
+    k.box([348,116,-21],181,182,25,"dark");
+    for(const x of [67,220,279,408])k.box([x,207,-20],17,20,28,"steel");
+    const xy=(u,r,z=14)=>[147+r*sin(u*PI/4),111-r*cos(u*PI/4),z];
+    cap(k,147,111,0,92,17,"rubber");
+    k.hoop([147,111,10],89,3.3,"chrome");
+    for(let j=0;j<8;j++){
+      const n=j<b?2:j>=8-a?0:1,color=["red","steel","blue"][n];
+      const segment=[...steps(9,u=>xy(j+.04+.92*u,84)),...steps(9,u=>xy(j+.96-.92*u,37))];
+      k.prism(segment.map(p=>p.slice(0,2)),13,8,color);
+      if(!n){
+        const p=xy(j+.5,62,18);
+        k.hoop(p,8,1.9,"chalk");
+      }
+      for(let i=0;i<n;i++){
+        const p=xy(j+(i+1)/(n+1),62,21);
+        cap(k,...p,6.1,11,"brass");k.ball([p[0],p[1],27],5.3,"ceramic");
+      }
+    }
+    cap(k,147,111,14,30,19,"dark");
+    for(let i=0;i<roots;i++){
+      const x=147+19*(i-(roots-1)/2);
+      cap(k,x,111,27,8,8,"chrome");cap(k,x,111,32,5.4,4,"glow");
+    }
+    // Each handle follows its own semicircle. Two short cranks keep the
+    // handles apart where the two sector boundaries meet.
+    for(const j of [0,1]){
+      const stop=i=>xy((j?1:-1)*(.36+.82*i),91,j?43:35);
+      const p=stop(q[j]);
+      const joint=xy(j?q[j]:-q[j],75,p[2]);
+      k.rod(xy(j?q[j]:-q[j],34,p[2]),joint,2.3,j?"ray":"copper");
+      k.rod(joint,p,2.3,j?"ray":"copper");
+      cap(k,...p,9,12,"chrome");cap(k,p[0],p[1],p[2]+7,7,4,j?"blue":"red");
+      axis(k,j?"子が 2 の区画":"子が 0 の区画",j,5,stop,p);
+    }
+    let extinct=0;
+    for(let j=0;j<3;j++){
+      extinct=(a+c*extinct+b*extinct*extinct)/8;
+      const x=294+54*j,h=130*extinct**roots*(sent?clip(3*t-j):0);
+      k.box([x,203,27],39,23,47,"slate");
+      k.rod([x,189,25],[x,59,25],17,"glass");
+      if(h>.001)k.rod([x,189,25],[x,189-h,25],14,"water");
+      for(let i=0;i<5;i++){
+        k.hoop([x,189-32.5*i,25],17.3,i%4?.85:2,"chrome",[0,1,0]);
+      }
+      if(sent&&3*t>=j)k.rod([x,189-h,25],[x,187-h,25],14,"sun");
+      for(let i=0;i<=j;i++)k.box([x+8*i-4*j,204,52],4,10,4,"chalk");
+    }
+  });
+
 })(window.ProbeLab);

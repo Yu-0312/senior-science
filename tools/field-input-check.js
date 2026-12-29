@@ -48,6 +48,23 @@ async function run(browser){
     assert.deepEqual(events,taps.map(()=>"chart"),"a touch inside the chart hit a different control");
   }
   let cases=0,actions=0,down=0;
+  // macOS occasionally supplies a transient 1×1 window transform to a
+  // headless WebKit page. Check the real pointer before pressing. A failed
+  // gesture or a miss on an element is never retried.
+  async function position(x,y){
+    await page.mouse.move(x,y);
+    if(engine!=="webkit")return;
+    const start=Date.now();
+    for(;;){
+      const actual=await page.evaluate(()=>window.lastBoardPointer);
+      if(actual&&Math.abs(actual[0]-x)<=1&&Math.abs(actual[1]-y)<=1)return;
+      if(Date.now()-start>12000)throw Error("WebKit pointer transform "+JSON.stringify({x,y,actual}));
+      if(Date.now()-start<150)console.warn("Pointer outside requested coordinates",x,y,"received",actual);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(true))));
+      await page.mouse.move(x>4?x-3:x+3,y);
+      await page.mouse.move(x,y);
+    }
+  }
   async function draw(route,board){
     const [x,y,...rest]=route;
     // Some engines expose integral mouse positions. Aim for the nearest display
@@ -57,7 +74,7 @@ async function run(browser){
       return touch?point:point.map(Math.round);
     };
     if(cd)await touchAt("touchStart",...at(x,y));
-    else {await page.mouse.move(...at(x,y));await page.mouse.down();}
+    else {await position(...at(x,y));await page.mouse.down();}
     if(rest.length){
       for(let i=1;i<=4;i++){
         const point=at(x+(rest[0]-x)*i/4,y+(rest[1]-y)*i/4);
@@ -68,6 +85,33 @@ async function run(browser){
     if(cd)await touchAt("touchEnd");else await page.mouse.up();
     actions++;
   }
+  // A translated status message can reflow the toolbar during a drag.
+  // Inspect both the real hit target and the board before release, when
+  // pointer capture may still be delivering events to the displaced SVG.
+  await page.addInitScript(()=>{
+    window.addEventListener("pointermove",e=>{window.lastBoardPointer=[e.clientX,e.clientY];},true);
+    window.traceBoard=svg=>{
+      const abort=new AbortController(),origin=svg.getBoundingClientRect();
+      let presses=0,error;
+      const check=e=>{
+        if(e.type==="pointerdown"){
+          presses++;
+          if(!svg.contains(e.target))error??=["miss",e.target.tagName,e.clientX,e.clientY];
+        }
+        const r=svg.getBoundingClientRect();
+        if(Math.abs(origin.x-r.x)>.75||Math.abs(origin.y-r.y)>.75||
+           Math.abs(origin.width-r.width)>.75||Math.abs(origin.height-r.height)>.75)
+          error??=["moved",origin.x,origin.y,r.x,r.y,e.type];
+      };
+      for(const type of ["pointerdown","pointerup"])window.addEventListener(type,check,{capture:true,signal:abort.signal});
+      window.addEventListener("pointerdown",e=>{
+        // At the window the SVG's event handler has already updated the status.
+        if(svg.contains(e.target))check({type:"after down"});
+      },{signal:abort.signal});
+      window.finishBoard=()=>{abort.abort();delete window.finishBoard;return {presses,error};};
+      return {x:origin.x,y:origin.y,width:origin.width,height:origin.height};
+    };
+  });
   const target=page.locator(".field-bench .field-chart svg");
   for(const id of ids){
     for(const [v,moves] of paths[id].entries()){
@@ -84,15 +128,15 @@ async function run(browser){
         assert.equal(await page.locator(".field-result:visible").count(),0);
         if(touch&&id==="projectile"&&v===0)await checkRim(target);
         await target.scrollIntoViewIfNeeded();
-        const rect=await target.boundingBox();
+        const rect=await target.evaluate(svg=>window.traceBoard(svg));
         for(const move of moves)await draw(move,rect);
         const check=await page.evaluate(([id,v])=>{
           const K=ProbeLab,F=K.fieldwork,s=F.labs.get(id).scenarios[v];
           const pick=[...document.querySelectorAll(".field-dial select")].map(n=>n.selectedIndex);
-          return {pick,ok:K.testPlan(s,pick).ok,tested:!!document.querySelector(".field-result.tested")};
+          return {pick,ok:K.testPlan(s,pick).ok,tested:!!document.querySelector(".field-result.tested"),...window.finishBoard()};
         },[id,v]);
         assert.equal(check.tested,false,"The draft was measured without testing");
-        assert(check.ok,JSON.stringify({moves,check,rect}));
+        assert(check.ok&&!check.error&&check.presses===moves.length,JSON.stringify({moves,check,rect}));
         const test=page.locator(".field-test");
         if(touch)await test.tap();else await test.click();
         const proof=await page.evaluate(([id,v])=>{

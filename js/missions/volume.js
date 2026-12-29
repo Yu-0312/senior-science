@@ -13,6 +13,331 @@
     }));
     return resources.get(path);
   }
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const side=(x,y,u,v,a,b)=>(u-x)*(b-y)-(v-y)*(a-x);
+  const crosses=(x,y,u,v,a,b,c,d)=>side(x,y,u,v,a,b)*side(x,y,u,v,c,d)<0&&
+    side(a,b,c,d,x,y)*side(a,b,c,d,u,v)<0;
+  function obstructs({ax,ay,cx,cy},{l,r,t,b}){
+    return (ax>=l&&ax<=r&&ay>=t&&ay<=b)||crosses(ax,ay,cx,cy,l,t,r,t)||
+      crosses(ax,ay,cx,cy,l,t,l,b)||crosses(ax,ay,cx,cy,l,b,r,b)||crosses(ax,ay,cx,cy,r,t,r,b);
+  }
+  function conflict(a,b){
+    if(a.l<b.r+4&&a.r>b.l-4&&a.t<b.b+4&&a.b>b.t-4)return 40000;
+    let penalty=crosses(a.ax,a.ay,a.cx,a.cy,b.ax,b.ay,b.cx,b.cy)?2300:0;
+    if(obstructs(a,b)||obstructs(b,a))penalty+=730;
+    return penalty;
+  }
+  // Score projected silhouettes, then solve the group together. Labels
+  // with limited room for a drag get first choice. Trying another order
+  // lets a neighbouring part yield its spot without changing keyboard order.
+  function layout(targets,w,h,prior,cover){
+    const visible=targets.filter(p=>!p.node.hidden);
+    if(!visible.length)return [];
+    const gap=w<390?16:22;
+    for(const p of visible){
+      const {i,cx,cy,nw,nh,limits}=p,old=prior[i],choices=p.choices=[];
+      const x0=4+nw/2,x1=w-x0,y0=4+nh/2,y1=h-y0;
+      const known=new Set();
+      function offer(u,v){
+        const x=clamp(u,x0,x1),y=clamp(v,y0,y1);
+        const key=Math.round(x)+Math.round(y)*8192;
+        if(known.has(key))return;
+        known.add(key);
+        const l=x-nw/2,r=x+nw/2,t=y-nh/2,b=y+nh/2;
+        const ax=clamp(cx,l+3,r-3),ay=clamp(cy,t+3,b-3);
+        const length=Math.hypot(cx-ax,cy-ay);
+        let cost=Math.abs(length-gap)+.012*Math.max(0,length-w*.17)**2;
+        if(old&&old.nw===nw&&old.nh===nh){
+          const jump=Math.hypot(old.l-l,old.t-t);
+          cost+=Math.min(35,.56*jump);
+        }
+        if(limits){
+          const loss=Math.max(0,limits[0]-x,x-limits[2])+Math.max(0,limits[1]-y,y-limits[3]);
+          if(loss>0)cost+=Math.min(1950,loss*12+100);
+        }
+        for(const a of visible)
+          if(a.cx>=l-9&&a.cx<=r+9&&a.cy>=t-9&&a.cy<=b+9)cost+=5200;
+        if(cover){
+          // A wide callout covers more of the apparatus for the same
+          // fraction of ink. Penalize it proportionately on smaller views.
+          const area=clamp(nw*nh/(w*h)*32,1,2.1);
+          cost+=(w<460?120:71)*area*cover(l-2,t-2,r+2,b+2);
+        }
+        choices.push({i,l,r,t,b,cx,cy,ax,ay,cost,nw,nh});
+      }
+      if(old&&old.nw===nw&&old.nh===nh)offer(old.l+nw/2,old.t+nh/2);
+      for(const d of [gap,gap+29,gap+60])for(const sign of [-1,1]){
+        for(const offset of [0,-.5,.5,-1,1])offer(cx+offset*nw,cy+sign*(nh/2+d));
+        for(const offset of [0,-1,1])offer(cx+sign*(nw/2+d),cy+offset*nh);
+      }
+      // Explicitly include flush edges and adjacent columns. Long translated
+      // controls may only fit along the top and bottom of a phone.
+      const xs=[x0,x1,w/2,cx],ys=[y0,y1,cy,cy-nh/2-gap,cy+nh/2+gap];
+      for(let x=x0+nw+5;x<=x1;x+=nw+5)xs.push(x);
+      for(let y=y0+nh+5;y<=y1;y+=nh+5)ys.push(y);
+      if(limits){
+        xs.push(limits[0]+1,limits[2]-1);ys.push(limits[1]+1,limits[3]-1);
+      }
+      for(const x of xs)for(const y of ys)offer(x,y);
+      for(const a of visible){
+        if(a===p)continue;
+        for(const x of [x0+a.nw+5,x1-a.nw-5]){
+          offer(x,y0);offer(x,y1);offer(x,cy);
+        }
+      }
+      choices.sort((a,b)=>a.cost-b.cost);
+    }
+    visible.sort((a,b)=>b.choices[0].cost-a.choices[0].cost||b.nw-a.nw);
+    const floor=visible.reduce((sum,p)=>sum+p.choices[0].cost,0);
+    let best=Infinity,answer;
+    const n=visible.length;
+    for(let pass=0;pass<2*n;pass++){
+      const taken=[];
+      let score=0;
+      for(let j=0;j<n;j++){
+        const p=visible[(pass<n?pass+j:pass-j)%n];
+        let chosen,low=Infinity;
+        for(const c of p.choices){
+          let value=c.cost;
+          if(value>=low)break;
+          for(const other of taken){
+            value+=conflict(c,other);
+            if(value>=low)break;
+          }
+          if(value<low){low=value;chosen=c;}
+        }
+        score+=low;
+        if(score>=best)break;
+        taken.push(chosen);
+      }
+      if(score<best){best=score;answer=taken;}
+      if(best<=floor+1||n<=2&&pass===1)break;
+    }
+    // In a bank of stacked switches, either lead can be forced across
+    // its neighbour. Exchange just that pair, keeping all others still.
+    if(best>=floor+730)for(let u=0;u<n;u++)for(let v=u+1;v<n;v++){
+      const a=answer[u],b=answer[v];
+      if(!conflict(a,b))continue;
+      const fixed=answer.filter(p=>p!==a&&p!==b);
+      const cost=c=>c.cost+fixed.reduce((s,z)=>s+conflict(c,z),0);
+      let score=cost(a)+cost(b)+conflict(a,b);
+      const options=c=>visible.find(p=>p.i===c.i).choices
+        .filter(t=>t.cost<score).map(t=>({point:t,price:cost(t)}))
+        .filter(t=>t.price<score).sort((x,y)=>x.price-y.price);
+      const right=options(b);
+      for(const x of options(a)){
+        if(x.price>=score)break;
+        for(const y of right){
+          const sum=x.price+y.price;
+          if(sum>=score)break;
+          const next=sum+conflict(x.point,y.point);
+          if(next<score){
+            answer[u]=x.point;answer[v]=y.point;score=next;
+          }
+        }
+      }
+    }
+    const result=[];
+    for(const c of answer)result[c.i]=c;
+    return result;
+  }
+  // Small screens use short names on the instrument. Keep the long form
+  // in the tooltip and the accessible name. A measured value is never cut.
+  const compactNames=new Map([
+    ["第二脈衝發射頭","脈衝二"],
+    ["曝光定時器","曝光時間"],
+    ["輕貨起運夾","輕貨起點"],
+    ["重貨起運夾","重貨起點"],
+    ["功率取樣指針","功率指針"],
+    ["月台功率表","功率表"],
+    ["功率上限旋鈕","功率限制"],
+    ["派車開關","派車"],
+    ["轉動飛輪試跑","試轉飛輪"],
+    ["配重停靠扣","配重扣"],
+    ["零點旋鈕","調零"],
+    ["倍率旋鈕","倍率"],
+    ["高電位站","高電位"],
+    ["電荷分配器","配電荷"],
+    ["黃銅套筒","銅套"],
+    ["旋轉伸縮臂","伸縮臂"],
+    ["彎曲半徑尺","半徑尺"],
+    ["穿過線圈的磁通量","線圈磁通"],
+    ["力峰調節銷","峰值銷"],
+    ["彈簧從動輪","從動輪"],
+    ["掃頻訊號源","掃頻"],
+    ["班表旋鈕","調班"],
+    ["金屬靶","靶材"],
+    ["光譜取樣器","取光譜"],
+    ["眼睛調節桿","調焦"],
+    ["看近處書頁","看書"],
+    ["看遠處黑板","看黑板"],
+    ["增重","讀值升"],
+    ["減重","讀值降"],
+    ["加載與卸載","加卸載"],
+    ["可回零的最大載重","回零上限"],
+    ["伸長指針","伸長量"],
+    ["掛上標準砝碼比對","比砝碼"],
+    ["開啟 340 Hz 音源","開 340 Hz"],
+    ["短迴管","短管"],
+    ["中迴管","中管"],
+    ["長迴管","長管"],
+    ["管口端蓋","端蓋"],
+    ["擺長標尺","擺長"],
+    ["擋釘座","擋釘"],
+    ["伸縮框角","框角"],
+    ["橋接頭行程","接頭行程"],
+    ["轉動磁場","場方向"],
+    ["場強滑座","場強"],
+    ["定心橫尺","中心 x"],
+    ["定心縱尺","中心 y"],
+    ["圓規開度","半徑"],
+    ["藍閃光夾","藍夾"],
+    ["金閃光夾","金夾"],
+    ["吊籃配重盤","配重盤"],
+    ["接簧高度扣","接簧高度"],
+    ["沖頭橫座","沖頭 x"],
+    ["沖頭縱座","沖頭 y"],
+    ["左端縱標","左高"],
+    ["右端縱標","右高"],
+    ["橫向水流","橫流"],
+    ["縱向水流","縱流"],
+    ["左端繩頭","左繩端"],
+    ["右端繩頭","右繩端"],
+    ["觀測屏距","屏距"],
+    ["螢幕滑座","屏位置"],
+    ["正掛刀口","正刀口"],
+    ["反掛刀口","反刀口"],
+    ["擺尺質心","質心"],
+    ["五週期計時鍵","測五週期"],
+    ["薄環終點相機","薄環終點"],
+    ["球道終點相機","球道終點"],
+    ["圓柱終點相機","圓柱終點"],
+    ["球閘延遲桿","球延遲"],
+    ["圓柱閘延遲桿","圓柱延遲"],
+    ["第二諧波推桿","第2諧波"],
+    ["第三諧波推桿","第3諧波"],
+    ["第四諧波推桿","第4諧波"],
+    ["差波軌跡","差波"],
+    ["齒輪選擇鍵 500","500齒"],
+    ["齒輪選擇鍵 750","750齒"],
+    ["齒輪選擇鍵 1000","1000齒"],
+    ["遠端反射鏡","遠端鏡"],
+    ["四分之一週期取樣","¼週期"],
+    ["起點取樣","起點"],
+    ["驅動力相位盤","驅動相位"],
+    ["傾角調整軸","斜角"],
+    ["起滑偵測器","起滑"],
+    ["頂端測力計","頂端力"],
+    ["側邊測力計","側邊力"],
+    ["發射器調速","初速"],
+    ["第二輪能量游標","第2輪能量"],
+    ["第一輪制動","第1輪煞車"],
+    ["第二輪制動","第2輪煞車"],
+    ["第三輪制動","第3輪煞車"],
+    ["第四輪制動","第4輪煞車"],
+    ["水壓合力作用點","壓力中心"],
+    ["預測拉索張力","張力預測"],
+    ["淨作功方向燈","淨功方向"],
+    ["補償場控制桿","補償場"],
+    ["觀測距離滑座","觀測距離"],
+    ["水平拉索掛點","掛點"],
+    ["開閘水深預報","開閘水深"],
+    ["入射束準直器","準直器"],
+    ["靜摩擦預測盤","靜摩擦"],
+    ["第一檔推力","推力一"],
+    ["第二檔推力","推力二"],
+    ["第三檔推力","推力三"],
+    ["第四檔推力","推力四"],
+    ["A 氣匣","氣匣A"],
+    ["B 氣匣","氣匣B"],
+    ["撞點橫尺","撞點x"],
+    ["撞點縱尺","撞點y"],
+    ["初速箭頭","速度方向"],
+    ["線圈接頭","線圈"],
+    ["伴星大小","伴星半徑比"],
+    ["伴星表溫","伴星溫度"],
+    ["一級分離環","第1級分離"],
+    ["二級點火條","第2級點火"],
+    ["首板傾角","板傾角"],
+    ["排板間隔","板距"],
+    ["板片數量","板數"],
+    ["第一段極板","一段極板"],
+    ["第二段極板","二段極板"],
+    ["電梯體重計","體重計"],
+    ["第一繩結","繩結一"],
+    ["第二繩結","繩結二"],
+    ["電壓倒數等距尺","電壓倒數"],
+    ["活塞滑柄","活塞"],
+    ["漂移預測旗","漂移預測"],
+    ["相對出手速度","相對速度"],
+    ["四分之一波調相板","¼波片"],
+    ["移動光譜狹縫","光譜狹縫"],
+    ["模型星半徑光圈","恆星半徑"],
+    ["注水至脫扣","注水"],
+    ["首次接線","接線一"],
+    ["二次接線","接線二"],
+    ["三次接線","接線三"],
+    ["半秒讀針","0.5秒"],
+    ["一秒半讀針","1.5秒"],
+    ["兩秒半讀針","2.5秒"],
+    ["焦距估值游標","焦距估值"],
+    ["一拍力矩","力矩一"],
+    ["二拍力矩","力矩二"],
+    ["三拍力矩","力矩三"],
+    ["四拍力矩","力矩四"],
+    ["調半徑輪","半徑"],
+    ["替換零件架","零件架"],
+    ["載重調節夾","載重"],
+    ["一次電流峰值","一次峰值"],
+    ["感應電壓波形","感應電壓"],
+    ["高溫熱庫切換桿","高溫熱庫"],
+    ["低溫熱庫切換桿","低溫熱庫"],
+    ["配光操縱桿","配光"],
+    ["光量調節器","光量"],
+    ["視標軌道","視標"],
+    ["磁場交界","磁場邊界"],
+    ["延遲接頭","延遲"],
+    ["振幅保留","振幅比"],
+    ["截管滑座","截管位置"],
+    ["東西位置","東西"],
+    ["反光屏距","屏距"],
+    ["線圈磁場","線圈場"],
+    ["東向偏磁","東偏磁"],
+    ["藍色光閘","藍光閘"],
+    ["金色光閘","金光閘"]
+  ]);
+  // Match the visible arrow to the part after projection. A curved rail
+  // shows its local tangent at the handle. A planar pad can move in two axes.
+  function showDirection(node,g){
+    let icon=node.querySelector(".move-direction");
+    if(!g){icon?.remove();return;}
+    if(!icon){
+      icon=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      icon.classList.add("move-direction");
+      icon.setAttribute("viewBox","0 0 20 20");icon.setAttribute("aria-hidden","true");
+      const path=document.createElementNS(icon.namespaceURI,"path");
+      icon.append(path);
+      node.append(icon);
+    }
+    const kind=g.pad?"pad":"rail";
+    if(icon.dataset.kind!==kind){
+      icon.dataset.kind=kind;
+      const horizontal="M2 10H18M6 6L2 10L6 14M14 6L18 10L14 14";
+      const vertical="M10 2V18M7 5L10 2L13 5M7 15L10 18L13 15";
+      icon.firstChild.setAttribute("d",g.pad?horizontal+" "+vertical:horizontal);
+    }
+    let dist=Infinity,angle=0;
+    const {track,start}=g;
+    if(!g.pad)for(let i=1;i<track.length;i++){
+      const [x,y]=track[i-1],dx=track[i][0]-x,dy=track[i][1]-y;
+      const length=dx*dx+dy*dy;
+      if(length<.01)continue;
+      const u=clamp(((start.x-x)*dx+(start.y-y)*dy)/length,0,1);
+      const d=(start.x-x-u*dx)**2+(start.y-y-u*dy)**2;
+      if(d<dist){dist=d;angle=Math.atan2(dy,dx);}
+    }
+    icon.style.transform="rotate("+angle+"rad)";
+  }
   function mount({root,work,bench,bar,el,button,spec,interact,grab,custom}){
     if(!spec.volume)return null;
     let scene=null,model=null,frame=null,render=0,disposed=false,open=false,locked=false,show=true;
@@ -222,14 +547,11 @@
       label.setAttribute("aria-pressed",String(show));
       markers.hidden=!show;
       if(!model||!show||!scene||!frame)return;
-      const w=windowBox.clientWidth,h=windowBox.clientHeight,taken=[],samples=[],leaders=[];
-      const side=(x,y,u,v,a,b)=>(u-x)*(b-y)-(v-y)*(a-x);
-      const crosses=(x,y,u,v,a,b,c,d)=>side(x,y,u,v,a,b)*side(x,y,u,v,c,d)<0&&
-        side(a,b,c,d,x,y)*side(a,b,c,d,u,v)<0;
+      const w=windowBox.clientWidth,h=windowBox.clientHeight;
       if(grab&&!grip){
         const hint=locked?"拖曳背景旋轉，雙指縮放。":
           model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
-          "拖動 ↔ 調整器材，點標示可微調。拖曳背景旋轉，雙指縮放。":
+          "順著箭頭拖動標示，點一下可微調。拖曳背景旋轉，雙指縮放。":
           model.parts.some(p=>frame.controls.get(p.key)?.apply)?
           "點選綠色標示操作器材。拖曳背景旋轉，雙指縮放。":"拖曳背景旋轉，雙指縮放。";
         if(pointer.textContent!==hint)pointer.textContent=hint;
@@ -237,7 +559,9 @@
       const targets=model.parts.map((part,i)=>{
         const c=frame.controls.get(part.key),active=c?.apply&&!locked;
         const direct=!!(active&&part.kind&&grab);
-        const text=custom?.marker?custom.marker(i,part,direct):part.label+(direct?" ↔":active&&c.kind!=="drag"?" ↗":"");
+        const fullText=custom?.marker?custom.marker(i,part,direct):part.label+(active&&c.kind!=="drag"?" ↗":"");
+        const compact=w<420&&(!custom?.marker||part.kind)&&compactNames.get(part.label);
+        const text=compact&&fullText.startsWith(part.label)?compact+fullText.slice(part.label.length):fullText;
         let node=markers.children[i];
         if(!node)node=button(markers,"instrument-mark",text,()=>{
           const p=model.parts[i];if(!p)return;
@@ -253,96 +577,39 @@
         if(part.grid?.second!=null)node.dataset.second=part.grid.second;
         else delete node.dataset.second;
         if(node.textContent!==text)node.textContent=text;
-        node.title=custom?.marker?text:c?.label||part.label;
+        node.title=custom?.marker?fullText:c?.label||part.label;
+        if(node.dataset.short){
+          node.removeAttribute("aria-label");
+          delete node.dataset.short;
+        }
         custom?.decorate?.(node,i,part);
+        if(text!==fullText){
+          node.title=part.label;
+          node.dataset.short="true";
+          node.setAttribute("aria-label",text+" · "+part.label);
+        }
         // Leave room beyond the label for the entire stroke. This matters
         // for a tiny control near the edge of a phone screen.
         let limits;
         if(direct){
           const g=B.guide(part,scene.project,w,h);
+          showDirection(node,g);
           if(g){
             const dx=g.track.map(p=>p[0]-g.start.x),dy=g.track.map(p=>p[1]-g.start.y);
             limits=[12-Math.min(...dx),12-Math.min(...dy),w-12-Math.max(...dx),h-12-Math.max(...dy)];
           }
         }
-        return {node,cx:x*w,cy:y*h,limits};
+        if(!direct&&node.childElementCount)showDirection(node,null);
+        return {i,node,cx:x*w,cy:y*h,limits};
       });
       while(markers.children.length>targets.length)markers.lastChild.remove();
-      function sample(p){
-        const [x,y,z]=scene.project(p);
-        if(z>=-1&&z<=1&&x>0&&x<1&&y>0&&y<1)samples.push([x*w,y*h]);
-      }
-      for(const f of model.forms){
-        if(f.at)sample(f.at);
-        if(f.a){sample(f.a);sample(f.b);sample(f.a.map((v,i)=>(v+f.b[i])/2));}
-        if(f.points)for(let i=0;i<f.points.length;i+=Math.ceil(f.points.length/5))sample(f.points[i]);
-        if(samples.length>430)break;
-      }
       for(const t of targets){t.nw=t.node.offsetWidth;t.nh=t.node.offsetHeight;}
-      const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-      for(const [i,{node,cx,cy,nw,nh,limits}] of targets.entries()){
+      positions=layout(targets,w,h,positions,scene.coverage?.(w,h));
+      for(const {i,node,cx,cy,nw,nh} of targets){
         if(node.hidden)continue;
-        let best=Infinity,left=0,top=0,index=0;
-        const old=positions[i];
-        let choice=0;
-        function assess(x,y){
-          const id=index++;
-          const l=clamp(x-nw/2,4,w-nw-4),t=clamp(y-nh/2,4,h-nh-4),r=l+nw,b=t+nh;
-          const contains=(px,py,p)=>px>=l-p&&px<=r+p&&py>=t-p&&py<=b+p;
-          const length=Math.hypot(cx-clamp(cx,l,r),cy-clamp(cy,t,b));
-          let cost=Math.abs(length-22)+(old===id?-10:0);
-          for(const [x1,y1,x2,y2] of taken)
-            if(l<x2+4&&r>x1-4&&t<y2+4&&b>y1-4)cost+=20000;
-          if(limits){
-            const x=l+nw/2,y=t+nh/2;
-            const loss=Math.max(0,limits[0]-x,x-limits[2])+Math.max(0,limits[1]-y,y-limits[3]);
-            if(loss>0)cost+=Math.min(1900,loss*12+100);
-          }
-          if(cost>=best)return;
-          for(const p of targets)if(!p.node.hidden&&contains(p.cx,p.cy,10))cost+=4000;
-          if(cost>=best)return;
-          // Use the visible stems, from the edge of each label to its
-          // 3D anchor. Avoid X-shaped callouts and occluded leaders.
-          if(leaders.length){
-            const ax=clamp(cx,l+3,r-3),ay=clamp(cy,t+3,b-3);
-            for(const [a,b,c,d] of leaders){
-              if(crosses(ax,ay,cx,cy,a,b,c,d))cost+=950;
-              if(contains(a,b,2)||crosses(l,t,r,t,a,b,c,d)||
-                crosses(l,t,l,t+nh,a,b,c,d)||crosses(l,t+nh,r,t+nh,a,b,c,d)||
-                crosses(r,t,r,t+nh,a,b,c,d))cost+=310;
-            }
-            for(const [x1,y1,x2,y2] of taken)
-              if(crosses(ax,ay,cx,cy,x1,y1,x1,y2)||crosses(ax,ay,cx,cy,x1,y1,x2,y1)||
-                crosses(ax,ay,cx,cy,x2,y1,x2,y2)||crosses(ax,ay,cx,cy,x1,y2,x2,y2))cost+=310;
-            if(cost>=best)return;
-          }
-          for(const pt of samples)if(contains(pt[0],pt[1],5))cost+=12;
-          if(cost<best){best=cost;top=t;left=l;choice=id;}
-        }
-        const jump=w<390?15:24;
-        for(const gap of [jump,jump+29,jump+60]){
-          for(const dir of [-1,1]){
-            for(const offset of [0,-.52,.52,-.97,.97])assess(cx+offset*nw,cy+dir*(nh/2+gap));
-            for(const offset of [0,-1,1])assess(cx+dir*(nw/2+gap),cy+offset*nh);
-          }
-        }
-        // A narrow portrait view can put multiple targets at the same pixel.
-        // A free rectangle may touch any of the existing labels, especially
-        // with longer translations. Always include both bottom corners.
-        if(best>=(limits?110:300)){
-          const xs=[4+nw/2,w/2,w-nw/2-4,cx],ys=[4+nh/2,h-nh/2-4,cy];
-          for(const [x1,y1,x2,y2] of taken){
-            xs.push(x1-5-nw/2,x2+5+nw/2);
-            ys.push(y1-5-nh/2,y2+5+nh/2);
-          }
-          for(let y=nh/2+4;y<=h-nh/2;y+=nh+4)ys.push(y);
-          for(const y of ys)for(const x of xs)assess(x,y);
-        }
-        positions[i]=choice;
-        taken.push([left,top,left+nw,top+nh]);
+        const {l:left,t:top}=positions[i];
         const mx=cx-left-1,my=cy-top-1;
         const sx=clamp(mx,2,nw-4),sy=clamp(my,2,nh-4);
-        leaders.push([left+1+sx,top+1+sy,cx,cy]);
         const style=node.style;
         style.left=left+"px";style.top=top+"px";
         style.setProperty("--mx",mx+"px");style.setProperty("--my",my+"px");

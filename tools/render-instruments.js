@@ -2,7 +2,7 @@
 /* Generate lightweight catalog views from the same *initial* 3D geometry used
    by the lab. Deliberately exclude labels, saved observations and solutions.
    Development only. From the repo root with Playwright + Chromium installed:
-     node tools/render-instruments.js [--field] [id ...]
+     node tools/render-instruments.js [--field | --probe] [id ...]
    No server, external resources or network required. */
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict");
@@ -30,8 +30,9 @@ const portrait={
   "bohr-hydrogen":[-10,8],"nuclear-chain-reaction":[-39,13],
 };
 async function generate(){
-  const field=process.argv.includes("--field");
-  const ids=process.argv.slice(2).filter(s=>s!=="--field");
+  const field=process.argv.includes("--field"),probe=process.argv.includes("--probe");
+  if(probe&&field)throw Error("The cover experiment uses the studio apparatus");
+  const ids=probe?["photoelectric"]:process.argv.slice(2).filter(s=>s!=="--field");
   const browser=await require("playwright").chromium.launch({args:["--enable-unsafe-swiftshader"]});
   try{
     const page=await browser.newPage({offline:true,serviceWorkers:"block"});
@@ -49,12 +50,14 @@ async function generate(){
     let count=0,size=0;
     for(const id of ids.length?ids:models){
       assert(models.includes(id),"No model for "+id);
-      const url=await page.evaluate(([id,angle,field])=>{
+      const url=await page.evaluate(([id,angle,field,probe])=>{
         const {spatial:B,studio:S,fieldwork:F}=ProbeLab;
         function initial(){
           if(!field){
             const l=S.labs.get(id);
-            return B.build(id,S.frame(l,l.initial));
+            // Half the starting voltage, still with all three shutters closed.
+            const state=probe?{base:[9,(1<<18)|(1<<9),-1,28],prior:[]}:l.initial;
+            return B.build(id,S.frame(l,state));
           }
           const spec=F.labs.get(id).scenarios[0];
           const q=ProbeLab.inputs(spec,F.initial(spec));
@@ -97,10 +100,10 @@ async function generate(){
         }
         ctx.putImageData(frame,0,0);
         return art.toDataURL("image/webp",.9);
-      },[id,field?null:portrait[id],field]);
+      },[id,field?null:portrait[id],field,probe]);
       assert(url.startsWith("data:image/webp;base64,"));
       const data=Buffer.from(url.split(",")[1],"base64");
-      fs.writeFileSync(folder+id+".webp",data);
+      fs.writeFileSync(probe?"icons/photoelectric-09.webp":folder+id+".webp",data);
       count++;size+=data.length;
     }
     assert.deepEqual(errors,[]);

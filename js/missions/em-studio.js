@@ -2756,16 +2756,25 @@ lab("em-spectrum","替觀測站開兩扇頻窗",
     return [active.join()==="3,6",a*100+"–"+b*100+" MHz    × "+(k?k*100:"–")+" MHz   ·   "+active.length+"/5","先以光速除以波長換成頻率，再找出夾在中間的干擾。"];
   });
 
+// Shared by the shuttered cover experiment and the full measurement.
+const photoEnergies=[18,30,36];
+function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
+function photocurrent(j,v,flux=1){
+  const stop=photoStop(j);
+  return stop?100*flux*Math.max(0,1-v/stop):0;
+}
+kit.studio.photocurrent=photocurrent;
+
 lab("photoelectric","三束光的雙重截止",
   "B、C 的光子能量分別是 3.0、3.6 eV。沿用掃描紀錄，找出兩管各自從有電流到零的相鄰兩格，再調整逸出功估值。此金屬的逸出功是 0.1 eV 的整數倍。",
   "A 的光子能量低於逸出功。B 與 C 各用光子能量扣掉剛截止時的最大動能，得到相同的 2.1 eV。電流取決於能抵達集電板的電子比例。",
   [18,1<<18,-1,28],[["bias",192,207],["scan"],["bias",300,207],["scan"],["bias",318,207],["scan"],["guess",258,37]],([v,mask,pick,guess],u)=>{
     // All energies and retarding voltages are stored in tenths. Normal kinetic
     // energies are uniformly distributed on (0, Kmax) in this ideal tube.
-    const seen=!!(mask&(1<<v)),energies=[18,30,36],pairs=[],readings=[],measured=[];
+    const seen=!!(mask&(1<<v)),pairs=[],readings=[],measured=[];
     for(let j=0;j<3;j++){
-      const energy=energies[j],stop=Math.max(energy-21,0),y=37+j*57,c=[red,blue,violet][j];
-      const name="ABC"[j],i=stop?100*Math.max(0,1-v/stop):0;
+      const energy=photoEnergies[j],stop=photoStop(j),y=37+j*57,c=[red,blue,violet][j];
+      const name="ABC"[j],i=photocurrent(j,v);
       let lo=-1,hi=99;
       for(let q=0;q<=18;q++)if(mask&(1<<q)){
         if(q<stop)lo=q;else hi=Math.min(hi,q);

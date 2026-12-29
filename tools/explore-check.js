@@ -23,8 +23,16 @@ async function test(browser) {
   const book = id => page.evaluate(id => JSON.parse(localStorage.getItem("pl-path-explore-" + id)), id);
   const position = () => page.evaluate(() => Array.from(document.querySelectorAll(".explore-track button")).findIndex(b => b.hasAttribute("aria-current")));
   const choose = i => q(picks).nth(i).click();
+  async function estimateAt(n) {
+    const slider = q(".study-estimate");
+    assert(await q(record).isDisabled(), "只套用條件無法跳過判斷");
+    await slider.press("Home");
+    for (let j = 0; j < n; j++) await slider.press("ArrowRight");
+    assert(await q(record).isEnabled());
+  }
   const take = async i => {
     await choose(i);
+    if (await q(".study-estimate").count()) await estimateAt(10);  // 斜面 μ = 0.20
     assert(await q(record).isEnabled());
     await click(record); await q(input).waitFor();
   };
@@ -260,6 +268,7 @@ async function test(browser) {
     assert.equal(await peaks.count(), count);
     if (count) assert(await peaks.first().evaluate(n => n.getBoundingClientRect().width >= 24));
     else assert.equal(await q(".explore-bracket").count(), 0);
+    if (count === 3) await estimateAt(12);  // 第四級亮紋 24 mm
     await layout("explore-double-slit-peaks-" + count);
     await click(record);
   }
