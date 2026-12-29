@@ -83,7 +83,7 @@ async function test(browser) {
   assert.equal(await q(".explore-conditions .explore-table thead th").count(), 3);
   assert(await q(".explore-conditions .is-changed").count() > 0);
   await click(".explore-notes summary");
-  assert.equal(await q(".explore-notes p").first().textContent(), note);
+  assert.equal(await q(".explore-memo p").first().textContent(), note);
   await layout("explore-compare");
   await click(record);
   await click(".explore-next");
@@ -155,6 +155,7 @@ async function test(browser) {
   assert.deepEqual(await book(id), completed);
   assert.deepEqual(await readings(), lastReadings, "新情境重整後仍要顯示最後一次的測量結果");
   assert.equal(await q("a.explore-exit").evaluate(a => a.href), new URL("duo/#" + id, base).href);
+  if(process.argv.includes("--field"))await require("./verify-field-sheet.js")(page, id);
   await layout("explore-solved");
   await summary.click(); await replay.first().click();
   await click(".explore-return");
@@ -169,7 +170,11 @@ async function test(browser) {
   await conflict.click();
   await stale.locator(".explore-success").waitFor();
   await stale.click(".explore-notes summary");
-  assert.equal(await stale.locator(".explore-notes p").first().textContent(), note);
+  // A completed notebook opens at the recommended comparison. Check the
+  // actual student entry, even when the prompt precedes it in the document.
+  assert.equal(await stale.locator(".explore-focus p").textContent(),focus[2]);
+  await stale.locator(".explore-select").first().selectOption("0");
+  assert.equal(await stale.locator(".explore-memo p").first().textContent(), note);
   await stale.close(); await page.bringToFront();
   console.log("✓ 新情境保留最後讀數、舊分頁無法覆寫、從最新筆記續接");
   await click("button.path-link.explore-exit");
@@ -197,7 +202,7 @@ async function test(browser) {
     assert(await q(".explore-conditions .is-changed").count() > 0);
     await layout("explore-" + id);
     await click(".explore-notes summary");
-    await q(".explore-notes button").first().click();
+    await q(".explore-replay").first().click();
     assert.equal(await position(), 0);
     assert.deepEqual((await book(id)).rows, rows);
     if (width > 1000) await click("#theme-toggle");

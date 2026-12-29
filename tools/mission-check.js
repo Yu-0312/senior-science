@@ -125,6 +125,7 @@ async function test(browser, base=url) {
         }
         within(); click("verify");
         ok(state().done&&document.querySelector(".proof"),"no proof");
+        ok(document.querySelector(".field-onward")?.hash==="#"+id+"/transfer","next application");
         ok(document.querySelector(".log [download]"),"export");
         within();
       }
@@ -134,6 +135,10 @@ async function test(browser, base=url) {
   }
   await page.reload({waitUntil:"domcontentloaded"});
   assert(await page.locator(".proof").isVisible(),"missing proof after reload");
+  await page.locator(".field-onward").click();
+  await page.locator('.field-room:not(.field-teach)[data-field="'+suite.at(-1)+'"]').waitFor();
+  await page.goBack();
+  await page.locator(".proof").waitFor();
   await page.getByRole("button",{name:/重新開始|換一題|やり直す|別の問題|最初から/}).first().click();
   await page.locator('[data-action="confirm"]').click();
   assert(await page.locator(".fire").isEnabled());
@@ -146,6 +151,10 @@ async function test(browser, base=url) {
   await page.locator('.modes a[aria-current="page"][href="#'+id+'/teach"]').waitFor();
   await page.locator(".fire").click();
   await page.locator(".display svg").waitFor();
+  await page.locator('.modes a[href$="/teach-field/1/start"]').click();
+  await page.locator('.field-teach [data-point=start][aria-current=step]').waitFor();
+  await page.locator('.field-teach [data-point=pass]').click();
+  await page.locator('.field-teach .field-result.success').waitFor();
   assert.equal(await record(),student,"teacher changed the student record");
   if(!base.startsWith("file:")){
     // Older tabs must not replace a newer log, even when the stale tab measures.

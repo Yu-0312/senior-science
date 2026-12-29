@@ -237,22 +237,24 @@
       const targets=model.parts.map((part,i)=>{
         const c=frame.controls.get(part.key),active=c?.apply&&!locked;
         const direct=!!(active&&part.kind&&grab);
-        const text=custom?.marker?custom.marker(i):part.label+(direct?" ↔":active&&c.kind!=="drag"?" ↗":"");
+        const text=custom?.marker?custom.marker(i,part,direct):part.label+(direct?" ↔":active&&c.kind!=="drag"?" ↗":"");
         let node=markers.children[i];
         if(!node)node=button(markers,"instrument-mark",text,()=>{
           const p=model.parts[i];if(!p)return;
           if(custom?.inspect){custom.inspect(i);return;}
           const tool=frame.controls.get(p.key);
-          if(tool?.apply&&!locked)interact(tool);
+          if(tool?.apply&&!locked)interact(tool,p);
         },"part-"+i);
         const [x,y,z]=scene.project(part.at);
         node.hidden=z>1||z< -1||x<0||x>1||y<0||y>1;
         node.disabled=!active&&!custom?.inspect;
         node.classList.toggle("adjustable",direct);
         if(direct)node.dataset.grip=part.key;else delete node.dataset.grip;
+        if(part.grid?.second!=null)node.dataset.second=part.grid.second;
+        else delete node.dataset.second;
         if(node.textContent!==text)node.textContent=text;
         node.title=custom?.marker?text:c?.label||part.label;
-        custom?.decorate?.(node,i);
+        custom?.decorate?.(node,i,part);
         // Leave room beyond the label for the entire stroke. This matters
         // for a tiny control near the edge of a phone screen.
         let limits;
@@ -369,15 +371,21 @@
     function schedule(){
       if(!disposed&&open&&scene&&!render)render=requestAnimationFrame(draw);
     }
+    function cancelGrip(){
+      if(!grip)return;
+      const g=grip;
+      grip=null;
+      windowBox.classList.remove("holding-part");
+      if(windowBox.hasPointerCapture(g.id))windowBox.releasePointerCapture(g.id);
+      meter.textContent="";feedback.textContent="";
+      if(!disposed)g.op.cancel();
+      schedule();
+    }
     const canvasEvents={pointerdown:start,pointermove:move,pointerup:end,pointercancel:end,lostpointercapture:end,
       keydown:cameraKeys,dblclick:()=>angleBtns[0].click()};
     function detach(){
+      cancelGrip();
       cancelAnimationFrame(render);render=0;gesture=null;fingers.clear();
-      if(grip){
-        const g=grip;grip=null;windowBox.classList.remove("holding-part");
-        meter.textContent="";
-        if(!disposed)g.op.cancel();
-      }
       observer?.disconnect();observer=null;
       if(scene){
         for(const [name,fn] of Object.entries(canvasEvents))scene.canvas.removeEventListener(name,fn);
@@ -434,7 +442,7 @@
     }
     if(!custom&&new URLSearchParams(location.search).get("view")==="3d")toggle(true);
     return {
-      toggle,panel,views,label,feedback,pairViews,
+      toggle,panel,views,label,feedback,pairViews,cancelGrip,
       get parts(){return model?.parts||[];},
       focusPart(index){
         if(!custom?.inspect)return;

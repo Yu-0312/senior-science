@@ -91,6 +91,7 @@ async function test(browser) {
   assert.equal(await run(), null);
   assert.equal(await page.textContent(".result-cell.acc em"), Math.round(100 * (first - 2) / first) + "%");
   await snapshot("score");
+  if(process.argv.includes("--field"))await require("./verify-field-sheet.js")(page, "pendulum", false, "level");
   console.log("✓ 格式錯誤不扣分、數字草稿、錯題與補答、首次答對率、星數及經驗值");
   await page.locator("button.result-link").first().click();
   assert(page.url().endsWith("#review"));

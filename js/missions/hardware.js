@@ -12,7 +12,11 @@
     red:[0xdb4642,.32,.22],violet:[0x9561de,.32,.24],chalk:[0xeef6ff,.69,0],
     glass:[0xb3edff,.15,.15,.18],water:[0x298cd5,.15,.08,.56],
     haze:[0x88deff,.48,.12,.24],smoke:[0x526b87,.38,.1,.64],
-    glow:[0x58ffca],laser:[0xff5758],sun:[0xffda57],ray:[0x59c6ff],uv:[0xc09aff]
+    glow:[0x58ffca],laser:[0xff5758],sun:[0xffda57],ray:[0x59c6ff],uv:[0xc09aff],
+    // An additive light experiment uses transmitted channels, independent
+    // of the material lighting used on its shutters and stand.
+    additiveR:[0xff0000],additiveG:[0x00ff00],additiveB:[0x0000ff],
+    additiveRG:[0xffff00],additiveRB:[0xff00ff],additiveGB:[0x00ffff],additiveRGB:[0xffffff]
   };
   const norm=p=>new T.Vector3(p[0],-p[1],p[2]);
   const center=p=>new T.Vector3(p[0]-240,120-p[1],p[2]);
@@ -92,6 +96,7 @@
         q.setFromUnitVectors(normal,norm(o.normal).normalize());
       }else if(o.kind==="lathe"){
         g=shape("L"+o.profile,()=>new T.LatheGeometry(o.profile.map(p=>new T.Vector2(...p)),low?36:96));
+        if(o.normal)q.setFromUnitVectors(unit,norm(o.normal).normalize());
       }else if(o.kind==="prism"){
         g=shape("P"+[o.d,...o.xy],()=>{
           const s=new T.Shape(o.xy.map(p=>new T.Vector2(p[0]-240,120-p[1])));

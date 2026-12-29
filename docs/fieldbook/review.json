@@ -1,0 +1,1358 @@
+{
+  "uniform-accel": {
+    "gesture": "拉動發車彈簧設定初速，再沿軌道放置去回共用的光門",
+    "decision": "用兩次過門時刻的中點找折返時刻，再藉閃光間隔定位光門",
+    "risk": "滑車在門內剛好停住再折返只會接觸一次，不能算兩次穿越",
+    "neighbor": "incline"
+  },
+  "freefall": {
+    "gesture": "上下移動兩張缺片的球影，依相片拍次對準左方落距尺",
+    "decision": "將不同拍次的總落距換回第一拍，對照中央保留的球影",
+    "risk": "容易把逐拍增加的落距當成從放手點累積的總落距",
+    "neighbor": "ticker-tape"
+  },
+  "projectile": {
+    "gesture": "升降出球口並拉出水平初速，讓小球穿過牆孔落入移動車廂",
+    "decision": "先算飛到牆時的下落量，再用落地時刻比較球和車的位置",
+    "risk": "球穿過孔只代表通過第一關，車子可能迎面而來也可能逐漸遠離",
+    "neighbor": "freefall"
+  },
+  "relative-motion": {
+    "gesture": "沿車頂橫軌收放雨棚兩端，從感測點倒推兩趟雨線",
+    "decision": "把雨速換到車上觀察，找出車速範圍兩端各自需要遮住的位置",
+    "risk": "風吹得夠強時，最短雨棚可能整片落在感測點的同一側",
+    "neighbor": "recoil"
+  },
+  "ticker-tape": {
+    "gesture": "在紙帶上分別標出四個刻度的孔數，照背光檢查重疊孔",
+    "decision": "依打點時刻重建往返位置，找出折返前後落在同一孔的時刻",
+    "risk": "小車經過某刻度並不保證會打孔，折返點也未必正好遇上打點",
+    "neighbor": "freefall"
+  },
+  "measurement-error": {
+    "gesture": "沿偏尺定位兩把裁刀，保留中間的銅片再核對切口",
+    "decision": "先從兩個標準位置找出每毫米的格數，再算指定的端點或中點",
+    "risk": "兩刀讀數相減能消掉零點偏差，卻消不掉每格長度的偏差",
+    "neighbor": "vernier-micrometer"
+  },
+  "terminal-velocity": {
+    "gesture": "分別改變兩根沉降管裡的球徑，對照一分鐘後各球和色帶的位置。",
+    "decision": "先用標準球推估沉降速率的比值，再找出落在帶內及剛好穿過的兩顆球。",
+    "risk": "阻力雖與球半徑成正比，浮重和體積也同時改變，終速隨半徑的平方變化。",
+    "neighbor": "viscosity-reynolds"
+  },
+  "motion-sensor": {
+    "gesture": "拖動位置與時間圖上的折返點，接起去程和回程的聲波路徑",
+    "decision": "檢查兩段斜率大小是否都符合聲速，並對準移動後的接收點",
+    "risk": "牆雖然固定，接收器卻已移動，不能把回音時間平分",
+    "neighbor": "work-energy"
+  },
+  "reaction-time": {
+    "gesture": "沿速率圖移動取樣線，再拉開兩台模型車保留起始空隙",
+    "decision": "從速度差找出首次最靠近的時刻，用兩條速率線下的面積差估算追近量",
+    "risk": "若後車先停，最小空隙可能早已出現，只比較停車距離會低估追近量",
+    "neighbor": "chase-and-meet"
+  },
+  "chase-and-meet": {
+    "gesture": "繞環道挑選攝影站，再轉秒針設定拍下兩人並排的時刻",
+    "decision": "按相對速度數到指定的相遇次數，再把走過的路程換成站號",
+    "risk": "兩人每次再相遇的時間差相同，攝影機卻未必能留在原站",
+    "neighbor": "rotation"
+  },
+  "vernier-micrometer": {
+    "gesture": "讀出裸軸的主尺與轉套，再拉下尺套筒並轉動檢驗環的微調盤",
+    "decision": "把兩側鍍膜厚度加進直徑，檢查轉套是否剛好越過半毫米刻度",
+    "risk": "轉套格數較小的讀值可能代表更粗的軸，要先看露出的主尺刻度",
+    "neighbor": "measurement-error"
+  },
+  "inertia": {
+    "gesture": "向左拉開布尾與盤子的間距，再轉動捲筒把手設定捲速",
+    "decision": "先判斷布尾能否追過盤子，再合計受布拖動和離布後的位移",
+    "risk": "布尾趕上盤子時若剛好同速，兩者會一起移動，盤子仍未離布",
+    "neighbor": "table-hanger"
+  },
+  "newton2": {
+    "gesture": "在力的方格上拉推力桿，讓滑車偏離原本的慣性路線",
+    "decision": "先估算不施力的終點，再分別補足水平與縱向位移",
+    "risk": "把推力直接指向目標仍可能擦身而過，原有速度也會貢獻位移",
+    "neighbor": "work-angle"
+  },
+  "incline": {
+    "gesture": "在斜坡插旗標記最高點，再轉動速表預測回到坡腳的速率",
+    "decision": "上行用動摩擦力求停點，停住後先檢查靜摩擦力能不能留住滑塊",
+    "risk": "到最高點時速度為零，滑塊可能停在原處，也可能換向下滑",
+    "neighbor": "uniform-accel"
+  },
+  "incline-applied-force": {
+    "gesture": "分別拉動向右的推力和向上的吊力，觀察箱底感壓紙",
+    "decision": "先檢查正向力是否達標，再看沿坡所需的摩擦力有沒有超限",
+    "risk": "向上提箱子雖能減輕下滑趨勢，也會減少能用的靜摩擦力",
+    "neighbor": "incline-friction-coefficient"
+  },
+  "table-hanger": {
+    "gesture": "在桌面按住帶頭一路鋪到帶尾，重播吊籃脫鉤後的滑行",
+    "decision": "分開看落地前抵銷牽引和落地後煞車的兩段貼帶長度",
+    "risk": "同一段貼帶在吊籃懸空時可讓車等速，脫鉤後才使車減速",
+    "neighbor": "atwood"
+  },
+  "rope-over-edge": {
+    "gesture": "上下拉動繩的左右兩端，讓桌寬配合剩下的繩長伸縮",
+    "decision": "比較兩段垂繩的長度差，分別從各段中點計算相對桌面的位能",
+    "risk": "桌上的繩子不影響位能，卻跟著兩側一起加速，不能漏算它的質量",
+    "neighbor": "lever-machine"
+  },
+  "friction": {
+    "gesture": "在三格依序補畫摩擦力，回放時把讀針和半秒取樣點對照",
+    "decision": "每秒都從上一秒的末速接著算，檢查取樣前木塊是否停住",
+    "risk": "推力小於最大靜摩擦力時，仍在滑動的木塊受的是動摩擦力",
+    "neighbor": "rotation-dynamics"
+  },
+  "wall-friction": {
+    "gesture": "沿斜撐桿兩側分別推動低限環和高限環，觀察靠牆木塊",
+    "decision": "比對每個推力下牆面能提供的最大摩擦力與實際需要的方向",
+    "risk": "向上推得過強時木塊反而要靠向下摩擦才能靜止，不能只找下滑界線",
+    "neighbor": "incline-applied-force"
+  },
+  "stacked-block-friction": {
+    "gesture": "在滑板上安排小塊起點，再把桌面感測器放到預測的板心終點",
+    "decision": "先找相對速度歸零的時刻，再分別算小塊在板上滑過多遠和板走多遠",
+    "risk": "板和小塊同步後仍可能一起移動，滑移量也不等於板心對桌面的位移",
+    "neighbor": "recoil"
+  },
+  "two-rope-equilibrium": {
+    "gesture": "在兩側吊籃增減砝碼，將兩股張力、風力和重量首尾相接",
+    "decision": "由各繩的水平距與升高比拆出分力，檢查合力是否回到起點",
+    "risk": "兩條繩的傾角不同，風向反過來時不能只把兩籃配重對調",
+    "neighbor": "force-table"
+  },
+  "conveyor-friction": {
+    "gesture": "拉動前兩個滾輪下緣調半徑，再送箱比較三段帶面生熱",
+    "decision": "看各次同步前後的速差，找出能否把最熱一段的負擔分散",
+    "risk": "只讓箱子平順進入第一段，可能反而要在後兩段補回更大的速差",
+    "neighbor": "friction-thermal"
+  },
+  "atwood": {
+    "gesture": "調整右側接走包裹的卸貨叉，再把左側感應夾放到預測高點",
+    "decision": "用卸貨落差求繩速，再把卸貨後繼續上升的距離加回去",
+    "risk": "包裹離開時加速度反向，繩子仍沿原來的方向移動一段",
+    "neighbor": "table-hanger"
+  },
+  "newton3": {
+    "gesture": "把分離後的左右兩艘模型艇拖回同一張航照，核對位置和間距。",
+    "decision": "維持原有質心位置，將增加的間距按兩艇質量反比分配。",
+    "risk": "質量不同時，即使彼此受力一樣大，兩艇移動的距離也不同。",
+    "neighbor": "recoil"
+  },
+  "torque-equilibrium": {
+    "gesture": "沿橋面換掛點，再移動上方滑輪，查看從鉸鏈畫出的垂線",
+    "decision": "用張力作用線到鉸鏈的垂距核對力矩，再檢查斜繩長度",
+    "risk": "把掛點往外挪會同時改變繩角，水平距離不能直接當力臂",
+    "neighbor": "lever-machine"
+  },
+  "force-table": {
+    "gesture": "在俯視方格盤上轉動導槽，扣好槽孔後對準測力計標針",
+    "decision": "把三股外力合成後分成沿槽與垂直槽壁兩部分，找出平衡方向",
+    "risk": "光滑槽壁只能承受垂直分力，把導槽指向合力反而會讓測力環滑走",
+    "neighbor": "two-rope-equilibrium"
+  },
+  "hookes-law": {
+    "gesture": "從備用彈簧選一支裝入按鍵，轉螺帽預壓後試按到底",
+    "decision": "先用兩個位置的力差判斷彈簧軟硬，再用起始力定預壓量",
+    "risk": "只換硬彈簧也會改變起始力，不能把兩個讀數分開調",
+    "neighbor": "spring-series-parallel"
+  },
+  "apparent-weight": {
+    "gesture": "在坡頂和谷底各放一個壓力標記，為同一位乘客重建兩張讀值。",
+    "decision": "先用兩次讀值的平均檢查體重，再看偏離平均的量能否提供向心加速度。",
+    "risk": "同速通過兩處，指向曲率中心的方向仍然相反，感測器只量到座椅支持力。",
+    "neighbor": "centripetal"
+  },
+  "spring-series-parallel": {
+    "gesture": "上下挪動懸空的掛鉤並換上備用彈簧，慢慢降板看何時拉緊",
+    "decision": "從兩次總張力扣掉左邊彈簧的貢獻，對照右邊掛鉤實際拉長的距離",
+    "risk": "板移動的前一段只會縮小間隙，掛鉤剛接觸時第二根還沒有受力",
+    "neighbor": "hookes-law"
+  },
+  "rolling-motion": {
+    "gesture": "選擇球、柱或薄環，再沿斜坡移動粗糙面與冰面的交界",
+    "decision": "比較進入冰面時的轉速，判斷有多少能量還能換成高度",
+    "risk": "質心在坡頂短暫停住時，輪緣上的記號仍會繞中心運動",
+    "neighbor": "energy-track"
+  },
+  "lever-machine": {
+    "gesture": "把彈簧柱移到兩桿相同的孔位，再上下調整壓帽",
+    "decision": "兩桿各從自己的轉軸量到彈簧柱，分別比較內外兩個力矩",
+    "risk": "兩桿的力矩差即使互相抵消，也不表示每根桿都能保持水平",
+    "neighbor": "torque-equilibrium"
+  },
+  "pulley-system": {
+    "gesture": "一起調整浮動輪軸和其中一個繩端的位置，觀察另一鉤如何跟著移動。",
+    "decision": "利用兩鉤的高度差定出左鉤目標，再用兩段繩長合計回推輪軸位置。",
+    "risk": "移動輪軸會同時改變兩段繩長，只移一個繩端則僅直接改變一段。",
+    "neighbor": "atwood"
+  },
+  "contact-pressure": {
+    "gesture": "分別拉動圓心兩側的內緣規與外緣規，在紙上試印空心圖案",
+    "decision": "先由半徑差量墨帶寬度，再比較環形著墨面積能分攤多少力",
+    "risk": "同樣寬的墨帶越靠外，繞一圈接觸的紙就越多，不能只用寬度算壓力",
+    "neighbor": "center-of-mass"
+  },
+  "truss-bridge": {
+    "gesture": "在三個上弦接頭分配套環，再切換兩組停車位置檢查負荷",
+    "decision": "由各車到支承的距離求反力，再比較每一處在兩次停車時的最大弦力",
+    "risk": "橋上總車重不變，最吃重的截面和需要補強的側邊卻會隨停車位置改變",
+    "neighbor": "torque-equilibrium"
+  },
+  "incline-friction-coefficient": {
+    "gesture": "扳動貨台右端並拉長起步或煞車箭頭，試出箱子不滑的最強檔位",
+    "decision": "從斜板臨界坡度求靜摩擦係數，再比較兩種加速度下能採用的坡度範圍",
+    "risk": "起步和煞車即使都沒打滑，仍可能改變坡度換到更強的一檔",
+    "neighbor": "banked-curve"
+  },
+  "collision": {
+    "gesture": "從材料架各取一塊碰墊，裝進甲乙與乙丙兩組車之間",
+    "decision": "算出第二撞後丙車的速度，還要比較甲乙兩車的剩餘速度",
+    "risk": "互換兩塊碰墊不會改變丙車末速，卻可能讓甲車追上乙車",
+    "neighbor": "skateboard-push"
+  },
+  "momentum-cons": {
+    "gesture": "在位置圖上補回後兩秒的接點，再看冰橇逐次接球後的折線",
+    "decision": "每次接球後都用增加後的總質量求速度，依序累加每秒位移",
+    "risk": "第二顆球接近時，橇上已有第一顆球，不能仍用空橇質量計算",
+    "neighbor": "ballistic-pendulum"
+  },
+  "impulse": {
+    "gesture": "往料匣裝入小球，沿圓周轉動彎管出口，再看管座的衝量箭頭",
+    "decision": "用出口角度判斷每顆球交給管子的動量分量，最後乘上球數",
+    "risk": "球的速率不變仍然會推動管壁，彎管收到的衝量與球的動量變化相反",
+    "neighbor": "collision2d"
+  },
+  "collision2d": {
+    "gesture": "在俯視照片上拖動碰撞十字，倒放一秒看兩球各自回到哪裡",
+    "decision": "從猜測的撞點畫兩條速度向量，同時檢查總動量方向和動能",
+    "risk": "兩條速度的側向分量相消，只能確認來球方向，還得核對彈性碰撞",
+    "neighbor": "collision"
+  },
+  "recoil": {
+    "gesture": "把兩個貨箱鎖在浮台各自的軌道上，再看船中線和岸旗",
+    "decision": "將箱子相對甲板的位移換成相對岸邊的位移，檢查整體質心",
+    "risk": "兩箱向兩側移動相同距離時，質量較大的箱子仍會帶動浮台偏移",
+    "neighbor": "skateboard-push"
+  },
+  "ballistic-pendulum": {
+    "gesture": "沿兩道擺弧分別放置高點標記，觀察球穿出和嵌入後的擺幅",
+    "decision": "分辨兩次撞擊各交出多少動量，再將起擺速度換成升高量",
+    "risk": "第一擺只接收球失去的動量，第二擺則要連同嵌入的球一起擺動",
+    "neighbor": "momentum-cons"
+  },
+  "center-of-mass": {
+    "gesture": "在孔板上選擇沖模和落點，觀察沖下圓片後哪一側仍偏重",
+    "decision": "將每個孔視為移走的質量，分別核對橫向和縱向的質量矩",
+    "risk": "看起來幾何對稱仍可能偏重，較大的孔移走的質量也較多",
+    "neighbor": "circular"
+  },
+  "force-time-profile": {
+    "gesture": "沿推力柱滑出一段要播的時間，反向滑過同一段即可倒播。",
+    "decision": "由末速和初速算出所需衝量，再以到達位置判斷哪一根力柱要先作用。",
+    "risk": "倒播力柱不會把推力方向反過來。即使末速相同，較早改變的速度會影響後續位移。",
+    "neighbor": "impulse"
+  },
+  "rocket-equation": {
+    "gesture": "在交接清單劃去首段燃料，標記中途收進或交出的樣本格數",
+    "decision": "從最後質量倒推第二次噴氣前的質量，再核對兩次增速之和",
+    "risk": "樣本與船同速交接時速度不跳變，但下一次用同量燃料的增速會改變",
+    "neighbor": "multistage-rocket"
+  },
+  "multistage-rocket": {
+    "gesture": "左右拉開兩級艙壁調整各自的空艙質量，查看分離後的增速",
+    "decision": "從第二次點火時仍在船上的質量倒推，再用首段增速核對總重",
+    "risk": "第一級燃料用盡時空艙還在，必須到分離後才從下一段質量扣除",
+    "neighbor": "rocket-equation"
+  },
+  "water-rocket": {
+    "gesture": "沿遙測曲線框住連續取樣點，對照扣鎖放開時的加速度",
+    "decision": "逐點比較推力和當時的重量，檢查選取區間兩端及相鄰點",
+    "risk": "推力比重量多出相同的量時，較輕的火箭會有更大的起步加速度",
+    "neighbor": "multistage-rocket"
+  },
+  "crumple-zone": {
+    "gesture": "拖動壓入線的峰頂，再沿底線找出卸力後留下的凹痕位置",
+    "decision": "用撞入和離開的動能分別核對兩個三角形的面積",
+    "risk": "回彈行程是最大壓縮量減去殘留凹痕，不能直接拿凹痕長度算退回的功",
+    "neighbor": "work-energy"
+  },
+  "skateboard-push": {
+    "gesture": "把兩組手掌各自向外拉開，追蹤三塊滑板互推與折返後的位置",
+    "decision": "由質心不動推回甲的終點，再用乙追到丙的時刻算各自剩下的路程",
+    "risk": "第一推變強時乙提早遇見丙，第二推給丙的速度即使不變也會滑得更遠",
+    "neighbor": "recoil"
+  },
+  "work-power": {
+    "gesture": "沿河的兩岸各滑動一根繫纜樁，依序檢視張力在河道上的投影",
+    "decision": "先判斷每條纜線的水平分力和速度是否同向，再比較各自功率",
+    "risk": "船往左移時，向左的拉力分量會輸入能量，負座標不等於負功率",
+    "neighbor": "work-angle"
+  },
+  "work-energy": {
+    "gesture": "在力與位置圖上搬動三角形峰頂，追蹤車子沿途動能",
+    "decision": "用圖下面積檢查總功，再從下降邊與阻力線交點找減速位置",
+    "risk": "車子剛出發也會減速，指定位置要找的是加速後再次減速的交點",
+    "neighbor": "work-angle"
+  },
+  "energy-track": {
+    "gesture": "堆疊三座峰頂的支架，逐谷查看損耗和峰頂動能快照",
+    "decision": "先扣除各峰前已經過的谷底損失，再按指定動能比例分配模組",
+    "risk": "某峰剛好耗盡動能時，不能假定車還能通過並到達下一座峰",
+    "neighbor": "potential"
+  },
+  "potential": {
+    "gesture": "將左右兩個折返環移到位能折線上，對照下方水平軌道的質點",
+    "decision": "比對總能量線的各個交點，只留下從起點到交點都能通行的區段",
+    "risk": "位能圖的縱軸是能量，曲線上同高的點可能隔著質點跨不過去的山峰",
+    "neighbor": "energy-track"
+  },
+  "conservative": {
+    "gesture": "從斜邊或側邊拖出數字牌，選出帶正負號的功再沿兩圈走",
+    "decision": "把逆向走過的功反號，分別檢查兩個三角形繞回起點的總功",
+    "risk": "兩圈的誤差若剛好相反，外框總功雖然為零，內圈仍可能不合",
+    "neighbor": "work-angle"
+  },
+  "work-angle": {
+    "gesture": "從方格一側連到另一側畫直線，再挪動兩端的圓釘",
+    "decision": "比較從原點到兩端的位移在力方向上的投影，決定斜率和位置",
+    "risk": "兩端得到相同的功只確定直線方向，整條線仍可能需要平移",
+    "neighbor": "work-energy"
+  },
+  "power-lab": {
+    "gesture": "為纜索選捲筒半徑，再配上轉速，分別看馬達扭矩與送繩功率。",
+    "decision": "先圈出扭矩容許的捲筒尺寸，再驗證需要的轉速有沒有超過上限。",
+    "risk": "同樣線速可由大小輪達成，較小的輪省了扭矩，卻需要更高的轉速。",
+    "neighbor": "work-power"
+  },
+  "friction-thermal": {
+    "gesture": "拖磨盤上的熱印末端，改變接觸半徑和順時針轉角",
+    "decision": "用接觸弧長衡量總熱量，再用當地線速率檢查生熱功率",
+    "risk": "磨盤轉速相同時，越靠外緣的磨頭每秒滑過的距離越長",
+    "neighbor": "work-power"
+  },
+  "energy-forms": {
+    "gesture": "沿兩支溫度計標出溫升，追蹤重物先上升儲能再下降發電",
+    "decision": "先將各杯溫升換成吸熱量，再比對輸入和取回電能的差額",
+    "risk": "熱容量不同的兩杯即使升溫相同，帶走的能量也不相同",
+    "neighbor": "hydroelectric-power"
+  },
+  "simple-machine-efficiency": {
+    "gesture": "拉大缸邊緣換用不同截面積，再移動小活塞的行程限位",
+    "decision": "先依效率和施力上限篩選大活塞，再用排液體積比較行程",
+    "risk": "換大活塞雖然比較省力，為了升到同一高度，小活塞卻要推得更遠",
+    "neighbor": "lever-machine"
+  },
+  "hydroelectric-power": {
+    "gesture": "拉動水位圖上放水線的末端，同時設定停機時間與最後水頭",
+    "decision": "用平均水頭核對發電總量，停機前則看當時水頭和每秒放水量",
+    "risk": "等流量放水時水頭持續下降，若拿末功率乘時間會低估總電量",
+    "neighbor": "energy-forms"
+  },
+  "wind-turbine": {
+    "gesture": "迎著三支風向箭頭轉機艙、改葉長，比較各時段的功率柱。",
+    "decision": "固定同一朝向累加整日發電量，再逐一檢查每次陣風的瞬時功率。",
+    "risk": "最強的風只要稍微轉向，法向風速的三次方就會大幅改變，平均風速不足以估算發電量。",
+    "neighbor": "hydroelectric-power"
+  },
+  "loop-track": {
+    "gesture": "在圓環右上方標出離軌點，沿當地切線拉出速度箭頭",
+    "decision": "把落差換成速率，再檢查重力沿半徑的分量何時足以提供向心力",
+    "risk": "速度尚未降到零就可能離軌，算出負正向力代表軌道已無法維持接觸",
+    "neighbor": "energy-track"
+  },
+  "circular": {
+    "gesture": "在方格上落下圓規中心，向外拉開圓規，讓圓周穿過兩個拍攝點",
+    "decision": "將速度的垂線與弦的垂直平分線疊在一起，再量實際半徑",
+    "risk": "只讓兩個拍攝點到圓心等距，仍可能與第一張照片的速度方向不合",
+    "neighbor": "kepler-orbits"
+  },
+  "centripetal": {
+    "gesture": "在旋轉艙拉動徑向桿上的外探頭，沿外圈掃過一秒的轉角",
+    "decision": "先從讀數差和固定間距推算角速度，再找兩個探頭各自離軸多遠",
+    "risk": "兩個探頭同時繞完一圈，外探頭的線速率和向心加速度卻都更大",
+    "neighbor": "conical-pendulum"
+  },
+  "angular-momentum": {
+    "gesture": "向左或向右拉動兩個飛輪的皮帶，再把同軸飛輪接合",
+    "decision": "用轉動慣量加權核對共同角速度，再用起初的轉速差檢查損失",
+    "risk": "兩輪反向等速不一定能互抵，厚輪每格代表的角動量較大",
+    "neighbor": "rotation-dynamics"
+  },
+  "rotation": {
+    "gesture": "翻動左右兩張頻閃底片的內圈，補回每段被漏拍的整圈數",
+    "decision": "把餘角與整圈相加，由前後兩秒轉角差反推最初的轉速",
+    "risk": "兩張照片的指針方向只能說明餘角相同與否，不能判斷轉速是否不變",
+    "neighbor": "rotation-dynamics"
+  },
+  "vertical-circle": {
+    "gesture": "在圓周選定鬆繩點，調整起射速率，沿切線接續拋物線穿越光閘。",
+    "decision": "先排除繩子提前變鬆或張力過高的組合，再看離繩後的過閘高度。",
+    "risk": "離繩速度沿當地切線，且上升途中已有部分動能轉成位能。",
+    "neighbor": "loop-track"
+  },
+  "banked-curve": {
+    "gesture": "替兩台過彎車標出沿坡摩擦方向，再從胎紋架選一款輪胎",
+    "decision": "比較兩個車速與無需摩擦的車速，找出抓地需求較大的一次",
+    "risk": "同一路面上慢車和快車可能需要相反的摩擦方向，也可能同向",
+    "neighbor": "incline-friction-coefficient"
+  },
+  "rotation-dynamics": {
+    "gesture": "在四拍時間格連續畫出正負力矩，查看轉盤能否停在缺口",
+    "decision": "逐拍核對角速度有無超限，再累加每拍轉角並檢查末速",
+    "risk": "即使四拍合計力矩相同，提早煞車或延後加速也會改變停點",
+    "neighbor": "rotation"
+  },
+  "cavendish-balance": {
+    "gesture": "在扭秤上方的格網移動引力球，看兩側力矩的比較箭頭",
+    "decision": "先按距離算出引力，再取垂直於秤臂的分量，核對沿臂合力方向",
+    "risk": "扭秤沒有偏轉只表示力矩相消，探針仍可能沿著秤臂受力",
+    "neighbor": "torque-equilibrium"
+  },
+  "kepler-orbits": {
+    "gesture": "沿長軸挪動第二根焦釘，再從線輪放線讓畫筆繞行一圈",
+    "decision": "由公轉週期找出總線長，再核對太陽正上方的觀測點是否落在橢圓上",
+    "risk": "橢圓最高點在兩根焦釘的中間上方，通常不在太陽正上方",
+    "neighbor": "circular"
+  },
+  "satellite-orbit": {
+    "gesture": "調整圓軌道半徑，轉動起始方位，把連續兩次過頂對上地面站。",
+    "decision": "用兩次之間的時間決定相對角速度，再逆推首次過頂所需的起始角差。",
+    "risk": "地面站也跟著轉，兩次過頂相隔的時間與衛星繞地一周的週期不同。",
+    "neighbor": "kepler-orbits"
+  },
+  "conical-pendulum": {
+    "gesture": "在俯視圖調整圓形光跡，再從側視圖改變懸點到球的落差",
+    "decision": "用兩次閃光間的轉角推算角速度，再核對落差和半徑組成的繩長",
+    "risk": "小球到懸點的斜距是繩長，決定角速度的卻是懸點到圓面的垂距",
+    "neighbor": "centripetal"
+  },
+  "spring": {
+    "gesture": "點選單簧、串聯或並聯軌道，再從棧板逐層往上裝貨。",
+    "decision": "比較空車和載貨後的週期平方差，算出每加一箱的增量，再核對最低載重。",
+    "risk": "只看回站秒數可能選到裝貨不足的車，車身本身也有質量。",
+    "neighbor": "spring-measure-k"
+  },
+  "pendulum": {
+    "gesture": "沿直尺分開調整全擺長和擋釘位置，看擺線兩側輪流繞支點和釘子。",
+    "decision": "從左右各一拍的時長核對總週期，再比較長短拍的比例或差值。",
+    "risk": "釘距由上方支點算起，移動釘子只改變碰釘那一側的有效擺長。",
+    "neighbor": "pendulum-measure-g"
+  },
+  "shm-energy": {
+    "gesture": "沿軌道移動吊鉤，選取貨物層數，讓台車從中央出發接貨。",
+    "decision": "核對接貨前後兩端點和新週期，追蹤接住瞬間的水平動量。",
+    "risk": "貨物和車一起走時可能損失動能，直接套用機械能守恆會高估振幅。",
+    "neighbor": "coupled-oscillators"
+  },
+  "damped-oscillation": {
+    "gesture": "拖動第一次轉向點，左右決定半週期，上下改變保留的振幅。",
+    "decision": "將每次轉向的時刻和高度一路對到留下的紀錄，辨別衰減速度。",
+    "risk": "每半週期保留同一比例的振幅，若每次都扣固定長度就會偏離後段。",
+    "neighbor": "pendulum"
+  },
+  "resonance": {
+    "gesture": "把兩面旗插在懷疑的停用邊界，掃描各旗左右相鄰的檔位。",
+    "decision": "旗內要涵蓋所有超標頻率，還要驗證兩端沒有多封一檔。",
+    "risk": "最大振幅附近最醒目，卻不能直接拿峰值位置當成停用邊界。",
+    "neighbor": "resonance-phase-lag"
+  },
+  "coupled-oscillators": {
+    "gesture": "從左右兩車的平衡點分別拉出初速箭頭，讓兩車同時起跑。",
+    "decision": "追蹤同一時刻兩車位移的和與差，分辨同相和反相振動。",
+    "risk": "只給左車初速，右車仍會受中間的彈簧牽動，不能分成兩道單車題。",
+    "neighbor": "shm-energy"
+  },
+  "physical-pendulum": {
+    "gesture": "上下移槌頭找打擊點，往左拉箭尾加強敲擊，再看軸的水平反應。",
+    "decision": "找出軸上衝量消失的位置，接著核對質心能否達到指定速率。",
+    "risk": "打在質心也可能震手，轉動慣量會改變真正的打擊中心。",
+    "neighbor": "pendulum-measure-g"
+  },
+  "torsion-pendulum": {
+    "gesture": "分別把兩張停格的扭擺指針轉到預測位置，再標出第二張的轉向。",
+    "decision": "從轉動慣量和扭轉常數換算新週期，用兩個時刻落在週期的哪一段判斷相位。",
+    "risk": "正負角度只表示位置，同一角度在來回途中會出現兩次。",
+    "neighbor": "physical-pendulum"
+  },
+  "resonance-phase-lag": {
+    "gesture": "沿時間軸上下緣分別放置正負衝量，再看位移曲線的兩條切線。",
+    "decision": "用切線判斷施力瞬間的速度方向，區分哪一推在補充能量或抽走能量。",
+    "risk": "位移達峰值時振子正要折返，此刻推一下未必能有效補能。",
+    "neighbor": "resonance"
+  },
+  "pendulum-measure-g": {
+    "gesture": "沿落球塔左右兩側分別拖動光閘，讓球按指定時刻通過。",
+    "decision": "先將兩次擺動計時相減消去零偏，再比較光閘位置和通過時刻。",
+    "risk": "第二道閘讀的是從放球起算的時間，若從第一道閘重算就會放錯高度。",
+    "neighbor": "pendulum"
+  },
+  "spring-measure-k": {
+    "gesture": "沿水平尺移動兩端支架，讓感測環在兩條不同彈簧之間找平衡。",
+    "decision": "同時看小環停在哪個刻度，以及平衡時兩側張力是否達到規格。",
+    "risk": "環即使沒到目標線，兩邊的力仍可平衡，伸長量卻不一定相等。",
+    "neighbor": "spring"
+  },
+  "buoyancy": {
+    "gesture": "拉打氣筒設定水面氣量，在艙底裝配重後試潛兩個深度。",
+    "decision": "先核對深淺兩處的淨力差，再看哪一處剛好懸浮。",
+    "risk": "把水面氣量當成深處的排水量，會高估軟氣袋在深水中的浮力。",
+    "neighbor": "spring-scale-buoyancy"
+  },
+  "spring-scale-buoyancy": {
+    "gesture": "沿水槽刻度推動分界，選一瓶下層試液，讓直柱慢慢浸入。",
+    "decision": "比較最後兩筆拉力的差，分清下層密度和分界深度各自的影響。",
+    "risk": "直柱同時排開兩層液體，把總浮力除以重力加速度和總排液體積，只得到平均密度。",
+    "neighbor": "buoyancy"
+  },
+  "bernoulli": {
+    "gesture": "改變水箱液面和側孔的高度，開閥看水柱能否連穿兩道環。",
+    "decision": "比較近環和遠環各自偏高或偏低多少，分開判斷出水高度與流速。",
+    "risk": "把孔往上移雖提高出水位置，也縮小水頭，水柱未必落得更遠。",
+    "neighbor": "hydrostatic-pressure"
+  },
+  "gas": {
+    "gesture": "把壓力表外推值移到正確零點，再調整加熱溫度檔位。",
+    "decision": "用兩次量測的差先求斜率，扣除固定偏差後找真實壓力容許的最高檔。",
+    "risk": "定容時與絕對溫度成正比的是實際壓力，帶固定偏差的儀表值不能直接相除。",
+    "neighbor": "gas-laws"
+  },
+  "gas-laws": {
+    "gesture": "分別選定左右兩列氣匣的數量，先後排空到中央真空瓶。",
+    "decision": "檢查到達指定瓶溫後，兩種氣體的分壓比及總壓是否同時吻合。",
+    "risk": "氣匣容積完全相同，若初溫或壓力不同，單匣的分子數仍可能不同。",
+    "neighbor": "atmospheric-pressure"
+  },
+  "heat": {
+    "gesture": "分別轉動計時器內外兩根針，安排換槽和切斷電源的時刻。",
+    "decision": "比較兩槽每焦耳的升溫量，再把總加熱時間分給兩個槽。",
+    "risk": "外圈記錄斷電時刻，直接當成第二槽的加熱時間會重複計入第一段。",
+    "neighbor": "calorimetry-mixing"
+  },
+  "thermo1": {
+    "gesture": "選落錘帶動哪一槽，設定落距後逐格決定兩槽間的傳熱量。",
+    "decision": "先比較兩槽內能變化的總和，再追蹤攪拌功和熱量分別進入哪一槽。",
+    "risk": "槽間的熱流會讓一邊增加另一邊減少，重複計入總能量會高估外界做功。",
+    "neighbor": "heat"
+  },
+  "hydrostatic-pressure": {
+    "gesture": "在湖水剖面上拖曳信標，分別改變離浮標的水平距離和下沉深度。",
+    "decision": "先用兩筆壓力讀數校正零偏，再讓信標落在對的斜距上。",
+    "risk": "水面浮標到信標的直線長度包含水平距離，壓力只反映水深。",
+    "neighbor": "echo-ultrasound"
+  },
+  "phase-change": {
+    "gesture": "分別往兩管填入不同凝固點的材料，再記錄冷卻曲線。",
+    "decision": "對照兩段恆溫時間與中間的降溫時間，核對整段保溫時程。",
+    "risk": "只把兩個平台的時間相加，會漏掉已凝固的材料繼續降溫放出的熱。",
+    "neighbor": "heat"
+  },
+  "heat-transfer": {
+    "gesture": "調整灰板溫控器和表面的放射率，再換兩種壁溫各拍一次。",
+    "decision": "對照兩次熱像讀數的差值，分辨板面本身的輻射和反射的背景。",
+    "risk": "板溫即使保持不變，周圍牆壁仍可能改變相機收到的輻射量。",
+    "neighbor": "newton-cooling"
+  },
+  "thermal-expansion": {
+    "gesture": "順時針轉動兩層環的加熱旋鈕，逐一量軸與套環間的間隙。",
+    "decision": "對照內孔與外徑的同步膨脹，分開檢查軸邊和環間的直徑差。",
+    "risk": "內環受熱時孔會變大，外緣也會往外推，兩道間隙可能一增一減。",
+    "neighbor": "heat-conduction"
+  },
+  "viscosity-reynolds": {
+    "gesture": "逐管拉開並聯圓管的上下管壁，通液後比較管內流速分布。",
+    "decision": "用管徑和長度比較流量比，放大整組之前先核對每管的雷諾數。",
+    "risk": "最粗的管未必最先超過層流上限，還得看它有多長。",
+    "neighbor": "bernoulli"
+  },
+  "continuity-hydraulic": {
+    "gesture": "分別抓住活塞邊緣和桿身改粗細，讓油缸完整推拉一次。",
+    "decision": "對照換向前後的力和耗時，找出桿身占去的有效面積。",
+    "risk": "兩邊進油流率相同，若忽略桿的體積，就會誤判來回一樣快。",
+    "neighbor": "viscosity-reynolds"
+  },
+  "heat-engine-principle": {
+    "gesture": "拉開示功圖的寬和高，翻轉循環箭頭，觀察每圈輸出的正負。",
+    "decision": "用壓力差乘體積差配出所需面積，核對膨脹和壓縮各走哪一條邊。",
+    "risk": "面積未變時，走向反轉仍會顛倒淨功的符號。座標軸原點也未必在矩形角落。",
+    "neighbor": "thermo1"
+  },
+  "density-lab": {
+    "gesture": "在十二格積木中取出一格，替剩下的積木選擇材料密度。",
+    "decision": "先由重心偏移方向和大小找出缺口，再從剩餘體積和總質量求材料密度。",
+    "risk": "抽走一塊後，重心往缺口的反方向偏移。若把空格也算入體積，求得的是整盒平均密度。",
+    "neighbor": "center-of-mass"
+  },
+  "atmospheric-pressure": {
+    "gesture": "把掛鉤沿板滑動，再推共用調壓閥，盯著兩支負載箭頭。",
+    "decision": "比較每盤能承受的拉力和實際分攤的重量，找出同時到限的位置。",
+    "risk": "只讓總吸力抵銷重量，面積較小的吸盤仍可能先脫離。",
+    "neighbor": "hydrostatic-pressure"
+  },
+  "surface-tension": {
+    "gesture": "各自從球心拉到泡面調半徑，開閥瞬間看空氣流向。",
+    "decision": "把兩顆泡的內壓換到同一個外壓基準，並核對截面積總和。",
+    "risk": "泡的外壓與表面張力都可能不同，只看泡的大小很難預測氣流。",
+    "neighbor": "buoyancy"
+  },
+  "calorimetry-mixing": {
+    "gesture": "調壺內溫度計與兩杯同步的杯底配重，分裝兩種水量。",
+    "decision": "用兩杯相對初溫的變化量，區分杯的水當量和原來的水溫。",
+    "risk": "杯底的水當量代表杯子本身的熱容量，容易和倒進杯子的水量混淆。",
+    "neighbor": "metal-specific-heat"
+  },
+  "u-tube-manometer": {
+    "gesture": "轉斜管出口改傾角，沿管壁放置標環，依序施加測試壓力和最大壓力。",
+    "decision": "同時計入水槽液面下降和斜管水面上升，找不溢出又最靈敏的刻度。",
+    "risk": "沿管距離和垂直液位差是兩種長度，槽的截面積也會改變兩者的關係。",
+    "neighbor": "hydrostatic-pressure"
+  },
+  "metal-specific-heat": {
+    "gesture": "從轉盤頂端順時針劃出鋁片區，再選銅、鐵或錫補齊其餘扇形。",
+    "decision": "從整盤放熱量推算熱容量，檢查換底材後算出的鋁片數是不是整數。",
+    "risk": "等質量的鋁片比較厚，不能再用厚度替各片的放熱量加權。",
+    "neighbor": "heat"
+  },
+  "heat-conduction": {
+    "gesture": "選取棒材後移動接觸熱阻滑塊，沿兩段棒依序量溫。",
+    "decision": "從接縫前的測點估棒內斜率，再找第二個測點多出的溫降。",
+    "risk": "相同材質仍可能在接面出現溫度跳階，直接連兩個測點會掩蓋它。",
+    "neighbor": "heat-transfer"
+  },
+  "newton-cooling": {
+    "gesture": "調恆溫室的溫度計，再把樣品放入的起點拖到記錄器啟動之前。",
+    "decision": "比較兩次溫度和室溫的差，從固定保留比例回推遺失的時間。",
+    "risk": "固定比例是指樣品與室溫之差，冷樣品放進暖房也符合這個規律。",
+    "neighbor": "heat-transfer"
+  },
+  "four-stroke-engine": {
+    "gesture": "轉動三個汽缸的點火盤，再把引擎停在指定曲軸角度。",
+    "decision": "沿兩圈曲軸逐段檢查作功間隔，並核對指定汽缸當時的行程。",
+    "risk": "活塞同時到達上止點，也可能一缸剛排完氣、另一缸剛壓縮完。",
+    "neighbor": "resonance-phase-lag"
+  },
+  "brownian-diffusion": {
+    "gesture": "把十字線平移到粒子群的平均位移，再拉開框線估計散布。",
+    "decision": "分開整群的漂移和相對中心的隨機運動，以殘差平方平均換算這批樣本的擴散係數。",
+    "risk": "殘差會正負相消，要先平方再平均。四顆粒子只能給出這一組樣本的估計。",
+    "neighbor": "measurement-error"
+  },
+  "wave-types": {
+    "gesture": "在位移折線上選一段夾住兩個粒子，再從夾子下方拉出速度箭頭。",
+    "decision": "先比較粒子實際間距，再按波形移動方向和局部斜率判讀瞬時速度。",
+    "risk": "上圖縱向高度代表粒子的水平位移，波前進的方向也未必是粒子運動方向。",
+    "neighbor": "superposition"
+  },
+  "superposition": {
+    "gesture": "沿曲柄半徑調縱向振臂，再旋轉曲柄讓光筆畫出一圈。",
+    "decision": "同時比對軌跡總高、最右端縱座標和起筆後的運動方向。",
+    "risk": "相位不同也能畫出相同的橢圓，靜態輪廓可能分不出行進方向。",
+    "neighbor": "resonance-phase-lag"
+  },
+  "standing-wave": {
+    "gesture": "伸縮共鳴管，開啟或封住右端，讓前兩個共鳴峰一起落在指定頻率。",
+    "decision": "用峰值頻率的比辨別端點條件，再用基頻求管長。",
+    "risk": "圖裡畫的是聲壓差，開口處的聲壓節點同時是空氣位移的腹點。",
+    "neighbor": "air-column-resonance"
+  },
+  "doppler": {
+    "gesture": "拖音箱車標出一秒的行程，再把離站發射峰移到選定頻率。",
+    "decision": "用進站收音找車速，接著核對離站時的發射峰和收音峰。",
+    "risk": "進站與離站收音可以相同，兩次發射頻率卻可能不同。",
+    "neighbor": "beats"
+  },
+  "beats": {
+    "gesture": "拉動左右音叉的叉齒，數兩組強弱起伏，找第一次同時回到峰值的時刻。",
+    "decision": "同時比對兩組拍頻的比例、首次重逢時間和標準叉的音高。",
+    "risk": "在期限前已經一起最響過一次，末端兩條曲線仍可能同時到頂。",
+    "neighbor": "doppler"
+  },
+  "resonance-tube": {
+    "gesture": "逐段切換直通或繞行，裝卸管口端蓋後比較兩個頻率的返回波。",
+    "decision": "核對聲波來回的相位和管口反射，讓一個音相消、另一個音最強。",
+    "risk": "彎管多出的距離會走兩趟，端蓋也會改變反射聲壓的相位。",
+    "neighbor": "sound-interference"
+  },
+  "reflection-boundary": {
+    "gesture": "把第二條繩的終端移遠或拉近，並切換自由端和固定端。",
+    "decision": "用往返路程補回第二個脈衝晚發的時間，接著讓回波正負相反。",
+    "risk": "兩列脈衝同時到達仍可能互相加強，反射端決定回波是否倒置。",
+    "neighbor": "superposition"
+  },
+  "sound-intensity": {
+    "gesture": "分別拉高或壓低三段聲波的振幅，依原時長逐段模擬。",
+    "decision": "比對各段累積聲能的份量，再用總時長檢查整段等效聲級。",
+    "risk": "三段波形畫得一樣寬，實際秒數各異，直接平均分貝會誤判。",
+    "neighbor": "sound-properties"
+  },
+  "air-column-resonance": {
+    "gesture": "拉開量筒口徑並調原水深，移入或抽走定量水後比較兩支氣柱。",
+    "decision": "由第一次共鳴定出氣柱長，再看水量改變後量到的是哪一個共鳴峰。",
+    "risk": "抽水和加水使氣柱長度朝相反方向變動，管口到水面的長度才是氣柱長。",
+    "neighbor": "resonance-tube-sound-speed"
+  },
+  "string-wave-speed": {
+    "gesture": "從弦輪中換一種中段弦材，拖右接縫伸縮接段並量測回波。",
+    "decision": "比較兩次接縫反射和中段往返相位，尋找無反射的最短長度。",
+    "risk": "接段愈短不代表回波愈弱，兩道接縫反射的大小和相位都要配合。",
+    "neighbor": "string-harmonic-spectrum"
+  },
+  "sound-properties": {
+    "gesture": "劃掉一條可疑譜線，拖第二根梳齒伸縮全列，再逐根試對。",
+    "decision": "留下的四條線既要等距，起點也得是梳齒間距的整數倍。",
+    "risk": "最低的譜線未必是基頻，還要防範雜音恰好夾在兩條諧波之間。",
+    "neighbor": "string-harmonic-spectrum"
+  },
+  "echo-ultrasound": {
+    "gesture": "上下拖動散射帶兩端，分別對照板材內兩條垂直路徑和回波尖峰。",
+    "decision": "用校正點扣除儀器延遲，再由三等分點的回波恢復散射帶斜率與深度。",
+    "risk": "兩支探頭都量到往返時間，直接乘波速會把單程深度估得太大。",
+    "neighbor": "seismic-triangulation"
+  },
+  "seismic-waves": {
+    "gesture": "分別拉開立管和吊橋的接頭，試震時比較圓點和留下的峰值線。",
+    "decision": "分開量地面對屋頂、兩屋頂彼此的最大相對位移，再決定最小整數餘量。",
+    "risk": "看單棟的最大振幅容易忽略相位差，只看最後一刻也可能漏掉超限。",
+    "neighbor": "superposition"
+  },
+  "seismic-triangulation": {
+    "gesture": "在震央下方改變震源深度，移動發震時鐘並模擬兩站初至。",
+    "decision": "比對到時差及兩站共同的早晚偏差，分開估計深度和發震時刻。",
+    "risk": "這裡的水平震央已知，先辨認每站記錄的波種再計算斜距。",
+    "neighbor": "seismic-waves"
+  },
+  "string-harmonic-spectrum": {
+    "gesture": "旋轉弦鈕改張力，沿下方指板移動按弦點，對照空弦和右段。",
+    "decision": "先認出兩段各自的諧波次數，再比較有效弦長與頻率的關係。",
+    "risk": "把按弦位置當成振動長度會算反，真正發聲的是按點到右端的弦段。",
+    "neighbor": "string-wave-speed"
+  },
+  "noise-barrier": {
+    "gesture": "在牆面上排開通風口，下三排改裝玻璃，分別量測低音和高音。",
+    "decision": "分頻核對透過的聲能，先保留最多開口，再增加採光面積。",
+    "risk": "玻璃對低音和高音的透能率不同，增加玻璃未必兩邊都改善。",
+    "neighbor": "sound-intensity"
+  },
+  "resonance-tube-sound-speed": {
+    "gesture": "移動鋸片決定保留的管長，再裝卸右端蓋，試吹最低兩個音。",
+    "decision": "用兩次舊管讀數的差校正聲速，再看新管兩音的頻率比。",
+    "risk": "改長度能同時降低兩個音，卻不能代替端蓋改變允許的模態。",
+    "neighbor": "air-column-resonance"
+  },
+  "ripple-tank": {
+    "gesture": "斜拉水流箭頭設定兩個分量，再移動槽底改變水深。",
+    "decision": "比對波面左右邊界及最高點，分開還原波心的平移與半徑的擴張。",
+    "risk": "圓波激起的位置不一定仍是圓心，把最右端位移當成半徑會誤判水深。",
+    "neighbor": "wave-types"
+  },
+  "sound-interference": {
+    "gesture": "拖曳音源向量的箭頭，沿半徑改振幅，繞中心改延遲，再讀收音盤。",
+    "decision": "把路程差造成的相位和衰減一起算進來，檢查兩箭頭能否抵消。",
+    "risk": "兩支喇叭即使發出等強反相信號，抵達麥克風後也未必相消。",
+    "neighbor": "superposition"
+  },
+  "sound-vacuum": {
+    "gesture": "在艙板上移動撞擊點，對準兩端的到時，再抬起一枚上緣探頭。",
+    "decision": "由各路首波的飛行時間限制撞點位置，再比較到上方兩探頭的固體路徑長。",
+    "risk": "真空隔開了空氣聲，接觸艙板的探頭仍能接收經固體傳來的振動。",
+    "neighbor": "seismic-triangulation"
+  },
+  "snell": {
+    "gesture": "分別拖上、下界面的交點，試走一次，再看九宮格周圍的加減號。",
+    "decision": "比較各段長度乘折射率的總和，檢查附近還有沒有更省時間的整格路徑。",
+    "risk": "路線最短未必最快，格點限制也使交點未必恰好符合連續折射的角度。",
+    "neighbor": "refraction-slab"
+  },
+  "mirror": {
+    "gesture": "平移曲率中心改變鏡面弧度，再拉開一對遮板控制圓孔。",
+    "decision": "看焦面上的光斑直徑，同時比對通過圓孔的總功率。",
+    "risk": "縮小圓孔能減少入射能量，卻未必能縮小擴展光源的像。",
+    "neighbor": "lens-displacement"
+  },
+  "lens": {
+    "gesture": "拉開鏡頭光圈並沿軌道移動底片，試拍前後兩層光點。",
+    "decision": "讀出兩個模糊圈直徑，在雙雙符合上限的前提下保留最大孔徑。",
+    "risk": "把一層拍得最清楚可能犧牲另一層，也不能只憑兩圈等大判定過關。",
+    "neighbor": "lens-displacement"
+  },
+  "lens-displacement": {
+    "gesture": "在透鏡前的方格拖動發光點，同時改變物距與物體高度。",
+    "decision": "從兩個舊合焦位置還原焦距，再用招牌上的亮斑位置與寬度核對新像。",
+    "risk": "光束中心落在圈內仍可能失焦，需要同時確認清晰像面就在招牌上。",
+    "neighbor": "lens"
+  },
+  "double-slit": {
+    "gesture": "拉動下方狹縫的波形改振幅，轉偏振方向後掃描條紋。",
+    "decision": "比較極大與極小光強的平均值和差值，分辨總光強與條紋反差。",
+    "risk": "兩束光相干也可能看不見條紋，偏振方向會影響能干涉的分量。",
+    "neighbor": "malus-law"
+  },
+  "diffraction": {
+    "gesture": "轉動狹縫外環改長軸方向，拉開兩側縫口後照射雷射。",
+    "decision": "由成對暗點的方向和離中心的距離，分別核對長軸與縫寬。",
+    "risk": "把暗點的連線當作長軸，會讓重建的狹縫方向偏轉九十度。",
+    "neighbor": "grating"
+  },
+  "polarization": {
+    "gesture": "逐排點轉兩片橫膜，透光後把左窗四格和右窗亮度逐格對照。",
+    "decision": "同一排只能共用一個角度，要同時核對左右兩片直膜的透光量。",
+    "risk": "只看一個暗格容易誤判，另一格會跟著旋轉並受到第一層偏振膜影響。",
+    "neighbor": "malus-law"
+  },
+  "dispersion": {
+    "gesture": "往兩捲補償光纖逐環接線，觀察紅光和藍光的到達時刻相對綠光移動。",
+    "decision": "將每種環引入的兩項延遲同時累加，找出三束重合的組合。",
+    "risk": "只對準一個顏色可能使另一色更早或更晚到。負號代表相對於綠光提前。",
+    "neighbor": "prism-spectrometer"
+  },
+  "grating": {
+    "gesture": "推開遮板增加照亮的刻線數，換接收級次後觀察雙線的疊合曲線。",
+    "decision": "先核對接收器的轉角上限，再用主峰和鄰峰第一個暗點判斷能否分辨。",
+    "risk": "提高級次雖然有利於分辨雙線，峰值方向卻可能超出接收器的範圍。",
+    "neighbor": "diffraction"
+  },
+  "critical-angle": {
+    "gesture": "把上下兩燈綁在一起沉入液體，再逐瓶換液看俯視圖。",
+    "decision": "先比較內外圈半徑差，再由其中一圈推回燈的深度。",
+    "risk": "深度增加會讓光圈變大，卻不會改變同一液體的臨界角。",
+    "neighbor": "apparent-depth"
+  },
+  "refraction-slab": {
+    "gesture": "分別拖入射面和出射面，沿折線檢查板內與板外兩個孔心。",
+    "decision": "先看板內光點的高度，再判斷要改入射位置還是板厚。",
+    "risk": "兩面一起平移時，板內光跡會偏移，板外出射線卻可能完全重合。",
+    "neighbor": "snell"
+  },
+  "optical-instruments": {
+    "gesture": "移動標本微調螺桿的滑塊，沿鏡筒滑動目鏡觀察中間像。",
+    "decision": "比對物鏡倍率與中間像距，確認光線離開目鏡後平行。",
+    "risk": "螺桿刻度量的是超出前焦點的距離，直接當物距會判錯成像位置。",
+    "neighbor": "lens-combination"
+  },
+  "malus-law": {
+    "gesture": "旋轉檢偏片，沿膠卷決定曝光格數，對照背景和訊號的累積量。",
+    "decision": "從兩筆校正值分辨背景的偏振方向，再檢查底片收進多少訊號。",
+    "risk": "縮短曝光雖然能壓低背景讀數，卻無法讓漏光率真正歸零。",
+    "neighbor": "polarization"
+  },
+  "thin-film": {
+    "gesture": "上下拖動薄膜底面，再點換基板，觀察兩種波長的相位箭頭怎麼轉。",
+    "decision": "比較兩色的往返光程和界面翻相，查明哪一色增強、哪一色抵消。",
+    "risk": "亮暗順序恰好顛倒時，原因可能在基板的折射率，未必是膜厚算錯。",
+    "neighbor": "double-slit"
+  },
+  "fizeau-light-speed": {
+    "gesture": "拖第三個暗點伸縮整列轉速，再指定開頭漏掉幾次全暗。",
+    "decision": "先從兩筆轉速的間距估光速，再看首筆對應第幾個暗點。",
+    "risk": "兩條金線都對上暗點時，仍可能把量測起點多算一格。",
+    "neighbor": "grating"
+  },
+  "shadow-pinhole": {
+    "gesture": "擴縮左側發光圓面，沿光軸挪動屏幕，再描出兩道影界。",
+    "decision": "分別核對本影直徑與包含半影的外徑，找出單側半影有多寬。",
+    "risk": "光源和遮片的相對大小會改變本影隨屏距增減的方向。",
+    "neighbor": "lens"
+  },
+  "rgb-color-mixing": {
+    "gesture": "在三色點光源和白幕之間挪動兩片窄遮片，逐點比較幕上的色光。",
+    "decision": "從每個測點欠缺的光色反向追線，找出可同時截斷幾條光路的位置。",
+    "risk": "畫面顯示到達白幕的光，某條光路被擋住後，看到的是其餘光色的疊加。",
+    "neighbor": "shadow-pinhole"
+  },
+  "fiber-optics": {
+    "gesture": "沿四個街區逐段接通上路或下路，追蹤光脈衝通過每個急彎。",
+    "decision": "比較每段捷徑省下的線長和額外彎損，兼顧兩個上限。",
+    "risk": "短路徑的光不一定比較強，圖上看起來短也不代表實際里程少。",
+    "neighbor": "noise-barrier"
+  },
+  "human-eye": {
+    "gesture": "斜拖視標頂端，同時改變觀察距離和字高，再看光束在哪裡會聚。",
+    "decision": "先找模型眼仍可合焦的距離極限，再核對滿足像高的最小字高。",
+    "risk": "把字放大能增加視網膜上的像高，卻不能讓失焦的光束回到焦點。",
+    "neighbor": "lens"
+  },
+  "camera-exposure": {
+    "gesture": "選擇上遮或下遮的減光鏡，沿海平線調分界並旋轉快門盤。",
+    "decision": "逐行看曝光量有沒有跨過基準，辨認分界、減光率與快門各自的影響。",
+    "risk": "把整張照片的平均曝光調對，仍可能有部分天空過亮或海面過暗。",
+    "neighbor": "photometry-inverse-square"
+  },
+  "lens-combination": {
+    "gesture": "上下錯開凸透鏡和凹透鏡的中心，追蹤光束通過兩個測高點。",
+    "decision": "從兩處高度推回出射方向，核對光在第二片鏡上的入射高度。",
+    "risk": "只對準近點時，光束仍可能向錯的方向偏折而錯過遠點。",
+    "neighbor": "optical-instruments"
+  },
+  "photometry-inverse-square": {
+    "gesture": "沿雙燈軌道移動油斑紙，從燈泡列選一顆替換右燈。",
+    "decision": "從標準燈的原平衡找出左燈光強，再核對紙面兩側的照度。",
+    "risk": "油斑消失只表示兩側平衡，不保證紙面已達指定照度。",
+    "neighbor": "malus-law"
+  },
+  "prism-spectrometer": {
+    "gesture": "拉動兩片反向薄稜鏡的外角，看紅藍光經過每片後的偏向。",
+    "decision": "分別核對兩色角距和共同偏向，找出既能合色又能轉向的角度。",
+    "risk": "兩色近乎重合時仍可能偏錯方向，要讀帶正負號的角度。",
+    "neighbor": "dispersion"
+  },
+  "fresnel-diffraction": {
+    "gesture": "左右推遮光刀，再移動光屏，觀察影內外兩個基準的位移。",
+    "decision": "看兩個基準是一起偏向同側，還是從影邊向兩側張開。",
+    "risk": "亮峰會隨屏距移動，拿它代替幾何影邊會把刀口也移錯。",
+    "neighbor": "diffraction"
+  },
+  "lens-focal-measurement": {
+    "gesture": "把金針移到預測的虛像深度和高度，換觀察位置比較對齊情形。",
+    "decision": "先按薄透鏡公式定位虛像，再確認改變眼位時針尖不再相對虛像漂移。",
+    "risk": "單一視線上的重合無法判斷深度，必須換一個眼位再確認。",
+    "neighbor": "lens-displacement"
+  },
+  "apparent-depth": {
+    "gesture": "選一瓶液體，再提放盒蓋增減玻璃片，從頂面往下逐層對焦。",
+    "decision": "由兩個標記的視深差辨認液體，再用絕對視深核對片數。",
+    "risk": "每多一片玻璃，兩個焦點會一起位移，間距不會跟著縮小。",
+    "neighbor": "critical-angle"
+  },
+  "plane-mirror": {
+    "gesture": "繞雙鏡交點轉動外圈鏡柄與內圈小球，再依序作出鏡像。",
+    "decision": "分辨只經第二鏡和先經固定鏡再經第二鏡的像，比較兩者方位。",
+    "risk": "小球偏轉時兩個像的角度變化相反，換了鏡射順序也會換位置。",
+    "neighbor": "mirror"
+  },
+  "brewster-angle": {
+    "gesture": "沿界面上下兩條軌道移動光源和接收器，讓折射光落入接收孔。",
+    "decision": "先看反射率是否真的歸零，再比對折射光在上軌的落點。",
+    "risk": "接收器亮了只表示有光抵達，界面仍可能反射一部分入射功率。",
+    "neighbor": "snell"
+  },
+  "coulomb": {
+    "gesture": "拖動點電荷到方格交點，換上不同正負號和大小的電荷。",
+    "decision": "先看一支探針的兩個分力，再查另一處的合力能否排除同方向的來源。",
+    "risk": "等長箭頭只表方向，放大電量也可能讓兩支探針的讀值一起改變。",
+    "neighbor": "equipotential-mapping"
+  },
+  "ohms": {
+    "gesture": "沿兩條負載斜線各拖一個工作點，讓一邊的等面積框疊上另一邊。",
+    "decision": "從矩形的寬、高和面積分辨端電壓、電流與功率，再核對負載效率。",
+    "risk": "兩個負載的面積即使相同，較大電流仍會在電源內阻損失較多功率。",
+    "neighbor": "closed-circuit-emf"
+  },
+  "iv-measurement": {
+    "gesture": "點選中央表頭，再沿兩側錶面外圈選分流電阻和串聯電阻。",
+    "decision": "把輸入讀值換成各檔所需的滿刻度，檢查同一表頭能否同時校準兩檔。",
+    "risk": "指針頂住上限也可能已經超量程，不能只憑偏角判斷剛好滿偏。",
+    "neighbor": "meter-loading"
+  },
+  "closed-circuit-emf": {
+    "gesture": "拉電池陣列右下角，橫向增減每排串聯顆數，縱向增減並聯排數。",
+    "decision": "先把兩次試測換算成單顆的電壓與電流，再比較整組在不同負載下的壓降。",
+    "risk": "格數少時可能一拖就中，請學生用試測解釋多串聯一顆與多並聯一排的差異。",
+    "neighbor": "ohms"
+  },
+  "resistors": {
+    "gesture": "先調供電電壓，再把短接夾跨在其中一片加熱片上，逐片讀取兩檔功率。",
+    "decision": "從預熱的總功率找電壓，換到快熱後再查剩餘各片有沒有過熱。",
+    "risk": "旁路一片會同時改變其餘各片的電流。總功率符合要求，局部仍可能過載。",
+    "neighbor": "electric-heating"
+  },
+  "capacitor": {
+    "gesture": "先標出充電時介質插入幾格，再把同一塊介質推到斷開後的位置。",
+    "decision": "分清充電時固定的電壓與斷開後保留的電量，再核對末電壓和儲能。",
+    "risk": "抽出介質會使電容變小，斷開後卻可能讓儲能升高，差額來自移片時做的功。",
+    "neighbor": "parallel-plate-capacitor"
+  },
+  "wheatstone": {
+    "gesture": "拖動梁上各層的感測片或梁外定阻，填入四個橋臂，再分開施加彎曲和升溫。",
+    "decision": "先用上下臂阻值比判斷哪側中點電位較高，再核對另一種刺激能否被抵銷。",
+    "risk": "同一層放進上臂或下臂會讓中點電位往相反方向變，單看增阻大小不夠。",
+    "neighbor": "resistance-vs-temperature"
+  },
+  "e-deflection": {
+    "gesture": "拖動上、下偏轉板調壓，再移動螢幕，觀察兩束電子的落點先後如何改變。",
+    "decision": "用下方出發的束高減去上方的束高，靠正負判斷光點尚未交會、重合或已交叉。",
+    "risk": "靠得很近的光點肉眼看似重疊，讀出高度差還能分辨有沒有飛過交點。",
+    "neighbor": "cathode-ray-em"
+  },
+  "circuit-sandbox": {
+    "gesture": "點選四個接點組合上的跳線、開路或二極體，再輪流撥動兩邊的開關。",
+    "decision": "依四次亮滅追出直通與繞行的路徑，查哪些支路需要反向導電。",
+    "risk": "畫面交叉處沒有接通，未選到的端子卻能串起三條線，讓本該暗的燈亮起。",
+    "neighbor": "kirchhoff"
+  },
+  "kirchhoff": {
+    "gesture": "沿三角網每條邊從中點拖箭頭，改變支路電流的方向和大小。",
+    "decision": "用三個節點的淨流入核對電荷守恆，再檢查沿環路一圈的電壓降。",
+    "risk": "各點流入量與流出量相等時，三支電流仍可能一起多出同一股環流。",
+    "neighbor": "circuit-sandbox"
+  },
+  "meter-loading": {
+    "gesture": "把伏特計引線插到安培計前或後，分配升級點數，再從零逐步加壓。",
+    "decision": "沿取壓點追出進入安培計的電流，找出真正造成阻值估計偏差的那支表。",
+    "risk": "換表可能使電壓與電流一起改變，比值卻不變，兩表不見得都值得升級。",
+    "neighbor": "iv-measurement"
+  },
+  "electrostatic-shield": {
+    "gesture": "沿同心殼內外各面增減電荷，看最外面如何連動，再擴大高斯面。",
+    "decision": "先查兩層金屬內各自包住的淨電量，再比對總電量或接地面的電位。",
+    "risk": "接地的金屬殼可與大地交換電荷，零電位不代表殼上沒有感應電荷。",
+    "neighbor": "electric-potential"
+  },
+  "rl-transient": {
+    "gesture": "在功率曲線上平移整扇時間窗，或拉動右界單獨改變窗寬。",
+    "decision": "分開累計窗內的磁能增量和焦耳熱，比較提前或延後截取時的面積差。",
+    "risk": "選窗時線圈可能已有電流，窗內新增的能量得扣除起點原先儲存的部分。",
+    "neighbor": "rc-timer"
+  },
+  "diode-rectifier": {
+    "gesture": "在正弦波上拖出導通門檻，切換半波或橋式接法，再替負載選電阻。",
+    "decision": "分開量有幾段導通、各段多寬與峰值多高，核對整個週期的平均電流。",
+    "risk": "橋式多利用一個半波也多一個接面壓降，導通時間未必恰好加倍。",
+    "neighbor": "electric-heating"
+  },
+  "semiconductor-led": {
+    "gesture": "在三角形內移動配光點，分配紅光與剩餘的綠藍電流，再點選總電流。",
+    "decision": "把各色光功率除以單顆光子能量，比對每秒光子數、平均能量和總輸出。",
+    "risk": "三色分到等量電流時每秒光子數相同，藍光每顆能量較高，功率會比較大。",
+    "neighbor": "photoelectric"
+  },
+  "oscilloscope": {
+    "gesture": "在週期圖上左右拉動相位、上下壓縮或展開波形，追蹤另一屏的三個閃點。",
+    "decision": "先由起點高度和起步方向分辨相位，再用兩次閃光間的振盪進度鎖定頻率比。",
+    "risk": "軌跡反覆經過同一點，僅憑圖形外框可能忽略移動方向和實際取樣時刻。",
+    "neighbor": "bode-low-pass"
+  },
+  "electrostatic-induction": {
+    "gesture": "在印頭移動的六站中選一段連續接地時窗，檢查離地後留下的電荷。",
+    "decision": "從最後接地站判斷殘留電荷，再從起點逐站累加電荷改變的絕對值。",
+    "risk": "地線裡來回流過的電量都要算入累計，直接看起終點的淨變化會漏掉反向搬運。",
+    "neighbor": "triboelectric"
+  },
+  "electric-heating": {
+    "gesture": "從左往右掃過四拍，分別向上或向下畫出各拍的直流電壓。",
+    "decision": "比較每拍流過的帶號電量與發熱量，根據冷卻後的餘溫安排強弱次序。",
+    "risk": "反向電壓能抵銷電量，兩拍的熱量仍相加，同樣發熱量也可能有不同末溫。",
+    "neighbor": "rl-transient"
+  },
+  "household-circuit": {
+    "gesture": "把四片補償電容拖到閒置、常接或隨機器啟動的接點，模擬兩個時段。",
+    "decision": "先看待機時的無功與電流，再算運轉時還要補多少，最後核對電流的超前或落後。",
+    "risk": "電流表只顯示大小，補太多和補太少可能得到一樣的安培數，還要看無功正負。",
+    "neighbor": "rlc-resonance"
+  },
+  "rlc-resonance": {
+    "gesture": "從電阻箭頭末端往上拉線圈電壓，再從它的尖端往下接電容電壓。",
+    "decision": "依電流的超前或落後選定上下方向，再比對不同頻率的兩支合成向量。",
+    "risk": "兩圖使用不同電壓尺，直接比箭頭長短容易忽略倍頻對電容和線圈的相反影響。",
+    "neighbor": "ac-generator"
+  },
+  "voltage-divider": {
+    "gesture": "在串聯電阻的上、下兩排分別拖動紅筆和黑筆，跨接不同的抽頭。",
+    "decision": "先用讀值正負判斷兩筆高低，再比對黑筆對地電位與兩筆之間的壓降。",
+    "risk": "移動紅筆會改變並聯區段，黑筆不動也可能量到不同的對地電位。",
+    "neighbor": "meter-loading"
+  },
+  "rc-timer": {
+    "gesture": "沿充放電曲線上下移動亮燈和熄燈的兩條門檻，另選時間常數。",
+    "decision": "分別量上升和下降各用了幾秒，再查一整圈的週期與亮燈所占比例。",
+    "risk": "共用一組電阻和電容仍可能亮暗不等長，門檻靠近哪個終點會改變等待時間。",
+    "neighbor": "rl-transient"
+  },
+  "electrolysis": {
+    "gesture": "指定負極接哪支管，沿管身移動初始液面，再選外電路通過的電量。",
+    "decision": "從兩管末體積各扣掉原先的空氣量，檢查新增部分的比例與所需電量。",
+    "risk": "兩管殘留的空氣可能不等，即使氧氣產量較少，收集它的那管仍可能最大。",
+    "neighbor": "photoelectric"
+  },
+  "bode-low-pass": {
+    "gesture": "在對數頻率軸上移動截止點，再轉動低頻相位針，掃到高頻後返回。",
+    "decision": "先由衰減量找出截止頻率，再從兩個頻率的落後角分離出純延遲。",
+    "risk": "高頻相位繞過整圈後看似接近零，單靠一個頻率容易低估實際延遲。",
+    "neighbor": "cyclotron-frequency"
+  },
+  "wire-resistivity": {
+    "gesture": "改拉絲機出線輪速度控制延伸比，再加熱同一段線材。",
+    "decision": "先依體積不變同時計入線長和截面變化，再從剩餘電阻差換算溫升。",
+    "risk": "定體積拉長時截面積同時縮小，電阻會按伸長倍數的平方放大。",
+    "neighbor": "resistance-vs-temperature"
+  },
+  "resistance-vs-temperature": {
+    "gesture": "點四個不同阻值的感測片換材料，依序放入冰水與熱水比對。",
+    "decision": "從兩種溫度的實測總阻，拆回金屬、熱敏與定阻各占多少標稱阻值。",
+    "risk": "室溫時各種配法總阻相同，要分清哪一層變化來自哪一格的權重。",
+    "neighbor": "wheatstone"
+  },
+  "equipotential-mapping": {
+    "gesture": "把圓規針腳按在兩電荷連線上，向外撐開半徑，沿半圓逐點驗證。",
+    "decision": "先找左右端至兩電荷的距離比，再看最高點能否維持同樣的比例。",
+    "risk": "軸上兩個零電位點未必都在兩電荷之間，圓周碰到電荷時更無法取值。",
+    "neighbor": "coulomb"
+  },
+  "electric-potential": {
+    "gesture": "每排由一顆球拖到另一顆球，指定接線次序，再觀察三次電荷移動。",
+    "decision": "追蹤每次只接通的兩球，核對它們電量的總和與斷開時的表面電位。",
+    "risk": "半徑不同的球達到等電位後電量仍不同，下一次接線還會改變先前的平衡。",
+    "neighbor": "electrostatic-shield"
+  },
+  "parallel-plate-capacitor": {
+    "gesture": "向兩旁拉開外板設定半間距，再沿刻度推動中板，並排讀取兩側的電容。",
+    "decision": "比較兩縫寬度和電容差占總和的比例，再判斷多推一格會不會碰板。",
+    "risk": "同樣移動一毫米，窄縫那側的電容變化較大，碰板時也不能再用原公式。",
+    "neighbor": "capacitor"
+  },
+  "triboelectric": {
+    "gesture": "左右移動兩塊布並翻轉花紋，輪流擦過絕緣片，追蹤每格電子的來去。",
+    "decision": "分辨沒擦到、布面凹槽和兩次轉移抵銷，再從重疊處推回兩塊布的位置。",
+    "risk": "整片淨電量固定為零，單看總量分不出哪些格子帶正電、哪些格子帶負電。",
+    "neighbor": "electric-potential"
+  },
+  "current-field": {
+    "gesture": "拉動封閉線框的四條邊或角落，讓不同方向的直導線一起進出。",
+    "decision": "沿指定繞行方向加總穿框電流，兼顧面積或最低導線根數。",
+    "risk": "外側導線會改變沿途磁場，局部讀值也可能跟整圈的淨貢獻不同。",
+    "neighbor": "induction"
+  },
+  "lorentz": {
+    "gesture": "替兩束不同速度的粒子調平行板電位差，翻轉或改變穿過閘門的磁場。",
+    "decision": "先讓指定速率的電力與磁力抵消，再用較快粒子的偏向和殘餘力決定磁場。",
+    "risk": "同時翻轉電場和磁場仍能讓第一束直行，第二束的偏向才可判別極性。",
+    "neighbor": "mass-spec"
+  },
+  "induction": {
+    "gesture": "分別旋轉大小兩框的法線箭頭，讓外磁場同步改變，再讀通過的淨電荷。",
+    "decision": "比較初末兩框的磁通鏈總和，按面積和法線朝向決定各框的正負貢獻。",
+    "risk": "指向下方的法線遇到向下的磁場仍給正磁通，末磁通為零也可能流過淨電荷。",
+    "neighbor": "lenz"
+  },
+  "lenz": {
+    "gesture": "逐格翻轉磁極並調強弱，滑過指定寬度的線框，比對全程或補回漏拍的脈衝。",
+    "decision": "把進框與出框的磁格配成一對，核對兩者的帶號差與下方紀錄。",
+    "risk": "同一格先進再出會留下兩次相反的貢獻，紀錄中的問號不能直接當作零。",
+    "neighbor": "induction"
+  },
+  "ac-generator": {
+    "gesture": "分別轉動兩圈上的感應線圈，讓轉子轉滿一圈，追蹤各相通過零點的先後。",
+    "decision": "先看整圈的合成電壓能否抵銷，再核對相序或指定時刻的個別電壓。",
+    "risk": "把兩相位置對調仍可能得到相同的合成電壓，過零與到達正峰的先後卻會交換。",
+    "neighbor": "coil-torque"
+  },
+  "transformer": {
+    "gesture": "上下移動二次側抽頭，改接兩只喇叭為串聯或並聯，也能單獨反接其中一只。",
+    "decision": "用折算阻抗比對輸出功率與電表限制，再合併接線極性和傳播路差判斷到達相位。",
+    "risk": "只反接一只喇叭就能改變聽到的強弱，電源送出的平均功率卻可能完全不變。",
+    "neighbor": "antenna-resonance"
+  },
+  "mass-spec": {
+    "gesture": "在氬、鎂離子源切換電荷數，移動加速電極，讓第三條參考束跟著變。",
+    "decision": "比較同種離子在兩種加速間距下的半圈直徑，找出能對上三條底片的組合。",
+    "risk": "同電壓加速的離子沒有相同速率，電荷增加時速度和彎曲半徑會往反方向變。",
+    "neighbor": "cathode-ray-em"
+  },
+  "ampere-force": {
+    "gesture": "把兩端固定的導線折成兩段，連帶移動磁場交界，再反接電流。",
+    "decision": "分別看兩段導線的水平與垂直跨度，依磁場正負合成兩支受力箭頭。",
+    "risk": "往下拉折點主要改變左右分力，左右拖動分界才會重新分配上下分力。",
+    "neighbor": "motional-emf"
+  },
+  "motional-emf": {
+    "gesture": "沿圓盤左右半徑移動兩支電刷，從圓心往外累加電位，再比較兩刷的讀值。",
+    "decision": "先判斷電位曲線在哪裡改變升降方向，再看兩刷跨過哪些同向或反向的磁環。",
+    "risk": "盤緣速率最高卻未必電位最高，分處兩側的電刷也能在不同半徑量到等電位。",
+    "neighbor": "induction"
+  },
+  "rail-rods": {
+    "gesture": "沿上下兩排速度尺分別設定左右棒的初速，放手後跟著質心看棒距。",
+    "decision": "從兩棒的總動量判斷共同速度，再由初速差核對棒距變化和發熱量。",
+    "risk": "畫面裡的棒看似停住時可能仍在一起前進，箭頭顯示的是地面上的人看到的速度。",
+    "neighbor": "eddy-current"
+  },
+  "coil-torque": {
+    "gesture": "從圓盤右端量角，逆時針畫出接通電源的弧段，再點中央改變電流。",
+    "decision": "把弧段對應到力矩圖，分開累計正功、負功與通電期間的發熱量。",
+    "risk": "正負面積相等時淨功為零，線圈仍可能先推後煞，電阻也持續發熱。",
+    "neighbor": "ac-generator"
+  },
+  "hall-effect": {
+    "gesture": "沿圓盤轉動磁場箭頭並改長度，另外移動三支電表共用的零點。",
+    "decision": "比較三條法線投影的正負和偏差，分清場強不足、方向不合與共同零偏。",
+    "risk": "兩個相反方向的讀值未必互為相反數，鏡面偏轉題則要處理反射角放大。",
+    "neighbor": "tangent-galvanometer"
+  },
+  "current-balance": {
+    "gesture": "把線架和磁架的支腳分配到兩座秤或外架，接通後反轉電流。",
+    "decision": "比對同座秤換向前後的差與兩秤總和，沿支架追出作用力與反作用力。",
+    "risk": "磁架和線架放在同一座秤上時讀值不動，依然可能各自受到很大的磁力。",
+    "neighbor": "ampere-force"
+  },
+  "eddy-current": {
+    "gesture": "把磁帶入口拖到軌道上，再拉動出口改變長度，選定阻尼後放車。",
+    "decision": "從等時間點距的變化找出中點與出口速率，判斷車能否離開帶尾。",
+    "risk": "只改變帶長也會改變出口後的行車時間，最後幾個點重疊不表示已經停住。",
+    "neighbor": "motional-emf"
+  },
+  "em-polarization": {
+    "gesture": "旋轉前兩片透光軸，讓入射光逐片投影，再從固定的第三片讀取功率。",
+    "decision": "比較每片前後的振幅與功率比例，確認同一組角度能否分辨不同入射偏振。",
+    "risk": "轉動第一片會改變後續所有投影，讓第一片變暗有時反而使末端更亮。",
+    "neighbor": "hall-effect"
+  },
+  "antenna-resonance": {
+    "gesture": "拉開兩支天線的距離，插選折返線上的延遲抽頭，再沿整圈方位掃描。",
+    "decision": "把各個方向的幾何路程差扣掉同一段延遲，核對電臺峰值和干擾零點。",
+    "risk": "某個方向有最大輸出時，干擾源也可能同時變強，必須逐個方位檢查。",
+    "neighbor": "transformer"
+  },
+  "compass-field": {
+    "gesture": "在地下剖面移動通電直線的左右位置和埋深，觀察地面三枚羅盤如何轉動。",
+    "decision": "用三處偏轉角的大小和不對稱程度，區分線離得較遠和埋得較深。",
+    "risk": "水平羅盤只對水平磁場轉向。導線所產生的整個磁場大小不能直接拿來算偏角。",
+    "neighbor": "current-field"
+  },
+  "electromagnet": {
+    "gesture": "沿三個旋鈕安排正反電流的強弱，逐拍觀察哪些磁區翻向並保留下來。",
+    "decision": "從最難翻轉的一區往回查，找出每區最後一次達到門檻的是哪個脈衝。",
+    "risk": "總磁矩為零仍可能有兩區朝左、兩區朝右，單看最後一拍也無法還原方向。",
+    "neighbor": "solenoid-field"
+  },
+  "dc-motor": {
+    "gesture": "換上不同齒數的從動輪，從筒心向外拉出捲繩半徑，再吊起重物。",
+    "decision": "先用筒周長估算圈數，再看齒比和負載怎麼一起影響電流與繩速。",
+    "risk": "大捲筒每圈收繩較長，卻需要更大的力矩，逼近堵轉時反而拉得慢。",
+    "neighbor": "coil-torque"
+  },
+  "tangent-galvanometer": {
+    "gesture": "沿光路移動屏幕，調線圈場與偏磁，再把正反通電的兩光點疊在標線上。",
+    "decision": "先比兩光點的中點和間距，再區分東西向偏磁、線圈場與屏距的影響。",
+    "risk": "鏡子讓反射光轉過磁針偏角的兩倍，點距仍要用正切換算，不能直接加倍。",
+    "neighbor": "hall-effect"
+  },
+  "cyclotron-frequency": {
+    "gesture": "撥動左盤改轉向，從底片補回漏拍的整圈，再轉右盤的預測缺口。",
+    "decision": "用早期曝光排除不同圈數或轉向，改變磁場或比荷後重算總轉角。",
+    "risk": "同一張末幀可能來自不同迴轉頻率，只縮放剩下的弧會漏掉整圈的影響。",
+    "neighbor": "bode-low-pass"
+  },
+  "mutual-induction": {
+    "gesture": "分別繞兩組拾取線圈，選擇第二組的接線方向，比較馬達和脈衝各自的訊號。",
+    "decision": "先找抵消馬達干擾的匝數比和極性，再改變共同倍數保留指定的脈衝。",
+    "risk": "兩種訊號在兩組線圈的比例不同，接成反向串聯時仍可留下要測的訊號。",
+    "neighbor": "transformer"
+  },
+  "biot-savart-axis": {
+    "gesture": "上下移動地底線圈，拉開外緣並更換匝數，讓探頭分三個高度掃描。",
+    "decision": "先比對不同高度的讀值比例，再核對磁場方向與整組讀值的倍率。",
+    "risk": "最下方讀值吻合仍可能埋得太深，遇到反向通電或雙探頭要先還原量測條件。",
+    "neighbor": "solenoid-field"
+  },
+  "solenoid-field": {
+    "gesture": "分別拉開內外兩管的繞組，改變匝數與外層繞向，再套合量磁場。",
+    "decision": "比較內外層的場相加或相減後剩多少，另用串聯電流核對發熱負擔。",
+    "risk": "反接只改變外層磁場的方向，線圈電阻依然相加，多繞幾匝也可能使場減弱。",
+    "neighbor": "electromagnet"
+  },
+  "em-spectrum": {
+    "gesture": "調接收波長，收放圓形天線口徑，對照第一暗環與另一顆星的位置。",
+    "decision": "先由頻率決定接收器，再從小口徑逐檔檢查剛能分辨兩星的位置。",
+    "risk": "孔徑放得很大也能把兩星分開，還要驗證前一檔確實無法分辨。",
+    "neighbor": "diffraction"
+  },
+  "photoelectric": {
+    "gesture": "將整束光子拖到兩片不同金屬上，或收回光源，分配各脈衝的去向。",
+    "decision": "先用單顆能量查能否逸出，再乘上數量比較兩片放出的電子數和總動能。",
+    "risk": "同一束光移到另一片時，光子數不變，能逸出的電子數和動能卻會改變。",
+    "neighbor": "semiconductor-led"
+  },
+  "halflife": {
+    "gesture": "拖曳地層指標選擇年代，沿樣本袋刷出混入比例，讓兩份同齡原料一起衰變。",
+    "decision": "比較兩份樣本的比活度及其差值，區分隨年代減少和混入外料後改變的部分。",
+    "risk": "增加原料年齡只改變原料的活度，量測前才混入的新料仍保持加入時的讀值。",
+    "neighbor": "geiger-statistics"
+  },
+  "millikan": {
+    "gesture": "左右滑動換電荷的時刻，分別調整前後兩段的電子數，逐秒疊合油滴照片。",
+    "decision": "把每段高度差扣掉無場時的沉降，再用電力方向還原各段多餘的電子數。",
+    "risk": "油滴轉向也可能是電場反轉造成的，關掉電場後更難看出什麼時候換了電荷。",
+    "neighbor": "geiger-statistics"
+  },
+  "rutherford": {
+    "gesture": "拖動光闌內外兩圈選出入射環帶，沿量角器巡看粒子偏轉的範圍。",
+    "decision": "用最內和最外兩條軌跡分別限制散射角，再以環面積檢查通過的粒子比例。",
+    "risk": "同樣縮窄一格，遮住外圈會比遮住內圈攔下更多粒子，影響的角度邊界也不同。",
+    "neighbor": "equipotential-mapping"
+  },
+  "blackbody": {
+    "gesture": "在雙星重疊處拖出小星半徑，從色帶選溫度，分別觀察它在前和在後的食變。",
+    "decision": "先比兩次失光量的比例，再看相同遮掩面積下總光量減少的百分比。",
+    "risk": "小星變熱時，前方遮住的主星面積沒變，兩星總光量卻變了，食深也會跟著變。",
+    "neighbor": "solar-cell"
+  },
+  "radiation-shielding": {
+    "gesture": "點換四個樣格的材料，讓窄束依序掃過橫列、直行和可用的對角線。",
+    "decision": "先扣掉背景再把訊號換成半值層數，從多條投影偏差交會的位置定位材料。",
+    "risk": "橫向和縱向都吻合仍有多種排列，要靠對角路徑或最厚格的位置區分。",
+    "neighbor": "halflife"
+  },
+  "cathode-ray-em": {
+    "gesture": "拖動電子軌跡外框的右上角，從側面和入口兩張底片夾出螺旋的形狀。",
+    "decision": "先看半徑跟螺距的比是否合理，再調整能同時放大或縮小兩者的條件。",
+    "risk": "端面底片有放大，直接拿圖上長度相比會誤判速度平行與垂直磁場的比例。",
+    "neighbor": "mass-spec"
+  },
+  "spectroscopy": {
+    "gesture": "調連星質量比和相對速率，把兩條移位的吸收線對到同一張光譜。",
+    "decision": "先從線距判斷相對速率，再以兩條譜線偏離原位的比例求兩星質量比。",
+    "risk": "同一個線距能分成不同的紅移和藍移，離原線較遠的恆星繞重心更快，質量較小。",
+    "neighbor": "doppler"
+  },
+  "solar-cell": {
+    "gesture": "扳起首片面板，拉開後排底座，再增減片數，對照兩個仰角的日照。",
+    "decision": "一邊看末片有沒有越過屋頂，一邊比較每加一片能多接到多少陽光。",
+    "risk": "第一片正對太陽時，後排仍可能落在陰影裡，兩段日照也未必有相同的最佳傾角。",
+    "neighbor": "blackbody"
+  },
+  "geiger-statistics": {
+    "gesture": "拖動整排下方脈衝對時，再拉開上方時間窗，逐對比對窗緣。",
+    "decision": "先看哪些時間差只需整體平移就能縮小，再檢查命中數和背景偶合率。",
+    "risk": "落在窗邊的事件仍會被收進來，多開半格可能只增加背景偶合而沒有多收真事件。",
+    "neighbor": "oscilloscope"
+  },
+  "atom-structure": {
+    "gesture": "從上排挑選原子核，逐框放入或取出自旋向上、向下的電子。",
+    "decision": "先從空框和未成對的箭頭數推算配對數，再用總電荷核對原子序。",
+    "risk": "立體圖上一對同軸的瓣屬於同一軌域，兩個相反自旋的電子也會共用這對瓣。",
+    "neighbor": "triboelectric"
+  },
+  "bohr-hydrogen": {
+    "gesture": "把光子能量逐檔調過游離門檻，再升高反向電壓攔下較慢的電子。",
+    "decision": "分開檢查有沒有電子逸出和能不能通過電極，從相鄰檔位驗證兩道門檻。",
+    "risk": "游離成功只代表離開原子，電子還要帶足夠動能才能克服反向電場。",
+    "neighbor": "photoelectric"
+  },
+  "matter-wave": {
+    "gesture": "抽換不同晶面間距的晶片，轉動晶台，再沿外圈移動探頭接住電子束。",
+    "decision": "確認探頭是否對準兩倍晶面角，並從程差指針的圈數和餘角判讀亮峰階次。",
+    "risk": "探頭對準鏡向也未必收到亮峰，程差接近整圈時還得分辨究竟繞了幾圈。",
+    "neighbor": "cyclotron-frequency"
+  },
+  "x-ray-tube": {
+    "gesture": "拖移波長尺的長短兩端，校準兩張標準底片，再移動第三張的管壓標記。",
+    "decision": "比較兩個截止位置的偏差，決定是平移整把尺還是改變刻度間距。",
+    "risk": "短波截止點在左端，看最亮的峰會誤判，底片格號也可能帶有零點偏移。",
+    "neighbor": "bode-low-pass"
+  },
+  "mass-energy": {
+    "gesture": "替第二顆光子指定能量，轉動它與第一顆光子之間的夾角，對照合動量和系統質量。",
+    "decision": "先由兩個目標反推總能量，再利用動量向量和選擇方向。",
+    "risk": "單顆光子的靜質量為零，兩顆光子若不同向，整個系統仍可有非零不變質量。",
+    "neighbor": "collision2d"
+  },
+  "nuclear-chain-reaction": {
+    "gesture": "從八格轉盤頂端往兩側撥動，改變零個和兩個後繼事件各占幾格。",
+    "decision": "先對準每個事件的平均後繼數，再逐代比較所有分枝都中斷的機率。",
+    "risk": "平均後繼數相同也能有不同的中斷機率，兩個起點還要同時沒有後代。",
+    "neighbor": "geiger-statistics"
+  }
+}

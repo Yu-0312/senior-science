@@ -9,7 +9,7 @@ for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio",
 }
 const aimed=process.argv.includes("--aimed");
 if(aimed){
-  for(const f of ["spatial.js",...fs.readdirSync(dir).filter(p=>p.endsWith("-solids.js")).sort()])
+  for(const f of ["spatial.js",...fs.readdirSync(dir).filter(p=>p.endsWith("-solids.js")&&!p.startsWith("field-")).sort()])
     vm.runInContext(fs.readFileSync(path.join(dir,f),"utf8"),ctx);
 }
 const {catalog,studio:S,spatial:B}=ctx.window.ProbeLab;

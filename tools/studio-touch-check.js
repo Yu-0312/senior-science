@@ -1,4 +1,4 @@
-// node tools/studio-touch-check.js https://senior-science.vercel.app/
+// node tools/studio-touch-check.js https://senior-science.vercel.app/ [--tiny]
 // Chromium touch input passes through hit testing, scrolling and pointer capture.
 // All storage and interactions belong to a fresh, temporary mobile profile.
 "use strict";
@@ -8,7 +8,8 @@ const url=new URL("missions.html",process.argv[2]||"http://127.0.0.1:49318/").hr
 
 async function run(browser){
   const ctx=await browser.newContext({
-    viewport:{width:375,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:3,
+    viewport:process.argv.includes("--tiny")?{width:320,height:680}:{width:375,height:820},
+    isMobile:true,hasTouch:true,deviceScaleFactor:3,
     reducedMotion:"reduce",serviceWorkers:"block"
   });
   if(url.startsWith("file:"))await ctx.setOffline(true);
@@ -61,7 +62,7 @@ async function run(browser){
     }
   }
   assert.deepEqual(errors,[]);
-  console.log("PASS chromium touch",url,cases.length,"studios",steps,"actions");
+  console.log("PASS chromium touch",url,page.viewportSize().width,cases.length,"studios",steps,"actions");
   await ctx.close();
 }
 

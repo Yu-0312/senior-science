@@ -1,0 +1,1375 @@
+/* Independent B-series transfer problems for electricity, magnetism and modern physics. */
+(function (kit) {
+  "use strict";
+  const {format:fmt}=kit;
+  const series=(start,last,step=1)=>Array.from({length:Math.round((last-start)/step)+1},
+    (_,i)=>Number((start+i*step).toPrecision(10)));
+  const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const pick=(x,count)=>clip(Math.round(x),0,count-1);
+  const sign=x=>(x>0?"+":"")+fmt(x);
+  const pi=Math.PI;
+  const dots=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n));
+
+  kit.field("iv-measurement","把同一只表頭改裝成兩檔",v=>{
+    const inputs=[[11,2],[3,.5],[7,1]][v],marks=[[1,1],[.5,.25],[2/3,1]][v];
+    const heads=[.5,1,2],shunts=[5,10,20,25,50],seriesR=[450,900,950,1800,1900,3800];
+    function meter([i,a,b]){
+      // The shared movement always drops 100 mV at full scale.
+      const I=i+100/a,U=.1+i*b/1000;
+      return {I,U,f:[inputs[0]/I,inputs[1]/U]};
+    }
+    return {
+      prompt:"表頭滿偏壓降 0.10 V。安培檔並聯分流，伏特檔串聯分壓。"+
+        ["使 11 mA 與 2 V 都恰好滿偏。","3 mA 須半偏，0.5 V 須偏轉滿刻度的 1/4。",
+          "7 mA 須偏轉滿刻度的 2/3，1 V 恰好滿偏。"][v],
+      hint:"先依指針比例換算滿刻度。安培檔的分流電阻也承受 0.10 V，伏特檔的串聯電阻則流過滿偏電流。",
+      why:"同一個表頭能量大電流，也能量高電壓。若把分流電阻移到串聯位置，同樣的輸入還能安全量到嗎？",
+      axes:[{label:"表頭滿偏（mA）",choices:heads},{label:"並聯（Ω）",choices:shunts},
+        {label:"串聯（Ω）",choices:seriesR}],
+      motion:{ms:3050,labels:["兩檔歸零","逐增測試電流","換檔加測試電壓"]},
+      gesture:"點中央切換表頭，沿兩個錶面外圈選電阻。白線是目標偏角，紅色表示超量程。",
+      action:"分檔校驗",
+      aim(x,y,[i],g){
+        if(g.first)g.k=x<183?1:x>297?2:0;
+        if(!g.k)return g.first?[0,(heads.indexOf(i)+1)%3]:null;
+        const a=Math.atan2(Math.max(0,111-y),x-(g.k===1?96:384)),n=g.k===1?5:6;
+        return [g.k,pick((.875-a/pi)*(n-1)/.75,n)];
+      },
+      judge(s){
+        const {I,U,f}=meter(s),ok=f.every((q,k)=>Math.abs(q-marks[k])<1e-7);
+        return [ok,"滿刻度 "+fmt(I)+" mA / "+fmt(U)+" V。"+
+          (ok?"兩檔都對準指定刻度。":Math.abs(f[0]-marks[0])<1e-7?"安培檔吻合。調整串聯電阻分走的電壓。":
+          f[0]>marks[0]?"安培檔偏轉太多，讓分流支路多分一點電流。":"比較不同表頭的滿偏電流和分流支路電流之和。")];
+      },
+      draw({C,L,P,W,A,R,steel,ink,dim,bg,red,mint,blue,gold},s,tested,progress=1){
+        const {f}=meter(s);
+        R(188,27,104,111,"#1e364d",gold,9);
+        W(240,51,"G",gold,21);W(240,85,s[0]+" mA",ink,18);W(240,116,100/s[0]+" Ω",ink,17);
+        [96,384].forEach((x,k)=>{
+          const at=(r,t)=>[x-r*Math.cos(pi*(.125+.75*t)),111-r*Math.sin(pi*(.125+.75*t))];
+          const c=k?blue:mint,opts=k?seriesR:shunts,fraction=tested?clip(progress*2-k,0,1):1;
+          P(dots(36,t=>at(77,t)),steel,10);
+          opts.forEach((q,j)=>C(...at(77,j/(opts.length-1)),6,q===s[k+1]?gold:dim,bg,1));
+          P(dots(32,t=>at(56,t)),dim,1.6);
+          for(let j=0;j<=12;j++)L(...at(51,j/12),...at(56,j/12),dim,1.3);
+          L(...at(43,marks[k]),...at(63,marks[k]),ink,4);
+          if(tested)A(x,111,...at(47,clip(fraction*f[k],0,1)),fraction*f[k]>1+1e-7?red:c,3);
+          C(x,111,5,c);W(x,131,fmt(inputs[k]*fraction)+(k?" V":" mA"),c,18);
+          L(x-75,169,x+75,169,dim,2);R(x-55,151,110,36,bg,c,5);
+          W(x,169,s[k+1]+" Ω",gold,18);
+        });
+      }
+    };
+  });
+
+  kit.field("electrostatic-shield","替雙層金屬殼標出感應電荷",v=>{
+    const q=[2,-1,1][v],qa=[-1,3,0][v],qb=[1,0,5][v];
+    // Radii from inside out are 1, 2, 3 and 4 cm. The shell totals constrain
+    // the last surface, except when the outer conductor is held at ground.
+    function solve([a,c,b]){
+      const d=v===1?0:qb-b;
+      const inner=q+a,outer=inner+c+b;
+      const potential=900*(inner+c/2+b/3+d/4);
+      return {d,inner,outer,potential};
+    }
+    return {
+      prompt:"同心金屬殼 A、B 的四面半徑依序 1～4 cm。球心 "+sign(q)+" nC，外界無場源。"+
+        ["A、B 各帶 −1、+1 nC。","A 帶 +3 nC，B 接地。","A 接地，B 帶 +5 nC。"][v]+
+        "標出靜電平衡時各面電荷。",
+      hint:"金屬內的高斯面應包住零淨電荷。"+(v===2?
+        "接地 A 的電位也是零。先抵銷中心電荷，再讓其餘各面電荷除以各自半徑的總和為零。":
+        v===1?"最外層接地，沒有外部場源，最外面電荷自動為零。":"未接地殼的內外兩面電荷和固定。"),
+      why:"金屬內部零場與整塊金屬零電位是兩件事。若在外殼附近再放一個外部點電荷，哪幾面的總電荷仍由高斯定律決定？",
+      axes:["A 內","A 外","B 內"].map(label=>({label:label+" (nC)",choices:series(-4,4),rail:true,start:4})),
+      motion:{ms:2700,labels:["從球心電荷算起","用高斯面穿過 A","把高斯面擴展至 B"]},
+      gesture:"點內三圈或對應標籤切換電荷，左右拖也能增減。最外圈隨動。驗場後圈內白點表示場為零。Σ 為高斯面包住的 nC 數。",
+      action:"查平衡",
+      aim(x,y,s,g){
+        if(g.first){
+          const j=x<217?Math.round(Math.hypot(x-109,y-100)/22)-1:Math.round((y-28)/47);
+          if(j<0||j>2)return null;
+          g.j=j;
+        }
+        if(g.j==null)return null;
+        const k=g.j,n=g.values[k]+4,dx=x-g.x;
+        return [k,Math.abs(dx)<6?(n+1)%9:pick(n+dx/16,9)];
+      },
+      judge(s){
+        const {inner,outer,potential}=solve(s);
+        const charge=s[0]+s[1],bound=v===2?Math.abs(potential)<1e-6:charge===qa;
+        const ok=!inner&&!outer&&bound;
+        return [ok,"A、B 金屬內高斯面包住 "+sign(inner)+"、"+sign(outer)+" nC。"+
+          (v===2?"V(1 cm) ≈ "+fmt(Math.round(potential))+" V。":"Qₐ = "+sign(charge)+" nC。")+
+          (ok?"兩層金屬內都無場，邊界條件也符合。":inner?"先讓最內面抵銷中心電荷。":
+          outer?"再讓 B 內面抵銷它包圍的全部電荷。":v===2?"兩層都無場，還要把 A 的電位調成零。":"孤立的 A 殼要保留原本總電荷。")];
+      },
+      draw({C,L,R,W,gold,blue,red,mint,violet,bg,dim,ink,steel},s,tested,progress=1){
+        const {d,inner,outer}=solve(s),cols=[gold,blue,mint,violet];
+        C(109,100,77,"none",steel,22);C(109,100,33,"none",steel,22);
+        C(109,100,15,q>0?red:blue);W(109,100,sign(q),bg,17);
+        [...s,d].forEach((n,k)=>{
+          const radius=22*(k+1),y=28+47*k;
+          C(109,100,radius,"none",cols[k],2.5);
+          for(let j=0;j<Math.abs(n);j++){
+            const t=2*pi*j/Math.abs(n),x=109+radius*Math.cos(t),z=100+radius*Math.sin(t);
+            C(x,z,7,n>0?red:blue,bg,1);
+            L(x-3,z,x+3,z,bg,2);
+            if(n>0)L(x,z-3,x,z+3,bg,2);
+          }
+          R(233,y-19,228,38,k===3?steel:bg,cols[k],8);
+          W(294,y,["A 內","A 外","B 內","B 外"][k],cols[k],17);
+          W(394,y,sign(n)+" nC",ink,18);
+        });
+        if(tested){
+          // Sweep an imaginary Gaussian surface. The student's proposed charges stay fixed.
+          const r=progress<.5?17+32*progress:33+88*(progress-.5);
+          const enclosed=s.reduce((sum,n,k)=>sum+(r>22*(k+1)?n:0),q);
+          C(109,100,r,"none",ink,1.5);
+          W(195,23,"Σ "+sign(enclosed),ink,17);
+          [inner,outer].forEach((n,k)=>{
+            if(progress>=(k+1)/2)C(109,100-(33+44*k),5,n?red:ink,bg,1);
+          });
+        }
+      }
+    };
+  });
+
+  kit.field("electric-heating","手繪四拍電熱波形",v=>{
+    const Q=[0,1,3][v],total=[20,26,18][v];
+    function pulse(s){
+      let charge=0,heat=0,rise=0;
+      const T=s.map(u=>{
+        const w=u*u/2;
+        heat+=w;charge+=u/2;rise=rise/2+w;
+        return rise;
+      });
+      return {charge,heat,T,max:Math.max(...T)};
+    }
+    return {
+      prompt:"2 Ω、熱容量 1 J/K，從室溫起。四拍各通電 1 s，拍間溫升減半。總發熱 "+
+        total+" J，淨電量 "+Q+" C。"+["最後溫升至少 12 K。","各拍末溫升都 ≤13 K。","最後溫升恰為 5 K。"][v],
+      hint:"每拍電量 U/2 C，發熱 U²/2 J。反向能抵銷哪一項？先選每拍的強弱，再看散熱讓先後次序有何影響。",
+      why:"正負電壓的發熱都為正。若兩種波形總發熱相同，為什麼晚到的強脈衝常讓末溫更高？",
+      axes:[1,2,3,4].map(i=>({label:"U"+i+" (V)",choices:series(-4,4,2),start:2})),
+      motion:{ms:3400,labels:["室溫接通","熱量累計兩拍","對照四拍末溫"]},
+      gesture:"在左圖掃過四拍，向上或向下畫電壓。試送後右圖依序顯示各拍末溫升。",
+      action:"送出波形",
+      aim(x,y,s,g){
+        if(g.first&&x>340)return null;
+        const j=pick((x-73)/74,4),n=pick((100-y)/33+2,5);
+        const previous=g.last;g.last=[j,n];
+        if(!previous||previous[0]===j)return [j,n];
+        const [a,b]=previous,len=Math.abs(a-j);
+        return Array.from({length:len},(_,k)=>[a+Math.sign(j-a)*(k+1),Math.round(b+(n-b)*(k+1)/len)]);
+      },
+      judge(s){
+        const {charge,heat,T,max}=pulse(s),ok=charge===Q&&heat===total&&[T[3]>=12,max<=13,T[3]===5][v];
+        return [ok,"Q = "+charge+" C · "+heat+" J · ΔT = "+T.join("、")+" K。"+
+          (ok?"電量、發熱和溫升都符合。":heat!==total?"先調脈衝大小。電壓加倍時，發熱變為四倍。":
+          charge!==Q?"總熱量已夠，反轉某些拍的電壓能改變淨電量。":
+          v===1?"連續強脈衝會累積高溫，把弱脈衝插進去。":T[3]<[12,0,5][v]?
+          "把強脈衝移到後面，少經歷幾次散熱。":"把強脈衝往前移，讓它有時間散熱。")];
+      },
+      draw({P,L,W,C,R,red,blue,steel,ink,mint,dim,bg,gold},s,tested,progress=1){
+        const {T}=pulse(s);
+        for(const v of [4,2,0,-2,-4]){
+          const y=100-16.5*v;
+          L(37,y,332,y,v?steel:dim,1.5,!!v);
+          W(19,y,sign(v),dim,17);
+        }
+        const path=[];
+        s.forEach((u,j)=>{
+          const x=36+74*j,y=100-u*16.5,c=u>0?red:u<0?blue:dim;
+          if(j)L(x,15,x,185,steel,1.5);
+          if(u)R(x+2,Math.min(y,100),70,Math.abs(y-100),u>0?"#5b303e":"#193f63","none",1);
+          path.push([x,y],[x+74,y]);
+          C(x+37,y,8,c,bg,1);
+        });
+        P(path,ink,2);
+        if(tested)L(36+296*progress,15,36+296*progress,185,gold,2.5);
+        R(345,13,124,174,bg,steel,9);W(407,34,"ΔT (K)",gold,18);
+        T.forEach((rise,i)=>{
+          const y=68+30*i;
+          const t=clip(progress*4-i,0,1),seen=tested&&(t>0||i===0);
+          const dT=t===1?rise:(i?T[i-1]/2:0)+s[i]*s[i]*t/2;
+          if(seen&&dT)R(354,y-10,dT*6.8,20,"#583433","none",3);
+          W(407,y,seen?fmt(dT):"?",seen?ink:dim,17);
+        });
+      }
+    };
+  });
+
+  kit.field("electrolysis","從兩管氣體還原電解紀錄",v=>{
+    const ratio=[[1,1],[2,1],[1,3]][v],target=[[9.2,5.6],[10.8,12.6],[9.8,17.4]][v];
+    const volume=([k,a,n])=>ratio.map((r,j)=>a*r+.6*n*(j===k?2:1));
+    return {
+      prompt:"理想水電解，氣體全收集，每 mmol 占 24 mL。起初左、右空氣量比 "+ratio.join("∶")+
+        "，最後各 "+target.join("、")+" mL。復原負極、初量與電量，各 ±0.05 mL。",
+      hint:"一格 9.65 C 等於 0.1 mmol 電子。負極每兩個電子產生一個氫分子，正極每四個電子產生一個氧分子。先扣掉空氣再比體積。",
+      why:"相同電量下，新增氫氣體積是氧氣的兩倍。若殘留空氣恰好也是這個比例，單看最後兩管體積能推出新產氣體的量嗎？",
+      axes:[{label:"負極接線",start:1,choices:[[0,"左管"],[1,"右管"]]},
+        {label:"每份空氣（mL）",start:1,choices:series(1,5)},
+        {label:"電量（9.65 C/格）",choices:series(1,10),rail:true,start:2}],
+      motion:{ms:3550,labels:["先看兩管殘留空氣","通過半份電量","比對最終體積"]},
+      gesture:"點管底接負極，拖管內金色液面調整初量。右側選電量，白線是最終紀錄。色塊分列空氣和新增氣體的體積。",
+      action:"模擬收集",
+      aim(x,y,s,g){
+        if(g.first){
+          g.side=x<152?0:1;
+          const level=15+4.4*s[1]*ratio[g.side];
+          g.k=x>=306?2:y>146?0:Math.abs(y-level)<=26?1:-1;
+        }
+        if(g.k<0)return null;
+        if(g.k===0)return [0,g.side];
+        if(g.k===2)return [2,pick((y-56)/29,5)*2+(x<389?0:1)];
+        return [1,pick(g.values[1]-1+(y-g.y)/13.2,5)];
+      },
+      judge(s){
+        const vols=volume(s),ok=vols.every((q,k)=>Math.abs(q-target[k])<=.05);
+        const remain=target.map((q,k)=>q-s[1]*ratio[k]);
+        return [ok,"ΣQ = "+fmt(9.65*s[2])+" C · "+vols.map(u=>u.toFixed(1)).join(" / ")+" mL。"+
+          (ok?"殘留空氣與新產氣體一起解釋了兩條液面。":Math.min(...remain)<=0?
+          "扣去空氣後沒有新增氣體的空間，降低初量。":Math.abs(remain[s[0]]-2*remain[1-s[0]])<.05?
+          "新增體積比例吻合。改變電量讓兩管同時達標。":"先試著扣掉不同的殘留空氣量，讓負極的新增體積是正極兩倍。")];
+      },
+      draw({R,L,C,W,blue,gold,steel,dim,ink,mint,red,bg},s,tested,progress=1){
+        const [k,a,n]=s,passed=tested?n*progress:n,V=volume([k,a,passed]);
+        [82,220].forEach((x,j)=>{
+          const initial=15+4.4*a*ratio[j],edge=15+4.4*V[j],mark=15+4.4*target[j],c=j===k?blue:red;
+          R(x-49,11,98,130,"#184260",dim,13);
+          R(x-45,15,90,4.4*a*ratio[j],"#604d33","none",3);
+          if(tested)R(x-45,initial,90,edge-initial,j===k?"#13314a":"#4b2b3d","none",0);
+          for(let i=1;i<=5;i++)L(x-47,15+22*i,x-38,15+22*i,dim,1.5);
+          L(x-43,initial,x+43,initial,gold,3);L(x-47,mark,x+47,mark,ink,2);
+          if(tested){
+            L(x-40,edge,x+40,edge,c,3);
+            if(progress>0&&progress<1){
+              for(let t=0;t<(j===k?4:2);t++){
+                const h=(passed+t/(j===k?4:2))%1;
+                C(x+(t%2?9:-9),134-(130-edge)*h,2.5,"none",ink,1);
+              }
+            }
+          }
+          L(x,136,x,157,c,5);
+          R(x-61,149,122,41,bg,c,9);
+          W(x-33,169,j===k?tested?"H₂":"−":tested?"O₂":"+",c,17);
+          W(x+20,169,tested?V[j].toFixed(1):a*ratio[j]+" mL",ink,17);
+        });
+        W(389,24,fmt(passed*9.65)+" C",gold,18);
+        for(let j=0;j<10;j++){
+          const x=347+84*(j%2),y=56+29*Math.floor(j/2);
+          const done=j+1<=passed;
+          R(x-37,y-12,74,24,done?mint:steel,bg,5);W(x,y,j+1,done?bg:ink,17);
+          if(tested&&j<n&&!done)L(x-25,y+9,x+25,y+9,j<passed?gold:dim,1.5);
+        }
+      }
+    };
+  });
+
+  kit.field("equipotential-mapping","用圓規找兩點電荷的零電位線",v=>{
+    const [x1,q1,x2,q2]=[[-2,1,4,-2],[-5,3,3,-1],[2,2,7,-3]][v];
+    const X=x=>191+13*x;
+    function samples([c,r]){
+      return [[c-r,0],[c,r],[c+r,0]].map(([x,y])=>{
+        const u=Math.hypot(x-x1,y),w=Math.hypot(x-x2,y);
+        if(!u||!w)return null;
+        const V=900*(q1/u+q2/w);
+        return Math.abs(V)<1e-9?0:V;
+      });
+    }
+    return {
+      prompt:"在 x 軸的 "+x1+"、"+x2+" cm 分別固定 "+sign(q1)+"、"+sign(q2)+
+        " nC。無限遠為零電位。畫出整圈電位為零的圓，圓心在 x 軸上。",
+      hint:"距離用 cm 時，V = 900(q₁/r₁ + q₂/r₂)。先找兩個距離比例正確的軸上點，其中一個在兩電荷之外。",
+      why:"整圈上到兩電荷的距離比固定。若讓兩電荷的絕對值逐漸接近，零電位線會變得更彎還是更直？",
+      axes:[{label:"圓心 x（cm）",choices:series(-6,6),rail:true,start:6},
+        {label:"半徑（cm）",choices:series(1,6),start:2}],
+      motion:{ms:3000,labels:["先測圓的左端","比較上方兩段距離","移到右端核對"]},
+      gesture:"在橫軸上按下圓心，再往外拖出半徑。每格 1 cm，驗證左、上、右三點的電位。",
+      action:"巡測圓周",
+      aim(x,y,s,g){
+        if(g.first){
+          if(x>363)return null;
+          g.axis=pick((x-191)/13+6,13);
+          return [0,g.axis];
+        }
+        if(g.axis==null)return null;
+        return [[0,g.axis],[1,pick(Math.hypot(x-X(g.axis-6),100-y)/13-1,6)]];
+      },
+      judge(s){
+        const V=samples(s),ok=V.every(u=>u===0);
+        return [ok,"V = "+V.map(u=>u==null?"×":fmt(u)).join("、")+" V。"+
+          (ok?"三點都為零，這條圓周到兩電荷的距離比固定。":V.includes(null)?
+          "圓周穿過點電荷，該處電位沒有定義。":V[0]===0||V[2]===0?
+          "先保留已對準的交點，移動另一端再重找中點。":"電位為正時，試著遠離正電荷或靠近負電荷。")];
+      },
+      draw({L,C,W,R,gold,steel,blue,red,dim,bg,ink,mint},s,tested,progress=1){
+        const [c,r]=s,V=samples(s),D=13*r;
+        for(let j=-13;j<=13;j++)L(X(j),9,X(j),191,j?steel:dim,1);
+        for(let j=-7;j<=7;j++)L(22,100+j*13,360,100+j*13,j?steel:dim,1);
+        C(X(c),100,D,"none",gold,3);L(X(c),100,X(c),100-D,gold,1.5,true);
+        C(X(c),100,5,gold,bg,1);
+        if(tested){
+          const a=pi*(1-progress),p=X(c)+D*Math.cos(a),y=100-D*Math.sin(a);
+          L(X(x1),100,p,y,red,2,true);L(X(x2),100,p,y,blue,2,true);
+          C(p,y,9,"none",ink,2);
+        }
+        for(const [x,q] of [[x1,q1],[x2,q2]]){
+          C(X(x),100,11,q>0?red:blue,bg,1);W(X(x),100,q>0?"+":"−",bg,17);
+        }
+        R(370,11,101,178,bg,steel,8);
+        [[X(c-r),100],[X(c),100-D],[X(c+r),100]].forEach(([x,y],j)=>{
+          const seen=tested&&2*progress>=j,u=V[j],color=!seen?dim:u===0?mint:u==null?gold:u>0?red:blue;
+          C(x,y,u==null?12:6,"none",color,2.5);
+          W(420,30+58*j,["← V","↑ V","→ V"][j],dim,17);
+          W(420,54+58*j,seen?u==null?"×":fmt(u):"?",color,17);
+        });
+      }
+    };
+  });
+
+  kit.field("lenz","從漏拍的感應脈衝反推磁軌",v=>{
+    const width=[2,3,1][v],record=[[-1,-1,2,1,-1,0],[null,1,-1,4,-1,1,-2],[0,null,3,-2,1]][v];
+    const pulses=s=>record.map((_,j)=>(s[j-width]||0)-(s[j]||0));
+    return {
+      prompt:"單匝框寬 "+width+" 格，從左到右每 ms 進一格。每格 10 cm²，朝外為正，軌外無場。復原四格磁場，使感應電壓依序為 "+
+        record.map(n=>n==null?"?":sign(n)).join("、")+" mV。",
+      hint:"每步電動勢（mV）等於離開框的磁場減去剛進框的磁場（mT）。哪些格會一起進出？回到無場區後，所有脈衝加起來應該是多少？",
+      why:"框內磁通量增加時，感應電動勢取負號。若框寬加倍，前緣剛進場的第一個脈衝會跟著加倍嗎？",
+      axes:[1,2,3,4].map(i=>({label:"B"+i+" (mT)",choices:series(-2,2),start:2})),
+      motion:{ms:3400,labels:["線框準備入場","對照進場與離場","全部移出磁區"]},
+      gesture:"點磁格換磁場，或上下拖動磁格。⊙ 朝外，⊗ 朝內。下方白線為紀錄，問號代表漏拍。",
+      action:"滑框掃描",
+      aim(x,y,s,g){
+        if(g.first){
+          if(x<142||x>338||y>98)return null;
+          g.index=pick((x-171)/46,4);
+        }
+        if(g.index==null)return null;
+        const i=g.index,d=g.y-y;
+        return [i,Math.abs(d)<6?(g.values[i]+3)%5:pick(g.values[i]+2+d/16,5)];
+      },
+      judge(s){
+        const e=pulses(s),first=record.findIndex((n,k)=>n!=null&&n!==e[k]);
+        return [first<0,e.map(sign).join("、")+" mV。"+
+          (first<0?"所有已知脈衝都吻合，整段電壓積分為零。":
+          first<width?"最初幾步還沒有磁格離開，檢查進入的符號。":
+          first>=4?"最後幾步只有磁格離開，從尾端往回推。":
+          "比較同時進出兩格的磁場差，方向相反時可能出現大脈衝。")];
+      },
+      draw({C,R,L,W,A,steel,dim,blue,red,ink,bg,gold,mint},s,tested,progress=1){
+        const e=pulses(s),step=progress*e.length;
+        A(20,45,465,45,dim,2);
+        if(tested){
+          const x=148+(step-width)*46;
+          R(x,5,46*width,83,"none",gold,4);
+          L(x,94,x+width*46,94,gold,2);
+        }else for(const x of [148-width*46,332])R(x,15,46*width,60,"none",x<148?gold:dim,6);
+        s.forEach((m,j)=>{
+          const x=171+j*46,c=m>0?blue:m<0?red:dim;
+          R(x-21,9,42,75,bg,c,6);
+          C(x,31,12,bg,c,2);
+          if(m>0)C(x,31,4,c);
+          if(m<0){L(x-6,25,x+6,37,c,3);L(x+6,25,x-6,37,c,3);}
+          W(x,65,sign(m),c,18);
+        });
+        L(18,144,462,144,steel,1.5);
+        const spacing=438/e.length;
+        record.forEach((n,i)=>{
+          const x=21+(i+.5)*spacing,mark=144-10*n;
+          if(tested&&step>i){
+            const a=x-spacing/2,b=a+spacing*Math.min(step-i,1),h=144-10*e[i];
+            L(a,h,b,h,mint,4);
+            if(i)L(a,144-10*e[i-1],a,h,mint,2);
+            if(step<=i+1)C(b,h,5,gold,bg,1);
+          }
+          if(n!=null)L(x-19,mark,x+19,mark,ink,2);
+          else if(!tested)W(x,120,"?",gold,18);
+        });
+      }
+    };
+  });
+
+  kit.field("ampere-force","折一條穿越磁界的導線",v=>{
+    const A=[.5,.5,-.5][v],B=[-.5,-1,1][v];
+    function bend([x,y,I]){
+      const X=10*I*y*(A-B),Y=-10*I*(A*x+B*(12-x));
+      return {X,Y,length:Math.hypot(x,y)+Math.hypot(12-x,y)};
+    }
+    return {
+      prompt:"兩端同高相距 12 cm，折點與垂直分界連動。左右磁場 "+sign(A)+"、"+sign(B)+
+        " T，朝外為正。2 A 通電，"+["合力向右 40、向上 60 mN。","合力向左 90、向上 30 mN，線長 ≤13.5 cm。",
+        "合力只向右且至少 85 mN，線長 ≤14 cm。"][v],
+      hint:"依電流方向取每段位移 (dx,dy) cm。B 朝外為正，每段磁力是 20B(dy,−dx) mN。先看兩段垂直分量如何分配。",
+      why:"同一均勻磁場中，總磁力只看兩端位移。這裡折點為什麼能改變合力？若整條導線都浸在同一磁場，還能得到水平合力嗎？",
+      axes:[{label:"分界 x（cm）",choices:series(1,11),rail:true,start:5},
+        {label:"折點 y（cm）",choices:series(-4,4),rail:true,start:4},
+        {label:"電流方向",choices:[[2,"左 → 右"],[-2,"右 → 左"]]}],
+      motion:{ms:2750,labels:["先分兩段導線","畫左段受力","接右段求合力"]},
+      gesture:"拖折點改變導線和磁界，點右下方反接。每格 1 cm，右圖顯示合力。藍、紅箭頭分別代表左、右段的力。",
+      action:"通電量力",
+      aim(x,y,[a,b,I],g){
+        if(g.first)g.switch=x>=278;
+        if(g.switch)return g.first&&y>133?[2,I>0?1:0]:null;
+        return [[0,pick((x-32)/18-1,11)],[1,pick((100-y)/18+4,9)]];
+      },
+      judge(s){
+        const {X,Y,length}=bend(s),ok=[X===40&&Y===60,X===-90&&Y===30&&length<=13.5,
+          X>=85&&Y===0&&length<=14][v];
+        return [ok,"F = ("+sign(X)+", "+sign(Y)+") mN · L = "+fmt(length)+" cm。"+
+          (ok?"左右兩段磁力正好合成所需向量。":length>[99,13.5,14][v]?"線長超額，試著減小折點高度差或改變分界位置。":
+          Y!==[60,30,0][v]?"左右移動分界，先調好垂直分力。":"垂直分力吻合。只改折點高度就能改變水平分力。")];
+      },
+      draw({P,A:arrow,L,C,W,R,mint,red,blue,bg,steel,dim,ink,gold},s,tested,progress=1){
+        const [a,b,I]=s,{X,Y}=bend(s),x=32+18*a,y=100-18*b;
+        R(23,19,x-23,162,A>0?"#17374b":"#452b3c","none",0);
+        R(x,19,257-x,162,B>0?"#17374b":"#452b3c","none",0);
+        for(let i=0;i<=12;i++)for(let j=-4;j<=4;j++){
+          const u=32+18*i,z=100+18*j;
+          if(i===a)continue;
+          if((i<a?A:B)>0)C(u,z,2,blue);
+          else{L(u-2,z-2,u+2,z+2,red,1.4);L(u+2,z-2,u-2,z+2,red,1.4);}
+        }
+        L(x,11,x,189,dim,2,true);
+        for(const [u,w] of [[32,I>0],[248,I<0]]){
+          L(u,100,x,y,gold,4);C(u,100,6,ink,bg,1);
+          const p=t=>[u+(x-u)*t,100+(y-100)*t];
+          arrow(...p(w?.2:.8),...p(w?.7:.3),ink,2);
+        }
+        C(x,y,9,gold,bg,2);
+        L(292,73,454,73,steel,2);L(373,11,373,135,steel,2);
+        if(tested){
+          const scale=v?2.7:4.8;
+          const x1=373+scale*I*A*b,y1=73+scale*I*A*a;
+          const x2=373+scale*X/10,y2=73-scale*Y/10,h=Math.min(progress*2,1);
+          arrow(373,73,373+(x1-373)*h,73+(y1-73)*h,blue,3);
+          if(progress>.5){
+            const k=clip((progress-.5)/.34,0,1);
+            arrow(x1,y1,x1+(x2-x1)*k,y1+(y2-y1)*k,red,3);
+          }
+          if(progress>.84){
+            const m=(progress-.84)/.16;
+            arrow(373,73,373+scale*X*m/10,73-scale*Y*m/10,mint,3.2);
+            C(373+scale*X*m/10,73-scale*Y*m/10,3.7,mint);
+          }
+        }
+        C(373,73,3,ink);
+        R(300,146,146,42,bg,gold,8);W(373,167,I>0?"2 A →":"← 2 A",gold,18);
+      }
+    };
+  });
+
+  kit.field("tangent-galvanometer","校準磁針背面的小鏡",v=>{
+    const pair=[[1.62,-1.62],[1.9,-1.18],[.7,-2.15]][v];
+    const angles=([d,c,b])=>[Math.atan((c+b)/60),Math.atan((b-c)/60)];
+    const marks=s=>angles(s).map(a=>s[0]*Math.tan(2*a));
+    return {
+      prompt:"正北地磁 60 μT。東向場為偏磁加 ± 線圈場。針偏 θ，鏡面反光偏 2θ。屏上讀值朝南為正。讓正反通電光點讀值依序 "+
+        pair.join("、")+" cm，各 ±0.02 cm。",
+      hint:"tan θ = 東向場合量 / 60，光點讀值等於屏距乘 tan(2θ)。先試著左右反轉線圈場，兩束不對稱時該調哪個量？",
+      why:"即使針偏與電流不成正比，小鏡仍能把很小的轉角變成明顯位移。若只記兩光點間距，能分辨偏磁向東或向西嗎？",
+      axes:[{label:"屏距（cm）",choices:series(3,10),rail:true,start:3},
+        {label:"線圈場（μT）",choices:[3,6,9]},{label:"東向偏磁（μT）",choices:series(-3,3),rail:true,start:3}],
+      motion:{ms:3350,labels:["線圈未通電","量正向反光點","反向再看偏移"]},
+      gesture:"左右拖白屏，點右上線圈換場強，在右下磁鐵左右拖動調偏磁。藍為正接，紅為反接。",
+      action:"雙向反射",
+      aim(x,y,[d,c],g){
+        if(g.first)g.part=x<292?0:y<100?1:2;
+        if(g.part===0)return [0,pick((x-78)/19-3,8)];
+        if(g.part===1)return g.first?[1,(c/3)%3]:null;
+        return [2,pick((x-385)/21+3,7)];
+      },
+      judge(s){
+        const m=marks(s),ok=m.every((u,k)=>Math.abs(u-pair[k])<=.02);
+        const high=m[0]+m[1]-pair[0]-pair[1];
+        return [ok,"h₊ / h₋ = "+m.map(n=>n.toFixed(3)).join(" / ")+" cm。"+
+          (ok?"兩束反射光都命中。":Math.abs(high)>.07?
+          (high>0?"兩點中線太高，減少東向偏磁。":"兩點中線太低，增加東向偏磁。"):
+          "比較兩束間距。移遠屏幕會讓兩點分得更開，也能加大線圈場。")];
+      },
+      draw({C,L,A,W,R,P,blue,gold,red,ink,bg,dim,steel,mint},s,tested,progress=1){
+        const [d,c,b]=s,X=78+19*d,theta=angles(s);
+        C(78,100,47,bg,steel,3);
+        L(78,53,78,147,dim,1,true);L(78,100,277,100,steel,1.5,true);
+        W(78,29,"N",ink,18);W(78,175,d+" cm",dim,18);
+        // Viewed from above, an eastward needle rotation is clockwise.
+        // The beam returning to the east rotates clockwise by twice that angle.
+        L(X,12,X,188,ink,4);
+        W(X+15,24,"−",ink,18);W(X+15,176,"+",ink,18);
+        if(!tested){
+          const a=Math.atan(b/60);
+          A(78,100,78+38*Math.sin(a),100-38*Math.cos(a),ink,3);
+        }
+        [blue,red].forEach((color,k)=>{
+          const a=theta[k],x=78+38*Math.sin(a),y=100-38*Math.cos(a);
+          if(tested&&progress>=(k+1)/2)A(78,100,x,y,color,2.5);
+          L(X-8,100+19*pair[k],X+8,100+19*pair[k],gold,2);
+          if(tested&&progress>=(k+1)/2){
+            const mark=100+19*marks(s)[k];
+            L(78,100,X,mark,color,2);C(X,mark,5,color,bg,1);
+          }
+        });
+        if(tested&&progress<1){
+          const factor=progress<.5?2*progress:3-4*progress;
+          const a=Math.atan((b+c*factor)/60),y=100+19*d*Math.tan(2*a);
+          A(78,100,78+38*Math.sin(a),100-38*Math.cos(a),ink,3);
+          L(78,100,X,y,ink,2);C(X,y,5,ink,bg,1);
+        }
+        C(78,100,6,mint,bg,1);
+        R(300,12,169,77,bg,gold,9);
+        for(let i=0;i<2*c;i++)P(dots(12,t=>[329+6*i+8*Math.cos(2*pi*t),37+13*Math.sin(2*pi*t)]),gold,2);
+        W(385,69,(tested?sign(c*(progress<.5?2*progress:3-4*progress)):"±"+c)+" μT",gold,18);
+        R(300,105,169,83,bg,steel,9);
+        for(let i=-3;i<=3;i++)C(385+21*i,132,3,dim);
+        R(370+21*b,120,15,24,blue,"none",0);R(385+21*b,120,15,24,red,"none",0);
+        W(385,165,sign(b)+" μT",mint,18);
+      }
+    };
+  });
+
+  kit.field("solenoid-field","同軸雙繞組的匝數帳",v=>{
+    function winding([a,b,s]){
+      const I=6/(a+2*b),field=t=>.2*pi*I*(a+t*b);
+      return {I,B:field(s),after:field(-s),P:I*6};
+    }
+    return {
+      prompt:"兩長螺線管同軸各長 20 cm，串接 6 V。每百匝內 1 Ω、外 2 Ω。"+
+        ["場 2.36 ± 0.01 mT，發熱 ≤3 W。","抵銷 +0.94 mT 背景至 ±0.01 mT，總匝數 ≤800。",
+          "反接外層前後各 1.51、3.02 mT（±0.01），發熱 ≤4 W。"][v],
+      hint:"內層場為正。內外分別繞 a、b 百匝，串聯電流為 6/(a+2b) A。理想長管合場約 0.2πI(a±b) mT，反繞不會抵銷電阻。",
+      why:"保持匝數比不變，同時增加兩層匝數會讓電流減少。若改用定電流電源，合場和熱功率還會維持原來的關係嗎？",
+      axes:[{label:"內層（百匝）",choices:series(1,6)},{label:"外層（百匝）",choices:series(1,6)},
+        {label:"外層繞向",choices:[[1,"同向"],[-1,"反向"]]}],
+      motion:{ms:3200,labels:v===2?["核對串聯電流","量原繞向的合場","反接外層再比較"]:["核對串聯電流","量內層磁場","向量相加求合場"]},
+      gesture:"兩管拆開顯示。沿上、下管左右拖動改匝數，點右下角換外層繞向。試驗時套在一起。",
+      action:"合管通電",
+      aim(x,y,[a,b,s],g){
+        if(g.first)g.part=x>304?2:y<100?0:1;
+        if(g.part===2)return g.first&&y>118?[2,s>0?1:0]:null;
+        return [g.part,pick((x-46)/45,6)];
+      },
+      judge(s){
+        const {I,B,after,P}=winding(s),sum=(s[0]+s[1])*100;
+        const meet=[Math.abs(B-2.36)<=.01,Math.abs(B+.94)<=.01,Math.abs(B-1.51)<=.01&&Math.abs(after-3.02)<=.01][v];
+        const ok=meet&&[P<=3,sum<=800,P<=4][v];
+        return [ok,"B = "+fmt(B)+(v===2?" / "+fmt(after):"")+" mT · I = "+fmt(I)+" A · P = "+fmt(P)+" W。"+
+          (ok?"磁場和用線條件都符合。":meet?"匝數比例正確，等比例調整兩層。":
+          v===1&&B>=0?"合場要朝負向，外層須反繞並壓過內層。":
+          v===2&&B>=after?"反接前場比較小，先讓兩層互相抵銷。":"比較增加內層和增加外層時，磁場與總電阻的變化。")];
+      },
+      draw({R,P,C,L,A,W,blue,gold,mint,ink,dim,bg,steel},s,tested,progress=1){
+        const {B,after,P:loss,I}=winding(s);
+        const reverse=tested&&v===2&&progress>.5;
+        const phase=tested?Math.min(1,progress*(v===2?2:1)):1,polarity=s[2]*(reverse?-1:1);
+        [0,1].forEach(k=>{
+          const n=s[k],c=k?gold:blue,y=k?144:55,r=k?27:20,sign=k?polarity:1;
+          R(26,y-r,252,r*2,"#1a3348",steel,14);
+          const pitch=Math.min(7,24/n),turn=k?s[2]:1;
+          P(dots(n*60,t=>[29+247*t-turn*pitch*Math.sin(6*pi*n*t),y+r*Math.cos(6*pi*n*t)]),c,2.5);
+          R(105,y-14,98,28,bg,steel,5);W(154,y,"N = "+(100*n),c,18);
+          const amount=.2*pi*I*n,part=reverse?(k?2*progress-1:1):clip(phase*2-k,0,1);
+          const dx=tested?18*amount*part:21;
+          A(154-dx*sign,y+r+10,154+dx*sign,y+r+10,c,2.5);
+        });
+        R(305,11,163,103,bg,steel,8);
+        W(386,31,"B (mT)",mint,17);
+        W(386,59,tested&&phase>=1?fmt(B)+(v===2&&progress===1?" / "+fmt(after):""):"?",ink,17);
+        if(tested){
+          const left=.2*pi*I*s[0]*Math.min(2*phase,1);
+          const right=.2*pi*I*s[1]*polarity*(reverse?2*progress-1:Math.max(0,2*phase-1));
+          A(154,101,154+36*(left+right),101,mint,3);
+          C(154,101,3,ink);
+        }
+        W(386,91,tested?fmt(loss)+" W":"P ?",dim,17);
+        R(305,131,163,52,bg,gold,9);
+        W(386,157,polarity>0?"→  →":"→  ←",gold,25);
+      }
+    };
+  });
+
+  kit.field("halflife","辨認混樣造成的定年偏差",v=>{
+    const goal=[[40,32.5],[34.375,4.375],[27.5,7.5]][v];
+    function blend([age,pct]){
+      const old=100*2**(-age),f=pct/100,g=v===0?f/2:f;
+      return [old*(1-f)+(v===2?50:100)*f,old*(1-g)+(v===0?100:0)*g];
+    }
+    return {
+      prompt:"同齡樣本初始比活度 100，半衰期千年。"+["甲混入新料，乙混入質量比減半的新料。",
+        "甲混入新料，乙等比例混入無活度料。","甲混入比活度 50 的料，乙等比例混入無活度料。"][v]+
+        "現讀 "+goal.join("、")+"。復原原料年齡及甲的混入質量比。",
+      hint:"比活度是每單位質量的活度。若混入物占最終質量的 f，原料占 1−f。先比較兩份的差，再回推沒混入前的比活度。",
+      why:"少量新料可能讓久遠的樣本顯得年輕許多。若只有甲，怎樣的兩組混入比例與年齡可能得到接近的讀值？",
+      axes:[{label:"年齡（千年）",choices:series(0,6),rail:true,start:1},
+        {label:"甲混入量（%）",choices:series(0,60,10),rail:true}],
+      motion:{ms:3600,labels:["同齡原料出發","按半衰期衰減","加入外料後重算"]},
+      gesture:"拖右側地層標記選年代，在左側兩袋上左右刷出混入比例。每格代表 5% 質量。格內亮色高度是相對比活度。",
+      action:"測比活度",
+      aim(x,y,s,g){
+        if(g.first)g.depth=x>=338;
+        if(g.depth)return [0,pick((y-22)/26,7)];
+        return [1,pick((x-51)/(v===0&&g.y>100?13:26),7)];
+      },
+      judge(s){
+        const m=blend(s),ok=m.every((u,k)=>Math.abs(u-goal[k])<1e-8);
+        return [ok,"A/B ≈ "+m.map(u=>Number(u.toFixed(6))).join(" / ")+"。"+
+          (ok?"同一個原料年齡解釋了兩份讀值。":v===0?"把乙與甲的差再從乙扣一次，能得到原料現在的比活度。":
+          Math.abs(m[0]-m[1]-goal[0]+goal[1])<1e-8?"讀值差已吻合。改變年代，讓兩份數值一起移動。":
+          "兩份保留相同質量比的原料，讀值差只來自混入物。")];
+      },
+      draw({R,W,C,L,P,gold,blue,dim,mint,steel,bg,ink,violet},s,tested,progress=1){
+        const [age,pct]=s,years=age*Math.min(1,progress*2),fraction=clip(progress*2-1,0,1);
+        const measured=blend([years,pct*fraction]);
+        [0,1].forEach(k=>{
+          const y=54+92*k,n=(k&&v===0?1:2)*pct/10,c=k?(v===0?gold:dim):v===2?violet:gold;
+          W(26,y,"AB"[k],ink,19);
+          R(44,y-34,275,68,bg,steel,10);
+          const raw=tested?n*fraction:n;
+          const amount=Math.abs(raw-Math.round(raw))<1e-9?Math.round(raw):raw;
+          for(let j=0;j<20;j++){
+            const x=51+13*j,share=clip(amount-j,0,1);
+            if(!tested){R(x,y-23,11,24,j<n?c:blue,"none",2);continue;}
+            R(x,y-23,11,24,steel,"none",2);
+            const activity=2**(-years),mix=k?(v===0?1:0):v===2?.5:1;
+            if(share<1)R(x+11*share,y+1-24*activity,11*(1-share),24*activity,blue,"none",1);
+            if(share>.1&&mix===0)L(x+1,y-2,x+10*share,y-20,dim,1.7);
+            if(share>0&&mix>0)R(x,y+1-24*mix,11*share,24*mix,c,"none",1);
+            if(share>0)L(x,y+3,x+11*share,y+3,c,1.5);
+          }
+          L(51+13*amount,y-27,51+13*amount,y+5,ink,2.5);
+          W(111,y+18,fmt(amount*5)+"%",c,17);
+          W(239,y+18,tested?(progress===1?Number(measured[k].toFixed(6)):fmt(measured[k])):"?",mint,18);
+        });
+        for(let i=0;i<=6;i++){
+          const y=22+i*26;
+          R(356,y-12,106,25,i===age?gold:["#544636","#423b38","#373137"][i%3],bg,3);
+          W(409,y,i,i===age?bg:ink,17);
+        }
+        const t=tested?years:age;
+        P([[333,14+26*t],[352,22+26*t],[333,30+26*t]],gold,1,gold,true);
+        if(tested)L(44+275*progress,95,44+275*progress,105,progress<.5?blue:gold,3);
+      }
+    };
+  });
+
+  kit.field("cathode-ray-em","從兩個視角復原電子螺旋",v=>{
+    const angles=series(15,75,15),dials=[[1.4,1.6,1.76,1.9,2.1],[.75,1,1.25,1.5,1.75],[88,132,176,220,264]][v];
+    const [rGoal,hGoal]=[[2.74,9.93],[1.29,14.05],[2.64,16.56]][v];
+    function orbit([angle,setting]){
+      const k=v===0?setting:1.76,B=v===1?setting:v===2?1.2:1,U=v===2?setting:v===1?132:88;
+      const rho=1e5*Math.sqrt(2*U/(k*1e11))/B,a=angle*pi/180;
+      return [rho*Math.sin(a),2*pi*rho*Math.cos(a)];
+    }
+    const handle=([r,h])=>[22+8.4*h,100-8.4*r];
+    return {
+      prompt:"靜止電子加速後斜入勻磁場。"+["88 V · 1 mT。","132 V，比荷 1.76×10¹¹ C/kg。","1.2 mT，比荷 1.76×10¹¹ C/kg。"][v]+
+        "復原半徑 "+rGoal+"、螺距 "+hGoal+" cm（±0.03）。",
+      hint:"θ 是入射方向與磁場的夾角。SI 制下 ρ = √(2U/比荷)/B，半徑為 ρ sinθ，螺距為 2πρ cosθ。先看哪個比值只受角度影響。",
+      why:"速度垂直磁場的分量繞圈，平行分量推進。若只量螺旋半徑並當成垂直入射，推得的比荷會偏大還是偏小？",
+      axes:[{label:"入射角（°）",choices:angles},{label:["比荷（10¹¹ C/kg）","B (mT)","U (V)"][v],choices:dials}],
+      motion:{ms:2850,labels:["從磁場入口看","半圈前進半螺距","整圈量出螺距"]},
+      gesture:"拖左圖虛框右上角，同時改變螺距和半徑。右圖沿磁場看，放大 1.5 倍，比對後白線標出原片。",
+      action:"比對雙片",
+      aim(x,y){
+        if(x>312)return null;
+        let best=Infinity,point;
+        angles.forEach((a,i)=>dials.forEach((d,j)=>{
+          const [u,w]=handle(orbit([a,d])),dist=Math.hypot(x-u,y-w);
+          if(dist<best){best=dist;point=[[0,i],[1,j]];}
+        }));
+        return point;
+      },
+      judge(s){
+        const [r,h]=orbit(s),ok=Math.abs(r-rGoal)<=.03&&Math.abs(h-hGoal)<=.03;
+        return [ok,"r = "+r.toFixed(3)+" cm · p = "+h.toFixed(3)+" cm。"+
+          (ok?"兩種投影符合，分量合成後也符合加速電壓。":
+          Math.abs(r/h-rGoal/hGoal)>.002?"先讓半徑與螺距的比值吻合。入射越接近垂直，螺距越短。":
+          "方向已接近，固定角度再調整螺旋整體大小。")];
+      },
+      draw({W,P,R,C,L,blue,gold,dim,bg,steel,ink,mint},s,tested,progress=1){
+        const [r,h]=orbit(s),[u,z]=handle([r,h]);
+        L(22,100,297,100,steel,2,true);
+        L(22,z,u,z,dim,1.5,true);L(u,z,u,200-z,dim,1.5,true);
+        L(22,200-z,u,200-z,dim,1.5,true);
+        if(tested){
+          const [x,y]=handle([rGoal,hGoal]);
+          L(x,y,x,200-y,ink,2);
+          C(391,91,12.6*rGoal,"none",ink,5);
+        }
+        for(let k=0;k<2;k++)P(dots(32,t=>{
+          const a=(t*(tested?clip(progress*2-k,0,1):1)+k)/2;
+          return [22+(u-22)*a,100-(100-z)*Math.sin(a*2*pi)];
+        }),k?blue:mint,3);
+        C(u,z,8,gold,bg,1);C(22,100,4,mint);
+        // From the entrance, looking along +B, the initial −z lies left.
+        const end=t=>[391-12.6*r*Math.cos(2*pi*t),91-12.6*r*Math.sin(2*pi*t)];
+        if(tested){
+          P(dots(64,t=>end(progress*t)),blue,3);
+          C(...end(progress),5,gold,bg,1);
+          C(22+(u-22)*progress,100-(100-z)*Math.sin(2*pi*progress),5,gold,bg,1);
+        }else C(391,91,12.6*r,"none",blue,3);
+        C(391,91,3,ink);
+        L(391,91,...end(tested?progress:1),gold,2);
+        W(152,169,"p = "+h.toFixed(2)+" cm",mint,18);
+        W(391,169,"r = "+r.toFixed(2)+" cm",blue,18);
+      }
+    };
+  });
+
+  kit.field("capacitor","拔掉電源後抽換介質",v=>{
+    function slide([a,b]){
+      const Ci=10+5*a,Cf=10+5*b,Q=12*Ci,U=Q/Cf;
+      return {Q,U,E:Q*U/2};
+    }
+    return {
+      prompt:"平板電容充空氣時 10 μF，填滿 40 μF，每格等面積。先接 12 V，再斷開移動介質。"+
+        ["最後 8 V，儲能 ≥900 μJ。","最後 24 V，一板電量大小 360 μC。",
+          "最後電壓 ≤9 V，儲能等於充空氣接 12 V 時。"][v],
+      hint:"插入部分和空氣部分並聯，每多一格增加 5 μF。斷開後 Q = CV 固定，再用 QV/2 算最後能量。",
+      why:"拔掉電源後抽出介質，電場能量可能增大。沒有電池供電，增加的能量從哪裡來？",
+      axes:["斷開前（格）","斷開後（格）"].map(label=>({label,choices:series(0,6),rail:true,start:3})),
+      motion:{ms:2900,mid:0.3,labels:["接電源充電","拔下接點鎖住電荷","移介質再比電壓"]},
+      gesture:"在左右兩組極板之間推拉紫色介質。左圖記錄斷開時的位置，右圖是最後的位置。",
+      action:"斷電移片",
+      aim(x,y,s,g){
+        if(g.first)g.k=x<240?0:1;
+        return [g.k,pick((x-39-240*g.k)/27,7)];
+      },
+      judge(s){
+        const {Q,U,E}=slide(s),ok=[U===8&&E>=900,U===24&&Q===360,U<=9&&E===720][v];
+        return [ok,"Q = "+Q+" μC · V = "+fmt(U)+" V · E = "+fmt(E)+" μJ。"+
+          (ok?"斷開後電量保持，末態達標。":v===1&&Q!==360?"只調左圖，先讓斷電時的電量符合。":
+          v!==1&&U>=12?"要讓電壓下降，斷電後必須增加電容。":
+          v===2?"比較 QV 和充空氣接電時的值，讓電量增幅補回電壓降幅。":
+          "把斷開前後的電容比調到目標電壓比，再檢查儲能。")];
+      },
+      draw({R,L,C,W,A,violet,mint,steel,blue,red,dim,ink,bg,gold},s,tested,progress=1){
+        const h=tested?clip((progress-.3)/.7,0,1):1;
+        const states=[s[0],s[0]+h*(s[1]-s[0])],{U,Q}=slide(states);
+        states.forEach((n,k)=>{
+          const x=39+240*k;
+          W(x+81,25,fmt(10+n*5)+" μF",ink,18);
+          R(x,55,162,82,"#162942",steel,3);
+          if(n)R(x,56,n*27,80,"#583f71",violet,1);
+          for(let j=1;j<6;j++)L(x+27*j,58,x+27*j,133,dim,1,true);
+          R(x-6,45,174,10,red,"none",3);R(x-6,137,174,10,blue,"none",3);
+          L(x+27*n,62,x+27*n,130,gold,3);C(x+27*n,96,7,gold,bg,2);
+          const charge=2+s[0];
+          for(let i=0;i<charge;i++){
+            // Free surface charge density is four times greater over the dielectric.
+            const p=(6+3*n)*(i+.5)/charge,u=x+27*(p<4*n?p/4:p-3*n);
+            C(u,50,3,bg);C(u,142,3,bg);
+          }
+          W(x+81,174,k?(tested?fmt(U)+" V":"?"):"12 V",mint,19);
+        });
+        if(tested){
+          const angle=Math.min(1,progress/.3)*pi/3;
+          for(const y of [50,142]){
+            L(207,y,222,y,ink,2);L(258,y,273,y,ink,2);
+            C(222,y,3,gold);C(258,y,3,gold);
+            L(222,y,222+36*Math.cos(angle),y+(y>90?1:-1)*36*Math.sin(angle),gold,3);
+          }
+          if(progress>=.3)W(240,96,progress===1?Q+" μC":"Q",gold,17);
+        }else A(221,96,259,96,gold,3);
+      }
+    };
+  });
+
+  kit.field("meter-loading","替伏安法選接點和精度",v=>{
+    const load=[8,400,100][v],cap=v===2?2:1,ra=[8,2,.5],rv=[200,1000,5000];
+    function measure([pin,a,b]){
+      const cost=ra.indexOf(a)+rv.indexOf(b);
+      const observed=pin?1/(1/load+1/b):load+a;
+      return {cost,observed,error:100*(observed/load-1)};
+    }
+    return {
+      prompt:"用 V/I 量 "+load+" Ω 標準件，兩表升級合計最多 "+cap+
+        " 點。電壓表可跨整組或只跨標準件。使"+(v===2?"估值不能偏高，絕對誤差率 ≤2%。":"絕對誤差率 ≤1%。"),
+      hint:"電壓表取左孔時，把安培計的壓降也算進去。取右孔時，安培計也量到伏特計分走的電流。比較電阻相加和並聯造成的誤差。",
+      why:"大電阻適合讓安培計只量待測電流，小電阻則更怕安培計分走電壓。若能事先知道兩表內阻，怎麼把量到的偏差扣回來？",
+      axes:[{label:"取壓",start:1,choices:[[0,"左孔"],[1,"右孔"]]},
+        ...[ra,rv].map((row,i)=>({start:i?0:2,label:i?"V (Ω)":"A (Ω)",choices:row.map((r,k)=>[r,r+" Ω · "+k+" 點"])}))],
+      motion:{ms:3000,labels:["測試電壓從零開始","比較兩表分流","算出負載偏差"]},
+      gesture:"把上方金線拖到左右接孔，點 A、V 表換內阻。右側顯示花費與試測估值。回放時電源由 0 逐漸升到 1 V。",
+      action:"通電估阻",
+      aim(x,y,[p,a,b],g){
+        if(g.first)g.part=x>344?-1:y>104&&x>63&&x<146?1:x>198&&y<95?2:0;
+        if(g.part===0)return [0,x<104?0:1];
+        if(g.part===1&&g.first)return [1,(ra.indexOf(a)+1)%3];
+        if(g.part===2&&g.first)return [2,(rv.indexOf(b)+1)%3];
+        return null;
+      },
+      judge(s){
+        const {cost,observed,error}=measure(s),ok=cost<=cap&&Math.abs(error)<=(v===2?2:1)+1e-8&&(v!==2||error<=0);
+        return [ok,"V/I = "+fmt(observed)+" Ω · "+sign(error)+"% · "+cost+" 點。"+
+          (ok?"接法和電表等級都符合。":cost>cap?"點數不足。找出這種接法下真正影響 V/I 的那一支表。":
+          error>0?"安培計的壓降使估值偏高，降低它的內阻或移動取壓點。":
+          "伏特計偷走的電流也被計入，試試更大的伏特計內阻或改接。")];
+      },
+      draw({L,C,R,W,A,dim,steel,blue,mint,gold,ink,bg},s,tested,progress=1){
+        const [p,a,b]=s,{cost,observed}=measure(s),x=p?173:35;
+        // A 0..1 V sweep at the terminals. A measures the sum only with the inner tap.
+        const Req=load*b/(load+b),amp=progress/(a+(p?Req:load));
+        const V=p?Req*amp:progress,Iv=V/b,Ir=p?V/load:amp;
+        L(17,122,343,122,dim,4);
+        L(x,122,x,45,gold,3);L(x,45,318,45,gold,3);L(318,45,318,122,gold,3);
+        if(tested&&progress>0){
+          const arrow=(x1,y,x2,I,c)=>A(x1,y,x1+(x2-x1)*progress,y,c,1.5+4*I/(Ir+Iv));
+          arrow(42,122,72,amp,mint);arrow(x+1,45,220,Iv,blue);arrow(301,122,317,Ir,gold);
+          W(103,83,fmt(1000*amp)+" mA",mint,17);
+          W(177,20,fmt(V)+" V",blue,17);
+        }
+        for(const u of [35,173]){
+          C(u,122,9,bg,ink,2);if(u===x)C(u,122,6,gold);
+        }
+        R(201,103,97,38,bg,dim,5);W(250,122,load+" Ω",ink,18);
+        C(103,122,28,bg,mint,3);W(103,122,"A",mint,20);W(103,173,a+" Ω",mint,17);
+        C(250,45,26,bg,blue,3);W(250,45,"V",blue,20);W(250,86,b+" Ω",blue,17);
+        R(351,12,118,176,bg,steel,10);
+        W(410,43,cost+" / "+cap,cost>cap?gold:ink,20);W(410,100,"V/I (Ω)",dim,17);
+        W(410,145,tested&&progress>0?fmt(observed):"?",gold,19);
+      }
+    };
+  });
+
+  kit.field("rc-timer","讓雙門檻閃燈自己換路",v=>{
+    function cycle([lo,hi,tau]){
+      const on=tau*Math.log((10-lo)/(10-hi)),off=tau*Math.log(hi/lo);
+      return {on,off,T:on+off,duty:100*on/(on+off)};
+    }
+    return {
+      prompt:"充向 10 V 時亮，上門檻熄燈改放向 0 V，下門檻再亮。兩段 RC 相同。調到"+
+        ["亮暗等時，週期 2.77 ± 0.02 s。","亮 0.97 ± 0.02 s，亮燈占 64 ± 1%。",
+        "暗 2.69 ± 0.02 s，兩門檻相差 5 V。"][v],
+      hint:"亮的時候，距 10 V 的差按指數縮小。暗的時候則是電壓本身按指數縮小。時間都等於 RC 乘以起始差與終止差之比的自然對數。",
+      why:"改 RC 讓兩段時間等比例伸縮，亮燈比例卻只由門檻決定。若把兩門檻都往高電壓移，哪段會變長？",
+      axes:[{label:"下門檻（V）",start:3,choices:[1,2,3,4]},{label:"上門檻（V）",start:1,choices:[6,7,8,9]},
+        {label:"RC (s)",choices:[.5,1,1.5,2]}],
+      motion:{ms:3650,labels:["充電亮燈","讀第 2 秒亮暗","核對四秒波形"]},
+      gesture:"上下拖兩條虛線，在右邊換 RC。圖上顯示前 4 秒，綠色是充電亮燈期。",
+      action:"啟動閃燈",
+      aim(x,y,s,g){
+        if(g.first)g.part=x>348?2:y>83?0:1;
+        if(g.part===2)return [2,3-pick((y-42)/26,4)];
+        return [g.part,pick((153-y)/14-(g.part?6:1),4)];
+      },
+      judge(s){
+        const {on,off,T,duty}=cycle(s),ok=[Math.abs(on-off)<1e-8&&Math.abs(T-2.77)<=.02,
+          Math.abs(on-.97)<=.02&&Math.abs(duty-64)<=1,Math.abs(off-2.69)<=.02&&s[1]-s[0]===5][v];
+        return [ok,"亮 "+on.toFixed(3)+" s，暗 "+off.toFixed(3)+" s · T = "+T.toFixed(3)+" s · "+duty.toFixed(1)+"%。"+
+          (ok?"時間與門檻條件吻合。":v===2&&s[1]-s[0]!==5?"先把兩門檻的差調好，再變動整組的位置。":
+          v<2&&Math.abs(duty-[50,64][v])>1?"移動門檻調亮暗比例，單改 RC 不會改變比例。":
+          "比例或振幅已接近，試著用 RC 等比例伸縮時間。")];
+      },
+      draw({P,L,R,C,W,steel,gold,violet,mint,dim,ink,bg},s,tested,progress=1){
+        const [lo,hi,tau]=s,{on,T,duty}=cycle(s),Y=u=>153-14*u;
+        for(let j=0;j<=4;j++){
+          L(32+73*j,14,32+73*j,155,steel,1);
+          W(32+73*j,177,j+" s",dim,17);
+        }
+        for(const [u,c] of [[hi,mint],[lo,violet]]){
+          L(32,Y(u),330,Y(u),c,1.5,true);
+          C(327,Y(u),7,c,bg,1);W(16,Y(u),u,c,17);
+        }
+        const stop=tested?progress*4:4;
+        for(let t=0;t<stop;t+=T){
+          const draw=(start,end,c,read)=>{
+            if(start>=stop)return;
+            const len=Math.min(end,stop)-start;
+            P(dots(24,f=>[32+73*(start+f*len),Y(read(f*len))]),c,2.6);
+          };
+          draw(t,t+on,mint,u=>10-(10-lo)*Math.exp(-u/tau));
+          draw(t+on,t+T,violet,u=>hi*Math.exp(-u/tau));
+        }
+        W(411,17,"RC (s)",dim,17);
+        for(let j=0;j<4;j++){
+          const y=42+26*j,n=2-.5*j;
+          R(355,y-12,111,24,tau===n?gold:steel,bg,4);
+          W(411,y,n,tau===n?bg:ink,17);
+        }
+        if(tested){
+          const t=stop%T,lit=t<on,U=lit?10-(10-lo)*Math.exp(-t/tau):hi*Math.exp(-(t-on)/tau);
+          C(32+73*stop,Y(U),5,lit?gold:violet,bg,1);
+          C(353,165,10,lit?gold:bg,lit?gold:dim,2);
+          if(lit)for(let i=0;i<8;i++){
+            const a=i*pi/4;
+            L(353+13*Math.cos(a),165+13*Math.sin(a),353+17*Math.cos(a),165+17*Math.sin(a),gold,2);
+          }
+        }
+        W(420,165,tested?duty.toFixed(1)+"%":"?",mint,20);
+      }
+    };
+  });
+
+  kit.field("triboelectric","把摩擦電荷印成圖樣",v=>{
+    const pads=[[1,2,0,1],[-1,0,-1,-2]];
+    const face=(s,k)=>s[k+2]?pads[k].slice().reverse():pads[k];
+    function rub(s){
+      const q=Array(8).fill(0);
+      for(let k=0;k<2;k++)face(s,k).forEach((a,i)=>q[s[k]-1+i]+=a);
+      return q;
+    }
+    return {
+      prompt:"八格絕緣片起初中性。上下布各擦一次，數字是各處留在片上的 nC，可疊加且不擴散。"+
+        ["排出 +1、+2、−1、+1、−1、−2、0、0。","讓左四格合計 +3 nC，全片恰有五格帶電。",
+        "只讓第 3、8 格帶電，左正右負。"][v],
+      hint:"先看兩塊布的凹槽（0）。兩布重疊時，正負等量的接觸也能留下零。整片總電荷受兩塊布的轉移總量限制。",
+      why:"總電量為零，局部仍能有帶電斑塊。若把絕緣片換成一整塊孤立導體，再把兩塊布移遠，這種圖樣還留得住嗎？",
+      axes:["上布起格","下布起格"].map((label,i)=>({label,start:i?1:3,choices:series(1,5)})).concat(
+        ["上布","下布"].map((label,i)=>({label,start:i,choices:[[0,"原向"],[1,"翻轉"]]}))),
+      motion:{ms:3450,labels:["八格先歸零","上布擦完一遍","疊加下布的電荷"]},
+      gesture:"左右拖布條對準中央格子，點左邊的雙向箭頭翻轉布條。擦過後每格留下淨電量。每顆移動的負號代表 1 nC 的電子。",
+      action:"摩擦驗電",
+      aim(x,y,s,g){
+        if(g.first){
+          const k=y<100?0:1;
+          if(x<61)return [k+2,1-s[k+2]];
+          if(y>66&&y<134)return null;
+          g.k=k;g.grip=clip((x-69)/49-(s[k]-1),0,4);
+        }
+        if(g.k==null)return null;
+        return [g.k,pick((x-69)/49-g.grip,5)];
+      },
+      judge(s){
+        const q=rub(s),left=q.slice(0,4).reduce((a,b)=>a+b,0),n=q.filter(Boolean).length;
+        const ok=[q.join()==="1,2,-1,1,-1,-2,0,0",left===3&&n===5,n===2&&q[2]>0&&q[7]<0][v];
+        return [ok,"左四格 "+sign(left)+" nC，帶電 "+n+" 格（共 8 格）。"+
+          (ok?"電荷分布吻合，兩塊布的電量變化合計也是零。":v===0?"從正負最大的兩格開始對準，再檢查重疊區。":
+          v===1&&left!==3?"試著讓上布更多的正電留在左半。":
+          "比較兩條布的方向。重疊區每抵銷一格，帶電格數就少一格。")];
+      },
+      draw({L,R,C,W,blue,red,mint,dim,gold,steel,ink,bg},s,tested,progress=1){
+        const q=progress===1?rub(s):Array(8).fill(0);
+        [0,1].forEach(k=>{
+          const x=69+(s[k]-1)*49,y=34+132*k,c=k?blue:red;
+          R(11,y-22,45,44,bg,gold,7);W(33,y,"↔",gold,24);
+          R(x,y-24,196,48,bg,c,6);
+          face(s,k).forEach((n,j)=>{
+            const u=x+24+49*j;
+            if(j)L(u-24,y-22,u-24,y+22,steel,1);
+            W(u,y,sign(n),c,19);
+            L(u,y+(k?-24:24),u,y+(k?-37:37),c,1.5,true);
+            if(tested){
+              const phase=progress*8-4*k-j;
+              if(progress<1&&phase>=1)q[s[k]-1+j]+=n;
+              if(phase>=0&&phase<1){
+                R(u-21,y-20,42,40,"none",gold,3);
+                for(let t=0;t<Math.abs(n);t++){
+                  const h=k?125+17*phase:75-17*phase;
+                  const a=n>0?h:k?267-h:133-h;
+                  C(u+(t-(Math.abs(n)-1)/2)*14,a,5,blue,bg,1);
+                  L(u+(t-(Math.abs(n)-1)/2)*14-2.5,a,u+(t-(Math.abs(n)-1)/2)*14+2.5,a,bg,1.7);
+                }
+              }
+            }
+          });
+        });
+        q.forEach((m,j)=>{
+          const x=69+j*49,c=!tested?dim:m>0?red:m<0?blue:mint;
+          R(x+1,76,46,48,steel,c,5);
+          W(x+24,100,tested?sign(m):j+1,c,19);
+        });
+      }
+    };
+  });
+
+  kit.field("current-balance","追蹤磁力傳到哪一座秤",v=>{
+    const seats=[[0,"秤 A"],[1,"秤 B"],[2,"外架"]];
+    function load([wire,mag,I],dir){
+      const m=[0,0,0];
+      m[wire]+=24+5*I*dir;m[mag]+=80-5*I*dir;
+      return m;
+    }
+    return {
+      prompt:"線架 24 g、磁架 80 g，線長 20 cm，垂直 0.25 T，正接時導線受力向下，g=10 m/s²。"+
+        ["正接 A 39 g，B 65 g。","反接時兩秤總和不變，A 減 B 的差增加 40 g。",
+        "A 恆為 0，B 正接 34 g、反接 14 g。"][v],
+      hint:"每安培磁力 0.05 N，相當於秤上 5 g。兩架受力相反。先弄清楚兩個力透過哪些架腳傳給哪一座秤。",
+      why:"同一座秤同時托起導線與磁鐵時，兩個磁力在秤上互相抵銷。若想直接用秤量磁力，該把哪個物件交給外架支撐？",
+      axes:[{label:"線架腳",choices:seats},{label:"磁架腳",choices:seats},
+        {label:"電流（A）",choices:series(1,4)}],
+      motion:{ms:3250,labels:["先秤靜重","正接量兩架負載","反向再比較"]},
+      gesture:"把上方兩架分別拖到下方 A、B 秤或外架。點右側電流鈕切換，送驗後同時記錄正反接。",
+      action:"換向秤重",
+      aim(x,y,[a,b,I],g){
+        if(g.first){
+          if(y>105)return null;
+          if(x>352)return [2,I%4];
+          g.k=x<188?0:1;
+          return [g.k,g.values[g.k]];
+        }
+        if(g.k==null||y<90)return null;
+        return [g.k,pick((x-80)/160,3)];
+      },
+      judge(s){
+        const [a,b]=load(s,1),[p,q]=load(s,-1);
+        const ok=[a===39&&b===65,p+q===a+b&&p-q-a+b===40,a+p===0&&b===34&&q===14][v];
+        return [ok,"A/B："+a+"/"+b+" g → "+p+"/"+q+" g。"+
+          (ok?"架腳把作用力和反作用力傳到正確的位置。":s[0]===s[1]?
+          "兩種力一起傳到同一處，磁力變化被抵銷。":v===1?
+          "總和不變時，讓兩秤各接一架，再比較反接後哪座變重。":"取正反接的平均，先查每座秤實際托住哪一架。")];
+      },
+      draw({L,A,C,W,R,P,blue,red,steel,dim,gold,mint,ink,bg},s,tested,progress=1){
+        const forward=load(s,1),reverse=load(s,-1),dir=tested?(progress<.5?2*progress:3-4*progress):1;
+        const reading=load(s,dir),I=s[2]*dir;
+        R(30,15,132,67,bg,blue,8);
+        L(45,39,146,39,blue,6);if(I)A(I>0?66:118,39,I>0?118:66,39,ink,3);W(96,65,"24 g",blue,17);
+        R(210,15,132,67,bg,red,8);
+        R(243,24,22,24,red,"none",1);R(287,24,22,24,blue,"none",1);
+        L(254,48,298,48,steel,7);W(276,65,"80 g",red,17);
+        R(366,26,98,45,gold,bg,12);W(415,49,(tested?sign(Math.round(I*1000)/1000):s[2])+" A",bg,17);
+        if(tested){
+          A(174,49-7*I,174,49+7*I,blue,3);
+          A(198,49+7*I,198,49-7*I,red,3);
+        }
+        for(let j=0;j<2;j++){
+          const x=96+180*j,u=80+160*s[j]+(j?18:-18),c=j?red:blue;
+          L(x,83,u,112,c,3);R(u-12,109,24,9,c,"none",3);
+        }
+        for(let k=0;k<3;k++){
+          const x=80+160*k;
+          R(x-72,119,144,69,bg,k===2?dim:mint,8);
+          W(x,139,["A","B","—"][k],k===2?dim:mint,18);
+          if(k!==2)W(x,168,tested?(progress===1?forward[k]+" / "+reverse[k]:fmt(reading[k]))+" g":"?",ink,17);
+          else for(let j=-3;j<=3;j++)L(x+j*16-6,174,x+j*16+6,158,dim,2);
+        }
+      }
+    };
+  });
+
+  kit.field("em-polarization","用兩片偏振片打通正交光路",v=>{
+    const throughput=(s,angle=0)=>{
+      let fraction=1;
+      return [...s,90].map(n=>{
+        const gain=Math.cos((n-angle)*pi/180)**2;
+        fraction*=gain<1e-12?0:gain;
+        angle=n;
+        return fraction*100;
+      });
+    };
+    return {
+      prompt:"線偏振光依序經可轉的 A、B 和固定 90° 檢偏片，皆理想。"+
+        ["入射為 0°，讓末端至少留下原功率的 40%。",
+        "入射為 0°，過 A 恰剩一半，末端至少保留原功率 34%。",
+        "0° 入射至多通過 7%，改 45° 入射至少通過 68%，中途不動兩片。"][v],
+      hint:"每片讓電場沿透光軸投影，功率乘上夾角的 cos²。過片後偏振方向也變了，下一次要用哪兩個方向的夾角？",
+      why:"多放一片偏振片有時反而讓末端更亮。若把 90° 的轉角均分給越來越多片理想偏振片，總透射率會趨向哪個值？",
+      axes:["A (°)","B (°)"].map(label=>({label,choices:series(0,165,15),rail:true})),
+      motion:{ms:3450,labels:v===2?["水平偏振入射","記下第一組輸出","換 45° 入射再比"]:["標出入射偏振","逐片投影電場","比較透過功率"]},
+      gesture:"在兩個圓片上拖動金色透光軸，從水平逆時針量角。下方為剩餘百分比。"+(v===2?"綠字看 0° 入射，藍字看 45°。":""),
+      action:"透光測試",
+      aim(x,y,s,g){
+        if(g.first)g.k=x<162?0:x<316?1:2;
+        if(g.k===2)return null;
+        const dx=x-86-153*g.k,dy=89-y;
+        if(Math.hypot(dx,dy)<8)return null;
+        return [g.k,(Math.round(Math.atan2(dy,dx)*12/pi)+12)%12];
+      },
+      judge(s){
+        const [a,b,c]=throughput(s),other=throughput(s,45)[2];
+        const ok=[c>=40,Math.abs(a-50)<1e-8&&c>=34,c<=7&&other>=68][v];
+        return [ok,"0° → "+[a,b,c].map(u=>u.toFixed(1)+"%").join(" · ")+(v===2?" / 45° → "+other.toFixed(1)+"%":"")+"。"+
+          (ok?"逐片投影符合要求。":v===2?"改變 A 能區分兩種入射方向，再用 B 降低通往 90° 的損耗。":
+          v===1&&Math.abs(a-50)>1e-8?"先讓第一片的振幅投影平方等於一半。":
+          "找出相鄰方向轉得最急的位置，試著把轉角分攤開。")];
+      },
+      draw({L,C,P,A,W,gold,blue,steel,dim,mint,bg,ink},s,tested,progress=1){
+        const traces=[throughput(s),throughput(s,45)];
+        const row=v===2&&progress>.5?1:0,stage=3*(v===2?progress*2-row:progress);
+        [...s,90].forEach((degrees,j)=>{
+          const x=86+153*j,a=degrees*pi/180,c=j===2?dim:gold;
+          const p=(r,h=0)=>[x+r*Math.cos(a)-h*Math.sin(a),89-r*Math.sin(a)-h*Math.cos(a)];
+          C(x,89,54,"#152c42",steel,4);
+          for(let h=-42;h<=42;h+=12){
+            const r=Math.sqrt(50*50-h*h);
+            L(...p(-r,h),...p(r,h),steel,2);
+          }
+          L(...p(-49),...p(49),c,4);
+          if(j<2){C(...p(49),7,c,bg,1);C(...p(-49),7,c,bg,1);A(x+58,89,x+94,89,blue,3);}
+          W(x,16,["A","B","C"][j]+" · "+degrees+"°",c,17);
+          if(tested&&stage>=j){
+            const h=clip(stage-j,0,1),oldAngle=(j?s[j-1]:45*row)*pi/180;
+            // Retain the sign of each field projection. Taking a square
+            // root of the measured power would erase a sign reversal.
+            let r0=42;
+            for(let i=0;i<j;i++)r0*=Math.cos((s[i]-(i?s[i-1]:45*row))*pi/180);
+            const r1=r0*Math.cos(a-oldAngle),v1=p(r1),v0=[x+r0*Math.cos(oldAngle),89-r0*Math.sin(oldAngle)];
+            const u=v0[0]+h*(v1[0]-v0[0]),w=v0[1]+h*(v1[1]-v0[1]),color=row?blue:mint;
+            if(Math.abs(r0)>1e-9){
+              L(...v0,...v1,ink,1.5,true);
+              if(Math.hypot(u-x,w-89)>1e-9){
+                L(2*x-u,178-w,u,w,color,4);
+                C(u,w,5,color,bg,1);
+              }
+            }
+          }
+          const label=k=>traces[k][j].toFixed(1)+"%";
+          W(x,161,tested&&(row===1||stage>=j+1)?label(0):"?",mint,17);
+          if(v===2)W(x,184,tested&&row===1&&stage>=j+1?label(1):"?",blue,17);
+        });
+      }
+    };
+  });
+
+  kit.field("rutherford","用環形光闌篩出散射角",v=>{
+    const k=[3,2,4][v],rate=[40,24,65][v];
+    const angles=([a,b],r)=>[2*Math.atan(r/b),2*Math.atan(r/a)].map(z=>z*180/pi);
+    return {
+      prompt:"半徑 10 的均勻圓束對準單核，θ = 2 arctan(k/b)，b 為入射偏距。"+
+        ["k=3，角度全在 45°～90°，保留至少 40%。","k=2，角度全在 30°～50°，保留至少 24%。",
+        "k=4 時全 ≥45°，k=2 時全 ≤60°，各保留 ≥65%。"][v],
+      hint:"環帶內沿半徑決定最大散射角，外沿決定最小角。用環面積除以圓面積算保留比例。",
+      why:"若以同樣寬度在不同半徑取樣，外圈會收到更多粒子。這如何幫你解釋大角度散射比小角度更稀少？",
+      axes:[{label:"內半徑",choices:series(1,5)},{label:"外半徑",choices:series(6,10),start:4}],
+      motion:{ms:3100,labels:["從環帶內緣開始","掃過一半面積","對應完整角域"]},
+      gesture:"拖金色內緣與藍色外緣選入射環。右圖從水平向右量角，顯示通過的散射範圍。",
+      action:"取樣散射",
+      aim(x,y,[a,b],g){
+        if(g.first&&x>207)return null;
+        const r=Math.hypot(x-105,y-100)/8;
+        if(g.first)g.part=r<(a+b)/2?0:1;
+        if(g.part==null)return null;
+        return [g.part,pick(r-(g.part?6:1),5)];
+      },
+      judge(s){
+        const [a,b]=s,[lo,hi]=angles(s,k),[l,h]=angles(s,2),share=b*b-a*a;
+        const tooFar=lo<[45,30,45][v]-1e-8,tooNear=[hi>90+1e-8,hi>50,h>60][v];
+        const ok=!tooFar&&!tooNear&&share>=rate;
+        const span=(u,z)=>u.toFixed(1)+"°～"+z.toFixed(1)+"°";
+        return [ok,span(lo,hi)+(v===2?" / "+span(l,h):"")+" · "+share+"%。"+
+          (ok?"散射角和通量同時達標。":tooFar?"最小角太小，擋掉最外側的粒子。":
+          tooNear?"最大角太大，遮住更多靠近核心的粒子。":"角度已符合，試著增加環面積。")];
+      },
+      draw({L,C,W,P,A,blue,mint,gold,ink,dim,steel,bg,violet},s,tested,progress=1){
+        const [a,b]=s;
+        C(105,100,80,steel,dim,2);C(105,100,b*8,"#175649",blue,3);C(105,100,a*8,bg,gold,3);
+        for(let j=1;j<=10;j++)C(105+8*j,100,2,ink);
+        C(105,100,4,gold);C(105-8*a,100,6,gold);C(105,100-8*b,6,blue);
+        const pt=(r,t)=>[343+r*Math.cos(t*pi/180),133-r*Math.sin(t*pi/180)];
+        P(dots(40,t=>pt(110,180*t)),steel,2);
+        for(let j=0;j<=180;j+=15)L(...pt(102,j),...pt(110,j),dim,1.5);
+        A(219,133,465,133,dim,2);C(343,133,5,gold);
+        const radius=Math.sqrt(a*a+progress*(b*b-a*a));
+        if(tested)C(105,100,radius*8,"none",ink,1.8);
+        if(tested)(v===2?[k,2]:[k]).forEach((K,j)=>{
+          const [lo,hi]=angles([a,radius],K),r=j?66:92,c=j?violet:mint;
+          for(let i=0;i<=6;i++){
+            const u=Math.sqrt(a*a+i*(radius*radius-a*a)/6);
+            L(343,133,...pt(r,2*Math.atan(K/u)*180/pi),c,1.5);
+          }
+          P(dots(24,t=>pt(r,lo+(hi-lo)*t)),c,4);
+          C(...pt(r,lo),4,ink,bg,1);
+        });
+        W(345,172,"T = "+fmt((b*b-a*a)*(tested?progress:1))+"%",ink,20);
+      }
+    };
+  });
+
+  kit.field("radiation-shielding","用穿透投影重建四格材料",v=>{
+    const background=v===1?4:0;
+    const target=[[8,32,16,16,48.03],[20,20,8,68,22.02],[64,4,16,16]][v];
+    const rays=["→1","→2","↓1","↓2",v===1?"↙":"↘"];
+    function counts([a,b,c,d]){
+      const depth=[a+b,c+d,a+c,b+d];
+      if(v!==2)depth.push(Math.SQRT2*(v?b+c:a+d));
+      return depth.map(n=>128*2**(-n)+background);
+    }
+    return {
+      prompt:"模擬窄束入射 128，背景 "+background+"。每格標穿過一邊長的半值層數。復原四格，使各束符合白字（±0.05）。"+
+        (v===2?"已知左下格最厚。":"斜束過對角，每格路徑為邊長的 √2 倍。"),
+      hint:"先扣背景。每減半一次就多一個半值層。橫向和縱向只能知道兩格的和，還需哪個線索才能分配到單格？",
+      why:"不同內部構造能給相同的橫向、縱向投影。若切成更多小格，要加哪些方向的資料才容易分辨？",
+      axes:["左上","右上","左下","右下"].map(label=>({label,choices:series(0,3)})),
+      motion:{ms:3800,mid:v===2?.5:.4,labels:v===2?["沿水平方向入射","取得兩個橫向投影","用縱向投影重建"]:["從第一行入射","核對兩個橫向投影","補最後一條斜束"]},
+      gesture:"點格子換材料。→ 從上往下編號，↓ 從左往右編號。試射後右欄為預期計數。下方線段表示扣除背景後的訊號。",
+      action:"投影比對",
+      aim(x,y,s,g){
+        if(!g.first||x>205)return null;
+        const k=(x<111?0:1)+(y<102?0:2);
+        return [k,(s[k]+1)%4];
+      },
+      judge(s){
+        const m=counts(s),bad=m.findIndex((n,k)=>Math.abs(n-target[k])>.05);
+        const ok=bad<0&&(v!==2||s[2]>Math.max(s[0],s[1],s[3]));
+        return [ok,m.map(n=>Math.round(n*100)/100).join("、")+"。"+
+          (ok?"各束都吻合，四格的分配已確定。":bad<0?"橫縱都通過，但左下還不是最厚。試沿兩條對角線一增一減。":
+          bad===4?"橫縱都通過。沿一組對角同加一層、另一組同減，橫縱總和仍不變。":
+          rays[bad]+(m[bad]>target[bad]?" 太亮，增加這條路徑的半值層數。":" 太暗，減少這條路徑的半值層數。"))];
+      },
+      draw({L,A,R,W,steel,ink,mint,dim,blue,bg,gold},s,tested,progress=1){
+        const m=counts(s),step=progress*m.length;
+        for(let k=0;k<2;k++){
+          A(11,65+75*k,203,65+75*k,dim,2);
+          A(73+75*k,10,73+75*k,190,dim,2);
+        }
+        s.forEach((n,k)=>{
+          const x=73+75*(k%2),y=65+75*Math.floor(k/2);
+          R(x-36,y-36,72,72,["#102032","#193756","#25597a","#2f7194"][n],blue,5);
+          for(let j=0;j<n;j++)L(x-22+22*j,y+25,x-10+22*j,y+13,dim,3);
+
+        });
+        if(v!==2){
+          const a=v?194:28,b=v?28:194;
+          A(a,20,v?172:50,42,gold,3);A(v?50:172,164,b,186,gold,3);
+          L(v?133:89,81,v?89:133,125,gold,2,true);
+        }
+        R(222,10,245,180,bg,steel,8);
+        target.forEach((wanted,j)=>{
+          const y=31+j*34;
+          W(257,y,rays[j],j===4?gold:dim,17);
+          const f=clip(step-j,0,1),active=step>=j&&step<j+1;
+          if(tested&&(f||active)){
+            const [a,b]=[[0,1],[2,3],[0,2],[1,3],v?[1,2]:[0,3]][j];
+            const depth=(s[a]*Math.min(1,2*f)+s[b]*Math.max(0,2*f-1))*(j===4?Math.SQRT2:1);
+            const passed=128*2**(-depth);
+            L(289,y+13,289+156*passed/128,y+13,active?gold:mint,3);
+            if(active){
+              // Keep the beam on the same centre line as its entry arrow.
+              const spot=q=>j<2?[35.5+150*q,65+75*j]:
+                j<4?[73+75*(j-2),27.5+150*q]:[v?185.5-150*q:35.5+150*q,27.5+150*q];
+              const [x,h]=spot(f);
+              L(...spot(0),x,h,gold,1.6,true);
+              R(x-3,h-3,6,6,gold,bg,3);
+            }
+          }
+          W(333,y,wanted,ink,18);W(420,y,tested&&f===1?Number(m[j].toFixed(2)):"?",mint,17);
+        });
+        s.forEach((n,k)=>{
+          const x=73+75*(k%2)+(v===1?-18:18),y=48+75*Math.floor(k/2);
+          R(x-12,y-13,24,26,["#102032","#193756","#25597a","#2f7194"][n],"none",1);
+          W(x,y,n,ink,23);
+        });
+      }
+    };
+  });
+
+  kit.field("geiger-statistics","從錯時的脈衝找真正符合事件",v=>{
+    const delays=[[2,3,2,4,3],[-4,-1,-2,-5,-3],[3,5,4,1,5]][v];
+    const min=v===2?4:5,rate=v===1?500:1000;
+    const X=t=>22+4.9*(t+2);
+    function measure([shift,half]){
+      const hits=delays.map(d=>Math.abs(d+shift)<=half);
+      return {hits,n:hits.filter(Boolean).length,random:2e-6*half*rate*1000};
+    }
+    return {
+      prompt:"五對校準脈衝，B−A 為 "+delays.join("、")+" μs。獨立背景每秒 "+rate+
+        "、1000 次。調 B 和符合窗，收至少 "+min+" 對，背景偶合每秒期望值 ≤2。",
+      hint:"窗半寬 h 包含邊界。時間差加上 B 的平移量後須落在 ±h。每個 A 背景脈衝附近都有長 2h 的機會碰到 B，換成秒再乘兩個背景率。",
+      why:"縮窄符合窗能壓低偶然配對，卻也會漏掉抖動較大的真事件。若兩路背景率都加倍，維持相同偶合率要把窗寬改成幾分之一？",
+      axes:[{label:"B 平移（μs）",choices:series(-6,6),rail:true,start:6},
+        {label:"半窗 h（μs）",choices:series(.5,3,.5)}],
+      motion:{ms:3300,labels:["從原始脈衝開始","平移 B 路","逐窗核對事件"]},
+      gesture:"左右移動下排 B 時軸，拖上排金色窗緣改半寬。試配後連線表示收進窗內的脈衝對。",
+      action:"時間配對",
+      aim(x,y,s,g){
+        if(g.first)g.part=y>92?0:1;
+        if(g.part===0)return [0,pick(g.values[0]+(x-g.x)/4.9+6,13)];
+        const pos=X(10),j=pick((x-pos)/(16*4.9),5);
+        return [1,pick(Math.abs(x-X(10+16*j))/2.45-1,6)];
+      },
+      judge(s){
+        const {n,random}=measure(s),ok=n>=min&&random<=2+1e-9;
+        return [ok,"命中 "+n+" / 5，偶合期望 "+fmt(random)+" /s。"+
+          (ok?"配對數和偶合率都符合。":random>2?"背景碰巧配對太多，先縮窄窗。":
+          "比較所有時間差，試著用同一個平移量把大部分差值移近零。")];
+      },
+      draw({L,C,R,P,W,mint,blue,steel,bg,dim,gold,ink},s,tested,progress=1){
+        const [shift,h]=s,{hits,random}=measure(s);
+        const offset=tested?shift*Math.min(1,2*progress):shift;
+        const now=-2+90*Math.max(0,progress*2-1);
+        let n=0;
+        L(11,73,463,73,dim,1.5);L(11,140,463,140,dim,1.5);
+        W(23,35,"A",gold,19);W(457,154,"B",blue,19);
+        delays.forEach((d,k)=>{
+          const t=10+16*k,x=X(t),z=X(t+d+offset);
+          R(x-4.9*h,33,9.8*h,49,"#473b2b",gold,2);
+          L(x,73,x,43,ink,2);
+          P([[z-6,140],[z,106],[z+6,140]],blue,2,steel,true);
+          if(tested&&hits[k]&&now>=Math.max(t,t+d+shift)){
+            n++;L(x,75,z,106,mint,3,true);
+          }
+          W(x,17,sign(Math.round((d+offset)*10)/10),ink,17);
+        });
+        if(tested&&progress>=.5)L(X(now),51,X(now),139,ink,2);
+        W(109,172,"±"+h+" μs",gold,18);
+        W(248,172,tested?n+" / 5":"?",mint,18);
+        W(388,172,tested?fmt(random)+" /s":"?",blue,18);
+      }
+    };
+  });
+
+  kit.field("nuclear-chain-reaction","同樣的平均，不同的中斷機率",v=>{
+    const roots=v===2?2:1;
+    function branch([a,b]){
+      const c=8-a-b,mean=(c+2*b)/8;
+      let p=0;
+      const risks=[1,2,3].map(()=>{
+        p=(a+c*p+b*p*p)/8;
+        return 100*p**roots;
+      });
+      return {mean,risks};
+    }
+    return {
+      prompt:"抽象分枝模型中，每個事件獨立抽八等格之一，數字是下一代事件數。"+
+        ["由 1 個起，每個平均生 1 個，第 3 代全空機率 46～50%。",
+        "由 1 個起，每個平均生 1.125 個，第 2 代全空機率至少 45%。",
+        "由 2 個起，每個平均生 0.875 個，第 3 代全空機率 27～29%。"][v],
+      hint:"先從單一起點計算。若上一層全空機率為 p，抽到 0、1、2 時分別貢獻 1、p、p²。從 p=0 逐代取加權平均。兩個獨立起點要同時全空。",
+      why:"平均數只描述重複很多次後的平均走勢。若把兩個 1 換成一個 0 和一個 2，平均數不動，短期中斷的機率會怎麼變？",
+      axes:[{label:"零後繼格數",choices:series(0,4)},{label:"雙後繼格數",choices:series(0,4)}],
+      motion:{ms:3600,mid:0.6666666666666666,labels:["檢視八格機率","推到第二代","合計第三代中斷率"]},
+      gesture:"從圓盤頂端往下撥。左半調 0 格，右半調 2 格，剩下是 1 格。μ 為平均後繼數。",
+      action:"推算三代",
+      aim(x,y,s,g){
+        if(g.first&&x>219)return null;
+        if(g.first)g.k=x<106?0:1;
+        if(g.k==null)return null;
+        return [g.k,pick(Math.atan2(Math.abs(x-106),100-y)*4/pi,5)];
+      },
+      judge(s){
+        const {mean,risks:p}=branch(s),m=[1,1.125,.875][v];
+        const ok=mean===m&&[p[2]>=46&&p[2]<=50,p[1]>=45,p[2]>=27&&p[2]<=29][v];
+        return [ok,"μ = "+mean+"。各代全空機率 "+p.map(n=>n.toFixed(2)+"%").join("、")+"。"+
+          (ok?"平均數和中斷機率都符合。":mean!==m?"先看 2 格比 0 格多幾格，差額決定平均數。":
+          "平均已正確。同時增減一格 0 和一格 2，再比較全空機率。")];
+      },
+      draw({C,L,P,W,R,blue,mint,gold,red,steel,dim,ink,bg},s,tested,progress=1){
+        const {mean,risks}=branch(s),stage=progress*3;
+        const pt=(u,r)=>[106+r*Math.sin(u*pi/4),100-r*Math.cos(u*pi/4)];
+        for(let j=0;j<8;j++){
+          const n=j<s[1]?2:j>=8-s[0]?0:1,c=[red,steel,blue][n];
+          const band=[...dots(10,t=>pt(j+t,87)),...dots(10,t=>pt(j+1-t,44))];
+          P(band,bg,2,c,true);W(...pt(j+.5,66),n,n===1?ink:bg,21);
+        }
+        W(106,84,"μ",dim,17);W(106,110,mean,ink,18);
+        const left=pt(-s[0],89),right=pt(s[1],89);
+        if(Math.abs(left[0]-right[0])<1&&Math.abs(left[1]-right[1])<1){
+          left[0]-=5.5;right[0]+=5.5;
+        }
+        C(...left,5,red,bg,1);C(...right,5,blue,bg,1);
+        risks.forEach((p,k)=>{
+          const y=42+58*k;
+          W(242,y,k+1,dim,18);
+          R(263,y-15,197,30,bg,steel,5);
+          const t=clip(stage-k,0,1);
+          if(tested&&stage>=k){
+            // Sum equiprobable outcomes for one root before combining independent roots.
+            const prev=k?(risks[k-1]/100)**(1/roots):0;
+            let prob=0;
+            for(let j=0;j<8;j++){
+              const d=j<s[1]?2:j>=8-s[0]?0:1,f=clip(t*8-j,0,1);
+              const part=(d===0?1:prev**d)*f/8;
+              const left=195*prob**roots;
+              prob+=part;
+              if(part>0)R(264+left,y-13,Math.max(0,195*prob**roots-left),26,
+                ["#763a40","#185143","#214772"][d],"none",0);
+              if(f>0&&f<1)P(dots(10,h=>pt(j+h,84)),gold,4);
+            }
+            if(t<1)L(264,y+18,264+195*t,y+18,gold,2);
+          }
+          W(361,y,tested&&t===1?p.toFixed(2)+"%":"?",mint,18);
+        });
+      }
+    };
+  });
+
+})(window.ProbeLab);

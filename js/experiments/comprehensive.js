@@ -366,8 +366,11 @@
       AP.hand(ctx, mid.x, mid.y + 46 * s + ww * 0.8 + 2, 1, 0.9 * s, { ang: -Math.PI / 2 });
       if (W >= 560) D.text(ctx, "手托住砝碼 · 按播放放手", mid.x + ww / 2 + 12 * s, mid.y + 46 * s + ww * 0.4, { color: PL.col("text-dim"), size: 11 });
     }
-    st.geo = { base: tTop - 2, off: 46 * s + ww * 0.4, max: target * 2.5 + 14 * s, W, s, rTable: 60 * s };
-    if (st.grips) { st.grips[0].place(mid.x, mid.y + 46 * s + ww * 0.4); st.grips[1].place(Math.min(bx1 + 60 * s, W - 20 * s), tTop + 30 * s); }
+    // At full span the support is only 60s from the edge. Leave the grab
+    // ring and its label inside, using the same offset for the inverse drag.
+    const rTable = Math.max(0, 60 * s - 26);
+    st.geo = { base: tTop - 2, off: 46 * s + ww * 0.4, max: target * 2.5 + 14 * s, W, s, rTable };
+    if (st.grips) { st.grips[0].place(mid.x, mid.y + 46 * s + ww * 0.4); st.grips[1].place(bx1 + rTable, tTop + 30 * s); }
     // 砝碼尚由手托住時，標成靜載預測，與播放後的瞬間受力顏色區分。
     const bw = W * .21, bx = W - 20 * s, by = 32 * s;
     for (const [i, value, col, name] of [[0, fmax, "#d45040", "上弦"], [1, web, "#337bcb", "斜桿"]]) {

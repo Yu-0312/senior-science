@@ -2,7 +2,7 @@
 /* Generate lightweight catalog views from the same *initial* 3D geometry used
    by the lab. Deliberately exclude labels, saved observations and solutions.
    Development only. From the repo root with Playwright + Chromium installed:
-     node tools/render-instruments.js [id ...]
+     node tools/render-instruments.js [--field] [id ...]
    No server, external resources or network required. */
 "use strict";
 const fs=require("node:fs"),assert=require("node:assert/strict");
@@ -30,26 +30,38 @@ const portrait={
   "bohr-hydrogen":[-10,8],"nuclear-chain-reaction":[-39,13],
 };
 async function generate(){
-  const ids=process.argv.slice(2);
+  const field=process.argv.includes("--field");
+  const ids=process.argv.slice(2).filter(s=>s!=="--field");
   const browser=await require("playwright").chromium.launch({args:["--enable-unsafe-swiftshader"]});
   try{
     const page=await browser.newPage({offline:true,serviceWorkers:"block"});
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
-    const files=fs.readdirSync("js/missions").filter(x=>x.endsWith("-solids.js")).sort();
+    const files=fs.readdirSync("js/missions").filter(x=>x.endsWith("-solids.js")&&x.startsWith("field-")===field).sort();
+    if(field)files.unshift("mech.js","wave.js","em.js","field.js",...files.map(f=>f.replace("-solids.js",".js")));
     await page.addScriptTag({path:"js/vendor/three-lab.min.js"});
     for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","spatial","hardware"]
       .map(n=>n+".js").concat(files))await page.addScriptTag({path:"js/missions/"+f});
     assert.deepEqual(errors,[]);
-    const models=await page.evaluate(()=>[...ProbeLab.spatial.models.keys()].sort());
-    const folder="icons/benches/";
+    const models=await page.evaluate(()=>[...ProbeLab.spatial.models.keys()].map(id=>id.replace(/^field-/,"")).sort());
+    const folder=field?"icons/field/":"icons/benches/";
     fs.mkdirSync(folder,{recursive:true});
     let count=0,size=0;
     for(const id of ids.length?ids:models){
       assert(models.includes(id),"No model for "+id);
-      const url=await page.evaluate(([id,angle])=>{
-        const {spatial:B,studio:S}=ProbeLab,l=S.labs.get(id);
-        const model=B.build(id,S.frame(l,l.initial)),display=B.create();
+      const url=await page.evaluate(([id,angle,field])=>{
+        const {spatial:B,studio:S,fieldwork:F}=ProbeLab;
+        function initial(){
+          if(!field){
+            const l=S.labs.get(id);
+            return B.build(id,S.frame(l,l.initial));
+          }
+          const spec=F.labs.get(id).scenarios[0];
+          const q=ProbeLab.inputs(spec,F.initial(spec));
+          const controls=new Map(spec.axes.map((axis,i)=>["a"+i,{label:axis.label,kind:"drag",apply:true,index:i}]));
+          return B.build("field-"+id,{state:{base:{v:0,q,t:0,sent:false},prior:[]},controls});
+        }
+        const model=initial(),display=B.create();
         const w=640,h=320,dpr=3;
         const camera=angle?{...model.camera,az:angle[0],el:angle[1]}:model.camera;
         display.paint(model,{...camera,width:w,height:h,dpr});
@@ -85,7 +97,7 @@ async function generate(){
         }
         ctx.putImageData(frame,0,0);
         return art.toDataURL("image/webp",.9);
-      },[id,portrait[id]]);
+      },[id,field?null:portrait[id],field]);
       assert(url.startsWith("data:image/webp;base64,"));
       const data=Buffer.from(url.split(",")[1],"base64");
       fs.writeFileSync(folder+id+".webp",data);

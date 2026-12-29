@@ -17,7 +17,7 @@
     if(active && key!==active.key)active.close();
     if(!active && key && key===recent?.key && recent.url===location.href){
       const launch=recent.anchor.isConnected?recent.anchor:
-        Array.from(document.querySelectorAll("[data-instrument]")).find(a=>a.href===recent.path);
+        Array.from(document.querySelectorAll("[data-instrument],[data-field-invite]")).find(a=>a.href===recent.path);
       launch?.click();
     }
   });
@@ -36,13 +36,53 @@
     img.src=window.PhysicsLabSite.artwork(id,root);
     return img;
   }
+  // The challenge names and photos are optional. Register a working link
+  // immediately, even when the small title index is not cached yet.
+  let index;
+  function titles(root){
+    if(window.PhysicsFieldIndex)return Promise.resolve(window.PhysicsFieldIndex);
+    if(!index)index=new Promise(resolve=>{
+      const script=document.createElement("script");
+      script.src=root+"js/missions/field-index.js?v="+window.PhysicsLabSite.build;
+      script.onload=()=>resolve(window.PhysicsFieldIndex);
+      script.onerror=()=>{index=null;resolve(null);};
+      document.head.append(script);
+    });
+    return index;
+  }
+  function offer(parent,id,root=""){
+    if(!catalog.has(id))return;
+    const a=el("a","field-invite",parent);
+    bind(a,id,{root,field:true});
+    const lines=el("span","field-invite-copy",a);
+    el("span","",lines,"応用実験");
+    const name=el("strong","",lines,"発見を別の場面で試す");
+    const arrow=el("span","field-invite-arrow",a,"→");
+    arrow.setAttribute("aria-hidden","true");
+    titles(root).then(data=>{
+      const lab=data?.get(id);
+      if(!lab)return;
+      name.textContent=lab.title;
+      a.title=lab.title;
+      if(lab.solid){
+        const photo=el("img","field-invite-art",null);
+        photo.alt="";photo.width=144;photo.height=72;photo.decoding="async";
+        photo.onerror=()=>photo.remove();
+        photo.src=window.PhysicsLabSite.artwork(id,root,true);
+        a.prepend(photo);
+      }
+    });
+    return a;
+  }
   function bind(a,id,opts={}){
     if(!catalog.has(id))return a;
-    const path=(opts.root||"")+"missions.html?view=3d#"+id+(opts.parts?"/parts":opts.demo?"/demo":"/studio");
+    const part=opts.field?(opts.demo?"/teach-field/1/start":"/transfer"):opts.parts?"/parts":opts.demo?"/demo":"/studio";
+    const mode=opts.field&&opts.demo?"":"?view=3d";
+    const path=(opts.root||"")+"missions.html"+mode+"#"+id+part;
     a.href=path;a.target="_blank";a.rel="noopener";
-    a.dataset.instrument=id;
+    if(opts.field)a.dataset.fieldInvite=id;else a.dataset.instrument=id;
     if(opts.label)a.textContent=opts.label;
-    const summary=opts.parts?"装置ガイド":window.PhysicsLabVolumes.get(id)||catalog.get(id);
+    const summary=opts.field?(opts.demo?"授業の要点":"応用実験"):opts.parts?"装置ガイド":window.PhysicsLabVolumes.get(id)||catalog.get(id);
     a.title=summary;
     if(opts.preview)picture(a,id,opts.root);
     // Local archives open a sibling file directly. Some browsers give each
@@ -70,7 +110,7 @@
       const top=el("div","instrument-strip",dlg);
       const back=el("button","instrument-return",top,"← 戻る");
       back.type="button";
-      const status=el("span","instrument-status",top,opts.parts?"装置ガイド":opts.demo?"立体演示":"立体実習");
+      const status=el("span","instrument-status",top,opts.field?summary:opts.parts?"装置ガイド":opts.demo?"立体演示":"立体実習");
       status.setAttribute("role","status");
       const external=el("a","instrument-out",top,"別タブで開く ↗");
       external.rel="noopener";external.target="_blank";external.href=path;
@@ -83,7 +123,15 @@
         if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=="bench-state"||e.data.id!==id)return;
         const state=e.data;
         if(state.close){dismiss();return;}
-        if(opts.demo){
+        if(opts.field){
+          if(!Number.isInteger(state.scenario)||state.scenario<1||state.scenario>3)return;
+          const step=["start","near","change","pass"].includes(state.point)?"/"+state.point:"";
+          const suffix=state.teacher?"/teach-field/"+state.scenario+step:"/transfer/"+state.scenario;
+          external.search=state.solid?"?view=3d":"";
+          external.hash=id+suffix;
+          status.textContent=(state.teacher?"授業の要点":"応用実験")+" · "+state.scenario+" / 3"+(state.solved?" ✓":"");
+          status.classList.toggle("verified",!!state.solved);
+        }else if(opts.demo){
           external.hash=id+"/demo"+(Number.isSafeInteger(state.node)&&state.node>0?"/"+state.node:"");
         }else if(state.complete){
           status.textContent="✓ 実習成功";status.classList.add("verified");
@@ -99,7 +147,7 @@
         dlg.remove();
         if(a.isConnected && location.href===url)a.focus({preventScroll:true});
         if(completed)window.dispatchEvent(new CustomEvent("instrument-finished",{detail:{id}}));
-        if(!opts.demo&&!opts.parts)window.dispatchEvent(new CustomEvent("instrument-closed",{detail:{id}}));
+        if(!opts.demo&&!opts.parts&&!opts.field)window.dispatchEvent(new CustomEvent("instrument-closed",{detail:{id}}));
       }
       function dismiss(){
         if(active?.dialog!==dlg)return;
@@ -118,5 +166,5 @@
     });
     return a;
   }
-  window.PhysicsWorkspace={bind,picture};
+  window.PhysicsWorkspace={bind,picture,offer};
 })();

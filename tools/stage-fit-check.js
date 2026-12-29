@@ -5,6 +5,7 @@
  *   node tools/stage-fit-check.js                 # 1280×720、1366×768、1920×1080
  *   node tools/stage-fit-check.js 1366x768        # 只跑一種尺寸
  *   node tools/stage-fit-check.js 1366x768 solenoid-field,lens   # 只看這幾個實驗
+ *   node tools/stage-fit-check.js 1280x720 --guided --ja  # 分步講解揭曉後的版面
  *
  * 逐一打開每個實驗，檢查：整頁不捲動、右欄每個分頁都放得下、畫布卡沒有被撐破；
  * 順便確認實驗真的畫得出來：沒有「模擬載入失敗」、畫布不是一片空白（2026-12 加：
@@ -30,8 +31,10 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-const given = process.argv.slice(2), isSize = s => /^\d+x\d+$/.test(s);
+const guided = process.argv.includes("--guided"), ja = process.argv.includes("--ja");
+const given = process.argv.slice(2).filter(s => !["--guided","--ja"].includes(s)), isSize = s => /^\d+x\d+$/.test(s);
 const only = given.filter(s => !isSize(s)).join(",").split(",").filter(Boolean);
+const query = guided ? "?guide=step&teach=1" : "";
 const sizes = (given.some(isSize) ? given.filter(isSize) : ["1280x720", "1366x768", "1920x1080"]).map(s => s.split("x").map(Number));
 
 async function check(browser, base, w, h) {
@@ -42,11 +45,12 @@ async function check(browser, base, w, h) {
     if (listen) listen(page);
     await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     await page.addInitScript(() => { sessionStorage.setItem("pl-teacher-stage", "1"); localStorage.setItem("pl-demo-mode", "1"); });
-    await page.goto(base + "/index.html#" + id);
+    await page.goto(base + (ja ? "/ja" : "") + "/index.html#" + id + query);
     await page.waitForTimeout(1200);
   };
   await open("uniform-accel");
   const ids = await page.evaluate(only => window.PhysicsLabCurriculum.modules.flatMap(m => m.experiments.map(e => e.id)).filter(id => !only.length || only.includes(id)), only);
+  if (!ids.length || only.some(id => !ids.includes(id))) throw Error("請檢查實驗代號");
   const bad = [];
   let fault = "";
   const listen = p => {
@@ -62,21 +66,35 @@ async function check(browser, base, w, h) {
     // 每 20 個換一個分頁：大量畫布累積在無頭瀏覽器裡會把行程撐垮
     if (i % 20 === 0) { await open(ids[i], listen); }
     else {
-      await page.evaluate(id => { location.hash = "#" + id; }, ids[i]);
+      await page.evaluate(route => { location.hash = "#" + route; }, ids[i] + query);
       // 實驗程式是延遲載入的：等這個實驗真的建好（較大的檔案要一秒左右），再給排版一點時間
       await page.waitForFunction(id => { const r = document.querySelector("#sim-root"); return r && r.dataset.simId === id && r.querySelector(".stage-side"); }, ids[i], { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(500);
     }
-    const r = await page.evaluate(async () => {
+    const r = await page.evaluate(async guided => {
       const raf = () => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
       const side = document.querySelector(".stage-side");
       if (!side) return { missing: true };
       const moments = [...document.querySelectorAll(".moment-jump")];
       if (!moments.length) return { missing: "沒有教師演示節點" };
-      moments[Math.floor(moments.length / 2)].click();
-      await new Promise(res => setTimeout(res, 200));
-      await raf();
-      if (!document.querySelector(".moments-note")?.checkVisibility()) return { missing: "節點沒有講解" };
+      if (guided) {
+        const tabs = [...document.querySelectorAll(".guide-tab")], main = document.querySelector(".guide-main");
+        if (tabs.length < 3 || !main) return { missing: "沒有分步講解" };
+        for (let k = 1; k < tabs.length; k++) {
+          tabs[k].click();
+          await raf();
+          main.click();
+          await raf();
+          const visual = document.querySelector(".sim-visual-panel");
+          if (visual.scrollHeight > visual.clientHeight + 2) return { missing: "第 " + k + " 步畫布超出 " + (visual.scrollHeight - visual.clientHeight) };
+          if (k === tabs.length - 1 && !document.querySelector(".guide-handoff [data-field-invite]")?.checkVisibility()) return { missing: "沒有情境應用入口" };
+        }
+      } else {
+        moments[Math.floor(moments.length / 2)].click();
+        await new Promise(res => setTimeout(res, 200));
+        await raf();
+        if (!document.querySelector(".moments-note")?.checkVisibility()) return { missing: "節點沒有講解" };
+      }
       // 內容長高時程式會自己重排（最慢一秒）；電腦忙的時候晚一點才排好，等它一下，最後還放不下才算
       const excess = async () => { let v = side.scrollHeight - side.clientHeight; for (let k = 0; v > 2 && k < 14; k++) { await new Promise(res => setTimeout(res, 150)); v = side.scrollHeight - side.clientHeight; } return v; };
       let over = await excess();
@@ -104,7 +122,7 @@ async function check(browser, base, w, h) {
         over, left: vis ? Math.max(vis.scrollHeight - vis.clientHeight, vis.scrollWidth - vis.clientWidth) : 0,
         scroll: side.classList.contains("is-overflowing")
       };
-    });
+    }, guided);
     if (fault) bad.push(ids[i] + " " + fault);
     else if (r.missing || r.blank || r.page > 0 || r.over > 2 || r.left > 2 || r.scroll) bad.push(ids[i] + " " + JSON.stringify(r));
   }

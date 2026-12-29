@@ -432,24 +432,34 @@
         const rows = [["r", fm(oA.r, 0) + " km", fm(oB.r, 0) + " km"], ["v", fm(oA.v, 2) + " km/s", fm(oB.v, 2) + " km/s"],
           ["T", fm(oA.T / 3600, 2) + " h", fm(oB.T / 3600, 2) + " h"], ["Ek", fm(-oA.E, 2) + " GJ", fm(-oB.E, 2) + " GJ"],
           ["U", fm(2 * oA.E, 2) + " GJ", fm(2 * oB.E, 2) + " GJ"], ["E", fm(oA.E, 2) + " GJ", fm(oB.E, 2) + " GJ"]];
-        AP.infoCard(ctx, tx0, 12, cw, 74 + rows.length * 17);
-        T(ctx, "衛星 A", ca, 32, { color: col("accent-2"), size: 11.5, align: "center", weight: "700" });
-        T(ctx, "衛星 B", cb, 32, { color: col("m-color"), size: 11.5, align: "center", weight: "700" });
+        const short = H < 200, top = short ? 6 : 12, head = short ? 18 : 32;
+        const first = short ? 35 : 52, gap = short ? 14 : 17, bottom = first + gap * rows.length;
+        AP.infoCard(ctx, tx0, top, cw, bottom + (short ? 32 : 34) - top);
+        T(ctx, "衛星 A", ca, head, { color: col("accent-2"), size: 11.5, align: "center", weight: "700" });
+        T(ctx, "衛星 B", cb, head, { color: col("m-color"), size: 11.5, align: "center", weight: "700" });
         rows.forEach((r, i) => {
-          const y = 52 + i * 17, c = i === 5 ? col("warn") : col("text");
+          const y = first + i * gap, c = i === 5 ? col("warn") : col("text");
           T(ctx, r[0], tx0 + 12, y, { color: c, size: 11, weight: "700" });
           T(ctx, r[1], ca, y, { color: c, size: 11, align: "center" }); T(ctx, r[2], cb, y, { color: c, size: 11, align: "center" });
         });
-        T(ctx, "v = √(GM/r)，E = −GMm/2r = −Ek", tx0 + 12, 58 + rows.length * 17, { color: col("text-dim"), size: 10.5 });
-        T(ctx, "（m = 1000 kg）", tx0 + 12, 74 + rows.length * 17, { color: col("text-faint"), size: 10 });
-        // 小窗：牛頓大砲目前的砲彈軌道
-        const iw = Math.min(170, W * 0.22, H - 220), ix = W - iw - 12, iy = H - iw - 12, ic = iw / 2, kk = (ic - 18) / R0 * 0.75;
-        AP.infoCard(ctx, ix, iy, iw, iw);
-        T(ctx, (iw > 132 ? "ニュートンの大砲 v₀ = " : "v₀ = ") + fm(v0, 3) + " km/s", ix + 8, iy + 15, { color: col("text-dim"), size: 9.5 });
-        ctx.save(); ctx.beginPath(); ctx.rect(ix, iy + 20, iw, iw - 20); ctx.clip();
-        D.disc(ctx, ix + ic, iy + ic + 8, RE * kk, { fill: "rgb(70,130,200)" });
-        ctx.strokeStyle = col("warn"); ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.beginPath();
-        conic(v0).forEach((p, i) => i ? ctx.lineTo(ix + ic + p[0] * kk, iy + ic + 8 - p[1] * kk) : ctx.moveTo(ix + ic + p[0] * kk, iy + ic + 8 - p[1] * kk)); ctx.stroke(); ctx.restore();
+        T(ctx, "v = √(GM/r)，E = −GMm/2r = −Ek", tx0 + 12, bottom + 4, { color: col("text-dim"), size: 10.5, maxWidth: cw - 22 });
+        T(ctx, "（m = 1000 kg）", tx0 + 12, bottom + 19, { color: col("text-faint"), size: 10 });
+        // Short projection screens still have room between the orbit and
+        // the table. Never scale the cannon preview to a negative radius.
+        const between = tx0 - (ox + viewR + 64);
+        const right = Math.min(170, W * 0.22, H - 220);
+        const beside = Math.min(170, between, H - 24);
+        const iw = Math.max(right, beside);
+        if (iw >= 86) {
+          const ix = iw > right ? tx0 - iw - 12 : W - iw - 12;
+          const iy = iw > right ? (H - iw) / 2 : H - iw - 12, ic = iw / 2, kk = (ic - 18) / R0 * 0.75;
+          AP.infoCard(ctx, ix, iy, iw, iw);
+          T(ctx, (iw > 132 ? "ニュートンの大砲 v₀ = " : "v₀ = ") + fm(v0, 3) + " km/s", ix + 8, iy + 15, { color: col("text-dim"), size: 9.5, maxWidth: iw - 16 });
+          ctx.save(); ctx.beginPath(); ctx.rect(ix, iy + 20, iw, iw - 20); ctx.clip();
+          D.disc(ctx, ix + ic, iy + ic + 8, RE * kk, { fill: "rgb(70,130,200)" });
+          ctx.strokeStyle = col("warn"); ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.beginPath();
+          conic(v0).forEach((p, i) => i ? ctx.lineTo(ix + ic + p[0] * kk, iy + ic + 8 - p[1] * kk) : ctx.moveTo(ix + ic + p[0] * kk, iy + ic + 8 - p[1] * kk)); ctx.stroke(); ctx.restore();
+        }
         }
       }
       // 讀數：兩種情境都照公式計算，探測引擎掃滑桿時關係一致

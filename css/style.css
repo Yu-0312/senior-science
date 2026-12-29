@@ -2346,3 +2346,5 @@ a.nav-btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
 .gallery-pair .gallery-launch span{min-height:2.8em}
 .gallery-study{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--accent);border-top:1px solid var(--border-soft);border-radius:0 0 12px 12px;font-size:.92rem;font-weight:680;text-decoration:none}
 .gallery-study:hover{background:var(--hover)}
+
+.catalog-instrument-head a+a{margin-left:0}

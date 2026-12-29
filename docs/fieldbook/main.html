@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="lesson" content="">
+<title>情境應用備課簿｜物理實驗室</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <div class="identity">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+      <rect x="0" y="0" width="44" height="44" rx="12" fill="#0d3043"/>
+      <path d="M8 33h27M12 32V10h19" fill="none" stroke="#e8f6ff" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M23 11l8 14M23 11v16" stroke="#6fe2bf" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="31" cy="25" r="4.5" fill="#ffbe63"/><circle cx="23" cy="27" r="3" fill="#69dec0"/>
+    </svg>
+    <div><small>物理實驗室</small><h1>情境應用備課簿</h1></div>
+  </div>
+  <div class="row tools">
+    <button id="drawer" aria-controls="directory">目錄</button>
+    <button id="choose">選題清單</button>
+    <button id="print">學生題卡</button>
+    <button id="present" class="primary" aria-pressed="false" title="按 F 開始或結束投影">投影顯示</button>
+  </div>
+</header>
+<main>
+<aside id="directory">
+  <div class="search">
+    <label for="q">找實驗</label><button class="text" id="clear">清除條件</button>
+    <input id="q" type="search" placeholder="輸入名稱、題號或物理量">
+    <select id="unit-filter" aria-label="篩選單元"><option value="">全部單元</option></select>
+    <div id="count" role="status"></div>
+  </div>
+  <div id="menu"></div>
+</aside>
+<article>
+  <div class="row section-title">
+    <div><div id="unit"></div><h2 id="name"></h2></div>
+    <div class="row">
+      <div id="variants" role="group" aria-label="情境"></div>
+      <button id="add" aria-pressed="false">加入清單</button>
+    </div>
+  </div>
+  <div id="lesson">
+    <div id="board">
+      <section class="apparatus">
+        <div class="row switches">
+          <button id="flat" aria-pressed="true">平面讀圖</button>
+          <button id="model" aria-pressed="false">立體器材</button>
+          <span id="place"></span>
+        </div>
+        <svg id="scene" viewBox="0 0 480 200" role="img" aria-describedby="data"></svg>
+        <div id="solid" hidden tabindex="0" role="img" aria-label="立體器材，方向鍵旋轉，Home 復位"></div>
+        <div class="row" id="angles" hidden>
+          <button id="home" aria-pressed="true">斜視</button><button id="front">正視</button>
+          <button id="side">側視</button><button id="above">俯視</button>
+          <span>拖曳或用方向鍵旋轉</span>
+        </div>
+        <div id="strip" hidden>
+          <button id="play">重播</button>
+          <input id="clock" type="range" min="0" max="1000" step="1" value="1000" aria-label="回放進度">
+          <span id="time"></span>
+        </div>
+      </section>
+      <div id="nodes" role="group" aria-label="講解節點"></div>
+      <div id="discuss" role="status">
+        <p id="ask"></p><p id="read"></p>
+      </div>
+      <div class="row nav">
+        <button id="back" title="上一個節點（Page Up）">‹ 上一步</button>
+        <button id="next" class="primary" title="下一個節點（Page Down）">下一步 ›</button>
+        <button id="qr-toggle" aria-expanded="false" aria-controls="qr">學生碼</button>
+        <a id="teacher" target="_blank" rel="noopener">線上接手 ↗</a>
+      </div>
+    </div>
+    <div id="right">
+      <section class="question">
+        <h3>挑戰條件</h3><p id="goal"></p>
+        <h3>怎麼操作</h3><p id="gesture"></p>
+        <details id="facts"><summary>讀圖資料</summary><p id="data"></p></details>
+        <div class="row reveal-tools">
+          <button id="reveal" aria-expanded="false" aria-controls="prompts">顯示講解</button>
+        </div>
+        <div id="prompts">
+          <h3>這一題怎麼想</h3><p id="why"></p>
+          <h3>容易忽略的地方</h3><p id="risk"></p>
+        </div>
+      </section>
+      <section id="qr" tabindex="-1" aria-label="學生題目 QR 碼">
+        <div id="code" aria-hidden="true"></div>
+        <strong id="qr-name"></strong>
+        <a id="student" target="_blank" rel="noopener">學生題目 ↗</a>
+        <span>開啟題目需要網路。連結不含示範讀數。</span>
+        <button id="close-qr">返回講解</button>
+      </section>
+    </div>
+  </div>
+  <div id="notes">
+    <div class="row"><h3>比較兩題的解法</h3><button id="other" class="text"></button></div>
+    <div class="pair" id="contrast"></div>
+    <details id="audit">
+      <summary>查看這個情境的隨機操作測試</summary>
+      <p id="sample"></p>
+      <p>從起始圖各抽樣 3,200 次點按與直線拖曳，只統計實際改變設定的操作。每次都重新開始，不參考提示或前次讀數。這項測試用來排查容易誤觸過關的設計，無法推估學生答對率或學習成效。</p>
+    </details>
+    <p class="fine">投影時按 1 到 4 可選節點，按 V 切換器材，F 返回備課。在「選題清單」按「另存這堂課」，就能保留選題和順序，帶到別台電腦使用。</p>
+    <details class="fine"><summary>軟體授權</summary><pre><!-- LICENSE --></pre></details>
+  </div>
+</article>
+</main>
+<dialog id="queue" aria-labelledby="queue-title">
+  <div class="row"><h2 id="queue-title">選題清單</h2><button class="cancel">關閉</button></div>
+  <p>選擇題名就能開始講解。每次到「再驗證」都可以接著講下一題。</p>
+  <ol id="order"></ol>
+  <div class="row">
+    <button id="save-lesson" class="primary">另存這堂課</button>
+    <button id="paper-queue">列印清單</button>
+  </div>
+  <p>另存的 HTML 包含老師講解、立體器材和選題順序，離線開啟就會從第一題開始。要發給學生，請列印題卡或顯示學生碼。</p>
+  <p id="saved" role="status"></p>
+</dialog>
+<dialog id="print-options" aria-labelledby="print-title">
+  <div class="row"><h2 id="print-title">學生題卡</h2><button class="cancel">關閉</button></div>
+  <p>每張 A4 印兩題。只附題目、圖和學生入口，沒有老師的提示或答案。</p>
+  <div class="paper-actions">
+    <button id="one" class="primary">列印這一題</button>
+    <button id="chosen">列印清單</button>
+    <button id="filtered">列印篩選結果</button>
+  </div>
+  <p>列印篩選結果時，所有題目使用目前選取的情境編號。</p>
+</dialog>
+<section id="pages" aria-label="可列印的學生題卡"></section>
+<script>/* SCRIPTS */</script>
+</body>
+</html>

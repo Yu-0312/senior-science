@@ -16,3 +16,26 @@ body:has(.instrument-dialog[open]){overflow:hidden}
   .instrument-dialog .instrument-strip{gap:11px;padding:3px 10px;font-size:.89rem}
   .instrument-dialog .instrument-out{font-size:.84rem}
 }
+
+/* A completed lesson opens a second problem about the same phenomenon. */
+.field-invite {
+  display:flex;align-items:center;gap:12px;order:7;
+  margin:13px auto 6px;padding:10px 15px;border-radius:15px;
+  width:min(100%,460px);box-sizing:border-box;text-align:left;text-decoration:none;
+  background:radial-gradient(ellipse at 0% 20%,#22506755,transparent 80%),#11263b;
+  border:1px solid #446273;color:#f3fbff;line-height:1.35;min-width:0;
+}
+.field-invite:hover,.field-invite:focus-visible{background-color:#14314a;border-color:#6cd6c7;text-decoration:none}
+.field-invite:focus-visible{outline:3px solid var(--accent,#009887);outline-offset:3px}
+.field-invite-art{width:clamp(58px,28%,136px);height:auto;aspect-ratio:2;object-fit:contain;flex:none}
+.field-invite-copy{display:grid;gap:4px;font-size:.85rem;font-weight:650;color:#80f2d2;min-width:0}
+.field-invite-copy strong{color:#f5fbff;font-size:1.02rem;line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}
+.field-invite-arrow{color:#9aedd8;font-size:1.3rem;margin-left:auto}
+.instrument-strip .instrument-status{font-size:.9rem;text-align:center}
+@media(max-width:425px) {
+  .instrument-dialog .instrument-strip{gap:6px}
+  .instrument-dialog .instrument-strip .instrument-return{padding-inline:8px;flex:none}
+  .instrument-strip .instrument-out{flex:none}
+  .instrument-strip .instrument-status{font-size:.81rem}
+  .field-invite{padding:8px;gap:8px}
+}

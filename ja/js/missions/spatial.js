@@ -17,10 +17,14 @@
     // Register a real sliding/rotating part, or a planar pad. Each stop
     // stores xyz on the instrument and xy on the calibrated measuring view.
     // Both views dispatch the same checked actions and share a transcript.
-    const bind=(kind,label,at,key,points)=>{
+    const bind=(kind,label,at,key,points,grid)=>{
       const tool=tools.get(key);
       if(tool?.kind!=="drag")return mark(label,at);
-      parts.push({label,at,key,kind,points});
+      const part={label,at,key,kind,points};
+      // A projected pad can address one set of cells, or a pair of
+      // calibrated axes. The camera still interpolates in local x/y.
+      if(grid)part.grid=grid;
+      parts.push(part);
     };
     const slide=(...args)=>bind("slide",...args),pad=(...args)=>bind("pad",...args);
     const pin=(key,z=0)=>{
@@ -43,10 +47,13 @@
     const hoop=(at,r,t,mat="steel",normal=[0,0,1])=>{
       if(r>0&&t>0)forms.push({kind:"hoop",at,r,t,mat,normal});
     };
-    // Revolve a section about the vertical axis. Each pair is a radius
-    // and a height above the local origin. Walk the outer wall upwards.
-    const lathe=(at,profile,mat="steel")=>{
-      if(profile.length>=2)forms.push({kind:"lathe",at,profile,mat});
+    // Each point is [radius, distance along the axis]. Vessels point
+    // upwards by default. A lens can share the direction of its optical rail.
+    const lathe=(at,profile,mat="steel",normal)=>{
+      if(profile.length<2)return;
+      const part={kind:"lathe",at,profile,mat};
+      if(normal)part.normal=normal;
+      forms.push(part);
     };
     const arrow=(a,b,r=2,mat="mint")=>{
       const d=dist(a,b);if(d<.05)return;

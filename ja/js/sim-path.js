@@ -549,6 +549,7 @@
       if (finished) {
         const duo = say("a", "path-link path-duo", row, "この実験のステージに挑戦");
         duo.href = "duo/#" + encodeURIComponent(id);
+        window.PhysicsWorkspace?.offer?.(card,id);
       }
       button("path-link", row, "結論を書く・ワークシートを印刷", () => { more(true); const o = document.getElementById("learning-output"); if (o) o.scrollIntoView({ block: "start", behavior: glide }); });
     }
@@ -849,6 +850,16 @@
     }
 
     /* 畫布不要高過一個畫面：題目、讀數、畫布要同時看得到 */
+    // Recheck the sticky footprint when readings wrap, when a model is
+    // loaded, and on rotation. Keyboard focus must clear the entire bench.
+    function measureBench() {
+      if (!visual) return;
+      const h = visual.offsetHeight;
+      root.classList.toggle("no-stick", innerWidth < 1000 && h > Math.min(innerHeight * 0.55, innerHeight - 270));
+      root.style.setProperty("--bench-block", h + "px");
+    }
+    const benchSize = window.ResizeObserver && visual && new ResizeObserver(measureBench);
+    benchSize?.observe(visual);
     function fit() {
       const cv = q(".sim-canvas"); if (!cv || !wrap || !visual) return;
       if(timing||magnifier){
@@ -866,7 +877,7 @@
         // 儀器的刻度與錶盤有固定間距。窄螢幕寧可取消置頂，也不把整台再壓縮到畫不下。
         const part = innerWidth < 600 ? 0.29 : 0.36;
         wrap.style.maxWidth = innerHeight > innerWidth ? Math.max(300, Math.round(innerHeight * part / ratio)) + "px" : "";
-        root.classList.toggle("no-stick", visual.offsetHeight > Math.min(innerHeight * 0.55, innerHeight - 270)); return;
+        measureBench(); return;
       }
       if (innerHeight < 560) { wrap.style.maxWidth = ""; return; }
       const cap = q(".sim-caption"), rd = q(".sim-readout-panel");
@@ -909,6 +920,7 @@
     if (context.dispose) context.dispose(() => {
       if (watch) watch.disconnect();
       observeMeter?.disconnect();
+      benchSize?.disconnect();
       home(); clearTimeout(timer); removeEventListener("resize", resized); document.removeEventListener("click", outside);
       view.classList.remove("show-more");
     });

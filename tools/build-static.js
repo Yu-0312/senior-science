@@ -532,7 +532,10 @@ function main() {
   const ids = [...instruments.keys()].sort();
   if (fs.existsSync(worker)) {
     const src = fs.readFileSync(worker,"utf8");
-    const next = src.replace(/const BENCH_IDS = \[[^;]*\];/, "const BENCH_IDS = " + JSON.stringify(ids) + ";");
+    const planar = ids.filter(id => !fs.existsSync(path.join(ROOT,"icons","field",id+".webp")));
+    const next = src
+      .replace(/const BENCH_IDS = \[[^;]*\];/, "const BENCH_IDS = " + JSON.stringify(ids) + ";")
+      .replace(/const FIELD_PLANES = \[[^;]*\];/, "const FIELD_PLANES = " + JSON.stringify(planar) + ";");
     if (next !== src) fs.writeFileSync(worker,next);
   }
 

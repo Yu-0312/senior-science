@@ -2370,6 +2370,7 @@
     const link = el("a", "result-link", links, "回看原理與公式");
     link.href = "../#" + L.f.exp.id + "?step=why";
     takeaway(r);
+    workshop?.offer?.(r,L.f.exp.id,"../");
     confetti(stars);
 
     setFoot("idle");

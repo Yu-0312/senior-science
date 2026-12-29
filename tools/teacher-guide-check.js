@@ -161,6 +161,7 @@ async function verify(browser) {
   await p.locator(".guide-tab").last().click(); await guided("end", 4);
   await main();
   assert(await p.locator(".guide-point").isVisible());
+  if(process.argv.includes("--field"))await require("./verify-field-sheet.js")(p, "photoelectric", true, "teacher");
   for (const [i, url] of ["#photoelectric?step=use", "duo/#photoelectric"].entries()) {
     await p.locator(".guide-link").nth(i).click();
     assert.equal(await p.inputValue(".share-link"), new URL(url, base).href, "學生要開到同語系的正確實驗");

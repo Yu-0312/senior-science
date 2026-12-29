@@ -51,6 +51,37 @@
 
 ## 專題任務與 Threshold
 
+### 同一個概念，換個現場還能用嗎？
+
+[情境應用](https://senior-science.vercel.app/missions.html#field)有 226 個實驗，每個實驗有三種情境。可以直接進入其中一題，也能從自學、關卡、實作及演示接過來。先依據圖和條件預測，再動手測一次。按「保留對照」後改動條件，就能將兩次結果放在同一條時間軸上比較。教室示範和學生筆記分開，分享學生連結時只帶題號和情境。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/field-dark.webp">
+  <img src="docs/images/field-light.webp" alt="自由落體的第三個情境，老師選到只改一項，讓學生判斷兩次等時曝光之間的落差" width="100%">
+</picture>
+
+| 進入教室 | 可以讓學生先想的問題 |
+| --- | --- |
+| [修復落球底片](https://senior-science.vercel.app/missions.html?view=3d#freefall/teach-field/3/change) | 兩次曝光的間隔相同，球走過的距離也相同嗎？ |
+| [剪一段推力紀錄](https://senior-science.vercel.app/missions.html?view=3d#force-time-profile/teach-field/2/near) | 倒著播放同一段施力紀錄，哪一個讀數會變？ |
+| [讓電橋分清彎曲和溫升](https://senior-science.vercel.app/missions.html?view=3d#wheatstone/teach-field/1/start) | 怎麼配線，才會看出材料彎曲、又不受均勻升溫影響？ |
+| [分派四束光子脈衝](https://senior-science.vercel.app/missions.html?view=3d#photoelectric/teach-field/1/pass) | 每束光的光子數加倍，電子的最大動能也加倍嗎？ |
+
+每個情境都有「先預測、初測、只改一項、再驗證」四個可跳選的節點。初測和再驗證只差一個刻度。老師可在任一步接手操作，或用學生碼讓全班從原始條件動手。221 題可轉動立體器材。另五題以平面圖保留負載面積、電壓向量、相位、脈衝時差及分支機率之間的關係。
+
+#### 離線備課與學生題卡
+
+用 `node tools/build-fieldbook.js 備課簿.html` 產生繁體中文單檔備課簿。搜尋題名、單元或題號，選好情境後加入清單。可移動順序、另存整堂課，或將題卡印成一張 A4 兩題。學生題卡只印出起始條件、讀圖方法、問題和作答區。QR 碼與連結需連網才能開啟網站。
+
+投影時按 `1` 到 `4` 切換節點、`V` 切換器材、`F` 進出投影。備課頁下方可比較兩題的操作差異和判斷依據，並查看隨機操作誤觸達標的抽樣。這些數字無法推估學生答對率。
+
+- `node tools/tests/field-test.js` 驗證兩種語言的物理條件、圖、講解對照和操作紀錄。
+- `node tools/fieldbook-check.js 備課簿.html chromium` 使用 Playwright 斷網重開另存的課程，檢查清單、學生題卡和 320 像素版面。
+- `node tools/field-input-check.js https://senior-science.vercel.app/ chromium --all --tiny --touch` 逐一重現 678 個情境的手勢。
+- `node tools/field-space-check.js https://senior-science.vercel.app/ chromium --grips --tiny --touch --teacher --all --variants` 檢查 663 個立體情境的控制位置與教師講解。
+
+### 分段探究與立體實作
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/studio-dark.webp">
   <img src="docs/images/studio-light.webp" alt="三束光的雙重截止，同步調整三支光電管的反向電壓，找出零讀數背後的原因" width="100%">
@@ -191,7 +222,7 @@ flowchart LR
   <img src="docs/images/teacher-light.webp" alt="教師演示版：左邊是實驗台畫布與下方一列量測讀數，右邊是播放控制、參數分頁、示範重點與課堂提問" width="100%">
 </picture>
 
-- **整頁、右欄都不捲動**：1280×720、1366×768、1920×1080 下，226 個實驗都用 `node tools/stage-fit-check.js` 在瀏覽器裡逐一確認過：整頁不捲、右欄每個分頁都放得下。畫布高度由 `app.js` 的 `fitStage()` 依扣掉讀數列後的實際空間計算，不是用 CSS 壓扁。
+- **整頁、右欄都不捲動**：1280×720、1366×768、1920×1080 下，226 個實驗都用 `node tools/stage-fit-check.js` 在瀏覽器裡逐一確認過：整頁不捲、右欄每個分頁都放得下。畫布高度由 `js/teacher-stage.js` 的 `fitStage()` 依扣掉讀數列後的實際空間計算，不是用 CSS 壓扁。
 - **量測讀數在畫布正下方**：橫排一列、字放大給後排看。畫布多半是寬的，下面本來就空一截。
 - **右欄**：播放控制 → 情境預設 → 參數 → 圖表 → 示範重點 → 課堂提問（把「先預測」題改成讓全班舉手）。放得下就全部攤開；放不下依序縮小圖表、分成「參數｜圖表｜提問」分頁、收緊間距與字級，參數特別多的實驗右欄加寬、參數排兩欄。
 - **整台放大**：畫布比設計寬度大的時候，器材、箭頭、字、量測工具一起放大，比例和自學版相同。以前只有畫布變大、東西沒有變大，1920 寬的投影幕上最小的字只有 9.5 px，後排看不到。
@@ -201,7 +232,7 @@ flowchart LR
 - **鍵盤**：`空白` 播放／暫停（要先發射、釋放的實驗就是按那一顆）、`S` 單步、`R` 全部重設、`N` 講下一步（`Shift+N` 退回）、`V` 立體／平面、`Q` QR code、`←` `→` 換實驗、`1` `2` `3` 切右欄分頁、`/` 開選單、`F` 全螢幕、`Esc` 離開。
 - 老師切換實驗時不會跳出學生用的章節檢核。
 
-右欄怎麼決定要不要分頁（`app.js` 的 `fitStage()`）：每一步都會先試「收緊間距」、再試「收緊字級」，取第一個每個分頁都放得下的方案。
+右欄怎麼決定要不要分頁（`js/teacher-stage.js` 的 `fitStage()`）：每一步都會先試「收緊間距」、再試「收緊字級」，取第一個每個分頁都放得下的方案。
 
 ```mermaid
 flowchart LR
@@ -609,7 +640,7 @@ flowchart LR
         direction TB
         SAFE["safe.js<br/>網址・存檔的防線"]
         CUR["*-curriculum.js<br/>教材資料"]
-        APP["app.js<br/>導覽・搜尋・教師版排版"]
+        APP["app.js<br/>導覽・搜尋，按需載入 teacher-stage.js"]
     end
     subgraph lazy["打開實驗才載入"]
         direction TB
@@ -669,6 +700,7 @@ senior-science/
    ├─ safe.js             外部輸入的防線：網址片段、localStorage、匯入的存檔
    ├─ formula.js          公式排版：LaTeX → HTML 與純文字（實驗頁、題目、說明頁、學習單共用）
    ├─ app.js              導覽、搜尋、進度、主題、PWA
+   ├─ teacher-stage.js    教師演示畫布、讀數列與右欄分頁
    ├─ search.js           搜尋：公式打不出上下標、人名的別種寫法、標題沒寫的說法（打開搜尋才下載）
    ├─ homework.js         老師派作業：選實驗、做連結、學生的作業清單（按了才下載）
    ├─ sim-core.js         模擬引擎：UI、canvas、繪圖、graph、動畫迴圈、墨色層

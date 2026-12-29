@@ -129,19 +129,22 @@ const srcLine = (src, line) => src.split("\n")[line - 1] || "";
 /* 程式裡用中文正規表示式比對標籤或狀態字（例如 /判讀|狀態/.test(label)）。
    標籤翻成日文後就比對不到，所以把「原本比得到的短字串」的日文整串加進去，
    以 ^…$ 完整比對，語意和中文版一致。 */
+const shortLabels = Object.entries(dict).filter(([k,v]) =>
+  k.length <= 40 && v && v.length <= 60 && !/[\r\n\u2028\u2029]/.test(v));
 function expandRegex(src) {
   let re;
   try { re = new RegExp(src); } catch (e) { return null; }
   const alts = new Set();
-  Object.keys(dict).forEach(k => {
-    const v = dict[k];
-    if (k.length > 40 || !v || v.length > 60 || /[\r\n\u2028\u2029]/.test(v) || !re.test(k) || re.test(v)) return;
+  shortLabels.forEach(([k,v]) => {
+    if (!re.test(k) || re.test(v)) return;
     alts.add("^" + v.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "$");
   });
   return alts.size ? src + "|" + [...alts].sort().join("|") : null;
 }
 function translateJs(src, file, lineOffset = 0, wholeSrc = src) {
   const toks = jsTokens(src);
+  // Keep one source map per module, not a fresh split for every token.
+  const lines = wholeSrc.split("\n");
   let out = "", last = 0;
   toks.forEach(t => {
     if (t.kind === "regex") {
@@ -149,7 +152,7 @@ function translateJs(src, file, lineOffset = 0, wholeSrc = src) {
       if (ja != null) { out += src.slice(last, t.start) + ja; last = t.end; }
       return;
     }
-    const ja = lookup(t.text, file, t.line + lineOffset, srcLine(wholeSrc, t.line + lineOffset));
+    const ja = lookup(t.text, file, t.line + lineOffset, lines[t.line + lineOffset - 1]);
     if (ja == null) return;
     out += src.slice(last, t.start) + escapeFor(t.kind, ja);
     last = t.end;
@@ -250,7 +253,9 @@ const HTML = ["missions.html", "index.html", "lab.html", "licensing.html", "duo/
 const TW_ONLY = ["js/exam-cards.js", "js/sim-exam.js"];
 const JS = listFiles(path.join(ROOT, "js"), /\.js$/).map(rel).filter(f => !f.startsWith("js/vendor/") && !TW_ONLY.includes(f)).concat(["duo/duo.js", "sw.js"]);
 const COPY = listFiles(path.join(ROOT, "css"), /\.css$/).map(rel).concat(["duo/duo.css"])
-  .concat(listFiles(path.join(ROOT, "icons"), /\.(png|svg|ico|webp)$/).map(rel).filter(f => !f.startsWith("icons/benches/")));
+  // Both galleries resolve their text-free images at the shared site root.
+  .concat(listFiles(path.join(ROOT, "icons"), /\.(png|svg|ico|webp)$/).map(rel)
+    .filter(f => !/^icons\/(?:benches|field)\//.test(f)));
 
 const outputs = [];
 HTML.forEach(f => outputs.push([f, localizeHtml(translateHtml(fs.readFileSync(path.join(ROOT, f), "utf8"), f))]));

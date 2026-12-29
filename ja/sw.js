@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261229-1832";
+const BUILD = "20261229-2122";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -67,6 +67,7 @@ const EXPERIMENTS = [
   "js/teacher-presets.js",
   "js/teacher-lesson.js",
   "js/teacher-guide.js",
+  "js/teacher-stage.js",
   "js/teacher-questions.js",
   "js/teacher-index.js",
   "css/lesson.css",
@@ -174,6 +175,20 @@ const SUBAPP_VERSIONED = [
   "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
   "js/missions/scene.js", "js/missions/mech-scene.js", "js/missions/wave-scene.js", "js/missions/em-scene.js",
   "css/missions.css", "js/missions/engine.js", "js/missions/catalog.js",
+  "css/field.css", "js/missions/field.js", "js/missions/field-view.js", "js/missions/field-shelf.js",
+  "js/missions/field-space.js", "js/missions/field-index.js",
+  "js/missions/field-forecast-guide.js",
+  "js/missions/field-mech-signal-guide.js", "js/missions/field-mech-limit-guide.js", "js/missions/field-mech-control-guide.js",
+  "js/missions/field-wave-signal-guide.js", "js/missions/field-wave-limit-guide.js", "js/missions/field-wave-control-guide.js",
+  "js/missions/field-em-signal-guide.js", "js/missions/field-em-limit-guide.js", "js/missions/field-em-control-guide.js",
+  "js/missions/field-forecast-solids.js",
+  "js/missions/field-mech-signal-solids.js", "js/missions/field-mech-limit-solids.js", "js/missions/field-mech-control-solids.js",
+  "js/missions/field-wave-signal-solids.js", "js/missions/field-wave-limit-solids.js", "js/missions/field-wave-control-solids.js",
+  "js/missions/field-em-signal-solids.js", "js/missions/field-em-limit-solids.js", "js/missions/field-em-control-solids.js",
+  "js/missions/field-forecast.js",
+  "js/missions/field-mech-signal.js", "js/missions/field-mech-limit.js", "js/missions/field-mech-control.js",
+  "js/missions/field-wave-signal.js", "js/missions/field-wave-limit.js", "js/missions/field-wave-control.js",
+  "js/missions/field-em-signal.js", "js/missions/field-em-limit.js", "js/missions/field-em-control.js",
   "js/missions/mech.js", "js/missions/wave.js", "js/missions/em.js", "js/missions/plot.js", "js/missions/ui.js",
   "duo/duo.css", "duo/duo.js"];
 // Generated from instruments.js by tools/build-static.js. Both locales use
@@ -181,6 +196,7 @@ const SUBAPP_VERSIONED = [
 const BENCH_IDS = ["ac-generator","air-column-resonance","ampere-force","angular-momentum","antenna-resonance","apparent-depth","apparent-weight","atmospheric-pressure","atom-structure","atwood","ballistic-pendulum","banked-curve","beats","bernoulli","biot-savart-axis","blackbody","bode-low-pass","bohr-hydrogen","brewster-angle","brownian-diffusion","buoyancy","calorimetry-mixing","camera-exposure","capacitor","cathode-ray-em","cavendish-balance","center-of-mass","centripetal","chase-and-meet","circuit-sandbox","circular","closed-circuit-emf","coil-torque","collision","collision2d","compass-field","conical-pendulum","conservative","contact-pressure","continuity-hydraulic","conveyor-friction","coulomb","coupled-oscillators","critical-angle","crumple-zone","current-balance","current-field","cyclotron-frequency","damped-oscillation","dc-motor","density-lab","diffraction","diode-rectifier","dispersion","doppler","double-slit","e-deflection","echo-ultrasound","eddy-current","electric-heating","electric-potential","electrolysis","electromagnet","electrostatic-induction","electrostatic-shield","em-polarization","em-spectrum","energy-forms","energy-track","equipotential-mapping","fiber-optics","fizeau-light-speed","force-table","force-time-profile","four-stroke-engine","freefall","fresnel-diffraction","friction","friction-thermal","gas","gas-laws","geiger-statistics","grating","halflife","hall-effect","heat","heat-conduction","heat-engine-principle","heat-transfer","hookes-law","household-circuit","human-eye","hydroelectric-power","hydrostatic-pressure","impulse","incline","incline-applied-force","incline-friction-coefficient","induction","inertia","iv-measurement","kepler-orbits","kirchhoff","lens","lens-combination","lens-displacement","lens-focal-measurement","lenz","lever-machine","loop-track","lorentz","malus-law","mass-energy","mass-spec","matter-wave","measurement-error","metal-specific-heat","meter-loading","millikan","mirror","momentum-cons","motion-sensor","motional-emf","multistage-rocket","mutual-induction","newton-cooling","newton2","newton3","noise-barrier","nuclear-chain-reaction","ohms","optical-instruments","oscilloscope","parallel-plate-capacitor","pendulum","pendulum-measure-g","phase-change","photoelectric","photometry-inverse-square","physical-pendulum","plane-mirror","polarization","potential","power-lab","prism-spectrometer","projectile","pulley-system","radiation-shielding","rail-rods","rc-timer","reaction-time","recoil","reflection-boundary","refraction-slab","relative-motion","resistance-vs-temperature","resistors","resonance","resonance-phase-lag","resonance-tube","resonance-tube-sound-speed","rgb-color-mixing","ripple-tank","rl-transient","rlc-resonance","rocket-equation","rolling-motion","rope-over-edge","rotation","rotation-dynamics","rutherford","satellite-orbit","seismic-triangulation","seismic-waves","semiconductor-led","shadow-pinhole","shm-energy","simple-machine-efficiency","skateboard-push","snell","solar-cell","solenoid-field","sound-intensity","sound-interference","sound-properties","sound-vacuum","spectroscopy","spring","spring-measure-k","spring-scale-buoyancy","spring-series-parallel","stacked-block-friction","standing-wave","string-harmonic-spectrum","string-wave-speed","superposition","surface-tension","table-hanger","tangent-galvanometer","terminal-velocity","thermal-expansion","thermo1","thin-film","ticker-tape","torque-equilibrium","torsion-pendulum","transformer","triboelectric","truss-bridge","two-rope-equilibrium","u-tube-manometer","uniform-accel","vernier-micrometer","vertical-circle","viscosity-reynolds","voltage-divider","wall-friction","water-rocket","wave-types","wheatstone","wind-turbine","wire-resistivity","work-angle","work-energy","work-power","x-ray-tube"];
 // 靜態介紹與互動學習單依實驗 id 分包。排序及每包數量與 tools/build-static.js 一致。
 // 安裝首頁時不下載，離線只需讀取當前頁面所在的一包。
+const FIELD_PLANES = ["ac-generator","air-column-resonance","ampere-force","angular-momentum","antenna-resonance","apparent-depth","apparent-weight","atmospheric-pressure","atom-structure","atwood","ballistic-pendulum","banked-curve","beats","bernoulli","biot-savart-axis","blackbody","bode-low-pass","bohr-hydrogen","brewster-angle","brownian-diffusion","buoyancy","calorimetry-mixing","camera-exposure","capacitor","cathode-ray-em","cavendish-balance","center-of-mass","centripetal","chase-and-meet","circuit-sandbox","circular","closed-circuit-emf","coil-torque","collision","collision2d","compass-field","conical-pendulum","conservative","contact-pressure","continuity-hydraulic","conveyor-friction","coulomb","coupled-oscillators","critical-angle","crumple-zone","current-balance","current-field","cyclotron-frequency","damped-oscillation","dc-motor","density-lab","diffraction","diode-rectifier","dispersion","doppler","double-slit","e-deflection","echo-ultrasound","eddy-current","electric-heating","electric-potential","electrolysis","electromagnet","electrostatic-induction","electrostatic-shield","em-polarization","em-spectrum","energy-forms","energy-track","equipotential-mapping","fiber-optics","fizeau-light-speed","force-table","force-time-profile","four-stroke-engine","freefall","fresnel-diffraction","friction","friction-thermal","gas","gas-laws","geiger-statistics","grating","halflife","hall-effect","heat","heat-conduction","heat-engine-principle","heat-transfer","hookes-law","household-circuit","human-eye","hydroelectric-power","hydrostatic-pressure","impulse","incline","incline-applied-force","incline-friction-coefficient","induction","inertia","iv-measurement","kepler-orbits","kirchhoff","lens","lens-combination","lens-displacement","lens-focal-measurement","lenz","lever-machine","loop-track","lorentz","malus-law","mass-energy","mass-spec","matter-wave","measurement-error","metal-specific-heat","meter-loading","millikan","mirror","momentum-cons","motion-sensor","motional-emf","multistage-rocket","mutual-induction","newton-cooling","newton2","newton3","noise-barrier","nuclear-chain-reaction","ohms","optical-instruments","oscilloscope","parallel-plate-capacitor","pendulum","pendulum-measure-g","phase-change","photoelectric","photometry-inverse-square","physical-pendulum","plane-mirror","polarization","potential","power-lab","prism-spectrometer","projectile","pulley-system","radiation-shielding","rail-rods","rc-timer","reaction-time","recoil","reflection-boundary","refraction-slab","relative-motion","resistance-vs-temperature","resistors","resonance","resonance-phase-lag","resonance-tube","resonance-tube-sound-speed","rgb-color-mixing","ripple-tank","rl-transient","rlc-resonance","rocket-equation","rolling-motion","rope-over-edge","rotation","rotation-dynamics","rutherford","satellite-orbit","seismic-triangulation","seismic-waves","semiconductor-led","shadow-pinhole","shm-energy","simple-machine-efficiency","skateboard-push","snell","solar-cell","solenoid-field","sound-intensity","sound-interference","sound-properties","sound-vacuum","spectroscopy","spring","spring-measure-k","spring-scale-buoyancy","spring-series-parallel","stacked-block-friction","standing-wave","string-harmonic-spectrum","string-wave-speed","superposition","surface-tension","table-hanger","tangent-galvanometer","terminal-velocity","thermal-expansion","thermo1","thin-film","ticker-tape","torque-equilibrium","torsion-pendulum","transformer","triboelectric","truss-bridge","two-rope-equilibrium","u-tube-manometer","uniform-accel","vernier-micrometer","vertical-circle","viscosity-reynolds","voltage-divider","wall-friction","water-rocket","wave-types","wheatstone","wind-turbine","wire-resistivity","work-angle","work-energy","work-power","x-ray-tube"];
 const READING_SIZE = 16;
 const READING_IDS = BENCH_IDS.slice().sort();
 const READING_ROOT = new URL("p/", self.registration.scope).href;
@@ -191,6 +207,8 @@ const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(SUBAPP_PAGES)
   .concat(READING_ASSETS)
   .concat(BENCH_IDS.map(id => (PAGE_LANG === "ja" ? "../" : "") + "icons/benches/" + id + ".webp?v=" + BUILD))
+  .concat(BENCH_IDS.filter(id => !FIELD_PLANES.includes(id)).map(id =>
+    (PAGE_LANG === "ja" ? "../" : "") + "icons/field/" + id + ".webp?v=" + BUILD))
   .concat(PAGE_LANG === "ja" ? [] : ["lessons.html"])
   .map(path => new URL(path, self.registration.scope).href);
 

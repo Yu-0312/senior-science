@@ -436,6 +436,7 @@
         say("p", "explore-note", panel, PL.teacherSummaries[c.id]);
         btn(panel, "btn btn-primary explore-exit", "到練習", () => exit("use"));
         say("a", "path-link explore-exit", panel, "用這個實驗闖關").href = "duo/#" + encodeURIComponent(c.id);
+        window.PhysicsWorkspace?.offer?.(panel,c.id);
         const restart = el("details", "explore-restart", panel);
         say("summary", null, restart, "重新探索");
         btn(restart, "path-link explore-nav", "清除這份筆記並重做", () => { book = empty(); pair = current = null; go(0); });

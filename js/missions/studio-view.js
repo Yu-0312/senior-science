@@ -42,7 +42,7 @@
     nodes.forEach(box=>watcher.observe(box));
     return ()=>watcher.disconnect();
   }
-  function mount({root,live,info,spec,teacher,el,button,link,route,modes,storageWarning,remember}){
+  function mount({root,live,info,spec,teacher,el,button,link,route,modes,storageWarning,remember,fieldOffer}){
     const {id}=spec,origin="#"+id;
     const embedded=parent!==window&&location.protocol!=="file:"&&new URLSearchParams(location.search).get("inside")==="lesson";
     const relay=data=>{if(embedded)window.parent.postMessage({type:"bench-state",id,...data},location.origin);};
@@ -190,6 +190,7 @@
       ?button(outcome,"primary","回到本題",()=>relay({close:true}),"return-to-lesson")
       :link(outcome,"primary","再試量測挑戰 →",origin+"/challenge");
     const think=el("div","rethink",status);
+    let onward;
     el("strong","",think,teacher?"給學生的問題":"換個條件想一想");
     el("p","",think,spec.question);
     const demoBox=el("div","demonstration",side);
@@ -333,6 +334,8 @@
       tip.hidden=done||full||view.met;tip.textContent=help?"收起線索":"看一個線索";
       tip.setAttribute("aria-pressed",String(help));
       next.hidden=!done||teacher;
+      if(done&&!embedded&&!onward)onward=fieldOffer(status,id,teacher);
+      if(onward)onward.hidden=!done;
       badge.textContent=view.met?"✓ 找到一組證據":done?"✓ 實作成功":review?"回看過關操作":teacher?"投影實作":"操作區";
       undo.disabled=restart.disabled=review||steps.length<2;
       restore.hidden=teacher||review||!proof;

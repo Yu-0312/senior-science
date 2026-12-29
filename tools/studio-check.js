@@ -109,11 +109,13 @@ async function run(browser){
             count++;
           }
           safe();check(get().proof&&document.querySelector(".solved"),"no proof");
+          check(document.querySelector(".field-onward:not([hidden])")?.hash==="#"+id+"/transfer","missing student application");
           const saved=localStorage.getItem(key);
           await visit(id+"/demo");
           const nodes=document.querySelectorAll("[data-node]");
           check(nodes.length===spec.example.length+1,"teacher nodes");
           nodes[nodes.length-1].click();safe();check(document.querySelector(".solved"),"demo failed");
+          check(document.querySelector(".field-onward:not([hidden])")?.hash==="#"+id+"/teach-field/1/start","missing guided application");
           const milestones=document.querySelectorAll(".phase-jump");
           check(milestones.length===spec.stages.length,"missing milestones");
           const groups=document.querySelectorAll(".node-group");
@@ -153,6 +155,11 @@ async function run(browser){
   const transcript=()=>page.evaluate(()=>localStorage.getItem("probe-studio-v3-projectile"));
   const push=async name=>page.locator('[data-action="'+name+'"]').click();
   const before=await transcript();
+  await page.locator(".field-onward").click();
+  await page.locator('.field-room:not(.field-teach)[data-field=projectile]').waitFor();
+  await page.goBack();
+  await page.locator(".maker.solved").waitFor();
+  assert.equal(await transcript(),before);
   assert.equal(await page.evaluate(()=>localStorage.getItem("probe-studio-v1-projectile")),prior);
   await push("compare-1");assert(await page.locator(".pair-grid").isVisible());
   assert.equal(await transcript(),before);

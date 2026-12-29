@@ -1,0 +1,1178 @@
+/* Transfer stations for oscillations, fluids, thermal physics, waves and light. */
+(function(kit){
+  "use strict";
+  const F=kit.format,pi=Math.PI,rad=a=>a*pi/180;
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const pick=(x,n)=>clamp(Math.round(x),0,n-1);
+  const range=(a,b,d=1)=>Array.from({length:1+Math.round((b-a)/d)},(_,i)=>+(a+d*i).toFixed(6));
+  const line=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n));
+
+  kit.field("coupled-oscillators","2 台の初速度から撮影位置を合わせる",v=>{
+    const [omega,k,left,right]=[[3,1,4,2],[5,1,-2,0],[3,3,1,-3]][v],time=k*pi/2;
+    const travel=(u,w,t)=>{
+      const same=(u+w)*Math.sin(t)/2,opp=(u-w)*Math.sin(omega*t)/(2*omega);
+      return [same+opp,same-opp];
+    };
+    return {
+      prompt:"対称に連結した 2 台の台車が平衡位置から出発します。減衰はなく、同位相と逆位相の角振動数は順に 1、 "+omega+" rad/s です。初速度を調整し、 "+(k===1?"π/2":"3π/2")+" s 後の左と右の変位を順に "+left+"、"+right+" cm にしてください。右を正とします。",
+      hint:"変位の和は同位相、差は逆位相のモードに従います。変位ゼロから始まる各モードの式 x＝v₀ sin(ωt)/ω に初速度の和または差を入れます。",
+      why:"1 台だけに初速度を与えると両方のモードが生じます。t＝π s で撮影した場合、その写真だけから 2 台の初速度を求められますか。",
+      axes:[{label:"左の初速度（cm/s）",choices:range(-8,8),start:10,rail:true},{label:"右の初速度（cm/s）",choices:range(-8,8),start:6,rail:true}],
+      gesture:"両台車の始点から左右に速度の矢印を引きます。試走後は下の 2 本の変位曲線を確認します。破線はゼロ、右端は撮影時刻です。",
+      action:"2 台を発進",
+      aim(x,y,_,g){const i=g.x<240?0:1;return [i,pick((x-130-220*i)/10+8,17)]},
+      judge([u,w]){
+        const [a,b]=travel(u,w,time),ok=Math.abs(a-left)+Math.abs(b-right)<1e-7;
+        return [ok,"変位 "+F(+a.toFixed(4))+"、"+F(+b.toFixed(4))+" cm。"+(ok?"2 台が同時に指定位置に着きました。":Math.abs(a+b-left-right)>1e-7?"初速度の和で変位の和を先に合わせてください。":"平均位置は合いました。一方の初速度を増やし、他方を同じ量だけ減らしてください。")];
+      },
+      motion:{ms:3900,labels:["平衡位置から出発","速度と変位を追う","両方の位置を記録"]},
+      draw({L,A,S,C,R,W,P,blue,gold,mint,bg,dim,ink,steel},[u,w],tested,replay=1){
+        const elapsed=tested?time*replay:0;
+        const xs=travel(u,w,elapsed).map((d,i)=>130+220*i+8*d);
+        L(20,98,460,98,steel,4);
+        for(const x of [24,456])R(x-5,49,10,49,steel);
+        S(29,76,xs[0]-20,76,5,5,dim);S(xs[0]+20,76,xs[1]-20,76,11,9,mint);
+        S(xs[1]+20,76,451,76,5,5,dim);
+        if(tested)L(32,148,448,148,steel,1.5,true);
+        [u,w].forEach((speed,i)=>{
+          const c=i?gold:blue,x=xs[i],p=130+i*220;
+          R(x-20,65,40,22,c);C(x-12,91,6,bg,dim);C(x+12,91,6,bg,dim);
+          L(p,36,p,96,c,1.5,true);A(p,37,p+10*speed,37,c,4);
+          C(p+10*speed,37,6,c,ink);
+          if(tested){
+            const v=((u+w)*Math.cos(elapsed)+(i?-1:1)*(u-w)*Math.cos(omega*elapsed))/2;
+            A(x,56,x+6*v,56,c,3);
+            P(line(104,t=>[32+416*t*replay,148-4.6*travel(u,w,t*elapsed)[i]]),c,2.6);
+            C(32+416*replay,148-4.6*travel(u,w,elapsed)[i],4,c,bg);
+          }
+          else W(p,145,speed+" cm/s",c,17);
+        });
+        L(448,109,448,187,ink,1.5);
+      }
+    };
+  });
+
+
+  kit.field("buoyancy","深さで浮力が変わる袋を調整する",v=>{
+    const [h,z,m,body,target]=[[10,0,5,3,40],[20,10,7,4,20],[10,30,4,2,-30]][v];
+    const volume=(air,d)=>air/(1+d/10),force=(air,b,d)=>10*(body+volume(air,d)-m-b);
+    return {
+      prompt:"淡水中で "+m+" kg の容器が "+body+" L の水を押しのけます。等温の柔らかい空気袋と容器内のおもりを使います。10 m 深くなるごとに 1 atm 増え、g＝10 とします。深さ "+h+" m でつり合い、 "+z+" m で合力が"+(target<0?"下へ":"上へ")+Math.abs(target)+" N。",
+      hint:"水面では 1 atm です。袋の体積は絶対圧に反比例し、淡水を 1 L 多く押しのけると浮力が 10 N 増えます。2 地点の合力の差は袋の体積差だけで決まります。",
+      why:"袋が上がると膨らみ、浮力も増えます。つり合った容器を少し上げて放すと、元の深さに戻りますか。硬い容器ではどうですか。",
+      axes:[{label:"水面での空気量（L）",choices:range(3,18),start:4,rail:true},{label:"容器内のおもり（kg）",choices:range(0,6),rail:true}],
+      gesture:"左のポンプで水面での空気量を設定します。容器の下でおもりを選び、左端で外せます。試験後に 2 地点の袋と合力を比べます。",
+      action:"2 地点で測定",
+      aim(x,y){
+        if(x<123)return [0,pick((149-y)/8,16)];
+        if(y>=144)return [1,pick((x-155)/45,7)];
+        return null;
+      },
+      judge([air,b]){
+        const u=force(air,b,h),w=force(air,b,z),ok=Math.abs(u)+Math.abs(w-target)<1e-7;
+        return [ok,"上向きを正とします。"+h+" m で "+F(u)+" N、"+z+" m で "+F(w)+" N。"+(ok?"つり合いと別の深さの合力が両方とも合いました。":Math.abs(w-u-target)>1e-7?"合力の変化量が違います。おもりでは 2 地点の力の差は変わりません。":u>0?"空気量は合っています。おもりを増やして最初の地点でつり合わせてください。":"空気量は合っています。おもりを減らして最初の地点でつり合わせてください。")];
+      },
+      motion:{ms:3200,labels:["水面を基準にする","袋の圧縮を比較","両地点の合力を読む"]},
+      draw({L,A,C,R,P,W,mint,gold,blue,ink,dim,steel,bg},[air,b],tested,replay=1){
+        const y=149-8*(air-3);
+        R(42,22,42,132,bg,dim);
+        R(45,y,36,154-y,blue+"35","none",0);
+        R(32,y-5,62,10,blue);
+        for(let j=0;j<16;j++)L(43,149-j*8,50,149-j*8,dim,1);
+        W(63,176,air+" L",blue,17);
+        [h,z].forEach((goal,i)=>{
+          const d=goal*(tested?replay:1);
+          const x=209+i*171,r=12*Math.cbrt(volume(air,d)),c=i?gold:mint;
+          R(x-68,13,136,121,"#113048",steel,10);
+          P([[x-22,87],[x,49],[x+22,87]],dim,2);
+          C(x,49,r,c,ink);
+          R(x-31,86,62,19,steel,dim);
+          for(let j=0;j<b;j++)R(x-26+9*j,91,7,9,gold);
+          W(x-(tested?39:0),119,(+d.toFixed(1))+" m",c,17);
+          if(tested){
+            const net=force(air,b,d);
+            W(x+26,119,(+net.toFixed(1))+" N",ink,17);
+            L(x+39,60,x+58,60,dim,1.5);A(x+48,60,x+48,60-net/4,c,4);
+          }
+        });
+        for(let j=0;j<=6;j++){
+          const x=155+45*j,on=j<=b;
+          R(x-17,151,34,32,on&&j?gold:bg,dim);
+          W(x,167,j,on&&j?bg:ink,17);
+        }
+      }
+    };
+  });
+
+
+  kit.field("phase-change","2 種類の蓄熱材で保温時間を調整する",v=>{
+    const [a,b,total,condition]=[[120,80,270,"高温の水平部分は 90 s です"],[100,160,310,"低温の水平部分は 80 s です"],[80,120,340,"2 つの水平部分の時間は同じです"]][v];
+    const durations=(m,n)=>[m*a/40,m+n,n*b/40];
+    return {
+      prompt:"同温の 2 液の凝固点は 60、40°C、潜熱は順に "+a+"、"+b+" J/g、比熱は共に 2 J/(g·K) です。40 W で放熱し、凝固の開始から完了まで "+total+" s。"+condition+"。質量を調整してください。",
+      hint:"各水平部分の時間は凝固の潜熱で決まります。60°C から 40°C に下がる間は一方が固体、他方が液体で、両方とも温度低下に伴う熱を放出します。",
+      why:"材料を増やすとその凝固時間に加え、2 つの水平部分の間の冷却時間も延びます。放熱の出力だけを 2 倍にすると、水平部分の温度と時間はどう変わりますか。",
+      axes:[{label:"60°C の材料（g）",choices:range(10,100,10),rail:true},{label:"40°C の材料（g）",choices:range(10,100,10),rail:true}],
+      gesture:"2 本の管に下から材料を詰めます。1 層 10 g です。冷却後に右で 2 つの水平部分と間の斜めの部分を確認します。",
+      action:"冷却して凝固",
+      aim(x,y){return x<167?[x<86?0:1,pick((154-y)/13,10)]:null},
+      judge([m,n]){
+        const [t,u,w]=durations(m,n),aok=[t===90,w===80,t===w][v],ok=aok&&t+u+w===total;
+        return [ok,"高温、降温、低温の時間は順に "+[t,u,w].join("、")+" s、合計 "+(t+u+w)+" s。"+(ok?"水平部分と合計時間が合いました。":!aok?"まず 1 g あたりの潜熱と出力から水平部分の時間を確かめてください。":v===2?"水平部分の時間はそろいました。質量比を保って両方を増減してください。":"指定の水平部分は合っています。他方の量を変えると降温時間も変わります。")];
+      },
+      motion:{ms:3600,labels:["高温側の凝固開始","停滞区間と温度低下を追う","両方の凝固時間を確認"]},
+      draw({L,C,R,W,P,blue,gold,steel,bg,mint,ink,dim},[m,n],tested,replay=1){
+        const [t,u,w]=durations(m,n),sum=t+u+w,X=d=>192+258*d/sum;
+        const elapsed=sum*replay;
+        const times=[Math.min(t,elapsed),clamp(elapsed-t,0,u),clamp(elapsed-t-u,0,w)];
+        [m,n].forEach((z,i)=>{
+          const x=47+75*i,c=i?blue:gold;
+          R(x-22,21,44,142,bg,dim,9);
+          for(let j=0;j<10;j++){
+            const y=149-j*13;
+            R(x-17,y,34,10,j<z/10?c:steel);
+            const solid=clamp(z/10*(i?times[2]/w:times[0]/t)-j,0,1);
+            if(tested&&solid>0)R(x-15,y+2,30*solid,6,ink);
+          }
+          W(x,180,i?"40°C":"60°C",c,17);
+        });
+        L(192,29,192,158,dim,2);L(192,158,452,158,dim,2);
+        L(192,52,452,52,steel,1.5,true);L(192,127,452,127,steel,1.5,true);
+        if(tested){
+          const y=52+75*times[1]/u;
+          L(192,52,X(times[0]),52,gold,5);
+          if(elapsed>t)L(X(t),52,X(t+times[1]),y,mint,4);
+          if(elapsed>t+u)L(X(t+u),127,X(elapsed),127,blue,5);
+          C(X(elapsed),y,5,ink,bg);
+          W(318,25,(+elapsed.toFixed(1))+" s",ink,18);
+          times.forEach((v,i)=>W(239+81*i,180,Math.round(v)+" s",[gold,mint,blue][i],17));
+        }else W(320,88,"t = ?",dim,20);
+      }
+    };
+  });
+
+
+  kit.field("viscosity-reynolds","3 本の管に層流を分配する",v=>{
+    const [length,speed,ratio]=[[[1,2,4],.05,[4,32,1]],[[2,4,1],.08,[2,1,4]],[[4,2,1],.15,[8,1,2]]][v];
+    const flow=ds=>ds.map((d,j)=>{
+      const u=speed*d*d/length[j];
+      return [u*d*d/4,1000*u*d];
+    });
+    const valid=r=>r.every(([q,re],j)=>re<2000&&Math.abs(q*ratio[0]-r[0][0]*ratio[j])<1e-8);
+    return {
+      prompt:"3 本の管の圧力差は同じです。長さ L＝"+length.join("、")+" m、管径 D は mm 単位です。層流の平均流速は "+speed+"D²/L m/s、ν＝1 mm²/s です。各管で Re＜2000、流量比を "+ratio.join("∶")+" として合計の流量を最大にしてください。",
+      hint:"流量は流速と断面積の積なので D⁴/L に比例します。比を満たす最小の組を探し、同じ倍率で拡大します。レイノルズ数の計算では長さの単位をそろえます。",
+      why:"同じ圧力差で管径を増すと、層流の流量とレイノルズ数は異なるべきで増加します。圧力差と管径を保って各管を 2 倍に延ばすと、流量比とレイノルズ数はどうなりますか。",
+      axes:length.map((l,j)=>({label:["A","B","C"][j]+"（mm）",choices:[1,2,3,4],start:2})),
+      gesture:"3 本の並列管で中心線から上下に管壁を広げます。図では長さをそろえ、実際の長さを左に表示します。通液後に層流を仮定した Re が右に現れます。",
+      action:"3 本に流す",
+      aim(x,y,_,g){
+        if(g.x<100||g.x>335)return null;
+        const i=pick((g.y-40)/60,3);
+        return [i,pick(Math.abs(y-40-i*60)/5.5-1,4)];
+      },
+      judge(ds){
+        const r=flow(ds),laminar=r.every(v=>v[1]<2000);
+        const ok=valid(r)&&!range(1,4).some(d=>{
+          const sizes=ds.map(n=>n*d/ds[0]);
+          return d>ds[0]&&sizes.every(x=>Number.isInteger(x)&&x<=4)&&valid(flow(sizes));
+        });
+        return [ok,(!laminar?"層流の仮定で Re＝"+r.map(v=>F(v[1])).join("、")+"。少なくとも 1 本が上限を超え、この層流での流量は使えません。":"流量係数 "+r.map(z=>F(z[0])).join("、")+"（×π mL/s）。"+(ok?"比が正しく、使える最大の流量です。":!valid(r)?"管径の 4 乗をそれぞれの長さで割り、比を調べてください。":"比は合っています。全体をまだ拡大できます。"))];
+      },
+      motion:{ms:2950,labels:["圧力差ゼロから開始","管内の速度分布を比較","層流の条件を確認"]},
+      draw({L,A,R,W,C,blue,gold,mint,ink,dim,steel,bg,red},ds,tested,replay=1){
+        const r=flow(ds),peak=Math.max(...ds.map((d,i)=>r[i][0]*4/(d*d)));
+        R(80,17,18,166,steel);R(326,17,18,166,steel);
+        ds.forEach((d,i)=>{
+          const y=40+60*i,h=5.5*d,c=[blue,mint,gold][i],re=r[i][1]*(tested?replay:1);
+          R(98,y-h,228,2*h,c+"24",c,3);
+          L(103,y,321,y,dim,1.5,true);
+          for(const s of [-1,1])R(198,y+s*h-4,28,8,c,bg);
+          W(46,y,length[i]+" m",dim,17);
+          W(408,y,tested?F(re):"Ø "+d,tested&&re>=2000?red:c,18);
+          if(tested){
+            // Parabolic laminar profile, on a common scale. Red marks extrapolations.
+            const width=199*replay*r[i][0]*4/(d*d*peak);
+            for(const z of (d>1?[-.8,-.4,0,.4,.8]:[-.65,0,.65])){
+              const xx=111+width*(1-z*z),yy=y+h*z,tint=re>=2000?red:c;
+              if(re>=2000)L(111,yy,xx,yy,tint,1.6,true);
+              else A(111,yy,xx,yy,tint,d===1?1.5:2);
+            }
+          }
+        });
+      }
+    };
+  });
+
+
+  kit.field("continuity-hydraulic","複動シリンダーのロッドを選ぶ",v=>{
+    const [p,q,goal]=[[20,12,"押す力を 280 N、戻り時間を 10 s にしてください。"],[25,8,"押し出す時間を 24 s、引く力を 275 N にしてください。"],[15,20,"押す力と引く力の比を 4∶3 にし、戻り時間を押し出す時間より 3 s 短くしてください。"]][v];
+    const sizes=[[8,11,14,16,20,24],[1,2,3,4,5,7]],scale=11.5;
+    const strokes=(a,b)=>[a*p,(a-b)*p,12*a/q,12*(a-b)/q];
+    return {
+      prompt:"油圧シリンダーの行程は 12 cm、供給側のゲージ圧は "+p+" N/cm²、流量は "+q+" cm³/s で、戻り側のゲージ圧はゼロです。損失を無視し、ピストンとロッドの断面積を変えて、"+goal,
+      hint:"押すときはピストン全面に圧力がかかり、引くときはロッドの面積を引きます。有効面積に圧力を掛けると力、行程を掛けると供給する油量です。",
+      why:"同じ圧力と流量では、引くときの方が速く力は小さくなります。反対側にもロッドを通すと、両方向の速さと力はどうなりますか。",
+      axes:[{label:"ピストン面積（cm²）",choices:sizes[0],start:1},{label:"ロッド面積（cm²）",choices:sizes[1],start:2}],
+      gesture:"中央の青いピストンの端と右の金色のロッドを上下に動かして直径を変えます。試験後に両方向の力と時間を比べます。",
+      action:"往復させる",
+      aim(x,y,_,g){
+        const i=g.x<255?0:1,offset=a=>Math.abs(Math.abs(y-100)-scale*Math.sqrt(a));
+        return [i,sizes[i].reduce((best,d,j)=>offset(d)<offset(sizes[i][best])?j:best,0)];
+      },
+      judge([a,b]){
+        const [f,r,t,u]=strokes(a,b);
+        const one=[f===280,t===24,Math.abs(t-u-3)<1e-8][v],ok=one&&[u===10,r===275,f*3===r*4][v];
+        return [ok,"押す力 "+f+" N、"+F(t)+" s。引く力 "+r+" N、"+F(u)+" s。"+(ok?"両方向で条件を満たしました。":!one?v===2?"時間差はロッドの体積と流量だけで決まります。":"先にピストンを調整し、押し出す側を合わせてください。":v===2?"ロッドの体積は合いました。ピストン面積で力の比を調整してください。":"押し出す側は合っています。ロッドだけを変え、戻る側の有効面積を確認してください。")];
+      },
+      motion:{ms:3750,labels:["縮めた位置から給油","ピストンの移動量を確認","往復の所要時間を比較"]},
+      draw({L,A,R,C,W,blue,gold,mint,ink,bg,steel,dim},[a,b],tested,replay=1){
+        const h=scale*Math.sqrt(a),r=scale*Math.sqrt(b),[f,u,t,w]=strokes(a,b);
+        const elapsed=(t+w)*replay,forward=elapsed<t;
+        const part=forward?elapsed/t:1-(elapsed-t)/w,dx=tested?90*(part-.5):0;
+        R(37,92-h,311,2*h+16,steel,dim,9);
+        R(44,100-h,295,2*h,"#154364","none",0);
+        if(tested){
+          const left=forward?44:203+dx,right=forward?173+dx:339;
+          R(left,100-h,right-left,2*h,"#245c66","none",0);
+        }
+        R(201+dx,100-r,tested?209:239,2*r,gold,bg,3);R(173+dx,100-h,30,2*h,blue,bg,4);
+        for(const s of [-1,1]){
+          C(188+dx,100+s*h,6,blue,ink);C(393+dx,100+s*r,6,gold,ink);
+          const x=s<0?96:288;L(x,100-h,x,74-h,steel,10);
+          if((!tested||forward)!==(s<0))A(x,100-h,x,74-h,dim,3);
+          else A(x,74-h,x,100-h,blue,3);
+        }
+        if(tested){
+          if(forward)A(85,100,159+dx,100,mint,4);
+          else A(309,100-r-(h-r)/2,219+dx,100-r-(h-r)/2,mint,3);
+        }
+        W(130,179,tested?f+" N · "+F(Math.min(t,elapsed))+" s":"→  A = "+a,blue,17);
+        W(354,179,tested?u+" N · "+F(clamp(elapsed-t,0,w))+" s":"←  B = "+b,gold,17);
+      }
+    };
+  });
+
+
+  kit.field("four-stroke-engine","4 気筒エンジンの点火間隔をそろえる",v=>{
+    const [pair,probe,mark,stroke]=[[3,1,210,0],[2,3,210,2],[1,2,30,3]][v],names=["A","B","C","D"];
+    const phases=["膨張","排気","吸気","圧縮"],at=d=>Math.floor(((mark-d+720)%720)/180);
+    return {
+      prompt:"4 気筒の 4 サイクルエンジンで、圧縮の終わりに点火します。A はクランク角 0° で点火し、 "+names[pair]+" と同時に上死点に達します。"+mark+"° のとき "+names[probe]+" は"+phases[stroke]+"行程です。各気筒の出力間隔が均等になるように点火角を選んでください。",
+      hint:"クランク角 720° で 1 周期なので、4 等分します。同時に上死点に来る 2 気筒はちょうど 1 回転ずれて点火します。点火後は 180° ごとに膨張、排気、吸気、圧縮の順に進みます。",
+      why:"同時に上死点に来る 2 つのピストンは異なる行程にある場合があります。1 回転分のクランク角だけでは、点火する方を区別できないのはなぜですか。",
+      axes:[1,2,3].map(i=>({label:names[i]+"（°）",choices:[0,180,360,540],start:i===1?1:0})),
+      gesture:"B、C、D の下の点火ダイヤルを回します。上端は 0° で、時計回りに 1 目盛り 180° です。試運転後に指定の角度での行程を確認します。",
+      action:"点火を確認",
+      aim(x,y,_,g){
+        const i=pick((g.x-62)/118,4);
+        if(!i)return null;
+        return [i-1,(Math.round(Math.atan2(x-62-i*118,135-y)*2/pi)+4)%4];
+      },
+      judge(ds){
+        const a=[0,...ds],even=new Set(a).size===4,ok=even&&a[pair]===360&&at(a[probe])===stroke;
+        return [ok,mark+"° → "+a.map((d,i)=>names[i]+" "+phases[at(d)]).join("、")+"。"+(ok?"半回転ごとに 1 気筒が膨張を始め、指定の行程にも合いました。":!even?"2 気筒が同時に点火し、出力のない区間があります。":a[pair]!==360?"A と同時に上死点に来る気筒を確認してください。":"点火間隔は合っています。残り 2 気筒の直前の点火から測定時までに何度回ったか比べてください。")];
+      },
+      motion:{ms:4050,labels:["A 気筒の点火から開始","各気筒の行程を比較","指定のクランク角に戻る"]},
+      draw({L,A,C,P,R,W,blue,gold,mint,red,ink,dim,bg,steel},ds,tested,replay=1){
+        const angle=tested?((720+mark)*replay)%720:mark;
+        [0,...ds].forEach((d,i)=>{
+          const step=(angle-d+720)%720,stage=Math.floor(step/180);
+          const x=62+i*118,y=39+16*(1-Math.cos(rad(step))),a=rad(d/2),c=i?gold:dim;
+          W(x,17,names[i]+(tested?" "+phases[stage]:""),i===probe?mint:ink,18);
+          R(x-27,32,54,54,bg,steel);
+          if(tested){
+            R(x-24,34,48,y-34,[red,steel,blue,gold][stage]+"65","none",0);
+            A(x-38,stage%2?78:38,x-38,stage%2?38:78,mint,2.5);
+          }
+          if(tested&&step<25)C(x,36,4,gold);
+          R(x-23,y,46,10,c);L(x,y+10,x,84,dim,5);
+          C(x,135,29,bg,steel,6);
+          for(let j=0;j<4;j++)C(x+29*Math.sin(j*pi/2),135-29*Math.cos(j*pi/2),3,dim);
+          L(x,135,x+29*Math.sin(a),135-29*Math.cos(a),c,5);
+          C(x+29*Math.sin(a),135-29*Math.cos(a),6,c,ink);
+          if(tested){
+            const phase=rad(angle/2);
+            C(x+29*Math.sin(phase),135-29*Math.cos(phase),4,mint,bg);
+            if(i===0){R(x-22,124,44,22,bg);W(x,135,Math.floor(angle)+"°",mint,17)}
+          }
+          W(x,183,d+"°",c,17);
+        });
+      }
+    };
+  });
+
+
+  kit.field("sound-intensity","3 区間に音のエネルギーを配分する",v=>{
+    const [seconds,ratio,base,goal]=[[[1,4,9],[1,1,1],60,68.87],[[2,3,4],[2,12,1],65,73.24],[[6,2,3],[1,3,2],50,61.17]][v];
+    const energy=gs=>gs.map((g,i)=>g*g*seconds[i]);
+    const sum=a=>a.reduce((s,n)=>s+n,0);
+    return {
+      prompt:"元の音は 3 区間とも "+base+" dB で、長さは順に "+seconds.join("、")+" s です。音圧の倍率を調整し、エネルギー比を "+ratio.join("∶")+" にしてください。全体の等価音圧レベルの目標は "+goal+" ± 0.05 dB。",
+      hint:"各区間のエネルギーは音圧倍率の 2 乗と秒数の積に比例します。合計を総秒数で割ると、元の音に対する平均強度比 R になります。音圧レベルの増加は 10 log₁₀R です。",
+      why:"平均レベルは各区間のエネルギーの合計から求めるので、長さで重みが異なります。各区間を 2 倍に延ばすと、総エネルギーと等価音圧レベルはどう変わりますか。",
+      axes:seconds.map((s,i)=>({label:["A","B","C"][i]+"（×）",choices:range(1,8),start:2,rail:true})),
+      gesture:"3 つの波形を上下に動かして振幅を変えます。各区間は同じ幅で、上に秒数を記しています。試験後に下の色帯でエネルギー比を確認します。",
+      action:"音圧を合成",
+      aim(x,y,_,g){return [pick((g.x-92)/148,3),pick(Math.abs(y-94)/7-1,8)]},
+      judge(gs){
+        const e=energy(gs),db=base+10*Math.log10(sum(e)/sum(seconds)),shape=e.every((z,i)=>z*ratio[0]===e[0]*ratio[i]);
+        const ok=shape&&Math.abs(db-goal)<=.05+1e-9;
+        return [ok,e.join("∶")+"、"+db.toFixed(3)+" dB。"+(ok?"エネルギー配分と全体の等価音圧レベルが合いました。":!shape?"まず各区間の秒数に倍率の 2 乗を掛けた値を比べてください。":db<goal?"比は合いました。3 区間の音圧を同じ倍率で上げてください。":"比は合いました。3 区間の音圧を同じ倍率で下げてください。")];
+      },
+      motion:{ms:3300,labels:["最初の区間で受音開始","音圧の二乗を積算","各区間のエネルギーを確認"]},
+      draw({L,R,C,W,P,blue,gold,mint,dim,steel,bg,ink},gs,tested,replay=1){
+        const e=energy(gs);
+        let left=22,time=sum(seconds)*replay;
+        gs.forEach((g,i)=>{
+          const x=92+i*148,c=[blue,gold,mint][i],h=7*g,w=436*e[i]/sum(e);
+          const elapsed=tested?clamp(time,0,seconds[i]):seconds[i],part=elapsed/seconds[i];
+          time-=seconds[i];
+          W(x,20,["A","B","C"][i]+"  "+(+elapsed.toFixed(2))+" s",c,17);
+          R(x-69,33,138,122,bg,steel);
+          L(x-65,94,x+65,94,dim,1.2,true);
+          P(line(96,t=>[x-65+t*130,94-h*Math.sin(8*pi*t)]),tested?steel:c,2.4);
+          if(tested&&part>0){
+            P(line(96,t=>[x-65+t*130*part,94-h*Math.sin(8*pi*t*part)]),c,2.4);
+            if(part<1)L(x-65+130*part,36,x-65+130*part,152,ink,1.5);
+          }
+          for(const d of [-1,1]){L(x-60,94+d*h,x+60,94+d*h,c,1.4,true);C(x,94+d*h,5,c,ink)}
+          if(tested){R(left,168,w*part,14,c,"none",0);left+=w*part}
+        });
+      }
+    };
+  });
+
+
+  kit.field("seismic-triangulation","震央の下で震源と発生時刻を探す",v=>{
+    const [d,e,c,sa,sb,t,u]=[[5,16,5,1,2,5.6,11],[6,15,4,2,1,11,10.25],[8,20,5,1,1,5.4,7]][v];
+    const arrival=(h,z)=>[z+sa*Math.hypot(d,h)/c,z+sb*Math.hypot(e,h)/c];
+    return {
+      prompt:"震央から A、B までの水平距離は順に "+d+"、"+e+" km です。直線伝播とし、P 波、S 波の速さは順に "+c+"、"+c/2+" km/s です。A の "+(sa===1?"P":"S")+" 波は "+t+" s、B の "+(sb===1?"P":"S")+" 波は "+u+" s に到着しました。深さと発生時刻を求めてください。",
+      hint:"震源から観測点までの斜距離は水平距離と深さの 2 乗和の平方根です。到着時刻の差を取ると発生時刻が消えますが、両経路で波の速さが同じとは限りません。",
+      why:"震央が分かっても、初動の時刻には深さと発生時刻の両方が影響します。両観測点が震央から等距離で P 波だけを記録した場合、2 つの未知量を区別できますか。",
+      axes:[{label:"震源の深さ（km）",choices:range(1,20),start:5,rail:true},{label:"発生時刻（s）",choices:range(0,8,.5),start:8,rail:true}],
+      gesture:"左図で震央の下の震源を下に動かし、時間軸の下の時計を右に動かします。試すと、2 つの波の始まりを金色の線と比較できます。",
+      action:"初動を再現",
+      aim(x,y,_,g){return g.x<260?[0,pick((y-43)/6-1,20)]:[1,pick((x-266)/4.8,17)]},
+      judge([h,z]){
+        const [a,b]=arrival(h,z),ok=Math.abs(a-t)+Math.abs(b-u)<1e-7;
+        return [ok,"A "+F(a)+" s、B "+F(b)+" s。"+(ok?"震源の深さと発生時刻が合いました。":Math.abs(a-b-t+u)>1e-8?"到着時刻の差が違います。時計を動かしても両方とも同じ量ずれます。":a>t?"両方とも同じだけ遅れています。発生時刻を早めてください。":"両方とも同じだけ早過ぎます。発生時刻を遅らせてください。")];
+      },
+      motion:{ms:4050,labels:["震源から波が出る","各局へ進む波面を追う","二つの到着時刻を照合"]},
+      draw({L,R,C,W,P,blue,gold,ink,dim,steel,mint,bg},[h,z],tested,replay=1){
+        const y=43+h*6,times=arrival(h,z),X=s=>266+9.6*s;
+        const elapsed=replay*(Math.max(...times)-z+1.5),clock=z+elapsed;
+        R(17,43,226,137,"#182e43",steel);
+        for(let j=1;j<=6;j++)L(19,43+18*j,241,43+18*j,steel,1.3,true);
+        L(112,42,112,172,dim,2,true);
+        if(tested){
+          for(const mode of new Set([sa,sb])){
+            const radius=6*c*elapsed/mode;
+            let arc=[];
+            const finish=()=>{if(arc.length>1)P(arc,mode===sa?blue:mint,1.5);arc=[]};
+            for(let i=0;i<=104;i++){
+              const u=112+radius*Math.cos(2*pi*i/104),v=y+radius*Math.sin(2*pi*i/104);
+              if(u>=18&&u<=242&&v>=43&&v<=179)arc.push([u,v]);else finish();
+            }
+            finish();
+          }
+        }
+        [d,e].forEach((p,i)=>{
+          const x=112+(i?1:-1)*6*p,c=i?mint:blue,q=50+i*63,s=X(times[i]);
+          L(112,y,x,43,tested?steel:c,2.5);
+          if(tested){
+            const k=Math.min(1,elapsed/(times[i]-z));
+            L(112,y,112+k*(x-112),y+k*(43-y),c,2.5);
+          }
+          C(x,43,6,c,bg);
+          W(x,22,(i?"B":"A")+" · "+((i?sb:sa)===1?"P":"S"),c,17);
+          L(266,q,458,q,steel,2);L(X(i?u:t),q-22,X(i?u:t),q+22,gold,2,true);
+          if(tested){
+            const width=Math.min(22,458-s),part=clamp((X(clock)-s)/width,0,1);
+            if(part>0)P(line(58,k=>[s+k*part*width,q-18*Math.sin(7*pi*k*part)*(1-k*part)]),c,2.4);
+            if(clock>=times[i])C(Math.min(s,458),q,3,c);
+            L(X(clock),q-21,X(clock),q+21,dim,1.5);
+          }
+        });
+        C(112,y,8,gold,ink);
+        L(266,164,X(8),164,steel,4);C(X(z),164,9,gold,ink);
+        W(402,164,(tested?+clock.toFixed(2):z)+" s",ink,17);
+      }
+    };
+  });
+
+
+  kit.field("noise-barrier","防音窓に通風と採光を確保する",v=>{
+    const [lo,hi]=[[7,7],[8,8],[9,10]][v];
+    const loss=(open,glass)=>{
+      const wall=20-open-glass;
+      return [[.02,.1],[.08,.01]].map(([g,w])=>-10*Math.log10((open+glass*g+wall*w)/20));
+    };
+    const pass=ds=>ds[0]>=lo-1e-9&&ds[1]>=hi-1e-9;
+    const feasible=range(0,5).flatMap(o=>range(0,15).map(g=>[o,g])).filter(r=>pass(loss(...r)));
+    const [maxO,maxG]=feasible.at(-1);
+    return {
+      prompt:"面積の等しい 20 区画に一様に音が当たり、エネルギーは加算されます。低音と高音の透過率は壁が 10%、1%、ガラスが 2%、8%、開口部は全透過です。順に最低 "+lo+"、"+hi+" dB 下げてください。開口数を最大にし、その上でガラスを最大にします。",
+      hint:"周波数ごとに 3 種の透過エネルギーを足し、20 で割ると透過率 T が得られます。減衰量は −10 log₁₀T です。壁をガラスに替えるとどちらの音に有利ですか。",
+      why:"異なる材料を並べた場合は音のエネルギーを合計するため、わずかな開口でも全体の性能が制限されます。ガラスを壁の手前に重ねた場合、透過率を足しますか、掛けますか。",
+      axes:[{label:"上段の開口数",choices:range(0,5),start:4},{label:"下 3 段のガラス数",choices:range(0,15),start:4,rail:true}],
+      gesture:"上段を左から開き、下 3 段に順番に青いガラスを入れます。残りは壁です。左のゼロでその領域を空にします。試験後に両周波数帯を比べます。",
+      action:"帯域別に測定",
+      aim(x,y,_,g){
+        if(g.x>327)return null;
+        const i=g.y<62?0:1;
+        if(x<57)return [i,0];
+        return [i,1+pick((x-86)/52,5)+(i?5*pick((y-87)/40,3):0)];
+      },
+      judge([o,g]){
+        const data=loss(o,g),ok=o===maxO&&g===maxG;
+        return [ok,"低音と高音の減衰は順に "+data.map(n=>n.toFixed(3)).join("、")+" dB。"+(ok?"開口数と採光が最大になりました。":!pass(data)?data[0]<lo?"低音が漏れています。開口を 1 つ減らすか壁をガラスに替えてください。":"高音が漏れています。ガラスか開口を減らしてください。":o<maxO?"防音条件を満たしました。壁とガラスを配分し直すと、開口をまだ増やせます。":"開口は最大です。ガラスをまだ増やせます。")];
+      },
+      motion:{ms:3900,labels:["各区画の透過音を測る","両帯域の音響エネルギー","窓全体の減衰量に換算"]},
+      draw({L,C,R,W,P,blue,gold,mint,steel,ink,dim,bg},[o,g],tested,replay=1){
+        const area=20*replay,through=[0,0];
+        for(let i=0;i<4;i++)for(let j=0;j<5;j++){
+          const x=86+52*j,y=i?47+40*i:34,air=i===0&&j<o,glass=i&&5*(i-1)+j<g;
+          R(x-23,y-16,46,32,air?bg:glass?blue+"46":steel,air?gold:glass?blue:dim);
+          if(air)for(const z of [-7,0,7])L(x-16,y+z,x+16,y+z-3,gold,2);
+          else if(glass)for(const z of [-5,4])L(x-7+z,y+9,x+7+z,y-9,blue,1.5);
+          else{L(x-21,y,x+21,y,bg,2);L(x-7,y-15,x-7,y,bg);L(x+6,y,x+6,y+15,bg)}
+          if(tested){
+            const fraction=clamp(area-5*i-j,0,1),row=air?[1,1]:glass?[.02,.08]:[.1,.01];
+            if(!fraction)R(x-22,y-15,44,30,"rgba(12,24,42,.7)");
+            else{
+              for(let k=0;k<2;k++){
+                through[k]+=row[k]*fraction;
+                L(x-19,y+7+5*k,x-19+38*row[k],y+7+5*k,k?mint:gold,3);
+              }
+              if(fraction<1)L(x-22+44*fraction,y-14,x-22+44*fraction,y+14,ink,2);
+            }
+          }
+        }
+        for(const y of [34,126]){C(33,y,14,bg,dim);W(33,y,"0",ink,17)}
+        [lo,hi].forEach((n,i)=>{
+          const y=65+i*76,c=i?mint:gold;
+          W(396,y-24,i?"H":"L",c,17);
+          R(344,y-7,109,14,bg,steel);
+          if(tested&&area>0){
+            const reduction=-10*Math.log10(through[i]/area);
+            R(344,y-7,5.4*reduction,14,c);
+            W(399,y+22,(+reduction.toFixed(2))+" dB",ink,17);
+          }
+          L(344+5.4*n,y-12,344+5.4*n,y+12,ink,2);
+        });
+      }
+    };
+  });
+
+
+  kit.field("lens","前後の光点を両方鮮明に撮る",v=>{
+    const [f,a,b,limit]=[[50,100,200,1.2],[50,100,300,1.25],[40,80,240,1]][v];
+    const images=[a,b].map(p=>f*p/(p-f)),X=q=>91+3.35*q;
+    const blur=(q,d)=>images.map(z=>d*Math.abs(1-q/z));
+    const fits=spots=>spots.every(w=>w<=limit+1e-9);
+    const maxD=Math.max(...range(1,10).filter(d=>range(50,100).some(q=>fits(blur(q,d)))));
+    return {
+      prompt:"2 つの光点から薄い凸レンズまでの距離は "+a+"、"+b+" mm、焦点距離は "+f+" mm です。回折を無視し、フィルム上の両方のぼけの直径を "+limit+" mm 以下にできる最大の開口径を選んでください。",
+      hint:"レンズの式で各像距離 q を求めます。レンズからフィルムまでが s なら、光束の断面の直径は開口径と |1−s/q| の積です。大きい方のぼけをなるべく小さくします。",
+      why:"物体距離が異なると焦点の合う面も異なります。その間にフィルムを置くと両方を鮮明に近づけられます。物体距離が近いほど、使える最大開口径はどうなりますか。",
+      axes:[{label:"フィルムまでの距離（mm）",choices:range(50,100),start:17,rail:true},{label:"開口径（mm）",choices:range(1,10),start:6,rail:true}],
+      gesture:"左のレンズで絞りを広げ、金色のフィルムを左右に動かします。試し撮りの後にフィルムでの光束の幅を比べます。縦方向は拡大表示です。",
+      action:"両方を試し撮り",
+      aim(x,y,_,g){return g.x<168?[1,pick(Math.abs(y-100)/5-1,10)]:[0,pick((x-91)/3.35-50,51)]},
+      judge([q,d]){
+        const spots=blur(q,d),ok=fits(spots)&&d===maxD;
+        return [ok,"2 つの直径 "+spots.map(w=>w.toFixed(3)).join("、")+" mm。"+(ok?"両方とも上限内で、開口径は最大です。":fits(spots)?"両方とも鮮明です。ぼけの大きい方の像面にフィルムを近づけ、絞りをさらに開けられます。":d>maxD?"この開口径では両方の光束が十分細くなる位置がありません。":"まずぼけの大きい方の像面に近づけてください。")];
+      },
+      motion:{ms:3100,labels:["近い光点から見る","最初のぼけを記録","遠い光点を重ねる"]},
+      draw({L,C,R,W,P,blue,gold,mint,ink,bg,steel,dim},[q,d],tested,replay=1){
+        const x=X(q),h=d*5;
+        L(26,100,454,100,dim,1.5,true);
+        P(line(40,t=>[91+11*Math.cos(2*pi*t),100+69*Math.sin(2*pi*t)]),blue,2,blue+"20",true);
+        for(const j of [-1,1]){
+          const y=100+j*h;
+          R(71,j<0?23:y,14,77-h,steel);C(78,y,6,blue,ink);
+        }
+        R(x-4,24,8,144,gold);
+        if(tested)images.forEach((s,i)=>{
+          const c=i?mint:blue,travel=clamp(2*replay-i,0,1),r=h*(1-q*travel/s);
+          if(travel>0)for(const j of [-1,1]){
+            L(91,100+j*h,X(q*travel),100+j*r,c,2.5);
+            if(travel===1&&s>q)L(x,100+j*r,X(s),100,c,1.5,true);
+          }
+          if(travel===1){
+            L(x+12*i-6,100+r,x+12*i-6,100-r,c,6);
+            C(x+12*i-6,100,2,c);
+            W(173,19+22*i,(Math.abs(r)/5).toFixed(3)+" mm",c,17);
+          }
+          if(q*travel>=s||travel===1)C(X(s),100,4,c,bg);
+        });
+        W(90,181,"Ø "+d,blue,17);W(x,182,q+" mm",ink,17);
+      }
+    };
+  });
+
+
+  kit.field("diffraction","暗点からスリットの向きを復元する",v=>{
+    const [w,a,b]=[[500,3,4],[500,0,10],[600,4,-3]][v];
+    const dirs=[[1,0],[4,3],[3,4],[0,1],[-3,4],[-4,3]];
+    const axes=i=>{
+      const [x,y]=dirs[i],r=Math.hypot(x,y);
+      return [x/r,y/r];
+    };
+    const dark=(i,d)=>{const [x,y]=axes(i);return [y*w/d,-x*w/d]};
+    return {
+      prompt:w+" nm のレーザー光を長い単スリットに垂直に当てます。スクリーン距離は 1 m、主軸上の最初の暗点の対は ±("+a+", "+b+") mm で、右と上を正とします。近軸近似で長軸の向きと幅を復元してください。",
+      hint:"光が広がる向きはスリットの長軸に垂直です。最初の暗点と中心の距離を座標から求めます。これは波長とスクリーン距離の積をスリット幅で割った値です。",
+      why:"スリットの短辺が横方向の広がりを決めます。より長い波長に替えてスリットを 90° 回すと、最初の暗点はどう動きますか。",
+      axes:[{label:"長軸の方向 (x, y)",choices:dirs.map((r,j)=>[j,"("+r.join(", ")+")"]),start:1},{label:"スリット幅（μm）",choices:range(40,160,10),start:3,rail:true}],
+      gesture:"左の外周の青い点で長軸を回し、中央の短辺方向に金色の羽根を広げます。照射後に最初の 2 つの暗点を右の金色の輪と比べます。",
+      action:"スリットを照射",
+      aim(x,y,[i],g){
+        if(g.x>235)return null;
+        const dx=x-119,dy=100-y,[u,w]=axes(i);
+        if(Math.hypot(g.x-119,100-g.y)<42)return [1,pick((Math.abs(dx*w-dy*u)-6)/2,13)];
+        const score=j=>{const [p,q]=axes(j);return Math.abs(dx*p+dy*q)};
+        return [0,dirs.reduce((best,_,j)=>score(j)>score(best)?j:best,0)];
+      },
+      judge([i,d]){
+        const [p,q]=dark(i,d),same=Math.abs(a*q-b*p)<1e-8,ok=same&&Math.abs(Math.hypot(p,q)-Math.hypot(a,b))<1e-8;
+        return [ok,"±("+F(p)+", "+F(q)+") mm。"+(ok?"暗点が重なり、広がりの向きと大きさが一致しました。":!same?"まず長軸を 2 つの暗点を結ぶ線と直交させてください。":Math.hypot(p,q)>Math.hypot(a,b)?"暗点が中心から遠過ぎます。スリットを広げてください。":"暗点が中心に近過ぎます。スリットを狭めてください。")];
+      },
+      motion:{ms:2850,labels:["中央の明線から走査","スリットと直交して測る","最初の暗点対を確認"]},
+      draw({L,P,C,blue,dim,gold,bg,ink,steel,mint},[i,d],tested,replay=1){
+        const [u,z]=axes(i),h=6+(d-40)/5;
+        const pos=(x,s,t)=>[x+u*s+z*t,100-z*s+u*t];
+        C(119,100,81,bg,steel,5);
+        for(const j of [-1,1]){
+          P([pos(119,-44,j*h),pos(119,44,j*h),pos(119,44,46*j),pos(119,-44,46*j)],dim,1.5,steel,true);
+          L(...pos(119,-44,j*h),...pos(119,44,j*h),gold,3);C(...pos(119,0,j*h),5,gold);
+          L(...pos(119,j*45,0),...pos(119,j*77,0),blue,3);C(...pos(119,j*77,0),7,blue,ink);
+        }
+        C(359,100,81,bg,steel,4);
+        L(281,100,437,100,steel,1,true);L(359,22,359,178,steel,1,true);
+        if(tested){
+          const gap=4.8*w/d,scan=76*replay;
+          for(let j=-38;j<=38;j++){
+            const t=j*2,k=pi*t/gap,alpha=j===0?1:(Math.sin(k)/k)**2;
+            if(Math.abs(t)<=scan)L(...pos(359,-4,t),...pos(359,4,t),"rgba(115,236,203,"+alpha+")",2.5);
+          }
+          for(const s of [-1,1]){
+            L(...pos(359,-7,s*scan),...pos(359,7,s*scan),dim,1.8);
+            if(scan>=gap)C(...pos(359,0,s*gap),3,ink);
+          }
+        }
+        for(const s of [-1,1])C(359+s*4.8*a,100-s*4.8*b,7,"none",gold,2.5);
+      }
+    };
+  });
+
+
+  kit.field("optical-instruments","顕微鏡の中間像を調整する",v=>{
+    const [fo,fe,goal]=[[10,25,50],[12,20,75],[8,50,20]][v];
+    const optics=(extra,l)=>{
+      const mag=fo/extra,q=fo*(mag+1);
+      return [q,l-q,mag*250/fe];
+    };
+    return {
+      prompt:"複式顕微鏡の対物レンズと接眼レンズの焦点距離は順に "+fo+"、"+fe+" mm です。標本は対物レンズの焦点より外にあります。明視距離を 250 mm とし、平行に出射するようにしてください。総合角倍率の目標は "+goal+" 倍です。",
+      hint:"平行に出射するとき、中間像は接眼レンズの前焦点面にあり、接眼倍率は 250 を接眼レンズの焦点距離で割った値です。必要な対物倍率を求め、レンズの式で標本と中間像の位置を探します。",
+      why:"接眼レンズは虫眼鏡のように対物レンズが作った実像を観察します。焦点距離の短い接眼レンズに替えたとき、鏡筒の長さを再調整するのはなぜですか。",
+      axes:[{label:"前焦点から標本まで（mm）",choices:range(1,6,.5),start:6,rail:true},{label:"レンズの間隔（mm）",choices:range(64,120),start:11,rail:true}],
+      gesture:"左下の微動ねじで物体距離を変え、金色の接眼レンズを左右に動かして鏡筒の長さを変えます。観察後に中間像を金色の破線の焦点面と比べます。",
+      action:"標本を観察",
+      aim(x,y,_,g){
+        if(g.x<218&&g.y>=140)return [0,pick((x-39)/15,11)];
+        return g.x>218?[1,pick((x-80)/3-64,57)]:null;
+      },
+      judge([e,l]){
+        const [q,r,m]=optics(e,l),ok=Math.abs(r-fe)+Math.abs(m-goal)<1e-8;
+        return [ok,"対物倍率 "+F(fo/e)+"、像距離 "+F(q)+" mm。"+(ok?"中間像が接眼レンズの前焦点面にあります。総合倍率 "+goal+"。":Math.abs(m-goal)>1e-8?"まず微動ねじで必要な対物倍率に合わせてください。":r<=0?"接眼レンズが中間像の手前にあります。鏡筒を延ばしてください。":"倍率の条件は合いました。中間像と接眼レンズを焦点距離だけ離してください。")];
+      },
+      motion:{ms:3300,labels:["標本から光が出る","対物レンズの像を追う","射出方向を確認"]},
+      draw({L,A,C,R,P,W,blue,gold,steel,bg,ink,mint,dim},[e,l],tested,replay=1){
+        const [q,r]=optics(e,l),eye=80+3*l,obj=80-3*(fo+e),p=80+3*q;
+        L(14,78,462,78,dim,1.5,true);
+        for(const [x,c] of [[80,blue],[eye,gold]])P(line(30,t=>[x+8*Math.cos(2*pi*t),78+55*Math.sin(2*pi*t)]),c,2,c+"20",true);
+        L(eye-3*fe,19,eye-3*fe,140,gold,2,true);
+        A(obj,78,obj,74.5,blue,2);L(obj,84,obj,128,dim,4);
+        L(80-3*fo,64,80-3*fo,94,blue,1.6,true);
+        if(tested){
+          const h=3.5*fo/e,head=obj+(461-obj)*replay;
+          for(const y of [74.5,78,87]){
+            const input=clamp((head-obj)/(80-obj),0,1);
+            L(obj,74.5,Math.min(80,head),74.5+(y-74.5)*input,mint,1.8);
+            if(head<=80)continue;
+            const slope=(78+h-y)/(3*q),end=Math.min(eye,head),height=y+(end-80)*slope;
+            L(80,y,end,height,mint,1.8);
+            if(head>eye){
+              const out=slope-(height-78)/(3*fe);
+              L(eye,height,head,height+(head-eye)*out,mint,1.8);
+            }
+          }
+          if(r>0&&head>=p)A(p,78,p,78+h,mint,3);
+        }
+        R(27,153,175,25,steel,dim);
+        for(let i=0;i<=10;i++)L(39+15*i,155,44+15*i,176,dim,1.5);
+        R(33+(e-1)*30,148,12,35,blue,ink);
+        W(337,168,l+" mm",gold,18);
+      }
+    };
+  });
+
+
+  kit.field("photometry-inverse-square","指定の照度で油の染みを消す",v=>{
+    const [a,b,ref,L,goal]=[[2,1,100,9,25],[3,4,400,8,9],[3,2,100,10,25]][v];
+    const bulbs=[81,100,225,400,625,900,1225],power=ref*(a/b)**2,X=x=>50+x*380/L;
+    const levels=(d,j)=>[power/(d*d),j/(L-d)**2];
+    return {
+      prompt:"紙の両側が同じ照度になると油の染みが消えます。元の左のランプは紙から "+a+" m で、紙から "+b+" m の "+ref+" cd の標準光源とつり合いました。今度は左右の点光源を "+L+" m 離し、光を垂直に当てます。右のランプと紙の位置を調整してください。両側の目標は "+goal+" lx。",
+      hint:"元のつり合いで標準光源の光度を距離の 2 乗で割り、その照度から左の光度を求めます。次に左の光で目標の照度になる距離を探します。",
+      why:"染みが消えても両側が等しいことしか分かりません。照度の指定を外し、両光源までの距離を 2 倍にすると、染みは再び見えますか。紙面の照度はどうなりますか。",
+      axes:[{label:"左のランプまで（m）",choices:range(.5,L-.5,.5),start:3,rail:true},{label:"右の光度（cd）",choices:bulbs,start:2,rail:true}],
+      gesture:"光源の間で油染みの紙を動かし、下の電球で右のランプを替えます。照射後、右からの光が強いと左から見た染みが周囲より明るくなります。",
+      action:"染みを照らす",
+      aim(x,y,_,g){return g.y>=146?[1,pick((x-48)/64,7)]:[0,pick((x-50)*L/190-1,2*L-1)]},
+      judge([d,j]){
+        const [l,r]=levels(d,j),ok=Math.abs(l-goal)+Math.abs(r-goal)<1e-7;
+        return [ok,"左 "+F(l)+" lx、右 "+F(r)+" lx。"+(ok?"紙と染みが同じ明るさで、両側の照度も合いました。":Math.abs(l-r)<1e-7?"染みは消えましたが、照度が違います。":Math.abs(l-goal)>1e-7?"紙を動かし、まず左側を目標に合わせてください。":"左側は合っています。位置を保って右のランプを替えてください。")];
+      },
+      motion:{ms:2700,labels:["左のランプを点灯","片側照明の油斑を確認","右も点灯して比較"]},
+      draw({L,C,R,P,W,blue,gold,mint,bg,dim,steel,ink},[d,j],tested,replay=1){
+        const x=X(d),[l,r]=levels(d,j),left=clamp(replay*2,0,1),right=clamp(replay*2-1,0,1);
+        const t=replay>0?(r*right-l*left)/(r*right+l*left):0;
+        L(36,124,444,124,steel,6);
+        for(const a of [50,430]){
+          const c=a<100?blue:gold;
+          R(a-7,105,14,19,steel);
+          const part=a<100?left:right;
+          C(a,97,13,tested&&!part?steel:c,ink);
+          if(tested&&part){
+            for(const k of [-1,1])L(a,97,x,97+k*24,c,part*2);
+            W(a<100?109:373,34,F((a<100?l:r)*part)+" lx",c,17);
+          }
+        }
+        R(x-5,65,10,65,mint,bg);C(x,97,6,bg,mint);
+        C(240,33,27,steel,bg);C(240,33,23,tested&&!replay?bg:"#8a9bab");
+        if(!tested||Math.abs(t)>1e-7)C(240,33,12,tested?"rgba("+(t>0?"255,255,255":"0,0,0")+","+Math.abs(t)+")":steel);
+        bulbs.forEach((p,i)=>{
+          const h=48+64*i;
+          C(h,152,9,p===j?gold:steel,p===j?ink:dim);
+          W(h,178,p,p===j?gold:dim,17);
+        });
+      }
+    };
+  });
+
+
+  kit.field("plane-mirror","2 枚の鏡で 2 つの像を並べる",v=>{
+    const [a,b]=[[80,100],[95,145],[120,180]][v];
+    const bearings=(s,q)=>[2*s-q,2*s+q];
+    return {
+      prompt:"直立した 2 枚の鏡を上から見ます。固定鏡が 0°、反時計回りを正とします。第 2 の鏡と内側の球を動かし、第 2 の鏡だけによる像を "+a+"°、固定鏡の次に第 2 の鏡で反射した像を "+b+"°。",
+      hint:"角度 θ の鏡面を対称軸とし、物体と像はその両側で軸から等しい角度にあります。最初の鏡は球の方位角を負に変えます。",
+      why:"2 回の鏡映は鏡のなす角の 2 倍の回転に相当します。順序を入れ替えると回転角の大きさと向きはどう変わりますか。",
+      axes:[{label:"鏡のなす角（°）",choices:range(40,80,5),start:3,rail:true},{label:"球の方位（°）",choices:range(5,35,5),start:3,rail:true}],
+      gesture:"外側の弧で青い取っ手を、内側の弧で金色の球を回します。緑と白の輪が目標です。試験後に破線が固定鏡による最初の像につながります。",
+      action:"順に結像",
+      aim(x,y,_,g){
+        if(g.x>335)return null;
+        const i=Math.hypot(g.x-181,g.y-119)<81?1:0;
+        const angle=Math.atan2(119-y,x-181)*180/pi;
+        return [i,pick((angle-(i?5:40))/5,i?7:9)];
+      },
+      judge([s,q]){
+        const [u,w]=bearings(s,q),ok=u===a&&w===b;
+        return [ok,"1 回 "+u+"°、2 回 "+w+"°。"+(ok?"両方とも指定の方位に像ができました。":w-u!==b-a?"像の角度差は固定鏡に対する球の角度で決まります。":"像の間隔は合っています。第 2 の鏡で両方の像を一緒に回してください。")];
+      },
+      motion:{ms:3000,labels:["小球から作図","各鏡で一度反射した像","固定鏡の像を再び映す"]},
+      draw({L,C,P,W,steel,dim,gold,blue,mint,bg,ink},[s,q],tested,replay=1){
+        const at=(d,r=62)=>[181+r*Math.cos(rad(d)),119-r*Math.sin(rad(d))];
+        P(line(60,t=>at(-38+237*t)),steel,1.8);
+        P(line(26,t=>at(34+50*t,99)),steel,4);
+        L(181,119,304,119,dim,6);
+        L(181,119,...at(s,99),blue,5);C(...at(s,99),9,blue,ink);
+        for(let j=0;j<=180;j+=15)L(...at(j,70),...at(j,75),dim,1.5);
+        if(tested){
+          const [m,n]=bearings(s,q);
+          const reflect=(from,to,part,c)=>{
+            const [x,y]=at(from),[u,v]=at(to);
+            const a=x+(u-x)*part,b=y+(v-y)*part;
+            L(x,y,a,b,c,1.5,true);
+            if(part>=.5)C((x+u)/2,(y+v)/2,2,c);
+            C(a,b,4,c,bg);
+          };
+          const step=Math.min(2*replay,1);
+          reflect(q,-q,step,gold);reflect(q,m,step,mint);
+          if(replay>.5){
+            if(s+q>90)L(...at(s,-31),181,119,blue,1.5,true);
+            reflect(-q,n,2*replay-1,ink);
+          }
+        }
+        C(...at(a),8,"none",mint,2.5);C(...at(b),8,"none",ink,2.5);
+        C(...at(q),7,gold,bg);C(181,119,5,dim,bg);
+        W(390,52,"θ = "+s+"°",blue,18);W(390,91,"φ = "+q+"°",gold,18);
+        W(390,130,"1  →  "+a+"°",mint,17);W(390,162,"2  →  "+b+"°",ink,17);
+      }
+    };
+  });
+
+
+  kit.field("shm-energy","振動する台車で荷物を受け取る",v=>{
+    const [a,goal,period]=[[10,6,1.2],[11,7,1.6],[13,8,3.2]][v],X=x=>225+14*x;
+    const capture=(x,m)=>[Math.sqrt(x*x+(a*a-x*x)/(1+m)),.4*(1+m)];
+    return {
+      prompt:"1 kg の台車が水平なばねで振動しています。k＝100 N/m、振幅は "+a+" cm です。中央から右へ進む途中で水平速度ゼロの荷物を受け取ります。π²＝10 とし、受け取り後の目標は振幅 "+goal+" cm、T²＝"+period+" s²。",
+      hint:"受け取り後の総質量で周期が決まります。瞬間的に水平方向の運動量は保存され、ばねの弾性エネルギーも変わりません。運動エネルギーは元の何分の 1 になりますか。",
+      why:"荷物を受け取るときは非弾性衝突で、エネルギーの損失は運動エネルギーから生じます。端で同じ荷物を受け取ると、振幅と周期はどう変わりますか。",
+      axes:[{label:"受け取り位置（cm）",choices:range(0,a-1),start:3,rail:true},{label:"荷物（kg）",choices:range(1,8),start:3,rail:true}],
+      gesture:"右半分のフックを動かします。左上で 1 段 1 kg の荷物を選びます。試走後に元の振幅と荷物を受け取った後の両端を比べます。",
+      action:"荷物を受け取る",
+      aim(x,y,_,g){return g.x<198&&g.y<111?[1,pick((90-y)/10,8)]:[0,pick((x-225)/14,a)]},
+      judge([x,m]){
+        const [z,t]=capture(x,m),ok=Math.abs(z-goal)+Math.abs(period-t)<1e-8;
+        return [ok,"A = "+F(z)+" cm、T² = "+F(t)+" s²。"+(ok?"振幅と周期が合いました。":Math.abs(period-t)>1e-8?"まず総質量で周期を決めてください。受け取り位置では周期は変わりません。":z>goal?"残るエネルギーが多過ぎます。運動エネルギーの大きいところで受け取ってください。":"エネルギー損失が多過ぎます。元の端に近づけてください。")];
+      },
+      motion:{ms:3050,mid:0.4,labels:["空の台車が右へ進む","荷を受けた瞬間を比較","積載後の振幅を測る"]},
+      draw({L,A,R,C,P,S,W,blue,gold,mint,dim,bg,steel,ink},[x,m],tested,replay=1){
+        const [z]=capture(x,m),caught=tested&&replay>=.4;
+        const before=tested?Math.min(replay/.4,1):0,after=Math.max(0,(replay-.4)/.6);
+        const angle=Math.asin(x/z);
+        const position=caught?z*Math.sin(angle+(pi/2-angle)*after):a*Math.sin(before*Math.asin(x/a));
+        const p=X(tested?position:0);
+        L(224,25,416,25,dim,5);
+        for(let i=0;i<8;i++)R(50,85-i*10,76,8,i<m?gold:bg,steel,3);
+        W(162,55,m+" kg",gold,17);
+        R(X(x)-12,17,24,16,gold);L(X(x),33,X(x),114,gold,1.6,true);
+        R(31,128,412,10,steel);S(34,116,p-20,116,12,6,blue);
+        R(p-20,103,40,16,blue);for(const j of [-1,1])C(p+j*12,123,5,bg,dim);
+        R((caught?p:X(x))-15,83+(tested?20*before:0)-4*m,30,4*m,gold,bg,2);
+        if(tested){
+          const speed=10*Math.sqrt(Math.max(0,(caught?z*z:a*a)-position**2)/(caught?1+m:1));
+          A(p,56,p+.8*speed,56,caught?mint:blue,3);
+        }
+        L(X(-a),151,X(a),151,dim,2.5);
+        for(const j of [-1,1])C(X(j*a),151,4,dim);
+        if(caught){
+          L(X(-z),175,X(z),175,mint,3);
+          for(const j of [-1,1])C(X(j*z),175,5,mint);
+        }
+      }
+    };
+  });
+
+
+  kit.field("gas-laws","分圧を指定して混合気体を作る",v=>{
+    const [p,t,q,u,V,T,P,a,b]=[[100,300,200,300,4,300,125,3,2],[100,200,100,400,5,300,120,1,1],[300,300,150,300,6,400,200,2,1]][v];
+    const partial=(m,n)=>[p*m*T/(t*V),q*n*T/(u*V)];
+    return {
+      prompt:"理想気体のカートリッジは各 1 L です。A、B の圧力は順に "+p+"、"+q+" kPa、温度は "+t+"、"+u+" K です。すべてを "+V+" L の真空容器に移します。 "+T+" K での目標は全圧 "+P+" kPa、分圧比 "+a+"∶"+b+"。",
+      hint:"全圧と分圧比から必要な分圧を求めます。各カートリッジの PV/T は移す前後で等しく、移した後は両方の気体が容器全体を占めます。",
+      why:"同じ体積のカートリッジでも分子数が等しいとは限りません。気体の量と容器の体積を固定して温度を上げると、全圧と分圧比はどう変わりますか。",
+      axes:[{label:"A の本数",choices:range(1,6),start:3},{label:"B の本数",choices:range(1,6),start:2}],
+      gesture:"左右のカートリッジを下から選びます。移した後は色の点が混合の様子を示します。下で実際の分圧を比べます。",
+      action:"混ぜて測定",
+      aim(x,y,_,g){return g.x>153&&g.x<327?null:[g.x<240?0:1,pick((162-y)/25,6)]},
+      judge([m,n]){
+        const [x,y]=partial(m,n),ok=Math.abs(x+y-P)+Math.abs(x*b-y*a)<1e-7;
+        return [ok,"分圧 "+F(x)+"、"+F(y)+" kPa、合計 "+F(x+y)+" kPa。"+(ok?"全圧と組成が一致しました。":Math.abs(x*b-y*a)>1e-8?"まず各カートリッジの圧力を温度で割った値を比べてください。":"比は合っています。両方の本数を同じ倍率で変えてください。")];
+      },
+      motion:{ms:3300,labels:["真空容器を用意","まず A の分圧を読む","B を入れて比較"]},
+      draw({L,C,R,P,W,blue,gold,dim,ink,bg,steel},[m,n],tested,replay=1){
+        const fraction=[Math.min(2*replay,1),Math.max(0,2*replay-1)];
+        const [x,y]=partial(m*fraction[0],n*fraction[1]);
+        for(const [j,k] of [m,n].entries()){
+          const h=j?397:83,c=j?gold:blue,s=j?-1:1;
+          for(let i=0;i<6;i++){
+            const z=162-i*25;
+            R(h+s*36-6,z-4,12,8,dim);
+            R(h-34,z-9,68,18,i<k?c:bg,steel,7);
+            if(tested&&i<k){
+              const used=clamp(fraction[j]*k-i,0,1);
+              if(used>0)R(h-32,z-7,64*used,14,bg);
+            }
+          }
+          W(h-s*53,100,j?"B":"A",c,17);
+          L(h+s*48,40,h+s*48,160,c,3);
+          L(h+s*48,40,240,40,c,2);
+        }
+        R(222,23,36,47,steel);R(169,54,142,100,bg,dim,20);
+        if(tested){
+          const unit=Math.min(...partial(1,1))/2;
+          for(let j=0;j<Math.round((x+y)/unit);j++){
+            const slot=(j*13)%48;
+            const a=187+15*(slot%8)+2*Math.sin(j+9*replay),b=69+14*Math.floor(slot/8)+2*Math.cos(3*j+9*replay);
+            C(a,b,4,j<Math.round(x/unit)?blue:gold);
+          }
+          W(240,176,F(x)+" / "+F(y)+" kPa",ink,17);
+        }else W(240,106,"P = ?",dim,19);
+      }
+    };
+  });
+
+
+  kit.field("heat-transfer","熱画像の放射と反射を分ける",v=>{
+    const [a,b,p,q]=[[200,300,160,186],[200,400,42,186],[100,400,500.2,551.2]][v];
+    const read=(t,e,w)=>e*(t/100)**4+(1-e)*(w/100)**4;
+    return {
+      prompt:"不透明な灰色板を一定温度に保ちます。一様な黒い壁の温度が "+a+"、"+b+" K のとき、カメラの表示は順に "+p+"、"+q+" です。黒体の表示は (T/100)⁴、灰色板の反射率は 1−ε です。板の温度と放射率 ε を復元してください。",
+      hint:"カメラの表示は板の温度での黒体の値の ε 倍と、壁の温度での黒体の値の (1−ε) 倍の和です。2 回の差を取るとどの項が消えますか。",
+      why:"カメラは測定対象が反射した周囲の放射も受けます。板と壁が同じ温度なら、1 回の測定で表面の放射率の高低を見分けられますか。",
+      axes:[{label:"板の温度（K）",choices:range(200,550,25),start:5,rail:true},{label:"放射率 ε",choices:range(.1,1,.1),start:4,rail:true}],
+      gesture:"左の温度調節器を上下に動かし、灰色板の左から右へ放射率を設定します。2 回の撮影後、右で板の放射を暖色、反射を青で示します。",
+      action:"黒い壁を交換",
+      aim(x,y,_,g){return g.x<84?[0,pick((165-y)/10,15)]:g.x<288?[1,pick((x-107)/17,10)]:null},
+      judge([t,e]){
+        const x=read(t,e,a),y=read(t,e,b),ok=Math.abs(x-p)+Math.abs(y-q)<1e-7;
+        return [ok,"熱画像の値 "+F(x)+"、"+F(y)+"。"+(ok?"2 回の反射の差も板の温度も復元できました。":Math.abs(x-y-p+q)>1e-7?"2 つの値の差が違います。放射率を変えると反射率も変わります。":x<p?"反射率は合っています。板自体の放射が足りません。":"反射率は合っています。板の温度を下げてください。")];
+      },
+      motion:{ms:3100,labels:["最初の熱画像を露光","放射と反射を見分ける","壁温を変えた値と比較"]},
+      draw({L,C,R,P,A,W,blue,gold,red,dim,bg,steel,ink},[t,e],tested,replay=1){
+        const y=165-(t-200)*.4;
+        R(44,23,12,151,steel);R(44,y,12,174-y,red);R(29,y-6,42,12,gold,bg);
+        R(94,40,182,116,"#283748",dim);
+        for(let i=0;i<10;i++){
+          R(100+i*17,47,15,101,i<e*10?"#101b26":dim);
+          if(i<e*10)R(103+i*17,55,9,84,"rgba(255,136,122,"+(.12+.6*(t-200)/350)+")");
+        }
+        W(184,21,t+" K",red,18);W(184,176,"ε = "+e,ink,17);
+        [a,b].forEach((w,i)=>{
+          const z=66+i*83,s=read(t,e,w),warm=e*(t/100)**4;
+          W(377,z-26,w+" K",dim,17);
+          R(302,z-9,151,18,bg,steel);
+          if(tested){
+            const part=clamp(2*replay-i,0,1),k=151*part/Math.max(80,read(t,e,b));
+            R(302,z-9,warm*k,18,red,"none",0);
+            R(302+warm*k,z-9,Math.max(0,(s-warm)*k),18,blue,"none",0);
+            if(part===1)W(377,z+22,F(s),ink,17);
+          }
+        });
+      }
+    };
+  });
+
+
+  kit.field("calorimetry-mixing","熱量計の容器が受け取る熱を求める",v=>{
+    const [a,b]=[[50,60],[40,44],[16,14]][v];
+    const final=(w,t,m)=>(w*20+t*m)/(w+m);
+    return {
+      prompt:"同じ空のカップ 2 個が 20°C にあります。同じポットから 100、200 g の水をそれぞれ注ぐと、外部への放熱はなく、平衡温度は順に "+a+"、"+b+"°C でした。元の水温と各カップの水当量を求めてください。",
+      hint:"水当量 w は容器と同じ熱容量を持つ水の質量です。平衡温度と 20°C の差は、元の温度差の m/(m+w) 倍です。まず両方の変化量の比を取ります。",
+      why:"容器と水は熱を交換するので、少量の水ほど平衡温度は容器の影響を受けます。容器を先にポットと同温にすると、水当量を測れますか。",
+      axes:[{label:"カップの水当量（g）",choices:range(25,250,25),start:2,rail:true},{label:"ポットの水温（°C）",choices:range(4,90,2),start:20,rail:true}],
+      gesture:"どちらかのカップの底の白いおもりを広げると、両方が連動します。ポットの温度計を上下に動かし、注いだ後で両方の温度を読みます。",
+      action:"注いで平衡にする",
+      aim(x,y,_,g){
+        if(g.x>161&&g.x<319)return [1,pick((159-y)/3-2,44)];
+        const cx=g.x<240?92:388;
+        return [0,pick((Math.abs(x-cx)-13)/5,10)];
+      },
+      judge([w,t]){
+        const x=final(w,t,100),y=final(w,t,200),ok=Math.abs(x-a)+Math.abs(y-b)<1e-8;
+        return [ok,"両カップ "+F(x)+"、"+F(y)+"°C。"+(ok?"両方の水量で元の記録を再現できました。":t===20?"カップと水が同温なので、水当量の影響が現れません。":Math.abs((x-20)*(b-20)-(y-20)*(a-20))>1e-8?"まずカップの水当量で 2 つの温度変化の比を調整してください。":"水当量は合っています。ポットの元の水温を調整してください。")];
+      },
+      motion:{ms:3200,labels:["両方の空カップは同温","注ぎながら平衡温度を測る","両カップの最終温度を比較"]},
+      draw({L,C,R,W,P,blue,gold,steel,dim,ink,bg,red},[w,t],tested,replay=1){
+        const h=159-1.5*t,d=8+w/5;
+        R(193,19,94,148,steel,dim,15);
+        R(202,29,76,130,bg,dim,11);
+        L(240,33,240,151,dim,7);
+        L(240,h,240,154,t<20?blue:red,7);R(222,h-6,36,12,gold);
+        W(240,181,t+"°C",ink,17);
+        [100,200].forEach((m,i)=>{
+          const x=i?388:92,mass=tested?m*replay:0,T=final(w,t,mass);
+          P([[x-51,59],[x-44,142],[x+44,142],[x+51,59]],dim,4);
+          if(tested&&replay>0){
+            const y=140-mass*.36,c=T===20?steel:T<20?"#25658b":"#8e483e";
+            R(x-41,y,82,mass*.36,c,"none",0);
+            L(x-41,y,x+41,y,T===20?ink:T<20?blue:red,2);
+            if(replay<1)L(x,51,x,y,T===20?ink:T<20?blue:red,3);
+          }
+          R(x-d,145,2*d,13,ink);C(x+d,151,6,gold);
+          W(x,32,(tested?+mass.toFixed(1):m)+" g",dim,17);W(x,179,tested?F(T)+"°C":"20°C",ink,17);
+        });
+      }
+    };
+  });
+
+
+  kit.field("heat-conduction","温度の段差から接触熱抵抗を探す",v=>{
+    const [power,a,b]=[[2,90,62],[4,95,73],[3,90,52]][v],metals=[100,125,150,200,250,300,400];
+    const profile=(k,r,x,after=x>10)=>100-power*(100*x/k+(after?r:0));
+    const X=x=>41+19.8*x,Y=t=>27+1.03*(100-t);
+    return {
+      prompt:"同じ材質の棒が 2 本あり、長さは各 10 cm、断面積は 1 cm² です。左端は 100°C で定常熱流は "+power+" W です。左端から 5、15 cm の位置の温度は順に "+a+"、"+b+"°C です。側面は断熱として、熱伝導率と接触熱抵抗を求めてください。",
+      hint:"棒の熱抵抗は L/(kA) です。長さを m、面積を m² に換算します。最初の測定点で棒内の温度勾配を求めます。次の点で直線から余分に下がる温度が接触面の影響です。",
+      why:"同じ材質の棒では定常状態の勾配が等しく、接触熱抵抗が温度の段差を作ります。熱流を 2 倍にすると、段差と棒内の勾配はそれぞれどうなりますか。",
+      axes:[{label:"熱伝導率（W/(m·K)）",choices:metals,start:3,rail:true},{label:"接触熱抵抗（K/W）",choices:range(0,8),start:2,rail:true}],
+      gesture:"下の金属を選び、右の目盛りで金色のつまみを上下に動かします。測定後に左右の温度線と白い測定点を比べます。黄色の線は接触面での温度低下です。",
+      action:"温度を作図",
+      aim(x,y,_,g){return g.y>155?[0,pick((x-54)/62,7)]:[1,pick((y-42)/12,9)]},
+      judge([k,r]){
+        const p=profile(k,r,5),q=profile(k,r,15),ok=Math.abs(p-a)+Math.abs(q-b)<1e-8;
+        return [ok,"2 点の温度 "+F(p)+"、"+F(q)+"°C。"+(ok?"棒内の勾配と接触面での温度差が合いました。":Math.abs(p-a)>1e-8?"最初の点は接触面より手前にあります。先に金属を替えてください。":"最初の点は合いました。次の点のずれを接触面での温度低下と比べてください。")];
+      },
+      motion:{ms:3000,labels:["高温端から測る","接触面の両側を比較","2 本目の端まで測る"]},
+      draw({L,C,R,W,P,blue,gold,steel,dim,bg,mint,ink},[k,r],tested,replay=1){
+        L(41,22,41,148,dim,2);L(41,148,437,148,steel,2);
+        for(let j=0;j<=20;j+=5)L(X(j),20,X(j),145,steel,1,true);
+        if(tested){
+          const y=Y(profile(k,r,10)),z=Y(profile(k,r,10,true));
+          const x=20*replay,stop=Math.min(10,x),temp=profile(k,r,x,x>=10);
+          L(X(0),Y(100),X(stop),Y(profile(k,r,stop)),blue,3);
+          if(x>=10){
+            L(X(10),y,X(10),z,gold,4);L(X(10),z,X(x),Y(temp),mint,3);
+            C(X(10),y,4,gold,bg);W(242,13,"ΔT "+power*r+" K",gold,17);
+          }
+          L(X(x),Y(temp),X(x),148,dim,1.5,true);
+          C(X(x),Y(temp),5,x<10?blue:mint,bg);
+        }
+        C(X(5),Y(a),6,"none",ink,2.5);C(X(15),Y(b),6,"none",ink,2.5);
+        L(457,42,457,138,steel,5);
+        for(let j=0;j<=8;j++)L(448,42+12*j,457,42+12*j,dim,1.5);
+        R(445,35+r*12,22,14,gold);W(453,20,r,gold,17);
+        metals.forEach((m,i)=>{
+          const x=54+62*i;
+          R(x-27,158,54,29,m===k?blue:bg,steel);
+          W(x,173,m,m===k?bg:ink,17);
+        });
+      }
+    };
+  });
+
+
+  kit.field("superposition","2 軸の光ペンの閉じた軌跡を復元する",v=>{
+    const [height,y,rising]=[[12,3,false],[8,-2,true],[10,0,true]][v];
+    const point=(b,d,t)=>[5*Math.cos(t),b*Math.cos(t+rad(d))];
+    return {
+      prompt:"光ペンの両軸は同じ振動数です。x＝5 cos θ、y＝B cos(θ＋φ)、単位は mm で、θ は時間とともに増えます。軌跡の高さは "+height+" mm、右端で y＝"+y+" mm、通過時の向きは"+(rising?"上":"下")+"です。B と φ を復元してください。",
+      hint:"全高は縦の振幅の 2 倍です。右端では θ＝0 なので、まず φ の余弦を確認します。角度が少し増えると余弦は増えますか、減りますか。",
+      why:"同じだ円でも進む向きが異なる場合があります。両軸の位相を 90° ずつ増やすと、閉じた軌跡と光ペンの始点はどう変わりますか。",
+      axes:[{label:"縦の振幅（mm）",choices:range(1,8),start:2,rail:true},{label:"位相 φ（°）",choices:range(0,330,30),start:1,rail:true}],
+      gesture:"左のクランクを半径方向に伸ばし、反時計回りに回して位相を変えます。描いた後に金色の点で始点と向きを確認します。",
+      action:"1 周描く",
+      aim(x,y,_,g){
+        if(g.x>218)return null;
+        const dx=x-108,dy=100-y;
+        return [[0,pick(Math.hypot(dx,dy)/10-1,8)],[1,(Math.round(Math.atan2(dy,dx)*6/pi)+12)%12]];
+      },
+      judge([b,d]){
+        const [,h]=point(b,d,0),up=-Math.sin(rad(d)),ok=height===2*b&&Math.abs(y-h)<1e-8&&(rising?up>0:up<0);
+        return [ok,"全高 "+2*b+" mm、始点 y＝"+F(+h.toFixed(4))+" mm。"+(ok?"軌跡と向きが合いました。":height!==2*b?"まず腕の長さを調整してください。":Math.abs(y-h)>1e-8?"高さは合いました。クランクを回して始点を合わせてください。":"始点は合っています。位相を水平軸に対して反転してみてください。")];
+      },
+      motion:{ms:3300,labels:["右端から出発","左端の位置を確認","始点と進む向きを比較"]},
+      draw({L,P,A,C,W,blue,gold,mint,bg,ink,dim,steel},[b,d],tested,replay=1){
+        const q=rad(d),x=108+10*b*Math.cos(q),y0=100-10*b*Math.sin(q);
+        for(let j=2;j<=8;j+=2)C(108,100,j*10,"none",steel,1.5);
+        for(let j=0;j<12;j++)C(108+81*Math.cos(j*pi/6),100-81*Math.sin(j*pi/6),3,dim);
+        L(25,100,191,100,dim,1.5);L(108,100,x,y0,blue,5);C(x,y0,7,blue,ink);
+        L(233,100,451,100,dim,1.5);L(342,15,342,185,dim,1.5);
+        for(const i of [-1,1])L(237,100+i*5*height,447,100+i*5*height,steel,2,true);
+        const pos=t=>{const [u,z]=point(b,d,t);return [342+10*u,100-10*z]};
+        if(tested){
+          const theta=2*pi*replay,[xx,yy]=pos(theta);
+          L(xx,100,xx,yy,blue,1.6,true);L(342,yy,xx,yy,gold,1.6,true);
+          P(line(88,t=>pos(theta*t)),mint,2.6);
+          if(theta>.46){
+            const dir=Math.sin(q),start=pos(0)[1];
+            if(Math.abs(dir)>1e-8)A(421,start-11*Math.sign(dir),421,start+11*Math.sign(dir),gold,3);
+          }
+          C(...pos(0),5,gold);C(xx,yy,5,mint,bg);
+        }
+        C(392,100-10*y,8,"none",ink,2.5);
+      }
+    };
+  });
+
+
+  kit.field("string-wave-speed","短い弦で継ぎ目の反射を消す",v=>{
+    const [a,b,T,f]=[[1,16,40,125],[9,1,30,100],[4,9,60,250]][v];
+    const read=(m,d)=>{
+      const c=Math.sqrt(1000*T/m),angle=4*pi*f*d/(100*c);
+      const u=(Math.sqrt(a)-Math.sqrt(m))/(Math.sqrt(a)+Math.sqrt(m));
+      const w=(Math.sqrt(m)-Math.sqrt(b))/(Math.sqrt(m)+Math.sqrt(b));
+      const p=Math.hypot(u+w*Math.cos(angle),w*Math.sin(angle))/Math.hypot(1+u*w*Math.cos(angle),u*w*Math.sin(angle));
+      return [c,angle,p];
+    };
+    return {
+      prompt:"両側の長い弦の線密度は順に "+a+"、"+b+" g/m、共通の張力は "+T+" N です。間に同じ張力の弦をつなぎ、左から入る "+f+" Hz の定常的な横波の反射をなくしてください。条件を満たす最短の弦を使います。",
+      hint:"4 分の 1 波長整合では、中央の線密度は両側の幾何平均です。v＝√(張力/線密度) で中央の波の速さを求め、往復の距離を半波長の奇数倍にします。",
+      why:"両継ぎ目の反射の強さをそろえ、往復でさらに半周期ずれると打ち消し合います。中央の弦を保って振動数を 2 倍にしても、左に戻る反射は消えますか。",
+      axes:[{label:"中央の線密度（g/m）",choices:range(1,9),start:1,rail:true},{label:"継ぎ弦の長さ（cm）",choices:range(5,45),start:10,rail:true}],
+      gesture:"下の弦を選んで太さを変え、金色の継ぎ目を動かして長さを変えます。試験後に中央の往復の位相と反射エネルギーの合計を確認します。",
+      action:"反射波を測る",
+      aim(x,y,_,g){return g.y>=133?[0,pick((x-47)/48,9)]:[1,pick((x-88)/6-5,41)]},
+      judge([m,d]){
+        const [c,q,p]=read(m,d),zero=p<1e-8,ok=zero&&q<2*pi;
+        return [ok,"中央 "+F(c)+" m/s、反射 "+(100*p*p).toFixed(3)+"%。"+(ok?"最短の継ぎ弦で反射が消えました。":zero?"反射は消えました。同じ効果を得られる短い長さがまだあります。":m*m!==a*b?"先に線密度を合わせます。左と中央の比が中央と右の比に等しくなります。":"線密度は合いました。継ぎ弦の長さを波長の 4 分の 1 と比べてください。")];
+      },
+      motion:{ms:3150,labels:["左の継ぎ目を基準に","右の継ぎ目まで加算","定常時の反射を確認"]},
+      draw({L,C,R,P,A,W,blue,gold,mint,dim,bg,steel,ink},[m,d],tested,replay=1){
+        const x=88+d*6,[c,q,p]=read(m,d);
+        L(22,78,88,78,blue,3.7*Math.sqrt(a));
+        L(88,78,x,78,mint,3.7*Math.sqrt(m));
+        L(x,78,369,78,blue,3.7*Math.sqrt(b));
+        C(88,78,8,dim,bg);R(x-7,61,14,34,gold,bg);
+        A(24,44,76,44,blue,3);
+        C(421,76,34,bg,steel);
+        if(tested){
+          const pos=88+(x-88)*(1-Math.abs(2*replay-1));
+          const h=replay<.5?66:90,angle=q*replay;
+          L(88,66,Math.min(1,replay*2)*(x-88)+88,66,mint,2);
+          if(replay>=.5){L(x,66,x,90,mint,2);L(x,90,pos,90,mint,2)}
+          C(pos,h,5,ink,bg);
+          A(421,76,421+30*Math.cos(angle),76-30*Math.sin(angle),mint,3);
+          A(421,76,452,76,blue,2);
+          R(28,108,317,11,bg,steel);
+          if(replay===1&&p>.001)R(28,108,317*p*p,11,gold);
+          W(222,30,F(c)+" m/s",ink,17);
+          if(replay===1)W(335,30,(100*p*p).toFixed(3)+"%",gold,17);
+        }
+        for(let i=1;i<=9;i++){
+          const h=47+(i-1)*48;
+          R(h-20,140,40,42,i===m?steel:bg,i===m?mint:dim);
+          L(h-13,152,h+13,152,mint,2.3*Math.sqrt(i));W(h,169,i,ink,17);
+        }
+      }
+    };
+  });
+
+
+  kit.field("double-slit","干渉縞の明暗差を調整する",v=>{
+    const [bright,dark]=[[19,7],[9,1],[20,20]][v],angles=[0,30,45,60,75,90];
+    const levels=(g,d)=>[4+g*g+4*g*Math.cos(rad(d)),4+g*g-4*g*Math.cos(rad(d))];
+    return {
+      prompt:"コヒーレントな二重スリットで、A だけの強度は 4、B だけでは振幅の 2 乗です。B の振幅と偏光方向の角度差を調整してください。縞の目標は最大 "+bright+"、最小 "+dark+" です。回折による包絡線を無視します。",
+      hint:"最大と最小の平均は両スリットの強度の和です。干渉項の振幅は、2 つの振幅の積の 2 倍に偏光方向の角度差の余弦を掛けた値です。",
+      why:"直交する偏光成分どうしでは明暗の干渉が生じません。両スリットの偏光が直交するとき、スクリーンの前に 45° 傾けた偏光板を置くと縞はどう変わりますか。",
+      axes:[{label:"B の振幅",choices:range(1,6),start:1},{label:"偏光方向の角度差（°）",choices:angles,start:2}],
+      gesture:"左下で B の波形の高さを変え、中央の偏光の矢印を右上の 0° から 90° の間で回します。照射後に縞と強度曲線を確認します。",
+      action:"明暗差を記録",
+      aim(x,y,_,g){
+        if(g.x<160)return g.y<97?null:[0,pick(Math.abs(y-143)/7-1,6)];
+        if(g.x>290)return null;
+        const a=clamp(Math.atan2(105-y,x-218)*180/pi,0,90);
+        return [1,angles.reduce((j,d,i)=>Math.abs(d-a)<Math.abs(angles[j]-a)?i:j,0)];
+      },
+      judge([g,d]){
+        const [a,b]=levels(g,d),ok=Math.abs(a-bright)+Math.abs(b-dark)<1e-7;
+        return [ok,"最大 "+F(a)+"、最小 "+F(+b.toFixed(4))+"。"+(ok?"平均の明るさと明暗差が合いました。":Math.abs(a+b-bright-dark)>1e-8?"まず B の振幅で最大と最小の平均を調整してください。":a-b>bright-dark?"平均は合いました。偏光の角度差を大きくすると明暗差は小さくなります。":"平均は合いました。両方に共通の偏光成分を増やしてください。")];
+      },
+      motion:{ms:3200,labels:["同位相の位置から測る","スクリーン上の強度を追う","極大と極小を比較"]},
+      draw({L,C,R,A,P,W,blue,gold,mint,bg,steel,dim,ink},[g,d],tested,replay=1){
+        for(const [i,r] of [2,g].entries()){
+          const y=55+i*88,c=i?gold:blue;
+          W(28,y,i?"B":"A",c,17);
+          P(line(48,t=>[48+104*t,y-7*r*Math.sin(4*pi*t+(i&&tested?8*pi*replay:0))]),c,2.4);
+          if(i&&!tested)C(113,y-7*g,6,c,ink);
+        }
+        C(218,105,48,bg,steel,4);
+        L(175,105,261,105,blue,3);
+        const x=44*Math.cos(rad(d)),y=44*Math.sin(rad(d));
+        A(218-x,105+y,218+x,105-y,gold,3);C(218+x,105-y,5,gold);
+        W(218,177,d+"°",gold,17);
+        R(300,19,151,164,bg,steel);
+        if(tested){
+          const value=t=>4+g*g+4*g*Math.cos(rad(d))*Math.cos(8*pi*t);
+          for(let j=0;j<80*replay;j++)R(307,25+1.89*j,48,1.98,"rgba(115,236,203,"+Math.sqrt(value((j+.5)/80)/64)+")","none",0);
+          P(line(128,t=>[369+value(t*replay)*1.15,25+151*t*replay]),mint,2.3);
+          const h=25+151*replay;
+          L(304,h,446,h,dim,1.5,true);C(369+value(replay)*1.15,h,4,mint,bg);
+        }
+      }
+    };
+  });
+
+
+  kit.field("shadow-pinhole","本影と半影の境界を合わせる",v=>{
+    const [inner,outer]=[[3,9],[4,16],[8,16]][v],X=b=>174+6.5*b;
+    const size=(d,b)=>[4+(4-d)*b/20,4+(4+d)*b/20];
+    return {
+      prompt:"円形光源の前方 20 cm に直径 4 cm の不透明な円板があります。3 面は平行で同軸です。光源の直径と円板からスクリーンまでの距離を調整してください。目標は本影の直径 "+inner+" cm、半影を含む外径 "+outer+" cm。",
+      hint:"光源の上下端から円板の同じ側と反対側の端を通る光を考えます。2 組の直線を延長し、相似な三角形を使って影の直径の和と差を比べます。",
+      why:"本影がスクリーン距離とともに広がるか、変わらないか、縮むかは光源と円板の大小で決まります。光源を点に縮めると、両方の直径はどうなりますか。",
+      axes:[{label:"光源の直径（cm）",choices:range(2,10,2),start:1},{label:"円板から画面まで（cm）",choices:range(5,40),start:10,rail:true}],
+      gesture:"左の光源の上下端で直径を変え、右の白いスクリーンを光軸に沿って動かします。照射後の暗い部分が本影で、2 つの境界の間が半影です。",
+      action:"影の境界を見る",
+      aim(x,y,_,g){return g.x<125?[0,pick(Math.abs(y-100)/5-1,5)]:[1,pick((x-174)/6.5-5,36)]},
+      judge([d,b]){
+        const [u,w]=size(d,b),ok=Math.abs(u-inner)+Math.abs(w-outer)<1e-8;
+        return [ok,"本影 "+F(Math.max(0,u))+" cm、外径 "+F(w)+" cm。"+(ok?"2 つの境界が合いました。":u<=0?"本影が消えています。光源を小さくするかスクリーンを近づけてください。":Math.abs(u+w-inner-outer)>1e-8?"まずスクリーン距離を調整します。光源の大きさは両方の直径の平均に影響しません。":"スクリーン距離は合っています。光源の大きさで半影の幅を合わせてください。")];
+      },
+      motion:{ms:2900,labels:["光源の両端から作図","遮光板の縁を確認","本影と半影を比較"]},
+      draw({L,R,P,W,C,blue,gold,dim,ink,bg,mint,steel},[d,b],tested,replay=1){
+        const x=X(b),[u,w]=size(d,b);
+        L(28,100,455,100,steel,1.6,true);
+        R(x-6,13,12,174,ink);R(39,100-2.5*d,10,5*d,gold);
+        for(const j of [-1,1]){
+          C(44,100+2.5*d*j,5,gold,bg);
+          if(tested){
+            const sign=2.5*j,first=Math.min(2*replay,1),last=Math.max(0,2*replay-1);
+            for(const s of [-1,1]){
+              const c=s>0?blue:gold,start=100+sign*d,edge=100+sign*4*s;
+              L(44,start,44+130*first,start+first*(edge-start),c,2);
+              if(last>0){
+                const tip=100+sign*(s>0?u:-w);
+                L(174,edge,174+last*(x-174),edge+last*(tip-edge),c,2);
+              }
+            }
+          }
+        }
+        if(tested&&replay===1){
+          R(x-6,100-2.5*w,12,5*w,dim,"none",0);
+          if(u>0)R(x-6,100-2.5*u,12,5*u,bg,"none",0);
+        }
+        R(169,90,10,20,steel,ink);
+        W(106,41,d+" cm",gold,17);W(108,165,20+" cm",dim,17);
+        W(174,165,b+" cm",ink,17);
+      }
+    };
+  });
+
+
+  kit.field("lens-combination","偏心レンズで光軸を動かす",v=>{
+    const [a,b]=[[2,2],[1,3],[-1.5,-3.5]][v],Y=y=>100-y*3.6;
+    const path=(c,d)=>[0,c/2,1.5*c-d,2.5*c-2*d];
+    return {
+      prompt:"高さ 0 の細い水平光線が焦点距離 +20、−10 cm のレンズを通ります。間隔は 10 cm です。両中心を上下に動かし、2 枚目の後方 10、20 cm での高さを順に "+a+"、"+b+" mm にしてください。上を正とします。",
+      hint:"近軸近似では出射光の傾きは、入射光の傾きから（光線の高さ−レンズ中心の高さ）を焦点距離で割った値を引いたものです。2 つの目標を逆にたどり、2 枚目での高さを求めます。",
+      why:"レンズ中心をずらすと光の向きが変わります。両中心を同時に同じ距離ずらすと、出射光の傾きと光路の位置はそれぞれどうなりますか。",
+      axes:[{label:"凸レンズの中心（mm）",choices:range(-5,5),start:3,rail:true},{label:"凹レンズの中心（mm）",choices:range(-5,5),start:6,rail:true}],
+      gesture:"青い凸レンズと金色の凹レンズを上下に動かします。右の白い輪は 2 地点の目標です。照射後に 2 回の屈折を確認します。縦方向は拡大表示です。",
+      action:"光軸を追う",
+      aim(x,y,_,g){return g.x>291?null:[g.x<170?0:1,pick((100-y)/3.6+5,11)]},
+      judge([c,d]){
+        const [,h,u,w]=path(c,d),ok=Math.abs(u-a)+Math.abs(w-b)<1e-8;
+        return [ok,"2 点の光線の高さ "+u+"、"+w+" mm。"+(ok?"位置と傾きが両方合いました。":Math.abs(h-2*a+b)>1e-7?"白い輪を結ぶ線を左に延ばし、先に凸レンズで 2 枚目での高さを合わせてください。":"2 枚目での高さは合っています。凹レンズだけを調整して向きを変えてください。")];
+      },
+      motion:{ms:2900,mid:0.4716981132075472,labels:["水平な光を入射","第 2 レンズで再び屈折","二地点の高さを確認"]},
+      draw({L,C,R,P,W,blue,gold,mint,dim,steel,ink,bg},[c,d],tested,replay=1){
+        const [z,m,u,w]=path(c,d),at=x=>110+x*112;
+        L(19,100,459,100,dim,1.5,true);
+        [c,d].forEach((h,i)=>{
+          const x=at(i),y=Y(h),color=i?gold:blue;
+          L(x,36,x,163,steel,5);
+          const side=(t,s)=>[x+s*(i?5+t*t*8:13-11*t*t),y+t*37];
+          P([...line(16,t=>side(2*t-1,-1)),...line(16,t=>side(1-2*t,1))],color,2,color+"25",true);
+          C(x,y,5,color);W(x,176,h+" mm",color,17);
+        });
+        const front=tested?22+424*replay:110;
+        L(22,100,Math.min(front,110),100,mint,3);
+        for(const [i,t] of [a,b].entries()){
+          const x=at(i+2);L(x,16,x,184,steel,2);C(x,Y(t),8,"none",ink,2.4);
+        }
+        if(tested){
+          const ys=[z,m,u,w];
+          for(let i=1;i<=3;i++){
+            if(front<at(i-1))break;
+            const h=ys[i-1],part=clamp((front-at(i-1))/112,0,1);
+            L(at(i-1),Y(h),Math.min(at(i),front),Y(h+part*(ys[i]-h)),mint,2.8);
+            if(part===1)C(at(i),Y(ys[i]),4,mint,bg);
+          }
+        }
+      }
+    };
+  });
+
+})(window.ProbeLab);

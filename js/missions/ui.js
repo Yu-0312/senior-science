@@ -118,15 +118,51 @@
     });
     return a;
   }
+  // Keep the current view and language. A teacher can move from a
+  // demonstration into a worked example without opening a pupil's record.
+  function fieldOffer(box,id,teacher){
+    const next=link(box,"field-onward",null,"#"+id+(teacher?"/teach-field/1/start":"/transfer"));
+    const copy=el("span","",next);
+    el("small","",copy,teacher?"教師節點":"情境應用");
+    const label=el("strong","",copy,"把剛才的發現用在新情境");
+    el("span","",next,"→").setAttribute("aria-hidden","true");
+    const show=()=>{
+      const item=window.PhysicsFieldIndex?.get(id);
+      if(!item)return;
+      label.textContent=item.title;
+      if(!item.solid)return;
+      const photo=el("img","",null);
+      photo.alt="";photo.width=112;photo.height=56;photo.decoding="async";
+      photo.src=window.PhysicsLabSite.artwork(id,"",true);
+      photo.onerror=()=>photo.remove();
+      next.prepend(photo);
+    };
+    if(window.PhysicsFieldIndex)show();
+    else kit.spatial?.load("js/missions/field-index.js").then(show,()=>{});
+    return next;
+  }
   function modes(heading,origin,mode) {
     const routes=el("div","modes",heading);
-    const compact={studio:"實作",try:"探索",challenge:"挑戰",teach:"演示",demo:"節點"};
-    for(const [key,t] of [["studio","動手實作"],["try","自由探索"],["challenge","任務挑戰"],["teach","課堂演示"],["demo","示範節點"]]){
-      const a=link(routes,"",null,origin+(key==="try"?"":"/"+key));
+    const compact={studio:"實作",try:"探索",challenge:"挑戰",transfer:"應用",teach:"演示",demo:"節點"};
+    for(const [key,t] of [["studio","動手實作"],["try","自由探索"],["challenge","任務挑戰"],["transfer","情境應用"],["teach","課堂演示"],["demo","示範節點"]]){
+      const teacher=mode==="teach"||mode==="demo"||mode==="teach-field";
+      const part=key==="transfer"&&teacher?"teach-field/1/start":key;
+      const a=link(routes,"",null,origin+(key==="try"?"":"/"+part));
       el("span","wide-mode",a,t);
       el("span","short-mode",a,compact[key]);
       a.title=t;
-      if(mode===key)a.setAttribute("aria-current","page");
+      if(mode===key||mode==="teach-field"&&key==="transfer")a.setAttribute("aria-current","page");
+    }
+  }
+  function switcher(shelf,current){
+    const tabs=el("div","modes switcher",shelf);
+    for(const [key,label,short] of [["list","動手實作","實作"],["measurements","量測任務","量測"],
+      ["field","情境應用","應用"],["parts","器材圖鑑","器材"]]){
+      const a=link(tabs,"",null,"#"+key);
+      el("span","full-tab",a,label);
+      el("span","brief-tab",a,short);
+      a.title=label;
+      if(key===current)a.setAttribute("aria-current","page");
     }
   }
   // Recency only determines which shortcut to show. The transcript and
@@ -238,10 +274,7 @@
       el("span","launch",caption,"量一個週期 →");
     }
     const shelf=el("div","shelf",root);
-    const tabs=el("div","modes switcher",shelf);
-    const work=link(tabs,"","動手實作","#list"), data=link(tabs,"","量測任務","#measurements");
-    const parts=link(tabs,"","器材圖鑑","#parts");
-    (guide?parts:studio?work:data).setAttribute("aria-current","page");
+    switcher(shelf,guide?"parts":studio?"list":"measurements");
     if (volatile&&!guide) el("p","warning",root,storageWarning);
     const tools = el("div","filters",shelf);
     const search = el("input","",tools);
@@ -856,6 +889,7 @@
         const summary=el("ul","proof",side);
         proof.forEach(k=>el("li","",summary,print(data(k))));
         if(precision)el("p","muted",side,precision);
+        fieldOffer(side,m.id,teacher);
         if(!teacher){
           const next=catalog.slice(info.no).concat(catalog.slice(0,info.no-1)).map(([id])=>cases.get(id)).find(n=>n&&!load(n,false).done);
           if(next)link(side,"primary",next.title+"  →","#"+next.id);
@@ -1006,20 +1040,40 @@
     if(!m&&location.protocol!=="file:"&&location.search==="?view=3d"){
       history.replaceState(null,"",location.pathname+location.hash);
     }
-    lang.href=(ja?"../":"ja/")+"missions.html"+(m&&new URLSearchParams(location.search).get("view")==="3d"?"?view=3d":"")+(m||id==="measurements"||id==="parts"?location.hash:"#list");
+    lang.href=(ja?"../":"ja/")+"missions.html"+(m&&new URLSearchParams(location.search).get("view")==="3d"?"?view=3d":"")+(m||id==="measurements"||id==="parts"||id==="field"?location.hash:"#list");
     // Use the concise target language already in each localized header.
     // Keep the script name in the tooltip instead of wrapping the brand.
     lang.title=ja?"\u7e41\u9ad4\u4e2d\u6587":"\u65e5\u672c\u8a9e";
     lang.lang=ja?"zh-Hant":"ja";
     root.replaceChildren();
-    if(m && part==="parts" && kit.studio.labs.has(id)){
+    if(id==="field"||m&&(part==="transfer"||part==="teach-field")){
+      let disposed=false,leave;
+      cleanup=()=>{disposed=true;leave?.();};
+      const setup={root,live,el,button,link,lesson,modes,switcher,route,storageWarning};
+      const state=el("p","field-wait",root,"正在準備器材…");
+      state.setAttribute("role","status");
+      kit.spatial.load("js/missions/field.js").then(()=>{
+        if(!disposed)return kit.fieldwork.prepare(m);
+      }).then(()=>{
+        if(disposed)return;
+        root.replaceChildren();
+        leave=m?kit.fieldwork.open(setup,id,part==="teach-field"):kit.fieldwork.library(setup);
+      }).catch(e=>{
+        if(disposed)return;
+        console.error(e);
+        root.replaceChildren();
+        el("p","warning",root,"器材未能載入。請檢查網路或重新下載離線內容。");
+        button(root,"chip","重新載入",route);
+        link(root,"link","回到實作","#list");
+      });
+    }else if(m && part==="parts" && kit.studio.labs.has(id)){
       cleanup=kit.studio.inspect({root,live,info:lesson.get(id),spec:kit.studio.labs.get(id),el,button,link});
     }else if(m && (part==="studio"||part==="demo") && kit.studio.labs.has(id)){
       cleanup=kit.studio.mount({root,live,info:lesson.get(id),spec:kit.studio.labs.get(id),
-        teacher:part==="demo",el,button,link,route,modes,storageWarning,remember});
+        teacher:part==="demo",el,button,link,route,modes,storageWarning,remember,fieldOffer});
     }else if(m)start(m,mode);else library(id!=="measurements",id==="parts");
     root.focus({preventScroll:true});window.scrollTo(0,0);
-    if(!m&&id!=="parts")restorePosition(id==="measurements"?"data":"studio");
+    if(!m&&id!=="parts"&&id!=="field")restorePosition(id==="measurements"?"data":"studio");
   }
   function restorePosition(kind){
     if(resume){

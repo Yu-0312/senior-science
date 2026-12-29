@@ -36,7 +36,7 @@ function run(prefix){
   for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","spatial","hardware"])
     script(base+f+".js");
   if(!partial)script(base+"instruments.js");
-  for(const f of (list||fs.readdirSync(root+"/"+base).filter(f=>f.endsWith("-solids.js")).sort()))script(base+f);
+  for(const f of (list||fs.readdirSync(root+"/"+base).filter(f=>f.endsWith("-solids.js")&&!f.startsWith("field-")).sort()))script(base+f);
   const {studio:S,spatial:B}=context.window.ProbeLab;
   checkGuide(B);
   const hands=new Set(),drags=new Set(),taps=new Set(),bindings=new Set();

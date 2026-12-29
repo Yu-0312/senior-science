@@ -542,7 +542,8 @@ body.stage-only .stage-side.is-dense .sim-predict-question { font-size: 13px; li
 body.stage-only .stage-side.is-dense .sim-transport-play, body.stage-only .stage-side.is-dense .sim-transport-btn, body.stage-only .stage-side.is-dense .sim-transport-reset { min-height: 30px; }
 /* 最後一級：情境預設收起、區段標題縮成細線 */
 body.stage-only .stage-side.is-tight .stage-pane > .sim-insight-block, body.stage-only .stage-side.is-tight .sim-controls .sim-presets { display: none !important; }
-body.stage-only .stage-side.is-tight .ctrl-section { font-size: 9.5px; margin: 0 0 -4px; }
+body.stage-only .stage-side.is-tight .ctrl-section { font-size: 9.5px; margin: 0 0 -2px; }
+body.stage-only .stage-side.is-tight .sim-controls { gap: 4px; }
 body.stage-only .stage-side.is-wide .sim-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
 body.stage-only .stage-side.is-wide .sim-controls > .ctrl-section,
 body.stage-only .stage-side.is-wide .sim-controls > .btn-row,

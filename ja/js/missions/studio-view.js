@@ -42,7 +42,7 @@
     nodes.forEach(box=>watcher.observe(box));
     return ()=>watcher.disconnect();
   }
-  function mount({root,live,info,spec,teacher,el,button,link,route,modes,storageWarning,remember}){
+  function mount({root,live,info,spec,teacher,el,button,link,route,modes,storageWarning,remember,fieldOffer}){
     const {id}=spec,origin="#"+id;
     const embedded=parent!==window&&location.protocol!=="file:"&&new URLSearchParams(location.search).get("inside")==="lesson";
     const relay=data=>{if(embedded)window.parent.postMessage({type:"bench-state",id,...data},location.origin);};
@@ -190,6 +190,7 @@
       ?button(outcome,"primary","元の問題に戻る",()=>relay({close:true}),"return-to-lesson")
       :link(outcome,"primary","次は測定に挑戦 →",origin+"/challenge");
     const think=el("div","rethink",status);
+    let onward;
     el("strong","",think,teacher?"生徒への問い":"条件を変えて考えよう");
     el("p","",think,spec.question);
     const demoBox=el("div","demonstration",side);
@@ -333,6 +334,8 @@
       tip.hidden=done||full||view.met;tip.textContent=help?"ヒントを閉じる":"ヒントを見る";
       tip.setAttribute("aria-pressed",String(help));
       next.hidden=!done||teacher;
+      if(done&&!embedded&&!onward)onward=fieldOffer(status,id,teacher);
+      if(onward)onward.hidden=!done;
       badge.textContent=view.met?"✓ 手がかりを発見":done?"✓ 実習成功":review?"成功時の操作を確認":teacher?"投影用の実験":"操作パネル";
       undo.disabled=restart.disabled=review||steps.length<2;
       restore.hidden=teacher||review||!proof;

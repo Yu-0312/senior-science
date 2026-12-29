@@ -91,6 +91,7 @@ assert(wrong.textContent.includes(L.cases.get("freefall").zs[0].text));
 assert(!wrong.textContent.includes(L.cases.get("freefall").zs[1].text));
 press("axis-candidate-0","ArrowRight");
 assert(!$(".side .warning"));tap("verify");assert(store("freefall").done);
+assert.equal($(".field-onward").href,"#freefall/transfer");
 
 open("uniform-accel");
 tap("axis-x-1","measure","axis-x-2","measure","axis-x-4","measure","axis-x-2");
