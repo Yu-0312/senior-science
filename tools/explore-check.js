@@ -99,6 +99,66 @@ async function test(browser) {
   assert.equal(await position(), 2);
   assert.equal((await book(id)).rows.length, 2);
   assert(await q(record).isDisabled());
+  // Freeze the two measurements and exercise the viewer using real input.
+  // Scrolling to the prediction must leave both evidence and slider usable.
+  const frozen = await book(id), open = q(".study-open"), curtain = q(".study-curtain");
+  assert(!await open.isVisible());
+  await choose(2);
+  const align = () => q(".study-focus").evaluate(async n => {
+    n.scrollIntoView({ block: "start", behavior: "instant" });
+    for (let j = 0; j < 4; j++) await new Promise(requestAnimationFrame);
+    const panel = document.querySelector(".sim-visual-panel");
+    const dial = document.querySelector(".study-estimate");
+    const { x, y, width, height } = dial.getBoundingClientRect();
+    const r = panel.getBoundingClientRect();
+    const visible = document.elementFromPoint(x + width / 2, y + height / 2) === dial;
+    return { visible, sticky: getComputedStyle(panel).position === "sticky", top: r.top, bottom: r.bottom, proof: n.getBoundingClientRect().top };
+  });
+  const narrow = await align();
+  assert(narrow.visible && narrow.bottom <= narrow.proof + 1, JSON.stringify(narrow));
+  await layout("explore-evidence-on-screen");
+  await open.press("Enter");
+  await q(".study-compare[open] .study-close").waitFor();
+  assert.equal(await q(".study-compare canvas:visible").count(), 2);
+  assert(await q(".study-close").evaluate(n => n === document.activeElement));
+  assert(!await curtain.isVisible());
+  await layout("explore-photo");
+  await click(".study-frame-split");
+  await curtain.press("ArrowRight");
+  assert.equal(await curtain.inputValue(), "51");
+  await curtain.press("Home");
+  assert.equal(await q(".study-compare canvas:visible").count(), 1);
+  await curtain.press("End");
+  assert(await q(".study-frame-tab").first().evaluate(n => n.getAttribute("aria-pressed") === "true"));
+  const bounds = await curtain.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width - 3, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 4, bounds.y + bounds.height / 2, { steps: 8 });
+  await page.mouse.up();
+  assert(Math.abs(+await curtain.inputValue() - 25) < 6, "拖動分界線");
+  await layout("explore-drag-cut");
+  await click(".study-frame-blend");
+  const fade = q(".study-fade");
+  assert(!await curtain.isVisible() && await fade.isVisible());
+  await fade.press("ArrowLeft");
+  assert.equal(await fade.inputValue(), "49");
+  assert.equal(await q(".study-still").first().evaluate(n => getComputedStyle(n).opacity), "0.49");
+  await layout("explore-blend");
+  await page.keyboard.press("Escape");
+  await q(".study-compare").waitFor({ state: "detached" });
+  assert(await open.evaluate(n => n === document.activeElement));
+  assert.deepEqual(await book(id), frozen);
+  assert(await q(record).isDisabled());
+  await page.setViewportSize({ width: 1360, height: 840 });
+  const wide = await align();
+  assert(wide.visible && wide.sticky && wide.top >= 0 && wide.bottom <= 840, JSON.stringify(wide));
+  await page.setViewportSize({ width: 840, height: 393 });
+  assert(!(await align()).sticky);
+  await page.setViewportSize({ width: 375, height: 760 });
+  await align();
+  await choose(1);
+  assert(!await open.isVisible());
+  console.log("✓ 自學定格圖、拖曳與鍵盤分界、回到原焦點、窄螢幕讀圖與橫向矮視窗");
   await take(2);
   const readings = () => q(root(id) + " .readout").allTextContents();
   const lastReadings = await readings();
@@ -136,6 +196,23 @@ async function test(browser) {
   assert.equal(await table.count(), retry.rows[0].cells.length);
   assert(await q(".explore-evidence-data .is-changed").count());
   await layout("explore-evidence");
+  const inspectNotes = async () => {
+    const live = await readings(), pair = await indices();
+    await q(".explore-frames").press("Enter");
+    const photo = q(".study-compare[open]");
+    await photo.waitFor();
+    const labels = await photo.locator(".study-still b").allTextContents();
+    for (let n = 0; n < 2; n++) {
+      assert(labels[n].startsWith((n ? "B" : "A") + " · " + (+pair[n] + 1)));
+    }
+    assert.deepEqual(await photo.locator(".explore-table tbody tr").allTextContents(), await table.allTextContents());
+    await page.keyboard.press("Escape");
+    await photo.waitFor({ state: "detached" });
+    assert(await q(".explore-notes[open]").count(), "關閉圖片後應該回到筆記");
+    assert.deepEqual(await readings(), live);
+    assert.deepEqual(await indices(), pair);
+  };
+  await inspectNotes();
   await selectors.last().selectOption("1");
   assert.deepEqual(await indices(), ["0", "1"]);
   await selectors.first().selectOption("1");
@@ -143,6 +220,7 @@ async function test(browser) {
   await replay.last().press("Space");
   assert.equal(await position(), 0);
   assert.notDeepEqual(await readings(), lastReadings, "模型重現第一筆");
+  await inspectNotes();
   assert.deepEqual(await book(id), retry, "回看不改答題位置與筆記");
   await replay.last().press("Escape");
   await q(".explore-check").waitFor();
@@ -166,6 +244,7 @@ async function test(browser) {
   if(process.argv.includes("--field"))await require("./verify-field-sheet.js")(page, id);
   await layout("explore-solved");
   await summary.click(); await replay.first().click();
+  await inspectNotes();
   await click(".explore-return");
   await q(".explore-success").waitFor();
   assert.deepEqual(await book(id), completed);
@@ -275,6 +354,43 @@ async function test(browser) {
   assert.deepEqual((await book("double-slit")).rows.map(row => row.cells.at(-1)[1]),
     ["3 ÷ 1 = 3", "1.5 ÷ 1 = 1.5", "6 ÷ 1 = 6", "—"]);
   console.log("✓ 雙縫調整前後的條件、方向鍵選峰、跨距除以間距數、開啟路徑偵測器");
+
+  // Test the same source samples across a reload while keeping a third
+  // unrecorded batch live. Stale notebooks must not invent missing samples.
+  const batch = "geiger-statistics";
+  await route(batch + "?step=try&explore=1"); await panel(batch);
+  for (const i of [0, 1]) {
+    await choose(i); await click(record); await click(".explore-next");
+  }
+  const samples = await book(batch);
+  assert(samples.rows.every(r => r.samples?.length));
+  const compareBatch = async () => {
+    await choose(2);
+    const trial = await readings();
+    await click(".explore-notes summary");
+    await click(".explore-frames");
+    const diagrams = await q(".study-compare canvas").evaluateAll(nodes => nodes.map(c => c.toDataURL()));
+    assert.equal(diagrams.length, 2);
+    await click(".study-close");
+    await click(".explore-return");
+    assert.deepEqual(await readings(), trial);
+    assert.deepEqual(await book(batch), samples);
+    return diagrams;
+  };
+  const originals = await compareBatch();
+  await page.reload(); await panel(batch);
+  const restored = await compareBatch();
+  assert(restored.every((s, i) => s === originals[i]), "重整後重新繪製的抽樣圖必須相同");
+  await page.evaluate(id => {
+    const k = "pl-path-explore-" + id, old = JSON.parse(localStorage.getItem(k));
+    delete old.rows[0].samples;
+    localStorage.setItem(k, JSON.stringify(old));
+  }, batch);
+  await page.reload(); await panel(batch);
+  await click(".explore-notes summary");
+  await q(".explore-sample-warning").waitFor();
+  assert(!await q(".explore-frames").isVisible());
+  console.log("✓ 計數樣本跨重整重現、保留未記錄試量、缺失樣本只顯示舊筆記讀數");
   assert.deepEqual(errors, []);
   console.log("✓ 時間節點、整組情境、回看筆記、跨實驗隔離與手機寬度");
   await ctx.close();

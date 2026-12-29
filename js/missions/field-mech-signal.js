@@ -90,10 +90,17 @@
       why:"兩個讀值相減能消掉零點偏差，仍會保留刻度伸縮造成的誤差。只用同一把尺量十次再平均，能解決哪一種誤差？",
       axes:[{label:"藍刀讀值（mm）",choices:range(23,8),rail:true,start:9},
         {label:"金刀讀值（mm）",choices:range(31,34),rail:true,start:21}],
-      action:"裁切驗收",gesture:"沿尺拖動上方藍刀與下方金刀，陰影間是要保留的銅片。",
-      aim(x,y,values,grab){
-        const [,h]=from(grab,x,y);
-        return h<103?[0,tick((x-X(8))/6.6,22)]:[1,tick((x-X(34))/6.6,30)];
+      action:"裁切驗收",gesture:"拖藍刀或金刀改切口。抓銅色片材的中央左右移，兩把刀會一起走，保留相同刀距。",
+      aim(x,y,values,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||values;
+        const d=round((x-u)/6.6);
+        if(abs(w-124)<=22&&abs(u-X((a+b)/2))<=max(22,3.3*(b-a))){
+          const shift=max(8-a,34-b,min(30-a,64-b,d));
+          return [[0,a-8+shift],[1,b-34+shift]];
+        }
+        if(abs(u-X(a))<31&&w>=12&&w<=81)return [0,tick(a-8+d,22)];
+        if(abs(u-X(b))<31&&w>=147&&w<=195)return [1,tick(b-34+d,30)];
+        return null;
       },
       judge([a,b]){
         const {size,check,ok}=cut(a,b);
@@ -127,7 +134,12 @@
             W(124,166,fmt(s*size)+" mm",phase===1?(ok?mint:red):ink,19);
           }else W(124,166,fmt(50*t)+" mm",mint,19);
         }
-        else for(const [a,b] of [[23,l],[r,458]])for(let x=a+4;x+12<b;x+=14)L(x,131,x+11,117,dim,1.4);
+        else{
+          const m=(l+r)/2,span=min(34,(r-l)*.34);
+          L(m-span,124,m+span,124,bg,3);
+          for(const d of [-1,1])P([[m+d*(span-5),119],[m+d*span,124],[m+d*(span-5),129]],bg,2);
+          for(const [a,b] of [[23,l],[r,458]])for(let x=a+4;x+12<b;x+=14)L(x,131,x+11,117,dim,1.4);
+        }
       }
     };
   });
@@ -144,10 +156,12 @@
       hint:"先假想不出力，看看慣性把車帶到哪裡。目標和那一點的差，才是加速度在兩個方向上各要貢獻的位移。",
       why:"力決定加速度。橫向和縱向各自滿足位移等於初速乘時間，再加上加速度乘時間平方的一半。若推力只能維持一半時間，剩下時間滑行，該怎麼調力？",
       axes:[{label:"圖面左右的力（N）",choices:range(9,-4),start:4,rail:true},{label:"圖面上下的力（N）",choices:range(9,-4),start:4,rail:true}],
-      gesture:"在右方方格拖動一支推力桿，同時控制兩分量。左圖是冰面俯視圖。",
+      gesture:"從右圖藍環拉出速度變化，讓箭頭抵達預計的末速度。右圖每格對應 1 N 推力。",
       action:"推車",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[0]<283)return null;
+      aim(x,y,values,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||values;
+        if(min(hypot(u-378,w-103),hypot(u-378-17*a,w-103+17*b))>23)return null;
+        if(hypot(x-u,y-w)<4)return [0,a+4];
         return [[0,tick((x-310)/17,8)],[1,tick((171-y)/17,8)]];
       },
       judge([fx,fy]){
@@ -181,10 +195,16 @@
           L(310+j*17,35,310+j*17,171,j===4?ink:bg,1.25);
           L(310,35+j*17,446,35+j*17,j===4?ink:bg,1.25);
         }
-        C(378,103,6,bg,dim);
-        A(378,103,378+17*fx,103-17*fy,gold);
-        C(378+17*fx,103-17*fy,7,gold,ink,1.6);
-        W(378,16,"("+fx+", "+fy+") N",gold,19);
+        const ox=378-17*u*m/time,oy=103+17*w*m/time;
+        const pend=[378+17*fx,103-17*fy];
+        L(ox,35,ox,171,dim,1.5,true);L(310,oy,446,oy,dim,1.5,true);
+        if(fx||fy)A(ox,oy,...pend,mint,2.3);
+        A(ox,oy,378,103,blue,3);
+        if(fx||fy)A(378,103,...pend,gold,2.5);
+        if(fx||fy)C(...pend,6,gold,ink,1.4);
+        C(378,103,8,"none",blue,2.5);
+        C(ox,oy,3.7,ink);
+        W(378,15,"("+(u+time*fx/m)+", "+(w+time*fy/m)+") m/s",mint,19);
       }
     };
   });
@@ -205,10 +225,32 @@
       why:"拉力不變，力臂才決定力矩。掛點往外移時，繩也變得更斜。若滑輪只能放在鉸鏈正上方，無限加長橋面能讓力臂超過滑輪的高度嗎？",
       axes:[{label:"橋面掛點（m）",choices:range(7,.6,.1),start:4,rail:true},
         {label:"上滑輪位置（m）",choices:range(13,0,.05),start:1,rail:true}],
-      action:"放開橋閂",gesture:"沿橋面拖金色掛點，沿上軌移動藍色滑輪。測試後看綠色垂線。",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[1]<88)return [1,tick((x-X(0))*20/236,12)];
-        return [0,tick((x-X(.6))*10/236,6)];
+      action:"放開橋閂",gesture:"從鉸鏈向斜索拉出垂直力臂，或從橋面拉到上軌架索。拖白環可平移整條索而不改變繩長。",
+      aim(x,y,values,g){
+        const [u,w]=from(g,x,y),[r,p]=g?.values||values;
+        const eye=x=>tick((x-X(.6))*10/236,6),top=x=>tick((x-X(0))*20/236,12);
+        if(hypot(u-66,w-170)<=25){
+          // The cable through the foot (dx,dy) is normal to that vector:
+          // dx·x+dy·y=dx²+dy². Intersect it with bridge and pulley rails.
+          const dx=x-66,dy=max(0,170-y);
+          if(dx<26)return [0,round(10*r)-6];
+          const base=dx+dy*dy/dx;
+          return [[0,eye(66+base)],[1,top(66+base-141.6*dy/dx)]];
+        }
+        if(abs(w-99.2)<27&&abs(u-X((r+p)/2))<30){
+          const i=round(10*r)-6,j=round(20*p);
+          const move=max(-i,-Math.floor(j/2),min(6-i,Math.floor((12-j)/2),round((x-u)/23.6)));
+          return [[0,i+move],[1,j+2*move]];
+        }
+        if(w>=143&&u>=181&&u<=375){
+          if(y<70)return [[0,eye(u)],[1,top(x)]];
+          return [0,abs(u-X(r))<=25?eye(x):round(10*r)-6];
+        }
+        if(w<=55&&u>=43&&u<=233){
+          if(y>124)return [[1,top(u)],[0,eye(x)]];
+          return [1,abs(u-X(p))<=25?top(x):round(20*p)];
+        }
+        return null;
       },
       judge([r,p]){
         const {length,lever,moment,ok,match}=geometry(r,p);
@@ -235,7 +277,12 @@
         }
         C(h,top,12,bg,blue,3);C(h,top,5,blue);
         C(u,y,8,gold,ink);
+        if(!tested){const mid=(u+h)/2;C(mid,99.2,9,bg,ink,3);L(mid-14,99.2,mid+14,99.2,ink,2);}
         const t=(r-p)*r/(length*length),fx=u+(h-u)*t,fy=y+(top-y)*t;
+        if(!tested){
+          L(66,y,fx,fy,mint,1.6,"5 4");C(fx,fy,4.5,bg,mint,2);
+          C(66,y,13,"none",mint,1.7);
+        }
         if(tested){
           if(t<0||t>1){
             const a=t<0?u:h,b=t<0?y:top,f=min(1,phase*2);
@@ -337,12 +384,19 @@
       why:"光滑段的支持力通過球心或輪心，轉動能不能再用來爬坡。若把冰面延長到坡底，哪一種滾體的質心會升得最高？",
       axes:[{label:"滾體",choices:[[.4,"實心球"],[.5,"實心柱"],[1,"薄環"]],start:v?0:1},
         {label:"粗糙段升高（m）",choices:range(19,0,.1),start:7,rail:true}],
-      gesture:"點左側滾體，再沿坡拖出粗糙面。藍段是冰，虛線標出目標高度。",
+      gesture:"從左架把滾體推上斜坡，到換成冰面的地方放手。白圈標記起點，輪緣的金點顯示轉角。",
       action:"放行滾體",
       aim(x,y,values,grab){
-        const [u]=from(grab,x,y);
-        if(u<122)return fresh(grab)?[0,tick((y-42)/58,2)]:null;
-        return [1,tick(((x-155)*110+(171-y)*50)*10/(110*110+50*50),18)];
+        const [u,w]=from(grab,x,y);
+        const rise=(x,y)=>((x-155)*110+(171-y)*50)/14600;
+        const off=(x,y)=>abs((x-155)*50+(y-171)*110);
+        if(u>=10&&u<=116&&w>=15&&w<=185){
+          const body=tick((w-42)/58,2);
+          if(x>=132&&off(x,y)<4700)return [[0,body],[1,tick(10*rise(x,y),18)]];
+          return [0,body];
+        }
+        if(rise(u,w)<-.18||rise(u,w)>2||off(u,w)>4200)return null;
+        return [1,tick(10*rise(x,y),18)];
       },
       judge([b,h]){
         const {spin,top,reaches,ok}=roll(b,h);
@@ -367,7 +421,7 @@
         const [px,py]=ramp(h),[tx,ty]=ramp(target);
         // Use equal replay slots for rolling and sliding, each at its
         // actual constant acceleration. Spin stops slowing on the ice.
-        const f=!tested?0:h?min(1,2*phase):1,q=!tested?0:h?max(0,2*phase-1):phase;
+        const f=!tested?1:h?min(1,2*phase):1,q=!tested?0:h?max(0,2*phase-1):phase;
         const join=sqrt(speed2),onRough=h*f*(12-(6-join)*f)/(6+join);
         const [sx,sy]=ramp(onRough+(top-h)*q*(2-q));
         const turn=hypot(110,50)*(onRough+2*(top-h)*q)/11;
@@ -376,10 +430,11 @@
         L(155,171,px,py,gold,5);
         for(let i=0;i<h*10;i++){const [x,y]=ramp(i/10);L(x,y+4,x+4,y+10,dim,2)}
         L(136,ty-12,tx+10,ty-12,mint,1.7,true);
+        C(150,159,11,bg,ink,1.5);
         C(px,py,7,gold,ink);
         wheel(sx-5,sy-12,b,tested&&phase===1?(ok?mint:red):ink,11,turn);
         C(sx-5+7*sin(turn),sy-12-7*cos(turn),2.7,gold);
-        W(202,90,h+" m",gold,19);
+        W(183,24,h+" m",gold,19);
         if(tested){
           const current=f<1?b*(6-(6-join)*f)**2/2:spin;
           W(379,150,fmt(current)+" J",phase<1?ink:ok?mint:red,19);
@@ -471,17 +526,26 @@
     const [boat,m,n,goal]=[[40,30,50,-.5],[60,40,60,.75],[50,40,30,.25]][v];
     const drift=(a,b)=>-(m*a+n*b)/(boat+m+n);
     const X=s=>240+s*32;
+    const balanced=(a,b)=>range(13,-3,.5).map(x=>[x,b-m*(x-a)/n])
+      .filter(([,y])=>abs(y)<=3+1e-8&&close(y*2,round(y*2)));
     return {
       prompt:"靜止浮台 "+boat+" kg，無水平外力。藍箱 "+m+" kg、金箱 "+n+" kg 都從船中沿各自軌道滑動後鎖住。右為正，讓船中白線對準岸上 "+goal+" m 的碼頭。",
       hint:"箱子走的是相對浮台的距離。換成對岸的位移時，兩箱都要加上浮台的位移。整個系統的質心不動。",
       why:"移動中的箱子讓浮台反向移動。箱子鎖住後總動量仍是零，但浮台已經換了位置。若把兩箱沿原軌推回正中央，浮台會回原處嗎？",
       axes:[{label:"藍箱相對浮台（m）",choices:range(13,-3,.5),rail:true,start:7},
         {label:"金箱相對浮台（m）",choices:range(13,-3,.5),rail:true,start:5}],
-      action:"鎖箱靠舷",gesture:"從船上看，沿兩軌移動貨箱。送驗後看岸上旗標和船中白線有沒有對齊。",
-      aim(x,y,values,grab){
-        const [,h]=from(grab,x,y);
-        if(h<46||h>160)return null;
-        return [h<101?0:1,tick((x-X(-3))/16,12)];
+      action:"鎖箱靠舷",gesture:"各自推動兩個貨箱。兩軌間若有連動環，拉環可讓兩箱反向換位，保持合質心相對船的位置。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||z;
+        const options=balanced(a,b);
+        if(options.length>1&&abs(w-101)<12&&abs(u-X(a))<22){
+          const dist=([p])=>abs(X(p)-X(a)-(x-u));
+          const [l,r]=options.reduce((p,q)=>dist(q)<dist(p)?q:p);
+          return [[0,round(2*l)+6],[1,round(2*r)+6]];
+        }
+        const lane=w<101?0:1,start=lane?b:a;
+        if(abs(w-(lane?125:77))>22||abs(u-X(start))>28)return null;
+        return [lane,tick(2*start+6+(x-u)/16,12)];
       },
       judge([a,b]){
         const d=drift(a,b),ok=close(d,goal);
@@ -511,6 +575,14 @@
           const x=X(z);
           R(x-17,h-16,34,32,bg,c,4);W(x,h,mass,c,19);
         }
+        if(!tested){
+          const options=balanced(a,b);
+          if(options.length>1){
+            L(X(a),101,X(b),101,gold,1.7,true);
+            for(const [p]of options)C(X(p),101,3,blue,ink,1);
+            C(X(a),101,7,bg,blue,2);C(X(a),101,3,gold);
+          }
+        }
         W(240,178,tested?"Δx = "+fmt(d)+" m":"x = "+goal+" m",tested?ink:mint,19);
       }
     };
@@ -523,15 +595,33 @@
     const T=k=>F-fall*k,Wt=k=>G-loss*k,acc=k=>10*(T(k)/Wt(k)-1);
     const good=k=>acc(k)>=lo-1e-8&&acc(k)<=hi+1e-8;
     const cells=range(13),needed=cells.filter(good),select=(a,b,k)=>k>=a&&k<=b;
-    const X=k=>48+33*k,Y=n=>155-6.45*n;
+    const X=k=>48+21*k,Y=n=>155-6.45*n;
+    // A linear meter of thrust divided by weight. The order of the
+    // sample marks reverses when this ratio falls as propellant runs out.
+    const ratio=k=>T(k)/Wt(k),start=min(ratio(0),ratio(12)),span=abs(ratio(12)-ratio(0));
+    const angle=k=>rad(-225+270*(ratio(k)-start)/span);
+    const tip=(k,r)=>[398+r*cos(angle(k)),91+r*sin(angle(k))];
     return {
       prompt:"火箭被扣住，g＝10 m/s²。第 k 點推力 "+F+(fall?"−"+fall+"k":"")+" N，總重 "+G+"−"+loss+"k N。框出若在該點鬆扣，初始向上加速度介於 "+lo+"～"+hi+" m/s² 的全部點，含邊界。",
       hint:"金線減藍線得到剛離台的合力。重量也在變，每次都得用該點的重量除以 g 才能算出質量。",
       why:"推力和重量的差決定是否能離台，比值則決定剛鬆扣時的加速度。若推力與重量同時減半，初始加速度會如何變化？",
       axes:[{label:"首點 k",choices:cells,start:0,rail:true},{label:"末點 k",choices:cells,start:3,rail:true}],
-      action:"截取記錄",gesture:"按住第一個要保留的點，橫向掃到最後一點。金色是推力，藍色是重量。",
-      aim(x,y,values,grab){
-        const [a]=from(grab,x,y),i=tick((a-48)/33,12),j=tick((x-48)/33,12);
+      action:"截取記錄",gesture:"沿右錶掃過要保留的取樣點。刻度依推力除以重量排列。左圖可拖框邊微調，金線為推力，藍線為重量。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||z;
+        if(u<322&&w>=9&&w<=160){
+          const left=abs(u-X(a)+9),right=abs(u-X(b)-9);
+          if(min(left,right)>18)return null;
+          if(left<=right)return [0,tick(a+(x-u)/21,12)];
+          return [1,tick(b+(x-u)/21,12)];
+        }
+        if(abs(hypot(u-398,w-91)-58)>25||w>151)return null;
+        const pointer=(x,y)=>{
+          const r=hypot(x-398,y-91);
+          const e=k=>{const [u,w]=tip(k,r);return hypot(u-x,w-y);};
+          return cells.reduce((p,k)=>e(k)<e(p)?k:p,0);
+        };
+        const i=pointer(u,w),j=hypot(x-398,y-91)>10?pointer(x,y):i;
         return [[0,min(i,j)],[1,max(i,j)]];
       },
       judge([a,b]){
@@ -543,11 +633,11 @@
       },
       motion:{ms:3200,labels:["核對第一筆推力","逐點比較重量","檢查保留區段"]},
       draw({R,L,P,C,W,mint,gold,blue,steel,ink,dim,red},[a,b],tested,phase=1){
-        if(a<=b)R(X(a)-13,15,X(b)-X(a)+26,138,steel,dim,6);
-        L(36,13,36,155,dim,2);L(36,155,459,155,dim,2);
+        if(a<=b)R(X(a)-9,15,X(b)-X(a)+18,138,steel,dim,6);
+        L(36,13,36,155,dim,2);L(36,155,318,155,dim,2);
         for(let n=0;n<=20;n+=5){
           W(20,Y(n),n,dim,19);
-          L(36,Y(n),459,Y(n),dim,1,true);
+          L(36,Y(n),318,Y(n),dim,1,true);
         }
         const last=tested?Math.floor(12*phase):12,seen=cells.slice(0,last+1);
         if(tested)for(const k of seen){
@@ -562,10 +652,25 @@
         }
         for(const k of cells){
           const inside=select(a,b,k);
-          W(X(k),177,k,inside?ink:dim,19);
+          L(X(k),155,X(k),k%2?159:163,inside?ink:dim,1.6);
+          if(k%2===0)W(X(k),179,k,inside?ink:dim,19);
           if(tested&&inside&&k<=last)C(X(k),146,5,good(k)?mint:red);
         }
-        for(const x of [X(a)-13,X(b)+13])L(x,14,x,156,ink,2);
+        for(const x of [X(a)-9,X(b)+9]){
+          L(x,14,x,156,ink,2);R(x-4,121,8,19,ink,ink,2);
+        }
+        L(323,11,323,190,steel,1.7);
+        const arc=range(81).map(i=>[398+59*cos(rad(-225+i*270/80)),91+59*sin(rad(-225+i*270/80))]);
+        P(arc,dim,1.8);
+        for(const k of cells){
+          const c=select(a,b,k)?mint:dim;
+          L(...tip(k,53),...tip(k,65),c,2);
+          C(...tip(k,59),k===a||k===b?5:2.6,c);
+        }
+        L(398,91,...tip(a,58),ink,2.5);L(398,91,...tip(b,58),mint,2.5);
+        C(398,91,5,ink);
+        W(398,15,"T / G",ink,19);
+        for(const [i,k] of [a,b].entries())W(398,161+23*i,"k"+k+"   "+ratio(k).toFixed(3),i?mint:ink,19);
       }
     };
   });
@@ -926,11 +1031,16 @@
       why:"平方會放大大的速差。沒有額外限制時，三段平均分擔速度改變最省熱。若再加一段帶，總熱量會降到原來的幾分之幾？",
       axes:[{label:"第一輪半徑（cm）",choices:range(9,10,10),start:0,rail:true},
         {label:"第二輪半徑（cm）",choices:range(9,10,10),start:4,rail:true}],
-      action:"送箱",gesture:"向下拉前兩輪的底緣放大半徑。上排顯示各段帶速，送箱後比較下方的生熱。",
-      aim(x,y,values,grab){
-        const [u]=from(grab,x,y);
-        if(u>326)return null;
-        return [u<172?0:1,tick((y-67)/8,8)];
+      action:"送箱",gesture:"拉前兩輪輪緣，讓圓周通過指尖並保持貼帶。看相鄰帶速的落差，再比較每段生熱。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),i=u<170?0:1,c=99+142*i;
+        const r=.4*(g?.values||z)[i];
+        if(w<56||abs(hypot(u-c,w-59-r)-r)>24)return null;
+        if(hypot(x-u,y-w)<3)return [i,r/4-1];
+        if(y<63)return [i,0];
+        // The top tangent is fixed: (x-c)² + (y-59-r)² = r².
+        const h=y-59,rad=((x-c)**2+h*h)/(2*h);
+        return [i,tick(rad/4-1,8)];
       },
       judge([a,b]){
         const {q,total,safe,ok}=heat(a,b);
@@ -965,7 +1075,19 @@
           }
           C(x,cy,2,bg);
           if(tested)C(x+.8*r*cos(rotation),cy+.8*r*sin(rotation),2.4,ink);
-          if(j<2)C(x,cy+r,5,c,ink);
+          if(j<2){
+            if(!tested){
+              for(let n=1;n<=9;n++)C(x+3.2*n,59+6.4*n,1.65,ink);
+              C(x+.8*r,cy+.6*r,5,c,ink);
+            }
+            C(x,cy+r,5,c,ink);
+          }
+          if(!tested){
+            const u=59+8*speeds[j],v=59+8*speed;
+            L(x-71,u,x-53,u,dim,2);L(x-53,u,x-53,v,c,3);L(x-53,v,x-44,v,c,2);
+            if(!j)C(x-71,u,3,ink);
+            if(j<2)L(x+42,v,x+71,v,c,1.8,true);
+          }
           if(tested){
             const f=step(j),Q=q[j]*f*(2-f);
             const color=f<1?c:ok?mint:!safe&&!j?red:c;
@@ -994,9 +1116,12 @@
       why:"碰前速度向量等於碰後兩個速度向量的和，長度平方又等於兩者長度平方之和，所以兩箭頭垂直。若兩球質量不同，直角還有保證嗎？",
       axes:[{label:"碰撞點 x（m）",choices:range(9,1),start:2,rail:true},
         {label:"碰撞點 y（m）",choices:range(7,1),start:1,rail:true}],
-      action:"倒放一秒",gesture:"在相片的方格中拖動白色十字。送驗後看兩條軌跡合成的動量。",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[0]>269)return null;
+      action:"倒放一秒",gesture:"從其中一顆球往回拉，讓兩條路徑交在白色十字。也可移動十字。倒放後看十字與虛線圓的關係。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),O=g?.values||z;
+        const near=([a,b])=>hypot(47+19*a-u,172-19*b-w)<=20;
+        if(!near(a)&&!near(b)&&!near(O))return null;
+        if(hypot(x-u,y-w)<5&&!near(O))return [[0,O[0]-1],[1,O[1]-1]];
         return [[0,tick((x-47)/19-1,8)],[1,tick((172-y)/19-1,6)]];
       },
       judge([x,y]){
@@ -1011,6 +1136,19 @@
         for(let j=0;j<=8;j++)L(47,172-19*j,237,172-19*j,steel,1.5);
         for(let j=0;j<=10;j++)L(47+19*j,20,47+19*j,172,steel,1.5);
         W(28,172,"0",dim,19);W(28,20,"8",dim,19);W(255,172,"10",dim,19);
+        const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,Rp=hypot(a[0]-mx,a[1]-my);
+        L(...pt(...a),...pt(...b),dim,1.5,true);
+        C(...pt(mx,my),3.7,bg,ink,1.3);
+        if(tested&&phase>=.85){
+          // An elastic impact of equal masses puts the origin of the two
+          // velocity vectors on the circle with the endpoints as diameter.
+          const arc=i=>pt(mx+Rp*cos(i*PI/45),my+Rp*sin(i*PI/45));
+          const inside=([x,y])=>x>=45&&x<=239&&y>=18&&y<=174;
+          for(let i=0;i<90;i+=2){
+            const p=arc(i),q=arc(i+1);
+            if(inside(p)&&inside(q))L(...p,...q,mint,1.8);
+          }
+        }
         for(const [point,c] of [[a,blue],[b,gold]]){
           if(tested){
             const p=pt(point[0]+(x-point[0])*phase,point[1]+(y-point[1])*phase);
@@ -1018,7 +1156,7 @@
             C(...pt(...point),6,bg,c,2);
             if(phase<1)C(...p,6,c,ink,1.5);
           }else{
-            L(...O,...pt(...point),dim,1.5,true);
+            L(...O,...pt(...point),c,2,true);
             C(...pt(...point),7,c,ink,1.5);
           }
         }
@@ -1056,6 +1194,7 @@
         return h*sin(PI*(j-1+u)/128)**2;
       };
     });
+    const momentum=(i,h)=>(i?n+20:m)*sqrt(h/5);
     const match=(h,w)=>close(h,5*w*w);
     const point=(i,h)=>{
       const height=5*h;
@@ -1067,11 +1206,17 @@
       why:"短暫碰撞用水平動量守恆，離開最低點後才用機械能守恆。只改變小球穿出第一擺的速度，怎樣才會讓兩擺升得一樣高？",
       axes:[{label:"第一擺升高（cm）",choices:heights,rail:true,start:5},
         {label:"第二擺升高（cm）",choices:heights,rail:true,start:11}],
-      action:"釋放小球",gesture:"分別沿弧線把兩個擺塊拉到預測的最高點，虛線是原高度。",
-      aim(x,y,values,grab){
-        const j=from(grab,x,y)[0]<242?0:1;
-        const a=atan2(max(0,x-74-219*j),max(0,y-29));
-        return [j,tick((1-cos(a))*20,16)];
+      action:"釋放小球",gesture:"沿弧拉擺，或調上方的水平動量尺。比較第一擺接走和第二擺留下的動量。兩段升高都從虛線量起。",
+      aim(x,y,z,g){
+        const [a,b]=from(g,x,y),j=a>258?1:0,base=112+219*j;
+        if(a>=base-10&&a<base+134&&b>17&&b<47){
+          // After the second impact the projectile stays in the bob.
+          const p=max(0,2*(x-base)),speed=p/(j?n+20:m);
+          return [j,tick(4*speed*speed,16)];
+        }
+        if(abs(hypot(a-74-219*j,b-29)-125)>24||a<50+219*j||b<46)return null;
+        const angle=atan2(max(0,x-74-219*j),max(0,y-29));
+        return [j,tick((1-cos(angle))*20,16)];
       },
       judge([a,b]){
         const one=match(a,left),two=match(b,right);
@@ -1087,6 +1232,11 @@
           R(x-29,17,58,12,steel,dim,3);
           P(heights.map(t=>point(j,t)),dim,1.5);
           for(let i=0;i<=16;i+=4)C(...point(j,heights[i]),3,ink);
+          const p=momentum(j,h),base=112+219*j;
+          L(base,31,base+120,31,steel,5);
+          for(let k=0;k<5;k++)L(base+30*k,27,base+30*k,36,dim,1.5);
+          L(base,31,base+p/2,31,c,3);C(base+p/2,31,5,c,ink,1.5);
+          W(base+62,14,(p/1000).toFixed(3)+" N·s",c,19);
           const f=phase*2-j,pos=tested?point(j,swings[j](f)):loc;
           if(tested){
             L(x,29,...loc,c,1.5,"4 4");C(...loc,9,"none",c,2);
@@ -1114,12 +1264,19 @@
       prompt:"水平車初動能 24 J，固定阻力 "+f+" N。牽引力隨位置呈三角形。移動峰頂，讓車在 "+where+" m 由加速轉為減速，走完 6 m 時動能恰為 "+target+" J。",
       hint:"比較牽引力三角形與阻力長方形的面積。只把峰頂水平移動，總功會變嗎？接著找淨力從正變負的位置。",
       why:"力與位置圖的面積決定動能變化，兩線的交點才是加速度換向的位置。若初動能增加一倍，這兩個交點會移動嗎？",
-      axes:[{label:"峰頂位置（m）",choices:range(9,1,.5),rail:true,start:4},{label:"最大拉力（N）",choices:range(8,5),start:3,rail:true}],
-      gesture:"在力與位置圖上拖動金色峰頂。紅線代表阻力大小。",
+      axes:[{label:"峰頂位置（m）",choices:range(9,1,.5),rail:true,start:3},{label:"最大拉力（N）",choices:range(8,5),start:2,rail:true}],
+      gesture:"上下拉金色峰頂改變總功。沿紅色阻力線移動任一交點，比較峰高不變時加速區間的位置與長度。",
       action:"駛過磁軌",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[0]>366)return null;
-        return [[0,tick((x-X(1))/25.5,8)],[1,tick((Y(5)-y)/10,7)]];
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),[p,F]=g?.values||z;
+        if(hypot(u-X(p),w-Y(F))<21||u<=42&&abs(w-Y(F))<21)return [1,tick(F-5+(w-y)/10,7)];
+        if(abs(w-Y(f))>21||u<38||u>365)return null;
+        const left=f*p/F,right=6-f*(6-p)/F;
+        // Invert either branch at F(x)=resistance. Sliding the crossing
+        // moves the apex without changing the triangle's area.
+        if(min(abs(u-X(left)),abs(u-X(right)))>24)return null;
+        const q=p+F*(x-u)/(51*f);
+        return [0,tick(2*q-2,8)];
       },
       judge([p,F]){
         const {last,flip,ok}=run(p,F);
@@ -1147,6 +1304,12 @@
         L(48,h,X(p),h,gold,1.6,true);L(X(p),h,X(p),155,gold,1.6,true);
         L(48,Y(f),354,Y(f),red,2.5);
         A(48,155,48,14,dim,2);A(48,155,367,155,dim,2);
+        if(!tested){
+          const entry=f*p/F;
+          L(X(entry),Y(f),X(flip),Y(f),mint,3);
+          for(const x of [entry,flip])C(X(x),Y(f),6.5,bg,red,2.5);
+          for(let i=5;i<=12;i++)L(39,Y(i),48,Y(i),i===F?gold:dim,1.6);
+        }
         C(X(p),h,7,gold,ink);
         W(23,h,F,gold,19);
         R(376,23,92,154,bg,dim,8);

@@ -565,7 +565,8 @@
         if(Math.abs(gap)>7)scrollBy({top:gap-6,behavior:glide});
         return;
       }
-      const lid = style?.position === "sticky" ? parseFloat(style.top) + visual.offsetHeight :
+      const beside = visual && visual.getBoundingClientRect().right <= side.getBoundingClientRect().left;
+      const lid = beside ? header : style?.position === "sticky" ? parseFloat(style.top) + visual.offsetHeight :
         header + (root.classList.contains("no-stick") && at === "try" ? 80 : 0);
       if (y < lid + 6 || y > Math.max(lid + 30, innerHeight * 0.35)) scrollBy({ top: y - lid - 14, behavior: glide });
     }
@@ -695,6 +696,58 @@
       if (api && api.rerender) requestAnimationFrame(() => { try { api.rerender(); } catch (e) {} });
     }
 
+    // Keep the experiment in view while a student changes the inputs.
+    // On a narrow screen let the evidence sheet push it away as a unit.
+    // Only the visual moves. The controls stay in the normal tab order.
+    function followEvidence() {
+      if (!visual) return () => {};
+      let raf = 0, shifted = 0;
+      const topbar = document.querySelector(".topbar");
+      function move() {
+        raf = 0;
+        const proof = side.querySelector(".study-proof");
+        let dy = 0;
+        if (proof && !root.classList.contains("no-stick") &&
+            getComputedStyle(visual).position === "sticky" &&
+            visual.getBoundingClientRect().right > side.getBoundingClientRect().left) {
+          const sheet = proof.getBoundingClientRect();
+          if (sheet.height > 0) {
+            const top = topbar?.getBoundingClientRect().bottom || 0;
+            dy = Math.min(visual.offsetHeight + 12,
+              Math.max(0, Math.ceil(top + visual.offsetHeight + 12 - sheet.top)));
+          }
+        }
+        if (dy === shifted) return;
+        shifted = dy;
+        if (dy) visual.style.setProperty("--evidence-lift", -dy + "px");
+        else visual.style.removeProperty("--evidence-lift");
+      }
+      function schedule() { if (!raf) raf = requestAnimationFrame(move); }
+      const watch = window.ResizeObserver && new ResizeObserver(schedule);
+      watch?.observe(side);
+      watch?.observe(visual);
+      addEventListener("scroll", schedule, { passive: true });
+      addEventListener("resize", schedule);
+      // The student may tab back to the plot while the comparison is open.
+      function reveal(e) {
+        if (shifted && e.target.matches(":focus-visible")) turn();
+      }
+      visual.addEventListener("focusin", reveal);
+      schedule();
+      return () => {
+        removeEventListener("scroll", schedule);
+        removeEventListener("resize", schedule);
+        visual.removeEventListener("focusin", reveal);
+        watch?.disconnect();
+        cancelAnimationFrame(raf);
+        visual.style.removeProperty("--evidence-lift");
+      };
+    }
+
+    // The exploration path mounts its own controls and returns early.
+    // Observe the visual panel in both paths, including a later 3D mount.
+    const benchSize = window.ResizeObserver && visual && new ResizeObserver(measureBench);
+    benchSize?.observe(visual);
     let timer = 0;
     if (exploring) {
       const spec = PL.teacherPresets && PL.teacherMoments?.plan(context);
@@ -705,9 +758,12 @@
         PL.path = { go: s => { if (tabs[s]) exitExplore(s); }, step: at, steps: steps.map(s => s[0]), more };
         PL.explore.mount(context, spec, { card, store, write, bookKey, exit: exitExplore, turn });
         fit();
+        const stopFollowing = followEvidence();
         const resize = () => { clearTimeout(timer); timer = setTimeout(fit, 140); };
         addEventListener("resize", resize);
         context.dispose?.(() => {
+          stopFollowing();
+          benchSize?.disconnect();
           clearTimeout(timer); removeEventListener("resize", resize); document.removeEventListener("click", outside);
           view.classList.remove("show-more");
         });
@@ -855,11 +911,12 @@
     function measureBench() {
       if (!visual) return;
       const h = visual.offsetHeight;
-      root.classList.toggle("no-stick", innerWidth < 1000 && h > Math.min(innerHeight * 0.55, innerHeight - 270));
+      const paired = guided && getComputedStyle(stage).display === "contents";
+      const header = document.querySelector(".topbar")?.offsetHeight || 0;
+      root.classList.toggle("no-stick", paired ? h + header + 24 > innerHeight :
+        innerWidth < 1000 && h > Math.min(innerHeight * 0.55, innerHeight - 270));
       root.style.setProperty("--bench-block", h + "px");
     }
-    const benchSize = window.ResizeObserver && visual && new ResizeObserver(measureBench);
-    benchSize?.observe(visual);
     function fit() {
       const cv = q(".sim-canvas"); if (!cv || !wrap || !visual) return;
       if(timing||magnifier){
@@ -872,6 +929,7 @@
         }
       }
       const ratio = cv.clientHeight / (cv.clientWidth || 1); if (!ratio) return;
+      if (guided) measureBench();
       if(innerWidth<1000||innerHeight<560)visual.classList.remove("rail-readings");
       if (innerWidth < 1000) {                        // 直拿的手機：實驗台黏在上面，不能佔掉半個螢幕；縮了還是太高就不黏
         // 儀器的刻度與錶盤有固定間距。窄螢幕寧可取消置頂，也不把整台再壓縮到畫不下。
@@ -881,7 +939,8 @@
       }
       if (innerHeight < 560) { wrap.style.maxWidth = ""; return; }
       const cap = q(".sim-caption"), rd = q(".sim-readout-panel");
-      const room = innerHeight - (visual.getBoundingClientRect().top + scrollY) - (cap ? cap.offsetHeight : 0) - Math.min(64,timing?.offsetHeight||0) - 32;
+      const origin = guided && getComputedStyle(stage).display === "contents" ? side : visual;
+      const room = innerHeight - (origin.getBoundingClientRect().top + scrollY) - (cap ? cap.offsetHeight : 0) - Math.min(64,timing?.offsetHeight||0) - 32;
       const metrics=rd?rd.querySelectorAll(".readout").length:0;
       // A tall plot needs vertical room. Readouts may sit beside it if the
       // panel can fit both at their natural size without reducing type.

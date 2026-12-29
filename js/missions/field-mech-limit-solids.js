@@ -97,6 +97,11 @@
     k.rod(H(0),H(10),3.5,"chrome");
     for(let i=0;i<=10;i++)k.box([165+20*i,184,85],1.6,2,i%5?6:13,"ceramic");
     k.box(H(ms-5),13,16,26,"hot");
+    const head=X(.34*ms);
+    k.rod(H(ms-5),[head,176,48],2,"mint");
+    k.rod([head,176,48],[head,112,48],2,"chrome");
+    k.hoop([head,112,48],12,2.4,"mint",[1,0,0]);
+    k.rod([head,112,48],[head,112,23],1.2,"mint");
     if(sent){
       const bounce=d/.34,arrival=2*d/(.34+speed),stop=min(arrival,now);
       const p=X(stop<=bounce ? .34*stop : 2*d-.34*stop),c=stop<bounce?"glow":"chalk";
@@ -135,6 +140,11 @@
         k.rod(P(1,20,j*3),P(-kx*.9,14,j*5),1.65,c);
         k.ball(P(kx+1,2,j*2),3,"chalk",1.6,2);
       }
+    }
+    if(!sent){
+      for(const [n,r,c]of [[u*end,83,"mint"],[lead+w*end,107,"blue"]])
+        k.hoop(pt(n,r,2),7,1.8,c,[0,1,0]);
+      k.rod(pt(z,73,1),pt(z,119,1),1.3,"brass");
     }
     for(let d=first;d<now+1e-7;d+=step)k.rod(pt(u*d,73,2),pt(u*d,119,2),2,"sun");
     k.rod(pt(z,130),station(z/5),2.5,"steel");
@@ -270,7 +280,14 @@
     k.rod([173,at[1],0],[191,at[1],0],1.55,"glow");
     k.box(level,19,16,44,"blue");
     for(const z of [-13,13])k.box([324,level[1]+1,z],99,3,10,"blue");
-    rail(k,0,"卸貨叉",10,10*h-3,i=>[375,fork(i)[1],22]);rail(k,1,"左側感應夾",19,10*d-4,mark);
+    const knob=i=>[386+32*cos(rad(30*i-225)),83+32*sin(rad(30*i-225)),52];
+    const hand=knob(10*h-3);
+    disc(k,386,83,30,34,10,"slate");disc(k,386,83,37,30,6,"steel");
+    for(let j=0;j<10;j++){const [x,y]=knob(j);disc(k,x,y,38,1.8,5,"chalk");}
+    k.rod([386,83,45],hand,3.8,"blue");disc(k,hand[0],hand[1],53,7,16,"blue");
+    k.rod([386,83,45],[386,83,0],4,"brass");k.rod([375,84,18],[375,level[1],18],2,"blue");
+    k.rod([98,182-h*57,-12],[191,182-h*57,-12],1.3,"ray");
+    rail(k,0,"卸貨手輪",10,10*h-3,knob);rail(k,1,"左側感應夾",19,10*d-4,mark);
   });
 
   solid("field-collision",(k,{v,q,sent,t})=>{
@@ -282,17 +299,23 @@
     const ca=178+64*a*T-19.5,cb=217+64*(p<=.5?b*T:l-b*(T-wall))-19.5;
     const ua=p===0?6:p===1?a-kick:a,ub=p===0?0:p===1?(m===1?0:-b+m*kick):p<.5?b:-b;
     k.baseplate(240,217,454,145);
-    k.box([64,203,0],82,24,59,"slate");
-    k.box([61,188,0],70,9,40,"rubber");
-    const ruler=i=>[87,177-1.37*(4+4*i),22],stop=i=>[249+16*i,178,44];
-    k.rod([31,183,0],[31,24,0],3.6,"steel");
-    k.box([85,109,-5],17,156,13,"dark");k.rod([31,26,0],[85,26,0],4,"chrome");
-    for(let i=0;i<=25;i++)k.box([85,177-5.48*i,3],i%5?8:15,1.45,3,"chalk");
-    k.box([85,177-1.37*h,11],22,5,20,"mint");
-    k.ball(ruler(h/4-1),6.7,"glow");
-    k.ball([44,40,1],7,"ceramic");k.ball([69,177-1.37*h,15],7,"mint");
-    k.arrow([44,53,1],[44,169,1],1.8,"chalk");
-    k.rod([69,177,15],[69,177-1.37*h,15],1.6,"mint");
+    const stop=i=>[249+16*i,178,44];
+    const pivot=[112,49,0],bob=i=>[112-98*sqrt(1-(1-(i+1)/25)**2),49+98*(1-(i+1)/25),0];
+    k.box([72,204,0],123,19,66,"slate");
+    k.box([112,120,-24],10,154,14,"steel");
+    k.rod([112,49,-24],pivot,4,"chrome");k.ball(pivot,5,"brass");
+    k.box([125,165,0],11,65,40,"steel");k.box([121,147,0],4,29,37,"rubber");
+    const q0=bob(h/4-1);
+    for(let i=-1;i<=24;i++){
+      const [x,y]=bob(i);
+      if(i<24)k.rod([x,y,-11],[...bob(i+1).slice(0,2),-11],1.7,"chrome");
+      k.rod([x,y,-11],[x,y,(i+1)%5?-7:-2],1.25,"brass");
+    }
+    k.rod([11,49,-4],[11,147,-4],1.4,"steel");
+    k.rod([11,147,-4],[11,q0[1],-4],2.1,"mint");
+    k.rod([11,q0[1],-4],[q0[0],q0[1],-4],1.2,"mint");
+    k.rod(pivot,q0,1.8,"chrome");k.ball(q0,7,"glow");
+    k.hoop(bob(24),7,1.35,"chalk");k.hoop(bob(-1),7,1.35,"chalk");
     runway(k,126,465,158,0);
     for(const x of [139,459])k.box([x,200,0],16,28,57,"dark");
     for(const [x,n,c,u]of [[ca,m,"blue",ua],[cb,1,"hot",ub]]){
@@ -316,7 +339,7 @@
       }
       if(p===1)k.ball([ca+19.5,139,17],5,"glow");
     }
-    rail(k,0,"回彈標高",25,h/4-1,ruler);
+    rail(k,0,"試擺回彈高度",25,h/4-1,bob);
     rail(k,1,"反射牆位置",13,4*l-2,stop);
   });
 
@@ -372,7 +395,18 @@
     for(const [j,p,n]of [[0,px,9],[1,py,5]]){
       k.rod(p(0),p(n-1),3,"chrome");
       k.box(p(q[j]+(j?2:4)),17,16,11,"blue");
-      rail(k,j,j?"沖頭縱座":"沖頭橫座",n,q[j]+(j?2:4),p);
+      // The punch positions both measurement carriages.
+    }
+    const corner=(i,j)=>[X(i-4),Y(j-2),9,i,j];
+    k.pad("沖印位置",[X(x),Y(y),9],"a0",[corner(0,0),corner(8,0),corner(8,4),corner(0,4)],{second:1});
+    if(!sent){
+      k.rod([X(x),Y(y),6],[X(x),115,6],1.5,"mint");
+      k.rod([X(x),Y(y),6],[199,Y(y),6],1.5,"mint");
+    }
+    if(!punched){
+      const d=sent&&!blocked?13*(1-clamp(t/.75)):13;
+      k.hoop([X(x),Y(y),6+d],r(m),2.3,"brass");
+      for(const i of [-1,1])k.rod([X(x)+i*r(m),Y(y),6],[X(x)+i*r(m),Y(y),6+d],1.45,"brass");
     }
     k.box([394,132,-6],54,179,13,"slate");
     for(let j=0;j<3;j++){
@@ -410,6 +444,9 @@
       const b=post(q[i]+4);
       k.rod([b[0],127,b[2]],b,8,c);
       k.rod(b,[240,111,0],2.25,c);
+      const eye=j=>[240+51*(j-4)/hypot(3,j-4),111,s*153/hypot(3,j-4)];
+      for(let j=0;j<=8;j++)k.ball(eye(j),1.8,"steel");
+      k.hoop(eye(q[i]+4),6,1.55,c,[0,1,0]);
       if(sent&&2*t>i){
         // Draw each tension vector at a common scale, then project onto velocity.
         const f=clamp(2*t-i),L=77/hypot(3,q[i]),x=240+L*q[i],stroke=i?"glow":"sun";
@@ -418,7 +455,7 @@
         if(x===240)k.ball([240,105,3*s*L],4,stroke);
         else k.arrow([240,105,3*s*L],[240+(x-240)*f,105,3*s*L],2.3,stroke);
       }
-      rail(k,i,i?"近岸繫纜樁":"對岸繫纜樁",9,q[i]+4,post);
+      rail(k,i,i?"近岸纜線方向":"對岸纜線方向",9,q[i]+4,eye);
     }
   });
 
@@ -437,6 +474,16 @@
       rail(k,i,i?"右端縱標":"左端縱標",9,q[i]+4,p);
     }
     k.rod(P(-4,l,10),P(4,r,10),2.6,"mint");
+    const mid=(l+r)/2;
+    const couple=(name,minStep,maxStep,pt)=>{
+      if(minStep===maxStep)return;
+      const points=run(maxStep-minStep+1,i=>pt(minStep+i));
+      k.slide(name,pt(0).slice(0,3),"a0",points,{second:1});
+    };
+    k.hoop(P(0,mid,14),11,2.1,"brass",[0,1,0]);
+    for(const s of [-1,1])k.box(P(2*s,mid+s*(r-l)/4,12),12,12,12,"mint");
+    couple("保持斜率平移",-4-min(l,r),4-max(l,r),j=>[...P(0,mid+j,14),l+j+4,r+j+4]);
+    couple("保持中點旋轉",max(l-4,-4-r),min(l+4,4-r),j=>[...P(2,mid+(r-l+2*j)/4,12),l-j+4,r+j+4]);
     k.ball(P(0,0,5),6,"ceramic");k.arrow(P(0,0,13),P(a,b,13),2.8,"hot");
     if(sent){
       const x=8*t-4,y=l+(r-l)*t;
@@ -465,17 +512,19 @@
       axle(k,x,112,-16,20,j?20:40,c);
       for(const d of j?[0]:[-6,6])k.hoop([x+d,112,-16],67,7,c,[1,0,0]);
       for(let i=0;i<6;i++){
-        const h=turn*i/6-.28*u-1.6*angle;
+        const h=turn*i/6-PI/2-(sent?1.6*angle:.5*u);
         k.rod(p(18,h),p(64,h),4.5,i?"steel":"chalk");
         if(!i)k.ball(p(59,h),6.8,"chalk");
       }
       axle(k,237+s*(sent?7:13),112,-16,39,14,"copper");
       axle(k,237+s*20,112,-16,29,5,"steel");
-      const stop=i=>[x-17*(i-4),186,98];
-      k.box([x,198,98],163,12,43,"slate");
-      k.rod(stop(0),stop(8),3,"steel");
-      for(let i=0;i<9;i++)k.box([x-17*(i-4),191,111],1.8,2,i===4?12:6,"chalk");
-      k.box(stop(u+4),15,13,23,c);
+      const stop=i=>p(79,-PI/2-.5*(i-4));
+      for(let i=0;i<9;i++){
+        const h=-PI/2-.5*(i-4);
+        k.rod(p(73,h),p(i===4?88:82,h),i===4?2.3:1.6,"chalk");
+      }
+      if(!sent&&u)k.path(arc(19,t=>p(79,-PI/2-.5*u*t)),2.3,c);
+      k.ball(stop(u+4),6.7,c);
       rail(k,j,j?"薄輪起速":"厚輪起速",9,u+4,stop);
     }
   });
@@ -498,11 +547,25 @@
       k.ball(at(i,j),14*Math.cbrt(a/25),c);
       k.rod(at(0,0),at(i,j),1.65,c);
     }
-    const h=j=>at(j-5,6,30),w=j=>at(6,j+1,-39);
-    for(const i of [0,10])k.rod(h(i),at(i-5,6,-43),3,"slate");
-    for(const [i,p,n] of [[0,h,11],[1,w,5]]){
-      k.rod(p(0),p(n-1),3.1,"chrome");k.box(p(i?y-1:x+5),19,13,16,"hot");
-      rail(k,i,i?"引力球縱移":"引力球橫移",n,i?y-1:x+5,p);
+    const stop=(i,j)=>[...at(i-5,j+1),i,j];
+    k.pad("引力球球心",at(x,y),"a0",[stop(0,0),stop(10,0),stop(10,4),stop(0,4)],{second:1});
+    const others=[];
+    for(let a=-5;a<=5;a++)for(let b=1;b<=5;b++){
+      if(a*a+b*b===x*x+y*y){
+        const p=at(a,b,-40);
+        k.hoop(p,9,1.85,"brass",[0,1,0]);
+        others.push([...p,a+5,b-1]);
+      }
+    }
+    if(others.length>1)k.slide("同距離換向",at(x,y,-40),"a0",others,{second:1});
+    if(!sent){
+      const d=hypot(x,y);
+      const xy=i=>[d*cos(PI*i/80),d*sin(PI*i/80)];
+      const visible=([x,y])=>abs(x)<=5.3&&y<=5.3&&y>.1;
+      for(let i=0;i<80;i+=2){
+        const a=xy(i),b=xy(i+1);
+        if(visible(a)&&visible(b))k.rod(at(...a,-41),at(...b,-41),1.5,"brass");
+      }
     }
     if(sent){
       const f=clamp(2*t),d=65*clamp(2*t-1)/max(1,r);
@@ -522,8 +585,8 @@
       return 12*min(t,h)+12*s-r*s*s/2;
     };
     const gain=t=>run(t,b,lag)-run(t,a,0);
-    let now=sent?5*t:0;
-    if(sent&&gain(min(now,nearest))>=d){
+    let now=sent?5*t:when;
+    if(gain(min(now,nearest))>=d){
       let lo=0,hi=nearest;
       for(let i=0;i<28;i++){
         const m=(lo+hi)/2;
@@ -560,6 +623,12 @@
       }
       k.box(p(j),15,16,25,i?"mint":"brass");
       rail(k,i,i?"起點間距":"最近時標",i?27:11,j,p);
+    }
+    if(!sent){
+      const x=start(2*d-2)[0];
+      k.rod([x,88,-66],[x,149,-66],2,"mint");
+      k.rod([x,148,-66],[x,148,35],1.6,"mint");
+      k.rod([x,149,37],[rear,149,37],2.4,"ray");
     }
     if(sent)k.ball([time(now*2)[0],138,75],5.4,gap<1e-6?"laser":"glow");
   });
@@ -632,9 +701,16 @@
       const h=i?13:-13,c=i?"hot":"mint",p=j=>pin(5+j*5,h,11);
       k.rod(p(0),p(11),2.1,"slate");
       k.box(p(q[i]/5-1),11,16,20,c,-atan2(3,4));
-      rail(k,i,i?"高推力環":"低推力環",12,q[i]/5-1,p);
       const x=i?443:412;
       k.box([x,114,3],23,204,14,"slate");
+      const at=j=>[x,113-3*(w-3*(j+1)),18];
+      rail(k,i,i?"高限摩擦需求":"低限摩擦需求",12,q[i]/5-1,at);
+      if(!sent){
+        const n=.8*q[i]*mu;
+        k.rod([x,113-3*n,12],[x,113+3*n,12],3.2,"steel");
+        for(const s of [-1,0,1])k.rod([x-9,113+3*n*s,14],[x+9,113+3*n*s,14],1.3,"chalk");
+        k.ball(at(q[i]/5-1),5,c);
+      }
       if(!sent||t<i/2)continue;
       const effort=i?a+(b-a)*(2*t-1):a*clamp(2*t),f=w-.6*effort,n=.8*effort*mu;
       k.rod([x,113-3*n,12],[x,113+3*n,12],4,"steel");
@@ -691,7 +767,13 @@
       k.box([x+7,y-10,z],7,7,15,c);
       for(const u of [-6,6])for(const a of [-7,7])disc(k,x+u,y-4,z+a,4,4,"rubber");
     };
-    if(sent){truck(X(p),89,0,"blue");truck(X(p+d),89,0,"hot");}
+    const setup=sent?p:s;
+    truck(X(setup),89,0,"blue");truck(X(setup+d),89,0,"hot");
+    if(!sent&&X(s+d)>=26&&X(s+d)<=446){
+      const point=h=>[X(s+h),74,11];
+      const adjusted=run(16,i=>[i<8?i-9:i-6,i]).filter(([d])=>X(s+d)>=26&&X(s+d)<=446);
+      k.slide("橋面黃車位置",point(d),"a1",adjusted.map(([h,i])=>[...point(h),i,0]));
+    }
     k.box([236,209,62],353,7,37,"slate");
     const slot=i=>[236+18*(i<8?i-9:i-6),194,72];
     for(let j=0;j<16;j++)k.box([slot(j)[0],205,76],2,2,8,"ceramic");
@@ -781,6 +863,14 @@
       rail(k,i,["左峰模組","中峰模組","右峰模組"][i],5,q[i]-1,at);
     }
     for(let i=0;i<2;i++){
+      const low=max(1,q[i]+q[i+1]-5),high=min(5,q[i]+q[i+1]-1);
+      if(high>low){
+        const pos=j=>[170+140*i+20*((low+high)/2-j),168,34];
+        const stops=run(high-low+1,z=>[...pos(low+z),low+z-1,q[i]+q[i+1]-low-z-1]);
+        k.rod(pos(low),pos(high),2.05,"steel");
+        k.box(pos(q[i]),10,12,12,"brass");
+        k.slide(i?"中右峰互換":"左中峰互換",pos(q[i]),"a"+i,stops,{second:i+1});
+      }
       const x=170+i*140;
       k.box([x,198,0],20,7,35,"slate");
       const count=(E[i]-E[i+1])/10;

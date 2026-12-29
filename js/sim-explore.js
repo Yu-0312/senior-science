@@ -588,14 +588,112 @@
     input.setAttribute("aria-label", label);
     return input;
   }
-  function investigation(parent, task, baseline, report) {
+  // Only the mounted lab holds image data. The saved notebook still has
+  // just the measured values, any original random samples and the notes.
+  function canInspect() {
+    return typeof HTMLDialogElement !== "undefined" && HTMLDialogElement.prototype.showModal;
+  }
+  function still(c) {
+    const view = c.canvases?.find(cv => cv.isStage);
+    const image = view?.canvas;
+    if (!image?.width || !image.height || !image.isConnected) return null;
+    const factor = Math.min(1, 1600 / image.width, 1000 / image.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * factor));
+    canvas.height = Math.max(1, Math.round(image.height * factor));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = getComputedStyle(image).backgroundColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return { canvas, key: [view.W, view.H, view.zoom, document.documentElement.dataset.theme, ctx.fillStyle].join("/") };
+  }
+  function inspectPair(parent, labels, photos, caption) {
+    const panel = el("dialog", "study-compare", parent);
+    panel.setAttribute("aria-label", "比較兩次畫面");
+    const title = el("div", "study-compare-top", panel);
+    say("strong", null, title, "平面定格對照");
+    const close = btn(title, "study-close", "關閉", () => panel.close());
+    close.autofocus = true;
+    const body = el("div", "study-compare-content", panel);
+    const group = el("div", "study-frame-picks", body);
+    const split = photos[0].key === photos[1].key;
+    const both = btn(group, "study-frame-pair", "兩張", () => set(null));
+    const cut = split && btn(group, "study-frame-split", "分界", () => set(50));
+    const blend = split && btn(group, "study-frame-blend", "疊圖", () => set(50, true));
+    const tabs = labels.map((label, i) => {
+      const b = btn(group, "study-frame-tab", i ? "B" : "A", () => set(i ? 0 : 100));
+      b.setAttribute("aria-label", "放大" + " " + label);
+      return b;
+    });
+    const titles = el("div", "study-pair", body);
+    const frame = el("div", "study-frame", body);
+    const cards = labels.map((label, i) => {
+      PL.subscripts?.(say("b", null, titles, label));
+      const card = el("div", "study-still", frame);
+      PL.subscripts?.(say("b", null, card, label));
+      photos[i].canvas.setAttribute("aria-hidden", "true");
+      card.appendChild(photos[i].canvas);
+      return card;
+    });
+    const edge = split && el("span", "study-edge", frame);
+    if (edge) edge.setAttribute("aria-hidden", "true");
+    const ruler = split && scale(frame, "study-curtain", "比較分界，向右看更多 A，向左看更多 B", 0, 100, 1, 50);
+    const mix = split && scale(body, "study-fade", "調整兩張圖的透明度，向右讓 A 更清楚", 0, 100, 1, 50);
+    const tip = say("p", "study-frame-tip", body, "");
+    function set(n, fading = false) {
+      const paired = n === null, middle = !paired && n > 0 && n < 100;
+      const source = photos[n === 0 ? 1 : 0].canvas;
+      frame.style.setProperty("--ratio", source.width / source.height);
+      frame.style.setProperty("--split", (n ?? 50) + "%");
+      frame.classList.toggle("is-together", paired);
+      frame.classList.toggle("is-blend", fading);
+      frame.style.setProperty("--opacity", fading ? n / 100 : 1);
+      titles.hidden = paired;
+      both.setAttribute("aria-pressed", String(paired));
+      tabs[0].setAttribute("aria-pressed", String(!fading && n === 100));
+      tabs[1].setAttribute("aria-pressed", String(!fading && n === 0));
+      cards[0].hidden = n === 0;
+      cards[1].hidden = n === 100;
+      if (ruler) {
+        cut.setAttribute("aria-pressed", String(!fading && middle));
+        blend.setAttribute("aria-pressed", String(fading));
+        edge.hidden = !middle || fading;
+        ruler.hidden = paired || fading;
+        mix.hidden = !fading;
+        const active = fading ? mix : ruler;
+        active.value = String(n ?? 50);
+        active.setAttribute("aria-valuetext", "A " + (n ?? 50) + "% · B " + (100 - (n ?? 50)) + "%");
+      }
+      tip.textContent = fading ? mix.getAttribute("aria-valuetext") :
+        paired ? "點 A 或 B 放大單張。" : split ?
+        "左右拖動分界，或點 A、B 看整張。" : "畫面比例或配色不同。點 A、B 切換整張。";
+    }
+    if (ruler) ruler.addEventListener("input", () => set(+ruler.value));
+    if (mix) mix.addEventListener("input", () => set(+mix.value, true));
+    set(null);
+    caption(body);
+    panel.addEventListener("close", () => panel.remove(), { once: true });
+    panel.showModal();
+  }
+  function investigation(parent, task, baseline, report, c, origin) {
     const { question, hint, rule, titles } = task;
     const box = el("div", "study-focus", parent);
     const head = el("div", "study-pair", box);
     for (const title of titles) PL.subscripts?.(say("b", null, head, title));
+    const axes = el("div", "study-meters", box);
+    let currentFrame;
+    const inspect = btn(box, "study-open", "比較兩次畫面", () => {
+      if (currentFrame) inspectPair(box, task.titles, [origin, currentFrame.image], body => {
+        const meters = el("div", "study-meters", body);
+        bars(meters, task, baseline.cells, currentFrame.cells);
+        PL.subscripts?.(say("p", "study-frame-question", body, task.question));
+      });
+    });
+    inspect.setAttribute("aria-haspopup", "dialog");
+    inspect.hidden = true;
     const prompt = say("p", "study-question", box, question);
     PL.subscripts?.(prompt);
-    const axes = el("div", "study-meters", box);
     const ask = el("div", "study-ask", box);
     const cue = el("span", null, ask);
     const controls = el("div", "study-controls", box);
@@ -652,6 +750,12 @@
       dial.addEventListener("change", () => read(true));
     }
     return row => {
+      currentFrame = null;
+      if (origin && row && canInspect()) {
+        const image = still(c);
+        if (image) currentFrame = { image, cells: row.cells };
+      }
+      inspect.hidden = !currentFrame;
       bars(axes, task, baseline.cells, row?.cells);
       result = row && task.goal(baseline.cells, row.cells);
       // 測量前的預測可在第一次讀圖時直接驗算。量完再作答則等放開滑桿才評量。
@@ -838,6 +942,7 @@
     }
     const go = at => { book.at = at; save(); render(true); };
     let current, pair;
+    const frames = new WeakMap();
     const pick = (i, item = items[i]) => {
       const samples = apply(c, item, book.rows[i]?.samples);
       current = { i, item, samples };
@@ -906,7 +1011,7 @@
       // 手機的置頂儀器會遮掉近半個畫面。展開時讓選單緊接儀器，收合再回原題。
       function bring(target) {
         const visual = c.root.querySelector(".sim-visual-panel"), style = visual && getComputedStyle(visual);
-        if (details.open && style?.position === "sticky") {
+        if (details.open && style?.position === "sticky" && visual.getBoundingClientRect().right > summary.getBoundingClientRect().left) {
           const top = parseFloat(style.top) + visual.offsetHeight + 8;
           window.scrollBy({ top: summary.getBoundingClientRect().top - top, behavior: "instant" });
         } else ui.turn();
@@ -952,6 +1057,33 @@
         button.setAttribute("aria-pressed", "false");
         slots.push({ name, select, button });
       });
+      // Restore missing diagrams after a reload using only recorded settings
+      // and samples. Leave both the live trial and the replay selection intact.
+      const inspect = two && canInspect() && btn(body, "explore-frames", "比較兩次畫面", () => {
+        const rows = ids.map(i => book.rows[i]);
+        if (slots.some(s => s.button.disabled) || !current) return;
+        const previous = replay < 0 ? current : { item: items[ids[replay]], samples: rows[replay].samples };
+        let restore = false;
+        try {
+          rows.forEach((row, k) => {
+            if (frames.has(row)) return;
+            restore = true;
+            apply(c, items[ids[k]], row.samples);
+            const image = still(c);
+            if (image) frames.set(row, { ...image, rebuilt: true });
+          });
+        } finally {
+          if (restore) apply(c, previous.item, previous.samples);
+        }
+        const photos = rows.map(row => frames.get(row));
+        if (!photos.every(Boolean)) { inspect.hidden = true; return; }
+        const labels = ids.map((i, k) => model[k] + " · " + label(i));
+        inspectPair(body, labels, photos, content => {
+          if (photos.some(image => image.rebuilt)) say("p", "study-frame-tip", content, "依筆記中保存的設定重現畫面，表格保留原讀數。");
+          reading(content, rows[0].cells, rows[1].cells, ids.map((i, k) => model[k] + " · " + (i + 1)));
+        });
+      });
+      if (inspect) inspect.setAttribute("aria-haspopup", "dialog");
       const status = el("div", "explore-differences", body);
       const result = el("span", null, status); result.setAttribute("role", "status");
       const filter = el("label", "explore-filter", status);
@@ -972,6 +1104,7 @@
           button.setAttribute("aria-label", "看模型" + " " + model[side] + " · " + name.textContent);
           button.disabled = !!c.api?.sampleBatch && !rows[side].samples?.length;
         });
+        if (inspect) inspect.hidden = slots.some(s => s.button.disabled);
         if (slots.some(s => s.button.disabled)) say("div", "explore-sample-warning", data, "舊筆記沒有原始樣本，僅顯示記錄的讀數。");
         if (kind === "compare") PL.subscripts?.(say("div", "explore-variable", data, spec.title));
         if (kind === "scene") ids.forEach((i, k) => {
@@ -1000,7 +1133,7 @@
       });
       btn(body, "explore-return", back, () => { details.open = false; });
       details.addEventListener("keydown", e => {
-        if (e.key === "Escape" && details.open && !e.isComposing) {
+        if (e.key === "Escape" && details.open && !e.isComposing && !e.target.closest("dialog")) {
           e.preventDefault(); details.open = false;
         }
       });
@@ -1116,6 +1249,19 @@
           say("p", "study-legacy", area, "舊筆記的欄名不同。這裡用相同設定重現 A，保留原筆記。");
         }
       }
+      // Some questions use the first observation instead of the previous
+      // one. Restore its original sample, then leave the bench as it was.
+      let firstFrame;
+      if (task) {
+        if (frames.has(baseline)) firstFrame = frames.get(baseline);
+        else if (current?.i === task.ref) firstFrame = still(c);
+        else {
+          const previous = current;
+          apply(c, items[task.ref], baseline.samples);
+          firstFrame = still(c);
+          if (previous) apply(c, previous.item, previous.samples);
+        }
+      }
       const fringe = () => c.id === "double-slit" && c.canvases?.find(cv => typeof cv.state?.at === "function")?.state;
       // 強度函式直接讀取當下的控制項，所以必須在切換前先取樣。
       const prior = i && fringe();
@@ -1135,6 +1281,8 @@
       let trial, proved = !task;
       const record = btn(panel, "btn btn-primary explore-record", "記下讀數", () => {
         if (!trial || !proved || book.rows.length !== i) return;
+        const image = canInspect() && still(c);
+        if (image) frames.set(trial, image);
         book.rows.push(trial); go(i);
       });
       const ready = () => { record.hidden = !trial; record.disabled = !trial || !proved; };
@@ -1147,7 +1295,7 @@
         verdict.textContent = msg;
         verdict.classList.toggle("is-solved", ok);
         ready();
-      });
+      }, c, firstFrame);
       if (compare) compare(null);
       const preview = el("div", null, area);
       function choose(j, b, picked = items[j]) {

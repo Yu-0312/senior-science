@@ -12,6 +12,7 @@
 
   kit.field("e-deflection","速さの違う2本の電子線を合わせる",v=>{
     const voltages=v===1?[600,300]:[200,400];
+    const slow=voltages[0]<voltages[1]?0:1,scale=1.14,screen=D=>101+15*D;
     function flight([V,D]){
       // Coordinates along the beam are in cm, vertical displacements in mm.
       const y=(i,x)=>(i?4:-4)+10*V/voltages[i]*(x<4?x*x/8:x-2);
@@ -27,13 +28,25 @@
       why:"同じ電場では遅い電子ほど大きく曲がります。両方の加速電圧を2倍にしたとき、元の光点を保つにはスクリーンをどう動かしますか？",
       axes:[{label:"上板−下板（V）",choices:series(-48,48,4),rail:true,start:12},
         {label:"出口からの距離 D（cm）",choices:series(4,20,2),rail:true,start:2}],
-      motion:{ms:2850,labels:["2 束が同時に入射","速い方が先に通過","スクリーン上の間隔を測る"]},
-      gesture:"左の極板を上下になぞって電圧を変え、スクリーンを左右に動かします。短い矢印は電子に働く力で、青は下、金色は上から出ます。",
+      motion:{ms:3350,mid:.3,labels:["2 束が同時に入射","速い方が先に通過","スクリーン上の間隔を測る"]},
+      gesture:"白抜きの照準をドラッグして遅い電子線の到達点を決める。横に動かすと極板間電圧も変わる。距離だけなら銀色の取っ手、電圧だけなら下のレールを動かし、2 本を同時に発射して確かめる。",
       action:"2本を投影",
-      aim(x,y,s,g){
-        if(g.first)g.plate=x<126;
-        if(g.plate)return [0,pick((100-y)/7+12,25)];
-        return [1,pick((x-88)/33-2,9)];
+      aim(x,y,[V,D],g){
+        if(g.first){
+          const u=screen(D),h=flight([V,D]).h[slow],w=81-scale*h;
+          if(x>=77&&x<=468&&y>=162)g.rail=true;
+          else if(Math.hypot(x-u,y-w)<=22)g.h=h;
+          else if(Math.abs(x-u-36)<=21&&Math.abs(y-81)<=29)g.screen=true;
+          else return null;
+        }
+        if(g.rail)return [0,pick((x-91)/15,25)];
+        if(!g.screen&&g.h==null)return null;
+        const j=pick((g.values[1]-4)/2+(x-g.x)/30,9);
+        if(g.screen)return [1,j];
+        // Invert the slow ray at the new screen plane. Vertical distance
+        // is relative to the grab, so a wide hit area cannot change V on down.
+        const diff=g.h-(y-g.y)/scale-(slow?4:-4);
+        return [[0,pick(12+diff*voltages[slow]/(40*(6+2*j)),25)],[1,j]];
       },
       judge(s){
         const {h,separation}=flight(s),volts=Math.abs(s[0]),d=s[1],goal=v===2?8:0;
@@ -45,29 +58,42 @@
           "遅い方をもっと曲げます。電位差を上げるか、出口からの距離を伸ばします。":"遅い方が行き過ぎました。電位差を下げるか、スクリーンを近づけます。")];
       },
       draw({P,C,L,W,R,A,mint,ink,dim,steel,bg,red,blue,gold},s,tested,progress=1){
-        const [V,D]=s,{y,separation}=flight(s),end=88+16.5*D;
-        const u=V>0?red:V<0?blue:dim,w=V>0?blue:V<0?red:dim;
-        L(16,100,454,100,steel,1.5,true);
-        R(22,76,66,7,u,"none",3);R(22,117,66,7,w,"none",3);
-        W(55,40,sign(V)+" V",u,17);
-        W(55,160,D+" cm",ink,17);
-        if(tested&&progress===1){
-          const gap=Math.abs(separation)<1e-9?0:separation;
-          W(79,185,"Δy "+gap.toFixed(2)+" mm",gap===0?mint:gap>0?blue:gold,17);
-        }
-        for(const x of [31,54,77])if(V)A(x,100+7*Math.sign(V),x,100-7*Math.sign(V),mint,1.8);
-        R(end-3,5,6,190,dim,"none",2);
-        for(let j=-5;j<=5;j++)L(end-5,100+16.5*j,end+7,100+16.5*j,ink,1.3);
-        [blue,gold].forEach((c,i)=>{
-          const point=x=>[22+16.5*x,100-1.65*y(i,x)];
-          const reach=D+4;
-          const distance=tested?Math.min(reach,reach*progress*Math.sqrt(voltages[i]/Math.min(...voltages))):4;
-          P(dots(18,t=>point(Math.min(4,distance)*t)),c,3);C(...point(0),4,c);
+        const [V,D]=s,{y,h,separation}=flight(s),end=screen(D),Y=81,reach=D+4;
+        const colors=[blue,gold],u=V>0?red:V<0?blue:dim,w=V>0?blue:V<0?red:dim;
+        const point=(i,x)=>[41+15*x,Y-scale*y(i,x)];
+        L(16,Y,465,Y,steel,1.5,true);
+        R(41,Y-10*scale-7,60,7,u,"none",3);R(41,Y+10*scale,60,7,w,"none",3);
+        W(65,22,"D "+D+" cm",ink,18);
+        if(V)for(const x of [50,71,92])A(x,Y+7*Math.sign(V),x,Y-7*Math.sign(V),mint,1.7);
+        R(end-4,7,8,148,steel,"none",3);
+        for(let j=-6;j<=6;j++)L(end-6,Y+10*scale*j,end+7,Y+10*scale*j,dim,1.7);
+        L(end+4,Y,end+36,Y,dim,3);
+        R(end+24,Y-21,24,42,dim,ink,7);
+        for(const d of [-3,3])L(end+36+d,Y-10,end+36+d,Y+10,bg,2);
+        // Both paths start together. At the middle stop the fast ray
+        // has just reached the plate edge while the slow one is inside.
+        const first=4*Math.sqrt(Math.min(...voltages)/Math.max(...voltages));
+        const span=progress<=.3?first*progress/.3:first+(reach-first)*(progress-.3)/.7;
+        colors.forEach((c,i)=>{
+          const distance=tested?Math.min(reach,span*Math.sqrt(voltages[i]/voltages[slow])):4;
+          P(dots(18,t=>point(i,Math.min(4,distance)*t)),c,2.5);C(...point(i,0),3.5,c);
           if(tested){
-            if(distance>4)L(...point(4),...point(distance),c,2.5);
-            C(...point(distance),i?3:5,c,bg,1);
-          }
+            if(distance>4)L(...point(i,4),...point(i,distance),c,2.5);
+            C(...point(i,distance),i?3.2:5.6,c,bg,1);
+          }else if(i===slow)L(...point(i,4),...point(i,reach),c,1.8,true);
         });
+        const y0=Y-scale*h[slow],c=colors[slow];
+        C(end,y0,10,"none",c,2.6);
+        for(const d of [-1,1])L(end+8*d,y0,end+15*d,y0,c,2.4);
+        const gap=Math.abs(separation)<1e-9?0:separation;
+        W(77,136,"Δy "+(tested&&progress===1?gap.toFixed(2):"?")+" mm",mint,17);
+        W(40,179,sign(V)+" V",V?u:ink,18);
+        L(91,179,451,179,steel,4);
+        for(let j=-12;j<=12;j++){
+          const x=271+15*j,r=j%3?3:8;
+          L(x,179-r,x,179+r,j<0?blue:j>0?red:ink,2.6);
+        }
+        R(264+15*V/4,166,14,26,V?u:dim,ink,4);
       }
     };
   });
@@ -361,7 +387,9 @@
     const gain=(u,c)=>-10*Math.log10(1+(u/c)**2);
     const phase=(u,[c,t])=>-Math.atan(u/c)*180/pi-.36*u*t;
     const wrap=a=>((a%360+540)%360)-180;
-    const X=u=>24+68*Math.log2(u/250);
+    const cut=[250,500,1000,2000,4000];
+    // H = 1 / (1 + i f/fc). Its tip traces the lower semicircle.
+    const tip=c=>{const r=f/c;return [21+154/(1+r*r),56+154*r/(1+r*r)];};
     return {
       prompt:"一次ローパスに純遅延を直列接続します。"+f+" Hz で "+target[0]+" dB、"+target[1]+"°。"+
         "250 Hz で位相は "+target[2]+"°。両方のパラメータを求めます。角度は一周単位で折り返し、許容差は各 ±0.02 です。",
@@ -369,14 +397,21 @@
       why:"同じ周波数では一周分の違いを識別できません。低い周波数を使うと高周波の周回数がわかるのはなぜですか？",
       axes:[{label:"fc (Hz)",choices:[250,500,1000,2000,4000]},
         {label:"遅延（ms）",choices:series(0,1,.125),rail:true}],
-      motion:{ms:3750,labels:["250 Hz から走査","高周波の利得と位相差","低周波に戻り周回数を判別"]},
-      gesture:"左の金色の点で遮断周波数を、右の 250 Hz の針で遅延を変えます。針は右水平から時計回りに遅れ角を示します。再生時は周波数に沿って青い針が動きます。",
+      motion:{ms:3700,labels:["振幅から低域特性を読む","高周波の山を追う","低周波で周回数を確認"]},
+      gesture:"半円上でフィルターの矢印を選ぶ。波形を左右にドラッグすると両方が同じ時間だけ移動する。灰色はフィルターだけを通した波、色つきは遅延を加えた波。金色の目盛りの全長は 1 ms。",
       action:"2 周波数で測定",
-      aim(x,y,[c],g){
-        if(g.first)g.part=x<318?0:1;
-        if(!g.part)return [0,pick((x-24)/68,5)];
-        const lag=Math.atan2(Math.max(0,y-89),x-396)*180/pi;
-        return [1,pick((lag+phase(250,[c,0]))/11.25,9)];
+      aim(x,y,s,g){
+        if(g.first){
+          if(x<203)g.arc=true;
+          else if(x>=208&&x<=470&&y>=166)g.tape=true;
+          else if(x>=211&&x<=470&&(Math.abs(y-62)<32||Math.abs(y-141)<31))g.wave=true;
+          else return null;
+        }
+        if(g.wave)return [1,pick(8*g.values[1]+(x-g.x)/28,9)];
+        if(g.tape)return [1,pick((x-224)/28,9)];
+        if(!g.arc)return null;
+        const d=cut.map(c=>{const [a,b]=tip(c);return Math.hypot(x-a,y-b);});
+        return g.first&&Math.min(...d)>25?null:[0,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const m=[gain(f,s[0]),wrap(phase(f,s)),phase(250,s)];
@@ -385,32 +420,38 @@
           (bad<0?"利得と両周波数の位相が一致しました。":bad===0?"まず利得から遮断周波数を決めます。":bad===2?
           "高周波が合っても一周分ずれているかもしれません。250 Hz の位相を比較します。":"低周波の遅れ角からローパスの分を引くと、遅延の分が残ります。")];
       },
-      draw({P,L,C,A,W,mint,ink,steel,bg,blue,gold,dim},s,tested,progress=1){
-        const [c]=s,Y=g=>23-5*g,tip=(a,r)=>[396+r*Math.cos(a*pi/180),89-r*Math.sin(a*pi/180)];
-        for(let j=0;j<5;j++){
-          const x=24+68*j;
-          L(x,21,x,149,steel,1);
-          if(j%2===0)W(x,174,250*2**j,dim,17);
-        }
-        for(let j=0;j<5;j++)L(24,Y(-6*j),296,Y(-6*j),steel,1);
-        P(dots(64,t=>[24+t*272,Y(gain(250*2**(4*t),c))]),mint,3);
-        C(X(c),Y(gain(c,c)),7,gold,bg,1.5);
-        L(X(f)-9,Y(target[0]),X(f)+9,Y(target[0]),ink,2);
-        C(396,89,65,bg,steel,3);
-        for(let k=0;k<12;k++)L(...tip(k*30,57),...tip(k*30,64),dim,1.5);
-        P(dots(32,t=>tip(phase(250,[c,t]),61)),gold,3);
-        const u=tested?250*(f/250)**(1-Math.abs(progress*2-1)):250;
-        A(396,89,...tip(phase(u,s),54),blue,3);C(396,89,5,blue);
+      draw({P,L,C,A,W,R,mint,ink,steel,bg,blue,gold,dim},s,tested,progress=1){
+        const [c,delay]=s;
+        W(97,21,"f = "+f+" Hz",ink,18);
+        P(dots(50,t=>[98-77*Math.cos(pi*t),56+77*Math.sin(pi*t)]),steel,6);
+        A(21,56,175,56,dim,2.6);
+        for(const stop of cut)C(...tip(stop),5,dim,bg,1.2);
+        L(21,56,...tip(c),mint,3);
+        C(21,56,4,ink);C(...tip(c),8,gold,bg,2);
         if(tested){
-          L(X(u),21,X(u),149,blue,2,true);
-          C(X(u),Y(gain(u,c)),6,blue,bg,1);
-          if(progress>=.5){
-            C(X(f),Y(gain(f,c)),5,blue,bg,1);
-            C(...tip(target[1],45),5,"none",mint,2);
-          }
-          C(...tip(target[2],54),7,"none",ink,2);
+          const r=154*10**(target[0]/20);
+          P(dots(18,t=>[21+r*Math.cos(pi*t/2),56+r*Math.sin(pi*t/2)]).filter(p=>p[1]<=148),ink,1.6);
         }
-        W(396,177,tested?wrap(phase(u,s)).toFixed(2)+"°":"250 Hz",blue,18);
+        W(99,174,(tested?gain(f,c).toFixed(2):"?")+" dB",mint,18);
+        L(201,14,201,186,steel,2);
+        // Independent, normalized traces of equal duration. A complete
+        // period can leave one trace unchanged but shift the other one.
+        for(let i=0;i<2;i++){
+          const hz=i?250:f,y=i?141:62,col=i?blue:mint;
+          const dt=tested?delay*clip(progress*2-i,0,1):delay;
+          const angle=phase(hz,[c,dt]),px=224+224*dt;
+          W(264,y-44,i?"250 Hz":"f",ink,17);
+          W(396,y-44,(tested?wrap(angle).toFixed(2):"?")+"°",col,17);
+          L(224,y,448,y,steel,1.6);
+          const at=(t,a)=>[224+224*t,y-22*Math.sin((.36*hz*t+a)*pi/180)];
+          P(dots(80,t=>at(t,phase(hz,[c,0]))),dim,4.5);
+          P(dots(80,t=>at(t,angle)),col,2.2);
+          L(px,y-25,px,y+25,gold,1.5,true);
+          C(...at(dt,angle),5,gold,bg,1);
+        }
+        L(224,182,448,182,gold,2);
+        for(let j=0;j<=8;j++)L(224+28*j,176,224+28*j,188,gold,2);
+        R(217+224*delay,171,14,22,gold,bg,4);
       }
     };
   });
@@ -673,6 +714,9 @@
   kit.field("blackbody","2 回の食から連星を分けて見る",v=>{
     const goal=[[23.17,7.33],[24.98,60.98],[26.47,26.47]][v],sizes=[.2,.4,.5,.6,.8,1];
     const temps=[3000,4500,6000,7500,9000];
+    // Equal obscured areas make the secondary's share of the combined
+    // losses proportional to T⁴ / (6000⁴ + T⁴), regardless of radius.
+    const share=T=>T**4/(6000**4+T**4),split=T=>114+339*share(T);
     function eclipse([r,T]){
       const a=r*r,l=a*(T/6000)**4;
       return [100*a/(1+l),100*l/(1+l)];
@@ -684,20 +728,25 @@
       why:"食の深さが同じなら、等しいのは 2 つの星の温度ですか、半径ですか？ 縁をかすめる場合も食の深さだけで半径を求められますか？",
       axes:[{label:"小さい星の半径比",choices:sizes,start:1},{label:"小さい星の温度（K）",choices:temps}],
       motion:{ms:2900,labels:["両星が外接","一部が隠れた状態を比較","中央の食を 2 回記録"]},
-      gesture:"小さい星の縁を動かすか、下の 10 倍に拡大した半径目盛りを使います。色の帯で温度を選びます。小さい星が左図では手前、右図では奥です。中央の曲線が低いほど多くの光を失っています。",
+      gesture:"小さい星の縁か金色の半径目盛りで大きさを変える。下の境界を動かして表面温度を調整する。2 回の減光量の合計のうち、小さい星が隠れた分が紫、主星が隠れた分が緑。",
       action:"食の深さを測定",
-      aim(x,y,s,g){
+      aim(x,y,[r],g){
         if(g.first){
-          if(y>=148)g.k=1;
-          else if(y>=107)g.k=2;
-          else if(y<91&&x<156)g.k=0;
-          else if(y<91&&x>324)g.k=3;
+          const X=x<240?112:368;
+          if(y>=151&&x>=102&&x<=465)g.part=0;
+          else if(Math.abs(y-127)<=19&&x>=150&&x<=469)g.part=1;
+          else if((x<157||x>323)&&y<92&&Math.abs(Math.hypot(x-X,y-45)-35*r)<20){
+            g.part=2;g.X=X;g.d=Math.hypot(x-X,y-45);
+          }else return null;
         }
-        if(g.k===1)return [1,pick((x-64)/88,5)];
-        if(g.k==null)return null;
-        const r=g.k===2?(x-103)/350:Math.hypot(x-(g.k?368:112),y-45)/35;
-        const dev=sizes.map(n=>Math.abs(r-n));
-        return [0,dev.indexOf(Math.min(...dev))];
+        if(g.part===0){
+          const d=temps.map(T=>Math.abs(x-split(T)));
+          return [1,d.indexOf(Math.min(...d))];
+        }
+        if(g.part==null)return null;
+        const next=g.part===1?(x-103)/350:g.values[0]+(Math.hypot(x-g.X,y-45)-g.d)/35;
+        const d=sizes.map(n=>Math.abs(next-n));
+        return [0,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const m=eclipse(s),ok=m.every((num,j)=>Math.abs(num-goal[j])<=.03);
@@ -743,12 +792,16 @@
         for(let j=0;j<=10;j++)L(X(j/10),119,X(j/10),135,j?steel:ink,1.5);
         for(const size of sizes)C(X(size),127,4,dim,bg,1);
         R(X(r)-8,111,16,32,gold,bg,5);L(X(r),118,X(r),136,bg,2);
-        temps.forEach((t,k)=>{
-          const x=64+88*k;
-          R(x-41,151,82,39,t===T?gold:bg,t===T?gold:steel,6);
-          R(x-31,155,62,8,stars[k],"none",2);
-          W(x,176,t,t===T?bg:ink,17);
-        });
+        // This bar compares two different eclipses. It does not subdivide
+        // the total luminosity of a single observation.
+        const p=split(T);
+        W(55,172,T+" K",ink,18);
+        R(114,163,p-114,18,violet,"none",1);
+        R(p,163,453-p,18,mint,"none",1);
+        for(const m of temps)C(split(m),172,4,bg,ink,1.5);
+        L(283.5,154,283.5,190,ink,1.5);
+        R(p-8,155,16,34,stars[temps.indexOf(T)],ink,5);
+        L(p,161,p,183,bg,2);
       }
     };
   });
@@ -941,6 +994,7 @@
   kit.field("induction","2 つのコイルを回して正味の電荷を追う",v=>{
     const B=[15,20,-30][v],angles=[0,30,45,60,90,120,135,150,180];
     const cos=a=>Math.cos(pi*a/180);
+    const center=i=>120+240*i,radius=i=>40*Math.sqrt(1+i);
     function flux([a,b]){
       const z=B*(cos(a)+2*cos(b)),link=Math.abs(z)<1e-9?0:z;
       return {link,q:(30-link)/10};
@@ -952,13 +1006,21 @@
       why:"正味の電荷は初めと終わりの鎖交磁束で決まります。先に磁場を変えてからコイルを回すと、電荷、瞬時電流、発熱量のどれが変わりますか？",
       axes:["左コイルの法線（°）","右コイルの法線（°）"].map((label,k)=>({label,choices:angles,rail:true,start:k+1})),
       motion:{ms:3350,labels:["両コイルは初め水平","回転中の磁束を見る","磁束の差から電荷を求める"]},
-      gesture:"両コイルの中心で金色の法線を回します。青緑の外部磁場は上向きが正で、再生時は初期値から最終値まで連続的に変わります。",
+      gesture:"真上から見て、縁の金色の玉を左右に動かしコイルを裏返す。下の拡大目盛りでも調整できる。玉が中心軸を越えると法線の上下が反転する。中央の点は手前向き、ばつ印は下向きの磁場。",
       action:"電流を積分",
       aim(x,y,s,g){
-        if(g.first)g.k=x<240?0:1;
-        const a=Math.atan2(Math.max(0,x-(128+224*g.k)),100-y)*180/pi;
-        const diff=angles.map(n=>Math.abs(a-n));
-        return [g.k,diff.indexOf(Math.min(...diff))];
+        if(g.first){
+          const i=x<240?0:1,X=center(i),r=radius(i);
+          if(Math.abs(x-X)<=105&&Math.abs(y-154)<=20)g.scale=true;
+          else if(Math.hypot(x-X-r*cos(s[i]),y-84)<=28)g.rim=true;
+          else return null;
+          g.k=i;
+        }
+        if(g.k==null)return null;
+        const k=g.k;
+        const u=g.rim?cos(g.values[k])+(x-g.x)/radius(k):(x-center(k))/88;
+        const d=angles.map(a=>Math.abs(cos(a)-u));
+        return [k,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const {link,q}=flux(s),target=[3,0,-3][v],ok=Math.abs(q-target)<1e-8;
@@ -967,34 +1029,40 @@
           "磁場は下向きです。法線も下を向くと負の符号が 2 つ重なって磁束が正になります。":v===1?
           "磁場は 2 倍です。初めと終わりが打ち消し合うなら投影面積の合計は何割になりますか？":"右のコイルは面積が大きいので、同じ角度でも投影面積への寄与が大きくなります。")];
       },
-      draw({P,C,L,A,W,steel,ink,mint,blue,dim,gold,bg},s,tested,progress=1){
+      draw({P,C,L,A,W,steel,ink,mint,blue,dim,gold,bg,violet},s,tested,progress=1){
         const f=tested?progress:1,field=10+(B-10)*f;
-        for(const x of [24,240,456])A(x,100+2*field,x,100-2*field,mint,2.5);
+        const symbol=(x,y,r)=>{
+          if(Math.abs(field)<1e-8)return;
+          if(field>0)C(x,y,r,mint);
+          else for(const d of [-1,1])L(x-r,y+d*r,x+r,y-d*r,mint,Math.max(1.5,.52*r));
+        };
+        C(240,84,20,bg,mint,2.5);symbol(240,84,8);
+        W(240,16,sign(Math.round(field*10)/10)+" mT",mint,17);
         s.forEach((target,i)=>{
-          const a=target*f;
-          const x=128+224*i,u=cos(a),h=Math.sin(pi*a/180),r=41*Math.sqrt(1+i);
-          // Oblique projection of a circular winding. The axle tips toward
-          // the viewer, down and to the left. Its z = 0 diameter has
-          // endpoints (x ± r cos θ, 100 ± r sin θ), with matching signs.
-          const ring=(f,k)=>[x+r*(u*Math.cos(f)-.3*Math.sin(f))+k*h,100+r*(h*Math.cos(f)+.39*Math.sin(f))-k*u];
-          L(x-18,123.4,x+18,76.6,steel,2,true);
-          for(const k of [-3,0,3])P(dots(56,t=>ring(2*pi*t,k)),k?dim:blue,k?1.5:3);
-          if(tested){
-            for(const d of [-1,1]){
-              L(x+d*r*u,100+d*r*h,x+d*r*u,100,ink,1.5,true);
-              C(x+d*r*u,100+d*r*h,2.7,ink);
-            }
-            L(x-r*u,100,x+r*u,100,ink,3);
+          const a=target*f,x=center(i),u=cos(a),r=radius(i),d=r*u,side=u<0?violet:blue;
+          W(x,16,(i+1)+" dm²",ink,17);
+          // Seen along the field axis, the projected area scales as cos θ.
+          // The marked rim crosses the hinge at 90° and identifies the face.
+          C(x,84,r,"none",steel,1.6);
+          const ring=dots(56,t=>[x+d*Math.cos(2*pi*t),84+r*Math.sin(2*pi*t)]);
+          if(Math.abs(d)>1)P(ring,side,3,u<0?"#382d56":"#123952",true);
+          else L(x,84-r,x,84+r,ink,3);
+          for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
+            if((15*j/(Math.abs(d)||1))**2+(15*k/r)**2>.7||!j)continue;
+            symbol(x+15*j,84+15*k,2.5);
           }
-          A(x,100,x+60*h,100-60*u,gold,3);C(x,100,4,gold,bg,1);
-          W(x,18,(i+1)+" dm²",ink,18);
-          const w=field*(i+1)*u;
-          W(x+(i?11:-11),182,tested?sign(Math.round(w*100)/100)+" mWb":a+"°",blue,17);
+          L(x,82-r,x,86+r,dim,2,true);
+          L(x,84,x+d,84,gold,3);C(x+d,84,9,gold,bg,2);
+          L(x-88,154,x+88,154,steel,4);
+          for(const o of angles)C(x+88*cos(o),154,3.6,dim,bg,1);
+          L(x,147,x,161,ink,1.7);
+          L(x,154,x+88*u,154,side,3);
+          C(x+88*cos(target),154,7,gold,bg,2);
+          W(x,182,tested?sign(Math.round(field*(i+1)*u*100)/100)+" mWb":target+"°",ink,17);
         });
         if(tested){
           const q=(30-field*(cos(f*s[0])+2*cos(f*s[1])))/10;
-          W(240,18,sign(Math.round(field*10)/10)+" mT",mint,17);
-          if(progress>0)W(240,182,sign(Math.round(q*100)/100)+" mC",gold,17);
+          W(240,182,sign(Math.round(q*100)/100)+" mC",gold,17);
         }
       }
     };
@@ -1386,54 +1454,81 @@
       const e=4+up+down+2*pairs;
       return {q:z-e,e,pairs,spin:up-down,single:up+down,min:Math.max(0,e-7)};
     }
+    // The observation occurs after a known exchange of spin-up electrons.
+    // Slots retain their original meaning: reconstruct the pre-event state.
+    const delta=[1,-1,-2][v];
+    function event(q,time){
+      const [z,...p]=q,slots=[0,1,2].filter(i=>Boolean(p[i]&1)===(delta<0));
+      const count=Math.abs(delta),valid=slots.length>=count;
+      const affected=valid?slots.slice(0,count):[];
+      for(const i of affected)if(time>=.65)p[i]^=1;
+      return {p,valid,affected,after:atom([z,...p])};
+    }
     return {
-      prompt:"1s² 2s² は満たされています。等エネルギーの 2p 軌道 3 個には、対を作る前に平行スピンの電子を 1 個ずつ入れます。元素を選んで電子を配置し、"+
-        ["電荷 +e、上向きの不対電子 2 個、空の軌道ありとします。","中性で下向きの不対電子 2 個、空の軌道なしとします。",
-        "電荷 −e、不対電子は最多で全て上向きにします。"][v],
-      hint:"各枠には逆向きスピンの電子が 2 個まで入ります。不対電子を決め、次に対の数を考えます。内側の 4 個を含む全電子数に Q/e を加えると原子番号です。",
+      prompt:"1s² と 2s² は満たされている。同じエネルギーの 3 本の 2p 軌道には、平行なスピンの電子を 1 個ずつ入れてから対を作る。指定した電子だけを受け渡し、ほかは変えない。受け渡し前の元素と配置を復元する。"+
+        ["↑ を 1 個受け取ると中性になり、3 本の 2p 軌道にはそれぞれ ↑ が 1 個ずつ入り、↓ はない。",
+          "↑ を 1 個取り去ると電荷が +e になり、3 本の 2p 軌道にはそれぞれ ↓ が 1 個ずつ残り、↑ はない。",
+          "↑ を 2 個取り去ると電荷が +e になり、2p 全体に ↑ が 1 個だけ残る。"][v],
+      hint:"一つの軌道に入るのは ↑ と ↓ が各 1 個まで。受け渡しを逆にたどってもとの 2p の配置を求めよう。受け渡し後の電子総数と電荷を見比べると、最初から変わらない数は何？",
       why:"不対電子が同じ 2 個でも 2p の電子数は異なることがあります。磁性と電荷に加えて、元素の特定には何が必要ですか？",
       axes:[{label:"元素",choices:nuclei},...["2p (x)","2p (y)","2p (z)"].map(label=>({label,choices:boxes}))],
-      motion:{ms:3050,labels:["内側の電子 4 個を数える","枠ごとにスピンを確認","原子全体の電荷を照合"]},
-      gesture:"上段で原子核を選びます。数字は原子番号です。各軌道の左右をタップし、対応するスピンの電子を出し入れします。矢印はスピンだけを表します。",
-      action:"配置を照合",
-      aim(x,y,s,g){
-        if(g.first)g.top=y<62;
-        if(g.top)return [0,pick((x-56)/92,5)];
-        if(!g.first||y>158)return null;
-        const i=pick((x-88)/152,3);
-        return [i+1,s[i+1]^(x<88+152*i?1:2)];
+      motion:{ms:3350,labels:["もとの配置を確認","指定したスピンを追う","受け渡し後の電荷を読む"]},
+      gesture:"上段で元素を選ぶ。数字は原子番号。スピンの枠を押すと電子が増減し、塗りつぶした電子をドラッグするとスピンを保って軌道を移れる。再生時の金枠は受け渡す場所、赤枠は受け渡しができない印。",
+      action:"電子の受け渡しを検証",
+      aim(x,y,[z,...p],g){
+        const i=pick((x-88)/152,3),x0=88+152*i;
+        if(g.first){
+          if(y>=6&&y<=55&&x>=12&&x<=468)g.nucleus=true;
+          else if(y>=73&&y<=148&&Math.abs(x-x0)<=64&&Math.abs(x-x0)>=6){
+            g.slot=i;g.bit=x<x0?1:2;
+          }else return null;
+        }
+        if(g.nucleus)return [0,pick((x-56)/92,5)];
+        if(g.slot==null)return null;
+        const q=g.values.slice(1),j=g.slot,b=g.bit;
+        if(i===j&&y>=66&&y<=151)q[j]^=b;
+        else if(y>=66&&y<=151&&Math.abs(x-x0)<=64&&(q[j]&b)&&!(q[i]&b)){
+          q[j]^=b;q[i]|=b;
+        }
+        return q.map((n,i)=>[i+1,n]);
       },
       judge(s){
         const {q,e,pairs,spin,single,min}=atom(s),ready=pairs===min&&Math.abs(spin)===single;
         const match=spin===unpaired&&pairs===[0,1,0][v];
-        return [ready&&match&&q===charge,"N = "+e+" · Q/e = "+sign(q)+" · "+"不対電子 "+single+"。"+
-          (!ready?"まず 3 つの等エネルギー軌道に分けて入れ、不対電子のスピンを平行にします。":!match?
-          "単独の矢印の向きと空の枠を確認します。同じ枠の逆向きの矢印は打ち消し合います。":q!==charge?
-          "電子の並びはそのままにします。電荷が正なら陽子の方が多く、負ならその逆です。":"電子配置と電荷から原子番号を特定できました。")];
+        const {after,valid}=event(s,1);
+        const visible=valid?"受け渡し後 N = "+after.e+"，Q/e = "+sign(after.q)+"、↑−↓ = "+sign(after.spin)+"。":
+          delta>0?"↑ の枠は三つとも埋まっているため、これ以上受け取れない。":"取り去る ↑ が足りない。";
+        return [ready&&match&&q===charge,"受け渡し前 N = "+e+"，Q/e = "+sign(q)+"。"+visible+
+          (!ready?"まず 3 つの等エネルギー軌道に分けて入れ、不対電子のスピンを平行にします。":!valid?"まず受け渡しに必要なスピンの枠を確認しよう。":!match?
+          "受け渡し後の空き枠と矢印の向きを比べ、受け渡しを逆にたどろう。":q!==charge?
+          "電子の配置を保って原子番号を変えよう。受け渡し後の電荷から陽子の数を逆算できる。":"受け渡しの前後で陽子数は変わらず、電荷の変化と電子数の変化は逆向きになる。")];
       },
       draw({C,R,W,L,A,ink,bg,steel,mint,gold,blue,dim,red},s,tested,progress=1){
-        const [z,...p]=s,{q,e,spin,single,min,pairs}=atom(s);
+        const [z]=s,before=atom(s),t=tested?progress:0,{p,valid,affected,after}=event(s,t);
         nuclei.forEach(([n,symbol],k)=>{
           const x=56+92*k,c=n===z?gold:steel;
           R(x-40,9,80,42,n===z?gold:bg,c,7);
           W(x,30,symbol+" "+n,n===z?bg:ink,19);
         });
-        const inspected=Math.floor(progress*3);
         p.forEach((n,k)=>{
-          const x=88+152*k;
-          R(x-65,66,130,80,bg,tested&&k===inspected?gold:steel,8);
-          L(x,90,x,144,steel,2);W(x,79,"xyz"[k],dim,17);
+          const x=88+152*k,active=t>.2&&affected.includes(k);
+          R(x-65,64,130,81,bg,steel,8);
+          L(x,89,x,143,steel,2);W(x,77,"xyz"[k],dim,17);
+          if(active||!valid&&t>.2)R(x-54,70,43,69,"none",valid?gold:red,6);
           for(const side of [-1,1]){
-            const on=n&(side<0?1:2),h=x+31*side,c=side<0?mint:blue;
-            A(h,106-22*side,h,106+22*side,on?c:steel,on?5:1.3);
-            if(on)C(h,106,7,c,bg,1.5);else C(h,106,6,bg,dim,1.5);
+            const on=n&(side<0?1:2),h=x+32*side,c=side<0?mint:blue;
+            A(h,107-22*side,h,107+22*side,on?c:steel,on?5:1.5);
+            if(on)C(h,107,7,c,bg,1.5);else C(h,107,6,bg,dim,1.5);
+            if(active&&side<0&&t<.8){
+              const a=clip((t-.2)/.6,0,1);
+              C(h,delta>0?75+32*a:107-32*a,6,gold,bg,1);
+            }
           }
-          if(tested&&k<inspected&&n===3)L(x-31,106,x+31,106,pairs>min?red:ink,1.8,true);
         });
-        const part=atom([z,...p.slice(0,inspected)]);
-        W(88,175,"N = "+(tested?part.e:"?"),ink,18);
-        W(240,175,"Q/e = "+(tested&&progress===1?sign(q):"?"),gold,18);
-        W(392,175,"↑−↓ = "+(tested?sign(part.spin):"?"),!tested||Math.abs(part.spin)===part.single?mint:red,18);
+        const value=(a,b)=>tested?String(a)+(t>=.65&&valid?" → "+b:""):"?";
+        W(80,174,"N "+value(before.e,after.e),ink,17);
+        W(240,174,"Q/e "+value(sign(before.q),sign(after.q)),gold,17);
+        W(398,174,"↑−↓ "+value(sign(before.spin),sign(after.spin)),mint,17);
       }
     };
   });

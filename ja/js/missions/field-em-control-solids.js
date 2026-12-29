@@ -54,15 +54,22 @@
     k.box([end,201,0],15,9,116,"slate");
     // Equal x/y scale. Flight times follow the longitudinal speed ratio,
     // not the curved path length. The two sources lie in the same plane.
+    const first=4*sqrt(min(...U)/max(...U));
+    const travel=t<=.3?first*t/.3:first+(reach-first)*(t-.3)/.7;
     for(let i=0;i<2;i++){
-      const distance=sent?min(reach,reach*t*sqrt(U[i]/min(...U))):4;
+      const distance=sent?min(reach,travel*sqrt(U[i]/min(...U))):4;
       const pos=s=>[X+unit*s,Y-unit*((i?.4:-.4)+V/U[i]*(s<4?s*s/8:s-2)),0];
       const p=pos(0),c=i?"sun":"ray";
       k.rod([37,p[1],0],[X-4,p[1],0],5.5,"steel");
       k.rod([X-4,p[1],0],p,4,c);
       k.path(steps(20,f=>pos(min(4,distance)*f)),1.3,c);
       if(distance>4)k.rod(pos(4),pos(distance),1.35,c);
-      if(sent&&distance>=reach){
+      if(U[i]===min(...U)){
+        const p=pos(reach);
+        k.hoop([end-2,p[1],0],10,1.5,c,[1,0,0]);
+        if(!sent)for(let n=0;n<10;n++)k.rod(pos(4+D*n/10),pos(4+D*(n+.44)/10),.94,c);
+      }
+      if(sent&&distance>=reach-1e-9){
         const y=pos(reach)[1];
         k.rod([end-1-1.2*i,y,0],[end-2.2-1.2*i,y,0],i?3.8:6.7,c);
       }else if(sent)k.ball(pos(distance),1.8,c);
@@ -83,7 +90,8 @@
     k.box([235,224,67],358,12,5,"rubber");
     for(let i=0;i<7;i++)cap(k,67+56*i,224,71,2.4,2,"steel");
     k.box(voltage(12+V/4),10,20,11,V<0?"blue":V>0?"red":"steel");
-    k.box(screen(D/2-2),18,11,17,"hot");
+    k.box(screen(D/2-2),18,11,17,"chrome");
+    for(const y of [165,175])k.box([end,y,55],21,3,19,"steel");
     axis(k,"偏向板電圧",0,25,voltage,voltage(12+V/4));
     axis(k,"スクリーン位置",1,9,screen,screen(D/2-2));
   });
@@ -484,11 +492,15 @@
       const loss=cover*(i?luminosity:r*r)/(1+luminosity);
       if(sent)k.box([x-77+77*loss,190,99],154*loss,6,4,i?"uv":"glow");
     }
-    const size=j=>[47+187.5*(sizes[j]-.2),212,101],temp=j=>[285+34*j,212,101];
+    const ratio=T=>T**4/(6000**4+T**4);
+    const size=j=>[47+187.5*(sizes[j]-.2),212,101],temp=j=>[270+166*ratio(temperatures[j]),212,101];
     k.box([122,212,95],170,10,5,"rubber");
     for(let j=0;j<sizes.length;j++)cap(k,...size(j),3.4,6,"steel");
     k.box(size(sizes.indexOf(r)),13,19,10,"hot");
-    for(let j=0;j<5;j++)cap(k,...temp(j),7,8,colors[j]);
+    const f=ratio(T);
+    k.box([270+83*f,212,96],166*f,7,4,"violet");
+    k.box([353+83*f,212,96],166*(1-f),7,4,"mint");
+    for(let j=0;j<5;j++)cap(k,...temp(j),6.5,8,colors[j]);
     k.hoop(temp(selected),10,2.2,"brass");
     axis(k,"伴星の大きさ",0,6,size,size(sizes.indexOf(r)));
     axis(k,"伴星の表面温度",1,5,temp,temp(selected));
@@ -670,6 +682,12 @@
       cap(k,x,Y,0,2.4,152,"chrome");
       for(let j=-2;j<=2;j++)k.hoop(at(2.5*j),R,1.3,j%2?"blue":"copper",normal);
       k.arrow(at(0),at(58),3.3,"sun");
+      const a=R*cos(angle),b=R*sin(angle);
+      k.ball([x+a,Y+b,0],6,"hot");
+      // The marked side and the projected footprint agree with the plan.
+      if(abs(a)>1)k.path(steps(30,t=>[x+a*cos(TAU*t),198,R*sin(TAU*t)]),1.6,a<0?"violet":"blue");
+      else k.rod([x,198,-R],[x,198,R],1.6,"chalk");
+      k.ball([x+a,198,0],3.8,"hot");
       k.path(steps(32,s=>along(x,Y,76,PI/2-PI*s,77)),1.4,"steel");
       const choice=angles.indexOf(q[i]);
       k.ball(stop(choice),6.5,"hot");
@@ -986,9 +1004,11 @@
   });
 
   solid("field-atom-structure",(k,{v,q,sent,t})=>{
-    const [z,...occ]=q,X=146,Y=110,checked=sent?Math.floor(3*t):-1;
+    const [z,...occ]=q,X=146,Y=110,delta=[1,-1,-2][v];
+    const slots=[0,1,2].filter(i=>Boolean(occ[i]&1)===(delta<0));
+    const valid=slots.length>=abs(delta),affected=valid?slots.slice(0,abs(delta)):[];
+    if(sent&&t>=.65)for(const i of affected)occ[i]^=1;
     const singles=occ.filter(v=>v===1||v===2).length,pairs=occ.filter(v=>v===3).length;
-    const excess=pairs>max(0,2*pairs+singles-3);
     const colors=["mint","blue","violet"];
     k.view(22,15,[233,124,0],480);
     k.box([235,216,0],428,37,181,"dark");
@@ -1002,6 +1022,7 @@
     k.box([366,114,0],153,160,81,"dark");
     for(let i=0;i<3;i++){
       const at=(x,r=0,h=0)=>[[X+x,Y-r,h],[X+r,Y-x,h],[X+r,Y-h,x]][i];
+      const moving=sent&&t>.2&&affected.includes(i);
       const n=occ[i],c=colors[i],normal=[[1,0,0],[0,1,0],[0,0,1]][i];
       for(const s of [-1,1]){
         if(!n){
@@ -1014,7 +1035,7 @@
           const [x,r]=profile[j-1],[u,R]=profile[j];
           k.rod(at(s*x),at(s*u),r,c,R);
         }
-        if(i===checked)k.hoop(at(53*s),34,2.5,"sun",normal);
+        if(moving)k.hoop(at(53*s),34,2.5,"sun",normal);
       }
       const y=65+50*i,pick=j=>[356+22*j,y,52];
       k.box([312,y,44],26,41,6,c);
@@ -1022,17 +1043,22 @@
         const x=306+12*j,s=j?1:-1;
         k.arrow([x,y-13*s,49],[x,y+13*s,49],n&(1<<j)?2.2:1,n&(1<<j)?"chalk":"slate");
       }
-      if(i<checked&&n===3)k.box([312,y+17,51],20,3,3,excess?"laser":"glow");
+      if(sent&&t>.2&&(!valid||moving))k.box([312,y+17,51],20,3,3,valid?"sun":"laser");
+      if(moving&&t<.8){
+        const h=clip((t-.2)/.6);
+        k.ball([306,y+(delta>0?h-1:-h)*19,55],4.5,"hot");
+      }
       k.box([389,y,44],89,12,6,"slate");
-      k.box(pick(n),14,28,11,i===checked?"hot":c);
-      axis(k,["2p (x)","2p (y)","2p (z)"][i],i+1,4,pick,pick(n));
+      // The program stores the input, even when replay shows the output.
+      k.box(pick(q[i+1]),14,28,11,moving?"hot":c);
+      axis(k,["2p (x)","2p (y)","2p (z)"][i],i+1,4,pick,pick(q[i+1]));
     }
     const element=j=>[75+36*j,215,98];
     k.box([147,215,91],168,12,5,"rubber");
     for(let i=0;i<5;i++)cap(k,75+36*i,215,94,3,4,"steel");
     k.box(element(z-6),19,19,11,"hot");
     axis(k,"原子番号",0,5,element,element(z-6));
-    if(sent&&t===1){
+    if(sent){
       const charge=z-4-singles-2*pairs;
       k.box([363+7*charge,216,93],14*abs(charge),9,5,charge>0?"laser":"ray");
       k.box([363,216,97],2,18,3,"chalk");
@@ -1051,13 +1077,15 @@
     k.box([180,116,51],253,158,5,"rubber");
     for(let j=0;j<=8;j++)k.box([64+29*j,116,54],.9,145,.8,"slate");
     for(let j=0;j<2;j++){
-      const u=j?250:f,gain=1/sqrt(1+(u/fc)**2),lag=atan(u/fc)+TAU*u*delay/1000;
-      const y=79+74*j,active=!sent||j===(t>.68?1:0);
+      const u=j?250:f,gain=1/sqrt(1+(u/fc)**2);
+      const dt=sent?delay*clip(2*t-j):delay;
+      const filter=atan(u/fc),lag=filter+TAU*u*dt/1000;
+      const y=79+74*j,active=!sent||j===(t>.5?1:0);
       for(const d of [-1,0,1])k.box([180,y+27*d,54],232,d?.75:1.4,.9,"slate");
       const trace=(phase,a,z)=>steps(120,s=>[64+232*s,y-26*a*sin(s*TAU*u*.004-phase),z]);
-      k.path(trace(0,1,55),1.1,active?"chrome":"slate");
+      k.path(trace(filter,gain,55),1.1,active?"chrome":"slate");
       k.path(trace(lag,gain,57),1.65,j?"glow":"ray");
-      const beam=sent?(j?clip((t-.68)/.32):clip(t/.68)):.25;
+      const beam=dt/4;
       if(active){
         const x=64+232*beam,angle=TAU*u*.004*beam;
         k.rod([x,y-28,59],[x,y+28,59],.8,"sun");

@@ -166,6 +166,7 @@
     const [p,n]=q,load=[5,7,10][v],span=abs(p-n),eq=span*load/(span+load);
     const common=12/(12-span+eq),drop=Math.sign(p-n)*common*eq;
     const connected=!sent||t>=.5,at=j=>46+32*j;
+    const ref=common*min(p,n)-min(0,drop);
     k.view(-13,24,[237,128,-26],481);
     k.box([238,203,-29],430,13,221,"dark");
     k.box([238,195,-29],424,5,216,"slate");
@@ -183,8 +184,16 @@
       if(sent){
         const V=!connected?1:inShunt?abs(drop)/span:common;
         k.box([x+5+3.5*V,169,31],7*V,6,3,"ray");
+        k.box([x+12,164,31],1.5,3,3,"chalk");
         if(11-i<12*(2*t-(connected?1:0)))k.box([x+16,185,29],24,3,3,"ray");
       }
+    }
+    // The two carriage stops show the measured span from the front.
+    k.box([238,194,52],393,9,12,"rubber");
+    k.rod([at(n),191,59],[at(p),191,59],2.6,"brass");
+    for(let i=0;i<2;i++){
+      const x=at(q[i]);
+      k.box([x,189,60+5*i],7,13,5,i?"blue":"red");
     }
     k.box([94,165,-98],82,54,43,"slate");
     for(let i=0;i<2;i++){
@@ -199,6 +208,12 @@
     for(let j=-12;j<=12;j+=3)k.rod(scale(j),along(240,104,53,rad(90-j*5),-72),1.5,j?"steel":"chalk");
     cap(k,240,104,-68,6,8,"brass");
     if(sent&&connected)k.rod([240,104,-68],scale(drop),2.3,"glow");
+    // High-impedance reference channel to ground, 0–12 V.
+    k.box([344,106,-105],33,171,54,"slate");
+    k.box([344,74,-77],26,89,6,"dark");
+    for(let j=0;j<=4;j++)k.box([339,108-j*17,-72],6,1.7,2,"chalk");
+    const r=connected?ref:n;
+    if(sent&&r>0)k.box([349,108-34*r/12,-72],7,68*r/12,2,"ray");
     for(let i=0;i<2;i++){
       const x=at(q[i]),d=i?1:-1,c=i?"dark":"red",h=i||connected?0:17;
       const stop=j=>[at(j),110,41*d],base=stop(q[i]);
@@ -274,6 +289,7 @@
       k.rod([x,171,z],[x,164,z],w+4,"rubber");
       k.rod([x,164,z],[x,56,z],w,c);
       k.rod([x,58,z],[x,53,z],w+1,"chrome");
+      if(a>=-l&&a<=r&&b>=-u&&b<=d)k.hoop([x,53,z],w+3.4,1.5,"hot",[0,1,0]);
       const s=I>0?-1:1;
       k.rod([x,85-8*s,z],[x,85+8*s,z],w+4,I>0?"glow":"laser",0);
     }
@@ -590,15 +606,16 @@
       }
     }
     for(let j=0;j<2;j++)k.box([233,172+14*j,72],264,10,3,"rubber");
-    const stop=(i,j)=>[76+1.04*(i?a+10*(j+1):10*j),204,82];
+    const stop=(i,j)=>[76+1.04*(i?a+10*(j+1):10*j),i?214:196,82];
     k.box([237,204,74],332,7,4,"steel");
     for(let j=0;j<7;j++)k.box([76+52*j,214,73],1.7,7,3,"ceramic");
     k.box([76+1.04*(a+d/2),204,77],1.04*d,4,4,"brass");
     if(sent)k.box([76+1.04*(a+dt),203,88],2,29,3,"chalk");
     for(let j=0;j<2;j++){
       const p=stop(j,j?d/10-1:a/10);
-      k.box(p,8,21,9,j?"blue":"hot");
-      axis(k,j?"截窗右界":"截窗左界",j,16,n=>stop(j,n),p);
+      k.rod(p,[p[0],204,80],2.3,"steel");
+      if(j)k.ball(p,6.6,"ray");else k.box(p,13,9,10,"hot");
+      axis(k,j?"截窗右界":"平移整窗",j,16,n=>stop(j,n),p);
     }
   });
 
@@ -619,19 +636,19 @@
     // Isolated conductor model. The radius ratio is retained, while long
     // separations are compressed to fit the demonstration rack.
     for(let j=0;j<3;j++){
-      const X=x[j],R=11*r[j],c=sent&&abs(charges[j])>1e-8?charges[j]<0?"blue":"red":"steel";
+      const X=x[j],R=11*r[j],c=abs(charges[j])>1e-8?charges[j]<0?"blue":"red":"steel";
       // The initially largest absolute potential fixes a common zero-centred
       // scale, so balls with the same sign no longer look equipotential.
       const delta=52*charges[j]/r[j]/[12,8,5][v];
       k.box([X+53,99,14],18,121,8,"dark");
       k.box([X+53,99,19],18,2,2,"chalk");
-      if(sent&&abs(delta)>1e-6)k.box([X+53,99-delta/2,22],9,abs(delta),3,delta>0?"laser":"ray");
+      if(abs(delta)>1e-6)k.box([X+53,99-delta/2,22],9,abs(delta),3,delta>0?"laser":"ray");
       k.rod([X,158,0],[X,150,0],22,"rubber",17);
       k.rod([X,150,0],[X,89,0],5,"ceramic");
       for(let m=0;m<3;m++)k.rod([X,147-6*m,0],[X,144-6*m,0],10,"glass",6);
       k.ball([X,85,0],R,c);
       k.rod([X,85-R,0],[X,85-R-5,0],5,"brass");
-      if(sent&&abs(charges[j])>1e-8){
+      if(abs(charges[j])>1e-8){
         k.box([X,85,R+1],13,2.6,2,"chalk");
         if(charges[j]>0)k.box([X,85,R+1],2.6,13,2,"chalk");
       }
@@ -814,6 +831,8 @@
       k.box([x,93,26],17,113,6,"rubber");
       if(h>1e-5)k.box([x,147-h/2,30],12,h,4,["glow","laser","ray"][j]);
     }
+    for(let j=0;j<=4;j++)k.box([422,147-27*j,31],5,1.7,3,"chalk");
+    k.box([412,147-108*(w/120)**2,35],20,3,4,"hot");
     const slot=j=>[222+22*j,182,38],pos=slot(2*U-3);
     for(let j=0;j<10;j++)socket(k,...slot(j).slice(0,2),23);
     cap(k,pos[0],182,40,8,18,"mint");

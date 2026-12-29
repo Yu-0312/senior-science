@@ -514,6 +514,25 @@
     AP.lcd(ctx, W - 176 * s, 20, 158 * s, 24 * s, "v = " + PL.fmt(vNow, 0) + " m/s", { color: "rgb(120,236,255)" });
     AP.lcd(ctx, W - 176 * s, 50, 158 * s, 20 * s, "m/m₀ = " + PL.fmt(1 - fuel0 * u, 2), { color: "rgb(255,200,110)", size: 12 * s });
     D.text(ctx, tau <= t0 ? "点火まで…" : on ? "燃焼中：噴き出しながら加速" : "燃料を使い切った：速度 = Δv", W - 18 * s, 90 + 4 * s, { color: PL.col("text"), size: 11, align: "right", weight: "700" });
+    // v / Δv 會消去排氣速率；另用固定的 0 至 5 km/s 尺顯示相對噴嘴的排氣設定。
+    // 此處是速度圖，點火之前不在火箭本身畫出燃燒或瞬時速度。
+    const gaugeW=clamp(W*.285,110,155), gx=W-gaugeW-14, gy0=106, gh=H-gy0-13;
+    if(gh>=73){
+      const nx=gx+gaugeW*.24, y0=gy0+32, length=gh-44, speedLen=length*ve/5000;
+      D.rect(ctx,gx,gy0,gaugeW,gh,{fill:"#10263d",r:8});
+      D.text(ctx,"vₑ = "+PL.fmt(ve,0)+" m/s",gx+gaugeW/2,gy0+18,{color:"#ffce79",align:"center",size:11,weight:"700"});
+      ctx.save();ctx.fillStyle="#91aec6";ctx.beginPath();
+      ctx.moveTo(nx-5,y0-9);ctx.lineTo(nx+5,y0-9);ctx.lineTo(nx+10,y0-1);ctx.lineTo(nx-10,y0-1);ctx.closePath();ctx.fill();ctx.restore();
+      const rx=gx+gaugeW*.49;
+      D.line(ctx,rx,y0,rx,y0+length,"#89a5ba",1.3);
+      for(let j=0;j<=5;j++){
+        const yy=y0+j*length/5;
+        D.line(ctx,rx-5,yy,rx+5,yy,"#bdd4e3",1.2);
+        if(j===0||j===5||length>=94)D.text(ctx,j===5?"5 km/s":String(j),rx+9,yy,{color:"#d9efff",size:10,baseline:"middle"});
+      }
+      D.line(ctx,nx+5,y0+speedLen,rx,y0+speedLen,"#ffce79",1.6,[3,2]);
+      D.arrow(ctx,nx,y0,nx,y0+speedLen,{color:"#ffb34e",width:3.5,head:Math.min(10,speedLen*.7)});
+    }
     fillPill(ctx, 18, 18, "燃え終わったときの Δv", PL.fmt(dv, 0) + " m/s", 124, c);
   };
 

@@ -90,10 +90,17 @@
       why:"読みの差を取ると零点のずれは消えますが、目盛りの伸び縮みによる誤差は残ります。同じ定規で 10 回測り平均すると、どんな誤差を減らせますか。",
       axes:[{label:"青い刃の読み（mm）",choices:range(23,8),rail:true,start:9},
         {label:"金色の刃の読み（mm）",choices:range(31,34),rail:true,start:21}],
-      action:"切って検査",gesture:"上の青い刃と下の金色の刃を定規に沿って動かします。間の銅板が残ります。",
-      aim(x,y,values,grab){
-        const [,h]=from(grab,x,y);
-        return h<103?[0,tick((x-X(8))/6.6,22)]:[1,tick((x-X(34))/6.6,30)];
+      action:"切って検査",gesture:"青か金の刃を動かして切り口を決めよう。銅色の板の中央を横へ動かすと、刃の間隔を保ったまま両方の刃が移動します。",
+      aim(x,y,values,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||values;
+        const d=round((x-u)/6.6);
+        if(abs(w-124)<=22&&abs(u-X((a+b)/2))<=max(22,3.3*(b-a))){
+          const shift=max(8-a,34-b,min(30-a,64-b,d));
+          return [[0,a-8+shift],[1,b-34+shift]];
+        }
+        if(abs(u-X(a))<31&&w>=12&&w<=81)return [0,tick(a-8+d,22)];
+        if(abs(u-X(b))<31&&w>=147&&w<=195)return [1,tick(b-34+d,30)];
+        return null;
       },
       judge([a,b]){
         const {size,check,ok}=cut(a,b);
@@ -127,7 +134,12 @@
             W(124,166,fmt(s*size)+" mm",phase===1?(ok?mint:red):ink,19);
           }else W(124,166,fmt(50*t)+" mm",mint,19);
         }
-        else for(const [a,b] of [[23,l],[r,458]])for(let x=a+4;x+12<b;x+=14)L(x,131,x+11,117,dim,1.4);
+        else{
+          const m=(l+r)/2,span=min(34,(r-l)*.34);
+          L(m-span,124,m+span,124,bg,3);
+          for(const d of [-1,1])P([[m+d*(span-5),119],[m+d*span,124],[m+d*(span-5),129]],bg,2);
+          for(const [a,b] of [[23,l],[r,458]])for(let x=a+4;x+12<b;x+=14)L(x,131,x+11,117,dim,1.4);
+        }
       }
     };
   });
@@ -144,10 +156,12 @@
       hint:"力を加えないとどこまで進むでしょうか。そこから目標までの差が、各方向の加速度による変位です。",
       why:"力で加速度が決まります。各方向の変位は、初速度と時間の積に加速度と時間の 2 乗の積の半分を足したものです。前半だけ押して後半は滑らせるなら、力をどう変えますか。",
       axes:[{label:"図の左右方向の力（N）",choices:range(9,-4),start:4,rail:true},{label:"図の上下方向の力（N）",choices:range(9,-4),start:4,rail:true}],
-      gesture:"右の方眼のレバーで力の 2 成分を同時に調整します。左は氷面を上から見た図です。",
+      gesture:"右図の青い輪から予想した終速度まで引いて、速度の変化を描こう。右図の 1 マスは 1 N の力に対応します。",
       action:"台車を押す",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[0]<283)return null;
+      aim(x,y,values,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||values;
+        if(min(hypot(u-378,w-103),hypot(u-378-17*a,w-103+17*b))>23)return null;
+        if(hypot(x-u,y-w)<4)return [0,a+4];
         return [[0,tick((x-310)/17,8)],[1,tick((171-y)/17,8)]];
       },
       judge([fx,fy]){
@@ -181,10 +195,16 @@
           L(310+j*17,35,310+j*17,171,j===4?ink:bg,1.25);
           L(310,35+j*17,446,35+j*17,j===4?ink:bg,1.25);
         }
-        C(378,103,6,bg,dim);
-        A(378,103,378+17*fx,103-17*fy,gold);
-        C(378+17*fx,103-17*fy,7,gold,ink,1.6);
-        W(378,16,"("+fx+", "+fy+") N",gold,19);
+        const ox=378-17*u*m/time,oy=103+17*w*m/time;
+        const pend=[378+17*fx,103-17*fy];
+        L(ox,35,ox,171,dim,1.5,true);L(310,oy,446,oy,dim,1.5,true);
+        if(fx||fy)A(ox,oy,...pend,mint,2.3);
+        A(ox,oy,378,103,blue,3);
+        if(fx||fy)A(378,103,...pend,gold,2.5);
+        if(fx||fy)C(...pend,6,gold,ink,1.4);
+        C(378,103,8,"none",blue,2.5);
+        C(ox,oy,3.7,ink);
+        W(378,15,"("+(u+time*fx/m)+", "+(w+time*fy/m)+") m/s",mint,19);
       }
     };
   });
@@ -205,10 +225,32 @@
       why:"張力が一定なら、力の腕でモーメントが決まります。取付点を遠ざけるとロープも傾きます。滑車がちょうつがいの真上にあるとき、橋を延ばせば力の腕は滑車の高さを超えますか。",
       axes:[{label:"橋の取付点（m）",choices:range(7,.6,.1),start:4,rail:true},
         {label:"上の滑車の位置（m）",choices:range(13,0,.05),start:1,rail:true}],
-      action:"留め金を外す",gesture:"橋の金色の取付点と上のレールの青い滑車を動かします。試験後に緑の垂線を確認してください。",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[1]<88)return [1,tick((x-X(0))*20/236,12)];
-        return [0,tick((x-X(.6))*10/236,6)];
+      action:"留め金を外す",gesture:"ちょうつがいから索に垂直な腕を引くか、橋面から上のレールまで索を張ろう。白い輪を動かすと長さを保って索を平行移動できます。",
+      aim(x,y,values,g){
+        const [u,w]=from(g,x,y),[r,p]=g?.values||values;
+        const eye=x=>tick((x-X(.6))*10/236,6),top=x=>tick((x-X(0))*20/236,12);
+        if(hypot(u-66,w-170)<=25){
+          // The cable through the foot (dx,dy) is normal to that vector:
+          // dx·x+dy·y=dx²+dy². Intersect it with bridge and pulley rails.
+          const dx=x-66,dy=max(0,170-y);
+          if(dx<26)return [0,round(10*r)-6];
+          const base=dx+dy*dy/dx;
+          return [[0,eye(66+base)],[1,top(66+base-141.6*dy/dx)]];
+        }
+        if(abs(w-99.2)<27&&abs(u-X((r+p)/2))<30){
+          const i=round(10*r)-6,j=round(20*p);
+          const move=max(-i,-Math.floor(j/2),min(6-i,Math.floor((12-j)/2),round((x-u)/23.6)));
+          return [[0,i+move],[1,j+2*move]];
+        }
+        if(w>=143&&u>=181&&u<=375){
+          if(y<70)return [[0,eye(u)],[1,top(x)]];
+          return [0,abs(u-X(r))<=25?eye(x):round(10*r)-6];
+        }
+        if(w<=55&&u>=43&&u<=233){
+          if(y>124)return [[1,top(u)],[0,eye(x)]];
+          return [1,abs(u-X(p))<=25?top(x):round(20*p)];
+        }
+        return null;
       },
       judge([r,p]){
         const {length,lever,moment,ok,match}=geometry(r,p);
@@ -235,7 +277,12 @@
         }
         C(h,top,12,bg,blue,3);C(h,top,5,blue);
         C(u,y,8,gold,ink);
+        if(!tested){const mid=(u+h)/2;C(mid,99.2,9,bg,ink,3);L(mid-14,99.2,mid+14,99.2,ink,2);}
         const t=(r-p)*r/(length*length),fx=u+(h-u)*t,fy=y+(top-y)*t;
+        if(!tested){
+          L(66,y,fx,fy,mint,1.6,"5 4");C(fx,fy,4.5,bg,mint,2);
+          C(66,y,13,"none",mint,1.7);
+        }
         if(tested){
           if(t<0||t>1){
             const a=t<0?u:h,b=t<0?y:top,f=min(1,phase*2);
@@ -337,12 +384,19 @@
       why:"滑らかな面からの垂直抗力は中心を通るため、回転エネルギーは坂を上るのに使えません。坂の下端から氷にすると、どの物体の重心が一番高く上がりますか。",
       axes:[{label:"転がす物体",choices:[[.4,"中のつまった球"],[.5,"中実円柱"],[1,"薄い輪"]],start:v?0:1},
         {label:"粗い面の高低差（m）",choices:range(19,0,.1),start:7,rail:true}],
-      gesture:"左の物体を選び、坂に沿って粗い面を伸ばします。青い部分は氷、破線は目標の高さです。",
+      gesture:"左のラックから物体を斜面に押し、氷に切り替える所で放そう。白い輪が出発点、縁の金色の点が回転角を示します。",
       action:"転がす",
       aim(x,y,values,grab){
-        const [u]=from(grab,x,y);
-        if(u<122)return fresh(grab)?[0,tick((y-42)/58,2)]:null;
-        return [1,tick(((x-155)*110+(171-y)*50)*10/(110*110+50*50),18)];
+        const [u,w]=from(grab,x,y);
+        const rise=(x,y)=>((x-155)*110+(171-y)*50)/14600;
+        const off=(x,y)=>abs((x-155)*50+(y-171)*110);
+        if(u>=10&&u<=116&&w>=15&&w<=185){
+          const body=tick((w-42)/58,2);
+          if(x>=132&&off(x,y)<4700)return [[0,body],[1,tick(10*rise(x,y),18)]];
+          return [0,body];
+        }
+        if(rise(u,w)<-.18||rise(u,w)>2||off(u,w)>4200)return null;
+        return [1,tick(10*rise(x,y),18)];
       },
       judge([b,h]){
         const {spin,top,reaches,ok}=roll(b,h);
@@ -367,7 +421,7 @@
         const [px,py]=ramp(h),[tx,ty]=ramp(target);
         // Use equal replay slots for rolling and sliding, each at its
         // actual constant acceleration. Spin stops slowing on the ice.
-        const f=!tested?0:h?min(1,2*phase):1,q=!tested?0:h?max(0,2*phase-1):phase;
+        const f=!tested?1:h?min(1,2*phase):1,q=!tested?0:h?max(0,2*phase-1):phase;
         const join=sqrt(speed2),onRough=h*f*(12-(6-join)*f)/(6+join);
         const [sx,sy]=ramp(onRough+(top-h)*q*(2-q));
         const turn=hypot(110,50)*(onRough+2*(top-h)*q)/11;
@@ -376,10 +430,11 @@
         L(155,171,px,py,gold,5);
         for(let i=0;i<h*10;i++){const [x,y]=ramp(i/10);L(x,y+4,x+4,y+10,dim,2)}
         L(136,ty-12,tx+10,ty-12,mint,1.7,true);
+        C(150,159,11,bg,ink,1.5);
         C(px,py,7,gold,ink);
         wheel(sx-5,sy-12,b,tested&&phase===1?(ok?mint:red):ink,11,turn);
         C(sx-5+7*sin(turn),sy-12-7*cos(turn),2.7,gold);
-        W(202,90,h+" m",gold,19);
+        W(183,24,h+" m",gold,19);
         if(tested){
           const current=f<1?b*(6-(6-join)*f)**2/2:spin;
           W(379,150,fmt(current)+" J",phase<1?ink:ok?mint:red,19);
@@ -471,17 +526,26 @@
     const [boat,m,n,goal]=[[40,30,50,-.5],[60,40,60,.75],[50,40,30,.25]][v];
     const drift=(a,b)=>-(m*a+n*b)/(boat+m+n);
     const X=s=>240+s*32;
+    const balanced=(a,b)=>range(13,-3,.5).map(x=>[x,b-m*(x-a)/n])
+      .filter(([,y])=>abs(y)<=3+1e-8&&close(y*2,round(y*2)));
     return {
       prompt:"静止した浮き台の質量は "+boat+" kg で、水平方向の外力はありません。青い箱 "+m+" kg と金色の箱 "+n+" kg を中央から各レールに沿って動かし固定します。右を正とし、白い中心線を岸の "+goal+" m の目印に合わせてください。",
       hint:"箱の移動量は浮き台を基準にしています。岸から見た変位には、どちらの箱にも浮き台の変位を加えます。全体の重心は動きません。",
       why:"箱を動かすと浮き台は逆向きに動きます。箱を固定すると全運動量はゼロのままですが、浮き台の位置は変わっています。両方の箱を元の中央に戻せば、浮き台も元の場所に戻りますか。",
       axes:[{label:"台に対する青い箱の変位（m）",choices:range(13,-3,.5),rail:true,start:7},
         {label:"台に対する金色の箱の変位（m）",choices:range(13,-3,.5),rail:true,start:5}],
-      action:"固定して接岸",gesture:"浮き台から見た図です。箱を各レールに沿って動かし、試験後に岸の旗と白い中心線が合うか確認します。",
-      aim(x,y,values,grab){
-        const [,h]=from(grab,x,y);
-        if(h<46||h>160)return null;
-        return [h<101?0:1,tick((x-X(-3))/16,12)];
+      action:"固定して接岸",gesture:"二つの荷箱をそれぞれ動かそう。レール間に連動リングがあるときは、引くと二箱が逆向きに動き、船から見た重心位置を保ちます。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||z;
+        const options=balanced(a,b);
+        if(options.length>1&&abs(w-101)<12&&abs(u-X(a))<22){
+          const dist=([p])=>abs(X(p)-X(a)-(x-u));
+          const [l,r]=options.reduce((p,q)=>dist(q)<dist(p)?q:p);
+          return [[0,round(2*l)+6],[1,round(2*r)+6]];
+        }
+        const lane=w<101?0:1,start=lane?b:a;
+        if(abs(w-(lane?125:77))>22||abs(u-X(start))>28)return null;
+        return [lane,tick(2*start+6+(x-u)/16,12)];
       },
       judge([a,b]){
         const d=drift(a,b),ok=close(d,goal);
@@ -511,6 +575,14 @@
           const x=X(z);
           R(x-17,h-16,34,32,bg,c,4);W(x,h,mass,c,19);
         }
+        if(!tested){
+          const options=balanced(a,b);
+          if(options.length>1){
+            L(X(a),101,X(b),101,gold,1.7,true);
+            for(const [p]of options)C(X(p),101,3,blue,ink,1);
+            C(X(a),101,7,bg,blue,2);C(X(a),101,3,gold);
+          }
+        }
         W(240,178,tested?"Δx = "+fmt(d)+" m":"x = "+goal+" m",tested?ink:mint,19);
       }
     };
@@ -523,15 +595,33 @@
     const T=k=>F-fall*k,Wt=k=>G-loss*k,acc=k=>10*(T(k)/Wt(k)-1);
     const good=k=>acc(k)>=lo-1e-8&&acc(k)<=hi+1e-8;
     const cells=range(13),needed=cells.filter(good),select=(a,b,k)=>k>=a&&k<=b;
-    const X=k=>48+33*k,Y=n=>155-6.45*n;
+    const X=k=>48+21*k,Y=n=>155-6.45*n;
+    // A linear meter of thrust divided by weight. The order of the
+    // sample marks reverses when this ratio falls as propellant runs out.
+    const ratio=k=>T(k)/Wt(k),start=min(ratio(0),ratio(12)),span=abs(ratio(12)-ratio(0));
+    const angle=k=>rad(-225+270*(ratio(k)-start)/span);
+    const tip=(k,r)=>[398+r*cos(angle(k)),91+r*sin(angle(k))];
     return {
       prompt:"ロケットを固定し、g＝10 m/s² とします。測定点 k での推力は "+F+(fall?"−"+fall+"k":"")+" N、全重量は "+G+"−"+loss+"k N です。その点で固定を外すと、初めの上向きの加速度が "+lo+"～"+hi+" m/s² の範囲に入る点を、境界を含めて全て囲んでください。",
       hint:"金色の線から青い線を引くと、離れる瞬間の合力が求まります。重さも変わるので、各点の重さを g で割って質量を求めます。",
       why:"推力と重さの差が離陸できるかを決め、その比が離陸時の加速度を決めます。推力と重さが両方とも半分になると、初めの加速度はどう変わりますか。",
       axes:[{label:"開始点 k",choices:cells,start:0,rail:true},{label:"終了点 k",choices:cells,start:3,rail:true}],
-      action:"記録を切り出す",gesture:"残したい最初の点から最後の点まで横になぞります。金色は推力、青は重さです。",
-      aim(x,y,values,grab){
-        const [a]=from(grab,x,y),i=tick((a-48)/33,12),j=tick((x-48)/33,12);
+      action:"記録を切り出す",gesture:"右の計器で残したい測定点をなぞろう。目盛りは推力を重さで割った順です。左図の枠の端で微調整できます。金色が推力、青が重さです。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),[a,b]=g?.values||z;
+        if(u<322&&w>=9&&w<=160){
+          const left=abs(u-X(a)+9),right=abs(u-X(b)-9);
+          if(min(left,right)>18)return null;
+          if(left<=right)return [0,tick(a+(x-u)/21,12)];
+          return [1,tick(b+(x-u)/21,12)];
+        }
+        if(abs(hypot(u-398,w-91)-58)>25||w>151)return null;
+        const pointer=(x,y)=>{
+          const r=hypot(x-398,y-91);
+          const e=k=>{const [u,w]=tip(k,r);return hypot(u-x,w-y);};
+          return cells.reduce((p,k)=>e(k)<e(p)?k:p,0);
+        };
+        const i=pointer(u,w),j=hypot(x-398,y-91)>10?pointer(x,y):i;
         return [[0,min(i,j)],[1,max(i,j)]];
       },
       judge([a,b]){
@@ -543,11 +633,11 @@
       },
       motion:{ms:3200,labels:["最初の推力を確認","各点で重力と比較","記録の範囲を確認"]},
       draw({R,L,P,C,W,mint,gold,blue,steel,ink,dim,red},[a,b],tested,phase=1){
-        if(a<=b)R(X(a)-13,15,X(b)-X(a)+26,138,steel,dim,6);
-        L(36,13,36,155,dim,2);L(36,155,459,155,dim,2);
+        if(a<=b)R(X(a)-9,15,X(b)-X(a)+18,138,steel,dim,6);
+        L(36,13,36,155,dim,2);L(36,155,318,155,dim,2);
         for(let n=0;n<=20;n+=5){
           W(20,Y(n),n,dim,19);
-          L(36,Y(n),459,Y(n),dim,1,true);
+          L(36,Y(n),318,Y(n),dim,1,true);
         }
         const last=tested?Math.floor(12*phase):12,seen=cells.slice(0,last+1);
         if(tested)for(const k of seen){
@@ -562,10 +652,25 @@
         }
         for(const k of cells){
           const inside=select(a,b,k);
-          W(X(k),177,k,inside?ink:dim,19);
+          L(X(k),155,X(k),k%2?159:163,inside?ink:dim,1.6);
+          if(k%2===0)W(X(k),179,k,inside?ink:dim,19);
           if(tested&&inside&&k<=last)C(X(k),146,5,good(k)?mint:red);
         }
-        for(const x of [X(a)-13,X(b)+13])L(x,14,x,156,ink,2);
+        for(const x of [X(a)-9,X(b)+9]){
+          L(x,14,x,156,ink,2);R(x-4,121,8,19,ink,ink,2);
+        }
+        L(323,11,323,190,steel,1.7);
+        const arc=range(81).map(i=>[398+59*cos(rad(-225+i*270/80)),91+59*sin(rad(-225+i*270/80))]);
+        P(arc,dim,1.8);
+        for(const k of cells){
+          const c=select(a,b,k)?mint:dim;
+          L(...tip(k,53),...tip(k,65),c,2);
+          C(...tip(k,59),k===a||k===b?5:2.6,c);
+        }
+        L(398,91,...tip(a,58),ink,2.5);L(398,91,...tip(b,58),mint,2.5);
+        C(398,91,5,ink);
+        W(398,15,"T / G",ink,19);
+        for(const [i,k] of [a,b].entries())W(398,161+23*i,"k"+k+"   "+ratio(k).toFixed(3),i?mint:ink,19);
       }
     };
   });
@@ -926,11 +1031,16 @@
       why:"2 乗すると大きな速度差の影響が強まります。他の制約がなければ、速度変化を 3 等分すると発熱が最小になります。もう 1 段追加すると合計の熱量は元の何倍になりますか。",
       axes:[{label:"第 1 輪の半径（cm）",choices:range(9,10,10),start:0,rail:true},
         {label:"第 2 輪の半径（cm）",choices:range(9,10,10),start:4,rail:true}],
-      action:"箱を送る",gesture:"初めの 2 輪の下端を引き下げて半径を大きくします。上に各段の速さ、運搬後は下に発熱量が出ます。",
-      aim(x,y,values,grab){
-        const [u]=from(grab,x,y);
-        if(u>326)return null;
-        return [u<172?0:1,tick((y-67)/8,8)];
+      action:"箱を送る",gesture:"前二つの輪の縁を引こう。ベルトに接したまま指先を通る円になります。隣どうしの速度差を見て、各区間の発熱を比べよう。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),i=u<170?0:1,c=99+142*i;
+        const r=.4*(g?.values||z)[i];
+        if(w<56||abs(hypot(u-c,w-59-r)-r)>24)return null;
+        if(hypot(x-u,y-w)<3)return [i,r/4-1];
+        if(y<63)return [i,0];
+        // The top tangent is fixed: (x-c)² + (y-59-r)² = r².
+        const h=y-59,rad=((x-c)**2+h*h)/(2*h);
+        return [i,tick(rad/4-1,8)];
       },
       judge([a,b]){
         const {q,total,safe,ok}=heat(a,b);
@@ -965,7 +1075,19 @@
           }
           C(x,cy,2,bg);
           if(tested)C(x+.8*r*cos(rotation),cy+.8*r*sin(rotation),2.4,ink);
-          if(j<2)C(x,cy+r,5,c,ink);
+          if(j<2){
+            if(!tested){
+              for(let n=1;n<=9;n++)C(x+3.2*n,59+6.4*n,1.65,ink);
+              C(x+.8*r,cy+.6*r,5,c,ink);
+            }
+            C(x,cy+r,5,c,ink);
+          }
+          if(!tested){
+            const u=59+8*speeds[j],v=59+8*speed;
+            L(x-71,u,x-53,u,dim,2);L(x-53,u,x-53,v,c,3);L(x-53,v,x-44,v,c,2);
+            if(!j)C(x-71,u,3,ink);
+            if(j<2)L(x+42,v,x+71,v,c,1.8,true);
+          }
           if(tested){
             const f=step(j),Q=q[j]*f*(2-f);
             const color=f<1?c:ok?mint:!safe&&!j?red:c;
@@ -994,9 +1116,12 @@
       why:"衝突前の速度は衝突後の 2 つの速度のベクトル和です。長さの 2 乗もそれぞれの 2 乗の和なので、矢印は直交します。質量が違っても必ず直角になりますか。",
       axes:[{label:"衝突点 x（m）",choices:range(9,1),start:2,rail:true},
         {label:"衝突点 y（m）",choices:range(7,1),start:1,rail:true}],
-      action:"1 秒巻き戻す",gesture:"写真の方眼上で白い十字を動かします。確認後に 2 つの軌跡から求めた合成運動量が見えます。",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[0]>269)return null;
+      action:"1 秒巻き戻す",gesture:"片方の球から軌跡を引き戻し、白い十字で二つの道筋を交わらせよう。十字も動かせます。逆再生後に十字と破線の円を比べよう。",
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),O=g?.values||z;
+        const near=([a,b])=>hypot(47+19*a-u,172-19*b-w)<=20;
+        if(!near(a)&&!near(b)&&!near(O))return null;
+        if(hypot(x-u,y-w)<5&&!near(O))return [[0,O[0]-1],[1,O[1]-1]];
         return [[0,tick((x-47)/19-1,8)],[1,tick((172-y)/19-1,6)]];
       },
       judge([x,y]){
@@ -1011,6 +1136,19 @@
         for(let j=0;j<=8;j++)L(47,172-19*j,237,172-19*j,steel,1.5);
         for(let j=0;j<=10;j++)L(47+19*j,20,47+19*j,172,steel,1.5);
         W(28,172,"0",dim,19);W(28,20,"8",dim,19);W(255,172,"10",dim,19);
+        const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,Rp=hypot(a[0]-mx,a[1]-my);
+        L(...pt(...a),...pt(...b),dim,1.5,true);
+        C(...pt(mx,my),3.7,bg,ink,1.3);
+        if(tested&&phase>=.85){
+          // An elastic impact of equal masses puts the origin of the two
+          // velocity vectors on the circle with the endpoints as diameter.
+          const arc=i=>pt(mx+Rp*cos(i*PI/45),my+Rp*sin(i*PI/45));
+          const inside=([x,y])=>x>=45&&x<=239&&y>=18&&y<=174;
+          for(let i=0;i<90;i+=2){
+            const p=arc(i),q=arc(i+1);
+            if(inside(p)&&inside(q))L(...p,...q,mint,1.8);
+          }
+        }
         for(const [point,c] of [[a,blue],[b,gold]]){
           if(tested){
             const p=pt(point[0]+(x-point[0])*phase,point[1]+(y-point[1])*phase);
@@ -1018,7 +1156,7 @@
             C(...pt(...point),6,bg,c,2);
             if(phase<1)C(...p,6,c,ink,1.5);
           }else{
-            L(...O,...pt(...point),dim,1.5,true);
+            L(...O,...pt(...point),c,2,true);
             C(...pt(...point),7,c,ink,1.5);
           }
         }
@@ -1056,6 +1194,7 @@
         return h*sin(PI*(j-1+u)/128)**2;
       };
     });
+    const momentum=(i,h)=>(i?n+20:m)*sqrt(h/5);
     const match=(h,w)=>close(h,5*w*w);
     const point=(i,h)=>{
       const height=5*h;
@@ -1067,11 +1206,17 @@
       why:"短い衝突では水平方向の運動量保存を、最下点を離れてからは力学的エネルギー保存を使います。球が通り抜けるときの速さだけをどう変えると、両方が同じ高さまで上がりますか。",
       axes:[{label:"第 1 振り子の上昇量（cm）",choices:heights,rail:true,start:5},
         {label:"第 2 振り子の上昇量（cm）",choices:heights,rail:true,start:11}],
-      action:"球を放す",gesture:"2 つのおもりを円弧に沿って予測した最高点まで引き上げます。破線は元の高さです。",
-      aim(x,y,values,grab){
-        const j=from(grab,x,y)[0]<242?0:1;
-        const a=atan2(max(0,x-74-219*j),max(0,y-29));
-        return [j,tick((1-cos(a))*20,16)];
+      action:"球を放す",gesture:"弧に沿って振り子を引くか、上の水平運動量の目盛りを調整しよう。最初の振り子が受け取る量と次に残る量を比べます。高さは破線から測ります。",
+      aim(x,y,z,g){
+        const [a,b]=from(g,x,y),j=a>258?1:0,base=112+219*j;
+        if(a>=base-10&&a<base+134&&b>17&&b<47){
+          // After the second impact the projectile stays in the bob.
+          const p=max(0,2*(x-base)),speed=p/(j?n+20:m);
+          return [j,tick(4*speed*speed,16)];
+        }
+        if(abs(hypot(a-74-219*j,b-29)-125)>24||a<50+219*j||b<46)return null;
+        const angle=atan2(max(0,x-74-219*j),max(0,y-29));
+        return [j,tick((1-cos(angle))*20,16)];
       },
       judge([a,b]){
         const one=match(a,left),two=match(b,right);
@@ -1087,6 +1232,11 @@
           R(x-29,17,58,12,steel,dim,3);
           P(heights.map(t=>point(j,t)),dim,1.5);
           for(let i=0;i<=16;i+=4)C(...point(j,heights[i]),3,ink);
+          const p=momentum(j,h),base=112+219*j;
+          L(base,31,base+120,31,steel,5);
+          for(let k=0;k<5;k++)L(base+30*k,27,base+30*k,36,dim,1.5);
+          L(base,31,base+p/2,31,c,3);C(base+p/2,31,5,c,ink,1.5);
+          W(base+62,14,(p/1000).toFixed(3)+" N·s",c,19);
           const f=phase*2-j,pos=tested?point(j,swings[j](f)):loc;
           if(tested){
             L(x,29,...loc,c,1.5,"4 4");C(...loc,9,"none",c,2);
@@ -1114,12 +1264,19 @@
       prompt:"水平なレール上の台車の初めの運動エネルギーは 24 J、一定の抵抗力は "+f+" N です。位置に対する牽引力のグラフは三角形です。頂点を動かし、"+where+" m で加速から減速に切り替えてください。6 m 進んだ時点での運動エネルギーの目標は "+target+" J。",
       hint:"牽引力が作る三角形と抵抗力が作る長方形の面積を比べます。頂点を水平に動かすだけで全仕事は変わりますか。次に合力が正から負に変わる位置を探します。",
       why:"力と位置のグラフの面積が運動エネルギーの変化を決め、線の交点で加速度の向きが変わります。初めの運動エネルギーを 2 倍にすると、この 2 つの交点は移動しますか。",
-      axes:[{label:"ピークの位置（m）",choices:range(9,1,.5),rail:true,start:4},{label:"最大牽引力（N）",choices:range(8,5),start:3,rail:true}],
-      gesture:"力と位置のグラフで金色の頂点を動かします。赤線は抵抗力の大きさです。",
+      axes:[{label:"ピークの位置（m）",choices:range(9,1,.5),rail:true,start:3},{label:"最大牽引力（N）",choices:range(8,5),start:2,rail:true}],
+      gesture:"金色の頂点を上下して仕事の総量を変えよう。赤い抵抗線に沿って交点を動かすと、頂点の高さが同じでも加速する区間がどう動くでしょうか。",
       action:"磁気レールを走る",
-      aim(x,y,values,grab){
-        if(from(grab,x,y)[0]>366)return null;
-        return [[0,tick((x-X(1))/25.5,8)],[1,tick((Y(5)-y)/10,7)]];
+      aim(x,y,z,g){
+        const [u,w]=from(g,x,y),[p,F]=g?.values||z;
+        if(hypot(u-X(p),w-Y(F))<21||u<=42&&abs(w-Y(F))<21)return [1,tick(F-5+(w-y)/10,7)];
+        if(abs(w-Y(f))>21||u<38||u>365)return null;
+        const left=f*p/F,right=6-f*(6-p)/F;
+        // Invert either branch at F(x)=resistance. Sliding the crossing
+        // moves the apex without changing the triangle's area.
+        if(min(abs(u-X(left)),abs(u-X(right)))>24)return null;
+        const q=p+F*(x-u)/(51*f);
+        return [0,tick(2*q-2,8)];
       },
       judge([p,F]){
         const {last,flip,ok}=run(p,F);
@@ -1147,6 +1304,12 @@
         L(48,h,X(p),h,gold,1.6,true);L(X(p),h,X(p),155,gold,1.6,true);
         L(48,Y(f),354,Y(f),red,2.5);
         A(48,155,48,14,dim,2);A(48,155,367,155,dim,2);
+        if(!tested){
+          const entry=f*p/F;
+          L(X(entry),Y(f),X(flip),Y(f),mint,3);
+          for(const x of [entry,flip])C(X(x),Y(f),6.5,bg,red,2.5);
+          for(let i=5;i<=12;i++)L(39,Y(i),48,Y(i),i===F?gold:dim,1.6);
+        }
         C(X(p),h,7,gold,ink);
         W(23,h,F,gold,19);
         R(376,23,92,154,bg,dim,8);

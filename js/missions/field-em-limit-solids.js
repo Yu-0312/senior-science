@@ -55,13 +55,32 @@
     axis(k,"表頭滿偏",0,3,sensitivity,sensitivity(i));
     // One movement. The knife selects a shunt across its terminals or a
     // multiplier in series. A small memory dot keeps the first deflection.
-    for(let j=0;j<2;j++){
-      const x=j?380:84,opts=j?[450,900,950,1800,1900,3800]:[5,10,20,25,50];
-      const index=opts.indexOf(q[j+1]),at=i=>along(x,70,26,angle(i/(opts.length-1)),28);
-      thumb(k,x,70,12,angle(index/(opts.length-1)),j?"ray":"glow",29);
-      for(let i=0;i<opts.length;i++)cap(k,...along(x,70,35,angle(i/(opts.length-1)),14),3,4,i===index?"hot":"steel");
-      axis(k,j?"串聯倍率":"分流電阻",j+1,opts.length,at,at(index));
+    // Match the selector pattern on the two-dimensional wiring plate.
+    // The banks are on the face above the schematic of the selected ranges.
+    const shunt=j=>[46+22*j,48,27],a=[5,10,20,25,50].indexOf(parallel);
+    k.box([90,67,13],108,81,5,"rubber");
+    k.rod([46,48,18],[134,48,18],2.8,"chrome");
+    k.rod([46,96,18],[134,96,18],2.5,"copper");
+    for(let j=0;j<5;j++){
+      const x=shunt(j)[0];
+      k.rod([x,64,19],[x,96,19],1.8,"chrome");
+      k.rod([x,70,19],[x,89,19],5,j===a?"glow":"ceramic");
+      cap(k,x,64,20,3,7,"brass");
     }
+    k.rod(shunt(a),[shunt(a)[0],64,22],3.3,"brass");
+    k.box(shunt(a),13,13,9,"hot");
+    axis(k,"分流滑橋",1,5,shunt,shunt(a));
+    const point=j=>[351+34*(j<3?j:5-j),j<3?48:88,24];
+    const b=[450,900,950,1800,1900,3800].indexOf(series);
+    k.box([371,67,13],120,81,5,"rubber");
+    for(let j=0;j<6;j++){
+      const l=j?point(j-1):[317,48,24],r=point(j);
+      k.rod(l,r,1.8,"chrome");
+      k.rod(lerp(l,r,.28),lerp(l,r,.72),4.7,j<=b?"ray":"ceramic");
+      cap(k,...r,5,7,j===b?"hot":"brass");
+    }
+    cap(k,...point(b),7.6,18,"blue");
+    axis(k,"串聯抽頭",2,6,point,point(b));
     const A=[84,118,20],V=[141,118,20],pivot=[117,161,20];
     k.rod([47,118,20],A,2.5,"mint");
     k.rod(A,[84,192,20],2.6,"copper");
@@ -349,7 +368,8 @@
     }
     const xPick=j=>[73+19*j,21,1],yPick=j=>[x,189-19*j,21];
     k.box([168,21,0],229,7,10,"chrome");
-    k.box(xPick(a-1),11,15,21,"hot");
+    k.box(xPick(a-1),19,13,21,"chrome");
+    for(const h of [-3,3])k.box([x+h,21,12],1.6,8,2,"dark");
     k.rod([x,26,3],[x,199,3],2.4,"chrome");
     k.rod([x,y,3],mid,4,"slate");
     for(const p of [first,last]){
@@ -361,7 +381,7 @@
       const arrow=s=>{const [X,Y]=lerp(p,r,I>0?s:1-s);return [X,Y,27]};
       k.arrow(arrow(.17),arrow(.78),2.8,"chalk");
     }
-    k.ball(mid,8.5,"hot");
+    k.ball(mid,8.5,"hot");cap(k,x,y,29,3.6,4,"dark");
     axis(k,"磁場交界",0,11,xPick,xPick(a-1));
     axis(k,"導線折點",1,9,yPick,mid);
     k.box([383,127,0],133,180,65,"slate");
@@ -534,6 +554,8 @@
       if(!i){
         const stop=j=>{const [X,,z]=rack(j*2,82);return [X,101,z]};
         const mark=stop(pct/10);
+        k.path(steps(36,t=>stop(6*t)),1.4,"brass");
+        for(let j=0;j<=6;j++)k.ball(stop(j),2.8,"chalk");
         k.rod([mark[0],154,mark[2]],mark,3,"steel");
         k.ball(mark,7,"hot");
         axis(k,"甲混入比",1,7,stop,mark);
@@ -543,6 +565,11 @@
     k.box([234,197,107],237,11,5,"rubber");
     for(let j=0;j<7;j++)cap(k,129+35*j,197,110,3,4,"steel");
     k.box(knob(age),18,20,12,"brass");
+    // The reference half-life scale is a separate, unmixed sample.
+    for(let i=0;i<=6;i++){
+      const h=15*2**(-i);
+      k.box([129+35*i,212-h/2,108],11,h,4,i===age?"hot":"blue");
+    }
     axis(k,"原料年齡",0,7,knob,knob(age));
   });
 
@@ -627,12 +654,16 @@
     }
     k.box([depth-78,114,0],156,70,112,"violet");
     k.box([depth-155,114,0],6,70,116,"dark");
-    k.box([depth,114,57],4,69,4,"hot");
+    k.box([depth,114,57],4,69,4,"mint");
     for(let i=1;i<6;i++)k.box([depth-i*w,114,57],1,69,2,"steel");
+    k.box([depth,114,64],11,32,10,"mint");
+    for(const d of [-2,2])k.box([depth+d,114,70],1.3,17,2,"dark");
+    for(let j=0;j<4;j++)k.box([start+a*w,88+17*j,63],2,10,3,"hot");
     k.box([432,131,0],45,134,84,"slate");
     k.box([432,115,43],33,89,4,"dark");
     if(sent)k.box([432,154-U*.81,47],15,1.62*U,4,"glow");
-    k.box([432,135,50],22,2.2,3,"chalk");
+    for(let j=0;j<5;j++)k.box([421,154-19.44*j,50],6,1.8,3,"steel");
+    k.box([432,154-19.44,50],22,2.2,3,"hot");
   });
 
   solid("field-meter-loading",(k,{v,q,sent,t})=>{

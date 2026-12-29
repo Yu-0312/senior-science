@@ -109,7 +109,8 @@
     const extent=Math.max(span(0),span(1));
     // A pair can reach a mechanical limit with only one stop left.
     // Keep a short linked track usable while it is still visible.
-    const narrow=!pad&&part.grid?.second!=null&&extent<7;
+    const linked=!pad&&part.grid?.second!=null;
+    const narrow=linked&&extent<7;
     if(extent<(narrow?1:7))return null;
     if(pad&&Math.abs(cross(points[0],points[1],points[2]))<extent*5)return null;
     function nearest(p){
@@ -117,6 +118,13 @@
       function mix(nodes,weights){
         const z=weights.reduce((s,w,i)=>s+w*nodes[i][4],0);
         const at=k=>nodes.reduce((s,a,i)=>s+a[k]*weights[i]*(k<2?1:a[4]/z),0);
+        // A linkage is a list of valid pairs, such as the two ends of a
+        // film strip. Interpolate its position but snap both readings at
+        // the same physical midpoint, including when seen in perspective.
+        if(linked){
+          const pair=nodes[weights[1]*nodes[1][4]>weights[0]*nodes[0][4]?1:0];
+          return {x:at(0),y:at(1),value:[pair[2],pair[3]]};
+        }
         return {x:at(0),y:at(1),value:[Math.min(480,Math.max(0,Math.round(at(2)))),
           Math.min(240,Math.max(0,Math.round(at(3))))]};
       }

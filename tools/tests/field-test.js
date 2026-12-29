@@ -172,6 +172,10 @@ function run(prefix){
           const {ok,note}=K.testPlan(s,row);
           assert.equal(typeof ok,"boolean");
           assert(text(note),row+" "+note);
+          // A linked manipulation can legitimately change two readings.
+          // Changing just one default must not solve a transfer problem.
+          if(ok)assert(row.filter((n,j)=>start[j]!==n).length>=2,
+            "one setting from the initial pose: "+start+" -> "+row);
           settings++;responses.push(ok?1:0);
         }
         enumerate(0);

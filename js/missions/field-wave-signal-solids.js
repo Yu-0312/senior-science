@@ -45,6 +45,15 @@
       k.ball([u,96,152],7,c);
       k.slide(i?"出射面":"入射面",[u,96,152],"a"+i,stops(i?12:10,j=>[X((i?12:1)+j),96,152]));
     }
+    const center=X((a+b)/2),l=max(1-a,12-b),r=min(10-a,23-b);
+    k.rod([X(a),90,-107],[X(b),90,-107],2.6,"chrome");
+    for(const edge of [X(a),X(b)])k.rod([edge,89,-107],[edge,100,-107],3,"steel");
+    const grip=n=>[center+13*n,86,-107];
+    k.box(grip(0),22,14,26,"ceramic");
+    for(const offset of [-5,0,5])k.box([center+offset,78,-107],2,2,17,"slate");
+    if(r>l)k.slide("平移玻璃",grip(0),"a0",Array.from({length:r-l+1},(_,i)=>{
+      const n=i+l;return [...grip(n),a-1+n,b-12+n];
+    }),{second:1});
     k.rod([54,138,165],[78,138,141],11,"dark");
     k.rod([69,138,150],ray(0),8,"brass",5);
     pedestal(k,62,142,157,12,182);
@@ -306,7 +315,7 @@
 
   solid("field-atmospheric-pressure",(k,{v,q:[x,p],sent,t})=>{
     const [l,r,ambient,load]=[[12,8,100,90],[5,15,95,130],[13,7,80,60]][v];
-    const mount=s=>78+2.26*s,pressure=n=>74+110*n/ambient;
+    const mount=s=>78+2.26*s,pressure=n=>25+34*n/ambient;
     k.view(16,13,[238,128,3],425);
     k.baseplate(238,210,422,138);
     for(const [i,area] of [l,r].entries()){
@@ -314,6 +323,10 @@
       k.rod([u,210,-48],[u,32,-48],6,"slate");
       k.box([u,32,-23],17,12,71,"steel");
       k.rod([u,32,0],[u,68,0],6.4,"brass");
+      const grip=n=>[u,pressure(n),15];
+      k.rod([u,66,15],grip(p),3,"chrome");
+      k.box(grip(p),34,9,12,"blue");
+      k.slide(i?"右抽氣柄":"左抽氣柄",grip(p),"a1",stops(ambient/5-1,j=>grip(5+j*5)));
       k.lathe([u,98,0],[[radius,0],[radius,4],[radius*.76,7],[radius*.56,20],[9,24],[9,31],[5,31],[5,21],[radius*.49,17],[radius*.7,4],[radius-2,0],[radius,0]],"rubber");
       k.hoop([u,96,0],radius,1.7,"blue",[0,1,0]);
       k.hoop([u,76,0],9,2,"steel",[0,1,0]);
@@ -335,10 +348,14 @@
     k.hoop([h,172,6],16+load/18,1.6,"dark",[0,1,0]);
     k.slide("掛重滑座",[h,116,6],"a0",stops(21,j=>[mount(j*5),116,6]));
     k.rod([367,210,0],[367,80,0],19,"slate");k.rod([367,83,0],[367,67,0],14,"chrome");
-    k.box([390,130,19],26,124,17,"dark");
-    for(let j=0;j<=10;j++)k.box([397,184-11*j,28],j%2?7:14,1.6,2,"chalk");
-    k.box([384,pressure(p),30],27,7,13,"blue");
-    k.slide("調壓閥芯",[384,pressure(p),30],"a1",stops(ambient/5-1,j=>[384,pressure(5+j*5),30]));
+    const at=(n,r=37)=>[379-r*cos(pi*(1.5*n/ambient-.25)),134-r*sin(pi*(1.5*n/ambient-.25)),28];
+    k.rod([379,134,9],[379,134,24],44,"slate");
+    k.rod([379,134,24],[379,134,26],43,"dark");
+    k.hoop([379,134,27],42,1.8,"chrome");
+    for(let n=0;n<=ambient;n+=5)k.rod(at(n,n%10?35:31),at(n,40),.88,"chalk");
+    k.rod(at(p,0),at(p,29),1.4,"ray");
+    k.ball(at(p,0),3,"brass");k.ball(at(p),4.5,"blue");
+    k.slide("調壓環",at(p),"a1",stops(ambient/5-1,j=>at((j+1)*5)));
   });
 
   solid("field-metal-specific-heat",(k,{v,q:[n,c],sent,t})=>{
@@ -412,10 +429,12 @@
         k.hoop([u,103,12],22+age*245,1.3,dir>0?"sun":"glow",[1,0,0]);
       }
     }
-    k.box([240,202,69],326,11,22,"dark");
-    const dial=f=>[90+.75*(f-300),192,69];
-    for(let i=0;i<=8;i++)k.box([90+i*37.5,196,69],1.6,1.6,16,"chalk");
-    k.box(dial(hz),10,11,24,"blue");
+    const dial=(f,r=46)=>[96+r*sin(rad((f-500)*.75)),66-r*cos(rad((f-500)*.75)),-49];
+    pedestal(k,96,80,-67,15,207);
+    k.rod([96,66,-79],[96,66,-55],53,"dark");
+    k.hoop([96,66,-54],52,2,"chrome");
+    for(let i=0;i<=40;i++)k.rod(dial(300+i*10,i%5?40:35),dial(300+i*10,45),i%5?.78:1.25,"chalk");
+    k.rod([96,66,-49],dial(hz),2.4,"ray");k.ball(dial(hz),5.6,"blue");
     k.slide("離站頻率",dial(hz),"a1",stops(41,i=>dial(300+i*10)));
   });
 
@@ -453,6 +472,13 @@
     const lever=f=>[79+3.1*(f-65),201,67];
     k.box([234,207,67],331,10,16,"slate");
     k.box(lever(f),16,14,19,"hot");
+    // 在旋鈕前緣另排四個齒，齒距與頻差成正比，和前方各管的振動頻率相配。
+    for(let i=0;i<4;i++){
+      const x=75+.65*f*i;
+      k.rod([x,198,82],[x,181,82],1.7,"brass");
+      k.ball([x,181,82],3,"sun");
+      if(i)k.rod([x-.65*f,198,82],[x,198,82],1.3,"steel");
+    }
     k.slide("梳齒間距",lever(f),"a1",stops(21,j=>lever(65+j*5)));
   });
 
@@ -468,6 +494,13 @@
       k.rod([74,y,z],[x,y,z],22,"glass");
       for(const u of [74,x])k.hoop([u,y,z],22,2.1,"blue",[1,0,0]);
       if(cap)k.rod([x,y,z],[x+6,y,z],22.5,"brass");
+      if(i){
+        const ring=L=>[74+4.5*L/(cap?3:4),y,z];
+        k.hoop(ring(l),25,2.3,"chalk",[1,0,0]);
+        const mark=L=>[ring(L)[0],y-25,z];
+        k.ball(mark(l),4,"brass");
+        k.slide("第二音的節",mark(l),"a0",stops(61,j=>mark(j+15)));
+      }
       if(sent){
         const cycles=(cap?1:2)*(i?mode:1)/4;
         for(let j=0;j<=12;j++){
@@ -556,9 +589,15 @@
         k.box([x+55+dx,178-h,16],13,6,1,"ray");
       }
       k.rod([x,170,0],[x,132,0],7,"dark");k.ball([x,132,0],7,"chrome");
-      const selector=j=>[x+55,157,j?88:61];
-      k.box([x+55,165,75],26,9,52,"dark");
-      k.box(selector(lower),26,10,17,"blue");
+      const selector=j=>[x+55,121,j?43:-47];
+      for(const j of [0,1]){
+        const [cx,cy,cz]=selector(j);
+        k.hoop([cx,132,cz],10,2.3,"chrome",[0,1,0]);
+        if(j===lower){
+          k.hoop([cx,cy,cz],13,3,"blue",[0,1,0]);
+          for(const d of [-10,10])k.rod([cx+d,131,cz],[cx+d,cy,cz],1.8,"blue");
+        }
+      }
       k.slide(["A 區路線","B 區路線","C 區路線","D 區路線"][i],selector(lower),"a"+i,stops(2,selector));
       if(sent&&!spot){
         const path=lower?shortcut:upper,km=lower?length:10;
@@ -641,10 +680,14 @@
     for(let j=0;j<=20;j++){
       const x=79+j*16,hz=natural/2+j*step;
       const recorded=sent&&((abs(hz-a)<=step&&(t>=.5||hz<=test))||(t>=.5&&abs(hz-b)<=step&&hz<=test));
+      const cut=hz>=a&&hz<=b;
+      k.box([x,185,64],14,17,4,cut?"mint":"steel");
+      k.box([x,183,67],12,14,3,"dark");
+      if(cut)k.box([x,193,68],11,2.3,2,"glow");
       if(recorded){
         const u=hz/natural,h=1/Math.hypot(1-u*u,2*z*u),bar=h*14*z/.6;
-        k.box([x,188-bar/2,64],8,bar,2,h>=limit?"laser":"glow");
-      }else k.box([x,181,64],1.4,j%5?7:14,2,"chalk");
+        k.box([x,188-bar/2,70],8,bar,2,h>=limit?"laser":"glow");
+      }else k.box([x,181,70],1.4,j%5?7:14,2,"chalk");
     }
     const handle=(j,y)=>[79+16*j,y,67];
     for(const [i,n]of [a,b].entries()){
@@ -652,15 +695,16 @@
       k.box(pos,11,16,8,i?"hot":"blue");
       k.slide(i?"高頻界旗":"低頻界旗",pos,"a"+i,stops(21,j=>handle(j,y)));
     }
-    if(sent)k.box(handle((test-natural/2)/step,181),2.4,14,3,"chalk");
+    if(sent)k.box([79+16*(test-natural/2)/step,181,73],2.4,14,3,"chalk");
   });
 
   solid("field-physical-pendulum",(k,{v,q:[r,J],sent,t})=>{
     const [mass,d,T2]=[[2,30,2.4],[1.5,50,3.2],[3,40,2]][v];
-    const Y=h=>29+1.55*h,U=J=>237-34*J;
-    const head=sent?U(J)+(242-U(J))*min(2*t,1):U(J);
-    const impulse=sent?J*max(0,2*t-1):0,speed=impulse*r*4/(100*mass*T2),reaction=mass*speed-impulse;
-    k.view(19,11,[222,119,4],380);
+    const Y=h=>29+1.55*h;
+    const head=sent?218+24*min(2*t,1):218;
+    const phase=sent?clamp(2*t-1):0;
+    const impulse=J*(phase<.5?2*phase**2:1-2*(1-phase)**2),speed=impulse*r*4/(100*mass*T2),reaction=mass*speed-impulse;
+    k.view(15,11,[205,119,4],439);
     k.baseplate(216,218,373,146);
     k.box([275,119,-41],44,196,13,"slate");
     k.rod([275,29,-41],[275,29,28],8,"chrome");
@@ -668,16 +712,27 @@
     k.rod([275,29,15],[275,29,28],12,"brass");
     k.ball([275,Y(d),16],7,"blue");
     for(let i=0;i<=10;i++)k.box([262,Y(i*10),14],i%2?6:11,1.4,2,"chalk");
-    k.rod([60,206,-25],[60,35,-25],6,"chrome");
-    k.rod([60,217,-25],[60,206,-25],16,"slate");
-    k.rod([60,Y(r),-25],[60,Y(r),0],8,"slate");
-    k.rod([60,Y(r),0],[head,Y(r),0],3.7,"steel");
+    k.rod([188,214,-25],[188,35,-25],5,"chrome");
+    k.rod([188,217,-25],[188,205,-25],12,"slate");
+    k.rod([188,Y(r),-25],[188,Y(r),0],8,"slate");
+    k.rod([188,Y(r),0],[head,Y(r),0],3.7,"steel");
     k.box([head,Y(r),0],32,21,32,"hot");
     k.rod([head+12,Y(r),0],[head+16,Y(r),0],10,"rubber");
-    k.slide("槌頭高度",[60,Y(r),0],"a0",stops(19,j=>[60,Y(10+5*j),0]));
-    k.box([140,208,46],182,17,24,"dark");
-    k.box([U(J),197,46],15,11,21,"hot");
-    k.slide("衝量滑塊",[U(J),197,46],"a1",stops(10,j=>[U(.5+j*.5),197,46]));
+    k.slide("槌頭高度",[188,Y(r),0],"a0",stops(19,j=>[188,Y(10+5*j),0]));
+    k.box([100,136,30],161,137,19,"slate");
+    k.box([100,136,40],152,128,3,"dark");
+    const dial=n=>[33+13*n,179,49];
+    k.rod([33,80,45],[33,179,45],1.1,"chalk");
+    k.rod(dial(0),dial(10),1.2,"chrome");
+    for(let i=0;i<=10;i++)k.rod(dial(i),[33+13*i,185,49],1,"steel");
+    const trace=u=>[33+26*J*u,179-85*(1-abs(2*u-1)),50];
+    k.path([trace(0),trace(.5),trace(1)],1.8,"sun");
+    k.box(dial(2*J),10,13,11,"hot");
+    k.slide("脈衝寬度",dial(2*J),"a1",stops(10,j=>dial(j+1)));
+    if(sent&&phase>0){
+      k.path([trace(0),trace(min(phase,.5)),trace(phase)],2.1,"glow");
+      k.ball(trace(phase),3.3,"chalk");
+    }
     if(sent){
       k.arrow([282,Y(d),28],[282+22*speed,Y(d),28],2.7,"glow");
       if(abs(reaction)>1e-8)k.arrow([275,29,31],[275+22*reaction,29,31],2.5,"laser");
@@ -763,6 +818,10 @@
     const stop=u=>[284,Y(u),18];
     k.box(stop(q),12,12,11,"hot");k.rod(stop(q),[305,Y(q),15],1.9,"brass");
     k.slide("橋接頭行程",stop(q),"a1",stops(19,stop));
+    const pipe=n=>[X(n),205,22];
+    k.box(pipe(p),12,12,11,"blue");
+    k.rod(pipe(p),[X(p),189,13],1.9,"brass");
+    k.slide("立管行程",pipe(p),"a0",stops(19,pipe));
     if(sent){
       const point=u=>{
         const [g,a,b]=at(phi*u);
@@ -790,14 +849,24 @@
     pedestal(k,mic,93,-20,14,210);
     k.rod([mic,77,-20],[mic,107,-20],9,"chrome");
     k.hoop([mic,95,-20],9,1.4,"rubber",[0,1,0]);
-    const level=m=>[370+32*m,167,32];
-    k.box([406,167,26],63,9,8,"slate");
-    for(let j=1;j<=8;j++)k.box([370+8*j,158,25],1.5,8,2,"steel");
-    k.box(level(gain),8,20,11,"hot");k.slide("振幅推桿",level(gain),"a0",stops(8,j=>level((j+1)/4)));
-    const at=d=>[403+32*cos(rad(d)),110+32*sin(rad(d)),39];
-    k.rod([403,110,19],[403,110,33],39,"slate");
-    k.hoop([403,110,33],37,2,"chrome");k.rod([403,110,38],at(delay),3,"hot");k.ball(at(delay),6,"brass");
-    k.slide("延遲角",at(delay),"a1",stops(12,j=>at(j*30)));
+    k.box([238,49,-51],205,86,12,"dark");
+    for(const x of [143,326])k.rod([x,211,-55],[x,58,-55],3.5,"chrome");
+    const level=i=>[150+4*i,77-8*i,-38];
+    const socket=i=>[221+24*clamp(i-4,0,4),21+14*min(i,4,12-i),-38];
+    const jack=level(4*gain-1),tap=socket(delay/30);
+    k.rod(level(0),level(7),2,"chrome");
+    for(let j=0;j<=11;j++){
+      if(j<8)k.ball(level(j),3.5,"brass");
+      if(j>0)k.rod(socket(j-1),socket(j),1.5,j<=delay/30?"sun":"slate");
+      k.ball(socket(j),3.9,j<=delay/30?"hot":"steel");
+    }
+    k.path(points(32,t=>{
+      const r=1-t;
+      return [r*jack[0]+t*tap[0],r*jack[1]+t*tap[1]+65*t*r,-36+80*r*t];
+    }),2.5,"mint");
+    k.ball(jack,5,"hot");k.ball(tap,5,"hot");
+    k.slide("振幅插孔",jack,"a0",stops(8,level));
+    k.slide("延遲接點",tap,"a1",stops(12,socket));
     k.box([237,156,37],110,108,24,"slate");
     k.rod([237,156,47],[237,156,53],49,"dark");
     k.hoop([237,156,54],49,2.6,"chrome");
@@ -807,9 +876,10 @@
       k.rod([237+d*42,156,55],[237+d*33,156,55],1.1,"steel");
       k.rod([237,156+42*d,55],[237,156+33*d,55],1.1,"steel");
     }
-    k.arrow([237,156-gap,56],[250,156-gap,56],1.7,"ray");
+    const reference=44/(1+2*max(1,a/b));
+    k.arrow([237,156-gap,56],[237+reference,156-gap,56],1.7,"ray");
     if(sent){
-      const scale=13*gain*a/(a+adjust*(b-a)),x=237+13*adjust;
+      const scale=reference*gain*a/(a+adjust*(b-a)),x=237+reference*adjust;
       const tip=[x+scale*cos(angle),156+scale*sin(angle),60];
       if(gap>5)k.rod([x,156-gap,56],[x,156+gap,56],.8,"slate");
       k.arrow([x,156+gap,60],[tip[0],tip[1]+gap,60],1.7,"sun");
@@ -890,7 +960,18 @@
     k.box([162,62,0],191,1,102,"glass");
     k.box([244,111,56],8,96,5,"steel");
     k.box([244,bottom,63],26,9,12,"hot");
-    k.slide("薄膜下緣",[244,bottom,63],"a0",stops(19,j=>[244,62+.19*(80+20*j),63]));
+    // A single, non-repeating micrometer track keeps all 19 settings
+    // distinguishable from an oblique view even after several optical cycles.
+    const tip=j=>[232+28*cos(rad(130+15*j)),174+28*sin(rad(130+15*j)),82];
+    k.rod([232,174,55],[232,174,74],34,"dark");
+    k.hoop([232,174,74],33,2,"chrome");
+    for(let j=0;j<19;j++){
+      const [x,y]=tip(j);
+      k.rod([x,y,75],[x+(232-x)*.16,y+(174-y)*.16,75],.95,j%3?"steel":"chalk");
+    }
+    const handle=tip((d-80)/20);
+    k.rod([232,174,79],handle,2,"hot");k.ball(handle,6,"hot");k.ball([232,174,79],5,"chrome");
+    k.slide("膜厚微調旋鈕",handle,"a0",stops(19,tip));
     const pos=i=>[100+62*i,197,59];
     k.box([131,197,57],88,9,6,"slate");
     k.box(pos(n<1.5?0:1),22,13,11,"mint");k.slide("基板選擇",pos(n<1.5?0:1),"a1",stops(2,pos));
@@ -912,6 +993,8 @@
       k.rod([347,y,21],[347,y,27],37,"dark");
       const gap=sent?7*clamp((cos(phase)-.9)*10):0;
       k.hoop([347,y,27],36,2.2,"chrome");
+      const optical=2*pi*3*d/w;
+      k.ball([347+36*cos(optical),y-36*sin(optical),31],4,"hot");
       k.arrow([347,y-gap,30],[376,y-gap,30],1.8,"glow");
       if(sent)k.arrow([347,y+gap,33],[347+29*cos(phase),y+gap-29*sin(phase),33],1.8,"uv");
       k.box([347,y+42,26],81,7,5,"dark");
@@ -948,6 +1031,17 @@
     k.ball([x,y,3],4.5,"hot");
     k.slide("視標滑座",[x,188,26],"a0",stops(23,j=>[X(10+5*j),188,26]));
     k.slide("字高把手",[x,y,3],"a1",stops(16,j=>[x,Y(j+1),3]));
+    // 斜向導軌按整毫米刻度聯動物距與字高。上限外的點不能繼續延長導軌。
+    const track=Array.from({length:23},(_,i)=>{
+      const n=10+5*i,g=Math.round(n*h/d);
+      return [X(n)-15,Y(g),17,i,g-1];
+    }).filter(p=>p[4]>=0&&p[4]<16);
+    if(track.length>1){
+      k.path(track.map(p=>p.slice(0,3)),1.4,"mint");
+      k.rod([x,y,3],[x-15,y,17],1.45,"brass");
+      k.ball([x-15,y,17],5,"mint");
+      k.slide("視角聯動",[x-15,y,17],"a0",track,{second:1});
+    }
     if(sent){
       const enter=min(1,2*t),exit=max(0,2*t-1),size=28*h/d;
       for(const s of both){
@@ -985,6 +1079,14 @@
     }
     for(let j=-5;j<=5;j++)k.rod([240,104+j*16,0],[240,111+j*16,0],.8,"steel");
     k.rod(source,along(source,point,sent?min(1,2*t):1),1.9,"sun");
+    const input=Math.atan(x/below),output=Math.atan(u/above);
+    for(const [s,a,c]of [[-1,input,"hot"],[1,output,"blue"]]){
+      k.path(points(28,t=>[240+38*s*sin(t*a),107-38*s*cos(t*a),5]),1.6,c);
+    }
+    for(let j=0;j<6;j++){
+      k.rod(along(point,detector,j/6),along(point,detector,(j+.5)/6),1,"ray");
+      k.rod([240+10*j*sin(input),107+10*j*cos(input),0],[240+(10*j+6)*sin(input),107+(10*j+6)*cos(input),0],1,"steel");
+    }
     if(sent&&t>.5){
       const theta=Math.atan(x/below),s=n1*sin(theta)/n2,exit=2*t-1;
       const a=n2*cos(theta),b=n1*sqrt(max(0,1-s*s)),power=s>=1?1:((a-b)/(a+b))**2;

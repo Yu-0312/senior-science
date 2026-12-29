@@ -76,6 +76,8 @@
 
 想把抽象關係帶回器材，可以用[定功率負載框](https://senior-science.vercel.app/missions.html?view=3d#ohms/transfer/1)觀察面積，用[電壓向量](https://senior-science.vercel.app/missions.html?view=3d#rlc-resonance/transfer/1)比較相位，也可以比較[兩道示波器訊號](https://senior-science.vercel.app/missions.html?view=3d#bode-low-pass/transfer/1)、[脈衝符合窗](https://senior-science.vercel.app/missions.html?view=3d#geiger-statistics/transfer/2)或[釘盤上的分支機率](https://senior-science.vercel.app/missions.html?view=3d#nuclear-chain-reaction/transfer/3)。
 
+另一種教法是讓同學先遮住讀數預測。[扭擺](https://senior-science.vercel.app/missions.html#torsion-pendulum/transfer/1)的兩個指針指向同一位置，轉向一定相同嗎？在[真空艙的艙板](https://senior-science.vercel.app/missions.html#sound-vacuum/transfer/1)上，能用兩條觀測弧找到撞點嗎？再把一部分線圈匝數移到另一側，看看[互感線圈](https://senior-science.vercel.app/missions.html#mutual-induction/transfer/1)怎麼區分兩種訊號。
+
 #### 離線備課與學生題卡
 
 學生的實測存放在本機瀏覽器。題目換用不同的物理量時，舊紀錄會留在該情境的「舊版實測條件」。展開後可以看原本的題目名稱、設定值、單位、保留對照與達標標記，新題另計進度。老師跳到示範節點時不會讀寫這些記錄。
@@ -86,6 +88,7 @@
 
 - `node tools/tests/field-test.js` 驗證兩種語言的物理條件、圖、講解對照和操作紀錄。
 - 加上 `--rounding` 可用 15 種圖寬與 36 組起點偏移，重現拖曳座標取整後的手勢。
+- `node tools/explore-pair-check.js https://senior-science.vercel.app/ chromium --all --tiny` 檢查 226 份自學對照圖、分界與疊圖，核對回看前後的儀表與筆記。
 - `node tools/field-diagram-check.js --sweep` 用瀏覽器量測兩種語言的圖面文字與線條。可加 `--webkit`、`--out=檢查資料夾` 或指定實驗 ID 來檢視特定畫面。
 - `node tools/field-archive-check.js https://senior-science.vercel.app/ chromium --all` 用獨立的測試環境重開改版前的學生筆記，核對實測和示範互不干擾。
 - `node tools/fieldbook-check.js 備課簿.html chromium` 使用 Playwright 斷網重開另存的課程，檢查清單、學生題卡和 320 像素版面。
@@ -189,6 +192,7 @@ flowchart LR
 ### 讓學生一步步探索
 
 - [自學版，以光電效應為例](https://senior-science.vercel.app/#photoelectric?step=try&explore=1) 開啟「分步探索」。每個實驗先動手，讀取當次的數字或現象，再和上一次比較。可試別的條件，選中本步指定條件才能記錄。第二次對照時，130 題依實測值估算目標，96 題請學生判斷方向、狀態或關係。720 個節點中，609 個可拖動刻度或切換取樣時刻。打開「探索筆記」，任選兩筆、只看不同的讀數或重現模型，回到挑戰仍會保留原本的作答提示。
+- 在[斜面實驗](https://senior-science.vercel.app/#incline?step=try&explore=1)量完 B，按「比較兩次畫面」看兩張平面定格。選「分界」可左右拖動，選「疊圖」可調整透明度，看清兩個木塊的位置。畫面尺寸或配色不同時，改用並排或單張。探索筆記也能任選兩筆比圖。圖只留在當次頁面，重開後會用筆記中的設定和樣本重畫。抽樣實驗若缺原始樣本，只顯示讀數。
 - [闖關版，以單擺為例](https://senior-science.vercel.app/duo/#pendulum) 可從「分步探索」試讀兩到三組條件，再自己調到目標。213 關有試讀數值，另外 13 關用各自的操作提示。遇到讀數題，可以點選基準列或試填缺少的數值。210 個情境題可把選項放回實驗台逐項測量，學生自己選擇要帶回哪一組。達標後展開實驗證據，對照自己的預測、試讀和最後的設定。
 - 每個實驗可從「先猜」「動手」「看懂」進入探索，也可直接分享 `#實驗代號?step=try&explore=1`。自學版的 226 本探索筆記和原本練習成績分開儲存在此瀏覽器，網址不會夾帶學生筆記。達標後的闖關證據會隨本機這一關的進度暫存。
 

@@ -4,6 +4,9 @@
   const F=kit.format,pi=Math.PI,rad=a=>a*pi/180;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const pick=(x,n)=>clamp(Math.round(x),0,n-1);
+  // Catch the centre of a handle for a precise drop. Outside its core, keep
+  // the finger offset so grabbing the edge will not jump a whole tick.
+  const travel=(now,down,centre)=>now-down+clamp(down-centre,-3.5,3.5);
   const range=(a,b,d=1)=>Array.from({length:1+Math.round((b-a)/d)},(_,i)=>+(a+d*i).toFixed(6));
   const line=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n));
 
@@ -221,9 +224,22 @@
       hint:"右端の変位から左端の変位を引き、間隔の変化を調べます。波形が動くと固定した位置には上流の変位が届きます。粒子の速度は波の速度と変位図の傾きの積の符号を逆にした値です。",
       why:"波形は進んでも粒子は元の位置の周りを往復します。圧縮は変位の空間変化で決まります。同じ図で逆方向へ進む波なら、最も密な区間と粒子の速度はどうなりますか。",
       axes:[{label:"区間",choices:range(0,6).map(j=>[j,j+"–"+(j+1)]),start:4,rail:true},{label:"粒子の速度（mm/s）",choices:range(-15,15),start:15,rail:true}],
-      gesture:"上の図の区間をタップして下の 2 点を挟みます。挟んだ位置の真下から左か右へ速度の矢印を引きます。",
+      gesture:"隣の粒子とのすき間から下の速度目盛へドラッグします。中央がゼロ、右が正です。折れ線を押して区間を選び、金色の点で微調整もできます。測定後に 2 本の矢印を見比べよう。",
       action:"粒子を追う",
-      aim(x,y,[j],g){return g.y<147?[0,pick((x-44)/56-.5,7)]:[1,pick((x-mid(j))/3.5+15,31)]},
+      aim(x,y,[j,s],g){
+        if(g.first){
+          if(g.y>=30&&g.y<=88&&g.x>=34&&g.x<=446)g.segment=pick((g.x-44)/56-.5,7);
+          else if(g.y>=99&&g.y<=148&&g.x>=25&&g.x<=455){
+            // 用變形後的間隙定位，而不是從原本等距的標號切段。
+            const right=u.findIndex((a,i)=>i>0&&g.x<=X(i)+a*5.6);
+            g.segment=right<0?6:right-1;
+          }else if(g.y>=152&&Math.abs(g.x-240-12*g.values[1])<=27)g.correcting=true;
+        }
+        if(g.correcting)return [1,pick(15+g.values[1]+(x-g.x)/12,31)];
+        if(g.segment==null)return null;
+        if(y<152)return [[0,g.segment],[1,15+g.values[1]]];
+        return [[0,g.segment],[1,pick((x-240)/12+15,31)]];
+      },
       judge([j,s]){
         const best=du[j]===(wide?Math.max(...du):Math.min(...du)),speed=-c*du[j]/10,ok=best&&speed===s;
         return [ok,"Δx = "+(10+du[j])+" mm、v = "+speed+" mm/s。"+(ok?"間隔と粒子の運動の両方が合いました。":!best?"元の位置に変位を加え、2 点の距離を比べてください。":Math.sign(speed)!==Math.sign(s)?"折れ線が少し進むと、この位置の変位は増えますか、減りますか。":"向きは合いました。10 mm ごとの変位の変化量を使って速度に換算してください。")];
@@ -249,14 +265,16 @@
         }
         P([[actual(j),135],[actual(j),145],[actual(j+1),145],[actual(j+1),135]],gold,3);
         const x=mid(j),vel=-c*du[j]/10;
-        L(x-52.5,175,x+52.5,175,steel,1.5);
-        C(x,175,4,gold);A(x,175,x+s*3.5,175,gold,4);C(x+s*3.5,175,5,gold,bg);
+        L(60,179,420,179,steel,2);
+        for(let n=-15;n<=15;n++)L(240+n*12,175,240+n*12,n%5?183:188,n%5?steel:dim,1.4);
+        L(240,155,240,191,ink,1.5,true);
+        C(240,179,4,gold);A(240,179,240+s*12,179,gold,4);C(240+s*12,179,7,gold,ink);
         if(tested){
           const xx=x-5.6*move*du[j];
           C(x,128,4,bg,mint);L(x,128,xx,128,mint,2);C(xx,128,5,mint,bg);
-          A(x,157,x+vel*3.5,157,mint,3);C(x,157,3,mint);
+          A(240,161,240+vel*12,161,mint,3);C(240,161,3,mint);
         }
-        W(j<3?372:106,171,s+" mm/s",ink,17);
+        W(27,178,"v",dim,18);W(451,178,s,ink,17);
       }
     };
   });
@@ -413,11 +431,25 @@
       hint:"第 n 倍音には半波長が n 個入ります。両方を基本周波数に直します。押さえても波の速さ √(張力/線密度) は変わらず、基本周波数は有効長に反比例します。",
       why:"糸巻きは両方の音の高さを変え、フレットは右側の有効長だけを変えます。線密度が 2 倍の弦で同じ 2 音を保つには、張力と位置をどう変えますか。",
       axes:[{label:"張力（N）",choices:tensions,start:1,rail:true},{label:"左端からの距離（cm）",choices:range(0,30),start:6,rail:true}],
-      gesture:"右の糸巻きを時計回りに回すと弦が張ります。下の指板で金色のフレットを動かし、振動する部分を確かめます。",
+      gesture:"上の弦の白い点を移動し、パルスが 2 ミリ秒で進む距離で張力を調整します。下の弦の緑の腹を拡大目盛りへ引いて押さえる位置を変えます。フレットを直接動かすこともできます。弾いた後に節を比べます。",
       action:"2 音を弾く",
       aim(x,y,_,g){
-        if(g.x<326)return [1,pick((x-28)/5.8,31)];
-        return [0,pick(Math.atan2(x-402,99-y)/(pi/4)+3,7)];
+        const stop=g.values[1];
+        if(g.first){
+          const crest=X(stop+(50-stop)/(2*n));
+          if(g.y>=159&&g.y<=198&&g.x>=10&&g.x<=328)g.ruler=true;
+          else if(g.y>=22&&g.y<=75&&g.x>88&&g.x<290)g.pulse=true;
+          else if(g.y>=102&&g.y<=157&&Math.abs(g.x-crest)<=19&&
+            Math.abs(g.x-crest)<Math.abs(g.x-X(stop)))g.crest=true;
+          else if(g.y>=102&&g.y<=157&&g.x>=12&&g.x<=217)g.fret=true;
+          else if(Math.hypot(g.x-402,g.y-99)<=68&&Math.hypot(g.x-402,g.y-99)>=17)g.peg=true;
+        }
+        if(g.pulse)return [0,pick((x-28)/23.2-4,7)];
+        if(g.ruler||g.crest&&y>=156)return [1,pick((x-21)/10,31)];
+        if(g.crest)return [1,pick(stop+(x-g.x)/(5.8*(1-.5/n)),31)];
+        if(g.fret)return [1,pick((x-28)/5.8,31)];
+        if(g.peg)return [0,pick(Math.atan2(x-402,99-y)/(pi/4)+3,7)];
+        return null;
       },
       judge([t,x]){
         const [a,b]=tones(t,x),ok=Math.abs(a-f)+Math.abs(b-g)<1e-7;
@@ -431,6 +463,28 @@
           P([[20,y-19],[322,y-24],[322,y+24],[20,y+19]],steel,2,"#172b43",true);
           if(i)for(let j=0;j<=30;j+=2)L(X(j),y-18,X(j),y+18,steel,1);
           L(22,y,end,y,dim,2);L(l,y,end,y,c,2.5);
+          if(!tested&&!i){
+            // 線密度固定，故白點是波速乘以 2 ms，尚未到達右端。
+            const d=4*Math.sqrt(t),z=X(d);
+            A(34,y,z-10,y,ink,2.2);
+            P(line(28,u=>[z-14+28*u,y-13*Math.sin(pi*u)**2]),ink,2.4);
+            C(z,y-13,6,ink,bg);
+            for(const force of tensions)L(X(4*Math.sqrt(force)),y+4,X(4*Math.sqrt(force)),y+12,blue,2);
+          }
+          if(i){
+            const span=(end-l)/n;
+            if(!tested){
+              P(line(60,u=>[l+u*(end-l),y-14*Math.sin(pi*n*u)]),gold,2.3);
+              for(let j=1;j<n;j++)C(l+j*span,y,3,ink,bg);
+            }
+            const pin=21+10*x;
+            C(l+span/2,y-14,6,mint,bg);
+            L(l+span/2,138,pin,170,mint,1.5,true);
+            R(10,158,322,29,"#12283c",steel,7);
+            L(21,172,321,172,mint,1.4);
+            for(let j=0;j<=30;j++)L(21+10*j,172,21+10*j,j%5?178:182,dim,1.4);
+            C(pin,172,6,mint,ink);
+          }
           if(tested){
             const mode=i?n:m,amp=Math.cos(2*pi*time*hz[i]);
             const shape=f=>line(60,q=>[l+q*(end-l),y+15*f*Math.sin(pi*q*mode)]);
@@ -439,7 +493,12 @@
             for(let j=1;j<mode;j++)C(l+j*(end-l)/mode,y,3,ink,bg);
           }
           R(l-5,y-24,10,48,c);R(end-5,y-24,10,48,dim);
-          W(170,y+39,tested?(time*hz[i]>=1?F(hz[i])+" Hz":(+((time*1000).toFixed(2)))+" ms"):i?x+" cm":"50 cm",c,17);
+          if(tested){
+            W(i?402:170,y+39,time*hz[i]>=1?F(hz[i])+" Hz":(+((time*1000).toFixed(2)))+" ms",c,17);
+            if(i)C(l+(end-l)/(2*n),y-14,5,mint,bg);
+          }
+          else if(i)W(402,173,x+" cm",gold,17);
+          else W(170,89,"2 ms  →  "+4*Math.sqrt(t)+" cm",blue,17);
         }
         C(402,99,49,bg,steel,6);
         for(let z=0;z<7;z++){
@@ -447,7 +506,7 @@
           C(402+59*s,99-59*c,4,on?mint:dim);
           if(on){L(402-30*s,99+30*c,402+42*s,99-42*c,blue,9);C(402+42*s,99-42*c,7,mint)}
         }
-        C(402,99,12,steel,ink);W(402,171,t+" N",ink,18);
+        C(402,99,12,steel,ink);W(402,16,t+" N",ink,18);
       }
     };
   });
@@ -719,29 +778,50 @@
 
 
   kit.field("resonance-phase-lag","押す力と引く力のタイミングを決める",v=>{
-    const [delay,boost]=[[2,true],[3,false],[5,true]][v],X=j=>31+j*35;
+    const [delay,boost]=[[2,true],[3,false],[5,true]][v],X=j=>210+j*20;
     const speed=j=>Math.cos((j-delay)*pi/6),work=(p,q)=>speed(p)-speed(q);
     return {
       prompt:"定常振動の外力がゼロから増加し、変位は "+delay+"/12 周期遅れています。毎周期、等しい大きさで正負の小さな力積を 1 回ずつ加えます。軌道への影響を無視し、振動体が"+(boost?"受け取るエネルギーが最大になる時刻を選んでください。":"放出するエネルギーが最大になる時刻を選んでください。"),
       hint:"微小な力積による仕事は、その力積と瞬間速度の積で近似できます。変位がゼロを上向き、下向きに通過するとき、どちら向きの力積を与えますか。",
       why:"逆向きの等しい力積の和はゼロですが、正味の仕事をする場合があります。両方の時刻を半周期遅らせると、正味の仕事はどう変わりますか。",
       axes:[{label:"正の力積（目盛り）",choices:range(0,11),start:1,rail:true},{label:"負の力積（目盛り）",choices:range(0,11),start:7,rail:true}],
-      gesture:"上側で正、下側で負のパルスを動かします。1 目盛りは 1/12 周期、灰色の線は外力です。試すと青線に変位、破線に力を加えた時刻が現れます。",
+      gesture:"真上の 0 から時計回りに数えます。外側の正のピンと内側の負のピンを回します。1 目盛は周期の 1/12。灰色が外力、実行後の青い線が変位、白い接線の傾きが速度です。",
       action:"パルスを加える",
-      aim(x,y,_,g){return [g.y<100?0:1,pick((x-31)/35,12)]},
+      aim(x,y,_,g){
+        const r=Math.hypot(g.x-100,g.y-100);
+        if(r<24||r>99)return null;
+        const i=+(r<61);
+        if(Math.hypot(x-100,y-100)<20)return [i,g.values[i]];
+        const phase=Math.atan2(x-100,100-y)*6/pi;
+        return [i,(Math.round(phase)+12)%12];
+      },
       judge([p,q]){
         const w=work(p,q),ok=Math.abs(w-(boost?2:-2))<1e-8;
         return [ok,"正味の仕事 / (力積 × 最大の速さ) = "+F(+w.toFixed(5))+"。"+(ok?"両パルスとも速さが最大のときに指定の向きに仕事をしました。":p===q?"同時に加えると打ち消し合います。":Math.abs(p-q)!==6?"両方向で速さが最大になる時刻の差は半周期です。":boost?"変位が最も速く増すときに押し、最も速く減るときに引きます。":"エネルギーを取り出すには運動と逆向きにパルスを加えます。")];
       },
       motion:{ms:3400,labels:["外力が 0 から増える","力積を与える瞬間の速度","押し引きの仕事を比較"]},
       draw({L,A,C,R,P,W,blue,gold,ink,bg,steel,mint,dim},[p,q],tested,replay=1){
+        const at=(j,r)=>[100+r*Math.sin(j*pi/6),100-r*Math.cos(j*pi/6)];
+        C(100,100,93,"#172c40",steel,2);
+        for(const [i,j]of [p,q].entries()){
+          const r=i?42:80,c=i?gold:mint;
+          C(100,100,r,"none",dim,1.6);
+          for(let n=0;n<12;n++)C(...at(n,r),n%3?3:4.5,bg,n%3?steel:dim,1.6);
+          const pos=at(j,r);
+          C(...pos,12,c,ink);
+          L(pos[0]-6,pos[1],pos[0]+6,pos[1],bg,3);
+          if(!i)L(pos[0],pos[1]-6,pos[0],pos[1]+6,bg,3);
+        }
+        L(100,5,100,10,ink,2);
+        const end=tested?12*replay:0,Y=j=>100-44*Math.sin((j-delay)*pi/6);
+        if(tested)A(100,100,...at(end,76),ink,2);
+        C(100,100,7,steel,dim);
         for(let j=0;j<=12;j++){
           L(X(j),46,X(j),154,steel,1.5);
           C(X(j),100,2,dim);
         }
-        L(23,100,457,100,dim,1.6,true);
+        L(205,100,462,100,dim,1.6,true);
         P(line(72,u=>[X(12*u),100-44*Math.sin(2*pi*u)]),dim,2);
-        const end=12*replay,Y=j=>100-44*Math.sin((j-delay)*pi/6);
         if(tested){
           P(line(72,u=>[X(end*u),Y(end*u)]),blue,3);
           C(X(end),Y(end),5,blue,ink);
@@ -749,16 +829,16 @@
         }
         for(const [j,s,c] of [[p,1,mint],[q,-1,gold]]){
           const x=X(j),y=100-72*s;
-          L(x,49,x,151,c,1.5,true);
+          L(x,46,x,154,c,1.5,true);
           R(x-15,y-12,30,24,c,bg);
           W(x,y,j,bg,17);A(x,100-s*16,x,100-s*48,c,4);
           if(tested&&j<=end){
-            const v=speed(j),y=Y(j);
-            L(x-12,y+12*v*pi*44/210,x+12,y-12*v*pi*44/210,ink,2);
-            C(x,y,5,c,bg);
+            const slope=44*pi/120*speed(j),yy=Y(j);
+            L(x-12,yy+12*slope,x+12,yy-12*slope,ink,2.5);
+            C(x,yy,5,c,bg);
           }
         }
-        W(451,28,"+",mint,21);W(451,172,"−",gold,21);
+        W(461,28,"+",mint,21);W(461,172,"−",gold,21);
       }
     };
   });
@@ -952,30 +1032,52 @@
 
 
   kit.field("newton-cooling","保温箱の記録の空白を埋める",v=>{
-    const [first,a,b,r]=[[84,36,28,.5],[4,32,34,.5],[80,52,43,.75]][v],X=t=>389+t*10,Y=T=>157-T*1.52;
+    const [first,a,b,r]=[[84,36,28,.5],[4,32,34,.5],[80,52,43,.75]][v],X=t=>424+t*6.5,Y=T=>157-T*1.52;
+    const spool=(n,r=57)=>[180+r*Math.sin(rad((n-13)*12)),94-r*Math.cos(rad((n-13)*12))];
     const temp=(room,t)=>room+(first-room)*r**(t/5);
     return {
       prompt:"試料の初期温度は "+first+"°C です。恒温室に入れると、5 分ごとに室温との差が前の "+r*100+"% になります。記録開始が遅れ、5 分間隔の最初の 2 点は "+a+"、"+b+"°C でした。室温と記録の遅れを求めてください。",
       hint:"両測定値から同じ室温を引くと、後の値は前の値の一定倍です。室温を求め、最初の記録から初期温度までさかのぼります。",
       why:"温まるときも冷えるときも、一定の割合で小さくなるのは室温との差です。両方の測定値が室温に近いとき、1°C の誤差は遅れの推定にどう影響しますか。",
       axes:[{label:"室温（°C）",choices:range(0,40,2),start:6,rail:true},{label:"記録の遅れ（min）",choices:range(1,25),start:5,rail:true}],
-      gesture:"左の温度計の液柱を上下に、記録紙の左端を左右に動かします。右の金色の輪は既知の 2 点で、最初の記録を 0 分とします。",
+      gesture:"左の金色の棒は 2 回の測定値と室温の差です。赤い基準線を上下して比を確かめ、リールを時計回りに回して欠けた時間を補います。再生時に右の金色の輪と比べよう。",
       action:"記録を再現",
-      aim(x,y,_,g){return g.x<118?[0,pick((150-y)/6,21)]:[1,pick((389-x)/10-1,25)]},
+      aim(x,y,_,g){
+        if(g.x>=76&&g.x<=111&&Math.abs(g.y-159+2.65*g.values[0])<=19)
+          return [0,pick(g.values[0]/2-travel(y,g.y,159-2.65*g.values[0])/10,21)];
+        if(g.x>=6&&g.x<=107&&g.y>=11&&g.y<=170)return [0,pick((159-y)/5.3,21)];
+        const radius=Math.hypot(g.x-180,g.y-94);
+        if(radius<28||radius>72||Math.abs(Math.atan2(g.x-180,94-g.y))>rad(157))return null;
+        if(Math.hypot(x-180,y-94)<18)return [1,g.values[1]-1];
+        return [1,pick(Math.atan2(x-180,94-y)/rad(12)+12,25)];
+      },
       judge([room,t]){
         const u=temp(room,t),w=temp(room,t+5),correct=Math.abs(b-room-(a-room)*r)<1e-8,ok=correct&&Math.abs(a-u)<1e-8;
         return [ok,"再現結果 "+F(u)+"、"+F(w)+"°C。"+(ok?"温度と間隔が記録と合いました。":!correct?"既知の 2 点と室温の差が指定の比か確認してください。":Math.abs(u-room)>Math.abs(a-room)?"試料の温度変化が足りません。記録前の時間を延ばしてください。":"時間が長過ぎます。記録前の時間を短くしてください。")];
       },
       motion:{ms:3300,labels:["恒温室に入れる","温度差を追う","記録紙の二点と照合"]},
       draw({L,R,C,P,W,mint,blue,gold,steel,dim,ink,bg,red},[room,t],tested,replay=1){
-        const x=X(-t),s=150-room*3;
-        R(38,19,24,142,bg,steel,10);R(44,s,12,158-s,red);C(50,157,14,red,bg);
-        L(32,s,69,s,red,3);W(94,98,room+"°C",red,17);
-        R(x,18,450-x,143,"#152944",steel);
-        for(let j=-25;j<=5;j+=5){
-          L(X(j),21,X(j),161,steel,1);W(X(j),179,j,dim,17);
+        const x=X(-t),stamp=T=>159-2.65*T;
+        R(12,13,86,153,"#1a2d43",steel,7);
+        for(let i=0;i<=10;i++)L(16,stamp(i*5),22,stamp(i*5),dim,1.3);
+        for(const [i,T]of [a,b].entries()){
+          const sx=i?74:38;
+          L(sx,stamp(room),sx,stamp(T),gold,8);
+          C(sx,stamp(T),6,gold,bg);
         }
-        L(129,Y(room),451,Y(room),red,1.5,true);
+        L(12,stamp(room),99,stamp(room),red,3);
+        C(97,stamp(room),7,red,ink);
+        W(55,182,room+"°C",red,17);
+        C(180,94,64,"#1a2d43",steel);
+        C(180,94,38,bg,dim);
+        for(let i=1;i<=25;i++)L(...spool(i,i%5?52:45),...spool(i,60),i%5?dim:ink,i%5?1.6:2.2);
+        P(line(48,f=>spool(1+(t-1)*f,44)),blue,2.5);
+        C(...spool(t),8,blue,ink);W(180,94,t,ink,20);W(180,182,"min",blue,17);
+        R(x,18,468-x,143,"#152944",steel);
+        for(let j=-25;j<=5;j+=5){
+          L(X(j),21,X(j),161,steel,1);if(j%10===0||j===5)W(X(j),179,j,dim,17);
+        }
+        L(250,Y(room),468,Y(room),red,1.5,true);
         L(x,18,x,161,blue,3);
         C(x,Y(first),7,blue,ink);
         const elapsed=(t+5)*replay;
@@ -1276,6 +1378,7 @@
 
   kit.field("fresnel-diffraction","直線の刃による回折の基準点を合わせる",v=>{
     const [wave,a,b]=[[500,-.75,.25],[625,-.25,1.25],[400,-.9,-.1]][v],X=x=>180+76*x;
+    const detail=x=>240+148*x;
     const width=z=>Math.sqrt(wave*z/2000);
     // Half-plane Fresnel intensity, tabulated by midpoint quadrature. The
     // registration test uses the exact scale rather than the plotted samples.
@@ -1288,24 +1391,53 @@
     }
     const intensity=u=>(u<0?dark:lit)[Math.round(Math.abs(u)/step)];
     return {
-      prompt:wave+" nm の平面波を左半分を遮る刃に当てます。スクリーン距離を z、フレネル尺度を w＝√(λz/2) とします。幾何学的な影の端から左右に w 離れた位置を次の目盛りに合わせてください。 "+a+"、"+b+" mm。",
-      hint:"2 本の目盛りの中点は刃の投影位置、間隔の半分は w です。nm と m を mm に換算し、2 乗してスクリーン距離を求めてください。",
+      prompt:wave+" nm の平面波を、左を遮る刃に当てます。スクリーン距離を z として w＝√(λz/2) です。刃とスクリーンを動かし、幾何学的な影の縁から左右に w 離れた二点を条件に合わせます。"+[
+        "二点は原点を挟んで 1 mm 離れています。影の側の点から原点までの距離は光の当たる側の 3 倍です。",
+        "二点は原点を挟んで 1.5 mm 離れ、光の当たる側の点の方が影の側の点より原点から 1 mm 遠くなります。",
+        "二点とも原点の左にあり、間隔は 0.8 mm です。原点から二点までの距離の和は 1 mm です。"
+      ][v],
+      hint:"まず原点に対する位置から、距離を符号付きの座標に直します。二点の中点は刃の投影、間隔の半分が w です。スクリーン距離はどの長さの二乗に比例するかな？",
       why:"平面波では刃をずらすと回折像全体が移動し、スクリーン距離を変えると縞の尺度が変わります。波長を半分にするとき、2 つの基準点を保つにはどうしますか。",
       axes:[{label:"刃の位置（mm）",choices:range(-1,1,.05),start:20,rail:true},{label:"スクリーン距離（m）",choices:range(.4,2.4,.1),start:10,rail:true}],
-      gesture:"上の刃を左右に、右のスクリーンを上下に動かします。照明後の実線は相対強度、丸印は 2 つの基準点、金色の線は目盛りです。",
+      gesture:"下の拡大目盛りで両端をなぞると、中点で刃を、半幅の二乗でスクリーン距離を調整します。上の青い刃と右の緑の台で個別に修正できます。走査後に白い点と金色の線を比べます。",
       action:"影の端を走査",
-      aim(x,y,_,g){return g.x<344?[0,pick(((x-180)/76+1)*20,41)]:[1,pick((y-35)/6.2,21)]},
+      aim(x,y,_,g){
+        const index=d=>pick((d-.4)*10,21);
+        if(g.first){
+          if(g.y>=10&&g.y<=48&&g.x>=18&&g.x<=X(g.values[0])+26)g.knife=true;
+          else if(g.y>=143&&g.x>=9&&g.x<=471)g.foot=detail;
+          else if(g.x>=26&&g.x<=334&&g.y>=53&&g.y<143)g.foot=X;
+          else if(g.x>345&&g.x<=474&&g.y>=18&&g.y<143)g.screen=true;
+        }
+        if(g.knife)return [0,pick(20+20*g.values[0]+(x-g.x)/11,41)];
+        if(g.screen)return [1,pick(index(g.values[1])+(y-g.y)/10,21)];
+        if(!g.foot)return null;
+        if(Math.abs(x-g.x)<17)return [[0,20+20*g.values[0]],[1,index(g.values[1])]];
+        const unit=g.foot(.05)-g.foot(0),read=u=>Math.round((u-g.foot(0))/unit)/20;
+        const a=read(g.x),b=read(x);
+        const z=2000*((a-b)/2)**2/wave;
+        return [[0,pick(20+10*(a+b),41)],[1,index(z)]];
+      },
       judge([x,z]){
         const w=width(z),ok=Math.abs(x-w-a)+Math.abs(x+w-b)<1e-8;
         return [ok,"2 つの基準点 "+F(x-w)+"、"+F(x+w)+" mm。"+(ok?"影の端と回折の尺度が合いました。":Math.abs(2*x-a-b)>1e-8?"まず刃を 2 本の目盛りの中央に動かしてください。":2*w>b-a?"回折像が広過ぎます。スクリーンを近づけてください。":"回折像が狭過ぎます。スクリーンを遠ざけてください。")];
       },
       motion:{ms:3250,labels:["影の中から測る","幾何光学の影の縁を通る","回折の尺度を確認"]},
-      draw({L,P,C,R,W,blue,gold,dim,steel,ink,mint,bg},[x,z],tested,replay=1){
-        const u=X(x),w=width(z),Y=t=>161-69*t,h=35+(z-.4)*62;
-        R(29,15,u-29,24,steel,dim);L(u,12,u,43,blue,5);L(u,43,u,162,blue,1.5,true);
-        for(let j=-1;j<=1;j++){L(X(j),158,X(j),165,dim);W(X(j),181,j,dim,17)}
-        L(28,161,332,161,dim,2);L(28,Y(1),332,Y(1),steel,1,true);
-        for(const q of [a,b])L(X(q),45,X(q),161,gold,2,true);
+      draw({L,A,P,C,R,W,blue,gold,dim,steel,ink,mint,bg},[x,z],tested,replay=1){
+        const u=X(x),w=width(z),Y=t=>134-59*t;
+        R(29,15,u-29,24,steel,dim);L(u,12,u,43,blue,5);L(u,43,u,134,blue,1.5,true);
+        L(28,134,332,134,dim,2);L(28,Y(1),332,Y(1),steel,1,true);
+        if(tested)for(const q of [a,b])L(X(q),45,X(q),134,gold,2,true);
+        else{
+          const left=X(x-w),right=X(x+w);
+          L(left,99,right,99,ink,2);
+          for(const q of [left,right]){
+            L(q,84,q,118,ink,2);
+            C(q,99,6,steel,ink);
+          }
+          C(u,99,7,blue,bg);
+          for(let j=-15;j<=15;j++)L(X(j/10),130,X(j/10),134,dim,1);
+        }
         if(tested){
           const head=replay<.5?-1.95+(x+1.95)*2*replay:x+(1.95-x)*(2*replay-1);
           P(line(360,t=>{
@@ -1313,16 +1445,41 @@
             return [X(k),Y(intensity((k-x)/w))];
           }),mint,2.4);
           const xx=X(head),yy=Y(intensity((head-x)/w));
-          L(xx,161,xx,yy,mint,1.5);C(xx,yy,4,mint,bg);
+          L(xx,134,xx,yy,mint,1.5);C(xx,yy,4,mint,bg);
           for(const d of [-1,1]){
             if(head<x+d*w)continue;
             const px=X(x+d*w);
             C(px,Y(intensity(d)),5,ink,bg);
           }
         }
-        R(374,15,66,149,bg,steel);
-        for(let j=0;j<=20;j++)L(374,35+j*6.2,j%5?380:386,35+j*6.2,dim,1.5);
-        R(365,h-5,84,10,mint);W(407,181,z+" m",ink,17);
+        // 兩支弧臂按 w² 正比於 z 展開，屏架的中心始終在刀口投影下方。
+        const frame=(d,k)=>[407+k*68*width(d),41+(d-.4)*42];
+        R(343,31,128,107,bg,steel);
+        for(const k of [-1,1]){
+          P(line(44,r=>frame(.4+2*r,k)),dim,1.8);
+          for(let j=0;j<=20;j++)C(...frame(.4+j/10,k),j%5?1.5:2.5,dim);
+        }
+        L(407,35,407,132,blue,1.5,true);
+        L(...frame(z,-1),...frame(z,1),mint,5);
+        C(...frame(z,-1),5,mint,ink);C(...frame(z,1),5,mint,ink);
+        W(407,16,z+" m",ink,17);
+        // An expanded central ruler lets small screens address a 0.05 mm
+        // division without having to hit the narrower waveform samples.
+        R(10,144,460,51,"#142941",steel,6);
+        L(18,157,462,157,dim,1.5);
+        for(let i=-30;i<=30;i++){
+          const p=detail(i/20);
+          L(p,157,p,i%5?162:168,i%5?dim:ink,1.4);
+          if(i%10===0&&Math.abs(i)<30)W(p,181,i/20,ink,17);
+        }
+        const left=clamp(detail(x-w),18,462),right=clamp(detail(x+w),18,462);
+        L(left,151,right,151,mint,2.5);C(detail(x),151,5,blue,bg);
+        for(const dir of [-1,1]){
+          const p=dir<0?left:right;
+          if(Math.abs(x+dir*w)>1.5)A(p-dir*15,151,p+dir*5,151,ink,2);
+          else C(p,151,6,bg,ink,2);
+        }
+        W(439,181,"mm",dim,17);
       }
     };
   });

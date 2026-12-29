@@ -4,6 +4,9 @@
   const F=kit.format,pi=Math.PI,rad=a=>a*pi/180;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const pick=(x,n)=>clamp(Math.round(x),0,n-1);
+  // Catch the centre of a handle for a precise drop. Outside its core, keep
+  // the finger offset so grabbing the edge will not jump a whole tick.
+  const travel=(now,down,centre)=>now-down+clamp(down-centre,-3.5,3.5);
   const range=(a,b,d=1)=>Array.from({length:1+Math.round((b-a)/d)},(_,i)=>+(a+d*i).toFixed(6));
   const line=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n));
 
@@ -18,9 +21,26 @@
       hint:"位移和只隨同相模態運動，位移差只隨反相模態運動。各模態從零位移出發有 x＝v₀ sin(ωt)/ω，代入對應的初速和或差。",
       why:"給一台車的初速，會同時激發兩種模態。若改在 t＝π s 拍照，還能由那一張照片找回兩車的初速嗎？",
       axes:[{label:"左車初速（cm/s）",choices:range(-8,8),start:10,rail:true},{label:"右車初速（cm/s）",choices:range(-8,8),start:6,rail:true}],
-      gesture:"從兩車起點左右拉出速度箭頭。試跑後看底下的雙軌位移圖，虛線為零，最右端是拍照時刻。",
+      gesture:"橫拖上方雙箭頭。左組讓兩車初速同加同減，右組一加一減。也可單拖車身。試跑後比對下圖兩條位移曲線的終點。",
       action:"雙車起跑",
-      aim(x,y,_,g){const i=g.x<240?0:1;return [i,pick((x-130-220*i)/10+8,17)]},
+      aim(x,y,_,g){
+        const [u,w]=g.values;
+        if(g.first){
+          if(g.y<=51&&Math.abs(g.x-(g.x<240?120:360))<=104)g.mode=g.x<240?1:-1;
+          else if(g.y>=52&&g.y<=108){
+            const i=+(g.x>=240),dx=g.x-(130+220*i);
+            if(Math.abs(dx)<=30||Math.abs(dx-8*travel(u,w,time)[i])<=29)g.car=i;
+          }
+        }
+        if(g.car!=null)return [g.car,pick(g.values[g.car]+(x-g.x)/11+8,17)];
+        if(g.mode==null)return null;
+        // 差動架的兩端反向聯動。遇到一端的限位時，另一端也必須停下。
+        const b=w*g.mode,sign=g.mode===-1&&g.y>27?-1:1;
+        const pin=(g.mode===1?120:360)+5*sign*(u+b);
+        const grip=Math.abs(g.x-pin)<4.5?pin:g.x;
+        const d=clamp(Math.round(sign*(x-grip)/10),-8-Math.min(u,b),8-Math.max(u,b));
+        return [[0,u+d+8],[1,w+g.mode*d+8]];
+      },
       judge([u,w]){
         const [a,b]=travel(u,w,time),ok=Math.abs(a-left)+Math.abs(b-right)<1e-7;
         return [ok,"位移 "+F(+a.toFixed(4))+"、"+F(+b.toFixed(4))+" cm。"+(ok?"兩車同時到位。":Math.abs(a+b-left-right)>1e-7?"先用兩車初速總和控制位移總和。":"兩車平均位置對了。把一車初速增加，另一車等量減少。")];
@@ -29,25 +49,45 @@
       draw({L,A,S,C,R,W,P,blue,gold,mint,bg,dim,ink,steel},[u,w],tested,replay=1){
         const elapsed=tested?time*replay:0;
         const xs=travel(u,w,elapsed).map((d,i)=>130+220*i+8*d);
-        L(20,98,460,98,steel,4);
-        for(const x of [24,456])R(x-5,49,10,49,steel);
+        for(const [c,n,d] of [[120,(u+w)/2,1],[360,(u-w)/2,-1]]){
+          R(c-102,5,204,45,"#162b41",steel,8);
+          L(c,10,c,45,dim,1.5,true);
+          for(let i=-8;i<=8;i+=2)L(c+10*i,25,c+10*i,29,steel,2);
+          for(const [r,s,color] of [[16,n,blue],[38,n*d,gold]]){
+            L(c-80,r,c+80,r,steel,2);
+            const end=c+10*s;
+            A(c,r,end,r,color,3);C(end,r,6,color,ink,1.4);
+          }
+          if(d===1)L(c+10*n,21,c+10*n,33,mint,3);
+          else{L(c+10*n,21,c-10*n,33,mint,2);C(c,27,3,mint,bg);}
+        }
+        L(20,101,460,101,steel,4);
+        for(const x of [24,456])R(x-5,56,10,45,steel);
         S(29,76,xs[0]-20,76,5,5,dim);S(xs[0]+20,76,xs[1]-20,76,11,9,mint);
         S(xs[1]+20,76,451,76,5,5,dim);
         if(tested)L(32,148,448,148,steel,1.5,true);
         [u,w].forEach((speed,i)=>{
           const c=i?gold:blue,x=xs[i],p=130+i*220;
           R(x-20,65,40,22,c);C(x-12,91,6,bg,dim);C(x+12,91,6,bg,dim);
-          L(p,36,p,96,c,1.5,true);A(p,37,p+10*speed,37,c,4);
-          C(p+10*speed,37,6,c,ink);
+          L(p,56,p,99,c,1.5,true);
+          if(!tested){
+            A(p,59,p+10*speed,59,c,3);
+            for(const dx of [-5,0,5])L(x+dx,71,x+dx,81,bg,2);
+          }
           if(tested){
             const v=((u+w)*Math.cos(elapsed)+(i?-1:1)*(u-w)*Math.cos(omega*elapsed))/2;
-            A(x,56,x+6*v,56,c,3);
+            A(x,59,x+6*v,59,c,3);
             P(line(104,t=>[32+416*t*replay,148-4.6*travel(u,w,t*elapsed)[i]]),c,2.6);
             C(32+416*replay,148-4.6*travel(u,w,elapsed)[i],4,c,bg);
           }
           else W(p,145,speed+" cm/s",c,17);
         });
-        L(448,109,448,187,ink,1.5);
+        if(tested)L(448,109,448,187,ink,1.5);
+        else {
+          W(120,114,"(u+w)/2 = "+F((u+w)/2),mint,17);
+          W(360,114,"(u−w)/2 = "+F((u-w)/2),mint,17);
+          W(130,174,"u",blue,17);W(350,174,"w",gold,17);
+        }
       }
     };
   });
@@ -444,6 +484,10 @@
       const wall=20-open-glass;
       return [[.02,.1],[.08,.01]].map(([g,w])=>-10*Math.log10((open+glass*g+wall*w)/20));
     };
+    // Relative to an all-wall façade, a vent adds (.90,.99) and
+    // a pane adds (−.08,.07) units of transmitted low/high energy.
+    // Use sum and difference to separate the two nearly parallel dB traces.
+    const at=(o,g)=>[264+60*(.09*o+.15*g),153-11*(1.89*o-.01*g)];
     const pass=ds=>ds[0]>=lo-1e-9&&ds[1]>=hi-1e-9;
     const feasible=range(0,5).flatMap(o=>range(0,15).map(g=>[o,g])).filter(r=>pass(loss(...r)));
     const [maxO,maxG]=feasible.at(-1);
@@ -452,13 +496,25 @@
       hint:"每個音頻分開算三種格的透過能量總和，除以 20 得透過率 T。降幅＝−10 log₁₀T。玻璃替代牆，哪種音頻會受益？",
       why:"不同材料並排時要加總聲能，少數開口就可能限制整體效果。若把玻璃疊在牆前而非並排，透過率應該相加還是相乘？",
       axes:[{label:"上排開口數",choices:range(0,5),start:4},{label:"下三排玻璃數",choices:range(0,15),start:4,rail:true}],
-      gesture:"從左往右點上排打開氣窗，下三排逐排鋪藍色玻璃，其餘是牆。按左側零號清空該區。試音後比對兩個頻段。",
+      gesture:"拖右圖白點重排窗面。往上讓低、高音合計漏得更多，往右偏向漏高音。也能點左圖調上排開口或下三排玻璃，點 0 清空該區。",
       action:"分頻試音",
       aim(x,y,_,g){
-        if(g.x>327)return null;
+        const [a,b]=at(...g.values);
+        if(g.x>228){
+          if(Math.hypot(g.x-a,g.y-b)>29)return null;
+          const dx=travel(x,g.x,a),dy=travel(y,g.y,b);
+          let best=Infinity,change;
+          for(let i=0;i<=5;i++)for(let j=0;j<=15;j++){
+            const [u,v]=at(i,j),d=(u-a-dx)**2+(v-b-dy)**2;
+            if(d<best){best=d;change=[[0,i],[1,j]];}
+          }
+          return change;
+        }
         const i=g.y<62?0:1;
-        if(x<57)return [i,0];
-        return [i,1+pick((x-86)/52,5)+(i?5*pick((y-87)/40,3):0)];
+        if(g.y<10||g.y>191)return null;
+        if(g.x<36&&Math.abs(g.y-(i?126:34))>25)return null;
+        if(x<36)return [i,0];
+        return [i,1+pick((x-54)/38,5)+(i?5*pick((y-87)/40,3):0)];
       },
       judge([o,g]){
         const data=loss(o,g),ok=o===maxO&&g===maxG;
@@ -468,34 +524,37 @@
       draw({L,C,R,W,P,blue,gold,mint,steel,ink,dim,bg},[o,g],tested,replay=1){
         const area=20*replay,through=[0,0];
         for(let i=0;i<4;i++)for(let j=0;j<5;j++){
-          const x=86+52*j,y=i?47+40*i:34,air=i===0&&j<o,glass=i&&5*(i-1)+j<g;
-          R(x-23,y-16,46,32,air?bg:glass?blue+"46":steel,air?gold:glass?blue:dim);
-          if(air)for(const z of [-7,0,7])L(x-16,y+z,x+16,y+z-3,gold,2);
+          const x=54+38*j,y=i?47+40*i:34,air=i===0&&j<o,glass=i&&5*(i-1)+j<g;
+          R(x-17,y-16,34,32,air?bg:glass?blue+"46":steel,air?gold:glass?blue:dim);
+          if(air)for(const z of [-7,0,7])L(x-13,y+z,x+13,y+z-3,gold,2);
           else if(glass)for(const z of [-5,4])L(x-7+z,y+9,x+7+z,y-9,blue,1.5);
-          else{L(x-21,y,x+21,y,bg,2);L(x-7,y-15,x-7,y,bg);L(x+6,y,x+6,y+15,bg)}
+          else{L(x-15,y,x+15,y,bg,2);L(x-7,y-15,x-7,y,bg);L(x+6,y,x+6,y+15,bg)}
           if(tested){
             const fraction=clamp(area-5*i-j,0,1),row=air?[1,1]:glass?[.02,.08]:[.1,.01];
-            if(!fraction)R(x-22,y-15,44,30,"rgba(12,24,42,.7)");
+            if(!fraction)R(x-16,y-15,32,30,"rgba(12,24,42,.7)");
             else{
               for(let k=0;k<2;k++){
                 through[k]+=row[k]*fraction;
-                L(x-19,y+7+5*k,x-19+38*row[k],y+7+5*k,k?mint:gold,3);
+                L(x-14,y+7+5*k,x-14+28*row[k],y+7+5*k,k?mint:gold,3);
               }
-              if(fraction<1)L(x-22+44*fraction,y-14,x-22+44*fraction,y+14,ink,2);
+              if(fraction<1)L(x-16+32*fraction,y-14,x-16+32*fraction,y+14,ink,2);
             }
           }
         }
-        for(const y of [34,126]){C(33,y,14,bg,dim);W(33,y,"0",ink,17)}
+        for(const y of [34,126]){C(19,y,14,bg,dim);W(19,y,"0",ink,17)}
+        const [a,b]=at(o,g);
+        for(let i=0;i<=5;i++){
+          L(...at(i,0),...at(i,15),i===o?gold:steel,1.5);
+          for(let j=0;j<=15;j++)C(...at(i,j),j%5?1.8:3,j===g?blue:dim);
+        }
+        L(...at(0,g),...at(5,g),blue,2);
+        C(a,b,9,bg,ink,2.5);C(a,b,4,ink);
+        W(243,101,"Σ ↑",dim,17);W(344,183,"H − L  →",dim,17);
         [lo,hi].forEach((n,i)=>{
-          const y=65+i*76,c=i?mint:gold;
-          W(396,y-24,i?"H":"L",c,17);
-          R(344,y-7,109,14,bg,steel);
-          if(tested&&area>0){
-            const reduction=-10*Math.log10(through[i]/area);
-            R(344,y-7,5.4*reduction,14,c);
-            W(399,y+22,(+reduction.toFixed(2))+" dB",ink,17);
-          }
-          L(344+5.4*n,y-12,344+5.4*n,y+12,ink,2);
+          const d=area>0?-10*Math.log10(through[i]/area):0;
+          const c=i?mint:gold;
+          W(i?411:283,19,(i?"H ":"L ")+(tested&&area>0?+d.toFixed(2):"?")+" dB",c,17);
+          if(tested&&area>0)L(i?370:242,32,i?452:324,32,d>=n-1e-8?mint:dim,2.5);
         });
       }
     };
@@ -734,16 +793,36 @@
 
   kit.field("photometry-inverse-square","讓油斑在指定照度下消失",v=>{
     const [a,b,ref,L,goal]=[[2,1,100,9,25],[3,4,400,8,9],[3,2,100,10,25]][v];
-    const bulbs=[81,100,225,400,625,900,1225],power=ref*(a/b)**2,X=x=>50+x*380/L;
+    const bulbs=[81,100,225,400,625,900,1225],power=ref*(a/b)**2,X=x=>36+x*232/L;
+    const span=L;
+    const lamp=i=>[338+84*(i%2),27+47*Math.floor(i/2)];
     const levels=(d,j)=>[power/(d*d),j/(L-d)**2];
     return {
       prompt:"油斑兩側等照度時消失。原左燈距紙 "+a+" m，與距紙 "+b+" m 的 "+ref+" cd 標準燈平衡。改讓左、右點燈相隔 "+L+" m，正入射。換右燈、移紙使兩側各 "+goal+" lx。",
       hint:"原平衡時把標準燈的光強除以距離平方。由該照度反推左燈光強，再找左燈給出目標照度的距離。",
       why:"油斑消失只能確認兩側等亮。若拿走照度要求，把兩燈距離同時加倍，油斑是否會重新出現？紙面照度又會改變多少？",
       axes:[{label:"距左燈（m）",choices:range(.5,L-.5,.5),start:3,rail:true},{label:"右燈光強（cd）",choices:bulbs,start:2,rail:true}],
-      gesture:"在兩燈之間拖直立的油斑紙，點底下燈泡換右燈。試照後，從左側看，右燈較強時油斑比紙面亮。",
+      gesture:"拖綠紙架改距離，點右盤換燈。把亮著的燈泡拖到另一格，紙架會按光強平方根調整右側距離，盡量保留原右照度，取最近半公尺。從左看油斑的亮暗。",
       action:"照亮油斑",
-      aim(x,y,_,g){return g.y>=146?[1,pick((x-48)/64,7)]:[0,pick((x-50)*L/190-1,2*L-1)]},
+      aim(x,y,_,g){
+        const [d,j]=g.values;
+        const index=(x,y)=>bulbs.findIndex((_,i)=>{
+          const [u,w]=lamp(i);
+          return Math.abs(x-u)<=39&&Math.abs(y-w)<=22;
+        });
+        if(g.first){
+          const i=index(g.x,g.y);
+          if(i>=0)g.lamp=i;
+          else if(g.y>=69&&g.y<=164&&Math.abs(X(d)-g.x)<=30)g.sheet=true;
+        }
+        if(g.sheet)return [0,pick(2*d-1+travel(x,g.x,X(d))*L/116,2*L-1)];
+        if(g.lamp==null)return null;
+        if(bulbs[g.lamp]!==j)return [1,g.lamp];
+        const k=index(x,y);
+        if(k<0)return [[0,2*d-1],[1,g.lamp]];
+        const spacing=(L-d)*Math.sqrt(bulbs[k]/j);
+        return [[0,pick(2*(L-spacing)-1,2*L-1)],[1,k]];
+      },
       judge([d,j]){
         const [l,r]=levels(d,j),ok=Math.abs(l-goal)+Math.abs(r-goal)<1e-7;
         return [ok,"左 "+F(l)+" lx、右 "+F(r)+" lx。"+(ok?"紙面與油斑等亮，兩側照度都正確。":Math.abs(l-r)<1e-7?"油斑消失，但照度還不對。":Math.abs(l-goal)>1e-7?"移動油斑紙先讓左側達標。":"左側已符合，保持位置再換右燈。")];
@@ -752,25 +831,32 @@
       draw({L,C,R,P,W,blue,gold,mint,bg,dim,steel,ink},[d,j],tested,replay=1){
         const x=X(d),[l,r]=levels(d,j),left=clamp(replay*2,0,1),right=clamp(replay*2-1,0,1);
         const t=replay>0?(r*right-l*left)/(r*right+l*left):0;
-        L(36,124,444,124,steel,6);
-        for(const a of [50,430]){
+        L(22,136,281,136,steel,6);
+        for(let i=1;i<2*span;i++)L(X(i/2),139,X(i/2),i%2?144:150,dim,1.5);
+        for(const a of [36,268]){
           const c=a<100?blue:gold;
-          R(a-7,105,14,19,steel);
+          R(a-7,112,14,24,steel);
           const part=a<100?left:right;
-          C(a,97,13,tested&&!part?steel:c,ink);
+          C(a,106,10,tested&&!part?steel:c,ink);
           if(tested&&part){
-            for(const k of [-1,1])L(a,97,x,97+k*24,c,part*2);
-            W(a<100?109:373,34,F((a<100?l:r)*part)+" lx",c,17);
+            for(const k of [-1,1])L(a,106,x,106+k*24,c,part*2);
+            W(a<100?65:240,37,F((a<100?l:r)*part)+" lx",c,17);
           }
         }
-        R(x-5,65,10,65,mint,bg);C(x,97,6,bg,mint);
-        C(240,33,27,steel,bg);C(240,33,23,tested&&!replay?bg:"#8a9bab");
-        if(!tested||Math.abs(t)>1e-7)C(240,33,12,tested?"rgba("+(t>0?"255,255,255":"0,0,0")+","+Math.abs(t)+")":steel);
+        R(x-4,75,8,61,mint,bg);C(x,106,6,bg,mint);
+        R(x-11,129,22,16,mint,bg);
+        W(150,176,d+" m   |   "+(span-d)+" m",ink,18);
+        C(152,37,31,steel,bg);C(152,37,26,tested&&!replay?bg:"#8a9bab");
+        if(!tested||Math.abs(t)>1e-7)C(152,37,12,tested?"rgba("+(t>0?"255,255,255":"0,0,0")+","+Math.abs(t)+")":steel);
+        L(290,14,290,186,steel,1.5);
         bulbs.forEach((p,i)=>{
-          const h=48+64*i;
-          C(h,152,9,p===j?gold:steel,p===j?ink:dim);
-          W(h,178,p,p===j?gold:dim,17);
+          const [u,y]=lamp(i),active=p===j,c=active?gold:dim;
+          R(u-38,y-20,76,40,active?"#453825":"#182e42",active?gold:steel,9);
+          R(u-28,y+4,11,9,steel);
+          C(u-22,y-2,8,active?gold:bg,c);
+          W(u+11,y,p,c,17);
         });
+        W(422,168,"cd",gold,17);
       }
     };
   });
@@ -875,48 +961,72 @@
 
   kit.field("gas-laws","配一瓶指定分壓的混合氣",v=>{
     const [p,t,q,u,V,T,P,a,b]=[[100,300,200,300,4,300,125,3,2],[100,200,100,400,5,300,120,1,1],[300,300,150,300,6,400,200,2,1]][v];
+    const bank=(j,i)=>[86+308*j+58*Math.sin(pi*(i-1)/3),94-58*Math.cos(pi*(i-1)/3)];
+    // With a fixed cartridge volume, p/T is proportional to the particle count.
+    const particles=p*u<q*t?[1,2]:[2,1];
     const partial=(m,n)=>[p*m*T/(t*V),q*n*T/(u*V)];
     return {
       prompt:"理想氣體匣各 1 L。A、B 壓力 "+p+"、"+q+" kPa，溫度 "+t+"、"+u+" K。全量移入 "+V+" L 真空瓶，"+T+" K 時總壓須 "+P+" kPa，分壓比 "+a+"∶"+b+"。",
       hint:"先用總壓和分壓比找出兩種氣體各自要提供的壓力。單匣的 PV/T 在轉移前後相同，轉移後兩氣體都占整瓶體積。",
       why:"相同體積的氣匣不一定含相同分子數。若保持氣體量與瓶體積不變，整瓶升溫時總壓與分壓比會怎麼變？",
       axes:[{label:"A 匣數",choices:range(1,6),start:3},{label:"B 匣數",choices:range(1,6),start:2}],
-      gesture:"由下往上點亮左右兩列氣匣。轉移後，瓶內色點示意兩氣體混合，底下比較實際分壓。",
+      gesture:"點轉盤上第幾匣，就裝到第幾匣。把亮圈拖到另一盤想增加的檔位，可等分子數交換整匣。測壓後比對兩色分壓。",
       action:"合瓶測壓",
-      aim(x,y,_,g){return g.x>153&&g.x<327?null:[g.x<240?0:1,pick((162-y)/25,6)]},
+      aim(x,y,_,g){
+        const j=g.x<240?0:1;
+        const slot=k=>1+((6+Math.round(3*Math.atan2(x-86-k*308,94-y)/pi))%6);
+        if(g.first){
+          const [cx,cy]=bank(j,slot(j));
+          if(Math.hypot(x-cx,y-cy)>28)return null;
+          g.swap=slot(j)===g.values[j];
+        }
+        if(g.swap==null)return null;
+        const k=1-j;
+        if(g.swap&&Math.abs(x-86-308*k)<88){
+          const from=particles[k],to=particles[j],a=g.values[j],b=g.values[k];
+          const count=clamp(Math.round((slot(k)-b)/to),0,Math.min(Math.floor((a-1)/from),Math.floor((6-b)/to)));
+          return [[j,a-count*from-1],[k,b+count*to-1]];
+        }
+        const r=Math.hypot(x-86-j*308,y-94);
+        if(r<25||r>98)return [[0,g.values[0]-1],[1,g.values[1]-1]];
+        return [[j,slot(j)-1],[k,g.values[k]-1]];
+      },
       judge([m,n]){
         const [x,y]=partial(m,n),ok=Math.abs(x+y-P)+Math.abs(x*b-y*a)<1e-7;
         return [ok,"分壓 "+F(x)+"、"+F(y)+" kPa，合計 "+F(x+y)+" kPa。"+(ok?"總壓與組成都符合。":Math.abs(x*b-y*a)>1e-8?"先比較單匣壓力除以溫度的值。":"比例正確，兩邊的匣數要一起等比例改變。")];
       },
       motion:{ms:3300,labels:["真空瓶準備接氣","先讀 A 的分壓","充入 B 再比較"]},
-      draw({L,C,R,P,W,blue,gold,dim,ink,bg,steel},[m,n],tested,replay=1){
+      draw({L,C,R,P:trace,W,blue,gold,dim,ink,bg,steel},[m,n],tested,replay=1){
         const fraction=[Math.min(2*replay,1),Math.max(0,2*replay-1)];
         const [x,y]=partial(m*fraction[0],n*fraction[1]);
         for(const [j,k] of [m,n].entries()){
-          const h=j?397:83,c=j?gold:blue,s=j?-1:1;
-          for(let i=0;i<6;i++){
-            const z=162-i*25;
-            R(h+s*36-6,z-4,12,8,dim);
-            R(h-34,z-9,68,18,i<k?c:bg,steel,7);
-            if(tested&&i<k){
-              const used=clamp(fraction[j]*k-i,0,1);
-              if(used>0)R(h-32,z-7,64*used,14,bg);
+          const h=86+308*j,c=j?gold:blue;
+          C(h,94,80,"#172b40",steel,2);
+          L(h+(j?-74:74),84,240,84,c,3);
+          C(h,94,28,bg,c,2);W(h,94,(j?"B×":"A×")+k,c,17);
+          for(let i=1;i<=6;i++){
+            const [u,v]=bank(j,i),used=tested&&i<=k?clamp(fraction[j]*k-i+1,0,1):0;
+            C(u,v,19,i<=k?c:bg,i===k?ink:steel,i===k?3:1.5);
+            if(used>0){
+              C(u,v,17,bg);
+              if(used<1)trace(line(24,r=>[u+15*Math.sin(2*pi*r*(1-used)),v-15*Math.cos(2*pi*r*(1-used))]),c,2.8);
             }
+            const tint=i<=k&&!used?bg:i<=k?ink:dim;
+            W(u,v-2,i,tint,17);
+            for(let n=0;n<particles[j];n++)C(u+(2*n+1-particles[j])*4,v+11,2.4,tint);
           }
-          W(h-s*53,100,j?"B":"A",c,17);
-          L(h+s*48,40,h+s*48,160,c,3);
-          L(h+s*48,40,240,40,c,2);
+          if(!tested)for(let i=0;i<k*particles[j];i++)C(190+9*i,165+14*j,3.4,c);
         }
-        R(222,23,36,47,steel);R(169,54,142,100,bg,dim,20);
+        R(222,23,36,39,steel);R(175,49,130,101,bg,dim,20);
         if(tested){
-          const unit=Math.min(...partial(1,1))/2;
+          const unit=Math.min(...partial(1,1));
           for(let j=0;j<Math.round((x+y)/unit);j++){
             const slot=(j*13)%48;
             const a=187+15*(slot%8)+2*Math.sin(j+9*replay),b=69+14*Math.floor(slot/8)+2*Math.cos(3*j+9*replay);
             C(a,b,4,j<Math.round(x/unit)?blue:gold);
           }
           W(240,176,F(x)+" / "+F(y)+" kPa",ink,17);
-        }else W(240,106,"P = ?",dim,19);
+        }else W(240,101,"P = ?",dim,19);
       }
     };
   });
@@ -930,9 +1040,24 @@
       hint:"相機收到 ε 倍板溫的黑體讀數，加上 (1−ε) 倍牆溫的黑體讀數。兩次相減，哪一項會消掉？",
       why:"相機也會收到被測物反射的周圍輻射。若板溫恰好等於牆溫，能從一筆讀數判斷表面是高放射率還是低放射率嗎？",
       axes:[{label:"板溫（K）",choices:range(200,550,25),start:5,rail:true},{label:"放射率 ε",choices:range(.1,1,.1),start:4,rail:true}],
-      gesture:"上下移動左邊溫控器，沿灰板由左向右設定放射率。兩次試拍後右圖用暖色標自發輻射，藍色標反射。",
+      gesture:"拖左溫控或點灰板改放射率。橫拖任一讀數下的藍點，向右加大反射率，溫控會自選最接近該筆原讀數的檔位。試拍比對另一筆。",
       action:"更換黑壁",
-      aim(x,y,_,g){return g.x<84?[0,pick((165-y)/10,15)]:g.x<288?[1,pick((x-107)/17,10)]:null},
+      aim(x,y,_,g){
+        const [t,e]=g.values;
+        if(g.x>=19&&g.x<=79&&g.y>=10&&g.y<=186)return [0,pick((165-y)/10,15)];
+        if(g.x>=92&&g.x<=278&&g.y>=38&&g.y<=157)return [1,pick((x-107)/17,10)];
+        const j=+(g.y>=129),w=j?b:a;
+        if(Math.hypot(g.x-(304+160*(1-e)),g.y-81-100*j)>23)return null;
+        const step=pick(10*e-1-(x-g.x)/16,10),level=read(t,e,w);
+        // Keep this camera exposure as close as possible while varying
+        // reflectance. The other wall measurement breaks the ambiguity.
+        let best=Infinity,temperature=0;
+        for(let i=0;i<15;i++){
+          const error=Math.abs(read(200+25*i,(1+step)/10,w)-level);
+          if(error<best){best=error;temperature=i;}
+        }
+        return [[0,temperature],[1,step]];
+      },
       judge([t,e]){
         const x=read(t,e,a),y=read(t,e,b),ok=Math.abs(x-p)+Math.abs(y-q)<1e-7;
         return [ok,"熱像讀數 "+F(x)+"、"+F(y)+"。"+(ok?"兩次反射差和板溫都重建了。":Math.abs(x-y-p+q)>1e-7?"兩筆差值還不對。調放射率會改變反射率。":x<p?"反射率合適，板自身輻射不足。":"反射率合適，板溫要再低一些。")];
@@ -940,22 +1065,30 @@
       motion:{ms:3100,labels:["累積第一張熱像","分看自發光與反光","比對換壁後讀數"]},
       draw({L,C,R,P,A,W,blue,gold,red,dim,bg,steel,ink},[t,e],tested,replay=1){
         const y=165-(t-200)*.4;
+        for(let i=0;i<15;i++)L(i%5?35:28,165-10*i,43,165-10*i,dim,1.5);
         R(44,23,12,151,steel);R(44,y,12,174-y,red);R(29,y-6,42,12,gold,bg);
         R(94,40,182,116,"#283748",dim);
         for(let i=0;i<10;i++){
           R(100+i*17,47,15,101,i<e*10?"#101b26":dim);
-          if(i<e*10)R(103+i*17,55,9,84,"rgba(255,136,122,"+(.12+.6*(t-200)/350)+")");
+          if(i<e*10)R(103+i*17,55,9,84,"rgba(255,136,122,"+(.13+.6*(t/550)**4)+")");
         }
         W(184,21,t+" K",red,18);W(184,176,"ε = "+e,ink,17);
         [a,b].forEach((w,i)=>{
-          const z=66+i*83,s=read(t,e,w),warm=e*(t/100)**4;
-          W(377,z-26,w+" K",dim,17);
+          const z=36+i*100,s=read(t,e,w),warm=e*(t/100)**4;
+          W(377,z-21,w+" K",dim,17);
+          L(304,z+45,448,z+45,steel,3);
+          for(let j=0;j<10;j++)C(304+16*j,z+45,2,dim);
+          const x=304+160*(1-e);
+          L(304,z+45,x,z+45,blue,3);C(x,z+45,7,blue,ink,1.5);
           R(302,z-9,151,18,bg,steel);
           if(tested){
             const part=clamp(2*replay-i,0,1),k=151*part/Math.max(80,read(t,e,b));
             R(302,z-9,warm*k,18,red,"none",0);
             R(302+warm*k,z-9,Math.max(0,(s-warm)*k),18,blue,"none",0);
-            if(part===1)W(377,z+22,F(s),ink,17);
+            if(part===1){
+              W(339,z+21,F(warm),red,17);
+              W(417,z+21,"+"+F(Math.max(0,s-warm)),blue,17);
+            }
           }
         });
       }
@@ -1112,6 +1245,7 @@
 
   kit.field("string-wave-speed","用一段弦消掉接縫回波",v=>{
     const [a,b,T,f]=[[1,16,40,125],[9,1,30,100],[4,9,60,250]][v];
+    const X=d=>53+6.8*d;
     const read=(m,d)=>{
       const c=Math.sqrt(1000*T/m),angle=4*pi*f*d/(100*c);
       const u=(Math.sqrt(a)-Math.sqrt(m))/(Math.sqrt(a)+Math.sqrt(m));
@@ -1124,26 +1258,43 @@
       hint:"四分之一波匹配需要中段線密度為兩側的幾何平均。先由 v＝√(張力/線密度) 算中段波速，再讓來回路程等於奇數個半波長。",
       why:"兩道接縫的反射強度要匹配，回程還要多走半個週期才能相消。若頻率加倍，中段不變，回到左側的反射還會抵銷嗎？",
       axes:[{label:"中段線密度（g/m）",choices:range(1,9),start:1,rail:true},{label:"接段長度（cm）",choices:range(5,45),start:10,rail:true}],
-      gesture:"點底下一排弦材換粗細，拖金色接縫伸縮中段。試振後看中段往返的相位與總反射能量。",
+      gesture:"從下方弦輪抽出弦，拖到上方刻尺決定接段終點。點弦輪只換材質，拉金色接縫只改長度。量回波時看指針繞了多少圈。",
       action:"量測回波",
-      aim(x,y,_,g){return g.y>=133?[0,pick((x-47)/48,9)]:[1,pick((x-88)/6-5,41)]},
+      aim(x,y,_,g){
+        if(g.first){
+          const j=pick((g.x-47)/48,9);
+          if(g.y>=130&&g.y<=194&&Math.abs(g.x-47-48*j)<=22)g.spool=j;
+          if(g.y>=42&&g.y<=118&&Math.abs(g.x-X(g.values[1]))<=30)g.splice=true;
+        }
+        if(g.splice)return [1,pick(g.values[1]-5+(x-g.x)/6.8,41)];
+        if(g.spool==null)return null;
+        return y<=117?[[0,g.spool],[1,pick((x-X(5))/6.8,41)]]:[[0,g.spool],[1,g.values[1]-5]];
+      },
       judge([m,d]){
         const [c,q,p]=read(m,d),zero=p<1e-8,ok=zero&&q<2*pi;
         return [ok,"中段 "+F(c)+" m/s，反射 "+(100*p*p).toFixed(3)+"%。"+(ok?"最短接段消除了反射。":zero?"反射已消失，還有更短的等效長度。":m*m!==a*b?"先匹配線密度。左段比中段應等於中段比右段。":"線密度已合適。比較接段長和弦上的四分之一波長。")];
       },
       motion:{ms:3150,labels:["以左接點為基準","累計至右接點","核算穩態回波"]},
       draw({L,C,R,P,A,W,blue,gold,mint,dim,bg,steel,ink},[m,d],tested,replay=1){
-        const x=88+d*6,[c,q,p]=read(m,d);
-        L(22,78,88,78,blue,3.7*Math.sqrt(a));
-        L(88,78,x,78,mint,3.7*Math.sqrt(m));
+        const x=X(d),[c,q,p]=read(m,d);
+        L(9,78,X(0),78,blue,3.7*Math.sqrt(a));
+        L(X(0),78,x,78,mint,3.7*Math.sqrt(m));
         L(x,78,369,78,blue,3.7*Math.sqrt(b));
-        C(88,78,8,dim,bg);R(x-7,61,14,34,gold,bg);
-        A(24,44,76,44,blue,3);
+        C(X(0),78,8,dim,bg);R(x-7,61,14,34,gold,bg);
+        A(8,44,42,44,blue,3);
+        L(X(0),56,X(45),56,dim,1.5);
+        for(let n=0;n<=45;n++)L(X(n),56,X(n),n%5?53:48,n%5?steel:dim,1.3);
+        P([[x-5,47],[x,55],[x+5,47]],gold,1,gold,true);
+        if(!tested){
+          W(222,25,d+" cm",gold,17);
+          P([[47+48*(m-1),135],[47+48*(m-1),114],[X(0),114],[X(0),89]],mint,1.7);
+          C(X(0),114,4,mint,bg);
+        }
         C(421,76,34,bg,steel);
         if(tested){
-          const pos=88+(x-88)*(1-Math.abs(2*replay-1));
+          const pos=X(0)+(x-X(0))*(1-Math.abs(2*replay-1));
           const h=replay<.5?66:90,angle=q*replay;
-          L(88,66,Math.min(1,replay*2)*(x-88)+88,66,mint,2);
+          L(X(0),66,Math.min(1,replay*2)*(x-X(0))+X(0),66,mint,2);
           if(replay>=.5){L(x,66,x,90,mint,2);L(x,90,pos,90,mint,2)}
           C(pos,h,5,ink,bg);
           A(421,76,421+30*Math.cos(angle),76-30*Math.sin(angle),mint,3);
@@ -1155,8 +1306,9 @@
         }
         for(let i=1;i<=9;i++){
           const h=47+(i-1)*48;
-          R(h-20,140,40,42,i===m?steel:bg,i===m?mint:dim);
-          L(h-13,152,h+13,152,mint,2.3*Math.sqrt(i));W(h,169,i,ink,17);
+          C(h,148,17,i===m?"#174a47":"#1b3247",i===m?mint:dim,2);
+          C(h,148,6+2*Math.sqrt(i),"none",mint,1.35*Math.sqrt(i));
+          C(h,148,3,dim,bg);W(h,181,i,i===m?mint:ink,17);
         }
       }
     };
@@ -1216,10 +1368,21 @@
       prompt:"圓面光源前 20 cm 處有直徑 4 cm 的不透明圓片，三面平行同軸。改光源直徑和圓片到屏的距離，使本影直徑 "+inner+" cm，含半影的外徑 "+outer+" cm。",
       hint:"光源上下緣分別沿圓片同側與對側邊緣射向屏幕。把這兩組直線延長，用相似三角形比較兩種影徑的和與差。",
       why:"本影可隨屏距擴大、維持或縮小，取決於光源和圓片誰較大。若把光源縮到一點，兩種影徑有何關係？",
-      axes:[{label:"光源直徑（cm）",choices:range(2,10,2),start:1},{label:"圓片到屏（cm）",choices:range(5,40),start:10,rail:true}],
-      gesture:"拉左端發光圓盤的上下緣改直徑，沿光軸滑動右側白屏。試照後深色段是本影，半影介於兩組邊界之間。",
+      axes:[{label:"光源直徑（cm）",choices:range(2,10,2),start:3},{label:"圓片到屏（cm）",choices:range(5,40),start:10,rail:true}],
+      gesture:"拖屏旁白環，讓遮片到屏幕的距離跟著影界中線移動。上下拉金色光源，檢查兩界如何一近一遠。也可以左右移屏。",
       action:"劃影界",
-      aim(x,y,_,g){return g.x<125?[0,pick(Math.abs(y-100)/5-1,5)]:[1,pick((x-174)/6.5-5,36)]},
+      aim(x,y,_,g){
+        const [d,b]=g.values;
+        if(g.x<102&&Math.abs(g.y-100)<=44)return [0,pick(Math.abs(y-100)/5-1,5)];
+        // Mean of the two edge rays = projection of the source centre.
+        // This remains a ray construction even beyond the umbra's tip.
+        const side=g.y<100?-1:1;
+        if(Math.hypot(g.x-X(b)-18,g.y-100-side*(10+.5*b))<15){
+          return [1,pick(b-5+side*(y-g.y)/5,36)];
+        }
+        if(g.x<153||g.y<12||g.y>191)return null;
+        return [1,pick((x-174)/6.5-5,36)];
+      },
       judge([d,b]){
         const [u,w]=size(d,b),ok=Math.abs(u-inner)+Math.abs(w-outer)<1e-8;
         return [ok,"本影 "+F(Math.max(0,u))+" cm、外徑 "+F(w)+" cm。"+(ok?"兩道影界都準確。":u<=0?"本影已收束，縮小光源或移近屏幕。":Math.abs(u+w-inner-outer)>1e-8?"先調屏距，兩影徑的平均值不受光源大小影響。":"屏距已對。改變光源大小，讓半影寬度吻合。")];
@@ -1247,6 +1410,16 @@
           R(x-6,100-2.5*w,12,5*w,dim,"none",0);
           if(u>0)R(x-6,100-2.5*u,12,5*u,bg,"none",0);
         }
+        for(const s of [-1,1]){
+          const mid=100+s*(10+.5*b);
+          L(44,100,174,100+10*s,dim,1.25,true);
+          L(174,100+10*s,x,mid,dim,1.25,true);
+          L(x+5,mid,x+18,mid,ink,1.6);
+          C(x+18,mid,5.5,bg,ink,1.8);
+          if(tested&&replay===1){
+            for(const n of [u,w])C(x,100+s*2.5*n,3.5,n===u?blue:gold,bg);
+          }
+        }
         R(169,90,10,20,steel,ink);
         W(106,41,d+" cm",gold,17);W(108,165,20+" cm",dim,17);
         W(174,165,b+" cm",ink,17);
@@ -1262,18 +1435,66 @@
       prompt:"水平細光束從高 0 通過焦距 +20、−10 cm 的兩鏡，鏡距 10 cm。上下移鏡心，讓光在第二鏡後 10、20 cm 高度為 "+a+"、"+b+" mm。向上為正。",
       hint:"近軸時，出射斜率等於入射斜率減掉（光線高度−鏡心高度）除以焦距。先由兩個目標往回找光線在第二鏡的高度。",
       why:"偏移鏡心會改變光束方向。兩片鏡心若同時移動相同距離，出射光的斜率和整條光路的位置會各自怎麼改變？",
-      axes:[{label:"凸透鏡中心（mm）",choices:range(-5,5),start:3,rail:true},{label:"凹透鏡中心（mm）",choices:range(-5,5),start:6,rail:true}],
-      gesture:"上下拉藍色凸透鏡和金色凹透鏡。右側白圈標兩個測高位置的目標。試照後看兩次轉折，縱向放大。",
+      axes:[{label:"凸透鏡中心（mm）",choices:range(-5,5),start:5,rail:true},{label:"凹透鏡中心（mm）",choices:range(-5,5),start:6,rail:true}],
+      gesture:"抓住左邊偏心輪的圓點轉動，藍輪調凸透鏡、金輪調凹透鏡。上下拖白色連桿可同升同降。試照看兩個白圈的光高，縱向已放大。",
       action:"追蹤光軸",
-      aim(x,y,_,g){return g.x>291?null:[g.x<170?0:1,pick((100-y)/3.6+5,11)]},
+      aim(x,y,_,g){
+        const [c,d]=g.values;
+        if(g.first){
+          const i=+(g.y>=100),cy=i?148:52;
+          if(Math.abs(g.x-124)<=20&&Math.abs(g.y-(100-4.5*(c+d)))<=24)g.joint=true;
+          else if(g.x>=29&&g.x<=105&&Math.abs(Math.hypot(x-55,cy-y)-42)<=18){
+            g.cam=i;g.phase=Math.asin(g.values[i]/5);g.last=Math.atan2(cy-y,x-55);
+            // A grip close to the pin follows the pointer angle directly.
+            // Elsewhere on the rim use relative rotation without a jump.
+            g.pin=Math.abs(g.last-g.phase)<.14;
+          }
+        }
+        if(g.joint){
+          const dz=clamp(Math.round((g.y-y)/9),-5-Math.min(c,d),5-Math.max(c,d));
+          return [[0,c+5+dz],[1,d+5+dz]];
+        }
+        if(g.cam==null)return null;
+        const dy=(g.cam?148:52)-y,dx=x-55,a=Math.atan2(dy,dx);
+        if(g.pin){
+          if(Math.hypot(x-g.x,y-g.y)<4)return [g.cam,g.values[g.cam]+5];
+          g.last=g.phase;g.pin=false;
+        }
+        if(Math.hypot(dx,dy)<9)g.last=null;
+        else{
+          if(g.last!=null){
+            const delta=Math.atan2(Math.sin(a-g.last),Math.cos(a-g.last));
+            if(Math.abs(delta)<.92*pi)g.phase=clamp(g.phase+delta,-pi/2,pi/2);
+          }
+          g.last=a;
+        }
+        return [g.cam,pick(5+5*Math.sin(g.phase),11)];
+      },
       judge([c,d]){
         const [,h,u,w]=path(c,d),ok=Math.abs(u-a)+Math.abs(w-b)<1e-8;
         return [ok,"兩道光高 "+u+"、"+w+" mm。"+(ok?"光束位置與斜率都吻合。":Math.abs(h-2*a+b)>1e-7?"把兩白圈連線向左延伸，先調凸透鏡使光到達第二鏡所需高度。":"入射到第二鏡的高度對了，只調凹透鏡改變方向。")];
       },
-      motion:{ms:2900,mid:0.4716981132075472,labels:["水平光束入射","第二鏡再次折射","核對兩處光高"]},
+      motion:{ms:2900,mid:0.42295081967213116,labels:["水平光束入射","第二鏡再次折射","核對兩處光高"]},
       draw({L,C,R,P,W,blue,gold,mint,dim,steel,ink,bg},[c,d],tested,replay=1){
-        const [z,m,u,w]=path(c,d),at=x=>110+x*112;
-        L(19,100,459,100,dim,1.5,true);
+        const [z,m,u,w]=path(c,d),at=x=>178+x*88;
+        L(121,100,459,100,dim,1.5,true);
+        // 凸輪偏心量的鉛直投影決定升降量，刻度並非等角分布。
+        for(let i=0;i<2;i++){
+          const h=i?d:c,cy=i?148:52,color=i?gold:blue;
+          const tip=(n,r=42)=>[55+r*Math.sqrt(1-(n/5)**2),cy-r*n/5];
+          C(55,cy,47,"#142a43",steel,2);
+          L(55,cy-42,55,cy+42,dim,1.5,true);
+          for(let n=-5;n<=5;n++)L(...tip(n,35),...tip(n,45),n?dim:ink,1.7);
+          L(55,cy,...tip(h),color,4);
+          C(55,cy,5,dim,bg);C(...tip(h),7,color,ink);
+          L(14,cy,31,cy,color,3);
+          if(!i)L(22,cy-8,22,cy+8,color,3);
+        }
+        const joint=100-4.5*(c+d);
+        L(124,22,266,22,steel,3);L(124,22,124,161,steel,3);
+        L(178,22,178,36,steel,3);L(266,22,266,36,steel,3);
+        R(114,joint-12,20,24,ink,bg);
+        for(const i of [-1,0,1])L(119,joint+i*4,129,joint+i*4,steel,1.8);
         [c,d].forEach((h,i)=>{
           const x=at(i),y=Y(h),color=i?gold:blue;
           L(x,36,x,163,steel,5);
@@ -1281,8 +1502,8 @@
           P([...line(16,t=>side(2*t-1,-1)),...line(16,t=>side(1-2*t,1))],color,2,color+"25",true);
           C(x,y,5,color);W(x,176,h+" mm",color,17);
         });
-        const front=tested?22+424*replay:110;
-        L(22,100,Math.min(front,110),100,mint,3);
+        const front=tested?137+305*replay:178;
+        L(137,100,Math.min(front,178),100,mint,3);
         for(const [i,t] of [a,b].entries()){
           const x=at(i+2);L(x,16,x,184,steel,2);C(x,Y(t),8,"none",ink,2.4);
         }
@@ -1290,7 +1511,7 @@
           const ys=[z,m,u,w];
           for(let i=1;i<=3;i++){
             if(front<at(i-1))break;
-            const h=ys[i-1],part=clamp((front-at(i-1))/112,0,1);
+            const h=ys[i-1],part=clamp((front-at(i-1))/88,0,1);
             L(at(i-1),Y(h),Math.min(at(i),front),Y(h+part*(ys[i]-h)),mint,2.8);
             if(part===1)C(at(i),Y(ys[i]),4,mint,bg);
           }

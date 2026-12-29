@@ -62,7 +62,14 @@
       const z=i?44:-44,p=j=>[X((j-9)/2),80,z],x=X(q[i]);
       k.box(p(2*q[i]+9),14,14,16,i?"hot":"mint");
       disc(k,x,80,0,3.8,91,i?"hot":"mint");
-      rail(k,i,i?"棚右扣":"棚左扣",19,2*q[i]+9,p);
+      const scope=j=>{
+        const ratio=i?.55:1;
+        return [240+21*(j-9)*ratio,164-84*ratio,z*ratio];
+      };
+      const ring=scope(2*q[i]+9);
+      k.rod([240,164,0],[x,80,z],1.5,i?"hot":"mint");
+      k.hoop(ring,8,2.5,i?"hot":"mint");
+      rail(k,i,i?"右雨線內環":"左雨線外環",19,2*q[i]+9,scope);
       if(sent&&2*t>i){
         const f=clamp(2*t-i),u=((i?hi:lo)-wind)/2,c=a<b&&a<=u&&b>=u?"glow":"laser";
         const point=[X(f*u),164-84*f,0];
@@ -78,7 +85,7 @@
     const f=sent?clamp(2*t):0,g=sent?clamp(2*t-1):0;
     const at=stop*(f*(2-f)-(back?g*g:0));
     const p=(s,h=0,z=0)=>[54+56*s-.6*h,200-42*s-.8*h,z];
-    const dial=(n,r=53)=>[378+r*cos(rad(150+40*n)),114+r*sin(rad(150+40*n)),24];
+    const photo=n=>[446-27*n,141,10];
     k.box([237,232,0],447,15,132,"dark");
     k.beam(p(-.3,-6),p(4.28,-6),12,83,"steel");
     for(const j of [.2,2.1,4]){
@@ -92,15 +99,15 @@
     const [x,y,z]=flag(5*d-1);
     k.rod([x,y+13,z],[x,y-25,z],2,"chrome");
     k.prism([[x,y-25],[x-19,y-19],[x,y-13]],z,3,"hot");
-    k.box([378,182,0],22,87,26,"slate");
-    disc(k,378,114,0,69,31,"slate");disc(k,378,114,16,63,5,"dark");
-    for(let j=0;j<=30;j++)k.rod(dial(j/5,58),dial(j/5,63),j%5 ? .8 : 1.6,"steel");
-    k.rod([378,114,24],dial(w),2,"blue");k.ball(dial(w),5,"blue");
-    if(f===1){
-      const [x,y]=dial(back*g,58);
-      k.rod([378,114,29],[x,y,29],1.85,"glow");
-      k.ball([x,y,29],3.7,"glow");
-    }
+    k.box([365,163,-7],188,15,70,"slate");
+    k.rod([286,140,-6],[451,140,-6],2.3,"chrome");
+    for(const x of [295,434])k.box([x,198,-18],16,59,33,"steel");
+    for(let i=0;i<=30;i++)k.box([446-5.4*i,159,22],1.7,3,i%5?8:17,"chalk");
+    k.box([446,141,-6],19,20,15,"steel");
+    k.box(photo(w),18,20,12,"blue");k.ball([photo(w)[0],141,17],4,"chalk");
+    k.rod([446,111,8],[photo(w)[0],111,8],1.45,"ray");
+    for(const n of [w,0])k.rod([photo(n)[0],110,8],[photo(n)[0],131,8],1.3,"ray");
+    if(sent&&t===1&&back)k.ball([photo(back)[0],141,27],6.5,"glow");
     if(sent){
       const speed=u*(1-f)-back*g;
       if(abs(speed)>.1)k.arrow(p(at,28,25),p(at+.106*speed,28,25),2.25,"glow");
@@ -110,8 +117,7 @@
         k.arrow(p(stop-.3,-1,48),p(stop-.3-.6*g,-1,48),2,"hot");
       }
     }
-    disc(k,378,114,23,5,8,"chrome");
-    rail(k,0,"最高點旗",20,d*5-1,flag);rail(k,1,"回程指針",31,w*5,i=>dial(i/5));
+    rail(k,0,"最高點旗",20,d*5-1,flag);rail(k,1,"第二次曝光",31,w*5,i=>photo(i/5));
   });
 
   solid("field-stacked-block-friction",(k,{v,q,sent,t})=>{
@@ -134,6 +140,12 @@
     k.box(pin(5+2*p),15,17,12,"blue");
     k.rod([X(p),127,-61],[X(p),127,-16],1.25,"ray");
     k.box(eye(24+8*z),12,23,18,"hot");
+    if(!sent){
+      // Sight from the initial body mark to its predicted table mark.
+      k.rod([X(p),115,16],[X(p),115,45],1.5,"mint");
+      k.rod([X(p),115,45],[X(z),144,64],1.4,"mint");
+      k.ball([X(p),115,45],3.3,"glow");
+    }
     for(let i=0;i<=48;i++)k.box([X((i-24)/8),163,74],1.1,3,i%2?3:8,i%4?"steel":"chalk");
     k.rod([X(z),149,65],[X(z),149,38],1.5,"sun");
     k.arrow([block,100,3],[block+10*(u-3*a*s),100,3],2.3,"ray");
@@ -172,6 +184,16 @@
       if(sent&&T[j]<=0){
         k.path(arc(20,z=>[p+z*(163-p),52+30*h*z+53*z*(1-z),0]),1.9,active);
       }else k.rod([p,52,0],[163,H,0],2.1,active);
+    }
+    const mid=(s,i,j)=>[163+15*((i-8)/4+3*s),52+15*(.75+j/4),3];
+    for(const s of [-1,1]){
+      const at=mid(s,4*x+8,4*h-3),p=(i,j)=>[...mid(s,i,j),i,j];
+      if(!sent)k.hoop(at,6.3,2,s<0?"blue":"hot");
+      k.pad(s<0?"左繩中點":"右繩中點",at,"a0",[p(0,0),p(16,0),p(16,12),p(0,12)],{second:1});
+    }
+    if(!sent)for(const wind of [lo,hi]){
+      const at=i=>[163-30*h*wind*i/W,52+30*h*(1-i),-4];
+      for(let i=0;i<10;i+=2)k.rod(at(i/10),at((i+1)/10),1.16,"chrome");
     }
     k.ball([163,H,0],6,"chrome");
     k.rod([163,H+4,0],[163,H+17,0],8,"brass",19);
@@ -218,13 +240,15 @@
         if(f===1)k.arrow([x,105,30],[x,j?150:62,30],2.8,"glow");
       }
     }
+    for(let i=0;i<11;i++)k.rod([x+16,Y(i+2),19],[x+(i%5?21:26),Y(i+2),19],1,i<=d-2?"mint":"steel");
+    k.box([x,49,25],13,19,8,"mint");
     k.rod([x,56,0],[x,Y(d),0],7,"chrome");
     k.rod([x,Y(d)-4,0],[x,Y(d)+4,0],18,"brass");
     k.rod([x,148,0],[x,156,0],18,"steel");
     k.coil([x,Y(d)+4,0],[x,148,0],12,6,2.1,"mint");
     k.box([x,163,26],17,22,10,"blue");k.box([x,Y(d),19],11,10,9,"brass");
     rail(k,0,"彈簧柱座",9,p-1,i=>[X(i+1),163,26]);
-    rail(k,1,"上壓帽",11,d-2,i=>[x,Y(i+2),19]);
+    rail(k,1,"上壓帽",11,d-2,i=>[x,Y(i+2),24]);
   });
 
   solid("field-momentum-cons",(k,{v,q,sent,t})=>{
@@ -305,14 +329,21 @@
       if(sp>lo+1e-8&&hi>lo+1e-8)k.path(arc(22,z=>point(lo+z*(min(hi,sp)-lo))),2.55,c);
       k.rod([X(hi),70,-7],[X(hi),190,-7],1.2,"chrome");
     }
+    if(!sent){
+      k.path(arc(24,z=>[X(6*z),190-.54*first(6*z),-6]),1.1,"steel");
+      k.path(arc(24,z=>point(a*z)),2.25,"sun");
+      k.ball(point(a),5.5,"hot");
+      if(d)k.rod(point(a),point(b),2.3,"glow");
+      k.ball(point(b),4,"ray");
+    }
     k.ball(point(sp),4.9,"chalk");
     rail(k,0,"一級分離環",17,4*a-8,ring);
-    rail(k,1,"二級點火條",13,4*d,bar);
+    rail(k,1,"無推力滑行終點",13,4*d,j=>[X(a+j/4),190-.54*(first(a)-5*j/4),-5]);
   });
 
   solid("field-crumple-zone",(k,{v,q,sent,t})=>{
     k.view(-17,26,[228,126,0],462);
-    const [d,r]=q,press=sent?clamp(2*t):0,release=sent&&d>r?clamp(2*t-1):0;
+    const [d,r]=q,press=sent?clamp(2*t):1,release=d>r?(sent?clamp(2*t-1):1):0;
     const X=x=>130+7.8*x,front=X(d*press-(d-r)*release),rear=414;
     runway(k,33,428,163,0);
     k.box([231,201,0],437,13,159,"dark");k.box([427,130,0],21,127,104,"slate");
@@ -338,6 +369,11 @@
         k.rod([x,h-3,z],[x,h-(j%5?5:11),z],1.2,j%5?"brass":"chalk");
       }
       rail(k,i,i?"回彈終點":"最深行程",n,q[i]-(i?0:5),at);
+    }
+    if(!sent&&d>r){
+      const x=X(d),u=X(r);
+      k.rod([x,84,-31],[x,84,31],2.1,"mint");
+      k.arrow([x,75,21],[u,75,21],2.15,"sun");
     }
     if(sent){
       const load=[160,100,200][v]*press*(1-release);
@@ -461,6 +497,10 @@
       k.path([P(0,0,14),at(pen,14),P(d,0,14)],1.7,"dark");
       k.rod(at(pen),at(pen,11),1,"dark",4);
       k.rod(at(pen,11),at(pen,67),4,"mint");
+      const first=d===4?1:0;
+      const position=i=>P(c,sqrt((2+i*.25)**2-c*c),22);
+      const points=run(11-first,j=>[...position(j+first),j+first,0]);
+      k.slide("短軸頂點筆尖",position(2*l-8),"a1",points);
     }else if(sent)k.rod(P(0,0,14),P(l*t,0,14),1.4,"laser");
     k.box([416,161,0],77,23,281,"slate");
     k.rod([416,149,-74],[416,119,-74],26,"brass");
@@ -567,7 +607,9 @@
       k.hoop([378,114,18],8.7*d,1.55,"hot");
     }
     rail(k,0,"套筒主尺",11,2*h,j=>[155+14*(j/2+b*.01),151,18]);
-    rail(k,1,"轉套環刻",50,b,at);
+    const count=round(100*diameter),lo=max(0,count-24),hi=min(549,count+24);
+    const steps=run(hi-lo+1,i=>[...at((lo+i)%50),(lo+i)%50,Math.floor((lo+i)/50)]);
+    k.slide("轉套連動進位",at(b),"a1",steps,{second:0});
   });
 
   solid("field-rope-over-edge",(k,{v,q,sent,t})=>{
@@ -596,6 +638,17 @@
       }
       rail(k,i,i?"右端繩頭":"左端繩頭",8,2*d-1,at);
     }
+    const a=2*l-1,b=2*r-1;
+    const paired=(label,from,to,at,step)=>{
+      const points=run(to-from+1,j=>[...at(from+j),...step(from+j)]);
+      if(points.length>1)k.slide(label,at(0),"a0",points,{second:1});
+    };
+    k.hoop([240,h,38],9,3,"brass");
+    const lever=78+12*(l+r);
+    k.rod([240,90,38],[240,174,38],2,"steel");
+    k.ball([240,lever,38],8,"hot");
+    paired("繩上移位環",max(a-7,-b),min(a,7-b),j=>[240+18*j,h,38],j=>[a-j,b+j]);
+    paired("雙端伸縮桿",-min(a,b),7-max(a,b),j=>[240,lever+12*j,38],j=>[a+j,b+j]);
     if(sent&&t>.5){
       if(l!==r)k.arrow([240,h-17,38],[240+35*(r-l)*(2*t-1),h-17,38],2.5,"hot");
       else k.hoop([240,h-17,38],9,2*(2*t-1),"hot");
@@ -606,7 +659,7 @@
     k.view(23,48,[233,148,1],496);
     const [p,h,n]=q,[a,b,c]=[[7,4,4],[2,10,6],[3,7,-3]][v],x=a-b;
     const P=(d,y,l=0)=>[188+17*d,156-l,-17*y];
-    k.rod([188,181,0],[188,157,0],159,"slate");
+    k.rod([188,181,0],[188,157,0],145,"slate");
     k.rod([188,157,0],[188,156,0],128,"dark");
     for(let i=-5;i<=5;i++){
       k.rod(P(-5,i),P(5,i),.85,"steel");k.rod(P(i,-5),P(i,5),.85,"steel");
@@ -617,13 +670,18 @@
     k.hoop(P(0,0,8),7,2.6,"brass",[0,1,0]);
     k.rod(P(p,h,2),P(p,h,13),6,"mint");
     for(const [u,w]of [[a,0],[-b,0],[0,c]])k.arrow(P(0,0,18),P(.68*u,.68*w,18),2.5,"blue");
-    const xStop=i=>P(i-5,6.7,5),yStop=i=>P(6.7,i+1,5),load=i=>[409,202-i*12,18];
-    k.box([409,131,-3],63,177,27,"slate");k.box([409,227,0],85,18,78,"dark");
-    for(const [i,p,n,j]of [[0,xStop,11,q[0]+5],[1,yStop,5,h-1],[2,load,13,q[2]]]){
-      k.rod(p(0),p(n-1),3,"chrome");k.box(p(j),18,13,14,i===2?"hot":"mint");
-      rail(k,i,["槽孔橫標","槽孔縱標","正向力標針"][i],n,j,p);
-    }
-    for(let i=0;i<=12;i++)k.box([388,202-i*12,11],10,2,3,"steel");
+    const side=x*g-c*e<0?-1:1;
+    const load=i=>[407+5*i*side*g,146,5*i*side*e];
+    k.rod([407,176,0],[407,154,0],69,"slate");
+    k.rod([407,154,0],[407,153,0],65,"dark");
+    k.rod([407-54*e,151,54*g],[407+54*e,151,-54*g],4,"chrome");
+    k.rod(load(-12),load(12),1.5,"steel");
+    for(let i=-12;i<=12;i++)k.ball(load(i),i%3?1.3:2.1,"chalk");
+    k.rod(load(0),load(n),2.3,"brass");
+    k.ball(load(n),6.5,"hot");
+    const corner=(i,j)=>[...P(i-5,j+1,13),i,j];
+    k.pad("槽孔定位銷",P(p,h,13),"a0",[corner(0,0),corner(10,0),corner(10,4),corner(0,4)],{second:1});
+    rail(k,2,"壁面正向力",13,n,load);
     if(sent){
       const f=clamp(2*t-1),z=x*e+c*g,s=abs(x*g-c*e);
       const tip=P(.68*x*clamp(4*t),.68*c*clamp(4*t-1),25);
@@ -632,14 +690,15 @@
         const end=P(.68*(x+f*(z*e-x)),.68*(c+f*(z*g-c)),25);
         k.rod(tip,end,2.2,"glow");k.ball(end,4,"chalk");
         if(f===1&&abs(z)>.01)k.arrow(P(0,0,25),end,2.2,"chalk");
-        k.rod([388,202,19],[388,202-s*f*12,19],2.7,"mint");
+        k.rod(load(0),load(s*f),2.6,"mint");
+        k.hoop(load(s*f),8,1.9,"glow",[0,1,0]);
       }
     }
   });
 
   solid("field-spring-series-parallel",(k,{v,q,sent,t})=>{
     k.view(-18,15,[233,118,0],470);
-    const [g,s]=q,d=sent?[9,9,4][v]*t:0;
+    const [g,s]=q,d=sent?[9,9,4][v]*t:g;
     const plate=129+7*d,eye=111+7*max(0,d-g),hook=107+7*(d-g);
     k.box([236,221,0],447,14,122,"dark");
     for(const x of [41,244]){
@@ -666,7 +725,12 @@
       k.coil([x,78,0],[x,167,0],9,8,1.5+(i+1)/12,c);
       k.rod([x,166,0],[x,170,0],12,c);
     }
-    rail(k,0,"掛鉤間隙",8,g-1,i=>[213,107+7*(d-i-1),0]);
+    if(!sent){
+      for(let i=0;i<10;i++)k.rod([34,129+7*i,8],[48,129+7*i,8],1.1,"steel");
+      k.ball([46,plate,13],5.3,"mint");
+      k.rod([31,129,15],[246,129,15],1.3,"chalk");
+    }
+    rail(k,0,"初次接觸高度",8,g-1,i=>[46,129+7*(i+1),13]);
     rail(k,1,"備選彈簧",6,s/50-1,rack);
   });
 
@@ -831,7 +895,12 @@
       k.rod(ring(q[i]*2),[X(q[i]),Y(potential(q[i])),z],1.8,c);
       k.rod([X(q[i]),Y(potential(q[i])),z],[X(q[i]),Y(potential(q[i])),-34],1.4,c);
       k.ball([X(q[i]),Y(potential(q[i])),z],4,c);
-      rail(k,i,i?"右返測環":"左返測環",21,2*q[i],ring);
+      rail(k,i,i?"右返測環":"左返測環",21,2*q[i],j=>[X(j/2),Y(potential(j/2)),z]);
+    }
+    if(!sent){
+      const h=Y(potential(q[0]));
+      k.rod([X(q[0]),h,-22],[X(q[1]),h,-22],1.45,"mint");
+      k.rod([X(q[1]),h,-22],[X(q[1]),Y(potential(q[1])),-22],1.45,"blue");
     }
     for(const x of [X(0),X(10)])k.box([x,190,32],9,23,51,"slate");
     const [x,K]=!sent?[start,initial]:t<=.5?right(2*t):left(2*t-1);
@@ -845,9 +914,9 @@
   });
 
   solid("field-hydroelectric-power",(k,{v,q,sent,t})=>{
-    k.view(21,17,[231,124,0],475);
+    k.view(11,17,[231,124,0],475);
     const [z,T]=q,h=[10,12,8][v],head=sent?h-(h-z)*t:z;
-    const Y=a=>197-14*a,level=i=>[204,Y(i+1),73],mark=i=>[259+12*i,133,37];
+    const Y=a=>197-14*a,level=i=>[204,Y(i+1),73],mark=(i,r=40,z=-4)=>[338+r*cos(rad(-225+270*i/14)),70+r*sin(rad(-225+270*i/14)),z];
     k.box([229,217,0],436,16,172,"slate");
     k.box([119,203,0],154,12,154,"dark");
     // A 10 by 10 metre reservoir. Tailwater is the bottom datum.
@@ -870,28 +939,32 @@
     const angle=sent?turn*(h-head):0;
     for(let i=0;i<6;i++)k.rod([323,175,19],[323+21*sin(i*PI/3+angle),175+21*cos(i*PI/3+angle),19],2.1,"chrome");
     k.box([343,145,36],189,10,20,"dark");
-    k.box([343,65,-36],143,115,17,"slate");
-    for(const x of [299,369]){
+    k.box([343,65,-36],180,115,17,"slate");
+    for(const x of [274,405]){
       k.box([x,64,-26],35,102,5,"dark");
       k.rod([x,123,-36],[x,210,-36],4,"chrome");
       for(let i=0;i<=5;i++)k.box([x-12,110-i*18,-22],8,2,3,"steel");
     }
-    k.rod(mark(0),mark(14),3,"chrome");k.box(mark(T/25-2),14,17,20,"hot");
-    for(let i=0;i<15;i++)k.box([mark(i)[0],139,46],2,5,10,"steel");
+    disc(k,338,70,-20,48,13,"dark");k.hoop([338,70,-12],47,2.5,"chrome");
+    const j=T/25-2;
+    for(let i=0;i<15;i++)k.rod(mark(i,36,-11),mark(i,44,-11),1.7,i<=j?"mint":"steel");
+    k.rod([338,70,-4],mark(j),2.25,"mint");k.ball(mark(j),5,"mint");
+    k.ball([338,70,-4],4,"steel");
+    if(sent)k.rod([338,70,1],mark(-2+(j+2)*t,32,1),1.7,"chalk");
     for(const x of [257,429])k.rod([x,148,39],[x,209,39],4.5,"slate");
     if(sent){
       const m=Y((z+h)/2);
       if(t>=.5)k.rod([53,m,74],[185,m,74],1.85,"sun");
       // Match the power and energy readouts on fixed linear ranges.
       const energy=.4*(h*h-head*head),power=800*(h-z)*head/T;
-      for(const [x,ratio,c]of [[299,energy/60,"hot"],[369,power/2200,"mint"]]){
+      for(const [x,ratio,c]of [[274,energy/60,"hot"],[405,power/2200,"mint"]]){
         const tip=[x,110-90*ratio,-17];
         k.rod([x,110,-17],tip,5,c);
         k.box(tip,17,3.6,10,c);
       }
     }
     rail(k,0,"尾段水頭",h-1,z-1,level);
-    rail(k,1,"放水時限",15,T/25-2,mark);
+    rail(k,1,"放水時限",15,T/25-2,i=>mark(i));
   });
 
   solid("field-centripetal",(k,{v,q,sent,t})=>{
@@ -917,6 +990,7 @@
         k.arrow(P(d,a,height),P(d-4.375*d*w*w/15,a,height),2.35,c);
       }
     }
+    rail(k,0,"內探頭沿臂滑動",9,r-4,i=>P(2+i,a,14));
     rail(k,0,"外側探頭",9,r-4,i=>P(4+i,a));
     rail(k,1,"角速刻度",14,10*w-5,knob);
   });

@@ -12,6 +12,7 @@
 
   kit.field("e-deflection","讓兩束不同速度的電子對焦",v=>{
     const voltages=v===1?[600,300]:[200,400];
+    const slow=voltages[0]<voltages[1]?0:1,scale=1.14,screen=D=>101+15*D;
     function flight([V,D]){
       // Coordinates along the beam are in cm, vertical displacements in mm.
       const y=(i,x)=>(i?4:-4)+10*V/voltages[i]*(x<4?x*x/8:x-2);
@@ -27,13 +28,25 @@
       why:"同一電場使較慢的電子偏轉更多。若兩束的加速電壓一起加倍，怎麼移動屏幕才能維持原來的光點？",
       axes:[{label:"上板減下板（V）",choices:series(-48,48,4),rail:true,start:12},
         {label:"出板到屏 D（cm）",choices:series(4,20,2),rail:true,start:2}],
-      motion:{ms:2850,labels:["兩束同時入板","看快束先出板","在屏上量間距"]},
-      gesture:"在左側極板上下拖動換電壓，左右拉銀幕。短箭頭為電子受力，藍、金束分別從下、上出發。",
+      motion:{ms:3350,mid:.3,labels:["兩束同時入板","看快束先出板","在屏上量間距"]},
+      gesture:"拖空心準星，讓慢束瞄準屏上某點。橫移時也會重算板壓。只改屏距就拉右側銀把手，只改板壓就撥底軌。一起發射兩束核對。",
       action:"投影雙束",
-      aim(x,y,s,g){
-        if(g.first)g.plate=x<126;
-        if(g.plate)return [0,pick((100-y)/7+12,25)];
-        return [1,pick((x-88)/33-2,9)];
+      aim(x,y,[V,D],g){
+        if(g.first){
+          const u=screen(D),h=flight([V,D]).h[slow],w=81-scale*h;
+          if(x>=77&&x<=468&&y>=162)g.rail=true;
+          else if(Math.hypot(x-u,y-w)<=22)g.h=h;
+          else if(Math.abs(x-u-36)<=21&&Math.abs(y-81)<=29)g.screen=true;
+          else return null;
+        }
+        if(g.rail)return [0,pick((x-91)/15,25)];
+        if(!g.screen&&g.h==null)return null;
+        const j=pick((g.values[1]-4)/2+(x-g.x)/30,9);
+        if(g.screen)return [1,j];
+        // Invert the slow ray at the new screen plane. Vertical distance
+        // is relative to the grab, so a wide hit area cannot change V on down.
+        const diff=g.h-(y-g.y)/scale-(slow?4:-4);
+        return [[0,pick(12+diff*voltages[slow]/(40*(6+2*j)),25)],[1,j]];
       },
       judge(s){
         const {h,separation}=flight(s),volts=Math.abs(s[0]),d=s[1],goal=v===2?8:0;
@@ -45,29 +58,42 @@
           "慢束還要多偏一些。加大板壓或延長出板後的飛行。":"慢束已超過目標，降低壓差或拉近銀幕。")];
       },
       draw({P,C,L,W,R,A,mint,ink,dim,steel,bg,red,blue,gold},s,tested,progress=1){
-        const [V,D]=s,{y,separation}=flight(s),end=88+16.5*D;
-        const u=V>0?red:V<0?blue:dim,w=V>0?blue:V<0?red:dim;
-        L(16,100,454,100,steel,1.5,true);
-        R(22,76,66,7,u,"none",3);R(22,117,66,7,w,"none",3);
-        W(55,40,sign(V)+" V",u,17);
-        W(55,160,D+" cm",ink,17);
-        if(tested&&progress===1){
-          const gap=Math.abs(separation)<1e-9?0:separation;
-          W(79,185,"Δy "+gap.toFixed(2)+" mm",gap===0?mint:gap>0?blue:gold,17);
-        }
-        for(const x of [31,54,77])if(V)A(x,100+7*Math.sign(V),x,100-7*Math.sign(V),mint,1.8);
-        R(end-3,5,6,190,dim,"none",2);
-        for(let j=-5;j<=5;j++)L(end-5,100+16.5*j,end+7,100+16.5*j,ink,1.3);
-        [blue,gold].forEach((c,i)=>{
-          const point=x=>[22+16.5*x,100-1.65*y(i,x)];
-          const reach=D+4;
-          const distance=tested?Math.min(reach,reach*progress*Math.sqrt(voltages[i]/Math.min(...voltages))):4;
-          P(dots(18,t=>point(Math.min(4,distance)*t)),c,3);C(...point(0),4,c);
+        const [V,D]=s,{y,h,separation}=flight(s),end=screen(D),Y=81,reach=D+4;
+        const colors=[blue,gold],u=V>0?red:V<0?blue:dim,w=V>0?blue:V<0?red:dim;
+        const point=(i,x)=>[41+15*x,Y-scale*y(i,x)];
+        L(16,Y,465,Y,steel,1.5,true);
+        R(41,Y-10*scale-7,60,7,u,"none",3);R(41,Y+10*scale,60,7,w,"none",3);
+        W(65,22,"D "+D+" cm",ink,18);
+        if(V)for(const x of [50,71,92])A(x,Y+7*Math.sign(V),x,Y-7*Math.sign(V),mint,1.7);
+        R(end-4,7,8,148,steel,"none",3);
+        for(let j=-6;j<=6;j++)L(end-6,Y+10*scale*j,end+7,Y+10*scale*j,dim,1.7);
+        L(end+4,Y,end+36,Y,dim,3);
+        R(end+24,Y-21,24,42,dim,ink,7);
+        for(const d of [-3,3])L(end+36+d,Y-10,end+36+d,Y+10,bg,2);
+        // Both paths start together. At the middle stop the fast ray
+        // has just reached the plate edge while the slow one is inside.
+        const first=4*Math.sqrt(Math.min(...voltages)/Math.max(...voltages));
+        const span=progress<=.3?first*progress/.3:first+(reach-first)*(progress-.3)/.7;
+        colors.forEach((c,i)=>{
+          const distance=tested?Math.min(reach,span*Math.sqrt(voltages[i]/voltages[slow])):4;
+          P(dots(18,t=>point(i,Math.min(4,distance)*t)),c,2.5);C(...point(i,0),3.5,c);
           if(tested){
-            if(distance>4)L(...point(4),...point(distance),c,2.5);
-            C(...point(distance),i?3:5,c,bg,1);
-          }
+            if(distance>4)L(...point(i,4),...point(i,distance),c,2.5);
+            C(...point(i,distance),i?3.2:5.6,c,bg,1);
+          }else if(i===slow)L(...point(i,4),...point(i,reach),c,1.8,true);
         });
+        const y0=Y-scale*h[slow],c=colors[slow];
+        C(end,y0,10,"none",c,2.6);
+        for(const d of [-1,1])L(end+8*d,y0,end+15*d,y0,c,2.4);
+        const gap=Math.abs(separation)<1e-9?0:separation;
+        W(77,136,"Δy "+(tested&&progress===1?gap.toFixed(2):"?")+" mm",mint,17);
+        W(40,179,sign(V)+" V",V?u:ink,18);
+        L(91,179,451,179,steel,4);
+        for(let j=-12;j<=12;j++){
+          const x=271+15*j,r=j%3?3:8;
+          L(x,179-r,x,179+r,j<0?blue:j>0?red:ink,2.6);
+        }
+        R(264+15*V/4,166,14,26,V?u:dim,ink,4);
       }
     };
   });
@@ -361,7 +387,9 @@
     const gain=(u,c)=>-10*Math.log10(1+(u/c)**2);
     const phase=(u,[c,t])=>-Math.atan(u/c)*180/pi-.36*u*t;
     const wrap=a=>((a%360+540)%360)-180;
-    const X=u=>24+68*Math.log2(u/250);
+    const cut=[250,500,1000,2000,4000];
+    // H = 1 / (1 + i f/fc). Its tip traces the lower semicircle.
+    const tip=c=>{const r=f/c;return [21+154/(1+r*r),56+154*r/(1+r*r)];};
     return {
       prompt:"一階低通串接純延遲。"+f+" Hz 測得 "+target[0]+" dB、"+target[1]+"°。"+
         "250 Hz 相位 "+target[2]+"°。重建兩項參數，角度按整圈折返，讀值各 ±0.02。",
@@ -369,14 +397,21 @@
       why:"同一頻率相差整圈的延遲無法區分。為什麼較低頻率能幫忙確認高頻訊號繞了幾圈？",
       axes:[{label:"fc (Hz)",choices:[250,500,1000,2000,4000]},
         {label:"延遲（ms）",choices:series(0,1,.125),rail:true}],
-      motion:{ms:3750,labels:["從 250 Hz 起掃","量高頻增益與相移","返回低頻辨圈數"]},
-      gesture:"拖左圖金點改截止頻率，轉右圖 250 Hz 相位針改延遲。右針從水平順時針量落後角。回放中藍針隨掃頻移動。",
+      motion:{ms:3700,labels:["由振幅看低通","追高頻波峰","換低頻辨圈數"]},
+      gesture:"沿半圓選低通的箭頭。再左右拖波形，兩列會平移相同時間。灰線只經低通，彩線另加延遲。底下金尺全長為 1 ms。",
       action:"雙頻取樣",
-      aim(x,y,[c],g){
-        if(g.first)g.part=x<318?0:1;
-        if(!g.part)return [0,pick((x-24)/68,5)];
-        const lag=Math.atan2(Math.max(0,y-89),x-396)*180/pi;
-        return [1,pick((lag+phase(250,[c,0]))/11.25,9)];
+      aim(x,y,s,g){
+        if(g.first){
+          if(x<203)g.arc=true;
+          else if(x>=208&&x<=470&&y>=166)g.tape=true;
+          else if(x>=211&&x<=470&&(Math.abs(y-62)<32||Math.abs(y-141)<31))g.wave=true;
+          else return null;
+        }
+        if(g.wave)return [1,pick(8*g.values[1]+(x-g.x)/28,9)];
+        if(g.tape)return [1,pick((x-224)/28,9)];
+        if(!g.arc)return null;
+        const d=cut.map(c=>{const [a,b]=tip(c);return Math.hypot(x-a,y-b);});
+        return g.first&&Math.min(...d)>25?null:[0,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const m=[gain(f,s[0]),wrap(phase(f,s)),phase(250,s)];
@@ -385,32 +420,38 @@
           (bad<0?"增益和兩個頻率的相位都吻合。":bad===0?"先用增益固定低通的轉角頻率。":bad===2?
           "高頻吻合仍可能差整圈。比較 250 Hz 的相位。":"從低頻落後角扣除低通本身的部分，剩下來自延遲。")];
       },
-      draw({P,L,C,A,W,mint,ink,steel,bg,blue,gold,dim},s,tested,progress=1){
-        const [c]=s,Y=g=>23-5*g,tip=(a,r)=>[396+r*Math.cos(a*pi/180),89-r*Math.sin(a*pi/180)];
-        for(let j=0;j<5;j++){
-          const x=24+68*j;
-          L(x,21,x,149,steel,1);
-          if(j%2===0)W(x,174,250*2**j,dim,17);
-        }
-        for(let j=0;j<5;j++)L(24,Y(-6*j),296,Y(-6*j),steel,1);
-        P(dots(64,t=>[24+t*272,Y(gain(250*2**(4*t),c))]),mint,3);
-        C(X(c),Y(gain(c,c)),7,gold,bg,1.5);
-        L(X(f)-9,Y(target[0]),X(f)+9,Y(target[0]),ink,2);
-        C(396,89,65,bg,steel,3);
-        for(let k=0;k<12;k++)L(...tip(k*30,57),...tip(k*30,64),dim,1.5);
-        P(dots(32,t=>tip(phase(250,[c,t]),61)),gold,3);
-        const u=tested?250*(f/250)**(1-Math.abs(progress*2-1)):250;
-        A(396,89,...tip(phase(u,s),54),blue,3);C(396,89,5,blue);
+      draw({P,L,C,A,W,R,mint,ink,steel,bg,blue,gold,dim},s,tested,progress=1){
+        const [c,delay]=s;
+        W(97,21,"f = "+f+" Hz",ink,18);
+        P(dots(50,t=>[98-77*Math.cos(pi*t),56+77*Math.sin(pi*t)]),steel,6);
+        A(21,56,175,56,dim,2.6);
+        for(const stop of cut)C(...tip(stop),5,dim,bg,1.2);
+        L(21,56,...tip(c),mint,3);
+        C(21,56,4,ink);C(...tip(c),8,gold,bg,2);
         if(tested){
-          L(X(u),21,X(u),149,blue,2,true);
-          C(X(u),Y(gain(u,c)),6,blue,bg,1);
-          if(progress>=.5){
-            C(X(f),Y(gain(f,c)),5,blue,bg,1);
-            C(...tip(target[1],45),5,"none",mint,2);
-          }
-          C(...tip(target[2],54),7,"none",ink,2);
+          const r=154*10**(target[0]/20);
+          P(dots(18,t=>[21+r*Math.cos(pi*t/2),56+r*Math.sin(pi*t/2)]).filter(p=>p[1]<=148),ink,1.6);
         }
-        W(396,177,tested?wrap(phase(u,s)).toFixed(2)+"°":"250 Hz",blue,18);
+        W(99,174,(tested?gain(f,c).toFixed(2):"?")+" dB",mint,18);
+        L(201,14,201,186,steel,2);
+        // Independent, normalized traces of equal duration. A complete
+        // period can leave one trace unchanged but shift the other one.
+        for(let i=0;i<2;i++){
+          const hz=i?250:f,y=i?141:62,col=i?blue:mint;
+          const dt=tested?delay*clip(progress*2-i,0,1):delay;
+          const angle=phase(hz,[c,dt]),px=224+224*dt;
+          W(264,y-44,i?"250 Hz":"f",ink,17);
+          W(396,y-44,(tested?wrap(angle).toFixed(2):"?")+"°",col,17);
+          L(224,y,448,y,steel,1.6);
+          const at=(t,a)=>[224+224*t,y-22*Math.sin((.36*hz*t+a)*pi/180)];
+          P(dots(80,t=>at(t,phase(hz,[c,0]))),dim,4.5);
+          P(dots(80,t=>at(t,angle)),col,2.2);
+          L(px,y-25,px,y+25,gold,1.5,true);
+          C(...at(dt,angle),5,gold,bg,1);
+        }
+        L(224,182,448,182,gold,2);
+        for(let j=0;j<=8;j++)L(224+28*j,176,224+28*j,188,gold,2);
+        R(217+224*delay,171,14,22,gold,bg,4);
       }
     };
   });
@@ -673,6 +714,9 @@
   kit.field("blackbody","從兩次食變拆開雙星",v=>{
     const goal=[[23.17,7.33],[24.98,60.98],[26.47,26.47]][v],sizes=[.2,.4,.5,.6,.8,1];
     const temps=[3000,4500,6000,7500,9000];
+    // Equal obscured areas make the secondary's share of the combined
+    // losses proportional to T⁴ / (6000⁴ + T⁴), regardless of radius.
+    const share=T=>T**4/(6000**4+T**4),split=T=>114+339*share(T);
     function eclipse([r,T]){
       const a=r*r,l=a*(T/6000)**4;
       return [100*a/(1+l),100*l/(1+l)];
@@ -684,20 +728,25 @@
       why:"兩次下降一樣深，究竟代表兩顆星溫度相同，還是半徑相同？若只擦過邊緣，單靠食深還能求出半徑嗎？",
       axes:[{label:"小星半徑比",choices:sizes,start:1},{label:"小星溫度（K）",choices:temps}],
       motion:{ms:2900,labels:["從兩星外切開始","比較部分遮掩","記錄兩次中央食"]},
-      gesture:"拖小星邊緣或用下方放大十倍的半徑尺，點色帶選溫度。左圖小星在前，右圖在後。中央曲線越低，失去的光量越多。",
+      gesture:"拖小星邊緣或金色半徑尺改大小。調下方分界改表溫，紫色占兩次失光之和的比例來自小星被遮住，綠色來自主星被遮住。",
       action:"測量食深",
-      aim(x,y,s,g){
+      aim(x,y,[r],g){
         if(g.first){
-          if(y>=148)g.k=1;
-          else if(y>=107)g.k=2;
-          else if(y<91&&x<156)g.k=0;
-          else if(y<91&&x>324)g.k=3;
+          const X=x<240?112:368;
+          if(y>=151&&x>=102&&x<=465)g.part=0;
+          else if(Math.abs(y-127)<=19&&x>=150&&x<=469)g.part=1;
+          else if((x<157||x>323)&&y<92&&Math.abs(Math.hypot(x-X,y-45)-35*r)<20){
+            g.part=2;g.X=X;g.d=Math.hypot(x-X,y-45);
+          }else return null;
         }
-        if(g.k===1)return [1,pick((x-64)/88,5)];
-        if(g.k==null)return null;
-        const r=g.k===2?(x-103)/350:Math.hypot(x-(g.k?368:112),y-45)/35;
-        const dev=sizes.map(n=>Math.abs(r-n));
-        return [0,dev.indexOf(Math.min(...dev))];
+        if(g.part===0){
+          const d=temps.map(T=>Math.abs(x-split(T)));
+          return [1,d.indexOf(Math.min(...d))];
+        }
+        if(g.part==null)return null;
+        const next=g.part===1?(x-103)/350:g.values[0]+(Math.hypot(x-g.X,y-45)-g.d)/35;
+        const d=sizes.map(n=>Math.abs(next-n));
+        return [0,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const m=eclipse(s),ok=m.every((num,j)=>Math.abs(num-goal[j])<=.03);
@@ -743,12 +792,16 @@
         for(let j=0;j<=10;j++)L(X(j/10),119,X(j/10),135,j?steel:ink,1.5);
         for(const size of sizes)C(X(size),127,4,dim,bg,1);
         R(X(r)-8,111,16,32,gold,bg,5);L(X(r),118,X(r),136,bg,2);
-        temps.forEach((t,k)=>{
-          const x=64+88*k;
-          R(x-41,151,82,39,t===T?gold:bg,t===T?gold:steel,6);
-          R(x-31,155,62,8,stars[k],"none",2);
-          W(x,176,t,t===T?bg:ink,17);
-        });
+        // This bar compares two different eclipses. It does not subdivide
+        // the total luminosity of a single observation.
+        const p=split(T);
+        W(55,172,T+" K",ink,18);
+        R(114,163,p-114,18,violet,"none",1);
+        R(p,163,453-p,18,mint,"none",1);
+        for(const m of temps)C(split(m),172,4,bg,ink,1.5);
+        L(283.5,154,283.5,190,ink,1.5);
+        R(p-8,155,16,34,stars[temps.indexOf(T)],ink,5);
+        L(p,161,p,183,bg,2);
       }
     };
   });
@@ -941,6 +994,7 @@
   kit.field("induction","翻動雙框追蹤淨電荷",v=>{
     const B=[15,20,-30][v],angles=[0,30,45,60,90,120,135,150,180];
     const cos=a=>Math.cos(pi*a/180);
+    const center=i=>120+240*i,radius=i=>40*Math.sqrt(1+i);
     function flux([a,b]){
       const z=B*(cos(a)+2*cos(b)),link=Math.abs(z)<1e-9?0:z;
       return {link,q:(30-link)/10};
@@ -952,13 +1006,21 @@
       why:"淨電荷只看起點和終點的磁通鏈。若先改磁場再翻框，總電荷、瞬間電流和發熱量哪些會不同？",
       axes:["左框法向（°）","右框法向（°）"].map((label,k)=>({label,choices:angles,rail:true,start:k+1})),
       motion:{ms:3350,labels:["兩框起初平放","翻動時看磁通","由磁通差找電荷"]},
-      gesture:"繞兩個圓框中心拖金色法向箭頭。青色是外磁場，朝上為正。回放時從初始磁場連續變到末態。",
+      gesture:"從上方看，左右拖框緣金珠翻面，也能撥下方放大的投影尺。金珠越過中軸，法向的上下就反轉。中央的點表示磁場朝你，叉表示朝下。",
       action:"積分電流",
       aim(x,y,s,g){
-        if(g.first)g.k=x<240?0:1;
-        const a=Math.atan2(Math.max(0,x-(128+224*g.k)),100-y)*180/pi;
-        const diff=angles.map(n=>Math.abs(a-n));
-        return [g.k,diff.indexOf(Math.min(...diff))];
+        if(g.first){
+          const i=x<240?0:1,X=center(i),r=radius(i);
+          if(Math.abs(x-X)<=105&&Math.abs(y-154)<=20)g.scale=true;
+          else if(Math.hypot(x-X-r*cos(s[i]),y-84)<=28)g.rim=true;
+          else return null;
+          g.k=i;
+        }
+        if(g.k==null)return null;
+        const k=g.k;
+        const u=g.rim?cos(g.values[k])+(x-g.x)/radius(k):(x-center(k))/88;
+        const d=angles.map(a=>Math.abs(cos(a)-u));
+        return [k,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const {link,q}=flux(s),target=[3,0,-3][v],ok=Math.abs(q-target)<1e-8;
@@ -967,34 +1029,40 @@
           "磁場已向下。使法向也朝下，兩個負號相乘會得到正磁通。":v===1?
           "磁場加倍，若要末態與起點抵消，兩框總投影面積該剩幾成？":"右框面積較大，同一角度的投影權重也較大。")];
       },
-      draw({P,C,L,A,W,steel,ink,mint,blue,dim,gold,bg},s,tested,progress=1){
+      draw({P,C,L,A,W,steel,ink,mint,blue,dim,gold,bg,violet},s,tested,progress=1){
         const f=tested?progress:1,field=10+(B-10)*f;
-        for(const x of [24,240,456])A(x,100+2*field,x,100-2*field,mint,2.5);
+        const symbol=(x,y,r)=>{
+          if(Math.abs(field)<1e-8)return;
+          if(field>0)C(x,y,r,mint);
+          else for(const d of [-1,1])L(x-r,y+d*r,x+r,y-d*r,mint,Math.max(1.5,.52*r));
+        };
+        C(240,84,20,bg,mint,2.5);symbol(240,84,8);
+        W(240,16,sign(Math.round(field*10)/10)+" mT",mint,17);
         s.forEach((target,i)=>{
-          const a=target*f;
-          const x=128+224*i,u=cos(a),h=Math.sin(pi*a/180),r=41*Math.sqrt(1+i);
-          // Oblique projection of a circular winding. The axle tips toward
-          // the viewer, down and to the left. Its z = 0 diameter has
-          // endpoints (x ± r cos θ, 100 ± r sin θ), with matching signs.
-          const ring=(f,k)=>[x+r*(u*Math.cos(f)-.3*Math.sin(f))+k*h,100+r*(h*Math.cos(f)+.39*Math.sin(f))-k*u];
-          L(x-18,123.4,x+18,76.6,steel,2,true);
-          for(const k of [-3,0,3])P(dots(56,t=>ring(2*pi*t,k)),k?dim:blue,k?1.5:3);
-          if(tested){
-            for(const d of [-1,1]){
-              L(x+d*r*u,100+d*r*h,x+d*r*u,100,ink,1.5,true);
-              C(x+d*r*u,100+d*r*h,2.7,ink);
-            }
-            L(x-r*u,100,x+r*u,100,ink,3);
+          const a=target*f,x=center(i),u=cos(a),r=radius(i),d=r*u,side=u<0?violet:blue;
+          W(x,16,(i+1)+" dm²",ink,17);
+          // Seen along the field axis, the projected area scales as cos θ.
+          // The marked rim crosses the hinge at 90° and identifies the face.
+          C(x,84,r,"none",steel,1.6);
+          const ring=dots(56,t=>[x+d*Math.cos(2*pi*t),84+r*Math.sin(2*pi*t)]);
+          if(Math.abs(d)>1)P(ring,side,3,u<0?"#382d56":"#123952",true);
+          else L(x,84-r,x,84+r,ink,3);
+          for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
+            if((15*j/(Math.abs(d)||1))**2+(15*k/r)**2>.7||!j)continue;
+            symbol(x+15*j,84+15*k,2.5);
           }
-          A(x,100,x+60*h,100-60*u,gold,3);C(x,100,4,gold,bg,1);
-          W(x,18,(i+1)+" dm²",ink,18);
-          const w=field*(i+1)*u;
-          W(x+(i?11:-11),182,tested?sign(Math.round(w*100)/100)+" mWb":a+"°",blue,17);
+          L(x,82-r,x,86+r,dim,2,true);
+          L(x,84,x+d,84,gold,3);C(x+d,84,9,gold,bg,2);
+          L(x-88,154,x+88,154,steel,4);
+          for(const o of angles)C(x+88*cos(o),154,3.6,dim,bg,1);
+          L(x,147,x,161,ink,1.7);
+          L(x,154,x+88*u,154,side,3);
+          C(x+88*cos(target),154,7,gold,bg,2);
+          W(x,182,tested?sign(Math.round(field*(i+1)*u*100)/100)+" mWb":target+"°",ink,17);
         });
         if(tested){
           const q=(30-field*(cos(f*s[0])+2*cos(f*s[1])))/10;
-          W(240,18,sign(Math.round(field*10)/10)+" mT",mint,17);
-          if(progress>0)W(240,182,sign(Math.round(q*100)/100)+" mC",gold,17);
+          W(240,182,sign(Math.round(q*100)/100)+" mC",gold,17);
         }
       }
     };
@@ -1386,54 +1454,81 @@
       const e=4+up+down+2*pairs;
       return {q:z-e,e,pairs,spin:up-down,single:up+down,min:Math.max(0,e-7)};
     }
+    // The observation occurs after a known exchange of spin-up electrons.
+    // Slots retain their original meaning: reconstruct the pre-event state.
+    const delta=[1,-1,-2][v];
+    function event(q,time){
+      const [z,...p]=q,slots=[0,1,2].filter(i=>Boolean(p[i]&1)===(delta<0));
+      const count=Math.abs(delta),valid=slots.length>=count;
+      const affected=valid?slots.slice(0,count):[];
+      for(const i of affected)if(time>=.65)p[i]^=1;
+      return {p,valid,affected,after:atom([z,...p])};
+    }
     return {
-      prompt:"1s² 2s² 已滿。三個等能 2p 軌域先各放平行自旋電子才配對。找出元素並填電子，達成"+
-        ["帶 +e，兩顆未成對電子都朝上，另有空軌域。","中性，兩顆未成對電子都朝下，沒有空軌域。",
-        "帶 −e，未成對電子數最多且全朝上。"][v],
-      hint:"每個框最多容納兩顆自旋相反的電子。先處理未成對電子，再決定有幾對。加上內層四顆，電子總數再加 Q/e 就是原子序。",
+      prompt:"1s² 2s² 已滿，三個等能 2p 軌域先各放平行自旋電子才配對。只交換指定電子，其餘不變。復原交換前的元素與排法。"+
+        ["接收一顆 ↑ 後呈中性，三個 2p 軌域各有一顆 ↑，沒有 ↓。",
+          "移走一顆 ↑ 後帶 +e，三個 2p 軌域各有一顆 ↓，沒有 ↑。",
+          "移走兩顆 ↑ 後帶 +e，整個 2p 只剩一顆 ↑。"][v],
+      hint:"同一軌域最多有一顆 ↑ 和一顆 ↓。先把交換倒著做，找出原來的 2p 排法。再比較交換後的電子總數與電荷，哪個量從頭到尾都不變？",
       why:"同樣兩顆未成對電子，2p 可以有不同電子總數。只知道磁性和電荷，還缺什麼資料才能認出元素？",
       axes:[{label:"元素",choices:nuclei},...["2p (x)","2p (y)","2p (z)"].map(label=>({label,choices:boxes}))],
-      motion:{ms:3050,labels:["先數內側四個電子","逐框配對自旋","核對全原子電荷"]},
-      gesture:"上排選原子核，數字是原子序。點各軌域左、右槽放入或取出對應自旋的電子。箭頭只代表自旋。",
-      action:"核對組態",
-      aim(x,y,s,g){
-        if(g.first)g.top=y<62;
-        if(g.top)return [0,pick((x-56)/92,5)];
-        if(!g.first||y>158)return null;
-        const i=pick((x-88)/152,3);
-        return [i+1,s[i+1]^(x<88+152*i?1:2)];
+      motion:{ms:3350,labels:["辨認交換前的組態","追蹤指定自旋","讀交換後的電荷"]},
+      gesture:"上排選元素，數字是原子序。點自旋槽增減電子，或拖實心電子換軌域，移動時保留自旋。回放時金框標出交換的槽，紅框表示無法交換。",
+      action:"檢驗電子交換",
+      aim(x,y,[z,...p],g){
+        const i=pick((x-88)/152,3),x0=88+152*i;
+        if(g.first){
+          if(y>=6&&y<=55&&x>=12&&x<=468)g.nucleus=true;
+          else if(y>=73&&y<=148&&Math.abs(x-x0)<=64&&Math.abs(x-x0)>=6){
+            g.slot=i;g.bit=x<x0?1:2;
+          }else return null;
+        }
+        if(g.nucleus)return [0,pick((x-56)/92,5)];
+        if(g.slot==null)return null;
+        const q=g.values.slice(1),j=g.slot,b=g.bit;
+        if(i===j&&y>=66&&y<=151)q[j]^=b;
+        else if(y>=66&&y<=151&&Math.abs(x-x0)<=64&&(q[j]&b)&&!(q[i]&b)){
+          q[j]^=b;q[i]|=b;
+        }
+        return q.map((n,i)=>[i+1,n]);
       },
       judge(s){
         const {q,e,pairs,spin,single,min}=atom(s),ready=pairs===min&&Math.abs(spin)===single;
         const match=spin===unpaired&&pairs===[0,1,0][v];
-        return [ready&&match&&q===charge,"N = "+e+" · Q/e = "+sign(q)+" · "+"未成對 "+single+"。"+
-          (!ready?"先分占三個等能軌域，讓未成對的自旋平行。":!match?
-          "核對單獨的箭頭方向和空框數，兩支相反箭頭在同一框會抵消。":q!==charge?
-          "保留電子排法。正電荷表示質子數更多，負電荷則相反。":"電子配置和電荷一起確定了原子序。")];
+        const {after,valid}=event(s,1);
+        const visible=valid?"交換後 N = "+after.e+"，Q/e = "+sign(after.q)+"，↑−↓ = "+sign(after.spin)+"。":
+          delta>0?"三個 ↑ 槽都滿了，無法再接收。":"沒有足夠的 ↑ 可移走。";
+        return [ready&&match&&q===charge,"原來 N = "+e+"，Q/e = "+sign(q)+"。"+visible+
+          (!ready?"先分占三個等能軌域，讓未成對的自旋平行。":!valid?"先確認交換所需的自旋槽。":!match?
+          "比較交換後的空框與箭頭方向，再把交換倒過來。":q!==charge?
+          "保持電子排法，改變原子序。試著從交換後的電荷倒推質子數。":"交換前後的質子數相同，電荷變化與電子數變化方向相反。")];
       },
       draw({C,R,W,L,A,ink,bg,steel,mint,gold,blue,dim,red},s,tested,progress=1){
-        const [z,...p]=s,{q,e,spin,single,min,pairs}=atom(s);
+        const [z]=s,before=atom(s),t=tested?progress:0,{p,valid,affected,after}=event(s,t);
         nuclei.forEach(([n,symbol],k)=>{
           const x=56+92*k,c=n===z?gold:steel;
           R(x-40,9,80,42,n===z?gold:bg,c,7);
           W(x,30,symbol+" "+n,n===z?bg:ink,19);
         });
-        const inspected=Math.floor(progress*3);
         p.forEach((n,k)=>{
-          const x=88+152*k;
-          R(x-65,66,130,80,bg,tested&&k===inspected?gold:steel,8);
-          L(x,90,x,144,steel,2);W(x,79,"xyz"[k],dim,17);
+          const x=88+152*k,active=t>.2&&affected.includes(k);
+          R(x-65,64,130,81,bg,steel,8);
+          L(x,89,x,143,steel,2);W(x,77,"xyz"[k],dim,17);
+          if(active||!valid&&t>.2)R(x-54,70,43,69,"none",valid?gold:red,6);
           for(const side of [-1,1]){
-            const on=n&(side<0?1:2),h=x+31*side,c=side<0?mint:blue;
-            A(h,106-22*side,h,106+22*side,on?c:steel,on?5:1.3);
-            if(on)C(h,106,7,c,bg,1.5);else C(h,106,6,bg,dim,1.5);
+            const on=n&(side<0?1:2),h=x+32*side,c=side<0?mint:blue;
+            A(h,107-22*side,h,107+22*side,on?c:steel,on?5:1.5);
+            if(on)C(h,107,7,c,bg,1.5);else C(h,107,6,bg,dim,1.5);
+            if(active&&side<0&&t<.8){
+              const a=clip((t-.2)/.6,0,1);
+              C(h,delta>0?75+32*a:107-32*a,6,gold,bg,1);
+            }
           }
-          if(tested&&k<inspected&&n===3)L(x-31,106,x+31,106,pairs>min?red:ink,1.8,true);
         });
-        const part=atom([z,...p.slice(0,inspected)]);
-        W(88,175,"N = "+(tested?part.e:"?"),ink,18);
-        W(240,175,"Q/e = "+(tested&&progress===1?sign(q):"?"),gold,18);
-        W(392,175,"↑−↓ = "+(tested?sign(part.spin):"?"),!tested||Math.abs(part.spin)===part.single?mint:red,18);
+        const value=(a,b)=>tested?String(a)+(t>=.65&&valid?" → "+b:""):"?";
+        W(80,174,"N "+value(before.e,after.e),ink,17);
+        W(240,174,"Q/e "+value(sign(before.q),sign(after.q)),gold,17);
+        W(398,174,"↑−↓ "+value(sign(before.spin),sign(after.spin)),mint,17);
       }
     };
   });

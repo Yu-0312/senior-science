@@ -13,6 +13,7 @@
   kit.field("iv-measurement","同じ計器を電流・電圧の2レンジに",v=>{
     const inputs=[[11,2],[3,.5],[7,1]][v],marks=[[1,1],[.5,.25],[2/3,1]][v];
     const heads=[.5,1,2],shunts=[5,10,20,25,50],seriesR=[450,900,950,1800,1900,3800];
+    const tap=j=>[362+46*(j<3?j:5-j),j<3?56:124];
     function meter([i,a,b]){
       // The shared movement always drops 100 mV at full scale.
       const I=i+100/a,U=.1+i*b/1000;
@@ -26,14 +27,21 @@
       why:"同じ計器で大きな電流も高い電圧も測れます。分流器を直列の位置に変えると、同じ入力を安全に測れますか？",
       axes:[{label:"最大振れ電流（mA）",choices:heads},{label:"並列（Ω）",choices:shunts},
         {label:"直列（Ω）",choices:seriesR}],
-      motion:{ms:3050,labels:["両方をゼロに","試験電流を増やす","切り替えて電圧を上げる"]},
-      gesture:"中央で計器を切り替え、両目盛りの外周で抵抗を選びます。白線は目標の振れ、赤は測定範囲外です。",
+      motion:{ms:3300,labels:["検流計をゼロに戻す","並列の分流器で測る","緑の点を残し直列に切り替える"]},
+      gesture:"下で検流計を選び、左の接点を分流抵抗 1 本につなぐ。右は折り返す回路の端子を選ぶ。検流計からその端子までの抵抗が加わる。緑と青の太線が各目標で、赤は測定範囲を超えた印。",
       action:"両レンジを校正",
-      aim(x,y,[i],g){
-        if(g.first)g.k=x<183?1:x>297?2:0;
-        if(!g.k)return g.first?[0,(heads.indexOf(i)+1)%3]:null;
-        const a=Math.atan2(Math.max(0,111-y),x-(g.k===1?96:384)),n=g.k===1?5:6;
-        return [g.k,pick((.875-a/pi)*(n-1)/.75,n)];
+      aim(x,y,s,g){
+        if(g.first){
+          if(x>=147&&x<=333&&y>=151&&y<=199)g.part=0;
+          else if(x>=5&&x<=144&&y>=32&&y<=141)g.part=1;
+          else if(x>=337&&x<=479&&y>=33&&y<=147)g.part=2;
+          else return null;
+        }
+        if(g.part===0)return [0,pick((x-180)/60,3)];
+        if(g.part===1)return [1,pick((x-20)/27,5)];
+        if(g.part!==2)return null;
+        const d=seriesR.map((_,j)=>{const [a,b]=tap(j);return Math.hypot(x-a,y-b);});
+        return Math.min(...d)>26?null:[2,d.indexOf(Math.min(...d))];
       },
       judge(s){
         const {I,U,f}=meter(s),ok=f.every((q,k)=>Math.abs(q-marks[k])<1e-7);
@@ -42,22 +50,58 @@
           f[0]>marks[0]?"電流レンジの振れが大きすぎます。分流器により多くの電流を流します。":"各計器の最大振れ電流と分流器の電流の和を比べます。")];
       },
       draw({C,L,P,W,A,R,steel,ink,dim,bg,red,mint,blue,gold},s,tested,progress=1){
-        const {f}=meter(s);
-        R(188,27,104,111,"#1e364d",gold,9);
-        W(240,51,"G",gold,21);W(240,85,s[0]+" mA",ink,18);W(240,116,100/s[0]+" Ω",ink,17);
-        [96,384].forEach((x,k)=>{
-          const at=(r,t)=>[x-r*Math.cos(pi*(.125+.75*t)),111-r*Math.sin(pi*(.125+.75*t))];
-          const c=k?blue:mint,opts=k?seriesR:shunts,fraction=tested?clip(progress*2-k,0,1):1;
-          P(dots(36,t=>at(77,t)),steel,10);
-          opts.forEach((q,j)=>C(...at(77,j/(opts.length-1)),6,q===s[k+1]?gold:dim,bg,1));
-          P(dots(32,t=>at(56,t)),dim,1.6);
-          for(let j=0;j<=12;j++)L(...at(51,j/12),...at(56,j/12),dim,1.3);
-          L(...at(43,marks[k]),...at(63,marks[k]),ink,4);
-          if(tested)A(x,111,...at(47,clip(fraction*f[k],0,1)),fraction*f[k]>1+1e-7?red:c,3);
-          C(x,111,5,c);W(x,131,fmt(inputs[k]*fraction)+(k?" V":" mA"),c,18);
-          L(x-75,169,x+75,169,dim,2);R(x-55,151,110,36,bg,c,5);
-          W(x,169,s[k+1]+" Ω",gold,18);
+        const {f}=meter(s),mode=tested&&progress>.5?1:0;
+        // One movement, two separate circuits. A memory pin stays at
+        // the last ammeter reading while the voltmeter takes over.
+        const at=(r,t)=>[240-r*Math.cos(pi*(.125+.75*t)),90-r*Math.sin(pi*(.125+.75*t))];
+        R(158,6,164,128,"#102337",steel,10);
+        P(dots(48,t=>at(63,t)),dim,1.7);
+        for(let j=0;j<=12;j++)L(...at(j%3?57:53,j/12),...at(63,j/12),ink,j%3?1.6:2.4);
+        for(let j=0;j<2;j++)L(...at(44+21*j,marks[j]),...at(55+21*j,marks[j]),j?blue:mint,4);
+        if(tested){
+          const p=f[mode]*clip(2*progress-mode,0,1);
+          A(240,90,...at(59,clip(p,0,1)),p>1+1e-7?red:mode?blue:mint,3.7);
+          if(progress>=.5)C(...at(39,clip(f[0],0,1)),5,f[0]>1+1e-7?red:mint,bg,1);
+        }
+        C(240,90,6,gold,bg,2);
+        W(240,115,"G · "+100/s[0]+" Ω",gold,18);
+        W(240,145,"mA",dim,17);
+        heads.forEach((n,i)=>{
+          const x=180+60*i,c=n===s[0]?gold:steel;
+          R(x-26,158,52,36,bg,c,6);
+          W(x,176,n,n===s[0]?gold:dim,18);
+          L(x-12,158,x+12,158,c,4);
         });
+        // Only the branch reached by the brass pickup closes a shunt.
+        const pos=i=>20+27*i,h=pos(shunts.indexOf(s[1]));
+        L(20,48,158,48,mint,2.5);L(20,132,158,132,mint,2.5);
+        L(h,48,h,71,gold,5);
+        R(h-10,41,20,14,gold,bg,3);
+        shunts.forEach((n,i)=>{
+          const x=pos(i),c=n===s[1]?mint:dim;
+          L(x,71,x,132,c,2);R(x-7,84,14,34,bg,c,3);C(x,71,4,c,bg,1);
+          if(n===s[1])L(x,91,x,111,c,5);
+        });
+        // Successive taps include the previous sections of this winding.
+        let last=[322,56];
+        const end=seriesR.indexOf(s[2]);
+        seriesR.forEach((n,i)=>{
+          const [x,y]=tap(i),c=i<=end?blue:dim,[a,b]=last;
+          L(a,b,x,y,c,2.5);
+          if(y===b)R((a+x)/2-9,y-6,18,12,bg,c,2);
+          else R(x-6,(b+y)/2-12,12,24,bg,c,2);
+          last=[x,y];
+        });
+        seriesR.forEach((n,i)=>{
+          const [x,y]=tap(i);
+          C(x,y,i===end?12:7,bg,i===end?gold:dim,2);
+          C(x,y,i===end?7:2.7,i===end?blue:dim);
+        });
+        for(let j=0;j<2;j++){
+          const x=j?410:74,c=j?blue:mint,fraction=tested?clip(progress*2-j,0,1):1;
+          W(x,17,fmt(inputs[j]*fraction)+(j?" V":" mA"),c,18);
+          W(x,175,s[j+1]+" Ω",c,18);
+        }
       }
     };
   });
@@ -442,12 +486,21 @@
         {label:"曲げる点 y（cm）",choices:series(-4,4),rail:true,start:4},
         {label:"電流の向き",choices:[[2,"左 → 右"],[-2,"右 → 左"]]}],
       motion:{ms:2750,labels:["導線を 2 区間に分ける","左の区間の力を描く","右の力を加え合成"]},
-      gesture:"折れ点を動かすと導線の長さが分かります。1 目盛りは 1 cm で、右下を押すと逆接続です。右図の青と赤は左と右の導線に働く力、緑は合力です。",
+      gesture:"金色の玉をつかんで導線を曲げる。1 目盛りは 1 cm。銀色の留め具で左右の幅だけを変える。右下で電流を反転。測定後の青と赤の矢印は順に左と右にある部分が受ける力で、緑は合力。",
       action:"通電して測定",
       aim(x,y,[a,b,I],g){
-        if(g.first)g.switch=x>=278;
-        if(g.switch)return g.first&&y>149&&x>=291&&x<=455?[2,I>0?1:0]:null;
-        return [[0,pick((x-32)/18-1,11)],[1,pick((100-y)/18+4,9)]];
+        if(g.first){
+          if(y>149&&x>=291&&x<=455)return [2,I>0?1:0];
+          const u=32+18*a,h=100-18*b;
+          if(Math.hypot(x-u,y-h)<=26)g.joint=true;
+          else if(Math.abs(x-u)<=21&&y>=7&&y<=193)g.edge=true;
+          else return null;
+        }
+        const dx=(x-g.x)/18,dy=(g.y-y)/18;
+        const horizontal=[0,pick(g.values[0]-1+dx,11)];
+        if(g.edge)return horizontal;
+        if(g.joint)return [horizontal,[1,pick(g.values[1]+4+dy,9)]];
+        return null;
       },
       judge(s){
         const {X,Y,length}=bend(s),ok=[X===40&&Y===60,X===-90&&Y===30&&length<=13.5,
@@ -472,15 +525,26 @@
           const p=t=>[u+(x-u)*t,100+(y-100)*t];
           arrow(...p(w?.2:.8),...p(w?.7:.3),ink,2);
         }
-        C(x,y,9,gold,bg,2);
+        const h=b>=0?174:26;
+        R(x-14,h-7,28,14,dim,bg,4);
+        for(const d of [-3,3])L(x+d,h-4,x+d,h+4,bg,1.5);
+        C(x,y,10,gold,bg,2);C(x,y,3,bg);
         L(292,63,454,63,steel,2);L(373,8,373,117,steel,2);
         if(tested){
           const scale=v?2.5:4.5;
           const x1=373+scale*I*A*b,y1=63+scale*I*A*a;
           const x2=373+scale*X/10,y2=63-scale*Y/10,h=Math.min(progress*2,1);
+          const vector=(cx,cy,dx,dy,c)=>{
+            // Translate both magnetic force vectors back to the wires.
+            // Both views use the same length scale and sign convention.
+            arrow(cx,cy,cx+dx,cy+dy,bg,5.6);
+            arrow(cx,cy,cx+dx,cy+dy,c,3.6);
+          };
+          vector((32+x)/2,(100+y)/2,(x1-373)*h,(y1-63)*h,blue);
           arrow(373,63,373+(x1-373)*h,63+(y1-63)*h,blue,3);
           if(progress>.5){
             const k=clip((progress-.5)/.34,0,1);
+            vector((248+x)/2,(100+y)/2,(x2-x1)*k,(y2-y1)*k,red);
             arrow(x1,y1,x1+(x2-x1)*k,y1+(y2-y1)*k,red,3);
           }
           if(progress>.84){
@@ -627,6 +691,8 @@
 
   kit.field("halflife","混入物による年代測定の偏り",v=>{
     const goal=[[40,32.5],[34.375,4.375],[27.5,7.5]][v];
+    const layer=j=>[24+32*j,144-112*2**(-j)];
+    const rack=(j,r)=>[357+r*Math.sin(j*pi/10),100-r*Math.cos(j*pi/10)];
     function blend([age,pct]){
       const old=100*2**(-age),f=pct/100,g=v===0?f/2:f;
       return [old*(1-f)+(v===2?50:100)*f,old*(1-g)+(v===0?100:0)*g];
@@ -640,12 +706,22 @@
       axes:[{label:"年齢（千年）",choices:series(0,6),rail:true,start:1},
         {label:"A の混入率（%）",choices:series(0,60,10),rail:true}],
       motion:{ms:3600,labels:["同じ年代の試料から開始","半減期に従って減衰","混入後に再計算"]},
-      gesture:"右の地層で年代を選び、左の2袋を左右になぞって混入率を変えます。1マスは質量の 5% です。各マスの明るい部分の高さが相対比放射能です。",
+      gesture:"左図で半減期の何倍が過ぎたかを選ぶ。右の金色の弧に沿って外周 A を回し、同じ質量の別の物質と入れ替える。内周 B も連動する。1 区画は 5 %、斜線は放射能がない物質。",
       action:"比放射能を測定",
       aim(x,y,s,g){
-        if(g.first)g.depth=x>=338;
-        if(g.depth)return [0,pick((y-22)/26,7)];
-        return [1,pick((x-51)/(v===0&&g.y>100?13:26),7)];
+        if(g.first){
+          const radial=Math.hypot(x-357,y-100);
+          if(x>=6&&x<236&&y>=layer(pick((x-24)/32,7))[1]-22&&y<=194)g.age=true;
+          else if(radial>=57&&radial<=112)g.mix=true;
+          else return null;
+        }
+        if(g.age)return [0,pick((x-24)/32,7)];
+        if(!g.mix||Math.hypot(x-357,y-100)<35)return null;
+        // Snap to the nearest stop on the 216° arc, including both ends.
+        const d=series(0,6).map(i=>{const [a,b]=rack(2*i,84);return Math.hypot(x-a,y-b);});
+        const j=d.indexOf(Math.min(...d));
+        if(g.first&&d[j]>40)return null;
+        return [1,j];
       },
       judge(s){
         const m=blend(s),ok=m.every((u,k)=>Math.abs(u-goal[k])<1e-8);
@@ -655,36 +731,47 @@
           "両方に同じ質量割合の元試料が残るので、差は混入物だけで決まります。")];
       },
       draw({R,W,C,L,P,gold,blue,dim,mint,steel,bg,ink,violet},s,tested,progress=1){
-        const [age,pct]=s,years=age*Math.min(1,progress*2),fraction=clip(progress*2-1,0,1);
-        const measured=blend([years,pct*fraction]);
-        [0,1].forEach(k=>{
-          const y=54+92*k,n=(k&&v===0?1:2)*pct/10,c=k?(v===0?gold:dim):v===2?violet:gold;
-          W(26,y,"AB"[k],ink,19);
-          R(44,y-34,275,68,bg,steel,10);
-          const raw=tested?n*fraction:n;
-          const amount=Math.abs(raw-Math.round(raw))<1e-9?Math.round(raw):raw;
-          for(let j=0;j<20;j++){
-            const x=51+13*j,share=clip(amount-j,0,1);
-            if(!tested){R(x,y-23,11,24,j<n?c:blue,"none",2);continue;}
-            R(x,y-23,11,24,steel,"none",2);
-            const activity=2**(-years),mix=k?(v===0?1:0):v===2?.5:1;
-            if(share<1)R(x+11*share,y+1-24*activity,11*(1-share),24*activity,blue,"none",1);
-            if(share>.1&&mix===0)L(x+1,y-2,x+10*share,y-20,dim,1.7);
-            if(share>0&&mix>0)R(x,y+1-24*mix,11*share,24*mix,c,"none",1);
-            if(share>0)L(x,y+3,x+11*share,y+3,c,1.5);
-          }
-          L(51+13*amount,y-27,51+13*amount,y+5,ink,2.5);
-          W(111,y+18,fmt(amount*5)+"%",c,17);
-          W(239,y+18,tested?(progress===1?Number(measured[k].toFixed(6)):fmt(measured[k])):"?",mint,18);
-        });
-        for(let i=0;i<=6;i++){
-          const y=22+i*26;
-          R(356,y-12,106,25,i===age?gold:["#544636","#423b38","#373137"][i%3],bg,3);
-          W(409,y,i,i===age?bg:ink,17);
+        const [age,pct]=s,years=age*(tested?Math.min(1,progress*2):1);
+        const fraction=tested?clip(progress*2-1,0,1):1,measured=blend([years,pct*fraction]);
+        // Horizontal position denotes time. Height and area refer to
+        // different quantities: specific activity and mass fraction.
+        L(10,144,230,144,steel,2);
+        for(let j=0;j<=6;j++){
+          const [x,y]=layer(j),c=j===age?gold:dim;
+          R(x-9,y,18,144-y,"#1b4972","none",1);
+          if(j===age)L(x,y,x,153,gold,2,true);
+          R(x-13,157,26,32,j===age?"#573c1d":bg,c,5);
+          W(x,173,j,j===age?gold:ink,17);
         }
-        const t=tested?years:age;
-        P([[333,14+26*t],[352,22+26*t],[333,30+26*t]],gold,1,gold,true);
-        if(tested)L(44+275*progress,95,44+275*progress,105,progress<.5?blue:gold,3);
+        P(dots(60,t=>layer(t*6)),blue,2.4);
+        for(let j=0;j<=6;j++)C(...layer(j),4,blue,bg,1);
+        C(...layer(years),8,gold,bg,2);
+        W(149,19,"100 ÷ "+2**age,blue,18);
+        R(89,37,146,65,"#102236",steel,7);
+        for(let i=0;i<2;i++){
+          const y=55+28*i,c=i?(v===0?gold:dim):v===2?violet:gold;
+          W(108,y,"AB"[i],c,18);
+          W(177,y,tested?(progress===1?Number(measured[i].toFixed(6)):fmt(measured[i])):"?",mint,18);
+        }
+        for(let i=0;i<2;i++){
+          const r=i?51:70,n=(i&&v===0?1:2)*pct/10*fraction;
+          const c=i?(v===0?gold:dim):v===2?violet:gold;
+          for(let j=0;j<20;j++){
+            const f=clip(n-j,0,1),a=j+.045,b=j+.955;
+            const slice=(u,v,color)=>P([rack(u,r),rack(v,r),rack(v,r+16),rack(u,r+16)],color,.7,color,true);
+            if(f<1)slice(a+f*(b-a),b,blue);
+            if(f>0){
+              slice(a,a+f*(b-a),c);
+              if(i&&v!==0&&f>.6)L(...rack(a,r+2),...rack(a+f*(b-a),r+14),bg,2.2);
+            }
+          }
+          W(357,87+26*i,"AB"[i]+" "+fmt(n*5)+"%",c,17);
+        }
+        P(dots(54,t=>rack(t*12,92)),gold,2.2);
+        for(let j=0;j<=6;j++)C(...rack(2*j,92),3,gold,bg,1);
+        const j=pct/5;
+        L(...rack(j,69),...rack(j,92),ink,3);
+        C(...rack(j,87),8,gold,bg,2);
       }
     };
   });
@@ -777,48 +864,80 @@
       why:"電源を外して誘電体を引き出すと電場のエネルギーが増すことがあります。電池がないのにどこからエネルギーが来ますか？",
       axes:["切り離し前（マス）","切り離し後（マス）"].map(label=>({label,choices:series(0,6),rail:true,start:3})),
       motion:{ms:2900,mid:0.3,labels:["電源につないで充電","切り離して電荷を保つ","誘電体を動かし電圧を比較"]},
-      gesture:"左右の極板間で紫の誘電体を出し入れします。左図は切り離したとき、右図は最後の位置です。",
+      gesture:"上のレールで充電時の位置を選び、極板間へ下ろして紫の板を終点まで動かす。紫の板だけでも動かせる。金色の破線は切り離した位置、白い点は極板上の自由電荷。",
       action:"外して移動",
-      aim(x,y,s,g){
-        if(g.first)g.k=x<240?0:1;
-        return [g.k,pick((x-39-240*g.k)/27,7)];
+      aim(x,y,[a,b],g){
+        const cell=u=>pick((u-174)/28,7);
+        if(g.first){
+          if(x>=153&&x<=363&&y>12&&y<62)g.collar=true;
+          else if(x>=174+28*b-172&&x<=363&&y>=65&&y<=149){
+            // Grabbing the body of the slab preserves the finger offset.
+            g.offset=x<=174+28*b+12?x-174-28*b:0;
+          }else return null;
+        }
+        if(g.collar){
+          // In a single stroke the starting notch records the charge.
+          // A diagonal pull must not advance that notch just because a
+          // device sends more pointer events near the top. Only deliberate
+          // travel along the rail changes the charging position.
+          const dy=Math.abs(y-g.y);
+          if(g.first||!g.released&&dy<11&&dy*4<=Math.abs(x-g.x))g.capture=cell(x);
+          if(y>=77)g.released=true;
+          return g.released?[[0,g.capture],[1,cell(x)]]:[0,g.capture];
+        }
+        return g.offset==null?null:[1,cell(x-g.offset)];
       },
       judge(s){
         const {Q,U,E}=slide(s),ok=[U===8&&E>=900,U===24&&Q===360,U<=9&&E===720][v];
         return [ok,"Q = "+Q+" μC · V = "+fmt(U)+" V · E = "+fmt(E)+" μJ。"+
-          (ok?"電源を外した後も電荷が保たれ、目標の状態に達しました。":v===1&&Q!==360?"まず左図だけで切り離し時の電荷を合わせます。":
+          (ok?"電源を外した後も電荷が保たれ、目標の状態に達しました。":v===1&&Q!==360?"上の金色の留め具だけを動かし、まず切り離すときの電気量を合わせよう。":
           v!==1&&U>=12?"電圧を下げるには切り離した後に容量を増やします。":
           v===2?"QV を空気で接続したときの値と比べ、電圧の低下分を電荷の増加で補います。":
           "切り離し前後の容量比を目標の電圧比に合わせ、エネルギーを確認します。")];
       },
-      draw({R,L,C,W,A,violet,mint,steel,blue,red,dim,ink,bg,gold},s,tested,progress=1){
-        const h=tested?clip((progress-.3)/.7,0,1):1;
-        const states=[s[0],s[0]+h*(s[1]-s[0])],{U,Q}=slide(states);
-        states.forEach((n,k)=>{
-          const x=39+240*k;
-          W(x+81,25,fmt(10+n*5)+" μF",ink,18);
-          R(x,55,162,82,"#162942",steel,3);
-          if(n)R(x,56,n*27,80,"#583f71",violet,1);
-          for(let j=1;j<6;j++)L(x+27*j,58,x+27*j,133,dim,1,true);
-          R(x-6,45,174,10,red,"none",3);R(x-6,137,174,10,blue,"none",3);
-          L(x+27*n,62,x+27*n,130,gold,3);C(x+27*n,96,7,gold,bg,2);
-          const charge=2+s[0];
-          for(let i=0;i<charge;i++){
-            // Free surface charge density is four times greater over the dielectric.
-            const p=(6+3*n)*(i+.5)/charge,u=x+27*(p<4*n?p/4:p-3*n);
-            C(u,50,3,bg);C(u,142,3,bg);
-          }
-          W(x+81,174,k?(tested?fmt(U)+" V":"?"):"12 V",mint,19);
-        });
-        if(tested){
-          const angle=Math.min(1,progress/.3)*pi/3;
-          for(const y of [50,142]){
-            L(207,y,222,y,ink,2);L(258,y,273,y,ink,2);
-            C(222,y,3,gold);C(258,y,3,gold);
-            L(222,y,222+36*Math.cos(angle),y+(y>90?1:-1)*36*Math.sin(angle),gold,3);
-          }
-          if(progress>=.3)W(240,96,progress===1?Q+" μC":"Q",gold,17);
-        }else A(221,96,259,96,gold,3);
+      draw({R,L,C,W,A,P,violet,mint,steel,blue,red,dim,ink,bg,gold},s,tested,progress=1){
+        const [a,b]=s,h=tested?clip((progress-.3)/.7,0,1):1,n=a+(b-a)*h;
+        const {U,Q,E}=slide([a,n]),x=174,w=28,top=x+a*w,edge=x+n*w;
+        W(80,22,"C₁ "+(10+a*5)+" μF",gold,18);
+        W(80,48,"Q "+(tested?Q:"?")+" μC",ink,17);
+        L(x,38,x+6*w,38,steel,6);
+        for(let j=0;j<=6;j++)C(x+j*w,38,5,dim,bg,1);
+        R(top-10,24,20,27,gold,bg,4);
+        for(const u of [-3,3])L(top+u,30,top+u,44,bg,1.5);
+        // One slab, one capacitor. The exposed part has exactly the
+        // missing width, so a full stroke never changes its total length.
+        R(x,69,w*6,64,"#122a42",steel,2);
+        R(edge-168,73,168,56,"#463561",violet,3);
+        for(let j=1;j<6;j++)L(edge-j*w,76,edge-j*w,126,violet,1.4);
+        for(let j=1;j<6;j++)if(x+w*j>edge)L(x+w*j,76,x+w*j,126,steel,1.5,true);
+        for(const y of [68,134])R(x-6,y-5,180,10,y===68?red:blue,"none",3);
+        // Free surface charge density is four times greater over the dielectric.
+        for(let j=0;j<2+a;j++){
+          const p=(6+3*n)*(j+.5)/(2+a),u=x+w*(p<4*n?p/4:p-3*n);
+          for(const y of [68,134])C(u,y,3.4,ink,bg,1);
+        }
+        L(top,51,top,146,gold,2.2,true);
+        L(edge,76,edge,126,mint,4);
+        R(edge-9,86,18,30,mint,bg,5);
+        for(const u of [-3,3])L(edge+u,94,edge+u,108,bg,1.5);
+        const k=edge-135;
+        for(const d of [-1,1])A(k,101,k+21*d,101,ink,2.4);
+        const angle=(tested?Math.min(1,progress/.3):1)*pi/3;
+        for(const y of [68,134]){
+          L(348,y,355,y,dim,2);L(383,y,397,y,dim,2);
+          L(355,y,355+28*Math.cos(angle),y+(y>90?1:-1)*28*Math.sin(angle),gold,3);
+          for(const u of [355,383])C(u,y,3.6,gold,bg,1);
+        }
+        R(397,37,62,121,bg,steel,9);
+        if(tested)R(418,148-2.1*U,20,2.1*U,mint,"none",2);
+        for(let j=0;j<=4;j++){
+          const y=148-25.2*j;
+          L(404,y,j===1?452:415,y,j===1?gold:dim,2);
+        }
+        W(425,18,(tested?fmt(U):"?")+" V",mint,18);
+        W(81,174,"C₂ "+fmt(10+5*n)+" μF",mint,18);
+        W(252,174,"E "+(tested?fmt(E):"?")+" μJ",ink,18);
+        W(427,179,"12 V",gold,17);
       }
     };
   });
@@ -1364,24 +1483,18 @@
       axes:[{label:"B の移動量（μs）",choices:series(-6,6),rail:true,start:6},
         {label:"半幅 h（μs）",choices:series(.5,3,.5)}],
       motion:{ms:3300,labels:["元のパルスから開始","B を平行移動","窓ごとに事象を照合"]},
-      gesture:"5行とも A が原点です。青いピークを一つ左右に動かすと B 全体が移動します。下の4倍拡大図で金色の縁を動かして半幅を調整します。境界も含みます。",
+      gesture:"上段のどのピークでもつかんで左右に動かすと、B 全体が移動する。下段は 4 倍に拡大した図。金色の端を左右どちらか動かすと時間窓が対称に広がり、狭まる。境界上も含める。",
       action:"時間を照合",
-
-      aim(x,y,s,g){
+      aim(x,y,[shift,h],g){
         if(g.first){
-          if(y>=143)g.part=1;
-          else if(y<=115&&x>=28&&x<=408){
-            g.part=0;
-            // Grab a specific B pulse, keeping its tip under the finger
-            // even when a vertical wobble crosses into another event.
-            const j=pick((y-15)/22,5);
-            g.zero=X(delays[j]);
-            const dx=x-X(delays[j]+g.values[0]);
-            if(Math.abs(dx)<=8)g.zero+=dx;
-          }else return null;
+          // Accept a real pulse or a window edge. A miss in the plot
+          // must not silently move the nearest event to the pointer.
+          if(y>=143&&Math.abs(Math.abs(x-240)-64*h)<=25)g.edge=x<240?-1:1;
+          else if(y<=116&&delays.some((d,j)=>Math.hypot(x-X(d+shift),y-13-22*j)<=24))g.peak=true;
+          else return null;
         }
-        if(g.part===0)return [0,pick((x-g.zero)/16+6,13)];
-        if(g.part===1)return [1,pick(Math.abs(x-240)/32-1,6)];
+        if(g.peak)return [0,pick(6+g.values[0]+(x-g.x)/16,13)];
+        if(g.edge)return [1,pick(2*g.values[1]-1+g.edge*(x-g.x)/32,6)];
         return null;
       },
       judge(s){
@@ -1413,8 +1526,9 @@
           const dt=d+offset,x=X(dt),y=15+22*k,z=155+8*k;
           const done=tested&&checked+1e-8>=k+1,c=done?(hits[k]?mint:red):blue;
           L(32,y+6,404,y+6,steel,1.2);
+          C(x,y,9,"none",steel,1.6);
           P([[x-8,y+6],[x-3,y+6],[x,y-7],[x+3,y+6],[x+8,y+6]],c,2.5);
-          C(x,y-7,3,c);
+          C(x,y-7,4,c,bg,1);
           W(16,y,k+1,dim,17);
           W(442,y,sign(Math.round(10*dt)/10),done?c:ink,17);
           L(48,z,432,z,steel,.65);
@@ -1453,13 +1567,29 @@
       why:"平均値は多数回試したときの傾向です。1を2つ、0と2に置き換えると平均は変わりませんが、短期で途切れる確率はどうなりますか？",
       axes:[{label:"0の区画数",choices:series(0,4)},{label:"2の区画数",choices:series(0,4)}],
       motion:{ms:3600,mid:0.6666666666666666,labels:["8 区画の確率を確認","第 2 世代まで計算","第 3 世代の消滅確率"]},
-      gesture:"円盤の上から下へなぞります。左半分で0、右半分で2の区画を調整し、残りは1です。μ は平均の後続数です。",
+      gesture:"円盤の左半分で 0 の区画数、右半分で 2 の区画数を決める。左の 1 から右の 1 にドラッグすると 0 と 2 に置き換わり、2 から 0 へ戻すと元に戻る。平均 μ に注目。",
       action:"3世代を計算",
       aim(x,y,s,g){
-        if(g.first&&x>219)return null;
-        if(g.first)g.k=x<106?0:1;
+        const dx=x-106,dy=100-y,r=Math.hypot(dx,dy);
+        const side=dx<0?0:1,a=Math.atan2(Math.abs(dx),dy)*4/pi;
+        const outcome=side=>a<g.values[side]?2*side:1;
+        if(g.first){
+          if(r<42||r>105||Math.abs(dx)<3)return null;
+          g.k=side;g.unit=outcome(side);
+        }
         if(g.k==null)return null;
-        return [g.k,pick(Math.atan2(Math.abs(x-106),100-y)*4/pi,5)];
+        const [u,w]=g.values;
+        if(side!==g.k&&Math.abs(dx)>12&&r>=44&&r<=92){
+          // Move one successor between two equally probable outcomes.
+          // The pair changes the spread while the mean is fixed.
+          if(!g.k&&g.unit===1&&outcome(side)===1)return [[0,u+1],[1,w+1]];
+          if(g.k&&g.unit===2&&outcome(side)===0)return [[0,u-1],[1,w-1]];
+          return [[0,u],[1,w]];
+        }
+        if(r<39||Math.abs(dx)<3||g.k!==side)return [[0,u],[1,w]];
+        const next=g.values.slice();
+        next[g.k]=pick(a,5);
+        return [[0,next[0]],[1,next[1]]];
       },
       judge(s){
         const {mean,risks:p}=branch(s),m=[1,1.125,.875][v];
@@ -1475,13 +1605,13 @@
           const n=j<s[1]?2:j>=8-s[0]?0:1,c=[red,steel,blue][n];
           const band=[...dots(10,t=>pt(j+t,87)),...dots(10,t=>pt(j+1-t,44))];
           P(band,bg,2,c,true);W(...pt(j+.5,66),n,n===1?ink:bg,21);
+          for(let k=0;k<n;k++)C(...pt(j+.5+.18*(k-.5*(n-1)),49),2.3,n===1?ink:bg);
         }
         W(106,84,"μ",dim,17);W(106,110,mean,ink,18);
         const left=pt(-s[0],89),right=pt(s[1],89);
-        if(Math.abs(left[0]-right[0])<1&&Math.abs(left[1]-right[1])<1){
-          left[0]-=5.5;right[0]+=5.5;
-        }
-        C(...left,5,red,bg,1);C(...right,5,blue,bg,1);
+        if(!s[0]||s[0]===4)left[0]-=11;
+        if(!s[1]||s[1]===4)right[0]+=11;
+        C(...left,7,red,ink,1.6);C(...right,7,blue,ink,1.6);
         risks.forEach((p,k)=>{
           const y=47+58*k;
           W(242,y,k+1,dim,18);

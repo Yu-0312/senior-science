@@ -4,6 +4,9 @@
   const F=kit.format,pi=Math.PI,rad=a=>a*pi/180;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const pick=(x,n)=>clamp(Math.round(x),0,n-1);
+  // Catch the centre of a handle for a precise drop. Outside its core, keep
+  // the finger offset so grabbing the edge will not jump a whole tick.
+  const travel=(now,down,centre)=>now-down+clamp(down-centre,-3.5,3.5);
   const range=(a,b,d=1)=>Array.from({length:1+Math.round((b-a)/d)},(_,i)=>+(a+d*i).toFixed(6));
   const line=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n));
 
@@ -221,9 +224,22 @@
       hint:"先用右點位移減左點位移，看間距如何改變。波形平移時，固定位置會接到上游的位移。粒子速度＝負的帶號波速乘位移圖斜率。",
       why:"波形往前傳，粒子只在原位附近往復。壓縮看位移的空間變化。若同一張圖其實是向反方向傳的波，哪一段最密？粒子速度呢？",
       axes:[{label:"區段",choices:range(0,6).map(j=>[j,j+"–"+(j+1)]),start:4,rail:true},{label:"粒子速度（mm/s）",choices:range(-15,15),start:15,rail:true}],
-      gesture:"點上圖任一段，夾住下方對應的兩點。從夾子正下方向左或右拉出速度箭頭。",
+      gesture:"從相鄰兩粒子間的空隙拖到下方速度尺，中央是零，向右為正。也可點折線選段、拖金點微調。量測後比較兩支箭頭。",
       action:"追蹤粒子",
-      aim(x,y,[j],g){return g.y<147?[0,pick((x-44)/56-.5,7)]:[1,pick((x-mid(j))/3.5+15,31)]},
+      aim(x,y,[j,s],g){
+        if(g.first){
+          if(g.y>=30&&g.y<=88&&g.x>=34&&g.x<=446)g.segment=pick((g.x-44)/56-.5,7);
+          else if(g.y>=99&&g.y<=148&&g.x>=25&&g.x<=455){
+            // 用變形後的間隙定位，而不是從原本等距的標號切段。
+            const right=u.findIndex((a,i)=>i>0&&g.x<=X(i)+a*5.6);
+            g.segment=right<0?6:right-1;
+          }else if(g.y>=152&&Math.abs(g.x-240-12*g.values[1])<=27)g.correcting=true;
+        }
+        if(g.correcting)return [1,pick(15+g.values[1]+(x-g.x)/12,31)];
+        if(g.segment==null)return null;
+        if(y<152)return [[0,g.segment],[1,15+g.values[1]]];
+        return [[0,g.segment],[1,pick((x-240)/12+15,31)]];
+      },
       judge([j,s]){
         const best=du[j]===(wide?Math.max(...du):Math.min(...du)),speed=-c*du[j]/10,ok=best&&speed===s;
         return [ok,"Δx = "+(10+du[j])+" mm、v = "+speed+" mm/s。"+(ok?"間距與粒子運動都判對了。":!best?"把位移加到原來位置，再比兩個標記相距多遠。":Math.sign(speed)!==Math.sign(s)?"想像整條折線前進一小格，原地的位移正在增加還是減少？":"方向對了，用每 10 mm 的位移變化量換算速度。")];
@@ -249,14 +265,16 @@
         }
         P([[actual(j),135],[actual(j),145],[actual(j+1),145],[actual(j+1),135]],gold,3);
         const x=mid(j),vel=-c*du[j]/10;
-        L(x-52.5,175,x+52.5,175,steel,1.5);
-        C(x,175,4,gold);A(x,175,x+s*3.5,175,gold,4);C(x+s*3.5,175,5,gold,bg);
+        L(60,179,420,179,steel,2);
+        for(let n=-15;n<=15;n++)L(240+n*12,175,240+n*12,n%5?183:188,n%5?steel:dim,1.4);
+        L(240,155,240,191,ink,1.5,true);
+        C(240,179,4,gold);A(240,179,240+s*12,179,gold,4);C(240+s*12,179,7,gold,ink);
         if(tested){
           const xx=x-5.6*move*du[j];
           C(x,128,4,bg,mint);L(x,128,xx,128,mint,2);C(xx,128,5,mint,bg);
-          A(x,157,x+vel*3.5,157,mint,3);C(x,157,3,mint);
+          A(240,161,240+vel*12,161,mint,3);C(240,161,3,mint);
         }
-        W(j<3?372:106,171,s+" mm/s",ink,17);
+        W(27,178,"v",dim,18);W(451,178,s,ink,17);
       }
     };
   });
@@ -413,11 +431,25 @@
       hint:"第 n 諧波含 n 個半波長。先把兩音都換成各自的基頻。按住後波速 √(張力/線密度) 沒變，基頻與有效弦長成反比。",
       why:"轉弦鈕改變兩種彈法的音高，移琴格只改右段的有效長度。若改用線密度加倍的弦，要保留這兩個音，張力和位置要怎麼改？",
       axes:[{label:"張力（N）",choices:tensions,start:1,rail:true},{label:"距左端（cm）",choices:range(0,30),start:6,rail:true}],
-      gesture:"轉動右側弦鈕，順時針拉緊空弦。沿下方指板拖移金色琴格，觀察留下的振動弦段。",
+      gesture:"移上弦白點，用脈衝兩毫秒的路程調張力。抓下弦綠色波腹拖到放大尺，讓它帶動按點，也可直接移琴格。試撥後比較節點。",
       action:"輪撥兩音",
       aim(x,y,_,g){
-        if(g.x<326)return [1,pick((x-28)/5.8,31)];
-        return [0,pick(Math.atan2(x-402,99-y)/(pi/4)+3,7)];
+        const stop=g.values[1];
+        if(g.first){
+          const crest=X(stop+(50-stop)/(2*n));
+          if(g.y>=159&&g.y<=198&&g.x>=10&&g.x<=328)g.ruler=true;
+          else if(g.y>=22&&g.y<=75&&g.x>88&&g.x<290)g.pulse=true;
+          else if(g.y>=102&&g.y<=157&&Math.abs(g.x-crest)<=19&&
+            Math.abs(g.x-crest)<Math.abs(g.x-X(stop)))g.crest=true;
+          else if(g.y>=102&&g.y<=157&&g.x>=12&&g.x<=217)g.fret=true;
+          else if(Math.hypot(g.x-402,g.y-99)<=68&&Math.hypot(g.x-402,g.y-99)>=17)g.peg=true;
+        }
+        if(g.pulse)return [0,pick((x-28)/23.2-4,7)];
+        if(g.ruler||g.crest&&y>=156)return [1,pick((x-21)/10,31)];
+        if(g.crest)return [1,pick(stop+(x-g.x)/(5.8*(1-.5/n)),31)];
+        if(g.fret)return [1,pick((x-28)/5.8,31)];
+        if(g.peg)return [0,pick(Math.atan2(x-402,99-y)/(pi/4)+3,7)];
+        return null;
       },
       judge([t,x]){
         const [a,b]=tones(t,x),ok=Math.abs(a-f)+Math.abs(b-g)<1e-7;
@@ -431,6 +463,28 @@
           P([[20,y-19],[322,y-24],[322,y+24],[20,y+19]],steel,2,"#172b43",true);
           if(i)for(let j=0;j<=30;j+=2)L(X(j),y-18,X(j),y+18,steel,1);
           L(22,y,end,y,dim,2);L(l,y,end,y,c,2.5);
+          if(!tested&&!i){
+            // 線密度固定，故白點是波速乘以 2 ms，尚未到達右端。
+            const d=4*Math.sqrt(t),z=X(d);
+            A(34,y,z-10,y,ink,2.2);
+            P(line(28,u=>[z-14+28*u,y-13*Math.sin(pi*u)**2]),ink,2.4);
+            C(z,y-13,6,ink,bg);
+            for(const force of tensions)L(X(4*Math.sqrt(force)),y+4,X(4*Math.sqrt(force)),y+12,blue,2);
+          }
+          if(i){
+            const span=(end-l)/n;
+            if(!tested){
+              P(line(60,u=>[l+u*(end-l),y-14*Math.sin(pi*n*u)]),gold,2.3);
+              for(let j=1;j<n;j++)C(l+j*span,y,3,ink,bg);
+            }
+            const pin=21+10*x;
+            C(l+span/2,y-14,6,mint,bg);
+            L(l+span/2,138,pin,170,mint,1.5,true);
+            R(10,158,322,29,"#12283c",steel,7);
+            L(21,172,321,172,mint,1.4);
+            for(let j=0;j<=30;j++)L(21+10*j,172,21+10*j,j%5?178:182,dim,1.4);
+            C(pin,172,6,mint,ink);
+          }
           if(tested){
             const mode=i?n:m,amp=Math.cos(2*pi*time*hz[i]);
             const shape=f=>line(60,q=>[l+q*(end-l),y+15*f*Math.sin(pi*q*mode)]);
@@ -439,7 +493,12 @@
             for(let j=1;j<mode;j++)C(l+j*(end-l)/mode,y,3,ink,bg);
           }
           R(l-5,y-24,10,48,c);R(end-5,y-24,10,48,dim);
-          W(170,y+39,tested?(time*hz[i]>=1?F(hz[i])+" Hz":(+((time*1000).toFixed(2)))+" ms"):i?x+" cm":"50 cm",c,17);
+          if(tested){
+            W(i?402:170,y+39,time*hz[i]>=1?F(hz[i])+" Hz":(+((time*1000).toFixed(2)))+" ms",c,17);
+            if(i)C(l+(end-l)/(2*n),y-14,5,mint,bg);
+          }
+          else if(i)W(402,173,x+" cm",gold,17);
+          else W(170,89,"2 ms  →  "+4*Math.sqrt(t)+" cm",blue,17);
         }
         C(402,99,49,bg,steel,6);
         for(let z=0;z<7;z++){
@@ -447,7 +506,7 @@
           C(402+59*s,99-59*c,4,on?mint:dim);
           if(on){L(402-30*s,99+30*c,402+42*s,99-42*c,blue,9);C(402+42*s,99-42*c,7,mint)}
         }
-        C(402,99,12,steel,ink);W(402,171,t+" N",ink,18);
+        C(402,99,12,steel,ink);W(402,16,t+" N",ink,18);
       }
     };
   });
@@ -719,29 +778,50 @@
 
 
   kit.field("resonance-phase-lag","安排一推一拉的補能脈衝",v=>{
-    const [delay,boost]=[[2,true],[3,false],[5,true]][v],X=j=>31+j*35;
+    const [delay,boost]=[[2,true],[3,false],[5,true]][v],X=j=>210+j*20;
     const speed=j=>Math.cos((j-delay)*pi/6),work=(p,q)=>speed(p)-speed(q);
     return {
       prompt:"穩態外力從 0 往上走，位移落後 "+delay+"/12 週期。每週期各給一次等大正、負微小衝量。忽略脈衝對軌跡的影響，選時刻讓振子"+(boost?"吸收最多能量。":"釋出最多能量。"),
       hint:"一次極小衝量做功約為衝量乘當下速度。位移往上穿過零點和往下穿過零點時，各適合哪個方向的衝量？",
       why:"相同的兩個反向衝量加起來是零，卻可能對振子做淨功。把兩道脈衝都移後半個週期，淨功會怎樣改變？",
       axes:[{label:"正衝量（格）",choices:range(0,11),start:1,rail:true},{label:"負衝量（格）",choices:range(0,11),start:7,rail:true}],
-      gesture:"沿上沿拖正脈衝，下沿拖負脈衝。每格 1/12 週期，灰線是外力。施加後藍線顯示位移，虛線標出施力時刻。",
+      gesture:"從正上方第 0 格順時針數。轉外圈正釘和內圈負釘，每格 1/12 週期。灰線是外力，藍線是施加後顯示的位移，白切線斜率表示速度。",
       action:"施加脈衝",
-      aim(x,y,_,g){return [g.y<100?0:1,pick((x-31)/35,12)]},
+      aim(x,y,_,g){
+        const r=Math.hypot(g.x-100,g.y-100);
+        if(r<24||r>99)return null;
+        const i=+(r<61);
+        if(Math.hypot(x-100,y-100)<20)return [i,g.values[i]];
+        const phase=Math.atan2(x-100,100-y)*6/pi;
+        return [i,(Math.round(phase)+12)%12];
+      },
       judge([p,q]){
         const w=work(p,q),ok=Math.abs(w-(boost?2:-2))<1e-8;
         return [ok,"淨功 / (衝量 × 最大速率) = "+F(+w.toFixed(5))+"。"+(ok?"兩次脈衝都在速度最大時做了所需方向的功。":p===q?"同時施加會彼此抵銷。":Math.abs(p-q)!==6?"正向與反向速率各自最大的時刻相隔半週期。":boost?"在位移上升最快時推，下行最快時拉。":"要抽走能量，脈衝要逆著運動方向。")];
       },
       motion:{ms:3400,labels:["外力由零上升","核對受力時速度","比較推拉做功"]},
       draw({L,A,C,R,P,W,blue,gold,ink,bg,steel,mint,dim},[p,q],tested,replay=1){
+        const at=(j,r)=>[100+r*Math.sin(j*pi/6),100-r*Math.cos(j*pi/6)];
+        C(100,100,93,"#172c40",steel,2);
+        for(const [i,j]of [p,q].entries()){
+          const r=i?42:80,c=i?gold:mint;
+          C(100,100,r,"none",dim,1.6);
+          for(let n=0;n<12;n++)C(...at(n,r),n%3?3:4.5,bg,n%3?steel:dim,1.6);
+          const pos=at(j,r);
+          C(...pos,12,c,ink);
+          L(pos[0]-6,pos[1],pos[0]+6,pos[1],bg,3);
+          if(!i)L(pos[0],pos[1]-6,pos[0],pos[1]+6,bg,3);
+        }
+        L(100,5,100,10,ink,2);
+        const end=tested?12*replay:0,Y=j=>100-44*Math.sin((j-delay)*pi/6);
+        if(tested)A(100,100,...at(end,76),ink,2);
+        C(100,100,7,steel,dim);
         for(let j=0;j<=12;j++){
           L(X(j),46,X(j),154,steel,1.5);
           C(X(j),100,2,dim);
         }
-        L(23,100,457,100,dim,1.6,true);
+        L(205,100,462,100,dim,1.6,true);
         P(line(72,u=>[X(12*u),100-44*Math.sin(2*pi*u)]),dim,2);
-        const end=12*replay,Y=j=>100-44*Math.sin((j-delay)*pi/6);
         if(tested){
           P(line(72,u=>[X(end*u),Y(end*u)]),blue,3);
           C(X(end),Y(end),5,blue,ink);
@@ -749,16 +829,16 @@
         }
         for(const [j,s,c] of [[p,1,mint],[q,-1,gold]]){
           const x=X(j),y=100-72*s;
-          L(x,49,x,151,c,1.5,true);
+          L(x,46,x,154,c,1.5,true);
           R(x-15,y-12,30,24,c,bg);
           W(x,y,j,bg,17);A(x,100-s*16,x,100-s*48,c,4);
           if(tested&&j<=end){
-            const v=speed(j),y=Y(j);
-            L(x-12,y+12*v*pi*44/210,x+12,y-12*v*pi*44/210,ink,2);
-            C(x,y,5,c,bg);
+            const slope=44*pi/120*speed(j),yy=Y(j);
+            L(x-12,yy+12*slope,x+12,yy-12*slope,ink,2.5);
+            C(x,yy,5,c,bg);
           }
         }
-        W(451,28,"+",mint,21);W(451,172,"−",gold,21);
+        W(461,28,"+",mint,21);W(461,172,"−",gold,21);
       }
     };
   });
@@ -952,30 +1032,52 @@
 
 
   kit.field("newton-cooling","補上保溫箱遺失的時間軸",v=>{
-    const [first,a,b,r]=[[84,36,28,.5],[4,32,34,.5],[80,52,43,.75]][v],X=t=>389+t*10,Y=T=>157-T*1.52;
+    const [first,a,b,r]=[[84,36,28,.5],[4,32,34,.5],[80,52,43,.75]][v],X=t=>424+t*6.5,Y=T=>157-T*1.52;
+    const spool=(n,r=57)=>[180+r*Math.sin(rad((n-13)*12)),94-r*Math.cos(rad((n-13)*12))];
     const temp=(room,t)=>room+(first-room)*r**(t/5);
     return {
       prompt:"樣品原為 "+first+"°C，放入恆溫室後每 5 分鐘與室溫的溫差剩 "+r*100+"%。記錄器晚啟動，最初兩筆相隔 5 分鐘，為 "+a+"、"+b+"°C。還原室溫和延遲。",
       hint:"兩次讀數減去同一個室溫後，後者是前者的固定倍數。先找出這個基準，再從第一筆往回推至初溫。",
       why:"不論升溫或降溫，按比例縮小的是與室溫的差。如果兩筆讀數都已經非常接近室溫，儀器只差 1°C 會怎麼影響延遲估計？",
       axes:[{label:"室溫（°C）",choices:range(0,40,2),start:6,rail:true},{label:"延遲（min）",choices:range(1,25),start:5,rail:true}],
-      gesture:"上下移動左側溫度計的液柱，左右拖動記錄紙左邊的起點。右方兩個金圈是已知讀數，第一筆記為零分。",
+      gesture:"左圖兩根金棒量出兩筆讀數到室溫的差。上下移紅色基準線試配比例，順時針轉紙捲補回遺失的分鐘。回放時比對右圖的兩個金圈。",
       action:"回放記錄",
-      aim(x,y,_,g){return g.x<118?[0,pick((150-y)/6,21)]:[1,pick((389-x)/10-1,25)]},
+      aim(x,y,_,g){
+        if(g.x>=76&&g.x<=111&&Math.abs(g.y-159+2.65*g.values[0])<=19)
+          return [0,pick(g.values[0]/2-travel(y,g.y,159-2.65*g.values[0])/10,21)];
+        if(g.x>=6&&g.x<=107&&g.y>=11&&g.y<=170)return [0,pick((159-y)/5.3,21)];
+        const radius=Math.hypot(g.x-180,g.y-94);
+        if(radius<28||radius>72||Math.abs(Math.atan2(g.x-180,94-g.y))>rad(157))return null;
+        if(Math.hypot(x-180,y-94)<18)return [1,g.values[1]-1];
+        return [1,pick(Math.atan2(x-180,94-y)/rad(12)+12,25)];
+      },
       judge([room,t]){
         const u=temp(room,t),w=temp(room,t+5),correct=Math.abs(b-room-(a-room)*r)<1e-8,ok=correct&&Math.abs(a-u)<1e-8;
         return [ok,"重播 "+F(u)+"、"+F(w)+"°C。"+(ok?"溫度和間隔都符合原紀錄。":!correct?"先檢查兩筆已知讀數與室溫的差是否符合比例。":Math.abs(u-room)>Math.abs(a-room)?"樣品變化還不夠久，延長遺失的時間。":"變化太久，縮短遺失的時間。")];
       },
       motion:{ms:3300,labels:["放入恆溫室","追蹤溫差變化","比對記錄紙兩點"]},
       draw({L,R,C,P,W,mint,blue,gold,steel,dim,ink,bg,red},[room,t],tested,replay=1){
-        const x=X(-t),s=150-room*3;
-        R(38,19,24,142,bg,steel,10);R(44,s,12,158-s,red);C(50,157,14,red,bg);
-        L(32,s,69,s,red,3);W(94,98,room+"°C",red,17);
-        R(x,18,450-x,143,"#152944",steel);
-        for(let j=-25;j<=5;j+=5){
-          L(X(j),21,X(j),161,steel,1);W(X(j),179,j,dim,17);
+        const x=X(-t),stamp=T=>159-2.65*T;
+        R(12,13,86,153,"#1a2d43",steel,7);
+        for(let i=0;i<=10;i++)L(16,stamp(i*5),22,stamp(i*5),dim,1.3);
+        for(const [i,T]of [a,b].entries()){
+          const sx=i?74:38;
+          L(sx,stamp(room),sx,stamp(T),gold,8);
+          C(sx,stamp(T),6,gold,bg);
         }
-        L(129,Y(room),451,Y(room),red,1.5,true);
+        L(12,stamp(room),99,stamp(room),red,3);
+        C(97,stamp(room),7,red,ink);
+        W(55,182,room+"°C",red,17);
+        C(180,94,64,"#1a2d43",steel);
+        C(180,94,38,bg,dim);
+        for(let i=1;i<=25;i++)L(...spool(i,i%5?52:45),...spool(i,60),i%5?dim:ink,i%5?1.6:2.2);
+        P(line(48,f=>spool(1+(t-1)*f,44)),blue,2.5);
+        C(...spool(t),8,blue,ink);W(180,94,t,ink,20);W(180,182,"min",blue,17);
+        R(x,18,468-x,143,"#152944",steel);
+        for(let j=-25;j<=5;j+=5){
+          L(X(j),21,X(j),161,steel,1);if(j%10===0||j===5)W(X(j),179,j,dim,17);
+        }
+        L(250,Y(room),468,Y(room),red,1.5,true);
         L(x,18,x,161,blue,3);
         C(x,Y(first),7,blue,ink);
         const elapsed=(t+5)*replay;
@@ -1276,6 +1378,7 @@
 
   kit.field("fresnel-diffraction","把刀口繞射的兩個基準對上刻線",v=>{
     const [wave,a,b]=[[500,-.75,.25],[625,-.25,1.25],[400,-.9,-.1]][v],X=x=>180+76*x;
+    const detail=x=>240+148*x;
     const width=z=>Math.sqrt(wave*z/2000);
     // Half-plane Fresnel intensity, tabulated by midpoint quadrature. The
     // registration test uses the exact scale rather than the plotted samples.
@@ -1288,24 +1391,53 @@
     }
     const intensity=u=>(u<0?dark:lit)[Math.round(Math.abs(u)/step)];
     return {
-      prompt:wave+" nm 平面波照射遮住左半邊的刀口。屏距 z，菲涅耳尺度 w＝√(λz/2)。把幾何影邊左右各一個 w 的位置對準 "+a+"、"+b+" mm。",
-      hint:"兩道刻線的中點對應刀口投影，間距的一半是 w。配單位時把 nm、m 換成 mm，先平方再解出屏距。",
+      prompt:wave+" nm 平面波照向遮住左側的刀口。屏距 z，w＝√(λz/2)。調刀口和屏距，讓幾何影邊左右各一個 w 的基準符合條件。"+[
+        "兩基準在原點兩側，相距 1 mm。影內基準到原點的距離是受光側的 3 倍。",
+        "兩基準在原點兩側，相距 1.5 mm。受光側基準比影內基準離原點遠 1 mm。",
+        "兩基準都在原點左側，相距 0.8 mm。兩者到原點的距離和是 1 mm。"
+      ][v],
+      hint:"先依兩腳相對原點的位置，把距離換成帶正負的座標。兩腳中點是刀口投影，半跨距為 w。屏距和哪一段長度的平方成正比？",
       why:"平面波下平移刀口能平移整張繞射圖，改屏距則改變條紋尺度。若把波長減半，怎樣保持兩個基準位置不動？",
       axes:[{label:"刀口位置（mm）",choices:range(-1,1,.05),start:20,rail:true},{label:"屏距（m）",choices:range(.4,2.4,.1),start:10,rail:true}],
-      gesture:"左右移動上方遮光刀，右方上下移動光屏。照明後實線是相對光強，圓點標出兩個基準，金線是刻線。",
+      gesture:"用底部放大尺橫劃兩腳，尺會依中點移刀、依半距平方調屏距。拖上方藍刀或右側綠屏架可分開修正。掃描後比白點與金線。",
       action:"掃描影邊",
-      aim(x,y,_,g){return g.x<344?[0,pick(((x-180)/76+1)*20,41)]:[1,pick((y-35)/6.2,21)]},
+      aim(x,y,_,g){
+        const index=d=>pick((d-.4)*10,21);
+        if(g.first){
+          if(g.y>=10&&g.y<=48&&g.x>=18&&g.x<=X(g.values[0])+26)g.knife=true;
+          else if(g.y>=143&&g.x>=9&&g.x<=471)g.foot=detail;
+          else if(g.x>=26&&g.x<=334&&g.y>=53&&g.y<143)g.foot=X;
+          else if(g.x>345&&g.x<=474&&g.y>=18&&g.y<143)g.screen=true;
+        }
+        if(g.knife)return [0,pick(20+20*g.values[0]+(x-g.x)/11,41)];
+        if(g.screen)return [1,pick(index(g.values[1])+(y-g.y)/10,21)];
+        if(!g.foot)return null;
+        if(Math.abs(x-g.x)<17)return [[0,20+20*g.values[0]],[1,index(g.values[1])]];
+        const unit=g.foot(.05)-g.foot(0),read=u=>Math.round((u-g.foot(0))/unit)/20;
+        const a=read(g.x),b=read(x);
+        const z=2000*((a-b)/2)**2/wave;
+        return [[0,pick(20+10*(a+b),41)],[1,index(z)]];
+      },
       judge([x,z]){
         const w=width(z),ok=Math.abs(x-w-a)+Math.abs(x+w-b)<1e-8;
         return [ok,"兩基準 "+F(x-w)+"、"+F(x+w)+" mm。"+(ok?"影邊位置和繞射尺度都正確。":Math.abs(2*x-a-b)>1e-8?"先把刀口移到兩線的正中央。":2*w>b-a?"圖樣過寬，試著縮短屏距。":"圖樣過窄，試著把屏幕移遠。")];
       },
       motion:{ms:3250,labels:["從陰影內取樣","通過幾何影邊","核對繞射尺度"]},
-      draw({L,P,C,R,W,blue,gold,dim,steel,ink,mint,bg},[x,z],tested,replay=1){
-        const u=X(x),w=width(z),Y=t=>161-69*t,h=35+(z-.4)*62;
-        R(29,15,u-29,24,steel,dim);L(u,12,u,43,blue,5);L(u,43,u,162,blue,1.5,true);
-        for(let j=-1;j<=1;j++){L(X(j),158,X(j),165,dim);W(X(j),181,j,dim,17)}
-        L(28,161,332,161,dim,2);L(28,Y(1),332,Y(1),steel,1,true);
-        for(const q of [a,b])L(X(q),45,X(q),161,gold,2,true);
+      draw({L,A,P,C,R,W,blue,gold,dim,steel,ink,mint,bg},[x,z],tested,replay=1){
+        const u=X(x),w=width(z),Y=t=>134-59*t;
+        R(29,15,u-29,24,steel,dim);L(u,12,u,43,blue,5);L(u,43,u,134,blue,1.5,true);
+        L(28,134,332,134,dim,2);L(28,Y(1),332,Y(1),steel,1,true);
+        if(tested)for(const q of [a,b])L(X(q),45,X(q),134,gold,2,true);
+        else{
+          const left=X(x-w),right=X(x+w);
+          L(left,99,right,99,ink,2);
+          for(const q of [left,right]){
+            L(q,84,q,118,ink,2);
+            C(q,99,6,steel,ink);
+          }
+          C(u,99,7,blue,bg);
+          for(let j=-15;j<=15;j++)L(X(j/10),130,X(j/10),134,dim,1);
+        }
         if(tested){
           const head=replay<.5?-1.95+(x+1.95)*2*replay:x+(1.95-x)*(2*replay-1);
           P(line(360,t=>{
@@ -1313,16 +1445,41 @@
             return [X(k),Y(intensity((k-x)/w))];
           }),mint,2.4);
           const xx=X(head),yy=Y(intensity((head-x)/w));
-          L(xx,161,xx,yy,mint,1.5);C(xx,yy,4,mint,bg);
+          L(xx,134,xx,yy,mint,1.5);C(xx,yy,4,mint,bg);
           for(const d of [-1,1]){
             if(head<x+d*w)continue;
             const px=X(x+d*w);
             C(px,Y(intensity(d)),5,ink,bg);
           }
         }
-        R(374,15,66,149,bg,steel);
-        for(let j=0;j<=20;j++)L(374,35+j*6.2,j%5?380:386,35+j*6.2,dim,1.5);
-        R(365,h-5,84,10,mint);W(407,181,z+" m",ink,17);
+        // 兩支弧臂按 w² 正比於 z 展開，屏架的中心始終在刀口投影下方。
+        const frame=(d,k)=>[407+k*68*width(d),41+(d-.4)*42];
+        R(343,31,128,107,bg,steel);
+        for(const k of [-1,1]){
+          P(line(44,r=>frame(.4+2*r,k)),dim,1.8);
+          for(let j=0;j<=20;j++)C(...frame(.4+j/10,k),j%5?1.5:2.5,dim);
+        }
+        L(407,35,407,132,blue,1.5,true);
+        L(...frame(z,-1),...frame(z,1),mint,5);
+        C(...frame(z,-1),5,mint,ink);C(...frame(z,1),5,mint,ink);
+        W(407,16,z+" m",ink,17);
+        // An expanded central ruler lets small screens address a 0.05 mm
+        // division without having to hit the narrower waveform samples.
+        R(10,144,460,51,"#142941",steel,6);
+        L(18,157,462,157,dim,1.5);
+        for(let i=-30;i<=30;i++){
+          const p=detail(i/20);
+          L(p,157,p,i%5?162:168,i%5?dim:ink,1.4);
+          if(i%10===0&&Math.abs(i)<30)W(p,181,i/20,ink,17);
+        }
+        const left=clamp(detail(x-w),18,462),right=clamp(detail(x+w),18,462);
+        L(left,151,right,151,mint,2.5);C(detail(x),151,5,blue,bg);
+        for(const dir of [-1,1]){
+          const p=dir<0?left:right;
+          if(Math.abs(x+dir*w)>1.5)A(p-dir*15,151,p+dir*5,151,ink,2);
+          else C(p,151,6,bg,ink,2);
+        }
+        W(439,181,"mm",dim,17);
       }
     };
   });

@@ -167,7 +167,7 @@
    *   hold(B)         回傳 true 時時間暫停（正在被拖著）
    */
   PL.bench = function (root, id, cfg, o) {
-    const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, o.ratio || 0.59, o.width || 920);
+    const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, o.ratio || 0.59, o.width || 920, { minH: o.minH });
     const B = { id, cfg, L, cv, time: 0, loop: null, render: dt => render(dt) };
     PL.ui.caption(cv, o.caption || "");
     if (o.section) PL.ui.section(L.controls, o.section);

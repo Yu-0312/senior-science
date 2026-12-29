@@ -201,11 +201,13 @@
       k.rod([X(i),114,-39],[A(i),133,7],1.15,"steel");
       k.ball([A(i),133,7],9,c);
     }
-    const grip=i=>[(A(i)+A(i+1))/2,154,10],x=grip(j)[0],speed=n=>[x+3.2*n,186,49];
+    const grip=i=>[(A(i)+A(i+1))/2,154,10],x=grip(j)[0],speed=n=>[240+12*n,186,49];
     k.path([[A(j),143,10],[A(j),154,10],[A(j+1),154,10],[A(j+1),143,10]],2,"hot");
     k.box(grip(j),19,8,9,"brass");
     k.slide("区間の選択",grip(j),"a0",stops(7,grip));
-    k.box([x,187,36],115,42,18,"slate");
+    k.box([240,187,36],390,42,18,"slate");
+    for(let n=-15;n<=15;n++)k.box([240+12*n,191,47],1.4,n%5?5:12,2,n?"steel":"chalk");
+    k.rod([240,168,49],[240,199,49],1.1,"chalk");
     k.rod(speed(-15),speed(15),1.9,"chrome");
     k.arrow(speed(0),speed(s),2,"sun");k.ball(speed(s),5,"hot");
     k.slide("速度ベクトル",speed(s),"a1",stops(31,j=>speed(j-15)));
@@ -216,7 +218,7 @@
       k.ball([X(j+.5),y,-23],5,"glow");
       k.rod([x,133,18],[x-5.2*move*du,133,18],2.5,"glow");
       k.ball([x-5.2*move*du,133,18],5.5,"glow");
-      k.arrow([x,171,49],[x-3.2*c*du/10,171,49],1.8,"glow");
+      k.arrow([240,171,49],[240-12*c*du/10,171,49],1.8,"glow");
     }
   });
 
@@ -355,6 +357,18 @@
       k.rod([X(l),y,25],[X(50),y,25],1.65,c);
       k.box([X(50),y,22],7,47,13,"ceramic");
       k.box([X(l),y,22],8,48,12,c);
+      if(!sent&&!i){
+        const d=4*sqrt(force),pulse=n=>[X(4*(n+4)),y-16,30];
+        k.path(points(24,u=>[X(d)-16+32*u,y-16*sin(pi*u)**2,30]),1.5,"chalk");
+        k.ball(pulse(sqrt(force)-4),4.2,"chalk");
+        k.slide("パルスの位置",pulse(sqrt(force)-4),"a0",stops(7,pulse));
+      }
+      if(!sent&&i){
+        const top=j=>[X(j+(50-j)/(2*n)),y-15,31];
+        k.path(points(64,u=>[X(l+u*(50-l)),y-15*sin(pi*n*u),30]),1.55,"sun");
+        k.ball(top(l),4.3,"mint");
+        k.slide("最初の腹",top(l),"a1",stops(31,top));
+      }
       if(sent){
         const mode=i?n:m;
         const shape=f=>points(64,u=>[X(l+u*(50-l)),y+18*f*sin(u*pi*mode),29]);
@@ -630,8 +644,9 @@
     k.rod([144,110,7],[144,110,10],93,"dark");
     for(let j=0;j<12;j++)k.rod(at(j,37,11),at(j,93,11),1.15,"steel");
     for(const [i,j]of [p,q].entries()){
-      const r=i?54:83,color=i?"hot":"mint",s=i?-1:1,grip=n=>at(n,r,20);
+      const r=i?47:84,color=i?"hot":"mint",s=i?-1:1,grip=n=>at(n,r,20);
       k.hoop([144,110,13],r,2.1,"steel");
+      for(let n=0;n<12;n++)k.rod(at(n,r,13),at(n,r,16),3,n%3?"dark":"chrome");
       k.rod(at(j,r,12),at(j,r,22),8,color);
       k.rod(at(j,r,24).map((d,k)=>k?d:d-4),at(j,r,24).map((d,k)=>k?d:d+4),1.15,"chalk");
       if(!i)k.rod(at(j,r,24).map((d,k)=>k===1?d-4:d),at(j,r,24).map((d,k)=>k===1?d+4:d),1.15,"chalk");
@@ -832,9 +847,14 @@
     k.box([320,108,14],252,149,5,"dark");
     for(let j=-25;j<=5;j+=5)k.rod([X(j),39,z],[X(j),174,z],.9,"steel");
     k.rod([198,Y(room),20],[438,Y(room),20],1.2,"laser");
-    const start=n=>[X(-n),198,19];
-    k.rod(start(1),start(25),2.2,"steel");
-    k.box(start(d),12,17,15,"blue");k.slide("記録の遅れ",start(d),"a1",stops(25,j=>start(j+1)));
+    // 放在樣品架前的捲筒決定記錄紙起點，紙上的垂直線才是實際時間座標。
+    const spool=n=>[111+46*sin(rad(12*(n-13))),142-46*cos(rad(12*(n-13))),73];
+    k.rod([111,142,46],[111,142,65],54,"slate");
+    k.rod([111,142,65],[111,142,68],50,"dark");
+    for(let n=1;n<=25;n++)k.ball(spool(n),n%5?1.5:2.1,n%5?"steel":"chrome");
+    k.rod([111,142,73],spool(d),2.3,"ray");k.ball(spool(d),6,"blue");
+    k.ball([111,142,73],6,"brass");
+    k.slide("記録紙リール",spool(d),"a1",stops(25,j=>spool(j+1)));
     k.ball([X(-d),Y(first),25],5,"blue");
     k.rod([X(-d),Y(first),23],[X(-d),186,23],1,"blue");
     for(const [i,target]of [A,B].entries())k.hoop([X(5*i),Y(target),26],7.2,1.8,"hot");
@@ -1148,6 +1168,13 @@
     k.rod([215,190,Z(z)],screen(z),3.5,"chrome");
     k.box(screen(z),35,18,21,"mint");
     k.slide("スクリーン距離",screen(z),"a1",stops(21,j=>screen(.4+.1*j)));
+    // 從刀緣向觀測屏延伸的兩條量規，標明正負一個菲涅耳尺度，並非光線。
+    for(const sign of both){
+      const cal=d=>[X(x+sign*sqrt(wave*d/2000)),197,Z(d)];
+      k.path(points(42,r=>cal(2.4*r)),1.2,"brass");
+      k.ball(cal(z),4.2,"mint");
+    }
+    k.rod([X(x-width),197,Z(z)],[X(x+width),197,Z(z)],1.4,"mint");
     for(let j=0;j<=20;j++)k.box([431,211,Z(.4+.1*j)],j%5?8:18,7,1.45,"steel");
     for(let j=0;j<=8;j++){
       const q=-1.95+j*.4875,hit=q>=x;

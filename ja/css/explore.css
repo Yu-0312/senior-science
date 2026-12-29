@@ -251,3 +251,119 @@
 /* 窄螢幕的日文情境名稱仍完整換行，選擇器保持原生鍵盤和觸控行為。 */
 .explore-field > span { min-width: 0; flex: 1 1 0; overflow-wrap: anywhere; }
 .explore-field .explore-select { min-width: 0; max-width: 100%; box-sizing: border-box; appearance: none; border: 0; padding: 0; contain: paint; text-overflow: ellipsis; overflow: hidden; }
+
+/* The bench follows the adjacent column only while all its readouts fit.
+   Keep the question next to its answer control, below both measured traces. */
+.study-focus .study-meters:not(:empty) { margin-block: 10px 12px; }
+.study-focus .study-question { padding-top: 9px; border-top: 1px solid var(--border); }
+@container lab (min-width: 760px) {
+  .lab-sim.is-path.is-exploring .sim-visual-panel {
+    grid-row: 2 / span 4;
+    align-self: start;
+  }
+  .lab-sim.is-path.is-exploring:not(.no-stick) .sim-visual-panel {
+    position: sticky;
+    top: calc(var(--topbar-h, 65px) + 10px);
+  }
+  .lab-sim.is-path.is-exploring .path-side :is(a,button,input,select,textarea,summary,[tabindex]) {
+    scroll-margin-block: calc(var(--topbar-h, 65px) + 18px) 16px;
+  }
+}
+@container lab (max-width: 759px) {
+  .lab-sim.is-path.is-exploring:not(.no-stick) .sim-visual-panel {
+    translate: 0 var(--evidence-lift, 0px);
+  }
+  .lab-sim.is-path.is-exploring:not(.is-exam):not(.no-stick):not(.is-reading) .path-side
+  :is(.study-proof, .study-proof ~ *, .explore-record) :is(button, input, summary, [tabindex]),
+  .lab-sim.is-path.is-exploring:not(.is-exam):not(.no-stick):not(.is-reading) .path-side .explore-record {
+    scroll-margin-top: calc(var(--topbar-h, 65px) + 14px);
+  }
+}
+/* Compare the two actual measurement frames. The visible handle and the
+   keyboard slider share the same position, including 0% and 100%. */
+.study-proof, .study-focus { scroll-margin-block-start: calc(var(--topbar-h, 65px) + 14px); }
+.study-open, .explore-frames, .study-compare button {
+  font: inherit; font-size: 14px; font-weight: 650; line-height: 1.35; min-height: 44px;
+  color: var(--text); border: 1px solid var(--border); border-radius: 9px;
+  background: var(--panel-solid); cursor: pointer; padding: 8px 11px; touch-action: manipulation;
+}
+.study-open, .explore-frames { display: flex; gap: 9px; align-items: center; justify-content: center; width: 100%; color: var(--accent); }
+.study-open::before, .explore-frames::before {
+  content: ""; width: 18px; height: 14px; border: 1.5px solid; border-radius: 3px;
+  background: linear-gradient(to right, currentColor 43%, transparent 43% 55%, currentColor 55% 62%, transparent 62%);
+}
+.study-compare {
+  position: fixed; inset: 0; box-sizing: border-box; margin: auto; border-radius: 17px;
+  padding: 0; width: min(830px, 100vw - 24px); max-width: none; max-height: calc(100dvh - 24px);
+  background: var(--panel-solid); color: var(--text); border: 1px solid var(--border);
+  box-shadow: 0 22px 76px #0004; overflow: auto; overscroll-behavior: contain;
+  text-align: left; font-variant-numeric: tabular-nums;
+}
+.study-compare::backdrop { background: rgb(5 20 34 / .66); }
+.study-compare-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  position: sticky; top: 0; z-index: 3; padding: 9px 16px;
+  background: var(--panel-solid); border-bottom: 1px solid var(--border);
+}
+.study-compare-top strong { font-size: 17px; }
+.study-compare-content { padding: 14px 16px 18px; display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.study-frame-picks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; }
+.study-frame-picks button { min-width: 0; overflow-wrap: anywhere; }
+.study-compare button[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel-solid)); border-color: currentColor; box-shadow: inset 0 0 0 1px; }
+.study-compare .study-frame-tab:nth-last-child(2), .study-still:first-child b { color: var(--accent-2); }
+.study-compare .study-frame-tab:last-child, .study-still:nth-child(2) b { color: var(--accent); }
+.study-compare .study-frame-tab:nth-last-child(2)[aria-pressed=true] { background: color-mix(in srgb, var(--accent-2) 9%, var(--panel-solid)); }
+.study-frame {
+  display: grid; grid-template-columns: minmax(0,1fr); width: min(100%, calc(49dvh * var(--ratio)));
+  place-self: center; position: relative; border-radius: 10px; overflow: hidden;
+  background: var(--sim-bg-1); box-shadow: 0 0 0 1px var(--border);
+}
+.study-still { min-width: 0; grid-area: 1 / 1; }
+.study-compare .study-still canvas { display: block; width: 100%; height: auto; min-width: 0; }
+.study-frame:not(.is-together) .study-still b { display: none; }
+.study-frame:not(.is-together, .is-blend) .study-still:first-child { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+.study-frame:not(.is-together, .is-blend) .study-still:nth-child(2) { clip-path: inset(0 0 0 var(--split)); }
+.study-frame.is-blend .study-still:first-child { z-index: 1; opacity: var(--opacity); }
+.study-compare .study-fade:not([hidden]) {
+  width: min(100%, 500px); min-height: 44px; margin: 0; justify-self: center;
+  cursor: ew-resize; accent-color: var(--accent-2);
+}
+.study-frame.is-together {
+  grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; background: none; box-shadow: none;
+  width: 100%; overflow: visible;
+}
+.study-frame.is-together .study-still { grid-area: auto; display: grid; align-content: end; gap: 5px; }
+.study-frame.is-together canvas { border-radius: 10px; box-shadow: 0 0 0 1px var(--border); }
+.study-still b { overflow-wrap: anywhere; font-size: 14px; }
+@media (max-width: 660px) {
+  .study-frame.is-together { grid-template-columns: minmax(0,1fr); width: min(100%, calc(32dvh * var(--ratio))); }
+}
+.study-frame .study-edge {
+  position: absolute; top: 0; bottom: 0; left: var(--split); margin-left: -1px; width: 2px;
+  background: white; box-shadow: 0 0 0 1px #0d2938b3; pointer-events: none;
+}
+.study-frame .study-edge::after {
+  content: "‹ ›"; position: absolute; left: 50%; top: 75%; transform: translate(-50%, -50%);
+  font: bold 21px/30px system-ui; width: 33px; height: 33px; box-sizing: border-box;
+  border-radius: 50%; background: #122f42; color: white; border: 1.5px solid white;
+  box-shadow: 0 1px 5px #0003; text-align: center; white-space: nowrap;
+}
+.study-compare .study-frame .study-curtain:not([hidden]) {
+  position: absolute; inset: 0; display: block; opacity: 0; width: 100%; height: 100%;
+  margin: 0; padding: 0; cursor: ew-resize; touch-action: pan-y; box-sizing: border-box;
+}
+.study-frame:has(input:focus-visible) { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+.study-compare .study-frame-tip { color: var(--text-dim); font-size: 14px; text-align: center; margin-top: -4px; }
+.study-compare .study-frame-question { border-top: 1px solid var(--border); padding-top: 10px; font-weight: 650; }
+.study-compare .study-meters { padding: 12px; background: var(--panel-2); border-radius: 10px; }
+@media (max-width: 480px) {
+  .study-compare { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); }
+  .study-compare-top { padding: 5px 10px; }
+  .study-compare-content { gap: 10px; padding: 10px; }
+  .study-compare button { padding-inline: 8px; }
+  .study-compare .study-frame-picks { gap: 4px; }
+  .study-compare .study-frame-picks:has(.study-frame-blend) { grid-template-columns: repeat(3,minmax(0,1fr)) 44px 44px; }
+  .study-compare .study-frame-picks button { padding-inline: 3px; }
+  .study-compare .study-meters { padding: 8px; }
+}
+@media print { .study-open, .explore-frames, .study-compare { display: none !important; } }

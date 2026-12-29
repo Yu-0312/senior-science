@@ -226,6 +226,7 @@
 
   kit.field("voltage-divider","跨接有負載的電壓表",v=>{
     const [load,zero,want]=[[5,3.79,3.16],[7,7.76,-4.94],[10,5.81,3.87]][v];
+    const pos=i=>30+35*i;
     function meter([red,black]){
       const gap=Math.abs(red-black),eq=gap*load/(gap+load);
       const current=12/(12-gap+eq),drop=Math.sign(red-black)*current*eq;
@@ -238,50 +239,65 @@
       why:"電表會改變整串的電流，連黑筆的對地電壓也可能改變。內阻很大的電表會讓每格更接近幾伏？",
       axes:["紅筆抽頭","黑筆抽頭"].map((label,i)=>({label,choices:series(0,12),rail:true,start:i?6:9})),
       motion:{ms:2900,labels:["看未接表的分壓","電表接通並聯","比較每段壓降"]},
-      gesture:"沿電阻串拖動表筆。上方控制紅筆，下方控制黑筆。藍條代表每格壓降。",
+      gesture:"各抓一支表筆調整跨距。拖底下金色橫架，保持跨距一起平移。接通後比藍條與每段 1 V 的白刻線，別忘了黑筆也有對地電位。",
       action:"接表量測",
-      aim(x,y,s,g){
-        if(g.first&&x>=8&&x<=472&&y>23&&y<166)g.probe=y<94?0:1;
-        return g.probe==null?null:[g.probe,pick((x-30)/35,13)];
+      aim(x,y,[red,black],g){
+        if(g.first){
+          const a=pos(red),b=pos(black),m=(a+b)/2;
+          if(Math.hypot(x-a,y-61)<=26)g.part=0;
+          else if(Math.hypot(x-b,y-127)<=26)g.part=1;
+          else if(y>=152&&y<=196&&(Math.abs(x-m)<=34||(x-a)*(x-b)<=0))g.part=2;
+          else return null;
+        }
+        if(g.part==null)return null;
+        const p=g.values,d=Math.round((x-g.x)/35);
+        if(g.part!==2)return [g.part,p[g.part]+d];
+        // A carriage stop clips the common displacement, never the span.
+        const shift=clip(d,-Math.min(...p),12-Math.max(...p));
+        return [[0,p[0]+shift],[1,p[1]+shift]];
       },
       judge(s){
         const {ref,drop,current}=meter(s);
         const gapOk=Math.abs(drop-want)<=.02,ok=gapOk&&Math.abs(ref-zero)<=.02;
         return [ok,"I = "+fmt(current)+" mA，黑筆 "+fmt(ref)+" V，表讀 "+sign(drop)+" V。"+
-          (ok?"兩個電位都已復原。":drop*want<=0?"先讓兩筆的高低符合讀值正負。":gapOk?"讀值吻合。兩筆同時平移，保持間距。":
+          (ok?"兩個電位都已復原。":drop*want<=0?"先讓兩筆的高低符合讀值正負。":gapOk?"讀值吻合。拖金色橫架平移兩筆，調整對地電位。":
           Math.abs(drop)<Math.abs(want)?"兩筆電壓差太小，拉開間距。":"兩筆電壓差太大，縮短間距。")];
       },
       draw({L,C,R,W,P,A,ink,mint,gold,bg,red,dim,steel,blue},s,tested,progress=1){
-        const {ref,drop,current}=meter(s),pos=i=>30+35*i;
-        const [p,n]=s.map(pos),connected=!tested||progress>=.5;
-        const probeY=connected?89:78,common=connected?current:1,span=Math.abs(s[0]-s[1]);
-        R(142,8,196,40,bg,steel,8);W(240,28,(tested&&connected?sign(drop):"?")+" V",mint,21);
-        W(70,22,"0 V",dim,17);W(409,22,"12 V",dim,17);
-        P([[160,48],[160,56],[p,56],[p,probeY-8]],red,3);
-        P([[320,48],[320,61],[468,61],[468,157],[n,157],[n,109]],blue,3);
+        const {ref,drop,current}=meter(s),[p,n]=s.map(pos),mid=(p+n)/2;
+        const connected=!tested||progress>=.5,span=Math.abs(s[0]-s[1]);
+        R(9,5,462,36,bg,steel,7);
+        W(62,23,load+" kΩ",gold,17);
+        W(213,23,(tested&&connected?sign(drop):"?")+" V",mint,20);
+        W(386,23,"V₋ = "+(tested?fmt(connected?ref:s[1]):"?")+" V",blue,17);
+        P([[153,41],[153,58],[p,58]],red,2.8);
+        P([[278,41],[278,48],[472,48],[472,147],[n,147],[n,137]],blue,2.5);
         for(let i=0;i<12;i++){
           const x=pos(i),on=i>=Math.min(...s)&&i<Math.max(...s),c=on?gold:dim;
           L(x,94,x+35,94,c,2.5);
-          R(x+8,87,19,14,bg,c,2);
+          R(x+6,84,23,20,bg,c,3);
           if(tested){
-            // Blue bars encode the voltage drop of each 1 kΩ section before and after contact.
-            const V=connected&&on?Math.abs(drop)/span:common;
-            const w=4*V;
-            R(x+10,91,w,6,blue,"none",1);
-            if(11-i<12*(progress*2-(connected?1:0)))L(x+5,105,x+30,105,blue,2.5);
+            const V=!connected?1:on?Math.abs(drop)/span:current;
+            R(x+9,90,5.8*V,8,blue,"none",1);
+            L(x+14.8,85,x+14.8,89,ink,1.6);
+            if(11-i<12*(progress*2-(connected?1:0)))L(x+7,107,x+28,107,blue,2.2);
           }
         }
         for(let i=0;i<=12;i++){
-          const x=pos(i);
-          C(x,94,4,ink);
-          if(i%3===0&&s[1]!==i)W(x,128,i,dim,17);
+          C(pos(i),94,4,ink);
+          if(i%3===0&&s[1]!==i)W(pos(i),127,i,dim,17);
         }
-        A(p,65,p,probeY,red,4);A(n,157,n,99,blue,4);
-        for(const [x,h,c,k] of [[p,60,red,s[0]],[n,130,blue,s[1]]]){
-          C(x,h,14,bg,c,2);W(x,h,k,c,17);
+        A(p,69,p,connected?90:78,red,4);A(n,129,n,98,blue,4);
+        for(const [x,h,c,k] of [[p,61,red,s[0]],[n,127,blue,s[1]]]){
+          C(x,h,16,bg,c,2.5);W(x,h,k,c,17);
         }
-        W(115,182,load+" kΩ",gold,18);
-        W(324,182,"V₋ = "+(tested?fmt(connected?ref:s[1]):"?")+" V",blue,18);
+        // A mechanical link below the wires preserves the signed interval.
+        L(30,177,450,177,steel,4);
+        for(let i=0;i<=12;i++)C(pos(i),177,3,dim);
+        for(const z of [p,n])L(z,156,z,181,gold,2.5);
+        L(p,162,n,162,gold,3);
+        R(mid-24,158,48,33,"#47391d",gold,6);
+        for(const d of [-1,1])A(mid,174,mid+17*d,174,gold,2.4);
       }
     };
   });
@@ -372,21 +388,30 @@
       why:"框外電流會改變沿途的磁場，但繞完整圈後貢獻為零。若框內淨電流為零，就能斷言每一處的磁場都為零嗎？",
       axes:["左擴","右擴","上擴","下擴"].map((d,i)=>({label:d+"（格）",choices:series(0,i<2?3:2),start:1})),
       motion:{ms:3550,labels:["依箭頭起算","繞過前兩條邊","閉合算出淨電流"]},
-      gesture:"拖金色框的四邊，或拉動角落同時改兩邊。中央導線始終在框內。",
+      gesture:"拉金邊改一邊，拉角落改兩邊。從框內拖，可保持格數平移整圈。中央導線始終在框內，白點沿指定方向累計讀值。",
       action:"巡測一圈",
       aim(x,y,s,g){
         if(g.first){
           const {x1,x2,y1,y2}=loop(s);
-          g.h=x<(x1+x2)/2?0:1;g.k=y<(y1+y2)/2?2:3;
-          if(x<x1-22||x>x2+22||y<y1-22||y>y2+22){g.h=g.k=null;}
-          else{
-            if(Math.min(Math.abs(x-x1),Math.abs(x-x2))>16)g.h=null;
-            if(Math.min(Math.abs(y-y1),Math.abs(y-y2))>14)g.k=null;
-          }
+          if(x<x1-21||x>x2+21||y<y1-17||y>y2+17)return null;
+          const left=x<(x1+x2)/2,top=y<(y1+y2)/2;
+          const dx=Math.abs(x-(left?x1:x2)),dy=Math.abs(y-(top?y1:y2));
+          if(Math.hypot(dx,dy)<=14){g.h=left?0:1;g.k=top?2:3;}
+          else if(dx<=17&&dx<=dy)g.h=left?0:1;
+          else if(dy<=13)g.k=top?2:3;
+          else if(x>x1&&x<x2&&y>y1&&y<y2)g.shift=true;
+          else return null;
         }
-        const a=[];
-        if(g.h!=null)a.push([g.h,pick((g.h?x-211:161-x)/50,4)]);
-        if(g.k!=null)a.push([g.k,pick((g.k===3?y-117:83-y)/34,3)]);
+        const a=[],p=g.values,dx=Math.round((x-g.x)/50),dy=Math.round((y-g.y)/34);
+        if(g.shift){
+          // Shift a fixed aperture. Opposite edges stop together at the
+          // physical board boundary or when the reference wire would exit.
+          const u=clip(dx,Math.max(-p[1],p[0]-3),Math.min(p[0],3-p[1]));
+          const w=clip(dy,Math.max(-p[3],p[2]-2),Math.min(p[2],2-p[3]));
+          return [[0,p[0]-u],[1,p[1]+u],[2,p[2]-w],[3,p[3]+w]];
+        }
+        if(g.h!=null)a.push([g.h,p[g.h]+(g.h?dx:-dx)]);
+        if(g.k!=null)a.push([g.k,p[g.k]+(g.k===3?dy:-dy)]);
         return a.length?a:null;
       },
       judge(s){
@@ -402,6 +427,7 @@
         for(let j=0;j<=5;j++)L(11,15+34*j,361,15+34*j,steel,1,true);
         for(const [a,b,i] of wires){
           const x=176+50*a,y=100+34*b,c=i>0?mint:red;
+          if(x>x1&&x<x2&&y>y1&&y<y2)C(x,y,12,"none",gold,1.6);
           C(x,y,9,bg,c,2);
           if(i>0)C(x,y,3.7,c);
           else{L(x-4,y-4,x+4,y+4,c,2);L(x+4,y-4,x-4,y+4,c,2);}
@@ -429,7 +455,7 @@
           }
           C(...tip,7,ink,bg,2);
         }
-        for(const [x,y] of [[x1,y1],[x1,y2],[x2,y1],[x2,y2]])C(x,y,6,gold,bg,1);
+        for(const [x,y] of [[x1,y1],[x1,y2],[x2,y1],[x2,y2]])C(x,y,6.5,gold,bg,1.4);
         A(mx+sense*13,y1,mx-sense*13,y1,gold,3);A(mx-sense*13,y2,mx+sense*13,y2,gold,3);
         W(419,24,"格數 "+area,blue,18); W(419,61,n+" 條線",ink,18);
         R(376,88,94,95,bg,steel,8);
@@ -798,24 +824,37 @@
       const I=emf/(r+R),U=emf-I*r;
       return {I,U,P:I*U,eta:U/emf};
     }
-    const point=(k,R)=>[37+240*k+172*read(R).eta,37+109*read(R).eta];
+    const tile=j=>[342+54*(j%3),28+48*Math.floor(j/3)];
+    const plug=y=>Math.abs(y-48)<=44?0:Math.abs(y-151)<=44?1:-1;
     return {
       prompt:emf+" V 電源內阻 "+r+" Ω，分別接 A、B。讓負載功率完全相等，A 電流較大，"+
         ["各至少 4 W，B 效率至少 72%。","各為 8 W，B 電壓至少是 A 的兩倍。","A、B 效率分別至少 35%、60%。"][v]+
         "效率為端電壓除以電動勢。",
-      hint:"橫軸是端電壓，縱軸是電流。沿斜線移動時，哪個矮寬矩形能與高窄矩形面積相同？試比較兩邊電壓的和。",
+      hint:"兩個矩形共用一個原點。扣掉重疊部分，只比較多出的兩塊面積。要讓 A 的電流較大，哪一塊該高而窄？",
       why:"等功率的兩個不同工作點，端電壓相加等於電動勢。若兩邊接一樣大的散熱器，哪台電源內部更容易過熱？",
       axes:["A","B"].map((d,k)=>({label:d+" (Ω)",choices:loads,rail:true,start:k?8:4})),
-      motion:{ms:2750,labels:["框出 A 的功率","保持面積變形","疊到 B 比較"]},
-      gesture:"拖兩張圖上的工作點，改變電壓和電流。亮框面積表示負載功率。回放時金框保持面積，交換兩軸所占比例。",
+      motion:{ms:2850,labels:["框出 A 的功率","保持面積換寬高","疊到 B 比較"]},
+      gesture:"從右邊拖一個電阻到 A 或 B 插座，也能從插座拖去挑阻值。兩插座互拖可交換。金框回放 A 的等面積變形。",
       action:"量功率",
       aim(x,y,s,g){
-        if(g.first)g.k=x<240?0:1;
-        const distances=loads.map(R=>{
-          const [u,i]=point(g.k,R);
-          return Math.hypot(u-x,i-y);
+        // The two sockets connect to the same source in separate runs.
+        // Either end can start a patch. Leaving both ends cancels the draft.
+        const slot=x>=214&&x<309?plug(y):-1;
+        const j=loads.findIndex((_,i)=>{
+          const [a,b]=tile(i);return Math.abs(x-a)<=26&&Math.abs(y-b)<=23;
         });
-        return [g.k,distances.indexOf(Math.min(...distances))];
+        if(g.first){
+          if(slot<0&&j<0)return null;
+          g.slot=slot;g.resistor=j;
+          g.before=g.values.map(R=>loads.indexOf(R));
+        }
+        if(!g.before)return null;
+        const next=g.before.slice();
+        if(g.slot>=0){
+          if(j>=0)next[g.slot]=j;
+          else if(slot>=0&&slot!==g.slot)next.reverse();
+        }else if(slot>=0)next[slot]=g.resistor;
+        return [[0,next[0]],[1,next[1]]];
       },
       judge([a,b]){
         const A=read(a),B=read(b),equal=a!==b&&a*b===r*r;
@@ -823,35 +862,60 @@
         const ok=equal&&a<b&&pass;
         return [ok,"A/B：P = "+[A,B].map(d=>fmt(d.P)).join("/")+" W · η = "+
           [A,B].map(d=>fmt(100*d.eta)).join("/")+"%。"+
-          (ok?"同功率下 B 的內阻損耗較少。":a>=b?"讓左圖高於右圖，先分出兩種電流。":
-          !equal?"比較兩張圖。把一點移到斜線中點另一側，讓兩點對稱。":
-          v===0?A.P<4?"功率太低，往中點靠近。":"加寬右圖，提高 B 的效率。":
+          (ok?"同功率下 B 的內阻損耗較少。":a>=b?"讓 A 的工作點高於 B。先比較兩個負載的阻值。":
+          !equal?"保持一個電阻不動，對照金框的右上角和另一個工作點。":
+          v===0?A.P<4?"功率太低，往中點靠近。":"讓 B 的框變寬，提高它的效率。":
           v===1?"功率已相等，改變兩點離中點的距離讓面積對準目標。":
-          A.eta<.35?"加寬左圖，提高 A 的效率。":"加寬右圖，提高 B 的效率。")];
+          A.eta<.35?"讓 A 的框變寬，提高它的效率。":"讓 B 的框變寬，提高它的效率。")];
       },
-      draw({L,R,C,W,A,steel,dim,mint,blue,ink,bg,gold},s,tested,progress=1){
-        L(240,18,240,181,steel,2);
-        s.forEach((Rload,k)=>{
-          const x=37+240*k,[u,i]=point(k,Rload),c=k?blue:mint;
-          for(let j=1;j<4;j++){
-            L(x+43*j,37,x+43*j,146,steel,1,true);
-            L(x,37+27.25*j,x+172,37+27.25*j,steel,1,true);
-          }
-          R(x,i,u-x,146-i,k?"#18426a":"#16473f",c,1);
-          A(x,146,x+184,146,dim,2);A(x,146,x,30,dim,2);
-          L(x,37,x+172,146,ink,2);
-          for(const r of loads)C(...point(k,r),3.5,ink,bg,1);
-          C(u,i,8,c,bg,2);
-          W(x,16,emf/r+" A",dim,17);W(x+108,17,"AB"[k]+" · "+Rload+" Ω",c,18);
-          W(x+158,172,emf+" V",dim,17);
-          W(x+43,174,tested?fmt(read(Rload).P)+" W":"P = ?",gold,18);
+      draw({L,R,C,W,A,P,steel,dim,mint,blue,ink,bg,gold},s,tested,progress=1){
+        const x=35,y=158,w=161,h=121,eta=s.map(r=>read(r).eta);
+        const point=a=>[x+w*a,y-h*(1-a)],colors=[mint,blue];
+        // The neutral rectangle is the shared U·I area. The unshared
+        // corners retain the two colours in either order, even after a swap.
+        const small=Number(eta[1]<eta[0]),a=eta[small],b=eta[1-small];
+        R(x,y-h*(1-b),w*a,h*(1-b),"#264460","none",0);
+        if(b>a){
+          R(x,y-h*(1-a),w*a,h*(b-a),small?"#164973":"#105449","none",0);
+          R(x+w*a,y-h*(1-b),w*(b-a),h*(1-b),small?"#105449":"#164973","none",0);
+        }
+        for(let j=1;j<5;j++){
+          L(x+w*j/4,y-h,x+w*j/4,y,steel,1,true);
+          L(x,y-h*j/4,x+w,y-h*j/4,steel,1,true);
+        }
+        A(x,y,x+w+10,y,dim,2);A(x,y,x,y-h-6,dim,2);
+        W(35,15,emf/r+" A",dim,17);W(174,180,emf+" V",dim,17);
+        W(15,97,"I",ink,18);W(103,180,"U",ink,18);
+        L(...point(0),...point(1),ink,1.8);
+        for(const r of loads)C(...point(read(r).eta),3,dim,bg,1);
+        eta.forEach((u,k)=>{
+          const [px,py]=point(u);
+          P([[x,py],[px,py],[px,y]],colors[k],2.5);
+          C(px,py,k?5:7.5,colors[k],bg,1.5);
         });
         if(tested){
-          // Interchange normalized U and I while preserving the power area.
-          const a=read(s[0]).eta,w=a**(1-progress)*(1-a)**progress,h=a*(1-a)/w;
-          const x=37+240*progress,y=146-109*h;
-          R(x,y,172*w,109*h,"none",gold,1);
-          C(x+172*w,y,4,gold,bg,1);
+          // Interchange normalized voltage and current at constant power.
+          const u=eta[0],width=u**(1-progress)*(1-u)**progress,height=u*(1-u)/width;
+          const px=x+w*width,py=y-h*height;
+          P([[x,py],[px,py],[px,y]],gold,2);
+          C(px,py,10,"none",gold,2.2);
+        }
+        for(let j=0;j<2;j++){
+          const c=colors[j],v=48+103*j;
+          R(219,v-42,86,84,"#102639",c,11);
+          W(262,v-25,"AB"[j],c,18);
+          for(const x of [230,294])C(x,v-25,4,bg,c,1);
+          W(262,v,s[j]+" Ω",ink,19);
+          W(262,v+25,tested?fmt(read(s[j]).P)+" W":"P ?",gold,17);
+        }
+        for(const [j,r] of loads.entries()){
+          const [u,v]=tile(j),chosen=s.includes(r);
+          R(u-24,v-20,48,40,chosen?"#1b3449":"#112538",chosen?ink:steel,7);
+          W(u,v,r,ink,18);
+          for(const k of [0,1]){
+            const d=v+(k?15:-15);
+            L(u-14,d,u+14,d,s[k]===r?colors[k]:steel,s[k]===r?4:2);
+          }
         }
       }
     };
@@ -859,6 +923,7 @@
 
   kit.field("rl-transient","截取能量分流的片段",v=>{
     const current=t=>1-Math.exp(-t/100); // A; t in ms, tau = L/R = 100 ms
+    const X=t=>32+1.04*t;
     function energy([t,d]){
       const a=current(t),b=current(t+d),mag=500*(b*b-a*a);
       const supply=10*(d-100*(b-a));
@@ -868,20 +933,29 @@
       prompt:"10 V、10 Ω、1 H 串聯，從零接通。截一段紀錄，使"+
         ["磁能增加 200 ± 5 mJ，末電流不超過 0.75 A。","磁能增量和焦耳熱各至少 80 mJ，相差不超過 3 mJ。",
           "磁能增加 140 ± 3 mJ，焦耳熱為增量的 2 至 3 倍。"][v],
-      hint:"t 用 ms，I = 1−exp(−t/100) A。綠線功率為 10I(1−I)，紅線為 10I²。比較窗內曲線下的面積，哪一條在前段占優勢？",
-      why:"綠線面積等於兩端 ½LI² 的差。電流接近穩態後，即使電源持續輸出，為何幾乎全變成熱？",
+      hint:"t 用 ms，I = 1−exp(−t/100) A。綠帶厚度為 10I(1−I)，紅帶厚度為 10I²。上緣是電源功率 10I。兩帶在哪個時刻一樣厚？",
+      why:"綠帶面積等於兩端 ½LI² 的差。電流接近穩態後，即使電源持續輸出，為何幾乎全變成熱？",
       axes:[{label:"起點（ms）",choices:series(0,150,10),rail:true,start:3},
         {label:"窗寬（ms）",choices:series(10,160,10),rail:true,start:5}],
       motion:{ms:2700,labels:["窗內從零累計","比較前半窗面積","核對全窗能量"]},
-      gesture:"拖上方橫桿平移整扇窗，在曲線上拖出右界。綠為儲能功率，紅為發熱功率。",
+      gesture:"在功率圖上橫刷一段時間。拖上方金把手平移，拖藍珠只改右界。綠帶累積磁能，紅帶累積熱量。右下長條將兩者合成一整份。",
       action:"積分取樣",
-      aim(x,y,[t],g){
-        if(g.first)g.move=y<53;
-        if(g.move){
-          const a=g.values[0],inside=g.x>=36+a&&g.x<=36+a+g.values[1];
-          return [0,pick((inside?a+x-g.x:x-36)/10,16)];
+      aim(x,y,[t,d],g){
+        if(g.first){
+          if(Math.hypot(x-X(t),y-20)<=23)g.part=0;
+          else if(Math.hypot(x-X(t+d),y-151)<=21)g.part=1;
+          else if(x>=24&&x<=359&&y>=40&&y<=158)g.part=2;
+          else return null;
         }
-        return [1,pick((x-36-t)/10-1,16)];
+        if(g.part==null)return null;
+        const delta=Math.round((x-g.x)/10.4);
+        if(g.part<2)return [g.part,g.values[g.part]/10-g.part+delta];
+        if(Math.abs(x-g.x)<6)return [[0,g.values[0]/10],[1,g.values[1]/10-1]];
+        // Either direction paints a single interval. Its two end points
+        // determine both settings independently of the previous window.
+        const a=pick((g.x-32)/10.4,32),b=pick((x-32)/10.4,32);
+        const left=Math.min(15,a,b),right=Math.max(a,b);
+        return [[0,left],[1,clip(right-left-1,0,15)]];
       },
       judge(s){
         const {mag,heat,b}=energy(s),difference=heat-mag;
@@ -895,33 +969,47 @@
           (v===1&&difference< -3)||(v===2&&heat<2*mag)?"紅色面積占比不足，往較晚的時刻移。":
           mag<(v===0?200:140)?"儲能不足，試著加寬。":"儲能太多，試著縮窗。")];
       },
-      draw({L,R,W,C,P,blue,red,mint,dim,steel,ink,gold,bg},s,tested,progress=1){
-        const [t,d]=s,width=d*progress,{mag,heat}=energy([t,width]),x=36+t,z=x+d;
-        R(x,35,d,115,"#1a3446","none",0);
+      draw({L,R,W,C,P,A,blue,red,mint,dim,steel,ink,gold,bg},s,tested,progress=1){
+        const [t,d]=s,width=d*progress,{mag,heat}=energy([t,width]),x=X(t),z=X(t+d);
+        const top=u=>[X(u),151-115*current(u)];
+        const split=u=>{const i=current(u);return [X(u),151-115*i*(1-i)];};
+        // Stacked power bands never cover each other. The upper boundary
+        // is the electrical input, not the resistor's dissipation.
+        const band=(a,b,hot,cold,N)=>{
+          const at=f=>a+(b-a)*f;
+          P([...dots(N,f=>top(at(f))),...dots(N,f=>split(at(1-f)))],"none",0,hot,true);
+          P([[X(a),151],...dots(N,f=>split(at(f))),[X(b),151]],"none",0,cold,true);
+        };
+        band(0,310,"#2e2736","#133830",64);
+        band(t,t+d,"#61323c","#156151",40);
+        if(tested&&width>0)band(t,t+width,"#b94847","#198568",40);
         for(let i=0;i<4;i++){
-          L(36+100*i,35,36+100*i,154,steel,1,true);
-          W(i===3?317:36+100*i,175,i===3?"300 ms":i*100,dim,17);
+          L(X(100*i),36,X(100*i),152,steel,1,true);
+          W(i===3?322:X(100*i),180,i===3?"300 ms":i*100,dim,17);
         }
-        for(const [k,c] of [[1,red],[0,mint]]){
-          const point=u=>{const i=current(u);return [36+u,150-120*i*(k?i:1-i)];};
-          if(tested)P([[x,150],...dots(40,f=>point(t+f*width)),[x+width,150]],c,1,k?"#532d37":"#18564e",true);
-        }
-        for(const [k,c] of [[1,red],[0,mint]]){
-          P(dots(70,f=>{const i=current(310*f);return [36+310*f,150-120*i*(k?i:1-i)];}),c,3);
-        }
-        L(36,35,36,150,dim,2);L(36,150,346,150,dim,2);
-        W(15,30,"10",dim,17);W(15,55,"W",dim,17);W(15,90,"5",dim,17);
-        for(const a of [x,z])L(a,29,a,150,gold,2,true);
-        R(x,13,d,15,gold,"none",4);C(z,149,7,gold,bg,1);
+        L(32,93.5,X(310),93.5,dim,1.2,true);
+        L(32,36,32,151,dim,1.7);L(32,151,X(310),151,dim,1.7);
+        W(14,43,"10",dim,17);W(14,68,"W",dim,17);W(14,93,"5",dim,17);
+        P(dots(70,f=>top(f*310)),red,2.7);P(dots(70,f=>split(f*310)),mint,2.7);
+        for(const a of [x,z])L(a,33,a,151,gold,2,true);
+        L(x,20,z,20,gold,3);
+        R(x-15,8,30,24,"#493b1f",gold,5);
+        for(const d of [-1,1])A(x,20,x+11*d,20,gold,2);
+        C(z,151,9,blue,bg,2);
         if(tested){
-          const i=current(t+width);
-          L(x+width,33,x+width,149,ink,1.5);
-          C(x+width,150-120*i*i,5,red,bg,1.5);
-          C(x+width,150-120*i*(1-i),5,mint,bg,1.5);
+          L(X(t+width),33,X(t+width),151,ink,1.5);
+          C(...top(t+width),4,red,bg,1.5);
+          C(...split(t+width),4,mint,bg,1.5);
         }
-        R(359,12,110,176,bg,steel,10);
-        W(414,34,"ΔU (mJ)",mint,17);W(414,70,tested?mag.toFixed(1):"?",ink,21);
-        W(414,114,"Q (mJ)",red,17);W(414,149,tested?Math.max(0,heat).toFixed(1):"?",ink,21);
+        R(364,8,111,184,bg,steel,10);
+        W(419,28,"ΔU (mJ)",mint,17);W(419,59,tested?mag.toFixed(1):"?",ink,21);
+        W(419,96,"Q (mJ)",red,17);W(419,124,tested?Math.max(0,heat).toFixed(1):"?",ink,21);
+        R(378,151,82,20,steel,"none",3);
+        if(tested&&mag+heat>1e-8){
+          const width=82*clip(mag/(mag+heat),0,1);
+          R(378,151,width,20,mint,"none",0);R(378+width,151,82-width,20,red,"none",0);
+        }
+        L(419,147,419,175,ink,2);
       }
     };
   });
@@ -941,13 +1029,24 @@
       axes:[{label:"線圈電壓（V）",choices:series(1,8),rail:true,start:3},
         {label:"電容電壓（V）",choices:series(1,8),rail:true,start:3}],
       motion:{ms:2800,labels:["從電阻電壓出發","加上線圈電壓","疊加電容電壓"]},
-      gesture:"左圖上拉綠箭頭調線圈，從綠端下拉藍箭頭調電容。金色為電源，右圖縮小一半。",
+      gesture:"拖左圖綠珠調線圈，拖藍珠調電容。拉中間的金扣，兩支箭頭會等量伸縮。右圖比例尺縮半，測後金箭頭是電源電壓。",
       action:"定電流測試",
-      aim(x,y,[a],g){
-        if(g.first)g.part=x<108?0:x<235?1:2;
-        if(g.part===0)return [0,pick((100-y)/10-1,8)];
-        if(g.part===1)return [1,pick((y-100)/10+a-1,8)];
-        return null;
+      aim(x,y,[a,b],g){
+        if(g.first){
+          const top=100-10*a,end=top+10*b;
+          if(Math.hypot(x-110,y-top)<=22)g.part=2;
+          else if(Math.abs(x-65)<=22&&y>=top-22&&y<=115)g.part=0;
+          else if(Math.abs(x-155)<=22&&y>=top-15&&y<=end+22)g.part=1;
+          else return null;
+        }
+        if(g.part==null)return null;
+        const [u,w]=g.values,step=Math.round((g.y-y)/10);
+        if(g.part===0)return [0,u-1+step];
+        if(g.part===1)return [1,w-1-step];
+        // Moving the junction leaves the original resultant unchanged,
+        // even at the two limits. The other frequency breaks the tie.
+        const d=clip(step,1-Math.min(u,w),8-Math.max(u,w));
+        return [[0,u-1+d],[1,w-1+d]];
       },
       judge(s){
         const a=read(s,1),b=read(s,scale),match=(d,i)=>Math.abs(d.U-target[i])<=.02;
@@ -956,27 +1055,35 @@
           (ok?"兩個頻率都能閉合電壓向量。":!phase?
           (v===0?"電流落後，線圈箭頭應該較長。":"電流超前，電容箭頭應該較長。"):
           !match(a,0)?"先調兩支箭頭的長度差，讓左圖金色向量達標。":
-          "左圖符合。兩支箭頭同步增減相同的電壓，再檢查右圖。")];
+          "左圖符合。上下拉金扣保持左圖的電壓差，觀察右圖怎麼變。")];
       },
-      draw({L,W,C,A,steel,mint,gold,blue,dim,ink,bg},s,tested,progress=1){
-        L(237,13,237,187,steel,2);
+      draw({L,W,C,A,R,steel,mint,gold,blue,dim,ink,bg},s,tested,progress=1){
+        L(259,13,259,187,steel,2);
         const time=tested?progress:1;
         [1,scale].forEach((f,k)=>{
-          const {L:up,C:down,d,U}=read(s,f),unit=k?5:10,x=k?309:92,o=x-unit*3,q=x+32;
+          const {L:up,C:down,d,U}=read(s,f),unit=k?5:10,x=k?302:65,o=x-unit*3,q=k?353:155;
           const top=100-up*unit,end=100-d*unit;
-          L(o-30,100,q+14,100,steel,1.5,true);
+          L(o-24,100,q+12,100,steel,1.5,true);
+          if(!k)for(let j=1;j<=8;j++){
+            L(46,100-10*j,52,100-10*j,dim,1.5);
+            L(168,top+10*j,174,top+10*j,dim,1.5);
+          }
           A(o,100,x,100,ink,3);
           const y1=100-(100-top)*Math.min(2*time,1),y2=top+(end-top)*clip((time-.5)/.35,0,1);
-          if(time>0){A(x,100,x,y1,mint,4);C(x,y1,k?3:6,mint,bg,1);}
+          if(time>0){A(x,100,x,y1,mint,4);C(x,y1,k?4:8,mint,bg,1.5);}
           if(time>=.5){
             L(x,top,q,top,mint,1.5,true);A(q,top,q,y2,blue,4);
-            L(q,y2,x,y2,blue,1.5,true);C(q,y2,k?3:6,blue,bg,1);
+            L(q,y2,x,y2,blue,1.5,true);C(q,y2,k?4:8,blue,bg,1.5);
+            if(!k){
+              R(98,top-10,24,20,gold,bg,5);
+              for(const j of [-3,3])L(104,top+j,116,top+j,bg,1.7);
+            }
           }
           if(tested&&time>.85){
             const h=(time-.85)/.15;
             A(o,100,o+(x-o)*h,100+(end-100)*h,gold,3);
           }
-          const t=k?417:184;
+          const t=k?419:214;
           W(t,23,f===1?"f":f===2?"2f":"f/2",dim,18);
           W(t,60,"L "+up+" V",mint,18);
           W(t,104,tested&&time>.98?U.toFixed(2)+" V":"U ?",gold,19);
@@ -1007,13 +1114,26 @@
       why:"一條線能讓兩球同電位，卻可能破壞上次的平衡。若依序把三對球反覆相接，最後各球分到的電荷會接近什麼比例？",
       axes:[1,2,3].map(i=>({label:i+" →",start:[1,0,2][i-1],choices:[[0,"A—B"],[1,"B—C"],[2,"C—A"]]})),
       motion:{ms:3900,labels:["比較初始電位","追蹤第二次分電","第三次達到等勢"]},
-      gesture:"每列由一球拖到另一球，或點一下換線。由上往下接線。送驗後顯示各次電位（V）和正電荷移動方向。",
+      gesture:"每排從一球拖到另一球接線，從上往下執行。拖金扣移動整排接線，其餘各排依序讓位。第一排先顯示初始電位。",
       action:"逐次接線",
       aim(x,y,s,g){
-        const j=pick((x-66)/141,3);
-        if(g.first){g.row=pick((y-41)/66,3);g.src=j;return [g.row,(s[g.row]+1)%3];}
-        if(j===g.src)return [g.row,(g.values[g.row]+1)%3];
-        return [g.row,j+g.src===3?1:j+g.src===2?2:0];
+        const site=i=>66+141*i,ball=pick((x-66)/141,3);
+        if(g.first){
+          const i=pick((y-41)/66,3),j=pick((y-13)/66,3);
+          const mid=(site(s[j])+site((s[j]+1)%3))/2;
+          if(Math.abs(x-mid)<=31&&Math.abs(y-13-66*j)<=18)g.wire=j;
+          else if(Math.hypot(x-site(ball),y-41-66*i)<=27){g.row=i;g.source=ball;}
+          else return null;
+        }
+        if(g.wire!=null){
+          // Inserting a lead shifts the intervening contacts in time.
+          const i=g.wire,j=pick(i+(y-g.y)/66,3),p=g.values.slice();
+          p.splice(j,0,p.splice(i,1)[0]);
+          return p.map((n,i)=>[i,n]);
+        }
+        if(g.row==null)return null;
+        const hit=ball!==g.source&&Math.hypot(x-site(ball),y-41-66*g.row)<=34;
+        return [g.row,hit?[0,0,2,1][ball+g.source]:g.values[g.row]];
       },
       judge(s){
         const {q,V}=share(s)[2],gap=Math.max(...V)-Math.min(...V);
@@ -1035,15 +1155,25 @@
           const wire=seen&&fraction<1?ink:tested?dim:gold;
           L(x,y,x,y-28,wire,3);L(z,y,z,y-28,wire,3);
           L(x,y-28,z,y-28,wire,3);
+          if(tested&&seen&&Math.abs(flow)>1e-6){
+            R((x+z)/2-18,y-36,36,16,bg,gold,5);
+          }else{
+            const m=(x+z)/2;
+            R(m-16,y-36,32,16,gold,bg,5);
+            L(m-7,y-30,m+7,y-30,bg,1.7);L(m-7,y-26,m+7,y-26,bg,1.7);
+          }
           if(seen&&Math.abs(flow)>1e-6){
             const mid=(x+z)/2,d=13*Math.sign((z-x)*flow);
             A(mid-d,y-28,mid+d,y-28,gold,3);
             if(fraction<1)C(x+(z-x)*(flow>0?fraction:1-fraction),y-28,6,red,bg,1);
           }
           for(let k=0;k<3;k++){
-            const cx=66+141*k,c=seen?(V[k]<0?blue:V[k]>0?red:dim):mint;
-            C(cx,y,11+4*k,c,bg,1);W(cx,y,"ABC"[k],bg,17);
-            W(cx+66,y,seen?Math.round(V[k]):"?",ink,18);
+            const cx=66+141*k,value=seen?V[k]:!tested&&!i?900*initial[k]/radii[k]:null;
+            const c=value==null?mint:value<0?blue:value>0?red:dim;
+            C(cx,y,12+4*k,c,bg,1);
+            if(!tested)C(cx,y,14+4*k,"none",a===k||b===k?gold:steel,1.5);
+            W(cx,y,"ABC"[k],bg,17);
+            W(cx+66,y,value==null?"?":Math.round(value),ink,18);
           }
         });
       }
@@ -1206,26 +1336,33 @@
       return {time,saved,spin,heat,w:10*e};
     }
     const energy=q=>String(Math.round(1000*q)/1000);
+    const cut=w=>191+169*(w/120)**2;
     const point=(w,r)=>{const a=(215-(w-70)*5)*pi/180;return [94+Math.cos(a)*r,92-Math.sin(a)*r];};
     return {
       prompt:"飛輪初速 120 rad/s，動能 72 J。馬達回送電流給定電壓儲能器，降到設定轉速就斷開。"+
-        ["在 0.50 s 內恰好回收 12 J。","回收至少 23 J，線圈發熱不超過 18 J。","在 0.65 s 內降至 80 rad/s 以下，並回收至少 10 J。"][v],
+        ["在 0.50 s 內恰好回收 12 J。","回收至少 23 J，線圈發熱不超過 18 J。","在 0.65 s 內把飛輪的動能降至 32 J 以下，並回收至少 10 J。"][v],
       hint:"忽略摩擦，線阻 1 Ω。轉速 ω 時電動勢 e＝ω/10 V，儲能器電壓 U。電流為 (e−U) A，回收 U(12−e) J，剩餘動能 e²/2 J。"+
         ["若兩組設定回收一樣多，哪一組比較快斷開？","把少掉的動能扣除回收量，剩下的能量去了哪裡？","儲能器電壓越貼近電動勢，電流越小。試著兼顧回收量和減速時間。"][v],
       why:"回送電流也產生反向力矩。調高儲能器電壓能少浪費一部分能量，卻可能煞得更慢。當電動勢降到與它相等，還有電流嗎？",
       axes:[{label:"儲能器電壓 U（V）",choices:series(1.5,6,.5),start:1,rail:true},
         {label:"斷開轉速（rad/s）",choices:series(70,110,5),start:7,rail:true}],
       motion:{ms:3300,labels:["飛輪開始回送","追蹤減速與發熱","到達斷開轉速"]},
-      gesture:"移動下排接頭選儲能電壓，沿轉速表拖金色斷開標。綠條是回收、紅條是發熱、藍條是剩餘動能。",
+      gesture:"下排選儲能電壓。轉動金色斷開標，或拉藍條上方的金扣，從剩餘動能反推斷開轉速。綠條記回收電能，紅條記發熱量。",
       action:"測試回送",
-      aim(x,y,s,g){
+      aim(x,y,[U,w],g){
         if(g.first){
-          if(y>147&&x>=181&&x<=468)g.plug=true;
-          else if(Math.hypot(x-94,y-92)<90)g.plug=false;
+          if(y>147&&y<195&&x>179&&x<=468)g.plug=true;
+          else if(y>=66&&y<=102&&Math.abs(x-cut(w))<=25)g.energy=true;
+          else if(Math.abs(Math.hypot(x-94,y-92)-64)<26)g.dial=true;
           else return null;
         }
         if(g.plug)return [0,pick((x-200)/28,10)];
-        if(g.plug!==false)return null;
+        if(g.energy){
+          const target=cut(g.values[1])+x-g.x;
+          const dist=series(70,110,5).map(a=>Math.abs(cut(a)-target));
+          return [1,dist.indexOf(Math.min(...dist))];
+        }
+        if(!g.dial)return null;
         const a=Math.atan2(92-y,x-94)*180/pi;
         return [1,pick((215-(a< -90?a+360:a))/25,9)];
       },
@@ -1233,7 +1370,7 @@
         const {saved,time,heat,spin}=coast(s,1);
         const ok=[saved===12&&time<=.5,saved>=23&&heat<=18,s[1]<=80&&time<=.65&&saved>=10][v];
         return [ok,fmt(time)+" s，回收 "+energy(saved)+" J，發熱 "+energy(heat)+" J，剩餘 "+energy(spin)+" J。"+
-          (ok?"三種能量合計仍為 72 J。":v===2&&s[1]>80?"斷得太早，飛輪還轉得太快。":
+          (ok?"三種能量合計仍為 72 J。":v===2&&s[1]>80?"斷得太早，飛輪還留著太多動能。想想轉速減半時動能剩多少。":
             v!==1&&time>(v===0 ? .5 : .65)?"煞得太慢。比較電動勢與儲能電壓的差。":
             v===1&&heat>18?"同樣的末速，哪個儲能電壓能減少內耗？":"回收量等於儲能電壓乘上流過的總電量。試著改變其中一項。")];
       },
@@ -1252,6 +1389,12 @@
           if(q>1e-7)R(191,y-5,169*q/72,10,c,"none",2);
           W(414,y,(tested&&t>=1?energy(q):fmt(q))+" J",c,17);
         }
+        // The dial is uniform in angular speed. The linked witness on the
+        // kinetic energy gauge is quadratic and remains fixed during braking.
+        for(let j=0;j<=4;j++)L(191+169*j/4,92,191+169*j/4,97,dim,1.5);
+        const stop=cut(w);
+        L(stop,77,stop,94,gold,2.4);
+        R(stop-10,69,20,10,gold,bg,3);
         W(250,121,tested?fmt(state.time)+" s":"— s",ink,18);
         W(411,121,fmt(U)+" V",mint,19);
         for(let j=0;j<10;j++){

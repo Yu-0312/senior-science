@@ -14,6 +14,12 @@ function checkGuide(B){
   const rail=guide("slide",[a,b]);
   assert.deepEqual(read(rail,320,80),[240,0],"perspective on a sliding part");
   assert.deepEqual(read(rail,-1000,99),[0,0]);
+  const linked=B.guide({kind:"slide",grid:{second:1},at:a,
+    points:[[0,0,1,49,0],[2,0,2,0,1]]},project,480,240);
+  for(let x=0;x<=480;x++){
+    const pair=read(linked,x,0);
+    assert.deepEqual(pair,x<=320?[49,0]:[0,1],"coupled values must cross the midpoint together");
+  }
   const pad=guide("pad",[a,b,c,d]);
   assert.deepEqual(read(pad,320,40),[240,60],"near triangle");
   assert.deepEqual(read(pad,320,120),[240,180],"far triangle");
