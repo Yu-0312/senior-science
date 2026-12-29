@@ -32,7 +32,7 @@ function library(locale){
 }
 const B=library(""),ja=partial?null:library("ja/");
 if(!partial)assert.deepEqual([...B.models.keys()].sort(),Object.keys(boards).map(k=>"lesson:"+k).sort());
-const problems=[],quiet=[],same=[],counts={models:0,frames:0,nodes:0,parts:0,meshes:0};
+const problems=[],quiet=[],same=[],counts={models:0,frames:0,nodes:0,parts:0,meshes:0,grips:0,switches:0,stops:0};
 const finite=v=>Array.isArray(v)?v.every(finite):typeof v==="string"||Number.isFinite(v);
 const point=p=>p.length===3&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<10000);
 // A finite mesh can still misrepresent the lesson. Check selected cause
@@ -114,6 +114,49 @@ function checkDiagram(id,state,model){
     }
   }
 }
+
+// Independent perspective calculation for the default oblique view of each
+// instrument at a phone-size viewport. Read every marked stop through the
+// same inverse map as a real drag and compare in units of the slider step.
+function checkGrips(parts,model,ctx,actual){
+  const {az,el,at,span}=model.camera,rad=Math.PI/180;
+  const ca=Math.cos(az*rad),sa=Math.sin(az*rad),ce=Math.cos(el*rad),se=Math.sin(el*rad);
+  function project(p){
+    const dx=p[0]-at[0],dy=at[1]-p[1],dz=p[2]-at[2];
+    const x=ca*dx-sa*dz,z=sa*dx+ca*dz;
+    const distance=span*1.8-dy*se-z*ce;
+    return [.5+340*x/(274*distance),.5-340*(ce*dy-se*z)/(210*distance),0,distance];
+  }
+  const active=parts.filter(p=>p.lessonAxis!=null);
+  assert(active.length,"no direct control");
+  let count=0;
+  for(const p of active){
+    const s=ctx.states[p.lessonAxis];
+    assert(s&&p.key==="p"+p.lessonAxis,p.label+" lost its variable");
+    if(p.choice){
+      assert(s.kind!=="number"&&s.options.length>1&&!s.multi,p.label+" is not a single choice");
+      counts.switches++;count++;continue;
+    }
+    assert(s.kind==="number"&&p.kind==="slide",p.label+" is not numeric");
+    const m=ctx.sliders[ctx.states.slice(0,p.lessonAxis).filter(s=>s.kind==="number").length];
+    assert(m&&m.step>0);
+    assert(p.points.length>=2&&p.points.every(point=>point.length===5&&point.every(Number.isFinite)),p.label+" lost its track");
+    if(m.off)continue;
+    count++;counts.grips++;
+    const ruler=B.guide(p,project,274,210);
+    assert(ruler,p.label+" is edge-on at the initial angle");
+    const check=(v,expected)=>{
+      const err=Math.abs(v-expected)/m.step;
+      assert(err<.5,p.label+" expected "+expected+", got "+v+" ("+err+" steps)");
+    };
+    check(ruler.read(0,0).value[0],actual.p[p.lessonAxis]);
+    for(const [j,q] of p.points.entries()){
+      const [x,y]=ruler.track[j];
+      check(ruler.read(x-ruler.start.x,y-ruler.start.y).value[0],q[3]);counts.stops++;
+    }
+  }
+  assert(count,"all handles inactive");
+}
 let ctx;
 PL._hooks.onBuilt(c=>ctx=c);
 for(const id of ids) {
@@ -131,12 +174,15 @@ for(const id of ids) {
       const view={state:{base:state,prior:[]},controls:new Map()};
       const model=B.build(key,view);
       const {forms,parts,camera}=model;
-      if(stage==="initial")checkDiagram(id,state,model);
+      if(stage==="initial"){
+        checkDiagram(id,state,model);
+        checkGrips(parts,model,ctx,state);
+      }
       assert(forms.length>=3&&parts.length,"missing geometry");
       assert(point(camera.at)&&camera.span>0&&Number.isFinite(camera.el+camera.az),"invalid camera");
       for(const p of parts)assert(point(p.at)&&p.label&&!/NaN|undefined|Infinity/.test(p.label),"bad mark");
       for(const o of forms){
-        assert(B.palette[o.mat]&&Object.values(o).every(finite),"bad "+JSON.stringify(o).slice(0,160));
+        assert(B.surface(o.mat)&&Object.values(o).every(finite),"bad "+JSON.stringify(o).slice(0,160));
         for(const p of ["a","b","at","normal"])if(o[p])assert(point(o[p]),"invalid "+p);
         if(o.points)assert(o.points.every(point));
       }
@@ -145,7 +191,8 @@ for(const id of ids) {
       if(ja){
         const other=ja.build(key,view);
         assert(shape===JSON.stringify(other.forms),"translation changed geometry");
-        assert(JSON.stringify(parts.map(p=>p.at))===JSON.stringify(other.parts.map(p=>p.at)),"mark displacement");
+        const signature=({at,key,kind,choice,points,lessonAxis})=>[at,key,kind,choice,points,lessonAxis];
+        assert(JSON.stringify(parts.map(signature))===JSON.stringify(other.parts.map(signature)),"translation changed a handle or its path");
       }
       if(mesh){
         const object=B.assemble(model);

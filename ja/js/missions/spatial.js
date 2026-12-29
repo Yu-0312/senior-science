@@ -27,6 +27,15 @@
       parts.push(part);
     };
     const slide=(...args)=>bind("slide",...args),pad=(...args)=>bind("pad",...args);
+    // Classroom models use physical units. Do not quantize their motion to
+    // pixels on a 480×240 board, or round until the live control is known.
+    function adjust(label,at,index,stops){
+      parts.push({label,at,key:"p"+index,lessonAxis:index,kind:"slide",
+        points:stops.map(([x,y,z,value])=>[x,y,z,value,0])});
+    }
+    function choose(label,at,index){
+      parts.push({label,at,key:"p"+index,lessonAxis:index,choice:true});
+    }
     const pin=(key,z=0)=>{
       const p=tools.get(key);
       return p?[p.x,p.y,z]:null;
@@ -88,7 +97,7 @@
       rod([x,bottom-5,z],[x,y,z],2.8,"steel");
       rod([x,y-3,z],[x,y+5,z],5,"brass");
     };
-    const k={box,ball,rod,beam,hoop,lathe,path,prism,coil,arrow,baseplate,stand,mark,slide,pad,view,pin,tools,
+    const k={box,ball,rod,beam,hoop,lathe,path,prism,coil,arrow,baseplate,stand,mark,slide,pad,adjust,choose,view,pin,tools,
       prior,phase:prior.length,final:!frame.stage?.test,met:frame.met,won:frame.won};
     // The atlas describes the complete instrument in its starting pose.
     // Pin numbers live in shared classroom URLs, so the order must survive
@@ -118,8 +127,11 @@
     // A pair can reach a mechanical limit with only one stop left.
     // Keep a short linked track usable while it is still visible.
     const linked=!pad&&part.grid?.second!=null;
-    const narrow=linked&&extent<7;
-    if(extent<(narrow?1:7))return null;
+    // The edge of a banked road and the height of a hanging weight
+    // may move by just a few pixels. Magnify those real strokes too.
+    const classroom=part.lessonAxis!=null;
+    const narrow=linked&&extent<7||classroom&&extent<22;
+    if(extent<(classroom?3:linked?1:7))return null;
     if(pad&&Math.abs(cross(points[0],points[1],points[2]))<extent*5)return null;
     function nearest(p){
       let distance=Infinity,answer;
@@ -129,6 +141,7 @@
         // A linkage is a list of valid pairs, such as the two ends of a
         // film strip. Interpolate its position but snap both readings at
         // the same physical midpoint, including when seen in perspective.
+        if(part.lessonAxis!=null)return {x:at(0),y:at(1),value:[at(2)]};
         if(linked){
           const pair=nodes[weights[1]*nodes[1][4]>weights[0]*nodes[0][4]?1:0];
           return {x:at(0),y:at(1),value:[pair[2],pair[3]]};
@@ -155,7 +168,13 @@
     const start=nearest([x*width,y*height]);
     // An enlarged guide makes closely spaced stops controllable by touch.
     // Keep the initial pick fixed during the entire drag.
-    const gain=Math.min(narrow?16:4,Math.max(1,Math.min(110,width*.35,height*.44)/extent));
+    let gain=Math.min(narrow?16:4,Math.max(1,Math.min(110,width*.35,height*.44)/extent));
+    // Keep a magnified classroom grip on the instrument, even when
+    // picking it up at the very last stop on a narrow screen.
+    if(part.lessonAxis!=null){
+      const cap=(u,x,w)=>u===x?Infinity:((u<x?x:w-x)-8)/Math.abs(u-x);
+      for(const p of points)gain=Math.max(1,Math.min(gain,cap(p[0],start.x,width),cap(p[1],start.y,height)));
+    }
     const scale=(x,y)=>[start.x+(x-start.x)*gain,start.y+(y-start.y)*gain];
     const track=points.map(p=>scale(p[0],p[1]));
     return {track,pad,gain,start,read(dx,dy){

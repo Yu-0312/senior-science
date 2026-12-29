@@ -1186,6 +1186,7 @@
       }
     });
     sL.el.addEventListener("change", event => { if (event.isTrusted) sample(); });
+    sL.el.addEventListener("lesson-adjusted", sample);
     PL._hooks.current()?.controls.push(() => { samples = {}; chosen = false; });
     const at = lam => () => { sL.set(lgAt(lam)); sample(); };
     PL.ui.presets(L.controls, { label: "生活中的例子", options: [

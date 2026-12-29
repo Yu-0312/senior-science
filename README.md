@@ -431,6 +431,12 @@ flowchart LR
 
 226 個實驗都能切換平面與立體。課堂裡的 16 個專用場景和 210 個立體模型都跟著實驗數據更新。切換視角時保留時間和參數。動手實作另有各題專用的器材，支援在模型上選部件、移動和比對讀數。立體視圖用來理解相對位置，精確作圖與取值請依平面上的刻度及數字。
 
+在「動手」或教師演示切到立體器材，試著用以下方式控制它。
+
+- [單擺](https://senior-science.vercel.app/#pendulum?step=try&model=3d)能沿擺線移動長度標示，也能沿圓弧改變起擺角。按住時，金色菱形留在原位，綠色圓點顯示候選位置。放開才變更設定，按 Esc 可放棄。從空白處拖曳可轉動視角。
+- [變壓器](https://senior-science.vercel.app/#transformer?step=try&model=3d)能調整兩側線圈匝數，也能點負載開關切換狀態。點擊可調的標示可微調、套用或取消。用 Tab 聚焦數值標示後，方向鍵調一格，搭配 Shift 調十格，Home 和 End 移到兩端。
+- 老師可以從[光電效應關鍵節點](https://senior-science.vercel.app/#photoelectric?teach=1&model=3d)選一幕，直接拖動光源或調整光圈。先猜、讀取固定的觀察紀錄和考題推演期間鎖住器材設定，避免意外改變題目。若某個方向看不清滑軌，可點標示或切換視角。
+
 以下是 16 個專用場景的例子。
 
 - **換個角度，看到的就是考卷上的圖**。這些場景有三到四個鏡位，按一下鏡頭就轉過去，並說一句「從這裡要看什麼」。例如勞侖茲力轉到正面，就是「× × ×」裡繞圈的那張圖；馬達沿著轉軸看，左邊往上、右邊往下；錐動擺可以跟著擺錘一起轉，三支力的箭頭就停住不動。
@@ -611,6 +617,18 @@ flowchart LR
 python3 -m http.server 8080   # 然後開 http://localhost:8080
 ```
 
+### 教室電腦免伺服器版
+
+先在有網路的開發機執行以下指令。前兩步只需 Node.js，最後一步使用 Playwright 與 Chromium 在斷網狀態檢查入口、語言和畫面寬度。
+
+```bash
+node tools/minify.js --out ../web-build
+node tools/offline-site.js ../web-build ../display
+node tools/offline-entry-check.js ../display
+```
+
+把整個 `display` 資料夾複製到教室電腦，開啟其中的 `index.html` 或 `ja/index.html`。資料夾須保留原來的層次。這份副本使用裝置字型，教室示範課 `lessons.html` 目前提供繁中版。分享網址、QR 碼目的地與外部參考連結需要網路。若要重新打包，請為第二步指定新的目的資料夾。
+
 ---
 
 ## 測試
@@ -622,7 +640,7 @@ node tools/tests/run-all.js          # 全部（幾分鐘，慢的電腦約 10 �
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 ```
 
-63 支稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
+自動稽核涵蓋 226 個實驗在兩種主題下的建置與重繪、教師節點、主要實驗與解析解的比對、每根滑桿的作用（**動畫跑著時與暫停時分開量**）、圖表與底板的對比、量具讀數、觸控目標尺寸、首頁大小、全站版本、中日文連結與離線更新。詳見 [`tools/tests/README.md`](tools/tests/README.md)。
 
 教師演示版的「一頁不捲動」用真的瀏覽器逐一檢查 226 個實驗（需要 Playwright，不在 run-all 之列）：
 
@@ -715,6 +733,7 @@ senior-science/
 │  ├─ stage-fit-check.js  教師版一頁不捲動的瀏覽器實測
 │  ├─ shell-check.js      應用外殼（路由、存檔、搜尋、離線）的瀏覽器實測
 │  ├─ exam-brief.js       出考題講解前，把一個實驗可用的滑桿、讀數、鏡位印成幾行
+│  ├─ lesson-grip-check.js  課堂器材拖曳、觸控、微調與取消測試
 │  ├─ scene3d-check.js    立體器材在投影機、筆電、手機上的瀏覽器實測
 │  ├─ minify.js           部署時拿掉 JS／CSS 的註解與縮排（只在 Vercel 建置時改寫，版控裡的檔案不動）
 │  └─ tests/              63 支自動化稽核
@@ -863,7 +882,16 @@ flowchart LR
 
 ### 幫實驗加立體器材
 
-模擬不用重寫。立體場景只負責「把狀態擺成器材」：
+依各題建立的控制項順序，用同一個索引連結立體標示。專用場景的 `label` 選項接受 `axis: [index, position]`，其中 `position(value, state, world, original)` 回傳世界座標。一般器材呼叫 `k.adjust(label, at, index, stops)`，以 `[x, y, z, value]` 描述實際刻度。離散選項使用 `k.choose(label, at, index)`。共同設定與鎖定邏輯見 `PL.lessonParts`，不要從繪圖函式改變量測值。修改後可執行以下測試。
+
+```sh
+node tools/tests/lesson-board-test.js
+node tools/lesson-grip-check.js http://127.0.0.1:8080/ chromium --all --phone --every --touch --cancel
+node tools/lesson-grip-check.js http://127.0.0.1:8080/ja/ webkit --boards --cpu --phone --every --drag
+node tools/lesson-grip-check.js http://127.0.0.1:8080/ chromium --teacher --all --drag
+```
+
+以下示範把模擬狀態交給專用場景的做法。
 
 1. 在實驗的 `draw()` 最後加一行 `cv.state = { … }`，把場景需要的量（角度、位置、參數）交出來。
 2. 在 `js/lab3d/scenes-*.js` 登記場景：

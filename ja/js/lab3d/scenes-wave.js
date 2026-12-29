@@ -49,7 +49,7 @@
       const nodes = []; for (let i = 0; i < 22; i++) { const p = P.path(26, 0.09, M.flat(0xffe08a, 0.95)); nodes.push(p); world.add(p); }
       const ps = P.power({ w: 11.5, h: 5.6, d: 7, chan: [{ name: "起振器の振動数", color: "#ffd27a", init: "10.0 Hz" }] }); ps.position.set(W / 2 + 10, 0, 9); ps.rotation.y = -0.25; world.add(ps);
       const l1 = label("", V(0, 0, 0), { cls: "is-text" }), l2 = label("", V(0, 0, 0), { cls: "is-text" }), lw = label("", V(0, 0, 0), { cls: "is-warn is-text" });
-      const pLamp = part("ストロボ", V(0, lampY, 0), { dy: -26 }), pWater = part("水面（波の高さは 5 倍に拡大）", V(-12, Y + 1, 4)), pPaper = part("白い紙に映った影", V(-12, 0, 8)); part("起振器", motor, { dy: -24 });
+      const pLamp = part("ストロボ", V(0, lampY, 0), { dy: -26 }), pWater = part("水面（波の高さは 5 倍に拡大）", V(-12, Y + 1, 4)), pPaper = part("白い紙に映った影", V(-12, 0, 8)); label("起振器", motor, { cls:"is-text",dy:-24,axis:[1,(v,s,[x,y,z],start)=>[x+1.1*(v-start),y,z]] });
       let D = 0, key = "", ctex = null, src = null;
       const a = V(0, 0, 0), b = V(0, 0, 0);
       // 直線（過 cx, cz，方向 tx, tz）在水槽範圍內的兩個端點
@@ -184,8 +184,8 @@
       const cone = () => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(N * 6 * 3), 3)); const m = new T.Mesh(g, coneM()); m.frustumCulled = false; m.userData.shadow = false; m.userData.free = true; m.renderOrder = 2; world.add(m); m.set = (p, q) => { const a = g.attributes.position; let i = 0; for (let j = 0; j < N; j++) { const u = j / N * TAU, v = (j + 1) / N * TAU, A = p(u), B = p(v), C = q(u), D = q(v); [A, B, C, B, D, C].forEach(z => { a.setXYZ(i++, z[0], z[1], z[2]); }); } a.needsUpdate = true; }; return m; };
       const c1 = cone(), c2 = cone(), am = M.flat(0xe08a10), rays = Array.from({ length: 6 }, () => { const l = P.link(0.085, am, 8); l.userData.shadow = false; l.renderOrder = 4; world.add(l); return l; }), back = Array.from({ length: 3 }, () => { const l = P.dash(26, 0.055, M.flat(0xe08a10, 0.75)); world.add(l); return l; });
       const dots = Array.from({ length: 30 }, () => { const s = P.glow(0xffe9b0, 1.5, 0.95); s.renderOrder = 6; world.add(s); return s; });
-      const tO = label("物体", obj, { cls: "is-text" }), tI = label("像", V(0, 0, 0), { cls: "is-warn is-text" }); obj.userData.tag = V(0, Y + HO + 1.4, 0);
-      part("レンズ", V(LX(45), Y + R + 1, 0)); part("スクリーン（すりガラス）", sg).at.userData.tag = V(0, Y + SH / 2 + 1, 0); part("光学台", V(-22, RY, 3), { dy: 22 }); part("物体までの距離の区分：赤 p＜f、黄 f～2f、緑 p＞2f", V(LX(20), RY, 3), { dy: 46 });
+      const tO = label("物体", obj, { cls: "is-text",axis:[2,(v,s,[x,y,z])=>[LX(45-v),y,z]] }), tI = label("像", V(0, 0, 0), { cls: "is-warn is-text" }); obj.userData.tag = V(0, Y + HO + 1.4, 0);
+      part("レンズ", V(LX(45), Y + R + 1, 0),{axis:[1,(v,s,[x,y,z],start)=>[x+(v-start)*K*(s.conv?1:-1),y,z]]}); part("スクリーン（すりガラス）", sg).at.userData.tag = V(0, Y + SH / 2 + 1, 0); part("光学台", V(-22, RY, 3), { dy: 22 }); part("物体までの距離の区分：赤 p＜f、黄 f～2f、緑 p＞2f", V(LX(20), RY, 3), { dy: 46 });
       const a = V(0, 0, 0), b = V(0, 0, 0); let ways = [];
       return {
         update(s) {
@@ -306,7 +306,7 @@
       const NP = 320, ph = new T.InstancedMesh(new T.SphereGeometry(0.34, 12, 8), new T.MeshBasicMaterial({ toneMapped: false }), NP); ph.frustumCulled = false; ph.userData.shadow = false; ph.userData.free = true; ph.renderOrder = 5; world.add(ph);
       const halo = Array.from({ length: 6 }, () => { const g = P.glow(0xffffff, 2.6, 0.9); g.renderOrder = 5; world.add(g); return g; });
       const tD = label("", V(0, 0, 0), { cls: "is-warn is-text", dy: 20 }), tE = label("検出器：光子がどちらのスリットを通ったか調べる", V(XS, Y + 7, 0), { cls: "is-red is-text" }), bl = P.link(0.12, M.flat(0xffc34d)), bt = [0, 1].map(() => P.link(0.12, M.flat(0xffc34d))); world.add(bl, ...bt);
-      part("レーザー", V(-25, Y + 2.4, 0)); part("スリットの板（すき間は拡大）", V(XS, Y + 6.2, 0)); part("スクリーンとミリ目盛り", scr).at.userData.tag = V(0, SH / 2 + 1, 0); part("光学台", V(8, RY, 3), { dy: 22 });
+      part("レーザー", V(-25, Y + 2.4, 0),{axis:[0,(v,s,[x,y,z],start)=>[x,y+(v-start)*.034,z]]}); part("スリットの板（すき間は拡大）", V(XS, Y + 6.2, 0)); label("スクリーンとミリ目盛り", scr, {cls:"is-text",axis:[3,(v,s,[x,y,z])=>[dsX(v),y,z]]}).at.userData.tag = V(0, SH / 2 + 1, 0); part("光学台", V(8, RY, 3), { dy: 22 });
       const m4 = new T.Matrix4(), a = V(0, 0, 0), b = V(0, 0, 0), col = new T.Color(); let last = 0, tt = 0;
       return {
         tick(now) { if (last) tt += Math.min(0.05, now - last) * (this.on ? 5.5 : 0); last = now; U.t.value = tt; return false; },
@@ -370,7 +370,7 @@
       const seg = () => { const b = cyl(1.7, 1, new T.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, side: T.DoubleSide }), 36, null, true); b.rotation.z = Math.PI / 2; b.userData.shadow = false; b.userData.free = true; b.renderOrder = 2; world.add(b); b.set = (x0, x1, o) => { b.position.set((x0 + x1) / 2, Y, 0); b.scale.y = x1 - x0; b.material.opacity = o; b.visible = o > 0.005; }; return b; };
       const b0 = seg(), b1 = seg(), b2 = seg(), w0 = P.fieldWave(0xe0661a, 56, 0.07), w1 = P.fieldWave(0xe0661a, 70, 0.07), w2 = P.fieldWave(0xe0661a, 70, 0.07); world.add(w0, w1, w2);
       const e1 = P.arrow(0xe0661a, 0.17), e2 = P.arrow(0x1f9a5e, 0.2), drop = P.dash(9, 0.06, M.flat(0x1f9a5e, 0.9)); world.add(e1, e2, drop); [e1, e2].forEach(g => g.traverse(o => { o.renderOrder = 8; }));
-      const t1 = label("E₁", e1.tip, { cls: "is-vec" }), t2 = label("E₁cosθ", e2.tip, { cls: "is-vec is-green", side: 1 }); label("透過軸を θ 回した", A.inner, { cls: "is-warn is-text" }).at.userData.tag = V(0, 0, 0); label("縦の振動だけが残る", V((X1 + X2) / 2, Y + 7.6, 0), { cls: "is-text" }); label("偏光していない光", V((-19.6 + X1) / 2, Y + 7.6, 0), { cls: "is-text" });
+      const t1 = label("E₁", e1.tip, { cls: "is-vec" }), t2 = label("E₁cosθ", e2.tip, { cls: "is-vec is-green", side: 1 }); label("透過軸を θ 回した", A.inner, { cls: "is-warn is-text",axis:[0,(v,s,[x])=>[x,Y+(R+2.4)*Math.cos(v*DEG),(R+2.4)*Math.sin(v*DEG)],30] }).at.userData.tag = V(0, 0, 0); label("縦の振動だけが残る", V((X1 + X2) / 2, Y + 7.6, 0), { cls: "is-text" }); label("偏光していない光", V((-19.6 + X1) / 2, Y + 7.6, 0), { cls: "is-text" });
       part("光源", V(-26, Y + 4, 0)); part("偏光子", V(X1, Y - 7.6, 0), { dy: 16 }); part("検光子（回せる）", V(X2, Y - 7.6, 0), { dy: 16 }); part("光度計の受光部", V(XS, Y + 3.6, 0));
       const QS = [0, Math.PI / 3, -Math.PI / 6, -Math.PI / 3, Math.PI / 6, Math.PI / 2.4, -Math.PI / 2.4], a = V(0, 0, 0), b = V(0, 0, 0), kw = TAU / 5.2;
       return {
@@ -418,7 +418,7 @@
       const m = P.meter({ w: 10, h: 9.4, d: 4.4, max: 10, unit: "E", labels: 5 }); m.position.set(17.5, 0, 11); m.rotation.y = -0.14; world.add(m, P.cable(V(20.3, 1.4, 14.4), V(XR + 1, Y - 2, 0.8), 0xb3382e, { r: 0.17, da: V(0, 0, 1), db: V(0.4, -0.6, 0.6), out: 2 }));
       const E1 = P.fieldWave(0xe0661a, 64, 0.075), B1 = P.fieldWave(0x2f78d6, 64, 0.055), E2 = P.fieldWave(0xe0661a, 64, 0.075), B2 = P.fieldWave(0x2f78d6, 64, 0.055); world.add(E1, B1, E2, B2);
       const go = P.arrow(0x7a8590, 0.2); go.set(V(-19, Y - 8, 0), V(-9, Y - 8, 0)); world.add(go); label("波の進む向き", V(-14, Y - 8, 0), { cls: "is-text", dy: 16 });
-      const tE = label("電場 E", V(-15, Y + 5, 0), { cls: "is-warn is-text" }), tB = label("磁場 B", V(-12, Y, 4.6), { cls: "is-blue is-text" }); label("透過軸", g, { cls: "is-text" }); g.userData.tag = V(0, 0, 0);
+      const tE = label("電場 E", V(-15, Y + 5, 0), { cls: "is-warn is-text",axis:[1,v=>[-15,Y+1.2+.36*v,0]] }), tB = label("磁場 B", V(-12, Y, 4.6), { cls: "is-blue is-text" }); label("透過軸", g, { cls: "is-text",axis:[0,(v,s,[x])=>[x,Y+(R+3)*Math.cos(v*DEG),(R+3)*Math.sin(v*DEG)],30] }); g.userData.tag = V(0, 0, 0);
       part("送信ホーン", V(XT, Y + 5, 0)); part("受信ホーン", V(XR, Y + 5, 0)); part("金属の格子", V(0, Y - R - 1.4, 0), { dy: 20 }); part("電界強度計", V(17.5, 10, 11));
       const kw = TAU / 7.4;
       return {

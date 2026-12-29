@@ -53,7 +53,9 @@
       const cnt = P.counter({ w: 11, h: 5.6, d: 6.5, name: "フォトゲートタイマー　周期", color: "#8dffb0", init: "2.84 s" }); cnt.position.set(14.5, 0, 7.5); cnt.rotation.y = -0.16; world.add(cnt);
       world.add(P.cable(V(14.5, 3.6, 4.2), V(0.6, 3.4, -5.2), 0x2b2f36, { r: 0.17, da: V(0, 0, -1), db: V(0, 0, -1), out: 3 }));
       const mg = P.arrow(0xe0483a, 0.17); world.add(mg);
-      const tL = label("L", V(0, 0, 0), { cls: "is-text", side: 1 }), tG = label("mg", mg.tip, { cls: "is-vec is-red", dy: 14 }), tA = label("θ₀", V(0, 0, 0), { cls: "is-text", dy: -22 });
+      const tL = label("L", V(0, 0, 0), { cls: "is-text", side: 1,
+        axis:[0,(v,s)=>[.62*Math.sin(s.th)*PEN.k*v,PY-.3*.38-.62*Math.cos(s.th)*PEN.k*v,0]] }), tG = label("mg", mg.tip, { cls: "is-vec is-red", dy: 14 }), tA = label("θ₀", V(0, 0, 0), { cls: "is-text", dy: -22,
+        axis:[2,(v,s)=>[PEN.k*s.L*Math.sin(v*DEG),PY-PEN.k*s.L*Math.cos(v*DEG),0]] });
       part("分度器", V(6.2, PY - 10, -1.3)); part("おもり", bob, { dy: -30 }); part("フォトゲート", gate.children[1], { side:-1 }); part("クランプとつるした点", V(0, PY + 1.4, 0)); part("スタンド", V(-17, 26, 0)); part("フォトゲートタイマー", V(14.5, 3.2, 10.8));
       const a = V(0, PY - 0.3, 0), b = V(0, 0, 0), c = V(0, 0, 0), mid = V(0, 0, 0), q = V(0, 0, 0); let key = "";
       return {
@@ -118,7 +120,7 @@
       const ps = P.power({ w: 13, h: 6.4, d: 8.6, chan: [{ name: "回転の速さ", color: "#ffd27a", init: "43 rpm" }] }); ps.position.set(20, 0, 11); ps.rotation.y = -0.18; world.add(ps);
       const wire = P.cable(V(20.6, 7, 7.6), V(27, 43, -4.7), 0x2b2f36, { r: 0.2, out: 1.6, da: V(0, 0, -1), db: V(0, 0, -1), y: 0.3, bow: 0.4 }); world.add(wire);
       const tT = label("T", ar.tip, { cls: "is-vec is-blue", side: 1 }), tG = label("mg", ag.tip, { cls: "is-vec is-red", dy: 14 }), tF = label("合力", af.tip, { cls: "is-green", dy: -18 }), tH = label("θ", V(0, PY - 5, 0), { cls: "is-warn", side: -1, dx: -6 }), t2 = label("L₂ = 1.3 L", B.bob, { cls: "is-text", dy: -34 });
-      part("モーターと軸", V(0, PY + 5.4, 0)); part("おもり", A.bob, { dy: 34 }); part("門形の支え", V(-27, 30, -4)); part("回転の速さの調節器", V(20, 8, 11));
+      part("モーターと軸", V(0, PY + 5.4, 0)); label("おもり", A.bob, { cls:"is-text",dy:34,axis:[1,(v,s)=>[v*K*Math.sin(s.th)*Math.cos(s.phi),PY-v*K*Math.cos(s.th),v*K*Math.sin(s.th)*Math.sin(s.phi)]] }); part("門形の支え", V(-27, 30, -4)); part("回転の速さの調節器", V(20, 8, 11),{axis:[0,(v,s,[x,y,z],start)=>[x+1.4*(v-start),y,z]]});
       const o = V(0, PY - 0.8, 0), p = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0);
       function put(S, l, th, ph, br) {
         const r = l * Math.sin(th) * K, h = l * Math.cos(th) * K;
@@ -179,7 +181,8 @@
         g.position.x = sx * R; world.add(g);
         const cord = P.link(0.075, M.tint(0xe9e2d0, 0.8)); world.add(cord);
         const up = P.arrow(0x2f78d6, 0.18), dn = P.arrow(0xe0483a, 0.18); world.add(up, dn);
-        return { g, discs, cord, up, dn, sx, t: label("", V(0, 0, 0), { cls: "is-text", side: sx }), tu: label("T", up.tip, { cls: "is-vec is-blue", side: sx, dy: -4 }), td: label("mg", dn.tip, { cls: "is-vec is-red", dy: 14 }) };
+        return { g, discs, cord, up, dn, sx, t: label("", V(0, 0, 0), { cls: "is-text", side: sx,
+          axis:[sx<0?0:1,(v,s,[x,y,z],start)=>[x,y+.86*(v-start),z]] }), tu: label("T", up.tip, { cls: "is-vec is-blue", side: sx, dy: -4 }), td: label("mg", dn.tip, { cls: "is-vec is-red", dy: 14 }) };
       };
       const A = mk(-1), B = mk(1), over = P.torus(R + 0.02, 0.075, M.tint(0xe9e2d0, 0.8), 40, Math.PI); over.position.set(0, PY, 0); world.add(over);
       const ru = P.scaleFace(34, 2.2, 0, 100, 2, 10, { fs: 0.4 }), rb = grp(box(35, 2.6, 0.5, M.wood(), 0.1), at(ru, 0, 0, 0.27)); rb.rotation.z = Math.PI / 2; rb.position.set(12.5, 18, -3.4); world.add(rb, at(box(5, 1, 5, M.dark(), 0.3), 12.5, 0.5, -3.4));
@@ -252,7 +255,7 @@
       const pin = () => cyl(0.09, 1, M.brass(), 10);
       const A = grp(P.mesh(new T.SphereGeometry(1.15, 36, 24), new T.MeshStandardMaterial({ map: planetTexture("#c8693f", "#6d2f18", "#f1e2d6"), roughness: 0.8 }))), B = grp(P.mesh(new T.SphereGeometry(1.05, 36, 24), new T.MeshStandardMaterial({ map: planetTexture("#3d7fd0", "#3f8a55", "#f4f8ff"), roughness: 0.65 }))), pa = pin(), pb = pin(); world.add(A, B, pa, pb);
       const va = P.arrow(0x54e0c4, 0.2), rl = P.link(0.07, M.flat(0xffd9a0, 0.9)); world.add(va, rl);
-      const tA = label("A", A, { cls: "is-text", dy: -26 }), tB = label("B", B, { cls: "is-text", dy: -24 }), tP = label("近日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22 }), tQ = label("遠日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22 });
+      const tA = label("A", A, { cls: "is-text", dy: -26 }), tB = label("B", B, { cls: "is-text", dy: -24 }), tP = label("近日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22,axis:[0,(v,s)=>[X0+(1-v)*s.a*S,Y+TH,0]] }), tQ = label("遠日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22,axis:[1,(v,s)=>[X0-(1+s.e)*v*S,Y+TH,0]] });
       part("太陽（焦点の上）", V(X0, Y + 5, 0)); part("同じ時間の扇形（厚さは同じ）", V(X0 - 9, Y + 1.6, 7)); part("惑星 B の円軌道", V(X0, Y, 8));
       const a = V(0, 0, 0), b = V(0, 0, 0); let key = "", kb = "";
       const PH = Y + 3.2;
@@ -317,7 +320,7 @@
       const m4 = new T.Matrix4(), q0 = new T.Quaternion(), p = V(0, 0, 0), sc = V(1, 1, 1), c = new T.Color(), ramp = [0x2f7dff, 0x35c6b4, 0xffd23f, 0xff5a24].map(h => new T.Color(h)), cold = ramp[0], hit = new T.Color(0xffffff);
       const tone = u => { u = clamp(u, 0, 2.999); const i = Math.floor(u); return c.copy(ramp[i]).lerp(ramp[i + 1], u - i); };
       for (let i = 0; i < NM; i++) inst.setColorAt(i, cold);
-      pis.userData.tag = V(1, H / 2 + 1, 0); label("ピストン", pis, { cls: "is-text" }); part("ガラスの容器", V(X0 + 6, Y0 + H + 1, D / 2)); part("ホットプレート", V(X0 + W * 0.45, 3.6, D / 2 + 2), { dy: 24 }); part("温度計", V(X0 - 3.6, Y0 + H, 1.6)); part("圧力計", V(19.5, 6.6, 9.5));
+      pis.userData.tag = V(1, H / 2 + 1, 0); label("ピストン", pis, { cls: "is-text",axis:[2,(v,s,[x,y,z])=>[X0+v*W/5+1,y,z]] }); part("ガラスの容器", V(X0 + 6, Y0 + H + 1, D / 2)); part("ホットプレート", V(X0 + W * 0.45, 3.6, D / 2 + 2), { dy: 24 }); part("温度計", V(X0 - 3.6, Y0 + H, 1.6),{axis:[1,(v,s,[x,y,z],start)=>[x,y+(v-start)*H/800,z]]}); part("圧力計", V(19.5, 6.6, 9.5));
       let glowP = 0, smooth = 0;
       return {
         update(s, dt) {

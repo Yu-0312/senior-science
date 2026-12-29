@@ -1345,8 +1345,9 @@
     input.min = o.min; input.max = o.max; input.step = step;
     input.value = o.value;
     const f = o.fmt || (v => fmt(v, digits));
+    const display = v => minus(String(f(v))) + unitText(o.unit);
     const show = v => {
-      val.textContent = minus(String(f(v))) + unitText(o.unit);
+      val.textContent = display(v);
       input.setAttribute("aria-valuetext", val.textContent);
     };
     show(+input.value);
@@ -1371,7 +1372,7 @@
     let meta = null;
     if (buildContext) {
       buildContext.sliders.push(meta = {
-        el: input,
+        el: input, display,
         label: o.label || o.ariaLabel || "參數",
         unit: o.unit || "",
         min: Number(o.min), max: Number(o.max),
@@ -1400,7 +1401,10 @@
         if (step != null) input.step = String(step);
         const v = clamp(+input.value, min, max);
         input.value = String(v); show(v);
-        if (meta) { meta.min = Number(min); meta.max = Number(max); }
+        if (meta) {
+          meta.min = meta.from0 = Number(min); meta.max = Number(max);
+          if (step != null) meta.step = Number(step);
+        }
       },
       /* 這個選項用不到的滑桿收起來（等溫過程的溫度）：off 的滑桿不量、不出題、不進記錄表 */
       show(on) { wrap.hidden = !on; if (meta) meta.off = !on; },
@@ -1422,7 +1426,7 @@
     const initial = sel.value;
     registerControl(() => { sel.value = initial; o.onChange && o.onChange(sel.value); });
     const values = o.options.map(op => String(op.value));
-    registerState("text", () => String(sel.value), v => { if (values.includes(v) && String(sel.value) !== v) { sel.value = v; fire(sel, "change"); fire(sel, "input"); } }, { options: values, mode: modeName(o), labels: o.options.map(op => op.label) });
+    registerState("text", () => String(sel.value), v => { if (values.includes(v) && String(sel.value) !== v) { sel.value = v; fire(sel, "change"); fire(sel, "input"); } }, { el: sel, options: values, mode: modeName(o), labels: o.options.map(op => op.label) });
     return { el: sel, get: () => sel.value, set: v => sel.value = v };
   }
 
@@ -1432,7 +1436,7 @@
     const span = el("span", null, wrap); span.textContent = o.label;
     input.addEventListener("change", () => { o.onChange && o.onChange(input.checked); });
     registerControl(() => { input.checked = !!o.checked; o.onChange && o.onChange(input.checked); });
-    registerState("text", () => input.checked ? "1" : "0", v => { if ((v === "1") !== input.checked) { input.checked = v === "1"; fire(input, "change"); fire(input, "input"); } }, { options: ["0", "1"], mode: modeName(o) });
+    registerState("text", () => input.checked ? "1" : "0", v => { if ((v === "1") !== input.checked) { input.checked = v === "1"; fire(input, "change"); fire(input, "input"); } }, { el: input, options: ["0", "1"], mode: modeName(o) });
     return { el: input, get: () => input.checked, set: v => input.checked = v };
   }
 
@@ -1788,7 +1792,8 @@
     inc.setAttribute("aria-label", name + " 增加");
     const step = o.step == null ? 1 : o.step, dg = o.digits == null ? 0 : o.digits;
     let v = o.value;
-    const show = () => { val.textContent = typeof o.format === "function" ? o.format(v) : (+v).toFixed(dg); };
+    const format = n => typeof o.format === "function" ? o.format(n) : (+n).toFixed(dg);
+    const show = () => { val.textContent = format(v); };
     /*
      * 步進器是按鈕，不會產生 input 事件——引擎的「暫停時重繪」聽不到它，
      * 於是暫停狀態下按 + / − 只有數字變，畫面與讀數全部不動（16 個步進器如此）。
@@ -1814,7 +1819,7 @@
      */
     if (buildContext) {
       buildContext.sliders.push({
-        el: box,
+        el: box, display: n => format(n) + unitText(o.unit),
         label: (o.label || o.ariaLabel || "參數").replace(/<[^>]*>/g, ""),
         unit: o.unit || "",
         min: Number(o.min), max: Number(o.max),
@@ -1868,7 +1873,7 @@
       chips.forEach(x => x.paint());
       if (o.onChange) o.onChange(multi ? [...value] : value);
       fire(row, "input");
-    }, { options: names, multi, mode: modeName(o), viewOnly: o.viewOnly ?? (multi && !o.mode),
+    }, { el: row, options: names, multi, mode: modeName(o), viewOnly: o.viewOnly ?? (multi && !o.mode),
       labels: o.options.map(op => String(op.label).replace(/<[^>]*>/g, "")) });
     registerControl(() => {
       value = multi ? new Set(initial) : initial;

@@ -87,6 +87,26 @@ async function verify(browser) {
   assert(rect.y >= 0 && rect.y + rect.height <= 601 && rect.height < 155, "低矮投影幕須看得到兩筆數據");
   await p.setViewportSize({ width: 360, height: 740 });
   await p.locator(".guide-pin").click({ trial: true });
+  // Mobile quick actions have a tinted background. An active guide needs
+  // the matching foreground AND background after all media queries apply.
+  const guideContrast = () => p.locator(".moments button.guide-toggle[aria-pressed=true]").evaluate(button => {
+    const style = getComputedStyle(button);
+    const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    function luminance(color) {
+      c.clearRect(0, 0, 1, 1);
+      c.fillStyle = color; c.fillRect(0, 0, 1, 1);
+      const [r, g, b, alpha] = c.getImageData(0, 0, 1, 1).data;
+      if (alpha !== 255) throw Error("Use an opaque pair on the active guide toggle");
+      const linear = n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
+      return .2126 * linear(r / 255) + .7152 * linear(g / 255) + .0722 * linear(b / 255);
+    }
+    const a = luminance(style.color), b = luminance(style.backgroundColor);
+    return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  });
+  assert(await guideContrast() >= 4.5, "手機版的回到節點要能讀取");
+  await p.click("#stage-theme");
+  assert(await guideContrast() >= 4.5, "切換主題後保留回到節點的文字對比");
+  await p.click("#stage-theme");
   assert.deepEqual(await fits(), []);
   await p.click(".guide-toggle");
   assert(!await board.isVisible() && await live.isVisible());

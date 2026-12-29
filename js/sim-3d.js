@@ -20,7 +20,7 @@
   // 日文版（ja/）和中文版共用同一份 three.js
   const embedded = document.documentElement.hasAttribute("data-embed-lab");
   const UP = /^ja/.test(document.documentElement.lang || "") ? "../" : "";
-  const FILES = [UP + "js/vendor/three-lab.min.js", "js/lab3d/stage.js", "js/lab3d/parts.js"];
+  const FILES = [UP + "js/vendor/three-lab.min.js", "js/lab3d/stage.js", "js/lab3d/parts.js", "js/missions/spatial.js"];
 
   function capable() {
     if (typeof document === "undefined" || typeof window.WebGL2RenderingContext === "undefined") return false;
@@ -91,12 +91,12 @@
 
     const bar = el("div", "view3d-bar"); visual.insertBefore(bar, wrap);
     const seg = el("div", "view3d-seg", bar); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "畫面");
-    const b3 = el("button", null, seg), b2 = el("button", null, seg);
+    const b2 = el("button", null, seg), b3 = el("button", null, seg);
     b3.type = b2.type = "button"; b3.textContent = "立體器材"; b2.textContent = "平面圖";
     b3.title = b2.title = "切換立體器材與平面圖（V）";
     const cams = el("div", "view3d-cams", bar); cams.setAttribute("role", "group"); cams.setAttribute("aria-label", "觀看角度");
     cameraMenu(bar,cams);
-    const partsBtn = el("button", "view3d-parts", bar); partsBtn.type = "button"; partsBtn.textContent = "標示器材"; partsBtn.setAttribute("aria-pressed", "false");
+    const partsBtn = el("button", "view3d-parts", bar); partsBtn.type = "button"; partsBtn.textContent = "標示"; partsBtn.title = "標示器材"; partsBtn.setAttribute("aria-label","標示器材"); partsBtn.setAttribute("aria-pressed", "false");
 
     let stage = null, on = false, busy = false, gone = false, cap = null, hero = null, asked = true, unhold = () => {}, room = 0;
     const paint = () => {
@@ -106,9 +106,12 @@
       root.classList.toggle("is-3d", on); wrap.classList.toggle("is-3d", on);
     };
 
+    let axes;
     function mount(def) {
+      axes ||= PL.lessonParts?.(context,()=>stage?.invalidate());
       const lesson = PL.lesson(id) || {}, prof = context.profile || {};
       stage = PL.lab3d.createStage(wrap, def, {
+        axes,
         title: lesson.title || "", question: def.question || "", points: lesson.points || [],
         kicker: "物理實驗室 · 學習單", no: prof.moduleNo ? "模組" + prof.moduleNo : "",
         color: getComputedStyle(document.documentElement).getPropertyValue("--m-color").trim() || "#1f7a5a"
@@ -117,7 +120,7 @@
       hero = el("div", "lab3d-hero", stage.box); hero.setAttribute("aria-hidden", "true");
       const hl = el("span", "lab3d-hero-k", hero), hv = el("b", null, hero), hu = el("i", null, hero);
       cap = el("p", "lab3d-cap", stage.box);
-      const tip = el("p", "lab3d-tip", stage.box); tip.textContent = "拖曳旋轉 · 雙擊回正面";
+      const tip = el("p", "lab3d-tip", stage.box); tip.textContent = "拖背景旋轉 · 雙擊回正面";
       stage.canvas.addEventListener("pointerdown", () => { tip.hidden = true; }, { once: true });
       if (def.question) cap.textContent = "想一想：" + def.question;
       stage.ui.onFrame = s => {
@@ -209,6 +212,9 @@
     }, lopt);
     context.dispose(() => { gone = true; unmount(); });
     // 「帶我做一遍」進行中，解說改寫在導覽列上，畫面下緣就不必再留空
+    const watcher=new MutationObserver(()=>stage?.invalidate());
+    watcher.observe(root,{attributes:true,attributeFilter:["class","data-step"]});
+    context.dispose(()=>watcher.disconnect());
     const captions = v => { if (stage) stage.setPad(v ? room : 0); };
     context.view3d = { set: setView3d, captions, get stage() { return stage; }, get on() { return on; }, get busy() { return busy; } };
     root._lab3d = context.view3d;

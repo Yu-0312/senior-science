@@ -94,7 +94,10 @@
     });
     const helpGrip = say("div", "path-grip-hint", bar, "拖動畫面上的圓點調整");
     helpGrip.setAttribute("aria-hidden","true");
-    say("div","path-orbit-hint",bar,"拖曳旋轉 · 雙指縮放").setAttribute("aria-hidden","true");
+    const orbit = el("div","path-orbit-hint",bar);
+    orbit.setAttribute("aria-hidden","true");
+    say("span","orbit-default",orbit,"拖曳旋轉 · 雙指縮放");
+    say("span","orbit-control",orbit,"點標示操作 · 拖背景旋轉");
     const tools = el("details", "path-tools", bar);
     say("summary", null, tools, "工具").setAttribute("aria-label", "工具：碼錶、慢動作、分享、匯出");
     const box = el("div", "path-tools-box", tools);

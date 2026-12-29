@@ -18,6 +18,13 @@
     additiveR:[0xff0000],additiveG:[0x00ff00],additiveB:[0x0000ff],
     additiveRG:[0xffff00],additiveRB:[0xff00ff],additiveGB:[0x00ffff],additiveRGB:[0xffffff]
   };
+  // Literal sRGB values are for sources and screens. They are never
+  // shaded like metal, or added to the shared named-material palette.
+  function surface(mat) {
+    if (typeof mat!=="string") return;
+    if (mat[0]!=="#") return Object.hasOwn(palette,mat) ? palette[mat] : undefined;
+    if (/^#[0-9a-f]{6}$/i.test(mat)) return [parseInt(mat.slice(1),16)];
+  }
   const norm=p=>new T.Vector3(p[0],-p[1],p[2]);
   const center=p=>new T.Vector3(p[0]-240,120-p[1],p[2]);
   const unit=new T.Vector3(0,1,0),axis=new T.Vector3(1,0,0),normal=new T.Vector3(0,0,1);
@@ -248,12 +255,16 @@
       if(r<(low?1.8:.7))return new T.BoxGeometry(w,h,d);
       return bevel(w,h,d,r);
     };
+    // Number the distinct screen colours afresh on each observation.
+    // The cache is bounded by simultaneous colours, not slider history.
+    const spectrum=new Map();
     for(const o of model.forms){
-      const values=palette[o.mat];
+      const values=surface(o.mat);
       if(!values)throw Error(model.id+" material "+o.mat);
       const machined=o.kind==="rod"&&o.r===o.end&&o.r>11&&values[2]>.6&&
         Math.hypot(o.a[0]-o.b[0],o.a[1]-o.b[1],o.a[2]-o.b[2])<.8*o.r;
-      const key=o===board?"board-"+o.mat:machined?"turned-"+o.mat:o.mat;
+      if(o.mat[0]==="#"&&!spectrum.has(o.mat))spectrum.set(o.mat,spectrum.size);
+      const key=spectrum.has(o.mat)?spectrum.get(o.mat):o===board?"board-"+o.mat:machined?"turned-"+o.mat:o.mat;
       if(!materials.has(key)){
         const [color,roughness,metalness,opacity=1]=values;
         const m=values.length===1?new T.MeshBasicMaterial({color,toneMapped:false}):
@@ -322,6 +333,7 @@
       }else throw Error("geometry "+o.kind);
       if(low)retainFrame(g,o);
       const m=materials.get(key);
+      if(typeof key==="number")m.color.setHex(values[0]);
       const i=root.children.length;
       const obj=meshes[i]||=new T.Mesh(g,m);
       obj.geometry=g;obj.material=m;
@@ -423,7 +435,7 @@
       for(let pass=0;pass<3;pass++)for(const obj of world.children){
         const mat=obj.userData.part.mat;
         if(pass!==(obj.material.transparent?mat==="glass"?2:1:0))continue;
-        const [hex,rough,metal,opacity=1]=palette[mat];
+        const [hex,rough,metal,opacity=1]=surface(mat);
         const red=hex>>16,green=hex>>8&255,blue=hex&255;
         const clear=mat==="glass"||mat==="water",machined=obj.material.anisotropy;
         const map=obj.userData.map;
@@ -695,5 +707,5 @@
     shared={canvas,paint,project,coverage:(w,h)=>grid(geometry.root,camera,w,h),release(){load(null);draw?.release();gpu?.renderLists.dispose();}};
     return shared;
   }
-  Object.assign(hardware,{palette,assemble,create});
+  Object.assign(hardware,{palette,surface,assemble,create});
 })(window.ProbeLab,window.THREE);

@@ -94,7 +94,10 @@
     });
     const helpGrip = say("div", "path-grip-hint", bar, "画面の丸い点をドラッグして調整");
     helpGrip.setAttribute("aria-hidden","true");
-    say("div","path-orbit-hint",bar,"ドラッグで回転・2本指で拡大縮小").setAttribute("aria-hidden","true");
+    const orbit = el("div","path-orbit-hint",bar);
+    orbit.setAttribute("aria-hidden","true");
+    say("span","orbit-default",orbit,"ドラッグで回転・2本指で拡大縮小");
+    say("span","orbit-control",orbit,"ラベルで操作・背景で回転");
     const tools = el("details", "path-tools", bar);
     say("summary", null, tools, "ツール").setAttribute("aria-label", "ツール：ストップウォッチ、スロー、共有、書き出し");
     const box = el("div", "path-tools-box", tools);

@@ -9,6 +9,14 @@
   const sample=(n,at)=>Array.from({length:n+1},(_,i)=>at(i/n));
   const unit=v=>min(1,max(0,v));
 
+  // Include the current point even for non-linear scales. The exact
+  // physical reading should survive picking up and putting down a grip.
+  function move(k,label,index,value,low,high,point,count=1){
+    const ticks=new Set(sample(count,t=>low+(high-low)*t));
+    ticks.add(value);
+    k.adjust(label,point(value),index,[...ticks].sort((a,b)=>a-b).map(v=>[...point(v),v]));
+  }
+
   function dial(k,x,y,z,r,fraction,caseColor="steel",ghost){
     k.rod([x,y,z-12],[x,y,z],r,caseColor);
     k.rod([x,y,z],[x,y,z+1],.91*r,"ceramic");
@@ -60,7 +68,13 @@
     k.box([346,143,-7],95,130,36,"slate");
     dial(k,346,130,25,41,N/1800,"chrome");
     if(acc)k.arrow([346,44+acc*2.5,0],[346,44-acc*2.5,0],2.5,"mint");
-    k.mark("隨動地板",[126,204,55]);k.mark("秤盤支持力",[124,177-115*N/1780,44]);
+    move(k,"乘客質量",0,m,20,100,q=>[214,116+65*q/100,44]);
+    // The lift controller has a central detent for zero acceleration.
+    k.rod([271,57,0],[271,169,0],2,"slate");
+    for(const side of [-1,0,1])k.box([271,113+side*56,4],side?9:16,2,3,"ceramic");
+    k.box([271,113-7*acc,6],14,7,11,"mint");
+    move(k,"升降加速度",1,acc,-8,8,q=>[271,113-7*q,12]);
+    k.mark("秤盤支持力",[124,177-115*N/1780,44]);
     k.mark("重量指示針",[346,139,28]);
   });
 
@@ -78,7 +92,9 @@
     spring(296,35,plate,a,"blue");spring(342,35,plate,b,"copper");
     k.box([319,plate,0],75,6,21,"steel");
     load(k,152,end+4,0,16,24);load(k,319,plate+5,0,16,24);
-    k.mark("串聯接頭",[152,join+2,8]);k.mark("並聯托板",[318,plate,12]);
+    move(k,"藍色彈簧",0,a,10,80,q=>[152,35+free+force*210/q,8],35);
+    move(k,"銅色彈簧",1,b,10,80,q=>[152,join+4+free+force*210/q,12],35);
+    k.mark("並聯托板",[318,plate,12]);
   });
 
   solid("lesson:center-of-mass",(k,{s:{a,b,v:cm,xfm,th}})=>{
@@ -95,6 +111,8 @@
       k.box(P(x,-9-h),31,5,33,"steel",th);
     }
     k.ball(P(cm,-11,23),5,"glow");
+    move(k,"左側砝碼",0,a,1,10,q=>P(0,-23-6*q,16));
+    move(k,"右側砝碼",1,b,1,10,q=>P(10,-23-6*q,16));
     k.mark("可移支點",[f,157,21]);k.mark("系統質心",P(cm,-11,23));
   });
 
@@ -193,7 +211,15 @@
     cart(k,x,196,"blue",8,42);
     if(inC)k.arrow([face-5,149,11],[face-5-72*Fnow/F0,149,11],2.3,"sun");
     mark("峰值 "+number(Fpk)+" N",peak);
-    mark("0.5 kg 小車",[x,177,23]);
+    // A calibrated charge bar and a timing collar stay independent from
+    // the rescaling axes of the oscilloscope during impact.
+    const sy=q=>139-32*(q-5)/75,tx=q=>299+113*(q-.1)/3.9;
+    rod([299,139,4],[299,107,4],2,"slate");
+    box([299,sy(s.a),5],12,5,6,"glow");
+    move(k,"設定衝量",0,s.a,5,80,q=>[299,sy(q),8]);
+    rod([299,207,30],[412,207,30],2,"steel");
+    box([tx(dt),207,30],7,9,8,"hot");
+    move(k,"作用時間",1,dt,.1,4,q=>[tx(q),207,34]);
     mark("測力感應器",[442,159,30]);
   });
 
@@ -210,7 +236,15 @@
     k.rod([249,187,3],[356,187,3],1,"steel");
     const tr=q=>[249+106*q,187-111*ve*Math.log(1/(1-q*(1-1/ratio)))/10400,6];
     k.path(sample(40,tr),2.2,"ray");k.ball([249+106*u,187-111*vNow/10400,6],4,"glow");
-    k.mark("推進劑艙",[173,y-fuel/2,25]);k.mark("排氣噴嘴",[173,y+23,23]);k.mark("速度增量",tr(u));
+    // A notch outside the transparent fuselage shows the original
+    // propellant fraction, even after the engine cuts off.
+    k.rod([140,y-80,21],[140,y,21],1.5,"steel");
+    k.box([140,y-87*(1-1/ratio),21],12,5,6,"hot");
+    move(k,"初始裝填比",1,ratio,1.1,8,q=>[140,y-87*(1-1/q),24],48);
+    const nozzle=q=>[173,y+31+q*.006,22];
+    k.rod(nozzle(500),nozzle(5000),1.3,"slate");k.ball(nozzle(ve),3,"glow");
+    move(k,"排氣速度",0,ve,500,5000,nozzle);
+    k.mark("速度增量",tr(u));
   });
 
   function cart(k,x,y,body="mint",z=0,w=49){
@@ -234,7 +268,11 @@
     k.arrow([137,198,0],[137+173*u,198,0],2.1,"ray");
     k.arrow([anchor,h+28,33],[anchor+dx*reach,h+28,33],2.3,dx<0?"red":"mint");
     for(const x of [137,310])k.rod([x,145,30],[x,165,30],2.1,"hot");
-    k.mark("施力方向",[anchor+dx*reach,116-reach*sin(angle),0]);k.mark("位移標尺",[221,165,30]);k.mark("沿路面分力",[anchor+dx*reach,h+28,33]);
+    const turn=q=>[anchor+.66*reach*cos(rad*q),116-.66*reach*sin(rad*q),0];
+    k.ball(turn(theta),4,"mint");
+    move(k,"施力方向",1,theta,0,180,turn,36);
+    move(k,"拉力大小",0,F,5,100,q=>[anchor+dx*(20+.85*q),116-(20+.85*q)*sin(angle),0]);
+    k.mark("沿路面分力",[anchor+dx*reach,h+28,33]);
   });
 
   solid("lesson:power-lab",(k,{s:{a:work,b:duration,u}})=>{
@@ -250,7 +288,11 @@
     k.rod([142,181,25],[142,181,42],23,"steel");k.hoop([142,181,43],20,3,"dark");
     k.ball([142+14*cos(tau*u*3),181+14*sin(tau*u*3),45],3,"hot");
     if(u<1)k.arrow([402,y,0],[402,y-18-42*speed,0],2,"glow");
-    k.mark("捲揚機",[142,181,43]);k.mark("三公尺升程",[361,y,0]);k.mark("改向輪",[345,47,6]);
+    const dial=q=>[142+20*sin(4*(q-1)/29-2),181-20*cos(4*(q-1)/29-2),46];
+    k.ball(dial(duration),4,"mint");
+    move(k,"捲揚時間",1,duration,1,30,dial,29);
+    move(k,"升降作功",0,work,100,3000,q=>[361,y+17+18*q/3000,0]);
+    k.mark("改向輪",[345,47,6]);
   });
 
   solid("lesson:friction-thermal",(k,{s:{a:mu,b:d,dist}})=>{
@@ -265,7 +307,12 @@
     k.rod([x,121,0],[x,111,0],5,"dark");
     k.path([[x,110,0],[x,66,-5],[350,66,-10]],1.9,"rubber");
     dial(k,377,65,-10,32,dist*mu/20);
-    k.mark("摩擦發熱面",[x,163,20]);k.mark("熱量計",[377,65,1]);
+    const texture=q=>[84+128*(q-.05)/.95,184,47];
+    k.rod(texture(.05),texture(1),2,"steel");
+    k.box(texture(mu),7,13,6,"brass");
+    move(k,"摩擦係數",0,mu,.05,1,texture);
+    move(k,"終點擋片",1,d,1,20,q=>[67+16*q,155,35]);
+    k.mark("熱量計",[377,65,1]);
   });
 
   solid("lesson:banked-curve",(k,{s:{a:r,b:theta,ph}})=>{
@@ -300,10 +347,14 @@
       k.rod(p,end,5,"rubber");k.rod(end,at(a+q,d*1.42,9),2.8,"chrome");
     }
     k.arrow(side,at(a,0,67),2.8,"sun");k.arrow(side,[side[0],side[1]+55,side[2]],2.8,"glow");
-    k.mark("彎道外緣",at(PI+.45,31));k.mark("路面法線",at(a,0,67));
+    move(k,"彎道外緣",0,r,20,200,q=>[240-(97+58*(q-20)/180)-31*cos(angle),138-31*sin(angle),0]);
+    const bank=q=>[240+radius+31*cos(rad*q),138-31*sin(rad*q),0];
+    k.ball(bank(theta),4,"mint");
+    move(k,"路面傾角",1,theta,2,45,bank,22);
+    k.mark("路面法線",at(a,0,67));
   });
 
-  solid("lesson:damped-oscillation",(k,{s:{b:beta,xCm,env}})=>{
+  solid("lesson:damped-oscillation",(k,{s:{a:A,b:beta,xCm,env}})=>{
     const x=247+10.7*xCm;
     rail(k,238,178,409);
     for(const w of [49,429])k.box([w,138,0],18,80,53,"slate");
@@ -314,7 +365,12 @@
     k.rod([x+29,157,0],[420,157,0],11,"glass");
     k.rod([x+55,157,0],[420,157,0],5+beta*.9,"water");
     for(const d of turns)k.box([247+d*env*10.7,164,27],3,23,4,"hot");
-    k.mark("阻尼筒",[(x+449)/2,157,10]);k.mark("振幅範圍",[247+env*10.7,164,27]);
+    k.box([247+10.7*A,187,26],5,12,5,"mint");
+    move(k,"起始位置",0,A,1,12,q=>[247+10.7*q,187,26]);
+    const valve=q=>[429,152-9*q,28];
+    k.rod(valve(.05),valve(6),2,"steel");k.ball(valve(beta),5,"brass");
+    move(k,"阻尼閥",1,beta,.05,6,valve);
+    k.mark("振幅範圍",[247+env*10.7,164,27]);
   });
 
   solid("lesson:coupled-oscillators",(k,{s:{a:kap,b:mass,x1,x2}})=>{
@@ -326,7 +382,12 @@
     k.coil([left+25,156,0],[right-25,156,0],10,7,1.2+.08*kap,"copper");
     k.coil([right+25,156,0],[434,156,0],8,8,1.3,"steel");
     for(const x of [left,right])k.box([x,147-2.5*mass,0],33,5*mass,24,"steel");
-    k.mark("耦合彈簧",[(left+right)/2,156,10]);k.mark("第二振子",[right,140,0]);
+    const lock=q=>[left+(right-left)*.5,133-2*q,0];
+    k.rod(lock(1),lock(30),2,"chrome");k.rod(lock(1),[(right+left)/2,156,0],2,"steel");
+    k.box(lock(kap),13,7,9,"brass");
+    move(k,"耦合強度",0,kap,1,30,lock);
+    move(k,"兩車配重",1,mass,.2,5,q=>[right,147-5*q,12]);
+    k.mark("耦合彈簧",[(left+right)/2,156,10]);
   });
 
   solid("lesson:hydrostatic-pressure",(k,{s:{a:depth,b:rho,v:P}})=>{
@@ -344,7 +405,12 @@
     k.path([[198,y,0],[198,32,0],[209,23,0],[277,23,0],[317,65,0],[370,65,0]],2.7,"dark");
     k.stand(378,85,-9,217);dial(k,378,92,14,43,P/420);
     if(depth>3)k.arrow([156,62,12],[156,y,12],1.8,"brass");
-    k.mark("壓力探頭",[198,y,17]);k.mark("表壓計",[378,92,17]);k.view(14,11);
+    move(k,"壓力探頭",0,depth,0,30,q=>[198,62+4.35*q,18]);
+    // The external collar sets liquid density. It is not a second depth probe.
+    const collar=q=>[146+.145*(q-600),208,57];
+    k.rod(collar(600),collar(1400),2,"dark");k.box(collar(rho),9,13,6,"mint");
+    move(k,"液體密度",1,rho,600,1400,collar);
+    k.mark("表壓計",[378,92,17]);k.view(14,11);
   });
 
   solid("lesson:phase-change",(k,{s:{a:m,b:watts,f,temp}})=>{
@@ -383,8 +449,11 @@
     if(f>0)k.rod([260,110,-6],[260+147*melt*f,110,-6],1.65,"ray");
     if(temp>0)k.rod([bend,110,-6],pos,1.65,"hot");
     k.ball(pos,4.1,temp>0?"hot":"ray");
-    k.mark("溫度計",[149,30,7]);k.mark("加熱盤",[147,185,61]);
-    k.mark("功率表",[350,173,30]);k.mark("加熱曲線",[338,35,-12]);
+    const fill=q=>[90,181-106*q/4,25];
+    k.rod(fill(.1),fill(4),1.7,"steel");k.box(fill(m),12,4,7,"mint");
+    move(k,"融化後水位",0,m,.1,4,fill);
+    move(k,"功率表",1,watts,100,2000,q=>[350+26.64*sin((q/2000-.5)*3.2),183.08-26.64*cos((q/2000-.5)*3.2),32],32);
+    k.mark("溫度計",[149,30,7]);k.mark("加熱曲線",[338,35,-12]);
   });
 
   solid("lesson:sound-intensity",(k,{s:{a:range,b:A,t,v:I}})=>{
@@ -406,7 +475,10 @@
     k.path([[x+17,117,0],[x+28,121,0],[x+28,181,0],[428,181,-9],[428,159,-9]],2,"slate");
     // Five decades of relative intensity fit on a logarithmic dial.
     dial(k,428,142,7,30,(Math.log10(I)+3)/5);
-    k.mark("揚聲器",[110,117,37]);k.mark("收音探頭",[x-20,117,0]);k.view(22,13);
+    const level=q=>[79,165-q*9,41];
+    k.rod(level(1),level(10),2,"dark");k.box(level(A),13,8,8,"brass");
+    move(k,"振幅推桿",1,A,1,10,level);
+    move(k,"收音探頭",0,range,1,30,q=>[126+8*q,117,0]);k.view(22,13);
   });
 
   solid("lesson:air-column-resonance",(k,{s:{a:L,b:f,kL,osc,v:loudness}})=>{
@@ -427,7 +499,8 @@
       const u=i/10;
       k.hoop([253,57+air*u+min(3,air/30)*sin(kL*(1-u))*loudness*osc/100,0],23,.68,"haze",vertical);
     }
-    k.mark("音叉",[211+h,25,0]);k.mark("可調水面",[278,w,20]);k.view(23,9,[239,118,0],418);
+    move(k,"音叉頻率",1,f,100,800,q=>[211+32*Math.pow(440/q,.35),25,0],28);
+    move(k,"可調水面",0,L,5,120,q=>[278,57+1.21*q,20]);k.view(23,9,[239,118,0],418);
   });
 
   // Inclination is measured from the surface normal, with both interfaces
@@ -450,7 +523,7 @@
       k.rod([x,a,z],[x,a+side*6,z],.94,"steel");
     }
   }
-  solid("lesson:critical-angle",(k,{s:{th,t2,tir,Rf}})=>{
+  solid("lesson:critical-angle",(k,{s:{a:n,b:theta,th,t2,tir,Rf}})=>{
     plate(k);
     const at=(r,a,j=1)=>[240+r*sin(a),104+j*r*cos(a),2],c=[240,104,2];
     const r=91;
@@ -467,10 +540,13 @@
     k.rod(c,at(90,th),.76+sqrt(Rf)*1.8,"sun");
     if(!tir)k.rod(c,at(84,t2,-1),.67+1.65*sqrt(1-Rf),"ray");
     k.ball(c,3.5,"chalk");
-    k.mark("半圓玻璃",[311,143,12]);k.mark("入射光源",at(106,-th));k.view(16,11);
+    const index=q=>at(80,.27+.77*(q-1.1),1).map((v,i)=>i===2?14:v);
+    k.path(sample(20,t=>index(1.1+1.3*t)),1.15,"slate");k.ball(index(n),4,"mint");
+    move(k,"玻璃折射率",0,n,1.1,2.4,index,26);
+    move(k,"入射光源",1,theta,0,90,q=>at(106,-q*rad),30);k.view(16,11);
   });
 
-  solid("lesson:refraction-slab",(k,{s:{a:mm,th,r2}})=>{
+  solid("lesson:refraction-slab",(k,{s:{a:mm,b:theta,th,r2}})=>{
     plate(k);
     const d=2.6*mm,dx=d*Math.tan(r2),ux=sin(th),uy=cos(th);
     const a=[240-dx/2,119-d/2,2],b=[240+dx/2,119+d/2,2];
@@ -493,7 +569,9 @@
     rayHead(k,ray(a,-len),ray(a,18-len));
     k.rod(ray(a,18-len),a,2,"laser");
     k.rod(a,b,2,"sun");k.rod(b,end,2,"laser");
-    k.mark("平行玻璃磚",[145,119,14]);k.mark("出射光",ray(b,len*.57));k.view(17,14);
+    move(k,"玻璃下緣",0,mm,1,30,q=>[145,119+1.3*q,14]);
+    move(k,"入射光源",1,theta,0,75,q=>[a[0]-len*sin(rad*q),a[1]-len*cos(rad*q),2],30);
+    k.mark("出射光",ray(b,len*.57));k.view(17,14);
   });
 
   solid("lesson:optical-instruments",(k,{s:{a:fo,b:fe}})=>{
@@ -517,7 +595,11 @@
     }
     for(let j=0;j<5;j++)k.rod([focus,y+7+12*j,0],[focus,y+13+12*j,0],1.1,"laser");
     k.ball([focus,y,0],3.5,"laser");
-    k.mark("物鏡",[x,y-51,12]);k.mark("目鏡",[x2,y-32,13]);k.mark("共焦點",[focus,y,0]);
+    move(k,"物鏡焦距",0,fo,100,1600,q=>[240-(185+130*(q+fe)/1680)/2,y-51,12]);
+    const ring=q=>[x2+9,y-32*cos((q-42.5)*.05),32*sin((q-42.5)*.05)];
+    k.path(sample(24,t=>ring(5+75*t)),1.35,"steel");k.ball(ring(fe),4,"mint");
+    move(k,"目鏡調焦環",1,fe,5,80,ring,25);
+    k.mark("共焦點",[focus,y,0]);
     k.view(12,12);
   });
 
@@ -552,7 +634,9 @@
         k.ball([x,y,3],3.2,"sun");
       }
     }
-    k.mark("分流節點",[265,45,0]);k.mark("可變電阻",[381,92,10]);k.view(15,10);
+    move(k,"電池電壓",0,V,1,24,q=>[91,142-q*30/24,20]);
+    move(k,"支路滑片",1,R,1,100,q=>[395,69+46*(q-1)/99,9]);
+    k.mark("分流節點",[265,45,0]);k.view(15,10);
   });
 
   solid("lesson:meter-loading",(k,{s:{a:R,b:Rv,vTrue,vMeas}})=>{
@@ -571,7 +655,9 @@
     dial(k,349,120,23,42,vMeas/10,"brass",vTrue/10);
     k.box([296,120,0],7,74,8,"steel");
     k.box([296,155-35*Math.log10(Rv/1000),1],12,9,13,"mint");
-    k.mark("待測電阻",[230,120,10]);k.mark("伏特計",[385,97,23]);k.view(18,11);
+    move(k,"待測電阻",0,R,10,10000,q=>[244,97+46*(q-10)/9990,9]);
+    move(k,"電表內阻",1,Rv,1000,100000,q=>[296,155-35*Math.log10(q/1000),8],64);
+    k.mark("伏特計",[385,97,23]);k.view(18,11);
   });
 
   solid("lesson:electrostatic-shield",(k,{s:{a:E,b:th}})=>{
@@ -598,10 +684,13 @@
     k.rod([240,186,0],[240,220,0],14,"rubber");
     k.rod([240,67,0],[240,116,0],1.4,"brass");
     k.ball([240,122,0],9,"mint");
-    k.mark("金屬屏蔽籠",[245,59,32]);k.mark("籠內探針",[240,122,0]);k.view(18,12);
+    move(k,"外加電場",0,E,1,100,q=>[132+.27*q,113,0]);
+    for(let j=0;j<th;j++)k.box([185+9*j,52,31],7,10,14,"chrome");
+    move(k,"屏蔽厚度",1,th,1,12,q=>[176+9*q,52,37]);
+    k.mark("籠內探針",[240,122,0]);k.view(18,12);
   });
 
-  solid("lesson:motional-emf",(k,{s:{b:B,v:voltage,rodPos,moving}})=>{
+  solid("lesson:motional-emf",(k,{s:{a:v,b:B,v:voltage,rodPos,moving}})=>{
     const x=152+242*rodPos;
     consoleBox(k,241,120,386,182,-44);
     for(const y of [55,186]){
@@ -622,7 +711,12 @@
       k.arrow([x,158,22],[x,85,22],2.5,"sun");
       k.arrow([x,39,12],[x+min(40,20+voltage*2),39,12],2,"glow");
     }
-    k.mark("滑動導體棒",[x,121,16]);k.mark("指示燈",[89,119,35]);k.view(18,18);
+    const fork=q=>[x+4*q-24,195,22],field=q=>[427,185-62*q,-4];
+    k.rod(fork(.1),fork(12),1.8,"dark");k.box(fork(v),6,9,6,"mint");
+    k.rod(field(.05),field(2),2,"steel");k.box(field(B),13,9,9,"uv");
+    move(k,"棒速",0,v,.1,12,fork);
+    move(k,"磁場強度",1,B,.05,2,field);
+    k.mark("指示燈",[89,119,35]);k.view(18,18);
   });
 
   solid("lesson:coil-torque",(k,{s:{a:I,b:theta}})=>{
@@ -651,7 +745,11 @@
       const at=u=>[240+36*cos(u*span),29,-36*sin(u*span)];
       k.path(sample(22,at),1.7,"sun");k.arrow(at(.86),at(1),2,"sun");
     }
-    k.mark("線圈法線",[240-57*uz,119,57*ux]);k.mark("磁極",[83,54,44]);k.view(29,27);
+    move(k,"線圈法線",1,theta,0,180,q=>[240+57*cos(rad*q),119,57*sin(rad*q)],36);
+    const amps=q=>[162+q*19,212,35];
+    k.rod(amps(.1),amps(8),2,"steel");k.box(amps(I),7,13,9,"brass");
+    move(k,"線圈電流",0,I,.1,8,amps);
+    k.mark("磁極",[83,54,44]);k.view(29,27);
   });
 
   solid("lesson:blackbody",(k,{s:{a:T,b:R,v:lambda}})=>{
@@ -674,6 +772,9 @@
     k.path(sample(120,q=>point(q*1800)),2.1,"chalk");
     k.ball(point(lambda),4.7,"sun");
     k.rod(point(lambda),[220+lambda/9,187,-7],1,"sun");
-    k.mark("輻射體",[106,121,r]);k.mark("光譜峰值",point(lambda));k.view(13,10);
+    move(k,"輻射體半徑",1,R,.2,8,q=>[106,87-36*sqrt(q/8),0],39);
+    // Moving the spectral peak left heats the emitter. Use the same
+    // displacement law as the live notebook, including the UV endpoint.
+    move(k,"光譜峰值",0,T,2000,14000,q=>[220+2898000/q/9,64,-7],60);k.view(13,10);
   });
 })(window.ProbeLab.spatial);

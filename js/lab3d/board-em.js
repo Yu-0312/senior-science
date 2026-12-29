@@ -10,7 +10,42 @@
   const along=(x,y,z,r,a)=>[x+r*cos(a),y+r*sin(a),z];
   const X=[1,0,0],Y=[0,1,0];
   const cap=(k,x,y,z,r,d,c)=>k.rod([x,y,z-d/2],[x,y,z+d/2],r,c);
-  const light=l=>l<380?"uv":l<452?"violet":l<488?"blue":l<510?"ray":l<570?"glow":l<590?"sun":l<625?"hot":"laser";
+  // Same visible-spectrum mapping as the calibrated diagrams. Outside
+  // that interval the violet/red traces are false-colour ray indicators.
+  function light(nm){
+    if(nm<380)return "uv";
+    if(nm>780)return "hot";
+    const rgb=nm<440?[(440-nm)/60,0,1]:nm<490?[0,(nm-440)/50,1]:
+      nm<510?[0,1,(510-nm)/20]:nm<580?[(nm-510)/70,1,0]:
+      nm<645?[1,(645-nm)/65,0]:[1,0,0];
+    const f=nm<420?.35+.65*(nm-380)/40:nm>700?.35+.65*(780-nm)/80:1;
+    return "#"+rgb.map(v=>round(255*(v*f)**.8).toString(16).padStart(2,"0")).join("");
+  }
+
+  // The anchor and the calibration use the *same* physical geometry. Include
+  // the exact current pose on curved paths so the first touch cannot jump.
+  function travel(k,label,index,value,lo,hi,point,n=1,denseLow=false){
+    // A radius driven by an area (or inertia) changes fastest near
+    // the lower stop. Resolve the short end in the physical coordinate.
+    const at=point(value),stops=steps(n,t=>lo+(hi-lo)*(denseLow?t*t:t));
+    if(n>1&&value>lo&&value<hi&&!stops.some(v=>abs(v-value)<1e-9))
+      stops.splice(stops.findIndex(v=>v>value),0,value);
+    k.adjust(label,at,index,stops.map(v=>[...point(v),v]));
+    return at;
+  }
+
+  // Register the tip of an existing instrument's index line, not the
+  // stationary centre of its spindle. The stop arc leaves a dead sector.
+  function indexDial(k,label,index,value,lo,hi,x,y,z,r,angle){
+    const pos=(a,d=1)=>[x+d*r*sin(a),y-d*r*cos(a),z+13.8];
+    for(let j=0;j<=8;j++){
+      const a=angle(lo+(hi-lo)*j/8),out=[x+(r+5)*sin(a),y-(r+5)*cos(a),z+2];
+      k.rod(out,[x+(r+2.2)*sin(a),y-(r+2.2)*cos(a),z+2],j%4?.74:1.25,j===8?"hot":"ceramic");
+    }
+    const tip=travel(k,label,index,value,lo,hi,v=>pos(angle(v),.8),46);
+    k.ball(tip,min(2.7,r*.17),"sun");
+  }
+
   function base(k,x=240,y=218,w=424,d=135,z=0,c="slate"){
     k.box([x,y+7,z],w-19,9,d-14,"rubber");
     k.box([x,y+3,z],w,8,d,c);
@@ -66,6 +101,13 @@
     const pin=[x+(w-12)*(clamp(q)-.5),y-15,z];
     k.box(pin,9,18,17,"brass");return pin;
   }
+  // The sliding contact is above the turns; wires still land on its
+  // actual brass block, not on the painted index on the front of the case.
+  function contactGrip(k,label,index,v,lo,hi,pin,scale){
+    const x=pin[0],y=pin[1],z=pin[2];
+    cap(k,x,y,z+10,4.2,5,"red");
+    travel(k,label,index,v,lo,hi,q=>[x+scale*(q-v),y,z+12]);
+  }
   function lamp(k,x,y,z,power,broken=false){
     k.rod([x,y,z],[x,y-15,z],24,"ceramic",16);
     k.rod([x,y-15,z],[x,y-27,z],12,"brass");
@@ -102,7 +144,7 @@
 
   solid("lesson:terminal-velocity",(k,{p:[mass,b],r:[v],s})=>{
     const {box,rod,mark}=k,t=s.t,x=238+5*sin(1.2*t);
-    const R=43+51*sqrt((b-.01)/1.99),H=.69*R,l=26+28*Math.cbrt(mass/5);
+    const radius=v=>43+51*sqrt((v-.01)/1.99),R=radius(b),H=.69*R,l=26+28*Math.cbrt(mass/5);
     k.view(23,12,[238,124,0],411);
     // In the falling frame the canopy is stationary and air passes upward.
     // Cut gores follow a single hollow dome rather than a full ellipsoid.
@@ -110,7 +152,7 @@
       const a=tau*j/24,n=a+PI/24;
       const arc=(u,t)=>[x+R*cos(u)*sin(t),18+H*(1-cos(t)),R*sin(u)*sin(t)];
       if(j%4===0)k.path(steps(8,f=>arc(a,f*PI/2)),1.3,"chalk");
-      if(j%2===0)rod(arc(a,PI/2),[x+l*.45*cos(a),171,l*.45*sin(a)],.8,"slate");
+      if(j%2===0)rod(arc(a,PI/2),[x+l*.45*cos(a),171,l*.45*sin(a)],1,j%4?"steel":"slate");
       // The broad, padded fabric sections meet along their radial seams.
       k.path(steps(8,f=>arc(n,f*PI/2)),R*.134,j%6<3?"red":"ceramic");
     }
@@ -125,11 +167,16 @@
     }
     const d=25+17*sqrt(mass/5);
     k.arrow([x+58,180,8],[x+58,180+d,8],2.6,"laser");k.arrow([x-58,180,8],[x-58,180-d,8],2.6,"ray");
-    mark("降落傘",[x,18+H,R]);mark("吊掛重物",[x,171+l/2,l/2]);
+    // Adjust the drawcord on a forward gore in the co-moving frame.
+    const mouth=v=>[x-radius(v)*cos(PI/6),18+.69*radius(v),radius(v)*.5];
+    const knot=travel(k,"傘口束繩",1,b,.01,2,mouth,42,true);
+    k.hoop(knot,5.2,1.9,"brass");
+    k.rod(knot,[knot[0]-5,knot[1]+12,knot[2]+4],1.4,"red");
+    mark("吊掛重物",[x,171+l/2,l/2]);
   });
 
   solid("lesson:rolling-motion",(k,{p:[beta,angle],s})=>{
-    const {rod,box,mark}=k,a=rad(angle),L=min(390,146/sin(a)),x=238-L*cos(a)/2,y=208-L*sin(a);
+    const {rod,box,mark}=k,a=rad(angle),L=306,x=383-L*cos(a),y=208-L*sin(a);
     const R=L*s.R/s.len,roll=s.d/s.R;
     const at=(d,h=0,z=0)=>[x+d*cos(a)+h*sin(a),y+d*sin(a)-h*cos(a),z];
     k.view(16,15,[240,139,0],446);base(k,238,220,433,112);
@@ -164,7 +211,16 @@
     }
     for(let t=.25;t<s.tt;t+=.25)k.ball(at(.6*R+L*s.d/s.len*(t/s.tt)**2,2,31),2.2,"mint");
     mark(block?"滑塊":beta<.45?"滾球":beta>.5?"圓環":"圓盤",[u,v,R*.75]);
-    mark("斜面支架",at(8,-8,34));
+    // The foot is a fixed hinge. Varying the angle must not shorten the
+    // track or change the scale of the moving body.
+    const lift=v=>[383-(L-8)*cos(rad(v))-8*sin(rad(v)),208-(L-8)*sin(rad(v))+8*cos(rad(v)),47];
+    cap(k,383,208,44,7,16,"brass");
+    const h=travel(k,"斜面支架",1,angle,3,40,lift,32);
+    cap(k,h[0],h[1],43,6,11,"red");
+    for(let j=1;j<=8;j++){
+      const a=rad(5*j);
+      rod(along(383,208,51,31,PI+a),along(383,208,51,j%2?35:38,PI+a),.9,"brass");
+    }
   });
 
   solid("lesson:multistage-rocket",(k,{p:[speed,ratio],s})=>{
@@ -176,7 +232,9 @@
       base(k,x,y,218,136);
       // The launch controller shows the configured exhaust speed before ignition.
       box([295,y-25,36],61,49,40,"slate");
-      dial(k,295,y-25,56,16,4*(speed-1200)/3400-2);
+      const angle=v=>4*(v-1200)/3400-2;
+      dial(k,295,y-25,56,16,angle(speed));
+      indexDial(k,"排氣速度設定",0,speed,1200,4600,295,y-25,56,16,angle);
       cable(k,[267,y-11,33],[247,y-12,0],"rubber",6,4);
       box([x-63,y-84,-33],11,170,17,"slate");
       for(let j=0;j<5;j++)box([x-47,y-27-32*j,-33],41,4,11,"steel");
@@ -198,7 +256,15 @@
         rod(p(length),p(length+29),r,"ceramic",.3);
         k.ball(p(length+9,0,7),5,"dark");
       }else for(const d of [-1,1])k.beam(p(17,d*r),p(-6,d*(r+12)),8,6,"red");
-      mark(upper?"第二節火箭":"第一節火箭",p(length*.46,0,r));
+      // The split collar marks the launch fill, not the propellant
+      // currently left in a burning stage. It stays on the upper tank.
+      if(upper){
+        const line=v=>p(9+(length-15)*(1-1/v),0,r+3);
+        const level=travel(k,"起飛裝填線",1,ratio,1.2,6,line,45,true);
+        k.hoop([level[0],level[1],0],r+1.8,1.4,"brass",Y);
+        box(level,10,5,4,"red");
+        for(let i=1;i<8;i++)box(p(9+(length-15)*i/8,6,r),i%2?3:6,.7,2,"ceramic");
+      }else mark("第一節火箭",p(length*.46,0,r));
     }
     const ts=max(0,t-3.5);
     if(ts<1.65)stage(x-ts*54,h+ts*(12+16*ts),72,18,-ts*.92,fuel*(1-u1),on1,false);
@@ -212,7 +278,7 @@
   });
 
   solid("lesson:rotation-dynamics",(k,{p:[torque,I],s:{ang,drop,maxDrop}})=>{
-    const {box,rod,mark}=k,x=224,y=111,d=84*(.26+.64*(I-.1)/7.9),W=18+23*torque/20;
+    const {box,rod,mark}=k,x=224,y=111,distance=v=>75*sqrt(v/8),d=distance(I),W=18+23*torque/20;
     k.view(25,17,[230,128,9],367);base(k,232,220,287,156);
     for(const u of [153,295])k.beam([u,219,-30],[x,y,-30],13,22,"slate");
     rod([x,y,-42],[x,y,44],8,"chrome");
@@ -220,7 +286,8 @@
     for(let i=0;i<6;i++){
       const a=ang+tau*i/6,arm=(r,z)=>along(x,y,z,r,a);
       rod([x,y,2],arm(87,2),3.5,"chrome");
-      rod(arm(d-8,2),arm(d+8,2),9,i?"brass":"red");
+      const size=min(8,.37*d);
+      rod(arm(d-size,2),arm(d+size,2),min(9,.46*d),i?"brass":"red");
       k.ball(arm(d,11),2.9,"dark");
     }
     cap(k,x,y,27,12,29,"brass");
@@ -230,7 +297,10 @@
     k.hoop([x+12,q+W*.49,37],W*.46,1.8,"red",Y);
     const P=v=>along(x,y,8,102,ang+v);
     k.path(steps(18,t=>P(t*.76)),1.7,"mint");k.arrow(P(.73),P(.9),2.6,"mint");
-    mark("可移動配重",along(x,y,11,d,ang));
+    // Six equal masses move together. At fixed mass I scales as r².
+    const pin=travel(k,"可移動配重",1,I,.1,8,v=>along(x,y,15,distance(v),ang),46,true);
+    rod(along(x,y,11,d,ang),pin,2.3,"red");
+    k.ball(pin,2.7,"sun");
     mark("繞線軸",[x,y,44]);mark("懸掛砝碼",[x+12,q+W*.3,37+W*.46]);
   });
 
@@ -244,7 +314,7 @@
     box([54,128,0],11,174,121,"slate");
     for(const h of [43,211])box([(48+end)/2,h,0],end-42,10,122,"slate");
     for(const x of [239,end])box([x,126,0],7,160,117,"steel");
-    box([239+L/2,126,0],L-6,160,112,"brass");
+    box([242+L/2,126,0],L-1,160,112,"brass");
     for(let j=0;j<11;j++)k.path([[243,55+j*14,57],[239+L*.5,65+j*14,57],[end-4,55+j*14,57]],1.2,"ceramic");
     for(const h of [79,169])k.coil([62,h,-22],[232,h,-22],6,14,2.2,dt>90?"laser":"copper");
     box([147,135,8],170,4,88,"chrome");
@@ -256,8 +326,14 @@
       const t=(s.t*.8+.37*j)%1,y=66+j*39,x=end+8+t*14;
       k.arrow([x,y,7],[x+16+44*scale,y,7],1+2.5*scale,"hot");
     }
-    mark("爐內溫度計",[88,126,54]);mark("玻璃棉夾層",[239+L/2,119,58]);
-    mark("外側鋼板",[end,73,3]);
+    // A movable retaining channel changes the insulation thickness.
+    box([291.5,211,59],78,10,7,"dark");
+    for(let j=0;j<=6;j++)box([257+11.5*j,210,63],1.4,j%2?6:10,3,"ceramic");
+    box([end,126,60],8,151,5,"steel");
+    const clip=travel(k,"保溫層壓條",1,R,.1,3,v=>[257+23*v,126,65]);
+    box(clip,14,42,9,"red");
+    for(const j of [-1,0,1])box([end,126+8*j,70],10,2,1,"brass");
+    mark("爐內溫度計",[88,126,54]);mark("玻璃棉夾層",[242+L/2,119,58]);
   });
 
   solid("lesson:thermal-expansion",(k,{p:[length,dt],r:[mm]})=>{
@@ -286,13 +362,18 @@
     box([joint,93,44],96,11,18,"ceramic");
     for(let j=-5;j<=5;j++)box([joint+8.4*j,92,54],1.1,j%5?4:9,2,"slate");
     k.stand(67,36,-61,207);thermometer(k,67,40,-48,95,dt/300);
-    mark("伸縮縫",[joint,154,44]);mark("縫寬量規",[joint,90,49]);
+    // The fixture follows the actual end, including the magnified
+    // half-gap. Clamp closure avoids reversing it past the joint.
+    const end=v=>[joint-1.05*max(0,10-.012*v*dt)-(92+12*v),165,58];
+    const jaw=travel(k,"鐵軌左端",0,length,.1,12,end,42);
+    box(jaw,9,33,9,"red");cap(k,jaw[0],165,64,3.8,6,"brass");
+    mark("縫寬量規",[joint,90,49]);
     mark("軌溫計",[67,80,-48]);
   });
 
   solid("lesson:viscosity-reynolds",(k,{p:[speed,nu],r:[Re],s})=>{
     const {box,rod,mark}=k,t=s.t,w=clamp((Re-2000)/2000);
-    k.view(18,14,[241,130,4],464);base(k,239,218,438,128);
+    k.view(-24,22,[241,130,4],464);base(k,239,218,438,128);
     rod([85,217,0],[85,62,0],49,"glass");rod([85,214,0],[85,80,0],46,"water");
     for(const y of [62,215])k.hoop([85,y,0],49,2.5,"chrome",Y);
     k.path([[85,41,0],[85,118,0],[94,125,0],[140,125,0]],2.4,"steel");
@@ -315,12 +396,14 @@
     }
     rod([386,125,0],[421,125,0],19,"brass");
     rod([403,125,0],[403,89,0],6,"steel");
-    const a=(1-speed/6)*PI/2;
-    box([403,86,0],58,8,14,"red",0,a);
+    const theta=v=>(1-v/6)*PI/2,a=theta(speed);
+    box([403,86,0],64,8,14,"red",0,a);
+    const end=v=>[403-29*cos(theta(v)),86,29*sin(theta(v))];
+    k.ball(travel(k,"流量閥",0,speed,.05,6,end,28),5.4,"brass");
     k.path(steps(20,f=>[421+25*f,125+85*f*f,0]),1.6+speed,"water");
     // The liquid indicator is tied to the viscosity control.
     dial(k,85,172,45,15,-2+.67*nu,"steel");
-    mark("染料注射針",[134,125,0]);mark("觀察管",[270,125,20]);mark("流量閥",[404,86,0]);
+    mark("染料注射針",[134,125,0]);mark("觀察管",[270,125,20]);
   });
 
   solid("lesson:continuity-hydraulic",(k,{p:[ratio,F],r:[load],s})=>{
@@ -344,9 +427,17 @@
     box([307,top-63,0],70,5,63,"blue");
     for(const z of [-31,31])box([307,top-51,z],5,22,3,"blue");
     box([407,top-31,0],5,8,53,"sun");box([218,top-31,0],6,10,59,"red");
-    k.arrow([79,small-74-35*F/600,0],[79,small-61,0],2.8,"laser");
+    // A spring plunger above the small piston sets the applied force.
+    // It is independent of the animated displacement of the piston.
+    const push=v=>[79,small-121+44*v/600,10];
+    const head=travel(k,"施力壓頭",1,F,10,600,push);
+    box(head,47,7,26,"red");
+    k.coil([79,head[1]+3,7],[79,small-60,7],9,4,1.65,"chrome");
+    k.arrow([113,small-72-34*F/600,1],[113,small-61,1],2.4,"laser");
     k.arrow([167,174,0],[167,154-81*sqrt(load/18000),0],3.5,"mint");
-    mark("加壓活塞",[79,small,12]);mark("舉升活塞",[312,large,r]);
+    const collar=travel(k,"舉升缸口",0,ratio,1,30,v=>[315+10.5*sqrt(v)*.87,183,5.25*sqrt(v)],40,true);
+    rod(collar,[collar[0],210,collar[2]],3.6,"brass");
+    k.ball(collar,6,"red");
     mark("連通油管",[180,206,6]);
   });
 
@@ -369,6 +460,11 @@
     box([298,y+h/2,0],220,h,97,"glass");
     for(const b of [y,y+h])box([298,b,0],220,1,97,"haze");
     box([197,y+h/2,50],7,h,4,c);
+    const lower=travel(k,"膜厚下夾片",0,thickness,20,900,v=>[202,y+7+.05*v,56]);
+    box([lower[0]-3,lower[1],lower[2]],36,5,14,"brass");
+    box([199,y,56],36,4,14,"steel");
+    rod([184,y-4,57],[184,y+56,57],2.1,"chrome");
+    for(let j=1;j<=9;j++)box([185,y+7+j*5,59],j%5?4:8,1,2,"slate");
     const from=t=>[x-t*sin(ray),y-t*cos(ray),0];
     const top=from(112);
     k.stand(330,top[1],-58,218);
@@ -382,8 +478,11 @@
       rod([a,y,0],v,1.6,c);
       k.arrow(v,[a+106*sin(ray),y-106*cos(ray),0],1.9,c);
     }
-    mark("膜厚放大剖面",[197,y+h/2,52]);
-    mark("上表面反射",[x,y,0]);mark("下表面反射",[x+shift,y+h,0]);
+    const arc=v=>[x-112*sin(rad(v)),y-112*cos(rad(v)),11];
+    k.path(steps(30,t=>[...arc(70*t).slice(0,2),-17]),1.7,"chrome");
+    cap(k,top[0],top[1],4,4,16,"brass");
+    k.ball(travel(k,"入射光源",1,angle,0,70,arc,35),5,"red");
+    mark("下表面反射",[x+shift,y+h,0]);
   });
 
   solid("lesson:fizeau-light-speed",(k,{p:[teeth,f],r:[pct],s})=>{
@@ -415,7 +514,20 @@
     if(g>0)rod([179,58,0],[71,58,0],2.5*sqrt(g),"ray");
     rod([29,58,0],[33,58,0],9,"dark");
     if(g>0)rod([26,58,0],[29,58,0],9*sqrt(g),"sun");
-    mark("斐索齒輪",[x-4,y-46,36]);mark("折返鏡",[406,56,8]);
+    // Friction drive. The same motor disc turns under the pickup:
+    // at its centre the contact speed vanishes, at its rim it is largest.
+    const contact=v=>[310,151+1.94*v,-7],motor=1.6*s.t*46.56/11;
+    box([310,173,-55],68,85,35,"slate");
+    cap(k,310,151,-29,54,19,"dark");
+    for(const r of [16,31,46.56])k.hoop([310,151,-18],r,.82,"steel");
+    rod([310,151,-17],along(310,151,-17,51,motor),2,"brass");
+    rod([310,113,-7],[310,209,-7],3,"chrome");
+    rod([253,123,0],[310,123,-7],4,"steel");
+    k.ball([310,123,-7],9,"brass");
+    const roller=travel(k,"傳動摩擦輪",1,f,0,24,contact);
+    rod([310,roller[1]-6,-7],[310,roller[1]+6,-7],11,"red");
+    k.hoop(roller,11,1.3,"brass",Y);
+    mark("斐索齒輪",[x-4,y-46,36]);
     mark("回光接收器",[29,58,0]);
   });
 
@@ -423,15 +535,20 @@
     const {rod,box,mark}=k;
     k.view(-23,20,[237,133,0],445);base(k,236,219,429,160);
     for(const x of [92,237])k.stand(x,98,-31,216);
-    rod([77,98,-31],[253,98,-31],17,"slate");
-    k.coil([97,98,-31],[234,98,-31],31,round(4+10*(L-.01)/2.99),3.5,"copper");
+    // A movable core changes inductance at a fixed number of turns.
+    const pull=travel(k,"滑動鐵芯",0,L,.01,3,v=>[24+62*(v-.01)/2.99,98,-31]);
+    rod(pull,[pull[0]+152,98,-31],17,"slate");
+    rod([pull[0]-5,98,-31],[pull[0]+5,98,-31],19,"brass");
+    k.coil([97,98,-31],[234,98,-31],31,12,3.5,"copper");
     box([61,177,14],52,79,54,"dark");
     for(const [x,c] of [[48,"red"],[72,"rubber"]])rod([x,146,14],[x,128,14],6,c);
     cable(k,[48,128,14],[97,98,0],"red",-23);
     const x=198+56*R/50;
     box([226,195,43],111,44,46,"slate");rod([190,175,45],[263,175,45],11,"ceramic");
     k.coil([190,175,45],[263,175,45],12,13,1.35,"chrome");
+    rod([190,151,45],[263,151,45],2.3,"chrome");
     box([x,155,45],11,21,20,"brass");
+    cap(k,x,155,55,5,5,"red");
     cable(k,[234,98,0],[x,155,45],"rubber",-7);
     rod([128,218,25],[128,191,25],20,"ceramic");rod([128,191,25],[128,178,25],12,"brass");
     k.ball([128,161,25],22,"glass");k.ball([128,162,25],14*cur,"sun");
@@ -444,7 +561,7 @@
     k.path(steps(36,f=>trace(f*6)),1.5,"steel");
     k.path(steps(36,f=>trace(f*uc)),1.7,"glow");k.ball(trace(uc),4.2,"sun");
     dial(k,326,189,29,13,4*(L/3-.5));dial(k,403,189,29,13,4*(R/50-.5));
-    mark("電感線圈",[167,98,0]);mark("串聯變阻器",[x,155,57]);
+    travel(k,"串聯變阻器",1,R,.2,50,v=>[198+56*v/50,155,57]);
     mark("電流上升曲線",trace(uc));
   });
 
@@ -478,8 +595,13 @@
     const trace=wave(1);
     k.path(trace,1.7,"glow");
     for(const y of [57,196])cable(k,[264,y,9],[303,121+y*.26,9],y===57?"red":"rubber");
-    dial(k,372,197,34,13,(C-1500)/800);
-    mark("整流電橋",pos);mark("濾波電容端子",[219,57,13]);
+    // The capacitor sits on the bridge board. Put a ripple indicator
+    // on the scope below the trace, not a fictitious capacitance control.
+    const out=signal.map(s=>s[1]),ratio=clamp(max(...out)-min(...out));
+    box([372,198,35],117,16,3,"rubber");
+    for(let j=0;j<15;j++)box([316+8*j,198,38],5,8,3,(j+.5)<ratio*15?"hot":"slate");
+    indexDial(k,"輸入振幅",0,V,1,24,115,186,72,18,v=>(v-12)/6);
+    mark("濾波端子",[219,57,13]);
     mark("負載兩端的波形",trace[46]);
   });
 
@@ -509,14 +631,14 @@
       rod(d>0?cathode:anode,[x,96,0],3.5,"chrome");box([x,96,0],d>0?23:7,19,14,"steel");
     }
     rod([338,119,0],[338,69,0],33,"glass");ball([338,69,0],33,"glass");
-    rod([338,123,0],[338,116,0],37,c);
+    rod([338,123,0],[338,116,0],37,visible?c:"steel");
     ball([346,83,0],visible?8+min(13,(V-gap)*12):5,visible?c:"slate");
     k.path([[322,88,0],[332,71,0],[346,83,0]],.85,"brass");
     if(on)for(let j=0;j<3;j++){
       const u=(t*.8+j/3)%1;
       k.path(steps(18,a=>[257+34*a,103-54*u+5*sin(tau*a*2.5-t*6),0]),1.25,c);
     }
-    mark("順向電源",[110,175,34]);mark("發光晶粒",[346,83,8]);
+    indexDial(k,"順向電源",0,V,0,4,110,175,20,22,v=>v-2);mark("發光晶粒",[346,83,8]);
     mark("限流電阻",[255,162,-15]);
   });
 
@@ -544,10 +666,13 @@
     for(const x of [183,419])box([x,214,-14],34,13,94,"rubber");
     for(let i=0;i<6;i++)box([200+18*i,30,-18],7,2,65,"dark");
     box([83,158,-1],107,119,116,"steel");box([83,158,57],97,110,8,"slate");
-    dial(k,68,134,61,17,4*f/1200-2);dial(k,108,134,61,14,A/3-2,"hot");
-    for(const x of [83,405]){cap(k,x,184,65,11,19,"chrome");cap(k,x,184,75,7,9,"dark");}
-    cable(k,[83,184,79],[405,184,79],"rubber",32,15,3);
-    mark("訊號產生器",[67,134,78]);mark("時間軸刻度",[408,81,70]);
+    const freq=v=>4*(v-1)/1199-2,amp=v=>4*(v-.1)/11.9-2;
+    dial(k,58,126,61,17,freq(f));dial(k,108,175,61,17,amp(A),"hot");
+    indexDial(k,"訊號頻率",0,f,1,1200,58,126,61,17,freq);
+    indexDial(k,"訊號振幅",1,A,.1,12,108,175,61,17,amp);
+    for(const x of [58,405]){cap(k,x,184,65,11,19,"chrome");cap(k,x,184,75,7,9,"dark");}
+    k.path([[58,184,79],[58,199,92],[81,213,96],[373,213,96],[405,202,89],[405,184,79]],3,"rubber");
+
     mark("掃描光點",curve(u));
   });
 
@@ -575,13 +700,15 @@
     }
     k.arrow([156,119,23],[276,119,23],2.2,"sun");
     box([66,162,7],69,111,79,"slate");dial(k,66,141,47,21,.5*I-2);
-    cable(k,[45,182,47],[105,120,16],"red",12,8);
-    cable(k,[86,182,47],[326,120,16],"rubber",64,15);
+    for(const [x,c]of [[45,"red"],[86,"rubber"]])cap(k,x,182,49,5.5,12,c);
+    cable(k,[45,182,55],[105,120,16],"red",7,14);
+    cable(k,[86,182,55],[326,120,16],"rubber",64,15);
     box([398,143,-18],101,151,82,"dark");meter(k,398,115,24,91,V/20-1);
-    cable(k,[216,84,16],[422,74,4],"rubber",-56,13);
-    cable(k,[216,156,16],[398,184,26],"red",30,8);
+    for(const [x,c]of [[377,"red"],[418,"rubber"]])cap(k,x,184,29,6,13,c);
+    k.path([[216,84,16],[225,43,33],[284,31,39],[416,35,40],[461,65,46],[461,184,46],[418,184,36]],2,"rubber");
+    cable(k,[216,156,16],[377,184,36],"red",30,12);
+    indexDial(k,"試片電流",0,I,.1,8,66,141,47,21,v=>.5*v-2);
     mark("霍爾元件",[190,110,16]);mark("橫向電壓表",[398,115,29]);
-    mark("磁極面",[216,52,0]);
   });
 
   solid("lesson:current-balance",(k,{p:[I,B],r:[F],t,s})=>{
@@ -603,15 +730,17 @@
     k.arrow([x+6,84,19],[x+6,84-h,19],3,"laser");
     k.arrow([x+83,y-89,13],[x+83,y-89+h,13],3,"ray");
     rod([104,196,75],[104+118*clamp(s.reading/550),196,75],4,"glow");
-    box([373,161,-8],109,113,88,"dark");
-    dial(k,352,142,37,18,4*I/10-2);dial(k,395,142,37,18,4*B/1.5-2);
+    box([373,161,-8],122,113,88,"dark");
+    const current=v=>4*v/10-2,field=v=>4*v/1.5-2;
+    dial(k,340,131,37,17,current(I));dial(k,406,160,37,17,field(B),"brass");
+    indexDial(k,"導線電流",0,I,.1,10,340,131,37,17,current);
+    indexDial(k,"磁場強度",1,B,.05,1.5,406,160,37,17,field);
     // Leave the front panel before turning toward the far end of the bar.
     rod([353,192,36],[353,192,51],7,"red");
     rod([395,192,36],[395,192,51],7,"slate");
     cable(k,[353,192,51],[x,88,-67],"red",-94,65);
     cable(k,[395,192,51],[x,88,66],"rubber",-48,24);
-    mark("載流導線",[x,88,61]);mark("秤盤",[x-83,y,46]);
-    mark("馬蹄形磁鐵",[x-43,y-70,35]);
+    mark("秤盤",[x-83,y,46]);
   });
 
   solid("lesson:eddy-current",(k,{p:[v,sigma],r:[F],s})=>{
@@ -635,14 +764,28 @@
       k.hoop([x,h,0],r,1+2*f,"hot",Y);
       k.arrow([x+d*11,h,r],[x-d*11,h,r],1.8,"sun");
     }
-    k.arrow([138,y,4],[138,y-13-39*f,4],2.8,"ray");
-    k.arrow([114,y,4],[114,y+13+35*v/8,4],2.8,"laser");
-    mark("落下的磁鐵",[x,y,16]);mark("導體管壁",[x+34,89,0]);
+    // The lesson imposes v. A fixed-speed payout drum gives v = ωr
+    // without implying that the magnetic drag itself sets the speed.
+    const R=4*v,h=55,w=108,turn=s.t*121*29*s.unit/(4*s.span);
+    k.stand(w,h,-21,218);cap(k,w,h,-10,36,7,"slate");
+    cap(k,w,h,0,R,12,"brass");
+    rod([w,h,7],along(w,h,7,R,turn),1.5,"red");
+    const a=Math.atan2(12-h,x-6-w)-Math.acos(R/hypot(x-6-w,12-h));
+    k.path([along(w,h,1,R,a),[x-6,12,1],[x,18,1],[x,y-18,1]],1.1,"rubber");
+    rod([312,43,0],[312,13,0],3,"steel");
+    rod([312,13,0],[x-6,18,-6],3,"steel");
+    cap(k,x-6,18,1,6,9,"brass");
+    rod([w,h,8],[w+33,h,8],1.3,"chrome");
+    const pin=travel(k,"放線輪半徑",0,v,.1,8,q=>[w+4*q,h,11]);
+    cap(k,pin[0],pin[1],pin[2],4.1,6,"red");
+    k.arrow([269,y,4],[269,y-13-39*f,4],2.8,"ray");
+    k.arrow([290,y,4],[290,y+13+35*v/8,4],2.8,"laser");
+    mark("落下的磁鐵",[x,y,16]);
     mark("感應渦電流",[x,y+28,43]);
   });
 
   solid("lesson:antenna-resonance",(k,{p:[f,L],r:[strength,,ideal],s})=>{
-    const {rod,box,mark}=k,px=166*(1+.4/3)/(L+.4),h=L*px,g=min(166,ideal*px),q=strength/100;
+    const {rod,box,mark}=k,reach=v=>166*sqrt(v/3),h=reach(L),px=h/L,g=min(166,ideal*px),q=strength/100;
     k.view(14,10,[231,132,0],455);
     base(k,123,216,205,112);base(k,384,216,113,114);
     box([75,179,-3],86,73,74,"dark");dial(k,77,177,36,21,4*f/1000-2);
@@ -662,12 +805,15 @@
     }
     for(let j=0;j<4;j++){
       const r=(s.t*42+42*j)%168+19;
-      k.path(steps(18,u=>[162+r*cos(u-.5),202-h*.5+r*sin(u-.5),0]),.4+1.5*q,"ray");
+      const span=.5+min(.5,Math.asin(clamp((11+h*.5)/r)));
+      k.path(steps(18,u=>[162+r*cos(span*u-.5),202-h*.5+r*sin(span*u-.5),0]),.85+1.15*q,"ray");
     }
     box([382,178,0],107,72,67,"slate");box([382,171,34],93,39,4,"rubber");
     for(let j=0;j<10;j++)box([346+8*j,171,37],6,25,2,j<round(q*10)?j<6?"glow":j<8?"sun":"laser":"dark");
     rod([382,141,0],[382,68,0],3,"steel");k.ball([382,68,0],5,"chrome");
-    mark("發射天線",[162,202-h,0]);mark("四分之一波長標尺",[194,202-g,-14]);
+    const tip=travel(k,"發射天線",1,L,.05,3,v=>[162,202-reach(v),0],45,true);
+    k.hoop(tip,6,1.35,"red",Y);
+    indexDial(k,"發射頻率",0,f,20,1000,77,177,36,21,v=>4*v/1000-2);
     mark("電場強度計",[382,173,40]);
   });
 
@@ -697,7 +843,12 @@
     meter(k,398,66,18,96,pct/50-1);
     k.ball([433,78,26],4,t>0&&pct>.1&&(t*pct/12)%1<.12?"laser":"red");
     cable(k,[442,122,0],[411,90,10],"rubber",-1,16);
-    mark("放射源屏蔽盒",[75,126,39]);mark("吸收片座",[190,210,49]);
+    // A clamp on the front edge remains reachable with zero absorber.
+    const clip=travel(k,"吸收片壓爪",0,thickness,0,20,v=>[181+7.1*v,195,57]);
+    box(clip,11,28,9,"brass");cap(k,clip[0],191,63,4,8,"red");
+    box([252,210,56],159,6,5,"chrome");
+    for(let i=0;i<=10;i++)box([181+14.2*i,210,59],1.3,i%5?4:7,1,"dark");
+    mark("放射源屏蔽盒",[75,126,39]);
     mark("蓋革管",[355,122,14]);
   });
 
@@ -708,7 +859,7 @@
     const terms={"bat+":[52,182,53],"bat−":[108,182,53],swL:[148,178,53],swR:[198,178,53],
       A1:[238,186,54],A2:[288,186,54],bulbL:[197,102,2],bulbR:[260,102,2],
       rheoL:[334,185,52],rheoR:[425,185,52],V1:[332,107,-2],V2:[387,107,-2]};
-    box([80,174,13],81,85,66,"dark");box([80,135,13],82,7,66,s.short?"laser":"red");
+    box([80,174,13],81,85,66,"dark");box([80,134,13],82,7.5,67,s.short?"laser":"red");
     dial(k,80,156,46,12,4*E/9-2);
     box([173,198,37],73,34,43,"ceramic");
     rod(terms.swL,s.swClosed?terms.swR:[185,144,53],4,"brass");
@@ -729,7 +880,8 @@
         k.ball(line(current>0?phase:1-phase),3.2,"sun");
       }
     }
-    mark("閘刀開關",terms.swL);mark("可變電阻滑片",pin);
+    indexDial(k,"電池電動勢",2,E,1.5,9,80,156,46,12,v=>4*v/9-2);
+    contactGrip(k,"調阻滑片",1,r,.5,20,pin,91/20);
     mark("燈絲",[228,59,-22]);
   });
 
@@ -782,7 +934,11 @@
       if(line.length>1)k.path(line,1,"mint");
     });
     mark("固定帶電球",[A,y,radius(q1)]);
-    mark("移動絕緣座",[B,156,5]);mark("球心間距尺",[A+124,211,44]);
+    const carriage=travel(k,"移動絕緣座",2,r,2,10,v=>[A+31*v,198,38]);
+    cap(k,B,carriage[1],38,8,9,"brass");
+    box([B,208,44],2,13,2,"laser");
+    for(let j=0;j<10;j++)box([A+31*(j+.5),213,42],1,2,4,"brass");
+    mark("球心距離尺",[A+124,211,44]);
   });
 
   solid("lesson:ohms",(k,{p:[E,R,mode,fused],r:[I,,P],s})=>{
@@ -801,7 +957,7 @@
       if(s.fuseBlown){
         rod(left,[168,171,44],1.5,"rubber");rod(right,[189,176,44],1.6,"rubber");
       }else rod(left,right,1.8,"steel");
-      mark("保險絲",[176,171,53]);
+
     }else rod(left,right,2.4,s.fuseBlown?"dark":"red");
     box([208,171,-31],92,87,72,"slate");
     lamp(k,208,127,-31,P,s.burnt);
@@ -823,15 +979,18 @@
       }else cable(k,one,end,"red",-24);
       rod(two,last,2,"rubber");
     }
-    cable(k,last,b,"rubber",18,50);
+    k.path([last,[422,199,71],[402,208,98],[121,208,98],[112,193,51],b],2.25,"rubber");
     if(I>0)k.ball(blend(left,right,(s.t*I*.84)%1),3.4,"sun");
-    mark("燈泡",[208,82,-4]);mark("滑動變阻器",one);
+    indexDial(k,"電源電壓",0,E,1,24,82,163,15,19,v=>v/6-2);
+    contactGrip(k,"滑動變阻器",1,R,1,20,one,101/19);
+    k.choose(fuse?"保險絲":"短接線",[176,171,fuse?53:46],3);
   });
 
   solid("lesson:iv-measurement",(k,{p:[E,R,Rv,mode],r:[I,U],s})=>{
     const {box,rod,mark}=k;
     k.view(-19,23,[234,137,0],451);base(k,238,218,438,173);
-    const [p,n]=supply(k,80,178,-32,83,E/12);
+    box([80,187,-32],83,61,61,"dark");
+    const [p,n]=supply(k,80,119,-32,83,E/12);
     const [a,b]=meterBox(k,187,132,-6,108,2*(mode==="physical"?s.ia:I/s.aScale)-1);
     const [c,d]=meterBox(k,361,127,-16,111,2*(mode==="physical"?s.iv:U/12)-1,"blue");
     for(const x of [187,361])box([x,202,-35],82,32,60,"dark");
@@ -841,13 +1000,14 @@
     }
     resistor(k,left,right,R,"mint",11);
     const pin=rheostat(k,121,192,58,140,Rv/40);
-    cable(k,p,[51,192,58],"red",1,6);cable(k,pin,a,"red",-13,4);
-    cable(k,b,left,"red",12,14);cable(k,right,n,"rubber",44,-20);
+    cable(k,p,[51,192,58],"red",4,11);cable(k,pin,a,"red",-13,4);
+    cable(k,b,left,"red",12,14);k.path([right,[400,197,53],[382,212,84],[115,212,84],[n[0],155,35],n],2.3,"rubber");
     cable(k,c,left,"blue",-14);cable(k,d,right,"rubber",-6);
     k.ball(blend(left,right,(s.sMain%80)/80).map((v,j)=>j===1?v-13:v),3,"sun");
     for(const row of s.records)k.ball([57+128*row.Rv/40,204,77],2.8,"glow");
     mark("被測電阻",blend(left,right,.5));
-    mark("串接電流表",[187,127,0]);mark("跨接電壓表",[361,127,-11]);
+    contactGrip(k,"串聯變阻器",2,Rv,1,40,pin,128/40);
+    indexDial(k,"電源電壓",0,E,3,12,80,109,4,19,v=>v/3-2);
   });
 
   solid("lesson:closed-circuit-emf",(k,{p:[E,r,R,amp,volt,method],r:[I,U],s})=>{
@@ -867,50 +1027,72 @@
     const pin=rheostat(k,344,193,55,158,(R-.5)/29.5),inlet=[265,193,55];
     const connect=(x,y,z,w,value,over,normal)=>{
       box([x,(y+w*.585+217)/2,z-16],w,218-y-w*.585,42,"slate");
-      return meterBox(k,x,y,z,w,value*2-1,over?"laser":normal);
+      const [low,common]=meterBox(k,x,y,z,w,value*2-1,over?"laser":normal);
+      // The plug itself chooses a range. Both sockets remain visible
+      // so the student can move to the higher range before loading.
+      const ammeter=normal==="red",wide=ammeter?+amp>1:+volt>3;
+      const high=[x,low[1],low[2]],active=wide?high:low;
+      cap(k,...high,5.6,14,"red");
+      for(const post of [low,high])k.hoop([post[0],post[1],post[2]+6],3.6,1.1,"rubber");
+      const jack=[active[0],active[1],active[2]+13];
+      rod(active,jack,4,"brass");
+      cap(k,...jack,5.9,8,ammeter?"red":"blue");
+      k.choose(ammeter?"安培計量程":"伏特計量程",jack,ammeter?3:4);
+      return [jack,common];
     };
     if(method!=="vr"){
-      const [l,h]=connect(367,115,-18,112,s.ia,I>+amp,"red");
+      const [l,h]=connect(367,91,-18,112,s.ia,I>+amp,"red");
       cable(k,b,l,"red",-20,5);cable(k,h,inlet,"red",-25);
     }else cable(k,b,inlet,"red",7);
     if(method!=="ar"){
-      const [l,h]=connect(220,109,-20,104,s.iv,U>+volt,"blue");
+      const [l,h]=connect(220,91,-20,104,s.iv,U>+volt,"blue");
       cable(k,l,pos,"blue",-64,8);cable(k,h,neg,"rubber",-44,3);
     }
-    cable(k,pin,neg,"rubber",60,-95);
+    k.path([pin,[pin[0],166,85],[236,163,87],[145,143,65],neg],2.3,"rubber");
     for(const row of s.records)ball([271+146*(row.R-.5)/29.5,207,74],2.5,"glow");
     if(I>0)ball(blend(a,b,s.sMain%68/68),4.5,"sun");
-    mark("電源內電阻",[98,188,13]);mark("負載滑片",pin);
-    mark("開關接點",b);
+    contactGrip(k,"負載滑片",2,R,.5,30,pin,146/29.5);
   });
 
   solid("lesson:resistors",(k,{p:[mode,r1,r2,V],r:[,I,i1],s})=>{
     const {rod,box,ball,mark}=k;
     k.view(-12,29,[242,147,0],447);base(k,240,218,444,185,0,"wood");
     const [p,n]=supply(k,82,177,-12,89,V/24);
-    const series=mode==="series",w=v=>68+v*2.8;
+    const series=mode==="series";
+    // Equal lengths of the two uniform windings have equal resistance.
+    // Each brass wiper taps the active length; the remainder stays visible.
     const circuit=(x,y,z,value,i,col)=>{
-      const a=[x-w(value)/2,y,z],b=[x+w(value)/2,y,z];
-      for(const u of [a,b]){
+      const a=[x-66,y,z],end=[x+58,y,z];
+      for(const u of [a,end]){
         rod([u[0],217,z],u,5.2,"ceramic");ball(u,6.7,"brass");
         box([u[0],213,z],17,9,24,"slate");
       }
-      resistor(k,a,b,value,col,12);
-      ball([a[0]+w(value)*(s.flow*(.25+.5*i)%1),y-15,z],4,"sun");
-      return [a,b];
+      rod(a,end,2,"chrome");
+      rod([x-55,y,z],[x+55,y,z],9.4,col);
+      k.coil([x-55,y,z],[x+55,y,z],10,20,1.14,"chrome");
+      rod([x-55,y-20,z],[x+55,y-20,z],2,"steel");
+      for(const d of [-1,1])rod([x+55*d,y-20,z],[x+55*d,y,z],3,"ceramic");
+      const q=x-55+5.5*value,tap=[q,y-16,z+5];
+      box(tap,8,19,18,"brass");
+      const front=[q,y-16,z+15],first=col==="mint";
+      cap(k,...front,5,6,"red");
+      travel(k,first?"第一段滑片":"第二段滑片",first?1:2,value,1,20,v=>[x-55+5.5*v,y-16,z+15]);
+      ball([x-55+(q-x+55)*(s.flow*(.25+.5*i)%1),y+14,z+6],3.4,"sun");
+      return [a,front];
     };
     const [a,b]=series?circuit(214,149,16,r1,I,"mint"):circuit(295,109,-39,r1,i1,"mint");
     const [c,d]=series?circuit(369,149,16,r2,I,"ceramic"):circuit(295,163,42,r2,V/r2,"ceramic");
-    if(series)cable(k,b,c,"blue",11,2);
+    const bridge=series?[290,78,35]:[180,c[1],c[2]];
+    if(series){cable(k,b,bridge,"blue",-14,6);cable(k,bridge,c,"blue",3,6);}
     else{
       k.path([a,[180,a[1],a[2]],[180,c[1],c[2]],c],3,"red");
       k.path([b,[416,b[1],b[2]],[416,d[1],d[2]],d],3,"rubber");
     }
     const from=series?a:[180,c[1],c[2]],to=series?d:[416,d[1],d[2]];
-    cable(k,p,from,"red",-43,22);
+    k.path([p,[p[0],200,52],[73,206,55],[123,206,56],[134,191,52],from],2.3,"red");
     cable(k,to,n,"rubber",22,38);
-    mark("第一個電阻",blend(a,b,.5));mark("第二個電阻",blend(c,d,.5));
-    mark(series?"串聯接線":"分流接點",series?blend(b,c,.5):from);
+    k.ball(bridge,6.2,"blue");
+    k.choose(series?"串聯接線":"分流接點",bridge,0);
   });
 
   solid("lesson:capacitor",(k,{p:[R,C],r:[,v,i],s})=>{
@@ -926,25 +1108,37 @@
     cable(k,p,up,"red",-19);cable(k,down,n,"rubber",7,1);
     const l=[137,88,-12],h=[250,88,-12];
     for(const u of [l,h])rod([u[0],218,-12],u,4,"steel");
-    resistor(k,l,h,R*1000,"mint",10);cable(k,pin,l,"red",-6,-20);
+    const wiper=rheostat(k,193.5,88,-12,113,(R-1)/9);
+    contactGrip(k,"充放電電阻",0,R,1,10,wiper,101/9);
+    cable(k,pin,l,"red",-6,-20);
     const [a,b]=meterBox(k,283,138,14,93,i);
-    box([283,205,0],93,25,41,"dark");cable(k,h,a,"red",-10);
-    const area=56+C*.31,top=[389,103,6],bottom=[389,178,6];
-    for(const j of [-1,1])rod([389+21*j,217,-14],[389+21*j,104,-14],4,"ceramic");
-    box(top,area,8,67,v>.08?"copper":"steel");box(bottom,area,8,67,"steel");
+    box([283,205,0],93,25,41,"dark");cable(k,wiper,a,"red",-35);
+    // Sliding overlap, not separation, determines this capacitor.
+    // At 20 µF the plates overlap by one tenth of the fixed width.
+    const size=82,area=size*C/200,left=339+size-area;
+    const top=[left+size/2,103,6],bottom=[339+size/2,178,6];
+    for(const x of [344,416])rod([x,217,-14],[x,178,-14],4,"ceramic");
+    for(const z of [-24,36])rod([339,91,z],[470,91,z],2.6,"chrome");
+    for(const x of [339,448]){
+      rod([x,217,-27],[x,91,-27],4.1,"slate");
+      rod([x,91,-27],[x,91,36],2.4,"chrome");
+    }
+    box([top[0],95,-24],13,12,8,"steel");
+    box(top,size,8,67,v>.08?"copper":"steel");box(bottom,size,8,67,"steel");
+    const handle=travel(k,"上板重疊量",1,C,20,200,v=>[339+size*(1-v/200)+size/2,91,39]);
+    box(handle,13,19,10,"brass");cap(k,handle[0],91,46,4.4,7,"red");
     cable(k,b,top,"red",-64,0);
     cable(k,bottom,down,"rubber",17,18);
     for(let j=0;j<s.nq;j++){
-      const x=389+((j+.5)/s.nq-.5)*area;
-      ball([x,111,33],3.8,"red");ball([x,170,33],3.8,"blue");
+      const x=left+(j+.5)/s.nq*area,z=33-10*(j%3);
+      ball([x,111,z],3.2,"red");ball([x,170,z],3.2,"blue");
     }
     for(let j=0;j<s.nf;j++){
-      const x=389+((j+.5)/s.nf-.5)*area;
+      const x=left+(j+.5)/s.nf*area;
       k.arrow([x,119,23],[x,162,23],1.9,"sun");
     }
-    if(abs(i)>.003)ball([137+113*(s.charging?s.flow%56/56:1-s.flow%56/56),74,-11],4,"sun");
-    mark("充放電切換桿",pin);mark("雙向電流表",[283,140,20]);
-    mark("儲電極板",[389,103,41]);
+    if(abs(i)>.003)ball([137+(wiper[0]-137)*(s.charging?s.flow%56/56:1-s.flow%56/56),88,2],3.6,"sun");
+    mark("雙向電流表",[283,140,20]);
   });
 
   solid("lesson:wheatstone",(k,{p:[R1,R2,R3],s})=>{
@@ -975,7 +1169,10 @@
       const [x,y]=blend(a,b,((t/122%1)+1)%1);
       ball([x,y,16],3.6,"sun");
     }
-    mark("零位檢流計",[281,106,23]);mark("平衡滑片",contact);
+    mark("零位檢流計",[281,106,23]);travel(k,"平衡滑片",2,R3,1,20,v=>{
+      const [x,y]=blend(L,B,.08+.84*(v-1)/19);
+      return [x,y,27];
+    });
     mark("未知橋臂",blend(R,B,.5));
   });
 
@@ -1004,11 +1201,22 @@
     k.path([[78,y,0],...steps(32,t=>beam(t*s.edge))],1.9,"ray");
     if(s.xp<=s.edge)ball(beam(s.xp),4.4,"blue");
     ball(beam(s.edge),s.hitPlate?3:6.6,s.hitPlate?"hot":"glow");
-    mark("電子槍聚焦環",[105,y,18]);mark("偏轉極板",[X0+dx/2,y-half,30]);
+    // A centre-tapped supply provides both signs. The phosphor and
+    // the impact on an electrode are effects, never voltage controls.
+    box([190,195,29],167,41,38,"dark");
+    rod([119,191,51],[261,191,51],2,"chrome");
+    for(let j=-5;j<=5;j++)box([190+14*j,202,50],1.5,j?5:9,2,"ceramic");
+    const tap=travel(k,"偏壓滑片",1,E,-1000,1000,v=>[190+.07*v,191,55]);
+    box(tap,11,17,10,E<0?"blue":E>0?"red":"steel");
+    cap(k,tap[0],tap[1],61,3.7,5,"brass");
+    k.path([[120,176,22],[120,174,-67],[196,174,-67],[196,y-62,-67],[200,y-62,-16]],2.3,E>0?"red":E<0?"blue":"slate");
+    k.path([[260,176,24],[260,165,-36],[200,y+62,-16]],2.3,E>0?"blue":E<0?"red":"slate");
+    for(let j=-2;j<=2;j++)rod([416,y+j*half*1.5,-48],[416,y+j*half*1.5,j?0:18],1.15,"mint");
+    mark("電子槍聚焦環",[105,y,18]);
     mark("螢光屏",[410,y,83]);
   });
 
-  solid("lesson:equipotential-mapping",(k,{p:[,V0,,x,y],r:[V,E],s})=>{
+  solid("lesson:equipotential-mapping",(k,{p:[,V0,distance,x,y],r:[V,E],s})=>{
     const {box,rod,ball,mark}=k;
     k.view(-10,44,[243,168,0],456);base(k,241,215,447,223,0,"wood");
     const pt=(u,v,h=206)=>[113+12*u,h,(v-8)*12],tip=pt(x,y);
@@ -1070,7 +1278,23 @@
       const [u,v]=s.g,scale=clamp(.6+E,1,3)/hypot(u,v);
       k.arrow(pt(x,y,201),pt(x-u*scale,y-v*scale,201),1.4,"sun");
     }
-    mark("移動探針",shoulder);mark("導電紙",pt(19,15));mark("零電位接點",posts[1]);
+    // Independent edge carriages put x and y on perpendicular rails.
+    // Thin guide lines lead to the actual probe tip without hiding an
+    // equipotential curve under an opaque carriage.
+    rod(pt(0,16.7,198),pt(24,16.7,198),2.2,"chrome");
+    rod(pt(27,0,168),pt(27,16,168),2.2,"chrome");
+    for(const j of [0,16])rod(pt(27,j,168),pt(27,j,215),3,"slate");
+    for(const j of [0,24])rod(pt(j,16.7,198),pt(j,16.7,215),3,"slate");
+    for(let j=0;j<=16;j++)box(pt(26.5,j,168),j%4?6:11,1.5,1,"ceramic");
+    const px=travel(k,"探針橫移",3,x,0,24,v=>pt(v,16.7,198));
+    const py=travel(k,"探針縱移",4,y,0,16,v=>pt(27,v,168));
+    for(const [p,c]of [[px,"red"],[py,"blue"]]){
+      box(p,12,13,12,c);
+      for(let j=0;j<18;j+=2)rod(blend(p,tip,j/18),blend(p,tip,(j+1)/18),.89,"chalk");
+    }
+    ball(shoulder,4.8,"brass");
+    const post=travel(k,"零電位接點",2,distance,6,18,v=>pt(12+v/2,s.E[1].bar?3.3:8,190));
+    ball(post,6.3,"blue");
   });
 
   solid("lesson:parallel-plate-capacitor",(k,{p:[,V,d,A,K,F],r:[,,,E],s})=>{
@@ -1090,6 +1314,7 @@
     box([left+w/2,mid,0],w,14*d-10,w-2,K>1?"haze":"glass");
     box([left+w+3,mid,0],7,14*d-9,w,"mint");
     rod([left+w+6,mid,0],[left+w+23,mid,0],6,"rubber");
+    rod([left+w+21,mid,0],[left+w+25,mid,0],7,"brass");
     // Keep charge fixed upon isolation. In parallel regions, density scales with κ.
     const nQ=clamp(round(11*sqrt(abs(s.q)*1e9)),0,19),factor=1-f+f*K;
     let polar=0;
@@ -1108,11 +1333,15 @@
       const px=ox+w*(j+.5)/nf;
       k.arrow([px,top+8,4],[px,bottom-8,4],1.55,"sun");
     }
-    mark("可調上極板",[x,top,w*.5]);mark("介電質手柄",[left+w+16,mid,0]);
-    mark("隔離開關",a);
+    const stem=travel(k,"可調上極板",2,d,2,10,v=>[x,bottom-14*v-18,7]);
+    box(stem,19,11,13,"brass");
+    cap(k,x,top-18,14,4,6,"red");
+    travel(k,"介電質手柄",5,F,0,100,v=>[ox+w*(2-v/100)+16,mid,0]);
+    const open=clamp(s.so)*1.02;
+    k.choose("隔離開關",[81+46*cos(open),201-46*sin(open),67],0);
   });
 
-  solid("lesson:triboelectric",(k,{p:[rodM,clothM],r:[q,,,count],s})=>{
+  solid("lesson:triboelectric",(k,{p:[rodM,clothM,,height],r:[q,,,count],s})=>{
     const {box,rod,ball,mark}=k;
     k.view(-14,23,[240,163,0],455);base(k,237,218,445,156,0,"wood");
     const X=u=>26+.53*u,Y=v=>210+.81*(v-368),x=X(s.rod.x),y=Y(s.rod.y),cx=X(s.cloth.x);
@@ -1132,32 +1361,60 @@
       if(rodM==="glass")rod([x-66,y-3,2],[x+66,y-3,2],1.3,"ceramic");
     }
     rod([x-70,y,0],[x-54,y,0],8,"steel");
-    const n=round(count*.25);
+    // Preserve the diagram's dot count on both partners (10⁹ electrons each).
+    const n=round(count),cols=min(32,n),rows=Math.ceil(n/32),r=n>23?1.65:2.4;
     for(let j=0;j<n;j++){
-      const d=(j+.5)/n-.5;
-      ball([x+116*d,y,12],2.8,q>0?"red":"blue");
-      ball([cx+116*d,202,40],2.8,q>0?"blue":"red");
+      const dx=116*((j%32+.5)/cols-.5),dy=4*(floor(j/32)-(rows-1)/2);
+      ball([x+dx,y+dy,12],r,q>0?"red":"blue");
+      ball([cx+dx,202+dy,40],r,q>0?"blue":"red");
     }
     for(const part of s.parts.slice(-12)){
       const t=clamp(part.t/.6);
       ball([X(part.a.x+(part.b.x-part.a.x)*t),Y(part.a.y+(part.b.y-part.a.y)*t-26*sin(t*PI)),18],3,"blue");
     }
-    let paper;
+
     s.bits.forEach((b,i)=>{
       const f=clamp(b.f.value),tx=clamp(b.x,s.rod.x-119,s.rod.x+119);
       const loc=[X(b.x+f*(tx-b.x)),Y(365+(s.rod.y+10+b.slot%3-365)*f),((b.slot%7)-3)*14*(1-.87*f)];
-      if(i===7)paper=loc;
+
       box(loc,b.w*.7,1.9,7,b.slot%3?"chalk":"ceramic",b.rot*(1-f)+f*.44*sin(b.slot),b.rot);
     });
-    mark("摩擦材料",[cx,199,41]);mark("絕緣棒",[x,y,12]);mark("輕紙屑",paper);
+    k.choose("摩擦材料",[cx,199,41],1);
+    k.choose("絕緣棒",[x-62,y,8],0);
+    // When the rod is rubbing the cloth its height no longer represents
+    // the paper gap. Use the movable stop on the paper tray as the datum.
+    const point=v=>[X(743),Y(368-16*v-7),32];
+    rod(point(0),point(10.45),2.2,"chrome");
+    for(let j=0;j<=10;j++)box([X(743)+6,point(j)[1],32],j%5?7:12,1.3,3,"steel");
+    const stop=travel(k,"紙屑上方高度",3,height,.5,10,point);
+    box(stop,15,7,10,"brass");
+    if(abs(s.rod.x-600)<.01&&abs(stop[1]-y)<.01)rod([x+65,y,0],stop,2.3,"brass");
   });
 
-  solid("lesson:atom-structure",(k,{s})=>{
+  solid("lesson:atom-structure",(k,{p:[Z,N,e],s})=>{
     const {ball,rod,hoop,mark}=k;
     const {A,z,ne,t}=s,spin=s.yaw+.3*t,nucleus=s.view==="nucleus";
     const br=nucleus?min(47,72/Math.cbrt(A)):min(19,36/Math.cbrt(A));
     const center=[240,112,0];
-    k.view(19,12,[240,116,0],389);
+    k.view(19,12,[240,116,0],447);
+    // Separate counters keep the left/right value of an ion visible even
+    // in the magnified nucleus and in the true-scale cloud illustration.
+    const rack=(x,i,name,c,n,low,high)=>{
+      const step=164/high,stop=v=>[x,198-v*step,12];
+      k.box([x,211,4],43,16,39,"slate");
+      rod([x,207,4],[x,25,4],2.5,"chrome");
+      rod([x,206,4],[x,191,4],5,"brass");
+      for(let j=0;j<=high;j++){
+        k.box([x+13,198-j*step,4],j%5?4:10,1.3,3,j%5?"steel":"brass");
+        if(j<n)ball([x,198-(j+.5)*step,4],6,c,.43*step,6);
+      }
+      const pos=travel(k,name,i,n,low,high,stop);
+      k.box([x,pos[1],4],17,2.8,13,"brass");cap(k,...pos,6,7,c);
+    };
+    base(k,235,219,396,71,2,"dark");
+    rack(70,0,"質子計數夾","red",Z,1,20);
+    rack(121,1,"中子計數夾","steel",N,0,28);
+    rack(399,2,"電子計數夾","blue",e,0,20);
     rod([240,212,0],[240,222,0],86,"slate",92);
     rod([240,202,0],[240,212,0],72,"chrome");hoop([240,202,0],65,2.8,"brass",Y);
     if(s.hypothetical)mark("假設組合",[264,217,85]);
@@ -1173,7 +1430,6 @@
           const r=87*min(1,sqrt(-Math.log(1-.97*rand()))*.5),a=tau*rand(),c=rand()*2-1,u=sqrt(1-c*c);
           ball([240+r*u*cos(a),112+r*c,r*u*sin(a)],2,"ray");
         }
-        mark("電子雲示意",[291,86,33]);
       }
       mark("核位置標記",center);
       return;
@@ -1208,23 +1464,18 @@
         }
       }
     }
-    // Put the leader on the outward hemisphere, not at a centre that
-    // may be behind the front layer of the cluster.
-    const surface=([x,y,z],u)=>[x+br*(u*ca+.8*sa*ce),y-br*.8*se,z+br*(.8*ca*ce-u*sa)];
-    if(visible.p)mark("質子",surface(visible.p,-.6));
-    if(visible.n)mark("中子",surface(visible.n,.6));
-    if(visible.e)mark("電子殼層示意",visible.e);
+    if(!s.hypothetical&&visible.e)mark("電子殼層示意",visible.e);
     if(visible[s.pick?.k])hoop(visible[s.pick.k],s.pick.k==="e"?9:br+4,1.7,"sun");
   });
 
-  solid("lesson:bohr-hydrogen",(k,{s})=>{
+  solid("lesson:bohr-hydrogen",(k,{p:[from,to,mode],s})=>{
     const {rod,hoop,ball,box,mark}=k;
     const {ni,nf,lv,st}=s,scale=93/max(16,ni*ni),origin=[130,111,0];
     k.view(12,14,[233,122,0],443);base(k,238,218,424,126);
     rod([130,218,0],origin,4,"glass");
     for(let n=1;n<=max(ni,4);n++){
       const r=scale*n*n;
-      hoop(origin,r,n===ni||n===nf?1.8:.9,n===ni?"mint":n===nf?"brass":"steel");
+      hoop(origin,r,n===ni||mode==="fix"&&n===nf?1.8:.9,n===ni?"mint":mode==="fix"&&n===nf?"brass":"steel");
     }
     ball(origin,4.6,"red");
     const electron=along(...origin,lv*scale,st.ang);
@@ -1256,13 +1507,31 @@
       rod([x,216,27],[x,189,27],8,"slate");
       rod([x-7,188,27],[x+7,188,27],14,"brass");
     }
-    mark("波耳模型的電子",[electron[0]-9,electron[1],0]);mark("氫放電管",[344,188,31]);
-    mark("累積光譜窗",[402,86,-19]);
+    // These two indexed collars select quantum numbers, not equally
+    // spaced energies. The lower stop disengages on a free cascade.
+    box([356,51,-34],177,66,27,"slate");
+    const collar=(axis,n,y,low,c,name)=>{
+      const pos=v=>[281+30*(v-1),y,-6];
+      rod(pos(low),pos(low+4),2.5,"chrome");
+      for(let j=low;j<=low+4;j++){
+        const [x]=pos(j);cap(k,x,y,-13,4,12,"brass");
+        for(let u=0;u<j;u++)box([x+(u-.5*(j-1))*3,y+10,-18],1.7,4,2,"ceramic");
+      }
+      const pin=travel(k,name,axis,n,low,low+4,pos);
+      box(pin,16,12,11,c);cap(k,pin[0],y,1,4.3,6,"dark");
+    };
+    collar(0,from,30,2,"mint","激發能階選擇夾");
+    if(mode==="fix")collar(1,to,67,1,"brass","落回能階選擇夾");
+    else for(let i=0;i<3;i++)k.arrow([399-32*i,58,-15],[377-32*i,69,-15],1.9,"brass");
+    const contact=[428,188,44];
+    cap(k,...contact,7.2,12,mode==="fix"?"blue":"hot");
+    k.choose("躍遷方式",contact,2);
+    mark("累積光譜",[402,102,-19]);
   });
 
   solid("lesson:matter-wave",(k,{p:[V,d,L],r:[lambda],s})=>{
     const {rod,box,hoop,ball,mark}=k;
-    const sx=171,end=sx+313*L,y=108,slit=d*.23;
+    const sx=171,end=sx+313*L,y=108,slit=d*.34;
     k.view(-26,13,[236,122,0],458);base(k,236,218,437,131);
     for(const z of [-35,35])rod([47,202,z],[427,202,z],6,"chrome");
     rod([44,y,0],[end,y,0],75,"glass");
@@ -1297,8 +1566,20 @@
       box([end-5,y+110*((i+.5)/36-.5),0],1.8,2.4,depth,"mint");
     }
     for(let j=cut;j<s.hy.length;j++)ball([end-6.5,y+s.hy[j]*11,(s.hv[j]-.5)*75],1.95,"glow");
-    mark("電子槍陽極",[96,y,21]);mark("雙狹縫板",[sx,y-slit,37]);
-    mark("電子落點屏",[end-7,y,32]);
+    // Two linked slot jaws move symmetrically. Grip the upper jaw at
+    // the front flange; the detector moves along the optical bench.
+    rod([sx,y-55,78],[sx,y+55,78],2,"chrome");
+    for(const sign of [-1,1]){
+      const h=y+sign*slit;
+      rod([sx,h,38],[sx,h,79],3.4,"brass");
+      cap(k,sx,h,83,5.6,9,sign<0?"red":"steel");
+    }
+    travel(k,"雙狹縫調整夾",1,d,40,120,v=>[sx,y-.34*v,87]);
+    box([end,204,47],19,16,12,"brass");
+    cap(k,end,204,55,5.4,8,"red");
+    for(let j=0;j<=10;j++)box([sx+313*(.3+j*.05),211,56],1.8,j%2?5:10,4,"steel");
+    travel(k,"落點屏滑座",2,L,.3,.8,v=>[sx+313*v,204,58]);
+    indexDial(k,"加速電壓",0,V,25,400,53,178,52,16,v=>4*v/400-2);
   });
 
   solid("lesson:x-ray-tube",(k,{p:[V,I,target],r:[limit,,,vk],s})=>{
@@ -1325,10 +1606,17 @@
       k.path(steps(9,u=>along(x,y,2.5*sin(tau*2*u),r+14*u,p.a)),1.5,"uv");
     }
     box([x,196,0],89,42,55,"slate");box([x,175,0],78,6,45,"violet");
-    const [a,b]=supply(k,100,176,17,102,V/100);
-    dial(k,142,169,53,12,4*I/40-2);
-    cable(k,a,[359,75,0],"red",45,-88);
-    cable(k,b,[50,y,0],"rubber",-2,12);
+    // High voltage changes the endpoint. Heater current changes event
+    // density. Each handwheel has its own supply connection and scale.
+    box([104,176,17],151,81,63,"dark");
+    box([104,176,49],144,75,5,"slate");
+    const a=[62,198,58],b=[146,198,58];
+    cap(k,...a,6,14,"red");cap(k,...b,6,14,"rubber");
+    dial(k,62,165,53,19,4*V/100-2);dial(k,146,165,53,19,4*I/40-2,"brass");
+    indexDial(k,"加速電壓",0,V,8,100,62,165,53,19,v=>4*v/100-2);
+    indexDial(k,"管電流",1,I,2,40,146,165,53,19,v=>4*v/40-2);
+    k.path([a,[62,205,69],[173,205,69],[197,192,44],[197,184,-59],[359,118,-59],[359,75,0]],2.2,"red");
+    k.path([b,[187,198,74],[193,166,48],[187,134,-59],[50,134,-59],[50,y,0]],2.2,"rubber");
     // Counts from the detector share the scale of the optional pinned spectrum.
     box([384,165,27],134,101,38,"slate");box([384,164,47],122,84,2,"rubber");
     const curve=s.modelCurve || s.counts.map(v=>v/(s.KC*s.T*s.BW)),pinned=s.pinned?.f?curve.map((_,i)=>s.pinned.f((i+.5)*s.BW)):[];
@@ -1338,11 +1626,11 @@
     const cut=329+110*limit/.25;
     rod([cut,194,51],[cut,201,51],1.7,"hot");
     cable(k,[299,183,0],[317,182,21],"blue",11,6);
-    mark("加熱陰極",[91,y,12]);mark("陽極靶",[x,y,19]);
+    k.choose("陽極靶",[x+7,y,21.5],2);
     mark("晶體分光計",[x,178,22]);
   });
 
-  solid("lesson:mass-energy",(k,{s})=>{
+  solid("lesson:mass-energy",(k,{p:[n,spread],s})=>{
     const {box,rod,ball,mark}=k;
     const {th,mode,sep,nuc,t}=s;
     k.view(-12,16,[240,125,0],434);base(k,240,216,178,112,0,"wood");
@@ -1401,12 +1689,35 @@
       const r=26+g.age*45;
       rod(along(R[0],R[1]+89,20,r,g.a),along(R[0],R[1]+89,20,r+10,g.a),2.1,"sun");
     }
-    mark("天平指針",[240,87,24]);
-    mark(one?"分離核子盤":"反應前質量盤",[L[0],L[1]+119,45]);
-    mark(one?"結合質量模型":"反應後質量盤",[R[0],R[1]+119,45]);
+    // Select a sample on the indexed rack. The opposing pair of grips
+    // controls the energy input, never the vertical position of a pan.
+    if(one){
+      box([240,169,32],124,59,20,"slate");
+      for(const x of [201,279])rod([x,196,32],[x,217,32],5,"steel");
+      const slot=q=>[187.2+6.6*q,153,46];
+      rod(slot(0),slot(16),2.4,"chrome");
+      for(let j=0;j<=16;j++)box([slot(j)[0],144,44],1.75,j%4?4:8,3,"ceramic");
+      const sample=travel(k,"核種選擇夾",0,n,0,16,slot);
+      box(sample,13,15,12,"brass");cap(k,sample[0],153,54,4,6,"violet");
+      const jaw=(v,sign=1)=>[240+sign*(9+.44*v),183,52];
+      rod(jaw(108,-1),jaw(108),3,"chrome");
+      for(const sign of [-1,1]){
+        const grip=jaw(spread,sign);
+        box(grip,12,23,12,"brass");
+        cap(k,grip[0],183,59,4,6,sign>0?"hot":"steel");
+      }
+      travel(k,"核子分離夾",1,spread,0,100,v=>jaw(v));
+    }
+    const joint=[240,53,28];
+    cap(k,...joint,6.2,10,one?"violet":mode==="fis"?"blue":"mint");
+    k.choose("質量比較方式",joint,2);
+    if(!one){
+      mark("反應前質量盤",[L[0],L[1]+119,45]);
+      mark("反應後質量盤",[R[0],R[1]+119,45]);
+    }
   });
 
-  solid("lesson:nuclear-chain-reaction",(k,{s})=>{
+  solid("lesson:nuclear-chain-reaction",(k,{p:[rodDepth,water],s})=>{
     const {rod,box,ball,mark}=k,{G,t,wl,d}=s;
     k.view(-18,16,[239,119,0],447);base(k,239,217,394,132);
     // The model represents the lesson's branching diagram. Positions and
@@ -1444,8 +1755,14 @@
     for(const f of s.frags.slice(-6))ball(at(f,7),4,"hot");
     for(const f of s.fl.slice(-6))ball(at(f,10),f.rod?4:6+6*f.age,f.rod?"steel":"sun");
     mark("中子源示意",src);
-    mark("控制棒末端",[X(G.rods[1]),tip,6]);
-    mark("水位標記",[412,206-144*wl,51]);
+    // Both scales reference the lesson geometry. The rod's travel is
+    // shorter than the water column because it stops above the floor.
+    const pin=travel(k,"控制棒末端",0,rodDepth,0,100,v=>[X(G.rods[1]),Y(G.iy0+v*.01*G.span)-4,54]);
+    rod([pin[0],pin[1],4],pin,1.45,"brass");
+    cap(k,...pin,5,7,"brass");
+    const h=travel(k,"水位標記",1,water,0,100,v=>[420,206-1.44*v,53]);
+    box(h,12,11,10,"blue");cap(k,420,h[1],60,4,7,"ray");
+    for(let j=0;j<=10;j++)box([412,206-14.4*j,48],j%5?6:11,1.5,3,"ceramic");
   });
 
   solid("lesson:current-field",(k,{p:[I,r],s})=>{
@@ -1457,7 +1774,8 @@
     const [p,n]=supply(k,103,167,-30,74,I/10);
     const top=[x,36,0],bottom=[x,197,0];
     rod(top,bottom,4.4,"copper");ball(top,6.3,"brass");
-    cable(k,s.out?n:p,top,s.out?"rubber":"red",-45,-61);
+    const topLead=s.out?n:p;
+    k.path([topLead,[topLead[0],189,34],[48,185,34],[48,104,-18],[111,58,-62],[214,26,-45],top],2.25,s.out?"rubber":"red");
     cable(k,s.out?p:n,bottom,s.out?"red":"rubber",8,4);
     k.arrow([x+13,81+25*dir,0],[x+13,81-25*dir,0],2.7,"hot");
     // Paper lies in XZ. For upward current, B at the right edge points away.
@@ -1467,9 +1785,15 @@
       hoop([x,141,0],cm*j,min(1.9,.52+.17*I/j),"violet",Y);
       k.arrow(at(a+delta*dir,j,139),at(a-delta*dir,j,139),1.55,"mint");
     }
+    // The black compass moves radially. The three small brass witnesses
+    // only indicate direction. Omit a witness under the moving housing.
+    for(let j=5;j<=24;j+=2)rod(at(s.ang,j/5,140),at(s.ang,(j+1)/5,140),1,"brass");
+    const anchor=at(s.ang,r,131);
     for(let j=0;j<=3;j++){
       const a=j?j*PI/2+PI/4:s.ang;
       const [u,,z]=at(a,j?3:r);
+      if(j&&hypot(u-anchor[0],z-anchor[2])<22)continue;
+      if(!j)hoop([u,135,z],12,1.7,"brass",Y);
       rod([u,142,z],[u,136,z],j?9:11,j?"brass":"dark");
       rod([u,136,z],[u,134,z],8,"chalk");
       const pt=[u,132,z];
@@ -1479,12 +1803,13 @@
       }
       ball(pt,1.6,"brass");
     }
-    mark("穿板直導線",[x,78,0]);
-    mark("可移動羅盤",at(s.ang,r,131));
-    mark("磁場觀察板",[171,141,86]);
+    indexDial(k,"線電流",0,I,1,10,103,157,6,19,v=>.4*v-2);
+    travel(k,"可移動羅盤",1,r,1,5,v=>at(s.ang,v,131));
+    cap(k,x,36,8,6,12,s.out?"rubber":"red");
+    k.choose("換向接點",[x,36,13],2);
   });
 
-  solid("lesson:induction",(k,{p:[,B,N],s})=>{
+  solid("lesson:induction",(k,{p:[position,B,N,mode],s})=>{
     const {rod,hoop,box,ball,mark}=k;
     k.view(-23,15,[235,129,0],463);base(k,236,217,442,157);
     const x=229+107*s.x,y=97,w=23+B*37,h=16+B*28;
@@ -1497,7 +1822,15 @@
       for(const z of [-31,31])rod([u,132,z],[u,215,z],4.5,"steel");
       box([u,211,0],32,11,89,"rubber");
     }
-    k.coil([185,y,0],[273,y,0],43,min(23,1+N*.38),2.5,"copper");
+    // Twelve equal groups of five turns. The unselected groups remain
+    // in view. The lead is connected to the movable tap.
+    const cut=185+88*N/60;
+    k.coil([185,y,0],[cut,y,0],43,N/5,2.45,"copper");
+    if(N<60)k.coil([cut,y,0],[273,y,0],43,(60-N)/5,1.55,"slate");
+    rod([185,y-48,0],[273,y-48,0],2.4,"steel");
+    for(let j=1;j<=12;j++)box([185+88*j/12,y-50,0],1.65,7,6,"brass");
+    const tap=travel(k,"線圈抽頭",2,N,5,60,v=>[185+88*v/60,y-48,8]);
+    box(tap,9,13,15,"brass");cap(k,cut,y-48,17,4.5,8,"red");
     for(const sign of [-1,1])box([x+sign*w/2,y,0],w,h,23,sign<0?"red":"blue");
     const lines=round(2+10*B);
     for(let i=0;i<lines;i++){
@@ -1513,10 +1846,26 @@
     }
     if(abs(s.v)>.002)k.arrow([x,33,0],[x+Math.sign(s.v)*min(42,13+20*abs(s.v)),33,0],2.4,"hot");
     const [p,n]=meterBox(k,398,162,52,93,s.e/15);
-    cable(k,[273,y+43,0],p,"red",24,3);cable(k,[185,y+43,0],n,"blue",31,11);
+    k.path([tap,[tap[0],y-57,-14],[302,y-57,-17],[323,88,-20],[330,150,27],[338,181,62],[348,195,72],[367,203,71],p],2.2,"red");
+    k.path([[185,y+43,0],[190,159,49],[211,181,69],[274,203,76],[382,213,76],[n[0],209,69],n],2.2,"blue");
     ball([229,181,-23],3.5,"red");
-    mark("穿心磁棒",[x,y,14]);mark("空心感應線圈",[230,y,45]);
-    mark("感應電動勢計",[398,163,59]);
+    // The carriage follows the target even on the release frame before
+    // the lesson has integrated the new magnet velocity.
+    const auto=mode!=="manual",target=229+10.7*position;
+    const drive=[73,191,48];
+    box([73,196,28],65,40,33,"slate");
+    cap(k,...drive,13,10,"rubber");
+    for(let j=0;j<3;j++){
+      const a=-.93+.93*j,active=j===(auto?mode==="slow"?1:2:0);
+      cap(k,73+8*sin(a),191-8*cos(a),53,2.6,4,active?"sun":"steel");
+    }
+    k.choose("推動方式",drive,3);
+    if(!auto){
+      const grip=travel(k,"穿心磁棒",0,position,-15,15,v=>[229+10.7*v,y,15]);
+      cap(k,...grip,6.1,8,"brass");
+      cap(k,target,y,21,3.4,5,"dark");
+    }else mark("穿心磁棒",[x,y,14]);
+    mark("感應電壓表",[398,163,59]);
   });
 
   solid("lesson:lenz",(k,{s})=>{
@@ -1543,8 +1892,15 @@
       k.arrow([u,154,29],[u-force,154,29],2.4,"ray");
       k.arrow([x,y+sign*20,40],[x,y-sign*20,40],2.7,"sun");
     }
-    mark("磁棒滑座",[u,179,24]);
-    mark("線圈近端",[261,y,42]);
+    // A reversible magnet and a direction latch are independent. No
+    // suggestion of an induced pole before motion actually starts.
+    cap(k,u+22,y,19,8,6,"brass");
+    cap(k,u+22,y,23,6,4,nose?"red":"blue");
+    k.choose("翻轉磁棒",[u+22,y,25],0);
+    const sign=s.approach?1:-1;
+    box([u,183,29],48,16,5,"dark");
+    k.arrow([u-14*sign,183,33],[u+14*sign,183,33],2.2,"mint");
+    k.choose("滑座方向",[u,183,34],1);
     mark("檢流計指針",[417,159,26]);
   });
 
@@ -1552,17 +1908,27 @@
     const {box,rod,ball,mark}=k;
     k.view(13,21,[240,130,0],458);base(k,239,216,444,147);
     for(const y of [51,197])box([239,y,0],169,29,36,"steel");
+    // One displayed turn represents a group of 20 turns. The brush
+    // makes contact at the top of the active section of each winding.
+    const hot=[],cold=[];
     for(const x of [169,309]){
+      const first=x===169,N=first?m.n1:m.n2,cut=171-94*N/800;
       box([x,124,0],29,128,36,"steel");
       for(const y of [73,175])rod([x,y-4,0],[x,y+4,0],38,"dark");
-      const N=x===169?m.n1:m.n2;
-      k.coil([x,77,0],[x,171,0],31,2+N/35,2.6,x===169&&!m.ac?"hot":"copper");
+      const col=first&&!m.ac?"hot":"copper";
+      k.coil([x,cut,0],[x,171,0],31,N/20,1.06,col);
+      if(N<800)k.coil([x,77,0],[x,cut,0],31,40-N/20,.88,"slate");
+      const edge=x+(first?-16:16);
+      rod([edge,76,33],[edge,173,33],2.3,"chrome");
+      const tap=travel(k,first?"原線圈抽頭":"副線圈抽頭",first?0:1,N,20,800,v=>[edge,171-94*v/800,39]);
+      for(let j=0;j<=8;j++)box([edge+(first?-7:7),171-94*j/8,34],j%4?6:10,1.25,3,"ceramic");
+      box([edge,cut,32],13,9,12,"brass");cap(k,...tap,5.2,10,"red");
+      hot.push(tap);cold.push([x,171,31]);
     }
     for(const z of [-11,-3,5,13])box([239,36,z],166,1,1.2,"dark");
     const [p,n]=supply(k,79,175,-11,82,m.U1/400);
     const wave=m.ac?tau*.6*t:PI/2;
-    const hot=[[169,77,31],[309,77,31]],cold=[[169,171,31],[309,171,31]];
-    cable(k,p,hot[0],"red",-66,4);cable(k,n,cold[0],"rubber",21,7);
+    k.path([p,[50,204,61],[35,186,67],[35,116,55],[123,110,46],hot[0]],2.25,"red");cable(k,n,cold[0],"rubber",21,7);
     const pin=[408,128,4],basepin=[408,201,4];
     box([408,205,-15],74,19,78,"ceramic");
     lamp(k,...pin,m.P/12);rod(pin,basepin,6,"steel");
@@ -1581,15 +1947,15 @@
         const count=clamp(round(3+current*3),2,10),factor=(j?1:-1)*.42*cos(wave);
         for(let i=0;i<count;i++){
           const u=(i+.5+factor)/count;
-          ball([hot[j][0],77+94*u,35],3.4,j?"sun":"ray");
+          ball([cold[j][0],hot[j][1]+(171-hot[j][1])*u,35],min(3.4,.62+(171-hot[j][1])*.11),j?"sun":"ray");
         }
       }
     }
-    mark("原線圈",[169,125,33]);mark("副線圈",[309,125,33]);
-    mark("負載開關",b);
+    const aSwitch=m.loaded?0:1.05;
+    k.choose("負載開關",[375+46*cos(aSwitch),197-46*sin(aSwitch),52],5);
   });
 
-  solid("lesson:mass-spec",(k,{p:[E,B],s})=>{
+  solid("lesson:mass-spec",(k,{p:[E,B,M],s})=>{
     const {box,rod,ball,mark}=k,{G}=s;
     k.view(12,11,[237,120,0],469);base(k,235,222,434,108);
     // Preserve the circle and calibrated film even when the 2D lesson reflows.
@@ -1635,11 +2001,18 @@
       rod([u,80,-33],[u,221,-33],8,"steel");
       cable(k,[u-33,70,-16],dest,"red",-27,-15);
     }
-    mark("速度選擇器",[x+19,55,17]);
-    mark("感光底片",film);mark("磁場偏轉室",[mid,y1-14,15]);
+    indexDial(k,"選擇器電場",0,E,10,80,208,52,-10,18,v=>4*(v-10)/70-2);
+    indexDial(k,"電磁鐵磁場",1,B,.1,.6,338,52,-10,18,v=>4*(v-.1)/.5-2);
+    // A sample cassette is upstream of the selector. Old spots remain
+    // optical evidence when changing mass at fixed E and B.
+    box([x,19,12],112,13,15,"slate");rod([x-50,19,21],[x+50,19,21],2,"chrome");
+    for(let j=0;j<=10;j++)box([x-50+10*j,13,21],1.65,j%2?4:7,4,"brass");
+    const slot=travel(k,"離子樣品匣",2,M,10,60,v=>[x+2*(v-35),19,25]);
+    box(slot,12,16,10,"brass");cap(k,slot[0],19,32,4,7,"violet");
+    mark("感光底片",film);
   });
 
-  solid("lesson:rail-rods",(k,{p:[B,R],s})=>{
+  solid("lesson:rail-rods",(k,{p:[B,R,v0],s})=>{
     const {box,rod,mark}=k;
     k.view(16,39,[240,150,0],457);base(k,238,215,448,196);
     const shift=max(0,s.x2-3.65),x=m=>42+95*(m-shift),a=x(s.x1+s.CONTACT*.5)-8,b=x(s.x2-s.CONTACT*.5)+8;
@@ -1654,8 +2027,8 @@
     for(const [u,dir,v,c] of [[a,-1,s.v1,"mint"],[b,1,s.v2,"brass"]]){
       rod([u,131,-61],[u,131,61],8,"copper");
       for(const sign of [-1,1])rod([u,131,sign*54],[u,131,sign*61],8.5,c);
-      if(v>.01)k.arrow([u,81,dir*46],[u+v*13,81,dir*46],2.8,c);
-      if(abs(s.F)>.1)k.arrow([u,64,0],[u+dir*Math.sign(s.F)*min(39,4+abs(s.F)*22),64,0],2.9,"red");
+      if(v>.01)k.arrow([u,71,dir*11],[u+v*13,71,dir*11],2.8,c);
+      if(abs(s.F)>.1)k.arrow([u,43,0],[u+dir*Math.sign(s.F)*min(39,4+abs(s.F)*22),43,0],2.9,"red");
       if(abs(s.I)>.02)k.arrow([u,119,0],[u,119,dir*Math.sign(s.I)*35],2.3,"sun");
     }
     if(abs(s.I)>.02)for(const dir of [1,-1]){
@@ -1663,41 +2036,104 @@
       k.arrow([(a+b)/2+delta,126,dir*47],[(a+b)/2-delta,126,dir*47],2,"sun");
     }
     dial(k,405,178,58,19,4*(R-.5)/5.5-2);
-    mark("前棒",[b,131,33]);mark("後棒",[a,131,-33]);
-    mark("平行導軌",[281,144,47]);
+    indexDial(k,"迴路電阻",1,R,.5,6,405,178,58,19,v=>4*(v-.5)/5.5-2);
+    // The release spring stores a kinetic-energy equivalent. Compression
+    // scales with the launch speed; changing it resets the original trial.
+    box([132,177,-89],191,19,29,"slate");
+    box([48,154,-89],11,36,27,"steel");
+    rod([48,145,-89],[218,145,-89],3,"chrome");
+    const shoe=travel(k,"初速彈簧擋塊",2,v0,1,6,v=>[211-20*v,145,-89]);
+    k.coil([53,145,-89],shoe,9,10,1.75,"brass");
+    box(shoe,13,29,25,"mint");
+    for(let j=1;j<=6;j++)box([211-20*j,161,-77],1.9,14,3,"steel");
+    for(const x of [58,213])rod([x,215,-89],[x,184,-89],6,"steel");
+    mark("前棒",[b,131,33]);
   });
 
   solid("lesson:photoelectric",(k,{p:[f,I],s,t})=>{
     const {box,rod,hoop,ball,mark}=k;
     k.view(16,11,[236,121,0],458);base(k,238,216,434,148);
-    const x=143,y=122,end=337,lamp=[211,40,0],c=s.nm>780?"hot":light(s.nm);
-    const target=[x,y,0],back=[266,8,0],tip=[206,47,0];
-    rod([110,y,0],[366,y,0],58,"glass");
-    for(const u of [109,365]){
-      hoop([u,y,0],58,4.5,"slate",X);rod([u,y+57,0],[u,215,0],8,"steel");
+    const ink=nm=>nm>780?"#c13f24":nm<380?"#af6eff":light(clamp(nm,400,700));
+    const x=132,y=126,end=327,c=ink(s.nm),metal=s.Wf<2.6?"brass":s.Wf<3.5?"steel":"slate";
+    const target=[x,y,0],back=[251,23,0],tip=[186,56,0];
+    rod([99,y,0],[356,y,0],58,"glass");
+    for(const u of [99,356]){
+      hoop([u,y,0],58,4.5,"slate",X);
+      hoop([u+(u===99?7:-7),y,0],58,1.8,"chrome",X);
+      for(const z of [-38,38])rod([u,y+43,z],[u,214,z],4.8,"steel");
+      box([u,211,0],33,10,98,"slate");
+      for(let i=0;i<8;i++){
+        const a=tau*i/8;
+        rod([u-5,y+58*sin(a),58*cos(a)],[u+5,y+58*sin(a),58*cos(a)],2.9,"brass");
+      }
     }
-    rod([x-8,y,0],target,45,s.Wf<2.6?"steel":s.Wf<3.5?"ceramic":"slate");
+    rod([x-10,y,0],target,45,metal);
     rod([end,y,0],[end+8,y,0],46,"dark");
-    rod([x-6,y,0],[86,y,0],6,"copper");rod([end+6,y,0],[383,y,0],6,"copper");
-    // The light hits the emitting surface. Changing intensity changes packet
-    // density only; the lesson determines each electron's individual velocity.
-    rod([285,216,-59],[285,29,-59],5,"steel");rod([285,29,-59],[248,24,0],5,"chrome");
-    rod(back,tip,15,"slate",21);rod(tip,[202,50,0],17,I?c:"glass");
+    hoop([end,y,0],43,2.1,"steel",X);
+    for(let j=-3;j<=3;j++){
+      const h=sqrt(42*42-(10*j)**2);
+      rod([end-1,y-h,j*10],[end-1,y+h,j*10],.94,"chrome");
+    }
+    rod([x-6,y,0],[68,y,0],6,"copper");rod([end+6,y,0],[380,y,0],6,"copper");
+    for(const u of [79,375])rod([u-5,y,0],[u+5,y,0],11,"ceramic");
+    // The cathode is a removable target on the left vacuum feedthrough.
+    rod([67,y,0],[87,y,0],17,metal);
+    for(const u of [67,75,83])hoop([u,y,0],17,1.45,"chrome",X);
+    k.choose("金屬光陰極",[75,y,17],2);
+
+    // A frequency-indexed source. Equal steps are Δf = 0.5 × 10¹⁴ Hz,
+    // not equal wavelength intervals. The dark shutter never erases the
+    // selected wavelength or changes the work function of the cathode.
+    rod([296,215,-56],[296,30,-56],5.2,"steel");
+    rod([296,30,-56],[296,30,0],5,"chrome");
+    box([338,33,0],162,38,28,"slate");box([338,32,15],151,26,4,"dark");
+    rod([269,33,0],back,11,"chrome");
+    rod(back,tip,15,"slate",18);
+    for(const v of [.08,.18,.28])rod(blend(back,tip,v),blend(back,tip,v+.04),16.8,"steel");
+    const slot=v=>[275+(v-3)*14,33,23];
+    for(let j=0;j<=18;j++){
+      const [u]=slot(3+j*.5),col=ink(2998/(3+j*.5));
+      box([u,33,18],6,15,3,col);
+      box([u,46,16],1.4,j%2?3:6,2,"steel");
+    }
+    const selected=travel(k,"光源選頻狹縫",0,f,3,12,slot);
+    for(const side of [-1,1])box([selected[0]+side*5,33,23],3,22,6,"ceramic");
+    box([selected[0],21,23],13,4,8,"brass");
+    cap(k,selected[0],21,28,3,5,"steel");
+
+    // Iris area is proportional to incident intensity. A dark face and a
+    // brass grip stay visible at zero flux. The beam reaches the cathode.
+    const angle=v=>-2.05+.041*v,aperture=13.5*sqrt(I/100);
+    cap(k,204,46,15,23,9,"chrome");cap(k,204,46,21,20,5,"rubber");
+    if(I)cap(k,204,46,24,aperture,1.5,c);
+    for(let j=0;j<8;j++){
+      const a=tau*j/8;
+      rod(along(204,46,25,max(aperture,1.8),a+.47),along(204,46,25,18,a),.88,"slate");
+    }
+    const grip=travel(k,"光闌開度",1,I,0,100,v=>along(204,46,27,21,angle(v)-PI/2),40);
+    cap(k,...grip,5.2,9,"brass");
     const photons=round(I/10);
+    if(photons)rod(tip,[182,61,0],12,c);
     for(let j=0;j<photons;j++){
-      const destination=[x+1,y+32*sin(j*2.4),16*cos(j*2.4)];
-      const center=blend(tip,destination,(t*1.56+j*.618)%1);
+      const destination=[x+1,y+26*sin(j*2.4),16*cos(j*2.4)];
+      const center=blend(tip,destination,(t*.7+j*.618+.63)%1);
       ball(center,3.1,c);
-      if(j%3===0)rod(tip,destination,.9,c);
+      if(j%3===0)rod(tip,destination,.85,c);
     }
-    for(const e of s.electrons.slice(-48)){
+    // The number and positions come from the original emission model.
+    // A short trail communicates kinetic energy, independently of flux.
+    const tail=18*sqrt(max(0,.414*f-s.Wf));
+    for(const e of s.electrons){
       const u=clamp((e.x-s.cath)/(s.anode-s.cath));
-      ball([x+4+u*(end-x-7),y+clamp((e.y-s.cy)*.71,-42,42),6+e.vy*.8],3.3,"blue");
+      const at=[x+4+u*(end-x-7),y+clamp((e.y-s.cy)*.71,-42,42),6+e.vy*.8];
+      if(tail>1)rod([max(x+2,at[0]-tail),at[1],at[2]],at,1.15,"mint");
+      ball(at,3.45,"glow");
     }
-    const [a,b]=meterBox(k,410,168,45,79,2*s.saturation-1);
-    cable(k,a,[383,y,0],"red",8,6);cable(k,b,[86,y,0],"rubber",36,-70);
-    dial(k,65,170,36,16,4*(f-3)/9-2);box([65,178,18],55,74,34,"slate");
-    mark("可調頻率光源",lamp);mark("金屬光陰極",[x,y,38]);mark("集電極",[end,y,39]);
+    const [a,b]=meterBox(k,411,169,38,76,2*s.saturation-1);
+    box([411,210,24],76,11,36,"slate");
+    k.path([[380,y,0],[388,135,12],[375,161,37],a],2.4,"red");
+    k.path([b,[430,211,60],[399,211,65],[81,211,65],[60,202,44],[60,138,9],[68,y,0]],2.25,"rubber");
+    mark("集電極",[end,y,42]);
   });
 
   solid("lesson:halflife",(k,{p:[T],r:[count],s})=>{
@@ -1720,14 +2156,21 @@
     const x=397,y=96;
     box([x,151,-17],92,128,50,"dark");meter(k,x,161,11,79,2*count/144-1);
     cap(k,x,y,8,52,25,"steel");cap(k,x,y,22,47,4,"ceramic");
-    for(let j=0;j<10;j++){
-      const a=tau*j/10-PI/2;
-      rod(along(x,y,25,j%2?39:34,a),along(x,y,25,44,a),1.6,"dark");
+    // Fixed ten-second cycle. The red hand is elapsed time. The
+    // movable stop on the rim is the duration T½, never the clock hand.
+    const angle=t=>tau*t/10-PI/2;
+    for(let j=0;j<20;j++){
+      const a=angle(j*.5);
+      rod(along(x,y,25,j%2?39:34,a),along(x,y,25,44,a),j%2?1:1.7,"dark");
     }
-    rod([x,y,26],along(x,y,26,38,tau*s.t/(5*T)-PI/2),2,"red");
-    cap(k,x,y,27,4,5,"brass");dial(k,x,41,11,12,4*(T-1)/5-2);
+    for(let j=1;j*T<10;j++)cap(k,...along(x,y,26,30,angle(j*T)),1.65,2.8,"brass");
+    k.path(steps(28,u=>along(x,y,26,48,angle(1+5*u))),1.45,"mint");
+    rod([x,y,26],along(x,y,26,38,angle(s.t)),2,"red");
+    cap(k,x,y,27,4,5,"brass");
+    const pin=travel(k,"半衰期定位夾",0,T,1,6,v=>along(x,y,32,49,angle(v)),40);
+    cap(k,...pin,6.6,10,"brass");
+    rod(pin,along(x,y,34,38,angle(T)),2.3,"mint",.7);
     mark("未衰變籌碼區",[113,197,-35]);mark("已衰變籌碼區",[207,197,35]);
-    mark("半衰期計時盤",[x,y,29]);
   });
 
   solid("lesson:millikan",(k,{p:[V],r:[weight,,,ratio],s})=>{
@@ -1747,7 +2190,9 @@
     }
     rod([x,21,0],[x,42,0],9,"slate",3);
     ball([x+18,18,0],16,"rubber",10,10);rod([x,21,0],[x+15,18,0],4,"rubber");
-    cable(k,p,[x-70,upper,0],"red",-34,-44);cable(k,n,[x-70,lower,0],"rubber",9);
+    k.path([p,[44,200,51],[23,177,40],[23,81,-19],[86,48,-42],[x-70,upper,0]],2.3,"red");
+    cable(k,n,[x-70,lower,0],"rubber",9);
+    indexDial(k,"極板電壓",0,V,0,600,80,167,33,19,v=>4*v/600-2);
     rod([84,mid,-9],[145,mid,-9],21,"dark",15);rod([145,mid,-9],[152,mid,-9],15,"sun");
     rod([111,130,-10],[111,165,-10],5,"steel");
     rod([321,mid,0],[405,mid,0],14,"chrome",18);
@@ -1758,16 +2203,17 @@
     for(const sign of [-1,1])rod([152,mid+sign*4,-9],[279,mid+sign*18,-9],.8,"sun");
     const drop=[x,y,4];
     ball(drop,6.2*Math.cbrt(weight),"sun");ball(drop,3.6,"brass");
+    rod([x-3,y,12],[x+3,y,12],.97,"dark");
     // Both arrows share one scale, even near a plate. Keep the hidden charge hidden.
     const unit=min(26,(y-39)/max(.001,ratio),190-y);
     k.arrow([x+18,y,66],[x+18,y+unit,66],2.3,"hot");
     if(V)k.arrow([x-18,y,66],[x-18,y-unit*ratio,66],2.3,"ray");
     if(s.bal)hoop(drop,13,1.8,"glow");
     for(const [i,v] of s.log.slice(-15).entries())ball([152+v*22,209,68-i%3*6],2.8,"mint");
-    mark("帶電油滴",drop);mark("側照燈",[140,mid,-7]);mark("讀數顯微鏡",[376,mid,20]);
+    mark("帶電油滴",drop);mark("讀數顯微鏡",[376,mid,20]);
   });
 
-  solid("lesson:rutherford",(k,{p:[Z],s})=>{
+  solid("lesson:rutherford",(k,{p:[Z,b],s})=>{
     const {box,rod,ball,mark}=k;
     k.view(12,10,[241,122,0],461);base(k,237,218,428,122);
     const h=114,x=250,scale=min(342/s.W,181/s.H);
@@ -1796,8 +2242,22 @@
     ball([x,h,0],max(3,s.nr*scale),"red");ball([x,h,0],48,"glass");
     const col=Z===79?"brass":"steel";
     for(const z of [-23,23])box([x,h,z],3,127,4,col);
-    mark("準直孔",[start,y,4]);
-    mark("靶原子核",[x,h,0]);
+    // One lesson pixel is 4 fm before projection. Moving the slit
+    // preserves this relation when the original diagram changes width.
+    const slot=q=>[start-17,h-scale*q/4,16];
+    rod(slot(0),slot(240),2.7,"chrome");
+    for(let j=0;j<=6;j++)box([start-23,slot(40*j)[1],16],j%3?6:10,1.3,4,"brass");
+    const slit=travel(k,"準直孔",1,b,0,240,slot);
+    box(slit,12,9,11,"brass");cap(k,slit[0],y,23,4,6,"red");
+    // The foil selector feeds into the foil holder from the right.
+    // The centre of the target stays fixed for different nuclear charges.
+    const rail=v=>[x+47+1.33*(v-20),bottom-14,27];
+    rod(rail(20),rail(90),2.4,"chrome");
+    for(const v of [20,90])rod([rail(v)[0],bottom-14,27],[rail(v)[0],bottom,5],4,"slate");
+    for(let j=0;j<=7;j++)box([rail(20+10*j)[0],bottom-8,27],1.4,6,3,"steel");
+    const pick=travel(k,"靶箔選擇夾",0,Z,20,90,rail);
+    box(pick,10,17,10,col);cap(k,pick[0],pick[1],34,4.2,6,"red");
+
     mark("閃光偵測屏",[right,h,10]);
   });
 
@@ -1830,9 +2290,18 @@
     const fraction=min(1,floor(s.swings)/N);
     box([318,188,10],76,12,3,"rubber");
     if(fraction)box([280+38*fraction,188,13],76*fraction,9,2,"mint");
-    mark("擺長滑尺",[149,34+len,15]);
+    // The cursor measures pivot-to-centre length at rest, independent
+    // of the swinging phase. The bezel presets whole cycles, not seconds.
+    travel(k,"擺長定位尺",0,L,.2,1.6,v=>[148,34+99*v,21]);
+    cap(k,148,34+len,21,5,9,"brass");
+    const ring=v=>-2.55+3.1*(v-5)/45;
+    for(let j=5;j<=50;j+=5){
+      const a=ring(j);
+      rod(along(x,y,17,51,a),along(x,y,17,57,a),j%10?1.1:1.8,"brass");
+    }
+    const pin=travel(k,"計時圈數定位夾",1,N,5,50,v=>along(x,y,20,54,ring(v)),36);
+    cap(k,...pin,5.6,12,"mint");
     mark("擺錘球心",bob);
-    mark("累計碼錶",[x,y,25]);
   });
 
   solid("lesson:spring-measure-k",(k,{p:[mass],r:[period],s})=>{
@@ -1848,8 +2317,11 @@
       rod([x,23,0],[x,y,0],2.8,"slate");
       k.coil([x,y,0],[x,h,0],10.4,11,1.8,"steel");
       hoop([x,h+3,0],4,1.7,"brass");rod([x,h+6,0],[x,h+10,0],3.3,"brass");
-      rod([x,h+9,0],[x,h+20+9*mass,0],r,"slate");
-      hoop([x,h+14,0],r,1.4,"brass",Y);
+      // The same stack of 50 g plates is fitted to both hooks.
+      const layers=round(20*mass);
+      rod([x,h+9,0],[x,h+14+layers*1.03,0],r,"slate");
+      for(let i=0;i<layers;i++)hoop([x,h+13+i*1.03,0],r,.44,i%5?"chrome":"brass",Y);
+      rod([x,h+13+layers*1.03,0],[x,h+16+layers*1.03,0],r+1,"brass");
       const baseline=moving?balance:natural;
       box([x-13,baseline,-18],85,3,6,"mint");
       if(!moving){
@@ -1862,7 +2334,11 @@
     const p=[265,166,14];
     cap(k,...p,28,12,"dark");cap(k,265,166,21,23,3,"ceramic");
     rod([265,166,24],along(265,166,24,20,tau*s.t/period-PI/2),1.6,"red");
-    mark("自然長基準",[144,natural,-17]);mark("靜態砝碼",[156,balance+16,13]);
+    // The static hook follows the measured extension per unit mass.
+    // The moving oscillator is never the reference for a gesture.
+    const grip=travel(k,"靜態砝碼",0,mass,.1,1,v=>[156,natural+s.stretch*scale*v/mass+14+20.6*v,13+9*v]);
+    cap(k,...grip,4.6,8,"red");
+    mark("自然長基準",[144,natural,-17]);
     mark("振動砝碼",[326,bob+16,13]);
   });
 
@@ -1879,17 +2355,33 @@
     if(tip[1]<183)rod([tip[0],206,-12],[tip[0],tip[1]+12,-12],6,"chrome");
     cap(k,...tip,7,95,"steel");cap(k,tip[0],tip[1],51,10,12,"mint");
     rod([228,216,-24],[344,216,-24],4,"steel");
-    const b=len*(1-s.along),height=22+mass*9;
+    const b=max(24,len*(1-s.along)),height=22;
     box(pt(b,height/2,0),42,height,46,mat,-a);
     box(pt(b,2,0),42,4,47,mat,-a);
-    rod(pt(b,height,0),pt(b,height+5*mass,0),13,"brass");
+    // The bare block is 0.2 kg. Each added plate contributes 0.2 kg.
+    // The stack remains normal to the contact surface as the plank tilts.
+    const added=round(mass/.2)-1;
+    for(let i=0;i<added;i++)
+      rod(pt(b,height+4.2*i,0),pt(b,height+4.2*i+3.9,0),14,i%2?"steel":"brass");
+    const capH=height+4.2*added;
+    rod(pt(b,capH,0),pt(b,capH+6,0),9,"steel");
+    rod(pt(b,capH+6,0),pt(b,capH+8,0),12,"brass");
+    const grip=travel(k,"試塊配重",1,mass,.2,2,v=>pt(b,height+21*(v-.2)+5,9));
+    cap(k,...grip,4,7,"mint");
+    // A replaceable sample of the same contact pair is fixed to the
+    // upper edge so it does not compete with the sliding weight.
+    box(pt(197,3,33),33,7,13,mat,-a);
+    box(pt(197,-5,33),33,8,13,s.key==="wood"||s.key==="rubber"?"wood":"steel",-a);
+    const sample=pt(197,0,41);
+    cap(k,...sample,4,4,"brass");
+    k.choose("接觸材料",sample,0);
     // The scale is fixed to the base; the index rotates with the plank.
     const at=(angle,r,z=53)=>along(84,192,z,r,-angle);
     k.path(steps(21,u=>at(u*PI/4,87)),3.7,"ceramic");
     for(let i=0;i<=9;i++)rod(at(rad(i*5),i%2?85:81),at(rad(i*5),91),.9,"dark");
     rod(at(a,10,57),at(a,91,57),1.9,"red",.8);
     mark("傾角指針",at(a,72,57));
-    mark("摩擦試塊",pt(b,height/2,24));mark("升降端",tip);
+    mark("升降端",tip);
   });
 
   solid("lesson:wire-resistivity",(k,{p:[,L,d],r:[,R],s})=>{
@@ -1918,9 +2410,23 @@
     rod([195,166,50],[225,166,50],9,"ceramic");rod([206+d*16,166,50],[251+d*16,166,50],14,"steel");
     for(let j=0;j<4;j++)k.hoop([222+d*16+j*7,166,50],14,1.4,"chrome",X);
     box([155,212,50],69,8,37,"slate");
-    mark("移動鱷魚夾",[end+8,y,z]);
-    mark("測徑螺旋測微器",[mid,166,55]);
-    mark("待測金屬線",[(x+end)/2,y,z]);
+    travel(k,"移動鱷魚夾",1,L,.2,2,v=>[x+134*v+7,y,z+11]);
+    cap(k,end+7,y,z+11,5.5,5,"red");
+    // Pull a specimen from the graduated wire rack. The micrometer
+    // jaws follow that wire's diameter; the gauge never deforms it.
+    const slot=v=>[98+148*(v-.2),65,-27];
+    for(const u of [91,253])rod([u,217,-51],[u,63,-51],4.1,"steel");
+    box([172,65,-47],181,39,14,"dark");
+    for(let j=0;j<=10;j++){
+      const v=.2+j*.1,u=slot(v)[0];
+      rod([u,54,-34],[u,76,-34],4.9*v,mat);
+    }
+    rod([90,84,-29],[254,84,-29],2.5,"chrome");
+    const sample=travel(k,"線徑樣品夾",2,d,.2,1.2,slot);
+    for(const q of [-1,1])rod([sample[0]+q*7,51,-27],[sample[0]+q*7,85,-27],1.6,"brass");
+    box([sample[0],84,-27],17,8,11,"brass");
+    cap(k,sample[0],84,-21,3.5,5,"red");
+    k.choose("待測金屬線",[mid,166,77],0);
   });
 
   solid("lesson:resistance-vs-temperature",(k,{p:[T],r:[metal,ntc],t,s})=>{
@@ -1932,7 +2438,7 @@
     hoop([x,176,0],67,3.4,T>60?"hot":"slate",Y);
     k.lathe([x,175,0],[[0,0],[63,0],[66,4],[66,129],[69,135],[66,135],[63,129],[63,4],[0,4]],"glass");
     rod([x,81,0],[x,171,0],62,"water");
-    for(let i=0;i<round(10*f);i++){
+    for(let i=0;i<round(7*max(0,(f-.6)/.4));i++){
       const a=i*2.38,y=163-(i*27+t*22)%76;
       ball([x+48*cos(a),y,48*sin(a)],2+i%3,"glass");
     }
@@ -1949,8 +2455,8 @@
         cable(k,pins[i],a,i?"rubber":c,-109,-47-i*14,1.8);
       }
     }
-    mark("白金感溫探棒",pt);mark("NTC 熱敏珠",bead);
-    mark("水浴加熱盤",[x,176,66]);
+    mark("白金感溫探棒",pt);mark("NTC 探頭",bead);
+    indexDial(k,"水浴設定溫度",0,T,0,100,x,198,80,12,v=>4*v/100-2);
   });
 
   solid("lesson:newton-cooling",(k,{p:[T0,env,r],s})=>{
@@ -1976,27 +2482,40 @@
     thermometer(k,251,56,-10,143,env/100,"blue");
     const u=359;
     box([u,145,-23],128,139,53,"slate");box([u,128,5],111,73,4,"rubber");
-    dial(k,u-29,185,5,16,(T0-40)*4/55-2);
-    dial(k,u+29,185,5,16,(r-.004)*4/.046-2);
+    dial(k,u-37,185,5,16,(T0-40)*4/55-2);
+    // The sleeve is a schematic indicator of insulation, not a law
+    // relating material thickness to k. Its strap is the active part.
+    const strap=v=>[x-67-18*(.05-v)/.046,109,6];
+    const lock=travel(k,"隔熱套束環",2,r,.004,.05,strap);
+    box(lock,11,18,18,"brass");cap(k,lock[0],109,17,4.8,9,"red");
+    // The second (blue) control sets the ambient temperature. The
+    // mercury and the cooling trace are readings of the current trial.
+    dial(k,u+37,185,5,16,(env-5)*4/30-2,"blue");
+    indexDial(k,"熱水初溫",0,T0,40,95,u-37,185,5,16,v=>(v-40)*4/55-2);
+    indexDial(k,"室溫",1,env,5,35,u+37,185,5,16,v=>(v-5)*4/30-2);
     const at=(t,v)=>[309+100*t/300,160-.62*v,9];
     rod(at(0,env),at(300,env),1,"ray");
     if(s.curve.length>1)k.path(s.curve.filter((_,j)=>j%10===0||j===s.curve.length-1).map(([t,v])=>at(t,v)),1.5,"sun");
     ball(at(s.t,s.T),2.5,"red");
-    mark("隔熱套剖面",[x+58,151,39]);mark("室溫計",[251,156,-7]);
     mark("冷卻記錄器",[u,121,9]);
   });
 
   solid("lesson:lens-focal-measurement",(k,{s,t})=>{
     const {box,rod,ball,hoop,mark}=k;
     k.view(-25,13,[239,134,2],467);base(k,238,218,443,133);
-    const {u,v,sharp,kS}=s,d=v*kS,scale=369/(u+d),left=49,x=left+u*scale,end=left+369,y=111;
-    const h=min(34,61*u/d),screenH=d/u*h;
+    // Keep both the lens and the ruler fixed. The object and screen
+    // move independently, even for an off-focus screen from the diagram.
+    const {u,v,sharp,kS}=s,d=v*kS,scale=210,x=216,left=x-u*scale,end=x+d*scale,y=111;
+    const h=min(35,50*u/v),screenH=d/u*h;
     for(const z of [-17,17])rod([33,194,z],[440,194,z],5.4,"steel");
     for(const px of [left,x,end]){
       box([px,198,0],29,28,63,"dark");rod([px,187,0],[px,148,0],5.9,"steel");
       cap(k,px,193,36,7,11,"brass");
     }
-    for(let j=-floor(u*10);j<=floor(d*10);j++)box([x+j*.1*scale,215,48],1.5,3,j%5?8:16,"chalk");
+    box([226.5,211,48],366,9,19,"slate");
+    for(let j=-8;j<=9;j++)box([x+j*.1*scale,206,48],1.5,2,j%5?8:16,"chalk");
+    travel(k,"發光物滑座",0,u,.18,.8,v=>[x-v*scale,193,44]);
+    cap(k,left,193,44,5.4,7,"red");
     rod([left,y-h*.45,0],[left,159,0],10,"ceramic");
     rod([left,y-h*.45,0],[left,y-h*.74,0],1.4,"rubber");
     ball([left,y-h*.73,0],h*.17,"hot",h*.27,h*.16);
@@ -2013,10 +2532,12 @@
       ball(q<leg?blend(tip,lens,q/leg):blend(lens,stop,(q-leg)/(1-leg)),2.4,"hot");
     }
     const blur=1-sharp;
-    ball([end-3,y+screenH*.72,0],2.5,sharp>.65?"hot":"sun",max(3,.28*screenH+10*blur),max(2,.16*screenH+26*blur));
-    ball(principal,1.8,sharp>.8?"red":"hot");
-    mark("發光物尖端",tip);mark("凸透鏡光心",[x,y,0]);
-    mark("對焦光屏",[end,y-58,17]);
+    const height=min(67,screenH);
+    if(screenH<89)ball([end-3,y+height*.72,0],2.5,sharp>.65?"hot":"sun",
+      min(67-height*.72,max(3,.28*height+10*blur)),max(2,.16*height+26*blur));
+    if(screenH<67)ball(principal,1.8,sharp>.8?"red":"hot");
+    mark("凸透鏡光心",[x,y,0]);
+    mark("成像屏",[end,y-58,17]);
   });
 
   solid("lesson:resonance-tube-sound-speed",(k,{p:[f,L],s})=>{
@@ -2036,14 +2557,22 @@
     const wave=u=>[x+s.amp*.7*cos(PI*.5*u),y+h*u,4];
     k.path(steps(20,wave),1.9,"glow");
     for(let j=0;j<5;j++)ball(wave(j/4),2.4,"mint");
-    const forkY=45,prong=19+13*sqrt(256/f);
+    // For similar forks the pitch varies inversely with prong length
+    // squared. The grip follows the tip, including its live lateral wobble.
+    const forkY=47,prong=36*sqrt(256/f);
     rod([x-14,forkY,0],[x+14,forkY,0],3.5,"chrome");
     for(const dir of [-1,1])rod([x+14*dir,forkY,0],[x+(14+s.wob)*dir,forkY-prong,0],3.6,"chrome");
     rod([x,forkY,-2],[x,forkY,-39],3.8,"steel");rod([x,forkY,-31],[103,35,-17],4.1,"slate");
     box([320,158,-16],112,119,57,"slate");meter(k,320,125,18,101,s.loud*2-1,s.loud>.85?"mint":"red");
     const mic=[236,58,-3];rod(mic,[284,58,-3],9,"rubber",6);ball(mic,11,"steel");
-    rod([276,58,-3],[276,100,-3],4,"steel");dial(k,325,188,17,16,4*(f-256)/768-2);
-    mark("音叉叉臂",[x-14,forkY-prong,1]);mark("空氣柱下端",[x,water,17]);
+    rod([276,58,-3],[276,100,-3],4,"steel");
+    const fork=travel(k,"音叉叉臂",0,f,256,1024,v=>[x-14-s.wob,forkY-36*sqrt(256/v),1],24);
+    cap(k,...fork,4.6,6,"brass");
+    const level=travel(k,"空氣柱下端",1,L,.05,.6,v=>[201,y+155*v/.62,23]);
+    rod([x+18,water,16],level,2.1,"brass");
+    box(level,12,10,12,"brass");cap(k,201,water,31,4.4,9,"red");
+    box([320,188,14],92,16,4,"dark");
+    for(let j=0;j<10;j++)box([280+j*8.8,188,18],6.5,10,4,j<round(10*s.loud)?j>=7?"glow":"ray":"slate");
     mark("聲強拾音器",mic);
   });
 })(window.ProbeLab.spatial);

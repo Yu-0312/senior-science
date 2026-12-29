@@ -141,6 +141,132 @@
      def    場景定義：views、build(kit) → { update, caption, hero }
      info   學習單要印的內容
      =============================================================== */
+  // Work directly in the camera of each of the sixteen animated scenes.
+  // Interpolate along a projected path in world units. The displayed
+  // experiment only changes once, on release.
+  function sceneInput(axes,box,canvas,camera,tags,read,redraw){
+    const B=window.ProbeLab?.spatial;
+    if(!axes||!B?.guide)return;
+    const ns="http://www.w3.org/2000/svg",meter=el("div","model-reading",box);
+    const sheet=document.createElementNS(ns,"svg"),line=document.createElementNS(ns,"path"),cursor=document.createElementNS(ns,"circle");
+    sheet.setAttribute("class","grip-guide");
+    sheet.setAttribute("aria-hidden","true");
+    meter.setAttribute("aria-hidden","true");
+    cursor.setAttribute("r","7");
+    sheet.append(line,cursor);box.append(sheet);
+    const V=new T.Vector3();
+    let hand;
+    // Escape or window blur may return capture to the original marker.
+    // Its synthetic click must not open a dialog after the draft was lost.
+    let cancelled=false;
+    box.addEventListener("click",e=>{
+      if(cancelled&&e.detail){
+        e.preventDefault();e.stopImmediatePropagation();
+      }
+    },true);
+    function project(p){
+      V.set(p[0],p[1],p[2]).applyMatrix4(camera.matrixWorldInverse);
+      const projection=camera.projectionMatrix,m=projection.elements;
+      const w=m[3]*V.x+m[7]*V.y+m[11]*V.z+m[15];
+      V.applyMatrix4(projection);
+      return [.5+.5*V.x,.5-.5*V.y,V.z,w];
+    }
+    function instrument(t){
+      const [index,path,count=16]=t.axis,key="p"+index,c=axes.controls.get(key);
+      const part={key,label:c?.label||t.node.textContent,lessonAxis:index};
+      if(!c?.m||!path)return part;
+      const {min,max}=c.m,v=c.s.get(),s=read();
+      const values=new Set([v]);
+      for(let j=0;j<=count;j++)values.add(min+(max-min)*j/count);
+      const at=q=>path(q,s,t.world,v);
+      part.kind="slide";
+      part.at=at(v);
+      part.points=Array.from(values).sort((a,b)=>a-b).map(q=>[...at(q),q,0]);
+      return part;
+    }
+    function open(t){
+      const p=instrument(t);
+      axes.open(axes.controls.get(p.key),p,t.node);
+    }
+    function draw([x,y]){
+      cursor.setAttribute("cx",x);cursor.setAttribute("cy",y);
+    }
+    function down(e){
+      if(hand){e.stopPropagation();return;}
+      cancelled=false;
+      if(axes.locked()||!e.isPrimary||e.button!==0)return;
+      let t=tags.find(tag=>tag.axis&&tag.node===e.target&&!tag.node.disabled);
+      if(!t&&e.target===canvas){
+        const r=box.getBoundingClientRect();
+        let best=e.pointerType==="touch"?21:12;
+        for(const q of tags){
+          if(!q.axis||!q.shown||q.node.disabled)continue;
+          const d=Math.hypot(q.ax+r.left-e.clientX,q.ay+r.top-e.clientY);
+          if(d<best){best=d;t=q;}
+        }
+      }
+      if(!t||!t.world)return;
+      const part=instrument(t);
+      const guide=B.guide(part,project,box.clientWidth,box.clientHeight);
+      if(!guide)return;
+      const op=axes.grab(part,meter);
+      if(!op)return;
+      e.stopPropagation();e.preventDefault();
+      hand={id:e.pointerId,x:e.clientX,y:e.clientY,t,op,guide,moved:false};
+      box.setPointerCapture(e.pointerId);
+      line.setAttribute("d","M"+guide.track.map(p=>p.join(",")).join(" L"));
+      draw([guide.start.x,guide.start.y]);
+      box.classList.add("holding-part","was-used");
+      op.locate?.(sheet,guide,e.clientY-box.getBoundingClientRect().top);
+      window.addEventListener("blur",cancelGrip);
+    }
+    function trace(e){
+      if(!hand||hand.id!==e.pointerId)return;
+      const dx=e.clientX-hand.x,dy=e.clientY-hand.y;
+      if(!hand.moved&&Math.hypot(dx,dy)<3)return;
+      hand.moved=true;
+      const p=hand.guide.read(dx,dy);
+      draw(p.point);hand.op.preview(p.value);
+      return p.value;
+    }
+    function cancelGrip(){end();}
+    function end(e){
+      if(!hand||e&&hand.id!==e.pointerId)return;
+      const saved=e?.type==="pointerup"&&!axes.locked(),v=saved&&trace(e);
+      const h=hand;hand=null;
+      cancelled=!saved;
+      if(box.hasPointerCapture(h.id))box.releasePointerCapture(h.id);
+      window.removeEventListener("blur",cancelGrip);
+      box.classList.remove("holding-part");
+      if(v)h.op.commit(v);
+      else{h.op.cancel();if(saved)open(h.t);}
+      redraw();
+    }
+    function escape(e){
+      if(hand&&e.key==="Escape"){
+        e.stopImmediatePropagation();e.preventDefault();end();
+      }
+    }
+    box.addEventListener("pointerdown",down,true);
+    box.addEventListener("pointermove",trace);
+    for(const name of ["pointerup","pointercancel","lostpointercapture"])box.addEventListener(name,end);
+    document.addEventListener("keydown",escape,true);
+    return {
+      open,
+      update(t,locked){
+        const key="p"+t.axis[0],c=axes.controls.get(key);
+        const active=!!c?.apply&&!locked;
+        if(t.node.disabled===active){t.node.disabled=!active;t.w=0;}
+        axes.describe(t.node,{key,label:c?.label||t.node.textContent});
+        if(locked&&hand)end();
+      },
+      dispose(){
+        document.removeEventListener("keydown",escape,true);
+        end();axes.close();
+      }
+    };
+  }
+
   function createStage(host, def, info) {
     const sh = getRenderer(), renderer = sh.renderer;
     const box = el("div", "lab3d", host);
@@ -207,10 +333,12 @@
     /* ---------------- 標籤 ----------------
      * 用 HTML 疊在畫面上而不是畫進 3D：字永遠清楚、跟著主題換色、報讀器讀得到。 */
     const tags = [];
+    const grips=sceneInput(info.axes,box,canvas,camera,tags,()=>state,invalidate);
     const tmp = new T.Vector3();
     function label(text, at, o) {
       o = o || {};
-      const node = el("div", "lab3d-tag" + (o.cls ? " " + o.cls : ""), labels);
+      const active=grips&&o.axis;
+      const node = el(active?"button":"div", "lab3d-tag" + (o.cls ? " " + o.cls : ""), labels);
       node.textContent = text;
       if (o.color) node.style.setProperty("--tag", o.color);
       const rec = {
@@ -219,6 +347,11 @@
         show(v) { rec.on = !!v; return rec; },
         move(p) { rec.at = p; return rec; }
       };
+      if(active){
+        node.type="button";
+        rec.axis=o.axis;
+        node.addEventListener("click",()=>{if(!node.disabled)grips.open(rec);});
+      }
       tags.push(rec);
       return rec;
     }
@@ -227,13 +360,16 @@
     let showParts = false;
     function placeTags(W, H) {
       const live = [], pins = [];
+      const locked=!state||!world.visible||info.axes?.locked();
       tags.forEach(t => {
         const vis = t.on && (!t.part || showParts);
+        if(t.axis)grips.update(t,locked||!vis);
         if (!vis) {
           if (t.shown !== false) { t.node.hidden = true; t.shown = false; }
           if (!t.on) return;
         }
         if (t.at.isObject3D) { t.at.getWorldPosition(tmp); if (t.at.userData.tag) tmp.add(t.at.userData.tag); } else tmp.copy(t.at);
+        if(t.axis)t.world=[tmp.x,tmp.y,tmp.z];
         tmp.project(camera);
         if (tmp.z > 1 || tmp.z < -1 || Math.abs(tmp.x) > 1.15 || Math.abs(tmp.y) > 1.15) { t.node.hidden = true; t.shown = false; return; }
         t.ax = (tmp.x * 0.5 + 0.5) * W; t.ay = (-tmp.y * 0.5 + 0.5) * H;
@@ -581,6 +717,7 @@
       still(id) { endGrow(); setView(id || views[0].id, true); resize(); last = 0; redraw(); },
       destroy() {
         if (dead) return; dead = true;
+        grips?.dispose();
         if (raf) cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
         if (themeMo) themeMo.disconnect();

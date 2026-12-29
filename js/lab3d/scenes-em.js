@@ -63,7 +63,9 @@
       const av = P.arrow(0xffffff, 0.14), af = P.arrow(0xffc34d, 0.14); av.traverse(o => o.renderOrder = 7); af.traverse(o => o.renderOrder = 7); world.add(av, af);
       // 磁場：沿著軸穿過球管，越強越多條
       const bs = []; for (let i = 0; i < 13; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.4) / 13) * 9.4, ar = P.arrow(0x3f86e0, 0.11); ar.position.y = 0; bs.push({ ar, x: Math.cos(a) * q, y: Math.sin(a) * q }); world.add(ar); }
-      const tv = label("v", av.tip, { cls: "is-vec", dy: -12 }), tf = label("F", af.tip, { cls: "is-vec is-warn", dy: -12 }), tb = label("磁場 B", V(3.4, CY + 5, -13.5), { cls: "is-vec is-blue", dy: -4 });
+      const tv = label("v", av.tip, { cls: "is-vec", dy: -12,
+        axis:[0,(v,s,[x,y,z],start)=>[x+(v-start)*s.dir*Math.cos(s.th),y+(v-start)*Math.sin(s.th),z]] }), tf = label("F", af.tip, { cls: "is-vec is-warn", dy: -12 }), tb = label("磁場 B", V(3.4, CY + 5, -13.5), { cls: "is-vec is-blue", dy: -4,
+        axis:[1,(v,s,[x,y,z],start)=>[x,y,z-9*(v-start)]] });
       part("亥姆霍茲線圈", V(-9.2, CY + 8.4, 5.3)); part("玻璃球管（低壓氣體）", V(5.2, CY + 5.6, 2)); part("粒子槍", V(0, CY + gy, 0), { dy: 24 }); part("線圈電流", V(-6, 5, 6.7), { dy: 18 }); part("加速電壓", V(6, 5, 6.7), { dy: 18 });
       const pts = Array.from({ length: N }, () => V(0, 0, 0)), a = V(0, 0, 0), b = V(0, 0, 0);
       let lastKey = "";
@@ -164,7 +166,7 @@
       // 三個指南針：兩端與管子外側
       const comp = [-1, 0, 1].map(() => { const g = grp(P.compass(1.75), at(cyl(0.3, Y - 1, M.steel(), 14), 0, -(Y - 1) / 2 - 0.1, 0), at(cyl(1.7, 0.6, M.dark(), 30), 0, -Y + 0.7, 0)); world.add(g); return g; });
       const tN = label("N", V(0, 0, 0), { cls: "is-red is-text" }), tS = label("S", V(0, 0, 0), { cls: "is-blue is-text" });
-      const tag = part("線圈", V(0, Y + 3, 0)); part("霍爾探棒", tip, { dy: 26 }); part("特斯拉計", V(14, 6.4, 12)); part("直流電源", V(-14, 7.4, 12)); part("指南針（白色端是 S）", comp[1], { dy: 26 });
+      const tag = part("線圈", V(0, Y + 3, 0)); label("霍爾探棒", tip, { cls:"is-text", dy: 26,axis:[5,v=>[v,Y,0]] }); part("特斯拉計", V(14, 6.4, 12)); part("直流電源", V(-14, 7.4, 12)); part("指南針（白色端是 S）", comp[1], { dy: 26 });
       const run = []; for (let i = 0; i < 34; i++) { const s = P.glow(0xffe27a, 1.05, 0.95); s.renderOrder = 7; world.add(s); run.push(s); }
       const m4 = new T.Matrix4(), q = new T.Quaternion(), up = V(0, 1, 0), a = V(0, 0, 0), b = V(0, 0, 0), one = V(1, 1, 1); let flow = 0, bore = false;
       function wind(s) {
@@ -253,7 +255,8 @@
       // 磁力線、法線、切割速度
       const bs = []; for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { const r = P.arrow(0x3f86e0, 0.1); bs.push({ r, y: y * 3.1, z: z * 4 }); world.add(r); } bs.sort((p, q) => Math.abs(p.y) + Math.abs(p.z) - Math.abs(q.y) - Math.abs(q.z));
       const nv = P.arrow(0x1f9a5e, 0.17), vv = [P.arrow(0xffffff, 0.15), P.arrow(0xffffff, 0.15)]; world.add(nv, ...vv); const flow = runners(k, rot, curve, 16, 1.7);
-      const tn = label("法線 n̂", nv.tip, { cls: "is-green is-text", dy: -14 }), tv = label("v", vv[0].tip, { cls: "is-vec" }), t0 = label("中性面：電流是零", V(0, Y + GEN.a + 3.6, 0), { cls: "is-warn is-text" }); label("磁場 B", V(-4.4, Y - 3.1, 4), { cls: "is-blue is-text", dy: 18 });
+      const tn = label("法線 n̂", nv.tip, { cls: "is-green is-text", dy: -14 }), tv = label("v", vv[0].tip, { cls: "is-vec" }), t0 = label("中性面：電流是零", V(0, Y + GEN.a + 3.6, 0), { cls: "is-warn is-text" }); label("磁場 B", V(-4.4, Y - 3.1, 4), { cls: "is-blue is-text", dy: 18,
+        axis:[1,(v,s,[x,y,z],start)=>[x+7*(v-start),y,z]] });
       part("線圈（電樞）", V(0, Y + GEN.a + 0.8, 0)); part("滑環", V(0, Y + 1.9, 14.2)); part("電刷", V(2.8, Y - 4, 11.4), { side: 1 }); part("搖把", V(0, Y + 5, -14)); part("檢流計（零在中間）", V(-15, 10, 15)); part("燈泡", V(18.5, 8, 14)); part("磁極 N", V(-9.6, Y + 4.6, 3)); part("磁極 S", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0); let ph = 0;
       return {
@@ -300,7 +303,7 @@
       const drum = grp(cyl(2.4, 2.6, M.darkwood(), 40), at(cyl(2.8, 0.4, M.iron(), 40), 0, 1.4, 0), at(cyl(2.8, 0.4, M.iron(), 40), 0, -1.4, 0)); drum.rotation.x = Math.PI / 2; drum.position.z = -15; rot.add(drum); const cord = P.link(0.09, M.tint(0xe9e2d0, 0.8)), load = grp(cyl(1, 1, M.brass(), 40), at(P.torus(0.5, 0.13, M.steel(), 24), 0, 0.85, 0)); world.add(cord, load);
       const F = [P.arrow(0xe0483a, 0.24), P.arrow(0xe0483a, 0.24)], I = [P.arrow(0xffc93a, 0.17), P.arrow(0xffc93a, 0.17)], bs = [-3.1, 0, 3.1].map(y => { const r = P.arrow(0x3f86e0, 0.1); r.set(V(-6.9, Y + y, -4), V(6.9, Y + y, -4)); return r; }); world.add(...F, ...I, ...bs);
       const tF = F.map(f => label("F", f.tip, { cls: "is-vec is-red", dy: 0, side: 1 })), tI = label("I", I[0].tip, { cls: "is-vec is-warn", dy: -12 }), t0 = label("電刷碰到縫隙：電流正在換向", V(0, Y + 4.4, 11), { cls: "is-warn is-text" }); label("磁場 B", V(-3, Y - 3.1, -4), { cls: "is-blue is-text", dy: 16 });
-      part("換向器（兩個半環）", V(0, Y + 2.2, 11.1)); part("電刷", V(3, Y - 4, 11.1), { side: 1 }); part("線圈", V(0, Y + 1, -GEN.b), { dy: -30 }); part("負載", load, { dy: 30 }); part("絞盤", V(0, Y + 2.8, -15)); part("磁極 N", V(-9.6, Y + 4.6, 3)); part("磁極 S", V(9.6, Y + 4.6, 3));
+      part("換向器（兩個半環）", V(0, Y + 2.2, 11.1)); part("電刷", V(3, Y - 4, 11.1), { side: 1 }); part("線圈", V(0, Y + 1, -GEN.b), { dy: -30 }); label("負載", load, { cls:"is-text", dy: 30,axis:[1,(v,s,[x,y,z],start)=>[x,y-25*(v-start),z]] }); part("絞盤", V(0, Y + 2.8, -15)); part("磁極 N", V(-9.6, Y + 4.6, 3)); part("磁極 S", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0);
       return {
         update(s) {
@@ -343,7 +346,8 @@
       const bs = [-3.4, 0, 3.4].map(z => { const r = P.arrow(0x3f86e0, 0.12); r.set(V(-9.6, Y - 3.4, z), V(9.6, Y - 3.4, z)); world.add(r); return r; });
       const fB = P.arrow(0x3f86e0, 0.22), fI = P.arrow(0xffc93a, 0.22), fF = P.arrow(0xe0483a, 0.32); world.add(fB, fI, fF); fI.traverse(o => { o.renderOrder = 8; if (o.material) { o.material = o.material.clone(); o.material.depthTest = false; } });
       const run = Array.from({ length: 14 }, () => { const s = P.glow(0xffe27a, 1.9, 0.95); world.add(s); return s; });
-      const tF = label("F", fF.tip, { cls: "is-vec is-red", dy: -14 }), tI = label("I", fI.tip, { cls: "is-vec is-warn", dy: -14 }); label("B", fB.tip, { cls: "is-vec is-blue", dy: -14 }); const tA = label("θ", V(0, 0, 0), { cls: "is-text" });
+      const tF = label("F", fF.tip, { cls: "is-vec is-red", dy: -14 }), tI = label("I", fI.tip, { cls: "is-vec is-warn", dy: -14 }); label("B", fB.tip, { cls: "is-vec is-blue", dy: -14 }); const tA = label("θ", V(0, 0, 0), { cls: "is-text",
+        axis:[1,v=>[4.4*Math.cos(v*DEG/2),Y,-4.4*Math.sin(v*DEG/2)]] });
       part("銅棒", V(0, Y, 0), { dy: 28 }); part("量角轉盤", V(-7, top + 0.8, 4)); part("電子秤", V(10, 1.7, 7.6), { dy: 24 }); part("磁鐵 N", V(-13.2, 19, 2)); part("磁鐵 S", V(13.2, 19, 2));
       const a = V(0, 0, 0), b = V(0, 0, 0), o = V(0, Y, 0);
       return {
@@ -400,7 +404,8 @@
       const trail = P.path(200, 0.16, M.flat(0xffe27a)), f = P.arrow(0xff7a1a, 0.18), kin = P.link(0.2, M.flat(0x1f9a5e)); world.add(trail, f, kin);
       const plane = new T.Mesh(new T.PlaneGeometry(W, D), new T.MeshBasicMaterial({ color: 0x35c6b4, transparent: true, opacity: 0.17, side: T.DoubleSide, depthWrite: false, toneMapped: false })); plane.rotation.x = -Math.PI / 2; plane.userData.shadow = false; plane.userData.free = true; plane.renderOrder = 4; world.add(plane);
       const p1 = P.path(60, 0.12, M.flat(0xf2f2f2)), p2 = P.path(60, 0.12, M.flat(0xb06be0)), flag = grp(at(cyl(0.12, 4, M.steel(), 10), 0, 2, 0), at(box(1.9, 1.2, 0.1, M.red(), 0), 1, 3.3, 0)); world.add(p1, p2, flag);
-      const tQ = S.map(b => label("", b, { cls: "is-text", dy: -34 })), tK = label("K", V(0, 0, 0), { cls: "is-green is-text", side: 1 }), tE = label("總能量的高度 U + K", V(-W / 2 + 6, 0, D / 2), { cls: "is-text" }), tB = label("B", flag, { cls: "is-text" }); flag.userData.tag = V(0, 4.4, 0); label("試驗電荷", puck, { cls: "is-warn is-text", dy: 24 });
+      const tQ = S.map((b,i) => label("", b, { cls: "is-text", dy: -34,
+        axis:[i,(v,s,[x,y,z],start)=>[x,y+1.8*(v-start),z]] })), tK = label("K", V(0, 0, 0), { cls: "is-green is-text", side: 1 }), tE = label("總能量的高度 U + K", V(-W / 2 + 6, 0, D / 2), { cls: "is-text" }), tB = label("B", flag, { cls: "is-text" }); flag.userData.tag = V(0, 4.4, 0); label("試驗電荷", puck, { cls: "is-warn is-text", dy: 24 });
       part("顏色：紅＝電位高，藍＝電位低", V(-14, H0 + 1, D / 2), { dy: 26 }); part("綠線：電位等於零", V(0, H0, -D / 2)); part("黑線：等位線", V(14, H0 + 1, D / 2), { dy: 26 });
       let key = ""; const X = x => (x - 0.6) * POT.k, Z = y => (y - 0.3) * POT.k, a = V(0, 0, 0), b = V(0, 0, 0); let st = null;
       const hAt = (x, y) => tall(st.q * st.at(x, y));

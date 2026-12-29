@@ -36,6 +36,10 @@
     const gap=w<390?16:22;
     for(const p of visible){
       const {i,cx,cy,nw,nh,limits}=p,old=prior[i],choices=p.choices=[];
+      // A one-tick turn must not trade places with a neighbouring dial.
+      // Relax the tether on a new camera angle or a long displacement.
+      const follow=old&&p.axis!=null&&old.axis===p.axis&&old.nw===nw&&old.nh===nh&&
+        Math.hypot(old.cx-cx,old.cy-cy)<Math.min(w,h)*.09;
       const x0=4+nw/2,x1=w-x0,y0=4+nh/2,y1=h-y0;
       const known=new Set();
       function offer(u,v){
@@ -49,11 +53,11 @@
         let cost=Math.abs(length-gap)+.012*Math.max(0,length-w*.17)**2;
         if(old&&old.nw===nw&&old.nh===nh){
           const jump=Math.hypot(old.l-l,old.t-t);
-          cost+=Math.min(35,.56*jump);
+          cost+=follow?Math.min(1150,jump*6):Math.min(35,.56*jump);
         }
         if(limits){
           const loss=Math.max(0,limits[0]-x,x-limits[2])+Math.max(0,limits[1]-y,y-limits[3]);
-          if(loss>0)cost+=Math.min(1950,loss*12+100);
+          if(loss>0)cost+=follow?Math.min(1950,loss*12):Math.min(1950,loss*12+100);
         }
         for(const a of visible)
           if(a.cx>=l-9&&a.cx<=r+9&&a.cy>=t-9&&a.cy<=b+9)cost+=5200;
@@ -63,7 +67,7 @@
           const area=clamp(nw*nh/(w*h)*32,1,2.1);
           cost+=(w<460?120:71)*area*cover(l-2,t-2,r+2,b+2);
         }
-        choices.push({i,l,r,t,b,cx,cy,ax,ay,cost,nw,nh});
+        choices.push({i,l,r,t,b,cx,cy,ax,ay,cost,nw,nh,axis:p.axis});
       }
       if(old&&old.nw===nw&&old.nh===nh)offer(old.l+nw/2,old.t+nh/2);
       for(const d of [gap,gap+29,gap+60])for(const sign of [-1,1]){
@@ -342,7 +346,7 @@
     if(!spec.volume)return null;
     let scene=null,model=null,frame=null,render=0,disposed=false,open=false,locked=false,show=true;
     let az=0,elevation=0,zoom=1,observer=null,gesture=null,reset=true,changed=true,total=0;
-    let grip=null,range=null,lookAt=null;
+    let grip=null,range=null,lookAt=null,cancelled=false;
     const tab=custom?.tab||button(bar,"chip model-switch","立体装置",()=>toggle(!open),"volume");
     const panel=el("section","volume",null);
     const top=el("div","volume-top",panel);
@@ -508,8 +512,13 @@
         }
         return nearest;
       }
+      // Do not activate the original marker on release after Escape.
+      windowBox.addEventListener("click",e=>{
+        if(cancelled&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+      },true);
       windowBox.addEventListener("pointerdown",e=>{
         if(grip){e.stopPropagation();return;}
+        cancelled=false;
         if(gesture||!model||!show||locked||!e.isPrimary||e.button!==0||!scene)return;
         const part=hit(e);
         if(!part?.kind)return;
@@ -518,14 +527,18 @@
         const op=grab(part);
         if(!op)return;
         e.stopPropagation();e.preventDefault();
-        grip={id:e.pointerId,x:e.clientX,y:e.clientY,guide,op,moved:false,range,at:model.camera.at,tool:frame.controls.get(part.key)};
+        const anchor=markers.children[model.parts.indexOf(part)];
+        grip={id:e.pointerId,part,anchor,x:e.clientX,y:e.clientY,guide,op,moved:false,range,at:model.camera.at,tool:frame.controls.get(part.key)};
         windowBox.setPointerCapture(e.pointerId);
         line.setAttribute("d","M"+guide.track.map(p=>p.join(",")).join(" L")+(guide.pad?" Z":""));
         line.classList.toggle("pad",guide.pad);
         drawn([guide.start.x,guide.start.y]);
         windowBox.classList.add("holding-part");
+        op.locate?.(overlay,guide,e.clientY-windowBox.getBoundingClientRect().top);
+        document.addEventListener("keydown",escapeGrip,true);
+        window.addEventListener("blur",cancelGrip);
         feedback.textContent="";
-        meter.textContent=frame.reading||part.label;
+        if(!custom)meter.textContent=frame.reading||part.label;
       },true);
       function trace(e,finish=false){
         if(!grip||e.pointerId!==grip.id)return;
@@ -545,9 +558,9 @@
       function endGrab(e){
         if(!grip||e.pointerId!==grip.id)return;
         if(e.type==="pointerup")trace(e,true);
-        const g=grip;grip=null;windowBox.classList.remove("holding-part");
+        const g=grip;grip=null;releaseGrip();
         if(e.type!=="pointerup"||!g.moved)g.op.cancel();
-        if(e.type==="pointerup"&&!g.moved)interact(g.tool);
+        if(e.type==="pointerup"&&!g.moved)interact(g.tool,g.part,g.anchor);
         meter.textContent="";feedback.textContent="";schedule();
       }
       for(const type of ["pointerup","pointercancel","lostpointercapture"])windowBox.addEventListener(type,endGrab);
@@ -590,7 +603,7 @@
           const p=model.parts[i];if(!p)return;
           if(custom?.inspect){custom.inspect(i);return;}
           const tool=frame.controls.get(p.key);
-          if(tool?.apply&&!locked)interact(tool,p);
+          if(tool?.apply&&!locked)interact(tool,p,node);
         },"part-"+i);
         const [x,y,z]=scene.project(part.at);
         node.hidden=z>1||z< -1||x<0||x>1||y<0||y>1;
@@ -605,12 +618,12 @@
           node.removeAttribute("aria-label");
           delete node.dataset.short;
         }
-        custom?.decorate?.(node,i,part);
         if(text!==fullText){
           node.title=part.label;
           node.dataset.short="true";
           node.setAttribute("aria-label",text+" · "+part.label);
         }
+        custom?.decorate?.(node,i,part);
         // Leave room beyond the label for the entire stroke. This matters
         // for a tiny control near the edge of a phone screen.
         let limits;
@@ -623,7 +636,7 @@
           }
         }
         if(!direct&&node.childElementCount)showDirection(node,null);
-        return {i,node,cx:x*w,cy:y*h,limits};
+        return {i,node,cx:x*w,cy:y*h,limits,axis:part.lessonAxis};
       });
       while(markers.children.length>targets.length)markers.lastChild.remove();
       for(const t of targets){t.nw=t.node.offsetWidth;t.nh=t.node.offsetHeight;}
@@ -661,11 +674,22 @@
     function schedule(){
       if(!disposed&&open&&scene&&!render)render=requestAnimationFrame(draw);
     }
+    function escapeGrip(e){
+      if(grip&&e.key==="Escape"){
+        e.preventDefault();e.stopImmediatePropagation();cancelGrip();
+      }
+    }
+    function releaseGrip(){
+      document.removeEventListener("keydown",escapeGrip,true);
+      window.removeEventListener("blur",cancelGrip);
+      windowBox.classList.remove("holding-part");
+    }
     function cancelGrip(){
       if(!grip)return;
       const g=grip;
       grip=null;
-      windowBox.classList.remove("holding-part");
+      cancelled=true;
+      releaseGrip();
       if(windowBox.hasPointerCapture(g.id))windowBox.releasePointerCapture(g.id);
       meter.textContent="";feedback.textContent="";
       if(!disposed)g.op.cancel();

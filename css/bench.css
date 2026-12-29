@@ -1541,7 +1541,7 @@ body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
     width:100%;min-width:0;min-height:44px;gap:5px;white-space:normal;text-wrap:balance;
     background:color-mix(in srgb,var(--accent) 4%,var(--panel-solid));border-color:transparent
   }
-  .moments-row:has(.lesson-model) .guide-toggle[aria-pressed=true]{
+  .moments .moments-row:has(.lesson-model) button.guide-toggle[aria-pressed=true]{
     background:var(--accent);color:var(--on-accent)
   }
   .moments-steps { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px }
@@ -1568,4 +1568,93 @@ body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
   body.stage-only .stage-dock .sim-readouts>.readout:is(.is-text,:only-child,:nth-child(odd):last-child){
     grid-column:1/-1
   }
+}
+
+/* A projected grip has a separate preview. Its readout belongs to the
+   draft until release, including on a tiny screen with the sidebar shut. */
+.board-volume .model-reading,.lab3d .model-reading {
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:6;
+  width:max-content;max-width:calc(100% - 16px);border-radius:9px;
+  color:#c6ffef;background:#09292ff2;border:1px solid #65dabc;
+  pointer-events:none;padding:6px 11px;font-size:.93rem;line-height:1.38;
+  font-weight:700;font-variant-numeric:tabular-nums;text-align:center;overflow-wrap:anywhere;
+}
+.board-volume .model-reading:empty,.lab3d .model-reading:empty{display:none}
+/* A two-tone track and a diamond for the recorded position. The draft
+   remains a separate value so exponents stay attached to their units. */
+.grip-guide .rail-marks {stroke-linejoin:round;stroke-linecap:round;fill:none}
+.grip-guide .rail-shadow {stroke:#062e33;stroke-width:5;opacity:.84}
+.grip-guide .rail-stop {stroke:#c2faf0;stroke-width:3}
+.grip-guide .rail-first {stroke:#142b32;stroke-width:2;fill:#ffd38a}
+:is(.board-volume,.lab3d) .model-reading:not(:empty) {
+  display:flex;justify-content:center;flex-wrap:wrap;align-items:baseline;
+  column-gap:.6em;row-gap:.06em;box-sizing:border-box;line-height:1.32;
+  padding:7px 12px;box-shadow:0 3px 14px #001a2233;
+}
+:is(.board-volume,.lab3d) .model-reading.rail-below {top:auto;bottom:8px}
+.model-reading :is(.grip-origin,.grip-next) {max-width:100%;overflow-wrap:anywhere}
+.model-reading .grip-label {color:#e5f4f5;font-size:.9em}
+.model-reading .grip-origin {color:#ffe0a2}
+.model-reading .grip-next {color:#a8ffdf}
+.model-reading .grip-next:empty {display:none}
+.lesson-adjust {
+  box-sizing:border-box;background:#102536;color:#f2f9ff;
+  width:min(378px,calc(100vw - 24px));max-height:calc(100svh - 28px);
+  overflow:auto;margin:auto;padding:18px;border:1px solid #58798e;border-radius:17px;
+  box-shadow:0 22px 72px #040c17a3;font:inherit;line-height:1.45
+}
+.lesson-adjust::backdrop{background:#0716239e}
+.lesson-adjust header,.lesson-adjust footer,.lesson-adjust .axis-ends{
+  display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap
+}
+.lesson-adjust strong{font-size:1.06rem}
+.lesson-adjust output{font-weight:750;color:#acffde;font-size:1.12rem;font-variant-numeric:tabular-nums}
+.lesson-adjust .axis-name,.lesson-adjust .axis-ends{font-size:.92rem;margin:4px 0 0;color:#d2e3f1}
+.lesson-adjust button{
+  font:inherit;font-weight:650;border-radius:10px;border:1px solid #7290a5;color:#f6fbff;background:#19384c;
+  min-height:44px;min-width:44px;padding:7px 12px;cursor:pointer;overflow-wrap:anywhere
+}
+.lesson-adjust .axis-controls {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:11px;margin-top:18px}
+.lesson-adjust .axis-controls button{font-size:1.2rem;padding:0}
+.lesson-adjust input {width:100%;min-width:0;margin:0;align-self:center;cursor:pointer;accent-color:#76edc7}
+.lesson-adjust .axis-options {display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
+.lesson-adjust .axis-options button {flex:1 0 auto;max-width:100%}
+.lesson-adjust button:disabled{opacity:.52;cursor:default}
+.lesson-adjust button[aria-pressed=true]{background:#174b48;color:#abffe3;border-color:#73e9c2}
+.lesson-adjust footer{margin-top:22px;justify-content:flex-end;gap:9px}
+.lesson-adjust footer button{min-width:90px}
+.lesson-adjust button[data-action=apply]{background:#8cf2d0;color:#0d2b30;border-color:#8cf2d0}
+.lesson-adjust :focus-visible,.board-volume .marks button:focus-visible,.lab3d [data-axis]:focus-visible{outline:3px solid #ffd989;outline-offset:2px}
+
+.lab3d .grip-guide{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+.lab3d.holding-part .grip-guide{display:block;filter:drop-shadow(0 1px 2px #051426ea)}
+.lab3d.holding-part :is(.lab3d-labels,.lab3d-leaders,.lab3d-tip,.lab3d-hero){visibility:hidden}
+.lab3d .lab3d-tag:disabled{opacity:1;pointer-events:none}
+.lab3d button.lab3d-tag[data-axis] {
+  touch-action:none;pointer-events:auto;cursor:grab;
+  border:1px solid #78ddc2;border-radius:9px;background:#0e393e;
+  color:#beffed;min-height:36px;padding:4px 9px;min-width:42px;
+  font:650 .85rem/1.2 var(--font-sans,system-ui);box-shadow:0 2px 6px #00172630;
+}
+.lab3d button.lab3d-tag[data-axis]:hover {background:#16545a}
+.lab3d button.lab3d-tag[data-axis]::before {
+  content:"";display:inline-block;box-sizing:border-box;width:9px;height:9px;vertical-align:1px;
+  border:2px solid #97ffe2;margin-right:6px;border-radius:2px;transform:rotate(45deg)
+}
+@media(max-width:620px){
+  .lab3d button.lab3d-tag[data-axis]{padding:4px 7px;font-size:.82rem}
+}
+
+/* Both renderers use the same compact view controls, including at 320px. */
+.lab-sim .orbit-control,.lab-sim.is-3d:has([data-axis]) .orbit-default{display:none}
+.lab-sim.is-3d:has([data-axis]) .orbit-control{display:inline}
+@media(max-width:430px) {
+  .lab-sim.is-path .view3d-bar .view3d-seg button{font-size:.86rem;min-height:36px;padding-inline:9px}
+  .lab-sim.is-path .view3d-bar button.view3d-menu,.lab-sim.is-path .view3d-bar button.view3d-parts{
+    min-height:42px;font-size:.84rem;padding-inline:7px
+  }
+}
+@media(max-width:345px) {
+  .lab-sim.is-path .view3d-bar{column-gap:4px;padding-inline:5px}
+  .lab-sim.is-path .view3d-bar .view3d-seg button{padding-inline:6px}
 }
