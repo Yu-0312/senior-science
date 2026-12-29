@@ -676,7 +676,7 @@
     panel.addEventListener("close", () => panel.remove(), { once: true });
     panel.showModal();
   }
-  function investigation(parent, task, baseline, report, c, origin) {
+  function investigation(parent, task, baseline, report, c, firstFrame) {
     const { question, hint, rule, titles } = task;
     const box = el("div", "study-focus", parent);
     const head = el("div", "study-pair", box);
@@ -684,7 +684,7 @@
     const axes = el("div", "study-meters", box);
     let currentFrame;
     const inspect = btn(box, "study-open", "2枚を見比べる", () => {
-      if (currentFrame) inspectPair(box, task.titles, [origin, currentFrame.image], body => {
+      if (currentFrame) inspectPair(box, task.titles, [currentFrame.origin, currentFrame.image], body => {
         const meters = el("div", "study-meters", body);
         bars(meters, task, baseline.cells, currentFrame.cells);
         PL.subscripts?.(say("p", "study-frame-question", body, task.question));
@@ -751,9 +751,10 @@
     }
     return row => {
       currentFrame = null;
+      const origin = firstFrame();
       if (origin && row && canInspect()) {
         const image = still(c);
-        if (image) currentFrame = { image, cells: row.cells };
+        if (image) currentFrame = { origin, image, cells: row.cells };
       }
       inspect.hidden = !currentFrame;
       bars(axes, task, baseline.cells, row?.cells);
@@ -1249,18 +1250,22 @@
           say("p", "study-legacy", area, "以前の記録とは項目名が異なるため、同じ設定で A を再現します。元の記録はそのままです。");
         }
       }
-      // Some questions use the first observation instead of the previous
-      // one. Restore its original sample, then leave the bench as it was.
-      let firstFrame;
-      if (task) {
-        if (frames.has(baseline)) firstFrame = frames.get(baseline);
-        else if (current?.i === task.ref) firstFrame = still(c);
-        else {
-          const previous = current;
-          apply(c, items[task.ref], baseline.samples);
+      // A restored page can mount on a wider canvas before the study
+      // layout settles. Wait until B is selected before reconstructing A.
+      // Save the original recorded samples, never stretch a photograph
+      // taken at another size to force the split view to line up.
+      const originalFrame = task && frames.get(baseline);
+      let firstFrame = originalFrame;
+      function recallFirst() {
+        if (!task || originalFrame || !canInspect()) return;
+        if (current?.i === task.ref && current.item === items[task.ref]) {
           firstFrame = still(c);
-          if (previous) apply(c, previous.item, previous.samples);
+          return;
         }
+        // The caller immediately applies B. Restore A from the notebook,
+        // including any random sample, without editing the saved readings.
+        apply(c, items[task.ref], baseline.samples);
+        firstFrame = still(c);
       }
       const fringe = () => c.id === "double-slit" && c.canvases?.find(cv => typeof cv.state?.at === "function")?.state;
       // 強度函式直接讀取當下的控制項，所以必須在切換前先取樣。
@@ -1295,12 +1300,13 @@
         verdict.textContent = msg;
         verdict.classList.toggle("is-solved", ok);
         ready();
-      }, c, firstFrame);
+      }, c, () => firstFrame);
       if (compare) compare(null);
       const preview = el("div", null, area);
       function choose(j, b, picked = items[j]) {
         if (buttons.hidden) return;
         for (const option of buttons.children) option.setAttribute("aria-pressed", String(option === b));
+        if (j === i) recallFirst();
         const measured = pick(j, picked);
         adjust?.(j, picked);
         function show(row) {

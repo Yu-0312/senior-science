@@ -103,6 +103,10 @@ async function test(browser) {
   // Scrolling to the prediction must leave both evidence and slider usable.
   const frozen = await book(id), open = q(".study-open"), curtain = q(".study-curtain");
   assert(!await open.isVisible());
+  // On reload the first layout may be the regular lesson. Move to
+  // a new width before taking B, as happens when the study rail mounts.
+  await page.setViewportSize({width:392,height:760});
+  await page.evaluate(async()=>{for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);});
   await choose(2);
   const align = () => q(".study-focus").evaluate(async n => {
     n.scrollIntoView({ block: "start", behavior: "instant" });
@@ -123,6 +127,8 @@ async function test(browser) {
   assert(await q(".study-close").evaluate(n => n === document.activeElement));
   assert(!await curtain.isVisible());
   await layout("explore-photo");
+  const pairSizes=await q(".study-compare canvas:visible").evaluateAll(nodes=>nodes.map(c=>[c.width,c.height]));
+  assert.deepEqual(pairSizes[0],pairSizes[1],"restored A and current B must share a projection");
   await click(".study-frame-split");
   await curtain.press("ArrowRight");
   assert.equal(await curtain.inputValue(), "51");
