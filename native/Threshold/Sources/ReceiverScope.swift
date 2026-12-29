@@ -218,6 +218,8 @@ struct ReceiverScope: View {
                             inspect(min(input.count-1,max(0,Int(u*CGFloat(input.count)))))
                         }
                     }.accessibilityLabel("Electrons per pulse. " + row.summary)
+                } else if receiver.forecasting {
+                    Text("Prediction only · No scan").font(.callout).foregroundStyle(Color.secondaryInk)
                 } else {
                     Button(action:scan) {
                         Label("Scan at "+DarkMeter.volts(receiver.ticks),systemImage:"waveform.path")

@@ -34,7 +34,7 @@ struct FlightProbe {
         self.flight=flight
         self.position=position.isFinite ? min(1,max(0.01,position)) : 1
     }
-    var reach: Double { flight.energy > flight.barrier ? 1 : flight.position(0.5) }
+    var reach: Double { flight.reach }
     var reading: Reading {
         guard flight.energy > 0 else { return .beyond }
         let returns=flight.energy <= flight.barrier
@@ -179,6 +179,10 @@ struct SensorView: View {
                     Spacer()
                     Text(tube.setting.label).foregroundStyle(Color.secondaryInk)
                     Spacer()
+                    if let detail=flight.collectorWindow {
+                        MeshGauge(detail:detail)
+                        Spacer()
+                    }
                     Text(tube.preview ? "Preview" : "Recorded pulse")
                 }.font(.headline.monospacedDigit())
                 instrument

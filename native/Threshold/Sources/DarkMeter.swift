@@ -172,6 +172,44 @@ struct DarkMeter {
     var nearTurn: Bool {
         stage == .measure && Int(ceil(100 * Self.beam(.sodium,.blue).maximumEnergy)) == high
     }
+    var replayTip: String {
+        if dial.ticks == 0 { return "Look for the lightning bolt in the 0.00 V row. Which meter lights up?" }
+        return "Replay 0.00 V (2). The light stayed the same. Which meter came on?"
+    }
+
+    /// The next action and its explanation share a source of truth. A student
+    /// can make a new observation at any tick, including outside the interval.
+    struct Measurement {
+        let ticks: Int
+        let record: Bool
+        let oneBelow: Bool
+        let reason: String
+        var voltage: String { DarkMeter.volts(ticks) }
+        var cue: String {
+            if record { return "Record \(voltage) to narrow the gap." }
+            if oneBelow { return "Set \(voltage), one tick below the dark reading." }
+            return "Try the midpoint, \(voltage). Aim for a 0.01 V gap."
+        }
+    }
+    var measurement: Measurement? {
+        guard stage == .measure else { return nil }
+        let record = canMeasure && useful
+        let oneBelow = nearTurn && (!record || dial.ticks == high - 1)
+        let ticks = record ? dial.ticks : oneBelow ? high-1 : (low+high)/2
+        let reason: String
+        if canMeasure && !useful {
+            reason = "\(dial.voltage) is outside the gap. Only a reading between the two marks can narrow it."
+        } else if oneBelow {
+            reason = "The fastest electron starts with 0.395 eV. Each 0.01 V tick costs it 0.01 eV. Will it reach the mesh at \(Self.volts(ticks))?"
+        } else if record {
+            reason = "Predict the result at \(dial.voltage). A signal raises the lower limit. A dark meter lowers the upper limit."
+        } else if inviteSensor {
+            reason = "How much braking just stops the fastest electron? Halve the interval to find out."
+        } else {
+            reason = "A signal sets a lower limit. A dark meter sets an upper limit. Which will move on your next pulse?"
+        }
+        return Measurement(ticks:ticks,record:record,oneBelow:oneBelow,reason:reason)
+    }
     var canProbe: Bool { opened && current != nil && tube(emitter).flight != nil }
     var inviteSensor: Bool {
         canProbe && stage == .measure && !visitedSensor && sensorNote == nil &&
@@ -241,6 +279,27 @@ struct DarkMeter {
 struct Flight {
     let energy: Double
     let barrier: Double
+    var closestTime: Int { energy > barrier ? 100 : 50 }
+    var reach: Double { position(Double(closestTime)/100) }
+
+    /// Magnify near misses and arrivals within four percent of the stopping
+    /// voltage. Always map position to distance, irrespective of camera yaw.
+    struct CollectorWindow {
+        static let span = 0.04
+        let reach: Double
+        let arrived: Bool
+        func scaled(_ gapFraction: Double) -> Double {
+            min(1,max(0,1-(1-gapFraction)/Self.span))
+        }
+        var description: String {
+            arrived ? "Reached the mesh at 100%." :
+                "Turned at " + Flight.positionText(reach) + ". Fell short by " + Flight.positionText(1-reach) + " of the gap."
+        }
+    }
+    var collectorWindow: CollectorWindow? {
+        guard energy > 0, abs(energy-barrier) <= energy * CollectorWindow.span else { return nil }
+        return CollectorWindow(reach:reach,arrived:energy > barrier)
+    }
     var end: Double {
         guard energy > 0 else { return 0 }
         if energy <= barrier { return 2 * sqrt(energy) / barrier }

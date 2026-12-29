@@ -51,7 +51,7 @@ struct ModelGuide: View {
             note("Once the tubes open",
                  "Scrub a flight to trace the energy exchange. Compare flights aligns two recorded launches on one clock. Drag the time line to pin an instant for your report.")
             note("Catch a returning electron",
-                 "Choose Move sensor on a recorded pulse and drag the ring. Press L to hear the contacts or R to replay silently. Can you make two clicks merge? Compare here holds the ring in place across two voltages.")
+                 "Press S on a recorded pulse and drag the ring. Press L to hear the contacts or R to replay silently. Can you make two clicks merge? Compare here holds the ring in place across two voltages.")
             note("Use your evidence",
                  "Test both blue limits. Subtract the photon energies to predict the change in stopping voltage. Move the dashed band. Save & set moves the dial, then Scan takes a reading. Or measure without predicting and try a midpoint.")
             note("Keep the beacon",
@@ -106,6 +106,8 @@ struct ModelGuide: View {
             note("I    Inspect a tube", "Drag a tube to rotate. Double-click to reset. Select a part to learn what it does. After opening the tubes, press S on a recorded pulse to place the sensor.")
             note("E    Energy map", "In Mystery metal, explore the range between opposite readings.")
             note("B    Energy per photon", "In Guided lab, use 1–5 for the photon rate. Zoom to threshold to inspect the energy near the escape cost. This preview leaves your readings intact.")
+            note("T    Closest approach", "Select the small ruler beside the tube to pause the replay at its closest point to the mesh. The ruler magnifies the final 4% of the gap.")
+            note("V    Violet prediction", "Switch between predicting a cutoff and changing the voltage. The draft stays separate until you save it. Scan to make a measurement.")
             note("G    Scan map", "In Receiver, drag or use the arrows to move between measured voltages. Check one pulse across scans. Before the supply test, choose Replay to revisit a reading.")
             note("K    Compare flights", "Compare two launches and pin a moment. Inside Move sensor, K compares two pulses at the same sensor position.")
             note("H    Try a third color", "After signal recovery, choose a voltage where the two fitted lines disagree. One green pulse can rule out a line. Use a second pulse to check the other one.")

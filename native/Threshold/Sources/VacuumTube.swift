@@ -9,6 +9,7 @@ struct VacuumTube: View {
     let camera: BenchCamera
     let viewSize: CGSize
     var probeTime: Double? = nil
+    var aperture=1.0
 
     var body: some View {
         let layout = BenchProjection(viewSize,camera)
@@ -26,6 +27,11 @@ struct VacuumTube: View {
                 }
             }
             if tube.metal != nil {
+                if aperture < 1 {
+                    Canvas { g,_ in
+                        InstrumentArt(pen:g,view:layout).shutter(open:aperture)
+                    }
+                }
                 Glass(camera:camera,size:viewSize).equatable()
             }
         }.accessibilityHidden(true)
@@ -141,20 +147,35 @@ extension InstrumentArt {
             }
         }
     }
-    fileprivate func shutter() {
-        shell(-118,118,radius:34,.shadow,capped:false)
-        for i in -12...12 {
-            let x=Double(i)*8
-            if abs(i)<3 {continue}
-            rim(x,34,Color.ink.opacity(0.50),2.6,front:true)
-            rim(x+1.6,34,.white.opacity(0.13),0.9,front:true)
+    fileprivate func shutter(open:Double=0) {
+        // Nested sleeves fold into the collars. Each ridge stays on the
+        // projected cylinder, even if the observer rotates the apparatus.
+        let fraction=min(1,max(0,(open-0.12)/0.88))
+        let span=118*(1-fraction)
+        guard span>0.2 else { return }
+        for side in [-1.0,1.0] {
+            let end=side*118,edge=side*(118-span)
+            let a=min(edge,end),b=max(edge,end)
+            shell(a,b,radius:34,.shadow,capped:false)
+            let shrink=min(1,span/72)
+            for i in 3...12 {
+                let x=edge+side*Double(i)*8*(1-fraction)
+                rim(x,34,Color.ink.opacity(0.50),2.6*shrink,front:true)
+                rim(x+1.6*shrink,34,.white.opacity(0.16),0.9*shrink,front:true)
+            }
+            let lip=edge+side*min(2,span*0.09)
+            rim(lip,34,.ink,2*shrink,front:true)
+            rim(lip+side*2*shrink,34,Color.sea.opacity(0.30+0.48*fraction),1.4*shrink,front:true)
+            rim(end-8*side*shrink,34,.secondaryInk.opacity(0.65),1.4*shrink,front:true)
+            rail(a,b,34,0.51,.white.opacity(0.12),2)
+            rail(a,b,34,2.54,.black.opacity(0.25),2.5)
         }
-        for x in [-110.0,110.0] {
-            rim(x,34,Color(rgb:0x7bb5d1),1.6,front:true)
-            rim(x+2,34,.ink,1,front:true)
-        }
-        rail(-103,103,34,0.51,.white.opacity(0.12),2)
-        rail(-105,105,34,2.54,.black.opacity(0.25),2.5)
+        guard open<0.16 else { return }
+        var art=self
+        art.pen.opacity *= 1-open/0.16
+        art.lockBadge()
+    }
+    private func lockBadge() {
         let plate=p(0,0,35)
         dot(plate,16,Color(rgb:0x0c1b2a))
         ring(plate,16,.secondaryInk.opacity(0.5))
@@ -201,19 +222,34 @@ extension InstrumentArt {
             for j in -2...2 { light(p(-110,Double(j)*7,0),2.35,.sea) }
             return
         }
-        let reach=outcome == .returned ? flight.position(0.5) : 1
-        let x=220*reach-110
+        // Limit every luminous mark to its side of the collector axis.
+        // At 0.40 V only 2.58 model units separate the turn and the mesh.
+        let x=220*flight.reach-110
+        let mesh=p(110)
+        func clearance(_ q:CGPoint)->Double {
+            max(0,hypot(mesh.x-q.x,mesh.y-q.y)/unit-0.8)
+        }
         stroke(p(-110),p(x),tint.opacity(0.50),1.8)
         if outcome == .returned {
             stroke(p(x,11),p(x,-11),tint,1.8)
-            ring(p(x),7.8,tint.opacity(0.36))
+            if clearance(p(x))>8.5 { ring(p(x),7.8,tint.opacity(0.36)) }
         }
         for j in 1...12 {
             let t=max(0,fraction-Double(j)*0.014)
-            dot(p(220*flight.position(t)-110),2.6,tint.opacity((13-Double(j))/19))
+            let q=p(220*flight.position(t)-110)
+            dot(q,outcome == .returned ? min(2.6,clearance(q)) : 2.6,tint.opacity((13-Double(j))/19))
         }
         let head=p(220*flight.position(fraction)-110)
-        light(head,5.2,tint);ring(head,8.7,.white.opacity(0.35))
+        let room=clearance(head)
+        if outcome == .returned && room<21 {
+            let r=min(room,5.2)
+            glow(head,room,tint,0.64)
+            dot(head,r,tint)
+            dot(head,r*0.38,.white)
+            if room>9 { ring(head,8.7,.white.opacity(0.35)) }
+        } else {
+            light(head,5.2,tint);ring(head,8.7,.white.opacity(0.35))
+        }
     }
     fileprivate func reflections() {
         rail(-116,116,35,0.48,.white.opacity(0.25),2.6)

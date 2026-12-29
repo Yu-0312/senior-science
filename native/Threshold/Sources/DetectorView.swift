@@ -49,7 +49,7 @@ struct DetectorView: View {
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:lab,paused:paused || compare || inspection != nil || report || entry != nil,camera:$camera)
+                FlightView(lab:lab,paused:paused || compare || inspection != nil || report || entry != nil,camera:$camera) { lab.inspect(at:$0) }
                 instruments
             }
             VStack(alignment:.leading,spacing:12) {
@@ -241,16 +241,17 @@ struct DetectorView: View {
             HStack {
                 Button("0 V · Off") { lab.setVoltage(0) }
                 Spacer()
-                if lab.inviteSensor {
-                    Text("Electrical brake").foregroundStyle(Color.secondaryInk)
-                } else if lab.canProbe {
+                if stage == .measure {
+                    Button("Midpoint") { lab.midpoint() }.keyboardShortcut("m",modifiers:[])
+                        .help("Set the midpoint (M). Press Return to record.")
+                }
+                if lab.canProbe && !lab.inviteSensor {
+                    if stage == .measure { Spacer() }
                     Button(action: openSensor) {
-                        Label("Move sensor",systemImage:"scope").fontWeight(.semibold)
+                        Label(stage == .measure ? "Sensor" : "Move sensor",systemImage:"scope").fontWeight(.semibold)
                     }.foregroundStyle(Color.sea).keyboardShortcut("s",modifiers:[])
                         .help("Count crossings in the measured pulse (S)")
-                } else if stage == .measure {
-                    Button("Set midpoint") { lab.midpoint() }.keyboardShortcut("m",modifiers:[])
-                } else { Text("Electrical brake").foregroundStyle(Color.secondaryInk) }
+                } else if stage != .measure { Text("Electrical brake").foregroundStyle(Color.secondaryInk) }
                 Spacer()
                 Button("0.80 V · Full") { lab.setVoltage(80) }
             }.buttonStyle(.borderless).controlSize(.large).disabled(stage == .explain)
@@ -314,25 +315,23 @@ struct DetectorView: View {
             Text("Both meters were dark at 0.80 V. Which tube released electrons that turned back?")
                 .font(.headline).lineSpacing(2)
             if lab.corrected {
-                Text("Remove the brake. Which meter can now collect electrons under the same light?")
-                    .foregroundStyle(Color.orange)
+                Text(lab.replayTip).foregroundStyle(Color.amber)
             }
         case .measure:
-            Text("At 0.80 V the field turned back electrons from tube \(lab.source ?? ""). Blue light freed none from magnesium.")
+            Text("At 0.80 V, electrons from \(lab.source ?? "") turned back. Blue light freed none from magnesium.")
             if lab.scrub != nil {
                 Text(lab.flightTip).foregroundStyle(Color.secondaryInk)
-            } else if lab.nearTurn {
-                Text("The fastest electron starts with 0.395 eV. Each 0.01 V tick costs it 0.01 eV. Would one tick below the dark reading let it through?")
-            } else if lab.inviteSensor {
-                Text("Can one electron pass your sensor twice while the meter stays dark?")
-                Text("Choose Try sensor. Drag the ring from the collector toward the light.").foregroundStyle(Color.sea)
-            } else {
-                Text("Choose a tick between the readings. The ruler zooms in with each closer result.")
-                    .foregroundStyle(Color.secondaryInk)
+            } else if let plan=lab.measurement {
+                Text(plan.reason).foregroundStyle(Color.secondaryInk)
             }
             interval
-            Text(lab.useful ? "Record this test to tighten the interval." : "Aim for a gap of 0.01 V.")
-                .font(.callout).foregroundStyle(Color.sea)
+            if let plan=lab.measurement {
+                Text(plan.cue).font(.callout.weight(.semibold)).foregroundStyle(Color.sea)
+            }
+            if lab.inviteSensor {
+                Label("Optional · Can a single electron cross a sensor twice?",systemImage:"scope")
+                    .font(.callout).foregroundStyle(Color.secondaryInk)
+            }
         case .complete:
             interval
             if let pair=lab.pair {
@@ -408,31 +407,25 @@ struct DetectorView: View {
                         }.buttonStyle(ChoiceStyle(primary:lab.shots.count>1))
                     }
                 }
-            } else if !lab.canMeasure && stage == .measure {
-                if lab.inviteSensor {
-                    HStack {
+            } else if let plan=lab.measurement, !plan.record {
+                HStack {
+                    Button("Set " + plan.voltage) {
+                        lab.setVoltage(plan.ticks)
+                        announce("Set " + plan.voltage + ". Ready to record.")
+                    }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+                        .help(plan.cue)
+                    if lab.inviteSensor {
                         Button("Try sensor",action:openSensor)
-                            .buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut("s",modifiers:[])
+                            .buttonStyle(ChoiceStyle()).keyboardShortcut("s",modifiers:[])
                             .help("Move the sensor through the original pulse (S)")
-                        Button("Midpoint") { lab.midpoint() }
-                            .buttonStyle(ChoiceStyle()).keyboardShortcut("m",modifiers:[])
+                    } else if lab.canMeasure {
+                        Button("Record " + lab.dial.voltage) { recordPulse() }
+                            .buttonStyle(ChoiceStyle())
+                            .help("Add a reading outside the current interval")
                     }
-                } else if lab.nearTurn {
-                    HStack {
-                        Button("Midpoint") { lab.midpoint() }.buttonStyle(ChoiceStyle()).keyboardShortcut("m",modifiers:[])
-                        Button("One tick below") { lab.setVoltage(lab.high-1) }.buttonStyle(ChoiceStyle(primary:true))
-                            .help("Set one tick below the first dark reading, then record a pulse")
-                    }
-                } else {
-                    Button("Set midpoint") { lab.midpoint() }
-                        .buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut("m",modifiers:[])
                 }
             } else {
-            Button {
-                if lab.pulse(),let shot=lab.current {
-                    announce(shot.summary + (stage == .complete ? ". Stopping voltage found." : ""))
-                }
-            } label: {
+            Button(action:recordPulse) {
                 Label((lab.opened ? "Record at " : "Pulse both at ") + lab.dial.voltage,systemImage:"bolt.fill")
             }.buttonStyle(ChoiceStyle(primary:true)).disabled(!lab.canMeasure).keyboardShortcut(.defaultAction)
             }
@@ -441,7 +434,7 @@ struct DetectorView: View {
                 ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
                     Button("Tube " + c.rawValue) {
                         lab.diagnose(c)
-                        announce(lab.opened ? "Correct. The tubes are now open." : "Check the 460 nanometer, one times, zero volt row.")
+                        announce(lab.opened ? "Correct. The tubes are now open." : lab.replayTip)
                     }.buttonStyle(ChoiceStyle())
                     .keyboardShortcut(c == .a ? "a" : "b", modifiers:[])
                 }
@@ -458,6 +451,11 @@ struct DetectorView: View {
             } else {
                 Button("Continue receiver test") { lab.tuning=true }.buttonStyle(ChoiceStyle(primary:true))
             }
+        }
+    }
+    private func recordPulse() {
+        if lab.pulse(),let shot=lab.current {
+            announce(shot.summary + (stage == .complete ? ". Stopping voltage found." : ""))
         }
     }
     private func copyCard() {

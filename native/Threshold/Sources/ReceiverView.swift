@@ -5,29 +5,28 @@ struct ReceiverView: View {
     @Binding var lab: DarkMeter
     let report: () -> Void
     let announce: (String) -> Void
-    @State var offset: Int?
-    @State var drafting: Bool?
     @State private var reviewing=false
     @State private var testingGreen=false
-    private var lower: Int { lab.low + (offset ?? 0) }
     private var r: Beacon { lab.receiver }
     private var final: Bool { r.step == .finished }
     private var balancing: Bool { r.drift != nil }
-    private var placing: Bool {
-        r.step == .ceiling && r.estimate == nil && r.current != nil &&
-            (drafting ?? !r.hasVioletBounds)
-    }
+    private var placing: Bool { r.forecasting }
+    private var violet: Color { Beacon.Pulse.Source.violet.ink }
     private var title: String {
         switch r.step {
         case .separate: "Find the beacon."
-        case .ceiling: "Where does it fade?"
+        case .ceiling: placing ? "Predict the cutoff." : "Where does it fade?"
         case .balance: "Steady the signal."
         case .finished: "Signal recovered."
         }
     }
     private func move(_ ticks: Int) {
-        if r.step == .ceiling && ticks != r.ticks { drafting=false }
         lab.receiver.move(ticks)
+    }
+    private func switchTool(_ forecast:Bool) {
+        lab.receiver.showForecast(forecast)
+        announce(forecast ? "Predict violet. Move the dashed bracket below the traces." :
+            "Measure voltage. Set a voltage, then scan to test it.")
     }
     private func record() {
         if balancing {
@@ -40,7 +39,11 @@ struct ReceiverView: View {
         HStack(spacing:18) {
             VStack(spacing:12) {
                 ReceiverScope(receiver:$lab.receiver,announce:announce,scan:record)
-                control
+                if placing {
+                    forecastControl
+                } else {
+                    control
+                }
             }
             VStack(alignment:.leading,spacing:12) {
                 HStack {
@@ -107,7 +110,9 @@ struct ReceiverView: View {
                 }
             }
         case .ceiling:
-            Text("Both blue levels stopped between \(DarkMeter.volts(lab.low)) and \(DarkMeter.volts(lab.high)). Only pulses \(r.channelList) got through.")
+            if let evidence=r.blueFinding {
+                Text(evidence.replacingOccurrences(of:" V",with:"\u{00a0}V"))
+            }
             if let estimate=r.estimate {
                 Text("Your prediction   \(DarkMeter.volts(estimate)) – \(DarkMeter.volts(estimate+1))")
                     .font(.callout.bold().monospacedDigit()).foregroundStyle(Beacon.Pulse.Source.violet.ink)
@@ -115,13 +120,18 @@ struct ReceiverView: View {
                     Text("Same sodium, same escape cost. \(r.energyLabel) moves the blue limits by about \(projected-lab.low) ticks. Check where violet vanishes.")
                 }
             } else if placing {
-                Text("At \(r.wavelength) nm the change per photon is \(r.energyLabel). Drag the dashed mark to predict where violet stops. One tick costs 0.01 eV.")
-                VioletRuler(blue:lab.low,offset:$offset)
-                if offset != nil, let conflict=r.conflict(at:lower) {
+                Text("An electron needs the same energy to leave sodium. How much more braking can it overcome under \(r.wavelength) nm light?")
+                Label("\(r.energyLabel) per photon",systemImage:"diamond.fill").font(.headline).foregroundStyle(violet)
+                Text("Each tick costs 0.01 eV. Drag the violet bracket below the traces to shift the blue interval.")
+                if let lower=r.draftLower,let conflict=r.conflict(at:lower) {
                     Label(conflict,systemImage:"arrow.left.and.right").font(.callout).foregroundStyle(Color.amber)
+                } else if let tick=r.draftShift {
+                    Text("\(tick) ticks  ·  "+String(format:"%.2f eV",Double(tick)/100)+" more braking")
+                        .font(.headline.monospacedDigit()).foregroundStyle(violet)
                 }
-                Button("Measure without a prediction") { drafting=false }
+                Button("Measure without a prediction") { switchTool(false) }
                     .buttonStyle(.borderless).foregroundStyle(Color.sea)
+                    .keyboardShortcut("v",modifiers:[]).help("Return to the voltage dial (V). Your draft will be kept.")
             }
             if !placing {
                 if let lower=r.lastClear,let upper=r.firstDark {
@@ -129,13 +139,16 @@ struct ReceiverView: View {
                 } else if let last=r.lastClear {
                     Text("Violet still reaches the meter at "+DarkMeter.volts(last)+". Can you stop it?").foregroundStyle(Color.sea)
                 }
-                if r.estimate == nil, r.current != nil {
-                    Text(r.midpoint == nil
-                         ? "Try the highest brake to find a voltage with no signal."
-                         : "Test the middle of the gap. A hit moves the lower limit up. A miss moves the upper limit down.")
-                        .font(.callout).foregroundStyle(Color.secondaryInk)
-                    Button(offset == nil ? "Estimate violet cutoff" : "Refine estimate") { drafting=true }
-                        .foregroundStyle(Beacon.Pulse.Source.violet.ink)
+                if r.canForecast {
+                    if r.current != nil {
+                        Text(r.midpoint == nil
+                             ? "Try the highest brake to find a voltage with no signal."
+                             : "Test the middle of the gap. A hit moves the lower limit up. A miss moves the upper limit down.")
+                            .font(.callout).foregroundStyle(Color.secondaryInk)
+                    }
+                    Button(r.draftShift == nil ? "Estimate violet cutoff" : "Resume prediction") { switchTool(true) }
+                        .foregroundStyle(violet).keyboardShortcut("v",modifiers:[])
+                        .help("Switch to the prediction ruler (V). The dial will stay where it is.")
                 }
             }
         case .balance:
@@ -166,19 +179,18 @@ struct ReceiverView: View {
                 Label("View my report",systemImage:"doc.text")
             }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
         } else if placing {
-            if offset != nil, let tick=r.trial(for:lower) {
+            if let lower=r.draftLower, let tick=r.trial(for:lower) {
                 Button {
                     if lab.receiver.predictViolet(lower) {
-                        offset=nil
                         announce("Prediction saved. Scan at "+DarkMeter.volts(r.ticks)+" to test it.")
                     }
                 } label: {
                     Label("Save & set "+DarkMeter.volts(tick),systemImage:"diamond")
                 }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
             } else {
-                Label(offset == nil ? "Place your prediction" : "Revise your prediction",systemImage:"diamond")
+                Label(r.draftShift == nil ? "Place your prediction" : "Revise your prediction",systemImage:"diamond")
                     .frame(maxWidth:.infinity,minHeight:44)
-                    .foregroundStyle(offset == nil ? Color.secondaryInk : Color.amber)
+                    .foregroundStyle(r.draftShift == nil ? Color.secondaryInk : Color.amber)
             }
         } else if let tick=r.nextSetting(blueLow:lab.low,blueHigh:lab.high) {
             Button {
@@ -198,6 +210,22 @@ struct ReceiverView: View {
         }
     }
 
+    private var forecastControl: some View {
+        VStack(spacing:8) {
+            HStack {
+                Label("Predict only",systemImage:"diamond").bold().foregroundStyle(violet)
+                Spacer()
+                Text("Dial held at "+DarkMeter.volts(r.ticks))
+                    .font(.callout.monospacedDigit()).foregroundStyle(Color.secondaryInk)
+                Button { lab.receiver.draft(nil) } label: { Image(systemName:"arrow.counterclockwise") }
+                    .disabled(r.draftShift == nil).accessibilityLabel("Clear prediction")
+                    .help("Clear the draft. Recorded scans stay in the log.")
+            }
+            VioletRuler(blue:lab.low,offset:Binding(get:{ r.draftShift },set:{ lab.receiver.draft($0) }))
+        }.padding(14).panel(18)
+            .overlay(RoundedRectangle(cornerRadius:18).stroke(violet.opacity(0.42)))
+    }
+
     private var control: some View {
         let d=r.drift ?? 0
         return VStack(spacing:9) {
@@ -212,7 +240,7 @@ struct ReceiverView: View {
                         .disabled(r.ticks>=80-d).accessibilityLabel("Increase by 0.01 volts")
                 }
             }
-            EvidenceStrip(receiver:r,estimate:r.step == .ceiling ? r.estimate ?? (placing ? offset.map { lab.low+$0 } : nil) : nil)
+            EvidenceStrip(receiver:r,estimate:r.step == .ceiling ? r.estimate : nil)
             if !final {
                 Slider(value:Binding(get:{Double(r.ticks)},set:{move(Int($0.rounded()))}),in:0...80,step:1)
                     .accessibilityLabel("Voltage in hundredths of a volt").accessibilityValue(DarkMeter.volts(r.ticks))
@@ -225,9 +253,7 @@ struct ReceiverView: View {
                 } else {
                     Button("0 V") { move(0) }
                     Spacer()
-                    if placing && offset != nil {
-                        Button("Clear prediction") { offset=nil }
-                    } else if let midpoint=r.midpoint {
+                    if let midpoint=r.midpoint {
                         Button("Set midpoint") { move(midpoint) }.keyboardShortcut("m",modifiers:[])
                     } else {
                         Text("Marks show recorded scans").foregroundStyle(Color.secondaryInk)
@@ -289,14 +315,14 @@ private struct VioletRuler: View {
     var body: some View {
         VStack(spacing:7) {
             HStack {
-                Label(offset == nil ? "Drag" : "+\(value) ticks",systemImage:"arrow.left.and.right")
+                Label(offset == nil ? "Drag to shift" : "+\(value) ticks",systemImage:"arrow.left.and.right")
                 Spacer()
                 Text(interval)
             }.font(.callout.monospacedDigit().bold()).foregroundStyle(offset == nil ? .cyan : violet)
             GeometryReader { size in
                 let step = (size.size.width - 24) / CGFloat(80-blue)
                 Canvas { ctx,extent in
-                    let y=extent.height/2
+                    let y=16.0
                     let px=12+step*CGFloat(value)
                     let length=extent.width-24
                     ctx.fill(Path(CGRect(x:12,y:y-1,width:length,height:2)),with:.color(.white.opacity(0.25)))
@@ -305,6 +331,10 @@ private struct VioletRuler: View {
                         let h:CGFloat = tick%5 == 0 ? 14 : 6
                         let x = 12+step*CGFloat(tick)
                         ctx.fill(Path(CGRect(x:x-0.5,y:y-h/2,width:1,height:h)),with:.color(.white.opacity(0.68)))
+                        if tick%10 == 0 {
+                            ctx.draw(Text(tick == 0 ? "0" : "+\(tick)").font(.system(size:11,design:.rounded).bold())
+                                .foregroundColor(.secondaryInk),at:CGPoint(x:x,y:40))
+                        }
                     }
                     ctx.fill(Path(roundedRect:CGRect(x:12,y:y-11,width:step,height:22),cornerRadius:2),with:.color(.cyan))
                     let mark=Path(roundedRect:CGRect(x:px-5,y:y-15,width:step+10,height:30),cornerRadius:5)
@@ -316,13 +346,13 @@ private struct VioletRuler: View {
                     focused=true
                     set(Int(((drag.location.x-12)/step - 0.5).rounded()))
                 })
-            }.frame(height:38)
+            }.frame(height:48)
             HStack {
-                Text("Blue · \(DarkMeter.volts(blue))").foregroundStyle(.cyan)
+                Text("Blue · \(DarkMeter.volts(blue)) – \(DarkMeter.volts(blue+1))").foregroundStyle(.cyan)
                 Spacer()
-                Text("0.80 V")
+                Text("1 tick = 0.01 V")
             }.font(.caption.monospacedDigit()).foregroundStyle(Color.secondaryInk)
-        }.padding(10).background(Color.ink,in:RoundedRectangle(cornerRadius:12))
+        }.padding(8).background(Color.ink,in:RoundedRectangle(cornerRadius:12))
             .overlay { RoundedRectangle(cornerRadius:12).stroke(violet.opacity(focused ? 1 : 0.35)) }
             .focusable().focused($focused).focusEffectDisabled()
             .onMoveCommand { key in

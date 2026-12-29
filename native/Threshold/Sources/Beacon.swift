@@ -83,6 +83,8 @@ struct Beacon {
     private(set) var scans: [Scan] = []
     private(set) var ticks = 0
     private(set) var estimate: Int?
+    private(set) var draftShift: Int?
+    private var forecastMode: Bool?
     private(set) var stress: Stress?
     private(set) var attempts = 0
 
@@ -181,6 +183,25 @@ struct Beacon {
     var hasVioletBounds: Bool {
         firstDark != nil || lastClear != firstClear
     }
+    /// Only one ruler is live at a time. A draft is separate from a saved
+    /// prediction and survives inspecting a scan or returning to the tubes.
+    var canForecast: Bool { step == .ceiling && estimate == nil }
+    var forecasting: Bool { canForecast && (forecastMode ?? !hasVioletBounds) }
+    mutating func showForecast(_ show:Bool) {
+        if canForecast { forecastMode=show }
+    }
+    mutating func draft(_ shift:Int?) {
+        guard forecasting,let low=lastNoise else { return }
+        draftShift=shift.map { min(79-low,max(0,$0)) }
+    }
+    var draftLower: Int? {
+        guard let low=lastNoise,let draftShift,canForecast else { return nil }
+        return low+draftShift
+    }
+    var blueFinding: String? {
+        guard blueProven,let low=lastNoise,let high=firstClear else { return nil }
+        return "Both blue levels passed at \(DarkMeter.volts(low)). At \(DarkMeter.volts(high)) only pulses \(channelList) passed."
+    }
     // An admissible estimate need not be correct. Rule out only intervals
     // contradicted by the student's own measured endpoints.
     func conflict(at lower:Int) -> String? {
@@ -202,6 +223,8 @@ struct Beacon {
     @discardableResult mutating func predictViolet(_ lower: Int) -> Bool {
         guard let trial=trial(for:lower) else { return false }
         estimate=lower
+        draftShift=nil
+        forecastMode=nil
         move(trial)
         return true
     }
@@ -235,14 +258,20 @@ struct Beacon {
     mutating func move(_ value:Int) {
         guard step != .finished else { return }
         let range = drift.map { $0...(80-$0) } ?? 0...80
-        ticks=min(range.upperBound,max(range.lowerBound,value))
+        let next=min(range.upperBound,max(range.lowerBound,value))
+        if next != ticks && canForecast { forecastMode=false }
+        ticks=next
         if stress?.center != ticks { stress=nil }
     }
     @discardableResult mutating func scan() -> Bool {
-        guard current == nil, step == .separate || step == .ceiling else { return false }
+        guard !forecasting, current == nil, step == .separate || step == .ceiling else { return false }
         scans.append(sample(ticks))
         // Keep both ends of the simulated supply inside the physical dial.
-        if step == .balance { move(firstClear!) }
+        if step == .balance {
+            draftShift=nil
+            forecastMode=nil
+            move(firstClear!)
+        }
         return true
     }
     @discardableResult mutating func test() -> Bool {
