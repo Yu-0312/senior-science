@@ -45,6 +45,7 @@ function loadCurriculum() {
   const files = [
     "js/site-config.js",
     "js/missions/instruments.js",
+    "js/missions/field-index.js",
     "js/curriculum.js",
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -66,6 +67,7 @@ function loadCurriculum() {
     site: sandbox.window.PhysicsLabSite || {},
     qbank: sandbox.window.PhysicsLabQuestionBank || {},
     instruments: sandbox.window.PhysicsLabVolumes || new Map(),
+    fieldIndex: sandbox.window.PhysicsFieldIndex,
     scenes: loadScenes()
   };
 }
@@ -517,7 +519,7 @@ function resolveSiteUrl(site) {
    主流程
    --------------------------------------------------------------------------- */
 function main() {
-  const { curriculum, site, qbank, scenes, instruments } = loadCurriculum();
+  const { curriculum, site, qbank, scenes, instruments, fieldIndex } = loadCurriculum();
   if (!curriculum || !Array.isArray(curriculum.modules)) {
     console.error("找不到課程資料，請確認 js/curriculum.js 是否正常。");
     process.exit(1);
@@ -532,7 +534,18 @@ function main() {
   const ids = [...instruments.keys()].sort();
   if (fs.existsSync(worker)) {
     const src = fs.readFileSync(worker,"utf8");
-    const planar = ids.filter(id => !fs.existsSync(path.join(ROOT,"icons","field",id+".webp")));
+    // Both languages share /icons/field. A missing picture is a build
+    // error, never evidence that an experiment is meant to be planar.
+    // Verify files in the source build. The Japanese output may be
+    // generated in a temporary directory with no files beside it.
+    const art = path.join(ROOT, "icons", "field");
+    const planar = ids.filter(id => {
+      const entry = fieldIndex?.get(id);
+      if (typeof entry?.solid !== "boolean") throw Error("Missing field index entry for " + id);
+      if (zh && entry.solid && !fs.existsSync(path.join(art, id + ".webp")))
+        throw Error("Missing shared apparatus picture for " + id);
+      return !entry.solid;
+    });
     const next = src
       .replace(/const BENCH_IDS = \[[^;]*\];/, "const BENCH_IDS = " + JSON.stringify(ids) + ";")
       .replace(/const FIELD_PLANES = \[[^;]*\];/, "const FIELD_PLANES = " + JSON.stringify(planar) + ";");

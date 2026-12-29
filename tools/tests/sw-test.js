@@ -106,6 +106,15 @@ const marked = store => !!store && [...store.keys()].some(u => MARK.test(u));
     await w.fire("message", { data: { type: "cache-all-experiments" } });
     const last = w.sent[w.sent.length - 1];
     R.ok(marked(w.stores.get(name)) && last.type === "cache-complete" && last.failed === 0, file + "：全部存到，留下記號並回報完成", last.total + " 個檔案");
+    // The two workers have separate caches. Test the actual URLs in each
+    // cache, not just whether the worker downloaded its own stated total.
+    for (const gallery of ["field", "benches"]) {
+      const expected = fs.readdirSync("icons/" + gallery).filter(f => f.endsWith(".webp"))
+        .map(f => ORIGIN + "/icons/" + gallery + "/" + f + "?v=" + BUILD).sort();
+      const stored = [...w.stores.get(name).keys()].filter(u => u.includes("/icons/" + gallery + "/")).sort();
+      R.ok(expected.length > 0 && JSON.stringify(stored) === JSON.stringify(expected),
+        file + " 快取共用 " + gallery + " 圖片", stored.length + " / " + expected.length);
+    }
   }
   {
     const w = boot("sw.js", new Map(), u => /\/experiments\/waves\.js|\/lab\.html/.test(u));
