@@ -473,7 +473,7 @@
       if(drag)return;
       zoom=on;lens.hidden=!zoom;
       magnify.setAttribute("aria-pressed",String(zoom));
-      magnify.textContent=zoom?"全体":"拡大";
+      magnify.textContent=zoom?"全体図":"拡大";
       if(zoom)pan(cx,cy);
       else svg.setAttribute("viewBox","0 0 480 200");
       if(player&&!player.box.hidden)player.refresh();

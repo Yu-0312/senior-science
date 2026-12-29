@@ -73,16 +73,34 @@
            !["drag","tap","btn"].includes(kind))throw Error(spec.id+" "+key);
         legacyControls.set(key,{kind,key,label,apply});
       },
+      legacyTrace(key,label,x,y,apply){
+        if(!Number.isFinite(x+y))throw Error(spec.id+" "+key);
+        u.legacy(key,label,apply);
+        Object.assign(legacyControls.get(key),{trace:true,x,y});
+      },
       trace:(key,label,x,y,apply)=>{
         add("drag",key,label,x,y,apply);
         controls.get(key).trace=true;
       },
       drag:(key,label,x,y,apply)=>add("drag",key,label,x,y,apply),
+      // Only a pointer on the physical scale feels its regular detents.
+      // Keyboard nudges and saved transcripts keep their exact coordinates.
+      detents(key,align){
+        const c=controls.get(key);
+        if(!c||c.kind!=="drag"||c.trace||typeof align!=="function")throw Error(spec.id+" "+key);
+        c.align=align;
+      },
       tap:(key,label,x,y,apply)=>add("tap",key,label,x,y,apply),
       btn:(key,label,apply)=>add("btn",key,label,0,0,apply)
     };
     const [won,reading,hint]=kit.art.paint(svg,()=>spec.experiment(state,u));
     return {controls,legacyControls,won:!!won,reading,hint};
+  }
+  function pointer(control,point){
+    if(!control?.align)return point;
+    const [x,y]=control.align(...point);
+    return [Number.isInteger(x)&&x>=0&&x<=480?x:point[0],
+      Number.isInteger(y)&&y>=0&&y<=240?y:point[1]];
   }
   function replayControl(view,key){
     return view.controls.get(key)??view.legacyControls?.get(key);
@@ -167,5 +185,5 @@
     if(!blocked)try{localStorage.setItem(key(id),data);}catch{blocked=true;}
     return data;
   }
-  kit.studio={lab,inquire,previous,labs,limit,maxTrace,trail,frame,act,same,history,raw,load,save,transcript,unavailable:()=>blocked};
+  kit.studio={lab,inquire,previous,labs,limit,maxTrace,trail,frame,act,pointer,same,history,raw,load,save,transcript,unavailable:()=>blocked};
 })(window.ProbeLab);

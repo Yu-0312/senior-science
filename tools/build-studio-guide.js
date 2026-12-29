@@ -5,7 +5,7 @@ const fs=require("node:fs"),path=require("node:path");
 const out=process.argv[2];
 if(!out||!out.endsWith(".html"))throw Error("Supply an output HTML path");
 const get=f=>fs.readFileSync(path.resolve(__dirname,"..","js",f+".js"),"utf8");
-const scripts=["site-config","qr","vendor/three-lab.min",...["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments",
+const scripts=["site-config","qr","vendor/three-lab.min",...["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments","part-notes",
   "spatial","hardware","focus-solids","mech-solids","wave-solids","em-solids"].map(s=>"missions/"+s)];
 const renderer=fs.readFileSync(path.join(__dirname,"studio-guide-view.js"),"utf8");
 const license=fs.readFileSync(path.join(__dirname,"../js/vendor/three.LICENSE.txt"),"utf8").replaceAll("&","&amp;").replaceAll("<","&lt;");
@@ -116,7 +116,7 @@ button[aria-pressed=true]{color:#fff;background:#0c5362;border-color:#0c5362}
 <header><span>PHYSICS LAB　／　教學</span><h1>動手實作備課索引</h1></header>
 <main>
 <aside>
-<input id="q" type="search" placeholder="搜尋實驗、關鍵字、編號" aria-label="搜尋實驗">
+<input id="q" type="search" placeholder="搜尋實驗、器材、提問或編號" aria-label="搜尋實驗">
 <select id="filter" aria-label="選擇單元"><option value="">全部單元</option></select>
 <div id="count" role="status"></div><div id="menu"></div>
 </aside>
@@ -170,7 +170,7 @@ const active=(el,on)=>el.setAttribute('aria-current',String(on));
 function button(parent,label,action){
  const b=document.createElement('button');b.textContent=label;b.onclick=action;$(parent).append(b);return b;
 }
-function show(n){
+function show(n,fromChapter=false){
  const spec=current.spec;
  projection.hideNotes();
  index=n;
@@ -193,7 +193,8 @@ function show(n){
  $('take').textContent=v.won?spec.why:v.met?'已取得對照。下一步會保留這筆讀數，器材回到起點。':v.hint;
  $('back').disabled=n===0;$('next').disabled=n===records.length-1;
  Array.from($('nodes').children).forEach((b,k)=>active(b,k===n));
- $('teacher').href=$('student').href.replace(/studio$/,'demo/'+n);
+ const slug=fromChapter?'chapter-'+(indexOfStage+1):String(n);
+ $('teacher').href=$('student').href.replace(/studio$/,'demo/'+slug);
 }
 function select(r){
  current=r;records=S.history(r.spec,r.spec.example);
@@ -203,7 +204,7 @@ function select(r){
  r.spec.chapters.forEach((title,k)=>{
   const node=records.findIndex(x=>(x.state.prior?.length||0)===k);
   if(node<0)throw Error('Missing chapter '+r.id+' '+k);
-  button('chapters',(k+1)+'　'+title,()=>show(node));
+  button('chapters',(k+1)+'　'+title,()=>show(node,true));
  });
  $('evidence').textContent=r.spec.question;
  $('why').textContent=r.spec.why;$('details').open=false;
@@ -221,13 +222,31 @@ function select(r){
  show(0);
 }
 function filter(){
- const unit=$('filter').value,q=$('q').value.trim().toLowerCase();
- const found=rows.filter(r=>(!unit||r.unit===unit)&&[r.id,r.code,r.topic,r.unit,r.spec.title,r.spec.goal,r.spec.question,r.spec.method,...r.spec.chapters,...(r.spec.stages||[]).map(p=>p.goal)].join(' ').toLowerCase().includes(q));
+ const fold=t=>t.normalize('NFKC').toLowerCase().trim();
+ const unit=$('filter').value,words=fold($('q').value).split(/\\s+/).filter(Boolean);
+ const clues=new Map();
+ const found=rows.filter(r=>{
+  if(unit&&r.unit!==unit)return false;
+  if(!words.length)return true;
+  const base=fold([r.id,r.code,r.topic,r.unit,r.spec.title,r.spec.goal,r.spec.question,r.spec.method,...r.spec.chapters,...r.spec.stages.map(p=>p.goal)].join(' '));
+  const names=S.partCaptions.get(r.id),notes=S.notes.get(r.id),hits=[];
+  for(const word of words){
+   if(base.includes(word))continue;
+   const i=names.findIndex((name,i)=>fold(name+' '+notes[i]).includes(word));
+   if(i<0)return false;
+   if(!hits.includes(i))hits.push(i);
+  }
+  if(hits.length)clues.set(r.id,hits.map(i=>names[i]).join(' · '));
+  return true;
+ });
  $('count').textContent=found.length+' / '+rows.length;
  $('menu').replaceChildren();
  for(const r of found){
   const b=button('menu',r.spec.title,()=>select(r));b.dataset.id=r.id;
   const t=document.createElement('small');t.textContent=r.code+' · '+r.topic;b.append(t);
+  if(clues.has(r.id)){
+   const match=document.createElement('small');match.textContent=clues.get(r.id);b.append(match);
+  }
   active(b,r===current);
  }
  document.querySelector('article').hidden=!found.length;

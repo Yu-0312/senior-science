@@ -264,6 +264,37 @@
     }
     test("initial");
   }
+  const fold=text=>text.normalize("NFKC").trim().toLowerCase();
+  // Find the piece of evidence behind a match instead of leaving a student
+  // wondering why an unrelated looking card appeared. Terms need not be in
+  // the same order or field. A part description can supply a missing term.
+  function evidence(id,item,m,studio,terms){
+    if(!terms.length)return {};
+    const spec=kit.studio.labs.get(id);
+    const title=[pad(item.no),item.title,studio?spec?.title:m.title,studio?spec?.method:m.goal];
+    const hidden=terms.filter(t=>!fold(title.join(" ")).includes(t));
+    if(!hidden.length)return {};
+    const names=kit.studio.partCaptions?.get(id)||[];
+    const notes=kit.studio.notes?.get(id)||[];
+    const fields=[
+      ...names.map((name,i)=>({text:name,part:i})),
+      ...[id,item.unit,item.topic,spec?.question,...(spec?.chapters||[]),spec?.method,
+          m.x,...m.y,m.title,m.story,m.goal,spec?.title,spec?.goal,spec?.volume?"3D 立體器材":"",
+          ...(spec?.stages||[]).map(p=>p.goal)].filter(Boolean).map(text=>({text:String(text)})),
+      ...notes.map((text,i)=>({text,part:i}))
+    ];
+    const remaining=new Set(hidden);
+    const hits=[];
+    for(const field of fields){
+      const value=fold(field.text);
+      const found=[...remaining].filter(t=>value.includes(t));
+      if(!found.length)continue;
+      found.forEach(t=>remaining.delete(t));hits.push(field);
+      if(!remaining.size)break;
+    }
+    if(remaining.size)return null;
+    return {clue:hits.map(h=>h.text).join(" · "),part:hits.find(h=>h.part!=null)?.part};
+  }
   function library(studio,guide=false) {
     document.title = guide?"器材圖鑑"+" · "+"立體專題館":"物理實驗室｜立體專題館";
     const {active,solved,latest,rows:measurements}=guide?{}:inventory(studio);
@@ -317,7 +348,7 @@
     const tools = el("div","filters",shelf);
     const search = el("input","",tools);
     search.type = "search"; search.value = guide?partFind:find;
-    search.placeholder = guide?"搜尋實驗、部位或用途":"搜尋實驗、情境或物理量";
+    search.placeholder = guide?"搜尋實驗、部位或用途":"搜尋實驗、器材、提問或物理量";
     search.setAttribute("aria-label",search.placeholder);
     function select(label, pairs, val, on) {
       const select = el("select","",tools);
@@ -356,6 +387,21 @@
         button(resultLine,"chip","再試一次",route);
       });
     }
+    let waiting=false;
+    function preloadNotes(){
+      if(guide||kit.studio.notes||waiting)return;
+      waiting=true;
+      kit.spatial.load("js/missions/part-notes.js").then(()=>{
+        waiting=false;
+        // Avoid replacing a focused result while a user is acting on it.
+        if(!lists.isConnected||!find.trim()||root.querySelector("dialog[open]")||lists.contains(document.activeElement))return;
+        results();
+      }).catch(()=>{
+        waiting=false;
+        if(!lists.isConnected||!find.trim())return;
+        count.textContent+=" · "+"部位說明尚未下載。";
+      });
+    }
     function results() {
       if(guide){
         if(!kit.studio.notes)return;
@@ -365,14 +411,18 @@
       }
       if(art)art.textContent=flat?"切換立體預覽":"切換平面預覽";
       cleanup?.();lists.replaceChildren();
+      const terms=fold(find).split(/\s+/).filter(Boolean);
+      const clues=new Map();
       const rows = catalog.filter(([id])=>{
         const m=cases.get(id), item=lesson.get(id);
         const spec=studio?kit.studio.labs.get(id):null;
         const visible=todo()==="started"?active.has(id):todo()==="solved"?solved.has(id):todo()==="todo"?!solved.has(id):true;
-        return m && (!studio||spec) && (!unit || item.unit === unit) && (studio || !type || m.kind === type) && visible &&
-          [id,pad(item.no),item.title,item.unit,m.title,m.story,m.x,...m.y,m.goal,spec?.title,spec?.goal,spec?.method,spec?.volume?"3D 立體器材":"",...(spec?.stages||[]).map(p=>p.goal)].join(" ").toLowerCase().includes(find.trim().toLowerCase());
+        if(!m||studio&&!spec||unit&&item.unit!==unit||!studio&&type&&m.kind!==type||!visible)return false;
+        const match=evidence(id,item,m,studio,terms);
+        if(match)clues.set(id,match);
+        return !!match;
       });
-      count.textContent = "符合條件"+"  ·  "+rows.length+(studio?" 項實作":" 項量測");
+      count.textContent = "找到"+"  ·  "+rows.length+(studio?" 項實作":" 項量測");
       if (!rows.length) {
         button(lists,"primary","清除篩選",()=>{find=type=unit=filtersByLab[kind]="";route();});
         return;
@@ -417,6 +467,12 @@
           el("h3","",a,studio?spec.title:m.title);
           if(!studio)el("p","muted",a,info.title);
           el("p","question",a,studio?spec.method||spec.stages?.[0].goal||spec.goal:m.goal);
+          const {clue,part}=clues.get(id);
+          if(clue){
+            const more=el("p","match-note",a);
+            if(part!=null&&!clue.includes(kit.studio.partCaptions.get(id)[part]))el("b","",more,kit.studio.partCaptions.get(id)[part]+" · ");
+            el("span","",more,clue);
+          }
           if(current||complete){
             const status=el("div","card-status",a);
             if(current&&studio){
@@ -433,6 +489,13 @@
               const model=modelLink(links,id,"立體操作");
               model.setAttribute("aria-label",model.textContent+" · "+info.title);
             }
+            links.classList.add("with-look");
+            const look=button(links,"first-look",part!=null?"看部位":"看任務",()=>{
+              kit.studio.firstLook({root,info,spec,origin:look,part,el,button,link,modelLink,illustration,
+                save:()=>{resume={kind,href:a.getAttribute("href"),look:true,y:window.scrollY};}});
+            });
+            look.setAttribute("aria-haspopup","dialog");
+            look.setAttribute("aria-label",look.textContent+" · "+info.title+(part!=null?" · "+kit.studio.partCaptions.get(id)[part]:""));
             const demo=link(links,"demo-link","示範節點","#"+id+"/demo");
             demo.setAttribute("aria-label",demo.textContent+" · "+info.title);
           }else{
@@ -447,7 +510,9 @@
       }
       if(studio)cleanup=kit.studio.previews(lists);
     }
-    search.oninput=()=>{if(guide)partFind=search.value;else find=search.value;results();};
+    search.onfocus=preloadNotes;
+    search.oninput=()=>{if(guide)partFind=search.value;else find=search.value;preloadNotes();results();};
+    if(!guide&&find.trim())preloadNotes();
     if(!guide)results();
   }
   function planLabel(spec,positions) {
@@ -1118,8 +1183,9 @@
       const a=resume.kind===kind&&Array.from(root.querySelectorAll(resume.pin?".atlas-pins a":".specimen a")).find(x=>x.getAttribute("href")===resume.href);
       if(a){
         window.scrollTo(0,resume.y);
-        a.focus({preventScroll:true});
-        if(a.getBoundingClientRect().bottom<0||a.getBoundingClientRect().top>innerHeight)a.scrollIntoView({block:"center"});
+        const target=resume.look?a.closest(".specimen").querySelector(".first-look")||a:a;
+        target.focus({preventScroll:true});
+        if(target.getBoundingClientRect().bottom<0||target.getBoundingClientRect().top>innerHeight)target.scrollIntoView({block:"center"});
       }
       resume=null;
     }

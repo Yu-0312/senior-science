@@ -104,9 +104,13 @@
 
 [動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也可在立體器材上直接操作有標記的部件。鍵盤可用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。過關之後可繼續嘗試並回放先前的成功紀錄。
 
-每題先做一至多個探究，再完成實作挑戰。例如在「穿窗進籃」先找一條射程夠遠卻撞牆的軌跡，再調整拋射條件。取得證據後按「保留讀數」，下一階段會用同一組器材重新開始。「並排比較」可檢查前一階段或指定紀錄的圖和讀數。「重試本階段」保留前段證據。舊版實作紀錄可在該題下載，分段探究會另外儲存。
+在清單搜尋器材名或觀察重點，按「看任務」可先看這題怎麼動手。找到特定部位時，按「看部位」可直接辨認它在立體器材上的位置。
 
-[逐題複核](docs/inquiry-review.md) 列出每題調整原因和抽樣結果。可用 `node tools/audit-inquiry.js` 重跑同一組隨機操作，或傳入舊版的 `js/missions` 資料夾比對。
+每題先探究，再完成實作挑戰。例如「穿窗進籃」先找一條射程夠遠卻撞牆的軌跡，再沿原方向改變初速，或保持射程調整頂點。取得證據後按「保留讀數」，畫面會提示哪些設定將沿用，哪些會回到起點。「並排比較」可檢查前一階段或指定紀錄的圖和讀數。「重試本階段」保留前段證據。舊版實作紀錄可在該題下載，分段探究會另外儲存。
+
+[逐題複核](docs/inquiry-review.md) 列出各題的操作、判斷依據、階段連結與抽樣結果。`node tools/audit-inquiry.js js/missions 24 --aimed` 可在各器材的軌道上抽樣，`node tools/audit-motion.js js/missions` 可檢查每段的移動方向和手勢落點敏感度。傳入舊版的 `js/missions` 資料夾即可比對。
+
+要從一段任務起點開始，直接分享階段連結，例如[繩波的半格取樣](https://senior-science.vercel.app/missions.html?view=3d#wave-types/demo/chapter-2)。即使前一段的操作數改變，連結仍會對準第二段。舊的數字連結會定位到目前示範的同一個步數。
 
 | 實作 | 可以怎麼做 |
 | --- | --- |
@@ -120,9 +124,9 @@
 | [只在回程踩煞車](https://senior-science.vercel.app/missions.html?view=3d#lenz/studio) | 在去程和回程改變開關狀態，對照感應電壓與電流，讓磁鐵只有退開時才受阻 |
 | [三束光的雙重截止](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 讓三個零讀數分出兩種原因，用兩組相鄰的截止讀數反推逸出功 |
 
-老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,763 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,747 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
 
-可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 797 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
+可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 807 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/parts-dark.webp">

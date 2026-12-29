@@ -128,11 +128,13 @@ async function run(browser){
             check(node.textContent.includes(chapter)&&groups[idx].querySelector(".node-title").textContent.includes(chapter),"chapter title");
             node.click();
             check(document.querySelector(".brief").textContent===spec.stages[idx].goal,"teacher jump");
+            const link="#"+id+"/demo/chapter-"+(idx+1);
+            check(location.hash===link&&document.getElementById("language").hash===link,"chapter link");
             const buttons=groups[idx].querySelectorAll("[data-node]");
             check(groups[idx].classList.contains("active")&&buttons[0].getAttribute("aria-pressed")==="true","chapter start");
             check(buttons.length>=2&&buttons[buttons.length-1].classList.contains("answer-step"),"chapter reveal");
             for(const [j,target] of Array.from(buttons).entries()){
-              if(j)next.click();
+              if(j)next.click();else target.click();
               check(target.getAttribute("aria-pressed")==="true","chapter progression");
               const n=+target.dataset.node;
               const path="#"+id+"/demo"+(n?"/"+n:"");
@@ -142,6 +144,13 @@ async function run(browser){
             check(buttons[buttons.length-2].getAttribute("aria-pressed")==="true","step back");
           }
           nodes[0].click();check(prev.disabled&&!next.disabled&&!document.querySelector(".solved")&&localStorage.getItem(key)===saved,"teacher isolation");
+          for(const [i,stage] of spec.stages.entries()){
+            await visit(id+"/demo/chapter-"+(i+1));
+            check(document.querySelector(".brief").textContent===stage.goal,"direct chapter "+(i+1));
+            const active=document.querySelector(".node-group.active");
+            check(active.querySelector("[data-node]").getAttribute("aria-pressed")==="true","landed after chapter start");
+            check(localStorage.getItem(key)===saved,"chapter link wrote to student history");
+          }
         }catch(e){failures.push(id+" "+e.message);}
       }
       return [count,failures];

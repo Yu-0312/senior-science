@@ -663,10 +663,67 @@ lab("circuit-sandbox","一方の電球が消えたら、もう一方の電流は
   });
 
 lab("kirchhoff","二つの節点の収支",
-  "外側の電流は固定する。5 A と 3 A の枝を押すと向きが反転する。下の矢印をゼロの反対側まで動かすと逆向きに流れる。両端で電荷がたまらないようにしよう。",
-  "各節点で流入と流出は等しい。中央の電流は左では流出、右では流入になる。",
-  [-1,-1,0],[["b"],["flow",176,169]],([a,b,c],u)=>{
+  "前回たまった電荷を引き継ぎます。上の 2 本はタップで反転し、左下から第 3 枝の電流を描きます。初めの 2 枠は各 0.5 秒で、両端の電荷を 0 に戻します。最後の 1 枠は 1 秒間、両端に電荷がたまらないようにします。",
+  "前回は左に 3 C 余り、右は 3 C 不足しました。まず余った電荷を戻し、その後で両端の流入と流出を等しくします。電流と時間の積の和が同じなら、初めの 0.5 秒と次の 0.5 秒で補い合えます。",
+  [-1,-1,0],[["b"],["pulse",156,148,212,172,296,196]],([a,b,c,first,second],u)=>{
     const total=5*a+3*b+c,left=6-total;
+    if(u.final&&(first!=null||c===1)){
+      const [s,t,l]=u.prior[0]??[1,-1,1],charge=6-5*s-3*t-l;
+      const levels=[first??c,second??c,c],steady=5*a+3*b;
+      const after=charge+6-steady-(levels[0]+levels[1])/2;
+      const change=6-steady-c,states=[charge,after,after+change];
+      const signed=v=>(v>0?"+":"")+f(v);
+      for(const [x,d] of [[102,1],[378,-1]]){
+        const h=x-58*d;
+        L(x,43,x,172,ink,3);
+        A(x-77*d,43,x-7*d,43,mint,3);A(x-7*d,91,x-77*d,91,gold,3);
+        W(h,22,(d>0?9:1)+" A",mint,15);W(h,69,(d>0?3:7)+" A",gold,15);
+        for(const y of [43,91,172])socket(x,y,ink,5);
+        const X=x-52*d;
+        W(X,124,signed(d*charge)+" C",violet,15);
+        W(X,151,signed(d*after)+" C",after?gold:mint,16);
+        W(X,204,signed(d*(after+change))+" C",after+change?gold:mint,16);
+        A(X,166,X,188,change?gold:mint,2);
+      }
+      const keep=(s,t)=>first==null?[s,t,c]:[s,t,c,first,second];
+      for(const [y,i,key] of [[43,5*a,"a"],[91,3*b,"b"]]){
+        L(102,y,378,y,steel,3);
+        A(240-10*i,y,240+10*i,y,i>0?mint:gold,4);
+        W(240,y-22,Math.abs(i)+" A",ink,15);
+        u.tap(key,i*i===25?"5 A を反転":"3 A を反転",324,y,()=>key==="a"?keep(-a,b):keep(a,-b));
+      }
+      if(first==null)u.legacy("flow","微調整用の電流を変える",x=>[a,b,rnd((x-240)/8,-12,12)/4]);
+      const edges=[128,184,240,352],samples=[156,212,296],Y=i=>172-12*i;
+      R(118,121,246,103,bg,steel,7);
+      for(let i=-3;i<=3;i++)L(126,Y(i),354,Y(i),i?steel:ink,1.3,true);
+      for(let j=0;j<3;j++){
+        const x=edges[j],w=edges[j+1]-x,v=levels[j],col=v>=0?mint:gold;
+        L(x,127,x,218,j===2?ink:dim,1.3);
+        if(v)R(x,Math.min(172,Y(v)),w,Math.abs(v)*12,v>0?"#18443f":"#443a27","none",0);
+        L(x,Y(v),x+w,Y(v),col,2.5);C(samples[j],Y(v),4,col);
+        W(samples[j],112,signed(v)+" A",col,14);
+      }
+      edges.forEach((x,j)=>W(x,231,j===3?"2 s":j/2,dim,13));
+      u.trace("pulse","第 3 枝の電流 · 上が正",102,172,path=>{
+        const next=levels.slice();
+        for(let j=1;j<path.length;j++){
+          const [x,y]=path[j-1],[u,v]=path[j];
+          samples.forEach((s,k)=>{
+            // A dot is a four-unit-wide contact on either side of its
+            // centre. A stroke ending on the dot still reaches that bin.
+            // Between contacts, sample the actual interpolated crossing.
+            const in0=Math.abs(x-s)<=4,in1=Math.abs(u-s)<=4;
+            if(!in0&&!in1&&(x===u||(s-x)*(s-u)>0))return;
+            const z=in1?v:in0?y:y+(v-y)*(s-x)/(u-x);
+            next[k]=rnd((172-z)/6,-6,6)/2;
+          });
+        }
+        return [a,b,next[2],next[0],next[1]];
+      });
+      return [after===0&&change===0,"I₃ "+levels.map(signed).join(" / ")+" A · Q₁ "+states.map(signed).join(" → ")+" C · ΔQ₂ "+signed(-change)+" C",
+        change?"上向きは左から右への電流です。最後の 1 秒は流入と流出を等しくするために、第 3 枝の向きを考えましょう。":
+        "流入と流出をつり合わせるだけでは電荷は変わりません。前回たまった電荷を戻すには、初めの 2 枠で合計どれだけ余分に流せばよいでしょうか。"];
+    }
     for(const [x,t,d] of [[102,9,left],[378,1,-left]]){
       const y=x===102?3:7,sg=x===102?1:-1;
       A(x-76*sg,55,x-8*sg,55,mint,3);W(x-40*sg,33,t+" A");
@@ -703,9 +760,9 @@ lab("kirchhoff","二つの節点の収支",
   });
 
 lab("meter-loading","二つの電圧計の値が同じなら、正しく測れた？",
-  "A（3 kΩ）と B（12 kΩ）を別々につないだときの値から、開放電圧を誤差 0.2 V 以内で推定します。3 台目の内部抵抗は測定レンジ 1 V あたり 2 kΩ です。レンジを選んでからつなぎ、目盛を振り切らずに針が半分を超え、開放電圧からの低下が 5% 未満になるようにします。",
-  "並列につないだとき、2 台は同じ端子電圧を測っています。単独でつなぐと、A には 2 mA、B には約 0.667 mA が流れます。ここから電源の内部抵抗は 1.5 kΩ、開放電圧は 9 V と求まります。15 V レンジなら内部抵抗は 30 kΩ で、指示値は約 8.57 V です。",
-  [3,0,7,4,0],[["estimate",138,136],["scale",344,184],["probe"]],([m,mask,guess,j,test],u)=>{
+  "左の図で電源を推定します。横に内部抵抗、縦に開放電圧をとり、両計器から別々に求めた電圧との差を各 0.2 V 以内にします。赤いプローブを右下のレンジ端子に挿し、半目盛を超え、振り切れず、開放電圧からの低下が 5% 未満になるようにします。",
+  "2 台を並列につなぐと同じ端子電圧を測ります。単独では A に 2 mA、B に約 0.667 mA が流れ、電源の内部抵抗は 1.5 kΩ、開放電圧は 9 V と分かります。感度にレンジの電圧を掛けた値が計器の内部抵抗です。同じレンジなら内部抵抗の大きいほうが電流を取りません。",
+  [3,0,7,4,0],[["source",99,90],["tip",344,153]],([m,mask,guess,j,test,sensitivity,rho=test?1.5:.5],u)=>{
     // Internal resistance in kΩ. A meter is a load, even on a voltage range.
     const emf=9,rs=1.5,volts=r=>emf*r/(rs+r),fmt=v=>f(v)+" V";
     const A0=volts(3),B0=volts(12),saved="A 3 kΩ "+(mask&1?fmt(A0):"—")+" · B 12 kΩ "+(mask&2?fmt(B0):"—");
@@ -739,42 +796,57 @@ lab("meter-loading","二つの電圧計の値が同じなら、正しく測れ�
       }
       return [false,(m===3?"A ∥ B "+fmt(v)+" · ":"")+saved,""];
     }
-    const ranges=[5,10,15,20,30,50],range=ranges[j],r=2*range,v=volts(r),ratio=v/range;
-    const match=Math.abs(guess-emf)<=.2,accurate=(emf-v)/emf<.05;
-    R(15,13,242,216,bg,steel,9);
-    for(const [txt,y] of [["A   3 kΩ",35],["B   12 kΩ",63]]){
-      W(78,y,txt,violet);W(198,y,fmt(y===35?A0:B0),violet);
+    const ranges=[5,10,15,20,30,50],range=ranges[j],z=sensitivity??2,r=z*range,v=volts(r),ratio=v/range;
+    const A=A0*(1+rho/3),B=B0*(1+rho/12),accurate=(emf-v)/emf<.05;
+    const match=sensitivity==null?Math.abs(guess-emf)<=.2:Math.max(Math.abs(guess-A),Math.abs(guess-B))<=.2+1e-9;
+    if(sensitivity==null){
+      u.legacy("estimate","開放電圧の推定値",x=>{
+        const g=4+rnd((x-38)/10,0,20)/2;return [0,mask,g,j,g===guess?test:0];
+      });
+      u.legacy("scale","3 台目の測定レンジ",x=>{
+        const next=rnd((x-276)/34,0,5);return [0,mask,guess,next,next===j?test:0];
+      });
+      u.legacy("probe",test?"テスト棒を離す":"3 台目をつなぐ",()=>[0,mask,guess,j,1-test],"tap");
     }
-    L(31,83,241,83,steel);
-    W(137,106,"U₀ "+(test&&guess===emf?"=":"?")+"   "+fmt(guess),gold);
-    L(38,136,238,136,steel,5);ticks(38,136,238,136,20,2);
-    for(const v of [4,6,8,10,12,14])W(38+20*(v-4),160,v,dim,14);
-    const hx=38+20*(guess-4);
-    R(hx-6,127,12,18,gold,bg,2);
-    u.drag("estimate","開放電圧の推定値",hx,136,x=>{
-      const g=4+rnd((x-38)/10,0,20)/2;
-      return [0,mask,g,j,g===guess?test:0];
-    });
-    L(31,207,85,207,red,3);L(174,207,271,207,dim,3);
-    L(85,207,174,test?207:181,test?mint:gold,4);
-    for(const x of [85,174])socket(x,207,dim,6);
-    u.tap("probe",test?"テスト棒を離す":"3 台目をつなぐ",130,test?207:194,()=>[0,mask,guess,j,1-test]);
+    // Each measured (V,I) implies its own possible source E = V + I r.
+    // Show only the explored portion. Agreement requires a common source,
+    // not merely two identical pointers when the meters are in parallel.
+    const X=r=>33+44*r,Y=v=>189-11*v;
+    R(9,12,226,218,bg,steel,8);
+    cart(X(0),Y(14),X(4),Y(4));
+    for(let i=0;i<=8;i++)L(X(i/2),145,X(i/2),149,dim,1);
+    for(const [i,u0,c] of [[A0/3,A0,violet],[B0/12,B0,mint]]){
+      L(X(0),Y(u0),X(rho),Y(u0+i*rho),c,2.6);
+      C(X(rho),Y(u0+i*rho),4,c,bg);
+    }
+    L(X(0),Y(guess),X(4),Y(guess),gold,1,true);
+    L(X(rho),Y(4),X(rho),Y(14),gold,1,true);
+    W(62,172,"r "+f(rho)+" kΩ",ink,14);W(164,172,"U₀ "+fmt(guess),gold,15);
+    W(120,194,"A   "+fmt(A0)+" → "+fmt(A),violet,15);
+    W(120,215,"B   "+fmt(B0)+" → "+fmt(B),mint,15);
+    u.drag("source","電源の推定 · 内部抵抗／開放電圧",X(rho),Y(guess),(x,y)=>
+      [0,mask,rnd((189-y)/1.1,40,140)/10,j,test,z,rnd((x-33)/4.4,0,40)/10]);
     const read=!test?"—":ratio>1?"> "+range+" V":fmt(v);
-    meter(362,79,64,test?ratio:null,read);
-    W(286,117,"0",dim,14);W(442,117,range+" V",ink,14);
-    W(362,157,r+" kΩ",mint,15);
-    L(276,184,446,184,steel,5);
-    ranges.forEach((v,i)=>{
-      C(276+34*i,184,5,j===i?gold:dim);
-      W(276+34*i,213,v,j===i?gold:ink,15);
-    });
-    u.drag("scale","3 台目の測定レンジ",276+34*j,184,x=>{
-      const next=rnd((x-276)/34,0,5);
-      return [0,mask,guess,next,next===j?test:0];
+    meter(353,67,53,test?ratio:null,read);
+    W(270,97,"0",dim,14);W(438,97,range+" V",ink,14);
+    W(354,128,"kΩ/V · "+z+"   /   "+r+" kΩ",blue,15);
+    for(const [row,y] of [[2,153],[4,211]]){
+      W(251,y,row,blue,16);
+      ranges.forEach((s,i)=>{
+        socket(276+34*i,y,j===i&&z===row?gold:dim,7);
+        if(row===2)W(276+34*i,182,s,j===i?gold:ink,15);
+      });
+    }
+    const px=test?276+34*j:435,py=test?(z===2?153:211):51;
+    P([[410,49],[447,34],[467,51],[467,py],[px,py]],red,2.5);
+    u.drag("tip","赤プローブ · 上 2／下 4 kΩ/V",px,py,(x,y)=>{
+      if(y<84)return [0,mask,guess,j,0,z,rho];
+      if(x<260||x>462||y<135||y>229)return [0,mask,guess,j,test,z,rho];
+      return [0,mask,guess,rnd((x-276)/34,0,5),1,y<182?2:4,rho];
     });
     const result=test?(ratio>1?"レンジ超過":read+" · "+f(100*ratio,1)+"%")+(match?"":" · "+"開放電圧の推定値を見直そう"):"—";
-    return [test&&match&&accurate&&ratio>.5&&ratio<=1,(test&&match?"U₀ = ":"U₀ ? ")+fmt(guess)+" · "+range+" V / "+r+" kΩ · "+result,
-      !test||!match?"各電圧計に流れる電流を U/R で求めます。端子電圧の差を電流の差の大きさで割ると電源の内部抵抗が求まります。内部での電圧降下を端子電圧に足してみます。":
+    return [test&&match&&accurate&&ratio>.5&&ratio<=1,(test&&match?"U₀ ≈ ":"U₀ ? ")+fmt(guess)+" · r ? "+f(rho)+" kΩ · A "+fmt(A)+" / B "+fmt(B)+" · "+range+" V / "+r+" kΩ · "+result,
+      !test||!match?"各計器を単独でつないだ電流は U/R です。それぞれに選んだ内部抵抗を掛け、電圧降下を足し戻します。2 色の推定値が一致するのはいつですか。電圧感度にレンジの電圧を掛けた値が計器の内部抵抗です。":
       ratio>1?"測定範囲を超えました。レンジを上げて、指示値と開放電圧の推定値を比べます。":
       !accurate?"電圧計の内部抵抗がまだ小さく、つなぐだけで端子電圧が 5% 以上低下しています。":"負荷による影響は小さいものの、針が目盛の半分を超えていません。両方の条件を満たすレンジを探します。"];
   });
@@ -963,16 +1035,18 @@ lab("diode-rectifier","ブリッジ整流器の故障表示灯",
   });
 
 lab("semiconductor-led","二色の直列点灯",
-  "60°C では各 LED の順方向電圧が 0.08 V 下がる。左の電源と下の直列抵抗を調整し、20°C でも 60°C でも電流を 9～12 mA に保とう。高温での抵抗の消費電力は 8 mW 以下とする。",
-  "二つの LED を流れる電流は等しい。温度が上がると直列抵抗にかかる電圧が増え、電流も発熱も増す。電源電圧を下げれば抵抗の負担は減るが、低温時の明るさも確認しよう。",
-  [0,100,50],[["supply",40,141],["limit",235,201]],([m,r,q],u)=>{
+  "60°C で各 LED の電圧降下が 0.08 V 減ります。下段の銅線の抵抗は 16% 増え、上段の合金はほぼ一定です。接点で材質と抵抗値を選び、電源を調節して 20°C と 60°C で 9～12 mA、高温時の直列抵抗の消費電力を 8 mW 以下にします。",
+  "温度が上がると直列抵抗にかかる電圧が増えます。銅線は抵抗も増えるため、室温で同じ抵抗値の合金に比べ、高温での電流が小さくなります。線材を替えて元の電源を使う方法と、電源を調節して発熱を抑える方法があります。",
+  [0,100,50],[["wire",265,218]],([m,r,q,material],u)=>{
     // Use integer millivolts before dividing, including both temperature shifts.
-    const i=m===3?(100*q-4400)/r:0,hot=m===3?(100*q-4240)/r:0,heat=hot*hot*r/1000;
-    R(105,65,316,90,"none",dim);battery(105,106,q/10+" V");
+    const rh=r*(material?1.16:1);
+    const i=m===3?(100*q-4400)/r:0,hot=m===3?(100*q-4240)/rh:0,heat=hot*hot*rh/1000;
+    const withWire=(m,r,q)=>[m,r,q,...(material==null?[]:[material])];
+    R(105,65,316,90,"none",dim);battery(105,106,"");W(105,44,q/10+" V",ink,16);
     if(u.final){
       L(40,45,40,189,steel,5);
       for(let j=0;j<10;j++)L(34,45+j*16,46,45+j*16,dim);
-      u.drag("supply","安定化電源",40,45+16*(55-q),(_,y)=>[m,r,rnd(55-(y-45)/16,46,55)]);
+      u.drag("supply","安定化電源",40,45+16*(55-q),(_,y)=>withWire(m,r,rnd(55-(y-45)/16,46,55)));
     }
     [195,335].forEach((a,j)=>{
       const c=j?mint:red,s=m&(1<<j)?1:-1;
@@ -988,8 +1062,8 @@ lab("semiconductor-led","二色の直列点灯",
       L(a+33*s,89,a+33*s,114,c,3);
       u.drag("flat"+j,j?"緑の短い端子":"赤の短い端子",a+33*s,114,(x,y)=>{
         const side=Math.sign(x-a);
-        if(Math.abs(Math.abs(x-a)-33)>22||Math.abs(y-114)>33)return [m,r,q];
-        return [side>0?m|(1<<j):m&~(1<<j),r,q];
+        if(Math.abs(Math.abs(x-a)-33)>22||Math.abs(y-114)>33)return withWire(m,r,q);
+        return withWire(side>0?m|(1<<j):m&~(1<<j),r,q);
       });
       u.legacy("led"+j,"LED "+(j+1),()=>[m^(1<<j),r,q],"tap");
     });
@@ -1003,15 +1077,25 @@ lab("semiconductor-led","二色の直列点灯",
       L(434+dx,156,434+dx,66,steel,6);
       if(val)L(434+dx,156,434+dx,156-Math.min(90,4.5*val),c,5);
     }
-    part(255,155,r+" Ω",u.final&&heat>8?red:gold);
-    if(u.phase){
+    part(255,152,r+" Ω",u.final&&heat>8?red:gold);
+    if(u.final){
+      // Equal cold resistances need not give equal hot currents.
+      for(const [y,c] of [[183,dim],[218,gold]]){
+        L(130,y,370,y,c,4);
+        for(let j=0;j<=16;j++)L(130+j*15,y-6,130+j*15,y+6,ink,j%4?1:2);
+        W(91,y,y===183?"+0%":"+16%",c,15);
+        W(421,y,f(r*(y===183?1:1.16),1)+" Ω",c,15);
+      }
+      if(material==null)u.legacy("limit","制限抵抗",x=>[m,rnd((x-70)/15,4,20)*5,q]);
+      u.drag("wire","電流制限線 · 合金／銅",70+3*r,material?218:183,(x,y)=>[m,rnd((x-70)/15,4,20)*5,q,y>200?1:0]);
+    }else if(u.phase){
       W(90,201,"20 Ω",dim,16);W(425,201,"100 Ω",dim,16);
       L(130,201,370,201,steel,5);
       for(let j=0;j<=16;j++)L(130+15*j,195,130+15*j,207,dim);
       u.drag("limit","制限抵抗",70+3*r,201,x=>[m,rnd((x-70)/15,4,20)*5,q]);
     }
     const reading="20°C  "+f(i)+" mA"+(!u.phase?(m&1?m&2?" · 両方とも順方向":" · 緑が逆方向":" · 赤が逆方向"):"")+(u.final?"    60°C  "+f(hot)+" mA    Pᵣ = "+f(heat)+" mW":"");
-    return [i>=9&&hot<=12&&heat<=8,reading,
+    return [i>=9&&i<=12&&hot>=9&&hot<=12&&heat<=8,reading+(u.final?" · R "+r+" → "+f(rh,1)+" Ω":""),
       !i?"正極から負極へたどり、逆向きのランプを探そう。":
       heat>8?"抵抗の消費電力は電流と抵抗にかかる電圧の積。明るさを保ちながらこの電圧を下げられるかな。":
       "電源を固定し、抵抗を変えて二つの温度での電流を比べよう。先に範囲を外れるのはどちらかな。"];
@@ -1241,11 +1325,77 @@ lab("electric-heating","三秒の熱スタンプ",
   });
 
 lab("household-circuit","三枠の電力計画",
-  "3 コマを繰り返し、上限は 10 A。電流表示の右のピンを開始したいコマへドラッグしよう。A は連続 2 コマ、B は 1 コマ、C は 3 コマ動き、過負荷なら元に戻る。機器を選んで 1 コマずつ登録してもよい。",
-  "並列負荷の電流は加算される。大きな二台を別の時間に使えば三台目を連続運転できる。",
-  [0],[["a0"],["a2"],["next"],["next"],["a0"],["a1"],["next"]],([m,...q],u)=>{
+  "2 回路の上限は各 10 A。表示値は他の負荷です。プラグを開始枠にドラッグ。3 枠目の次は 1 枠目です。A は連続 2 枠、B は 1 枠。C は急速加熱で最初 5 A、続く 2 枠は各 2 A。どう組めば遮断されませんか。",
+  "同じ回路の電流は加算されます。先ほどの A と B だけで 10 A を超えました。C は平均 3 A でも最初は 5 A。A に 6 A を 2 枠連続で供給できる回路を探し、C のピークと B をずらします。2 通りの組み方があります。",
+  [0],[["timerC",337,176],["timerA",429,74],["timerB",245,176]],([m,...q],u)=>{
     let i=0,ok=true;
     const amps=b=>(b&1?6:0)+(b&2?5:0)+(b&4?3:0);
+    // The two rows are independent simulated branches. Each patch chooses
+    // both a timer and the supply, so the overload is local to one cell.
+    if(u.final&&(m===-1||(!m&&!q.length))){
+      const pos=[0,1,2].map(i=>q[i]??-1),loads=[4,6,3,2,4,7],lit=loads.map(()=>0);
+      const draw=[6,5,3],span=[2,1,3],colors=[gold,blue,violet];
+      pos.forEach((start,j)=>{
+        if(start<0)return;
+        for(let i=0;i<span[j];i++){
+          const cell=3*Math.floor(start/3)+(start+i)%3;
+          loads[cell]+=j===2?(i?2:5):draw[j];lit[cell]|=1<<j;
+        }
+      });
+      const occupied=pos.filter(i=>i>=0).length,trip=loads.findIndex(n=>n>10);
+      W(85,20,"A + B = "+amps(u.prior[0]?.[0]??3)+" A",red,15);
+      for(let j=0;j<3;j++){
+        const label="ABC"[j],y=62+68*j,c=colors[j],v=pos[j];
+        R(10,y-25,136,51,bg,steel,8);
+        W(53,y-10,label+" "+(j===2?"5·2·2":draw[j])+" A",c,j===2?15:16);
+        for(let h=0;h<span[j];h++)C(52+(h-(span[j]-1)/2)*13,y+9,4,c);
+        L(87,y,117,y,dim,6);socket(116,y,c);
+        if(v>=0){
+          L(125,y,142,y,c,3);
+          W(162,y,(v<3?"I":"II")+"·"+(v%3+1),c,14);
+        }
+        // Keep the patch lead on its rack so no two grips can overlap.
+        u.drag("timer"+label,["A · 2 枠連続","B · 1 枠","C · 急速加熱 3 枠"][j],116,y,(x,z)=>{
+          const next=pos.slice();
+          if(x<148)next[j]=-1;
+          else if(x>199&&z>=28&&z<=224)
+            next[j]=rnd((x-245)/92,0,2)+(z<125?0:3);
+          return [-1,...next];
+        });
+        if(!m){
+          u.legacy("a"+j,label,()=>[1<<j],"tap");
+          u.legacy("cam"+j,label+" · "+span[j]+" 目盛り引く",(x,t)=>{
+            if(x<214||x>448||Math.abs(t-(55+64*j))>31)return [0];
+            const start=rnd((x-252)/76,0,2);
+            const next=[0,1,2].map(h=>(h-start+3)%3<span[j]?1<<j:0);
+            while(!next.at(-1))next.pop();
+            return [1<<j,...next];
+          });
+        }
+      }
+      if(!m){
+        u.legacy("next","一枠確定",null,"btn");u.legacy("undo","一枠戻す",null,"btn");
+      }
+      for(let h=0;h<3;h++)W(245+92*h,16,h+1,ink,16);
+      for(let n=0;n<6;n++){
+        const x=245+92*(n%3),y=n<3?74:176,a=loads[n],c=a>10?red:a===10?gold:mint;
+        if(!(n%3))W(191,y,n?"II":"I",ink,17);
+        R(x-41,y-44,82,88,bg,c,9);
+        W(x,y-25,a+" A",c,18);bar(x-32,y-3,64,a/15,c);
+        L(x+11,y-12,x+11,y+6,ink,2);
+        for(let j=0;j<3;j++){
+          const on=lit[n]&(1<<j),p=x+23*(j-1);
+          C(p,y+24,10,on?colors[j]:steel);
+          W(p,y+24,"ABC"[j],on?bg:dim,13);
+        }
+      }
+      const note=trip<0?"":" · "+(trip<3?"I":"II")+" · "+(trip%3+1)+" → "+loads[trip]+" A > 10 A";
+      return [occupied===3&&trip<0,
+        "I  "+loads.slice(0,3).join(" / ")+" A  ·  II  "+loads.slice(3).join(" / ")+" A  ·  "+occupied+"/3"+note,
+        trip<0?"上下の回路には別々の遮断器があります。同じ段で連続して 6 A を足せる枠はどこですか。左に戻すとプラグを抜けます。":
+        lit[trip]&4?"赤枠に C があります。急速加熱の開始枠や回路を変えると、後の 2 枠にも各 2 A の余裕がありますか。":
+        "赤枠はこの時間帯に流れる予定の電流です。別の回路の余裕と比べたり、同じ回路の使用時間をずらしたりしてください。"];
+    }
     [6,5,3].forEach((v,j)=>{
       const y=55+64*j,b=1<<j;
       if(m&b)i+=v;
@@ -1294,10 +1444,10 @@ lab("household-circuit","三枠の電力計画",
   });
 
 lab("rlc-resonance","側波帯を通し、隣の局を抑える",
-  "先ほど測った側に隣の局の信号が加わる。コンデンサーを切り替えてピークを 1590 Hz（±20 Hz）に合わせ、直列抵抗を調整しよう。緑の二つの側波帯はそれぞれ 50% 以上、赤い隣の局は 10% 以下が目標。割合はその設定での共振時の電力を基準とする。",
+  "先ほど測った側に隣の局を加えます。青い誘電体をコンデンサーに差し込み、ピークを 1590 Hz（±20 Hz）に合わせます。直列抵抗で緑の両側波帯の電力は各 50% 以上、赤の隣接局は 10% 以下にします。基準は今回の共振電力です。",
   "入力電圧が同じなら、抵抗で消費する電力の比は電流の振幅比の 2 乗になる。半電力点での電圧と電流の位相差は ±45°。直列回路のピーク位置は LC で決まり、帯域幅は R/(2πL) になる。狭すぎると側波帯まで削られ、広すぎると隣の局の信号も通ってしまう。",
-  [0,24,50,1450],[["c"],["r",188,213]],([n,r,k,hz],u)=>{
-    const c=[.68,1,1.5][n],p=1/(tau*Math.sqrt(.01*c*1e-6)),level=k/100;
+  [0,24,50,1450],[["blade",320,23],["r",200,213]],([n,r,k,hz,cap],u)=>{
+    const c=cap??[.68,1,1.5][n],p=1/(tau*Math.sqrt(.01*c*1e-6)),level=k/100;
     const react=q=>tau*.01*q-1e6/(tau*q*c),gain=q=>r/Math.hypot(r,react(q));
     const gap=r*Math.sqrt(1/level**2-1)/(tau*.01),mid=Math.hypot(p,gap/2);
     const half=Math.abs(level**2-.5)<.01,low=hz<1/(tau*Math.sqrt(.01*.68e-6));
@@ -1340,9 +1490,16 @@ lab("rlc-resonance","側波帯を通し、隣の局を抑える",
     // Both sidebands must survive. A bandwidth alone cannot certify this.
     const signals=low?[1500,1680,1300]:[1530,1650,1840];
     const power=signals.map(q=>gain(q)**2);
-    W(152,21,"f₀  "+f(p,1)+" Hz",gold);
-    R(308,6,158,34,bg,steel,6);W(373,23,c+" μF",gold);
-    u.tap("c","容量切替",443,23,()=>[(n+1)%3,r,k,hz]);
+    // The covered and uncovered plate areas act as capacitors in
+    // parallel. Travel therefore sets the capacitance linearly.
+    const travel=(c-.68)/.82,tip=236+216*travel;
+    W(65,23,"f₀ "+f(p,1)+" Hz",gold,15);
+    W(165,23,f(c,2)+" μF",blue,16);
+    for(const y of [10,36])L(231,y,458,y,steel,5);
+    if(tip>236)R(236,15,tip-236,16,"#245978",blue,1);
+    for(let i=0;i<=20;i++)L(236+10.8*i,34,236+10.8*i,i%5?30:26,dim,1);
+    if(!cap)u.legacy("c","容量切替",()=>[(n+1)%3,r,k,hz],"tap");
+    u.drag("blade","コンデンサーの誘電体",tip,23,x=>[n,r,k,hz,(68+rnd((x-236)*82/216,0,82))/100]);
     W(20,93,"I",blue);W(19,172,"Hz",dim,13);
     for(const [i,q] of signals.entries()){
       const a=gain(q),t=i===2?.1:.5,z=57+46*i,color=i===2?red:mint;
@@ -1354,10 +1511,10 @@ lab("rlc-resonance","側波帯を通し、隣の局を抑える",
     L(68,213,380,213,steel,6);
     for(let j=2;j<=28;j++)L(44+12*j,j%5?203:198,44+12*j,218,dim,1.4);
     R(38+12*r,204,12,18,gold,bg,2);W(430,213,r+" Ω");
-    u.drag("r","直列抵抗",44+12*r,213,p=>[n,rnd((p-44)/12,2,28),k,hz]);
+    u.drag("r","直列抵抗",44+12*r,213,p=>[n,rnd((p-44)/12,2,28),k,hz,...(cap?[cap]:[])]);
     const tuned=Math.abs(p-1590)<=20,keep=Math.min(power[0],power[1])>=.5,block=power[2]<=.1;
     return [tuned&&keep&&block,"C "+c+" μF · R "+r+" Ω · Δf "+f(gap,1)+" Hz · "+signals.map((h,j)=>h+" Hz "+f(100*power[j],1)+"%").join(" / "),
-      !tuned?"まず青い曲線の頂点と金色の搬送波の線を比べよう。どの部品を変えるとピークが動くかな。":
+      !tuned?"青いピークと金色の搬送波の線を比べます。深く差し込むほど静電容量が増えます。ピークはどちらへ移りますか。":
       !keep?"少なくとも一方の側波帯が半電力の線を下回っている。二つの交点の間を少し広げ、赤い棒の変化を見よう。":"隣の局が白い目印を超えている。両方の側波帯を保ちながら、帯域幅を狭めてみよう。"];
   });
 
@@ -1631,12 +1788,12 @@ lab("wire-resistivity","一回の切断で分流器を作る",
   });
 
 lab("resistance-vs-temperature","冷却ファンの両端試験",
-  "センサーを B に替え、上のスライダーで起動と停止のしきい値を調整する。温水から室温に戻すと回り続け、次に氷水から室温に戻すと止まったままになるようにしよう。一筆で通ってもよい。センサーや設定を変えると試験は初めからになる。",
-  "B は温めると抵抗が下がり電流が増す。起動と停止のしきい値は異なる。室温の電流はその中間にあるため、ファンは前の状態を保つ。",
-  [0,1,0,0,25],[["sensor"],["threshold",214,80],["dip",391,160,240,160,89,160,240,160]],([p,h,on,log,t],u)=>{
+  "温浴でファンを起動し、氷浴で止めます。センサーは交換できます。ON と OFF の接点を別々に動かします。ON が左なら低電流で、右なら高電流で起動します。どちらの浴から先に戻っても、室温で直前の状態を保ちましょう。",
+  "加熱で電流が減る A では低電流で、増える B では高電流で起動します。どちらも室温の電流を起動と停止のしきい値の間に置くと、同じ電流でも 2 つの状態を保てます。",
+  [0,1,0,0,25],[["pullIn",284,23],["dropOut",317,80],["dip",391,160,240,160,89,160,240,160]],([p,h,on,log,t,mode,s0,s1],u)=>{
     // B has a different room-temperature resistance as well as the opposite slope.
     const amps=(j,type=p)=>5/(type?1.5*Math.exp(-.5*(j-1)):1+.1*(j-1));
-    const start=t/5+.3,stop=t/5-.3,x=j=>89+151*j;
+    const sign=mode??1,start=mode?s0/10:t/5+.3,stop=mode?s1/10:t/5-.3,x=j=>89+151*j;
     const reset=(type,a)=>[type,1,+(amps(1,type)>=a/5+.3),0,a];
     for(let j=0;j<3;j++){
       C(x(j),160,51,["#203954","#21373a","#493338"][j],[blue,dim,red][j],2);
@@ -1649,12 +1806,29 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
       W(x(j),225,25*j+"°C");
     }
     W(45,36,p?"B":"A",p?violet:gold,21);
-    W(219,23,"ON ≥ "+f(start,1)+" mA",mint);W(219,48,"OFF ≤ "+f(stop,1)+" mA",gold);
+    if(!u.final){W(219,23,"ON ≥ "+f(start,1)+" mA",mint);W(219,48,"OFF ≤ "+f(stop,1)+" mA",gold);}
     if(u.final){
-      u.tap("sensor","センサー交換",87,36,()=>reset(1-p,t));
-      L(130,80,322,80,steel,5);
-      for(let j=0;j<=16;j++)L(130+12*j,74,130+12*j,86,dim);
-      u.drag("threshold","起動と停止のしきい値を同時に調整",10+t*12,80,a=>reset(p,rnd((a-10)/12,10,26)));
+      if(!mode){
+        u.legacy("sensor","センサー交換",()=>reset(1-p,t),"tap");
+        u.legacy("threshold","起動と停止のしきい値を同時に調整",a=>reset(p,rnd((a-10)/12,10,26)));
+      }
+      const trial=(type,a,b)=>{
+        const direction=a<b?-1:1;
+        return [type,1,+(direction*(amps(1,type)-a/10)>=0),0,t,direction,a,b];
+      };
+      const from=Math.round(start*10),to=Math.round(stop*10),x0=v=>130+(v-19)*5.5;
+      u.tap("plug","センサー交換",87,36,()=>trial(1-p,from,to));
+      for(const [row,y,v,col] of [[0,23,from,mint],[1,80,to,gold]]){
+        L(130,y,350,y,steel,4);
+        for(let j=0;j<=40;j++)L(130+5.5*j,y-6,130+5.5*j,y+(j%5?1:6),dim,1.2);
+        L(x0(v)-4,y,x0(v)+4,y,col,8);
+        u.drag(row?"dropOut":"pullIn",row?"OFF · 停止接点":"ON · 起動接点",x0(v),y,x=>{
+          const next=rnd((x-130)/5.5+19,19,59);
+          return row?trial(p,from,next):trial(p,next,to);
+        });
+      }
+      W(176,52,(sign>0?"ON ≥ ":"ON ≤ ")+f(start,1),mint,15);
+      W(280,52,(sign>0?"OFF ≤ ":"OFF ≥ ")+f(stop,1),gold,15);
     }
     for(const z of [-1,1]){
       const x=240+z*81;
@@ -1675,22 +1849,27 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
         for(const j of entries){
           if(j===pos)continue;
           const i=amps(j);
-          run=i>=start?1:i<=stop?0:run;
+          run=sign*(i-start)>=0?1:sign*(i-stop)<=0?0:run;
           if(j===1){
             if(!u.final&&run)record=1;
-            if(u.final&&pos===2&&run)record=1;
-            if(u.final&&pos===0&&!run&&record===1)record=3;
+            if(u.final&&pos===2&&run)record=mode?record|1:1;
+            if(u.final&&pos===0&&!run&&(mode||record===1))record=mode?record|2:3;
           }
           pos=j;
         }
       }
-      return [p,pos,run,record,t];
+      return mode?[p,pos,run,record,t,mode,s0,s1]:[p,pos,run,record,t];
     });
-    const read="I = "+f(amps(h))+" mA    "+(on?"ON":"OFF")+(u.final?"   ·   25°C   ON "+(log&1?"✓":"—")+"   OFF "+(log&2?"✓":"—"):"");
-    return [p&&h===1&&log===3&&!on,read,
-      !p?"別のセンサーを試そう。交換すると記録は消える。":
-      amps(1)<=stop?"室温で既にファンが止まるほど電流が小さい。停止のしきい値をどちらに動かせばよいかな。":
-      amps(1)>=start?"室温でも起動する。温水でだけ回り始めるようにするにはどうすればよいかな。":
+    const read="I = "+f(amps(h))+" mA    "+(on?"ON":"OFF")+
+      (u.final?" · "+(sign>0?"ON ≥ ":"ON ≤ ")+f(start,1)+(sign>0?" · OFF ≤ ":" · OFF ≥ ")+f(stop,1)+" mA · 25°C   ON "+(log&1?"✓":"—")+"   OFF "+(log&2?"✓":"—"):"");
+    const hot=sign*(amps(2)-start)>=0,cold=sign*(amps(0)-stop)<=0;
+    const inside=sign*(amps(1)-start)<0&&sign*(amps(1)-stop)>0;
+    const won=h===1&&log===3&&(mode?hot&&cold&&inside:p&&!on);
+    return [won,read,
+      start===stop?"接点が重なり、状態を保つ区間がありません。離してみましょう。":
+      sign*(amps(2)-amps(0))<0?"両端の浴で電流を比べます。温浴で電流が小さいとき、ON は OFF のどちら側に置きますか。":
+      !inside?"室温の電流を起動と停止のしきい値の間に置きます。設定を変えると試運転の記録が消えます。":
+      !hot||!cold?"両端の浴を確認してください。温浴では起動、氷浴では停止のしきい値を越える必要があります。":
       "同じセンサーで中央に戻ったときの電流とファンの動きを 2 回分比べよう。"];
   });
 
@@ -1853,9 +2032,9 @@ lab("electric-potential","高電位を経由する仕事の収支",
   });
 
 lab("parallel-plate-capacitor","極板を引き離す仕事に色を塗る",
-  "2 mm に戻ったら先に電池を外し、前回と同じ間隔まで広げよう。電池をつないだときの紫の曲線と比べて、右図の色面の角をドラッグし、外力がした仕事を囲もう。蓄えたエネルギーの変化と一致する？",
-  "電池を外すと電荷が一定になり、引力は 8 mN のまま。ゆっくり 2 mm 離す仕事は 16 μJ で、電場のエネルギーの増加分に等しい。電池につながっている場合は電池に戻るエネルギーもある。",
-  [2,1,8,1,3],[["open"],["gap",188,118],["work",376,84]],([d,m,q,w,h],u)=>{
+  "左下の電源遮断ストッパーを前回の終点より手前に置きます。右の色面の角を動かして前回の終点（±0.1 mm）まで引き、遮断後に手で補う力が 0.2 mN 以下になるようにおもりを選びます。調節はどちらからでも構いません。",
+  "電源を切るときの極板間隔で残る電荷が決まります。以降の引力は一定です。仕事は力と遮断後の変位の積です。色面はおもりの仕事を示し、蓄積エネルギーの変化との差が手で補う仕事です。",
+  [2,1,8,1,3],[["cutClip",88,211],["balance",376,118]],([d,m,q,w,h,cut],u)=>{
     const c=4/d,x=108+20*d,Q=m?4*c:q,e=Q*Q/(2*c);
     P([[108,47],[28,47],[28,181],[x,181],[x,164]],steel,3);battery(28,115,"4 V");
     L(38,47,92,47,bg,7);L(38,47,92,m?47:19,mint,3);
@@ -1864,34 +2043,62 @@ lab("parallel-plate-capacitor","極板を引き離す仕事に色を塗る",
     R(137,166,86,9,bg,steel);R(x-10,162,20,15,steel,dim);
     L(108,47,108,164,red,8);L(x,47,x,164,blue,8);
     for(let j=0;j<Math.round(Q);j++)for(const [a,s] of [[97,red],[x+11,blue]])C(a,53+107*(j+.5)/Q,2.8,s);
-    W(163,26,d+" mm");W(105,215,f(c)+" μF   "+f(Q/c)+" V",gold,15);
-    u.drag("gap","極板間隔",x,170,a=>[rnd((a-108)/20,2,5),m,q,w,h]);
-    if(u.final)u.tap("open","電池の接続切替",65,47,()=>[d,1-m,Q,w,h]);
+    W(163,26,d+" mm");if(!u.final)W(105,215,f(c)+" μF   "+f(Q/c)+" V",gold,15);
+    if(!u.final)u.drag("gap","極板間隔",x,170,a=>[rnd((a-108)/20,2,5),m,q,w,h]);
+    if(u.final&&cut==null){
+      u.legacy("gap","極板間隔",a=>[rnd((a-108)/20,2,5),m,q,w,h]);
+      u.legacy("open","電池の接続切替",()=>[d,1-m,Q,w,h],"tap");
+      u.legacy("work","仕事の面積を囲む",(a,b)=>[d,m,q,rnd((a-256)/60,1,3),rnd((180-b)/12,1,12)]);
+    }
     const X=t=>256+60*t,Y=v=>180-12*v;
-    cart(256,36,446,180);W(267,16,"F / mN",dim,14);
-    for(const n of [0,4,8,12])W(241,Y(n),n,dim,15);
-    for(let j=0;j<=3;j++)W(X(j),200,j+2,ink,14);
+    cart(256,36,446,180);W(u.final?223:267,16,"F / mN",dim,14);
+    for(const n of [0,4,8,12])W(u.final?229:241,Y(n),n,dim,15);
+    for(let j=0;j<=3;j++)W(X(j),u.final?206:200,j+2,ink,14);
     W(352,224,"d / mm",dim,14);
     if(u.final){
-      R(256,Y(h),60*w,12*h,steel,gold,0);
-      for(let t=0;t<60*w-8;t+=12)L(260+t,Y(h)+5,260+t,175,dim,1,true);
-      u.drag("work","仕事の面積を囲む",X(w),Y(h),(a,b)=>[d,m,q,rnd((a-256)/60,1,3),rnd((180-b)/12,1,12)]);
-    }
-    if(u.final&&!m){
-      // Retain the fixed-voltage run when Q is fixed. The spot denotes
-      // the learner's original sample rather than the current plate gap.
-      P(path(48,t=>[X(3*t),Y(32/(2+3*t)**2)]),violet,2.4);
-      const prev=(u.prior[0]?.[0]??4);
+      const old=cut==null,stop=old?(m?0:16/Q):cut,prev=u.prior[0]?.[0]??4;
+      // A fresh pull starts on the battery at d=2. A movable limit switch
+      // releases the lead at d₀. The clamp takes the residual force, so
+      // the student's weight need not be exactly balanced to measure work.
+      const run=(s,end,F)=>{
+        const connected=!s||end<s,charge=16/(connected?end:s);
+        return [end,+connected,charge,connected?0:end-s,F,s];
+      };
+      const pos=d=>64+48*(d-2);
+      L(33,211,208,211,steel,5);
+      for(let j=0;j<7;j++)socket(64+24*j,211,dim,5);
+      if(stop)W(118,186,"d₀ = "+f(stop)+" mm",gold,15);
+      u.drag("cutClip","電源遮断ストッパー",stop?pos(stop):33,211,x=>run(x<48?0:2+rnd((x-64)/24,0,6)/2,d,h));
+      const start=stop||2,right=old&&!m?2+w:d,span=Math.max(0,right-start),tx=X(start-2);
+      if(span&&h)R(tx,Y(h),60*span,12*h,steel,gold,0);
+      for(let n=6;n<60*span;n+=12)L(tx+n,Y(h)+4,tx+n,177,dim,1,true);
+      P(path(48,t=>[X(t*(prev-2)),Y(32/(2+t*(prev-2))**2)]),violet,2.4);
       C(X(prev-2),Y(32/prev**2),5,bg,violet,2);
+      if(stop){
+        C(tx,Y(32/stop**2),4,gold);
+        L(tx,Y(32/stop**2),tx,180,gold,1.5,true);
+      }
+      u.drag("balance","クランプの終点とおもりの張力",X(right-2),Y(h),(a,b)=>
+        run(stop,2+rnd((a-256)/6,0,30)/10,rnd((180-b)/1.2,0,120)/10));
+      const residual=e/d-h,delta=(d-start)*e/d;
+      const balanced=!m&&stop<prev&&d>stop&&Math.abs(d-prev)<=.1+1e-9&&Math.abs(residual)<=.2+1e-9;
+      const won=old?!m&&Q===8&&d===4&&w===2&&h===8:balanced;
+      if(!m&&won)L(tx,Y(e/d),X(d-2),Y(e/d),mint,3);
+      const read="d₀ "+(stop?f(stop):"—")+" → "+d+" mm · Q "+f(Q)+" μC · F* "+f(h)+" mN"+
+        (m?"":" · W* "+f(h*span)+" μJ · ΔU "+f(delta)+" μJ · ΔF "+f(residual)+" mN");
+      return [won,read,
+        !stop||stop>=prev?"左下のストッパーで電源を切る位置を決めます。紫の終点を探し、それより小さい極板間隔に取り付けましょう。":
+        m||d<=start?"まだストッパーを通過していません。右の図の終点を間隔の大きい方へ移します。":
+        Math.abs(d-prev)>.1+1e-9?"色面の右端を前回の極板間隔に合わせましょう。":
+        residual>0?"まだ外向きに引く必要があります。おもりの張力を増やし、色面の仕事と蓄積エネルギーの増加を比べます。":
+        "内向きに押す必要があります。おもりの張力を減らし、色面の仕事と蓄積エネルギーの増加を比べます。"];
     }
     // F = U/d in this ideal parallel-plate model, in mN for µJ and mm.
     P(path(48,t=>[X(3*t),Y(m?32/(2+3*t)**2:Q*Q/8)]),mint,3);
     L(X(d-2),40,X(d-2),180,dim,2,true);
     C(X(d-2),Y(e/d),4,mint,bg,1.4);
     const label="Q = "+f(Q)+" μC   U = "+f(e)+" μJ   F = "+f(e/d)+" mN";
-    return [!m&&Q===8&&d===4&&w===2&&h===8,label+(u.final?"   ·   ΔU = "+f(e-(m?16:Q*Q/4))+" μJ   ·   "+h+" mN × "+w+" mm = "+(h*w)+" μJ":""),
-      m||Q!==8?"まず 2 mm で電池につなぎ、電荷が 8 μC になったら外そう。":
-      "色の幅は間隔の変化量、高さはゆっくり引くのに必要な力だ。"];
+    return [false,label,"引力と極板間隔を比べましょう。"];
   });
 
 lab("triboelectric","摩擦で正負一対の電荷を作る",
@@ -2019,21 +2226,43 @@ lab("current-field","磁針でゼロ磁場を探す",
   });
 
 lab("lorentz","半円軌道でゲートを通す",
-  "運動量と電荷の大きさが同じで、電荷の符号が逆のイオンに替えた。磁極を反転させ、入射口の 12.6 cm 下の隙間から戻るよう磁場を調節して発射しよう。",
-  "電荷の符号と磁場を同時に反転すると向心力の向きは変わらない。出入口の間は半径ではなく直径 2mv／|qB| に等しい。",
-  [1,7,0,0],[["pole"],["field",340,125],["fire"]],([s,b,a,shot],u)=>{
-    const sign=(u.final?-1:1)*s,r=315/b,dy=2*r*sign;
-    const orbit=t=>[102+r*Math.sin(Math.PI*t),55+sign*r*(1-Math.cos(Math.PI*t))];
+  "電荷の符号が逆のイオンに替えます。運動量の大きさと |q| は同じです。入射銃を回し、コイルのプラグで磁場の向きと強さを選び、入口の 12.6 cm 下のスリットから戻してください。斜めに入射してもできますか。",
+  "電荷と磁場を同時に反転すると、曲がる向きは変わりません。前回の直径から新しい半径 r を求めます。斜めに入射すると入口から出口までの距離は弦の長さ 2r cos α となり、水平入射より弱い磁場でも戻せます。",
+  [1,7,0,0],[["gun",59,87],["coil",363,149],["send"]],([s,b,a,shot,angle],u)=>{
+    const sign=(u.final?-1:1)*s,r=315/(b||1);
+    const tilt=angle??(u.final&&!shot?30:0),alpha=deg(tilt),dy=2*r*sign*Math.cos(alpha);
+    // A tilted launch traces the arc up to the next intersection with
+    // the field boundary, which need not be half a revolution.
+    const orbit=t=>{
+      if(!b)return at(102,55,400*t,alpha);
+      const w=alpha+(sign*Math.PI-2*alpha)*t;
+      return [102+sign*r*(Math.sin(w)-Math.sin(alpha)),55+sign*r*(Math.cos(alpha)-Math.cos(w))];
+    };
+    const trace=path(160,orbit),wall=trace.findIndex(([x,y])=>x>283||y<13||y>224);
+    const pass=wall<0&&Math.abs(dy-126)<7;
     R(102,13,181,211,"#152a3f",steel);
-    for(let i=0;i<4;i++)for(let j=0;j<5;j++)mark(126+i*44,31+j*43,s,dim);
-    R(10,41,30,28,steel,dim);L(18,45,18,65,gold,5);
-    for(const h of [55,181]){
-      L(90,h-11,101,h-11,ink,3);
-      L(90,h+11,101,h+11,ink,3);
+    for(let i=0;i<4;i++)for(let j=0;j<5;j++)mark(126+i*44,31+j*43,b?s:0,dim);
+    if(!u.final){R(10,41,30,28,steel,dim);L(18,45,18,65,gold,5);}
+    // The entrance and return slits are narrowest at the measured
+    // plane x=102. Bevel the outer edges for both oblique approaches.
+    for(const h of [55,181])for(const sign of [-1,1])
+      L(90,h+19*sign,102,h+7*sign,ink,3);
+    L(92,74,92,162,steel,7);L(92,200,92,218,steel,7);
+    if(u.final){
+      const muzzle=d=>at(102,55,-d,alpha);
+      P(path(20,t=>at(102,55,-54,deg(t*80-40))),steel,6);
+      L(...muzzle(54),...muzzle(19),dim,10);A(...muzzle(42),102,55,gold,3.5);
+      W(338,206,"q < 0",gold);
+      if(shot&&pass)A(102,55+dy,102-38*Math.cos(alpha),55+dy+38*Math.sin(alpha),mint,3);
+      if(angle==null){
+        u.legacy("field","磁場の強さ",x=>[s,rnd((x-317)/23+4,4,10),a,0]);
+        u.legacy("pole","磁場反転",()=>[-s,b,a,0],"tap");
+        u.legacy("fire","イオンを発射",()=>[s,b,a,1],"tap");
+      }
+      u.drag("gun","入射銃を回転",...muzzle(54),(x,y)=>[s,b,a,0,rnd(Math.atan2(55-y,Math.max(1,102-x))*360/tau,-40,40)]);
+    }else{
+      A(26,55,97,55,gold,4);W(33,91,"q > 0",gold);A(92,181,32,181,mint,2);
     }
-    A(26,55,97,55,gold,4);L(92,70,92,174,steel,7);L(92,188,92,218,steel,7);
-    W(33,91,u.final?"q < 0":"q > 0",gold);
-    A(92,181,32,181,mint,2);
     if(u.final){
       // Retain the previous return height as a witness line. The new
       // diameter is read against the slit rather than a guessed radius.
@@ -2041,11 +2270,13 @@ lab("lorentz","半円軌道でゲートを通す",
       L(78,previous,167,previous,violet,2,true);
       W(43,previous,f((previous-55)/10)+" cm",violet,15);
       for(let j=0;j<=15;j++)L(77,55+10*j,77-(j%5?4:9),55+10*j,dim,1.6);
-    }W(374,37,"mv/|q| = 3.15",ink,14);W(374,59,"T·cm",dim,14);
+    }
+    W(377,24,"mv/|q| = 3.15 T·cm",ink,14);
     if(shot){
-      P(path(80,orbit).filter(p=>p[1]>=8),gold,2);
-      if(orbit(u.t)[1]>12)C(...orbit(u.t),6,mint);
-      if(sign>0)C(...orbit(1),6,Math.abs(dy-126)<7?mint:red);
+      const pts=wall<0?trace:trace.slice(0,wall);
+      P(pts,gold,2);
+      C(...orbit(u.t*(pts.length-1)/160),6,mint);
+      C(...pts.at(-1),6,pass?mint:red);
     }
     if(!u.final){
       const arrow=at(102,55,39,a*Math.PI/4);
@@ -2055,15 +2286,28 @@ lab("lorentz","半円軌道でゲートを通す",
       u.drag("force","入射時の磁力を予想する",...arrow,(x,y)=>[s,b,Math.round(Math.atan2(y-55,x-102)*4/Math.PI),0]);
       W(376,121,"B = 0.7 T",blue);W(376,162,shot?"F ↓":"F ?",shot?mint:violet,21);
     }else{
-      ticks(317,125,455,125,6,3);
-      L(317,125,455,125);W(387,153,f(b/10)+" T",gold);mark(356,196,s);
-      u.drag("field","磁場の強さ",317+(b-4)*23,125,x=>[s,rnd((x-317)/23+4,4,10),a,0]);
-      u.tap("pole","磁場反転",400,196,()=>[-s,b,a,0]);
+      W(380,53,"α "+tilt+"°",gold,17);
+      for(const row of [1,-1]){
+        const y=row>0?94:149;
+        mark(301,y,row);
+        L(323,y,453,y,steel,3);
+        for(let j=0;j<14;j++)socket(323+10*j,y,j===b&&s===row?gold:dim,4);
+      }
+      W(390,121,"|B| "+f(b/10)+" T",blue,15);
+      u.drag("coil","コイルのプラグ · 向き／強さ",323+10*b,s>0?94:149,(x,y)=>
+        [y<121?1:-1,rnd((x-323)/10,0,13),a,0,tilt]);
+      R(393,188,56,36,bg,gold,8);u.tap("send","逆符号のイオンを発射",421,206,()=>[s,b,a,1,tilt]);
+      const report=!shot?"":!b?" · B = 0":sign<0?" · ↑":wall>=0?" · 壁に衝突":(" · ↓ "+f(dy/10)+" cm"+(pass?"":" · Δ "+f((dy-126)/10)+" cm"));
+      return [shot&&pass,"α "+tilt+"° · B "+(s>0?"⊙ ":"⊗ ")+f(b/10)+" T"+report,
+        !shot?"まず入射方向を比べます。斜め入射でも入口から出口までの距離は直径でしょうか。":
+        !b?"磁場が 0 なら磁力は働かず、イオンは入射方向へ直進します。":
+        sign<0?"上にそれました。上下の端子の磁場の向きと電荷の符号を比べましょう。":
+        wall>=0?"先に壁にぶつかりました。磁場が弱すぎると円弧全体が磁場の領域に収まりません。":
+        dy<126?"入口側へ戻るのが早すぎます。半径を大きくするか、水平に近づけましょう。":
+        "スリットを通り過ぎました。磁場を保ったまま入射角を変えると弦を直径より短くできます。"];
     }
     u.tap("fire","イオンを発射",26,55,()=>[s,b,a,1]);
-    const read=shot?"2r = "+f(2*r/10)+" cm    ·    "+(sign>0?"↓":"↑"):f(b/10)+" T";
-    return [shot&&Math.abs(dy-126)<7,read,sign<0?"上に曲がるなら磁場を反転。":
-      "前に測った直径と磁場で見積もろう。今度の直径は大きくなるかな。"];
+    return [false,shot?"2r = "+f(2*r/10)+" cm    ·    ↓":f(b/10)+" T","磁力は速度に垂直で、円弧の中心を向きます。"];
   });
 
 lab("induction","磁束で三拍の信号を書く",
@@ -2165,10 +2409,71 @@ lab("lenz","戻るときだけブレーキをかける",
   });
 
 lab("ac-generator","回転子にセンサーを取り付ける",
-  "回転子を回し、正電圧が最大の位置と磁束が最小の位置にセンサーを装着。面積ベクトルが右向きなら磁束は正。",
-  "磁束は角度の余弦に従い、誘導起電力はその負の微分に比例する。目印は 4 分の 1 回転ずれる。",
-  [0,-1,-1],[["rotor",120,40],["volts"],["rotor",40,120],["mag"]],([d,a,b],u)=>{
+  "回転子は一定の速さで反時計回りに回ります。外周の金色のセンサーで測定を始め、内周の青いセンサーで終えます。2 つを回して、磁束の減少量をその最大値の 1.5 倍以上、平均電圧を正の最大値の 82% 以上にしてください。",
+  "前回は磁束が増えながらゼロを通り、電圧は最小でした。今度は磁束が最も速く減る位置を探してください。測定時間が短いと磁束の減少量が足りず、長いと低い電圧まで平均に入ります。",
+  [0,-1,-1],[["begin",203,72],["end",78,96]],([d,a,b,gate],u)=>{
     const point=(k,r=80)=>at(120,120,r,-deg(k));
+    const read=(x,y)=>(Math.round(Math.atan2(120-y,x-120)*12/Math.PI)*15+360)%360;
+    if(u.final&&(gate||!d&&a<0&&b<0)){
+      if(!gate){
+        u.legacy("rotor","面積ベクトルを回転",(x,y)=>[read(x,y),a,b]);
+        u.legacy("volts","電圧の印を設置",()=>[d,d,b],"tap");
+        u.legacy("mag","磁束の印を設置",()=>[d,a,d],"tap");
+      }
+      const first=gate?a:u.prior[0][1],last=gate?b:0,span=(last-first+360)%360;
+      const V=k=>Math.sin(deg(k)),flux=k=>Math.cos(deg(k));
+      // Constant angular speed. The mean over the conductive arc follows
+      // directly from the two observed flux values, including a wrap.
+      const loss=flux(first)-flux(last),avg=span?loss/deg(span):0;
+      for(const i of [-1,1]){
+        const x=120+107*i;
+        R(x-7,51,14,138,i<0?red:blue);
+        W(x,39,i<0?"N":"S",i<0?red:blue,14);
+      }
+      for(let j=0;j<5;j++)A(28,62+j*29,212,62+j*29,steel,1.5);
+      for(const r of [48,78,96])C(120,120,r,"none",steel,2);
+      for(let j=0;j<24;j++)L(...point(15*j,79),...point(15*j,j%6?84:90),dim,1.6);
+      L(...point(d+90,66),...point(d-90,66),dim,6);
+      for(const i of [-1,1])socket(...point(d+90*i,66),gold,6);
+      A(120,120,...point(d,60),mint,3.5);C(120,120,5,ink);
+      if(span){
+        P(path(90,t=>point(first+span*t,75)),gold,6);
+        A(...point(first+span*.5-4,75),...point(first+span*.5+4,75),ink,2.5);
+      }
+      for(const [angle,r,c] of [[first,96,gold],[last,48,blue]]){
+        L(...point(angle,75),...point(angle,r),c,4);
+        C(...point(angle,r),9,bg,c,3);
+      }
+      u.drag("begin","外周 · 測定開始",...point(first,96),(x,y)=>[read(x,y),read(x,y),last,1]);
+      u.drag("end","内周 · 測定終了",...point(last,48),(x,y)=>[read(x,y),first,read(x,y),1]);
+      const X=k=>252+208*k/360,ranges=span?(last>first?[[first,last]]:[[first,360],[0,last]]):[];
+      W(353,15,first+"° → "+last+"°  ("+span+"°)",ink,15);
+      for(const [fn,c,y] of [[V,red,70],[flux,blue,175]]){
+        const Y=k=>y-33*fn(k);
+        L(X(0),y,X(360),y,dim);
+        for(let k=0;k<=360;k+=90)L(X(k),y-36,X(k),y+36,steel,1.2,true);
+        P(path(90,t=>[X(t*360),Y(t*360)]),c,2);
+        for(const [l,h] of ranges){
+          if(h<=l)continue;
+          if(fn===V){
+            for(let k=l+2;k<h;k+=5)L(X(k),y,X(k),Y(k),"#e675704f",2.6);
+            L(X(l),y-33*avg,X(h),y-33*avg,avg>=.82?mint:ink,2,true);
+          }
+          P(path(40,t=>{const k=l+(h-l)*t;return [X(k),Y(k)];}),c,4);
+        }
+        for(const [k,col] of [[first,gold],[last,blue]]){
+          L(X(k),y-36,X(k),y+36,col,1.5,true);
+          C(X(k),Y(k),5,col,bg);
+        }
+      }
+      W(356,122,"Ū / Uₘ   "+(span?f(100*avg,1)+"%":"—"),avg>=.82?mint:red,16);
+      W(356,226,"−ΔΦ / Φₘ   "+f(loss,3),loss>=1.5?mint:blue,16);
+      return [loss>=1.5&&avg>=.82,first+"° → "+last+"° · −ΔΦ "+f(loss,3)+" Φₘ · Ū "+(span?f(100*avg,1)+"% Uₘ":"—"),
+        !span?"センサーが同じ角度にあります。外周の金色の点から内周の青い点まで、反時計回りに進む角度で測定時間が決まります。":
+        loss<=0?"青い線が高い位置から低い位置へ下がるようにします。前回、磁束が増えながらゼロを通ったとき、電圧の符号はどうなりましたか。":
+        loss<1.5?"2 点の高さの差が足りません。青い線が下がる区間で両端を少し広げてみましょう。":
+        "赤い線と横軸の間の符号付き面積を測定時間で割ります。両端の低い電圧を避けても、磁束の減少量は足りますか。"];
+    }
     R(7,50,19,140,red);R(214,50,19,140,blue);
     W(16,35,"N",red,16);W(224,35,"S",blue,16);
     for(let j=0;j<5;j++)A(30,62+j*29,210,62+j*29,steel);
@@ -2198,16 +2503,16 @@ lab("ac-generator","回転子にセンサーを取り付ける",
       }
       C(273+178*d/360,y-36*fn(d),5,gold);
     }
-    u.drag("rotor","面積ベクトルを回転",...point(d),(x,y)=>[(Math.round(Math.atan2(120-y,x-120)*12/Math.PI)*15+360)%360,a,b]);
+    u.drag("rotor","面積ベクトルを回転",...point(d),(x,y)=>[read(x,y),a,b]);
     u.tap("volts","電圧の印を設置",250,32,()=>[d,d,b]);
     u.tap("mag","磁束の印を設置",250,142,()=>[d,a,d]);
     return [a>=0&&b>=0&&v(a)>.99&&q(b)<-.99,d+"°    U/Uₘ = "+f(v(d))+"    Φ/Φₘ = "+f(q(d)),"反時計回りに青線の下降が最も急な点と谷底を探そう。"];
   });
 
 lab("transformer","二つの電圧のタップ",
-  "一次側は 240 巻で交流 24 V を加える。2 灯の電圧の読みを足すと 15 V、B が A より 3 V 高くなるようにしよう。プラグを別々に動かしても、右の連結棒で同時に動かしてもよい。",
-  "同じ鉄心では 1 巻あたりの誘導電圧が等しい。二つの電球は同相の巻線につながり、0 V の端子を共有する。プラグ間では、その間の巻線の電圧を測る。",
-  [2,7,0],[["outA",316,111],["outB",409,73]],([a,b,h],u)=>{
+  "2 つのランプの戻り線を白い 1 本にまとめます。3 つのプラグを動かし、A は 1 回目の中点と 0 巻端子の間の電圧、B は 2 回目のタップ間の電圧を再現します。白い線も移動できます。電圧計は引き続き A と B のプラグ間を測ります。",
+  "各ランプは自分のプラグと白い戻り線の間につながっています。戻り線を動かすと、電圧計の値を変えずに両方の電圧が変わります。2 つのプラグが戻り線の同じ側なら電圧計の値は両ランプの電圧の差の絶対値、反対側なら和になります。",
+  [2,7,0],[["return",359,61],["lampA",297,133],["lampB",421,169]],([a,b,h,common],u)=>{
     const y=j=>187-19*j,V=1.5*Math.abs(a-b);
     R(56,35,154,152,"none",steel);R(72,51,122,120,"none",steel);
     for(const u of [60,65,70]){
@@ -2218,6 +2523,53 @@ lab("transformer","二つの電圧のタップ",
     for(let j=0;j<16;j++)R(41,36+j*9.5,46,7,"none",gold);
     for(let j=0;j<8;j++)R(179,y(j)-16,46,13,"none",blue);
     W(73,215,"24 V ∿");W(133,111,"240");
+    const shared=u.final&&(common!=null||a===8&&b===2);
+    if(shared){
+      // The same neutral lug is the reference for both lamps. Moving
+      // this one conductor never changes the voltage across the two taps.
+      const c=common??4,first=u.prior[0][0]*1.5,second=Math.abs(u.prior[1][0]-u.prior[1][1])*1.5;
+      const A=1.5*Math.abs(a-c),B=1.5*Math.abs(b-c);
+      if(common==null){
+        u.legacy("outA","電球 A のタップ",(_,t)=>[rnd((187-t)/19,0,8),b,h]);
+        u.legacy("outB","電球 B のタップ",(_,t)=>[a,rnd((187-t)/19,0,8),h]);
+        u.legacy("checkAB","タップ間電圧を測る",null,"btn");
+        u.legacy("tie","2 つのタップを連動",(_,t)=>{
+          const z=rnd((y((a+b)/2)-t)/19,-Math.min(a,b),8-Math.max(a,b));
+          return [a+z,b+z,h];
+        });
+      }
+      const Y=j=>187-18*j;
+      W(133,77,"① "+first+" V",violet,15);W(133,145,"② "+second+" V",violet,15);
+      W(191,215,"UAB "+V+" V",mint,15);
+      for(let j=0;j<=8;j++){
+        L(225,y(j),234,Y(j));W(255,Y(j),j*15,dim,13);
+        L(272,Y(j),444,Y(j),j?steel:dim,1.4);
+        for(const x of [297,359,421])socket(x,Y(j),dim,4);
+      }
+      W(359,14,"C",ink,15);
+      P([[359,Y(c)],[375,Y(c)+6],[375,218]],ink,3);
+      L(323,218,395,218,ink,3);
+      for(const [n,x,voltage,col,label] of [[a,297,A,gold,"A"],[b,421,B,blue,"B"]]){
+        W(x,14,label+" "+voltage+" V",col,15);
+        const k=x<359?1:-1,X=x+25*k;
+        P([[x,Y(n)],[x-16*k,Y(n)+6],[x-16*k,218],[X,218]],col,3);
+        C(X,218,11,bg,voltage?col:steel,2);
+        if(voltage)C(X,218,3+voltage*.45,col);
+        L(x-12,Y(n),x+12,Y(n),col,6);
+        u.drag("lamp"+label,"電球 "+label+" のタップ",x,Y(n),(_,t)=>{
+          const w=rnd((187-t)/18,0,8);
+          return [label==="A"?w:a,label==="B"?w:b,h,c];
+        });
+      }
+      L(346,Y(c),372,Y(c),ink,6);
+      u.drag("return","共通の戻り線 C",359,Y(c),(_,t)=>[a,b,h,rnd((187-t)/18,0,8)]);
+      const reading="AC "+A+" V · BC "+B+" V · AB "+V+" V · C "+c*15+" / 120";
+      return [A===first&&B===second,reading,
+        !A||!B?"一方のランプの両端が同じタップにつながっています。白い戻り線をたどると、このランプは何巻分につながっていますか。":
+        (a-c)*(b-c)<0?"白い線が 2 つのプラグの間にあると、両方の電圧の和は巻線全体の電圧を超えません。2 つの目標電圧の和と比べてみましょう。":
+        A!==first?"① は 1 回目に測った中点の電圧です。A と C の間は何目盛り必要ですか。白い線を上側につないでも構いません。":
+        "A と C の間隔を保ち、B と C の間の巻数を 2 回目に測ったときと同じにしてください。3 つのプラグの配置を上下反転しても構いません。"];
+    }
     for(let j=0;j<=8;j++){
       L(225,y(j),234,y(j));W(258,y(j),j*15+"",dim,13);
       L(278,y(j),410,y(j),j?steel:dim,1);
@@ -2573,43 +2925,120 @@ lab("hall-effect","ホール計のゼロ点補正",
   });
 
 lab("current-balance","電流を反転して未知の電流を量る",
-  "下の電流を反転させ、10 μN の分銅を動かして再びつり合わせよう。2 回の位置を比べ、下の電流を推定する。上の導線の腕は 10 cm、下の電流が 1 A なら磁力は 4 μN だ。",
-  "電流を反転させても天びんのゼロ点のずれは変わらず、磁力のモーメントは符号が逆になる。二つのつり合い位置の差は、片向きの磁力だけに対応する移動距離の 2 倍だ。",
-  [-1,4,1],[["lower"],["weight",400,61],["guess",359,211]],([s,d,i],u)=>{
-    const F=4*3*s,t=40+F*10-10*d,x=q=>240+10*q;
+  "導線台を下段に移し電流を反転します。左右で新しい腕の長さを選び、10 μN の分銅でつり合わせます。前回の腕は 10 cm。1 A あたり 4 μN の磁力です。右下の校正尺で、2 回のつり合いから電流を求めます。",
+  "反転すると磁力のモーメントは符号が逆になり、ゼロ点のずれは変わりません。2 回の分銅のモーメントの差は、磁力と新旧の腕の長さの和の積です。単に差を 2 で割れるのは腕の長さが等しいときだけです。",
+  [-1,4,1],[["carriage",190,210],["weight",340,61],["caliper",375,211]],([s,d,i,arm],u)=>{
+    const L0=arm??10,F=4*3*s,t=40+F*L0-10*d,x=q=>240+10*q,bx=x(-L0);
     R(204,116,72,8,steel,dim);
-    R(115,206,51,6,steel,dim);
-    L(140,198,140,206,dim,4);
+    if(!u.final){R(115,206,51,6,steel,dim);L(140,198,140,206,dim,4);}
     P([[214,116],[240,78],[266,116]],dim,3,steel,true);L(48,78,432,78,ink,5);
     socket(240,78,dim,5);
     for(let j=-18;j<=18;j++)L(x(j),69,x(j),j%5?76:87,gold);
-    L(140,78,140,130);mark(140,130,1);mark(140,190,s);W(88,130,"4 A");W(88,190,"? A");
-    for(const a of [130,190])C(140,a,18,"none",steel);
-    A(166,130,166,130+s*36,mint,3);
+    L(bx,78,bx,126);mark(bx,126,1);mark(bx,178,s);
+    W(39,126,"4 A");W(39,178,"? A");
+    for(const y of [126,178])C(bx,y,15,"none",steel);
+    A(bx+21,126,bx+21,126+s*30,mint,3);
     W(240,22,(d>0?"+":"")+d+" cm",gold);
     R(x(d)-12,45,24,31,gold);
     dial(348,152,t/260,"τ",t?gold:mint,43);
     W(66,24,"10 μN",dim,14);
-    u.drag("weight","分銅を移動",x(d),61,a=>[s,rnd((a-240)/10,-18,18),i]);
+    u.drag("weight","分銅を移動",x(d),61,a=>[s,rnd((a-240)/10,-18,18),i,...(arm?[arm]:[])]);
     if(u.final){
       const old=u.prior[0]?.[1]??0;
       L(x(old),36,x(old),91,blue,3,true);
       W(413,24,"Δ "+(d-old)+" cm",blue,14);
-      u.tap("lower","下の電流を反転",196,190,()=>[-s,d,i]);
-      ticks(291,211,427,211,4,1);
-      L(291,211,427,211,steel,4);
-      W(256,211,i+" A",gold);
-      u.drag("guess","下の電流を見積もる",257+34*i,211,a=>[s,d,rnd((a-257)/34,1,5)]);
+      if(arm==null){
+        u.legacy("lower","下の電流を反転",()=>[-s,d,i],"tap");
+        u.legacy("guess","下の電流を見積もる",a=>[s,d,rnd((a-257)/34,1,5)]);
+      }
+      for(const y of [151,210]){
+        mark(66,y,y===151?-1:1,dim);L(90,y,215,y,steel,3);
+        for(let j=0;j<6;j++)socket(90+25*j,y,dim,4);
+      }
+      u.drag("carriage","導線台 · 上は逆向き／下は同じ向き",bx,s<0?151:210,(x,y)=>
+        [y<181?-1:1,d,i,2.5*rnd((240-x)/25,1,6)]);
+      const predicted=old+.4*i*(10+s*L0);
+      const cursor=x(clamp(predicted,-18,18));
+      L(cursor,82,cursor,98,violet,3);C(cursor,99,4,violet);
+      L(285,211,435,211,steel,4);ticks(285,211,435,211,10,2);
+      W(250,211,i+" A",gold,15);
+      u.drag("caliper","磁力のモーメントの校正尺",285+30*i,211,a=>[s,d,rnd((a-285)/15,0,10)/2,L0]);
+      const read="Στ = "+f(t)+" μN·cm · x "+old+" → "+d+" cm · L "+L0+" cm · Δx "+(d-old)+" cm · I₂ ? "+i+" A";
+      return [s===1&&!t&&i===3,read,
+        s<0?"導線台を下段に移すと 2 本の電流が同じ向きになります。反転前後の磁力を比べましょう。":
+        t>0&&d===18?"右端まで動かしてもつり合いません。腕を短くすると磁力のモーメントはどう変わりますか。":
+        t?"分銅で針を 0 に戻し、2 回のつり合いの位置の差を調べましょう。":
+        "紫の点は校正尺から予測した分銅の位置です。10 μN に 2 回の位置の差を掛け、磁力が働く 2 回の腕の長さの和で割ります。"];
     }
-    return [s===1&&!t&&i===3,"Στ = "+t+" μN·cm   x = "+d+" cm"+(u.final?"    I₂ ?  "+i+" A":""),
-      "天びんのゼロ点はずれている。分銅のモーメントの差は、片向きの磁力によるモーメントの何倍になるかな。"];
+    return [false,"Στ = "+t+" μN·cm   x = "+d+" cm","天びんのゼロ点のずれは不明です。"];
   });
 
 lab("eddy-current","渦電流の減速路",
-  "アルミ板は 16 J で進入する。各区間の上の磁極を上下にドラッグし、その時点の運動エネルギーを 0%、25%、50% のいずれかだけ減らせる。板を出口までドラッグし、どの区間でも発熱を 6 J 以下に抑え、出口で 4.5 J 残そう。",
-  "渦電流の負の仕事で運動エネルギーが熱に変わる。同じ設定でも高速ほど発熱するため最強のブレーキは最初を避ける。",
-  [0,0,0,0],[["jaw0",95,58],["jaw1",240,58],["jaw2",385,58],["jaw2",385,80],["roll",457,110]],(s,u)=>{
+  "アルミ板が 16 J で進入します。右へドラッグして 3 つの磁場を通します。下ほど制動が強く、3 本の横線ではその時点の運動エネルギーを 0、25、50% 奪います。各区間の吸熱は 6 J 以下、出口で 4.5 ± 0.1 J にしてください。途中で止めても構いません。",
+  "アルミ板が磁場に出入りすると渦電流による制動で運動エネルギーが熱に変わります。同じ深さでも運動エネルギーが大きいほど発熱します。経路の高さと発熱量を比べ、強い制動を後半に残してください。",
+  [0,0,0,0],[["course",95,115,240,115,385,170,457,170]],(s,u)=>{
     const n=s[0];let e=16,h=0;
+    if(u.final){
+      const old=s.length===4,z=s.slice(1,4).map(q=>old?q*10:q);
+      const px=s[4]??22+145*n,py=s[5]??115,gate=j=>95+145*j,y=b=>60+5.5*b;
+      if(old){
+        for(let j=0;j<3;j++){
+          u.legacy("zone"+j,"B"+(j+1),()=>s.map((v,l)=>l===j+1&&j>=n?(v+1)%3:v),"tap");
+          if(j>=n)u.legacy("jaw"+j,"B"+(j+1)+" · "+s[j+1]*25+"%",(_,y)=>
+            s.map((v,l)=>l===j+1?rnd((y-36)/22,0,2):v));
+        }
+        u.legacy("roll","アルミ板を進める",n<3?x=>[rnd((x-22)/145,n,3),...s.slice(1)]:null);
+        u.legacy("rewind","入口に戻す",()=>[0,...s.slice(1)],"btn");
+      }
+      // A field map calibrated with this sheet. Transverse position
+      // measures overlap. Steering does no work along the direction of travel.
+      R(9,45,462,139,bg,steel,10);
+      for(let j=0;j<3;j++){
+        const x=gate(j),loss=j<n?e*z[j]/40:0;e-=loss;h=Math.max(h,loss);
+        for(let i=0;i<=10;i++){
+          const w=3+i*2.6;
+          L(x-w,60+i*11,x+w,60+i*11,i>7?red:i>3?blue:steel,6);
+        }
+        W(x,23,"B"+(j+1)+"   "+(j<n?f(z[j]*2.5,1)+"%":"—"),gold,16);
+        bar(x-44,199,88,loss/8,loss>6?red:gold);L(x+22,191,x+22,207,ink);
+        W(x,222,j<n?f(loss,3)+" J":"—",loss>6?red:mint);
+      }
+      for(let k=0;k<=20;k+=10)L(19,y(k),461,y(k),dim,1.4,true);
+      const ghost=s[6]??1;
+      for(let j=0;j<ghost;j++){
+        const x=gate(j),p=y(s[7+j]??20);
+        C(x,p,8,"none",violet,2);
+        if(j)L(gate(j-1),y(s[6+j]),x,p,violet,1.5,true);
+      }
+      const pts=[[22,115]];
+      for(let j=0;j<n;j++){pts.push([gate(j),y(z[j])]);C(gate(j),y(z[j]),5,gold);}
+      pts.push([px,py]);P(pts,mint,2.5);
+      R(px-11,py-13,22,26,ink,dim,4);
+      u.trace("course","アルミ板を磁場に通す",px,py,n===3?null:points=>{
+        let a=px,b=py,k=n;
+        const next=z.slice();
+        // Interpolate where the actual stroke intersects each centreline.
+        // An irreversible crossing can't be counted again on a backtrack.
+        for(const [x,t] of points.slice(1)){
+          const end=clamp(x,22,457),level=clamp(t,60,170);
+          while(k<3&&a<gate(k)&&end>=gate(k)){
+            const at=b+(level-b)*(gate(k)-a)/(end-a);
+            next[k++]=rnd((at-60)/5.5,0,20);
+          }
+          a=k===3?457:Math.max(k?gate(k-1):22,end);
+          b=level;
+        }
+        return [k,...next,a,b,ghost,...[0,1,2].map(j=>s[7+j]??(j?0:20))];
+      });
+      u.btn("retryCourse","入口に戻す",()=>[0,0,0,0,22,115,n,...z]);
+      const note=z.slice(0,n).map(v=>f(v*2.5,1)+"%").join(" / ");
+      const good=n===3&&h<=6&&(old?e===4.5:Math.abs(e-4.5)<=.1+1e-9);
+      return [good,"K = "+f(e,3)+" J · Qₘₐₓ = "+f(h,3)+" J · "+n+"/3"+(note?" · "+note:""),
+        h>6?"この区間が過熱しました。入口に戻し、紫の円より上を通して制動を後半に回します。":
+        n<3?"紫の円は前回の通過位置です。各区間の中心を通るときだけ測ります。区間の間で止めることもできます。":
+        e>4.5?"出口の運動エネルギーが大きすぎます。次は後半で紫の円の少し下を通し、制動を強くします。":
+        "出口の運動エネルギーが小さすぎます。次はどこかの区間で紫の円の少し上を通し、損失を減らします。"];
+    }
     for(let j=0;j<3;j++){
       const x=95+145*j,a=s[j+1],q=j<n?e*a/4:0;e-=q;h=Math.max(q,h);
       // These are calibrated magnet settings, not a universal law
@@ -2641,9 +3070,9 @@ lab("eddy-current","渦電流の減速路",
   });
 
 lab("em-polarization","電力は同じ。波の山はどこへ？",
-  "送信側の電場 E を鉛直上向きから時計回りに 25° 傾け、受信側の測定を止めました。信号が消える向きを予測し、赤い端を回してから測定します。目標は |X| が 0.30 V 以下です。",
-  "ダイポールが受け取るのは、電場のうちアンテナの軸に沿う成分です。実効値を基準とした同期検波の出力は X = 4 cos(θ − θE) V で、負号は逆位相を表します。200 Ω の負荷で消費する電力は X²/R なので、電力計では符号を見分けられません。",
-  [0,0],[["dipole",211,157],["sample"]],([a,test],u)=>{
+  "送信電場が時計回りに 25° 回転しました。金色は最初の波の同期再生、緑色は今の受信波です。赤い端で投影を調節し、右下の遅延線を引いて合成波の実効値を 0.30 V 以下にしてください。",
+  "ダイポールが受けるのは軸方向の電場成分です。実効値で校正した位相検出電圧は X = 4 cos(θ − θE) V で、負号は逆相を表します。電力計は正負を区別しません。同振幅で同相なら半周期、逆相なら 1 周期遅らせると打ち消し合います。",
+  [0,0],[["receive",211,83],["delay",322,204]],([a,test,delay],u)=>{
     // X is a signed in-phase component in RMS units, not a negative RMS magnitude.
     const E=u.final?25:0,seen=!u.final||test,cos=d=>Math.cos(deg(d)),X=4*cos(a-E),power=5*X*X;
     const pos=(d,r)=>at(132,120,r,deg(d-90)),angle=d=>d+"°";
@@ -2654,6 +3083,14 @@ lab("em-polarization","電力は同じ。波の山はどこへ？",
     for(const d of [0,90])L(...pos(d,-94),...pos(d,94),steel,1,true);
     W(43,23,"E "+angle(E),gold);W(53,216,"θ "+angle(a),red);
     W(103,17,"0°",dim,14);W(248,120,"90°",dim,14);W(99,228,"180°",dim,14);
+    const orient=(x,y)=>rnd(Math.atan2(Math.max(0,x-132),120-y)*360/tau,0,180);
+    if(u.final&&delay==null){
+      u.legacy("dipole","受信ダイポールの赤い端",(x,y)=>{
+        const next=orient(x,y);return [next,next===a?test:0];
+      });
+      u.legacy("sample","同期検波で測定",test?null:()=>[a,1],"btn");
+    }
+    const bridge=u.final&&!test;
     // Preserve the actual reference orientation, including an off-centre first trial.
     if(u.phase===1){
       const [d]=u.prior[0];
@@ -2667,6 +3104,29 @@ lab("em-polarization","電力は同じ。波の山はどこへ？",
     }
     A(...pos(E,12),...pos(E,70),gold,3.5);
     socket(132,120,ink,9);
+    if(bridge){
+      // Coherent replay of the recorded first trace. X is the red arm's
+      // signed voltage BEFORE an ideal delay, not its projection after it.
+      const source=4*cos(u.prior[0]?.[0]??0),d=delay??25,phase=tau*d/100;
+      const inPhase=source+X*Math.cos(phase),quad=X*Math.sin(phase);
+      const residual=Math.hypot(inPhase,quad),delta=Math.abs(source-Math.abs(X));
+      R(269,12,199,217,bg,steel,10);
+      W(368,32,"① "+volts(source)+"   X "+volts(X),ink,15);
+      R(277,47,183,83,"none",steel,4);
+      for(let i=1;i<8;i++)L(278+i*22.6,48,278+i*22.6,129,steel,1);
+      L(278,88,459,88,dim,1);
+      wave(278,459,88,34*source/4,2,-tau*u.t,gold,3.5);
+      wave(278,459,88,34*X/4,2,-tau*u.t-phase,mint,2.5);
+      W(368,149,"Σ "+f(residual)+" V",residual<=.3?mint:gold,18);
+      W(368,174,"Δt = "+f(d/100)+" T",ink,16);
+      L(282,204,442,204,steel,6);
+      for(let i=0;i<=20;i++)L(282+8*i,203,282+8*i,i%5?209:216,i%5?dim:ink,2);
+      u.drag("receive","受信ダイポールの赤い端",...pos(a,87),(x,y)=>[orient(x,y),0,d]);
+      u.drag("delay","同期遅延線",282+1.6*(d-25),204,x=>[a,0,rnd((x-282)/1.6+25,25,125)]);
+      return [residual<=.3,"θ "+angle(a)+" · ① "+volts(source)+" · X "+volts(X)+" · Δt "+f(d/100)+" T · Σ "+f(residual)+" V",
+        delta>.3?"まず波の高さを比べます。赤い端を回して、最初の電圧と同じ値か、符号だけ逆の値を探してください。":
+        "波の高さは近づきました。遅延線を引き、緑の山を金色の谷に重ねます。初めから逆相でも半周期の遅れが必要ですか。"];
+    }
     // A common time base makes a sign reversal visible even when paused.
     R(268,15,199,210,bg,steel,11);
     W(294,33,"E",gold);W(322,33,"X",mint);W(421,33,"200 Ω",dim,14);
@@ -2685,11 +3145,8 @@ lab("em-polarization","電力は同じ。波の山はどこへ？",
       reference=volts(ref)+" · "+f(5*ref*ref,1)+" mW";
       W(367,211,reference,violet,14);
     }else if(seen){W(288,211,"0",dim,13);W(426,211,"80 mW",dim,13);}
-    u.drag("dipole","受信ダイポールの赤い端",...pos(a,87),(x,y)=>{
-      const next=rnd(Math.atan2(Math.max(0,x-132),120-y)*360/tau,0,180);
-      return [next,next===a?test:0];
-    });
-    if(u.final)u.btn("sample","同期検波で測定",test?null:()=>[a,1]);
+    if(!u.final)u.drag("dipole","受信ダイポールの赤い端",...pos(a,87),(x,y)=>[orient(x,y),0]);
+    else u.drag("receive","受信ダイポールの赤い端",...pos(a,87),(x,y)=>[orient(x,y),0,25]);
     return [!!test&&Math.abs(X)<=.30,"E "+angle(E)+" · θ "+angle(a)+" · X "+value+" · P "+watts+(reference?"  ① "+reference:""),
       !test?"電場をアンテナの軸に投影してみます。同位相と逆位相の境目はどの向きでしょうか。":
       X>0?"まだ同位相の成分が残っています。金色と緑色の波の山の位置を比べます。":"二つの波は逆位相です。同位相だった向きに少し戻してみます。"];
@@ -2751,10 +3208,19 @@ lab("antenna-resonance","アンテナの静かな場所を探す",
   });
 
 lab("compass-field","羅針盤の偏りを補正",
-  "船体によるずれは東に 15 μT、南に 10 μT。青い印で補正磁場の向きを示し、両方のコイルで真北と 25 μT を取り戻そう。方位角の誤差は 3° 以内。",
-  "方位が合っても磁場の大きさは別。東西成分を消し、南北成分も元の強さに戻す必要がある。",
-  [0,0,90],[["bearing",74,71],["pad",303,81]],([a,b,h],u)=>{
-    const x=15-5*a,y=15+5*b,r=Math.hypot(x,y),angle=Math.atan2(x,y);
+  "コイルを切り、必要な補償磁場の方向を方位目盛に 3° 以内で示します。右の盤で赤い端を北に固定した小磁石を動かします。中心の磁針を北 ±3° に、合成磁場を 25 ± 1 μT に戻します。灰色の円内には磁石を置けません。",
+  "2 回目は西向きに 15 μT 補いました。針は北を向いても 10 μT 足りません。小磁石の向きを固定すると、中心に対して対称な 2 点が同じ磁場を作ります。同じ方向から近づけると磁場は急に強くなります。",
+  [0,0,90],[["bearing",74,71],["trimMagnet",312,54]],([a,b,h,cx,cy],u)=>{
+    // A fixed north-pointing dipole on the chart. Field at its centre
+    // scales as 1/r³ and is even under reversal of the displacement.
+    const dipole=(x,y)=>{
+      const r=Math.hypot(x,y),k=r>=2?848/r**5:0;
+      return [k*3*x*y,k*(2*y*y-x*x)];
+    };
+    const plate=u.final&&(cx!=null||a===3&&b===0);
+    const mx=cx??3,my=cy??3;
+    const [east,north]=plate?dipole(mx,my):[-5*a,5*b];
+    const x=15+east,y=15+north,r=Math.hypot(x,y),angle=Math.atan2(x,y);
     C(143,119,90,bg,dim);for(let j=0;j<24;j++)L(...at(143,119,82,j*tau/24),...at(143,119,90,j*tau/24),dim);
     for(let n=0;n<72;n++)if(n%3)L(...at(143,119,87,n*tau/72),...at(143,119,90,n*tau/72),steel,1);
     L(143,36,143,201,steel,1,true);
@@ -2768,15 +3234,45 @@ lab("compass-field","羅針盤の偏りを補正",
       L(285,117+18*j,429,117+18*j,j?steel:ink);
       L(357+18*j,45,357+18*j,189,j?steel:ink);
     }
-    W(357,18,"N  "+5*b+" μT",gold);W(357,219,"E  "+(-5*a)+" μT",gold);
+    W(357,18,"N  "+f(north,1)+" μT",gold);W(357,219,"E  "+f(east,1)+" μT",gold);
     W(452,117,"E",ink);
-    const sx=357-18*a,sy=117-18*b;
-    P([[357,117],[sx,117],[sx,sy]],gold,2);
-    if(a||b)A(357,117,sx,sy,blue,4);
-    u.drag("pad","コイルの磁場の成分",sx,sy,(t,v)=>[rnd((357-t)/18,-4,4),rnd((117-v)/18,-4,4),h]);
+    const mount=(t,v)=>[rnd((357-t)/18,-4,4),rnd((117-v)/18,-4,4),h];
+    if(u.final&&cx==null)u.legacy("pad","コイルの磁場の成分",mount);
+    if(plate){
+      const px=357+18*mx,py=117-18*my;
+      for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){
+        const [u,v]=dipole(a,b),m=Math.hypot(u,v);
+        if(!m)continue;
+        const x=357+18*a,y=117-18*b;
+        L(x-u*5/m,y+v*5/m,x+u*5/m,y-v*5/m,dim,1.4);
+        C(x+u*5/m,y-v*5/m,2,blue);
+      }
+      C(357,117,34,steel,dim);socket(357,117,ink);
+      const mag=Math.hypot(east,north);
+      if(mag)A(357,117,357+29*east/mag,117-29*north/mag,mint,3);
+      L(px,py-16,px,py,red,8);L(px,py,px,py+16,blue,8);
+    }else{
+      const sx=357-18*a,sy=117-18*b;
+      P([[357,117],[sx,117],[sx,sy]],gold,2);
+      if(a||b)A(357,117,sx,sy,blue,4);
+      if(!u.final)u.drag("pad","コイルの磁場の成分",sx,sy,mount);
+    }
+    if(u.final)u.drag("trimMagnet","磁石の位置 · 赤い端は北向き",357+18*(plate?mx:-a),117-18*(plate?my:b),(p,q)=>{
+      const x=rnd((p-357)/9,-8,8)/2,y=rnd((117-q)/9,-8,8)/2;
+      if(Math.hypot(x,y)<2)return cx==null?[a,b,h]:[a,b,h,cx,cy];
+      return [a,b,h,x,y];
+    });
     const target=Math.atan2(-15,10)*360/tau,correct=Math.abs(h-target)<=3;
     L(...at(143,119,75,deg(h-90)),...at(143,119,90,deg(h-90)),blue,4);
-    u.drag("bearing","補正磁場の方位",...at(143,119,83,deg(h-90)),(p,q)=>[a,b,5*rnd(Math.atan2(p-143,119-q)*36/Math.PI,-36,36)]);
+    u.drag("bearing","補正磁場の方位",...at(143,119,83,deg(h-90)),(p,q)=>[a,b,5*rnd(Math.atan2(p-143,119-q)*36/Math.PI,-36,36),...(cx==null?[]:[cx,cy])]);
+    if(plate){
+      const northOK=Math.abs(angle)<=deg(3),strength=Math.abs(r-25)<=1;
+      return [northOK&&strength&&correct,
+        "θ "+f(angle*360/tau,1)+"° · B "+f(r)+" μT · θc "+h+"° · E "+f(east)+" / N "+f(north)+" μT",
+        !northOK?"灰色の円の中心が測定点です。右の小さな青い点は、そこに磁石を置いたときに中心で生じる磁場の向きを示します。北西と南東を試してみましょう。":
+        !strength?"針は北を向きましたが、強さが違います。同じ方向に沿って遠ざけたり近づけたりすると強さが変わります。":
+        "方位目盛の青い点を補償磁場の方向に移します。右の盤で東と北の成分を読み、磁石の位置と作り出す磁場の向きの違いに注目してください。"];
+    }
     return [x===0&&y===25&&correct,"θ = "+(r?f(angle*360/tau,1)+"°":"–")+"    B = "+f(r)+" μT   θc = "+h+"°",!x&&y===25&&!correct?"補正コイルの合成磁場は北西向き。北から西は負の角度で、東西成分と南北成分の大きさの比が正接の絶対値になる。":x?"東西のコイルで針を北に戻そう。":"北を向いても弱ければ南北方向を補おう。"];
   });
 
@@ -2865,19 +3361,66 @@ lab("dc-motor","始動抵抗の引き継ぎ",
   });
 
 lab("tangent-galvanometer","磁針を隠して N 極の方位を予測しよう",
-  "コイルの電流を −150 mA に変えて磁針を隠しました。二つの校正記録を使って N 極の向きを予測し、照準線を合わせてから方位を確認します。許容誤差は 1.5° です。外れたときは N 極のある側のランプが点灯します。",
-  "地磁気の水平成分 Bₕ は北向きで、コイルの磁場 Bc は東西方向です。磁針は合成磁場の向きにそろうので、tan θ = Bc/Bₕ は電流に比例します。電流を逆にすると針の振れる側も逆になります。",
-  [50,0,0],[["sight",57,57],["inspect"]],([I,m,test],u)=>{
+  "−150 mA に切り替え、磁針を隠します。2 回の校正から地磁気とコイルの磁場を推定し、金の矢印で合成磁場を描いて確かめます。右が東、上が北。許容差は方位 1.5°、大きさ 1.5 μT です。",
+  "地磁気の水平成分 Bₕ は北向き、コイルの磁場 Bc は東西向きです。磁針は合成磁場に沿い、tan θ = Bc/Bₕ は電流に比例します。電流を逆にすると東西成分だけが反転します。合成磁場の大きさは直交する 2 成分の二乗和の平方根です。",
+  [50,0,0],[["fieldTip",84,75],["compare"]],([I,m,test,east,north],u)=>{
     // North is one ruler height above the pivot. A sight at x/h = m/20
     // therefore picks an azimuth without requiring a degree protractor.
     const q=m/20,t=I/100,theta=v=>Math.atan(v)*360/tau;
-    const hit=Math.abs(theta(q)-theta(t))<=1.5,visible=!u.final||test&&hit;
-    const side=test&&!hit?Math.sign(t-q):0;
     const x=r=>174+78*r,p=(a,d)=>at(174,135,d,deg(a-90));
     const signed=(a,n=1)=>(a>0?"+":"")+f(a,n),angle=r=>signed(theta(r))+"°";
     const current=i=>signed(i)+" mA";
-    // Tangent rule fixed to the magnetic meridian. Purple dots are earlier
-    // sightings; no component arrow or scale reading reveals the hidden needle.
+    if(u.final){
+      // The direction of a sight is not a field strength. A second sensor
+      // compares the length of the reconstructed vector in microteslas.
+      // A stored sight without vector data keeps its old angular test.
+      const old=east==null,bx=east??m,by=north??20;
+      const expected=Math.hypot(I/5,20),norm=Math.hypot(bx,by);
+      const alignment=Math.abs(theta(bx/by)-theta(t))<=1.5;
+      const magnitude=Math.abs(norm-expected)<=1.5,pass=alignment&&(old||magnitude);
+      const reveal=test&&pass,tx=v=>174+3*v,ty=v=>135-3*v;
+      R(10,12,327,214,bg,steel,10);
+      for(let j=-5;j<=5;j++)L(tx(10*j),28,tx(10*j),135,j?steel:dim,j?1:2);
+      for(let j=0;j<=3;j++)L(tx(-50),ty(10*j),tx(50),ty(10*j),j?steel:dim,j?1:2);
+      C(174,135,46,steel,dim,2);
+      if(reveal)for(const d of [-1,1]){
+        const point=(a,l)=>at(174,135,l,deg(a-90));
+        const a=theta(t);
+        P([point(a+90,5),point(a,41*d),point(a-90,5)],d>0?red:blue,1,d>0?red:blue,true);
+      }
+      L(tx(bx),135,tx(bx),ty(by),blue,2,true);L(174,ty(by),tx(bx),ty(by),mint,2,true);
+      A(174,135,tx(bx),ty(by),gold,4);socket(174,135,ink);
+      W(62,160,"W −",dim);W(281,160,"+ E",dim);
+      W(174,162,"N ↑",ink,14);
+      W(90,188,"E "+signed(bx)+" μT",blue,16);W(250,188,"N "+by+" μT",mint,16);
+      W(174,211,"θ* "+angle(bx/by)+"  ·  "+f(norm,1)+" μT",gold,16);
+      R(348,13,119,214,bg,steel,9);
+      W(407,33,current(I),mint);
+      W(407,58,"θ "+(reveal?angle(t):"—"),red);
+      u.prior.forEach(([i],j)=>{
+        const y=90+j*72;
+        L(359,y-17,456,y-17,steel);
+        W(407,y,current(i),violet,15);W(407,y+21,"Bc "+signed(i/5)+" μT",ink,15);
+        W(407,y+42,"x/h "+signed(i/100,2),gold,15);
+      });
+      if(old){
+        u.legacy("sight","正接目盛りの照準線",x=>{
+          const n=rnd((x-174)*20/78,-40,40);return [I,n,n===m?test:0];
+        });
+        u.legacy("inspect","方位を確認",test?null:()=>[I,m,1],"btn");
+      }
+      u.drag("fieldTip","合成磁場の矢印 · 東／北",tx(bx),ty(by),(x,y)=>{
+        const a=rnd((x-174)/3,-49,49),b=rnd((135-y)/3,2,35);
+        return [I,m,a===bx&&b===by&&!old?test:0,a,b];
+      });
+      u.btn("compare","磁針と磁場計で照合",test?null:()=>[I,m,1,bx,by]);
+      const diff=!test||pass?"":!alignment?(bx/by>t?"N 極は照準線の左側です":"N 極は照準線の右側です"):
+        norm>expected?"方向は正しく、矢印が長すぎます":"方向は正しく、矢印が短すぎます";
+      return [test&&pass,current(I)+" · E "+signed(bx)+" μT · N "+by+" μT · θ* "+angle(bx/by)+" · "+f(norm,1)+" μT"+(diff?" · "+diff:""),
+        diff&&alignment?"向きが同じでも長さは違います。どちらかの Bc を x/h で割って地磁気の水平成分を求めます。":
+        "紫は校正電流です。Bc は電流に比例し、地磁気の水平成分は一定です。Bc と x/h から北向きの成分を求めましょう。"];
+    }
+    // Tangent rule fixed to the magnetic meridian. Purple dots are earlier sightings.
     R(14,39,320,18,steel,dim,3);
     for(let j=-20;j<=20;j++)L(x(j/10),57,x(j/10),j%5?50:42,j%5?dim:ink,1.5);
     for(let j=-2;j<=2;j++)W(x(j),22,signed(j),ink);
@@ -2890,17 +3433,9 @@ lab("tangent-galvanometer","磁針を隠して N 極の方位を予測しよう"
     C(174,135,65,bg,steel,5);
     for(let j=0;j<36;j++)L(...p(j*10,63),...p(j*10,j%3?59:54),j%3?dim:ink,1.5);
     W(93,135,"W",dim);W(255,135,"E",dim);
-    if(visible)for(const s of [-1,1]){
+    for(const s of [-1,1]){
       const a=theta(t);
       P([p(a+90,7),p(a,54*s),p(a-90,7)],s>0?red:blue,1,s>0?red:blue,true);
-    }
-    else{
-      C(174,135,54,steel,dim);
-      for(const d of [-1,1]){
-        C(174+d*25,157,8,side===d?red:bg,dim);
-        W(174+d*25,177,d<0?"←":"→",side===d?red:dim,14);
-      }
-      W(174,157,"N",ink,14);
     }
     L(174,135,x(q),57,gold,2);
     R(x(q)-6,42,12,15,gold,bg,2);socket(174,135,ink);
@@ -2925,7 +3460,7 @@ lab("tangent-galvanometer","磁針を隠して N 極の方位を予測しよう"
     }else W(174,221,"θ* = "+angle(q),gold);
     R(348,13,119,214,bg,steel,9);
     W(407,33,current(I),mint);
-    W(407,61,"θ "+(visible?angle(t):"—"),red);
+    W(407,61,"θ "+angle(t),red);
     W(407,90,"x/h "+signed(q,2),gold);
     L(359,109,456,109,steel);
     if(!u.phase){
@@ -2939,10 +3474,8 @@ lab("tangent-galvanometer","磁針を隠して N 極の方位を予測しよう"
       const n=rnd((x-174)*20/78,-40,40);
       return [I,n,n===m?test:0];
     });
-    if(u.final)u.btn("inspect","方位を確認",test?null:()=>[I,m,1]);
-    const note=side<0?"N 極は照準線の左側です":side>0?"N 極は照準線の右側です":"";
-    return [!!test&&hit,current(I)+" · θ "+(visible?angle(t):"—")+" · θ* "+angle(q)+" · x/h "+signed(q,2)+(note?" · "+note:""),
-      side?note+"。"+(q>=0?"電流が逆になるとコイルの磁場はどちらを向くでしょうか。":"校正時の正接の値に電流の比を掛けて、照準線の向きを修正します。"):
+
+    return [false,current(I)+" · Bc "+signed(I/5)+" μT · θ "+angle(t)+" · θ* "+angle(q)+" · x/h "+signed(q,2),
       "二つの電流と正接の値を比べます。負の電流に切り替えると、N 極は磁北のどちら側を向くでしょうか。"];
   });
 
@@ -2996,36 +3529,53 @@ lab("cyclotron-frequency","イオンの加速位相を保つ",
   });
 
 lab("mutual-induction","一つの電流ピークと二つの誘導電圧",
-  "一次電流の上限は 2 A。三角波の頂点を動かし、右のコイルをずらして相互インダクタンスを変えよう。二次電圧が最初の 2 秒は −6 mV、次の 1 秒は +12 mV になる最小の値を探そう。",
-  "電流の増加量と減少量は等しい。減少にかける時間が半分なので、後半は逆向きで 2 倍の電圧になる。電流の上限が低いときはコイルの結合を強めて補える。",
-  [3,3,4],[["peak",169,127],["link",355,47]],([d,j,m],u)=>{
-    const t=d/2,i=j/2,a=-m*j/d,b=m*j/(6-d),x=45+31*d,y=205-19.5*j;
+  "一次電流の上限は 2 A。左下から電流波形の平らな区間の両端を描きます。始点と終点は自動で 0 につながります。二次コイルを動かし、−6 mV が 2 秒、0 V が 1 秒、+12 mV が 1 秒となるようにします。",
+  "平らな区間でも電流は流れますが、磁束が変化しないので誘導電圧はありません。増加時と減少時の電流変化は逆で、電圧を時間で積分した値は打ち消し合います。相互インダクタンスを大きくすると低いピーク電流でも同じ波形が作れます。",
+  [3,3,4],[["plateau",138,127,185,127],["link",356,47]],([d,j,m,end],u)=>{
+    const t=d/2,i=j/2,flat=end!=null,awaiting=u.final&&!flat&&d===4&&j===8,N=flat||awaiting?8:6,dx=186/N,e=end??(awaiting?d+2:d);
+    const a=-m*j/d,b=m*j/(N-e),x=45+dx*d,y=205-19.5*j;
     R(247,52,216,13,steel,dim);
     loop(257,58,58,53,6);loop(386-15*(m-4),58,53,53,5,blue);
     for(const x of [326,356,386,416])C(x,92,3,x===386-15*(m-4)?blue:dim);
     cart(45,43,231,205);W(130,23,"I₁  "+i+" A",gold,15);
     ticks(45,205,45,49,8,2);
     for(let j=1;j<=4;j++)W(24,205-39*j,j,dim,13);
-    for(let k=1;k<6;k++)L(45+31*k,49,45+31*k,205,steel,1);
+    for(let k=1;k<N;k++)L(45+dx*k,49,45+dx*k,205,steel,1);
     if(u.final)L(45,127,231,127,red,2,true);
-    P([[45,205],[x,y],[231,205]],gold,3);
-    W(140,226,"Δt  "+f(t)+" s  /  "+f(3-t)+" s",ink,14);
+    P([[45,205],[x,y],[45+dx*e,y],[231,205]],gold,3);
+    if(flat)for(const k of [d,e])C(45+dx*k,y,5,gold,bg);
+    W(146,226,"Δt "+f(t)+(flat||awaiting?" / "+f((e-d)/2):"")+" / "+f((N-e)/2)+" s",ink,14);
     const full=Math.max(12,Math.abs(a),Math.abs(b));
     W(309,113,"M = "+m+" mH",blue,15);W(416,113,"±"+f(full,1)+" mV",dim,14);
-    const mid=266+31*d,Y=v=>177-43*v/full;
+    const mid=266+dx*d,rise=266+dx*e,Y=v=>177-43*v/full;
     R(257,125,205,104,"none",steel);
     // Both rectangles have the same volt-second area. The labelled
     // vertical range scales them together, including off-limit trials.
     R(266,177,mid-266,Y(a)-177,"#efb95942","none",0);
-    R(mid,Y(b),452-mid,177-Y(b),"#50eed135","none",0);
-    for(let n=1;n<6;n++)L(266+31*n,126,266+31*n,228,steel,1,true);
-    L(266,177,452,177,dim);P([[266,177],[266,Y(a)],[mid,Y(a)],[mid,Y(b)],[452,Y(b)],[452,177]],mint,3);
-    u.drag("peak","三角波の頂点",x,y,(p,q)=>[rnd((p-45)/31,1,5),rnd((205-q)/19.5,1,8),m]);
-    if(u.final)u.drag("link","二次コイルを動かす",386-15*(m-4),47,p=>[d,j,2*rnd(2+(386-p)/30,1,4)]);
-    return [d===4&&a===-6&&b===12&&i<=2&&m===6,"Iₘ = "+i+" A    U₂ = "+f(a)+" / +"+f(b)+" mV   ·   "+m+" mH",
+    R(rise,Y(b),452-rise,177-Y(b),"#50eed135","none",0);
+    for(let n=1;n<N;n++)L(266+dx*n,126,266+dx*n,228,steel,1,true);
+    L(266,177,452,177,dim);P([[266,177],[266,Y(a)],[mid,Y(a)],[mid,177],[rise,177],[rise,Y(b)],[452,Y(b)],[452,177]],mint,3);
+    const peak=(p,q)=>[rnd((p-45)/31,1,5),rnd((205-q)/19.5,1,8),m];
+    if(!u.final)u.drag("peak","三角波の頂点",x,y,peak);
+    else{
+      if(!flat)u.legacy("peak","三角波の頂点",peak);
+      // Use the first and last contact with the highest current tick.
+      // The pulse generator connects the two ends to zero automatically.
+      u.trace("plateau","電流波形の平らな区間を描く",45,205,points=>{
+        const ticks=points.slice(1).map(([x,y])=>[rnd((x-45)*8/186,1,7),rnd((205-y)/19.5,1,8)]);
+        const top=Math.max(...ticks.map(p=>p[1])),crest=ticks.filter(p=>p[1]===top).map(p=>p[0]);
+        return [Math.min(...crest),top,m,Math.max(...crest)];
+      });
+      u.drag("link","二次コイルを動かす",386-15*(m-4),47,p=>[d,j,2*rnd(2+(386-p)/30,1,4),...(flat?[end]:[])]);
+    }
+    const read="Iₘ = "+i+" A · U₂ "+f(a)+(flat||awaiting?" / 0":"")+" / +"+f(b)+" mV · "+m+" mH"+
+      (flat||awaiting?" · Δt "+f(t)+" / "+f((e-d)/2)+" / "+f((N-e)/2)+" s":"");
+    const matched=d===4&&a===-6&&b===12&&i<=2&&(flat?end===6:m===6);
+    return [matched,read,
+      !flat?"左下から最初の頂点に移り、水平に次の頂点まで描きます。指を離すと信号源が 4 秒の波形を完成させます。":
+      e===d?"頂点が 1 つだけです。同じ高さを横にたどると電圧 0 の区間ができます。":
       i>2?"赤線は電流の上限だ。コイルを近づけると、小さい電流でも同じ電圧を得られるかな。":
-      a===-6&&b===12?"波形は合っている。相互インダクタンスを 1 段下げてピーク電流を上げる余地はあるかな。":
-      "まず頂点を左右に動かして時間を配分し、それから前後の傾きを比べよう。"];
+      "1 目盛は 0.5 秒です。2 つの頂点の水平距離が無電圧の時間を決め、コイルの間隔が両区間の電圧を同時に変えます。"];
   });
 
 lab("biot-savart-axis","二つの円環で作る一様磁場",
@@ -3116,47 +3666,77 @@ lab("solenoid-field","ケース越しにコイルの長さを測る",
   });
 
 lab("em-spectrum","観測局の二つの周波数窓",
-  "波長 1 m と 0.5 m の信号を受け取り、ほかの 3 チャンネルを除こう。通過帯域の両端を調整してから、上のノッチ用スタブを伸縮し、妨害波の波長の 4 分の 1 の長さにしよう。",
-  "この理想モデルではスタブに対応する 1 チャンネルだけを抑える。400 MHz の波長は 75 cm なので、その 4 分の 1 は 18.75 cm。通過帯域を狭めるだけでは必要な信号まで失う。",
-  [1,9,0],[["low",144,185],["high",288,185],["stub",305,22]],([a,b,k],u)=>{
-    const x=v=>48+48*(v-1),freq=[2,3,4,6,8],active=freq.filter(z=>z>=a&&z<=b&&z!==k);
-    // A selectable quarter-wave trap. This ideal filter models only
-    // the fundamental notch, with the same three legacy resonances.
-    const stubs=[0,6,4,3],pos=z=>z?50+1020/z:50;
+  "波長 1 m と 0.5 m の電力は各 30% 以上、他の 3 局は各 10% 以下にします。上の接点を動かして分岐線の長さを選択。上段が開放、下段が短絡です。通過帯域も調節できます。",
+  "通過帯域内の 400 MHz は先ほど測った 75 cm に対応します。開放端なら 4 分の 1 波長、短絡端なら半波長で、その周波数の接続点電圧が 0 になります。隣の局の電力も変化します。",
+  [1,9,0],[["low",144,185],["high",288,185],["line",197,29]],([a,b,k,n=0,short=0],u)=>{
+    const x=v=>48+48*(v-1),freq=[2,3,4,6,8];
+    // Lossless shunt of matching characteristic impedance. T = 4/(4+B²)
+    // with B = tan(βl) for an open end or −cot(βl) for a short. Use
+    // the bounded form at resonance. n is measured in quarter centimetres.
+    const ratio=z=>{
+      if(z<a||z>b||z===k)return 0;
+      if(!n)return 1;
+      const phase=Math.PI*n*z/600,q=(short?Math.sin(phase):Math.cos(phase))**2;
+      return 4*q/(1+3*q);
+    };
+    const target=z=>z===3||z===6,ok=z=>target(z)?ratio(z)>=.30:ratio(z)<=.10;
+    const active=freq.filter(z=>ratio(z)>1e-9);
     if(u.final||k){
-      L(50,22,390,22,steel,4);
-      L(50,22,pos(k),22,gold,5);
-      for(const z of stubs){
-        const a=pos(z);
-        socket(a,22,z===k?gold:dim,5);
-        const label=z?f(75/z):"OFF";
-        R(a+19,9,48,24,bg);
-        W(a+43,21,label,z===k?gold:dim,15);
-      }
-      R(115,9,56,24,bg);W(143,21,"ℓ / cm",ink,15);
-      u.drag("stub","4 分の 1 波長のノッチ用スタブ",pos(k),22,(t,v)=>{
+      // Old recordings have an ideal discrete trap. A new line replaces
+      // it, never reinterprets an archived length as a lossy reading.
+      const stubs=[0,6,4,3],pos=z=>z?50+1020/z:50;
+      if(!n)u.legacy("stub","4 分の 1 波長のノッチ用スタブ",(t,v)=>{
         const z=stubs.find(z=>Math.hypot(pos(z)-t,22-v)<=39);
         return [a,b,z??k];
       });
+      const tip=n?92+3*(n-40):68;
+      for(const end of [0,1]){
+        const y=29+48*end,on=short===end&&n;
+        R(8,y-20,462,40,bg,steel,7);
+        for(const d of [-1,1]){
+          L(16,y+d*7,43,y+d*7,ink,2);
+          C(43,y+d*7,3,bg,ink);
+          L(90,y+d*6,452,y+d*6,steel,3);
+          if(on)L(90,y+d*6,tip,y+d*6,gold,3);
+        }
+        if(end)L(43,y-7,43,y+7,ink,2.5);
+        if(on&&end)L(tip,y-6,tip,y+6,gold,4);
+        for(let i=0;i<=30;i++)L(92+12*i,y-7,92+12*i,y+(i%5?-2:7),i%5?dim:ink,1);
+      }
+      u.drag("line","分岐線の接点 · 上は開放／下は短絡",tip,short?77:29,(t,v)=>{
+        if(t<56||v>106)return n?[a,b,0,n,short]:[a,b,k];
+        if(t<78)return [a,b,0];
+        return [a,b,0,rnd((t-92)/3+40,40,160),v>53?1:0];
+      });
     }
-    R(29,35,423,128,bg,steel,9);
-    R(x(a),39,x(b)-x(a),117,"#15363d");L(47,156,435,156);
-    for(let n=1;n<=9;n++)L(x(n),38,x(n),156,steel,1,true);
-    for(const z of [a,b])L(x(z),38,x(z),185,gold,2);
+    const top=u.final||k?103:34;
+    R(25,top,430,163-top,bg,steel,8);
+    R(x(a),top+2,x(b)-x(a),157-top,"#15363d");L(47,159,435,159);
+    for(let g=1;g<=9;g++)L(x(g),top+1,x(g),159,steel,1,true);
+    for(const z of [a,b])L(x(z),top+1,x(z),185,gold,2);
     L(48,185,432,185,steel,4);
     ticks(48,185,432,185,8,2);
     freq.forEach((z,j)=>{
-      const h=[72,42,90,55,76][j];R(x(z)-9,156-h,18,h,active.includes(z)?mint:dim);
-      R(x(z)-16,128-h,32,18,bg);
-      W(x(z),137-h,z*100+"",ink,14);
-      if(j>0&&j<4)u.legacy("notch"+j,z*100+" MHz",()=>[a,b,k===z?0:z],"tap");
-      if(z===k)L(x(z)-12,156-h,x(z)+12,150,red,4);
+      const h=(u.final||k)?30:[72,42,90,55,76][j],t=ratio(z);
+      R(x(z)-10,159-h,20,h,steel);
+      if(t)R(x(z)-10,159-h*t,20,h*t,u.final&&n&&!ok(z)?gold:mint);
+      if(z===k)L(x(z)-12,159-h,x(z)+12,157,red,4);
+      R(x(z)-18,131-h,36,21,bg);
+      W(x(z),142-h,z*100+"",ink,15);
+      if(!n&&j>0&&j<4)u.legacy("notch"+j,z*100+" MHz",()=>[a,b,k===z?0:z],"tap");
     });
-    W(240,216,"MHz",gold);
-    W(48,216,"100",dim,13);W(432,216,"900",dim,13);
-    u.drag("low","下限周波数",x(a),185,t=>[rnd((t-48)/48+1,1,b-1),b,k]);
-    u.drag("high","上限周波数",x(b),185,t=>[a,rnd((t-48)/48+1,a+1,9),k]);
-    return [active.join()==="3,6",a*100+"–"+b*100+" MHz    × "+(k?k*100:"–")+" MHz   ·   "+active.length+"/5"+(k?" · ℓ = "+f(75/k)+" cm":""),"光速を波長で割って周波数にし、間にある妨害を探そう。"];
+    W(240,218,n?"ℓ = "+f(n/4)+" cm":k?"× "+k*100+" MHz":"MHz",gold);
+    W(48,218,"100",dim,14);W(432,218,"900",dim,14);
+    const band=(l,h)=>n?[l,h,0,n,short]:[l,h,k];
+    u.drag("low","下限周波数",x(a),185,t=>band(rnd((t-48)/48+1,1,b-1),b));
+    u.drag("high","上限周波数",x(b),185,t=>band(a,rnd((t-48)/48+1,a+1,9)));
+    const read=a*100+"–"+b*100+" MHz";
+    if(!u.final||k)return [active.join()==="3,6",read+"   × "+(k?k*100:"–")+" MHz   ·   "+active.length+"/5"+(k?" · ℓ = "+f(75/k)+" cm":""),"光速を波長で割って周波数にし、間にある妨害を探そう。"];
+    const observed=u.prior[0]?300/u.prior[0][0]:75;
+    const result=freq.map(z=>z*100+" · "+f(100*ratio(z),1)+"%").join("  /  ");
+    return [freq.every(ok),read+" · "+(n?(short?"短絡 ":"開放 ")+f(n/4)+" cm":"OFF")+"   "+result,
+      !ok(3)||!ok(6)?"両方の目標が通過帯域内にあることを確かめます。分岐線で隣の局も弱まります。もう一方の接続も試してください。":
+      "先ほどの通過帯域の下限に対応する波長は "+f(observed)+" cm。開放端から最初の電圧の節までは 4 分の 1 波長、短絡端から次の節までは半波長です。"];
   });
 
 // Shared by the shuttered cover experiment and the full measurement.
@@ -3446,7 +4026,7 @@ lab("millikan","撮り逃した油滴の変化を読み取る",
 lab("rutherford","散乱ビームを横の検出器へ",
   "入射ビームの高さと運動エネルギーを変え、上 90°（K₀）と下 45°（2K₀） の検出器を別々に狙う。角度の許容差は 2°。",
   "クーロン斥力で粒子は核から離れる。衝突パラメーターや運動エネルギーを増やすと散乱角は小さくなる。上下の標的には別の側から入る必要がある。",
-  [45,1,0],[["energy"],["shoot"],["energy"],["offset",54,144],["shoot"]],([b,e,k],u)=>{
+  [45,1,0],[["energy"],["shoot"],["energy"],["offset",54,145],["shoot"]],([b,e,k],u)=>{
     const a=2*Math.atan2(20/e,Math.abs(b))*(b<0?-1:1),t=a*360/tau,ok=e===1&&Math.abs(t-90)<=2?1:e===2&&Math.abs(t+45)<=2?2:0;
     // Parametric repulsive hyperbola, including head-on reflection at b = 0.
     const y=120-b,g=20/e,h=Math.hypot(g,b);
@@ -3457,7 +4037,7 @@ lab("rutherford","散乱ビームを横の検出器へ",
     C(231,120,100,"none",steel,2);
     for(let j=0;j<36;j++)L(...at(231,120,100,j*tau/36),...at(231,120,j%3?104:109,j*tau/36),dim,1);
     R(17,31,14,178,bg,dim);
-    ticks(32,41,32,199,16,4);
+    for(let i=-15;i<=15;i++)L(30,120+5*i,i%2?34:37,120+5*i,i%2?dim:ink,1.1);
     R(25,y-8,44,16,steel,dim);
     L(69,y,107,y,gold,1,true);
     C(231,120,11,red);W(231,120,"+",bg);L(44,120,454,120,steel,1,true);
@@ -3469,10 +4049,12 @@ lab("rutherford","散乱ビームを横の検出器へ",
       part(x0+55,y0,r+"°",k&i?mint:dim);
     }
     u.drag("offset","入射位置",54,y,(x,z)=>[rnd(120-z,-79,79),e,k]);
+    u.detents("offset",(x,z)=>[x,120-clamp(5*Math.round((120-z)/5),-79,79)]);
     // A spring-loaded fine adjustment adds 1–3 impact-parameter steps.
     // The very narrow 90° window is reachable even on a phone screen.
     R(357,19,109,159,bg,steel,7);
     W(412,36,"K = "+e+" K₀");W(412,60,"b = "+b);
+    W(408,195,"Δb  5 / 1",dim,13);
     L(415,82,415,160,dim,4);
     for(let j=-3;j<=3;j++)L(400,121-13*j,430,121-13*j,j?steel:gold,2);
     W(381,82,"+",mint);W(381,160,"−",blue);
@@ -3583,53 +4165,62 @@ lab("blackbody","星の光からその大きさを求めよう",
   });
 
 lab("radiation-shielding","透過信号を選別する",
-  "各ビームは同じ強さの八本に分かれ、二枚の板には光を弱めない継ぎ目が一本ずつ重なっている。B の継ぎ目をずらし、青の期待計数が 27 以上、金が 28 以下になるよう厚さを調整しよう。",
-  "重なった継ぎ目だけで 32 カウントが通る。ずらせば各光路は少なくとも一枚を通過する。同じ光路では透過率を掛け、別の光路の計数は足し合わせる。",
-  [0,0,3],[["seam",228,80],["wedgeA",120,191]],([a,b,g],u)=>{
+  "青と金の光は各 256 カウントで、8 本の光路に分布します。両板とも継ぎ目では減衰しません。B の継ぎ目を上下し、両板の厚さを調節して、期待カウントの合計を青は 27 以上、金は 28 以下にします。",
+  "継ぎ目が重なると 1 本分の金の光がそのまま通ります。青が強く金が弱い光路に B の継ぎ目を合わせ、金を吸収しやすい A を利用します。同じ光路では透過率を掛け、別々の光路ではカウントを足します。",
+  [0,0,3],[["windowB",217,114],["wedgeA",120,191]],([a,b,g,profile],u)=>{
     let h=256*2**(-a-2*b),v=256*2**(-2*a-b);
+    // A recorded uniform beam keeps its original calibration. The new
+    // sample has two spatial spectra of equal total power.
+    const known=profile||g===3;
+    const source=[[8,12,16,32,48,64,48,28],[36,64,56,40,24,16,12,8]];
+    const state=(x,y)=>profile?[x,y,g,1]:[x,y,g];
+    let seamReading="";
     if(u.final){
-      // Each uniform sub-beam starts with 32 counts. A seam bypasses
-      // the corresponding material entirely, independently in both colours.
-      for(const [y,c,p,q] of [[30,blue,a,2*b],[103,gold,2*a,b]]){
-        let total=0;
-        R(10,y-3,19,63,steel,c);R(353,y-3,14,63,steel,c);
-        for(let j=0;j<8;j++){
-          const z=y+j*8,t=2**(j===3?0:-p),w=t*2**(j===g?0:-q);
-          total+=32*w;
-          for(const [x,r] of [[108,j===3?0:a],[293,j===g?0:b]]){
-            if(r)R(x-8*r,z-3,16*r,6,steel,"none",0);
-          }
-          L(29,z,108,z,c,3.5);L(108,z,293,z,c,3.5*t**.5);
-          L(293,z,353,z,c,Math.max(.45,3.5*w**.5));
-          if(j===3&&j===g)C(343,z,3,red);
+      if(!profile)u.legacy("seam","B の継ぎ目を移動",(x,y)=>[a,b,rnd((y-30)/8,0,7)]);
+      const Y=j=>29+17*j;
+      u.drag("windowB","B の継ぎ目を光路に合わせる",217,Y(g),(x,y)=>[a,b,rnd((y-29)/17,0,7),1]);
+      const count=[0,0],slot=[0,0];
+      W(113,12,"A   ½   ¼",blue,14);W(293,12,"B   ¼   ½",gold,14);
+      R(8,21,35,135,steel,dim,4);R(352,21,15,135,steel,dim,4);
+      for(let j=0;j<8;j++){
+        const y=Y(j);
+        if(j===g)R(47,y-8,300,16,"none",j===3?red:ink,3);
+        for(const [x,r,s] of [[113,a,3],[293,b,g]]){
+          if(j!==s&&r)R(x-8*r,y-7,16*r,14,steel,"none",1);
+          if(j===s)for(const t of [-7,7])L(x-8*r-4,y+t,x+8*r+4,y+t,ink,2);
         }
-        if(c===blue)h=total;else v=total;
-        for(const [x,r,j] of [[108,a,3],[293,b,g]]){
-          const z=y+8*j;
-          L(x-8*r-4,z-4,x+8*r+4,z-4,ink,2);
-          L(x-8*r-4,z+4,x+8*r+4,z+4,ink,2);
+        for(const n of [0,1]){
+          const z=y+(n?3.2:-3.2),c=n?gold:blue,start=known?source[n][j]:32;
+          const mid=start*2**(j===3?0:-(n?2*a:a)),end=mid*2**(j===g?0:-(n?b:2*b));
+          const width=v=>Math.max(.38,5*Math.sqrt(v/64));
+          L(13,z,13+25*start/64,z,c,3);L(43,z,113,z,c,width(start));
+          L(113,z,293,z,c,width(mid));L(293,z,352,z,c,width(end));
+          count[n]+=end;if(j===g)slot[n]=end;
         }
-        part(420,y+26,f(total,1),c);
       }
-      W(108,13,"A   ½   ¼",blue,14);W(293,13,"B   ¼   ½",gold,14);
-      L(228,30,228,86,dim);L(228,30+8*g,279-8*b,30+8*g,ink,2);
-      u.drag("seam","B の継ぎ目を移動",228,30+8*g,(x,y)=>[a,b,rnd((y-30)/8,0,7)]);
+      [h,v]=count;
+      L(217,29,217,148,dim,1);L(217,Y(g),277-8*b,Y(g),ink,1.5);
+      W(421,22,"Σ",ink);
+      for(const n of [0,1])W(421,45+n*24,f(count[n],1),n?gold:blue,18);
+      L(378,84,464,84,steel,2);W(421,100,"B · "+(g+1),ink,15);
+      for(const n of [0,1])W(421,121+n*20,f(slot[n],1),n?gold:blue,15);
+      seamReading=" · A4 / B"+(g+1)+(known?" · B"+(g+1)+"  "+source[0][g]+" / "+source[1][g]+" → "+f(slot[0],1)+" / "+f(slot[1],1):"");
     }else{
-    for(const [y,c,n,u0] of [[59,blue,h,256*2**(-a)],[118,gold,v,256*2**(-2*a)]]){
-      R(8,y-13,28,26,steel,c,6);L(15,y-10,15,y+10,c,3);
-      R(358,y-15,15,30,bg,c);
-      L(26,y,114,y,c,12);L(114,y,299,y,c,1+11*u0/256);L(299,y,373,y,c,1+11*n/256);
-      part(412,y,f(n,1),c);
-    }
-    for(const [x,q,l,col] of [[114,a,"A",blue],[299,b,"B",gold]]){
-      W(x,22,l+(l==="A"?"   ½   ¼":"   ¼   ½"),col);
-      if(q)R(x-8*q,37,16*q,105,bg,col);
-      if(q)for(let j=.25;j<q;j+=.5){
-        const a=x-8*q+16*j;
-        L(a,41,a,76,steel,1);L(a,101,a,137,steel,1);
+      for(const [y,c,n,u0] of [[59,blue,h,256*2**(-a)],[118,gold,v,256*2**(-2*a)]]){
+        R(8,y-13,28,26,steel,c,6);L(15,y-10,15,y+10,c,3);
+        R(358,y-15,15,30,bg,c);
+        L(26,y,114,y,c,12);L(114,y,299,y,c,1+11*u0/256);L(299,y,373,y,c,1+11*n/256);
+        part(412,y,f(n,1),c);
       }
-      W(x,89,f(q),col,14);
-    }
+      for(const [x,q,l,col] of [[114,a,"A",blue],[299,b,"B",gold]]){
+        W(x,22,l+(l==="A"?"   ½   ¼":"   ¼   ½"),col);
+        if(q)R(x-8*q,37,16*q,105,bg,col);
+        if(q)for(let j=.25;j<q;j+=.5){
+          const a=x-8*q+16*j;
+          L(a,41,a,76,steel,1);L(a,101,a,137,steel,1);
+        }
+        W(x,89,f(q),col,14);
+      }
     }
     for(const [x,q,l,col] of [[40,a,"A",blue],[280,b,"B",gold]]){
       P([[x,190],[x+160,156],[x+160,190],[x,190]],col,2);
@@ -3637,13 +4228,13 @@ lab("radiation-shielding","透過信号を選別する",
       for(let j=0;j<=8;j++)L(x+j*20,187,x+j*20,193,dim);
       W(x+80,220,l+"  "+f(q),col);
       u.drag("wedge"+l,l+" ↔",x+40*q,191,t=>{
-        const k=rnd((t-x)/20,0,8)/2;return l==="A"?[k,b,g]:[a,k,g];
+        const k=rnd((t-x)/20,0,8)/2;return l==="A"?state(k,b):state(a,k);
       });
     }
-    return [h>=27&&v<=28,"A "+a+"    B "+b+"   ·   "+f(h)+" / "+f(v)+(u.final?"   ·   "+(g===3?"継ぎ目が重なる":"継ぎ目がずれる")+"   A4 / B"+(g+1):""),
+    return [h>=27&&v<=28,"A "+a+"    B "+b+(u.final?" · Σ ":"   ·   ")+f(h)+" / "+f(v)+(u.final?"   ·   "+(g===3?"継ぎ目が重なる":"継ぎ目がずれる")+seamReading:""),
       g===3?"最も明るい直線を見よう。二枚とも厚くしても、この光路はどれだけの材料を通る？":
       h<27?"上の分数を比べよう。青を金より大きく弱めるのはどちらの材料だろう。":
-      "二枚を通る六本と一枚だけを通る二本を分けて見よう。どちらの板を厚くすると金の計数が速く減る？"];
+      "左端の色の棒は各光路への入射量、右下は B の継ぎ目を通る光路の出力です。金の漏れが少なく、青を多く残せるのはどの光路でしょうか。"];
   });
 
 lab("cathode-ray-em","速度選別から比電荷へ",
@@ -3926,9 +4517,9 @@ lab("geiger-statistics","計数器の十秒を配分",
 kit.studio.labs.get("geiger-statistics").profile=counterProfile;
 
 lab("atom-structure","同位体イオンの二組",
-  "先ほどのナトリウムイオンの構成から模型の粒子を入れ替えよう。質量数 24、25 の順にマグネシウムイオンを保存する。電荷はいずれも +2e。マグネシウムの原子番号は 12 だ。",
-  "陽子数が元素を決め、陽子と中性子の合計が質量数。同じ元素の同位体イオンは電荷が等しくても質量が異なる。",
-  [10,11,11,0],[["nuclide",396,79],["nuclide",378,79],["store"],["nuclide",396,79],["store"]],([p,n,e,k],u)=>{
+  "2 つの同位体の陽イオンは中性子の数が 1 個だけ違い、電子の数は先ほどのナトリウムイオンと同じです。下の 2 つの値は質量数 A を正の電荷数 z で割ったものです。核図表でモデルを作り、原子核を対応する欄へドラッグします。どちらから始めても構いません。",
+  "中性子が 1 個増えると、A は 1 増えますが、A/z は 0.5 しか増えません。したがって、どちらも 2 価の陽イオンです。ナトリウムイオンと同じく電子は 10 個なので、陽子は 12 個です。2 つの信号はマグネシウム 24 と 25 に由来します。",
+  [10,11,11,0],[["nuclide",396,79],["assign",162,217],["nuclide",378,79],["assign",60,217]],([p,n,e,k,slot],u)=>{
     const a=p+n,z=p-e,shells=[48,65,82];
     W(111,15,"Z = "+p+"   N = "+n+"   e⁻ = "+e,ink,15);
     for(const r of shells)C(111,111,r,"none",steel);
@@ -3937,7 +4528,7 @@ lab("atom-structure","同位体イオンの二組",
       C(...at(111,111,shells[j],tau*((i-[0,2,10][j])/h+u.t)),4.5,blue);
     }
     for(let j=0;j<a;j++)C(...at(111,111,6.9*Math.sqrt(j),j*2.4),5.2,(j*p)%a<p?red:dim,bg,1);
-    W(111,217,"A = "+a+"   q/e = "+z,gold);
+    if(!u.final)W(111,217,"A = "+a+"   q/e = "+z,gold);
     // A nuclide chart makes the two distinct comparisons visible:
     // constant mass number along a diagonal and isotopes along a row.
     const X=N=>288+18*(N-7),Y=Z=>154-15*(Z-7);
@@ -3951,24 +4542,47 @@ lab("atom-structure","同位体イオンの二組",
     L(X(n),Y(16),X(n),Y(7),dim,1.8,true);
     L(X(lo),Y(a-lo),X(hi),Y(a-hi),gold,2.5);
     if(u.final)C(X(13),Y(11),5,bg,violet,2);
-    for(let j=0;j<k;j++)R(X(12+j)-6,Y(12)-6,12,12,bg,mint,2);
+    const saved=slot==null&&k===2?3:k;
+    for(let j=0;j<2;j++)if(saved&(1<<j))R(X(12+j)-6,Y(12)-6,12,12,bg,mint,2);
     W(245,19,"16",dim,14);W(245,86,"Z",red,16);W(245,154,"7",dim,14);
     W(288,181,"7",dim,14);W(369,181,"N",dim,15);W(450,181,"16",dim,14);
     R(X(n)-5,Y(p)-5,10,10,gold);
-    u.drag("nuclide","核図表・陽子と中性子",X(n),Y(p),(x,y)=>[7+rnd((154-y)/15,0,9),7+rnd((x-288)/18,0,9),e,k]);
-    u.legacy("p","陽子の数",x=>[7+rnd((x-288)/18,0,9),n,e,k]);
-    u.legacy("n","中性子の数",x=>[p,7+rnd((x-288)/18,0,9),e,k]);
+    const tune=(p,n,e)=>slot==null?[p,n,e,k]:[p,n,e,k,-1];
+    u.drag("nuclide","核図表・陽子と中性子",X(n),Y(p),(x,y)=>tune(7+rnd((154-y)/15,0,9),7+rnd((x-288)/18,0,9),e));
+    if(slot==null){
+      u.legacy("p","陽子の数",x=>[7+rnd((x-288)/18,0,9),n,e,k]);
+      u.legacy("n","中性子の数",x=>[p,7+rnd((x-288)/18,0,9),e,k]);
+    }
     L(288,216,450,216,steel,4);
     for(let j=7;j<=16;j++)C(X(j),216,4,j<=e?blue:bg,blue,1);
     W(244,216,"e⁻ "+e,blue);
-    u.drag("e","電子の数",X(e),216,x=>[p,n,7+rnd((x-288)/18,0,9),k]);
+    u.drag("e","電子の数",X(e),216,x=>tune(p,n,7+rnd((x-288)/18,0,9)));
     const save=k<2?()=>[p,n,e,k+ +(p===12&&z===2&&a===24+k)]:null;
-    if(u.final)u.btn("store","イオンを保存",save);
-    else u.legacy("store","イオンを保存",save,"btn");
-    const bank=u.final?"   ·   "+k+"/2"+(k?"   Mg 24 ✓":"")+(k>1?"   25 ✓":""):"";
-    return [k===2,"Z = "+p+"   N = "+n+"   e⁻ = "+e+"   A = "+a+"   q/e = "+z+bank,k?
-      "同位体は核図表で横一列に並ぶ。電荷を変えずにおくには、どの粒子数を一定に保てばよいだろうか。":
-      "紫の輪は最初のナトリウムイオンだ。金色の斜線に沿って核種を変えると質量数を保てる。元素と電荷を確かめてから保存しよう。"];
+    if(slot==null)u.legacy("store","イオンを保存",save,"btn");
+    const read="Z = "+p+"   N = "+n+"   e⁻ = "+e+"   A = "+a+"   q/e = "+z;
+    if(!u.final)return [false,read,""];
+    // The detector uses nominal A/z rather than exact isotopic masses.
+    // The peak separation gives the charge. The previous electron count
+    // distinguishes different ions with the same nominal A/z.
+    const electrons=u.prior[0][2],correct=j=>e===electrons&&z>0&&2*a===z*(24+j);
+    for(let j=0;j<2;j++){
+      const x=60+102*j,inSlot=saved&(1<<j),miss=slot===j&&!correct(j);
+      const col=miss?red:inSlot?mint:dim;
+      R(x-45,199,90,36,bg,col,8);
+      W(x,217,(miss?"× ":inSlot?"✓ ":"")+"A/z "+(12+j/2),col,14);
+    }
+    u.drag("assign","モデルを測定値に対応させる",111,111,(x,y)=>{
+      const j=x<111?0:1;
+      if(y<193||Math.abs(x-(60+102*j))>50)return [p,n,e,saved,-2];
+      return [p,n,e,saved|(correct(j)?1<<j:0),j];
+    });
+    const hint=slot===-2?"中央の原子核をつかんで下のどちらかの欄に置きます。":
+      z<=0?"どちらの信号も陽イオンによるものです。陽子と電子の数を比べると、どちらが多いはずですか。":
+      e!==electrons?"質量数と電荷数の比が同じでも、同じ種類のイオンとは限りません。前の電子数と比べましょう。":
+      slot>=0&&!correct(slot)?"分母は陽子の数から電子の数を引いた値です。分子が 1 増えると比は 0.5 増えます。分母はいくつでしょう。":
+      saved?"緑の枠は対応が確認できたモデルです。もう一方は中性子が 1 個違います。図のどちらの方向を探しますか。":
+      "紫の円は前のナトリウムイオンの位置です。どちらも電子が 1 個足りないだけなら、中性子が 1 個違うと 2 つの値の差はいくつでしょう。";
+    return [saved===3,read+" · A/z "+(z>0?f(a/z,3):"—")+" · "+(saved&1?"✓ ":"○ ")+"12   "+(saved&2?"✓ ":"○ ")+"12.5",hint];
   });
 
 lab("bohr-hydrogen","水素原子一個で三つの光",
@@ -4054,9 +4668,9 @@ lab("bohr-hydrogen","水素原子一個で三つの光",
   });
 
 lab("matter-wave","電子波の2つの継ぎ目",
-  "9 V より高い電圧を選び、反時計回りに1周未満の弧をなぞろう。どちらの波も弧の両端が同位相になり、高い電圧の方がちょうど1波長分多くなるようにする。さらに両方の波が1周してもつながること。",
+  "右下の山を動かして電圧を 9 V より高くしよう。終点プローブを動かして、1 周より短い弧を選ぶ。両方の波が弧の両端でも 1 周後でも同位相になり、高電圧側だけが弧の中にちょうど 1 波長多く入るようにする。",
   "環の長さは一定で、波長は加速電圧の平方根に反比例する。弧の中で波の数が整数個違えば、2つの波の位相差は両端で同じになる。ただし、各波の両端が同位相とは限らない。環の境界条件を満たすには、試した波が1周してつながる必要もある。",
-  [9,0,9],[["voltage",318,199],["arc",189,80,160,51,120,40,80,51,51,80,40,120]],([v,k,measured],u)=>{
+  [9,0,9],[["pitch",403,181],["gate",40,120]],([v,k,measured],u)=>{
     // A 2.454 nm ring and the model λ = 1.227 / √V nm give n = 2√V.
     // The supply is calibrated in half-wave increments. In particular
     // 14.0625 V permits a local match at 8/12 but fails full-ring closure.
@@ -4100,7 +4714,7 @@ lab("matter-wave","電子波の2つの継ぎ目",
         for(let n=0;n<=4;n++)C(250+n*51,y-17*Math.cos((n/4+total)*tau),3.1,trace);
       }
     }
-    u.trace("arc","環をなぞる",200,120,points=>{
+    const scanArc=points=>{
       let turn=0,back=0;
       for(let j=1;j<points.length;j++){
         const prev=points[j-1],[x,y]=points[j],a=prev[0]-120,b=prev[1]-120;
@@ -4110,20 +4724,39 @@ lab("matter-wave","電子波の2つの継ぎ目",
         if(step<0)back-=step;
       }
       return [v,back>.55||turn<-.12||turn>tau+.23?-1:rnd(12*turn/tau,0,12),v];
-    });
+    };
     if(u.final){
-      L(250,199,454,199,steel,6);
-      for(let j=0;j<=12;j++)L(250+j*17,192,250+j*17,206,j%2?dim:ink,1.5);
-      W(266,226,"9 V",dim,14);W(353,226,f(v,4)+" V",gold,17);W(437,226,"36 V",dim,14);
-      u.drag("voltage","加速電圧",250+17*(4*Math.sqrt(v)-12),199,a=>[(12+rnd((a-250)/17,0,12))**2/16,k,measured]);
+      // The adjacent crest marks one actual wavelength at a fixed spatial
+      // scale. A longer pitch requires a smaller accelerating voltage.
+      const span=206*6/n;
+      L(248,193,454,193,steel,1.6);
+      P(path(80,t=>[248+206*t,193-12*Math.cos(206*t*tau/span)]),mint,2.5);
+      for(let h=12;h<=24;h++){
+        const x=248+2472/h;
+        L(x,209,x,h%2?212:216,h%2?dim:ink,1.3);
+      }
+      L(248,177,248+span,177,gold,1.7);C(248,181,3,gold);
+      W(289,226,f(l,4)+" nm",mint,15);W(410,226,f(v,4)+" V",gold,15);
+      u.legacy("voltage","加速電圧",a=>[(12+rnd((a-250)/17,0,12))**2/16,k,measured]);
+      u.legacyTrace("arc","環をなぞる",200,120,scanArc);
+      u.drag("pitch","隣の山",248+span,181,x=>[rnd(2472/Math.max(1,x-248),12,24)**2/16,k,measured]);
+      const gate=k>0?k:3;
+      L(...ring(gate/12,66),...ring(gate/12,98),current?gold:dim,3);
+      u.drag("gate","終点プローブ",...ring(gate/12),(x,y)=>{
+        const r=Math.hypot(x-120,120-y);
+        if(r<58||r>110)return [v,-1,v];
+        const angle=(Math.atan2(120-y,x-120)+tau)%tau;
+        return [v,Math.round(12*angle/tau)||12,v];
+      });
     }else{
+      u.trace("arc","環をなぞる",200,120,scanArc);
       W(353,193,"2.454 nm",ink,17);
       W(353,220,"λ ≈ 1.227 / √V  nm",dim,16);
     }
     const log=v+" V   λ ≈ "+f(l,3)+" nm   ·   "+f(n,1)+" λ";
-    const scan=k<0?"中心を通らず、環に沿って反時計回りになぞろう。":k===0?"環の右端から弧を測ろう。":
+    const scan=k<0?(u.final?"プローブを環の上に戻そう。":"中心を通らず、環に沿って反時計回りになぞろう。"):k===0?"環の右端から弧を測ろう。":
       (!current?"前回の測定 "+measured+" V   ":"")+k+"/12   "+f(lo,3)+" λ → "+f(hi,3)+" λ";
-    return [success,log+"   ·   "+scan,!current?"環には新しい電圧での波、右側には前の測定結果が残っている。弧をもう一度なぞると2つの波を同時に測定できる。":
+    return [success,log+"   ·   "+scan,!current?"環は新しい電圧の波、右の画面は前回の測定値。プローブを弧の終点に動かすと、両方の波を同時に測れる。":
       v===9?"円周は 2.454 nm、λ ≈ 1.227／√V nm。1周に入る波の数を変えてみよう。":
       !whole(n)?"環の右端にある隙間を見よう。弧の両端が同位相でも、1周したら重なるかな？":
       !valid?"1周する手前で止め、始点と終点を別の場所にしよう。":
@@ -4132,11 +4765,11 @@ lab("matter-wave","電子波の2つの継ぎ目",
   });
 
 lab("x-ray-tube","短波長端を合わせる",
-  "電力を 80 W に保ち、短波長端の波長を元の半分にする。金色の検出器を動かし、灰色の元のスペクトルに信号がなく、青い新しいスペクトルがピークの 98% 以上になる波長を探そう。",
-  "電子が一個の光子に渡せるエネルギーの上限 eV で最短波長が決まる。電流は電子数と電力を変えるが短波長端は動かない。",
-  [25,3,15],[["kv",226,202],["ma",430,90],["detector",149,19]],([v,i,n],u)=>{
-    // Schematic continuum with the physical cutoff hc/eV. Peak-normalized
-    // readings compare shapes, while the plotted heights scale with current.
+  "80 W のまま短波長端の波長を半分にします。金色の検出器を左右に動かして中心波長を選び、上に引いて窓を広げます。新しいスペクトルの総面積の 20% 以上、元の 1% 以下を受け取ります。総面積は図の外の長波長の裾も含みます。",
+  "電子は最大で eV のエネルギーを 1 個の光子に渡せます。電流はスペクトルの高さを変え、管電圧が短波長端を決めます。ピークが高くても窓が狭すぎると十分な信号を受け取れません。広げるときは元のスペクトルの始点に注目してください。",
+  [25,3,15],[["kv",226,202],["ma",430,90],["film",153,78]],([v,i,n,width],u)=>{
+    // Schematic continuum with the physical cutoff hc/eV. The plotted
+    // heights scale with current, the passband percentages compare shapes.
     const l=1.24/v,w=i*v,x=t=>42+2370*t,probe=n/200;
     const response=(start,q)=>q<=start?0:(start/q)**2*(1-start/q);
     cart(42,31,364,158);
@@ -4154,27 +4787,54 @@ lab("x-ray-tube","短波長端を合わせる",
     R(57,190,338,24,bg,steel);
     L(66,202,386,202);W(431,202,v+" kV");W(430,30,i+" mA",gold);
     for(let j=0;j<=10;j++)L(66+32*j,196,66+32*j,208,dim);
-    u.drag("kv","管電圧",66+6.4*(v-15),202,t=>[5*rnd((t-66)/32+3,3,13),i,n]);
+    const set=(a,b)=>width?[a,b,n,width]:[a,b,n];
+    u.drag("kv","管電圧",66+6.4*(v-15),202,t=>set(5*rnd((t-66)/32+3,3,13),i));
     L(430,65,430,165,steel,4);
     for(let j=0;j<5;j++)L(424,65+25*j,436,65+25*j,dim);
-    u.drag("ma","管電流を変更",430,40+25*i,(_,y)=>[v,rnd((y-40)/25,1,5),n]);
+    u.drag("ma","管電流を変更",430,40+25*i,(_,y)=>set(v,rnd((y-40)/25,1,5)));
     const read="λₘᵢₙ = "+f(l,4)+" nm    P = "+w+" W";
     if(!u.final)return [false,read,""];
     const [oldV,oldI]=u.prior[0],old=1.24/oldV;
-    const prev=response(old,probe),now=response(l,probe),ratio=now*27/4;
-    // The 98% threshold follows the new spectrum's own peak.
-    const threshold=158-154*i*(4/27)*.98;
-    L(42,threshold,364,threshold,mint,1.3,true);
-    L(x(.025),19,x(.125),19,steel,5);
-    ticks(x(.025),19,x(.125),19,20,5);
-    L(x(probe),19,x(probe),158,gold,2,true);
-    for(const [ma,y,c] of [[oldI,prev,dim],[i,now,blue]])C(x(probe),158-154*ma*y,5,c);
-    u.drag("detector","検出する波長を選ぶ",x(probe),19,a=>[v,i,rnd((a-42)/11.85,5,25)]);
-    return [v===2*oldV&&w===80&&!prev&&ratio>=.98,
-      read+"    λ = "+f(probe,3)+" nm    "+f(675*prev,1)+"% → "+f(ratio*100,1)+"%",
-      v!==2*oldV||w!==80?"灰色と青の線の始点を比べよう。管電圧と管電流をどう変えれば電力を保てるかな。":
-      prev?"灰色の線にも信号がある。検出器をどちらに動かすと元の信号を避けられるかな。":
-      "百分率は各スペクトルのピークに対する信号の割合だ。緑の横線は新しいスペクトルのピークの 98% を示す。"];
+    // For this illustrative continuum the area above the cutoff is
+    // integral(response) = l/2. Integrate each finite passband against
+    // the full continuum, so zooming the plot never changes the verdict.
+    const span=(width??4)/1000,lo=probe-span,hi=probe+span;
+    const fraction=start=>{
+      const cdf=q=>q>start?(1-start/q)**2:0;
+      return cdf(hi)-cdf(lo);
+    };
+    const prev=fraction(old),now=fraction(l);
+    const arm=143-5*(width??4),point=!width&&n!==15;
+    if(point){
+      // The archived detector recorded relative peak heights at a single
+      // wavelength. Never report those values as integrated fractions.
+      L(x(probe),arm,x(probe),158,gold,2,true);
+      for(const [start,ma,col] of [[old,oldI,dim],[l,i,blue]])C(x(probe),158-154*ma*response(start,probe),5,col);
+      W(237,16,f(probe,3)+" nm",gold,15);
+    }else{
+      for(const [kv,ma,c] of [[oldV,oldI,dim],[v,i,blue]]){
+        const start=1.24/kv;
+        for(let j=0;j<=16;j++){
+          const q=lo+(hi-lo)*j/16;
+          L(x(q),158,x(q),158-154*ma*response(start,q),c,1.35);
+        }
+      }
+      L(x(lo),arm,x(lo),158,gold,1.8,true);L(x(hi),arm,x(hi),158,gold,1.8,true);
+      L(x(lo),arm,x(hi),arm,gold,4);
+      W(237,16,f(lo,3)+" – "+f(hi,3)+" nm",gold,15);
+    }
+    if(!width)u.legacy("detector","検出する波長を選ぶ",a=>[v,i,rnd((a-42)/11.85,5,25)]);
+    u.drag("film","検出器 · 中心と帯域幅",x(probe),arm,(a,b)=>
+      [v,i,rnd((a-42)/2.37,35,115)/5,rnd((143-b)/5,1,20)]);
+    const correct=v===2*oldV&&w===80;
+    const accepted=width?prev<=.01+1e-9&&now>=.2-1e-9:
+      !response(old,probe)&&response(l,probe)*27/4>=.98;
+    if(point)return [correct&&accepted,read+" · λ = "+f(probe,3)+" nm · "+f(675*response(old,probe),1)+"% → "+f(675*response(l,probe),1)+"%",
+      "百分率は各スペクトルのピークを基準にした値だよ。検出器をドラッグして、波長帯全体の面積を測ろう。"];
+    return [correct&&accepted,read+" · "+f(lo,3)+"–"+f(hi,3)+" nm · "+f(100*prev,2)+"% → "+f(100*now,2)+"%",
+      !correct?"灰色と青の線の始点を比べよう。管電圧と管電流をどう変えれば電力を保てるかな。":
+      prev>.01?"元のスペクトルも入っています。窓の右端を灰色の線の始点に近づけ、2 つの割合を見直してください。":
+      "青い線の下の面積を比べます。上に引いて窓を広げ、ピークの両側の信号を取り込んでみましょう。"];
   });
 
 lab("mass-energy","てんびんの箱に光を閉じ込める",
@@ -4211,9 +4871,9 @@ lab("mass-energy","てんびんの箱に光を閉じ込める",
   });
 
 lab("nuclear-chain-reaction","世代リレーを安定させる",
-  "最初の4事象は合計に含めない。続く3世代の期待事象数の合計を15にしよう。第2世代は第1世代と等しく、第3世代はその半分とする。ゲートを個別に動かしても、左下のペンで3つのゲートを一気になぞってもよい。",
-  "世代ごとの事象数に平均の後続数を掛ける。一より大きければ増加、等しければ維持、小さければ減少。世代平均の模型である。",
-  [3,5,4],[["gate0",164,88],["gate1",286,120],["gate2",408,152]],(s,u)=>{
+  "各候補は独立に通過します。第 3 世代の平均を 3 件、1 件以上になる確率を 93% 以上、開始後 3 世代の平均の合計を 15 件以下にします。上下で開度を調節し、別のゲートへ横に動かすと順序が変わります。左下から 3 つの高さを描く方法もあります。",
+  "倍率は掛け合わせるので、順序を変えても第 3 世代の平均数は同じです。ただし早くにすべての枝が絶えると、その後に事象は続きません。初めに多くの枝を独立に残すと、全体が途絶えにくくなります。",
+  [3,5,4],[["card1",286,88],["card0",408,152]],(s,u)=>{
     const z=[4];
     C(45,119,26,bg,gold);W(45,119,"4",gold);
     for(let j=0;j<(u.final?3:2);j++){
@@ -4232,7 +4892,18 @@ lab("nuclear-chain-reaction","世代リレーを安定させる",
       }
       L(x,56,x,184,dim,3);L(x-44,y,x+8,y,gold,3);
       W(x-14,28,f(z[j+1],4),ink);W(x-13,212,a+" / 8",gold,15);
-      u.drag("gate"+j,"G"+(j+1),x,y,(_,t)=>s.map((v,h)=>h===j?rnd((184-t)/16,0,8):v));
+      const set=(_,t)=>s.map((v,h)=>h===j?rnd((184-t)/16,0,8):v);
+      if(!u.final)u.drag("gate"+j,"G"+(j+1),x,y,set);
+      else{
+        u.legacy("gate"+j,"G"+(j+1),set);
+        u.drag("card"+j,"G"+(j+1)+" · 開度と順序",x,y,(a,b)=>{
+          const slot=rnd((a-164)/122,0,2);
+          if(slot===j)return set(a,b);
+          // Insert this entire independent gate, shifting the other two.
+          const order=s.slice();order.splice(j,1);order.splice(slot,0,s[j]);
+          return order;
+        });
+      }
     }
     if(!u.final){
       cart(354,58,451,175);
@@ -4259,7 +4930,26 @@ lab("nuclear-chain-reaction","世代リレーを安定させる",
     L(41,156,72,184,blue,3);
     A(56,199,79,207,blue,2);
     const total=f(z.slice(1).reduce((a,v)=>a+v,0),4);
-    if(u.final)W(50,28,"Σ "+total,mint,15);
+    if(u.final){
+      // Each event has two independent candidates with pass probability p.
+      // Work backwards: both candidates fail to leave a descendant with
+      // probability (1-p + p q)^2, where q describes the later gates.
+      let q=0;
+      for(let j=2;j>=0;j--){const p=s[j]/8;q=(1-p+p*q)**2;}
+      const alive=1-q**4;
+      W(50,22,"Σ "+total,+total>15?gold:mint,15);
+      W(49,48,"P(N₃ ≥ 1)",dim,14);
+      W(49,69,f(alive*100,1)+"%",alive<.93?gold:mint,16);
+      for(const x of [220,342]){
+        L(x-15,26,x+15,26,dim,1.5);
+        for(const sign of [-1,1])for(const d of [-1,1])L(x+15*sign,26,x+9*sign,26+d*5,dim,1.5);
+      }
+      const read="N   "+z.map(q=>f(q,4)).join(" → ")+" · Σ "+total+" · P(N₃ ≥ 1) "+f(100*alive,2)+"%";
+      return [z[3]===3&&+total<=15&&alive>=.93,read,
+        z[3]!==3?"まず第 3 世代の平均数です。1 つのゲートの開度を変えると後の世代も変わります。順序を入れ替えると最後の平均数も変わるでしょうか。":
+        +total>15?"初めの世代の平均数が大きすぎます。狭いゲートを手前に動かし、右端の平均と確率を見ましょう。":
+        "第 3 世代の平均数が同じでも、全部の枝が途絶える確率は違うことがあります。狭いゲートを後ろに移し、P の変化を見ましょう。"];
+    }
     return [z.join()==="4,6,6,3","N   "+z.map(q=>f(q,4)).join(" → ")+(u.final?"   ·   Σ "+total:""),
       "ゲートの下には残す割合を示した。各世代で候補は2倍になる。いくつ残せば同数になるだろうか。右端のゲートを動かしてから左端を試そう。"];
   });
@@ -4532,7 +5222,7 @@ kit.studio.inquire("current-balance",
 kit.studio.inquire("eddy-current",
   ["第 1 区間の上の磁極を押し下げ、板を第 1 区間だけ通過させよう。運動エネルギーが半分になるようにし、発熱量を読み取ろう。",
    "入口での運動エネルギーは 16 J。減った分は全て第 1 区間の熱に変わる。",
-   [["jaw0",95,58],["jaw0",95,80],["roll",167,110]], ([n,a])=>n===1&&a===2]);
+   [["jaw0",95,80],["roll",167,110]], ([n,a])=>n===1&&a===2]);
 
 kit.studio.inquire("em-polarization",
   ["右側の目盛りに沿ってダイポールの赤い端を回し、電力が 32～52 mW で同期検波の出力 X が正になる向きを探します。金色の電場と緑色の受信波の山はそろっていますか。",
@@ -4636,7 +5326,7 @@ kit.studio.inquire("millikan",
 
 kit.studio.inquire("rutherford",
   ["初めの運動エネルギーの 3 倍で、入射粒子を元の経路に沿って引き返させよう。散乱角は 180° だ。",
-   "左のコリメーターを上下に動かしたら、右の微調整レバーで原子核の中心に合わせよう。正面衝突では斥力は運動軸に沿ってはたらく。",
+   "左のコリメーターは 1 目盛り 5 単位、右の微調整レバーは 1 目盛り 1 単位。正面衝突では斥力はすべて運動軸に沿って働く。",
    [["energy"],["energy"],["offset",54,120]], ([b,e])=>b===0&&e===3,([b,e])=>[b,e,0]],
   ["運動エネルギーは 3 倍のまま、上向き 35～39° に散乱させよう。",
    "入射位置を少しずつ上げ、距離による散乱角の変化を追おう。右の微調整レバーは1目盛りで高さが1単位変わる。",

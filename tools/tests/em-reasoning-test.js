@@ -253,11 +253,17 @@ function instrument(id) {
 
 {
   const { start, run, challenge, model, prefix, verify } = instrument("matter-wave");
-  const arc = count => ["arc", ...Array.from({length:count}, (_, i) => {
+  const oldArc = count => ["arc", ...Array.from({length:count}, (_, i) => {
     const a = Math.PI * (i + 1) / 6;
     return [Math.round(120 + 80 * Math.cos(a)), Math.round(120 - 80 * Math.sin(a))];
   }).flat()];
-  const voltage = v => ["voltage", 250 + 17 * (4 * Math.sqrt(v) - 12), 199];
+  const oldVoltage = v => ["voltage", 250 + 17 * (4 * Math.sqrt(v) - 12), 199];
+  const voltage = v => ["pitch", Math.round(248 + 618 / Math.sqrt(v)), 181];
+  const arc = count => ["gate", ...oldArc(count).slice(-2)];
+  const spec = S.labs.get("matter-wave");
+  assert.equal(S.act(challenge, oldVoltage(16)), null);
+  assert.equal(S.act(challenge, oldArc(6)), null);
+  assert(!run(challenge, voltage(16), ["gate",120,120]).won, "detector off ring");
   assert(!run(start, ["arc", 120, 120, 120, 40]).met, "shortcut through centre");
   assert(!run(start, ["arc", 189, 160, 160, 189, 120, 200]).met, "clockwise");
   assert(!run(challenge, voltage(16)).won, "single voltage sweep");
@@ -282,6 +288,12 @@ function instrument(id) {
       assert.equal(view.state.base[1], j);
       assert.equal(view.state.base[2], volts);
       if (view.won) solutions.push([volts, j]);
+      const saved = [...prefix, oldVoltage(volts), oldArc(j)];
+      const old=S.history(spec,saved);
+      assert.equal(old.length,saved.length+1);
+      const previous=S.frame(spec,old.at(-1).state);
+      assert.equal(previous.won,view.won,"previous sample lost its verdict");
+      assert.deepEqual([...previous.state.base],[...view.state.base]);
     }
   }
   assert.deepEqual(solutions, [[16, 6], [20.25, 4], [36, 2]]);

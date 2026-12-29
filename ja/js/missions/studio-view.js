@@ -20,6 +20,41 @@
     }
     flat.splice(cut,2);
   }
+  // Keep quantities, units and their symbols together at ordinary line
+  // breaks. Preserve the original spaces and separators for comparison,
+  // copying and transcripts. Only a long field may wrap within itself.
+  // Preserve both source text and copy/paste. Never split a short
+  // measured value from its unit, even on a narrow projection.
+  function appendQuantities(node,text){
+    const numbers=/[+−-]?\d+(?:\.\d+)?(?:[–±]\d+(?:\.\d+)?)? [a-zA-ZμλΩ°℃%‰][a-zA-ZμλΩ°℃%‰²³⁰¹⁻⁴-⁹₀-₉]*(?:[·/][a-zA-ZμλΩ°℃²³⁰¹⁻⁴-⁹₀-₉]+)*/g;
+    let pos=0;
+    for(const match of text.matchAll(numbers)){
+      const item=document.createElement("span");
+      item.className="quantity";
+      item.textContent=match[0];
+      node.append(text.slice(pos,match.index),item);
+      pos=match.index+match[0].length;
+    }
+    node.append(text.slice(pos));
+  }
+  function measurements(node,reading){
+    if(node.textContent===reading)return;
+    const fields=reading.split(/( +· +| {3,})/);
+    const row=document.createDocumentFragment();
+    for(let i=0;i<fields.length;i+=2){
+      const group=document.createElement("span");
+      group.className="measure-field";
+      if(i){
+        const sep=document.createElement("span");
+        sep.className="measure-space";
+        sep.textContent=fields[i-1];
+        group.append(sep);
+      }
+      appendQuantities(group,fields[i]);
+      row.append(group);
+    }
+    node.replaceChildren(row);
+  }
   function diagram(parent) {
     const svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox","0 0 480 240");
@@ -54,6 +89,7 @@
     let time=.37,request=0,stale=false,help=false,demo=-1,review=false;
     const media=matchMedia("(prefers-reduced-motion: reduce)");
     const samples=teacher?S.history(spec,spec.example):[];
+    let chapterLink=false;
     document.title=spec.title+" · "+info.title;
     const crumbs=el("div","breadcrumb",root);
     link(crumbs,"back","‹  実習一覧へ","#list");
@@ -76,13 +112,13 @@
     const markers=phases.map((part,i)=>{
       const item=el("li","",path);
       if(!teacher)return item;
-      const jump=button(item,"phase-jump",phaseLabel(i),()=>replay(phaseStart(i)),"phase-"+i);
+      const jump=button(item,"phase-jump",phaseLabel(i),()=>replay(phaseStart(i),true),"phase-"+i);
       jump.title=phaseLabel(i);
       return jump;
     });
     const destination=el("details","target-brief",line);
     el("summary","",destination,"最終目標");
-    el("p","muted",destination,spec.goal);
+    appendQuantities(el("p","muted",destination),spec.goal);
     let previousNode,nextNode,nodePosition;
     if(teacher){
       const transport=el("div","demo-stepper",line);
@@ -288,7 +324,7 @@
         paired.open=false;
         lastPhase=idx;
       }
-      brief.textContent=phases[idx].goal;
+      if(entered){brief.replaceChildren();appendQuantities(brief,phases[idx].goal);}
       destination.hidden=idx===phases.length-1;
       markers.forEach((b,i)=>{
         b.setAttribute("aria-current",i===idx?"step":"false");
@@ -310,8 +346,8 @@
       const name=bookmark?"記録 "+number:idx?"前の段階":"始点";
       const read=S.frame(spec,ref.state,panels[0].image).reading;
       panels[0].label.textContent=name;
-      panels[0].value.textContent=read;
-      panels[1].value.textContent=S.frame(spec,current.state,panels[1].image).reading;
+      measurements(panels[0].value,read);
+      measurements(panels[1].value,S.frame(spec,current.state,panels[1].image).reading);
       compareLabel.textContent="並べて比較 · "+name+" ↔ "+"いま";
     }
     function feedback(){
@@ -330,6 +366,7 @@
         result.textContent="手がかりを発見";
         reason.textContent=view.stage.carry?"この測定値を記録し、設定を次の段階に引き継ぎます。":"この値を記録すると器具が初期状態に戻ります。次の実験で何が変わるか調べましょう。";
       }
+      if(done||help){const text=reason.textContent;reason.replaceChildren();appendQuantities(reason,text);}
       think.hidden=!spec.question||(!done&&(!teacher||!help&&!view.met));
       tip.hidden=done||full||view.met;tip.textContent=help?"ヒントを閉じる":"ヒントを見る";
       tip.setAttribute("aria-pressed",String(help));
@@ -347,15 +384,18 @@
       }
       leave.hidden=!review;
     }
-    function replay(i) {
+    function replay(i,byChapter=false) {
       if(i<0||i>=samples.length)return;
+      chapterLink=byChapter;
       steps=samples.slice(0,i+1);demo=i;sync();
     }
     function nodeURL(){
       // Explicit teaching nodes are safe to share. Never encode a student's
       // actions, a custom demonstration or the answer in the student QR.
       if(!teacher)return;
-      const href=origin+"/demo"+(demo>0?"/"+demo:"");
+      // Chapter links follow the start of a lesson even if its sample
+      // demonstration takes a different number of gestures after an update.
+      const href=origin+"/demo"+(chapterLink&&demo>=0?"/chapter-"+(current.state.prior.length+1):demo>0?"/"+demo:"");
       if(location.hash===href)return;
       try {window.history.replaceState(window.history.state,"",href);}catch{}
       const lang=document.getElementById("language");
@@ -405,7 +445,10 @@
           copy.textContent="リンクをコピー";panel.showModal();
         },"share");
       }
-      const requested=Number(location.hash.split("/")[2]);
+      const token=location.hash.split("/")[2]||"";
+      const n=Number(/^chapter-([1-9]\d*)$/.exec(token)?.[1]);
+      chapterLink=Number.isInteger(n)&&n<=phases.length;
+      const requested=chapterLink?phaseStart(n-1):Number(token);
       demo=Number.isInteger(requested)&&requested>0&&requested<samples.length?requested:0;
       if(demo)steps=samples.slice(0,demo+1);
     }else demoBox.hidden=true;
@@ -449,7 +492,7 @@
     }
     function scene(state){
       const frame=S.frame(spec,state,svg,time);
-      dial.textContent=frame.reading;
+      measurements(dial,frame.reading);
       // A preview is not the recorded measurement offered by @next.
       if(advance)advance.hidden=state!==current.state;
       volume?.update(frame,!ready()||state!==current.state);
@@ -576,12 +619,12 @@
         preview(p){
           if(view!==original)return;
           if(c.trace)extend(path,p);
-          preview(c.key,c.trace?path:p);
+          preview(c.key,c.trace?path:S.pointer(c,p));
         },
         commit(p){
           if(view!==original)return;
           if(c.trace)extend(path,p);
-          apply([c.key,...(c.trace?path:p)]);
+          apply([c.key,...(c.trace?path:S.pointer(c,p))]);
         },
         cancel(){if(view===original)select(c.key);}
       };
@@ -654,7 +697,7 @@
     };
     board.onpointermove=e=>{
       if(e.pointerId!==drag?.id||drag.c.kind!=="drag")return;
-      if(!drag.c.trace){preview(drag.c.key,at(e));return;}
+      if(!drag.c.trace){preview(drag.c.key,S.pointer(drag.c,at(e)));return;}
       if(drawing){const pendingPath=ink.slice();extend(pendingPath,at(e));preview(drag.c.key,pendingPath);return;}
       for(const p of e.getCoalescedEvents?.()||[])extend(drag.path,at(p));
       extend(drag.path,at(e));preview(drag.c.key,drag.path);
@@ -669,7 +712,7 @@
         pending=end;mark();
       }else if(hit&&!path.length&&Math.hypot(point[0]-end[0],point[1]-end[1])<1)select(c.key);
       else if(c.trace){extend(path,end);apply([c.key,...path]);}
-      else apply([c.key,...end]);
+      else apply([c.key,...S.pointer(c,end)]);
     };
     board.onlostpointercapture=board.onpointercancel=e=>{
       if(e.pointerId===drag?.id){

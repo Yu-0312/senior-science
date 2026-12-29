@@ -103,6 +103,11 @@ async function run(browser){
   await page.goto(url.href,{waitUntil:"domcontentloaded",timeout:60000});
   const labs=await page.evaluate(()=>Array.from(ProbeLab.studio.labs.values(),m=>[m.id,m.example]));
   assert.equal(labs.length,226);
+  if(only){
+    const known=new Set(labs.map(([id])=>id));
+    assert.deepEqual(only.filter(id=>!known.has(id)),[],"Unknown experiment in --only");
+    assert.equal(new Set(only).size,only.length,"Repeated experiment in --only");
+  }
   let passed=0,dragged=0,tapped=0,turns=0,traces=0,cancelled=0;
   for(const [id,example] of labs){
     if(only&&!only.includes(id))continue;

@@ -17,7 +17,7 @@ class Shape{
 const partial=process.argv.includes("--partial");
 function tests(prefix){
   const old=require("./fixtures/studio-v2.json"),files=new Map();
-  const recorded=require("./fixtures/studio-20261230.json");
+  const archives=[require("./fixtures/studio-20261230.json"),require("./fixtures/studio-20261230-0353.json")];
   const localStorage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)};
   const ctx=vm.createContext({window:{},localStorage,document:{createElementNS:(_,tag)=>new Shape(tag)}});
   for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments"]){
@@ -107,7 +107,7 @@ function tests(prefix){
       // The same notebook keys are used after the new instruments ship.
       // Old saved actions are only available to history(), never to live
       // input. Decode every former demonstration and verify it again.
-      if(!partial||recorded[id]){
+      for(const recorded of archives)if(!partial||recorded[id]){
         const former=recorded[id];
         assert(Array.isArray(former),"missing previous demonstration");
         const archived=S.load(spec,JSON.stringify({actions:former,proof:former}));

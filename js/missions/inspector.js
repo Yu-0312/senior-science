@@ -61,6 +61,143 @@
     }
   };
 
+  // A first look at the initial instrument. No current, unfinished or
+  // completed attempt is read here. Teacher links use the real start of
+  // each chapter, even when a demo has several actions in that chapter.
+  S.firstLook=function({root,info,spec,origin,part,el,button,link,modelLink,illustration,save}){
+    const {id}=spec,number=String(info.no).padStart(3,"0");
+    const panel=el("dialog","look",root);
+    panel.setAttribute("aria-labelledby","look-title");
+    panel.setAttribute("aria-describedby","look-question");
+    const head=el("div","look-top",panel);
+    el("span","look-no",head,number);
+    el("span","",head,info.unit+"  /  "+info.title);
+    const close=button(head,"look-close","×",()=>panel.close());
+    close.setAttribute("aria-label","關閉預覽");
+    close.autofocus=true;
+    const body=el("div","look-body",panel);
+    const intro=el("div","look-intro",body);
+    el("h2","",intro,spec.title).id="look-title";
+    el("p","look-question",intro,spec.question).id="look-question";
+    const plate=el("div","look-plate",body);
+    const frame=el("div","look-frame",plate);
+    const scene=el("div","look-scene",frame);
+    illustration(scene,id,true);
+    const img=scene.querySelector("img");
+    const caption=el("div","look-minor",plate);
+    const current=el("span","",caption,"載入器材說明…");
+    const lens=button(caption,"look-lens","放大",()=>setZoom(!zoom));
+    lens.hidden=true;
+    const nearby=link(caption,"look-near","轉動查看 →","#"+id+"/parts");
+    const options=el("div","look-options",plate);
+    options.setAttribute("role","group");options.setAttribute("aria-label","選擇部位");
+    const detail=el("p","look-detail",plate);
+    detail.setAttribute("role","status");
+    detail.setAttribute("aria-atomic","true");
+    const path=el("div","look-path",body);
+    el("h3","",path,"動手試試");
+    el("p","",path,spec.method);
+    el("h3","",path,"示範節點");
+    const chapters=el("ol","look-chapters",path);
+    spec.chapters.forEach((name,i)=>{
+      const node=link(el("li","",chapters),"",null,"#"+id+"/demo/chapter-"+(i+1));
+      el("span","look-step",node,code(i));
+      el("span","",node,name);
+      node.setAttribute("aria-label","示範節點"+" "+(i+1)+" · "+name);
+    });
+    const foot=el("div","look-foot",panel);
+    link(foot,"look-practice","動手實作","#"+id+"/studio");
+    modelLink(foot,id,"立體操作","open-model primary");
+    panel.addEventListener("click",e=>{
+      if(e.target.closest("a"))save();
+      if(e.target!==panel)return;
+      const r=panel.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
+    },true);
+    panel.addEventListener("close",()=>{
+      panel.remove();
+      if(origin.isConnected)origin.focus({preventScroll:true});
+    },{once:true});
+    panel.showModal();
+
+    let zoom=false,picked=part>=0?part:0,spots=null,marker=null,buttons=[];
+    function setZoom(value){
+      zoom=value;
+      lens.textContent=zoom?"全圖":"放大";
+      lens.setAttribute("aria-label",zoom?"顯示完整器材":"放大所選部位");
+      scene.classList.toggle("magnified",zoom);
+    }
+    function point(){
+      const coords=spots?.[picked];
+      if(!coords||!img?.isConnected||!img.naturalWidth)return;
+      const [x,y]=coords;
+      if(!marker){
+        marker=el("span","look-pin",scene);
+        marker.setAttribute("aria-hidden","true");
+        lens.hidden=false;
+        setZoom(false);
+      }
+      // Allow an optional close look at each part. Keep the crop inside
+      // the drawing, including the very ends of long rails and wires.
+      const limit=v=>Math.max(0,Math.min(100,(v-250)/5));
+      scene.style.transformOrigin=limit(x)+"% "+limit(y)+"%";
+      marker.style.left=x/10+"%";marker.style.top=y/10+"%";
+    }
+    function pick(index){
+      picked=index;
+      buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===picked)));
+      const name=S.partCaptions.get(id)[picked];
+      current.textContent=code(index)+"  /  "+name;
+      nearby.href=pinRoute(id,index);
+      nearby.setAttribute("aria-label","轉動查看 →"+" "+name);
+      detail.replaceChildren();
+      const spoken=el("span","look-spoken",detail,name+"。");
+      spoken.lang=document.documentElement.lang;
+      el("span","",detail,S.notes.get(id)[index]);
+      point();
+    }
+    const ready=()=>{if(panel.isConnected&&buttons.length)point();};
+    img?.addEventListener("load",ready,{once:true});
+    // Some browsers resolve decode() before firing load on a cached image.
+    img?.decode?.().then(ready,()=>{});
+    // The photograph is an extra way to pick a part. Every choice also has
+    // a full-size text button, accessible when the image is unavailable.
+    scene.addEventListener("click",e=>{
+      if(!marker||!buttons.length)return;
+      const rect=scene.getBoundingClientRect();
+      const distance=([x,y])=>Math.hypot(rect.left+x*rect.width/1000-e.clientX,rect.top+y*rect.height/1000-e.clientY);
+      const nearest=spots.map(distance);
+      pick(nearest.indexOf(Math.min(...nearest)));
+    });
+    options.addEventListener("keydown",e=>{
+      if(e.altKey||e.metaKey||e.ctrlKey||!buttons.length)return;
+      const delta={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+      if(!delta&&e.key!=="Home"&&e.key!=="End")return;
+      e.preventDefault();
+      const i=buttons.indexOf(e.target);
+      pick(delta?(i+delta+buttons.length)%buttons.length:e.key==="Home"?0:buttons.length-1);
+      buttons[picked].focus();
+    });
+    B.load("js/missions/part-notes.js").then(()=>{
+      if(!panel.isConnected)return;
+      const names=S.partCaptions.get(id);
+      buttons=names.map((name,i)=>{
+        const b=button(options,"",null,()=>pick(i));
+        el("b","",b,code(i));
+        el("span","",b,name);
+        return b;
+      });
+      pick(picked<names.length?picked:0);
+    }).catch(()=>{
+      if(panel.isConnected)current.textContent="部位說明尚未下載。";
+    });
+    B.load("js/missions/bench-pins.js").then(()=>{
+      if(!panel.isConnected)return;
+      spots=S.photoPins?.get(id);
+      if(buttons.length)point();
+    }).catch(()=>{}); // Text and the link to the model are still usable.
+  };
+
   S.inspect=function({root,info,spec,el,button,link}){
     const {id}=spec;
     const embedded=parent!==window&&location.protocol!=="file:"&&new URLSearchParams(location.search).get("inside")==="lesson";

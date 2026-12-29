@@ -80,15 +80,52 @@
       mark(impact?"衝突 y="+atWall+" m":!onScale(distance)?"目盛りの先へ":"着地 x="+land+" m",p(far));
       if(k.tools.has("apex")){
         const high=p(distance/2);
-        ball(high,4,"hot");
-        k.pad("最高点",high,"apex",xy(141,33,243,169));
+        if(retry&&k.tools.has("aim")){
+          // The constrained lift always sits halfway between the launch
+          // point and the free landing. Its front post clears the window;
+          // a depth pointer links the material slider to the actual arc.
+          const x=high[0],y=high[1],z=73;
+          const minV=Math.max(8,5*distance/14),maxV=Math.min(14,distance);
+          const low=203-17*minV*minV/20,top=203-17*maxV*maxV/20;
+          rod([x,202,z],[x,top-4,z],1.4,"steel");
+          box([x,201,z],16,3,14,"slate");
+          for(const y of [top,low])rod([x-5,y,z],[x+5,y,z],1.8,"uv");
+          for(let h=4;h<=9;h++){
+            const edge=203-17*h;
+            if(edge<low-3&&edge>top+3)rod([x-5,edge,z],[x,edge,z],.85,"chalk");
+          }
+          box([x,y,z],11,9,10,"violet");
+          rod([x,y,z-5],high,1,"uv");
+          ball(high,4.3,"hot");
+          k.slide("飛距離を保って頂点を調整",[x,y,z],"apex",[[x,top,z,x,top],[x,low,z,x,low]]);
+        }else{
+          // The first saved version of the inquiry had a free 2-D apex.
+          ball(high,4,"hot");
+          k.pad("最高点",high,"apex",xy(141,33,243,169));
+        }
       }
     }
     if(k.tools.has("aim")){
       const tip=[39+10*vx,203-10*vy,0];
       arrow([39,203,0],tip,2.4,"ray");
       ball([39,198,0],6,"hot");
-      k.pad("初速度ベクトル",tip,"aim",xy(89,63,179,163));
+      if(retry){
+        // Calibrate the pickup along the measured velocity vector. The
+        // input coordinates stay in the original 480 × 240 frame.
+        const lo=Math.max(5/vx,8/vy,Math.sqrt(12/distance));
+        const hi=Math.min(14/vx,14/vy,Math.sqrt(24/distance));
+        const edge=q=>[39+10*vx*q,203-10*vy*q,0];
+        const stop=q=>{const a=edge(q);return [...a,a[0],a[1]];};
+        const a=edge(lo),b=edge(hi);
+        if(hi-lo>1e-8)rod([a[0],a[1],-6],[b[0],b[1],-6],2.3,"steel");
+        for(const [x,y] of [a,b]){
+          const dx=6*vy/unit,dy=6*vx/unit;
+          rod([x-dx,y-dy,-6],[x+dx,y+dy,-6],1.9,"sun");
+        }
+        rod([tip[0],tip[1],-6],tip,2.6,"brass");
+        ball(tip,4.8,"mint");
+        k.slide("方向を保って速さを調整",tip,"aim",[stop(lo),stop(hi)]);
+      }else k.pad("初速度ベクトル",tip,"aim",xy(89,63,179,163));
       mark("発射台",[39,196,0],"shoot");
     }
     mark("窓 x=10 m · 4.5–5.5 m",[225,118,57]);

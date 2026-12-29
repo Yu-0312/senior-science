@@ -13,6 +13,32 @@
     const p=3*a-2*b,v=p/(a+b),before=(9*a+4*b)/2,after=p*v/2;
     return {p,v,before,after,loss:before-after};
   }
+  // A one-kilo ball arrives at +3 m/s. The two force settings last
+  // half a second each. Its first zero speed may lie in either interval.
+  function catchThrow(a,b){
+    const v=3+a/2,w=v+b/2,x=.75+v/4,end=x+(v+w)/4;
+    const halt=v<=0?-3/a:w<=0 ? .5-v/b : null;
+    const turn=halt==null?null:v<=0?1.5*halt:x+v*(halt-.5)/2;
+    return {v,w,end,halt,turn};
+  }
+  kit.studio.catchThrow=catchThrow;
+  function runout(k,h,pad,joint){
+    const H=h/10,first=[.15,.25,.4][pad],mixed=k.final&&joint!=null;
+    const [h0=0,p0=0]=k.prior[0]??[],ref=h0/10,old=ref/[.15,.25,.4][p0];
+    const second=mixed?ref/old:first;
+    // Energy per unit weight is a height. Never let the second mat
+    // brake a cart that already stopped before it reached the joint.
+    const start=sqrt(2*g*H),remaining=mixed?max(0,H-first*joint):0;
+    const speed=sqrt(2*g*remaining),target=sqrt(2*g*ref);
+    const d=remaining>0?joint+remaining/second:H/first;
+    const t1=(start-speed)/(g*first),t2=speed/(g*second);
+    const photo=u=>{
+      const t=u*(t1+t2),s=t-t1;
+      return s<=0?start*t-g*first*t*t/2:joint+speed*s-g*second*s*s/2;
+    };
+    return {mixed,first,second,start,speed,target,d,old,photo};
+  }
+  kit.studio.runout=runout;
   function rescue(height,seconds,bulb=1){
     const motor=20*height,light=2*seconds;
     const drive=motor/.8,feed=light/(bulb ? .4 : .2);
@@ -25,6 +51,16 @@
     return {motor,light,drive,feed,need,heat,powered,cool,ready,lit:ready&&seconds>0,
       complete:ready&&height>=2&&seconds>=longest};
   }
+  // Idealized, piecewise terminal descent. In the lowest 6 m the
+  // package follows the air horizontally without a transition time.
+  function chuteFlight(k,h,c,f,x){
+    const rate=6/c,time=y=>max(0,y-h)/6+min(y,h)/rate;
+    const low=time(6),total=time(16),old=k.final&&x==null&&f;
+    const wind=old?0:1.5,drift=wind*low,r=x??0;
+    const at=h=>r+wind*(low-time(min(h,6)));
+    return {rate,total,old,drift,at,landing:at(0),low,r};
+  }
+  kit.studio.chuteFlight=chuteFlight;
   function flight(k,p,q){
     const mu=398600,first=sqrt(mu/7000)+(k.prior[0]?.[0]??0);
     const start=k.final?2/(2/7000-first*first/mu)-7000:7000;
@@ -53,6 +89,14 @@
   // A massless inextensible cord ties radial motion to the vertical
   // motion of the rack. Integrate the first 0.10 s only; all allowed
   // initial conditions keep both masses clear of either end stop.
+  function liftTrip(k,h,v){
+    const [,,,start,stop]=k.prior[0],up=(start-490)/50,down=(490-stop)/50;
+    const lower=h/10,upper=v/10,a=sqrt(2*lower/up),peak=up*a;
+    const b=a+(upper-lower)/peak,total=b+peak/down;
+    const height=upper+peak*peak/(2*down);
+    return {start,stop,a,b,peak,total,height};
+  }
+  kit.studio.liftTrip=liftTrip;
   function hanger(r,n,v,b){
     const m=.2,M=n/10,L=r*b,dt=.002,points=[];
     const accel=q=>(m*L*L/q**3-M*g)/(m+M);
@@ -66,7 +110,20 @@
     }
     return points;
   }
-  kit.studio.mechanics=Object.freeze({coupling,rescue,flight,tow,hanger});
+  // A strobe records the car centre at half-second intervals. Changing
+  // the pressure affects the braking run, never the electronics delay.
+  function stopRun(k,t,b,j){
+    const measured=k.prior[0]?.[2],freight=k.final&&measured!=null;
+    const brake=freight?j:5,delay=freight?measured/10:1,run=10/brake;
+    const onset=10*(b+delay),past=max(0,b<0?0:t-b-delay);
+    const d=10*t-.5*brake*past*past,done=b>=0&&near(t,b+delay+run);
+    const speed=sqrt(max(0,100-2*brake*max(0,19-onset)));
+    const film=[0,5,10];
+    for(let i=1;i<2*run;i++)film.push(10+5*i-brake*i*i/8);
+    film.push(10+50/brake);
+    return {freight,brake,delay,run,onset,d,done,speed,film,limit:freight?2:3.5};
+  }
+  kit.studio.mechanics=Object.freeze({coupling,rescue,flight,tow,hanger,stopRun});
   const path=(N,p,c=mint,w=2)=>P(Array.from({length:N+1},(_,i)=>p(i/N)),c,w);
   function rail(y,x=24,e=456){
     R(x,y,e-x,6,steel,"none",1);
@@ -151,6 +208,16 @@
   }
   // Space stroboscopic images uniformly in time, not by polar angle.
   // The focus is to the left of the centre, with periapsis at E = 0.
+  function channel(p,q){
+    // The danger zone includes the hull clearance. Test the full legs,
+    // not just the midway waypoint. Coordinates here are metres.
+    const distance=(a,b,y)=>{
+      const dx=b-a,s=trim(-(dx*a+20*y)/(dx*dx+400),0,1);
+      return hypot(a+dx*s,y+20*s);
+    };
+    return min(distance(0,p,-20),distance(p,q,0));
+  }
+  kit.studio.channel=channel;
   function orbitDots(x,a,b,e,count,half=false){
     for(let i=1;i<count;i++){
       const mean=(half?pi:tau)*i/count;
@@ -159,6 +226,17 @@
       C(x-a*cos(E),120+(half?-1:1)*b*sin(E),i%3?1.8:2.5,i%3?dim:ink);
     }
   }
+  // Two runs use the same generator and lift. A sensor at the bottom
+  // must see different speeds while the peak receives the same energy.
+  function recovery(h,k,i,E){
+    const slots=[2,3,4,6,7,8],s=slots[i]/10;
+    const grade=(s<.5?h:k)*cos(pi*s)**2;
+    const speed2=5.6**2+2*g*h,entry=sqrt(speed2-2*g*grade);
+    const on=entry>=7&&entry<=8,take=on?E:0;
+    const low=sqrt(speed2-(s<.5?2*take:0)),top=(speed2-2*take)/(2*g);
+    return {slots,s,entry,on,low,top,peak:sqrt(2*g*max(0,top-k))};
+  }
+  kit.studio.recovery=recovery;
   function sun(x){
     C(x,120,10,gold);
     for(let j=0;j<8;j++){
@@ -228,9 +306,12 @@
     });
 
   lab("freefall","雙塔合奏",
-    "兩球從 19.6 m 與 4.9 m 高處自由落下。拖高塔光閘，讓球通過時釋放低塔球，或手動放球。每半秒看一次照片，使兩球首次觸地在同一拍。",
-    "高度四倍只需兩倍落下時間。高塔的球要早放一秒才能同步。",
-    [-1,-1],[["high"],["step"],["step"],["low"],["step"],["step"]],([a,b],u)=>{
+    "拍一張最後半秒的合照。金閘在高塔球通過時放開低塔球。把藍色快門移到任一塔，球通過後曝光半秒。讓兩球在曝光結束時同時首次觸地。",
+    "同一拍內兩球下落的距離不同。高塔球先加速了一段時間，所以最後半秒的光跡更長。",
+    [-1,-1],[["relay",211,91],["shutter",291,173],["expose"]],([a,b,release,side=0,frame=4],u)=>{
+      const archive=u.final&&release==null&&(a>=0||b>=0),studio=u.final&&!archive;
+      const gate=release??0,opens=frame+side*gate,shot=studio&&a>=0;
+      const Y=(i,t)=>201-7.5*4.9*((i?2:4)**2-max(0,t)**2)/4;
       rail(211);
       [a,b].forEach((v,i)=>{
         const x=119+236*i,h=i?4.9:19.6,y=201-7.5*max(0,h-4.9*max(0,v)**2/4);
@@ -241,18 +322,66 @@
         R(x-9,home-15,18,6,v<0?c:steel);
         L(x-25,home,x+25,home,dim,1,true);
         R(x-23,209,46,6,y===201?gold:steel,dim,2);
-        if(v<0){
+        if(v<0&&!studio){
           P([[x+8,home-14],[x+44,home-14],[x+44,104],[x+55,104]],dim,1.5);
           C(x+40,104,3,c);
         }
         for(let k=0;k<min(v,i?2:4);k++)C(x,201-7.5*(h-4.9*k*k/4),3,"none",dim,1);
+        if(shot&&v>0&&v<=(i?2:4)){
+          L(x,Y(i,v-1),x,y,c,7);C(x,Y(i,v-1),6,"none",c,2);
+        }
         C(x,y,9,i?gold:mint);W(x-18,26,h+" m",ink);
         if(y===201)for(let d of [-1,1])A(x+d*13,199,x+d*36,185,gold);
         const st=[a,b];st[i]=0;
-        if(v<0)u.tap(i?"low":"high",i?"放開低塔球":"放開高塔球",x+54,104,()=>st);
+        if(v<0){
+          const key=i?"low":"high",label=i?"放開低塔球":"放開高塔球";
+          if(studio){if(release==null)u.legacy(key,label,()=>st,"tap");}
+          else u.tap(key,label,x+54,104,()=>st);
+        }
       });
       // The upper gate is positioned by fall distance. A pulse on the
       // camera clock opens the second magnet when the high ball arrives.
+      if(studio){
+        // The camera may be fired by either ball. Its clock starts at
+        // that tower's release, not at the release of the first ball.
+        const slit=Y(0,gate),eye=Y(side,frame),eyeX=55+236*side;
+        for(const i of [0,1]){
+          const X=55+236*i;
+          L(X,Y(i,0)-5,X,208,steel,4);
+          for(let j=0;j<=(i?2:4);j++)L(X-7,Y(i,j),X+7,Y(i,j),ink,1.5);
+        }
+        L(eyeX,eye,119+236*side,eye,blue,2,true);
+        R(eyeX-13,eye-8,26,16,blue,ink,3);
+        L(211,50,211,207,steel,4);
+        for(let j=0;j<=4;j++)L(203,Y(0,j),220,Y(0,j),dim,1.8);
+        L(129,slit,211,slit,gold,2,true);
+        R(201,slit-7,20,14,gold,ink,2);
+        const elapsed=u.prior[0][1];
+        for(let j=0;j<=elapsed;j++)C(151,Y(0,j),3,dim);
+        const stop=(i,y)=>snap(2*sqrt(max(0,(y-Y(i,0))/(7.5*4.9))),0,i?2:4);
+        u.drag("relay","低塔放球光閘",211,slit,(_,y)=>[-1,-1,stop(0,y),side,frame]);
+        u.drag("shutter","雙塔相機快門",eyeX,eye,(x,y)=>{
+          const i=Number(x>=173);
+          return [-1,-1,gate,i,stop(i,y)];
+        });
+        u.btn("expose","放球拍照",()=>[opens+1,max(-1,opens+1-gate),gate,side,frame]);
+        u.tap("lift","收回兩球",240,26,()=>[-1,-1]);
+        if(release==null){
+          u.legacy("gate","光閘觸發放球",(_,y)=>[stop(0,y),0]);
+          u.legacy("step","前進半秒",()=>[-1,-1],"btn");
+        }
+        W(358,56,"A → B  "+gate/2+" s",gold,16);
+        W(358,84,(side?"B":"A")+" + "+frame/2+" s",blue,16);
+        const won=a===4&&b===elapsed;
+        const result=!shot?"灰點保留上一輪的高塔球影像。兩座塔的刻痕都相隔半秒。":
+          gate+elapsed!==4?gate+elapsed>4?"低塔球會較晚到。先調金閘，讓兩塔的觸地時刻一致。":
+          "低塔球先到。金閘讓它提早了多久？":
+          a>4?"曝光結束前已經觸地。快門要往較高處移。":
+          "快門開啟時，兩球還各剩多少落距？";
+        const seen=i=>n(max(0,Y(i, min(i?2:4,opens+1-i*gate))-Y(i,min(i?2:4,opens-i*gate)))/7.5,3);
+        return [won,"前次 B 落地"+" "+elapsed/2+" s · A → B "+gate/2+" s · "+(side?"B ":"A ")+"曝光"+" "+opens/2+"–"+(opens+1)/2+" s"+
+          (shot?" · A / B "+seen(0)+" / "+seen(1)+" m":""),result];
+      }
       if(u.final){
         const top=201-7.5*19.6,Y=i=>top+7.5*4.9*i*i/4;
         const beat=trim(b<0?max(0,a):a-b,0,4),gate=Y(beat);
@@ -274,13 +403,13 @@
       u.btn("step","前進半秒",miss?null:()=>[next(a),next(b)]);
       u.tap("lift","收回兩球",240,26,()=>[-1,-1]);
       const sec=(v,limit)=>v<0?"—":min(v,limit)/2+" s / "+n(4.9*min(v,limit)**2/4,3)+" m";
-      return [a===4&&b===2,"A · "+sec(a,4)+"    B · "+sec(b,2),miss?"已錯過同步時刻，收球再試。":"把兩張半秒照片之間的落距和前一拍比較。為什麼高塔落下一半時才放低塔球，兩球不會同步？"];
+      return [a===4&&b===2,(archive?"舊題用半秒連拍，讓兩球同拍落地。"+" · ":"")+"A · "+sec(a,4)+"    B · "+sec(b,2),miss?"已錯過同步時刻，收球再試。":"把兩張半秒照片之間的落距和前一拍比較。為什麼高塔落下一半時才放低塔球，兩球不會同步？"];
     });
 
   lab("projectile","穿窗進籃",
-    "保留試投的虛線。拖動新拋物線的頂點，讓球穿過 10 m 處高度 4.5～5.5 m 的窗，並落在 20 m 靶心前後半公尺內。",
-    "鉛直速度決定飛行時間，水平速度決定這段時間飛多遠。還要在經過窗口時檢查高度。",
-    [6,5,0],[["apex",209,118]],([vx,vy,f],u)=>{
+    "沿藍箭頭拉動初速，只改速率。再上下拖動頂點，裝置會保持無牆射程並調整仰角。試投，讓球穿過 10 m 處的窗，落在 20 m 靶心前後半公尺內。",
+    "仰角不變時，速率改變會同時移動頂點和落點。鎖定射程後，降低頂點會縮短飛行時間，水平分速就必須加大。",
+    [6,5,0],[["aim",126,88],["apex",209,118],["shoot"]],([vx,vy,f,rig],u)=>{
       const range=vx*vy/5,h=vy*10/vx-500/(vx*vx),pass=h>=4.5&&h<=5.5;
       const end=min(range,24,pass?24:10),pt=(p,a=vx,b=vy)=>[39+p*17,203-17*(b*p/a-5*(p/a)**2)];
       const retry=u.final&&u.prior.length>0,shown=!!f||retry,hit=!pass&&range>=10;
@@ -376,10 +505,41 @@
       W(heightX,heightY,"4.5–5.5 m",gold,19);
       if(retry){
         const H=vy*vy/20;
-        u.drag("apex","移動軌跡頂點",39+8.5*range,203-17*H,(x,y)=>{
+        const former=(x,y)=>{
           const Y=snap((203-y)/3.4,10,50)/5,D=snap((x-39)/4.25,24,48)/2,V=sqrt(20*Y);
           return [5*D/V,V,1];
-        });
+        };
+        if(rig==null&&f){
+          u.drag("apex","移動軌跡頂點",39+8.5*range,203-17*H,former);
+        }else{
+          // The pneumatic lever scales the measured velocity vector.
+          // The apex linkage changes angle at fixed vx*vy, so it cannot
+          // repair an incorrect range by moving towards the target.
+          const tip=[39+10*vx,203-10*vy];
+          A(39,203,...tip,blue,2.4);
+          u.drag("aim","沿原方向改速",...tip,(x,y)=>{
+            const ratio=((x-39)*vx+(203-y)*vy)/(10*mag*mag);
+            const lo=max(5/vx,8/vy,sqrt(12/range)),hi=min(14/vx,14/vy,sqrt(24/range));
+            const scale=trim(max(0,ratio),lo,hi);
+            return [vx*scale,vy*scale,0,1];
+          });
+          if(rig==null)u.legacy("apex","移動軌跡頂點",former);
+          else{
+            const X=39+8.5*range,Y=203-17*H;
+            L(X,35,X,155,violet,1.3,true);C(X,Y,6,violet,ink);
+            u.drag("apex","定射程調頂點",X,Y,(_,y)=>{
+              const speed=trim(sqrt(max(0,(203-y)*20/17)),max(8,5*range/14),min(14,range));
+              return [5*range/speed,speed,0,1];
+            });
+          }
+          u.btn("shoot","投球",f?null:()=>[vx,vy,1,1]);
+          return [!!f&&pass&&abs(range-20)<=.500001,
+            "vₓ = "+n(vx)+" · vᵧ = "+n(vy)+" m/s · R₀ = "+n(range,3)+" m · H = "+n(H)+" m · y₁₀ = "+wallHeight+" m",
+            range<19.499999?"射程不足。沿箭頭向外拉，若已到限位，先用頂點調整仰角。":
+            abs(range-20)>.500001?"沿初速箭頭往回拉，整條弧會縮短。頂點在無牆射程的中點。":
+            !pass?"射程已合適。上下拖頂點時，水平分速和飛行時間如何互補？":
+            "弧線是預覽，試投後再比對上次的軌跡。"];
+        }
         return [!!f&&pass&&abs(range-20)<=.500001,
           "H = "+n(H)+" m · y₁₀ = "+wallHeight+" m · R₀ = "+n(range)+" m",
           pass?"比較落點和頂點的水平位置，左右移動頂點。":
@@ -391,13 +551,13 @@
       A(39,203,39+vx*10,203-vy*10,blue);
       u.drag("aim","調整初速向量",39+vx*10,203-vy*10,(x,y)=>[snap((x-39)/10,5,14),snap((203-y)/10,4,14),0]);
       u.btn("shoot","投球",()=>[vx,vy,1]);
-      return [!!f&&pass&&abs(range-20)<=.5,"vₓ = "+vx+" · vᵧ = "+vy+" m/s"+(f?" · x = "+n(min(range,pass?range:10))+" m · R₀ = "+n(range)+" m":""),!f?"拖動箭頭後試投。":!pass?"先調整抵達窗口所需的時間和高度。":"已穿窗，再調整水平射程。"];
+      return [!!f&&pass&&abs(range-20)<=.5,"vₓ = "+vx+" · vᵧ = "+vy+" m/s"+(f?" · x = "+n(min(range,pass?range:10))+" m · R₀ = "+n(range)+" m"+(range>=10?" · y₁₀ = "+wallHeight+" m":""):""),!f?"拖動箭頭後試投。":!pass?"先調整抵達窗口所需的時間和高度。":"已穿窗，再調整水平射程。"];
     });
 
   lab("relative-motion","繞過沙洲",
-    "水流向右 3 m/s，橫渡分速 4 m/s。先在底尺預測靠岸時的水平位移，再每 5 秒選一次對水水平分速。繞開沙洲到正對岸，預測也要吻合。",
-    "兩航段的水平位移互相抵銷就能回到對岸。中途繞行時，每段仍要加上水流速度。",
-    [0,0,0,-10],[["drift",220,224],["right"],["left"]],([leg,p,q,z],u)=>{
+    "畫藍色對水航線。從碼頭拖到河心虛線，轉向再拖到對岸，可分兩筆。橫渡分速 4 m/s，水平分速 −6～0 m/s，水流和前輪相同。讓實際航線全程離沙洲中心至少 7 m，回到正對岸。",
+    "落腳點由兩段對水位移和水流合成。先順流再逆流，或先逆流再順流都能過河。半途沒撞上，還得檢查兩段最靠近沙洲的位置。",
+    [0,0,0,-10],[["pilot",240,120,120,40]],([leg,p,q,z,draw],u)=>{
       R(18,36,444,168,"#17405b");
       for(const y of [36,204]){
         L(20,y,460,y,dim,3);
@@ -418,6 +578,40 @@
       }
       // Draw the part of the last leg made through the water, then add
       // the 15 m carried by the current. All arrows share the same scale.
+      if(u.final&&draw){
+        const drift=u.prior[1][1],water=240+4*(p-drift),d=channel(p,q);
+        L(28,120,445,120,dim,1.5,true);C(240,120,28,"none",gold,1.5);
+        W(396,64,"+"+drift+" m / 5 s",gold,15);
+        W(395,217,"4 m/s ↑",blue,15);
+        if(leg){
+          const elbow=[water,120],finish=[240+4*(q-2*drift),40];
+          P([a,elbow,finish].slice(0,leg+1),blue,3);
+          A(...elbow,...b,gold,1.6);
+          if(leg===2)A(...finish,...c,gold,1.6);
+          P([a,b,c].slice(0,leg+1),leg===2&&d<7?red:mint,3);
+        }
+        C(...v,6,mint);u.tap("again","返回碼頭",57,207,()=>[0,0,0,z,1]);
+        if(leg<2)u.trace("pilot","畫對水航線",leg?water:240,leg?120:200,pts=>{
+          let segment=leg,first=p,last=q;
+          for(let i=1;i<pts.length&&segment<2;i++){
+            const [x0,y0]=pts[i-1],[x1,y1]=pts[i];
+            while(segment<2){
+              const y=120-80*segment;
+              if(y0<y||y1>y+3||y1>=y0)break;
+              const x=x0+(x1-x0)*min(1,(y0-y)/(y0-y1));
+              const dx=snap((x-(segment?240+4*(first-drift):240))/5,-24,0)*1.25;
+              if(segment)last=first+dx+drift;else first=drift+dx;
+              segment++;
+            }
+          }
+          return [segment,first,last,z,1];
+        });
+        const hit=leg===2&&d<7;
+        return [leg===2&&q===0&&!hit,"Δx₁ = "+(leg?p:"—")+" m · Δx = "+(leg===2?q:"—")+" m · "+
+          "最近"+" "+(leg===2?n(d):"—")+" m",hit?"航線進了金圈。轉折點看似安全，整段航線也安全嗎？":
+          leg===2?"藍線的水平位移要抵銷兩段水流。返回碼頭可重畫。":
+          "金色虛線是前輪的實際航線。每 5 秒，水流把藍線終點往右推多少？"];
+      }
       if(leg){
         const start=leg===1?a:b,X=v[0]-60;
         A(...start,X,v[1],blue,2);
@@ -432,14 +626,17 @@
       if(!leg||leg===1&&p!==0)[-6,-3,0].forEach((vx,i)=>{
         const d=(vx+3)*5,x=v[0]+4*d,y=v[1]-80;
         L(...v,x,y,dim,1,true);W(x,y-25,vx+"",ink,14);
-        u.tap(["left","hold","right"][i],"水平分速"+vx+" m/s",x,y,()=>leg?[2,p,p+d,z]:[1,d,0,z]);
+        const key=["left","hold","right"][i],label="水平分速"+vx+" m/s";
+        if(leg&&u.phase===1&&i===1){
+          u.legacy(key,label,()=>[2,p,p+d,z],"tap");u.tap("coast",label,x,y,()=>[2,p,p+d,z,1]);
+        }else u.tap(key,label,x,y,()=>leg?[2,p,p+d,z]:[1,d,0,z]);
       });
       u.tap("again","返回碼頭",57,207,()=>[0,0,0,z]);
       L(130,224,310,224,dim);for(let i=0;i<=12;i++)L(130+15*i,220,130+15*i,228,dim);
       if(!leg)u.drag("drift","預測水平漂移",220+3*z,224,x=>[0,0,0,snap((x-220)/15,-6,6)*5]);
       else C(220+3*z,224,6,gold);
       W(58,61,"Δx* = "+z+" m",gold,15);
-      return [leg===2&&q===0&&z===q,"Δx* = "+z+" m · t = "+leg*5+" s · Δx = "+(leg===2?q:p)+" m",leg===1&&!p?"藍箭頭表示相對水的位移，金箭頭表示水流帶走的距離。兩者合成後正好撞上沙洲，下一段會從哪裡出發？":"要改預測先返回碼頭。船對水的水平分速還要加上河水速度。"];
+      return [leg===2&&q===0&&z===q,(u.final?"舊題用底尺預測，分兩段選航向。"+" · ":"")+"Δx* = "+z+" m · t = "+leg*5+" s · Δx = "+(leg===2?q:p)+" m",leg===1&&!p?"藍箭頭表示相對水的位移，金箭頭表示水流帶走的距離。兩者合成後正好撞上沙洲，下一段會從哪裡出發？":"要改預測先返回碼頭。船對水的水平分速還要加上河水速度。"];
     });
 
   lab("ticker-tape","紙帶補點師",
@@ -580,25 +777,49 @@
     });
 
   lab("terminal-velocity","貨傘接力區",
-    "貨物先以 6 m/s 降落。選一頂傘並移動開傘高度線，讓貨物在 4 秒後著地，末速不超過 2 m/s。模型假設換傘時立刻達到新終端速率。",
-    "阻力係數變九倍，終端速率縮為三分之一。還得把慢速航段留給著地。",
-    [12,1,0],[["canopy2"],["cord",116,158],["drop"]],([h,k,f],u)=>{
-      const speed=6/k,total=(16-h)/6+h/speed,elapsed=f?u.t*total:0;
+    "離地 6 m 以下仍有同一陣側風。選傘、設開傘高度，沿上軌移動投放點。讓貨物在 4 s 著地，鉛直降速不超過 2 m/s，水平落點離原點不超過 0.25 m。",
+    "風只吹最下方 6 m。開傘位置若在風層中，先後兩段都會漂移。用上次的漂移量和受風時間就能估出風速。",
+    [12,1,0],[["canopy2"],["cord",200,158],["rail",91,20],["dispatch"]],([h,k,f,x],u)=>{
+      const {rate:speed,total,old,drift,at,landing,low,r:launch}=chuteFlight(u,h,k,f,x),elapsed=f?u.t*total:0;
       const arm=f&&elapsed>=(16-h)/6,y=198-10*max(0,arm?h-(elapsed-(16-h)/6)*speed:16-6*elapsed);
-      rail(216,26,197);
+      rail(216,26,211);
+      const X=v=>133+12*v;
+      if(!old){
+        R(73,138,133,76,"#172c43",blue,2);
+        for(let i=0;i<3;i++)A(77,150+i*22,101,150+i*22,blue,1.6);
+        L(133,138,133,216,dim,1,true);L(129,214,137,214,mint,3);
+      }
+      if(u.final){
+        L(73,20,133,20,steel,4);
+        for(let i=-5;i<=0;i++)L(X(i),16,X(i),24,ink,1);
+        R(X(launch)-9,16,18,8,steel,mint);
+        u.drag("rail","沿軌移動吊鉤",X(launch),20,p=>[h,k,0,snap((p-133)/3,-20,0)/4]);
+      }
+      if(f&&!old){
+        path(32,u=>[X(at(16-16*u)),38+160*u],gold,1.8);
+        C(X(landing),211,4,abs(landing)<=.25?mint:gold);
+      }
       for(let i=0;i<=16;i+=4){L(74,198-10*i,186,198-10*i,steel,1,true);W(44,198-i*10,i+" m",dim,14)}
       L(72,198-10*h,187,198-10*h,gold,3);
-      const r=arm?16*k:14;
-      const canopy=q=>[116-r*cos(pi*q),y-14-13*sin(pi*q)];
-      P(Array.from({length:23},(_,j)=>canopy(j/22)),mint,2,"#155856",true);
-      for(const d of [-1,1])path(10,q=>[116+.5*d*r*cos(pi*q/2),y-14-13*sin(pi*q/2)],ink,1);
+      const cx=X(at((198-y)/10)),r=arm?10*k:12;
       for(let j=0;j<=16;j++)L(71,198-10*j,j%4?75:82,198-10*j,dim,1);
       L(71,38,71,198,dim,1);
-      for(const d of [-1,1])L(116+d*r,y-14,116,y,mint);
-      R(101,y,30,17,steel,gold);
-      for(const d of [-1,1])L(116+7*d,y,116+7*d,y+17,gold,2);
-      if(!arm)A(156,y-10,156,y+14,dim,2);
-      if(u.final)u.drag("cord","開傘高度",116,198-10*h,(_,y)=>[snap((198-y)/10,1,16),k,0]);
+      if(f){
+        const canopy=q=>[cx-r*cos(pi*q),y-14-13*sin(pi*q)];
+        P(Array.from({length:23},(_,j)=>canopy(j/22)),mint,2,"#155856",true);
+        for(const d of [-1,1]){
+          path(10,q=>[cx+.5*d*r*cos(pi*q/2),y-14-13*sin(pi*q/2)],ink,1);
+          L(cx+d*r,y-14,cx,y,mint);
+        }
+      }else{
+        R(cx-12,y-6,24,6,mint,ink);
+        if(u.final)L(cx,20,cx,y-6,gold,1.7);
+      }
+      R(cx-15,y,30,17,steel,gold);
+      for(const d of [-1,1])L(cx+7*d,y,cx+7*d,y+17,gold,2);
+      if(!arm)A(cx+18,y-10,cx+18,y+14,dim,2);
+      const prepare=(a,b)=>x==null?[a,b,0]:[a,b,0,x];
+      if(u.final)u.drag("cord","開傘高度",200,198-10*h,(_,y)=>prepare(snap((198-y)/10,1,16),k));
       [1,2,3].forEach((m,i)=>{
         const x=251+i*83;
         R(x-36,22,72,126,m===k?steel:bg,m===k?mint:dim);
@@ -607,18 +828,28 @@
         for(const d of [-1,1])L(x+10*d*m,59,x,71,c,1);
         L(x,40,x,58,c,1);
         W(x,85,"b × "+m*m,ink,14);
-        u.tap("canopy"+i,"阻力係數 × "+m*m,x,120,()=>[h,m,0]);
+        u.tap("canopy"+i,"阻力係數 × "+m*m,x,120,()=>prepare(h,m));
       });
-      u.btn("drop","試降",f?null:()=>[h,k,1]);
-      if(f){W(331,178,n(total)+" s",gold);W(331,205,n(speed)+" m/s",mint)}
-      return [!!f&&near(total,4)&&speed<=2,"h = "+h+" m · b × "+k*k+(f?" · t = "+n(total)+" s · v = "+n(speed)+" m/s":""),
-        speed>2?"先換一頂能把著地速率降到限制內的傘。":"高度線以上用收傘速率，以下改用開傘速率。"];
+      let prior="";
+      if(u.final){
+        if(x==null)u.legacy("drop","試降",f?null:()=>[h,k,1],"btn");
+        u.btn("dispatch","試降",f?null:()=>[h,k,1,launch]);
+        const trial=chuteFlight({final:false},...u.prior[0]);
+        prior="前次受風"+" "+trial.low+" s → "+trial.drift+" m · x₀ = "+launch+" m · ";
+      }else u.btn("drop","試降",f?null:()=>[h,k,1]);
+      if(f){W(278,177,n(total)+" s",gold);W(388,177,n(speed)+" m/s",mint);
+        if(!old)W(331,207,n(low)+" s → "+n(drift)+" m",blue,16)}
+      return [!!f&&near(total,4)&&speed<=2&&abs(landing)<=.25,
+        prior+"h = "+h+" m · b × "+k*k+(f?" · t = "+n(total)+" s · v = "+n(speed)+" m/s · "+(u.final?"":"受風"+" "+n(low)+" s · ")+"x = "+n(landing)+" m":""),
+        !f?"高度線以上用收傘速率，以下改用開傘速率。":speed>2?"先換一頂能把著地速率降到限制內的傘。":
+        !near(total,4)?"開傘越早，慢速下降的路程越長。":
+        "下方藍區才有側風。比較總時間和受風時間，位移該用哪一個算？"];
     });
 
   lab("motion-sensor","定位舞台上的演員",
-    "保留原來的候選點，挑選第二座聲納。找出能排除原候選點的回音，再把十字標移到兩次回音都吻合的格點。每格 1 m，聲速 340 m/s。",
-    "往返時間乘聲速再除以二就是半徑。舞台內兩條圓弧的交點，同時符合兩部聲納。",
-    [5,1,0],[["station0"],["target",204,52]],([x,y,m],u)=>{
+    "保留紅圈位置作對照。沿上、右兩邊移動接收站，把時窗對準金色實測脈衝，避開紅圈預測的回音。將演員放到兩站都吻合的格點。每格 1 m，聲速 340 m/s。",
+    "兩個候選點在第一站的回音重疊。第二站若也在兩點的中垂線上，移動時窗仍然分不出哪個是真的。",
+    [5,1,0],[["receiver",384,16],["scope",246,216],["target",204,52]],([x,y,m,delay],u)=>{
       for(let k=0;k<=8;k++)L(96+k*36,16,96+k*36,196,steel,1);
       for(let k=0;k<=5;k++)L(96,16+36*k,384,16+36*k,steel,1);
       const px=96+36*x,py=196-36*y;
@@ -635,6 +866,36 @@
         const echo=(a,b,p,q)=>n(2000*hypot(a-p,b-q)/340);
         C(96+sx*36,196-sy*36,10,"none",red);C(96,196,7,mint);
         path(40,f=>[96+180*cos(pi*f/2),196-180*sin(pi*f/2)],mint);
+        if(delay!=null||m<0){
+          // The second station slides along the stage perimeter, from B
+          // to D and on to C. Red is a prediction, never another actor.
+          const j=m<0?8:m,a=8-max(0,j-5),b=min(5,j),X=96+36*a,Y=196-36*b;
+          const q=delay??0,time=echo(a,b,3,4),other=echo(a,b,sx,sy),signal=echo(a,b,x,y);
+          const inGate=near(time,q,1.5),reject=!near(other,q,1.5),right=x*x+y*y===25&&time===signal;
+          P([[276,16],[384,16],[384,196]],gold,3);
+          for(const [i,[v,w]]of stations.entries())W(96+36*v+(i===1?-29:30),16+36*(5-w),"BCD"[i],dim,16);
+          L(X,Y,96+sx*36,196-sy*36,red,1.5,true);L(X,Y,px,py,gold,1.6,true);
+          R(X-10,Y-9,20,18,gold,ink,3);L(px-14,py,px+14,py,ink);L(px,py-14,px,py+14,ink);
+          const pos=v=>36+7*v;
+          L(pos(0),222,pos(50),222,dim,1);
+          for(let i=0;i<=50;i+=5)L(pos(i),221,pos(i),i%10?225:231,dim,1);
+          L(pos(other),222,pos(other),235,red,3.8);L(pos(time),221,pos(time),195,gold,3.8);
+          C(pos(time),195,3.5,gold);C(pos(other),235,3.5,red);
+          R(pos(q)-10.5,198,21,35,"none",inGate&&reject?mint:blue,2);
+          W(434,224,q+" ms",blue,14);
+          u.drag("receiver","周界聲納",X,Y,(p,r)=>{
+            const z=384-p>r-16?5+snap((384-p)/36,0,3):snap((196-r)/36,0,5);
+            return [x,y,z,q];
+          });
+          u.drag("scope","接收時窗 ±1.5 ms",pos(q),216,p=>[x,y,j,snap((p-36)/3.5,0,100)/2]);
+          u.drag("target","定位演員",px,py,(p,r)=>[snap((p-96)/36,1,7),snap((196-r)/36,1,4),m,...(delay!=null?[delay]:[])]);
+          if(delay==null)for(let i=0;i<3;i++)u.legacy("station"+i,"聲納 "+"BCD"[i],()=>[x,y,i],"tap");
+          return [right&&inGate&&reject,"A "+echo(0,0,3,4)+" ms · "+"紅圈"+" "+other+" · "+"實測"+" "+time+" · "+"演員"+" ("+x+", "+y+") "+signal+" · "+"時窗"+" "+q+" ± 1.5 ms",
+            time===other?"兩個脈衝對齊了，沿邊移站拉開它們。":
+            !reject?"藍框內還有紅圈的預測回音。換個測站位置，或把時窗移開。":
+            !inGate?"時窗只接收中心前後 1.5 ms。用實測脈衝決定接收時間。":
+            "保留第一站的距離，再看哪一格的第二站回音落在框內。"];
+        }
         W(118,220,echo(0,0,3,4)+" ms",mint,14);
         for(const [i,[a,b]] of stations.entries()){
           const X=96+36*a,Y=196-36*b;
@@ -652,7 +913,7 @@
         W(345,220,["B","C","D"][m]+" · "+actual+" ms",gold,14);
         L(96+36*a,196-36*b,px,py,gold,1,true);
         return [!same&&x*x+y*y===25&&echo(a,b,x,y)===actual,
-          "推算／實測 "+first+" · "+["B","C","D"][m]+" · "+echo(a,b,x,y)+" / "+actual+" ms",
+          "舊題選第二站對照回音，無須設時窗。"+" · "+"推算／實測 "+first+" · "+["B","C","D"][m]+" · "+echo(a,b,x,y)+" / "+actual+" ms",
           same?"這個站到兩個候選點一樣遠，換個觀測位置。":"沿著第一條圓弧，找出到第二站的來回時間也吻合的格點。"];
       }
       {
@@ -665,14 +926,16 @@
       }
       L(px-23,py,px+23,py,dim);L(px,py-19,px,py+19,dim);
       u.drag("target","定位演員",px,py,(a,b)=>[snap((a-96)/36,1,7),snap((196-b)/36,1,4),m]);
-      return [false,"x = "+x+" m · y = "+y+" m","單一回音只決定距離，還得從另一側測一次。"];
+      return [false,"x = "+x+" m · y = "+y+" m"+(m?" · A "+n(10000/340)+" ms":""),"單一回音只決定距離，還得從另一側測一次。"];
     });
 
   lab("reaction-time","提前送出煞車訊號",
-    "模型車速為 10 m/s。上次試車的兩段距離留在下方。拖動光柵到發訊點，或按半秒前進再發訊。延遲 1 秒後才以 5 m/s² 減速，停在 35 m 線前後 1 m 內。",
-    "發訊後先滑行 10 m，再減速滑行 10 m。要預留兩段距離才能準時停車。",
-    [0,-1],[["tick"],["tick"],["tick"],["brake"],["finish"]],([t,b],u)=>{
-      const d=t*10-2.5*max(0,b<0?0:t-b-1)**2,a=46+7*min(d,55);
+    "模型車載著玻璃，以原速通過 19 m 測速門，停在 35 ± 1 m。減速度不能超過 4 m/s²。調煞車桿，再移光柵或逐拍發訊。延遲和上輪相同。",
+    "等間距的印記量出反應距離。減速開始得太早會在測速門前失速，開始得太晚又得急煞。減速度變小時，只有藍段變長。",
+    [0,-1],[["pressure",381,53],["trip",116,81],["finish"]],([t,b,j],u)=>{
+      const {freight,brake,delay,run,onset,d,done,speed,film,limit}=stopRun(u,t,b,j);
+      const a=46+7*min(d,55),split=!u.final&&j!=null;
+
       rail(135);marks(46,431,151,11,i=>5*i);
       R(75,13,40,71,bg,dim,6);
       C(95,35,12,b<0?steel:red);C(95,65,10,b<0?mint:steel);
@@ -682,44 +945,77 @@
       P([[a-22,115],[a-14,101],[a+7,101],[a+17,112],[a+25,115]],mint,2,steel,true);
       L(a,102,a+3,111,mint,2);cart(a,135,mint);
       C(a-23,115,3,b>=0&&t>=b+1?red:dim);C(a+23,115,3,gold);W(291,20,"35 m",red);
-      // Only a completed stop leaves a distance record. The trial
-      // underneath is fixed to its own start, not to the planned trigger.
-      const ribbon=(X,y)=>{
-        L(X,y,X+70,y,gold,5);L(X+70,y,X+140,y,blue,5);
-        for(let j=0;j<=6;j++){
-          const x=X+35*j-17.5*max(0,(j-2)/2)**2;
-          L(x,y-6,x,y+6,ink,j===6?2:1.1);
-        }
+      // Withhold the colour break until the student has interpreted the
+      // even spacing on the film. The first pulse is at the signal.
+      const ribbon=(X,y,stamps,seam)=>{
+        L(X,y,X+7*seam,y,gold,5);L(X+7*seam,y,X+7*stamps.at(-1),y,blue,5);
+        for(const d of stamps)L(X+7*d,y-7,X+7*d,y+7,ink,1.6);
       };
       if(u.final){
-        ribbon(46,207);
-        W(78,226,"1 s",gold,15);W(153,226,"2 s",blue,15);
+        const [t0,b0,j0=10]=u.prior[0],trial=stopRun({prior:[],final:false},t0,b0);
+        ribbon(46,207,trial.film,j0);
+        W(81,226,j0+" m",gold,15);W(151,226,n(trial.d-10*b0-j0)+" m",blue,15);
+        if(freight){
+          L(179,96,179,137,blue,2,true);W(179,b<0?40:57,"19 m",blue,15);
+          W(390,22,brake+" m/s²",brake>4?red:ink,16);
+          L(339,53,451,53,steel,6);
+          for(let i=0;i<=16;i++)L(339+7*i,53,339+7*i,i%4?59:65,dim,1.3);
+          const X=v=>339+28*(v-2);
+          L(X(4),47,X(6),47,red,2);
+          L(X(brake),53,392,87,steel,5);C(X(brake),53,7,gold);
+          if(b<0)u.drag("pressure","煞車桿",X(brake),53,x=>[t,b,2+snap((x-339)/7,0,16)/4]);
+        }
         if(b<0){
           const x=46+7*d;
-          L(46,81,291,81,dim,1,true);
-          for(let i=0;i<8;i++)L(46+35*i,77,46+35*i,85,dim,1.5);
+          L(46,81,46+70*limit,81,dim,1,true);
+          for(let i=0;i<=2*limit;i++)L(46+35*i,77,46+35*i,85,dim,1.5);
           L(x,81,x,129,mint,1.5,true);
           R(x-12,75,24,12,steel,mint);
           u.drag("trip","移動發訊光柵",x,81,p=>{
-            const when=snap((p-46)/35,0,7)/2;
-            return [when,when];
+            const when=freight?snap((p-46)/7,0,20)/10:snap((p-46)/35,0,7)/2;
+            return freight?[when,when,j]:[when,when];
           });
+        }
+      }else if(done){
+        const x=46+7*(j??10);
+        ribbon(46,207,film,j??10);
+        if(split){
+          C(x,207,8,"none",gold,2);
+          u.drag("seam","反應段終點",x,207,p=>[t,b,snap((p-46)/7,0,20)]);
+          W(296,207,j+" m  |  "+(20-j)+" m",ink,16);
         }
       }
       if(b>=0){
         const p=46+70*b;
         L(p,87,p,136,gold,1.8,true);
-        W(183,38,"t₀ = "+b+" s",gold,16);
-        if(t>=b+3){
-          ribbon(p,90);
-          for(const r of [70,140])L(p+r,93,p+r,135,dim,1,true);
+        W(183,31,"t₀ = "+b+" s",gold,16);
+        if(done&&u.final){
+          ribbon(p,90,film,10*delay);
+          for(const r of [onset,d])L(46+7*r,93,46+7*r,135,dim,1,true);
         }
       }
-      if(b<0&&t<=3.5)u.tap("brake","發出煞車訊號",95,36,()=>[t,t]);
-      u.btn("tick","前進半秒",b<0&&t<3.5?()=>[t+.5,b]:null);
-      u.btn("finish","模擬到停車",b>=0?()=>[b+3,b]:null);
-      u.tap("resetCar","回發車點",422,196,()=>[0,-1]);
-      return [b>=0&&t===b+3&&abs(d-35)<=1,"t = "+t+" s · x = "+d+" m"+(u.final&&b>=0&&t>=b+3?" · Δx = "+(d-35)+" m":""),b<0?"先算等速延遲段，再加上減速段。":"用停車位置和紅線的差距修正發訊時刻。"];
+      const state=(time,signal)=>freight?[time,signal,j]:[time,signal];
+      if(b<0&&t<=limit)u.tap("brake","發出煞車訊號",95,36,()=>state(t,t));
+      u.btn("tick","前進半秒",b<0&&t<limit?()=>state(t+.5,b):null);
+      if(u.final)u.btn("finish","模擬到停車",b>=0?()=>state(b+delay+run,b):null);
+      else {
+        u.btn("print","模擬到停車",b>=0&&!done?()=>[b+3,b,0]:null);
+        if(!split)u.legacy("finish","模擬到停車",b>=0?()=>[b+3,b]:null,"btn");
+      }
+      u.tap("resetCar","回發車點",422,196,()=>state(0,-1));
+      const info="t = "+n(t)+" s · x = "+n(d)+" m";
+      if(!u.final){
+        const why=!split?"":j===10?"最後一段等距印記後，間隔開始縮短。":j<10?"分界後還有等速段。":"分界前已經減速。";
+        return [false,info+(split?" · "+"反應段"+" "+j+" m · "+why:""),"比對印記"];
+      }
+      const pass=done&&near(d,35,1);
+      if(!freight)return [pass,"舊題空車以 5 m/s² 煞停，目標 35 ± 1 m。"+" · "+info,"原試車紀錄的減速度固定為 5 m/s²。"];
+      return [pass&&speed===10&&brake<=4,info+" · "+brake+" m/s²"+(done?" · v₁₉ = "+n(speed)+" m/s · Δx = "+n(d-35)+" m":""),
+        !done?"比較下方的黃色反應距離與測速門位置。":
+        speed<10?"車還沒過門就開始減速。能把發訊推遲，並保留足夠的煞車距離嗎？":
+        brake>4?"急煞會損壞玻璃。降低減速度，重新估算藍段。":
+        d>36?"煞停太晚。提早發訊和加強煞車，哪種會縮短藍段？":
+        "比較反應距離和實際煞車距離。"];
     });
 
   lab("chase-and-meet","行進間交棒",
@@ -916,30 +1212,42 @@
     });
 
   lab("incline","斜坡接平地",
-    "從光滑斜坡放車。平地才有動摩擦，調高坡頂或更換墊面，讓滑車停在 4 m 金線，誤差限 0.1 m。平地上的亮點把煞停時間四等分。",
-    "斜坡上的位能在平地耗於摩擦，停止距離等於高度除以動摩擦係數。",
-    [4,0,0],[["mat"],["rise",47,118],["release"]],([h,k,f],u)=>{
-      const mu=[.15,.25,.4][k],d=h/10/mu;
+    "把上次的墊子接在後段。選前段墊面，移接縫、調坡高，讓入後墊的速率和上次相差不超過 0.1 m/s，並停在 4 ± 0.1 m。亮點是等時照片。",
+    "以相同速率進入同一塊墊子，滑停距離也相同。先用上次的距離定位接縫，再補回前段消耗的能量。",
+    [4,0,0],[["splice",324,139],["height",21,124],["release"]],([h,k,f,joint],u)=>{
+      const {mixed,first:mu,start,speed,target:ref,d,old,photo}=runout(u,h,k,joint);
       const Y=178-6*h;
       R(42,48,10,142,steel,dim);
       for(let j=0;j<=20;j++)L(36,178-6*j,j%5?41:48,178-6*j,dim,1);
       L(40,190,171,190,dim,3);L(48,Y+4,145,189,steel,4);
-      R(184,178,273,13,[steel,blue,violet][k]);L(47,Y,184,178,ink,4);
-      const pitch=[22,13,7][k];
-      for(let j=0;j<266;j+=pitch)L(188+j,187,192+j,180,bg,1.4);
-      for(let j=0;j<3;j++)R(244+j*18,114,14,5,j===k?gold:steel);
+      const seam=mixed?184+50.8*joint:457;
+      for(const [a,b,i] of [[184,seam,k],[seam,457,2]]){
+        if(a>=b)continue;
+        R(a,178,b-a,13,[steel,blue,violet][i]);
+        for(let x=a+4;x<b-5;x+=[22,13,7][i])L(x,187,x+4,180,bg,1.4);
+      }
+      L(47,Y,184,178,ink,4);
+      for(let j=0;j<(mixed?2:3);j++)R(244+j*18,mixed?46:114,14,5,j===k?gold:steel);
       marks(184,438,203,5,i=>i);
-      const target=184+50.8*(u.final?4:1);
-      L(target,119,target,189,gold,3,true);
+      const target=184+50.8*(u.final?4:2.5*h/10);
+      if(target<=457)L(target,119,target,189,gold,3,true);
       if(u.final&&u.prior.length){
-        const [h0,k0]=u.prior[0],last=184+50.8*h0/10/[.15,.25,.4][k0];
+        const last=184+50.8*old;
         L(last,158,last,189,dim,2,true);C(last,168,10,"none",dim,1.7);
+        if(mixed){
+          L(184,102,last,102,violet,5);L(184,95,184,109,violet,2);L(last,95,last,109,violet,2);
+          W(184+25.4*old,81,n(old)+" m",violet,16);
+          W(371,82,n(ref)+" m/s",violet,16);
+          L(seam,123,seam,194,ink,2.2,true);R(seam-12,126,24,15,steel,ink,2);
+          W(373,31,joint+" m",ink,16);
+          u.drag("splice","滑動接縫",seam,134,x=>[h,k,0,snap((x-184)/12.7,2,15)/4]);
+        }
       }
       if(f){
         const cx=184+min(d,5.3)*50.8;
         L(184,157,cx,157,mint,1.6,true);
         for(let j=0;j<=4;j++){
-          const t=j/4,x=184+d*(2*t-t*t)*50.8;
+          const x=184+photo(j/4)*50.8;
           if(x<455)C(x,157,3,mint,bg,.8);
         }
         if(d>5.3)A(434,168,469,168,mint,3);
@@ -949,15 +1257,35 @@
         L(47-dx,Y-dy,47,Y,ink,4);
         L(47-dx+8*sin(a),Y-dy-8*cos(a),47+dx+8*sin(a),Y+dy-8*cos(a),mint,12);
       }
-      W(267,101,"μ = "+mu,gold);u.drag("rise","拖動坡頂",21,178-6*h,(a,b)=>[snap((178-b)/6,3,20),k,0]);
-      u.tap("mat","更換墊面",267,145,()=>[h,(k+1)%3,0]);u.btn("release","放車",()=>[h,k,1]);
-      return [f===1&&near(d,4,.1),"h = "+h/10+" m · μ = "+mu+" · d = "+(f?n(d):"—")+" m","同一高度下，粗糙的墊面會讓車提早停下。"];
+      if(mixed){
+        W(251,28,"μ = "+mu,gold,16);
+        u.drag("height","拖動坡頂",21,Y,(_,b)=>[snap((178-b)/3,6,40)/2,k,0,joint]);
+        u.tap("mat","更換墊面",165,35,()=>[h,1-k,0,joint]);
+        u.btn("release","放車",()=>[h,k,1,joint]);
+        const dv=speed-ref,ok=near(dv,0,.1);
+        return [!!f&&ok&&near(d,4,.1),"h = "+h/10+" m · μ = "+mu+" · "+"接縫"+" "+joint+" m · "+
+          (f?"v = "+(d+1e-9<joint?"—":n(speed,3)+" m/s")+" · d = "+n(d,3)+" m":"v = — · d = —"),
+          !f?"紫色短尺記錄上次的滑停距離。若以原速進入後墊，接縫應在金線前多遠？":
+          speed===0?"車已在前墊停下。增加落差或減少前段的摩擦損失。":
+          !ok?dv<0?"到接縫時太慢。前墊消耗的能量尚未補足。":
+          "到接縫時太快，和上次相比，進入後墊的動能更多。":
+          "速率已吻合，再把上次的滑停距離從金線往回量。"];
+      }
+      W(267,101,"μ = "+(u.final?mu:"?"),gold);
+      u.drag("rise","拖動坡頂",21,Y,(a,b)=>[snap((178-b)/6,3,20),k,0]);
+      u.tap("mat","更換墊面",267,145,()=>[h,(k+1)%3,0]);
+      if(u.final)u.btn("release","放車",()=>[h,k,1]);
+      else{
+        u.legacy("release","放車",()=>[h,k,1],"btn");
+        u.btn("sample","放車",()=>[h,k,2]);
+      }
+      return [u.final&&f===1&&near(d,4,.1),(u.final?"舊題只用一塊墊面，停在 4 ± 0.1 m。"+" · ":"")+"h = "+h/10+" m · v = "+n(start,3)+" m/s · d = "+(f?n(d,3):"—")+" m","同一高度下，粗糙的墊面會讓車提早停下。"];
     });
 
   lab("incline-applied-force","不動的拔河",
-    "保留上次的拉力，方向始終沿板指向右端。升降木板右端再拍照。這次要讓靜摩擦力反向，且和原來的大小相差不到 0.4 N。",
-    "斜板繞過水平位置後，重力沿板的分量和拉力指向同一端。摩擦力必須同時抵銷這兩股力，才不會滑動。",
-    [0,0],[["tilt",377,168],["photo"]],([f,m,theta=30],u)=>{
+    "鎖住上次的拉力。把外圈感測夾放在幾乎不需摩擦的位置（0.25 N 內），再轉板拍照，讓終點靜摩擦力與上次反向，大小相差不到 0.4 N。",
+    "重力沿板分量等於拉力時，靜摩擦才是零。繼續降低右端，摩擦會先反向，接著拉力和重力改為朝同一端作用。",
+    [0,0],[["sensor",439,85],["tilt",381,151],["photo"]],([f,m,theta=30,clip],u)=>{
       if(u.final){
         const a=rad(theta),fr=19.6*sin(a)-f,limit=9.8*cos(a),old=9.8-f;
         const p=(s,h=0)=>[220+s*cos(a)-h*sin(a),120-s*sin(a)-h*cos(a)];
@@ -971,15 +1299,39 @@
           const a=rad(j*10);
           L(220+165*cos(a),120-165*sin(a),220+172*cos(a),120-172*sin(a),dim,2);
         }
-        camera(430,120,m);
+        if(clip!=null){
+          const tip=v=>[220+222*cos(rad(v)),120-222*sin(rad(v))];
+          path(32,v=>tip(-21+42*v),steel,4);
+          for(let v=-20;v<=20;v+=5){
+            const [x,y]=tip(v);
+            L(x-5,y,x+6,y,dim,1.5);
+          }
+          const [x,y]=tip(clip);
+          C(x,y,9,violet,ink,1.5);
+          L(x,y,220+164*cos(rad(clip)),120-164*sin(rad(clip)),violet,1.5,true);
+          u.drag("sensor","摩擦換向感測夾",x,y,(x,y)=>[f,0,theta,snap(Math.atan2(120-y,x-220)*180/pi,-21,21)]);
+          W(296,25,"φ = "+clip+"°",violet,16);
+        }
+        camera(40,120,m);
         block(p,0,49,35);A(...p(10,14),...p(10+11*f,14),gold);
         A(...p(0,46),...p(7*fr,46),abs(fr)>limit?red:mint,3);
         W(65,26,"F = "+f+" N",gold);
         W(145,211,"f₁ = +"+n(old)+" N",mint);
         W(319,211,"f₂ = "+(abs(fr)>limit?"×":n(fr)+" N"),abs(fr)>limit?red:blue);
-        u.drag("tilt","升降右板端",...p(164),(x,y)=>[f,0,snap(Math.atan2(120-y,x-220)*180/pi,-32,32)]);
-        u.btn("photo","拍照存證",abs(fr)<=limit&&!m?()=>[f,1,theta]:null);
-        return [!!m&&fr<0&&abs(old+fr)<.4,"θ = "+theta+"° · fₛ max = "+n(limit)+" N · "+(m?"✓":"—"),
+        const rest=clip==null?[]:[clip];
+        u.drag("tilt","升降右板端",...p(164),(x,y)=>[f,0,snap(Math.atan2(120-y,x-220)*180/pi,-32,32),...rest]);
+        u.btn("photo","拍照存證",abs(fr)<=limit&&!m?()=>[f,1,theta,...rest]:null);
+        if(clip!=null){
+          const at=19.6*sin(rad(clip))-f,seen=clip>=theta;
+          return [!!m&&seen&&abs(at)<=.25&&fr<0&&abs(old+fr)<.4,"θ = "+theta+"° · f = +"+n(old)+" → "+(abs(fr)>limit?"×":n(fr)+" N")+" · φ = "+clip+"° · f(φ) = "+(m&&seen?n(at,3)+" N":"—"),
+            abs(fr)>limit?"需要的摩擦力超過靜摩擦上限，終點會滑動。":
+            !m?"板從 30° 掃到終點，路過感測夾才讀取摩擦力。沿板向右為正。":
+            !seen?"還沒轉到感測夾就停了。":
+            abs(at)>.25?at>0?"經過感測夾時重力沿板分量仍較大。往哪個方向轉會減小它？":
+            "經過感測夾時拉力已經占上風。水平板上還有什麼力沿板？":
+            "感測夾已經對準，現在比較起終點的摩擦力。"];
+        }
+        return [!!m&&fr<0&&abs(old+fr)<.4,"舊題只拍終點，讓摩擦力反向等大。"+" · θ = "+theta+"° · fₛ max = "+n(limit)+" N · "+(m?"✓":"—"),
           "沿板朝右為正。試著讓板跨過水平位置，再比較重力沿板的分量和金色拉力。"];
       }
       const p=ramp(30,321,47,212),fr=9.8-f,ok=abs(fr)<=4.9*cos(pi/6)*2;
@@ -989,8 +1341,12 @@
       S(...p(134,18),...p(147+7*f,18),7,5,ink);
       camera(384,74,m);
       for(let i=0;i<2;i++)W(386,124+i*34,(m&1<<i?"✓ ":"")+"f "+(i?"↙":"↗"),m&1<<i?mint:dim);
-      u.drag("ring","沿坡拉環",...p(152+7*f,18),(a,b)=>[snap(((a-47)*cos(pi/6)+(212-b)*.5-152)/7,0,22),m]);
-      u.btn("photo","拍照存證",ok?()=>[f,m|(fr>0?1:2)]:null);
+      u.drag("ring","沿坡拉環",...p(152+7*f,18),(a,b)=>{
+        const next=snap(((a-47)*cos(pi/6)+(212-b)*.5-152)/7,0,22);
+        return [next,m>=4&&next!==f?0:m];
+      });
+      u.legacy("photo","拍照存證",ok?()=>[f,m|(fr>0?1:2)]:null,"btn");
+      u.btn("record","拍照存證",ok?()=>[f,fr>0?5:6]:null);
       return [m===3,"F = "+f+" N · "+(ok?"f = "+n(fr)+" N":"|f| > fₛ max"),"靜止時才能拍照，綠箭頭是靜摩擦力。"];
     });
 
@@ -1038,9 +1394,47 @@
     });
 
   lab("rope-over-edge","繩鏈連續快照",
-    "4 m 繩從垂下 1 m 處靜止釋放。底尺可試等時連拍，上方兩個快門可分開調整。要拍到加速度先為 0.50g、再為 0.75g，間隔應該相同嗎？各容許差 0.02g。",
-    "垂下越長，驅動整條繩的重力分量越大。同樣多滑出 1 m，第二次需要的時間更短。",
-    [2,0,0],[["first",316,63],["last",403,164]],([h,m,read],u)=>{
+    "沿用剛才垂下的長度，從靜止釋放。沿繩設定第一台相機的觸發位置，轉盤設定第二台的延遲。試拍，讓兩張照片的加速度分別為 0.50g 與 0.75g，各容許差 0.02g。",
+    "第一張由位置觸發，第二張由時間觸發。垂下越長，驅動整條繩的重力分量越大。後段即使滑出更長一截，也可能用時更短。",
+    [2,0,0],[["beam",260,130],["lag",393,77],["shoot"]],([h,m,read,shot],u)=>{
+      if(u.final&&shot!=null){
+        const {start,gate,first,last,off,length}=chainCamera(h,m,read);
+        const miss=last>off,Y=v=>42+44*v,X=220;
+        R(24,49,186,14,steel,dim);L(210,49,210,220,dim,2);
+        R(81,63,15,120,steel);L(89,114,182,63,dim,3);
+        for(let i=0;i<=16;i++)L(227,42+11*i,i%4?233:242,42+11*i,dim,1.5);
+        const draw=(v,c,r)=>{
+          const x=X-44*(4-v);
+          P([[x,42],[X,42],[X,Y(v)]],c,r);
+          for(let i=0;i<=16;i++){
+            const d=44*(i/4-4+v);
+            C(X+min(d,0),42+max(d,0),r+1,c,bg,1);
+          }
+        };
+        if(shot)draw(length,gold,3);
+        draw(shot?gate:start,mint,3);
+        L(194,Y(start),236,Y(start),blue,2,true);
+        L(X,Y(gate),267,Y(gate),mint,3);R(248,Y(gate)-10,25,20,steel,dim);
+        if(shot&&!miss)L(X,Y(length),244,Y(length),gold,3);
+        const dial=d=>[381+56*sin(rad(4*d-120)),132-56*cos(rad(4*d-120))];
+        path(40,q=>dial(60*q),dim,2);C(381,132,43,"none",steel,2);
+        for(let i=0;i<=60;i+=5)C(...dial(i),i%10?2:3,steel);
+        L(381,132,...dial(read),gold,3);C(...dial(read),6,gold);
+        W(381,37,"Δt = "+read/100+" s",gold,16);
+        W(381,204,shot?(miss?"×":n(length,2)+" m"):"—",gold,16);
+        W(91,21,"h₁ = "+n(gate)+" m",mint,16);
+        u.drag("beam","第一相機光束",260,Y(gate),(_,y)=>[h,snap((y-42)/2.2,30,60),read,0]);
+        u.drag("lag","第二快門延遲",...dial(read),(x,y)=>[h,m,snap(30+Math.atan2(x-381,132-y)*45/pi,0,60),0]);
+        camera(82,199,shot);
+        u.tap("shoot","釋放試拍",82,199,()=>[h,m,read,1]);
+        const ok=near(gate/4,.5,.02);
+        return [!!shot&&ok&&!miss&&near(length/4,.75,.02),
+          "h₀ = "+start+" m · a₀ = "+n(start/4,3)+"g · h₁ = "+gate+" m · Δt = "+read/100+" s"+(shot?" · t₁ = "+n(first,3)+" s · a₁ = "+n(gate/4,3)+"g · a₂ = "+(miss?"—":n(length/4,3)+"g"):""),
+          !shot?"藍線是上次的繩端。先用垂下比例定位第一張，第二張要等多久？":
+          !ok?"第一張的加速度與垂下長度成正比，調延遲不會改變這張照片。":
+          miss?"第二次曝光前整條繩已離開桌面，縮短延遲再試。":
+          "比較兩張照片的垂長變化和時間差。第二段開始時繩已經在動了。"];
+      }
       if(u.final){
         // Until the last link leaves the table, h'' = gh/L and h(0) = 1 m.
         const lens=t=>Math.cosh(sqrt(g/4)*t/100),a=lens(m),b=lens(read);
@@ -1066,7 +1460,7 @@
           const t=snap((x-143)*60/280,0,60);return [h,t,2*t];
         });
         return [near(a/4,.5,.02)&&near(b/4,.75,.02),
-          "a₁ = "+n(a/4,3)+"g · a₂ = "+n(b/4,3)+"g · Δt = "+n((read-m)/100)+" s",
+          "舊題從垂下 1 m 處釋放，兩台相機都設時刻。"+" · a₁ = "+n(a/4,3)+"g · a₂ = "+n(b/4,3)+"g · Δt = "+n((read-m)/100)+" s",
           "下方長條代表垂下的比例。試把第二台相機延後和第一台一樣長的時間，是否太晚？"];
       }
       R(58,49,202,21,steel,dim);L(260,49,260,216,dim);
@@ -1078,7 +1472,8 @@
       W(378,81,"h = "+h/4+" m",gold);W(378,116,n((16-h)/4)+" m",mint);
       W(378,152,read?h/16+"g":"—",ink);
       u.drag("end","拉動繩端",268,42+h*11,(a,b)=>[snap((b-42)/11,1,15),m]);
-      u.btn("meter","讀加速度計",read?null:()=>[h,m,1]);
+      u.legacy("meter","讀加速度計",read?null:()=>[h,m,1],"btn");
+      u.btn("chip","讀加速度計",read?null:()=>[h,m,1,0]);
       return [false,"L = 4 m · h = "+h/4+" m"+(read?" · a = "+h/16+"g":""),"把懸空繩節數除以整條的 16 節。"];
     });
 
@@ -1596,21 +1991,29 @@
     });
 
   lab("hookes-law","稱出包裹的質量",
-    "再掛輕砝碼，換上未知包裹。紫色量規保留兩道標記的間距，可拖到別處比一比。用右邊的游標標出包裹質量。",
-    "在彈性限度內，伸長量與所掛重量成正比。以未掛物體的位置為零，就能把位移換算為質量。",
-    [0,0,100],[["light"],["parcel"],["cursor",408,176]],([m,k,v,w],u)=>{
-      const y=84+.28*m;
+    "秤盤加了吊袋。沿竿移動刻度尺，讓空袋對準零，也可以掛標準砝碼校正。沿用上次的彈簧刻距，掛上包裹，將游標移到包裹淨質量。",
+    "吊袋讓每次讀值多出固定長度，兩個砝碼之間的刻距卻沒有改變。比較兩次伸長量就能消去袋重。",
+    [0,0,100],[["light"],["tare",181,98],["parcel"],["cursor",399,166]],([m,k,v,w,offset],u)=>{
+      const bag=offset!=null,y=84+.28*(m+(bag?50:0)),zero=84+.28*(offset??0);
       R(40,22,11,201,steel,dim);L(24,223,212,223,dim,4);
       L(49,71,89,28,steel,5);L(47,23,190,23,steel,8);
       C(125,25,5,bg,dim);
-      L(216,84,216,196,dim);
-      for(let j=0;j<=16;j++)L(j%4?210:205,84+7*j,216,84+7*j,dim,1);
+      L(216,zero,216,zero+112,dim);
+      for(let j=0;j<=16;j++)L(j%4?210:205,zero+7*j,216,zero+7*j,dim,1);
       S(125,25,125,y,9,11,gold);L(80,84,216,84,dim,1,true);
       L(125,y,206,y,mint,1,true);C(125,y,4,steel,gold);
-      if(m){R(99,y,52,26,steel,mint);W(125,y+13,m===300?"?":m+" g",ink,14)}
+      if(m){R(99,y,52,26,steel,mint);W(125,y+13,m>200?"?":m+" g",ink,14)}
+      if(bag){
+        P([[125,y],[94,y+9],[98,y+33],[152,y+33],[156,y+9],[125,y]],gold,2);
+        L(177,84,177,112,steel,4);L(177,zero,216,zero,violet,3);
+        u.drag("tare","刻度尺零點",177,zero,(_,t)=>[m,k,v,w,25*snap((t-84)/7,0,4)]);
+        const bare=u.prior[0][0];
+        W(300,121,bare+" g",violet,15);W(398,121,n(.02*bare)+" cm",violet,15);
+        L(283,137,421,137,violet,2);
+      }
       for(let i=0;i<=4;i++){
-        L(212,84+28*i,222,84+28*i,dim);W(249,84+28*i,i*2+" cm",dim,14);
-        if(i<2&&(k&1<<i))L(180,112+28*i,208,112+28*i,blue,4);
+        L(212,zero+28*i,222,zero+28*i,dim);W(249,zero+28*i,i*2+" cm",dim,14);
+        if(i<2&&(k&1<<i))L(180,112+28*i+(bag?14:0),208,112+28*i+(bag?14:0),blue,4);
       }
       if(u.final&&k===3&&m===300){
         const z=84+7*(w??4);
@@ -1620,24 +2023,74 @@
       ["100 g","200 g","?"].forEach((z,i)=>{
         const x=312+60*i;
         C(x,52,8,bg,dim);
-        if(m===100*(i+1)){
+        const mass=bag&&i===2?275:100*(i+1);
+        if(m===mass){
           P([[x-20,66],[x-20,95],[x+20,95],[x+20,66]],dim,2);
           L(x-17,93,x+17,66,dim,1.5,true);
         }else if(i===2)crate(x-18,62,36,33,gold);
         else R(x-14-4*i,57,28+8*i,24+9*i,steel,i?gold:blue);
-        W(x,33,z);u.tap(["light","heavy","parcel"][i],z,x,62,()=>[100*(i+1),i<2?k|1<<i:k,v]);
+        W(x,33,z);u.tap(["light","heavy","parcel"][i],z,x,62,()=>{
+          const next=bag&&mass===m?0:mass,st=[next,i<2?k|1<<i:k,v];
+          return bag?[...st,w,offset]:!u.final&&w===-1?[...st,-1]:st;
+        });
       });
       marks(300,444,187,4,i=>100*i);
       L(300,166,444,166,dim,2);
       for(let i=0;i<=16;i++)L(300+9*i,175,300+9*i,i%4?181:187,dim,1);
-      u.drag("cursor","秤盤游標",300+.36*v,166,x=>[m,k,25*snap((x-300)/9,0,16),...(w==null?[]:[w])]);
-      return [k===3&&m===300&&v===m,"游標 "+v+" g · Δx = "+n(.02*m)+" cm",k<3?"先試完兩個已知質量，觀察藍色記號的間距。":"把包裹的伸長量與藍色標記對照。"];
+      const move=x=>[m,k,25*snap((x-300)/9,0,16)];
+      if(u.final)u.drag("cursor","秤盤游標",300+.36*v,166,x=>[...move(x),...(bag?[w,offset]:w==null?[]:[w])]);
+      else{
+        u.drag("calibrate","秤盤游標",300+.36*v,166,x=>[...move(x),-1]);
+        u.legacy("cursor","秤盤游標",move);
+      }
+      if(bag){
+        const ok=offset===50;
+        return [m>200&&ok&&m===v,"Δx = "+n((y-zero)/14)+" cm · "+"秤盤游標"+" "+v+" g",
+          m===0?"空袋也有重量。把紫色零線移到下端指針處，或用砝碼的已知伸長量反推。":
+          !ok?"砝碼的刻距正確，零點卻偏了。再點同一件物品就能取下。":
+          "紫色讀值是上次測得的質量與伸長量。現在每公分相當於多少公克？"];
+      }
+      return [k===3&&m===300&&v===m,(u.final?"舊題不用吊袋，用輕重砝碼標定刻距。"+" · ":"")+"游標 "+v+" g · Δx = "+n(.02*m)+" cm",k<3?"先試完兩個已知質量，觀察藍色記號的間距。":"把包裹的伸長量與藍色標記對照。"];
     });
 
   lab("apparent-weight","讓電梯停準一層",
-    "沿用剛才的起步與煞停訊號。調整增重、等速與減重三段，讓電梯在第 3 秒停穩於 4 m。拖中間的白色連桿可平移整段等速區間。",
-    "支持力和重力的差決定加速度。煞停時乘客向上運動，支持力卻小於重力。",
-    [0,0,0],[["steady",254,79],["decel",344,154]],([h,v,k,...log],u)=>{
+    "沿用上次的起步和煞停訊號。移動井道兩側的感應器，左側讓電梯改為等速，右側開始煞停。讓電梯恰好在 3 秒停在 4 m 處。",
+    "起步和煞停的加速度大小相等，所需距離也相等。在上次的加速與減速中間加入等速段，就能多走一段而不改變末速。",
+    [0,0,0],[["coastMark",23,156],["stopMark",128,96]],([h,v,k,...log],u)=>{
+      if(u.final&&log[2]===1){
+        const {start,stop,a,b,peak,total,height}=liftTrip(u,h,v);
+        const Y=x=>186-30*x,p=Y(h/10),q=Y(v/10),end=trim(Y(height),40,186);
+        R(43,16,64,177,steel,dim);shaft(43,16,64,177,end-22);
+        L(15,Y(4),139,Y(4),gold,2.5,true);
+        R(50,end-22,50,22,bg,mint);L(53,end-1,97,end-1,mint,2);
+        C(75,end-14,3,gold);L(75,end-10,75,end-4,gold,4);
+        if(height>4.86)A(116,55,116,16,mint);
+        for(let i=0;i<=40;i++){
+          const y=Y(i/10);L(37,y,i%5?40:46,y,dim,1.2);L(104,y,i%5?108:115,y,dim,1.2);
+        }
+        L(23,p,105,p,gold,1.5,true);L(43,q,128,q,blue,1.5,true);
+        for(const [x,y,c] of [[23,p,gold],[128,q,blue]])R(x-9,y-6,18,12,c,dim,2);
+        W(77,213,n(height)+" m",mint,16);
+        const X=t=>173+266*t/5;
+        marks(173,439,186,5,i=>i+" s");
+        const P1=X(a),P2=X(min(b,5)),P3=X(min(total,5));
+        L(173,114,439,114,dim,1,true);L(X(3),54,X(3),188,gold,2,true);
+        R(173,77,P1-173,37,"#564022");R(P2,114,P3-P2,37,"#223956");
+        P([[173,77],[P1,77],[P1,114],[P2,114]],mint,3);
+        if(b<5)P([[P2,114],[P2,151],[P3,151]],mint,3);
+        if(total<=5)P([[P3,151],[P3,114],[439,114]],mint,3);
+        else A(434,b<5?151:114,465,b<5?151:114,mint);
+        W(193,33,start+" N",gold,16);W(302,33,"490 N",dim,16);W(414,33,stop+" N",blue,16);
+        W(397,65,n(peak)+" m/s",mint,15);
+        const move=(p,q)=>[p,q,k,...log];
+        u.drag("coastMark","等速感應器",23,p,(_,y)=>move(snap((186-y)/3,2,v),v));
+        u.drag("stopMark","煞停感應器",128,q,(_,y)=>move(h,snap((186-y)/3,h,38)));
+        const same=near(height,4);
+        return [same&&near(total,3),"h₁ = "+h/10+" m · h₂ = "+v/10+" m · t = "+n(total,3)+" s · h = "+n(height)+" m · vmax = "+n(peak)+" m/s",
+          !same?"從靜止加速的距離，和煞停所需的距離有何關係？金色橫線是停靠樓層。":
+          total>3?"高度吻合，耗時太長。把起步和煞停距離一起加長，最高速率會如何改變？":
+          "高度吻合。將兩端加減速的距離一起縮短，等速段會怎麼變？"];
+      }
       if(u.final&&u.prior.length){
         const [, , ,start,stop]=u.prior[0],a=h/10,b=v/10;
         const up=(start-490)/50,down=(stop-490)/50;
@@ -1671,7 +2124,7 @@
         }
         u.drag("steady","恢復正常體重",p,79,x=>[snap((x-164)/9,1,v),v,k,...log]);
         u.drag("decel","開始減重",q,154,x=>[h,snap((x-164)/9,h,29),k,...log]);
-        return [near(height,4)&&near(speed,0),"t₁ = "+a+" s · t₂ = "+b+" s · h = "+n(height)+" m · v = "+n(speed)+" m/s",
+        return [near(height,4)&&near(speed,0),"舊題沿時間尺調兩次變速時刻。"+" · t₁ = "+a+" s · t₂ = "+b+" s · h = "+n(height)+" m · v = "+n(speed)+" m/s",
           near(speed,0)?"末速已經是零，改變等速段的長度看看。":"490 N 上下每格都代表 10 N·s。兩邊相抵嗎？看末速判斷還在上行或已經回落。"];
       }
       const y=trim(194-26*h,46,212);
@@ -1684,11 +2137,18 @@
         if(i!==1)A(x+21,127+(i-1)*6,x+21,127-(i-1)*6,i?gold:blue,1.5);
         else L(x+16,127,x+24,127,ink,1.5);
         W(x,90,f+" N",ink,15);
-        u.tap(["down","hold","up"][i],f+" N",x,124,()=>k>=3||hh<0?[h,v,k,...log]:[hh,v+a,k+1,...log,f]);
-        R(x-34,169,68,33,steel,dim);W(x,186,log[i]||"–",gold);
+        const press=modern=>{
+          if(k>=3||hh<0)return [h,v,k,...log];
+          const next=[hh,v+a,k+1,...log.slice(0,k),f];
+          return modern&&k===1&&hh===2&&v+a===0?[...next,1]:next;
+        };
+        const key=["down","hold","up"][i];
+        if(!i)u.legacy(key,f+" N",()=>press(false),"tap");
+        u.tap(i?key:"lighter",f+" N",x,124,()=>press(true));
+        R(x-34,169,68,33,steel,dim);W(x,186,i<k?log[i]:"–",gold);
       });
       u.btn("retry","回到一樓",()=>[0,0,0]);
-      return [k===3&&h===4&&v===0,"h = "+h+" m · v = "+v+" m/s",k===3?"重搭一次，試著讓三拍的速度變化相加為零。":"490 N 正好平衡重力。從一樓出發不能往下走。"];
+      return [k===3&&h===4&&v===0,"h = "+h+" m · v = "+v+" m/s"+(k?" · "+log.slice(0,k).join(" → ")+" N":""),k===3?"重搭一次，試著讓三拍的速度變化相加為零。":"490 N 正好平衡重力。從一樓出發不能往下走。"];
     });
 
   lab("spring-series-parallel","雙路避震架",
@@ -1776,17 +2236,22 @@
     });
 
   lab("lever-machine","斜拉艙蓋",
-    "改用絞盤慢慢拉動槓桿。艙蓋重 240 N，左臂長 20 cm。移動桿上繩扣和下方絞盤，讓艙蓋升高 10 cm。拉力上限 60 N，最多收繩 45 cm。",
-    "斜拉時要量支點到繩子作用線的垂直距離。隨著桿轉動，這個力臂也會變。收繩長度等於轉動前後的繩長之差。",
-    [4,8,10],[["clevis",342,67],["winch",210,210],["haul"]],([p,q,rise,flag=0,peak=0,take=0],u)=>{
+    "改用絞盤抬同一塊 240 N 的艙蓋，左臂長 20 cm。拉力上限是上次手施力的 1.5 倍，一圈可收上次手位移的一半。移動繩扣和絞盤，順時針轉手柄，把艙蓋抬高 10 cm。",
+    "直壓時手的力與位移互相補償。改成斜拉，支點到繩子作用線的垂直距離會隨桿轉動而改變。途中拉力過大或捲筒先滿，都無法完成。",
+    [4,8,10],[["clevis",342,67],["winch",210,210],["wind",454,120,416,158,378,120,416,82]],([p,q,rise,flag=0,peak=0,take=0],u)=>{
       if(u.final){
         // Lengths in cm, tension in N. The load hangs vertically from a
         // freely sliding pin. The line to the fixed winch changes direction.
         const len=10*p,offset=10*q,H=65,rope=t=>hypot(len*cos(t)-offset,H-len*sin(t));
         const arm=t=>len*(H*cos(t)-offset*sin(t))/rope(t);
         const load=t=>240*20*cos(t)/arm(t),wound=t=>rope(0)-rope(t);
-        const limit=t=>load(t)>60+1e-7?2:wound(t)>45+1e-7?3:0;
-        function haul(){
+        const [fulcrum,grip,stroke]=u.prior[0],bench=(grip-fulcrum)/fulcrum;
+        const force=240/bench,travel=bench*stroke,cap=travel/2;
+        // One revolution is the physical drum capacity. A traced partial
+        // turn can be inspected or unwound. The motor runs the same model.
+        function haul(target=Infinity){
+          if(target<=0)return [p,q,0,0,0,0];
+          const limit=t=>load(t)>1.5*force+1e-7?2:wound(t)>cap+1e-7?3:wound(t)>target?4:0;
           let highest=load(0);
           for(let j=0;j<=120;j++){
             const theta=rad(j/4),trip=limit(theta);
@@ -1796,7 +2261,7 @@
                 const mid=(lo+hi)/2;
                 if(limit(mid))hi=mid;else lo=mid;
               }
-              return [p,q,lo,trip,max(highest,load(lo)),wound(lo)];
+              return [p,q,lo,trip===4?0:trip,max(highest,load(lo)),wound(lo)];
             }
             highest=max(highest,load(theta));
           }
@@ -1824,32 +2289,62 @@
         R(x-17,199,34,22,steel,blue,4);disc(x,210,10,blue);
         W(100,21,len+" cm",gold);W(243,21,offset+" cm",blue);
         W(390,21,"↑ "+n(dy)+" cm",ink);
-        W(412,92,"F / N",dim,14);W(412,113,n(flag?peak:load(0)),flag===2?red:mint);
-        W(412,149,"Δℓ / cm",dim,14);W(412,170,n(take),flag===3?red:mint);
+        W(408,43,n(force)+" N × 1.5",flag===2?red:violet,15);
+        W(408,192,n(travel)+" cm ÷ 2",flag===3?red:violet);
+        const wheel=a=>[416+38*sin(a),120-38*cos(a)],turn=tau*take/cap;
+        C(416,120,38,steel,dim);
+        for(let j=0;j<16;j++){
+          const [x,y]=wheel(j*tau/16);
+          C(x,y,j%4?1.8:3,j*tau/16<turn?mint:dim);
+        }
+        const [gx,gy]=wheel(turn);
+        L(416,120,gx,gy,gold,5);
+        C(416,120,8,bg,gold);C(gx,gy,7,gold,ink);
+        A(447,96,454,111,mint,2);
         u.drag("clevis","移動繩扣",X,Y,(a,b)=>[snap(((a-100)*c+(b-67)*s)/22,6,12),q,0,0,0,0]);
         u.drag("winch","移動絞盤",x,210,a=>[p,snap((a-100)/22,2,11),0,0,0,0]);
+        u.trace("wind","轉動收繩手柄",gx,gy,points=>{
+          let theta=0;
+          for(let i=1;i<points.length;i++){
+            const a=points[i-1][0]-416,b=points[i-1][1]-120;
+            const c=points[i][0]-416,d=points[i][1]-120;
+            // A chord across the axle is not a half turn.
+            const arc=Math.atan2(a*d-b*c,a*c+b*d);
+            if(min(hypot(a,b),hypot(c,d))>=10&&abs(arc)<.9*pi)theta+=arc;
+          }
+          const target=take+theta*cap/tau;
+          if(abs(theta)<.0001)return [p,q,rise,flag,peak,take];
+          return haul(target>=cap-.001?Infinity:target);
+        });
         u.btn("haul","慢慢收繩",flag?null:haul);
-        return [flag===1,"θ = "+n(rise*180/pi)+"° · "+(flag?"Fmax = ":"F₀ = ")+n(flag?peak:load(0))+" N · Δℓ = "+n(take)+" cm",
+        return [flag===1,"θ = "+n(rise*180/pi)+"° · "+(flag?"Fmax = ":take?"F = ":"F₀ = ")+n(flag?peak:load(rise))+" N · Δℓ = "+n(take)+" cm",
           flag===2?"拉力超限。藍色虛線是拉力的力臂，移動絞盤能讓它在卡住的位置變長嗎？":
           flag===3?"捲筒已滿。試把繩扣往支點移，再檢查起步所需的拉力。":
-          "下方絞盤比支點低 65 cm。金色是繩扣到支點的距離，藍色是絞盤的水平偏移。灰虛線標出目標角度。"];
+          "紫色是上次讀數與換算方式。順轉收繩、逆轉放繩，也可以按「慢慢收繩」。絞盤比支點低 65 cm，移動任一接點會先放回原位。"];
       }
-      const r=(q-p)/p,d=rise*r,f=240/r,h=min(228,112+d);
-      crate(16,119,49,65,gold);
-      L(40,112-rise,40,119,gold,3);
+      const r=(q-p)/p,d=rise*r,f=240/r,h=112+.8*d;
+      const old=!flag&&rise===15;
+      crate(16,119-.8*rise,49,65,gold);
+      L(40,112-.8*rise,40,119-.8*rise,gold,3);
       L(74,152,238,152,steel,4);
       L(110,64,395,64,steel,1);
       for(let j=2;j<=10;j++)L(40+40*j,57,40+40*j,68,dim,1.4);W(48,204,"240 N",gold);
-      L(40,112,440,112,dim,7);L(40,112-rise,40+q*40,h,mint,3);
-      u.tap("stop","切換抬升高度",42,54,()=>[p,q,rise===10?15:10]);
+      L(40,112,440,112,dim,7);L(40,112-.8*rise,40+q*40,h,mint,3);
+      u.tap("hatch","切換抬升高度",42,54,()=>[p,q,rise===10?15:10,1]);
+      if(!flag)u.legacy("stop","切換抬升高度",()=>[p,q,rise===10?15:10],"tap");
       W(64,22,rise+" cm",blue,14);
       for(let i=0;i<=10;i++)C(40+i*40,112,3,ink);
       const x=40+40*p,y=40+40*q;
       P([[x,112],[x-22,149],[x+22,149]],blue,2,steel,true);C(x,112,5,bg,blue);
-      A(y,68,y,h,gold);L(269,152,458,152,red,1,true);W(333,199,"40 cm",red);
-      if(q>2)u.drag("pivot","支點",x,159,a=>[snap((a-40)/40,1,q-1),q,rise]);
-      if(p<9)u.drag("hand","把手",y,63,a=>[p,snap((a-40)/40,p+1,10),rise]);
-      return [rise===10&&f<=60&&d<=40,"↑ "+rise+" cm · F = "+n(f)+" N · ↓ "+n(d)+" cm","把手越遠越省力，但金色箭頭尖端也更容易超出紅線。"];
+      const end=old?40:110,z=112+.8*end;
+      L(y,74,y,112,gold,1,true);A(y,112,y,h,gold);
+      L(85,z,458,z,red,1.5,true);W(old?355:160,z+18,end+" cm",red);
+      W(192,22,"F = "+n(f)+" N",f>(old?40:48)?red:mint);
+      W(360,22,"↓ "+n(d)+" cm",d>end?red:mint);
+      const move=(x,y)=>flag?[x,y,rise,flag]:[x,y,rise];
+      if(q>2)u.drag("pivot","支點",x,159,a=>move(snap((a-40)/40,1,q-1),q));
+      if(p<9)u.drag("hand","把手",y,63,a=>move(p,snap((a-40)/40,p+1,10)));
+      return [rise===10&&f<=60&&d<=40,(old?"舊題手施力為 40 N。"+" · ":"")+"↑ "+rise+" cm · F = "+n(f)+" N · ↓ "+n(d)+" cm","把手越遠越省力，但金色箭頭尖端也更容易超出紅線。"];
     });
 
   lab("pulley-system","船塢穿繩工",
@@ -1911,24 +2406,40 @@
     });
 
   lab("contact-pressure","浮冰上的貨架",
-    "冰面左薄右厚，兩腳相距 8 m，架重不計。移一片底板到另一隻腳，再調整 600 N 貨箱。左腳壓力不可超過 22.5 kPa，右腳不可超過 32.5 kPa。",
-    "每片底板能承受的力等於當地的壓力上限乘以面積。厚冰能承受較大壓力，把載重移向那邊時也得配合移動底板。",
-    [1,1,3],[["sole0",380,170],["load",328,62]],([a,b,j],u)=>{
-      const x=100+35*j,left=75*(8-j),right=75*j,p=left/(5*a),q=right/(5*b);
-      const limits=u.final?[22.5,32.5]:[30,30];
+    "把貨物分裝在前後兩條軌道。薄冰每片底板只能承受上次單片負荷的 ¾，厚冰能承受 13/12。搬移底板和兩箱貨物，讓兩腳都安全。架重不計，腳距仍為 8 m。",
+    "移動貨物改變兩腳分擔的力，移動底板才會改變總承載力。重箱移動 1 格，輕箱要往反方向移幾格才能維持壓力？",
+    [1,1,3],[["sole0",380,170],["rear",345,32],["front",275,76]],([a,b,j,w],u)=>{
+      const z=w??j,x=100+35*j,center=(3*j+z)/4,left=75*(8-center),right=75*center,p=left/(5*a),q=right/(5*b);
+      const unit=u.final?75*(8-u.prior[0][2])/u.prior[0][0]:150;
+      const limits=u.final?[unit*.75/5,unit*13/60]:[30,30];
       for(let i=0;i<2;i++){
         const h=!u.final?36:i?49:30;
         R(21+219*i,181,219,h,i&&u.final?"#294f72":"#244665",blue);
         for(let j=1;j<=3;j++)L(21+219*i+55*j,181+h,13+219*i+55*j,186+h,blue,1);
       }
-      R(60,100,360,11,steel,ink);crate(x-38,40,76,60,gold);
+      R(60,100,360,11,steel,ink);
+      if(u.final){
+        for(const [v,y,c,i] of [[j,32,gold,0],[z,76,violet,1]]){
+          L(100,y+18,380,y+18,dim,3);
+          const X=100+35*v;
+          for(let r=0;r<=8;r++)L(100+35*r,y+13,100+35*r,y+19,steel,1.4);
+          const h=i?21:30;
+          crate(X-h,y-14,2*h,30,c);
+          W(51,y,i?"150 N":"450 N",c,15);
+          W(425,y,v+" m",c,15);
+          u.drag(i?"front":"rear",i?"前軌輕箱":"後軌重箱",X,y,r=>{
+            const value=snap((r-100)/8.75,4,28)/4;
+            return i?[a,b,j,value]:[a,b,value,z];
+          });
+        }
+      }else crate(x-38,40,76,60,gold);
       for(let j=0;j<=32;j++)if(u.final||!(j%4)){
         const X=100+8.75*j;
         L(X,100,X,j%4?104:110,j%4?dim:ink,j%4?1:1.6);
       }
-      W(x,24,"600 N",gold);
-      L(x,110,x,118,gold,1.8);
-      W(240,158,"x = "+j+" m",gold,16);
+      if(!u.final)W(x,24,"600 N",gold);
+      L(100+35*center,110,100+35*center,118,gold,1.8);
+      W(240,158,(u.final?"xG = ":"x = ")+n(center,3)+" m",gold,16);
       [a,b].forEach((v,i)=>{
         const z=100+280*i;L(z,111,z,166,dim,12);
         L(z+(i?-38:38),112,z,148,steel,4);
@@ -1944,12 +2455,24 @@
         if(u.final){
           if(v>1)u.drag("sole"+i,i?"右側底板":"左側底板",z,171,(x,y)=>{
             const t=i?-1:1;
-            return abs(x-(480-z))<=84&&abs(y-171)<55?[a-t,b+t,j]:[a,b,j];
+            const moved=abs(x-(480-z))<=84&&abs(y-171)<55?t:0;
+            return w==null?[a-moved,b+moved,j]:[a-moved,b+moved,j,w];
           });
         }else u.tap(i?"right":"left",i?"右腳":"左腳",z,134,()=>i?[a,a+b<4?b+1:1,j]:[a+b<4?a+1:1,b,j]);
       });
-      u.drag("load","貨箱",x,67,q=>[a,b,u.final?snap((q-100)/8.75,4,28)/4:snap((q-100)/35,1,7)]);
-      return [p<=limits[0]&&q<=limits[1],"x = "+j+" m · "+50*a+" / "+50*b+" cm² · "+n(left)+" / "+n(right)+" N · "+n(p)+" / "+n(q)+" kPa",
+      if(u.final){
+        // Prior single-crate records describe two packages directly behind
+        // one another. Moving either package now frees the other one.
+        if(w==null)u.legacy("load","貨箱",r=>[a,b,snap((r-100)/8.75,4,28)/4]);
+        const capacity=5*(a*limits[0]+b*limits[1]);
+        const why=capacity<600?"兩腳總承載力低於總重。移動貨箱也補不回這個差額，先看底板放在哪側。":
+          p>limits[0]?"總承載力夠了，但左腳超載。哪一箱往右挪一格的作用較大？":
+          "每小格 0.25 m。右腳所受的力由兩箱對左腳的力矩總和決定。";
+        return [p<=limits[0]&&q<=limits[1],"450 / 150 N → "+j+" / "+z+" m · "+"前次每片"+" "+unit+" N · "+"總承載"+" "+capacity+" N · "+
+          n(left)+" / "+n(right)+" N · "+n(p)+" / "+n(q)+" kPa",why];
+      }
+      u.drag("load","貨箱",x,67,q=>[a,b,snap((q-100)/35,1,7)]);
+      return [false,"x = "+j+" m · "+50*a+" / "+50*b+" cm² · "+n(left)+" / "+n(right)+" N · "+n(p)+" / "+n(q)+" kPa",
         "x 從左腳量起，每小格 0.25 m。同樣一片底板，在兩邊各能分擔幾牛頓？先檢查四片加起來能否承受全部重量。"];
     });
 
@@ -2037,9 +2560,43 @@
     });
 
   lab("incline-friction-coefficient","捕捉第一毫米",
-    "保留粗測區間。底尺放大兩次測試夾出的角度，拖底尺或斜板調角，每次從靜止放手。找出相差 1° 的一滑、一不滑，夾出靜摩擦係數。",
-    "起滑臨界角的正切等於最大靜摩擦力與正向力之比。從滑動後的速度無法直接判讀這個臨界角。",
-    [16,0,90,0],[["lift",239,97],["drop"],["lift",238,93],["drop"]],([a,l,h,k],u)=>{
+    "同一種接觸面，用斜板和水平拉力交叉檢查。平臺上的木塊重 10 N。分別調坡和拉環，再同時放手。找一滑一靜的組合，讓 tan θ 和 F／(10 N) 相差不超過 0.025。",
+    "斜板的沿面力和正向力之比是 tan θ，平臺上則是水平拉力除以重量。兩個比值中，靜止那個提供下限，滑動那個提供上限。",
+    [16,0,90,0],[["bank",213,82],["force",400,133],["pair"]],([a,l,h,recorded,pull],u)=>{
+      // A student may adjust the slope again to check the outer marks
+      // before continuing. Keep the paired apparatus even if untested.
+      const k=recorded===3?0:recorded;
+      if(u.final&&pull!=null){
+        const angle=rad(a),r=Math.tan(angle),s=pull/100;
+        const rampMoves=r>.58,flatMoves=s>.58,split=rampMoves!==flatMoves;
+        const p=(d,b=0)=>[40+d*cos(angle)-b*sin(angle),182-d*sin(angle)-b*cos(angle)];
+        const tip=theta=>[40+200*cos(rad(theta)),182-200*sin(rad(theta))];
+        P([[40,182],p(200),[p(200)[0],182]],dim,1.4,bg,true);
+        L(...p(0),...p(200),ink,5);block(p,k&&rampMoves?37:120,34,26);
+        path(45,q=>tip(5+45*q),steel,2);
+        for(let j=5;j<=50;j++)L(...tip(j),40+(j%5?205:211)*cos(rad(j)),182-(j%5?205:211)*sin(rad(j)),dim,1.2);
+        for(const [v,c]of [[l,blue],[h,mint]])C(...tip(v),5,c);
+        W(60,33,a+"°",gold,16);W(64,61,n(r,4)+"",ink,16);
+        R(262,146,197,10,steel,dim);const x=k&&flatMoves?333:287;
+        R(x-17,120,34,26,mint,dim,2);L(304,133,447,133,dim,1.5,true);
+        const X=306+1.6*pull;
+        if(x+17<X)S(x+17,133,X,133,6,4,ink);
+        C(X,133,8,bg,gold,2);
+        if(k&&flatMoves)A(287,101,333,101,gold,2.5);
+        W(366,38,pull/10+" N",gold,16);W(366,66,s+"",ink,16);
+        W(121,210,k?rampMoves?"↙":"✓":"—",k&&rampMoves?gold:mint,21);
+        W(359,210,k?flatMoves?"→":"✓":"—",k&&flatMoves?gold:mint,21);
+        u.drag("bank","調坡",...tip(a),(x,y)=>[snap(Math.atan2(182-y,x-40)*180/pi,5,50),l,h,0,pull]);
+        u.drag("force","水平拉環",X,133,x=>[a,l,h,0,snap((x-306)/1.6,5,95)]);
+        u.tap("pair","同步放手",240,206,()=>[a,l,h,1,pull]);
+        const bound=split?Math.floor(min(r,s)*1000)/1000+" ≤ μₛ < "+Math.ceil(max(r,s)*1000)/1000:rampMoves?
+          "μₛ < "+Math.ceil(min(r,s)*1000)/1000:"μₛ ≥ "+Math.floor(max(r,s)*1000)/1000;
+        return [!!k&&split&&abs(r-s)<=.025,"粗測"+" "+l+"°–"+h+"° · "+a+"°"+(k?rampMoves?" ↙":" ✓":"")+" · "+pull/10+" N"+(k?flatMoves?" →":" ✓":"")+" · Δ = "+n(abs(r-s),4)+(k?" · "+bound:""),
+          !k?"藍、綠兩點是上次的靜止與滑動角度，兩套器材同時從靜止放手。":
+          !split?rampMoves?"兩塊都滑動，只得到上限。減小一邊的沿面力。":
+          "兩塊都停住，只得到下限。哪一邊比較接近起滑？":
+          "保留兩種不同結果，再讓兩個比值靠近。"];
+      }
       const p=ramp(a,230,40,212),slide=Math.tan(rad(a))>.58;
       const point=(q,r=230)=>[40+r*cos(rad(q)),212-r*sin(rad(q))];
       path(30,q=>point(5+q*45),dim,1.5);
@@ -2056,7 +2613,7 @@
         L(319,42+71*i,429,42+71*i,dim,1);
       }
       W(375,58,"✓ "+(l?l+"°":"—"),blue,18);W(375,129,"↙ "+(h<90?h+"°":"—"),mint,18);
-      u.drag("lift","調坡",...p(230),(x,y)=>[snap(Math.atan2(212-y,x-40)*180/pi,5,50),l,h,0]);
+      u.drag("lift","調坡",...p(230),(x,y)=>[snap(Math.atan2(212-y,x-40)*180/pi,5,50),l,h,recorded>=2?3:0]);
       if(u.final&&h>l&&h<90){
         // Every release keeps the tightest measured limits. This lever
         // magnifies that interval only, down to the last degree.
@@ -2067,8 +2624,17 @@
         C(X(trim(a,l,h)),base,6,mint);
         u.drag("vernier","區間放大尺",X(trim(a,l,h)),base,x=>[snap(l+(h-l)*(x-212)/240,l,h),l,h,0]);
       }
-      u.tap("drop","放手",375,u.final?176:191,()=>[a,slide?l:max(l,a),slide?min(a,h):h,1]);
-      return [h-l===1,(Math.floor(Math.tan(rad(l))*1000)/1000)+" ≤ μₛ "+(h===90?"":"< "+Math.ceil(Math.tan(rad(h))*1000)/1000),"藍色記錄尚未滑動的最大角，綠色記錄已滑動的最小角。"];
+      const record=()=>[a,slide?l:max(l,a),slide?min(a,h):h,1];
+      if(u.final)u.tap("drop","放手",375,176,record);
+      else{
+        // A narrow first pair must not strand a learner in coarse mode.
+        // The coarse card keeps the outer observations, the fine readings
+        // come from the two independent tests in the next phase.
+        u.legacy("drop","放手",record,"tap");
+        u.tap("rough","放手",375,191,()=>[a,slide?l:l?min(l,a):a,slide?h===90?a:max(h,a):h,2]);
+      }
+      if(!u.final&&k===2)return [false,"測試角"+" "+a+"° · "+(slide?"↙":"✓")+" · "+(l||"—")+"° / "+(h<90?h:"—")+"°","藍色記錄尚未滑動的最大角，綠色記錄已滑動的最小角。"];
+      return [h-l===1,(u.final?"舊題沿底尺找出相差 1° 的一滑一靜。"+" · ":"")+(Math.floor(Math.tan(rad(l))*1000)/1000)+" ≤ μₛ "+(h===90?"":"< "+Math.ceil(Math.tan(rad(h))*1000)/1000),"藍色記錄尚未滑動的最大角，綠色記錄已滑動的最小角。"];
     });
 
   lab("collision","頻閃照片裡的碰撞",
@@ -2221,39 +2787,86 @@
     });
 
   lab("impulse","接住再回送",
-    "接球手套有半秒不施力。選擇其餘時間的恆定左推力，移動停頓區，讓 1 kg 來球從向右 3 m/s 停在手裡半秒，再於第 1 秒末向左 2 m/s 離手。",
-    "前段必須先給 −3 N·s，停頓時球才不會繼續滑行。後段再給 −2 N·s。相同的總衝量，未必能讓球穩穩停在手裡。",
-    [2,-2],[["glove2"],["pause",260,158]],([a,b],u)=>{
+    "手套在金框內有半秒不施力。移動兩端接點，左右移整段停頓，向上加大該段左推力。讓 1 kg 球從向右 3 m/s 停住半秒，再於第 1 秒末以 2 m/s 向左離手。",
+    "上次的速度虛線只在金圈處瞬間過零。這次先用掌根抵銷來球的動量，讓速度在半秒內維持為零，再用指節送回。",
+    [2,-2],[["palm",140,62],["fingers",340,82]],([a,b,c],u)=>{
       if(u.final){
-        const t=a/20,v=3-b*t,w=3-b/2,x=40+400*t;
-        [6,8,10,12,14].forEach((f,i)=>{
-          W(70+i*85,23,"−"+f+" N",f===b?mint:dim);
-          u.tap("glove"+i,"手套推力 "+f+" N",70+i*85,53,()=>[a,f]);
-        });
-        const yy=s=>118-9*s;
-        R(x,75,200,109,"#203951",gold);
-        for(let i=0;i<=10;i++)L(40+40*i,77,40+40*i,184,steel,1,true);
-        L(40,118,440,118,dim,2,true);
-        for(const X of [x+12,x+188])L(X,145,X,164,gold,4);
-        P([[40,yy(3)],[x,yy(v)],[x+200,yy(v)],[440,yy(w)]],mint,4);
-        C(x,yy(v),4,ink);C(x+200,yy(v),4,ink);
-        W(x+100,81,"Δx = "+n(v/2,3)+" m",near(v,0)?mint:gold,14);
-        W(37,72,"v",dim,16);marks(40,440,190,4,i=>i*.25+" s");
-        u.drag("pause","移動停頓區",x+100,174,x=>[snap((x-140)/20,1,9),b]);
-        return [near(v,0)&&near(w,-2),"t = "+t+" s · v₁ = "+n(v)+" m/s · v₂ = "+n(w)+" m/s",
-          near(w,-2)?"末速對了。金框內手套沒推球，半秒內球卻還移動了多少？比較 Δx 和停頓開始時的速度。":"先算兩段共半秒的推力要改變多少動量。"];
+        // Each cam sets the force in one contact. Both share the same
+        // 0.5 s dead band. A return with the right speed can still spill.
+        const after=c??b,t=a/(c==null?20:40),x=40+400*t;
+        const enter=3-b*t,leave=enter-after*(.5-t);
+        const [p,q]=u.prior[0],prior=(p+q)/2,first=catchThrow(p,q);
+        const Y=f=>122-5*f,V=v=>169-8*v;
+        R(x,36,200,172,"#203951",gold);
+        for(let i=0;i<=10;i++)L(40+40*i,34,40+40*i,210,steel,1,true);
+        R(40,Y(b),x-40,5*b,"#134039",mint);
+        R(x+200,Y(after),240-x,5*after,"#493b2b",gold);
+        L(40,122,440,122,ink,1.5);L(40,V(0),440,V(0),dim,1.5,true);
+        // The earlier straight line crossed zero once. The present
+        // experiment needs a plateau there for the entire contact gap.
+        L(40,V(3),440,V(first.w),dim,1.6,true);
+        C(40+400*first.halt,V(0),5,"none",gold,1.75);
+        P([[40,V(3)],[x,V(enter)],[x+200,V(enter)],[440,V(leave)]],mint,3);
+        W(123,17,"−"+b+" N",mint,16);W(350,17,"−"+after+" N",gold,16);
+        W(21,151,"v",ink,15);
+        for(let i=0;i<=4;i++)W(40+100*i,226,i/4+" s",dim,14);
+        W(x+100,49,"Δx = "+n(enter/2,3)+" m",near(enter,0)?mint:gold,15);
+        R(x+45,89,110,14,steel,gold,3);
+        for(const end of [0,1]){
+          const X=x+200*end,y=Y(end?after:b);
+          C(X,y,7,steel,end?gold:mint,2);
+          u.drag(end?"fingers":"palm",end?"回送指節":"接球掌根",X,y,(r,s)=>{
+            const value=snap((122-s)/5,end?4:6,16);
+            return [snap((r-40-200*end)/10,2,18),end?b:value,end?value:after];
+          });
+        }
+        u.drag("gap","移動停頓區",x+100,96,r=>[snap((r-140)/10,2,18),b,after]);
+        if(c==null){
+          [6,8,10,12,14].forEach((f,i)=>u.legacy("glove"+i,"手套推力 "+f+" N",()=>[a,f],"tap"));
+          u.legacy("pause","移動停頓區",x=>[snap((x-140)/20,1,9),b]);
+        }
+        return [near(enter,0)&&near(leave,-2),"J₀ = "+prior+" N·s · t₀(v=0) = "+first.halt+" s · F = −"+b+" / −"+after+" N · t = "+t+" s · v₁ = "+n(enter,3)+" m/s · v₂ = "+n(leave,3)+" m/s",
+          near(leave,-2)&&!near(enter,0)?"末速和上次相同，停頓時球卻還有位移。哪一段衝量分配錯了？":
+          near(enter,0)?"球已停穩，剩下的時間和回送力要補足多少衝量？":
+          "上方是左推力的大小，下方是速度。框內斜率為零時，速度是否也為零？"];
       }
-      const v=3+a/2,w=v+b/2;
+      const {v,w,end,halt,turn}=catchThrow(a,b);
       [a,b].forEach((f,i)=>{
         const x=60+180*i,y=100-11*f;
         R(x,min(100,y),180,abs(y-100),i?"#4f4033":"#1f434d",i?gold:mint);
         for(let j=0;j<5;j++)L(x+18+36*j,100,x+18+36*j,y,steel,1.5);
         for(let j=-8;j<=6;j++)L(x-4,100-j*11,x+4,100-j*11,dim,1);
-        W(x+130,36,f+" N");W(x,218,i? "0.5":"0");
+        W(x+130,36,f+" N");
         u.drag(i?"send":"catch",i?"回送力":"接球力",x+90,y,(_,q)=>i?[a,snap((100-q)/11,-8,6)]:[snap((100-q)/11,-8,6),b]);
       });
-      L(46,100,446,100,dim);L(60,22,60,204,dim);L(240,47,240,201,dim,1,true);W(420,218,"1 s");
-      return [v===0&&w===-2,"v(0.5) = "+v+" m/s · v(1) = "+w+" m/s","零線下的力向左。先讓第一段衝量與原本的動量相消。"];
+      L(46,100,446,100,dim);L(60,22,60,185,dim);L(240,47,240,187,dim,1,true);
+      for(let i=0;i<3;i++)W(60+180*i,193,i/2+" s",dim,14);
+      const X=x=>174+140*trim(x,-1,2);
+      L(34,219,454,219,steel,4);
+      for(let j=-10;j<=20;j++)L(X(j/10),215,X(j/10),j%5?222:227,dim,1.4);
+      W(42,230,"−1 m",ink,14);W(442,230,"2 m",ink,14);
+      if(turn!=null){
+        L(174,212,X(turn),212,gold,3);C(X(turn),212,4,gold);
+        L(X(turn),212,X(turn),221,dim);
+        A(X(turn),221,X(end),221,mint,2.7);
+      }else A(174,212,X(end),212,blue,2.7);
+      u.trace("scoop","接球再回送",174,219,pts=>{
+        // Inverse calibration of the two detented drives. Pointer speed
+        // is irrelevant. Only the turning point and the release matter.
+        const reach=trim(max(...pts.map(p=>p[0])),174,454);
+        const release=trim(pts.at(-1)[0],34,454);
+        if(reach===174||release>=reach)return [a,b];
+        let pair=[a,b],best=Infinity;
+        for(let i=-8;i<0;i++)for(let j=-8;j<0;j++){
+          const r=catchThrow(i,j);
+          if(r.w>=0)continue;
+          const d=(reach-X(r.turn))**2+(release-X(r.end))**2;
+          if(d<best){best=d;pair=[i,j]}
+        }
+        return pair;
+      });
+      return [false,"v(0.5) = "+v+" m/s · v(1) = "+w+" m/s · t(v=0) = "+(halt==null?"—":n(halt,3)+" s")+
+        " · x = 0 → "+(turn==null?"":n(turn,3)+" → ")+n(end,3)+" m","零線下的力向左。先讓第一段衝量與原本的動量相消。"];
     });
 
   lab("collision2d","兩袋一桿",
@@ -2434,9 +3047,9 @@
     });
 
   lab("center-of-mass","無人機吊運板",
-    "拍攝方向不能再改，相機和兩塊電池都鎖定了。選一塊配重，把它安在板上的格點，使整板質心回到中央十字。",
-    "原有 4 kg 的設備整體向右偏一格。往左補足相反的質量矩，就能把質心拉回吊點。配重越重，所需力臂越短。",
-    [5,2,-2],[["weight1"],["clip",160,120]],([a,b,j,w=0,r=0,t=0],u)=>{
+    "相機和電池鎖定。把 1 kg 與 2 kg 配重沿板底雙軌移動，拖過中線可交換軌道。每軌一塊，讓質心回到吊點，兩配重繞吊點鉛直軸的轉動慣量合計不得超過 16 kg·格²。",
+    "交換前後軌能改變橫向以外的偏移。沿軌移動時，重配重移一格的效果等於輕配重移兩格。",
+    [5,2,-2],[["lightRail",200,160],["heavyRail",240,80]],([a,b,j,w=0,r=0,t=0,Lx,Hx,side],u)=>{
       R(52,20,376,200,"#17344e",dim,10);
       for(const x of [64,416])for(const y of [32,208]){
         C(x,y,6,steel,dim,1);L(x-3,y+2,x+3,y-2,ink,1.5);
@@ -2447,8 +3060,36 @@
       [[-6,1],[0,j]].forEach(([x,y])=>{R(219+20*x,108+20*y,42,24,bg,blue);
         for(const d of [-1,1])R(237+20*x+d*13,104+20*y,6,5,d<0?dim:red);
         if(!u.final)W(x===0?196:240+20*x,120+20*y,"1 kg",blue,15)});
-      const x=240+20*a,y=120+20*b,dx=(2*a-6+w*r)/(4+w),dy=(2*b+j+1+w*t)/(4+w);
+      const x=240+20*a,y=120+20*b,pair=side!=null;
+      const dx=pair?(2*a-6+Lx+2*Hx)/7:(2*a-6+w*r)/(4+w);
+      const dy=pair?(2*b+j+1-side)/7:(2*b+j+1+w*t)/(4+w);
       C(x,y,30,bg,gold);C(x,y-6,14,steel,dim);C(x,y-6,9,bg);C(x-4,y-9,3,blue);if(!u.final)W(x,y+24,"2 kg",gold,15);C(240,120,9,bg,mint);A(240,120,240+20*dx,120+20*dy,red);
+      if(u.final&&pair){
+        const ox=(2*a-6)/4,oy=(2*b+j+1)/4;
+        for(const sign of [-1,1]){
+          L(80,120+40*sign,400,120+40*sign,dim,4);
+          for(let j=0;j<=16;j++)C(80+20*j,120+40*sign,2,bg);
+        }
+        for(const [i,v,c]of [[1,Lx,gold],[2,Hx,violet]]){
+          const x=240+v*20,y=120+20*side*(i===1?1:-1);
+          W(27,y,i+" kg",c,14);R(x-13,y-13,26,26,"none",c,3);
+          if(i===2)R(x-17,y-17,34,34,"none",c,1.6);
+          u.drag(i===1?"lightRail":"heavyRail",i===1?"輕配重滑座":"重配重滑座",x,y,(p,q)=>{
+            const slot=snap((p-240)/20,-8,8),which=q===120?side:(q>120?2:-2)*(i===1?1:-1);
+            return [a,b,j,0,0,0,i===1?slot:Lx,i===2?slot:Hx,which];
+          });
+        }
+        C(240+20*ox,120+20*oy,6,"none",dim,1.6);
+        C(240+20*dx,120+20*dy,4,red,ink,1);
+        // The clips are point loads, two grid units from the centre
+        // rail. Cancelling first moments need not keep yaw inertia low.
+        const I=12+Lx*Lx+2*Hx*Hx;
+        for(const [u,v]of [[Lx,side],[Hx,-side]])L(240,120,240+20*u,120+20*v,I>16?red:mint,1.2,true);
+        return [dx===0&&dy===0&&I<=16,"原質心"+" ("+ox+", "+oy+") · x₁ / x₂ = "+Lx+" / "+Hx+" · Δx = "+n(dx)+" · Δy = "+n(dy)+" · I = "+I+" "+"kg·格²",
+          !dx&&!dy&&I>16?"板已平衡，但配重離心太遠。把兩塊移近中心，保持質量矩不變。轉動慣量是各配重質量乘距離平方的總和。":
+          dy?"向下為正。兩軌離中心一樣遠，較重的配重應放在哪一側？":
+          "兩軌的前後偏移已抵銷。原來 4 kg 的設備偏了半格，水平質量矩要如何補回？"];
+      }
       if(u.final){
         W(128,11,"2 × 1 kg",blue,15);W(356,11,"2 kg",gold,15);
         const old=[240+20*(2*a-6)/4,120+20*(2*b+j+1)/4];
@@ -2465,11 +3106,14 @@
           R(229+r*20,109+t*20,22,22,gold,bg);
           u.drag("clip","安裝配重",240+20*r,120+20*t,(p,q)=>[a,b,j,w,snap((p-240)/20,-8,8),snap((q-120)/20,-4,4)]);
         }
-        return [dx===0&&dy===0,"m = "+w+" kg · Δx = "+n(dx)+" · Δy = "+n(dy),
+        return [dx===0&&dy===0,"舊題只裝一塊配重，讓質心回到中央。"+" · m = "+w+" kg · Δx = "+n(dx)+" · Δy = "+n(dy),
           "左邊選質量，再移到十字左側的空格。試把較重的配重移近吊點。"];
       }
-      u.drag("battery","電池卡槽",240,120+20*j,(_,y)=>[a,b,snap((y-120)/20,-4,-2)]);
-      u.drag("lens","相機",x,y,(q,r)=>[snap((q-240)/20,2,7),snap((r-120)/20,-3,3),j]);
+      for(const z of [-10,10])C(250,120+z,4,"none",mint,1.6);
+      u.drag("battery","電池卡槽",240,120+20*j,(_,y)=>[a,b,snap((y-120)/20,-4,-2),...(Lx!=null?[0,0,0,0]:[])]);
+      const lens=(q,r)=>[snap((q-240)/20,2,7),snap((r-120)/20,-3,3),j];
+      u.legacy("lens","相機",lens);
+      u.drag("frame","相機",x,y,(q,r)=>[...lens(q,r),0,0,0,0]);
       return [dx===0&&dy===0,"Δx = "+dx+" · Δy = "+dy,"紅箭頭指向質心。相機移動一格，質心會移動幾格？"];
     });
 
@@ -2496,14 +3140,16 @@
         P([force[0],force[1],force[2],[X(2),Y(0)]],gold,2.7,"#4a3925",true);
         L(X(2),18,X(2),201,gold,1,true);
         L(X(0),Y(5),X(4),Y(5),red,1.8,true);
-        P([[65,110],[233,44],[401,110]],dim,1.5);
+        const [time,force0,width]=u.prior[0];
+        P([[65,110],[X(time),Y(force0)],[X(width),110]],dim,1.5);
         W(30,54,"N",gold);W(435,Y(5),"5 N",red);
         W(29,151,"N·s",blue,15);
         for(let i=0;i<4;i++)path(12,t=>[
           X(i+t),Z(J[i]+t*F[i]+t*t*(F[i+1]-F[i])/2)
         ],i<2?gold:blue,3);
         W(434,Z(12),J[4],blue);W(434,Z(6),J[2],gold);
-        L(X(2),Z(J[2]),409,Z(J[2]),gold,1,true);C(X(2),Z(J[2]),5,gold,bg);
+        L(X(2),Z(J[2]),409,Z(J[2]),gold,1,true);L(409,Z(J[2]),419,Z(6),gold,1.4);
+        C(X(2),Z(J[2]),5,gold,bg);
         for(let i=0;i<3;i++){
           const h=F[i+1],x=X(i+1);
           W(x,16,h+" N",h>5?red:ink,15);
@@ -2523,7 +3169,7 @@
       const p=d*f/2,q=a>2?2*f/a:p-f/2*(d-2)**2/(d-a),x=60+72*a,y=195-16*f,e=60+72*d;
       for(let j=0;j<=10;j+=2){
         L(60,195-16*j,420,195-16*j,steel,1);
-        W(34,195-16*j,j,dim,14);
+        if(j)W(34,195-16*j,j,dim,14);
       }
       W(36,14,"N",gold,14);
       for(let i=0;i<=5;i++)L(60+72*i,35,60+72*i,195,steel,1);
@@ -2532,9 +3178,21 @@
       const z=195-16*f*(a>=2?2/a:(d-2)/(d-a));
       P(a<2?[[60,195],[x,y],[204,z],[204,195]]:[[60,195],[204,z],[204,195]],gold,2);
       L(204,25,204,195,dim,1,true);W(352,19,a+" s · "+f+" N");
-      u.drag("end","推力終點",e,195,x=>[a,f,snap((x-60)/72,3,5)]);
-      u.drag("peak","推力峰點",x,y,(a,b)=>[snap((a-60)/18,1,10)/4,snap((195-b)/8,2,20)/2,d]);
-      return [d===4&&near(q,8)&&near(p,12),"J₂ = "+n(q)+" N·s · J("+d+" s) = "+p+" N·s","先調總面積，再把面積往前或往後挪。"];
+      // Cut the two faces of a triangular cam in one stroke. Its
+      // follower travels at constant speed. The spring lift and runout
+      // set force and duration, even when the tool revisits the peak.
+      const runout=x=>snap((x-60)/72,3,5);
+      const crown=(x,y)=>[snap((x-60)/18,1,10)/4,snap((195-y)/8,2,20)/2];
+      L(24,195,60,195,steel,5);A(29,195,55,195,gold,1.6);
+      u.trace("cam","從起點切出凸輪",24,195,points=>{
+        const [x,y]=points.reduce((p,q)=>q[1]<p[1]?q:p);
+        const last=points.at(-1)[0];
+        if(x<72||y>187||last<=x)return [a,f,d];
+        return [...crown(x,y),runout(last)];
+      });
+      u.drag("end","推力終點",e,195,x=>[a,f,runout(x)]);
+      u.drag("peak","推力峰點",x,y,(x,y)=>[...crown(x,y),d]);
+      return [false,"F("+a+" s) = "+f+" N · v₂ = "+n(q/2)+" m/s · v("+d+" s) = "+n(p/2)+" m/s · J = "+p+" N·s","先調總面積，再把面積往前或往後挪。"];
     });
 
   lab("rocket-equation","精密交會點火",
@@ -2542,6 +3200,12 @@
     "先加速再反推，忽略重力和轉向耗時。試飛時，橙色區間內的排氣速率是其他區間的兩倍。關鍵是兩段速度增量幾乎抵銷。火箭越輕，同樣一噸推進劑產生的速度增量越大。",
     [10,0],[["burnWindow",222,126],["flip",240,203],["fly"]],([m,v,...s],u)=>{
       if(u.final){
+        const ref=u.prior[0],pulses=ref.slice(2,5);
+        const gain0=x=>{
+          let v=0;
+          for(let i=0;i<3;i++)v+=pulses[i]*Math.log((10-i)/(10-i-trim(x-i,0,1)));
+          return v;
+        };
         // m and q index 50 kg divisions. Changing thrust direction changes
         // the sign of subsequent velocity increments, not the velocity itself.
         const q=s[0],z=m/20,t=q/20,a=60+120*z,b=60+120*t;
@@ -2559,8 +3223,12 @@
           path(60,t=>[60+360*t,56-.084*velocity(3*t)],ink,2.5);
           C(b,56-.084*peak,4,gold);C(420,56-.084*end,4,abs(end)<=12?mint:red);
         }else{
-          W(236,32,"Δv₊ = "+n(peak,1)+" m/s",mint,16);
-          W(236,78,"Δv₋ = −"+n(back,1)+" m/s",violet,16);
+          // Preview the measured previous flight up to its cutoff.
+          // Neither the untested turn nor its final velocity is known.
+          const fuel=10-ref[0];
+          path(54,t=>[60+120*fuel*t,56-.084*gain0(fuel*t)],dim,2.5);
+          C(60+120*fuel,56-.084*ref[1],4,blue);
+          W(237,81,"前次增速"+" "+n(ref[1],1)+" m/s",blue,16);
         }
         R(60,110,360,35,steel,mint,4);R(a,110,120,35,gold,bg,5);
         for(const X of [a+8,a+112]){
@@ -2578,17 +3246,19 @@
         const settings="快排氣起點 "+z+" t · 轉向 "+t+" t · ";
         return [!!v&&near(peak,236,8)&&abs(end)<=12,
           settings+(v?"vₚ = "+n(peak,1)+" m/s · v = "+n(end,1)+" m/s":
-            "Δv₊ = "+n(peak,1)+" m/s · Δv₋ = −"+n(back,1)+" m/s"),
-          !v?"兩排共用耗油刻度，每小格 0.05 t。兩個噴嘴排氣速率仍為 1000 和 2000 m/s。先比較前後兩段的速度增量，轉向不會使速度瞬間反號。":
+            "前次耗油"+" "+n(10-ref[0],3)+" t"),
+          !v?"灰線是前次的增速曲線。這次用完整 3 t。兩排每小格 0.05 t，轉向只改變推力方向，速度不會瞬間反號。":
           abs(end)>12?end>0?"結束時仍向前。試著提早掉頭，讓反推也分到更多推進劑。":"反推過多，火箭已往回走。把轉向鈕往耗油量較大的一側移。":
           "兩段增量已接近抵銷。峰值偏低時把快排氣往後移，偏高就往前。再重新平衡增量。"];
       }
+      const limit=m===8||s.length===4,used=s.slice(0,3);
+      const nozzle=used.slice(0,2).includes(2000)?1000:2000;
       R(135,64,221,70,steel,ink,22);
       for(const d of [-1,1]){
         const y=99+16*d;
         P([[147,y-6],[109,y-13],[109,y+13],[147,y+6]],dim,2,steel,true);
         L(113,y-8,113,y+8,ink,2);
-        if(s.length&&((s.at(-1)===1000)===(d>0))){
+        if(s.length&&((used.at(-1)===1000)===(d>0))){
           const c=d>0?mint:gold;
           P([[108,y-7],[108-(d>0?34:66),y],[108,y+7]],c,2,c,true);
         }
@@ -2596,19 +3266,46 @@
       for(let j=0;j<2;j++)R(158+155*j,60,8,78,steel,dim,2);
       P([[355,64],[418,99],[355,134]],blue,2,steel,true);C(371,99,10,bg,blue);
       C(368,96,3,dim);
-      for(let i=0;i<5;i++)R(159+35*i,79,28,40,i>=10-m?mint:bg,dim);
-      W(252,36,m+" t · Δv = "+n(v,1)+" m/s");
+      for(let i=0;i<5;i++){
+        R(159+35*i,79,28,40,bg,dim);
+        const filled=trim(m-9+i,0,1);
+        R(159+35*i+28*(1-filled),79,28*filled,40,mint);
+      }
+      W(252,36,n(m,3)+" t · Δv = "+n(v,1)+" m/s");
       [1000,2000].forEach((e,i)=>{
-        W(160+i*185,204,e+" m/s",i?gold:mint);
-        const allowed=s.filter(w=>w===e).length<(i?1:2);
-        u.tap(i?"high":"low",e+" m/s",84+i*185,204,allowed?()=>[m-1,v+e*Math.log(m/(m-1)),...s,e]:null);
+        const allowed=used.filter(w=>w===e).length<(i?1:2);
+        const fire=allowed?()=>[m-1,v+e*Math.log(m/(m-1)),...s,e]:null;
+        const key=i?"high":"low";
+        if(limit){
+          if(m===8)u.legacy(key,e+" m/s",fire,"tap");
+        }else{
+          W(160+i*185,204,e+" m/s",i?gold:mint);
+          u.tap(key,e+" m/s",84+i*185,204,fire);
+        }
       });
       for(let i=0;i<3;i++){
         const x=91+149*i,e=s[i],c=e===2000?gold:mint;
         R(x-59,145,118,30,bg,e?c:steel,5);
-        W(x,160,e?"+"+n(e*Math.log((10-i)/(9-i)),1)+" m/s":String(i+1),e?c:dim,14);
+        W(x,160,e?"+"+n(e*Math.log((10-i)/(i===2?m:9-i)),1)+" m/s":String(i+1),e?c:dim,14);
       }
       u.btn("refill","重裝燃料",()=>[10,0]);
+      if(limit){
+        const base=used[0]*Math.log(10/9)+used[1]*Math.log(9/8),set=s[3]??100;
+        L(60,206,420,206,steel,4);
+        for(let i=0;i<=30;i++)L(60+12*i,199,60+12*i,i%5?208:215,dim,1.6);
+        const x=60+1.2*set;
+        R(x-7,196,14,20,gold,bg,2);
+        u.drag("cutoff","末段增速斷油閥",x,206,p=>{
+          const value=2*snap((p-60)/2.4,1,150);
+          const left=max(7,8*Math.exp(-value/nozzle));
+          return [left,base+nozzle*Math.log(8/left),used[0],used[1],nozzle,value];
+        });
+        const reason=m!==8&&v>470&&m>=7.04?"":m===8?"最後一段用剩下的噴嘴。移動斷油閥設定這一段的增速上限，放開就能試飛。":
+          m<7.04?"預備燃料不足。調低末段增速，或重裝燃料換點火順序。":
+          "保留相同的前兩拍，試著把末段增速調高。";
+        return [false,"末段噴嘴"+" "+nozzle+" m/s · Δv₃ ≤ "+set+" m/s · ΣΔv = "+n(v,1)+" m/s · "+
+          "剩餘配額"+" "+n(1000*(m-7),1)+" kg"+(reason?" · "+reason:""),reason||"✓"];
+      }
       const pulses=s.map((e,i)=>n(e*Math.log((10-i)/(9-i)),1));
       const ledger=pulses.length?" · Δv = "+pulses.join(" / ")+" m/s · ΣΔv = "+n(v,1)+" m/s":"";
       return [false,"m = "+m+" t"+ledger,"將同樣幾次點火換個順序，觀察快排氣在哪一拍最有效。"];
@@ -2681,6 +3378,16 @@
 
   // The regulator supplies a constant gauge pressure during the water
   // phase. The tank scale uses decilitres, pressure kPa, flow L/s.
+  function chainCamera(h,q,d){
+    // Before the final link comes off, h'' = gh/L. The optical trip
+    // measures length, while the second shutter uses a relative delay.
+    const start=h/4,gate=q/20,rate=sqrt(g/4);
+    const first=Math.acosh(gate/start)/rate,last=first+d/100;
+    const off=Math.acosh(4/start)/rate;
+    const length=min(4,start*Math.cosh(rate*last));
+    return {start,gate,first,last,off,length};
+  }
+  kit.studio.chainCamera=chainCamera;
   function waterJet(w,p){
     const speed=sqrt(2*p),flow=.05*speed;
     return {speed,flow,force:flow*speed-(.2+w/10)*g,time:w/10/flow};
@@ -3071,9 +3778,9 @@
     });
 
   lab("energy-track","發電輪裝在哪裡？",
-    "1 kg 車以 5.6 m/s 出發。沿軌道移動發電輪，調整回收量再放行。輪子只在來速 7～8 m/s 時接合。讓谷底速率在 8.7～9 m/s，過峰速率在 3～4 m/s。",
-    "假設發電輪沒有額外損耗，回收多少電能，小車就減少多少動能。回收量相同時，在谷底前或後接合會改變谷底讀數，過峰速率卻一樣。",
-    [2,1],[["wheel",272,167],["capture",227,57],["run"]],([h,k,i=1,E=0,f=0],u)=>{
+    "改以 5.6 m/s 出發。發電輪只在來速 7～8 m/s 時接合，用來吊升 1 kg 砝碼。設定吊高並在下坡、上坡各試車。吊高相同，兩次過峰速率都要在 3～4 m/s，且只有一次谷底速率在 8.7～9 m/s。",
+    "理想發電輪把小車的能量轉為砝碼位能。吊高相同，車過峰的速率也相同。谷底讀數卻能分辨能量在哪裡被取走。",
+    [2,1],[["hoist",437,172],["test"],["wheel",272,167],["test"]],([h,k,i=1,E=0,f=0,left,right],u)=>{
       const v=sqrt(2*g*h),w=sqrt(2*g*max(0,h-k)),y=200-32*h,z=200-32*k;
       const track=t=>[55+310*t,200-32*(t<.5?h:k)*cos(pi*t)**2];
       rail(201);
@@ -3096,31 +3803,45 @@
       if(u.final){
         // Treat the wheel as a short regenerative contact. Its *incoming*
         // speed controls engagement, before any energy can be extracted.
-        const slots=[2,3,4,6,7,8],s=slots[i]/10,[x,Y]=track(s);
-        const speed2=5.6**2+2*g*h,entry=sqrt(speed2-2*g*(200-Y)/32);
-        const on=entry>=7&&entry<=8,take=on?E:0;
-        const low=sqrt(speed2-(s<.5?2*take:0)),top=(speed2-2*take)/(2*g);
-        const peak=sqrt(2*g*max(0,top-k)),ok1=low>=8.7&&low<=9,ok2=peak>=3&&peak<=4;
+        const linked=left!=null;
+        const {slots,s,entry,on,low,top,peak}=recovery(h,k,i,E);
+        const [x,Y]=track(s),ok1=low>=8.7&&low<=9,ok2=peak>=3&&peak<=4;
         const reach=H=>H>=k?1:1-Math.acos(sqrt(H/k))/pi;
         L(55,y,365,y,dim,1,true);C(...track(reach(h)),5,"none",red);
         R(35,y-20,34,14,steel,blue,3);
         C(42,y-4,4,bg,dim);C(62,y-4,4,bg,dim);
         A(35,82,106,82,blue,3);W(68,58,"5.6 m/s",blue,14);
         R(123,11,296,64,steel,dim,6);
-        W(192,29,"E = "+E+" J",gold);
+        W(192,29,"E = "+n(E)+" J",gold,16);
         W(337,29,"v = "+(f?n(entry)+" m/s":"—"),f&&!on?red:ink,15);
-        L(139,57,403,57,bg,6);
-        for(let j=0;j<=24;j++)L(139+11*j,57,139+11*j,j%4?61:66,dim,1.6);
-        const X=139+22*E;
-        R(X-6,44,12,21,gold,bg,2);
-        u.drag("capture","回收能量",X,57,x=>[h,k,i,snap((x-139)/11,0,24)/2,0]);
+        if(linked){
+          const H=round(100*E/g),handle=212-.8*H;
+          for(const [j,x,t] of [[left,195,"↘"],[right,341,"↗"]]){
+            const val=j<0?"—":n(recovery(h,k,j,E).low)+" m/s";
+            W(x,55,t+" "+val,j<0?dim:ink,15);
+          }
+          L(437,115,437,215,steel,3);C(437,114,7,steel,dim);
+          for(let j=0;j<=12;j++)L(448,212-8*j,j%5?453:459,212-8*j,dim,1.2);
+          R(427,handle-7,20,14,gold,bg);
+          L(395,200,455,200,steel,2);
+          u.drag("hoist","砝碼吊高",437,handle,(_,y)=>{
+            const e=snap((212-y)/4,0,24)*5*g/100;
+            return e===E?[h,k,i,E,f,left,right]:[h,k,i,e,0,-1,-1];
+          });
+        }else{
+          L(139,57,403,57,bg,6);
+          for(let j=0;j<=24;j++)L(139+11*j,57,139+11*j,j%4?61:66,dim,1.6);
+          const X=139+22*E;
+          R(X-6,44,12,21,gold,bg,2);
+          u.drag("capture","回收能量",X,57,x=>[h,k,i,snap((x-139)/11,0,24)/2,0]);
+        }
         if(f){
           path(48,q=>track(reach(top)*q),gold,3);
           C(...track(reach(top)),6,ink);
           W(202,140,n(low)+" m/s",ok1?mint:red);
           W(365,86,k>top?"×":n(peak)+" m/s",ok2?mint:red);
         }
-        for(const at of slots)C(...track(at/10),5,bg,dim,1.8);
+        for(const [j,at]of slots.entries())C(...track(at/10),5,bg,j===left||j===right?mint:dim,1.8);
         const c=f?on?mint:red:gold;
         C(x,Y,14,steel,c,2.5);C(x,Y,4,c);
         for(let j=0;j<5;j++){
@@ -3130,11 +3851,25 @@
         L(205,181,220,181,!f?dim:ok1?mint:red,1.7);
         u.drag("wheel","移動發電輪",x,Y,p=>{
           const j=slots.reduce((a,b)=>abs(p-55-31*b)<abs(p-55-31*a)?b:a);
-          return [h,k,slots.indexOf(j),E,0];
+          return [h,k,slots.indexOf(j),E,0,...(linked?[left,right]:[])];
         });
+        if(linked){
+          const paired=left>=0&&right>=0;
+          const speeds=[left,right].map(j=>j<0?null:recovery(h,k,j,E).low);
+          const success=paired&&ok2&&speeds.filter(v=>v>=8.7&&v<=9).length===1;
+          u.btn("test","試車",f?null:()=>[h,k,i,E,1,on&&s<.5?i:left,on&&s>.5?i:right]);
+          return [!!f&&on&&success,"Δh = "+round(100*E/g)+" cm · E = "+n(E)+" J · "+
+            "谷底"+" ↘ / ↗ "+speeds.map(v=>v==null?"—":n(v)).join(" / ")+" m/s"+
+            (f?" · "+(on?"過峰"+" "+(top<k?"×":n(peak)+" m/s"):"未接合"):""),
+            !f?"移吊高會改變回收量並重開比較表。只換裝輪位置，保留另一側的谷底讀數。":
+            !on?"發電輪未接合。在較低的位置車速較快，換一個安裝座試試。":
+            !ok2?peak>4?"車過峰時仍太快。砝碼要吊得更高還是更低？":
+            "回收過多，車過峰時的動能不夠。":
+            "保持吊高不變，把輪子移到谷底的另一側試車。"];
+        }
         u.btn("run","試車",f?null:()=>[h,k,i,E,1]);
         return [!!f&&on&&ok1&&ok2,
-          "E = "+E+" J"+(f?" · "+(on?"v = "+n(entry)+" m/s":"未接合")+" · v₁ = "+n(low)+" m/s · v₂ = "+(k>top?"×":n(peak)+" m/s"):""),
+          "舊題只試單側，調回收量讓谷底與峰頂速率都合格。"+" · E = "+E+" J"+(f?" · "+(on?"v = "+n(entry)+" m/s":"未接合")+" · v₁ = "+n(low)+" m/s · v₂ = "+(k>top?"×":n(peak)+" m/s"):""),
           !f?"圓孔是安裝座。放行後，能量旁的 v 顯示接合前的來速。":
           !on?"發電輪未接合。在較低的位置車速較快，換一個安裝座試試。":
           !ok1?"谷底的光閘量到的是回收前還是回收後的速率？試著只換安裝座。":
@@ -3147,18 +3882,23 @@
         C(...track(turnaround),6,bg,red,2);
       }
       W(209,151,n(v)+" m/s");W(211,41,h+" / "+k+" m",blue);
-      u.drag("start","出發台",55,y,(_,b)=>[snap((200-b)/16,2,10)/2,k]);
-      u.drag("hill","第二峰",365,z,(_,b)=>[h,snap((200-b)/16,2,10)/2]);
+      const move=(_,b)=>[snap((200-b)/16,2,10)/2,k];
+      u.legacy("start","出發台",move);
+      u.drag("platform","出發台",55,y,(x,b)=>[...move(x,b),2]);
+      u.drag("hill","第二峰",365,z,(_,b)=>[h,snap((200-b)/16,2,10)/2,...(i===2?[2]:[])]);
       return [false,"v₁ = "+n(v)+" m/s · v₂ = "+(k>h?"無法抵達":n(w)+" m/s"),"先看出發點與谷底的高差，過頂還要留有動能。"];
     });
 
   lab("potential","彈簧投遞管",
-    "保留壓縮量。移動圈數夾，使膠囊升到原長線上方 80 cm。再把光閘放在動能 K 等於初始彈簧能量 E 一半的位置，釋放核對。",
+    "保留壓縮量。把上次從放手處量到的升幅改從白線量。調圈數夾讓膠囊到新金線（±2 cm），再把光閘放在動能占這次彈簧初能 50%（±2 個百分點）處。",
     "膠囊從原長線下方出發，離開彈簧後，若仍有一半初始彈簧能量作為動能，表示已走完總上升距離的一半。光閘高度要從原長線重新量起。",
     [14,0],[["clamp",363,94],["gate",182,122],["fire"]],([d,j,turns=10,f=0,H=65],u)=>{
-      // y refers to the centre of the capsule, including the release and zero marks.
+      // All heights use the capsule centre. Two different cartridges
+      // can lift it four compression lengths, measured from release.
+      const modern=u.final?u.prior[0][2]===-1:turns===-1,old=!modern&&(u.final||j!==0);
+      const target=old?80:4*d;
       const N=u.final?turns:[20,8,10][j],k=1960/N,E=k*(d/100)**2/2;
-      const rise=100*E/(.5*g),h=rise-d,release=152+d,top=152-h,goal=u.final?72:release-80;
+      const rise=100*E/(.5*g),h=rise-d,release=152+d,top=152-h,goal=(u.final?152:release)-target;
       const Y=f?152:release,flash=f&&h>H,ratio=1-(d+H)/rise;
       R(55,13,94,214,"#1b3247",dim,15);
       for(const x of [65,139])L(x,25,x,214,steel,3);
@@ -3186,7 +3926,12 @@
         L(59,t,145,t,flash?mint:violet,2,true);
         L(157,t,181,t,violet,3);
         W(238,t,H+" cm",violet);
-        W(233,22,"+80 cm",gold,15);
+        W(233,22,"+"+target+" cm",gold,15);
+        if(modern){
+          const high=release-target;
+          L(45,release,45,high,violet,2);
+          L(39,high,68,high,violet,2);L(39,release,68,release,violet,2);
+        }
         W(362,18,"k = "+n(k,1)+" N/m",blue,16);
         R(313,31,100,129,bg,steel,8);
         for(let i=1;i<=16;i++){
@@ -3199,41 +3944,58 @@
         R(253,200,182,13,bg,dim);
         if(flash)R(254,201,180*ratio,11,mint);
         L(344,195,344,218,gold,2);
-        u.drag("gate","光閘高度",182,t,(_,y)=>[d,j,N,0,5*snap((152-y)/5,0,20)]);
-        u.drag("clamp","有效圈數",363,q,(_,y)=>[d,j,snap((y-38)/7,6,16),0,H]);
+        u.drag("gate","光閘高度",182,t,(_,y)=>[d,j,N,0,modern?snap(152-y,0,100):5*snap((152-y)/5,0,20)]);
+        u.drag("clamp","有效圈數",363,q,(_,y)=>[d,j,modern?snap((y-38)/3.5,12,32)/2:snap((y-38)/7,6,16),0,H]);
         u.btn("fire","釋放膠囊",f?null:()=>[d,j,N,1,H]);
         const fraction=!f?"—":flash?n(ratio*100,1)+"%":"未穿越光閘";
-        const hint=!f?"有效圈數越少，彈簧越硬。光閘高度 H 從原長線向上量，每格 5 cm。":
-          !near(h,80,2)?"先調圈數。從放手處算起，總上升量要比原長線上方的目標多出壓縮量。":
+        const hint=!f?(modern?"紫尺比對上次的上升距離。圈數夾能移半圈，圈數少、彈簧硬。光閘從白線向上量，每小格 5 cm，可微調 1 cm。":"有效圈數越少，彈簧越硬。光閘高度 H 從原長線向上量，每格 5 cm。"):
+          !near(h,target,2)?"先調圈數。從放手處算起，總上升量要比原長線上方的目標多出壓縮量。":
           !flash?"膠囊到不了這麼高的光閘。把光閘移到原長線與最高點之間。":
           "剩餘動能對應光閘到最高點的高度差。把它和從放手處到最高點的總上升量比較。";
-        return [!!flash&&near(h,80,2)&&near(ratio,.5,.02),
+        return [!!flash&&near(h,target,2)&&near(ratio,.5,.02),
           "N = "+N+" · k = "+n(k,1)+" N/m · E = "+n(E)+" J · H = "+H+" cm · h = "+(f?n(h,1)+" cm":"—")+" · K / E = "+fraction,hint];
       }
       // This benchmark follows the release point, unlike the fixed ring in the second run.
-      W(223,goal,"↑ 80 cm",gold,15);
+      W(218,goal,old?"↑ 80 cm":"↑ 4d",gold,16);
+      if(!old){
+        L(32,release,32,goal,mint,1.5);
+        for(let i=0;i<=4;i++)L(25,release-i*d,39,release-i*d,mint,2);
+      }
       W(226,152,"h = 0",ink,15);
-      W(357,24,d+" cm",mint,18);
+      W(334,24,"d = "+d+" cm",mint,17);
       const D=66+9*(d-11);
       L(286,66,286,183,dim,4);
       for(let i=0;i<=13;i++)L(278,66+9*i,297,66+9*i,dim,1.5);
       L(132,release+13,266,release+13,mint,2);
       L(266,release+13,286,D,mint,2);
-      R(339,48,87,104,"#14293d",steel,7);
-      S(382,55,382,144,N,24,[blue,gold,mint][j]);
-      for(const y of [52,144])R(350,y,64,5,steel,dim);
+      const slot=i=>322+i*60;
+      L(317,171,447,171,steel,6);
+      [20,8,10].forEach((count,i)=>{
+        const x=slot(i),c=[blue,gold,mint][i];
+        R(x-21,47,42,108,"#14293d",i===j?c:steel,5);
+        S(x,56,x,145,count,15,i===j?c:dim);
+        for(const y of [52,144])R(x-17,y,34,5,steel,c);
+      });
+      R(slot(j)-18,160,36,21,steel,[blue,gold,mint][j]);
       W(382,208,k+" N/m",blue);
-      u.drag("push","壓板",286,D,(_,y)=>[11+snap((y-66)/9,0,13),j]);
-      u.tap("coil","切換彈簧",382,171,()=>[d,(j+1)%3]);
-      return [false,"d = "+d+" cm · k = "+k+" N/m · E = "+n(E)+" J · h = "+n(h,1)+" cm",
+      u.drag("push","壓板",286,D,(_,y)=>[11+snap((y-66)/9,0,13),j,...(modern?[-1]:[])]);
+      u.drag("magazine","換裝彈簧匣",slot(j),171,x=>[d,snap((x-322)/60,0,2),-1]);
+      if(!modern)u.legacy("coil","切換彈簧",()=>[d,(j+1)%3],"tap");
+      return [false,(old?"舊題壓縮 20 cm、升高 80 cm。"+" · ":"")+"d = "+d+" cm · k = "+k+" N/m · E = "+n(E)+" J · h = "+n(h,1)+" cm",
         "金點是最高處，金線跟著放手位置走。"];
     });
 
   lab("conservative","兩條貨運山徑",
-    "仍然把 1 kg 貨物等速送上 3 m 平台，拖曳阻力維持 2 N。從左下方畫一條新山徑到右上圈內，讓外力的搬運功為 41.4 ± 0.4 J。每格 1 m。",
-    "同一對起終點之間，重力功只與高度差有關。拖曳阻力作功還要乘上實際走過的路程。",
-    [0,0,0],[["route",73,99,289,42]],([m,j,k,...coords],u)=>{
+    "裝上剛才量過的拖板。把 1 kg 貨物等速送上 3 m 平臺，讓搬運功為 41.4 ± 0.4 J。從左下畫到金圈。每格 1 m，紫色是上次路長和兩次功之差。",
+    "同樣的高度差，重力做的功相同。拖板沿路受到固定阻力。用兩次搬運功之差除以路長，就能得到阻力大小。",
+    [0,0,0],[["route",73,61,289,42]],([m,j,k,...coords],u)=>{
+      const e=3*g,kind=(u.final?u.prior[0][3]:coords[0])??2;
+      const drag=[0,1.8,2,2.2][kind],letter="–ABC"[kind],pad=[dim,violet,gold,mint][kind];
       if(u.final){
+        // Credit an actual pair: direct and detour measurements may coexist.
+        // If both qualify, carry the last matched route onto the sketch.
+        const [mask,,via]=u.prior[0],long=(mask&10)===10&&(via||(mask&5)!==5);
+        const old=long?7:5,loss=old*drag;
         const first=[73,204],last=[289,42],pts=[first];
         for(let x=0;x<=4;x++)L(73+54*x,42,73+54*x,204,steel);
         for(let y=0;y<=3;y++)L(73,42+54*y,289,42+54*y,steel);
@@ -3244,11 +4006,14 @@
         for(let i=0;i<coords.length;i+=2)pts.push([coords[i],coords[i+1]]);
         if(pts.length>1)P(pts,mint,4);C(...pts.at(-1),6,ink);
         const length=pts.slice(1).reduce((sum,[x,y],i)=>sum+hypot(x-pts[i][0],y-pts[i][1])/54,0);
-        const gravity=g*(204-pts.at(-1)[1])/54,work=gravity+2*length;
+        const gravity=g*(204-pts.at(-1)[1])/54,work=gravity+drag*length;
         L(320,39,320,203,steel,1.5);
-        W(393,66,n(length)+" m",mint);
-        W(393,108,"Wg = "+n(-gravity)+" J",blue);
-        W(393,153,"W = "+n(work)+" J",gold);
+        W(393,35,letter+"  ·  "+old+" m",violet);
+        W(393,64,"ΔW = "+n(loss)+" J",violet);
+        L(338,84,447,84,steel);
+        W(393,111,n(length)+" m",mint);
+        W(393,151,"Wg = "+n(-gravity)+" J",blue);
+        W(393,191,"W = "+n(work)+" J",gold);
         u.trace("route","畫搬運山徑",...first,points=>{
           const path=points.slice(1).map(([x,y])=>[trim(x,24,310),trim(y,12,224)]);
           const [x,y]=path.at(-1),arrived=hypot(x-289,y-42)<18;
@@ -3256,25 +4021,49 @@
           return [+arrived,j,k,...path.flat()];
         });
         return [!!m&&near(work,41.4,.400001),"s = "+n(length)+" m · Wg = "+n(-gravity)+" J · W = "+n(work)+" J",
+          !m?"先用量過的功差和路長求出每公尺需多做多少功。畫線時起點固定，金圈是終點。":
+          work>41.8?"繞得太遠，增加的搬運功都花在克服阻力。把轉彎處移向對角線試試。":
+          work<41?"終點高度已足夠。加長哪段路，可以增加搬運功又不改變重力功？":
           "抵達金圈時，重力功和上一輪相同。把外力多做的功除以阻力，算出理想路長。"];
       }
-      const e=3*g,f=i=>e+(i?14:10)*j;
+      const active=j?kind:0,observed=!!(m&1<<(2*j+k));
+      const work=i=>e+drag*(i?7:5);
       for(let j=0;j<=4;j++)L(54+47*j,40,54+47*j,181,steel,1);
       for(let j=0;j<=3;j++)L(54,40+47*j,242,40+47*j,steel,1);
       for(let j=0;j<4;j++)L(54+j*47,181-j*35.25,101+j*47,181,steel,2);
       P([[54,181],[242,40],[54,40],[54,181]],dim,3);L(54,181,242,40,mint,4);W(152,26,"4 m");W(25,110,"3 m");
       for(const [x,y] of [[54,40],[54,181],[242,40]]){C(x,y,9,bg,dim);C(x,y,3,gold)}
-      crate(m?220:32,m?23:163,35,25,j?gold:mint);
+      crate(m?220:32,m?23:163,35,25,mint);
+      if(j)R(m?216:28,m?45:185,43,5,pad,pad);
       for(let i=0;i<2;i++){
         const y=78+65*i;W(298,y,i?"7 m":"5 m",i?gold:mint);
-        W(359,y,m&1<<i?n(e):"—",blue);W(421,y,m&4<<i?n(e+(i?14:10)):"—",gold);
-        u.tap(i?"detour":"direct",i?"繞行":"直行",i?54:153,i?71:107,()=>[m|1<<(2*j+i),j,i]);
+        W(359,y,m&1<<i?n(e):"—",blue);W(421,y,m&4<<i?n(work(i)):"—",gold);
+        u.tap(i?"detour":"direct",i?"繞行":"直行",i?54:153,i?71:107,()=>[m|1<<(2*j+i),j,i,...coords]);
       }
       L(321,54,451,54,steel);L(321,109,451,109,steel);
       L(390,47,390,160,steel);
-      W(360,34,"W₀",blue);W(421,34,"W₂",gold);W(152,206,2*j+" N",gold);
-      u.tap("shoe","拖曳板",212,206,()=>[m,1-j,k]);
-      return [m===15,"Wg = −"+n(e)+" J · W = "+n(f(k))+" J","藍欄與金欄分別記錄無阻力與有阻力所需的功。"];
+      W(292,34,"W / J",dim);W(359,34,"W₀",blue);W(421,34,j||m&12?"W"+letter:"W?",gold);
+      const x=i=>264+60*i;
+      L(258,215,449,215,steel,5);
+      for(let i=0;i<=3;i++){
+        const color=[dim,violet,gold,mint][i];
+        W(x(i),184,"–ABC"[i],color);
+        R(x(i)-19,203,38,10,steel,color);
+        for(let k=0;k<i;k++)L(x(i)-10+k*8,211,x(i)-6+k*8,206,color,2);
+      }
+      R(x(active)-23,199,46,20,"none",ink);
+      u.drag("lining","拖板材質",x(active),209,p=>{
+        const next=snap((p-264)/60,0,3);
+        if(next===active)return [m,j,k,...coords];
+        // Removing a shoe preserves its measurements. Swapping materials
+        // keeps the frictionless runs but retires the old gold column.
+        return [next&&next!==kind?m&3:m,+!!next,k,next||kind];
+      });
+      if(!coords.length)u.legacy("shoe","拖曳板",()=>[m,1-j,k],"tap");
+      const crossed=(m&3)&&(m&12)&&!((m&5)===5||(m&10)===10);
+      return [m===15,(crossed?"需同一路線"+" · ":"")+"Wg = −"+n(e)+" J · W = "+(observed?n(j?work(k):e)+" J":"—"),
+        crossed?"兩欄量到的路長不同。先補齊同一列，才能判斷拖板多耗了多少功。":
+        "藍欄是沒裝拖板，金欄是選用的拖板。每換一種材質就重測金欄。"];
     });
 
   lab("work-angle","抵銷橫移的功",
@@ -3412,17 +4201,19 @@
     });
 
   lab("friction-thermal","熱變色跑道",
-    "拖移粗糙貼片，讓 19.6 J 分布在三段。每段都要生熱且不超過 9.8 J。熱點須避開中央。沿最熱的一段移動探頭，找到該段已產生 7.35 J 的位置。",
-    "動摩擦力乘上相對滑動距離就是該區產生的熱。分配材質可以避免熱集中在一區。",
-    [0,0,0,1],[["strip1",100,165],["strip1",380,165],["locate",415,126]],([a,b,c,t],u)=>{
+    "搬移粗糙貼片，三段都要生熱，每段不超過 9.8 J，最熱段避開中央。把探頭移到最熱段，讓本段從左端起累積的熱量重現上次的警報值，容許差 0.1 J。",
+    "四條滑腳各承擔四分之一的正向力。單段的動摩擦力越小，為了產生同樣熱量，木塊就要滑得越遠。",
+    [0,0,0,1],[["strip1",100,165],["strip1",380,165],["locate",415,126]],([a,b,c,t,scan],u)=>{
       const s=[a,b,c];
       const q=s.map(v=>v*.5*g),sum=q.reduce((a,b)=>a+b,0);
+      const map="A / B / C = "+q.map(v=>n(v)).join(" / ")+" J · ";
+      const live=!u.final&&(scan||!a&&!b&&!c&&t===1);
       L(22,87,458,87,dim,3);
       for(let j=0;j<3;j++){
         const x=100+140*j;
         R(x-48,146,96,38,"#1b3449",steel);
         for(let h=0;h<s[j];h++)R(x-43,171-10*h,29,7,[dim,blue,gold,red][s[j]]);
-        for(let h=0;h<s[j];h++)path(12,v=>[x+14*(h-1)+2*sin(9*v+u.t*tau),78-19*v],[dim,blue,gold,red][s[j]],1.5);
+        if(!live)for(let h=0;h<s[j];h++)path(12,v=>[x+14*(h-1)+2*sin(9*v+u.t*tau),78-19*v],[dim,blue,gold,red][s[j]],1.5);
       }
       q.forEach((h,i)=>{
         const x=100+140*i;
@@ -3434,16 +4225,44 @@
           if(i!==j&&next[j]<3){next[j]++;next[i]--}
           return [...next,t];
         });
-        if(!u.final)u.tap("s"+i,["A","B","C"][i],x,165,()=>[...s.map((v,j)=>j===i?(v+1)%4:v),t]);
+        if(live){
+          const y=180-13*s[i];
+          L(x+14,141,x+14,180,dim,4);R(x+4,y-5,20,10,ink,dim,2);
+          u.drag("rack"+i,["A","B","C"][i]+" 貼片匣",x+14,y,(_,q)=>{
+            const count=snap((180-q)/13,0,3);
+            return [...s.map((v,j)=>j===i?count:v),scan?t:0,1];
+          });
+          if(!scan)u.legacy("s"+i,["A","B","C"][i],()=>[...s.map((v,j)=>j===i?(v+1)%4:v),t],"tap");
+        }else if(!u.final)u.tap("s"+i,["A","B","C"][i],x,165,()=>[...s.map((v,j)=>j===i?(v+1)%4:v),t]);
       });
-      cart(53+373*u.t,86,mint,40);
+      // Sliding skids, not rolling wheels. Each added strip replaces
+      // one frictionless lane under one quarter of the normal force.
+      const t0=live?(scan?t:0):300*u.t,blockX=30+1.4*t0;
+      R(blockX-19,56,38,27,steel,mint,3);
+      for(let i=0;i<4;i++)R(blockX-18+9*i,83,7,4,mint);
+      if(live){
+        const zone=min(2,Math.floor(t0/100)),d=t0/100-zone;
+        L(30+140*zone,126,blockX,126,gold,3);L(blockX,83,blockX,129,gold,1.8,true);
+        for(let j=0;j<=30;j++)L(30+j*14,88,30+j*14,j%5?93:98,j%5?dim:ink,1.4);
+        u.drag("scan","滑動木塊量熱",blockX,69,x=>[...s,snap((x-30)/1.4,0,300),1]);
+        u.detents("scan",(x,y)=>{
+          const mark=30+14*snap((x-30)/14,0,30);
+          return [abs(x-mark)<=2?mark:x,y];
+        });
+        if(!scan)u.legacy("locate","定位熱點",r=>[...s,snap((r-100)/140,0,2)]);
+        return [false,map+"Q = "+n(sum)+" J · "+["A","B","C"][zone]+" "+n(d)+" m · Qₓ = "+n(q[zone]*d,3)+" J",
+          "木塊速度不變，克服摩擦力的外力仍持續作功。"];
+      }
       if(u.final){
         const zone=min(2,Math.floor(t/100)),dx=t/100-zone,x=30+1.4*t,local=q[zone]*dx;
         L(30,127,450,127,dim);L(30+140*zone,127,x,127,red,3);
         A(x,127,x,104,ink,2);
         u.drag("locate","區段生熱探頭",x,127,r=>[...s,snap((r-30)/1.4,0,300)]);
-        return [near(sum,19.6)&&min(...q)>0&&max(...q)<=9.8&&zone!==1&&q[zone]===max(...q)&&near(local,7.35,.1),
-          "Q = "+n(sum)+" J · "+["A","B","C"][zone]+"  "+n(dx)+" m · Qₓ = "+n(local,3)+" J",
+        const card=u.prior[0],alarm=card[4]?card[1]*.5*g*(card[3]/100-1):7.35;
+        return [near(sum,19.6)&&min(...q)>0&&max(...q)<=9.8&&zone!==1&&q[zone]===max(...q)&&near(local,alarm,.1),
+          map+"警報"+" "+n(alarm,3)+" J · "+["A","B","C"][zone]+" "+n(dx)+" m · Qₓ = "+n(local,3)+" J",
+          min(...q)===0||max(...q)>9.8?"有的段落仍然過熱或完全沒生熱。一次搬一片，總熱量不變。":
+          zone===1||q[zone]<max(...q)?"探頭要放在熱量最高的外側段。":
           "探頭讀值從每一段的左端重新算。比較走到半公尺時的生熱，推測應該再向哪裡移。"];
       }
       const x=100+140*t;
@@ -3987,21 +4806,47 @@
     });
 
   lab("vertical-circle","繩索的兩個極限",
-    "固定繩長 1 m。發射器的速率會在設定值上下波動 0.03 m/s。挑一個起速，再測波動兩端。兩次都要頂部張力至少 1 N、底部張力最多 31 N。",
-    "過頂時重力協助提供向心力，底部重力卻朝外。再加上升高時的動能損失，兩處張力的差固定為六倍球重。",
-    [.7,5],[["margin",218,186],["test"]],([r,v,shot=0],u)=>{
+    "保留試驗繩長，調發射器的高低速限位，至少留 0.06 m/s 的波動範圍。試射兩端，確認全範圍頂部張力至少 1 N，底部張力最多 31 N。",
+    "同一繩長下，速率越大，兩處張力都越大。只要最慢時過頂不鬆、最快時底部不超載，中間速率也都在兩個界線內。",
+    [.7,5],[["lower",189,164],["upper",258,199],["test"]],([r,v,shot=0,upper],u)=>{
       if(u.final){
-        const top=q=>.5*(q*q/r+g)-3*g,base=q=>top(q)+3*g;
-        const lo=v-.03,hi=v+.03;
+        const base=q=>.5*(q*q/r+g),top=q=>near(base(q),3*g,1e-10)?0:base(q)-3*g;
+        // E.g. at 7.225 m/s and r = 1 m the load is 31.0003125 N.
+        // Do not round a failed test down to the printed safety limit.
+        const reading=(v,limit)=>n(v,abs(v-limit)<.0005?4:3);
+        const pair=upper!=null;
+        const lo=pair?v:v-.03,hi=pair?upper:v+.03;
         [lo,hi].forEach((speed,i)=>{
           const X=135+210*i;
           R(X-94,20,188,124,steel,dim);
           R(X-84,64,168,68,bg);
           for(const y of [77,119])C(X-73,y,3,shot?(y===77?top(speed)>=1:base(speed)<=31)?mint:red:dim);
-          W(X,45,n(speed)+" m/s",ink);
-          W(X,83,shot?"↑ "+(top(speed)<0?"×":n(top(speed),3)+" N"):"—",shot&&top(speed)<1?red:mint);
-          W(X,113,shot?"↓ "+n(base(speed),3)+" N":"—",shot&&base(speed)>31?red:mint);
+          W(X,45,n(speed,3)+" m/s",ink);
+          W(X,83,shot?"↑ "+(top(speed)<0?"×":reading(top(speed),1)+" N"):"—",shot&&top(speed)<1?red:mint);
+          W(X,113,shot?"↓ "+reading(base(speed),31)+" N":"—",shot&&base(speed)>31?red:mint);
         });
+        if(pair){
+          const zero=u.prior[0][1],pos=v=>42+980*(v-zero),width=n(hi-lo,3);
+          const A=pos(lo),B=pos(hi);
+          for(const y of [164,199]){
+            L(42,y,434,y,dim,2);
+            for(let i=0;i<=40;i++)L(42+9.8*i,y-4,42+9.8*i,y+(i%5?3:7),dim,1.4);
+          }
+          R(A,176,B-A,10,width>=.06?mint:gold);
+          L(A,164,A,187,gold,2);L(B,175,B,199,blue,2);
+          for(let j=0;j<=4;j++)W(42+98*j,224,n(zero+j/10),dim,14);
+          const read=x=>n(zero+.005*snap((x-42)/4.9,0,80),3);
+          u.drag("lower","低速限位",A,164,x=>[r,min(hi,read(x)),0,hi]);
+          u.drag("upper","高速限位",B,199,x=>[r,lo,0,max(lo,read(x))]);
+          u.btn("test","測波動兩端",shot?null:()=>[r,lo,1,hi]);
+          return [!!shot&&width>=.06&&top(lo)>=1&&base(hi)<=31,
+            "r = "+r+" m · v = "+lo+"–"+hi+" m/s · Δv = "+width+" m/s"+
+              (shot?" · T↑ min = "+reading(top(lo),1)+" N · T↓ max = "+reading(base(hi),31)+" N":""),
+            width<.06?"兩個限位太近，還容不下發射器的波動。":
+            !shot?"底尺從剛才的臨界速率起算。要保證不鬆繩，該先看哪一端？":
+            top(lo)<1?"慢端的頂部張力不足，必須增加起速。":
+            "最高速最容易在底部超載。比較快慢兩次在同一處的張力。"];
+        }
         const x=42+(v-7)*980;
         marks(42,434,186,4,i=>n(7+i/10));
         for(let j=0;j<=40;j++)L(42+9.8*j,172,42+9.8*j,j%5?177:184,dim,1);
@@ -4010,7 +4855,7 @@
         u.drag("margin","設定起速",x,186,x=>[r,7+snap((x-42)/9.8,0,40)/100,0]);
         u.btn("test","測波動兩端",shot?null:()=>[r,v,1]);
         return [!!shot&&top(lo)>=1&&base(hi)<=31,
-          n(v)+" ± 0.03 m/s"+(shot?" · Tmin = "+(top(lo)<0?"×":n(top(lo),3)+" N")+" · Tmax = "+n(base(hi),3)+" N":""),
+          "舊題固定波動範圍，只調中央速率。"+" · "+n(v)+" ± 0.03 m/s"+(shot?" · Tmin = "+(top(lo)<0?"×":n(top(lo),3)+" N")+" · Tmax = "+reading(base(hi),31)+" N":""),
           "慢的一次最容易在頂部鬆弛，快的一次最可能在底部拉斷。比較兩端最小和最大張力。"];
       }
       const x=151+84*r,b=.5*(v*v/r+g),a=near(b,3*g,1e-10)?0:b-3*g;
@@ -4021,24 +4866,34 @@
       for(let j=0;j<=20;j++)L(279+8*j,157,279+8*j,j%5?162:169,dim,1.3);
       R(151-r*10,119+r*84-10,r*20,20,bg,blue,3);
       L(151,119,x,119,mint,3);C(151,119,5,ink);
-      for(let j of [-1,1])C(151,119+j*r*84,9,(j>0?b<=31:a>=1)?mint:red);
+      for(let j of [-1,1])C(151,119+j*r*84,9,j>0?blue:a>=0?mint:red);
       W(358,49,r+" m");W(358,93,v+" m/s");L(279,174,439,174,dim,3);
-      u.drag("cord","繩長",x,119,a=>[snap((a-151)/8.4,5,12)/10,v]);
-      u.drag("launch","起動速率",279+40*(v-5),174,p=>[r,5+snap((p-279)/4,0,40)/10]);
-      return [r>=1&&a>=1&&b<=31,"T↑ = "+(a<0?"×":n(a)+" N")+" · T↓ = "+n(b)+" N","頂部若顯示叉號，表示到達頂部前繩子就會鬆掉或球會折返。"];
+      const holes=[.64,.81,1];
+      for(const length of holes)C(151+84*length,119,3,gold);
+      u.legacy("cord","繩長",a=>[snap((a-151)/8.4,5,12)/10,v]);
+      u.drag("knot","繩長",x,119,p=>{
+        const distance=d=>abs(151+84*d-p);
+        return [holes.reduce((a,b)=>distance(a)<distance(b)?a:b),v,2];
+      });
+      u.drag("launch","起動速率",279+40*(v-5),174,p=>[r,5+snap((p-279)/4,0,40)/10,...(shot===2?[2]:[])]);
+      return [r>=1&&a>=1&&b<=31,"r = "+r+" m · v₀ = "+v+" m/s · T↑ = "+(a<0?"×":n(a)+" N")+" · T↓ = "+n(b)+" N","頂部若顯示叉號，表示到達頂部前繩子就會鬆掉或球會折返。"];
     });
 
   lab("banked-curve","相接的兩處彎道",
-    "兩彎保留同一坡角。選好進入緩彎的速度，在直路設煞車點，到急彎前以 2 m/s² 減速。試車讓兩處向心加速度誤差都小於 0.1 m/s²。",
-    "坡角相同，兩彎能提供的水平加速度就相同。在直路上，煞車距離決定兩處速率平方的差。",
-    [10,10],[["entry",330,43],["brake",124,157],["drive"]],([a,b,tested=0],u)=>{
+    "沿用兩彎坡角。調進入緩彎的速率，在 60 m 直路畫煞車帶（帶上減速 2 m/s²，帶外等速）。前半段至少耗去總煞車能量的一半，兩彎向心加速度誤差都要小於 0.1 m/s²。",
+    "同一坡角能提供同樣的向心加速度，入彎速率平方就與半徑成正比。每公尺煞車帶減少相同的動能。把帶往後移，末速可以不變，中點卻會更快。",
+    [10,10],[["entry",330,43],["paint",58,157,352,157],["drive"]],([a,b,tested=0,...lanes],u)=>{
       if(u.final){
         const speed=a/10,exit=sqrt(speed**2-4*b),limit=g*Math.tan(rad(u.prior[0][0]));
-        const d1=limit-speed**2/40,d2=limit-exit**2/20,x=418-6*b;
+        const d1=limit-speed**2/40,d2=limit-exit**2/20,old=lanes[0]===-1;
+        const front=lanes.length&&!old?lanes[0]:(1<<max(0,b-30))-1;
+        let first=0;
+        for(let i=0;i<30;i++)if(front&(1<<i))first++;
+        const even=old||first*2>=b;
         W(71,42,speed+" m/s",blue);
         L(140,43,440,43,dim,5);
         for(let j=0;j<=30;j++)L(140+10*j,50,140+10*j,j%5?54:61,dim,1);
-        u.drag("entry","緩彎車速",140+5*(a-160),43,x=>[snap((x-140)/5+160,160,220),b,0]);
+        u.drag("entry","緩彎車速",140+5*(a-160),43,x=>[snap((x-140)/5+160,160,220),b,0,...lanes]);
         for(const d of [-1,1]){
           path(20,t=>[58-(36+7*d)*cos(t*pi/2),121+(36+7*d)*sin(t*pi/2)],steel,2);
           path(20,t=>[418+(18+7*d)*sin(t*pi/2),139+(18+7*d)*cos(t*pi/2)],steel,2);
@@ -4047,14 +4902,41 @@
         for(let j=0;j<=12;j++)L(58+30*j,164,58+30*j,171,dim,1);
         path(20,t=>[58-36*cos(t*pi/2),121+36*sin(t*pi/2)],blue,6);
         path(20,t=>[418+18*sin(t*pi/2),139+18*cos(t*pi/2)],gold,6);
-        L(58,157,418,157,steel,8);L(x,157,418,157,red,5);
-        const car=tested?406:70;
+        L(58,157,418,157,steel,8);
+        for(let j=0;j<60;j++){
+          const on=lanes.length&&!old?lanes[j<30?0:1]&(1<<(j%30)):j>=60-b;
+          if(on)L(58+6*j,157,64+6*j,157,red,5);
+        }
+        L(238,135,238,179,gold,2);L(58,144,418,144,dim,1,true);
+        L(58,112,58,141,red,5);
+        P([[52,131],[64,131],[58,144]],red,2,red,true);
+        const car=tested?406:108;
         cart(car,148);
-        R(car-17,109,34,11,steel,mint,3);L(car,109,car,119,mint,2);
-        L(x,132,x,157,red,2);P([[x,124],[x+15,130],[x,136]],red,1,red,true);
-        W(66,92,"40 m",blue);W(407,92,"20 m",gold);
-        W(236,111,"−2 m/s² · "+b+" m",red);
-        u.drag("brake","直路煞車點",x,157,x=>[a,snap((418-x)/6,0,60),0]);
+        W(66,80,"40 m",blue);W(407,80,"20 m",gold);
+        W(234,81,(u.prior[0][2]??14)+" m/s · "+u.prior[0][0]+"°",violet);
+        W(167,116,first+" m",even?mint:red);
+        W(307,116,(b-first)+" m",gold);
+        u.trace("paint","塗煞車帶",58,112,points=>{
+          // A 1 m cell is painted where the pen crosses its centre below
+          // the dashed line. Sampling density, going backwards and painting
+          // the same cell twice do not change the effective coverage.
+          const strips=[0,0];
+          let length=0;
+          for(let j=0;j<60;j++){
+            const x=61+6*j;
+            for(let i=1;i<points.length;i++){
+              const [p,h]=points[i-1],[q,k]=points[i];
+              if(p===q||x<min(p,q)||x>max(p,q))continue;
+              if(h+(k-h)*(x-p)/(q-p)<144)continue;
+              strips[j<30?0:1]|=1<<(j%30);
+              length++;
+              break;
+            }
+          }
+          return [a,length,0,...strips];
+        });
+        if((!lanes.length||old)&&!u.prior[0][2])
+          u.legacy("brake","直路煞車點",x=>[a,snap((418-x)/6,0,60),0,-1]);
         if(tested){
           for(const [x,D,sign,c] of [[106,d1,1,blue],[367,d2,-1,gold]]){
             L(x-59,204,x+59,204,steel,2);
@@ -4067,10 +4949,21 @@
           }
         }
         W(241,207,tested?n(exit)+" m/s":"? m/s",gold);
-        u.btn("drive","試車",tested?null:()=>[a,b,1]);
-        return [!!tested&&abs(d1)<.1&&abs(d2)<.1,tested?"Δa₁ = "+n(d1)+" · Δa₂ = "+n(d2)+" m/s²":"r₁ = 40 m · r₂ = 20 m · "+u.prior[0][0]+"°","下方兩支指針朝圖中央代表彎道提供的向心加速度偏大，朝外代表車太快。先核對緩彎，再看紅色煞車區。"];
+        u.btn("drive","試車",tested?null:()=>[a,b,1,...lanes]);
+        const oldNote=old?"舊題只檢查兩處入彎速率。"+" · ":"";
+        const coverage="煞車帶"+" "+b+" m · "+"前半段"+" "+first+" m";
+        const result=tested?"Δa₁ = "+n(d1,3)+" · Δa₂ = "+n(d2,3)+" m/s² · "+coverage:coverage;
+        const hint=!tested?"把筆降到虛線下方，沿路塗過要煞車的路段。移到上方可跳過某一段。重畫會取代舊帶。":
+          !even?"煞車帶太集中在後段。兩段減速率相同，前半段每公尺耗掉的動能和後半段相同。":
+          "下方指針朝內表示坡角可提供的向心加速度太大，朝外代表車太快。上次急彎的速率能直接用在緩彎嗎？";
+        return [!!tested&&even&&abs(d1)<.1&&abs(d2)<.1,oldNote+result,hint];
       }
-      const err=(z,r)=>g*Math.tan(rad(z))-196/r;
+      const pace=tested||14,carry=(p,q)=>tested?[p,q,pace]:[p,q];
+      const err=(z,r)=>g*Math.tan(rad(z))-pace**2/r;
+      L(157,22,277,22,steel,4);
+      for(let i=0;i<4;i++)L(157+40*i,16,157+40*i,28,dim,1.5);
+      u.drag("pace","試駛車速",157+40*(pace-12),22,x=>[a,b,snap(12+(x-157)/40,12,15)]);
+      W(222,52,pace+" m/s",violet);
       [a,b].forEach((z,i)=>{
         const x=32+234*i,r=i?20:40,p=ramp(z,185,x,192);
         for(const d of [-1,1])C(...p(78+19*d,6),6,bg,dim);
@@ -4082,10 +4975,10 @@
         W(x+144,216,z+"°");
         W(x+67,22,r+" m",blue);
         u.drag(i?"tight":"broad",i?"急彎外緣":"緩彎外緣",...p(185),(q,y)=>{
-          const d=snap(Math.atan2(192-y,q-x)*180/pi,5,58);return i?[a,d]:[d,b];
+          const d=snap(Math.atan2(192-y,q-x)*180/pi,5,58);return i?carry(a,d):carry(d,b);
         });
       });
-      return [abs(err(a,40))<.1&&abs(err(b,20))<.1,"Δa₁ = "+n(err(a,40))+" · Δa₂ = "+n(err(b,20))+" m/s²","負值表示水平分力不夠，正值表示彎得太急。兩個角度分開調。"];
+      return [abs(err(a,40))<.1&&abs(err(b,20))<.1,pace+" m/s · Δa₁ = "+n(err(a,40),3)+" · Δa₂ = "+n(err(b,20),3)+" m/s²","負值表示水平分力不夠，正值表示彎得太急。兩個角度分開調。"];
     });
 
   lab("rotation-dynamics","偏心飛輪的雙滑臂",
@@ -4213,9 +5106,9 @@
     });
 
   lab("kepler-orbits","彗星雙閘門",
-    "鎖住兩端，移動太陽讓近日點速率成為遠日點的 3 倍。金色 A 從近日點開始曝光。沿藍色軌道拖綠色快門，讓從遠日點起算的曝光時間 B 與 A 相差不超過 8%。",
+    "鎖住軌道兩端。移動太陽，讓兩端速率差除以速率和的比值變成上輪的兩倍。金閘 A 從近日點開始曝光。拖動綠閘，讓從遠日點起算的曝光時間 B 與 A 相差不超過 8%。",
     "半長軸決定週期。相同時間內，彗星在近日點附近走過的弧較長，卻和遠日點附近較短的弧掃出相同面積。比較的是連到太陽的扇形。",
-    [1,4],[["focus",182,120],["shutter",306,62]],([p,q,deg=90],u)=>{
+    [1,4],[["focus",182,120],["shutter",306,62]],([p,q,deg=90,pencil=90],u)=>{
       if(u.final){
         // E is eccentric anomaly. Equal swept areas are equal increments
         // of E − e sin E, including for sectors crossing the aphelion.
@@ -4223,6 +5116,12 @@
         const point=E=>[232-100*cos(E),120+25*b*sin(E)];
         const M=pi/2-e,B=phi+e*sin(phi),area=v=>n(a*b*v/2);
         const v=pi*sqrt(q/p),w=pi*sqrt(p/q);
+        // Keep the measured major axis fixed while moving the focus.
+        const [p0,q0]=u.prior[0],b0=sqrt(p0*q0);
+        if(p!==p0){
+          path(72,t=>[232-100*cos(tau*t),120+25*b0*sin(tau*t)],steel,1.2);
+          C(132+25*p0,120,4,"none",dim,1.5);
+        }
         for(const [start,span,c,fill] of [[0,pi/2,gold,"#463d2d"],[pi,phi,mint,"#133e43"]]){
           const arc=Array.from({length:41},(_,j)=>point(start+span*j/40));
           P([[f,120],...arc],c,1.5,fill,true);
@@ -4250,9 +5149,12 @@
           const a=Math.atan2(max(0,120-y)/(25*b),(x-232)/100);
           return [p,q,3*snap(a*60/pi,4,48)];
         });
-        const match=near(B/M,1,.08),speed=near(q/p,3);
-        return [speed&&match,"vₚ / vₐ = "+n(q/p)+" · A = "+area(M)+" AU² · B = "+area(B)+" AU² · Δt(B) / Δt(A) = "+n(B/M),
-          !speed?"先調太陽。兩端的距離乘以速率相等，再觀察兩段曝光掃過的面積。":
+        // vₚ rₚ = vₐ rₐ, so the relative speed difference equals c/a.
+        // V11's only valid first orbit (3, 5) still gives vₚ/vₐ = 3.
+        const prior=(q0-p0)/(q0+p0),contrast=(v-w)/(v+w);
+        const match=near(B/M,1,.08),speed=near(contrast,2*prior);
+        return [speed&&match,"上輪"+" Δv/Σv = "+prior+" · vₚ/vₐ = "+n(q/p)+" · A = "+area(M)+" AU² · B = "+area(B)+" AU² · Δt(B) / Δt(A) = "+n(B/M),
+          !speed?"兩端的距離乘以速率相等。把兩端距離的差除以兩者的和，和速率算出的比值有什麼關係？":
           B>M?"綠色掃過的面積較大。把綠閘往遠日點收回，觀察白點之間的時間。":
           "從遠日點沿上半圈延長綠色曝光。每相鄰兩個白點相隔同樣長的時間。"];
       }
@@ -4260,17 +5162,47 @@
       path(90,t=>[x+22*a*cos(tau*t),120+22*b*sin(tau*t)],blue,2);
       orbitDots(x,a*22,b*22,(q-p)/(q+p),24);
       L(156-p*22,120,156+q*22,120,dim,1,true);sun(156);
-      W(156-p*22-31,157,p+" AU");W(156+q*22+31,157,q+" AU");
+      W(max(41,156-p*22-31),157,p+" AU",ink,15);W(min(338,156+q*22+31),196,q+" AU",ink,15);
       W(402,87,"a = "+a,ink);W(402,114,n(T)+" yr",gold);
-      u.drag("peri","近日點",156-p*22,120,x=>[snap((156-x)/11,2,6)/2,q]);
-      u.drag("apo","遠日點",156+q*22,120,x=>[p,snap((x-156)/11,7,16)/2]);
-      return [false,"rₚ = "+p+" AU · rₐ = "+q+" AU · T = "+n(T)+" yr · vₚ / vₐ = "+n(q/p),"兩個距離的和影響週期，兩個距離的比則會改變彗星在兩端的速率比。"];
+      let lengths="";
+      const peri=x=>[snap((156-x)/11,2,6)/2,q,-1],apo=x=>[p,snap((x-156)/11,7,16)/2,-1];
+      if(deg===-1){
+        u.drag("peri","近日點",156-p*22,120,peri);u.drag("apo","遠日點",156+q*22,120,apo);
+      }else{
+        u.legacy("peri","近日點",peri);u.legacy("apo","遠日點",apo);
+        const c=(q-p)/2,pin=156+44*c,theta=rad(pencil);
+        const px=x+22*a*cos(theta),py=120-22*b*sin(theta);
+        const left=n(a+c*cos(theta)),right=n(2*a-left);
+        L(156,120,px,py,gold,2.4);L(pin,120,px,py,mint,2.4);
+        C(pin,120,6,violet,ink);C(px,py,6,gold);
+        W(403,29,"ℓ₁ = "+left+" AU",gold,15);
+        W(403,53,"ℓ₂ = "+right+" AU",mint,15);
+        lengths=" · ℓ₁ + ℓ₂ = "+left+" + "+right+" AU";
+        W(404,141,"2a = "+2*a,gold,16);W(404,170,"2c = "+2*c,violet,16);
+        // String length between tacks over the pencil is 2a. Moving
+        // a tack alone keeps that length, not the semiminor axis.
+        u.drag("tack","第二焦點釘",pin,120,X=>{
+          const next=snap((X-156)/22,1,min(6,Math.floor((a-1)*2)))/2;
+          return [a-next,a+next,90,pencil];
+        });
+        // The stylus can move along an arc at constant length or draw
+        // more cord. Measure both legs, then project onto the snapped
+        // ellipse. The short stops at either end keep the tacks clear.
+        u.drag("string","拉緊橢圓繩",px,py,(X,Y)=>{
+          const dx=(X-x)/22,dy=max(0,120-Y)/22;
+          const sum=hypot(dx+c,dy)+hypot(dx-c,dy);
+          const next=snap(2*sum,4*max(2,c+1),18)/4;
+          const angle=Math.atan2(dy/sqrt(next*next-c*c),dx/next);
+          return [next-c,next+c,90,3*snap(angle*60/pi,14,46)];
+        });
+      }
+      return [false,"rₚ = "+p+" AU · rₐ = "+q+" AU · T = "+n(T)+" yr · vₚ / vₐ = "+n(q/p)+" · Δv/Σv = "+n((q-p)/(q+p),3)+lengths,"兩個距離的和影響週期，兩個距離的比則會改變彗星在兩端的速率比。"];
     });
 
   lab("satellite-orbit","雙脈衝換軌",
-    "上一站已微調成圓軌道。這次兩次加速合計不得超過 0.400 km/s。讓衛星在新軌道的每一點都離地心 13900～14100 km。",
+    "上輪已微調成圓軌道。兩次加速合計至多 0.400 km/s，讓新軌道每一點都離地心 13900～14100 km。滑行預覽後，可拖雙色條的分界，保持總量重分兩次加速。",
     "第一次加速把遠地點推高。第二次在這裡加速，會改變軌道另一端的地心距離。加得過多，原來的遠地點反而會變成近地點。",
-    [.7,.6,0],[["kick",311,85],["coast"],["round",305,175]],([p,q,at],u)=>{
+    [.7,.6,0],[["kick",290,85],["coast"],["round",326,175],["splitBurn",337,121]],([p,q,at],u)=>{
       const {start:r,far:R1,opposite,a,error,fuel,inside}=flight(u,p,q);
       const k=.00555,x=119+(R1-r)*k/2,target=u.final?14000:12100;
       C(119,120,target*k,"none",steel,5);
@@ -4301,13 +5233,25 @@
         if(i&&!at)return;
         const y=85+i*90;
         L(248,y,428,y,dim,4);
-        for(let j=0;j<=30;j++)L(248+6*j,y+5,248+6*j,y+(j%5?9:16),dim,1.5);W(338,y-35,"Δv"+(i+1)+" = "+v+" km/s",i?mint:gold);
+        for(let j=0;j<=30;j++)L(248+6*j,y+5,248+6*j,y+(j%5?9:16),dim,1.5);W(338,i&&u.final?151:y-35,"Δv"+(i+1)+" = "+v+" km/s",i?mint:gold);
         const low=u.final ? .1 : .6,step=u.final ? .005 : .01,stride=3;
         u.drag(i?"round":"kick",i?"遠地點加速":"近地點加速",248+stride*(v-low)/step,y,x=>{
           const z=n(low+snap((x-248)/stride,0,180/stride)*step,3);
           return i?[p,z,1]:[z,low,0];
         });
       });
+      if(u.final&&at){
+        // A planning slider reallocates a fixed Δv budget, not propellant
+        // mass. Recompute both impulses and the coast from the start.
+        const units=round(200*fuel),lo=max(20,units-80),hi=min(80,units-20);
+        const X=j=>224+220*j/units,divider=X(round(200*p));
+        R(224,116,divider-224,10,gold);R(divider,116,444-divider,10,mint);
+        for(const j of [lo,hi])L(X(j),110,X(j),132,ink,1.6);
+        if(lo<hi)u.drag("splitBurn","等總量重分兩次加速",divider,121,x=>{
+          const first=snap((x-224)*units/220,lo,hi);
+          return [first/200,(units-first)/200,1];
+        });
+      }
       const status=!at?"Δv₁ = "+p+" km/s":u.final?
         "ΣΔv = "+fuel+" km/s"+(fuel>.4?" · 超額":""):"Δ = "+n(error,4)+" km/s";
       if(at)W(340,214,status,u.final&&fuel>.4?red:ink,14);
@@ -4315,6 +5259,8 @@
       const radius="rₐ = "+n(R1,1)+" km"+(at?" · r′ = "+n(opposite,1)+" km":"");
       const hint=!at?"先看金色轉移軌道。第一次加速後的遠地點也會落在新軌道上。":
         fuel>.4?"兩次加速總和超額。試著少用一點，保留能同時滿足兩端距離的組合。":
+        abs(R1-14000)>100&&fuel>.2?
+        "雙色條只在兩次點火間移動加速量。哪一端的地心距離由第一次加速決定？":
         "綠線是第二次加速後的軌道。比較點火處和對面的地心距離，哪一端超出範圍？";
       return [at===1&&inside&&fuel<=.4,radius+" · "+(at?burn+" · ":"")+status,hint];
     });
@@ -4373,12 +5319,12 @@
      "放球不推進時間。用地板標記判斷第一次碰地。",[["high"],["low"],["step"],["step"]],([a,b])=>a===2&&b===2]);
   kit.studio.inquire("projectile",
     ["窗在 10 m 處，高度 4.5～5.5 m，取 g＝10。先測一球，讓無牆射程 R₀ 在 20～22 m 內，卻撞到窗戶上方的牆。",
-     "先讓水平與鉛直初速的乘積符合射程。再保持射程接近，改用更陡的方向試投。",[["aim",119,73],["shoot"]],([x,y,f])=>f&&x*y>=100&&x*y<=110&&10*y/x-500/x**2>5.5,([a,b])=>[a,b,0]]);
+     "先讓水平與鉛直初速的乘積符合射程。再保持射程接近，改用更陡的方向試投。",[["aim",129,83],["shoot"]],([x,y,f])=>f&&x*y>=100&&x*y<=110&&10*y/x-500/x**2>5.5,([a,b])=>[a,b,0]]);
   kit.studio.inquire("relative-motion",
     ["水流向右 3 m/s。先用底尺設定第一段的水平位移預測，再選對水分速，讓船沿直線正對沙洲前進，預測也須符合。",
      "第一段直渡時對地水平速度是零。回碼頭才能修改預測。",[["drift",220,224],["hold"]],([l,p,q,z])=>l===1&&p===0&&z===0],
     ["預測兩段合計的水平位移。從沙洲下游繞，第二段只抵銷水流，讓靠岸漂移符合預測。",
-     "下游在右方，每段 5 秒。第二段的水平位移為零，所以要保留第一段的漂移量。",[["drift",265,224],["right"],["hold"]],([l,p,q,z])=>l===2&&p>0&&q===p&&z===q]);
+     "下游在右方，每段 5 秒。第二段的水平位移為零，所以要保留第一段的漂移量。",[["drift",265,224],["right"],["coast"]],([l,p,q,z])=>l===2&&p>0&&q===p&&z===q,s=>s[4]?[0,0,0,-10,1]:[0,0,0,-10]]);
   kit.studio.inquire("ticker-tape",
     ["每 0.10 s 打一孔。1 到 9、9 到 25 cm 之間各缺一孔。移動兩道摺痕，讓每段的兩半等長，量出兩段平均速度。缺孔會在摺痕上嗎？可以先用紫針預測。",
      "綠條和藍條是摺痕左右的紙帶。兩端對齊時兩條等長。每個缺口經過兩拍，用全段位移除以 0.20 s。",[["foldA",96,149],["foldB",216,149]],s=>s.length===3?!!(s[0]||s[1]):s[0]===1&&s[1]===1,([a,b])=>[a,b,.8,26,29]]);
@@ -4386,14 +5332,16 @@
     ["可以調整零點與倍率。找出一組讓長件剛好讀準、短件卻不準的設定。兩端都要實測。",
      "先驗兩端再調旋鈕，兩種偏差可能剛好相消。",[["long"],["short"]],([o,k,m])=>m===3&&o!==0&&k+o===100]);
   kit.studio.inquire("terminal-velocity",
-    ["貨物從 16 m 出發，在 12 m 處換傘，視為立刻達新終端速率。試降找出著地速率剛好是原來 6 m/s 一半的傘。",
+    ["貨物從 16 m 以 6 m/s 下降，在 12 m 換傘，立刻達到新終端速率。找出著地降速減半的傘。最下方 6 m 貨物隨風平移，記下受風時間與漂移量。",
      "比較不同阻力係數下的著地速率。空氣阻力與速率平方成正比。",[["canopy1"],["drop"]],([h,k,f])=>f&&k===2,([h,k])=>[h,k,0]]);
   kit.studio.inquire("motion-sensor",
     ["每格 1 m，聲速 340 m/s。只用左側聲納，在水平座標大於鉛直座標的位置找一個符合回音的格點。",
      "回音走了來回兩趟，水平與鉛直座標交換也不改變到左側的距離。",[["left"],["target",240,88]],([x,y,m])=>m===1&&x>y&&x*x+y*y===25,([x,y])=>[x,y,-1]]);
   kit.studio.inquire("reaction-time",
-    ["車速 10 m/s，發訊 1 秒後才開始以 5 m/s² 減速。做一次最短停車距離試驗，從發車點就發出訊號，直到完全停車。",
-     "黃色是反應期間，藍色是實際減速，兩段都要留距離。",[["brake"],["finish"]],([t,b])=>b===0&&t===3]);
+    ["模型車速 10 m/s，以車心定位。任選時機發訊，模擬到停車。下方底片從發訊起每半秒印一次。把分界拖到開始減速處，量出反應距離。",
+     "等速時每半秒走多遠？找出間距開始縮短前的最後一個印記。",
+     [["brake"],["print"],["seam",116,207]],([t,b,j])=>b>=0&&t===b+3&&(j==null?b===0:j===10),
+     ([,,j])=>j==null?[0,-1]:[0,-1,2]]);
   kit.studio.inquire("chase-and-meet",
     ["甲等速 8 m/s，乙在前方從靜止以 2 m/s² 加速。改變乙的起點，找到甲超車的瞬間並留影，再找乙追上的第二次相遇。",
      "兩次相遇位置差都為零，速度差的符號卻相反。保持起點才能留住第一次記錄。",[["lead",128,89],["clock",212,201],["mark"],["clock",326,201]],([d,t,m])=>m>0&&t>m&&d+t*t===8*t&&2*t>8]);
@@ -4409,17 +5357,21 @@
     ["推進器保持原設定，從靜止發車。空車 2 秒到達下方虛線。拖貨物上車，再移動光閘，讓載貨車也在 2 秒時通過。",
      "推力不變，注意空車與載貨車加速度的比值。從靜止經過相同時間，位移也照這個比例變化嗎？",[["hoist",240,104],["arrival",192,192]],([m,a,b,gate],p)=>m===1&&a===p[0][1]&&b===p[0][2]&&(gate==null||gate===.8),([m,a,b])=>[m,8*a,6*b]]);
   kit.studio.inquire("incline",
-    ["保持原來的 0.4 m 高度，試出哪一種墊面能讓車在坡腳後 1 m 停下。",
-     "墊面影響耗能速率。必須放車才能算一次實測。",[["mat"],["mat"],["release"]],([h,k,f])=>h===4&&k===2&&f===1]);
+    ["選 0.4 到 0.8 m 的落差，讓滑車從光滑斜坡滑下。試出哪種平地墊面讓滑停距離等於落差的 2.5 倍，記下坡腳速率和距離。",
+     "金線跟著落差移動。每次換墊面後要再放車，才能比較真實滑停距離。",
+     [["rise",21,148],["mat"],["mat"],["sample"]],([h,k,f])=>k===2&&(f===1?h===4:f===2&&h>=4&&h<=8),
+     ([,,f])=>f===2?[4,0,0,1]:[4,0,0]]);
   kit.studio.inquire("incline-applied-force",
-    ["2 kg 木塊在 30° 坡面，μₛ＝0.5，g＝9.8。用可調到的最小整數拉力，使斜面上的木塊保持靜止並拍照。",
-     "靜摩擦會幫忙向上托，直到達到極限。從很小的拉力開始試。",[["ring",182,113],["photo"]],([f,m])=>f===2&&m===1,([f])=>[f,0,30]]);
+    ["2 kg 木塊在 30° 坡面，μₛ＝0.5，g＝9.8。讓靜摩擦力沿坡向上且介於 5 到 8 N，拍下拉力和摩擦力。",
+     "拉力和摩擦力合起來平衡重力沿板的分量。改變拉力，摩擦力必須跟著改變。",
+     [["ring",188,110],["record"]],([f,m])=>m===1?f===2:m===5&&9.8-f>=5&&9.8-f<=8,
+     ([f,m])=>m===1?[f,0,30]:[f,0,30,-18]]);
   kit.studio.inquire("table-hanger",
     ["系統總質量 5 kg，μₛ＝0.3，μₖ＝0.25。每塊砝碼 0.2 kg。從原配置找出能讓車剛開始加速的最小懸掛質量並放手。",
      "用懸籃重力和桌上物體的最大靜摩擦比較，別用動摩擦判斷起動。",[["down"],["go"]],([k,f])=>k===6&&f===1,([k])=>[k,0]]);
   kit.studio.inquire("rope-over-edge",
     ["4 m 均勻繩放在光滑桌面上。桌外垂下的繩長是桌上部分的 3/5。把繩端移到這一刻，再讀加速度計。",
-     "先把桌上與桌外兩部分合成全長，再求懸空部分占全長的比例。",[["end",268,108],["meter"]],([h,m,r])=>r===1&&h===6,()=>[4,35,70]]);
+     "先把桌上與桌外兩部分合成全長，再求懸空部分占全長的比例。",[["end",268,108],["chip"]],([h,m,r])=>r===1&&h===6,([h,,,j])=>j==null?[4,35,70]:[h,35,14,0]]);
   kit.studio.inquire("friction",
     ["箱重 10 N，μₛ＝0.6，μₖ＝0.4，封條上限 8 N。從靜止開始，找出箱子不動時能承受的最大整數拉力。",
      "靜摩擦能隨拉力一起增大。若已滑動，重貼封條再試。",[["pull",280,72]],([f,m])=>m===0&&f===6,s=>s],
@@ -4452,11 +5404,11 @@
     ["左繩與上繩張力都是 5 N，向右和向上為正。上繩設成 60°，讓合力完全朝上且大於 1 N。觀察右圖箭頭還差哪個方向。",
      "先只把箭頭尖端對準起點的鉛直線，再保留足夠向上的缺口。",[["guide",195,42],["lower",190,168]],([a,b,c])=>abs(5*cos(rad(a))+b-5)<.05&&5*sin(rad(a))-c>1&&a===60,()=>[145,177,145,-1]]);
   kit.studio.inquire("hookes-law",
-    ["只掛較重的標準砝碼，讓秤盤游標讀準它的質量，記下伸長量。",
-     "先把游標移到砝碼的標稱值，從 0 cm 線量伸長。",[["heavy"],["cursor",372,165]],([m,k,v])=>m===200&&k===2&&v===200,s=>s]);
+    ["用較重的標準砝碼校正秤盤游標，記下它的伸長量。",
+     "先把游標移到砝碼的標稱值，從 0 cm 線量伸長。",[["heavy"],["calibrate",372,166]],([m,k,v,w])=>m===200&&(w===-1||k===2)&&v===200,s=>s[3]===-1?[0,0,200,-1,0]:s]);
   kit.studio.inquire("apparent-weight",
     ["50 kg 乘客從靜止出發，目標樓高 4 m。限兩秒，先把電梯停在目標樓層一半的高度。",
-     "支持力先大於重力再小於重力，兩次速度改變必須相抵。",[["up"],["down"]],([h,v,k])=>k===2&&h===2&&v===0,([h,v,k,...log])=>[5,25,k,...log]]);
+     "支持力先大於重力再小於重力，兩次速度改變必須相抵。",[["up"],["lighter"]],([h,v,k])=>k===2&&h===2&&v===0,([h,v,k,...log])=>log[2]===1?[4,25,k,...log]:[5,25,k,...log]]);
   kit.studio.inquire("spring-series-parallel",
     ["左列接兩根 100 N/m 串聯彈簧，右列保持剛桿。調到 9 N 載重，看為何有彈簧卻不動。",
      "用右邊滑桿改力。另一列若不伸長，就會限制整片水平導板。",[["a"],["b"],["load",439,59]],([m,f])=>m===3&&f===9],
@@ -4466,8 +5418,11 @@
     ["薄環、球、柱從靜止沿同一坡度純滾動。球與柱同時出發，在薄環過線時按該道終點相機，拍到球已到達、柱還沒到。",
      "以右側時刻讓薄環在球與柱之間抵達，再點薄環那一列的方框。相機會自動定格在過線瞬間。",[["orb",377,119],["drum",377,191],["gate0"]],([a,b,k])=>a===b&&a>sqrt(72/g)-sqrt(54/g)&&a<sqrt(72/g)-sqrt(50.4/g)&&k===0,()=>[6,6,-1]]);
   kit.studio.inquire("lever-machine",
-    ["把 240 N 的艙蓋改成抬高 15 cm。移支點和把手，使所需力為 40 N。手往下走的路程會超過紅線多少？",
-     "點左上角選高度。先用力臂比決定所需力，再看把手位移。",[["stop"],["pivot",80,159],["hand",320,63]],([p,q,h])=>h===15&&q-p===6*p,()=>[9,9,0,0,0,0]]);
+    ["把 240 N 的艙蓋抬高 15 cm。移支點和把手，讓手施力不超過 48 N、往下移不超過 110 cm。記下這兩個量，下一台絞盤會依它們設定。",
+     "點艙蓋或左上開關改抬升量。把手越遠，哪些讀數會變小，哪些會變大？",[["hatch"],["hand",320,63],["pivot",80,159]],([p,q,h,modern])=>{
+       const ratio=(q-p)/p;
+       return h===15&&(modern?240/ratio<=48&&15*ratio<=110:ratio===6);
+     },()=>[9,9,0,0,0,0]]);
   kit.studio.inquire("pulley-system",
     ["先固定在上架，繞出自由端朝下、下架由兩段繩支撐的路線。讀出所需拉力。",
      "跨越上下架的繩段才會縮短。最後的換向不增加承重繩段。",[["top"],["bottom"],["top"]],s=>s.length===3&&s[0]===0,()=>[0,0]]);
@@ -4479,7 +5434,7 @@
      "點底邊中心切換繫桿。跨距不變時，抬高頂點看斜材壓力和水平推力是否都下降。",[["span",430,195],["tie"],["peak",240,81]],([h,d,k])=>d===5&&h===3&&k===1,([h,d])=>[h,d,0,d,0,0]]);
   kit.studio.inquire("incline-friction-coefficient",
     ["先做一組粗測。有滑與不滑的兩個測試角度至少相差 20°。",
-     "先拉開角度，找到兩種不同結果，再縮小範圍。",[["drop"],["lift",203,49],["drop"]],([a,l,h])=>l>0&&h<90&&h-l>=20,s=>s]);
+     "藍色記靜止，綠色記滑動。粗測保留最外側的兩個角度。若差距不足，再向外測。",[["rough"],["lift",203,49],["rough"]],([a,l,h])=>l>0&&h<90&&h-l>=20,s=>s[3]>=2?[s[1],s[1],s[2],0,80]:s]);
   kit.studio.inquire("collision",
     ["釋放甲車，以 8 m/s 撞上靜止的等質量乙車。每 0.25 秒閃光一次。兩把卡尺分別量出碰後半秒的位移，看相對距離增加多少。",
      "各從碰撞瞬間的第一點量到第三點。兩段位移相減，再除以半秒，就能求出分離速率。",[["fire"],["jawA",166,123],["jawB",310,180]],([f,a,b])=>f===1&&a===1&&b===3,()=>[0,5,-1]]);
@@ -4487,8 +5442,8 @@
     ["兩輛空車和三箱貨各重 1 t。點車廂裝完貨，左車以 +3 m/s、右車以 −2 m/s 發車。拖底尺預測共同速度，讓接合後的車隊向右行駛且慢於 1.5 m/s。",
      "右向為正，把兩車動量相加，再除以總質量。裝滿後再點車廂可卸貨。",[["west"],["west"],["east"],["velocity",315,222],["join"]],([a,b,k,w])=>a===3&&b===2&&k===1&&w===1,([a,b])=>[a,b,0,10]]);
   kit.studio.inquire("impulse",
-    ["1 kg 的球以 3 m/s 向右來。先用兩段相同的力，讓它在一秒後以 2 m/s 向左回去。中途真的停住了嗎？",
-     "只看總衝量時，兩段各分擔一半的動量變化。",[["catch",150,155],["send",330,155]],([a,b])=>a===b&&a+b===-10,()=>[3,6]]);
+    ["1 kg 球向右飛來，速率 3 m/s。沿底尺向右接球再往左送，手套按最遠點和放球點配對兩段整數力，也可各調半秒的力。讓兩段力相同，1 秒末向左 2 m/s。",
+     "先沿尺往右、再往左，放手後看配對結果。兩段力相同，速度每半秒就改變一樣多。速度為零的那一瞬間，手套有停留嗎？",[["scoop",300,219,244,219]],([a,b])=>a===b&&a+b===-10,()=>[3,6]]);
   kit.studio.inquire("collision2d",
     ["白球向右正撞或擦撞等質量的靜止球，完全彈性碰撞。讓靶球朝右下方飛，碰後白球速率 3 m/s、靶球 4 m/s。看兩支箭頭和球袋的位置。",
      "先由能量守恆推算入射速率，再調白球往哪一側偏。",[["white",105,102],["cue",125,198]],([d,v])=>d<0&&v===5&&near(v*abs(d/30),3),()=>[-13,3,0]]);
@@ -4499,14 +5454,19 @@
     ["先做反向校準。把擺錘拉高 10 cm，預設速度閘，從高度旗放下擺錘，讓它在底部恰好觸發測速閘。g＝9.8。",
      "這次不裝黏土，只從高度換算速率。速度閘和實際速率差需在 0.025 m/s 內。",[["flag",425,148],["gate",111,111],["release"]],([v,h,f])=>v===1.4&&h===10&&f===1,([v])=>[v,20,0,0]]);
   kit.studio.inquire("center-of-mass",
-    ["保持相機原本的水平位置，讓質心只向右偏一格，鉛直偏移歸零。",
-     "電池和相機可上下調整。相機是單顆電池的兩倍重，位移的效果也不同。",[["battery",240,60],["lens",340,140]],([a,b,j])=>2*b+j+1===0&&a===5,s=>s]);
+    ["調相機和電池，讓整板質心向右偏半格、同時向上或下偏半格。把紅色箭頭對準任一個小綠圈。",
+     "電池和相機可上下調整。相機是單顆電池的兩倍重，位移的效果也不同。",[["battery",240,60],["frame",320,160]],
+     ([a,b,j,,,,v])=>v!=null?a===4&&abs(2*b+j+1)===2:2*b+j+1===0&&a===5,
+     s=>s[6]!=null?[...s.slice(0,6),5,5,-2]:s]);
   kit.studio.inquire("force-time-profile",
-    ["把推力脈衝調成總長 4 秒、總衝量 12 N·s，讓前後各兩秒分到相同的衝量。",
-     "推力圖下的面積是衝量。固定終點，移動峰頂，哪些動作會改變總量？哪些只改變前後兩段的分配？",[["end",348,195],["peak",204,99]],([a,f,d])=>d===4&&a===2&&f===6,([a,f,d])=>[f/a,f,f/(d-a)]]);
+    ["2 kg 小車由靜止出發。從左下角划過峰頂，到底線切出三角凸輪，也可直接調峰和終點。讓推力持續 4 秒、總衝量 12 N·s，前後兩秒各分一半。",
+     "從動輪把凸輪高度轉成推力。金色面積決定第 2 秒末的速率，這個速率占末速幾成？",
+     [["cam",204,99,348,195]],([a,f,d])=>d===4&&a===2&&f===6,([a,f,d])=>[f/a,f,f/(d-a)]]);
   kit.studio.inquire("rocket-equation",
-    ["火箭初始總質量 10 t，每次消耗 1 t。用一次快排氣、兩次慢排氣，使速度增量超過 485 m/s。比較每次點火增加了多少速度。",
-     "每格顯示這一次增加的速度。重裝燃料再換個順序，同樣的噴嘴在哪一拍推得最有效？",[["low"],["low"],["high"]],([m,v,...s])=>m===7&&s.filter(k=>k===2000).length===1&&v>485,()=>[40,0,20]]);
+    ["初始 10 t，有 3 t 燃料可用。快排氣一次、慢排氣兩次，前兩拍各耗 1 t，最後一拍可提前斷油。讓總增速超過 470 m/s，且配額至少留 40 kg。",
+     "燃料越少，等量燃料帶來的增速越大。先點兩次噴嘴，再用橙色閥設定末段增速。",
+     [["low"],["low"],["cutoff",360,206]],([m,v,...s])=>s.slice(0,3).filter(k=>k===2000).length===1&&
+       (s.length===4?m>=7.04&&v>470:m===7&&v>485),()=>[40,0,20]]);
   kit.studio.inquire("multistage-rocket",
     ["測試台可分別點火，兩級乾重 2 t、1 t，酬載 1 t。重現第一份故障紀錄，最後剩 4 t、兩槽都空，究竟發生了什麼事？",
      "兩級都能提供推力。用最後的總質量判斷空桶是否跟著酬載。",[["first"],["next"]],([a,b,k])=>!a&&!b&&!k],
@@ -4536,13 +5496,17 @@
      "點阻力切換鈕。金圈標示兩座光閘的目標動能，破折號表示車沒到達。兩處讀數相同，表示中間沒有耗能。",[["pad"],["in",164,137],["out",240,137]],([a,b,j])=>a===3&&b===5&&j===1,()=>[0,0,0]]);
   kit.studio.inquire("energy-track",
     ["讓第二峰高 3 m。車從靜止滑下，取 g＝9.8。調出發台使谷底速率為 7 m/s，觀察車能否上到第二峰。",
-     "從出發台滑到谷底，減少的重力位能全變成動能。叉號表示到不了第二峰。",[["start",55,120],["hill",365,104]],([h,k])=>h===2.5&&k===3,([h,k])=>[h,k,1,0,0]]);
+     "從出發台滑到谷底，減少的重力位能全變成動能。叉號表示到不了第二峰。",[["platform",55,120],["hill",365,104]],([h,k])=>h===2.5&&k===3,([h,k,i])=>i===2?[h,k,1,0,0,-1,-1]:[h,k,1,0,0]]);
   kit.studio.inquire("potential",
-    ["膠囊質量 0.5 kg。把壓板壓到 20 cm，選一根彈簧，讓金色預測點比放手位置高 80 cm。白線標出彈簧原長時的膠囊中心。",
-     "讀數 h 從白線量起。放手位置在白線下方，怎麼用壓縮量算出整段上升距離？",[["coil"],["coil"],["push",286,147]],([d,j])=>d===20&&j===2,s=>s]);
+    ["膠囊質量 0.5 kg。移動彈簧匣選一根彈簧，調壓板讓金點從放手處上升壓縮量 d 的四倍。記下總升幅。白線是彈簧原長時的膠囊中心。",
+     "讀數 h 從白線量起。放手位置在白線下方，怎麼用壓縮量算出整段上升距離？",[["magazine",442,171],["push",286,147]],([d,j,m])=>{
+       if(m!==-1)return d===20&&j===2;
+       const energy=.5*(1960/[20,8,10][j])*(d/100)**2;
+       return near(100*energy/(.5*g),4*d);
+     },s=>s[2]===-1?[s[0],s[1],10]:s]);
   kit.studio.inquire("conservative",
-    ["1 kg 貨物等速上升 3 m，拖曳板的阻力為 2 N。只走 7 m 繞行路線，用有、無拖曳板各運送一次。比較搬運功之差。",
-     "切換拖曳板後必須再次點路徑。兩次走同一路才可隔離阻力效果。",[["detour"],["shoe"],["detour"]],([m])=>(m&10)===10&&!(m&5),()=>[0,1,0]]);
+    ["選一條路，點它把 1 kg 貨物等速升高 3 m。拖動下方滑座，在同一路上比較無拖板（−）和任一拖板的搬運功。各拖板的阻力固定。",
+     "路長相同的兩次量測，功的差值代表什麼？換算成每公尺要多做多少功。",[["detour"],["lining",324,209],["detour"]],([m,,,pad])=>pad==null?(m&10)===10&&!(m&5):(m&5)===5||(m&10)===10,()=>[0,1,0]]);
   kit.studio.inquire("work-angle",
     ["箱子先向右再向上移動。分別旋轉兩支 10 N 的力箭頭，讓它們各自做零功。",
      "把拉力從順著路徑轉到逆著路徑，分別看兩個讀數在哪裡變號。",[["east",130,84],["north",405,120]],([a,b])=>near(cos(rad(a)),0)&&near(sin(rad(b)),0),()=>[0,0,0,0,0,1,1,1]]);
@@ -4550,8 +5514,12 @@
     ["兩台貨梯各等速工作 2 秒。重貨先出發，輕貨恰在第 4 秒完工。讓任務重疊半秒，再把頂部取樣線拖到重疊區正中量功率。",
      "兩個任務都長 2 秒。從最後完成時間倒推，功率表要同時穿過兩段色條。",[["small",285,65],["large",165,125],["probe",305,23]],([a,b,t])=>a===2&&b===.5&&t===2.25,()=>[50,0,0]]);
   kit.studio.inquire("friction-thermal",
-    ["2 kg 木塊滑過三段各 1 m 的水平跑道。先做一個有局部過熱的例子。總熱量仍為 19.6 J，但中央段產生其中四分之三。",
-     "改變中央的摩擦係數，讓它先達目標占比，再把餘量分給兩側。",[["s1"],["s1"],["s1"],["s2"]],([a,b,c])=>b===3&&a+c===1,([a,b,c])=>[a,b,c,150]]);
+    ["四隻滑腳平均分擔 2 kg 木塊的重量。上下移動貼片匣，在各長 1 m 的三段分配粗糙滑道。總生熱 19.6 J，中央占 ¾。把木塊停在中央段累積產熱 6～9 J 處，存為警報值。",
+     "粗糙滑道的動摩擦係數是 1，其餘光滑。每多一片，該段平均摩擦係數增加 0.25。局部讀數由每段左端重新起算。",
+     [["rack1",254,141],["rack2",394,167],["scan",240,69]],([a,b,c,t,scan])=>{
+       const heat=b*.5*g*(t/100-1);
+       return b===3&&a+c===1&&(!scan||heat>=6&&heat<=9);
+     },([a,b,c])=>[a,b,c,150]]);
   kit.studio.inquire("energy-forms",
     ["用效率較高的燈泡，讓機械能是光能的 6 倍。比較兩邊實際分到的能量。",
      "輸出量的比例和輸入量的比例不同，要分別乘上兩種效率。",[["bulb"],["split",154,157]],([m,j])=>j===1&&m===75,([m,j])=>[m/25,(100-m)/5,j]]);
@@ -4581,11 +5549,11 @@
     ["轉盤從靜止出發，轉動慣量 2 kg·m²，每拍 1 秒。用三拍讓轉盤剛好轉過 7 rad，結束時仍以正向 2 rad/s 轉動。注意指針跨過整圈。",
      "這次末速不為零。把較大的角速度安排在前段，觀察轉角累積。",[["plus"],["plus"],["minus"]],([a,w,...z])=>z.length===3&&a===7&&w===2,()=>[1,0]]);
   kit.studio.inquire("vertical-circle",
-    ["球質量 0.5 kg，g＝9.8。固定直徑為 2 m，找出頂端張力恰為零、繩子剛好還能繃直的底部起速。",
-     "叉號代表繩鬆或折返。從足以繞圈的速度逐格減小，找張力為零的界線。",[["cord",235,119],["launch",359,174]],([r,v])=>r===1&&v===7,s=>s]);
+    ["球質量 0.5 kg，g＝9.8。從三個金色扣孔中選一個，再調底部起速，找到頂端張力恰為零、繩子剛好繃直的臨界狀態。",
+     "叉號代表繩鬆或折返。從足以繞圈的速度逐格減小，找張力為零的界線。",[["knot",235,119],["launch",359,174]],([r,v,k])=>k===2?near(v*v/r,49):r===1&&v===7,s=>s[2]===2?[s[0],s[1],0,n(s[1]+.4)]:s]);
   kit.studio.inquire("banked-curve",
-    ["車速 14 m/s，彎道無摩擦。先把兩個彎道做成相同坡角，讓急彎的向心加速度誤差小於 0.1 m/s²。緩彎的誤差方向呢？",
-     "同速時較小半徑需要較大的向心加速度。兩處角度要先相同。",[["broad",163,61],["tight",397,61]],([a,b])=>a===b&&abs(g*Math.tan(rad(b))-9.8)<.1,()=>[160,20,0]]);
+    ["自選試駛速率。兩彎無摩擦，抬兩處外緣到相同坡角，使急彎向心加速度誤差小於 0.1 m/s²。相同速率進緩彎會怎樣？",
+     "同速時較小半徑需要較大的向心加速度。兩處角度要先相同。",[["broad",163,61],["tight",397,61]],([a,b,v=14])=>a===b&&abs(g*Math.tan(rad(b))-v**2/20)<.1,()=>[160,20,0]]);
   kit.studio.inquire("rotation-dynamics",
     ["水平空輪的轉動慣量為 1 kg·m²，每顆配重 1 kg。用兩顆配重平衡質心，並讓角速度在相同力矩下盡可能大。",
      "先選對稱孔位。配重距離軸越近，增加的轉動慣量越少。",[["innerL"],["innerR"]],([m])=>m===6],
@@ -4595,8 +5563,9 @@
     ["各記下兩側的平衡值，再用游標標出單邊引力訊號的大小。",
      "兩次讀值相減會去除零偏，但也會把引力訊號放大一倍。",[["log"],["flip"],["log"],["zero",335,188]],([d,m,v])=>m===3&&v===7,s=>s]);
   kit.studio.inquire("kepler-orbits",
-    ["拖動近日點和遠日點，使彗星每 8 年回歸一次，且近日點速率低於遠日點速率的兩倍。白點記錄等時間隔的位置。",
-     "半長軸 a 是兩個距離的平均值。以年和天文單位計算，T² = a³。保持長軸不變再比較速率。",[["peri",90,120],["apo",266,120]],([p,q])=>p+q===8&&q/p<2,s=>s]);
+    ["太陽是橢圓的一個焦點。移另一枚焦點釘，用筆尖拉繩調長度。讓彗星每 8 年回歸，近日點速率低於遠日點速率的兩倍。白點是等時取樣。",
+     "沿弧移筆尖，兩段繩長的和是 2a。若繩長不變，只移動另一枚釘，週期和兩端速率比各自怎麼變？",
+     [["tack",200,120],["string",178,35]],([p,q])=>p+q===8&&q/p<2,s=>s.slice(0,2)]);
   kit.studio.inquire("satellite-orbit",
     ["從地心距離 7000 km 的圓軌道出發，調遠地點到 12100 ± 50 km。滑行抵達後再補速，與當地圓軌道速率差小於 0.005 km/s。",
      "第一次點火決定遠地點。滑行後，綠線預覽第二次點火的結果。兩端地心距離接近時，軌道就接近圓形。",[["kick",353,85],["coast"],["round",317,175]],([p,q,k])=>{

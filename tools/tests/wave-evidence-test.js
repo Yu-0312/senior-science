@@ -22,7 +22,14 @@ function lab(id,check){
     return {...frame,forms,labels};
   }
   const go=(state,...actions)=>actions.reduce((s,a)=>{
-    const next=S.act(S.frame(spec,s),a);
+    const live=S.frame(spec,s);
+    let next=S.act(live,a);
+    if(live.legacyControls.has(a[0])){
+      const archive={"viscosity-reynolds":["ink"],"dispersion":["left","right"],"fiber-optics":["coat","loss"],"lens-focal-measurement":["pin"]};
+      assert(archive[id]?.includes(a[0]),id+" unexpected legacy control");
+      assert.equal(next,null,id+" replay command leaked");
+      next=S.history({...spec,initial:s},[a])[1]?.state;
+    }
     assert(next,id+" unavailable "+a);
     return next;
   },state);

@@ -22,6 +22,8 @@ async function check(browser){
   await q("#q").fill("no experiment here");
   assert.equal(await q("article").isVisible(),false);
   await q("#menu button").first().click();
+  await q("#q").fill("光電閘　ＰＥＮＤＵＬＵＭ");
+  assert.equal(await q('#menu [data-id="pendulum"]').count(),1);
   await q("#q").fill("projectile");
   await q("#menu button").first().click();
   await q("#q").fill("");
@@ -63,10 +65,10 @@ async function check(browser){
       const S=ProbeLab.studio,s=S.labs.get(id);
       const history=S.history(s,s.example);
       $('#menu button[data-id="'+id+'"]').click();
-      function verify(k){
+      function verify(k,slug=k){
         const box=$("#solid"),canvas=$("#solid canvas"),state=history[k].state;
         if(!canvas?.width||box.dataset.id!==id||box.dataset.node!==String(k))throw Error(id+" empty model "+k);
-        if(!$("#teacher").href.endsWith("#"+id+"/demo/"+k)||!$("#student").href.endsWith("#"+id+"/studio"))throw Error(id+" wrong link");
+        if(!$("#teacher").href.endsWith("#"+id+"/demo/"+slug)||!$("#student").href.endsWith("#"+id+"/studio"))throw Error(id+" wrong link");
         if(!$("#read").textContent.endsWith(S.frame(s,state).reading))throw Error(id+" wrong record "+k);
         if($("#evidence").textContent!==s.question)throw Error(id+" question");
         if(document.documentElement.scrollWidth>innerWidth+2)throw Error(id+" exceeds viewport "+k);
@@ -79,7 +81,7 @@ async function check(browser){
       if($("#chapters").children.length!==s.chapters.length)throw Error("chapter count");
       for(const [i,b] of [...$("#chapters").children].entries()){
         b.click();
-        verify(history.findIndex(row=>(row.state.prior?.length||0)===i));
+        verify(history.findIndex(row=>(row.state.prior?.length||0)===i),"chapter-"+(i+1));
         if(b.getAttribute("aria-current")!=="true")throw Error(id+" stage "+i);
       }
       if(!chaptersOnly)for(const [i,b] of [...$("#nodes").children].entries()){

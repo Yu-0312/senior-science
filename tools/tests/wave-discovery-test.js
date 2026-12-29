@@ -11,7 +11,14 @@ function lab(id,probe){
   const start=spec.initial,final=path.find(s=>s.state.prior.length===spec.stages.length-1).state;
   const view=s=>S.frame(spec,s),won=s=>view(s).won;
   const go=(s,...actions)=>actions.reduce((state,action)=>{
-    const next=S.act(view(state),action);
+    const live=view(state);
+    let next=S.act(live,action);
+    if(live.legacyControls.has(action[0])){
+      const archive={"pendulum-measure-g":["clock"],"thin-film":["blade","turn"],"fiber-optics":["coat","loss"]};
+      assert(archive[id]?.includes(action[0]),id+" unexpected legacy control");
+      assert.equal(next,null,id+" replay command leaked");
+      next=S.history({...spec,initial:state},[action])[1]?.state;
+    }
     assert(next,id+" unavailable "+JSON.stringify(action));
     return next;
   },s);

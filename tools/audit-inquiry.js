@@ -59,7 +59,7 @@ const rows=catalog.filter(([id])=>!only||only.includes(id)).map(([id,topic,unit]
     }
     for(let i=0;i<6;i++){
       const c=choices[rand(choices.length)],a=sample(c,parts.find(p=>p.key===c.key));
-      const next=S.act(view,a);
+      const next=S.act(view,c.align?[c.key,...S.pointer(c,a.slice(1))]:a);
       if(!next)throw Error(id+" invalid "+a);
       if(i===5||JSON.stringify(next)!==state)return next;
     }
