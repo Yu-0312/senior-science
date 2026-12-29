@@ -73,6 +73,16 @@ struct DarkMeter {
         scrub = percent.map { min(100, max(0, $0)) }
     }
 
+    /// Read the current frame at activation time. A keyboard shortcut can
+    /// outlive the particular frame that supplied its visible button label.
+    mutating func swapPass() -> String? {
+        guard opened, let step = scrub, Self.outcome(.sodium, at: dial) == .returned else { return nil }
+        let flight = Flight(energy: Self.beam(.sodium, .blue).maximumEnergy, barrier: dial.volts)
+        let next = flight.otherPass(at: step) ?? 25
+        inspect(at: next)
+        return "\(next) percent. " + flight.annotation(next)
+    }
+
     init(emitter: Channel = Bool.random() ? .a : .b) {
         self.emitter = emitter
         shots = [Self.observe(dial, emitter)]
@@ -162,6 +172,12 @@ struct DarkMeter {
         if dial.ticks == 0 { return "With no brake, the electron crosses the gap at constant speed. Its kinetic energy stays the same." }
         if Self.outcome(.sodium, at: dial) == .crossed {
             return "The electric force slows the outgoing electron. It reaches the collector with kinetic energy left. Try raising the voltage."
+        }
+        if scrub==50 {
+            return "The electron stops here for an instant. The electric force still acts, so it accelerates back toward the plate."
+        }
+        if scrub != nil {
+            return "Try Other pass. The arrow shows velocity. What changes when the electron returns to this same spot? Compare its kinetic energy."
         }
         return "The electric force slows the outgoing electron. At 50% of this flight its kinetic energy is zero. Then it accelerates back to the plate."
     }

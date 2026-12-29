@@ -889,6 +889,93 @@ extension ThresholdTests {
         XCTAssertEqual(lab.shots.count,2)
     }
 
+    func testTraceUsesProjectionAndNeverCrossesTheTurningPoint() throws {
+        let energy=DarkMeter.beam(.sodium,.blue).maximumEnergy
+        for camera in [BenchCamera(),.section,.detail,
+                       BenchCamera(yaw:42,elevation:24),BenchCamera(yaw:-42,elevation:-15)] {
+            let view=BenchProjection(CGSize(width:465,height:85),camera)
+            for ticks in [0,7,39,40,60,80] {
+                let flight=Flight(energy:energy,barrier:Double(ticks)/100)
+                func point(_ step:Int)->CGPoint {
+                    let q=FlightDrag.head(step,flight,view)
+                    return CGPoint(x:q.x+4,y:q.y-7)
+                }
+                XCTAssertNil(FlightDrag(CGPoint(x:0,y:0),percent:0,flight:flight,projection:view))
+                var drag=try XCTUnwrap(FlightDrag(point(0),percent:0,flight:flight,projection:view))
+                for step in 0...100 {
+                    let instant=drag.seek(point(step))
+                    XCTAssertEqual(instant,step)
+                    let v=flight.velocityFraction(at:step)
+                    XCTAssertEqual(energy*v*v,flight.kineticEnergy(Double(step)/100),accuracy:1e-12)
+                    if let other=flight.otherPass(at:step) {
+                        XCTAssertEqual(flight.otherPass(at:other),step)
+                        XCTAssertEqual(v,-flight.velocityFraction(at:other),accuracy:1e-12)
+                        XCTAssertEqual(flight.position(Double(step)/100),flight.position(Double(other)/100),accuracy:1e-12)
+                    } else {
+                        XCTAssertTrue(step==50 || ticks<40)
+                    }
+                }
+                if ticks>=40 {
+                    var reverse=try XCTUnwrap(FlightDrag(point(92),percent:92,flight:flight,projection:view))
+                    for n in (0...92).reversed() { XCTAssertEqual(reverse.seek(point(n)),n) }
+                    var stop=try XCTUnwrap(FlightDrag(point(25),percent:25,flight:flight,projection:view))
+                    let far=view.screen(InstrumentPoint(235))
+                    XCTAssertEqual(stop.seek(far),50)
+                    XCTAssertEqual(stop.seek(far),50)
+                    XCTAssertEqual(stop.seek(point(75)),75)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testTracingOnePositionInBothDirections() throws {
+        var lab=DarkMeter(emitter:.b)
+        lab.setVoltage(0)
+        XCTAssertTrue(lab.pulse())
+        lab.diagnose(.b)
+        let shots=lab.shots
+        let size=CGSize(width:900,height:610)
+        for tick in [80,40,39] {
+            lab.setVoltage(tick)
+            for p in [25,50,75] {
+                lab.inspect(at:p)
+                XCTAssertEqual(lab.shots,shots)
+                XCTAssertEqual(lab.tube(.b).preview,tick != 80)
+                let view=LabView(mode:.dark,detector:lab).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
+                try capture(view,size:size,name:"Trace-\(tick)-\(p)")
+            }
+        }
+    }
+
+    func testRepeatedPassChangesUseTheLatestTime() {
+        var lab = DarkMeter(emitter: .a)
+        XCTAssertNil(lab.swapPass())
+        lab.setVoltage(0)
+        XCTAssertTrue(lab.pulse())
+        lab.diagnose(.a)
+        let shots = lab.shots
+        for tick in [80, 40, 39, 0] {
+            lab.inspect(at: nil)
+            lab.setVoltage(tick)
+            XCTAssertNil(lab.swapPass())
+            for step in 0...100 {
+                lab.inspect(at: step)
+                if tick < 40 {
+                    XCTAssertNil(lab.swapPass())
+                    XCTAssertEqual(lab.scrub, step)
+                } else {
+                    let next = step == 50 ? 25 : 100 - step
+                    XCTAssertTrue(lab.swapPass()?.hasPrefix("\(next) percent.") == true)
+                    XCTAssertEqual(lab.scrub, next)
+                    XCTAssertNotNil(lab.swapPass())
+                    XCTAssertEqual(lab.scrub, 100 - next)
+                }
+                XCTAssertEqual(lab.shots, shots)
+            }
+        }
+    }
+
     func testFlightEnergyIsConserved() {
         let k=DarkMeter.beam(.sodium,.blue).maximumEnergy
         for i in 0...80 {
@@ -2326,5 +2413,73 @@ extension ThresholdTests {
         shutter.toggle(manual:true)
         XCTAssertTrue(shutter.complete)
         XCTAssertEqual(frame.electrons(through:shutter),frame.electrons)
+    }
+}
+
+extension ThresholdTests {
+    func testSupplyBandTracksBothLimitsWithoutShiftingTheGrabPoint() throws {
+        var tested=0
+        for wave in Beacon.wavelengths {
+            var r=Beacon(wavelength:wave,slots:[0,5])
+            let top=Int((Beam.hc/Double(wave)-2.30)*100)
+            for tick in [39,40,top,top+1] {
+                XCTAssertNil(r.supply)
+                r.move(tick)
+                XCTAssertTrue(r.scan())
+            }
+            let d=(top-40)/2
+            let saved=r.scans
+            for center in d...(80-d) {
+                var attempt=r
+                attempt.move(center)
+                let band=try XCTUnwrap(attempt.supply)
+                XCTAssertEqual(band.span,40...top)
+                XCTAssertEqual(band.low,center-d)
+                XCTAssertEqual(band.high,center+d)
+                XCTAssertTrue(band.reading.contains(DarkMeter.volts(center)))
+                XCTAssertTrue(band.reading.contains(band.endpoints))
+                for point in [band.low,center,band.high] {
+                    let x=Double(point)
+                    for delta in [-110,-6,0,1,21,110] {
+                        XCTAssertEqual(band.shifted(start:x,now:x+Double(delta)),min(80-d,max(d,center+delta)))
+                    }
+                }
+                XCTAssertEqual(band.shifted(start:.nan,now:50),center)
+                XCTAssertEqual(band.shifted(start:20,now:.infinity),center)
+                for stop in [0,80] where stop<band.low || stop>band.high {
+                    XCTAssertEqual(band.shifted(start:Double(stop),now:Double(stop)),stop==0 ? d : 80-d)
+                }
+                XCTAssertNil(attempt.stress)
+                XCTAssertEqual(saved,attempt.scans)
+                XCTAssertTrue(attempt.test())
+                XCTAssertEqual(attempt.stress?.lower.ticks,band.low)
+                XCTAssertEqual(attempt.stress?.upper.ticks,band.high)
+                XCTAssertEqual(attempt.step == .finished,band.low>=40 && band.high<=top)
+                tested+=1
+            }
+        }
+        XCTAssertGreaterThan(tested,140)
+    }
+
+    func testOnePixelAndOneElectronRemainSingular() throws {
+        var r=Beacon(wavelength:410,slots:[2,6])
+        for tick in [39,40,72,73] { r.move(tick);XCTAssertTrue(r.scan()) }
+        r.move(56)
+        XCTAssertTrue(r.test())
+        let data=try XCTUnwrap(LightMessage.Calibration(r))
+        var source=LightMessage()
+        source.stop = .low
+        source.replace(with:1)
+        var read=LightMessage.Sweep()
+        read.toggle(manual:false)
+        XCTAssertEqual(source.frame(data).spokenProgress(read),"1 of 1 pixel lit. 1 electron.")
+        read.advance()
+        XCTAssertEqual(source.frame(data).spokenProgress(read),"1 of 2 pixels lit. 1 electron.")
+        let lines=try XCTUnwrap(source.snapshot(data)).summary
+        XCTAssertTrue(lines.contains("1 violet pixel at 410 nm"))
+        XCTAssertTrue(lines.contains("1 lit · 1 electron\n"))
+        XCTAssertTrue(lines.contains("0 lit · 0 electrons"))
+        source.replace(with:UInt64.max-1)
+        XCTAssertTrue(try XCTUnwrap(source.snapshot(data)).summary.contains("1 blue pixel at 460 nm"))
     }
 }

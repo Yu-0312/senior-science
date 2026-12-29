@@ -64,6 +64,8 @@ struct FlightView: View {
     @Binding var camera: BenchCamera
     let inspect: (Int)->Void
     @State private var origin: BenchCamera?
+    @State private var trace: FlightDrag?
+    @GestureState private var dragging=false
     @State private var playback = FlightPlayback()
     @Environment(\.scenePhase) private var scene
 
@@ -76,6 +78,9 @@ struct FlightView: View {
                 channel(.a, phase, aperture)
                 channel(.b, phase, aperture)
             }
+        }
+        .onChange(of:dragging) { _,down in
+            if !down { origin=nil; trace=nil }
         }
         .onChange(of:input,initial:true) { _,next in
             playback.update(next,at:Date())
@@ -105,13 +110,37 @@ struct FlightView: View {
             }.accessibilityHidden(true)
             GeometryReader { proxy in
                 VacuumTube(tube:tube,phase:phase,scrub:lab.scrub,camera:camera,viewSize:proxy.size,aperture:aperture)
+                    .overlay {
+                        if let percent=lab.scrub, let flight=tube.flight {
+                            FlightCursor(flight:flight,percent:percent,camera:camera)
+                        }
+                    }
                     .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance:2).onChanged { value in
-                        if origin == nil { origin=camera }
-                        camera=(origin ?? camera).rotated(by:value.translation,in:proxy.size)
-                    }.onEnded { _ in origin=nil })
+                    .gesture(DragGesture(minimumDistance:2)
+                        .updating($dragging) { _,active,_ in active=true }
+                        .onChanged { value in
+                            if origin==nil,trace==nil {
+                                if let percent=lab.scrub,let flight=tube.flight {
+                                    trace=FlightDrag(value.startLocation,percent:percent,flight:flight,
+                                                     projection:BenchProjection(proxy.size,camera))
+                                }
+                                if trace==nil { origin=camera }
+                            }
+                            if var drag=trace {
+                                let next=drag.seek(value.location)
+                                trace=drag
+                                if lab.scrub != next { inspect(next) }
+                            } else if let origin {
+                                camera=origin.rotated(by:value.translation,in:proxy.size)
+                            }
+                        }.onEnded { value in
+                            if var drag=trace { inspect(drag.seek(value.location)) }
+                            origin=nil; trace=nil
+                        })
                     .onTapGesture(count:2) { camera=BenchCamera() }
-                    .help("Drag either tube to turn both. Double-click to centre the camera.")
+                    .help(lab.scrub != nil && tube.flight != nil ?
+                          "Drag the electron to seek. Drag the housing to rotate the tubes." :
+                          "Drag either tube to turn both. Double-click to centre the camera.")
             }.frame(minHeight:magnified ? 65 : 74)
             if metal != nil {
                 HStack(spacing:7) {
@@ -185,5 +214,104 @@ struct MeshGauge: View {
         .contentShape(Rectangle())
         .accessibilityElement(children:.ignore)
         .accessibilityLabel(detail.description)
+    }
+}
+
+/// Seek along the projected electron path. A returning electron crosses
+/// most positions twice. Stay on the selected leg until the turn, then
+/// let the hand follow the electron back to its source.
+struct FlightDrag {
+    let flight: Flight
+    let projection: BenchProjection
+    let offset: CGVector
+    private(set) var returning: Bool
+    private var crossedTurn = false
+    private var reverses: Bool { flight.energy <= flight.barrier }
+
+    static func head(_ percent: Int, _ flight: Flight, _ view: BenchProjection) -> CGPoint {
+        let fraction=flight.position(Double(percent)/100)
+        return view.screen(InstrumentPoint(FlightProbe.coordinate(fraction)))
+    }
+    init?(_ location: CGPoint, percent: Int, flight: Flight, projection: BenchProjection) {
+        guard flight.energy > 0, location.x.isFinite, location.y.isFinite else { return nil }
+        let head=Self.head(percent,flight,projection)
+        let delta=CGVector(dx:head.x-location.x,dy:head.y-location.y)
+        // The two handles attached to the particle move along with it.
+        guard hypot(delta.dx,delta.dy) <= 23 else { return nil }
+        self.flight=flight
+        self.projection=projection
+        self.offset=delta
+        self.returning=flight.energy <= flight.barrier && percent>=50
+        self.crossedTurn=percent==50
+    }
+
+    mutating func seek(_ location: CGPoint) -> Int {
+        // The keyboard and the on-tube control have 101 identical frames.
+        // Compare in screen space so that both rotation and perspective
+        // change the touch positions without changing the stored reading.
+        var best=0, distance=CGFloat.infinity
+        for step in 0...flight.closestTime {
+            let p=Self.head(step,flight,projection)
+            let d=hypot(p.x-location.x-offset.dx,p.y-location.y-offset.dy)
+            if d<distance { distance=d; best=step }
+        }
+        if reverses && best==50 && !crossedTurn {
+            returning.toggle()
+            crossedTurn=true
+        }
+        return returning ? 100-best : best
+    }
+}
+
+extension Flight {
+    func otherPass(at percent: Int) -> Int? {
+        guard energy>0, energy<=barrier, (0...100).contains(percent), percent != 50 else { return nil }
+        return 100-percent
+    }
+    /// Arrow lengths on the playback rail are relative to launch speed.
+    func velocityFraction(at percent: Int) -> Double {
+        guard energy>0 else { return 0 }
+        let t=Double(max(0,min(100,percent)))/100
+        if energy<=barrier { return 1-2*t }
+        return sqrt(kineticEnergy(t)/energy)
+    }
+}
+
+private struct FlightCursor: View {
+    let flight: Flight
+    let percent: Int
+    let camera: BenchCamera
+
+    var body: some View {
+        Canvas { g,size in
+            let view=BenchProjection(size,camera)
+            let head=FlightDrag.head(percent,flight,view)
+            let axis=FlightProbe.axis(in:view,returning:false)
+            func p(_ x:CGFloat,_ y:CGFloat)->CGPoint {
+                CGPoint(x:head.x+x*axis.dx-y*axis.dy,y:head.y+x*axis.dy+y*axis.dx)
+            }
+            func mark(_ pts:[CGPoint],_ color:Color,_ width:CGFloat=1.8) {
+                var path=Path()
+                path.addLines(pts)
+                g.stroke(path,with:.color(.ink.opacity(0.86)),style:StrokeStyle(lineWidth:width+2,lineCap:.round,lineJoin:.round))
+                g.stroke(path,with:.color(color),style:StrokeStyle(lineWidth:width,lineCap:.round,lineJoin:.round))
+            }
+            // Two white chevrons sit above and below the particle. They
+            // never enlarge the luminous spot at the collector.
+            for d in [CGFloat(-1),1] {
+                mark([p(-4,d*15),p(0,d*11),p(4,d*15)],.white)
+            }
+            let f=flight.velocityFraction(at:percent)
+            let y: CGFloat=21
+            if abs(f)>0.000001 {
+                let sign:CGFloat=f>0 ? 1 : -1
+                let tip=42*CGFloat(f)
+                let length=min(5,abs(tip)*0.66)
+                mark([p(0,y),p(tip,y)],.sea,2)
+                mark([p(tip-sign*length,y-length*0.72),p(tip,y),p(tip-sign*length,y+length*0.72)],.sea)
+            } else {
+                mark([p(0,y-3),p(0,y+3)],.amber,2.3)
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }

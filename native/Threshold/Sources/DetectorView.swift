@@ -180,7 +180,7 @@ struct DetectorView: View {
                     Label("Inspect",systemImage:"plus.magnifyingglass")
                 }.foregroundStyle(Color.sea).keyboardShortcut("i",modifiers:[])
                     .help("Enlarge a tube and explore its parts (I)")
-                Text("Drag to turn").foregroundStyle(Color.secondaryInk)
+                Text(lab.scrub == nil ? "Drag to turn" : "Drag the electron").foregroundStyle(Color.secondaryInk)
                     .accessibilityLabel("Rotate both instruments").accessibilityValue(camera.description)
                 Spacer()
                 ForEach(["Angle","Section","Reverse"],id:\.self) { name in
@@ -194,16 +194,26 @@ struct DetectorView: View {
             HStack(spacing:9) {
                 if lab.opened {
                     if let percent=lab.scrub {
+                        let flight=Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:lab.dial.volts)
                         Text("\(percent)%").font(.callout.monospacedDigit()).frame(width:42,alignment:.leading)
                         Slider(value:Binding(get:{Double(percent)},set:{lab.inspect(at:Int($0.rounded()))}),in:0...100,step:1)
                             .accessibilityLabel("Time in one flight")
-                            .accessibilityValue("\(percent) percent. " + Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:lab.dial.volts).annotation(percent))
+                            .accessibilityValue("\(percent) percent. " + flight.annotation(percent))
+                        if flight.energy<=flight.barrier {
+                            let other=flight.otherPass(at:percent)
+                            Button(other == nil ? "Before turn" : "Other pass") {
+                                if let result = lab.swapPass() { announce(result) }
+                            }.buttonStyle(.borderless).foregroundStyle(Color.sea)
+                                .keyboardShortcut("j",modifiers:[])
+                                .help(other == nil ? "Rewind to 25% of the flight (J)" :
+                                    "Same place, opposite velocity. Visit \(other ?? 25)% of this flight (J)")
+                        }
                         Button { compare=true } label: {
                             Image(systemName:"chart.xyaxis.line")
                         }.buttonStyle(.borderless).keyboardShortcut("k",modifiers:[])
                             .accessibilityLabel("Compare recorded flights")
                             .help("Align the two closest recorded flights (K)")
-                        Button("Exit replay") { lab.inspect(at:nil) }.buttonStyle(.borderless)
+                        Button("Exit replay") { lab.inspect(at:nil) }.buttonStyle(.borderless).keyboardShortcut("f",modifiers:[])
                     } else {
                         Button { compare=true } label: {
                             Label("Compare flights",systemImage:"chart.xyaxis.line")
@@ -211,10 +221,14 @@ struct DetectorView: View {
                             .keyboardShortcut("k",modifiers:[])
                             .help("Compare your closest readings under the same 460 nm lamp (K)")
                         Spacer()
-                        Button { lab.inspect(at:50) } label: {
-                            Label(lab.current == nil ? "Preview flight" : "Scrub flight",systemImage:"timeline.selection")
+                        Button {
+                            let turn=DarkMeter.outcome(.sodium,at:lab.dial) == .returned
+                            lab.inspect(at:turn ? 25 : 50)
+                        } label: {
+                            Label(lab.current == nil ? "Preview flight" : "Trace electron",systemImage:"timeline.selection")
                         }.buttonStyle(.borderless).controlSize(.large)
-                            .help("Inspect the electron at any instant without adding a pulse")
+                            .keyboardShortcut("f",modifiers:[])
+                            .help("Drag the electron along its path without adding a pulse (F)")
                     }
                 } else {
                     Picker("Lamp",selection:Binding(get:{lab.dial.lamp},set:{lab.setLamp($0)})){

@@ -308,3 +308,38 @@ struct Beacon {
         return rows
     }
 }
+
+/// Only use limits the student bracketed on the meter. Supply settings
+/// are integer hundredths, so an odd-width measured interval can admit
+/// either of two adjacent centers. Testing still samples both endpoints.
+extension Beacon {
+    struct SupplyWindow: Equatable {
+        let span: ClosedRange<Int>
+        let center: Int
+        let drift: Int
+        var low:Int { center-drift }
+        var high:Int { center+drift }
+        var endpoints:String {
+            DarkMeter.volts(low)+" and "+DarkMeter.volts(high)
+        }
+        var reading:String {
+            "Center "+DarkMeter.volts(center)+". Limits "+endpoints +
+                ". Violet only from "+DarkMeter.volts(span.lowerBound)+" to "+DarkMeter.volts(span.upperBound)+"."
+        }
+
+        // Grab the strip anywhere without displacing the pointer. Selecting
+        // unoccupied track seeks directly to that center. Always measure
+        // subsequent movement from the start, including on reversal.
+        func shifted(start:Double,now:Double) -> Int {
+            guard start.isFinite,now.isFinite else { return center }
+            let held = start >= Double(low)-0.5 && start <= Double(high)+0.5
+            let next = held ? Double(center)+(now-start) : now
+            return Int(min(Double(80-drift),max(Double(drift),next)).rounded())
+        }
+    }
+
+    var supply:SupplyWindow? {
+        guard let span,let drift else { return nil }
+        return SupplyWindow(span:span,center:ticks,drift:drift)
+    }
+}

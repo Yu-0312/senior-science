@@ -8,6 +8,7 @@ struct ReceiverView: View {
     @State private var reviewing=false
     @State private var testingGreen=false
     @State private var writing=false
+    @FocusState private var dialFocused:Bool
     private var r: Beacon { lab.receiver }
     private var final: Bool { r.step == .finished }
     private var balancing: Bool { r.drift != nil }
@@ -176,7 +177,7 @@ struct ReceiverView: View {
                 Text("Supply drift   ± "+DarkMeter.volts(d)).bold().foregroundStyle(Color.sea)
             }
             if let stress=r.stress { Text(stress.feedback).foregroundStyle(Color.orange) }
-            else { Text("Fit the white outline inside the green range you measured.").foregroundStyle(Color.secondaryInk) }
+            else { Text("Slide the white band. Can you fit both ends inside the green range you measured?").foregroundStyle(Color.secondaryInk) }
         case .finished:
             Text("Pulses "+r.channelList+" survived at both supply limits.")
             BlueEvidence(rows:r.blueEvidence)
@@ -252,10 +253,16 @@ struct ReceiverView: View {
                         .disabled(r.ticks>=80-d).accessibilityLabel("Increase by 0.01 volts")
                 }
             }
-            EvidenceStrip(receiver:r,estimate:r.step == .ceiling ? r.estimate : nil)
-            if !final {
-                Slider(value:Binding(get:{Double(r.ticks)},set:{move(Int($0.rounded()))}),in:0...80,step:1)
-                    .accessibilityLabel("Voltage in hundredths of a volt").accessibilityValue(DarkMeter.volts(r.ticks))
+            if let supply=r.supply,!final {
+                SupplyTrack(setting:supply,move:move)
+            } else {
+                EvidenceStrip(receiver:r,estimate:r.step == .ceiling ? r.estimate : nil)
+                if !final {
+                    Slider(value:Binding(get:{Double(r.ticks)},set:{move(Int($0.rounded()))}),in:0...80,step:1)
+                        .focused($dialFocused)
+                        .onAppear { dialFocused=true }
+                        .accessibilityLabel("Voltage in hundredths of a volt").accessibilityValue(DarkMeter.volts(r.ticks))
+                }
             }
             HStack {
                 if let span=r.span {
@@ -367,6 +374,7 @@ private struct VioletRuler: View {
         }.padding(8).background(Color.ink,in:RoundedRectangle(cornerRadius:12))
             .overlay { RoundedRectangle(cornerRadius:12).stroke(violet.opacity(focused ? 1 : 0.35)) }
             .focusable().focused($focused).focusEffectDisabled()
+            .onAppear { focused=true }
             .onMoveCommand { key in
                 if key == .left || key == .right { set(value+(key == .left ? -1 : 1)) }
             }
@@ -406,5 +414,95 @@ private struct EvidenceStrip: View {
             let px=x(receiver.ticks)
             context.fill(Path(CGRect(x:px-1.5,y:0,width:3,height:size.height)),with:.color(.white))
         }.frame(height:26).accessibilityHidden(true)
+    }
+}
+
+/// Move the two extremes as a single fixed-width instrument. The measured
+/// span stays put. No new signals are inferred until both limits are tested.
+private struct SupplyTrack: View {
+    let setting:Beacon.SupplyWindow
+    let move:(Int)->Void
+    @State private var grip:Beacon.SupplyWindow?
+    @FocusState private var active:Bool
+
+    var body: some View {
+        GeometryReader { box in
+            let inset:CGFloat=13
+            let width=max(1,box.size.width-2*inset)
+            let x:(Int)->CGFloat={ inset+width*CGFloat($0)/80 }
+            let tick:(CGFloat)->Double={ Double(($0-inset)/width)*80 }
+            let left=x(setting.low),right=x(setting.high)
+            let lo=x(setting.span.lowerBound),hi=x(setting.span.upperBound)
+            ZStack(alignment:.topLeading) {
+                Canvas { c,size in
+                    // Inner ticks cost 0.01 V. Longer ticks mark every 0.10 V.
+                    let center=x(setting.center)
+                    let measured=CGRect(x:lo,y:49,width:hi-lo,height:12)
+                    c.fill(Path(roundedRect:measured,cornerRadius:3),with:.color(.sea.opacity(0.53)))
+                    for i in 0...80 {
+                        let major=i%10==0
+                        let tick=CGRect(x:x(i)-0.5,y:53,width:1,height:major ? 10 : 5)
+                        c.fill(Path(tick),with:.color(.white.opacity(major ? 0.75 : 0.42)))
+                    }
+                    for edge in [lo,hi] {
+                        c.fill(Path(CGRect(x:edge-1,y:45,width:2,height:18)),with:.color(.sea))
+                    }
+                    let band=Path(roundedRect:CGRect(x:left,y:27,width:right-left,height:15),cornerRadius:4)
+                    c.fill(band,with:.color(.white.opacity(0.18)))
+                    c.stroke(band,with:.color(.white),lineWidth:1.5)
+                    for edge in [left,right] {
+                        var wire=Path()
+                        wire.move(to:CGPoint(x:edge,y:22))
+                        wire.addLine(to:CGPoint(x:edge,y:60))
+                        c.stroke(wire,with:.color(.white.opacity(0.84)),style:StrokeStyle(lineWidth:1.25,dash:[3,2]))
+                        c.fill(Path(ellipseIn:CGRect(x:edge-3,y:31,width:6,height:6)),with:.color(.white))
+                    }
+                    c.fill(Path(roundedRect:CGRect(x:center-10,y:23,width:20,height:23),cornerRadius:6),
+                           with:.color(.white))
+                    for off in [-3,0,3] {
+                        c.fill(Path(CGRect(x:center+CGFloat(off)-0.6,y:29,width:1.2,height:11)),with:.color(.ink))
+                    }
+                }
+                ForEach([setting.low,setting.high],id:\.self) { n in
+                    Text(DarkMeter.volts(n))
+                        .font(.system(size:13,weight:.semibold,design:.monospaced))
+                        .fixedSize().position(x:min(box.size.width-32,max(32,x(n))),y:13)
+                        .allowsHitTesting(false)
+                }
+            }
+            .background(Color.ink,in:RoundedRectangle(cornerRadius:10))
+            .overlay { RoundedRectangle(cornerRadius:10).stroke(.white.opacity(active ? 0.7 : 0.1)) }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance:0)
+                .onChanged { event in
+                    active=true
+                    if grip == nil { grip=setting }
+                    let v=(grip ?? setting).shifted(start:tick(event.startLocation.x),now:tick(event.location.x))
+                    if v != setting.center { move(v) }
+                }
+                .onEnded { _ in grip=nil })
+        }
+        .frame(height:70)
+        .focusable().focused($active).focusEffectDisabled()
+        .onAppear { active=true }
+        .onMoveCommand { key in
+            switch key {
+            case .left,.down: move(setting.center-1)
+            case .right,.up: move(setting.center+1)
+            default: break
+            }
+        }
+        .help("Drag the white band or use the arrow keys to change the supply by 0.01 V.")
+        .accessibilityElement(children:.ignore)
+        .accessibilityLabel("Supply setting")
+        .accessibilityValue(setting.reading)
+        .accessibilityHint("Move both supply limits into the measured range. Each step changes the center by 0.01 volts.")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: move(setting.center+1)
+            case .decrement: move(setting.center-1)
+            @unknown default: break
+            }
+        }
     }
 }

@@ -49,7 +49,7 @@ struct ModelGuide: View {
             note("Plan a comparison",
                  "Each pulse tests both tubes together. Change one condition at a time. In Explain, press 1 or 2 to replay the two blue pulses with the brake on or off.")
             note("Once the tubes open",
-                 "Scrub a flight to trace the energy exchange. Compare flights aligns two recorded launches on one clock. Drag the time line to pin an instant for your report.")
+                 "Choose Trace electron. Drag the glowing point toward the mesh. The arrow shows velocity relative to launch speed. After the turn, drag back to the plate. Try Other pass to visit the same place at a different time.")
             note("Catch a returning electron",
                  "Press S on a recorded pulse and drag the ring. Press L to hear the contacts or R to replay silently. Can you make two clicks merge? Compare here holds the ring in place across two voltages.")
             note("Use your evidence",
@@ -108,6 +108,7 @@ struct ModelGuide: View {
             note("I    Inspect a tube", "Drag a tube to rotate. Double-click to reset. Select a part to learn what it does. After opening the tubes, press S on a recorded pulse to place the sensor.")
             note("E    Energy map", "In Mystery metal, explore the range between opposite readings.")
             note("B    Energy per photon", "In Guided lab, use 1–5 for the photon rate. Zoom to threshold to inspect the energy near the escape cost. This preview leaves your readings intact.")
+            note("F    Trace electron", "Enter or exit a replay without adding a pulse. Move through time with the slider. When the electron turns, press J to compare the two passes at one location.")
             note("T    Closest approach", "Select the small ruler beside the tube to pause the replay at its closest point to the mesh. The ruler magnifies the final 4% of the gap.")
             note("V    Violet prediction", "Switch between predicting a cutoff and changing the voltage. The draft stays separate until you save it. Scan to make a measurement.")
             note("G    Scan map", "In Receiver, drag or use the arrows to move between measured voltages. Check one pulse across scans. Before the supply test, choose Replay to revisit a reading.")

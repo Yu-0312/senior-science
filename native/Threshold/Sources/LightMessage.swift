@@ -41,6 +41,12 @@ struct LightMessage {
     static let heart: UInt64 = 0x00183C7EFFFF6624
     static let wave: UInt64 = 0x0060524989040600
     static let side=8
+    static func electronCount(_ n:Int) -> String {
+        "\(n) " + (n == 1 ? "electron" : "electrons")
+    }
+    static func pixelCount(_ n:Int,_ color:String) -> String {
+        "\(n) \(color) " + (n == 1 ? "pixel" : "pixels")
+    }
     private(set) var ink=heart
     private(set) var undo: [UInt64]=[]
     private(set) var cursor=27
@@ -146,6 +152,12 @@ struct LightMessage {
             let count=(violet & sweep.mask).nonzeroBitCount
             return row.violet*count+background*(sweep.shown-count)
         }
+        func spokenProgress(_ sweep:Sweep) -> String {
+            let n=(received & sweep.mask).nonzeroBitCount
+            let noun=sweep.shown==1 ? "pixel" : "pixels"
+            return "\(n) of \(sweep.shown) \(noun) lit. " +
+                LightMessage.electronCount(electrons(through:sweep)) + "."
+        }
         func probe(_ i:Int) -> String {
             guard (0..<64).contains(i) else { return "" }
             let address=String(Array("ABCDEFGH")[i%8])+String(i/8+1)
@@ -179,8 +191,10 @@ struct LightMessage {
         var summary: String {
             let n=frames[0].violet.nonzeroBitCount
             return "Light message · 8 × 8 model from my readings\n" +
-                "\(n) violet pixels at \(wavelength) nm · \(64-n) blue pixels at 460 nm, \(frames[0].bright ? 5 : 1)×\n" +
-                frames.map { "\($0.row.voltage) · \($0.lit) lit · \($0.electrons) electrons" }.joined(separator:"\n")
+                LightMessage.pixelCount(n,"violet") + " at \(wavelength) nm · " +
+                LightMessage.pixelCount(64-n,"blue") + " at 460 nm, \(frames[0].bright ? 5 : 1)×\n" +
+                frames.map { "\($0.row.voltage) · \($0.lit) lit · " +
+                    LightMessage.electronCount($0.electrons) }.joined(separator:"\n")
         }
         var pixels: [String] {
             (0..<8).map { y in

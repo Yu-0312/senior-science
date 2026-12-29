@@ -96,7 +96,7 @@ struct MessageView: View {
                         }
                         .help("Select a pixel or use the arrow keys to trace a flash. Space reads or pauses.")
                         .accessibilityElement(children:.ignore)
-                        .accessibilityLabel("Receiver. \(output.nonzeroBitCount) of \(sweep.shown) pixels lit. \(frame.electrons(through:sweep)) electrons.")
+                        .accessibilityLabel("Receiver. "+frame.spokenProgress(sweep))
                         .accessibilityValue(frame.spokenProbe(cell))
                         .accessibilityHint("Move through the received flashes. During a read, moving pauses the shutter.")
                         .accessibilityAdjustableAction { change in
@@ -110,7 +110,7 @@ struct MessageView: View {
                     HStack {
                         Text(frame.row.voltage).foregroundStyle(Color.sea)
                         Spacer()
-                        Text("\(frame.electrons(through:sweep)) electrons").foregroundStyle(Color.secondaryInk)
+                        Text(LightMessage.electronCount(frame.electrons(through:sweep))).foregroundStyle(Color.secondaryInk)
                     }
                 }.frame(width:246)
                 VStack(alignment:.leading,spacing:10) {
@@ -230,7 +230,14 @@ struct MessageView: View {
                 }
                 return .handled
             }
-            .accessibilityRepresentation {
+            // Keep the keyboard cursor on the sender. Representing the
+            // whole board as a single replacement Grid lets the last cell
+            // claim focus even when the pointer is in a different row.
+            .accessibilityElement(children:.contain)
+            .accessibilityLabel("Sender")
+            .accessibilityValue(frame.spokenProbe(draft.cursor))
+            .accessibilityHint("Use the arrow keys to move and Space to change a pixel.")
+            .accessibilityChildren {
                 Grid {
                     ForEach(0..<8,id:\.self) { row in
                         GridRow {
@@ -248,6 +255,7 @@ struct MessageView: View {
             sweep=LightMessage.Sweep()
             _=draft.begin(i)
         }
+            .accessibilityAddTraits(draft.cursor==i ? .isSelected : [])
             .accessibilityValue(frame.spokenProbe(i))
             .accessibilityHint("Switch color")
     }
