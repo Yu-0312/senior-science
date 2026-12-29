@@ -29,7 +29,27 @@
   const initial=spec=>spec.axes.map(a=>a.start);
   const valid=(spec,row)=>Array.isArray(row)&&row.length===spec.axes.length&&
     spec.axes.every((a,i)=>Number.isInteger(row[i])&&row[i]>=0&&row[i]<a.steps.length);
-  const key=(id,v)=>"field-v1-"+id+"-"+v;
+  // Read settings under their original physical schema. These labs now ask
+  // for different quantities, so a v1 index must never be used as v2 proof.
+  const revised=new Set([
+    "rotation","rocket-equation","truss-bridge","ticker-tape",
+    "table-hanger","friction-thermal","inertia","collision",
+    "banked-curve","multistage-rocket","two-rope-equilibrium","energy-forms",
+    "closed-circuit-emf","dc-motor","equipotential-mapping","cathode-ray-em",
+    "meter-loading","rutherford","circuit-sandbox","oscilloscope",
+    "ac-generator","antenna-resonance","terminal-velocity","standing-wave",
+    "reflection-boundary","apparent-weight","electrostatic-induction","rgb-color-mixing"
+  ]);
+  const previousKey=(id,v)=>"field-v1-"+id+"-"+v;
+  const key=(id,v)=>revised.has(id)?"field-v2-"+id+"-"+v:previousKey(id,v);
+  function previous(id,v){
+    if(!revised.has(id))return null;
+    try{
+      const raw=JSON.parse(localStorage.getItem(previousKey(id,v)));
+      if(Array.isArray(raw?.rows)&&(raw.rows.length||raw.pin||raw.proof))return raw;
+    }catch{}
+    return null;
+  }
   function read(spec,raw){
     const s={pick:initial(spec),rows:[],pin:null,proof:null};
     if(raw==null||typeof raw!=="object")return s;
@@ -92,7 +112,11 @@
         const other=kit.testPlan(spec,near);
         if(!other||other.ok)continue;
         const distance=spec.axes.reduce((sum,a,j)=>sum+Math.abs(a.start-near[j])/a.steps.length,0);
-        const cost=distance+(same(initial(spec),near)?pick.length:0);
+        // Prefer the variable named in the teacher's comparison prompt.
+        // Some tasks have several valid neighbors, including a calibration
+        // tick that would obscure the phenomenon under discussion.
+        const prefer=spec.focus!=null&&spec.focus!==i ? 2*pick.length : 0;
+        const cost=prefer+distance+(same(initial(spec),near)?pick.length:0);
         if(cost<score){score=cost;best={near,pass:pick.slice(),axis:i};}
       }
     }
@@ -119,5 +143,5 @@
   }
   kit.field=field;
   kit.fieldGuide=fieldGuide;
-  kit.fieldwork={labs,guides,hasSpace,initial,valid,key,same,read,measure,tested,grip,adjust,label,pair,limit,path,prepare};
+  kit.fieldwork={labs,guides,hasSpace,initial,valid,key,previous,same,read,measure,tested,grip,adjust,label,pair,limit,path,prepare};
 })(window.ProbeLab);

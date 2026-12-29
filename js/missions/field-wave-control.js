@@ -107,46 +107,54 @@
 
   kit.field("phase-change","用雙相變材料排出保溫時程",v=>{
     const [a,b,total,condition]=[[120,80,270,"高溫平台 90 s"],[100,160,310,"低溫平台 80 s"],[80,120,340,"兩平台等長"]][v];
-    const durations=(m,n)=>[m*a/40,m+n,n*b/40];
+    const durations=(m,n)=>[m*a/40,m+n,n*b/40],scale=395/(200+2.5*(a+b)),X=t=>62+scale*t;
     return {
       prompt:"兩液同溫，凝固點 60、40°C，潛熱 "+a+"、"+b+" J/g，比熱均 2 J/(g·K)。以 40 W 散熱，從初凝到全凝需 "+total+" s。"+condition+"。調質量。",
       hint:"平台持續時間看各自的凝固潛熱。從 60 降至 40°C 時，一份已凝固、一份仍是液體，兩份都要釋放降溫的熱量。",
       why:"多加一份材料會延長它的凝固平台，也會拖長兩平台之間的降溫時間。若只把散熱功率加倍，平台的溫度和時間會怎麼改變？",
-      axes:[{label:"60°C 材料（g）",choices:range(10,100,10),rail:true},{label:"40°C 材料（g）",choices:range(10,100,10),rail:true}],
-      gesture:"由下往上填兩支相變材料管，每層 10 g。開始冷卻後，右側顯示兩個平台和中間的斜段。",
+      axes:[{label:"60°C 材料（g）",choices:range(10,100,10),start:1,rail:true},{label:"40°C 材料（g）",choices:range(10,100,10),start:6,rail:true}],
+      gesture:"拖金、藍平台的右端調材料質量。左右拖斜段的白菱形，可保持總質量不變、兩管互換配額。冷卻後讀秒。",
       action:"冷卻凝固",
-      aim(x,y){return x<167?[x<86?0:1,pick((154-y)/13,10)]:null},
+      aim(x,y,_,g){
+        if(g.x<41||g.y<28||g.y>159)return null;
+        const [m,n]=g.values,[t,u]=durations(m,n),dt=(x-62)/scale;
+        if(g.y<72)return [0,pick(dt*4/a-1,10)];
+        if(g.y>113)return [1,pick((dt-t-m)/(10+b/4)-1,10)];
+        if(Math.abs(g.x-X(t+u/2))>32)return null;
+        // A translating ramp exchanges equal masses. The sensible-heat
+        // interval retains its width, while the two latent heats change.
+        const change=clamp(Math.round((x-g.x)*4/(a*scale)),Math.max(1-m/10,n/10-10),Math.min(10-m/10,n/10-1));
+        return [[0,m/10-1+change],[1,n/10-1-change]];
+      },
       judge([m,n]){
         const [t,u,w]=durations(m,n),aok=[t===90,w===80,t===w][v],ok=aok&&t+u+w===total;
         return [ok,"高溫、降溫、低溫各 "+[t,u,w].join("、")+" s，合計 "+(t+u+w)+" s。"+(ok?"平台和總時程吻合。":!aok?"先用每克潛熱和功率核對平台時長。":v===2?"兩平台已等長。維持質量比一起增減。":"指定平台正確。改另一管時，記得降溫斜段也會變長。")];
       },
       motion:{ms:3600,labels:["高溫材料開始凝固","追蹤平台與降溫","核對兩段凝固時間"]},
-      draw({L,C,R,W,P,blue,gold,steel,bg,mint,ink,dim},[m,n],tested,replay=1){
-        const [t,u,w]=durations(m,n),sum=t+u+w,X=d=>192+258*d/sum;
-        const elapsed=sum*replay;
+      draw({L,A,C,W,P,blue,gold,steel,bg,mint,ink,dim},[m,n],tested,replay=1){
+        const [t,u,w]=durations(m,n),sum=t+u+w,elapsed=sum*replay;
         const times=[Math.min(t,elapsed),clamp(elapsed-t,0,u),clamp(elapsed-t-u,0,w)];
-        [m,n].forEach((z,i)=>{
-          const x=47+75*i,c=i?blue:gold;
-          R(x-22,21,44,142,bg,dim,9);
-          for(let j=0;j<10;j++){
-            const y=149-j*13;
-            R(x-17,y,34,10,j<z/10?c:steel);
-            const solid=clamp(z/10*(i?times[2]/w:times[0]/t)-j,0,1);
-            if(tested&&solid>0)R(x-15,y+2,30*solid,6,ink);
-          }
-          W(x,180,i?"40°C":"60°C",c,17);
-        });
-        L(192,29,192,158,dim,2);L(192,158,452,158,dim,2);
-        L(192,52,452,52,steel,1.5,true);L(192,127,452,127,steel,1.5,true);
+        const h=52,l=132,z=X(t+u/2),c=tested?dim:ink;
+        W(105,16,m+" g",gold,18);W(390,16,n+" g",blue,18);
+        W(245,16,tested?(+elapsed.toFixed(1))+" s":"t = ? s",ink,18);
+        W(30,h,"60°C",gold,17);W(30,l,"40°C",blue,17);
+        L(62,33,62,159,dim,1.7);A(62,159,466,159,dim,1.7);
+        for(const y of [h,l])L(62,y,457,y,steel,1.5,true);
+        L(62,h,X(t),h,tested?steel:gold,5);
+        L(X(t),h,X(t+u),l,tested?steel:mint,3);
+        L(X(t+u),l,X(sum),l,tested?steel:blue,5);
         if(tested){
-          const y=52+75*times[1]/u;
-          L(192,52,X(times[0]),52,gold,5);
-          if(elapsed>t)L(X(t),52,X(t+times[1]),y,mint,4);
-          if(elapsed>t+u)L(X(t+u),127,X(elapsed),127,blue,5);
+          const y=h+(l-h)*times[1]/u;
+          L(62,h,X(times[0]),h,gold,5);
+          if(elapsed>t)L(X(t),h,X(t+times[1]),y,mint,4);
+          if(elapsed>t+u)L(X(t+u),l,X(elapsed),l,blue,5);
+          L(X(elapsed),y,X(elapsed),158,dim,1.5,true);
           C(X(elapsed),y,5,ink,bg);
-          W(318,25,(+elapsed.toFixed(1))+" s",ink,18);
-          times.forEach((v,i)=>W(239+81*i,180,Math.round(v)+" s",[gold,mint,blue][i],17));
-        }else W(320,88,"t = ?",dim,20);
+        }
+        C(X(t),h,7,"none",gold,3);C(X(sum),l,7,"none",blue,3);
+        P([[z-8,92],[z,84],[z+8,92],[z,100]],c,2,bg,true);
+        for(const sign of [-1,1])A(z+sign*11,92,z+sign*26,92,c,2);
+        times.forEach((s,i)=>W(104+137*i,180,tested?(+s.toFixed(1))+" s":"? s",[gold,mint,blue][i],17));
       }
     };
   });
@@ -155,8 +163,10 @@
   kit.field("viscosity-reynolds","替三路層流歧管配管",v=>{
     const [length,speed,ratio]=[[[1,2,4],.05,[4,32,1]],[[2,4,1],.08,[2,1,4]],[[4,2,1],.15,[8,1,2]]][v];
     const flow=ds=>ds.map((d,j)=>{
-      const u=speed*d*d/length[j];
-      return [u*d*d/4,1000*u*d];
+      // Use the integral coefficient in mm/s so half-step Reynolds readings
+      // do not slip below their rounding boundary.
+      const u=1000*speed*d*d/length[j];
+      return [u*d*d/4000,u*d];
     });
     const valid=r=>r.every(([q,re],j)=>re<2000&&Math.abs(q*ratio[0]-r[0][0]*ratio[j])<1e-8);
     return {
@@ -164,12 +174,20 @@
       hint:"流量取決於流速乘截面積，故正比 D⁴/L。先找符合比例的最小管組，再試著同比放大。雷諾數要用一致的長度單位。",
       why:"同壓差下擴大管徑，層流流量與雷諾數增加的次方不同。若把所有管長都加倍，保持原來壓差和管徑，流量比和雷諾數會怎樣變？",
       axes:length.map((l,j)=>({label:["A","B","C"][j]+"（mm）",choices:[1,2,3,4],start:2})),
-      gesture:"在三根並聯管的中心線上下拉開管壁。管長標於左側，圖中等寬排列。通液後右側顯示以層流估算的 Re。",
+      gesture:"把下排量規拖到管口選內徑，可沿管口橫掃多管，也能從單管拉向量規。通液後看各管速度剖面與 Re。",
       action:"三路通液",
       aim(x,y,_,g){
-        if(g.x<100||g.x>335)return null;
-        const i=pick((g.y-40)/60,3);
-        return [i,pick(Math.abs(y-40-i*60)/5.5-1,4)];
+        const pipe=x=>pick((x-80)/160,3),plug=x=>pick((x-60)/120,4);
+        if(g.y<134){
+          const i=pipe(g.x);
+          return [i,y>=134?plug(x):g.values[i]-1];
+        }
+        const d=plug(g.x),i=pipe(x);
+        // A deliberate sweep through the ports stamps several sockets.
+        // Sliding above their rims gives a reversible single-port preview.
+        if(!g.ports)g.ports=[];
+        if(Math.abs(y-64)<25&&Math.abs(x-45-160*i)<30)g.ports[i]=true;
+        return g.values.map((v,j)=>[j,(g.ports[j]||y<134&&i===j)?d:v-1]);
       },
       judge(ds){
         const r=flow(ds),laminar=r.every(v=>v[1]<2000);
@@ -177,29 +195,46 @@
           const sizes=ds.map(n=>n*d/ds[0]);
           return d>ds[0]&&sizes.every(x=>Number.isInteger(x)&&x<=4)&&valid(flow(sizes));
         });
-        return [ok,(!laminar?"層流估算 Re＝"+r.map(v=>F(v[1])).join("、")+"。至少一管超限，不能沿用這組層流流量。":"流量係數 "+r.map(z=>F(z[0])).join("、")+"（×π mL/s）。"+(ok?"比例正確，這是可用的最大流量。":!valid(r)?"把管徑的四次方除以各自管長，再比較比例。":"比例符合，還有整組放大的空間。"))];
+        return [ok,(!laminar?"層流估算 Re＝"+r.map(v=>v[1]).join("、")+"。至少一管超限，不能沿用這組層流流量。":"流量係數 "+r.map(z=>z[0]).join("、")+"（×π mL/s）。"+(ok?"比例正確，這是可用的最大流量。":!valid(r)?"把管徑的四次方除以各自管長，再比較比例。":"比例符合，還有整組放大的空間。"))];
       },
       motion:{ms:2950,labels:["由零壓差起算","比較管內速度分布","核對層流上限"]},
-      draw({L,A,R,W,C,blue,gold,mint,ink,dim,steel,bg,red},ds,tested,replay=1){
+      draw({L,P,R,W,C,blue,gold,mint,ink,dim,steel,bg,red},ds,tested,replay=1){
         const r=flow(ds),peak=Math.max(...ds.map((d,i)=>r[i][0]*4/(d*d)));
-        R(80,17,18,166,steel);R(326,17,18,166,steel);
         ds.forEach((d,i)=>{
-          const y=40+60*i,h=5.5*d,c=[blue,mint,gold][i],re=r[i][1]*(tested?replay:1);
-          R(98,y-h,228,2*h,c+"24",c,3);
-          L(103,y,321,y,dim,1.5,true);
-          for(const s of [-1,1])R(198,y+s*h-4,28,8,c,bg);
-          W(46,y,length[i]+" m",dim,17);
-          W(408,y,tested?F(re):"Ø "+d,tested&&re>=2000?red:c,18);
+          const x=45+160*i,y=64,h=5*d,c=[blue,mint,gold][i],re=r[i][1]*(tested?replay:1);
+          R(x-37,5,145,120,bg,steel,10);
+          W(x+35,19,"ABC"[i]+"   "+length[i]+" m",ink,17);
+          const tint=tested&&re>=2000?red:c;
+          C(x,y,28,steel,dim);C(x,y,h,bg,c,3);
+          L(x+29,y-h,x+100,y-h,c,2);L(x+29,y+h,x+100,y+h,c,2);
+          const cross=Math.min(4,h*.4);
+          L(x-cross,y,x+cross,y,dim,1.3);L(x,y-cross,x,y+cross,dim,1.3);
+          // Preserve exact half units at rest. A still-laminar replay
+          // reading must not round across the 2000 threshold.
+          const rounded=Math.round((re+1e-9)*10)/10,shown=re<2000&&rounded===2000?1999.9:rounded;
+          W(x+35,108,tested?"Re "+shown:"Ø "+d+" mm",tint,17);
           if(tested){
-            // Parabolic laminar profile, on a common scale. Red marks extrapolations.
-            const width=199*replay*r[i][0]*4/(d*d*peak);
-            for(const z of (d>1?[-.8,-.4,0,.4,.8]:[-.65,0,.65])){
-              const xx=111+width*(1-z*z),yy=y+h*z,tint=re>=2000?red:c;
-              if(re>=2000)L(111,yy,xx,yy,tint,1.6,true);
-              else A(111,yy,xx,yy,tint,d===1?1.5:2);
+            // The same speed scale applies to all profiles. Beyond the
+            // laminar limit the extrapolated profile is dashed in red.
+            const width=61*replay*r[i][0]*4/(d*d*peak);
+            const edge=z=>[x+33+width*(1-z*z),y+h*z];
+            if(re<2000)P(line(26,u=>edge(2*u-1)),tint,1.6,tint+"1a",true);
+            for(const z of (d>1?[-.65,0,.65]:[0])){
+              const [xx,yy]=edge(z);
+              L(x+33,yy,xx,yy,tint,1.65,re>=2000);
+              if(width>10&&re<2000){
+                const tip=Math.min(3,h*.36);
+                P([[xx-2*tip,yy-tip],[xx,yy],[xx-2*tip,yy+tip]],tint,1.3);
+              }
             }
-          }
+          }else L(x+34,y,x+97,y,steel,1.5,true);
         });
+        for(let d=1;d<=4;d++){
+          const x=33+120*(d-1);
+          R(x-26,137,106,55,bg,dim,9);C(x,164,22,steel,dim);
+          C(x,164,4.5*d,bg,ink,2);
+          W(x+51,164,d+" mm",ink,17);
+        }
       }
     };
   });
@@ -469,8 +504,13 @@
 
   kit.field("lens","把前後兩層星點一起拍清楚",v=>{
     const [f,a,b,limit]=[[50,100,200,1.2],[50,100,300,1.25],[40,80,240,1]][v];
-    const images=[a,b].map(p=>f*p/(p-f)),X=q=>91+3.35*q;
+    const images=[a,b].map(p=>f*p/(p-f)),X=q=>23+4.28*q;
+    const polar=(angle,r)=>[84+r*Math.cos(angle),75+r*Math.sin(angle)];
+    const notch=i=>polar(rad(135+i*30),65);
     const blur=(q,d)=>images.map(z=>d*Math.abs(1-q/z));
+    // Round the reported diameter only. Compare unrounded circles to the
+    // physical limit, even on the nearest half-micrometre boundary.
+    const mm=w=>(Math.round(w*1000+1e-8)/1000).toFixed(3);
     const fits=spots=>spots.every(w=>w<=limit+1e-9);
     const maxD=Math.max(...range(1,10).filter(d=>range(50,100).some(q=>fits(blur(q,d)))));
     return {
@@ -478,37 +518,79 @@
       hint:"各用薄透鏡公式求清晰像距 q。底片距鏡 s 時，光錐截面的直徑是孔徑乘 |1−s/q|。比較兩個光錐，讓較大的模糊圈盡量小。",
       why:"兩個物距的清晰像面不同。把底片放在兩個清晰像面之間，兩層都能接近清晰。若兩點的物距更接近，可用的最大孔徑會怎麼變？",
       axes:[{label:"底片距鏡（mm）",choices:range(50,100),start:17,rail:true},{label:"孔徑（mm）",choices:range(1,10),start:6,rail:true}],
-      gesture:"沿左鏡片拉開光圈，左右移動金色底片。試拍後看兩束光在底片上的截面寬度。縱向放大。",
+      gesture:"順時針轉光圈，拖金色底片伸縮蛇腹。點兩窗間的 ＋、− 微調 1 mm，橫拖讀數也能微調。立體圖用上軌調焦。",
       action:"試拍兩層",
-      aim(x,y,_,g){return g.x<168?[1,pick(Math.abs(y-100)/5-1,10)]:[0,pick((x-91)/3.35-50,51)]},
+      aim(x,y,_,g){
+        if(g.y>=145)return [0,pick((x-23)/4.28-50,51)];
+        // The focus wheel is a relative vernier. One tap is exactly 1 mm
+        // even on a small display, and dragging has six times the travel.
+        if(Math.abs(g.x-320)<=42){
+          const step=g.y<47?1:g.y>90?-1:0;
+          return [0,pick(g.values[0]-50+step+(x-g.x)/26,51)];
+        }
+        if(g.x>169||Math.hypot(g.x-84,g.y-75)<25)return null;
+        const dist=range(0,9).map(j=>{const [u,w]=notch(j);return (u-x)**2+(w-y)**2});
+        return [1,dist.indexOf(Math.min(...dist))];
+      },
       judge([q,d]){
         const spots=blur(q,d),ok=fits(spots)&&d===maxD;
-        return [ok,"兩圈直徑 "+spots.map(w=>w.toFixed(3)).join("、")+" mm。"+(ok?"兩圈都在上限內，孔徑已最大。":fits(spots)?"都夠清楚。底片靠近較模糊那層的像面，還能開大光圈。":d>maxD?"此孔徑下找不到兩個光錐都夠窄的位置。":"先向較大模糊圈的清晰像面移動。")];
+        return [ok,"兩圈直徑 "+spots.map(mm).join("、")+" mm。"+(ok?"兩圈都在上限內，孔徑已最大。":fits(spots)?"都夠清楚。底片靠近較模糊那層的像面，還能開大光圈。":d>maxD?"此孔徑下找不到兩個光錐都夠窄的位置。":"先向較大模糊圈的清晰像面移動。")];
       },
-      motion:{ms:3100,labels:["先看近處星點","記下第一個模糊圈","疊看遠處星點"]},
-      draw({L,C,R,W,P,blue,gold,mint,ink,bg,steel,dim},[q,d],tested,replay=1){
-        const x=X(q),h=d*5;
-        L(26,100,454,100,dim,1.5,true);
-        P(line(40,t=>[91+11*Math.cos(2*pi*t),100+69*Math.sin(2*pi*t)]),blue,2,blue+"20",true);
-        for(const j of [-1,1]){
-          const y=100+j*h;
-          R(71,j<0?23:y,14,77-h,steel);C(78,y,6,blue,ink);
+      motion:{ms:3300,labels:["近點光束前進","記下近點光斑","比較兩層光斑"]},
+      draw({L,A,C,R,W,P,blue,gold,mint,ink,bg,steel,dim},[q,d],tested,replay=1){
+        // Lens face. The ring turns through 270°, shifting the tangent
+        // between neighboring iris blades as the clear diameter changes.
+        C(84,75,71,bg,steel,3);
+        const r=4.2*d;
+        for(let i=0;i<10;i++){
+          const u=pi*i/5,twist=Math.acos(r/54),inner=polar(u,r),rim=polar(u+twist,54);
+          P([inner,rim,...line(6,t=>polar(u+twist+pi*t/5,54)),...line(6,t=>polar(u+pi*(1-t)/5,r))],dim,.8,i%2?steel:"#2a425b",true);
+          L(...polar(rad(135+30*i),59),...polar(rad(135+30*i),69),dim,2);
         }
-        R(x-4,24,8,144,gold);
-        if(tested)images.forEach((s,i)=>{
-          const c=i?mint:blue,travel=clamp(2*replay-i,0,1),r=h*(1-q*travel/s);
-          if(travel>0)for(const j of [-1,1]){
-            L(91,100+j*h,X(q*travel),100+j*r,c,2.5);
-            if(travel===1&&s>q)L(x,100+j*r,X(s),100,c,1.5,true);
+        C(84,75,r,"#193c58",blue,2);
+        R(44,122,80,22,bg);
+        W(84,133,"Ø "+d+" mm",blue,17);
+        C(...notch(d-1),7,blue,ink);
+        // Cross-sections of the actual light cones as they reach the film.
+        const x=X(q);
+        for(const j of [-1,1]){
+          const zig=line(16,u=>[23+(x-23)*u,169+j*(Math.round(u*16)%2?17:24)]);
+          P(zig,steel,4.5);
+          L(23,169+j*14,x,169+j*14,dim,1.4);
+        }
+        L(23,169,x,169,steel,1.3,true);
+        R(18,145,10,48,blue);
+        R(x-4,145,8,48,gold);
+        for(const [i,s] of images.entries()){
+          const cx=235+170*i,c=i?mint:blue,travel=tested?clamp(2*replay-i,0,1):0;
+          C(cx,60,52,steel,c,2);
+          C(cx,60,49,bg);
+          const radius=d*(1-q*travel/s);
+          // Both loupes and the threshold reticle use the same fixed scale.
+          // A spot larger than the window is clipped at the circular border.
+          const size=29*Math.abs(radius)/limit;
+          if(travel>0){
+            for(const j of [-1,1])L(23,169+1.2*j*d,X(q*travel),169+j*1.2*radius,c,2);
+            C(cx,60,Math.min(48,size),c+"5e",size>48?"none":c,2.4);
+            if(size>48)for(const j of [-1,1])A(cx+j*34,60,cx+j*47,60,c,1.7);
+            C(cx,60,1.6,c);
           }
-          if(travel===1){
-            L(x+12*i-6,100+r,x+12*i-6,100-r,c,6);
-            C(x+12*i-6,100,2,c);
-            W(173,19+22*i,(Math.abs(r)/5).toFixed(3)+" mm",c,17);
+          for(let j=0;j<12;j++){
+            P(line(4,t=>[cx+29*Math.cos(pi*(j+.53*t)/6),60+29*Math.sin(pi*(j+.53*t)/6)]),gold,2);
           }
-          if(q*travel>=s||travel===1)C(X(s),100,4,c,bg);
-        });
-        W(90,181,"Ø "+d,blue,17);W(x,182,q+" mm",ink,17);
+          for(const j of [-1,1])L(cx,60+48*j,cx,60+37*j,dim,1.5);
+          W(cx,127,(travel===1?mm(Math.abs(radius)):"?")+" mm",c,17);
+        }
+        R(292,5,56,135,bg,gold,8);
+        for(const j of [-1,1]){
+          const y=j<0?25:118,c=(j<0?q<100:q>50)?gold:dim;
+          R(296,y-16,48,32,steel,"none",5);
+          L(311,y,329,y,c,3.2);
+          if(j<0)L(320,y-9,320,y+9,c,3.2);
+        }
+        W(320,59,q,gold,19);W(320,82,"mm",ink,17);
+        for(let m=50;m<=100;m+=5)L(X(m),189,X(m),m%10?194:198,dim,1.6);
+        C(x,169,7,gold,bg);
       }
     };
   });
@@ -571,52 +653,80 @@
 
   kit.field("optical-instruments","調好顯微鏡的中間像",v=>{
     const [fo,fe,goal]=[[10,25,50],[12,20,75],[8,50,20]][v];
+    const focus=j=>[415+47*Math.cos(rad(135+27*j)),97+47*Math.sin(rad(135+27*j))];
     const optics=(extra,l)=>{
       const mag=fo/extra,q=fo*(mag+1);
       return [q,l-q,mag*250/fe];
     };
     return {
-      prompt:"複式顯微鏡的物、目鏡焦距為 "+fo+"、"+fe+" mm。標本在物鏡焦點外。以 250 mm 為明視距離，調到平行出射，總角放大率大小為 "+goal+" 倍。",
+      prompt:"複式顯微鏡的物、目鏡焦距為 "+fo+"、"+fe+" mm。兩面平鏡折疊光路，鏡間距沿折線量。明視距離 250 mm，調成平行出射，總角放大率大小為 "+goal+" 倍。",
       hint:"平行出射時，中間像要位於目鏡前焦面，目鏡倍率為 250 除以目鏡焦距。先求物鏡該放大幾倍，再由薄透鏡式找標本與中間像的位置。",
       why:"目鏡像放大鏡一樣觀看物鏡形成的實像。若只換上焦距更短的目鏡，為何還要重新調整鏡筒長度？",
-      axes:[{label:"標本超出前焦點（mm）",choices:range(1,6,.5),start:6,rail:true},{label:"兩鏡間距（mm）",choices:range(64,120),start:11,rail:true}],
-      gesture:"沿左下方的微調螺桿改變物距，左右滑動金色目鏡改鏡筒長。試看時比較中間像與金色虛線焦面。",
+      axes:[{label:"標本超出前焦點（mm）",choices:range(1,6,.5),start:6,rail:true},{label:"沿光路鏡間距（mm）",choices:range(64,120),start:11,rail:true}],
+      gesture:"轉藍輪微調標本，左右拖金色雙鏡架讓光路伸縮。架移 1 mm，鏡間距改 2 mm。試看時比對像點和金色虛線。",
       action:"觀察標本",
       aim(x,y,_,g){
-        if(g.x<218&&g.y>=140)return [0,pick((x-39)/15,11)];
-        return g.x>218?[1,pick((x-80)/3-64,57)]:null;
+        if(g.x>=354){
+          const dist=range(0,10).map(j=>{const [u,w]=focus(j);return (x-u)**2+(y-w)**2});
+          return [0,dist.indexOf(Math.min(...dist))];
+        }
+        if(g.x<135)return null;
+        if(g.y>=167){
+          const bump=g.x<210?-1:g.x>295?1:0;
+          return [1,pick(g.values[1]-64+bump+(x-g.x)/14,57)];
+        }
+        if(g.first)g.nearGrip=g.x>=90+2.2*(g.values[1]-20)+12&&Math.abs(g.y-98)<37;
+        return [1,pick((x-90-(g.nearGrip?26:0))/2.2-44,57)];
       },
       judge([e,l]){
         const [q,r,m]=optics(e,l),ok=Math.abs(r-fe)+Math.abs(m-goal)<1e-8;
-        return [ok,"物鏡倍率 "+F(fo/e)+"、像距 "+F(q)+" mm。"+(ok?"中間像在目鏡前焦面，總倍率 "+goal+"。":Math.abs(m-goal)>1e-8?"先用微調螺桿配合所需的物鏡倍率。":r<=0?"目鏡擋在中間像前，伸長鏡筒。":"倍率條件已對，讓中間像和目鏡正好相距一個目鏡焦距。")];
+        return [ok,"物鏡倍率 "+F(fo/e)+"、像距 "+F(q)+" mm。"+(ok?"中間像在目鏡前焦面，總倍率 "+goal+"。":Math.abs(m-goal)>1e-8?"先用藍輪調整標本位置，找出所需物鏡倍率。":r<=0?"目鏡擋在中間像前，伸長鏡筒。":"倍率條件已對，讓中間像和目鏡正好相距一個目鏡焦距。")];
       },
       motion:{ms:3300,labels:["標本發出光線","追蹤物鏡成像","判斷出射方向"]},
-      draw({L,A,C,R,P,W,blue,gold,steel,bg,ink,mint,dim},[e,l],tested,replay=1){
-        const [q,r]=optics(e,l),eye=80+3*l,obj=80-3*(fo+e),p=80+3*q;
-        L(14,78,462,78,dim,1.5,true);
-        for(const [x,c] of [[80,blue],[eye,gold]])P(line(30,t=>[x+8*Math.cos(2*pi*t),78+55*Math.sin(2*pi*t)]),c,2,c+"20",true);
-        L(eye-3*fe,19,eye-3*fe,140,gold,2,true);
-        A(obj,78,obj,74.5,blue,2);L(obj,84,obj,128,dim,4);
-        L(80-3*fo,64,80-3*fo,94,blue,1.6,true);
-        if(tested){
-          const h=3.5*fo/e,head=obj+(461-obj)*replay;
-          for(const y of [74.5,78,87]){
-            const input=clamp((head-obj)/(80-obj),0,1);
-            L(obj,74.5,Math.min(80,head),74.5+(y-74.5)*input,mint,1.8);
-            if(head<=80)continue;
-            const slope=(78+h-y)/(3*q),end=Math.min(eye,head),height=y+(end-80)*slope;
-            L(80,y,end,height,mint,1.8);
-            if(head>eye){
-              const out=slope-(height-78)/(3*fe);
-              L(eye,height,head,height+(head-eye)*out,mint,1.8);
-            }
-          }
-          if(r>0&&head>=p)A(p,78,p,78+h,mint,3);
+      draw({L,C,R,P,W,blue,gold,steel,bg,ink,mint,dim},[e,l],tested,replay=1){
+        const [q]=optics(e,l),D=4.4,span=20*D,length=D*l,arm=(length-span)/2;
+        const x=90+arm,object=D*(fo+e),ref=D*(l-fe);
+        // Unfold the two 45° flats for paraxial propagation. z measures
+        // distance along the optical axis, h is the transverse coordinate.
+        // Each ray meets the two physical mirrors at a different point.
+        const at=(z,h=0)=>z<=arm+h?[90+z,54+h]:z<=arm+span-h?[x+h,54+z-arm]:[90+length-z,142-h];
+        R(x+23,47,7,102,steel);R(x+16,76,21,44,gold,bg,6);
+        for(const y of [89,98,107])L(x+21,y,x+32,y,bg,2);
+        for(const s of [-1,1]){
+          const y=s<0?54:142;
+          L(x-21,y+21*s,x+21,y-21*s,steel,9);
+          L(x-22,y+22*s,x+22,y-22*s,gold,2.6);
+          L(11,y,x,y,dim,1.3,true);
+          P(line(28,t=>[90+7*Math.cos(2*pi*t),y+37*Math.sin(2*pi*t)]),s<0?blue:gold,2,(s<0?blue:gold)+"20",true);
         }
-        R(27,153,175,25,steel,dim);
-        for(let i=0;i<=10;i++)L(39+15*i,155,44+15*i,176,dim,1.5);
-        R(33+(e-1)*30,148,12,35,blue,ink);
-        W(337,168,l+" mm",gold,18);
+        L(x,54,x,142,dim,1.4,true);
+        for(let k=-24;k<24;k+=6)L(...at(ref,k),...at(ref,k+3),gold,2);
+        L(90-D*fo,42,90-D*fo,66,blue,1.7,true);
+        L(90-object,57,90-object,83,blue,4);C(90-object,51.9,3.4,blue,ink);
+        if(tested){
+          const head=-object+(length+79+object)*replay,h=2.1*fo/e;
+          for(const y of [-3,0,3]){
+            const slope=(h-y)/(D*q),first=(arm+y)/(1-slope),last=(arm+span-y)/(1+slope);
+            const height=z=>z<=0?-2.1+(y+2.1)*(z+object)/object:y+z*slope-Math.max(0,z-length)*(y+length*slope)/(D*fe);
+            const steps=[-object,0,first,last,length].filter(d=>d<head);
+            if(steps.length)P([...steps,head].map(z=>at(z,height(z))),mint,1.8);
+          }
+          if(q<l&&head>=D*q){
+            P(line(24,u=>at(D*q,h*u)),blue,2);
+            C(...at(D*q,h),4,mint,bg);
+          }
+        }
+        C(415,97,55,bg,steel,4);C(415,97,37,"none",steel,2);
+        for(let j=0;j<=10;j++)C(...focus(j),2.6,dim);
+        C(...focus(2*e-2),7,blue,ink);
+        W(415,84,"Δu",blue,18);W(415,108,e+" mm",ink,17);
+        W(413,18,tested&&replay===1?"δ "+F(+(q-l+fe).toFixed(6))+" mm":"δ ? mm",mint,17);
+        W(252,183,l+" mm",gold,18);
+        for(const j of [-1,1]){
+          const x=252+j*64;
+          R(x-18,169,36,28,steel,"none",5);L(x-7,183,x+7,183,gold,2.4);
+          if(j>0)L(x,176,x,190,gold,2.4);
+        }
       }
     };
   });
@@ -916,7 +1026,7 @@
       motion:{ms:3000,labels:["靠近熱端量溫","比較接觸面兩側","量到第二根末端"]},
       draw({L,C,R,W,P,blue,gold,steel,dim,bg,mint,ink},[k,r],tested,replay=1){
         L(41,22,41,148,dim,2);L(41,148,437,148,steel,2);
-        for(let j=0;j<=20;j+=5)L(X(j),20,X(j),145,steel,1,true);
+        for(let j=0;j<=20;j+=5)L(X(j),28,X(j),145,steel,1,true);
         if(tested){
           const y=Y(profile(k,r,10)),z=Y(profile(k,r,10,true));
           const x=20*replay,stop=Math.min(10,x),temp=profile(k,r,x,x>=10);
@@ -950,23 +1060,37 @@
       hint:"總高度等於兩倍縱向振幅。在最右端 θ＝0，先看 φ 的餘弦，接著想角度再增大一點時，餘弦會上升還是下降。",
       why:"同一條橢圓可能往不同方向描出。若把兩軸的相位一起增加 90°，閉合軌跡和光筆起點各會怎樣改變？",
       axes:[{label:"縱振幅（mm）",choices:range(1,8),start:2,rail:true},{label:"相位 φ（°）",choices:range(0,330,30),start:1,rail:true}],
-      gesture:"在左邊曲柄盤沿半徑拉伸振臂，逆時針轉動改相位。試畫後從金點讀出起筆位置和運動方向。",
+      gesture:"拖左圖波峰，往左移讓相位超前，往上拉增大振幅。上下拉空心的波谷只改變振幅。試畫後從右圖箭頭判斷起筆方向。",
       action:"描一整圈",
       aim(x,y,_,g){
-        if(g.x>218)return null;
-        const dx=x-108,dy=100-y;
-        return [[0,pick(Math.hypot(dx,dy)/10-1,8)],[1,(Math.round(Math.atan2(dy,dx)*6/pi)+12)%12]];
+        if(g.x>230||g.y<24||g.y>177)return null;
+        if(g.y>100)return [0,pick((y-100)/8.5-1,8)];
+        return [[0,pick((100-y)/8.5-1,8)],[1,pick((218-x)/16,13)%12]];
       },
       judge([b,d]){
         const [,h]=point(b,d,0),up=-Math.sin(rad(d)),ok=height===2*b&&Math.abs(y-h)<1e-8&&(rising?up>0:up<0);
-        return [ok,"總高 "+2*b+" mm、起筆 y＝"+F(+h.toFixed(4))+" mm。"+(ok?"筆跡與方向吻合。":height!==2*b?"先調振臂長度。":Math.abs(y-h)>1e-8?"高度正確，轉曲柄讓起筆點對準。":"起筆點對了。試試把相位繞水平軸鏡射。")];
+        return [ok,"總高 "+2*b+" mm、起筆 y＝"+F(+h.toFixed(4))+" mm。"+(ok?"筆跡與方向吻合。":height!==2*b?"先從左圖波峰和波谷的距離檢查振幅。":Math.abs(y-h)>1e-8?"總高正確。左右平移波峰，觀察右圖起筆位置。":"起筆點對了。找出經過同樣高度、斜率卻相反的另一段波形。")];
       },
-      motion:{ms:3300,labels:["從最右點出發","追蹤左端位置","比較起點與走向"]},
-      draw({L,P,A,C,W,blue,gold,mint,bg,ink,dim,steel},[b,d],tested,replay=1){
-        const q=rad(d),x=108+10*b*Math.cos(q),y0=100-10*b*Math.sin(q);
-        for(let j=2;j<=8;j+=2)C(108,100,j*10,"none",steel,1.5);
-        for(let j=0;j<12;j++)C(108+81*Math.cos(j*pi/6),100-81*Math.sin(j*pi/6),3,dim);
-        L(25,100,191,100,dim,1.5);L(108,100,x,y0,blue,5);C(x,y0,7,blue,ink);
+      motion:{ms:3600,labels:["同步讀取兩軸起點","追蹤左端位置","比較起點與走向"]},
+      draw({L,P,A,C,W,R,blue,gold,mint,bg,ink,dim,steel},[b,d],tested,replay=1){
+        const q=rad(d),X=t=>26+192*t,Y=v=>100-8.5*v,at=f=>point(b,d,2*pi*f);
+        const crest=218-16*(d/30),trough=218-16*((d/30+6)%12);
+        R(17,24,210,152,bg,steel,6);
+        for(let j=0;j<=12;j++)L(X(j/12),27,X(j/12),173,steel,j%3?1:1.8);
+        for(const j of [-4,0,4])L(20,Y(j),224,Y(j),j?steel:dim,1.5,!j);
+        P(line(96,f=>[X(f),Y(at(f)[0])]),blue,4);
+        P(line(96,f=>[X(f),Y(at(f)[1])]),gold,2.6);
+        C(crest,Y(b),6.6,gold,bg);
+        C(trough,Y(-b),6.6,bg,gold,3);
+        W(27,13,"x",blue,17);W(218,13,"y",gold,17);
+        W(122,13,"B "+b+" mm · φ "+d+"°",ink,17);
+        W(31,187,"0°",dim,17);W(210,187,"360°",dim,17);
+        A(57,187,172,187,dim,1.7);
+        if(tested){
+          const xy=at(replay),u=X(replay);
+          L(u,25,u,175,mint,1.8);
+          for(const i of [0,1])C(u,Y(xy[i]),i?4:5,i?gold:blue,bg);
+        }
         L(233,100,451,100,dim,1.5);L(342,15,342,185,dim,1.5);
         for(const i of [-1,1])L(237,100+i*5*height,447,100+i*5*height,steel,2,true);
         const pos=t=>{const [u,z]=point(b,d,t);return [342+10*u,100-10*z]};

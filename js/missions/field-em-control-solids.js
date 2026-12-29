@@ -89,64 +89,62 @@
   });
 
   solid("field-circuit-sandbox",(k,{v,q,sent,t})=>{
-    const stage=4*t,test=min(3,Math.floor(stage)),target=["0110","0011","0111"][v];
-    const lit=q.map((n,i)=>!!(n||q[i^1]&&q[i^3]===1&&q[i^2]));
-    const route=q[test]?[test]:[test^1,test^3,test^2];
-    k.view(20,17,[237,123,4],485);
-    k.box([238,119,-17],419,177,52,"slate");
-    k.box([238,119,10],412,170,6,"dark");
-    for(const x of [70,406])k.box([x,213,-13],48,12,72,"rubber");
-    const y=j=>j?173:65;
-    for(const x of [89,291])for(const j of [0,1]){
-      cap(k,x,y(j),33,6,42,"brass");
-      k.ball([x,y(j),55],8,"steel");
+    const rack=[1,2,3,4,6,8],keys=[0,1,2,4,3,5,6,7],pull=[1,2,.5][v];
+    const count=sent?min(8,Math.floor(8*t+1e-9)+1):0;
+    const active=count?keys[count-1]:0;
+    k.view(10,14,[237,119,0],477);
+    k.box([237,119,-14],422,191,60,"slate");
+    k.box([237,119,17],411,183,6,"dark");
+    for(const x of [55,413])k.box([x,217,-13],41,9,69,"rubber");
+    k.box([150,119,22],214,172,6,"mint");
+    k.box([150,119,26],209,167,4,"dark");
+    k.rod([51,48,31],[248,48,31],2.3,"copper");
+    k.rod([53,48,31],[97,48,31],6,"ceramic");
+    for(let j=0;j<3;j++)k.rod([61+11*j,48,31],[65+11*j,48,31],6.2,j===v?"red":"wood");
+    k.rod([51,193,31],[250,193,31],2.3,"steel");
+    if(v===2){
+      k.rod([248,48,31],[248,193,31],1.9,"blue");
+      k.rod([248,76,31],[248,113,31],6,"blue");
+      k.rod([248,84,31],[248,89,31],6.4,"chalk");
     }
-    // The crossed jumpers occupy separate depth levels. A bypass may
-    // traverse a plain jumper backwards, never a diode.
-    for(let i=0;i<4;i++){
-      const z=[35,54,23,35][i],a=[89,y(i>>1),z],b=[291,y(i&1),z],p=s=>lerp(a,b,s);
-      const c=q[i]===1?"mint":q[i]===2?"blue":"steel";
-      const u=i===2?.67:.34;
-      if(q[i])k.rod(a,b,2.8,c);
-      else{
-        k.rod(a,p(u-.07),1.8,"steel");
-        k.rod(p(u+.07),b,1.8,"steel");
-        k.rod(p(u-.07),p(u).map((n,j)=>j===2?n+14:n),2,"steel");
+    // Each plunger has its own resistance strip and a moving wiper.
+    // Its return contact reaches the same ground bus as the other two.
+    const name=["A","B","C"];
+    q.forEach((r,i)=>{
+      const x=79+65*i,on=active&(1<<i),h=on?40:51,j=rack.indexOf(r);
+      const pos=n=>[x+11,101+15*n,41];
+      k.rod([x,68,30],[x,55,30],2.2,"copper");
+      k.rod([x,55,30],[106,48,30],2.2,"copper");
+      k.box([x,74,31],42,32,8,"slate");
+      k.box([x,74,h],34,23,13,on?"glow":"steel");
+      k.box([x,74,h+7],23,4,2,on?"dark":"chalk");
+      k.rod([x,90,31],[x,101,31],2.5,on?"glow":"steel");
+      k.rod([x,101,31],[x,176,31],5.2,"ceramic");
+      k.path(steps(60,(u,j)=>[x+5.7*cos(j*PI/3),101+75*u,31+5.7*sin(j*PI/3)]),1.25,"copper");
+      k.rod([x+20,101,31],[x+20,193,31],2.4,"steel");
+      k.box([x+11,pos(j)[1],38],31,11,6,"brass");
+      k.box(pos(j),13,10,9,"sun");
+      axis(k,name[i],i,6,pos,pos(j));
+    });
+    k.box([352,119,23],158,172,7,"slate");
+    k.box([352,119,28],149,162,5,"rubber");
+    const readings=keys.slice(0,count).map(mask=>{
+      const g=q.reduce((a,r,j)=>a+(mask&(1<<j)?1/r:0),v===2?.2:0);
+      return 12/(1+pull*g);
+    });
+    let gap=Infinity,pair=[];
+    for(let j=1;j<count;j++)for(let i=0;i<j;i++){
+      const step=abs(readings[j]-readings[i]);
+      if(step<gap-1e-9){gap=step;pair=[i,j];}
+    }
+    for(const [i,mask]of keys.entries()){
+      const y=50+19.5*i;
+      for(let j=0;j<3;j++)if(mask&(1<<j))cap(k,289+9*j,y,33,3,3,i===count-1?"glow":"steel");
+      k.box([367,y,33],102,7,3,"slate");
+      if(i<count){
+        const w=102*readings[i]/12;
+        k.box([316+w/2,y,36],w,5,4,pair.includes(i)?"sun":"glow");
       }
-      if(q[i]===2){
-        k.rod(p(u-.065),p(u+.055),8.5,"blue");
-        k.rod(p(u+.025),p(u+.045),9,"chalk");
-      }else if(q[i])k.rod(p(u-.05),p(u+.05),6,c);
-      k.mark(["A0–B0","A0–B1","A1–B0","A1–B1"][i],p(u),"a"+i);
-      const j=route.indexOf(i);
-      if(sent&&lit[test]&&j>=0){
-        const s=clip((stage-test)*route.length-j),start=j===1?b:a,end=j===1?a:b;
-        const point=lerp(start,end,s);
-        if(s>0)k.rod(start,point,3.2,"sun");
-        if(s<1&&s>0)k.ball(point,5.3,"sun");
-      }
-    }
-    for(const i of [0,1]){
-      const x=i?324:56,P=[x,119,43];
-      cap(k,x,119,30,7,28,"brass");
-      const j=i?test&1:test>>1;
-      const end=sent?[i?291:89,y(j),43]:[i?294:86,119,43];
-      k.rod(P,end,3.3,"brass");
-      k.ball(P,5,"hot");
-    }
-    k.box([55,175,19],25,49,12,"slate");
-    k.path([[56,119,43],[56,154,42],[56,154,24]],2.2,"red");
-    k.path([[56,193,23],[56,193,-47],[325,193,-47],[325,42,-47],[325,42,22]],2,"blue");
-    k.rod([324,119,43],[324,42,43],2.3,"copper");
-    k.rod([325,48,32],[325,37,32],13,"brass");
-    k.ball([325,23,32],18,"glass");
-    k.ball([325,24,32],9,sent&&lit[test]?"sun":"dark");
-    k.box([386,119,19],77,161,14,"slate");
-    for(let i=0;i<4;i++){
-      const y=65+36*i,done=sent&&stage>=i+1;
-      cap(k,368,y,28,7,4,target[i]==="1"?"chalk":"dark");
-      cap(k,403,y,30,9,7,done&&lit[i]?"sun":"dark");
-      if(sent&&test===i)k.hoop([403,y,34],13,1.5,"brass");
     }
   });
 
@@ -212,53 +210,47 @@
   });
 
   solid("field-oscilloscope",(k,{v,q,sent,t})=>{
-    const [n,phi]=q,phase=rad(phi),marks=[[.5,.87,-.5],[.5,-.97,.87],[-1,1,-1]][v];
-    const X=152,Y=108,R=56,point=u=>[X+R*sin(u),Y-R*sin(n*u+phase),40];
-    k.view(-23,12,[236,128,-12],499);
-    k.box([236,221,-17],425,14,193,"dark");
-    k.box([236,211,-17],422,5,190,"slate");
-    // A cutaway XY tube. Rotate behind the phosphor to inspect the
-    // deflection in each transverse direction and the live beam spot.
-    cap(k,X,Y,-88,17,36,"slate");
-    cap(k,X,Y,-63,15,21,"steel");
-    k.rod([X,Y,-62],[X,Y,32],18,"glass",90);
-    for(const j of [-1,1]){
-      k.box([X+19*j,Y,-44],3,25,17,"copper");
-      k.box([X,Y+23*j,-24],34,3,19,"steel");
+    const H=[[4,7,5,3,6,8],[5,4,6,8,4,7],[6,3,8,3,4,7]][v];
+    const D=[[6,4,8,9,5,3],[3,8,6,4,9,5],[5,7,4,9,6,4]][v];
+    const [h,w,z]=q,X=u=>58+7.3*u,Y=a=>148-13*a,u=t*42;
+    k.view(-10,13,[236,122,0],492);
+    k.box([237,114,-28],421,197,103,"slate");
+    k.box([237,114,24],413,191,8,"dark");
+    for(const x of [62,401])k.box([x,218,-26],45,10,101,"rubber");
+    k.box([209,96,29],339,128,7,"rubber");
+    for(let j=0;j<=42;j++)k.rod([X(j),41,33],[X(j),148,33],j%5?.4:.85,"slate");
+    for(let j=0;j<=8;j++)k.rod([X(0),Y(j),33],[X(42),Y(j),33],.7,"slate");
+    const mark=j=>[401,Y(1+j*.5),37];
+    k.rod(mark(0),mark(12),3.5,"chrome");
+    k.path([[X(0),Y(h),35],[X(42),Y(h),35],[401,Y(h),37]],1.4,"sun");
+    k.box(mark(2*h-2),22,9,12,"hot");
+    axis(k,"電壓門檻",0,13,mark,mark(2*h-2));
+    let start=1;
+    for(let i=0;i<6;i++){
+      const centre=start+D[i]/2,width=H[i]>h?D[i]*(H[i]-h)/H[i]:0;
+      const a=centre-width/2,b=centre+width/2,ok=z*(D[i]*(H[i]-h)-H[i]*w)>0;
+      k.path([[X(start),148,36],[X(centre),Y(H[i]),36],[X(start+D[i]),148,36]],1.6,"ray");
+      if(sent&&width&&u>=a){
+        k.rod([X(a),Y(h),39],[X(min(u,b)),Y(h),39],2.4,u>=b&&ok?"glow":"chalk");
+        if(u>=b&&ok)k.ball([X(centre),153,38],4,"glow");
+      }
+      start+=D[i]+1;
     }
-    k.box([X,164,-88],25,89,24,"dark");
-    k.box([X,196,31],38,26,26,"slate");
-    k.hoop([X,Y,34],91,6,"dark");
-    cap(k,X,Y,34,90,5,"smoke");
-    for(let j=-2;j<=2;j++){
-      k.box([X+j*28,Y,37],1,112,1,j?"slate":"steel");
-      k.box([X,Y+j*28,37],112,1,1,j?"slate":"steel");
+    if(sent&&t<1)k.rod([X(u),39,40],[X(u),148,40],1.3,"glow");
+    const tip=n=>[65+16*n,184,37],at=tip(2*w-1);
+    k.rod([49,184,37],tip(11),3.7,"chrome");
+    k.path(Array.from({length:11},(_,i)=>i).flatMap(i=>[[65+16*i,183,31],[65+16*i,172,31],[65+16*i,183,31]]),1.1,"steel");
+    k.box([49,184,37],8,27,12,"steel");
+    k.box(at,12,27,12,"blue");
+    axis(k,"脈寬基準",1,12,tip,at);
+    const lever=i=>[322+i*60,184,41];
+    k.box([352,184,32],82,15,6,"rubber");
+    k.box(lever((z+1)/2),19,24,14,"mint");
+    for(const p of [-1,1]){
+      const x=352+52*p;
+      k.path([[x-5*p,176,36],[x+5*p,184,36],[x-5*p,192,36]],2,"chalk");
     }
-    k.path(steps(180,u=>point(TAU*u*(sent?t:1))),1.55,"glow");
-    marks.forEach((m,j)=>{
-      const u=j*PI/4;
-      k.hoop([X+R*sin(u),Y-R*m,42],5.7,1.3,"chalk");
-      if(sent&&8*t>=j)k.ball(point(u),4.1,"ray");
-    });
-    const start=point(0),slope=n*cos(phase),w=18/hypot(1,slope);
-    k.arrow(start,[X+w,start[1]-w*slope,42],1.8,"sun");
-    if(sent){
-      const p=point(TAU*t);
-      k.path([[X,Y,-78],[X,Y,-44],[X+(p[0]-X)*20/84,Y,-24],p],1.4,"glow");
-      k.ball(p,4.6,"sun");
-    }
-    k.box([361,120,-10],137,177,107,"slate");
-    k.box([361,78,44],124,73,6,"dark");
-    const signal=u=>[307+108*u,78-27*sin(n*TAU*u+phase),49];
-    k.path(steps(115,signal),1.5,"ray");
-    if(sent)k.ball(signal(t),3.5,"sun");
-    for(let i=0;i<2;i++){
-      const x=i?393:329,count=i?12:5,index=i?phi/30:n-1;
-      const angle=j=>rad(i?30*j:210-60*j),pick=j=>along(x,164,19,angle(j),59);
-      thumb(k,x,164,44,angle(index),i?"hot":"blue",22);
-      for(let j=0;j<count;j++)cap(k,...along(x,164,28,angle(j),45),1.5,3,"chalk");
-      axis(k,i?"相位旋鈕":"頻率比",i,count,pick,pick(index));
-    }
+    axis(k,"長短選擇",2,2,lever,lever((z+1)/2));
   });
 
   solid("field-household-circuit",(k,{v,q,sent,t})=>{
@@ -334,42 +326,50 @@
     axis(k,"中板定位",1,7,slide,slide(x+3));
   });
 
-  solid("field-ac-generator",(k,{v,q,sent,t})=>{
-    const phases=[0,...q].map(rad),rot=sent?t*TAU:0;
-    const x=144,y=111,cols=["mint","blue","hot"];
-    k.view(-31,18,[236,125,0],481);
-    k.box([239,219,0],435,16,173,"dark");
-    k.box([239,211,0],431,4,169,"slate");
-    // Axially stagger the three stator pickups, allowing any two phases
-    // to coincide. The flux seen by each is proportional to cos(θ−α).
-    cap(k,x,y,0,7,154,"chrome");
-    for(const z of [-72,72]){
-      k.box([x,162,z],16,94,10,"slate");
-      cap(k,x,y,z,13,15,"dark");
-      cap(k,x,y,z+Math.sign(z)*9,7,5,"brass");
+  solid("field-ac-generator",(k,{q,v,sent,t})=>{
+    const [l,m,r]=q,theta=sent?TAU*t:0;
+    k.view(-12,14,[237,119,-5],488);
+    k.box([238,220,0],430,14,127,"dark");
+    k.box([137,153,-34],56,119,34,"slate");
+    const rotor=a=>along(137,145,29,PI/2+theta+a,20);
+    cap(k,137,145,-5,46,24,"rubber");
+    cap(k,137,145,6,8,58,"chrome");
+    for(let j=0;j<2;j++)k.rod([137,145,20],rotor(j*PI),10,j?"blue":"red",15);
+    k.hoop([137,145,20],44,2,"steel");
+    cap(k,137,145,33,8,5,"brass");
+    // A positive slot offset is clockwise from the top. The rotor
+    // advances counterclockwise, so the flux phase is θ + α.
+    for(let j=0;j<3;j++){
+      const n=q[j],a=PI/2-(j-1)*PI/3;
+      const loc=(r,across=0,z=16)=>[137+r*cos(a)+across*sin(a),145-r*sin(a)+across*cos(a),z];
+      k.rod(loc(25,0,-21),loc(127,0,-21),11,"slate");
+      k.rod(loc(56,0,-21),loc(56),8,"steel");
+      k.rod(loc(51),loc(131),8,"steel");
+      k.rod(loc(51),loc(54),14,"slate");
+      k.rod(loc(129),loc(132),13,"slate");
+      const at=i=>loc(91+9*(i-4),0,30);
+      const c=n<0?"blue":"brass";
+      if(n)k.path(steps(abs(n)*20,u=>loc(91+n*9*u,11*cos(abs(n)*TAU*u),16+11*sin(abs(n)*TAU*u))),2.8,c);
+      k.ball(at(n+4),5.5,n?c:"chalk");
+      axis(k,["左槽繞線","中槽繞線","右槽繞線"][j],j,9,at,at(n+4));
     }
-    for(const d of [-1,1])k.box(along(x,y,23*d,rot),37,25,122,d>0?"red":"blue",-rot);
-    k.arrow([x,y,82],along(x,y,46,rot,82),2.8,"chalk");
-    k.box([355,127,-3],169,163,91,"slate");
-    k.box([355,123,45],158,141,6,"dark");
-    let sum=0;
-    phases.forEach((a,i)=>{
-      const z=46*(i-1),p=r=>along(x,y,r,a,z),c=cols[i];
-      k.hoop([x,y,z],88,4.5,"steel");
-      k.rod(p(59),p(87),8,"dark");
-      k.coil(p(61),p(82),12,7,1.5,c);
-      k.ball(p(88),8,c);
-      if(i){
-        const stop=j=>along(x,y,88,rad(30*j+30),z);
-        axis(k,i===1?"B 相繞組":"C 相繞組",i-1,11,stop,p(88));
-      }
-      if(v!==2||i)sum+=6*sin(rot-a);
-    });
-    for(let i=0;i<4;i++){
-      const Y=71+i*34,U=i===3?sum:6*sin(rot-phases[i]),w=U*(i===3?11/3:11);
-      k.box([355,Y,49],142,19,4,"rubber");
-      if(sent&&abs(w)>1e-8)k.box([355+w/2,Y,53],abs(w),12,4,cols[i]||"chalk");
-      k.box([355,Y,57],2,24,3,"steel");
+    cable(k,[210,103,-21],[274,148,-32],"rubber",73,6,2.6);
+    k.box([357,130,-6],180,164,83,"slate");
+    k.box([357,128,38],169,151,10,"rubber");
+    const c=[m+(l+r)/2,sqrt(3)*(r-l)/2,(m-l-r)/3];
+    const target=[[6,0,0],[0,0,3],[4.5,1.5*sqrt(3),0]][v];
+    const spot=([a,b,h],f,z)=>[280+154*f,117-4.3*(a*sin(TAU*f)+b*cos(TAU*f)+h*sin(3*TAU*f)),z];
+    k.rod([280,117,44],[434,117,44],1,"steel");
+    for(let j=0;j<18;j++)k.path(steps(4,u=>spot(target,(j+.69*u)/18,45)),1.4,"sun");
+    if(sent){
+      k.path(steps(100,f=>spot(c,t*f,48)),1.8,"glow");
+      k.ball(spot(c,t,48),3.8,"glow");
+    }
+    for(let j=0;j<3;j++){
+      const x=306+51*j;
+      k.box([x,188,45],45,9,4,"dark");
+      k.box([x,188,49],1.5,11,3,"chalk");
+      if(sent&&t>=1)k.box([x+19*c[j]/[8,7,4][j],188,50],4,9,3,"glow");
     }
   });
 
@@ -397,12 +397,12 @@
       k.box([x,98,0],12*mass,18,57,c);
       for(const z of [-12,12])k.box([x,108,z],13*mass,5,14,"copper");
       // The stops retain each launch speed. The moving vectors show the current readings.
-      const stop=j=>[x+20*(j-3),83,66*d];
+      const origin=240+s*144/(a+b),stop=j=>[origin+28*(j-3),83,66*d];
       k.rod(stop(0),stop(6),2,"steel");
-      k.rod([x,98,d*27],[x,83,66*d],1.5,c);
+      k.rod([x,98,d*27],[origin,83,66*d],1.5,c);
       for(let j=0;j<7;j++)k.ball(stop(j),j===3?4:2.5,"steel");
       k.ball(stop(q[i]+3),5.5,c);
-      k.arrow([x,69,66*d],[x+20*speed,69,66*d],2.5,i?"sun":"ray");
+      k.arrow([origin,69,66*d],[origin+28*speed,69,66*d],2.5,i?"sun":"ray");
       axis(k,i?"右棒初速":"左棒初速",i,7,stop,stop(q[i]+3));
       // With +B upward, increasing area gives clockwise conventional current.
       if(sent&&abs(delta*f)>1e-7){
@@ -469,7 +469,7 @@
       cover=clip((a+r*r*b-d*sin(a))/(PI*r*r));
     }
     for(let i=0;i<2;i++){
-      const x=117+235*i,y=92,sign=i?-1:1,z=sign*43,u=x+sign*R*d;
+      const x=117+235*i,y=92,sign=i?-1:1,z=sign*43,u=x-sign*R*d;
       k.ball([x,y,-z],R,"ceramic");
       k.ball([u,y,z],R*r,colors[selected]);
       k.rod([x,y,-z],[u,y,z],1,"steel");
@@ -482,10 +482,11 @@
       k.hoop([u,y,86],r*R,1.7,"hot");
       k.box([x,190,95],157,9,5,"rubber");
       const loss=cover*(i?luminosity:r*r)/(1+luminosity);
-      if(sent)k.box([x-77+77*loss,190,99],154*loss,6,4,"glow");
+      if(sent)k.box([x-77+77*loss,190,99],154*loss,6,4,i?"uv":"glow");
     }
-    const size=j=>[47+30*j,212,101],temp=j=>[285+34*j,212,101];
+    const size=j=>[47+187.5*(sizes[j]-.2),212,101],temp=j=>[285+34*j,212,101];
     k.box([122,212,95],170,10,5,"rubber");
+    for(let j=0;j<sizes.length;j++)cap(k,...size(j),3.4,6,"steel");
     k.box(size(sizes.indexOf(r)),13,19,10,"hot");
     for(let j=0;j<5;j++)cap(k,...temp(j),7,8,colors[j]);
     k.hoop(temp(selected),10,2.2,"brass");
@@ -811,46 +812,71 @@
   });
 
   solid("field-antenna-resonance",(k,{v,q,sent,t})=>{
-    const [d,h]=q,station=[90,60,60][v],noise=[[0],[120],[0,180]][v];
-    const theta=TAU*t,phase=u=>TAU*(d*cos(u)/100-h/8),power=u=>cos(phase(u)/2)**2;
-    const X=49+1.25*d;
-    k.view(-16,34,[234,125,0],478);
-    k.box([237,192,0],435,66,199,"dark");
-    k.box([237,158,0],431,6,194,"slate");
-    k.box([142,149,-11],214,10,23,"rubber");
-    // Horizontal scan through two vertical dipoles. The receive phase at
-    // B leads by d cos θ, then the selected delay in the feed is subtracted.
-    for(const [i,x] of [49,X].entries()){
-      const c=i?"blue":"steel";
-      k.rod([x,145,-11],[x,101,-11],4,"dark");
-      for(const s of [-1,1])k.rod([x,86+s*3,-11],[x,86+s*31.25,-11],3.2,c);
-      k.box([x,86,-11],13,8,13,c);
-      k.box([x,146,-11],19,17,30,c);
-      if(sent){
-        const a=i?phase(theta):0;
-        k.hoop([x,49,-11],11,1,"steel");
-        k.arrow([x,49,-11],along(x,49,11,a,-11),1.3,i?"ray":"chalk");
-      }
-    }
-    const pick=j=>[49+31.25*(j+1),146,-11];
-    axis(k,"B 天線位置",0,6,pick,pick(d/25-1));
-    const tap=j=>[64+49*(j<4?j:7-j),j<4?176:208,106];
-    k.path(steps(7,(_,j)=>tap(j)),2,"slate");
-    if(h)k.path(steps(h,(_,j)=>tap(j)),3,"blue");
-    for(let j=0;j<8;j++)cap(k,...tap(j),8,9,h===j?"blue":"steel");
-    k.ball(tap(h),10,"blue");
-    axis(k,"延遲抽頭",1,8,tap,tap(h));
-    const center=[354,121,0],pt=(a,r)=>[354+r*cos(a),121,-r*sin(a)];
-    k.rod([354,155,0],[354,123,0],87,"dark");
-    for(const r of [39,78])k.hoop(center,r,1,"steel",[0,1,0]);
-    for(const [j,a] of [station,...noise].entries()){
-      const c=j?"laser":"sun";
-      k.rod(center,pt(rad(a),84),1.2,c);
-      if(sent&&theta>=rad(a))k.ball(pt(rad(a),78*power(rad(a))),4,c);
-      else k.arrow(pt(rad(a),88),pt(rad(a),62),1.8,c);
+    const [x,y,h]=q,north=PI/2,west=PI,south=3*north;
+    const station=[[0],[Math.atan2(3,4)],[0,north]][v];
+    const noise=[[north,west],[0,west],[Math.atan2(4,3),south]][v];
+    const theta=TAU*t,phase=a=>TAU*((x*cos(a)+y*sin(a))/100-h/8);
+    const power=a=>cos(phase(a)/2)**2;
+    k.view(-12,39,[231,135,8],485);
+    k.box([235,179,0],433,78,212,"dark");
+    k.box([235,139,0],426,7,207,"slate");
+    k.box([141,133,0],184,5,179,"dark");
+    // North is the back of the roof. The entire pad is one 2-axis
+    // drag, including in perspective. A and B are vertical dipoles.
+    const base=(x,y)=>[65+x,128,-y];
+    for(let j=0;j<=6;j++){
+      k.rod(base(25*j,-75),base(25*j,75),1,j?"slate":"steel");
+      k.rod(base(0,25*j-75),base(150,25*j-75),1,j===3?"steel":"slate");
     }
     if(sent){
-      k.path(steps(183,u=>pt(theta*u,78*power(theta*u))),2.2,"glow");
+      const u=cos(theta),w=sin(theta);
+      for(let j=-1;j<=1;j++){
+        const markers=[],d=100*j;
+        if(abs(w)>1e-8)for(const X of [-10,160]){
+          const Y=(d-X*u)/w;
+          if(abs(Y)<=83)markers.push([65+X,126,-Y]);
+        }
+        if(abs(u)>1e-8)for(const Y of [-83,83]){
+          const X=(d-Y*w)/u;
+          if(X>=-10&&X<=160)markers.push([65+X,126,-Y]);
+        }
+        if(markers.length>=2)k.rod(markers[0],markers[1],1.4,"glow");
+      }
+    }
+    k.rod(base(0,0),base(x,y),2,"blue");
+    for(let j=0;j<2;j++){
+      const [X,,Z]=base(j*x,j*y),c=j?"blue":"steel";
+      k.box([X,126,Z],17,10,17,c);
+      k.rod([X,123,Z],[X,79,Z],3,"rubber");
+      for(const d of [-1,1])k.rod([X,79+d*2,Z],[X,79+d*25,Z],3.1,c);
+      k.box([X,79,Z],10,8,12,c);
+      if(sent){
+        const a=j?phase(theta):0;
+        k.hoop([X,40,Z],10,1.3,"steel");
+        k.arrow([X,40,Z],along(X,40,10,a,Z),1.3,j?"ray":"chalk");
+      }
+    }
+    const point=(i,j)=>[65+25*(i+1),121,75-25*j];
+    const pad=[[0,0],[5,0],[5,6],[0,6]].map(([i,j])=>[...point(i,j),i,j]);
+    k.pad("B 天線",point(x/25-1,3+y/25),"a0",pad,{second:1});
+    const tap=i=>[65+47*(i<4?i:7-i),i<4?164:198,112];
+    k.path(steps(7,(_,i)=>tap(i)),2,"steel");
+    if(h)k.path(steps(h,(_,i)=>tap(i)),3,"blue");
+    for(let i=0;i<8;i++)cap(k,...tap(i),8,10,i===h?"blue":"steel");
+    k.ball(tap(h),10,"ray");
+    axis(k,"延遲接頭",2,8,tap,tap(h));
+    const center=[348,121,0],pt=(a,r)=>[348+r*cos(a),121,-r*sin(a)];
+    k.rod([348,135,0],[348,123,0],87,"dark");
+    for(const r of [39,78])k.hoop(center,r,1,"steel",[0,1,0]);
+    for(let i=0;i<4;i++)k.rod(center,pt(i*north,84),1.3,"slate");
+    station.concat(noise).forEach((a,j)=>{
+      const c=j<station.length?"sun":"laser";
+      k.rod(center,pt(a,84),1.2,c);
+      if(sent&&theta>=a)k.ball(pt(a,78*power(a)),4,c);
+      else k.arrow(pt(a,84),pt(a,62),1.8,c);
+    });
+    if(sent){
+      k.path(steps(210,u=>pt(theta*u,78*power(theta*u))),2.2,"glow");
       k.rod(center,pt(theta,85),1.4,"chalk");
       k.ball(pt(theta,78*power(theta)),4,"chalk");
     }

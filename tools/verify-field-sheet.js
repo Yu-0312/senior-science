@@ -32,7 +32,7 @@ module.exports=async function verify(p,id,teacher=false,source="student"){
   const active=v=>frame.locator('.field-room[data-field="'+id+'"][data-scenario="'+v+'"]');
   await active(1).waitFor();
   const external=()=>p.locator(".instrument-out").evaluate(a=>a.href);
-  const key='field-v1-'+id+'-1';
+  const key=await frame.locator(".field-room").evaluate(n=>window.ProbeLab.fieldwork.key(n.dataset.field,1));
   const remembered=()=>p.evaluate(k=>localStorage.getItem(k),key);
   const untouched=await remembered();
   if(!teacher)await frame.locator('.volume[data-ready="true"]').waitFor();

@@ -459,42 +459,57 @@
     }
   });
 
-  solid("field-friction-thermal",(k,{v,q,sent,t})=>{
-    k.view(-25,46,[214,122,0],403);
-    const [r,a]=q,R=267*r,sweep=sent?t*rad(a):0;
-    const pt=(d,phi,h=0)=>[216+d*sin(phi),131-h,-d*cos(phi)];
-    k.box([204,187,0],372,14,289,"dark");
-    k.rod([216,180,0],[216,168,0],77,"slate",60);
-    k.rod([216,168,0],[216,148,0],33,"chrome");
-    k.rod([216,148,0],[216,131,0],121,"steel");
-    k.hoop([216,137,0],121,2,"dark",[0,1,0]);
-    k.rod([216,131,0],[216,123,0],15,"brass");
-    for(let i=0;i<6;i++)k.hoop([216,131,0],267*(.15+i*.05),.88,"dark",[0,1,0]);
-    for(let i=0;i<24;i++)k.rod(pt(112,i*PI/12,1),pt(120,i*PI/12,1),1.25,"dark");
-    k.rod(pt(16,sweep,1),pt(120,sweep,1),1.4,"blue");
-    // A fixed shoe on a cross-slide. The heated track moves with the plate.
-    const at=i=>pt(267*(.15+.05*i),0,64);
-    k.stand(43,68,-73,180);
-    k.box([129,67,-73],172,12,16,"slate");
-    k.box([216,67,-73],16,15,104,"steel");
-    k.box(at(20*r-3),31,18,22,"mint");
-    k.rod(pt(R,0,55),pt(R,0,19),6,"chrome");
-    k.rod(pt(R,0,19),pt(R,0,1),10,"copper");
-    if(!sent)k.path(arc(58,u=>pt(R,rad(a)*u,1.3)),1.85,"brass");
-    if(sent&&sweep>0){
-      const [force,omega,target,limit]=[[4,2,3.77,3],[8,3,6.28,5],[4,5,4.19,8.1]][v];
-      const ok=abs(force*r*sweep-target)<=.01&&force*omega*r<=limit;
-      k.path(arc(58,u=>pt(R,sweep*u,2.2)),3.25,t<1?"sun":ok?"mint":"laser");
+  solid("field-friction-thermal",(k,{v,q:[x,n],sent,t})=>{
+    k.view(28,31,[232,109,4],464);
+    const [u,w]=[[10,0],[10,20],[8,16]][v];
+    const p=sent?t:0,step=v===1?1:2,slip=u*x-.1*w;
+    const time=p*abs(slip)/(.25*n*(x*x/.08+1));
+    const f=Math.sign(slip)*.25*n,disc=u-f*time*x/.08,wheel=w+f*time*.1/.01;
+    const phi=time*(u+disc)/2,roll=time*(w+wheel)/2,heatRate=.25*n*abs(slip)*(1-p);
+    // The disk is horizontal and the roller axle is radial. In the top
+    // view, positive contact velocity is towards the front of the bench.
+    const x0=163,X=x=>x0+225*x;
+    k.box([222,219,0],418,14,237,"dark");
+    k.rod([x0,212,0],[x0,180,0],54,"slate",29);
+    k.rod([x0,180,0],[x0,163,0],11,"chrome");
+    k.rod([x0,163,0],[x0,146,0],106,"steel");
+    k.rod([x0,146,0],[x0,142,0],104,"slate");
+    for(let i=1;i<=4;i++)k.hoop([x0,141.8,0],22.5*i,1.1,"chrome",[0,1,0]);
+    for(let j=0;j<12;j++){
+      const a=phi+j*turn/12;
+      k.rod([x0+93*cos(a),141,93*sin(a)],[x0+103*cos(a),141,103*sin(a)],j?1.3:2.9,j?"chalk":"ray");
     }
-    const stop=i=>pt(134,rad(30+15*i),6);
-    k.hoop([216,145,0],134,3.5,"slate",[0,1,0]);
-    for(let i=0;i<4;i++){
-      const a=i*PI/2;
-      k.rod(pt(134,a,-14),pt(134,a,-49),3.5,"steel");
+    for(const u of [39,287]){
+      k.rod([u,210,0],[u,33,0],5,"steel");
+      k.rod([u,212,0],[u,202,0],14,"slate");
     }
-    k.rod(stop(a/15-2),pt(134,rad(a),-15),6,"hot");
-    rail(k,0,"磨頭位置",6,20*r-3,at);
-    rail(k,1,"終角止擋",21,a/15-2,stop);
+    axle(k,x0,45,0,5.2,250,"chrome");axle(k,x0,119.5,0,3.6,250,"steel");
+    const pos=i=>[X((i-8)*.05),45,12],a=X(x);
+    for(let j=0;j<=16;j++)k.box([pos(j)[0],33,0],2,j===8?14:7,4,"ceramic");
+    k.box([a,45,0],21,19,23,"mint");
+    for(const d of [-15,15])k.rod([a+d,45,0],[a+d,119.5,0],2.6,"steel");
+    axle(k,a,119.5,0,22.5,21,"rubber");
+    for(const s of [-1,1]){
+      axle(k,a+10*s,119.5,0,18,2,"hot");
+      const point=r=>[a+11.5*s,119.5-r*cos(roll),-r*sin(roll)];
+      k.rod(point(4),point(17),2.35,"chalk");
+    }
+    k.beam([a-16,45,0],[a+16,45,0],8,7,"chrome");
+    k.box([a,45,12],18,15,7,"mint");
+    if(sent&&heatRate>0)k.ball([a+11,141,5],min(7,1.5+.32*heatRate),"laser");
+    for(const [b,speed,c]of [[a-24,x*disc,"ray"],[a+24,.1*wheel,"sun"]]){
+      if(abs(speed)>1e-7)k.arrow([b,136,0],[b,136,24*speed],2.5,c);
+    }
+    k.box([380,116,-11],72,191,13,"slate");
+    k.rod([380,207,15],[380,33,15],4,"chrome");
+    const arm=i=>[380,56+5.1*step*i,19],lever=arm((n-4)/step);
+    for(let i=0;i<=20/step;i++)k.box([405,arm(i)[1],0],i%5?7:13,1.9,4,"ceramic");
+    k.box(lever,43,10,21,"mint");
+    k.coil([380,lever[1]+5,15],[380,194,15],13,7,1.65,"copper");
+    k.box([380,198,15],45,7,39,"steel");
+    k.arrow([380,29,26],[380,lever[1]-7,26],2.45,"chalk");
+    rail(k,0,"橫移輪座",17,8+20*x,pos);
+    rail(k,1,"正向力壓桿",20/step+1,(n-4)/step,arm);
   });
 
   solid("field-rotation-dynamics",(k,{v,q,sent,t})=>{
@@ -791,63 +806,63 @@
   });
 
   solid("field-banked-curve",(k,{v,q,sent,t})=>{
-    k.view(-18,21,[235,130,16],476);
-    const speeds=[[6,12],[10,14],[4,8]][v],mu=q[2];
-    k.box([240,211,15],436,10,161,"dark");
-    // Two banked road sections. The wheel axles and friction indicators
-    // lie in the cross-slope direction, perpendicular to the tangent.
+    k.view(-16,35,[234,149,4],505);
+    const [r,s]=q,slope=-atan2(s,1),scale=1/sqrt(1+s*s);
+    const offsets=[[0,0],[6,0],[0,6]][v],angle=1.25;
+    k.baseplate(237,218,459,205);
     for(let j=0;j<2;j++){
-      const x=126+j*219,speed=speeds[j],ratio=(100-speed*speed)/(200+.5*speed*speed);
-      const f=sent?clamp(2*t-j):0,sign=q[j],r=235;
-      const pt=(u,h=0,z=0)=>[x+u-.44721*h,113-u/2-.89443*h,z];
-      const slope=-atan2(1,2);
-      const road=(u,h,a)=>{
-        const [b,y]=pt(u,h);
-        return [x-r+(r+b-x)*cos(a),y,(r+b-x)*sin(a)];
-      };
-      k.box([x,183,-7],34,47,41,"slate");
-      for(const u of [-52,52])k.beam([x,164,-7],pt(u,-9,-7),9,20,"steel");
-      for(let i=-4;i<=4;i++){
-        const a=i*.043;
-        k.box(road(0,-5,a),159,10,13.5,"slate",slope,-a);
+      const x=19+224*j,u=j?12:6,radius=r+offsets[j],K=u*u/(10*radius);
+      const need=(s-K)/(1+s*K),phase=sent?clamp(2*t-j):0;
+      const arc0=-.68,alpha=arc0+phase*angle*u/radius;
+      const point=(distance,y,theta=alpha,z=0)=>[x+distance*cos(theta)-z*sin(theta),y,distance*sin(theta)+z*cos(theta)];
+      const location=(d,h=0,a=alpha,z=0)=>point(3.7*(r+d)-scale*s*h,144-3.7*s*d-scale*h,a,z);
+      const car=(d,h,z=0)=>location(offsets[j]+scale*d/3.7,h,alpha,z);
+      const c=j?"hot":"blue";
+      const base=point(0,154,0);
+      k.rod([x,216,0],base,5,"steel");
+      k.rod([x,216,0],[x,208,0],13,"dark",9);k.ball(base,7,"brass");
+      k.rod(base,location(0,-7,0),3,"chrome");
+      for(const a of [-.67,0,.67]){
+        const [X,y,Z]=location(3,-10,a);
+        k.rod([X,215,Z],[X,y,Z],4.5,"steel");
+        k.beam(location(-4,-8,a),location(10,-8,a),9,9,"dark");
       }
-      for(const u of [-67,67]){
-        k.path(arc(12,f=>road(u,1,.384*(f-.5))),1.6,"chalk");
-        k.path(arc(12,f=>road(u,-8,.384*(f-.5))),3.5,"dark");
+      // Short tangent panels and continuous guard strips form a conical road.
+      for(let i=0;i<22;i++){
+        const a=-.8+1.5*(i+.5)/22;
+        k.box(location(3,-4,a),54/scale,8,(r+10.5)*3.7*.071,"slate",slope,-a);
       }
-      for(const z of [-19,19]){
-        k.rod(pt(-22,9,z),pt(22,9,z),2,"steel");
-        for(const d of [-1,1])k.rod(pt(13*d,9,z),pt(21*d,9,z),9,"rubber");
+      for(const d of [-4,0,6,10]){
+        const road=arc(31,w=>location(d,.8,-.8+1.5*w));
+        k.path(road,d===offsets[j]?1.85:1.05,d===offsets[j]?c:d===0||d===6?"chrome":"chalk");
       }
-      k.box(pt(0,19),46,14,61,"blue",slope);
-      k.box(pt(0,30,-3),36,13,33,"smoke",slope);
-      k.box(pt(0,38,-3),33,4,29,"steel",slope);
-      for(const s of [-1,1])k.box(pt(12*s,20,31),8,4,3,"sun",slope);
-      const c=sent&&f===1?sign===Math.sign(ratio)?"mint":"red":"hot";
-      k.rod(pt(-54,7,40),pt(54,7,40),1.35,"dark");
-      if(sign)k.arrow(pt(0,7,40),pt(53*sign,7,40),2.1,c);
-      k.ball(pt(53*sign,7,40),4,c);
-      rail(k,j,j?"快車摩擦":"慢車摩擦",3,sign+1,i=>pt(53*(i-1),7,40));
-      k.rod(pt(-92*mu,-27,53),pt(92*mu,-27,53),2.8,"slate");
-      for(const d of [-1,1])k.rod(pt(d*92*mu,-32,53),pt(d*92*mu,-22,53),1.7,"chalk");
-      k.ball(pt(0,-27,55),3.5,"chalk");
-      k.rod(pt(0,-8,41),pt(0,-27,53),2.3,"slate");
-      if(f>0)k.arrow(pt(0,-26,60),pt(92*f*ratio,-26,60),2.2,abs(ratio)<=mu?"glow":"laser");
+      for(const z of [-8,8])for(const d of [-1,1])k.rod(car(5*d,4,z),car(9*d,4,z),4,"rubber");
+      k.box(car(0,8),15,6,27,c,slope,-alpha);
+      k.box(car(0,13),13,6,15,"smoke",slope,-alpha);
+      k.box(car(0,17),12,3,14,c,slope,-alpha);
+      if(sent&&phase>0){
+        const color=abs(need)<=.2+1e-9?"glow":"laser";
+        k.path(arc(16,w=>location(offsets[j],2,arc0+(alpha-arc0)*w)),2,color);
+        k.arrow(car(0,27),car(37*Math.sign(need)*phase,27),2,color);
+      }
+      // Both stands share the same R. The right-hand section is a
+      // separate grade gauge, with an actual vertical travel of 110 s.
+      if(!j){
+        const arm=i=>point(3.7*(12+2*i),149,.75);
+        k.rod([x,149,0],arm(15),3.6,"chrome");
+        k.rod([x,149,0],arm((r-12)/2),4.5,"blue");
+        for(let n=0;n<16;n++)k.ball(arm(n),1.9,"brass");
+        k.ball(arm((r-12)/2),9,"mint");
+        rail(k,0,"內線半徑尺",16,(r-12)/2,arm);
+      }else{
+        const dial=i=>[427,194-2.75*i,99];
+        k.box([372,205,99],135,7,13,"dark");
+        k.rod(dial(0),dial(20),3.4,"chrome");k.ball([317,194,99],5,"brass");
+        k.beam([317,194,99],dial(round(40*s)),7,10,"blue");
+        k.ball(dial(round(40*s)),7,"mint");
+        rail(k,1,"外緣高度",21,40*s,dial);
+      }
     }
-    const p=i=>[108+66*i,188,73];
-    const threshold=max(...speeds.map(u=>abs((100-u*u)/(200+.5*u*u))));
-    for(let i=0;i<5;i++){
-      const [x,y,z]=p(i),best=mu>=threshold&&mu-.1<threshold;
-      const c=round(mu*10)===i+1?(sent&&t===1?best?"glow":"laser":"hot"):"steel";
-      k.hoop(p(i),13,5,"rubber");k.hoop([x,y,z+3],8.8,1.9,c);
-      const star=arc(2*(i+3),a=>{
-        const r=round(2*a*(i+3))%2?1.8:8.5;
-        return [x+r*sin(a*turn),y-r*cos(a*turn),z+5];
-      });
-      k.path(star,1.1,c);
-      disc(k,x,y,z,2.8,11,"dark");
-    }
-    rail(k,2,"濕地胎",5,mu*10-1,p);
   });
 
 })(window.ProbeLab);

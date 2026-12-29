@@ -28,30 +28,48 @@
     column(k,x,y-9,z,9,4,"steel");
   }
 
-  solid("field-terminal-velocity",(k,{v,q,sent,t})=>{
-    const [r,u,lo,hi]=[[2,8,6,10],[1,12,10,17],[3,6,3,9]][v];
-    const scale=102/hi;
-    k.view(-13,12,[240,119,0],395);k.baseplate(240,220,350,135);
-    for(const i of [0,1]){
-      const x=137+206*i,c=i?"hot":"blue",n=q[i];
-      column(k,x,215,0,46,9,"rubber");column(k,x,207,0,43,8,"steel");
-      column(k,x,125,0,38,156,"glass");
-      column(k,x,130,0,35,143,"water");
-      for(const y of [47,202])k.hoop([x,y,0],38,3,"chrome",[0,1,0]);
-      for(const a of [lo,hi])k.hoop([x,69+scale*a,0],39,1.9,"glow",[0,1,0]);
-      const depth=sent?u*(n/r)**2*t:0,at=69+scale*depth;
-      if(at<202-3*n)k.ball([x,at,0],3*n,c);
-      else k.arrow([x,176,0],[x,199,0],1.8,c);
-      for(const j of seq(hi+3)){
-        const y=69+j*scale;
-        if(y<198)k.box([x-24,y,31],j%5===0?13:7,1.3,1,"chalk");
+  solid("field-terminal-velocity",(k,{v,q:[time,vol],sent,t})=>{
+    const speed=[4,6,3][v],height=[15,27,9][v],f=sent?t:0;
+    k.view(-9,10,[240,116,0],492);
+    k.baseplate(240,221,454,135);
+    // The same endpoint controls stroke volume and duration. A second
+    // marker follows the plunger rather than jumping to its final position.
+    const point=(x,y,z=-5)=>[32+19*x,156-2.86*y,z];
+    const cursor=point(time,vol,1),where=point(f*time,f*vol,2);
+    k.box([131,95,-21],220,151,19,"slate");
+    k.box([131,95,-10],210,139,5,"dark");
+    for(const j of seq(11))k.rod(point(j,0),point(j,44),.7,"steel");
+    for(const j of seq(12))k.rod(point(0,4*j),point(10,4*j),.7,"steel");
+    k.rod(point(0,0,1),cursor,2.2,"brass");
+    if(sent&&t>.002)k.rod(point(0,0,2),where,3,"glow");
+    k.ball(cursor,8,"sun");k.hoop(cursor,11,1.7,"chrome");
+    k.pad("ポンプ",cursor,"a0",[[2,4],[10,4],[10,44],[2,44]].map(([u,V])=>[...point(u,V,1),u-2,V/4-1]),{second:1});
+    for(const x of [38,217])column(k,x,190,-18,4,57,"steel");
+    // A displacement pump feeding a diffuser under a transparent column.
+    const tip=76+vol*f*3;
+    k.rod([71,186,32],[224,186,32],18,"glass");
+    k.rod([tip,186,32],[224,186,32],15,"water");
+    k.rod([34,186,32],[tip,186,32],5,"chrome");
+    k.rod([tip-6,186,32],[tip+1,186,32],16,"rubber");
+    k.box([35,186,32],17,46,45,"slate");
+    for(const x of [74,225])k.rod([x-4,186,32],[x,186,32],19,"chrome");
+    k.path([[225,186,32],[258,186,32],[258,207,32],[303,207,32]],4,"blue");
+    k.box([360,209,0],168,16,92,"steel");
+    k.box([360,115,0],160,172,82,"glass");
+    k.box([360,116,0],151,167,73,"water");
+    for(const y of [29,200])k.box([360,y,0],164,5,88,"slate");
+    for(let i=0;i<3;i++){
+      const x=314+46*i,dy=f*(vol-speed*time*((i+1)/2)**2);
+      const y=115-2.62*dy,color=["blue","glow","hot"][i];
+      k.rod([x-17,115,42],[x+17,115,42],.94,"chalk");
+      if(y>=35&&y<=193)k.ball([x,y,0],4.6*(i+1),color);
+      else k.arrow([x,y<35?78:155,0],[x,y<35?43:190,0],2,color);
+      for(const n of seq(3)){
+        const mark=190-(n*49+vol*f*2.62)%144;
+        k.arrow([x-19,mark,20],[x-19,mark-12,20],1.1,"blue");
       }
-      const tray=seq(4).map(j=>[x+29*(j-1.5),24,0]);
-      k.box([x,38,0],120,4,24,"slate");
-      for(const [j,p] of tray.entries())k.ball(p,3+3*j,n===j+1?c:"steel");
-      k.hoop(tray[n-1],15,1.8,"sun");rail(k,i,i?"右の球":"左の球",n-1,tray);
-      k.rod([x+50,218,-14],[x+50,38,-14],2.6,"steel");
     }
+    for(const [x,y] of [[314,115-2.62*height],[360,115]])k.hoop([x,y,0],16,1.7,"glow",[0,1,0]);
   });
 
   solid("field-newton3",(k,{v,q,sent,t})=>{
@@ -70,7 +88,7 @@
     if(sent){
       const actual=(m*q[0]+n*q[1])/(m+n);
       k.box([X(mass+drift*time),136,0],2,1,145,"glow");
-      k.ball([X(mass+(actual-mass)*time),130,49],6,abs(mass+drift-actual)<1e-6?"mint":"red");
+      k.ball([X(mass+(actual-mass)*time),130,49],6,!time||abs(mass+drift-actual)<1e-6?"mint":"red");
     }
     for(const i of [0,1]){
       const d=i?1:-1,x=X(10*d*(1-time)+q[i]*time),c=i?"hot":"blue";
@@ -92,44 +110,60 @@
     if(sent&&!t)k.coil([234,125,0],[246,125,0],5,3,1.2,"brass");
   });
 
-  solid("field-apparent-weight",(k,{v,q,sent,t})=>{
-    const [r,m,u]=[[10,40,6],[20,60,10],[15,50,9]][v];
-    k.view(-16,19,[240,131,0],492);k.baseplate(240,219,467,136);
-    const hill=(i,z)=>[84+312*i,126-57*sin(i*2*PI),z];
-    for(const z of [-20,20]){
-      k.path(along(60,p=>hill(p,z)),3,"chrome");
-      for(const i of [.25,.75])k.rod(hill(i,z),[hill(i,z)[0],219,z],3,"slate");
+  solid("field-apparent-weight",(k,{v,q:[l,h],sent,t})=>{
+    const u=[3,4,5][v],X=span=>410-15*span,H=z=>167-z*15;
+    // z is the drop. Integrate dt = ds / sqrt(u² + 2gz) along the
+    // cubic so a frame represents elapsed time, not horizontal travel.
+    function passage(l,h,u,t){
+      if(t<=0||t>=1)return t<=0?0:1;
+      const inv=r=>hypot(l,6*h*r*(1-r))/sqrt(u*u+20*h*r*r*(3-2*r));
+      const sum=[0];
+      let last=inv(0);
+      for(let i=1;i<=96;i++){
+        const next=inv(i/96);
+        sum.push(sum[i-1]+last+next);last=next;
+      }
+      const goal=t*sum[96],i=sum.findIndex(a=>a>=goal);
+      return (i-1+(goal-sum[i-1])/(sum[i]-sum[i-1]))/96;
     }
-    for(const i of seq(17))k.beam(hill(i/16,-24),hill(i/16,24),3,5,"wood");
-    for(const i of [0,1]){
-      const [x,y]=hill(.25+.5*i,0),c=i?"hot":"blue";
-      for(const z of [-20,20])for(const d of [-15,15]){
-        disc(k,x+d,y-9,z,7,7,"rubber");disc(k,x+d,y-9,z+4,3,2,"steel");
+    k.view(-12,17,[244,127,0],492);k.baseplate(240,219,466,155);
+    const hill=(i,z)=>[X(l)+15*l*i,H(h)+15*h*i*i*(3-2*i),z];
+    for(const z of [-22,22]){
+      k.path([[X(l)-23,H(h),z],...along(80,p=>hill(p,z)),[433,H(0),z]],3,"chrome");
+      for(const i of [0,.5,1]){
+        const [x,y]=hill(i,z);
+        k.rod([x,y,z],[x,213,z],3,"steel");
+        foot(k,x,z,219);
       }
-      k.box([x,y-19,0],54,13,44,c);
-      k.box([x-20,y-36,0],8,26,37,c);
-      k.box([x-1,y-28,0],29,6,30,"rubber");
-      k.ball([x-1,y-39,0],10,"ceramic");
-      const x0=i?442:38,pos=a=>200-.165*a;
-      k.box([x0,118,-3],29,182,10,"dark");
-      const points=seq(26).map(j=>[x0,pos(40*j),13]);
-      for(const j of seq(6))k.box([x0,pos(200*j),4],25,1,1,"steel");
-      k.box([x0,pos(10*m),6],30,2,2,"chalk");
-      k.box(points[q[i]/40],36,8,16,c);
-      rail(k,i,i?"谷底の値":"頂上の値",q[i]/40,points);
-      if(sent){
-        const f=clip(2*t-i),a=(i?1:-1)*u*u/r;
-        const y0=pos(m*(10+f*a));
-        k.box([x0,y0,24],27,2,3,"glow");
-        k.arrow([x,y-39,25],[x,y-39-9*a*f,25],2,"glow");
-      }
+    }
+    for(const i of seq(18))k.beam(hill(i/17,-26),hill(i/17,26),3,4,"wood");
+    const at=(a,b)=>[X(a),H(b),39];
+    const pad=[[10,.5],[23,.5],[23,5],[10,5]].map(([a,b])=>[...at(a,b),a-10,b*2-1]);
+    k.rod(hill(0,15),at(l,h),4,"steel");k.ball(at(l,h),11,"blue");
+    k.pad("頂上の位置",at(l,h),"a0",pad,{second:1});
+    k.ball(hill(1,31),9,"brass");
+    const r=sent?passage(l,h,u,t):0,[a,b]=hill(r,0),s=6*h*r*(1-r)/l,den=hypot(1,s);
+    const pos=(i,j,z=0)=>[a+(i+s*j)/den,b+(s*i-j)/den,z];
+    for(const z of [-22,22])for(const d of [-14,14]){
+      disc(k,...pos(d,9,z),7,7,"rubber");disc(k,...pos(d,9,z+4),3,2,"steel");
+    }
+    k.beam(pos(-22,18),pos(22,18),11,49,"blue");
+    k.beam(pos(-16,26),pos(16,26),5,34,"rubber");
+    k.ball(pos(0,40),12,"brass");
+    if(sent){
+      const v2=u*u+20*h*r*r*(3-2*r);
+      const force=100/den-60*h*(1-2*r)*v2/(l*l*den**3);
+      k.arrow(pos(0,22,27),pos(0,22+force*.28,27),2,"glow");
+      k.arrow(pos(0,22,27),[pos(0,22)[0],pos(0,22)[1]+28,27],2,"hot");
     }
   });
 
   solid("field-pulley-system",(k,{v,q:[p,a],sent,t})=>{
     const depth=[15,14,18][v],Y=b=>47+6.12*b;
     const P=sent?1+(p-1)*clip(t*2):p,A=sent?16+(a-16)*clip(t*2-1):a;
-    const yp=Y(P),angle=(A-P)/5;
+    // No slip at the left tangent. Downward motion turns the wheel
+    // counterclockwise in the screen's downward-positive y coordinate.
+    const yp=Y(P),angle=(P-A)*6.12/22;
     k.view(21,12,[240,128,0],401);
     k.box([240,11,0],299,13,80,"slate");
     // The yoke is suspended at the depth datum. Vertical guides stay
@@ -156,7 +190,7 @@
       const side=i?1:-1,x=240+side*22,rack=240+side*108,y=Y(i?24+2*P-A:A);
       const c=i?"hot":"blue";
       k.rod([rack,10,-8],[rack,230,-8],3.5,"steel");
-      for(const j of seq(6))k.box([rack,Y(j*5),0],15,2,5,"steel");
+      for(const j of seq(6))k.box([rack,Y(j*5),0],j?15:44,j?2:3,5,j?"steel":"chalk");
       if(i){
         k.box([rack,Y(depth),6],32,3,5,"glow");
         k.hoop([rack,Y(depth),5],12,1.7,"glow");
@@ -520,66 +554,87 @@
     rail(k,1,"拡散枠",rates.indexOf(D),rates.map(r=>[ref+aperture(r),112,88]));
   });
 
-  solid("field-standing-wave",(k,{q:[length,closed],sent,t})=>{
-    const l=length*5,cap=80+l;
-    k.view(-24,15,[240,126,0],459);k.baseplate(240,213,436,147);
-    for(const x of [95,cap-14]){
-      foot(k,x,0,213);k.rod([x,206,0],[x,135,0],4,"steel");
-      k.hoop([x,104,0],42,3,"brass",[1,0,0]);
+  solid("field-standing-wave",(k,{v,q:[len,closed,mic],sent,t})=>{
+    const X=u=>45+5.5*u,end=X(len),plate=(l,c)=>[X(l)+9,c?109:29,0];
+    const order=t>=.5?(v===2?2:1):0,n=(1+order*(1+closed))/(1+closed);
+    k.view(-19,11,[233,112,0],476);k.baseplate(236,214,438,148);
+    for(const x of [61,end-15]){
+      foot(k,x,0,214);
+      k.rod([x,207,0],[x,140,0],4,"steel");
+      k.hoop([x,109,0],36,3,"brass",[1,0,0]);
     }
-    k.rod([80,104,0],[cap,104,0],40,"glass");
-    for(const x of [80,cap])k.hoop([x,104,0],39,3,"steel",[1,0,0]);
-    k.rod([80,191,44],[405,191,44],3,"slate");
-    for(const i of seq(11))k.box([155+25*i,188,44],2,4,14,"chalk");
-    k.rod([cap,135,9],[cap,191,44],3,"brass");k.box([cap,191,44],20,12,20,"hot");
-    const plate=[cap+6,104,closed?0:89];
-    k.rod([cap+3,104,plate[2]],[cap+11,104,plate[2]],39,"blue");
-    k.rod([cap+6,65,0],[cap+6,65,89],2,"steel");
-    k.ball([cap+12,104,plate[2]],6,"chrome");
+    k.rod([45,109,0],[end,109,0],34,"glass");
+    for(const x of [45,end])k.hoop([x,109,0],34,2.8,"chrome",[1,0,0]);
+    k.rod([45,181,42],[380,181,42],3.6,"steel");
+    for(const j of seq(31))k.box([X(j*2),180,42],1.5,3,j%5===0?22:11,"chalk");
+    k.rod([end+13,27,-23],[end+13,145,-23],3,"brass");
+    k.box([end+13,143,-23],16,15,18,"slate");
+    k.box([end+13,109,-35],10,12,9,"steel");
+    const [,y]=plate(len,closed);
+    k.rod([end+1,y,0],[end+9,y,0],33,"brass");
+    k.rod([end+9,y,0],[end+18,y,0],6,"steel");
+    k.ball([end+18,y,0],8,"hot");
+    const corners=[[18,0],[60,0],[60,1],[18,1]].map(([l,c])=>[...plate(l,c),(l-18)/2,c]);
+    k.pad("管長と栓",plate(len,closed),"a0",corners,{second:1});
+    const sensor=m=>[X(m),180,52],x=X(mic);
+    k.box(sensor(mic),20,16,31,"blue");
+    k.path([[x,180,52],[x,109,52],[x,109,7]],2.6,"chrome");
+    disc(k,x,109,5,7.5,12,"dark");
+    disc(k,x,109,12,6.5,2,"blue");
+    rail(k,2,"マイク",mic/2-1,seq(24).map(i=>sensor(2*(i+1))));
+    k.box([432,143,4],33,128,25,"slate");
+    k.box([432,143,18],25,116,4,"dark");
+    const h=sent&&mic<len?abs(sin(PI*n*mic/len)):0;
+    for(const j of seq(10))k.box([432,192-10.6*j,21],18,7,3,h>j*.1+.05?"glow":"steel");
     if(sent){
-      const n=(1+(t>=.5?1+closed:0))/(1+closed);
-      const point=(u,a)=>[80+u*l,104-30*a*sin(PI*n*u),0];
-      k.path(along(50,u=>point(u,sin(4*PI*t+PI/2))),2.4,"glow");
-      for(const s of [-1,1])k.path(along(50,u=>point(u,s)),.75,"steel");
-      for(let j=0;j<=n;j++)k.ball(point(j/n,0),3.5,"chalk");
+      const at=(u,f)=>[X(u*len),109-28*f*sin(PI*n*u),0];
+      for(const f of [-1,1])k.path(along(78,u=>at(u,f)),.94,"steel");
+      k.path(along(78,u=>at(u,cos(8*PI*t))),2.5,"glow");
+      for(let j=0;j<=n;j++)k.ball(at(j/n,0),3.9,"chalk");
     }
-    rail(k,0,"伸縮管",(length-15)/5,seq(11).map(i=>[155+i*25,191,44]));
-    rail(k,1,"ふた",closed,[[cap+12,104,89],[cap+12,104,0]]);
   });
 
-  solid("field-reflection-boundary",(k,{v,q:[length,fixed],sent,t})=>{
-    const [la,delay,sa,sb]=[[9,.3,1,1],[10,.2,-1,1],[7,.1,-1,-1]][v];
-    const pulse=x=>abs(x)<.07?.5+.5*cos(x*PI/.07):0;
-    const T=sent?t*1.6:0,X=l=>71+l*26;
-    k.view(-17,27,[240,122,0],475);k.baseplate(240,205,442,192);
-    for(const j of [0,1]){
-      const y=j?132:77,z=j?52:-52,a=j?sb:sa,d=j?delay:0,c=j?"hot":"blue";
-      const l=j?length:la,flip=j?fixed:1,x=X(l);
-      k.box([53,(y+192)/2,z],29,215-y,34,"slate");
-      k.rod([54,y,z],[71,y,z],15,"steel");
-      const step=w=>sent?pulse(T-d-w/20)+(flip?-1:1)*pulse(T-d-(2*l-w)/20):pulse(w/20);
-      const p=u=>[X(u*l),y-a*18*step(u*l),z];
-      k.rod([x,y-43,z],[x,200,z],3,"chrome");foot(k,x,z,205);
-      k.path(along(120,p),2.1,c);
-      if(flip)k.box(p(1),13,14,16,c);
-      else k.hoop(p(1),7,3,"brass",[0,1,0]);
-      if(j){
-        const points=seq(9).map(i=>[X(4+i),186,79]);
-        k.rod(points[0],points[8],3,"steel");k.box(points[length-4],20,14,18,"hot");
-        rail(k,0,"反射台",length-4,points);
-        const stops=[[x+46,159,z],[x+46,96,z]];
-        k.rod(stops[0],stops[1],3,"steel");
-        k.box(stops[fixed],20,18,20,"brass");
-        k.rod([x,96,z],stops[1],2,"steel");
-        rail(k,1,"端の留め具",fixed,stops);
-      }
+  solid("field-reflection-boundary",(k,{v,q:[p,h,j,d],sent,t})=>{
+    const [la,lb,fa,fb,a]=[[10,9,-1,1,[1,-2,2]],[11,8.5,1,1,[-2,1,-1]],[9,5.5,-1,-1,[2,1,-2]]][v];
+    const b=[p,h,j],T=sent?t*1.68:0;
+    const train=(s,u)=>s.reduce((sum,n,i)=>{
+      const d=(u-.06-.12*i)/.052;
+      return sum+(abs(d)<1?n*(1+cos(PI*d))*.5:0);
+    },0);
+    k.view(-12,22,[239,119,0],479);k.baseplate(239,213,442,223);
+    for(const route of [0,1]){
+      const l=route?lb:la,flip=route?fb:fa,n=route?b:a,now=T-(route?d/1000:0);
+      const y=route?105:68,z=route?2:-77,c=route?"hot":"blue",end=63+l*23;
+      k.box([45,(y+209)/2,z],28,229-y,33,"slate");
+      k.rod([51,y,z],[63,y,z],13,"chrome");
+      const wave=x=>sent?train(n,now-x/20)+flip*train(n,now-(2*l-x)/20):0;
+      const at=u=>[63+l*u*23,y-8*wave(l*u),z];
+      k.rod([end,y-38,z],[end,205,z],3,"chrome");foot(k,end,z,213);
+      k.path(along(122,at),2.1,c);
+      if(flip<0)k.box(at(1),15,14,18,c);
+      else k.hoop(at(1),7,3,"brass",[0,1,0]);
+      for(let i=0;i<3;i++)disc(k,40+i*5,y+27-2*n[i],z+18,2,2,c);
     }
-    if(sent){
-      const sum=-sa*pulse(T-la/10)+(fixed?-1:1)*sb*pulse(T-delay-length/10);
-      k.box([406,142,-53],34,122,22,"dark");
-      k.box([406,142-22*sum,-39],29,5,6,"glow");
-      k.box([406,142,-41],30,2,2,"chalk");
-    }
+    k.box([381,74,-67],127,88,15,"dark");
+    k.box([381,147,-67],23,117,14,"steel");
+    k.rod([324,74,-57],[438,74,-57],1,"steel");
+    if(sent)k.path(along(176,r=>{
+      const u=T*r;
+      return [324+114*u/1.68,74-8*(fa*train(a,u-la/10)+fb*train(b,u-d/1000-lb/10)),-54];
+    }),1.7,"glow");
+    k.box([158,168,73],242,81,14,"dark");
+    const pegs=b.map((n,i)=>{
+      const x=76+82*i,pts=seq(5).map(m=>[x,195-14*m,90]);
+      k.rod([x,135,83],[x,199,83],3,"steel");
+      for(let m=0;m<5;m++)k.box([x-17,pts[m][1],82],m===2?17:9,2,3,"chalk");
+      const peg=pts[n+2];
+      disc(k,...peg,8,18,"brass");disc(k,x,peg[1],101,6,5,"hot");
+      rail(k,i,["B₁","B₂","B₃"][i],n+2,pts);
+      return [x,peg[1],102];
+    });
+    k.path(pegs,2,"sun");
+    k.box([376,161,64],103,100,25,"slate");
+    control(k,3,"時間差",round(d/50),9,376,161,84,42);
   });
 
   solid("field-sound-vacuum",(k,{q:[a,b,lift],sent,t})=>{
@@ -649,37 +704,51 @@
     });
   });
 
-  solid("field-rgb-color-mixing",(k,{v,q:[a,b],sent,t})=>{
-    const shift=[0,1,-1][v],light=[-2,0,2],sites=light.map(n=>n+2*shift);
-    const X=n=>240+42*n;
-    k.view(17,32,[240,125,0],493);k.baseplate(240,206,453,264);
-    k.box([240,167,94],422,10,45,"ceramic");
-    for(const d of [-1,1]){
-      k.rod([240+d*156,205,-94],[240+d*156,44,-94],4,"steel");
-      k.rod([240+d*198,205,0],[240+d*198,135,0],4,"steel");
-      k.rod([240+d*190,205,94],[240+d*190,171,94],5,"steel");
+  solid("field-rgb-color-mixing",(k,{v,q:[x,d,b],sent,t})=>{
+    const lights=[-4,0,4],sites=[-6,-4,-2,0,2,4,6];
+    const blocked=(s,w,u,h,r)=>abs(s+(w-s)*h/16-u)<r/2;
+    const mix=(w,...q)=>lights.map((s,i)=>blocked(s,w,...q)?"":"RGB"[i]).join("");
+    const goal=[[-1.5,4,2.5],[1,8,4.5],[-.5,12,3.5]][v];
+    const material=code=>code?"additive"+code:"dark";
+    const X=n=>240+30*n,ray=(s,w,f)=>[X(s+(w-s)*f),48+110*f,-108+203*f];
+    const plate=(u,h)=>ray(u,u,h/16);
+    k.view(11,33,[240,139,5],502);k.baseplate(240,207,455,286);
+    for(const u of [35,445]){
+      k.rod([u,203,-108],[u,38,-108],4,"steel");
+      k.rod([u,76,-57.25],[u,131,44.25],3,"steel");
+      k.rod([u,203,95],[u,158,95],4,"steel");
+      k.rod([u,203,44.25],[u,131,44.25],3,"steel");
     }
-    k.rod([84,47,-94],[396,47,-94],4,"steel");
-    k.rod([43,139,0],[437,139,0],3,"brass");
-    for(const i of [0,1]){
-      const n=i?b:a,x=X(n),stops=seq(4).map(j=>[X(i?1+j:j-4),103,0]);
-      k.box([x,103,0],18,58,6,"dark");k.box([x,136,0],22,12,14,"hot");
-      k.box([x,78,0],21,5,8,"brass");
-      rail(k,i,i?"右の遮光板":"左の遮光板",i?b-1:a+4,stops);
-    }
-    const ray=(s,w,f)=>[X(s+(w-s)*f),47+112*f,-94+188*f];
-    for(const [i,s] of light.entries()){
-      const c="additive"+"RGB"[i],p=ray(s,s,0);
-      k.rod([X(s),32,-121],p,13,"slate",19);k.ball(p,13,c);
-      if(sent)for(const w of sites){
-        const h=[a,b].includes((s+w)/2)?.5:1;
-        k.rod(p,ray(s,w,min(h,t)),1.75,c);
+    k.rod([35,48,-108],[445,48,-108],4,"steel");
+    k.box([240,166,96],432,12,28,"ceramic");
+    k.box([240,189,121],432,16,25,"dark");
+    for(const [i,s] of lights.entries()){
+      const c=material("RGB"[i]),p=ray(s,s,0);
+      k.rod([X(s),38,-131],p,13,"slate",17);
+      k.ball(p,13,c);
+      if(sent&&t>0)for(const w of sites){
+        const f=blocked(s,w,x,d,b)?min(d/16,t):t;
+        k.rod(p,ray(s,w,f),1.4,c);
       }
     }
     for(const w of sites){
-      const channels=light.map((s,i)=>[a,b].includes((s+w)/2)?"":"RGB"[i]).join("");
-      k.box([X(w),159,94],62,6,37,sent&&t===1?"additive"+channels:"slate");
+      k.box([X(w),158,96],49,8,25,sent&&t>=1?material(mix(w,x,d,b)):"slate");
+      k.box([X(w),183,125],48,12,21,material(mix(w,...goal)));
     }
+    const [cx,cy,cz]=plate(x,d);
+    k.rod([35,cy+15,cz],[445,cy+15,cz],2.7,"steel");
+    k.box([cx,cy+15,cz],25,12,20,"blue");
+    k.box([cx,cy,cz],b*30,22,4,"dark");
+    k.box([cx,cy-12,cz],b*30,3,6,"chrome");
+    disc(k,cx,cy,cz+6,6,8,"blue");
+    const pad=[[-3,4],[3,4],[3,12],[-3,12]].map(([u,h])=>[...plate(u,h),(u+3)*2,(h-4)/4]);
+    k.pad("板の位置と奥行き",plate(x,d),"a0",pad,{second:1});
+    const grip=(w,s)=>[cx+s*(w*15+19),cy,cz+6];
+    for(const s of [-1,1]){
+      k.rod([cx+s*b*15,cy,cz],grip(b,s),2.7,"brass");
+      k.ball(grip(b,s),7,"sun");
+    }
+    rail(k,2,"伸縮ハンドル",round(b-.5),seq(5).map(i=>grip(.5+i,1)));
   });
 
   solid("field-lens-focal-measurement",(k,{v,q:[d,a],sent,t})=>{
@@ -756,48 +825,43 @@
     k.box(volt[(u-6)/2],22,22,25,"blue");rail(k,1,"電源",(u-6)/2,volt);
   });
 
-  solid("field-electrostatic-induction",(k,{v,q:[a,b],sent,t})=>{
-    const plates=[[1,3,2,-1,-3,0],[-2,4,1,-2,3,0],[2,-1,-3,2,1,0]][v];
-    const X=i=>68+69*i,u=sent?t*6-.5:-.5,now=Math.floor(u+.02);
-    const l=min(a,b),h=max(a,b),on=now>=l&&now<=h;
-    let q=0;
-    for(let i=l;i<=min(h,now);i++)q=-plates[i];
-    k.view(-8,28,[240,124,0],488);k.baseplate(240,214,464,205);
-    for(const [i,p] of plates.entries()){
-      const x=X(i);
-      k.box([x,134,-39],8,154,13,"steel");
-      k.box([x,84,-31],53,53,18,"dark");
-      k.box([x,84,-20],47,44,6,p>0?"red":p<0?"blue":"slate");
-      for(const j of seq(abs(p))){
-        const px=x+10*(2*j-abs(p)+1);
-        k.box([px,84,-15],8,2,2,"chalk");
-        if(p>0)k.box([px,84,-15],2,8,2,"chalk");
+  solid("field-electrostatic-induction",(k,{v,q,sent,t})=>{
+    const volts=[[-2,4,1,-2,3,0],[2,-1,-3,2,1,0],[3,-2,-4,5,1,-3]][v];
+    const X=i=>55+i*74,now=sent?Math.floor(t*6-.5):-1;
+    let charge=0;
+    k.view(-9,24,[240,123,0],505);k.baseplate(240,211,467,183);
+    k.rod([26,180,70],[454,180,70],4,"chrome");
+    k.rod([26,115,-53],[454,115,-53],4,"brass");
+    for(let x of [26,454]){
+      k.rod([x,114,-53],[x,208,-53],4,"steel");
+      k.rod([x,180,70],[x,209,70],5,"steel");
+    }
+    for(const [i,V] of volts.entries()){
+      const x=X(i),on=q[i],col=V<0?"blue":V>0?"hot":"steel";
+      k.box([x,149,-8],64,110,60,"slate");
+      k.box([x,161,25],49,55,6,col);
+      k.box([x,71,-26],52,57,5,"dark");
+      k.rod([x,71,-29],[x,102,-29],3,"steel");
+      for(const n of seq(abs(V))){
+        const u=x+21*(n%2)-10,h=60+Math.floor(n/2)*20;
+        disc(k,u,h,-21,8,6,col);
+        k.rod([u-4,h,-17],[u+4,h,-17],1.4,"chalk");
+        if(V>0)k.rod([u,h-4,-17],[u,h+4,-17],1.4,"chalk");
       }
-      k.box([x,145,0],39,9,31,i>=l&&i<=h?"brass":"dark");
-      k.box([x,185,-40],35,56,15,"slate");
+      const pivot=[x-18,106,21],terminal=[x+18,106,21];
+      const tip=on?terminal:[x+3,77,21];
+      k.rod([x+18,115,-53],terminal,2,"brass");
+      k.rod([x-18,152,30],pivot,2,"steel");
+      k.rod(pivot,tip,4,on?"sun":"chrome");
+      k.ball(pivot,6,"chrome");k.ball(terminal,6,"brass");
+      k.ball(tip,7,on?"glow":"hot");k.mark("#"+(i+1),tip,"a"+i);
+      if(on&&i<=now)charge=-V;
     }
-    const x=X(u);
-    for(const p of [36,449]){
-      k.path([[p,213,-50],[p,40,-50],[p,40,24],[p,96,24]],3,"steel");
-      k.box([p,192,62],9,40,10,"slate");
-    }
-    k.rod([36,40,-50],[449,40,-50],3,"steel");
-    k.rod([36,190,62],[449,190,62],3,"steel");
-    k.rod([36,96,24],[449,96,24],4,"chrome");
-    k.box([x,96,13],42,38,29,q>0?"red":q<0?"blue":"steel");
-    for(const j of seq(abs(q)))k.ball([x+(2*j-abs(q)+1)*5,96,31],3,"chalk");
-    k.rod([x,114,0],[x,on?144:122,0],3,on?"glow":"steel");
-    k.rod([X(l)-2,145,0],[min(459,X(h)+69),145,0],3,"brass");
-    k.rod([X(l),162,0],[X(h),162,0],4,"brass");
-    for(let i=l;i<=h;i++)k.rod([X(i),144,0],[X(i),162,0],2,"brass");
-    k.rod([X(h),162,0],[X(h),214,0],2,"brass");
-    for(const [i,j] of [a,b].entries()){
-      const railY=i?190:40,z=i?62:-50,row=seq(6).map(n=>[X(n),railY,z]);
-      k.rod(row[0],row[5],3,"steel");
-      k.box(row[j],21,21,25,i?"hot":"mint");
-      k.rod(row[j],[X(j),145,0],2,i?"hot":"mint");
-      rail(k,i,i?"接点 B":"接点 A",j,row);
-    }
+    const u=sent?max(26,min(454,X(t*6-.5))):26;
+    k.box([u,166,68],52,34,30,"chrome");
+    k.box([u,162,51],37,32,7,"brass");
+    k.box([u,165,86],45,22,6,"dark");
+    for(const j of seq(abs(charge)))disc(k,u+8*(j-(abs(charge)-1)/2),165,91,3.25,4,charge<0?"blue":"hot");
   });
 
   solid("field-wire-resistivity",(k,{q:[u,temp],sent,t})=>{
@@ -1065,7 +1129,7 @@
     k.box([378,192,73],151,24,29,"slate");
     k.rod(stops[0],stops.at(-1),2,"steel");k.box(stops[w-1],16,19,23,"brass");rail(k,0,"光子 B",w-1,stops);
     k.box([393,117,-43],115,158,14,"dark");
-    const pc=hypot(e+w*cos(a),w*sin(a)),mass=sqrt(max(0,(e+w)**2-pc**2));
+    const pc=d===180?abs(e-w):hypot(e+w*cos(a),w*sin(a)),mass=sqrt(max(0,(e+w)**2-pc**2));
     if(sent){
       const b=dir(a,w*f);b[0]+=20*e;
       k.arrow(p,b,2.3,"hot");

@@ -192,7 +192,8 @@
           const y=68+30*i;
           const t=clip(progress*4-i,0,1),seen=tested&&(t>0||i===0);
           const dT=t===1?rise:(i?T[i-1]/2:0)+s[i]*s[i]*t/2;
-          if(seen&&dT)R(354,y-10,dT*6.8,20,"#583433","none",3);
+          R(354,y+10,106,4,steel,"none",2);
+          if(seen&&dT)R(354,y+10,dT*6.8,4,gold,"none",2);
           W(407,y,seen?fmt(dT):"?",seen?ink:dim,17);
         });
       }
@@ -266,64 +267,99 @@
     };
   });
 
-  kit.field("equipotential-mapping","用圓規找兩點電荷的零電位線",v=>{
-    const [x1,q1,x2,q2]=[[-2,1,4,-2],[-5,3,3,-1],[2,2,7,-3]][v];
-    const X=x=>191+13*x;
-    function samples([c,r]){
-      return [[c-r,0],[c,r],[c+r,0]].map(([x,y])=>{
-        const u=Math.hypot(x-x1,y),w=Math.hypot(x-x2,y);
-        if(!u||!w)return null;
-        const V=900*(q1/u+q2/w);
-        return Math.abs(V)<1e-9?0:V;
-      });
+  kit.field("equipotential-mapping","用邊界電極塑造等位線",v=>{
+    // Linear boundary interpolation on all four sides. The bilinear
+    // interior is harmonic and therefore the unique solution on the sheet.
+    const F=[0,12,6][v],probes=[[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]];
+    const field=([r,l,b])=>(x,y)=>(1-y)*(F*(1-x)+r*x)+y*(l*(1-x)+b*x);
+    const targets=["讓 A、B 連成 2.5 V 的水平等位線，且 C 為 6.5 V。",
+      "讓中心 O 為 6 V，且中心電場為零。","讓 A 到 B、C 到 D 都降 2 V，A 到 C 升 3 V。"];
+    // Clip an exact level curve to a partly scanned rectangle. At the
+    // saddle both straight branches must appear, even at the crossing.
+    function curves([r,l,b],u,end){
+      const h=r-F,k=l-F,d=b-r-l+F,z=u-F,paths=[];
+      const inside=(a,b)=>a>=0&&a<=b;
+      if(!k&&!d){
+        if(h&&inside(z/h,1))paths.push([[z/h,0],[z/h,end]]);
+      }else if(d&&z*d===-k*h){
+        if(inside(-k/d,1))paths.push([[-k/d,0],[-k/d,end]]);
+        if(inside(-h/d,end))paths.push([[0,-h/d],[1,-h/d]]);
+      }else{
+        const Y=x=>(z-h*x)/(k+d*x),cuts=[0,1];
+        for(const [p,q] of [[z,h],[z-k*end,h+d*end],[-k,d]])if(q&&inside(p/q,1))cuts.push(p/q);
+        cuts.sort((a,b)=>a-b);
+        for(let i=1;i<cuts.length;i++){
+          const a=cuts[i-1],b=cuts[i];
+          if(b-a<1e-9||!inside(Y((a+b)/2),end))continue;
+          paths.push(dots(d?30:1,s=>{
+            const x=d?((k+d*a)*Math.pow((k+d*b)/(k+d*a),s)-k)/d:a+s*(b-a);
+            return [clip(x,0,1),clip(Y(x),0,end)];
+          }));
+        }
+      }
+      return paths;
     }
     return {
-      prompt:"在 x 軸的 "+x1+"、"+x2+" cm 分別固定 "+sign(q1)+"、"+sign(q2)+
-        " nC。無限遠為零電位。畫出整圈電位為零的圓，圓心在 x 軸上。",
-      hint:"距離用 cm 時，V = 900(q₁/r₁ + q₂/r₂)。先找兩個距離比例正確的軸上點，其中一個在兩電荷之外。",
-      why:"整圈上到兩電荷的距離比固定。若讓兩電荷的絕對值逐漸接近，零電位線會變得更彎還是更直？",
-      axes:[{label:"圓心 x（cm）",choices:series(-6,6),rail:true,start:6},
-        {label:"半徑（cm）",choices:series(1,6),start:2}],
-      motion:{ms:3000,labels:["先測圓的左端","比較上方兩段距離","移到右端核對"]},
-      gesture:"在橫軸上按下圓心，再往外拖出半徑。每格 1 cm，驗證左、上、右三點的電位。",
-      action:"巡測圓周",
+      prompt:"均勻方形導電紙，四邊電位在相鄰角間線性變化，左上固定 "+F+" V。"+targets[v],
+      hint:"由左到右、由上到下的直線上，電位都均勻變化。先算所在高度的左右邊電位，再依橫向位置分配。"+
+        ["同一排兩點等電位，這一整排有何特徵？","比較中心左右兩側的變化，再比上下兩側。電位相同和電場為零有何區別？","若兩排往右都降一樣多，上下兩條邊的電位差該怎麼比？"][v],
+      why:"這張紙的邊界使每一排、每一列的電位都線性變化。等位線疏密反映電場強弱。若兩段等位線在一點相交，這一點的電場可能指向哪裡？",
+      axes:["右上角（V）","左下角（V）","右下角（V）"].map((label,i)=>({label,choices:series(0,12,2),rail:true,start:[4,2,1][i]})),
+      motion:{ms:3100,labels:["讀取上邊電位","掃過中心探針","比較上下兩排"]},
+      gesture:"上下拖動三個角落的電極。網格每邊四等分，從上向下掃描。金線標出 "+(v===0?"2.5":"6")+" V，立體圖以高度代表電位。",
+      action:"掃描等位線",
       aim(x,y,s,g){
         if(g.first){
-          if(x>363)return null;
-          g.axis=pick((x-191)/13+6,13);
-          return [0,g.axis];
+          if(x>=247&&x<=306)g.index=y<100?0:2;
+          else if(x>=3&&x<=55&&y>=102)g.index=1;
+          else return null;
         }
-        if(g.axis==null)return null;
-        return [[0,g.axis],[1,pick(Math.hypot(x-X(g.axis-6),100-y)/13-1,6)]];
+        if(g.index===undefined)return null;
+        return [g.index,pick(((g.index?180:80)-y)/10,7)];
       },
       judge(s){
-        const V=samples(s),ok=V.every(u=>u===0);
-        return [ok,"V = "+V.map(u=>u==null?"×":fmt(u)).join("、")+" V。"+
-          (ok?"三點都為零，這條圓周到兩電荷的距離比固定。":V.includes(null)?
-          "圓周穿過點電荷，該處電位沒有定義。":V[0]===0||V[2]===0?
-          "先保留已對準的交點，移動另一端再重找中點。":"電位為正時，試著遠離正電荷或靠近負電荷。")];
+        const f=field(s),[a,b,o,c,d]=probes.map(p=>f(...p));
+        const dx=(b-a)+(d-c),dy=(c-a)+(d-b);
+        const ok=[a===2.5&&b===a&&c===6.5,o===6&&!dx&&!dy,a-b===2&&c-d===2&&c-a===3][v];
+        const note=["A、B、C 為 "+[a,b,c].join("、")+" V。","中心 "+o+" V。中線往右、往下的電位變化為 "+sign(dx)+"、"+sign(dy)+" V。",
+          "A→B、C→D、A→C 各變化 "+[b-a,d-c,c-a].map(sign).join("、")+" V。"][v];
+        return [ok,note+(ok?["整排等電位，下排仍有左右差。","兩條中線同為等位線，只有交點的電場為零。","上下兩排的梯度一致。"][v]:
+          [a!==b?"比較 A、B 這一排的兩端誰高。":"這排已水平。把上排和下排的電位分開核對。",
+            o!==6?"中心電位等於四角電位的平均。":"中心電位已對。檢查兩條中線的兩端是否各自等高。",
+            b-a!==d-c?"兩排下降量不同，檢查上下邊的電位差。":"兩排變化一致。沿兩個方向分別比較變化量。"][v])];
       },
-      draw({L,C,W,R,gold,steel,blue,red,dim,bg,ink,mint},s,tested,progress=1){
-        const [c,r]=s,V=samples(s),D=13*r;
-        for(let j=-13;j<=13;j++)L(X(j),9,X(j),191,j?steel:dim,1);
-        for(let j=-7;j<=7;j++)L(22,100+j*13,360,100+j*13,j?steel:dim,1);
-        C(X(c),100,D,"none",gold,3);L(X(c),100,X(c),100-D,gold,1.5,true);
-        C(X(c),100,5,gold,bg,1);
-        if(tested){
-          const a=pi*(1-progress),p=X(c)+D*Math.cos(a),y=100-D*Math.sin(a);
-          L(X(x1),100,p,y,red,2,true);L(X(x2),100,p,y,blue,2,true);
-          C(p,y,9,"none",ink,2);
+      draw({L,P,R,W,C,dim,ink,mint,blue,steel,bg,gold},s,tested,t=1){
+        const f=field(s),level=v?6:2.5,X=x=>69+152*x,Y=y=>24+152*y;
+        R(69,24,152,152,bg,dim,2);
+        for(let j=1;j<4;j++){
+          L(X(j/4),24,X(j/4),176,steel,1);
+          L(69,Y(j/4),221,Y(j/4),steel,1);
         }
-        for(const [x,q] of [[x1,q1],[x2,q2]]){
-          C(X(x),100,11,q>0?red:blue,bg,1);W(X(x),100,q>0?"+":"−",bg,17);
+        if(tested&&t>0){
+          if(s.every(n=>n===level)&&F===level)R(69,24,152,152*t,"#ffd27b44","none",0);
+          for(const z of [1,2,3,4,5,6,7,8,9,10,11]){
+            if(z===level)continue;
+            for(const path of curves(s,z,t))P(path.map(([x,y])=>[X(x),Y(y)]),blue,1.8);
+          }
+          for(const path of curves(s,level,t))P(path.map(([x,y])=>[X(x),Y(y)]),gold,3.8);
+          if(t<1)L(69,Y(t),221,Y(t),mint,2,true);
         }
-        R(370,11,101,178,bg,steel,8);
-        [[X(c-r),100],[X(c),100-D],[X(c+r),100]].forEach(([x,y],j)=>{
-          const seen=tested&&2*progress>=j,u=V[j],color=!seen?dim:u===0?mint:u==null?gold:u>0?red:blue;
-          C(x,y,u==null?12:6,"none",color,2.5);
-          W(420,30+58*j,["← V","↑ V","→ V"][j],dim,17);
-          W(420,54+58*j,seen?u==null?"×":fmt(u):"?",color,17);
-        });
+        L(26,24,69,24,dim);R(8,10,49,28,steel,"none",6);W(32,24,F+" V",ink,17);
+        for(let i=0;i<3;i++){
+          const x=i===1?26:273,base=i?180:80,y=base-s[i]*5,cx=i===1?69:221,cy=i?176:24;
+          L(x,base,x,base-60,steel,5);
+          for(let m=0;m<7;m++)L(x-7,base-m*10,x+7,base-m*10,dim,2);
+          L(x,y,cx,cy,mint,2.5);C(cx,cy,4,mint);
+          R(x-17,y-13,34,26,mint,ink,8);W(x,y,s[i],bg,18);
+        }
+        R(312,6,154,188,bg,steel,14);
+        for(const [j,[x,y]] of probes.entries()){
+          const c=j===2?gold:ink,name="ABOCD"[j],cy=30+j*35;
+          C(X(x),Y(y),12,bg,c,1.5);W(X(x),Y(y),name,c,17);
+          W(338,cy,name,c,17);
+          W(408,cy,tested&&t>=y?f(x,y)+" V":"—",c,18);
+          if(j<4)L(324,cy+18,454,cy+18,steel,1);
+        }
       }
     };
   });
@@ -406,11 +442,11 @@
         {label:"折點 y（cm）",choices:series(-4,4),rail:true,start:4},
         {label:"電流方向",choices:[[2,"左 → 右"],[-2,"右 → 左"]]}],
       motion:{ms:2750,labels:["先分兩段導線","畫左段受力","接右段求合力"]},
-      gesture:"拖折點改變導線和磁界，點右下方反接。每格 1 cm，右圖顯示合力。藍、紅箭頭分別代表左、右段的力。",
+      gesture:"拖折點看線長，每格 1 cm。點右下角反接。右圖藍、紅箭頭分別為左、右段的力，綠箭頭是合力。",
       action:"通電量力",
       aim(x,y,[a,b,I],g){
         if(g.first)g.switch=x>=278;
-        if(g.switch)return g.first&&y>133?[2,I>0?1:0]:null;
+        if(g.switch)return g.first&&y>149&&x>=291&&x<=455?[2,I>0?1:0]:null;
         return [[0,pick((x-32)/18-1,11)],[1,pick((100-y)/18+4,9)]];
       },
       judge(s){
@@ -421,7 +457,7 @@
           Y!==[60,30,0][v]?"左右移動分界，先調好垂直分力。":"垂直分力吻合。只改折點高度就能改變水平分力。")];
       },
       draw({P,A:arrow,L,C,W,R,mint,red,blue,bg,steel,dim,ink,gold},s,tested,progress=1){
-        const [a,b,I]=s,{X,Y}=bend(s),x=32+18*a,y=100-18*b;
+        const [a,b,I]=s,{X,Y,length}=bend(s),x=32+18*a,y=100-18*b;
         R(23,19,x-23,162,A>0?"#17374b":"#452b3c","none",0);
         R(x,19,257-x,162,B>0?"#17374b":"#452b3c","none",0);
         for(let i=0;i<=12;i++)for(let j=-4;j<=4;j++){
@@ -437,24 +473,26 @@
           arrow(...p(w?.2:.8),...p(w?.7:.3),ink,2);
         }
         C(x,y,9,gold,bg,2);
-        L(292,73,454,73,steel,2);L(373,11,373,135,steel,2);
+        L(292,63,454,63,steel,2);L(373,8,373,117,steel,2);
         if(tested){
-          const scale=v?2.7:4.8;
-          const x1=373+scale*I*A*b,y1=73+scale*I*A*a;
-          const x2=373+scale*X/10,y2=73-scale*Y/10,h=Math.min(progress*2,1);
-          arrow(373,73,373+(x1-373)*h,73+(y1-73)*h,blue,3);
+          const scale=v?2.5:4.5;
+          const x1=373+scale*I*A*b,y1=63+scale*I*A*a;
+          const x2=373+scale*X/10,y2=63-scale*Y/10,h=Math.min(progress*2,1);
+          arrow(373,63,373+(x1-373)*h,63+(y1-63)*h,blue,3);
           if(progress>.5){
             const k=clip((progress-.5)/.34,0,1);
             arrow(x1,y1,x1+(x2-x1)*k,y1+(y2-y1)*k,red,3);
           }
           if(progress>.84){
             const m=(progress-.84)/.16;
-            arrow(373,73,373+scale*X*m/10,73-scale*Y*m/10,mint,3.2);
-            C(373+scale*X*m/10,73-scale*Y*m/10,3.7,mint);
+            arrow(373,63,373+scale*X*m/10,63-scale*Y*m/10,mint,3.2);
+            C(373+scale*X*m/10,63-scale*Y*m/10,3.7,mint);
           }
         }
-        C(373,73,3,ink);
-        R(300,146,146,42,bg,gold,8);W(373,167,I>0?"2 A →":"← 2 A",gold,18);
+        C(373,63,3,ink);
+        const done=tested&&progress>=1;
+        W(373,134,done?"("+sign(X)+", "+sign(Y)+") mN":"L = "+fmt(length)+" cm",done?mint:dim,17);
+        R(300,151,146,40,bg,gold,8);W(373,171,I>0?"2 A →":"← 2 A",gold,18);
       }
     };
   });
@@ -651,66 +689,77 @@
     };
   });
 
-  kit.field("cathode-ray-em","從兩個視角復原電子螺旋",v=>{
-    const angles=series(15,75,15),dials=[[1.4,1.6,1.76,1.9,2.1],[.75,1,1.25,1.5,1.75],[88,132,176,220,264]][v];
-    const [rGoal,hGoal]=[[2.74,9.93],[1.29,14.05],[2.64,16.56]][v];
-    function orbit([angle,setting]){
-      const k=v===0?setting:1.76,B=v===1?setting:v===2?1.2:1,U=v===2?setting:v===1?132:88;
-      const rho=1e5*Math.sqrt(2*U/(k*1e11))/B,a=angle*pi/180;
-      return [rho*Math.sin(a),2*pi*rho*Math.cos(a)];
-    }
-    const handle=([r,h])=>[22+8.4*h,100-8.4*r];
+  kit.field("cathode-ray-em","讓電子螺旋穿過兩個標靶",v=>{
+    // Looking back towards the gun, horizontal right is -z, up is +y.
+    // For q = -e a forward field increases the angle in this projection.
+    const distances=[[.8,1.6],[4/3,2],[1,3]][v],targets=[[[-.69,-.4],[0,0]],[[0,0],[.64,.17]],[[1.14,-.47],[.47,.2]]][v];
+    const fields=[...series(-2,-.5,.25),...series(.5,2,.25)];
+    const hit=([a,B],x)=>{
+      const p=a*pi/180,u=p+B*x*pi;
+      return [(.5/B)*(Math.sin(u)-Math.sin(p)),(.5/B)*(Math.cos(p)-Math.cos(u))];
+    };
+    const gaps=s=>distances.map((x,i)=>{
+      const d=Math.hypot(...hit(s,x).map((c,j)=>c-targets[i][j]));
+      return d<1e-10?0:d;
+    });
+    const distance=d=>String(Math.round(1000*d)/1000);
+    const wire=i=>26+31*i+(i>=7?25:0);
+    const name=["0.8π","4π/3","π"][v],far=["1.6π","2π","3π"][v];
     return {
-      prompt:"靜止電子加速後斜入勻磁場。"+["88 V · 1 mT。","132 V，比荷 1.76×10¹¹ C/kg。","1.2 mT，比荷 1.76×10¹¹ C/kg。"][v]+
-        "復原半徑 "+rGoal+"、螺距 "+hGoal+" cm（±0.03）。",
-      hint:"θ 是入射方向與磁場的夾角。SI 制下 ρ = √(2U/比荷)/B，半徑為 ρ sinθ，螺距為 2πρ cosθ。先看哪個比值只受角度影響。",
-      why:"速度垂直磁場的分量繞圈，平行分量推進。若只量螺旋半徑並當成垂直入射，推得的比荷會偏大還是偏小？",
-      axes:[{label:"入射角（°）",choices:angles},{label:["比荷（10¹¹ C/kg）","B (mT)","U (V)"][v],choices:dials}],
-      motion:{ms:2850,labels:["從磁場入口看","半圈前進半螺距","整圈量出螺距"]},
-      gesture:"拖左圖虛框右上角，同時改變螺距和半徑。右圖沿磁場看，放大 1.5 倍，比對後白線標出原片。",
-      action:"比對雙片",
-      aim(x,y){
-        if(x>312)return null;
-        let best=Infinity,point;
-        angles.forEach((a,i)=>dials.forEach((d,j)=>{
-          const [u,w]=handle(orbit([a,d])),dist=Math.hypot(x-u,y-w);
-          if(dist<best){best=dist;point=[[0,i],[1,j]];}
-        }));
-        return point;
+      prompt:"電子比荷大小 1.76×10¹¹ C/kg，軸向、橫向速率各為 1.76×10⁶、0.88×10⁶ m/s。"+
+        ["先偏向左下，再回軸心。","先回軸心，再偏向右上。","兩次都偏軸，留意旋向。"][v]+"兩處離靶心各 ≤0.12 cm。",
+      hint:"從屏幕回看電子槍。B 用 mT，沿軸每前進 1 cm，投影速度轉 B 弧度，正值逆時針。投影半徑為 0.5/|B| cm。"+
+        ["走完整圈就回到軸心。投影繞到半圈時，位移和橫向初速垂直。","先讓前一處剛好回到軸心。再想後面多走的距離占一圈多少。","先用磁場調整兩點離軸的距離。改變發射方向只會轉動整條投影。"][v],
+      why:"磁力只轉動橫向速度，軸向速度保持不變。若把磁場反向，再轉動電子槍，什麼情況下兩個標靶都還能命中？",
+      axes:[{label:"橫向初速方向（°）",choices:series(0,345,15),rail:true},
+        {label:"軸向磁場 B（mT）",choices:fields,start:9,rail:true}],
+      motion:{ms:3300,mid:distances[0]/distances[1],labels:["電子從軸心出發","讀取前屏位置","比較後屏落點"]},
+      gesture:"轉左側初速箭頭，移動下排磁場接頭。從出口看向槍口，右為 0°，向上 90°。標靶旁顯示與靶心的距離。",
+      action:"沿軸追蹤",
+      aim(x,y,s,g){
+        if(g.first){
+          if(y>=153)g.lead=true;
+          else if(Math.hypot(x-66,y-81)<=69)g.lead=false;
+          else return null;
+        }
+        if(g.lead)return [1,pick((x-26-(x>=240?25:0))/31,14)];
+        if(g.lead!==false)return null;
+        return [0,(24+Math.round(Math.atan2(81-y,x-66)*12/pi))%24];
       },
       judge(s){
-        const [r,h]=orbit(s),ok=Math.abs(r-rGoal)<=.03&&Math.abs(h-hGoal)<=.03;
-        return [ok,"r = "+r.toFixed(3)+" cm · p = "+h.toFixed(3)+" cm。"+
-          (ok?"兩種投影符合，分量合成後也符合加速電壓。":
-          Math.abs(r/h-rGoal/hGoal)>.002?"先讓半徑與螺距的比值吻合。入射越接近垂直，螺距越短。":
-          "方向已接近，固定角度再調整螺旋整體大小。")];
+        const [a,b]=gaps(s),first=a<=.12,second=b<=.12,ok=first&&second;
+        return [ok,"距 A、B 靶心各 "+distance(a)+"、"+distance(b)+" cm。"+
+          (ok?"兩個截面都命中。":v<2&&(v===0?!second:!first)?"軸心這一點還有偏移。比較飛行時間和繞行週期。":
+            v<2?"已回到軸心。轉動初速箭頭時，另一點沿什麼軌跡移動？":
+            first||second?"只命中一處。比較兩點從軸心看出去的夾角。":"先比較離軸距離。轉動初速箭頭能改變方向，卻無法改變這個距離。")];
       },
-      draw({W,P,R,C,L,blue,gold,dim,bg,steel,ink,mint},s,tested,progress=1){
-        const [r,h]=orbit(s),[u,z]=handle([r,h]);
-        L(22,100,297,100,steel,2,true);
-        L(22,z,u,z,dim,1.5,true);L(u,z,u,200-z,dim,1.5,true);
-        L(22,200-z,u,200-z,dim,1.5,true);
-        if(tested){
-          const [x,y]=handle([rGoal,hGoal]);
-          L(x,y,x,200-y,ink,2);
-          C(391,91,12.6*rGoal,"none",ink,5);
+      draw({L,A,C,P,W,steel,dim,mint,gold,ink,blue,red,bg},s,tested,t=1){
+        const [a,B]=s,X=[221,389],x=t*distances[1],r=pi*a/180;
+        C(66,81,51,bg,steel,3);
+        for(let j=0;j<24;j++)C(66+49*Math.cos(j*pi/12),81-49*Math.sin(j*pi/12),j%6?1.7:3,dim);
+        A(66,81,66+43*Math.cos(r),81-43*Math.sin(r),mint,4);C(66,81,5,mint);
+        W(66,16,a+"°",mint,18);W(66,144,sign(B)+" mT",ink,17);
+        const d=gaps(s);
+        for(const [i,u] of X.entries()){
+          const pt=([a,b])=>[u+25*a,82-25*b];
+          C(u,82,55,bg,dim,1.5);C(u,82,25,"none",steel,1.5);
+          L(u-54,82,u+54,82,steel,1);L(u,28,u,136,steel,1);
+          const [cx,cy]=pt(targets[i]);
+          const from=i?distances[0]:0,end=Math.min(distances[i],x),done=x+1e-8>=distances[i];
+          if(tested&&end>=from){
+            P(dots(96,p=>pt(hit(s,from+p*(end-from)))),i?blue:mint,2);
+            C(...pt(hit(s,end)),3.5,done?ink:mint,bg,1);
+          }
+          C(cx,cy,3,"none",gold,2);
+          for(const z of [-1,1])L(cx+z*6,cy,cx+z*11,cy,gold,2);
+          W(u,15,(i?"B · "+far:"A · "+name)+" cm",ink,17);
+          W(u,151,tested&&done?distance(d[i])+" cm":"—",gold,17);
         }
-        for(let k=0;k<2;k++)P(dots(32,t=>{
-          const a=(t*(tested?clip(progress*2-k,0,1):1)+k)/2;
-          return [22+(u-22)*a,100-(100-z)*Math.sin(a*2*pi)];
-        }),k?blue:mint,3);
-        C(u,z,8,gold,bg,1);C(22,100,4,mint);
-        // From the entrance, looking along +B, the initial −z lies left.
-        const end=t=>[391-12.6*r*Math.cos(2*pi*t),91-12.6*r*Math.sin(2*pi*t)];
-        if(tested){
-          P(dots(64,t=>end(progress*t)),blue,3);
-          C(...end(progress),5,gold,bg,1);
-          C(22+(u-22)*progress,100-(100-z)*Math.sin(2*pi*progress),5,gold,bg,1);
-        }else C(391,91,12.6*r,"none",blue,3);
-        C(391,91,3,ink);
-        L(391,91,...end(tested?progress:1),gold,2);
-        W(152,169,"p = "+h.toFixed(2)+" cm",mint,18);
-        W(391,169,"r = "+r.toFixed(2)+" cm",blue,18);
+        fields.forEach((q,i)=>{
+          const c=q>0?red:blue,x=wire(i);
+          C(x,180,q===B?12:8,q===B?c:bg,c,2);
+          L(x-4,180,x+4,180,q===B?bg:c,2);if(q>0)L(x,176,x,184,q===B?bg:c,2);
+        });
       }
     };
   });
@@ -774,59 +823,87 @@
     };
   });
 
-  kit.field("meter-loading","替伏安法選接點和精度",v=>{
-    const load=[8,400,100][v],cap=v===2?2:1,ra=[8,2,.5],rv=[200,1000,5000];
-    function measure([pin,a,b]){
-      const cost=ra.indexOf(a)+rv.indexOf(b);
-      const observed=pin?1/(1/load+1/b):load+a;
-      return {cost,observed,error:100*(observed/load-1)};
+  kit.field("meter-loading","讓探棒讀準脈衝的前緣和平台",v=>{
+    const E=[10,-12,8][v],caps=[[40],[72],[54,66]][v];
+    const target=[2,-1.2,2][v],limit=[.04,.05,.2][v];
+    const taps=series(v===2?8:2,24,2),trim=i=>pi*(1.25-1.5*i/(taps.length-1));
+    const tip=(r,a)=>[102+r*Math.cos(a),127-r*Math.sin(a)];
+    // One compensated passive probe. At the leading edge the two capacitors
+    // share charge. In steady state only the two resistors draw current.
+    function sample([r,c]){
+      const dc=E/(r+1),amps=Math.abs(dc);
+      const channels=caps.map(cap=>{
+        const edge=E*c/(c+cap),tau=(c+cap)*r/(r+1);
+        return {edge,read:us=>dc+(edge-dc)*Math.exp(-us/tau)};
+      });
+      return {dc,amps,channels};
     }
     return {
-      prompt:"用 V/I 量 "+load+" Ω 標準件，兩表升級合計最多 "+cap+
-        " 點。電壓表可跨整組或只跨標準件。使"+(v===2?"估值不能偏高，絕對誤差率 ≤2%。":"絕對誤差率 ≤1%。"),
-      hint:"電壓表取左孔時，把安培計的壓降也算進去。取右孔時，安培計也量到伏特計分走的電流。比較電阻相加和並聯造成的誤差。",
-      why:"大電阻適合讓安培計只量待測電流，小電阻則更怕安培計分走電壓。若能事先知道兩表內阻，怎麼把量到的偏差扣回來？",
-      axes:[{label:"取壓",start:1,choices:[[0,"左孔"],[1,"右孔"]]},
-        ...[ra,rv].map((row,i)=>({start:i?0:2,label:i?"V (Ω)":"A (Ω)",choices:row.map((r,k)=>[r,r+" Ω · "+k+" 點"])}))],
-      motion:{ms:3000,labels:["測試電壓從零開始","比較兩表分流","算出負載偏差"]},
-      gesture:"把上方金線拖到左右接孔，點 A、V 表換內阻。右側顯示花費與試測估值。回放時電源由 0 逐漸升到 1 V。",
-      action:"通電估阻",
-      aim(x,y,[p,a,b],g){
-        if(g.first)g.part=x>344?-1:y>104&&x>63&&x<146?1:x>198&&y<95?2:0;
-        if(g.part===0)return [0,x<104?0:1];
-        if(g.part===1&&g.first)return [1,(ra.indexOf(a)+1)%3];
-        if(g.part===2&&g.first)return [2,(rv.indexOf(b)+1)%3];
-        return null;
+      prompt:"理想輸入從 0 跳到 "+E+" V。探棒的 R、C 並聯，再串接 1 MΩ 與 "+caps.join(" 或 ")+" pF 並聯的表頭。"+
+        ["從跳變瞬間到穩態都要讀到 2 ± 0.04 V。","全程須在 −1.2 ± 0.05 V 內，穩態取電 ≤1.2 μA。","同一設定分別接兩個表頭，全程都要在 2 ± 0.2 V 內。"][v],
+      hint:"先看穩態的電阻分壓。再看前緣，串聯電容的電量相等，電容越小分到的電壓越大。波形只會從起點單調趨近平台。",
+      why:"探棒與表頭的 RC 乘積相等時，電容分壓和電阻分壓相同。若換成電容較大的訊號線而沒有重調，前緣會凸起還是下陷？",
+      axes:[{label:"探棒 R（MΩ）",choices:series(1,10),rail:true,start:1},
+        {label:"微調 C（pF）",choices:taps,rail:true,start:taps.indexOf(14)}],
+      motion:{ms:3300,labels:["跳變瞬間的分壓","觀察回復曲線","對照穩態值"]},
+      gesture:"沿探棒拉藍接環選電阻，繞金色螺絲轉動調整電容。金帶是容許範圍，下排依序是前緣、穩態電壓和穩態電流大小。",
+      action:"試接探棒",
+      aim(x,y,s,g){
+        if(g.first){
+          if(x<=203&&y<=65)g.part=0;
+          else if(Math.hypot(x-102,y-127)<=72&&y>=70)g.part=1;
+        }
+        if(g.part===0)return [0,pick((x-21)/18,10)];
+        if(g.part!==1||Math.hypot(x-102,y-127)<9)return null;
+        let a=Math.atan2(127-y,x-102);
+        if(a<-.5*pi)a+=2*pi;
+        return [1,pick((1.25-a/pi)*(taps.length-1)/1.5,taps.length)];
       },
       judge(s){
-        const {cost,observed,error}=measure(s),ok=cost<=cap&&Math.abs(error)<=(v===2?2:1)+1e-8&&(v!==2||error<=0);
-        return [ok,"V/I = "+fmt(observed)+" Ω · "+sign(error)+"% · "+cost+" 點。"+
-          (ok?"接法和電表等級都符合。":cost>cap?"點數不足。找出這種接法下真正影響 V/I 的那一支表。":
-          error>0?"安培計的壓降使估值偏高，降低它的內阻或移動取壓點。":
-          "伏特計偷走的電流也被計入，試試更大的伏特計內阻或改接。")];
+        const {dc,amps,channels}=sample(s),edges=channels.map(row=>row.edge);
+        const inside=x=>Math.abs(x-target)<=limit+1e-9;
+        const stable=inside(dc)&&(v!==1||amps<=1.2+1e-9),ok=stable&&edges.every(inside);
+        return [ok,"前緣 "+edges.map(x=>fmt(x)).join(" / ")+" V，穩態 "+fmt(dc)+" V、"+fmt(amps)+" μA。"+
+          (ok?"從前緣到平台都在容許帶內。":!stable?"先讓穩態符合條件。電容充電完畢後，哪個元件還在分壓？":
+          "平台合格了。前緣的電壓大小比目標大就減少探棒電容，比目標小就增加。")];
       },
-      draw({L,C,R,W,A,dim,steel,blue,mint,gold,ink,bg},s,tested,progress=1){
-        const [p,a,b]=s,{cost,observed}=measure(s),x=p?173:35;
-        // A 0..1 V sweep at the terminals. A measures the sum only with the inner tap.
-        const Req=load*b/(load+b),amp=progress/(a+(p?Req:load));
-        const V=p?Req*amp:progress,Iv=V/b,Ir=p?V/load:amp;
-        L(17,122,343,122,dim,4);
-        L(x,122,x,45,gold,3);L(x,45,318,45,gold,3);L(318,45,318,122,gold,3);
-        if(tested&&progress>0){
-          const arrow=(x1,y,x2,I,c)=>A(x1,y,x1+(x2-x1)*progress,y,c,1.5+4*I/(Ir+Iv));
-          arrow(42,122,72,amp,mint);arrow(x+1,45,220,Iv,blue);arrow(301,122,317,Ir,gold);
-          W(103,83,fmt(1000*amp)+" mA",mint,17);
-          W(177,20,fmt(V)+" V",blue,17);
+      draw({L,C,R,P,W,steel,bg,blue,mint,gold,dim,ink,violet},s,tested,t=1){
+        const [r,c]=s,{dc,amps,channels}=sample(s),x=21+18*(r-1);
+        W(102,16,r+" MΩ",blue,18);
+        L(6,45,197,45,dim,4);
+        R(15,32,174,25,bg,steel,8);
+        P(series(0,36).map(j=>[21+4.5*j,45+(j%2?6:-6)]),dim,1.8);
+        for(let j=0;j<10;j++)C(21+18*j,45,3,j<r?blue:steel);
+        R(x-7,29,14,32,blue,bg,4);
+        L(x-3,34,x-3,56,bg,2);L(x+3,34,x+3,56,bg,2);
+        const a=trim(taps.indexOf(c));
+        P(dots(60,t=>tip(48,trim(t*(taps.length-1)))),steel,4);
+        for(let i=0;i<taps.length;i++)L(...tip(43,trim(i)),...tip(53,trim(i)),dim,2);
+        C(102,127,30,bg,gold,3);
+        L(...tip(-21,a),...tip(21,a),gold,6);
+        L(...tip(30,a),...tip(47,a),gold,4);C(...tip(49,a),6,gold,bg,1.5);
+        W(102,183,c+" pF",gold,18);
+        // One fixed vertical range per fixture. Varying C changes the
+        // leading edge, never the scale. The DC value is an asymptote.
+        const y=u=>(E>0?119:15)-202*u/Math.abs(E),X=t=>233+221*t;
+        R(211,6,257,124,bg,steel,7);
+        for(let i=0;i<=6;i++)L(X(i/6),10,X(i/6),126,steel,1,true);
+        for(let i=0;i<=5;i++)L(216,y(E*i/10),463,y(E*i/10),steel,1);
+        R(215,y(target+limit),249,Math.abs(y(2*limit)-y(0)),"#745c2e",gold,0);
+        L(216,y(0),232,y(0),ink,3);
+        W(226,144,"0",dim,17);W(418,144,"300 μs",dim,17);
+        const both=channels.length===2;
+        if(tested){
+          L(233,y(dc),461,y(dc),ink,1.4,true);
+          channels.forEach(({edge,read},i)=>{
+            const color=i?violet:mint;
+            P([[233,y(0)],...dots(96,u=>[X(t*u),y(read(300*t*u))])],color,2.7);
+            C(233,y(edge),4.5,color,bg,1);C(X(t),y(read(300*t)),4,color,bg,1);
+          });
         }
-        for(const u of [35,173]){
-          C(u,122,9,bg,ink,2);if(u===x)C(u,122,6,gold);
-        }
-        R(201,103,97,38,bg,dim,5);W(250,122,load+" Ω",ink,18);
-        C(103,122,28,bg,mint,3);W(103,122,"A",mint,20);W(103,173,a+" Ω",mint,17);
-        C(250,45,26,bg,blue,3);W(250,45,"V",blue,20);W(250,86,b+" Ω",blue,17);
-        R(351,12,118,176,bg,steel,10);
-        W(410,43,cost+" / "+cap,cost>cap?gold:ink,20);W(410,100,"V/I (Ω)",dim,17);
-        W(410,145,tested&&progress>0?fmt(observed):"?",gold,19);
+        W(241,165,"0⁺ (V)",dim,17);W(349,165,"∞ (V)",dim,17);W(435,165,"I (μA)",dim,17);
+        channels.forEach(({edge},i)=>W(241+(both?(i?36:-36):0),186,tested?edge.toFixed(2):"—",i?violet:mint,17));
+        W(349,186,tested?dc.toFixed(2):"—",ink,17);W(435,186,tested?amps.toFixed(2):"—",ink,17);
       }
     };
   });
@@ -1110,56 +1187,85 @@
     };
   });
 
-  kit.field("rutherford","用環形光闌篩出散射角",v=>{
-    const k=[3,2,4][v],rate=[40,24,65][v];
-    const angles=([a,b],r)=>[2*Math.atan(r/b),2*Math.atan(r/a)].map(z=>z*180/pi);
+  kit.field("rutherford","把散射計數追溯到入射環帶",v=>{
+    const goal=["A 預期至少 710 粒，B 收不到。","B 預期至少 600 粒，A 至多 160 粒。","整個角窗都在 90° 以上，兩次合計預期 120 到 130 粒。"][v];
+    const pt=(r,a)=>[154+r*Math.cos(a*pi/180),138-r*Math.sin(a*pi/180)];
+    const theta=(k,b)=>360*Math.atan2(k,b)/pi;
+    // A full-azimuth detector accepts a band in polar angle. Its preimage
+    // in a uniform, finite beam is a clipped annulus, not a line interval.
+    const b=(k,a)=>a<=0?10:a>=180?0:Math.min(10,k/Math.tan(a*pi/360));
+    function collect([center,w],t=1){
+      const lo=center-w,hi=center+w,sweep=10*Math.sqrt(t);
+      const [A,B]=[2,4].map(k=>{
+        const inner=b(k,hi),outer=Math.min(sweep,b(k,lo));
+        const n=10*Math.max(0,outer*outer-inner*inner);
+        return {k,inner,outer,n};
+      });
+      return {lo,hi,sweep,A,B};
+    }
     return {
-      prompt:"半徑 10 的均勻圓束對準單核，θ = 2 arctan(k/b)，b 為入射偏距。"+
-        ["k=3，角度全在 45°～90°，保留至少 40%。","k=2，角度全在 30°～50°，保留至少 24%。",
-        "k=4 時全 ≥45°，k=2 時全 ≤60°，各保留 ≥65%。"][v],
-      hint:"環帶內沿半徑決定最大散射角，外沿決定最小角。用環面積除以圓面積算保留比例。",
-      why:"若以同樣寬度在不同半徑取樣，外圈會收到更多粒子。這如何幫你解釋大角度散射比小角度更稀少？",
-      axes:[{label:"內半徑",choices:series(1,5)},{label:"外半徑",choices:series(6,10),start:4}],
-      motion:{ms:3100,labels:["從環帶內緣開始","掃過一半面積","對應完整角域"]},
-      gesture:"拖金色內緣與藍色外緣選入射環。右圖從水平向右量角，顯示通過的散射範圍。",
-      action:"取樣散射",
-      aim(x,y,[a,b],g){
-        if(g.first&&x>207)return null;
-        const r=Math.hypot(x-105,y-100)/8;
-        if(g.first)g.part=r<(a+b)/2?0:1;
-        if(g.part==null)return null;
-        return [g.part,pick(r-(g.part?6:1),5)];
+      prompt:"均勻圓束半徑 10，單核散射角 θ = 2 arctan(k/b)，b 為偏距。A、B 各入射千粒，k 分別為 2、4。"+goal,
+      hint:"由角窗兩端反求偏距 b，超過束半徑就截到 10。預期粒數按圓環面積分配。"+
+        ["同樣在最外圈入射，哪組的最小散射角較大？","試著收進更多 B 的外圈，又不讓 A 的環帶太寬。","角度越大，對應的入射環帶越靠近圓心。"][v],
+      why:"環形探測器同時接收各方位的粒子。選相同的角寬，大角度通常只對應束心的一小圈。若入射束中心較密，預期粒數會怎樣改變？",
+      axes:[{label:"探測器中心（°）",choices:series(20,160,5),rail:true,start:14},
+        {label:"角窗半寬（°）",choices:series(2,20,2),rail:true,start:1}],
+      motion:{ms:3500,labels:["先看正碰的方向","掃過一半入射面積","比較兩圈的計數"]},
+      gesture:"沿半圓拖藍色探測頭，拉下方任一金邊調角窗半寬。右圖是兩束的入射截面，彩色環帶對應收進的粒子。",
+      action:"掃描入射束",
+      aim(x,y,s,g){
+        if(g.first&&x<303){
+          if(y>=166)g.part=1;
+          else if(y<=150&&Math.hypot(x-154,138-y)>44)g.part=0;
+        }
+        if(g.part===1)return [1,pick(Math.abs(x-154)/12-1,10)];
+        if(g.part!==0)return null;
+        const a=Math.atan2(Math.max(0,138-y),x-154)*180/pi;
+        return [0,pick((a-20)/5,29)];
       },
       judge(s){
-        const [a,b]=s,[lo,hi]=angles(s,k),[l,h]=angles(s,2),share=b*b-a*a;
-        const tooFar=lo<[45,30,45][v]-1e-8,tooNear=[hi>90+1e-8,hi>50,h>60][v];
-        const ok=!tooFar&&!tooNear&&share>=rate;
-        const span=(u,z)=>u.toFixed(1)+"°～"+z.toFixed(1)+"°";
-        return [ok,span(lo,hi)+(v===2?" / "+span(l,h):"")+" · "+share+"%。"+
-          (ok?"散射角和通量同時達標。":tooFar?"最小角太小，擋掉最外側的粒子。":
-          tooNear?"最大角太大，遮住更多靠近核心的粒子。":"角度已符合，試著增加環面積。")];
+        const {lo,A,B}=collect(s),a=A.n,b=B.n;
+        const ok=[a>=710&&b===0,b>=600&&a<=160,lo>=90&&a+b>=120&&a+b<=130][v];
+        return [ok,"A "+a.toFixed(2)+" · B "+b.toFixed(2)+" · Σ "+(a+b).toFixed(2)+" 粒。"+
+          (ok?"環帶面積給出的預期粒數符合。":
+          v===0?(b>0?"角窗碰到 B 的散射範圍了。比較 B 最小散射角和角窗上限。":"還需多收一些 A，留意外圈是否已全收進來。"):
+          v===1?(b<600?"B 不夠多，試著讓它的環帶向外擴。":"A 也進來太多了。找能收進 B 外圈、卻避開 A 外圈的角度。"):
+          lo<90?"角窗仍跨到前方。先檢查靠近 0° 的那一邊。":
+          a+b<120?"後向計數太少，讓角窗靠近 90° 或加寬。":"後向計數太多，縮窄角窗或往 180° 移。")];
       },
-      draw({L,C,W,P,A,blue,mint,gold,ink,dim,steel,bg,violet},s,tested,progress=1){
-        const [a,b]=s;
-        C(105,100,80,steel,dim,2);C(105,100,b*8,"#175649",blue,3);C(105,100,a*8,bg,gold,3);
-        for(let j=1;j<=10;j++)C(105+8*j,100,2,ink);
-        C(105,100,4,gold);C(105-8*a,100,6,gold);C(105,100-8*b,6,blue);
-        const pt=(r,t)=>[343+r*Math.cos(t*pi/180),133-r*Math.sin(t*pi/180)];
-        P(dots(40,t=>pt(110,180*t)),steel,2);
-        for(let j=0;j<=180;j+=15)L(...pt(102,j),...pt(110,j),dim,1.5);
-        A(219,133,465,133,dim,2);C(343,133,5,gold);
-        const radius=Math.sqrt(a*a+progress*(b*b-a*a));
-        if(tested)C(105,100,radius*8,"none",ink,1.8);
-        if(tested)(v===2?[k,2]:[k]).forEach((K,j)=>{
-          const [lo,hi]=angles([a,radius],K),r=j?66:92,c=j?violet:mint;
-          for(let i=0;i<=6;i++){
-            const u=Math.sqrt(a*a+i*(radius*radius-a*a)/6);
-            L(343,133,...pt(r,2*Math.atan(K/u)*180/pi),c,1.5);
+      draw({L,C,W,P,R,blue,mint,gold,ink,dim,steel,bg,violet},s,tested,t=1){
+        const [center,h]=s,{lo,hi,A,B,sweep}=collect(s,t);
+        P(dots(100,u=>pt(119,180*u)),steel,3);
+        for(let i=0;i<=180;i+=5)L(...pt(i%15?114:109,i),...pt(124,i),i%15?steel:dim,1.6);
+        L(21,138,287,138,dim,1.5);
+        for(const a of [lo,hi])L(...pt(12,a),...pt(118,a),gold,2);
+        P(dots(45,u=>pt(105,lo+2*h*u)),gold,4);
+        L(...pt(105,center),...pt(119,center),blue,4);
+        C(...pt(119,center),9,blue,bg,2);C(154,138,4,ink);
+        W(31,153,"180°",dim,17);W(280,153,"0°",dim,17);W(154,153,lo+"° – "+hi+"°",gold,17);
+        R(32,173,244,16,bg,steel,6);
+        R(154-6*h,174,12*h,14,"#68522a",gold,2);
+        for(let i=-10;i<=10;i++)L(154+12*i,177,154+12*i,185,i?dim:ink,i?1:2);
+        for(const d of [-1,1])R(148+d*6*h,168,12,26,gold,bg,4);
+        L(304,10,304,190,steel,1.5);
+        [A,B].forEach(({k,inner,outer,n},j)=>{
+          const c=j?violet:mint,r=j?66:86,x=352,y=50+100*j;
+          C(x,y,39,bg,dim,2);
+          if(tested){
+            if(n>0){
+              C(x,y,3.9*outer,j?"#50456c":"#185549",c,1.5);
+              C(x,y,3.9*inner,bg,c,1.5);
+              const a=theta(k,outer),b=theta(k,inner);
+              P(dots(30,u=>pt(r,a+u*(b-a))),c,4);
+              L(...pt(8,a),...pt(r,a),c,1.8);
+            }
+            C(x,y,3.9*sweep,"none",ink,1.5);
+            C(...pt(r,theta(k,sweep)),4.5,c,bg,1);
           }
-          P(dots(24,t=>pt(r,lo+(hi-lo)*t)),c,4);
-          C(...pt(r,lo),4,ink,bg,1);
+          C(x,y,2.5,dim);
+          W(434,y-14,"AB"[j]+" · "+k,c,18);
+          W(434,y+14,tested?n.toFixed(1):"—",ink,18);
         });
-        W(345,172,"T = "+fmt((b*b-a*a)*(tested?progress:1))+"%",ink,20);
       }
     };
   });
@@ -1245,7 +1351,7 @@
   kit.field("geiger-statistics","從錯時的脈衝找真正符合事件",v=>{
     const delays=[[2,3,2,4,3],[-4,-1,-2,-5,-3],[3,5,4,1,5]][v];
     const min=v===2?4:5,rate=v===1?500:1000;
-    const X=t=>22+4.9*(t+2);
+    const X=dt=>218+16*dt;
     function measure([shift,half]){
       const hits=delays.map(d=>Math.abs(d+shift)<=half);
       return {hits,n:hits.filter(Boolean).length,random:2e-6*half*rate*1000};
@@ -1258,13 +1364,25 @@
       axes:[{label:"B 平移（μs）",choices:series(-6,6),rail:true,start:6},
         {label:"半窗 h（μs）",choices:series(.5,3,.5)}],
       motion:{ms:3300,labels:["從原始脈衝開始","平移 B 路","逐窗核對事件"]},
-      gesture:"左右移動下排 B 時軸，拖上排金色窗緣改半寬。試配後連線表示收進窗內的脈衝對。",
+      gesture:"五列共用 A 的零點。左右拖任一藍峰平移整組 B。下方放大四倍，拉任一金邊調半窗，貼邊也算。",
       action:"時間配對",
+
       aim(x,y,s,g){
-        if(g.first)g.part=y>92?0:1;
-        if(g.part===0)return [0,pick(g.values[0]+(x-g.x)/4.9+6,13)];
-        const pos=X(10),j=pick((x-pos)/(16*4.9),5);
-        return [1,pick(Math.abs(x-X(10+16*j))/2.45-1,6)];
+        if(g.first){
+          if(y>=143)g.part=1;
+          else if(y<=115&&x>=28&&x<=408){
+            g.part=0;
+            // Grab a specific B pulse, keeping its tip under the finger
+            // even when a vertical wobble crosses into another event.
+            const j=pick((y-15)/22,5);
+            g.zero=X(delays[j]);
+            const dx=x-X(delays[j]+g.values[0]);
+            if(Math.abs(dx)<=8)g.zero+=dx;
+          }else return null;
+        }
+        if(g.part===0)return [0,pick((x-g.zero)/16+6,13)];
+        if(g.part===1)return [1,pick(Math.abs(x-240)/32-1,6)];
+        return null;
       },
       judge(s){
         const {n,random}=measure(s),ok=n>=min&&random<=2+1e-9;
@@ -1272,27 +1390,45 @@
           (ok?"配對數和偶合率都符合。":random>2?"背景碰巧配對太多，先縮窄窗。":
           "比較所有時間差，試著用同一個平移量把大部分差值移近零。")];
       },
-      draw({L,C,R,P,W,mint,blue,steel,bg,dim,gold,ink},s,tested,progress=1){
+      draw({L,C,R,P,W,mint,blue,steel,bg,dim,gold,ink,red},s,tested,t=1){
+        // Align each pair to its own A trigger. The lower magnifier uses
+        // exactly four times the horizontal scale, including its gate edges.
         const [shift,h]=s,{hits,random}=measure(s);
-        const offset=tested?shift*Math.min(1,2*progress):shift;
-        const now=-2+90*Math.max(0,progress*2-1);
-        let n=0;
-        L(11,73,463,73,dim,1.5);L(11,140,463,140,dim,1.5);
-        W(23,35,"A",gold,19);W(457,154,"B",blue,19);
+        const offset=tested?shift*Math.min(1,2*t):shift;
+        const checked=tested?Math.max(0,(t-.5)*10):0;
+        const n=hits.filter((hit,k)=>hit&&k+1<=checked+1e-8).length;
+        const left=X(-h),right=X(h),a=240-64*h,b=240+64*h;
+        R(left,5,right-left,109,"#473b2b",gold,2);
+        for(let j=-10;j<=10;j++)L(X(j),5,X(j),113,j===0?ink:steel,j===0?2:1,j!==0);
+        R(43,146,394,50,bg,steel,6);
+        R(a,147,b-a,48,"#473b2b",gold,3);
+        for(let j=-6;j<=6;j++)L(240+32*j,149,240+32*j,193,j?dim:ink,j?1:2,!!j);
+        for(const x of [a,b]){
+          L(x,147,x,195,gold,3.5);
+          R(x-10,145,20,6,gold,"none",3);
+          R(x-10,191,20,6,gold,"none",3);
+        }
+        W(21,171,"4×",gold,17);
         delays.forEach((d,k)=>{
-          const t=10+16*k,x=X(t),z=X(t+d+offset);
-          R(x-4.9*h,33,9.8*h,49,"#473b2b",gold,2);
-          L(x,73,x,43,ink,2);
-          P([[z-6,140],[z,106],[z+6,140]],blue,2,steel,true);
-          if(tested&&hits[k]&&now>=Math.max(t,t+d+shift)){
-            n++;L(x,75,z,106,mint,3,true);
+          const dt=d+offset,x=X(dt),y=15+22*k,z=155+8*k;
+          const done=tested&&checked+1e-8>=k+1,c=done?(hits[k]?mint:red):blue;
+          L(32,y+6,404,y+6,steel,1.2);
+          P([[x-8,y+6],[x-3,y+6],[x,y-7],[x+3,y+6],[x+8,y+6]],c,2.5);
+          C(x,y-7,3,c);
+          W(16,y,k+1,dim,17);
+          W(442,y,sign(Math.round(10*dt)/10),done?c:ink,17);
+          L(48,z,432,z,steel,.65);
+          if(Math.abs(dt)<=3)C(240+64*dt,z,3.6,c,bg,.8);
+          else{
+            const edge=dt<0?45:435,u=dt<0?1:-1;
+            P([[edge+5*u,z-2.6],[edge,z],[edge+5*u,z+2.6]],c,1.6);
           }
-          W(x,17,sign(Math.round((d+offset)*10)/10),ink,17);
         });
-        if(tested&&progress>=.5)L(X(now),51,X(now),139,ink,2);
-        W(109,172,"±"+h+" μs",gold,18);
-        W(248,172,tested?n+" / 5":"?",mint,18);
-        W(388,172,tested?fmt(random)+" /s":"?",blue,18);
+        if(tested&&checked>0&&checked<5)L(31,5+21.7*checked,405,5+21.7*checked,ink,1.6,true);
+        W(65,130,"B "+sign(Math.round(offset*10)/10)+" μs",blue,17);
+        W(197,130,"±"+h+" μs",gold,17);
+        W(311,130,tested?n+" / 5":"— / 5",mint,17);
+        W(417,130,tested?fmt(random)+" /s":"— /s",ink,17);
       }
     };
   });
@@ -1347,9 +1483,9 @@
         }
         C(...left,5,red,bg,1);C(...right,5,blue,bg,1);
         risks.forEach((p,k)=>{
-          const y=42+58*k;
+          const y=47+58*k;
           W(242,y,k+1,dim,18);
-          R(263,y-15,197,30,bg,steel,5);
+          R(263,y-10,197,20,bg,steel,4);
           const t=clip(stage-k,0,1);
           if(tested&&stage>=k){
             // Sum equiprobable outcomes for one root before combining independent roots.
@@ -1360,13 +1496,13 @@
               const part=(d===0?1:prev**d)*f/8;
               const left=195*prob**roots;
               prob+=part;
-              if(part>0)R(264+left,y-13,Math.max(0,195*prob**roots-left),26,
+              if(part>0)R(264+left,y-8,Math.max(0,195*prob**roots-left),16,
                 ["#763a40","#185143","#214772"][d],"none",0);
               if(f>0&&f<1)P(dots(10,h=>pt(j+h,84)),gold,4);
             }
-            if(t<1)L(264,y+18,264+195*t,y+18,gold,2);
+            if(t<1)L(264,y+14,264+195*t,y+14,gold,2);
           }
-          W(361,y,tested&&t===1?p.toFixed(2)+"%":"?",mint,18);
+          W(361,y-24,tested&&t===1?p.toFixed(2)+"%":"?",mint,18);
         });
       }
     };

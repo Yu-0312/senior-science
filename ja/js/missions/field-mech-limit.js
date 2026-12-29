@@ -50,7 +50,7 @@
         C(X(u*end),Y(h-5*end*end),3,missed?red:mint);
         if(tested)C(X(u*end),Y(h-5*end*end),6,"none",missed?red:mint,1.6);
         A(60,y,60+16*u,y,ink,2.5);C(60+16*u,y,6,mint,bg,2);
-        W(67,183,fmt(h)+" m",blue,17);W(185,183,u+" m/s",mint,17);W(352,183,"x₀ = "+x0+" m",ink,17);
+        W(67,183,fmt(h)+" m",blue,19);W(185,183,u+" m/s",mint,19);W(352,183,"x₀ = "+x0+" m",ink,19);
       }
     };
   });
@@ -86,9 +86,9 @@
           C(X(now),Y(now*speed/1000),6,"none",blue,2);
           C(X(end),Y(end<=bounce ? .34*end : 2*d-.34*end),5,ink,mint,2);
         }
-        W(221,24,t+" ms  ·  "+fmt(d)+" m",gold,17);W(429,r+6,"20 ms",blue,17);
-        W(73,172,"0 ms",blue,17);
-        if(tested){const [a,b]=echo(t,d);if(20*phase>=t)W(183,181,fmt(a)+" m/s",mint,17);if(phase===1)W(304,181,fmt(b)+" m/s",ink,17);}
+        W(221,24,t+" ms  ·  "+fmt(d)+" m",gold,19);W(429,r+6,"20 ms",blue,19);
+        W(73,172,"0 ms",blue,19);
+        if(tested){const [a,b]=echo(t,d);if(20*phase>=t)W(165,187,fmt(a)+" m/s",mint,19);if(phase===1)W(280,187,fmt(b)+" m/s",ink,19);}
       }
     };
   });
@@ -128,81 +128,88 @@
         for(const [d,r,c,s] of [[a,54,mint,u],[b,68,blue,w]]){
           const p=PI*d/30,q=pos(118,r,p),f=Math.sign(s);A(...q,...pos(118,r,p+.36*f),c,2);C(...q,6,c,bg,2);
         }
-        W(118,tested?87:105,z+" m",gold,17);
-        if(tested)W(118,113,"× "+count,ink,17);
-        W(230,92,"0 ↑",ink,17);W(230,118,"↻ +",dim,17);
+        W(118,tested?87:105,z+" m",gold,19);
+        if(tested)W(118,113,"× "+count,ink,19);
+        W(230,92,"0 ↑",ink,19);W(230,118,"↻ +",dim,19);
         C(358,100,80,bg,steel,3);
         for(let i=1;i<=18;i++){const k=PI*i/9;L(...pos(358,72,k),...pos(358,80,k),dim,i%3?1:3);}
         const tip=pos(358,68,PI*t/9),hand=tested?pos(358,68,PI*time/9):tip;
         L(358,100,...hand,ink,3);C(...tip,7,gold);
         if(tested)C(...hand,5,blue,ink,1.5);
-        C(358,100,33,bg,steel,1);W(358,106,t+" s",ink,17);
+        C(358,100,33,bg,steel,1);W(358,106,t+" s",ink,19);
       }
     };
   });
 
-  kit.field("inertia","クロスが皿を離れる瞬間",v=>{
-    // At a tie (u²=2aL), relative velocity vanishes exactly at the edge.
-    // Require positive relative speed there to clear the point contact.
-    const [a,b,goal]=[[2,2,.5],[4,2,.375],[3,1,1.5]][v];
-    const stop=(l,u)=>{
-      const D=u*u-2*a*l;
-      if(D<1e-8)return null;
-      const t=2*l/(u+sqrt(D)),w=a*t;
-      return {t,w,x:w*t/2,end:w*t/2+w*w/(2*b)};
-    };
-    const dial=u=>rad(90*u+90);
+  kit.field("inertia","斜めの布端と二枚の皿",v=>{
+    const [a,b,c,d]=[[2,2,3,2],[4,2,2,1],[1,2,4,1]][v];
+    const bands=[[[0,.5],[0,.25]],[[.5,.6],[.3,.55]],[[.25,.35],[.25,.35]]][v];
+    const goal=["青と金の皿の移動をそれぞれ 0.5、0.25 m 以内に抑える最小の半径を探す。","青の皿は 0.5～0.6 m、金の皿は 0.3～0.55 m 移動させる。","両方の皿を 0.25～0.35 m 移動させる。"][v];
+    // At equality the trailing edge never passes the point contact.
+    const roll=(l,r)=>[[l,a,b],[1.4-l,c,d]].map(([s,h,k],j)=>{
+      const u=r/5,D=u*u-2*h*s,clear=D>1e-8;
+      const t=clear?2*s/(u+sqrt(D)):u/h,w=h*t;
+      const end=t+(clear?w/k:0),x=w*t/2+(clear?w*w/(2*k):0);
+      const [lo,hi]=bands[j],ok=clear&&x>=lo-1e-8&&x<=hi+1e-8;
+      return {s,h,k,t,w,end,x,clear,ok};
+    });
+    const tail=range(13,.1,.1),radii=range(13,5);
+    const best=v?null:radii.find(r=>tail.some(l=>roll(l,r).every(z=>z.ok)));
     return {
-      prompt:"テーブルクロスを右へ等速で引きます。質点とみなす皿は静止からクロス上で "+a+" m/s² で加速し、離れた後はテーブル上で "+b+" m/s² で減速します。クロスの端が皿を追い越し、皿が出発点の右 "+goal+"±0.03 m の所で止まるようにしてください。",
-      hint:"クロスの端が皿に追いつく必要があります。クロスが動いた距離と皿の変位の差が、皿の下から抜けた長さです。離れたときの速度で皿はさらに滑ります。",
-      why:"皿に慣性があっても、摩擦は速度を変えます。引く速さだけを大きくすると、摩擦が働く時間や最後の移動距離はどう変わりますか？",
-      axes:[{label:"皿と端の距離（m）",choices:range(10,.125,.125),rail:true,start:v===0?4:7},{label:"巻き取り速度（m/s）",choices:range(6,.5,.5),start:1}],
-      gesture:"左のクロスの端で長さを調整し、右の巻き取り軸のハンドルを回してください。",action:"引き抜く",
+      prompt:"静止した二枚の皿を質点とみなし、布で右に引く。青と金の皿の布上での加速度は順に "+a+"、"+c+" m/s²、布を離れた後の減速度は順に "+b+"、"+d+" m/s²。巻き筒は 20 rad/s で等速回転する。布端から各皿までの距離の和は 1.4 m。両方とも布を抜いて机の上で止める。"+goal,
+      hint:"布の速さ u は角速度と半径の積。半径はメートルに直す。布端が皿に追いつくとき、ut から皿の変位を引くと初めの間隔になる。そのとき同速なら布は抜けない。",
+      why:"皿は布を離れた後も机の上を滑る。机の表面だけを滑らかにすると、布が抜けるかどうかは変わるだろうか。止まる位置はどうだろうか。",
+      axes:[{label:"青の皿から布端（m）",choices:tail,rail:true,start:6},{label:"巻き筒の半径（cm）",choices:radii,rail:true,start:3}],
+      gesture:"三角の印を左右に引くと、布の両端が逆向きに動く。巻き筒の縁を引いて半径を変える。白い帯が停止範囲。",action:"布を巻き取る",
       aim(x,y,z,g){
-        if(from(g,x,y)[0]<345)return [0,tick((177-x)/13-1,9)];
-        const a=atan2(y-96,x-408)*180/PI;
-        return [1,tick(((a+270)%360-45)/45,5)];
+        const [u,h]=from(g,x,y);
+        if(u>=322)return [1,tick(hypot(x-398,y-97)/3.6-5,12)];
+        const j=tick((157-x)/9-1,12);
+        return [0,h<100?j:12-j];
       },
-      judge([l,u]){
-        const q=stop(l,u);
-        if(!q)return [false,"クロスは皿に対して最大 "+fmt(u*u/(2*a))+" m 滑ると皿と同じ速さになります。端までの距離を縮めるか巻き取りを速くしてください。"];
-        const ok=abs(q.end-goal)<=.03+1e-8;
-        return [ok,"離れた速さは "+fmt(q.w)+" m/s、計算上の停止位置は "+fmt(q.end)+" m。"+(ok?"目印の範囲内です。":q.end>goal?"皿がクロスに引かれる時間を短くしてください。":"クロスが皿を引く時間を長くしてみてください。")];
+      judge([l,r]){
+        const q=roll(l,r),ok=q.every(z=>z.ok),note=q.map(z=>z.clear?fmt(z.x)+" m":"布と同速").join("、");
+        return [ok&&(v>0||r===best),"布の速さは "+r/5+" m/s。青、金の皿の順に "+note+"。"+
+          (ok?(!v&&r>best?"両方とも白い帯に止まった。さらに小さな巻き筒が使える。":"どちらも指定範囲で止まった。"):
+           q.some(z=>!z.clear)?"布と同速になって抜けなかった。その側の布端を近づけてみよう。":
+           "布を抜いた後に滑る距離も見る。角を動かすと一方の皿が引かれる時間は延び、もう一方は縮む。")];
       },
-      motion:{ms:3400,labels:["皿の下から引き抜く","端と皿の速さを比べる","停止位置を照合"]},
-      draw({R,L,C,A,W,gold,mint,blue,ink,red,dim,steel,bg},[l,u],tested,phase=1){
-        const q=stop(l,u),x=177-104*l,p=177+104*goal;
-        R(26,119,318,18,steel,dim,4);
-        const contact=q?q.t:u/a,post=q?q.w/b:.15/u;
-        const t=tested?phase*(contact+post):0,slide=min(contact,t),coast=max(0,t-contact);
-        const speed=a*slide-(q?b*coast:0);
-        const center=177+104*(a*slide*slide/2+a*slide*coast-(q?b*coast*coast/2:0));
-        const edge=min(349,x+104*u*t);
-        R(edge,108,349-edge,10,blue,ink,3);
-        L(177,79,177,151,dim,2,"4 4");C(edge,113,7,blue,ink,2);
-        L(x,68,177,68,blue,2);L(x,63,x,78,blue,2);
-        W(106,46,fmt(l)+" m",blue,17);
-        R(p-4,117,8,23,gold);W(p,165,goal+" m",gold,17);
-        const plate=(x,y,c)=>{R(x-23,y,46,7,c,ink,3);R(x-14,y+7,28,11,c,ink,3);};
-        if(tested){
-          A(177,81,min(338,177+52*a*slide*slide),81,blue,2);
-          if(center<338)plate(center,q&&coast>0?100:89,q&&coast>0?mint:steel);
-          else A(300,96,347,96,red,3);
-          if(!q&&t>=contact)A(min(center,303),82,min(center,303)+31,82,red,3);
-        }else plate(177,89,steel);
-        L(348,113,365,113,blue,8);C(408,96,46,steel,blue,5);C(408,96,34,bg,dim,2);
-        for(const s of range(6,.5,.5))C(408+38*cos(dial(s)),96+38*sin(dial(s)),3,ink);
-        const h=408+38*cos(dial(u)),k=96+38*sin(dial(u));
-        L(408,96,h,k,ink,4);C(h,k,8,gold,bg,2);C(408,96,6,ink);
-        W(408,174,u+" m/s",ink,17);
-        if(tested){
-          const spin=u*t*104/46;
-          for(let i=0;i<4;i++){
-            const a=spin+i*PI/2;
-            L(408+42*cos(a),96+42*sin(a),408+47*cos(a),96+47*sin(a),i?dim:mint,3);
-          }
-          W(262,43,fmt(speed<1e-9?0:speed)+" m/s",!q&&t>=contact?red:mint,17);
+      motion:{ms:3750,labels:["二枚の皿の出発位置","布端は皿を通り過ぎるか","二つの停止位置を比べる"]},
+      draw({R,L,C,P,A,W,gold,mint,blue,ink,red,dim,steel,bg},[l,r],tested,phase=1){
+        const q=roll(l,r),u=r/5,now=tested?phase*max(...q.map(z=>z.end)):0;
+        const X=d=>157+90*d,edge=z=>X(u*now-z.s);
+        const top=edge(q[0]),base=edge(q[1]);
+        if(min(top,base)<308){
+          const cut=top===base?0:59+90*(308-top)/(base-top);
+          const hi=top<308?[top,59]:[308,cut],lo=base<308?[base,149]:[308,cut];
+          P([hi,[308,hi[1]],[308,lo[1]],lo],dim,1.5,steel,true);
+          L(...hi,...lo,ink,2.5);
         }
+        for(const [j,z]of q.entries()){
+          const {s,h,k,t,w,end,x,clear,ok}=z,y=59+90*j,c=j?gold:blue;
+          const up=min(t,now),down=max(0,now-t);
+          const d=h*up*up/2+(clear?0:u*down)+(clear?w*min(down,w/k)-k*min(down,w/k)**2/2:0);
+          const p=X(d),ready=tested&&now>=end-1e-8,y0=j?185:18;
+          const [lo,hi]=bands[j];
+          const tab=X(-s);
+          P([[tab-8,y-23],[tab+8,y-23],[tab,y-12]],c,1.5,c,true);
+          L(21,y,308,y,dim,2);L(X(lo),y+19,X(hi),y+19,ink,7);
+          L(157,y-18,157,y+23,ink,1.5,true);
+          if(edge(z)<308){L(edge(z),y,308,y,c,6);C(edge(z),y,7,c,ink);}
+          if(p<294){
+            C(p,y,14,steel,ready?(ok?mint:red):ink,2.5);C(p,y,7,c);
+          }else A(277,y,309,y,red,4);
+          W(65,y0,fmt(s)+" m",c,19);
+          W(225,y0,tested?(ready&&!clear?"同速":fmt(ready?x:d)+" m"):lo+"–"+hi+" m",ready?(ok?mint:red):ink,19);
+        }
+        const radius=r*3.6;
+        C(398,97,64,bg,dim,1.5);C(398,97,radius,steel,mint,3);
+        for(let j=0;j<4;j++){
+          const a=20*now+j*PI/2;
+          L(398,97,398+(radius-3)*cos(a),97+(radius-3)*sin(a),j?dim:gold,j?2:4);
+        }
+        C(398,97,6,ink);C(398+radius,97,7,mint,ink);
+        W(398,17,r+" cm",mint,19);W(398,184,u+" m/s",ink,19);
       }
     };
   });
@@ -237,7 +244,7 @@
           R(x-59,43,118,116,bg,steel,6);L(x-49,100,x+49,100,dim,1.5);
           for(const s of range(11,-5))L(x-45,Y(s),x-38,Y(s),dim,1);
           if(f)L(x,100,x,y,mint,12);
-          C(x,y,7,mint,ink,2);W(x,30,"F = "+pushes[i]+" N",gold,17);
+          C(x,y,7,mint,ink,2);W(x,30,"F = "+pushes[i]+" N",gold,19);
           const time=3*phase-i,active=tested&&time>=0,h=min(1,max(0,time));
           if(active){
             const force=samples[i].drag(h);
@@ -246,9 +253,9 @@
             if(h>=.5)C(x+22,Y(samples[i].f),4,ink,blue,1.5);
           }
           const label=active?(h===1?"v₀ = "+samples[i].u:"v = "+Number(samples[i].at(h).toFixed(2)))+" m/s":i+.5+" s";
-          W(x,180,label,active?blue:ink,17);
+          W(x,180,label,active?blue:ink,19);
         }
-        W(27,58,"+",dim,17);W(27,153,"−",dim,17);
+        W(27,58,"+",dim,19);W(27,153,"−",dim,19);
       }
     };
   });
@@ -282,60 +289,77 @@
         for(const [i,x,y,c] of [[-1,174,a,mint],[1,334,b,blue]]){
           if(i>0){L(x,y,x,y+13,c,4);L(x,y+13,x-49,y+13,c,4);}
           else L(x,y,x+49,y,c,4);
-          R(x-8,y-10,16,20,c,ink,4);W(x+i*62,y,i<0?d+" m":h+" m",c,17);
+          R(x-8,y-10,16,20,c,ink,4);W(x+i*62,y,i<0?d+" m":h+" m",c,19);
         }
         L(173,161,199,161,dim,2,"4 3");L(321,57,360,57,dim,2,"4 3");
         if(tested){
           A(185,161,185,tip,ink,2);C(223,tip,5,bg,ink,2);
-          W(377,170,fmt(u*p*(1-q))+" m/s",gold,17);
+          W(377,170,fmt(u*p*(1-q))+" m/s",gold,19);
         }
       }
     };
   });
 
-  kit.field("collision","3 台の台車のリレー",v=>{
-    const goal=[6.3,5.6,9][v],pads=range(5,.2,.2);
-    const run=(e,f)=>{
-      const b=5*(1+e);
-      return [10-b,b*(1-f)/2,b*(1+f)/2];
+  kit.field("collision","反射壁から戻る二度目の衝突",v=>{
+    const m=v+1,target=[.75,.625,.24][v];
+    const task=["壁が受ける力積の大きさは 9.6±0.1 N·s。","二度目の衝突までに甲が 1.50±0.02 m 進む。","二度目の衝突後、甲の速度は 0～0.2 m/s で後退しない。"][v];
+    const result=(h,l)=>{
+      const e=sqrt(h/100),b=6*m*(1+e)/(m+1),a=6-b/m;
+      const wall=l/b,end=2*l/(a+b),x=a*end;
+      const kick=(1+e)*(a+b)/(m+1),A=a-kick,B=m===1?0:-b+m*kick;
+      const reading=[2*b,x,A][v],time=abs(end-target)<=.010000001;
+      const met=[abs(2*b-9.6)<=.100000001,abs(x-1.5)<=.020000001,A>=0&&A<=.2][v];
+      return {e,a,b,wall,end,A,B,time,met,reading};
     };
+    const Y=h=>157-1.15*h,X=l=>217+64*l;
     return {
-      prompt:"等質量の A、B、C を滑らかな直線レールに順に並べます。A は右に 10 m/s で進み、他の 2 台は静止しています。反発係数 e のパッドを 2 つ選び、C が "+goal+" m/s で進み、A が B に再衝突しないようにしてください。",
-      hint:"各衝突で運動量保存則と「離れる速さ＝e × 近づく速さ」を使います。2 回目の衝突後は A と B の速度を比べます。",
-      why:"速度の伝達率の積は順序によらず、パッドを入れ替えても C の速度は変わりません。A は B に追いつきますか。",
-      axes:["A・B","B・C"].map(label=>({label,choices:pads,start:0})),
-      gesture:"下のパッドを 2 台の間にドラッグしてください。同じ材質を繰り返し使えます。",action:"車を放す",
-      aim(x,y,[e,f],g){
-        const [u,a]=from(g,x,y),i=tick((u-64)/88,4);
-        if(a<111||abs(u-64-88*i)>41)return null;
-        return y<111?[x<240?0:1,i]:[0,pads.indexOf(e)];
+      prompt:"滑らかな直線上で、青の甲 "+m+" kg が右へ 6 m/s で走り、静止した金の乙 1 kg に衝突する。乙は壁で速さを変えずに跳ね返る。車同士の衝突には同じパッドを使い、1 m から落としたときの反発の高さで選ぶ。乙と壁の初めの隙間を調整し、車同士の二度の衝突の間隔を "+target+"±0.01 s にし、次の記録とも一致させる。"+task,
+      hint:"パッドの反発係数 e＝√(跳ね返る高さ／落下高さ)。車同士の衝突では運動量が保存され、離れる速さは近づく速さの e 倍。乙が戻る間も甲は進んでいる。",
+      why:"二台の衝突では全運動量が保存されるが、壁から乙への力積は外力によるものだ。壁だけを遠ざけると、どの速度が変わり、何が距離に比例するだろうか。",
+      axes:[{label:"跳ね返る高さ（cm）",choices:range(25,4,4),rail:true,start:11},
+        {label:"壁との隙間（m）",choices:range(13,.5,.25),rail:true,start:4}],
+      gesture:"左の落下試験で跳ね返る球の印を上下し、右の軌道に沿って反射壁を動かす。車体の各区画は 1 kg。右向きの速度を正とする。",action:"二回の衝突を観察",
+      aim(x,y,z,g){
+        return from(g,x,y)[0]<130?[0,tick((157-y)/4.6-1,24)]:[1,tick((x-X(.5))/16,12)];
       },
-      judge([e,f]){
-        const [a,b,c]=run(e,f),ok=close(c,goal)&&a<=b+1e-8;
-        return [ok,"2 回目の衝突後、A、B、C の速度は順に "+[a,b,c].map(x=>fmt(x)).join("、")+" m/s。"+(ok?"順番を保てます。":!close(c,goal)?"次の台車に速さがそれぞれ何割伝わるかを調べてください。":"A がまだ B より速いです。パッドを入れ替えてみてください。")];
+      judge([h,l]){
+        const {e,a,b,A,B,time,met,end,reading}=result(h,l);
+        return [time&&met,"e = "+fmt(e)+"。一度目の衝突後の甲と乙の速度は "+fmt(a)+"、"+fmt(b)+" m/s。間隔は "+fmt(end)+" s。"+
+         ["壁の力積は ","甲の移動は ","甲の最終速度は "][v]+fmt(reading)+[" N·s"," m"," m/s"][v]+"。"+
+         (time&&met?"時間ももう一つの記録も一致した。":
+          !time?"乙の往復を直線に開くと、両車の移動距離の和は隙間の二倍になる。":
+          ["壁は乙の運動量の大きさを変えずに向きを逆にする。","甲の移動を衝突間隔で割り、一度目の衝突直後の速度を逆算する。","乙は戻って甲と向かい合う。二度目に近づく速さを計算し直そう。"][v])];
       },
-      motion:{ms:3300,labels:["A が出発","B が進み始める","2 回目の後の速度"]},
-      draw({R,L,C,W,A,ink,blue,mint,gold,dim,bg,steel},[e,f],tested,phase=1){
-        const pad=(x,y,a)=>{R(x-13,y-14,26,28,steel,ink,4);for(let i=0;i<round(5*a);i++)L(x-8+4*i,y-8,x-8+4*i,y+8,gold,2);};
-        L(25,95,455,95,dim,3);
-        const speed=run(e,f),vB=5*(1+e),t2=5+50/vB;
-        // Contact separation is 60 px of body plus the 26 px pad.
-        // Stop before any possible third impact, even for soft pads.
-        const time=(t2+3)*phase,between=max(0,min(time,t2)-5),after=max(0,time-t2);
-        const places=tested?[64+10*min(5,time)+speed[0]*max(0,time-5),200+vB*between+speed[1]*after,336+speed[2]*after]:[80,240,400];
-        const speeds=!tested||time<5?[10,0,0]:time<t2?[speed[0],vB,0]:speed;
-        for(const [i,x] of places.entries()){
-          R(x-30,54,60,28,i?blue:mint,ink,5);for(const s of [-19,19])C(x+s,88,6,bg,ink,2);
-          const u=speeds[i];
-          W(x,24,fmt(u)+" m/s",ink,17);
-          if(u>0)A(x-27,42,x-27+5.4*u,42,gold,2);
+      motion:{ms:3550,labels:["甲が乙に追いつく","乙が壁で反射","二台が再び衝突"]},
+      draw({R,L,C,W,A,P,ink,blue,mint,gold,dim,bg,steel,red},[h,l],tested,phase=1){
+        const {a,b,A:va,B:vb,wall,end,time,met,reading}=result(h,l);
+        const p=tested?phase:0,t=p<=.5?2*p*wall:wall+(2*p-1)*(end-wall);
+        const pos=178+64*a*t,front=p<=.5?217+64*b*t:X(l)-64*b*(t-wall);
+        const left=p===0?6:p===1?va:a,right=p===0?0:p===1?vb:p<.5?b:-b;
+        W(59,18,"1 m",ink,19);A(32,43,32,155,dim,2.5);C(32,42,7,ink);
+        R(15,157,92,7,steel,dim);L(86,Y(100),86,157,dim,2);
+        for(let j=1;j<=25;j++)L(j%5?80:73,Y(4*j),86,Y(4*j),dim,1.6);
+        A(60,157,60,Y(h),mint,2.5);C(86,Y(h),7,mint,ink);
+        L(60,Y(h),80,Y(h),mint,2);W(61,182,h+" cm",mint,19);
+        L(124,13,124,186,steel,2);
+        W(211,17,fmt(left)+" m/s",blue,19);W(371,17,fmt(right)+" m/s",gold,19);
+        W(293,43,"L = "+l+" m",ink,19);
+        L(142,109,465,109,dim,3);
+        for(let j=0;j<13;j++)L(249+16*j,118,249+16*j,j%4?124:129,dim,1.6);
+        R(X(l),63,14,51,steel,mint,2);C(X(l),120,6,mint,ink);
+        for(let i=0;i<3;i++)L(X(l)+2,78+11*i,X(l)+11,69+11*i,mint,2);
+        for(const [x,u,n,c]of [[pos-19.5,left,m,blue],[front-19.5,right,1,gold]]){
+          R(x-19.5,77,39,20,steel,c,3);
+          for(let j=0;j<n;j++)R(x-6*n+1+j*12,80,10,14,c);
+          for(const z of [-12,12])C(x+z,103,5,bg,dim,2);
+          if(abs(u)>.005)A(x,67,x+3.6*u,67,c,3.2);
         }
-        if(tested){
-          pad(places[1]-43,68,e);pad(places[2]-43,68,f);
-        }else for(const [x,k] of [[160,e],[320,f]]){pad(x,68,k);W(x,36,k,gold,17);}
-        for(const [i,a]of pads.entries()){
-          const x=64+i*88;R(x-30,117,60,66,bg,steel,6);pad(x,137,a);W(x,169,a,ink,17);
-        }
+        if(tested&&p>0)L(178,118,pos,118,blue,3);
+        const show=p===1||(v===0&&p>=.5);
+        W(207,149,"t = "+fmt(t)+" s",p===1?(time?mint:red):ink,19);
+        W(378,149,show?["J = ","x = ","v = "][v]+fmt(reading)+[" N·s"," m"," m/s"][v]:"—",show?(met?mint:red):dim,19);
+        W(207,182,target+"±0.01 s",dim,19);
+        W(378,182,["9.6±0.1 N·s","1.5±0.02 m","0–0.2 m/s"][v],dim,19);
       }
     };
   });
@@ -370,7 +394,7 @@
         C(X(x),Y(y),6*sqrt(m),blocked?"none":punched?bg:mint,blocked?red:ink,2.5);
         for(const i of [1,2,3]){
           const t=39+52*(i-1);R(309,t-19,136,38,bg,i===m?mint:steel,6);
-          C(347,t,6*sqrt(i),i===m?mint:dim,ink,2);W(398,t,i+" g",ink,17);
+          C(347,t,6*sqrt(i),i===m?mint:dim,ink,2);W(398,t,i+" g",ink,19);
         }
         if(tested){
           let px=150,py=100;
@@ -412,9 +436,9 @@
         R(119,32.5,242,135,steel,bg,4);
         for(const i of range(6))L(131,55+i*18,349,55+i*18,dim,.7,"8 8");
         for(const [d,y,c]of [[a,32.5,gold],[b,167.5,mint]]){
-          L(107,y,373,y,dim,8);for(const k of range(9,-4))C(240+22.5*k,y,3,bg);
+          L(112,y,368,y,dim,8);for(const k of range(9,-4))C(240+22.5*k,y,3,bg);
           const x=240+22.5*d;L(240,100,x,y,bg,5);L(240,100,x,y,c,2.5);C(x,y,8,c,bg,2);
-          W(62,y,d+" m",c,17);
+          W(62,y,d+" m",c,19);
           if(tested){
             const t=max(0,min(1,2*phase-(y>100?1:0))),s=60/hypot(3,d);
             const u=240+s*d,v=100+Math.sign(y-100)*3*s;
@@ -423,11 +447,11 @@
               L(240,100,240,v,dim,1.5,"4 3");
               if(d)A(240,v,240+(u-240)*t,v,c,3);else C(240,v,4,c,ink,1);
             }
-            if(t===1)W(417,y,fmt(power(d))+" W",c,17);
+            if(t===1)W(424,y,fmt(power(d))+" W",c,19);
           }
         }
         P([[219,87],[261,87],[271,100],[261,113],[219,113],[209,100]],ink,2,bg,true);
-        C(240,100,5,ink);A(240,100,240+31*u,100,blue,3);W(418,100,u+" m/s",blue,17);
+        C(240,100,5,ink);A(240,100,240+31*u,100,blue,3);W(424,100,u+" m/s",blue,19);
       }
     };
   });
@@ -460,13 +484,13 @@
         if(tested)P([[168,u],[240,100],[312,w]],dim,1.5);
         L(168,u,312,w,mint,3);C(168,u,7,mint,bg,2);C(312,w,7,mint,bg,2);
         C(240,100,4,ink);A(240,100,240+18*a,100-18*b,gold,3);
-        W(77,100,"x = −4",blue,17);W(403,100,"x = 4",blue,17);
-        W(77,62,l+" m",mint,17);W(403,62,r+" m",mint,17);
+        W(77,100,"x = −4",blue,19);W(403,100,"x = 4",blue,19);
+        W(77,62,l+" m",mint,19);W(403,62,r+" m",mint,19);
         if(tested){
           const [p,q]=work(l,r),x=168+144*phase,y=u+(w-u)*phase;
           L(240,100,x,y,ink,2.5);C(x,y,6,bg,gold,3);
-          W(77,138,p+" J",ink,17);
-          W(403,138,fmt(p+(q-p)*phase)+" J",phase===1?ink:gold,17);
+          W(77,138,p+" J",ink,19);
+          W(403,138,fmt(p+(q-p)*phase)+" J",phase===1?ink:gold,19);
         }
       }
     };
@@ -494,20 +518,20 @@
         const [w,q]=join(a,b),f=min(1,phase/.75);
         for(const [x,u,c,n] of [[120,a,mint,2],[360,b,gold,1]]){
           const t=x-18*u;
-          C(x,100,62,bg,steel,12*n);C(x,100,42,bg,c,2);
+          C(x,100,58,bg,steel,12*n);C(x,100,42,bg,c,2);
           for(let i=0;i<6;i++){
             // A constant internal clutch torque preserves 2ω₁+ω₂.
             const angle=.75*f*(u+.5*(w-u)*f)+max(0,phase-.75)*w;
             const k=i*PI/3-.28*u-(tested?1.6*angle:0);
-            L(x+43*cos(k),100+43*sin(k),x+60*cos(k),100+60*sin(k),dim,4);
+            L(x+43*cos(k),100+43*sin(k),x+56*cos(k),100+56*sin(k),dim,4);
           }
-          L(x-84,29,x+84,29,dim,6);L(x,15,x,42,ink,2);
-          if(t!==x)A(x,29,t,29,c,4);R(t-8,20,16,18,c,ink,3);
-          W(x,86,"I = "+n,ink,17);W(x,114,(tested?Number((u+(w-u)*f).toFixed(2)):u)+" rad/s",c,17);
+          L(x-84,18,x+84,18,dim,6);L(x,6,x,30,ink,2);
+          if(t!==x)A(x,18,t,18,c,4);R(t-8,9,16,18,c,ink,3);
+          W(x,87,"I = "+n,ink,19);W(x,113,tested?Number((u+(w-u)*f).toFixed(2)):u,c,20);W(x,185,"rad/s",c,19);
         }
         if(tested){
-          if(f===1){W(240,83,fmt(w),blue,17);W(240,106,"rad/s",blue,17);}
-          W(240,140,fmt(q*f*(2-f))+" J",ink,17);
+          if(f===1){W(240,83,fmt(w),blue,19);W(240,106,"rad/s",blue,19);}
+          W(240,140,fmt(q*f*(2-f))+" J",ink,19);
         }
       }
     };
@@ -537,7 +561,7 @@
         for(const i of range(5,1))L(146,Y(i),306,Y(i),steel);
         L(226,100,226,180,blue,2,"4 4");L(63,100,226,100,dim,7);C(63,100,11,steel,ink,2);
         L(226,100,h,k,gold,2);C(226,100,5,ink);C(h,k,9,gold,ink,2);C(226,180,9,blue,ink,2);
-        W(392,35,m+" kg",gold,17);W(392,63,"("+x+", "+y+")",ink,17);W(123,167,n+" kg",blue,17);
+        W(392,35,m+" kg",gold,19);W(392,63,"("+x+", "+y+")",ink,19);W(123,167,n+" kg",blue,19);
         if(tested){
           const q=ratio(x,y),a=39/max(1,q),f=min(1,2*phase);
           L(h,k,h+(226-h)*f,k,ink,2,"3 3");
@@ -547,7 +571,7 @@
             A(342,119,342,119-a*q*step,gold,3);
             A(342,119,342,119+a*step,blue,3);C(342,119,4,ink);
           }
-          if(phase===1)W(406,119,"× "+fmt(q),mint,17);
+          if(phase===1)W(406,119,"× "+fmt(q),mint,19);
         }
       }
     };
@@ -599,94 +623,118 @@
           if(i<29){P([[29,24],[14,35],[29,46]],mint,3);continue;}
           R(i-25,22,50,24,c,ink,4);for(const j of [-15,15])C(i+j,48,5,bg,dim,2);
         }
-        L(max(26,x+25),35,367,35,blue,2,"3 3");W(427,69,fmt(gap)+" m",blue,17);
+        L(max(26,x+25),35,367,35,blue,2,"3 3");W(427,69,fmt(gap)+" m",blue,19);
         for(const i of range(11))L(X(i/2),94,X(i/2),166,steel,1);
-        L(65,166,415,166,dim,2);W(33,94,"12",ink,17);W(33,166,"0",ink,17);
+        L(65,166,415,166,dim,2);W(33,94,"12",ink,19);W(33,166,"0",ink,19);
         P([[65,94],[X(min(5,12/a)),Y(run(5,a,0)[0])],[415,Y(run(5,a,0)[0])]],gold,3);
         P([[65,94],[X(lag),94],[X(stop),166],[415,166]],mint,3);
         L(X(t),85,X(t),170,ink,2);C(X(t),85,5,ink);
-        W(X(t),182,t+" s",ink,17);
+        W(X(t),182,t+" s",ink,19);
         if(tested){
           const p=X(now);
           L(p,91,p,166,blue,2,"4 3");
           C(p,Y(run(now,a,0)[0]),6,gold,bg,1.5);
           C(p,Y(run(now,b,lag)[0]),4,mint,bg,1.5);
-          W(218,69,"Δx = "+fmt(gain(now))+" m",ink,17);
+          W(218,69,"Δx = "+fmt(gain(now))+" m",ink,19);
         }
       }
     };
   });
 
-  kit.field("table-hanger","かごが着地した後の滑走",v=>{
-    // The rough strip exerts 10 N, exactly the hanging weight. Before
-    // release on-strip motion is uniform. Afterwards friction brakes.
-    const [h,speed]=[[.9,2],[.6,2],[1.2,1.41]][v];
-    const X=x=>47+178*x;
-    // Split at both strip edges and at release. Interpolate in time
-    // within each half using the actual constant acceleration on each span.
-    const motion=(x,y,f)=>{
-      const pieces=[];
-      let s=0,u=0,t=0;
-      const span=(z,a)=>{
-        if(z<=s)return;
-        const w=sqrt(max(0,u*u+2*a*(z-s))),dt=2*(z-s)/(w+u);
-        pieces.push({s,u,a,t,dt});
-        t+=dt;s=z;u=w;
+  kit.field("table-hanger","切り離した後の二つの停止位置",v=>{
+    const [brake,k,goal,low,high]=[[10,400,1.4,0,.14],[5,300,2.25,.45,1],[8,250,1.35,.30,.33]][v];
+    // The line releases without an impulse as the basket meets the
+    // unloaded spring. A ratchet holds the first maximum compression.
+    const motion=(m,h)=>{
+      const cart=4-m,speed=sqrt(5*m*h),stop=h+cart*speed*speed/(2*brake);
+      const w=sqrt(k/m),e=10*m/k,z=e+hypot(e,speed/w);
+      const tc=cart*speed/brake,tb=(PI-atan2(speed,e*w))/w;
+      const frame=phase=>{
+        if(phase<=.5)return [h*(2*phase)**2,h*(2*phase)**2];
+        const t=max(tc,tb)*(2*phase-1),u=min(t,tc),a=w*min(t,tb);
+        return [h+speed*u-brake*u*u/(2*cart),h+e*(1-cos(a))+speed*sin(a)/w];
       };
-      const valid=x<y;
-      if(valid){span(min(h,x),10/3);span(min(h,y),0);}
-      span(h,10/3);
-      const release=t;
-      if(valid&&y>h){
-        span(x,0);
-        span(min(y,max(x,h)+u*u/10),-5);
-      }
-      if(u>1e-6)span(1.8,0);
-      const now=f<.5?2*f*release:release+(2*f-1)*(t-release);
-      const seg=pieces.find(z=>now<=z.t+z.dt+1e-8)||pieces.at(-1);
-      const dt=max(0,min(now-seg.t,seg.dt));
-      return seg.s+seg.u*dt+.5*seg.a*dt*dt;
+      return {speed,stop,z,frame,hit:abs(stop-goal)<=.01000001,held:z>=low&&z<=high};
     };
-    const test=(x,y)=>{
-      if(y<=x)return null;
-      const free=h-max(0,min(h,y)-x),u=sqrt(20*free/3);
-      const stop=max(h,x)+u*u/10;
-      return {u,stop};
-    };
+    const X=x=>43+99*x,Y=y=>67+61*y;
     return {
-      prompt:"机上で静止した 2 kg の台車を 1 kg のつりかごが引きます。かごが "+h+" m 落ちて着地し、外れるときの車速を "+speed+"±0.01 m/s にしてください。テープ上だけで 10 N の抵抗が働きます。テープの端で台車を止めてください。滑車は理想的で g＝10 m/s² です。",
-      hint:"かごが空中にある間、テープの抵抗はかごの重力を打ち消します。かごが着地すると台車だけが滑ります。減速はいつ始まりますか？",
-      why:"着地時に台車の速度は急変しませんが、運動する物体の総質量は変わります。テープの始点を遅らせると、着地時の速さは必ず増えますか？",
-      axes:[{label:"テープ始点（m）",choices:range(15,.1,.1),rail:true,start:3},{label:"テープ終点（m）",choices:range(17,.2,.1),rail:true,start:6}],
-      gesture:"机の上を左から右へなぞり、押した所から離した所までテープを貼ってください。",action:"かごを離す",
+      prompt:"台車とかごは合計 4 kg。理想滑車で静止から放し、他の抵抗は無視します。g＝10 m/s²。かごがばね（"+k+
+        " N/m）に触れた瞬間、衝撃なく切り離し、台車に初めて "+brake+
+        " N のブレーキをかけます。台車の全行程を "+goal+"±0.01 m にします。かごはばねを最も縮めた所で止めます。圧縮量は"+
+        [" 14 cm 以下です。"," 45 cm 以上です。"," 30 cm 以上 33 cm 以下です。"][v],
+      hint:"かごの落下で失う位置エネルギーを同じ速さの台車とかごに分けます。切り離した後、台車は自分の運動エネルギーで制動を受けます。かごはばねを縮める間も下がるので、重力の仕事も加えます。",
+      why:"落差を保って台車とかごの質量を交換しても、制動距離には二つの質量の積だけが現れます。ばねの圧縮量が大きく変わることがあるのはなぜですか。",
+      axes:[{label:"かごの質量（kg）",choices:range(13,.5,.25),rail:true,start:5},
+        {label:"ばねまでの落差（m）",choices:range(9,.2,.1),rail:true,start:2}],
+      gesture:"左下の二本の重りのどちらかを上下すると、片方が増えた分だけもう片方が減ります。右のばね台を上下して切り離す落差を選びます。",
+      action:"かごを放す",
       aim(x,y,z,g){
-        const i=tick((from(g,x,y)[0]-47)/17.8-1,14);
-        return fresh(g)?[0,i]:[[0,i],[1,tick((x-47)/17.8-2,16)]];
+        const [u,h]=from(g,x,y);
+        if(u>346&&h>61){
+          const grab=Y((g?.values||z)[1]);
+          const offset=u<429&&h>grab+8?h-grab:0;
+          return [1,tick((y-offset-Y(.2))/6.1,8)];
+        }
+        if(u>164||h<65)return null;
+        const n=tick((164-y)/7,12);
+        return [0,u<84?12-n:n];
       },
-      judge([x,y]){
-        const q=test(x,y);
-        if(!q)return [false,"終点は始点の右側です。左から右に貼ってください。"];
-        const ok=abs(q.u-speed)<=.01000001&&close(q.stop,y);
-        return [ok,"かごが着地したときの車速は "+fmt(q.u)+" m/s。"+(ok?"台車がテープの端で止まりました。":abs(q.u-speed)>.01000001?"着地までにテープ上を走る距離を変えてください。":q.stop>y?"テープを離れるときも台車は滑っています。":"テープの端の手前で止まりました。")];
+      judge([m,h]){
+        const {speed,stop,z,hit,held}=motion(m,h);
+        const note="切り離す速さ "+fmt(speed)+" m/s、台車の全行程 "+stop.toFixed(4)+" m、圧縮量 "+fmt(z*100)+" cm。";
+        return [hit&&held,note+(!hit?(stop>goal?"台車が行き過ぎました。まず切り離すまでの距離を縮めてください。":"落差を大きくすると引かれる距離も制動距離も伸びます。"):
+          !held?(z<low?"台車の位置は合います。かごを重くすると圧縮量はどうなりますか。":"ばねが縮みすぎました。重りの一部を台車に戻してください。"):
+          "台車の停止位置とかごの固定位置が両方とも合いました。")];
       },
-      motion:{ms:3500,labels:["かごが台車を引く","かごが着地して外れる","停止位置を確認"]},
-      draw({C,L,R,W,A,bg,ink,mint,gold,steel,red,dim,blue},[x,y],tested,phase=1){
-        R(20,79,372,14,steel,dim,3);C(406,69,13,steel,ink,2);
-        const d=tested?motion(x,y,phase):0,cart=X(d),drop=44*min(h,d);
-        if(!tested||phase<=.5){L(cart,56,406,56,ink,2);L(419,69,419,86+drop,ink,2);}
-        R(402,86+drop,34,23,gold,ink,4);
-        R(cart-24,42,48,25,blue,ink,5);for(const s of [-15,15])C(cart+s,73,6,bg,ink,2);
-        L(393,109+h*44,450,109+h*44,gold,3);
-        for(let i=0;i<=18;i++)L(X(.1*i),94,X(.1*i),i%5?101:108,dim,1.5);
-        L(X(h),45,X(h),120,gold,2,"3 4");W(X(h),28,h+" m",gold,17);
-        const q=test(x,y);
-        if(q)R(X(x),76,X(y)-X(x),13,mint,ink,1);
-        for(const z of [x,y])C(X(z),82,6,q?mint:red,bg,2);
-        W(177,167,x+" m   →   "+y+" m",q?mint:red,17);
-        if(tested&&q&&phase>=.5){
-          if(phase===1&&q.stop<=y+1e-8)C(X(q.stop),64,6,ink);
-          else if(phase===1)A(X(y),65,X(y)+20,65,red,3);
-          W(379,28,"切離時 "+fmt(q.u)+" m/s",ink,17);
+      motion:{ms:3850,labels:["両側の重りを確認","ばねに触れて切り離す","二つの停止位置を確認"]},
+      draw({L,R,P,C,W,A,S,blue,gold,dim,steel,bg,ink,mint,red},[m,h],tested,phase=1){
+        const {frame,speed,stop,z,hit,held}=motion(m,h);
+        const f=tested?phase:0,[d,b]=frame(f),x=X(d),y=Y(b),bed=Y(h),end=tested&&phase===1;
+        const rope=max(0,1-9*(f-.5));
+        L(18,42,372,42,steel,7);
+        for(let i=0;i<=30;i++)L(X(i/10),47,X(i/10),i%5?51:56,dim,1.3);
+        L(X(goal),10,X(goal),59,mint,2,true);
+        C(375,32,11,steel,dim,2);C(375,32,4,ink);
+        L(375-min(1,rope)*(375-x-20),21,375,21,ink,2);L(386,32,386,32+max(0,y-53)*min(1,rope),ink,2);
+        R(x-20,12,40,18,blue,bg,4);
+        for(const j of [-12,12])C(x+j,34,5,bg,ink,1.4);
+        C(x,21,4,end?(hit?mint:red):ink);
+        R(370,y-21,32,20,gold,bg,4);
+        for(let j=0;j<12;j++){
+          const side=j<(m-.5)*4,i=side?j:j-(m-.5)*4;
+          const cx=side?373:x-13,cy=side?y-16:16;
+          C(cx+5*(i%6),cy+10*Math.floor(i/6),1.5,bg);
+        }
+        R(365,y,42,5,end?(held?mint:red):steel);
+        S(386,y+5,386,bed+56,7,10,dim);R(361,bed+56,50,7,steel,dim,3);
+        L(411,bed,463,bed,ink,1.5,true);
+        L(440,Y(.2),440,Y(1),steel,5);
+        for(let i=0;i<=8;i++)L(440,Y(.2+.1*i),449,Y(.2+.1*i),dim,1.4);
+        C(440,bed,7,mint,ink,2);W(439,39,h+" m",mint,19);
+        if(v===2)R(411,bed+61*low,14,61*(high-low),gold,"none",0);
+        else L(411,bed+61*(v?low:high),425,bed+61*(v?low:high),gold,2.5);
+        for(const [a,w,c]of [[44,4-m,blue],[124,m,gold]]){
+          R(a-15,74,30,93,bg,dim,4);
+          for(let i=0;i<12;i++)R(a-12,158-i*7,24,5,i<(w-.5)*4?c:steel,"none",1);
+          R(a-19,161-7*(w-.5)*4,38,5,c,ink,2);
+          W(a,183,w+" kg",c,19);
+        }
+        L(77,98,91,98,dim,2);L(77,123,91,123,dim,2);
+        A(84,91,84,74,blue,2);A(84,130,84,147,gold,2);
+        R(177,69,161,118,bg,steel,7);
+        W(257,91,f>=.5?fmt(speed)+" m/s":"? m/s",ink,19);
+        W(257,128,end?stop.toFixed(4)+" m":goal+" m",end?(hit?mint:red):blue,19);
+        W(257,v===2?157:163,end?fmt(z*100)+" cm":["≤ 14 cm","≥ 45 cm","30–33 cm"][v],end?(held?mint:red):gold,19);
+        if(v===2){
+          // Magnify the three-centimetre tolerance so the two boundaries
+          // are distinguishable even when the spring is drawn to scale.
+          const gauge=cm=>257+12*(cm-31.5);
+          L(197,176,317,176,steel,5);L(gauge(30),176,gauge(33),176,gold,5);
+          if(end){
+            const at=gauge(z*100),color=held?mint:red;
+            if(at<197||at>317)A(at<197?214:300,176,at<197?194:320,176,color,2.5);
+            else L(at,170,at,182,color,4);
+          }
         }
       }
     };
@@ -732,115 +780,170 @@
             }
           }
         }
-        W(92,42,a+" N",mint,17);W(92,76,b+" N",gold,17);
+        W(92,42,a+" N",mint,19);W(92,76,b+" N",gold,19);
         A(324,46,343,32,ink,3);A(358,63,358,105,gold,3);
-        W(336,137,w+" N",gold,17);
+        W(336,137,w+" N",gold,19);
       }
     };
   });
 
-  kit.field("truss-bridge","橋の弦材を 3 か所で補強",v=>{
-    const cases=[[[2,4],[4,6]],[[2,6],[4,6]],[[2,4],[2,6]]][v];
-    const force=([a,b],x)=>{
-      const left=4*(16-a-b)/8;
-      return (left*x-4*max(x-a,0)-4*max(x-b,0))/2;
-    };
-    const sections=[2,4,6],peaks=sections.map(x=>max(...cases.map(q=>force(q,x))));
-    const stock=[7,6,6][v],X=x=>49+x*47.5;
+  kit.field("truss-bridge","二台が橋を渡るときの最大軸力",v=>{
+    const caps=[[14,21,19,19,12],[11,16,21,20,11],[11.5,16,18,16,10]][v];
+    const sites=[2,4,6,8,10],gaps=[...range(8,-9),...range(8,2)];
+    // At section x, the influence line is triangular. The load enters
+    // and exits continuously. A maximum must have one axle at x.
+    const unit=(x,y)=>max(0,min(x,y)*(12-max(x,y))/24);
+    const force=(x,p,d)=>12*unit(x,p)+6*unit(x,p+d);
+    const high=(x,d,p=24)=>max(force(x,min(p,x),d),force(x,min(p,x-d),d));
+    const anchor=(x,d)=>force(x,x,d)>=force(x,x-d,d)?x:x-d;
+    const capacity=(s,j)=>caps[j]+(s===sites[j]?4:0);
+    const fits=(s,d)=>sites.every((x,j)=>high(x,d)<=capacity(s,j)+1e-8);
+    const best=min(...gaps.filter(d=>sites.some(s=>fits(s,d))).map(abs));
+    const X=x=>108+22*x;
     return {
-      prompt:"単純支持トラスの支間は 8 m、高さは 2 m。4 kN の車 2 台が図の 2 通りの位置に止まります。2、4、6 m 地点の上弦材はそれぞれ両側の合計で 3 kN に耐えます。"+stock+" 個の補強環を配分し、どちらの配置でも過負荷を防いでください。1 個で 1 kN 増強できます。",
-      hint:"橋全体のモーメントのつり合いから左の支点反力を求めます。断面の曲げモーメントは反力と位置の積から、左側の各車の重さと断面までの距離の積を引いた値です。弦材の軸力はこの値を橋の高さで割ります。",
-      why:"各部分に最も厳しい荷重位置は同じとは限りません。どちらかの写真だけで補強すると、どこを見落としやすいでしょうか？",
-      axes:sections.map(x=>({label:x+" m",choices:[0,1,2,3]})),
-      gesture:"上弦材の 3 つの継ぎ目を押して環を追加します。最大数でもう一度押すと外せます。",action:"試運転",
-      aim(x,y,a,g){
-        const [u,h]=from(g,x,y),i=tick((u-144)/95,2);
-        if(fresh(g))return [i,(a[i]+1)%4];
-        if(abs(y-h)<12)return null;
-        return [i,tick((g?.values||a)[i]+(h-y)/25,3)];
+      prompt:"支間 12 m、高さ 2 m の単純支持トラスです。青い車 12 kN、黄色い車 6 kN を右にゆっくり進む点荷重とします。2 m おきに曲げモーメントを橋の高さで割って両側の上弦材の軸力の合計を求め、一か所だけ 4 kN 補強します。車の順を選び、全区間で耐力を超えない最短の車間距離を求めてください。",
+      hint:"橋の重さを無視し、断面の曲げモーメントを橋の高さで割った値を軸力とします。どちらの車がその断面に来たときも最大になり得ます。橋の外の車は除き、橋全体のモーメントのつり合いから左の反力を求めます。",
+      why:"各断面の最大値は同時に現れるとは限りません。補強具と元の耐力を左右反転した場合、同じ余裕を保つには二台をどの順に並べますか。",
+      axes:[{label:"補強位置（m）",choices:sites,start:v===2?3:0},
+        {label:"青から見た黄の位置（m）",choices:gaps,rail:true,start:v===1?12:4}],
+      gesture:"上弦材の補強具を節点へ動かします。下段で黄色い車を動かし、青い車を越えると順が替わります。正は黄色が先頭です。",
+      action:"渡らせる",
+      aim(x,y,z,g){
+        const [u,h]=from(g,x,y);
+        if(h>=145){
+          const d=round((x-240)/18);
+          return [1,x<240?tick(d+9,7):8+tick(d-2,7)];
+        }
+        return h<98&&u>85&&u<393?[0,tick((x-152)/44,4)]:null;
       },
-      judge(a){
-        const left=stock-a.reduce((s,n)=>s+n,0),bad=peaks.findIndex((p,i)=>p>3+a[i]);
-        if(left<0)return [false,"環の超過数は "+(-left)+" 個。各継ぎ目で必要な最大の軸力を確認してください。"];
-        const ok=bad<0;
-        return [ok,"3 か所で必要な耐力は順に "+peaks.join("、")+" kN。"+(ok?"どちらの配置でも支えられます。":sections[bad]+" m 地点にはさらに補強が必要です。")];
+      judge([s,d]){
+        const peak=sites.map(x=>high(x,d)),bad=peak.findIndex((p,j)=>p>capacity(s,j)+1e-8);
+        if(bad>=0){
+          const x=sites[bad],p=anchor(x,d),other=p===x?p+d:p;
+          return [false,x+" m 地点で必要なのは "+peak[bad]+" kN、上限は "+capacity(s,bad)+" kN。"+
+            (p===x?"青い車がここを通る時に最大になります。":"黄色い車がここを通る時に最大になります。")+
+            (other<=0||other>=12?"もう一台は橋の内部に荷重をかけていません。":"もう一台の位置は "+other+" m。")];
+        }
+        const ok=abs(d)===best;
+        return [ok,"各断面の最大値は "+peak.join("、")+" kN。"+
+          (ok?"もう一目盛り近づけると、どちらを先頭にしても耐力を超える断面が生じます。":"五か所とも支えられます。車の順や補強位置を変えれば、車間距離をさらに縮められますか。")];
       },
-      motion:{ms:3300,labels:["最初の配置で停止","次の配置に移す","各部の最大軸力を比較"]},
-      draw({L,R,C,P,W,A,ink,steel,dim,gold,mint,blue,bg,red},a,tested,phase=1){
-        const f=min(1,2*phase),positions=cases[0].map((x,i)=>x+f*(cases[1][i]-x));
-        L(49,105,429,105,dim,6);L(144,50,334,50,dim,6);
-        L(30,50,30,105,dim,1.5);L(24,50,36,50,dim);L(24,105,36,105,dim);
-        W(59,68,"2 m",dim,17);
-        for(const x of [49,429])P([[x,105],[x-16,124],[x+16,124]],ink,1.5,steel,true);
-        for(const [i,z] of sections.entries()){
-          const x=X(z);L(x,50,x,105,steel,3);L(x,50,x-95,105,dim,3);L(x,50,x+95,105,dim,3);
-          C(x,50,11,steel,ink,2);
-          for(let j=0;j<a[i];j++)R(x-16+12*j,38,8,24,gold,ink,2);
-          const envelope=phase>=.85,pressure=envelope?peaks[i]:force(positions,z);
-          const color=pressure>3+a[i]+1e-9?red:envelope?gold:f===1?blue:mint;
-          W(x,21,tested?fmt(pressure)+" kN":z+" m",tested?color:ink,17);
+      motion:{ms:4700,labels:["先頭車が橋に入る","補強断面の軸力が最大","五か所の最大値"]},
+      draw({L,R,P,A,C,W,ink,steel,bg,mint,blue,gold,red,dim},[s,d],tested,phase=1){
+        const start=min(0,-d),end=max(12,12-d),at=anchor(s,d);
+        const p=phase<=.5?start+(at-start)*2*phase:at+(end-at)*(2*phase-1);
+        L(16,78,464,78,steel,6);L(108,78,372,78,dim,4);
+        for(const x of [108,372])P([[x,80],[x+9,95],[x-9,95]],dim,2,steel,true);
+        L(152,34,328,34,dim,5);
+        for(let j=0;j<=5;j++){
+          const a=X(j*2),b=X(j*2+2);
+          L(a,j<3?78:34,b,j<3?34:78,steel,4);
         }
-        if(tested)for(const [i,axles] of (phase>=.85?cases:[positions]).entries()){
-          const c=phase>=.85?i?blue:mint:f===1?blue:mint;
-          for(const p of axles){
-            const x=X(p)+(phase>=.85?(i?6:-6):0);
-            A(x,70,x,101,c,3);
-          }
+        for(const [j,x]of sites.entries()){
+          const h=X(x),cap=capacity(s,j);
+          L(h,35,h,77,dim,2);C(h,34,4,dim);
+          if(s===x)R(h-11,25,22,18,mint,ink,4);
+          W(h,13,x,s===x?mint:dim,19);
+          W(h,106,cap,s===x?mint:ink,19);
+          const f=Number(high(x,d,p).toFixed(1));
+          W(h,130,tested?fmt(f):"—",tested?(f>cap+1e-8?red:mint):dim,19);
         }
-        for(const [i,loads]of cases.entries()){
-          const y=141+34*i,c=i?blue:mint;L(49,y,429,y,steel,2);
-          for(let j=0;j<=8;j++)C(X(j),y,2,dim);
-          W(26,y,i+1,c,17);
-          for(const z of loads){
-            const x=X(z);R(x-20,y-11,40,22,c,ink,3);W(x,y,z,bg,17);
-          }
-        }
+        W(83,15,"m",dim,19);W(78,106,"上限 kN",ink,19);W(78,130,"最大値 kN",dim,19);
+        W(420,33,"+4 kN",mint,19);A(24,40,80,40,ink,2);
+        const wheel=(x,y,c)=>{
+          if(x<17||x>463)return;
+          R(x-12,y-19,17,11,c,bg,2);R(x+5,y-16,7,8,c,bg,2);
+          for(const i of [-7,7])C(x+i,y-5,3,bg,ink,1.4);
+          L(x,y-6,x,y,c,2);
+        };
+        if(tested){wheel(X(p),76,blue);wheel(X(p+d),76,gold);}
+        L(78,176,402,176,steel,4);
+        for(const gap of gaps)L(240+18*gap,177,240+18*gap,185,dim,1.5);
+        L(240,177,240,190,blue,2);
+        wheel(240,175,blue);wheel(240+d*18,175,gold);
+        W(440,164,(d>0?"+":"")+d+" m",gold,19);
       }
     };
   });
 
-  kit.field("rocket-equation","探査船の受け渡し記録",v=>{
-    const [sign,end,delta]=[[1,11,.620],[-1,3,1.597],[1,9,.924]][v];
-    const load=sign>0?"受け取り":"引き渡し";
-    const log=(a,b)=>{
-      const mid=10-a+sign*b;
-      return {mid,final:mid-1,dv:2*Math.log(10/(10-a))+2*Math.log(mid/(mid-1))};
+  kit.field("rocket-equation","噴射の合間に試料を受け取る",v=>{
+    const [M,w,m,K,target,budget]=[[20,100,4,40,65,750],[20,100,9,14.4,44.5,750],[16,80,4,10,62.5,2]][v];
+    // A stationary launch rail transfers a sample to a freely coasting
+    // probe. Synchronisation is external. Only the inelastic catch dissipates
+    // the relative kinetic energy counted here.
+    const trial=(fuel,x)=>{
+      const rest=M-fuel,u=x/100*sqrt(1000*K/m),a=w*Math.log(M/rest);
+      const b=(rest*a+m*u)/(rest+m),loss=.5*m*rest/(rest+m)*(u-a)**2;
+      const speed=b+w*Math.log((rest+m)/(M-10+m));
+      return {u,a,b,loss,speed,soft:loss<=budget,fast:abs(speed-target)<=.25};
     };
+    const joules=h=>h<1?fmt(1000*h)+" mJ":fmt(h)+" J";
     return {
-      prompt:"外力のない空間で初期質量 10 kg の探査船が同方向に 2 回加速します。相対排気速度は 2 km/s。途中で相対速度ゼロの試料を"+load+"ます。2 回目の燃料は 1 kg。記録を補ってください。最終質量は "+end+" kg、速度増分の合計は "+delta.toFixed(3)+"±0.001 km/s。",
-      hint:"まず最終質量から 2 回目の燃料消費前の質量を逆算します。各速度増分＝相対排気速度 × ln(その回の初期質量／最終質量)。受け渡し自体では速度は変わりません。",
-      why:"受け渡しで変わるのは次の加速時の質量です。同じ試料の受け渡しを 2 回の加速後に延ばすと、最終質量と速度増分はそれぞれどうなりますか？",
-      axes:[{label:"最初の燃料（kg）",choices:[1,2,3,4]},{label:"試料（kg）",choices:[1,2,3,4]}],
-      gesture:"左の列で最初に使った燃料、右の列で受け渡す試料をなぞってください。",action:"照合",
-      aim(x,y,z,g){return [from(g,x,y)[0]<240?0:1,tick((145-y)/33,3)];},
-      judge([a,b]){
-        const {final,dv}=log(a,b),ok=final===end&&abs(dv-delta)<=.00100001;
-        return [ok,"最終質量は "+final+" kg、速度増分の合計は "+dv.toFixed(4)+" km/s。"+(ok?"両方の記録と一致しました。":final!==end?"まず質量の増減を確認してください。":"最終質量が決まると 2 回目の速度増分も確定します。最初の速度増分に注目してください。")];
+      prompt:"外力は無視します。探査船は燃料 10 kg 込みで "+M+" kg。静止から同じ向きに二度加速し、排気の相対速度は "+w+
+        " m/s です。噴射の間に静止した発射台のばね（"+K+" kN/m）で同じ向きに送り出した "+m+
+        " kg の試料を受け止めて一体になります。全燃料を使い、最終速度を "+target+"±0.25 m/s、合体で失う運動エネルギーを "+budget+" J 以下にしてください。",
+      hint:"各噴射の増速は排気速度と ln（その区間の初めの質量／終わりの質量）の積です。ばねのエネルギーはすべて試料の運動エネルギーになります。合体後の速さを運動量保存から求め、前後の運動エネルギーの合計を比べます。",
+      why:"途中で質量が増えると二度目の増速も変わります。試料と船を同じ速さで合体させると、どのエネルギー損失を完全に防げますか。",
+      axes:[{label:"最初の燃料（kg）",choices:range(9,1),rail:true,start:1},
+        {label:"ばねの圧縮量（cm）",choices:range(15,0,5),rail:true,start:6}],
+      gesture:"上の仕切りで燃料を配分します。下で試料を左に押し、ばねで加速します。船と試料の速さを別々に測り、出会う時刻は自動で合わせます。",
+      action:"合体試験",
+      aim(x,y,z,g){
+        const [u,h]=from(g,x,y);
+        if(u>260)return null;
+        if(h<61)return [0,tick((x-28)/21-1,8)];
+        return h>122?[1,tick((211-x)/11,14)]:null;
       },
-      motion:{ms:3400,labels:["初期質量を確認","受け渡しで速度は不変","速度増分を合計"]},
-      draw({L,C,R,W,A,blue,steel,gold,ink,mint,bg,dim},[a,b],tested,phase=1){
-        for(const [x,n,c]of [[105,a,gold],[375,b,mint]]){
-          R(x-51,29,102,135,bg,dim,6);
-          for(let i=0;i<4;i++){
-            const y=145-i*33;
-            const fraction=!tested?1:x===105?max(0,min(1,2*phase*a-i)):phase>=.5?1:0;
-            R(x-45,y-13,90,26,steel,bg,4);
-            if(i<n){
-              if(fraction>0)R(x-45,y-13,90*fraction,26,c,bg,4);
-              W(x,y,(x===105||sign<0?"−1":"+1")+" kg",fraction>.5?bg:ink,17);
-            }
-          }
+      judge([fuel,x]){
+        const {a,b,u,loss,speed,soft,fast}=trial(fuel,x);
+        const note="船と試料の速さは "+a.toFixed(3)+"、"+fmt(u)+" m/s、合体後 "+b.toFixed(3)+" m/s。損失 "+joules(loss)+"、最終速度 "+speed.toFixed(3)+" m/s。";
+        return [soft&&fast,note+(!soft?(u>a?"試料の追い付きが速すぎます。船との速度差を小さくしてください。":"船が試料に追い付くときの速さの差を小さくしてください。"):
+          !fast?(speed>target?"衝撃は小さいですが、最終速度が高すぎます。":"衝撃は小さいですが、最終速度が不足しています。"):
+          u>a?"試料を受け取ると船が速くなり、両方の条件を満たしました。":"試料を受け取ると船が遅くなり、両方の条件を満たしました。")];
+      },
+      motion:{ms:4100,labels:["二度の噴射に燃料を配分","合体前の二つの速さ","試料と一緒に加速"]},
+      draw({L,R,C,P,A,S,W,bg,steel,dim,ink,gold,blue,mint,red},[fuel,x],tested,phase=1){
+        const {a,b,u,loss,speed,fast,soft}=trial(fuel,x);
+        const f=tested?min(1,2*phase):0,r=tested?max(0,2*phase-1):0;
+        const used=f*fuel+r*(10-fuel);
+        const ship=r>0?b+w*Math.log((M-fuel+m)/(M-used+m)):w*Math.log(M/(M-used));
+        const sample=u*sin(PI*f/2);
+        W(79,16,fuel+" kg",blue,19);W(193,16,10-fuel+" kg",gold,19);
+        for(let j=0;j<10;j++){
+          const p=28+21*j,d=18*max(0,min(1,1+j-used));
+          R(p,34,18,19,bg,dim,2);
+          if(d>0)R(p+18-d,34,d,19,j<fuel?blue:gold,"none",2);
         }
-        if(!tested||phase<.5)A(211,96,175,96,gold,3);
-        if(!tested||phase>=.5)A(sign>0?305:269,96,sign>0?269:305,96,mint,3);
-        C(240,96,23,steel,ink,2);C(240,96,9,blue,bg,2);
-        if(tested){
-          const {mid}=log(a,b),before=10-a*min(1,2*phase);
-          const mass=phase<.5?before:mid-(2*phase-1);
-          const dv=2*Math.log(10/before)+(phase<.5?0:2*Math.log(mid/mass));
-          W(240,35,fmt(mass)+" kg",ink,17);
-          W(240,142,dv.toFixed(3),blue,17);W(240,168,"km/s",blue,17);
-        }else{W(240,35,"10 kg",ink,17);W(240,152,"−1 kg",ink,17);}
+        R(22+21*fuel,28,9,30,mint,ink,3);
+        R(65,81,70,24,blue,ink,6);
+        P([[135,81],[156,93],[135,105]],ink,2,steel,true);
+        P([[65,86],[48,80],[48,106],[65,100]],dim,2,steel,true);
+        if(tested&&phase>0&&phase!==.5&&phase<1)P([[47,87],[23,93],[47,99]],gold,1.8,gold,true);
+        if(r>0)R(97,83,19,20,gold,bg,3);
+        for(const y of [67,120]){
+          L(73,y,246,y,steel,1.5);L(73,y-4,73,y+4,dim,2);
+        }
+        if(ship>0)A(73,67,73+1.85*ship,67,blue,3);
+        const h=211-2.2*x*cos(PI*f/2);
+        L(23,166,241,166,steel,5);R(19,131,10,35,dim);
+        S(29,151,h-11,151,9,7,dim);
+        R(204-2.2*x,164,14,10,mint,ink,2);
+        if(!r){
+          R(h-11,138,22,25,gold,ink,3);
+          if(sample>0)A(73,120,73+1.85*sample,120,gold,3);
+        }
+        W(132,185,x+" cm",mint,19);
+        R(266,8,205,184,bg,steel,10);
+        const fields=[
+          ["一段目",tested?(f===1?a:ship).toFixed(3)+" m/s":"—",blue],
+          ["試料",tested?sample.toFixed(3)+" m/s":"—",gold],
+          ["合体後",r>0?b.toFixed(3)+" m/s":"—",ink],
+          ["損失",r>0?joules(loss):"≤ "+budget+" J",r>0?(soft?mint:red):dim],
+          [r>0?"船速":"目標",r>0?ship.toFixed(3)+" m/s":target+" m/s",tested&&phase===1?(fast?mint:red):ink]
+        ];
+        for(const [i,[label,val,c]]of fields.entries()){
+          W(303,30+35*i,label,dim,19);W(400,30+35*i,val,c,19);
+        }
       }
     };
   });
@@ -875,16 +978,16 @@
           for(let j=0;j<z;j++)R(x-16,130-23*j,32,20,steel,dim,3);
           for(let j=1;j<=28;j++)curve.push([x-70+5*j,Y(z*(1-cos(PI*j/14))/2)]);
           C(x,y,7,blue,ink,2);
-          if(tested&&k.slice(0,i).every(w=>w>0)&&(at>=i+.5||i===stall&&at===stop))W(x,y-18,k[i]<0?"×":k[i]+" J",mint,17);
+          if(tested&&k.slice(0,i).every(w=>w>0)&&(at>=i+.5||i===stall&&at===stop))W(x,y-18,k[i]<0?"×":k[i]+" J",mint,19);
         }
         P(curve,ink,2.5);L(30,157,450,157,dim,2);
-        for(const [i,d]of [p,q].entries())W(170+140*i,178,(d?"−":"")+d+" J",tested&&at<i+1?dim:gold,17);
+        for(const [i,d]of [p,q].entries())W(170+140*i,178,(d?"−":"")+d+" J",tested&&at<i+1?dim:gold,19);
         if(tested){
           const i=Math.floor(at),height=h[i]*(1-cos(2*PI*(at-i)))/2;
           const x=30+140*at,y=Y(height);
           L(x,y,x,150,mint,1.5,"4 4");C(x,y,6,gold,bg,2);
         }
-        W(50,177,"× "+(h[0]+h[1]+h[2]),blue,17);
+        W(50,177,"× "+(h[0]+h[1]+h[2]),blue,19);
       }
     };
   });
@@ -919,20 +1022,20 @@
           R(x-w,k-6,2*w,12,steel,ink,3);
         }
         L(83,y-7,83,y-23,ink,5);R(58,y-28,50,8,mint,ink,3);
-        R(310,t-35,56,28,steel,ink,3);W(338,t-21,"120 N",ink,17);
+        R(305,t-35,66,28,steel,ink,3);W(338,t-21,"120 N",ink,19);
         const target=41+4.6*d;
         L(126,41,126,target,mint,2);L(116,41,136,41,mint,2);L(60,target,136,target,mint,2,"4 3");
         C(126,target,6,mint,ink,1.5);
-        W(174,(target+41)/2,d+" cm",mint,17);
+        W(174,(target+41)/2,d+" cm",mint,19);
         C(338+r,t,8,gold,ink,2);C(338-r,t,8,gold,ink,2);
-        W(338,24,a+" cm²",gold,17);
+        W(338,24,a+" cm²",gold,19);
         if(tested){
           const pull=min(f,cap)*min(1,phase/.3);
           const output=eta*pull*a/2;
           if(output>0)A(435,133,435,133-.66*output,gold,3);
           L(422,53.8,447,53.8,ink,2);
-          W(204,141,fmt(pull)+" N",canLift?ink:gold,17);
-          W(338,162,fmt(h*travel)+" cm",bg,17);
+          W(204,122,fmt(pull)+" N",canLift?ink:gold,19);
+          W(204,147,Number((h*travel).toFixed(2))+" cm",blue,19);
         }
       }
     };
@@ -984,7 +1087,7 @@
         const y=172-67*h;
         P([[33,y],[43,y],[112,148],[151,166],[186,172],[201,172]],dim,3);C(43,y,6,blue,ink,1.5);
         const {p,tip}=mark(angle,u);L(201,105,...p,gold,2);C(...p,6,gold,ink,2);if(u)A(...p,...tip,gold,3);
-        W(382,72,angle+"°",gold,17);W(382,108,u+" m/s",gold,17);W(67,173,h+" m",blue,17);
+        W(382,72,angle+"°",gold,19);W(382,108,u+" m/s",gold,19);W(67,173,h+" m",blue,19);
         if(tested){
           const k=arc(min(1,2*phase)),n=max(0,normal(k));
           P(range(37).map(i=>point(k*i/36)),mint,2.5);
@@ -998,7 +1101,7 @@
             const flight=t=>point(theta,t*speed*cos(theta),5*t*t-t*speed*sin(theta));
             P(range(29).map(i=>flight(end*i/28)),mint,2.5);
             C(...point(theta),4,mint,bg,2);C(...flight(end),6,mint,ink,1.5);
-            W(382,151,fmt(speed)+" m/s",mint,17);
+            W(382,151,fmt(speed)+" m/s",mint,19);
           }
         }
       }
@@ -1035,7 +1138,7 @@
         L(231,22,231,178,steel,2);L(344,30,344,y,dim,2,"4 4");
         L(688-x,y,x,y,blue,2);L(344,30,side,y,ink,2);L(344,30,688-x,y,dim,2);
         C(344,30,6,dim,ink,2);C(side,y,8,mint,ink,2);C(688-x,y,6,steel,dim,1.5);
-        W(113,177,r+" m",gold,17);W(344,163,h+" m",mint,17);
+        W(113,177,r+" m",gold,19);W(344,163,h+" m",mint,19);
       }
     };
   });

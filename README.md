@@ -63,6 +63,9 @@
 | 進入教室 | 可以讓學生先想的問題 |
 | --- | --- |
 | [修復落球底片](https://senior-science.vercel.app/missions.html?view=3d#freefall/teach-field/3/change) | 兩次曝光的間隔相同，球走過的距離也相同嗎？ |
+| [逆流裡停住的球](https://senior-science.vercel.app/missions.html?view=3d#terminal-velocity/teach-field/1/start) | 中間的球停在原處，液體還會對它施加阻力嗎？ |
+| [依秤重紀錄彎出滑車軌道](https://senior-science.vercel.app/missions.html?view=3d#apparent-weight/teach-field/2/change) | 坡頂和谷底一樣彎，減重和增重的量會一樣嗎？ |
+| [畫一列能抹去回波的脈衝](https://senior-science.vercel.app/missions.html#reflection-boundary/teach-field/3/near) | 回波的大小剛好相等，接收器就會安靜嗎？ |
 | [剪一段推力紀錄](https://senior-science.vercel.app/missions.html?view=3d#force-time-profile/teach-field/2/near) | 倒著播放同一段施力紀錄，哪一個讀數會變？ |
 | [讓電橋分清彎曲和溫升](https://senior-science.vercel.app/missions.html?view=3d#wheatstone/teach-field/1/start) | 怎麼配線，才會看出材料彎曲、又不受均勻升溫影響？ |
 | [分派四束光子脈衝](https://senior-science.vercel.app/missions.html?view=3d#photoelectric/teach-field/1/pass) | 每束光的光子數加倍，電子的最大動能也加倍嗎？ |
@@ -71,11 +74,16 @@
 
 #### 離線備課與學生題卡
 
+學生的實測存放在本機瀏覽器。題目換用不同的物理量時，舊紀錄會留在該情境的「舊版實測條件」。展開後可以看原本的題目名稱、設定值、單位、保留對照與達標標記，新題另計進度。老師跳到示範節點時不會讀寫這些記錄。
+
 用 `node tools/build-fieldbook.js 備課簿.html` 產生繁體中文單檔備課簿。搜尋題名、單元或題號，選好情境後加入清單。可移動順序、另存整堂課，或將題卡印成一張 A4 兩題。學生題卡只印出起始條件、讀圖方法、問題和作答區。QR 碼與連結需連網才能開啟網站。
 
 投影時按 `1` 到 `4` 切換節點、`V` 切換器材、`F` 進出投影。備課頁下方可比較兩題的操作差異和判斷依據，並查看隨機操作誤觸達標的抽樣。這些數字無法推估學生答對率。
 
 - `node tools/tests/field-test.js` 驗證兩種語言的物理條件、圖、講解對照和操作紀錄。
+- 加上 `--rounding` 可用 15 種圖寬與 36 組起點偏移，重現拖曳座標取整後的手勢。
+- `node tools/field-diagram-check.js --sweep` 用瀏覽器量測兩種語言的圖面文字與線條。可加 `--webkit`、`--out=檢查資料夾` 或指定實驗 ID 來檢視特定畫面。
+- `node tools/field-archive-check.js https://senior-science.vercel.app/ chromium --all` 用獨立的測試環境重開改版前的學生筆記，核對實測和示範互不干擾。
 - `node tools/fieldbook-check.js 備課簿.html chromium` 使用 Playwright 斷網重開另存的課程，檢查清單、學生題卡和 320 像素版面。
 - `node tools/field-input-check.js https://senior-science.vercel.app/ chromium --all --tiny --touch` 逐一重現 678 個情境的手勢。
 - `node tools/field-space-check.js https://senior-science.vercel.app/ chromium --grips --tiny --touch --teacher --all --variants` 檢查 663 個立體情境的控制位置與教師講解。

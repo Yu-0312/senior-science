@@ -72,77 +72,83 @@
     };
   });
 
-  kit.field("circuit-sandbox","2個の切替スイッチを配線",v=>{
-    const target=["0110","0011","0111"][v],pins=["00","01","10","11"];
-    function lamps(s){
-      return pins.map((p,i)=>{
-        // The middle link in the alternate three-link route must conduct backwards.
-        return !!(s[i]||(s[i^1]&&s[i^3]===1&&s[i^2]));
+  kit.field("circuit-sandbox","信号線 1 本で三つのキーの同時押しを見分ける",v=>{
+    const rack=[1,2,3,4,6,8],keys=["—","A","B","C","AB","AC","BC","ABC"];
+    const pull=[1,2,.5][v],gap=[.44,.35,.37][v];
+    function scan(resistors,count=8){
+      const read=keys.slice(0,count).map(code=>{
+        let g=v===2?.2:0;
+        resistors.forEach((r,i)=>{if(code.includes("ABC"[i]))g+=1/r;});
+        const u=12/(1+pull*g);
+        return {u,i:g*u};
       });
+      let d=Infinity,pair=[];
+      for(let j=1;j<read.length;j++)for(let i=0;i<j;i++){
+        const step=Math.abs(read[j].u-read[i].u);
+        if(step<d-1e-9){d=step;pair=[i,j];}
+      }
+      return {read,d,pair};
     }
-    const points=[[130,32],[130,80],[206,72],[130,168]];
     return {
-      prompt:"正極を A0 または A1、電球を B0 または B1 につなぎます。交差部は絶縁され、理想ダイオードは A→B のみ通します。"+
-        ["両スイッチの番号が違うときだけ点灯させます。","B に関係なく A が1で点灯、0で消灯させます。",
-        "A0 と B0 を同時に選んだときだけ消灯させます。"][v],
-      hint:"直接の配線を試し、他の接点を回る電流も追います。スイッチで選んでいない接点でも2本の線をつなげます。",
-      why:"線を増やすと迂回路も増えます。双方向の導線だけでは4状態のうち3状態だけを点灯できないのはなぜですか？",
-      axes:pins.map(p=>({label:"A"+p[0]+"—B"+p[1],choices:[[0,"開放"],[1,"導線"],[2,"ダイオード"]]})),
-      motion:{ms:3750,labels:["A0 と B0 を選ぶ","A1 に替えて残りを調べる","4 状態を照合"]},
-      gesture:"4本の経路の丸ボタンで素子を切り替えます。右の白丸が目標、テスト後の金色のランプが実際の点灯です。",
-      action:"4状態を測定",
+      prompt:"12 V の電源から "+pull+" kΩ を介して信号線につなぎます。キーを押すと、その抵抗を通じて信号線が接地されます。"+
+        ["何も押さない場合や同時押しを含む 8 通りで、電圧に ±0.22 V の誤差があっても読みの範囲が重ならないようにします。",
+        "何も押さない場合と同時押しを含む 8 通りで、電圧差は最小 0.35 V 以上、電源電流は常に 3.7 mA 以下とします。",
+        "別に 5 kΩ の抵抗が常時接地されています。何も押さない場合と同時押しを含む 8 通りで、電圧差を最小 0.37 V 以上にします。"][v],
+      hint:"最も近い 2 行を探します。同時に押すと、接地した枝のコンダクタンスが加算されます。枝が増えると信号線の電圧は下がります。"+
+        ["二つの誤差が互いに近づく向きに出る場合もあります。","接地側の合成コンダクタンスが最大になるのはどの行ですか。","まず、何も押さないときの漏れ電流による分圧を求めてください。"][v],
+      why:"接地側のコンダクタンスが同じ組み合わせは同じ電圧を送ります。コンダクタンスが等間隔でも電圧は等間隔になりません。キーを一つ増やしても、今の測定精度で足りますか。",
+      axes:["A","B","C"].map(k=>({label:k+" (kΩ)",choices:rack,start:2})),
+      motion:{ms:4050,labels:["全キーを離した電圧","最初の同時押し","最も近い組を探す"]},
+      gesture:"各枝の金色の接点を上下に動かし、抵抗値を選びます。右の表の横棒はどのキーも押さない状態、枠は現時点で電圧が最も近い 2 行です。",
+      action:"8 通りを測定",
       aim(x,y,s,g){
-        if(!g.first||x>306)return null;
-        const d=points.map(([u,w])=>Math.hypot(x-u,y-w)),k=d.indexOf(Math.min(...d));
-        if(d[k]>40)return null;
-        return [k,(s[k]+1)%3];
+        if(g.first&&x>4&&x<235&&y>=80)g.key=pick((x-44)/73,3);
+        if(g.key==null)return null;
+        return [g.key,pick((y-113)/14,6)];
       },
       judge(s){
-        const bits=lamps(s).map(Number).join(""),extra=Array.from(bits).some((b,i)=>b==="1"&&target[i]==="0");
-        return [bits===target,"00 → 11："+bits+"。"+
-          (bits===target?"4状態が一致しました。":extra?
-          "余分な点灯があります。直接の経路と3本を回る経路を調べます。中央の1本は B から A へ戻ります。":"点灯すべき状態で断線しています。その状態の A から B へたどります。")];
+        const {read,d,pair}=scan(s),i=read[7].i;
+        const separate=v===0?d>gap+1e-9:d>=gap-1e-9;
+        const ok=separate&&(v!==1||i<=3.7+1e-9);
+        return [ok,keys[pair[0]]+" "+read[pair[0]].u.toFixed(3)+" V · "+keys[pair[1]]+" "+read[pair[1]].u.toFixed(3)+
+          " V。最小差 "+d.toFixed(3)+" V、全押し "+i.toFixed(3)+" mA。"+
+          (ok?"8 通りをすべて識別できます。":separate?"電圧差は十分ですが、全押し時の電流が大きすぎます。接地側の合成抵抗を大きくしてください。":
+          "2 組の接地経路を比べます。一方だけに含まれる抵抗値を変え、電圧差を確認してください。")];
       },
-      draw({L,C,W,A,P,R,dim,steel,mint,gold,ink,bg,blue},s,tested,progress=1){
-        const bits=lamps(s),stage=4*progress,index=Math.min(3,Math.floor(stage));
-        [0,1,2,3].forEach(j=>{
-          const a=j<2?32:168,b=j%2?168:32,c=s[j]?s[j]===1?mint:blue:steel;
-          L(54,a,268,b,c,s[j]?3:1.5,!s[j]);
+      draw({L,C,R,P,W,dim,steel,mint,gold,ink,bg,blue},s,tested,t=1){
+        const count=tested?Math.min(8,Math.floor(8*t+1e-9)+1):0;
+        const {read,pair}=scan(s,count),now=keys[count-1]||"";
+        W(34,15,"12 V",ink,17);W(106,15,pull+" kΩ",blue,17);
+        W(194,15,count?read[count-1].i.toFixed(2)+" mA":"— mA",mint,17);
+        C(15,33,4,ink);L(15,33,69,33,dim,2);
+        P(series(0,14).map(j=>[69+j*5,33+(j===0||j===14?0:j%2?5:-5)]),blue,2.5);
+        P([[139,33],[226,33],[226,48],[44,48]],mint,2.5);C(226,48,4,mint);
+        L(20,192,230,192,dim,2);L(12,186,12,197,dim,2);L(12,192,20,192,dim,2);
+        if(v===2){
+          L(237,48,237,192,blue,2,true);L(226,48,237,48,blue,2);L(230,192,237,192,blue,2);
+          R(231,103,12,31,bg,blue,3);
+        }
+        s.forEach((r,i)=>{
+          const x=44+73*i,key="ABC"[i],on=now.includes(key),y=113+14*rack.indexOf(r);
+          L(x,48,x,58,mint,2);C(x,69,14,on?mint:bg,on?mint:dim,2);
+          W(x,69,key,on?bg:ink,18);
+          W(x,96,r+" kΩ",gold,17);
+          P([[x-13,74],[x-29,74],[x-29,113],[x-6,113]],on?mint:steel,2);
+          P(series(0,20).map(j=>[x+(j%2?6:-6),113+j*3.5]),dim,2.5);
+          for(let j=0;j<6;j++)C(x+12,113+14*j,2.8,steel);
+          P([[x,y],[x+24,y],[x+24,192]],on?mint:dim,2.4);
+          C(x+12,y,7,gold,bg,1.5);C(x+24,192,3,dim);
         });
-        if(tested&&bits[index]){
-          // Highlight one valid path. A three-link detour must conduct from B back to A in the middle.
-          const a=index<2?32:168,b=index%2?168:32;
-          const path=s[index]?[[54,a],[268,b]]:[[54,a],[268,200-b],[54,200-a],[268,b]];
-          for(let j=0;j<path.length-1;j++){
-            const [x0,y0]=path[j],[x1,y1]=path[j+1],h=clip((stage-index)*(path.length-1)-j,0,1);
-            if(h>0)L(x0,y0,x0+(x1-x0)*h,y0+(y1-y0)*h,gold,4);
+        L(247,9,247,191,steel,1.5);
+        keys.forEach((key,j)=>{
+          const y=16+j*24,isPair=pair.includes(j),c=isPair?gold:ink;
+          if(isPair)R(252,y-11,223,22,"#362e20",gold,5);
+          W(278,y,key,c,17);L(306,y,383,y,steel,3);
+          if(j<count){
+            const x=306+77*read[j].u/12;
+            L(306,y,x,y,isPair?gold:mint,4);C(x,y,4,c);
           }
-        }
-        C(161,100,6,bg);L(154,95.55,168,104.45,s[1]===1?mint:s[1]===2?blue:steel,s[1]?3:1.5,!s[1]);
-        points.forEach(([x,y],j)=>{
-          const c=s[j]===1?mint:s[j]===2?blue:dim;
-          C(x,y,17,bg,c,2);
-          if(s[j]===2){
-            P([[x-8,y-9],[x+7,y],[x-8,y+9]],c,2,c,true);L(x+7,y-9,x+7,y+9,c,2);
-          }else if(s[j])L(x-10,y,x+10,y,c,4);
-          else{C(x-8,y,3,c);C(x+8,y,3,c);L(x-8,y,x+5,y-9,c,2);}
-        });
-        [32,168].forEach((y,j)=>{
-          C(54,y,6,gold);C(268,y,6,gold);
-          W(24,y,"A"+j,ink,17);W(295,y,"B"+j,ink,17);
-        });
-        if(tested){
-          C(54,index<2?32:168,11,"none",gold,2);C(268,index%2?168:32,11,"none",gold,2);
-        }
-        R(323,10,145,180,bg,steel,8);
-        pins.forEach((p,k)=>{
-          const y=34+44*k;
-          W(351,y,p,ink,18);
-          if(target[k]==="1")C(399,y,9,bg,ink,2);
-          else L(391,y,407,y,dim,2);
-          if(tested&&index===k)R(329,y-19,133,38,"none",gold,5);
-          if(tested&&stage>=k+1)C(442,y,9,bits[k]?gold:steel);
-          else W(442,y,"?",dim,17);
+          W(431,y,j<count?read[j].u.toFixed(3)+" V":"— V",j<count?c:dim,17);
         });
       }
     };
@@ -209,58 +215,83 @@
     };
   });
 
-  kit.field("oscilloscope","3つの光点からリサージュ図形を復元",v=>{
-    const goal=[[.5,.87,-.5],[.5,-.97,.87],[-1,1,-1]][v],start=[1,-1,0][v];
-    const y=([n,phi],t)=>Math.sin(n*t+phi*pi/180);
-    const marks=s=>[0,pi/4,pi/2].map(t=>y(s,t));
+  kit.field("oscilloscope","オシロスコープの記録から異常パルスを探す",v=>{
+    // Offline positive pulse-width search. A triangular pulse of height
+    // H and base D stays above level h for D(1-h/H). Compare without
+    // quotient rounding. Equality on either threshold is excluded.
+    const heights=[[4,7,5,3,6,8],[5,4,6,8,4,7],[6,3,8,3,4,7]][v];
+    const bases=[[6,4,8,9,5,3],[3,8,6,4,9,5],[5,7,4,9,6,4]][v];
+    const want=["D","BCE","EF"][v];
+    const search=([h,w,z])=>heights.map((H,i)=>{
+      const D=bases[i],start=1+i+bases.slice(0,i).reduce((a,b)=>a+b,0),centre=start+D/2;
+      const width=H>h?D*(H-h)/H:0;
+      return {H,D,start,centre,width,ok:H>h&&z*(D*(H-h)-H*w)>0};
+    });
+    const selected=rows=>rows.map((a,i)=>a.ok?"ABCDEF"[i]:"").join("");
     return {
-      prompt:"XY 表示で x=sin t、y=sin(nt+φ) です。t=0°、45°、90° で y="+goal.join("、")+
-        "（±0.01）です。始点は"+["上向き","下向き","谷底"][v]+"です。信号を復元します。",
-      hint:"始点の高さは sin φ です。同じ始点でも進む向きが違うので、傾きを見てから n を探します。右の横幅は X の1周期です。",
-      why:"いくつかの標本点が同じでも波形は異なる場合があります。位置3点だけで向きがわからないと、どの2組の設定で写真が同じになりますか？",
-      axes:[{label:"周波数比 n",choices:series(1,5)},{label:"位相 φ（°）",choices:series(0,330,30),rail:true}],
-      motion:{ms:3800,mid:0.125,labels:["始点と向きを確認","45° の点を照合","全軌跡を合成"]},
-      gesture:"右の波形を上下に動かして周波数、左右に動かして位相を変えます。左の白丸は光点、金色の矢印は始点での向きです。",
-      action:"閃光で標本化",
+      prompt:"しきい値を超えた時間をパルス幅として検索します。ピークがしきい値以下の場合と、幅が設定値に等しい場合は除外します。"+
+        ["ピークが最も低い D だけを見つけます。","高くて狭いパルスを除き、B、C、E だけを残します。","E、F だけを残します。同じ高さの低い二つのピークに注目します。"][v],
+      hint:"高さ H、底辺の幅 D の三角波で H>h なら、しきい値 h での幅は D(1−h/H) です。"+
+        ["しきい値を最も低いピークに近づけます。底辺が最も広いパルスが依然として最も広いですか？",
+          "低めのしきい値から始め、残す三つの幅の最小値をほかの幅と比べます。",
+          "しきい値を上げるとどのパルスが完全に除外されますか？残るパルスのうち狭い二つはどれですか？"][v],
+      why:"幅は同じ電圧を2回横切る時刻で決まります。底辺の幅はそのままで全てのピークが2倍になったら、どう設定すれば同じパルスを選べますか？",
+      axes:[{label:"検索しきい値（V）",choices:series(1,7,.5),rail:true,start:6},
+        {label:"基準幅（μs）",choices:series(.5,6,.5),rail:true,start:1},
+        {label:"選択条件",choices:[[-1,"< 基準より短い"],[1,"> 基準より長い"]],start:1}],
+      motion:{ms:3650,labels:["左端から読み取る","前半の幅を比べる","選んだパルスを確認"]},
+      gesture:"金色のしきい線を上下に動かし、下の拡大時間尺を引いて < か > を選びます。1目盛りは 1 V、1 μs です。測定後に各波の下に幅が表示され、選ばれた波は緑のチェック付きです。",
+      action:"パルスを検索",
       aim(x,y,s,g){
-        if(g.first&&x<218)return null;
-        if(g.first)g.scope=true;
-        if(!g.scope)return null;
-        const [n,phi]=g.values;
-        return [[0,pick(n-1+(g.y-y)/26,5)],[1,((phi/30+Math.round((g.x-x)/15))%12+12)%12]];
+        if(g.first){
+          if(y<139)g.which=0;
+          else if(x<216)g.which=1;
+          else if(x>=332)g.which=2;
+          else return null;
+        }
+        if(g.which===0)return [0,pick((119-y)/5.75-2,13)];
+        if(g.which===1)return [1,pick((x-25)/14-1,12)];
+        return g.which===2?[2,x<397?0:1]:null;
       },
       judge(s){
-        const shots=marks(s),c=Math.cos(s[1]*pi/180),dir=Math.abs(c)<1e-8?0:Math.sign(c);
-        const ok=dir===start&&shots.every((m,i)=>Math.abs(m-goal[i])<=.01);
-        return [ok,"y = "+shots.map(t=>Math.round(t*100)/100).join("、")+"。"+
-          (ok?"3点と始点の向きが一致しました。":Math.abs(shots[0]-goal[0])>.01?
-          "始点の高さが違います。時間方向に波形を動かします。":dir!==start?
-          "高さは合っていますが向きが違います。同じ高さになるもう1つの位相を試します。":"始点は正しいです。次の光点までに Y が何周分進んだかを調べます。")];
+        const rows=search(s),hit=selected(rows),ok=hit===want;
+        const note=rows.map(({width})=>width?Math.round(100*width)/100:"—").join("、");
+        return [ok,"A から F のパルス幅は "+note+" μs。"+(hit?"該当 "+hit+"。":"該当なし。")+
+          (ok?"指定のパルスだけが全て残りました。":
+          rows.some(({width},i)=>!width&&want.includes("ABCDEF"[i]))?"しきい値を超えない目標があります。まずピークを確認します。":
+          rows.some(({width},i)=>width===s[1]&&want.includes("ABCDEF"[i]))?"目標の幅が基準と一致し、等号を含まないため除外されます。":
+          !hit?"時間尺と目標の幅の大小関係を確認します。":
+          "目標とほかのパルスの幅を比べます。大小が入り交じるなら別の高さで測ります。")];
       },
-      draw({L,P,C,A,W,R,dim,steel,ink,mint,gold,blue,bg},s,tested,progress=1){
-        const point=t=>[107+78*Math.sin(t),100-78*y(s,t)];
-        for(let k=-2;k<=2;k++){
-          L(107+39*k,22,107+39*k,178,k?steel:dim,1);L(29,100+39*k,185,100+39*k,k?steel:dim,1);
+      draw({L,P,R,W,C,steel,dim,mint,ink,blue,gold,bg},s,tested,t=1){
+        const [h,w,z]=s,X=t=>30+10*t,Y=U=>119-11.5*U,u=42*t,rows=search(s);
+        R(14,24,451,101,bg,steel,5);
+        for(let j=0;j<=42;j++)L(X(j),27,X(j),119,steel,j%5?.6:1.3);
+        for(let j=0;j<=8;j++)L(30,Y(j),450,Y(j),steel,j%2?.6:1.3);
+        L(30,119,450,119,dim,1.4);
+        for(const [i,{H,D,start,centre,width,ok}] of rows.entries()){
+          const a=centre-width/2,b=centre+width/2,done=tested&&u>=(width?b:start+D);
+          const x=X(centre),c=done&&ok?mint:ink;
+          P([[X(start),119],[x,Y(H)],[X(start+D),119]],blue,2.4);
+          W(x,14,"ABCDEF"[i]+(done&&ok?" ✓":""),c,17);
+          if(done)W(x,138,width?Math.round(width*100)/100:"—",c,17);
+          if(tested&&width&&u>=a){
+            L(X(a),Y(h),X(Math.min(u,b)),Y(h),done&&ok?mint:ink,5);
+            C(X(a),Y(h),3,ink);if(done)C(X(b),Y(h),3,ink);
+          }
         }
-        P(dots(180,f=>point(2*pi*f*(tested?progress:1))),mint,2);
-        goal.forEach((m,i)=>{
-          const x=107+78*Math.sin(i*pi/4);
-          C(x,100-78*m,7,"none",ink,2);
-          if(tested&&8*progress>=i)C(...point(i*pi/4),5,blue,bg,1);
-        });
-        const [u,z]=point(0),slope=s[0]*Math.cos(s[1]*pi/180),d=18/Math.hypot(1,slope);
-        A(u,z,u+d,z-slope*d,gold,3);
-        W(346,21,"Y · n = "+s[0],blue,18);
-        R(232,44,225,100,bg,steel,6);
-        L(237,94,452,94,dim,1.5);
-        for(let j=0;j<3;j++)L(237+j*215/8,47,237+j*215/8,141,steel,1,true);
-        P(dots(165,t=>[237+215*t,94-42*y(s,2*pi*t)]),blue,2.5);
-        if(tested){
-          const x=237+215*progress,a=2*pi*progress;
-          L(x,47,x,141,ink,1.5);C(x,94-42*y(s,a),5,mint,bg,1);
-          C(...point(a),6,gold,bg,1.5);
+        L(18,Y(h),462,Y(h),gold,1.7,true);
+        P([[13,Y(h)-7],[29,Y(h)],[13,Y(h)+7]],gold,2,gold,true);
+        if(tested&&t<1)L(X(u),26,X(u),122,mint,2);
+        const x=25+28*w;
+        L(25,173,193,173,steel,4);
+        for(let i=0;i<=12;i++)L(25+14*i,167,25+14*i,179,dim,1.8);
+        L(25,173,x,173,blue,4);L(25,160,25,186,blue,4);R(x-7,159,14,28,blue,ink,5);
+        W(267,160,h+" V",gold,17);W(267,184,w+" μs",blue,17);
+        for(const j of [-1,1]){
+          const x=397+j*34;
+          R(x-27,155,54,36,j===z?mint:bg,dim,9);W(x,173,j<0?"<":">",j===z?bg:ink,21);
         }
-        W(345,173,"φ = "+s[1]+"°",gold,18);
       }
     };
   });
@@ -446,63 +477,68 @@
     };
   });
 
-  kit.field("ac-generator","発電機の三相巻線を配置",v=>{
-    const radians=a=>a*pi/180;
-    const voltage=(a,t)=>6*Math.sin(radians(t-a));
-    function sum(angles){
-      const x=angles.reduce((a,d)=>a+Math.cos(radians(d)),0);
-      const y=angles.reduce((a,d)=>a+Math.sin(radians(d)),0);
-      const peak=6*Math.hypot(x,y);
-      return peak<1e-9?0:peak;
-    }
+  kit.field("ac-generator","三つの巻線で発電機の波形を整える",v=>{
+    // One turn in a slot offset by α contributes
+    // sin(θ+α) + sin(3θ+3α)/3 volts at the specified rotation rate.
+    const seriesOf=([l,m,r])=>[m+(l+r)/2,Math.sqrt(3)*(r-l)/2,(m-l-r)/3];
+    const target=[[6,0,0],[0,0,3],[4.5,1.5*Math.sqrt(3),0]][v];
+    const wave=([a,b,c],p)=>a*Math.sin(p)+b*Math.cos(p)+c*Math.sin(3*p);
+    const value=x=>String(Math.round(100*x)/100);
     return {
-      prompt:"同じ回転数で A、B、C の最大値は各 6 V です。最初に A が負から正に変わります。"+
-        ["三相の電圧の和を常に 0 とし、B が C より先に負から正に変わるようにします。",
-        "電圧の和を常に 0 とします。正のピークが A の後に C、次に B の順で来るようにします。",
-        "B と C だけを直列接続し、和を常に 0 にします。A が負から正に変わる瞬間の B を −6 V とします。"][v],
-      hint:"巻線の位置が α なら電圧は 6 sin(θ−α) です。右から反時計回りに測る角度が大きいほど、負から正に変わる時刻は遅れます。一瞬だけ和がゼロなら十分ですか？",
-      why:"合成電圧の最大値が同じでも相順は変わります。回転子を逆転すると各相の正のピークの順はどう変わりますか？",
-      axes:["B (°)","C (°)"].map((label,j)=>({label,choices:series(30,330,30),rail:true,start:1+6*j})),
-      motion:{ms:3300,labels:["回転子が A から出発","半周で位相差を見る","一周の和を確認"]},
-      gesture:"左図で内側の B と外側の C をドラッグしてコイルを配置します。右図の白線は測る電圧の和、横軸は一周分の角度です。",
-      action:"一周回転",
+      prompt:"一定速度の発電機で、3か所の位相 α は −60°、0°、+60° です。1巻きで sin(θ+α)＋sin(3θ+3α)/3 V が生じます。"+
+        ["直列接続で 6 sin θ V だけを取り出します。","直列接続で 3 sin(3θ) V だけを残します。","直列接続で 3√3 sin(θ+30°) V だけを取り出します。"][v],
+      hint:"左右を正方向に1巻きすると基本波は ½ sin θ ∓ (√3/2) cos θ、3次高調波は中央と逆位相です。巻く向きを逆にすると全成分の符号が反転します。"+
+        ["左右をどう配分すれば cos θ の項が消えますか？","左右の cos θ を打ち消し、中央で残りの基本波を打ち消します。","目標を sin θ と cos θ の2項に分けます。左右の巻数の差が影響するのは一方だけです。"][v],
+      why:"空間的にずらした巻線は周波数ごとに異なる位相差を生みます。回転速度を2倍にすると打ち消された成分は再び現れますか？",
+      axes:["左の巻数","中央の巻数","右の巻数"].map(label=>({label,choices:series(-4,4),rail:true,start:5})),
+      motion:{ms:3300,mid:.25,labels:["0° から出発","4分の1回転","1回転の波形を比較"]},
+      gesture:"中心から上に引くと正巻き、下は逆巻きです。中心に戻すと巻数はゼロです。右の破線が目標で、下段は順に sin θ、cos θ、sin 3θ の係数です。",
+      action:"1回転させる",
       aim(x,y,s,g){
-        if(g.first&&x>216)return null;
-        if(g.first)g.k=Math.hypot(x-106,y-100)<71?0:1;
-        if(g.k==null)return null;
-        const a=(Math.atan2(100-y,x-106)*6/pi+12)%12;
-        return [g.k,pick(a-1,11)];
-      },
-      judge([b,c]){
-        const peak=sum(v===2?[b,c]:[0,b,c]),eb=voltage(b,0);
-        const ok=!peak&&[b<c,c<b,Math.abs(eb+6)<1e-8][v];
-        return [ok,"Σ (peak) = "+fmt(peak)+" V · B(0°) = "+fmt(Math.round(eb*100)/100)+" V。"+
-          (ok?"全周期で打ち消し合い、位相も合いました。":peak?"正負の半波の重なりを比較し、位相ベクトルが打ち消し合うようにします。":
-          "和は合いました。B と C の対応するピークの順を確認します。")];
-      },
-      draw({L,C,W,P,blue,dim,gold,mint,steel,ink,bg},s,tested,progress=1){
-        const cols=[mint,blue,gold],angles=[0,...s];
-        const pt=(a,r)=>[106+r*Math.cos(radians(a)),100-r*Math.sin(radians(a))];
-        C(106,100,84,bg,steel,2);
-        C(106,100,55,"none",steel,2);
-        for(let j=0;j<12;j++)L(...pt(j*30,40),...pt(j*30,89),steel,1,true);
-        if(tested){
-          L(106,100,...pt(360*progress,90),ink,2.5);C(...pt(360*progress,90),6,ink,bg,1);
+        if(g.first){
+          if(x<8||x>213||y<19||y>177)return null;
+          g.slot=pick((x-45)/66,3);
         }
-        angles.forEach((a,k)=>{
-          const r=[27,55,84][k];
-          C(...pt(a,r),13,cols[k],bg,1.5);W(...pt(a,r),"ABC"[k],bg,17);
-        });
-        for(let j=0;j<=4;j++)L(230+j*58,22,230+j*58,179,steel,1);
-        L(225,100,468,100,dim,1.5);
-        angles.forEach((a,k)=>P(dots(78,t=>[230+232*t,100-4.3*voltage(a,360*t)]),cols[k],2.5));
+        if(g.slot===undefined)return null;
+        return [g.slot,pick(4+(95-y)/15,9)];
+      },
+      judge(s){
+        const c=seriesOf(s),[a,b,h]=c.map((q,i)=>Math.abs(q-target[i])<1e-9),ok=a&&b&&h;
+        return [ok,"三つの係数は "+c.map(value).join("、")+" V。"+
+          (ok?"全成分が一致し、1回転を通じて波形が合いました。":!b?"0° での出力を比べます。左右を正方向に1巻きしたときの電圧はここで逆符号です。":!h?
+            "3次高調波が合いません。正方向に1巻きしたとき、両側と中央の3次高調波には半周期のずれがあります。":"左右の巻数の差と3次高調波が合っています。両側の巻数の和を調整するとき、この二つの関係を保ちます。")];
+      },
+      draw({L,P,C,R,W,dim,steel,ink,gold,mint,bg,blue},s,tested,t=1){
+        for(const [j,n] of s.entries()){
+          const x=45+66*j,dir=Math.sign(n),c=n<0?blue:gold;
+          W(x,16,["−60°","0°","+60°"][j],ink,17);
+          R(x-15,32,30,126,steel,dim,6);
+          for(let k=-4;k<=4;k++)C(x,95-k*15,2.1,dim);
+          for(let k=0;k<Math.abs(n);k++){
+            const y=95-dir*(k+.5)*15;
+            R(x-22,y-5,44,10,c,"none",5);
+            L(x-15,y-3*dir,x+15,y+3*dir,bg,1.6);
+          }
+          L(x-25,95,x+25,95,dim,2);
+          const y=95-n*15;
+          C(x,y,7,n?c:steel,ink,1.6);L(x-4,y,x+4,y,bg,2);
+          if(n>0)L(x,y-4,x,y+4,bg,2);
+          W(x,181,sign(n),n?c:ink,19);
+        }
+        const c=seriesOf(s),coord=(q,p)=>[235+224*p,76-5*wave(q,2*pi*p)];
+        R(226,8,242,136,bg,steel,9);
+        for(let j=1;j<4;j++)L(235+56*j,14,235+56*j,138,steel,1);
+        L(235,76,459,76,dim,1.2);
+        for(let j=0;j<36;j++)P(dots(2,u=>coord(target,(j+u*.58)/36)),gold,2.6);
         if(tested){
-          const x=230+232*progress;
-          L(x,22,x,179,dim,1.5,true);
-          angles.forEach((a,k)=>C(x,100-4.3*voltage(a,360*progress),4,cols[k],bg,1));
-          const total=t=>[230+232*t,100-4.3*(v===2?s:angles).reduce((n,a)=>n+voltage(a,360*t),0)];
-          P(dots(78,t=>total(progress*t)),ink,2);
-          C(...total(progress),5,ink,bg,1);
+          P(dots(112,p=>coord(c,t*p)),mint,2.7);
+          const [x,y]=coord(c,t);
+          L(x,13,x,139,ink,1,true);C(x,y,4.5,mint,bg,1);
+        }
+        for(let j=0;j<3;j++){
+          const x=268+79*j;
+          W(x,156,["sin θ","cos θ","sin 3θ"][j],dim,17);
+          W(x,182,tested&&t>=1?value(c[j]):"—",mint,18);
         }
       }
     };
@@ -522,12 +558,17 @@
       why:"抵抗で消費されるのは相対運動のエネルギーです。両方の初速に 1 m/s を加えると、最後の間隔や発熱は変わりますか？",
       axes:["左の棒の初速","右の棒の初速"].map(label=>({label:label+" (m/s)",choices:series(-3,3),rail:true,start:3})),
       motion:{ms:3300,labels:v===2?["2 本の棒を放す","速度差の減少を見る","速度差が半分に"]:["2 本の棒を放す","速度差が半分に","長時間後の極限を見る"]},
-      gesture:"上の矢印で左の棒、下で右の棒を調節します。画面は重心とともに動きますが、矢印は地面に対する速度です。極限を示すときは後半の時間を圧縮します。",
+      gesture:"上の目盛りで左の棒、下の目盛りで右の棒を調整します。白抜きの円は初速度、矢印と数値は対地速度です。画面は重心を追い、極限に近づくほど時間を圧縮します。",
       action:"手を離す",
       aim(x,y,s,g){
-        if(g.first)g.k=y<100?0:1;
+        if(g.first){
+          const i=y<100?0:1;
+          const center=240+144*(i?a:-b)/(a+b);
+          if(Math.abs(y-(i?167:33))<=33&&Math.abs(x-center)<=102)g.k=i;
+        }
+        if(g.k==null)return null;
         const start=240+144*(g.k?a:-b)/(a+b);
-        return [g.k,pick((x-start)/20+3,7)];
+        return [g.k,pick((x-start)/28+3,7)];
       },
       judge(s){
         const {left,right,gap,heat}=slide(s);
@@ -547,10 +588,13 @@
         [x,z].forEach((u,i)=>{
           const c=i?gold:blue,y=i?167:33,w=i?right:left;
           R(u-7,62,14,76,c,"none",4);
-          L(u-60,y,u+60,y,steel,2);
-          for(let j=-3;j<=3;j++)C(u+j*20,y,2.5,dim);
-          L(u,y,u,i?138:62,c,2,true);
-          A(u,y,u+20*w,y,c,4);C(u,y,5,c,bg,1);
+          const origin=240+144*(i?a:-b)/(a+b),speed=Math.round(w*1000)/1000;
+          L(origin-84,y,origin+84,y,steel,2);
+          for(let j=-3;j<=3;j++)C(origin+j*28,y,3,dim);
+          L(origin,y,u,i?138:62,c,2,true);
+          C(origin+28*s[i],y,9,"none",c,2);
+          A(origin,y,origin+28*w,y,c,4);C(origin,y,5,c,bg,1);
+          W(i?97:383,y,sign(speed)+" m/s",c,18);
         });
         if(tested){
           W(41,100,Number(gap.toFixed(2))+" m",mint,17);
@@ -640,12 +684,19 @@
       why:"食の深さが同じなら、等しいのは 2 つの星の温度ですか、半径ですか？ 縁をかすめる場合も食の深さだけで半径を求められますか？",
       axes:[{label:"小さい星の半径比",choices:sizes,start:1},{label:"小さい星の温度（K）",choices:temps}],
       motion:{ms:2900,labels:["両星が外接","一部が隠れた状態を比較","中央の食を 2 回記録"]},
-      gesture:"左の星の中心から外側へ小さい星の縁をドラッグし、下の色帯で温度を選びます。小さい星は左図では手前、右図では奥にあります。",
+      gesture:"小さい星の縁を動かすか、下の 10 倍に拡大した半径目盛りを使います。色の帯で温度を選びます。小さい星が左図では手前、右図では奥です。中央の曲線が低いほど多くの光を失っています。",
       action:"食の深さを測定",
       aim(x,y,s,g){
-        if(g.first)g.k=y>146?1:0;
-        if(g.k)return [1,pick((x-64)/88,5)];
-        const r=Math.hypot(x-119,y-60)/37,dev=sizes.map(n=>Math.abs(r-n));
+        if(g.first){
+          if(y>=148)g.k=1;
+          else if(y>=107)g.k=2;
+          else if(y<91&&x<156)g.k=0;
+          else if(y<91&&x>324)g.k=3;
+        }
+        if(g.k===1)return [1,pick((x-64)/88,5)];
+        if(g.k==null)return null;
+        const r=g.k===2?(x-103)/350:Math.hypot(x-(g.k?368:112),y-45)/35;
+        const dev=sizes.map(n=>Math.abs(r-n));
         return [0,dev.indexOf(Math.min(...dev))];
       },
       judge(s){
@@ -654,26 +705,44 @@
           (ok?"手前と奥で減った光量が両方とも合いました。":Math.abs(m[0]/m[1]-goal[0]/goal[1])<.01?
           "食の深さの比が近いので、温度を保って隠れる面積を変えます。":"まずどちらの食が深いかを見ます。隠れたときの減少が大きい星ほど表面が明るくなります。")];
       },
-      draw({C,L,R,W,mint,dim,ink,bg,gold,steel},s,tested,progress=1){
+      draw({C,L,R,W,P,mint,dim,ink,bg,gold,steel,violet},s,tested,progress=1){
         const [r,T]=s,depth=eclipse(s),stars=["#efa16e","#ffc28e","#ffedc9","#dee9ff","#b6d7ff"];
         const d=tested?(1+r)*(1-progress):0;
-        // Uniform disks. Scale both central eclipse depths by their true overlap.
-        let obscured=1;
-        if(d>=1+r)obscured=0;
-        else if(d>1-r){
+        // One ingress, with the same projected speed in both transits.
+        // Compute both light curves from the exact area of the overlap.
+        function overlap(d){
+          if(d>=1+r)return 0;
+          if(d<=1-r)return 1;
           const arc=x=>Math.acos(clip(x,-1,1));
           const a=arc((d*d+1-r*r)/(2*d)),b=arc((d*d+r*r-1)/(2*d*r));
-          obscured=clip((a+r*r*b-d*Math.sin(a))/(pi*r*r),0,1);
+          return clip((a+r*r*b-d*Math.sin(a))/(pi*r*r),0,1);
         }
-        for(const [k,x] of [119,359].entries()){
-          const u=x+(k?-1:1)*37*d;
-          L(x-89,60,x+89,60,steel,1.5,true);
-          if(k)C(u,60,37*r,stars[temps.indexOf(T)],bg,1.5);
-          C(x,60,37,stars[2],ink,1);
-          if(!k)C(u,60,37*r,stars[temps.indexOf(T)],bg,1.7);
-          else C(u,60,37*r,"none",dim,1.6);
-          W(x,130,tested?(obscured*depth[k]<.005?"":"−")+(depth[k]*obscured).toFixed(2)+"%":"?",mint,18);
+        R(160,7,160,96,bg,steel,6);
+        for(let j=0;j<5;j++)L(168,14+20*j,312,14+20*j,steel,1,true);
+        const trace=tested?dots(48,u=>[168+144*progress*u,overlap((1+r)*(1-progress*u))]):[];
+        for(const [k,x] of [112,368].entries()){
+          const u=x+(k?1:-1)*35*d,c=k?violet:mint;
+          L(k?326:10,45,k?470:154,45,steel,1.5,true);
+          if(k)C(u,45,35*r,stars[temps.indexOf(T)],bg,1.5);
+          C(x,45,35,stars[2],ink,1);
+          if(!k)C(u,45,35*r,stars[temps.indexOf(T)],bg,1.7);
+          else C(u,45,35*r,"none",dim,1.6);
+          const dip=depth[k]*overlap(d);
+          W(k?394:86,95,tested?(dip<.005?"":"−")+dip.toFixed(2)+"%":"?",c,18);
+          C(312,14+.8*goal[k],k?4:6,"none",c,1.7);
+          if(tested){
+            const curve=trace.map(([x,f])=>[x,14+.8*f*depth[k]]);
+            P(curve,c,k?2:4);
+            C(168+144*progress,14+.8*dip,k?2.5:4,c);
+          }
         }
+        const X=r=>103+350*r;
+        W(54,127,r+"×",gold,19);
+        L(X(0),127,X(1),127,steel,4);
+        L(X(0),127,X(r),127,gold,3);
+        for(let j=0;j<=10;j++)L(X(j/10),119,X(j/10),135,j?steel:ink,1.5);
+        for(const size of sizes)C(X(size),127,4,dim,bg,1);
+        R(X(r)-8,111,16,32,gold,bg,5);L(X(r),118,X(r),136,bg,2);
         temps.forEach((t,k)=>{
           const x=64+88*k;
           R(x-41,151,82,39,t===T?gold:bg,t===T?gold:steel,6);
@@ -853,7 +922,7 @@
         L(142,28,...position(0,g),gold,2);
         C(...position(r,g),7,tested?bg:ink,tested?ink:bg,2);
         if(tested&&lit>0)C(...position(levels[0]/lit,other?levels[1]/other:0),5,gold,bg,1);
-        W(142,15,"R",red,18);W(38,180,"G",mint,18);W(246,180,"B",blue,18);
+        W(166,15,"R",red,18);W(38,180,"G",mint,18);W(246,180,"B",blue,18);
         if(tested)W(142,180,fmt(powers.reduce((a,b)=>a+b))+" mW",ink,17);
         colors.forEach((c,k)=>{
           const y=53+57*k;
@@ -1070,62 +1139,97 @@
     };
   });
 
-  kit.field("antenna-resonance","2 本のアンテナで特定方向の干渉を除く",v=>{
-    const station=[90,60,60][v],noise=[[0],[120],[0,180]][v],angles=[station,...noise];
-    const power=([d,h],a)=>Math.cos(pi*(d*Math.cos(a*pi/180)/100-h/8))**2;
-    const response=s=>angles.map(a=>power(s,a));
+  kit.field("antenna-resonance","屋上で放送を受け、妨害波を打ち消す",v=>{
+    const north=Math.PI/2,west=pi,south=3*north;
+    const station=[[0],[Math.atan2(3,4)],[0,north]][v];
+    const noise=[[north,west],[0,west],[Math.atan2(4,3),south]][v];
+    const rays=station.concat(noise),names=[["真東","真北","真西"],["東 4 北 3","真東","真西"],["真東","真北","東 3 北 4","真南"]][v];
+    const power=([x,y,h],a)=>Math.cos(pi*((x*Math.cos(a)+y*Math.sin(a))/100-h/8))**2;
+    const grid=(x,y)=>[20+.98*x,90-.98*y];
+    const plug=j=>[j<4?211:253,28+(j<4?j:7-j)*47];
     return {
-      prompt:"2 本の共振アンテナは等振幅で波長 1 m です。向きは右から測ります。間隔と B の遅延を調節し、"+
-        station+"° の信号を同相で重ね、"+noise.join("°、")+"° の干渉を完全に打ち消します。相互結合は無視します。",
-      hint:"B は A の右にあり、θ 方向の遠方局からの信号は B に距離 d cosθ の分だけ早く着きます。遅延分の距離を引いた差が波長の整数倍なら同相、半波長の奇数倍なら逆相です。",
-      why:"同じ遅延線でも周波数によって波長に対する割合は変わります。周波数を変えても谷の向きは同じですか？",
-      axes:[{label:"アンテナ間隔 d（cm）",choices:series(25,150,25)},
+      prompt:"等振幅の共振アンテナで遠方から波長 1 m の信号を受けます。相互結合は無視します。A を原点に B を動かし、B の受信信号を遅らせます。"+
+        ["真東は同位相、真北と真西は打ち消し合うようにします。","東 4 北 3 の方向は同位相、真東と真西は打ち消し合うようにします。","真東と真北は同位相、東 3 北 4 の方向と真南は打ち消し合うようにします。"][v],
+      hint:"B の位置を電波の到来方向に投影し、遅延に相当する距離を引きます。波長の整数倍の差なら同位相、半波長の奇数倍なら打ち消し合います。"+
+        ["真北からの波では、どちらの座標だけを見ればよいですか。","東 4 北 3 の方向への投影は (4x + 3y) / 5 です。","東 3 北 4 の方向への投影は (3x + 4y) / 5 です。"][v],
+      why:"2 本のアンテナで比較できるのは基線を各方向に投影した長さです。方向が違っても投影が同じになるのはどの方向ですか。3 本目をどこに置けば区別できますか。",
+      axes:[{label:"B 東向き x（cm）",choices:series(25,150,25),start:1},
+        {label:"B 北向き y（cm）",choices:series(-75,75,25),rail:true,start:3},
         {label:"B の遅延（1/8 周期）",choices:series(0,7),rail:true,start:1}],
-      motion:{ms:3850,labels:["右から走査開始","反対方向を調べる","全方向のパターンを照合"]},
-      gesture:"B を左右に動かし、折り返し線の端子で遅延を選びます。右図の半径方向の長さが相対電力で、金色の線が目的局、赤い線が干渉です。",
-      action:"方向を走査",
+      motion:{ms:3900,labels:["真東から受信","北側を通り真西へ","全方位を確認"]},
+      gesture:"B を屋上の格子点に動かし、折り返し線の端子で遅延を選びます。右図の金色の線は放送局、赤線は妨害波の方向です。左図の隣り合う波の山の間隔は 1 波長です。",
+      action:"方位を走査",
       aim(x,y,s,g){
-        if(g.first)g.k=x>260?-1:y<106?0:1;
-        if(g.k<0)return null;
-        if(!g.k)return [0,pick((x-57)/33,6)];
-        const k=pick((x-47)/57,4);
-        return [1,y<150?k:7-k];
+        if(g.first){
+          if(x<=184&&y<=175)g.part=0;
+          else if(x>188&&x<=273)g.part=1;
+        }
+        if(g.part===0)return [[0,pick((x-20)/24.5-1,6)],[1,pick((90-y)/24.5+3,7)]];
+        if(g.part!==1)return null;
+        const j=pick((y-28)/47,4);
+        return [2,x<232?j:7-j];
       },
       judge(s){
-        const p=response(s),clean=p.slice(1).every(x=>x<1e-9),loud=p[0]>1-1e-9;
-        return [clean&&loud,angles.map((a,j)=>a+"° "+(100*p[j]).toFixed(1)+"%").join(" · ")+"。"+
-          (clean&&loud?"目的局はピーク、干渉は零点に来ました。":!loud?
-          "まず目的局を見ます。B への到着が A より 1/8 周期の何倍早いかを求め、端子で補います。":"目的局を同相に保ち、間隔を変えて干渉と目的局の経路差を調節します。")];
+        const p=rays.map(a=>power(s,a)),full=station.every((_,i)=>p[i]>=1-1e-9);
+        const ok=full&&p.slice(station.length).every(n=>n<=1e-9);
+        return [ok,p.map((n,i)=>names[i]+" "+(100*n).toFixed(1)+"%").join(" · ")+"。"+
+          (ok?"放送局はすべてピーク、妨害波はすべてゼロです。":!full?
+            "まず放送局に注目します。B に早く届く距離を波長の 8 分の 1 を単位に表し、端子を試してください。":
+            ["真東を同位相に保ち、南北の移動で真北の妨害波がどう変わるか確かめてください。",
+            "東西を同時に打ち消すには、逆向きの二つの投影の差が波長の整数倍になる必要があります。",
+            p[3]>1e-9?"真南と真北の投影は符号が逆です。ピークをゼロに変えるには半波長の何倍の差が必要ですか。":
+              "1 波長だけ動かすと、真東と真北の値を保ったまま斜め方向への投影を変えられます。"][v])];
       },
-      draw({P,C,L,A,R,W,mint,gold,red,blue,ink,dim,steel,bg},s,tested,progress=1){
-        const [d,h]=s,x=24+1.32*d;
-        const plug=j=>[47+(j<4?j:7-j)*57,j<4?126:174];
-        L(24,88,222,88,steel,3);
-        for(let k=0;k<7;k++)C(24+33*k,88,3,dim);
-        for(const [i,u] of [24,x].entries()){
-          L(u,38,u,88,i?blue:dim,4);L(u-8,46,u+8,46,i?blue:dim,4);
-          W(u,19,"AB"[i],i?blue:ink,18);
+      draw({P,C,L,A,R,W,mint,gold,red,blue,ink,dim,steel,bg},s,tested,t=1){
+        const [x,y,h]=s,theta=2*pi*t;
+        R(7,5,173,169,bg,steel,6);
+        for(let j=0;j<=6;j++){
+          L(...grid(25*j,-75),...grid(25*j,75),j===0?dim:steel,1.25,true);
+          L(...grid(0,25*j-75),...grid(150,25*j-75),j===3?dim:steel,1.25,true);
         }
-        L(x,88,x,104,blue,2);L(x,104,47,104,blue,2);L(47,104,47,126,blue,2);
+        if(tested){
+          // Snapshot at the phase where A lies on a crest. The same
+          // projection x cos θ + y sin θ governs the live polar trace.
+          const u=Math.cos(theta),w=Math.sin(theta);
+          for(let j=-1;j<=1;j++){
+            const marks=[],d=100*j;
+            if(Math.abs(w)>1e-8)for(const X of [-10,160]){
+              const Y=(d-X*u)/w;
+              if(Math.abs(Y)<=83)marks.push(grid(X,Y));
+            }
+            if(Math.abs(u)>1e-8)for(const Y of [-83,83]){
+              const X=(d-Y*w)/u;
+              if(X>=-10&&X<=160)marks.push(grid(X,Y));
+            }
+            if(marks.length>=2)L(...marks[0],...marks[1],mint,1.8);
+          }
+        }
+        L(...grid(0,0),...grid(x,y),blue,3);
+        C(...grid(0,0),11,ink,bg,1);W(...grid(0,0),"A",bg,17);
+        C(...grid(x,y),11,blue,bg,1);W(...grid(x,y),"B",bg,17);
+        W(93,186,"("+x+", "+y+") cm",blue,17);
         P(series(0,7).map(plug),steel,4);
         if(h)P(series(0,h).map(plug),blue,3);
-        for(let k=0;k<8;k++){
-          C(...plug(k),14,k===h?blue:bg,dim,1.5);W(...plug(k),k,k===h?bg:ink,17);
+        for(let i=0;i<=7;i++){
+          C(...plug(i),15,i===h?blue:bg,dim,1.6);W(...plug(i),i,i===h?bg:ink,17);
         }
-        const tip=(a,r)=>[369+r*Math.cos(a*pi/180),100-r*Math.sin(a*pi/180)];
-        for(const r of [40,80])C(369,100,r,"none",steel,1.5);
-        L(280,100,458,100,steel,1.5);L(369,11,369,189,steel,1.5);
+        const tip=(a,r)=>[375+r*Math.cos(a),100-r*Math.sin(a)];
+        for(const radius of [34,68])C(375,100,radius,"none",steel,1.5);
+        for(let i=0;i<4;i++){
+          const a=i*pi/2;
+          L(375,100,...tip(a,72),steel,1.5);
+          W(...tip(a,85),"ENWS"[i],dim,17);
+        }
         if(tested){
-          P(dots(240,t=>tip(360*t*progress,80*power(s,360*t*progress))),mint,2.8);
-          const a=progress*360,R=80*power(s,a);
-          L(369,100,...tip(a,90),ink,1.3,true);
-          C(...tip(a,R),4,ink,bg,1);
+          P(dots(258,u=>tip(u*theta,68*power(s,u*theta))),mint,3);
+          L(375,100,...tip(theta,71),ink,1.4,true);
+          C(...tip(theta,68*power(s,theta)),4,ink,bg,1);
         }
-        angles.forEach((a,j)=>{
-          const c=j?red:gold;
-          L(369,100,...tip(a,87),c,1.7,true);
-          if(tested&&360*progress>=a)C(...tip(a,80*power(s,a)),5,c,bg,1);
-          else A(...tip(a,93),...tip(a,69),c,3);
+        rays.forEach((a,j)=>{
+          const c=j<station.length?gold:red;
+          L(375,100,...tip(a,72),c,2,true);
+          if(tested&&theta>=a)C(...tip(a,68*power(s,a)),4.5,c,bg,1);
+          else A(...tip(a,70),...tip(a,51),c,3);
         });
       }
     };

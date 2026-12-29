@@ -26,6 +26,26 @@ function replay(F,s,route){
   return pick;
 }
 
+// At fractional chart offsets the pointer and the end of a drag can be
+// rounded in opposite directions. Exercise the same physical gesture under
+// those conditions, before launching the real browser integration checks.
+function roundedRoutes(K,s,route){
+  const full=process.argv.includes("--rounding");
+  const widths=full?[272,282,286.796875,310,320,350,358,382,402,456,509,521,560,600,628]:[272,286.796875,358];
+  const offsets=full?[0,.17,.33,.5,.67,.83]:[0,.33,.67];
+  let checked=0;
+  for(const w of widths)for(const dx of offsets)for(const dy of offsets){
+    const scaled=route.map(step=>step.map((p,i)=>{
+      const d=i%2?dy:dx;
+      return (Math.round(d+w*p/480)-d)*480/w;
+    }));
+    const pick=replay(K.fieldwork,s,scaled);
+    assert.equal(K.testPlan(s,pick).ok,true,"gesture at width "+w+" and offsets "+dx+", "+dy);
+    checked++;
+  }
+  return checked;
+}
+
 function inspect(K,s,tools,pick,v,id,sent,t){
   const q=K.inputs(s,pick);
   s.draw(tools,q,sent,t);
@@ -90,7 +110,7 @@ function run(prefix){
     assert(sw.includes('"js/missions/'+file+'"'),file+" missing from offline list");
 
   const titles=new Set(),questions=new Map();
-  let settings=0,scenarios=0,frames=0,axes=0,samples=0;
+  let settings=0,scenarios=0,frames=0,axes=0,samples=0,rounded=0;
   const verify=(...values)=>{
     for(const val of values.flat(2)){
       if(typeof val==="number")assert(Number.isFinite(val));
@@ -129,6 +149,7 @@ function run(prefix){
         const start=F.initial(s),pair=F.pair(s),solution=replay(F,s,paths[id][v]);
         assert.equal(K.testPlan(s,start).ok,false,"solved at rest");
         assert.equal(K.testPlan(s,solution).ok,true,"gesture path");
+        rounded+=roundedRoutes(K,s,paths[id][v]);
         assert.equal(K.testPlan(s,pair.near).ok,false,"first observation");
         assert.equal(K.testPlan(s,pair.pass).ok,true,"second observation");
         assert.equal(pair.near.filter((n,i)=>n!==pair.pass[i]).length,1);
@@ -170,7 +191,7 @@ function run(prefix){
     }
     gallery.push(signature);
   }
-  console.log("✓",prefix||"zh",scenarios,"cases,",axes,"settings axes,",settings,"combinations,",frames,"frames,",photos.length,"models");
+  console.log("✓",prefix||"zh",scenarios,"cases,",axes,"settings axes,",settings,"combinations,",frames,"frames,",photos.length,"models,",rounded,"rounded gestures");
   return plain(gallery);
 }
 const zh=run("");

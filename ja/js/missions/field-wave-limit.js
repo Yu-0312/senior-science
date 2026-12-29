@@ -98,12 +98,13 @@
           const h=X(edge);
           R(h-10,60,20,69,c,ink);R(h-16,116,32,14,c);
           C(h,89,6,bg,ink);S(h+sign*6,89,x-sign*8,89,8,11,c);
-          L(h,57,h,43,c,2);W(sign<0?X(r):h,30,sign<0?r:edge,c,17);
+          const marker=sign<0?X(r):h;
+          L(marker,57,marker,43,c,2);W(marker,30,sign<0?r:edge,c,17);
           if(tested)A(x-sign*11,66,x-sign*(11+f*5),66,c);
         }
         C(x,89,9,bg,ink,4);L(x,99,x,136,ink,2);
         W(240,20,tested?F(f)+" N":"F = ?",ink,18);
-        W(240,43,tested?F(p)+" cm":"cm",mint,17);
+        W(240,43,tested?F(p)+" cm":"x = ? cm",mint,17);
       }
     };
   });
@@ -206,7 +207,7 @@
           L(x,99,tip,99+.6*k,c,2);C(x,99,3,c);C(tip,99+.6*k,4,c,ink);
           W(x,179,tested?F(p[i])+" Pa":"? Pa",c,17);
         });
-        W(240,148,(a*a+b*b)+"π",ink,17);
+        W(240,148,(a*a+b*b)+"π mm²",ink,17);
       }
     };
   });
@@ -326,50 +327,78 @@
 
 
   kit.field("air-column-resonance","音の高さから円筒の寸法を復元する",v=>{
-    const [f,vol,k,after]=[[170,160,1,250],[425,-180,1,170],[125,216,3,510]][v],Y=h=>172-h*1.6;
-    const width=a=>16*Math.sqrt(a);
-    const read=(a,h)=>{
-      const h2=h+vol/a;
-      return [8500/(90-h),h2>0&&h2<90?8500*k/(90-h2):0,h2];
+    const [f,vol,k,after]=[[170,160,1,250],[425,-180,1,170],[125,216,3,510]][v],Y=h=>166-h*1.62;
+    const width=a=>12*Math.sqrt(a);
+    // Side elevation of a constant-depth transfer chamber. Width scales
+    // with cross section; the plunger stroke is the change in water level.
+    const corner=a=>[154+8*a,Y(Math.abs(vol)/a)];
+    const stops=range(4,20,2).map(corner);
+    // Keep the air volume in cubic centimetres until the last division.
+    // Subtracting two rounded lengths can move an exact 218.75 Hz below
+    // the half-way point in the four-significant-figure readout.
+    const hz=n=>F(+n.toPrecision(12));
+    const read=(a,h,flow=vol)=>{
+      const h2=(a*h+flow)/a,air=(90-h)*a-flow;
+      return [8500/(90-h),h2>0&&air>0?8500*k*a/air:0,h2];
     };
     return {
       prompt:"高さ 90 cm の円筒で水面上の気柱の基本周波数は "+f+" Hz。"+(vol>0?"追加 ":"排水 ")+Math.abs(vol)+" mL の後、 "+(k===3?"2 番目の共鳴周波数":"基本振動")+"は "+after+" Hz です。音速は 340 m/s とし、開口端補正を無視します。断面積と元の水深を求めてください。",
       hint:"水面から管口までの長さは基本周波数では波長の ¼、次の共鳴では波長の ¾ です。気柱の長さの差と水量の変化から断面積を求めます。",
       why:"同じ量の水を出し入れすると、細い管ほど水位が変わります。どちらの測定でも同じ開口端補正を無視すると、断面積と元の水深の推定値に同じように影響しますか。",
       axes:[{label:"断面積（cm²）",choices:range(4,20,2),start:2,rail:true},{label:"元の水深（cm）",choices:range(10,70,3),start:7,rail:true}],
-      gesture:"左の円筒の口を左右に動かして太さを、青い水面を上下に動かして元の深さを変えます。測定後は右の円筒に水量変更後の状態が現れます。",
+      gesture:"左の筒の浮きで最初の水深を調節します。中央の計量槽の右上を曲線に沿って動かすと、移す水量を保ったまま断面積が変わります。右の筒は移動後の状態です。",
       action:"水量を変えて測る",
       aim(x,y,_,g){
-        if(g.x>239)return null;
-        return g.y<49?[0,pick(((Math.abs(x-112)/16)**2-4)/2,9)]:[1,pick(((172-y)/1.6-10)/3,21)];
+        if(g.x<146)return [1,pick(((166-y)/1.62-10)/3,21)];
+        if(g.x>333||g.y<53)return null;
+        const dist=stops.map(([u,w])=>(u-x)**2+(w-y)**2);
+        return [0,dist.indexOf(Math.min(...dist))];
       },
       judge([a,h]){
         const [x,y,h2]=read(a,h),ok=Math.abs(x-f)+Math.abs(y-after)<1e-7;
-        return [ok,"f₁ = "+F(x)+" Hz。"+(!y?(h2<=0?"水が足りず、水で管を閉じられません。":"水があふれ、気柱を保てません。"):"水量変更後 "+F(y)+" Hz。"+(ok?"2 回の共鳴を再現できました。":Math.abs(x-f)>1e-7?"元の水深で最初の基本周波数を合わせてください。":k===3?"2 番目のピークは基本周波数の 3 倍です。水位差を確かめてください。":"最初は合っています。太い管ほど同じ水量での水位変化が小さくなります。"))];
+        return [ok,"f₁ = "+hz(x)+" Hz。"+(!y?(h2<=0?"水が足りず、水で管を閉じられません。":"水が筒の上端に達し、気柱を保てません。"):"水量変更後 "+hz(y)+" Hz。"+(ok?"2 回の共鳴を再現できました。":Math.abs(x-f)>1e-7?"元の水深で最初の基本周波数を合わせてください。":k===3?"2 番目のピークは基本周波数の 3 倍です。水位差を確かめてください。":"最初は合っています。太い管ほど同じ水量での水位変化が小さくなります。"))];
       },
       motion:{ms:3000,labels:["最初の気柱を記録","水位の変化を追う","共鳴振動数を比較"]},
       draw({L,A,C,R,W,P,blue,gold,mint,dim,steel,bg,ink,red},[a,h],tested,replay=1){
-        const [x]=read(a,h),w=width(a),change=tested?vol*replay:vol;
-        const h2=h+change/a,y=h2>0&&h2<90?8500*k/(90-h2):0;
+        const request=tested?vol*replay:0,flow=clamp(request,-a*h,a*(90-h));
+        const [x,y,h2]=read(a,h,flow),w=width(a);
         for(const i of [0,1]){
-          const cx=112+i*256,d=i?clamp(h2,0,90):h,top=Y(d),c=i?gold:blue;
+          const cx=79+i*322,d=i?h2:h,top=Y(d),c=i?gold:blue;
           const open=!i||tested;
           if(open&&d>0)R(cx-w,top,w*2,Y(0)-top,"#1b516f","none",0);
           P([[cx-w,Y(90)],[cx-w,Y(0)],[cx+w,Y(0)],[cx+w,Y(90)]],open?dim:steel,3);
-          for(let z=10;z<=80;z+=10)L(cx-w,Y(z),cx-w+8,Y(z),dim,1.5);
-          if(!i)for(const s of [-1,1])R(cx+s*w-9,Y(90)-7,18,14,gold);
+          for(let z=10;z<=80;z+=10)L(cx-w,Y(z),cx-w+(z%20?7:12),Y(z),dim,1.5);
           if(open){
             L(cx-w,top,cx+w,top,c,3);
-            if(!i)C(cx,top,6,blue,bg);
-            else L(cx-w+3,Y(h),cx+w-3,Y(h),blue,2,true);
+            if(i)L(cx-w+3,Y(h),cx+w-3,Y(h),blue,2,true);
             if(tested&&(!i||y)){
-              P(line(40,t=>[cx+Math.sin((i?k:1)*pi*t/2)*w*.65,top-(top-28)*t]),mint,3);
+              P(line(40,t=>[cx+Math.sin((i?k:1)*pi*t/2)*w*.65,top-(top-Y(90))*t]),mint,3);
             }
+            if(!i){
+              C(cx,top,8,blue,bg);L(cx-3,top,cx+3,top,bg,2);
+            }else if(!y)for(const sign of [-1,1])L(cx-12,90+sign*12,cx+12,90-sign*12,red,3);
           }
-          W(cx,186,tested?(i?(y?F(y)+" Hz":"×"):F(x)+" Hz"):i?"? Hz":h+" cm",i&&!y&&tested?red:c,17);
+          W(cx,185,tested?(i?(y?hz(y)+" Hz":"×"):hz(x)+" Hz"):i?"? Hz":h+" cm",i&&!y&&tested?red:c,17);
         }
-        A(205,81,275,81,gold);W(240,55,(change>.05?"+":"")+(+change.toFixed(1)),gold,17);W(240,103,"mL",dim,17);
-        W(240,142,a+" cm²",ink,17);
+        const [right,high]=corner(a),charge=vol>0?vol-flow:-flow,plunger=Y(charge/a);
+        // The empty outline still shows the requested stroke during suction.
+        R(154,high,8*a,166-high,bg,dim,1);
+        if(charge>0)R(154,plunger,8*a,166-plunger,"#286c86","none",0);
+        L(154,high,154,166,dim,3);L(right,high,right,166,gold,3);
+        L(154,166,right,166,dim,3);
+        L(154,plunger,right,plunger,ink,4);
+        L(154+4*a,plunger,154+4*a,plunger-18,dim,4);
+        L(146+4*a,plunger-18,162+4*a,plunger-18,ink,4);
+        P(line(40,t=>corner(4+16*t)),gold,1.6);
+        for(const [u,z] of stops)C(u,z,3,bg,gold,1.6);
+        C(right,high,7,gold,bg);
+        const rounded=(n,scale)=>Math.sign(n)*Math.round(Math.abs(n)*scale+1e-10)/scale;
+        const value=tested?rounded(flow,10):vol;
+        W(240,21,(value>0?"+":"")+value+" mL",tested&&!y?red:gold,18);
+        W(240,185,a+" cm²",ink,17);
+        if(tested)W(240,45,"Δh "+rounded(flow/a,100)+" cm",mint,17);
+        const sign=Math.sign(vol);
+        A(334-11*sign,126,334+11*sign,126,gold,2);
       }
     };
   });
@@ -568,7 +597,7 @@
           const x=192+60*k;R(x-24,17,48,34,k===m?blue:bg,steel);
           W(x,34,k,k===m?bg:ink,18);
         }
-        L(238,165,448,165,dim,1.5);L(343,64,343,166,steel,1.5,true);
+        L(238,165,448,165,dim,1.5);
         const ratio=s*Math.min(1,s>.9?replay:2*replay);
         if(tested){
           const pos=v=>238+155*v;
@@ -581,6 +610,7 @@
         if(!tested||s>.9||replay<=.5)W(343,112,!tested?"?":ratio>.9?"× mλ/d = "+F(s):"sin θ = "+F(ratio),ratio>.9?red:dim,18);
         else{
           const z=1.4+r/2,scan=2*replay-1;
+          L(343,64,343,166,steel,1.5,true);
           for(const i of [-1,1,0])P(line(92,t=>{
             const x=(2*t*scan-1)*z;
             const h=i?sinc(x-i*r/2):sinc(x-r/2)+sinc(x+r/2);
@@ -797,46 +827,69 @@
       hint:"穴と外径は同じ割合で膨張し、1 ppm は百万分の 1 です。内輪が軸にはまるか調べ、外輪の穴の広がりから内輪の外径の増加分を引きます。",
       why:"内輪を熱すると軸側の隙間は広がり、外側の隙間は狭まります。両輪の温度を 1 K ずつ上げると、膨張係数の大小は外側の隙間にどう影響しますか。",
       axes:[{label:"内輪の温度上昇（K）",choices:range(0,100,5),start:6,rail:true},{label:"外輪の温度上昇（K）",choices:range(0,120,5),start:7,rail:true}],
-      gesture:"内輪と外輪の加熱つまみを時計回りに回します。加熱後に右の 2 つの隙間を確認します。負の値では入りません。直径は模式図です。",
+      gesture:"青い内輪か金色の外輪を右の加熱板にドラッグして、温度の上昇幅を選びます。青い輪の上限は 100 K です。どの輪が先につかえるか確かめます。すき間は拡大図です。",
       action:"加熱して合わせる",
       aim(x,y,_,g){
-        if(g.x>285)return null;
-        const i=Math.hypot(g.x-139,g.y-100)<64?0:1,N=i?24:20;
-        return [i,pick((Math.atan2(x-139,100-y)/(pi*1.5)+.5)*N,N+1)];
+        const cell=(x,y)=>pick((x-269)/46,5)+5*pick((y-46)/33,5);
+        if(g.first){
+          const [t,u]=g.values;
+          if(g.x<243){
+            if(g.y<26||g.y>159)return null;
+            g.ring=g.y<65||g.y>104&&Math.abs(g.x-121)>55+.0104*a*t?1:0;
+          }else{
+            const n=cell(g.x,g.y)*5;
+            if(g.y<27||n!==t&&n!==u)return null;
+            g.ring=n===t&&n===u?(g.y<46+33*Math.floor(n/25)?1:0):n===u?1:0;
+          }
+        }
+        const i=g.ring;
+        if(i==null)return null;
+        return [i,x<243||y<27?g.values[i]/5:Math.min(i?24:20,cell(x,y))];
       },
       judge([t,u]){
         const [g,h]=gaps(t,u),ok=Math.abs(g-inset)+Math.abs(h-outset)<1e-8;
         return [ok,"内側 "+F(g)+" μm、外側 "+F(+h.toFixed(4))+" μm。"+(ok?"軸と内輪と外輪が同時にはまりました。":Math.abs(g-inset)>1e-8?"まず内輪の温度で穴と軸の直径差を調整してください。":h<outset?"内側は合っています。内輪の外径の膨張分だけ外輪の穴をさらに広げてください。":"内側は合っています。外輪の穴が大き過ぎるので、外輪の温度上昇を抑えてください。")];
       },
       motion:{ms:3150,labels:["加熱前の直径を比較","内輪と軸を比較","両輪の隙間を確認"]},
-      draw({L,P,R,C,W,gold,blue,ink,bg,steel,mint,red,dim},[t,u],tested,replay=1){
-        const temp=tested?[t*Math.min(1,2*replay),u*Math.max(0,2*replay-1)]:[t,u];
-        const gap=gaps(...temp);
-        C(139,100,24,steel,dim);C(139,100,9,bg,dim);
-        [t,u].forEach((d,i)=>{
-          const r=43+36*i,c=i?gold:blue,q=d/(i?120:100),point=z=>[139+r*Math.sin(z),100-r*Math.cos(z)];
-          const angle=z=>(z-.5)*1.5*pi;
-          C(139,100,r,"none",steel,20);
-          P(line(60,z=>point(angle(z*q))),tested?dim:c,8);
-          if(tested){
-            P(line(60,z=>point(angle(z*temp[i]/(i?120:100)))),c,8);
-            if((replay<.5?0:1)===i){
-              const p=Math.min(1,i?(replay-.5)*2:replay*2),d=r-11;
-              L(139-d,100,139-d+2*d*p,100,c,3);
-              C(139-d+2*d*p,100,4,c,bg);
-            }
+      draw({L,R,W,P,gold,blue,ink,steel,red,dim},[t,u],tested,replay=1){
+        const temp=tested?[t*clamp(replay/.34,0,1),u*clamp((replay-.5)/.34,0,1)]:[0,0];
+        const gap=gaps(...temp),seat=gap[0]>=-1e-8?131:99;
+        const y0=tested?82+(seat-82)*clamp((replay-.34)/.16,0,1):82;
+        const y1=tested?43+(seat-(gap[1]<-1e-8?29:0)-43)*clamp((replay-.84)/.16,0,1):43;
+        // The clearance drawing magnifies changes in diameter. Matching
+        // surfaces use the same magnification and align on the same axis.
+        const x=121;
+        L(x,28,x,163,dim,1.3,true);
+        const edges=j=>j?[55+.156*temp[1],81+.2*temp[1]]:[28+.13*gap[0],55+.0104*a*temp[0]];
+        for(const dx of [-106,106])L(x+dx,30,x+dx,160,steel,2);
+        for(const j of [1,0]){
+          const [r,w]=edges(j),c=j?gold:blue,y=j?y1:y0;
+          const ring=(u,k)=>[x+u*Math.cos(pi*k),y+2-(u===w?14:10)*Math.sin(pi*k)];
+          P([...line(28,t=>ring(w,t)),...line(28,t=>ring(r,1-t))],c,1.6,c+"22",true);
+          for(const dx of [-1,1])L(x+106*dx,y+12,x+w*dx,y+12,dim,1.6);
+        }
+        R(x-28,125,56,38,steel,dim,1);R(x-69,160,138,7,dim);
+        for(const j of [0,1]){
+          const c=j?gold:blue,dy=j?y1:y0,d=temp[j];
+          const [r,outer]=edges(j);
+          for(const sign of [-1,1]){
+            const left=sign<0?x-outer:x+r;
+            R(left,dy,outer-r,24,c+"29",c,3);
+            L(x+sign*r,dy+2,x+sign*r,dy+22,c,3);
+            for(const p of [5,12,19])L(left+4,dy+p,left+outer-r-4,dy+p,c,1.5);
           }
-          for(let k=0;k<=10;k++)C(...point(angle(k/10)),2,dim);
-          C(...point(angle(q)),8,c,ink);
-          const y=58+82*i;
-          W(292,y,(+temp[i].toFixed(1))+" K",c,17);
-          L(331,y,449,y,steel,12);L(390,y-14,390,y+14,dim,1.8);
-          if(tested){
-            const g=gap[i],scale=i?.28:.53;
-            L(390,y,390+scale*g,y,g>=0?mint:red,9);
-          }
-          W(388,y+27,tested?F(+gap[i].toFixed(3))+" μm":"? μm",ink,17);
-        });
+          const labelX=j?174:60,reading=tested?d:(j?u:t);
+          W(labelX,15,(+reading.toFixed(1))+" K",c,17);
+          W(labelX,184,tested?F(+gap[j].toFixed(3))+" μm":"? μm",tested&&gap[j]<-1e-8?red:c,17);
+        }
+        W(361,14,"ΔT   (K)",ink,17);
+        for(let j=0;j<25;j++){
+          const x=269+46*(j%5),y=46+33*Math.floor(j/5);
+          R(x-21,y-15,42,30,["#152e45","#26354b","#403246","#593039","#70342d"][Math.floor(j/5)],steel,5);
+          if(5*j===u)L(x-16,y-13,x+16,y-13,gold,3.5);
+          if(5*j===t)L(x-16,y+13,x+16,y+13,blue,3.5);
+          W(x,y,j*5,ink,17);
+        }
       }
     };
   });
@@ -864,15 +917,15 @@
         return [ok,"必要な移動量は最大圧力で "+F(a)+" mm、試験圧力で "+F(b)+" mm。"+(ok?"目盛りの間隔が最大で、印も正確です。":!safe?"管の長さが足りません。傾きを大きくしてください。":!sharp?"最大圧力でも余裕があります。もう 1 段階水平に近づけてください。":"傾きは合いました。元の水面から管に沿って測ってください。鉛直の高さとは異なります。")];
       },
       motion:{ms:3150,labels:["両側の液面は同じ高さ","試験圧力の位置を記録","最大圧力での範囲を確認"]},
-      draw({L,A,C,W,P,steel,bg,blue,mint,dim,ink,gold,red},[s,m],tested,replay=1){
+      draw({L,A,C,W,P,R,steel,bg,blue,mint,dim,ink,gold,red},[s,m],tested,replay=1){
         const w=14*ratio,c=Math.sqrt(1-s*s),at=d=>[206+scale*c*d,98-scale*s*d];
         const pressure=test*Math.min(1,2*replay)+(full-test)*Math.max(0,2*replay-1);
         const a=travel(s,pressure),b=travel(s,test),now=tested?Math.min(100,a):0,top=98+now*scale/ratio;
         L(31,98,292,98,dim,1.5,true);
-        L(83,31,83,178,steel,w+6);L(83,31,83,178,bg,w);
+        R(80-w/2,31,w+6,157,steel,"none",0);R(83-w/2,31,w,154,bg,"none",0);
         P([[83,178],[206,178],origin,at(100)],steel,20);
         P([[83,178],[206,178],origin,at(100)],bg,14);
-        L(83,top,83,178,blue,w);
+        R(83-w/2,top,w,185-top,blue,"none",0);
         P([[83,178],[206,178],origin,at(now)],blue,14);
         L(83-w/2,top,83+w/2,top,mint,3);
         A(83,30,83,30+38*(tested?pressure/full:1),gold,3);
@@ -942,16 +995,28 @@
 
 
   kit.field("echo-ultrasound","板の中の散乱帯を描く",v=>{
-    const [c,ref,a,b]=[[2,15,23,31],[4,7,16,13],[3,10,16,18]][v],Y=d=>34+3*d;
+    const [c,ref,a,b]=[[2,15,23,31],[4,7,16,13],[3,10,16,18]][v],Y=d=>40+3*d;
     const echo=(p,q)=>[2*p+q,p+2*q].map(s=>ref+2*(s/3-12)/c);
     return {
       prompt:"板に垂直なパルスで直線状の散乱帯を調べます。音速は "+c+" mm/μs、深さ 12 mm の校正点から "+ref+" μs で反射波が戻ります。板幅を 3 等分する位置での値は順に "+a+"、"+b+" μs です。機器の遅れは一定として、両端の深さを求めてください。",
       hint:"12 mm を往復する時間を求め、両反射波から機器の遅れを引きます。散乱帯は直線なので、同じ水平距離では深さの変化も同じです。",
       why:"2 つの測定位置から直線の傾きを求められます。校正点の深さが間違っていた場合、復元した直線の傾きと深さはそれぞれどうなりますか。",
       axes:[{label:"左端の深さ（mm）",choices:range(6,42,3),start:5,rail:true},{label:"右端の深さ（mm）",choices:range(6,42,3),start:5,rail:true}],
-      gesture:"板の左右の点を上下に動かします。発信後に 2 つの探触子の反射波ピークを金色の時刻線と比べます。",
+      gesture:"板の中で両方の探触子を横切るように線を引きます。一目盛りは 3 mm です。中央を上下にドラッグして平行移動し、両端で微調整できます。右図の金線は二つの記録です。",
       action:"パルスを発信",
-      aim(x,y,_,g){return g.x>287?null:[g.x<150?0:1,pick(((y-34)/3-6)/3,13)]},
+      aim(x,y,_,g){
+        if(g.x<21||g.x>300||g.y<31||g.y>183)return null;
+        const dx=x-g.x,dy=y-g.y,depth=y=>pick((y-Y(6))/9,13);
+        if(Math.abs(dx)>=46){
+          // Sample the whole straight edge, even for a stroke between A and B.
+          const end=u=>depth(g.y+(u-g.x)*dy/dx);
+          return [[0,end(42)],[1,end(282)]];
+        }
+        if(g.x<68||g.x>256)return [g.x<68?0:1,depth(y)];
+        const [p,q]=g.values.map(n=>(n-6)/3);
+        const d=clamp(Math.round(dy/9),-Math.min(p,q),12-Math.max(p,q));
+        return [[0,p+d],[1,q+d]];
+      },
       judge([p,q]){
         const [l,r]=echo(p,q),ok=Math.abs(l-a)+Math.abs(r-b)<1e-8;
         return [ok,"反射波 "+F(l)+"、"+F(r)+" μs。"+(ok?"2 点の時刻が合いました。":Math.abs(l-r-a+b)>1e-8?"反射波の時間差が違います。まず傾きを変えてください。":"傾きは合っています。両端を同じだけ動かし、機器の遅れも引いてください。")];
@@ -960,30 +1025,39 @@
       draw({L,R,C,P,W,blue,gold,steel,mint,dim,ink,bg},[p,q],tested,replay=1){
         const t=echo(p,q),X=x=>308+x*3.2;
         const lag=ref-24/c,elapsed=replay*Math.max(...t);
-        R(30,34,240,138,"#172d45",dim);
+        R(42,40,240,136,"#172d45",dim);
         for(let j=0;j<=45;j+=3){
           const r=j%15?6:11;
-          L(30,Y(j),30+r,Y(j),dim,1.5);L(270-r,Y(j),270,Y(j),dim,1.5);
+          L(42,Y(j),42+r,Y(j),dim,1.5);L(282-r,Y(j),282,Y(j),dim,1.5);
+          if(j%15===0){
+            W(18,Y(j),j,dim,17);
+            if(j&&j<45)L(54,Y(j),270,Y(j),steel,1.5,true);
+          }
         }
-        L(30,Y(p),270,Y(q),blue,6);C(30,Y(p),8,blue,ink);C(270,Y(q),8,blue,ink);
+        for(const x of [122,202])L(x,35,x,174,dim,1.5,true);
+        L(42,Y(p),282,Y(q),blue,5);C(42,Y(p),7,blue,ink);C(282,Y(q),7,blue,ink);
+        C(162,Y((p+q)/2),7,bg,blue,3);
+        W(82,188,p+" mm",blue,17);W(242,188,q+" mm",blue,17);
         for(let j=0;j<2;j++){
-          const x=110+80*j,h=Y((p*(2-j)+q*(1+j))/3),y=70+77*j;
-          R(x-17,13,34,22,steel,ink);W(x,24,j?"B":"A",ink,17);L(x,35,x,h,dim,1.5,true);
+          const x=122+80*j,h=Y((p*(2-j)+q*(1+j))/3),y=70+77*j;
+          R(x-17,9,34,25,steel,ink);W(x,21,j?"B":"A",ink,17);
+          L(x-11,37,x+11,37,ink,3);C(x,h,4,bg,blue);
           if(tested){
             const duration=t[j]-lag,part=clamp(elapsed/duration,0,1);
-            const yy=34+(h-34)*(1-Math.abs(2*part-1));
-            L(x,34,x,part<.5?yy:h,mint,2);
+            const yy=40+(h-40)*(1-Math.abs(2*part-1));
+            L(x,40,x,part<.5?yy:h,mint,2);
             if(part>=.5){L(x,h,x,yy,blue,2.5);C(x,h,4,mint,bg)}
             if(part<1)C(x,yy,4,ink,bg);
-            else if(elapsed<t[j])R(x-15,6,30*(elapsed-duration)/lag,4,mint);
+            else if(elapsed<t[j])R(x-15,2,30*(elapsed-duration)/lag,4,mint);
           }
           L(304,y,462,y,dim,1.5);L(X(j?b:a),y-36,X(j?b:a),y+7,gold,2,true);
           if(tested){
             L(X(elapsed),y-33,X(elapsed),y+4,dim,1.5);
             const u=X(t[j]);if(elapsed+1e-7>=t[j])P([[u-9,y],[u-4,y+6],[u,y-29],[u+5,y+5],[u+10,y]],mint,2.6);
           }
-          W(378,y+21,(j?"B  ":"A  ")+(j?b:a)+" μs",gold,17);
+          W(383,y+21,(j?"B  ":"A  ")+(j?b:a)+" μs",gold,17);
         }
+        W(383,15,tested?"t = "+F(elapsed)+" μs":"t = ? μs",dim,17);
       }
     };
   });
@@ -1086,47 +1160,58 @@
     const [gap,a,b]=[[3,8,12],[5,10,15],[4,9,12]][v];
     const liquids=[[1.25,"5/4"],[4/3,"4/3"],[Math.sqrt(2),"√2"],[1.5,"3/2"],[5/3,"5/3"]];
     const radii=(i,h)=>[h,h+gap].map(z=>z/Math.sqrt(liquids[i][0]**2-1));
+    const edge=i=>24+135/Math.sqrt(liquids[i][0]**2-1);
     return {
       prompt:"液面下の同じ鉛直線上に点光源が 2 つあり、間隔は "+gap+" cm です。空気の屈折率は 1 です。液面から光が出る円の半径は上の光源、下の光源の順に "+a+"、"+b+" cm です。液体と上の光源の深さを求めてください。",
       hint:"円の端が臨界角に対応し、sin θ＝1/n です。半径は深さと tan θ の積です。2 つの半径の差から先に何を求められますか。",
       why:"円の外側にも光は届きますが、全反射します。両光源を同じ距離だけ下げると、2 つの円の半径の差は変わりますか。",
       axes:[{label:"液体の屈折率",choices:liquids.map((l,i)=>[i,l[1]]),start:1},{label:"上の光源の深さ（cm）",choices:range(2,18),start:3,rail:true}],
-      gesture:"つながった 2 つの光源を上下に動かし、下のびんをタップして液体を替えます。点灯すると右の平面図に 2 つの境界が現れます。",
+      gesture:"左槽の液面の白い輪をドラッグし、この光がちょうど液面に沿って出る液体を選びます。中央の二灯を動かして深さを調整します。右図の白い破線が目標です。",
       action:"液面を照らす",
       aim(x,y,_,g){
-        if(g.y>=145)return [0,pick((x-58)/90,5)];
-        if(g.x>=260)return null;
-        if(g.first)g.offset=(y-28)/3.75>g.values[1]+gap/2?gap:0;
-        return [1,pick((y-28)/3.75-g.offset-2,17)];
+        if(g.x<224){
+          if(g.x<85||g.y>92)return null;
+          const hit=g.y<=54?x:24+(x-24)*135/Math.max(45,169-Math.max(y,34));
+          return [0,liquids.reduce((k,_,j)=>Math.abs(edge(j)-hit)<Math.abs(edge(k)-hit)?j:k,0)];
+        }
+        if(g.x>297||g.y<17||g.y>175)return null;
+        if(g.first)g.offset=(y-31)/5.9>g.values[1]+gap/2?gap:0;
+        return [1,pick((y-31)/5.9-g.offset-2,17)];
       },
       judge([i,h]){
         const [r,s]=radii(i,h),ok=Math.abs(r-a)+Math.abs(s-b)<1e-8;
         return [ok,"半径 "+F(r)+"、"+F(s)+" cm。"+(ok?"円の大きさと半径の差が合いました。":Math.abs(s-r-b+a)>1e-8?"半径の差が違います。先に液体を探してください。":r<a?"液体は合っています。両光源をさらに深くしてください。":"液体は合っています。光源を液面に近づけてください。")];
       },
       motion:{ms:3150,labels:["光を垂直に入れる","法線から外側へ掃引","臨界角での円周を描く"]},
-      draw({L,P,C,R,W,blue,gold,dim,bg,steel,ink,mint},[i,h],tested,replay=1){
-        const r=radii(i,h);
-        R(15,28,236,111,"rgba(64,150,211,"+(.12+.05*i)+")",steel);L(15,28,251,28,mint,2.5);
-        L(133,28,133,135,dim,1,true);L(133,28+3.75*h,133,28+3.75*(h+gap),dim,4);
-        C(362,77,63,bg,steel);C(362,77,3,dim);
+      draw({L,P,C,R,W,A,blue,gold,dim,bg,steel,ink,mint},[i,h],tested,replay=1){
+        const n=liquids[i][0],theta=Math.asin(1/n);
+        const liquid="rgba(64,150,211,"+(.12+.05*i)+")";
+        R(10,34,205,144,liquid,steel);L(10,34,215,34,blue,2);
+        L(24,34,24,169,dim,1.5,true);
+        for(let j=0;j<5;j++){
+          L(24,169,edge(j),34,steel,1.4,true);C(edge(j),34,4,bg,dim);
+        }
+        L(24,169,edge(i),34,mint,3);A(edge(i),34,edge(i)+14,34,mint,2);
+        P(line(24,u=>[24+43*Math.sin(theta*u),169-43*Math.cos(theta*u)]),gold,2);
+        C(24,169,6,gold,ink);C(edge(i),34,7,"none",ink,2.5);
+        W(59,16,"n = "+liquids[i][1],ink,18);
+        W(114,188,tested?"θc = "+F(theta*180/pi)+"°":"θc = ?",gold,17);
+        R(228,31,57,145,liquid,steel);L(228,31,285,31,mint,2.5);
+        for(let j=1;j<=23;j++)L(231,31+5.9*j,j%5?235:242,31+5.9*j,dim,1.3);
+        L(258,31,258,171,dim,1,true);L(258,31+5.9*h,258,31+5.9*(h+gap),ink,3.5);
+        W(258,188,h+" cm",blue,17);
+        const radii0=radii(i,h);
+        C(383,96,84,bg,steel);C(383,96,2.6,dim);
+        for(const d of [a,b])for(let u=0;u<12;u++){
+          P(line(3,z=>[383+2.6*d*Math.cos((u+.52*z)*pi/6),96+2.6*d*Math.sin((u+.52*z)*pi/6)]),ink,1.6);
+        }
         [h,h+gap].forEach((d,j)=>{
-          const y=28+d*3.75,c=j?gold:blue;
+          const c=j?gold:blue;
+          C(258,31+5.9*d,6,c,ink);
           if(tested){
-            const angle=replay*Math.atan(r[j]/d),radius=d*Math.tan(angle),w=radius*3.75;
-            const sin=replay===1?1:Math.min(1,liquids[i][0]*Math.sin(angle));
-            P([[133-w,28],[133,y],[133+w,28]],c,2,c+"17",true);
-            for(const side of [-1,1]){
-              const x=133+side*w;
-              L(x,28,x+side*17*sin,28-17*Math.sqrt(1-sin*sin),c,2.5);
-            }
-            C(362,77,radius*1.92,"none",c,2.5);
+            const r=2.6*(replay===1?radii0[j]:d*Math.tan(replay*theta));
+            if(r>0)C(383,96,r,"none",c,2.4);
           }
-          C(133,y,6,c,ink);
-        });
-        liquids.forEach(([n,name],k)=>{
-          const x=58+90*k;
-          R(x-12,148,24,13,steel);R(x-33,156,66,29,k===i?blue:bg,dim,8);
-          W(x,171,name,k===i?bg:ink,17);
         });
       }
     };

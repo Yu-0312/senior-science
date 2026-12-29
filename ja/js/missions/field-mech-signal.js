@@ -43,8 +43,8 @@
         for(let k=0;k<=16;k++){
           const y=ordinate(k*step);
           L(56-(k%4?0:6),y,67,y,dim,1.5);
-          if(k%4===0)W(30,y,fmt(k*step),ink,17);
-          L(97,y,422,y,steel,1,k%4!==0);
+          if(k%4===0)W(30,y,fmt(k*step),ink,19);
+          L(97,y,262,y,steel,1,k%4!==0);L(302,y,422,y,steel,1,k%4!==0);
         }
         const stamp=tested?4*phase:4;
         if(tested){
@@ -55,7 +55,7 @@
         for(const k of fixed){
           if(k>stamp)continue;
           const y=ordinate(loss(k));
-          C(222,y,8,mint,ink,1);W(282,y,"#"+k,mint,18);
+          C(222,y,8,mint,ink,1);W(282,y,"#"+k,mint,19);
         }
         for(const [part,x,d,color] of [[i,135,a,blue],[j,384,b,gold]]){
           const y=ordinate(d),match=close(d,loss(part));
@@ -67,8 +67,8 @@
             L(min(x,222),spot,max(x,222),spot,color,2,"4 4");
           }
           L(x-36,y,x+36,y,color,2);
-          C(x,y,15,steel,seen?(match?mint:red):color,2.5);
-          W(x,y,"#"+part,color,17);
+          C(x,y,16,steel,seen?(match?mint:red):color,2.5);
+          W(x,y,"#"+part,color,19);
         }
       }
     };
@@ -104,18 +104,18 @@
       motion:{ms:2800,labels:["真のゼロ点を探す","基準の 50 mm を測る","切った銅板を測る"]},
       draw({P,R,C,L,W,bg,dim,ink,mint,gold,blue,steel,red},[a,b],tested,phase=1){
         const l=X(a),r=X(b),{size,ok}=cut(a,b);
-        R(23,73,435,38,steel,dim,4);
+        R(17,73,441,38,steel,dim,4);
         for(let i=0;i<=64;i++){
-          const x=X(i);L(x,109,x,109-(i%5?6:i%10?10:15),ink,1.35);
-          if(i%10===0)W(x,85,i,ink,17);
+          const x=X(i);L(x,109,x,109-(i%5?6:i%10?10:14),ink,1.35);
+          if(i%10===0)W(x,84,i,ink,19);
         }
         R(23,114,435,20,"#68463a",dim,3);
         R(l,114,r-l,20,"#c88750",tested&&phase===1?(ok?mint:red):ink,2);
         for(const [x,n,c,s] of [[l,a,blue,-1],[r,b,gold,1]]){
           const edge=s<0?69:139;
           P([[x-13,edge+s*17],[x+13,edge+s*17],[x,edge]],c,2,c,true);
-          L(x,edge,x,133,c,2.8);R(x-24,edge+s*33-13,48,26,bg,c,5);
-          W(x,edge+s*33,n,c,18);
+          L(x,s<0?96:edge,x,133,c,2.8);R(x-24,edge+s*33-13,48,26,bg,c,5);
+          W(x,edge+s*33,n,c,19);
         }
         if(tested){
           const t=min(1,phase*2),p=X(zero+t*(end-zero));
@@ -184,7 +184,7 @@
         C(378,103,6,bg,dim);
         A(378,103,378+17*fx,103-17*fy,gold);
         C(378+17*fx,103-17*fy,7,gold,ink,1.6);
-        W(378,16,"("+fx+", "+fy+") N",gold,18);
+        W(378,16,"("+fx+", "+fy+") N",gold,19);
       }
     };
   });
@@ -223,7 +223,7 @@
         L(48,top,231,top,steel,9);
         for(let j=0;j<13;j++)L(X(j*.05),top-5,X(j*.05),top+5,dim,1.6);
         L(27,top,27,82,dim,2);L(27,109,27,y,dim,2);L(20,top,34,top,dim);L(20,y,34,y,dim);
-        W(31,96,"0.6 m",ink,17);
+        W(31,96,"0.6 m",ink,19);
         R(56,y-6,309,13,steel,dim,3);
         for(let j=0;j<=12;j++)L(X(.1*j),y-4,X(.1*j),y+5,dim,1.5);
         P([[52,191],[66,y],[80,191]],dim,2,steel,true);
@@ -253,8 +253,8 @@
           if(phase===1&&!match)A(360,y,360,y+(moment<target?18:-30),red,2.8);
         }
         W(355,30,p+" m",blue,19);
-        W(399,137,r+" m",gold,18);
-        W(398,83,tested&&phase===1?fmt(moment)+" N·m":pull+" N",tested&&phase===1?(ok?mint:red):ink,18);
+        W(399,137,r+" m",gold,19);
+        W(398,83,tested&&phase===1?fmt(moment)+" N·m":pull+" N",tested&&phase===1?(ok?mint:red):ink,19);
       }
     };
   });
@@ -294,7 +294,7 @@
           const x=69+114*i,c=k===z?mint:dim;
           R(x-49,9,98,50,bg,c,8);
           S(x-37,23,x+37,23,[10,7,5,4][i],6,c);
-          W(x,44,z,c,17);
+          W(x,44,z,c,19);
         });
         const travel=tested?max(0,(phase-.35)/.65)*stroke:0;
         const x=40+q*15,end=259-travel*15;
@@ -307,15 +307,15 @@
         if(tested){
           const force=phase<.35?a*phase/.35:k*(q+travel);
           if(force>0)A(end+50+force*3,122,end+50,122,phase<1?blue:ok?mint:red,3);
-          if(phase>=.35)W(78,174,fmt(a)+" N",close(a,first)?mint:red,18);
-          W(241,174,fmt(force)+" N",phase<1?blue:close(b,last)?mint:red,18);
+          if(phase>=.35)W(78,174,fmt(a)+" N",close(a,first)?mint:red,19);
+          W(241,174,fmt(force)+" N",phase<1?blue:close(b,last)?mint:red,19);
         }
         const at=(theta,r)=>[398+r*cos(theta),123+r*sin(theta)];
         C(398,123,42,steel,dim);
         for(let i=0;i<=16;i++)L(...at(angle(i/4),34),...at(angle(i/4),42),i%4?dim:ink,2);
         P(range(6).map(i=>at(i*PI/3,24)),gold,2,bg,true);
         L(398,123,...at(angle(q),34),gold,4);C(...at(angle(q),34),5,gold);
-        W(398,181,q+" cm",ink,18);
+        W(398,181,q+" cm",ink,19);
       }
     };
   });
@@ -362,7 +362,7 @@
         };
         [.4,.5,1].forEach((k,i)=>{
           const y=42+58*i,c=k===b?mint:dim;
-          R(13,y-24,99,48,bg,c,7);wheel(41,y,k,c,16);W(83,y,k,c,18);
+          R(13,y-24,99,48,bg,c,7);wheel(41,y,k,c,16);W(83,y,k,c,19);
         });
         const [px,py]=ramp(h),[tx,ty]=ramp(target);
         // Use equal replay slots for rolling and sliding, each at its
@@ -379,7 +379,7 @@
         C(px,py,7,gold,ink);
         wheel(sx-5,sy-12,b,tested&&phase===1?(ok?mint:red):ink,11,turn);
         C(sx-5+7*sin(turn),sy-12-7*cos(turn),2.7,gold);
-        W(218,95,h+" m",gold,17);
+        W(202,90,h+" m",gold,19);
         if(tested){
           const current=f<1?b*(6-(6-join)*f)**2/2:spin;
           W(379,150,fmt(current)+" J",phase<1?ink:ok?mint:red,19);
@@ -442,7 +442,7 @@
         P([pt(-34,5),pt(34,5),pt(34,45),pt(-34,45)],gold,2,steel,true);
         for(const d of [-1,1])L(...pt(-25,25+15*d),...pt(25,25-15*d),gold,1.5);
         C(165,101,5,ink);C(x,y,9,gold,ink);
-        W(164,23,p+"%",gold,18);
+        W(164,23,p+"%",gold,19);
         if(tested){
           const a=phase<=.5?2*phase*drive:drive-(drive+brake)*(2*phase-1);
           const need=demand(k,a);
@@ -455,13 +455,13 @@
           const h=27+i*95,editable=i===(v===1?1:0),a=i?-brake:drive,c=i?gold:blue;
           const x=i?451:339,y=h+20,u=x+14*a;
           R(325,h-19,140,88,bg,editable?c:steel,8);
-          W(395,h-1,a+" m/s²",ink,17);
+          W(395,h-1,a+" m/s²",ink,19);
           L(339,y,451,y,steel,2);
           if(editable)for(let j=0;j<=16;j++)L(339+7*j,y+5,339+7*j,y+(j%2?8:11),dim,1.5);
           A(x,y,u,y,c,3);
           if(editable)C(u,y,8,"none",ink,2);
           const sampled=tested&&phase>=(i?1:.5);
-          W(395,h+52,sampled?fmt(abs(ratio)):"|f|/N",sampled?(safe?mint:red):dim,17);
+          W(395,h+52,sampled?fmt(abs(ratio)):"|f|/N",sampled?(safe?mint:red):dim,19);
         });
       }
     };
@@ -509,9 +509,9 @@
           L(center-99,h,center+99,h,dim,4);
           for(let j=-6;j<=6;j++)L(center+16*j,h-5,center+16*j,h+5,ink,1.3);
           const x=X(z);
-          R(x-17,h-16,34,32,bg,c,4);W(x,h,mass,c,18);
+          R(x-17,h-16,34,32,bg,c,4);W(x,h,mass,c,19);
         }
-        W(240,178,tested?"Δx = "+fmt(d)+" m":"x = "+goal+" m",tested?ink:mint,17);
+        W(240,178,tested?"Δx = "+fmt(d)+" m":"x = "+goal+" m",tested?ink:mint,19);
       }
     };
   });
@@ -546,7 +546,7 @@
         if(a<=b)R(X(a)-13,15,X(b)-X(a)+26,138,steel,dim,6);
         L(36,13,36,155,dim,2);L(36,155,459,155,dim,2);
         for(let n=0;n<=20;n+=5){
-          W(20,Y(n),n,dim,17);
+          W(20,Y(n),n,dim,19);
           L(36,Y(n),459,Y(n),dim,1,true);
         }
         const last=tested?Math.floor(12*phase):12,seen=cells.slice(0,last+1);
@@ -562,7 +562,7 @@
         }
         for(const k of cells){
           const inside=select(a,b,k);
-          W(X(k),177,k,inside?ink:dim,17);
+          W(X(k),177,k,inside?ink:dim,19);
           if(tested&&inside&&k<=last)C(X(k),146,5,good(k)?mint:red);
         }
         for(const x of [X(a)-13,X(b)+13])L(x,14,x,156,ink,2);
@@ -618,76 +618,104 @@
           }
         }
         for(const [u,h,n,c] of [[228,top,ab,ink],[right,75,bc,ink],[228,bottom,cd,ink],[228,75,x,blue],[left,75,y,gold]]){
-          R(u-22,h-13,44,26,bg,c===ink?"none":c,5);W(u,h,tag(n),c,18);
+          R(u-22,h-13,44,26,bg,c===ink?"none":c,5);W(u,h,tag(n),c,19);
         }
         for(const [u,h,t] of [[left,top,"A"],[right,top,"B"],[right,bottom,"C"],[left,bottom,"D"]]){
-          C(u,h,14,steel,dim);W(u,h,t,ink,17);
+          C(u,h,14,steel,dim);W(u,h,t,ink,19);
         }
         if(tested){
           const completed=Math.floor(phase*6);
           const sums=[0,ab,ab+bc,upper,diagonal*x,diagonal*x+cd,lower];
           const u=sums[min(3,completed)];
-          W(303,53,tag(u)+" J",completed<3?ink:upper?red:mint,17);
-          if(completed>=3)W(152,101,tag(completed===3?0:sums[completed])+" J",completed<6?ink:lower?red:mint,17);
+          W(303,53,tag(u)+" J",completed<3?ink:upper?red:mint,19);
+          if(completed>=3)W(152,101,tag(completed===3?0:sums[completed])+" J",completed<6?ink:lower?red:mint,19);
         }
         L(18,147,462,147,dim);
         tokens.forEach((n,i)=>{
           const u=35+41*i;
-          R(u-17,156,34,31,steel,dim,4);W(u,171,tag(n),ink,17);
+          R(u-17,156,34,31,steel,dim,4);W(u,171,tag(n),ink,19);
         });
       }
     };
   });
 
-  kit.field("friction-thermal","研磨盤に残る熱の跡",v=>{
-    const [mu,load,w,want,limit]=[[.4,10,2,3.77,3],[.5,16,3,6.28,5],[.25,16,5,4.19,8.1]][v];
-    const trace=(r,a)=>{
-      const length=r*rad(a),force=mu*load,heat=length*force,power=r*w*force;
-      return {length,heat,power,ok:abs(heat-want)<=.01&&power<=limit};
+  kit.field("friction-thermal","円盤と車輪の滑りが止まるとき",v=>{
+    const [u,w,goal,duration]=[[10,0,1.33,.89],[10,20,.44,.20],[8,16,3.06,.62]][v];
+    const step=v===1?1:2;
+    // In the top view, screen-down is positive. The contact is a point
+    // at signed coordinate x on the disk, and r = 0.10 m below the axle.
+    const trace=(x,n,p=1)=>{
+      const slip=x*u-.1*w,D=x*x/.08+.1*.1/.01,f=.25*n;
+      const time=abs(slip)/(D*f),t=p*time,impulse=p*slip/D;
+      const disc=u-impulse*x/.08,wheel=w+impulse*.1/.01;
+      const heat=abs(slip)*f*t*(1-p/2),power=abs(slip)*f*(1-p);
+      const oriented=v===0?wheel>1e-8:v===1?wheel>w+1e-8:wheel< -1e-8;
+      return {disc,wheel,heat,power,t,slip,oriented,
+        byHeat:abs(heat-goal)<=.010000001,byTime:abs(t-duration)<=.010000001};
     };
-    const pt=(r,a)=>[111+200*r*sin(rad(a)),100-200*r*cos(rad(a))];
+    const label=z=>Number(z.toFixed(4)),X=x=>100+180*x,Y=n=>25+4.5*(n-4);
     return {
-      prompt:"研磨盤の角速度は一定で "+w+" rad/s です。固定した研磨具の垂直抗力は "+load+" N。μₖ＝"+mu+" です。半径と回転角を選び、摩擦熱を合計 "+want+" ± 0.01 J にし、発熱率を次の上限以内に抑えてください。上限は "+limit+" W。",
-      hint:"円弧の長さは半径とラジアンで表した角度の積です。摩擦力に弧の長さをかけると熱量です。接触点での相対的な速さをかけると何になりますか。",
-      why:"大きな半径で短時間でも、小さな半径で長時間でも同じ摩擦熱を出せます。半径と回転角を保って角速度を 2 倍にすると、どの読みが 2 倍になりますか。",
-      axes:[{label:"接触点の半径（m）",choices:range(6,.15,.05),start:3},{label:"時計回りの回転角（°）",choices:range(21,30,15),rail:true,start:4}],
-      action:"熱の跡を付ける",gesture:"盤内の金色の点を動かします。中心から離れるほど半径が大きくなり、角度は真上から時計回りに測ります。",
-      aim(x,y,values,grab){
-        const [u,h]=from(grab,x,y);
-        if(hypot(u-111,h-100)>101||hypot(x-111,y-100)<11)return null;
-        const a=(atan2(x-111,100-y)*180/PI+360)%360;
-        return [[0,tick((hypot(x-111,y-100)-30)/10,5)],[1,tick((a-30)/15,20)]];
+      prompt:"円盤と車輪は固定軸の周りを自由に回ります。慣性モーメントは順に 0.08、0.01 kg·m²、初めの角速度は "+u+"、"+w+
+        " rad/s。車輪の半径は 0.1 m、点接触で μₖ＝0.25 です。滑る時間を "+duration+
+        "±0.01 s、発生する熱を "+goal+
+        ["±0.01 J にし、最後は接点で車輪が図の下向きに動くようにしてください。","±0.01 J にし、車輪が逆転せず初めより速く回るようにしてください。","±0.01 J にし、最後に車輪が逆転するようにしてください。"][v],
+      hint:"接点の速度は xω盤 と 0.1ω輪 です。それぞれ摩擦力に腕の長さを掛け、慣性モーメントで割ると角加速度の大きさが出ます。摩擦力と相対速度の大きさの積である発熱率はいつゼロになりますか。",
+      why:"両面の接点で速度が一致すると滑りが止まります。接点を変えずに垂直抗力を二倍にすると、発熱量と滑りが止まるまでの時間はどう変わりますか。",
+      axes:[{label:"接点の横位置（m）",choices:range(17,-.4,.05),rail:true,start:9},
+        {label:"垂直抗力（N）",choices:range(20/step+1,4,step),rail:true,start:16/step}],
+      gesture:"車輪を軸に沿って動かし、押し棒を上下します。真上から見て円盤は時計回りが正、中心の右側は x が正、車輪の接点は図の下向きが正です。",
+      action:"押し当てる",
+      aim(x,y,z,g){
+        const [u,h]=from(g,x,y);
+        if(u>198&&u<277)return [1,tick((y-25)/(4.5*step),20/step)];
+        return u<=198&&abs(h-100)<44?[0,tick((x-X(-.4))/9,16)]:null;
       },
-      judge([r,a]){
-        const {length,heat,power,ok}=trace(r,a);
-        return [ok,"滑った距離は "+fmt(length)+" m、熱量は "+fmt(heat)+" J、発熱率は "+fmt(power)+" W。"+
-          (ok?"弧の長さも接触点の速さも条件を満たしました。":power>limit?"発熱が速すぎます。研磨具を中心に近づけ、回転角を増やして弧の長さを補ってください。":
-           heat>want?"熱量が多すぎます。接触する弧を短くしてください。":"熱量が不足しています。発熱率に注意しながら弧を長くしてください。")];
+      judge([x,n]){
+        const {wheel,t,heat,slip,oriented,byHeat,byTime}=trace(x,n);
+        const note="熱量 "+label(heat)+" J、滑る時間 "+label(t)+" s、車輪の最後の角速度 "+label(wheel)+" rad/s。";
+        if(!byHeat)return [false,note+(abs(slip)<1e-8?"初めから接点の速度が同じで滑りません。":"まず押す力は変えずに接点を動かします。腕の長さと円盤の接点の速さが両方変わります。")];
+        if(!oriented)return [false,note+"熱量は合いますが、車輪の向きか速さが違います。接点を変えて二つの矢印を比べてください。"];
+        return [byTime,note+(byTime?"接点の速度が一致し、発熱率のグラフの下の面積も条件に合います。":t>duration?"熱量は合います。垂直抗力を増すと滑りは早く止まりますか。":"滑りが早く止まりすぎます。押す力を弱めてください。")];
       },
-      motion:{ms:2900,labels:["上に固定した研磨子","円弧に沿って発熱","総熱量と仕事率を比較"]},
-      draw({L,R,P,C,W,blue,gold,mint,red,dim,ink,bg,steel},[r,a],tested,phase=1){
-        const sweep=tested?a*phase:a;
-        const {power,heat,ok}=trace(r,sweep),c=tested&&phase===1?(ok?mint:red):gold;
-        C(111,100,91,steel,dim,3);
-        for(let k=0;k<6;k++)C(111,100,30+k*10,"none",bg,1.5);
-        for(let i=0;i<24;i++)L(...pt(.41,15*i),...pt(.44,15*i),dim,1.2);
-        L(111,100,111,9,ink,2);
-        P(range(49).map(i=>pt(r,i*sweep/48)),c,tested?7:4);
-        C(...pt(r,0),4,ink);C(111,100,9,bg,dim);L(111,100,...pt(r,sweep),dim);
-        C(...pt(r,sweep),7,gold,ink,2);
-        if(tested)C(...pt(r,0),6,bg,ink,2);
-        R(229,19,227,162,bg,steel,13);
-        W(343,47,r+" m  ·  "+a+"°",gold,19);
-        L(252,69,433,69,steel);
-        if(tested){
-          W(343,94,fmt(heat)+" J",phase<1?ink:abs(heat-want)<=.01?mint:red,19);
-          W(343,128,fmt(power)+" W",power<=limit?mint:red,19);
-          R(257,151,172,9,steel);
-          R(257,151,min(172,power*128/limit),9,power<=limit?blue:red);
-          L(385,145,385,167,ink,2);
-        }else{
-          W(343,103,"Q = ? J",ink,19);W(343,142,"P ≤ "+limit+" W",blue,18);
+      motion:{ms:3900,labels:["両面が接触","接点の速度を比較","滑りが消える"]},
+      draw({L,P,C,R,A,W,S,ink,blue,red,mint,gold,dim,bg,steel},[x,n],tested,phase=1){
+        const p=tested?phase:0,atEnd=tested&&phase===1;
+        const {disc,wheel,heat,power,t,byHeat,byTime,oriented}=trace(x,n,p);
+        const phi=t*(u+disc)/2,roll=t*(w+wheel)/2,h=X(x);
+        C(100,100,84,steel,dim,2);
+        for(const r of [2,4,6,8])C(100,100,9*r,"none",bg,1.5);
+        for(let j=0;j<12;j++){
+          const a=phi+j*PI/6;
+          L(100+73*cos(a),100+73*sin(a),100+82*cos(a),100+82*sin(a),j?dim:blue,j?1.6:5);
         }
+        C(100,100,6,mint);L(14,100,186,100,ink,3);
+        for(let j=-8;j<=8;j++)L(100+j*9,96,100+j*9,104,ink,1.5);
+        R(h-9,81,18,38,gold,bg,3);
+        if(cos(roll)>0)L(h-7,100-18*sin(roll),h+7,100-18*sin(roll),bg,3);
+        A(h-14,100,h-14,100+14*x*disc,blue,3.5);
+        A(h+14,100,h+14,100+1.4*wheel,gold,3.5);
+        if(tested&&power>0)C(h,100,min(6,1+power*.25),red);
+        L(231,19,231,145,steel,8);for(let i=4;i<=24;i+=step)L(241,Y(i),251,Y(i),dim,1.6);
+        R(212,Y(n)-6,38,12,mint,ink,4);A(231,9,231,Y(n)-6,ink,3);
+        S(231,Y(n)+6,231,145,6,9,dim);
+        R(208,145,46,9,steel,dim);W(232,176,n+" N",mint,19);
+        R(272,6,199,188,bg,steel,10);
+        W(371,21,"x = "+x+" m",ink,19);
+        W(371,46,"ω = "+label(wheel)+" rad/s",atEnd&&!oriented?red:gold,19);
+        const start=.25*n*abs(x*u-.1*w),finish=trace(x,n).t;
+        const fullP=[2,5,12,24,40].find(a=>a>=start-1e-8);
+        const fullT=[.25,.5,1,2,3].find(a=>a>=finish-1e-8);
+        L(322,62,322,104,dim,1.5);L(322,104,456,104,dim,1.5);
+        W(297,74,fullP+" W",dim,19);
+        W(438,119,tested?fullT+" s":"t",dim,19);
+        if(tested&&finish>0){
+          const px=322+134*t/fullT,py=104-42*power/fullP;
+          if(t>0)P([[322,104],[322,104-42*start/fullP],[px,py],[px,104]],mint,1.7,steel,true);
+          C(px,py,3,mint);
+        }
+        W(340,121,"P = "+label(power)+" W",ink,19);
+        W(371,148,(tested?"Q = ":"Q* ")+(tested?label(heat):goal)+" J",atEnd?(byHeat?mint:red):dim,19);
+        W(371,175,(tested?"t = ":"t* ")+(tested?label(t):duration)+" s",atEnd?(byTime?mint:red):dim,19);
       }
     };
   });
@@ -736,18 +764,18 @@
         },0),c=tested&&phase===1?(ok?mint:red):blue;
         L(100,94,...point(direction,57),c,5);C(...point(direction,57),7,c,ink);
         C(100,94,12,bg,dim);C(100,94,5,dim);
-        W(101,181,target+" rad",gold,17);
+        W(101,181,target+" rad",gold,19);
         for(const j of choices)L(205,Y(j),447,Y(j),j===0?ink:steel,1.8);
         for(const [i,t] of torques.entries()){
           const x=X(i),y=Y(t),c=t>0?blue:t<0?gold:dim;
           const active=tested&&time>=i&&time<i+1;
           const w=speeds[i]+t*min(1,max(0,time-i))/inertia;
           if(active)R(x-26,34,52,138,bg,c,7);
-          W(x,21,tested&&time>=i?Number(w.toFixed(2)):"#"+(i+1),tested&&time>=i?(w<0||w>limit?red:mint):ink,17);
+          W(x,21,tested&&time>=i?Number(w.toFixed(2)):"#"+(i+1),tested&&time>=i?(w<0||w>limit?red:mint):ink,19);
           if(t)R(x-17,min(y,103),34,abs(y-103),steel,c,4);
-          R(x-20,y-12,40,24,bg,c,5);W(x,y,t,c,17);
+          R(x-20,y-12,40,24,bg,c,5);W(x,y,t,c,19);
         }
-        W(333,184,tested?"ω (rad/s)  ·  τ (N·m)":"τ (N·m)",dim,17);
+        W(333,184,tested?"ω (rad/s)  ·  τ (N·m)":"τ (N·m)",dim,19);
       }
     };
   });
@@ -782,7 +810,7 @@
         const {turn,first,last,ok}=crossings(u,d),h=gate(d),x=launcher(u);
         R(14,104,445,10,steel,dim);
         for(let j=0;j<=18;j++)L(gate(j),114,gate(j),j%3?120:126,dim,1.6);
-        for(let j=0;j<=18;j+=6)W(gate(j),140,j,ink,17);
+        for(let j=0;j<=18;j+=6)W(gate(j),140,j,ink,19);
         const elapsed=tested?2*u*phase/decel:0;
         const front=gate(u*elapsed-decel*elapsed*elapsed/2);
         if(!tested){
@@ -791,7 +819,7 @@
         }
         R(15,67,7,36,steel,dim);
         S(22,84,x-5,84,4,8,gold);L(x,84,108,84,dim,5);R(x-6,65,12,38,gold);
-        W(69,40,u+" m/s",gold,18);W(h,22,d+" m",blue,18);
+        W(69,40,u+" m/s",gold,19);W(h,22,d+" m",blue,19);
         R(h-10,42,20,62,steel,blue,6);L(h,51,h,99,blue,3);
         if(tested){
           const far=min(455,gate(turn));
@@ -808,7 +836,7 @@
           const q=139+194*i;
           R(q-85,157,170,32,bg,dim,6);
           const recorded=tested&&(t==null?phase>=.5:t<=elapsed);
-          W(q,173,(i?"← ":"→ ")+(recorded?(t==null?"—":fmt(t)+" s"):"? s"),recorded?(ok?mint:red):ink,18);
+          W(q,173,(i?"← ":"→ ")+(recorded?(t==null?"—":fmt(t)+" s"):"? s"),recorded?(ok?mint:red):ink,19);
         }
       }
     };
@@ -851,11 +879,11 @@
         C(cx,cy,5,ink);
         A(cx,cy,cx+x*4,cy,blue);C(cx+x*4,cy,6,blue,ink);
         A(cx,cy,cx,cy-y*4,gold);C(cx,cy-y*4,6,gold,ink);
-        W(87,32,y+" N",gold,18);W(55,113,x+" N",blue,18);
+        W(87,32,y+" N",gold,19);W(55,113,x+" N",blue,19);
         for(const [i,name,n,c] of [[0,"F⊥",normal,normal===target],[1,"|f|",abs(friction),safe]]){
           const h=25+86*i;
           R(308,h-9,152,78,bg,dim,7);
-          W(384,h+9,name,dim,17);
+          W(384,h+9,name,dim,19);
           const ready=tested&&phase>=(i?1:.5);
           W(384,h+41,ready?fmt(n)+" N":"? N",ready?(c?mint:red):ink,21);
         }
@@ -928,7 +956,7 @@
         if(entry)A(14,19,58,19,dim,2);else C(38,19,3,gold);
         for(const [j,speed,c] of [[0,a/10,blue],[1,b/10,gold],[2,exit,dim]]){
           const x=99+142*j,r=4*speed,cy=59+r;
-          W(x,19,speed+" m/s",c,17);
+          W(x,19,speed+" m/s",c,19);
           L(x-61,54,x+61,54,c,4);
           C(x,cy,r,steel,c,2.5);
           for(let k=0;k<6;k++){
@@ -941,10 +969,10 @@
           if(tested){
             const f=step(j),Q=q[j]*f*(2-f);
             const color=f<1?c:ok?mint:!safe&&!j?red:c;
-            W(x,175,fmt(Q)+" J",color,18);
+            W(x,175,fmt(Q)+" J",color,19);
             R(x-53,146,106,9,steel,dim,3);
             if(Q>0)R(x-53,146,106*Q/max(9,...q),9,color,"none",3);
-          }else W(x,165,j===2?"III":(j?b:a)+" cm",c,17);
+          }else W(x,165,j===2?"III":(j?b:a)+" cm",c,19);
         }
       }
     };
@@ -982,7 +1010,7 @@
         const {px,py,ok}=reconstruct(x,y),O=pt(x,y);
         for(let j=0;j<=8;j++)L(47,172-19*j,237,172-19*j,steel,1.5);
         for(let j=0;j<=10;j++)L(47+19*j,20,47+19*j,172,steel,1.5);
-        W(28,172,"0",dim,17);W(28,20,"8",dim,17);W(255,172,"10",dim,17);
+        W(28,172,"0",dim,19);W(28,20,"8",dim,19);W(255,172,"10",dim,19);
         for(const [point,c] of [[a,blue],[b,gold]]){
           if(tested){
             const p=pt(point[0]+(x-point[0])*phase,point[1]+(y-point[1])*phase);
@@ -1002,7 +1030,7 @@
         C(...O,10,"none",tested&&phase===1?(ok?mint:red):ink,2);
         L(O[0]-13,O[1],O[0]+13,O[1],ink);L(O[0],O[1]-13,O[0],O[1]+13,ink);
         R(285,15,175,168,bg,dim,8);
-        W(372,39,"("+a.join(", ")+")",blue,17);W(372,65,"("+b.join(", ")+")",gold,17);
+        W(372,39,"("+a.join(", ")+")",blue,19);W(372,65,"("+b.join(", ")+")",gold,19);
         const r=39/max(1,hypot(px,py));
         L(308,125,437,125,dim,1.2,true);L(372,82,372,170,dim,1.2,true);
         if(tested&&phase===1)A(372,125,372+r*px,125-r*py,ok?mint:red);
@@ -1067,8 +1095,8 @@
           R(pos[0]-13,pos[1]-10,26,20,bg,c,3);
           if(j&&(!tested||f>=0))C(pos[0]-5,pos[1],5,blue);
           if(tested&&f>=1)C(...point(j,5*w*w),6,match(h,w)?mint:red,ink);
-          W(x+52,180,h+" cm",c,17);
-          W(x-38,73,(j?n:m)+" g",ink,17);
+          W(x+52,180,h+" cm",c,19);
+          W(x-38,73,(j?n:m)+" g",ink,19);
         }
         A(56-3*u,154,56,154,blue,2.5);A(275-3*v2,154,275,154,gold,2.5);
       }
@@ -1103,7 +1131,7 @@
       draw({C,L,A,P,W,R,mint,ink,dim,blue,gold,red,steel,bg},[p,F],tested,phase=1){
         const {last,flip,ok}=run(p,F),h=Y(F);
         for(let i=0;i<=6;i++){
-          L(X(i),26,X(i),155,steel,1.5);W(X(i),178,i,ink,17);
+          L(X(i),26,X(i),155,steel,1.5);W(X(i),178,i,ink,19);
         }
         for(let i=2;i<=12;i+=2)L(48,Y(i),354,Y(i),steel,1);
         P([[48,155],[X(p),h],[354,155]],gold,2.5,steel,true);
@@ -1120,18 +1148,18 @@
         L(48,Y(f),354,Y(f),red,2.5);
         A(48,155,48,14,dim,2);A(48,155,367,155,dim,2);
         C(X(p),h,7,gold,ink);
-        W(23,h,F,gold,17);
+        W(23,h,F,gold,19);
         R(376,23,92,154,bg,dim,8);
-        W(422,42,F+" N",gold,17);W(422,70,p+" m",gold,17);W(422,97,f+" N",red,17);
+        W(422,42,F+" N",gold,19);W(422,70,p+" m",gold,19);W(422,97,f+" N",red,19);
         if(tested){
           const s=6*phase,work=s<=p?F*s*s/(2*p):3*F-F*(6-s)**2/(2*(6-p));
-          W(422,124,fmt(24+work-s*f)+" J",phase<1?ink:last===target?mint:red,18);
+          W(422,124,fmt(24+work-s*f)+" J",phase<1?ink:last===target?mint:red,19);
           if(s>=flip){
             L(X(flip),Y(f),X(flip),155,mint,2);
             C(X(flip),Y(f),6,close(flip,where)?mint:red,ink);
-            W(422,153,fmt(flip)+" m",ok?mint:blue,17);
+            W(422,153,fmt(flip)+" m",ok?mint:blue,19);
           }
-        }else W(422,143,"? J",ink,18);
+        }else W(422,143,"? J",ink,19);
       }
     };
   });
@@ -1195,8 +1223,8 @@
         const ax=X(a[0]),ay=Y(a[1]);
         A(ax,ay,ax+dx*33,ay-dy*33,blue,3.4);
         C(ax,ay,5,blue,ink,1);C(X(b[0]),Y(b[1]),5,gold,ink,1);
-        W(352,39,"A ("+a.join(", ")+")",blue,18);
-        W(352,71,"B ("+b.join(", ")+")",gold,18);
+        W(352,39,"A ("+a.join(", ")+")",blue,19);
+        W(352,71,"B ("+b.join(", ")+")",gold,19);
         L(269,96,436,96,dim,1.6);
         W(352,124,"O ("+x+", "+y+")",ink,19);
         W(352,158,"r = "+r+" m",ink,19);
@@ -1204,67 +1232,75 @@
     };
   });
 
-  kit.field("banked-curve","雨のカーブでタイヤ選び",v=>{
-    const speeds=[[6,12],[10,14],[4,8]][v];
-    const available=range(5,.1,.1);
-    const passes=speeds.map(speed=>{
-      // Positive friction points outwards and up the bank.
-      const k=speed*speed/200,ratio=(.5-k)/(1+.5*k);
-      return {sign:Math.sign(ratio),need:abs(ratio)};
+  kit.field("banked-curve","二回の走行に合わせるカーブ",v=>{
+    const offset=[[0,0],[6,0],[0,6]][v],speeds=[6,12],mu=.2;
+    const radii=range(16,12,2),grades=range(21,0,.025);
+    const lane=["どちらも内側を走る。","低速車は外側、高速車は内側を走る。","低速車は内側、高速車は外側を走る。"][v];
+    const loads=(r,g)=>speeds.map((u,j)=>{
+      const k=u*u/(10*(r+offset[j]));
+      return (g-k)/(1+g*k); // Positive static friction points up and out.
     });
-    const required=max(...passes.map(p=>p.need)),best=available.find(f=>f>=required);
-    const direction=()=>[[-1,"斜面に沿って下向き"],[0,"摩擦は不要"],[1,"斜面に沿って上向き"]];
-    const hub=j=>131+218*j;
+    const safe=f=>abs(f)<=mu+1e-9;
+    const best=radii.find(r=>grades.some(g=>loads(r,g).every(safe)));
     return {
-      prompt:"半径 20 m のカーブで、右の外側へ水平距離 2 m ごとに 1 m 上がります。g＝10 m/s² とします。"+speeds.join("、")+" m/s でそれぞれ必要な静止摩擦力の向きを示し、どちらでも滑らない最小の μₛ を選んでください。",
-      hint:"向心加速度と g tanθ を比べます。斜面に沿う外向きを正とすると、必要な f/N＝(g tanθ−v²/r)／(g＋v² tanθ/r) です。符号が方向を示し、大きさで必要な摩擦係数が決まります。",
-      why:"低速では静止摩擦力が内側への滑りを防ぎ、高速では向心力の一部を担います。両方の速さを少し上げると、必要な最小摩擦係数は必ず大きくなりますか。",
-      axes:[{label:speeds[0]+" m/s",choices:direction(),start:1},
-        {label:speeds[1]+" m/s",choices:direction(),start:1},{label:"タイヤの μₛ",choices:available}],
-      action:"雨天試験",gesture:"各車の左下の斜面、車体、右上の斜面のどれかを選びます。車体なら摩擦不要です。次に下のタイヤを選びます。",
-      aim(x,y,values,grab){
-        const [u,h]=from(grab,x,y);
-        if(h>=133)return fresh(grab)?[2,tick((u-64)/88,4)]:null;
-        const j=u<240?0:1;
-        return [j,tick((x-hub(j))/48+1,2)];
+      prompt:"雨天用の円形カーブを設計する。外側の車線は高く、半径も内側より 6 m 大きい。青は 6 m/s、金は 12 m/s で別々に試走する。"+lane+"両車とも μₛ は 0.2、g＝10 m/s²。横断勾配を調整し、どちらも滑らない最小の内側半径を求める。",
+      hint:"それぞれの半径で k＝速さの二乗／(半径 × g) を求める。横断勾配 s＝高さの差／水平距離。必要な f/N＝(s−k)／(1＋sk) は外向きが正。両方とも ±0.2 以内にする。",
+      why:"勾配を大きくすると高速車に必要な向心力を補えるが、低速車は内側に滑りやすくなる。車線を入れ替えると両車に適した勾配は近づくだろうか。",
+      axes:[{label:"内側の半径（m）",choices:radii,rail:true,start:3},{label:"横断勾配 s",choices:grades,rail:true,start:6}],
+      action:"順番に試走",gesture:"左図で内側の円弧を引き、右図で道路の外縁を上下に動かす。点は予定の経路を進み、白枠は利用できる摩擦の範囲を示す。右が上り。",
+      aim(x,y,z,g){
+        if(from(g,x,y)[0]<200)return [0,tick((hypot(x-22,y-174)/3.05-12)/2,15)];
+        return [1,tick((134-y)/5.5,20)];
       },
-      judge([a,b,mu]){
-        const ok=a===passes[0].sign&&b===passes[1].sign;
-        return [ok&&mu===best,"必要な |f|/N はそれぞれ "+passes.map(p=>fmt(p.need)).join("、")+"。"+
-          (!ok?"向きが合いません。摩擦が不要な速さを求め、車がどちらに滑りそうかを考えてください。":
-           mu<best?"向きは合っていますが、少なくとも一方で摩擦力が足りません。":mu===best?"向きもタイヤも合っています。":"このタイヤで通れます。もっと係数の小さいものでも通れるか確認してください。")];
+      judge([r,s]){
+        const fs=loads(r,s),ok=fs.every(safe);
+        const signed=fs.map(n=>(n>1e-8?"+":"")+fmt(abs(n)<1e-8?0:n)).join("、");
+        return [ok&&r===best,"青、金の順に必要な f/N は "+signed+"。"+
+          (ok?(r===best?"どちらも安全。これより小さな半径では共通の勾配がない。":"両方とも通れる。半径を小さくしても両車が使える勾配はあるだろうか。"):
+           fs.every(f=>!safe(f))&&fs[0]*fs[1]<0?"両車は逆向きに滑る。円弧を広げてみよう。":
+           fs.some(f=>f< -mu)?"負の値が下限を下回り、下り方向の摩擦が足りない。外側を高くしてみよう。":
+           "正の値が上限を超え、内側に滑る。外側を下げてみよう。")];
       },
-      motion:{ms:3200,labels:["2 種類の速さを確認","遅い車の摩擦を確認","速い車とタイヤを比較"]},
-      draw({L,A,R,P,C,W,mint,gold,blue,dim,ink,bg,steel,red},[a,b,mu],tested,phase=1){
-        [a,b].forEach((sign,i)=>{
-          const x=hub(i),pt=(d,h)=>[x+d-.5*h,87-.5*d-h],correct=sign===passes[i].sign;
-          const t=min(1,max(0,2*phase-i));
-          const c=tested&&t===1?(correct?mint:red):gold;
-          P([pt(-83,0),pt(83,0),pt(83,-5),pt(-83,-5)],dim,1.5,steel,true);
-          for(const d of [-17,17])C(...pt(d,6),6,bg,dim,2);
-          P([pt(-25,11),pt(-16,27),pt(10,27),pt(25,11)],blue,2,steel,true);
-          W(x-49,29,speeds[i]+" m/s",ink,18);
-          if(sign)A(...pt(sign*32,10),...pt(sign*76,10),c,3.5);
-          else C(...pt(-2,18),6,bg,c,2);
-          if(tested&&t>0){
-            // A ruler under each road compares signed f/N with ±μ.
-            const {sign:s,need}=passes[i],a=70*s*need*t;
-            L(...pt(25-70*mu,-28),...pt(25+70*mu,-28),steel,8);
-            for(const z of [-1,1])L(...pt(25+z*70*mu,-24),...pt(25+z*70*mu,-32),ink,2);
-            if(a)A(...pt(25,-28),...pt(25+a,-28),need<=mu?mint:red,3);
-            C(...pt(25,-28),3,ink);
-            if(t===1)W(x-70,73,fmt(s*need),need<=mu?mint:red,17);
+      motion:{ms:3800,labels:["二本の車線を比べる","低速車の試走","高速車の摩擦の向き"]},
+      draw({L,A,R,P,C,W,mint,gold,blue,dim,ink,bg,steel,red},[r,s],tested,phase=1){
+        const pt=(d,a)=>[22+3.05*d*cos(a),174-3.05*d*sin(a)],fs=loads(r,s);
+        const curve=(d,t=PI/2)=>range(33).map(i=>pt(d,t*i/32));
+        P([...curve(r),...curve(r+6).reverse()],dim,1.5,steel,true);
+        P(curve(r+3),bg,1.5);
+        C(22,174,5,ink);L(22,174,...pt(r,0),mint,2.5);
+        for(let i=0;i<=15;i++)C(...pt(12+2*i,0),1.7,dim);
+        C(...pt(r,0),7,mint,ink);P(curve(r),mint,2.3);
+        W(91,16,"R = "+r+" m",mint,19);
+        const X=227,H=134-220*s;
+        L(195,10,195,190,steel,2);L(X,134,447,134,dim,2,true);
+        P([[X,134],[447,H],[447,H+5],[X,139]],ink,1.5,steel,true);
+        L(447,H,447,134,mint,2);C(447,H,7,mint,ink);
+        W(287,19,"s = "+s,mint,19);
+        W(263,49,"f/N",dim,19);
+        for(const [i,u]of speeds.entries()){
+          const f=fs[i],c=i?gold:blue,dist=r+offset[i],p=tested?min(1,max(0,2*phase-i)):0;
+          // The 1.25-second design paths are tested separately.
+          const active=tested?(i?phase>.5:phase<=.5):true;
+          const theta=.29+1.25*p*u/dist;
+          if(active){
+            if(tested&&p>0)P(range(21).map(j=>pt(dist,.29+(theta-.29)*j/20)),c,4);
+            const h=!tested&&offset[0]===offset[1] ? .29+i*.75 : theta;
+            C(...pt(dist,h),7,c,bg,2);
           }
-        });
-        available.forEach((z,i)=>{
-          const x=64+i*88,c=z===mu?(tested&&phase===1?(z===best?mint:red):gold):dim;
-          R(x-37,138,74,52,bg,c,8);
-          for(let j=0;j<3+i;j++){
-            const t=x-25+50*j/(i+2);
-            L(t-4,146,t+4,156,c,2.3);
+          const z=260+i*134,y=134-(z-X)*s,scale=1/sqrt(1+s*s);
+          const car=(a,b)=>[z+(a-s*b)*scale,y-(a*s+b)*scale];
+          for(const d of [-13,13])C(...car(d,5),5,bg,c,1.8);
+          P([car(-20,9),car(-11,20),car(12,20),car(20,9)],ink,1.4,c,true);
+          const x=263+134*i;
+          L(x-55,155,x+55,155,steel,4);
+          R(x-55/6,148,55/3,14,bg,ink,2);
+          if(tested&&p>0){
+            const strength=55*f*p/1.2,k=p===1&&!safe(f)?red:c;
+            C(x+strength,155,5,k,bg,1.5);
+            if(abs(f)>.015)A(...car(22*Math.sign(f),5),...car((22+20*p)*Math.sign(f),5),k,2.5);
           }
-          W(x,174,z,c,18);
-        });
+          W(x,183,p===1?(f>1e-8?"+":"")+Number(f.toFixed(4)):u+" m/s",p===1&&!safe(f)?red:c,19);
+        }
       }
     };
   });

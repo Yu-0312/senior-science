@@ -46,6 +46,9 @@ async function run(browser){
       let painted=0,checksum=0;
       for(let i=3;i<pixels.length;i+=4)if(pixels[i]>12){painted++;checksum+=pixels[i-2]*((i%113)+1);}
       if(painted<15||!checksum)items.push("empty rendering");
+      const display=c.getBoundingClientRect();
+      if(Math.abs(display.width-bounds.width)>3||Math.abs(display.height-bounds.height)>3)
+        items.push(["canvas size",display.width,display.height,bounds.width,bounds.height]);
       if(document.documentElement.scrollWidth>innerWidth+1)items.push("horizontal scroll");
       const boxes=visible.map(m=>m.getBoundingClientRect());
       for(const [i,b] of boxes.entries()){
@@ -76,7 +79,7 @@ async function run(browser){
         info.items.push(["scene or reading obscured",info.sceneY,info.lid,info.noteBottom]);
       }
     }
-    if(info.items.length)issues.push([name,info.items]);
+    if(info.items.length){issues.push([name,info.items]);console.log("Scene issue",name,JSON.stringify(info.items));}
     parts+=info.marks;engines[info.engine]=(engines[info.engine]||0)+1;
     return info;
   }
@@ -182,7 +185,7 @@ async function run(browser){
           await p.locator('.volume[data-ready="true"]').waitFor();
           await p.waitForFunction(()=>location.search.includes("view=3d"));
         }
-        if(teacher&&await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("field-v1-"))))
+        if(teacher&&await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("field-"))))
           issues.push([route,"wrote to student notebook"]);
         checked++;
         if(checked%50===0)console.log(checked,"scenes",steps,"gestures",issues.length,"issues");

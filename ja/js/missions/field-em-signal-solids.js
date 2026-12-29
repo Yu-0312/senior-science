@@ -78,54 +78,45 @@
   });
 
   solid("field-closed-circuit-emf",(k,{v,q,sent,t})=>{
-    const [n,m]=q,rest=v===1?.5:0,amps=2+v,I=rest+(amps-rest)*t;
-    const voltage=n*(1.5-.2*I/m),right=55+49*n,front=-66+44*(m-1);
-    k.view(14,37,[237,143,0],484);
-    k.box([239,187,0],427,23,212,"dark");
-    k.box([239,174,0],423,5,208,"slate");
-    // Positive caps all face right. The two adjustable copper bus bars
-    // collect the identical strings in parallel without bridging a cell.
-    for(let j=0;j<4;j++){
-      const z=-66+44*j;
-      k.box([178,168,z],248,6,30,"rubber");
-      if(j>=m)continue;
-      for(let i=0;i<n;i++){
-        const x=55+49*i;
-        k.rod([x,152,z],[x+39,152,z],13,"mint");
-        k.rod([x+39,152,z],[x+44,152,z],13,"steel");
-        k.rod([x+44,152,z],[x+49,152,z],6,"brass");
-      }
-      if(sent&&I>0)k.arrow([65,132,z],[65+12*I/m,132,z],1.8,"glow");
+    const [lo,hi,e,r]=[[0,1,2.8,.8],[.5,1.25,3.4,.6],[-1,1,2.2,.3]][v];
+    const [E,R]=q,I=lo+(hi-lo)*t;
+    const diff=i=>E-e-i*(R-r);
+    k.view(-11,15,[237,119,-3],487);
+    k.box([236,118,-29],421,197,78,"slate");
+    k.box([236,118,11],415,190,6,"dark");
+    for(const x of [55,405])k.box([x,222,-30],46,11,76,"rubber");
+    const angle=j=>PI*(1.25-j/8),dial=(n,r,z)=>along(126,83,r,angle(n),z);
+    const j=Math.round((E-1.6)*5);
+    for(let n=0;n<=12;n++)k.rod(dial(n,n%4?47:44,15),dial(n,51,15),n%4?1:2,"chalk");
+    thumb(k,126,83,15,angle(j),"mint",37);
+    axis(k,"起電力",0,13,n=>dial(n,34,30),dial(j,34,30));
+    // The shorting bar only returns the wire after the contact to the
+    // right binding post. Current enters through the left end of the winding.
+    const end=60+135*R;
+    k.rod([47,179,36],[235,179,36],13,"ceramic");
+    k.coil([60,179,36],[end,179,36],13.5,Math.round(20*R),1.75,"brass");
+    k.coil([end,179,36],[222,179,36],13.5,24-Math.round(20*R),1.75,"slate");
+    k.rod([47,147,35],[235,147,35],3.6,"chrome");
+    for(const x of [47,235]){
+      k.box([x,169,26],11,55,31,"steel");socket(k,x,179,44,"brass");
     }
-    for(const x of [55,right])k.box([x,151,(front-66)/2],4,27,front+82,"copper");
-    const series=j=>[104+49*j,124,-66],parallel=j=>[42,140,-66+44*j];
-    k.rod([right,150,-66],series(n-1),3,"chrome");
-    k.ball(series(n-1),7,"hot");
-    k.box(parallel(m-1),24,11,15,"blue");
-    axis(k,"直列端子",0,5,series,series(n-1));
-    axis(k,"並列接点",1,4,parallel,parallel(m-1));
-    k.box([381,112,-12],120,120,111,"slate");
-    k.box([381,104,44],106,86,5,"dark");
-    const pt=(u,z=50,r=44)=>along(381,126,r,rad(150-120*u),z);
-    k.path(steps(30,s=>pt(s)),2,"steel");
-    for(let i=0;i<6;i++)k.rod(pt(i/5),pt(i/5,50,37),1.3,"chalk");
-    // Heavy-load voltage must reach the outer gold mark. The inner mark
-    // limits the light-load reading, retained by the shorter blue needle.
-    const low=[3.8,5.1,2.5][v]/7.5,high=[5,5.95,0][v]/7.5;
-    k.rod(pt(low,51,45),pt(low,51,53),2,"sun");
-    if(high)k.rod(pt(high,51,26),pt(high,51,34),2,"sun");
-    cap(k,381,126,52,5,10,"brass");
-    if(sent){
-      if(high)k.rod([381,126,53],pt(n*(1.5-.2*rest/m)/7.5,53,31),2.1,"ray");
-      k.rod([381,126,56],pt(voltage/7.5,56),2.3,"glow");
-      const drop=.2*I/m;
-      k.box([381-30*drop,156,45],90-60*drop,9,4,"blue");
-      if(drop>0)k.box([426-30*drop,156,45],60*drop,9,4,"laser");
-      // Per-cell drop reaches 0.2 V when the branch current is 1 A.
-      if(v===2)k.box([414,156,49],2.6,15,3,"sun");
+    const contact=n=>[73.5+13.5*n,147,41];
+    k.box([end,147,36],13,14,23,"hot");
+    k.rod([end,147,41],[end,165,36],3.3,"brass");
+    axis(k,"抵抗の接点",1,12,contact,contact(Math.round(R*10)-1));
+    k.box([342,89,18],171,118,8,"slate");
+    k.box([342,89,25],163,110,7,"rubber");
+    const needle=(x,r,z)=>along(342,126,r,PI*(.5-x/8),z);
+    k.path(steps(42,t=>needle(6*t-3,80,30)),1.3,"steel");
+    for(let n=-6;n<=6;n++)k.rod(needle(n/2,n%2?74:68,31),needle(n/2,81,31),n?1.3:2,n?"chalk":"glow");
+    if(sent)k.rod(needle(0,0,34),needle(diff(I),77,34),2.1,"sun");
+    cap(k,342,126,36,7,8,"brass");
+    for(const [a,i] of [lo,hi].entries()){
+      const y=166+26*a;
+      k.box([342,y,18],151,11,6,"rubber");
+      k.box([342,y,22],2,14,2,"chalk");
+      if(sent&&(!a||t>=1))k.box([342+23*diff(i),y,25],5,14,3,a?"sun":"glow");
     }
-    k.path([[55,146,-70],[55,141,-92],[351,141,-92],[351,116,-68]],2.5,"blue");
-    k.path([[right,149,-66],[right,126,-81],[407,126,-81],[407,104,-68]],2.5,"red");
   });
 
   solid("field-kirchhoff",(k,{v,q,sent,t})=>{
@@ -793,57 +784,43 @@
     }
   });
 
-  solid("field-dc-motor",(k,{v,q,sent,t})=>{
-    const [n,r]=q,F=[20,30,40][v],I=F*r*12/(10*n),dt=sent&&I<12?.02*clip((t-.4)/.6):0;
-    const drive=dt*(12-I)/.1,wind=-drive*12/n,R=8*r,x=122+n*1.75,y=104;
-    k.view(-33,18,[228,126,-2],486);
-    k.box([229,218,0],407,26,190,"dark");
-    k.box([229,204,0],404,4,186,"slate");
-    // Both gears use the same pitch. The driven wheel and the drum share
-    // a spindle, so the rope travels -r times its signed angular advance.
-    const gear=(X,N,offset,phase,c)=>{
-      const outline=[],radius=1.75*N;
-      for(let j=0;j<N;j++)for(const h of [-.38,-.14,.14,.38]){
-        const u=(j+h+offset)*TAU/N+phase,w=radius+(abs(h)<.3?2.1:-3.1);
-        outline.push([X+w*cos(u),y+w*sin(u)]);
-      }
-      k.prism(outline,-39,13,c);
-      cap(k,X,y,-32,radius*.73,3,"dark");
-      k.hoop([X,y,-30],radius*.70,1.4,"steel");
-      for(let j=0;j<4;j++)k.rod([X,y,-29],along(X,y,radius*.65,-phase+PI*j/2,-29),2.6,c);
-      cap(k,X,y,-28,8,7,"brass");
-      k.ball([X+radius*.79*cos(phase),y+radius*.79*sin(phase),-29],3.1,"chalk");
-    };
-    k.box([101,165,-71],31,74,35,"dark");
-    cap(k,101,y,-70,30,42,"slate");
-    for(let j=0;j<4;j++)cap(k,101,y,-86+7*j,31,2,"steel");
-    cap(k,101,y,-49,7,16,"chrome");
-    gear(101,12,0,drive,"blue");gear(x,n,.5,wind,"brass");
-    k.box([x,154,-72],17,96,14,"dark");
-    k.box([184,193,-72],121,15,22,"slate");
-    cap(k,x,y,-63,12,19,"slate");
-    cap(k,x,y,4,4.8,150,"chrome");
-    cap(k,x,y,46,R,42,"mint");
-    for(const z of [24,68])cap(k,x,y,z,R+3,3,"steel");
-    cap(k,x,y,70,R,3,"slate");
-    k.rod([x,y,73],along(x,y,R,-wind,73),2.2,"hot");
-    cap(k,x,y,75,5,6,"brass");
-    const gearStop=j=>[122+(12+6*j)*1.75,y,-50],drumStop=j=>[x+8*(j+1),y,77];
-    k.ball(drumStop(r-1),4,"mint");
-    axis(k,"歯車の軸受",0,6,gearStop,gearStop((n-12)/6));
-    axis(k,"ドラムの縁",1,7,drumStop,drumStop(r-1));
-    const top=y-R,hook=163+wind*R;
-    k.box([373,129,24],16,146,12,"dark");
-    cap(k,373,top+10,31,4,31,"chrome");
-    cap(k,373,top+10,45,9,12,"brass");
-    cap(k,373,top+10,52,4,3,"steel");
-    k.path([[x,top,45],...steps(12,s=>[373+10*sin(s*PI/2),top+10-10*cos(s*PI/2),45]),[383,hook,45]],1.5,"chalk");
-    k.box([383,hook+16,45],48,32,29,"hot");
-    for(let j=0;j<F/10;j++)k.box([383,hook+6+j*6,60],28,2.2,2,"brass");
-    const demand=sent?I*clip(t/(I<12?.4:1)):0;
-    k.box([174,217,96],240,12,4,"rubber");
-    k.box([59+demand*4,217,99],8*demand,8,4,demand>12?"sun":"glow");
-    k.box([155,217,102],3,18,2,"chalk");
+  solid("field-dc-motor",(k,{q,sent,t})=>{
+    const [U,w]=q,time=sent?t*Math.log((12-U)/(w/10-U)):0;
+    const e=sent&&t>=1?w/10:U+(12-U)*exp(-time),returned=U*(12-e),spin=e*e/2;
+    const heat=max(0,72-spin-returned),angle=10*(time*U+12-e);
+    k.view(20,18,[238,117,-3],487);
+    k.box([238,217,0],431,14,135,"dark");
+    // Motor and flywheel share one shaft. The marker follows the integral of ω.
+    k.box([108,179,-21],84,62,70,"slate");
+    cap(k,108,126,-30,48,81,"steel");
+    cap(k,108,126,-52,50,8,"copper");
+    cap(k,108,126,17,10,61,"chrome");
+    k.hoop([108,126,42],69,8,"steel");
+    k.hoop([108,126,44],60,3,"brass");
+    for(let j=0;j<6;j++)k.rod([108,126,42],along(108,126,67,angle+TAU*j/6,42),4,"slate");
+    k.ball(along(108,126,69,angle,50),5,"chalk");
+    cap(k,108,126,48,14,15,"brass");
+    k.box([319,115,-21],241,191,75,"slate");
+    k.box([319,115,19],235,187,9,"dark");
+    const mark=(w,r,z)=>along(277,97,r,rad(215-(w-70)*5),z);
+    k.path(steps(46,u=>mark(70+50*u,56,30)),2,"steel");
+    for(let n=70;n<=120;n+=5)k.rod(mark(n,n%10?51:47,30),mark(n,57,30),1.5,n<=110?"chalk":"steel");
+    k.rod([277,97,34],mark(10*e,46,34),2.3,"ray");
+    cap(k,277,97,34,6,6,"brass");
+    k.rod(mark(w,61,37),mark(w,45,37),5.5,"sun",.8);
+    axis(k,"遮断角速度",1,9,j=>mark(70+5*j,58,37),mark(w,58,37));
+    for(const [j,n] of [returned,heat,spin].entries()){
+      const x=358+j*27,h=108*n/72;
+      k.box([x,93,26],17,113,6,"rubber");
+      if(h>1e-5)k.box([x,147-h/2,30],12,h,4,["glow","laser","ray"][j]);
+    }
+    const slot=j=>[222+22*j,182,38],pos=slot(2*U-3);
+    for(let j=0;j<10;j++)socket(k,...slot(j).slice(0,2),23);
+    cap(k,pos[0],182,40,8,18,"mint");
+    cable(k,[154,112,-40],[170,164,-29],"mint",7,2,2.9);
+    cable(k,[170,164,-29],[192,201,60],"mint",4,7,2.9);
+    cable(k,[192,201,60],[pos[0],182,48],"mint",12,10,2.9);
+    axis(k,"蓄電端子",0,10,slot,pos);
   });
 
   solid("field-biot-savart-axis",(k,{v,q,sent,t})=>{

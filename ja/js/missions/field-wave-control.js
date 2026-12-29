@@ -107,46 +107,54 @@
 
   kit.field("phase-change","2 種類の蓄熱材で保温時間を調整する",v=>{
     const [a,b,total,condition]=[[120,80,270,"高温の水平部分は 90 s です"],[100,160,310,"低温の水平部分は 80 s です"],[80,120,340,"2 つの水平部分の時間は同じです"]][v];
-    const durations=(m,n)=>[m*a/40,m+n,n*b/40];
+    const durations=(m,n)=>[m*a/40,m+n,n*b/40],scale=395/(200+2.5*(a+b)),X=t=>62+scale*t;
     return {
       prompt:"同温の 2 液の凝固点は 60、40°C、潜熱は順に "+a+"、"+b+" J/g、比熱は共に 2 J/(g·K) です。40 W で放熱し、凝固の開始から完了まで "+total+" s。"+condition+"。質量を調整してください。",
       hint:"各水平部分の時間は凝固の潜熱で決まります。60°C から 40°C に下がる間は一方が固体、他方が液体で、両方とも温度低下に伴う熱を放出します。",
       why:"材料を増やすとその凝固時間に加え、2 つの水平部分の間の冷却時間も延びます。放熱の出力だけを 2 倍にすると、水平部分の温度と時間はどう変わりますか。",
-      axes:[{label:"60°C の材料（g）",choices:range(10,100,10),rail:true},{label:"40°C の材料（g）",choices:range(10,100,10),rail:true}],
-      gesture:"2 本の管に下から材料を詰めます。1 層 10 g です。冷却後に右で 2 つの水平部分と間の斜めの部分を確認します。",
+      axes:[{label:"60°C の材料（g）",choices:range(10,100,10),start:1,rail:true},{label:"40°C の材料（g）",choices:range(10,100,10),start:6,rail:true}],
+      gesture:"金色と青色の水平部の右端で材料の質量を変えます。斜面の白いひし形を左右にドラッグすると、総質量を保って配分を変えられます。冷却後に時間を読み取ります。",
       action:"冷却して凝固",
-      aim(x,y){return x<167?[x<86?0:1,pick((154-y)/13,10)]:null},
+      aim(x,y,_,g){
+        if(g.x<41||g.y<28||g.y>159)return null;
+        const [m,n]=g.values,[t,u]=durations(m,n),dt=(x-62)/scale;
+        if(g.y<72)return [0,pick(dt*4/a-1,10)];
+        if(g.y>113)return [1,pick((dt-t-m)/(10+b/4)-1,10)];
+        if(Math.abs(g.x-X(t+u/2))>32)return null;
+        // A translating ramp exchanges equal masses. The sensible-heat
+        // interval retains its width, while the two latent heats change.
+        const change=clamp(Math.round((x-g.x)*4/(a*scale)),Math.max(1-m/10,n/10-10),Math.min(10-m/10,n/10-1));
+        return [[0,m/10-1+change],[1,n/10-1-change]];
+      },
       judge([m,n]){
         const [t,u,w]=durations(m,n),aok=[t===90,w===80,t===w][v],ok=aok&&t+u+w===total;
         return [ok,"高温、降温、低温の時間は順に "+[t,u,w].join("、")+" s、合計 "+(t+u+w)+" s。"+(ok?"水平部分と合計時間が合いました。":!aok?"まず 1 g あたりの潜熱と出力から水平部分の時間を確かめてください。":v===2?"水平部分の時間はそろいました。質量比を保って両方を増減してください。":"指定の水平部分は合っています。他方の量を変えると降温時間も変わります。")];
       },
       motion:{ms:3600,labels:["高温側の凝固開始","停滞区間と温度低下を追う","両方の凝固時間を確認"]},
-      draw({L,C,R,W,P,blue,gold,steel,bg,mint,ink,dim},[m,n],tested,replay=1){
-        const [t,u,w]=durations(m,n),sum=t+u+w,X=d=>192+258*d/sum;
-        const elapsed=sum*replay;
+      draw({L,A,C,W,P,blue,gold,steel,bg,mint,ink,dim},[m,n],tested,replay=1){
+        const [t,u,w]=durations(m,n),sum=t+u+w,elapsed=sum*replay;
         const times=[Math.min(t,elapsed),clamp(elapsed-t,0,u),clamp(elapsed-t-u,0,w)];
-        [m,n].forEach((z,i)=>{
-          const x=47+75*i,c=i?blue:gold;
-          R(x-22,21,44,142,bg,dim,9);
-          for(let j=0;j<10;j++){
-            const y=149-j*13;
-            R(x-17,y,34,10,j<z/10?c:steel);
-            const solid=clamp(z/10*(i?times[2]/w:times[0]/t)-j,0,1);
-            if(tested&&solid>0)R(x-15,y+2,30*solid,6,ink);
-          }
-          W(x,180,i?"40°C":"60°C",c,17);
-        });
-        L(192,29,192,158,dim,2);L(192,158,452,158,dim,2);
-        L(192,52,452,52,steel,1.5,true);L(192,127,452,127,steel,1.5,true);
+        const h=52,l=132,z=X(t+u/2),c=tested?dim:ink;
+        W(105,16,m+" g",gold,18);W(390,16,n+" g",blue,18);
+        W(245,16,tested?(+elapsed.toFixed(1))+" s":"t = ? s",ink,18);
+        W(30,h,"60°C",gold,17);W(30,l,"40°C",blue,17);
+        L(62,33,62,159,dim,1.7);A(62,159,466,159,dim,1.7);
+        for(const y of [h,l])L(62,y,457,y,steel,1.5,true);
+        L(62,h,X(t),h,tested?steel:gold,5);
+        L(X(t),h,X(t+u),l,tested?steel:mint,3);
+        L(X(t+u),l,X(sum),l,tested?steel:blue,5);
         if(tested){
-          const y=52+75*times[1]/u;
-          L(192,52,X(times[0]),52,gold,5);
-          if(elapsed>t)L(X(t),52,X(t+times[1]),y,mint,4);
-          if(elapsed>t+u)L(X(t+u),127,X(elapsed),127,blue,5);
+          const y=h+(l-h)*times[1]/u;
+          L(62,h,X(times[0]),h,gold,5);
+          if(elapsed>t)L(X(t),h,X(t+times[1]),y,mint,4);
+          if(elapsed>t+u)L(X(t+u),l,X(elapsed),l,blue,5);
+          L(X(elapsed),y,X(elapsed),158,dim,1.5,true);
           C(X(elapsed),y,5,ink,bg);
-          W(318,25,(+elapsed.toFixed(1))+" s",ink,18);
-          times.forEach((v,i)=>W(239+81*i,180,Math.round(v)+" s",[gold,mint,blue][i],17));
-        }else W(320,88,"t = ?",dim,20);
+        }
+        C(X(t),h,7,"none",gold,3);C(X(sum),l,7,"none",blue,3);
+        P([[z-8,92],[z,84],[z+8,92],[z,100]],c,2,bg,true);
+        for(const sign of [-1,1])A(z+sign*11,92,z+sign*26,92,c,2);
+        times.forEach((s,i)=>W(104+137*i,180,tested?(+s.toFixed(1))+" s":"? s",[gold,mint,blue][i],17));
       }
     };
   });
@@ -155,8 +163,10 @@
   kit.field("viscosity-reynolds","3 本の管に層流を分配する",v=>{
     const [length,speed,ratio]=[[[1,2,4],.05,[4,32,1]],[[2,4,1],.08,[2,1,4]],[[4,2,1],.15,[8,1,2]]][v];
     const flow=ds=>ds.map((d,j)=>{
-      const u=speed*d*d/length[j];
-      return [u*d*d/4,1000*u*d];
+      // Use the integral coefficient in mm/s so half-step Reynolds readings
+      // do not slip below their rounding boundary.
+      const u=1000*speed*d*d/length[j];
+      return [u*d*d/4000,u*d];
     });
     const valid=r=>r.every(([q,re],j)=>re<2000&&Math.abs(q*ratio[0]-r[0][0]*ratio[j])<1e-8);
     return {
@@ -164,12 +174,20 @@
       hint:"流量は流速と断面積の積なので D⁴/L に比例します。比を満たす最小の組を探し、同じ倍率で拡大します。レイノルズ数の計算では長さの単位をそろえます。",
       why:"同じ圧力差で管径を増すと、層流の流量とレイノルズ数は異なるべきで増加します。圧力差と管径を保って各管を 2 倍に延ばすと、流量比とレイノルズ数はどうなりますか。",
       axes:length.map((l,j)=>({label:["A","B","C"][j]+"（mm）",choices:[1,2,3,4],start:2})),
-      gesture:"3 本の並列管で中心線から上下に管壁を広げます。図では長さをそろえ、実際の長さを左に表示します。通液後に層流を仮定した Re が右に現れます。",
+      gesture:"下のゲージを管口にドラッグして内径を選びます。管口を横になぞって複数の管を設定したり、管からゲージに引いたりできます。通液後は各管の流速分布と Re を比べます。",
       action:"3 本に流す",
       aim(x,y,_,g){
-        if(g.x<100||g.x>335)return null;
-        const i=pick((g.y-40)/60,3);
-        return [i,pick(Math.abs(y-40-i*60)/5.5-1,4)];
+        const pipe=x=>pick((x-80)/160,3),plug=x=>pick((x-60)/120,4);
+        if(g.y<134){
+          const i=pipe(g.x);
+          return [i,y>=134?plug(x):g.values[i]-1];
+        }
+        const d=plug(g.x),i=pipe(x);
+        // A deliberate sweep through the ports stamps several sockets.
+        // Sliding above their rims gives a reversible single-port preview.
+        if(!g.ports)g.ports=[];
+        if(Math.abs(y-64)<25&&Math.abs(x-45-160*i)<30)g.ports[i]=true;
+        return g.values.map((v,j)=>[j,(g.ports[j]||y<134&&i===j)?d:v-1]);
       },
       judge(ds){
         const r=flow(ds),laminar=r.every(v=>v[1]<2000);
@@ -177,29 +195,46 @@
           const sizes=ds.map(n=>n*d/ds[0]);
           return d>ds[0]&&sizes.every(x=>Number.isInteger(x)&&x<=4)&&valid(flow(sizes));
         });
-        return [ok,(!laminar?"層流の仮定で Re＝"+r.map(v=>F(v[1])).join("、")+"。少なくとも 1 本が上限を超え、この層流での流量は使えません。":"流量係数 "+r.map(z=>F(z[0])).join("、")+"（×π mL/s）。"+(ok?"比が正しく、使える最大の流量です。":!valid(r)?"管径の 4 乗をそれぞれの長さで割り、比を調べてください。":"比は合っています。全体をまだ拡大できます。"))];
+        return [ok,(!laminar?"層流の仮定で Re＝"+r.map(v=>v[1]).join("、")+"。少なくとも 1 本が上限を超え、この層流での流量は使えません。":"流量係数 "+r.map(z=>z[0]).join("、")+"（×π mL/s）。"+(ok?"比が正しく、使える最大の流量です。":!valid(r)?"管径の 4 乗をそれぞれの長さで割り、比を調べてください。":"比は合っています。全体をまだ拡大できます。"))];
       },
       motion:{ms:2950,labels:["圧力差ゼロから開始","管内の速度分布を比較","層流の条件を確認"]},
-      draw({L,A,R,W,C,blue,gold,mint,ink,dim,steel,bg,red},ds,tested,replay=1){
+      draw({L,P,R,W,C,blue,gold,mint,ink,dim,steel,bg,red},ds,tested,replay=1){
         const r=flow(ds),peak=Math.max(...ds.map((d,i)=>r[i][0]*4/(d*d)));
-        R(80,17,18,166,steel);R(326,17,18,166,steel);
         ds.forEach((d,i)=>{
-          const y=40+60*i,h=5.5*d,c=[blue,mint,gold][i],re=r[i][1]*(tested?replay:1);
-          R(98,y-h,228,2*h,c+"24",c,3);
-          L(103,y,321,y,dim,1.5,true);
-          for(const s of [-1,1])R(198,y+s*h-4,28,8,c,bg);
-          W(46,y,length[i]+" m",dim,17);
-          W(408,y,tested?F(re):"Ø "+d,tested&&re>=2000?red:c,18);
+          const x=45+160*i,y=64,h=5*d,c=[blue,mint,gold][i],re=r[i][1]*(tested?replay:1);
+          R(x-37,5,145,120,bg,steel,10);
+          W(x+35,19,"ABC"[i]+"   "+length[i]+" m",ink,17);
+          const tint=tested&&re>=2000?red:c;
+          C(x,y,28,steel,dim);C(x,y,h,bg,c,3);
+          L(x+29,y-h,x+100,y-h,c,2);L(x+29,y+h,x+100,y+h,c,2);
+          const cross=Math.min(4,h*.4);
+          L(x-cross,y,x+cross,y,dim,1.3);L(x,y-cross,x,y+cross,dim,1.3);
+          // Preserve exact half units at rest. A still-laminar replay
+          // reading must not round across the 2000 threshold.
+          const rounded=Math.round((re+1e-9)*10)/10,shown=re<2000&&rounded===2000?1999.9:rounded;
+          W(x+35,108,tested?"Re "+shown:"Ø "+d+" mm",tint,17);
           if(tested){
-            // Parabolic laminar profile, on a common scale. Red marks extrapolations.
-            const width=199*replay*r[i][0]*4/(d*d*peak);
-            for(const z of (d>1?[-.8,-.4,0,.4,.8]:[-.65,0,.65])){
-              const xx=111+width*(1-z*z),yy=y+h*z,tint=re>=2000?red:c;
-              if(re>=2000)L(111,yy,xx,yy,tint,1.6,true);
-              else A(111,yy,xx,yy,tint,d===1?1.5:2);
+            // The same speed scale applies to all profiles. Beyond the
+            // laminar limit the extrapolated profile is dashed in red.
+            const width=61*replay*r[i][0]*4/(d*d*peak);
+            const edge=z=>[x+33+width*(1-z*z),y+h*z];
+            if(re<2000)P(line(26,u=>edge(2*u-1)),tint,1.6,tint+"1a",true);
+            for(const z of (d>1?[-.65,0,.65]:[0])){
+              const [xx,yy]=edge(z);
+              L(x+33,yy,xx,yy,tint,1.65,re>=2000);
+              if(width>10&&re<2000){
+                const tip=Math.min(3,h*.36);
+                P([[xx-2*tip,yy-tip],[xx,yy],[xx-2*tip,yy+tip]],tint,1.3);
+              }
             }
-          }
+          }else L(x+34,y,x+97,y,steel,1.5,true);
         });
+        for(let d=1;d<=4;d++){
+          const x=33+120*(d-1);
+          R(x-26,137,106,55,bg,dim,9);C(x,164,22,steel,dim);
+          C(x,164,4.5*d,bg,ink,2);
+          W(x+51,164,d+" mm",ink,17);
+        }
       }
     };
   });
@@ -469,8 +504,13 @@
 
   kit.field("lens","前後の光点を両方鮮明に撮る",v=>{
     const [f,a,b,limit]=[[50,100,200,1.2],[50,100,300,1.25],[40,80,240,1]][v];
-    const images=[a,b].map(p=>f*p/(p-f)),X=q=>91+3.35*q;
+    const images=[a,b].map(p=>f*p/(p-f)),X=q=>23+4.28*q;
+    const polar=(angle,r)=>[84+r*Math.cos(angle),75+r*Math.sin(angle)];
+    const notch=i=>polar(rad(135+i*30),65);
     const blur=(q,d)=>images.map(z=>d*Math.abs(1-q/z));
+    // Round the reported diameter only. Compare unrounded circles to the
+    // physical limit, even on the nearest half-micrometre boundary.
+    const mm=w=>(Math.round(w*1000+1e-8)/1000).toFixed(3);
     const fits=spots=>spots.every(w=>w<=limit+1e-9);
     const maxD=Math.max(...range(1,10).filter(d=>range(50,100).some(q=>fits(blur(q,d)))));
     return {
@@ -478,37 +518,79 @@
       hint:"レンズの式で各像距離 q を求めます。レンズからフィルムまでが s なら、光束の断面の直径は開口径と |1−s/q| の積です。大きい方のぼけをなるべく小さくします。",
       why:"物体距離が異なると焦点の合う面も異なります。その間にフィルムを置くと両方を鮮明に近づけられます。物体距離が近いほど、使える最大開口径はどうなりますか。",
       axes:[{label:"フィルムまでの距離（mm）",choices:range(50,100),start:17,rail:true},{label:"開口径（mm）",choices:range(1,10),start:6,rail:true}],
-      gesture:"左のレンズで絞りを広げ、金色のフィルムを左右に動かします。試し撮りの後にフィルムでの光束の幅を比べます。縦方向は拡大表示です。",
+      gesture:"時計回りに絞りを開き、金色のフィルムで蛇腹を伸縮します。窓の間の ＋、− で 1 mm ずつ動かせます。数値を左右にドラッグしても微調整できます。立体図では上のレールで焦点を合わせます。",
       action:"両方を試し撮り",
-      aim(x,y,_,g){return g.x<168?[1,pick(Math.abs(y-100)/5-1,10)]:[0,pick((x-91)/3.35-50,51)]},
+      aim(x,y,_,g){
+        if(g.y>=145)return [0,pick((x-23)/4.28-50,51)];
+        // The focus wheel is a relative vernier. One tap is exactly 1 mm
+        // even on a small display, and dragging has six times the travel.
+        if(Math.abs(g.x-320)<=42){
+          const step=g.y<47?1:g.y>90?-1:0;
+          return [0,pick(g.values[0]-50+step+(x-g.x)/26,51)];
+        }
+        if(g.x>169||Math.hypot(g.x-84,g.y-75)<25)return null;
+        const dist=range(0,9).map(j=>{const [u,w]=notch(j);return (u-x)**2+(w-y)**2});
+        return [1,dist.indexOf(Math.min(...dist))];
+      },
       judge([q,d]){
         const spots=blur(q,d),ok=fits(spots)&&d===maxD;
-        return [ok,"2 つの直径 "+spots.map(w=>w.toFixed(3)).join("、")+" mm。"+(ok?"両方とも上限内で、開口径は最大です。":fits(spots)?"両方とも鮮明です。ぼけの大きい方の像面にフィルムを近づけ、絞りをさらに開けられます。":d>maxD?"この開口径では両方の光束が十分細くなる位置がありません。":"まずぼけの大きい方の像面に近づけてください。")];
+        return [ok,"2 つの直径 "+spots.map(mm).join("、")+" mm。"+(ok?"両方とも上限内で、開口径は最大です。":fits(spots)?"両方とも鮮明です。ぼけの大きい方の像面にフィルムを近づけ、絞りをさらに開けられます。":d>maxD?"この開口径では両方の光束が十分細くなる位置がありません。":"まずぼけの大きい方の像面に近づけてください。")];
       },
-      motion:{ms:3100,labels:["近い光点から見る","最初のぼけを記録","遠い光点を重ねる"]},
-      draw({L,C,R,W,P,blue,gold,mint,ink,bg,steel,dim},[q,d],tested,replay=1){
-        const x=X(q),h=d*5;
-        L(26,100,454,100,dim,1.5,true);
-        P(line(40,t=>[91+11*Math.cos(2*pi*t),100+69*Math.sin(2*pi*t)]),blue,2,blue+"20",true);
-        for(const j of [-1,1]){
-          const y=100+j*h;
-          R(71,j<0?23:y,14,77-h,steel);C(78,y,6,blue,ink);
+      motion:{ms:3300,labels:["近い光源から光が進む","近い光源の光点を記録","両方の光点を比べる"]},
+      draw({L,A,C,R,W,P,blue,gold,mint,ink,bg,steel,dim},[q,d],tested,replay=1){
+        // Lens face. The ring turns through 270°, shifting the tangent
+        // between neighboring iris blades as the clear diameter changes.
+        C(84,75,71,bg,steel,3);
+        const r=4.2*d;
+        for(let i=0;i<10;i++){
+          const u=pi*i/5,twist=Math.acos(r/54),inner=polar(u,r),rim=polar(u+twist,54);
+          P([inner,rim,...line(6,t=>polar(u+twist+pi*t/5,54)),...line(6,t=>polar(u+pi*(1-t)/5,r))],dim,.8,i%2?steel:"#2a425b",true);
+          L(...polar(rad(135+30*i),59),...polar(rad(135+30*i),69),dim,2);
         }
-        R(x-4,24,8,144,gold);
-        if(tested)images.forEach((s,i)=>{
-          const c=i?mint:blue,travel=clamp(2*replay-i,0,1),r=h*(1-q*travel/s);
-          if(travel>0)for(const j of [-1,1]){
-            L(91,100+j*h,X(q*travel),100+j*r,c,2.5);
-            if(travel===1&&s>q)L(x,100+j*r,X(s),100,c,1.5,true);
+        C(84,75,r,"#193c58",blue,2);
+        R(44,122,80,22,bg);
+        W(84,133,"Ø "+d+" mm",blue,17);
+        C(...notch(d-1),7,blue,ink);
+        // Cross-sections of the actual light cones as they reach the film.
+        const x=X(q);
+        for(const j of [-1,1]){
+          const zig=line(16,u=>[23+(x-23)*u,169+j*(Math.round(u*16)%2?17:24)]);
+          P(zig,steel,4.5);
+          L(23,169+j*14,x,169+j*14,dim,1.4);
+        }
+        L(23,169,x,169,steel,1.3,true);
+        R(18,145,10,48,blue);
+        R(x-4,145,8,48,gold);
+        for(const [i,s] of images.entries()){
+          const cx=235+170*i,c=i?mint:blue,travel=tested?clamp(2*replay-i,0,1):0;
+          C(cx,60,52,steel,c,2);
+          C(cx,60,49,bg);
+          const radius=d*(1-q*travel/s);
+          // Both loupes and the threshold reticle use the same fixed scale.
+          // A spot larger than the window is clipped at the circular border.
+          const size=29*Math.abs(radius)/limit;
+          if(travel>0){
+            for(const j of [-1,1])L(23,169+1.2*j*d,X(q*travel),169+j*1.2*radius,c,2);
+            C(cx,60,Math.min(48,size),c+"5e",size>48?"none":c,2.4);
+            if(size>48)for(const j of [-1,1])A(cx+j*34,60,cx+j*47,60,c,1.7);
+            C(cx,60,1.6,c);
           }
-          if(travel===1){
-            L(x+12*i-6,100+r,x+12*i-6,100-r,c,6);
-            C(x+12*i-6,100,2,c);
-            W(173,19+22*i,(Math.abs(r)/5).toFixed(3)+" mm",c,17);
+          for(let j=0;j<12;j++){
+            P(line(4,t=>[cx+29*Math.cos(pi*(j+.53*t)/6),60+29*Math.sin(pi*(j+.53*t)/6)]),gold,2);
           }
-          if(q*travel>=s||travel===1)C(X(s),100,4,c,bg);
-        });
-        W(90,181,"Ø "+d,blue,17);W(x,182,q+" mm",ink,17);
+          for(const j of [-1,1])L(cx,60+48*j,cx,60+37*j,dim,1.5);
+          W(cx,127,(travel===1?mm(Math.abs(radius)):"?")+" mm",c,17);
+        }
+        R(292,5,56,135,bg,gold,8);
+        for(const j of [-1,1]){
+          const y=j<0?25:118,c=(j<0?q<100:q>50)?gold:dim;
+          R(296,y-16,48,32,steel,"none",5);
+          L(311,y,329,y,c,3.2);
+          if(j<0)L(320,y-9,320,y+9,c,3.2);
+        }
+        W(320,59,q,gold,19);W(320,82,"mm",ink,17);
+        for(let m=50;m<=100;m+=5)L(X(m),189,X(m),m%10?194:198,dim,1.6);
+        C(x,169,7,gold,bg);
       }
     };
   });
@@ -571,52 +653,80 @@
 
   kit.field("optical-instruments","顕微鏡の中間像を調整する",v=>{
     const [fo,fe,goal]=[[10,25,50],[12,20,75],[8,50,20]][v];
+    const focus=j=>[415+47*Math.cos(rad(135+27*j)),97+47*Math.sin(rad(135+27*j))];
     const optics=(extra,l)=>{
       const mag=fo/extra,q=fo*(mag+1);
       return [q,l-q,mag*250/fe];
     };
     return {
-      prompt:"複式顕微鏡の対物レンズと接眼レンズの焦点距離は順に "+fo+"、"+fe+" mm です。標本は対物レンズの焦点より外にあります。明視距離を 250 mm とし、平行に出射するようにしてください。総合角倍率の目標は "+goal+" 倍です。",
+      prompt:"複式顕微鏡の対物レンズと接眼レンズの焦点距離は順に "+fo+"、"+fe+" mm です。平面鏡二枚で光路を折り返し、レンズ間の距離は光路に沿って測ります。明視の距離は 250 mm とし、光が平行に出るように調整してください。総合角倍率の大きさは "+goal+" 倍です。",
       hint:"平行に出射するとき、中間像は接眼レンズの前焦点面にあり、接眼倍率は 250 を接眼レンズの焦点距離で割った値です。必要な対物倍率を求め、レンズの式で標本と中間像の位置を探します。",
       why:"接眼レンズは虫眼鏡のように対物レンズが作った実像を観察します。焦点距離の短い接眼レンズに替えたとき、鏡筒の長さを再調整するのはなぜですか。",
-      axes:[{label:"前焦点から標本まで（mm）",choices:range(1,6,.5),start:6,rail:true},{label:"レンズの間隔（mm）",choices:range(64,120),start:11,rail:true}],
-      gesture:"左下の微動ねじで物体距離を変え、金色の接眼レンズを左右に動かして鏡筒の長さを変えます。観察後に中間像を金色の破線の焦点面と比べます。",
+      axes:[{label:"前焦点から標本まで（mm）",choices:range(1,6,.5),start:6,rail:true},{label:"光路に沿ったレンズ間隔（mm）",choices:range(64,120),start:11,rail:true}],
+      gesture:"青いダイヤルで標本を微調整し、金色の二枚鏡を左右に動かして光路を伸縮します。鏡を 1 mm 動かすとレンズ間の距離は 2 mm 変わります。像点と金色の破線を比べます。",
       action:"標本を観察",
       aim(x,y,_,g){
-        if(g.x<218&&g.y>=140)return [0,pick((x-39)/15,11)];
-        return g.x>218?[1,pick((x-80)/3-64,57)]:null;
+        if(g.x>=354){
+          const dist=range(0,10).map(j=>{const [u,w]=focus(j);return (x-u)**2+(y-w)**2});
+          return [0,dist.indexOf(Math.min(...dist))];
+        }
+        if(g.x<135)return null;
+        if(g.y>=167){
+          const bump=g.x<210?-1:g.x>295?1:0;
+          return [1,pick(g.values[1]-64+bump+(x-g.x)/14,57)];
+        }
+        if(g.first)g.nearGrip=g.x>=90+2.2*(g.values[1]-20)+12&&Math.abs(g.y-98)<37;
+        return [1,pick((x-90-(g.nearGrip?26:0))/2.2-44,57)];
       },
       judge([e,l]){
         const [q,r,m]=optics(e,l),ok=Math.abs(r-fe)+Math.abs(m-goal)<1e-8;
-        return [ok,"対物倍率 "+F(fo/e)+"、像距離 "+F(q)+" mm。"+(ok?"中間像が接眼レンズの前焦点面にあります。総合倍率 "+goal+"。":Math.abs(m-goal)>1e-8?"まず微動ねじで必要な対物倍率に合わせてください。":r<=0?"接眼レンズが中間像の手前にあります。鏡筒を延ばしてください。":"倍率の条件は合いました。中間像と接眼レンズを焦点距離だけ離してください。")];
+        return [ok,"対物倍率 "+F(fo/e)+"、像距離 "+F(q)+" mm。"+(ok?"中間像が接眼レンズの前焦点面にあります。総合倍率 "+goal+"。":Math.abs(m-goal)>1e-8?"まず青いダイヤルで標本の位置を調整し、必要な対物レンズの倍率を求めます。":r<=0?"接眼レンズが中間像の手前にあります。鏡筒を延ばしてください。":"倍率の条件は合いました。中間像と接眼レンズを焦点距離だけ離してください。")];
       },
       motion:{ms:3300,labels:["標本から光が出る","対物レンズの像を追う","射出方向を確認"]},
-      draw({L,A,C,R,P,W,blue,gold,steel,bg,ink,mint,dim},[e,l],tested,replay=1){
-        const [q,r]=optics(e,l),eye=80+3*l,obj=80-3*(fo+e),p=80+3*q;
-        L(14,78,462,78,dim,1.5,true);
-        for(const [x,c] of [[80,blue],[eye,gold]])P(line(30,t=>[x+8*Math.cos(2*pi*t),78+55*Math.sin(2*pi*t)]),c,2,c+"20",true);
-        L(eye-3*fe,19,eye-3*fe,140,gold,2,true);
-        A(obj,78,obj,74.5,blue,2);L(obj,84,obj,128,dim,4);
-        L(80-3*fo,64,80-3*fo,94,blue,1.6,true);
-        if(tested){
-          const h=3.5*fo/e,head=obj+(461-obj)*replay;
-          for(const y of [74.5,78,87]){
-            const input=clamp((head-obj)/(80-obj),0,1);
-            L(obj,74.5,Math.min(80,head),74.5+(y-74.5)*input,mint,1.8);
-            if(head<=80)continue;
-            const slope=(78+h-y)/(3*q),end=Math.min(eye,head),height=y+(end-80)*slope;
-            L(80,y,end,height,mint,1.8);
-            if(head>eye){
-              const out=slope-(height-78)/(3*fe);
-              L(eye,height,head,height+(head-eye)*out,mint,1.8);
-            }
-          }
-          if(r>0&&head>=p)A(p,78,p,78+h,mint,3);
+      draw({L,C,R,P,W,blue,gold,steel,bg,ink,mint,dim},[e,l],tested,replay=1){
+        const [q]=optics(e,l),D=4.4,span=20*D,length=D*l,arm=(length-span)/2;
+        const x=90+arm,object=D*(fo+e),ref=D*(l-fe);
+        // Unfold the two 45° flats for paraxial propagation. z measures
+        // distance along the optical axis, h is the transverse coordinate.
+        // Each ray meets the two physical mirrors at a different point.
+        const at=(z,h=0)=>z<=arm+h?[90+z,54+h]:z<=arm+span-h?[x+h,54+z-arm]:[90+length-z,142-h];
+        R(x+23,47,7,102,steel);R(x+16,76,21,44,gold,bg,6);
+        for(const y of [89,98,107])L(x+21,y,x+32,y,bg,2);
+        for(const s of [-1,1]){
+          const y=s<0?54:142;
+          L(x-21,y+21*s,x+21,y-21*s,steel,9);
+          L(x-22,y+22*s,x+22,y-22*s,gold,2.6);
+          L(11,y,x,y,dim,1.3,true);
+          P(line(28,t=>[90+7*Math.cos(2*pi*t),y+37*Math.sin(2*pi*t)]),s<0?blue:gold,2,(s<0?blue:gold)+"20",true);
         }
-        R(27,153,175,25,steel,dim);
-        for(let i=0;i<=10;i++)L(39+15*i,155,44+15*i,176,dim,1.5);
-        R(33+(e-1)*30,148,12,35,blue,ink);
-        W(337,168,l+" mm",gold,18);
+        L(x,54,x,142,dim,1.4,true);
+        for(let k=-24;k<24;k+=6)L(...at(ref,k),...at(ref,k+3),gold,2);
+        L(90-D*fo,42,90-D*fo,66,blue,1.7,true);
+        L(90-object,57,90-object,83,blue,4);C(90-object,51.9,3.4,blue,ink);
+        if(tested){
+          const head=-object+(length+79+object)*replay,h=2.1*fo/e;
+          for(const y of [-3,0,3]){
+            const slope=(h-y)/(D*q),first=(arm+y)/(1-slope),last=(arm+span-y)/(1+slope);
+            const height=z=>z<=0?-2.1+(y+2.1)*(z+object)/object:y+z*slope-Math.max(0,z-length)*(y+length*slope)/(D*fe);
+            const steps=[-object,0,first,last,length].filter(d=>d<head);
+            if(steps.length)P([...steps,head].map(z=>at(z,height(z))),mint,1.8);
+          }
+          if(q<l&&head>=D*q){
+            P(line(24,u=>at(D*q,h*u)),blue,2);
+            C(...at(D*q,h),4,mint,bg);
+          }
+        }
+        C(415,97,55,bg,steel,4);C(415,97,37,"none",steel,2);
+        for(let j=0;j<=10;j++)C(...focus(j),2.6,dim);
+        C(...focus(2*e-2),7,blue,ink);
+        W(415,84,"Δu",blue,18);W(415,108,e+" mm",ink,17);
+        W(413,18,tested&&replay===1?"δ "+F(+(q-l+fe).toFixed(6))+" mm":"δ ? mm",mint,17);
+        W(252,183,l+" mm",gold,18);
+        for(const j of [-1,1]){
+          const x=252+j*64;
+          R(x-18,169,36,28,steel,"none",5);L(x-7,183,x+7,183,gold,2.4);
+          if(j>0)L(x,176,x,190,gold,2.4);
+        }
       }
     };
   });
@@ -916,7 +1026,7 @@
       motion:{ms:3000,labels:["高温端から測る","接触面の両側を比較","2 本目の端まで測る"]},
       draw({L,C,R,W,P,blue,gold,steel,dim,bg,mint,ink},[k,r],tested,replay=1){
         L(41,22,41,148,dim,2);L(41,148,437,148,steel,2);
-        for(let j=0;j<=20;j+=5)L(X(j),20,X(j),145,steel,1,true);
+        for(let j=0;j<=20;j+=5)L(X(j),28,X(j),145,steel,1,true);
         if(tested){
           const y=Y(profile(k,r,10)),z=Y(profile(k,r,10,true));
           const x=20*replay,stop=Math.min(10,x),temp=profile(k,r,x,x>=10);
@@ -950,23 +1060,37 @@
       hint:"全高は縦の振幅の 2 倍です。右端では θ＝0 なので、まず φ の余弦を確認します。角度が少し増えると余弦は増えますか、減りますか。",
       why:"同じだ円でも進む向きが異なる場合があります。両軸の位相を 90° ずつ増やすと、閉じた軌跡と光ペンの始点はどう変わりますか。",
       axes:[{label:"縦の振幅（mm）",choices:range(1,8),start:2,rail:true},{label:"位相 φ（°）",choices:range(0,330,30),start:1,rail:true}],
-      gesture:"左のクランクを半径方向に伸ばし、反時計回りに回して位相を変えます。描いた後に金色の点で始点と向きを確認します。",
+      gesture:"左図の山を左に動かすと位相が進み、上に引くと振幅が増します。白抜き丸の谷を上下に動かすと振幅だけが変わります。描画後に右図の矢印で描き始めの向きを判断します。",
       action:"1 周描く",
       aim(x,y,_,g){
-        if(g.x>218)return null;
-        const dx=x-108,dy=100-y;
-        return [[0,pick(Math.hypot(dx,dy)/10-1,8)],[1,(Math.round(Math.atan2(dy,dx)*6/pi)+12)%12]];
+        if(g.x>230||g.y<24||g.y>177)return null;
+        if(g.y>100)return [0,pick((y-100)/8.5-1,8)];
+        return [[0,pick((100-y)/8.5-1,8)],[1,pick((218-x)/16,13)%12]];
       },
       judge([b,d]){
         const [,h]=point(b,d,0),up=-Math.sin(rad(d)),ok=height===2*b&&Math.abs(y-h)<1e-8&&(rising?up>0:up<0);
-        return [ok,"全高 "+2*b+" mm、始点 y＝"+F(+h.toFixed(4))+" mm。"+(ok?"軌跡と向きが合いました。":height!==2*b?"まず腕の長さを調整してください。":Math.abs(y-h)>1e-8?"高さは合いました。クランクを回して始点を合わせてください。":"始点は合っています。位相を水平軸に対して反転してみてください。")];
+        return [ok,"全高 "+2*b+" mm、始点 y＝"+F(+h.toFixed(4))+" mm。"+(ok?"軌跡と向きが合いました。":height!==2*b?"左図の山と谷の高低差から振幅を確かめてください。":Math.abs(y-h)>1e-8?"全高は合っています。山を左右に移し、右図の描き始めの位置を観察してください。":"始点は合っています。波形の中で同じ高さを逆の傾きで通るもう一つの位置を探してください。")];
       },
-      motion:{ms:3300,labels:["右端から出発","左端の位置を確認","始点と進む向きを比較"]},
-      draw({L,P,A,C,W,blue,gold,mint,bg,ink,dim,steel},[b,d],tested,replay=1){
-        const q=rad(d),x=108+10*b*Math.cos(q),y0=100-10*b*Math.sin(q);
-        for(let j=2;j<=8;j+=2)C(108,100,j*10,"none",steel,1.5);
-        for(let j=0;j<12;j++)C(108+81*Math.cos(j*pi/6),100-81*Math.sin(j*pi/6),3,dim);
-        L(25,100,191,100,dim,1.5);L(108,100,x,y0,blue,5);C(x,y0,7,blue,ink);
+      motion:{ms:3600,labels:["両軸の初期値を同時に読む","左端の位置を確認","始点と進む向きを比較"]},
+      draw({L,P,A,C,W,R,blue,gold,mint,bg,ink,dim,steel},[b,d],tested,replay=1){
+        const q=rad(d),X=t=>26+192*t,Y=v=>100-8.5*v,at=f=>point(b,d,2*pi*f);
+        const crest=218-16*(d/30),trough=218-16*((d/30+6)%12);
+        R(17,24,210,152,bg,steel,6);
+        for(let j=0;j<=12;j++)L(X(j/12),27,X(j/12),173,steel,j%3?1:1.8);
+        for(const j of [-4,0,4])L(20,Y(j),224,Y(j),j?steel:dim,1.5,!j);
+        P(line(96,f=>[X(f),Y(at(f)[0])]),blue,4);
+        P(line(96,f=>[X(f),Y(at(f)[1])]),gold,2.6);
+        C(crest,Y(b),6.6,gold,bg);
+        C(trough,Y(-b),6.6,bg,gold,3);
+        W(27,13,"x",blue,17);W(218,13,"y",gold,17);
+        W(122,13,"B "+b+" mm · φ "+d+"°",ink,17);
+        W(31,187,"0°",dim,17);W(210,187,"360°",dim,17);
+        A(57,187,172,187,dim,1.7);
+        if(tested){
+          const xy=at(replay),u=X(replay);
+          L(u,25,u,175,mint,1.8);
+          for(const i of [0,1])C(u,Y(xy[i]),i?4:5,i?gold:blue,bg);
+        }
         L(233,100,451,100,dim,1.5);L(342,15,342,185,dim,1.5);
         for(const i of [-1,1])L(237,100+i*5*height,447,100+i*5*height,steel,2,true);
         const pos=t=>{const [u,z]=point(b,d,t);return [342+10*u,100-10*z]};

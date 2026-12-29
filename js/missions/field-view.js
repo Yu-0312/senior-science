@@ -266,6 +266,39 @@
     const log=el("details","field-history",side);
     const journal=el("summary","",log);
     const rows=el("div","field-observations",log);
+    const old=teacher?null:F.previous(id,v);
+    if(old){
+      const archive=el("details","field-history field-prior",side);
+      el("summary","",archive,"舊版實測條件");
+      const snapshots=el("div","field-observations",archive);
+      let loaded=false;
+      archive.ontoggle=async()=>{
+        if(!archive.open||loaded)return;
+        loaded=true;
+        snapshots.textContent="讀取中…";
+        try{
+          await kit.spatial.load("js/missions/field-prior.js");
+          if(!archive.isConnected)return;
+          const previous=F.describePrevious(id,v,old);
+          snapshots.replaceChildren();
+          if(!previous?.entries.length){
+            snapshots.textContent="找不到可讀取的舊版實測。";
+            return;
+          }
+          el("strong","",snapshots,previous.title);
+          el("p","",snapshots,"題目已更新。以下是舊版條件，進度分開計算。");
+          for(const item of previous.entries){
+            const entry=el("p","field-row",snapshots);
+            if(item.solved)el("strong","",entry,"舊版達標"+" · ");
+            if(item.pinned)el("strong","",entry,"保留對照"+" · ");
+            entry.append(item.text);
+          }
+        }catch{
+          loaded=false;
+          snapshots.textContent="舊版紀錄仍在這部裝置。請重新展開再試。";
+        }
+      };
+    }
     const exportLink=button(log,"link","複製實驗紀錄",copyLog,"field-copy");
     const fallback=el("textarea","",log);
     fallback.hidden=true;fallback.readOnly=true;fallback.rows=6;
@@ -273,14 +306,28 @@
     const demo=teacher?F.pair(spec):null;
     const player=spec.motion?playback(ui,bench,spec.motion,t=>draw(s.pick,true,t)):null;
     if(player)apparatus.after(player.box);
-    // On phones a solid, its camera controls and the adjustable dials
-    // can span two screens. Put the actual reading next to the model.
+    // On a phone the replay, camera and dials together can fill a screen.
+    // Keep the test action and its reading next to either instrument.
     const small=matchMedia("(max-width:810px)");
+    function actionLabel(measured){
+      // Share the heading line with a short repeat action on phones.
+      // Its full experimental meaning stays in the accessible name.
+      const compact=measured&&small.matches;
+      const title=measured?(compact?"重測":"再試一次")+" · "+spec.action:spec.action;
+      test.textContent=compact?"重測":title;
+      test.classList.toggle("field-retest",compact);
+      if(compact)test.setAttribute("aria-label",title);
+      else test.removeAttribute("aria-label");
+    }
     function dock(){
+      actionLabel(tested(s));
       if(!detailsExplicit)showData(figure.hidden&&!small.matches&&!teacher);
-      if(small.matches&&apparatus.classList.contains("with-model")){
-        if(result.parentElement!==bench)apparatus.after(result);
-      }else if(result.parentElement!==side)side.prepend(result);
+      if(small.matches){
+        if(test.parentElement!==bench)apparatus.after(test,result);
+      }else if(test.parentElement!==measurement){
+        measurement.append(test);
+        side.prepend(result);
+      }
     }
     small.addEventListener("change",dock);
     const space=F.instrument({ui,lab,info,v,spec,apparatus,control,figure,fields,magnify,
@@ -751,7 +798,7 @@
       verdict.textContent=success?"符合條件":was?"這次讀到什麼？":s.pin?"接下來會怎樣？":"";
       note.textContent=was?outcome.note:s.pin?
         (changed.length?changed.join("  ·  "):"保留這組條件，再做一次試驗。"):spec.gesture;
-      test.textContent=was?"再試一次"+" · "+spec.action:spec.action;
+      actionLabel(was);
       decisions.hidden=!was;
       pin.textContent=same(s.pin,s.pick)?"取消保留":"保留對照";
       pin.setAttribute("aria-pressed",String(same(s.pin,s.pick)));
@@ -788,6 +835,7 @@
       relayPoint();
     }
     lens.hidden=true;
+    dock();
     status();
     if(teacher)stepTo(step);else refresh();
     space?.start();

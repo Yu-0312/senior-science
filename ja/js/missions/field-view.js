@@ -266,6 +266,39 @@
     const log=el("details","field-history",side);
     const journal=el("summary","",log);
     const rows=el("div","field-observations",log);
+    const old=teacher?null:F.previous(id,v);
+    if(old){
+      const archive=el("details","field-history field-prior",side);
+      el("summary","",archive,"旧版の測定条件");
+      const snapshots=el("div","field-observations",archive);
+      let loaded=false;
+      archive.ontoggle=async()=>{
+        if(!archive.open||loaded)return;
+        loaded=true;
+        snapshots.textContent="読み込み中…";
+        try{
+          await kit.spatial.load("js/missions/field-prior.js");
+          if(!archive.isConnected)return;
+          const previous=F.describePrevious(id,v,old);
+          snapshots.replaceChildren();
+          if(!previous?.entries.length){
+            snapshots.textContent="読み取れる旧版の測定記録が見つかりません。";
+            return;
+          }
+          el("strong","",snapshots,previous.title);
+          el("p","",snapshots,"課題が変わりました。以下は旧版の条件です。進捗は別々に記録します。");
+          for(const item of previous.entries){
+            const entry=el("p","field-row",snapshots);
+            if(item.solved)el("strong","",entry,"旧版で達成"+" · ");
+            if(item.pinned)el("strong","",entry,"比較用に残す"+" · ");
+            entry.append(item.text);
+          }
+        }catch{
+          loaded=false;
+          snapshots.textContent="この端末に旧版の記録は残っています。もう一度開いてください。";
+        }
+      };
+    }
     const exportLink=button(log,"link","実験記録をコピー",copyLog,"field-copy");
     const fallback=el("textarea","",log);
     fallback.hidden=true;fallback.readOnly=true;fallback.rows=6;
@@ -273,14 +306,28 @@
     const demo=teacher?F.pair(spec):null;
     const player=spec.motion?playback(ui,bench,spec.motion,t=>draw(s.pick,true,t)):null;
     if(player)apparatus.after(player.box);
-    // On phones a solid, its camera controls and the adjustable dials
-    // can span two screens. Put the actual reading next to the model.
+    // On a phone the replay, camera and dials together can fill a screen.
+    // Keep the test action and its reading next to either instrument.
     const small=matchMedia("(max-width:810px)");
+    function actionLabel(measured){
+      // Share the heading line with a short repeat action on phones.
+      // Its full experimental meaning stays in the accessible name.
+      const compact=measured&&small.matches;
+      const title=measured?(compact?"再測定":"もう一度試そう")+" · "+spec.action:spec.action;
+      test.textContent=compact?"再測定":title;
+      test.classList.toggle("field-retest",compact);
+      if(compact)test.setAttribute("aria-label",title);
+      else test.removeAttribute("aria-label");
+    }
     function dock(){
+      actionLabel(tested(s));
       if(!detailsExplicit)showData(figure.hidden&&!small.matches&&!teacher);
-      if(small.matches&&apparatus.classList.contains("with-model")){
-        if(result.parentElement!==bench)apparatus.after(result);
-      }else if(result.parentElement!==side)side.prepend(result);
+      if(small.matches){
+        if(test.parentElement!==bench)apparatus.after(test,result);
+      }else if(test.parentElement!==measurement){
+        measurement.append(test);
+        side.prepend(result);
+      }
     }
     small.addEventListener("change",dock);
     const space=F.instrument({ui,lab,info,v,spec,apparatus,control,figure,fields,magnify,
@@ -751,7 +798,7 @@
       verdict.textContent=success?"条件を満たしました":was?"何が分かったかな？":s.pin?"次はどうなる？":"";
       note.textContent=was?outcome.note:s.pin?
         (changed.length?changed.join("  ·  "):"この条件を残して、もう一度試してみてください。"):spec.gesture;
-      test.textContent=was?"もう一度試そう"+" · "+spec.action:spec.action;
+      actionLabel(was);
       decisions.hidden=!was;
       pin.textContent=same(s.pin,s.pick)?"固定を解除":"比較用に残す";
       pin.setAttribute("aria-pressed",String(same(s.pin,s.pick)));
@@ -788,6 +835,7 @@
       relayPoint();
     }
     lens.hidden=true;
+    dock();
     status();
     if(teacher)stepTo(step);else refresh();
     space?.start();

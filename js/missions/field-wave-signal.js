@@ -95,7 +95,7 @@
         }
         if(tested)L(347,18,347,y(drop),mint,2);
         C(347,y(drop),8,ink,bg);
-        if(tested)W(202,49,F(elapsed)+" s",mint,17);
+        if(tested)W(185,49,F(elapsed)+" s",mint,17);
       }
     };
   });
@@ -383,10 +383,17 @@
       why:"音源運動改變相鄰波峰的距離。過站後若希望聽到的頻率保持不變，發射端要朝哪個方向換頻？",
       axes:[{label:"車速（m/s）",choices:range(0,85,8.5),rail:true,start:3},
         {label:"離站發射（Hz）",choices:range(300,700,10),rail:true,start:5}],
-      gesture:"左右拖上方音箱車，金線表示一秒路程。下方拖動頻譜的發射峰。",
+      gesture:"拖音箱車或軌道金點，設定 1 s 的路程。沿下方頻譜拖藍峰改離站發射頻率，試車後讀進站和離站的收音。",
       action:"模擬過站",
       aim(x,y,values,g){
-        return g.y<109?[0,pick((x-65)/34,11)]:[1,pick((x-39)/10,41)];
+        if(g.y>=109)return [1,pick((x-119)/8,41)];
+        const u=g.values[0];
+        // The truck moves during replay. A drag from either view is
+        // relative to the speed setting, not to the truck's last position.
+        if(g.y>43&&g.y<89&&[65+4*u,240+2*u].some(p=>Math.abs(g.x-p)<41)){
+          return [0,pick(u/8.5+(x-g.x)/34,11)];
+        }
+        return [0,pick((x-65)/34,11)];
       },
       judge([speed,f]){
         const [before,after]=output(speed,f),match=Math.abs(before-heard)<1e-7,ok=match&&Math.abs(after-target)<1e-7;
@@ -398,6 +405,7 @@
         const x=tested?256+4*speed*elapsed:81+4*speed;
         L(20,93,460,93,dim,3);
         for(let j=0;j<=10;j++)L(65+34*j,94,65+34*j,102,dim,1);
+        C(65+4*speed,96,6,gold,bg);
         if(tested){
           L(240,49,240,91,dim,3);R(232,35,16,26,dim);
           const dir=elapsed<0?1:-1,tx=elapsed<0?emitted:f;
@@ -419,17 +427,17 @@
         W(231,17,speed+" m/s",ink,17);
         if(!tested){L(463,49,463,91,dim,3);R(455,35,16,26,dim)}
         else R(232,35,16,24,dim,bg);
-        const tx=tested&&replay<.5?emitted:f,bin=h=>tested?39+.8*(h-200):39+h-300;
+        const tx=tested&&replay<.5?emitted:f,bin=h=>39+.8*(h-200);
         const px=bin(tx);
-        for(let j=0;j<=40;j++)L(39+10*j,151,39+10*j,j%5?155:161,dim,1);
+        for(let j=0;j<=50;j++)L(39+8*j,151,39+8*j,j%5?155:161,j<10?steel:dim,1);
         L(39,150,439,150,steel,3);
         P([[px-9,150],[px,113],[px+9,150]],blue,2,blue,true);
         W(241,180,tx+" Hz",blue,18);
         if(tested){
           const [a,b]=output(speed,f);
-          L(bin(a),111,bin(a),150,gold,4);C(bin(a),111,4,gold,bg);W(90,180,"→ "+F(a),gold,17);
+          L(bin(a),111,bin(a),150,gold,4);C(bin(a),111,4,gold,bg);W(90,180,"→ "+F(a)+" Hz",gold,17);
           if(replay>.5){
-            L(bin(b),126,bin(b),150,mint,3);C(bin(b),126,4,mint,bg);W(389,180,"← "+F(b),mint,17);
+            L(bin(b),126,bin(b),150,mint,3);C(bin(b),126,4,mint,bg);W(389,180,"← "+F(b)+" Hz",mint,17);
           }
         }
       }
@@ -754,7 +762,7 @@
         const head=tested?14+295*replay:78;
         L(14,100,Math.min(78,head),100,ink,3);
         const panel=angle=>110-9.5*angle;
-        R(313,6,160,185,bg,dim);
+        R(300,5,176,186,bg,dim);
         for(let i=-7;i<=7;i++)L(320,panel(i),330,panel(i),dim,1);
         L(326,panel(0),461,panel(0),steel,1.5,true);
         L(332,panel(target),461,panel(target),mint,1.5,true);
@@ -773,7 +781,7 @@
               const h=panel(head>=309?angle:component),x=372+42*i;
               L(x-14,h,x+14,h,c,1.5);C(x,h,6,c,ink);
               const degrees=Math.round(100*(head>=309?angle:component))/100;
-              W(i?433:351,18,(i?"δB ":"δR ")+F(degrees)+"°",c,17);
+              W(i?432:344,21,(i?"δB ":"δR ")+F(degrees)+"°",c,17);
             }
           }
         }
@@ -1007,10 +1015,14 @@
       why:"連接件在意的是兩端的相對運動，絕對振幅大未必需要很大的伸縮量。若兩棟樓完全同步移動，橋和立管會一起不受力嗎？",
       axes:[{label:"立管單側（mm）",choices:range(0,18),rail:true,start:2},
         {label:"吊橋單側（mm）",choices:range(0,18),rail:true,start:4}],
-      gesture:"向右拉開藍色立管接頭和金色橋接頭。試震後看紅色超限處，綠色表示行程足夠。",
+      gesture:"在右圖拖白角框住整圈。橫軸是立管、縱軸是橋的位移差大小，每小格 1 mm。試震後紅刻線表示曾經超限。",
       action:"模擬地震",
-      aim(x,y,values,g){
-        return g.x<208?[0,pick((x-39)/7,19)]:[1,pick((x-229)/7,19)];
+      aim(x,y,_,g){
+        if(g.x<269||g.y<15||g.y>185)return null;
+        const p=pick((x-304)/7.5,19),q=pick((168-y)/7.5,19);
+        if(g.x<290)return [1,q];
+        if(g.y>=180)return [0,p];
+        return [[0,p],[1,q]];
       },
       judge([p,q]){
         const small=!enough(p,0)||!enough(q,1);
@@ -1020,35 +1032,58 @@
       motion:{ms:3900,labels:["開始同頻震動","檢查兩端位移差","比較最大行程"]},
       draw({L,C,R,P,W,dim,steel,bg,blue,gold,ink,mint,red},[p,q],tested,replay=1){
         const phi=2*pi*replay;
-        const offsets=[g,a,b].map((n,i)=>tested?n*Math.sin(phi+rad([0,pa,pb][i])):0);
+        const at=z=>[g*Math.sin(z),a*Math.sin(z+rad(pa)),b*Math.sin(z+rad(pb))];
+        const offsets=tested?at(phi):[0,0,0];
         const [base,roof,far]=offsets.map(d=>1.5*d);
-        R(12+base,166,456,16,steel,dim);
-        for(const [i,x] of [132,380].entries()){
-          const top=i?far:roof,shift=y=>base+(top-base)*(166-y)/108;
-          const rect=(a,h,w,l,c,border)=>P([[a+shift(h),h],[a+w+shift(h),h],[a+w+shift(h+l),h+l],[a+shift(h+l),h+l]],border,1.5,c,true);
-          rect(x,58,70,108,steel,dim);R(x-6+top,52,82,8,dim);
-          for(let j=0;j<3;j++)for(let k=0;k<2;k++)rect(x+12+29*k,77+31*j,16,18,bg,steel);
-          W(x+35+top,30,i?"B":"A",ink,19);
-        }
-        P([[39+base,166],[39+base,128],[111+roof,128],[111+roof,56],[132+roof,56]],blue,5);
-        L(202+roof,62,379+far,62,dim,5);
-        P([[202+roof,44],[238+roof,60],[342+far,60],[379+far,44]],dim,2);
-        for(const [i,n] of [p,q].entries()){
-          const x=i?229:39,y=i?60:127,delta=Math.abs(offsets[i+1]-offsets[i]);
-          // Track the exact peak so far, even if a frame skips the extremum.
+        // Keep the exact maxima even when the play head skips an extremum.
+        const peaks=[0,1].map(i=>{
           const u=i?a:g,w=i?b:a,left=rad(i?pa:0),right=rad(i?pb:pa);
           const sine=w*Math.cos(right)-u*Math.cos(left),cosine=w*Math.sin(right)-u*Math.sin(left);
           const first=(Math.atan2(sine,cosine)+pi)%pi;
-          const peak=phi>=first?needs[i]:Math.max(Math.abs(cosine),delta);
-          const c=tested?peak<=n+1e-8?mint:red:i?gold:blue;
-          R(x-6,y-8,140,16,bg,dim);
-          L(x,y,x+n*7,y,c,6);C(x+7*n,y,7,c,ink);
-          if(tested){
-            const pos=x+7*peak;
-            L(pos,y-14,pos,y+14,c,3);C(x+7*delta,y+12,3,c,ink);
-          }
-          W(i?x+63:63,y-28,n+" mm",i?gold:blue,17);
+          return phi>=first?needs[i]:Math.max(Math.abs(cosine),Math.abs(offsets[i+1]-offsets[i]));
+        });
+        const limit=(i,n)=>tested?(peaks[i]<=n+1e-8?mint:red):(i?gold:blue);
+        R(14+base,163,240,9,steel,dim);W(132+base,185,"G",dim,17);
+        for(const [i,x] of [66,186].entries()){
+          const top=i?far:roof,shift=y=>base+(top-base)*(163-y)/102;
+          const rect=(a,h,w,l,c,border)=>P([[a+shift(h),h],[a+w+shift(h),h],[a+w+shift(h+l),h+l],[a+shift(h+l),h+l]],border,1.5,c,true);
+          rect(x,61,48,102,steel,dim);R(x-4+top,54,56,8,dim);
+          for(let j=0;j<3;j++)for(let k=0;k<2;k++)rect(x+7+20*k,75+30*j,13,18,bg,steel);
+          W(x+24+top,32,i?"B":"A",ink,19);
         }
+        P([[21+base,163],[21+base,116],[50+roof,116],[50+roof,58],[65+roof,58]],blue,5);
+        const joint=(21+base+50+roof)/2;
+        R(joint-6,110,12,12,limit(0,p),bg,2);
+        const a0=114+roof,b0=186+far,xm=(a0+b0)/2;
+        for(const x of [a0,b0])L(x,39,x,61,dim,3);
+        P(line(20,u=>[a0+(b0-a0)*u,39+60*u*(1-u)]),gold,2);
+        L(a0,61,b0,61,gold,5);
+        R(xm-6,55,12,12,limit(1,q),bg,2);
+        const X=n=>304+7.5*n,Y=n=>168-7.5*n;
+        W(373,14,"|B−A|   "+q+" mm",gold,17);W(373,187,"|A−G|   "+p+" mm",blue,17);
+        R(X(0),Y(18),135,135,bg,steel,0);
+        for(let n=0;n<=18;n++){
+          const d=n%3?3:7;
+          L(X(n),Y(0),X(n),Y(0)+d,dim,1.4);
+          L(X(0)-d,Y(n),X(0),Y(n),dim,1.4);
+          if(!n||n%3)continue;
+          L(X(n),Y(0),X(n),Y(18),steel,1);L(X(0),Y(n),X(18),Y(n),steel,1);
+        }
+        R(X(0),Y(q),7.5*p,7.5*q,mint+"19","none",0);
+        L(X(0),Y(0),X(p),Y(0),blue,3.5);L(X(p),Y(0),X(p),Y(q),blue,2.2);
+        L(X(0),Y(0),X(0),Y(q),gold,3.5);L(X(0),Y(q),X(p),Y(q),gold,2.2);
+        L(280,Y(q),297,Y(q),gold,2);R(273,Y(q)-6,13,12,gold,bg);
+        if(tested){
+          const point=u=>{
+            const [base,roof,far]=at(phi*u);
+            return [X(Math.abs(roof-base)),Y(Math.abs(far-roof))];
+          };
+          P(line(120,point),ink,2);
+          L(X(peaks[0]),165,X(peaks[0]),177,limit(0,p),3);
+          L(292,Y(peaks[1]),307,Y(peaks[1]),limit(1,q),3);
+          C(...point(1),4,mint,bg);
+        }
+        C(X(p),Y(q),7,"none",ink,3);
       }
     };
   });
@@ -1116,65 +1151,81 @@
     const illuminate=(angle,j)=>Math.round(100*50*Math.cos(rad(angle-columns[j]))**2)/100;
     const desired=[[[37.5,37.5],[0,37.5]],[[12.5,0],[50,37.5]],[[0,37.5],[37.5,0]]][v];
     return {
-      prompt:"四格各入射 100 格非偏振光。先過左、右兩列軸向 "+columns[0]+"°、"+columns[1]+"° 的理想偏振膜，再過上下兩排。旋轉兩排，重現右邊的亮度暗碼。",
+      prompt:"四格各入射 100 格非偏振光。先過左右兩列軸向 "+columns[0]+"°、"+columns[1]+"° 的理想偏振膜，再過兩條橫膜。每排挑一條，可用同款，重現中間的亮度暗碼。",
       hint:"非偏振光穿過第一層只剩一半。對同一排的兩個格子，分別算出第二層和左右兩軸的角差。",
       why:"同一片橫膜在兩列收到的偏振方向不同，因此可以形成圖案。若把整片窗翻過來，從另一側照入非偏振光，圖案亮度會改變嗎？",
-      axes:[{label:"上排（°）",choices:range(0,150,30)},{label:"下排（°）",choices:range(0,150,30)}],
-      gesture:"點左窗的上排或下排，每點一次轉 30°。左窗顯示兩層軸線，試照後比對右方目標。",
+      axes:[{label:"上排橫膜（°）",choices:range(0,150,30),start:2},{label:"下排橫膜（°）",choices:range(0,150,30),start:2}],
+      gesture:"從右邊取一款膜，拖進左窗上排或下排。也能從整排拉向膜架換片。試照後逐格比對中間的目標。",
       action:"透光比對",
-      aim(x,y,values,g){
-        if(!g.first||x>252)return null;
-        const row=y<100?0:1;
-        return [row,(values[row]/30+1)%6];
+      aim(x,y,_,g){
+        // A strip belongs to the entire row. Crossing the divider while
+        // previewing a drop must restore the other row, even on a retouch.
+        const card=(u,w)=>2*pick((w-36)/64,3)+pick((u-357)/79,2);
+        const row=w=>Number(w>=100);
+        if(g.x<194){
+          const i=row(g.y);
+          return [i,x>317?card(x,y):g.values[i]/30];
+        }
+        if(g.x<=317)return null;
+        const chosen=card(g.x,g.y);
+        return g.values.map((a,i)=>[i,x<194&&row(y)===i?chosen:a/30]);
       },
       judge(angles){
         const rows=angles.map(a=>[illuminate(a,0),illuminate(a,1)]);
         const matches=rows.map((r,i)=>r.every((x,j)=>x===desired[i][j]));
         return [matches.every(Boolean),"上排 "+rows[0].join(" / ")+"，下排 "+rows[1].join(" / ")+"。"+(matches.every(Boolean)?"四個亮度都吻合。":matches[0]?"保留上排，只調下排。":matches[1]?"保留下排，只調上排。":"先找最暗的一格。兩軸何時互相垂直？")];
       },
-      motion:{ms:3000,labels:["未偏振光入射","透過直欄偏振膜","疊上橫排偏振膜"]},
-      draw({L,R,W,C,steel,bg,ink,dim,gold,blue,mint},angles,tested,replay=1){
+      motion:{ms:3300,labels:["未偏振光入射","放下直欄偏振膜","插入整排橫膜"]},
+      draw({L,R,W,C,A,steel,bg,ink,dim,gold,blue,mint},angles,tested,replay=1){
+        const shade=value=>{
+          const n=Math.round(240*Math.sqrt(value/100));
+          return "rgb("+n+","+n+","+n+")";
+        };
+        const axis=(x,y,degrees,r,c,w)=>{
+          const dx=r*Math.cos(rad(degrees)),dy=-r*Math.sin(rad(degrees));
+          L(x-dx,y-dy,x+dx,y+dy,c,w);
+        };
+        const drop=clamp((replay-.06)/.35,0,1),insert=clamp((replay-.54)/.42,0,1);
+        R(195,11,115,178,bg,mint,6);
         for(let i=0;i<2;i++){
-          const y=57+86*i;
-          W(38,y,angles[i]+"°",gold,17);
+          const y=55+90*i,col=clamp((156*drop-90*i)/66,0,1);
+          R(7,y-39,177,78,bg,gold,7);
+          W(32,y,angles[i]+"°",gold,17);
           for(let j=0;j<2;j++){
-            const x=108+90*j,right=315+90*j;
-            const shade=value=>{
-              const tone=Math.round(240*Math.sqrt(value/100));
-              return "rgb("+tone+","+tone+","+tone+")";
-            };
-            const tile=(x,value)=>{
-              R(x-40,y-36,80,72,shade(value),dim,5);
-              W(x,y,value,value>=25?"#0b1523":"#ffffff",18);
-            };
-            tile(right,desired[i][j]);
-            if(tested){
-              const col=clamp((replay-.06)/.35,0,1),row=clamp((replay-.59)/.35,0,1);
-              const after=illuminate(angles[i],j);
-              R(x-40,y-36,80,72,shade(100),dim,0);
-              if(col>0)R(x-40,y-36,80*col,72,shade(50),"none",0);
-              if(row>0)R(x-40,y-36,80,72*row,shade(after),"none",0);
-              if(col>0&&col<1)L(x-40+80*col,y-36,x-40+80*col,y+36,blue,3);
-              else if(row>0&&row<1)L(x-40,y-36+72*row,x+40,y-36+72*row,gold,3);
-              if(col===0||(col===1&&!row)||row===1){
-                const value=!col?100:!row?50:after;
-                W(x,y,value,value>=25?"#0b1523":"#ffffff",18);
-              }else{
-                const axis=row>0?angles[i]:columns[j],dx=25*Math.cos(rad(axis)),dy=-25*Math.sin(rad(axis));
-                L(x-dx,y-dy,x+dx,y+dy,bg,3.5);L(x-dx,y-dy,x+dx,y+dy,row>0?gold:blue,2);
-              }
+            const x=85+64*j,target=226+53*j,goal=desired[i][j];
+            R(target-24,y-32,48,64,shade(goal),dim,4);
+            W(target,y,goal,goal>=25?"#0b1523":"#ffffff",17);
+            if(!tested){
+              R(x-29,y-33,58,66,steel,dim,4);
+              axis(x,y,columns[j],25,blue,6);
+              axis(x,y,angles[i],21,gold,3);
+              C(x,y,3,bg,ink);
+              continue;
             }
-            else{
-              R(x-40,y-36,80,72,steel,dim,5);
-              for(const [a,c] of [[columns[j],blue],[angles[i],gold]]){
-                const dx=29*Math.cos(rad(a)),dy=-29*Math.sin(rad(a));
-                L(x-dx,y-dy,x+dx,y+dy,c,c===gold?3:6);
-              }
-              C(x,y,4,bg,ink);
+            // A single strip enters from the right edge of both apertures.
+            const row=clamp((122*insert-64*(1-j))/58,0,1),after=illuminate(angles[i],j);
+            R(x-29,y-33,58,66,shade(100),dim,0);
+            if(col>0)R(x-29,y-33,58,66*col,shade(50),"none",0);
+            if(row>0)R(x+29-58*row,y-33,58*row,66,shade(after),"none",0);
+            if(col>0&&col<1)L(x-29,y-33+66*col,x+29,y-33+66*col,blue,3);
+            else if(row>0&&row<1)L(x+29-58*row,y-33,x+29-58*row,y+33,gold,3);
+            if(col===0||(col===1&&!row)||row===1){
+              const value=!col?100:!row?50:after;
+              W(x,y,value,value>=25?"#0b1523":"#ffffff",17);
             }
           }
         }
-        L(256,24,256,176,mint,2);
+        for(let n=0;n<6;n++){
+          const x=357+79*(n%2),y=36+64*Math.floor(n/2),a=n*30;
+          R(x-34,y-28,68,56,steel,dim,7);
+          axis(x,y-10,a,13,gold,3);
+          W(x,y+13,a+"°",ink,17);
+          for(let i=0;i<2;i++)if(angles[i]===a){
+            const r=y+(i?28:-28);
+            L(x-24,r,x+24,r,gold,3.4);
+          }
+        }
+        for(const y of [55,145])A(46,y+22,17,y+22,gold,2);
       }
     };
   });
@@ -1264,10 +1315,17 @@
       draw({L,C,R,W,P,dim,bg,gold,blue,ink,steel,mint,red},[d,h],tested,replay=1){
         const x=length(d),top=129-6*h;
         L(28,129,328,129,steel,1,true);
-        const w=4+2*h;
-        L(x,top,x,129,ink,4);
-        for(const i of [0,.5,1])L(x,top+i*6*h,x+w*(i===.5?.7:1),top+i*6*h,ink,3);
+        const letter=(x0,y0,k)=>{
+          const sw=k*Math.min(3,1.15*h),w=k*(6+1.55*h);
+          L(x0,y0,x0,y0+6*h*k,ink,sw);
+          for(const i of [0,.5,1])L(x0,y0+i*6*h*k,x0+w*(i===.5?.7:1),y0+i*6*h*k,ink,sw);
+        };
+        L(x,top,x+11,top,gold,1.5);letter(x+10,top,1);
         C(x,top,6,gold,bg);
+        if(h<=3){
+          R(114,30,116,73,bg,steel,11);
+          letter(138,66-9*h,3);W(201,66,"×3",dim,17);
+        }
         L(31,145,318,145,dim,3);
         for(let j=10;j<=120;j+=5)L(length(j),145,length(j),j%20?151:155,dim,1.5);
         L(x,132,x,145,gold,4);

@@ -83,91 +83,77 @@
     };
   });
 
-  kit.field("closed-circuit-emf","拼一組不掉電的電池",v=>{
-    const [limit,amps,mini,rest,cap]=[[6,2,3.8,0,5],[12,3,5.1,.5,5.95],[8,4,2.5,0,0]][v];
-    const voltage=(n,m,i)=>n*(1.5-.2*i/m);
-    const read=([n,m])=>[n*m,voltage(n,m,amps),v===2?amps/m:voltage(n,m,rest)];
-    // Test one cell, a series pair, or a parallel pair. Both readings use
-    // the total current of the reference pack, not each cell's current.
-    const [cols,rows,low,high]=[[1,1,0,2],[2,1,1,2],[1,2,2,4]][v];
-    const sample=i=>i+" A → "+fmt(voltage(cols,rows,i))+" V";
-    const second=["空載 ≤ 5 V","0.5 A 時 ≤ 5.95 V","每顆電流 ≤ 1 A"][v];
+  kit.field("closed-circuit-emf","調出原電池的替身",v=>{
+    // Separate current regulators draw the same signed current from
+    // the two supplies. The null detector draws no current itself.
+    const [lo,hi,e,r]=[[0,1,2.8,.8],[.5,1.25,3.4,.6],[-1,1,2.2,.3]][v];
+    const ref=i=>e-r*i;
+    const delta=([E,R],i)=>E-R*i-ref(i);
+    const read=x=>sign(Math.round(1000*x)/1000);
+    const zero=x=>Math.abs(x)<1e-8;
+    const mark=n=>{const a=pi*(1.25-n/8);return [93+43*Math.cos(a),62-43*Math.sin(a)];};
+    const row=i=>i+" A → "+fmt(ref(i))+" V";
     return {
-      prompt:"同款電池內阻固定。"+["單顆試測 ","兩顆串聯試測 ","兩顆並聯試測 "][v]+
-        sample(low)+"、"+sample(high)+"。限 "+limit+" 顆，各排相同。總電流 "+
-        amps+" A 時 ≥ "+mini+" V，"+second+"。",
-      hint:["空載電壓是電動勢。比較兩次讀值，電流每增加一安培，單顆少了幾伏？",
-        "試測時兩顆分到相同的電壓，電流相同。先把每次電壓除以二，再往回推到零安培。",
-        "試測時兩顆電壓相同，總電流各分一半。改變並聯排數後，先算每顆分到幾安培。"][v],
-      why:"串聯提高電動勢，也會增加整排內阻。並聯能減輕每顆的負擔。若只有啟動時會掉電，該先從哪個方向擴充？",
-      axes:[{label:"每排串聯顆數",choices:series(1,5),start:1},{label:"並聯排數",choices:series(1,4)}],
-      motion:{ms:2650,labels:["先量輕載電壓","分攤各排電流","比較內阻壓降"]},
-      gesture:"拖電池矩陣的右下角。左右增減串聯顆數，上下改排數。紅條是每顆內阻造成的壓降。",
-      action:"啟動負載",
-      aim(x,y){
-        if(x>303||y<10||y>190)return null;
-        return [[0,pick((x-46)/52,5)],[1,pick((y-35)/43,4)]];
+      prompt:"原電池的兩筆紀錄為 "+row(lo)+"、"+row(hi)+"。調模擬電源與串聯電阻，兩次都讓電壓差歸零。"+
+        (v===2?"負電流表示電流灌回電源。":"兩路各自流過相同電流。"),
+      hint:["空載時電阻沒有壓降。先讓第一個讀值重合，再看抽出電流後，哪一路降得更多。",
+        "兩個誤差相等，代表斜率已相同。若後一次比較偏低，替身的串聯電阻該加大還是減小？",
+        "電流反向時，電阻的壓降也反向。比較兩個電壓差的平均與間距，各由哪個設定決定？"][v],
+      why:"電動勢改變會把整條端電壓曲線平移，內阻改變會使它傾斜。若換成長時間放電後會發熱的電池，兩點相符還夠嗎？",
+      axes:[{label:"替身電動勢（V）",choices:series(1.6,4,.2),rail:true,start:4},
+        {label:"串聯電阻（Ω）",choices:series(.1,1.2,.1),rail:true,start:9}],
+      motion:{ms:3100,labels:[v===0?"量開路電壓":v===1?"量輕載電壓":"從回灌開始","同步改變電流","核對最後的電壓差"]},
+      gesture:"轉左上旋鈕，拖下方電阻滑片。指針右偏代表替身端電壓較高，兩行依序記下起、末的電壓差。",
+      action:"比較電壓",
+      aim(x,y,s,g){
+        if(g.first){
+          if(y>=123&&y<195&&x>15&&x<264)g.arm=1;
+          else if(Math.hypot(x-93,y-62)<66)g.arm=0;
+          else return null;
+        }
+        if(g.arm===1)return [1,pick((x-40)/17-1,12)];
+        if(g.arm!==0)return null;
+        const a=Math.atan2(62-y,x-93);
+        return [0,pick((1.25-(a<-.5*pi?a/pi+2:a/pi))*8,13)];
       },
       judge(s){
-        const [count,volts,b]=read(s),ok=count<=limit&&volts>=mini&&b<=(cap||1);
-        return [ok,count+" 顆，"+amps+" A → "+fmt(volts)+" V · "+(v===2?"每顆 "+fmt(b)+" A":rest+" A → "+fmt(b)+" V")+"。"+
-          (ok?"兩項限制都守住了。":count>limit?"電池數超出庫存。":b>(cap||1)?v===2?"讓更多排分攤電流。":"輕載電壓過高，先縮短每排。":"電壓不足。比較增加一排與每排多接一顆的效果。")];
+        const a=delta(s,lo),b=delta(s,hi),ok=zero(a)&&zero(b);
+        return [ok,"起、末電壓差 "+read(a)+"、"+read(b)+" V。"+
+          (ok?"全程兩路端電壓都相同。":zero(b-a)?"誤差不隨電流變，兩路壓降斜率相同。":
+            b<a?"電流增加時，替身掉的電壓較多。比較每安培的壓降。":"電流增加時，替身掉的電壓較少。檢查滑片接入的長度。")];
       },
-      draw({L,W,C,R,A,steel,dim,ink,gold,mint,red,bg,blue},s,tested,progress=1){
-        const [n,m]=s,[count,,b]=read(s),I=tested?rest+(amps-rest)*progress:amps,volts=voltage(n,m,I),lastX=46+(n-1)*52,lastY=35+(m-1)*43;
-        for(const x of [13,lastX+30])L(x,35,x,lastY,ink,3);
-        for(let i=0;i<4;i++){
-          const y=35+i*43;
-          if(i<m)L(13,y,lastX+30,y,ink,3);
-          for(let j=0;j<5;j++){
-            const x=46+j*52,on=j<n&&i<m;
-            R(x-19,y-13,36,26,on?mint:bg,on?mint:steel,5);
-            R(x+17,y-5,5,10,on?gold:steel,"none",1);
-            if(on&&tested){
-              const w=31*.2*I/m/1.5;
-              R(x-17,y+7,31-w,4,blue,"none",1);
-              if(w>.01)R(x+14-w,y+7,w,4,red,"none",1);
-            }
-            if(on){L(x-14,y,x-6,y,bg,2);L(x+2,y,x+12,y,bg,2);L(x+7,y-5,x+7,y+5,bg,2);}
-          }
+      draw({L,A,C,R,P,W,S,steel,dim,ink,blue,red,mint,gold,bg},s,tested,t=1){
+        const [E,Rh]=s,I=lo+t*(hi-lo),x=40+170*Rh,d=delta(s,I),X=373;
+        R(13,5,253,190,bg,steel,15);
+        for(let j=0;j<=12;j++)C(...mark(j),j%4?2:3,dim);
+        C(93,62,35,steel,dim);C(93,62,27,bg);
+        const [u,w]=mark(Math.round((E-1.6)*5));
+        L(93,62,93+.8*(u-93),62+.8*(w-62),mint,5);C(93,62,6,mint);
+        W(202,39,"ε",mint,21);W(202,70,fmt(E)+" V",ink,22);
+        W(93,110,fmt(Rh)+" Ω",gold,18);
+        L(39,133,250,133,steel,6);L(x,133,250,133,gold,4);
+        L(27,165,40,165,mint,3);C(27,165,4,mint);C(250,133,4,gold);
+        for(let j=0;j<12;j++)S(40+j*17,165,57+j*17,165,2,9,j<Math.round(Rh*10)?gold:steel);
+        L(x,133,x,151,gold,4);R(x-11,123,22,18,gold,ink,5);
+        P([[x-6,147],[x+6,147],[x,157]],gold,2,gold,true);
+        W(202,106,tested?"U "+fmt(E-Rh*I)+" V":"U —",ink,18);
+        if(tested&&Math.abs(I)>.02)A(I>0?40:x,183,I>0?x:40,183,I>0?mint:blue,2+Math.abs(I)*2);
+        R(277,5,191,190,bg,steel,15);
+        W(X,21,tested?sign(Math.round(100*I)/100)+" A":"ΔV",mint,18);
+        const needle=(q,r)=>[X+r*Math.sin(q*pi/8),110-r*Math.cos(q*pi/8)];
+        P(dots(30,j=>needle(j*6-3,71)),dim,2);
+        for(let j=-6;j<=6;j++)L(...needle(j/2,j%2?65:61),...needle(j/2,71),j?dim:mint,2);
+        W(304,106,"−",dim,20);W(442,106,"+",dim,20);
+        if(tested){
+          L(X,110,...needle(d,68),gold,3);
+          C(X,110,6,gold);
+        }else C(X,110,5,steel);
+        for(const [j,i] of [lo,hi].entries()){
+          const y=142+j*33,c=j?gold:mint;
+          L(288,y-16,457,y-16,steel,1);
+          W(324,y,i+" A",dim,17);
+          W(412,y,tested&&(!j||t>=1)?read(delta(s,i))+" V":"—",c,17);
         }
-        C(lastX+18,lastY+12,8,gold,bg);
-        L(300,13,300,187,steel,2);
-        W(389,24,count+" / "+limit,count>limit?red:gold,20);
-        if(!tested){
-          R(316,44,146,139,bg,steel,8);
-          W(347,65,"試測",dim,17);
-          const start=415-15*(cols-1),top=65-9*(rows-1);
-          for(const x of [382,449])L(x,top,x,130-top,ink,2);
-          for(let j=0;j<rows;j++){
-            const y=top+18*j;
-            L(382,y,449,y,ink,2);
-            for(let i=0;i<cols;i++){
-              const x=start+30*i;
-              R(x-11,y-6,21,12,blue,"none",2);
-              R(x+10,y-3,3,6,gold,"none",1);
-            }
-          }
-          for(const [j,i] of [low,high].entries()){
-            const y=103+44*j;
-            W(389,y,sample(i),ink,17);
-            R(327,y+13,124,5,steel,"none",2);
-            R(327,y+13,124*voltage(cols,rows,i)/3,5,blue,"none",2);
-          }
-          return;
-        }
-        const meter=(y,label,u,unit,threshold,max,c)=>{
-          R(316,y,146,69,bg,steel,8);
-          W(389,y+15,label,dim,17);
-          W(389,y+39,fmt(u)+unit,c,19);
-          R(327,y+54,124,5,steel,"none",2);
-          if(u>0)R(327,y+54,124*u/max,5,c,"none",2);
-          const x=327+124*threshold/max;
-          L(x,y+51,x,y+62,gold,2.5);
-        };
-        meter(42,fmt(I)+" A",volts," V",mini,7.5,mint);
-        if(v===2)meter(119,"I / "+m,I/m," A",1,4,blue);
-        else meter(119,rest+" A",b," V",cap,7.5,blue);
       }
     };
   });
@@ -348,19 +334,19 @@
           W(x,84,(i?50:0)+"°C",c,17);
           for(let k=0;k<3;k++)W(x,114+29*k,"×"+factors[k][i],ink,17);
           R(j-46,84,92,99,bg,steel,8);
-          R(j-42,126,84,53,i?"#60333c":"#143c59","none",5);
+          R(j-42,122,84,58,i?"#60333c":"#143c59","none",5);
           W(j,104,(i?50:0)+"°C",c,18);
           const n=clip(Math.floor(stage)-4*i,0,4);
           const total=n===4?pair[i]:sample(s.slice(0,n))[i];
-          W(j,143,tested&&stage>=4*i?fmt(total):"?",ink,19);
+          W(j,138,tested&&stage>=4*i?fmt(total):"?",ink,19);
           if(tested&&n>0){
             let x0=j-39;
             for(let k=0;k<n;k++){
               const w=78*(2**k*factors[s[k]][i])/(i?16.5:43.95);
-              R(x0,152,w,4,cols[s[k]],"none",0);x0+=w;
+              R(x0,173,w,5,cols[s[k]],"none",0);x0+=w;
             }
           }
-          W(j,167,"kΩ",ink,17);
+          W(j,160,"kΩ",ink,17);
         }
         for(let i=0;i<3;i++)W(31,114+29*i,"MNK"[i],cols[i],18);
       }
@@ -470,12 +456,18 @@
       axes:[...codes.map(label=>({label:label+" (+e)",choices:[1,2,3],start:0})),
         {label:"d (cm)",choices:series(2,6),start:1}],
       motion:{ms:3600,labels:["三束同步起步","比較彎轉快慢","量半圈的直徑"]},
-      gesture:"點兩個離子改電荷，左右拖金色電極改間距。第三排隨動，白線是原底片。彎軌以斜視圖呈現。",
+      gesture:"點氬、鎂離子改電荷，拖任一電極的數字改間距（cm）。三排連動，白線是原底片，彎軌為斜視圖。",
       action:"疊印底片",
       aim(x,y,[a,b],g){
-        if(g.first)g.plate=x>=92&&x<233;
-        if(g.plate)return [2,pick((x-108)/15-2,5)];
-        if(g.first&&x<92&&y<131)return y<66?[0,a%3]:[1,b%3];
+        if(g.first){
+          g.plate=x>=92&&x<233;
+          g.offset=y>=133?step:0;
+        }
+        if(g.plate)return [2,pick((x-108)/15-2-g.offset,5)];
+        if(g.first&&x<92){
+          const ion=y<66?0:y<133?1:ref;
+          return ion?[1,b%3]:[0,a%3];
+        }
         return null;
       },
       judge(s){
@@ -502,19 +494,20 @@
           R(110,y-18,x-110,36,"#193047","none",2);
           A(111,y,x-2,y,c,3);
           R(x-3,y-24,6,48,i===2?violet:gold,"none",1);
-          C(x,y+19,5,i===2?violet:gold,bg,1);
+          R(x-12,y+5,24,24,i===2?violet:gold,bg,5);
+          W(x,y+17,i===2?d+step:d,bg,17);
           R(231,y-24,235,48,"#101f31",steel,6);
-          for(let j=0;j<=5;j++)L(243+30*j,y+12,243+30*j,y+17,dim,1);
-          const mark=243+3*target[i];
+          for(let j=0;j<=5;j++)L(243+24*j,y+12,243+24*j,y+17,dim,1);
+          const mark=243+2.4*target[i];
           L(mark,y-18,mark,y+18,ink,3);
           const {turn,accel}=paths[i],fraction=clip((time-accel)/turn,0,1);
           if(tested&&time<accel)C(108+(x-108)*(time/accel)**2,y,5,c,bg,1);
           if(tested&&time>=accel){
-            const path=t=>[243+1.5*data[i]*(1-Math.cos(pi*t)),y-.30*data[i]*Math.sin(pi*t)];
+            const path=t=>[243+1.2*data[i]*(1-Math.cos(pi*t)),y-.30*data[i]*Math.sin(pi*t)];
             P(dots(28,t=>path(t*fraction)),c,2);
             C(...path(fraction),fraction>=1-1e-8?7:4,c,bg,1);
           }
-          W(433,y,tested&&fraction>=1-1e-8?data[i].toFixed(1):"?",c,18);
+          W(425,y,(tested&&fraction>=1-1e-8?data[i].toFixed(1):"?")+" cm",c,18);
         }
       }
     };
@@ -642,7 +635,7 @@
         }
         P(dots(12,u=>pt(373,74,target+20*u-10)),gold,11);
         L(...pt(373,29,target),...pt(373,63,target),gold,2,true);
-        if(tested)W(96,15,fmt(10*progress)+" μs",ink,17);
+        if(tested)W(96,11,fmt(10*progress)+" μs",ink,17);
         W(373,100,target+"°",ink,19);
       }
     };
@@ -1203,77 +1196,71 @@
     };
   });
 
-  kit.field("dc-motor","替吊車配齒輪與捲筒",v=>{
-    const loads=[[20],[30],[40,10]][v];
-    function lift([teeth,r],F){
-      const arm=.01*r*12/teeth,I=F*r*12/(10*teeth);
-      return {I,speed:(12-I)*arm/.1,turns:100/(pi*r),eta:(12-I)/12};
+  kit.field("dc-motor","把飛輪的動能送回電源",v=>{
+    // k = 0.1 SI, J = 0.01 kg m², R = 1 Ω. In terms of the open-circuit
+    // EMF e = kω, de/dt = U - e, and the rotor stores e²/2 joules.
+    const stop=(U,w)=>Math.log((12-U)/(.1*w-U));
+    function coast([U,w],t){
+      const time=t*stop(U,w),e=t>=1?w/10:U+(12-U)*Math.exp(-time);
+      const saved=U*(12-e),spin=e*e/2,heat=Math.max(0,72-spin-saved);
+      return {time,saved,spin,heat,w:10*e};
     }
+    const energy=q=>String(Math.round(1000*q)/1000);
+    const point=(w,r)=>{const a=(215-(w-70)*5)*pi/180;return [94+Math.cos(a)*r,92-Math.sin(a)*r];};
     return {
-      prompt:"12 V 直流馬達，1 Ω，兩常數均 0.1（SI）。12 齒驅動，理想傳動，等速吊升 2 m。"+
-        ["20 N：1.60 ± 0.01 m/s、至多 5 A、捲 7～8 圈。",
-        "30 N：至少 1.10 m/s，效率至少 60%，捲不超過 8 圈。",
-        "40、10 N 分別至少 0.8、1.6 m/s。限 7 A、7 圈。"][v],
-      hint:"從動齒數除以 12 為減速比。筒半徑用 m，除以減速比得等效力臂 a。0.1I = Fa，0.1ω = 12−I，繩速 aω。捲繩圈數仍要用真實筒半徑。",
-      why:"加大捲筒能讓每圈收更多繩，但馬達會因負載加重而減速。若筒半徑和從動齒數一起加倍，繩速和捲繩圈數會怎麼變？",
-      axes:[{label:"從動齒數",choices:series(12,42,6),start:2},
-        {label:"筒半徑（cm）",choices:series(1,7),rail:true,start:1}],
-      motion:{ms:3050,mid:0.4,labels:["比較負載與扭矩","檢查起吊門檻","試看等速 20 ms"]},
-      gesture:"點左側齒輪換從動輪，從右捲筒中心往外拖改半徑。虛線表示同軸，I 是平衡所需電流。底條白線是堵轉上限。",
-      action:"試吊重物",
-      aim(x,y,[teeth],g){
-        if(g.first)g.gear=x<235;
-        if(g.gear)return g.first?[0,((teeth-12)/6+1)%6]:null;
-        return [1,pick(Math.hypot(x-309,y-77)/8-1,7)];
+      prompt:"飛輪初速 120 rad/s，動能 72 J。馬達回送電流給定電壓儲能器，降到設定轉速就斷開。"+
+        ["在 0.50 s 內恰好回收 12 J。","回收至少 23 J，線圈發熱不超過 18 J。","在 0.65 s 內降至 80 rad/s 以下，並回收至少 10 J。"][v],
+      hint:"忽略摩擦，線阻 1 Ω。轉速 ω 時電動勢 e＝ω/10 V，儲能器電壓 U。電流為 (e−U) A，回收 U(12−e) J，剩餘動能 e²/2 J。"+
+        ["若兩組設定回收一樣多，哪一組比較快斷開？","把少掉的動能扣除回收量，剩下的能量去了哪裡？","儲能器電壓越貼近電動勢，電流越小。試著兼顧回收量和減速時間。"][v],
+      why:"回送電流也產生反向力矩。調高儲能器電壓能少浪費一部分能量，卻可能煞得更慢。當電動勢降到與它相等，還有電流嗎？",
+      axes:[{label:"儲能器電壓 U（V）",choices:series(1.5,6,.5),start:1,rail:true},
+        {label:"斷開轉速（rad/s）",choices:series(70,110,5),start:7,rail:true}],
+      motion:{ms:3300,labels:["飛輪開始回送","追蹤減速與發熱","到達斷開轉速"]},
+      gesture:"移動下排接頭選儲能電壓，沿轉速表拖金色斷開標。綠條是回收、紅條是發熱、藍條是剩餘動能。",
+      action:"測試回送",
+      aim(x,y,s,g){
+        if(g.first){
+          if(y>147&&x>=181&&x<=468)g.plug=true;
+          else if(Math.hypot(x-94,y-92)<90)g.plug=false;
+          else return null;
+        }
+        if(g.plug)return [0,pick((x-200)/28,10)];
+        if(g.plug!==false)return null;
+        const a=Math.atan2(92-y,x-94)*180/pi;
+        return [1,pick((215-(a< -90?a+360:a))/25,9)];
       },
       judge(s){
-        const {turns,I,speed,eta}=lift(s,loads[0]),other=lift(s,10).speed;
-        if(speed<=0)return [false,"平衡所需電流為 "+fmt(I)+" A，已無法上升。縮小筒徑或增加從動齒數。"];
-        const ok=[Math.abs(speed-1.6)<=.01&&I<=5&&turns>=7&&turns<=8,
-          speed>=1.1&&eta>=.6-1e-12&&turns<=8,speed>=.8&&other>=1.6&&I<=7&&turns<=7][v];
-        return [ok,fmt(speed)+(v===2?" / "+fmt(other):"")+" m/s · "+fmt(I)+" A · η = "+fmt(eta*100)+"% · "+fmt(turns)+" 圈。"+
-          (ok?"捲繩量和馬達工作點同時達標。":turns>(v===2?7:8)?"圈數過多，先換較大捲筒。":
-          v===0&&turns<7?"圈數太少，縮小捲筒。":I>[5,4.8,7][v]?"電流太大，用較多從動齒分擔負載。":
-          "比較增減齒數時，轉速和每轉捲繩距離的變化。")];
+        const {saved,time,heat,spin}=coast(s,1);
+        const ok=[saved===12&&time<=.5,saved>=23&&heat<=18,s[1]<=80&&time<=.65&&saved>=10][v];
+        return [ok,fmt(time)+" s，回收 "+energy(saved)+" J，發熱 "+energy(heat)+" J，剩餘 "+energy(spin)+" J。"+
+          (ok?"三種能量合計仍為 72 J。":v===2&&s[1]>80?"斷得太早，飛輪還轉得太快。":
+            v!==1&&time>(v===0 ? .5 : .65)?"煞得太慢。比較電動勢與儲能電壓的差。":
+            v===1&&heat>18?"同樣的末速，哪個儲能電壓能減少內耗？":"回收量等於儲能電壓乘上流過的總電量。試著改變其中一項。")];
       },
-      draw({L,C,W,P,R,blue,gold,steel,dim,mint,bg,ink},s,tested,progress=1){
-        const [teeth,r]=s,rad=teeth*1.75,x=60+rad,t=8*r;
-        const obj=lift(s,loads[0]),moving=tested&&obj.speed>0;
-        // The gear close-up shows a 20 ms interval at steady speed, not startup.
-        const dt=moving?.02*clip((progress-.4)/.6,0,1):0,motor=dt*(12-obj.I)/.1;
-        const wind=-motor*12/teeth,height=-wind*t;
-        function gear(u,n,color,shift,angle){
-          const outline=[];
-          for(let j=0;j<n;j++)for(const h of [-.38,-.2,.2,.38]){
-            const a=(j+h+shift)*2*pi/n+angle,radius=n*1.75+(Math.abs(h)<.3?2:-3);
-            outline.push([u+radius*Math.cos(a),91+radius*Math.sin(a)]);
-          }
-          P(outline,color,1.5,steel,true);C(u,91,n*1.75*.7,bg,color,2);
-          C(u+n*1.45*Math.cos(angle),91+n*1.45*Math.sin(angle),2.5,ink);
-          W(u,91,n,color,17);
+      draw({L,A,R,C,P,W,dim,steel,mint,red,blue,gold,ink,bg},s,tested,t=1){
+        const [U,w]=s,state=coast(s,tested?t:0);
+        C(94,92,82,bg,steel,3);C(94,92,63,steel);C(94,92,58,bg);
+        P(dots(60,t=>point(70+50*t,71)),dim,2);
+        for(let j=70;j<=120;j+=5)L(...point(j,j%10?65:61),...point(j,72),j<=110?ink:dim,2);
+        P([point(w,57),point(w-1.1,79),point(w+1.1,79)],gold,2,gold,true);
+        A(94,92,...point(state.w,61),blue,3);C(94,92,7,blue);
+        W(94,129,fmt(state.w),ink,21);R(62,143,64,24,bg,"none",6);W(94,154,"rad/s",dim,17);
+        W(94,184,"↓ "+w,gold,18);
+        for(const [j,q] of [state.saved,state.heat,state.spin].entries()){
+          const y=19+j*33,c=[mint,red,blue][j];
+          R(190,y-6,171,12,bg,steel,4);
+          if(q>1e-7)R(191,y-5,169*q/72,10,c,"none",2);
+          W(414,y,(tested&&t>=1?energy(q):fmt(q))+" J",c,17);
         }
-        L(x,91,309,77,dim,3,true);
-        gear(39,12,blue,0,motor);gear(x,teeth,gold,.5,wind);
-        C(309,77,62,bg,steel,2);
-        C(309,77,t,"#234962",mint,3);
-        for(let j=1;j<r;j++)C(309,77,8*j,"none",steel,2);
-        L(309,77,309+t*Math.cos(wind),77+t*Math.sin(wind),gold,3);C(309,77,5,gold,bg,1);
-        const y=77-t;
-        C(422,y+10,10,bg,dim,2);
-        L(309,y,422,y,ink,2);
-        P(Array.from({length:12},(_,j)=>[422+10*Math.sin(pi*j/22),y+10-10*Math.cos(pi*j/22)]),ink,2);
-        L(432,y+10,432,151-height,ink,2);
-        R(398,151-height,68,38,gold,bg,5);W(432,170-height,loads[0]+" N",bg,17);
-        if(tested){
-          // Compare I required at the shaft with the motor's 12 A stall limit.
-          const level=obj.I*clip(progress/(moving?.4:1),0,1);
-          L(20,183,216,183,steel,6);
-          L(20,183,20+7*level,183,level>12?gold:mint,6);
-          L(104,173,104,193,ink,2);
-          W(52,157,"12 A",ink,17);L(75,163,104,173,dim,1.5);
+        W(250,121,tested?fmt(state.time)+" s":"— s",ink,18);
+        W(411,121,fmt(U)+" V",mint,19);
+        for(let j=0;j<10;j++){
+          const x=200+j*28;
+          L(x,157,x,184,steel,3);C(x,174,7,bg,dim);
         }
-        W(306,155,"v "+(tested?Math.max(0,obj.speed).toFixed(2):"?")+" m/s",mint,18);
-        W(306,181,"I "+(tested?fmt(obj.I):"?")+" A",blue,18);
+        const X=200+56*(U-1.5);
+        P([[185,139],[X,139],[X,174]],mint,4);
+        C(X,174,10,mint,ink);C(X,174,3,bg);
       }
     };
   });
@@ -1313,12 +1300,13 @@
       },
       draw({L,W,C,R,P,blue,mint,ink,steel,gold,dim,bg,red},s,tested,progress=1){
         const [r,d,n]=s,depth=93+10*d,m=readings(s);
-        R(10,93,255,99,"#252b37","none",4);
-        for(let j=1;j<=9;j++)L(j===1?83:13,93+j*10,261,93+j*10,steel,1,true);
+        R(54,93,211,99,"#252b37","none",4);
+        for(let j=1;j<=9;j++)L(56,93+j*10,261,93+j*10,steel,1,true);
         L(83,93,265,93,dim,2);L(135,12,135,188,dim,1.5,true);
         for(let k=0;k<3;k++){
           const y=93-10*h[k];
-          W(51,y,h[k]+" cm",dim,17);
+          W(28,y,h[k]+" cm",dim,17);
+          L(52,y,115,y,steel,1.5,true);
           if(v===1){L(135,y,135,y-20,mint,3);C(135,y-20,5,bg,mint,2);}
           C(135,y,6,blue,bg,1);
           L(145,y,275,y,steel,1.5,true);
