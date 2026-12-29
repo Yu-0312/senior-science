@@ -51,7 +51,7 @@
     /* --- 摩擦：靜止 vs 滑動，是這一整組實驗的核心判準 --- */
     "friction": r => {
       const s = r("狀態").s;
-      if (/滑|動/.test(s)) return ["滑動時受動摩擦力。減小拉力，觀察木塊何時停住。", "bad"];
+      if (s === "滑動") return ["滑動時受動摩擦力。減小拉力，觀察木塊何時停住。", "bad"];
       return ["木塊靜止。靜摩擦力與拉力大小相等、方向相反，大小不超過靜摩擦上限。", "ok"];
     },
     /*
@@ -61,7 +61,7 @@
     "wall-friction": (r, ctx) => {
       const f = r("實際摩擦力 f").n, max = r("最大靜摩擦").n;
       if (f == null || max == null) return null;
-      return /滑/.test(r("判讀結果").s)
+      return r("判讀結果").s === "向下滑動"
         ? ["撐不住，往下滑：重量 " + PL.fmt(val(ctx, "物體質量 m", 0) * 9.8, 1) + " N 超過最大靜摩擦 " + PL.fmt(max, 1) + " N，現在是動摩擦 " + PL.fmt(f, 1) + " N", "bad"]
         : ["撐得住：所需摩擦力 " + PL.fmt(f, 1) + " N ≤ 最大靜摩擦 " + PL.fmt(max, 1) + " N", "ok"];
     },
@@ -91,7 +91,7 @@
     "incline-applied-force": r => {
       const f = r("實際摩擦力").n, max = r("最大靜摩擦").n, s = r("受力判讀").s;
       if (f == null || max == null) return null;
-      return /滑/.test(s)
+      return s === "向下滑動" || s === "向上滑動"
         ? [s + "，動摩擦力與滑動方向相反，大小為 " + PL.fmt(f, 1) + " N", "warn"]
         : ["木塊靜止，所需靜摩擦力為 " + PL.fmt(f, 1) + " N，靜摩擦上限為 " + PL.fmt(max, 1) + " N", "ok"];
     },
@@ -163,7 +163,7 @@
       if (img === "D ≤ 4f") return r("物體到光屏距離 D").n === 4 * r("實際焦距 f").n
         ? ["D = 4f 時只有一個清晰像位置。加大物屏距，再找兩個位置。", "warn"]
         : ["D < 4f 時，透鏡移到哪裡都無法在光屏上聚焦。先加大物屏距。", "warn"];
-      if (/清晰|成像/.test(img) && !/未|不/.test(img)) return ["成像清晰：這是位移法的其中一個位置", "ok"];
+      if (img === "清晰") return ["成像清晰：這是位移法的其中一個位置", "ok"];
       return ["尚未成像：移動透鏡直到光屏上出現清晰的像", "warn"];
     },
     "prism-spectrometer": r => {

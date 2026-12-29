@@ -535,3 +535,56 @@
   white-space:pre-line;text-align:center;line-height:1.33;max-width:calc(50% - 8px);
   padding:4px 8px;min-height:44px
 }
+
+/* A touch browser may retarget taps just inside the chart to a nearby
+   button. Leave a gutter above the drawing, especially by Reset. */
+@media(any-pointer:coarse){
+  .field-room .field-bar:has(+ .field-instrument:not(.with-model)){margin-bottom:14px}
+}
+
+.field-bar{position:relative}
+.field-preview{display:none}
+.field-room.moving .field-preview.has-values{
+  display:flex;position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:var(--card);color:var(--ink);border:1px solid var(--sea);border-radius:10px;overflow:hidden
+}
+.field-preview>div{
+  flex:1;min-width:0;display:flex;justify-content:center;align-items:center;gap:8px;padding-inline:7px
+}
+.field-preview>div+div{border-left:1px solid var(--edge)}
+.field-preview span{font-size:.91rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-preview strong{font:700 1.08rem/1.14 var(--font);font-variant-numeric:tabular-nums;color:var(--sea);white-space:nowrap}
+.field-dial.graduated{
+  grid-template-columns:39px minmax(0,1fr) 39px;column-gap:0;min-width:0
+}
+.field-dial.graduated label{grid-column:1/-1}
+.field-dial.graduated select{
+  border-radius:0;min-height:44px;padding-inline:4px 1px;text-align:center;text-align-last:center;
+  font-variant-numeric:tabular-nums
+}
+.field-dial .field-nudge{
+  padding:0;min-width:0;font-size:1.6rem;font-weight:570;line-height:1;
+  color:var(--sea);border-radius:10px 0 0 10px;border-right:0
+}
+.field-dial select+.field-nudge{border:1px solid var(--edge);border-radius:0 10px 10px 0;border-left:0}
+.field-dial .field-nudge[aria-disabled=true]{color:var(--dim);opacity:.51;cursor:default}
+.field-dial .field-nudge:active:not([aria-disabled=true]){color:var(--card);background:var(--sea)}
+.field-dial.graduated :focus-visible{position:relative;outline-offset:-3px;z-index:1}
+@media(min-width:811px){
+  .field-bench .field-measure .field-values:has(.graduated){
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr))
+  }
+}
+@media(max-width:600px){
+  .field-preview>div{flex-direction:column;gap:1px}
+  .field-preview span{max-width:100%;font-size:.805rem;line-height:1.12}
+  .field-preview strong{font-size:1rem}
+}
+@media(max-width:370px){
+  .field-dial.graduated{grid-template-columns:35px minmax(0,1fr) 35px}
+  .field-dial.wide-number{grid-column:1/-1}
+}
+@media print{
+  .field-dial.graduated{display:block}
+  .field-dial.graduated label{display:block}
+}

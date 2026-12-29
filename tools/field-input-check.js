@@ -21,6 +21,32 @@ async function run(browser){
   page.setDefaultTimeout(12000);
   const cd=touch?await context.newCDPSession(page):null;
   const touchAt=(type,x,y)=>cd.send("Input.dispatchTouchEvent",{type,touchPoints:x==null?[]:[{x,y}]});
+  // Chromium may adjust the hit target on touch screens even when
+  // elementFromPoint reports an SVG. Observe the events at all four edges.
+  async function checkRim(svg){
+    await svg.evaluate(e=>e.scrollIntoView({block:"center"}));
+    const r=await svg.boundingBox();
+    const points=await page.locator(".field-bar button:visible").evaluateAll(buttons=>buttons.map(b=>{
+      const bcr=b.getBoundingClientRect();
+      return bcr.x+bcr.width/2;
+    }));
+    const taps=points.flatMap(x=>[[x,r.y+2],[x,r.y+r.height-2]]);
+    taps.push([r.x+2,r.y+r.height/2],[r.x+r.width-2,r.y+r.height/2]);
+    await page.evaluate(()=>{
+      const events=[],abort=new AbortController();
+      for(const type of ["pointerdown","click"])document.addEventListener(type,e=>{
+        if(type==="pointerdown")events.push(e.target.closest(".field-chart")?"chart":e.target.dataset.action||e.target.tagName);
+        e.stopImmediatePropagation();
+        if(e.cancelable)e.preventDefault();
+      },{capture:true,signal:abort.signal});
+      window.finishRim=()=>{abort.abort();delete window.finishRim;return events;};
+    });
+    let events;
+    try{
+      for(const tap of taps){await touchAt("touchStart",...tap);await touchAt("touchEnd");}
+    }finally{events=await page.evaluate(()=>window.finishRim());}
+    assert.deepEqual(events,taps.map(()=>"chart"),"a touch inside the chart hit a different control");
+  }
   let cases=0,actions=0,down=0;
   async function draw(route,board){
     const [x,y,...rest]=route;
@@ -56,6 +82,7 @@ async function run(browser){
         });
         if(failed.length)issues.push([hash,"overflow",failed]);
         assert.equal(await page.locator(".field-result:visible").count(),0);
+        if(touch&&id==="projectile"&&v===0)await checkRim(target);
         await target.scrollIntoViewIfNeeded();
         const rect=await target.boundingBox();
         for(const move of moves)await draw(move,rect);

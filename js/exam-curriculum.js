@@ -231,11 +231,15 @@
   const BOOKS = { 國: "國中自然", 必: "必修物理", 一: "選修物理Ⅰ", 二: "選修物理Ⅱ", 三: "選修物理Ⅲ", 四: "選修物理Ⅳ", 五: "選修物理Ⅴ" };
   const scope = Object.create(null);
   Object.keys(SCOPES).forEach(code => {
-    const books = Array.from(code).map(c => BOOKS[c]).filter(Boolean), high = /[必一二三四五]/.test(code);
-    const kind = /必/.test(code) ? "gsat" : high ? "ast" : /外/.test(code) ? "extra" : "junior";
+    // Classify by the actual books. A code may cover both school levels,
+    // and an extension outside the curriculum has no associated textbook.
+    const books = Array.from(code).map(c => BOOKS[c]).filter(Boolean);
+    const junior = books.includes(BOOKS.國);
+    const high = books.some(book => book !== BOOKS.國);
+    const kind = books.includes(BOOKS.必) ? "gsat" : high ? "ast" : junior ? "junior" : "extra";
     const item = { kind, books, label: { gsat: "學測範圍", ast: "分科範圍", junior: "國中基礎", extra: "課外延伸" }[kind] };
     /* 學測考必修；分科考必修加選修；國中那一份是國中自然教過的，不管高中有沒有再教 */
-    item.fits = want => !want || (want === "gsat" ? kind === "gsat" : want === "ast" ? high : want === "junior" ? /國/.test(code) : kind === "extra");
+    item.fits = want => !want || (want === "gsat" ? kind === "gsat" : want === "ast" ? high : want === "junior" ? junior : kind === "extra");
     SCOPES[code].split(" ").forEach(id => { scope[id] = item; });
   });
   C.scopeOf = id => scope[id] || null;

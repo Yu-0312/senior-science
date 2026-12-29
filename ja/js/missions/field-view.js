@@ -180,6 +180,8 @@
     const bench=el("section","field-bench",board);
     const control=el("div","field-bar",bench);
     const phase=el("strong","phase-read",control);
+    const moving=el("div","field-preview",control);
+    moving.setAttribute("aria-hidden","true");
     const reset=button(control,"link","出発点へ",()=>change(initial(spec)),"field-initial");
     const undo=button(control,"link","元に戻す",()=>jump(back,forward),"field-undo");
     const redo=button(control,"link","やり直す",()=>jump(forward,back),"field-redo");
@@ -201,14 +203,35 @@
     values.setAttribute("role","group");
     values.setAttribute("aria-label","数値を調整");
     if(guide)values.setAttribute("aria-describedby","field-data");
+    const fine=[];
     const fields=spec.axes.map((a,i)=>{
-      const f=el("label","field-dial",values);
-      el("span","",f,a.label);
+      const f=el("div","field-dial",values);
+      const label=el("label","",f,a.label);
+      label.htmlFor="field-value-"+i;
       const select=el("select","",f);
+      select.id=label.htmlFor;
       a.steps.forEach((n,j)=>{el("option","",select,n.text).value=j;});
       select.dataset.axis=i;
       select.setAttribute("aria-describedby","field-action");
       select.onchange=()=>change(F.adjust(spec,s.pick,[i,+select.value]));
+      if(a.steps.length>=9){
+        // At phone scale even a one-pixel change can move a lens by a
+        // whole division. Leave the native picker available between arrows.
+        f.classList.add("graduated");
+        if(a.steps.some(n=>Array.from(n.text).length>4))f.classList.add("wide-number");
+        const step=by=>{
+          const down=by<0;
+          const b=button(f,"field-nudge",down?"‹":"›",()=>{
+            if(drag||b.getAttribute("aria-disabled")==="true")return;
+            change(F.adjust(spec,s.pick,[i,s.pick[i]+by]));
+          },(down?"field-prev-":"field-next-")+i);
+          b.setAttribute("aria-label",a.label+" · "+(down?"1 目盛り戻す":"1 目盛り進める"));
+          b.setAttribute("aria-controls",select.id);
+          if(down)select.before(b);
+          return b;
+        };
+        fine[i]=[step(-1),step(1)];
+      }
       return select;
     });
     const test=button(measurement,"primary field-test",spec.action,run,"field-test");
@@ -419,6 +442,10 @@
     function configure(positions){
       fields.forEach((b,i)=>{
         b.value=String(positions[i]);
+        if(fine[i]){
+          fine[i][0].setAttribute("aria-disabled",String(!positions[i]));
+          fine[i][1].setAttribute("aria-disabled",String(positions[i]===b.options.length-1));
+        }
         b.parentElement.classList.toggle("moved",!same(s.pin,positions)&&!!s.pin&&positions[i]!==s.pin[i]);
       });
     }
@@ -429,6 +456,16 @@
     }
     function preview(pick){
       if(same(pick,draft))return;
+      // Reuse the toolbar while dragging. The live value stays clear of
+      // the finger, and switching it on cannot shift the coordinate system.
+      const active=spec.axes.map((a,i)=>i).filter(i=>pick[i]!==s.pick[i]);
+      moving.classList.toggle("has-values",active.length>0);
+      moving.replaceChildren();
+      for(const i of active){
+        const a=spec.axes[i],item=el("div","",moving);
+        el("span","",item,a.label);
+        el("strong","",item,a.steps[pick[i]].text);
+      }
       draft=pick;
       draw(pick,false);configure(pick);
       phase.textContent="調整中";
@@ -440,6 +477,8 @@
       draft=null;drag=null;
       if(pointer!=null&&svg.hasPointerCapture(pointer))svg.releasePointerCapture(pointer);
       wrap.classList.remove("moving");
+      moving.classList.remove("has-values");
+      moving.replaceChildren();
       if(!cancel&&last&&!same(last,s.pick))change(last);
       else refresh();
     }
