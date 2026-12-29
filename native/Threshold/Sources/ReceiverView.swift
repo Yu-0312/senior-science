@@ -7,6 +7,7 @@ struct ReceiverView: View {
     let announce: (String) -> Void
     @State private var reviewing=false
     @State private var testingGreen=false
+    @State private var writing=false
     private var r: Beacon { lab.receiver }
     private var final: Bool { r.step == .finished }
     private var balancing: Bool { r.drift != nil }
@@ -68,6 +69,11 @@ struct ReceiverView: View {
                     }.frame(maxWidth:.infinity,alignment:.leading).padding(3)
                 }.id(placing ? "estimate" : String(describing:r.step))
                 if final {
+                    Button { writing=true } label: {
+                        Label("Send a light picture",systemImage:"square.grid.3x3.fill")
+                    }.buttonStyle(.borderless).foregroundStyle(Color.sea)
+                        .keyboardShortcut("d",modifiers:[])
+                        .help("Draw with violet pulses and test the receiver (D)")
                     Button { testingGreen=true } label: {
                         Label(lab.thirdLamp == nil ? "Try a third color" : "Review third color",systemImage:"chart.xyaxis.line")
                     }.buttonStyle(.borderless).foregroundStyle(Color.sea)
@@ -78,6 +84,12 @@ struct ReceiverView: View {
                 Button("Back to the tubes") { lab.tuning=false }
                     .buttonStyle(.borderless).controlSize(.large)
             }.frame(width:302).padding(20).panel(20)
+        }.sheet(isPresented:$writing) {
+            if let data=LightMessage.Calibration(r) {
+                MessageView(draft:$lab.message,data:data,pinned:lab.messageNote,pin:{
+                    if lab.pinMessage() { announce("Light picture pinned to your report.") }
+                },close:{ writing=false })
+            }
         }.sheet(isPresented:$testingGreen) {
             if let initial=CutoffFit(r) {
                 GreenTest(fit:Binding(get:{ lab.thirdLamp ?? initial },set:{ lab.thirdLamp=$0 }),

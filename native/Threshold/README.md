@@ -1,4 +1,4 @@
-# Threshold 7
+# Threshold 8
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -15,7 +15,11 @@ Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and 
 3. Set the midpoint and record. At 0.40 V, compare the electron’s kinetic energy with the electrical barrier. Would one tick less let the electron through? Record a second pulse. The small ruler shows the last 4% of the gap. Click it or press **T** to stop the replay at the closest approach. **Compare flights** puts two measured launches on one clock.
 4. Predict whether a fivefold photon rate changes the stopping voltage. In **Receiver**, scan the two ends of your blue interval. At which voltage do just two pulses survive? Use the extra energy per photon to shift the dashed band on **Predict only**. The voltage stays fixed while you make a prediction. Press **V** to switch between the two tools without losing your draft. **Save & set** moves the dial. Scan to take a reading and check a neighboring tick. Or choose **Measure without a prediction** to try a midpoint. Press **G** and drag across the voltage scale or use the arrow keys to compare measured scans. Empty positions have no reading.
 5. Fit the supply range inside the measured violet window. **Test both extremes** checks the setting. Choose **View my report** to see your findings or read the full log. **Copy** writes a graphic and text to the clipboard only when pressed.
-6. If you have a little more time, choose **Try a third color** in Receiver. Two lines fit the blue and violet readings. Move the green dial until they predict different outcomes for a 500 nm pulse. Test the pulse. Does a neighboring measurement support the remaining line? Look at the range of slopes still allowed by your data.
+
+## Follow the signal
+
+- Choose **Send a light picture** in Receiver. Draw a symbol or select **Wave**. Turn up the blue background. Can you increase the number of electrons while keeping the same number of lit pixels? Watch the picture at all four recorded voltages. Use **Read** to send the pixels in order. Drag across the receiver to stop at one flash. Pin an intact picture to compare the four predictions in your report.
+- Choose **Try a third color** in Receiver. Two lines fit the blue and violet readings. Move the green dial until they predict different outcomes for a 500 nm pulse. Test the pulse. Does a neighboring measurement support the remaining line? Look at the range of slopes still allowed by your data.
 
 ## Other investigations
 
@@ -37,6 +41,11 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | T | Show the closest approach on a near-threshold flight |
 | V | Switch between the prediction ruler and the dial until a prediction is saved in Receiver |
 | G | Open the scan map in Receiver |
+| D | Send a light picture after the supply test |
+| 1 through 4 | In the picture editor, compare four measured voltages |
+| R | In the editor, read, pause or resume the picture. With Reduce Motion, advance by one row |
+| Arrow keys, Space | Move and paint on the sender. On the receiver, trace a pulse or toggle playback |
+| Command-Z | Undo a stroke or pattern change |
 | H | Test a third color after both extremes pass in Receiver |
 | I, S | Inspect a tube or jump to the sensor on a measured pulse |
 | L, R | Listen to the sensor, replay silently or stop an active replay |
@@ -58,6 +67,8 @@ Each single-flight view uses a fraction of that flight’s total duration. In **
 
 The receiver applies the sodium model to eight equal-duration pulses. Blue pulses contain 1 or 5 photons. Two of the five single-photon slots use violet light at 410, 420 or 430 nm. A clean scan keeps both violet pulses and rejects the blue background. At fixed wavelength the collected count cannot increase with opposing voltage, so testing both extremes suffices for every setting in between. Only observed adjacent readings establish each cutoff. The clean interval is reported on the 0.01 V grid.
 
+Each light picture uses the three pulse responses already recorded at each of four voltages. It predicts a sequence of 64 independent flashes. Each output pixel can display only dark or lit. A single arrival and five arrivals look identical. The count below the display can distinguish them. A partial read includes only the pulses through the current cursor. Drawing, replaying and pinning a picture leave the measured scan log unchanged.
+
 On the same sodium plate the escape cost cancels when subtracting the two energy balances. The difference in electron volts per photon predicts the change in stopping voltage in volts. A shift of a measured blue bracket is still an estimate. Its rounded limits can be a tick away from the adjacent readings that actually bracket the violet cutoff. The dashed prediction leaves the scan history untouched.
 
 In the third-color experiment, a hit means the true stopping voltage exceeds the brake setting. A miss sets an inclusive upper limit. Each trial thus places one bound on the intercept of a line through stopping voltage versus frequency. The work function is unknown but common to the plate. For a slope to work, every lower intercept bound must lie below every upper bound. Eliminating the shared intercept gives an open interval of slopes, displayed with endpoints rounded outward. In mV/THz the slope has the same numerical value as Planck’s constant in units of 10⁻¹⁵ eV·s. This interval describes the model and dial resolution. The accepted value is about 4.13567 in these units.
@@ -76,6 +87,7 @@ Work functions are representative. Real surfaces vary. The ideal detector assume
 | InstrumentArt, VacuumTube, EmitterRig, Chamber | Locally drawn perspectives, optical bench, vacuum tubes and plates |
 | FlightView, FlightProbe, SensorTrack, GateComparison, FlightPair, FlightComparison, TubeInspector | Inspection, virtual sensor, optional timed clicks and aligned flight replay |
 | DetectorView, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic | Measurements, scope, adjustable scales and export |
+| LightMessage, MessageView | Pixel editor, shutter, receiver predictions and pinned picture evidence |
 | CutoffFit, ScanMap, PhotonBudget | Slope constraints, measured scan history and rate comparisons |
 | Investigation, EnergyMap, Notebook, TwinView, HypothesisMap, Spectrum | Blind tests, competing predictions and evidence review |
 | ThresholdApp, LabTheme, ThresholdMark, ModelGuide | App shell, guided experiment, controls and offline reference |

@@ -10,6 +10,8 @@
 		1568C3BDB88397D689980548 /* Mystery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9711B7EE20E8B7C3BD07B3F6 /* Mystery.swift */; };
 		2EB365408BF78A50057F60F6 /* Twins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */; };
 		D028B60511F7AA52177F08C2 /* FlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F2 /* FlightView.swift */; };
+		DC93B85A11F7AA52177F08A0 /* LightMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE91A129F121B0254B0022A0 /* LightMessage.swift */; };
+		DC93B85A11F7AA52177F08A1 /* MessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE91A129F121B0254B0022A1 /* MessageView.swift */; };
 		EF0102030405060708091D12 /* GateComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D12 /* GateComparison.swift */; };
 		EF0102030405060708091D11 /* SensorTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D11 /* SensorTrack.swift */; };
 		EF0102030405060708091D10 /* EnergyMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D10 /* EnergyMap.swift */; };
@@ -64,6 +66,8 @@
 		4124218F2A36DABE5095DB9B /* Chamber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chamber.swift; sourceTree = "<group>"; };
 		4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Twins.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F2 /* FlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightView.swift; sourceTree = "<group>"; };
+		CE91A129F121B0254B0022A0 /* LightMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightMessage.swift; sourceTree = "<group>"; };
+		CE91A129F121B0254B0022A1 /* MessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageView.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D12 /* GateComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateComparison.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D11 /* SensorTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorTrack.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D10 /* EnergyMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyMap.swift; sourceTree = "<group>"; };
@@ -138,6 +142,8 @@
 				18A7A22485F2A0A2F6216B77 /* ThresholdApp.swift */,
 				4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */,
 				C09B4528F121B0254B0022F2 /* FlightView.swift */,
+				CE91A129F121B0254B0022A0 /* LightMessage.swift */,
+				CE91A129F121B0254B0022A1 /* MessageView.swift */,
 				AF0102030405060708091D12 /* GateComparison.swift */,
 				AF0102030405060708091D11 /* SensorTrack.swift */,
 				AF0102030405060708091D10 /* EnergyMap.swift */,
@@ -270,6 +276,8 @@
 				5C5D393EE95E0BBB7899B860 /* TwinView.swift in Sources */,
 				2EB365408BF78A50057F60F6 /* Twins.swift in Sources */,
 				D028B60511F7AA52177F08C2 /* FlightView.swift in Sources */,
+				DC93B85A11F7AA52177F08A0 /* LightMessage.swift in Sources */,
+				DC93B85A11F7AA52177F08A1 /* MessageView.swift in Sources */,
 				EF0102030405060708091D12 /* GateComparison.swift in Sources */,
 				EF0102030405060708091D11 /* SensorTrack.swift in Sources */,
 				EF0102030405060708091D10 /* EnergyMap.swift in Sources */,
@@ -420,7 +428,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -441,7 +449,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 7.0;
+				MARKETING_VERSION = 8.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -488,7 +496,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -503,7 +511,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 7.0;
+				MARKETING_VERSION = 8.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

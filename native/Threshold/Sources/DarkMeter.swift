@@ -46,6 +46,14 @@ struct DarkMeter {
         }
     }
     var receiver = Beacon()
+    var message = LightMessage()
+    private(set) var messageNote: LightMessage.Note?
+    @discardableResult mutating func pinMessage() -> Bool {
+        guard prediction != nil,let data=LightMessage.Calibration(receiver),
+              let picture=message.snapshot(data) else { return false }
+        messageNote=picture
+        return true
+    }
     var thirdLamp: CutoffFit?
     var pinned: FlightPair.Note?
     private(set) var sensorNote: GateComparison?
@@ -269,6 +277,10 @@ struct DarkMeter {
             lines.append("My prediction for five times the photon rate: " + (prediction ? "Higher" : "The same"))
             lines += receiver.notes
             if let thirdLamp { lines += thirdLamp.notes }
+            if let messageNote {
+                lines.append(messageNote.summary)
+                lines += messageNote.pixels
+            }
         }
         return lines.joined(separator: "\n")
     }

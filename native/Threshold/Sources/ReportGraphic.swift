@@ -84,6 +84,7 @@ struct ReportGraphic: View {
             }
             if let stress=lab.receiver.stress,stress.passed,let drift=lab.receiver.drift {
                 signal(stress,drift)
+                if let note=lab.messageNote { MessageEvidence(note:note) }
             }
         }
         .monospacedDigit().padding(.horizontal,30).padding(.vertical,20).frame(width:600).foregroundStyle(Color.white).background(Color.ink)

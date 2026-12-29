@@ -56,6 +56,8 @@ struct ModelGuide: View {
                  "Test both blue limits. Subtract the photon energies to predict the change in stopping voltage. Move the dashed band. Save & set moves the dial, then Scan takes a reading. Or measure without predicting and try a midpoint.")
             note("Keep the beacon",
                  "Select any of the eight pulses. Follow its count across scans. A robust setting keeps the same signal at both extremes of the power supply. Open your report to review the log or copy it.")
+            note("Send a light picture",
+                 "After testing both limits, press D to paint in violet. Press 1–4 to try voltages from your log. Press R to read the picture. Drag across the receiver to stop at a flash or use its arrow keys. Can a brighter blue background change the count without changing which pixels light up?")
         case .mystery:
             note("Find the longest useful wavelength",
                  "Choose a wavelength. You can predict escape or no escape before firing. Tuning clears a pending prediction. Measurements keeps it with the pulse once you fire. Find one outcome of each kind.")

@@ -2117,3 +2117,214 @@ extension ThresholdTests {
         try check("Completed")
     }
 }
+
+extension ThresholdTests {
+    func testMessageUsesOnlyConfirmedResponses() throws {
+        for color in Beacon.wavelengths {
+            let ceiling=Int((Beam.hc/Double(color)-2.30)*100)
+            for left in Beacon.singleSlots {
+                for right in Beacon.singleSlots where right>left {
+                    var r=Beacon(wavelength:color,slots:[left,right])
+                    XCTAssertNil(LightMessage.Calibration(r))
+                    for v in [39,40,ceiling,ceiling+1] {
+                        r.move(v)
+                        XCTAssertTrue(r.scan())
+                        XCTAssertNil(LightMessage.Calibration(r))
+                    }
+                    XCTAssertTrue(r.test())
+                    XCTAssertNil(LightMessage.Calibration(r))
+                    r.move((40+ceiling)/2)
+                    XCTAssertTrue(r.test())
+                    let scans=r.scans
+                    let cal=try XCTUnwrap(LightMessage.Calibration(r))
+                    XCTAssertEqual(cal[.low].ticks,r.stress?.lower.ticks)
+                    XCTAssertEqual(cal[.high].ticks,r.stress?.upper.ticks)
+                    XCTAssertEqual(cal[.blue].ticks,39)
+                    XCTAssertEqual(cal[.dark].ticks,ceiling+1)
+                    var draft=LightMessage()
+                    for amount in [false,true] {
+                        draft.bright=amount
+                        for i in 0..<64 {
+                            draft.replace(with:1<<i)
+                            let leak=draft.frame(cal,at:.blue)
+                            XCTAssertEqual(leak.received,.max)
+                            XCTAssertEqual(leak.electrons,amount ? 316 : 64)
+                            for stop in [LightMessage.Stop.low,.high] {
+                                let view=draft.frame(cal,at:stop)
+                                XCTAssertEqual(view.received,UInt64(1)<<i)
+                                XCTAssertEqual(view.electrons,1)
+                            }
+                            XCTAssertEqual(draft.frame(cal,at:.dark).received,0)
+                        }
+                    }
+                    XCTAssertEqual(r.scans,scans)
+                }
+            }
+        }
+    }
+
+    func testMessageStrokesAndEdges() throws {
+        var d=LightMessage()
+        d.replace(with:0)
+        var stroke=try XCTUnwrap(d.begin(0))
+        d.drag(&stroke,to:63)
+        XCTAssertEqual(d.ink,0x8040201008040201)
+        d.drag(&stroke,to:0)
+        XCTAssertEqual(d.ink.nonzeroBitCount,8)
+        d.drag(&stroke,to:74)
+        XCTAssertEqual(d.cursor,0)
+        stroke=try XCTUnwrap(d.begin(63))
+        d.drag(&stroke,to:0)
+        XCTAssertEqual(d.ink,0)
+        d.restore()
+        XCTAssertEqual(d.ink,0x8040201008040201)
+        d.restore()
+        XCTAssertEqual(d.ink,0)
+        d.restore()
+        XCTAssertEqual(d.ink,LightMessage.heart)
+        XCTAssertNil(d.begin(-1))
+        XCTAssertNil(d.begin(64))
+        d.select(63);d.move(1,1)
+        XCTAssertEqual(d.cursor,63)
+        d.move(-1,-1)
+        XCTAssertEqual(d.cursor,54)
+        for i in 0..<64 {
+            XCTAssertEqual(LightMessage.cell(x:Double(i%8)*30.75,y:Double(i/8)*30.75,size:246),i)
+        }
+        XCTAssertNil(LightMessage.cell(x:246,y:0,size:246))
+        XCTAssertNil(LightMessage.cell(x:1,y:-1,size:246))
+        XCTAssertNil(LightMessage.cell(x:.nan,y:0,size:246))
+    }
+
+    @MainActor
+    func testMessageSheetAndPinnedReport() throws {
+        var lab=DarkMeter(emitter:.b)
+        lab.receiver=Beacon(wavelength:410,slots:[2,6])
+        lab.setVoltage(0);lab.pulse();lab.diagnose(.b)
+        for t in [40,39] { lab.setVoltage(t);lab.pulse() }
+        XCTAssertFalse(lab.pinMessage())
+        lab.predict(false)
+        for t in [39,40,72,73] { lab.receiver.move(t);XCTAssertTrue(lab.receiver.scan()) }
+        lab.receiver.move(56)
+        XCTAssertTrue(lab.receiver.test())
+        let calibration=try XCTUnwrap(LightMessage.Calibration(lab.receiver))
+        for stage in LightMessage.Stop.allCases {
+            lab.message.stop=stage
+            lab.message.bright=stage == .high
+            let view=MessageView(draft:.constant(lab.message),data:calibration,pinned:lab.messageNote,pin:{},close:{})
+            try capture(view,size:CGSize(width:792,height:532),name:"Picture-\(stage.rawValue)")
+            XCTAssertEqual(lab.pinMessage(),stage == .low || stage == .high)
+        }
+        let record=try XCTUnwrap(lab.messageNote)
+        XCTAssertEqual(record.frames.map(\.lit),[64,lab.message.ink.nonzeroBitCount,lab.message.ink.nonzeroBitCount,0])
+        let saved=lab.report
+        XCTAssertTrue(saved.contains(record.summary))
+        XCTAssertEqual(record.pixels.count,8)
+        lab.message.stop = .low
+        for ink in [UInt64(0),.max,LightMessage.wave] {
+            lab.message.replace(with:ink)
+            XCTAssertEqual(lab.report,saved)
+            let view=MessageView(draft:.constant(lab.message),data:calibration,pinned:lab.messageNote,pin:{},close:{})
+            try capture(view,size:CGSize(width:792,height:532),name:"Paint-\(ink.nonzeroBitCount)")
+            if !lab.message.mixed { XCTAssertFalse(lab.pinMessage()) }
+        }
+        try captureReport(lab,"MessageCard")
+        XCTAssertTrue(lab.pinMessage())
+        XCTAssertNotEqual(lab.report,saved)
+    }
+}
+
+extension ThresholdTests {
+    @MainActor
+    func testLightRasterStartsStopsAndTracesIndividualPixels() throws {
+        var r=Beacon(wavelength:410,slots:[2,6])
+        for t in [39,40,72,73] { r.move(t);XCTAssertTrue(r.scan()) }
+        r.move(56)
+        XCTAssertTrue(r.test())
+        let data=try XCTUnwrap(LightMessage.Calibration(r))
+        var d=LightMessage()
+        d.bright=true
+        for stop in LightMessage.Stop.allCases {
+            d.stop=stop
+            let f=d.frame(data)
+            var sweep=LightMessage.Sweep()
+            XCTAssertEqual(sweep.mask,UInt64.max)
+            XCTAssertEqual(f.electrons(through:sweep),f.electrons)
+            sweep.toggle(manual:false)
+            var total=0
+            for i in 0...63 {
+                let n=d.painted(i) ? f.row.violet : f.row.bright
+                total+=n
+                XCTAssertTrue(f.probe(i).hasSuffix("→ \(n) e⁻"))
+                XCTAssertEqual(sweep.cursor,i)
+                XCTAssertEqual(sweep.mask.nonzeroBitCount,i+1)
+                if i==25 {
+                    sweep.toggle(manual:false)
+                    sweep.advance()
+                    XCTAssertEqual(sweep.cursor,i)
+                    XCTAssertFalse(sweep.running)
+                    let v=MessageView(draft:.constant(d),data:data,pinned:nil,pin:{},close:{},sweep:sweep)
+                    try capture(v,size:CGSize(width:792,height:532),name:"Raster-\(stop.rawValue)")
+                    sweep.toggle(manual:false)
+                }
+                XCTAssertEqual(f.electrons(through:sweep),total)
+                sweep.advance()
+            }
+            XCTAssertNil(sweep.cursor)
+            XCTAssertFalse(sweep.running)
+            XCTAssertEqual(f.electrons,total)
+            for row in 1...8 {
+                sweep.toggle(manual:true)
+                XCTAssertFalse(sweep.running)
+                XCTAssertEqual(sweep.shown,8*row)
+            }
+            sweep.toggle(manual:true)
+            XCTAssertNil(sweep.cursor)
+        }
+    }
+}
+
+extension ThresholdTests {
+    func testReceiverCursorCanSeekBackAndResumeWithoutAddingElectrons() throws {
+        var beacon=Beacon(wavelength:410,slots:[2,6])
+        for t in [39,40,72,73] { beacon.move(t);XCTAssertTrue(beacon.scan()) }
+        beacon.move(56)
+        XCTAssertTrue(beacon.test())
+        let data=try XCTUnwrap(LightMessage.Calibration(beacon))
+        var draft=LightMessage()
+        draft.bright=true
+        draft.replace(with:LightMessage.wave)
+        let frame=draft.frame(data)
+        XCTAssertEqual(frame.spokenProbe(0),"Column A, row 1. Blue, five photons. Lit. 5 electrons collected.")
+        XCTAssertTrue(frame.spokenProbe(9).hasSuffix("Violet, one photon. Lit. One electron collected."))
+        XCTAssertTrue(draft.frame(data,at:.dark).spokenProbe(63).hasSuffix("Dark. No electrons collected."))
+        XCTAssertEqual(frame.spokenProbe(64),"")
+        var shutter=LightMessage.Sweep()
+        shutter.inspect(22)
+        XCTAssertNil(shutter.cursor)
+        shutter.toggle(manual:false)
+        for i in (0...63).reversed() {
+            shutter.inspect(i)
+            XCTAssertEqual(shutter.cursor,i)
+            XCTAssertFalse(shutter.running)
+            XCTAssertEqual(shutter.complete,i==63)
+            let expected=(0...i).reduce(0) { $0 + (draft.painted($1) ? 1 : 5) }
+            XCTAssertEqual(frame.electrons(through:shutter),expected)
+            shutter.inspect(-1)
+            shutter.inspect(64)
+            shutter.advance()
+            XCTAssertEqual(shutter.cursor,i)
+            shutter.toggle(manual:false)
+            XCTAssertTrue(shutter.running)
+            shutter.advance()
+            XCTAssertEqual(shutter.cursor,i==63 ? 1 : i+1)
+        }
+        shutter.inspect(37)
+        shutter.toggle(manual:true)
+        XCTAssertEqual(shutter.cursor,47)
+        shutter.inspect(62)
+        shutter.toggle(manual:true)
+        XCTAssertTrue(shutter.complete)
+        XCTAssertEqual(frame.electrons(through:shutter),frame.electrons)
+    }
+}

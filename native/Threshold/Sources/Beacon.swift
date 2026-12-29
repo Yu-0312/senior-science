@@ -128,14 +128,19 @@ struct Beacon {
     /// or hidden slot identities may stand in for a missing observation.
     var blueEvidence: [RateRow] {
         guard blueProven, let low=lastNoise, let high=firstClear else { return [] }
+        return [low,high].compactMap { tick in
+            guard let scan=scans.first(where:{ $0.ticks==tick }) else { return nil }
+            return rates(in:scan)
+        }
+    }
+    func rates(in scan:Scan) -> RateRow? {
         let seen=pulses
         guard let faint=seen.first(where:{ $0.source == .blue && $0.photons==1 }),
               let bright=seen.first(where:{ $0.source == .blue && $0.photons==5 }),
-              let violet=seen.first(where:{ $0.source == .violet }) else { return [] }
-        return [low,high].compactMap { tick in
-            guard let scan=scans.first(where:{ $0.ticks==tick }) else { return nil }
-            return RateRow(ticks:tick,faint:scan.counts[faint.id],bright:scan.counts[bright.id],violet:scan.counts[violet.id])
-        }
+              let violet=seen.first(where:{ $0.source == .violet }),
+              scan.counts.count == seen.count else { return nil }
+        return RateRow(ticks:scan.ticks,faint:scan.counts[faint.id],
+                       bright:scan.counts[bright.id],violet:scan.counts[violet.id])
     }
     var violetProven: Bool {
         guard let a=lastClear, let b=firstDark else { return false }
