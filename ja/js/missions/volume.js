@@ -350,6 +350,14 @@
     title.id="volume-title";
     panel.setAttribute("aria-labelledby",title.id);
     const tools=el("div","camera-tools",top);
+    // Small portrait screens keep the meter close to the instrument.
+    // Move camera presets into a disclosure. The model, markers and
+    // student's current measurement stay visible and keep their state.
+    const angles=grab&&!custom&&button(tools,"chip angle-toggle","視点",()=>{
+      const active=panel.classList.toggle("angles-open");
+      angles.setAttribute("aria-expanded",String(active));
+      if(active)views.scrollIntoView({block:"nearest",behavior:"instant"});
+    },"angles");
     const label=button(tools,"chip","ラベル",()=>{show=!show;paintParts();},"labels");
     label.setAttribute("aria-pressed","true");
     const full=button(tools,"chip","拡大",()=>expand(!panel.classList.contains("expanded")),"volume-expand");
@@ -376,10 +384,16 @@
     state.setAttribute("role","status");
     const markers=el("div","marks",windowBox);
     const views=el("div","camera-tools cameras",panel);
+    if(angles){
+      views.id="instrument-angles";
+      angles.setAttribute("aria-controls",views.id);
+      angles.setAttribute("aria-expanded","false");
+    }
     const notes=grab?el("div","volume-notes",panel):panel;
     const feedback=el("span","camera-feedback",notes);
     feedback.setAttribute("aria-live","polite");
     const pointer=el("p","muted volume-instruction",notes,"ドラッグか矢印キーで回転し、2本指で拡大・縮小できます。「斜め」で元の視点に戻ります。実験に合わせて立体図も更新されます。");
+    const compactTip=angles&&el("p","muted compact-instruction",notes,"背景で回転、ピンチで拡大縮小。");
     const meter=grab?el("div","model-reading",notes):null;
     meter?.setAttribute("aria-hidden","true");
     pointer.id="volume-instruction";
@@ -546,6 +560,7 @@
     function paintParts(){
       label.setAttribute("aria-pressed",String(show));
       markers.hidden=!show;
+      if(!show&&compactTip)compactTip.textContent="背景で回転、ピンチで拡大縮小。";
       if(!model||!show||!scene||!frame)return;
       const w=windowBox.clientWidth,h=windowBox.clientHeight;
       if(grab&&!grip){
@@ -555,6 +570,14 @@
           model.parts.some(p=>frame.controls.get(p.key)?.apply)?
           "緑のラベルで装置を操作。背景をドラッグして回転、2本指で拡大縮小。":"背景をドラッグして回転、2本指で拡大縮小。";
         if(pointer.textContent!==hint)pointer.textContent=hint;
+        if(compactTip){
+          const text=locked?"背景で回転、ピンチで拡大縮小。":
+            model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
+            "ひし形をドラッグ。背景で回転。":
+            model.parts.some(p=>frame.controls.get(p.key)?.apply)?
+            "緑のラベルで操作。背景で回転。":"背景で回転、ピンチで拡大縮小。";
+          if(compactTip.textContent!==text)compactTip.textContent=text;
+        }
       }
       const targets=model.parts.map((part,i)=>{
         const c=frame.controls.get(part.key),active=c?.apply&&!locked;

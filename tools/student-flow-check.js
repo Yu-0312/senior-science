@@ -54,7 +54,12 @@ async function check(browser){
         await q(target).click();await open();
         await p.goBack();await closed();
         await p.goForward();await open();
-        await p.frameLocator(".instrument-frame").locator("[data-action=camera-front]").press("Escape");
+        const volume=p.frameLocator(".instrument-frame"),angles=volume.locator("[data-action=angles]");
+        if(await angles.isVisible()){
+          await angles.click();
+          assert.equal(await angles.getAttribute("aria-expanded"),"true");
+        }
+        await volume.locator("[data-action=camera-front]").press("Escape");
         await closed();
         await q(target).click();await open();await q(".instrument-return").tap();await closed();
         await q(".path-parts").click();await open();

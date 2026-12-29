@@ -17,6 +17,7 @@ class Shape{
 const partial=process.argv.includes("--partial");
 function tests(prefix){
   const old=require("./fixtures/studio-v2.json"),files=new Map();
+  const recorded=require("./fixtures/studio-20261230.json");
   const localStorage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)};
   const ctx=vm.createContext({window:{},localStorage,document:{createElementNS:(_,tag)=>new Shape(tag)}});
   for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments"]){
@@ -103,6 +104,29 @@ function tests(prefix){
       assert.equal(S.load(spec,'{"won":true,"proof":[["!missing"]],"actions":[null]}').proof,null);
       assert.equal(S.load(spec,'broken').steps.length,1);
       assert.equal(S.load(spec,JSON.stringify({proof:Array(S.limit+1).fill(example[0])})).proof,null);
+      // The same notebook keys are used after the new instruments ship.
+      // Old saved actions are only available to history(), never to live
+      // input. Decode every former demonstration and verify it again.
+      if(!partial||recorded[id]){
+        const former=recorded[id];
+        assert(Array.isArray(former),"missing previous demonstration");
+        const archived=S.load(spec,JSON.stringify({actions:former,proof:former}));
+        assert.equal(JSON.stringify(archived.proof),JSON.stringify(former),"previous solution lost");
+        assert.equal(archived.steps.length,former.length+1);
+        assert.equal(JSON.stringify(S.transcript(archived.steps)),JSON.stringify(former));
+        const incomplete=former.slice(0,-1);
+        assert.equal(S.load(spec,JSON.stringify({proof:incomplete})).proof,null);
+        for(const [j,action] of former.entries()){
+          const prior=S.frame(spec,archived.steps[j].state);
+          const key=action[0],stored=prior.legacyControls.get(key);
+          assert(archived.steps[j+1].label,"missing operation name");
+          if(!stored)continue;
+          assert(!prior.controls.has(key));
+          assert.equal(S.act(prior,action),null,"retired control still active");
+          const invalid=former.slice(0,j).concat([[key,-1,241]]);
+          assert.equal(S.history(spec,invalid).length,j+1);
+        }
+      }
       // v2 transcripts from b0f5f6d. Every saved victory is checked again,
       // including those where only the appearance of the apparatus changed.
       // Keep proof fixtures for the four newly redesigned instruments too.

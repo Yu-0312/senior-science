@@ -58,13 +58,21 @@
     return false;
   }
   function instrument(spec,state,svg,t,prior=[],final=true) {
-    const controls=new Map();
+    const controls=new Map(),legacyControls=new Map();
     function add(kind,key,label,x,y,apply) {
-      if(controls.has(key) || !Number.isFinite(x+y))throw Error(spec.id+" "+key);
+      if(controls.has(key)||legacyControls.has(key)||!Number.isFinite(x+y))throw Error(spec.id+" "+key);
       controls.set(key,{kind,key,label,x,y,apply});
     }
     const u={
       t,phase:prior.length,prior,final,trail,
+      // Replay an old instrument command without exposing it as a gesture,
+      // keyboard control or a part on the current instrument. The same
+      // bounds, state checks and stage tests apply to either generation.
+      legacy(key,label,apply,kind="drag"){
+        if(typeof key!=="string"||!key||key==="@next"||controls.has(key)||legacyControls.has(key)||
+           !["drag","tap","btn"].includes(kind))throw Error(spec.id+" "+key);
+        legacyControls.set(key,{kind,key,label,apply});
+      },
       trace:(key,label,x,y,apply)=>{
         add("drag",key,label,x,y,apply);
         controls.get(key).trace=true;
@@ -74,12 +82,18 @@
       btn:(key,label,apply)=>add("btn",key,label,0,0,apply)
     };
     const [won,reading,hint]=kit.art.paint(svg,()=>spec.experiment(state,u));
-    return {controls,won:!!won,reading,hint};
+    return {controls,legacyControls,won:!!won,reading,hint};
+  }
+  function replayControl(view,key){
+    return view.controls.get(key)??view.legacyControls?.get(key);
   }
   function act(view,action) {
+    return advance(view,action,false);
+  }
+  function advance(view,action,replaying) {
     if(!Array.isArray(action))return null;
     const [key,x,y]=action;
-    const ctrl=view.controls.get(key);
+    const ctrl=replaying?replayControl(view,key):view.controls.get(key);
     if(!ctrl?.apply)return null;
     const drag=ctrl.kind==="drag";
     if(ctrl.trace){
@@ -103,9 +117,9 @@
     if(!Array.isArray(actions)||actions.length>limit)return steps;
     for(const action of actions) {
       const prev=steps.at(-1), view=frame(spec,prev.state);
-      const state=act(view,action);
+      const state=advance(view,action,true);
       if(!state)break;
-      steps.push({action,state,label:action[0]==="@next"?"次の段階の開始":view.controls.get(action[0]).label});
+      steps.push({action,state,label:action[0]==="@next"?"次の段階の開始":replayControl(view,action[0]).label});
     }
     return steps;
   }

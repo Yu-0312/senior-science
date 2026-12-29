@@ -137,7 +137,7 @@
     else link(actions,"link","やってみる →","?view=3d#"+id+"/studio");
     const status=el("p","muted parts-status",tray);
     status.setAttribute("role","status");
-    const frame=S.frame(spec,spec.initial);
+    const frame={...S.frame(spec,spec.initial),atlas:true};
     scene.update(frame,true);
     function sharePart(){
       if(testing||!parts[picked])return;

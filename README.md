@@ -110,16 +110,19 @@
 
 | 實作 | 可以怎麼做 |
 | --- | --- |
+| [擺鐘的兩張門票](https://senior-science.vercel.app/missions.html?view=3d#pendulum/studio) | 轉動節拍輪，在光電閘記下兩次穿越。比較方向和間隔，分辨半個週期和一個週期 |
 | [雙塔合奏](https://senior-science.vercel.app/missions.html#freefall/studio) | 分別決定兩球的放手時機，讓不同高度的球同拍觸地 |
 | [穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 拖出初速向量並試投，讓球穿過窗口落在靶心 |
 | [繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 分兩段決定船的航向，同時避障和抵銷水流 |
 | [磁扣釋放器](https://senior-science.vercel.app/missions.html#spring/studio) | 裝配台車、拉伸彈簧再解鎖，兼顧速度與儲能 |
 | [暗房裡的第三張底片](https://senior-science.vercel.app/missions.html#double-slit/studio) | 用三齒遮罩比較亮紋的平移和縮放，預測改變縫距並加上光程片後的圖案 |
+| [修復熱接點](https://senior-science.vercel.app/missions.html?view=3d#heat-conduction/studio) | 重排三段熱阻，用探頭沿著金屬棒量溫度，找出總熱流相同、接點溫度不同的安排 |
+| [只在回程踩煞車](https://senior-science.vercel.app/missions.html?view=3d#lenz/studio) | 在去程和回程改變開關狀態，對照感應電壓與電流，讓磁鐵只有退開時才受阻 |
 | [三束光的雙重截止](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 讓三個零讀數分出兩種原因，用兩組相鄰的截止讀數反推逸出功 |
 
-老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,774 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,763 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
 
-可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 777 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。
+可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 797 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/parts-dark.webp">

@@ -77,15 +77,34 @@ lab("spring","磁扣釋放器","選車重，拉開 100 N/m 彈簧後釋放。讓
   return [!!f&&e<=1&&Math.abs(v-1)<.001,m+" kg · "+x+" cm · "+n(e,3)+" J · "+(f?n(v,3)+" m/s":"v = ?"),e>1?"磁扣儲能超限，換輕車。":"質量不變時，把伸長加倍會怎樣？"];
 });
 
-lab("pendulum","擺鐘的兩張門票","每步走四分之一週期。在擺錘兩次向右通過中央時打卡，兩張票要恰隔一個週期。","中央每週期會經過兩次，同向穿越才是同一相位。",
- [0,-1,-1],[["step"],["step"],["stamp"],["step"],["step"],["step"],["step"],["stamp"]],([k,a,b],u)=>{
+lab("pendulum","擺鐘的兩張門票","順時針轉動左側節拍輪，每格經過 ¼ T。擺錘向右通過中央時打卡，兩張票要恰隔一個週期。","中央每週期會經過兩次，同向穿越才是同一相位。",
+ [0,-1,-1],[["wind",75,39,123,87],["stamp"],["wind",75,135,27,87,75,39,123,87],["stamp"]],([k,a,b],u)=>{
   const h=-.68*Math.cos(tau*k/4),p=240+134*Math.sin(h),q=31+134*Math.cos(h);
   line(44,r=>[240+134*Math.sin(1.36*r-.68),31+134*Math.cos(1.36*r-.68)],steel);
   L(144,27,336,27,dim,6);L(240,32,240,178,dim,1,true);L(240,31,p,q,ink);C(p,q,15,gold);
   if(k%2)A(p-38*Math.sin(tau*k/4),126,p+38*Math.sin(tau*k/4),126,mint);
   [a,b].forEach((v,i)=>{R(41+i*311,186,87,33,steel);W(84+i*311,202,v<0?"—":n(v/4)+" T",ink);if(v>=0)A(84+i*311,166,84+i*311+(v%4===1?25:-25),166,mint)});
+  // Advance only through consecutive quarter turns. The swept path, not
+  // the final knob position, distinguishes standing still from a full turn.
+  const notch=j=>[75+48*Math.sin(tau*j/4),87-48*Math.cos(tau*j/4)];
+  C(75,87,61,bg,steel,3);C(75,87,48,"none",dim,2);
+  for(let i=0;i<4;i++){
+    const [x,y]=notch(i),d=tau*i/4;
+    C(x,y,9,i===k%4?gold:steel,dim,1);
+    const point=q=>[75+48*Math.sin(d+q),87-48*Math.cos(d+q)];
+    A(...point(.34),...point(.98),blue,2);
+  }
+  W(75,87,"¼ T",gold,17);
+  W(401,66,"t",dim,17);W(401,94,n(k/4)+" T",ink,18);
+  u.legacy("step","前進 ¼ T",()=>[k+1,a,b],"btn");
+  u.trace("wind","順時針轉動節拍輪",...notch(k),points=>{
+    let count=0;
+    for(let i=1;i<points.length&&count<4;i++){
+      if(u.trail([points[i-1],points[i]],...notch(k+count+1),22))count++;
+    }
+    return [k+count,a,b];
+  });
   u.tap("stamp","光閘打卡",240,203,k%2===0||k===a||k===b?null:()=>a<0?[k,k,-1]:b<0?[k,a,k]:[k,b,k]);
-  u.btn("step","前進 ¼ T",()=>[k+1,a,b]);
   u.btn("clear","清空票券",()=>[k,-1,-1]);
   const right=t=>t%4===1,dir=t=>t<0?"—":right(t)?"向右":"向左";
   const now=k%2?dir(k):k%4?"右端":"左端",both=b>=0,dt=(b-a)/4,interval=dt===(u.final?1:.5);
@@ -127,32 +146,51 @@ lab("shm-energy","縫合相空間軌道","拖動位置與速度，接上半徑 5
   return [!!p&&x===q&&v===-p,"x = "+x+" · v/ω = "+v+" · r² = "+e,miss?"沿藍色圓弧移動。若切過圓內，總能量就不再相同。":p?"順時針轉四分之一圈，兩軸的讀數如何交換？":e!==25?"兩軸讀值的平方和要等於半徑平方。":"用速度正負分辨向左或向右。"];
 });
 
-lab("damped-oscillation","阻尼器的兩次制動","振幅從 16 cm 起，制動一輪就減半。安排四輪，第二輪後至少 10 cm，結束降至 4 cm。用滑桿預測第二輪後剩餘的能量百分比。","每次制動使振幅減半，剩餘機械能變成制動前的四分之一。四輪終值相同，中途的能量卻可能不同。",
- [0,0,0,0,8],[["brake1"],["brake2"],["energy",384,157]],(s,u)=>{
+lab("damped-oscillation","阻尼器的兩次制動",
+ "振幅從 16 cm 起，每輪制動後減半。安排四輪，第二輪後至少 10 cm，結束降至 4 cm。再用左圖的正方形面積表示第二輪剩餘的能量比例。",
+ "機械能跟振幅平方成正比。正方形邊長少一半，面積只剩四分之一。即使終點振幅相同，中途的能量也可以不同。",
+ [0,0,0,0,8],[["brake1"],["brake2"],["square",161,49]],(s,u)=>{
   let h=16,mid=0;
-  for(const x of [14,455])R(x,18,11,126,steel,dim,4);
-  for(let j=-2;j<=2;j++)L(24,81+j*28,456,81+j*28,steel,1,true);L(21,81,459,81,steel);
+  for(let j=-2;j<=2;j++)L(192,86+j*28,464,86+j*28,steel,j?1.3:2,j!==0);
   s.slice(0,4).forEach((v,j)=>{
-    const a=24+108*j;
-    L(a,19,a,143,steel,1);
-    R(a+26,175,56,30,steel,dim,5);
-    R(a+(v?63:30),179,15,22,v?gold:dim,"none",3);
-    line(48,r=>[a+r*108,81-3.5*h*(v?.5**r:1)*Math.cos(tau*r)],v?gold:mint);
-    u.tap("brake"+j,"制動"+" "+(j+1),a+54,190,()=>put(s,j,1-v));
-    W(a+54,220,(j+1)+(v?" ON":" OFF"),v?gold:dim,14);
+    const a=192+68*j;
+    L(a,21,a,148,steel,1);
+    R(a+6,172,56,31,steel,dim,5);
+    R(a+(v?43:10),176,15,23,v?gold:dim,"none",3);
+    line(48,r=>[a+r*68,86-3.5*h*(v?.5**r:1)*Math.cos(tau*r)],v?gold:mint,2.6);
+    u.tap("brake"+j,"制動"+" "+(j+1),a+34,187,()=>put(s,j,1-v));
+    W(a+34,220,(j+1)+(v?" ON":" OFF"),v?gold:dim,16);
     h*=v?.5:1;if(j===1)mid=h;
   });
-  L(240,14,240,141,dim,1,true);C(240,81-mid*3.5,4,ink);
-  rail(96,157,288,s[4]/16,16);
-  W(45,157,"E₂/E₀",gold,15);W(431,157,n(s[4]*6.25)+"%",ink,15);
-  u.drag("energy","第二輪剩餘能量",96+18*s[4],157,x=>put(s,4,tick((x-96)/18,0,16)));
-  return [mid>=10&&h===4&&s[4]===mid*mid/16,"A₂ = "+mid+" cm · A₄ = "+h+" cm · E₂/E₀ = "+n(s[4]*6.25)+"%",mid<10?"先保留前半段的振幅。":"能量和振幅平方成正比。別忘了預測的是第二輪，而非第四輪。"];
+  L(328,12,328,150,dim,1.6,true);C(328,86-mid*3.5,5,ink);
+  W(327,158,"A₂ = "+mid+" cm",ink,16);
+  // The legacy energy dial gave only an area. Render its equivalent
+  // square until the learner changes one of the two measured lengths.
+  const [,,,,r,w=Math.sqrt(r),z=w]=s,x=25+34*w,y=185-34*z;
+  W(93,19,"E₂ / E₀ = "+n(r*6.25)+"%",ink,16);
+  R(25,49,136,136,bg,dim,3);R(25,y,34*w,34*z,w===z?mint:gold);
+  for(let j=0;j<=4;j++){
+    L(25,185-34*j,161,185-34*j,steel,1.6);
+    L(25+34*j,49,25+34*j,185,steel,1.6);
+  }
+  L(25,185,161,49,ink,1.3,true);C(x,y,6,ink);
+  W(93,218,n(4*w,1)+" × "+n(4*z,1)+" cm²",w===z?mint:gold,16);
+  u.legacy("energy","第二輪剩餘能量",x=>put(s.slice(0,5),4,tick((x-96)/18,0,16)));
+  u.drag("square","用振幅畫能量方格",x,y,(p,q)=>{
+    if(p<10||p>176||q<34||q>200)return s;
+    const a=tick((p-25)/34,0,4),b=tick((185-q)/34,0,4);
+    return [...s.slice(0,4),a*b,a,b];
+  });
+  return [mid>=10&&h===4&&r===mid*mid/16&&w===z,
+    "A₂ = "+mid+" cm · A₄ = "+h+" cm · E₂/E₀ = "+n(r*6.25)+"%",
+    w!==z?"比較方格的兩邊，橫向和直向都要表示第二輪後的振幅。":
+    mid<10?"先保留前半段的振幅。":"能量和振幅平方成正比。別忘了預測的是第二輪，而非第四輪。"];
 });
 
 lab("resonance","鞦韆的定向推手",
  "每過最低點，向左或右拖一次。施推讓有方向的速度改變 1 或 2 m/s。三次手推的衝量合計要為零，速率卻要從 2 升至 6 m/s。",
  "三次手推的衝量可以相消。每次過最低點時若推力都順著當時的速度，三次仍全做正功。其間繩張力與重力也會改變動量。",
- [0,2,0,0,0,0],[["kick",315,156],["kick",90,156],["kick",315,156]],([k,v,p,...imp],u)=>{
+ [0,2,0,0,0,0],[["strike",315,156],["strike",90,156],["strike",315,156]],([k,v,p,...imp],u)=>{
   let before=2;
   for(const d of [-1,1]){
     L(240,16,240+d*171,130,steel,7);
@@ -168,18 +206,24 @@ lab("resonance","鞦韆的定向推手",
     const x=240+75*d;
     C(x,156,19,"none",steel);W(x,156,(d>0?"+":"")+d,blue);
   }
-  u.drag("kick","拖擺錘施短推",240,156,k===3||!v?null:x=>{
+  const push=x=>{
     const d=tick((x-240)/75,-2,2);
     if(!d)return [k,v,p,...imp];
     return [k+1,(v+d)*(k===2?1:-1),p+d,...put(imp,k,d)];
-  });
+  };
+  const free=k<3&&v;
+  u.legacy("kick","拖擺錘施短推",free?push:null);
+  u.drag("strike","沿切線推鞦韆",240,156,free?(x,y)=>
+    Math.abs(y-156)<=34&&x>=53&&x<=427?push(x):[k,v,p,...imp]:null);
   imp.forEach((d,i)=>{
     const x=123+117*i;
     R(x-45,196,90,29,steel);if(d)A(x-15*d,211,x+15*d,211,(before+d)**2>before**2?mint:(before+d)**2<before**2?red:dim);
+    const work=((before+d)**2-before**2)/2;
+    if(d)W(x,185,(work>0?"+":"")+work+" J/kg",work<0?red:mint,16);
     before=-(before+d);
   });
   u.btn("again","重新起擺",k?()=>[0,2,0,0,0,0]:null);
-  return [k===3&&Math.abs(v)===6&&p===0,k+" / 3 · |v| = "+Math.abs(v)+" m/s · ΣJ/m = "+p+" m/s",
+  return [k===3&&Math.abs(v)===6&&p===0,k+" / 3 · |v| = "+Math.abs(v)+" m/s · ΣJ/m = "+p+" m/s · ΣW/m = "+((v*v-4)/2)+" J/kg",
     !v||k===3?"重新起擺，檢查每次推的方向和大小。":"下方箭頭記錄三次手推。讓向左和向右的箭頭總長相同，也要留意正功和負功。"];
 });
 
@@ -335,7 +379,7 @@ lab("pendulum-measure-g","遮罩裡的球心",
     R(161,40,35,123,steel,dim);
     ticks(163,46,163,156,10,-17,5,ink);
     R(158,42+11*c,40,8,blue);W(183,19,"+"+c+" cm",blue,17);
-    W(176,177,"L = ℓ + d",ink,15);
+    W(156,181,"L = ℓ + d",ink,15);
     u.drag("edge","補上球心距離",187,46+11*c,(_,y)=>{
       const p=tick((y-46)/11,0,10);
       return [l,a,t1,b,t2,p,p===c?test:0,p===c?ok:0,span];
@@ -348,7 +392,7 @@ lab("pendulum-measure-g","遮罩裡的球心",
       // outer cursor records the learner's estimate of |T₁² − T₂²|.
       const angle=rad(150+24*span),x=179+42*Math.cos(angle),y=80+42*Math.sin(angle);
       rim(179,80,46,rad(150),rad(390),10,blue);
-      W(145,120,"0",dim,14);W(213,120,"1",dim,14);
+      W(145,126,"0",dim,16);W(213,126,"1",dim,16);
       collar(x,y,gold,10);
       u.drag("span","轉錶圈估計平方差",x,y,(p,q)=>{
         const angle=deg(Math.atan2(q-80,p-179));
@@ -377,7 +421,7 @@ lab("pendulum-measure-g","遮罩裡的球心",
   const left=final?40:75,spacing=final?1:5,count=final?24:4;
   const f=(l-left)/(count*spacing);
   rail(216,213,240,f,count);
-  W(165,212,l+" cm",gold,17);W(216,192,left,dim,15);W(456,192,left+count*spacing,dim,15);
+  W(165,212,l+" cm",gold,17);W(216,187,left,dim,16);W(456,187,left+count*spacing,dim,16);
   R(206+240*f,207,20,12,steel,gold);
   u.drag("reel",final?"設定節拍繩長":"調整繩長",216+240*f,213,x=>{
     const p=left+spacing*tick((x-216)*count/240,0,count);
@@ -422,21 +466,21 @@ lab("spring-measure-k","彈簧回零試驗",
     R(44,y+9,34,18,steel,gold);L(49,y+14,73,y+14,gold,2);
     A(72,y,106,y,gold,2);L(25,62,110,62,dim,1,true);
     L(110,62,110,195,ink);ticks(110,62,110,195.2,36,10,4);
-    for(let i=0;i<=32;i+=8)W(133,62+3.7*i,i,dim,13);
-    W(122,34,"cm",ink,14);
-    W(182,39,"F / N",gold,14);rail(220,39,224,f/7,7);
+    for(let i=0;i<=32;i+=8)W(133,62+3.7*i,i,dim,16);
+    W(122,34,"cm",ink,16);
+    W(180,39,"F / N",gold,15);rail(220,39,224,f/7,7);
     W(182,213,"上限",mint,15);rail(220,213,224,b/7,7);
     for(let j=0;j<=7;j++){
       const x=X(j);
       L(x,67,x,174,steel,1);
-      W(x,190,j,ink,14);
+      W(x,189,j,ink,15);
       if(m&(1<<j)){
         const c=set(j)?red:mint;
         C(x,Y(4*j+set(j)),4,c);R(x-5,Y(set(j))-2,10,4,c,"none",1);
       }
     }
-    for(let j=0;j<=32;j+=8){L(220,Y(j),444,Y(j),steel,1);W(201,Y(j),j,dim,12)}
-    W(175,81,"cm",dim,13);
+    for(let j=0;j<=32;j+=8){L(220,Y(j),444,Y(j),steel,1);W(201,Y(j),j,dim,16)}
+    W(171,81,"cm",dim,16);
     if(p){
       const q=Y(4*p+set(p));
       P([[220,174],[X(Math.min(p,4)),Y(4*Math.min(p,4))],[X(p),q]],gold,2);
@@ -458,8 +502,8 @@ lab("spring-measure-k","彈簧回零試驗",
   rig(64,71,6*len,mint);rig(188,71,6*ref,blue);
   L(24,71,224,71,dim,1,true);
   ticks(114,71,114,167,16,16,4);L(114,71,114,167,ink);
-  for(let j=0;j<=16;j+=4)W(139,71+6*j,j,ink,13);
-  W(125,46,"cm",dim,14);
+  for(let j=0;j<=16;j+=4)W(139,71+6*j,j,ink,16);
+  W(125,46,"cm",dim,16);
   R(43,140,42,34,steel,mint,6);W(64,157,"?",mint,20);
   A(74,131,112,131,mint,2);
   if(a&&w){
@@ -592,59 +636,151 @@ lab("bernoulli","接回流速計",
     a===2&&b===3?"把 kPa 換成 Pa，再用動壓等於密度乘速率平方的一半。":"縮口的管內孔量停滯壓力，管壁側孔量靜壓。先想哪個壓力較大。"];
 });
 
-lab("gas","粒子的壓力預算","保留剛才的粒子分配，只加熱左室，使較少粒子的左室與右室壓力相等。",
- "理想氣體在固定體積時壓力正比於粒子數乘絕對溫度。較快的分子能補足粒子數較少的影響。",
- [6,300,0],[["heat",188,201]],([m,T,g],u)=>{
-  R(32,25,416,129,bg,blue);L(240,25,240,g?53:154,dim,6);L(240,114,240,154,dim,6);
-  for(const x of [38,229,251,442]){R(x-5,24,10,131,steel,dim);bolt(x,32);bolt(x,147)}
-  R(218,g?8:20,44,9,g?mint:dim,steel);
-  S(54,142,219,142,16,5,T>300?red:gold);
-  for(let i=0;i<12;i++){
-    let left=i<m,s=left?Math.sqrt(T/300):1;
-    const j=left?i:i-m,theta=3*i+tau*u.t;
-    const x=(left?76:278)+32*(j%5)+6*s*Math.cos(theta),y=56+29*Math.floor(j/5)+9*s*Math.sin(theta);
-    L(x,y,x-14*s*Math.sin(theta),y+14*s*Math.cos(theta),left?gold:mint,1.25);
-    C(x,y,5,left?gold:mint);
+lab("gas","粒子的壓力預算","分子只跟器壁完全彈性碰撞。拖速度板上的金點，分別調整左室水平、鉛直方向的方均根速率。讓兩室對直牆與橫牆的壓力都相等。",
+ "直牆受到的壓力取決於水平速度的平方平均，橫牆則看鉛直分量。等體積、同種氣體的粒子數減半，每個分量的方均根速率都要提高到原來的 √2 倍。",
+ [6,300,0],[["components",373,109]],([m,T,g,Ty=T],u)=>{
+  const speed=Math.sqrt(T/300),tip=56+225*speed,ratio=m*T/(12-m)/300;
+  const setTemp=x=>[m,300+50*tick((x-44)/24,0,12),g];
+  u.legacy("heat","左室溫度",setTemp);
+  if(u.final){
+    // Independent velocity components for specular wall collisions, without
+    // intermolecular relaxation. T and Ty encode the second moments.
+    const ry=Math.sqrt(Ty/300),F=t=>210*(Math.sqrt(t/300)-1);
+    const x=286+F(T),y=196-F(Ty),up=m*Ty/(12-m)/300;
+    for(let i=0;i<2;i++){
+      const cx=22+105*i,count=i?12-m:m,vx=i?1:speed,vy=i?1:ry;
+      R(cx,41,95,103,bg,steel,5);
+      W(cx+47,22,(i?"N₂ = ":"N₁ = ")+count,i?mint:gold,17);
+      for(let j=0;j<count;j++){
+        const f=t=>1-2*Math.abs(t-Math.floor(t)-.5);
+        const px=cx+8+79*f(.37*j+.8*vx*u.t),py=49+87*f(.59*j+.7*vy*u.t+.13);
+        C(px,py,5,i?mint:gold,bg);
+      }
+      L(cx+95,43,cx+95,142,gold,4);L(cx+2,42,cx+93,42,blue,4);
+      A(cx+26,117,cx+26+28*vx,117,gold,3);A(cx+26,117,cx+26,117-28*vy,blue,3);
+    }
+    W(119,175,"p₁ₓ / p₂ₓ = "+n(ratio,3),gold,17);
+    W(119,209,"p₁ᵧ / p₂ᵧ = "+n(up,3),blue,17);
+    R(269,24,188,188,"#11283d",steel,8);
+    for(let j=0;j<=12;j++){
+      const d=F(300+50*j);
+      L(286+d,196,286+d,202,dim,1.5);
+      L(280,196-d,286,196-d,dim,1.5);
+      if(j%3===0){
+        L(286+d,42,286+d,196,steel,1.3,true);
+        L(286,196-d,440,196-d,steel,1.3,true);
+      }
+    }
+    L(x,196,x,y,gold,2);L(286,y,x,y,blue,2);
+    C(x,196,4,gold);C(286,y,4,blue);C(x,y,7,gold,ink);
+    W(362,12,"vᵧ × "+n(ry,3),blue,17);
+    W(362,224,"vₓ × "+n(speed,3),gold,17);
+    const temp=d=>300+50*tick(6*((1+d/210)**2-1),0,12);
+    u.drag("components","調兩個速度分量",x,y,(a,b)=>{
+      const moved=a>=263&&a<=463&&b>=19&&b<=219;
+      const tx=moved?temp(a-286):T,ty=moved?temp(196-b):Ty;
+      return tx===ty?[m,tx,g]:[m,tx,g,ty];
+    });
+    const sameX=m*T===(12-m)*300,sameY=m*Ty===(12-m)*300;
+    return [!g&&m<6&&sameX&&sameY,"N = "+m+" / "+(12-m)+" · p₁/p₂ = "+n(ratio,3)+" (x) / "+n(up,3)+" (y)",
+      sameX&&!sameY?"直牆已平衡。金點沿哪個方向移動才不改變水平速度？":sameY&&!sameX?"橫牆已平衡。只改水平速度，會影響哪一面牆？":"直牆受力看水平分量，橫牆看鉛直分量。分子撞得越快，碰撞越頻繁，每次傳給牆的動量也越大。"];
   }
-  W(126,174,T+" K");W(363,174,"300 K");rail(44,201,288,(T-300)/600,12);
-  u.drag("heat","左室溫度",44+.48*(T-300),201,x=>[m,300+50*tick((x-44)/24,0,12),g]);
-  if(!u.final)u.tap("gate","開關閘門",240,84,()=>[m,T,1-g]);
-  u.btn("send","移一顆到右室",g&&m>1?()=>[m-1,T,g]:null);
-  u.btn("receive","移一顆到左室",g&&m<11?()=>[m+1,T,g]:null);
-  return [!g&&m<6&&m*T===(12-m)*300,"N = "+m+" / "+(12-m)+" · p₁/p₂ = "+n(m*T/(12-m)/300),"左室升溫後，壓力比如何改變？分配後記得關閘。"];
+  const left=()=>[m-1,T,g],right=()=>[m+1,T,g];
+  const out=g&&m>1,back=g&&m<11;
+  R(32,15,416,111,bg,blue);
+  for(const x of [38,442]){R(x-5,14,10,113,steel,dim);bolt(x,24);bolt(x,116)}
+  R(231,15,18,g?39:111,steel,dim);R(231,96,18,30,steel,dim);
+  if(g){L(236,54,236,96,mint,1.6,true);L(244,54,244,96,mint,1.6,true)}
+  R(218,18,44,16,g?mint:dim,steel);
+  for(let i=0;i<12;i++){
+    const hot=i<m,j=hot?i:i-m,f=hot?speed:1,c=hot?gold:mint;
+    const near=hot?out&&i===m-1:back&&i===11;
+    const a=3*i+tau*u.t;
+    const x=near?(hot?200:280):(hot?68:309)+32*(j%4)+5*f*Math.cos(a);
+    const y=near?75:34+32*Math.floor(j/4)+4*f*Math.sin(a);
+    if(!near)A(x,y,x-12*f*Math.sin(a),y+12*f*Math.cos(a),c,1.6);
+    C(x,y,near?13:5,c,bg);
+  }
+  S(57,117,217,117,14,4,T>300?red:gold);
+  W(126,143,T+" K · "+n(speed,3)+"×",gold,17);W(357,143,"300 K · 1×",mint,17);
+  W(27,176,"v₁",gold,18);W(27,218,"v₂",mint,18);
+  L(56,164,56,227,dim,2);L(281,159,281,227,dim,1.5,true);
+  for(let i=0;i<=12;i++){
+    const x=56+225*Math.sqrt(1+i/6);
+    L(x,184,x,i%3?190:195,dim,1.6);
+  }
+  A(56,176,tip,176,gold,5);C(tip,176,8,gold);
+  A(56,218,281,218,mint,5);W(379,216,"p₁/p₂ = "+n(ratio,3),ink,17);
+  u.legacy("send","移一顆到右室",out?left:null,"btn");
+  u.legacy("receive","移一顆到左室",back?right:null,"btn");
+  u.drag("rms","左室方均根速率",tip,176,(x,y)=>
+    x<258||x>467||Math.abs(y-176)>28?[m,T,g]:[m,300+50*tick(6*(((x-56)/225)**2-1),0,12),g]);
+  u.tap("gate","開關閘門",240,26,()=>[m,T,1-g]);
+  const transit=(dir,move)=>points=>{
+    const [x,y]=points.at(-1);
+    return y>16&&y<126&&(x-240)*dir>=25&&u.trail(points,240,75,19)?move():[m,T,g];
+  };
+  if(out)u.trace("crossR","穿過閘門送往右室",200,75,transit(1,left));
+  if(back)u.trace("crossL","穿過閘門送往左室",280,75,transit(-1,right));
+  return [false,"N = "+m+" / "+(12-m)+" · p₁/p₂ = "+n(ratio,3),""];
 });
 
 lab("gas-laws","兩站活塞行程",
- "沿用 400 kPa 的狀態。等溫膨脹至 200 kPa，將插銷滑到活塞頭扣住，再加熱到 300 kPa。",
+ "沿藍色等溫線膨脹至 200 kPa，把插銷拖到活塞頭正上方，再調右側熱源到壓力 300 kPa。比較兩段路徑。",
  "等溫時 PV 不變，鎖住體積後 P/T 不變。只到達相同終點，不能證明經過相同的熱力學過程。",
- [4,300,4,0],[["piston",200,105],["pin",200,26],["heater",411,50]],([v,T,a,p0],u)=>{
-  const p=4*T/(3*v),b=56+72*v;
-  R(56,58,288,106,bg,dim);R(56,58,b-56,106,steel);L(b,110,370,110,dim,7);R(365,93,10,34,steel,gold);
-  R(b-7,49,14,122,p0?gold:mint);bolt(b,67);bolt(b,155);
-  for(const h of [51,164]){R(45,h,310,7,steel,dim);for(const x of [51,349])bolt(x,h+3)}
-  ticks(128,161,344,161,6,-14,2);
-  S(57,180,344,180,20,5,T>300?red:gold);
-  for(let j=0;j<12;j++)C(65+(b-75)*(j%4)/3,74+33*Math.floor(j/4)+6*Math.sin(j+tau*u.t),4,T>300?gold:blue);
-  R(405,44,12,150,steel,dim);ticks(418,185,418,50,12,13,2);
-  L(411,185-.9*(T-300),411,185,red,5);C(411,186,8,red);W(411,214,T+" K");W(169,207,v+" L");
-  u.drag("piston","移動活塞",b,105,p0?null:x=>[tick((x-56)/36,2,8)/2,T,a,0]);
+ [4,300,4,0],[["iso",200,213],["latch",200,26],["bath",411,50]],([v,T,a,p0],u)=>{
+  const p=4*T/(3*v),X=q=>56+72*q,Y=r=>233-.1*r,b=X(v);
+  R(56,54,288,75,bg,dim);R(56,54,b-56,75,steel);
+  L(b,91,364,91,dim,7);R(360,78,10,26,steel,gold);
+  R(b-7,46,14,90,p0?gold:mint);bolt(b,65);bolt(b,119);
+  for(const h of [48,128]){R(45,h,310,6,steel,dim);for(const x of [51,349])bolt(x,h+3)}
+  for(let j=0;j<12;j++)C(65+(b-75)*(j%4)/3,67+24*Math.floor(j/4)+5*Math.sin(j+tau*u.t),4,T>300?gold:blue);
+  S(57,139,342,139,20,4,T>300?red:gold);
+  R(405,44,12,150,steel,dim);ticks(418,185,418,50,6,13,2);
+  L(411,185-.9*(T-300),411,185,red,5);C(411,186,8,red);W(414,216,T+" K",ink,17);
+  W(63,24,v+" L",mint,18);
+  W(28,188,"kPa",dim,16);
+  for(const r of [100,300,500,700]){
+    L(103,Y(r),357,Y(r),steel,1.3,true);
+    W(68,Y(r),r,dim,16);
+  }
+  for(let j=3;j<=16;j++){
+    const q=j/4,x=X(q),y=Y(400/q);
+    L(x,148,x,224,steel,1.3);
+    C(x,y,4,blue,bg);
+  }
+  line(70,r=>[X(.75+3.25*r),Y(400/(.75+3.25*r))],blue,2.6);
+  L(b,135,b,Y(p),p0?gold:mint,1.8,true);
+  if(p0){
+    C(b,Y(p0),5,gold,bg);
+    A(b,Y(p0),b,Y(p),gold,4);
+  }
+  C(b,Y(p),7,p0?gold:mint,ink,2);
+  const volume=x=>tick((x-56)/18,3,16)/4;
+  const old=x=>tick((x-56)/36,2,8)/2;
+  u.legacy("piston","移動活塞",p0?null:x=>[old(x),T,a,0]);
+  u.drag("iso","沿等溫線移活塞",b,Y(p),p0?null:(x,y)=>{
+    const q=volume(x);
+    return Math.abs(X(q)-x)<=10&&Math.abs(y-Y(400/q))<=25?[q,T,a,0]:[v,T,a,0];
+  });
   if(u.final){
-    rail(128,26,216,(a-1)/3,6);L(56+72*a,26,56+72*a,p0?66:42,gold,5);
-    u.drag("pin","移動插銷",56+72*a,26,p0?null:x=>{
-      const r=tick((x-56)/36,2,8)/2;
-      return [v,T,r,r===v?p:0];
-    });
+    rail(110,26,234,(a-.75)/3.25,13);L(X(a),26,X(a),p0?66:42,gold,5);
+    const lock=x=>{const r=volume(x);return [v,T,r,r===v?p:0]};
+    const temp=(x,y)=>[v,300+25*tick((185-y)/22.5,0,6),a,p0];
+    u.legacy("pin","移動插銷",p0?null:x=>[v,T,old(x),old(x)===v?p:0]);
+    u.legacy("heater","調熱源",p0?temp:null);
+    u.drag("latch","移動插銷",X(a),26,p0?null:(x,y)=>y<=63&&x>=99&&x<=355?lock(x):[v,T,a,p0]);
     u.btn("unlock","拔銷冷卻",p0?()=>[v,300,a,0]:null);
-    u.drag("heater","調熱源",411,185-.9*(T-300),p0?(x,y)=>[v,300+25*tick((185-y)/22.5,0,6),a,p0]:null);
+    u.drag("bath","調熱源",411,185-.9*(T-300),p0?(x,y)=>Math.abs(x-411)<38&&y>=29&&y<211?temp(x,y):[v,T,a,p0]:null);
   }
   return [p0===200&&p===300,v+" L · "+T+" K · "+n(p)+" kPa"+(p0?" · P₀ = "+n(p0)+" kPa":""),
-    !p0?"插銷和活塞要在同一條鉛直線上。":p0!==200?"扣住時壓力已偏離目標。先拔銷冷卻，再調體積。":"體積不變時，壓力變為幾倍，絕對溫度也變為幾倍。"];
+    !p0?"等溫線上每個點是一種活塞位置。找好第二站，再把上軌的插銷扣住。":p0!==200?"扣住時壓力已偏離目標。先拔銷冷卻，再調體積。":"體積不變時，壓力變為幾倍，絕對溫度也變為幾倍。"];
 });
 
 lab("heat","把暖石的餘熱用兩次",
- "兩顆暖石 A、B 和兩個樣本 S、D 的熱容量都相同。按四邊的夾具，任選相鄰的一對接觸到平衡後分開，每對限用一次。讓 S 到 70°C，D 到 50°C。",
+ "四者熱容量都相同。拖暖石 A 或 B 到樣本 S 或 D，達熱平衡後暖石會退回。每一對限接觸一次，讓 S 到 70°C、D 到 50°C。",
  "熱容量相同的一對接觸後會達到平均溫度。先用較溫的石頭預熱，較熱的石頭就能把樣本推到更高溫。移開的石頭仍有餘熱，還能再暖另一份樣本。",
- [2,60,100,20,20,0],[["pair0"],["pair2"],["pair1"],["pair3"]],(state,u)=>{
+ [2,60,100,20,20,0],[["deliver0",390,45],["deliver1",390,45],["deliver0",90,195],["deliver1",90,195]],(state,u)=>{
   const [r,A0,B0,T,D,bits,...order]=state,temps=[A0,B0,T,D];
   const hue=t=>t>=70?red:t>=45?gold:t>=30?mint:blue;
   const specimen=(x,y,j)=>{
@@ -660,7 +796,7 @@ lab("heat","把暖石的餘熱用兩次",
       for(let i=1;i<r;i++)L(x-9-h,y+8-h+2*h*i/r,x-9+h,y+8-h+2*h*i/r,steel,2);
     }
     W(x-9,y-25,["A","B","S","D"][j],ink);
-    W(x+34,y+4,n(t,1)+"°",ink,15);
+    W(x+34,y+4,n(t,1)+"°",ink,16);
   };
   if(!u.final){
     specimen(76,73,0);specimen(240,73,2);
@@ -674,11 +810,23 @@ lab("heat","把暖石的餘熱用兩次",
       P([[x,116],[x,149],[240,149],[240,116]],steel,7);
       C(x,149,14,bg,used?mint:dim);A(x+(j?-24:24),149,x+(j?-121:121),149,used?mint:gold,2.5);
       const mix=(temps[j]+r*T)/(r+1);
-      u.tap("stone"+j,j?"接觸 B":"接觸 A",x,149,used?null:()=>[r,j?A0:mix,j?mix:B0,mix,D,bits|(1<<j)]);
+      const touch=()=>[r,j?A0:mix,j?mix:B0,mix,D,bits|(1<<j)];
+      u.legacy("stone"+j,j?"接觸 B":"接觸 A",used?null:touch,"tap");
+      if(!used)u.drag("contact"+j,j?"將 B 貼上 S":"將 A 貼上 S",x-9,80,(p,q)=>
+        Math.abs(p-240)<=67&&Math.abs(q-73)<=47?touch():state);
     }
     if(!u.phase){
-      rail(151,209,196,(r-1)/4,4);W(71,209,"Cₛ = "+r+" C",mint);
-      u.drag("capacity","樣本熱容量",151+49*(r-1),209,x=>[1+tick((x-151)/49,0,4),60,100,20,20,0]);
+      // The sample consists of equal, interchangeable heat-capacity units.
+      W(71,209,"Cₛ = "+r+" C",mint);
+      for(let j=0;j<5;j++){
+        const x=150+50*j;
+        R(x,187,46,42,j<r?blue:bg,steel,4);
+        L(x+9,193,x+9,222,j<r?mint:dim,2);
+      }
+      const pack=x=>[1+tick((x-151)/49,0,4),60,100,20,20,0];
+      u.legacy("capacity","樣本熱容量",pack);
+      u.drag("pack","增減等熱容量的樣本塊",173+50*(r-1),208,(x,y)=>
+        y>=177&&x>=142&&x<=404?[1+tick((x-173)/50,0,4),60,100,20,20,0]:state);
     }else{
       C(240,149,13,steel,gold);
       u.tap("both","兩石同時貼合",240,149,bits?null:()=>[1,60,60,60,20,3]);
@@ -693,19 +841,36 @@ lab("heat","把暖石的餘熱用兩次",
       L(x,y,p,q,steel,11);L(x,y,p,q,c,2);
       R(h-18,v-13,36,26,bg,c,5);
       if(used)W(h,v,order.indexOf(i)+1,c);
-      else u.tap("pair"+i,labels[i],h,v,()=>{
-        const z=temps.slice();
-        z[a]=z[b]=(z[a]+z[b])/2;
-        return [1,...z,bits|(1<<i),...order,i];
-      });
+      else{
+        const touch=()=>{
+          const z=temps.slice();
+          z[a]=z[b]=(z[a]+z[b])/2;
+          return [1,...z,bits|(1<<i),...order,i];
+        };
+        u.legacy("pair"+i,labels[i],touch,"tap");
+        const d=Math.hypot(p-x,q-y);
+        A(h-(p-x)/d*10,v-(q-y)/d*10,h+(p-x)/d*10,v+(q-y)/d*10,gold,2);
+      }
     });
+    for(let j=0;j<2;j++)if((bits&(3<<(2*j)))!==(3<<(2*j))){
+      const [x,y]=places[j];
+      u.drag("deliver"+j,j?"暖石 B 交給哪份樣本":"暖石 A 交給哪份樣本",x-9,y+7,(p,q)=>{
+        const i=places.findIndex(([a,b],k)=>k>=2&&Math.abs(p-a)<=72&&Math.abs(q-b)<=50);
+        if(i<2)return state;
+        const edge=2*j+i-2;
+        if(bits&(1<<edge))return state;
+        const z=temps.slice();
+        z[j]=z[i]=(temps[j]+temps[i])/2;
+        return [1,...z,bits|(1<<edge),...order,edge];
+      });
+    }
     places.forEach(([x,y],j)=>specimen(x,y,j));
     W(240,104,"S  70°C",red);W(240,136,"D  50°C",gold);
   }
   u.btn("fresh","換新樣本與暖石",bits?()=>[r,60,100,20,20,0]:null);
   return [u.final&&T===70&&D===50,"Cₛ / C = "+r+(u.phase?" · A / B = "+n(A0)+" / "+n(B0):" · A = "+n(A0))+"°C · S = "+n(T)+"°C"+(u.final?" · D = "+n(D)+"°C":""),
-    bits===15?"四個夾具都用過了。比對兩顆石頭離開 S 時的溫度，再換新的一組。":
-    "先想哪顆石頭適合預熱 S。每次鬆開夾具都要重讀溫度，保留較熱的餘熱給 D 最後一次接觸。"];
+    bits===15?"四對都接觸過了。比對兩顆暖石離開 S 時的溫度，再換新的一組。":
+    "中央數字是目標，邊上的數字是接觸順序。移開暖石後重讀石溫，哪一顆還能把 D 加熱到目標？"];
 });
 
 lab("thermo1","氣缸畫出的迴圈",
@@ -797,8 +962,8 @@ lab("hydrostatic-pressure","拉索控制的洩洪閘",
   A(113,y(c),gate(c)-6,y(c),mint,3);
   C(253,208,11,steel,ink);bolt(253,208,6,gold);
   L(288,28,288,208,dim,1);ticks(288,208,288,28,30,11,5);
-  for(let j=0;j<=3;j++)W(303,y(j),j,ink,13);
-  W(291,225,"m",dim,14);
+  for(let j=0;j<=3;j++)W(300,y(j),j,ink,16);
+  W(281,224,"m",dim,16);
   if(!u.final){
     W(140,41,"h = 1.5 m",blue);W(140,68,"F = 6.75 kN",mint);
     W(140,95,"b = 0.75 m",gold);
@@ -808,7 +973,7 @@ lab("hydrostatic-pressure","拉索控制的洩洪閘",
     rim(396,114,49,Math.PI,tau,16,dim,2);
     A(396,114,396-41*Math.cos(Math.PI*g/16),114-41*Math.sin(Math.PI*g/16),gold,2.5);
     bolt(396,114,5,gold);W(396,143,n(g/2)+" kN",gold,16);
-    W(355,129,"0",dim,12);W(437,129,"8",dim,12);
+    W(353,129,"0",dim,16);W(439,129,"8",dim,16);
     rail(341,194,110,g/16,16);collar(341+110*g/16,194,gold);
     u.drag("centre","水壓合力作用點",113,y(c),(x,q)=>[tick((208-q)/6,0,15),g,b,d,0]);
     u.drag("pull","預測拉索張力",341+110*g/16,194,x=>[a,tick((x-341)*16/110,0,16),b,d,0]);
@@ -865,7 +1030,7 @@ lab("phase-change","熔化到一半","保留冰水混合物。換用功率 167 W
     L(260,145,440,145,dim,1,true);L(260,127,260,200,dim,1);
     P([[260,195],[350,145],[440,145]],blue,3);
     C(x,145-5*Math.min(0,pulse/210-10),4,gold);
-    W(354,28,n(pulse/1000)+" kJ",gold);W(457,145,"0°",ink,13);
+    W(354,28,n(pulse/1000)+" kJ",gold);W(457,145,"0°",ink,16);
     rail(260,216,180,pulse/4200,20);
     u.drag("pulse","調預熱能量",x,216,p=>[210*tick((p-260)/9,0,20),0,0]);
     u.btn("melt","加入 8.35 kJ",!m?()=>[q+8350,1,pulse===2100?1:0]:null);
@@ -874,9 +1039,9 @@ lab("phase-change","熔化到一半","保留冰水混合物。換用功率 167 W
 });
 
 lab("heat-transfer","查漏與窗面結露",
- "寒流來了，A 窗外 −16°C，B 窗外 2°C。分配三塊板並調整室溫，讓兩窗合計漏熱不超過 12 W，室內側的兩個窗面都要保持至少 17°C，避免結露。",
- "每扇窗的熱流率等於內外溫差除以總熱阻。室內空氣到窗面還有 0.5 K/W 的熱阻，已包含在原窗內。調低室溫雖然省熱，窗面卻可能冷到結露。",
- [0,-1,0,0,0,20],[["panel0",53,85],["panel1",360,85],["panel2",185,85],["room",350,207]],([scan,patch,a,b,c,T],u)=>{
+ "A 窗外 −16°C，B 窗外 2°C。分配三片隔熱簾，調整室溫。合計漏熱不得超過 12 W，每一區的室內側窗面至少要有 17°C。",
+ "每扇窗分成四個等面積的橫帶。每帶的熱阻等於全窗規格的四倍，同帶的隔熱簾串聯，各帶熱流率相加。室內空氣到內窗面的熱阻是每帶 2 K/W，已計入原窗。",
+ [0,-1,0,0,0,20],[["shade0",54,150],["shade1",360,150],["shade2",182,150],["room",350,207]],([scan,patch,a,b,c,T],u)=>{
   const pos=j=>[66+242*Math.floor(j/4)+103*(j%2),63+64*(Math.floor(j/2)%2)];
   const window=(i,out)=>{
     const x=16+242*i;
@@ -923,42 +1088,72 @@ lab("heat-transfer","查漏與窗面結露",
     });
     return [false,"A  "+temperatures.slice(0,4).join(" / ")+"°C · B  "+temperatures.slice(4).join(" / ")+"°C",""];
   }
-  const panels=[a,b,c],r=[2,1],out=u.final?[-16,2]:[-4,-4];
-  panels.forEach((side,j)=>{if(side)r[side-1]+=j+1});
-  const flux=r.map((v,j)=>(T-out[j])/v),skin=flux.map(q=>T-.5*q);
+  const panels=[a,b,c],out=u.final?[-16,2]:[-4,-4],colors=[blue,gold,violet];
+  // 1 and 2 still mean the fully fitted A and B covers. Successive pairs
+  // expose one more quarter of the pane, starting at the bottom.
+  const side=q=>q?1+(q-1)%2:0,rows=q=>q?5-Math.ceil(q/2):0;
+  const flux=[],skin=[];
   for(let i=0;i<2;i++){
-    const x=118+i*242;
+    const x=118+242*i;
     window(i,out[i]);
-    R(x-92,39,184,113,bg,steel,2);
-    W(x,51,"R = "+r[i]+" K/W",ink,15);
-    W(x,140,n(skin[i],1)+"°C",u.final&&skin[i]<17?red:mint);
-    W(x,176,n(flux[i],2)+" W",gold);
-    A(x-75,141,x-75,141-Math.min(26,flux[i]*2),gold,2.5);
-    if(u.final&&skin[i]<17)for(let j=0;j<3;j++){
-      const a=x+54+12*j;
-      P([[a,131],[a-4,141],[a,145],[a+4,141]],blue,1,blue,true);
+    R(x-97,37,194,119,bg,steel,2);
+    let power=0,min=T;
+    for(let j=0;j<3;j++){
+      const z=x-64+64*j;
+      W(z,49,(j+1)+"",colors[j],17);
+      L(z,61,z,151,steel,4);
     }
+    for(let row=1;row<=4;row++){
+      const y=50+25*row;
+      let r=2-i;
+      for(let j=0;j<3;j++){
+        const z=x-64+64*j;
+        R(z-26,y-13,52,17,bg,steel,2);
+        if(side(panels[j])===i+1&&rows(panels[j])>=row){
+          r+=j+1;
+          R(z-24,y-12,48,15,colors[j],steel,2);
+          for(let h=0;h<=j;h++)L(z-14+h*13,y-10,z-14+h*13,y+1,bg,2);
+        }
+      }
+      const q=(T-out[i])/(4*r),s=T-2*q;
+      power+=q;min=Math.min(min,s);
+      if(u.final&&s<17){
+        const px=x+96;
+        P([[px,y-13],[px-5,y-3],[px,1+y],[px+5,y-3]],blue,1,blue,true);
+      }
+    }
+    flux.push(power);skin.push(min);
+    W(x-51,176,n(power,2)+" W",gold,17);
+    W(x+51,176,n(min,1)+"°C",u.final&&min<17?red:mint,17);
   }
-  panels.forEach((side,j)=>{
-    const x=side?54+64*j+242*(side-1):u.final?36+j*70:68+j*167,y=side?83:208;
-    const color=[blue,gold,violet][j];
-    R(x-24,y-17,48,34,steel,color,3);
-    for(let i=0;i<=j;i++)L(x-17+12*i,y-11,x-17+12*i,y+11,color,2);
-    W(x,side?y+28:y+23,j+1,ink,14);
-    u.drag("panel"+j,(j+1)+" K/W",x,y,(p,q)=>{
-      const arr=put(panels,j,q>180?0:p<240?1:2);
-      return [scan,patch,...arr,T];
+  panels.forEach((q,j)=>{
+    const n=side(q),rack=u.final?36+70*j:68+167*j;
+    const x=n?54+64*j+242*(n-1):rack,y=n?50+25*rows(q):207;
+    R(rack-29,191,58,34,bg,steel,4);
+    if(n)W(rack,208,(j+1)+"",colors[j],18);
+    if(!n){
+      R(x-26,195,52,26,steel,colors[j],3);
+      for(let i=0;i<=j;i++)L(x-19+7*i,200,x-19+7*i,215,colors[j],2);
+      W(x+21,208,j+1,ink,16);
+    }else R(x-23,y-6,46,9,colors[j],ink,3);
+    const set=value=>[scan,patch,...put(panels,j,value),T],label=(j+1)+" K/W";
+    u.legacy("panel"+j,label,(p,q)=>set(q>180?0:p<240?1:2));
+    u.drag("shade"+j,label,x,y,(p,v)=>{
+      if(v>=184)return set(0);
+      const side=p>=12&&p<=225?1:p>=254&&p<=467?2:0;
+      if(!side||v<59||v>167)return set(q);
+      return set(side+2*(4-tick((v-50)/25,1,4)));
     });
   });
   if(u.final){
     rail(250,207,200,(T-16)/8,8);
-    W(350,230,"室溫 "+T+"°C",ink,15);
+    W(350,229,"室溫 "+T+"°C",ink,15);
     u.drag("room","調室內暖氣",250+25*(T-16),207,x=>[scan,patch,a,b,c,16+tick((x-250)/25,0,8)]);
   }
   const q=flux[0]+flux[1],warm=skin.every(t=>t>=17);
   return [q<=12&&warm,"T = "+T+"°C · "+n(flux[0])+" + "+n(flux[1])+" W · ΣP = "+n(q)+" W · "+n(skin[0],1)+" / "+n(skin[1],1)+"°C",
-    !warm?"水滴標出偏冷的窗面。窗面溫度等於室溫減掉該窗熱流率乘 0.5 K/W。提高室溫或替這扇窗加板。":
-    "原窗加板後熱阻相加。溫差較大的一側需要更多熱阻。降低室溫時，也要留意窗面溫度。"];
+    !warm?"水滴標出過冷的橫帶，右下讀數取窗面最低溫。隔熱簾下緣有沒有遮住最冷的那一帶？":
+    "各色直欄顯示同一扇窗上三片簾的覆蓋深度。每帶熱流率為內外溫差除以這一帶的熱阻，四帶相加是全窗漏熱。"];
 });
 
 lab("thermal-expansion","拼接雙材質伸縮梁",
@@ -1083,7 +1278,7 @@ lab("continuity-hydraulic","液壓千斤頂的回程",
 lab("heat-engine-principle","用配重倒轉熱機",
  "保留剛才升起的 20 N 配重。移動停靠扣，讓配重帶動同一部理想可逆熱機。選擇冷、熱兩個熱庫，再點飛輪。從低溫端取走 90 J，向高溫端送入 120 J。",
  "正轉時，吸熱與排熱之差等於提升配重的功。反轉成熱泵時，配重下降，位能和冷端吸來的熱一起送到高溫端。理想可逆循環的兩端熱量大小比等於絕對溫度比。",
- [1,500,0,300],[["stop",446,173],["bath",45,211],["sink",237,211],["run"]],([stop,T,run,Tc],u)=>{
+ [1,500,0,300],[["stop",446,173],["bath",45,202],["sink",237,202],["run"]],([stop,T,run,Tc],u)=>{
   // Positive W lifts the load. The reverse cycle takes its only work input
   // from that same load. Each new setting restages the original trial.
   const initial=u.final?u.prior[0][0]:0,h=run?u.final?stop:2:initial;
@@ -1121,10 +1316,10 @@ lab("heat-engine-principle","用配重倒轉熱機",
   u.drag("stop","配重停靠扣",446,v,(x,y)=>[tick((191-y)/18,0,8)/2,T,0,Tc]);
   W(62,43,"QH",red);W(307,43,"QC",blue);
   if(u.final){
-    rail(29,211,128,(T-340)/160,8);rail(189,211,128,(Tc-240)/80,8);
-    for(const [x,v] of [[29,340],[157,500],[189,240],[317,320]])W(x,231,v+"",x<180?red:blue,14);
-    u.drag("bath","選高溫熱庫",29+.8*(T-340),211,x=>[stop,340+20*tick((x-29)/16,0,8),0,Tc]);
-    u.drag("sink","選低溫熱庫",189+1.6*(Tc-240),211,x=>[stop,T,0,240+10*tick((x-189)/16,0,8)]);
+    rail(29,202,128,(T-340)/160,8);rail(189,202,128,(Tc-240)/80,8);
+    for(const [x,v] of [[29,340],[157,500],[189,240],[317,320]])W(x,226,v+"",x<180?red:blue,15);
+    u.drag("bath","選高溫熱庫",29+.8*(T-340),202,x=>[stop,340+20*tick((x-29)/16,0,8),0,Tc]);
+    u.drag("sink","選低溫熱庫",189+1.6*(Tc-240),202,x=>[stop,T,0,240+10*tick((x-189)/16,0,8)]);
   }else W(170,212,"QH = 100 J     QC = 60 J",ink);
   const text=!u.final&&run?"h = "+h+" m · W = "+work+" J · "+(stop===h?"配重已扣住":stop>h?"配重未到扣位":"配重超過扣位"):!run?"停靠扣 "+stop+" m":work?
     (work<0?"熱泵":"熱機")+" · W = "+n(work)+" J · "+(work<0?"送熱 ":"吸熱 ")+n(Math.abs(hot),1)+" J · "+(work<0?"取熱 ":"排熱 ")+n(Math.abs(cold),1)+" J":
@@ -1198,27 +1393,42 @@ lab("atmospheric-pressure","手動抽氣罩",
 lab("surface-tension","肥皂膜的滑桿",
  "把兩面都出力的膜調到平衡。每枚砝碼 2 mN，至少掛三枚。將平衡的滑桿下移 4 cm，檢查膜面積改變後會不會失衡。",
  "膜有兩面，沿桿的總拉力是 2γL。改變桿的位置只改面積，不改有效接觸長度。",
- [5,1,0],[["add"],["slide",210,161]],([a,m,h],u)=>{
+ [5,1,0],[["hang",210,133],["lower",210,161]],([a,m,h],u)=>{
   const b=110+20*a,F=.6*a-2*m,y=105+14*h;
   R(90,31,336,8,steel,dim);
   ticks(110,39,410,39,15,10,5);
-  for(const x of [110,b]){L(x,35,x,177,dim,4);collar(x,35)}
+  for(const x of [110,b]){L(x,35,x,197,dim,4);collar(x,35)}
   R(110,37,20*a,y-37,steel,blue);L(110,y,b,y,ink,5);
   for(let j=0;j<3;j++)L(119+8*j,54,127+8*j,46,blue,1.6);
   for(const x of [110,b])collar(x,y);
   for(let i=1;i<=3;i++)A(110+5*i*a,y-8,110+5*i*a,y-44,mint);
   const c=(110+b)/2;L(c,y,c,y+12+8*m,gold,2);
   for(let j=0;j<m;j++)R(c-21,y+12+8*j,42,6,gold);
-  W(c,19,a+" cm");W(39,194,m+" × 2",gold);
-  R(362,221,77,8,steel,dim);
-  for(let j=0;j<6-m;j++)R(380,214-j*8,42,7,gold,steel,1);
+  W(c,19,a+" cm");
+  W(55,29,"mN",dim,16);W(55,55,(F>1e-6?"+":"")+n(F),ink,17);
+  if(Math.abs(F)>1e-6)A(46,119,46,119-5*F,F>0?mint:gold,4);
+  else L(29,119,63,119,mint,6);
+  W(62,211,m+" × 2 mN",gold,16);
+  R(387,218,79,8,steel,dim);
+  for(let j=0;j<6-m;j++)R(421,211-j*8,35,7,gold,steel,1);
+  const at=y+12+8*m;
+  L(c-27,at,c+28,at,dim,2);collar(c+25,at,gold,5);
   u.drag("width","拉動右框",b,58,x=>[tick((x-110)/20,3,15),m,0]);
   if(u.final){
-    for(let j=0;j<=4;j++)L(74,105+14*j,94,105+14*j,dim);
-    u.drag("slide","下移平衡桿",c,y,Math.abs(F)<1e-6?(x,r)=>[a,m,tick((r-105)/14,0,4)]:null);
+    for(let j=0;j<=6;j++)L(74,105+14*j,94,105+14*j,dim);
+    const balanced=Math.abs(F)<1e-6;
+    u.legacy("slide","下移平衡桿",balanced?(x,r)=>[a,m,tick((r-105)/14,0,4)]:null);
+    u.drag("lower","下移平衡桿",c,y,balanced?(p,r)=>
+      Math.abs(p-c)<91&&r>=90&&r<=201?[a,m,tick((r-105)/14,0,6)]:[a,m,h]:null);
   }
-  u.btn("add","掛一枚",m<6?()=>[a,m+1,0]:null);u.btn("remove","拿掉一枚",m?()=>[a,m-1,0]:null);
-  return [m>=3&&Math.abs(F)<1e-6&&h===4,"ΔF = "+n(F)+" mN · Δh = "+h+" cm · ΔA = "+2*a*h+" cm²",
+  const more=()=>[a,m+1,0],less=()=>[a,m-1,0];
+  u.legacy("add","掛一枚",m<6?more:null,"btn");
+  u.legacy("remove","拿掉一枚",m?less:null,"btn");
+  if(m<6)u.drag("hang","拖一枚砝碼到吊架",438,214-8*(5-m),(p,q)=>
+    Math.abs(p-c)<=57&&Math.abs(q-at)<=40?more():[a,m,h]);
+  if(m)u.drag("unhook","把砝碼放回右側",c+25,at,(p,q)=>
+    p>=383&&q>=157?less():[a,m,h]);
+  return [m>=3&&Math.abs(F)<1e-6&&h===4,(u.final?"":"γL − mg = "+n(.3*a-2*m)+" mN · ")+"ΔF = "+n(F)+" mN · Δh = "+h+" cm · ΔA = "+2*a*h+" cm²",
     Math.abs(F)<1e-6?"保持右框不動，改移下方的桿。面積讀數包含兩面。":"注意 cm 與 m 換算，別漏掉另一層表面。"];
 });
 
@@ -1277,91 +1487,166 @@ lab("u-tube-manometer","讓兩邊的水面復位",
 lab("metal-specific-heat","量熱器的公平比較",
  "保留 A 的紀錄，把 B 調成與 A 等質量，再供給 B 同樣的 900 J 熱量。選出比熱較大的金屬。",
  "熱量和質量相同時，溫升較小的樣品比熱較大。只要其中一個條件不同，就不能直接比較溫升。",
- [150,0,0,0],[["grams",275,203],["heat1"],["take1"]],([m,a,b,k],u)=>{
+ [150,0,0,0],[["slice",211,206],["feed",355,85],["take1"]],([m,a,b,k],u)=>{
   [100,m].forEach((q,i)=>{
     const p=116+239*i,t=[a,b][i]?900/[.45,.9][i]/q:0;
     R(p-66,43,132,89,bg,dim);
     R(p-57,121-q*.35,114,q*.35,steel,i?gold:blue);
     R(p-66,121,132,10,dim);R(p-58,43,116,5,steel,dim);
     S(p-54,114,p+54,114,14,5,(i?b:a)?red:gold);
-    R(p+22,35,10,73,bg,dim);L(p+27,102,p+27,95-t*2.3,red,3);C(p+27,101,5,red);
+    R(p+22,35,10,73,bg,dim);L(p+27,102,p+27,95-t*1.15,red,3);C(p+27,101,5,red);
     ticks(p+35,95,p+35,49,10,10);
     W(p,27,(i?"B":"A")+" · "+q+" g");
     if(k===i+1)lamp(p-74,95,mint);
-    gauge(p-57,142,114,t/30,i?gold:blue);W(p,171,"ΔT "+n(t)+" K");
-    u.tap("heat"+i,i?"加熱 B":"加熱 A",p,85,()=>i?[m,a,1,0]:[m,1,b,0]);
+    gauge(p-57,142,114,t/40,i?gold:blue);W(p,171,"ΔT "+n(t)+" K");
+    C(p,85,12,bg,(i?b:a)?red:gold,2);
+    for(const d of [-1,1])C(p+4*d,85,2.3,steel);
+    u.legacy("heat"+i,i?"加熱 B":"加熱 A",()=>i?[m,a,1,0]:[m,1,b,0],"tap");
     u.btn("take"+i,i?"選 B":"選 A",a&&b?()=>[m,a,b,i+1]:null);
   });
-  rail(235,203,120,(m-50)/150,6);
-  u.drag("grams","B 的質量",235+.8*(m-50),203,p=>[50+25*tick((p-235)/20,0,6),a,0,0]);
-  return [m===100&&a+b===2&&k===2,"Δm = "+(m-100)+" g · ΔT = "+(a?20:"—")+", "+(b?n(1000/m):"—")+" K","若質量相同，哪一塊需要更多熱量才能升高一度？"];
+  // The cartridge delivers the same measured pulse to either socket.
+  W(236,47,"900 J",gold,16);
+  R(215,68,42,34,steel,gold,4);
+  for(let j=0;j<2;j++)L(211+50*j,78,211+50*j,92,dim,5);
+  W(236,128,"Q",gold,17);
+  const dose=(p,q)=>Math.abs(q-85)>41?[m,a,b,k]:
+    Math.abs(p-116)<62?[m,1,b,0]:Math.abs(p-355)<62?[m,a,1,0]:[m,a,b,k];
+  u.drag("feed","把 900 J 加熱頭接到插座",236,85,dose);
+  const blade=61+2*(m-25);
+  R(61,198,350,20,steel,dim,3);R(61,198,blade-61,20,gold);
+  ticks(61,218,411,218,35,10,5);
+  R(blade-4,191,8,30,mint,ink,2);
+  W(26,208,"25",dim,15);W(449,208,"200",dim,15);
+  u.legacy("grams","B 的質量",p=>[50+25*tick((p-235)/20,0,6),a,0,0]);
+  u.drag("slice","分切 B 樣本",blade,206,(p,q)=>{
+    if(p<48||p>424||q<185)return [m,a,b,k];
+    const mass=25+5*tick((p-61)/10,0,35);
+    return mass===m?[m,a,b,k]:[mass,a,0,0];
+  });
+  return [m===100&&a+b===2&&k===2,"Δm = "+(m-100)+" g · ΔT = "+(a?20:"—")+", "+(b?n(1000/m):"—")+" K",m!==100?"加熱前比較兩杯的克數。改變 B 的質量之後，記得重新接上加熱頭。":"若質量相同，哪一塊需要更多熱量才能升高一度？"];
 });
 
 lab("heat-conduction","修復熱接點",
- "最後將熱阻最大的棒放回中段。交換左右兩端的棒段，再拖溫度探頭量兩處接點。要求從熱端算起依序為 80°C 和 50°C。",
+ "調換棒段，讓熱端到冷端的兩個接點依序為 80°C、50°C。拖探頭沿軌道掃過接點，跟剛才的折線比較。",
  "總熱阻相同，改變排列不改變總熱流，卻能重新分配每個接點的溫度。",
- [3,1,2,0,0],[["join1"],["join0"],["join1"],["meter",180,95],["meter",300,95]],([a,b,c,k,m],u)=>{
-  const T=[100,100-10*a,40+10*c,40],rods=[a,b,c];
+ [3,1,2,0,0],[["rod0",360,96],["profile",401,55]],([a,b,c,k,m],u)=>{
+  const T=[100,100-10*a,40+10*c,40],rods=[a,b,c],sensor=60+120*k;
+  const temperature=(pos,t)=>{
+    const j=Math.min(2,Math.floor(pos));
+    return t[j]+(t[j+1]-t[j])*(pos-j);
+  };
   for(const x of [40,440]){
     R(x-14,60,28,73,steel,dim);
     for(let j=0;j<6;j++)R(x-18,66+j*11,36,6,x===40?red:blue);
   }
-  L(60,52,420,52,dim,3);
+  L(60,55,420,55,dim,3);
   rods.forEach((r,i)=>{
     const x=60+i*120;
-    R(x,74,120,43,[blue,gold,violet][r-1],dim);
-    for(let j=0;j<r;j++)R(x+18+6*j,74,4,43,steel);
-    R(x+55,69,10,54,bg,dim);bolt(x+60,96);
-    W(x+60,143,r+" K/W");
+    R(x,74,120,42,[blue,gold,violet][r-1],dim);
+    for(let j=0;j<r;j++)R(x+18+6*j,74,4,42,steel);
+    R(x+55,69,10,52,bg,dim);bolt(x+60,96);
+    W(x+60,134,r+" K/W",ink,16);
+    u.drag("rod"+i,r+" K/W",x+60,96,(p,q)=>{
+      const j=tick((p-120)/120,0,2);
+      if(Math.abs(p-120-120*j)>55||Math.abs(q-96)>31||i===j)return [a,b,c,k,m];
+      const next=rods.slice();
+      [next[i],next[j]]=[next[j],next[i]];
+      return [...next,0,0];
+    });
   });
+  const Y=t=>223-(t-40)*1.08,X=i=>60+120*i;
+  R(50,150,380,79,bg,steel,4);
   [180,300].forEach((x,i)=>{
-    R(x-35,162,70,65,bg,steel);A(x-27,174,x+27,174,blue);A(x+27,213,x-27,213,gold);
-    u.tap("join"+i,i?"交換右兩段":"交換左兩段",x,193,
-      ()=>i?[a,c,b,0,0]:[b,a,c,0,0]);
-    W(x,27,(m&(1<<i)?T[i+1]:"—")+"°C",mint);
-    L(x,47,x,115,ink,2,true);
+    u.legacy("join"+i,i?"交換右兩段":"交換左兩段",()=>i?[a,c,b,0,0]:[b,a,c,0,0],"tap");
+    W(x,25,(m&(1<<i)?T[i+1]:"—")+"°C",mint);
+    L(x,46,x,117,ink,1.7,true);L(x,151,x,225,steel,1.2,true);
+    if(m&(1<<i))C(x,Y(T[i+1]),5,gold);
   });
-  const sensor=60+120*k;
-  R(sensor-11,47,22,11,gold,dim);L(sensor,55,sensor,91,gold,4);
-  W(48,41,"100°C");W(432,41,"40°C");
-  u.drag("meter","移動接觸溫度計",[60,180,300][k],96,x=>{
+  if(u.prior.length){
+    const [a,b,c]=u.prior[0];
+    P([100,100-10*a,40+10*c,40].map((t,i)=>[X(i),Y(t)]),dim,1.5);
+  }
+  // Only draw intervals for which both endpoints have been measured.
+  for(let i=0;i<3;i++)if([m&1,m===3,m&2][i])L(X(i),Y(T[i]),X(i+1),Y(T[i+1]),gold,3);
+  const now=temperature(k,T);
+  C(sensor,Y(now),5,mint,ink);
+  R(sensor-11,47,22,11,gold,dim);L(sensor,55,sensor,74,gold,4);
+  W(48,25,"100°C");W(432,25,"40°C");
+  u.legacy("meter","移動接觸溫度計",x=>{
     const j=tick((x-60)/120,0,2);
     return [a,b,c,j,j?m|(1<<(j-1)):m];
   });
-  return [m===3&&T[1]===80&&T[2]===50,"Q/t = 10 W · "+[1,2].map(i=>m&(1<<(i-1))?T[i]+"°C":"—").join(" / "),
-    "交換前後總熱流都是 10 W，每次交換會抹掉舊溫度。由熱端向右逐段扣除溫降。"];
+  u.trace("profile","沿軌道量溫度分布",sensor,55,points=>{
+    const [p,q]=points.at(-1);
+    if(p<42||p>438||Math.abs(q-55)>31)return [a,b,c,k,m];
+    const pos=tick((p-60)/10,0,36)/12;
+    const seen=m|(u.trail(points,180,55,17)?1:0)|(u.trail(points,300,55,17)?2:0);
+    return [a,b,c,pos,seen];
+  });
+  return [m===3&&T[1]===80&&T[2]===50,"Q/t = 10 W · "+[1,2].map(i=>m&(1<<i)?T[i]+"°C":"—").join(" / ")+" · T = "+n(now,1)+"°C",
+    "每次交換都會清除舊測量。灰線是前一組，金線是新測量。斜率較陡的地方，棒段熱阻較大還是較小？"];
 });
 
-lab("newton-cooling","冷卻接力賽","讓 80°C 樣本經過 0°C、20°C 兩浴各一次，合計三段時間，終溫 20°C。每段讓樣本與當前水浴的溫差減半。",
+lab("newton-cooling","冷卻接力賽",
+ "讓 80°C 樣本經過 0°C、20°C 兩浴各一次，合計三段時間，終溫 20°C。每段讓樣本與當前水浴的溫差減半。",
  "停留兩段後只剩原溫差的四分之一。最後一浴也可能只維持溫度，因為樣本進入前就已達到水浴溫度。",
- [80,0,80,1,0],[["duration",305,211],["bath0"],["duration",175,211],["bath1"]],([T,m,q,h,t],u)=>{
-  [0,20].forEach((v,i)=>{
-    const p=115+248*i,f=v+(T-v)/2**h;
-    tank(p-78,115,156,68,52);W(p,159,v+"°C");
-    R(p-82,183,164,9,steel,dim);
-    if(!i)for(const z of [-1,1])R(p+48*z-9,124,18,16,blue,ink,3);
-    else ticks(p+77,179,p+77,128,8,-12,2);
-    u.tap("bath"+i,i?"室溫水浴":"冰水浴",p,115,m&(1<<i)?null:()=>[f,m|(1<<i),m?q:f,h,t+h]);
-    if(m&(1<<i))W(p+50,104,"✓",mint);
-  });
-  const split=m===3?54+376*(t-h)/t:430;
-  const pts=[[54,31]];if(m)pts.push([split,111-q]);if(m===3)pts.push([430,111-T]);
-  for(let j=0;j<=4;j++)L(54,31+20*j,430,31+20*j,steel,1,true);
-  L(54,21,54,111,dim,1);ticks(54,111,430,111,m?t:1,5,1);
-  if(m){
-    const first=q===20||q===40?0:20;
-    line(48,z=>[54+z*(split-54),111-first-(80-first)/2**((m===3?t-h:t)*z)],gold,3);
-    if(m===3){
-      const second=20-first;
-      line(48,z=>[split+z*(430-split),111-second-(q-second)/2**(h*z)],gold,3);
-    }
+ [80,0,80,1,0],[["immerse",150,151],["immerse",330,151]],([T,m,q,h,t],u)=>{
+  // Identical constant-speed carriers. The exit location encodes elapsed
+  // time, in half-intervals. The graph always uses the same time scale.
+  const X=s=>48+67*s,Y=v=>101-v;
+  const first=(mask,q,h,t)=>mask===1||mask===3&&Math.abs(q-80/2**(t-h))<1e-8?0:20;
+  const draw=([T,m,q,h,t],color,w)=>{
+    if(!m)return;
+    const bath=first(m,q,h,t),a=m===3?t-h:t,b=20-bath;
+    line(36,s=>[X(a*s),Y(bath+(80-bath)/2**(a*s))],color,w);
+    if(m===3)line(36,s=>[X(a+h*s),Y(b+(q-b)/2**(h*s))],color,w);
+    C(X(a),Y(q),4,color,bg);
+    if(m===3)C(X(t),Y(T),5,color,bg);
+  };
+  for(let j=0;j<=4;j++){
+    const y=Y(20*j);
+    L(48,y,383,y,steel,1.4,j>0);
+    if(j%2===0)W(22,y,j*20+"°",dim,15);
   }
-  pts.forEach(([x,y])=>C(x,y,5,red));
-  R(203,123,74,28,steel);W(240,137,n(T)+"°C",mint);
-  rail(175,211,130,h-1,1);W(367,211,"×"+h,gold);
-  u.drag("duration","下次停留段數",175+130*(h-1),211,m===3?null:x=>[T,m,q,1+tick((x-175)/130,0,1),t]);
+  for(let j=0;j<=5;j++)L(X(j),16,X(j),104,steel,1.3);
+  if(u.prior.length)draw(u.prior.at(-1),dim,2);
+  draw([T,m,q,h,t],gold,3);
+  C(X(0),Y(80),5,gold,bg);
+  W(431,34,n(T,2)+"°",mint,17);W(431,76,t+" Δt",gold,17);
+  const last=!m?-1:m===3?1-first(m,q,h,t)/20:m-1;
+  const where=(i,d)=>14+248*i+68*d;
+  const x=m?where(last,m===3?h:t):240;
+  const dwell=(i,d)=>{
+    const v=20*i,f=v+(T-v)/2**d;
+    return [f,m|(1<<i),m?q:f,d,t+d];
+  };
+  for(let i=0;i<2;i++){
+    const cx=116+248*i,used=m&(1<<i);
+    tank(cx-87,127,174,62,48,blue);
+    if(!i)for(const j of [-1,1])R(cx+59*j-11,146,22,16,blue,ink,3);
+    L(cx-77,152,cx+77,152,dim,6);
+    W(cx,117,20*i+"°C"+(used?" ✓":""),used?mint:blue,16);
+    for(let j=1;j<=5;j++){
+      const p=where(i,j/2);
+      C(p,152,5,bg,used?dim:gold,2);
+      W(p,207,j/2,j%2?dim:ink,15);
+    }
+    W(cx,229,"Δt",dim,15);
+    u.legacy("bath"+i,i?"室溫水浴":"冰水浴",used?null:()=>dwell(i,h),"tap");
+  }
+  R(x-12,136,24,35,T>50?red:T>20?gold:blue,ink,5);
+  L(x,132,x,170,steel,2);
+  u.legacy("duration","下次停留段數",m===3?null:x=>[T,m,q,1+tick((x-175)/130,0,1),t]);
+  u.drag("immerse","拖樣本到水浴出口刻度",x,152,m===3?null:(p,y)=>{
+    const i=p<240?0:1;
+    return m&(1<<i)||Math.abs(p-116-248*i)>90||y<116||y>218?[T,m,q,h,t]:
+      dwell(i,tick((p-14-248*i)/34,1,5)/2);
+  });
   u.btn("replace","重新放入熱樣本",m?()=>[80,0,80,1,0]:null);
-  return [m===3&&T===20&&t===3,"80"+(m?" → "+n(q):"")+(m===3?" → "+n(T):"")+"°C · t = "+t+" Δt","先想哪一浴能把樣本帶到另一浴的溫度，再分配時間。"];
+  const reading="80"+(m?" → "+n(q):"")+(m===3?" → "+n(T):"")+"°C · t = "+t+" Δt";
+  return [m===3&&T===20&&t===3,reading,
+    m===3&&t!==3?"每槽只能通過一次。沿槽的每一小格是半段，先比對總時間。":
+    "灰線是上次的紀錄。哪一浴能先把樣本帶到另一浴的溫度，讓之後的曲線變水平？"];
 });
 
 lab("four-stroke-engine","四行程配氣正時台",
@@ -1496,7 +1781,7 @@ lab("brownian-diffusion","載玻片上的足跡",
   C(...O,r*22,"none",ink,1.6);
   for(let i=0;i<12;i++)L(...at((r-.2)*Math.cos(i*tau/12),(r-.2)*Math.sin(i*tau/12)),...at(r*Math.cos(i*tau/12),r*Math.sin(i*tau/12)),ink,1.3);
   R(270,17,137,178,bg,dim,6);
-  W(326,28,"ℓ",ink,16);W(326,44,"μm",dim,13);W(379,28,"r²",ink,16);W(379,44,"μm²",dim,13);
+  W(326,24,"ℓ",ink,17);W(326,46,"μm",dim,16);W(379,24,"r²",ink,17);W(379,46,"μm²",dim,16);
   L(277,51,401,51,dim,1);
   const lengths=[],ends=data.map(row=>at(...row.at(-1)));
   // The same footage can be re-sampled; the time span is unchanged.
@@ -1551,15 +1836,27 @@ lab("wave-types","逐格搬運波峰",
     const h=i?163:61,H=42;
     for(const x of [21,451]){R(x-4,h-9,8,61,steel,dim);R(x-10,h+46,20,6,dim);collar(x,h,i?mint:blue,5)}
     L(22,h,451,h,dim,1,true);
-    P([[21,h],...r.map((v,j)=>[107+j*86,h-H*v]),[451,h]],i?mint:blue,3);
+    const trace=[[21,h],...r.map((v,j)=>[107+j*86,h-H*v]),[451,h]];
+    if(i&&!u.final){
+      P(trace.slice(0,3),mint,3);
+      for(let j=3;j<trace.length;j++)L(...trace[j-1],...trace[j],steel,2,true);
+    }else P(trace,i?mint:blue,3);
     if(i&&solved)P([[64,h],...old.map((v,j)=>[150+j*86,h-H*v]),[451,h]],gold,2);
     r.forEach((v,j)=>{
       const x=107+j*86,y=h-H*v;
       R(x-3,h-H-4,6,2*H+8,"none",steel,1);
       L(x,h-H-5,x,h+H+5,dim,1,true);
       for(let z=-2;z<=2;z++)L(x-6,h+z*H/2,x+6,h+z*H/2,dim,1);
+      if(i&&!u.final&&j<2)for(let z of [-3,-1,1,3])L(x-4,h+z*H/4,x+4,h+z*H/4,dim,1.3);
       if(!i)C(x,y,5,blue);
-      else if(!u.final&&j<2)u.drag("k"+j,"繩結"+" "+(j+1),x,y,(a,b)=>put(s,j,tick((h-b)/H,-1,1)));
+      else if(!u.final&&j<2){
+        const start=h-H*old[j];
+        C(x,start,6,"none",dim,2);
+        if(Math.abs(y-start)>7)A(x-16,start,x-16,y,gold,2);
+        u.legacy("k"+j,"繩結"+" "+(j+1),(a,b)=>put(s,j,tick((h-b)/H,-1,1)));
+        u.drag("bead"+j,"繩結"+" "+(j+1),x,y,(p,q)=>
+          Math.abs(p-x)<=31&&Math.abs(q-h)<=H+13?put(s,j,tick(4*(h-q)/H,-4,4)/4):s);
+      }else if(!u.final)C(x,y,4,dim);
       else C(x,y,5,j<s[4]?gold:s[4]===-j-1?red:mint);
     });
   });
@@ -1907,8 +2204,8 @@ lab("string-wave-speed","雙弦脈衝計時台",
     u.drag("gate","共用光閘時刻",75+5.2*(g-25),217,x=>[t,0,d,25+5*tick((x-75)/26,0,10)]);
   }else{
     const x=X(d/10);
-    L(x,111,x,119,gold,4);
-    u.drag("finder","沿 B 弦移動光閘",x,115,p=>[t,0,tick((p-35)/20.4,3,15),g]);
+    L(x,115,x,124,gold,4);
+    u.drag("finder","沿 B 弦移動光閘",x,120,p=>[t,0,tick((p-35)/20.4,3,15),g]);
     W(373,49,"μ = 10 g/m",ink);
     W(339,217,"Δt = "+(k?n(times[0]-times[1],1):"—")+" ms",gold);
   }
@@ -1931,12 +2228,12 @@ lab("sound-properties","重建音色指紋",
   L(22,68,284,68,steel);L(22,177,284,177,steel);
   for(const [v,c,w] of [[target,gold,7],[s,mint,3]])line(128,t=>[x(t),68-20*synth(v,t)],c,w);
   line(128,t=>[x(t),177-15*(synth(target,t)-synth(s,t))],blue,3);
-  W(145,219,"RMS = "+n(rms,3),blue,14);
+  W(145,219,"RMS = "+n(rms,3),blue,16);
   s.forEach((a,j)=>{
     const b=340+48*j;
     R(b-6,42,12,139,steel);ticks(b+6,45,b+6,177,12,-9,3);
     R(b-17,104-11*a,34,14,[gold,mint,violet][j]);L(b,45,b,177,dim,4);L(b-16,111,b+16,111,gold,1);
-    W(b,24,(j+2)+"f");W(b,205,n(a/10),ink,15);
+    W(b,18,(j+2)+"f");W(b,205,n(a/10),ink,15);
     u.drag("mix"+j,(2+j)+"f",b,111-11*a,(x,y)=>put(s,j,tick((111-y)/11,-6,6)));
   });
   return [s.every((v,i)=>v===target[i])&&u.final,"A₂ A₃ A₄ = "+s.map(v=>n(v/10)).join(" / ")+" · RMS = "+n(rms,3),
@@ -1963,26 +2260,71 @@ lab("echo-ultrasound","只接收兩層回聲",
 });
 
 lab("seismic-waves","雙頻振動台",
- "輸入位移固定。點樓板改變結構自振頻率，裝阻尼器後分別做 1 Hz、2 Hz 振動試驗，兩次相對位移都須小於輸入的 1.2 倍。",
- "靠近自振頻率時，相對位移會被放大。提高結構剛度可移開共振區，阻尼也能降低共振峰。",
- [1,0,0],[["floor"],["floor"],["low"],["high"]],([f,d,m],u)=>{
-  const z=d?.26:.04, gain=x=>(x/f)**2/Math.hypot(1-(x/f)**2,2*z*x/f);
-  const x=m?12*Math.sin(tau*u.t*(m&2?2:1))*Math.min(gain(m&2?2:1),2):0;
-  R(22,216,218,10,steel,dim);for(const dx of [60,125,193])collar(dx,211,dim,6);
-  L(211,198,270,198,dim,7);groove(250,27,204,189);
-  R(37,189,180,19,steel,dim);[71,180].forEach(v=>L(v,189,v+x,56,dim,3*f));
-  R(50+x,43,151,13,blue);if(d){L(71,186,180+x,56,gold,4);L(71,186,125+x/2,121,gold,10)}
-  for(const v of [71,180]){collar(v,188);collar(v+x,56)}
-  for(let j=0;j<f;j++)R(115+x+13*j,32,10,9,steel,dim);
-  W(127,20,f+" Hz");u.tap("floor","調樓板剛度",125,83,()=>[f===3?1:f+1,d,0]);
-  u.tap("damper","拆裝阻尼器",126,154,()=>[f,1-d,0]);
-  [1,2].forEach((v,i)=>{
-    W(346,60+i*86,v+" Hz · "+(m&v?n(gain(v)):"—"));
-    ticks(267,98+i*86,425,98+i*86,10,9,2);L(362,81+i*86,362,104+i*86,gold);
-    gauge(267,88+i*86,158,m&v?gain(v)/2:0,gain(v)<1.2?mint:red);
-    u.btn(i?"high":"low",v+" Hz",()=>[f,d,m|v]);
+ "上下移動左柱的固定套，改變自振頻率。裝上斜撐阻尼器，以相同的輸入位移測 1 Hz 和 2 Hz。兩次相對位移都要小於輸入的 1.2 倍。",
+ "縮短柱子可彎的長度會增加剛度，提高自振頻率。接近共振時相對位移會放大。模型會隨剛度調整阻尼，使相同配置的阻尼比不變。",
+ [1,0,0],[["clamp",51,117],["shaker",273,153],["shaker",341,153]],(s,u)=>{
+  const [f,d,m,r=m&2?8:m&1?4:2,mask=(m&1?4:0)+(m&2?64:0)]=s;
+  const z=d?.26:.04,ratio=(F,D,v)=>(v/F)**2/Math.hypot(1-(v/F)**2,(D?.52:.08)*v/F);
+  const gain=v=>ratio(f,d,v),x=mask?1.8*gain(r/4)*Math.sin(tau*u.t*r/4):0;
+  const options=[1,1.125,1.3,1.5,1.72,2,2.4,3];
+  // Cantilever stiffness is proportional to the inverse cube of the free length.
+  const collarY=v=>52+135/v**(2/3),y=collarY(f);
+  R(18,215,177,10,steel,dim);
+  for(const px of [48,105,162])collar(px,210,dim,6);
+  R(21,187,171,19,steel,dim);
+  for(const a of [51,157]){
+    L(a,187,a,y,steel,15);L(a,y,a+x,52,dim,6);
+    R(a-12,y-6,24,12,steel,mint,3);
+  }
+  for(const v of options)L(22,collarY(v),35,collarY(v),dim,2);
+  R(26+x,38,154,14,blue);W(105,19,"f₀ = "+f+" Hz",ink,16);
+  const a=d?51+x:157,b=d?58:108;
+  L(157,181,a,b,gold,4);L(157,181,(157+a)/2,(181+b)/2,gold,10);
+  C(51+x,58,9,bg,gold,2);C(a,b,6,gold);C(157,181,5,ink);
+  if(!d)L(51+x,58,157,181,gold,1.4,true);
+  u.legacy("floor","調樓板剛度",()=>[f===1?2:f===2?3:1,d,0],"tap");
+  u.legacy("damper","拆裝阻尼器",()=>[f,1-d,0],"tap");
+  u.drag("clamp","移動柱腳固定套",51,y,(p,q)=>{
+    const v=options.reduce((a,b)=>Math.abs(q-collarY(a))<Math.abs(q-collarY(b))?a:b);
+    return Math.abs(p-51)<=30&&q>=101&&q<=207&&v!==f?[v,d,0]:s;
   });
-  return [m===3&&!!d&&Math.max(gain(1),gain(2))<1.2,"f₀ = "+f+" Hz · ζ = "+n(z)+" · 1, 2 Hz: "+(m&1?n(gain(1)):"—")+", "+(m&2?n(gain(2)):"—"),d?"每次改結構都要重新做兩種頻率的試驗。":"交叉的阻尼器可以抑制共振。"];
+  // The receiver moves with the roof. Its capture area spans the entire
+  // oscillation so that timing is independent of the physical decision.
+  u.drag("diagonal","將阻尼器接到樓板或退回右柱",d?51:a,b,(p,q)=>
+    d?Math.abs(p-157)<=38&&Math.abs(q-108)<=40?[f,0,0]:s:
+      Math.abs(p-51)<=51&&Math.abs(q-58)<=34?[f,1,0]:s);
+  const X=v=>205+68*v,Y=g=>133-111*Math.log1p(g)/Math.log(14);
+  groove(221,12,250,216);
+  for(let j=1;j<=3;j++){
+    L(X(j),22,X(j),139,steel,1.3,true);
+    W(X(j),180,j+" Hz",dim,15);
+  }
+  const cut=Y(1.2);
+  L(236,cut,461,cut,gold,1.8,true);
+  R(225,cut-10,34,20,bg);W(242,cut,"1.2",gold,15);
+  L(238,134,455,134,dim,1.5);ticks(X(.5),151,X(3.5),151,12,9,2);
+  L(X(.5),151,X(3.5),151,steel,4);
+  if(u.prior.length){
+    const [a,b]=u.prior.at(-1);
+    for(const j of [1,2])C(X(j),Y(ratio(a,b,j)),7,"none",dim,2);
+  }
+  for(let j=2;j<=14;j++)if(mask&(1<<(j-2))){
+    const p=X(j/4),q=Y(gain(j/4));
+    L(p,q,p,134,steel,2);C(p,q,j===r?6:4,gain(j/4)<1.2?mint:red,bg);
+  }
+  W(345,206,(r/4)+" Hz  ·  "+(mask?n(gain(r/4),3)+"×":"—"),ink,17);
+  u.legacy("low","1 Hz",()=>[f,d,m|1],"btn");
+  u.legacy("high","2 Hz",()=>[f,d,m|2],"btn");
+  u.drag("shaker","改變振動台驅動頻率",X(r/4),153,(p,q)=>{
+    if(p<228||p>456||Math.abs(q-153)>31)return s;
+    const j=tick((p-205)/17,2,14);
+    return [f,d,m|(j===4?1:j===8?2:0),j,mask|(1<<(j-2))];
+  });
+  return [m===3&&!!d&&Math.max(gain(1),gain(2))<1.2,
+    "f₀ = "+f+" Hz · ζ = "+n(z)+" · 1, 2 Hz: "+(m&1?n(gain(1)):"—")+", "+(m&2?n(gain(2)):"—"),
+    !d?"把金色阻尼器的上端拉到左上角的圓孔，先觀察阻尼比 ζ。":
+    m!==3?"改結構後要重測兩個頻率。空心圈顯示前一組的讀數。":
+    "紅點表示相對位移超過限值。縮短柱子自由段會把共振區移向高頻還是低頻？"];
 });
 
 lab("seismic-triangulation","從初至波找震央",
@@ -1998,13 +2340,13 @@ lab("seismic-triangulation","從初至波找震央",
     const P0=[6,5,4][j],S0=2*P0-1,p=s[1+2*j],q=s[2+2*j],X=i=>30+28*i;
     R(18,17,449,158,bg,dim,6);
     for(let i=0;i<=15;i++){
-      L(X(i),42,X(i),134,steel,1);W(X(i),143,i,ink,13);
+      L(X(i),42,X(i),129,steel,1);W(X(i),138,i,ink,15);
     }
     L(25,92,455,92,steel,1);
     line(420,r=>[X(15*r),92-signal(15*r,P0,S0)],palette[j],2);
     L(30,31,450,31,dim,2);L(30,161,450,161,dim,2);
     [[p,31,gold,"P"],[q,161,blue,"S"]].forEach(([v,h,c,z])=>{
-      L(X(v),43,X(v),133,c,1.7,true);
+      L(X(v),43,X(v),129,c,1.7,true);
       C(X(v),h,10,steel,c);W(10,h,z,c,14);
     });
     L(43,211,343,211,dim,3);
@@ -2051,27 +2393,44 @@ lab("seismic-triangulation","從初至波找震央",
 
 lab("string-harmonic-spectrum","用拾音器刪掉泛音",
  "合看撥弦與拾音。撥弦點在中點左側，拾音器在它右方 1/6 弦長。保留基音與第五諧波，消除第二、三諧波。",
- "在某一模態的節點撥弦就激發不了它。在節點收音也測不到它。兩種效果可以分別消除不同的泛音。",
- [1,5,0],[["pick",180,40],["mic",240,124]],([p,q,k],u)=>{
+ "在某模態的節點撥弦就激發不了它，在節點拾音也測不到它。柱高只比較各模態的位置耦合係數，已扣除撥弦形狀和頻率的影響。",
+ [1,5,0],[["plectrum",180,40],["pickup",240,124]],([p,q,k],u)=>{
   const x=j=>60+j*60,f=j=>Math.abs((k===2?1:Math.sin(j*p*Math.PI/6))*(k===1?1:Math.sin(j*q*Math.PI/6)));
   for(let j=0;j<=6;j++)L(x(j),36,x(j),135,steel);
+  // The two mode profiles reveal separate families of nodes.
+  for(const j of [2,3]){
+    const c=j===2?blue:violet;
+    line(64,u=>[60+360*u,87+17*Math.sin(Math.PI*j*u)],c,1.7);
+    for(let i=1;i<j;i++)C(60+360*i/j,87,4,c,bg);
+  }
   L(60,40,420,40,dim,4);L(60,126,420,126,dim,4);
   for(const d of [60,420]){R(d-7,25,14,108,steel,dim);collar(d,98)}
   P([[x(p)-10,44],[x(p)+10,44],[x(p),60]],mint,1.5,mint,true);
   R(x(q)-13,107,26,22,steel,blue,2);
   P([[60,98],[x(p),60],[420,98]],gold,3);
   L(x(q),91,x(q),124,blue,4);
-  u.drag("pick","撥弦位置",x(p),40,a=>[tick((a-60)/60,1,5),q,k]);
-  u.drag("mic","拾音位置",x(q),124,a=>[p,tick((a-60)/60,1,5),k]);
+  ticks(60,40,420,40,24,10,4);ticks(60,126,420,126,24,10,4);
+  u.legacy("pick","撥弦位置",a=>[tick((a-60)/60,1,5),q,k]);
+  u.legacy("mic","拾音位置",a=>[p,tick((a-60)/60,1,5),k]);
+  const at=a=>tick((a-60)/15,1,23)/4;
+  u.drag("plectrum","撥弦位置",x(p),40,(a,b)=>a>=65&&a<=415&&Math.abs(b-40)<=32?[at(a),q,k]:[p,q,k]);
+  u.drag("pickup","拾音位置",x(q),124,(a,b)=>a>=65&&a<=415&&Math.abs(b-124)<=32?[p,at(a),k]:[p,q,k]);
   for(let j=1;j<=5;j++){
     const v=f(j);R(62+74*(j-1),151,44,50,bg,steel);
     R(63+74*(j-1),200-v*48,42,v*48,j===2||j===3?red:mint);
-    W(84+74*(j-1),219,j+" f",ink,14);
+    W(84+74*(j-1),219,j+" f",j===2?blue:j===3?violet:ink,16);
   }
-  rim(440,168,23,-Math.PI,0,6,dim,3);L(440,168,440-22*Math.cos(Math.PI*k/2),168-22*Math.sin(Math.PI*k/2),gold,3);
-  u.tap("spectrum","切換頻譜來源",440,168,()=>[p,q,(k+1)%3]);
+  const y=[82,40,124][k];
+  R(435,22,30,120,bg,steel,5);
+  for(const v of [40,82,124])C(450,v,9,v===y?gold:dim,bg);
+  P([[414,175],[450,175],[450,y]],gold,2.5);
+  R(410,158,58,41,steel,dim,3);W(439,178,["×","P","M"][k],ink,19);
+  u.legacy("spectrum","切換頻譜來源",()=>[p,q,(k+1)%3],"tap");
+  u.drag("lead","改接撥弦、合併或拾音端",450,y,(a,b)=>
+    a>409&&b>=20&&b<146?[p,q,b<61?1:b<103?0:2]:[p,q,k]);
+  const fraction=v=>v%1?v*4+"/24":v+"/6";
   const parts=["撥弦與拾音","只看撥弦","只看拾音"];
-  return [k===0&&p<3&&q-p===1&&f(1)*f(5)>.01&&f(2)+f(3)<1e-6,parts[k]+" · x/L = "+p+"/6, "+q+"/6 · |H₂|+|H₃| = "+n(f(2)+f(3)),"拾音器已能消去偶數諧波時，試找能讓第三諧波起不來的撥弦位置。"];
+  return [k===0&&p<3&&q-p===1&&f(1)*f(5)>.01&&f(2)+f(3)<1e-6,parts[k]+" · x/L = "+fraction(p)+", "+fraction(q)+" · |H₂|+|H₃| = "+n(f(2)+f(3)),"拾音器已能消去偶數諧波時，試找能讓第三諧波起不來的撥弦位置。"];
 });
 
 lab("noise-barrier","兩個音高的隔音牆",
@@ -2195,7 +2554,7 @@ lab("resonance-tube-sound-speed","共鳴紀錄缺了一峰",
     slots.forEach((i,j)=>{
       const x=i<0?78+108*j:X(i),y=i<0?206:Y(i),c=i<0?ink:i<3?mint:gold;
       R(x-42,y-19,84,38,bg,c,4);
-      W(x+12,y-4,lengths[j]+" cm",c,14);L(x-14,y+11,x+36,y+11,steel,2);
+      W(x+15,y-4,lengths[j]+" cm",c,15);L(x-14,y+11,x+36,y+11,steel,2);
       L(x-14,y+11,x-14+lengths[j]*.4,y+11,c,3);
       u.drag("tag"+j,lengths[j]+" cm",x-26,y,(a,b)=>{
         const col=tick((a-177)/114,0,2),to=col+(b>=98?3:0);
@@ -2239,7 +2598,7 @@ lab("resonance-tube-sound-speed","共鳴紀錄缺了一峰",
   for(let j=50;j<=100;j+=10)W(X(j),217,j,dim,14);
   if(on)line(140,q=>[28+(X(length)-28)*q,171-15*Math.sqrt(power)*Math.sin(Math.PI*(1-q)*(length-50)/50)],mint,2.2);
   L(X(length),171,454,171,steel,9);R(X(length)-6,151,12,40,blue,ink,2);collar(X(length),171,blue);
-  W(454,217,"cm",dim,13);
+  W(456,217,"cm",dim,15);
   u.drag("velocity","聲速估計",56+(v-300)*2.1,110,x=>[...slots,300+5*tick((x-56)/10.5,0,18),e,length,0]);
   u.drag("end","管口修正量",292+13.5*e,110,x=>[...slots,v,tick((x-292)/13.5,0,12),length,0]);
   u.drag("piston","閉端活塞",X(length),171,x=>[...slots,v,e,50+tick((x-28)/8,0,50),0]);
@@ -2268,12 +2627,20 @@ lab("ripple-tank","在淺水區畫出下一道波峰",
       ticks(46,y+30,376,y+30,22,8,2,ink);
       if(!i){
         L(226,19,226,82,ink,2,true);
-        W(258,33,"λ₁",ink,15);
+        W(267,25,"λ₁",ink,16);
       }
     }
-    rail(48,217,360,t/18,18);W(446,217,dt.toFixed(2)+" s",gold,14);
-    u.drag("strobe","回放閃光照片",48+t*20,217,p=>[tick((p-48)/20,0,18),r,0,0]);
-    return [false,"Δt = "+dt.toFixed(2)+" s · 深水 "+n(12*dt,1)+" cm · 淺水 "+n(run,1)+" cm",""];
+    // A stroboscopic photograph locks the two wavefronts to one clock.
+    // Move either image in the water and compare the two displacements.
+    W(240,216,"Δt = "+dt.toFixed(3)+" s",gold,17);
+    u.legacy("strobe","回放閃光照片",p=>[tick((p-48)/20,0,18),r,0,0]);
+    for(const i of [0,1]){
+      const step=i?12:18,y=i?136:51;
+      u.drag("crest"+i,i?"拖淺水波峰回放":"拖深水波峰回放",46+t*step,y,(p,q)=>
+        p>=33&&p<=46+18*step+13&&Math.abs(q-y)<=34?
+          [tick((p-46)*2/step,0,36)/2,r,0,0]:[t,r,0,0]);
+    }
+    return [false,"Δt = "+dt.toFixed(3)+" s · 深水 "+n(12*dt,1)+" cm · 淺水 "+n(run,1)+" cm",""];
   }
   const a=152,b=308,Y=96,R0=13*r,angle=Math.asin(r/12);
   const fronts=(theta,below)=>{
@@ -2343,30 +2710,70 @@ lab("sound-interference","在兩喇叭間排座位",
 });
 
 lab("sound-vacuum","找出漏進鐘罩的聲音",
- "根據兩次同壓讀數，估計未隔振底座的傳聲強度佔初始總強度幾 %。以滑桿標出估值，在未隔振且氣壓不超過原來 1% 時記錄底噪，再把總強度降到初值 1% 以下。",
- "抽氣只切斷氣體傳聲，固體仍會傳振。模型中隔振墊讓底座傳聲降到原來的 1/100，兩路強度相加。",
- [0,0,0,0],[["floor",367,214],["pump"],["record"],["pump"],["pad"]],([k,d,m,g],u)=>{
-  const p=10**(-k),I=90*p+(d?.1:10);
-  line(50,r=>[157+105*Math.cos(Math.PI*r),148-122*Math.sin(Math.PI*r)],blue,4);
-  R(38,160,238,15,steel,dim);L(52,146,52,160,blue,4);L(262,146,262,160,blue,4);
-  for(const x of [52,262])bolt(x,168);
-  R(144,18,26,9,dim);R(151,10,12,12,gold);
-  P([[250,115],[277,115],[277,65],[309,65]],dim,5);
-  for(let j=0;j<Math.ceil(16*p);j++)C(101+(j%4)*36,64+19*Math.floor(j/4),2,blue);
-  for(let i=0;i<4;i++)R(127+16*i,174,12,7,d?mint:dim);R(131,143,52,15,d?mint:dim);
-  L(157,146,157,65,dim,4);P([[129,110],[138,102],[146,70],[168,70],[176,102],[185,110]],gold,2,gold,true);R(127,109,60,7,gold,steel);C(157+9*Math.cos(tau*u.t),118,7,red);
-  dial(368,84,59,.65+.7*p);rim(368,84,53,.15*tau,.85*tau,20);if(m)lamp(417,135,mint);gauge(298,164,139,I/100);
-  rail(287,214,160,g/40,40);W(367,188,"Iᵦ ≈ "+n(g/2,1)+"%",ink,15);
+ "用下方差值尺估計未隔振底座的聲強佔初值幾 %。完全抽出隔振墊，在氣壓不超過初壓 1% 時記錄底噪，再把總強度降到初值 1% 以下。",
+ "抽氣只減少氣體傳聲。把底座視為八條獨立傳聲路徑，隔振條覆蓋的每一路強度都降到原來的 1/100。兩次同壓讀數相差原底座貢獻的 99%。",
+ [0,0,0,0],[["bridge",240,212],["stroke",410,25],["record"],["stroke",410,25],["insulator",127,145]],([k,d,m,g],u)=>{
+  // The moving pad interrupts eight independent contacts. The original
+  // binary positions still describe the fully insulated and bare supports.
+  const p=10**(-k),I=90*p+(d===1?.1:10-9.9*d),edge=223-96*d;
+  line(48,r=>[127+93*Math.cos(Math.PI*r),118-97*Math.sin(Math.PI*r)],blue,4);
+  R(115,15,24,8,dim);R(121,9,12,8,gold);
+  P([[220,106],[240,106],[240,53],[257,53]],dim,5);
+  P([[342,53],[367,53],[367,138],[411,138]],dim,5);
+  for(let j=0;j<Math.ceil(16*p);j++)C(59+(j%4)*43,54+16*Math.floor(j/4),2,blue);
+  L(127,118,127,48,dim,4);
+  P([[99,87],[108,79],[116,47],[138,47],[146,79],[155,87]],gold,2,gold,true);
+  R(97,86,60,7,gold,steel);C(127+9*Math.cos(tau*u.t),96,7,red);
+  R(23,116,208,8,steel,dim);for(const x of [33,220])bolt(x,120);
+  R(28,157,241,7,steel,dim,3);R(79,124,96,7,dim);
+  for(let j=0;j<8;j++){
+    const x=80+12*j;
+    R(x,131,10,9,gold,dim,1);
+    R(x,150,10,7,x<edge-48?gold:dim,steel,1);
+  }
+  R(edge-48,139,96,12,mint,steel,2);
+  for(let j=0;j<8;j++)L(edge-45+12*j,148,edge-40+12*j,142,bg,1.5);
+  // Each return stroke takes the pressure down one decade.
+  R(388,47,44,90,bg,dim,5);R(390,113,40,12,steel,blue,3);
+  L(410,113,410,72,dim,6);R(382,66,56,10,gold,steel,3);
+  A(410,54,410,17,gold,3);L(382,20,438,20,dim,2,true);
+  dial(300,53,45,1.25-.125*k);rim(300,53,43,.5*tau,tau,4);
+  W(300,77,"p/p₀",ink,16);W(300,112,n(p,4),blue,18);
+  if(m)lamp(454,137,mint);
+  W(353,150,"I = "+n(I,3)+"%",gold,17);
   const refs=u.prior.map(([level,pad])=>90*10**(-level)+(pad?.1:10));
-  if(refs.length)W(83,209,"有墊 "+n(refs[0])+"%",mint,15);
-  if(refs.length>1)W(221,209,"無墊 "+n(refs[1])+"%",gold,15);
+  if(refs.length)W(81,183,"有墊 "+n(refs[0])+"%",mint,16);
+  if(refs.length>1)W(225,183,"無墊 "+n(refs[1])+"%",gold,16);
+  if(u.final){
+    // Compare the predicted attenuation (0.99 times the unisolated path)
+    // with the difference measured at the same gas pressure.
+    W(389,183,"Iᵦ ≈ "+n(g/2,1)+"%",ink,16);
+    const start=44,stop=g=>start+9.8*g;
+    L(start,212,stop(40),212,steel,7);
+    ticks(start,217,stop(40),217,40,12,5);
+    L(start,212,stop(g),212,mint,5);
+    L(start,202,start+19.6*(refs[1]-refs[0]),202,gold,4);
+    L(start,207,start+19.6*.99*g/2,207,mint,3);
+    u.drag("bridge","差值尺估底座聲強",stop(g),212,(x,y)=>
+      x>=33&&x<=447&&y>=190?[k,d,m,tick((x-start)/9.8,0,40)]:[k,d,m,g]);
+  }else{
+    W(367,183,"× 0.1",blue,17);
+    for(let j=0;j<8;j++)R(71+43*j,201,37,17,j<d*8?mint:gold,steel,3);
+    W(446,211,d*8+" / 8",ink,16);
+  }
   const pair=refs.length===2?" · 同壓 "+n(refs[0])+"% / "+n(refs[1])+"%":"";
-  u.drag("floor","估算無墊底座傳聲",287+4*g,214,x=>[k,d,m,tick((x-287)/4,0,40)]);
+  u.legacy("floor","估算無墊底座傳聲",x=>[k,d,m,tick((x-287)/4,0,40)]);
+  u.legacy("pump","抽氣至十分之一",k<4?()=>[k+1,d,m,g]:null,"tap");
+  u.legacy("pad","切換隔振墊",()=>[k,1-d,m,g],"tap");
+  u.drag("insulator","在鐘座下抽送隔振墊",edge,145,(x,y)=>
+    x>=108&&x<=242&&y>=118&&y<=171?[k,tick((223-x)/12,0,8)/8,m,g]:[k,d,m,g]);
+  u.drag("stroke","把幫浦拉到頂",410,71,k<4?(x,y)=>
+    Math.abs(x-410)<=36&&y<=38?[k+1,d,m,g]:[k,d,m,g]:null);
   u.btn("vent","回到原氣壓",k?()=>[0,d,m,g]:null);
-  u.tap("pump","抽氣至十分之一",250,115,k<4?()=>[k+1,d,m,g]:null);
-  u.tap("pad","切換隔振墊",157,199,()=>[k,1-d,m,g]);
   u.btn("record","記錄底噪",!d&&p<=.01?()=>[k,d,I,g]:null);
-  return [g===20&&m>0&&I<1,"p/p₀ = "+n(p,4)+" · I = "+n(I,3)+"%"+pair+(u.final?" · 低壓底噪 "+(m?n(m):"—")+"% · Iᵦ ≈ "+g/2+"%":""),"隔振墊將底座傳聲降至原先的 1/100。將前兩次同壓強度之差除以 0.99，就能估算未隔振的底座貢獻。"];
+  return [g===20&&m>0&&I<1,"p/p₀ = "+n(p,4)+" · I = "+n(I,3)+"%"+pair+(u.final?" · 低壓底噪 "+(m?n(m):"—")+"% · Iᵦ ≈ "+g/2+"%":""),
+    !m&&d?"記錄底噪前，八個支點都要露出。此時空氣傳聲還剩多少？":
+    "金線是兩次同壓讀數之差，青線是估值的 99%。隔振墊會留下原本固體傳聲的 1%。"];
 });
 // 幾何光學與波動光學
 
@@ -2488,7 +2895,7 @@ lab("lens-displacement","光具座的雙重曝光",
   u.drag("slider","滑動鏡座",x(p),188,z=>[tick((z-45)/5,8,67),a,b,k]);
   u.btn("photo","清晰曝光",()=>[p,ok&&!a?p:a,ok&&a&&p!==a?p:b,k]);
   if(b){
-    rail(133,26,200,k/20,20);W(369,26,k+" cm",gold);
+    rail(133,26,200,k/20,20);W(381,26,k+" cm",gold);
     u.drag("calc","估計焦距",133+10*k,26,x=>[p,a,b,tick((x-133)/10,0,20)]);
   }
   return [!!b&&Math.abs(a-b)===45&&k===12,"p = "+p+" cm · Δ = "+n(Math.abs(q-q*12/p-12))+" · d = "+(b?Math.abs(a-b):"—")+" cm",
@@ -2498,22 +2905,22 @@ lab("lens-displacement","光具座的雙重曝光",
 lab("double-slit","暗房裡的第三張底片",
  "A 把縫距加倍，B 在單側加光程片。把兩種改裝合在一起，條紋仍向右移同樣比例的格數。預測最靠近 0 的中央亮紋和右邊連續兩條亮紋，排好三齒遮罩再曝光。",
  "小角近似下，條紋間距是 λL/d。縫距加倍，間距減半。光程片造成的位移占一個間距的比例不變，毫米數也跟著減半。取等亮狹縫，忽略繞射包絡。",
- [4,0,0,0],[["origin",170,206],["span",290,206],["print"]],([pitch,shift,b,exposed],u)=>{
-  const x=v=>150+20*v, ref=6, narrow=ref/2, offset=2;
+ [4,0,0,0],[["register",312,204],["spacing",278,102],["print"]],([pitch,shift,b,exposed],u)=>{
+  const x=v=>138+20*v, ref=6, narrow=ref/2, offset=2;
   const predicted=offset*narrow/ref;
   const pattern=(tag,y,w,p,color,mask=false)=>{
-    W(33,y+16,tag,ink,18);
-    R(59,y,390,32,bg,steel,5);
+    W(23,y+16,tag,ink,18);
+    R(47,y,408,32,bg,steel,5);
     // Sample the small-angle intensity profile on a fixed millimetre scale.
     if(mask&&!exposed){
-      for(let i=0;i<21;i++)L(65+18*i,y+27,79+18*i,y+5,steel,1.5);
-      W(248,y+16,"?",ink,19);
+      for(let i=0;i<21;i++)L(53+19*i,y+27,67+19*i,y+5,steel,1.5);
+      W(68,y+16,"?",ink,19);
       return;
     }
-    for(let i=0;i<96;i++){
+    for(let i=0;i<101;i++){
       const v=(i+.5)/5-4.5,I=Math.cos(Math.PI*(v-p)/w)**2;
       const h=2+26*I;
-      R(60+4*i,y+16-h/2,4.1,h,I>.76?color:I>.34?dim:steel,"none",0);
+      R(48+4*i,y+16-h/2,4.1,h,I>.76?color:I>.34?dim:steel,"none",0);
     }
   };
   const first=u.phase===0, blind=u.final;
@@ -2523,7 +2930,7 @@ lab("double-slit","暗房裡的第三張底片",
     pattern("C",85,narrow,predicted,mint,true);
   }else if(first){
     W(249,21,"λ = 600 nm     L = 2 m     d = 0.20 mm",ink,15);
-    line(160,r=>[x(-4.5+19.2*r),74-30*Math.cos(Math.PI*(-4.5+19.2*r)/ref)**2],gold,2);
+    line(160,r=>[x(-4.5+20.2*r),74-30*Math.cos(Math.PI*(-4.5+20.2*r)/ref)**2],gold,2);
     pattern("R",85,ref,0,gold);
   }else{
     pattern("R",10,ref,0,gold);
@@ -2534,10 +2941,10 @@ lab("double-slit","暗房裡的第三張底片",
   for(let v=-4;v<=14;v++){
     const pos=x(v);
     L(pos,121,pos,v%2===0?135:129,v===0?ink:dim,1.4);
-    if(v%2===0)W(pos,149,v,v===0?ink:dim,13);
+    if(v%2===0)W(pos,147,v,v===0?ink:dim,16);
   }
-  W(29,146,"mm",dim,14);
-  L(150,first?38:6,150,119,ink,1.25,true);
+  W(23,146,"mm",dim,16);
+  L(x(0),first?38:6,x(0),119,ink,1.25,true);
 
   const teeth=[shift,shift+pitch,shift+2*pitch];
   R(x(shift)-7,170,40*pitch+14,9,steel,dim,3);
@@ -2548,12 +2955,34 @@ lab("double-slit","暗房裡的第三張底片",
     C(x(v),102,6,"none",ink,1.4);
   }
   if(!first){
-    L(x(shift),180,x(shift),204,mint,4);
-    u.drag("origin","平移整把遮罩",x(shift),206,z=>[pitch,tick((z-150)/20,-2,2),b,0]);
+    // Differential screw. A quarter millimetre at the mask spans 16 units
+    // here, so a small registration error is visible even on a phone.
+    const fine=248+64*shift;
+    L(x(shift),179,x(shift),190,mint,3);L(x(shift),190,fine,190,mint,2);L(fine,190,fine,205,mint,3);
+    R(80,201,336,12,bg,steel,5);ticks(88,200,408,200,20,11,4);
+    L(248,194,248,219,ink,2);
+    for(let i=-2;i<=2;i++)W(248+64*i,228,i>0?"+"+i:i,dim,16);
+    W(446,224,"mm",dim,16);
+    u.legacy("origin","平移整把遮罩",z=>[pitch,tick((z-150)/20,-2,2),b,0]);
+    u.drag("register","下方微調輪平移遮罩",fine,204,(z,y)=>
+      z>=77&&z<=419&&y>=181?[pitch,tick((z-248)/16,-10,10)/4,b,0]:[pitch,shift,b,exposed]);
   }
   if(first||blind){
-    L(x(teeth[2]),180,x(teeth[2]),204,blue,4);
-    u.drag("span","拉開或收攏三齒",x(teeth[2]),206,z=>[tick((z-x(shift))/40,2,6),shift,b,0]);
+    // The outer aperture is two pitches from the fixed centre. Fit the
+    // opening to the exposed film, or make a prediction on the dark slide.
+    const end=x(teeth[2]);
+    C(end,102,14,"none",blue,2);L(end-17,102,end-9,102,blue,2);L(end+9,102,end+17,102,blue,2);
+    u.legacy("span","拉開或收攏三齒",z=>[tick((z-150-20*shift)/40,2,6),shift,b,0]);
+    u.drag("spacing","移動右端準星調齒距",end,102,(z,y)=>{
+      const p=tick((z-x(shift))/10,6,26)/4;
+      return Math.abs(z-x(shift+2*p))<=9&&Math.abs(y-102)<=30?[p,shift,b,0]:[pitch,shift,b,exposed];
+    });
+  }else{
+    const target=b?2:0,w=b?ref:narrow;
+    for(let j=-2;j<=6;j++){
+      const px=x(target+w*j);
+      if(px>=51&&px<=450)L(px,73,px,85,blue,1.8);
+    }
   }
   if(blind){
     u.tap("print","曝光並檢查遮罩",34,206,exposed?null:()=>[pitch,shift,b,1]);
@@ -2562,7 +2991,7 @@ lab("double-slit","暗房裡的第三張底片",
   const ok=pitch===narrow&&shift===predicted;
   const result=exposed?" · "+teeth.filter(v=>(v-predicted)%narrow===0).length+" / 3":"";
   return [blind&&exposed&&ok,"x = "+teeth.join(", ")+" mm · Δx = "+pitch+" mm"+result,
-    !exposed?"先找 A 的相鄰間距。B 右移了原間距的幾分之幾？把這個比例用在 A 的間距上。":
+    !exposed?"右端準星控制齒距，下方微調輪平移整排。先找 A 的相鄰間距，再想 B 的右移占原間距幾分之幾。":
     pitch!==narrow?"看看兩齒間有沒有漏掉亮紋，或讓齒尖落在暗處。改變齒距再曝光。":
     "間距對了。中央亮紋要最靠近 0，右移的是間距的比例。平移後再曝光。"];
 });
@@ -2641,7 +3070,7 @@ lab("dispersion","光譜雙狹縫",
   for(const [h,y] of [[x(l),77],[x(r),137]])R(h-9,y-18,18,36,steel,gold,2);
   v.forEach((a,i)=>{
     const c=[dim,red,blue,dim][i];
-    if(!u.final){L(x(a),27,x(a),52,c,5);W(x(a),15,n(a/10,1)+"°",c,12)}
+    if(!u.final){L(x(a),27,x(a),52,c,5);W(x(a),15,n(a/10,1)+"°",c,15)}
     if(lit&&ok[i])L(x(a),54,x(a),179,c,5);
   });
   if(u.final){R(32,18,416,31,steel);W(240,33,"A = 10° · nᵣ = 1.50 · nᵦ = 1.55",ink,15)}
@@ -2927,7 +3356,7 @@ lab("thin-film","替兩批鍍膜換色",
   L(...polar(j,41),...polar(j,76),ink,4);
   W(360,87,"A "+j+"/8",blue);W(360,113,"B "+(8-j)+"/8",gold);
   rail(36,213,208,(T-4)/8,8);
-  W(136,190,"4 – 12 s",dim,13);W(323,213,"T = "+T+" s",ink);
+  W(136,188,"4 – 12 s",dim,16);W(323,213,"T = "+T+" s",ink);
   lamp(442,213,done?mint:gold);
   const set=(t,v)=>[h,a,b,t,v,t===T&&v===j?done:0];
   u.drag("blade","分配蒸鍍開口",...polar(j,65),(x,y)=>{
@@ -2966,7 +3395,7 @@ lab("fizeau-light-speed","齒輪的暗與亮",
   R(29,143,30,16,steel,dim);R(29,165,30,16,steel,dim);C(43,173,4,v>.001?mint:dim);
   R(x,138,8,49,steel,dim);R(x-14,182,31,10,dim);A(60,151,x,151,gold);A(x,173,60,173,mint);L(x,140,x,183,ink,5);
   rail(60,194,390,l/15,15);
-  for(let i=0;i<=15;i+=5)W(60+26*i,220,i+" km",dim,13);
+  for(let i=0;i<=15;i+=5)W(60+26*i,220,i+" km",dim,15);
   u.drag("mirror","遠鏡位置",x,194,p=>[tick((p-60)/13,2,30)/2,z]);
   return [z!==500&&l>7.5&&Math.abs(d-1)<1e-6,z+" · L = "+l+" km · "+n(d,3)+" pitch · "+n(v*100,1)+"%","用轉速乘光往返時間求圈數，再乘齒數換成齒距。若鏡距太短，試試別的齒輪。"];
 });
@@ -3065,7 +3494,7 @@ lab("fiber-optics","光纖的角度濾波器",
   const cutoff=acceptance(candidate),crit=deg(Math.asin(n2/1.5));
   const X=i=>28+(i-10)*19/2;
   R(110,65,300,100,steel,dim);R(110,82,300,66,bg,blue,0);
-  for(const x of [128,397]){R(x-8,165,16,12,steel,dim,2);bolt(x,171)}
+  for(const x of [181,305]){R(x-8,165,16,8,steel,dim,2);bolt(x,168)}
   ticks(114,65,406,65,24,10,4);ticks(114,165,406,165,24,-10,4);
   L(8,115,451,115,dim,1,true);W(56,65,"n₁ = 1.50",dim,14);
   function ray(i,c){
@@ -3088,9 +3517,9 @@ lab("fiber-optics","光纖的角度濾波器",
   }
   const sig=ray(a,mint),noise=u.final?ray(a+12,gold):null;
   const hit=sig.ok&&Math.abs(sig.end-160)<=10,caught=noise&&!noise.ok&&Math.abs(s-noise.leak)<=14;
-  rail(28,209,190,(a-10)/20,10);W(123,187,"i = "+a+"°"+(u.final?"  /  "+(a+12)+"°":""),mint);
-  W(28,231,"10°",dim,14);W(218,231,"30°",dim,14);
-  u.drag("beam","轉動光筒微調螺桿",X(a),209,x=>{
+  rail(28,205,190,(a-10)/20,10);W(123,181,"i = "+a+"°"+(u.final?"  /  "+(a+12)+"°":""),mint);
+  W(28,228,"10°",dim,15);W(218,228,"30°",dim,15);
+  u.drag("beam","轉動光筒微調螺桿",X(a),205,x=>{
     const i=10+2*tick((x-28)/19,0,10),guided=Math.sin(rad(i))**2<1.5**2-n2**2;
     return [i,k,!u.final&&guided?Math.max(g,i):g,!u.final&&!guided?Math.min(l,i):l,s];
   });
@@ -3113,9 +3542,9 @@ lab("fiber-optics","光纖的角度濾波器",
     W(83,40,g?g+"°":"—",mint);W(238,40,l+"°",gold);
     W(393,20,"預估上限",blue,14);W(393,40,n(cutoff,1)+"°",ink);
   }
-  rail(270,209,180,k/3,3);W(360,187,(u.final?"n₂ = ":"n₂ ≈ ")+candidate,blue);
-  for(let j=0;j<4;j++)W(270+j*60,231,[1.48,1.45,1.41,1.36][j],dim,14);
-  u.drag("coat",u.final?"更換光纖包層":"推估包層折射率",270+60*k,209,x=>[a,tick((x-270)/60,0,3),g,l,s]);
+  rail(270,205,180,k/3,3);W(360,181,(u.final?"n₂ = ":"n₂ ≈ ")+candidate,blue);
+  for(let j=0;j<4;j++)W(270+j*60,228,[1.48,1.45,1.41,1.36][j],dim,15);
+  u.drag("coat",u.final?"更換光纖包層":"推估包層折射率",270+60*k,205,x=>[a,tick((x-270)/60,0,3),g,l,s]);
   const result=!sig.ok?"訊號漏光":!u.final?"訊號導光":!hit?sig.end>160?"訊號偏下":"訊號偏上":"訊號入窗";
   return [hit&&caught,"i = "+a+"° · "+result+" · "+(u.final?"現用 n₂ = "+candidate+" · θ = "+n(sig.theta,1)+"° / θc = "+n(crit,1)+"°":(g||"—")+"° … "+l+"° · n₂ ≈ "+candidate+" ⇒ "+n(cutoff,1)+"°")+(noise?noise.ok?" · 雜光導入":caught?" · 已截取雜光":" · 雜光漏出":""),
     !sig.ok?"纖芯壁的入射角太小。減小光筒角度或降低包層折射率。":noise?.ok?
@@ -3147,7 +3576,7 @@ lab("human-eye","雙焦鏡驗配台",
   C(x,y,3,color);W(267,y-27,"q = "+n(q,2)+" mm",color,14);
   groove(391,5,81,183);L(427,30,427,158,dim,3);ticks(427,30,427,158,4,13,2);
   if(u.final)L(427,62,427,126,mint,5);
-  W(454,30,53,ink,14);W(454,158,51,ink,14);W(428,177,D+" D",blue,15);
+  W(454,30,53,ink,14);W(454,158,51,ink,14);W(428,182,D+" D",blue,15);
   u.drag("muscle","眼睛調節桿",427,eyeY(D),(a,b)=>{
     const v=51+tick((158-b)/32,0,4)/2;
     return adapt(v,h,u.final&&D!==v?0:seen,F,N);
@@ -3397,8 +3826,8 @@ lab("prism-spectrometer","分光儀的折返點",
   if(Math.abs(off)<=5)L(404-Math.sqrt(43**2-(y0-93)**2),y0,404+Math.sqrt(43**2-(y0-93)**2),y0,lineColor,3);
   else A(404,93+Math.sign(off)*21,404,y0,lineColor,3);
   W(404,18,"δ = "+n(d,2)+"°",lineColor);W(404,162,"α = "+n(alpha,2)+"°",blue);
-  rail(30,208,270,(i-32)/36,18);
-  W(30,230,"32°",dim,14);W(300,230,"68°",dim,14);
+  rail(30,203,270,(i-32)/36,18);
+  W(30,227,"32°",dim,15);W(300,227,"68°",dim,15);
   function set(j,k,w){
     const e=emerge(j),found=!u.final&&Math.abs(j+e-100)<=.5;
     const n=1.42+k*.04+uv*w*.02,aligned=Math.abs(j+e-2*deg(Math.asin(n/2)))<=.5;
@@ -3406,15 +3835,15 @@ lab("prism-spectrometer","分光儀的折返點",
     const recorded=u.final&&aligned&&Math.abs(j-e)<=2&&(uv===0||(held&1))?held|(uv?2:1):held;
     return [j,k,found&&j<e?j:a,found&&j>e?j:b,Math.min(j,lo),Math.max(j,hi),uv,w,recorded];
   }
-  u.drag("incidence","轉動入射臂",30+(i-32)*7.5,208,x=>{
+  u.drag("incidence","轉動入射臂",30+(i-32)*7.5,203,x=>{
     return set(32+2*tick((x-30)/15,0,18),g,v);
   });
   if(!u.final){
     W(392,209,"α = 40°",blue);
   }else{
     const k=uv?v:g;
-    rail(331,208,120,k/4,4);W(391,231,uv?"Δn = "+n(.02*v):"n = "+n(ref),lineColor);
-    u.drag("scale",uv?"望遠鏡差值尺":"望遠鏡折射率尺",331+30*k,208,x=>{
+    rail(331,203,120,k/4,4);W(391,227,uv?"Δn = "+n(.02*v):"n = "+n(ref),lineColor);
+    u.drag("scale",uv?"望遠鏡差值尺":"望遠鏡折射率尺",331+30*k,203,x=>{
       const s=tick((x-331)/30,0,4);
       return set(i,uv?g:s,uv?s:v);
     });
@@ -3680,24 +4109,24 @@ inquire("spring",
    "彈簧要提供足夠的動能。彈簧常數 100 N/m。每次拉車後要重新測速。",
    [["pull",390,91],["letgo"]],([m,x,f])=>m===4&&x===20&&!!f,([m,x])=>[m,x,0]]);
 inquire("pendulum",
-  ["每次推進 ¼ T。先收集兩張只差半個週期的過閘票，對照兩次通過中央時的箭頭。",
-   "只在擺錘經過中央時打卡。箭頭向左與向右各要一次。",
-   [["step"],["stamp"],["step"],["step"],["stamp"]],([k,a,b])=>a>=0&&b-a===2,([k])=>[k,-1,-1]]);
+  ["沿左側節拍輪順時針轉動，每格推進 ¼ T。過中央光閘時打卡，收集只差半週期的兩張票，比較箭頭。",
+   "循藍箭頭把金點帶到下一格，可以連轉多格。兩張票的位置相同時，方向也一樣嗎？",
+   [["wind",123,87],["stamp"],["wind",75,135,27,87],["stamp"]],([k,a,b])=>a>=0&&b-a===2,([k])=>[k,-1,-1]]);
 inquire("shm-energy",
   ["相點先放在能量圓上，找到動能佔 64% 卻向右經過左半邊的狀態。此時半徑平方為 25。",
    "比例看速度平方，往哪邊走要另看速度的正負。",
    [["state",101,44]],([x,v])=>x<0&&v===4&&x*x+v*v===25]);
 inquire("damped-oscillation",
-  ["初始振幅 16 cm，制動一輪就減半。讓第二輪振幅降至 4 cm，維持到第四輪，並用滑桿預測第二輪的剩餘能量百分比。",
-   "能量和振幅的平方成正比。把第二輪振幅除以初始值，再將比值平方。",
-   [["brake0"],["brake1"],["energy",114,157]],([a,b,c,d,r])=>a+b===2&&c+d===0&&r===1,s=>s],
+  ["初始振幅 16 cm，制動一輪減半。讓第二輪後振幅降至 4 cm，維持到第四輪。拖左圖的角，以第二輪振幅為邊長畫正方形。",
+   "左圖每格邊長 4 cm。把塗色面積和整張方格紙的面積相比，會得到第二輪的剩餘能量比例。",
+   [["brake0"],["brake1"],["square",59,151]],([a,b,c,d,r,w,z])=>a+b===2&&c+d===0&&r===1&&w===z,s=>s],
   ["終點仍要 4 cm，第二輪後振幅要是終點的兩倍。重新預測第二輪剩餘能量的百分比。",
    "分別看前後兩段的倍率，每段都要有變化。",
-   [["brake0"],["brake3"],["energy",168,157]],([a,b,c,d,r])=>a+b===1&&c+d===1&&r===4,s=>s]);
+   [["brake0"],["brake3"],["square",93,117]],([a,b,c,d,r,w,z])=>a+b===1&&c+d===1&&r===4&&w===z,s=>s]);
 inquire("resonance",
-  ["擺錘每次過最低點時，往右拖到 +1。連推兩次，檢查速率是否回到 2 m/s。",
-   "留心第二次的速度箭頭。同向的推力不一定每次都加速。",
-   [["kick",315,156],["kick",315,156]],([k,v,p])=>k===2&&v===2&&p===2]);
+  ["鞦韆在最低點時，沿水平方向推兩次。讓兩次手推的總衝量除以質量為 +2 m/s，速率卻回到原本的 2 m/s。",
+   "看速度箭頭決定推的方向。鞦韆回到最低點時速度反向，兩次做功要怎麼互相抵消？",
+   [["strike",315,156],["strike",315,156]],([k,v,p])=>k===2&&v===2&&p===2]);
 inquire("coupled-oscillators",
   ["兩車先用同向連桿，拖左車讓質心右移 3 cm。同步釋放，看看中間彈簧的長度是否改變。",
    "質心看兩車位移的平均，彈簧長度的改變看位移差。",
@@ -3740,20 +4169,20 @@ inquire("bernoulli",
    "側孔貼近管壁。若壓差為負，先檢查端子極性。",
    [["lead0",145,106],["lead1",404,134]],([a,b])=>a===1&&b===3,s=>s]);
 inquire("gas",
-  ["兩室等體積且同為 300 K。分配十二顆粒子，關上閘門，使左室壓力只剩右室一半。",
-   "同溫時先檢查粒子數的比例。觀察這個分配能否靠升溫補償。",
-   [["gate"],["send"],["send"],["gate"]],([m,T,g])=>!g&&T===300&&2*m===12-m,s=>s]);
+  ["兩室等體積、同種氣體。點中央閘門，帶著靠近開口的粒子穿過去。關閘時讓兩邊都維持 300 K，左壓恰為右壓一半。",
+   "手動分選粒子，先讓兩室的速度箭頭等長。每送過一顆，兩室的粒子數都會改變。",
+   [["gate"],["crossR",284,75],["crossR",284,75],["gate"]],([m,T,g])=>!g&&T===300&&2*m===12-m,s=>s]);
 inquire("gas-laws",
-  ["先只移動活塞，在 300 K 下把壓力升至起點的四倍。觀察體積是否也變成四倍。",
+  ["沿下方藍色曲線移動狀態點，氣缸會跟著壓縮。讓 300 K 的氣體壓力升至起點的四倍。比較體積倍率和壓力倍率。",
    "起點為 4 L、100 kPa。溫度未變時，壓力和體積的乘積應保持不變。",
-   [["piston",128,105]],([v,T])=>v===1&&T===300,s=>s]);
+   [["iso",128,193]],([v,T])=>v===1&&T===300,s=>s]);
 inquire("heat",
-  ["A 石 60°C，熱容量 C。調整 20°C 樣本 S 的熱容量，再點左夾具。找出使平衡溫度為 30°C 的容量，觀察樣本吸了多少熱。",
-   "石頭放出的熱量等於樣本吸收的熱量。移動容量桿會自動換上未接觸的石頭和樣本。",
-   [["capacity",249,209],["stone0"]],([r,a,b,T])=>T===30,()=>[1,60,100,20,20,0]],
+  ["A 石 60°C，熱容量 C。拖下排增減 20°C 的樣本塊，再把暖石拖到 S。試出平衡溫度為 30°C 時的樣本熱容量。",
+   "每塊熱容量都是 C。石頭放出的熱量等於樣本吸收的熱量。增減塊數會換上未接觸的石頭和樣本。",
+   [["pack",273,208],["contact0",240,73]],([r,a,b,T])=>T===30,()=>[1,60,100,20,20,0]],
   ["換成等熱容量的 A、B 和 S。兩石同時貼合會得到 60°C。試著分次接觸，找出能超過這個溫度的順序。",
-   "左右夾具分別接觸一顆石頭，中間夾具會同時接觸兩顆。移開的那顆石頭不再跟著 S 升溫。",
-   [["stone0"],["stone1"]],([r,a,b,T])=>T>60,()=>[1,60,100,20,20,0]]);
+   "將左右暖石分次拖到 S，也可以按下 A + B 做對照。移開的石頭不再跟著 S 升溫。",
+   [["contact0",240,73],["contact1",240,73]],([r,a,b,T])=>T>60,()=>[1,60,100,20,20,0]]);
 inquire("thermo1",
   ["從左下角沿格線畫一格大的閉合循環，讓外界對氣體淨作功 100 J。可分段畫，按清圖重試。",
    "儀表 W 顯示氣體對外的功。壓縮時想讓外界多費力，應採用較高或較低壓力？",
@@ -3770,9 +4199,19 @@ inquire("heat-transfer",
   ["室內 20°C。把熱像儀拖過玻璃格。同一扇窗的完好玻璃溫度相同。比對同窗至少兩格，把備片拖到掃過的異常冷格。",
    "從窗框內側掃過，數字是室內側窗面溫度。兩扇窗的規格不同，請在同窗找出例外。換錯時把備片拖回來。",
    [["scan",66,63,169,63,169,127,66,127,308,127,411,127,411,63,308,63],["patch",308,127]],([s,p])=>p===6&&(s&176),s=>s],
-  ["修好後，A、B 兩窗總熱阻為 2、1 K/W。內外溫差同為 24 K。下方板片標示附加熱阻。先試裝，讓每扇窗的熱流率都等於 12 W。",
-   "一整塊板蓋住一扇窗。用溫差除以熱流率求總熱阻，已裝的板也能取下。金色數值是熱流率。",
-   [["panel0",295,83]],([s,p,a,b,c])=>a===2&&!b&&!c,([s,p,a,b,c])=>[s,p,a,b,c,23]]);
+  ["修好後 A、B 兩窗熱阻為 2、1 K/W，內外溫差皆 24 K。把隔熱簾拖到窗內，落點越低，蓋住的橫帶越多。讓每扇窗漏熱 12 W。",
+   "數字是全蓋時增加的熱阻，單位 K/W。三欄顯示三色簾各蓋幾帶。試試整扇和局部覆蓋，漏熱相同時，最低窗溫也相同嗎？拖回下排可拆簾。",
+   [["shade0",296,150]],([s,p,a,b,c])=>{
+     // With the original full panels there is one solution. Partly
+     // insulating B can give the same 12 W with a colder exposed band.
+     if([a,b,c].some(q=>q%2===1))return false;
+     let watts=0;
+     for(let row=1;row<=4;row++){
+       const r=1+[a,b,c].reduce((sum,value,j)=>sum+(value&&row<=5-value/2?j+1:0),0);
+       watts+=6/r;
+     }
+     return Math.abs(watts-12)<1e-9;
+   },([s,p,a,b,c])=>[s,p,a,b,c,23]]);
 inquire("thermal-expansion",
   ["右端固定的鋼棒和黃銅棒各長 10 m。分別加熱，讓左端剛好碰到距原位 3.6 mm 的綠線。比較需要的溫升。",
    "兩支試棒可以各自加熱。越過基準線會變紅。相同長度的棒，哪一支達到相同伸長需要的溫升較小？",
@@ -3798,9 +4237,9 @@ inquire("atmospheric-pressure",
    "閥打開才能抽氣，每次內壓減半。別把罩內壓力當成壓差。",
    [["valve"],["pump"],["pump"],["valve"],["test"]],([v,m,k])=>!v&&m===2&&k===1,([v,m,k,f])=>[v,m,0,f]]);
 inquire("surface-tension",
-  ["表面張力 0.03 N/m，忽略桿重。先假設只有一面，將膜寬調到 10 cm，掛兩枚各 2 mN 的砝碼。看實際合力方向。",
-   "單面預期拉力只有 3 mN。把它和儀表的合力正負對照。",
-   [["width",310,58],["add"]],([a,m])=>a===10&&m===2,s=>s]);
+  ["膜寬調到 10 cm，表面張力 0.03 N/m，忽略桿重。假設只有單面出力，把每枚 2 mN 的砝碼拖上吊架，使預測合力向下 1 mN。實際方向呢？",
+   "正值向上，負值向下。把單面估計 γL − mg 和左側的實際合力箭頭對照，砝碼也能拖回右側。",
+   [["width",310,58],["hang",210,125]],([a,m])=>a===10&&m===2,s=>s]);
 inquire("calorimetry-mixing",
   ["杯中已有 100 g、20°C 冷水。拖隔板使 80°C 和 20°C 的兩水槽等量，打開分流閥。觀察末溫是不是 50°C。",
    "兩槽總量是 200 g。隔板控制的是新加入的水。",
@@ -3810,20 +4249,21 @@ inquire("u-tube-manometer",
    "先把水柱的高度換成公尺。右側先用水的密度算表壓，左側再加油。",
    [["press",396,54],["oil"]],([k,p])=>k===1&&p===1000,s=>s]);
 inquire("metal-specific-heat",
-  ["A 固定為 100 g，兩金屬各吸收 900 J。調 B 的質量，找出兩者溫升一樣卻質量不同的情況。",
+  ["A 固定 100 g。沿下方金屬條分切 B，再把中央加熱頭拖到兩杯插座，各供熱 900 J。讓兩杯溫升相同，質量卻不同。",
    "若 B 的溫升太小，可嘗試減少受熱質量。改動後要重新替 B 加熱。",
-   [["heat0"],["grams",235,203],["heat1"]],([m,a,b,k])=>a+b===2&&m===50&&!k,s=>s]);
+   [["feed",116,85],["slice",111,206],["feed",355,85]],([m,a,b,k])=>a+b===2&&m===50&&!k,s=>s]);
 inquire("heat-conduction",
-  ["棒兩端為 100°C 和 40°C。點方點對調相鄰棒段，使中段承擔一半溫降，第一接點比 85°C 熱。拖探頭量兩處接點。",
+  ["棒兩端為 100°C 和 40°C。把一段棒拖到另一段上交換，使中段承擔一半溫降，第一接點比 85°C 熱。用上方探頭掃過兩個接點。",
    "穩態下各段通過相同熱流。熱阻大的那段分得較多溫降。",
-   [["join0"],["meter",180,95],["meter",300,95]],([a,b,c,k,m])=>a===1&&b===3&&m===3,s=>s]);
+   [["rod0",240,96],["profile",401,55]],([a,b,c,k,m])=>a===1&&b===3&&m===3,s=>s]);
 inquire("newton-cooling",
-  ["80°C 樣本先後進入 0°C、20°C 的水浴，順序自選。每浴各停留一段，每段溫差減半。讓終溫為 25°C。",
-   "各停一段，後使用的水浴對末溫影響更大。",
-   [["bath1"],["bath0"]],([T,m,q,h,t])=>m===3&&t===2&&T===25],
+  ["兩個水浴的輸送帶都等速。把中央熱樣本拖到槽內的出口刻度，決定停留段數。每浴各停一段，讓 80°C 樣本降到 25°C。",
+   "每一段 Δt 後，樣本與水浴的溫差減半。兩個水浴各走一次，想想最後用哪一槽影響更大。",
+   [["immerse",330,152],["immerse",82,152]],([T,m,q,h,t])=>m===3&&t===2&&T===25],
   ["能不能交換剛才的水浴順序，改用總共三段時間，仍然讓樣本在 25°C 結束？",
-   "先安排冰水浴。用室溫水浴時，試著連續兩次把溫差減半。",
-   [["bath0"],["duration",305,211],["bath1"]],([T,m,q,h,t])=>m===3&&q===40&&T===25&&t===3]);
+   "灰線保留前一次的紀錄。先比較第一段的溫降，再估計還要讓溫差減半幾次。",
+   [["immerse",82,152],["immerse",398,152]],([T,m,q,h,t])=>m===3&&q===40&&T===25&&t===3]);
+
 inquire("four-stroke-engine",
   ["曲軸鏈輪有 16 齒。選右邊凸輪軸的齒數，再將曲柄銷從上止點向右轉到下止點。讓凸輪剛好走完一個行程的 90°。",
    "鏈條帶過的齒數相同。比較兩個鏈輪的角度。換鏈輪後曲柄會回到上止點。",
@@ -3833,9 +4273,9 @@ inquire("brownian-diffusion",
    "每格 1 μm，每 0.5 s 記一點。觀察哪條軌跡取樣間距均勻。扣除勻速漂移後，檢查途中離原點最遠的距離 rₘₐₓ。",
    [["stage",145,118]],([x,y,i,r,to,stride,residual])=>i>=0&&residual===0,([x,y,i,r])=>[0,0,-1,r]]);
 inquire("wave-types",
-  ["先讓藍色波峰往右移一整格。只調下排前兩個繩結，一個離開峰頂，另一個接住波峰。暫時不處理波谷。",
+  ["藍色波峰向右移一整格。沿下排前兩條導軌移動繩結，畫出這兩點的新高度。灰圈標示起點，暫時不處理波谷。",
    "留意波峰往右走時，原來在波峰的繩結會沿哪個方向移動。",
-   [["k0",107,163],["k1",193,121]],([a,b,c,d])=>a===0&&b===1&&c===-1&&d===0]);
+   [["bead0",107,163],["bead1",193,121]],([a,b,c,d])=>a===0&&b===1&&c===-1&&d===0]);
 inquire("superposition",
   ["藍色與金色波包相向而行。上下拉金色發射端，滑動下方定時器，拍下合成主峰達 4 cm 的時刻。",
    "對準兩個主峰。調振幅時注意下方脈衝的正負號，觀察旁邊的小谷。",
@@ -3882,24 +4322,25 @@ inquire("echo-ultrasound",
    "聲波要走到反射層再回來。以往返時間置中，兩側各留半個窗寬。",
    [["start",160,47],["end",204,191],["speed"],["speed"]],([a,b,c])=>a+b===120&&b-a===20&&c===1500,s=>s]);
 inquire("seismic-waves",
-  ["不裝阻尼器，保留自振頻率 1 Hz。分別輸入 1 Hz 和 2 Hz，找出共振時的相對位移放大量。",
-   "兩個頻率都要實測。注意讀數是相對位移與輸入位移的比值。",
-   [["low"],["high"]],([f,d,m])=>f===1&&!d&&m===3],
-  ["只加裝阻尼器，維持 1 Hz 自振頻率，再做兩次不同頻率的試驗。共振峰降到 1.2 倍以下了嗎？",
-   "保持同一種樓板。先比較共振的讀數，再看高頻端是否也改變。",
-   [["damper"],["low"],["high"]],([f,d,m])=>f===1&&d===1&&m===3,([f,d])=>[f,d,0]]);
+  ["保留 1 Hz 原結構，不裝斜撐。把右側驅動游標移到 1 Hz 和 2 Hz 各測一次。哪個頻率的相對位移較大？",
+   "縱軸把高峰壓縮了。金線代表相對位移是輸入位移的 1.2 倍，移動游標可讀出精確倍率。",
+   [["shaker",273,153],["shaker",341,153]],([f,d,m])=>f===1&&!d&&m===3],
+  ["把右柱上的金色阻尼器拉到左上圓孔。保持 1 Hz 的結構，重測兩個頻率。共振峰降到金線以下了嗎？",
+   "灰色空心圈是未加裝時的測量值。比較共振點，再看高頻端是否也改變。",
+   [["diagonal",51,58],["shaker",273,153],["shaker",341,153]],([f,d,m])=>f===1&&d===1&&m===3,([f,d])=>[f,d,0]]);
+
 inquire("seismic-triangulation",
   ["拖下方切換 A、B、C 站。逐站把上方 P、下方 S 游標對準微弱振動和強波包各自的起點。兩處都對準，該站的燈就亮起。",
    "水平每格 1 s。P 波速 6 km/s、S 波速 3 km/s。先看波形從哪一格開始改變，勿取峰頂。兩波到時差每秒對應 6 km。",
    [["P",198,31],["S",338,161],["drum",193,211],["P",170,31],["S",282,161],["drum",343,211],["P",142,31],["S",226,161]],
    ([j,p,q,r,s,t,w])=>p===6&&q===11&&r===5&&s===9&&t===4&&w===7,s=>s]);
 inquire("string-harmonic-spectrum",
-  ["切到「只看拾音」，上軌撥弦位置不動。找出能消去偶次諧波、保留第三諧波的拾音位置。",
-   "切換來源可分別看兩處的模態振幅。尋找第二模態的內部節點。",
-   [["spectrum"],["spectrum"],["mic",240,124]],([p,q,k])=>k===2&&p===1&&q===3],
-  ["切到「只看撥弦」，拾音器保持在 5/6 處。改變撥弦位置消去第三諧波，第二諧波必須還在。",
+  ["拖右側接線頭到下端，只看拾音。上軌撥弦點不動。找出能消去偶次諧波、保留第三諧波的拾音位置。",
+   "藍線是第二模態，紫線是第三模態。拾音器落在哪條線的節點上，對應的柱子會消失？",
+   [["lead",450,124],["pickup",240,124]],([p,q,k])=>k===2&&p===1&&q===3],
+  ["拖右側接線頭到上端，只看撥弦。拾音器保持在 5/6 處。改變撥弦位置消去第三諧波，第二諧波必須還在。",
    "觀察第三根柱子，找撥弦點落在第三模態波節的兩種可能。",
-   [["spectrum"],["pick",300,40]],([p,q,k])=>k===1&&q===5&&[2,4].includes(p)]);
+   [["lead",450,40],["plectrum",300,40]],([p,q,k])=>k===1&&q===5&&[2,4].includes(p)]);
 inquire("noise-barrier",
   ["從左車拉測距線，越過牆頂再接到右窗，線會自動拉緊。切換測試音，找出繞路比直線多出至少半個波長的音調。",
    "聲速取 340 m/s。兩個音調走相同的路，Δ 是多走的距離。留意換音調後，分母 λ 會怎麼變。",
@@ -3909,20 +4350,21 @@ inquire("resonance-tube-sound-speed",
    "同頻相鄰峰的長度差相同。同一峰序下，頻率越低，管長越長。拖到另一張紀錄可交換位置，拖回下方可取出。",
    [["tag2",405,129],["tag0",177,129],["tag1",177,67],["tag3",405,67]],([a,b,c,d])=>a===3&&b===0&&c===5&&d===2,s=>s]);
 inquire("ripple-tank",
-  ["兩條水道由同一振源推動。拖時間軸回放，讓上方波峰從推板走到虛線，正好前進一個波長。記下這時下方淺水的波峰走了多遠。",
+  ["拖水道裡任一波峰，兩張閃光照片會同步回放。讓深水波峰從推板走到虛線，恰好前進一個波長。淺水波峰走了多遠？",
    "上方的虛線距推板 6 cm。波峰走過一個波長所需的時間就是一個週期。兩條水道的時鐘相同。",
-   [["strobe",248,217]],([t])=>12*t/20===6,s=>s]);
+   [["crest0",226,51]],([t])=>12*t/20===6,s=>s]);
 inquire("sound-interference",
   ["兩喇叭相距 6 m，保持反相。讓 A 在正中央聽到最弱，B 在右側最近的波腹聽到最強。",
    "右側喇叭相位差 180° 時，等距處互相抵消。移動 B 直到第一次最強。",
    [["A",240,61],["B",270,169]],([a,b,p])=>p===1&&a===6&&b===7,s=>s]);
 inquire("sound-vacuum",
-  ["先裝隔振墊，再把氣壓降到原來的十分之一。記住這個氣壓下的總強度 I，稍後比較。",
-   "隔振墊只改變固體傳聲。幫浦每次把當前氣壓縮小到十分之一。",
-   [["pad"],["pump"]],([k,d])=>k===1&&d===1,s=>s],
-  ["保持氣壓不變，只拆掉隔振墊。讀出新的總強度 I，用來扣掉相同的空氣傳聲。",
-   "裝墊和未裝墊的氣壓要相同，才可以把兩次讀數之差歸因於底座。",
-   [["pad"]],([k,d])=>k===1&&!d,s=>s]);
+  ["把青色隔振墊推到鐘座下，蓋住全部支點。向上拉幫浦，讓氣壓降到初壓的一成。記下總強度 I。",
+   "下排顯示八個支點的隔振情形。幫浦每拉到頂一次，氣壓降到前一次的十分之一。",
+   [["insulator",127,145],["stroke",410,25]],([k,d])=>k===1&&d===1,s=>s],
+  ["氣壓不變，往右抽出整片隔振墊。觀察每露出一個支點，總強度 I 如何改變。",
+   "兩次讀數在同一氣壓下量得，才能把強度差歸因於底座。抽氣過頭，可以通氣後重來。",
+   [["insulator",223,145]],([k,d])=>k===1&&!d,s=>s]);
+
 inquire("snell",
   ["空氣射向折射率 1.33 的水，先把入射角調到 45°，接收器要對準底部的折射光斑。暫時忽略金色目標。",
    "入射角看 i，折射角看 r。接收器應追蹤折射後的光線，不能照原角度直走。",
@@ -3940,12 +4382,12 @@ inquire("lens-displacement",
    "Δ 越小越清晰。曝光後原位置留有金色標記，以它為基準量位移。",
    [["slider",120,188],["photo"],["slider",125,188]],([p,a,b])=>a>0&&a<30&&!b&&p===a+1,s=>s]);
 inquire("double-slit",
-  ["先校正遮罩。把第一齒留在中央 0，拉開右端，讓三齒對準參考底片 R 的三條連續亮紋。",
+  ["把第一齒固定在中央 0，拖底片 R 上的右端準星。讓三個小孔都落在連續亮紋的正中央。",
    "右端是第二級亮紋。從 0 到右齒有兩段間距，可以對照上方的光強曲線。",
-   [["span",390,206]],([p])=>p===6,s=>s],
+   [["spacing",378,102]],([p])=>p===6,s=>s],
   ["A、B 各有一種改裝。切換底片，找出只要平移就能讓三齒對準連續亮紋的那張。記下右移的距離。",
-   "齒距鎖在 R 的間距。若兩齒中間還有亮紋，試試另一張底片。滑動左端可以整把平移。",
-   [["swap"],["origin",190,206]],([p,s,b])=>b===1&&p===6&&s===2,s=>s]);
+   "用下方微調輪平移遮罩。若三個小孔都對準，兩孔間卻還有亮紋，試試另一張底片。",
+   [["swap"],["register",376,204]],([p,s,b])=>b===1&&p===6&&s===2,s=>s]);
 
 inquire("diffraction",
   ["固定狹縫寬度 100 μm。把感光片放在右側第一暗紋，讀出中央亮帶的全寬與單邊距離。",

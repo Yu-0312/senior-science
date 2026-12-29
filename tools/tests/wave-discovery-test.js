@@ -75,11 +75,12 @@ lab("heat-engine-principle",({final,go,won})=>{
 lab("heat-transfer",({start,final,go,view,won})=>{
   const single=go(start,["scan",308,127],["patch",308,127]);
   assert(!view(single).met,"one spot cannot identify a local anomaly");
-  const equal=go(final,["room",350,207],["panel0",54,83],["panel1",360,83],["panel2",182,83]);
+  const equal=go(final,["room",350,207],["shade0",54,150],["shade1",360,150],["shade2",182,150]);
   assert(won(equal));
+  assert(!won(go(equal,["shade2",182,125])),"one exposed band can still condense");
   assert(!won(go(equal,["room",325,207])),"less heat loss but too cold inside");
-  assert(!won(go(equal,["panel0",296,83],["panel1",118,83])),"redistributing the insulation can exceed the power budget");
-  const dry=go(final,["room",350,207],["panel2",182,83],["panel1",360,83]);
+  assert(!won(go(equal,["shade0",296,150],["shade1",118,150])),"redistributing the insulation can exceed the power budget");
+  const dry=go(final,["room",350,207],["shade2",182,150],["shade1",360,150]);
   assert(!won(dry),"36/5 + 18/4 < 12 W, but 20 - 0.5*36/5 < 17 C");
 });
 
@@ -102,7 +103,7 @@ lab("heat",({final,go,won})=>{
   const visit=(state,left)=>{
     assert.equal(state.base.slice(1,5).reduce((a,b)=>a+b),200,"heat conservation");
     if(!left.length){successes+=Number(won(state));return;}
-    for(const i of left)visit(go(state,["pair"+i]),left.filter(j=>i!==j));
+    for(const i of left)visit(go(state,["deliver"+Math.floor(i/2),...(i%2?[90,195]:[390,45])]),left.filter(j=>i!==j));
   };
   visit(final,[0,1,2,3]);
   assert.equal(successes,2,"the middle two independent transfers commute");
@@ -217,8 +218,9 @@ lab("standing-wave",({spec,start,final,go,view,won})=>{
 });
 
 lab("pendulum",({final,go,view,won})=>{
-  const ticks=n=>Array.from({length:n},()=>["step"]);
-  const tickets=(advance,gap)=>go(final,...ticks(advance),["stamp"],...ticks(gap),["stamp"]);
+  const wheel=[[75,39],[123,87],[75,135],[27,87]];
+  const ticks=(k,n)=>Array.from({length:n},(_,i)=>["wind",...wheel[(k+i+1)%4]]);
+  const tickets=(advance,gap)=>go(final,...ticks(final.base[0],advance),["stamp"],...ticks(final.base[0]+advance,gap),["stamp"]);
   const wrong=view(tickets(0,4));
   assert(!wrong.won);
   assert.match(wrong.reading,/兩票向左，方向不符.*間隔 1 T ✓/);
@@ -249,7 +251,10 @@ lab("lens-combination",({start,final,go,view,won})=>{
 });
 
 lab("ripple-tank",({start,final,go,view,won})=>{
-  assert(!view(go(start,["strobe",228,217])).met);
+  assert(!view(go(start,["crest0",208,51])).met);
+  const deep=go(start,["crest0",226,51]),shallow=go(start,["crest1",166,136]);
+  assert(view(deep).met&&view(shallow).met,"drag either crest through an equal time interval");
+  assert(S.same(deep,shallow));
   const set=go(final,["radius",100,96]);
   assert(!won(go(set,["front",80,143])),"cuts through the wavelet");
   assert(!won(go(set,["front",80,213])),"misses the wavelet");

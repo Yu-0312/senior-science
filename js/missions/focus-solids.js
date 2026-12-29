@@ -97,7 +97,7 @@
 
   solid("pendulum",(k,[count,first,second])=>{
     const {rod,box,ball,arrow,path,mark}=k;
-    k.view(29,14,[240,126,0],364);
+    k.view(18,14,[209,126,0],403);
     k.baseplate(240,214,320,108);
     for(const x of [118,362]){
       box([x,210,-17],36,7,48,"dark");
@@ -134,8 +134,19 @@
     });
     box([188,209,32],23,8,22,"dark");
     rod([188,205,32],[188,201,32],6.5,"laser");
-    mark("擺錘",bob);mark("懸點",[240,31,10],"step");
+    mark("擺錘",bob);mark("懸點",[240,31,10]);
+    const notch=j=>[75+48*sin(tau*j/4),87-48*cos(tau*j/4),23];
+    rod([75,87,-4],[75,87,11],58,"slate");
+    k.hoop([75,87,14],48,3,"chrome");
+    for(let j=0;j<4;j++){
+      const [x,y]=notch(j);
+      rod([x,y,11],[x,y,22],7,j===count%4?"brass":"dark");
+      arrow(notch(j+.2),notch(j+.65),1.8,"blue");
+    }
+    rod([75,87,14],notch(count),2,"brass");ball([75,87,14],6,"chrome");
+    k.pad("節拍輪",notch(count),"wind",[[17,29],[133,29],[133,145],[17,145]].map(([x,y])=>[x,y,23,x,y]));
     mark("光電閘",[240,165,26],"stamp");mark("清空票券",[188,201,32],"clear");
+    k.atlas?.(0,1,3,4,2);
   });
 
   solid("photoelectric",(k,[v,mask,pick,guess])=>{
@@ -190,6 +201,21 @@
           if(turn)k.arrow([x,h+3,0],[x-15,h+3,0],1.2,"hot");
         }
       }
+      // After unblinding, show only actual scans on the two memory rails.
+      // A light bead means transmitted current, a ring means none.
+      // The brass cursor is the student's prediction, never the cutoff itself.
+      if(k.final&&j){
+        const r=y-28.5,x=q=>119+7.5*q,estimate=Math.max(0,(j===1?30:36)-guess);
+        box([186.5,r,10],162,10,9,"dark");
+        for(let q=0;q<=18;q++)if(mask&(1<<q)){
+          if(q<stop)ball([x(q),r,16],2.8,"glow");
+          else hoop([x(q),r,16],2.4,.8,"ceramic",[0,0,1]);
+        }
+        if(estimate<=18){
+          box([x(estimate),r-4.4,17],6,2,5,"brass");
+          box([x(estimate),r+4.4,17],6,2,5,"brass");
+        }else k.arrow([255,r,16],[266,r,16],1.5,"brass");
+      }
       const m=seen?"ceramic":"rubber";
       box([372,y+1,38],70,43,6,m);
       ball([344,y+3,42],2.7,color);
@@ -236,7 +262,7 @@
     k.view(13,10,[238,127,0],464);
     k.baseplate(238,222,446,124);
     // Darkroom comparator. The teeth move on the same ruler in both views.
-    const x=v=>150+20*v;
+    const x=v=>138+20*v;
     for(const i of [62,424]){
       box([i,194,-9],18,51,25,"steel");
       box([i,214,-10],44,10,75,"dark");
@@ -245,9 +271,9 @@
     box([240,106,-3],425,168,6,"dark");
     for(const i of [35,444])for(const y of [30,180])rod([i,y,-1],[i,y,3],3.2,"brass");
     function film(y,period,offset,material,sealed=false){
-      box([252,y,1],388,40,4,"rubber");
+      box([252,y,1],412,40,4,"rubber");
       if(sealed){
-        box([252,y,6],379,32,5,"slate");
+        box([252,y,6],406,32,5,"slate");
         for(const i of [67,437])box([i,y,10],4,24,4,"chrome");
         return;
       }
@@ -255,7 +281,7 @@
       for(let i=-3;i<=6;i++){
         const center=x(offset+i*period);
         for(const [f,d,m] of [[.7,4,"smoke"],[.47,5,material],[.23,6,"ceramic"],[.11,7,material]]){
-          const left=Math.max(61,center-f*10*period),right=Math.min(443,center+f*10*period);
+          const left=Math.max(49,center-f*10*period),right=Math.min(455,center+f*10*period);
           if(right>left)box([(right+left)/2,y,d],right-left,29,1,m);
         }
       }
@@ -288,12 +314,12 @@
       rod([56,203,37],[56,203,47],12,exposed?"mint":"red");
       mark("曝光",[56,203,48],"print");
     }
-    box([251,163,2],390,19,6,"ceramic");
+    box([251,163,2],410,19,6,"ceramic");
     for(let v=-4;v<=14;v++){
       box([x(v),161,6],1,v%2===0?11:6,2,"dark");
       if(v%2===0)box([x(v),169,6],2,2,2,"brass");
     }
-    rod([60,184,18],[445,184,18],3,"chrome");
+    rod([49,184,18],[453,184,18],3,"chrome");
     box([x(shift+pitch),179,21],40*pitch+9,7,4,"brass");
     for(let i=0;i<3;i++){
       const t=shift+pitch*i;
@@ -301,13 +327,20 @@
       box([x(t),158,17],3,40,3,m);
       k.hoop([x(t),130,17],9,2.1,m);
     }
-    const knob=(key,v,lo,hi,m,label)=>{
-      box([x(v),184,18],19,13,15,"slate");
-      rod([x(v),185,24],[x(v),185,35],8,m);
-      const stop=a=>[x(a),185,35,x(a),206];
-      k.slide(label,[x(v),185,35],key,[stop(lo),stop(hi)]);
-    };
-    if(!first)knob("origin",shift,-2,2,"mint","平移");
-    if(first||k.final)knob("span",shift+2*pitch,shift+4,shift+12,"blue","齒距");
+    if(first||k.final){
+      const end=x(shift+2*pitch),stop=p=>[x(shift+2*p),130,18,x(shift+2*p),102];
+      k.hoop([end,130,18],12,2.1,"blue");
+      for(const d of [-1,1])box([end+d*14,130,18],7,2,2,"chrome");
+      k.slide("齒距",[end,130,18],"spacing",[stop(1.5),stop(6.5)]);
+    }
+    if(!first){
+      const fine=248+64*shift;
+      box([248,204,18],336,18,20,"slate");
+      rod([88,204,30],[408,204,30],3,"chrome");
+      for(let i=-10;i<=10;i++)box([248+16*i,200,32],1.3,i%4?6:11,2,"chalk");
+      box([fine,204,33],14,13,17,"mint");
+      k.path([[x(shift),184,21],[x(shift),191,34],[fine,191,34],[fine,204,34]],1.6,"brass");
+      k.slide("平移",[fine,204,34],"register",[[88,204,34,88,204],[408,204,34,408,204]]);
+    }
   });
 })(window.ProbeLab);

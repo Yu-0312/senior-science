@@ -27,7 +27,7 @@ async function check(b){
       });
       return [document.querySelectorAll(".atlas .specimen").length,pins.length,new Set(pins.map(e=>e.hash)).size,mismatched.length];
     });
-    assert.deepEqual(totals,[226,777,777,0]);
+    assert.deepEqual(totals,[226,797,797,0]);
     const widths=tiny?[320,360,390,412]:[768,901,960,1024,1121,1180,1241,1280,1440];
     for(const width of widths){
       await p.setViewportSize({width,height:tiny?716:804});

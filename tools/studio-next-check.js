@@ -110,24 +110,44 @@ async function student(page,id,duo,touch){
 }
 async function swing(page,duo){
   const {f,close}=await student(page,"pendulum",duo,true);
-  const step=tool(f,"step"),y=await pos(step),offset=await gap(step);
+  const step=tool(f,"wind"),y=await pos(step),offset=await gap(step);
   await checkBox(page,step,"first control");
   const sequence=await f.evaluate(()=>ProbeLab.studio.labs.get("pendulum").example);
+  const session=await page.context().newCDPSession(page),frame=page.locator(".instrument-frame");
+  const {locate}=require("./instrument-check");
+  const touch=(type,x,y)=>session.send("Input.dispatchTouchEvent",{
+    type,touchPoints:x==null?[]:[{x,y,id:1,radiusX:6,radiusY:6}]
+  });
   let evidence;
-  for(const [k] of sequence){
+  for(const action of sequence){
+    const [k]=action;
     if(k==="@next"){
       assert(Math.abs(await gap(step)-offset)<1,"the disclosure moved the step button");
       evidence=await checkpoint(page,f,0);
       const old=(await info(f)).reading;
       await tool(f,k).tap();
       await entered(page,f,1,old);
-    }else if(k==="stamp"){
-      // Stamp using the photogate on the actual 3D model.
-      await f.locator('.instrument-mark[data-action="part-2"]').tap();
-    }else await step.tap();
+    }else{
+      // Project the entire dial path. A full turn ends on the same
+      // notch and must remain distinct from tapping the dial.
+      await f.locator(".volume .viewport").evaluate(n=>n.scrollIntoView({block:"center",behavior:"instant"}));
+      await draw(f);
+      const {x,y,ds}=await f.evaluate(locate,["pendulum",action]);
+      const box=await frame.boundingBox(),cx=box.x+x,cy=box.y+y;
+      if(k==="stamp")await page.touchscreen.tap(cx,cy);
+      else{
+        assert.equal(k,"wind");assert(ds.length);
+        const saved=await info(f);
+        await touch("touchStart",cx,cy);
+        for(const [dx,dy] of ds)await touch("touchMove",cx+dx,cy+dy);
+        assert.deepEqual(await info(f),saved,"a partial turn committed");
+        await touch("touchEnd");
+      }
+    }
     await draw(f);
     if((await info(f)).n===1)assert(Math.abs(await pos(step)-y)<1,"first recording shifted controls");
   }
+  await session.detach();
   const finish=await completed(page,f,true);
   await close();
   console.log("PASS",page.viewportSize().width,duo?"Duo":"lesson","3D sampling",evidence,finish);

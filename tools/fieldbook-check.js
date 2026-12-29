@@ -65,16 +65,26 @@ async function run(browser,tmp){
     s.dataset.id,s.dataset.scenario,s.querySelector("a").hash,s.querySelectorAll("svg").length
   ])),[["projectile","2","#projectile/transfer/2",2],["wheatstone","3","#wheatstone/transfer/3",2]]);
   await p.evaluate(()=>window.dispatchEvent(new Event("afterprint")));
-  await p.emulateMedia({media:"screen"});
-  const sizes=await p.evaluate(()=>{
-    const $=id=>document.getElementById(id),checks=[];
+  // Measure the actual printed cards, including every non-default scenario.
+  const {sizes,clipped}=await p.evaluate(()=>{
+    const $=id=>document.getElementById(id),checks=[],clipped=[];
     for(const [v,b] of Array.from($("variants").children).entries()){
       b.click();$("print").click();$("filtered").click();
       checks.push($("pages").children.length,$("pages").querySelectorAll('.sheet[data-scenario="'+(v+1)+'"]').length);
+      for(const sheet of $("pages").querySelectorAll(".sheet")){
+        const rect=q=>sheet.querySelector(q).getBoundingClientRect();
+        const room=rect(".write").top-rect(".sheet-grid").bottom;
+        const lines=Array.from(sheet.querySelectorAll(".write div"),n=>n.getBoundingClientRect());
+        const foot=sheet.getBoundingClientRect().bottom-lines.at(-1).bottom;
+        if(room<5||foot<15||lines.some(r=>r.height<29)||sheet.scrollWidth>sheet.clientWidth+1)
+          clipped.push([sheet.dataset.id,v+1,room,foot]);
+      }
       dispatchEvent(new Event("afterprint"));
     }
-    return checks;
+    return {sizes:checks,clipped};
   });
+  await p.emulateMedia({media:"screen"});
+  assert.deepEqual(clipped,[]);
   assert.deepEqual(sizes,[113,226,113,226,113,226]);
   await p.setViewportSize({width:320,height:700});
   await tap("drawer");

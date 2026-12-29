@@ -79,11 +79,28 @@ lab("coulomb","懸在兩球之間",
     C(x,y,21,"none",gold);A(x,y,x+h*k,y+v*k,mint,4);
     u.drag("probe","探球",x,y,(a,b)=>[5*rnd(a/5,29,67),5*rnd(b/5,13,35),s,0]);
     u.tap("sign","右球換極",390,57,()=>[x,y,-s,0]);
-    W(237,212,"q = +1 μC",gold);
-    let read="F = "+f(m)+" N";
+    // Two signed components on one scale. At the middle stop, flipping the
+    // right sphere reverses just one arrow, leaving the left one unchanged.
+    const horizontal=(cx,q)=>225000*q*(x-cx)/Math.hypot(x-cx,y-120)**3;
+    const left=horizontal(90,1),right=horizontal(390,4*s);
+    const scale=70/Math.max(40,Math.abs(left),Math.abs(right));
+    R(10,201,460,35,"#10253a",steel,7);
+    for(const [x,q,c,tag]of [[92,left,red,"L"],[389,right,s>0?red:blue,"R"]]){
+      L(x-72,212,x+72,212,steel,2);L(x,206,x,218,ink,1.6);
+      A(x,212,x+q*scale,212,c,3.4);
+      W(x,226,tag+" "+(q>0?"+":"")+f(q,1)+" N",ink,15);
+    }
+    W(240,218,"Fₓ · +1 μC",gold,16);
+    let read="F = "+f(m)+" N   ·   Fₓ = "+f(h)+" N";
     if(u.final){
       for(const [n,c,key,a,b] of [[1,blue,"right",x+20,y],[2,violet,"up",x,y-20]]){
-        u.btn(key,n===1?"向右偏移 4 mm":"向上偏移 4 mm",stable&&!(test&n)?()=>[x,y,s,test|n]:null);
+        const label=n===1?"向右偏移 4 mm":"向上偏移 4 mm";
+        if(stable&&!(test&n)){
+          const X=n===1?259:190,Y=n===1?120:65;
+          L(x,y,X,Y,c,2,true);C(a,b,6,bg,c,2);
+          A(a,b,X+(n===1?-17:0),Y+(n===1?0:17),c,2.4);
+          u.tap(key,label,X,Y,()=>[x,y,s,test|n]);
+        }else u.btn(key,label,null);
         if(test&n){
           const [fx,fy]=force(a,b),r=43/Math.hypot(fx,fy);
           C(a,b,6,c);A(a,b,a+r*fx,b+r*fy,c,4);
@@ -91,7 +108,7 @@ lab("coulomb","懸在兩球之間",
         }
       }
     }
-    return [stable&&test===3,read,stable?"比較施力方向和偏移方向。兩次測試都從相同的零力點出發。":
+    return [stable&&test===3,read,stable?"下方 L、R 為左右球各自的水平分力。點兩個方形把手試推，每次都從相同的零力點出發。":
       s<0?"先看兩球對探球的水平分力是否同向。":"看合力箭頭，移向讓它縮短的位置。"];
   });
 
@@ -100,7 +117,7 @@ lab("ohms","替燈絲配限流片",
   "串聯電流相同。燈絲在 1 A 時才有 2 W，所需總阻值也必須算進燈絲。",
   [0,0,10],[["r0"],["voltage",292,218]],([m,on,v],u)=>{
     let r=2;
-    R(54,66,375,125,"none",dim);battery(54,121,v+" V");
+    R(54,66,375,115,"none",dim);battery(54,121,v+" V");
     [2,3,5].forEach((ohm,i)=>{
       const a=132+109*i,open=m>>i&1;
       if(open)r+=ohm;
@@ -114,24 +131,34 @@ lab("ohms","替燈絲配限流片",
     });
     const i=on*v/r,p=2*i*i;
     bulb(429,130,!!on,p>2?red:gold);W(377,151,"2 Ω");
-    L(178,191,244,191,bg,6);L(178,191,244,on?191:162,gold,4);
-    u.tap("power","總開關",244,191,()=>[m,1-on,v]);
+    L(178,181,244,181,bg,6);L(178,181,244,on?181:154,gold,4);
+    u.tap("power","總開關",244,181,()=>[m,1-on,v]);
+    // Compare the same source voltage divided across the actual series path.
+    // Bypassed sections vanish. The lamp's share always remains the last one.
+    const drops=[...([2,3,5].map((n,j)=>m&(1<<j)?n:0)),2];
+    let u0=96;
+    for(const [j,n]of drops.entries()){
+      const w=285*n/r;
+      if(w&&on)R(u0,136,w,9,j===3?mint:[blue,violet,gold][j],bg,1);
+      u0+=w;
+    }
+    if(on)W(134,159,"U = "+f(2*i,1)+" V",mint,16);
     R(85,211,294,14,bg,steel);
     L(92,218,372,218,steel,4);
     W(54,217,"5 V",dim,13);W(418,217,"12 V",dim,13);
-    socket(178,191,gold);
+    socket(178,181,gold);
     for(let n=0;n<=7;n++)L(92+40*n,213,92+40*n,223,dim);
     u.drag("voltage","電源電壓",92+(v-5)*40,218,x=>[m,on,5+rnd((x-92)/40,0,7)]);
-    return [v===10&&p===2,"I = "+f(i)+" A   ·   P = "+f(p)+" W",v!==10?"這次要回到 10 V，改由電阻調節功率。":!on?"合上電源才能檢查功率。":p>2?"電流太強，檢查哪些電阻仍被短接。":"用燈絲的 I²R 求所需電流。"];
+    return [v===10&&p===2,"I = "+f(i)+" A   ·   P = "+f(p)+" W   ·   ΣR = "+r+" Ω",v!==10?"這次要回到 10 V，改由電阻調節功率。":!on?"合上電源才能檢查功率。":p>2?"電流太強，檢查哪些電阻仍被短接。":"用燈絲的 I²R 求所需電流。"];
   });
 
 lab("iv-measurement","重接量測線",
-  "保留串聯表的接法，改動表筆，讓理想電表同時正向量出 8 Ω 電阻的電壓與電流。",
-  "電流表占據串聯缺口，電壓表跨在待測物兩端。串入電壓表會切斷電流。",
-  [0,2,0],[["minus",392,100]],([p,n,a],u)=>{
+  "回路仍為 1 A。從右上角的雙筆架出發，一筆依序接觸紅筆孔、黑筆孔。找出功率恰為上一顆兩倍的單一電阻，讓電壓表正向偏轉。",
+  "串入理想電壓表時，兩顆電阻都沒有壓降，頂端三點同為 12 V。換成電流表後，第一顆耗 4 W，第二顆耗 8 W。調換表筆只改讀值正負，不改消耗的功率。",
+  [0,2,0],[["pair",220,100,392,100]],([p,n,a],u)=>{
     const xs=[94,220,392],v=a?[12,8,0]:[12,12,12];
-    R(50,100,385,107,"none",dim);battery(50,150,"12 V");
-    part(157,100,"4 Ω");part(307,100,"8 Ω",mint);
+    P([[50,100],[435,100],[435,207],[250,207],[250,234],[50,234],[50,100]],dim,2);battery(50,150,"12 V");
+    part(157,100,"4 Ω");part(307,100,u.final&&a&&p===1&&n===2?"8 Ω":"R ?",mint);
     R(259,186,82,42,bg,steel);
     L(360,188,360,226,steel,7);
     part(300,207,a?"A":"V",blue);
@@ -144,15 +171,48 @@ lab("iv-measurement","重接量測線",
         L(x-9,h+13,x+9,h+13,c,4);
       }else C(x,h,14,bg,c,2);
       L(x,h+2,x,h+11,c,8);
-      u.drag(k,k==="plus"?"紅表筆":"黑表筆",x,h,(q,t)=>{
+      const move=(q,t)=>{
         const j=xs.findIndex(z=>Math.abs(z-q)<=34&&Math.abs(t-100)<=42);
         return k==="plus"?[j,n,a]:[p,j,a];
+      };
+      const label=k==="plus"?"紅表筆":"黑表筆";
+      if(u.final)u.legacy(k,label,move);
+      else u.drag(k,label,x,h,move);
+    }
+    // The order in which the two contact points are visited fixes polarity.
+    // The individual leads remain replayable after the paired yoke is fitted.
+    if(u.phase){
+      R(408,12,63,42,bg,steel,8);
+      for(const [x,c] of [[416,red],[462,dim]]){
+        L(x,23,x,38,c,5);L(x,38,x,46,ink,2);
+      }
+      u.trace("pair","雙筆架，先紅後黑",439,33,points=>{
+        let first=-1;
+        for(let k=1;k<points.length&&first<0;k++){
+          const [x,y]=points[k-1],[a,b]=points[k],dx=a-x,dy=b-y;
+          let best=2;
+          xs.forEach((u,j)=>{
+            const t=clamp(((u-x)*dx+(100-y)*dy)/(dx*dx+dy*dy||1),0,1);
+            if(t<best&&Math.hypot(x+dx*t-u,y+dy*t-100)<=19){first=j;best=t;}
+          });
+        }
+        const [x,y]=points.at(-1),last=xs.findIndex(a=>Math.hypot(a-x,100-y)<=25);
+        return first<0||last<0?[p,n,a]:[first,last,a];
       });
     }
+    // Node heights are relative to the negative pole. With the series
+    // voltmeter open, all three nodes are at +12 V even though ΔV is zero.
+    const h=i=>146-2.5*v[i];
+    for(const [j,x] of xs.entries()){
+      const c=j===p&&j!==n?red:j===n&&j!==p?blue:dim;
+      L(x,111,x,146,steel,4);L(x,h(j),x,146,c,5);
+      C(x,h(j),4,c,bg,1.2);W(j?x:114,163,v[j]+" V",c,16);
+    }
+    for(let j=0;j<2;j++)L(xs[j]+6,h(j),xs[j+1]-6,h(j+1),dim,1.6,true);
     const d=p<0||n<0?null:v[p]-v[n],reading=d===null?"—":d+" V";
-    R(150,140,146,35,bg,d===null?steel:d>0?mint:dim);
-    W(223,158,"ΔV = "+reading,d>0?mint:dim);
-    return [a===1&&d===8,"I = "+a+" A   ·   ΔV = "+reading,d===null?"表筆還沒插進接點。從左上方拿起表筆，拖到白色圓孔。":!a?"檢查回路中的表是否阻擋電流。":d<0?"交換表筆的高低電位。":"不要把 4 Ω 的壓降也算進去。"];
+    R(97,183,144,40,bg,d===null?steel:d>0?mint:dim);
+    W(169,203,"ΔV = "+reading,d>0?mint:dim,18);
+    return [a===1&&d===8,"I = "+a+" A   ·   ΔV = "+reading+(a&&d!==null?"   ·   P = "+Math.abs(d)+" W":""),d===null?"表筆還沒接好。用右上雙筆架依序掃過兩個白孔。":!a?"檢查回路中的表是否阻擋電流。":d<0?"交換表筆的高低電位。":"比較相鄰兩孔的電位差。整串和單顆的耗電功率一樣嗎？"];
   });
 
 lab("closed-circuit-emf","找回縱軸截距",
@@ -163,20 +223,34 @@ lab("closed-circuit-emf","找回縱軸截距",
     cart(80,24,422,156);W(48,32,"V");W(445,157,"A");
     ticks(80,156,432,156,11,2);ticks(80,156,80,24,11,2);
     for(const y of [4,8])W(44,156-12*y,y,dim,13);
-    for(const n of [0,1,2])W(80+160*n,174,n,dim,13);
+    for(const n of [0,1,2])W(80+160*n,174,n,dim,16);
     if(k){const end=Math.max(j,k),slope=(v(k)-b)/k,last=Math.min(end,slope>0?(12-b)/slope:slope<0?-b/slope:end);L(80,156-b*12,80+160*last,156-12*(b+slope*last),gold,2);}
+    // The newest sample is the pivot. Show the vertical residual at the
+    // earlier current, and distinguish two copies of one reading.
+    let diff=null;
+    if(j&&k&&j!==k){
+      const [x,y]=p(j),pred=b+(v(k)-b)*j/k;
+      diff=pred-v(j);
+      const z=clamp(156-12*pred,24,155);
+      L(x,y,x,z,violet,3,true);L(x-7,z,x+7,z,violet,2.5);
+      W(272,20,"ΔV = "+f(diff,3)+" V",violet,17);
+    }
     for(const q of [j,k])if(q)C(...p(q),6,mint);
+    if(j&&j===k)C(...p(k),13,"none",violet,2);
     C(...p(i),8,"none",blue);
-    R(154,188,252,17,bg,steel);
-    for(let n=0;n<=6;n++)L(160+40*n,191,160+40*n,201,dim);
-    L(160,196,400,196,steel,3);
-    for(const q of [j,k])if(q)C(80+160*q,215,4,mint);
-    R(13,184,116,44,bg,steel);S(24,206,118,206,8,6,gold);
-    L(24+94*(2-i)/1.5,189,24+94*(2-i)/1.5,206,mint,4);
+    R(144,193,272,28,bg,steel);
+    for(let n=0;n<=6;n++)L(160+40*n,198,160+40*n,216,dim);
+    L(160,207,400,207,steel,3);
+    for(const q of [j,k])if(q)C(80+160*q,229,4,mint);
+    R(13,188,116,48,bg,steel);S(24,220,118,220,8,6,gold);
+    // The rheostat has a fixed series 2.5 Ω section and a variable 12 Ω.
+    const at=24+94*(1/i-.5)/1.5;
+    L(at,211,at,221,mint,4);
+    W(71,200,f(v(i)/i)+" Ω",ink,15);
     u.drag("fit","零電流截距",80,156-b*12,(x,y)=>[i,rnd((156-y)/12,2,11),j,k]);
-    u.drag("load","負載電流",80+160*i,196,x=>[rnd((x-80)/40,2,8)/4,b,j,k]);
+    u.drag("load","負載電流",80+160*i,207,x=>[rnd((x-80)/40,2,8)/4,b,j,k]);
     u.btn("save","記下電壓",()=>[i,b,k,i]);
-    return [j>0&&Math.abs(j-k)>=1&&b===8,"I = "+i+" A   ·   V = "+f(v(i),3)+" V   ·   ε = "+b+" V",!j||Math.abs(j-k)<1?"用一大一小兩個負載，記下相距夠遠的讀數。":"以最後一點為支點轉動直線。"];
+    return [j>0&&Math.abs(j-k)>=1&&b===8,"I = "+i+" A   ·   V = "+f(v(i),3)+" V   ·   ε ? "+b+" V"+(diff==null?"":"   ·   ΔV = "+f(diff,3)+" V"),!j||Math.abs(j-k)<1?"用一大一小兩個負載，記下相距夠遠的讀數。":"轉動直線時最後一點固定。紫線是預測值減去較早的讀數。兩點相隔太近，差值會被放大還是縮小？"];
   });
 
 lab("resistors","看分流，重建密封電路",
@@ -249,9 +323,9 @@ lab("resistors","看分流，重建密封電路",
   });
 
 lab("capacitor","閃光燈預充",
-  "切換接點後逐秒推進。空電容 1 mF 經 1 kΩ 充至 8 V 以上，再經 2 kΩ 放電，最後斷開保留 5.1 至 5.4 V。",
+  "可逐秒推進，或沿右側半圈轉動計時輪，每格一秒。空電容 1 mF 經 1 kΩ 充至 8 V 以上，再經 2 kΩ 放電，最後斷開保留 5.1 至 5.4 V。",
   "充放電速度取決於各自的 RC。斷路後理想電容能保留最後的電壓。",
-  [0,0,0],[["c1"],["sec"],["sec"],["c2"],["sec"],["c0"]],([v,m,h],u)=>{
+  [0,0,0],[["c1"],["sec"],["sec"],["c2"],["sec"],["c0"]],([v,m,h,seconds=0],u)=>{
     [240,82,398].forEach((x,i)=>{
       W(x,23,["OFF","10 V · 1 kΩ","0 V · 2 kΩ"][i],m===i?mint:dim);
       u.tap("c"+i,["斷路","充電","放電"][i],x,59,()=>[v,i,h]);
@@ -271,10 +345,30 @@ lab("capacitor","閃光燈預充",
     }
     bar(104,211,272,v/10);
     ticks(104,223,376,223,10);
-    L(104+27.2*h,201,104+27.2*h,222,gold,2);W(361,151,"1 mF",dim);
-    const q=m===1?10-(10-v)/Math.E:v*Math.exp(-.5);
-    u.btn("sec","經過一秒",m?()=>[q,m,Math.max(h,q)]:null);
-    return [m===0&&h>=8&&v>=5.1&&v<=5.4,"V = "+f(v)+" V   ·   Vₘₐₓ = "+f(h)+" V",h<8?"先接左側電源，觀察每秒增加的量。":v>5.4?"換到右側的放電路徑。":"檢查保留電壓，必要時重新充電。"];
+    L(104+27.2*h,201,104+27.2*h,222,gold,2);
+    // Clockwork releases for whole seconds. Repeated one-second actions
+    // agree bit-for-bit with an equivalent multi-second sweep.
+    const step=v=>m===1?10-(10-v)/Math.E:v*Math.exp(-.5);
+    const after=n=>{let z=v;for(let j=0;j<n;j++)z=step(z);return z;};
+    const clock=n=>at(353,136,36,Math.PI+n*Math.PI/3);
+    const arm=seconds?gold:dim;
+    P(path(30,t=>clock(3*t)),steel,6);
+    for(let j=0;j<=3;j++){
+      C(...clock(j),5,j&&m?gold:dim,bg,1.5);
+      L(...at(353,136,27,Math.PI+j*Math.PI/3),...clock(j),dim,2);
+    }
+    L(353,136,...clock(seconds),arm,3);C(353,136,5,arm);
+    W(353,160,seconds?seconds+" s":"1–3 s",m?ink:dim,16);
+    W(127,142,"1 mF",dim,16);
+    const current=m===1?10-v:m===2?-v/2:0;
+    W(127,120,(current>0?"+":"")+f(current)+" mA",m===2?blue:gold,16);
+    u.btn("sec","經過一秒",m?()=>[step(v),m,Math.max(h,step(v))]:null);
+    u.drag("wind","計時輪，從左起算",...clock(0),m?(a,b)=>{
+      const d=[0,1,2,3].map(j=>{const [x,y]=clock(j);return Math.hypot(x-a,y-b);});
+      const n=d.indexOf(Math.min(...d)),q=after(n);
+      return n?[q,m,Math.max(h,q),n]:[v,m,h];
+    }:null);
+    return [m===0&&h>=8&&v>=5.1&&v<=5.4,"V = "+f(v)+" V   ·   Vₘₐₓ = "+f(h)+" V   ·   I = "+f(current)+" mA",h<8?"先接左側電源，觀察每秒增加的量。":v>5.4?"換到右側的放電路徑。":"檢查保留電壓，必要時重新充電。"];
   });
 
 lab("wheatstone","電橋的匿名電阻匣",
@@ -425,6 +519,11 @@ lab("e-deflection","兩段偏轉的電子束",
     }
     P(path(56,r=>point(r*time)),mint,3);
     C(...point(u.t*time),5,mint);
+    if(event==="predict"){
+      // A short tangent shows the outgoing velocity without exposing the hit.
+      const q=Math.min(.21,(at[1]-5)/Math.max(1,-slope));
+      A(...at,...point(2+q),violet,3.2);
+    }
     if(event==="plate"||event==="first"||event==="second"){
       C(...at,8,bg,gold,2);
       for(const d of [-1,1])L(at[0]-3,at[1]-3*d,at[0]+3,at[1]+3*d,gold,2);
@@ -442,12 +541,12 @@ lab("e-deflection","兩段偏轉的電子束",
 kit.studio.labs.get("e-deflection").flight=electronFlight;
 
 lab("circuit-sandbox","一盞燈熄了，另一盞還剩多少電流？",
-  "剛才切離的燈已斷絲。依仍亮著的燈所取的電流，把一顆備燈拖到金色燈座。兩燈要同時亮，總電流為 1 A。換燈時該支路會自動斷開。",
+  "剛才切離的燈已斷絲。從燈旁的電流柱和電流表判斷還差多少功率。將金色燈座的選燈接頭拖到下排對應的阻值，讓兩燈同時亮，合計消耗 6 W。換燈時該支路會自動斷開。",
   "並聯的兩燈各承受 6 V。從 1 A 扣掉仍亮著的支路電流，才是新燈所需的電流。切離不同的燈，合適的備燈阻值也會不同。",
-  [0,7,0,-1,0,0],[["spare1",156,132]],([route,m,both,j,installed,miss],u)=>{
+  [0,7,0,-1,0,0],[["stock",134,200]],([route,m,both,j,installed,miss],u)=>{
     // Bits 1 and 4 are the lamps. Bit 2 is the failed low-resistance branch.
     // The continuity tester isolates one path without changing any switch.
-    const X=[156,278,400],spares=[6,8,12,18],Rnew=spares[j];
+    const X=[156,278,400],spares=[6,8,12,18,7,9,10,11,13,14,15,16,17],Rnew=spares[j];
     const empty=m===1?2:0,mask=installed?5:m,short=!!(mask&2),live=!short&&u.phase>0;
     const current=i=>live&&(mask&(1<<i))?6/(installed&&empty===i?Rnew:i?24:12):0;
     const amps=current(0)+current(2),left=m===1?.5:.25;
@@ -460,8 +559,8 @@ lab("circuit-sandbox","一盞燈熄了，另一盞還剩多少電流？",
     for(const y of [54,84])C(56,y,4,gold);
     L(56,119,56,135,bg,10);
     L(40,119,72,119,red,3);L(47,135,65,135,blue,5);
-    W(31,119,"+",red,15);W(31,135,"−",blue,15);
-    W(96,127,"6 V",ink,15);
+    W(31,115,"+",red,16);W(31,139,"−",blue,16);
+    W(96,127,"6 V",ink,17);
     R(11,57,13,24,steel);C(17.5,69,5,live?mint:red);
     X.forEach((x,i)=>{
       const on=mask&(1<<i);
@@ -479,8 +578,19 @@ lab("circuit-sandbox","一盞燈熄了，另一盞還剩多少電流？",
         else bulb(x,132,!!current(i),gold);
         if(u.final&&empty===i)C(x,132,21,"none",gold,3);
         for(const y of [111,153])L(x-9,y,x+9,y,dim,3);
+        // Equal scale, 1 A full deflection. The dots indicate conventional
+        // current, the height encodes the current even on a still frame.
+        if(u.phase){
+          const h=72*current(i);
+          L(x-31,94,x-31,166,steel,5);
+          for(let q=0;q<=4;q++)L(x-41,94+18*q,x-36,94+18*q,dim,1.5);
+          if(h){
+            L(x-31,166-h,x-31,166,mint,5);
+            C(x-31,166-h*(1-u.t),3.2,ink);
+          }
+        }
         const known=!u.phase&&route===i+1;
-        W(x+47,132,installed&&empty===i?Rnew+" Ω":known?(i?"24 Ω":"12 Ω"):i?"B":"A",known?mint:ink,14);
+        W(x+47,132,installed&&empty===i?Rnew+" Ω":known?(i?"24 Ω":"12 Ω"):i?"B":"A",known?mint:ink,16);
       }
       if(u.phase===1)u.tap("sw"+i,"S"+(i+1),x,70,()=>{
         const next=m^(1<<i);
@@ -516,21 +626,40 @@ lab("circuit-sandbox","一盞燈熄了，另一盞還剩多少電流？",
     }
     // The disconnected socket depends on the learner's previous choice.
     // A different surviving lamp requires a different replacement.
-    spares.forEach((v,i)=>{
-      const x=59+112*i,inUse=installed&&i===j;
-      R(x-23,191,93,37,bg,inUse?gold:steel,8);
-      if(!inUse){C(x,206,10,steel,dim);R(x-5,214,10,6,gold);}
-      W(x+39,210,v+" Ω",inUse?gold:ink,15);
-      const target=inUse?[x,210]:[X[empty],132],p=inUse?[X[empty],132]:[x,210];
-      u.drag("spare"+i,(inUse?"取下燈泡":"備燈")+" "+v+" Ω",...p,(a,b)=>{
+    // A replacement rack presents one real 6 V lamp at each resistance.
+    // Keep the first four addresses stable for transcripts of the old rack.
+    const x=r=>74+30*(r-6),socketX=X[empty];
+    R(12,184,451,52,bg,steel,7);
+    socket(36,200,dim,7);W(36,226,"Ω",dim,15);
+    for(let r=6;r<=18;r++){
+      const inUse=installed&&r===Rnew;
+      if(!inUse){
+        C(x(r),198,7,steel,dim);R(x(r)-5,205,10,5,gold);
+      }
+      W(x(r),226,r,inUse?gold:ink,15);
+    }
+    if(installed)P([[socketX,155],[socketX,181],[x(Rnew),181],[x(Rnew),200]],gold,2);
+    u.drag("stock","備燈選擇接頭",installed?x(Rnew):socketX,installed?200:132,(a,b)=>{
+      if(Math.abs(b-200)<=32){
+        if(a>=15&&a<55)return [route,m,both,-1,0,0];
+        if(a>=59&&a<=449){
+          const ohms=6+rnd((a-74)/30,0,12);
+          return [route,m,both,spares.indexOf(ohms),1,0];
+        }
+      }
+      return [route,m,both,j,installed,1];
+    });
+    spares.slice(0,4).forEach((v,i)=>{
+      const inUse=installed&&i===j,target=inUse?[59+112*i,210]:[socketX,132];
+      u.legacy("spare"+i,(inUse?"取下燈泡":"備燈")+" "+v+" Ω",(a,b)=>{
         if(Math.hypot(a-target[0],b-target[1])>35)return [route,m,both,j,installed,1];
         return [route,m,both,inUse?-1:i,inUse?0:1,0];
       });
     });
     const chosen=installed?" · "+Rnew+" Ω":"";
-    return [installed&&Math.abs(amps-1)<1e-6,(empty?"A   ":"B   ")+left+" A"+chosen+" · I = "+f(amps,3)+" A"+(miss?" · "+"對準燈座或原來的架位":""),
-      !installed?"先用目標總電流扣掉仍亮著的支路電流，再用 6 V 除以差值。":
-      amps>1?"新燈取的電流太大。試把阻值較大的備燈直接拖到金色燈座。":"總電流不足。若新燈兩端仍是 6 V，哪一種阻值能讓它多取些電流？"];
+    return [installed&&Math.abs(amps-1)<1e-6,(empty?"A   ":"B   ")+left+" A"+chosen+" · I = "+f(amps,3)+" A"+(miss?" · "+"對準下排燈架":""),
+      !installed?"先把目標總功率除以 6 V，再扣掉仍亮著的支路電流。將 6 V 除以差值，會得到什麼？":
+      amps>1?"新燈取的電流太大。把接頭移到阻值較大的備燈，或移到最左側空位取下燈泡。":"總電流不足。若新燈兩端仍是 6 V，哪一種阻值能讓它多取些電流？"];
   });
 
 lab("kirchhoff","兩個節點的電流帳",
@@ -552,8 +681,18 @@ lab("kirchhoff","兩個節點的電流帳",
     }
     for(const [y,i] of [[55,5*a],[112,3*b],[169,c]]){
       L(102,y,378,y,steel,4);C(102,y,3,ink);C(378,y,3,ink);
-      if(i)A(240-10*i,y,240+10*i,y,i>0?mint:gold,4);
-      W(239,y-23,Math.abs(i)+" A",i?ink:dim);
+      if(i){
+        const c=i>0?mint:gold;
+        A(240-10*i,y,240+10*i,y,c,4);
+        // One charge marker per ampere, with the fractional part shown
+        // by area. The branch control still crosses a real zero.
+        const m=Math.abs(i);
+        for(let n=0;n<m;n++){
+          const x=118+244*((u.t+n/m)%1);
+          C(i>0?x:480-x,y,3.8*Math.sqrt(Math.min(1,m-n)),c,bg,1);
+        }
+      }
+      W(239,y-29,Math.abs(i)+" A",i?ink:dim,17);
     }
     u.tap("a","反轉 5 A",324,55,()=>[-a,b,c]);
     u.tap("b","反轉 3 A",324,112,()=>[a,-b,c]);
@@ -656,13 +795,25 @@ lab("electrostatic-shield","讓感測器躲進空腔",
     R(x-22,y-69,44,12,bg,blue);
     P([[x-112,y-61],[x+112,y-61],[x+112,y+61],[x-112,y+61],[x-112,y-23]],blue,6);
     L(x-112,y-61,x-112,y-23,blue,6);L(x+47,y-61,x+105,y-61,m?gold:bg,8);
-    C(source,121,12,red);W(source,121,"+",bg);
-    for(const [a,b] of [[229,119],[370,163]]){C(a,b,10,inside(a,b)&&m&&!q?mint:gold);W(a,b+23,"E");}
+    // The active pole can slide under the lid's hit target. Keep the
+    // field source distinct from the lid and show redistribution only
+    // when the charge-free cavity is closed.
+    C(source,121,12,red);L(source-6,121,source+6,121,bg,3);L(source,115,source,127,bg,3);
+    if(m&&!q)for(const side of [-1,1]){
+      const pos=side===(k?-1:1),a=x+side*112,b=y+29;
+      C(a,b,9,pos?red:blue,bg,1);
+      L(a-5,b,a+5,b,bg,2.5);if(pos)L(a,b-5,a,b+5,bg,2.5);
+    }
+    for(const [a,b] of [[229,119],[370,163]]){
+      const safe=inside(a,b)&&m&&!q;
+      C(a,b,12,safe?mint:gold,bg,1.5);
+      W(a,b+(b===119?3:0),safe?"0":"E",bg,15);
+    }
     u.drag("box","平移導體罩",x,y-61,(a,b)=>[rnd(a,137,353),rnd(b+61,78,159),m,k,0]);
-    u.tap("seal","開合罩門",x+76,y-61,()=>[x,y,1-m,k,0]);
+    u.tap("seal","開合罩門",x+76,Math.max(17,y-70),()=>[x,y,1-m,k,0]);
     u.btn("source","正電荷換邊",()=>[x,y,m,1-k,h]);
     u.btn("inspect","驗場",n===2&&m&&!q?()=>[x,y,m,k,h|(1<<k)]:null);
-    return [h===3,"E = 0   ·   "+(m&&!q?n:0)+"/2    "+(h&1?"L ✓":"L –")+"    "+(h&2?"R ✓":"R –"),q?"正電荷必須遠離兩側罩壁。移動罩子，讓左右兩個電荷位置都留在罩外。":m&&n===2?"先驗場記錄，換邊再測一次。":"兩個圓點都要遠離罩壁，封口後再檢查。"];
+    return [h===3,"零場探針   "+(m&&!q?n:0)+"/2    "+(h&1?"L ✓":"L –")+"    "+(h&2?"R ✓":"R –"),q?"正電荷必須遠離兩側罩壁。移動罩子，讓左右兩個電荷位置都留在罩外。":m&&n===2?"先驗場記錄，換邊再測一次。":"兩個圓點都要遠離罩壁，封口後再檢查。"];
   });
 
 lab("rl-transient","線圈的反壓與殘流",
@@ -830,21 +981,36 @@ lab("semiconductor-led","雙色串燈的方向",
       A(a-28*s,65,a+28*s,65,c,5);
       L(a+30*s,51,a+30*s,79,c,3);W(a,22,j?"2.4 V":"2 V",c);
       if(i)for(let n=0;n<2;n++)A(a+16*n,59,a+16*n+15,42,c,2);
-      u.tap("led"+j,"LED "+(j+1),a,105,()=>[m^(1<<j),r,q]);
+      // The black flat on the lamp denotes the cathode. Reinsert it in
+      // the other hole to turn the lamp around. Existing switch records replay.
+      L(a-33,114,a+33,114,steel,4);
+      for(const d of [-1,1])socket(a+33*d,114,d===s?dim:c,7);
+      L(a+33*s,89,a+33*s,114,c,3);
+      u.drag("flat"+j,j?"綠燈短腳":"紅燈短腳",a+33*s,114,(x,y)=>{
+        const side=Math.sign(x-a);
+        if(Math.abs(Math.abs(x-a)-33)>22||Math.abs(y-114)>33)return [m,r,q];
+        return [side>0?m|(1<<j):m&~(1<<j),r,q];
+      });
+      u.legacy("led"+j,"LED "+(j+1),()=>[m^(1<<j),r,q],"tap");
     });
-    for(const [dx,val,c] of [[0,i,blue],[10,hot,gold]]){
+    if(u.final){
+      // Both columns share the same 9–12 mA window.
+      R(426,102,36,13.5,mint,"none",0);
+      for(const m of [9,12])L(425,156-4.5*m,464,156-4.5*m,ink,1.6);
+    }
+    for(const [dx,val,c] of [[0,i,blue],[18,hot,gold]]){
       if(!u.final&&dx)continue;
       L(434+dx,156,434+dx,66,steel,6);
       if(val)L(434+dx,156,434+dx,156-Math.min(90,4.5*val),c,5);
     }
     part(255,155,r+" Ω",u.final&&heat>8?red:gold);
     if(u.phase){
-      W(90,201,"20 Ω",dim,13);W(413,201,"100 Ω",dim,13);
+      W(90,201,"20 Ω",dim,16);W(425,201,"100 Ω",dim,16);
       L(130,201,370,201,steel,5);
       for(let j=0;j<=16;j++)L(130+15*j,195,130+15*j,207,dim);
       u.drag("limit","限流電阻",70+3*r,201,x=>[m,rnd((x-70)/15,4,20)*5,q]);
     }
-    const reading="20°C  "+f(i)+" mA"+(u.final?"    60°C  "+f(hot)+" mA    Pᵣ = "+f(heat)+" mW":"");
+    const reading="20°C  "+f(i)+" mA"+(!u.phase?(m&1?m&2?" · 兩燈順向":" · 綠燈反向":" · 紅燈反向"):"")+(u.final?"    60°C  "+f(hot)+" mA    Pᵣ = "+f(heat)+" mW":"");
     return [i>=9&&hot<=12&&heat<=8,reading,
       !i?"追蹤正極到負極，檢查哪盞燈擋住通路。":
       heat>8?"串阻消耗的功率等於電流乘以它分到的電壓。要維持亮度，能讓它少分一點電壓嗎？":
@@ -857,7 +1023,7 @@ lab("oscilloscope","用延遲線分開兩個音",
   [1,7,2,3,1,0],[["phase",394,176],["phonesD"]],([a,b,d,g,pol,jack],u)=>{
     const x=i=>40+50*i,y=i=>120-43*Math.sin(Math.PI*i/2);
     if(!u.final){
-      R(16,20,448,210,bg,steel,12);
+      R(16,5,448,225,bg,steel,12);
       for(let j=0;j<=8;j++)L(x(j),47,x(j),193,steel,1);
       for(const h of [77,163])L(x(0),h,x(8),h,steel,1);
       ticks(40,120,440,120,40);
@@ -874,7 +1040,7 @@ lab("oscilloscope","用延遲線分開兩個音",
       }
       u.drag("cursorA","上方時間游標 A",x(a),51,z=>[rnd((z-40)/50,0,8),b,d,g,pol,jack]);
       u.drag("cursorB","下方時間游標 B",x(b),185,z=>[a,rnd((z-40)/50,0,8),d,g,pol,jack]);
-      W(240,31,"1 ms / div",dim,14);
+      W(240,20,"1 ms / div",dim,16);
       return [false,"A = "+a+" ms   B = "+b+" ms   Δt = "+(b-a)+" ms",
         "兩個過零點的斜率都要向上。"];
     }
@@ -989,11 +1155,18 @@ lab("electrostatic-induction","替未知電荷找另一半",
       W(352,45,"A    Q "+(q?"< 0":"= 0"),ink);
       W(352,79,"α   "+degrees(local),gold);
       L(255,101,449,101,steel);
-      W(351,125,g?"GND":"OFF",g?mint:dim);
+      W(280,112,g?"GND":"OFF",g?mint:dim,15);
+      // Purple is the initial neutral, isolated calibration. Repeating the
+      // same approach while earthed closes the leaves despite a non-zero Q.
+      const chart=(i,v)=>[280+48*i,169-45*angle(v)/angle(3)];
+      P([0,1,2,3].map(i=>chart(i,i)),violet,2.5);
+      L(270,169,435,169,dim,1.5);
       for(let i=0;i<4;i++){
         const x=280+48*i;
-        C(x,160,8,i===p?gold:steel,dim);W(x,185,i,ink,15);
+        C(...chart(i,i),4,violet);
+        W(x,187,i,ink,15);
       }
+      C(...chart(p,local),7,gold,bg,1.5);
       if(local)for(const d of [-1,1])W(150+d*49,146,sign(local),local>0?red:blue,17);
       return [false,"A   Q "+(q<0?"< 0":"= 0")+" · α "+degrees(local)+" · "+(g?"GND":"OFF")+" · p "+p,""];
     }
@@ -1005,7 +1178,7 @@ lab("electrostatic-induction","替未知電荷找另一半",
     L(167,98,190,98,dim,3);L(322,98,343,98,dim,3);
     for(const a of [190,322])socket(a,98,link?mint:gold,7);
     if(!link){
-      P([[190,98],[220,114],[250,114],[278,97],[300,97]],dim,2,true);
+      P([[190,98],[220,114],[250,114],[278,97],[300,97]],dim,2);
       u.tap("swap","換另一種電棒",249,44,()=>[p,g,g?s*p:q,-s,j,target,0,0]);
       u.drag("lead","把插頭接到右邊樣本",190,98,(a,b)=>{
         const miss=Math.hypot(a-322,b-98)>32?1:g||p?2:0;
@@ -1038,10 +1211,17 @@ lab("electric-heating","三秒熱印章",
       if(h)for(let t=0;t<5;t++){
         const px=x-36+18*t;
         L(px,116,px,131,h>9?red:gold,5);
-        L(px,169,px,184,h>9?red:gold,5);
+        L(px,169,px,176,h>9?red:gold,5);
       }
-      W(x,151,h+" J",h?bg:dim);W(x,215,"ABC"[j],ink,14);
+      // Each short mark is one weak-head exposure (3 J). A strong
+      // pulse covers four marks. Repeated exposures fill the same scale.
+      for(let n=0;n<h/3;n++){
+        const px=x-44+8*n;
+        L(px,182,px,190,bg,4);
+      }
+      W(x,151,h+" J",h?bg:ink,20);W(x,222,"ABC"[j],ink,16);
     });
+    for(let j=0;j<3;j++)C(218+22*j,71,5,j<n?mint:steel,dim,1.5);
     for(const [x,v,k] of [[130,3,"low"],[350,6,"high"]]){
       R(x-42,56,84,13,v===3?gold:red);L(x,54,x,42,dim,7);W(x+69,35,v+" V");
       S(x-38,77,x+38,77,10,4,v===3?gold:red);
@@ -1061,10 +1241,11 @@ lab("electric-heating","三秒熱印章",
   });
 
 lab("household-circuit","三格用電排班",
-  "模擬迴路上限 10 A。點選同時使用的設備再前進一格。三格內讓 A 運轉兩格、B 一格、C 三格。",
+  "三格循環，上限 10 A。把電流標籤右邊的插銷拖到起始格，A 連開兩格、B 一格、C 三格，超載會退回。也能點設備，逐格排班。",
   "並聯負載的電流會相加。將兩個大負載錯開，才能讓第三台持續使用。",
   [0],[["a0"],["a2"],["next"],["next"],["a0"],["a1"],["next"]],([m,...q],u)=>{
     let i=0,ok=true;
+    const amps=b=>(b&1?6:0)+(b&2?5:0)+(b&4?3:0);
     [6,5,3].forEach((v,j)=>{
       const y=55+64*j,b=1<<j;
       if(m&b)i+=v;
@@ -1080,9 +1261,25 @@ lab("household-circuit","三格用電排班",
       }else for(const r of [9,14,19])C(50,y,r,"none",m&b?red:dim);
       u.tap("a"+j,"ABC"[j],55,y,()=>[m^b,...q]);
       part(136,y,"ABC"[j]+" "+v+" A",m&b?gold:dim,74);
+      if(u.final){
+        // A mechanical time switch closes adjacent contacts on a repeating
+        // three-position drum. Moving a cam replaces just that appliance's row.
+        const count=[2,1,3][j];
+        for(let k=0;k<count;k++)C(197+(k-(count-1)/2)*10,y-23,3.5,gold);
+        L(173,y,215,y,steel,4);
+        u.drag("cam"+j,"ABC"[j]+" · "+count+" 格",197,y,(x,t)=>{
+          if(x<214||x>448||Math.abs(t-y)>31)return [m,...q];
+          const start=rnd((x-252)/76,0,2);
+          const next=[0,1,2].map(h=>(q[h]&~b)|((h-start+3)%3<count?b:0));
+          const trip=next.find(bits=>amps(bits)>10);
+          if(trip)return [trip,...q];
+          while(next.length&&!next.at(-1))next.pop();
+          return [next[start],...next];
+        });
+      }
       for(let h=0;h<3;h++){
         R(222+h*76,y-19,60,38,(q[h]&b)?mint:steel,h===q.length?gold:"none");
-        if(!j)W(252+76*h,18,h+1,h===q.length?gold:dim,14);
+        if(!j)W(252+76*h,18,q[h]?amps(q[h])+" A":h+1,h===q.length?gold:dim,16);
         if(h<q.length)W(252+76*h,y,q[h]&b?"✓":"–",q[h]&b?bg:dim);
       }
       ok=ok&&q.filter(n=>n&b).length===[2,1,3][j];
@@ -1092,7 +1289,8 @@ lab("household-circuit","三格用電排班",
     W(429,219,"10 A",gold,14);
     u.btn("next","排入一格",i&&i<=10&&q.length<3?()=>[m,...q,m]:null);
     u.btn("undo","撤回一格",q.length?()=>[m,...q.slice(0,-1)]:null);
-    return [ok,"I = "+i+" A   ·   "+q.length+"/3",i>10?"紅色表示本格超載，先關掉一台。":"先找出每格都必須運轉的設備。"];
+    return [ok,"I = "+i+" A   ·   "+q.filter(Boolean).length+"/3"+(u.final&&i>10?" · 超載，排班未變":""),
+      i>10?"紅色是剛試的組合。移開另一台的插銷，讓大負載在不同時段啟動。":"上方是各格的總電流。插銷上的金點數代表連開幾格，第三格之後接回第一格。"];
   });
 
 lab("rlc-resonance","收進側帶，擋住鄰台",
@@ -1165,23 +1363,36 @@ lab("rlc-resonance","收進側帶，擋住鄰台",
 
 lab("voltage-divider","夜燈的亮暗邏輯",
   "交換上下臂，調固定電阻。讓遮住 4 格時電壓恰好 3 V、燈仍熄滅。再把遮片往右加 1 格，讓燈亮起。",
-  "光敏電阻被遮住時阻值增加。若把它接在下臂，遮片越往右推，輸出電壓就越高。",
+  "比較器只讀電壓，夜燈另有電源。光敏電阻被遮住時阻值增加。若把它接在下臂，遮片越往右推，輸出電壓就越高。",
   [0,4,0,0],[["swap"],["r",213,206],["shade",327,127],["shade",343,127]],([s,r,j,prev],u)=>{
     const l=1+2*j,v=5*(s?l:r)/(l+r),on=v>3;
     L(110,25,110,164);L(110,94,222,94);part(110,50,(s?r:l)+" kΩ",s?gold:blue);
     part(110,141,(s?l:r)+" kΩ",s?blue:gold);W(44,27,"5 V");W(44,166,"0 V");
     for(const h of [25,94,164])socket(110,h,mint,5);
     R(255,52,209,64,bg,steel,8);
+    // An ideal comparator senses the divider without loading it. The
+    // lamp is driven by its output instead of drawing divider current.
+    P([[145,72],[145,116],[190,94]],gold,2,bg,true);
+    W(162,94,">3",gold,15);
     bulb(222,94,on);W(354,31,"LDR "+l+" kΩ",blue);
     for(let i=0;i<12;i++)R(263+16*i,60,14,50,i<j?steel:gold);
     const h=s?141:50;
     for(const off of [0,11])A(51+off,h-10,69+off,h+5,j===12?dim:gold,2);
     if(j)R(263,58,16*j,54,steel,dim);
     L(263,127,455,127);for(let i=0;i<=12;i++)L(263+i*16,117,263+i*16,139,dim);
-    W(359,157,j+" / 12",blue);
+    W(359,154,j+" / 12",blue);
     u.drag("shade","滑動遮光片",263+j*16,127,x=>[s,r,rnd((x-263)/16,0,12),v]);
     if(u.final){
-      u.tap("swap","交換上下臂",166,94,()=>[1-s,r,j,0]);
+      L(198,30,198,61,steel,5);L(181,46,215,46,steel,5);
+      u.tap("swap","交換上下臂",198,46,()=>[1-s,r,j,0]);
+      // Yellow is 3 V. The old sample is hollow so an exact threshold
+      // can be distinguished from either side even on a monochrome display.
+      L(263,177,455,177,steel,5);
+      for(let t=0;t<=5;t++)L(263+38.4*t,171,263+38.4*t,184,dim,1.4);
+      const voltage=z=>263+38.4*z;
+      if(prev)C(voltage(prev),177,8,"none",violet,2.5);
+      L(voltage(3),166,voltage(3),188,gold,2.5);
+      C(voltage(v),177,5,on?mint:blue,bg,1.5);
       for(let n=0;n<9;n++)L(53+32*n,199,53+32*n,213,dim);
       L(53,206,309,206,dim,4);W(383,206,r+" kΩ",gold);
       u.drag("r","固定電阻",21+r*32,206,x=>[s,rnd((x-21)/32,1,9),j,0]);
@@ -1203,7 +1414,7 @@ lab("rc-timer","只在快速連按時亮燈",
   "空檔越久，殘壓越低，第二次峰值也越低。快連按最難點亮的是間隔一秒，慢連按最容易誤亮的是兩秒。門檻要高於後者，且不能高於前者。",
   [1.5,2,0,0,0],[["rc",164,207],["level"],["test"],["gap",228,36],["test"]],([rc,gap,held,level,seen],u)=>{
     const [v,rem,peak]=doublePress(rc,gap),threshold=4+level/2,until=1+gap;
-    const x=t=>48+60*t,y=a=>172-16*a,limit=u.final?threshold:2;
+    const x=t=>48+60*t,y=a=>160-14*a,limit=u.final?threshold:2;
     R(36,20,324,32,bg,steel,8);
     for(let n=0;n<=20;n++)L(x(n/4),27,x(n/4),n%4?30:44,n%4?steel:dim,1);
     for(const [a,c] of [[0,mint],[until,blue]]){
@@ -1211,12 +1422,12 @@ lab("rc-timer","只在快速連按時亮燈",
       for(let i=1;i<4;i++)L(x(a)+15*i,28,x(a)+15*i,32,bg,1);
     }
     W(78,36,"9 V",bg,14);
-    L(48,172,348,172,dim);L(48,60,48,172,dim);
+    L(48,160,348,160,dim);L(48,60,48,160,dim);
     for(let n=0;n<=5;n++){
-      L(x(n),58,x(n),172,steel,1,true);W(x(n),185,n+" s",dim,13);
+      L(x(n),58,x(n),160,steel,1,true);W(x(n),178,n+" s",dim,15);
     }
     for(let h=2;h<7;h+=2){
-      L(48,y(h),348,y(h),steel,1);W(23,y(h),h+" V",dim,13);
+      L(48,y(h),348,y(h),steel,1);W(23,y(h),h+" V",dim,15);
     }
     L(48,y(limit),348,y(limit),gold,2,true);
     const seg=(t,dt,b,start,c)=>dt&&P(path(32,d=>[x(t+dt*d),y(b+(start-b)*Math.exp(-dt*d/rc))]),c,3);
@@ -1229,7 +1440,7 @@ lab("rc-timer","只在快速連按時亮燈",
     L(88,207,278,207,steel,5);
     for(let j=0;j<=10;j++)L(88+j*19,201,88+j*19,213,dim);
     W(40,211,"τ / s",mint);
-    for(let j=0;j<=2;j++)W(88+76*j,227,j+1,dim,13);
+    for(let j=0;j<=2;j++)W(88+76*j,231,j+1,dim,13);
     W(322,211,rc+" s",mint,15);
     u.drag("rc","時間常數",88+76*(rc-1),207,a=>adjust(1+rnd((a-88)/19,0,10)/4,gap));
     const read="τ "+rc+" s · Δt "+gap+" s · "+[v,rem,peak].map(t=>f(t)).join(" → ")+" V";
@@ -1241,7 +1452,7 @@ lab("rc-timer","只在快速連按時亮燈",
       W(420,119,"① "+(held?held+" s":"—"),violet,15);W(420,142,held?f(saved)+" V":"—",violet,17);
       W(420,174,"② "+gap+" s",ink,15);W(420,197,f(rem)+" V",ink,17);
       if(held){
-        L(x(1+held),172,x(1+held),y(saved),violet,1,true);
+        L(x(1+held),160,x(1+held),y(saved),violet,1,true);
         C(x(1+held),y(saved),6,"none",violet,2);
       }
       u.tap("hold","留下殘壓讀數",x(until),y(rem),()=>[rc,gap,gap,level,0]);
@@ -1356,10 +1567,17 @@ lab("bode-low-pass","替錄音機挑濾波模組",
     }
     for(const i of freq){
       L(px(i),75,px(i),176,steel,1,true);
-      W(px(i),224,i<1000?i:(i/1000)+"k",dim,13);
+      W(px(i),229,i<1000?i:(i/1000)+"k",dim,15);
     }
     L(67,80.35,413,80.35,dim,1,true);
     L(p,76,p,186,gold,1,true);C(p,76-g*1.45,5,gold);
+    // A linear power meter resolves the shallow top of the dB curve.
+    // Its centre tick is half power, not half the signal amplitude.
+    const power=10**(g/10);
+    R(82,116,149,56,bg,steel,7);
+    W(156,133,"P/P₀  "+f(100*power,1)+"%",ink,16);
+    bar(96,155,120,power,blue);
+    L(156,146,156,164,gold,2.5);
     L(67,203,413,203,steel,4);
     const nearest=x=>10*rnd(10*50**((x-67)/346),10,500);
     const bass=gain(100)>=-1,treble=gain(5000)<=-32;
@@ -1395,9 +1613,17 @@ lab("wire-resistivity","一刀剪出分流器",
       const y=116+44*j;C(48,y,5*2**(j/2),g===j?gold:dim);
       u.tap("g"+j,[.5,1,2][j]+" mm²",82,y,()=>[l,j,0]);
     }
-    u.btn("join","剪開並聯",()=>[l,g,1]);
+    // The relay closes the two branches on the same bus bars. The
+    // coloured portions are resistive wire, grey portions are leads.
+    L(380,169,430,169,steel,4);C(430,169,21,"none",m?mint:gold,3);
+    u.tap("join","剪開並聯",430,169,()=>[l,g,1]);
     for(let j=0;j<2;j++){
-      const y=138+j*62;L(124,y,380,y,m?ink:steel);part(240,y,f(j?h:r)+" Ω",j?blue:gold);
+      const y=140+j*60,n=j?10-l:l,c=j?blue:gold;
+      L(124,y,380,y,m?ink:steel);
+      const end=124+25.6*n;
+      L(124,y+19,380,y+19,steel,3);
+      L(124,y+19,end,y+19,c,4*Math.sqrt(2*a));C(end,y+19,4,c,bg,1.5);
+      part(240,y,f(j?h:r)+" Ω",c);
       if(m){socket(124,y,mint,5);socket(380,y,mint,5);}
       if(m){L(124,169,124,y);L(380,169,380,y);A(128,y,128+65/(j?h:r)*Math.min(r,h),y,mint,3);}
     }
@@ -1488,7 +1714,29 @@ lab("equipotential-mapping","探針畫等位弧",
     for(const p of [start,end])L(132,120,...p,steel,1,true);
     W(185,47,"A");W(u.final?169:185,u.final?213:196,"B");C(...end,16,"none",gold,2);
     if(trace.length){
-      P(pts,ok?mint:gold,3);L(132,120,px,py,dim,2,true);C(px,py,5,mint);
+      // Clip excursions to the field plate without changing the measured
+      // path. The closest point may lie between two pointer samples.
+      const inMap=([a,b])=>a>=14&&a<=262&&b>=9&&b<=231;
+      const line=([a,b],[c,d],color,width,dash)=>{
+        let p=0,q=1;
+        for(const [s,t]of [[14-a,c-a],[a-262,a-c],[9-b,d-b],[b-231,b-d]]){
+          if(t>0)p=Math.max(p,s/t);else if(t<0)q=Math.min(q,s/t);else if(s>0)return;
+        }
+        if(q>p)L(a+p*(c-a),b+p*(d-b),a+q*(c-a),b+q*(d-b),color,width,dash);
+      };
+      let closest=start,farthest=start;
+      for(let j=1;j<pts.length;j++){
+        const [a,b]=pts[j-1],[x,y]=pts[j],dx=x-a,dy=y-b;
+        const t=clamp(((132-a)*dx+(120-b)*dy)/(dx*dx+dy*dy||1),0,1);
+        const p=[a+dx*t,b+dy*t];
+        if(potential(p)>potential(closest))closest=p;
+        if(potential([x,y])<potential(farthest))farthest=[x,y];
+        line(pts[j-1],pts[j],ok?mint:gold,3);
+      }
+      line([132,120],[px,py],dim,2,true);
+      if(inMap([px,py]))C(px,py,5,mint);
+      if(600/lo>6.6&&inMap(closest))C(...closest,8,"none",red,3);
+      if(600/hi<5.4&&inMap(farthest))C(...farthest,8,"none",blue,3);
     }
     const V=600/Math.max(.01,Math.hypot(px-132,py-120));
     if(!u.final){
@@ -1605,7 +1853,7 @@ lab("electric-potential","繞過高地的搬運帳",
   });
 
 lab("parallel-plate-capacitor","為拉開極板的功塗色",
-  "回到 2 mm 時先斷開電池，再把板距拉到 4 mm。在右方的力與距離圖拖動色塊角落，框出這段拉力所做的功。",
+  "回到 2 mm 時先斷開電池，再拉到上次的板距。比較接電時的紫線。在右圖拖動色塊角落，框出這段拉力所做的功，和儲能變化核對。",
   "斷開後電量固定，板間吸力保持 8 mN。緩慢拉開 2 mm 要做 16 μJ 的功，等於電場儲能增加量。接著電池時還有能量流回電池。",
   [2,1,8,1,3],[["open"],["gap",188,118],["work",376,84]],([d,m,q,w,h],u)=>{
     const c=4/d,x=108+20*d,Q=m?4*c:q,e=Q*Q/(2*c);
@@ -1617,11 +1865,11 @@ lab("parallel-plate-capacitor","為拉開極板的功塗色",
     L(108,47,108,164,red,8);L(x,47,x,164,blue,8);
     for(let j=0;j<Math.round(Q);j++)for(const [a,s] of [[97,red],[x+11,blue]])C(a,53+107*(j+.5)/Q,2.8,s);
     W(163,26,d+" mm");W(105,215,f(c)+" μF   "+f(Q/c)+" V",gold,15);
-    u.drag("gap","極板間距",x,118,a=>[rnd((a-108)/20,2,5),m,q,w,h]);
+    u.drag("gap","極板間距",x,170,a=>[rnd((a-108)/20,2,5),m,q,w,h]);
     if(u.final)u.tap("open","切換電池",65,47,()=>[d,1-m,Q,w,h]);
     const X=t=>256+60*t,Y=v=>180-12*v;
     cart(256,36,446,180);W(267,16,"F / mN",dim,14);
-    for(const n of [0,4,8,12])W(241,Y(n),n,dim,12);
+    for(const n of [0,4,8,12])W(241,Y(n),n,dim,15);
     for(let j=0;j<=3;j++)W(X(j),200,j+2,ink,14);
     W(352,224,"d / mm",dim,14);
     if(u.final){
@@ -1629,11 +1877,19 @@ lab("parallel-plate-capacitor","為拉開極板的功塗色",
       for(let t=0;t<60*w-8;t+=12)L(260+t,Y(h)+5,260+t,175,dim,1,true);
       u.drag("work","框出力做的功",X(w),Y(h),(a,b)=>[d,m,q,rnd((a-256)/60,1,3),rnd((180-b)/12,1,12)]);
     }
+    if(u.final&&!m){
+      // Retain the fixed-voltage run when Q is fixed. The spot denotes
+      // the learner's original sample rather than the current plate gap.
+      P(path(48,t=>[X(3*t),Y(32/(2+3*t)**2)]),violet,2.4);
+      const prev=(u.prior[0]?.[0]??4);
+      C(X(prev-2),Y(32/prev**2),5,bg,violet,2);
+    }
     // F = U/d in this ideal parallel-plate model, in mN for µJ and mm.
     P(path(48,t=>[X(3*t),Y(m?32/(2+3*t)**2:Q*Q/8)]),mint,3);
     L(X(d-2),40,X(d-2),180,dim,2,true);
+    C(X(d-2),Y(e/d),4,mint,bg,1.4);
     const label="Q = "+f(Q)+" μC   U = "+f(e)+" μJ   F = "+f(e/d)+" mN";
-    return [!m&&Q===8&&d===4&&w===2&&h===8,label+(u.final?"    ·    "+h+" mN × "+w+" mm = "+(h*w)+" μJ":""),
+    return [!m&&Q===8&&d===4&&w===2&&h===8,label+(u.final?"   ·   ΔU = "+f(e-(m?16:Q*Q/4))+" μJ   ·   "+h+" mN × "+w+" mm = "+(h*w)+" μJ":""),
       m||Q!==8?"先在 2 mm 處接通電池，等電量達 8 μC 再斷開。":
       "色塊的寬是板距的變化量，高是緩慢拉開需要的力。"];
   });
@@ -1721,7 +1977,7 @@ lab("triboelectric","摩擦出一對相反的電荷",
   });
 
 lab("current-field","把磁針放回零場",
-  "兩條長直線相隔 12 cm。取得正、負各一筆且絕對值小於 7 μT 的讀數，最後把探針停在兩者之間的零場，容許 0.5 μT 誤差。換向會清空取樣。",
+  "兩條長直線相隔 12 cm。用滑座上的標記鍵記下正、負各一筆絕對值小於 7 μT 的讀數，最後把探針停在兩者之間的零場，容許 0.5 μT 誤差。換向會清空取樣。",
   "方向由右手定則決定。同向電流在兩線之間的磁場相反，抵銷點靠近電流較小的線。",
   [6,-1,0,0],[["keep"],["probe",165,120],["keep"],["probe",190,120]],([d,s,p,n],u)=>{
     const x=90+d*25,b=60/d-120*s/(12-d);
@@ -1730,18 +1986,35 @@ lab("current-field","把磁針放回零場",
       mark(a,120,i);W(a,23,i+" A",blue);
       const t=u.t*tau*Math.sign(-i);A(...at(a,120,50,t-.2*Math.sign(-i)),...at(a,120,50,t),blue);
     }
+    // Show signed components on the same scale. The second trial flips
+    // one contribution only. A near-zero total can hide two strong fields.
+    for(const [a,v,c]of [[190,60/d,mint],[288,-120*s/(12-d),gold]]){
+      const text=(v>0?"↑ ":"↓ ")+f(Math.abs(v),1);
+      R(a-43,8,86,32,bg,c,6);W(a,24,text,c,16);
+    }
     R(77,170,326,10,steel,dim);
     ticks(90,170,390,170,12,3);
     R(x-7,156,14,28,bg,mint);
     L(x,120,x,156,mint,2);
-    R(417,184,36,39,bg,steel,8);
-    L(435,212,435+12*s,190,red,4);
+    // Reversing the supply crosses the two leads on the right wire.
+    R(421,133,49,99,bg,steel,8);
+    const fork=183-29*s;
+    for(const d of [-1,1]){
+      socket(445,183-29*d,d>0?red:blue,8);
+      L(445,183-29*d,445+9*d,183,dim,2);
+    }
+    L(411,154,433,fork+8*s,red,3);
+    L(411,213,433,fork-8*s,blue,3);
     L(90,120,390,120,dim,1,true);W(x,211,d+" cm",gold);
     if(Math.abs(b)>.01)A(x,120,x,120-Math.sign(b)*Math.min(69,13+2*Math.abs(b)),mint,4);
-    u.tap("flip","反轉右線",435,205,()=>[d,-s,0,0]);
     u.drag("probe","滑動探針",x,120,a=>[rnd((a-90)/25,1,11),s,p,n]);
+    u.legacy("flip","反轉右線",()=>[d,-s,0,0],"tap");
+    u.drag("fork","右線換向插頭",445,fork,(a,b)=>
+      Math.abs(a-445)<=32&&Math.abs(b-(183+29*s))<=25?[d,-s,0,0]:[d,s,p,n]);
     for(const [x,c] of [[p,mint],[n,gold]])if(x)L(90+25*x,134,90+25*x,158,c,3);
-    u.btn("keep","標記磁場",b&&Math.abs(b)<7?()=>[d,s,b>0?d:p,b<0?d:n]:null);
+    if(u.final&&b&&Math.abs(b)<7)
+      u.tap("keep","標記磁場",x,170,()=>[d,s,b>0?d:p,b<0?d:n]);
+    else u.btn("keep","標記磁場",b&&Math.abs(b)<7?()=>[d,s,b>0?d:p,b<0?d:n]:null);
     return [p&&n&&p<d&&d<n&&Math.abs(b)<.5,"B = "+f(b)+" μT   ·   "+d+" / "+(12-d)+" cm   "+(+!!p+ +!!n)+"/2",s<0?"試移探針，若指針總朝同向就改變電流方向。":"距離要補償兩線不同的電流強度。"];
   });
 
@@ -1760,7 +2033,15 @@ lab("lorentz","半圓回旋門",
     }
     A(26,55,97,55,gold,4);L(92,70,92,174,steel,7);L(92,188,92,218,steel,7);
     W(33,91,u.final?"q < 0":"q > 0",gold);
-    A(92,181,32,181,mint,2);W(374,37,"mv/|q| = 3.15",ink,14);W(374,59,"T·cm",dim,14);
+    A(92,181,32,181,mint,2);
+    if(u.final){
+      // Retain the previous return height as a witness line. The new
+      // diameter is read against the slit rather than a guessed radius.
+      const previous=55+630/(u.prior[0]?.[1]??7);
+      L(78,previous,167,previous,violet,2,true);
+      W(43,previous,f((previous-55)/10)+" cm",violet,15);
+      for(let j=0;j<=15;j++)L(77,55+10*j,77-(j%5?4:9),55+10*j,dim,1.6);
+    }W(374,37,"mv/|q| = 3.15",ink,14);W(374,59,"T·cm",dim,14);
     if(shot){
       P(path(80,orbit).filter(p=>p[1]>=8),gold,2);
       if(orbit(u.t)[1]>12)C(...orbit(u.t),6,mint);
@@ -1772,14 +2053,14 @@ lab("lorentz","半圓回旋門",
       for(let n=0;n<8;n++)L(...at(102,55,35,n*tau/8),...at(102,55,43,n*tau/8),dim,2);
       A(102,55,...arrow,violet,4);C(102,55,6,gold);
       u.drag("force","預測入射瞬間的磁力",...arrow,(x,y)=>[s,b,Math.round(Math.atan2(y-55,x-102)*4/Math.PI),0]);
-      W(376,121,"B = 0.7 T",blue);W(376,162,"F ?",violet,21);
+      W(376,121,"B = 0.7 T",blue);W(376,162,shot?"F ↓":"F ?",shot?mint:violet,21);
     }else{
       ticks(317,125,455,125,6,3);
       L(317,125,455,125);W(387,153,f(b/10)+" T",gold);mark(356,196,s);
       u.drag("field","調整磁場",317+(b-4)*23,125,x=>[s,rnd((x-317)/23+4,4,10),a,0]);
       u.tap("pole","磁場換向",400,196,()=>[-s,b,a,0]);
     }
-    u.btn("fire","發射離子",()=>[s,b,a,1]);
+    u.tap("fire","發射離子",26,55,()=>[s,b,a,1]);
     const read=shot?"2r = "+f(2*r/10)+" cm    ·    "+(sign>0?"↓":"↑"):f(b/10)+" T";
     return [shot&&Math.abs(dy-126)<7,read,sign<0?"若離子往上跑，先反轉磁場。":
       "先用上次量到的直徑和磁場估算。新直徑較大或較小？"];
@@ -1797,7 +2078,7 @@ lab("induction","用磁通量寫三拍訊號",
       for(const [v,y0] of [[50,34],[100,82],[-100,130],[-50,178]]){
         const on=N===v;
         socket(27,y0,v>0?gold:blue);
-        W(45,y0+22,v>0?"+"+v:v,on?mint:dim,14);
+        W(v===-50?29:45,v===-50?y0+23:y0+24,v>0?"+"+v:v,on?mint:dim,14);
         if(on)L(28,y0,48,y0,mint,4);
       }
       const py=[34,82,130,178,224];
@@ -1809,7 +2090,7 @@ lab("induction","用磁通量寫三拍訊號",
       if(!final||!(k%2))W(x(0)-22,y(k),10*k,dim,14);
     }
     W(x(0)+25,final?13:14,"μWb",dim,14);
-    for(let j=0;j<4;j++){L(x(j),y(high),x(j),y(low),dim,1,true);W(x(j),final?181:166,j+" s",dim,14);}
+    for(let j=0;j<4;j++){L(x(j),y(high),x(j),y(low),dim,1,true);W(x(j),final?181:173,j+" s",dim,15);}
     R(x(0)-10,y(high)-6,x(3)-x(0)+20,y(low)-y(high)+12,"none",steel,8);
     for(let i=1;i<=target.length;i++)for(let j=low;j<=high;j++)C(x(i),y(j),3.3,bg,dim,1);
     const points=[0,...s].map((v,k)=>[x(k),y(v)]);
@@ -1848,7 +2129,7 @@ lab("induction","用磁通量寫三拍訊號",
 
 lab("lenz","只在回程踩煞車",
   "讓 N 極朝向線圈，抓住磁鐵向右推近再往左拉遠。利用線圈的開關，使去程沒有感應阻力、回程受到吸力。",
-  "開路有感應電壓，卻沒有持續電流。磁鐵退開時閉合電路會產生吸力，阻礙磁通量減少。",
+  "上排記錄剛才移動時的讀數，以向右磁通為正。開路有感應電壓，卻沒有持續電流。磁鐵退開時閉合電路會產生吸力，阻礙磁通量減少。",
   [1,0,0,0,2,0],[["magnet",197,108],["key"],["magnet",101,108]],([m,x,k,z,h,s],u)=>{
     const a=49+96*x;R(a,84,52,48,s?red:blue);R(a+52,84,52,48,s?blue:red);W(a+26,108,s?"N":"S");W(a+78,108,s?"S":"N");
     R(42,139,211,14,bg,steel);
@@ -1860,9 +2141,19 @@ lab("lenz","只在回程踩煞車",
     loop(290,108,113,94,10,k?gold:dim);
     P([[295,155],[295,202],[401,202],[401,155]],steel);L(326,202,369,202,bg,6);L(326,202,369,m?202:179,mint,3);
     if(k){A(a+54,65,a+54+k*50,65,red,4);W(273,108,(k>0)!==!!s?"S":"N",gold);}
+    // Positive flux passes through the coil to the right. Report the
+    // most recent stroke, never imply a stationary magnet sustains current.
+    if(h!==2){
+      const sign=(x?1:-1)*(s?-1:1),loaded=x?!!h:!!(z&2);
+      R(62,9,353,31,bg,steel,7);
+      W(119,24,x?"→":"←",ink,21);
+      W(201,24,sign>0?"ΔΦ +":"ΔΦ −",blue,17);
+      W(285,24,sign>0?"ε −":"ε +",gold,17);
+      W(365,24,loaded?sign>0?"I −":"I +":"I = 0",loaded?mint:dim,17);
+    }
     R(42,172,210,39,bg,steel);
     for(const x of [326,369])socket(x,202,mint,5);
-    W(146,191,"1 "+(h===2?"–":h?"←":"0")+"      2 "+(x||h===2?"–":z&2?"→":"0"));
+    W(146,191,"F₁ "+(h===2?"–":h?"←":"0")+"   ·   F₂ "+(x||h===2?"–":z&2?"→":"0"));
     u.tap("key","線圈開關",348,202,()=>[1-m,x,0,z,h,s]);
     u.tap("flip","翻轉磁鐵",a+52,150,x?null:()=>[m,0,0,0,2,1-s]);
     u.drag("magnet","推拉磁鐵",a+52,108,t=>{
@@ -1879,14 +2170,17 @@ lab("ac-generator","在轉子上裝感測器",
   [0,-1,-1],[["rotor",120,40],["volts"],["rotor",40,120],["mag"]],([d,a,b],u)=>{
     const point=(k,r=80)=>at(120,120,r,-deg(k));
     R(7,50,19,140,red);R(214,50,19,140,blue);
-    W(16,120,"N",bg,14);W(224,120,"S",bg,14);
+    W(16,35,"N",red,16);W(224,35,"S",blue,16);
     for(let j=0;j<5;j++)A(30,62+j*29,210,62+j*29,steel);
     C(120,120,80,"none",dim);L(...point(d+90,64),...point(d-90,64),gold,6);
     for(let n=0;n<24;n++)L(...point(15*n,76),...point(15*n,n%6?81:86),dim,1);
     for(const s of [-1,1])socket(...point(d+s*90,64),gold,6);
     C(120,120,7,steel,dim);
     A(120,120,...point(d,62),mint,4);
-    for(const [k,c] of [[a,red],[b,blue]])if(k>=0)C(...point(k,97),6,c);
+    // The two sensors can occupy the same angle. Use concentric
+    // indicators rather than painting the later marker over the first.
+    if(a>=0)C(...point(a,105),5.5,red,bg,1);
+    if(b>=0)C(...point(b,105),a===b?8:6,"none",blue,3);
     const v=k=>Math.sin(deg(k)),q=k=>Math.cos(deg(k));
     for(const [fn,c,y,txt] of [[v,red,64,"U"],[q,blue,174,"Φ"]]){
       W(249,y,txt,c);L(273,y,451,y,steel);P(path(60,t=>[273+178*t,y-36*fn(360*t)]),c,3);
@@ -1897,15 +2191,21 @@ lab("ac-generator","在轉子上裝感測器",
         L(u,y-42,u,y+42,c,1.5,true);
         C(u,y-36*fn(pin),8,"none",c,2);
       }
+      if(txt==="Φ"){
+        // Tangent to Φ, with angular advance measured counterclockwise.
+        const tangent=k=>[273+178*k/360,y-36*(q(d)-v(d)*deg(k-d))];
+        L(...tangent(Math.max(0,d-35)),...tangent(Math.min(360,d+35)),violet,2.5);
+      }
       C(273+178*d/360,y-36*fn(d),5,gold);
     }
     u.drag("rotor","旋轉面積向量",...point(d),(x,y)=>[(Math.round(Math.atan2(120-y,x-120)*12/Math.PI)*15+360)%360,a,b]);
-    u.btn("volts","裝電壓標記",()=>[d,d,b]);u.btn("mag","裝磁通標記",()=>[d,a,d]);
+    u.tap("volts","裝電壓標記",250,32,()=>[d,d,b]);
+    u.tap("mag","裝磁通標記",250,142,()=>[d,a,d]);
     return [a>=0&&b>=0&&v(a)>.99&&q(b)<-.99,d+"°    U/Uₘ = "+f(v(d))+"    Φ/Φₘ = "+f(q(d)),"沿逆時針找藍線下降最快的點，再找它的谷底。"];
   });
 
 lab("transformer","雙電壓繞組抽頭",
-  "一次側 240 匝接 24 V 交流電。沿兩排接點移動插頭，讓 A、B 分別得到 6 V 和 9 V。確認兩插頭之間的電壓。",
+  "一次側 240 匝接 24 V 交流電。把兩燈各自的電壓讀數相加，要得到 15 V，B 比 A 高 3 V。可分開移插頭，或拖右側連桿讓兩支一起動。",
   "同一鐵心上每匝的感應電壓相同。兩燈接在同相繞組，共用零端。跨接兩個插頭，量到的是中間那段繞組的電壓。",
   [2,7,0],[["outA",316,111],["outB",409,73]],([a,b,h],u)=>{
     const y=j=>187-19*j,V=1.5*Math.abs(a-b);
@@ -1915,7 +2215,7 @@ lab("transformer","雙電壓繞組抽頭",
       L(u,182,u+136,182,steel,3);
     }
     for(const x of [64,202])L(x,36,x,181,steel,9);
-    for(let j=0;j<12;j++)R(41,37+j*12,46,10,"none",gold);
+    for(let j=0;j<16;j++)R(41,36+j*9.5,46,7,"none",gold);
     for(let j=0;j<8;j++)R(179,y(j)-16,46,13,"none",blue);
     W(73,215,"24 V ∿");W(133,111,"240");
     for(let j=0;j<=8;j++){
@@ -1934,6 +2234,17 @@ lab("transformer","雙電壓繞組抽頭",
       P([[332,y(a)],[362,y(a)],[362,y(b)],[394,y(b)]],mint,3);
       if(lo!==hi)L(233,lo,233,hi,mint,4);
       W(363,215,V+" V",mint);
+    }
+    if(u.final){
+      // The linkage changes both tap voltages by the same increment.
+      // At either end stop, never let one plug slide past the other.
+      const mid=y((a+b)/2);
+      P([[433,y(a)],[457,y(a)],[457,y(b)],[433,y(b)]],violet,3);
+      C(457,mid,14,bg,violet,2);
+      if(Math.abs(a-b)<8)u.drag("tie","連動兩個抽頭",457,mid,(_,t)=>{
+        const z=rnd((mid-t)/19,-Math.min(a,b),8-Math.max(a,b));
+        return [a+z,b+z,h];
+      });
     }
     return [h&&a===4&&b===6,"A  "+a*15+" → "+a*1.5+" V    B  "+b*15+" → "+b*1.5+" V"+(h?"    UAB = "+V+" V":""),
       V===3?"相差 3 V 的接法很多。兩燈各自對零端是多少伏特？":
@@ -2075,18 +2386,28 @@ lab("ampere-force","鬆開夾具也不翻轉的導線",
   });
 
 lab("motional-emf","往返都替同一端送電",
-  "導棒在 0.5 T 磁區中等速往返各一次。每趟開始前可在區外切換接線，讓兩趟都向負載送出 +0.2 V。",
+  "導棒在 0.5 T 磁區中等速往返各一次。調速後沿軌道拖動金色導棒到對面。每趟開始前可在區外切換接線，讓兩趟都向負載送出 +0.2 V。",
   "動生電動勢的方向隨速度反轉。回程交換負載接線，便可讓負載兩端的極性保持一致。",
-  [0,1,1,0,0],[["speed",337,206],["go"],["swap"],["go"]],([n,s,v,a,b],u)=>{
+  [0,1,1,0,0],[["speed",337,206],["traverse",407,98],["swap"],["traverse",156,98]],([n,s,v,a,b],u)=>{
     const x=n===1?407:156,e=(n===1?-1:1)*s*v*.1;
     for(let i=0;i<5;i++)for(let j=0;j<2;j++)mark(181+49*i,77+j*43,-1,blue);
-    P([[426,45],[68,45],[68,151],[426,151]],dim,4);part(68,99,"R",s>0?gold:violet);
+    // Fixed reference at the load. Swapping the leads changes which
+    // rail drives the red terminal, never the motional EMF in the bar.
+    for(const d of [-1,1]){
+      const y=98+d*53,y2=98+d*s*53;
+      L(145,y,426,y,dim,4);L(68,y,68,99,dim,3);
+      const c=d<0?red:blue;
+      L(68,y,145,y2,bg,7);L(68,y,145,y2,c,3);
+      socket(68,y,c,5);W(39,y,d<0?"+":"−",c,18);
+    }
+    part(68,99,"R",s>0?gold:violet,47);
     for(const h of [45,151]){
       for(const t of [145,418])R(t-5,h-9,10,18,steel,dim);
       R(x-12,h-8,24,16,bg,gold);
     }
     L(x,37,x,159,gold,8);W(279,24,"ℓ = 0.20 m");
-    A(265,98,n===1?207:323,98,mint,4);W(127,98,s>0?"+":"−",red);
+    A(265,98,265+(n===1?-1:1)*(23+15*v),98,mint,4);
+    C(n===1?156:407,98,17,"none",mint,2.5);
     for(let j=0;j<3;j++)L(238+99*j,196,238+99*j,216,dim,2);
     for(const [i,q] of [a,b].entries()){
       const u=174+126*i;
@@ -2097,8 +2418,13 @@ lab("motional-emf","往返都替同一端送電",
     L(238,206,436,206);W(159,206,v+" m/s");
     u.drag("speed","行進速率",139+99*v,206,p=>[n,s,rnd((p-139)/99,1,3),a,b]);
     u.tap("swap","對調引線",68,177,()=>[n,-s,v,a,b]);
-    u.btn("go",n===1?"走回程":"走去程",()=>n===1?[2,s,v,a,e]:[1,s,v,e,0]);
-    return [n===2&&a===.2&&b===.2,"→  "+f(a)+" V     ←  "+f(b)+" V     ·    "+f(e)+" V",n===1?"先想速度換向後，哪一端會累積正電荷。":"先用 Bℓv 算出每趟需要的速率。"];
+    const cross=()=>n===1?[2,s,v,a,e]:[1,s,v,e,0];
+    u.legacy("go",n===1?"走回程":"走去程",cross,"btn");
+    // The regulator fixes the speed. Fingers control the rail travel,
+    // so a slow swipe has identical physics to keyboard or touch input.
+    u.drag("traverse",n===1?"拖動導棒回程":"拖動導棒去程",x,98,(p,t)=>
+      (n===1?p<=190:p>=373)&&Math.abs(t-98)<=66?cross():[n,s,v,a,b]);
+    return [n===2&&a===.2&&b===.2,"→  "+f(a)+" V     ←  "+f(b)+" V     ·    "+v+" m/s",n===1?"先想速度換向後，哪一端會累積正電荷。":"先用 Bℓv 算出每趟需要的速率。"];
   });
 
 lab("rail-rods","讓磁通量一路保持不變",
@@ -2166,7 +2492,7 @@ lab("rail-rods","讓磁通量一路保持不變",
   });
 
 lab("coil-torque","彈簧指針的 60 度刻線",
-  "拖動線圈法線，切換電流，讓磁力矩與回復力矩在 60° 抵銷。放手驗證。每度回復力矩為 0.05 mN·m。",
+  "拖動線圈法線，切換電流，讓磁力矩與回復力矩在 60° 抵銷。按扭簧中央放手驗證。每度回復力矩為 0.05 mN·m。",
   "轉角由豎直線起算，法線與水平磁場夾角為 90° 減去轉角。因此磁力矩隨轉角餘弦減小，彈簧力矩則線性增加。",
   [15,1,0],[["amps",397,54],["turn",245,94],["release"]],([a,i,m],u)=>{
     const p=(t,r)=>at(154,146,r,deg(t-90)),h=2*i*Math.cos(deg(a)),k=.05*a;
@@ -2190,26 +2516,27 @@ lab("coil-torque","彈簧指針的 60 度刻線",
       if(2*i*Math.cos(deg(mid))>.05*mid)lo=mid;else hi=mid;
     }
     if(m){
-      P(path(32,t=>p(a+(lo-a)*t,74)),violet,2,true);
+      P(path(32,t=>p(a+(lo-a)*t,74)),violet,2);
       A(154,146,...p(lo,78),violet,4);
     }
     W(386,182,"mN·m",dim);W(77,194,a+"°",mint);
+    if(m)W(386,214,"θ → "+f(lo,1)+"°",violet,17);
     u.drag("turn","轉動法線",...p(a,105),(x,y)=>[5*rnd(Math.atan2(x-154,146-y)*36/Math.PI,0,18),i,0]);
-    u.drag("amps","切換線圈電流",317+41*(i-1),54,x=>[a,1+rnd((x-317)/41,0,3),0]);u.btn("release","放手檢驗",()=>[a,i,1]);
+    u.drag("amps","切換線圈電流",317+41*(i-1),54,x=>[a,1+rnd((x-317)/41,0,3),0]);u.tap("release","放手檢驗",154,146,()=>[a,i,1]);
     return [!!m&&a===60&&Math.abs(h-k)<.02,"τB = "+f(h)+"    τs = "+f(k)+" mN·m"+(m?"   θ → "+f(lo,1)+"°":""),
       m?"紫色箭頭是放手後的穩定角度，和你扶住的角度差多少？":
       "在目標角度比較兩色長條，先辨認哪個力矩隨電流改變。"];
   });
 
 lab("hall-effect","消掉霍爾電表的零偏",
-  "同一片材料寬 2 cm，磁場 0.20 T。調零偏使讀數對稱。沿電流軸拖出載子的漂移速度，使橫向電力和磁力平衡。向右為正。",
+  "同一片材料寬 2 cm，磁場 0.20 T。調零偏使讀數對稱。沿電流軸拖出載子的漂移速度，使橫向電力和磁力平衡。漂移向右為正，表下有號尺的右側表示向上的分量。",
   "零偏不隨磁場反轉，扣掉兩筆的平均值後，霍爾電壓是正負 8 mV。磁場朝外時下緣電位較高，符合正載子向右漂移。",
   [1,0,0,0,0],[["null",312,205],["drift",208,110]],([s,a,b,c,q],u)=>{
     const v=3+s*8,x=a-c,y=b-c,cal=!!a&&!!b&&x===-y;
     P([[23,111],[38,111],[38,164],[23,164]],dim,3);
     R(37,79,11,63,steel,gold);
     R(256,79,11,63,steel,gold);
-    R(48,74,208,72,"#1b3452",blue);A(72,111,222,111,gold,4);
+    R(48,74,208,72,"#1b3452",blue);A(72,u.final?100:111,222,u.final?100:111,gold,3.5);
     W(47,39,"+I →",gold);W(177,39,"B",blue);mark(101,39,s);
     L(252,74,299,74,dim);L(252,146,299,146,red);
     W(311,74,"−",ink);W(311,146,"+",red);
@@ -2217,7 +2544,7 @@ lab("hall-effect","消掉霍爾電表的零偏",
     socket(280,74,dim,5);socket(280,146,red,5);
     for(const y of [42,137])for(const x of [333,450])C(x,y,3,dim);
     dial(385,106,(v-c)/17,(v-c)+" mV");
-    if(u.final)ticks(54,119,250,119,28,7);
+    if(u.final)ticks(54,121,250,121,28,7);
     if(u.final)u.drag("drift","載子漂移速度",152+7*q,110,z=>[s,a,b,c,rnd((z-152)/7,-14,14)]);
     if(q)for(let j=0;j<4;j++)for(const h of [-1,1])
       W(85+j*43,110+h*25,h*s*q>0?"+":"−",h*s*q>0?red:blue);
@@ -2227,10 +2554,17 @@ lab("hall-effect","消掉霍爾電表的零偏",
       for(let j=-6;j<=6;j++)L(240+24*j,199,240+24*j,211,dim);
       u.drag("null","扣除零偏",240+24*c,205,t=>[s,a,b,rnd((t-240)/24,-6,6),0]);
       if(q)A(152,110,152+7*q,110,mint,4);
-      W(149,168,"v = "+q/4+" m/s",mint,14);
+      W(149,168,"v = "+q/4+" m/s",mint,16);
+      // Vertical forces per unit positive charge. The electric and
+      // magnetic terms point in opposite directions at equilibrium.
+      for(const [y,label,value,col]of [[161,"E",s*8+3-c,blue],[181,"−vB",-s*q,mint]]){
+        W(278,y,label,col,14);L(303,y,452,y,steel,2);
+        L(378,y-5,378,y+5,dim,1.5);
+        if(value)A(378,y,378+4*value,y,col,2.5);
+      }
     }else{
       W(240,200,"+B  "+(a?a+" mV":"—")+"    −B  "+(b?b+" mV":"—"));
-      u.btn("sample","取原始值",()=>s>0?[s,v,b,c,q]:[s,a,v,c,q]);
+      u.tap("sample","取原始值",391,185,()=>s>0?[s,v,b,c,q]:[s,a,v,c,q]);
     }
     const field=(v-c)*.05,magnetic=s*q*.05;
     return [cal&&Math.abs(field-magnetic)<1e-5,"+B  "+(a?x:"–")+"   −B  "+(b?y:"–")+"   Δ = "+c+" mV"+(u.final?"    E = "+f(field)+"   vB = "+f(magnetic)+" V/m":""),
@@ -2272,23 +2606,30 @@ lab("current-balance","反轉電流秤出未知安培數",
   });
 
 lab("eddy-current","渦電流緩降跑道",
-  "鋁片帶 16 J 進站。點各區換磁煞車檔位，每區可移除當下動能的 0%、25% 或 50%。拖鋁片穿越跑道，讓每區吸熱不超過 6 J，出口剩 4.5 J。",
+  "鋁片帶 16 J 進站。上下拖各區的上磁極選檔，每區可移除當下動能的 0%、25% 或 50%。拖鋁片穿越跑道，讓每區吸熱不超過 6 J，出口剩 4.5 J。",
   "渦電流做負功，動能轉成熱。同一檔位在高速時移除更多能量，所以最強的煞車應避開第一區。",
-  [0,0,0,0],[["zone0"],["zone1"],["zone2"],["zone2"],["roll",457,110]],(s,u)=>{
+  [0,0,0,0],[["jaw0",95,58],["jaw1",240,58],["jaw2",385,58],["jaw2",385,80],["roll",457,110]],(s,u)=>{
     const n=s[0];let e=16,h=0;
     for(let j=0;j<3;j++){
       const x=95+145*j,a=s[j+1],q=j<n?e*a/4:0;e-=q;h=Math.max(q,h);
-      for(const [y,c,t] of [[53,red,"N"],[143,blue,"S"]]){
-        R(x-46,y,92,26,a?c:steel);W(x,y+13,t);
+      // These are calibrated magnet settings, not a universal law
+      // equating the gap itself to a fraction of kinetic energy.
+      L(x,36,x,80,steel,5);
+      for(let k=0;k<=2;k++)L(x-14,36+22*k,x+14,36+22*k,dim,2);
+      for(const [y,c,t] of [[36+22*a,red,"N"],[162-10*a,blue,"S"]]){
+        R(x-42,y-11,84,22,a?c:steel);
+        W(x+26,y,t,a?bg:ink,16);
       }
       if(a)for(const d of [-1,1]){
         const h=111+5*d;
         P(path(24,t=>at(x+d*28,h,10,t*tau)),steel,2);
         A(x+d*28-3,h+10*d,x+d*28+5,h+10*d,j<n&&q?gold:dim,1.5);
       }
-      bar(x-44,181,88,q/8,q>6?red:gold);
-      W(x,28,a*25+"%",gold);W(x,201,j<n?f(q,3)+" J":"–",q>6?red:mint);
-      u.tap("zone"+j,"B"+(j+1),x,111,()=>s.map((v,l)=>l===j+1&&j>=n?(v+1)%3:v));
+      bar(x-44,184,88,q/8,q>6?red:gold);
+      W(x-50,20,a*25+"%",gold,15);W(x,205,j<n?f(q,3)+" J":"–",q>6?red:mint);
+      u.legacy("zone"+j,"B"+(j+1),()=>s.map((v,l)=>l===j+1&&j>=n?(v+1)%3:v),"tap");
+      if(j>=n)u.drag("jaw"+j,"B"+(j+1)+" · "+a*25+"%",x,36+22*a,(_,y)=>
+        s.map((v,l)=>l===j+1?rnd((y-36)/22,0,2):v));
     }
     L(22,132,457,132,dim);R(12+n*145,90,21,39,ink);A(16+n*145,80,34+n*145,80,mint);
     for(const d of [-1,1])socket(22+145*n+8*d,133,dim,4);
@@ -2312,7 +2653,7 @@ lab("em-polarization","功率相同，波峰去了哪裡？",
     for(let d=0;d<=180;d+=5)L(...pos(d,d%15?95:90),...pos(d,100),d%15?dim:ink,1.6);
     for(const d of [0,90])L(...pos(d,-94),...pos(d,94),steel,1,true);
     W(43,23,"E "+angle(E),gold);W(53,216,"θ "+angle(a),red);
-    W(103,17,"0°",dim,14);W(248,120,"90°",dim,14);W(109,224,"180°",dim,14);
+    W(103,17,"0°",dim,14);W(248,120,"90°",dim,14);W(99,228,"180°",dim,14);
     // Preserve the actual reference orientation, including an off-centre first trial.
     if(u.phase===1){
       const [d]=u.prior[0];
@@ -2379,7 +2720,7 @@ lab("antenna-resonance","在天線上找一個安靜點",
     };
     if(harmonic)draw(1,steel,1.5);
     draw(mode,col,2.5);C(antinode,57,5,col);
-    W(75,197,(a+h)+" cm",gold,16);W(404,197,(b-h)+" cm",blue,16);
+    W(91,189,(a+h)+" cm",gold,16);W(397,189,(b-h)+" cm",blue,16);
     W(240,220,"RF   "+(h>0?"+":"")+h+" cm",gold,15);
     u.drag("endL","左臂",x,112,k=>changing(rnd((240-k)/6,8,36),b));
     u.drag("endR","右臂",y,112,k=>changing(a,rnd((k-240)/6,8,36)));
@@ -2418,8 +2759,8 @@ lab("compass-field","校正偏航的羅盤",
     for(let n=0;n<72;n++)if(n%3)L(...at(143,119,87,n*tau/72),...at(143,119,90,n*tau/72),steel,1);
     L(143,36,143,201,steel,1,true);
     L(61,119,225,119,steel,1,true);
-    W(143,224,"S",dim,14);W(34,119,"W",dim,14);
-    W(143,15,"N");W(250,119,"E");
+    W(143,228,"S",dim,14);W(34,119,"W",dim,14);
+    W(143,11,"N",ink,14);W(250,119,"E");
     if(r)for(const s of [-1,1])A(143,119,...at(143,119,74*s,angle-Math.PI/2),s>0?red:blue,6);
     C(143,119,5,ink);
     R(276,36,162,162,bg,steel,9);
@@ -2427,10 +2768,10 @@ lab("compass-field","校正偏航的羅盤",
       L(285,117+18*j,429,117+18*j,j?steel:ink);
       L(357+18*j,45,357+18*j,189,j?steel:ink);
     }
-    W(357,21,"N  "+5*b+" μT",gold);W(357,216,"E  "+(-5*a)+" μT",gold);
+    W(357,18,"N  "+5*b+" μT",gold);W(357,219,"E  "+(-5*a)+" μT",gold);
     W(452,117,"E",ink);
     const sx=357-18*a,sy=117-18*b;
-    P([[357,117],[sx,117],[sx,sy]],gold,2,true);
+    P([[357,117],[sx,117],[sx,sy]],gold,2);
     if(a||b)A(357,117,sx,sy,blue,4);
     u.drag("pad","線圈磁場分量",sx,sy,(t,v)=>[rnd((357-t)/18,-4,4),rnd((117-v)/18,-4,4),h]);
     const target=Math.atan2(-15,10)*360/tau,correct=Math.abs(h-target)<=3;
@@ -2440,30 +2781,50 @@ lab("compass-field","校正偏航的羅盤",
   });
 
 lab("electromagnet","吊起鐵片的省電線圈",
-  "切換匝數、插拔鐵芯並調整電流。讓磁場達 20 mT 以上且耗電不超過 2 W，再試吊。線圈長 10 cm，示範鐵芯有效相對磁導率為 10。",
+  "沿上軌將鐵芯移入或抽離線圈，換繞組、調電流。讓磁場達 20 mT 以上且耗電不超過 2 W，再試吊。線圈長 10 cm，示範鐵芯有效相對磁導率為 10。",
   "理想長線圈磁場與磁導率、匝數及電流成正比。增加匝數雖會增加電阻，卻能用更小的電流達到門檻。",
-  [1,0,4,0],[["core"],["turns",250,138],["power",235,206],["lift"]],([n,c,j,k],u)=>{
+  [1,0,4,0],[["insert",164,25],["turns",250,168],["power",235,206],["lift"]],([n,c,j,k],u)=>{
     const i=j/10,b=4*Math.PI*.1*n*i*(c?10:1),r=2*n,w=i*i*r,ok=b>=20&&w<=2;
     R(292,39,160,109,bg,steel,12);
     for(const x of [298,446])for(const y of [45,142])C(x,y,2,dim);
-    R(88,177,166,6,steel,dim);
-    for(const x of [103,235])R(x,39,8,82,bg,dim);
-    if(c)R(90,57,163,44,dim);loop(110,79,123,77,n*5);W(169,25,n*100+"   ·   "+r+" Ω");
-    R(108,k&&b>=20?119:158,127,16,steel,ink);bar(310,93,121,b/35);W(370,62,f(b,1)+" mT",mint);W(370,126,f(w)+" W",w>2?red:ink);
+    // The core enters the centre of the vertical winding. In both
+    // views the pole face, not the side of a winding, attracts the plate.
+    W(244,22,n*100+" · "+r+" Ω",ink,16);
+    L(42,25,164,25,steel,7);
+    for(const x of [42,164])socket(x,25,dim,7);
+    const core=c?164:42;
+    R(core-13,25,26,97,dim,steel,5);
+    R(core-19,17,38,16,steel,dim,4);
+    R(112,42,104,78,"none",dim,10);
+    for(const y of [42,118])R(106,y-3,116,7,steel,dim,3);
+    for(let t=0;t<n*5;t++){
+      const y=48+t*63/(n*5-1);
+      L(110,y,218,y+3,gold,n===4?1.9:2.5);
+    }
+    const lifted=k&&b>=20;
+    R(99,lifted?122:139,130,10,steel,lifted?w>2?red:mint:ink,4);
+    if(lifted)for(const x of [84,244])A(x,145,x,125,mint,2.5);
+    bar(310,93,121,b/35);W(370,62,f(b,1)+" mT",mint);W(370,126,f(w)+" W",w>2?red:ink);
     ticks(95,206,410,206,9,3);
     ticks(310,104,431,104,7,2);
     L(310+121*20/35,82,310+121*20/35,102,gold,2);
     L(95,206,410,206);W(51,206,i+" A",gold);
-    u.tap("core","插拔鐵芯",65,79,()=>[n,1-c,j,0]);
+    u.legacy("core","插拔鐵芯",()=>[n,1-c,j,0],"tap");
+    u.drag("insert","鐵芯滑座",core,25,(x,y)=>{
+      if(Math.abs(y-25)>40||Math.abs(x-(c?42:164))>42)return [n,c,j,k];
+      return [n,1-c,j,0];
+    });
     for(let m=1;m<=4;m++){
       const x=47+50*m;
-      if(m===n)L(x,116,x,138,blue,3);
-      socket(x,138,steel,6);
-      C(x,138,4,m===n?gold:dim);
+      if(m===n)L(x,153,x,167,blue,3);
+      socket(x,168,steel,6);
+      C(x,168,4,m===n?gold:dim);
     }
-    u.drag("turns","換繞組",47+50*n,138,x=>[rnd((x-47)/50,1,4),c,j,0]);
+    u.drag("turns","換繞組",47+50*n,168,x=>[rnd((x-47)/50,1,4),c,j,0]);
     u.drag("power","勵磁電流",60+j*35,206,t=>[n,c,rnd((t-60)/35,1,10),0]);
-    u.btn("lift","試吊",()=>[n,c,j,1]);
+    R(306,155,130,36,bg,k?lifted&&ok?mint:red:steel,9);
+    W(351,173,k?lifted?w>2?"P > 2 W":"↑":"—":"↑ ?",k?lifted&&ok?mint:red:ink,16);
+    u.tap("lift","試吊",408,173,()=>[n,c,j,1]);
     return [!!k&&ok,"B = "+f(b)+" mT    P = "+f(w)+" W",b<20?"插入鐵芯或增加安匝數，觀察磁場。":"比較 I²R，嘗試以較小的電流取代部分耗電。"];
   });
 
@@ -2545,12 +2906,21 @@ lab("tangent-galvanometer","遮住磁針，預報北端的方位",
     R(x(q)-6,42,12,15,gold,bg,2);socket(174,135,ink);
     if(u.phase===1){
       // Four fixed test currents also allow a return to the first observation.
-      [50,75,100,150].forEach((i,j)=>{
+      const currents=[50,75,100,150];
+      const live=25+82*currents.indexOf(I);
+      P([[64,184],[64,196],[live,196],[live,218]],red,2.5);
+      currents.forEach((i,j)=>{
         const x=25+82*j;
         R(x-14,205,73,27,i===I?steel:bg,i===I?mint:dim,5);
         socket(x,218,i===I?mint:dim);
         W(x+35,218,i,i===I?mint:ink);
-        u.tap("jack"+i,current(i),x,218,()=>[i,i/5,0]);
+        u.legacy("jack"+i,current(i),()=>[i,i/5,0],"tap");
+      });
+      u.drag("plug","校正電流插頭",live,218,(x,y)=>{
+        const j=currents.findIndex((_,n)=>Math.hypot(x-25-82*n,y-218)<=30);
+        if(j<0)return [I,m,test];
+        const i=currents[j];
+        return [i,i/5,0];
       });
     }else W(174,221,"θ* = "+angle(q),gold);
     R(348,13,119,214,bg,steel,9);
@@ -2577,7 +2947,7 @@ lab("tangent-galvanometer","遮住磁針，預報北端的方位",
   });
 
 lab("cyclotron-frequency","替離子守住加速相位",
-  "正離子的迴旋週期是 8 μs。調交流週期和起始極性，再注入離子。讓三次跨隙的動能增量都等於 1 格。",
+  "對照剛才第二次只加半格的波形。調交流週期和起始極性，讓反向跨隙時也遇到最強的加速電場，再注入離子，三次都要增加 1 格。",
   "非相對論下迴旋週期不隨速率改變。每過半圈電場反向，正電荷每次穿越間隙都獲得能量。",
   [12,-1,0],[["rf",363,194],["launch"]],([p,s,launched],u)=>{
     // Ideal thin gap. Each crossing contributes qU, signed by the travel direction.
@@ -2591,7 +2961,12 @@ lab("cyclotron-frequency","替離子守住加速相位",
     }
     R(257,38,201,105,"none",steel,9);
     for(const val of [1,-1])L(268,y(val),450,y(val),steel,1,true);
-    L(269,91,451,91,dim);P(path(90,t=>[x(8*t),y(v(8*t))]),mint,3);
+    L(269,91,451,91,dim);
+    if(u.final){
+      const [last,sign]=u.prior[1]||[6,1];
+      P(path(90,t=>[x(8*t),y(sign*Math.cos(8*t*tau/last))]),violet,1.8);
+    }
+    P(path(90,t=>[x(8*t),y(v(8*t))]),mint,3);
     let K=.5,b=70;
     for(let j=0;j<3;j++){
       const sign=(-1)**j,t=4*j,w=sign*v(t),c=w>.999?mint:w<0?red:gold;
@@ -2610,8 +2985,11 @@ lab("cyclotron-frequency","替離子守住加速相位",
     L(275,194,451,194);for(let j=0;j<=8;j++)L(275+22*j,188,275+22*j,200,dim);
     W(363,223,p+" μs");
     u.drag("rf","交流週期",275+22*(p-4),194,x=>[rnd((x-275)/22+4,4,12),s,0]);
-    u.btn("phase","交換起始極性",()=>[p,-s,0]);
-    u.btn("launch","注入離子",launched?null:()=>[p,s,1]);
+    R(92,14,62,14,bg,steel,5);
+    for(const d of [-1,1])C(123+d*23,21,4,d*s>0?blue:red);
+    u.tap("phase","交換起始極性",123,21,()=>[p,-s,0]);
+    P([[28,45],[28,70],[103,70]],gold,2.5);
+    u.tap("launch","注入離子",28,45,launched?null:()=>[p,s,1]);
     return [energy.length===3&&K>3.499,"T = "+p+" μs    E₀ "+(s>0?"→":"←")+"    K  "+[.5,...energy].map(z=>f(z)).join(" → "),
       launched&&!energy.length?"第一次的電場和離子運動方向相反，離子沒能穿過間隙。":
       "三個圓點依序是離子向右、向左、再向右時的電場。比較動能增加多少。"];
@@ -2632,9 +3010,14 @@ lab("mutual-induction","一個電流峰，兩段感應電壓",
     if(u.final)L(45,127,231,127,red,2,true);
     P([[45,205],[x,y],[231,205]],gold,3);
     W(140,226,"Δt  "+f(t)+" s  /  "+f(3-t)+" s",ink,14);
-    W(356,114,"M = "+m+" mH",blue,15);
-    const mid=266+31*d,Y=v=>177-43*v/Math.max(12,Math.abs(a),Math.abs(b));
+    const full=Math.max(12,Math.abs(a),Math.abs(b));
+    W(309,113,"M = "+m+" mH",blue,15);W(416,113,"±"+f(full,1)+" mV",dim,14);
+    const mid=266+31*d,Y=v=>177-43*v/full;
     R(257,125,205,104,"none",steel);
+    // Both rectangles have the same volt-second area. The labelled
+    // vertical range scales them together, including off-limit trials.
+    R(266,177,mid-266,Y(a)-177,"#efb95942","none",0);
+    R(mid,Y(b),452-mid,177-Y(b),"#50eed135","none",0);
     for(let n=1;n<6;n++)L(266+31*n,126,266+31*n,228,steel,1,true);
     L(266,177,452,177,dim);P([[266,177],[266,Y(a)],[mid,Y(a)],[mid,Y(b)],[452,Y(b)],[452,177]],mint,3);
     u.drag("peak","三角波頂點",x,y,(p,q)=>[rnd((p-45)/31,1,5),rnd((205-q)/19.5,1,8),m]);
@@ -2692,8 +3075,8 @@ lab("solenoid-field","不拆外殼量線圈長度",
     const dark=log.flatMap((v,j)=>v&2?[j-20]:[]),n=log.filter(v=>v&1).length;
     const lo=dark[0],hi=dark.at(-1),m=dark.length>1?(raw(hi,0)-raw(lo,0))/(hi-lo):0;
     const ref=x=>raw(lo,0)+(x-lo)*m;
-    const X=x=>240+10*x,Y=v=>128-v;
-    cart(40,24,440,128);
+    const X=x=>240+10*x,Y=v=>120-v;
+    cart(40,20,440,120);
     for(let j=0;j<=100;j+=50)W(19,Y(j),j,dim,14);
     R(40,148,400,42,steel,dim);L(40,174,440,174,ink,1,true);
     for(let j=-20;j<=20;j+=5){L(X(j),183,X(j),195);W(X(j),214,j+"",dim,14);}
@@ -2706,6 +3089,7 @@ lab("solenoid-field","不拆外殼量線圈長度",
       const x=j-20;
       if(bits&1){
         const v=raw(x,1)-(u.final?ref(x):0);
+        if(u.final&&Math.abs(v-B(x,h,r))>2)L(X(x),Y(v),X(x),Y(B(x,h,r)),steel,2);
         C(X(x),Y(v),3,mint);
         sum+=(v-B(x,h,r))**2;
       }
@@ -2732,11 +3116,30 @@ lab("solenoid-field","不拆外殼量線圈長度",
   });
 
 lab("em-spectrum","替觀測站開兩扇頻窗",
-  "拖動帶通濾波器的低、高頻邊界，再點選一個陷波頻率。收下波長 1 m 和 0.5 m 的兩個訊號，排除其他三個頻道。",
-  "波長與頻率成反比。目標訊號之間還有第三個頻道，光調整兩端無法排除，須額外在中間阻斷。",
-  [1,9,0],[["low",144,185],["high",288,185],["notch2"]],([a,b,k],u)=>{
+  "收下波長 1 m 和 0.5 m 的兩個訊號，排除其他三個頻道。調整通帶兩端，再伸縮上方陷波支管，長度要等於干擾波長的四分之一。",
+  "理想模型中，陷波支管只抑制對應的頻道。400 MHz 對應 75 cm，四分之一波長是 18.75 cm。只縮通帶會連帶排除要收的訊號。",
+  [1,9,0],[["low",144,185],["high",288,185],["stub",305,22]],([a,b,k],u)=>{
     const x=v=>48+48*(v-1),freq=[2,3,4,6,8],active=freq.filter(z=>z>=a&&z<=b&&z!==k);
-    R(29,33,423,130,bg,steel,9);
+    // A selectable quarter-wave trap. This ideal filter models only
+    // the fundamental notch, with the same three legacy resonances.
+    const stubs=[0,6,4,3],pos=z=>z?50+1020/z:50;
+    if(u.final||k){
+      L(50,22,390,22,steel,4);
+      L(50,22,pos(k),22,gold,5);
+      for(const z of stubs){
+        const a=pos(z);
+        socket(a,22,z===k?gold:dim,5);
+        const label=z?f(75/z):"OFF";
+        R(a+19,9,48,24,bg);
+        W(a+43,21,label,z===k?gold:dim,15);
+      }
+      R(115,9,56,24,bg);W(143,21,"ℓ / cm",ink,15);
+      u.drag("stub","四分之一波長陷波支管",pos(k),22,(t,v)=>{
+        const z=stubs.find(z=>Math.hypot(pos(z)-t,22-v)<=39);
+        return [a,b,z??k];
+      });
+    }
+    R(29,35,423,128,bg,steel,9);
     R(x(a),39,x(b)-x(a),117,"#15363d");L(47,156,435,156);
     for(let n=1;n<=9;n++)L(x(n),38,x(n),156,steel,1,true);
     for(const z of [a,b])L(x(z),38,x(z),185,gold,2);
@@ -2746,14 +3149,14 @@ lab("em-spectrum","替觀測站開兩扇頻窗",
       const h=[72,42,90,55,76][j];R(x(z)-9,156-h,18,h,active.includes(z)?mint:dim);
       R(x(z)-16,128-h,32,18,bg);
       W(x(z),137-h,z*100+"",ink,14);
-      if(j>0&&j<4)u.tap("notch"+j,z*100+" MHz",x(z),23,()=>[a,b,k===z?0:z]);
-      if(z===k)L(x(z)-12,41,x(z)+12,150,red,4);
+      if(j>0&&j<4)u.legacy("notch"+j,z*100+" MHz",()=>[a,b,k===z?0:z],"tap");
+      if(z===k)L(x(z)-12,156-h,x(z)+12,150,red,4);
     });
     W(240,216,"MHz",gold);
     W(48,216,"100",dim,13);W(432,216,"900",dim,13);
     u.drag("low","最低頻率",x(a),185,t=>[rnd((t-48)/48+1,1,b-1),b,k]);
     u.drag("high","最高頻率",x(b),185,t=>[a,rnd((t-48)/48+1,a+1,9),k]);
-    return [active.join()==="3,6",a*100+"–"+b*100+" MHz    × "+(k?k*100:"–")+" MHz   ·   "+active.length+"/5","先以光速除以波長換成頻率，再找出夾在中間的干擾。"];
+    return [active.join()==="3,6",a*100+"–"+b*100+" MHz    × "+(k?k*100:"–")+" MHz   ·   "+active.length+"/5"+(k?" · ℓ = "+f(75/k)+" cm":""),"先以光速除以波長換成頻率，再找出夾在中間的干擾。"];
   });
 
 // Shared by the shuttered cover experiment and the full measurement.
@@ -2766,7 +3169,7 @@ function photocurrent(j,v,flux=1){
 kit.studio.photocurrent=photocurrent;
 
 lab("photoelectric","三束光的雙重截止",
-  "B、C 的光子能量分別是 3.0、3.6 eV。沿用掃描紀錄，找出兩管各自從有電流到零的相鄰兩格，再調整逸出功估值。此金屬的逸出功是 0.1 eV 的整數倍。",
+  "沿用兩管的實測點，找出各自從有電流到零的相鄰兩格。拖逸出功尺，讓兩管的金色預測記號都對準第一個零點。逸出功是 0.1 eV 的整數倍。",
   "A 的光子能量低於逸出功。B 與 C 各用光子能量扣掉剛截止時的最大動能，得到相同的 2.1 eV。電流取決於能抵達集電板的電子比例。",
   [18,1<<18,-1,28],[["bias",192,207],["scan"],["bias",300,207],["scan"],["bias",318,207],["scan"],["guess",258,37]],([v,mask,pick,guess],u)=>{
     // All energies and retarding voltages are stored in tenths. Normal kinetic
@@ -2783,7 +3186,35 @@ lab("photoelectric","三束光的雙重截止",
       if(j)pairs.push(ready);
       if(u.final&&!j)continue;
       const pair=(lo<0?"?":f(lo/10))+" / "+(hi>18?"?":f(hi/10));
-      W(46,y,name+"  "+(energy/10).toFixed(1)+" eV",c,14);
+      if(u.final){
+        // Each scan is an observed point, never an interpolated response.
+        // The two gold cursors use the learner's proposed work function;
+        // neither unmeasured currents nor the actual cutoffs are exposed.
+        const X=q=>48+18*q,Y=amps=>y+17-35*amps/100;
+        R(39,y-24,342,48,bg,steel,6);
+        for(let q=0;q<=18;q+=3)L(X(q),y-19,X(q),y+18,steel,1);
+        W(18,y-14,"100",dim,14);W(18,y+14,"0",dim,14);
+        L(X(0),Y(0),X(18),Y(0),dim,1.5);
+        if(lo>=0&&hi<=18)R(X(lo),y-19,X(hi)-X(lo),37,ready?"#53dfb336":"#536a853e","none",0);
+        const pred=Math.max(0,energy-guess);
+        if(pred<=18){
+          L(X(pred),y-20,X(pred),y+19,gold,2.5);
+          P([[X(pred)-5,y-19],[X(pred)+5,y-19],[X(pred),y-12]],gold,1,gold,true);
+        }else A(351,y-7,375,y-7,gold,2.5);
+        L(X(v),y-19,X(v),y+18,dim,1,true);
+        for(let q=0;q<=18;q++)if(mask&(1<<q)){
+          const amps=photocurrent(j,q),x=X(q),h=Y(amps);
+          if(amps)L(x,h,x,Y(0),c,1.4);
+          if(q===v)C(x,h,6.6,bg,ink,1.5);
+          C(x,h,4,amps?c:bg,amps?bg:mint,amps?1:2);
+        }
+        W(429,y-19,name+" "+(energy/10).toFixed(1)+" eV",c,15);
+        W(429,y,seen?f(i,1)+" nA":"—",seen?ink:dim,15);
+        W(429,y+19,pair+" V",ready?mint:c,14);
+        readings.push(name+" "+(energy/10).toFixed(1)+" eV  "+(seen?f(i,1)+" nA":"—")+" ["+pair+" V]");
+        continue;
+      }
+      W(46,y,name+"  "+(energy/10).toFixed(1)+" eV",c,15);
       R(100,y-22,145,44,bg,dim,12);R(119,y-15,6,30,c);R(220,y-15,6,30,gold);
       for(const a of [122,223]){
         L(a,y+15,a,y+23,dim,2);
@@ -2809,19 +3240,27 @@ lab("photoelectric","三束光的雙重截止",
       }else if(stop){
         for(let k=0;k<5;k++){
           // Accelerated flight along the plate normal, each duration normalized.
-          const t=(u.t+.21*k)%1,K=stop*(k+.95)/5,r=v/K;
+          const t=(u.t+.21*k)%1,K=stop*(1-.2*k),r=v/K;
           const s=t/(1+Math.sqrt(Math.max(0,1-r)));
           const frac=r>=1?4*t*(1-t)/r:2*s-r*s*s;
-          C(129+87*frac,y-12+k*6,2.4,mint);
+          const h=y-12+k*6;
+          // A contact at zero speed carries no current. A short arrow
+          // makes a reflected electron readable in a stationary frame.
+          if(r>=1){
+            const end=129+87/r;
+            L(129,h,end,h,"#a8864669",1.2);
+            if(k===0||k===4)A(end,h,Math.max(129,end-12),h,gold,1.7);
+          }else L(129,h,216,h,"#61dac64c",1.2);
+          C(129+87*frac,h,2.6,r>=1?gold:mint);
         }
       }
-      W(299,y-2,seen?f(i,1)+" nA":"—",seen?ink:dim,14);
+      W(299,y-2,seen?f(i,1)+" nA":"—",seen?ink:dim,16);
       if(u.phase&&j)W(408,y,pair+" V",ready?mint:c,14);
       if(seen)measured[j]=i;
       readings.push(name+" "+(energy/10).toFixed(1)+" eV  "+(seen?f(i,1)+" nA":"—")+(u.phase&&j?" ["+pair+" V]":""));
     }
     if(u.final){
-      W(70,37,"φ ≈ "+f(guess/10)+" eV",gold);
+      W(59,37,"φ ≈ "+f(guess/10)+" eV",gold,16);
       L(130,37,418,37,steel,5);
       for(let j=13;j<=31;j++)L(16*j-78,30,16*j-78,44,dim);
       u.drag("guess","估計逸出功",16*guess-78,37,x=>[v,mask,pick,rnd((x+78)/16,13,31)]);
@@ -2841,15 +3280,18 @@ lab("photoelectric","三束光的雙重截止",
     const reading=feedback+(v/10).toFixed(1)+" V · "+readings.join(" · ")+(u.final?" · φ ≈ "+f(guess/10)+" eV":"");
     return [pairs.every(Boolean)&&guess===21,reading,pairs.every(Boolean)?
       "把每束光的光子能量減去電子剛好被擋住時需要的能量。兩者應該一致。":
-      "每列斜線兩側是有電流的最高電壓與零電流的最低電壓。讓兩者只差 0.1 V。"];
+      "實心點表示有電流，空心圈表示零電流。掃描兩點間的空格，讓最後有電流和最先歸零的電壓只差 0.1 V。"];
   });
 
 lab("halflife","把衰變曲線摺半",
   "保留兩尺，遮住樣品記錄背景，再打開遮板。把右尺移到淨計數只剩初始八分之一的時間，讓左尺保持一半。採用無隨機誤差的期望值。",
   "固定背景不隨樣品衰變。扣除背景後，相同的時間間隔會讓剩餘數量再減半。",
-  [0,0,2,13],[["cover"],["base"],["cover"],["second",318,186]],([m,b,j,k],u)=>{
+  [0,0,2,13],[["slide",67,108],["base"],["slide",19,108],["second",318,186]],([m,b,j,k],u)=>{
     const x=t=>78+20*t,c=t=>24+(m?0:256*2**(-t/4))-b;
-    cart(78,26,410,158);P(path(72,t=>[x(16*t),158-c(16*t)*.45]),mint,3);
+    const drop="Δ₁ = "+f(c(0)-c(j),1)+"   Δ₂ = "+f(c(j)-c(k),1);
+    cart(78,26,410,158);
+    if(b)P(path(72,t=>[x(16*t),158-(c(16*t)+b)*.45]),dim,1.6);
+    P(path(72,t=>[x(16*t),158-c(16*t)*.45]),mint,3);
     ticks(78,158,398,158,16,4);
     for(const z of [64,128,192,256]){
       const y=158-.45*z;
@@ -2859,19 +3301,37 @@ lab("halflife","把衰變曲線摺半",
     }
     R(71,177,334,16,bg,steel);
     L(78,185,398,185,dim,1.5);
-    W(243,20,"N₀ = "+c(0)+"   ·   B = "+b);
+    W(127,14,"N₀ = "+c(0)+"   B = "+b,ink,15);
+    W(338,14,drop,ink,15);
+    for(const [l,r,col] of [[0,j,gold],[j,k,blue]]){
+      const y=158-.45*c(l),p=158-.45*c(r);
+      L(x(l),y,x(r),y,col,1.8,true);
+      if(p>y)L(x(r),y,x(r),p,col,2.6);
+    }
     for(const [t,h] of [[j,gold],[k,blue]]){
       L(x(t),158-c(t)*.45,x(t),185,h,2,true);C(x(t),158-c(t)*.45,5,h);W(x(t),215,t+" h",h);
     }
-    R(23,39,27,132,bg,dim);
-    R(19,42,35,13,steel,dim);
-    R(19,154,35,13,steel,dim);
-    if(!m)for(let p=0;p<4;p++)C(28+p*5,60+90*((u.t+p/4)%1),2.5,mint);
-    R(29,66,15,79,m?steel:gold);u.tap("cover","開合遮板",37,104,()=>[1-m,b,j,k]);
-    u.btn("base","記錄背景",m?()=>[m,24,j,k]:null);
+    // Slide a shield between the source and the detector. A second
+    // channel shows the raw trace while the stored background is removed.
+    R(38,44,29,117,bg,dim,9);
+    R(32,42,41,21,steel,dim);
+    R(33,149,39,15,steel,dim);
+    for(let p=0;p<4;p++){
+      const h=147-84*((u.t+p/4)%1);
+      if(!m||h>110)C(45+p*5,h,2.7,mint);
+    }
+    L(14,108,68,108,dim,3);
+    R(m?32:2,102,m?40:21,12,m?steel:gold);
+    u.drag("slide","推拉樣品遮板",m?67:19,108,(a,h)=>[Math.abs(h-108)<=42?a<37?0:a>49?1:m:m,b,j,k]);
+    u.legacy("cover","開合遮板",()=>[1-m,b,j,k],"tap");
+    const store=m?()=>[m,24,j,k]:null;
+    if(b){
+      u.legacy("base","記錄背景",store,"btn");
+      u.btn("raw","還原總計數",()=>[m,0,j,k]);
+    }else u.btn("base","記錄背景",store);
     u.drag("first","第一時間尺",x(j),185,a=>[m,b,rnd((a-78)/20,0,k-2),k]);
     u.drag("second","第二時間尺",x(k),185,a=>[m,b,j,rnd((a-78)/20,j+2,16)]);
-    return [!m&&b>0&&c(j)*2===c(0)&&c(k)*8===c(0),"B = "+b+"    N₁ = "+f(c(j),1)+"    N₂ = "+f(c(k),1),b?"比較從零到第一尺與兩尺之間的時間。":"遮板關上時只剩背景，先存下這個值。"];
+    return [!m&&b>0&&c(j)*2===c(0)&&c(k)*8===c(0),"B = "+b+"   N₀ = "+c(0)+"   N₁ = "+f(c(j),1)+"   N₂ = "+f(c(k),1)+"   ·   "+drop,b?"灰線保留總計數。比較起點到第一尺、第一尺到第二尺各經過幾次減半。":"遮板關上時只剩背景，先存下這個值。"];
   });
 
 lab("millikan","讀出油滴漏拍的一次變化",
@@ -2924,11 +3384,11 @@ lab("millikan","讀出油滴漏拍的一次變化",
       // Keep the measured originals untouched while n and the film move.
       const px=tag===1?159:320,py=tag?237-lost:153;
       for(const [i,x] of [159,320].entries()){
-        W(x,14,"200",dim,14);
+        W(x,12,"200",dim,14);
         L(x,37,x,137,steel,5);
         for(let j=0;j<=10;j++)L(x-(j%5?6:11),37+10*j,x+7,37+10*j,dim,1.6);
-        if(tag===i+1)W(x,158,voltage(lost),mint,14);
-        else if(i===0||tag)W(x,158,"100",dim,14);
+        if(tag===i+1)W(x,161,voltage(lost),mint,14);
+        else if(i===0||tag)W(x,161,"100",dim,14);
       }
       R(px-16,py-10,32,20,blue,ink,3);
       for(const d of [-1,1])L(px+12*d,py-6,px+12*d,py+6,bg,2);
@@ -2968,9 +3428,9 @@ lab("millikan","讀出油滴漏拍的一次變化",
       W(296,y,"ABCD"[j],c);W(339,y,"n="+electrons(j),c);W(413,y,voltage(j===3?v:history[j]),c);
     }
     L(287,127,455,127,steel);
-    W(145,180,"d    4 mm  →  6 mm",gold,15);
+    W(145,175,"d    4 mm  →  6 mm",gold,15);
     L(40,203,440,203,steel,6);ticks(40,203,440,203,40,4);
-    for(let i=60;i<=260;i+=40)W(40+2*(i-60),225,i,dim,14);
+    for(let i=60;i<=260;i+=40)W(40+2*(i-60),229,i,dim,14);
     R(40+2*(v-60)-6,194,12,18,gold,bg,2);
     u.drag("preset","預設板間電壓",40+2*(v-60),203,x=>{
       const next=rnd((x-40)/2+60,60,260);
@@ -2979,6 +3439,7 @@ lab("millikan","讀出油滴漏拍的一次變化",
     if(!test)u.tap("expose","開快門拍照",143,92,()=>[g,n,v,1,tag,lost]);
     return [!!test&&hit,"A "+n+" × 200 V / 4 mm · D "+(n+4)+" × "+voltage(v)+" / 6 mm · (Fₑ − W)/W "+(test?(net>0?"+":"")+f(net*100,2)+"%":"—"),
       !test?"電場強度是電壓除以板距。比較 A 與 D，要讓哪一個乘積保持不變？":
+      hit?"油滴仍在中心線附近，改變板距後的 nV/d 與原值相差不超過 2%。":
       net>0?"油滴上移，電力超過有效重量。多捕獲一個電子時，維持懸浮所需的電場強度如何變化？":"油滴下移，電力不足。板距改變後，即使 nV 相同，電力也會變。"];
   });
 
@@ -2992,7 +3453,7 @@ lab("rutherford","把散射束送進側門",
     const orbit=path(150,p=>{
       const q=Math.exp(10*p-5);
       return [231+(b*b-g*g)*q/(2*h)-g-h/(2*q),120-b-g*b*q/h];
-    }).filter(([x,y])=>x>49&&x<452&&y>16&&y<224);
+    }).filter(([x,y])=>x>49&&x<350&&y>16&&y<224);
     C(231,120,100,"none",steel,2);
     for(let j=0;j<36;j++)L(...at(231,120,100,j*tau/36),...at(231,120,j%3?104:109,j*tau/36),dim,1);
     R(17,31,14,178,bg,dim);
@@ -3007,10 +3468,21 @@ lab("rutherford","把散射束送進側門",
       L(...at(x0,y0,13,t+Math.PI/2),...at(x0,y0,13,t-Math.PI/2),k&i?mint:gold,4);
       part(x0+55,y0,r+"°",k&i?mint:dim);
     }
-    W(392,38,"K = "+e+" K₀");W(388,77,"b = "+b);
     u.drag("offset","入射偏移",54,y,(x,z)=>[rnd(120-z,-79,79),e,k]);
+    // A spring-loaded fine adjustment adds 1–3 impact-parameter steps.
+    // The very narrow 90° window is reachable even on a phone screen.
+    R(357,19,109,159,bg,steel,7);
+    W(412,36,"K = "+e+" K₀");W(412,60,"b = "+b);
+    L(415,82,415,160,dim,4);
+    for(let j=-3;j<=3;j++)L(400,121-13*j,430,121-13*j,j?steel:gold,2);
+    W(381,82,"+",mint);W(381,160,"−",blue);
+    R(401,116,28,10,gold,ink,3);
+    u.drag("fine","入射高度微調",415,121,(x,z)=>{
+      const n=Math.abs(x-415)<=58&&Math.abs(z-121)<=58?rnd((121-z)/13,-3,3):0;
+      return [clamp(b+n,-79,79),e,k];
+    });
     u.btn("energy","切換動能",()=>[b,e%3+1,k]);u.btn("shoot","打入探測器",()=>[b,e,k|ok]);
-    return [k===3,"θ = "+f(t,1)+"°    ·    "+(k===3?2:k?1:0)+"/2","先決定從原子核哪側通過，再調整距離。角度由遠處的出射方向判定。"];
+    return [k===3,"K = "+e+" K₀    ·    b = "+b+"    ·    θ = "+f(t,1)+"°    ·    "+(k===3?2:k?1:0)+"/2","先決定從原子核哪側通過。右邊微調桿每格改變一單位高度，放手會回中。角度由遠處的出射方向判定。"];
   });
 
 lab("blackbody","從一束星光還原星體大小",
@@ -3025,18 +3497,27 @@ lab("blackbody","從一束星光還原星體大小",
         for(let j=0;j<16;j++)C(...at(cx,75,35*Math.sqrt((j+.5)/16),2.4*j),1+j%2,j%2?"#ffffff77":"#93493333");
         W(cx,138,t+" K",c);W(cx,16,"R₀",dim,14);
       }
-      W(354,28,"F / F₀",ink);
-      // The area under the spectrum is bolometric flux. The reference
-      // and calibration star are shown to physical radius, not angular size.
-      for(const [y,v,c] of [[67,1,gold],[110,flux,blue]]){
-        bar(264,y,136,v/16,c);W(435,y,f(v),c);
-      }
-      L(272.5,51,272.5,126,ink,1,true);
+      // Split-field photometer. Each half receives the same gain; the
+      // lighter side changes when unequal sources reach equal irradiance.
+      const gray=v=>{
+        const q=Math.round(228*Math.sqrt(v/Math.max(1,flux)));
+        return "rgb("+q+","+q+","+q+")";
+      };
+      R(253,10,207,139,bg,steel,8);
+      C(316,78,46,gray(1),steel,3);
+      P(path(44,p=>at(316,78,46,Math.PI*(p-.5))),gray(flux),.1,gray(flux),true);
+      C(316,78,46,"none",steel,3);
+      W(288,138,"F₀",gold,15);W(344,138,"F",blue,15);
+      // The null pointer reads a symmetric difference, not luminosity.
+      dial(408,89,(flux-1)/(flux+1),f(flux,3),blue,34);
+      W(408,30,"F / F₀",ink,15);
       L(65,187,405,187,steel,7);
+      ticks(65,187,405,187,20,4);
       for(let i=1;i<=6;i++){L(x(i),177,x(i),197,dim);W(x(i),216,i+" d₀",dim,14);}
       R(x(d)-14,175,28,23,steel,blue);
       L(x(d)-8,168,x(d)+11,168,ink,10);L(x(d)-10,160,x(d)-10,176,blue,5);
-      u.drag("range","觀測距離滑座",x(d),187,t=>[rnd((t-65)/68+1,1,6),lambda,T,r,0]);
+      u.drag("distance","觀測距離滑座",x(d),187,t=>[rnd((t-65)/17+4,4,24)/4,lambda,T,r,0]);
+      u.legacy("range","觀測距離滑座",t=>[rnd((t-65)/68+1,1,6),lambda,T,r,0]);
       return [false,"d = "+d+" d₀ · L / L₀ = 16 · F / F₀ = "+f(flux,3),""];
     }
     // Planck spectra are normalised separately at their wavelength peaks.
@@ -3050,14 +3531,13 @@ lab("blackbody","從一束星光還原星體大小",
       cart(48,39,432,151);
       for(let j=0;j<8;j++)R(x(380)+j*20,154,20,7,[violet,"#736eff",blue,mint,"#bbd779",gold,"#ffa16b",red][j],"none",0);
       for(const t of [360,600,840,1080,1320]){
-        L(x(t),41,x(t),151,steel,1,true);W(x(t),219,t,dim,14);
+        L(x(t),41,x(t),151,steel,1,true);W(x(t),219,t===840?"840 nm":t,dim,14);
       }
       W(111,20,"X  ·  2 d₀",blue);W(328,20,"F / F₀ = 0.444",mint);
       P(path(110,t=>[x(360+960*t),y(intensity(360+960*t,measured))]),violet,3);
       L(p,40,p,179,gold,2);C(p,y(intensity(lambda,measured)),5,gold);
       L(48,184,432,184,steel,7);ticks(48,184,432,184,24,3);
       R(p-8,171,16,25,bg,gold);
-      W(458,218,"nm",dim,13);
       u.drag("slit","移動光譜狹縫",p,184,t=>[d,360+10*rnd((t-48)/4,0,96),T,r,0]);
       return [false,lambda+" nm · S / Sₘ = "+f(intensity(lambda,measured),4)+" · F / F₀ = 0.444",""];
     }
@@ -3160,18 +3640,20 @@ lab("radiation-shielding","分辨兩束穿透訊號",
         const k=rnd((t-x)/20,0,8)/2;return l==="A"?[k,b,g]:[a,k,g];
       });
     }
-    return [h>=27&&v<=28,"A "+a+"    B "+b+"   ·   "+f(h)+" / "+f(v),
+    return [h>=27&&v<=28,"A "+a+"    B "+b+"   ·   "+f(h)+" / "+f(v)+(u.final?"   ·   "+(g===3?"接縫重疊":"接縫錯開")+"   A4 / B"+(g+1):""),
       g===3?"觀察最亮的直線。即使加厚兩片，這條光路還穿過多少材料？":
       h<27?"看上方兩組分數，哪種材料會讓藍束比金束損失更多？":
       "分開看六條穿過雙層的光路和兩條只穿過單層的光路。哪片變厚時，金束下降得快？"];
   });
 
 lab("cathode-ray-em","先選速度，再量比荷",
-  "電子束通過 1 mT 交叉場。調電場使束流不偏，再關電場，以尺量轉彎半徑。尺與軌跡差 0.2 cm 內才讀取比荷。",
+  "電子束通過 1 mT 交叉場。調電場使束流不偏，再關電場，以尺量轉彎半徑。尺端與軌跡的距離小於 0.2 cm 才採用比荷讀數。",
   "直進時 v = E/B。關電場後磁力提供向心力，因此量到的比荷大小為 v/(Br)。",
   [5,0,3,0],[["plates",210,204],["off"],["ruler",200,120]],([j,m,r,h],u)=>{
     const E=j*1000,B=.001,speed=8.8e6,r0=speed/(1.76e11*B)*100,d=E-speed*B;
-    const h0=m?48:90;
+    // Δy is a signed reading in screen units. Magnify the vertical
+    // channel with the field range so consecutive spots remain distinct.
+    const h0=m?48:90,gain=u.phase?7:1;
     R(10,h0-16,31,32,steel,dim);
     L(20,h0-9,20,h0+9,gold,3);
     R(39,h0-7,15,14,steel,dim);
@@ -3179,8 +3661,9 @@ lab("cathode-ray-em","先選速度，再量比荷",
     if(!m){
       for(const y of [25,155])L(100,y,376,y,y===25?red:blue,6);
       R(358,32,10,117,bg,dim);
-      ticks(371,36,371,144,18,3);
-      P(path(42,p=>[88+p*275,90-.006*d*p*p]),mint,3);A(29,90,86,90,gold);
+      if(u.phase)ticks(371,34,371,146,16,2);
+      else ticks(371,36,371,144,18,3);
+      P(path(42,p=>[88+p*275,90-gain*.006*d*p*p]),mint,3);A(29,90,86,90,gold);
       L(90,204,390,204);W(240,180,f(E/1000,1)+" kV/m");
     }else{
       A(31,48,128,48,gold);P(path(47,p=>at(128,120,72,(p-.5)*Math.PI)),mint,3);
@@ -3194,10 +3677,16 @@ lab("cathode-ray-em","先選速度，再量比荷",
       const z=.006*d;
       W(420,85,"Δy",ink,15);W(420,106,f(z,1),h?mint:gold,16);
       L(90,90,370,90,dim,1,true);
-      if(h)C(363,90-z,7,"none",gold,2);
+      W(421,129,"× "+gain,dim,14);
+      C(363,90-gain*z,3.5,mint);
+      if(h)C(363,90-gain*z,7,"none",gold,2);
       if(u.phase){
         for(let t=0;t<=20;t++)L(90+15*t,199,90+15*t,209,dim);
-        for(const [old] of u.prior)C(363,90-6*(old-8.8),3,blue);
+        u.prior.forEach(([old])=>{
+          const end=90-gain*6*(old-8.8);
+          L(352,end,366,end,blue,1.5);
+          C(345,end,4,blue,bg);
+        });
         u.drag("plates","調整電場",90+150*(j-8),204,x=>[8+rnd((x-90)/15,0,20)/10,0,r,0]);
       }else{
         ticks(90,204,390,204,15);
@@ -3206,13 +3695,16 @@ lab("cathode-ray-em","先選速度，再量比荷",
       u.btn("mark","標記束流端點",()=>[j,0,r,1]);
     }
     u.btn("off",m?"重新開電場":"關電場",()=>[j,m?0:+(Math.abs(d)<1),r,h]);
-    return [!!m&&Math.abs(r-r0)<.2,m?"e/m ≈ "+f(E/(B*B*r*.01)/1e11,3)+" × 10¹¹ C/kg":"E = "+f(E/1000,1)+" kV/m   ·   B = 1 mT   Δy = "+f(.006*d,1)+(h?" ✓":""),m?"用尺比對圓心到右側軌跡的距離。":"先讓束流端點回到入口的高度，鎖定速度才能關電場。"];
+    const aligned=Math.abs(r-r0)<.2;
+    const reading=m?"r = "+f(r,1)+" cm   ·   e/m "+(aligned?"≈ "+f(E/(B*B*r*.01)/1e11,3)+" × 10¹¹ C/kg":"—"):
+      "E = "+f(E/1000,1)+" kV/m   ·   B = 1 mT   Δy = "+f(.006*d,1)+(h?" ✓":"");
+    return [!!m&&aligned,reading,m?"用尺比對圓心到右側軌跡的距離。":"先讓束流端點回到入口的高度，鎖定速度才能關電場。"];
   });
 
 lab("spectroscopy","消除混合光譜的殘線",
-  "儀器已校準。上排換成遠方氣體的譜線，選出正確燈組，再調整整組波長的伸縮率 z，使上下排所有亮線吻合，沒有多餘的線。",
+  "上排換成遠方氣體的譜線。選出燈組，拖紅端量尺調整伸縮率 z，觀察紫、紅兩端移動距離。讓上下排全部亮線吻合，沒有多餘的線。",
   "儀器的固定偏移用相同奈米數校正。遠方氣體的譜線則整組紅移 2%，波長越長，位移也越大。",
-  [0,0],[["lamp1"],["stretch",304,207]],([m,d],u)=>{
+  [0,0],[["lamp1"],["edge",391,210]],([m,d],u)=>{
     const refs=[[410,434,486,656],[405,436,546,578],[447,502,588,668]];
     const target=[...refs[0],...refs[2]].map(h=>h*(u.final?204:200));
     const meas=refs.flatMap((z,i)=>m&(1<<i)?z:[]).map(h=>u.final?h*(200+d):200*(h+d-6));
@@ -3236,9 +3728,23 @@ lab("spectroscopy","消除混合光譜的殘線",
     for(let j=0;j<4;j++)W(x(400+100*j),83,j*100+400+"",dim,14);
     ["H","Hg","He"].forEach((k,i)=>{W(89+i*143,168,k,m&(1<<i)?mint:dim);u.tap("lamp"+i,k,128+i*143,168,()=>[m^(1<<i),d]);});
     if(u.final){
-      L(175,207,368,207);W(95,207,"z = "+f(d/2)+" %",blue,15);
-      for(let j=-4;j<=8;j++)L(240+16*j,201,240+16*j,213,dim);
-      u.drag("stretch","波長伸縮率",240+16*d,207,t=>[m,rnd((t-240)/16,-4,8)]);
+      // The two magnifiers share one scale (nm per division), not one
+      // displacement. Each slider moves by z times its rest wavelength.
+      for(const [origin,lambda,c] of [[112,410,violet],[339,656,red]]){
+        const s=13*lambda/656,start=origin-58,mid=origin+4*s,t=origin+s*d;
+        R(start,190,182,40,bg,steel,5);
+        L(start+6,210,start+176,210,dim,1.5);
+        for(let i=-4;i<=8;i++)L(origin+i*13,207,origin+i*13,213,steel,2);
+        W(start-24,210,lambda,c,15);
+        if(m&1){
+          L(mid,188,mid,200,gold,3);
+          L(t,205,t,227,c,3);
+          if(d===4)C(mid,193,4,mint);
+        }
+        if(lambda===656||(m&1))R(t-4,205,8,10,c);
+      }
+      u.drag("edge","紅端譜線量尺",339+13*d,210,x=>[m,rnd((x-339)/13,-4,8)]);
+      u.legacy("stretch","波長伸縮率",t=>[m,rnd((t-240)/16,-4,8)]);
     }else{
       ticks(140,207,340,207,20);
       W(95,207,"nm",dim,14);
@@ -3246,9 +3752,10 @@ lab("spectroscopy","消除混合光譜的殘線",
       u.drag("align","波長校正",240+10*d,207,a=>[m,rnd((a-240)/10,-10,10)]);
     }
     const n=meas.filter(h=>target.includes(h)).length;
-    return [n===target.length&&n===meas.length,(u.final?"z = "+f(d/2)+" %":"Δλ = "+d+" nm")+"    ·    "+n+"/"+target.length+"   +   "+(meas.length-n),
+    const shifts=u.final&&(m&1)?"   ·   Δλ  "+f(410*d/200)+" / "+f(656*d/200)+" nm":"";
+    return [n===target.length&&n===meas.length,(u.final?"z = "+f(d/2)+" %":"Δλ = "+d+" nm")+"    ·    "+n+"/"+target.length+"   +   "+(meas.length-n)+shifts,
       n===8?"找出下排仍有紅點的那組譜線，檢查這盞燈是否必要。":
-      "金點是上排缺少配對的線，紅點是下排多出的線。伸縮率每格 0.5%。"];
+      "金點是上排沒配對的線，紅點是下排多出的線。開氫燈，在兩個放大窗比較 410、656 nm 的位移與金色目標。"];
   });
 
 lab("solar-cell","讓屋頂氣象站撐到日落",
@@ -3421,46 +3928,80 @@ kit.studio.labs.get("geiger-statistics").profile=counterProfile;
 lab("atom-structure","同位素離子雙胞胎",
   "從剛才的鈉離子組成出發，調整模型中的粒子，依序存下質量數 24 和 25 的兩種鎂離子，電荷都是 +2e。鎂的原子序為 12。",
   "質子數決定元素，質子與中子的數量合計是質量數。同元素的兩個同位素離子可以有相同電荷，質量卻不同。",
-  [10,11,11,0],[["p",378,53],["n",378,111],["store"],["n",396,111],["store"]],([p,n,e,k],u)=>{
-    const a=p+n,z=p-e;
-    for(const r of [59,78,99])C(141,120,r,"none",steel);
+  [10,11,11,0],[["nuclide",396,79],["nuclide",378,79],["store"],["nuclide",396,79],["store"]],([p,n,e,k],u)=>{
+    const a=p+n,z=p-e,shells=[48,65,82];
+    W(111,15,"Z = "+p+"   N = "+n+"   e⁻ = "+e,ink,15);
+    for(const r of shells)C(111,111,r,"none",steel);
     for(let i=0;i<e;i++){
       const j=i<2?0:i<10?1:2,h=[2,8,e-10][j];
-      C(...at(141,120,[59,78,99][j],tau*((i-[0,2,10][j])/h+u.t)),5,blue);
+      C(...at(111,111,shells[j],tau*((i-[0,2,10][j])/h+u.t)),4.5,blue);
     }
-    for(let j=0;j<a;j++)C(...at(141,120,8*Math.sqrt(j),j*2.4),6,(j*p)%a<p?red:dim,bg,1);
-    for(const [i,t,v,c] of [[0,"p",p,red],[1,"n",n,dim],[2,"e",e,blue]]){
-      const y=53+58*i;
-      W(369,y-25,t+"   "+v,c);W(288,y-25,"7",dim,13);W(450,y-25,"16",dim,13);
-      L(288,y,450,y,steel,4);
-      for(let j=0;j<10;j++)C(288+18*j,y,5,j+7<=v?c:bg,c,1);
-      u.drag(t,["質子數","中子數","電子數"][i],288+18*(v-7),y,x=>[p,n,e,k].map((a,j)=>j===i?rnd((x-288)/18,0,9)+7:a));
+    for(let j=0;j<a;j++)C(...at(111,111,6.9*Math.sqrt(j),j*2.4),5.2,(j*p)%a<p?red:dim,bg,1);
+    W(111,217,"A = "+a+"   q/e = "+z,gold);
+    // A nuclide chart makes the two distinct comparisons visible:
+    // constant mass number along a diagonal and isotopes along a row.
+    const X=N=>288+18*(N-7),Y=Z=>154-15*(Z-7);
+    const lo=Math.max(7,a-16),hi=Math.min(16,a-7);
+    R(269,4,199,166,bg,steel,7);
+    for(let i=7;i<=16;i++){
+      L(X(i),Y(16),X(i),Y(7),steel,1.1);
+      L(X(7),Y(i),X(16),Y(i),steel,1.1);
     }
-    for(let j=0;j<2;j++){
-      R(33+35*j,202,31,24,bg,k>j?mint:steel);
-      if(k>j)W(48+35*j,214,24+j,mint,14);
-    }
-    W(373,211,"A = "+a+"   q/e = "+z,gold);
-    u.btn("store","收藏離子",k<2?()=>[p,n,e,k+ +(p===12&&z===2&&a===24+k)]:null);
-    return [k===2,"Z = "+p+"     A = "+a+"     q/e = "+z+"   ·   "+k+"/2",k?"只改質量數，需要動哪種粒子？":"先讓元素與電荷正確，再調整質量數。"];
+    L(X(7),Y(p),X(16),Y(p),red,2);
+    L(X(n),Y(16),X(n),Y(7),dim,1.8,true);
+    L(X(lo),Y(a-lo),X(hi),Y(a-hi),gold,2.5);
+    if(u.final)C(X(13),Y(11),5,bg,violet,2);
+    for(let j=0;j<k;j++)R(X(12+j)-6,Y(12)-6,12,12,bg,mint,2);
+    W(245,19,"16",dim,14);W(245,86,"Z",red,16);W(245,154,"7",dim,14);
+    W(288,181,"7",dim,14);W(369,181,"N",dim,15);W(450,181,"16",dim,14);
+    R(X(n)-5,Y(p)-5,10,10,gold);
+    u.drag("nuclide","核種圖 · 質子與中子",X(n),Y(p),(x,y)=>[7+rnd((154-y)/15,0,9),7+rnd((x-288)/18,0,9),e,k]);
+    u.legacy("p","質子數",x=>[7+rnd((x-288)/18,0,9),n,e,k]);
+    u.legacy("n","中子數",x=>[p,7+rnd((x-288)/18,0,9),e,k]);
+    L(288,216,450,216,steel,4);
+    for(let j=7;j<=16;j++)C(X(j),216,4,j<=e?blue:bg,blue,1);
+    W(244,216,"e⁻ "+e,blue);
+    u.drag("e","電子數",X(e),216,x=>[p,n,7+rnd((x-288)/18,0,9),k]);
+    const save=k<2?()=>[p,n,e,k+ +(p===12&&z===2&&a===24+k)]:null;
+    if(u.final)u.btn("store","收藏離子",save);
+    else u.legacy("store","收藏離子",save,"btn");
+    const bank=u.final?"   ·   "+k+"/2"+(k?"   Mg 24 ✓":"")+(k>1?"   25 ✓":""):"";
+    return [k===2,"Z = "+p+"   N = "+n+"   e⁻ = "+e+"   A = "+a+"   q/e = "+z+bank,k?
+      "同位素在核種圖上排成橫列。要讓電荷不變，哪些粒子數必須保持原值？":
+      "紫圈是鈉離子起點。沿金色斜線換核種可以保持質量數。先檢查元素與電荷，再收藏。"];
   });
 
 lab("bohr-hydrogen","一顆氫原子，三色接力",
   "從 n = 4 出發，把右邊的光子拖到每次躍遷的落點。依序放出紅外、可見、紫外光各一顆。能量差以 1240 除以波長（nm）估算。",
   "每次光子能量是兩能階之差。氫原子低能階間距大，最後回到基態放出能量最高的紫外光子。",
   [4,0],[["line2",215,83],["line3",215,139],["line0",215,195]],([n,error,...v],u)=>{
-    const energy=j=>-13.6/(j*j),w=j=>1240/j,band=h=>w(h)>750?0:w(h)>=380?1:2,y=j=>251-j*56;
+    const energy=j=>-13.6/(j*j),w=j=>1240/j,band=h=>w(h)>750?0:w(h)>=380?1:2;
+    const y=j=>u.final?251-j*56:195-j*42;
+    const colors=[red,gold,violet];
     for(let j=1;j<=4;j++){
-      const h=y(j);L(53,h,242,h,n===j?gold:dim,3);W(137,h-15,"n="+j+"  "+f(energy(j))+" eV",ink,14);
+      const h=y(j);
+      L(23,h,242,h,n===j?gold:dim,3);W(137,h-15,"n="+j+"  "+f(energy(j))+" eV",ink,14);
       if(n===j)C(220,h,7,gold);
-      if(!u.final)u.tap("to"+j,"n = "+j,30,h,j<n?()=>[j,0,...v,energy(n)-energy(j)]:null);
+      if(!u.final)u.legacy("to"+j,"n = "+j,j<n?()=>[j,0,...v,energy(n)-energy(j)]:null,"tap");
       else if(j<n)C(220,h,14,"none",dim,2);
     }
     for(let h=4,j=0;j<v.length;j++){
       const dest=Math.round(Math.sqrt(-13.6/(energy(h)-v[j])));
-      A(68+12*j,y(h)+4,68+12*j,y(dest)-6,[red,gold,violet][band(v[j])],2);
+      A(34+11*j,y(h)+4,34+11*j,y(dest)-6,colors[band(v[j])],2);
       h=dest;
     }
+    // The bars share one energy scale despite the schematic level spacing.
+    const logs=[...u.prior.map(row=>row.slice(2)),v];
+    logs.forEach((events,j)=>{
+      const y=u.final?211+10*j:169+10*j;
+      let x=24;
+      R(x,y,216,6,steel);
+      for(const e of events){
+        const width=216*e/12.75;
+        R(x,y,width-1,6,colors[band(e)]);x+=width;
+      }
+    });
+    const measured=error<0?(-1-error)/20:v.at(-1)??5;
     if(u.final){
       // Each offered photon is a real hydrogen line, including a transition that skips a level.
       [[2,1],[4,2],[4,3],[3,2]].forEach(([a,b],j)=>{
@@ -3480,13 +4021,32 @@ lab("bohr-hydrogen","一顆氫原子，三色接力",
       });
     }else{
       ["IR","VIS","UV"].forEach((name,j)=>{
-        const h=54+j*68,c=[red,gold,violet][j],e=v.find(k=>band(k)===j);
+        const h=32+j*51,c=colors[j],e=v.find(k=>band(k)===j);
         part(347,h,name,e?c:dim,50);
         if(e){wave(259,316,h,6,2+j*2,u.t*tau,c);W(417,h,f(w(e),0)+" nm",c,14);}
       });
+      // A missed estimate remains a prediction, never lost energy.
+      const x=q=>38+30*q;
+      W(366,173,"Eγ = "+f(measured)+" eV",error<0?red:gold,16);
+      L(x(0),206,x(13.6),206,steel,6);
+      for(let j=0;j<=27;j++){
+        const h=j%2?4:8;
+        L(x(j/2),206-h,x(j/2),206+h,dim,1.5);
+        if(j%4===0)W(x(j/2),230,j/2,dim,14);
+      }
+      R(x(measured)-4,197,8,18,n===1?mint:gold);
+      if(n>1)u.drag("gap","光子能量尺",x(measured),206,(a,b)=>{
+        if(Math.abs(b-206)>36||a<24||a>460)return [n,error,...v];
+        const ticks=rnd((a-38)/1.5,0,272);
+        for(let to=1;to<n;to++){
+          const e=energy(n)-energy(to);
+          if(Math.abs(20*e-ticks)<=4+1e-8)return [to,0,...v,e];
+        }
+        return [n,-ticks-1,...v];
+      });
     }
     u.btn("excite","重新激發",()=>[4,0]);
-    const message=["","請放到較低的能階","光子能量太大","光子能量不足"][error];
+    const message=error<0?f(measured)+" eV · "+"沒有相符的向下躍遷":["","請放到較低的能階","光子能量太大","光子能量不足"][error];
     const reading="n = "+n+"   ΣE = "+f(v.reduce((a,b)=>a+b,0),3)+" eV   "+v.map(t=>f(w(t),0)+" nm").join(" → ");
     return [n===1&&v.length===3&&v.every((h,j)=>band(h)===j),reading+(message?" · "+message:""),
       n+v.length<4?"已經跨過一階。按重新激發，讓三顆光子分攤總能量。":
@@ -3574,7 +4134,7 @@ lab("matter-wave","電子波的雙重接縫",
 lab("x-ray-tube","校對光譜的短波端",
   "維持 80 W，讓短波端波長變成原來的一半。再拖動金色探測器，找出灰色舊譜沒有訊號、藍色新譜達峰值 98% 以上的波長。",
   "電子最多把 eV 的能量交給單一光子，決定最短波長。電流改變每秒的電子數，會改變功率，卻不移動短波端。",
-  [25,3,15],[["kv",226,202],["ma",430,90],["detector",149,158]],([v,i,n],u)=>{
+  [25,3,15],[["kv",226,202],["ma",430,90],["detector",149,19]],([v,i,n],u)=>{
     // Schematic continuum with the physical cutoff hc/eV. Peak-normalized
     // readings compare shapes, while the plotted heights scale with current.
     const l=1.24/v,w=i*v,x=t=>42+2370*t,probe=n/200;
@@ -3590,7 +4150,7 @@ lab("x-ray-tube","校對光譜的短波端",
       P(path(100,t=>{const q=start+t*(.135-start);return [x(q),158-154*ma*response(start,q)];}),col,3);
       C(x(start),158,4,col);
     }
-    W(205,18,"λ / nm",dim);
+    W(u.final?44:205,18,"λ / nm",dim,u.final?15:16);
     R(57,190,338,24,bg,steel);
     L(66,202,386,202);W(431,202,v+" kV");W(430,30,i+" mA",gold);
     for(let j=0;j<=10;j++)L(66+32*j,196,66+32*j,208,dim);
@@ -3602,14 +4162,19 @@ lab("x-ray-tube","校對光譜的短波端",
     if(!u.final)return [false,read,""];
     const [oldV,oldI]=u.prior[0],old=1.24/oldV;
     const prev=response(old,probe),now=response(l,probe),ratio=now*27/4;
-    L(x(probe),31,x(probe),158,gold,2,true);
+    // The 98% threshold follows the new spectrum's own peak.
+    const threshold=158-154*i*(4/27)*.98;
+    L(42,threshold,364,threshold,mint,1.3,true);
+    L(x(.025),19,x(.125),19,steel,5);
+    ticks(x(.025),19,x(.125),19,20,5);
+    L(x(probe),19,x(probe),158,gold,2,true);
     for(const [ma,y,c] of [[oldI,prev,dim],[i,now,blue]])C(x(probe),158-154*ma*y,5,c);
-    u.drag("detector","選取檢測波長",x(probe),158,a=>[v,i,rnd((a-42)/11.85,5,25)]);
+    u.drag("detector","選取檢測波長",x(probe),19,a=>[v,i,rnd((a-42)/11.85,5,25)]);
     return [v===2*oldV&&w===80&&!prev&&ratio>=.98,
       read+"    λ = "+f(probe,3)+" nm    "+f(675*prev,1)+"% → "+f(ratio*100,1)+"%",
       v!==2*oldV||w!==80?"對照灰線起點和藍線起點。管電壓和管電流如何互相補償？":
       prev?"探測器在灰線上也有讀數。往哪邊移能避開舊譜？":
-      "百分比是此波長的訊號相對於各自峰值的比例。沿藍線找最高處。"];
+      "百分比是訊號相對於各自峰值的比例。綠色橫線畫在新譜峰值的 98%。"];
   });
 
 lab("mass-energy","把光鎖進天平盒",
@@ -3626,11 +4191,15 @@ lab("mass-energy","把光鎖進天平盒",
     P([[214,209],[240,165],[266,209],[214,209]],ink,3);
     L(102,165+dy,378,165-dy,dim,5);C(240,165,6,gold);
     for(const [x,v,d,w,c] of [[102,a,dy,r,gold],[378,b,-dy,8-r,blue]]){
-      if(w)L(split,44,x,94+d,c,w*.8);
+      if(w&&n<2)L(split,44,x,94+d,c,w*.8);
       R(x-60,96+d,120,65,bg,ink);W(x,117+d,v+" MJ",c,15);
       for(const s of [-1,1])L(x+54*s,99+d,x+54*s,157+d,dim,3);
-      R(x-6,90+d,12,8,c);
-      for(let j=1;j<=v/11.25;j++)L(x-54+j*6,134+d,x-49+j*6,151+d,c,2);
+      R(x-6,90+d,12,8,n===2?steel:c);
+      if(v){
+        // Opposing rays denote a stored packet with zero net momentum.
+        A(x-39,135+d,x+39,135+d,c,1.8);A(x+39,148+d,x-39,148+d,c,1.8);
+      }
+      W(x,191+d,"+"+v/90+" μg",c,15);
     }
     for(const d of [-1,1])C(240+14*d,136,6,n>(d<0?0:1)?mint:steel);
     L(194,215,286,215,steel,8);
@@ -3642,7 +4211,7 @@ lab("mass-energy","把光鎖進天平盒",
   });
 
 lab("nuclear-chain-reaction","讓世代接力穩定下來",
-  "抽象分枝圖從 4 個事件開始，每個事件有兩個候選。上下拖各代閘門，讓前三代的預期事件數依序是 6、6、3。改動上一代時，注意後面各代。",
+  "起始 4 個事件不計入總和。讓接下來三代的預期事件數合計 15，第二代等於第一代，第三代減半。可單獨移閘，或從左下方握筆一次掃過三道閘門。",
   "每代事件數乘以平均後繼數。大於一時增加，等於一時維持，小於一時逐代下降。這是世代平均的模型。",
   [3,5,4],[["gate0",164,88],["gate1",286,120],["gate2",408,152]],(s,u)=>{
     const z=[4];
@@ -3662,7 +4231,7 @@ lab("nuclear-chain-reaction","讓世代接力穩定下來",
         L(x-33,h,x-8,h,c,2);C(x-33,h,3,c);
       }
       L(x,56,x,184,dim,3);L(x-44,y,x+8,y,gold,3);
-      W(x-14,28,f(z[j+1],3),ink);W(x-13,212,a+" / 8",gold,15);
+      W(x-14,28,f(z[j+1],4),ink);W(x-13,212,a+" / 8",gold,15);
       u.drag("gate"+j,"G"+(j+1),x,y,(_,t)=>s.map((v,h)=>h===j?rnd((184-t)/16,0,8):v));
     }
     if(!u.final){
@@ -3671,8 +4240,28 @@ lab("nuclear-chain-reaction","讓世代接力穩定下來",
       P(p,mint,2);
       p.forEach(([x,y],j)=>{C(x,y,4,j?mint:gold);W(x,196,j,dim,14);});
     }
-    return [z.join()==="4,6,6,3","N   "+z.map(q=>f(q,3)).join(" → "),
-      "每個閘門下方是保留比例。先只調最右邊，再試最左邊，哪些世代會跟著變？"];
+    // Read a hand-drawn gate profile where it actually crosses each
+    // generation, including sparse keyboard paths with no sample at a gate.
+    u.trace("sweep","向右畫開閘高度",72,184,points=>{
+      const next=s.slice();
+      for(let k=1;k<points.length;k++){
+        const [a,b]=points[k-1],[x,y]=points[k];
+        if(x<=a)continue;
+        for(let j=0;j<z.length-1;j++){
+          const gate=164+122*j;
+          if(a>gate||x<gate)continue;
+          const h=b+(y-b)*(gate-a)/(x-a);
+          next[j]=rnd((184-h)/16,0,8);
+        }
+      }
+      return next;
+    });
+    L(41,156,72,184,blue,3);
+    A(56,199,79,207,blue,2);
+    const total=f(z.slice(1).reduce((a,v)=>a+v,0),4);
+    if(u.final)W(50,28,"Σ "+total,mint,15);
+    return [z.join()==="4,6,6,3","N   "+z.map(q=>f(q,4)).join(" → ")+(u.final?"   ·   Σ "+total:""),
+      "每個閘門下方是保留比例。每代有兩倍的候選數，保留多少就能持平？先試最右的閘門，再試最左的。"];
   });
 
 // Students collect evidence here before attempting each final challenge.
@@ -3681,7 +4270,7 @@ kit.studio.inquire("coulomb",
    "中點離兩球各 3 cm。較強的力應該把探球推向哪邊？",
    [["probe",240,120],["sign"]], ([x,y,s])=>x===240&&y===120&&s>0,s=>s],
   ["保持探球在同一中點，找出合力反向且增加 20 N 的情況。",
-   "兩個分力若同向，大小相加。",
+   "下方兩支箭頭是左右球各自的水平分力。比較換極前後，哪一支只改方向、哪一支完全沒變？",
    [["sign"]], ([x,y,s],[[a,b]])=>x===a&&y===b&&s<0,s=>s]);
 
 kit.studio.inquire("ohms",
@@ -3689,19 +4278,19 @@ kit.studio.inquire("ohms",
    "總電阻包含 2 Ω 燈絲。先從 I²R 估算所需電流。",
    [["r2"],["power"]], ([m,on,v])=>v===10&&m===4&&on,s=>s],
   ["固定 10 V。改用兩片，讓電流和上次一樣。",
-   "沒有打開旁路的電阻不分到電壓。",
+   "彩條把電源電壓分給各片和燈絲。哪兩片一起接入時，右端綠段和上一組一樣長？",
    [["r2"],["r0"],["r1"]], ([m,on,v])=>v===10&&m===3&&on,s=>s],
   ["三片都接入，改用下方的電壓滑桿。讓燈絲剛好達到 2 W。",
    "電源現在要推動所有串聯電阻。由燈絲功率算出電流，再乘以總電阻。",
    [["r2"],["voltage",372,218]], ([m,on,v])=>m===7&&on&&v===12,s=>s]);
 
 kit.studio.inquire("iv-measurement",
-  ["先讓串在主路的電壓表保持原位，把紅、黑表筆分別接到 8 Ω 電阻的左、右端。為什麼電源不是零，讀值卻是零？",
+  ["保留串在主路上的電壓表。把紅、黑表筆分別接到未知電阻的左、右端。觀察三個白孔對負極的電位，為什麼電源仍有電壓，表卻讀零？",
    "把表筆拖進白色圓孔，沒插好就會回到左上方。理想電壓表內阻無限大，主路還有電流嗎？",
    [["plus",220,100]], ([p,n,a])=>!a&&p===1&&n===2,s=>s],
   ["要讀出 4 Ω 的壓降，卻把表筆接反了。重現有 1 A 電流、電壓讀值為負的狀況。",
-   "電壓讀值是紅端電位減黑端電位。兩端都要跨在 4 Ω 上。",
-   [["meter"],["minus",94,100]], ([p,n,a])=>a&&p===1&&n===0,s=>s]);
+   "從右上角的雙筆架拉線，依序經過紅筆孔、黑筆孔，或分別移動兩筆。電表算的是紅端電位減黑端電位。",
+   [["meter"],["pair",220,100,94,100]], ([p,n,a])=>a&&p===1&&n===0,s=>s]);
 
 kit.studio.inquire("closed-circuit-emf",
   ["先不調截距。依電流由小到大，取兩個相隔 0.5 A 的點，觀察端電壓改變多少。",
@@ -3714,7 +4303,7 @@ kit.studio.inquire("resistors",
    [["clamp",91,139],["clamp",258,87]], ([,m])=>(m&1)&&(m&6),s=>s]);
 
 kit.studio.inquire("capacitor",
-  ["只充電一秒就改接放電端。經過一秒放電後，電壓應留在 3.8 到 3.9 V。",
+  ["空電容先充電一秒，隨即改接放電端一秒。時間相同，流入和流出的電量也一樣多嗎？比較綠條與金色最高刻度。",
    "用最高電壓檢查有沒有多充。右邊的電阻讓放電比充電慢。",
    [["c1"],["sec"],["c2"],["sec"]], ([v,m,h])=>m===2&&v>=3.8&&v<=3.9&&Math.abs(h-10+10/Math.E)<1e-6]);
 
@@ -3772,12 +4361,12 @@ kit.studio.inquire("diode-rectifier",
    ([,,last,tag])=>[3^(1<<(2*(tag&1)+last)),0,-1,-1,0]]);
 
 kit.studio.inquire("semiconductor-led",
-  ["用 5 V 電源和 100 Ω 串阻，只讓紅色 LED 朝順向。觀察為何兩顆都不亮。",
-   "沿著電池正極到負極追蹤，電流不能繞過第二顆燈。",
-   [["led0"]], ([m])=>m===1,s=>s],
+  ["從電源正極沿線檢查。把短腳移到另一個孔，讓第一顆燈順向、只有第二顆阻擋電流。觀察為何兩顆都不亮。",
+   "橫線與黑色平邊標示短腳所在的陰極。若能通電，電流會從長腳流向短腳。",
+   [["flat0",228,114]], ([m])=>m===1,s=>s],
   ["把兩顆都轉到順向。20°C 時，兩顆燈分別需要 2 V 和 2.4 V。電源仍是 5 V，調整串阻使電流為 8 mA。",
    "用電阻兩端剩下的電壓計算電流。",
-   [["led1"],["limit",295,201]], ([m,r])=>m===3&&r===75,s=>s]);
+   [["flat1",368,114],["limit",295,201]], ([m,r])=>m===3&&r===75,s=>s]);
 
 kit.studio.inquire("oscilloscope",
   ["先量出低音的週期。把上方藍色游標 A 和下方金色游標 B 由左至右對準相鄰的兩次上升過零。這段時間就是延遲盤的一圈。",
@@ -3785,7 +4374,7 @@ kit.studio.inquire("oscilloscope",
    [["cursorA",40,51],["cursorB",240,185]], ([a,b])=>a>=0&&a%4===0&&b-a===4,s=>s]);
 
 kit.studio.inquire("electrostatic-induction",
-  ["讓 A 的總電荷維持零，把正電棒移到任一能使金箔分開的位置，記下開角。也能切換接地，比較金箔合攏時總電荷是否為零。",
+  ["紫線是 A 不接地、總電荷為零時的開角。移動正棒選一個能讓金箔分開的刻度，留下這筆中性讀數。試接地，金箔合攏時電荷也歸零嗎？",
    "斷地時電子能在頂球和箔片之間移動。若已經接地，先保持接地把棒移遠，再斷地重新觀察。",
    [["rod",66,51]], ([p,g,q])=>p>0&&!g&&q===0,([p])=>[0,0,0,1,0,p,0,0]],
   ["B 和 C 電性相反，原本開角都與剛才相同。把正棒滑到任一樣本上方，和紫色原開角比一比。留下正棒所對的那台做中和實驗。",
@@ -3793,7 +4382,7 @@ kit.studio.inquire("electrostatic-induction",
    [["rod",126,51]], ([,,,,j])=>j!==0,s=>s]);
 
 kit.studio.inquire("electric-heating",
-  ["先用兩個印頭各印 1 秒，讓左右兩格都留下印記，中央留白。比較兩端的熱量。",
+  ["用兩個印頭各印 1 秒，讓左右兩格都留下印記，中央留白。紙緣每一短線代表 3 J。電壓加倍，線數變成幾倍？",
    "各把手拖到不同的紙格。電壓加倍時，熱量也只是加倍嗎？",
    [["high",110,160],["low",370,160]], ([n,a,b,c])=>n===2&&!b&&a*c===36]);
 
@@ -3812,7 +4401,7 @@ kit.studio.inquire("rlc-resonance",
 
 kit.studio.inquire("voltage-divider",
   ["光敏電阻在上臂，每遮 1 格增加 2 kΩ。把遮片往右推，讓原本亮著的燈剛好熄滅。亮燈條件為輸出高於 3 V，找出第一個熄滅格。",
-   "比較第零格和第一格。哪一個位置剛好不再高於門檻？",
+   "輸出取自下臂，黃線三角形是比較器。上臂阻值增加時，下臂分到的電壓怎麼變？",
    [["shade",279,127]], ([s,r,j])=>j===1,s=>s]);
 
 kit.studio.inquire("rc-timer",
@@ -3829,12 +4418,12 @@ kit.studio.inquire("electrolysis",
    ([,s])=>[0,s,0,0,0,0]]);
 
 kit.studio.inquire("bode-low-pass",
-  ["只接 500 Hz 的模組。把試音頻率調到半功率點（−3 ± 0.4 dB），記下此時的頻率。",
-   "功率減半對應約 −3 dB。",
+  ["只裝一個模組，讓 200 Hz 保留八成以上功率，1 kHz 剩四分之一以下。再找出半功率點（−3 ± 0.4 dB）。",
+   "先把試音鈕移到兩個指定頻率，比較功率比例。裝哪個模組時兩端都合格？表中央是半功率。",
    [["f1"],["tone",209,203]], ([m,j])=>m===2&&Math.abs(3-10*Math.log10(1+(j/500)**2))<=.4,s=>s]);
 
 kit.studio.inquire("wire-resistivity",
-  ["找出一捲線，對半剪開並聯後電流平分，總電阻為 2.50 Ω。",
+  ["選一捲線，將剪刀對準中點，按右側接點剪開並聯。讓電流平分、總電阻為 2.50 Ω。",
    "兩段一樣長時並聯阻值只有整條的四分之一。",
    [["g1"],["join"]], ([l,g,m])=>l===5&&g===1&&m,s=>s],
   ["切點不變，再找一捲讓電流仍然平分、總阻值只有上一捲一半的線。",
@@ -3847,7 +4436,7 @@ kit.studio.inquire("resistance-vs-temperature",
    [["dip",89,160,240,160]], ([p,h,on,log])=>!p&&h===1&&on&&log]);
 
 kit.studio.inquire("equipotential-mapping",
-  ["A 和 B 都是 6 V。從 A 向下沿直線描到 B，電壓在途中會超過 7 V 嗎？",
+  ["A 和 B 都是 6 V。從 A 向下沿直線描到 B，途中會超過 7 V 嗎？紅圈標出過高的峰值，藍圈標出過低的谷值。",
    "保持左右位置不變，到達 B 圈內再放手。",
    [["sweep",212,180]], ([lo,hi,arrived,line])=>arrived&&line&&600/lo>=7]);
 
@@ -3857,7 +4446,7 @@ kit.studio.inquire("electric-potential",
    [["move",142,103,328,129,408,177]], ([j,peak,bad])=>!bad&&j===4&&peak===6]);
 
 kit.studio.inquire("parallel-plate-capacitor",
-  ["保持 4 V 電池接通，將板距從 2 mm 拉到 4 mm。沿著綠線看吸力怎樣變化，再觀察電量與儲能。",
+  ["保持 4 V 電池接通。從 2 mm 慢慢拉開極板，直到吸力只剩原來的四分之一。比較板距、電量與儲能。",
    "連著電池時固定的是電壓，板上的電荷可以流回電池。",
    [["gap",188,118]], ([d,m])=>m&&d===4]);
 
@@ -3870,9 +4459,9 @@ kit.studio.inquire("current-field",
   ["兩條直導線相距 12 cm，電流反向。沿兩線之間逐格找磁場最弱的位置，殘場須小於 29.2 μT。",
    "反向電流使兩線之間的磁場疊加。靠近較強的右線會不會更好？",
    [["probe",215,120]], ([d,s])=>s===-1&&60/d+120/(12-d)<29.2,s=>s],
-  ["把探針放在離左線 5 cm 處，再找出可以使指針轉向的接法。",
+  ["把探針留在最弱的那一格。把右下插頭改接另一個孔，觀察指針。上方兩個分量以 μT 為單位，哪一個變了方向？",
    "保持距離，觀察改變電流方向時磁場的正負號。",
-   [["flip"]], ([d,s],[[a]])=>s===1&&d===a,s=>s]);
+   [["fork",445,154]], ([d,s],[[a]])=>s===1&&d===a,s=>s]);
 
 kit.studio.inquire("lorentz",
   ["正離子向右射入朝外的磁場。沿圓周轉動紫色箭頭，預測剛入射時的磁力方向，再發射核對軌跡。",
@@ -3893,7 +4482,7 @@ kit.studio.inquire("lenz",
    [["flip"],["key"],["magnet",197,108],["magnet",101,108]], ([m,x,k,z,h,s])=>!s&&h===0&&!x&&z===1&&!m,s=>s]);
 
 kit.studio.inquire("ac-generator",
-  ["找一個磁通量為零、電壓最負的位置，把兩個標記都裝在這裡。",
+  ["逆時針轉動。看藍線的紫色切線，找磁通量為零且電壓最負的位置。按 U 和 Φ 旁的接點，把兩個標記裝在同一角度。",
    "磁通量會經過兩次零點。找藍線向上穿越中線的那一次。",
    [["rotor",120,200],["volts"],["mag"]], ([d,a,b])=>a===270&&b===270]);
 
@@ -3916,9 +4505,9 @@ kit.studio.inquire("ampere-force",
    [["polarity"],["right",306,169]], ([s,a,b])=>s===1&&a===2&&b===14,s=>s]);
 
 kit.studio.inquire("motional-emf",
-  ["維持原接線，以相同速率走完一個來回，使兩筆電壓大小都為 0.3 V、符號相反。",
+  ["先用下方調速器設定速率，再沿軌道拖金色導棒到對端圓圈。維持原接線和速率，讓去回兩筆電壓都達 0.3 V、符號相反。",
    "比較速度向量。只反轉速度，正電荷受到的磁力也反向。",
-   [["speed",436,206],["go"],["go"]], ([n,s,v,a,b])=>n===2&&Math.abs(a-.3)<1e-6&&a===-b]);
+   [["speed",436,206],["traverse",407,98],["traverse",156,98]], ([n,s,v,a,b])=>n===2&&Math.abs(a-.3)<1e-6&&a===-b]);
 
 kit.studio.inquire("rail-rods",
   ["兩區磁場相同。下方齒輪設定右棒與左棒的速比。換檔後牽引金色左棒，讓迴路左右各占兩格（容許誤差 0.1 格），觀察上方磁通量變化圖。",
@@ -3926,12 +4515,12 @@ kit.studio.inquire("rail-rods",
    [["gear",276,195],["tow",166,126]], ([d,k])=>k===3&&Math.abs(d-2)<.11,([,k,t])=>[0,k,t]]);
 
 kit.studio.inquire("coil-torque",
-  ["以最大電流轉動法線，找出磁力矩為零的位置，放手檢驗。此時彈簧力矩也是零嗎？",
+  ["以最大電流轉動法線，找出磁力矩為零的位置，按扭簧中央放手。此時彈簧力矩也是零嗎？",
    "磁場與法線平行時，線圈不再受到使它轉動的磁力矩。",
    [["amps",440,54],["turn",259,146],["release"]], ([a,i,m])=>m&&a===90&&i===4,s=>s]);
 
 kit.studio.inquire("hall-effect",
-  ["電表紅端接下緣。保持電流向右，反轉磁場，正、反各存一筆原始電壓。兩次的絕對值為何不同？",
+  ["電表紅端接下緣。保持電流向右，反轉磁場，按下電表下方接點，正、反各存一筆原始電壓。兩次的絕對值為何不同？",
    "圓點代表磁場朝你，叉號代表磁場朝紙面內。這塊電表可能有固定偏差。",
    [["sample"],["field"],["sample"]], ([s,a,b])=>a&&b,s=>s]);
 
@@ -3941,9 +4530,9 @@ kit.studio.inquire("current-balance",
    [["weight",160,61]], ([s,d])=>s===-1&&d===-8,s=>s]);
 
 kit.studio.inquire("eddy-current",
-  ["在模擬跑道上先調整第一區檔位，拖鋁片只通過第一區，讓它在這裡損失一半動能，讀出熱負荷。",
+  ["把第一區的上磁極往下推，再拖鋁片只通過第一區，讓它在這裡損失一半動能，讀出熱負荷。",
    "入口動能 16 J，減少的能量都轉成第一區的熱。",
-   [["zone0"],["zone0"],["roll",167,110]], ([n,a])=>n===1&&a===2]);
+   [["jaw0",95,58],["jaw0",95,80],["roll",167,110]], ([n,a])=>n===1&&a===2]);
 
 kit.studio.inquire("em-polarization",
   ["沿右側刻度轉動偶極的紅端，找一筆功率 32 至 52 mW、相敏電壓 X 為正的讀數。看金色電場與綠色接收波形是否同步。",
@@ -3967,9 +4556,9 @@ kit.studio.inquire("compass-field",
    [["pad",303,117]], ([a,b])=>a===3&&b===0,s=>s]);
 
 kit.studio.inquire("electromagnet",
-  ["保留空心線圈，使用 200 匝繞組。找出不超過 2 W 時能用的最大電流，試吊並觀察。",
+  ["保留空心線圈，使用 200 匝繞組。找出不超過 2 W 時能用的最大電流，按表下方的試吊鍵觀察鐵片。",
    "200 匝繞組的電阻可從圖讀出，每次電流只能改 0.1 A。",
-   [["turns",147,138],["power",305,206],["lift"]], ([n,c,j,k])=>k&&!c&&n===2&&j===7,s=>s]);
+   [["turns",147,168],["power",305,206],["lift"]], ([n,c,j,k])=>k&&!c&&n===2&&j===7,s=>s]);
 
 kit.studio.inquire("dc-motor",
   ["12 V 馬達內阻 2 Ω。選剛好能以 2 A 起步的起動電阻，推進一段。為何之後電流低於 2 A？",
@@ -3983,12 +4572,12 @@ kit.studio.inquire("tangent-galvanometer",
   ["線圈通 +50 mA。把金色瞄準線沿刻度尺移到紅色磁針北端的延長線上。記下偏角 θ 和水平位移比 x/h。",
    "由磁針中心朝紅端看，延長到上方的尺。尺離中心的高度是 h，水平位移 x 向東為正。θ* 表示瞄準線的角度。",
    [["sight",213,57]], ([,m])=>Math.abs(m-10)<=1,([i])=>[i,i/5,0]],
-  ["瞄準線現在自動對準磁針。選擇下方的電流插孔（mA），讓 x/h 從 0.50 增至 1.00。比較兩次電流與偏角，哪一項也剛好加倍？",
+  ["瞄準線現在自動對準磁針。把下方的插頭移到另一個電流孔（mA），讓 x/h 從 0.50 增至 1.00。比較兩次電流與偏角，哪一項也剛好加倍？",
    "讀取右側的 x/h，它是磁針偏角的正切。再看這次的偏角是否為紫色讀數的兩倍。",
-   [["jack100"]], ([i])=>i===100,([,m])=>[-150,m,0]]);
+   [["plug",189,218]], ([i])=>i===100,([,m])=>[-150,m,0]]);
 
 kit.studio.inquire("cyclotron-frequency",
-  ["初始動能 0.5 格。讓正離子先向右加速，半圈後跨隙卻失去剛才得到的能量。把交流週期設成半圈所需的 4 μs，注入離子試試。",
+  ["初始動能 0.5 格，每半圈需 4 μs。用上方開關選起始極性，按左側注入鍵。找出讓正離子先向右加速、下一次跨隙又失去這整格能量的週期。",
    "離子半圈後反向。這段時間，綠色波形走完一個週期了嗎？",
    [["rf",275,194],["phase"],["launch"]], ([p,s,n])=>p===4&&s>0&&n,([p,s])=>[p,s,0]],
   ["再找一個週期，使第一、二次都加速，第二次只增加半格，第三次反而減速。觀察半徑。",
@@ -4020,8 +4609,8 @@ kit.studio.inquire("solenoid-field",
    [["probe",440,174],["supply"],["probe",40,174]], ([,,,,...log])=>log.every(v=>v&1)&&log.filter(v=>v&2).length>=2,s=>s]);
 
 kit.studio.inquire("em-spectrum",
-  ["先不要開陷波。找到能同時收下 400 與 800 MHz 的最窄頻帶，觀察還漏進哪個頻道。",
-   "落在兩條邊界上的頻道仍能通過。",
+  ["先只用通帶。找出能同時收到 75 cm 和 37.5 cm 波長的最窄頻帶，觀察還會漏進哪個頻道。",
+   "波長用公尺、頻率用 MHz，兩數相乘約等於 300。剛好落在邊界的頻道仍能通過。",
    [["low",192,185],["high",384,185]], ([a,b,k])=>a===4&&b===8&&!k,s=>s]);
 
 kit.studio.inquire("photoelectric",
@@ -4033,8 +4622,8 @@ kit.studio.inquire("photoelectric",
    [["bias",210,207],["scan"]], ([v,mask])=>v>=9&&v<15&&!!(mask&(1<<v)),s=>s]);
 
 kit.studio.inquire("halflife",
-  ["不遮樣品也不扣背景，讓第一尺停在 4 h、第二尺停在 8 h。讀數真的逐次減半嗎？",
-   "比較初值、第一尺和第二尺。想想哪個量沒有跟著衰變。",
+  ["先保持樣品開放，不扣背景。移動兩把時間尺，讓起點到第一尺和兩尺之間一樣久，前段少掉的計數是後段的兩倍。每段結束時，總讀數也剛好減半嗎？",
+   "比較相鄰兩段的減少量 Δ₁、Δ₂。固定背景會在相減時抵消，但仍在每次的總讀數中。",
    [["first",158,185],["second",238,185]], ([m,b,j,k])=>!m&&!b&&j===4&&k===8,s=>s]);
 
 kit.studio.inquire("millikan",
@@ -4047,16 +4636,16 @@ kit.studio.inquire("millikan",
 
 kit.studio.inquire("rutherford",
   ["用三倍初始動能，讓入射粒子沿原路折返。偏角要達 180°。",
-   "觀察入射方向與原子核中心的相對位置。正碰時的斥力全沿運動軸。",
+   "先上下移動左側準直器，再用右側微調桿對準核中心。正碰時的斥力全沿運動軸。",
    [["energy"],["energy"],["offset",54,120]], ([b,e])=>b===0&&e===3,([b,e])=>[b,e,0]],
   ["保持三倍動能，讓散射方向偏向上方，角度調到 35° 至 39°。",
-   "逐漸增加入射高度，留意偏轉角隨距離怎麼變。",
+   "逐漸增加入射高度，留意偏轉角隨距離怎麼變。右邊微調桿每格改變一單位高度。",
    [["offset",54,100]], ([b,e])=>e===3&&b>=19&&b<=21,([b,e])=>[b,e,0]]);
 
 kit.studio.inquire("blackbody",
   ["參考星為 3000 K，距離 d₀。校正星半徑相同，溫度加倍，光度是 16 倍。移動觀測滑座，讓收到的總通量和參考星相同。",
-   "光度表示恆星每秒發出的總能量。接收通量還要除以距離的平方，觀測距離改變時星體並沒有變小。",
-   [["range",269,187]], ([d])=>d===4,([,w,t,r])=>[2,w,t,r,0]],
+   "距離加倍時，通量剩四分之一。把光度計的指針調回中央，平面圖上的左右半圓就會一樣亮。",
+   [["distance",269,187]], ([d])=>d===4,([,w,t,r])=>[2,w,t,r,0]],
   ["切換到看不出大小的 X 星，距離為 2 d₀。沿光譜移動狹縫，找出訊號最強的波長，誤差在 25 nm 內。記下讀數，下一步要用它估計溫度。",
    "縱軸是每單位波長的訊號強度。找紫線的最高處，向兩側短移，檢查訊號有沒有減弱。",
    [["slit",192,184]], ([,lambda])=>Math.abs(lambda-724.5)<=25,s=>s]);
@@ -4067,11 +4656,11 @@ kit.studio.inquire("radiation-shielding",
    [["wedgeA",80,191],["wedgeB",320,191]], ([a,b])=>a===1&&b===1,s=>s]);
 
 kit.studio.inquire("cathode-ray-em",
-  ["保持交叉場。找一個比起始值更強的電場，使電子束末端仍稍低於入口，偏移量不超過 3 格，按下標記。",
-   "場強每增加 1 kV/m，末端會向上移 6 格。先逼近中線，再看位移符號。",
+  ["保持交叉場。找一個比起始值更強的電場，使電子束末端仍稍低於入口，偏移讀數的大小不超過 3，按下標記。",
+   "場強每增加 1 kV/m，偏移讀數增加 6。先逼近中線，再看位移符號。",
    [["plates",260,204],["mark"]], ([j,m,r,h])=>!m&&h&&j>=8.3&&j<8.8,s=>s],
-  ["在中線另一側標記一點。這次末端比入口高，偏移不超過 3 格，和上次的差異在哪？",
-   "已放大到每格 0.1 kV/m，藍點標出上一筆位置。磁場不變，比較兩側的電場。",
+  ["在中線另一側標記一點。這次末端比入口高，偏移讀數不超過 3，和上次的差異在哪？",
+   "現在電場每格 0.1 kV/m，垂直偏移放大七倍顯示，藍點標出上一筆位置。磁場不變，比較兩側的電場。",
    [["plates",240,204],["mark"]], ([j,m,r,h])=>!m&&h&&j>8.8&&j<=9.3,s=>s]);
 
 kit.studio.inquire("spectroscopy",
@@ -4093,17 +4682,17 @@ kit.studio.inquire("geiger-statistics",
    [["split",240,193],["sample"]], ([j,h])=>j===10&&!!(h&(1<<j)),s=>s]);
 
 kit.studio.inquire("atom-structure",
-  ["拖動三排計數珠，做出質量數 24、電子數 10 的鈉離子。鈉有 11 個質子，觀察它帶幾個單位正電。",
-   "質量數由質子和中子相加得到。別把電子算進去。",
-   [["p",360,53],["n",396,111],["e",342,169]], ([p,n,e])=>p===11&&n===13&&e===10,([p,n,e])=>[p,n,e,0]]);
+  ["在核種圖上左右換中子、上下換質子，下方單獨調電子。做出質量數 24、電子數 10 的鈉離子。鈉有 11 個質子，觀察電荷。",
+   "斜線上的原子核質量數相同。沿線移動，看看質子多一個時中子如何改變。模型中的電子環只表示各層數量。",
+   [["nuclide",360,94],["nuclide",396,94],["e",342,216]], ([p,n,e])=>p===11&&n===13&&e===10,([p,n,e])=>[p,n,e,0]]);
 
 kit.studio.inquire("bohr-hydrogen",
-  ["只發出一顆光子就回到基態。記下這次最大的單顆光子能量。",
-   "光子能量等於起點與終點的能量差。",
-   [["to1"]], ([n,error,...v])=>n===1&&v.length===1],
+  ["拖能量尺預測光子的能量，放手檢驗。模型只接受與向下躍遷相差不超過 0.2 eV 的預測。試著只發出一顆光子就回到基態。",
+   "能階間距與圓環半徑是示意圖。用起點能量減去終點能量。若提早停在中途，按重新激發再試。",
+   [["gap",421,206]], ([n,error,...v])=>n===1&&v.length===1],
   ["回到同一基態，這次只用兩個光子，第一個在可見光，第二個在紫外光。能量總和改變了嗎？",
-   "可見光所對應的能階差要比紅外光大，但比紫外光小。",
-   [["to2"],["to1"]], ([n,error,...v])=>n===1&&v.length===2&&v[0]>1.65&&v[0]<3.26]);
+   "可見光對應的能階差比紅外光大，比紫外光小。下方兩條色帶比較兩次放出的總能量。",
+   [["gap",115,206],["gap",344,206]], ([n,error,...v])=>n===1&&v.length===2&&v[0]>1.65&&v[0]<3.26]);
 
 kit.studio.inquire("matter-wave",
   ["兩路都設為 9 V，每圈六個波長。從環的右端逆時針掃過一個半波長。看右側波形，終點對應的是波峰還是波谷？",

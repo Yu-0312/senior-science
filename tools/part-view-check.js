@@ -41,7 +41,7 @@ async function check(b){
         const complain=msg=>issues.push(msg);
         const keys=all(".parts-index button"),pins=all(".marks .instrument-mark");
         const spec=ProbeLab.studio.labs.get(id),S=ProbeLab.studio;
-        const model=ProbeLab.spatial.build(id,S.frame(spec,spec.initial));
+        const model=ProbeLab.spatial.build(id,{...S.frame(spec,spec.initial),atlas:true});
         const n=keys.length;
         if(n<2||n!==model.parts.length||n!==pins.length)complain("wrong part count "+n);
         if(!draft&&n!==S.notes?.get(id)?.length)complain("missing notes");
@@ -106,7 +106,7 @@ async function check(b){
         await q('[data-action="study-parts"]').click();
       }
     }
-    if(option("all"))assert.equal(pins,777);
+    if(option("all"))assert.equal(pins,797);
     assert.equal(pins,correct);
     console.log(JSON.stringify({engine,site:base.href,width,pins,correct,links,bad:bad.length,errs:errs.slice(0,3)}));
     assert.deepEqual(errs,[]);assert.equal(bad.length,0);

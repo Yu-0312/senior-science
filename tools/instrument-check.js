@@ -156,7 +156,8 @@ async function run(browser){
   assert.equal(failed.length,0);
   assert.equal(passed,only?only.length:226);
 }
-(async()=>{
+module.exports={locate};
+if(require.main===module)(async()=>{
   const browser=await chromium.launch({args:[cpu?"--disable-webgl":"--enable-unsafe-swiftshader"]});
   try{await run(browser);}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

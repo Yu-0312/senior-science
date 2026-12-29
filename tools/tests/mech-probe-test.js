@@ -152,7 +152,18 @@ for(const id of ["momentum-cons","work-power","energy-forms","cavendish-balance"
     assert(signal.met&&!signal.won);
     const carry=change(signal,"@next");
     assert(carry.reading.includes("+9 / −5 μrad"));
-    for(let a=-12;a<=12;a++)assert.equal(change(carry,"zero",Math.round(240+13.5*a),188).won,a===2);
+    // 2L = 3 m, so a 7 μrad deflection needs a 21 μm half-width.
+    // The live device lets students centre and size the slit independently.
+    assert(!S.act(carry,["zero",267,188]),"legacy cursor is replay-only");
+    for(let a=-12;a<=12;a++){
+      const centred=change(carry,"tare",Math.round(240+13.5*a),188);
+      assert(!centred.won,"centering alone cannot open the slit");
+      for(let w=3;w<=36;w++){
+        const adjusted=change(centred,"slot",452,170-4*w);
+        assert.equal(adjusted.won,a===2&&w===21);
+        assert.equal(adjusted.state.base[3],w);
+      }
+    }
   }
 }
 

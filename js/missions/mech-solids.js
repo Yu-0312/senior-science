@@ -129,7 +129,13 @@
     for(let j=0;j<=10;j+=2)rod(pt(0,j),pt(4,j),.54,"steel");
     if(k.final){
       const [m,e]=k.prior[0];
-      k.path([pt(0,0),pt(2,m),pt(4,e)],1.1,"smoke");
+      k.path([pt(0,0),pt(2,m),pt(4,e)],1.4,"brass");
+      box([50+10*m,199,71],4,8,10,"brass");
+      if(count>=2){
+        const lead=50+10*d[2];
+        box([lead,199,71],4,8,10,"mint");
+        rod([50+10*m,199,71],[lead,199,71],1.5,"chrome");
+      }
     }
     const trace=speeds.slice(0,k.final?count+1:5).map((v,i)=>pt(i,v));
     k.path(trace,1.8,"blue");
@@ -180,9 +186,20 @@
         const py=home+7.5*4.9*j*j/4;
         ball([x,py,7],5,"haze");
       }
-      ball([x,y,7],9,i?"mint":"hot");
+      ball([x,y,7],9,i?"sun":"mint");
       if(hit)for(const r of [17,26])k.hoop([x,201,7],r,1,"sun",[0,1,0]);
       mark(i?"低塔電磁鐵":"高塔電磁鐵",[x,home-11,13],v<0?(i?"low":"high"):undefined);
+    }
+    if(k.final){
+      const Y=j=>201-7.5*19.6+7.5*4.9*j*j/4;
+      const gate=Y(clip(b<0?max(0,a):a-b,0,4));
+      rod([181,Y(0)-8,7],[181,214,7],3,"chrome");
+      for(let i=0;i<=4;i++)box([181,Y(i),12],14,1.8,7,"chalk");
+      if(b<=0||a>=b){
+        box([181,gate,15],22,11,14,"blue");
+        rod([181,gate,7],[118,gate,7],1,"ray");
+        if(b<=0)k.slide("聯動光閘",[181,gate,22],"gate",seq(4,(_,j)=>[181,Y(j),22,211,Y(j)]));
+      }
     }
     box([236,200,12],80,38,47,"slate");
     for(let i=0;i<5;i++)ball([210+13*i,189,36],3,i<max(a,b)?"glow":"dark");
@@ -205,9 +222,18 @@
     ball([231,129,-6],11,"steel",9,9);
     for(let j=0;j<7;j++)k.arrow([42+55*j,133,j%2?36:-45],[71+55*j,133,j%2?36:-45],1.37,"ray");
     const route=[[240,128,69],[240+4*p,128,0],[240+4*q,128,-69]].slice(0,leg+1);
+    if(k.prior.length){
+      const [count,m,f]=k.prior.at(-1);
+      k.path([[240,133,69],[240+4*m,133,0],[240+4*f,133,-69]].slice(0,count+1),1.1,"brass");
+    }
+    if(leg){
+      const [x,y,z]=route.at(-1),elbow=[x-60,124,z];
+      k.arrow(route.at(-2),elbow,1.4,"blue");
+      k.arrow(elbow,[x,124,z],1.4,"sun");
+    }
     k.path(route,1.7,"glow");
     const [x,y,z]=route.at(-1);
-    const heading=leg?atan2(4*(leg===1?p:q-p),69):0;
+    const heading=leg?atan2(4*(leg===1?p:q-p)-60,69):0;
     const at=(r,h,v)=>[x+r*cos(heading)-v*sin(heading),y-h,z+r*sin(heading)+v*cos(heading)];
     for(const d of [-1,1]){
       k.beam(at(d*8,1,13),at(d*8,2,-8),6,4,"ceramic");
@@ -228,7 +254,7 @@
     }
   });
 
-  solid("ticker-tape",(k,[left,right,acc,v1=26,next=29])=>{
+  solid("ticker-tape",(k,[left,right,acc,v1=26,next=29,c1=left?5:3,c2=right?17:21])=>{
     const {box,rod,mark}=k;
     k.view(12,36,[221,141,0],445);
     k.baseplate(230,174,442,194);
@@ -259,6 +285,7 @@
       rod(link(acc/2.8,0),link(acc/2.8,1),2.3,"chrome");
       k.ball(arm,5,"hot");
       k.pad("打孔模雙軸調節桿",arm,"pitch",plane(link,(u,v)=>[106+270*u,130+90*v]));
+      if(k.prior[0]?.[3]!=null)rod([X(k.prior[0][3]),97,-55],[X(k.prior[0][3]),97,-21],1.7,"violet");
       for(const [fold,pos] of [[left,5],[right,17]])if(fold)k.hoop([X(pos),98,-38],4,1.3,"hot",[0,1,0]);
       const at=X(next);
       rod([X(26),72,-12],[X(40),72,-12],2.4,"chrome");
@@ -277,12 +304,23 @@
         p+=v1/10+(i-.5)*acc;
       }
     }else{
-      for(const [a,b,f,key,label] of [[1,9,left,"lhs","左紙帶摺痕"],[9,25,right,"rhs","右紙帶摺痕"]]){
-        const mid=(a+b)/2,ang=f?1.21:.05,span=(b-a)*4.5;
-        const H=[X(mid),161-span*sin(ang),39];
-        for(const s of [-1,1])k.beam([X(mid)+s*span*cos(ang),161,39],H,3,32,"ceramic");
-        rod([H[0],H[1],19],[H[0],H[1],59],3,"brass");
-        mark(label,H,key);
+      if(left||right){
+        const x=X(v1===26?(left?5:17):v1);
+        rod([X(1),156,82],[X(25),156,82],2,"chrome");
+        box([x,156,82],15,14,12,"violet");rod([x,152,82],[x,98,-18],1,"violet");
+        k.slide("缺孔預測針",[x,156,82],"guess",[[X(1),156,82,56,216],[X(25),156,82,296,216]]);
+      }
+      for(const [a,b,q,key,label,lo,hi] of [[1,9,c1,"foldA","左紙帶摺痕",2,8],[9,25,c2,"foldB","右紙帶摺痕",11,23]]){
+        // Measured lengths are laid side by side so both edges are
+        // visible from above, even when they differ by only one tick.
+        const at=p=>[X(p),139,44];
+        box([(X(a)+X(b))/2,151,43],9*(b-a),5,47,"dark");
+        for(const [z,length,c] of [[31,q-a,"mint"],[54,b-q,"blue"]]){
+          box([X(a)+4.5*length,146,z],9*length,4,20,"ceramic");
+          box([X(a+length),144,z],4,6,20,c);
+        }
+        rod([X(q),139,18],[X(q),139,66],2.8,"brass");
+        k.slide(label,at(q),key,[lo,hi].map(p=>[...at(p),46+10*p,149]));
       }
     }
     mark("電磁計時針",[head,82,-38]);
@@ -310,6 +348,10 @@
         rod(tick(j%5?30:25),tick(34),j%5?1:1.7,test?"dark":"ceramic");
       }
       k.prism([[x-5,12],[x+5,12],[x,19]],24,3,"hot");
+      if(k.final){
+        const [O,K]=k.prior[0],a=.19*(O+i*(K-100));
+        rod([x,54,23],[x+28*sin(a),54-28*cos(a),23],1.1,"blue");
+      }
       if(test)rod([x,54,24],[x+29*sin(.19*err),54-29*cos(.19*err),24],1.8,"red");
       ball([x,54,25],4,"brass");
       rod([x,73,0],[x,90,0],6,"slate");rod([x,90,0],[x,y-(test?0:6),0],3,"chrome");
@@ -321,6 +363,15 @@
       const a=.45*(i?gain-100:zero);
       k.slide(i?"倍率旋鈕":"零點旋鈕",[x+13*sin(a),197-13*cos(a),45],i?"gain":"zero",
         dial(x,197,45,13,-2.25,2.25,t=>[57+216*i+150*t,153]));
+    }
+    if(k.final){
+      const z=zero+gain,lo=max(-5,z-105),hi=min(5,z-95),level=q=>134-10*q;
+      const at=[240,level(zero),54];
+      rod([240,level(lo)+5,54],[240,level(hi)-5,54],3,"chrome");
+      for(let i=lo;i<=hi;i++)box([240,level(i),54],12,1,8,"chalk");
+      rod(at,[140,197,41],2,"mint");rod(at,[337,197,41],2,"brass");
+      box(at,26,12,18,"blue");
+      if(lo<hi)k.slide("反向連桿",at,"link",[lo,hi].map(z=>[240,level(z),54,240,153-8*z]));
     }
   });
 
@@ -402,8 +453,18 @@
     box([240,177,0],454,19,129,"slate");
     for(let i=0;i<12;i++)box([46+i*35,167,31],19,1,3,"chalk");
     for(const X of [46,291])box([X,166,0],5,2,110,X===46?"chalk":"sun");
-    if(b>=0){
-      for(let i=0;i<2;i++)box([81+70*(b+i),165,48],70,3,8,i?"ray":"hot");
+    if(k.final){
+      // A calibrated pair of footprints survives the first trial.
+      for(let i=0;i<2;i++)box([81+70*i,165,56],70,3,8,i?"ray":"hot");
+      for(let j=0;j<=6;j++)box([46+35*j-17.5*max(0,(j-2)/2)**2,163,56],1.2,1.5,10,"chalk");
+      if(b<0){
+        for(const z of [-36,36])rod([x,164,z],[x,105,z],2,"chrome");
+        rod([x,105,-36],[x,105,36],2,"mint");box([x,105,36],16,11,9,"blue");
+        k.slide("感應發訊架",[x,105,40],"trip",[[46,105,40,46,81],[291,105,40,291,81]]);
+      }
+    }
+    if(b>=0&&t>=b+3){
+      for(let i=0;i<2;i++)box([81+70*(b+i),165,39],70,3,8,i?"ray":"hot");
       if(t>b+1)for(const z of [-10,10])box([151+70*b,166,z],70,1.5,4,"rubber");
     }
     box([x,151,0],57,16,34,"red");box([x-4,140,0],35,11,31,"smoke");
@@ -430,6 +491,12 @@
     box([237,168,0],438,22,180,"wood");
     for(const z of [-79,0,79])box([237,156,z],435,2,3,"chalk");
     const a=38+48*t,b=38+6*(start+t*t),P=38+6*start;
+    for(let j=1;j<=6;j++){
+      box([38+48*j,156,-63],4,2,9,"mint");
+      box([38+6*(start+j*j),156,63],4,2,9,"hot");
+      if(k.final&&k.prior.length&&k.prior[0].slice(1).includes(j))
+        box([38+48*j,155,0],2,2,148,"violet");
+    }
     for(const [x,z,v,c] of [[a,-37,8,"mint"],[b,37,2*t,"hot"]]){
       torso(k,x,155,z,c,1.34,.18);
       const speed=[x,70,z];
@@ -476,7 +543,16 @@
         dial(X,183,35,14,-2.07,2.07,t=>[40+360*t,145+52*i]));
     }
     mark("固定鉗口",[65,120,z],"check");
-    mark("游標鉗口",[x+13,120,z],"clamp");
+    mark("游標鉗口",m?[x+17,44,z]:[x+13,120,z],"clamp");
+    if(m){
+      const X=x+4+18*b,M=74+20*round((X-74)/20);
+      rod([X,88,41],[X,119,41],2.2,"mint");
+      k.hoop([X,85,39],12,2.2,"chrome");
+      box([X,117,41],16,10,8,"blue");
+      box([356,29,16],142,40,12,"dark");
+      box([356,20,24],3,17,3,"brass");box([356+5*(X-M),38,24],3,17,3,"mint");
+      k.slide("游標比線鏡",[X,117,41],"scope",[0,9].map(i=>[x+4+18*i,117,41,56.4+gap*1.1+19.8*i,108]));
+    }
   });
 
 
@@ -523,7 +599,7 @@
     }
   });
 
-  solid("newton2",(k,[m,a,b])=>{
+  solid("newton2",(k,[m,a,b,gate])=>{
     const {rod,box,mark}=k;
     k.view(21,15,[240,135,0],464);
     k.baseplate(240,203,444,123);
@@ -545,6 +621,22 @@
       }else mark(s>0?"向左推進器":"向右推進器",[u+s*34,127,0],k.tools.has(key)?key:undefined);
     }
     k.arrow([240,61,0],[240+6*(k.final?a-b:8*a-6*b),61,0],2,"glow");
+    if(k.final&&a+b>0&&a+b<46){
+      const rate=v=>[90+300*v/(a+b),192,57];
+      const at=rate(a);rod([90,192,57],at,4,"mint");rod(at,[390,192,57],4,"brass");
+      box(at,16,19,14,"chrome");
+      k.slide("總推力分流閥",at,"bypass",[max(0,a+b-23),min(23,a+b)].map(v=>[...rate(v),rate(v)[0],221]));
+    }else if(k.phase===1){
+      const F=8*a-6*b;
+      const p=gate??2,X=96+120*p;
+      scale(k,96,384,197,54,24,5);
+      box([336,189,54],6,13,17,"chalk");
+      if(m&&gate==null)k.ball([96+240*F/5,188,54],5,"mint");
+      else{
+        box([X,178,54],9,31,10,"blue");box([X,161,54],16,9,14,"dark");
+        k.slide("過閘計時器",[X,161,54],"arrival",[[96,161,54,96,192],[384,161,54,384,192]]);
+      }
+    }
     if(k.phase){
       const X=m?240:87,Y=m?135:87;
       block(k,[X,Y,0],38,41,31);
@@ -552,7 +644,7 @@
         k.stand(87,38,-27,202);rod([87,38,-27],[87,38,0],4,"steel");
         rod([87,38,0],[87,67,0],1.4,"dark");
       }
-      k.pad("可卸貨塊",[X,Y,15],k.tools.has("cargo")?"cargo":undefined,plane((u,v)=>[87+153*u,87+48*v,15],(u,v)=>[64+176*u,50+54*v]));
+      k.pad("可卸貨塊",[X,Y,15],k.tools.has("hoist")?"hoist":undefined,plane((u,v)=>[87+153*u,87+48*v,15],(u,v)=>[64+176*u,50+54*v]));
     }
   });
 
@@ -571,12 +663,24 @@
     for(const u of [184,323,450])box([u,202,0],16,24,57,"dark");
     scale(k,184,438,180,45,20,4);
     for(let j=0;j<pad*9;j++)box([190+j*14.8,176.5,0],2,1,63,"rubber");
-    k.hoop([387,175,0],19,2,"sun",[0,1,0]);
-    const cx=f?x:65,cy=f?168:y+6*h*(18/137)-9;
+    k.hoop([184+50.8*(k.final?4:1),175,0],18,2,"sun",[0,1,0]);
+    if(k.final&&k.prior.length){
+      const [h0,k0]=k.prior[0];
+      box([184+50.8*h0/10/[.15,.25,.4][k0],175,39],3,7,21,"chalk");
+    }
+    const a=atan2(6*h,137),cx=f?x:47+8*sin(a),cy=f?168:y-8*cos(a);
     // This runner slides, so there is no rotational-energy term.
-    box([cx,cy,0],35,16,27,"mint",f?0:atan2(6*h,137));
-    if(f)k.path([[54,y-6,0],[184,172,0],[x,172,0]],1.3,"ray");
-    k.slide("坡頂高度夾",[47,y,28],"rise",[[47,57,28,47,58],[47,159,28,47,160]]);
+    beam([47-13*cos(a),y+4-13*sin(a),0],[47,y+4,0],8,53,"steel");
+    if(f&&d>5.3)k.arrow([436,168,0],[469,168,0],3,"mint");
+    else box([cx,cy,0],22,16,27,"mint",f?0:a);
+    if(f){
+      k.path([[47,y-6,19],[184,172,19],[x,172,19]],1.3,"ray");
+      for(let j=0;j<=4;j++){
+        const t=j/4,z=184+d*(2*t-t*t)*50.8;
+        if(z<455)k.ball([z,172,19],3,"mint");
+      }
+    }
+    k.slide("坡頂高度夾",[47,y,28],"rise",[[47,57,28,21,58],[47,159,28,21,160]]);
     mark("可換摩擦墊",[317,177,14],"mat");
     mark("滑車",[cx,cy,0],"release");
   });
@@ -672,6 +776,15 @@
     k.baseplate(233,218,407,153);
     box([150,60,0],211,15,132,"wood");
     for(const x of [63,237])box([x,141,0],14,156,114,"slate");
+    if(k.final){
+      const t=min(60,a),angle=v=>rad(-125+250*v/60);
+      const point=v=>[147+38*sin(angle(v)),126-38*cos(angle(v)),76];
+      box([147,126,63],107,103,16,"dark");disc(k,147,126,72,40,6,"slate");
+      for(let j=0;j<=60;j+=10)k.ball(point(j),2,"chalk");
+      rod([147,126,76],point(t),2.1,a*2===b?"mint":"brass");
+      k.ball(point(t),5,"hot");
+      k.slide("等間隔快門",point(t),"interval",seq(60,(u,j)=>[...point(j),143+280*u,221]));
+    }
     const snap=k.final?[a,b]:[0];
     for(const [i,t] of snap.entries()){
       const length=k.final?Math.cosh(sqrt(9.8/4)*t/100):h/4,z=k.final?40-80*i:0;
@@ -713,6 +826,12 @@
     k.hoop([X+11,136,0],11,2.3,"copper");
     if(m!==2)k.arrow([x+11,93,0],[x+11+14*F,93,0],2.4,"glow");
     k.arrow([x-23,158,23],[x-23-14*(m===1?4:m===2?0:min(F,6)),158,23],2.5,"laser");
+    box([353,146,-51],119,93,8,"dark");
+    rod([303,115,-46],[303,181,-46],1.2,"chrome");
+    rod([303,181,-46],[403,181,-46],1.2,"chrome");
+    const point=(f,p)=>[303+10*f,181-10*(p===1?4:min(6,f)),-43];
+    for(const [i,[f,p]]of k.prior.entries())k.hoop(point(f,p),5.5,1.4,i?"sun":"blue");
+    if(m!==2)k.ball(point(F,m),3.8,"glow");
     k.stand(82,81,-42,161);box([82,70,-40],51,32,27,"dark");
     disc(k,82,71,-24,12,14,"steel");disc(k,82,71,-17,8,4,c?"glow":"rubber");
     k.slide("拉力環",[X+11,136,0],"pull",[[246,136,0,40,72],[406,136,0,440,72]]);
@@ -721,7 +840,7 @@
   });
 
 
-  solid("wall-friction",(k,[F,n])=>{
+  solid("wall-friction",(k,[F,n,share=0])=>{
     const {rod,box,mark}=k;
     k.view(-28,16,[249,133,0],377);
     k.baseplate(242,218,362,174);
@@ -739,6 +858,22 @@
         bell(k,332,y+78,z,13,["blue","mint","violet"][i]);
       }
     }
+    if(n>=0){
+      const load=20+5*n+share/2;
+      k.arrow([352,122,56],[352,122-1.7*load,56],2.3,"mint");
+      k.arrow([336,122,56],[336,122+1.7*load,56],2.3,"sun");
+      box([352,122-.85*F,56],17,1.7,8,"chalk");
+    }
+    if(k.final&&n===2){
+      const Y=38+8*share;
+      rod([409,33,62],[409,218,62],2.7,"steel");
+      box([394,Y,62],38,8,15,"slate");
+      k.coil([381,Y+4,62],[381,144,62],6,8,1.3,"brass");
+      bell(k,381,171,62,12,"violet");
+      rod([332,139,36],[332,149,62],2.7,"copper");
+      rod([332,149,62],[381,149,62],2.7,"copper");
+      k.slide("第三件吊秤",[395,Y,62],"share",[[395,38,62,443,104],[395,118,62,443,184]]);
+    }
     const s=163+1.85*(F-40);
     rod([92,102,0],[s,102,0],7,"chrome");
     k.coil([s,102,0],[315,102,0],13,11,2.8,"copper");
@@ -748,7 +883,7 @@
       const a=j*turn/3+.054*F;
       rod([87,102,0],[87,102+29*sin(a),29*cos(a)],2,"brass");
     }
-    k.arrow([157,58,11],[157+1.83*F,58,11],2.3,"ray");
+    if(n>=0)k.arrow([157,58,11],[157+1.83*F,58,11],2.3,"ray");
     const handle=v=>[87,102+29*sin(turn/3+.054*v),29*cos(turn/3+.054*v)];
     k.ball(handle(F),5.5,"hot");
     k.slide("螺桿手輪",handle(F),"press",seq(20,t=>[...handle(40+50*t),90+300*t,44]));
@@ -756,7 +891,7 @@
     mark("看板",[337,y,50],"reset");
   });
 
-  solid("stacked-block-friction",(k,[t,v,slip,q,peak])=>{
+  solid("stacked-block-friction",(k,[t,v,slip,q,peak,...pulses])=>{
     const {box,rod,mark}=k,x=138+20*v;
     k.view(-12,17,[238,129,0],434);
     k.baseplate(240,203,418,154);
@@ -765,9 +900,15 @@
     box([x,132,-22],137,21,61,"blue");
     box([x,119,-22],130,6,55,"rubber");
     block(k,[x-(slip?31:0),93,-22],58,46,45);
-    k.arrow([x,57,-22],[x+9*v,57,-22],2.7,"glow");
+    if(!slip)k.arrow([x,57,-22],[x+9*v,57,-22],2.7,"glow");
+    box([357,92,-66],107,86,8,"dark");
+    for(let i=0;i<3;i++){
+      const F=pulses[i]||0;
+      box([327+30*i,125-2*F,-60],17,4*F,4,F>15.68?"red":"mint");
+    }
+    if(t)rod([310,125-4*15.68,-55],[402,125-4*15.68,-55],1.5,"sun");
     rod([x-91,132,-22],[x-68,132,-22],17,"steel",7);
-    if(t)rod([x-91,132,-22],[x-95-9*peak,132,-22],12,"sun",0);
+    if(t)rod([x-91,132,-22],[x-95-9*(pulses.at(-1)||0)/4,132,-22],12,"sun",0);
     box([237,187,43],311,29,55,"dark");
     for(let i=0;i<4;i++){
       const X=119+78*i,c=["mint","blue","hot","red"][i];
@@ -781,7 +922,7 @@
     k.slide("靜摩擦預測盤",[61+11*sin(a),187-11*cos(a),73],"limit",
       dial(61,187,73,11,-2.2,2.2,t=>[145+200*t,22]));
     box([417,189,42],19,39,21,"dark");
-    for(let j=0;j<3;j++)k.ball([417,180+9*j,54],4,j<t?(slip?"laser":"glow"):"dark");
+    for(let j=0;j<3;j++)k.ball([417,180+9*j,54],4,j<t?(pulses[j]>15.68?"laser":"glow"):"dark");
   });
 
   solid("two-rope-equilibrium",(k,[a,b,m,h=3])=>{
@@ -799,6 +940,13 @@
       box([x,31,0],18,17,21,"brass");
       k.hoop([x,42,0],6,1.7,"steel");
       rod([x,42,0],[240,y,0],2,d<0?"mint":"hot");
+      if(k.final){
+        const V=(40+20*m)/2,H=V*a/h;
+        const elbow=[x-.92*d*H,42,25];
+        k.arrow([x,42,25],elbow,1.5,"blue");
+        k.arrow(elbow,[elbow[0],42+.92*V,25],1.5,"chrome");
+        k.arrow([x,42,25],[elbow[0],42+.92*V,25],1.6,d<0?"mint":"hot");
+      }
       if(!k.final)k.slide(d<0?"左鎖扣":"右鎖扣",[x,38,6],d<0?"left":"right",
         [20,200].map(v=>[240+d*v,38,6,240+d*v,47]));
     }
@@ -880,6 +1028,15 @@
     k.path([[192,120,0],...seq(32,t=>[240-48*cos(t*PI),65-48*sin(t*PI),0]),[288,120,0]],1.8,"chalk");
     if(k.final){
       k.hoop([240,65,10],44,6.7,"copper");
+      const room=min(l+r,100-l-r);
+      if(room>=10){
+        const p=t=>[240+30*sin(t),65-30*cos(t),17],c=p(1.23*(r-l)/room);
+        rod([240,65,17],c,2.8,"brass");k.ball(c,5.8,"hot");
+        k.slide("滑輪張力配比針",c,"rim",seq(24,t=>{
+          const q=2.46*t-1.23;
+          return [...p(q),240+45*sin(q),75-45*cos(q)];
+        }));
+      }
       k.arrow([240,28,20],[240+1.75*(r-l),28,20],2,"hot");
     }
     for(const [i,n] of [a,8-a].entries()){
@@ -978,7 +1135,12 @@
       rod(pad(0,v),pad(1,v),2.1,"brass");
       k.ball(handle,6,"hot");
       k.pad("液壓調節桿",handle,"bearing",plane(pad,(u,v)=>[72+336*u,140+80*v]));
-      mark("液壓支點",[p,99,10]);
+      k.slide("液壓支點",[p,99,10],"carriage",[[164,99,10,164,48],[316,99,10,316,48]]);
+      rod([432,130,38],[432,210,38],3,"chrome");
+      for(let j=0;j<=10;j++)box([432,130+8*j,38],16,1,6,"chalk");
+      const jack=[432,210-8*F,38];
+      box(jack,24,11,17,"brass");
+      k.slide("液壓閥",jack,"piston",[[432,130,38,447,140],[432,210,38,447,220]]);
     }else mark("可移支架",[p,120,0],"pivot");
   });
 
@@ -1029,7 +1191,11 @@
       if(y>=0){
         k.arrow(map(145,177),map(a,b),1.9,"glow");
         k.arrow(map(a,b),map(c,y),1.9,"hot");
-        k.arrow(map(295,177),map(c,y),1.18,"laser");
+        if(c!==295||y!==177){
+          if(c!==295)rod(map(295,177),map(c,177),.84,"copper");
+          if(y!==177)rod(map(c,177),map(c,y),.84,"copper");
+          k.arrow(map(295,177),map(c,y),1.18,"laser");
+        }
       }
       k.pad("張力三角形",map(145,177),"close",plane((u,v)=>map(30+293*u,5+230*v),(u,v)=>[30+293*u,5+230*v]));
     }
@@ -1037,7 +1203,7 @@
   });
 
 
-  solid("hookes-law",(k,[m,stored,read])=>{
+  solid("hookes-law",(k,[m,stored,read,w])=>{
     const {box,rod,mark}=k;
     k.view(-21,12,[232,118,0],396);
     k.baseplate(233,217,365,113);
@@ -1052,8 +1218,13 @@
     for(let j=0;j<2;j++)if(stored&(1<<j))box([231,100+28*j,1],31,2,5,j?"hot":"blue");
     box([246,72+.28*read,0],16,5,12,"mint");
     k.slide("秤尺游標",[246,72+.28*read,4],"cursor",[[246,72,4,300,166],[246,184,4,444,166]]);
+    if(k.final&&stored===3&&m===300){
+      const q=72+7*(w??4);
+      k.path([[218,q,9],[189,q,9],[189,q+28,9],[218,q+28,9]],2.6,"violet");
+      k.slide("標準刻距量規",[189,q+14,9],"gauge",[[189,86,9,173,98],[189,170,9,173,182]]);
+    }
     for(let i=0;i<3;i++){
-      const hung=m===(i+1)*100,X=hung?150:276+55*i,Y=hung?y+22:216;
+      const hung=m===(i+1)*100,X=hung?150:276+55*i,Y=hung?y+(i===2?35:22):216;
       if(i===2){
         block(k,[X,Y-16,0],35,30,30);
         k.hoop([X,Y-35,0],5,1.4,"brass");
@@ -1064,17 +1235,20 @@
 
   solid("apparent-weight",(k,[h,v,n,...log])=>{
     const {box,rod,mark}=k;
-    k.view(-23,12,[225,124,0],360);
+    k.view(-15,8,[225,124,0],363);
     k.baseplate(224,222,335,131);
     const a=h/10,b=v/10;
     const up=k.final?(k.prior[0][3]-490)/50:0,down=k.final?(k.prior[0][4]-490)/50:0;
     const level=k.final?up*a*(3-a/2)+down*(3-b)**2/2:h;
-    const speed=k.final?up*a+down*(3-b):v,Y=clip(191-22*level,93,209);
+    const speed=k.final?up*a+down*(3-b):v,Y=clip(202-18*level,126,206);
     for(const x of [91,207])rod([x,219,-29],[x,25,-29],4,"steel");
-    box([149,34,-29],128,11,14,"slate");
-    sheave(k,164,34,-17,15);
-    k.path([[149,Y-76,-17],...seq(16,t=>[164-15*cos(t*PI),34-15*sin(t*PI),-17]),[179,212-Y*.6,-17]],1.2,"dark");
-    box([179,225-Y*.6,-17],14,29,15,"brass");
+    box([161,34,-29],151,11,14,"slate");
+    // The counterweight travels on a separate rail. The sum of the
+    // two straight cable lengths is constant as long as the rope is taut.
+    sheave(k,190,31,-17,18);
+    k.path([[172,Y-76,-17],...seq(16,t=>[190-18*cos(t*PI),31-18*sin(t*PI),-17]),[208,289-Y,-17]],1.4,"dark");
+    box([208,303-Y,-17],10,29,15,"brass");
+    for(let j=0;j<5;j++)box([91,202-18*j,-25],j===4?24:12,3,7,j===4?"sun":"chalk");
     box([149,Y-39,4],96,75,65,"glass");
     for(const y of [Y,Y-77])box([149,y,4],101,7,68,"steel");
     box([149,Y-8,5],52,8,35,"blue");torso(k,149,Y-12,5,"hot",1.04);
@@ -1087,6 +1261,12 @@
       box([p+w/2,114-(f-490)*.13,30],w,4,3,f>490?"sun":f<490?"ray":"glow");
     });
     if(k.final){
+      if(v-h<=24){
+        const X=t=>272+29*t;
+        box([X((a+b)/2),114,34],max(10,29*(b-a)),4,4,"ceramic");
+        k.slide("等速連桿",[X((a+b)/2),114,36],"window",
+          [.1+(b-a)/2,2.9-(b-a)/2].map(t=>[X(t),114,36,164+90*t,116]));
+      }
       for(const i of [0,1]){
         knob(k,291+49*i,171,27,18,([a,b][i]-1.5)*1.45,i?"blue":"hot");
         const theta=([a,b][i]-1.5)*1.45,X=291+49*i;
@@ -1419,8 +1599,8 @@
     rod(loc(226,0,-35),loc(226,0,35),5,"steel");
     k.path(seq(64,t=>loc(226,0,-39,51*t)),4,"chrome");
     for(let d=0;d<=50;d+=5)rod(loc(218,0,-39,d),loc(233,0,-39,d),1.5,"dark");
-    if(lo)k.ball(loc(226,0,-39,lo),6,"mint");
-    if(hi<90)k.ball(loc(226,0,-39,hi),6,"red");
+    if(lo)k.ball(loc(218,0,-39,lo),5,"blue");
+    if(hi<90)k.ball(loc(234,0,-39,hi),5,"mint");
     block(k,loc(x,18),52,35,47,"blue",-rad(a));
     if(test&&x<156)k.box(loc(156,18),52,35,47,"haze",-rad(a));
     k.stand(367,128,-11,213);box([367,118,-3],46,27,29,"dark");
@@ -1431,6 +1611,15 @@
       return [...loc(226,0,35,d),40+230*cos(rad(d)),212-230*sin(rad(d))];
     }));mark("待測木塊",loc(x,18,15),"drop");
     mark("起滑偵測器",[336,118,0]);
+    if(k.final&&hi>lo&&hi<90){
+      const X=d=>146+258*(d-lo)/(hi-lo);
+      box([275,199,65],274,31,13,"dark");
+      rod([146,198,76],[404,198,76],2.4,"chrome");
+      for(let i=lo;i<=hi;i++)box([X(i),202,75],1.4,i%5?7:14,2,"chalk");
+      for(const [i,c] of [[lo,"blue"],[hi,"mint"]])box([X(i),189,75],8,9,5,c);
+      const at=[X(clip(a,lo,hi)),198,82];box(at,12,22,12,"brass");
+      k.slide("粗測區間游標",at,"vernier",[[146,198,82,212,217],[404,198,82,452,217]]);
+    }
   });
 
   solid("collision",(k,[f,a,b])=>{
@@ -1462,6 +1651,15 @@
     // Sliding cursors on two separately zeroed strobe strips. On the
     // transfer test these become signed prediction scales, one per cart.
     for(const X of [55,425])rod([X,212,-56],[X,24,-56],4,"chrome");
+    if(k.final&&f){
+      const P=a+2*b,lo=max(-5,Math.ceil(P-5)/2),hi=min(5,Math.floor(P+5)/2);
+      if(hi-lo>=2){
+        const p=u=>[240+35*u,73,-21];
+        rod(p(lo),p(hi),2.4,"violet");
+        k.path([[240+35*a,46,-27],p(b),[240+35*b,100,-27]],1.3,"copper");
+        k.slide("反向衝量連桿",p(b),"exchange",[lo,hi].map(t=>[...p(t),240+35*t,154]));
+      }
+    }
     for(let j=0;j<2;j++){
       const y=46+54*j,c=j?"blue":"mint",v=j?b:a;
       box([240,y,-51],392,42,13,"slate");
@@ -1537,9 +1735,16 @@
     box([239,193,45],264,34,45,"dark");
     if(k.final){
       for(let i=0;i<5;i++)disc(k,140+48*i,190,70,10,8,6+2*i===b?"mint":"steel");
+      // The image in the ring compares where the ball would drift
+      // during the half-second gap, at the same scale as the catch.
+      if(abs(u)>.001){
+        const ghost=x-42+43*u/2;
+        rod([x-42,110,3],[ghost,110,3],1.4,"hot");
+        k.hoop([ghost,130,3],16,1.7,"brass");
+      }
       const X=128+220*t;
       box([X+55,177,46],110,5,27,"blue");
-      k.slide("停頓時間窗",[X+55,177,45],"pause",[[194,177,45,160,158],[282,177,45,320,158]]);
+      k.slide("停頓時間窗",[X+55,177,45],"pause",[[194,177,45,160,174],[282,177,45,320,174]]);
       for(let i=0;i<5;i++)mark("−"+(6+2*i)+" N",[140+48*i,190,74],"glove"+i);
     }else{
       for(const [i,f] of [a,b].entries()){
@@ -1580,6 +1785,7 @@
         const g=max(1,u/(453-x),u/(26-x),w/(225-y),w/(15-y));
         k.arrow(P(x,y,14),P(x+u/g,y+w/g,14),1.65,c);
       };
+      if(k.final)rod(P(x-18*nx,y-18*ny,14),P(233+18*nx,120+18*ny,14),1,"chalk");
       ray(x,y,26*(v*X-p*nx),26*(v*Y-p*ny),"glow");
       ray(233,120,26*p*nx,26*p*ny,"sun");
     }
@@ -1694,18 +1900,27 @@
     const x=240+20*a,z=20*b;
     box([x,133,z],51,27,33,"dark");disc(k,x,132,z+19,14,17,"steel");
     disc(k,x,132,z+27,11,3,"glass");
-    if(w)for(let i=0;i<w;i++)rod([240+20*r,147-13*i,20*t],[240+20*r,135-13*i,20*t],14,"brass");
+    // Counterweights clip onto a lower tray, clear of the camera
+    // and battery slots even when their plan-view projections coincide.
+    if(w){
+      for(let i=0;i<w;i++)rod([240+20*r,157+13*i,20*t],[240+20*r,169+13*i,20*t],14,"brass");
+      const old=[240+20*(2*a-6)/4,103,20*(2*b+j+1)/4];
+      k.ball(old,4,"chalk");rod(old,[240+20*r,103,20*t],1.1,"haze");
+      // A dotted sight line projects the underside socket without a rod through the payload.
+      for(let h=110;h<157;h+=8)k.ball([240+20*r,h,20*t],1.4,"haze");
+      k.hoop([240+20*r,103,20*t],8,1.6,"brass",[0,1,0]);
+    }
     const dx=(2*a-6+w*r)/(4+w),dz=(2*b+j+1+w*t)/(4+w);
     k.hoop([240,146,0],10,1.6,"ceramic",[0,1,0]);
     const center=[240+20*dx,145,20*dz];rod(center,[240,34,0],1,"laser");k.ball(center,5,"sun");
     if(k.final){
       for(const i of [1,2]){
         const X=193+i*36;
-        rod([X,185,70],[X,185-11*i,70],11,"brass");
-        mark(i===1?"輕配重":"重配重",[X,175,70],"weight"+i);
+        rod([X,179,120],[X,179-11*i,120],11,"brass");
+        mark(i===1?"輕配重":"重配重",[X,170,120],"weight"+i);
       }
-      box([240,190,71],89,7,37,"dark");
-      if(w)k.pad("配重安裝點",[240+20*r,145-11*w,20*t],"clip",plane((u,v)=>[80+320*u,145-11*w,-80+160*v],(u,v)=>[80+320*u,40+160*v]));
+      box([240,183,120],89,7,37,"dark");
+      if(w)k.pad("配重安裝點",[240+20*r,103,20*t],"clip",plane((u,v)=>[80+320*u,103,-80+160*v],(u,v)=>[80+320*u,40+160*v]));
     }else{
       k.pad("相機鏡頭",[x,132,z+26],"lens",plane((u,v)=>[280+100*u,132,-34+120*v],(u,v)=>[280+100*u,60+120*v]));
       k.slide("電池位置",[240,119,j*20],"battery",[[240,119,-80,240,40],[240,119,-40,240,80]]);
@@ -1861,6 +2076,12 @@
       k.hoop([342-45*b,112,0],35,2.1,"mint",[1,0,0]);
       rod([350,112,0],[386,112,0],32,"ceramic");rod([386,112,0],[435,112,0],32,"ceramic",4);
       if(split){
+        const spent=round(100*(a+2-b))/100,lo=max(0,Math.ceil(round(100*(spent-2))/10)/10),hi=min(4,Math.floor(round(100*spent)/10)/10);
+        if(hi-lo>=.7){
+          const p=t=>[89+74*t,207,51];
+          rod(p(lo),p(hi),3,"violet");box(p(a),10,17,14,"brass");
+          k.slide("等耗油量排程桿",p(a),"budget",[lo,hi].map(q=>[...p(q),85+80*q,202]));
+        }
         rod([249,112,0],[211,112,0],11,"slate",24);
         k.arrow([239,53,0],[239+65*v,53,0],2.5,b<.3?"laser":"glow");
       }else rod([241,112,0],[248,112,0],34,"slate");
@@ -1889,6 +2110,7 @@
     rod([386,111,0],[438,111,0],32,"ceramic",4);
     k.ball([437,111,0],4,"brass");
     for(const z of [-21,21])box([379,105,z],22,12,16,"blue");
+    if(k.prior.length)k.arrow([247,23,0],[247+61*k.prior[0][3],23,0],1.7,"haze");
     if(v)k.arrow([247,47,0],[247+61*v,47,0],2.3,"glow");
     if(!split)mark("級間分離環",[229,111,40],"split");
     mark("第二級燃料槽",[293,111,29],"next");
@@ -2039,7 +2261,7 @@
     box([240,174,0],443,9,180,"glass");
     box([240,169,0],4,1,166,"chalk");
     for(const z of [-88,88])box([240,161,z],445,18,5,"steel");
-    const pull=F*d,delta=k.final?J*(t+4)-pull*(4-d/2):J*t;
+    const {J:pull,offset,duration,choices}=kit.studio.mechanics.tow(J,t,F,d),delta=k.final?offset:J*t;
     const hands=[];
     for(const [i,m] of [40,60].entries()){
       const dir=i?1:-1,z=30*dir,x=240+(k.final?14:25)*dir*delta/m,size=i?1.74:1.43;
@@ -2069,7 +2291,18 @@
       rod([140,98,-85],[140,156,-85],4,"steel");
       for(let j=0;j<=4;j++)rod(pos(j/2,0),pos(j/2,160),.8,"slate");
       for(let j=0;j<=4;j++)rod(pos(0,40*j),pos(2,40*j),.8,"slate");
-      box([64+38*d,97-F/4,-79],76*d,F/2,2,"blue");
+      box([64+38*duration,97-F/4,-79],76*duration,F/2,2,"blue");
+      if(duration<d)box([64+38*(duration+d),97-F/4,-79],76*(d-duration),F/2,2,"red");
+      if(choices.length>1){
+        rod([267,35,-48],[419,35,-48],2.1,"chrome");
+        for(const [force,s]of choices){
+          k.ball([267+76*s,35,-48],3.3,"brass");
+          k.ball(pos(s,force),3.1,"brass");
+        }
+        const at=[267+76*d,35,-48];
+        box(at,10,12,10,"mint");
+        k.slide("等衝量卡榫",at,"spread",choices.map(([,s])=>[267+76*s,35,-48,80+160*s,20]));
+      }
       k.path([pos(0,F),pos(d,F),pos(d,0)],1.6,"ray");
       k.ball(pos(d,F),5,"brass");
       k.pad("拉繩力與時間",pos(d,F),"tug",
@@ -2093,7 +2326,7 @@
     k.view(12,17,[235,125,0],464);
     k.baseplate(235,210,435,137);
     runway(k,51,430,160,-21);
-    const resistance=[120,180,60],bad=gears.findIndex((f,i)=>f<resistance[i]);
+    const resistance=[120,180,60],bad=k.final?gears.findIndex((f,i)=>f<resistance[i]):-1;
     const x=68+108*(bad>=0?bad:j);
     for(let i=0;i<3;i++){
       const X=122+108*i;
@@ -2141,10 +2374,15 @@
       mark("牽引排檔桿",tip);
     }
     if(!k.final){
-      const F=gears[0]??60,X=127+(F-60)*1.07;
-      rod([127,165,54],[322,165,54],3,"chrome");
-      rod([X,165,54],[X,139,54],4,"steel");k.ball([X,139,54],8,"brass");
-      k.slide("無段變速桿",[X,139,54],"fixed",[[127,139,54,76,177],[319.6,139,54,400,177]]);
+      const F=gears[0]??60,slot=gears[1]??F/60,P=(u,v)=>[100+265*u,22+72*v,-57];
+      box([232,58,-64],281,88,10,"slate");
+      for(let j=0;j<=6;j++)rod(P(j/6,0),P(j/6,1),1.1,"steel");
+      for(let j=0;j<=3;j++)rod(P(0,j/3),P(1,j/3),1.1,"steel");
+      for(const x of [104,360])rod([x,101,-64],[x,209,-64],3,"steel");
+      const u=(F-60)/180,v=(4-slot)/3,tip=P(u,v);
+      rod(P(u,1),tip,2.5,"brass");rod(P(0,v),tip,2.4,"ray");
+      k.ball(tip,7,fail===2?"laser":"ceramic");
+      k.pad("無段變速桿",tip,"schedule",plane(P,(u,v)=>[76+324*u,109+90*v]));
     }
     mark("牽引車",[x,119,-13]);
   });
@@ -2433,7 +2671,7 @@
       for(const d of [-1,1])rod([X+12,y-54,0],[X+40*d,y,0],1.5,"steel");
       box([X,y,0],91,8,51,"dark");
       block(k,[X,y-(i?27:19),0],54,i?46:30,34,i?"hot":"mint");
-      const row=188+18*i,begin=68+53*start;
+      const row=169+32*i,begin=68+53*start;
       box([174,row,46],221,17,13,"slate");
       for(let j=0;j<=4;j++)box([68+53*j,row,54],1.5,14,2,"steel");
       for(let j=0;j<2;j++)box([begin+26.5+53*j,row,56],51,9,6,available?(i?"hot":"mint"):"dark");
@@ -2443,24 +2681,24 @@
           [0,2].map(s=>[68+53*s,row,59,125+80*s,65+i*60]));
       }
     }
-    box([370,160,0],76,103,56,"slate");
+    box([370,160,0],94,103,56,"slate");
     disc(k,370,137,30,24,9,"dark");disc(k,370,137,34,20,4,"ceramic");
     const active=k.final?limit:[a,b].reduce((p,start,i)=>p+(t>=start&&t<start+2?(i?2.94:1.96):0),0);
     rod([370,137,37],[370+16*sin(active*.7-2),137-16*cos(active*.7-2),37],1.5,"red");
-    knob(k,369,182,29,14,(k.final?limit-3:t-2)*.85);
+    knob(k,346,182,29,14,(k.final?limit-3:t-2)*.85);
     if(k.final){
       const theta=(limit-3)*.85;
-      k.slide("功率上限旋鈕",[369+12*sin(theta),182-12*cos(theta),41],"capacity",
-        dial(369,182,41,12,-1.275,2.125,t=>[57+400*t,189]));
+      k.slide("功率上限旋鈕",[346+12*sin(theta),182-12*cos(theta),41],"capacity",
+        dial(346,182,41,12,-1.275,2.125,t=>[57+400*t,189]));
     }else{
       const x=68+53*t;
-      rod([x,172,65],[x,215,65],1.7,"ray");k.ball([x,172,65],5,"blue");
-      k.slide("功率取樣指針",[x,172,65],"probe",[[68,172,65,125,23],[280,172,65,445,23]]);
+      rod([x,139,65],[x,215,65],1.7,"ray");k.ball([x,139,65],5,"blue");
+      k.slide("功率取樣指針",[x,139,65],"probe",[[68,139,65,125,23],[280,139,65,445,23]]);
     }
     mark("月台功率表",[370,139,38]);
     if(k.final){
-      disc(k,391,182,34,7,7,b?"glow":"blue");
-      mark("派車開關",[391,182,37],"start");
+      disc(k,399,182,34,9,7,b?"glow":"blue");
+      mark("派車開關",[399,182,37],"start");
     }
   });
 
@@ -2590,13 +2828,16 @@
   solid("simple-machine-efficiency",(k,[oil,n,theta=0])=>{
     const {box,rod,mark}=k;
     k.view(40,13,[232,133,0],397);
-    const y=199-40*100*n*(.6+.3*oil)/120;
+    const y=199-34*100*n*(.6+.3*oil)/120;
     box([192,222,0],242,15,143,"slate");
-    rod([169,214,0],[169,82,0],61,"glass");
-    for(const j of [82,209])k.hoop([169,j,0],61,5,"wood",[0,1,0]);
+    rod([169,214,0],[169,97,0],61,"glass");
+    for(const j of [97,209])k.hoop([169,j,0],61,5,"wood",[0,1,0]);
     rod([169,215,0],[169,204,0],54,"water");
     for(const x of [97,239])rod([x,216,0],[x,40,0],5,"wood");
-    rod([85,41,0],[296,41,0],4,"chrome");
+    rod([85,41,0],[254,41,0],4,"chrome");
+    rod([244,41,0],[259,41,0],13,"mint");rod([279,41,0],[293,41,0],13,"blue");
+    k.path([[259,41,0],[264,41,0],[264,62,0],[274,62,0],[274,41,0],[279,41,0]],1.7,"copper");
+    rod([286,49,0],[286,218,0],4,"steel");
     rod([130,41,0],[211,41,0],17,"wood");
     k.coil([135,41,0],[193,41,0],18,8,1.7,"brass");
     rod([168,42,17],[168,y-13,17],1.45,"dark");
@@ -2611,6 +2852,8 @@
       box([356,174,0],62,77,46,"slate");
       knob(k,356,163,23,20,.86*(n-2.5));
       k.ball([356,196,24],5,oil?"glow":"rubber");
+      if(oil&&n)k.hoop([169,199-17*n,0],26,1.4,"haze",[0,1,0]);
+      k.slide("手搖發電柄",grip,"charge",seq(48,t=>[...crank(turn*t),338+47*cos(turn*t),79+47*sin(turn*t)]));
       mark("潤滑軸承",[239,41,0],"oil");
       k.slide("自動捲揚圈數",[356+18*sin(.86*(n-2.5)),163-18*cos(.86*(n-2.5)),35],"turns",dial(356,163,35,18,-2.15,2.15,t=>[220+200*t,183]));
     }else k.slide("手搖把",grip,"wind",seq(48,u=>[...crank(theta+turn*u),338+67*cos(turn*u),111+67*sin(turn*u)]));
@@ -2708,6 +2951,12 @@
       rod([109,217,z],[109,y,z],2.7,"steel");rod([109,y,z],[109+22*X,y,z+22*Z],6,"blue");
       k.hoop([109+22*X,y,z+22*Z],14,2,"steel",[X,0,Z]);
       k.arrow([109+22*X,y,z+22*Z],[109+109*X,y,z+109*Z],2,lit?"ray":"haze");
+      if(k.final){
+        const z=i?77:59,V=8*max(0,cos(rad(a-w))),P=.24*PI*r*r*V**3/1000;
+        rod([199,214,z],[356.5,214,z],3.3,"dark");
+        if(lit&&P>0)rod([199,214,z],[199+45*P,214,z],3.6,i?"mint":"ray");
+        box([325,214,z],3,11,11,"sun");
+      }
       if(k.final)mark(i?"第二股風":"第一股風",[109,y,z],"gust"+i);
     }
   });
@@ -2727,7 +2976,7 @@
     }
     for(let j=0;j<24;j++)rod(arc(turn*j/24,-13),arc(turn*j/24,13),1.7,"steel");
     for(let j=0;j<7;j++){
-      const color=2*h/r-2+3*cos(PI*j/6)>=-1e-8?"glow":"laser";
+      const load=2*h/r-2+3*cos(PI*j/6),color=load>=-1e-8&&(!k.final||load<=6+1e-8)?"glow":"laser";
       const lit=k.final?j<=read:read===2&&j===6||read===1&&j===3;
       k.ball(arc(PI*j/6,17),4,lit?color:"dark");
     }
@@ -2737,7 +2986,7 @@
       const t=read*PI/6,p=arc(t,21);
       disc(k,...p,8,10,"brass");
       const N=2*h/r-2+3*cos(t);
-      if(N>0)k.arrow(p,[p[0]-6*N*sin(t),p[1]-6*N*cos(t),21],1.8,"glow");
+      if(N>1e-8)k.arrow(p,[p[0]-6*N*sin(t),p[1]-6*N*cos(t),21],1.8,N>6?"laser":"glow");
       if(read)mark("軌道壓力掃描頭",p);
       k.slide("壓力掃描起點",arc(0,21),"scan",seq(36,u=>{
         const point=arc(PI*u,21);
@@ -2800,7 +3049,13 @@
     rod([139,139,-11],[298,139,-11],1.1,"sun");
     k.arrow([X,68,0],[X+21*a,68,-21*b],2,"ray");
     const drift=n*.98-.2*b*b/r;
-    if(abs(drift)>.08)k.arrow([251,Y+10,0],[251,Y+10+clip(drift*7,-42,42),0],2,drift>0?"hot":"mint");
+    if(k.final){
+      const path=kit.studio.mechanics.hanger(r,n,a,b);
+      for(const [x,z] of path)k.ball([218+126*x,69,126*z],3.8,"mint");
+      k.hoop([218,76+126*(1-path.at(-1)[2])+23,0],17,1.4,"brass",[0,1,0]);
+      if(abs(a)>.001)k.arrow([184,Y+10,0],[184,Y+10-13*a,0],2,"ray");
+    }
+    if(abs(drift)>.005)k.arrow([251,Y+10,0],[251,Y+10+clip(drift*7,-42,42),0],2,drift>0?"hot":"mint");
     if(k.final)k.pad("初速方向",[X+21*a,68,-21*b],"tangent",plane(
       (u,v)=>[X-63+126*u,68,-73.5+147*v],(u,v)=>[136+180*u,15+210*v]));
     else k.slide("旋轉小球",[X,69,0],"ball",[[243.2,69,0,242,53],[318.8,69,0,338,53]]);
@@ -2808,7 +3063,7 @@
     mark("繩孔",[218,75,0]);
   });
 
-  solid("angular-momentum",(k,[r,index,f])=>{
+  solid("angular-momentum",(k,[r,index,f,at])=>{
     const {box,rod,mark}=k;
     k.view(-22,34,[229,139,0],427);
     box([231,145,0],416,18,214,"slate");box([231,134,0],414,4,212,"glass");
@@ -2830,8 +3085,21 @@
     disc(k,275,181,0,23,21,"copper");rod([275,146,0],[275,166,0],2,"steel");
     rod([275,181,0],[275,181,95],3,"chrome");
     knob(k,275,181,95,15,(r-1.5)*4);
-    k.slide("捲繩軸",[275+13*sin((r-1.5)*4),181-13*cos((r-1.5)*4),107],"rope",dial(275,181,107,13,-2,2,t=>[122+60*t,190]));
-    mark("放球位置",p,"phase");mark("鬆繩扣",[275,122,0],"launch");
+    k.slide("捲繩軸",[275+13*sin((r-1.5)*4),181-13*cos((r-1.5)*4),107],k.final?"spool":"rope",dial(275,181,107,13,-2,2,t=>[122+60*t,190]));
+    if(k.final){
+      const seconds=at??t*r*r/4,span=max(1.2,seconds),point=q=>[402,45+88*q/span,76];
+      rod([402,146,76],[402,42,76],4,"slate");
+      rod(point(0),point(span),2.2,"chrome");
+      box(point(seconds),15,10,16,"brass");
+      for(let j=0;j<=12;j++)box([394,45+8.8*j/span,76],7,1,5,"chalk");
+      if(t>0)k.path(seq(48,q=>[275+40*r*cos(q*t),129,-40*r*sin(q*t)]),1.9,"mint");
+      mark("放球位置",p);
+      k.slide("鬆繩計時器",point(seconds),"delay",[0,span].map(s=>[...point(s),442,26+162*s/span]));
+    }else k.slide("放球位置",p,"azimuth",seq(48,j=>{
+      const x=275+40*r*cos(j*turn),z=-40*r*sin(j*turn);
+      return [x,124,z,x,120+z];
+    }));
+    mark("鬆繩扣",[275,122,0],"launch");
     mark("目標圈",[115,131,-40]);
   });
 
@@ -2844,8 +3112,9 @@
     disc(k,181,113,0,90,16,"slate");k.hoop([181,113,9],84,2.8,"chrome");
     disc(k,181,113,6,12,37,"brass");
     for(let j=0;j<32;j++)rod(p(.2*j,j%5?75:69),p(.2*j),1.2,j%5?"steel":"chalk");
-    const theta=k.final?w?a+1:1:a;
-    k.arrow(p(0,0,16),p(theta,77,16),2.87,"glow");
+    const brake=(a+1)/2,end=brake+1,t=log[0]??end;
+    const theta=k.final?w?t<1?t*t:t<brake?2*t-1:a+1-(end-t)**2:1:a;
+    k.arrow(p(0,0,16),p(theta,77,16),2.87,k.final&&w&&t<end?"violet":"glow");
     const target=k.final?4:7;
     rod(p(target,78),p(target,94),3.4,"hot");
     box([343,150,0],73,132,49,"dark");
@@ -2854,7 +3123,14 @@
       disc(k,...at,11,23,"red");rod(p(a,80),p(a,99),3,"brass");
       if(w)k.path(seq(22,t=>p(a+t,59,15)),2.1,"laser");
       disc(k,343,131,27,19,14,"mint");
-      k.ball([343,184,25],6,w?"glow":"rubber");
+      k.ball([343,165,25],6,w?"glow":"rubber");
+      if(w){
+        const slide=t=>[311+64*t/end,191,31];
+        rod(slide(0),slide(end),2.7,"chrome");
+        box(slide(t),10,15,8,"violet");
+        k.slide("指針回放尺",slide(t),"strobe",[0,end].map(q=>[...slide(q),290+166*q/end,211]));
+        for(let j=0;j<=4;j++)k.ball(p(a+2*j/4-(j/4)**2,59,16),2.9,"sun");
+      }
       k.slide("煞車感應器",at,"sensor",seq(40,t=>{
         const a=1+4*t;
         return [...p(a,90),156+103*cos(a),119-103*sin(a)];
@@ -2934,6 +3210,13 @@
       for(const u of [0,.5,1]){
         const [x,y,z]=p(q(u));
         rod([x,201,z],[x,y+3,z],6,"steel");
+      }
+      if(k.final&&tested){
+        const t=q(.5),[x,y,z]=p(t),P=[x,102,z];
+        const err=9.8*Math.tan(bank)-((a/10)**2-(i?4*b:0))/(i?20:40),s=clip(err*7,-39,39);
+        rod([x,137,z],P,1.4,"chrome");
+        if(abs(err)<.1)k.ball(P,5,"glow");
+        else k.arrow(P,[x-s*sin(t),102,z-s*cos(t)],2,i?"sun":"ray");
       }
       if(!k.final)k.slide(i?"急彎外緣":"緩彎外緣",p(q(.5),24),i?"tight":"broad",
         seq(27,u=>{
@@ -3024,7 +3307,7 @@
     k.arrow([cx,86,0],[cx+14*X,86,14*Y],1.9,"laser");
   });
 
-  solid("cavendish-balance",(k,[d,mask,v])=>{
+  solid("cavendish-balance",(k,[d,mask,v,w=9])=>{
     const {box,rod,mark}=k;
     k.view(-14,26,[237,128,0],388);
     k.baseplate(236,210,354,202);
@@ -3055,10 +3338,24 @@
       k.ball([x,184,85],3.6,m);
       box([x,191,94],9,9,3,m);
     }
+    if(k.final&&k.prior.length){
+      const x=236+11*v,r=w*11/3;
+      const rise=v=>[404,187-3.4*v,75];
+      rod(rise(3),rise(36),2.4,"steel");box(rise(w),16,8,12,"violet");
+      for(let j=1;j<=12;j++)box([396,187-10.2*j,75],7,1,4,"ceramic");
+      k.slide("狹縫半寬調節器",rise(w),"slot",[3,36].map(t=>[...rise(t),452,170-4*t]));
+      rod([max(30,x-r),168,98],[min(430,x+r),168,98],1.4,"chrome");
+      rod([x,168,98],[x,188,98],1.6,"brass");
+      for(const j of [-1,1]){
+        const X=clip(x+j*r,30,430),c=j>0?"mint":"blue";
+        rod([X,168,98],[X,180,98],1.2,c);
+        k.hoop([X,186,98],6,1.5,c);
+      }
+    }
     box([236+11*v,183,92],7,13,8,"hot");
     mark("引力大球",[325,133,54*d],"flip");
     mark("扭秤反射鏡",[236,107,0]);
-    mark("光點讀值",point,"log");k.slide("微角游標",[236+11*v,183,92],"zero",[[104,183,92,78,188],[368,183,92,402,188]]);
+    mark("光點讀值",point,"log");k.slide("微角游標",[236+11*v,183,92],k.final?"tare":"zero",[[104,183,92,78,188],[368,183,92,402,188]]);
   });
 
   solid("kepler-orbits",(k,[p,q,deg=90])=>{
@@ -3165,9 +3462,9 @@
     if(k.final)k.slide("懸點",anchor,"anchor",[-.18,.35].map(d=>[240,48+86*d,0,172,44+140*d]));
     else mark("懸點",anchor,"motor");
     const heights=k.final?seq(50,u=>.7+.5*u):seq(35,u=>.6+.7*u);
-    k.slide("吊椅",seat,k.final?"cable":"length",heights.map(L=>{
+    k.slide("吊椅",seat,k.final?"seat":"length",heights.map(L=>{
       const drop=min(L,9.8/w**2),x=240+86*sqrt(max(0,L*L-drop*drop));
-      return [x,y+86*drop,0,k.final?395:384,k.final?52+320*(L-.7):150+160*(L-1)];
+      return [x,y+86*drop,0,k.final?172+140*(x-240)/86:384,k.final?44+140*(d+drop):150+160*(L-1)];
     }));
     mark("目標光環",[240,48+86*.8,51.6]);
   });

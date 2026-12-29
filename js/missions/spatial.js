@@ -90,6 +90,14 @@
     };
     const k={box,ball,rod,beam,hoop,lathe,path,prism,coil,arrow,baseplate,stand,mark,slide,pad,view,pin,tools,
       prior,phase:prior.length,final:!frame.stage?.test,met:frame.met,won:frame.won};
+    // The atlas describes the complete instrument in its starting pose.
+    // Pin numbers live in shared classroom URLs, so the order must survive
+    // a new control or a different sequence of stages in the activity.
+    if(frame.atlas)k.atlas=(...order)=>{
+      const pins=order.map(ref=>typeof ref==="number"?parts[ref]:{label:ref[0],at:ref[1]});
+      if(pins.some(p=>!p?.at||!p.label))throw Error("invalid atlas anchor "+id);
+      parts.splice(0,parts.length,...pins);
+    };
     models.get(id)(k,base);
     return {id,forms,parts,camera};
   }

@@ -749,6 +749,23 @@ nav{min-height:56px}
   .maker .volume:not(.expanded) .viewport {width:100%;height:clamp(268px,76vw,326px);aspect-ratio:auto}
 }
 
+/* Compact 3D controls leave space for the student's readings. */
+.volume .angle-toggle,.volume .compact-instruction{display:none}
+@media(max-width:480px) and (orientation:portrait){
+  .maker .volume:has(.angle-toggle) .volume-top{padding:4px 6px;gap:0}
+  .maker .volume:has(.angle-toggle) .volume-top h2{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+  .maker .volume:has(.angle-toggle) .volume-top .camera-tools{display:grid;grid-template-columns:1.19fr 1fr 1fr 1fr 1.19fr;gap:4px;min-width:0}
+  .maker .volume:has(.angle-toggle) .volume-top .chip{min-width:0;min-height:44px;padding:5px 1px;justify-content:center;gap:5px;font-size:.85rem;line-height:1.3}
+  .maker .volume .angle-toggle{display:inline-flex}
+  .maker .volume .angle-toggle::after{content:"";width:5px;height:5px;transform:translateY(-1px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+  .maker .volume .angle-toggle[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
+  .maker .volume:has(.angle-toggle):not(.angles-open) :is(.cameras,.volume-instruction){display:none}
+  .maker .volume:has(.angle-toggle):not(.angles-open) .volume-notes{min-height:30px;padding:4px 8px}
+  .maker .volume:not(.angles-open) .compact-instruction{display:block;font-size:.82rem;line-height:1.45;text-align:center}
+  .maker .volume-notes:has(.camera-feedback:not(:empty),.model-reading:not(:empty)) .compact-instruction{visibility:hidden}
+  .maker .instrument-controls .tool{min-height:44px}
+}
+
 /* Resume the right activity. Measurement cards show the quantities, never
    the hidden sample. All markers carry a text equivalent. */
 .featured-copy .last-stage{font-size:.92rem;color:#c8ddea;line-height:1.45;overflow-wrap:anywhere}

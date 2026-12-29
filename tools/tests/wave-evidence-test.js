@@ -99,10 +99,15 @@ lab("sound-vacuum",({start,final,go,view})=>{
   const baseline=view(final);
   assert(baseline.labels.includes("有墊 9.1%")&&baseline.labels.includes("無墊 19%"));
   assert(!baseline.controls.get("record").apply);
-  const evacuated=go(final,["pump"],["pump"],["record"],["pad"]);
+  const stroke=["stroke",410,20];
+  assert.equal(go(final,["stroke",410,50]).base[0],final.base[0],"a short stroke cannot pump");
+  const low=go(final,stroke,stroke);
+  assert(!view(go(low,["insulator",211,145])).controls.get("record").apply,"all eight supports must be exposed");
+  const evacuated=go(low,["record"],["insulator",127,145]);
   assert.match(view(evacuated).reading,/I = 0\.19%.*同壓 9\.1% \/ 19%.*低壓底噪 10\.09%/);
   assert(!view(evacuated).won);
-  assert(view(go(evacuated,["floor",367,214])).won);
+  assert(!view(go(evacuated,["bridge",230,212])).won);
+  assert(view(go(evacuated,["bridge",240,212])).won);
 });
 
 lab("dispersion",({final,go,view})=>{
