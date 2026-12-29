@@ -23,7 +23,7 @@
   PL.register("chase-and-meet", { build(root) {
     // 道路與三張時間圖都要橫向空間
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.34, 960);
+    const cv = PL.canvas.create(L.canvasWrap, 0.405, 960);
 
     const T_MAX = 12;                 // 觀察時間長度（s）
     const X_MAX = 160;                // 畫面涵蓋的路程（m）
@@ -49,7 +49,7 @@
           scenarioKey = k;
           const s = scenarios[k];
           sVa.set(s.va); sAa.set(s.aa); sVb.set(s.vb); sAb.set(s.ab);
-          t = 0; sTime.set(0); draw();
+          t = 0; sTime.set(0); update();
         }
       }))
     });
@@ -65,7 +65,7 @@
     PL.ui.section(L.controls, "はじめの条件");
     const sGap = PL.ui.slider(L.controls, { label: "はじめの間隔 Δx₀", min: 0, max: 80, step: 1, value: 30, unit: "m", digits: 0, onInput: reset });
     const sTime = PL.ui.slider(L.controls, { label: "見る時刻 t", min: 0, max: T_MAX, step: 0.05, value: 0, unit: "s", digits: 2,
-      onInput: v => { t = v; anim.stop(); draw(); } });
+      onInput: v => { t = v; anim.stop(); update(); } });
 
     const row = PL.ui.buttonRow(L.controls);
     /*
@@ -79,21 +79,21 @@
      */
     PL.ui.button(row, "速さが等しい時刻へ", () => {
       const te = equalSpeedTime();
-      if (te != null) { t = te; sTime.set(t); anim.stop(); draw(); }
+      if (te != null) { t = te; sTime.set(t); anim.stop(); update(); }
     }, { primary: true });
     PL.ui.button(row, "追いつく時刻へ", () => {
       const tc = catchTime();
-      if (tc != null) { t = tc; sTime.set(t); anim.stop(); draw(); }
+      if (tc != null) { t = tc; sTime.set(t); anim.stop(); update(); }
     });
-    PL.ui.button(row, "リセット", () => { t = 0; sTime.set(0); draw(); });
+    PL.ui.button(row, "リセット", () => { t = 0; sTime.set(0); update(); });
 
-    function reset() { t = 0; sTime.set(0); draw(); }
+    function reset() { scenarioKey = ""; t = 0; sTime.set(0); update(); }
 
     /* 直接在路上操作：抓乙車車尾左右拖改初始間距，拖兩車的速度箭頭尖端改初速（3.2 px 代表 1 m/s） */
-    let cg = { k: 1, xa: 0, xb: 0 };
+    let cg = { k: 1, xa: 0, xb: 0, vs: 3.2 };
     const gGap = PL.ui.handle(cv, { slider: sGap, label: "B の車（左右に引いてはじめの間隔 Δx₀ を変える）", toValue: x => (x + 22 - 40) / cg.k });
-    const gVa = PL.ui.handle(cv, { slider: sVa, label: "A の初速度（矢印をドラッグ）", toValue: x => (x - cg.xa - 29) / 3.2 });
-    const gVb = PL.ui.handle(cv, { slider: sVb, label: "B の初速度（矢印をドラッグ）", toValue: x => (x - cg.xb - 29) / 3.2 });
+    const gVa = PL.ui.handle(cv, { slider: sVa, label: "A の初速度（矢印をドラッグ）", toValue: x => (x - cg.xa - 29) / cg.vs });
+    const gVb = PL.ui.handle(cv, { slider: sVb, label: "B の初速度（矢印をドラッグ）", toValue: x => (x - cg.xb - 29) / cg.vs });
 
     PL.ui.note(L.controls,
       "「後ろの車のほうが速ければ、いつかは追いつく」は半分しか正しくありません。" +
@@ -119,51 +119,41 @@
     /* 間距：乙在前方 Δx₀ 處，甲從原點出發 */
     const gapAt = tt => sGap.get() + carB(tt).x - carA(tt).x;
 
-    /*
-     * 這三個量都要掃 2400 個點，而它們只跟滑桿有關、不跟目前時刻有關。
-     * 第一版每次更新畫面都重算三遍，一影格一萬多次運算——手機上會明顯掉格。
-     * 改成以「參數組合」為鍵快取，滑桿沒動就直接取用。
-     */
+    // 煞停前後分段求解，保留剛好相切的一次相遇，也區分視窗結束後才會追上的情況。
     let cache = null;
     function analysis() {
       const key = [sVa.get(), sAa.get(), sVb.get(), sAb.get(), sGap.get()].join("|");
       if (cache && cache.key === key) return cache;
-      cache = { key, te: equalSpeedTimeRaw(), tc: catchTimeRaw(), near: closestRaw() };
+      const stop = (v, a) => a < 0 ? -v / a : Infinity;
+      const edges = [...new Set([0, stop(sVa.get(), sAa.get()), stop(sVb.get(), sAb.get()), T_MAX, Infinity])].sort((a, b) => a - b);
+      let te = null, first = null, near = { t: 0, gap: gapAt(0) };
+      const eps = 1e-9;
+      for (let i = 1; i < edges.length; i++) {
+        const l = edges[i - 1], h = edges[i] - l, A = carA(l), B = carB(l);
+        const x = gapAt(l), v = B.v - A.v, a = (B.stopped ? 0 : sAb.get()) - (A.stopped ? 0 : sAa.get());
+        const equal = Math.abs(v) < eps ? 0 : a ? -v / a : Infinity;
+        const inside = u => Number.isFinite(u) && u >= -eps && u <= h + eps;
+        if (te == null && inside(equal) && l + equal <= T_MAX + eps) te = Math.max(0, Math.min(T_MAX, l + equal));
+        for (const u of [0, equal, h]) {
+          if (!inside(u) || l + u > T_MAX) continue;
+          const gap = gapAt(l + u);
+          if (gap < near.gap) near = { t: l + u, gap };
+        }
+        if (first != null) continue;
+        if (Math.abs(x) < eps) { first = l; continue; }
+        const d = v * v - 2 * a * x;
+        const roots = a === 0 ? (v ? [-x / v] : []) : d < -eps ? [] :
+          [(-v - Math.sqrt(Math.max(0, d))) / a, (-v + Math.sqrt(Math.max(0, d))) / a];
+        const valid = roots.filter(inside);
+        if (valid.length) first = l + Math.max(0, Math.min(...valid));
+      }
+      const tc = first == null || first > T_MAX + eps ? null : Math.min(first, T_MAX);
+      cache = { key, te, tc, first, near: tc == null ? near : { t: tc, gap: 0 } };
       return cache;
     }
     const equalSpeedTime = () => analysis().te;
     const catchTime = () => analysis().tc;
     const closest = () => analysis().near;
-
-    /* 速度相等的時刻（含煞停後速度為零的情況，用掃描比解析式穩健） */
-    function equalSpeedTimeRaw() {
-      let prev = carA(0).v - carB(0).v, best = null;
-      for (let i = 1; i <= 2400; i++) {
-        const tt = i / 200;
-        const d = carA(tt).v - carB(tt).v;
-        if (prev === 0) { best = (i - 1) / 200; break; }
-        if ((prev < 0 && d >= 0) || (prev > 0 && d <= 0)) { best = tt; break; }
-        prev = d;
-      }
-      return best;
-    }
-    /* 追上的時刻：間距首次 ≤ 0 */
-    function catchTimeRaw() {
-      for (let i = 0; i <= 2400; i++) {
-        const tt = i / 200;
-        if (gapAt(tt) <= 0) return tt;
-      }
-      return null;
-    }
-    /* 這段觀察時間內最接近的時刻與間距 */
-    function closestRaw() {
-      let bt = 0, bg = Infinity;
-      for (let i = 0; i <= 2400; i++) {
-        const tt = i / 200, g = gapAt(tt);
-        if (g < bg) { bg = g; bt = tt; }
-      }
-      return { t: bt, gap: bg };
-    }
 
     /* ---------------- 讀數 ---------------- */
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—", meter: true });
@@ -175,7 +165,7 @@
 
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
       { label: "速さが等しい時刻", unit: "s", hint: "この瞬間に間隔が極値になる" },
-      { label: "その瞬間の間隔", unit: "m", hint: "この時間内でいちばん近づいた距離" },
+      { label: "その瞬間の間隔", unit: "m", hint: "両車が同じ速さになった時の符号付き間隔" },
       { label: "結果", hint: "追いつくか、追いつかないか、あとどれだけか" }
     ]);
 
@@ -183,11 +173,15 @@
     function draw() {
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
-      const roadTop = H * 0.20, roadBot = H * 0.78;
+      const roadTop = H * 0.238, roadBot = H * 0.785;
       const A = carA(t), B = carB(t);
       const xa = A.x, xb = sGap.get() + B.x;
+      cv.state = { xa, xb, va: A.v, vb: B.v, brakeA: sAa.get() < 0, brakeB: sAb.get() < 0, first: analysis().first, equal: equalSpeedTime() };
       // 領先的車快開出畫面時，鏡頭跟著往前（以前速度調大，兩台車兩秒就都不見了）
-      const k = (W - 80) / X_MAX, cam = Math.max(0, Math.max(xa, xb) - X_MAX * 0.86);
+      const span = Math.max(X_MAX, Math.abs(xa - xb) + 20);
+      const laneReserve = Math.min(117, W * 0.296), k = (W - 75 - laneReserve) / span;
+      const cam = Math.max(0, Math.max(xa, xb) - span + 10);
+      const vs = Math.min(3.2, laneReserve / Math.max(30, A.v, B.v));
       const px = m => 40 + (m - cam) * k;
       cv.calibrate(k, "m");
 
@@ -204,56 +198,58 @@
       ctx.fillStyle = PL.theme.isLight() ? "rgba(255,255,255,0.9)" : "rgba(235,235,200,0.6)";
       for (let x = 20 - (cam * k) % 34; x < W; x += 34) ctx.fillRect(x, mid - 1.5, 18, 3);
       // 距離刻度
-      for (let m = Math.ceil(cam / 10) * 10; m <= cam + X_MAX; m += 10) {
+      const step = 10 * Math.ceil(14 / (k * 10));
+      for (let m = Math.ceil(cam / step) * step; m <= cam + span; m += step) {
         const x = px(m);
         D.line(ctx, x, roadBot, x, roadBot + 6, PL.theme.pale(0.25), 1);
-        if (m % 20 === 0) {
+        if (m % (2 * step) === 0) {
           D.text(ctx, String(m), x, roadBot + 18,
             { color: PL.col("text-faint"), size: 9, align: "center" });
         }
       }
       D.text(ctx, "x / m", W - 40, roadBot + 18, { color: PL.col("text-faint"), size: 9, align: "right" });
 
-      const laneA = mid + (roadBot - mid) * 0.42;
+      const laneA = mid + (roadBot - mid) * 0.53;
       const laneB = roadTop + (mid - roadTop) * 0.55;
 
       // 間距標註：把 Δx 畫成一段有端點的線段，而不是只印數字
       const gap = xb - xa;
-      if (gap > 0.2) {
-        const y = roadTop - 14, left = Math.max(-10, px(xa));
-        D.line(ctx, left, y, px(xb), y, PL.col("warn"), 1.6);
-        D.line(ctx, px(xa), y - 5, px(xa), y + 5, PL.col("warn"), 1.6);
-        D.line(ctx, px(xb), y - 5, px(xb), y + 5, PL.col("warn"), 1.6);
-        D.text(ctx, "Δx = " + PL.fmt(gap, 1) + " m", (Math.max(0, left) + px(xb)) / 2, y - 8,
-          { color: PL.col("warn"), size: 11, align: "center", weight: "700" });
+      const gapY = roadTop - 5, edge = PL.col(gap < -0.01 ? "danger" : "warn");
+      D.line(ctx, px(xa), gapY, px(xb), gapY, edge, 2);
+      for (const x of [px(xa), px(xb)]) D.line(ctx, x, gapY - 4, x, gapY + 4, edge, 1.8);
+      D.text(ctx, "Δx = " + PL.fmt(gap, 1) + " m", Math.max(51, (px(xa) + px(xb)) / 2), gapY - 8,
+        { color: edge, size: 11, align: "center", weight: "700" });
+      D.text(ctx, "t = " + PL.fmt(t, 2) + " s", W - 14, gapY - 8,
+        { color: PL.col("text"), size: 11, align: "right", weight: "700" });
+      // 同時保留兩車，輪下刻痕為上一秒的車心位置，不會在停住後繼續往後移。
+      for (const [pos, y, col] of [[carA(Math.max(0, t - 1)).x, laneA, CAR_A], [sGap.get() + carB(Math.max(0, t - 1)).x, laneB, CAR_B]]) {
+        if (t > 0 && px(pos) > 2) D.line(ctx, px(pos), y - 13, px(pos), y + 13, col, 2.3, [4, 2]);
       }
-      // 落後太多、已經在畫面左邊外面的車：寫出它在後面多遠
-      [["A", xa, laneA], ["B", xb, laneB]].forEach(([name, x, y]) => {
-        if (px(x) < -30) D.text(ctx, "← " + name + "は後方 " + PL.fmt(Math.max(xa, xb) - x, 0) + " m", 10, y + 4, { color: "#ffffff", size: 11, weight: "800" });
-      });
-
-      drawCar(ctx, px(xa), laneA, CAR_A, "A", A.v, A.stopped);
-      drawCar(ctx, px(xb), laneB, CAR_B, "B", B.v, B.stopped);
-      // 把手只在 t = 0（起跑前）出現：拖的是初始條件，改了本來就會回到 t = 0
-      cg = { k, xa: px(xa), xb: px(xb) };
-      [[gGap, px(xb) - 22, laneB], [gVa, px(xa) + 29 + sVa.get() * 3.2, laneA], [gVb, px(xb) + 29 + sVb.get() * 3.2, laneB]]
+      drawCar(ctx, px(xa), laneA, CAR_A, "A", A.v, sAa.get() < 0, vs, W);
+      drawCar(ctx, px(xb), laneB, CAR_B, "B", B.v, sAb.get() < 0, vs, W);
+      cg = { k, xa: px(xa), xb: px(xb), vs };
+      [[gGap, px(xb) - 22, laneB], [gVa, px(xa) + 29 + sVa.get() * vs, laneA], [gVb, px(xb) + 29 + sVb.get() * vs, laneB]]
         .forEach(([gp, x, y]) => t === 0 ? gp.place(x, y) : gp.hide());
 
       PL.ui.caption(cv, scenarios[scenarioKey] ? scenarios[scenarioKey].note
         : "どちらかの車の初速度や加速度を変えて、下の 3 つのグラフがどう変わるか見ます。");
     }
 
-    function drawCar(ctx, x, y, color, name, v, stopped) {
+    function drawCar(ctx, x, y, color, name, v, brake, vs, W) {
       const w = 52, h = 24;
       // 煞車燈：煞停或減速中亮起，這是「前車在煞車」最直接的視覺線索
-      PL.apparatus.carTop(ctx, x, y, w, color, { brake: stopped || v < 0.05 });
+      PL.apparatus.carTop(ctx, x, y, w, color, { brake });
       // 速度箭頭：長度正比於速率
       if (v > 0.05) {
-        D.arrow(ctx, x + w / 2 + 3, y, x + w / 2 + 3 + v * 3.2, y,
-          { color: PL.theme.pale(0.55), width: 2, head: 6 });
+        D.arrow(ctx, x + w / 2 + 3, y, x + w / 2 + 3 + v * vs, y,
+          { color, width: 2.8, head: 6 });
       }
-      D.text(ctx, name + " v = " + PL.fmt(v, 1) + " m/s", x, y - h / 2 - 10,
-        { color: PL.theme.isLight() ? "#ffffff" : "#f2f4f8", size: 11, align: "center", weight: "800" });
+      // 車速讀數可能橫跨分隔虛線，給每台車一個同車色標記和不透光底。
+      const value=name+" v = "+PL.fmt(v,1)+" m/s",width=D.labelWidth(ctx,value,11,"800")+16;
+      const left=PL.clamp(x-width/2,3,W-width-3),top=y-h/2-18;
+      D.rect(ctx,left,top,width,17,{fill:PL.col("panel-solid"),r:5});
+      D.rect(ctx,left+3,top+3,3,11,{fill:color,r:1.5});
+      D.text(ctx,value,left+width/2+2,top+8.5,{color:PL.col("text"),size:11,align:"center",baseline:"middle",weight:"800"});
     }
 
     /* ---------------- 三張圖 ---------------- */
@@ -268,12 +264,12 @@
         },
         {
           label: "v − t グラフ",
-          cap: "2 本の線の交点が「速さが等しい」所。交点の前は B が A より速く、間隔は広がっている。交点のあとは A が B より速く、間隔は縮みはじめる。",
+          cap: "交点で両車は同じ速さになります。乙の方が速いと間隔が広がり、甲の方が速いと狭まります。",
           draw(c) { drawVT(c); }
         },
         {
           label: "Δx − t 間隔",
-          cap: "間隔そのもの。グラフのいちばん高い点は、速さが等しい瞬間にある。ここがこの単元でいちばん大事な点。0 になれば追いついた。",
+          cap: "正なら乙が先行し、ゼロなら両車が並びます。等速で傾きがゼロになる点が山か谷かを確かめます。",
           draw(c) { drawGap(c); }
         }
       ]
@@ -283,8 +279,7 @@
 
     function drawXT(c) {
       const tc = catchTime();
-      // 追得上就看到交點為止；追不上就把 12 秒的路程都放進來
-      const xTop = tc != null && tc <= T_MAX ? carA(tc).x * 1.25 : Math.max(carA(T_MAX).x, sGap.get() + carB(T_MAX).x);
+      const xTop = 1.08 * Math.max(carA(T_MAX).x, sGap.get() + carB(T_MAX).x);
       const yTop = Math.max(X_MAX, Math.ceil(xTop / 40) * 40);
       const g = PL.graph(c, { x: 52, y: 16, w: c.W - 68, h: c.H - 44 },
         Object.assign(domainX(), { y0: 0, y1: yTop }));
@@ -309,7 +304,7 @@
     }
 
     function drawVT(c) {
-      const vmax = Math.max(sVa.get(), sVb.get(), 5) * 1.25;
+      const vmax = Math.max(sVa.get(), sVb.get(), carA(T_MAX).v, carB(T_MAX).v, 5) * 1.25;
       const g = PL.graph(c, { x: 52, y: 16, w: c.W - 68, h: c.H - 44 },
         Object.assign(domainX(), { y0: 0, y1: vmax }));
       g.frame({ xlabel: "t (s)", ylabel: "v (m/s)" });
@@ -380,14 +375,14 @@
         vd.set(t >= tc ? "もう追いついた" : "追いつく：t = " + PL.fmt(tc, 2) + " s、あと " + PL.fmt(gap, 1) + " m",
           "ok", t >= tc ? 1 : Math.max(0, 1 - gap / Math.max(1, near.gap + gapAt(0))));
       } else {
-        // 分辨「這段時間不夠」與「永遠追不上」：看速度相等之後間距是否仍在縮小
-        const shrinking = gapAt(T_MAX) < gapAt(Math.max(0, (te == null ? 0 : te)));
-        dv.set(2, shrinking ? "この時間内にはまだ追いつかない" : "ずっと追いつけない");
-        dv.tone(2, shrinking ? "warn" : "bad");
-        vd.set(shrinking
-          ? "この " + T_MAX + " 秒間ではまだ追いつかない。でも間隔はまだ縮んでいるので、時間が足りないだけ"
-          : "追いつけない：速さが等しいときにいちばん近づいても、まだ " + PL.fmt(near.gap, 1) + " m",
-          shrinking ? "warn" : "bad",
+        // 最後一段運動可延伸至觀察窗之外；不以當下間距變化誤判。
+        const later = analysis().first != null;
+        dv.set(2, later ? "この時間内にはまだ追いつかない" : "ずっと追いつけない");
+        dv.tone(2, later ? "warn" : "bad");
+        vd.set(later
+          ? "観測を延長すると出会う時刻は " + PL.fmt(analysis().first, 2) + " s"
+          : "観測中の最小間隔 " + PL.fmt(near.gap, 1) + " m",
+          later ? "warn" : "bad",
           Math.max(0, 1 - near.gap / Math.max(1, gapAt(0))));
       }
     }

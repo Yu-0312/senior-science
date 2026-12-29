@@ -35,6 +35,31 @@ R.ok(/單擺：做完，題目答對 2\/3/.test(out.value) && /還沒做/.test(o
 mem["pl-path"].newton2 = { s: "use", d: ["use"] };
 const done = page(hw);
 R.ok(/全部做完了/.test(text(done)) && !done.querySelectorAll(".hw-go").length && done.querySelectorAll(".hw-hand")[0].open, "全部做完：結果直接攤開");
+R.section("部分有效的舊作業");
+const mixed = H.parse("#hw?l=pendulum.unknown.newton2.unknown2&n=A");
+const partial = page(mixed, true), warning = partial.querySelector(".hw-link-warning").textContent;
+R.ok(mixed.ids.join() === "pendulum,newton2" && partial.querySelector("progress").max === 2 &&
+  partial.querySelector("progress").value === 2 && !text(partial).includes("全部做完了") &&
+  /原連結共 4 項/.test(warning) && /2 項無法辨識（序號 2、4）/.test(warning),
+  "保留能做的兩項，告知另兩個序號失效，不能當成全部做完");
+R.ok(partial.querySelectorAll(".catalog-exp-idx").map(n => n.textContent).join() === "1,3" &&
+  partial.querySelector(".hw-out").value.includes(warning) && /\n3\. /.test(partial.querySelector(".hw-out").value),
+  "畫面和交件文字都沿用原始順序，附上無法辨識的項次");
+mem["pl-hw"] = JSON.parse(JSON.stringify(mixed));
+const fromLab = { ids: mixed.ids, name: "A", left: 0 };
+R.ok(page(fromLab).querySelector(".hw-link-warning").textContent === warning &&
+  !page(hw).querySelector(".hw-link-warning") && !page({ ...fromLab, ids: ["pendulum"] }).querySelector(".hw-link-warning"),
+  "從實驗回到 #hw 仍顯示缺項，換成另一份作業就不沿用");
+mem["pl-hw"].linkInfo.positions = [1, "<input>"];
+R.ok(!page(fromLab).querySelector(".hw-link-warning"), "損壞的序號不寫入畫面或交件文字");
+delete mem["pl-hw"];
+const dup = H.parse("#hw?l=pendulum.pendulum.newton2");
+R.ok(!page(dup, true).querySelector(".hw-link-warning") && dup.ids.length === 2,
+  "重複代號單獨處理，不誤報失效");
+const giant = H.parse("#hw?l=" + Object.keys(byId).join(".") + "." + "x.".repeat(50));
+R.ok(giant.ids.length === 30 && giant.linkInfo.missing.length === 5 &&
+  /超過上限/.test(page(giant, true).querySelector(".hw-link-warning").textContent),
+  "過長連結仍可開啟前 30 項，缺項提示只保存有限的序號");
 R.section("在另一個分頁做作業");
 const events = document.createElement("div");
 window.addEventListener = events.addEventListener.bind(events);

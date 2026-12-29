@@ -9,8 +9,35 @@
   const {mint,dim,steel,ink}=palette;
   let target, slot=0, frame=0;
   const namespace="http://www.w3.org/2000/svg";
+// One set of paint servers for every animated and static diagram. Palette
+  // fills only: spectral colors, plot lines and areas retain their exact values.
+  const surfaces=new Map();
+  function prepareMaterials(svg) {
+    if(surfaces.size||!svg?.ownerDocument?.body)return;
+    const node=(tag,props,parent)=>{
+      const n=document.createElementNS(namespace,tag);
+      for(const [key,value] of Object.entries(props))n.setAttribute(key,value);
+      parent.append(n);return n;
+    };
+    const sheet=node("svg",{width:0,height:0,"aria-hidden":true,class:"material-library"},document.body);
+    const defs=node("defs",{},sheet);
+    for(const name of ["steel","mint","blue","gold","red","violet","dim"]){
+      const color=palette[name],u=parseInt(color.slice(1),16);
+      const tone=(hex,f)=>"rgb("+[16,8,0].map(n=>Math.round((u>>n&255)*(1-f)+(hex>>n&255)*f)).join(",")+")";
+      const orb=node("radialGradient",{id:"orb-"+name,cx:".32",cy:".25",r:".78"},defs);
+      const bar=node("linearGradient",{id:"bar-"+name,x1:"0",x2:"0",y1:"0",y2:"1"},defs);
+      const stop=(g,x,c)=>node("stop",{offset:x,"stop-color":c},g);
+      stop(orb,"0%",tone(0xffffff,.72));stop(orb,"32%",color);
+      stop(orb,"90%",tone(0x0c1b31,.46));stop(orb,"100%",tone(0x101a30,.26));
+      stop(bar,"0%",tone(0xeaf6ff,.32));stop(bar,"9%",tone(0xffffff,.15));
+      stop(bar,"28%",color);stop(bar,"87%",tone(0x0a1729,.23));stop(bar,"100%",tone(0x0b1732,.37));
+      surfaces.set(color,{orb:"url(#orb-"+name+") "+color,bar:"url(#bar-"+name+") "+color});
+    }
+  }
   function add(tag,attrs,text){
     if(!target)return;
+    if(tag==="circle"&&attrs.r>=6)attrs.fill=surfaces.get(attrs.fill)?.orb||attrs.fill;
+    if(tag==="rect"&&attrs.width>=9&&attrs.height>=7&&attrs.rx>0)attrs.fill=surfaces.get(attrs.fill)?.bar||attrs.fill;
     let e=target.children[slot++];
     if(e?.localName!==tag){
       const replacement=document.createElementNS(namespace,tag);
@@ -53,6 +80,7 @@
   // Share the SVG primitives with the interactive instruments. During a history
   // replay there is no SVG target, so no DOM elements need to be allocated.
   function paint(svg, renderFrame) {
+    prepareMaterials(svg);
     target=svg;slot=0;
     try { return renderFrame(); }
     finally {

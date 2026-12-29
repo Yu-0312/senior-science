@@ -7,7 +7,11 @@ struct Investigation: View {
     @State private var copiedReport: String?
     private var copied: Bool { copiedReport == lab.report }
     @State private var revealHistory = false
+    @State private var showEnergy = false
     @State private var reset = false
+    private var plan: EnergyPlan? {
+        EnergyPlan(lower: lab.longestYes, upper: lab.shortestNo, setting: lab.setting)
+    }
 
     private var state: String {
         if lab.isSolved { return "Identified" }
@@ -27,7 +31,8 @@ struct Investigation: View {
     }
     private func takeReading() {
         guard lab.measure(), let last = lab.current else { return }
-        announce(last.fullText + ". " + lab.spokenRange + " " + lab.advice)
+        let comparison = last.review.map { $0 + ". " } ?? ""
+        announce(last.fullText + ". " + comparison + lab.spokenRange + " " + lab.advice)
         copiedReport = nil
     }
     private var wavelength: Binding<Int> {
@@ -90,9 +95,20 @@ struct Investigation: View {
                 }.buttonStyle(.borderless).controlSize(.large)
             }
             .frame(width: 314).padding(22)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20))
+            .panel(20)
         }
         .sheet(isPresented: $revealHistory) { history }
+        .sheet(isPresented: $showEnergy) {
+            if let plan {
+                EnergyMap(plan: plan) { nm in
+                    showEnergy = false
+                    if let nm, !lab.canIdentify {
+                        lab.tune(nm)
+                        announce("Lamp set to \(nm) nanometers. Fire to test.")
+                    }
+                }
+            }
+        }
         .confirmationDialog("Replace this sample and discard its measurements?", isPresented: $reset) {
             Button("New plate", role: .destructive) { lab.another(); copiedReport = nil }
         }
@@ -137,7 +153,7 @@ struct Investigation: View {
                 }.accessibilityLabel("Replay \(hi) nanometers, no emission")
             }.controlSize(.large).buttonStyle(.bordered)
         }
-        .padding(16).background(Color.surface, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16).panel(16)
     }
 
     private var tuner: some View {
@@ -156,13 +172,27 @@ struct Investigation: View {
             }
             Spectrum(nm: wavelength, readings: lab.readings, yes: lab.longestYes, no: lab.shortestNo)
         }.padding(.horizontal, 18).padding(.vertical, 12)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 16))
+            .panel(16)
     }
     private var evidence: some View {
         HStack(spacing: 10) {
             endpoint("Escaped", nm: lab.longestYes, symbol: "arrow.up.circle.fill", tint: .sea)
             endpoint("Stayed", nm: lab.shortestNo, symbol: "xmark.square.fill", tint: .orange)
-            endpoint("Gap", nm: lab.span, symbol: "arrow.left.and.right", tint: .white)
+            if let span = lab.span {
+                Button { showEnergy = true } label: {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Label("Energy map", systemImage: "chart.xyaxis.line")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.sea)
+                        Text("\(span) nm gap").monospacedDigit().font(.system(size: 19, weight: .semibold))
+                            .minimumScaleFactor(0.82).lineLimit(1)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(13)
+                        .panel(14).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.sea.opacity(0.58)))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).keyboardShortcut("e", modifiers: [])
+                    .help("Explore wavelength and photon energy (E)")
+            } else {
+                endpoint("Gap", nm: nil, symbol: "arrow.left.and.right", tint: .white)
+            }
         }
     }
 
@@ -171,24 +201,77 @@ struct Investigation: View {
             Label(text, systemImage: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(tint)
             Text(nm.map { "\($0) nm" } ?? "—").monospacedDigit().font(.system(size: 21, weight: .semibold))
         }.frame(maxWidth: .infinity, alignment: .leading).padding(13)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
+            .panel(14)
             .accessibilityElement(children: .combine)
+    }
+
+    private var forecast: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Your prediction").font(.headline)
+                Spacer()
+                Text("\(lab.setting) nm").monospacedDigit().foregroundStyle(Color.secondaryInk)
+            }
+            HStack(spacing: 8) {
+                forOutcome(.escape)
+                forOutcome(.stay)
+            }
+            Text(lab.prediction == nil ? "Optional. Each outcome puts a different limit on the cutoff λ₀." :
+                 "Fire to check. Changing the wavelength clears this prediction.")
+                .font(.callout).foregroundStyle(Color.secondaryInk).fixedSize(horizontal: false, vertical: true)
+        }.padding(12).background(.black.opacity(0.26), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func forOutcome(_ outcome: Mystery.Prediction) -> some View {
+        let active = lab.prediction == outcome
+        let escapes = outcome == .escape
+        let tint = escapes ? Color.sea : Color.orange
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return Button {
+            lab.predict(outcome)
+            announce(lab.prediction == nil ? "Prediction cleared." : outcome.rawValue + ". " + outcome.spoken(at: lab.setting))
+        } label: {
+            VStack(spacing: 5) {
+                HStack(spacing: 5) {
+                    Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                    Text(outcome.rawValue).fontWeight(.semibold)
+                }
+                Text(outcome.implication(at: lab.setting)).monospacedDigit().foregroundStyle(active ? Color.ink : tint)
+            }
+            .frame(maxWidth: .infinity, minHeight: 53)
+            .background(active ? tint : tint.opacity(0.08), in: shape)
+            .foregroundStyle(active ? Color.ink : .white)
+            .overlay(shape.strokeBorder(active ? tint : tint.opacity(0.48)))
+            .contentShape(shape)
+        }.buttonStyle(.plain)
+        .accessibilityLabel("Predict \(outcome.rawValue.lowercased()) at \(lab.setting) nanometers")
+        .accessibilityValue(outcome.spoken(at: lab.setting))
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .help(outcome.spoken(at: lab.setting) + " Select again to clear.")
     }
 
     private var instructions: some View {
         Group {
-            Text(lab.readings.isEmpty
-                ? "Four metals, one mystery plate. Your detector can only say whether light knocked an electron loose."
-                : "What’s the longest wavelength that still frees an electron? Find it to within 15 nm.")
-                .foregroundStyle(Color.secondaryInk).lineSpacing(3)
+            if lab.readings.isEmpty {
+                Text("Four metals, one mystery plate. Will a photon at this wavelength free an electron?")
+                    .foregroundStyle(Color.secondaryInk).lineSpacing(3)
+            }
             if let r = lab.current {
                 Label(r.fullText, systemImage: r.emitted ? "arrow.up.circle.fill" : "xmark.square.fill")
                     .foregroundStyle(r.emitted ? Color.sea : Color.orange).fontWeight(.semibold)
+                if let review = r.review {
+                    Text(review).font(.callout.bold()).foregroundStyle(Color.secondaryInk)
+                    if let shot = lab.snapshots.first(where: { $0.reading.id == r.id }) {
+                        Text(shot.explanation).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             if !lab.readings.isEmpty {
                 Text(lab.bracket).font(.title3.monospacedDigit().bold()).accessibilityLabel(lab.spokenRange)
             }
-            Text(lab.advice).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            if lab.current == nil { forecast }
+            Text(lab.readings.isEmpty ? "Slide left for higher photon energy. Fire when ready." : lab.advice)
+                .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             if !lab.readings.isEmpty {
                 Button {
                     lab.suggest()
@@ -197,12 +280,12 @@ struct Investigation: View {
                     Label("Set a midpoint", systemImage: "scope")
                 }.buttonStyle(ChoiceStyle()).keyboardShortcut("m", modifiers: [])
                     .help("Select a midpoint (M). Press Return to fire.")
-                Text("A midpoint divides the remaining range in two. You choose when to fire.").font(.callout)
-                    .foregroundStyle(Color.secondaryInk)
+                if lab.current != nil {
+                    Text("A midpoint divides the remaining range in two. You choose when to fire.").font(.callout)
+                        .foregroundStyle(Color.secondaryInk)
+                }
             } else {
-                Text("Drag the spectrum or use + and − to choose your wavelength. Each pulse helps you test which metal fits.")
-                    .font(.callout).foregroundStyle(Color.secondaryInk).fixedSize(horizontal: false, vertical: true)
-                Label("New to the photoelectric effect? Try Guided lab at any time. Your measurements will stay here.", systemImage: "lightbulb")
+                Label("New to this effect? Try Guided lab. Your measurements will stay here.", systemImage: "lightbulb")
                     .font(.callout).foregroundStyle(Color.secondaryInk).fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -37,6 +37,20 @@ R.ok(S.hashId("#pendulum?s=0~2.5_1~3&v=3d:side") === "pendulum", "分享連結�
 R.ok(S.hashId("#%E0%A4%A") === "", "格式壞掉的編碼回空字串，不丟例外");
 R.ok(S.hashId("#%") === "" && S.hashId("") === "" && S.hashId(null) === "", "空的、只有 % 的都安全");
 
+R.section("分鏡連結");
+const pair = S.frameLink("#prepare?pair=photoelectric.3.1.both");
+R.ok(!pair.focus,"一般對照保持原比例");
+for (const mode of ["15","both"]) {
+  const zoom = S.frameLink("#prepare?pair=freefall.2.3."+mode+".z5.0.1000")?.focus;
+  R.ok(zoom?.zoom===5 && zoom.x===0 && zoom.y===1,"可還原放大位置 "+mode);
+}
+for (const v of ["z0.500.500","z6.500.500","z2.1001.0","z2.-1.500","z3.20","z2.0.1.0","z2.000.0"])
+  R.ok(!S.frameLink("#prepare?pair=pendulum.1.2.both."+v),"忽略異常的放大位置 "+v);
+R.ok(pair.id==="photoelectric" && pair.first===2 && pair.second===0 && pair.both, "保留順序與並排");
+for (const v of [0, 32, 100]) R.ok(S.frameLink("#prepare?pair=work-energy.1.2."+v).split===v, "分界 "+v);
+for (const v of ["x.1.1","x.1.0","x.0.3","x.1.2.000","x.1.2.1000","x.1.2.both&s=1","../x.1.2","%2fx.1.2","x.1.2.-1","toString.1.2"])
+  R.ok(!S.frameLink("#prepare?pair="+v),"忽略不完整或超界的分鏡 "+v);
+
 R.section("以 id 查表");
 {
   const byId = S.dict();
@@ -146,6 +160,19 @@ R.section("匯入存檔逐筆檢查");
   ];
   const leaked = bad.filter(([k, v]) => S.saveEntryOk(k, v)).map(x => x[0] + "=" + String(x[1]).slice(0, 12));
   R.ok(leaked.length === 0, "會讓網站開不起來的 " + bad.length + " 筆全部擋下", leaked.join(" | "));
+}
+
+{
+  const read=extra=>S.questionLink("#pendulum?step=use&"+extra,"pendulum");
+  R.ok(read("q=pendulum-w0")?.key==="pendulum-w0"&&read("q=exam")?.key==="exam","題目連結保留穩定代號");
+  R.ok(read("q=pendulum-num&seed=0")?.seed===0&&read("q=pendulum-num&seed=4294967295")?.seed===4294967295,"計算題變體含端點");
+  R.ok(["q=pendulum-num","q=pendulum-num&seed=1.5","q=projectile-w0","q=pendulum-num&seed=-2","q=pendulum-num&seed=4294967296",
+    "q=pendulum-num&seed=42&seed=0","q=exam&q=challenge"].every(x=>read(x)===null),"拒絕重複或跨題的參數");
+  const p={slider:"m",readout:"T",conditions:"[]",from:0,to:4,lo:1,hi:3,
+    left:{x:1,y:1,text:"1",unit:"s"},right:{x:3,y:2,text:"2",unit:"s"}};
+  const accept=pair=>S.saveEntryOk("pl-path-pair-pendulum",JSON.stringify(pair));
+  R.ok(accept(p)&&!accept({...p,lo:3})&&!accept({...p,right:null})&&!accept({...p,middle:{...p.left,x:5}}),
+    "驗證兩筆量測的輸入、讀數和轉折範圍");
 }
 
 R.done();

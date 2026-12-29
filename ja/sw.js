@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261228-1921";
+const BUILD = "20261229-1832";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -25,6 +25,10 @@ const VERSIONED = [
   "css/homework.css",
   "css/sheet.css",
   "js/site-config.js",
+  "js/missions/instruments.js",
+  "js/home-bench.js",
+  "js/workspace.js",
+  "css/workspace.css",
   "js/safe.js",
   "js/formula.js",
   "js/experiment-manifest.js",
@@ -42,6 +46,7 @@ const VERSIONED = [
 const EXPERIMENTS = [
   // 首頁與搜尋用不到模擬引擎。使用時才存，或由「下載全部實驗」一次存好。
   "css/bench.css",
+  "css/teaching.css",
   "css/formula.css",
   "js/question-bank.js",
   "js/duo-progress.js",
@@ -54,6 +59,7 @@ const EXPERIMENTS = [
   "js/sim-a11y.js",
   "js/sim-record.js",
   "js/sim-3d.js",
+  "js/sim-board.js",
   "js/sim-tour.js",
   "js/sim-explore.js",
   "js/explore-checks.js",
@@ -73,6 +79,7 @@ const EXPERIMENTS = [
   "js/sim-apparatus.js",      // 器材繪製層：和實驗程式一樣延遲載入
   "js/experiments/kinematics.js",
   "js/experiments/newton.js",
+  "js/experiments/force-systems.js",
   "js/experiments/momentum.js",
   "js/experiments/energy.js",
   "js/experiments/gravity.js",
@@ -84,10 +91,15 @@ const EXPERIMENTS = [
   "js/experiments/magnetism.js",
   "js/experiments/modern.js",
   "js/experiments/extended.js",
+  "js/experiments/extended-fields.js",
   "js/experiments/advanced.js",
+  "js/experiments/advanced-fields.js",
   "js/experiments/comprehensive.js",
+  "js/experiments/fluid-statics.js",
   "js/experiments/comprehensive-2.js",
+  "js/experiments/comprehensive-3.js",
   "js/experiments/open-labs.js",
+  "js/experiments/geiger.js",
   "js/experiments/circuit-sandbox.js",
   "js/experiments/school-labs.js",
   "js/experiments/metrology.js",
@@ -114,6 +126,8 @@ const EXPERIMENTS = [
   "../js/vendor/three-lab.min.js",
   "js/lab3d/stage.js",
   "js/lab3d/parts.js",
+  "js/lab3d/board-mech.js", "js/lab3d/board-wave.js",
+  "js/lab3d/board-em.js", "js/lab3d/board-focus.js",
   "js/lab3d/scenes-mech.js",
   "js/lab3d/scenes-wave.js",
   "js/lab3d/scenes-em.js",
@@ -124,6 +138,8 @@ const EXPERIMENTS = [
   "js/lab/lab-circuit.js",
   "js/lab/lab-optics.js",
   "js/lab/lab-items.js",
+  "js/lab/lab-geometry.js",
+  "js/lab/lab-space.js",
   "js/lab/lab-app.js"
 ];
 
@@ -132,7 +148,7 @@ const ICONS = ["icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "ic
 /*
  * 安裝時只預先快取「每次都會用到」的核心；實驗程式不在其中。
  *
- * 原因：實驗檔共 485 KB，但學生一次只打開一個。若在安裝時全部抓下來，
+ * 學生一次只打開一個實驗。若在安裝時全部抓下來，
  * 等於把剛剛靠延遲載入省下的流量又在背景花掉一次——對用行動網路的學生
  * 尤其不友善。實驗檔改由 fetch 處理器在真正被開啟時才快取；
  * 想要完整離線的使用者，可以在網站上主動按「下載全部實驗」。
@@ -151,14 +167,30 @@ const EXPERIMENT_ASSETS = EXPERIMENTS.map(path => path + "?v=" + BUILD);
  */
 const SUBAPP_PAGES = ["missions.html", "duo/", "duo/embed.html", "lab.html", "experiments.html"];
 const SUBAPP_VERSIONED = [
+  "css/volume.css", "js/catalog-filter.js", "js/sheet.js", "js/missions/work-log.js",
+  "js/missions/inspector.js", "js/missions/part-notes.js",
+  "js/missions/mech-solids.js", "js/missions/wave-solids.js", "js/missions/em-solids.js",
+  "js/missions/spatial.js", "js/missions/volume.js", "js/missions/hardware.js", "js/missions/focus-solids.js",
   "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
   "js/missions/scene.js", "js/missions/mech-scene.js", "js/missions/wave-scene.js", "js/missions/em-scene.js",
   "css/missions.css", "js/missions/engine.js", "js/missions/catalog.js",
   "js/missions/mech.js", "js/missions/wave.js", "js/missions/em.js", "js/missions/plot.js", "js/missions/ui.js",
   "duo/duo.css", "duo/duo.js"];
+// Generated from instruments.js by tools/build-static.js. Both locales use
+// the same unlabelled pictures. They are fetched only when seen or requested.
+const BENCH_IDS = ["ac-generator","air-column-resonance","ampere-force","angular-momentum","antenna-resonance","apparent-depth","apparent-weight","atmospheric-pressure","atom-structure","atwood","ballistic-pendulum","banked-curve","beats","bernoulli","biot-savart-axis","blackbody","bode-low-pass","bohr-hydrogen","brewster-angle","brownian-diffusion","buoyancy","calorimetry-mixing","camera-exposure","capacitor","cathode-ray-em","cavendish-balance","center-of-mass","centripetal","chase-and-meet","circuit-sandbox","circular","closed-circuit-emf","coil-torque","collision","collision2d","compass-field","conical-pendulum","conservative","contact-pressure","continuity-hydraulic","conveyor-friction","coulomb","coupled-oscillators","critical-angle","crumple-zone","current-balance","current-field","cyclotron-frequency","damped-oscillation","dc-motor","density-lab","diffraction","diode-rectifier","dispersion","doppler","double-slit","e-deflection","echo-ultrasound","eddy-current","electric-heating","electric-potential","electrolysis","electromagnet","electrostatic-induction","electrostatic-shield","em-polarization","em-spectrum","energy-forms","energy-track","equipotential-mapping","fiber-optics","fizeau-light-speed","force-table","force-time-profile","four-stroke-engine","freefall","fresnel-diffraction","friction","friction-thermal","gas","gas-laws","geiger-statistics","grating","halflife","hall-effect","heat","heat-conduction","heat-engine-principle","heat-transfer","hookes-law","household-circuit","human-eye","hydroelectric-power","hydrostatic-pressure","impulse","incline","incline-applied-force","incline-friction-coefficient","induction","inertia","iv-measurement","kepler-orbits","kirchhoff","lens","lens-combination","lens-displacement","lens-focal-measurement","lenz","lever-machine","loop-track","lorentz","malus-law","mass-energy","mass-spec","matter-wave","measurement-error","metal-specific-heat","meter-loading","millikan","mirror","momentum-cons","motion-sensor","motional-emf","multistage-rocket","mutual-induction","newton-cooling","newton2","newton3","noise-barrier","nuclear-chain-reaction","ohms","optical-instruments","oscilloscope","parallel-plate-capacitor","pendulum","pendulum-measure-g","phase-change","photoelectric","photometry-inverse-square","physical-pendulum","plane-mirror","polarization","potential","power-lab","prism-spectrometer","projectile","pulley-system","radiation-shielding","rail-rods","rc-timer","reaction-time","recoil","reflection-boundary","refraction-slab","relative-motion","resistance-vs-temperature","resistors","resonance","resonance-phase-lag","resonance-tube","resonance-tube-sound-speed","rgb-color-mixing","ripple-tank","rl-transient","rlc-resonance","rocket-equation","rolling-motion","rope-over-edge","rotation","rotation-dynamics","rutherford","satellite-orbit","seismic-triangulation","seismic-waves","semiconductor-led","shadow-pinhole","shm-energy","simple-machine-efficiency","skateboard-push","snell","solar-cell","solenoid-field","sound-intensity","sound-interference","sound-properties","sound-vacuum","spectroscopy","spring","spring-measure-k","spring-scale-buoyancy","spring-series-parallel","stacked-block-friction","standing-wave","string-harmonic-spectrum","string-wave-speed","superposition","surface-tension","table-hanger","tangent-galvanometer","terminal-velocity","thermal-expansion","thermo1","thin-film","ticker-tape","torque-equilibrium","torsion-pendulum","transformer","triboelectric","truss-bridge","two-rope-equilibrium","u-tube-manometer","uniform-accel","vernier-micrometer","vertical-circle","viscosity-reynolds","voltage-divider","wall-friction","water-rocket","wave-types","wheatstone","wind-turbine","wire-resistivity","work-angle","work-energy","work-power","x-ray-tube"];
+// 靜態介紹與互動學習單依實驗 id 分包。排序及每包數量與 tools/build-static.js 一致。
+// 安裝首頁時不下載，離線只需讀取當前頁面所在的一包。
+const READING_SIZE = 16;
+const READING_IDS = BENCH_IDS.slice().sort();
+const READING_ROOT = new URL("p/", self.registration.scope).href;
+const READING_ASSETS = Array.from({ length: Math.ceil(READING_IDS.length / READING_SIZE) },
+  (_, i) => READING_ROOT + "reading-" + i + ".json?v=" + BUILD);
 const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(SUBAPP_VERSIONED.map(path => path + "?v=" + BUILD))
   .concat(SUBAPP_PAGES)
+  .concat(READING_ASSETS)
+  .concat(BENCH_IDS.map(id => (PAGE_LANG === "ja" ? "../" : "") + "icons/benches/" + id + ".webp?v=" + BUILD))
   .concat(PAGE_LANG === "ja" ? [] : ["lessons.html"])
   .map(path => new URL(path, self.registration.scope).href);
 
@@ -207,6 +239,33 @@ async function missingAssets(cache) {
   const saved = new Set((await cache.keys()).map(req => req.url));
   return OFFLINE_ASSETS.filter(url => !saved.has(url));
 }
+
+// 伺服器可能以 HTTP 200 回傳舊版檔案、錯誤頁或不完整的包。
+// 先核對裡面每一頁，再寫入快取，避免讓下載進度誤報完成。
+function validReading(html, name) {
+  return typeof html === "string" && /^<!doctype html>/i.test(html) &&
+    html.includes('<html lang="' + PAGE_LANG + '"') && html.includes('/p/' + name + '"') &&
+    html.includes('../css/style.css?v=' + BUILD + '"') &&
+    (!name.startsWith("worksheet-") || html.includes('../js/sheet.js?v=' + BUILD + '"'));
+}
+async function readBundle(response, index) {
+  if (response.status !== 200) throw new Error("Reading download failed");
+  const data = await response.json();
+  const ids = READING_IDS.slice(index * READING_SIZE, (index + 1) * READING_SIZE);
+  if (!data || Object.keys(data).length !== ids.length * 2 ||
+      !ids.every(id => [id + ".html", "worksheet-" + id + ".html"].every(name => validReading(data[name], name)))) {
+    throw new Error("Invalid reading bundle");
+  }
+  return data;
+}
+async function addAsset(cache, url) {
+  const index = READING_ASSETS.indexOf(url);
+  if (index < 0) return cache.add(url);
+  const response = await fetch(url, { cache: "no-cache" });
+  await readBundle(response.clone(), index);
+  await cache.put(url, response);
+}
+
 const total = OFFLINE_ASSETS.length;
 const downloads = new Set();
 let pending;
@@ -217,7 +276,7 @@ async function downloadAll() {
   async function next() {
     while (missing.length) {
       const url = missing.pop();
-      try { await cache.add(url); } catch (e) { continue; }
+      try { await addAsset(cache, url); } catch (e) { continue; }
       done++;
       downloads.forEach(client => client.postMessage({ type: "cache-progress", build: BUILD, done, total }));
     }
@@ -240,7 +299,7 @@ self.addEventListener("message", event => {
     const used = new Set(data.urls);
     event.waitUntil(caches.open(CACHE).then(async cache => {
       const missing = await missingAssets(cache);
-      await Promise.allSettled(missing.filter(url => used.has(url)).map(url => cache.add(url)));
+      await Promise.allSettled(missing.filter(url => used.has(url)).map(url => addAsset(cache, url)));
     }).catch(() => {}));
     return;
   }
@@ -261,6 +320,32 @@ self.addEventListener("message", event => {
 
 // 不跨版本或跨語言拿檔案。瀏覽器拒絕讀取快取時，仍可走網路。
 const lookup = (key, cacheName = CACHE) => caches.match(key, { cacheName }).catch(() => undefined);
+
+// 先使用同語系、同版號的完整包。未下載或檔案損壞時仍可開啟單獨存過的頁面。
+async function cachedPage(key) {
+  if (key.startsWith(READING_ROOT)) {
+    const name = key.slice(READING_ROOT.length);
+    const match = /^(?:worksheet-)?([a-z0-9-]+)\.html$/.exec(name);
+    const i = match ? READING_IDS.indexOf(match[1]) : -1;
+    if (i >= 0) {
+      const index = Math.floor(i / READING_SIZE), url = READING_ASSETS[index];
+      const bundle = await lookup(url);
+      if (bundle) {
+        try {
+          const pages = await readBundle(bundle, index);
+          return new Response(pages[name], { headers: {
+            "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin"
+          } });
+        } catch (e) {
+          // 下次下載只補這一包，不能把壞檔繼續算在已下載裡。
+          await caches.open(CACHE).then(cache => cache.delete(url)).catch(() => {});
+        }
+      }
+    }
+  }
+  return lookup(key);
+}
 
 // 網路回來的 HTML 可能已換版，但新版安裝若中斷，舊版的離線入口仍要能開。
 // 同一版本的頁面只存一次，首次補存才讀正文核對各頁都有的樣式表版本。
@@ -329,9 +414,15 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate" || req.destination === "document") {
     const key = url.origin + url.pathname;
     e.respondWith(
-      fetchAndStore(e, key).then(res => res.status >= 500 ? lookup(key).then(cached => cached || res) : res)
-        .catch(() => lookup(key).then(cached => cached || offlineFallback(url)))
+      fetchAndStore(e, key).then(res => res.status >= 500 ? cachedPage(key).then(cached => cached || res) : res)
+        .catch(() => cachedPage(key).then(cached => cached || offlineFallback(url)))
     );
+    return;
+  }
+
+  // 直接索取 JSON 時不可跳過 addAsset 的核對而寫入完整包。
+  if (READING_ASSETS.includes(req.url)) {
+    e.respondWith(lookup(req).then(cached => cached || fetch(req)));
     return;
   }
 

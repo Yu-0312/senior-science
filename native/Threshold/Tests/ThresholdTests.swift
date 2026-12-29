@@ -1,8 +1,103 @@
 import XCTest
 import SwiftUI
+import AVFoundation
 @testable import Threshold
 
 final class ThresholdTests: XCTestCase {
+    private func measuredColors(_ nm: Int) throws -> Beacon {
+        var r=Beacon(wavelength:nm)
+        XCTAssertNil(CutoffFit(r))
+        let v=Int((Beam(wavelength:Double(nm)).maximumEnergy*100).rounded(.down))
+        for k in [39,40,v,v+1] {
+            r.move(k)
+            XCTAssertTrue(r.scan())
+            XCTAssertNil(CutoffFit(r))
+        }
+        let span=try XCTUnwrap(r.span)
+        r.move((span.lowerBound+span.upperBound)/2)
+        XCTAssertTrue(r.test())
+        XCTAssertEqual(r.step,.finished)
+        return r
+    }
+
+    func testThirdColorRejectsBothPlausibleLines() throws {
+        for nm in Beacon.wavelengths {
+            let receiver=try measuredColors(nm)
+            let initial=try XCTUnwrap(CutoffFit(receiver))
+            XCTAssertTrue(initial.notes.isEmpty)
+            for line in initial.lines {
+                for bracket in [initial.blue,initial.violet] {
+                    let v=line.voltage(at:bracket.f)
+                    XCTAssertGreaterThan(v,Double(bracket.hit)/100)
+                    XCTAssertLessThanOrEqual(v,Double(bracket.miss)/100)
+                }
+                XCTAssertTrue(line.predictsHit(17) == line.predictsHit(18))
+            }
+            for order in [[17,18],[18,17]] {
+                var f=initial
+                XCTAssertFalse(f.test(11))
+                XCTAssertFalse(f.test(25))
+                let t=order[0]
+                XCTAssertTrue(f.test(t))
+                XCTAssertEqual(f.at(t)?.hit,t == 17)
+                XCTAssertFalse(f.test(t))
+                XCTAssertEqual(f.remaining.count,1)
+                XCTAssertNil(f.green)
+                XCTAssertTrue(f.test(order[1]))
+                XCTAssertEqual(f.green?.hit,17)
+                XCTAssertEqual(f.green?.miss,18)
+                XCTAssertTrue(f.remaining.isEmpty)
+                XCTAssertEqual(f.examples.count,2)
+                for l in f.examples {
+                    for window in [f.blue,f.violet,try XCTUnwrap(f.green)] {
+                        let v=l.voltage(at:window.f)
+                        XCTAssertGreaterThan(v,Double(window.hit)/100)
+                        XCTAssertLessThanOrEqual(v,Double(window.miss)/100)
+                    }
+                }
+                XCTAssertFalse(f.test(13))
+                XCTAssertEqual(f.log.count,2)
+                XCTAssertEqual(f.notes.filter { $0.contains("ruled out") }.count,2)
+            }
+        }
+    }
+
+    func testThirdColorBoundsForEverySubsetOfDialReadings() throws {
+        let h=Beam.hc*1000/299_792.458
+        for nm in Beacon.wavelengths {
+            let source=try XCTUnwrap(CutoffFit(measuredColors(nm)))
+            let start=source.bounds(includingGreen:false)
+            for mask in 0..<(1<<CutoffFit.ticks.count) {
+                var fit=source
+                for (i,v) in CutoffFit.ticks.enumerated() where mask & (1<<i) != 0 {
+                    if fit.green != nil { break }
+                    XCTAssertTrue(fit.test(v))
+                    XCTAssertEqual(fit.at(v)?.hit,v <= 17)
+                }
+                let s=fit.bounds(includingGreen:true)
+                XCTAssertLessThan(s.low,h)
+                XCTAssertGreaterThan(s.high,h)
+                XCTAssertGreaterThanOrEqual(s.low,start.low)
+                XCTAssertLessThanOrEqual(s.high,start.high)
+                if fit.green != nil {
+                    XCTAssertLessThan(s.high-s.low,start.high-start.low)
+                    XCTAssertTrue(fit.remaining.isEmpty)
+                }
+            }
+        }
+    }
+
+    @MainActor func testGreenScreens() throws {
+        for nm in Beacon.wavelengths {
+            var f=try XCTUnwrap(CutoffFit(measuredColors(nm)))
+            for (i,v) in [0,12,17,18].enumerated() {
+                if i>0 { XCTAssertTrue(f.test(v)) }
+                let view=GreenTest(fit:.constant(f),announce:{_ in},close:{})
+                try capture(view,size:CGSize(width:820,height:525),name:"Green-\(nm)-\(i)")
+            }
+        }
+    }
+
     func testNoEmissionBelowThreshold() {
         for flux in 1...5 {
             let red = Beam(wavelength: 650, flux: Double(flux))
@@ -69,6 +164,39 @@ final class ThresholdTests: XCTestCase {
             lab.back()
             XCTAssertEqual(lab.trial, .material)
             XCTAssertEqual(lab.captures.count, 3)
+        }
+    }
+
+    func testOnePhotonBalanceAtEveryWavelength() {
+        for metal in Metal.allCases {
+            for nm in stride(from:240,through:700,by:5) {
+                let base=Beam(wavelength:Double(nm),metal:metal)
+                for rate in 1...5 {
+                    var beam=base
+                    beam.flux=Double(rate)
+                    let graph=PhotonBudget(beam:beam)
+                    XCTAssertEqual(graph.absorbed+graph.shortfall,metal.workFunction,accuracy:1e-10)
+                    XCTAssertEqual(graph.absorbed+graph.surplus,base.energy,accuracy:1e-10)
+                    XCTAssertEqual(graph.shortfall>0,!beam.emits)
+                    XCTAssertEqual(beam.yield,base.emits ? Double(rate):0)
+                    for detail in [true,false] {
+                        let limits=graph.range(detail:detail)
+                        XCTAssertTrue(limits.contains(base.energy))
+                        XCTAssertTrue(limits.contains(metal.workFunction))
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testPhotonBudgetSheets() throws {
+        for (i,beam) in [
+            Beam(), Beam(flux:5), Beam(wavelength:540,flux:4),
+            Beam(wavelength:535,flux:5), Beam(wavelength:460,flux:5),
+            Beam(wavelength:260,flux:5,metal:.zinc)
+        ].enumerated() {
+            try capture(BudgetSheet(beam:beam),size:CGSize(width:688,height:508),name:"Budget-\(i)")
         }
     }
 
@@ -205,6 +333,67 @@ final class ThresholdTests: XCTestCase {
         XCTAssertEqual(test.setting, 700)
     }
 
+    func testMysteryPredictionsPreserveTheBlindTrial() throws {
+        for nm in stride(from: 240, through: 700, by: Mystery.step) {
+            for choice in Mystery.Prediction.allCases {
+                let empty = Mystery(sample: .magnesium).report
+                for sample in Metal.allCases {
+                    var lab = Mystery(sample: sample)
+                    lab.tune(nm)
+                    lab.predict(choice)
+                    XCTAssertEqual(lab.report, empty)
+                    XCTAssertTrue(lab.readings.isEmpty)
+                    XCTAssertNil(lab.revealed)
+                    lab.tune(nm+1)
+                    XCTAssertEqual(lab.prediction, choice)
+                    lab.predict(choice)
+                    XCTAssertNil(lab.prediction)
+                    lab.predict(choice)
+                    lab.tune(nm == 700 ? 695 : nm+5)
+                    XCTAssertNil(lab.prediction)
+                    lab.tune(nm)
+                    lab.predict(choice)
+                    XCTAssertTrue(lab.measure())
+                    XCTAssertNil(lab.prediction)
+                    let shot = try XCTUnwrap(lab.current)
+                    XCTAssertEqual(shot.prediction, choice)
+                    XCTAssertEqual(shot.emitted, Double(nm) <= sample.cutoff)
+                    XCTAssertEqual(shot.matches, (choice == .escape) == shot.emitted)
+                    XCTAssertTrue(lab.report.contains(try XCTUnwrap(shot.review)))
+                    lab.predict(choice)
+                    XCTAssertNil(lab.prediction)
+                    XCTAssertFalse(lab.measure())
+                    XCTAssertEqual(lab.snapshots.first?.reading,shot)
+                    lab.another()
+                    XCTAssertTrue(lab.readings.isEmpty)
+                    XCTAssertNil(lab.prediction)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testPredictionAndEvidenceWindows() throws {
+        var trial = Mystery(sample: .magnesium)
+        let size = CGSize(width: 900, height: 610)
+        for i in 0...4 {
+            switch i {
+            case 1: trial.predict(.escape)
+            case 2: trial.measure()
+            case 3: trial.tune(295); trial.predict(.escape)
+            case 4: trial.measure()
+            default: break
+            }
+            let view = LabView(mystery: trial, mode: .mystery)
+                .frame(width: size.width, height: size.height)
+                .preferredColorScheme(.dark)
+            try capture(view, size: size, name: "Predict-\(i)")
+        }
+        let page = Notebook(lab: trial, copied: false, copy: {}, close: { _ in })
+            .preferredColorScheme(.dark)
+        try capture(page, size: CGSize(width: 606, height: 490), name: "Predict-Notes")
+    }
+
     @MainActor
     func testMysteryWindows() throws {
         var trial = Mystery(sample: .magnesium)
@@ -223,6 +412,63 @@ final class ThresholdTests: XCTestCase {
                 .frame(width: size.width, height: size.height)
                 .preferredColorScheme(.dark)
             try capture(view, size: size, name: "Mystery-\(i)")
+        }
+    }
+
+    func testEveryEnergyMapRangeAndDrag() throws {
+        XCTAssertNil(EnergyPlan(lower: 250, upper: nil, setting: 250))
+        XCTAssertNil(EnergyPlan(lower: nil, upper: 700, setting: 250))
+        XCTAssertNil(EnergyPlan(lower: 260, upper: 260, setting: 250))
+        XCTAssertNil(EnergyPlan(lower: 243, upper: 300, setting: 260))
+        for a in stride(from: 240, to: 700, by: 5) {
+            for b in stride(from: a + 5, through: 700, by: 5) {
+                var plan = try XCTUnwrap(EnergyPlan(lower: a, upper: b, setting: a))
+                let mid = plan.best(inEnergy: false), energyMid = plan.best(inEnergy: true)
+                let range = stride(from: a, through: b, by: 5)
+                func worst(_ nm: Int) -> Double {
+                    let value = Beam.hc / Double(nm)
+                    return max(Beam.hc / Double(a) - value, value - Beam.hc / Double(b))
+                }
+                let smallest = worst(energyMid)
+                var previous = -1.0
+                for nm in range {
+                    plan.drag(Double(nm - a) / Double(b - a))
+                    XCTAssertEqual(plan.nm, nm)
+                    XCTAssertEqual(plan.canUse, b - a > 15 && a < nm && nm < b)
+                    XCTAssertGreaterThan(plan.energyPosition, previous)
+                    XCTAssertEqual(plan.energyPosition, plan.coordinate(at: plan.lambdaPosition), accuracy: 1e-12)
+                    XCTAssertGreaterThanOrEqual(plan.energyPosition + 1e-12, plan.lambdaPosition)
+                    XCTAssertLessThanOrEqual(smallest, worst(nm) + 1e-12)
+                    XCTAssertLessThanOrEqual(max(mid - a, b - mid), max(nm - a, b - nm))
+                    previous = plan.energyPosition
+                }
+                XCTAssertEqual(plan.energyPosition, 1)
+                plan.move(a - 10)
+                XCTAssertEqual(plan.nm, a)
+                plan.drag(2)
+                XCTAssertEqual(plan.nm, b)
+            }
+        }
+        var sample = Mystery(sample: .zinc)
+        sample.tune(240); sample.measure()
+        sample.tune(700); sample.measure()
+        let before = sample.report
+        var plan = try XCTUnwrap(EnergyPlan(lower: sample.longestYes, upper: sample.shortestNo, setting: sample.setting))
+        XCTAssertEqual(plan.best(inEnergy: false), 470)
+        XCTAssertNotEqual(plan.best(inEnergy: true), 470)
+        plan.move(plan.best(inEnergy: true))
+        sample.tune(plan.nm)
+        XCTAssertNil(sample.current)
+        XCTAssertEqual(sample.report, before)
+    }
+
+    @MainActor
+    func testEnergyMaps() throws {
+        for (i, t) in [(240, 700, 355), (240, 700, 470), (300, 400, 300), (335, 340, 340),
+                       (240, 700, 700), (280, 290, 285), (325, 345, 330)].enumerated() {
+            let plan = try XCTUnwrap(EnergyPlan(lower: t.0, upper: t.1, setting: t.2))
+            let view = EnergyMap(plan: plan) { _ in }.preferredColorScheme(.dark)
+            try capture(view, size: CGSize(width: 806, height: 528), name: "Map-\(i)")
         }
     }
 
@@ -344,6 +590,67 @@ final class ThresholdTests: XCTestCase {
             let size = i == 0 || i == 3 ? CGSize(width:900,height:610) : CGSize(width:1130,height:730)
             let view=LabView(mode:.twins,twins:pair).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
             try capture(view,size:size,name:"Twins-\(i)")
+        }
+    }
+
+    func testFlashMapUsesPublicEvidenceOnly() {
+        for pair in Twins.pairs {
+            var lab=Twins(sample:pair)
+            let recipe=[690,310,280,435]
+            for nm in recipe where !lab.unique {
+                let shots=lab.shots
+                var plan=FlashMap(history:shots,nm:lab.nm,rebuilding:false)
+                for n in stride(from:240,through:700,by:5) {
+                    lab.tune(n)
+                    plan.tune(n)
+                    XCTAssertEqual(plan.remaining,lab.possible)
+                    XCTAssertEqual(plan.counts,lab.forecast)
+                    XCTAssertEqual(plan.tested,lab.current != nil)
+                    XCTAssertEqual(plan.useful,lab.useful)
+                }
+                plan.useAll(false)
+                plan.toggle(690)
+                XCTAssertEqual(plan.kept.count,shots.count)
+                XCTAssertEqual(lab.shots,shots)
+                lab.tune(nm)
+                XCTAssertTrue(lab.fire())
+            }
+            XCTAssertTrue(lab.unique)
+            var review=FlashMap(history:lab.shots,nm:lab.nm,rebuilding:true)
+            XCTAssertFalse(review.irreducible)
+            XCTAssertEqual(review.remaining,[pair])
+            review.useAll(false)
+            XCTAssertEqual(review.remaining,Twins.pairs)
+            review.toggle(530)
+            XCTAssertTrue(review.kept.isEmpty)
+            for s in lab.proof { review.toggle(s.nm) }
+            XCTAssertTrue(review.irreducible)
+            for rival in Twins.pairs where pair != rival {
+                review.focus=rival
+                guard let shot=review.mismatch(rival) else { XCTFail("Missing counterexample");continue }
+                XCTAssertNotEqual(rival.response(shot.nm),shot.outcome)
+                XCTAssertTrue(review.explanation.contains("\(shot.nm) nm"))
+            }
+            review.tune(700)
+            XCTAssertEqual(review.nm,lab.nm)
+            XCTAssertFalse(lab.solved)
+        }
+    }
+
+    @MainActor
+    func testPairMapWindows() throws {
+        var pair=Twins(sample:.init(a:.magnesium,b:.zinc))
+        let size=CGSize(width:806,height:528)
+        for i in 0...5 {
+            if i==1 { pair.tune(690);pair.fire();pair.tune(310);pair.fire() }
+            if i==3 { pair.tune(275);pair.fire();pair.tune(430);pair.fire() }
+            var map=FlashMap(history:pair.shots,nm:i==0 ? 310 : 430,rebuilding:i>=3)
+            if i==1 { map.focus = .init(a:.copper,b:.zinc) }
+            if i==2 { map.focus = .init(a:.magnesium,b:.zinc) }
+            if i>=4 { map.toggle(690) }
+            if i==5 { map.toggle(430) }
+            let view=HypothesisMap(map:map) { _ in }.preferredColorScheme(.dark)
+            try capture(view,size:size,name:"PairMap-\(i)")
         }
     }
 
@@ -490,6 +797,72 @@ extension ThresholdTests {
         }
     }
 
+    func testSealedReplaysHoldTheLampFixedWithoutRecordingMoreData() throws {
+        for c in DarkMeter.Channel.allCases {
+            var meter=DarkMeter(emitter:c)
+            XCTAssertTrue(meter.controlPair.isEmpty)
+            XCTAssertFalse(meter.replay(meter.shots[0]))
+            meter.setLamp(.ultraviolet);meter.pulse()
+            meter.setLamp(.bright);meter.setVoltage(0);meter.pulse()
+            meter.setLamp(.blue);meter.pulse()
+            XCTAssertEqual(meter.controlPair.map(\.setting),[.init(),.init(ticks:0)])
+            let log=meter.report
+            for i in 0..<8 {
+                let shot=meter.controlPair[i%2]
+                XCTAssertTrue(meter.replay(shot))
+                XCTAssertEqual(meter.current,shot)
+                XCTAssertEqual(meter.replayCount,i+1)
+                XCTAssertEqual(meter.tube(c).active,i%2==1)
+                XCTAssertNil(meter.tube(c).metal)
+                XCTAssertFalse(meter.replay(meter.shots[1]))
+                XCTAssertFalse(meter.replay(meter.shots[2]))
+                XCTAssertFalse(meter.pulse())
+                XCTAssertEqual(meter.report,log)
+            }
+            meter.diagnose(c)
+            XCTAssertFalse(meter.replay(meter.controlPair[1]))
+            XCTAssertEqual(meter.dial,.init())
+        }
+    }
+
+    func testFlightPlaybackSyncAndFreshPulses() {
+        var clock=FlightPlayback(),meter=DarkMeter(emitter:.b)
+        func sample(_ t: Double, playing: Bool=true) -> Double {
+            let state=FlightPlayback.State(meter,playing:playing)
+            let date=Date(timeIntervalSinceReferenceDate:t)
+            let pos=clock.position(state,at:date)
+            clock.update(state,at:date)
+            XCTAssertEqual(clock.position(state,at:date),pos,accuracy:1e-10)
+            return pos
+        }
+        XCTAssertEqual(sample(0),0)
+        XCTAssertEqual(sample(1.3,playing:false),0.5,accuracy:1e-10)
+        XCTAssertEqual(sample(100),0.5,accuracy:1e-10)
+        XCTAssertEqual(sample(100.65),0.75,accuracy:1e-10)
+        meter.setVoltage(0)
+        XCTAssertFalse(FlightPlayback.State(meter,playing:true).active)
+        meter.pulse()
+        XCTAssertEqual(sample(101),0)
+        XCTAssertEqual(sample(101.65),0.25,accuracy:1e-10)
+        meter.replay(meter.controlPair[1])
+        XCTAssertEqual(sample(102),0)
+        meter.replay(meter.controlPair[0])
+        XCTAssertEqual(sample(103),0)
+        meter.diagnose(.b)
+        XCTAssertEqual(sample(104),0)
+        meter.inspect(at:88)
+        XCTAssertEqual(sample(105),88.0/128)
+        meter.inspect(at:nil)
+        XCTAssertEqual(sample(110),88.0/128)
+        meter.setVoltage(39)
+        _=sample(111)
+        XCTAssertTrue(meter.pulse())
+        XCTAssertEqual(sample(112),0)
+        meter.setVoltage(40);meter.pulse()
+        XCTAssertEqual(sample(113,playing:false),50.0/128)
+        XCTAssertEqual(sample(130,playing:false),50.0/128)
+    }
+
     @MainActor
     func testDarkMeterScreens() throws {
         var lab=DarkMeter(emitter:.b)
@@ -497,7 +870,7 @@ extension ThresholdTests {
             switch i {
             case 1: lab.setLamp(.bright); lab.pulse()
             case 2: lab.setLamp(.blue); lab.setVoltage(0); lab.pulse()
-            case 3: lab.diagnose(.a)
+            case 3: lab.replay(lab.controlPair[0]);lab.diagnose(.a)
             case 4: lab.diagnose(.b)
             case 5: lab.midpoint();lab.pulse();lab.midpoint()
             case 6: lab.setVoltage(39);lab.pulse()
@@ -513,10 +886,20 @@ extension ThresholdTests {
             let view=LabView(mode:.dark,detector:lab).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
             try capture(view,size:size,name:"Dark-\(i)")
         }
-        let renderer=ImageRenderer(content:FieldNote(lab:lab))
-        let image=try XCTUnwrap(renderer.nsImage)
+        try captureReport(lab,"FieldNote")
+    }
+
+    @MainActor
+    private func captureReport(_ lab:DarkMeter,_ name:String) throws {
+        let report=FieldNote(lab:lab)
+        let image=try XCTUnwrap(report.copyImage())
         XCTAssertEqual(image.size.width,600)
-        try capture(FieldNote(lab:lab),size:image.size,name:"FieldNote")
+        XCTAssertEqual(image.representations.first?.pixelsWide,1200)
+        XCTAssertLessThan(image.size.height,1450)
+        // NSWindow rounds to integral points. ImageRenderer retains fractional heights.
+        let paper = CGSize(width:image.size.width,height:ceil(image.size.height))
+        try capture(report.frame(width:paper.width,height:paper.height,alignment:.top),
+                    size:paper,name:name)
     }
 
     func testAllSignalArrangementsAndPowerMargins() throws {
@@ -642,5 +1025,918 @@ extension ThresholdTests {
         attachment.name="ReceiverCard.png"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    func testSharedClockCoversAllRecordedBrackets() throws {
+        for low in 0...39 {
+            for high in 40...80 {
+                var meter=DarkMeter(emitter:.b)
+                XCTAssertNil(meter.pair)
+                meter.pinFlights(at:0.5)
+                XCTAssertNil(meter.pinned)
+                if low>0 {meter.setVoltage(low);meter.pulse()}
+                if high<80 {meter.setVoltage(high);meter.pulse()}
+                meter.setVoltage(0);meter.pulse()
+                XCTAssertNil(meter.pair)
+                meter.diagnose(.b)
+                let pair=try XCTUnwrap(meter.pair)
+                XCTAssertEqual(pair.low,low)
+                XCTAssertEqual(pair.high,high)
+                XCTAssertGreaterThan(pair.arrival,0)
+                XCTAssertLessThanOrEqual(pair.arrival,1)
+                XCTAssertGreaterThan(pair.turn,1-pair.window)
+                XCTAssertLessThan(pair.turn,1)
+                for position in [0.01,0.15,0.35,pair.turn,0.99,1] {
+                    let note=GateComparison(pair:pair,position:position)
+                    let rows=note.rows
+                    XCTAssertEqual(rows[0].times.count,1)
+                    XCTAssertEqual(rows[1].times.count,position == pair.turn ? 1 : position>pair.turn ? 0 : 2)
+                    for t in rows[0].times {
+                        XCTAssertEqual(pair.sample(t).firstPosition,position,accuracy:1e-10)
+                    }
+                    for t in rows[1].times {
+                        XCTAssertEqual(pair.sample(t).secondPosition,position,accuracy:1e-10)
+                    }
+                }
+                XCTAssertEqual(pair.sample(0.5).secondKinetic,0,accuracy:1e-10)
+                XCTAssertEqual(pair.sample(1).secondPosition,0,accuracy:1e-10)
+                XCTAssertEqual(pair.sample(pair.arrival).firstPosition,1,accuracy:1e-10)
+                XCTAssertTrue(pair.sample(pair.arrival).collected)
+                XCTAssertFalse(pair.sample(pair.arrival - 0.001).collected)
+                for t in stride(from:0.0,through:1.0,by:0.04) {
+                    let a=pair.sample(t)
+                    let elapsed=t*pair.returning.end
+                    let reference=min(elapsed,pair.passing.end)
+                    let k=FlightPair.kinetic
+                    XCTAssertEqual(a.firstPosition,2*sqrt(k)*reference-Double(low)/100*reference*reference,accuracy:1e-10)
+                    XCTAssertEqual(a.secondPosition,2*sqrt(k)*elapsed-Double(high)/100*elapsed*elapsed,accuracy:1e-10)
+                    XCTAssertGreaterThanOrEqual(a.firstPosition+1e-10,a.secondPosition)
+                    XCTAssertEqual(a.firstPosition*pair.passing.barrier+a.firstKinetic,k,accuracy:1e-10)
+                    XCTAssertEqual(a.secondPosition*pair.returning.barrier+a.secondKinetic,k,accuracy:1e-10)
+                }
+            }
+        }
+    }
+
+    func testTimePinsRetainOriginalWitness() throws {
+        var meter=DarkMeter(emitter:.a)
+        meter.setLamp(.ultraviolet);meter.setVoltage(32);meter.pulse()
+        meter.setLamp(.blue);meter.setVoltage(0);meter.pulse();meter.diagnose(.a)
+        meter.pinFlights(at:.infinity)
+        XCTAssertNil(meter.pinned)
+        meter.pinFlights(at:0.5)
+        let old=try XCTUnwrap(meter.pinned)
+        XCTAssertEqual(old.pair.low,0)
+        XCTAssertEqual(old.pair.high,80)
+        XCTAssertTrue(old.reading.turning)
+        XCTAssertEqual(meter.shots.count,3)
+        for v in [39,40] {meter.setVoltage(v);meter.pulse()}
+        XCTAssertEqual(meter.pinned,old)
+        XCTAssertTrue(meter.report.contains(old.summary))
+        meter.pinFlights(at:2)
+        let last=try XCTUnwrap(meter.pinned)
+        XCTAssertEqual(last.time,1)
+        XCTAssertEqual(last.pair.low,39)
+        XCTAssertEqual(last.pair.high,40)
+        XCTAssertEqual(last.pair.window,0.04)
+        XCTAssertEqual(meter.shots.count,5)
+        XCTAssertTrue(meter.report.contains(last.summary))
+        XCTAssertFalse(meter.report.contains(old.summary))
+    }
+
+    func testOrbitUsesDepthAndKeepsOpticalAxisOrdered() {
+        let insets=[CGSize(width:440,height:74),CGSize(width:624,height:180),CGSize(width:780,height:225)]
+        for size in insets {
+            for yaw in stride(from:-42.0,through:42,by:6) {
+                for elev in [-15.0,0,12,24] {
+                    let camera=BenchCamera(yaw:yaw,elevation:elev)
+                    let p=BenchProjection(size,camera)
+                    XCTAssertLessThan(p.screen(InstrumentPoint(-110)).x,p.screen(InstrumentPoint(110)).x)
+                    if yaw != 0 {
+                        XCTAssertNotEqual(p.screen(InstrumentPoint(0,0,-30)).x,p.screen(InstrumentPoint(0,0,30)).x)
+                    }
+                    for (x,r) in [(-252.0,11.0),(-210,22),(-140,37),(140,37),(226,21),(246,10)] {
+                        for a in stride(from:0.0,through:6.28,by:0.11) {
+                            let pt=p.rim(x,r,a)
+                            XCTAssertTrue(pt.x >= -0.2 && pt.y >= -0.2 && pt.x <= size.width+0.2 && pt.y <= size.height+0.2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testInspectorDoesNotPredictAReading() throws {
+        var left = DarkMeter(emitter:.a)
+        var right = DarkMeter(emitter:.b)
+        for i in 0...80 {
+            left.setVoltage(i)
+            right.setVoltage(i)
+            for channel in DarkMeter.Channel.allCases {
+                let sealed = left.tube(channel)
+                XCTAssertEqual(sealed,right.tube(channel))
+                XCTAssertNil(sealed.outcome)
+                XCTAssertNil(sealed.flight)
+                XCTAssertNil(sealed.metal)
+                XCTAssertFalse(sealed.preview)
+                XCTAssertEqual(sealed.budget(at:50),"")
+                for part in TubeInspector.Part.allCases {
+                    XCTAssertFalse(part.caption(sealed).contains("Sodium"))
+                    XCTAssertFalse(part.caption(sealed).contains("Magnesium"))
+                }
+            }
+        }
+        left.setVoltage(0)
+        left.pulse()
+        left.diagnose(.a)
+        let log = left.shots
+        for i in 1..<80 {
+            left.setVoltage(i)
+            for channel in DarkMeter.Channel.allCases {
+                let pending = left.tube(channel)
+                XCTAssertEqual(pending.state,"Unmeasured")
+                XCTAssertFalse(pending.ready)
+                XCTAssertFalse(pending.active)
+                XCTAssertNil(pending.outcome)
+                XCTAssertNil(pending.flight)
+            }
+            left.inspect(at:50)
+            XCTAssertTrue(left.tube(.a).preview)
+            XCTAssertTrue(left.tube(.a).state.hasPrefix("Model"))
+            XCTAssertNil(left.tube(.a).measured)
+            XCTAssertNotNil(left.tube(.a).flight)
+            XCTAssertEqual(left.tube(.a).active,i<40)
+            left.inspect(at:nil)
+            XCTAssertEqual(left.shots,log)
+        }
+        XCTAssertTrue(left.pulse())
+        XCTAssertFalse(left.tube(.a).preview)
+        XCTAssertEqual(left.tube(.a).outcome,.returned)
+        XCTAssertEqual(left.tube(.b).outcome,.bound)
+        XCTAssertEqual(left.shots.count,3)
+    }
+
+    @MainActor
+    func testInstrumentAndReferenceSheets() throws {
+        var lab = DarkMeter(emitter:.b)
+        let parts: [TubeInspector.Part] = [.lamp,.plate,.brake,.meter,.brake,.plate]
+        let poses: [BenchCamera] = [BenchCamera(),.detail,.section,.detail,.section,BenchCamera(yaw:42,elevation:24)]
+        let size = CGSize(width:796,height:536)
+        for i in parts.indices {
+            switch i {
+            case 1: lab.setVoltage(0); lab.pulse()
+            case 2: lab.diagnose(.b); lab.setVoltage(40)
+            case 3: lab.setVoltage(39); lab.pulse()
+            case 4: lab.setVoltage(40); lab.pulse()
+            default: break
+            }
+            let sheet = TubeInspector(a:lab.tube(.a),b:lab.tube(.b),channel:i==5 ? .a : .b,
+                                      camera:poses[i],percent:50,part:parts[i])
+            try capture(sheet,size:size,name:"Inspect-\(i)")
+        }
+        let page = CGSize(width:664,height:518)
+        for mode in LabView.Mode.allCases {
+            try capture(ModelGuide(mode:mode),size:page,name:"Guide-"+mode.rawValue.replacingOccurrences(of:" ",with:"-"))
+        }
+        for section in [ModelGuide.Section.controls,.model] {
+            try capture(ModelGuide(mode:.dark,section:section),size:page,name:"Guide-"+section.rawValue)
+        }
+    }
+
+    @MainActor
+    func testCameraAndClockScreens() throws {
+        var m=DarkMeter(emitter:.b)
+        m.setVoltage(0);m.pulse();m.diagnose(.b)
+        for i in 0..<4 {
+            if i==1 { m.setVoltage(39);m.pulse();m.setVoltage(40);m.pulse() }
+            let pair=try XCTUnwrap(m.pair)
+            let size=CGSize(width:780,height:535)
+            let v=FlightComparison(pair:pair,time:[0.5,0.5,0.68,pair.arrival][i],closeUp:i != 2,save:{_ in},close:{})
+            try capture(v.frame(width:size.width,height:size.height),size:size,name:"Clock-\(i)")
+        }
+        m.pinFlights(at:0.5)
+        m.inspect(at:50)
+        for (i,c) in [BenchCamera.section,.detail,BenchCamera(yaw:42,elevation:24)].enumerated() {
+            let size=CGSize(width:852,height:520)
+            let v=DetectorView(lab:.constant(m),paused:true,camera:c)
+                .font(.system(size:15)).foregroundStyle(.white).tint(.sea)
+                .frame(width:size.width,height:size.height).background(Color.ink).preferredColorScheme(.dark)
+            try capture(v,size:size,name:"Orbit-\(i)")
+        }
+    }
+
+    func testOnlyRecordedPulsesIdentifyTheBeacon() throws {
+        for color in Beacon.wavelengths {
+            let singles=Beacon.singleSlots
+            for i in singles {
+                for j in singles where j>i {
+                    var r=Beacon(wavelength:color,slots:[i,j])
+                    XCTAssertTrue(r.pulses.allSatisfy { $0.detectedThrough == nil && $0.silentFrom == nil })
+                    r.inspect(-1)
+                    XCTAssertNil(r.selectedPulse)
+                    for t in [39,80] {
+                        r.move(t)
+                        XCTAssertTrue(r.scan())
+                        for pulse in r.pulses {
+                            let unknown=singles.contains(pulse.id)
+                            XCTAssertEqual(pulse.source,unknown ? .unknown : .blue)
+                            XCTAssertEqual(pulse.photons,unknown ? 1 : 5)
+                            XCTAssertEqual(pulse.detectedThrough,39)
+                            XCTAssertEqual(pulse.silentFrom,t == 80 ? 80 : nil)
+                        }
+                    }
+                    r.move(40)
+                    XCTAssertNil(r.current)
+                    XCTAssertTrue(r.pulses.filter { $0.photons == 1 }.allSatisfy { $0.source == .unknown })
+                    XCTAssertTrue(r.scan())
+                    let prior=r.scans
+                    for p in r.pulses {
+                        let genuine=p.id == i || p.id == j
+                        XCTAssertEqual(p.source,genuine ? .violet : .blue)
+                        XCTAssertEqual(p.detectedThrough,genuine ? 40 : 39)
+                        XCTAssertEqual(p.silentFrom,genuine ? 80 : 40)
+                        r.inspect(p.id)
+                        XCTAssertEqual(r.selectedPulse,p.id)
+                        r.inspect(p.id)
+                        XCTAssertNil(r.selectedPulse)
+                    }
+                    XCTAssertEqual(prior,r.scans)
+                    XCTAssertEqual(r.ticks,40)
+                    XCTAssertEqual(r.step,.ceiling)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testPulseSelectionAndPinnedReport() throws {
+        var lab=DarkMeter(emitter:.a)
+        lab.receiver=Beacon(wavelength:410,slots:[2,6])
+        lab.setVoltage(0)
+        lab.pulse()
+        lab.diagnose(.a)
+        lab.setVoltage(40)
+        lab.pulse()
+        lab.pinFlights(at:0.53)
+        lab.setVoltage(39)
+        lab.pulse()
+        lab.predict(false)
+        for t in [39,40,72,73] {
+            lab.receiver.move(t)
+            XCTAssertTrue(lab.receiver.scan())
+        }
+        lab.receiver.inspect(2)
+        lab.receiver.move(56)
+        XCTAssertTrue(lab.receiver.test())
+        XCTAssertEqual(lab.receiver.selectedPulse,2)
+        XCTAssertEqual(lab.receiver.pulses[2].detectedThrough,72)
+        XCTAssertEqual(lab.receiver.pulses[2].silentFrom,73)
+        XCTAssertEqual(lab.pinned?.pair.low,0)
+        XCTAssertTrue(lab.report.contains("53.0%"))
+        XCTAssertTrue(lab.report.contains("0.39 V"))
+        let size=CGSize(width:900,height:610)
+        let screen=LabView(mode:.dark,detector:lab).frame(width:size.width,height:size.height).preferredColorScheme(.dark)
+        try capture(screen,size:size,name:"SelectedPulse")
+        try captureReport(lab,"PinnedReport")
+    }
+}
+
+extension ThresholdTests {
+    func testOnlyMeasuredControlledPairsCanBePinned() throws {
+        for emitter in DarkMeter.Channel.allCases {
+            var lab=DarkMeter(emitter:emitter)
+            XCTAssertNil(lab.comparePulses(0,0))
+            XCTAssertFalse(lab.pinPulses(0,1))
+            XCTAssertFalse(lab.pinPulses(-1,0))
+            lab.setLamp(.bright)
+            XCTAssertFalse(lab.pinPulses(0,1))
+            XCTAssertTrue(lab.pulse())
+            XCTAssertTrue(lab.pinPulses(0,1))
+            let original=try XCTUnwrap(lab.recordedPair)
+            XCTAssertEqual(original.changes,[.rate])
+            XCTAssertEqual(original.observed,"Both readings stayed the same.")
+            lab.setLamp(.ultraviolet)
+            lab.setVoltage(32)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertEqual(lab.comparePulses(1,2)?.changes,[.wavelength,.rate,.voltage])
+            XCTAssertFalse(lab.pinPulses(1,2))
+            XCTAssertEqual(lab.recordedPair,original)
+            lab.setVoltage(80)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertTrue(lab.pinPulses(0,3))
+            XCTAssertEqual(lab.recordedPair?.changes,[.wavelength])
+            XCTAssertFalse(lab.report.contains("Sodium"))
+            XCTAssertFalse(lab.report.contains("Magnesium"))
+            lab.setLamp(.blue);lab.setVoltage(0)
+            XCTAssertTrue(lab.pulse())
+            let before=lab.shots
+            let observation=try XCTUnwrap(lab.comparePulses(0,4))
+            XCTAssertEqual(observation.changes,[.voltage])
+            XCTAssertTrue(observation.observed.contains("meter \(emitter.rawValue) changed"))
+            XCTAssertTrue(lab.pinPulses(4,0))
+            XCTAssertTrue(lab.recordedPair!.observed.contains("went dark"))
+            XCTAssertTrue(lab.pinPulses(0,4))
+            XCTAssertEqual(lab.shots,before)
+            XCTAssertEqual(lab.stage,.explain)
+            XCTAssertNil(lab.source)
+            lab.diagnose(emitter)
+            lab.setVoltage(39);lab.pulse()
+            lab.setVoltage(40);lab.pulse()
+            XCTAssertEqual(lab.recordedPair,observation)
+            XCTAssertTrue(lab.report.contains(observation.summary))
+            XCTAssertFalse(lab.report.contains(original.summary))
+            XCTAssertEqual(lab.interval,"0.39 V < Vₛ ≤ 0.40 V")
+        }
+    }
+
+    func testMovingSensorAgreement() {
+        for ticks in 0...80 {
+            let flight=Flight(energy:FlightPair.kinetic,barrier:Double(ticks)/100)
+            let limit=min(1,flight.energy/flight.barrier)
+            if ticks>=40 {
+                XCTAssertEqual(FlightProbe(flight:flight,position:limit).reading,.tangent)
+            }
+            for n in 1...100 {
+                let x=Double(n)/100
+                let result=FlightProbe(flight:flight,position:x).reading
+                XCTAssertEqual(result.times.count,x>limit ? 0 : ticks>=40 ? 2 : 1)
+                for t in result.times {
+                    XCTAssertEqual(flight.position(t),x,accuracy:1e-11)
+                    XCTAssertEqual(flight.kineticEnergy(t),flight.energy-x*flight.barrier,accuracy:1e-11)
+                }
+                if result.times.count==2 {
+                    XCTAssertEqual(result.times[0]+result.times[1],1,accuracy:1e-11)
+                }
+            }
+        }
+        for pose in [BenchCamera(),.section,.detail,BenchCamera(yaw:42,elevation:24)] {
+            let layout=BenchProjection(CGSize(width:710,height:130),pose)
+            let out=FlightProbe.axis(in:layout,returning:false)
+            let back=FlightProbe.axis(in:layout,returning:true)
+            XCTAssertEqual(out.dx,-back.dx)
+            XCTAssertEqual(out.dy,-back.dy)
+            XCTAssertEqual(hypot(out.dx,out.dy),1,accuracy:1e-12)
+            for n in 1...100 {
+                let x=Double(n)/100
+                let pixel=layout.screen(InstrumentPoint(220*x-110))
+                XCTAssertEqual(FlightProbe.position(at:pixel.x,in:layout),x,accuracy:1e-9)
+                let upper=layout.screen(InstrumentPoint(220*x-109))
+                XCTAssertEqual((upper.y-pixel.y)*out.dx,(upper.x-pixel.x)*out.dy,accuracy:1e-10)
+            }
+        }
+    }
+
+    @MainActor
+    func testSensorPanels() throws {
+        var lab=DarkMeter(emitter:.b)
+        lab.setVoltage(0)
+        lab.pulse()
+        lab.diagnose(.b)
+        let size=CGSize(width:796,height:536)
+        for tick in [0,39,40,80] {
+            lab.setVoltage(tick)
+            _=lab.pulse()
+            let sheet=TubeInspector(a:lab.tube(.a),b:lab.tube(.b),channel:.b,camera:tick==40 ? .detail : .section,percent:50,probeActive:true)
+            try capture(sheet,size:size,name:"Probe-\(tick)")
+        }
+        let tube=lab.tube(.b)
+        let flight=try XCTUnwrap(tube.flight)
+        for (tag,x) in [("back",0.24),("out-of-reach",0.87),("at-turn",flight.position(0.5))] {
+            let sensor=SensorView(tube:tube,flight:flight,camera:.constant(.detail),position:x,returning:true)
+                .padding(24).deskBackdrop()
+                .font(.system(size:15)).foregroundStyle(.white).tint(.sea).preferredColorScheme(.dark)
+            try capture(sensor,size:size,name:"Probe-"+tag)
+        }
+        for (n,t) in [0.0,0.95,2.21,2.4].enumerated() {
+            let sensor=SensorView(tube:tube,flight:flight,camera:.constant(.section),
+                                  position:0.30,playback:SensorPlayback(at:t))
+                .padding(24).deskBackdrop()
+                .font(.system(size:15)).foregroundStyle(.white).tint(.sea).preferredColorScheme(.dark)
+            try capture(sensor,size:size,name:"Listen-\(n)")
+        }
+    }
+
+    func testSensorTrackMarksAnalyticContactsAndPlaysOffline() throws {
+        let quiet=SensorTrack(reading:.beyond).pcm()
+        let rate=Double(SensorTrack.rate)
+        let start=Int(SensorTrack.lead*rate)
+        XCTAssertEqual(quiet.count,Int(SensorTrack.duration*rate))
+        XCTAssertTrue(quiet[..<start].contains { $0 != 0 })
+        XCTAssertTrue(quiet[start..<(quiet.count-start)].allSatisfy { $0==0 })
+        XCTAssertTrue(quiet.suffix(start).contains { $0 != 0 })
+        for r in [FlightProbe.Reading.pair(0.121,0.879), .pair(0.499999,0.500001),
+                  .passage(0.56),.passage(1),.tangent,.beyond] {
+            let t=SensorTrack(reading:r)
+            let player=try AVAudioPlayer(data:t.wave)
+            XCTAssertEqual(player.numberOfChannels,1)
+            XCTAssertEqual(player.duration,SensorTrack.duration,accuracy:1/rate)
+            let samples=t.pcm()
+            XCTAssertEqual(samples.count,quiet.count)
+            XCTAssertEqual(t.events(at:0),0)
+            XCTAssertEqual(t.events(at:player.duration),r.times.count)
+            XCTAssertEqual(t.positionInTime(at:0.15,reduceMotion:true),0)
+            XCTAssertEqual(t.positionInTime(at:player.duration,reduceMotion:true),r.times.last ?? 0)
+            for (i,second) in t.onsets.enumerated() {
+                XCTAssertEqual(SensorTrack.fraction(at:second),r.times[i],accuracy:1e-12)
+                XCTAssertEqual(t.events(at:second),i+1)
+                XCTAssertEqual(t.positionInTime(at:second,reduceMotion:true),r.times[i])
+                let index=Int((second*rate).rounded())
+                XCTAssertTrue(samples[index..<(index+100)].contains{abs(Int($0))>3000})
+            }
+            let peak=samples.lazy.map { abs(Int($0)) }.max()!
+            XCTAssertLessThan(peak,28_000)
+            XCTAssertEqual(samples.last,0)
+            if case .pair(let a,let b)=r {
+                XCTAssertEqual(t.onsets[1]-t.onsets[0],SensorTrack.span*(b-a),accuracy:1e-12)
+            }
+        }
+    }
+
+    @MainActor
+    func testSilentSensorReplayCanStopAndRestart() async throws {
+        let control=SensorPlayback()
+        let track=SensorTrack(reading:.pair(0.01,0.99))
+        control.start(track,audible:false)
+        XCTAssertTrue(control.active)
+        try await Task.sleep(for:.milliseconds(160))
+        XCTAssertGreaterThan(try XCTUnwrap(control.elapsed),0)
+        control.stop()
+        XCTAssertNil(control.elapsed)
+        control.start(track,audible:false)
+        try await Task.sleep(for:.seconds(3))
+        XCTAssertFalse(control.active)
+        XCTAssertFalse(control.unavailable)
+    }
+
+    func testEveryVoltageRulerTickAndEndpoint() {
+        for low in 0..<80 {
+            for high in (low+1)...80 {
+                let scale=BrakeScale(low:low,high:high)
+                XCTAssertEqual(scale.remaining,high-low-1)
+                XCTAssertEqual(scale.tick(at:-3),low)
+                XCTAssertEqual(scale.tick(at:4),high)
+                XCTAssertEqual(scale.adjacent(to:low-1,increasing:false),low-1)
+                XCTAssertEqual(scale.adjacent(to:high+1,increasing:true),high+1)
+                XCTAssertEqual(scale.adjacent(to:low-1,increasing:true),low)
+                XCTAssertEqual(scale.adjacent(to:high+1,increasing:false),high)
+                for tick in 0...80 {
+                    XCTAssertGreaterThanOrEqual(scale.adjacent(to:tick,increasing:true),tick)
+                    XCTAssertLessThanOrEqual(scale.adjacent(to:tick,increasing:false),tick)
+                }
+                for tick in low...high {
+                    XCTAssertEqual(scale.tick(at:scale.fraction(tick)),tick)
+                    XCTAssertEqual(scale.adjacent(to:tick,increasing:true),min(high,tick+1))
+                    XCTAssertEqual(scale.adjacent(to:tick,increasing:false),max(low,tick-1))
+                }
+            }
+        }
+    }
+
+    func testLampAndReplayShareAnArrival() throws {
+        for channel in DarkMeter.Channel.allCases {
+            var lab=DarkMeter(emitter:channel)
+            XCTAssertEqual(lab.tube(channel).indicator(at:0),.dark)
+            XCTAssertFalse(lab.inviteSensor)
+            lab.setVoltage(0)
+            XCTAssertEqual(lab.tube(channel).indicator(at:1),.idle)
+            lab.pulse()
+            XCTAssertEqual(lab.tube(channel).indicator(at:0),.lit)
+            lab.diagnose(channel)
+            XCTAssertTrue(lab.inviteSensor)
+            let pair=try XCTUnwrap(lab.sensorPair)
+            let note=GateComparison(pair:pair,position:lab.initialSensorPosition)
+            XCTAssertEqual(note.position,1)
+            let passes=try XCTUnwrap(note.rows.first(where: { $0.collected }))
+            let turns=try XCTUnwrap(note.rows.first(where: { !$0.collected }))
+            XCTAssertEqual(passes.indicator(at:pair.arrival.nextDown),.travel)
+            XCTAssertEqual(passes.indicator(at:pair.arrival),.lit)
+            XCTAssertEqual(turns.indicator(at:0.5),.travel)
+            XCTAssertEqual(turns.indicator(at:1),.dark)
+            XCTAssertEqual(turns.reading,.beyond)
+            let shots=lab.shots
+            lab.visitSensor()
+            XCTAssertFalse(lab.inviteSensor)
+            XCTAssertTrue(lab.pinSensor(at:0.35))
+            XCTAssertEqual(lab.initialSensorPosition,0.35)
+            XCTAssertEqual(lab.shots,shots)
+            for tick in 0...80 {
+                let tube=DarkMeter.Tube(channel:channel,setting:.init(ticks:tick),metal:.sodium,
+                                        measured:tick<40,preview:false)
+                XCTAssertEqual(tube.indicator(at:0),.travel)
+                XCTAssertEqual(tube.indicator(at:Double(1).nextDown),.travel)
+                XCTAssertEqual(tube.indicator(at:1),tick<40 ? .lit : .dark)
+                XCTAssertEqual(tube.active,tick<40)
+            }
+        }
+    }
+
+    func testFlightDoesNotShowArrivalOrZeroEnergyEarly() {
+        for brake in 0...80 {
+            let flight=Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:Double(brake)/100)
+            for step in 0...100 {
+                let label=flight.annotation(step)
+                if brake <= 39 && step == 100 {
+                    XCTAssertTrue(label.hasPrefix("Arrived · 100.00%"))
+                } else {
+                    XCTAssertFalse(label.contains("100.00%"))
+                }
+                XCTAssertEqual(label.hasSuffix(" · 0.000 eV kinetic"),brake >= 40 && step == 50)
+            }
+        }
+    }
+
+    func testProbeAndMatchedBrightnessConditions() {
+        for emitter in DarkMeter.Channel.allCases {
+            var lab=DarkMeter(emitter:emitter)
+            XCTAssertFalse(lab.pinSensor(at:0.2))
+            lab.setLamp(.bright)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertFalse(lab.canProbe)
+            lab.setVoltage(0)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertTrue(lab.current?.hit(emitter) == true)
+            XCTAssertEqual(lab.stage,.investigate)
+            lab.setLamp(.blue)
+            XCTAssertNil(lab.current)
+            XCTAssertTrue(lab.pulse())
+            lab.diagnose(emitter)
+            XCTAssertTrue(lab.canProbe)
+            XCTAssertFalse(lab.pinSensor(at:Double.nan))
+            XCTAssertFalse(lab.pinSensor(at:0))
+            XCTAssertTrue(lab.pinSensor(at:0.35))
+            let first=lab.sensorNote
+            XCTAssertEqual(first?.pair.low,0)
+            XCTAssertEqual(first?.pair.high,80)
+            XCTAssertFalse(lab.nearTurn)
+            lab.midpoint()
+            XCTAssertFalse(lab.canProbe)
+            lab.inspect(at:50)
+            XCTAssertTrue(lab.tube(emitter).preview)
+            XCTAssertFalse(lab.canProbe)
+            XCTAssertFalse(lab.pinSensor(at:0.75))
+            XCTAssertNil(FlightPair(measured:lab,holding:40))
+            XCTAssertTrue(lab.pulse())
+            XCTAssertTrue(lab.canProbe)
+            XCTAssertTrue(lab.nearTurn)
+            lab.setVoltage(lab.high-1)
+            XCTAssertEqual(lab.stage,.measure)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertEqual(lab.stage,.complete)
+            XCTAssertEqual(lab.sensorNote,first)
+            XCTAssertEqual(lab.sensorPair?.high,40)
+            lab.setVoltage(80)
+            XCTAssertEqual(lab.sensorPair?.high,80)
+            XCTAssertEqual(lab.sensorPair?.low,39)
+            XCTAssertEqual(lab.sensorNote,first)
+            lab.setVoltage(0)
+            XCTAssertEqual(lab.sensorPair?.low,0)
+            XCTAssertEqual(lab.sensorPair?.high,40)
+            lab.predict(false)
+            XCTAssertEqual(lab.receiver.ticks,lab.low)
+            XCTAssertNil(lab.receiver.current)
+            XCTAssertTrue(lab.receiver.scans.isEmpty)
+        }
+    }
+
+    func testVioletDraftCannotContradictKnownEvidence() throws {
+        for color in Beacon.wavelengths {
+            var seed=Beacon(wavelength:color,slots:[0,6])
+            XCTAssertTrue(seed.blueEvidence.isEmpty)
+            for tick in [40,39,80,45] {
+                seed.move(tick)
+                XCTAssertTrue(seed.scan())
+            }
+            XCTAssertTrue(seed.hasVioletBounds)
+            XCTAssertEqual(seed.step,.ceiling)
+            for mark in 39...79 {
+                var r=seed
+                let next=r.trial(for:mark)
+                if mark < 45 {
+                    XCTAssertNotNil(r.conflict(at:mark))
+                    XCTAssertNil(next)
+                    XCTAssertFalse(r.predictViolet(mark))
+                    XCTAssertNil(r.estimate)
+                    XCTAssertEqual(r.ticks,45)
+                } else {
+                    XCTAssertNil(r.conflict(at:mark))
+                    XCTAssertTrue(r.predictViolet(mark))
+                    XCTAssertEqual(r.ticks,next)
+                    XCTAssertTrue((mark...mark+1).contains(r.ticks))
+                    XCTAssertNil(r.current)
+                }
+                XCTAssertEqual(r.scans,seed.scans)
+            }
+            seed.move(77)
+            XCTAssertTrue(seed.scan())
+            for mark in 77...79 {
+                XCTAssertNotNil(seed.conflict(at:mark))
+                XCTAssertFalse(seed.predictViolet(mark))
+                XCTAssertNil(seed.estimate)
+                XCTAssertEqual(seed.ticks,77)
+            }
+        }
+    }
+
+    func testAllVioletPredictionsNeedFreshEvidence() throws {
+        for color in Beacon.wavelengths {
+            for left in Beacon.singleSlots {
+                for right in Beacon.singleSlots where right>left {
+                    var seed=Beacon(wavelength:color,slots:[left,right])
+                    XCTAssertFalse(seed.predictViolet(70))
+                    XCTAssertNil(seed.projectedLower)
+                    for t in [40,39] { seed.move(t);XCTAssertTrue(seed.scan()) }
+                    let projected=try XCTUnwrap(seed.projectedLower)
+                    XCTAssertEqual(projected,39+Int((100*Beam.hc*(1/Double(color)-1/460.0)).rounded()))
+                    XCTAssertFalse(seed.predictViolet(38))
+                    XCTAssertFalse(seed.predictViolet(80))
+                    XCTAssertFalse(seed.predictViolet(39))
+                    XCTAssertEqual(seed.blueEvidence,[
+                        .init(ticks:39,faint:1,bright:5,violet:1),
+                        .init(ticks:40,faint:0,bright:0,violet:1)
+                    ])
+                    XCTAssertFalse(seed.hasVioletBounds)
+                    for mark in 40...79 {
+                        var r=seed
+                        XCTAssertTrue(r.predictViolet(mark))
+                        XCTAssertTrue((mark...mark+1).contains(r.ticks))
+                        XCTAssertNil(r.current)
+                        XCTAssertEqual(r.scans,seed.scans)
+                        XCTAssertFalse(r.predictViolet(45))
+                        XCTAssertNil(r.violetInterval)
+                        XCTAssertNil(r.forecastResult)
+                        XCTAssertNil(r.span)
+                        XCTAssertFalse(r.test())
+                        XCTAssertEqual(r.estimate,mark)
+                        for _ in 0...3 where r.step == .ceiling {
+                            XCTAssertTrue(r.scan())
+                            if let next=r.nextSetting(blueLow:39,blueHigh:40) { r.move(next) }
+                        }
+                        XCTAssertEqual(r.step,.balance)
+                        XCTAssertNotNil(r.violetInterval)
+                        XCTAssertNotNil(r.forecastResult)
+                        XCTAssertEqual(r.lastClear!+1,r.firstDark)
+                        XCTAssertEqual(r.lastClear == mark,r.forecastResult?.contains("matches") == true)
+                        XCTAssertEqual(r.estimate,mark)
+                        if mark == projected { XCTAssertLessThanOrEqual(r.scans.count,5) }
+                    }
+                }
+            }
+        }
+    }
+
+    func testUnmeasuredAdviceUsesPreviousEvidence() {
+        var plate = Mystery(sample:.magnesium)
+        XCTAssertTrue(plate.measure())
+        plate.tune(295)
+        XCTAssertNil(plate.current)
+        XCTAssertTrue(plate.advice.contains("470 nm"))
+        plate.tune(640)
+        XCTAssertTrue(plate.advice.contains("shorter"))
+        plate.tune(295)
+        XCTAssertTrue(plate.measure())
+        plate.tune(275)
+        XCTAssertTrue(plate.advice.contains("longer"))
+        plate.tune(380)
+        XCTAssertTrue(plate.advice.contains("inside"))
+        XCTAssertEqual(plate.readings.count,2)
+    }
+
+    func testReceiverGuidanceUsesOnlyMeasuredLimits() {
+        for color in Beacon.wavelengths {
+            for start in 0...80 {
+                var receiver=Beacon(wavelength:color,slots:[2,3])
+                receiver.move(start)
+                for _ in 0..<13 {
+                    XCTAssertNil(receiver.nextSetting(blueLow:39,blueHigh:40))
+                    XCTAssertTrue(receiver.scan())
+                    if receiver.step == .balance { break }
+                    guard let next=receiver.nextSetting(blueLow:39,blueHigh:40) else {
+                        return XCTFail("Expected a fresh dial setting")
+                    }
+                    XCTAssertFalse(receiver.scans.contains { $0.ticks == next })
+                    if receiver.step == .ceiling {
+                        XCTAssertNil(receiver.estimate)
+                        if let low=receiver.lastClear,let high=receiver.firstDark {
+                            XCTAssertEqual(next,(low+high)/2)
+                        } else {
+                            XCTAssertEqual(next,80)
+                        }
+                    }
+                    let prior=receiver.scans
+                    receiver.move(next)
+                    XCTAssertEqual(receiver.scans,prior)
+                }
+                XCTAssertEqual(receiver.step,.balance)
+                XCTAssertNil(receiver.nextSetting(blueLow:39,blueHigh:40))
+            }
+        }
+    }
+
+    @MainActor
+    func testMagnifiedVoltageAndReplay() throws {
+        var lab=DarkMeter(emitter:.a)
+        lab.setVoltage(0)
+        lab.pulse()
+        lab.diagnose(.a)
+        for v in [40,34,38,39] {
+            let scale=BrakeScale(low:lab.low,high:lab.high)
+            XCTAssertEqual(scale.interval,lab.interval)
+            let before=lab.shots
+            lab.setVoltage(scale.tick(at:scale.fraction(v)))
+            XCTAssertEqual(lab.shots,before)
+            XCTAssertTrue(lab.useful)
+            XCTAssertTrue(lab.pulse())
+            let size=CGSize(width:900,height:610)
+            try capture(LabView(mode:.dark,detector:lab).frame(width:size.width,height:size.height)
+                .preferredColorScheme(.dark),size:size,name:"Ruler-\(v)")
+        }
+        XCTAssertEqual(lab.stage,.complete)
+        for v in [lab.low,lab.high] {
+            lab.setVoltage(v)
+            XCTAssertEqual(lab.current?.hit(.a), v == lab.low)
+            XCTAssertFalse(lab.canMeasure)
+        }
+    }
+
+    @MainActor
+    func testOneGateOnTwoPulses() throws {
+        var lab=DarkMeter(emitter:.a)
+        lab.setVoltage(0);lab.pulse();lab.diagnose(.a)
+        let pair=try XCTUnwrap(lab.sensorPair)
+        for (i,x) in [lab.initialSensorPosition,pair.turn,0.35].enumerated() {
+            let sample=TubeInspector(a:lab.tube(.a),b:lab.tube(.b),channel:.a,camera:.section,
+                percent:50,probeActive:true,pair:pair,pin:{_ in XCTFail("Preview must not pin")},initialPosition:x)
+            if i==0 { try capture(sample,size:CGSize(width:796,height:536),name:"Gate-Entry") }
+            let view=SensorView(tube:lab.tube(.a),flight:pair.returning,camera:.constant(.section),
+                position:x,pair:pair,pin:{_ in XCTFail("Preview must not pin")},comparing:true)
+            try capture(view.frame(width:748,height:442).padding(20).deskBackdrop().font(.system(size:15))
+                .foregroundStyle(.white).tint(.sea).preferredColorScheme(.dark),
+                size:CGSize(width:788,height:482),name:"Gate-Match-\(i)")
+        }
+    }
+
+    @MainActor
+    func testVioletRulerAndReportSheets() throws {
+        var lab=DarkMeter(emitter:.a)
+        lab.receiver=Beacon(wavelength:430,slots:[0,6])
+        let compact=CGSize(width:900,height:610)
+        func room(_ name:String) throws {
+            try capture(LabView(mode:.dark,detector:lab).frame(width:900,height:610)
+                .preferredColorScheme(.dark),size:compact,name:name)
+        }
+        lab.setLamp(.bright)
+        lab.pulse()
+        lab.setVoltage(0)
+        lab.pulse()
+        try room("Bright-Control")
+        lab.setLamp(.blue)
+        lab.pulse()
+        lab.diagnose(.a)
+        try room("Sensor-Entry")
+        lab.midpoint()
+        lab.pulse()
+        try room("Sensor-Turn")
+        lab.setVoltage(39)
+        lab.pulse()
+        lab.predict(false)
+        for v in [39,40] { lab.receiver.move(v);lab.receiver.scan() }
+        try room("Shift-Ruler")
+        for tag in [0,10,33] {
+            let draft=ReceiverView(lab:.constant(lab),report:{},announce:{_ in},offset:tag,drafting:true)
+            try capture(draft.frame(width:856,height:524).padding(22).deskBackdrop()
+                .font(.system(size:15)).foregroundStyle(.white).tint(.sea).preferredColorScheme(.dark),
+                size:CGSize(width:900,height:568),name:"Shift-Draft-\(tag)")
+        }
+        XCTAssertTrue(lab.receiver.predictViolet(72))
+        try room("Shift-Trial")
+        for _ in 0..<4 where lab.receiver.step == .ceiling {
+            XCTAssertTrue(lab.receiver.scan())
+            if let next=lab.receiver.nextSetting(blueLow:39,blueHigh:40) { lab.receiver.move(next) }
+        }
+        try room("Shift-Result")
+        let span=try XCTUnwrap(lab.receiver.span)
+        lab.receiver.move((span.lowerBound+span.upperBound)/2)
+        XCTAssertTrue(lab.receiver.test())
+        XCTAssertEqual(lab.receiver.step,.finished)
+        for mask in 0...3 {
+            var version=lab
+            if mask & 1 > 0 { XCTAssertTrue(version.pinPulses(0,1)) }
+            if mask & 2 > 0 { version.pinFlights(at:0.5) }
+            if mask==3 {
+                XCTAssertTrue(version.pinSensor(at:0.35))
+                var f=try XCTUnwrap(CutoffFit(version.receiver))
+                XCTAssertTrue(f.test(18))
+                XCTAssertTrue(f.test(17))
+                version.thirdLamp=f
+                XCTAssertTrue(version.report.contains("Third lamp"))
+            }
+            let read=FieldReportSheet(lab:version,copied:mask==1,copy:{ XCTFail("Preview cannot copy") },log:mask==2)
+            try capture(read,size:CGSize(width:650,height:520),name:"Summary-\(mask)")
+            try captureReport(version,"Violet-Report-\(mask)")
+        }
+    }
+
+    @MainActor
+    func testPulseNotebookWindows() throws {
+        var lab=DarkMeter(emitter:.a)
+        for (i,light) in [DarkMeter.Lamp.bright,.ultraviolet,.blue].enumerated() {
+            lab.setLamp(light)
+            lab.setVoltage([80,20,0][i])
+            lab.pulse()
+            let page=PulseNotebook(lab:lab,selected:i+1,pin:{_,_ in},close:{})
+            try capture(page,size:CGSize(width:806,height:544),name:"Pulse-Comparison-\(i)")
+        }
+        XCTAssertTrue(lab.pinPulses(0,3))
+        lab.diagnose(.a)
+        for v in 1...39 { lab.setVoltage(v); lab.pulse() }
+        lab.setVoltage(40);lab.pulse()
+        try capture(PulseNotebook(lab:lab,selected:3,pin:{_,_ in},close:{}),
+                    size:CGSize(width:806,height:544),name:"Pulse-Long-History")
+        try captureReport(lab,"Pulse-Report")
+    }
+
+    func testScanLedgerOnlyUsesMeasuredRows() throws {
+        for wavelength in Beacon.wavelengths {
+            for a in Beacon.singleSlots {
+                for b in Beacon.singleSlots where b>a {
+                    var receiver=Beacon(wavelength:wavelength,slots:[a,b])
+                    for t in [80,39,40,50,55] {
+                        receiver.move(t)
+                        XCTAssertTrue(receiver.scan())
+                        let map=ScanLedger(receiver)
+                        XCTAssertEqual(map.active,t)
+                        XCTAssertEqual(map.rows,receiver.scans.sorted { $0.ticks < $1.ticks })
+                        XCTAssertTrue(map.canReplay)
+                        for column in map.columns {
+                            let i=column.id
+                            let low=receiver.scans.filter { $0.counts[i] != 0 }.map(\.ticks).max()
+                            let high=receiver.scans.filter { $0.counts[i] == 0 }.map(\.ticks).min()
+                            XCTAssertEqual(map.bounds(of:i),[low,high].compactMap { $0 })
+                            if map.rows.count < 3 && column.photons==1 {
+                                XCTAssertEqual(column.source,.unknown)
+                            }
+                        }
+                        XCTAssertTrue(map.bounds(of:-1).isEmpty)
+                        XCTAssertTrue(map.bounds(of:8).isEmpty)
+                    }
+                    let map=ScanLedger(receiver)
+                    XCTAssertEqual(map.transition(a),"24 untested ticks inside")
+                    XCTAssertEqual(map.transition(1),"One tick apart")
+                }
+            }
+        }
+    }
+    func testVoltageTraceNeverInventsASample() {
+        var receiver=Beacon(wavelength:430,slots:[0,6])
+        let empty=ScanLedger(receiver)
+        XCTAssertNil(empty.nearest(to:0))
+        XCTAssertNil(empty.adjacent(to:nil,forward:true))
+        var tested=Set<Int>()
+        for setting in [39,75,56,10,38,80,0,65,40,41,59,58] {
+            receiver.move(setting)
+            XCTAssertTrue(receiver.scan())
+            tested.insert(setting)
+            let ledger=ScanLedger(receiver)
+            XCTAssertEqual(ledger.adjacent(to:nil,forward:true),tested.min())
+            XCTAssertEqual(ledger.adjacent(to:nil,forward:false),tested.max())
+            XCTAssertNil(ledger.nearest(to:.nan))
+            for i in -4...84 {
+                let high=tested.filter { $0>i }.min() ?? tested.max()
+                let low=tested.filter { $0<i }.max() ?? tested.min()
+                XCTAssertEqual(ledger.adjacent(to:i,forward:true),high)
+                XCTAssertEqual(ledger.adjacent(to:i,forward:false),low)
+                for f in [0.0,0.25,0.5,0.75] {
+                    let p=Double(i)+f
+                    let nearest=tested.sorted {
+                        (abs(Double($0)-p),$0) < (abs(Double($1)-p),$1)
+                    }.first
+                    XCTAssertEqual(ledger.nearest(to:p),nearest)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testScanMapUsesMeasuredLimits() throws {
+        var receiver=Beacon(wavelength:430,slots:[0,6])
+        receiver.inspect(6)
+        func check(_ name:String) throws {
+            let map=ScanMap(receiver:receiver,close:{ _ in XCTFail("Replay needs a click") })
+            try capture(map,size:CGSize(width:682,height:536),name:"ScanMap-"+name)
+        }
+        for t in [39,80] { receiver.move(t);receiver.scan() }
+        try check("Unknown")
+        for t in [40,72,48,56] { receiver.move(t);receiver.scan() }
+        try check("Measured")
+        for t in 0...80 where t != 59 { receiver.move(t);receiver.scan() }
+        XCTAssertEqual(receiver.scans.count,80)
+        try check("Dense")
+        receiver.move(59)
+        XCTAssertTrue(receiver.scan())
+        let ledger=ScanLedger(receiver)
+        XCTAssertFalse(ledger.canReplay)
+        XCTAssertEqual(ledger.bounds(of:0),[58,59])
+        XCTAssertEqual(ledger.rows.count,81)
+        try check("Completed")
     }
 }

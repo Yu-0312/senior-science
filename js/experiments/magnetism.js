@@ -31,7 +31,8 @@
       onDrag: (x, y) => { if (!cg) return; ang = Math.atan2(y - cg.cy, x - cg.cx); sR.set(Math.round(PL.clamp(Math.hypot(x - cg.cx, y - cg.cy) / cg.cm, 1, 5) * 10) / 10); draw(); } });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const cx = W / 2, cy = H / 2, out = sDir.get() === "out", ccw = out ? 1 : -1, I = sI.get();
+      const cx = W / 2, cy = H / 2, out = sDir.get() === "out", ccw = out ? -1 : 1, I = sI.get();
+      // Canvas y increases downwards. For ⊙, B at the right points up (decreasing angle).
       const AP = PL.apparatus;
       /* 奧斯特實驗（俯視）：直導線垂直穿過一塊硬紙板，紙板上的鐵粉排成同心圓，小羅盤沿圓切線指向 */
       AP.deskTop(ctx, 0, 0, W, H);
@@ -53,6 +54,15 @@
           ctx.beginPath(); ctx.moveTo(px - Math.cos(ta) * 2.5, py - Math.sin(ta) * 2.5); ctx.lineTo(px + Math.cos(ta) * 2.5, py + Math.sin(ta) * 2.5); ctx.stroke();
         }
         ctx.restore();
+      }
+      // The radial line ends at the actual movable compass. Its angle is independent of B.
+      D.line(ctx, cx, cy, cx + sR.get() * cm * Math.cos(ang), cy + sR.get() * cm * Math.sin(ang), "#7a5440", 1.3, [4, 3]);
+      const edge = (W - 2 * card) / 2;
+      if (edge > 67) {
+        D.text(ctx, (out ? "⊙ " : "⊗ ") + PL.fmt(I, 1) + " A", edge * .5, cy - 17, { color: PL.col("text"), align: "center", weight: "700", size: 13 });
+        D.text(ctx, out ? "流出頁面" : "流入頁面", edge * .5, cy + 3, { color: PL.col("text"), align: "center", size: 12 });
+        D.text(ctx, "B ∝ I / r", W - edge * .5, cy - 17, { color: PL.col("text"), align: "center", weight: "700", size: 13 });
+        D.text(ctx, PL.fmt(sR.get(), 1) + " cm", W - edge * .5, cy + 3, { color: PL.col("text"), align: "center", size: 12 });
       }
       // 導線截面
       D.disc(ctx, cx, cy, 12, { fill: MC(), glow: MC(), glowSize: 12 });
@@ -82,11 +92,12 @@
       // 三個小羅盤固定在 3 cm 那一圈，另一個由滑桿或手決定位置：N 極沿磁場方向（逆時針或順時針）
       [0, 1, 2, 3].forEach(k => {
         const a = k ? k * Math.PI / 2 + Math.PI / 4 : ang, R = (k ? 3 : sR.get()) * cm;
-        AP.compass(ctx, cx + R * Math.cos(a), cy + R * Math.sin(a), Math.min(13, cm * 0.42), a + ccw * Math.PI / 2);
+        AP.compass(ctx, cx + R * Math.cos(a), cy + R * Math.sin(a), Math.min(k ? 14 : 18, cm * (k ? .44 : .55)), a + ccw * Math.PI / 2);
       });
       cg = { cx, cy, cm }; grip.place(cx + sR.get() * cm * Math.cos(ang), cy + sR.get() * cm * Math.sin(ang));
       const B = 20 * I / sR.get();                     // μ₀I/2πr，I 用 A、r 用 cm，結果是 μT
       rB.set(B, 1); rE.set(B / 36, 2);
+      cv.state = { ang, t, out };
     }
     const anim = PL.loop(dt => { if (dt) t += dt * sI.get(); draw(); });
     cv.onResize(draw); anim.start();
@@ -105,7 +116,7 @@
    */
   PL.register("lorentz", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, undefined, { minH: 268 });
     let ang = 0;
     // 電子 m/e = 5.686×10⁻¹² kg/C：v 用 10⁶ m/s、B 用 mT 時，r(cm) = 0.5686·v/B，T(ns) = 35.72/B。
     // 球管半徑 8 cm；粒子槍在球心下方 0.55 倍半徑處
@@ -212,8 +223,9 @@
         D.text(ctx, "r", cx0 + 5, cy0 - rp / 2 + 4, { color: "rgba(230,236,248,0.9)", size: 11, weight: "700" });
       }
       D.disc(ctx, p.x, p.y, 6, { fill: pos ? NP : SP, glow: pos ? NP : SP, glowSize: 10 });
-      D.arrow(ctx, p.x, p.y, p.x + dir * Math.cos(thp) * al, p.y - Math.sin(thp) * al, { color: "#fff", width: 2, label: "v" });
-      D.arrow(ctx, p.x, p.y, p.x + (cx0 - p.x) / rp * al * 0.85, p.y + (cy0 - p.y) / rp * al * 0.85, { color: "#ffc766", width: 2, label: "F" });
+      const sideOn = Math.abs(Math.cos(thp)) < 0.25;
+      D.arrow(ctx, p.x, p.y, p.x + dir * Math.cos(thp) * al, p.y - Math.sin(thp) * al, { color: "#fff", width: 2, label: "v", lx: sideOn ? (p.x < cx0 ? -11 : 5) : undefined });
+      D.arrow(ctx, p.x, p.y, p.x + (cx0 - p.x) / rp * al * 0.85, p.y + (cy0 - p.y) / rp * al * 0.85, { color: "#ffc766", width: 2, label: "F", ly: sideOn ? 13 : undefined });
       // 玻璃的邊緣與反光
       ctx.save();
       ctx.strokeStyle = "rgba(214,232,246,0.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, Rb, 0, TAU); ctx.stroke();
@@ -232,21 +244,26 @@
       D.text(ctx, "線圈電流順時針 ⇒ 球管內 B 穿入畫面 ⊗", 16, 20, { color: PL.col("text-dim"), size: 11, weight: "700" });
       // 右側兩台電源：加速電壓（決定 v）與線圈電流（決定 B）
       const px0 = bx + ro + 24, sw = Math.min(150, W - 14 - px0);
-      if (W - px0 > 200 && benchY - 108 > 130) {
+      const roomy = W - px0 > 200 && benchY > 276;
+      if (roomy) {
         const cw = W - px0 - 16;
         AP.infoCard(ctx, px0, 40, cw, 62);
         D.text(ctx, "球管內充低壓氣體：", px0 + 10, 60, { color: PL.col("text"), size: 11, weight: "700" });
         D.text(ctx, "粒子撞到氣體分子會發光，", px0 + 10, 76, { color: PL.col("text-dim"), size: 10.5 });
         D.text(ctx, "所以整圈軌跡看得見。", px0 + 10, 91, { color: PL.col("text-dim"), size: 10.5 });
       }
+      const settingsY = roomy ? 123 : 44;
+      // 線圈電流與磁場強度是不同的量，兩台電源的數字不能直接當作 B、v。
+      D.text(ctx, "B = " + PL.fmt(B, 1) + " mT", px0, settingsY, { color: PL.col("text"), size: 12, weight: "700" });
+      D.text(ctx, "U ≈ " + Math.round(U) + " V", px0, settingsY + 18, { color: PL.col("text"), size: 12, weight: "700" });
       if (sw >= 84) { gB.place(px0 + sw - 18.5, benchY - 89); gV.place(px0 + sw - 18.5, benchY - 35); } else { gB.hide(); gV.hide(); }
       if (sw >= 84) {
         const top = AP.powerSupply(ctx, px0, benchY - 108, sw, 50, "I " + PL.fmt(I, 2) + "A", { label: "線圈電流", knob: nB, color: "rgb(130,230,255)" });
         const low = AP.powerSupply(ctx, px0, benchY - 54, sw, 50, "U " + Math.round(U) + "V", { label: "加速電壓", knob: nv });
         // 導線從機身右側繞出去，不壓住面板上的字
-        const ex = px0 + sw + 8, upY = benchY - 120;
-        AP.cable(ctx, [top.red, { x: ex, y: top.red.y }, { x: ex, y: upY }, { x: bx + ro * 0.8, y: by + ro * 0.62 }], "rgb(186,54,48)", 2.4, 4);
-        AP.cable(ctx, [top.black, { x: ex + 5, y: top.black.y }, { x: ex + 5, y: upY - 6 }, { x: bx + ro * 0.72, y: by + ro * 0.72 }], "rgb(40,44,52)", 2.4, 4);
+        const ex = px0 + sw + 8, upY = benchY - (roomy ? 120 : 135);
+        AP.cable(ctx, [top.red, { x: ex, y: top.red.y }, { x: ex, y: upY }, { x: px0 - 8, y: upY }, { x: bx + ro * 0.8, y: by + ro * 0.62 }], "rgb(186,54,48)", 2.4, 4);
+        AP.cable(ctx, [top.black, { x: ex + 5, y: top.black.y }, { x: ex + 5, y: upY - 6 }, { x: px0 - 15, y: upY - 6 }, { x: bx + ro * 0.72, y: by + ro * 0.72 }], "rgb(40,44,52)", 2.4, 4);
         AP.cable(ctx, [low.red, { x: ex, y: low.red.y }, { x: ex, y: benchY + 5 }, { x: bx + Rb * 0.32, y: benchY + 5 }, { x: bx + Rb * 0.2, y: benchY - 30 }], "rgb(186,54,48)", 2.4, 2);
         AP.cable(ctx, [low.black, { x: ex + 5, y: low.black.y }, { x: ex + 5, y: benchY + 9 }, { x: bx + Rb * 0.36, y: benchY + 9 }, { x: bx + Rb * 0.2, y: benchY - 18 }], "rgb(40,44,52)", 2.4, 2);
       }
@@ -263,7 +280,11 @@
     }
     const anim = PL.loop(dt => { if (dt) ang += sB.get() * dt * 1.8; draw(); });
     cv.onResize(draw); cc.onResize(draw); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); cc.destroy(); }, rerender: draw };
+    return {
+      // 同看轉過四分之一圈的瞬間，向心力、速度與發射口分開。
+      teacherFrame() { ang = Math.PI / 2; draw(); },
+      stop() { anim.stop(); cv.destroy(); cc.destroy(); }, rerender: draw
+    };
   }});
 
   /* 電磁感應（法拉第定律） */
@@ -291,7 +312,7 @@
        而「自己拉滑桿」本來就是這個實驗預設的操作方式。 */
     const sPos = PL.ui.slider(L.controls, { label: "磁鐵位置", min: -15, max: 15, step: 0.1, value: -6, unit: "cm", digits: 1,
       // 只在暫停時直接搬磁鐵；播放中交給迴圈由位置差算速度（舊版播放中也直接設 x，速度永遠是 0、拉滑桿不會感應）
-      onInput: v => { if (mode === "manual" && !anim.running) x = v / 10; } });
+      onInput: v => { if (mode === "manual" && !anim.running) { x = v / 10; stopMagnet(); } } });
     const sStrength = PL.ui.slider(L.controls, { label: "磁鐵強度（磁極處）", min: 0.08, max: 0.5, step: 0.02, value: 0.24, unit: "T", digits: 2 });
     const sTurns = PL.ui.stepper(L.controls, { label: "線圈匝數 N", value: 20, min: 5, max: 60, step: 5 });
 
@@ -306,7 +327,8 @@
       onChange: v2 => {
         mode = v2; sPos.show(v2 === "manual");      // 自動推動時這根滑桿沒有作用，收起來
         auto = v2 === "fast" ? 1.6 : 0.55;
-        if (v2 !== "manual") { x = -1.5; history = []; }
+        stopMagnet();
+        if (v2 !== "manual") { x = -1.5; history = []; t = 0; }
       }
     });
 
@@ -351,6 +373,7 @@
       const dPhidx = (flux(pos + 0.005) - flux(pos - 0.005)) / 0.01;
       return -sTurns.get() * dPhidx * speed;
     }
+    function stopMagnet() { v = 0; }
     const FULL = 15;                                 // 檢流計滿刻度 15 mV
 
     function scene() {
@@ -383,7 +406,7 @@
         ctx.stroke();
         ctx.restore();
       }
-      D.text(ctx, "N = " + sTurns.get() + " 匝", cx, cy + coilH / 2 + 24,
+      D.text(ctx, "N = " + sTurns.get() + " 匝", cx, cy + coilH / 2 + 35,
         { color: "#c98a4b", size: 11, align: "center", weight: "700" });
 
       // 磁鐵：南北極用顏色與字標示
@@ -399,8 +422,16 @@
       // 磁力線：強度越大畫得越多
       const lines = Math.round(2 + strength * 2);
       for (let i = 1; i <= lines; i += 1) {
-        const rr = magH * 0.7 + i * 9;
-        D.ring(ctx, mx, cy, rr, "rgba(209,73,91,0.16)", 1);
+        // 外部場線由 N 極出發，繞過磁棒回到 S 極。兩端切線沿棒軸。
+        const a = magW + 6 + i * 6, b = magH * .69 + i * 5;
+        for (const side of [-1, 1]) {
+          const y = cy + side * b;
+          ctx.save(); ctx.strokeStyle = PL.col("accent-3"); ctx.lineWidth = 1.15; ctx.globalAlpha = .50;
+          ctx.beginPath(); ctx.moveTo(mx - magW, cy);
+          ctx.bezierCurveTo(mx - a, cy, mx - a * 1.4, y, mx, y);
+          ctx.bezierCurveTo(mx + a * 1.4, y, mx + a, cy, mx + magW, cy); ctx.stroke(); ctx.restore();
+          if (i === lines || i === 1) D.arrow(ctx, mx - 5, y, mx + 6, y, { color: PL.col("accent-3"), head: 4.5, width: 1 });
+        }
       }
       ctx.save();
       const ng = ctx.createLinearGradient(0, cy - magH / 2, 0, cy + magH / 2);
@@ -425,12 +456,27 @@
       AP.wire(ctx, [{ x: cx + coilW / 2 + 4, y: cy + coilH / 2 + 4 }, { x: cx + coilW / 2 + 4, y: benchY - 3 }, { x: gx - mr * 0.72, y: benchY - 3 }, { x: gx - mr * 0.72, y: post }], "rgb(186,54,48)", 2.6);
       // 指針：偏轉角正比於電動勢，方向就是電流方向；零在正中央
       AP.meter(ctx, gx, gy, mr, 0.5 + Math.max(-0.5, Math.min(0.5, e / FULL / 2)), "mV", { min: -FULL, max: FULL });
-      D.text(ctx, "檢流計 ±" + FULL + " mV", gx, benchY + 24, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      D.text(ctx, "檢流計 ±" + FULL + " mV", gx, 18, { color: PL.col("text-dim"), size: 10.5, align: "center" });
+      D.text(ctx, "ε = " + PL.fmt(e, 2) + " mV", gx, 37, { color: PL.col(Math.abs(e) > FULL ? "danger" : "accent-2"), size: 12, align: "center", weight: "700" });
+      // 磁通量顯示的是單匝的瞬時值，滿條固定為 0.25 mWb。
+      const left = 13, bar = Math.min(180, .28 * W), rail = benchY + 19;
+      D.text(ctx, "Φ = " + PL.fmt(phi, 3) + " mWb", left, 18, { color: PL.col("text"), size: 11.5, weight: "700" });
+      D.rect(ctx, left, 26, bar, 6, { fill: PL.theme.pale(.25), r: 3 });
+      if (phi > .0001) D.rect(ctx, left, 26, bar * phi / .25, 6, { fill: PL.col("accent-3"), r: 3 });
+      AP.steel(ctx, cx - 1.5 * scale - 9, rail, 3 * scale + 18, 8, -8);
+      for (let i = -15; i <= 15; i++) {
+        const pos = cx + .1 * i * scale;
+        D.line(ctx, pos, rail, pos, rail + (i % 5 ? 3 : 7), "#1a2739", i ? 1 : 2);
+        if (!(i % 5)) D.text(ctx, String(i), pos, rail + 19, { color: "#fff8df", align: "center", size: 10 });
+      }
+      D.text(ctx, "cm", cx + 1.5 * scale + 17, rail + 18, { color: "#fff8df", size: 10 });
+      D.arrow(ctx, mx, rail - 11, mx, rail + 1, { color: "#ffd565", width: 2.7, head: 6 });
+      if (Math.abs(v) > .02) D.arrow(ctx, mx, cy + magH * .55 + 8, mx + Math.sign(v) * Math.min(36, 14 + Math.abs(v) * 13), cy + magH * .55 + 8, { color: PL.col("warn"), width: 2.4, head: 7 });
 
       // 感應電流的方向：冷次定律
       if (Math.abs(e) > 0.02) {
         const dirText = e > 0 ? "順時針（由右看）" : "逆時針（由右看）";
-        D.text(ctx, dirText, cx, cy - coilH / 2 - 26,
+        D.text(ctx, dirText, cx, Math.min(28, cy - coilH / 2 - 26),
           { color: PL.col("accent-2"), size: 11.5, align: "center", weight: "700" });
         // 線圈靠我們這一側的電流方向：由右看是順時針時往上流，逆時針時往下流（以前畫成沿著軸的水平箭頭，看不出繞哪一邊）
         const up = e > 0 ? -1 : 1;
@@ -439,13 +485,14 @@
           D.arrow(ctx, ax, cy - up * 17, ax, cy + up * 17, { color: PL.col("accent-2"), width: 2.4, head: 8 });
         }
       } else {
-        D.text(ctx, "沒有電流", cx, cy - coilH / 2 - 26,
+        D.text(ctx, "沒有電流", cx, Math.min(28, cy - coilH / 2 - 26),
           { color: PL.col("text-faint"), size: 11.5, align: "center" });
       }
 
       rFlux.set(phi, 3);
       rEmf.set(e, 2);
       rSpeed.set(Math.abs(v) * 10, 1);
+      cv.state = { x, v, phi, e, t };
       rDir.set(Math.abs(e) <= 0.02 ? "無" : (e > 0 ? "順時針" : "逆時針"));
 
       PL.ui.caption(cv, Math.abs(v) < 0.02 && Math.abs(x) < 0.15
@@ -464,7 +511,8 @@
       cvG.clear();
       const span = 6, x0 = Math.max(0, t - span), x1 = Math.max(span, t), recent = history.filter(p => p[0] > t - span);
       const h = (cvG.H - 62) / 2, peak = sTurns.get() * flux(0) * 0.8578 / 0.42 * 1.7;
-      const eMax = [2, 5, 10, 20, 50, 100].find(q => q >= peak) || 100;
+      const limit = recent.reduce((max, p) => Math.max(max, Math.abs(p[2])), peak);
+      const eMax = [2, 5, 10, 20, 50, 100, 200].find(q => q >= limit) || 200;
       const top = PL.graph(cvG, { x: 46, y: 14, w: cvG.W - 60, h }, { x0, x1, y0: 0, y1: 0.28 });
       const low = PL.graph(cvG, { x: 46, y: 14 + h + 24, w: cvG.W - 60, h }, { x0, x1, y0: -eMax, y1: eMax });
       top.frame({ ylabel: "Φ (mWb)", tickCount: 2 }); top.grid(6, 2);
@@ -478,7 +526,9 @@
       if (recent.length > 1) {
         top.curve(recent.map(p => [p[0], p[1]]), { color: MC(), width: 2.2 });
         low.curve(recent.map(p => [p[0], p[2]]), { color: PL.col("accent-2"), width: 2.2 });
-      } else top.wait();
+      }
+      top.dot(t, flux(x), { color: MC(), r: 3.5 });
+      low.dot(t, emf(x, v), { color: PL.col("accent-2"), r: 3.5 });
     }
 
     function drawAll() { scene(); chart(); }
@@ -533,9 +583,13 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.56);
     const P = 3.4, TEND = P * 0.62;     // 一次：停 → 移動 → 停住就結束（不自己重來）
     let t = 0, ended = false;            // 進場時磁鐵停在遠處：先猜會推還是會拉，再按播放
-    const sPole = PL.ui.select(L.controls, { label: "朝向線圈的磁極", value: "N", options: [{ value: "N", label: "N 極" }, { value: "S", label: "S 極" }] });
+    const guided = PL.ask?.guided?.(root);
+    const sPole = PL.ui.select(L.controls, { label: "朝向線圈的磁極", value: "N", options: [{ value: "N", label: "N 極" }, { value: "S", label: "S 極" }],
+      onChange: () => { if (guided) resetMotion(); } });
     function resetScene() { hand = null; t = 0; ended = false; }
-    const sMode = PL.ui.select(L.controls, { label: "磁鐵動作", value: "approach", options: [{ value: "approach", label: "接近線圈" }, { value: "leave", label: "遠離線圈" }], onChange: () => { resetScene(); draw(); } });
+    // 換設定時先停住。不能靠前一輪的剩餘速度，自動把另一列也填完。
+    function resetMotion() { if (guided) anim.stop(); resetScene(); draw(); }
+    const sMode = PL.ui.select(L.controls, { label: "磁鐵動作", value: "approach", options: [{ value: "approach", label: "接近線圈" }, { value: "leave", label: "遠離線圈" }], onChange: resetMotion });
     /*
      * 自己用手推拉磁鐵：抓起後磁鐵跟著游標走，拖曳速度就是 v——
      * 推向線圈＝接近、拉離＝遠離，檢流計偏轉正比於速度，停手就歸零。
@@ -559,6 +613,7 @@
     const rForce = PL.ui.readout(L.readouts, { label: "磁鐵與線圈" });
     const rG = PL.ui.readout(L.readouts, { label: "檢流計" });
     const seen = {};                                  // 做過的情況（"N1"：N 極接近）；表格只填做過的，沒做過的先寫「？」
+    PL._hooks.current()?.controls.push(() => { for (const key of Object.keys(seen)) delete seen[key]; resetScene(); });
     // 中心零點檢流計：val −1..1
     function galvo(ctx, cx, baseY, w, val) {
       const AP = PL.apparatus, h = w * 0.8, x = cx - w / 2, y = baseY - h;
@@ -602,7 +657,7 @@
       AP.labRoom(ctx, W, H, benchY, {});
       const cy = benchY - 72 * s, coilX = W * 0.56, span = 120 * s, halfH = 44 * s;
       const hw = 44 * s, mh = 26 * s;
-      const xNear = coilX - span / 2 - 20 * s - hw, xFar = xNear - 190 * s;
+      const xNear = coilX - span / 2 - 20 * s - hw, xFar = xNear - 158 * s;
       const mx = hand ? xFar + (xNear - xFar) * sm : approach ? xFar + (xNear - xFar) * sm : xNear + (xFar - xNear) * sm;
       lg = { x0: xFar, span: xNear - xFar, u: (mx - xFar) / (xNear - xFar) }; grip.place(mx, cy);
       const gsign = induced === "N" ? 1 : -1, g = moving ? gsign * speed : 0;
@@ -626,11 +681,20 @@
       const gw = 92 * s, gx = Math.min(W - gw / 2 - 12, coilX + span / 2 + 150 * s);
       const tm = galvo(ctx, gx, benchY, gw, g * 0.9);
       const lA = { x: coilX - span / 2, y: cy + halfH }, lB = { x: coilX + span / 2, y: cy + halfH };
-      const routeA = [lA, { x: lA.x, y: benchY - 4 }, { x: tm.l.x - 14 * s, y: benchY - 4 }, tm.l];
-      const routeB = [lB, { x: lB.x + 18 * s, y: benchY - 12 }, tm.r];
-      AP.cable(ctx, routeA, "rgb(186,54,48)", 2.4, 2);
-      AP.cable(ctx, routeB, "rgb(40,44,52)", 2.4, 3);
-      if (moving) AP.flowDots(ctx, routeA, t, -gsign * 60 * speed, { r: 1.8, gap: 18 });
+      const routeA = [lA, { x: lA.x, y: benchY + 4 }, { x: tm.r.x, y: benchY + 4 }, tm.r];
+      const routeB = [lB, { x: lB.x + 18 * s, y: benchY - 12 }, tm.l];
+      AP.cable(ctx, routeA, "rgb(40,44,52)", 2.4, 2);
+      AP.cable(ctx, routeB, "rgb(186,54,48)", 2.4, 3);
+      if (moving) {
+        AP.flowDots(ctx, routeA, t, -gsign * 60 * speed, { r: 1.8, gap: 18 });
+        AP.flowDots(ctx, routeB, t, gsign * 60 * speed, { r: 1.8, gap: 18 });
+      }
+      // 導軌和滑座對準磁棒中心，極性翻轉時滑座跟著手的位置，不會跳邊。
+      const trackY = benchY - 10 * s;
+      AP.steel(ctx, xFar - hw, trackY, xNear - xFar + 1.8 * hw, 6 * s, 0);
+      AP.steel(ctx, mx - 3 * s, cy, 6 * s, trackY - cy, 0);
+      AP.steel(ctx, mx - .57 * hw, trackY - 6 * s, 1.14 * hw, 13 * s, -10);
+      for (const side of [-1, 1]) AP.brassDisc(ctx, mx + side * hw * .36, trackY, 2.5 * s);
       // 磁鐵（可淡出）與手
       ctx.save(); ctx.globalAlpha = alpha;
       const nearX = mx + hw;                            // 朝向線圈的那一端
@@ -651,32 +715,50 @@
         const vdir = approach ? 1 : -1;
         D.arrow(ctx, mx - 14 * s, cy + mh / 2 + 16 * s, mx - 14 * s + vdir * (24 + 26 * speed) * s, cy + mh / 2 + 16 * s, { color: PL.col("text-dim"), width: 1.8, label: "v" });
         const fdir = approach ? -1 : 1, fl = (18 + 22 * speed) * s, lab = approach ? "斥力" : "引力";
-        D.arrow(ctx, mx, cy - mh / 2 - 14 * s, mx + fdir * fl, cy - mh / 2 - 14 * s, { color: PL.col("danger"), width: 2.4, label: lab });
-        D.arrow(ctx, coilX, cy - halfH - 34 * s, coilX - fdir * fl, cy - halfH - 34 * s, { color: PL.col("danger"), width: 2.4, label: lab });
+        const forceText = { color: PL.col("danger"), size: 11.5, weight: "700", align: "center" };
+        const labelHalf = D.labelWidth(ctx, lab, forceText.size, forceText.weight) / 2;
+        D.arrow(ctx, mx, cy - mh / 2 - 14 * s, mx + fdir * fl, cy - mh / 2 - 14 * s, { color: PL.col("danger"), width: 2.4 });
+        D.text(ctx, lab, PL.clamp(mx, labelHalf + 7, coilX - span / 2 - labelHalf - 9), cy - mh / 2 - 22 * s, forceText);
+        D.arrow(ctx, coilX, cy - halfH - 34 * s, coilX - fdir * fl, cy - halfH - 34 * s, { color: PL.col("danger"), width: 2.4 });
+        D.text(ctx, lab, coilX, cy - halfH - 45 * s, forceText);
       }
       const cap = moving
         ? pole + " 極" + (approach ? "接近" : "遠離") + " → 線圈近端感應出 " + induced + " 極 → " + (approach ? "互相排斥，反抗接近" : "互相吸引，反抗遠離")
         : "磁鐵沒有在動：磁通量不變，沒有感應電流，檢流計指零";
-      D.text(ctx, cap, W / 2, 24, { color: PL.col("text"), size: 12.5, align: "center", weight: "700" });
-      if (moving && !PL.probing) seen[pole + +approach] = 1;
+      const split = D.labelWidth(ctx, cap, 12.5, "700") > W - 28
+        ? moving ? cap.lastIndexOf(" → ") : cap.indexOf("：") + 1 : 0;
+      const lines = split > 0 ? [cap.slice(0, split), cap.slice(split).trim()] : [cap];
+      lines.forEach((line, i) => D.text(ctx, line, W / 2, lines.length > 1 ? 15 + 17 * i : 24, { color: PL.col("text"), size: 12.5, align: "center", weight: "700", maxWidth: W - 24 }));
+      if (moving && !PL.probing) seen[pole + +approach] = induced;
       // 課本的四種情況，做過才填，現在這一種標亮
-      const slim = W < 600, tx = slim ? 8 : 16, ty = slim ? 32 : 40, tw = slim ? W * 0.37 : Math.min(300, W * 0.42), rh = slim ? 15.5 : 18;
+      // 窄畫面為磁棒上方的力箭頭和文字留出空間，表格仍保留四個做過的結果。
+      const slim = W < 600, tx = slim ? 8 : 16, ty = slim && lines.length === 1 ? 29 : 40, rh = slim ? 14 : 18;
+      const tw = Math.min(300, W * 0.42, coilX - span / 2 - 16 * s - tx - 12);
       if (W > 420) {
         AP.infoCard(ctx, tx, ty, tw, rh * 5 + 10);
-        const cols = [tx + 10, tx + tw * 0.4, tx + tw * 0.7];
-        ["情況", "線圈近端", "交互作用"].forEach((h, i) => D.text(ctx, h, cols[i], ty + 17, { color: PL.col("text-dim"), size: 10, weight: "700" }));
+        const cols = [tx + 7, tx + tw * .35, tx + tw * .67];
+        ["情況", "線圈近端", "交互作用"].forEach((h, i) => D.text(ctx, h, cols[i], ty + 17, { color: PL.col("text-dim"), size: 10, weight: "700", maxWidth: (cols[i + 1] || tx + tw) - cols[i] - 4 }));
         [["N", 1], ["N", 0], ["S", 1], ["S", 0]].forEach((c, i) => {
           const yy = ty + 17 + rh * (i + 1), ind = c[1] ? c[0] : (c[0] === "N" ? "S" : "N"), cur = c[0] === pole && !!c[1] === approach;
           if (cur) D.rect(ctx, tx + 4, yy - 13, tw - 8, rh, { fill: "rgba(255,196,80,0.22)", r: 4 });
-          D.text(ctx, c[0] + " 極" + (c[1] ? "接近" : "遠離"), cols[0], yy, { color: PL.col(cur ? "text" : "text-dim"), size: 10.5, weight: cur ? "700" : "400" });
+          D.text(ctx, c[0] + " 極" + (c[1] ? "接近" : "遠離"), cols[0], yy, { color: PL.col(cur ? "text" : "text-dim"), size: 10.5, weight: cur ? "700" : "400", maxWidth: cols[1] - cols[0] - 4 });
           const known = seen[c[0] + c[1]];
           D.text(ctx, known ? ind + " 極" : "？", cols[1], yy, { color: !known ? PL.col("text-faint") : ind === "N" ? NP : SP, size: 10.5, weight: "700" });
-          D.text(ctx, known ? (c[1] ? "排斥" : "吸引") : "？", cols[2], yy, { color: PL.col(cur ? "text" : "text-dim"), size: 10.5, weight: cur ? "700" : "400" });
+          D.text(ctx, known ? (c[1] ? "排斥" : "吸引") : "？", cols[2], yy, { color: PL.col(cur ? "text" : "text-dim"), size: 10.5, weight: cur ? "700" : "400", maxWidth: tx + tw - cols[2] - 5 });
         });
+      }
+      // 從磁棒望向線圈，正對 N 極時的電流為逆時針。
+      const faceX = .84 * W, faceY = .286 * H, rad = 33 * s;
+      for (const d of [-3, 0, 3]) D.ring(ctx, faceX, faceY, rad + d, "#b57941", 2);
+      D.text(ctx, "從磁棒看線圈", faceX, faceY + rad + 21, { color: PL.col("text-dim"), size: 11, align: "center", maxWidth: W * .285 });
+      D.text(ctx, moving ? induced : "I = 0", faceX, faceY + 4, { color: moving ? (induced === "N" ? NP : SP) : PL.col("text-dim"), size: 13, weight: "700", align: "center" });
+      if (moving) for (const d of [-1, 1]) {
+        D.arrow(ctx, faceX + d * rad, faceY + d * gsign * 10, faceX + d * rad, faceY - d * gsign * 10, { width: 2.7, color: PL.col("warn"), head: 7 });
       }
       rFace.set(moving ? induced + (approach ? "（排斥）" : "（吸引）") : "沒有（磁鐵靜止）");      // 沒有感應電流，就沒有磁極，也沒有力
       rForce.set(moving ? (approach ? "互相排斥" : "互相吸引") : "沒有作用力");
       rG.set(moving ? (g > 0 ? "向 + 偏轉" : "向 − 偏轉") : "歸零（磁鐵靜止）");
+      cv.state = { lg, moving, g, speed, induced, pole, approach, seen };
     }
     const anim = PL.loop(dt => {
       if (dt && !hand) {
@@ -802,33 +884,50 @@
           const y = cy - R * 0.8 + i * (R * 1.6 / Math.max(1, lines - 1));
           D.arrow(ctx, cx - R - 22, y, cx + R + 22, y, { color: "rgba(120,200,180,0.35)", width: 1.2, head: 5 });
         }
-        D.text(ctx, "B = " + PL.fmt(m.B, 1) + " T", cx, cy - R - 22,
-          { color: "rgba(120,200,180,0.8)", size: 10, align: "center" });
+        D.text(ctx, "B = " + PL.fmt(m.B, 1) + " T", cx - R * .68, cy - R - 15,
+          { color: PL.col("accent-2"), size: 11, align: "center" });
       }
 
       // 中性面：線圈平面垂直於 B 的位置
       if (layers.has("neutral")) {
         D.line(ctx, cx, cy - R - 10, cx, cy + R + 10, PL.col("ok"), 1.6, [5, 4]);
-        D.text(ctx, "中性面", cx, cy - R - 34, { color: PL.col("ok"), size: 10, align: "center" });
+        D.text(ctx, "中性面", cx + R * .62, cy - R - 15, { color: PL.col("ok"), size: 10, align: "center" });
       }
 
       /*
        * 轉動的線圈：以橢圓投影呈現。磁場在畫面上水平，θ 從中性面（線圈平面垂直於 B）量起，
        * 所以 θ = 0 時從正面看是一條直線，θ = 90° 才會整面攤開：寬度 = R·|sinθ|。
        */
-      const half = R * Math.sin(m.th);
+      const half = R * Math.sin(m.th), depth = -R * Math.cos(m.th) * .2;
+      // 斜投影：近側較低。導線的寬度沿平面法線展開，側對觀察者仍看得見每一匝。
+      const loop = (a, off = 0) => [cx + half * Math.cos(a) + off * Math.cos(m.th),
+        cy + R * Math.sin(a) + depth * Math.cos(a) + .2 * off * Math.sin(m.th)];
+      AP.steel(ctx, cx - 2, cy - R - 7, 4, 2 * R + 13, -3);
+      for (const side of [-1, 1]) {
+        const x0 = cx + (R + 35) * side;
+        AP.steel(ctx, x0 - 4, cy + R * .9, 8, .1 * R + 37, -5);
+        AP.steel(ctx, x0 - 15, cy + R + 36, 30, 6, -6);
+      }
       ctx.save();
       // 線圈是銅線，用漸層畫出亮暗面，和其他電磁實驗的線圈長得一樣
-      const wg = ctx.createLinearGradient(cx - Math.abs(half), 0, cx + Math.abs(half), 0);
+      const wg = ctx.createLinearGradient(cx - Math.abs(half) - 5, 0, cx + Math.abs(half) + 5, 0);
       wg.addColorStop(0, "rgb(140,86,40)");
       wg.addColorStop(0.35, "rgb(232,170,96)");
       wg.addColorStop(1, "rgb(150,94,44)");
-      ctx.strokeStyle = wg; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(1.5, Math.abs(half)), R, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = wg; ctx.lineWidth = 2.4;
+      const stack = PL.clamp(Math.round(m.n / 36), 2, 6);
+      for (let k = -stack; k <= stack; k += 2) {
+        ctx.beginPath();
+        for (let i = 0; i <= 80; i++) {
+          const pt = loop(i / 80 * TAU, k * 1.4);
+          if (i) ctx.lineTo(...pt); else ctx.moveTo(...pt);
+        }
+        ctx.stroke();
+      }
       ctx.restore();
       // 線圈的兩側各標一個顏色：轉半圈，藍點和橘點就對調
-      D.disc(ctx, cx + half, cy, 5, { fill: PL.col("accent-2") });
-      D.disc(ctx, cx - half, cy, 5, { fill: PL.col("warn") });
+      D.disc(ctx, ...loop(0), 5, { fill: PL.col("accent-2") });
+      D.disc(ctx, ...loop(Math.PI), 5, { fill: PL.col("warn") });
 
       /*
        * 外電路：線圈兩端接到轉軸上的兩個滑環，電刷把電引到右邊的伏特計和燈泡（外電阻 R）。
@@ -859,24 +958,37 @@
 
       // 法線：直接顯示線圈平面的朝向，與 B 的夾角就是 θ
       if (layers.has("normal")) {
-        const nx = Math.cos(m.th), ny = 0, nz = Math.sin(m.th);
-        D.arrow(ctx, cx, cy, cx + nx * R * 0.8, cy - Math.abs(nz) * R * 0.35,
+        const nx = Math.cos(m.th), nz = Math.sin(m.th);
+        D.arrow(ctx, cx, cy, cx + nx * R * 0.8, cy + nz * R * 0.16,
           { color: PL.col("accent-3"), width: 2, head: 7, label: "n̂" });
       }
 
       // 電流流動：方向隨 e 的正負反轉，密度隨電流大小
       if (layers.has("flow") && Math.abs(m.i) > 1e-4) {
-        const dir = m.i >= 0 ? 1 : -1;
-        const phase = (t * 1.2 * dir) % 1;
+        // 位移是正弦電流的積分；反向時沿著同一圈折回。
+        const phase = .18 * Math.cos(m.th);
         const n = PL.clamp(Math.round(Math.abs(m.i) * 40), 3, 14);
         for (let i = 0; i < n; i += 1) {
           const f = ((i / n) + (phase + 1) % 1) % 1;
           const ang = f * TAU;
-          D.disc(ctx, cx + Math.abs(half) * Math.cos(ang), cy + R * Math.sin(ang), 2.6,
+          D.disc(ctx, ...loop(ang), 2.6,
             { fill: PL.col("warn") });
         }
       }
 
+      // 沿轉軸俯視：兩色端點與正面線圈同步，平面法線與磁場的夾角就是 θ。
+      if (W >= 520) {
+        const tx = W * .89, ty = H * .212, tr = H * .10;
+        D.ring(ctx, tx, ty, tr + 5, PL.theme.pale(.34), 1.6, [3, 4]);
+        if (layers.has("field")) D.arrow(ctx, tx - tr, ty, tx + tr, ty, { color: PL.col("accent-2"), head: 6, width: 1.3 });
+        const dx = tr * Math.sin(m.th), dy = -tr * Math.cos(m.th);
+        D.line(ctx, tx - dx, ty - dy, tx + dx, ty + dy, "#c68545", 4);
+        D.disc(ctx, tx + dx, ty + dy, 4, { fill: PL.col("accent-2") });
+        D.disc(ctx, tx - dx, ty - dy, 4, { fill: PL.col("warn") });
+        if (layers.has("normal")) D.arrow(ctx, tx, ty, tx - dy, ty + dx, { color: PL.col("accent-3"), head: 7, width: 2.5 });
+        AP.brassDisc(ctx, tx, ty, 3);
+        D.text(ctx, "沿轉軸看", tx, ty - tr - 10, { size: 10.5, align: "center", color: PL.col("text-dim") });
+      }
       // 轉角與磁通量的即時標示
       D.text(ctx, "轉角 θ = " + PL.fmt(m.th * 180 / Math.PI % 360, 0) + "°", cx, Math.max(14, cy - R - 48),
         { color: PL.col("text-dim"), size: 11, align: "center" });
@@ -912,7 +1024,15 @@
         const scale = m.E0 / Math.max(1e-9, m.B * A);
         g.curve(recent.map(p => [p[0], p[2] * scale * 0.72]),
           { color: PL.col("warn"), width: 2, dash: [6, 4] });
-      } else g.wait();
+      } else {
+        const a = Math.max(0, t - span);
+        const preview = Array.from({ length: 181 }, (_, j) => a + j / 180 * span);
+        g.curve(preview.map(x => [x, m.E0 * Math.sin(x * m.w)]), { color: MC(), width: 1.6, dash: [4, 5] });
+        g.curve(preview.map(x => [x, .72 * m.E0 * Math.cos(x * m.w)]), { color: PL.col("warn"), width: 1.6, dash: [3, 6] });
+        g.label(a + span * .75, m.E0 * 1.08, "理論波形", { color: PL.col("text-dim"), size: 11 });
+      }
+      g.dot(t, m.e, { color: MC(), r: 4 });
+      g.dot(t, m.E0 * .72 * Math.cos(m.th), { color: PL.col("warn"), r: 4 });
       g.label(Math.max(0, t - span) + span * 0.02, m.E0 * 1.08, "電動勢 ε", { color: MC(), size: 10 });
       g.label(Math.max(0, t - span) + span * 0.02, m.E0 * 0.9, "磁通量 Φ（等比縮放）",
         { color: PL.col("warn"), size: 10 });
@@ -942,7 +1062,40 @@
       update();
     }, 50);
     cv.onResize(update); chart.onResize(update); update(); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); chart.destroy(); }, rerender: update };
+    // At the neutral plane the 50- and 100-turn coils both present a
+    // single edge, and the voltmeter is at zero. Use the same time and
+    // voltage scales for the three teacher predictions, unlike the chart
+    // which fits each signal to its own period and amplitude.
+    function previewStrip(ctx, width, height) {
+      const m = model(0), mid = height / 2;
+      const x = width * .29, end = width * .975, w = end - x;
+      const px = seconds => x + seconds * w / 4;
+      const py = voltage => mid - voltage * height * .179;
+      ctx.fillStyle = "#0b2130";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "#325365";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i=0;i<=8;i++) { ctx.moveTo(px(i/2),py(2)); ctx.lineTo(px(i/2),py(-2)); }
+      for (let v=-2;v<=2;v++) { ctx.moveTo(x, py(v)); ctx.lineTo(end, py(v)); }
+      ctx.stroke();
+      ctx.strokeStyle = "#7c9cac"; ctx.beginPath(); ctx.moveTo(x,mid); ctx.lineTo(end,mid); ctx.stroke();
+      ctx.lineWidth = width / 135; ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let j=0;j<=240;j++) {
+        const sec = j / 60;
+        ctx.lineTo(px(sec), py(model(sec).e));
+      }
+      ctx.strokeStyle = "#65efc0"; ctx.stroke();
+      ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = "#f1f9ff";
+      ctx.font = "600 " + Math.round(width * .039) + "px system-ui, sans-serif";
+      ctx.fillText("±2 V", width * .03, height * .23);
+      ctx.fillText("0–4 s", width * .03, mid);
+      ctx.fillStyle = "#65efc0";
+      ctx.font = "600 " + Math.round(width * .035) + "px system-ui, sans-serif";
+      ctx.fillText("T " + PL.fmt(m.T,2) + " s", width * .03, height * .8, width * .232);
+    }
+    return { stop() { anim.stop(); cv.destroy(); chart.destroy(); }, rerender: update, previewStrip };
   }});
 
   /* 變壓器 */
@@ -1046,28 +1199,30 @@
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const m = model();
       const cx = W * 0.5, cy = H * 0.46;
-      const coreW = 92, coreH = 128;
+      const coreW = 92, coreH = Math.min(128, H * .44);
+      // Reserve separate rows for the flux description and the two turn
+      // counts. The core opening is narrower than a Japanese explanation.
+      const compact = W < 490, lx = Math.min(60, W * .092), rx = W - lx;
+      const ty = Math.max(35, cy - coreH / 2 - 26), by = cy + coreH / 2 + (compact ? 10 : 24);
+      const footer = by + (compact ? 34 : 24), currentY = by + (compact ? 17 : 24);
+      cv.state = { m, t };
 
       // 鐵芯：疊片矽鋼片疊成的口字形閉合磁路
       const AP = PL.apparatus;
       AP.circuitBoard(ctx, W, H, false);
       AP.ironCore(ctx, cx - coreW / 2, cy - coreH / 2, coreW, coreH, 18);
 
-      // 磁通：交流時在鐵芯裡循環流動；直流時靜止且畫成灰色，一眼看出「沒有變化」
+      // 磁通與感應電壓相差四分之一週期，兩邊磁軛的方向相反。
+      const wave = t * TAU * .6, amp = m.ac ? Math.cos(wave) : 1;
       if (layers.has("flux")) {
-        const phase = m.ac ? (t * 1.4) % 1 : 0;
         const col = m.ac ? PL.col("accent-3") : PL.col("text-faint");
-        for (let i = 0; i < 4; i += 1) {
-          const f = (i / 4 + phase) % 1;
-          const y = cy - coreH / 2 + 9 + f * (coreH - 18);
-          D.arrow(ctx, cx - coreW / 2 + 9, y, cx - coreW / 2 + 9, y + 14,
-            { color: col, width: 1.6, head: 5 });
-          D.arrow(ctx, cx + coreW / 2 - 9, cy + coreH / 2 - 9 - f * (coreH - 18),
-            cx + coreW / 2 - 9, cy + coreH / 2 - 23 - f * (coreH - 18),
-            { color: col, width: 1.6, head: 5 });
+        for (const dir of [-1, 1]) {
+          const y = cy + dir * (coreH / 2 - 9);
+          if (Math.abs(amp) > .08) D.arrow(ctx, cx - dir * amp * 26, y, cx + dir * amp * 26, y,
+            { color: col, width: 2.7, head: 6 });
         }
-        D.text(ctx, m.ac ? "Φ 變化中" : "Φ 不變（直流）", cx, cy + 4,
-          { color: col, size: 11, align: "center", weight: "700" });
+        D.text(ctx, m.ac ? "Φ 變化中" : "Φ 不變", cx, ty + 3,
+          { color: col, size: 12, align: "center", weight: "700" });
       }
 
       // 線圈：匝數以實際圈數呈現，比例一眼可見
@@ -1080,28 +1235,35 @@
         ctx.translate(x, cy); ctx.rotate(Math.PI / 2);
         AP.coilWinding(ctx, 0, 0, half * 2 - 6, 12, turns, true);
         ctx.restore();
-        D.text(ctx, (side === "p" ? "N₁ = " : "N₂ = ") + n + " 匝", x, cy + coreH / 2 + 18,
-          { color, size: 11, align: "center", weight: "700" });
+        const primary = side === "p";
+        D.text(ctx, (primary ? "N₁ = " : "N₂ = ") + n + " 匝", cx + (primary ? -12 : 12), footer,
+          { color, size: 11.5, align: primary ? "right" : "left", weight: "700" });
       }
       coil(cx - coreW / 2, m.n1, PL.col("accent-2"), "p");
       coil(cx + coreW / 2, m.n2, PL.col("danger"), "s");
       gN1.place(cx - coreW / 2, cy - 30); gN2.place(cx + coreW / 2, cy - 30);
 
       // 原邊迴路
-      const lx = 60, rx = W - 60, ty = cy - coreH / 2 - 26, by = cy + coreH / 2 + 42;
-      D.line(ctx, lx, ty, cx - coreW / 2, ty, PL.col("accent-2"), 2);
-      D.line(ctx, lx, by, cx - coreW / 2, by, PL.col("accent-2"), 2);
-      D.line(ctx, lx, ty, lx, by, PL.col("accent-2"), 2);
+      // 線頭接在各繞組的上下端，原、副邊不直接相連。
+      const tap = coreW / 2 + (compact ? 18 : Math.min(46, W * .07));
+      for (const d of [-1, 1]) {
+        const color = PL.col(d < 0 ? "accent-2" : "danger"), at = cx + d * tap, port = d < 0 ? lx : rx;
+        for (const side of [-1, 1]) {
+          const y = side < 0 ? ty : by, terminal = cy + side * (coreH - 32) / 2;
+          AP.wire(ctx, [{ x: port, y }, { x: at, y }, { x: at, y: terminal }, { x: cx + d * coreW / 2, y: terminal }], color, 2.5);
+          AP.brassDisc(ctx, cx + d * coreW / 2, terminal, 3.4);
+        }
+      }
+      D.line(ctx, lx, ty, lx, cy - 17, PL.col("accent-2"), 2);
+      D.line(ctx, lx, cy + 17, lx, by, PL.col("accent-2"), 2);
       D.ring(ctx, lx, cy, 17, PL.col("accent-2"), 2);
       D.text(ctx, m.ac ? "~" : "=", lx, cy + 6, { color: PL.col("accent-2"), size: 17, align: "center", weight: "700" });
       D.text(ctx, "V₁ = " + PL.fmt(m.U1, 0) + " V", lx + 4, ty - 10, { color: PL.col("accent-2"), size: 11, weight: "700" });
       // 直流時磁通量不變，原線圈沒有感應電動勢可以抵住電源，只剩導線很小的電阻：電流會大到燒壞線圈，不是 0
-      if (m.ac) D.text(ctx, "I₁ = " + PL.fmt(m.I1, 2) + " A", lx + 4, by + 16, { color: PL.col("accent-2"), size: 11 });
-      else D.text(ctx, "I₁ 過大：只剩導線的電阻，線圈會燒壞", lx + 4, by + 16, { color: PL.col("danger"), size: 11, weight: "700" });
+      if (m.ac) D.text(ctx, "I₁ = " + PL.fmt(m.I1, 2) + " A", Math.max(18, lx - 26), currentY, { color: PL.col("accent-2"), size: 11 });
+      else D.text(ctx, "I₁ 過大", Math.max(18, lx - 26), currentY, { color: PL.col("danger"), size: 11, weight: "700" });
 
       // 副邊迴路
-      D.line(ctx, cx + coreW / 2, ty, rx, ty, PL.col("danger"), 2);
-      D.line(ctx, cx + coreW / 2, by, rx, by, PL.col("danger"), 2);
       if (m.loaded) {
         D.line(ctx, rx, ty, rx, cy - 16, PL.col("danger"), 2);
         D.line(ctx, rx, cy + 16, rx, by, PL.col("danger"), 2);
@@ -1112,8 +1274,10 @@
           stroke: PL.col("warn"), width: 1.8,
           glow: m.P > 0.5 ? PL.col("warn") : null, glowSize: 6 + glow * 22
         });
-        D.text(ctx, "R = " + PL.fmt(m.R, 0) + " Ω", rx, cy + 34,
-          { color: PL.col("warn"), size: 10.5, align: "center" });
+        D.line(ctx, rx - 10, cy - 10, rx + 10, cy + 10, PL.col("warn"), 1.4);
+        D.line(ctx, rx + 10, cy - 10, rx - 10, cy + 10, PL.col("warn"), 1.4);
+        D.text(ctx, "R = " + PL.fmt(m.R, 0) + " Ω", rx - 9, cy + 34,
+          { color: PL.col("warn"), size: 10.5, align: "right" });
         gR.place(rx, cy);
       } else {
         gR.hide();
@@ -1126,12 +1290,12 @@
       }
       D.text(ctx, "V₂ = " + PL.fmt(m.U2, 0) + " V", rx - 4, ty - 10,
         { color: PL.col("danger"), size: 11, align: "right", weight: "700" });
-      D.text(ctx, "I₂ = " + PL.fmt(m.I2, 2) + " A", rx - 4, by + 16,
+      D.text(ctx, "I₂ = " + PL.fmt(m.I2, 2) + " A", W - Math.max(18, lx - 26), currentY,
         { color: PL.col("danger"), size: 11, align: "right" });
 
       // 電流流動的點：密度隨電流大小，兩側可以直接比較
       if (layers.has("current") && m.ac) {
-        const flow = (t * 0.6) % 1;
+        const flow = .5 - .42 * amp;
         const dots = (x0, y0, x1, y1, amps, color) => {
           if (amps <= 1e-6) return;
           const len = Math.hypot(x1 - x0, y1 - y0);
@@ -1142,8 +1306,10 @@
             D.disc(ctx, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 2.4, { fill: color });
           }
         };
-        dots(lx, ty, cx - coreW / 2, ty, m.I1, PL.col("accent-2"));
-        dots(cx + coreW / 2, ty, rx, ty, m.I2, PL.col("danger"));
+        dots(lx, ty, cx - tap, ty, m.I1, PL.col("accent-2"));
+        dots(cx - tap, by, lx, by, m.I1, PL.col("accent-2"));
+        dots(cx + tap, ty, rx, ty, m.I2, PL.col("danger"));
+        dots(rx, by, cx + tap, by, m.I2, PL.col("danger"));
       }
 
       PL.ui.caption(cv, !m.ac
@@ -1214,7 +1380,24 @@
     }
     const arcPt = (G, r, th) => ({ x: G.sx + r - r * Math.cos(th), y: G.yE + r * Math.sin(th) });
     function endAngle(G, r) {
-      for (let i = 1; i <= 120; i++) { const th = Math.PI * i / 120, p = arcPt(G, r, th); if (p.x > G.x1 - 8 || p.y > G.y1 - 8) return th; }
+      // 求軌跡首次觸及腔壁的角度。保留端部圓角，不能把離開磁場的點當作底片落點。
+      const rr = Math.min(90 * G.s, (G.y1 - G.yE) * .45), clearance = 5;
+      const outside = a => {
+        const p = arcPt(G, r, a);
+        const dx = Math.max(0, G.x0 + rr - p.x, p.x - G.x1 + rr), dy = Math.max(0, p.y - G.y1 + rr);
+        return Math.hypot(dx, dy) > rr - clearance;
+      };
+      if (G.sx + 2 * r <= G.x1 - clearance && G.yE + r <= G.y1 - rr) return Math.PI;
+      for (let i = 1; i <= 96; i++) {
+        let lo = Math.PI * (i - 1) / 96, hi = Math.PI * i / 96;
+        if (outside(hi)) {
+          for (let j = 0; j < 14; j++) {
+            const mid = (lo + hi) / 2;
+            if (outside(mid)) hi = mid; else lo = mid;
+          }
+          return lo;
+        }
+      }
       return Math.PI;
     }
     function reset() { const G = geo(); y = G.srcTop + G.srcH; ang = 0; phase = "acc"; wait = 0; }
@@ -1228,7 +1411,7 @@
       const { ctx } = cv; cv.clear(); D.bg(cv);
       const G = geo(), { W, H, s, sx, plateY, selTop, selBot, x0, x1, yE, y1, U } = G;
       const AP = PL.apparatus, Lt = PL.theme.isLight();
-      const E = sE.get(), B = sB.get(), v = E / B, ru = rUnits(), r = Math.max(3, ru * U), thEnd = endAngle(G, r);
+      const E = sE.get(), B = sB.get(), v = E / B, ru = rUnits(), r = ru * U, thEnd = endAngle(G, r);
       AP.labRoom(ctx, W, H, H - 18 * s, {});
       // 電磁鐵：銅線圈包著鐵磁極，磁極面就在離子飛行平面的後方
       const rr = Math.min(90 * s, (y1 - yE) * 0.45), cw = 10 * s;
@@ -1249,7 +1432,7 @@
       ctx.strokeStyle = "rgba(226,232,244," + PL.fmt(0.2 + bN * 0.25, 2) + ")"; ctx.lineWidth = 1; ctx.beginPath();
       for (let x = x0 + sp / 2; x < x1; x += sp) for (let yy = yE + sp / 2; yy < y1; yy += sp) { ctx.moveTo(x - 3.5, yy - 3.5); ctx.lineTo(x + 3.5, yy + 3.5); ctx.moveTo(x - 3.5, yy + 3.5); ctx.lineTo(x + 3.5, yy - 3.5); }
       ctx.stroke(); ctx.restore();
-      D.text(ctx, "磁場區 B ⊗（電磁鐵的磁極）", x1 - 14 * s, y1 - 12 * s, { color: "rgba(238,242,250,0.88)", size: 10.5, align: "right", weight: "700" });
+      D.text(ctx, "磁場區 B ⊗（電磁鐵的磁極）", x1 - 58 * s, y1 - 19 * s, { color: "rgba(238,242,250,0.88)", size: 10.5, align: "right", weight: "700" });
       // 離子源：氣體由細管送入，燈絲把它游離
       AP.steel(ctx, sx - 60 * s, G.srcTop + G.srcH * 0.38, 28 * s, 6 * s, 0);
       AP.steel(ctx, sx - 34 * s, G.srcTop, 68 * s, G.srcH, -24);
@@ -1279,9 +1462,10 @@
       ctx.strokeStyle = "rgba(120,170,255,0.6)"; ctx.beginPath(); ctx.moveTo(sx, selTop); ctx.quadraticCurveTo(sx, selTop + sh * 0.35, sx - gx + 1, selTop + sh * 0.56); ctx.stroke();
       ctx.restore();
       const lx = sx + gx + pw + 16 * s;
-      D.text(ctx, "速度選擇器", lx, selBot - 34 * s, { color: PL.col("text"), size: 11, weight: "700" });
-      D.text(ctx, "qE = qvB ⇒ v = E/B", lx, selBot - 18 * s, { color: PL.col("text-dim"), size: 10 });
-      if (W >= 600) D.text(ctx, "太快撞 + 板、太慢撞 − 板", lx, selBot - 3 * s, { color: PL.col("text-faint"), size: 9.5 });
+      const lineH = Math.max(16, 16 * s), last = selBot - 5, formulaY = last - (W >= 600 ? lineH : 0);
+      D.text(ctx, "速度選擇器", lx, formulaY - lineH, { color: PL.col("text"), size: 11, weight: "600" });
+      D.text(ctx, "qE = qvB ⇒ v = E/B", lx, formulaY, { color: PL.col("text-dim"), size: 10 });
+      if (W >= 600) D.text(ctx, "太快撞 + 板、太慢撞 − 板", lx, last, { color: PL.col("text-faint"), size: 9.5 });
       // 底片（偵測板）：水平橫在磁場區頂端，入口處留一道狹縫
       const fy = plateY - 4, fh = 8;
       AP.steel(ctx, x0 - cw, fy - 3, sx - 5 - (x0 - cw), fh + 6, -6);
@@ -1293,16 +1477,36 @@
       ctx.stroke();
       // 底片刻度：離入口幾公分
       for (let d = 10; sx + d * U < x1 - 26; d += 10) D.text(ctx, d + (d === 10 ? " cm" : ""), sx + d * U, fy + fh + 14, { color: "rgba(238,242,250,0.9)", size: 9.5, align: "center" });
-      D.text(ctx, "底片", x1 - 4, fy - 9, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
-      marks.forEach(mk => {
+      D.text(ctx, "底片", x1 - 54 * s - 11, fy - 9, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
+      const lanes = [-Infinity, -Infinity, -Infinity];
+      [...marks].sort((a, b) => a.r - b.r).forEach(mk => {
         const mxp = sx + 2 * mk.r * U;
         if (mxp > x1 - 6) return;
         ctx.fillStyle = "rgba(46,30,70,0.88)"; ctx.fillRect(mxp - 2, fy, 4, fh);
-        D.text(ctx, mk.m + " u", mxp, fy - 9, { color: PL.col("text-dim"), size: 9.5, align: "center" });
+        const row = lanes.findIndex(pos => mxp > pos + 36);
+        if (row < 0 || mxp > x1 - 56) return;
+        lanes[row] = mxp;
+        const below = mxp < lx + 126;
+        const tag = below ? fy + 40 + row * 14 : fy - 9 - row * 14;
+        D.text(ctx, mk.m + " u", Math.max(sx + 16, mxp), tag, { color: below ? "#e4f3ff" : PL.col("text-dim"), size: 9.5, align: "center", weight: "700" });
       });
       // 預測軌跡（虛線）與離子本身
-      ctx.save(); ctx.strokeStyle = "rgba(255,226,140,0.55)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
+      // 以虛線表示理論軌跡，實線只追到離子當前位置；底片上的黑色痕跡另由實際命中累積。
+      const reaches = thEnd >= Math.PI - 1e-9;
+      ctx.save(); ctx.strokeStyle = "#ffe08a"; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx, G.srcTop + G.srcH); ctx.lineTo(sx, yE); ctx.stroke();
       ctx.beginPath(); ctx.arc(sx + r, yE, r, Math.PI, Math.PI - thEnd, true); ctx.stroke(); ctx.restore();
+      if (reaches && r > 28) {
+        const offset = Math.min(r * .43, 42);
+        D.line(ctx, sx + r, yE, sx + r, yE + r, "rgba(255,243,190,.83)", 1.4, [3, 4]);
+        D.disc(ctx, sx + r, yE, 2.6, { fill: "#fff1b0" });
+        if (r > 48) D.text(ctx, "r", sx + r + 10, yE + r - offset, { color: "#fff4cf", weight: "700", size: 12 });
+      }
+      const keyX = x0 + Math.min(85 * s, (x1 - x0) * .16), keyY = y1 - 42 * s;
+      D.line(ctx, keyX, keyY, keyX + 25, keyY, "#ffe08a", 2, [5, 4]);
+      D.text(ctx, "預測軌跡", keyX + 31, keyY + 4, { color: "#fff1bf", weight: "700", size: 10.5 });
+      const dx = reaches ? "2r = " + PL.fmt(2 * ru, 1) + " cm" : "半徑太大：打到腔壁";
+      D.text(ctx, dx, keyX, keyY - 14, { color: "#fff0bf", weight: "700", size: 11.5 });
       const inArc = phase !== "acc" && phase !== "sel", th = Math.min(ang, thEnd);
       const ip = inArc ? arcPt(G, r, th) : { x: sx, y };
       ctx.save(); ctx.strokeStyle = "rgba(120,190,255,0.75)"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
@@ -1315,29 +1519,44 @@
       msg = { sx, U }; if (thEnd >= Math.PI - 1e-9) gM.place(sx + 2 * r, plateY + 14); else gM.hide();
       if (phase === "land") D.disc(ctx, sx + 2 * r, plateY, 7, { fill: "rgba(255,236,160,0.9)", glow: "#ffe08a", glowSize: 16 });
       // 右上方兩台電源：選擇器電壓（E）與電磁鐵電流（B）
-      const px0 = lx + 150 * s, bw = Math.min(150 * s, (W - 16 - px0 - 12) / 2);
-      if (bw >= 80) { const kx = 11 + Math.max(5, Math.min(10, 7.5 * s)), ky = 16 * s + 10 + Math.max(12, Math.min(24, 18 * s)) / 2; gE.place(px0 + bw - kx, ky); gB.place(px0 + 2 * bw + 12 - kx, ky); } else { gE.hide(); gB.hide(); }
+      const px0 = W < 600 ? lx + 34 : lx + 150 * s;
+      const bw = Math.min(Math.max(130, 150 * s), (W - 16 - px0 - 12) / 2), h = Math.max(42, 50 * s);
+      if (bw >= 80) { const factor = PL.clamp(Math.min(bw / 116, h / 56), .6, 1), kx = 11 * factor + PL.clamp(.15 * h, 5 * factor, 10), ky = 16 * s + 10 * factor + PL.clamp(.36 * h, 12 * factor, 24) / 2; gE.place(px0 + bw - kx, ky); gB.place(px0 + 2 * bw + 12 - kx, ky); } else { gE.hide(); gB.hide(); }
       if (bw >= 80) {
-        const h = 50 * s, top = 16 * s;
+        const top = 16 * s;
         const e1 = AP.powerSupply(ctx, px0, top, bw, h, E + " kV/m", { label: "選擇器電場", knob: (E - 10) / 70 });
         const e2 = AP.powerSupply(ctx, px0 + bw + 12, top, bw, h, PL.fmt(B, 2) + " T", { label: "電磁鐵磁場", knob: bN, color: "rgb(130,230,255)" });
-        AP.cable(ctx, [e1.red, { x: e1.red.x, y: top + h + 12 * s }, { x: sx + gx + pw / 2, y: selTop }], "rgb(186,54,48)", 2.2, 6);
-        AP.cable(ctx, [e1.black, { x: e1.black.x, y: top + h + 18 * s }, { x: sx - gx - pw / 2, y: selTop }], "rgb(40,44,52)", 2.2, 8);
+        AP.cable(ctx, [e1.red, { x: e1.red.x, y: top + h + 8 * s }, { x: px0 - 8, y: top + h + 8 * s }, { x: sx + gx + pw / 2, y: selTop }], "rgb(186,54,48)", 2.2, 3);
+        AP.cable(ctx, [e1.black, { x: e1.black.x, y: top + h + 15 * s }, { x: px0 - 16, y: top + h + 15 * s }, { x: sx - gx - pw / 2, y: selTop }], "rgb(40,44,52)", 2.2, 3);
         if (W >= 600 && plateY - (top + h) > 110 * s) {
-          const ix = px0, iy = top + h + 34 * s, iw = bw * 2 + 12;
-          AP.infoCard(ctx, ix, iy, iw, 48 * s);
-          D.text(ctx, "底片上的感光痕：落點離入口 2r ∝ m", ix + 10, iy + 19 * s, { color: PL.col("text"), size: 10.5, weight: "700" });
-          D.text(ctx, "換不同質量多射幾次，同位素會排成一排", ix + 10, iy + 36 * s, { color: PL.col("text-dim"), size: 10 });
+          // Keep both lines inside the card, clear of the magnet leads.
+          const msg1 = "底片上的感光痕：落點離入口 2r ∝ m", msg2 = "換不同質量多射幾次，同位素會排成一排";
+          const ix = lx + 78, iy = top + h + 23 * s;
+          const iw = 22 + Math.max(D.labelWidth(ctx, msg1, 10.5, "700"), D.labelWidth(ctx, msg2, 10));
+          AP.infoCard(ctx, ix, iy, iw, 36);
+          D.text(ctx, msg1, ix + 10, iy + 14, { color: PL.col("text"), size: 10.5, weight: "700" });
+          D.text(ctx, msg2, ix + 10, iy + 29, { color: PL.col("text-dim"), size: 10 });
         }
-        AP.cable(ctx, [e2.red, { x: x1 - 44 * s, y: yE - 2 }], "rgb(186,54,48)", 2.2, 10);
-        AP.cable(ctx, [e2.black, { x: x1 - 22 * s, y: yE - 2 }], "rgb(40,44,52)", 2.2, 10);
+        AP.cable(ctx, [e2.red, { x: x1 - 44 * s, y: top + h + 11 }, { x: x1 - 44 * s, y: yE - 2 }], "rgb(186,54,48)", 2.2, 6);
+        AP.cable(ctx, [e2.black, { x: x1 - 22 * s, y: top + h + 5 }, { x: x1 - 22 * s, y: yE - 2 }], "rgb(40,44,52)", 2.2, 6);
+      }
+      // 在選擇器中，向左的電力與向右的磁力等大，正離子不偏轉。
+      const balanceX = x1 - 232 * s, balanceY = plateY - 48 * s;
+      if (balanceX - lx > 142 && plateY - 102 * s > 76 * s) {
+        const arm = (25 + 50 * E / 80) * s;
+        D.arrow(ctx, balanceX, balanceY, balanceX - arm, balanceY, { color: PL.col("warn"), width: 2.4, head: 7 });
+        D.arrow(ctx, balanceX, balanceY, balanceX + arm, balanceY, { color: PL.col("accent-2"), width: 2.4, head: 7 });
+        D.disc(ctx, balanceX, balanceY, 4, { fill: PL.col("text") });
+        D.text(ctx, "qE", balanceX - arm, balanceY - 7, { color: PL.col("warn"), size: 11, align: "center", weight: "700" });
+        D.text(ctx, "qvB", balanceX + arm, balanceY - 7, { color: PL.col("accent-2"), size: 11, align: "center", weight: "700" });
       }
       rV.set(v / 100, 2); rR.set(ru, 1); rLand.set(2 * ru, 1);
+      cv.state = { G, marks, thEnd, phase, r, th, ip, inArc };
     }
     function addMark() { const m = sM.get(); if (!marks.some(mk => Math.abs(mk.m - m) < 1e-6)) marks.push({ r: rUnits(), m }); }
     const anim = PL.loop(dt => {
       if (dt) {
-        const G = geo(), r = Math.max(3, rUnits() * G.U), vpx = 170 * G.s;
+        const G = geo(), r = rUnits() * G.U, vpx = 170 * G.s;
         if (phase === "acc") { y += (60 * G.s + 4 * (y - G.srcTop - G.srcH)) * dt; if (y >= G.selTop) { y = G.selTop; phase = "sel"; } }
         else if (phase === "sel") { y += vpx * dt; if (y >= G.yE) { y = G.yE; phase = "arc"; ang = 0; } }
         else if (phase === "arc") {
@@ -1485,8 +1704,8 @@
         const midX = (p1 + p2) / 2;
         D.arrow(ctx, midX, rail1 - 8, midX + sgn * 26, rail1 - 8, { color: PL.col("warn"), width: 2 });
         D.arrow(ctx, midX, rail2 + 10, midX - sgn * 26, rail2 + 10, { color: PL.col("warn"), width: 2 });
-        A_arrowVert(p1, rail1 + 14, sgn > 0 ? -1 : 1);
-        A_arrowVert(p2, rail1 + 14, sgn > 0 ? 1 : -1);
+        A_arrowVert(p1, rail1 + 74, sgn > 0 ? -1 : 1);
+        A_arrowVert(p2, rail1 + 74, sgn > 0 ? 1 : -1);
       }
       function A_arrowVert(x, y, dir) {
         D.arrow(ctx, x, y, x, y + dir * 24, { color: PL.col("warn"), width: 2 });
@@ -1501,7 +1720,7 @@
       // v–t 圖：兩棒速度收斂到共同速度
       const bx = 44, byB = 292, bw = W - 88, bh = H - byB - 26;
       const g = PL.graph(cv, { x: bx, y: byB, w: bw, h: bh }, { x0: Math.max(0, t - SPAN), x1: Math.max(SPAN, t), y0: 0, y1: Math.max(1.2, sV0.get() * 1.15) });      // 前 4 秒從左邊畫起，之後整個窗往前捲
-      g.frame({ title: "v – t：兩棒收斂到動量守恆的共同速度 v*", xlabel: "t (s)" }); g.grid(4, 2);
+      g.frame({ title: "v – t：兩棒趨近共同速度 v*", xlabel: "t (s)" }); g.grid(4, 2);
       const win = history.filter(p => p[0] >= t - SPAN);
       if (win.length > 1) {
         g.curve(win.map(p => [p[0], p[1]]), { color: c, width: 2.1 });
@@ -1510,6 +1729,16 @@
       g.hline(vStar, { color: PL.col("ok"), dash: [5, 4], width: 1.3 });
       D.text(ctx, "v* = " + PL.fmt(vStar, 2) + " m/s（動量守恆）", bx + bw - 6, g.Y(vStar) - 6, { color: PL.col("ok"), size: 9.5, align: "right" });
       g.dot(t, v1, { color: c, glow: c });
+      g.dot(t, v2, { color: PL.col("accent-3"), r: 3.5 });
+      if (!t) {
+        // 起始條件只能知道瞬時斜率。沿初斜率畫短切線，不把尚未發生的碰撞畫成量測結果。
+        const tr = Math.min(.48, .32 * v1 / Math.max(.001, F / M1));
+        for (const [v, a, col] of [[v1, -F / M1, c], [v2, F / M2, PL.col("accent-3")]]) {
+          g.curve([[0, v], [tr, v + a * tr]], { color: col, width: 2, dash: [3, 3] });
+        }
+        g.label(.63, .85 * v1, "a₁ = " + PL.fmt(-F / M1, 2) + " m/s²", { color: c, size: 10 });
+        g.label(.63, .12 * v1, "a₂ = " + PL.fmt(F / M2, 2) + " m/s²", { color: PL.col("accent-3"), size: 10 });
+      }
 
       // 先撞上的話，兩棒黏在一起也會損失動能，這一部分不屬於迴路的焦耳熱。
       const Q = Math.max(0, KE0 - 0.5 * M1 * v1 * v1 - 0.5 * M2 * v2 * v2 - impactLoss);
@@ -1526,6 +1755,7 @@
 
       rEmf.set(Math.abs(emf), 2); rI.set(Math.abs(I), 2); rF.set(Math.abs(F), 2);
       rQ.set(Q, 3);
+      cv.state = { v1, v2, x1, x2, F, I, CONTACT, settled, Q };
     }
 
     const anim = PL.loop(dt => {

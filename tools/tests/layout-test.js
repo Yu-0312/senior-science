@@ -16,7 +16,7 @@ const path = require("path");
 const { reporter } = require("./_lib.js");
 const R = reporter();
 
-const cssRaw = fs.readFileSync("css/style.css", "utf8") + fs.readFileSync("css/bench.css", "utf8") + fs.readFileSync("css/homework.css", "utf8");
+const cssRaw = fs.readFileSync("css/teaching.css","utf8") + fs.readFileSync("css/style.css", "utf8") + fs.readFileSync("css/bench.css", "utf8") + fs.readFileSync("css/homework.css", "utf8");
 /* 先剝註解：第一版忘了這步，凡是「上面有註解的規則」都被判定成不存在，
    而新加的規則每條上面都有註解，於是回報了一整排假的失敗。 */
 const css = cssRaw.replace(/\/\*[\s\S]*?\*\//g, "");

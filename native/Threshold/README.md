@@ -1,46 +1,87 @@
-# Threshold 5
+# Threshold 6
 
-Two meters read zero. Does that prove that no electrons escaped? Change one condition, test both detectors and use the result to explain the two dark meters. This offline macOS experiment starts with a measurement that has two different physical explanations.
+Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
-Switch between four investigations without losing your measurements. Your work lives in this window. Use Copy lab card or Copy lab notes before closing it to keep your results.
+Threshold is an English-language, offline Mac app with four connected investigations. Switch labs to keep exploring with your observations intact. Copy your lab notes or field report before closing the window. No data is sent anywhere.
 
-## Try it
+## Run locally
 
-Open Threshold.xcodeproj, choose the Threshold scheme and My Mac, and press Command-R. Run the tests with Command-U. This project includes its icon, code and tests. No dependency download, account, network connection or XcodeGen installation is required. The deployment target is macOS 14. The reference build used Xcode 26.6. An Xcode app for the 2027 Swift Student Challenge requires Xcode 27 or later.
+Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and press Command-R. Run the tests with Command-U. The icon, source and tests are included. The project has no package dependencies and requires no account, external assets, network connection or project generator. The deployment target is macOS 14. The reference build used Xcode 26.6.
 
-- Dark meter. Change only the photon rate or turn off the electrical brake. Pulse both tubes. Compare the original blue-light reading with blue at 1× and 0 V. Choose which tube released electrons in the original pulse. The cutaway opens after your explanation agrees with the evidence. Scrub one flight or change the opposing voltage. Mark two readings 0.01 V apart on opposite sides of the stopping voltage. Make a prediction about five times the blue photon rate. Your answer is retained until you test it on a different detector.
-- Receiver. Two violet pulses hide among six blue pulses. The wavelength and pulse positions change between investigations. Set the two ends of the bracket you just found and record a scan at each. Compare the counts. Measure the violet limit using a high brake, then narrow that interval one measurement at a time. Fit the fluctuating supply inside your measured range and test both extremes. The final field report includes your original prediction, the actual pair of readings, the clean interval and the operating margin. Copy field report places an image and plain text on the clipboard. Back to the tubes keeps both experiments intact.
-- Mystery metal. Fire once. If electrons escape, a longer wavelength may still work. If they stay bound, try a shorter wavelength. Aim for one outcome of each kind, then move between them. Set a midpoint moves the dial without firing. Measurements shows how every pulse changed the possible range. A white tick marks your wavelength on each row. Replay an earlier test without adding a pulse. When the gap is 15 nm or less, identify the plate, check the work function, and copy your notes.
-- Twin plates. A single flash tests two distinct plates. Before firing, use the spectrum to preview four counts. Each number tells how many remaining pairs predict that detector result. Compare the largest group at different wavelengths. Try to find an informative test, then fire. Identify both plates from your history and the four cutoffs. A wrong assignment points to a conflicting measurement. After solving, the app shows which recorded flashes suffice to establish the result. Use Evidence to replay them or copy your notes.
-- Guided lab. Predict whether five times as many red photons will release electrons. Change the photon rate, shorten the wavelength, vary the rate at 460 nm, then replace sodium with zinc. Use the starting readings for comparison. Test your explanation at 400 nm and replay your four experiments.
-- Accessibility. Use the spectrum or the arrow keys with focus on the scale. Press Return for the primary measurement action. In Mystery metal, M selects a midpoint and Command-L opens Measurements. P pauses moving diagrams. Twin plates uses a still detector display. Reduce Motion keeps a static illustration. Outcomes have text and shape cues. The detector can announce results with VoiceOver. Enable keyboard navigation in System Settings to focus all controls with Tab.
+## Try a short experiment
+
+1. In **Dark meter**, the opening pulse has already been recorded. Keep blue at 1×, release the brake and pulse both tubes. Use **1** and **2** to replay the 460 nm pulses with the brake on and off. Which meter saw an electron only after you removed the brake? If you try 5× first, measure it with and without the brake. Then return to 1× at zero volts.
+2. Open the tubes by choosing the one that emitted electrons. Choose **Move sensor**. Drag the ring to a place the electron crosses twice. Check the two directions or choose **Listen**. **Compare here** puts the two measured voltages on a shared clock. Try moving the sensor to the turn and then to the collector. Pin the most revealing comparison.
+3. Set the midpoint and record. At 0.40 V, compare the electron’s kinetic energy with the electrical barrier. Would one tick less let the electron through? Record a second pulse. Open **Compare flights** to magnify the last 4% of the gap.
+4. Predict whether a fivefold photon rate changes the stopping voltage. In **Receiver**, scan the two ends of your blue interval. Which two single-photon pulses survived? Drag the dashed band to predict the violet cutoff from the extra energy per photon. **Save & set** moves the dial. Scan to take a reading and check a neighboring tick. Or choose **Measure without a prediction** to try a midpoint. Press **G** and drag across the voltage scale or use the arrow keys to compare measured scans. Empty positions have no reading.
+5. Fit the supply range inside the measured violet window. **Test both extremes** checks the setting. Choose **View my report** to see your findings or read the full log. **Copy** writes a graphic and text to the clipboard only when pressed.
+
+6. If you have a little more time, choose **Try a third color** in Receiver. Two lines fit the blue and violet readings. Move the green dial until they predict different outcomes for a 500 nm pulse. Test the pulse. Does a neighboring measurement support the remaining line? Look at the range of slopes still allowed by your data.
+
+## Other investigations
+
+- **Mystery metal** gives a yes or no answer to each pulse. Before a pulse you can predict **Escape** or **Stay bound** and compare the outcome with your guess in the log. Find one wavelength that releases electrons and another that leaves them bound. Open **Energy map** to drag along the photon energy curve. The bars compare how much of each range would remain after either possible outcome. Try balancing the wavelength ranges, then the energy ranges. Send a setting back to the lamp without firing. Narrow the wavelength interval to 15 nm or less, identify your sample and use **Measurements** to replay the evidence.
+- **Twin plates** tests two distinct metals with one flash. Open **Pair map** to see all twelve ordered possibilities. Move the spectrum to forecast the four possible detector patterns. Select a cell to inspect that hypothesis or the first flash that ruled it out. After identifying both plates, remove flashes from your proof one at a time. See which alternatives return. This leaves your original log untouched.
+- **Guided lab** starts with a prediction about brighter red light. Change the photon rate, shorten the wavelength, vary the rate at 460 nm, then replace sodium with zinc. Press **B** and try one to five photons. Zoom in on the escape energy to see how much energy one photon can deliver. The preview leaves your readings intact. Compare each trial with its starting readings. Apply your explanation at 400 nm and replay your four experiments.
+
+## Input and accessibility
+
+Drag the instruments to turn them, or use the labelled views. **Model** opens an offline guide for the current lab with the assumptions and controls. The app uses text and symbols in addition to color, offers VoiceOver descriptions and respects Reduce Motion. Turn on Keyboard navigation in macOS settings to reach all controls with Tab.
+
+| Key | Action |
+| --- | --- |
+| Command-1 through Command-4 | Switch labs |
+| Arrow keys, Return, Escape | Adjust the focused scale, run the main action, dismiss a sheet |
+| P | Pause motion, or open the pair map in Twin plates |
+| 1, 2 | In Explain, replay the original blue pulse or the same lamp without the brake |
+| B, then 1 through 5 | Open the photon budget in Guided lab and change the photon rate |
+| G | Open the scan map in Receiver |
+| H | Test a third color after both extremes pass in Receiver |
+| I, S | Inspect a tube or jump to the sensor on a measured pulse |
+| L, R | Listen to the sensor, replay silently or stop an active replay |
+| K | Compare flights, or compare two pulses with the sensor fixed in place |
+| Shift-Command-C | Copy the field report from its preview |
+| E | Open the energy map after opposite readings in Mystery metal |
+| M | Select a midpoint when offered |
+| Command-L | Compare pulses in Dark meter or review measurements in the blind labs |
+
+**Listen** is opt-in. The app generates the sound locally, with no recording or microphone access. Two low taps surround a two-second replay of one flight. A sharper click marks each encounter with the sensor. At the turn there is just one contact. Near the turn two clicks can be too close to hear separately. The count and the exact timeline positions stay visible. Reduce Motion shows the individual contacts without sweeping the playhead across the graph.
 
 ## Model
 
-Dark meter measures collection, while Mystery metal and Twin plates measure emission. The two tubes use sodium and magnesium in random order. Light is normally incident in this simplified comparison. Motion in the cutaway follows the fastest electron along the normal. An electron crosses the collector with positive energy only if the initial kinetic energy in electron volts exceeds the retarding voltage in volts. The gap has a uniform field. Each flight is normalized to its own duration, so its duration on screen is not a time measurement. A reversing particle initially travels forward, loses kinetic energy to the field, and returns to the same plate.
+Photon energy is hc divided by wavelength, with hc ≈ 1239.84 eV·nm. Emission requires energy at least equal to the work function. The detector uses unrounded energies. Emission at A and no emission at B imply A ≤ λ₀ < B. Thus hc/B < φ ≤ hc/A. The reported work function limits are rounded outwards. In Energy map the bars show widths in nm and eV. They do not assign probabilities to hidden metals. The split controls minimize the larger remaining width on a 5 nm grid.
 
-At 460 nm, the model gives about 2.695 eV per photon, leaving 0.395 eV for a sodium photoelectron. The 0.39 V and 0.40 V observations bracket its stopping voltage. Magnesium stays below threshold. The UV lamp can check that both meters work, but changing wavelength alone does not isolate the original electric field.
+Dark meter measures collection. Mystery metal and Twin plates measure emission. Dark meter uses sodium and magnesium in random order. The fastest electron travels normal to the plate through a uniform field. Reaching the collector with positive energy requires an initial kinetic energy in electron volts greater than the opposing voltage in volts. At 460 nm each photon carries about 2.695 eV, leaving about 0.395 eV after escape from sodium. Readings at 0.39 V and 0.40 V bracket the stopping voltage. Magnesium stays below its emission threshold.
 
-The receiver applies the same sodium model to eight consecutive pulses of equal duration. The blue pulses contain 1 or 5 photons each. Two of the five single-photon slots instead use violet light at 410, 420 or 430 nm. The displayed counts assume ideal conversion and normal emission at the maximum speed. Actual electron energies have a distribution. A clear scan retains both violet pulses and removes the entire blue background. At fixed wavelength the collected count cannot increase with the opposing voltage, so testing both extremes is sufficient for every setting between them. Only observed adjacent readings count as evidence for each cutoff. The clean interval is reported on the 0.01 V grid.
+Each single-flight view uses a fraction of that flight’s total duration. In **Compare flights** and **Compare here**, both trajectories use the return flight as the unit of time. The collected particle stays at the detector once it arrives. The sensor calculates both crossing times at positions short of the turn. At the turn they coincide. Beyond it neither crossing exists. Times and positions are normalized. No absolute tube dimensions or measured flight times are implied.
 
-Photon energy is hc divided by wavelength. Here hc is approximately 1239.84 eV nm. The detector compares unrounded energy with the work function. An emission at wavelength A and no emission at B imply A ≤ cutoff < B. In energy units, hc/B < work function ≤ hc/A. Bounds shown in eV are rounded outwards. A result outside the current interval may confirm existing evidence without narrowing it.
+The receiver applies the sodium model to eight equal-duration pulses. Blue pulses contain 1 or 5 photons. Two of the five single-photon slots use violet light at 410, 420 or 430 nm. A clean scan keeps both violet pulses and rejects the blue background. At fixed wavelength the collected count cannot increase with opposing voltage, so testing both extremes suffices for every setting in between. Only observed adjacent readings establish each cutoff. The clean interval is reported on the 0.01 V grid.
 
-Work functions are representative sample values. Real surfaces vary. The rate assumes one escaping electron per absorbed photon at or above threshold. No multiphoton effect, surface losses or heating are modeled. The animation is illustrative. The blind detector conceals kinetic energy.
+On the same sodium plate the escape cost cancels when subtracting the two energy balances. The difference in electron volts per photon predicts the change in stopping voltage in volts. A shift of a measured blue bracket is still an estimate. Its rounded limits can be a tick away from the adjacent readings that actually bracket the violet cutoff. The dashed prediction leaves the scan history untouched.
 
-- OpenStax, University Physics Volume 3, section 6.2, The Photoelectric Effect. https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect
-- Georgia State University, HyperPhysics, Work Functions for Photoelectric Effect. https://hyperphysics.phy-astr.gsu.edu/hbase/Tables/photoelec.html
+In the third-color experiment, a hit means the true stopping voltage exceeds the brake setting. A miss sets an inclusive upper limit. Each trial thus places one bound on the intercept of a line through stopping voltage versus frequency. The work function is unknown but common to the plate. For a slope to work, every lower intercept bound must lie below every upper bound. Eliminating the shared intercept gives an open interval of slopes, displayed with endpoints rounded outward. In mV/THz the slope has the same numerical value as Planck’s constant in units of 10⁻¹⁵ eV·s. This interval describes the model and dial resolution. The accepted value is about 4.13567 in these units.
+
+Work functions are representative. Real surfaces vary. The ideal detector assumes one escaping electron at maximum speed per absorbed photon above threshold. Energy spread, surface losses, heating and multiphoton effects are omitted. Colors, apparatus proportions and moving particles illustrate the model.
+
+- [OpenStax, University Physics Volume 3, §6.2, The Photoelectric Effect](https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect)
+- [NIST CODATA, Planck constant in eV/Hz](https://physics.nist.gov/cgi-bin/cuu/Value?hev%7Csearch_for=planck+contant)
+- [Georgia State University, HyperPhysics, Work Functions for Photoelectric Effect](https://hyperphysics.phy-astr.gsu.edu/hbase/Tables/photoelec.html)
 
 ## Code map
 
-- DarkMeter.swift models the controlled comparison, voltage interval and motion. DetectorView.swift presents the experiment and its evidence card. FlightView.swift draws both instruments using SwiftUI Canvas and a shared clock.
-- Beacon.swift evaluates the receiver, measured windows and stability at both limits. ReceiverView.swift draws the paired traces, reads back scans and guides the supply test.
-- Experiment.swift contains the one-photon energy balance and guided state machine.
-- Mystery.swift manages the blind detector, bounds, hint, evidence history and report.
-- ThresholdApp.swift, Investigation.swift and Notebook.swift implement the guided and blind labs and the notebook.
-- Twins.swift implements elimination over the twelve ordered pairs and identifies redundant measurements. TwinView.swift renders the two detectors and prediction chart.
-- Chamber.swift and Spectrum.swift draw the chamber and the adjustable spectral scale.
-- Tests/ThresholdTests.swift checks physical edges, replay, report freshness, search convergence, paired-plate forecasts, minimal evidence, and rendering. Screenshots are stored in the test result bundle.
+| Files | Responsibility |
+| --- | --- |
+| Experiment, DarkMeter, Mystery, Twins, Beacon | Physical model, observations, progression and evidence |
+| InstrumentArt, VacuumTube, EmitterRig, Chamber | Locally drawn perspectives, optical bench, vacuum tubes and plates |
+| FlightView, FlightProbe, SensorTrack, GateComparison, FlightPair, FlightComparison, TubeInspector | Inspection, virtual sensor, optional timed clicks and aligned flight replay |
+| DetectorView, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic | Measurements, scope, adjustable scales and export |
+| CutoffFit, ScanMap, PhotonBudget | Slope constraints, measured scan history and rate comparisons |
+| Investigation, EnergyMap, Notebook, TwinView, HypothesisMap, Spectrum | Blind tests, competing predictions and evidence review |
+| ThresholdApp, LabTheme, ThresholdMark, ModelGuide | App shell, guided experiment, controls and offline reference |
+| Tests/ThresholdTests.swift | Physical boundaries, hidden-state isolation, predictions, evidence, replay and window captures |
 
 ## Authorship and use
 
-This is a study prototype developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagram, icon, interface text and tests, and prepared the project. The app uses system fonts and symbols. No submission has been made to Apple. Do not present this code as solely your own. An applicant must satisfy the current rules for individual work, substantial personal technical contributions, disclosure and personally written answers.
+This study prototype was developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagrams, icon, interface text and tests, and prepared the project. It uses system fonts and symbols. No submission has been made to Apple.
+
+The [2027 Swift Student Challenge rules](https://developer.apple.com/swift-student-challenge/policy/) require Xcode 27 or later for an Xcode app. This reference build has not been validated with that toolchain. An applicant must satisfy the individual-work requirement, make significant personal technical contributions, understand and disclose the use of AI, and write their own responses. Do not represent this prototype as work completed solely by the applicant.

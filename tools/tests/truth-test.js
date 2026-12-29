@@ -83,7 +83,7 @@ const T = {
   "two-rope-equilibrium": [(m, a, b) => ({ "左繩張力 Tₗ": m * g * cos(b) / sin(a + b), "右繩張力 Tᵣ": m * g * cos(a) / sin(a + b), "鉛直分量合計": m * g })],
   "conveyor-friction": [(u, v, m, k) => ({ "摩擦力大小": k * m * g, "物體加速度": (u > v ? 1 : -1) * k * g, "預計同速時間": abs(u - v) / (k * g) }), { keep: (u, v) => abs(u - v) > 0.5 }],
   "atwood": [(m1, m2) => ({ "加速度 a": abs(m1 - m2) * g / (m1 + m2), "繩張力 T": 2 * m1 * m2 * g / (m1 + m2) }), { abs: true }],
-  "newton3": [(F, m1, m2) => ({ "左車 a₁": F / m1, "右車 a₂": F / m2 })],
+  "newton3": [(F, m1, m2) => ({ "左車 |a₁|": F / m1, "右車 |a₂|": F / m2 })],
   "apparent-weight": [(m, a) => ({ "體重計讀數 N": m * (g + a), "是平常體重的": (g + a) / g })],
   "torque-equilibrium": [(m1, d1, m2, d2) => ({ "左力矩 τ₁": m1 * g * d1, "右力矩 τ₂": m2 * g * d2 })],
   "force-table": [(f1, a1, f2, a2, f3, a3) => {
@@ -109,7 +109,7 @@ const T = {
   "collision": [(m1, m2, u1, u2) => ({ "總動量 p": abs(m1 * u1 + m2 * u2) > 0.3 ? m1 * u1 + m2 * u2 : undefined, "總動能 K": (m1 * u1 * u1 + m2 * u2 * u2) / 2 })],
   "momentum-cons": [(m1, m2, u1, u2) => ({ "總動量 p": abs(m1 * u1 + m2 * u2) > 0.3 ? m1 * u1 + m2 * u2 : undefined, "總動能 K": (m1 * u1 * u1 + m2 * u2 * u2) / 2 })],
   "impulse": [(F, t, m) => ({ "衝量 J=FΔt": F * t, "速度變化 Δv": F * t / m })],
-  "force-time-profile": [(J, t) => ({ "平均力": J / t, "0.5 kg 的球，速度變化": 2 * J })],
+  "force-time-profile": [(J, t) => ({ "平均力": J / t, "0.5 kg 小車碰撞前後的 |Δv|": 2 * J })],
   "rocket-equation": [(ve, r) => ({ "速度改變 Δv": ve * log(r), "燃料占起飛質量": 100 * (1 - 1 / r) })],
   "multistage-rocket": [(ve, r) => ({ "兩級 Δv": 2 * ve * log(r), "達到繞地球所需速率的": 200 * ve * log(r) / 7900 })],
   "water-rocket": [(F, m) => ({ "初始加速度": max(0, F / m - g), "推力 ÷ 重力": F / (m * g) })],
@@ -120,7 +120,7 @@ const T = {
   "work-power": [(F, th, v) => ({ "功率 P": F * cos(th) * v, "有效分力": F * cos(th) })],
   "work-angle": [(F, th) => ({ "單位位移作功": F * cos(th), "不作功的分力 F sin θ": F * sin(th) }), { keep: (F, th) => abs(th - 90) > 1 }],
   "power-lab": [(W, t) => ({ "平均功率": W / t, "換算成馬力": W / t / 745.7 })],
-  "friction-thermal": [(mu, d) => ({ "轉化熱量 Q": mu * g * d, "剛好滑這麼遠的初速": sqrt(2 * mu * g * d) })],
+  "friction-thermal": [(mu, d) => ({ "停止時熱量 Q": mu * g * d, "剛好滑這麼遠的初速": sqrt(2 * mu * g * d) })],
   "energy-forms": [(E0, n) => ({ "有用輸出": E0 * n / 100, "損耗的能量": E0 * (100 - n) / 100 })],
   "simple-machine-efficiency": [(W, l) => ({ "有用輸出功": W * (100 - l) / 100, "摩擦生熱": W * l / 100 })],
   "hydroelectric-power": [(Q, h) => ({ "輸出功率": 0.82 * 1000 * g * Q * h / 1000, "水流提供的功率 ρgQh": g * Q * h })],
@@ -249,7 +249,7 @@ const T = {
   "coulomb": [(a, b, r) => ({ "靜電力 F": a * b === 0 ? undefined : 9e9 * abs(a * b) * 1e-12 / pow(r / 100, 2) })],
   "electrostatic-shield": [e => ({ "殼內電場": 0, "殼外表面的感應電荷": EPS0 * e * 1e12 })],
   /* 驗電器：量到的張角要讓庫侖力矩和重力矩真的平衡，而且和電荷平方成正比 */
-  "electrostatic-induction": [(q, r, v) => { const k = 0.00677, x = rad(v["葉片張角"] / 2), qi = 6 * q / (r + 6); return { "感應電量占棒子的": 600 / (r + 6), "葉片張角": v["葉片張角"] > 84 ? undefined : deg(2 * asin(min(1, sqrt(k * qi * qi / Math.tan(x))))) }; }, { own: true, tol: 0.01 }],
+  "electrostatic-induction": [(q, r, v) => { const k = 0.00677, x = rad(v["葉片平衡張角"] / 2), qi = 6 * q / (r + 6); return { "感應電量占棒子的": 600 / (r + 6), "葉片平衡張角": v["葉片平衡張角"] > 84 ? undefined : deg(2 * asin(min(1, sqrt(k * qi * qi / Math.tan(x))))) }; }, { own: true, tol: 0.01 }],
   "parallel-plate-capacitor": [(V, d, A, k, p) => { const c = EPS0 * A * 1e-4 / (d * 1e-3) * (1 + (k - 1) * p / 100); return { "電容 C": c * 1e12, "電量 Q": c * V * 1e9, "板間電場 E": V / d, "儲存能量 U": c * V * V / 2 * 1e9 }; }],
   /* 電子偏轉：在板間用小步長走一次，看出板時偏了多少、往哪個方向飛 */
   "e-deflection": [(v, V) => {
@@ -315,7 +315,11 @@ const T = {
   "em-spectrum": [x => ({ "波長 λ": pow(10, x), "頻率 f = c / λ": 3e8 / pow(10, x), "光子能量 E = 1240 / λ(nm)": 1240 / (pow(10, x) * 1e9) })],
 
   /* ---------------- 近代物理 ---------------- */
-  "photoelectric": [f => { const k = H * f * 1e14 / E - 2.3; return { "最大動能 Kmax": abs(k) < 0.03 ? undefined : max(0, k), "底限頻率 f₀": 2.3 * E / H / 1e14 }; }, { tol: 0.01, floor: 0.01 }],
+  "photoelectric": [(f, intensity) => {
+    const k = H * f * 1e14 / E - 2.3, active = k > 0 && intensity > 0;
+    return { "最大動能 Kmax": active ? k : null, "底限頻率 f₀": 2.3 * E / H / 1e14,
+      "截止電壓 Vₛ": active ? k : null, "能量差 ΔE": k, "相對飽和電流": active ? intensity : 0 };
+  }, { tol: 0.01, floor: 0.01 }],
   "halflife": [t => ({ "10 秒後平均剩下": 144 * pow(2, -10 / t) })],
   "rutherford": [(Z, b) => { const K = 1.44 * 2 * Z / (2 * 5); return { "此粒子散射角": b > 0 ? 2 * deg(atan(K / b)) : 180, "最靠近原子核時相距": K + hypot(K, b) }; }, { tol: 0.02 }],
   "blackbody": [(t, r) => ({ "峰值波長": 2.8978e6 / t, "光度（太陽的）": r * r * pow(t / 5772, 4) })],
@@ -394,16 +398,19 @@ R.ok(Object.keys(T).length >= 185, Object.keys(T).length + " 個實驗對過帳�
 const image = ({ n, s }) => { const m = n("放大率 m"), t = s("成像"); return m == null ? undefined : /正立.*虛/.test(t) === (m > 0) && /放大/.test(t) === (abs(m) > 1.005) && /縮小/.test(t) === (abs(m) < 0.995); };
 const SAYS = {
   "lens": image, "mirror": image,
-  "friction": ({ s, say }) => /仍然靜止/.test(say) === /靜止/.test(s("狀態")),
+  "friction": ({ s, say }) => /靜止/.test(s("狀態")) ? /^木塊靜止.*靜摩擦力/.test(say) : /^滑動時受動摩擦力/.test(say),
   "wall-friction": ({ s, say }) => /撐得住/.test(say) === /靜止/.test(s("判讀結果")),
-  "incline-applied-force": ({ s, say }) => /^靜止/.test(say) === /靜止/.test(s("受力判讀")),
+  "incline-applied-force": ({ s, say }) => /^木塊靜止，所需靜摩擦力/.test(say) === /靜止/.test(s("受力判讀")),
   "stacked-block-friction": ({ s, say }) => /一起走/.test(say) === /不相對/.test(s("判讀結果")),
   "table-hanger": ({ n, say }) => /靜止/.test(say) === abs(n("系統加速度 a")) < 1e-6,
-  "two-rope-equilibrium": ({ n, p, say }) => /^平衡/.test(say) && abs(n("鉛直分量合計") - p("重物質量 m") * g) < 0.05,
-  "vertical-circle": ({ p, say }) => { const x = p("最低點速率 v₀") ** 2 / (g * p("半徑 r")); return x < 1.99 ? /來回擺/.test(say) : x > 2.01 && x < 4.9 ? /鬆脫/.test(say) : x > 5.1 ? /順利/.test(say) : undefined; },
+  "two-rope-equilibrium": ({ n, p, say }) => {
+    const sum=n("鉛直分量合計"),top=max(n("左繩張力 Tₗ"),n("右繩張力 Tᵣ"));
+    return abs(sum-p("重物質量 m")*g)<0.05 && (top>sum ? /^要維持平衡，張力較大/.test(say) : /^平衡時，兩條繩子/.test(say));
+  },
+  "vertical-circle": ({ p, say }) => { const x = p("最低點速率 v₀") ** 2 / (g * p("半徑 r")); return x < 1.99 ? /圓心等高處或更低處折返/.test(say) : x > 2.01 && x < 4.9 ? /鬆脫/.test(say) : x > 5.1 ? /順利/.test(say) : undefined; },
   "loop-track": ({ n, s, p }) => (p("釋放高度 h") < 2 * p("環半徑 R")) === /到不了/.test(s("最高點速度 v_頂")),
   "critical-angle": ({ n, say }) => /全反射/.test(say) === n("反射光占的比例") > 99.99 || /剛好/.test(say),
-  "photoelectric": ({ n, say }) => /沒有光電子/.test(say) === !(n("最大動能 Kmax") > 0),
+  "photoelectric": ({ n, p, say }) => /沒有光電子/.test(say) === (p("光強度")===0 || !(n("最大動能 Kmax") > 0)),
   "e-deflection": ({ n, say }) => /撞上/.test(say) === (n("板內偏轉量（向上為正）") == null),
   "skateboard-push": ({ n, s, p }) => (p("對方質量") > 60 ? /比較重.*慢/ : p("對方質量") < 60 ? /比較輕.*快/ : /一樣/).test(s("模型判讀")) && (n("對方速度") < n("A 同學（60 kg）的速度") - 1e-9) === p("對方質量") > 60
 };

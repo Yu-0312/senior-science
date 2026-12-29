@@ -30,7 +30,9 @@
   const sim = { status: "edit", t: 0, speed: 1, world: null, map: new Map(), snapshot: null, acc: 0, dirty: true, sampleAcc: 0 };
   const undoStack = [], redoStack = [];
   const wirePhase = new Map();
-  let rays = [], canvas, ctx, W = 0, H = 0, dpr = 1, lastFrame = 0, saveTimer = 0, inspectorKey = "";
+  let space = null, rays = [], canvas, ctx, W = 0, H = 0, dpr = 1, lastFrame = 0, saveTimer = 0, inspectorKey = "";
+  // 首次導覽和預覽只屬於介面，不寫入實驗、復原堆疊或分享連結。
+  let blankStarted = false, previewType = null;
 
   const X = x => (x - view.ox) * view.s, Y = y => (y - view.oy) * view.s;
   const WX = sx => sx / view.s + view.ox, WY = sy => sy / view.s + view.oy;
@@ -748,6 +750,8 @@
     ui.sel = id || null; ui.selWire = wire || null; inspectorKey = "";
   }
   function addItem(type, wx, wy, opts) {
+    // 畫到一半改選其他器材時，別把只有起點的連接件也寫進存檔或復原紀錄。
+    if (!opts?.silent && (ui.draw || ui.place?.drawing)) cancelPlace();
     const before = serialize();
     const it = newItem(type, snapV(wx), snapV(wy));
     const d = T[type];
@@ -972,11 +976,11 @@
     const P = ui.place, D = ui.draw;
     ui.place = null; ui.draw = null; ui.snap = null;
     if (P && P.kind === "end") {
-      if (P.drawing) { removeItem(P.it.id); setSel(null); ui.selEnd = null; }
+      if (P.drawing) { removeItem(P.it.id); setSel(null); ui.selEnd = null; updateEmpty(); }
       else Object.assign(P.it.ends[P.i], P.orig);
       sim.dirty = true; status("已取消。"); return true;
     }
-    if (P || D) { status("已取消。"); return true; }
+    if (P || D) { updateEmpty(); updatePreview(); status("已取消。"); return true; }
     return false;
   }
   function connectWire(a, b, before) {
@@ -1046,6 +1050,7 @@
   function startDraw(type) {
     cancelPlace();
     ui.draw = { type };
+    updateEmpty();
     setSel(null); ui.selEnd = null;
     showStage(); canvas.focus({ preventScroll: true });
     status("畫「" + T[type].name + "」：在實驗台上點一下放起點（點在吊鉤或物體上就會接住），再點一下放終點。Esc 或「取消擺放」可以取消。");
@@ -1082,7 +1087,7 @@
   }
 
   /* ============================== 器材盒 ============================== */
-  function drawIcon(cv, type) {
+  function drawIcon(cv, type, maxScale = 4.5) {
     const d = T[type], c = cv.getContext("2d"), w = cv.clientWidth || 88, h = cv.clientHeight || 52, r = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(w * r); cv.height = Math.round(h * r);
     c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
@@ -1093,7 +1098,7 @@
     else { const s = d.size(it); bw = Math.max(8, s.w); bh = Math.max(8, s.h); }
     let s;
     if (d.card) s = 1;
-    else s = Math.min((w - 12) / bw, (h - 10) / bh, 4.5);
+    else s = Math.min((w - 12) / bw, (h - 10) / bh, maxScale);
     const Vx = { s, X: x => w / 2 + (x - it.x) * s, Y: y => h / 2 + (y - it.y) * s, status: "edit", detail: false, t: 0, selected: false };
     c.save();
     if (d.card) { const k = Math.min((w - 6) / d.card.w, (h - 6) / d.card.h); c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-w / 2, -h / 2); }
@@ -1134,12 +1139,18 @@
       b.setAttribute("aria-selected", String(c.key === ui.cat));
       b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + c.icon + '"/></svg><span></span>';
       b.querySelector("span").textContent = c.name;
-      b.addEventListener("click", () => { ui.cat = c.key; buildPalette(); });
+      b.addEventListener("click", () => {
+        ui.cat = c.key;
+        buildPalette();
+        tabs.querySelector('[aria-selected="true"]').focus({ preventScroll: true });
+      });
       tabs.appendChild(b);
     });
     const tiles = $("#lab-tiles");
     tiles.innerHTML = "";
-    LAB.typeOrder.filter(t => T[t].cat === ui.cat).forEach(type => {
+    const types = LAB.typeOrder.filter(t => T[t].cat === ui.cat);
+    if (!types.includes(previewType)) previewType = types[0];
+    types.forEach(type => {
       const d = T[type];
       const b = document.createElement("button");
       b.type = "button"; b.className = "lab-tile"; b.title = d.name + "：" + d.desc;
@@ -1148,9 +1159,18 @@
       const sp = document.createElement("span"); sp.textContent = d.name; b.appendChild(sp);
       tiles.appendChild(b);
       requestAnimationFrame(() => drawIcon(cv, type));
+      const preview = () => {
+        if (previewType === type) return;
+        previewType = type;
+        updatePreview();
+      };
+      b.addEventListener("pointerenter", preview);
+      b.addEventListener("focus", preview);
       b.addEventListener("pointerdown", e => startPaletteDrag(e, type, cv));
-      b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addAtCenter(type); } });
+      // 實體指標由拖曳流程處理，鍵盤及輔助技術直接放到中央。
+      b.addEventListener("click", e => { if (e.detail === 0) addAtCenter(type); });
     });
+    updatePreview();
   }
   let centerBump = 0;
   // 手機版器材盒在實驗台下方：點了器材之後把實驗台捲回畫面裡，才看得到放上去的東西
@@ -1187,7 +1207,7 @@
       stage.classList.remove("is-drop");
       if (ghost) {
         ghost.remove();
-        if (overStage(ev.clientX, ev.clientY)) {
+        if (ev.type === "pointerup" && overStage(ev.clientX, ev.clientY)) {
           const r = canvas.getBoundingClientRect();
           addItem(type, WX(ev.clientX - r.left), Math.min(WORLD.floor + 30, WY(ev.clientY - r.top)));
         }
@@ -1255,6 +1275,23 @@
     stopwatch: "碼錶量的是模擬時間，慢動作（0.25×）時也準。",
     energy: "播放時看總能量是否守恆；加了摩擦或非彈性碰撞，總和會下降。"
   };
+  function updatePreview() {
+    const box = $("#lab-inspector .lab-preview");
+    if (!box) return;
+    const type = ui.draw ? ui.draw.type : previewType, d = T[type];
+    box.querySelector("h2").textContent = d.name;
+    box.querySelector(".desc").textContent = d.desc;
+    box.querySelector(".method").textContent = ui.draw ? "在實驗台上依序點出起點和終點。"
+      : DRAWABLE.includes(type) ? "點一下器材，再到實驗台依序點出兩端。"
+      : "點一下器材放到中央，或直接拖到想放的位置。";
+    box.querySelector(".tip").textContent = d.cat === "elec" ? "從一個接線柱拖到另一個，就能接上導線。"
+      : d.cat === "optics" ? "放上雷射或光源，光路會立即顯示。"
+      : type === "ruler" ? "拖動尺的兩端，對準要量的兩個位置。"
+      : d.cat === "mech" || type === "gauge" ? "選細繩、彈簧或測力計，再依序點兩端。點到物體或吊鉤就能接住。"
+      : type === "protractor" ? "將中心對準角的頂點，再把兩臂對準角的兩邊。"
+      : TIPS[type];
+    drawIcon(box.querySelector("canvas"), type, 9);
+  }
   function renderInspector() {
     const box = $("#lab-inspector");
     const it = byId(ui.sel), wire = ui.selWire && state.wires.find(w => w.id === ui.selWire);
@@ -1274,9 +1311,9 @@
       const acts = el("div", "lab-insp-actions", null, root);
       const del = el("button", "danger", "刪除導線", acts); del.type = "button"; del.addEventListener("click", deleteSelection);
     } else if (!it) {
-      el("h2", null, "實驗台", root);
-      el("p", "desc", state.items.length ? "點選實驗台上的器材，就能在這裡調整參數、看讀數。" : "從左邊的器材盒拖器材進來，或先開一個範例看看。", root);
       if (state.items.length) {
+        el("h2", null, "實驗台", root);
+        el("p", "desc", "點選實驗台上的器材，就能在這裡調整參數、看讀數。", root);
         el("div", "sec", "器材（" + state.items.length + "）", root);
         const ul = el("ul", "list", null, root);
         state.items.forEach(x => {
@@ -1284,11 +1321,17 @@
           b.addEventListener("click", () => { setSel(x.id); });
         });
       } else {
-        el("div", "sec", "範例", root);
-        const ul = el("ul", "list", null, root);
-        PRESETS.forEach(p => { const li = el("li", null, null, ul); const b = el("button", null, p.name, li); b.type = "button"; b.addEventListener("click", () => loadPreset(p)); });
+        const preview = el("div", "lab-preview", null, root);
+        el("div", "sec", "器材預覽", preview);
+        el("canvas", null, null, preview).setAttribute("aria-hidden", "true");
+        el("h2", null, null, preview);
+        el("p", "desc", null, preview);
+        el("p", "method", null, preview);
+        el("p", "tip", null, preview);
       }
-      const k = el("div", "keys", null, root);
+      const help = el("details", "lab-help", null, root);
+      el("summary", null, "操作說明", help);
+      const k = el("div", "keys", null, help);
       k.innerHTML = "<kbd>空白</kbd> 播放／暫停　<kbd>Delete</kbd> 刪除<br><kbd>R</kbd> 旋轉　<kbd>Ctrl</kbd>+<kbd>D</kbd> 複製<br><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原　滾輪／兩指 縮放<br>" +
         "細繩、彈簧：在器材盒點一下，再到實驗台點起點、點終點<br>點一下端點＝拿起，再點一下放下；靠近水平、鉛直會自動吸附（<kbd>Shift</kbd> 不吸附）<br>" +
         "方向鍵微調 1 cm（<kbd>Shift</kbd> 10、<kbd>Alt</kbd> 0.1）<br>拖空白處平移；播放時可以直接抓住物體甩動";
@@ -1315,6 +1358,7 @@
       if (TIPS[it.type]) el("p", "tip", TIPS[it.type], root);
     }
     box.innerHTML = ""; box.appendChild(root);
+    if (!state.items.length) updatePreview();
     updateReadouts();
   }
   // 直接輸入長度與方向：要剛好 50 cm 長、剛好 30° 的繩子，用打的比用拖的快
@@ -1481,13 +1525,14 @@
     } }
   ];
   function loadPreset(p) {
+    if (ui.draw || ui.place?.drawing) cancelPlace();
     const before = serialize();
     if (sim.status !== "edit") reset();
     ui.place = null; ui.draw = null; ui.snap = null; ui.selEnd = null;
     state.items = []; state.wires = []; state.seq = 1;
     p.build();
     pushUndo(before); setSel(null); changed();
-    closeMenus(); fit();
+    closeMenus(); fit(); canvas.focus({ preventScroll: true });
     status("已載入範例「" + p.name + "」：" + p.desc + "。按「播放」開始。");
   }
   function buildExamples() {
@@ -1502,7 +1547,12 @@
       });
     });
     const ea = $("#lab-empty-actions"); ea.innerHTML = "";
-    [0, 1, 3, 7, 9].forEach(i => { const b = document.createElement("button"); b.type = "button"; b.textContent = PRESETS[i].name; b.addEventListener("click", () => loadPreset(PRESETS[i])); ea.appendChild(b); });
+    [[0,"incline"], [1,"pendulum"], [3,"atwood"], [7,"resistors"], [9,"dispersion"]].forEach(([i,id]) => {
+      const b = document.createElement("button"); b.type = "button";
+      const pic = document.createElement("img"); pic.alt = ""; pic.src = window.PhysicsLabSite.artwork(id);
+      b.append(pic, document.createTextNode(PRESETS[i].name));
+      b.addEventListener("click", () => loadPreset(PRESETS[i])); ea.appendChild(b);
+    });
   }
 
   /* ============================== 介面雜項 ============================== */
@@ -1526,15 +1576,27 @@
     status(defaultStatus());
     inspectorKey = "";
   }
-  function updateEmpty() { $("#lab-empty").hidden = state.items.length > 0; }
+  function updateEmpty() {
+    $("#lab-stage").classList.toggle("is-empty", !state.items.length);
+    $("#lab-empty").hidden = blankStarted || !!(state.items.length || ui.draw || ui.place);
+  }
+  let menuOpener = null;
+  function setMenuVisible(menu, visible) {
+    menu.hidden = !visible;
+    document.querySelectorAll('[aria-controls="' + menu.id + '"]').forEach(b => b.setAttribute("aria-expanded", String(visible)));
+  }
   function closeMenus() {
-    ["#lab-examples", "#lab-file"].forEach(s => { const m = $(s); if (m && !m.hidden) { m.hidden = true; const btn = document.querySelector('[aria-controls="' + m.id + '"]'); if (btn) btn.setAttribute("aria-expanded", "false"); } });
+    document.querySelectorAll(".lab-pop:not([hidden])").forEach(menu => setMenuVisible(menu, false));
+    menuOpener = null;
   }
   function toggleMenu(btn, menu) {
     const open = menu.hidden;
     closeMenus();
-    menu.hidden = !open; btn.setAttribute("aria-expanded", String(open));
-    if (open) { const f = menu.querySelector("button"); if (f) f.focus(); }
+    if (!open) return;
+    menuOpener = btn;
+    setMenuVisible(menu, true);
+    const f = menu.querySelector("button");
+    if (f) f.focus();
   }
   function setTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
@@ -1601,8 +1663,9 @@
     render();
     $("#lab-time").textContent = "t = " + sim.t.toFixed(2) + " s";
     renderInspector();
+    space?.tick(now);
     const placing = !!(ui.place || ui.draw);
-    if (placing !== lastPlacing) { lastPlacing = placing; $("#lab-cancel").hidden = !placing; }
+    if (placing !== lastPlacing) { lastPlacing = placing; $("#lab-cancel").hidden = !placing; updateEmpty(); }
     requestAnimationFrame(loop);
   }
   function init() {
@@ -1631,6 +1694,15 @@
     $("#lab-zoom-in").addEventListener("click", () => zoomAt(1.25, W / 2, H / 2));
     $("#lab-zoom-out").addEventListener("click", () => zoomAt(0.8, W / 2, H / 2));
     $("#lab-examples-btn").addEventListener("click", e => toggleMenu(e.currentTarget, $("#lab-examples")));
+    $("#lab-all-examples").addEventListener("click", e => toggleMenu(e.currentTarget, $("#lab-examples")));
+    $("#lab-start-blank").addEventListener("click", () => {
+      blankStarted = true;
+      updateEmpty();
+      const first = $("#lab-tiles .lab-tile");
+      first.focus({ preventScroll: true });
+      first.scrollIntoView({ block: "nearest", inline: "nearest" });
+      status("從器材盒點選或拖入第一件器材。");
+    });
     $("#lab-file-btn").addEventListener("click", e => toggleMenu(e.currentTarget, $("#lab-file")));
     document.querySelectorAll("#lab-file [data-act]").forEach(b => b.addEventListener("click", () => fileAction(b.dataset.act)));
     $("#lab-import").addEventListener("change", e => {
@@ -1648,16 +1720,28 @@
     // 任何操作都把重畫迴圈叫醒（見 loop 上面的說明）
     ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "keydown", "keyup", "input", "change", "resize", "focus"].forEach(type =>
       window.addEventListener(type, wake, { capture: true, passive: true }));
-    document.addEventListener("pointerdown", e => { if (!e.target.closest(".lab-menu")) closeMenus(); });
+    document.addEventListener("pointerdown", e => { if (!e.target.closest(".lab-menu, #lab-all-examples")) closeMenus(); });
     document.addEventListener("keydown", e => {
+      if (space?.open) return;
       const tag = (e.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "select" || tag === "textarea") { if (e.key === "Escape") e.target.blur(); return; }
       const mod = e.ctrlKey || e.metaKey;
-      if (e.key === "Escape") { closeMenus(); cancelDrag(); if (!cancelPlace()) { setSel(null); ui.selEnd = null; } return; }
+      if (e.key === "Escape" && menuOpener) { menuOpener.focus(); closeMenus(); return; }
+      if (e.key === "Escape") { cancelDrag(); if (!cancelPlace()) { setSel(null); ui.selEnd = null; } return; }
+      if (menuOpener && e.target.closest(".lab-pop")) {
+        const items = [...e.target.closest(".lab-pop").querySelectorAll("button")];
+        const i = items.indexOf(e.target);
+        const dest = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
+        if (Number.isInteger(dest)) {
+          e.preventDefault();
+          items[(dest + items.length) % items.length].focus();
+        }
+        return;
+      }
       if (mod && (e.key === "z" || e.key === "Z")) { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
       if (mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); doRedo(); return; }
       if (mod && (e.key === "d" || e.key === "D")) { e.preventDefault(); duplicate(); return; }
-      if (tag === "button" && (e.key === " " || e.key === "Enter")) return;
+      if ((tag === "button" || tag === "summary") && (e.key === " " || e.key === "Enter")) return;
       if (e.key === " ") { e.preventDefault(); play(); return; }
       if (e.key === "Delete" || e.key === "Backspace") { if (ui.sel || ui.selWire) { e.preventDefault(); deleteSelection(); } return; }
       // 其餘單鍵快捷鍵不吃 Ctrl／⌘ 組合：以前 ⌘+R 重新整理會先把選到的元件轉 90° 並存檔，⌘+←（上一頁）會被拿去微調位置
@@ -1691,6 +1775,7 @@
       try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     }
     if (!loaded) { try { const s = localStorage.getItem(STORE_KEY); if (s) { load(s); loaded = true; } } catch (e) { state.items = []; state.wires = []; } }
+    space = LAB.makeSpace({ state, sim, ui, world: WORLD, endsOf, terms, termPos, getRays: () => rays, contentBounds, readoutsFor, play, stepOnce, reset });
     updateEmpty(); updateUndoButtons(); updateTransport(); fit();
     requestAnimationFrame(loop);
     window.PhysicsLabLabApp = { state, sim, view, ui, load, serialize, play, reset, loadPreset: i => loadPreset(PRESETS[i]), presets: PRESETS.map(p => p.name), addItem, fit };

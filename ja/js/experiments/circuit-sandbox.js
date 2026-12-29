@@ -30,42 +30,42 @@
     ];
     let pending = null;             // 已點選、等待配對的接線柱
     let burnt = false;              // 燈泡燒毀
-    let shortFlash = 0;
+    const names = {
+      "bat+": "電池 ＋", "bat−": "電池 −", swL: "スイッチ左", swR: "スイッチ右",
+      A1: "電流計 ＋", A2: "電流計 −", bulbL: "ソケット左", bulbR: "ソケット右",
+      V1: "電圧計 ＋", V2: "電圧計 −", rheoL: "巻線側", rheoR: "スライダー側"
+    };
 
     /* ---------------- 元件與接線柱（座標隨畫布寬度按比例排列） ---------------- */
     let T = {};                     // termId -> { x, y, comp }
     let GEO = {};                   // 每次繪圖重算的元件幾何
     function layout(W, H) {
-      // 手機的畫布矮：上下各留 128 的話，燈泡、電表、變阻器會擠成一堆
-      const low = H < 420, benchY = H - (low ? H * 0.24 : 128), topY = low ? H * 0.17 : 128;
-      GEO.bat = { x: low ? 0.04 * W : 0.10 * W + 6, y: benchY - 30, w: 78, h: 60 };
-      GEO.sw = { cx: 0.30 * W, baseY: benchY + 2, w: 64 };
-      GEO.ammeter = { cx: (low ? 0.48 : 0.46) * W, cy: benchY - 52, r: 30 };
-      GEO.bulb = { cx: (low ? 0.62 : 0.50) * W, cy: topY + 26, r: 22 };
-      GEO.rheo = { cx: 0.78 * W, baseY: benchY + 2, w: 96 };
-      GEO.voltmeter = { cx: 0.87 * W, cy: topY + 62, r: 30 };
-      T = {
-        "bat+": { x: GEO.bat.x, y: benchY, comp: "bat" },
-        "bat−": { x: GEO.bat.x + GEO.bat.w, y: benchY, comp: "bat" },
-        "swL": { x: GEO.sw.cx - GEO.sw.w / 2 + 7, y: benchY, comp: "sw" },
-        "swR": { x: GEO.sw.cx + GEO.sw.w / 2 - 7, y: benchY, comp: "sw" },
-        "A1": { x: GEO.ammeter.cx - GEO.ammeter.r * 0.72, y: benchY, comp: "ammeter" },
-        "A2": { x: GEO.ammeter.cx + GEO.ammeter.r * 0.72, y: benchY, comp: "ammeter" },
-        "bulbL": { x: GEO.bulb.cx - 18, y: topY + 34, comp: "bulb" },
-        "bulbR": { x: GEO.bulb.cx + 18, y: topY + 34, comp: "bulb" },
-        "rheoL": { x: GEO.rheo.cx - GEO.rheo.w / 2 + 8, y: benchY, comp: "rheo" },
-        "rheoR": { x: GEO.rheo.cx + GEO.rheo.w / 2 - 8, y: benchY, comp: "rheo" },
-        "V1": { x: GEO.voltmeter.cx - GEO.voltmeter.r * 0.72, y: topY + 96, comp: "volt" },
-        "V2": { x: GEO.voltmeter.cx + GEO.voltmeter.r * 0.72, y: topY + 96, comp: "volt" }
+      const top = H * .405, bottom = H * .774, left = W * .155, middle = W * .427, right = W * .732;
+      const bw = Math.min(74, W * .165), rw = Math.min(101, W * .205), r = 30;
+      GEO.bat = { x: left - bw / 2, y: bottom - 23, w: bw, h: 46 };
+      GEO.sw = { cx: left, baseY: top + 2, w: 64 };
+      GEO.ammeter = { cx: middle, cy: top - r * 1.12 - 4, r };
+      GEO.bulb = { cx: right, cy: top - 18, r: 21 };
+      GEO.rheo = { cx: middle, baseY: bottom + 2, w: rw };
+      GEO.voltmeter = { cx: right, cy: bottom - r * 1.12 - 4, r };
+      const posts = (x, y, d, comp, a, b) => {
+        T[a] = { x:x - d, y, comp };
+        T[b] = { x:x + d, y, comp };
       };
+      posts(left, bottom, bw / 2 + 1, "bat", "bat+", "bat−");
+      posts(left, top, 25, "sw", "swL", "swR");
+      posts(middle, top, r * .72, "ammeter", "A1", "A2");
+      posts(right, top, 23, "bulb", "bulbL", "bulbR");
+      posts(middle, bottom, rw / 2 - 8, "rheo", "rheoL", "rheoR");
+      posts(right, bottom, r * .72, "volt", "V1", "V2");
     }
 
     /* ---------------- 控制項 ---------------- */
     PL.ui.section(L.controls, "表示");
     PL.ui.chipGroup(L.controls, {
-      value: "physical",
+      value: "physical", viewOnly: true,
       options: [{ value: "physical", label: "実体図" }, { value: "schematic", label: "回路図" }],
-      onChange: v => { view = v; }
+      onChange: v => { view = v; draw(); }
     });
     PL.ui.section(L.controls, "部品のパラメータ");
     const sRheo = PL.ui.slider(L.controls, { label: "可変抵抗", min: 0.5, max: 20, step: 0.5, value: 6, unit: "Ω", digits: 1, onInput: v => { rheoR = v; draw(); } });
@@ -77,7 +77,7 @@
     let rst = null;
     const grip = PL.ui.handle(cv, { slider: sRheo, label: "可変抵抗器の接点（左右に動かして抵抗を変える）",
       onGrab: () => { rst = null; }, toValue: x => { if (!rst) rst = { x, v: sRheo.get() }; return rst.v + (x - rst.x) * 20 / (GEO.rheo.w - 12); } });
-    PL.ui.note(L.controls, "端子（銅色の小さな丸）を 2 つクリックするとつながります。選んだ端子をもう一度クリックすると取り消します。ナイフスイッチの本体をクリックすると開け閉めできます。");
+    PL.ui.note(L.controls, "端子を二つ選ぶと接続され、同じ組を再選択すると外れます。同じ端子をもう一度選ぶとキャンセルします。スイッチは中央を押して切り替えます。");
     const row = PL.ui.buttonRow(L.controls);
     PL.ui.button(row, "スイッチ S の開閉", () => { swClosed = !swClosed; draw(); });
     PL.ui.button(row, "お手本の配線", () => {
@@ -89,6 +89,31 @@
       draw();
     }, { primary: true });
     PL.ui.button(row, "配線をすべて消す", () => { wires = []; pending = null; burnt = false; draw(); });
+
+    PL.ui.button(row, "新しい豆電球", () => { burnt = false; draw(); });
+    // 純按鈕提供等價接線方式，鍵盤、觸控或旋轉 3D 模型時都能使用。
+    const panel = document.createElement("details"), title = document.createElement("summary");
+    title.textContent = "端子の接続と取り外し";
+    panel.appendChild(title); L.controls.appendChild(panel);
+    const pads = {};
+    const buttons = PL.ui.buttonRow(panel);
+    for (const [id, name] of Object.entries(names)) {
+      const b = PL.ui.button(buttons, name, () => select(id));
+      pads[id] = b;
+      b.addEventListener("focus", () => { focus = id; draw(); });
+      b.addEventListener("blur", () => { focus = null; draw(); });
+    }
+    let focus = null, patchKey = "";
+    const patch = PL.ui.note(panel, "");
+    patch.setAttribute("aria-live", "polite");
+    function describePatch() {
+      const key = (pending || "") + "|" + wires.map(w => w.a + ":" + w.b).join("|");
+      if (key === patchKey) return;
+      patchKey = key;
+      for (const [id,b] of Object.entries(pads)) b.setAttribute("aria-pressed", String(pending === id));
+      patch.textContent = (pending ? "選択中 " + names[pending] + "　" : "") +
+        (wires.map(w => names[w.a] + " ↔ " + names[w.b]).join("、") || "未接続");
+    }
 
     const rBat = PL.ui.readout(L.readouts, { label: "電池の電流", unit: "A" });
     const rA = PL.ui.readout(L.readouts, { label: "電流計の読み", unit: "A" });
@@ -105,7 +130,7 @@
         if (!idx.has(t)) { idx.set(t, ids.length); ids.push(t); }
       }));
       const n = ids.length;
-      const out = { V: {}, aI: 0, vV: 0, batI: 0, short: false, bulbP: 0 };
+      const out = { currents: [], aI: 0, vV: 0, batI: 0, short: false, bulbP: 0 };
       const zero = () => { rBat.set(0, 2); rA.set(0, 2); rV.set(0, 2); rP.set(0, 2); };
       if (n < 2) { zero(); return out; }
       const gnd = idx.has("bat−") ? "bat−" : ids[0];
@@ -173,7 +198,12 @@
       out.vV = (idx.has("V1") && idx.has("V2")) ? Math.abs(Vof("V1") - Vof("V2")) : 0;
       out.bulbP = (!burnt && idx.has("bulbL") && idx.has("bulbR")) ? Math.abs(cur("bulbL", "bulbR", BULB_R)) ** 2 * BULB_R : 0;
       out.batI = (idx.has("bat+") && idx.has("bat−")) ? Math.abs((E - (Vof("bat+") - Vof("bat−"))) / E_R) : 0;
-      out.short = out.batI > 10;
+      // 各導線流向按節點電位決定，不能讓微安級電壓表支路跑主電流。
+      out.currents = wires.map(w => cur(w.a, w.b, WIRE_R));
+      out.reverseA = idx.has("A1") && idx.has("A2") && Vof("A1") + 1e-5 < Vof("A2");
+      out.reverseV = idx.has("V1") && idx.has("V2") && Vof("V1") + 1e-4 < Vof("V2");
+      // 排除低電壓時未達 10 A 的漏報，以及只接正常變阻器時的誤報。
+      out.short = out.batI > 1e-4 && E / out.batI - E_R < .25;
       rBat.set(out.batI, 2); rA.set(out.aI, 3); rV.set(out.vV, 2); rP.set(out.bulbP, 2);
       return out;
     }
@@ -183,57 +213,69 @@
       const r = cv.canvas.getBoundingClientRect();
       return { x: (e.clientX - r.left) * (cv.W / r.width), y: (e.clientY - r.top) * (cv.H / r.height) };
     };
-    L.canvasWrap.addEventListener("pointerdown", e => {
-      const { x, y } = canvasPos(e);
-      layout(cv.W, cv.H);
-      // 點閘刀開關本體 → 開/合
-      if (Math.abs(x - GEO.sw.cx) < GEO.sw.w / 2 && Math.abs(y - (GEO.sw.baseY - 12)) < 22) {
-        swClosed = !swClosed; draw(); return;
-      }
-      // 點接線柱 → 接線
-      let hit = null;
-      Object.entries(T).forEach(([id, p]) => { if (Math.hypot(x - p.x, y - p.y) < 15) hit = id; });
-      if (!hit) { if (pending) { pending = null; draw(); } return; }
-      if (pending === hit) { pending = null; return; }        // 再點一次取消
-      if (pending) {
-        const dup = wires.some(w => (w.a === pending && w.b === hit) || (w.a === hit && w.b === pending));
-        if (!dup) wires.push({ a: pending, b: hit });
+    function select(hit) {
+      if (!hit || pending === hit) pending = null;
+      else if (pending) {
+        const i = wires.findIndex(w => (w.a === pending && w.b === hit) || (w.a === hit && w.b === pending));
+        if (i < 0) wires.push({ a: pending, b: hit }); else wires.splice(i, 1);
         pending = null;
       } else pending = hit;
-      draw();   // 暫停時也要立刻反映新的接線狀態
+      draw();
+    }
+    L.canvasWrap.addEventListener("pointerdown", e => {
+      if (e.target !== cv.canvas || e.button > 0) return;
+      const { x, y } = canvasPos(e);
+      layout(cv.W, cv.H);
+      // 刀座下的接線柱也必須可以接線。只在沒有命中接點時切換開關。
+      let hit = null, nearest = 16;
+      for (const [id, p] of Object.entries(T)) {
+        const d = Math.hypot(x - p.x, y - p.y);
+        if (d < nearest) { nearest = d; hit = id; }
+      }
+      if (hit) select(hit);
+      else if (Math.abs(x - GEO.sw.cx) < GEO.sw.w / 2 && Math.abs(y - (GEO.sw.baseY - 12)) < 22) {
+        swClosed = !swClosed; draw();
+      } else if (pending) select(null);
     });
 
-    /* ---------------- 繪圖 ---------------- */
-    function drawWiresPhysical(sol) {
-      wires.forEach(w => {
-        const a = T[w.a], b = T[w.b];
-        AP.cable(ctx, [{ x: a.x, y: a.y }, { x: b.x, y: b.y }], "rgb(186,54,48)", 3.4, 5);
-      });
-      // 電流動畫：沿每條導線跑點，速度正比於該導線電流（近似：全部用電池電流）
-      if (sol.batI > 0.02 && !sol.short) {
-        wires.forEach((w, wi) => {
-          const a = T[w.a], b = T[w.b];
-          const n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 46));
-          for (let i = 0; i < n; i++) {
-            const s2 = ((t * Math.min(2.5, sol.batI * 0.9) + i / n + wi * 0.37) % 1);
-            D.disc(ctx, a.x + (b.x - a.x) * s2, a.y + (b.y - a.y) * s2 + 0, 2.4, { fill: "#ffe9a8", glow: "rgba(255,233,168,0.55)", glowSize: 5 });
-          }
-        });
+    // 同一張佈線圖同時提供實物導線、電路圖與光點，分岔點只出現在端子。
+    function patchPath(a, b, index) {
+      if (T[a].y > T[b].y) return patchPath(b, a, index).reverse();
+      if (T[a].y === T[b].y && T[a].x > T[b].x) return patchPath(b, a, index).reverse();
+      const u = T[a], v = T[b], bottom = cv.H * .925, right = cv.W * .924;
+      const path = mst => [u,...mst.map(([x,y]) => ({x,y})),v];
+      if (a === "bulbR" && b === "bat−") return path([[right,u.y],[right,bottom],[v.x,bottom]]);
+      if (a === "swL" && b === "bat+") return path([[v.x,u.y]]);
+      if (a.startsWith("bulb") && b.startsWith("V")) {
+        const lane = GEO.bulb.cx + (a === "bulbL" ? -1 : 1) * 51;
+        return path([[u.x,u.y + 18],[lane,u.y + 18],[lane,v.y + 14],[v.x,v.y + 14]]);
       }
+      const cross = u.y !== v.y, long = v.x - u.x > cv.W * .212;
+      if (!cross && ((!long && u.comp !== v.comp) || (a === "A2" && b === "bulbL") || (a === "swR" && b === "A1"))) return [u,v];
+      const lane = (index % 4) * 6 + 15;
+      if (!cross) return path([[u.x,u.y + lane],[v.x,v.y + lane]]);
+      // 連接兩列時沿電表兩側走，不橫越錶盤。
+      const d = v.x < cv.W * .155 || b === "rheoL" || b === "V1" ? -1 : 1;
+      const x = PL.clamp(v.x + d * (24 + 5 * (index % 3)), 15, cv.W - 15);
+      return path([[u.x,u.y + lane],[x,u.y + lane],[x,v.y + 13],[v.x,v.y + 13]]);
     }
-    function drawWiresSchematic(sol) {
-      const ink = "rgba(34,42,54,0.92)";
-      const deg = {};
-      wires.forEach(w => { deg[w.a] = (deg[w.a] || 0) + 1; deg[w.b] = (deg[w.b] || 0) + 1; });
-      wires.forEach(w => {
-        const a = T[w.a], b = T[w.b];
-        const my = (a.y + b.y) / 2;
-        AP.symWire(ctx, [{ x: a.x, y: a.y }, { x: a.x, y: my }, { x: b.x, y: my }, { x: b.x, y: b.y }], ink);
+    const ink = "#25364a";
+    function rheoLabel() {
+      const wired = ["rheoL", "rheoR"].every(id => wires.some(w => w.a === id || w.b === id));
+      return PL.fmt(rheoR, 1) + " Ω" + (wired ? "" : " · 未接続");
+    }
+    function drawWires(sol, schematic) {
+      wires.forEach(({a,b},i) => {
+        const path = patchPath(a,b,i), current = sol.currents[i] || 0;
+        const wire = a === "bat−" || b === "bat−" || a === "V2" || b === "V2" ? "#394864" :
+          a === "V1" || b === "V1" ? "#3670c9" : "#b73632";
+        if (schematic) AP.symWire(ctx, path, ink);
+        else AP.cable(ctx, path, wire, 3.1, 0);
+        if (Math.abs(current) > .001) AP.flowDots(ctx, path, t, PL.clamp(current * 70, -180, 180), { gap:22, r:2.5, color:schematic ? "#d25e0f" : "#ffdc67" });
       });
-      Object.entries(deg).forEach(([id, d]) => { if (d > 1) AP.symJunction(ctx, T[id].x, T[id].y, ink); });
     }
     function drawComponents(sol) {
-      const live = sol.batI > 0.05 && !sol.short;
+      const tint = PL.col("text");
       // 電池組
       AP.battery(ctx, GEO.bat.x, GEO.bat.y, GEO.bat.w, GEO.bat.h);
       // 閘刀開關（斷路時閘刀翹起）
@@ -243,69 +285,86 @@
       AP.meter(ctx, GEO.voltmeter.cx, GEO.voltmeter.cy, GEO.voltmeter.r, PL.clamp(sol.vV / 10, 0, 1.04), "V", { max: 10 });      // 電池調得到 9 V，滿刻度要比它大
       // 燈泡
       const bright = burnt ? 0 : PL.clamp(sol.bulbP / BULB_P_MAX, 0, 1);
+      D.rect(ctx, GEO.bulb.cx - 26, GEO.bulb.cy + 14, 52, 18, { fill: "#565d6b", stroke: "#293648", r: 4 });
       AP.bulb(ctx, GEO.bulb.cx, GEO.bulb.cy, GEO.bulb.r, bright);
       // 可變電阻
-      AP.rheostat(ctx, GEO.rheo.cx, GEO.rheo.baseY, GEO.rheo.w, PL.clamp(rheoR / 20, 0, 1));
+      const rheo = AP.rheostat(ctx, GEO.rheo.cx, GEO.rheo.baseY, GEO.rheo.w, PL.clamp(rheoR / 20, 0, 1));
+      // 右端引出的接頭接在滑桿，不是瓷管的另一端。
+      const jack = T.rheoR, rod = rheo.posts.rodR;
+      AP.cable(ctx, [rod, { x:rod.x + 9,y:rod.y }, { x:rod.x + 9,y:jack.y }, jack], "#4476ae", 2, 0);
+      const tx = (str, x, y) => D.text(ctx, str, x, y, { color:tint, size:11, weight:"700", align:"center" });
+      tx(PL.fmt(sE.get(), 1) + " V", GEO.sw.cx, T["bat+"].y - 33);
+      tx(swClosed ? "S オン" : "S オフ", GEO.sw.cx, T.swL.y - (swClosed ? 30 : 43));
+      tx(rheoLabel(), GEO.rheo.cx, GEO.rheo.baseY - 56);
+      tx(PL.fmt(sol.aI, 2) + " A", GEO.ammeter.cx, T.A1.y + 20);
+      tx(PL.fmt(sol.vV, 2) + " V", GEO.voltmeter.cx, T.V1.y + 30);
+      tx(PL.fmt(sol.bulbP, 2) + " W", GEO.bulb.cx, T.bulbL.y - 48);
       // 接線進行中（已選一個接線柱）先收起把手，免得蓋住「已選…」提示、也不會搶點擊
       if (pending) grip.hide(); else grip.place(GEO.rheo.cx - GEO.rheo.w / 2 + 6 + (GEO.rheo.w - 12) * PL.clamp(rheoR / 20, 0, 1), GEO.rheo.baseY - 40);
-      // 接線柱
-      Object.entries(T).forEach(([id, p]) => {
-        const sel = pending === id;
-        D.disc(ctx, p.x, p.y, sel ? 6.5 : 4.2, { fill: sel ? PL.col("warn") : "rgb(198,164,96)", glow: sel ? PL.col("warn") : null, glowSize: sel ? 8 : 0 });
-        ctx.strokeStyle = sel ? "rgba(255,196,110,0.9)" : "rgba(24,30,40,0.7)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(p.x, p.y, sel ? 9 : 5.4, 0, TAU); ctx.stroke();
-      });
-      if (pending) {
-        const p = T[pending];
-        D.text(ctx, "選択中 " + pending + "。別の端子をクリック", p.x, p.y - 22, { color: PL.col("warn"), size: 10, align: "center", weight: "700" });
+    }
+    function drawPosts() {
+      for (const [id, p] of Object.entries(T)) {
+        const sel = pending === id, wired = wires.some(w => w.a === id || w.b === id);
+        D.disc(ctx, p.x, p.y, sel ? 7.2 : 5.8, { fill: sel ? PL.col("warn") : "#ba8841", stroke: "#4f422e", width: 1.4 });
+        D.disc(ctx, p.x, p.y, 2.6, { fill: wired ? "#fff6d2" : "#303940" });
+        if (sel || focus === id) D.ring(ctx, p.x, p.y, sel ? 11 : 13, sel ? PL.col("warn") : MC(), 2);
       }
     }
     function drawSchematicSymbols(sol) {
-      AP.symBattery(ctx, GEO.bat.x + GEO.bat.w / 2, GEO.bat.y + GEO.bat.h / 2, false, "rgba(34,42,54,0.92)");
-      AP.symSwitch(ctx, GEO.sw.cx, GEO.sw.baseY - 6, swClosed, false, "rgba(34,42,54,0.92)");
-      AP.symBulb(ctx, GEO.bulb.cx, GEO.bulb.cy, sol.bulbP > 0.2 && !burnt, "rgba(34,42,54,0.92)");
-      AP.symRheostat(ctx, GEO.rheo.cx, GEO.rheo.baseY - 22, false, "rgba(34,42,54,0.92)", rheoR + " Ω");
-      AP.symMeter(ctx, GEO.ammeter.cx, GEO.ammeter.cy, "A", null, "rgba(34,42,54,0.92)", MC());
-      AP.symMeter(ctx, GEO.voltmeter.cx, GEO.voltmeter.cy, "V", null, "rgba(34,42,54,0.92)", PL.col("accent-2"));
+      const x = GEO.sw.cx, y = T.swL.y, by = T["bat+"].y;
+      AP.symBattery(ctx, x, by, false, ink);
+      AP.symBulb(ctx, GEO.bulb.cx, y, sol.bulbP > .2 && !burnt, ink);
+      AP.symRheostat(ctx, GEO.rheo.cx, by, false, ink, rheoLabel());
+      AP.symMeter(ctx, GEO.ammeter.cx, y, "A", PL.fmt(sol.aI,2) + " A", ink, MC());
+      AP.symMeter(ctx, GEO.voltmeter.cx, by, "V", PL.fmt(sol.vV,2) + " V", ink, PL.col("accent-2"));
+      D.line(ctx, T.swL.x, y, T.swR.x - (swClosed ? 0 : 8), y - (swClosed ? 0 : 23), ink, 2.4);
+      D.text(ctx, "S", x, y - 25, { color: ink, size: 12, align: "center" });
+      D.text(ctx, "＋   " + PL.fmt(sE.get(), 1) + " V   −", x, by - 16, { color: ink, size: 11, align: "center" });
+      for (const [a,b,r] of [["bat+","bat−",9],["A1","A2",15],["bulbL","bulbR",15],["rheoL","rheoR",17],["V1","V2",15]]) {
+        const u = T[a], v = T[b], cx = (u.x + v.x) / 2;
+        D.line(ctx, u.x, u.y, cx - r, u.y, ink, 1.8);
+        D.line(ctx, v.x, v.y, cx + r, v.y, ink, 1.8);
+      }
     }
 
     function draw() {
       const { W, H } = cv; cv.clear(); D.bg(cv);
       layout(W, H);
       const sol = solve();
-      AP.circuitBoard(ctx, W, H, false);
-
-      if (view === "schematic") {
+      const schematic = view === "schematic";
+      AP.circuitBoard(ctx, W, H, schematic);
+      describePatch();
+      drawWires(sol, schematic);
+      if (schematic) {
         grip.hide();
-        drawWiresSchematic(sol);
         drawSchematicSymbols(sol);
-        D.text(ctx, "標準の回路図（記号は机の上の器具と同じ位置）", 16, 22, { color: PL.col("text-faint"), size: 10.5 });
-      } else {
-        drawWiresPhysical(sol);
-        drawComponents(sol);
-      }
+      } else drawComponents(sol);
+      drawPosts();
 
-      // 狀態訊息
-      let msg = null, tint = null;
-      if (sol.short) { msg = "ショート！" + PL.fmt(sol.batI, 1) + " A が電池に流れています。電池が熱くなり、こわれることもあります。すぐにこの線を外してください"; tint = PL.col("danger"); }
-      else if (burnt) { msg = "豆電球が切れました。「新しい豆電球」を押すと続けられます"; tint = PL.col("danger"); }
-      else if (sol.bulbP > BULB_P_MAX) { msg = "電力 " + PL.fmt(sol.bulbP, 1) + " W が定格の " + BULB_P_MAX + " W をこえ、フィラメントが切れました"; tint = PL.col("danger"); }
-      else if (sol.aI > A_MAX) { msg = "電流計が最大目盛りを超えました：" + A_MAX + " A。実物なら壊れる。先に可変抵抗を大きくしよう"; tint = PL.col("warn"); }
-      else if (!wires.length) { msg = "端子（銅色の小さな丸）を 2 つクリックすると配線できます"; tint = PL.col("text-dim"); }
-      if (msg) D.text(ctx, msg, W / 2, view === "schematic" ? 42 : 22, { color: tint, size: 12, align: "center", weight: "700" });
-      if (sol.short) shortFlash = 1;
+      let msg = "", tint = PL.col("danger");
+      if (pending) { msg = "選択中 " + names[pending] + "。別の端子をクリック"; tint = schematic ? ink : PL.col("warn"); }
+      else if (sol.short) msg = "短絡、電池の電流 " + PL.fmt(sol.batI, 2) + " A";
+      else if (burnt) msg = "豆電球が切れました。「新しい豆電球」を押すと続けられます";
+      else if (sol.bulbP > BULB_P_MAX) msg = "電球の消費電力が 9 W を超えています";
+      else if (sol.aI > A_MAX) msg = "電流計の最大目盛 1.5 A を超えています";
+      else if (sol.reverseA || sol.reverseV) msg = sol.reverseA ? "電流計が逆接続です。絶対値を表示中" : "電圧計が逆接続です。絶対値を表示中";
+      else {
+        tint = schematic ? ink : PL.col("text");
+        msg = !wires.length ? "端子（銅色の小さな丸）を 2 つクリックすると配線できます" : sol.batI < 5e-4 ? "主回路に電流が流れていません" :
+          "ε = " + PL.fmt(sE.get(),1) + " V    ·    I = " + PL.fmt(sol.batI,2) + " A";
+      }
+      D.text(ctx, msg, W / 2, 29, { color:tint, size:11.5, align:"center", weight:"700" });
 
       const clean = i => Math.abs(i) < 5e-4 ? 0 : i;             // 伏特計只分走幾微安，不要印成 4.57×10⁻⁶ A
       rBat.set(clean(sol.batI), 2); rA.set(clean(sol.aI), 3); rV.set(sol.vV, 2); rP.set(sol.bulbP, 2);
+      cv.state = { wires, currents: sol.currents, swClosed, pending, burnt, short: sol.short, t };
     }
 
-    /* 動畫：電流跑點 + 短路閃爍 */
+    /* 動畫：各支路依有號電流跑點 */
     let t = 0;
     const anim = PL.loop(dt => {
       if (dt) {
         t += dt;
-        if (shortFlash > 0) shortFlash = Math.max(0, shortFlash - dt);
         const sol = solve();
         if (sol.bulbP > BULB_P_MAX && !burnt) burnt = true;
       }

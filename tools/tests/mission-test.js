@@ -34,11 +34,27 @@ function inspect(base) {
         const s=fresh(m,v),won=()=>grade(m,s)==="won";trials++;
         assert(!won(),"empty proof");
         const rows=Array.from({length:total},(_,i)=>read(m,v,i));
+        const check=fresh(m,v);
+        check.reference=0;
+        assert.equal(L.compare(m,check,0),null,"cannot pin an unmeasured setting");
+        assert.equal(restore(m,check).reference,undefined);
+        record(check,0);
+        assert.equal(restore(m,check).reference,0);
+        assert.equal(L.compare(m,check,1).differences,null,"unmeasured difference");
+        if(K==="B"){
+          assert(!("z" in L.compare(m,check,1).base));
+          assert.equal(L.compare(m,check,1).base.j,0);
+        }
         const y=rows.map(r=>r.ys[0]);
         for(const r of rows){
           configs++;
           assert.equal(r.ys.length,m.y.length);
           assert(r.ys.every(Number.isFinite));
+          const preview=L.compare(m,check,r.k,true);
+          assert.equal(preview.changes.length,(r.i!==0?1:0)+(L.two(m)&&r.j!==0?1:0));
+          assert.deepEqual(preview.differences,r.values.map((n,i)=>L.format(+n-Number(rows[0].values[i]))));
+          if(r.k)record(check,r.k);
+          assert.deepEqual(L.compare(m,check,r.k),preview);
           assert(record(s,r.k));assert(!record(s,r.k));
           if (r.k===0)assert(!won(),"single reading");
         }
@@ -48,9 +64,26 @@ function inspect(base) {
           assert.deepEqual(valid,[v],"indistinguishable samples");
           s.pick=[v];
         }else if(K==="S"){
-          assert.equal(new Set(rows.map(r=>r.values[0])).size,total,"tied display");
-          s.pick=Array.from(s.rows).sort((a,b)=>y[b]-y[a]);assert(!won(),"inverted order");
-          s.pick.reverse();
+          const plan=m.scenarios[v];
+          const sorted=Array.from(s.rows).sort((a,b)=>y[a]-y[b]);
+          const legacy=restore(m,{v,rows:s.rows,pick:sorted,done:true});
+          assert(!legacy.done && !won(),"a sorted calibration list cannot solve the prediction");
+          assert.deepEqual(Array.from(legacy.order),sorted);
+          assert(!restore(m,{v,rows:s.rows,pick:sorted.slice().reverse(),done:true}).order);
+          const find=(i,settings)=>{
+            if(i===plan.axes.length){
+              s.settings=settings;
+              if(won())valid.push(settings);
+            }else for(let k=0;k<plan.axes[i].steps.length;k++)find(i+1,settings.concat(k));
+          };
+          find(0,[]);
+          assert(valid.length,"no attainable prediction");
+          s.settings=valid[0];
+          s.rows.splice(2);
+          assert(won(),"two calibration measurements suffice");
+          assert(!restore(m,{...s,rows:[s.rows[0]],done:true}).done,"one calibration");
+          assert(!restore(m,{...s,settings:s.settings.concat(0),done:true}).done);
+          assert(!restore(m,{...s,settings:s.settings.map(String),done:true}).done);
         }else if(K==="T"||K==="P"){
           for(let i=0;i<total;i++)for(let j=0;j<i;j++){
             s.pick=[i,j];if(won())proofs.push([i,j]);
@@ -73,7 +106,7 @@ function inspect(base) {
         assert(restore(m,JSON.parse(JSON.stringify(s))).done,"cannot resume");
         assert(!restore(m,{v,done:true,rows:[-1,"3",NaN],pick:[null],cursor:Infinity}).done);
         assert(!record(s,0),"edits after verification");
-        summary.push([id,K,v,...rows.map(r=>r.values.join("/")),s.cursor,s.pick.join(",")]);
+        summary.push([id,K,v,...rows.map(r=>r.values.join("/")),s.cursor,s.pick.join(","),s.settings?.join(",")]);
         if(!v)proof[id]={cursor:s.cursor,pick:s.pick,valid,proofs:proofs.length};
       }
     }catch(e){console.error(id,e.message.slice(0,140));fail++;}

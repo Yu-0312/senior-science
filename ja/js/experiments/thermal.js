@@ -15,20 +15,23 @@
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66, undefined, { minH: 250 });
     const boxH = 64;
-    let bob = 0, push = 0, pushV = 0, held = false, geo = null;
+    let push = 0, pushV = 0, held = false, geo = null, firstRelease = true;
     function reset() { push = pushV = 0; held = false; }
-    const sObj = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0, onInput: reset });
-    const sFl = PL.ui.slider(L.controls, { label: "流体の密度 ρ_流体", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0, onInput: reset });
-    PL.ui.note(L.controls, "浮いている物体の沈んだ部分の割合は、物体と流体の密度の比に等しくなります。密度が等しければ、完全に浸かった物体は液中のどの深さでも静止できます。底まで沈むのは密度比が 1 を超えるときです。");
+    function resetRelease() { reset(); firstRelease = true; }
+    const sObj = PL.ui.slider(L.controls, { label: "物体の密度 ρ_物体", min: 200, max: 2000, step: 50, value: 600, unit: "kg/m³", digits: 0, onInput: reset, onReset: resetRelease });
+    const sFl = PL.ui.slider(L.controls, { label: "流体の密度 ρ_流体", min: 500, max: 1400, step: 50, value: 1000, unit: "kg/m³", digits: 0, onInput: reset, onReset: resetRelease });
+    PL.ui.note(L.controls, "初回再生では液面から物体を放します。ドラッグでも深さを変えられます。浮いているときに沈む体積の割合は物体と液体の密度比に等しくなります。密度が等しければ液中にとどまり、比が 1 を超えると底に沈みます。");
     const rState = PL.ui.readout(L.readouts, { label: "状態" });
     const rSub = PL.ui.readout(L.readouts, { label: "沈んでいる割合", unit: "%" });
     const rFb = PL.ui.readout(L.readouts, { label: "浮力 / 重力" });
     // 抓木塊往下壓（或往上提）再放手：漂浮的會上下晃回平衡吃水線，下沉的會落回槽底
     const grip = PL.ui.handle(cv, { label: "物体（押し下げたり持ち上げたりしてはなす）",
-      onDrag: (x, y) => { held = true; pushV = 0; push = PL.clamp(y - geo.grabY, geo.lo, geo.hi); draw(); },
+      onDrag: (x, y) => { firstRelease = false; held = true; pushV = 0; push = PL.clamp(y - geo.grabY, geo.lo, geo.hi); draw(); },
       onRelease: () => { held = false; if (!anim.running) anim.start(); } });
     function settle(dt) {
       if (held || !dt || !geo) return;
+      // 進場停格先展示平衡位置，第一次播放以底面剛碰到液面為初始條件。
+      if (firstRelease) { firstRelease = false; push = -geo.sub * boxH; }
       // 浮力取決於當下排水體積。等密度且完全沒入時沒有恢復力，放手後能停在任意深度。
       const ratio = sObj.get() / sFl.get();
       while (dt > 0) {
@@ -44,28 +47,63 @@
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const ro = sObj.get(), rf = sFl.get(), ratio = ro / rf, floats = ratio < 1;
       const AP = PL.apparatus;
-      const surf = 96 + (floats ? bob : 0), tankL = Math.round(W * 0.21), tankR = Math.round(W * 0.79), bottom = H - 30;
+      const surf=96,tankL=W*.066,tankR=W*.64, bottom = H - 30;
       // 玻璃水槽：水面、杯壁與刻度都畫出來，「沒入多少」才量得出來
-      AP.benchTop(ctx, W, H, bottom - 2);
-      AP.beaker(ctx, (tankL + tankR) / 2, bottom, tankR - tankL, bottom - 70, (bottom - surf) / (bottom - 70));
-      const boxW = 84, cx = W / 2;
+      AP.labRoom(ctx,W,H,bottom);
+      AP.beaker(ctx, (tankL + tankR) / 2, bottom, tankR - tankL, bottom - 70, (bottom-surf)/(bottom-70),rf<850?"#d7b768":rf>1150?"#458eba":"#75bbd0");
+      const boxW=84,cx=(tankL+tankR)/2;
       const rest = floats ? surf - boxH * (1 - ratio) : ratio === 1 ? (surf + bottom - boxH) / 2 : bottom - boxH;
       geo = { grabY: rest + boxH - 12, lo: surf - boxH - 30 - rest, hi: bottom - boxH - rest,
         sub: floats ? ratio : (rest + boxH - surf) / boxH };
       push = PL.clamp(push, geo.lo, geo.hi);
       const topY = rest + push, sub = PL.clamp(geo.sub + push / boxH, 0, 1);
       grip.place(cx, topY + boxH - 12);
-      AP.woodBlock(ctx, cx, topY + boxH, boxW, boxH, 0);
-      D.text(ctx, ro + "", cx, topY + boxH / 2 + 4, { color: "#2b1f10", size: 12, align: "center", weight: "700" });
-      // 力向量
-      const midX = cx, wY = topY + boxH / 2;
-      const fb = sub / ratio, unit = 42 / Math.max(1, fb);
-      D.arrow(ctx, midX - 26, wY, midX - 26, wY + unit, { color: PL.col("warn"), width: 2.4, label: "重力" });
-      D.arrow(ctx, midX + 26, wY, midX + 26, wY - unit * fb, { color: PL.col("accent-2"), width: 2.4, label: "浮力" });
+      if(ro<790)AP.woodBlock(ctx,cx,topY+boxH,boxW,boxH,0);
+      else AP.steel(ctx,cx-boxW/2,topY,boxW,boxH,ro>1100?-40:10);
+      for(let i=1;i<10;i++){
+        const y=topY+i*boxH/10;
+        D.line(ctx,cx-boxW/2+3,y,cx-boxW/2+(i===5?20:12),y,"#fff",1.3);
+      }
+      if(sub>0){
+        const y=topY+boxH*(1-sub);
+        D.rect(ctx,cx-boxW/2,y,boxW,boxH*sub,{fill:"rgba(40,135,215,.32)"});
+        D.line(ctx,cx-boxW*.62,y,cx+boxW*.62,y,"#9ae5ff",1.8);
+      }
+      // 所有力用同一比例尺。槽底上的方塊仍要能完整畫出向下的重力。
+      const wY=topY+boxH/2,fb=sub/ratio,unit=(boxH/2-4)/Math.max(1,fb);
+      const supported=!held&&ratio>1&&Math.abs(push-geo.hi)<.01;
+      cv.state={topY,boxH,surf,bottom,sub,fb,held,supported};
+      const vector=(x,y,m,label,color,side,captionY)=>{
+        if(Math.abs(m)<.003)return;
+        const tip=y+unit*m;
+        const edge=cx+side*(boxW/2+9);
+        const width=D.labelWidth(ctx,label,11,"700")+10;
+        const cy=PL.clamp(captionY,13,bottom-12);
+        D.line(ctx,x,tip,edge,cy,color,1.3,[3,2]);
+        D.arrow(ctx,x,y,x,tip,{color,width:2.8,head:7});
+        D.rect(ctx,edge+(side<0?-width:0),cy-10,width,20,{fill:PL.col("panel-solid"),r:5});
+        D.text(ctx,label,edge+side*width/2,cy,{size:11,weight:"600",color,align:"center",baseline:"middle"});
+      };
+      vector(cx-22,wY,1,"重力",PL.col("warn"),-1,wY+unit);
+      vector(cx+23,topY+boxH*(1-sub/2),-fb,"浮力",PL.col("accent-2"),1,topY+5);
+      if(supported)vector(cx,bottom,fb-1,"垂直抗力",PL.col("ok"),1,bottom-13);
+      else if(held)vector(cx,fb>1?topY:topY+boxH,fb-1,"手の力",MC(),fb>1?-1:1,topY+(fb>1?8:51));
+      const right=W*.813, y0=H*.38, base=bottom-13, w=Math.min(71,W*.125),h=base-y0;
+      AP.steel(ctx,right-w*.72,base,w*1.44,13,-24);
+      AP.beaker(ctx,right,base,w,h,sub,"#64c1eb");
+      for(let i=0;i<=10;i++){
+        const y=base-i*h/10;
+        D.line(ctx,right+w/2-4,y,right+w/2-(i%5?10:17),y,PL.col("text-dim"),1.2);
+      }
+      const text=(q,x,y,color=PL.col("text"))=>D.text(ctx,q,x,y,{size:11,align:"center",color,weight:"700"});
+      text("排除した体積の割合",right,y0-44);
+      text(PL.fmt(sub*100,1)+"%",right,y0-19,PL.col("accent-2"));
+      text("ρ "+ro+" kg/m³",cx,H-9);
+      text("流体 "+rf+" kg/m³",right,22);
       rState.set(held ? "手で保持" : fb > 1 ? "浮上" : fb < 1 ? "沈む" : floats ? "浮く" : "液中で静止");
       rSub.set(sub * 100, 0); rFb.set(fb === 1 ? "つり合い" : PL.fmt(fb, 2));
     }
-    const anim = PL.loop((dt, t) => { bob = Math.sin(t * 1.6) * 3; settle(dt); draw(); });
+    const anim = PL.loop((dt, t) => { settle(dt); draw(); });
     cv.onResize(draw); anim.start();
     return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
@@ -86,18 +124,12 @@
     const rVd = PL.ui.readout(L.readouts, { label: "押しのけた液体の体積", unit: "cm³" });
     const chart = PL.ui.chart(PL.ui.charts(root), { title: "ばねばかりの値と沈めた割合", cap: "物体が全部沈むまでは、押しのける水が増えるので浮力が増え、ばねばかりの値は直線的に下がります。全部沈むと値は変わらなくなります。" });
     function data() {
-      const rho = sRho.get(), volCm = sVol.get(), frac = sSub.get() / 100, rhoL = Number(sFluid.get()), vol = volCm * 1e-6;
+      const rho = sRho.get(), volCm = sVol.get(), rhoL=Number(sFluid.get()),frac=Math.min(sSub.get()/100,rho/rhoL), vol = volCm * 1e-6;
       const W = rho * vol * 9.8, Fb = rhoL * vol * frac * 9.8;
-      return { rho, volCm, frac, rhoL, W, Fb: Math.min(Fb, W), T: Math.max(0, W - Fb) };
+      return { rho, volCm, frac, rhoL, W, Fb: Math.min(Fb, W), T:frac===rho/rhoL?0:Math.max(0,W-Fb) };
     }
-    /*
-     * 彈簧秤的指針不是瞬間跳到新讀數：金屬塊掛在彈簧上是一個彈簧–質量系統，
-     * 浮力一改變就上下振動，再由阻力慢慢消耗掉，最後指針停在 T = W − F_b（讀數仍以此式為準）。
-     * 阻尼隨浸入比例變大——在空氣中幾乎只靠空氣阻力，泡進液體裡黏滯阻力大得多，晃兩下就停。
-     * t = 0 時手還托著金屬塊、彈簧沒有伸長（讀數 0）；按播放才放手。
-     */
-    let xr = 0, vr = 0;                      // 指針目前指的拉力（N）與其變化率
-    const KPX = 1.2;                          // 每 1 N 拉力，彈簧多伸長幾 px（掛鉤下的細繩跟著變長）
+    // 靜止時呈現平衡示值。播放時從稍托高的位置釋放，指針依阻尼收斂。
+    let xr=0,vr=0;
     let geo = null;
     const clock = PL.motion.clock(dt => draw(dt));
     const grip = PL.ui.handle(cv, { slider: sSub, label: "金属のかたまり（上下に引いて沈める割合を変える）",
@@ -106,39 +138,58 @@
       const { ctx, W, H } = cv, s = data(); cv.clear(); D.bg(cv);
       const AP = PL.apparatus;
       const fresh = clock.t === 0 && !clock.running;
-      if (fresh) { xr = 0; vr = 0; }
+      if(fresh){xr=s.T;vr=0;}
       else if (dt > 0) {
-        const om = 9, ze = 0.07 + 0.35 * s.frac;
+        if(clock.t<=dt+1e-8){xr=.7*s.T;vr=0;}
+        const om=9,ze = 0.07 + 0.35 * s.frac;
         let left = Math.min(dt, 0.1);
         while (left > 1e-6) { const h = Math.min(left, 1 / 240); vr += (-om * om * (xr - s.T) - 2 * ze * om * vr) * h; xr += vr * h; left -= h; }
       } else if (!clock.running) { xr = s.T; vr = 0; }
       /* 矮畫面時整組縮小、水面往下移，彈簧秤才掛得在鐵架橫桿底下 */
-      const k = PL.clamp(H / 400, 0.6, 1), boxW = 72 * k, boxH = 56 * k;
-      const tankL = W * 0.45, tankR = W - 36, surface = Math.max(H * 0.5, 113 + boxH), floor = H - 28;
+      const k=PL.clamp(H/407,.54,1)*Math.cbrt(s.volCm/800),boxW=76*k,boxH=59*k;
+      const tankL = W * 0.45, tankR = W - 36, surface=Math.max(H*.56,117+boxH), floor = H - 28;
       AP.benchTop(ctx, W, H, floor - 2);
       AP.beaker(ctx, (tankL + tankR) / 2, floor, tankR - tankL, floor - surface + 26,
         (floor - surface) / (floor - surface + 26));
-      D.text(ctx, s.rhoL + " kg/m³", tankL + 12, surface + 19, { color: PL.col("accent-2"), size: 11 });
+
       const topEq = surface - boxH * (1 - s.frac), cx = (tankL + tankR) / 2;
-      // 拉力超過 20 N 時指針已到底，延伸量也一併封頂，才不會把金屬塊拉出畫面
-      const ext = v => PL.clamp(v, 0, 20) * KPX, bob = ext(xr) - ext(s.T), top = topEq + bob;
+      // 依空氣中的重量選擇量程，為剛放手時指針的擺動預留餘量。
+      const capacity=Math.max(20,10*Math.ceil(1.4*s.W/10)),ext=v=>24*PL.clamp(v/capacity,0,1),bob=ext(xr)-ext(s.T),top=topEq+bob;
+      cv.state={xr,boxH,bob,capacity,effective:s.frac,loose:s.T===0};
       /* 鐵架吊著彈簧秤，彈簧秤下掛金屬塊：浸得越深，整組跟著放低 */
-      const len = PL.clamp(surface - boxH - 83 - ext(20), 30, Math.max(60, H * 0.16)), scaleTop = topEq - 18 - ext(s.T) - 21 - len;
+      const len = PL.clamp(surface - boxH - 83 - 24, 30, Math.max(60, H * 0.16)), scaleTop = topEq - 18 - ext(s.T) - 21 - len;
       AP.standRod(ctx, tankL - 40, floor, 14);
       AP.crossArm(ctx, tankL - 40, 24, cx);
       AP.cord(ctx, cx, 33, cx, scaleTop - 11);
-      const hook = AP.springScaleV(ctx, cx, scaleTop, len, PL.clamp(xr / 20, 0, 1), PL.fmt(Math.max(0, xr), 2) + " N");
-      AP.cord(ctx, cx, hook.y, cx, top);
-      AP.massBlock(ctx, cx, top + boxH, boxW, boxH, { color: "#8d97a6", label: "金属のかたまり", noShadow: true });
+      const hook = AP.springScaleV(ctx, cx, scaleTop, len, PL.clamp(xr/capacity,0,1), PL.fmt(Math.max(0, xr), 2) + " N");
+      if(s.T===0) AP.cable(ctx,[{x:cx,y:hook.y},{x:cx+9,y:(hook.y+top)/2},{x:cx,y:top}],"#738598",1.7,0);
+      else AP.cord(ctx,cx,hook.y,cx,top);
+      AP.massBlock(ctx, cx, top + boxH, boxW, boxH, { color: "#8d97a6", noShadow: true });
       geo = { surface, boxH, bob };
-      // 把手放在金屬塊底緣中央，不蓋住中間的標籤與兩側的力箭頭
       grip.place(cx, top + boxH - 6);
       const mid = top + boxH / 2;
-      D.arrow(ctx, cx - boxW * 0.44, mid, cx - boxW * 0.44, mid + 42, { color: PL.col("warn"), width: 2.2, label: "W" });
-      D.arrow(ctx, cx + boxW * 0.44, mid, cx + boxW * 0.44, mid - 42 * (s.Fb / Math.max(s.W, 0.01)), { color: PL.col("accent-2"), width: 2.2, label: "F_b" });
-      D.arrow(ctx, cx, top, cx, top - 34 * (s.T / Math.max(s.W, 0.01)), { color: MC(), width: 2, label: "T" });
-      D.text(ctx, "沈めた割合 " + PL.fmt(s.frac * 100, 0) + "%", cx, floor - 9, { color: PL.col("text-dim"), size: 11, align: "center" });
-      if (fresh) { D.text(ctx, "手で金属のかたまりを支えている。", 12, 30, { color: PL.col("text-dim"), size: 11 }); D.text(ctx, "再生を押すとはなす", 12, 46, { color: PL.col("text-dim"), size: 11 }); }
+      // 水線會穿過半浸的物體。把說明引到吊架旁，依語系量字，讓刻度和受力方向清楚可見。
+      const name="金属のかたまり",room=cx-(tankL-40)-34;
+      const width=Math.min(room,D.labelWidth(ctx,name,11,"700")+14);
+      const edge=cx-21,cy=surface-boxH-16;
+      D.line(ctx,edge-8,cy+9,cx-boxW/2,top+3,PL.col("text-dim"),1.3);
+      D.rect(ctx,edge-width,cy-10,width,20,{fill:PL.col("panel-solid"),stroke:PL.col("border"),width:1,r:4});
+      D.text(ctx,name,edge-width/2,cy,{size:11,weight:"700",align:"center",baseline:"middle",maxWidth:width-8,color:PL.col("text")});
+      if(top<surface&&s.frac>0)D.line(ctx,cx-boxW*.65,surface,cx+boxW*.65,surface,"#9dedff",2);
+      const unit=Math.max(10,Math.min(36,floor-26-mid)),buoyTip=mid-unit*s.Fb/s.W;
+      D.arrow(ctx,cx-boxW*.44,mid,cx-boxW*.44,mid+unit,{color:PL.col("warn"),width:2.2,label:"W",lx:-20,ly:Math.abs(mid+unit-surface)<16?16:-3});
+      D.arrow(ctx,cx+boxW*.44,mid,cx+boxW*.44,buoyTip,{color:PL.col("accent-2"),width:2.2,label:"F_b",lx:10,ly:Math.min(-7,surface-buoyTip-10)});
+      if(s.T>0)D.arrow(ctx,cx,top,cx,top-unit*s.T/s.W,{color:MC(),width:2,label:"T",lx:9});
+      const label=(text,x,y,color=PL.col("text"))=>D.text(ctx,text,x,y,{align:"center",size:11,color,weight:"700"});
+      label(s.T===0?"糸がたるみ、自然に浮く":"沈めた割合 "+PL.fmt(s.frac*100,0)+"%",cx,floor-10);
+      const x=W*.17,w=W*.26;
+      for(const [i,[name,val,color]] of [["空気中",s.W,"#ffce68"],["安定時の値",s.T,"#ff969a"],["体重計の値を下げる",s.Fb,"#88d3ff"]].entries()){
+        const y=H*(.14+.211*i);
+        label(name,x,y);
+        AP.lcd(ctx,x-w/2,y+8,w,24,PL.fmt(val,2)+" N",{color,align:"center"});
+      }
+      label(s.rhoL+" kg/m³",x,H*.829);
+      label(PL.fmt(s.volCm*s.frac,0)+" cm³",x,H*.75,PL.col("accent-2"));
       rW.set(s.W, 2); rT.set(s.T, 2); rFb.set(s.Fb, 2); rVd.set(s.volCm * s.frac, 0);
       chart.clear();
       const g = PL.graph(chart, { x: 42, y: 16, w: chart.W - 58, h: chart.H - 40 }, { x0: 0, x1: 100, y0: 0, y1: Math.max(1, s.W * 1.15) });
@@ -154,7 +205,8 @@
   PL.register("bernoulli", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.6);
-    const rho = 1000; let parts = [];
+    const rho=1000,parts=[];
+    let flux=0;
     const sV = PL.ui.slider(L.controls, { label: "入口の流れの速さ v₁", min: 1, max: 6, step: 0.5, value: 3, unit: "m/s", digits: 1 });
     const sN = PL.ui.slider(L.controls, { label: "細い管のしぼり具合", min: 1.5, max: 4, step: 0.1, value: 2.5, unit: "×", digits: 1 });
     const rV2 = PL.ui.readout(L.readouts, { label: "細い管の流れの速さ v₂", unit: "m/s" });
@@ -168,10 +220,24 @@
     // 抓窄管下緣上下拖：管子捏得越細，收縮比越大、流速越快、壓力計水柱越低（上緣接著壓力計，所以抓下緣）
     let midYg = 0;
     const grip = PL.ui.handle(cv, { slider: sN, label: "細い管の壁（上下に引いてしぼり具合を変える）", toValue: (x, y) => 46 / Math.max(1, y - midYg) });
-    for (let i = 0; i < 70; i++) parts.push({ x: Math.random(), y: Math.random() * 2 - 1 });
+    // 穿過每個截面的體積流率相同。把粒子等距放在累計體積軸上，再反推橫坐標。
+    for(let i=0;i<74;i++) parts.push({x:0,y:((i*.618034)%1-.5)*1.86});
+    function position(q,f){
+      const a=f*.32/Math.PI;
+      const volume=q*(1-2*a);
+      if(volume<.34)return volume;
+      if(volume>.66-2*a)return volume+2*a;
+      let lo=.34,hi=.66;
+      for(let i=0;i<16;i++){
+        const x=(lo+hi)*.5;
+        if(x-a*(1-Math.cos(Math.PI*(x-.34)/.32))<volume)lo=x;
+        else hi=x;
+      }
+      return (lo+hi)/2;
+    }
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const midY = H * 0.5, x0 = 30, x1 = W - 30, PW = x1 - x0;
+      const midY=H*.537, x0 = 30, x1 = W - 30, PW = x1 - x0;
       const AP = PL.apparatus;
       /* 文氏管：透明玻璃管裡流著水，上面接三支壓力計玻璃管 */
       AP.benchTop(ctx, W, H, H - 24);
@@ -189,11 +255,26 @@
       PL.theme.note(ctx, "#4f93c4", x0, midY - 46, PW, 92);
       // 粒子
       const v1 = sV.get(), A1 = 46;
-      parts.forEach(p => {
+      cv.state = { parts };
+      parts.forEach((p,i)=>{
+        p.x=position((flux+(i+.5)/parts.length)%1,1-1/sN.get());
         const h = shape(p.x * PW, PW), v = v1 * A1 / h;
         D.disc(ctx, x0 + p.x * PW, midY + p.y * (h - 6), 2.2, { fill: "rgba(235,248,255,0.9)" });
       });
       // 壓力管（越窄壓力越低）
+      for(const j of [-.65,.65]){
+        ctx.save();ctx.beginPath();
+        for(let i=0;i<=86;i++){
+          const x=i*PW/86,y=midY+j*shape(x,PW);
+          if(i)ctx.lineTo(x0+x,y);else ctx.moveTo(x0,y);
+        }
+        ctx.strokeStyle="rgba(190,238,255,.57)";ctx.lineWidth=1.4;ctx.stroke();ctx.restore();
+      }
+      for(const u of [.18,.5,.82]){
+        const x=x0+u*PW, v=v1*A1/shape(u*PW,PW), half=1.6*v+5;
+        D.arrow(ctx,x-half,midY,x+half,midY,{color:PL.col("warn"),head:7,width:2.6});
+        D.text(ctx,"v"+(u===.5?"₂":u<.5?"₁":"₃")+" "+PL.fmt(v,2)+" m/s",x,midY+70,{align:"center",size:11,weight:"700",color:PL.col("text")});
+      }
       const gauge = (t, label) => {
         const x = x0 + PW * t, h = shape(PW * t, PW), v = v1 * A1 / h; const P = 0.5 * rho * (v1 * v1 - v * v);
         /* 壓力越低，水柱越矮。壓力差從 600 Pa 到 27 萬 Pa，照比例畫不下，所以壓縮過：只比高低，不能拿尺量。
@@ -207,15 +288,20 @@
       const g1 = gauge(0.12, "P₁ 高い"), g2 = gauge(0.5, "P₂ 低い"), g3 = gauge(0.88, "P₃ = P₁");
       // 三支水柱比高低：虛線是 P₁ 的高度，箭頭是窄管少掉的壓力
       D.line(ctx, g1.x + 9, g1.y, g3.x - 9, g3.y, PL.col("accent-2"), 1.2, [5, 4]);
-      if (g2.y - g1.y > 10) {
+      if(g2.y-g1.y>7){
         D.arrow(ctx, g2.x + 16, g1.y, g2.x + 16, g2.y, { color: PL.col("danger"), width: 1.8, head: 7 });
-        D.text(ctx, "低下 " + PL.fmt(-g2.P / 1000, 1) + " kPa", g2.x + 23, (g1.y + g2.y) / 2 + 4, { color: PL.col("danger"), size: 11, weight: "700" });
+
       }
+      D.text(ctx,"ΔP = "+PL.fmt(-g2.P/1000,2)+" kPa",g2.x+22,g1.y-8,{size:11,weight:"700",color:PL.col("danger")});
+      D.text(ctx,"液柱高は圧縮表示",W/2,H-7,{align:"center",size:10,color:PL.col("text-dim")});
       const v2 = v1 * A1 / shape(PW * 0.5, PW);
       midYg = midY; grip.place(x0 + PW * 0.5, midY + shape(PW * 0.5, PW));
       rV2.set(v2, 2); rDp.set(0.5 * rho * (v2 * v2 - v1 * v1), 0);
     }
-    const anim = PL.loop(dt => { if (dt) { const v1 = sV.get(); parts.forEach(p => { const PW = cv.W - 60; const h = shape(p.x * PW, PW); p.x += (v1 * 46 / h) * dt * 0.08; if (p.x > 1) { p.x = 0; p.y = Math.random() * 2 - 1; } }); } draw(); });
+    const anim=PL.loop(dt=>{
+      if(dt)flux=(flux+sV.get()*.08*dt/(1-.64/Math.PI*(1-1/sN.get())))%1;
+      draw();
+    });
     cv.onResize(draw); anim.start();
     return { stop() { anim.stop(); cv.destroy(); }, rerender: draw };
   }});
@@ -247,7 +333,7 @@
      */
     const KB = 1.380649e-23, DOT = 1e21, VMAX = 5, V0 = 0.42 * 1.15;
     const MS = Math.sqrt(3 * 8.314 * 300 / 0.028) / V0, KEK = 1.5 * KB * 300 * 1e21 / (0.5 * V0 * V0);
-    const PK = DOT * KB * 300 * 2 * BOX_H / (VMAX * 1e-3 * V0 * V0) / 1000;
+    const PK = DOT * KB * 300 * 3 * BOX_H / (VMAX * 1e-3 * V0 * V0) / 1000;
     let particles = [];
     let pistonX = 0.78;                    // 活塞位置（0～1，佔容器寬的比例）
     let impulseAcc = 0, sampleTime = 0, shown = 0, pressure = 0;
@@ -297,7 +383,7 @@
 
     const cc = PL.ui.chart(PL.ui.charts(root), {
       title: "分子の速さの分布",
-      cap: "棒は実際に数えた分子の速さ、曲線は理論上のマクスウェル分布です。温度が高いほど、分布全体が右へ移り、幅も広くなります。"
+      cap: "棒は3方向の速度成分を合成した速さの集計で、曲線はマクスウェルの速さの分布。温度が高いほど分布は右に移り、幅も広くなる。"
     });
 
     /* 由溫度決定的特徵速率；係數只是為了讓畫面上的速度好看 */
@@ -307,7 +393,7 @@
       const n = sN.get();
       particles = [];
       /*
-       * 兩個方向的速度各自是常態分布，合起來才是馬克士威分布。
+       * 三軸速率分量各自為常態分布，畫面投影到 x、y，直方圖使用三軸合成速率。
        * 分子之間不互撞，一開始灑成什麼樣子就會一直是那樣：
        * 以前用均勻亂數灑，直方圖永遠是一塊平台，和旁邊畫的理論曲線對不起來。
        */
@@ -315,29 +401,30 @@
         if (!sample[i]) {
           const sp = Math.sqrt(-Math.log(1 - Math.random())), a = Math.random() * TAU;
           sample.push({ x: Math.random() * 0.94 + 0.03, y: Math.random() * BOX_H * 0.94 + 0.02,
-            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
+            vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+            vz:Math.sqrt(-Math.log(1-Math.random()))*Math.cos(Math.random()*TAU) });
         }
         const p = sample[i];
-        particles.push({ x: p.x * pistonX * BOX_W, y: p.y, vx: p.vx, vy: p.vy, flash: 0 });
+        particles.push({ x: p.x * pistonX * BOX_W, y: p.y, vx:p.vx,vy:p.vy,vz:p.vz,flash:0 });
       }
       /*
        * 顆數不多，亂數抽出來的能量會偏一點，而且左右、上下兩個方向分到的不一樣多；
-       * 分子不互撞，這個偏差會一直留著（壓力因此可能差到 8%）。兩個方向各自校正，P×V 才對得上 nRT。
+       * 分子不互撞，這個偏差會一直留著（壓力因此可能差到 8%）。三個方向各自校正，P×V 才對得上 nRT。
        */
-      const half = speedScale() * 1.15 / Math.SQRT2, scale = key => {
+      const half = speedScale() * 1.15 / Math.sqrt(3), scale = key => {
         const k = half / (Math.sqrt(particles.reduce((s, p) => s + p[key] * p[key], 0) / Math.max(1, n)) || 1);
         particles.forEach(p => { p[key] *= k; });
       };
-      scale("vx"); scale("vy"); count();
+      scale("vx");scale("vy");scale("vz");count();
     }
 
     /* 改溫度時不重灑，而是等比例縮放速度——這樣看得出「同一群分子變快了」 */
     function retemp() {
       const target = speedScale();
-      const current = Math.sqrt(particles.reduce((s, p) => s + p.vx * p.vx + p.vy * p.vy, 0) /
+      const current = Math.sqrt(particles.reduce((s, p) => s + p.vx*p.vx+p.vy*p.vy+p.vz*p.vz, 0) /
         Math.max(1, particles.length)) || 1e-6;
       const k = target * 1.15 / current;
-      particles.forEach(p => { p.vx *= k; p.vy *= k; }); count();
+      particles.forEach(p => { p.vx*=k;p.vy*=k;p.vz*=k; }); count();
     }
     /*
      * 條件一改，就把這群分子往後 400 秒會怎麼撞活塞數一遍：撞幾下、每下給多少動量。
@@ -388,7 +475,7 @@
 
     function stats() {
       const n = Math.max(1, particles.length);
-      const sumSq = particles.reduce((s, p) => s + p.vx * p.vx + p.vy * p.vy, 0);
+      const sumSq = particles.reduce((s, p) => s + p.vx*p.vx+p.vy*p.vy+p.vz*p.vz, 0);
       const vrms = Math.sqrt(sumSq / n);
       return { vrms, ke: 0.5 * sumSq / n, volume: pistonX * BOX_H };
     }
@@ -397,9 +484,9 @@
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
       const m = MC();
-      const pad = 42;
+      const pad=38;
       const boxW = W - pad * 2 - 90, boxH = H - pad * 2 - 26;
-      const ox = pad, oy = pad;
+      const ox=pad,oy=pad+3;
       const px = xm => ox + xm / BOX_W * boxW;
       const py = ym => oy + ym / BOX_H * boxH;
 
@@ -425,27 +512,39 @@
       AP.steel(ctx, pistonPx, oy + 2, 15, boxH - 4, -10);
       ctx.strokeStyle = "rgba(28,34,44,0.6)"; ctx.lineWidth = 1;
       ctx.strokeRect(pistonPx + 0.5, oy + 2.5, 14, boxH - 5);
-      AP.steel(ctx, pistonPx + 15, oy + boxH / 2 - 5, W - pad - (pistonPx + 15), 10, 8);
+      const handleX=ox+boxW+32;
+      AP.steel(ctx,pistonPx+15,oy+boxH/2-5,handleX-pistonPx-15,10,8);
       // 推桿末端的握把
-      AP.brassDisc(ctx, W - pad, oy + boxH / 2, 8);
-      D.text(ctx, "ピストン", pistonPx + 7, oy - 10, { color: PL.col("text-dim"), size: 10.5, align: "center" });
-      const nrt = particles.length * DOT * KB * sT.get();
-      D.text(ctx, "測った P × V = " + PL.fmt(pressure * PK * pistonX * VMAX, 0) + " J、理論の nRT = " + PL.fmt(nrt, 0) + " J", ox, oy - 10, { color: PL.col("text"), size: 11, weight: "700" });
+      AP.brassDisc(ctx,handleX,oy+boxH/2,8);
+      const nrt=particles.length*DOT*KB*sT.get();
+      const tx=(q,x,y,align="center")=>D.text(ctx,q,x,y,{size:11,weight:"700",align,color:PL.col("text")});
+      tx("PV = "+PL.fmt(pressure*PK*pistonX*VMAX,0)+" J",ox,22,"left");
+      tx("nRT = "+PL.fmt(nrt,0)+" J",ox+boxW+28,22,"right");
+      D.line(ctx,pistonPx,oy-7,pistonPx,oy,PL.col("warn"),3);
+      AP.steel(ctx,ox-5,oy-3,boxW+9,6,4);
+      AP.steel(ctx,ox-5,oy+boxH-3,boxW+9,6,4);
+      AP.steel(ctx,ox-5,oy-3,7,boxH+6,-14);
+      AP.lcd(ctx,W-110,H-52,100,20,PL.fmt(sPiston.get(),2)+" L",{align:"center"});
       gOx = ox; gBw = boxW; gPiston.place(pistonPx + 7, oy + boxH / 2);
       gHeat.place(ox + boxW * 0.45 + 36, oy + boxH + 25);
 
       // 分子
-      particles.forEach(p => {
-        const X = px(p.x), Y = py(p.y);
+      const ramp=["#317bfa","#38d3be","#f2c241","#ff673c"];
+      ctx.save();ctx.beginPath();ctx.rect(ox+2,oy+3,pistonPx-ox-2,boxH-6);ctx.clip();
+      particles.forEach((p,i)=>{
+        const X=px(p.x),Y=py(p.y), speed=Math.hypot(p.vx,p.vy);
+        const color=ramp[Math.min(3,Math.floor(speed*2.25+.43))];
         if (layers.has("trails") && p.flash > 0) {
           ctx.save(); ctx.globalAlpha = p.flash * 0.6;
           D.disc(ctx, pistonPx, Y, 7, { fill: PL.col("warn") });
           ctx.restore();
         }
-        D.disc(ctx, X, Y, 3, { fill: m });
+        if(i%5===0)D.line(ctx,X,Y,X+12*p.vx,Y+12*p.vy,color,1.35);
+        D.disc(ctx,X,Y,2.7,{fill:color});
       });
 
       // 溫度計式的側邊指示
+      ctx.restore();
       const s = stats();
       const barX = W - 62;
       D.text(ctx, sT.get() + " K", barX + 16, oy + 12, { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
@@ -453,13 +552,8 @@
       AP.thermometer(ctx, barX + 16, oy + 22, oy + boxH, 16, 0.08 + 0.9 * warm);
 
       // 壓力過高的警示：把活塞推到極端時該有的反應
-      const volume = pistonX;
-      if (volume < 0.32) {
-        // 活塞推到最左邊時，箱子右半是空的；以前寫在箱子底下，會蓋在電熱板上
-        D.text(ctx, "体積が限界に近く、圧力が急に上がっている", (pistonPx + barX) / 2, oy + 30,
-          { color: PL.col("danger"), size: 12, align: "center", weight: "700" });
-      }
-
+      const volume=pistonX;
+      AP.lcd(ctx,W-110,H-27,100,22,PL.fmt(pressure*PK,1)+" kPa",{align:"center"});
       cv.state = { ps: particles, x: pistonX, high: BOX_H, T: sT.get(), P: pressure * PK, V: pistonX * VMAX, vrms: s.vrms * MS, v0: speedScale() };
       rP.set(pressure * PK, 1);
       rPV.set(pressure * PK * pistonX * VMAX, 0);      // kPa × L = J
@@ -470,18 +564,22 @@
         "圧力の値は、分子が実際にピストンにぶつかるときの運動量の変化を数えて求めています。ピストンを左へ押すと衝突が増え、圧力が上がります。");
     }
 
-    function chart() {
+    function chart(){
+      const visible=layers.has("hist");
+      const parent=cc.canvas.parentElement||cc.canvas.parentNode;
+      if(parent)parent.hidden=!visible;
       cc.clear();
+      if(!visible)return;
       /*
        * 統計速率直方圖。橫軸固定、縱軸是真的顆數：
        * 以前兩軸都跟著溫度縮放，加熱之後圖形一模一樣，看不出「往右移、變矮變寬」。
        */
-      const VX = 2000, N = particles.length, bin = VX / speedHist.length;
+      const VX=Math.max(2000,500*Math.ceil(Math.max(...particles.map(p=>Math.hypot(p.vx,p.vy,p.vz)*MS))/500)),N=particles.length, bin = VX / speedHist.length;
       speedHist.fill(0);
-      particles.forEach(p => { const i = Math.floor(Math.hypot(p.vx, p.vy) * MS / bin); if (i < speedHist.length) speedHist[i] += 1; });
+      particles.forEach(p => { const i = Math.floor(Math.hypot(p.vx,p.vy,p.vz)*MS / bin); if (i < speedHist.length) speedHist[i] += 1; });
       // 低溫、大量分子時，最高柱和理論曲線都可能超過原本的 32 顆。
-      const sigma = speedScale() * 1.15 / Math.SQRT2 * MS, rms = sigma * Math.SQRT2;
-      const peak = Math.max(N * bin / sigma * Math.exp(-0.5), ...speedHist);
+      const sigma = speedScale() * 1.15 / Math.sqrt(3) * MS, rms = sigma*Math.sqrt(3);
+      const peak = Math.max(N*bin/sigma*Math.sqrt(8/Math.PI)/Math.E, ...speedHist);
       const TOP = Math.max(32, Math.ceil((peak + 1) / 8) * 8);
       const gph = PL.graph(cc, { x: 46, y: 14, w: cc.W - 60, h: cc.H - 36 }, { x0: 0, x1: VX, y0: 0, y1: TOP });
       gph.frame({ xlabel: "速さ (m/s)", ylabel: "分子の粒の数" });
@@ -493,7 +591,7 @@
           { fill: "rgba(150,190,230,0.38)" });
       });
       /* 二維的馬克士威分布：f(v) = v/σ²·exp(−v²/2σ²)，乘上顆數與格寬就是每一格該有幾顆 */
-      gph.fn(v => N * bin * v / (sigma * sigma) * Math.exp(-v * v / (2 * sigma * sigma)), { color: MC(), width: 2.2, samples: 200 });
+      gph.fn(v => N*bin*Math.sqrt(2/Math.PI)*v*v/(sigma**3)*Math.exp(-v*v/(2*sigma*sigma)), { color: MC(), width: 2.2, samples: 200 });
       D.line(cc.ctx, gph.X(rms), gph.Y(0), gph.X(rms), gph.Y(TOP) + 16, PL.theme.pale(0.5), 1.2, [4, 3]);
       D.text(cc.ctx, "二乗平均速度 " + PL.fmt(rms, 0) + " m/s", gph.X(rms) + 6, gph.Y(TOP) + 14, { color: PL.col("text-dim"), size: 11 });
     }
@@ -549,7 +647,7 @@
     }
     const BASE = 95;                           // 300 K 時的典型速率（px/s，慢動作）
     const piston = PL.motion.follower(2, { omega: 6, zeta: 0.6 });
-    let hits = 0, rate = 0, rateT = 0, flashes = [];
+    let hits=0,rate=0,rateT=0,flashes=[],last="";
     const clock = PL.motion.clock(dt => draw(dt));
     let geo = null;
     // 等溫：抓活塞壓；等壓：活塞自由浮動，學生能動的是加熱板
@@ -561,7 +659,8 @@
       onRelease: () => { heatStart = null; } });
     function draw(dt) {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const s = state();
+      const s=state(), key=sProc.get()+s.V+"/"+s.T;
+      if(last!==key){hits=rate=rateT=0;flashes=[];last=key;}
       // 汽缸
       const AP = PL.apparatus;
       const cylX = 40, cylW = 80, cylTop = 70, cylBot = H - 56, fullH = cylBot - cylTop;
@@ -597,30 +696,37 @@
       }
       const Lt = PL.theme.isLight(), dotC = Lt ? "rgba(26,40,90,0.85)" : "rgba(236,242,255,0.92)";
       const gx0 = cylX + 5, gy0 = pistonY + 3;
+      cv.state = { Vs, mol, flashes };
       ctx.save();
-      mol.forEach(m => {
+      mol.forEach((m,i)=>{
         const px = gx0 + m.x * gw, py = gy0 + m.y * gh;
         ctx.fillStyle = m.flash > 0 ? (Lt ? "#d0453a" : "#ffd36b") : dotC;
-        ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU); ctx.fill();
+        if(i%4===0) D.line(ctx,px,py,px+7*m.vx*k,py+7*m.vy*k,dotC,1.2);
+        ctx.beginPath();ctx.arc(px,py,2.6,0,TAU);ctx.fill();
       });
       // 撞到活塞底面的位置亮一下：每一下都是一次推力
       ctx.strokeStyle = Lt ? "#d0453a" : "#ffd36b"; ctx.lineWidth = 2;
       flashes.forEach(f => { ctx.globalAlpha = Math.max(0, f.a); const x = gx0 + f.x * gw; ctx.beginPath(); ctx.moveTo(x - 5, pistonY + 1); ctx.lineTo(x + 5, pistonY + 1); ctx.stroke(); });
       ctx.restore();
-      D.text(ctx, iso ? "等温 300 K" : PL.fmt(s.T, 0) + " K", cylX + cylW / 2, 18, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx,iso?"等温 300 K":"定圧 300 kPa", cylX + cylW / 2, 18, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
       geo = { cylBot, fullH };
       if (iso) { gHeat.hide(); gPiston.place(cylX + cylW / 2, pistonY - 6); }
       else { gPiston.hide(); gHeat.place(cylX + cylW / 2 + 34, H - 40); }
       // P–V 圖
       const bx = cylX + cylW + 40, by = 40, bw = W - bx - 20, bh = H - 70;
-      const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: 4, y0: 0, y1: 800 });
-      g.frame({ title: "P – V グラフ", xlabel: "V (L)", ylabel: "P (kPa)" }); g.grid(4, 4);
-      if (sProc.get() === "iso") g.fn(V => 300 * 2 / V, { color: MC(), width: 2.2, samples: 120 });
-      else g.curve([[0.8, 300], [3.2, 300]], { color: MC(), width: 2.2 });
-      g.dot(s.V, s.P, { color: PL.col("accent-2"), glow: PL.col("accent-2") });
-      // 撞擊頻率寫在 P–V 圖右上角（那一角兩種過程的曲線都不會經過；畫布左下角留給把手提示）。要等圖的底板畫好再寫，不然會被蓋住
-      if (clock.running && rate > 0) D.text(ctx, "分子がピストンにぶつかる回数 " + PL.fmt(rate, 0) + " 回/秒（スロー）", W - 30, 62, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
-      else if (!clock.running && clock.t === 0) D.text(ctx, "再生を押して、シリンダーの中の分子を見る", W - 30, 62, { color: PL.col("text-dim"), size: 10.5, align: "right" });
+      const g=PL.graph(cv,{x:bx,y:by,w:bw,h:bh},iso?{x0:0,x1:4,y0:0,y1:800}:{x0:0,x1:540,y0:0,y1:4});
+      g.frame({title:iso?"P – V グラフ":"V – T グラフ",xlabel:iso?"V (L)":"T (K)",ylabel:iso?"P (kPa)":"V (L)"});
+      g.grid(4,4);
+      const curve=iso?Array.from({length:121},(_,i)=>[.8+i*.02,600/(.8+i*.02)]):[[120,.8],[480,3.2]];
+      g.curve(curve,{color:MC(),width:2.2});
+      if(!iso)g.curve([[0,0],[120,.8]],{color:MC(),width:1.4,dash:[3,3]});
+      const x=iso?s.V:s.T,y=iso?s.P:s.V,color=PL.col("accent-2");
+      D.line(ctx,g.X(x),g.Y(y),g.X(x),g.Y(0),color,1.3,[3,3]);
+      D.line(ctx,g.X(x),g.Y(y),g.X(0),g.Y(y),color,1.3,[3,3]);
+      g.dot(x,y,{color,glow:color});
+      const detail=iso?"PV = 600 J":"V/T = 1/150 L/K";
+      D.text(ctx,detail,bx+bw-9,by+22,{size:11,weight:"700",align:"right",color});
+      if(clock.running&&rate>0)D.text(ctx,"毎秒の衝突 "+PL.fmt(rate,0),W-20,22,{size:10.5,align:"right",color:PL.col("text-dim")});
       rP.set(s.P, 0); rV.set(s.V, 2); rT.set(s.T, 0); rC.set(s.P * s.V / s.T, 2);
     }
     cv.onResize(() => draw()); draw();
@@ -657,50 +763,67 @@
       /* 左半：兩杯水靠在一起（中間夾一片銅板），溫度計插在水裡；右半：溫度–時間曲線 */
       const benchY = Math.round(H * 0.8), sceneW = W * 0.5, bh = Math.min(120, benchY * 0.42);
       AP.labRoom(ctx, W, H, benchY, {});
-      const w1 = 56 + m1 * 13, w2 = 56 + m2 * 13, cx = sceneW * 0.54;
-      const b1 = cx - 5 - w1 / 2, b2 = cx + 5 + w2 / 2, wt = benchY - bh * 0.84;
-      ctx.fillStyle = tcol(T1); ctx.fillRect(b1 - w1 / 2 + 3, wt, w1 - 6, benchY - wt - 3);
-      ctx.fillStyle = tcol(T2); ctx.fillRect(b2 - w2 / 2 + 3, wt, w2 - 6, benchY - wt - 3);
-      AP.beaker(ctx, b1, benchY, w1, bh, 0.84);
-      AP.beaker(ctx, b2, benchY, w2, bh, 0.84);
-      AP.steel(ctx, cx - 4, benchY - bh * 0.9, 8, bh * 0.9 - 2, 30);           // 夾在兩杯之間的銅板
-      ctx.fillStyle = "rgba(210,130,60,0.55)"; ctx.fillRect(cx - 4, benchY - bh * 0.9, 8, bh * 0.9 - 2);
-      // 溫度計插在水裡
-      AP.thermometer(ctx, b1 - w1 * 0.22, benchY - bh - 58, benchY - 16, 11, PL.clamp(T1, 0, 100) / 100);
-      AP.thermometer(ctx, b2 + w2 * 0.22, benchY - bh - 58, benchY - 16, 11, PL.clamp(T2, 0, 100) / 100);
+      const touching=running||tRun>0,gap=touching?4:12;
+      const cx=sceneW*.506, maxWidth=Math.min(115,sceneW*.43);
+      const w1=maxWidth*(.59+.1025*m1),w2=maxWidth*(.59+.1025*m2);
+      const b1=cx-gap-w1/2,b2=cx+gap+w2/2;
+      for(const [x,w,temp] of [[b1,w1,T1],[b2,w2,T2]]){
+        ctx.fillStyle=tcol(temp);ctx.fillRect(x-w/2+3,benchY-bh*.84,w-6,bh*.84-3);
+        AP.beaker(ctx,x,benchY,w,bh,.84);
+      }
+      if(touching){
+        AP.brass(ctx,cx-4,benchY-bh*.9,8,bh*.9);
+        for(let j=0;j<5;j++)D.line(ctx,cx-4,benchY-bh*(.12+.16*j),cx+4,benchY-bh*(.12+.16*j),"#71421d",1);
+      }
+      AP.thermometer(ctx, b1 - w1 * 0.22, Math.max(44,benchY-bh-58), benchY - 16, 11, PL.clamp(T1, 0, 100) / 100);
+      AP.thermometer(ctx, b2 + w2 * 0.22, Math.max(44,benchY-bh-58), benchY - 16, 11, PL.clamp(T2, 0, 100) / 100);
       // 液柱頂端位置：與 apparatus.thermometer 的算法一致（球泡半徑 0.85w）
-      const tTop = benchY - bh - 58, tBot = benchY - 16 - 11 * 0.85 * 1.4, colY = T => tBot - (tBot - tTop) * PL.clamp(T, 0, 100) / 100;
+      const tTop = Math.max(44,benchY-bh-58), tBot = benchY - 16 - 11 * 0.85 * 1.4, colY = T => tBot - (tBot - tTop) * PL.clamp(T, 0, 100) / 100;
       th1 = th2 = { top: tTop, bot: tBot };
       if (running || tRun > 0) { g1.hide(); g2.hide(); }
       else { g1.place(b1 - w1 * 0.22, colY(T1)); g2.place(b2 + w2 * 0.22, colY(T2)); }
-      D.text(ctx, PL.fmt(T1, 0) + "°C", b1 + w1 * 0.08, benchY - bh * 0.4, { color: "#fff", size: 14, align: "center", weight: "700" });
-      D.text(ctx, PL.fmt(T2, 0) + "°C", b2 - w2 * 0.08, benchY - bh * 0.4, { color: "#fff", size: 14, align: "center", weight: "700" });
-      D.text(ctx, "物体 1 " + m1 + " kg", b1, benchY + 16, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
-      D.text(ctx, "物体 2 " + m2 + " kg", b2, benchY + 16, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, PL.fmt(T1, 0) + "°C", b1+w1*.1, benchY-bh-10, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, PL.fmt(T2, 0) + "°C", b2-w2*.1, benchY-bh-10, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      D.text(ctx, "① " + m1 + " kg", b1, benchY + 16, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
+      D.text(ctx, "② " + m2 + " kg", b2, benchY + 16, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       // 接觸後熱量經銅板由高溫流向低溫（箭頭越粗，溫差越大）
       const dT = T1 - T2;
-      if (running && Math.abs(dT) > 0.4) {
+      cv.state = { running, tRun, T1, T2 };
+      if (running&&Math.abs(dT)>.1) {
         const dir = dT > 0 ? 1 : -1, k = PL.clamp(Math.abs(dT) / 60, 0.2, 1);
-        [0.35, 0.6].forEach(f => D.arrow(ctx, cx - dir * 18, benchY - bh * f, cx + dir * 18, benchY - bh * f, { color: PL.col("danger"), width: 1.5 + 2.5 * k, head: 7 }));
+        [.28,.49].forEach(f => D.arrow(ctx, cx - dir * 18, benchY - bh * f, cx + dir * 18, benchY - bh * f, { color: PL.col("danger"), width: 1.5 + 2.5 * k, head: 7 }));
         D.text(ctx, "熱", cx, benchY - bh * 0.72, { color: PL.col("danger"), size: 11, align: "center", weight: "800" });
       }
-      D.text(ctx, "熱は高温から低温へ移る", sceneW * 0.54, 24, { color: PL.col("text-dim"), size: 11, align: "center" });
+      D.text(ctx, !touching?"離した状態":Math.abs(dT)<.1?"熱平衡":"熱は高温から低温へ移る", cx, 24, { color: PL.col("text-dim"), size: 11, align: "center" });
       // 右半：溫度–時間（兩條線往終溫靠攏）
       const T10 = s1.get(), T20 = s2.get(), Tf0 = (m1 * T10 + m2 * T20) / (m1 + m2);
-      const gx = W * 0.54, gy = 26, gw = W - gx - 18, gh = benchY - 44;
-      const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: 0, x1: 4, y0: 0, y1: 100 });
+      const rate=1/m1+1/m2,end=6/rate;
+      const gx = W * 0.558, gy = 26, gw = W - gx - 18, gh = benchY - 44;
+      const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: 0, x1:end,y0:0, y1: 100 });
       g.frame({ title: "温度－時間", xlabel: "t（イメージ）", ylabel: "T (°C)" }); g.grid(4, 5);
       g.hline(Tf0, { color: PL.col("warn"), dash: [6, 5], width: 1.4 });
-      g.label(0.08, Tf0, "最後の温度 " + PL.fmt(Tf0, 1) + " °C", { color: PL.col("warn"), size: 10.5, dy: -6 });
-      g.fn(t => Tf0 + (T10 - Tf0) * Math.exp(-1.5 * t), { color: "#e5484d", width: 2.2 });
-      g.fn(t => Tf0 + (T20 - Tf0) * Math.exp(-1.5 * t), { color: "#3b82f6", width: 2.2 });
-      if (tRun > 0) { const tt = Math.min(tRun, 4); g.vline(tt, { color: PL.col("text-faint"), dash: [3, 3], width: 1 }); g.dot(tt, T1, { color: "#e5484d" }); g.dot(tt, T2, { color: "#3b82f6" }); }
+      D.text(ctx,"最後の温度 "+PL.fmt(Tf0,1)+" °C",gx+gw/2,benchY+24,{size:11,color:PL.col("warn"),align:"center",weight:"700"});
+      const tNow=Math.min(tRun,end);
+      for(const [start,value,color] of [[T10,T1,T10>=T20?"#e5484d":"#3b82f6"],[T20,T2,T10>=T20?"#3b82f6":"#e5484d"]]){
+        const curve=u=>Tf0+(start-Tf0)*Math.exp(-rate*u);
+        g.fn(curve,{color,width:1.5,dash:[4,3]});
+        if(tNow>0)g.curve(Array.from({length:80},(_,i)=>{const u=i*tNow/79;return [u,curve(u)];}),{color,width:2.5});
+        g.dot(tNow,value,{color});
+      }
       PL.ui.caption(cv, "最後の温度の点線はまん中には来ず、質量の大きいほうに寄ります。" +
         "2 つの質量を同じにすると、点線はちょうど 2 つの温度のまん中に来ます。");
       rTf.set(Tf, 1); rT1.set(T1, 1); rT2.set(T2, 1);
     }
     const anim = PL.loop(dt => {
-      if (dt && running) { tRun += dt; const Tf = (sm1.get() * T1 + sm2.get() * T2) / (sm1.get() + sm2.get()); const r = 1 - Math.exp(-dt * 1.5); T1 += (Tf - T1) * r; T2 += (Tf - T2) * r; if (Math.abs(T1 - T2) < 0.1 || tRun > 4) running = false; }
+      if(dt&&running){
+        const m1=sm1.get(),m2=sm2.get(),rate=1/m1+1/m2;
+        const Tf=(m1*s1.get()+m2*s2.get())/(m1+m2);
+        tRun=Math.min(6/rate,tRun+dt);
+        const factor=Math.exp(-rate*tRun);
+        T1=Tf+(s1.get()-Tf)*factor;
+        T2=Tf+(s2.get()-Tf)*factor;
+        if(Math.abs(T1-T2)<.05||tRun>=6/rate){T1=T2=Tf;running=false;}
+      }
       draw();
     });
     cv.onResize(draw); draw();
@@ -718,31 +841,32 @@
     const rTrend = PL.ui.readout(L.readouts, { label: "温度の変化" });
     let tt = 0, pg = null;
     // 活塞高度直接對應作功 W（氣柱 = 0.45 缸高 + 0.5 px/J）；電熱板旋鈕上下拖改吸放熱 Q
-    const gW = PL.ui.handle(cv, { slider: sW, label: "ピストン（上下に引く：外にする仕事 W）", toValue: (x, y) => (pg.bot - y - pg.h0) / 0.5 });
+    const gW = PL.ui.handle(cv, { slider: sW, label: "ピストン（上下に引く：外にする仕事 W）", toValue: (x, y) => (pg.bot-y-6-pg.h0)/pg.unit });
     const gQ = PL.ui.handle(cv, relGrip(sQ, 0.8, "ホットプレートのつまみ（上下に引く：熱の出入り Q）"));
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const Q = sQ.get(), Wk = sW.get(), dU = Q - Wk, T = 300 + dU * 1.2;
       /* 汽缸：活塞上壓著砝碼，氣體分子的跑動快慢跟著溫度（內能）走 */
       const AP = PL.apparatus;
-      const benchY = H - 30, cylX = 50, cylW = 116, cylH = Math.min(230, H - 110), cylBot = benchY - 26, gasH = cylH * 0.45 + Wk * 0.5;
+      const benchY=H-30,cylX=W*.114,cylW=Math.min(146,W*.23),cylH=Math.min(252,H-110),cylBot=benchY-26,unit=cylH*.0031,gasH=cylH*.48+Wk*unit;
+      cv.state = { tt, T, gasH, cylH };
       AP.labRoom(ctx, W, H, benchY, {});
       // 吸熱時底下的電熱板發紅；放熱時換成一盆冰
       if (Q >= 0) AP.hotPlate(ctx, cylX + cylW / 2, benchY, cylW + 30, Q / 100);
       else {
         ctx.fillStyle = "rgba(170,215,240,0.9)"; ctx.fillRect(cylX - 12, benchY - 22, cylW + 24, 22);
-        for (let i = 0; i < 7; i++) { ctx.fillStyle = "rgba(235,248,255,0.95)"; ctx.fillRect(cylX - 8 + i * 17, benchY - 26 + (i % 2) * 3, 13, 10); }
+        for(let i=0;i<Math.floor((cylW+20)/17);i++) { ctx.fillStyle = "rgba(235,248,255,0.95)"; ctx.fillRect(cylX - 8 + i * 17, benchY - 26 + (i % 2) * 3, 13, 10); }
       }
       const hue = PL.clamp(0.5 + dU / 200, 0, 1);
       AP.cylinderPiston(ctx, cylX, cylBot - cylH, cylW, cylH, cylBot - gasH, {
         gas: "#" + [Math.round(120 + 110 * hue), Math.round(150 - 60 * hue), Math.round(220 - 150 * hue)].map(v => v.toString(16).padStart(2, "0")).join(""),
         rod: 18, weights: 2, particles: 34, t: tt * Math.sqrt(T / 300) * 1.6
       });
-      pg = { bot: cylBot, h0: cylH * 0.45 };
+      pg={bot:cylBot,h0:cylH*.48,unit};
       gW.place(cylX + cylW / 2, cylBot - gasH - 6);
       gQ.place(cylX + cylW / 2 + (cylW + 30) * 0.3, benchY - 13);
       // 溫度計貼在汽缸旁：溫度 ∝ 內能
-      AP.thermometer(ctx, cylX + cylW + 22, cylBot - cylH + 10, cylBot - 4, 12, PL.clamp((T - 150) / 300, 0, 1));
+      AP.thermometer(ctx, cylX + cylW + 22, cylBot - cylH + 10, cylBot - 4, 12, PL.clamp((T-120)/360, 0, 1));
       D.text(ctx, PL.fmt(T, 0) + " K", cylX + cylW + 22, cylBot - cylH, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
       if (Q !== 0) {                                   // 吸熱往氣體裡指，放熱往外指
         const qx = cylX + cylW / 2 - 30, yIn = cylBot - 30, yOut = benchY + 2, inn = Q > 0;
@@ -750,20 +874,29 @@
         D.text(ctx, inn ? "Q 入" : "Q 出", qx + 6, yIn - 6, { color: PL.col("danger"), size: 12 });
       }
       if (Wk !== 0) {
-        const py = cylBot - gasH - 12 - 18 - 22, up = Wk > 0;
-        D.arrow(ctx, cylX + 16, py + (up ? 0 : -36), cylX + 16, py + (up ? -36 : 0), { color: PL.col("accent-2"), width: 2.2, label: up ? "W（外へ）" : "W（外から気体へ）" });
+        const py=cylBot-gasH-7,up=Wk>0,x=cylX-20;
+        const h=13+Math.abs(Wk)*.24;
+        D.arrow(ctx,x,py+(up?h:0),x,py+(up?0:h),{color:PL.col("accent-2"),width:2.7});
+        D.text(ctx,"W",x,py-6,{size:12,align:"center",weight:"700",color:PL.col("accent-2")});
       }
-      // 能量條
-      const bx = cylX + cylW + 80, bw = W - bx - 24; let y = 46;
-      AP.infoCard(ctx, bx - 12, 8, bw + 30, 150);
-      const bar = (lab, val, c) => { D.text(ctx, lab, bx, y - 4, { color: PL.col("text-dim"), size: 12 }); const bl = bw - 88, mid = bl / 2; D.rect(ctx, bx + 40, y - 14, bl, 16, { fill: "rgba(255,255,255,0.05)", r: 4 }); D.rect(ctx, bx + 40 + mid, y - 14, mid * PL.clamp(val / 100, -1, 1), 16, { fill: c, r: 2 }); D.text(ctx, PL.fmt(val, 0) + " J", bx + bw + 4, y, { color: c, size: 11, align: "right" }); y += 40; };
-      D.text(ctx, "ΔU = Q − W", bx, 24, { color: PL.col("text-dim"), size: 12 });
-      bar("Q", Q, PL.col("danger")); bar("W", Wk, PL.col("accent-2")); bar("ΔU", dU, MC());
-      D.text(ctx, dU > 0 ? "内部エネルギーが増える → 温度が上がり、分子が速く動く" : dU < 0 ? "内部エネルギーが減る → 温度が下がり、分子がゆっくり動く" : "内部エネルギーが変わらない → 温度も変わらない", bx, 186, { color: PL.col("text-dim"), size: 11 });
-      const kind = Wk === 0 ? (Q > 0 ? "定積変化：W = 0。吸収した熱がすべて内部エネルギーになる" : Q < 0 ? "定積変化：W = 0。出した熱はすべて内部エネルギーから出る" : "")
-        : Q === 0 ? (Wk > 0 ? "断熱変化：Q = 0。外にする仕事はすべて内部エネルギーから出る" : "断熱変化：Q = 0。外からされた仕事がすべて内部エネルギーになる")
-        : dU === 0 ? (Q > 0 ? "等温変化：ΔU = 0。吸収した熱をすべて仕事に使う" : "等温変化：ΔU = 0。外からされた仕事がすべて熱として出ていく") : "";
-      if (kind) AP.valueChip(ctx, bx, 200, kind, PL.col("warn"));
+      const bx=W*.494,bw=W-bx-14,bh=Math.min(198,H*.695);
+      AP.infoCard(ctx,bx,10,bw,bh);
+      D.text(ctx,"ΔU = Q − W",bx+bw/2,32,{align:"center",weight:"700",size:12});
+      const bar=(i,name,v,color)=>{
+        const y=40+i*(bh-40)/3, w=bw-30;
+        D.text(ctx,name,bx+14,y+8,{weight:"700",size:11,color});
+        D.text(ctx,v+" J",bx+bw-14,y+8,{size:11,align:"right",color,weight:"700"});
+        D.rect(ctx,bx+15,y+14,w,9,{fill:PL.theme.pale(.18),r:3});
+        const dx=v*w/300,mid=bx+bw/2;
+        if(v)D.rect(ctx,mid+Math.min(dx,0),y+14,Math.abs(dx),9,{fill:color});
+        D.line(ctx,mid,y+12,mid,y+25,PL.col("text"),1);
+      };
+      bar(0,"Q",Q,PL.col("danger"));
+      bar(1,"W",Wk,PL.col("accent-2"));
+      bar(2,"ΔU",dU,PL.col(dU>0?"warn":dU<0?"accent-2":"ok"));
+      const kind=Wk===0&&Q!==0?"定積":Q===0&&Wk!==0?"断熱":dU===0?"内部エネルギーは一定":"";
+      const mid=bx+bw/2;
+      D.text(ctx,kind+"  300 K → "+T+" K",mid,bh+34,{size:11,align:"center",weight:"700"});
       rU.set(dU, 0); rTrend.set(dU > 0 ? "温度が上がる" : dU < 0 ? "温度が下がる" : "変わらない");
     }
     const anim = PL.loop(dt => { if (dt) tt += dt; draw(); });
@@ -782,14 +915,14 @@
    */
   PL.register("heat-engine-principle", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.72, 920);
+    const cv = PL.canvas.create(L.canvasWrap, 0.72, 920, {minH:320});
     const AP = PL.apparatus;
 
     /* 0待加熱 1加熱 2壓力升高 3膨脹作功 4白霧消散 —— 一次性，不自動循環 */
-    let stage = 0, U = 0, corkX = 0, corkV = 0, fog = 0, bubble = 0, elapsed = 0, heatIn = 0;
+    let stage = 0, U = 0, corkX = 0, corkV = 0, fog = 0, bubble = 0, elapsed = 0, heatIn = 0, release = null;
 
     function reset() {
-      stage = 0; U = 0; corkX = 0; corkV = 0; fog = 0; bubble = 0; elapsed = 0; heatIn = 0;
+      stage = 0; U = 0; corkX = 0; corkV = 0; fog = 0; bubble = 0; elapsed = 0; heatIn = 0; release = null;
       draw();
     }
 
@@ -868,28 +1001,33 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const heat = sHeat.get(), water = sWater.get(), th = thr();
-      const pRatio = PL.clamp(U / Math.max(th, 1), 0, 1.2);
+      const pRatio=stage<3?PL.clamp(U/th,0,1):0;
 
       /* 左：實驗台 */
-      const baseY = H - 46;
-      const tubeW = 58, tubeH = Math.min(240, H * 0.54);
-      const tubeX = W * 0.20, tubeBot = baseY - 70, tubeTop = tubeBot - tubeH;
+      const short = H < 286;
+      const baseY = H - (short ? 34 : 46), lampScale = short ? .86 : 1.15;
+      const tubeX=W*.23,tubeBot=baseY+6-75*lampScale/1.15;
+      // Even the lowest projector setting needs space above the stopper
+      // and a real water column below it. Keep the flame aligned to the base.
+      const tubeH=Math.max(64,Math.min(247,H*.45,tubeBot-(short?46:60)));
+      const tubeW=Math.min(54,tubeH*.4),tilt=.236;
+      const tubeTop=tubeBot-Math.cos(tilt)*tubeH,rodX=tubeX-W*.138;
       if (AP && AP.benchTop) AP.benchTop(ctx, W, H, baseY + 6);
 
       // 鐵架與試管夾
-      AP.standRod(ctx, tubeX - 70, baseY + 6, tubeTop + 10);
-      AP.clampHead(ctx, tubeX - 70, tubeTop + 50, 40, 0);
+      AP.standRod(ctx,Math.max(44,rodX),baseY+6,tubeTop+10);
+      AP.clampHead(ctx,Math.max(44,rodX),tubeTop+44,tubeX-Math.max(44,rodX)+(tubeH-44)*Math.sin(tilt)-tubeW*.42,0);
 
       ctx.save();
       ctx.translate(tubeX, tubeBot);
-      ctx.rotate(-0.1);
-      const waterH = tubeH * (0.16 + water / 40 * 0.40);
+      ctx.rotate(tilt);
+      const waterH=tubeW*.5+tubeH*.4*water/40;
       AP.testTube(ctx, tubeW, tubeH, waterH, {});
       if (stage === 1 || stage === 2) {
         const n = Math.round(3 + heat / 18);
         for (let i = 0; i < n; i++) {
           const ph = (bubble + i * 0.37) % 1;
-          D.disc(ctx, (i % 2 ? 1 : -1) * (3 + (i * 7) % 12), -waterH + ph * waterH * 0.85,
+          D.disc(ctx, (i % 2 ? 1 : -1) * Math.min(tubeW*.5-7,3 + (i * 7) % 12), -waterH+(1-ph)*Math.max(2,waterH-13),
             2 + (i % 3), { fill: "rgba(230,240,255,0.8)" });
         }
       }
@@ -898,11 +1036,23 @@
       D.rect(ctx, -tubeW / 2 + 7, -tubeH + 10, tubeW - 14, pressH,
         { fill: "rgba(229,115,115," + (0.12 + pRatio * 0.5) + ")" });
 
-      const corkW = 20 + sFriction.get() * 0.12, corkH = 24;
+      const corkW=tubeW*(1.02+th/960),corkH=tubeW*.395;
       let cx0 = 0, cy0 = -tubeH - 2;
-      if (stage >= 3) { cx0 = corkX; cy0 = -tubeH - 2 - corkX * 0.4; }
+      let angle=0;
+      const height=Math.min(51,Math.max(17,tubeTop-26));
+      if(stage>=3){
+        const a=Math.min(1,corkX),rise=height*Math.min(1,corkV*corkV/80);
+        const depth=(tubeH+2)*Math.cos(tilt)+52;
+        // 在試管的局部座標做拋體運動，僅重力貢獻沿橫向的分量。
+        const launch=2*(rise+Math.sqrt(rise*(rise+depth)));
+        const fall=(depth+launch)*a*a;
+        cx0=Math.sin(tilt)*fall;
+        cy0=-tubeH-2-launch*a/Math.cos(tilt)+Math.cos(tilt)*fall;
+        angle=4.8*a;
+      }
       else if (stage === 2) cx0 = Math.sin(elapsed * 26) * 1.6;
-      ctx.save(); ctx.translate(cx0, cy0); ctx.rotate(stage >= 3 ? corkX * 0.02 : 0);
+      cv.state = { stage, pRatio, bubble, elapsed, waterH, tubeH, corkW,cx0,cy0,fog,angle,tilt,th,release };
+      ctx.save(); ctx.translate(cx0, cy0); ctx.rotate(angle);
       AP.cork(ctx, corkW, corkH);
       ctx.restore();
 
@@ -913,38 +1063,45 @@
           D.disc(ctx, Math.cos(ang) * rr * 0.75, -tubeH - 30 + Math.sin(ang) * rr * 0.4,
             3 + (i % 3), { fill: "rgba(245,248,252," + (0.12 + fog * 0.5) + ")" });
         }
-        D.text(ctx, "白いけむり＝液体になった小さな水滴（水蒸気ではない）", tubeW / 2, -tubeH - 78,
-          { color: PL.col("text-dim"), size: 10, align: "center" });
-      }
+        }
       ctx.restore();
 
-      const lampX = tubeX + 14, lampY = baseY - 16;
-      gLamp.place(lampX, lampY - 22);
-      if (stage >= 3) gCork.hide(); else gCork.place(tubeX - 0.0998 * (tubeH + 14), tubeBot - 0.995 * (tubeH + 14));
+      const lampX = tubeX+3, lampY = baseY - 16;
+      gLamp.place(lampX, lampY - (short ? 11 : 22));
+      if (stage >= 3) gCork.hide(); else gCork.place(tubeX+Math.sin(tilt)*(tubeH+2),tubeBot-Math.cos(tilt)*(tubeH+2));
       // 酒精燈：火焰大小跟著加熱功率
-      AP.alcoholLamp(ctx, lampX, baseY + 6, 1.15, heat > 5 && stage < 3 ? heat / 100 : 0);
+      AP.alcoholLamp(ctx, lampX, baseY + 6, lampScale, heat > 5 && stage < 3 ? heat / 100 : 0);
       D.text(ctx, "アルコールランプ", lampX, baseY + 24, { color: PL.col("text-faint"), size: 10, align: "center" });
-      D.text(ctx, "熱機関のしくみ · 試験管の栓が飛ぶ", 18, 22, { color: PL.col("text-dim"), size: 12, weight: "700" });
+      D.text(ctx, "水量 "+water+" mL",14,23, { color: PL.col("text-dim"), size: 12, weight: "700" });
 
       /* 右：壓力門檻、能量鏈、階段說明 */
       const px = W * 0.46, pw = W * 0.5;
-      D.text(ctx, "圧力のたまり具合と栓をおさえる力", px, 34, { color: PL.col("text-dim"), size: 12, weight: "700" });
-      const barY = 48, barH = 24, barW = pw - 16;
+      D.text(ctx, "圧力差による力と抵抗", px, short ? 18 : 34, { color: PL.col("text-dim"), size: 12, weight: "700" });
+      const barY = short ? 30 : 48, barH = short ? 17 : 24, barW = pw - 16;
       D.rect(ctx, px, barY, barW, barH, { fill: PL.theme.shade(0.45), stroke: PL.theme.pale(0.22), width: 1, r: 5 });
-      D.rect(ctx, px + 1, barY + 1, Math.max(2, (barW - 2) * PL.clamp(pRatio / 1.25, 0, 1)), barH - 2,
+      D.rect(ctx, px + 1, barY + 1, Math.max(.1,(barW-2)*pRatio*th/100), barH - 2,
         { fill: stage >= 3 ? PL.col("accent-2") : PL.col("danger"), r: 4 });
-      const thrX = px + barW * (th / (th * 1.25));
+      const thrX=px+barW*th/100;
       D.line(ctx, thrX, barY - 8, thrX, barY + barH + 8, PL.col("warn"), 2.2);
-      D.text(ctx, "おさえる力の境目", thrX, barY + barH + 20, { color: PL.col("warn"), size: 10, align: "center" });
+      D.text(ctx, "抵抗力 "+th,PL.clamp(thrX,px+30,px+barW-26), barY + barH + 20, { color: PL.col("warn"), size: 10, align: "center" });
 
-      const chainY = 116, bw = (pw - 36) / 3, bh = 60;
+      const chainY=short?77:111,bw=(pw-30)/3,bh=bw>74?(short?51:59):42;
       const chainBox = (i, title, sub, color, on) => {
         const x = px + i * (bw + 12);
         D.rect(ctx, x, chainY, bw, bh, { fill: PL.theme.shade(0.4), stroke: on ? color : PL.theme.pale(0.22), width: on ? 2 : 1.5, r: 8 });
         // 亮起來的那一格直接填（走 D.rect 會被墨色層壓暗成咖啡色）；顏色登記進去，上面的字才會選對
-        if (on) { PL.apparatus.rrPath(ctx, x + 1, chainY + 1, bw - 2, bh - 2, 7); ctx.fillStyle = color; ctx.fill(); }
-        D.text(ctx, title, x + bw / 2, chainY + (bw > 74 ? 24 : 35), { color: on ? "#141414" : PL.col("text-dim"), size: 13, align: "center", weight: "700" });
-        if (bw > 74) D.text(ctx, sub, x + bw / 2, chainY + 45, { color: on ? "#222222" : PL.col("text-faint"), size: 10.5, align: "center" });
+        if(on){
+          PL.apparatus.rrPath(ctx,x+1,chainY+1,bw-2,bh-2,7);ctx.fillStyle=color;ctx.fill();
+          PL.theme.note(ctx,color,x+1,chainY+1,bw-2,bh-2);
+        }
+        // 長標題依字寬折行，縮小後仍辨得出三種能量的轉換次序。
+        const wrap=D.labelWidth(ctx,title,13,"700")>bw-5;
+        const kana=title.search(/[\u30a0-\u30ff]/);
+        const split=kana>0?kana:Math.ceil(title.length/2),lines=wrap?[title.slice(0,split),title.slice(split)]:[title];
+        const detail=bw>74&&(!wrap||bh>=58);
+        lines.forEach((line,n)=>D.text(ctx,line,x+bw/2,chainY+(detail?bh/2-9:bh/2)+(n-(lines.length-1)/2)*16,
+          {color:on?"#141414":PL.col("text"),size:wrap?11:13,maxWidth:bw-6,align:"center",weight:"700",baseline:"middle",halo:!on}));
+        if(detail)D.text(ctx,sub,x+bw/2,chainY+bh-8,{color:on?"#222222":PL.col("text-dim"),size:10.5,maxWidth:bw-6,align:"center"});
         if (i < 2) D.text(ctx, "→", x + bw + 6, chainY + bh / 2 + 4, { color: PL.col("text-dim"), size: 14, align: "center" });
       };
       chainBox(0, "化学エネルギー", "アルコールランプ", "#e8c39e", heat > 5 && stage <= 2);
@@ -952,26 +1109,23 @@
       chainBox(2, "力学的エネルギー", "栓が運動エネルギーを得る", "#64b5f6", stage >= 3);
 
       // 現在走到哪一步。每一步兩句，分兩行寫，窄畫面也放得下（課綱對應寫在頁面下方，不佔實驗台）
-      const noteY = chainY + bh + 26;
-      D.rect(ctx, px, noteY, pw - 16, 82, { fill: PL.theme.shade(0.25), stroke: PL.theme.pale(0.16), width: 1, r: 8 });
-      D.text(ctx, stageName(stage), px + 12, noteY + 24, { color: MC(), size: 13.5, weight: "700" });
-      const tip = stage <= 1 ? ["熱が伝わり、内部エネルギーが増える。", "泡は、水が沸騰に近づき水蒸気が増えたしるし。"]
-        : stage === 2 ? ["圧力が栓の抵抗に近づく。", "栓が細かく震え始め、もうすぐ飛び出す。"]
-        : stage === 3 ? ["気体が膨張し、栓に仕事をする。", "内部エネルギー ↓、栓の力学的エネルギー ↑。管の口に白い霧が出る。"]
-        : ["白い霧が消えて、演示はおしまい。", "1 回飛ばすと終わりです。もう一度見るにはリセットを押します。"];
-      tip.forEach((line, i) => D.text(ctx, line, px + 12, noteY + 47 + i * 20, { color: PL.col("text-dim"), size: 11.5 }));
-
+      const noteY=chainY+bh+(short?4:17);
+      const tip=["試験管内の水が熱を吸収する","圧力上昇","圧力が栓の抵抗に近づく。","白い霧は細かな水滴","白い霧が徐々に消える"][stage];
+      D.text(ctx,stageName(stage),px,noteY+18,{color:PL.col("text"),size:12,weight:"600",maxWidth:pw});
+      D.text(ctx,heat<=5&&stage<3?"加熱停止":tip,px,noteY+39,{size:11,color:PL.col("text-dim")});
+      if(H>314) D.text(ctx,"U = "+PL.fmt(U,1),px,noteY+63,{size:11,color:PL.col("text")});
+      D.text(ctx,"密閉加熱はシミュレーション専用",px,H-11,{size:10.5,color:PL.col("warn"),weight:"700"});
       rStage.set(stageName(stage));
       rU.set(U, 1);
       rP.set(PL.clamp(pRatio, 0, 1) * 100, 0);
-      rWork.set(stage >= 3 ? (0.5 * corkV * corkV).toFixed(2) : "0");
+      rWork.set(stage>=3?(0.5*corkV*corkV).toFixed(2)+"（飛び出した時点）" : "0");
       rFog.set(fog > 0.02 ? (fog * 100).toFixed(0) + "%" : "—");
       if (verdict && verdict.set) {
         verdict.set(stageName(stage), stage >= 3 ? "b" : stage >= 1 ? "a" : "c");
       }
       if (derived && derived.set) {
         derived.set(0, heatIn.toFixed(1));
-        derived.set(1, (PL.clamp(pRatio, 0, 1) * 100).toFixed(0));
+        derived.set(1,((stage>=3?1:pRatio)*100).toFixed(0));
         derived.set(2, stage >= 3 ? U.toFixed(1) : "—");
       }
     }
@@ -982,8 +1136,8 @@
         const heat = sHeat.get(), th = thr(), water = sWater.get();
         if (stage <= 2 && heat > 5) {
           // 水越多，要更多熱才能把壓力拉高
-          const gain = heat * dt * (0.55 - water * 0.006);
-          if (gain > 0) { U += gain; heatIn += gain; }
+          const gain=Math.min(Math.max(0,th-U),heat*dt*(.55-water*.006));
+          if (gain > 0) { U+=gain;heatIn+=gain/(.55-water*.006); }
           bubble += dt * (0.6 + heat / 80);
         }
         if (stage === 0 && U > th * 0.18) stage = 1;
@@ -992,13 +1146,14 @@
           stage = 3;
           // 一次性作功：部分內能轉成塞子力學能，其餘留在管氣／散失
           const work = U * 0.45;
+          // 把這次膨脹的兩側讀數留在同一格，避免輪詢只取到白霧消散後的值。
+          release = { before: U, after: U - work };
           U -= work;
-          corkV = Math.sqrt(Math.max(0, work * 2.4));
+          corkV=Math.sqrt(2*work);
           fog = 1;
         }
         if (stage === 3) {
-          corkX += corkV * dt * 55;
-          corkV *= Math.exp(-dt * 0.35);
+          corkX=Math.min(1,corkX+dt/(1.38+.03*corkV));
           fog = Math.max(0, fog - dt * 0.35);
           if (fog <= 0.05) stage = 4;
         } else if (stage === 4) {

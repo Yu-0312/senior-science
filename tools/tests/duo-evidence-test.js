@@ -39,6 +39,15 @@ R.ok(log.record("4 m/s", false).rows.map(r => r[0]).join() === "起點,達標,�
 R.ok(api.readEvidence(evidence, 3)?.rows.length === 4 && !api.readEvidence(evidence, 1), "有效證據可續看，未達步數不能提前揭示");
 R.ok(!api.readEvidence(null, 2) && !api.readEvidence({ ...evidence, rows: [["a"], ["b"]] }, 2) &&
   !api.readEvidence({ ...evidence, forecast: {} }, 2), "沒有或破損的選用欄位獨立略過");
+const trial = api.observationLog("光子能量");
+const sample = {rows:[["FM","4.11×10⁻⁷"],["綠光","2.26"],["X 光","24738.06"]]};
+R.ok(!trial.record("否",false,sample), "只看得到表格，仍須由模型確認實際取樣");
+trial.pin("否");
+const capture = trial.record("是",true,sample);
+sample.rows[0][1] = "已重設";
+R.ok(capture.rows.length === 3 && trial.record("否",false).rows[0][1] === "4.11×10⁻⁷" &&
+  capture.memo.endsWith("否"), "首次達成時的三筆取樣和自選手記分開保存");
+R.ok(!api.observationLog("光子能量").record("否",false), "新一輪沒有上次的證據");
 
 R.section("錯題分層提示");
 const num = value => api.quizHints({ numeric: true, answer: 100, tolerance: .03 }, value);

@@ -4,13 +4,27 @@ import AppKit
 struct DetectorView: View {
     @Binding var lab: DarkMeter
     let paused: Bool
-    @State private var copied = false
+    @State var camera = BenchCamera()
+    @State private var compare = false
+    private enum Inspection: String, Identifiable {
+        case parts, sensor
+        var id: String { rawValue }
+    }
+    @State private var inspection: Inspection?
+    private func openSensor() {
+        lab.visitSensor()
+        inspection = .sensor
+    }
+    @State private var report = false
+    private struct Entry: Identifiable { let id: Int }
+    @State private var entry: Entry?
+    @State private var copiedReport: String?
     @State private var confirm = false
     private var stage: DarkMeter.Stage { lab.stage }
     private var title: String {
         switch stage {
         case .investigate: "Two dark meters."
-        case .explain: "Which one escaped?"
+        case .explain: "Which tube emitted?"
         case .measure: "Catch the turn."
         case .complete: lab.prediction == nil ? "Make a prediction." : "Two kinds of zero."
         }
@@ -20,46 +34,57 @@ struct DetectorView: View {
         case .investigate: "01    INVESTIGATE"
         case .explain: "02    EXPLAIN"
         case .measure: "03    MEASURE"
-        case .complete: "04    PREDICT"
+        case .complete: lab.prediction == nil ? "04    PREDICT" : "04    REVIEW"
         }
     }
     var body: some View {
-        if lab.tuning {
-            ReceiverView(lab:$lab,copy:copyCard,copied:copied,announce:announce)
-        } else { tubes }
+        Group {
+            if lab.tuning {
+                ReceiverView(lab:$lab,report:{ report=true },announce:announce)
+            } else { tubes }
+        }.sheet(isPresented:$report) {
+            FieldReportSheet(lab:lab,copied:copiedReport == lab.report,copy:copyCard)
+        }
     }
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:lab,paused:paused)
+                FlightView(lab:lab,paused:paused || compare || inspection != nil || report || entry != nil,camera:$camera)
                 instruments
             }
             VStack(alignment:.leading,spacing:12) {
                 HStack {
                     Text(chapter).tracking(1)
                     Spacer()
-                    Text("\(lab.shots.count) " + (lab.shots.count == 1 ? "PULSE" : "PULSES"))
+                    if lab.shots.count > 1 {
+                        Button { entry=Entry(id:lab.shots.count-1) } label: {
+                            Label("Log · \(lab.shots.count)",systemImage:"rectangle.split.2x1")
+                                .padding(.horizontal,9).padding(.vertical,5)
+                                .background(Color.sea.opacity(0.10),in:Capsule()).contentShape(Capsule())
+                        }.buttonStyle(.plain).keyboardShortcut("l",modifiers:.command)
+                            .accessibilityLabel("Compare \(lab.shots.count) recorded pulses")
+                            .help("Choose two recorded pulses to compare (⌘L)")
+                    } else {
+                        Text("\(lab.shots.count) " + (lab.shots.count == 1 ? "PULSE" : "PULSES"))
+                    }
                 }.font(.system(size:12,weight:.bold)).foregroundStyle(Color.sea)
                 Text(title).font(.system(size:24,weight:.bold,design:.rounded)).fixedSize(horizontal:false,vertical:true)
                 ScrollView {
                     VStack(alignment:.leading,spacing:13) {
                         lesson
-                        Divider()
-                        Text("Pulse log").font(.headline)
-                        ForEach(lab.shots.reversed()) { shot in
-                            HStack {
-                                Text(shot.setting.label).monospacedDigit()
-                                Spacer()
-                                ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
-                                    HStack(spacing:3) {
-                                        Text(c.rawValue)
-                                        Image(systemName:shot.hit(c) ? "bolt.fill" : "minus.circle")
-                                            .foregroundStyle(shot.hit(c) ? Color.sea : Color.secondaryInk)
-                                    }
-                                }
-                            }.font(.callout)
-                                .accessibilityElement(children:.ignore).accessibilityLabel(shot.summary)
+                        if stage != .explain { Divider() }
+                        if let gate=lab.sensorNote {
+                            Label(gate.heading,systemImage:"scope").font(.headline).foregroundStyle(Color.sea)
+                            ForEach(gate.rows) { row in
+                                Text(row.voltage+" · "+row.meter+" · "+row.reading.headline)
+                                    .font(.callout.monospacedDigit()).foregroundStyle(Color.secondaryInk)
+                            }
                         }
+                        if let note=lab.pinned {
+                            Label("Pinned flight",systemImage:"pin.fill").font(.headline).foregroundStyle(Color.sea)
+                            Text(note.summary).font(.caption.monospacedDigit()).foregroundStyle(Color.secondaryInk)
+                        }
+                        if stage != .explain { logbook }
                     }.padding(3).frame(maxWidth:.infinity,alignment:.leading)
                 }.id("\(stage)-\(lab.prediction != nil)")
                 actions
@@ -71,14 +96,101 @@ struct DetectorView: View {
                             .disabled(lab.dial.ticks == 80)
                     }
                 }.buttonStyle(.borderless).controlSize(.large)
-            }.frame(width:302).padding(20).background(Color.surface,in:RoundedRectangle(cornerRadius:20))
+            }.frame(width:302).padding(20).panel(20)
+        }.sheet(item:$entry) { item in
+            PulseNotebook(lab:lab,selected:item.id) { first,second in
+                if lab.pinPulses(first,second) {
+                    entry=nil
+                    announce("Comparison pinned to the report.")
+                }
+            } close: { entry=nil }
+        }.sheet(item:$inspection) { selection in
+            TubeInspector(a:lab.tube(.a),b:lab.tube(.b),channel:lab.tube(.b).flight == nil ? .a : .b,
+                          camera:camera,percent:lab.scrub ?? 50,probeActive:selection == .sensor,pair:lab.sensorPair,
+                          pin:{ position in
+                              if lab.pinSensor(at:position) {
+                                  inspection=nil
+                                  announce("Sensor comparison pinned. " + (lab.sensorNote?.finding ?? ""))
+                              }
+                          },initialPosition:lab.initialSensorPosition)
+        }.sheet(isPresented:$compare) {
+            if let pair=lab.pair {
+                FlightComparison(pair:pair,time:lab.pinned?.pair == pair ? lab.pinned?.time ?? 0.5 : 0.5) { value in
+                    lab.pinFlights(at:value);compare=false
+                    announce("Reading pinned. " + (lab.pinned?.summary ?? ""))
+                } close: { compare=false }
+            }
         }.confirmationDialog("Clear both tubes and start a new investigation?",isPresented:$confirm) {
-            Button("Start over",role:.destructive) { lab=DarkMeter();copied=false }
+            Button("Start over",role:.destructive) { lab=DarkMeter();copiedReport=nil;camera=BenchCamera() }
+        }
+    }
+
+    private var logbook: some View {
+        VStack(alignment:.leading,spacing:7) {
+            HStack {
+                Text("Pulse log").font(.headline)
+                Spacer()
+                if lab.shots.count>1 {
+                    Button {
+                        entry=Entry(id:lab.shots.count-1)
+                    } label: {
+                        Label("Compare",systemImage:"rectangle.split.2x1")
+                    }
+                    .buttonStyle(.borderless).foregroundStyle(Color.sea)
+                    .help("Choose two recorded pulses to compare (⌘L)")
+                }
+            }
+            if let pair=lab.recordedPair {
+                Label(pair.difference,systemImage:"pin.fill")
+                    .font(.callout).foregroundStyle(Color.sea)
+            }
+            ForEach(lab.shots.indices.reversed(),id:\.self) { i in
+                let shot=lab.shots[i]
+                let line=HStack {
+                    Text(shot.setting.label).monospacedDigit()
+                    Spacer()
+                    ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
+                        HStack(spacing:3) {
+                            Text(c.rawValue)
+                            Image(systemName:shot.hit(c) ? "bolt.fill" : "minus.circle")
+                                .foregroundStyle(shot.hit(c) ? Color.sea : Color.secondaryInk)
+                        }
+                    }
+                }
+                .font(.callout).padding(.horizontal,7).frame(minHeight:27)
+                .background(shot.setting == lab.dial ? Color.sea.opacity(0.09) : .white.opacity(0.045),
+                            in:RoundedRectangle(cornerRadius:7))
+                .contentShape(Rectangle())
+                if lab.shots.count == 1 {
+                    line.accessibilityElement(children:.ignore).accessibilityLabel(shot.summary)
+                } else {
+                    Button { entry=Entry(id:i) } label: { line }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(shot.summary)
+                        .help("Compare this reading with another pulse")
+                }
+            }
         }
     }
 
     private var instruments: some View {
-        VStack(spacing:10) {
+        VStack(spacing:9) {
+            HStack(spacing:10) {
+                Button { inspection = .parts } label: {
+                    Label("Inspect",systemImage:"plus.magnifyingglass")
+                }.foregroundStyle(Color.sea).keyboardShortcut("i",modifiers:[])
+                    .help("Enlarge a tube and explore its parts (I)")
+                Text("Drag to turn").foregroundStyle(Color.secondaryInk)
+                    .accessibilityLabel("Rotate both instruments").accessibilityValue(camera.description)
+                Spacer()
+                ForEach(["Angle","Section","Reverse"],id:\.self) { name in
+                    let target: BenchCamera = name == "Angle" ? BenchCamera() : name == "Section" ? .section : .detail
+                    Button(name) { camera=target }.foregroundStyle(camera == target ? Color.sea : .white)
+                        .accessibilityAddTraits(camera == target ? .isSelected : [])
+                        .help("Show both tubes from the " + name.lowercased() + " view")
+                }
+            }.buttonStyle(.borderless).font(.callout.weight(.medium))
+            Divider()
             HStack(spacing:9) {
                 if lab.opened {
                     if let percent=lab.scrub {
@@ -86,12 +198,21 @@ struct DetectorView: View {
                         Slider(value:Binding(get:{Double(percent)},set:{lab.inspect(at:Int($0.rounded()))}),in:0...100,step:1)
                             .accessibilityLabel("Time in one flight")
                             .accessibilityValue("\(percent) percent. " + Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:lab.dial.volts).annotation(percent))
+                        Button { compare=true } label: {
+                            Image(systemName:"chart.xyaxis.line")
+                        }.buttonStyle(.borderless).keyboardShortcut("k",modifiers:[])
+                            .accessibilityLabel("Compare recorded flights")
+                            .help("Align the two closest recorded flights (K)")
                         Button("Exit replay") { lab.inspect(at:nil) }.buttonStyle(.borderless)
                     } else {
-                        Label("460 nm · Blue",systemImage:"sun.max.fill").foregroundStyle(Color.sea)
+                        Button { compare=true } label: {
+                            Label("Compare flights",systemImage:"chart.xyaxis.line")
+                        }.buttonStyle(.borderless).controlSize(.large).foregroundStyle(Color.sea)
+                            .keyboardShortcut("k",modifiers:[])
+                            .help("Compare your closest readings under the same 460 nm lamp (K)")
                         Spacer()
                         Button { lab.inspect(at:50) } label: {
-                            Label("Scrub flight",systemImage:"timeline.selection")
+                            Label(lab.current == nil ? "Preview flight" : "Scrub flight",systemImage:"timeline.selection")
                         }.buttonStyle(.borderless).controlSize(.large)
                             .help("Inspect the electron at any instant without adding a pulse")
                     }
@@ -106,7 +227,7 @@ struct DetectorView: View {
                 }
             }
             HStack {
-                Text("Opposing voltage").fontWeight(.semibold)
+                Text(lab.opened ? "460 nm · Brake" : "Opposing voltage").fontWeight(.semibold)
                 Spacer()
                 Text(lab.dial.voltage).monospacedDigit().bold().foregroundStyle(Color.sea)
                 Button { lab.setVoltage(lab.dial.ticks-1) } label: { Image(systemName:"minus") }
@@ -120,38 +241,108 @@ struct DetectorView: View {
             HStack {
                 Button("0 V · Off") { lab.setVoltage(0) }
                 Spacer()
-                if stage == .measure {
-                    Button("Try midpoint") { lab.midpoint() }.keyboardShortcut("m",modifiers:[])
+                if lab.inviteSensor {
+                    Text("Electrical brake").foregroundStyle(Color.secondaryInk)
+                } else if lab.canProbe {
+                    Button(action: openSensor) {
+                        Label("Move sensor",systemImage:"scope").fontWeight(.semibold)
+                    }.foregroundStyle(Color.sea).keyboardShortcut("s",modifiers:[])
+                        .help("Count crossings in the measured pulse (S)")
+                } else if stage == .measure {
+                    Button("Set midpoint") { lab.midpoint() }.keyboardShortcut("m",modifiers:[])
                 } else { Text("Electrical brake").foregroundStyle(Color.secondaryInk) }
                 Spacer()
                 Button("0.80 V · Full") { lab.setVoltage(80) }
             }.buttonStyle(.borderless).controlSize(.large).disabled(stage == .explain)
-        }.padding(16).background(Color.surface,in:RoundedRectangle(cornerRadius:18))
+        }.padding(16).panel(18)
+    }
+
+    private var controlledReplay: some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Label("Replay",systemImage:"arrow.counterclockwise")
+                Spacer()
+                Text("460 nm · 1× blue").monospacedDigit()
+            }.font(.callout.weight(.medium)).foregroundStyle(Color.secondaryInk)
+            ForEach(lab.controlPair) { shot in
+                let selected=shot.setting == lab.dial
+                let original=shot.setting.ticks == 80
+                Button {
+                    if lab.replay(shot) { announce("Replaying " + shot.summary) }
+                } label: {
+                    HStack(spacing:8) {
+                        Image(systemName:selected ? "waveform.circle.fill" : "play.circle")
+                            .font(.title2).foregroundStyle(selected ? Color.sea : Color.secondaryInk)
+                        VStack(alignment:.leading,spacing:2) {
+                            Text(shot.setting.voltage).monospacedDigit().bold()
+                            Text(original ? "Brake on" : "Brake off").font(.caption).foregroundStyle(Color.secondaryInk)
+                        }
+                        Spacer(minLength:4)
+                        ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
+                            let lit=shot.hit(c)
+                            HStack(spacing:4) {
+                                Text(c.rawValue).bold()
+                                Image(systemName:lit ? "bolt.fill" : "minus.circle").frame(width:15)
+                            }
+                            .padding(.vertical,6).padding(.horizontal,6)
+                            .foregroundStyle(lit ? Color.ink : Color.secondaryInk)
+                            .background(lit ? Color.sea : Color.black.opacity(0.19),in:RoundedRectangle(cornerRadius:8))
+                        }
+                    }
+                    .padding(9)
+                    .background(Color.sea.opacity(selected ? 0.10 : 0.025),in:RoundedRectangle(cornerRadius:11))
+                    .overlay(RoundedRectangle(cornerRadius:11).stroke(selected ? Color.sea : Color.white.opacity(0.15)))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).keyboardShortcut(original ? "1" : "2",modifiers:[])
+                    .accessibilityLabel("Replay " + shot.summary)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .help(original ? "Replay the original pulse (1)" : "Replay without the brake (2)")
+            }
+        }
     }
 
     @ViewBuilder private var lesson: some View {
         switch stage {
         case .investigate:
-            Text("The first pulse used 460 nm blue light at 1× and a 0.80 V brake. Neither meter lit up. Did an electron leave either surface?")
-            Text("A meter only lights if an electron reaches the far end. The voltage pushes electrons back.")
+            Text("The first blue pulse left both meters dark. Did any electrons escape?").font(.headline).lineSpacing(2)
+            Text("A meter lights up when an electron reaches the far end. An electrical brake can stop it on the way.")
                 .foregroundStyle(Color.secondaryInk)
             Text(investigationTip).foregroundStyle(Color.sea)
         case .explain:
-            Text("Compare the 460 nm · 1× pulses. At 0.80 V both meters were dark. At 0 V one meter lit up.")
-            Text("In the original pulse, which tube released electrons that turned back?")
+            Text("Keep the light the same. Switch between these two pulses and watch the meters.")
+            controlledReplay
+            Text("Both meters were dark at 0.80 V. Which tube released electrons that turned back?")
+                .font(.headline).lineSpacing(2)
             if lab.corrected {
-                Text("Check 460 nm · 1× · 0.00 V. Only the tube with a bolt released electrons under the original blue light.")
+                Text("Remove the brake. Which meter can now collect electrons under the same light?")
                     .foregroundStyle(Color.orange)
             }
         case .measure:
-            Text("Tube \(lab.source ?? "") released electrons. The field sent them back. Magnesium held on to its electrons.")
-            Text(lab.scrub != nil ? lab.flightTip : "Move the brake, or scrub one flight. Record the last voltage that lets electrons through and the first that stops them, 0.01 V apart.")
-                .foregroundStyle(Color.secondaryInk)
+            Text("At 0.80 V the field turned back electrons from tube \(lab.source ?? ""). Blue light freed none from magnesium.")
+            if lab.scrub != nil {
+                Text(lab.flightTip).foregroundStyle(Color.secondaryInk)
+            } else if lab.nearTurn {
+                Text("The fastest electron starts with 0.395 eV. Each 0.01 V tick costs it 0.01 eV. Would one tick below the dark reading let it through?")
+            } else if lab.inviteSensor {
+                Text("Can one electron pass your sensor twice while the meter stays dark?")
+                Text("Choose Try sensor. Drag the ring from the collector toward the light.").foregroundStyle(Color.sea)
+            } else {
+                Text("Choose a tick between the readings. The ruler zooms in with each closer result.")
+                    .foregroundStyle(Color.secondaryInk)
+            }
             interval
-            Text(lab.useful ? "Record this test to tighten the interval." : "Try a voltage inside your interval.")
+            Text(lab.useful ? "Record this test to tighten the interval." : "Aim for a gap of 0.01 V.")
                 .font(.callout).foregroundStyle(Color.sea)
         case .complete:
             interval
+            if let pair=lab.pair {
+                Button { compare=true } label: {
+                    Label("Magnify the last \(Int((100*pair.window).rounded()))%",systemImage:"plus.magnifyingglass")
+                        .fontWeight(.semibold)
+                }.buttonStyle(.borderless).foregroundStyle(Color.sea)
+                Text("At "+DarkMeter.volts(pair.high)+" it missed the collector by "+pair.gapText+".")
+                    .font(.callout).foregroundStyle(Color.secondaryInk)
+            }
             if lab.prediction != nil {
                 if lab.receiver.step == .finished {
                     Text("You isolated two violet pulses from a brighter blue background.").foregroundStyle(Color.sea)
@@ -159,35 +350,43 @@ struct DetectorView: View {
                     Text("Your first prediction is saved. Use the receiver to test it.").foregroundStyle(Color.sea)
                 }
                 Text(lab.scrub != nil ? lab.flightTip : "The fastest electron has 0.395 eV to spare. A brake of 0.40 V stops it. Magnesium never released one under blue light.")
-                Text("You separated escape from arrival using a controlled test.").foregroundStyle(Color.secondaryInk)
             } else {
                 Text("Now imagine five times as many blue photons per second. Would it take a higher voltage to stop every electron?")
             }
         }
     }
     private var interval: some View {
-        VStack(alignment:.leading,spacing:7) {
-            Text("Stopping voltage").font(.callout).foregroundStyle(Color.secondaryInk)
-            Text(lab.interval).bold().monospacedDigit()
-            GeometryReader { proxy in
-                let unit=proxy.size.width/80
-                ZStack(alignment:.leading) {
-                    Capsule().fill(Color.secondaryInk.opacity(0.25))
-                    Capsule().fill(Color.sea).frame(width:max(3,unit*CGFloat(lab.high-lab.low))).offset(x:unit*CGFloat(lab.low))
-                }
-            }.frame(height:7).accessibilityHidden(true)
+        VStack(alignment:.leading,spacing:6) {
+            Text("Stopping voltage").font(.callout.weight(.medium)).foregroundStyle(Color.secondaryInk)
+            VoltageWindow(scale:BrakeScale(low:lab.low,high:lab.high),value:lab.dial.ticks) {
+                lab.setVoltage($0)
+            }
         }
     }
     private var investigationTip: String {
         if lab.dial.lamp == .bright {
-            return lab.current == nil ? "Will brighter blue light change the result?" : "More blue photons carry the same energy each. Can you change the brake alone?"
+            if lab.current == nil {
+                return lab.dial.ticks == 0 ? "Test 5× blue with the brake off. Then compare with 1× at the same voltage." : "Will brighter blue light change the result?"
+            }
+            if lab.dial.ticks == 0 {
+                return "One meter lit at 5×. Keep 0 V and match the original 1× rate."
+            }
+            if lab.dial.ticks == 80 {
+                return "Both meters stayed dark at 1× and 5×. Keep 5× and change only the brake."
+            }
+            return "Keep 5× blue. What happens if you release the brake?"
         }
         if lab.dial.lamp == .ultraviolet {
             return lab.current == nil ? "UV changes the energy of each photon." : "Both meters work. Switch back to blue to test the original light."
         }
-        if lab.dial.ticks == 0 { return "Same blue light. No brake. Pulse both tubes to compare." }
+        if lab.dial.ticks == 0 {
+            if lab.shots.contains(where: { $0.setting == .init(lamp:.bright,ticks:0) }) {
+                return "You saw a signal at 5×. Test 1× here to compare brightness and match the original lamp."
+            }
+            return "Same blue light. No brake. Pulse both tubes to compare."
+        }
         if lab.shots.count>1 || lab.dial.ticks<80 { return "For a clean comparison, keep blue at 1× and turn the brake all the way off." }
-        return "Try changing just one thing. Keep the lamp, or keep the brake?"
+        return "Change one thing. Will you adjust the light or the brake?"
     }
     @ViewBuilder private var actions: some View {
         switch stage {
@@ -195,17 +394,39 @@ struct DetectorView: View {
             if !lab.canMeasure && stage == .investigate {
                 VStack(spacing:8) {
                     if lab.shots.count == 1 {
-                        Button("Try five times the light") { lab.setLamp(.bright) }
+                        Button("Try 5× blue light") { lab.setLamp(.bright) }
                             .buttonStyle(ChoiceStyle())
                     }
-                    Button("Set blue light · Brake off") {
-                        lab.setLamp(.blue)
-                        lab.setVoltage(0)
-                    }.buttonStyle(ChoiceStyle(primary:lab.shots.count>1))
+                    if lab.dial.lamp == .bright && lab.dial.ticks > 0 &&
+                        !lab.shots.contains(where:{ $0.setting == .init(lamp:.bright,ticks:0) }) {
+                        Button("Keep 5× blue · Release brake") { lab.setVoltage(0) }
+                            .buttonStyle(ChoiceStyle(primary:true))
+                    } else {
+                        Button(lab.dial.ticks == 0 ? "Set 1× blue" : lab.dial.lamp == .blue ? "Keep 1× blue · Release brake" : "Set 1× blue · Release brake") {
+                            lab.setLamp(.blue)
+                            lab.setVoltage(0)
+                        }.buttonStyle(ChoiceStyle(primary:lab.shots.count>1))
+                    }
                 }
             } else if !lab.canMeasure && stage == .measure {
-                Button("Set midpoint") { lab.midpoint() }
-                    .buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+                if lab.inviteSensor {
+                    HStack {
+                        Button("Try sensor",action:openSensor)
+                            .buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut("s",modifiers:[])
+                            .help("Move the sensor through the original pulse (S)")
+                        Button("Midpoint") { lab.midpoint() }
+                            .buttonStyle(ChoiceStyle()).keyboardShortcut("m",modifiers:[])
+                    }
+                } else if lab.nearTurn {
+                    HStack {
+                        Button("Midpoint") { lab.midpoint() }.buttonStyle(ChoiceStyle()).keyboardShortcut("m",modifiers:[])
+                        Button("One tick below") { lab.setVoltage(lab.high-1) }.buttonStyle(ChoiceStyle(primary:true))
+                            .help("Set one tick below the first dark reading, then record a pulse")
+                    }
+                } else {
+                    Button("Set midpoint") { lab.midpoint() }
+                        .buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut("m",modifiers:[])
+                }
             } else {
             Button {
                 if lab.pulse(),let shot=lab.current {
@@ -231,10 +452,11 @@ struct DetectorView: View {
                     Button("Higher") { lab.predict(true) }.buttonStyle(ChoiceStyle())
                     Button("The same") { lab.predict(false) }.buttonStyle(ChoiceStyle())
                 }
+            } else if lab.receiver.step == .finished {
+                Button("Review receiver") { lab.tuning=true }.buttonStyle(.borderless)
+                Button("View my report") { report=true }.buttonStyle(ChoiceStyle(primary:true))
             } else {
-                Button(lab.receiver.step == .finished ? "View field report" : "Continue receiver test") {
-                    lab.tuning=true
-                }.buttonStyle(ChoiceStyle(primary:true))
+                Button("Continue receiver test") { lab.tuning=true }.buttonStyle(ChoiceStyle(primary:true))
             }
         }
     }
@@ -246,7 +468,8 @@ struct DetectorView: View {
         item.setString(lab.report,forType:.string)
         if let data=image?.tiffRepresentation { item.setData(data,forType:.tiff) }
         board.clearContents()
-        copied=board.writeObjects([item])
+        let copied=board.writeObjects([item])
+        copiedReport=copied ? lab.report : nil
         announce(copied ? "Field report copied" : "Could not copy the report")
     }
     private func announce(_ message:String) {
@@ -263,37 +486,5 @@ struct FieldNote: View {
         renderer.scale=2
         return renderer.nsImage
     }
-    var body: some View {
-        VStack(alignment:.leading,spacing:17) {
-            HStack {
-                Label("THRESHOLD    /    460 nm",systemImage:"waveform.path")
-                Spacer()
-                Text("\(lab.shots.count) PULSES")
-            }.font(.headline.monospaced()).foregroundStyle(Color.sea)
-            Text("Two kinds of zero.").font(.largeTitle.bold())
-            Text("Same blue light. Tube \(lab.source ?? "") released electrons that the field sent back. The other surface held on to them.").fixedSize(horizontal:false,vertical:true)
-            ForEach([80,0,lab.low,lab.high],id:\.self) { voltage in
-                if let shot=lab.shots.first(where:{$0.setting == DarkMeter.Setting(ticks:voltage)}) {
-                    HStack {
-                        Text(shot.setting.voltage).fontWeight(.semibold)
-                        Spacer()
-                        ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
-                            Text(c.rawValue + (shot.hit(c) ? "   signal" : "   dark"))
-                                .frame(width:130).foregroundStyle(shot.hit(c) ? Color.sea : Color.secondaryInk)
-                        }
-                    }.padding(10).background(Color.surface,in:RoundedRectangle(cornerRadius:10))
-                }
-            }
-            Text(lab.interval).font(.title.bold()).foregroundStyle(Color.sea)
-            if let stress=lab.receiver.stress,stress.passed,let drift=lab.receiver.drift {
-                Text("Sodium receiver  /  " + String(lab.receiver.wavelength) + " nm").font(.headline)
-                Text("My 5× prediction: " + (lab.prediction == true ? "Higher" : "The same") + ". Both blue rates stopped at the same boundary.").fixedSize(horizontal:false,vertical:true)
-                if let span=lab.receiver.span {
-                    Text("Clean window: " + DarkMeter.volts(span.lowerBound) + " to " + DarkMeter.volts(span.upperBound))
-                }
-                Text("Pulses " + lab.receiver.channelList + " survived at both extremes.").foregroundStyle(Color.secondaryInk)
-                Text(DarkMeter.volts(stress.center)+" ± "+DarkMeter.volts(drift)).font(.title2.bold()).foregroundStyle(Color.sea)
-            }
-        }.monospacedDigit().padding(30).frame(width:600).foregroundStyle(Color.white).background(Color.ink)
-    }
+    var body: some View { ReportGraphic(lab:lab) }
 }

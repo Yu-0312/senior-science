@@ -149,6 +149,7 @@
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", (info.title || "") + "の立体装置。ドラッグで回転、ホイールか 2 本指で拡大できます。");
+    const lines = el("div", "lab3d-leaders", box);
     const labels = el("div", "lab3d-labels", box);
 
     const scene = new T.Scene();
@@ -225,26 +226,84 @@
     const part = (name, at, o) => label(name, at, Object.assign({ part: true, cls: "is-part" }, o));
     let showParts = false;
     function placeTags(W, H) {
-      const live = [];
+      const live = [], pins = [];
       tags.forEach(t => {
         const vis = t.on && (!t.part || showParts);
-        if (!vis) { if (t.shown !== false) { t.node.hidden = true; t.shown = false; } return; }
+        if (!vis) {
+          if (t.shown !== false) { t.node.hidden = true; t.shown = false; }
+          if (!t.on) return;
+        }
         if (t.at.isObject3D) { t.at.getWorldPosition(tmp); if (t.at.userData.tag) tmp.add(t.at.userData.tag); } else tmp.copy(t.at);
         tmp.project(camera);
-        if (tmp.z > 1 || Math.abs(tmp.x) > 1.15 || Math.abs(tmp.y) > 1.15) { t.node.hidden = true; t.shown = false; return; }
+        if (tmp.z > 1 || tmp.z < -1 || Math.abs(tmp.x) > 1.15 || Math.abs(tmp.y) > 1.15) { t.node.hidden = true; t.shown = false; return; }
+        t.ax = (tmp.x * 0.5 + 0.5) * W; t.ay = (-tmp.y * 0.5 + 0.5) * H;
+        // The bob, motor, etc. need room even when their names are hidden.
+        pins.push(t);
+        if (!vis) return;
         if (t.shown !== true) { t.node.hidden = false; t.shown = true; }
         if (!t.w) { t.w = t.node.offsetWidth; t.h = t.node.offsetHeight; }
-        t.x = (tmp.x * 0.5 + 0.5) * W + t.dx + t.side * (t.w / 2 + 8); t.y = (-tmp.y * 0.5 + 0.5) * H + t.dy;
-        t.x = clamp(t.x, t.w / 2 + 6, W - t.w / 2 - 6); t.y = clamp(t.y, t.h / 2 + 6, H - padB - t.h / 2 - 4);
+        t.x = t.ax + t.dx + t.side * (t.w / 2 + 8); t.y = t.ay + t.dy;
         live.push(t);
       });
-      // 兩個標籤疊在一起時，把下面那個往下推；由上往下掃一次就夠
-      live.sort((a, b) => a.y - b.y);
-      for (let i = 1; i < live.length; i++) for (let j = 0; j < i; j++) {
-        const a = live[j], b = live[i];
-        if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 3) b.y = a.y + (a.h + b.h) / 2 + 3;
+      lines.style.opacity=labels.style.opacity;
+      for(const t of tags)if(t.leader&&!t.shown)t.leader.hidden=true;
+      if(!live.length)return;
+      const arena=box.getBoundingClientRect(), reserved=[];
+      for(const node of box.querySelectorAll(".lab3d-tip,.lab3d-hero,.lab3d-cap")){
+        const rect=node.getBoundingClientRect();
+        if(!rect.width||!rect.height||getComputedStyle(node).visibility==="hidden") continue;
+        reserved.push({x:rect.left-arena.left+rect.width/2,y:rect.top-arena.top+rect.height/2,
+          w:rect.width,h:rect.height});
       }
-      live.forEach(t => { t.node.style.transform = "translate(" + (t.x - t.w / 2).toFixed(1) + "px," + (t.y - t.h / 2).toFixed(1) + "px)"; });
+      // First exclude other labels and readouts. Favour space outside the
+      // experiment, with unobstructed lines back to the actual components.
+      const fw=Math.min(W*.20,H*.31,200),fh=Math.min(H*.195,158);
+      const gap=Math.max(12,Math.min(28,H*.055));
+      for (const t of live.sort((a,b)=>Number(a.part)-Number(b.part)||b.w-a.w)) {
+        const X=x=>clamp(x,t.w/2+4,W-t.w/2-4);
+        const Y=y=>clamp(y,t.h/2+4,H-t.h/2-4);
+        const hx=t.w/2,hy=t.h/2;
+        const xs=new Set([X(t.x),X(t.ax),X(t.ax-gap-hx),X(t.ax+gap+hx),X(W/2-fw-hx),X(W/2+fw+hx)]);
+        const ys=new Set([Y(t.y),Y(t.ay),Y(t.ay-gap-hy),Y(t.ay+gap+hy),Y(H/2-fh-hy),Y(H/2+fh+hy)]);
+        const gapX=r=>(r.w+t.w)/2+5, gapY=r=>(r.h+t.h)/2+4;
+        const fits=(x,y)=>!reserved.some(r=>Math.abs(r.x-x)<gapX(r)-0.1 && Math.abs(r.y-y)<gapY(r)-0.1);
+        for(const r of reserved){
+          xs.add(X(r.x-gapX(r)));xs.add(X(r.x+gapX(r)));
+          ys.add(Y(r.y-gapY(r)));ys.add(Y(r.y+gapY(r)));
+        }
+        let bx=X(t.x),by=Y(t.y),best=Infinity;
+        for(const x of xs)for(const y of ys){
+          const dx=x-t.ax,dy=y-t.ay;
+          let score=.68*(dx*dx+dy*dy)+.32*((x-t.x)**2+(y-t.y)**2);
+          if(score>=best||!fits(x,y))continue;
+          const cx=Math.max(0,Math.abs(x-W/2)-hx)/fw,cy=Math.max(0,Math.abs(y-H/2)-hy)/fh;
+          score+=1.45*fh*fh*Math.max(0,1-cx*cx-cy*cy);
+          for(const p of pins){
+            const sx=Math.max(0,Math.abs(x-p.ax)-hx),sy=Math.max(0,Math.abs(y-p.ay)-hy);
+            score+=Math.max(0,gap*gap-sx*sx-sy*sy)*(t===p?40:16);
+            if(sx+sy<3)score+=60000;
+          }
+          if(score>=best)continue;
+          for(const r of reserved){
+            // A leader passing through another caption is ambiguous.
+            const m=clamp(((r.x-t.ax)*dx+(r.y-t.ay)*dy)/(dx*dx+dy*dy||1),0,1);
+            if(Math.abs(t.ax+m*dx-r.x)<r.w/2+2&&Math.abs(t.ay+m*dy-r.y)<r.h/2+2)score+=3600;
+          }
+          if(t.offsetX!=null)score+=.42*Math.min(4000,(t.offsetX-dx)**2+(t.offsetY-dy)**2);
+          if(score<best){bx=x;by=y;best=score;}
+        }
+        t.offsetX=bx-t.ax;t.offsetY=by-t.ay;
+        const moved=t.part||Math.hypot(Math.max(0,Math.abs(t.offsetX)-hx),Math.max(0,Math.abs(t.offsetY)-hy))>7;
+        t.x=bx;t.y=by;
+        reserved.push(t);
+        t.node.style.transform="translate("+(bx-t.w/2).toFixed(1)+"px,"+(by-t.h/2).toFixed(1)+"px)";
+        if(moved){
+          const line=t.leader||(t.leader=el("span","lab3d-leader",lines));
+          line.hidden=false;
+          line.style.width=Math.hypot(bx-t.ax,by-t.ay).toFixed(1)+"px";
+          line.style.transform="translate("+t.ax.toFixed(1)+"px,"+t.ay.toFixed(1)+"px) rotate("+Math.atan2(by-t.ay,bx-t.ax)+"rad)";
+        } else if(t.leader)t.leader.hidden=true;
+      }
     }
 
     /* ---------------- 鏡頭 ----------------
@@ -336,7 +395,9 @@
       const w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height));
       if (w === W && h === H) return;
       W = w; H = h;
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1) * quality);
+      const detail = W*H < 200000 ? 1.5 : 1;
+      renderer.setPixelRatio(Math.min(2, Math.max(detail,window.devicePixelRatio || 1)) * quality);
+      for(const t of tags)t.w=0;
       renderer.setSize(W, H, false);
       camera.aspect = W / H;
       // 鏡位是照 16:10 的畫面調的；畫面比較窄時退後一點，左右才不會被切掉

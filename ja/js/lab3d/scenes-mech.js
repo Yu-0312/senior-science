@@ -15,9 +15,9 @@
     radius: 25,
     views: [
       { id: "main", label: "全体", az: 30, el: 11, r: 90, at: [0, 19.5, 0] },
-      { id: "front", label: "正面から", az: 0, el: 2, r: 88, at: [0, 20.5, 0] },
+      { id: "front", label: "正面から", say: "正面から左右の折り返し点を見つけます。振れの端と最下点の近くで、同じ距離を進む時間を比べます。", az: 0, el: 2, r: 88, at: [0, 20.5, 0] },
       { id: "side", label: "横から", say: "横から見ると、おもりはずっと同じ面の中で往復しています。斜めに押して円を描きはじめると、もう単振り子ではありません。", az: 86, el: 4, r: 82, at: [0, 20.5, 0] },
-      { id: "gate", label: "フォトゲート", say: "おもりが光をさえぎるたびに時刻を記録します。1 往復で 2 回さえぎるので、1 回おきに数えると 1 周期になります。", az: 32, el: 15, r: 36, at: s => [0, PEN.y - (s.L || 2) * PEN.k + 1, 0] }
+      { id: "gate", label: "フォトゲート", say: "おもりの中心が最下点を通るたびに光ゲートが点灯します。連続する2回の点灯で、おもりの進む向きは同じですか？", az: 32, el: 15, r: s=>clamp(17+(s.L||2)*9.5,19,48), at: s => [0, PEN.y - (s.L || 2) * PEN.k + 1, 0] }
     ],
     build(k) {
       const { P, M, V, world, label, part } = k, { at, grp, box, cyl, ball } = P, PY = PEN.y;
@@ -47,29 +47,36 @@
       const gate = new T.Group(), gm = M.tint(0x23292f, 0.5);
       gate.add(at(box(1.5, 0.9, 7.4, gm, 0.2), 0, -3.1, 0), at(box(1.5, 5.2, 0.9, gm, 0.2), 0, -0.9, 3.25), at(box(1.5, 5.2, 0.9, gm, 0.2), 0, -0.9, -3.25));
       const beam = P.link(0.07, new T.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.55, toneMapped: false })); beam.set(V(0, 0, -2.8), V(0, 0, 2.8)); beam.userData.shadow = false; gate.add(beam);
-      const led = P.glow(0x5dff7a, 2.6, 0); led.position.set(0, 1.9, 3.3); gate.add(led); world.add(gate);
+      const led = P.glow(0x5dff7a, 3.1, 0); led.position.set(0, 1.9, 3.3); gate.add(led); world.add(gate);
+      const diode=at(ball(.27,M.flat(0x61ff9f),16),0,1.74,3.3);gate.add(diode);
       const gpole = P.link(0.4, M.steel(), 20), gfoot = at(cyl(3.2, 0.9, M.dark(), 40), 0, 0.45, -5.4); world.add(gpole, gfoot);
       const cnt = P.counter({ w: 11, h: 5.6, d: 6.5, name: "フォトゲートタイマー　周期", color: "#8dffb0", init: "2.84 s" }); cnt.position.set(14.5, 0, 7.5); cnt.rotation.y = -0.16; world.add(cnt);
       world.add(P.cable(V(14.5, 3.6, 4.2), V(0.6, 3.4, -5.2), 0x2b2f36, { r: 0.17, da: V(0, 0, -1), db: V(0, 0, -1), out: 3 }));
       const mg = P.arrow(0xe0483a, 0.17); world.add(mg);
       const tL = label("L", V(0, 0, 0), { cls: "is-text", side: 1 }), tG = label("mg", mg.tip, { cls: "is-vec is-red", dy: 14 }), tA = label("θ₀", V(0, 0, 0), { cls: "is-text", dy: -22 });
-      part("分度器", V(6.2, PY - 10, -1.3)); part("おもり", bob, { dy: -30 }); part("フォトゲート", V(0, 0, 0)); part("クランプとつるした点", V(0, PY + 1.4, 0)); part("スタンド", V(-17, 26, 0)); part("フォトゲートタイマー", V(14.5, 6.6, 7.5));
+      part("分度器", V(6.2, PY - 10, -1.3)); part("おもり", bob, { dy: -30 }); part("フォトゲート", gate.children[1], { side:-1 }); part("クランプとつるした点", V(0, PY + 1.4, 0)); part("スタンド", V(-17, 26, 0)); part("フォトゲートタイマー", V(14.5, 3.2, 10.8));
       const a = V(0, PY - 0.3, 0), b = V(0, 0, 0), c = V(0, 0, 0), mid = V(0, 0, 0), q = V(0, 0, 0); let key = "";
       return {
         update(s) {
           const R = s.L * PEN.k, pos = (o, th) => o.set(Math.sin(th) * R, PY - Math.cos(th) * R, 0);
-          pos(b, s.th); bob.position.copy(b); bob.rotation.z = s.th; cord.set(a, c.copy(b).addScaledVector(q.copy(a).sub(b).normalize(), 1.7));
-          mg.set(c.copy(b).add(q.set(0, -1.6, 0)), mid.copy(b).add(q.set(0, -1.6 - s.g * 0.36, 0)));
-          tL.move(mid.copy(a).lerp(b, 0.62).clone()).set("L = " + fmt(s.L, 1) + " m");
+          const size = Math.min(1, R / 4);
+          pos(b, s.th); bob.position.copy(b); bob.rotation.z = s.th; bob.scale.setScalar(size);
+          cord.set(a, c.copy(b).addScaledVector(q.copy(a).sub(b).normalize(), 1.7 * size));
+          mg.set(c.copy(b).add(q.set(0, -1.6 * size, 0)), mid.copy(b).add(q.set(0, -1.6 * size - s.g * 0.36, 0)));
+          tL.move(mid.copy(a).lerp(b, 0.62).clone()).set("L = " + fmt(s.L, 2) + " m");
           const nk = [s.L, s.th0].join();
           if (nk !== key) {
             key = nk;
-            [-1, 1].forEach((d, i) => { pos(c, d * s.th0); gh[i].position.copy(c); gc[i].set(a, c); });
+            [-1, 1].forEach((d, i) => { pos(c, d * s.th0); gh[i].position.copy(c); gh[i].scale.setScalar(size); gc[i].set(a, c); });
             arc.set(Array.from({ length: 48 }, (_, i) => pos(V(0, 0, 0), s.th0 * (i / 23.5 - 1))));
             plumb.set(a, c.set(0, PY - R + 1.8, 0)); gate.position.y = PY - R; gpole.set(V(0, 0.6, -5.4), V(0, PY - R - 2.4, -5.4)); gate.children[0].position.z = -1; gate.children[0].scale.z = 1.28;
             tA.move(pos(V(0, 0, 0), s.th0)).set("θ₀ = " + fmt(s.th0 / DEG, 0) + "°");
           }
-          led.material.opacity = Math.abs(b.x) < 1.7 ? 1 : 0.12;
+          // Display the centre crossing. A wide bob can keep a narrow
+          // light beam occluded for the entire swing at small amplitudes.
+          diode.visible=!!s.gatePulse;
+          led.material.opacity=diode.visible?1:0;
+          beam.material.opacity=diode.visible ? .98 : .38;
           cnt.set(fmt(s.T, 2) + " s"); tG.show(mg.visible);
         },
         hero: s => ({ label: "周期 T", value: s.T, unit: "s" }),
@@ -317,7 +324,7 @@
           const n = Math.min(NM, s.ps.length), vr = 0.6;
           let f = 0;
           for (let i = 0; i < n; i++) {
-            const g = s.ps[i], sp = Math.hypot(g.vx, g.vy) / vr, z = (((i * 0.618034) % 1) - 0.5) * (D - 1.4), h = Math.max(0, g.flash); f += h;
+            const g = s.ps[i], sp = Math.hypot(g.vx, g.vy, g.vz || 0) / vr, z = (((i * 0.618034) % 1) - 0.5) * (D - 1.4), h = Math.max(0, g.flash); f += h;
             p.set(X0 + 0.45 + g.x * (W - 0.9), Y0 + 0.45 + (s.high - g.y) / s.high * (H - 0.9), z); sc.setScalar(1 + h * 0.35); inst.setMatrixAt(i, m4.compose(p, q0, sc));
             tone(sp * 1.35); if (h > 0) c.lerp(hit, h * 0.8); inst.setColorAt(i, c);
           }

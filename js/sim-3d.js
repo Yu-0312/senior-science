@@ -18,18 +18,20 @@
   const SCENES = window.PhysicsLabScenes || {};
   const KEY = "pl-view3d", SLOW = "pl-view3d-slow";      // SLOW：這台裝置跑立體會卡（自動記下來的），下次先給平面圖
   // 日文版（ja/）和中文版共用同一份 three.js
+  const embedded = document.documentElement.hasAttribute("data-embed-lab");
   const UP = /^ja/.test(document.documentElement.lang || "") ? "../" : "";
   const FILES = [UP + "js/vendor/three-lab.min.js", "js/lab3d/stage.js", "js/lab3d/parts.js"];
 
   function capable() {
     if (typeof document === "undefined" || typeof window.WebGL2RenderingContext === "undefined") return false;
-    if (window.PhysicsLabNo3D || document.documentElement.hasAttribute("data-embed-lab")) return false;
+    if (window.PhysicsLabNo3D) return false;
     return true;
   }
   const pref = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const setPref = v => { try { localStorage.setItem(KEY, v); } catch (e) {} };
   /* 沒選過的人：預設看立體。省流量模式與記憶體很小的裝置先給平面圖，要看再按。 */
   function wants3d() {
+    if (embedded) return false;
     const p = pref();
     if (p === "2d" || p === "3d") return p === "3d";
     try { if (localStorage.getItem(SLOW)) return false; } catch (e) {}
@@ -45,7 +47,7 @@
       loaded.set(src, new Promise((res, rej) => {
         const s = document.createElement("script");
         const v = window.PhysicsLabSite && window.PhysicsLabSite.build;
-        s.src = src + (v ? "?v=" + v : "");
+        s.src = (embedded ? "../" : "") + src + (v ? "?v=" + v : "");
         s.async = false;                                      // 平行下載、照順序執行
         s.onload = () => res();
         s.onerror = () => { loaded.delete(src); s.remove(); rej(new Error("載入失敗：" + src)); };
@@ -58,6 +60,28 @@
     .then(() => { if (!PL.lab3d || !PL.lab3d.supported() || !PL.lab3d.scenes[id]) throw new Error("沒有可用的立體場景：" + id); return PL.lab3d.scenes[id]; });
 
   /* ---------------- 接到實驗上 ---------------- */
+  // A narrow lesson starts with one line of controls. The disclosure stays
+  // in the document next to the same camera buttons as the desktop version.
+  let menuId=0;
+  function cameraMenu(bar,cams) {
+    const toggle=el("button","view3d-menu");
+    toggle.type="button";toggle.textContent="視角";
+    cams.id="camera-positions-"+(++menuId);
+    toggle.setAttribute("aria-controls",cams.id);
+    toggle.setAttribute("aria-expanded","false");
+    bar.insertBefore(toggle,cams);
+    function expand(on){
+      toggle.setAttribute("aria-expanded",String(on));
+      bar.classList.toggle("show-views",on);
+    }
+    toggle.onclick=()=>expand(!bar.classList.contains("show-views"));
+    bar.addEventListener("keydown",e=>{
+      if(e.key!=="Escape"||!toggle.offsetWidth||!bar.classList.contains("show-views"))return;
+      e.stopPropagation();e.preventDefault();
+      expand(false);toggle.focus({preventScroll:true});
+    });
+  }
+
   function attach(context) {
     const root = context.root, id = context.id;
     const cv = (context.canvases || []).find(c => c.isStage);
@@ -71,6 +95,7 @@
     b3.type = b2.type = "button"; b3.textContent = "立體器材"; b2.textContent = "平面圖";
     b3.title = b2.title = "切換立體器材與平面圖（V）";
     const cams = el("div", "view3d-cams", bar); cams.setAttribute("role", "group"); cams.setAttribute("aria-label", "觀看角度");
+    cameraMenu(bar,cams);
     const partsBtn = el("button", "view3d-parts", bar); partsBtn.type = "button"; partsBtn.textContent = "標示器材"; partsBtn.setAttribute("aria-pressed", "false");
 
     let stage = null, on = false, busy = false, gone = false, cap = null, hero = null, asked = true, unhold = () => {}, room = 0;
@@ -189,9 +214,9 @@
     root._lab3d = context.view3d;
     asked = true;
     paint();
-    if (wants3d()) setView3d(true);
+    if (wants3d() || /[?&]model=3d(?:&|$)/.test(location.hash)) setView3d(true);
   }
 
   PL._hooks.onBuilt(context => { if (SCENES[context.id]) attach(context); });
-  PL.view3d = { scenes: SCENES, capable, load };
+  PL.view3d = { scenes: SCENES, capable, load, cameraMenu };
 })();

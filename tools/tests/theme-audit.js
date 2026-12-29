@@ -44,11 +44,15 @@ function scan(theme, vars) {
   R.ok(true, "[" + theme + "] 變數注入生效", 'col("sim-bg-1") = ' + probe);
 
   const hits = [];
+  // A very pale hard-coded face can be mapped to near-black on a light
+  // board. Test the actual paint at the same point used by draw.rect.
+  const faces = new Set(["phase-change", "resistance-vs-temperature", "cathode-ray-em"]);
   let current = "";
   const orig = PL.draw.rect;
   PL.draw.rect = function (ctx, x, y, w, h, o) {
     if (o && o.fill && Math.abs(w * h) > 2500) {
-      const out = PL.theme.ink(ctx, o.fill, x, y, "fill");
+      const out = PL.theme.ink(ctx, o.fill, x + w/2, y + h/2, "fill");
+      if (out === probe) faces.delete(current);
       const M = colorMetrics(out);
       const untouched = out === o.fill && !PL.theme.isThemeSurface(o.fill) && !ALLOW.has(o.fill);
       if (M && M.alpha >= 0.4 && untouched && M.chroma <= 0.14) {
@@ -69,6 +73,7 @@ function scan(theme, vars) {
     } catch (e) { /* render-test 負責抓建置失敗 */ }
   });
   PL.draw.rect = orig;
+  if (theme === "light") R.ok(!faces.size, "加熱曲線、電阻表與電子軌道尺保留淺色底板", [...faces].join(", "));
   return hits;
 }
 

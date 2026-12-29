@@ -34,11 +34,12 @@
       }
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261228-1921" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261228-1921" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261229-1832" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261229-1832" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=20261228-1921" />
-  <link rel="stylesheet" href="css/lab.css?v=20261228-1921" />
+  <link rel="stylesheet" href="css/style.css?v=20261229-1832" />
+  <link rel="stylesheet" href="css/volume.css?v=20261229-1832">
+  <link rel="stylesheet" href="css/lab.css?v=20261229-1832" />
 </head>
 
 <body class="lab-page">
@@ -102,13 +103,12 @@
     <section class="lab-stage" id="lab-stage">
       <canvas id="lab-canvas" tabindex="0" aria-label="實驗台。用器材盒加入器材，Delete 刪除、R 旋轉、空白鍵播放。" aria-describedby="lab-status"></canvas>
       <div class="lab-empty" id="lab-empty" hidden>
-        <h2>把器材拖上實驗台</h2>
-        <p>左邊的器材盒分成力學、電學、光學與量測工具。擺好之後按「播放」，東西就會照物理定律動起來。</p>
-        <ul>
-          <li><b>彈簧、細繩、測力計</b>：點一下器材，再依序點起點、終點（點在物體或吊鉤上就會接住）；靠近水平、鉛直會自動對齊</li>
-          <li><b>電路</b>：從一個接線柱拖到另一個接線柱就是一條導線</li>
-          <li><b>光學</b>：雷射與光源一放上去就會即時算出光路</li>
-        </ul>
+        <h2>從一張實驗台開始</h2>
+        <p>直接把器材拖到這裡，或選一個範例試做。</p>
+        <div class="lab-start">
+          <button class="lab-btn" id="lab-start-blank" type="button">從空白開始</button>
+          <button class="lab-btn" id="lab-all-examples" type="button" aria-haspopup="menu" aria-controls="lab-examples" aria-expanded="false">全部範例</button>
+        </div>
         <div class="lab-empty-actions" id="lab-empty-actions"></div>
       </div>
       <div class="lab-zoom" role="group" aria-label="縮放">
@@ -126,13 +126,17 @@
 
   <input type="file" id="lab-import" accept="application/json,.json" hidden />
 
-  <script src="js/site-config.js?v=20261228-1921"></script>
-  <script src="js/sim-core.js?v=20261228-1921"></script>
-  <script src="js/sim-apparatus.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-engine.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-circuit.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-optics.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-items.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-app.js?v=20261228-1921"></script>
+  <script src="js/site-config.js?v=20261229-1832"></script>
+  <script src="js/sim-core.js?v=20261229-1832"></script>
+  <script src="js/sim-apparatus.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-engine.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-circuit.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-optics.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-items.js?v=20261229-1832"></script>
+  <script src="js/missions/spatial.js?v=20261229-1832"></script>
+  <script src="js/missions/volume.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-geometry.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-space.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-app.js?v=20261229-1832"></script>
 </body>
 </html>

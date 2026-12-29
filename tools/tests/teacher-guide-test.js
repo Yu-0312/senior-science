@@ -16,6 +16,18 @@ for (const lang of [PL, ja]) {
     const meta = PL.teacherIndex[id], qs = questions[id];
     const steps = meta.kind === "scene" ? PL.teacherPresets[id] : meta.steps;
     const problems = [];
+    const pair = lang.teacherPairs?.[id];
+    if (pair) {
+      const [a,b,q,fields] = pair;
+      if (!Number.isInteger(a)||!Number.isInteger(b)||a<1||b<=a||b>steps.length) problems.push("對照節點超出範圍");
+      if (!q || q.length<10 || !q.includes("？") || seen.has(q)) problems.push("對照提問不完整或重複");
+      seen.add(q);
+      if (fields.length<1 || fields.length>3 || fields.length!==new Set(fields).size ||
+          fields.some(n=>!Number.isInteger(n)||n<0)) problems.push("對照讀值位置不完整");
+      const base=PL.teacherPairs[id];
+      if(lang===ja && (base[2]===q||base[0]!==a||base[1]!==b||base[3].join(",")!==fields.join(",")))
+        problems.push("日文對照條件、翻譯或讀值與原版不符");
+    } else problems.push("缺少建議對照");
     if (qs?.length !== steps.length + 1) problems.push("題數和節點不符");
     (qs || []).forEach((q, i) => {
       if (q.length < 6 || q.length > 50 || !q.endsWith("？") || seen.has(q)) problems.push("題目不完整或重複 " + i);

@@ -22,11 +22,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261228-1921" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261228-1921" />
-<link rel="stylesheet" href="../css/formula.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/sheet.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/style.css?v=20261228-1921" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261229-1832" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261229-1832" />
+<link rel="stylesheet" href="../css/formula.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/style.css?v=20261229-1832" />
 <script>
 (function () {
   try {
@@ -37,21 +37,39 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
+
+<script defer src="../js/sheet.js?v=20261229-1832"></script>
+
 </head>
 <body class="static-page">
 <header class="license-topbar">
-  <a class="license-home" href="../index.html"><span class="license-home-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 10.8h18.4M4.4 10.8v1.6h15.2v-1.6M5.8 12.4v6.8M18.2 12.4v6.8M5.8 16h12.4M10.1 10.8V8.1l-1.75 2.7M11.7 10.8V8.1M9.65 8.1h1.2M14.2 10.8V9h3.2v1.8"/></svg></span>物理実験室</a>
+  <a class="license-home" href="../index.html"><img class="license-home-mark" src="../icons/icon.svg?v=20261229-1832" width="30" height="30" alt="">物理実験室</a>
   <div class="license-topbar-actions">
     <a class="license-toplink" href="../experiments.html">すべての実験</a>
+    <a class="license-toplink" href="../missions.html">立体実習</a>
     <a class="license-toplink" href="../licensing.html">利用条件</a>
   </div>
 </header>
-<main class="license-page">
+<main class="license-page sheet-page">
+  <aside class="sheet-bench" data-experiment="simple-machine-efficiency" data-x="入れた仕事" data-y="役に立つ仕事" data-xu="J" data-yu="J">
+    <div class="sheet-preview"><img class="index-art" src="../../icons/benches/simple-machine-efficiency.webp?v=20261229-1832" width="640" height="320" alt="" loading="eager" decoding="async"></div>
+    <div class="sheet-resource">
+      <div class="sheet-label"><span>実験記録</span><b class="sheet-count"></b></div>
+      <p class="sheet-help">まず予想し、実験台で 1 点ずつ測ろう。自分の測定値を直接入力することもできます。</p>
+      <a class="sheet-primary" href="../index.html#simple-machine-efficiency?step=try" target="_blank" rel="noopener">実験台を開く</a>
+      <div class="sheet-tools">
+        <a href="#data">記録表</a>
+        <a href="#plot">グラフを見る</a>
+        <button type="button" onclick="window.print()">印刷</button>
+      </div>
+      <span class="sheet-storage" role="status"></span>
+    </div>
+  </aside>
   <div class="worksheet">
     <div class="sheet-front">
     <div class="worksheet-head">
       <div>
-        <p class="license-kicker">単元4 · 仕事とエネルギー</p>
+        <p class="license-kicker">モジュール4 · 仕事とエネルギー</p>
         <h1>簡単な道具の仕事と効率</h1>
         <p class="sheet-who"><span>組</span><span>番</span><span>名前</span></p>
       </div>
@@ -61,12 +79,12 @@
     <section class="sheet-block">
       <h2><span class="sheet-num">1</span>予想</h2>
       <p>「入れた仕事」を 500 J から 3000 J まで変えます。ほかはそのままです。「役に立つ仕事」はどう変わりますか？</p>
-      <p class="sheet-pick"><span><i class="sheet-box"></i>大きくなる</span><span><i class="sheet-box"></i>小さくなる</span><span><i class="sheet-box"></i>大きくなってから小さくなる</span><span><i class="sheet-box"></i>ほとんど変わらない</span></p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>大きくなる</span><span><i class="sheet-box"></i>小さくなる</span><span><i class="sheet-box"></i>大きくなってから小さくなる</span><span><i class="sheet-box"></i>小さくなってから大きくなる</span><span><i class="sheet-box"></i>ほとんど変わらない</span></p>
       <p class="sheet-small">そう考えた理由</p><p class="sheet-line"></p>
     </section>
 
-    <section class="sheet-block">
-      <h2><span class="sheet-num">2</span>測る</h2>
+    <section class="sheet-block" id="data">
+      <h2><span class="sheet-num">2</span>測ってみよう</h2>
       <p>動かすのは「入れた仕事」だけです。左の値に順に合わせ、画面の「役に立つ仕事」を書き写します。ほかは開いたときのまま：摩擦による損失 18 %。</p>
       <div class="worksheet-table-wrap">
       <table class="worksheet-table">
@@ -83,8 +101,8 @@
       </div>
     </section>
 
-    <section class="sheet-block is-plot">
-      <h2><span class="sheet-num">3</span>グラフ</h2>
+    <section class="sheet-block is-plot" id="plot">
+      <h2><span class="sheet-num">3</span>グラフを描こう</h2>
       <p>縦軸の目盛りは自分で決め、点がます目いっぱいに広がるようにする。つないで曲線になったら、どちらかの量を 2 乗、平方根、逆数にして表の 3 列目に書き、もう一度かいてみる。</p>
       <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="グラフ用のます目"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="14" y="280">0</text><text x="104" y="280">500</text><text x="194" y="280">1000</text><text x="284" y="280">1500</text><text x="374" y="280">2000</text><text x="464" y="280">2500</text><text x="554" y="280">3000</text><text class="is-name" x="20" y="14">役に立つ仕事（J）</text><text class="is-name is-x" x="646" y="296">入れた仕事（J）</text></svg>
     </section>

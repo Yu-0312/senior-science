@@ -60,7 +60,7 @@
       const A = PL.apparatus;
       const cx = W / 2, cy = H * 0.5;
       cx0 = cx; cy0 = cy;
-      const R = Math.min(W * 0.30, H * 0.40);
+      const R = Math.min(W*.261,H*.38);
       const th1 = sTh.get() * Math.PI / 180, n1 = sN1.get(), n2 = sN2.get();
       const t = clock.t;
 
@@ -68,7 +68,11 @@
 
       // 量角圓盤與盤心的半圓介質
       A.protractor(ctx, cx, cy, R);
-      A.semiCircleGlass(ctx, cx, cy, R * 0.62);
+      if(n2>1) A.semiCircleGlass(ctx,cx,cy,R*.68);
+      if(n1>1) {
+        ctx.save();ctx.translate(cx,cy);ctx.scale(1,-1);
+        A.semiCircleGlass(ctx,0,0,R*.68);ctx.restore();
+      }
 
       // 界面與法線
       D.line(ctx, cx - R, cy, cx + R, cy, PL.theme.pale(0.5), 1.6);
@@ -80,7 +84,7 @@
       const Ln = R * 0.98;
       // 雷射筆放在入射線的外端，筆身指向盤心
       const ix = cx - Ln * Math.sin(th1), iy = cy - Ln * Math.cos(th1);
-      A.laser(ctx, ix, iy, Math.atan2(cy - iy, cx - ix));
+      A.laser(ctx,ix,iy,Math.atan2(cy-iy,cx-ix),{len:Math.min(45,H*.11)});
       grip.place(ix, iy);
 
       const sinth2 = n1 * Math.sin(th1) / n2;
@@ -92,12 +96,27 @@
 
       // 入射：標籤放在光線中段，放在箭頭尖端會壓在盤心上和「折射」疊在一起
       D.arrow(ctx, ix, iy, cx, cy, { color: "#ffe08a", width: 2.4 });
-      D.text(ctx, "入射", (ix + cx) / 2 - 26, (iy + cy) / 2 + 4, { color: "#ffe08a", size: 12 });
+      const deg=180/Math.PI;
+      const ticks=(angle,dir,n,color)=>{
+        const dx=dir*Math.sin(angle), dy=dir*Math.cos(angle);
+        for(let r=15;r<Ln*.79;r+=24/n){
+          const x=cx+r*dx,y=cy+r*dy;
+          D.line(ctx,x-5*dy,y+5*dx,x+5*dy,y-5*dx,color,1.35);
+        }
+        ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();
+        const base=dir*Math.PI/2;
+        ctx.arc(cx,cy,Math.min(40,R*.44),base-angle,base);
+        ctx.stroke();ctx.restore();
+      };
+      ticks(th1,-1,n1,"#bd7824");
+      D.text(ctx,"入射 "+sTh.get()+"°",W-12,H*.24,{align:"right",size:12,color:"#ffc14f",weight:"700"});
       // 反射：亮度依反射率
-      D.arrow(ctx, cx, cy, rx, ry, { color: "rgba(255,224,138," + (0.25 + 0.75 * Rf).toFixed(2) + ")", width: 1 + 2 * Rf });
-      D.text(ctx, "反射 " + Math.round(Rf * 100) + "%", rx + 6, ry - 6, { color: "#ffe08a", size: 12 });   // 光再暗，字也要看得到
+      if(Rf>0) D.arrow(ctx, cx, cy, rx, ry, { color: "rgba(255,224,138," + (0.25 + 0.75 * Rf).toFixed(2) + ")", width: 1 + 2 * Rf });
+      D.text(ctx, "反射 " + Math.round(Rf * 100) + "%", W-12,H*.24+20,{color:"#ffe08a",size:12,align:"right"});   // 光再暗，字也要看得到
       if (!tir) {
-        D.arrow(ctx, cx, cy, tx, ty, { color: MC(), width: 1 + 1.6 * (1 - Rf) + 0.4, label: "折射", lx: 8, ly: 14 });
+        D.arrow(ctx, cx, cy, tx, ty, { color: MC(), width: 1 + 1.6 * (1 - Rf) + 0.4, });
+        ticks(th2,1,n2,MC());
+        D.text(ctx,"折射 "+PL.fmt(th2*deg,1)+"°",W-12,cy+40,{align:"right",size:12,weight:"700",color:MC()});
         rTh2.set(th2 * 180 / Math.PI, 1);
       } else {
         D.text(ctx, "全反射！", cx + 10, cy + 30, { color: PL.col("danger"), size: 13 });
@@ -108,8 +127,9 @@
       // 光點：c 對應畫面速率 150 px/s，頻率固定，間距 = 速率 / 頻率
       const c = 150, f = 6.5, v1 = c / n1, v2 = c / n2;
       const tHit = Ln / v1;                     // 光點走到盤心所需時間
+      cv.state = { th1, th2, tir, Rf, tHit };
       PL.motion.flow(ctx, [[ix, iy], [cx, cy]], t * v1, { gap: v1 / f, r: 2.6, front: true });
-      PL.motion.flow(ctx, [[cx, cy], [rx, ry]], (t - tHit) * v1, { gap: v1 / f, r: 2.2, alpha: 0.2 + 0.8 * Rf, front: true });
+      if(Rf>0) PL.motion.flow(ctx, [[cx, cy], [rx, ry]], (t - tHit) * v1, { gap: v1 / f, r: 2.2, alpha: 0.2 + 0.8 * Rf, front: true });
       if (!tir) PL.motion.flow(ctx, [[cx, cy], [tx, ty]], (t - tHit) * v2, { gap: v2 / f, color: PL.theme.isLight() ? "#c2185b" : "#ffd1e3", r: 2.4, alpha: 0.25 + 0.75 * (1 - Rf), front: true });
       D.text(ctx, "光速 v = c/n", cx - R - 4, cy + 44, { color: PL.col("text-faint"), size: 10.5, align: "right" });
       D.text(ctx, "介質1：" + (1 / n1).toFixed(2) + " c", cx - R - 4, cy + 60, { color: PL.col("text-faint"), size: 10.5, align: "right" });
@@ -177,8 +197,7 @@
       const x1 = 44, x2 = W - 44, pxPerCm = (x2 - x1) / BENCH_CM;
       gx1 = x1; gPx = pxPerCm;
       const X = cm => x1 + cm * pxPerCm;
-      const cy = Math.round(H * 0.62);
-      const railTop = Math.min(H - 30, cy + 84);
+      const cy=Math.round(H*.46),railTop=H-36;
       cv.calibrate(pxPerCm, "cm");
 
       const hoPx = OBJ_H_CM * pxPerCm;          // 物高（畫面像素）
@@ -218,18 +237,20 @@
       // ---- 器材（由後往前疊）----
       // 蠟燭（物）：光軸通過燭台底面，像才會清楚地倒在光軸另一側
       A.carrier(ctx, xo, railTop, cy);
-      A.candle(ctx, xo, cy, { h: hoPx, r: Math.max(4, hoPx * 0.16) });
-      D.text(ctx, "物（蠟燭）", xo, cy + 42, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
+      A.candle(ctx, xo, cy, { h: hoPx-13, r: Math.max(4, hoPx * 0.16) });
+      D.text(ctx, "p = "+u+" cm", xo, cy-hoPx-22, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
 
       // 光屏
+      const half=Math.min(cy-38,Math.max(52,hoPx+8));
+      const hs=Math.min(cy-32,railTop-cy-8,Math.max(55,imgH+9));
       if (screenCm !== null) {
         const xs = X(screenCm);
         const sharp = offRail ? 0.25 : 1;
-        A.carrier(ctx, xs, railTop, cy + 52);
-        A.screen(ctx, xs, cy, 30, 104, c => {
-          if (imgH > 1) A.projectedFlame(c, xs, cy, Math.min(imgH, 96), true, sharp);
+        A.carrier(ctx, xs, railTop, cy+hs);
+        A.screen(ctx, xs, cy, 30, 2*hs, c => {
+          if(imgH>1&&!offRail) A.projectedFlame(c,xs,cy+.72*imgH,Math.min(imgH,85),true,sharp);
         });
-        D.text(ctx, offRail ? "光屏（已到導軌盡頭）" : "光屏", xs, cy - 62, {
+        D.text(ctx, offRail ? "光屏（已到導軌盡頭）" : "光屏", xs, cy-hs-10, {
           color: offRail ? PL.col("danger") : PL.col("text-dim"), size: 10, align: "center"
         });
       }
@@ -237,9 +258,9 @@
       marks.forEach(([lab, fx]) => D.text(ctx, lab, fx, cy + 21, { color: PL.col("text-dim"), size: 10, align: "center", weight: "600" }));
 
       // 透鏡
-      A.carrier(ctx, xL, railTop, cy + 54);
-      A.lens(ctx, xL, cy, 54, conv);
-      D.text(ctx, conv ? "凸透鏡" : "凹透鏡", xL, cy - 66, { color: MC(), size: 11, align: "center" });
+      A.carrier(ctx, xL, railTop, cy+half);
+      A.lens(ctx, xL, cy, half, conv);
+      D.text(ctx, conv ? "凸透鏡" : "凹透鏡", xL, cy-half-12, { color: MC(), size: 11, align: "center" });
 
       // ---- 光路（疊在器材上）----
       const rayY = cy - hoPx;                    // 燭焰頂端
@@ -255,9 +276,9 @@
       // 交透鏡的高度由「燭焰頂端與該焦點的連線」決定（薄透鏡、近軸近似）。
       const Fc = xL - f * pxPerCm;   // f 帶號：凸透鏡得前焦點，凹透鏡得後焦點
       const yC = Math.abs(Fc - xo) > 1 ? rayY + (cy - rayY) * (xL - xo) / (Fc - xo) : NaN;
-      const hasC = isFinite(yC) && Math.abs(yC - cy) < H;
+      const hasC = isFinite(yC) && Math.abs(yC - cy) < half;
       // 光線裁在導軌上方：射穿檯面的線只會讓畫面變亂，也不是真的會發生的事
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, railTop - 2); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0,screenCm===null?W:X(screenCm),railTop-2); ctx.clip();
       D.line(ctx, xo, rayY, Atop.x, Atop.y, RAY, 1.8);          // 平行光軸入射
       D.line(ctx, xo, rayY, xL, cy, RAY, 1.8);                   // 通過光心
       const far = Math.max(W, H) * 1.6;
@@ -279,17 +300,20 @@
       grip.place(xo, cy - hoPx * 0.45);
 
       // 虛像：把反向延長線畫成虛線，並說明光屏接不到
-      if (img && !real) {
+      if(real&&!offRail&&imgH<=hs) D.disc(ctx,xi,cy+imgH,3.4,{fill:MC(),stroke:"#fff"});
+      if(img&&!real) {
+        const visible=img.x>8&&img.y>24;
         D.line(ctx, Atop.x, Atop.y, img.x, img.y, DASH, 1.2, [5, 4]);
         D.line(ctx, xL, cy, img.x, img.y, DASH, 1.2, [5, 4]);
         if (hasC) D.line(ctx, xL, yC, img.x, yC, DASH, 1.2, [5, 4]);
-        D.arrow(ctx, img.x, cy, img.x, img.y, { color: MC(), width: 2.4, label: "虛像", dash: [4, 3] });
-        D.text(ctx, "虛像用光屏接不到，要從透鏡另一側往回看", xL, cy - 84, {
+        if(visible) D.arrow(ctx,img.x,cy,img.x,img.y,{color:MC(),width:2.4,dash:[4,3]});
+        D.text(ctx,visible?"虛像用光屏接不到，要從透鏡另一側往回看":"像超出視野",W/2,H-7,{
           color: PL.col("text-dim"), size: 11, align: "center"
         });
       }
 
       // ---- 讀數 ----
+      D.text(ctx,isFinite(v)?"q = "+PL.fmt(v,1)+" cm     m = "+PL.fmt(m,2):"射出平行光",14,21,{size:12,weight:"700",color:MC()});
       if (!isFinite(v)) {
         rQ.set("不成像"); rM.set("—"); rType.set("射出平行光");
       } else {
@@ -334,7 +358,7 @@
       const x1 = 44, x2 = W - 44, pxPerCm = (x2 - x1) / BENCH_CM;
       gx1 = x1; gPx = pxPerCm;
       const X = cm => x1 + cm * pxPerCm;
-      const cy = Math.round(H * 0.62), railTop = Math.min(H - 30, cy + 84);
+      const cy = Math.round(H*.46), railTop=H-36;
       cv.calibrate(pxPerCm, "cm");
 
       const hoPx = OBJ_H_CM * pxPerCm;
@@ -345,9 +369,13 @@
       D.line(ctx, x1, cy, xm, cy, PL.theme.pale(0.30), 1.2, [6, 5]);
 
       // 面鏡（安裝在導軌右端）
-      A.carrier(ctx, xm, railTop, cy + 56);
-      A.curvedMirror(ctx, xm, cy, 56, Math.abs(f) * 2, concave);
-      D.text(ctx, concave ? "凹面鏡" : "凸面鏡", xm, cy - 68, { color: MC(), size: 11, align: "center" });
+      const half=Math.min(Math.max(48,hoPx+8),Math.abs(f)*1.82);
+      A.carrier(ctx,xm,railTop,cy+half);
+      const surface=A.curvedMirror(ctx,xm,cy,half,Math.abs(f)*2,concave);
+      const foot=surface(half);
+      A.steel(ctx,Math.min(xm,foot.x)-4,foot.y-3,Math.abs(xm-foot.x)+8,7);
+      A.brassDisc(ctx,xm,foot.y,4.3);
+      D.text(ctx, concave ? "凹面鏡" : "凸面鏡", xm, cy - half - 10, { color: MC(), size: 11, align: "center" });
 
       // 焦點與曲率中心
       [[1, "F"], [2, "C"]].forEach(([k, lab]) => {
@@ -359,52 +387,48 @@
 
       // 物（蠟燭）
       A.carrier(ctx, xo, railTop, cy);
-      A.candle(ctx, xo, cy, { h: hoPx, r: Math.max(4, hoPx * 0.16) });
-      D.text(ctx, "物（蠟燭）", xo, cy + 42, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
+      A.candle(ctx, xo, cy, { h: hoPx-13, r: Math.max(4, hoPx * 0.16) });
+      D.text(ctx, "p = "+u+" cm", xo, cy-hoPx-22, { color: PL.col("accent-2"), size: 10, align: "center", weight: "600" });
 
       // 光路
       const rayY = cy - hoPx;
-      const F = { x: xm - f, y: cy }, Ap = { x: xm, y: rayY }, V = { x: xm, y: cy };
-      const d1 = concave ? { x: F.x - Ap.x, y: F.y - Ap.y } : { x: Ap.x - F.x, y: Ap.y - F.y };
-      const din = { x: V.x - xo, y: V.y - rayY }, d2 = { x: -din.x, y: din.y };
-      const img = intersect(Ap, d1, V, d2);
-      const RAY = PL.theme.isLight() ? "#d08a10" : "#ffd77a", far = Math.max(W, H) * 1.6;
-      const n1 = Math.hypot(d1.x, d1.y), n2 = Math.hypot(d2.x, d2.y);
-      // 第三條：經過（凹）或射向（凸）焦點的光，反射後平行主軸；F.x 已含正負號
-      const yC = Math.abs(F.x - xo) > 1 ? rayY + (cy - rayY) * (xm - xo) / (F.x - xo) : NaN;
-      const hasC = isFinite(yC) && Math.abs(yC - cy) < H;
-      const endA = [Ap.x + d1.x / n1 * far, Ap.y + d1.y / n1 * far], endB = [V.x + d2.x / n2 * far, cy + d2.y / n2 * far];
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, railTop - 2); ctx.clip();
-      D.line(ctx, xo, rayY, Ap.x, Ap.y, RAY, 1.8);
-      D.line(ctx, xo, rayY, V.x, V.y, RAY, 1.8);
-      D.line(ctx, Ap.x, Ap.y, endA[0], endA[1], RAY, 1.8);
-      D.line(ctx, V.x, V.y, endB[0], endB[1], RAY, 1.8);
-      if (hasC) { D.line(ctx, xo, rayY, xm, yC, RAY, 1.4); D.line(ctx, xm, yC, -40, yC, RAY, 1.4); }
-      // 光點：入射與反射在同一介質（空氣）裡，速率不變；反射後掉頭往左走
-      const s = clock.t * 120, fo = { gap: 20, r: 2.5, front: true };
-      PL.motion.flow(ctx, [[xo, rayY], [Ap.x, Ap.y], endA], s, fo);
-      PL.motion.flow(ctx, [[xo, rayY], [V.x, V.y], endB], s, fo);
-      if (hasC) PL.motion.flow(ctx, [[xo, rayY], [xm, yC], [-40, yC]], s, fo);
+      const V = { x: xm, y: cy };
+      // Measure in centimetres before projecting. Inverting rounded pixel
+      // intersections used to move 26.25 cm across a rounding tie on resize.
+      const vcm = u === fcm ? Infinity : u * fcm / (u - fcm), m = -vcm / u;
+      const img = Number.isFinite(vcm) ? { x:xm-vcm*pxPerCm, y:cy-m*hoPx } : null;
+      const ray=PL.theme.isLight()?"#bc7014":"#ffd77a";
+      const dash=PL.theme.isLight()?"#b26733":"#cfb27a";
+      const virtual=img&&img.x>xm, finite=img&&img.x>16&&img.x<W-16&&img.y>29&&img.y<railTop-7;
+      const O=[xo,rayY], hit=surface(-hoPx), hits=[hit,V];
+      // 像距由近軸公式決定；斜射線僅畫出實際打在鏡面上的部分。
+      const y3=img?img.y-cy:Infinity;
+      if(Math.abs(y3)<half) hits.push(surface(y3));
+      ctx.save(); ctx.beginPath(); ctx.rect(2,4,W-4,railTop-8);ctx.clip();
+      for(const P of hits){
+        const point=[P.x,P.y];
+        const slope=img?(img.y-P.y)/(img.x-P.x):-hoPx/(u*pxPerCm);
+        const end=[0,P.y-P.x*slope];
+        D.line(ctx,...O,...point,ray,1.65);
+        D.line(ctx,...point,...end,ray,1.65);
+        const dx=-Math.min(26,Math.max(12,(P.x-xo)*.35));
+        D.arrow(ctx,P.x+dx*.55,P.y+slope*dx*.55,P.x+dx,P.y+slope*dx,{color:ray,head:7});
+        PL.motion.flow(ctx,[O,point,end],clock.t*120,{gap:20,r:2.5,front:true});
+        if(virtual) D.line(ctx,...point,img.x,img.y,dash,1.3,[5,4]);
+      }
       ctx.restore();
-      grip.place(xo, cy - hoPx * 0.45);
-
-      if (img) {
-        const virtual = img.x > xm;
-        if (virtual) {
-          // 鏡後的反向延長線：反射光好像是從這一點發出來的
-          const dash = PL.theme.isLight() ? "rgba(190,120,10,0.55)" : "rgba(255,215,122,0.45)";
-          D.line(ctx, Ap.x, Ap.y, img.x, img.y, dash, 1.2, [5, 4]);
-          D.line(ctx, V.x, V.y, img.x, img.y, dash, 1.2, [5, 4]);
-          if (hasC) D.line(ctx, xm, yC, img.x, yC, dash, 1.2, [5, 4]);
+      grip.place(xo,cy-hoPx*.45);
+      if(img) {
+        if(finite) {
+          D.arrow(ctx,img.x,cy,img.x,img.y,{color:MC(),width:3,dash:virtual?[4,3]:null});
+          D.disc(ctx,img.x,img.y,3.6,{fill:MC(),stroke:"#fff"});
         }
-        const huge = img.y > H - 14 || img.y < 14;      // 像太大，箭頭尖端已經在畫面外：名字寫在主軸旁邊
-        D.arrow(ctx, img.x, cy, img.x, img.y, { color: MC(), width: 2.4, label: huge ? "" : virtual ? "虛像" : "實像", dash: virtual ? [4, 3] : null });
-        if (huge) D.text(ctx, virtual ? "虛像太大，超出畫面" : "實像太大，超出畫面", img.x + (img.x > W * 0.7 ? -8 : 8), cy + (img.y > cy ? 22 : -14), { color: MC(), size: 12, align: img.x > W * 0.7 ? "right" : "left" });
-        const vcm = (xm - img.x) / pxPerCm, m = -(img.y - cy) / hoPx;
-        rQ.set(vcm, 1); rM.set(m, 2);
-        rType.set(imageOf(m));
-        if (virtual) D.text(ctx, "虛像在鏡後，光屏接不到", xm, cy - 86, { color: PL.col("text-dim"), size: 11, align: "center" });
+        const name=finite?(virtual?"虛像":"實像"):"像超出視野";
+        D.text(ctx,name+"   q = "+PL.fmt(vcm,1)+" cm",14,23,{color:MC(),size:12,weight:"700"});
+        if(virtual) D.text(ctx,"虛像在鏡後，光屏接不到",14,42,{color:PL.col("text-dim"),size:11});
+        rQ.set(vcm,1); rM.set(m,2); rType.set(imageOf(m));
       } else {
+        D.text(ctx,"反射後為平行光",14,23,{color:MC(),size:12,weight:"700"});
         rQ.set("不成像"); rM.set("—"); rType.set("反射後為平行光");
       }
     }
@@ -415,43 +439,63 @@
   /* 凸透鏡位移法：固定物屏距，找出兩個清晰成像位置 */
   PL.register("lens-displacement", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
-    const cv = PL.canvas.create(L.canvasWrap, 0.58);
+    const cv = PL.canvas.create(L.canvasWrap, 0.58, 780, {minH:278});
     let recorded = [], feedback = "將透鏡移到光屏成像最清晰的位置，再記錄位置。";
     PL.ui.section(L.controls, "物屏與透鏡");
     const sD = PL.ui.slider(L.controls, { label: "物體到光屏距離 D", min: 160, max: 320, step: 10, value: 240, unit: "cm", digits: 0, onInput: () => { recorded = []; feedback = "物屏距已改變，請重新尋找兩個清晰像。"; draw(); } });
     const sF = PL.ui.slider(L.controls, { label: "實際焦距 f", min: 20, max: 55, step: 1, value: 40, unit: "cm", digits: 0, onInput: () => { recorded = []; feedback = "透鏡已更換，請重新量測。"; draw(); } });
     const sX = PL.ui.slider(L.controls, { label: "透鏡位置 x/D", min: 0.05, max: 0.95, step: 0.005, value: 0.28, unit: "", digits: 3, onInput: draw });
-    const posRow = PL.ui.buttonRow(L.controls);
-    PL.ui.button(posRow, "定位近端像", () => setToSolution(0));
-    PL.ui.button(posRow, "定位遠端像", () => setToSolution(1));
+    const guided = PL.ask?.guided?.(root);
+    if (!guided) {
+      const posRow = PL.ui.buttonRow(L.controls);
+      PL.ui.button(posRow, "定位近端像", () => setToSolution(0));
+      PL.ui.button(posRow, "定位遠端像", () => setToSolution(1));
+    }
     const actionRow = PL.ui.buttonRow(L.controls);
+    if (guided) {
+      // 每格跟滑桿和透鏡把手同解析度。窄螢幕也能停在成像位置，毋須直接公布位置。
+      const move = dir => {
+        const x = PL.clamp(Math.round(sX.get() * 200) + dir, 10, 190) / 200;
+        sX.set(x);
+        sX.el.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      PL.ui.button(actionRow, "向左微調", () => move(-1));
+      PL.ui.button(actionRow, "向右微調", () => move(1));
+    }
     PL.ui.button(actionRow, "記錄清晰像位置", () => {
       const s = state();
       if (!s.valid) { feedback = "此物屏距未滿足 D > 4f，無法取得兩個清晰像。"; draw(); return; }
-      if (s.blur > 0.05) { feedback = "目前光屏上的像仍不夠清晰，請繼續調整透鏡位置。"; draw(); return; }
-      if (recorded.some(v => Math.abs(v - s.x) < 0.5)) { feedback = "這個位置已記錄。請移到另一個清晰像位置。"; draw(); return; }
+      if (!s.sharp) { feedback = "目前光屏上的像仍不夠清晰，請繼續調整透鏡位置。"; draw(); return; }
+      if (recorded.some(v => (v-s.Dcm/2)*(s.x-s.Dcm/2)>=0)) { feedback = "這個位置已記錄。請移到另一個清晰像位置。"; draw(); return; }
       recorded.push(s.x); recorded.sort((a, b) => a - b);
       feedback = "已記錄 x=" + PL.fmt(s.x, 1) + " cm。";
       draw();
     }, { primary: true });
     PL.ui.button(actionRow, "清除紀錄", () => { recorded = []; feedback = "量測紀錄已清除。"; draw(); });
-    const rX = PL.ui.readout(L.readouts, { label: "目前透鏡位置 x", unit: "cm" });
+    const rX = PL.ui.readout(L.readouts, { label: "目前透鏡位置 x", unit: "cm", setting: true });
     const rFocus = PL.ui.readout(L.readouts, { label: "光屏成像", unit: "" });
     const rD = PL.ui.readout(L.readouts, { label: "兩位置距離 d", unit: "cm" });
+    // 原欄名是舊記錄表的識別碼。自學畫面只顯示物理量，避免讀數標題先透露位置個數。
+    if (guided) rD.box.querySelector(".readout-label").textContent = "位移 d";
     const rF = PL.ui.readout(L.readouts, { label: "位移法測得 f", unit: "cm" });
     const rN = PL.ui.readout(L.readouts, { label: "已記錄位置", unit: "個" });
     const note = PL.ui.note(L.controls, feedback);
     const chart = PL.ui.chart(PL.ui.charts(root), { title: "光屏清晰度與透鏡位置", cap: "當透鏡位於兩個共軛位置時，像剛好落在光屏上；兩個低谷的位置可用來量焦距。" });
     function state() {
       const Dcm = sD.get(), f = sF.get(), x = sX.get() * Dcm, valid = Dcm > 4 * f;
-      const q = x > f ? f * x / (x - f) : -999;
-      const blur = valid && q > 0 ? Math.abs(Dcm - x - q) / Dcm : 1;
+      const q = Math.abs(x-f)<1e-9 ? null : f*x/(x-f);
+      const blur = Math.abs(1+(Dcm-x)*(1/x-1/f));
       const gap = valid ? Math.sqrt(Dcm * Dcm - 4 * Dcm * f) : 0;
-      return { Dcm, f, x, valid, q, blur, solutions: valid ? [(Dcm - gap) / 2, (Dcm + gap) / 2] : [] };
+      // 最近一格可達的位置視為同一焦點，格寬就是位置滑桿的解析度。
+      const solutions = valid?[(Dcm-gap)/2,(Dcm+gap)/2]:[];
+      const sharp = valid ? solutions.some(y=>Math.abs(y-x)<=Dcm*.00251) : Dcm===4*f&&Math.abs(x-Dcm/2)<1e-6;
+      // 同一組物屏距及透鏡採固定縱向比例，近端共軛像也必須容得下。
+      const ho=Math.min(23,48*(Dcm-gap)/(Dcm+gap));
+      return {Dcm,f,x,valid,q,blur,sharp,solutions,ho};
     }
     function setToSolution(n) {
       const s = state();
-      if (!s.valid) { feedback = "請先將 D 調整為大於 4f。"; draw(); return; }
+      if (!s.valid) { if(s.Dcm===4*s.f) sX.set(.5); feedback = "請先將 D 調整為大於 4f。"; draw(); return; }
       sX.set(s.solutions[n] / s.Dcm); feedback = "已定位到" + (n === 0 ? "近端" : "遠端") + "清晰像，可記錄讀值。"; draw();
     }
     // 直接抓透鏡在物與屏之間滑動，找清晰像——這正是位移法實驗裡手在做的事
@@ -468,7 +512,7 @@
     function scene() {
       const { ctx, W, H } = cv, s = state(); cv.clear(); D.bg(cv);
       const A = PL.apparatus || {};
-      const objectX = 58, screenX = W - 54, baseY = H - 38, cy = H * 0.5, span = screenX - objectX;
+      const objectX = 53, screenX = W - 48, baseY = H - 38, cy = H*.48, span = screenX - objectX;
       const lensX = objectX + s.x / s.Dcm * span, focalPx = s.f / s.Dcm * span;
       gObj = objectX; gSpan = span;
       const lensHalf = Math.min(64, H * 0.30);
@@ -479,58 +523,74 @@
       }
       // 物體：蠟燭（擬真）
       // 蠟燭立在滑座的立柱上，燭焰高度對準光軸上方（光線從燭焰出發）
-      if (A.candle) { A.carrier(ctx, objectX, baseY, cy - 35 + 13 + 46); A.candle(ctx, objectX, cy - 35 + 13 + 46, { h: 46 }); }
-      else D.arrow(ctx, objectX, cy + 48, objectX, cy - 35, { color: PL.col("warn"), width: 3, label: "物體" });
-      // 光屏：擬真（支架＋屏面）
-      const clarityNow = s.valid && s.x > s.f ? PL.clamp(1 - s.blur * 18, 0, 1) : 0;
-      const imgH = s.valid && s.x > s.f ? PL.clamp(-70 * s.q / s.x, -64, 64) : 0;
+      const ho=s.ho;
+      A.carrier(ctx,objectX,baseY,cy+21);
+      A.candle(ctx,objectX,cy+21,{h:ho+8});
+      const clarityNow=s.sharp?1:1/(1+36*s.blur*s.blur);
+      if (guided) {
+        // 與光屏上燭焰的模糊程度共用同一指標。微調時讀數就留在手指上方。
+        const meter = s.sharp ? "清晰" : "清晰度 " + Math.floor(clarityNow * 100) + "%";
+        const value = sX.get().toFixed(3) + " · " + meter;
+        if (sX.valueEl.textContent !== value) {
+          sX.valueEl.textContent = value;
+          sX.el.setAttribute("aria-valuetext", value);
+        }
+      }
+      cv.state={valid:s.valid,q:s.q,clarityNow,recorded,span,ho};
+      const imgH=ho*(s.Dcm-s.x)/s.x;
       if (A.screen) {
         A.carrier(ctx, screenX, baseY, cy + 75);
         A.screen(ctx, screenX, cy, 30, 150, c2 => {
-          if (imgH) A.projectedFlame(c2, screenX, cy, Math.abs(imgH) * Math.max(0.35, clarityNow), true, clarityNow);
+          if(imgH<82&&clarityNow>.08){
+            const size=Math.max(imgH,6);
+            A.projectedFlame(c2,screenX,cy+imgH-.28*size,size,true,clarityNow);
+          }
         });
       } else { D.line(ctx, screenX, 24, screenX, baseY, PL.col("accent-2"), 3); }
       D.text(ctx, "光屏", screenX, A.screen ? cy - 101 : 20, { color: PL.col("accent-2"), size: 11, align: "center" });
       // 透鏡：擬真鏡片（描邊＋漸層玻璃）
       if (A.lens) { A.carrier(ctx, lensX, baseY, cy + Math.min(64, H * 0.30) + 6); A.lens(ctx, lensX, cy, Math.min(64, H * 0.30), true); }
       else { ctx.save(); ctx.strokeStyle = MC(); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lensX, 38); ctx.quadraticCurveTo(lensX - 14, cy, lensX, H - 56); ctx.quadraticCurveTo(lensX + 14, cy, lensX, 38); ctx.stroke(); ctx.restore(); }
-      [lensX - focalPx, lensX + focalPx].forEach(xx => { if (xx > objectX && xx < screenX) { D.line(ctx, xx, cy - 5, xx, cy + 5, MC(), 1); D.text(ctx, "F", xx, cy + 20, { color: MC(), size: 10, align: "center" }); } });
       grip.place(lensX, cy + lensHalf * 0.55);
-      if (s.valid && s.x > s.f) {
-        const imageX = lensX + s.q / s.Dcm * span, imageH = -70 * s.q / s.x;
-        const rayY = cy - 35;
-        /*
-         * 燭焰頂端在光軸上方 35 px，像點在光軸下方 35·q/x（倒立，放大率 q/x）。
-         * 三條特殊光線都穿過這個像點；畫到光屏為止，屏上的落點散開多少就是多模糊。
-         * 第三條（經前焦點 → 平行出射）若交透鏡的高度超出鏡片，就真的沒有這條光。
-         */
-        const imgY = cy + 35 * s.q / s.x;
-        const toScreen = (lx, ly) => [screenX, ly + (imgY - ly) * (screenX - lx) / (imageX - lx)];
-        const yC = cy + 35 * s.f / (s.x - s.f);
-        const rays = [[[objectX, rayY], [lensX, rayY], toScreen(lensX, rayY)], [[objectX, rayY], [lensX, cy], toScreen(lensX, cy)]];
-        if (Math.abs(yC - cy) < lensHalf) rays.push([[objectX, rayY], [lensX, yC], [screenX, yC]]);
-        const light = PL.theme.isLight();
-        const rayCol = light ? "rgba(200,128,0,0.7)" : "rgba(255,224,138,0.7)";
-        rays.forEach(r => { D.line(ctx, r[0][0], r[0][1], r[1][0], r[1][1], rayCol, 1.5); D.line(ctx, r[1][0], r[1][1], r[2][0], r[2][1], rayCol, 1.5); });
-        const sDot = clock.t * 130;
-        rays.forEach(r => PL.motion.flow(ctx, r, sDot, { gap: 20, r: 2.5, front: true }));
-        // 屏上的落點：同一個物點送出的光，清晰時疊成一點，模糊時拉成一段
-        const ys = rays.map(r => r[2][1]);
-        if (clock.t > 0) {
-          const plen = r => Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]) + Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
-          const arrive = Math.max(...rays.map(plen));
-          if (sDot > arrive) {
-            const lo = Math.min(...ys), hi = Math.max(...ys);
-            ctx.save(); ctx.strokeStyle = light ? "rgba(200,40,90,0.75)" : "rgba(255,150,190,0.85)"; ctx.lineWidth = 3; ctx.lineCap = "round";
-            ctx.beginPath(); ctx.moveTo(screenX - 4, lo); ctx.lineTo(screenX - 4, Math.max(hi, lo + 0.5)); ctx.stroke(); ctx.restore();
-          }
-        }
-        const clarity = PL.clamp(1 - s.blur * 18, 0, 1), displayH = imageH * clarity;
-        D.text(ctx, clarity > 0.85 ? "清晰像（倒立）" : "模糊像", screenX - 22, cy - 84, { color: clarity > 0.85 ? MC() : PL.col("text-dim"), size: 11, align: "right", weight: "700" });
-        if (s.blur > 0.05) D.ring(ctx, screenX, cy - displayH * 0.5, 7 + s.blur * 60, "rgba(240,98,146,0.45)", 1.5);
+      // 薄透鏡折射後的斜率直接由入射斜率減去 h/f。物在焦點上、焦內，或 D≤4f 時仍有光傳到屏上。
+      const ray=PL.theme.isLight()?"#b06c0c":"#ffd67b", brush=MC();
+      const ends=[];
+      ctx.save(); ctx.beginPath();ctx.rect(objectX-4,5,span+12,baseY-8);ctx.clip();
+      for(const h of [-ho,0,ho]) {
+        const dy=h+(s.Dcm-s.x)*((h+ho)/s.x-h/s.f);
+        const a=[objectX,cy-ho], b=[lensX,cy+h], z=[screenX,cy+dy];
+        D.line(ctx,...a,...b,ray,1.6);
+        D.line(ctx,...b,...z,ray,1.6);
+        PL.motion.flow(ctx,[a,b,z],clock.t*130,{gap:20,r:2.4,front:true});
+        ends.push(dy);
+        if(Math.abs(dy)<72) D.disc(ctx,...z,2.8,{fill:brush});
       }
-      D.text(ctx, "蠟燭到光屏 D = " + s.Dcm + " cm", (objectX + screenX) / 2, baseY - 12, { color: PL.col("text-dim"), size: 11, align: "center" });      // 以前寫在導軌的刻度上，看不清楚
-      rX.set(s.x, 1); rFocus.set(s.valid ? (s.blur <= 0.05 ? "清晰" : "尚未清晰") : "D ≤ 4f"); rN.set(recorded.length, 0); note.textContent = feedback;
+      ctx.restore();
+      const lo=Math.max(-72,Math.min(...ends)),hi=Math.min(72,Math.max(...ends));
+      if(hi>lo) D.line(ctx,screenX,cy+lo,screenX,cy+hi,brush,3);
+      for (const xx of [lensX-focalPx,lensX+focalPx]) {
+        if(xx<=objectX||xx>=screenX) continue;
+        const nearObject=xx-objectX<18, nearScreen=screenX-xx<24;
+        const tx=nearObject?objectX-23:nearScreen?screenX+27:xx;
+        D.line(ctx,xx,cy-4,xx,cy+5,brush,1.3);
+        if(nearObject||nearScreen) D.line(ctx,xx,cy+5,tx,cy+23,brush,1.15,[3,2]);
+        D.text(ctx,"F",tx,cy+(nearObject||nearScreen?36:20),{color:brush,size:11,align:"center",weight:"700"});
+      }
+      const label=s.sharp?(s.valid?"清晰像（倒立）":"單一清晰位置"):"模糊像";
+      D.text(ctx,label,screenX-8,cy-85,{align:"right",weight:"700",color:s.sharp?brush:PL.col("text-dim")});
+      D.text(ctx,"x = "+PL.fmt(s.x,1)+" cm",13,23,{weight:"700",size:12,color:brush});
+      for(const z of recorded){
+        const xx=objectX+z/s.Dcm*span;
+        D.line(ctx,xx,baseY-13,xx,baseY+8,brush,3);
+        D.disc(ctx,xx,baseY-13,3.7,{fill:brush});
+      }
+      const rulerY=baseY-17, middle=(objectX+screenX)/2;
+      const distance=(W<500?"D = ":"蠟燭到光屏 D = ")+s.Dcm+" cm";
+      const pad=D.labelWidth(ctx,distance,12,"700")/2+8;
+      for(const sign of [-1,1])D.arrow(ctx,middle+sign*pad,rulerY,middle+sign*(span/2-6),rulerY,
+        {color:PL.col("text-dim"),width:1.2,head:5});
+      D.text(ctx,distance,middle,rulerY+4,{color:PL.col("text"),size:12,weight:"700",align:"center"});
+      rX.set(s.x, 1); rFocus.set(s.valid ? (s.sharp ? "清晰" : "尚未清晰") : "D ≤ 4f"); rN.set(recorded.length, 0); note.textContent = feedback;
       const separation = recorded.length === 2 ? Math.abs(recorded[1] - recorded[0]) : 0;
       const measured = recorded.length === 2 ? (s.Dcm * s.Dcm - separation * separation) / (4 * s.Dcm) : 0;
       rD.set(recorded.length === 2 ? separation : "待記錄", recorded.length === 2 ? 1 : undefined);
@@ -541,12 +601,15 @@
       chart.clear();
       const g = PL.graph(chart, { x: 42, y: 16, w: chart.W - 58, h: chart.H - 40 }, { x0: 0, x1: s.Dcm, y0: 0, y1: 1 });
       g.frame({ xlabel: "透鏡位置 x (cm)", ylabel: "模糊程度" }); g.grid(6, 4);
-      if (s.valid) g.fn(x => { const q = x > s.f ? s.f * x / (x - s.f) : -999; return q > 0 ? PL.clamp(Math.abs(s.Dcm - x - q) / s.Dcm, 0, 1) : 1; }, { color: MC(), width: 2.1 });
+      g.fn(x => Math.min(1,Math.abs(1+(s.Dcm-x)*(1/Math.max(1e-6,x)-1/s.f))), { color: MC(), width: 2.1 });
       recorded.forEach(x => g.dot(x, 0, { color: PL.col("accent-2"), glow: PL.col("accent-2") }));
       g.dot(s.x, PL.clamp(s.blur, 0, 1), { color: PL.col("warn"), glow: PL.col("warn") });
     }
     cv.onResize(scene); chart.onResize(plot); draw();
-    return { stop() { clock.stop(); cv.destroy(); chart.destroy(); }, rerender: draw };
+    return { stop() { clock.stop(); cv.destroy(); chart.destroy(); }, rerender: draw,
+      teacherFrame() { clock.reset(); draw(); },
+      exploreReadings() { return [["物體到光屏距離 D",sD.get()+" cm"]]; }
+    };
   }});
 
   /* 雙縫干涉 — 光具座 · 單光子累積 */
@@ -564,17 +627,21 @@
    */
   PL.register("double-slit", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet", instrument: false });
-    const cv = PL.canvas.create(L.canvasWrap, 0.56, 880);
+    const cv = PL.canvas.create(L.canvasWrap, 0.56, 880, { minH: 272 });
 
     let hits = [];            // 螢幕上累積的光子落點（單位：mm，以中心為 0）
     let flying = [];          // 飛行中的光子，用來呈現「一顆一顆」
-    let emitTimer = 0;
+    let emitTimer = 0, received = 0, profile = null;
+    let compareFringes = false;
+    const sensor = document.createElement("canvas"), pixels = sensor.getContext("2d");
+    sensor.width = 100; sensor.height = 1000;
+    let plotted = 0;
     let paused = false;
 
     PL.ui.section(L.controls, "光源與幾何");
     const sLam = PL.ui.slider(L.controls, { label: "波長 λ", min: 400, max: 700, step: 10, value: 550, unit: "nm", digits: 0, onInput: clear });
-    const sD = PL.ui.slider(L.controls, { label: "縫間距 d", min: 0.10, max: 0.60, step: 0.02, value: 0.24, unit: "mm", digits: 2, onInput: clear });
-    const sW = PL.ui.slider(L.controls, { label: "單縫寬 a", min: 0.02, max: 0.14, step: 0.01, value: 0.06, unit: "mm", digits: 2, onInput: clear });
+    const sD = PL.ui.slider(L.controls, { label: "縫間距 d", min: 0.10, max: 0.60, step: 0.02, value: 0.24, unit: "mm", digits: 2, onInput: slitGap });
+    const sW = PL.ui.slider(L.controls, { label: "單縫寬 a", min: 0.02, max: 0.14, step: 0.01, value: 0.06, unit: "mm", digits: 2, onInput: slitWidth });
     const sL = PL.ui.slider(L.controls, { label: "屏距 L", min: 0.5, max: 3.0, step: 0.1, value: 1.5, unit: "m", digits: 1, onInput: clear });
 
     PL.ui.section(L.controls, "狹縫");
@@ -595,13 +662,13 @@
 
     const row = PL.ui.buttonRow(L.controls);
     const bPause = PL.ui.button(row, "暫停發射", () => { paused = !paused; bPause.textContent = paused ? "繼續發射" : "暫停發射"; }, { primary: true });
-    PL.ui.button(row, "清除螢幕", clear);
-    PL.ui.button(row, "一次打 500 顆", () => { for (let i = 0; i < 500; i += 1) land(); });
+    PL.ui.button(row, "清除螢幕", () => { clear(); drawAll(); });
+    PL.ui.button(row, "一次打 500 顆", () => { for (let i = 0; i < 500; i += 1) land(); trim(); drawAll(); });
 
     PL.ui.note(L.controls,
       "把「每秒光子數」設成 1，耐心看前 20 顆，完全看不出規律。" +
       "接著按「一次打 500 顆」，條紋會自己長出來：干涉不是光子之間互相作用，單一光子就會。" +
-      "然後打開偵測器，條紋立刻消失；關掉又回來。最後比較「雙縫」與「兩單縫相加」，差的就是干涉項。");
+      "然後打開偵測器，條紋立刻消失；關掉又回來。最後比較「雙縫」與「兩單縫相加」，差的就是干涉項。縫寬必須小於縫距，跨過時另一把尺會跟著調整。");
 
     const rDx = PL.ui.readout(L.readouts, { label: "條紋間距 Δy", unit: "mm" });
     const rCount = PL.ui.readout(L.readouts, { label: "累積光子", unit: "顆" });
@@ -610,10 +677,22 @@
 
     const cc = PL.ui.chart(PL.ui.charts(root), {
       title: "螢幕上的光強度分布",
-      cap: "曲線是理論強度，長條是實際累積到的光子數。光子越多，長條越貼近曲線，機率分布就是這樣一顆一顆打出來的。"
+      cap: "曲線是理論強度，長條是實際累積到的光子數。光子越多，長條越貼近曲線，圖中保留最近兩萬顆的落點。"
     });
 
-    function clear() { hits = []; flying = []; }
+    function clear() {
+      compareFringes = false;
+      hits = []; flying = []; emitTimer = 0; received = 0; profile = null; plotted = 0;
+    }
+    // The two slits must have an opaque strip between them.
+    function slitGap() {
+      if(sW.get()>=sD.get())sW.set(+(sD.get()-.01).toFixed(2));
+      clear();
+    }
+    function slitWidth() {
+      if(sW.get()>=sD.get())sD.set((Math.floor(sW.get()*50+.0001)+1)/50);
+      clear();
+    }
 
     // 直接把光屏沿導軌前後推：位置換算成屏距 L。畫面上屏的位置也跟著 L 走，
     // 學生才看得到「屏拉遠 → 光子扇得更開」。
@@ -621,14 +700,19 @@
     const grip = PL.ui.handle(cv, { slider: sL, label: "光屏（屏距 L）",
       toValue: x => 0.5 + (x - 18 - gSlit - 70) / gSpan * 2.5 });
 
-    /* 螢幕的半寬（mm）：讓主要條紋大致填滿畫面 */
+    // Retain a common millimetre scale while the screen moves. Zoom in steps only
+    // when a fringe would be too narrow or its neighbours would be clipped.
     function halfWidth() {
-      const dx = fringeSpacing();
-      return Math.max(6, dx * 6);
+      // The classroom pair has 1.5 and 6 mm spacing. Keep m = 4 on the
+      // same scale for both; sampling, plot and image all use this window.
+      if (compareFringes) return 27;
+      const dx = mode==="single" ? sLam.get()*.001*sL.get()/(sW.get()*4) : fringeSpacing();
+      return dx<.95 ? 4 : dx<=6 ? 12 : dx<=14 ? 30 : 60;
     }
+    function peakIntensity() { return mode==="single" ? 1 : mode==="sum"||cDetect.get() ? 2 : 4; }
     function fringeSpacing() {
       // Δy = λL/d，λ 由 nm 轉 m、d 由 mm 轉 m，結果再轉回 mm
-      return (sLam.get() * 1e-9) * sL.get() / (sD.get() * 1e-3) * 1000;
+      return sLam.get()*sL.get()/(1000*sD.get());
     }
 
     /*
@@ -656,22 +740,30 @@
       return env * 4 * Math.pow(Math.cos(alpha), 2);
     }
 
-    /* 以拒絕採樣從強度分布抽出一顆光子的落點 */
+    // Cumulative midpoint quadrature gives an unbiased choice among the bins.
+    // Sampling and the projected trace use the same intensity, even for a narrow envelope.
+    function distribution() {
+      if(profile)return profile;
+      const cdf=[0],half=halfWidth();
+      for(let i=0;i<2048;i++)cdf.push(cdf[i]+intensity(half*((i+.5)/1024-1)));
+      profile={half,cdf};
+      return profile;
+    }
     function sampleY() {
-      const half = halfWidth();
-      const peak = mode === "single" ? 1 : 4;
-      for (let i = 0; i < 200; i += 1) {
-        const y = (Math.random() * 2 - 1) * half;
-        if (Math.random() * peak <= intensity(y)) return y;
+      const {half,cdf}=distribution();
+      const pick=Math.random()*cdf[2048];
+      let lo=0,hi=2048;
+      while(hi-lo>1){
+        const mid=(lo+hi)>>1;
+        if(cdf[mid]<=pick)lo=mid;else hi=mid;
       }
-      return (Math.random() * 2 - 1) * half * 0.2;
+      return half*((lo+Math.random())/1024-1);
     }
-
-    function land() {
-      hits.push(sampleY());
-      if (hits.length > 20000) hits.shift();
+    function record(y) { hits.push(y);received++; }
+    function trim() {
+      if(hits.length>20000){hits=hits.slice(-20000);plotted=0;}
     }
-
+    function land() { record(sampleY()); }
     /*
      * 條紋對比度 (Imax − Imin)/(Imax + Imin)
      *
@@ -681,6 +773,7 @@
      * 不是條紋。限制在 ±Δy/2 之內，包絡幾乎是平的，量到的才是干涉條紋本身。
      */
     function visibility() {
+      if(mode!=="double"||cDetect.get())return 0;
       const window = fringeSpacing() / 2;
       let lo = Infinity, hi = -Infinity;
       for (let i = 0; i <= 200; i += 1) {
@@ -695,13 +788,13 @@
     function scene() {
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
-      const m = MC();
-      const laserX = 46, slitX = W * 0.42;
-      gSlit = slitX; gSpan = Math.max(1, W - 74 - slitX - 70);
+      const m = PL.col("accent-2");
+      const laserX = 46, slitX = W * 0.35;
+      gSlit = slitX; gSpan = Math.max(18, W - 126 - slitX - 70);
       const screenX = slitX + 70 + gSpan * (sL.get() - 0.5) / 2.5;
-      const cy = H / 2;
+      const cy = (H - 25) / 2;
       const half = halfWidth();
-      const mmToPx = (H - 70) / (2 * half);
+      const mmToPx = (H - 103) / (2 * half);
       const py = yMm => cy - yMm * mmToPx;
 
       // 光具座：實驗室長桌上的導軌，雷射、狹縫板、光屏都立在滑座上
@@ -712,6 +805,16 @@
 
       // 雷射：金屬外殼（圓柱漸層）＋散熱環＋出光口
       const lamColor = wavelengthColor(sLam.get());
+      const fg=PL.col("text"), dim=PL.col("text-dim"), both=mode==="double"&&!cDetect.get();
+      const slitHalf=7+40*sD.get(),gap=2+74*sW.get(),fan=mode==="single"?gap:slitHalf+gap;
+      ctx.save();ctx.globalAlpha=PL.theme.isLight() ? .11 : .08;ctx.fillStyle=lamColor;
+      ctx.beginPath();ctx.moveTo(laserX+23,cy-3);ctx.lineTo(slitX-4,cy-fan);
+      ctx.lineTo(slitX-4,cy+fan);ctx.lineTo(laserX+23,cy+3);ctx.closePath();ctx.fill();ctx.restore();
+      D.line(ctx,laserX+25,cy,screenX-3,cy,PL.theme.pale(.38),1.1,[5,4]);
+      const railY=34;
+      D.line(ctx,slitX+8,railY,screenX-9,railY,dim,1.1);
+      for(const x of [slitX+8,screenX-9])D.line(ctx,x,railY-4,x,railY+4,dim,1.5);
+      D.text(ctx,"L = "+PL.fmt(sL.get(),1)+" m",(slitX+screenX)/2,compareFringes?railY-7:railY+16,{color:fg,size:11,align:"center",weight:"700"});
       const lg = ctx.createLinearGradient(0, cy - 15, 0, cy + 15);
       lg.addColorStop(0, "rgb(150,156,170)");
       lg.addColorStop(0.35, "rgb(210,216,228)");
@@ -729,7 +832,7 @@
       ctx.fillStyle = pg2;
       ctx.beginPath(); ctx.arc(laserX + 24, cy, 7, 0, Math.PI * 2); ctx.fill();
       D.disc(ctx, laserX + 24, cy, 3.4, { fill: lamColor, glow: lamColor, glowSize: 14 });
-      D.text(ctx, sLam.get() + " nm", laserX - 2, cy + 34, { color: lamColor, size: 11, align: "center", weight: "700" });
+      D.text(ctx, sLam.get() + " nm", laserX - 2, cy + 37, { color: fg, size: 11, align: "center", weight: "700" });
 
       // 光束（速率高時像連續光束，速率低時只剩一顆一顆）
       const beamAlpha = Math.min(0.5, sRate.get() / 400 * 0.5);
@@ -740,20 +843,19 @@
       }
 
       // 狹縫板
-      const slitHalf = (sD.get() / 2) * mmToPx * 6;   // 視覺放大，否則看不見
       const openings = mode === "single" ? [0] : [-slitHalf, slitHalf];
       AP.carrier(ctx, slitX, H - 46, H - 50);
-      AP.slitPlate(ctx, slitX, (24 + H - 54) / 2, H - 78, openings.map(o => o + cy - (24 + H - 54) / 2), 9, beamAlpha > 0.02 ? lamColor : null);
+      AP.slitPlate(ctx, slitX, (24 + H - 54) / 2, H - 78, openings.map(o => o + cy - (24 + H - 54) / 2), gap, lamColor);
       if (mode !== "single") {
         // 縫距標註：兩縫之間畫帶箭頭的標註線
-        const ay = Math.min(cy + slitHalf + 26, H - 60);
-        D.line(ctx, slitX + 14, cy - slitHalf, slitX + 14, cy + slitHalf, "rgba(150,120,40,0.55)", 1.2);
-        D.line(ctx, slitX + 9, cy - slitHalf, slitX + 19, cy - slitHalf, "rgba(150,120,40,0.55)", 1.2);
-        D.line(ctx, slitX + 9, cy + slitHalf, slitX + 19, cy + slitHalf, "rgba(150,120,40,0.55)", 1.2);
-        D.text(ctx, "d", slitX + 26, ay - 6, { color: "rgba(140,110,30,0.9)", size: 11, weight: "700" });
+        const ay = cy + 10;
+        D.line(ctx, slitX + 14, cy - slitHalf, slitX + 14, cy + slitHalf, PL.col("warn"), 1.2);
+        D.line(ctx, slitX + 9, cy - slitHalf, slitX + 19, cy - slitHalf, PL.col("warn"), 1.2);
+        D.line(ctx, slitX + 9, cy + slitHalf, slitX + 19, cy + slitHalf, PL.col("warn"), 1.2);
+        D.text(ctx, "d", slitX + 26, ay - 6, { color: PL.col("warn"), size: 11, weight: "700" });
       }
-      D.text(ctx, mode === "single" ? "單縫" : "雙縫 d=" + sD.get().toFixed(2) + "mm",
-        slitX, 17, { color: PL.col("text-dim"), size: 11, align: "center" });
+      D.text(ctx, mode === "single" ? "單縫" : "雙縫 d = " + sD.get().toFixed(2) + " mm",
+        slitX+12, 17, { color: fg, size: 11, align: "right",weight:"700" });
 
       // 偵測器：裝上去就看得到，關聯「知道路徑」與「條紋消失」
       if (cDetect.get() && mode !== "single") {
@@ -780,25 +882,61 @@
       AP.carrier(ctx, screenX + 18, H - 46, H - 50);
       const paper = AP.paperScreen(ctx, screenX + 18, (24 + H - 54) / 2, 40, H - 78);
       grip.place(screenX + 18, H - 74);
-      hits.forEach((y, i) => {
-        const Y = py(y);
-        if (Y < 24 || Y > H - 54) return;
-        ctx.save();
-        ctx.globalAlpha = 0.6;
-        D.disc(ctx, paper.x + 3 + ((i * 7919) % 97) / 97 * (paper.w - 6), Y, 1.5, { fill: lamColor });
-        ctx.restore();
-      });
-
-      // 條紋位置標記
-      const dx = fringeSpacing();
-      if (mode === "double" && !cDetect.get()) {
-        for (let n = -4; n <= 4; n += 1) {
-          const Y = py(n * dx);
-          if (Y < 30 || Y > H - 56) continue;
-          D.line(ctx, screenX + 42, Y, screenX + 50, Y, m, 1.4);
+      // A teacher can compare predicted fringes at t = 0. No predictions
+      // are written to the sensor or histogram used for real detections.
+      const prediction = compareFringes && !received && !flying.length;
+      if(!plotted){
+        pixels.fillStyle="#071321";pixels.fillRect(0,0,sensor.width,sensor.height);
+      }
+      pixels.fillStyle=lamColor;
+      for(let i=plotted;i<hits.length;i++){
+        const X=6+((i*7919)%997)/997*88,Y=500*(1-hits[i]/half);
+        pixels.fillRect(X-3,Y-4,6,8);
+      }
+      plotted=hits.length;
+      const top=py(half),bot=py(-half),height=bot-top;
+      ctx.save();ctx.fillStyle="#071321";ctx.fillRect(paper.x,paper.y,paper.w,paper.h);
+      const axisX=screenX+56,span=W-axisX-14,peak=peakIntensity();
+      if (prediction) {
+        ctx.fillStyle=lamColor;
+        for(let j=0;j<Math.ceil(height);j++) {
+          const mm=half*(1-2*(j+.5)/height);
+          ctx.globalAlpha=Math.sqrt(intensity(mm)/peak);
+          ctx.fillRect(paper.x+2,top+j,paper.w-4,1);
         }
-        D.text(ctx, "Δy = " + dx.toFixed(2) + " mm", screenX - 4, 18,
-          { color: m, size: 10, weight: "700" });
+      } else ctx.drawImage(sensor,paper.x,top,paper.w,height);
+      ctx.restore();
+      D.rect(ctx,axisX-4,top-7,span+9,height+14,{fill:"#12263d",stroke:"#506780",width:1.2,r:5});
+      for(let n=-2;n<=2;n++){
+        const y=py(half*n/2);
+        D.line(ctx,axisX,y,axisX+span,y,n?"#384f6b":"#7898b9",1,[4,3]);
+      }
+      ctx.save();ctx.beginPath();ctx.moveTo(axisX,top);
+      for(let i=0;i<=360;i++){
+        const mm=half*(1-i/180);
+        ctx.lineTo(axisX+span*intensity(mm)/peak,py(mm));
+      }
+      ctx.lineTo(axisX,bot);ctx.lineWidth=2;ctx.strokeStyle="#77edce";ctx.stroke();
+      ctx.closePath();ctx.fillStyle="rgba(110,235,201,.18)";ctx.fill();ctx.restore();
+      D.text(ctx,prediction?"預測":"落點",screenX+18,17,{color:fg,size:11,align:"center",weight:"700"});
+      D.text(ctx,"理論",axisX+span/2,16,{color:fg,size:11,align:"center",weight:"700"});
+      D.text(ctx,"±"+half+" mm",axisX+span/2,29,{color:dim,size:10.5,align:"center"});
+      const dx=fringeSpacing();
+      if(both){
+        for(let n=-Math.floor(half/dx);n<=Math.floor(half/dx);n++){
+          const y=py(n*dx);
+          D.line(ctx,screenX+42,y,screenX+49,y,m,n?1.3:2.4);
+        }
+        // Mark the same two interference orders, without printing their
+        // separation. The envelope still attenuates the outer bright band.
+        if(prediction) for(const n of [0,4]) {
+          const y=py(n*dx), ink=n?PL.col("accent-2"):fg;
+          D.line(ctx,screenX-10,y,screenX+1,y,ink,1.7);
+          D.text(ctx,W<480?String(n):"m = "+n,screenX-13,y+4,{size:11,align:"right",weight:"700",color:ink});
+        }
+        const big=screenX-slitX>112;
+        D.text(ctx,"Δy = "+dx.toFixed(2)+" mm",big?(screenX+slitX)/2:10,big?H-72:37,
+          {color:m,size:11,weight:"700",align:big?"center":"left"});
       }
 
       const vis = visibility();
@@ -811,10 +949,10 @@
             : "每一顆光子落在哪裡是隨機的，但累積起來就是干涉圖樣。");
 
       rDx.set(mode === "double" && !cDetect.get() ? dx : "沒有條紋", 3);      // 單縫、裝了偵測器都沒有等距的條紋可以量
-      rCount.set(hits.length, 0);
+      rCount.set(received, 0);
       rVis.set(vis, 2);
       rMode.set(mode === "single" ? "只有繞射" : mode === "double" && !cDetect.get() ? "有干涉" : "無干涉");
-      cv.state = { lam: sLam.get(), rgb: lamColor, d: sD.get(), a: sW.get(), L: sL.get(), mode, detect: cDetect.get(), hits, flying, half, dx, vis, rate: sRate.get(), at: intensity, peak: mode === "single" ? 1 : 4 };
+      cv.state = { lam: sLam.get(), rgb: lamColor, d: sD.get(), a: sW.get(), L: sL.get(), mode, detect: cDetect.get(), hits, flying, half, dx, vis, rate: sRate.get(), at: intensity, peak: peakIntensity(), prediction };
     }
 
     /* 可見光波長轉近似顏色，讓「換波長」在畫面上看得出來 */
@@ -833,7 +971,7 @@
     function chart() {
       cc.clear();
       const half = halfWidth();
-      const peak = mode === "single" ? 1 : 4;
+      const peak = peakIntensity();
       const gph = PL.graph(cc, { x: 44, y: 14, w: cc.W - 58, h: cc.H - 36 },
         { x0: -half, x1: half, y0: 0, y1: 1.15 });
       gph.frame({ xlabel: "螢幕位置 (mm)", ylabel: "相對強度" });
@@ -865,16 +1003,18 @@
     const anim = PL.loop(dt => {
       if (dt && !paused) {
         // 依速率發射光子；速率低時真的就是一顆一顆
-        emitTimer += dt * sRate.get();
+        const rate = sRate.get();
+        flying.forEach(p => { p.progress += dt * 1.4; });
+        emitTimer += dt * rate;
         while (emitTimer >= 1) {
           emitTimer -= 1;
-          flying.push({ progress: 0, y: sampleY() });
+          // Age each photon from its own emission time, even at low frame rates.
+          flying.push({ progress: emitTimer / rate * 1.4, y: sampleY() });
         }
-        flying.forEach(p => { p.progress += dt * 1.4; });
         // 抵達螢幕就變成一個永久的光點
         const arrived = flying.filter(p => p.progress >= 1);
-        arrived.forEach(p => hits.push(p.y));
-        if (hits.length > 20000) hits.splice(0, hits.length - 20000);
+        arrived.forEach(p => record(p.y));
+        trim();
         flying = flying.filter(p => p.progress < 1);
       }
       drawAll();
@@ -884,6 +1024,7 @@
     drawAll(); anim.start();
     return {
       stop() { anim.stop(); cv.destroy(); cc.destroy(); },
+      teacherFrame() { clear(); compareFringes=true; anim.reset(); drawAll(); },
       rerender: drawAll
     };
   }});
@@ -936,6 +1077,7 @@
       const t = clock.t, played = t > 0, V = 170, sFront = played ? t * V : Infinity;
       const ox = sx + 4, Ldist = scx - 11 - ox, s2 = sFront - (ox - lx);
       const lit = played ? PL.clamp((s2 - Ldist) / 40, 0, 1) : 1;
+      cv.state = { lit, Ldist, wlOrigin: ox - lx };
       const wl = 9 + (sLam.get() - 400) / 300 * 9;     // 畫面上的波長（只做比例示意）
       AP.carrier(ctx, lx - 26, railY, cyB + 7);
       AP.laser(ctx, lx, cyB, 0, { len: 66 });
@@ -958,7 +1100,7 @@
       };
       fan(-u1, u1, 0.22); fan(u1, 2 * u1, 0.07); fan(-2 * u1, -u1, 0.07);
       // 弧形波前：亮度 = 該方向振幅 |sinc|
-      const phMax = Math.atan(UM * sc / Ldist), rMax = Math.hypot(Ldist, UM * sc), dph = 0.035;
+      const phMax=Math.atan(UM*sc/Ldist), rMax=Math.hypot(Ldist,UM*sc), dph=phMax/14;
       ctx.lineWidth = 1.6; ctx.strokeStyle = ink;
       const ph2 = played ? ((s2 % wl) + wl) % wl : 0;
       for (let r = ph2 + 2; r < Math.min(rMax, played ? s2 : Infinity); r += wl) {
@@ -989,17 +1131,21 @@
       if (hw < gw / 2 - 4) {
         D.line(ctx, cxB - hw, by - 4, cxB + hw, by - 4, PL.col("text-dim"), 1.2);
         D.line(ctx, cxB - hw, by - 7, cxB - hw, by - 1, PL.col("text-dim"), 1.2); D.line(ctx, cxB + hw, by - 7, cxB + hw, by - 1, PL.col("text-dim"), 1.2);
-        D.text(ctx, "中央亮紋", cxB + hw + 6, by - 2, { color: PL.col("text-dim"), size: 9.5 });
+        D.text(ctx, PL.fmt(u1*MM*2,1)+" mm",cxB-hw-5,by-2, { color: PL.col("text-dim"), align:"right", size: 9.5 });
       }
       ctx.fillStyle = "rgb(18,20,26)"; ctx.fillRect(gx, by, gw, bh2);
       PL.theme.note(ctx, "rgb(18,20,26)", gx, by, gw, bh2);
-      for (let x = 0; x < gw; x += 2) { ctx.globalAlpha = I(-UM + 2 * UM * x / gw) * lit; ctx.fillStyle = col; ctx.fillRect(gx + x, by + 1, 2, bh2 - 2); }
+      for (let x = 0; x < gw; x += 2) { ctx.globalAlpha = Math.sqrt(I(-UM + 2 * UM * x / gw)) * lit; ctx.fillStyle = col; ctx.fillRect(gx + x, by + 1, 2, bh2 - 2); }
       ctx.globalAlpha = 1;
-      D.text(ctx, lit < 1 ? "從正面看光屏（等光傳到）" : "從正面看光屏", gx + 6, by + bh2 - 8, { color: "rgba(230,236,248,0.75)", size: 9.5 });
+      D.text(ctx, lit < 1 ? "從正面看光屏（等光傳到）" : "暗部補亮", gx + 6, by + bh2 - 8, { color: "rgba(230,236,248,0.75)", size: 9.5 });
       /* 下方：強度曲線 */
       const gy = by + bh2 + 26, gh = H - gy - 22;
       const g = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: -UM * MM, x1: UM * MM, y0: 0, y1: 1.05 });
       g.frame({ title: "繞射強度分佈 I ∝ sinc²", xlabel: "光屏位置 (mm)" }); g.grid(6, 4);
+      for(const sign of [-1,1]){
+        const x=cxB+sign*hw;
+        D.line(ctx,x,by,x,gy,PL.theme.pale(.52),1,[3,3]);
+      }
       g.fn(x => I(x / MM), { color: col, width: 2.2, samples: 320 });
       g.vline(u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
       g.vline(-u1 * MM, { color: PL.col("text-faint"), dash: [3, 3], width: 1 });
@@ -1036,17 +1182,18 @@
     function draw(dt) {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const th = sTh.get() * Math.PI / 180, cy = H * 0.46, I = PL.cosd(sTh.get()) ** 2;
-      const p1x = W * 0.36, p2x = W * 0.62, r = 40;
+      const p1x=W*.355,p2x=W*.607,r=Math.min(40,W*.077);
       g2x = p2x; gcy = cy;
       const AP = PL.apparatus;
       /* 光具座上：光源箱 → 偏振片 1 → 偏振片 2 → 照度計 */
       AP.benchTop(ctx, W, H, H - 18);
       AP.bench(ctx, 30, W - 30, H - 44, { pxPerCm: 5 });
+      AP.carrier(ctx,65,H-44,cy+32);
       AP.lampHouse(ctx, 86, cy, 0.9);
       AP.carrier(ctx, p1x, H - 44, cy + r + 20); AP.carrier(ctx, p2x, H - 44, cy + r + 20);
       // 光束（亮度分段）
       const beam = (x0, x1, alpha, col) => { ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x1, cy); ctx.stroke(); ctx.restore(); };
-      beam(90, p1x, 0.5, "#ffe08a"); beam(p1x, p2x, 0.5, MC()); beam(p2x, W - 96, Math.max(0.04, I * 0.9), MC());
+      beam(90, p1x, 0.5, "#ffe08a"); beam(p1x, p2x, 0.5, MC()); if(I>0) beam(p2x,W-96,I*.9,MC());
       /* 電場向量：E = A cos(kx − ωt)，畫在每個取樣點上 */
       const light = PL.theme.isLight();
       const lamPx = 64, v = 70, t = clock.t, A0 = r * 0.62, A1 = A0 / Math.SQRT2;
@@ -1066,12 +1213,18 @@
       ctx.restore();
       const disc = (x, ang, lab) => { AP.polarizer(ctx, x, cy, r, ang); D.arrow(ctx, x, cy, x + r * 0.8 * Math.sin(ang), cy - r * 0.8 * Math.cos(ang), { color: PL.col("accent-2"), width: 2.2 }); D.text(ctx, lab, x, cy - r - 12, { color: PL.col("text"), size: 11, align: "center", weight: "700" }); };
       disc(p1x, 0, "偏振片1"); disc(p2x, th, "偏振片2（θ=" + sTh.get() + "°）");
+      ctx.save();ctx.strokeStyle=MC();ctx.lineWidth=1.5;ctx.beginPath();
+      ctx.arc(p2x,cy,r*.56,-Math.PI/2,th-Math.PI/2);ctx.stroke();ctx.restore();
+      D.line(ctx,p2x,cy,p2x,cy-r*.8,PL.theme.pale(.7),1,[3,3]);
       grip.place(p2x + Math.sin(th) * (r + 6), cy - Math.cos(th) * (r + 6));
       D.text(ctx, "自然光", (98 + p1x - r) / 2, cy + r + 4, { color: PL.col("text-dim"), size: 10.5, align: "center" });
       D.text(ctx, "線偏振光", (p1x + p2x) / 2, cy + r + 4, { color: PL.col("text-dim"), size: 10.5, align: "center" });
       // 照度計：指針就是穿透強度（機械指針有慣性與阻尼）
       AP.carrier(ctx, W - 70, H - 44, cy + 30);
       AP.meter(ctx, W - 70, cy, 24, PL.clamp(needle.update(I, dt, clock.running), -0.05, 1.05), "I/I₀", { max: 1 });
+      D.text(ctx,"I₀",(p1x+p2x)/2,cy-r*.56,{align:"center",color:MC(),weight:"700"});
+      AP.lcd(ctx,W-109,cy-64,78,21,(I*100).toFixed(1)+" %",{align:"center"});
+      cv.state = { ratio: needle.value, I };
       rI.set(I, 3);
     }
     cv.onResize(() => draw()); draw();
@@ -1142,7 +1295,8 @@
       const th = sTh.get() * Math.PI / 180, Nin = { x: -outN[0].x, y: -outN[0].y };
       gP = P; gN = Nin;
       const din = rot(Nin, -th);
-      const S = { x: P.x - 170 * din.x, y: P.y - 170 * din.y };
+      const reach=Math.min(170,P.x-54);
+      const S={x:P.x-reach*din.x,y:P.y-reach*din.y};
       // 追跡一個波長：入射面折射 → 玻璃內（可能全反射幾次）→ 由某一面射出
       function trace(nm) {
         const n = nGlass(nm), inner = [P];
@@ -1164,11 +1318,15 @@
       // 光屏臂：對準中間色（550 nm）的出射方向；若它沒從第二面射出就停在預設方向
       const mid = rays[3], viaAC = mid.out && mid.face === 2;
       const aim = viaAC ? mid.out : rot({ x: 1, y: 0 }, 0.6), Q0 = viaAC ? mid.Q : C;
-      const Dscr = Math.min(W * 0.36, (tableY - 40 - Q0.y) / Math.max(0.2, aim.y));
-      const Sc = { x: Q0.x + aim.x * Dscr, y: Q0.y + aim.y * Dscr }, tan = { x: -aim.y, y: aim.x }, half = 52;
-      const onScreen = (o, d) => { const den = dotp(d, aim); if (den < 0.05) return null; const t = dotp({ x: Sc.x - o.x, y: Sc.y - o.y }, aim) / den; return { x: o.x + d.x * t, y: o.y + d.y * t, t }; };
+      const Dscr=Math.min(W*.36,(tableY-56-Q0.y)/Math.max(.2,aim.y));
+      const Sc = { x: Q0.x + aim.x * Dscr, y: Q0.y + aim.y * Dscr }, tan = { x: -aim.y, y: aim.x }, half = Math.min(52,H*.137);
+      const onScreen = (o, d) => { const den = dotp(d, aim); if (den < 0.05) return null; const t = dotp({ x: Sc.x - o.x, y: Sc.y - o.y }, aim) / den; const x=o.x+d.x*t,y=o.y+d.y*t;
+        return t>0&&Math.hypot(x-Sc.x,y-Sc.y)<=half?{x,y,t}:null; };
 
       // 光源箱（轉向入射點）
+      const leg=S.x-18*din.x;
+      AP.carrier(ctx,leg,tableY,S.y-18*din.y+10);
+      AP.carrier(ctx,Sc.x,tableY,Sc.y);
       ctx.save(); ctx.translate(S.x, S.y); ctx.rotate(Math.atan2(din.y, din.x)); AP.lampHouse(ctx, 0, 0, 0.62); ctx.restore();
       grip.place(S.x - din.x * 18, S.y - din.y * 18);
       // 法線（入射點）
@@ -1193,7 +1351,7 @@
         ctx.beginPath(); r.inner.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.stroke();
         if (r.out) {
           const hit = r.face === 2 ? onScreen(r.Q, r.out) : null;
-          r.end = hit || { x: r.Q.x + r.out.x * 400, y: r.Q.y + r.out.y * 400 };
+          r.end = hit || {x:r.Q.x+r.out.x*W,y:r.Q.y+r.out.y*W};
           ctx.globalAlpha = 0.85; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(r.Q.x, r.Q.y); ctx.lineTo(r.end.x, r.end.y); ctx.stroke();
         }
         ctx.restore();
@@ -1211,6 +1369,8 @@
       ctx.restore();
 
       // 光屏上的光譜：每 5 nm 取一點連成色帶；各色光真正抵達後才亮
+      // 光屏投影保持原來的非線性波長分布，以相同倍率放大實際落點。
+      const sx=W-157,sy=15, steps=[];
       let prev = null;
       ctx.save(); ctx.lineWidth = 6; ctx.lineCap = "butt";
       for (let nm = 400; nm <= 700; nm += 5) {
@@ -1218,6 +1378,7 @@
         if (hit && prev && Math.hypot(hit.x - Sc.x, hit.y - Sc.y) < half) {
           const ray = rays.reduce((a, b) => Math.abs(b.nm - nm) < Math.abs(a.nm - nm) ? b : a);
           if (!played || t >= ray.arrive) {
+            steps.push([dotp({x:prev.x-Sc.x,y:prev.y-Sc.y},tan),dotp({x:hit.x-Sc.x,y:hit.y-Sc.y},tan),nm]);
             ctx.strokeStyle = nmColor(nm); ctx.beginPath();
             ctx.moveTo(prev.x + aim.x * 3.5, prev.y + aim.y * 3.5); ctx.lineTo(hit.x + aim.x * 3.5, hit.y + aim.y * 3.5); ctx.stroke();
           }
@@ -1226,14 +1387,26 @@
       }
       ctx.restore();
 
+      AP.infoCard(ctx,sx,sy,144,65);
+      D.text(ctx,"光屏局部放大",sx+72,sy+16,{align:"center",weight:"700",size:11,color:PL.col("text")});
+      D.rect(ctx,sx+8,sy+24,128,19,{fill:"#151a29",r:3});
+      const gain=Math.min(5,60/Math.max(1,...steps.map(([a,b])=>Math.max(Math.abs(a),Math.abs(b)))));
+      const spot=p=>sx+72+gain*p;
+      for(const [a,b,nm] of steps){
+        ctx.fillStyle=nmColor(nm);
+        ctx.fillRect(spot(Math.min(a,b)),sy+25,Math.max(.8,(spot(Math.max(a,b))-spot(Math.min(a,b)))+.3),17);
+      }
       const okEnds = ends.every(r => r.out && r.face === 2);
+      cv.state = { A, B, C, S, P, Sc, aim, half, rays, W, H };
       if (okEnds) {
         const a = Math.atan2(ends[0].out.y, ends[0].out.x) - Math.atan2(ends[1].out.y, ends[1].out.x);
         rSpread.set(Math.abs(a) * 180 / Math.PI, 2);
       } else rSpread.set("全反射");
       rRef.set(Math.asin(Math.sin(th) / nGlass(550)) * 180 / Math.PI, 1);
-      if (!viaAC) D.text(ctx, "入射角太小：光在第二面全反射，從底面射出", 16, 24, { color: PL.col("danger"), size: 11.5 });
-      D.text(ctx, "火石玻璃 n紫 = " + nGlass(400).toFixed(3) + "、n紅 = " + nGlass(700).toFixed(3), A.x, A.y - 12, { color: PL.col("text-faint"), size: 10.5, align: "center" });
+      const spread=ends[0].out&&ends[1].out?Math.acos(PL.clamp(dotp(ends[0].out,ends[1].out),-1,1))*180/Math.PI:0;
+      const msg=okEnds?"Δθ = "+spread.toFixed(2)+"°":rays.some(r=>r.face===2)?"部分色光全反射":"全反射";
+      D.text(ctx,msg,sx+72,sy+58,{color:okEnds?MC():PL.col("danger"),align:"center",weight:"700",size:11});
+      D.text(ctx, "n(400) = "+nGlass(400).toFixed(3)+"   n(700) = "+nGlass(700).toFixed(3), A.x-22, A.y-12, { color: PL.col("text-faint"), size: 10.5, align: "center" });
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
@@ -1253,7 +1426,9 @@
     PL.ui.note(L.controls, "d sinθ = mλ。刻線越密、波長越長，各級譜線分得越開。");
     const rD = PL.ui.readout(L.readouts, { label: "縫距 d", unit: "nm" });
     const rTh = PL.ui.readout(L.readouts, { label: "第一級角度", unit: "°" });
-    const rOrders = PL.ui.readout(L.readouts, { label: "可見級數" });
+    // Both are textual order labels. Only d and θ₁ are measured columns.
+    const rOrders = PL.ui.readout(L.readouts, { label: "理論最高級次" });
+    const rScreen = PL.ui.readout(L.readouts, { label: "光屏最高級次" });
     /*
      * 播放時：雷射的波前（垂直光束的短線，間距 ∝ λ）打到光柵，
      * 之後只沿 d sinθ = mλ 的方向各有一列波前前進——那是相鄰刻線的光程差
@@ -1265,19 +1440,26 @@
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const lines = sN.get(), d = 1e6 / lines, lam = sLam.get(), col = nmColor(lam);
       const AP = PL.apparatus;
-      const tableY = H - 12, railY = tableY - 26, cy = Math.round((16 + railY - 20) / 2), gx = 150, scr = W - 52;
+      const tableY = H - 12, railY = tableY - 26, cy = Math.round((16 + railY - 20) / 2);
+      // A fixed 80 cm throw and 64 cm aperture. A change of viewport must
+      // not change which orders hit the screen. The rim adds 4 px per end.
+      const compact = W < 500, gx = Math.min(150,Math.max(111,.23*W));
+      const run = Math.min(W-gx-37,(cy-28)/.4), scr = gx+run;
       AP.labRoom(ctx, W, H, tableY, {});
-      AP.bench(ctx, 14, W - 14, railY, { pxPerCm: 5 });
+      AP.bench(ctx, 14, W - 14, railY, { pxPerCm: run/80 });
       AP.carrier(ctx, gx - 64, railY, cy + 7);
       AP.laser(ctx, gx - 38, cy, 0, { len: 66 });
       D.text(ctx, lam + " nm", gx - 72, cy - 14, { color: col, size: 10.5, align: "center", weight: "800" });
-      const half = railY - 24 - cy;
+      const half = run*.4+4;
       const paper = AP.paperScreen(ctx, scr + 6, cy, 22, half * 2);
       AP.carrier(ctx, scr + 6, railY, cy + half + 20);
       D.text(ctx, "光屏", scr + 6, paper.y - 8, { color: PL.col("text-dim"), size: 10, align: "center" });
       let y1 = null;
       const t = clock.t, played = t > 0, c = 260, ink = nmInk(lam), wl = 8 + (lam - 400) / 300 * 8;
       const tIn = 34 / c;                                 // 波前從雷射口走到光柵的時間
+      const limit=Math.floor(d/lam), edge=(paper.h/2-4);
+      const visible=Math.floor(d/lam*edge/Math.hypot(scr-gx,edge));
+      cv.state={half,scr,gx,cy,wl,tIn,yTop:paper.y,height:paper.h,visible,limit};
       // 沿方向 (ux, uy) 從 (x0, y0) 出發的一列波前：每一道是垂直傳播方向的短線
       const fronts = (x0, y0, ux, uy, len, sDist, hw) => {
         const reach = Math.min(len, played ? sDist : Infinity);
@@ -1291,7 +1473,7 @@
         ctx.stroke();
       };
       ctx.save(); ctx.lineCap = "round";
-      for (let mm = -5; mm <= 5; mm++) {
+      for (let mm = -visible-1; mm <= visible+1; mm++) {
         const s = mm * lam / d;
         if (Math.abs(s) > 1) continue;
         const th = Math.asin(s), yy = cy + Math.tan(th) * (scr - gx);
@@ -1303,7 +1485,8 @@
           ctx.beginPath(); ctx.moveTo(gx, cy); ctx.lineTo(xE, yE); ctx.stroke();
           ctx.globalAlpha = 0.45; ctx.strokeStyle = ink; fronts(gx, cy, Math.cos(th), Math.sin(th), len, (t - tIn) * c, 4);
           ctx.globalAlpha = 1;
-          if (Math.abs(mm) <= 2) D.text(ctx, "m=" + mm + (Math.abs(mm) === 1 ? "（打不到光屏）" : ""), xE + (xE > scr - 40 ? -12 : 6), yE + (mm > 0 ? -2 : 8), { color: PL.col("text-dim"), size: 9.5, align: xE > scr - 40 ? "right" : "left" });
+          if (Math.abs(mm) === 1) D.text(ctx, compact ? "m=" + mm : "m=" + mm + "（打不到光屏）",
+            xE-10,yE+(mm>0?15:-7),{color:PL.col("text-dim"),size:10,align:"right"});
           if (mm === 1) y1 = yE;
           continue;
         }
@@ -1317,22 +1500,27 @@
         const on = played ? PL.clamp((sAfter - len) / 24, 0, 1) : 1;
         ctx.globalAlpha = 1;
         if (on > 0) { ctx.save(); ctx.globalAlpha = on; D.disc(ctx, scr + 6, yy, mm === 0 ? 6 : 5, { fill: col, glow: col, glowSize: 10 }); ctx.restore(); }
-        D.text(ctx, "m=" + mm, scr - 10, yy - 5, { color: PL.col("text-dim"), size: 9.5, align: "right" });
+        if(!mm || Math.abs(mm)===visible || visible<=3 && (!compact || run*lam/d>16))
+          D.text(ctx, "m=" + mm, scr+22,yy+4,{color:PL.col("text"),size:10.5,weight:"700"});
       }
       ctx.restore();
       ctx.save(); ctx.globalAlpha = 0.9; D.line(ctx, gx - 36, cy, gx - 4, cy, col, 2.4);
       ctx.strokeStyle = ink; ctx.lineWidth = 1.5; fronts(gx - 36, cy, 1, 0, 32, t * c, 7);
       ctx.restore();
-      AP.carrier(ctx, gx, railY, cy + 48);
-      AP.gratingSlide(ctx, gx, cy, 84);
-      D.text(ctx, "光柵 " + lines + " 線/mm", gx, cy - 56, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
+      const plateH = Math.min(84,cy*.64);
+      AP.carrier(ctx, gx, railY, cy + plateH/2+6);
+      AP.gratingSlide(ctx, gx, cy, plateH);
+      D.text(ctx, lines + " 線/mm", gx+14,cy-plateH/2-10, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
       const th1 = Math.asin(PL.clamp(lam / d, -1, 1));
       if (y1 != null) {
-        const R = 70;
+        const R = Math.min(run*.48,70);
         ctx.save(); ctx.strokeStyle = PL.col("text-dim"); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(gx, cy, R, 0, th1); ctx.stroke(); ctx.restore();
-        D.text(ctx, "θ₁ = " + PL.fmt(th1 * 180 / Math.PI, 1) + "°", gx + R * Math.cos(th1 / 2) + 8, cy + R * Math.sin(th1 / 2) + 6, { color: PL.col("text"), size: 10.5, weight: "700" });
+        D.text(ctx, "θ₁ = " + PL.fmt(th1 * 180 / Math.PI, 1) + "°",10,51,{color:PL.col("text"),size:10.5,weight:"700"});
       }
-      rD.set(d, 0); rTh.set(th1 * 180 / Math.PI, 1); rOrders.set("±" + Math.floor(d / lam));
+      const screenOrder = visible ? "±" + visible : "0";
+      D.text(ctx,"理論上限   ±"+limit,10,17,{size:11,color:PL.col("text"),weight:"700"});
+      D.text(ctx,"屏上   "+screenOrder,10,34,{size:11,color:PL.col("accent-2"),weight:"700"});
+      rD.set(d, 0); rTh.set(th1 * 180 / Math.PI, 1); rOrders.set("±" + limit); rScreen.set(screenOrder);
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };

@@ -16,7 +16,20 @@ struct ThresholdApp: App {
 struct LabView: View {
     @State var experiment = Experiment()
     @State var mystery = Mystery()
-    enum Mode { case dark, mystery, twins, guided }
+    enum Mode: String, CaseIterable {
+        case dark = "Dark meter"
+        case mystery = "Mystery metal"
+        case twins = "Twin plates"
+        case guided = "Guided lab"
+        var hint: String {
+            switch self {
+            case .dark: "Investigate two silent detectors, then build a receiver."
+            case .mystery: "Find a hidden metal by searching for its cutoff."
+            case .twins: "Compare two plates with a single flash."
+            case .guided: "Learn the basics with four measurements."
+            }
+        }
+    }
     @State var mode = Mode.dark
     @State var detector = DarkMeter()
     @State var twins = Twins()
@@ -25,6 +38,7 @@ struct LabView: View {
     @State private var paused = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showPhysics = false
+    @State private var showBudget = false
     @State private var confirmReset = false
     private var trial: Trial { experiment.trial }
     private var beam: Beam { experiment.beam }
@@ -35,49 +49,39 @@ struct LabView: View {
     private var canRecord: Bool { experiment.canRecord }
 
     var body: some View {
-        VStack(spacing: 20) {
-            HStack(spacing: 12) {
-                Image(systemName: "waveform.path").foregroundStyle(Color.sea).font(.title)
-                Text("Threshold").font(.system(size: 24, weight: .bold, design: .rounded))
-                    .lineLimit(1).minimumScaleFactor(0.80)
-                    .accessibilityLabel("Threshold. Explore the photoelectric effect.")
-                Picker("Lab mode", selection: $mode) {
-                    Text("Dark meter").tag(Mode.dark)
-                    Text("Mystery metal").tag(Mode.mystery)
-                    Text("Twin plates").tag(Mode.twins)
-                    Text("Guided lab").tag(Mode.guided)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 404)
-                    .accessibilityLabel("Lab mode")
-                Spacer()
-                if mode != .twins && (mode != .dark || (detector.scrub == nil && !detector.tuning)) {
-                Button { paused.toggle() } label: { Label(reduceMotion ? "Still" : paused ? "Play" : "Pause", systemImage: reduceMotion || paused ? "play.fill" : "pause.fill") }
-                    .keyboardShortcut("p", modifiers: [])
-                    .disabled(reduceMotion || (quiz && experiment.answer == nil && mode == .guided))
-                    .help(reduceMotion ? "System Reduce Motion is on" : "Freeze the particles without changing your measurement")
+        VStack(spacing: 16) {
+            HStack(spacing: 16) {
+                HStack(spacing: 5) {
+                    ThresholdMark().frame(width: 40,height: 40)
+                    Text("Threshold").font(.system(size: 23, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.88)
+                        .accessibilityLabel("Threshold. Explore the photoelectric effect.")
                 }
-                Button { showPhysics = true } label: { Label("Model", systemImage: "info.circle") }
-                if mode == .guided {
-                    Button { confirmReset = true } label: { Label("Restart", systemImage: "arrow.counterclockwise") }
-                }
+                LabModes(mode:$mode)
+                Spacer(minLength:0)
+                DeskActions(pauseVisible: mode != .twins && (mode != .dark || (detector.scrub == nil && !detector.tuning)),
+                            pauseEnabled: !(quiz && experiment.answer == nil && mode == .guided),
+                            still:reduceMotion,paused:paused,guided:mode == .guided,
+                            pause:{paused.toggle()}, model:{showPhysics=true},restart:{confirmReset=true})
             }
-            .buttonStyle(.borderless).controlSize(.large)
             if mode == .dark {
-                DetectorView(lab: $detector, paused: paused)
+                DetectorView(lab: $detector, paused: paused || showPhysics)
             } else if mode == .twins {
                 TwinView(lab: $twins)
             } else if mode == .mystery {
-                Investigation(lab: $mystery, paused: paused)
+                Investigation(lab: $mystery, paused: paused || showPhysics)
             } else {
                 guidedLab
             }
         }
-        .padding(24)
+        .padding(.horizontal,24).padding(.top,15).padding(.bottom,21)
         .font(.system(size: 15))
-        .background(Color.ink)
+        .deskBackdrop()
         .foregroundStyle(Color.white)
         .tint(Color.sea)
         .onChange(of: mode) { _, _ in comparing = false }
-        .sheet(isPresented: $showPhysics) { model }
+        .sheet(isPresented: $showPhysics) { ModelGuide(mode:mode) }
+        .sheet(isPresented: $showBudget) { BudgetSheet(beam:displayed) }
         .confirmationDialog("Clear the four readings and start again?", isPresented: $confirmReset) {
             Button("Restart experiment", role: .destructive) { restart() }
         }
@@ -94,7 +98,7 @@ struct LabView: View {
                 unknownPlate
             } else {
                 VStack(spacing: 16) {
-                    Chamber(beam: displayed, frozen: paused)
+                    Chamber(beam: displayed, frozen: paused || showPhysics || showBudget)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .frame(minHeight: 190)
                         .background(Color.black.opacity(0.23))
@@ -158,7 +162,7 @@ struct LabView: View {
                 }
             }
             .frame(width: 314).padding(22)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 20))
+            .panel(20)
         }
         .onChange(of: trial) { _, _ in comparing = false }
     }
@@ -286,7 +290,7 @@ struct LabView: View {
             }
         }
         .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 20))
+        .panel(20)
     }
 
     private var challenge: some View {
@@ -341,62 +345,47 @@ struct LabView: View {
             Text(name).foregroundStyle(Color.secondaryInk).font(.system(size: 13, weight: .medium))
             Text(value).monospacedDigit().font(.system(size: 23, weight: .bold)).foregroundStyle(color)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(13)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
+            .panel(14)
             .accessibilityElement(children: .combine)
     }
 
     private var energyScale: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let budget=PhotonBudget(beam:displayed)
+        let reveal = !waiting && !quiz
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Energy per photon").fontWeight(.semibold)
+                if reveal {
+                    Button { showBudget=true } label: {
+                        Label("Energy per photon",systemImage:"plus.magnifyingglass").fontWeight(.semibold)
+                    }.buttonStyle(.borderless).foregroundStyle(Color.sea)
+                        .keyboardShortcut("b",modifiers:[])
+                        .help("Compare the same photons at different rates (B)")
+                        .accessibilityValue(budget.description)
+                } else {
+                    Text("Energy per photon").fontWeight(.semibold)
+                }
                 Spacer()
                 Text("\(Int(displayed.wavelength)) nm  ·  \(Int(displayed.flux))× photon rate").foregroundStyle(Color.secondaryInk)
             }
-            GeometryReader { proxy in
-                let unit = proxy.size.width / 5.5
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.11)).frame(height: 12)
-                    Capsule().fill(displayed.tint).frame(width: unit * displayed.energy, height: 12)
-                    Rectangle().fill(.white).frame(width: 2, height: 24).offset(x: unit * displayed.metal.workFunction)
+            if reveal {
+                PhotonTrack(budget:budget).frame(height:24).contentShape(Rectangle())
+                    .onTapGesture { showBudget=true }
+            } else {
+                GeometryReader { proxy in
+                    let unit = proxy.size.width / 5.5
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.11)).frame(height: 12)
+                        Capsule().fill(displayed.tint).frame(width: unit * displayed.energy, height: 12)
+                        Rectangle().fill(.white).frame(width: 2, height: 24).offset(x: unit * displayed.metal.workFunction)
+                    }
                 }
-            }.frame(height: 24).accessibilityHidden(true)
+                .frame(height: 24).accessibilityHidden(true)
+            }
             HStack {
                 Text(displayed.metal.rawValue + " work function")
                 Spacer()
                 Text(String(format: "%.2f eV", displayed.metal.workFunction)).monospacedDigit().bold()
             }
-        }.padding(18).background(Color.surface, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var model: some View {
-        ScrollView {
-        VStack(alignment: .leading, spacing: 15) {
-            Text("How the lab works").font(.title.bold())
-            Text("One photon transfers energy to one electron. The work function is the minimum energy needed to leave a surface. An electron volt (eV) is a unit of energy.")
-            Text("E = hc / λ\nKₘₐₓ = E − φ  when E ≥ φ").font(.title2.monospaced()).foregroundStyle(Color.sea)
-            Text("Here hc ≈ 1239.84 eV·nm. Below the work function φ, no electrons escape and maximum kinetic energy is undefined. The energy bar uses unrounded values.")
-            Text("This ideal model assumes one emitted electron per absorbed photon above threshold. Rates are relative to the 1× source. Dot counts, paths and colors are illustrative. Real surfaces vary. Multiphoton effects, losses and heating are excluded.")
-            Text("Dark meter follows the fastest electron along a uniform opposing field. At a barrier of V volts, an electron needs more than V electron volts to pass the collector. A dark meter alone cannot tell if the electron left the surface. The cutaway normalizes each flight to its own duration. Use Scrub flight to inspect kinetic energy as the electron slows and turns.")
-            Text("Mystery metal uses a binary detector. A successful pulse means the cutoff is at least that wavelength. The shortest failed pulse bounds it from above. The scale uses 5 nm steps.")
-            Text("Twin plates sees two independent surfaces under the same light. Each can emit on its own. The forecast counts how many pairs would produce each reading. It never tests the actual pair until you fire.")
-            Text("Reference: Georgia State University, HyperPhysics, Work Functions for Photoelectric Effect. Values are representative and rounded.").foregroundStyle(Color.secondaryInk)
-            Text("Use Tab to move between controls, arrow keys to adjust a slider, and Return to record. Press P to pause motion. In Mystery metal, M selects a midpoint and Command-L opens Measurements.")
-            Button("Done") { showPhysics = false }.keyboardShortcut(.defaultAction)
-        }.font(.body).lineSpacing(3).frame(width: 438).padding(24)
-        }.frame(width: 510, height: 460)
-    }
-}
-
-struct ChoiceStyle: ButtonStyle {
-    var primary = false
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.fontWeight(.semibold)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundStyle(primary ? Color.ink : .white)
-            .background(primary ? Color.sea : .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(primary ? 0 : 0.16)))
-            .opacity(enabled ? configuration.isPressed ? 0.67 : 1 : 0.5)
-            .contentShape(Rectangle())
+        }.padding(18).panel(16)
     }
 }

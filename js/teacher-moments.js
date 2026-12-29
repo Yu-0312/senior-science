@@ -11,9 +11,9 @@
 
   // 這幾堂課在起點只有靜止讀數。分步講解與自學探索在同一時刻取樣。
   const elapsed = { inertia: 0.3, recoil: 0.2, "ballistic-pendulum": 0.5, "work-energy": 0.5, "heat-engine-principle": 1, lenz: 1 };
-  function sample(c, saved) {
+  function sample(c, saved, example = false) {
     if (c.api?.sampleBatch) {
-      const batch = c.api.sampleBatch(saved);
+      const batch = c.api.sampleBatch(saved, example);
       stop(c);
       return batch;
     }
@@ -28,6 +28,18 @@
   }
 
   const sampleTime = (c, spec) => spec.kind === "time" ? c.loops[0]?.t : elapsed[c.id];
+
+  // Some observations store the magnitude of a velocity. Keep their original
+  // identifiers for saved results while spelling out the quantity on stage.
+  const displayNames = {
+    "semiconductor-led": ["能隙對應波長 λ₀"],
+    "wheatstone": [,, "依比例推算的 Rₓ"],
+    "geiger-statistics": [,,, "樣本估計 √N̄"],
+    "force-table": ["前兩力合力", "前兩力合力方向"],
+    "skateboard-push": ["B 同學的速率", "A 同學（60 kg）的速率"],
+    recoil: ["砲身後座速率 |V|"]
+  };
+  const teachingName = (c,r) => displayNames[c.id]?.[c.readouts.indexOf(r)] || r.label;
 
   function plan(c, legacy = false) {
     if (c.api && c.api.moments?.length) return { kind: "time", title: "關鍵時刻", items: c.api.moments };
@@ -58,7 +70,12 @@
       label: slider.named ? named[i === values.length - 1 ? 2 : i] : PL.fmt(v, slider.digits) + PL.unitText(slider.unit),
       note: concept
     }));
-    return { kind: "compare", title: slider.label, items, readout: rel?.readout };
+    if (c.id === "energy-track") for (const item of items)
+      if (/^\d/.test(item.label)) item.label = "起點位置 x₀ = " + item.label;
+    if (c.id === "rutherford" || c.id === "bohr-hydrogen") for (const item of items)
+      item.label = (c.id === "rutherford" ? "Z = " : "n_f = ") + item.label;
+    const title=c.id==="vernier-micrometer" ? "量爪間距" : slider.label;
+    return { kind: "compare", title, items, readout: rel?.readout };
   }
 
   // 只有這些模式能直接控制教案指定的量。切換時沿用模型的 change 回呼，
@@ -97,6 +114,10 @@
       if (c.api?.rerender) c.api.rerender();
       else c.loops.forEach(l => l.render());
     }
+    // Some comparisons refer to a settled instrument (e.g. extension
+    // after release). Use the same state for the projector, the preview
+    // and the learner's observations. Free exploration still starts at rest.
+    c.api?.teacherFrame?.();
     stop(c);   // stop 同步更新播放狀態和傳輸列時間
   }
 
@@ -109,11 +130,16 @@
     const legacy = PL.teacherPresetsFromComparison?.includes(c.id) && /[?&]s=/.test(location.hash) && /[?&]teach=[123](&|$)/.test(location.hash);
     const spec = plan(c, legacy);
     if (!spec || !spec.items.length) return;
+    if (displayNames[c.id]) {
+      const meters = c.root.querySelectorAll(".sim-readouts > .readout .readout-label");
+      displayNames[c.id].forEach((name,i) => { if (meters[i]) meters[i].textContent = name; });
+    }
     const box = el("section", "moments");
     box.id = "teacher-moments";
     box.setAttribute("aria-label", "關鍵節點");
     const row = el("div", "moments-row", box);
     const title = el("strong", "moments-title", row);
+    if (spec.kind === "compare") title.classList.add("is-condition");
     title.textContent = spec.title;
     if (PL.subscripts) PL.subscripts(title);
     const group = el("div", "moments-steps", row);
@@ -121,7 +147,7 @@
     note.setAttribute("role", "status"); note.setAttribute("aria-atomic", "true"); note.hidden = true;
     visual.prepend(box);
     const opts = c.signal ? { signal: c.signal } : false;
-    let active = -1, changing = false, guide;
+    let active = -1, changing = false, guide, ask = false;
     const keys = spec.items.map((item, i) => {
       const b = el("button", "moment-jump", group); b.type = "button";
       const n = el("span", "moment-index", b); n.setAttribute("aria-hidden", "true");
@@ -172,16 +198,40 @@
       try {
         guide?.restore();
         apply(c, item);
+        const repeat = !guide?.phase() && !legacy;
+        const batch = repeat && sample(c, null, true);
         active = i;
         keys.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
         note.replaceChildren();
         const r = spec.readout;
-        if (r && r.value != null && r.value !== "—") el("strong", "moment-reading", note).textContent = r.label + " " + r.value + PL.unitText(r.unit);
-        if (item.note) el("span", null, note).textContent = item.note;
+        if (batch) el("strong","moment-reading",note).textContent = "示範樣本" + " × " + batch.length;
+        if (repeat && elapsed[c.id]) el("strong","moment-reading",note).textContent = "t = " + elapsed[c.id] + " s";
+        if (r && r.value != null && r.value !== "—") el("strong", "moment-reading", note).textContent = teachingName(c,r) + " " + r.value + PL.unitText(r.unit);
+        if (item.note) {
+          const question = !legacy && PL.teacherQuestions?.[c.id]?.[i+1];
+          const copy = el("span", "moment-copy", note);
+          copy.textContent = item.note;
+          if (question && question !== item.note) {
+            const flip = el("button","moment-flip",note);
+            flip.type = "button";
+            const paint = () => {
+              copy.textContent = ask ? question : item.note;
+              flip.textContent = ask ? "看講解" : "先提問";
+              if (PL.subscripts) PL.subscripts(copy);
+            };
+            paint();
+            flip.addEventListener("click", () => { ask = !ask; paint(); refit(); });
+          }
+        }
         note.hidden = !note.textContent;
         if (PL.subscripts) PL.subscripts(note);
         guide?.selected();
         if (focus) keys[i].focus({ preventScroll: true });
+        if (group.scrollWidth > group.clientWidth) {
+          const row = group.getBoundingClientRect(), chosen = keys[i].getBoundingClientRect();
+          if (chosen.right > row.right - 4) group.scrollLeft += chosen.right - row.right + 4;
+          else if (chosen.left < row.left + 4) group.scrollLeft += chosen.left - row.left - 4;
+        }
         link(i);
       } finally { changing = false; refit(); }
     }
@@ -225,20 +275,107 @@
       toggle.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
     });
-    const params = new URLSearchParams(location.hash.split("?")[1] || "");
+    const requestedHash = location.hash;
+    const params = new URLSearchParams(requestedHash.split("?")[1] || "");
     const requested = params.get("teach"), phase = params.get("guide");
     if (/^[1-9]\d?$/.test(requested)) {
       // sim-share 會在建置結束後才還原滑桿，依回復後的值求最高點等時刻。
       const jump = () => {
-        if (!c.root.isConnected) return;
+        // A second navigation can change the address before hashchange
+        // unmounts this instrument. Never relink a stale, deferred selection.
+        if (!c.root.isConnected || location.hash !== requestedHash) return;
         if (Number(requested) > keys.length) link(-1);
         else if (guide && ["start", "step", "end"].includes(phase)) guide.open(phase, Number(requested) - 1);
         else select(Number(requested) - 1);
       };
-      if (/[?&](s|v)=/.test(location.hash)) setTimeout(jump, 0);
+      if (/[?&](s|v)=/.test(requestedHash)) setTimeout(jump, 0);
       else jump();
     }
   }
-  PL.teacherMoments = { plan, apply, sample, sampleTime };
+  // Only run this against a disposable lesson frame. Applying a node to
+  // the teacher's live context would overwrite an in-progress demonstration.
+  // A second rounded copy of the result obscures the controlled variable.
+  // Keep genuinely new observations (e.g. harmonics, flow regime, lift-off).
+  const showControl = new Set([
+    "terminal-velocity", "motion-sensor", "rolling-motion", "lever-machine", "pulley-system",
+    "contact-pressure", "multistage-rocket", "crumple-zone", "energy-forms",
+    "simple-machine-efficiency", "hydroelectric-power", "wind-turbine", "rotation-dynamics",
+    "cavendish-balance", "resonance-phase-lag", "heat-transfer", "continuity-hydraulic",
+    "atmospheric-pressure", "surface-tension", "calorimetry-mixing", "u-tube-manometer",
+    "metal-specific-heat", "heat-conduction", "string-wave-speed", "echo-ultrasound",
+    "malus-law", "shadow-pinhole", "photometry-inverse-square", "prism-spectrometer",
+    "semiconductor-led", "electrostatic-induction", "electric-heating", "rlc-resonance",
+    "hall-effect", "current-balance", "eddy-current", "em-polarization", "compass-field",
+    "tangent-galvanometer", "mutual-induction", "biot-savart-axis", "solar-cell", "oscilloscope"
+  ]);
+  function previews(c) {
+    const spec = plan(c);
+    const source = c.canvases.find(cv => cv.isStage)?.canvas || c.root.querySelector("canvas.sim-canvas");
+    if (!spec || !source?.width || !source.height || !c.root.dataset.preview) return [];
+    const proxy = document.createElement("canvas");
+    const scale = Math.min(1, 1440 / source.width, 1000 / source.height);
+    proxy.width = Math.round(source.width * scale);
+    const apparatusHeight = Math.round(source.height * scale);
+    const extra = c.api?.previewStrip ? Math.round(proxy.width * .22) : 0;
+    proxy.height = apparatusHeight + extra;
+    const ctx = proxy.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    const control = spec.kind === "compare" && showControl.has(c.id) &&
+      c.sliders.find(s => !s.off && !s.named && s.label !== spec.title);
+    const comment = c.readouts.findIndex(r=>r.label === "模型判讀");
+    const rows = spec.items.map(item => {
+      apply(c, item);
+      const batch = sample(c, null, true);
+      ctx.clearRect(0, 0, proxy.width, proxy.height);
+      ctx.drawImage(source, 0, 0, proxy.width, apparatusHeight);
+      if (extra) {
+        ctx.save();
+        ctx.translate(0,apparatusHeight);
+        c.api.previewStrip(ctx,proxy.width,extra);
+        ctx.restore();
+      }
+      const readings = c.readouts.map(r => {
+        const v = String(r.value ?? "");
+        // A wordier translation must not drop a column and shift every
+        // subsequent metric in the lesson. Wrap text at presentation time.
+        if (!v || v === "—" || v.includes("…")) return "";
+        return teachingName(c,r) + " · " + v + (/^[-−+≈~<>≤≥]?\s?\.?\d/.test(v) ? PL.unitText(r.unit) : "");
+      });
+      // Some readouts (e.g. a scattering angle before impact) are not yet
+      // defined. The exploration model can still supply a measured distance.
+      if (c.api?.exploreReadings) {
+        for (const [label,value] of c.api.exploreReadings()) readings.push(label + " · " + value);
+      }
+      const t = sampleTime(c,spec);
+      if (batch) {
+        // Repetitions, not a prompt to start counting. Keep the classroom
+        // example separate from a learner's trial record.
+        const own = c.readouts.findIndex(r=>r.label==="任務進度");
+        if (own>=0) readings[own] = "示範樣本" + " × " + batch.length;
+      } else if (Number.isFinite(t)) {
+        const known = c.readouts.some(r=>r.unit==="s" && r.label==="時間 t");
+        if (!known) readings.push("t = " + PL.fmt(t,3) + " s");
+      }
+      const held = control && control.label + " · " + PL.fmt(control.read(),control.digits) + PL.unitText(control.unit);
+      return { label: item.label, image: proxy.toDataURL("image/webp",.95), readings, held };
+    });
+    const changed = rows[0].readings.map((_,i) => i)
+      .filter(i => new Set(rows.map(row => row.readings[i])).size > 1);
+    const primary = c.readouts.indexOf(spec.readout);
+    // Compare distributions by mean, spread and relative spread, not the
+    // final trial. For a timed push use the impulse accumulated so far.
+    const focus = c.id==="geiger-statistics" ? [1,2,4] :
+      c.id==="photoelectric" ? [0,5,4] :
+      c.id==="measurement-error" ? [1,2,3] :
+      c.id==="impulse" ? [c.readouts.length,c.readouts.length+1] : [];
+    const order = [...new Set([...focus,primary, ...changed, ...rows[0].readings.map((_,i) => i)])];
+    const metrics = order.filter(i => i >= 0 && rows.every(row => row.readings[i]));
+    // The pairs refer to the original measurement order. Substitute only
+    // after sorting so the two numbered measurements keep their positions.
+    return rows.map(row => ({label:row.label, image:row.image, metrics:metrics.map(i => i===comment && row.held || row.readings[i]),
+      reading:order.map(i => row.readings[i]).find(Boolean) || ""}));
+  }
+
+  PL.teacherMoments = { plan, apply, sample, sampleTime, teachingName, previews };
   PL._hooks.onBuilt(mount);
 })();

@@ -31,15 +31,17 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter(a=>a!=="--ja");
+const locale = process.argv.includes("--ja")?"/ja":"";
 const opt = name => { const i = args.indexOf(name); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
 const shots = opt("--shots"), only = (opt("--only") || "").split(",").filter(Boolean);
 const sizes = (args.length ? args : ["1920x1080", "1366x768", "390x844"]).map(s => s.split("x").map(Number));
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 /* 在頁面裡執行：把目前這一格畫出來，量亮度分布、標籤位置與面板位置 */
-const inspect = view => {
+const inspect = ([view,parts]) => {
   const st = document.querySelector("#sim-root")._lab3d.stage;
+  st.showParts(parts);
   st.still(view);
   const c = document.createElement("canvas"); c.width = 96; c.height = 60;
   const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(st.canvas, 0, 0, 96, 60);
@@ -53,6 +55,12 @@ const inspect = view => {
     tags.slice(i + 1).forEach(p => { const w = Math.min(q.r.right, p.r.right) - Math.max(q.r.left, p.r.left), h = Math.min(q.r.bottom, p.r.bottom) - Math.max(q.r.top, p.r.top); if (w > 2 && h > 2 && w * h > 0.35 * Math.min(q.r.width * q.r.height, p.r.width * p.r.height)) out.hit.push(q.t + " × " + p.t); });
   });
   const cap = document.querySelector(".lab3d-cap"), hero = document.querySelector(".lab3d-hero"), a = cap && seen(cap), b = hero && seen(hero);
+  const overlays=[a,b,seen(st.box.querySelector(".lab3d-tip"))].filter(Boolean);
+  for(const {r,t} of tags)for(const h of overlays){
+    const dx=Math.min(h.right,r.right)-Math.max(h.left,r.left);
+    const dy=Math.min(h.bottom,r.bottom)-Math.max(h.top,r.top);
+    if(dx>1&&dy>1)out.hit.push(t+"／面板");
+  }
   if (a && b && Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top)) out.cover = "解說蓋住大讀數";
   if (a && (a.left < stage.left - 2 || a.right > stage.right + 2 || a.bottom > stage.bottom + 2)) out.cover = "解說跑出實驗台";
   return out;
@@ -70,7 +78,7 @@ const inspect = view => {
     const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/net::|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 160)); });
     await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     await page.addInitScript(t => { window.PhysicsLabNoAutoplay = true; localStorage.setItem("pl-view3d", "3d"); if (t) { sessionStorage.setItem("pl-teacher-stage", "1"); localStorage.setItem("pl-demo-mode", "1"); } }, teacher);
-    await page.goto(base + "/index.html#pendulum");
+    await page.goto(base + locale + "/index.html#pendulum");
     const ids = (await page.evaluate(() => Object.keys(window.PhysicsLabScenes))).filter(id => !only.length || only.includes(id));
     let views = 0;
     for (const id of ids) {
@@ -79,7 +87,10 @@ const inspect = view => {
       if (!up) { bad.push(id + "：立體畫面沒有出現"); continue; }
       const list = await page.evaluate(() => document.querySelector("#sim-root")._lab3d.stage.views.map(v => [v.id, v.label]));
       for (const [vid, label] of list) {
-        const r = await page.evaluate(inspect, vid); views++;
+        const r = await page.evaluate(inspect, [vid,false]); views++;
+        const labeled = await page.evaluate(inspect,[vid,true]);
+        r.hit.push(...labeled.hit);
+        r.off.push(...labeled.off);
         const say = m => bad.push(id + "「" + label + "」：" + m);
         if (r.sd < 6) say("畫面幾乎是單一顏色（標準差 " + r.sd.toFixed(1) + "）");
         if (r.off.length) say("標籤跑出畫面：" + r.off.join("、"));
@@ -96,7 +107,9 @@ const inspect = view => {
       if (!back) bad.push(id + "：切到平面圖再切回來不對");
     }
     await page.evaluate(() => { location.hash = "#ohms"; }); await page.waitForTimeout(1500);
-    if (await page.evaluate(() => document.querySelectorAll(".lab3d, .view3d-bar").length)) bad.push("換到沒有立體器材的實驗之後還留著立體畫面");
+    if (await page.evaluate(() => document.querySelectorAll(".lab3d, .view3d-bar:not(.board-bar)").length||
+      document.querySelectorAll("#sim-root[data-sim-id=ohms] .board-bar").length!==1))
+      bad.push("換到歐姆定律後舊立體場景沒有清乾淨，或新器材無法使用");
     errors.forEach(e => bad.push("錯誤訊息：" + e));
     console.log((bad.length ? "✗ " : "✓ ") + w + "×" + h + (teacher ? "（教師版）" : "（自學版）") + "  " + ids.length + " 個場景、" + views + " 個鏡位" + (bad.length ? "，" + bad.length + " 個問題" : ""));
     bad.forEach(b => console.log("    " + b));

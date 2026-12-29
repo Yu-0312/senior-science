@@ -1,9 +1,13 @@
 /* Independent problems for the corresponding curriculum experiments. */
 (function (kit) {
   "use strict";
-  const { B, D, P, E, T, S, R } = kit;
+  const { B, D, P, E, T, S, R } = kit.register;
 const radM = d => d * Math.PI / 180;
 const closeM = (a,b) => Math.abs(a-b) < 1e-7;
+// The draggable diagrams and their keyboard controls share discrete settings.
+const rangeM = (count,start=0,step=1) => Array.from({length:count},(_,i)=>+(start+step*i).toFixed(3));
+const tickM = (value,last) => Math.max(0,Math.min(last,Math.round(value)));
+const fmtM = kit.format;
 
 E("uniform-accel","倒帶的滑車",
   "滑車以 12 m/s 衝過原點，之後加速度保持 −3 m/s²。逐秒檢查它的位置。",
@@ -30,7 +34,8 @@ D("relative-motion","渡輪靠岸窗",
   "河寬 60 m，水流往下游 3 m/s。船頭從正對岸朝上游偏轉，正漂移代表偏下游。",
   "限時 12 s 靠岸，落點距正對岸不超過 1 m。",
   "對水船速（m/s）",[4,5,6,7,8],"上游偏角（°）",[0,15,20,25,30,35,40,45],["航時（s）","漂移（m）"],
-  (v,a)=>{const t=60/(v*Math.cos(radM(a)));return [t,(3-v*Math.sin(radM(a)))*t];},(v,a,t,d)=>t<=12&&Math.abs(d)<=1,
+  (v,a)=>{const t=60/(v*Math.cos(radM(a))),drift=3-v*Math.sin(radM(a));
+    return [t,Math.abs(drift)<1e-12?0:drift*t];},(v,a,t,d)=>t<=12&&Math.abs(d)<=1,
   "先用上游分速抵銷水流，再確認橫渡分速夠不夠。",
   "對水速度要分給兩個方向。船頭偏得太多，即使漂移很小也可能遲到。");
 
@@ -48,12 +53,66 @@ B("measurement-error","量尺的指紋",
   "三把尺在某個長度恰好讀得相同。比較最短與最長的量塊。",
   "固定偏差不隨長度改變。比例偏差會讓誤差隨長度增加或減少。");
 
-S("terminal-velocity","降落傘試飛場",
-  "包裹在長距離下落後等速。標籤依序列質量 kg、阻力係數 b（kg/m），阻力大小為 bv²。",
-  "逐一試放各組傘與包裹，把終端速率由小到大排好。",
+S("terminal-velocity","側風中的空投",
+  "讓幾種包裹在空中等速下降。每張標籤列質量 m（kg）和傘的阻力係數 b（kg/m），鉛直阻力為 bv²。",
+  "觀察包裹換重、傘面換大時的終端速率，替有側風的落點選傘。",
   "包裹與傘",[[0,"相機 1.2／0.6"],[1,"信件 0.1／0.02"],[2,"水瓶 1／1"],[3,"樣本 0.6／0.2"]],"終端速率（m/s）",i=>Math.sqrt(9.8*[1.2,0.1,1,0.6][i]/[0.6,0.02,1,0.2][i]),
-  "等速時，重力和阻力要一樣大。比較每組的 m/b。",
-  "終端速率是 mg/b 的平方根。很輕的信件配上小傘，反而可能下落得最快。");
+  "等速時 mg = bv²。先算下降時間，側風會在這段時間把包裹往右送多遠？",
+  "傘面大能減慢下降，也讓側風吹得更久。要同時考慮著地速率和風帶來的水平位移。");
+kit.transfer("terminal-velocity",3,v=>{
+  const mass=[.65,1.05,1.45][v],wind=[1.8,2,2.2][v],sizes=[.45,.75,1.05];
+  const fall=(b,d)=>{
+    const speed=Math.sqrt(9.8*mass/b),offset=30*wind/speed-d;
+    return {speed,offset,ok:speed<=4&&Math.abs(offset)<=.5};
+  };
+  return {
+    prompt:mass+" kg 的包裹在最後 30 m 已達終端速率，隨風向右每秒走 "+wind+" m。選傘與起點，讓下降速率不超過 4 m/s，落在靶心左右 0.5 m 內。",
+    axes:[{label:"傘的 b（kg/m）",choices:sizes,start:1},{label:"起點在靶心左邊（m）",choices:rangeM(7,12),rail:true}],
+    action:"空投",gesture:"點上方的傘，沿左側橫軌拖動包裹。",
+    aim(x,y){
+      if(y<=91&&x>=207)return [0,tickM((x-253)/87,2)];
+      if(y<=105&&x<=190)return [1,tickM((164-x)/13,6)];
+      return null;
+    },
+    judge([b,d]){
+      const {speed,offset,ok}=fall(b,d);
+      return [ok,"下降 "+fmtM(speed)+" m/s，落點偏"+(offset<0?"左":"右")+" "+fmtM(Math.abs(offset))+" m。"+
+        (ok?"速度與落點都合格。":speed>4?"降得太快，試著增大阻力。":
+          offset+d>18.5?"即使從最左邊出發也會飛過頭。哪一頂傘能縮短滯空時間，又不會降得太快？":
+          offset>0?"飛過了，試著從更左邊出發。":"還沒到靶心，試把起點移近。")];
+    },
+    draw({mint,gold,blue,red,ink,dim,steel,bg,L,A,C,R,P,W},[b,d],tested){
+      const {speed,offset,ok}=fall(b,d);
+      const canopy=(x,y,s,c)=>{
+        const points=rangeM(21).map(i=>[x-s*Math.cos(i*Math.PI/20),y-.63*s*Math.sin(i*Math.PI/20)]);
+        P(points,c,2,steel,true);
+        for(const j of [-1,0,1])L(x+j*s,y,x+j*4,y+12,c,1.4);
+      };
+      sizes.forEach((value,i)=>{
+        const x=253+87*i,c=value===b?gold:dim;
+        R(x-38,7,76,50,value===b?steel:bg,c,7);
+        canopy(x,31,15+6*i,c);
+        W(x,75,value,ink,18);
+      });
+      const start=320-13*d,land=320+13*offset;
+      L(86,41,164,41,dim,3);
+      for(let i=0;i<=6;i++)C(86+13*i,41,3,ink);
+      C(start,41,8,gold);W(125,17,d+" m",gold,18);
+      L(start,47,start,70,dim,2);R(start-12,67,24,19,steel,gold);
+      for(let i=0;i<2;i++)A(31+i*14,112+12*i,98+i*14,112+12*i,blue,2.3);
+      W(72,147,wind+" m/s",blue,18);
+      L(16,171,469,171,dim,2);R(313.5,164,13,10,gold);
+      W(320,186,"±0.5 m",ink,18);
+      if(tested){
+        const c=ok?mint:red;
+        L(start+11,83,land,160,c,2,true);
+        canopy(land,136,15+6*sizes.indexOf(b),c);
+        R(land-12,148,24,21,steel,c);
+        W(166,146,fmtM(speed)+" m/s",c,18);
+      }
+    }
+  };
+});
 
 P("motion-sensor","走廊的回聲",
   "反射板從距感測器 2 m 處，以 1.7 m/s 遠離，4 s 時原速折返。每次取樣瞬間停板測距，聲速 340 m/s。",
@@ -170,12 +229,50 @@ P("atwood","滑輪兩端大搬家",
   "比較把兩盤互換前後的張力。",
   "總質量固定時，張力與兩端質量乘積成正比。互換後只有加速度方向改變。");
 
-S("newton3","溜冰場的回推",
-  "兩位冰友互推。各次標籤列出對手施力 N 與被追蹤者的質量 kg，忽略冰面摩擦。",
-  "量測各次互推，將被追蹤者的加速度大小由小到大排列。",
+S("newton3","冰上雙向加速計",
+  "冰上兩人互推。各次標籤列出對手施力（N）和被追蹤者的質量（kg）。忽略冰面摩擦。",
+  "從單人紀錄推算同一次互推中，兩人各會如何加速。",
   "力與質量",[[0,"紅衣 90／60"],[1,"藍衣 100／80"],[2,"黃衣 80／40"],[3,"綠衣 60／75"]],"加速度大小（m/s²）",i=>[90,100,80,60][i]/[60,80,40,75][i],
-  "力相同時，質量較小的人加速較快。試著比較每公斤分到的力。",
-  "同一次互推的力等大反向。各人加速度仍要用自己受的力除以自己的質量。");
+  "兩人受力大小相同。把每根加速度箭頭乘回各自的質量，還是同一個力嗎？",
+  "作用力與反作用力等大反向，分別作用在不同的人身上。質量較小的人，加速度較大。");
+kit.transfer("newton3",3,v=>{
+  const [left,right,force]=[[48,72,72],[72,48,108],[64,40,80]][v];
+  const scale=rangeM(11,.5,.25);
+  return {
+    prompt:"左方 "+left+" kg、右方 "+right+" kg。左方向右推了 "+force+" N。把兩根加速度箭頭拉到各自正確的長度。",
+    axes:[{label:"向左加速（m/s²）",choices:scale,rail:true},{label:"向右加速（m/s²）",choices:scale,rail:true}],
+    action:"同步互推",gesture:"拖動左右箭頭，兩邊各有一支加速計。",
+    aim(x,y){
+      if(y>91||Math.abs(x-240)<28)return null;
+      return [x<240?0:1,tickM((Math.abs(x-240)-66)/14,10)];
+    },
+    judge([a,b]){
+      const f=left*a,g=right*b,ok=f===force&&g===force;
+      return [ok,"從預報反推，左方受力 "+f+" N，右方受力 "+g+" N。"+
+        (ok?"這對力等大反向，兩人加速度大小不同。":f===g?"這兩個力等大，但與手上的測力計不符。":"手掌間只有一對交互作用力，檢查每人的質量。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[a,b],tested){
+      L(25,164,455,164,dim,3);L(77,172,403,172,steel);
+      for(const [dir,mass,guess,c] of [[-1,left,a,blue],[1,right,b,gold]]){
+        const x=240+dir*53,p=240+dir*38,head=p+dir*56*guess;
+        for(let j=0;j<=12;j++)L(p+dir*j*14,48,p+dir*j*14,j%2?54:59,dim,1.5);
+        A(p,43,head,43,c,3.4);C(head,43,6,c);
+        W(240+dir*124,20,guess+" m/s²",c,18);
+        // The luminous pip is a separate observation, shown after release.
+        if(tested)C(p+dir*56*force/mass,65,6,mint,ink,1.3);
+        const u=Math.sqrt(mass/55);
+        C(x,88,10*u,c);R(x-9*u,101,18*u,32,steel,c,6);
+        P([[x,108],[x-20*dir,115],[240,108]],c,5);
+        for(const d of [-1,1]){
+          L(x,131,x+18*d,151,c,5);L(x+18*d-8,153,x+18*d+8,153,c,5);
+          L(x+18*d-10,161,x+18*d+10,161,ink,2.7);
+        }
+        W(240+dir*147,125,mass+" kg",c,18);
+      }
+      C(240,108,5,mint);W(240,186,force+" N",ink,18);
+    }
+  };
+});
 
 B("torque-equilibrium","看不見的配重",
   "水平輕桿左端距支點 0.5 m，掛著未知配重。右側掛 2 kg，儀表以順時針力矩為正。",
@@ -199,12 +296,48 @@ B("hookes-law","掛鉤也有重量",
   "兩筆位置相減後，把公分換成公尺。",
   "固定的零點與掛鉤只改變截距。重量差除以伸長差，仍可量到彈簧常數。");
 
-S("apparent-weight","電梯的五張快照",
-  "50 kg 乘客站在秤上。標籤數字是每秒速率改變量的大小，單位 m/s²。",
-  "逐站檢查，把五個場景依秤的支持力由小到大排列。",
+S("apparent-weight","電梯裡的偵測器",
+  "50 kg 乘客站在秤上。標籤數字是每秒速率改變量的大小（m/s²）。觀察加速、減速時秤的支持力。",
+  "從秤的讀數反推加速度，預測電梯的位置。",
   "運動狀態",[[0,"上行減速 1"],[1,"下行減速 2"],[2,"下行加速 3"],[3,"上行等速"],[4,"上行加速 1"]],"支持力（N）",i=>50*(9.8+[-1,2,-3,0,1][i]),
-  "下行減速時，加速度朝上。",
-  "支持力減去重力就等於質量乘向上加速度。速度方向不直接決定讀值。");
+  "取向上為正，秤讀數減去 mg 才是合力。再把初速和加速度各自造成的位移相加。",
+  "秤讀數改變反映加速度。上行減速和下行加速都會減重，卻朝不同方向移動。");
+kit.transfer("apparent-weight",3,v=>{
+  const [mass,speed,acc]=[[40,-5,1.5],[60,4,-1.5],[80,4,1.5]][v];
+  const normal=Math.round(mass*(9.8+acc)),end=2*speed+2*acc;
+  const slot=h=>100-6*h;
+  return {
+    prompt:mass+" kg 乘客從 0 m 標記處隨電梯"+(speed>0?"上行":"下行")+"，初速率 "+Math.abs(speed)+" m/s。接下來 2 s 秤一直顯示 "+normal+" N。取 g = 9.8 m/s²，預測電梯的終點。",
+    axes:[{label:"終點相對高度（m）",choices:rangeM(25,-12),start:12,rail:true}],
+    action:"啟動電梯",gesture:"拖動井道裡的電梯到預測位置，向上為正。",
+    aim(x,y){return x>=205&&x<=411?[0,tickM((slot(-12)-y)/6,24)]:null;},
+    judge([height]){
+      return [height===end,"秤比平常"+(acc>0?"多":"少")+Math.abs(mass*acc)+" N，加速度向"+(acc>0?"上":"下")+"。"+
+        (height===end?"兩秒後正好到 "+end+" m。":height>end?"實際終點更低。注意起始速度的方向。":"實際終點更高。別把電梯行進方向當成加速度方向。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[height],tested){
+      R(16,21,158,85,steel,dim,11);
+      R(24,29,142,54,bg,dim,6);W(95,56,normal+" N",mint,27);
+      for(let i=0;i<=20;i++)L(35+6*i,95,35+6*i,i%5?99:103,dim,1.5);
+      A(52,150+Math.sign(speed)*27,52,150-Math.sign(speed)*27,blue,4);
+      W(119,148,Math.abs(speed)+" m/s",blue,19);
+      R(225,7,112,186,bg,steel,6);
+      for(const x of [235,327])L(x,10,x,190,dim,2);
+      for(let i=-12;i<=12;i++){
+        L(343,slot(i),i%4?348:358,slot(i),dim,1.8);
+        if(i%4===0)W(386,slot(i),i+"",dim,18);
+      }
+      L(204,100,336,100,blue,1.8,true);
+      for(const x of [266,296])L(x,10,x,slot(height)-17,dim,2);
+      R(239,slot(height)-17,84,34,steel,gold,3);
+      W(281,slot(height),height+" m",gold,18);
+      if(tested){
+        A(460,slot(end),409,slot(end),mint,3.3);
+        C(451,slot(end),6,mint);
+      }
+    }
+  };
+});
 
 R("spring-series-parallel","懸吊架換裝",
   "固定一根 60 N/m 彈簧，加裝另一根後掛上 6 N。試試兩根串聯、並聯或只用新彈簧。",
@@ -229,13 +362,73 @@ D("lever-machine","窄窗撬床板",
   "先選最小可行高度，再找既省力又不碰到窗框的力臂比。",
   "理想槓桿不省功。把施力減為四分之一，就要走四倍距離。");
 
-S("pulley-system","劇場吊景換班",
-  "各景片標籤列出重量 N 和支撐繩段數，這批滑輪組的效率都是 82%。",
-  "試拉各片布景，把等速上升所需的實際拉力由小到大排列。",
+S("pulley-system","劇場換景的短繩",
+  "劇場用效率 82% 的滑輪組升起布景。標籤依序列出重量（N）和支撐繩段數。",
+  "比較等速上升所需的實際拉力，找出省力與收繩距離的關係。",
   "布景",[[0,"月亮 240／2"],[1,"城堡 600／6"],[2,"森林 480／3"],[3,"雲 150／1"],[4,"海浪 360／4"]],
   "實際拉力（N）",i=>[240,600,480,150,360][i]/[2,6,3,1,4][i]/0.82,
-  "先比較每段繩分攤的重量，再考慮效率。",
-  "滑輪組效率相同時，每段負擔越輕，實際拉力越小，即使整片布景更重也一樣。");
+  "支撐繩段增加會分攤重量，也會讓升高相同距離所需的收繩量增加。效率影響拉力，繩長關係不變。",
+  "n 段繩支撐時，拉力是重量除以 0.82n。景片每升高一公尺，就需收進 n 公尺的繩。");
+kit.transfer("pulley-system",3,v=>{
+  const [weight,height,maxRope]=[[300,2,6.5],[410,1.5,6.5],[520,2,10.5]][v];
+  const top=62,base=147,scale=20,limit=130;
+  const test=(n,s)=>{
+    const force=weight/(n*.82),stuck=force>limit,h=stuck?0:s/n;
+    return {force,stuck,h,ok:closeM(h,height)};
+  };
+  return {
+    prompt:"讓 "+weight+" N 的新布景剛好升高 "+height+" m。絞盤最多拉 130 N，只能收進 "+maxRope+" m 的繩。沿用 82% 效率。",
+    axes:[{label:"支撐繩段",choices:[1,2,3,4,5,6]},{label:"收繩（m）",choices:rangeM(1+maxRope*2,0,.5),rail:true}],
+    action:"升起布景",gesture:"點上方的繩段數，再往下拉右側金色握把。",
+    aim(x,y){
+      if(x>=334&&x<=405)return [1,tickM((y-87)*2*maxRope/88,maxRope*2)];
+      if(y<=45&&x>=79&&x<=332)return [0,tickM((310-x)/42,5)];
+      return null;
+    },
+    judge([n,s]){
+      const {force,stuck,h,ok}=test(n,s);
+      return [ok,"需拉 "+fmtM(force)+" N。"+(stuck?"絞盤拉不動，讓更多繩段分擔重量。":
+        "升高 "+fmtM(h)+" m。"+(ok?"景片與舞台標線對齊。":h>height?"超過標線，收繩太多。":s===maxRope?"繩已收盡，試著減少支撐段數。":"還沒升到標線，再收繩。"))];
+    },
+    draw({mint,gold,red,ink,dim,steel,bg,L,A,C,R,P,W},[n,s],tested){
+      const {h,ok,stuck}=test(n,s);
+      const y=base-(tested?h:0)*scale,yGrip=87+88*s/maxRope;
+      const strand=i=>310-42*i;
+      // The free end passes over one fixed sheave. From there the rope
+      // alternates below moving sheaves and above fixed ones.
+      const sheave=(x,cy,d)=>{
+        C(x,cy,18,steel,dim);
+        C(x,cy,4,ink);
+        P(rangeM(19).map(i=>[x+21*Math.cos(i*Math.PI/18),cy+d*21*Math.sin(i*Math.PI/18)]),mint,2.8);
+      };
+      R(79,34,278,7,steel);L(331,top,331,39,dim,4);sheave(331,top,-1);
+      for(let i=0;i<6;i++){
+        const x=strand(i),active=i<n;
+        R(x-17,5,34,26,i===n-1?mint:bg,active?mint:steel,6);
+        W(x,18,i+1,i===n-1?bg:ink,18);
+        if(!active)continue;
+        L(x,top,x,y-22,mint,2.8);
+        if(i===n-1){
+          const Y=i%2?top:y-22;
+          L(x,Y,x,i%2?37:y,dim,4);C(x,Y,4,ink);
+        }else{
+          const Y=i%2?top:y-22;
+          L(x-21,Y,x-21,i%2?37:y,dim,3);
+          sheave(x-21,Y,i%2?-1:1);
+        }
+      }
+      L(352,top,352,yGrip,gold,3);
+      R(338,yGrip-5,28,10,gold);
+      L(72,base-scale*height,323,base-scale*height,gold,1.6,true);
+      R(strand(n-1)-31,y,62+42*(n-1),32,steel,tested?(ok?mint:red):dim);
+      W((310+strand(n-1))/2,y+16,weight+" N",ink,18);
+      W(413,50,"130 N",tested&&stuck?red:gold,18);
+      W(418,150,s+" m",gold,18);
+      W(40,base-scale*height,height+" m",gold,18);
+      if(tested&&!stuck)A(63,base,63,y,mint,2.5);
+    }
+  };
+});
 
 R("contact-pressure","翻面試印",
   "同一長方體三面面積不同，翻面並調節總垂直力，讓感壓紙重現舊印的平均壓力。",
@@ -308,13 +501,59 @@ P("center-of-mass","天平上的鏡像",
   "試試讓右端重量分別是左端的某個倍數和該倍數的倒數。",
   "質量比取倒數會讓質心位置左右對調。右端 1 kg 和 9 kg 就是一組。");
 
-S("force-time-profile","護墊的尖峰考驗",
-  "每塊護墊都傳遞 30 N·s 的衝量。檢視力與時間的波形及脈寬。梯形的平頂占總時間一半。",
-  "以峰值力由小到大排列各種護墊。",
+S("force-time-profile","護墊的受力波形",
+  "這批護墊各傳遞 30 N·s 的衝量，波形和接觸時間不同。梯形波的平頂占總時長一半。",
+  "比較峰值力，替另一輛小車設計能讓它停住的受力波形。",
   "波形與脈寬",[[0,"矩形 0.4 s"],[1,"三角形 0.6 s"],[2,"梯形 0.8 s"],[3,"三角形 1 s"],[4,"矩形 0.25 s"]],
   "峰值力（N）",i=>30/([0.4,0.6,0.8,1,0.25][i]*[1,0.5,0.75,0.5,1][i]),
-  "同樣的底和高，三角形只有矩形一半面積。",
-  "面積固定時，峰值力取決於時間也取決於波形。持續較久的尖峰未必更低。");
+  "力與時間圖的面積必須等於初動量。把波形拆成中間的矩形和兩側的三角形。",
+  "平頂加寬，同樣的峰值能傳遞更大的衝量。也能在不增加總衝量的條件下降低峰值，保護乘客。");
+kit.transfer("force-time-profile",3,v=>{
+  const [mass,speed,time,cap]=[[3,9,.6,70],[5,7,.8,60],[7,5,.7,85]][v];
+  const stop=mass*speed,x0=48,x1=332,span=x1-x0;
+  const impulse=(flat,peak)=>time*peak*(1+flat/100)/2;
+  return {
+    prompt:mass+" kg 的車以 "+speed+" m/s 撞墊。反向力持續 "+time+" s，峰值不得超過 "+cap+" N。設計左右對稱的波形，讓車停下且不反彈。",
+    axes:[{label:"平頂占總時長（%）",choices:[0,25,50,75],start:1},
+      {label:"峰值（N）",choices:rangeM(14,35,5),rail:true}],
+    action:"撞墊",gesture:"沿下方藍尺拉寬平頂，拖動右側金點改變峰值。",
+    aim(x,y){
+      if(x>=342)return [1,tickM((150-y-42)/6,13)];
+      if(x>=x0-10&&x<=x1+10)return [0,tickM(Math.abs(x-190)*8/span,3)];
+      return null;
+    },
+    judge([flat,peak]){
+      const j=impulse(flat,peak),ok=peak<=cap&&closeM(stop,j);
+      return [ok,"衝量 "+fmtM(j)+" N·s，"+
+        (peak>cap&&flat===75?"平頂已經最寬，峰值仍超限。先把峰值降到紅線以下，再比較面積。":
+          peak>cap?"峰值超限。加寬平頂，試著降低峰值。":ok?"末速為零，峰值也合格。":
+          "車"+(j<stop?"仍前進":"會反彈")+"，速率 "+fmtM(Math.abs(stop-j)/mass)+" m/s。"+(j<stop?"再增加一點面積。":"減少波形面積。"))];
+    },
+    draw({mint,gold,blue,red,ink,dim,steel,bg,L,A,C,R,P,W},[flat,peak],tested){
+      const y=150-1.2*peak,d=span*flat/200,j=impulse(flat,peak);
+      for(let k=0;k<=5;k++)L(x0,150-24*k,x1,150-24*k,steel,1.2);
+      const c=tested?(peak<=cap&&closeM(j,stop)?mint:red):blue;
+      P([[x0,150],[190-d,y],[190+d,y],[x1,150]],c,2.7,steel,true);
+      for(const x of [190-d,190+d])L(x,y,x,150,blue,1.6,true);
+      L(x0,150-1.2*cap,x1,150-1.2*cap,red,1.6,true);
+      A(x0,150,x0,11,dim,2);A(x0,150,x1+10,150,dim,2);
+      W(21,25,"N",ink,18);W(307,181,time+" s",ink,18);
+      L(190,176,83.5,176,blue,2.2);
+      for(let i=0;i<4;i++)C(190-35.5*i,176,3,ink);
+      C(190-d,176,7,blue,ink,1.5);
+      L(375,30,375,108,dim,3);
+      for(let k=0;k<14;k++)L(370,30+6*k,381,30+6*k,dim,1.4);
+      L(190+d,y,375,y,gold,1.4,true);C(375,y,7,gold);
+      W(427,y,peak+" N",gold,18);
+      W(397,134,flat+"%",blue,18);
+      if(tested){
+        W(192,14,fmtM(j)+" N·s",c,18);
+        A(402,174,402+Math.max(-56,Math.min(56,(stop-j)*3)),174,c,3.4);
+        C(402,174,5,c);
+      }
+    }
+  };
+});
 
 T("rocket-equation","探測船的燃料線",
   "理想探測船在無外力下噴氣，相對排氣速率 2 km/s。改變燃料占初始總質量的百分比。",
@@ -396,13 +635,47 @@ P("work-angle","相抵的兩段拉力",
   "試探 90° 左右對稱的兩個方向。",
   "互補角的餘弦值大小相等、符號相反。力沿位移的分量因此作等量正功和負功。");
 
-S("power-lab","貨梯接力賽",
-  "搬運紀錄標有每箱升高增加的位能、箱數與整批完成秒數。每次都要算整批的平均功率。",
-  "把整批的平均有用功率由小到大排列。",
+S("power-lab","兩座升降台的分工",
+  "搬運紀錄列出每箱增加的位能、箱數與整批所用的時間。比較每批貨的平均有用功率。",
+  "兩座升降台的高度和工時不同。把一批新貨分給兩台，讓平均功率相等。",
   "搬運紀錄",[[0,"60 J × 8 · 4 s"],[1,"90 J × 3 · 2 s"],[2,"50 J × 10 · 5 s"],[3,"80 J × 4 · 2 s"],[4,"120 J × 6 · 8 s"]],
   "平均功率（W）",i=>[60,90,50,80,120][i]*[8,3,10,4,6][i]/[4,2,5,2,8][i],
-  "先把每箱位能乘箱數，再比較每秒搬了多少焦耳。",
-  "搬箱最多或用時最短都不能單獨決定名次。關鍵是總功除以總時間。");
+  "每箱增加的位能乘箱數，再除以各台的工作時間。將一箱從甲台改派給乙台，看兩邊同時改變多少。",
+  "平均功率相同，不代表兩台搬了相同的箱數。每箱所需的功和整批工時都會改變分配。");
+kit.transfer("power-lab",3,v=>{
+  const [total,ea,ta,eb,tb]=[[15,90,3,100,5],[18,72,6,96,4],[20,120,5,80,5]][v];
+  const rateA=n=>ea*n/ta,rateB=n=>eb*(total-n)/tb;
+  return {
+    prompt:"共 "+total+" 箱。A 台每箱增加 "+ea+" J，用 "+ta+" s 完成整批。B 台每箱增加 "+eb+" J，用 "+tb+" s 完成整批。兩台的平均有用功率要相同。",
+    axes:[{label:"分給 A 台的箱數",choices:rangeM(total+1),start:Math.floor(total/2),rail:true}],
+    action:"派送",gesture:"拖動輸送帶的分隔片。左邊交給 A 台，其餘給 B 台。",
+    aim(x,y){return y>=56&&y<=144?[0,tickM((x-30)*total/420,total)]:null;},
+    judge([n]){
+      const a=rateA(n),b=rateB(n),ok=closeM(a,b);
+      return [ok,"A 台 "+fmtM(a)+" W，B 台 "+fmtM(b)+" W。"+
+        (ok?"兩邊每秒增加的位能相同。":a>b?"A 台每秒做功較多，分一些給 B 台。":"B 台的平均功率較大，向右移一點。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[n],tested){
+      const d=420/total,x=30+n*d,full=Math.max(rateA(total),rateB(0));
+      for(const y of [73,127]){L(23,y,457,y,dim,2);for(let j=0;j<=20;j++)C(30+21*j,y,3,steel,dim,1);}
+      for(let j=0;j<total;j++){
+        const u=30+j*d,c=j<n?blue:gold;
+        R(u+2,85,d-4,30,steel,c,2);
+        L(u+5,88,u+d-5,112,c,2);
+      }
+      L(x,62,x,138,ink,3);
+      P([[x,80],[x-9,61],[x+9,61]],ink,1,mint,true);
+      C(x,138,6,mint,ink,1.3);
+      for(const [side,count,p,c] of [["A",n,rateA(n),blue],["B",total-n,rateB(n),gold]]){
+        const y=side==="A"?31:170,w=tested?p/full:count/total;
+        W(64,y,side+" × "+count,c,19);
+        R(126,y-10,202,20,bg,dim);
+        if(w>0)R(126,y-10,202*w,20,c);
+        W(392,y,tested?fmtM(p)+" W":side==="A"?ta+" s":tb+" s",ink,19);
+      }
+    }
+  };
+});
 
 B("friction-thermal","滑道藏在哪一段",
   "1 kg 木塊在水平滑道上等速前進。只有一段長 2 m 的粗糙面，動摩擦係數 0.5。從起點量累積生熱。",
@@ -433,13 +706,61 @@ R("hydroelectric-power","枯水期的發電紀錄",
   "比較每秒通過的水量乘上落差。",
   "效率固定時，流量減半、落差加倍可以維持相同功率。");
 
-S("wind-turbine","風場選址比賽",
-  "風機取風能的 38%，空氣密度為 1.2 kg/m³。各站標籤是葉片半徑 m 和風速 m/s。",
-  "把各站的輸出功率由小到大排列。",
+S("wind-turbine","孤島的供電站",
+  "風機把風能的 38% 轉為電能，空氣密度為 1.2 kg/m³。量測表的標籤列出葉片半徑（m）和風速（m/s）。",
+  "比較各地的瞬時功率，再把有風的時數納入發電計畫。",
   "風場",[[0,"海角 8／12"],[1,"平原 16／6"],[2,"河口 12／10"],[3,"山口 10／8"],[4,"離島 6／14"]],
   "輸出功率（kW）",i=>0.000228*Math.PI*[8,16,12,10,6][i]**2*[12,6,10,8,14][i]**3,
-  "試著比較半徑平方乘上風速三次方。",
-  "風速加倍時，每秒通過的空氣質量加倍，每公斤動能變為四倍，功率因而變成八倍。");
+  "功率正比於半徑平方和風速三次方。用 kW 乘每天運轉的小時數，就得到 kWh。",
+  "強風帶來高功率，卻可能讓變流器過載。風弱而持續較久的地點，也能累積足夠的日發電量。");
+kit.transfer("wind-turbine",3,v=>{
+  const sites=[[6,12],[8,8],[10,5]],demand=[250,400,600][v],limit=[24,55,130][v];
+  const supply=(site,r)=>{
+    const [speed,hours]=sites[site],power=.000228*Math.PI*r*r*speed**3;
+    return {power,energy:power*hours};
+  };
+  const hub=i=>80+160*i;
+  return {
+    prompt:"選一處安裝單座風機。每天至少供電 "+demand+" kWh，功率不可超過 "+limit+" kW。每天只有圖中的時段有風，用同樣的風機效率與空氣密度。",
+    axes:[{label:"風速與每天有風時數",choices:sites.map(([u,h],i)=>[i,u+" m/s · "+h+" h"])},
+      {label:"葉片半徑（m）",choices:rangeM(10,5),rail:true}],
+    action:"試發一日",gesture:"點選風機，拖動金色葉尖改變半徑。",
+    aim(x,y,[site]){
+      const i=tickM((x-80)/160,2);
+      const distance=Math.hypot(x-hub(i),y-68);
+      if(i!==site||y>=108||distance<7)return [0,i];
+      return [1,tickM(distance/3-5,9)];
+    },
+    judge([site,r]){
+      const {power,energy}=supply(site,r),ok=power<=limit&&energy>=demand;
+      return [ok,"功率 "+fmtM(power)+" kW，理論日發電量 "+fmtM(energy)+" kWh。"+
+        (ok?"功率沒有超限，供電量也足夠。":
+          limit*sites[site][1]<demand?"即使有風時都以功率上限發電，這裡的時數仍不夠。試試有風更久的地點。":
+          supply(site,14).energy<demand?"葉片加到最長也供電不足。功率和風速的幾次方成正比？試試風更強的地點。":
+          power>limit?"變流器過載。保留地點，縮短葉片來降低功率。":"功率還有餘裕。加長葉片時，掃過的面積會怎麼變？")];
+    },
+    draw({mint,gold,red,ink,dim,steel,bg,L,A,C,R,P,W},[active,r],tested){
+      P([[8,138],[68,104],[148,134],[242,109],[309,130],[418,92],[473,125],[473,142],[8,142]],steel,1.4,steel,true);
+      const {power,energy}=supply(active,r);
+      sites.forEach(([speed,hours],i)=>{
+        const x=hub(i),radius=i===active?r*3:23,c=i===active?gold:dim;
+        if(i===active)R(x-73,6,146,188,"none",tested?(power>limit||energy<demand?red:mint):c,9);
+        P([[x-6,127],[x-2,67],[x+2,67],[x+6,127]],c,1.7,bg,true);
+        C(x,68,radius,"none",steel,1.4);
+        for(let k=0;k<3;k++){
+          const angle=k*2*Math.PI/3,tip=[x+radius*Math.sin(angle),68-radius*Math.cos(angle)];
+          P([[x,68],[x+Math.cos(angle)*5+Math.sin(angle)*10,68+Math.sin(angle)*5-Math.cos(angle)*10],tip],c,2,c,true);
+          if(i===active&&!k)C(...tip,5.5,gold,ink,1.4);
+        }
+        C(x,68,5,steel,ink,1.3);
+        W(x,157,speed+" m/s",c,18);W(x,180,hours+" h",ink,18);
+      });
+      const x=hub(active);
+      R(x-55,108,110,28,bg,dim,6);
+      W(x,122,tested?fmtM(power)+" kW":r+" m",ink,18);
+    }
+  };
+});
 
 T("loop-track","倒掛能貼軌嗎",
   "0.5 kg 滑塊從靜止滑向半徑 0.4 m 的光滑圓環內側。計算維持過頂所需的向心支持力，負值表示早已脫軌。",
@@ -477,13 +798,51 @@ D("rotation","轉盤開機排程",
   "同樣的末角速度，縮短通電時間會怎樣改變轉角？",
   "末角速度取決於角衝量，轉角則是平均角速度乘時間。強而短的力矩能減少開機轉角。");
 
-S("vertical-circle","繩索檢驗站",
-  "同一顆 0.2 kg 小球在鉛直面繞圈。標籤列出半徑 m 和最低點速率 m/s，皆可完成整圈。",
-  "把各次最低點的張力由小到大排列。",
+S("vertical-circle","高速相機的快門",
+  "0.2 kg 的球在鉛直面繞圈，忽略阻力。紀錄依序列出半徑（m）與最低點速率（m/s）。這些球都能繞完整圈。",
+  "從最低點的張力推想小球往上走時，拉力會怎樣改變。",
   "繞圈紀錄",[[0,"1 m · 8 m/s"],[1,"0.5 m · 6 m/s"],[2,"1.5 m · 9 m/s"],[3,"0.8 m · 8 m/s"],[4,"2 m · 10 m/s"]],
   "最低點張力（N）",i=>0.2*(9.8+[8,6,9,8,10][i]**2/[1,0.5,1.5,0.8,2][i]),
-  "最低點的向心方向朝上，先比較各組的 v²/r。",
-  "張力要先抵銷重量，再提供向心力。最短的繩子也可能在較慢的速率下承受大張力。");
+  "從最低點轉過 θ，球升高 r(1−cos θ)。用能量算當下速率，再用 T = mv²/r + mg cos θ 求張力。",
+  "小球升高 h 時，速率降低，重力沿繩方向的分量也改變，張力比最低點少了 3mgh/r。升高一個半徑，張力就減少球重的三倍。");
+kit.transfer("vertical-circle",3,v=>{
+  const [r,speed,target]=[[.9,6.8,6.4],[1.2,8.2,8.8],[1.6,9.1,4.4]][v];
+  const tension=angle=>{
+    const c=Math.cos(radM(angle)),v2=speed**2-2*9.8*r*(1-c);
+    return .2*(v2/r+9.8*c);
+  };
+  return {
+    prompt:"半徑 "+r+" m，球的質量 0.2 kg，從最低點以 "+speed+" m/s 向右出發。把快門移到上升途中的某處，拍下張力 "+target+" ± 0.15 N 的瞬間。取 g = 9.8 m/s²。",
+    axes:[{label:"從最低點轉過的角度（°）",choices:rangeM(37,0,5),start:6,rail:true}],
+    action:"快門取樣",gesture:"沿圓環右半圈拖動金色快門。",
+    aim(x,y){
+      if(x<93||x>274||Math.hypot(x-136,y-100)<27)return null;
+      return [0,tickM(Math.atan2(Math.max(0,x-136),y-100)*36/Math.PI,36)];
+    },
+    judge([angle]){
+      const force=tension(angle),ok=Math.abs(force-target)<=.15;
+      return [ok,"轉過 "+angle+"° 時，張力 "+fmtM(force)+" N。"+
+        (ok?"拍到了。對比最低點，重力沿繩方向的分量也改變了。":force>target?"拉力還太大。再往上拍，球速會更低。":"拉力太小，把快門往下移。")];
+    },
+    draw({mint,gold,blue,red,ink,dim,steel,bg,L,A,C,R,P,W},[angle],tested){
+      const point=(a,h=74)=>[136+h*Math.sin(radM(a)),100+h*Math.cos(radM(a))];
+      const [x,y]=point(angle),force=tension(angle),c=Math.abs(force-target)<=.15?mint:red;
+      C(136,100,74,"none",steel,2.6);
+      P(rangeM(angle/5+1,0,5).map(a=>point(a)),tested?c:blue,3);
+      for(let j=0;j<=180;j+=15)L(...point(j,81),...point(j,j%45?86:91),dim,1.6);
+      L(136,100,136,174,dim,2,true);
+      L(136,100,x,y,ink,1.8);C(136,100,5,ink);
+      C(136,174,6,blue);A(60,174,117,174,blue,2.5);
+      R(x-13,y-11,26,22,bg,gold,4);
+      C(x,y,7,tested?c:steel,gold,1.3);
+      R(270,31,183,138,steel,dim,12);
+      W(361,59,angle+"°",gold,25);
+      R(283,83,157,43,bg,dim,6);
+      W(361,104,tested?fmtM(force)+" N":"? N",tested?c:ink,22);
+      W(361,146,r+" m",ink,18);
+    }
+  };
+});
 
 E("banked-curve","模型車的無摩擦彎道",
   "模型以 14 m/s 通過半徑 40 m 的傾斜彎道。試不同傾角，測維持車速與半徑需要的靜摩擦力大小，按每公斤表示。",
@@ -515,13 +874,70 @@ D("kepler-orbits","彗星觀測排程",
   "先保持半長軸不變，只改離心率。哪個讀數保持不變？",
   "繞同一顆太陽，週期平方正比於半長軸立方。離心率可獨立改變近日距。");
 
-S("satellite-orbit","軌道能量排行榜",
-  "同一時刻在地球周圍量測衛星。標籤列出地心距離 km 和速率 km/s，取 GM＝398600 km³/s²。",
-  "把單位質量力學能由小到大排列，最負的排最前。",
+S("satellite-orbit","第二座衛星測站",
+  "同時量測地球周圍的衛星。標籤列地心距離（km）和速率（km/s）。取 GM = 398600 km³/s²，無窮遠的位能為零。",
+  "比較動能和負的引力位能，預測同一艘探測器飛到遠處時的速率。",
   "衛星紀錄",[[0,"7000 km · 10 km/s"],[1,"8000 km · 7 km/s"],[2,"10000 km · 8 km/s"],[3,"20000 km · 4 km/s"],[4,"42000 km · 3 km/s"]],
   "比力學能（MJ/kg）",i=>[10,7,8,4,3][i]**2/2-398600/[7000,8000,10000,20000,42000][i],
-  "用速率平方的一半減去 GM/r。引力位能以無窮遠為零。",
-  "引力位能為負，動能為正。只按速率或高度排序，都可能錯過束縛最強的衛星。");
+  "每公斤的力學能 v²/2 − GM/r 在兩站相等。先看它的正負，再求第二站的速率。",
+  "力學能為負就受地球束縛。速率即使正在減少，若力學能不小於零，探測器仍可飛到無窮遠。");
+kit.transfer("satellite-orbit",3,v=>{
+  const [speed,distance]=[[9.5,12000],[10,18000],[10.6,24000]][v],mu=398600,start=8000;
+  const energy=speed**2/2-mu/start,escape=energy>=0?1:0;
+  const arrival=Math.sqrt(2*(energy+mu/distance));
+  // Launch tangentially at periapsis. Use the physical conic to place
+  // station B and the tangent there, even on an unbound trajectory.
+  const p=(start*speed)**2/mu,e=p/start-1,angle=Math.acos((p/distance-1)/e);
+  return {
+    prompt:"地心距離 8000 km 處，探測器以 "+speed+" km/s 沿切線出發。只受地球引力，飛到 "+distance+" km 的 B 站時速率為何？取到 0.1 km/s，並判斷能否脫離地球。",
+    axes:[{label:"B 站速率（km/s）",choices:rangeM(41,5,.1),start:20,rail:true},
+      {label:"軌道",choices:[[0,"受束縛"],[1,"能脫離"]]}],
+    action:"接收遙測",gesture:"轉動 B 站的指針，點下方的封閉或開放軌道。",
+    aim(x,y){
+      if(x<258)return null;
+      if(y>=140)return [1,x<365?0:1];
+      if(Math.hypot(x-365,y-116)<18)return null;
+      return [0,tickM(Math.atan2(Math.max(0,116-y),365-x)*40/Math.PI,40)];
+    },
+    judge([value,kind]){
+      const measured=value**2/2-mu/distance;
+      const match=Math.round(10*arrival)===Math.round(10*value),ok=match&&kind===escape;
+      return [ok,"起點比力學能 "+fmtM(energy)+" MJ/kg。"+
+        (ok?"B 站收到 "+fmtM(arrival)+" km/s，飛行途中力學能守恆。":
+          !match?"預報反推為 "+fmtM(measured)+" MJ/kg。兩站的比力學能應該相同。":
+          "速率吻合。若飛到無窮遠，剩下的動能會小於零嗎？")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[value,kind],tested){
+      const scale=87/distance,point=a=>{
+        const r=p/(1+e*Math.cos(a));
+        return [116+scale*r*Math.cos(a),143-scale*r*Math.sin(a)];
+      };
+      const [xa,ya]=point(0),[xb,yb]=point(angle),r=6371*scale;
+      C(116,143,r,steel,blue);L(116-r,143,116+r,143,blue,1);
+      P(rangeM(41).map(i=>point(angle*i/40)),dim,2.2);
+      A(xa,ya,xa,ya-3*speed,gold,2.5);C(xa,ya,4,gold);
+      W(xa+20,ya,"A",gold,18);
+      L(116,143,xb,yb,dim,1.4,true);C(xb,yb,6,mint);
+      W(xb+20,yb,"B",mint,20);
+      if(tested)A(xb,yb,xb-3*mu*Math.sin(angle)/(start*speed),yb-3*mu*(e+Math.cos(angle))/(start*speed),mint,3);
+      W(83,20,distance+" km",ink,18);
+      const hand=(u,r)=>[365-r*Math.cos(Math.PI*(u-5)/4),116-r*Math.sin(Math.PI*(u-5)/4)];
+      P(rangeM(41,5,.1).map(u=>hand(u,83)),steel,4);
+      for(const s of rangeM(9,5,.5))L(...hand(s,76),...hand(s,84),dim,1.9);
+      if(tested)C(...hand(arrival,83),6,mint);
+      L(365,116,...hand(value,71),gold,3);C(...hand(value,71),6,gold);C(365,116,5,ink);
+      W(365,16,value+" km/s",gold,19);
+      W(266,116,"5",ink,18);W(464,116,"9",ink,18);
+      for(let i=0;i<2;i++){
+        const cx=314+102*i,c=i===kind?gold:dim;
+        R(cx-45,141,90,49,bg,c,7);C(cx-8,165,5,blue);
+        const arc=i?rangeM(25).map(j=>[cx-20+49*((j-12)/12)**2,165+1.3*(j-12)]):
+          rangeM(37).map(j=>[cx+28*Math.cos(j*Math.PI/18),165+14*Math.sin(j*Math.PI/18)]);
+        P(arc,c,2.2);
+      }
+    }
+  };
+});
 
 T("conical-pendulum","旋轉傘開始張開",
   "擺長 0.8 m，試不同角速度。若不存在穩定的非零圓錐角，儀表以 0° 表示垂直懸掛。",
@@ -530,4 +946,4 @@ T("conical-pendulum","旋轉傘開始張開",
   "繩子需要足夠的長度，才能容納 g/ω² 這個鉛直高度。",
   "當 ω²L 大於 g 時，鉛直高度小於繩長，才有非零半徑的圓錐擺。");
 
-})(window.ProbeLab.register);
+})(window.ProbeLab);

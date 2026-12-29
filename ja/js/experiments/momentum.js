@@ -105,7 +105,7 @@
   /* 一維碰撞 */
   PL.register("collision", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.5, 780, { minH: 218 });
+    const cv = PL.canvas.create(L.canvasWrap, 0.5, 780, { minH: 272 });
     const sm1 = PL.ui.slider(L.controls, { label: "質量 m₁", min: 1, max: 6, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: reset });
     const sm2 = PL.ui.slider(L.controls, { label: "質量 m₂", min: 1, max: 6, step: 0.5, value: 3, unit: "kg", digits: 1, onInput: reset });
     const su1 = PL.ui.slider(L.controls, { label: "初速度 u₁", min: 0, max: 8, step: 0.5, value: 5, unit: "m/s", digits: 1, onInput: reset });
@@ -124,8 +124,21 @@
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const AP = PL.apparatus;
       const gy = H - 46, { v1, v2, fresh } = run.state;
+      cv.state = { x1: run.state.x1, x2: run.state.x2, v1, v2 };
       // 氣墊軌道：兩台滑車浮在軌道上對撞（幾乎沒有摩擦），車身寬度隨質量
       AP.benchTop(ctx, W, H, gy + 30);
+      // 同尺度比較接近與分離速率，比值正是恢復係數。
+      const approach = su1.get() - su2.get(), relative = Math.abs(v1 - v2);
+      const col = PL.col("accent-2"), zero = 118, span = Math.max(54, W - 146);
+      const barY = Math.min(82, Math.max(50, (gy - 120) * .5));
+      D.text(ctx, "e = " + PL.fmt(se.get(), 2), 22, 25, { color: MC(), size: 13, weight: "700" });
+      for (const [i, speed, name, color] of [[0, approach, "u₁ − u₂", MC()], [1, relative, "|v₁ − v₂|", col]]) {
+        const y = barY + i * 20;
+        D.text(ctx, name + " = " + PL.fmt(speed, 1), 22, y + 4, { size: 11, color, weight: "700" });
+        D.line(ctx, zero, y, zero + span, y, PL.theme.pale(.16), 7);
+        if (speed) D.line(ctx, zero, y, zero + span * speed / Math.max(1, approach), y, color, 7);
+      }
+      if (H >= 300) D.text(ctx, "|Δv|  (m/s)", W - 28, barY + 42, { color: PL.col("text-dim"), size: 11, align: "right" });
       AP.airTrack(ctx, 22, W - 22, gy);
       const w1 = 40 + sm1.get() * 7, w2 = 40 + sm2.get() * 7;
       const p = cleanGlider(sm1.get() * v1 + sm2.get() * v2), K = 0.5 * sm1.get() * v1 * v1 + 0.5 * sm2.get() * v2 * v2;
@@ -138,7 +151,7 @@
         W - 44, 26, { color: PL.col("text-dim"), size: 10.5, align: "right", weight: "700" });
       // 整趟維持同一把比例尺，箭頭接近時上下錯開，才不會看起來像碰前已經減速。
       const k = Math.min(8, (w1 / 2 + 14) / Math.max(1, -run.state.after1), (w2 / 2 + 14) / Math.max(1, run.state.after2));
-      const y1 = gy - (a + v1 * k > b + v2 * k - 36 ? 106 : 66);
+      const y1 = gy - (b - a < 84 || a + v1 * k > b + v2 * k - 36 ? 106 : 66);
       D.arrow(ctx, a, y1, a + v1 * k, y1, { color: "#fff", width: 2.2 });
       D.arrow(ctx, b, gy - 66, b + v2 * k, gy - 66, { color: "#fff", width: 2.2 });
       D.text(ctx, PL.fmt(v1, 1) + " m/s", a, y1 - 22, { color: PL.col("text"), size: 12, align: "center" });
@@ -179,6 +192,7 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const gy = 120, { v1, v2, fresh } = run.state;
+      cv.state = { x1: run.state.x1, x2: run.state.x2, v1, v2 };
       const AP = PL.apparatus;
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, gy + 34); ctx.clip();
       AP.labRoom(ctx, W, gy + 34, gy + 30, { bench: "wood" });
@@ -195,18 +209,25 @@
       D.arrow(ctx, a, y1, a + m1 * v1 * k, y1, { color: MC(), width: 3, label: "p₁" });
       D.arrow(ctx, b, gy - 56, b + m2 * v2 * k, gy - 56, { color: CB, width: 3, label: "p₂" });
       grips.place(fresh && !run.anim.running, y1, a, b, k * m1, k * m2, gy - 56);
-      // 長條：p1, p2, 總p, 總K
-      const bx = 40, by = gy + 46, bw = W - 80, bh = H - by - 20;
-      D.text(ctx, "運動量の合計 p = " + PL.fmt(p, 1) + " kg·m/s（保存）", bx, by + 6, { color: MC(), size: 12 });
-      D.text(ctx, "運動エネルギーの合計 K = " + PL.fmt(K, 1) + " J（衝突のあと減る）", bx, by + 26, { color: PL.col("warn"), size: 12 });
-      const drawBar = (label, val, max, y, c) => {
-        D.text(ctx, label, bx, y - 3, { color: PL.col("text-dim"), size: 10 });
-        D.rect(ctx, bx + 46, y - 12, bw - 60, 12, { fill: "rgba(255,255,255,0.05)", r: 4 });
-        D.rect(ctx, bx + 46, y - 12, (bw - 60) * PL.clamp(Math.abs(val) / max, 0, 1), 12, { fill: c, r: 4 });
-      };
-      drawBar("p₁", m1 * v1, 48, by + 60, MC());
-      drawBar("p₂", m2 * v2, 48, by + 84, CB);
-      drawBar("Σp", p, 48, by + 108, PL.col("ok"));
+      // 正負動量必須畫在零軸兩側。質心游標則在兩車黏合前後連續移動。
+      const cm = (a * m1 + b * m2) / (m1 + m2), bx = 26, by = gy + 52;
+      D.arrow(ctx, cm, gy + 23, cm, gy + 6, { color: PL.col("warn"), width: 3, head: 8 });
+      D.text(ctx, "CM", cm + 6, gy + 22, { color: PL.col("warn"), size: 10, weight: "700" });
+      D.text(ctx, "Σp = " + PL.fmt(p, 2) + " kg·m/s", bx, by + 6, { color: MC(), size: 12, weight: "700" });
+      D.text(ctx, "K = " + PL.fmt(K, 2) + " J", W - bx, by + 6, { color: PL.col("warn"), size: 12, align: "right" });
+      const center = W / 2, span = center - 76;
+      const limit = Math.max(1, Math.abs(m1 * su1.get()), Math.abs(m2 * su2.get()));
+      const step = (H - by - 66) / 3;
+      for (const [i, label, value, color] of [[0, "p₁", m1 * v1, MC()], [1, "p₂", m2 * v2, CB], [2, "Σp", p, PL.col("ok")]]) {
+        const y = by + 40 + step * i, end = center + value * span / limit;
+        D.text(ctx, label, bx, y + 4, { color, weight: "700", size: 12 });
+        D.line(ctx, center - span, y, center + span, y, PL.theme.pale(.12), 10);
+        if (value) D.arrow(ctx, center, y, end, y, { color, width: 7, head: 10 });
+        D.text(ctx, (value > 0 ? "+" : "") + PL.fmt(value, 2), W - bx, y + 4, { color, size: 11, align: "right" });
+      }
+      D.line(ctx, center, by + 24, center, by + 57 + 2 * step, PL.col("text-dim"), 1);
+      for (const [x, label] of [[center - span, "−"], [center, "0"], [center + span, "+"]])
+        D.text(ctx, label, x, by + 71 + 2 * step, { color: PL.col("text-dim"), size: 12, align: "center" });
       rP.set(p, 1); rK.set(K, 1);
     }
     cv.onResize(draw); run.anim.start();
@@ -216,7 +237,7 @@
   /* 衝量與動量定理 */
   PL.register("impulse", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, 780, { minH: 336 });
     let t = 0, rp = null;
     const reset = () => { t = 0; if (rp) rp.clear(); };
     const sF = PL.ui.slider(L.controls, { label: "加える力 F", min: 1, max: 20, step: 0.5, value: 8, unit: "N", digits: 1, onInput: reset });
@@ -244,9 +265,14 @@
       const x = v * (t - applied / 2);
       // 大衝量時縮小比例尺，讓車能跑完施力全程，再滑行至少半秒。
       const track = Math.max(20, J / m * (Dt / 2 + 0.5));
+      cv.state = { x, v, t, track };
       const px = 60 + Math.min(x / track, 1) * (W - 120);
       // 風扇車：風扇只在 Δt 內轉動，推力就是 F——「力作用多久」看得見
       const pushing = t < Dt && t > 0;
+      D.text(ctx, "J = " + PL.fmt(applied * F, 2) + " / " + PL.fmt(J, 2) + " N·s", 20, 23, { color: MC(), size: 12, weight: "700" });
+      D.text(ctx, "t = " + PL.fmt(t, 2) + " s", W - 20, 23, { color: PL.col("text"), align: "right", size: 12 });
+      const stop = 60 + (W - 120) * J / m * Dt / (2 * track);
+      D.line(ctx, stop, gy - 60, stop, gy + 14, PL.col("accent-2"), 1.5, [4, 3]);
       AP.fanCart(ctx, px, gy, 70, 28, t, pushing);
       if (rp) rp.mark(px, gy - 14);
       D.text(ctx, m + " kg", px + 14, gy - 50, { color: PL.col("text"), size: 10.5, weight: "700" });
@@ -260,7 +286,8 @@
       const bx = 40, by = gy + 40, bw = W - 80, bh = H - by - 20;
       const g = PL.graph(cv, { x: bx, y: by, w: bw, h: bh }, { x0: 0, x1: Math.max(3, sDt.get() + 0.5), y0: 0, y1: 22 });
       g.frame({ title: "F – t（面積＝力積＝Δp）", xlabel: "t (s)", ylabel: "F (N)" }); g.grid(6, 4);
-      g.area([[0, F], [Dt, F]], { fill: "rgba(186,104,204,0.22)" });
+      g.area([[0, F], [Dt, F]], { fill: "rgba(186,104,204,0.13)" });
+      if (applied > 0) g.area([[0, F], [applied, F]], { fill: "rgba(96,119,224,0.42)" });
       g.curve([[0, 0], [0, F], [Dt, F], [Dt, 0]], { color: MC(), width: 2 });
       g.vline(Math.min(t, g.dom.x1), { color: PL.col("accent-2"), dash: [4, 3] });
       rJ.set(J, 1); rDv.set(J / m, 2); rV.set(v, 2);
@@ -305,6 +332,7 @@
   PL.register("collision2d", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
+    const guided = PL.ask?.guided?.(root);
     let p1, p2, done, rp = null;
     const ticks = 20;   // 一個白球直徑分成幾格
     const sB = PL.ui.slider(L.controls, { label: "衝突パラメータ b", min: -1, max: 1, step: 1 / ticks, value: 0.4, unit: "×2R", digits: 2, onInput: reset });
@@ -327,6 +355,7 @@
       p1 = { x: -200, y: b, vx: 130, vy: 0, m: m1, r: R, c: MC() };
       p2 = { x: 0, y: 0, vx: 0, vy: 0, m: mr, r: R * Math.cbrt(mr), c: CB };
       done = false;
+      if (rp && guided) anim.stop(); // 改瞄準點先停球，下一次由學生自己發射
       if (rp) rp.clear();
     }
     reset();
@@ -342,12 +371,44 @@
       // 窄螢幕也要看得見起點的白球。等比例縮放整個檯面座標系，碰撞時間和角度不變。
       scale = PL.clamp(Math.min(table.w / (2 * (200 + R + 8)), table.h / (2 * (3 * R + 8))), 0.1, 1);
       halfW = table.w / (2 * scale); halfH = table.h / (2 * scale);
+      // 白球準線與紅球中心的距離為 b。靶球大小不同時要以兩球半徑和判定接觸。
+      const startY = sB.get() * 2 * R, radii = p1.r + p2.r;
+      const impactX = Math.abs(startY) < radii ? -Math.sqrt(radii * radii - startY * startY) : null;
+      cv.state = { p1, p2, halfW, halfH, startY, impactX, done };
       D.line(ctx, 30, oy, W - 30, oy, "rgba(255,255,255,0.18)", 1, [4, 4]);
       const X = o => ox + o.x * scale, Y = o => oy + o.y * scale;
+      const level = oy + startY * scale, hit = ox + (impactX || 0) * scale;
+      const guide = "rgba(255,225,144,.86)";
+      D.line(ctx, ox - 200 * scale, level, impactX === null ? W - 36 : hit, level, guide, 1.5, [5, 4]);
+      if (impactX !== null) {
+        D.line(ctx, hit, level, ox, oy, guide, 2);
+        // 將碰撞法線延到球面外。位置取接觸瞬間，兩球分開後不隨新的球心位置旋轉。
+        if (Math.abs(p1.x - impactX) < 1e-8 || done) {
+          const ux = -impactX / radii, uy = -startY / radii;
+          ctx.save(); ctx.beginPath();
+          ctx.rect(ox - table.w / 2, oy - table.h / 2, table.w, table.h); ctx.clip();
+          D.line(ctx, hit - ux * 88 * scale, level - uy * 88 * scale, ox + ux * 132 * scale, oy + uy * 132 * scale, "#ffe69c", 2.8, [7, 5]);
+          ctx.restore();
+        }
+        if (!done) {
+          ctx.save(); ctx.strokeStyle = guide; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(hit, level, R * scale, 0, PL.TAU); ctx.stroke(); ctx.restore();
+          if (p1.x === -200) D.text(ctx, "接触時の白球", hit - 3, level + (startY < 0 ? -1 : 1) * (R * scale + 15) + 4, { color: guide, size: 11, align: "center" });
+        } else {
+          D.line(ctx, hit, level, X(p1), Y(p1), "#f8efc9", 2.2);
+          D.line(ctx, ox, oy, X(p2), Y(p2), "#f7ac8a", 2.2);
+        }
+      }
+      const ref = ox - 125 * scale;
+      D.line(ctx, ref, oy, ref, level, guide, 2);
+      for (const y of [oy, level]) D.line(ctx, ref - 4, y, ref + 4, y, guide, 2);
+      D.text(ctx, "b", ref, Math.min(oy, level) - 8, { color: guide, align: "center", size: 13, weight: "700" });
+      D.text(ctx, "b / 2R = " + PL.fmt(sB.get(), 2), 54, 56, { color: "#fff", size: 12, weight: "700" });
+      D.text(ctx, "m₂/m₁ = " + PL.fmt(sMr.get(), 1), W - 54, 56, { color: "#fff", size: 12, align: "right" });
       AP.poolBall(ctx, X(p2), Y(p2), p2.r * scale, "#d9463b", 3);
       AP.poolBall(ctx, X(p1), Y(p1), p1.r * scale, "#f4f2ea", null);
       if (Math.abs(Math.hypot(p1.x - p2.x, p1.y - p2.y) - p1.r - p2.r) < 1e-9) {
-        D.line(ctx, X(p1), Y(p1), X(p2), Y(p2), "rgba(20,32,40,0.8)", 1.5, [4, 3]);
+        D.line(ctx, X(p1), Y(p1), X(p2), Y(p2), "rgba(20,32,40,0.9)", 2.4, [4, 3]);
       }
       if (rp) rp.mark(X(p1), Y(p1));
       // 發射前抓白球上下移改瞄準參數 b（偏離中線的距離 ÷ 2R）；打完停下後在起點留一顆淡白球，拖它就重擺下一球
@@ -358,7 +419,15 @@
         grip.place(sx0, sy0);
       } else grip.hide();
       [p1, p2].forEach(o => {
-        if (Math.hypot(o.vx, o.vy) > 1) D.arrow(ctx, X(o), Y(o), X(o) + o.vx * 0.3 * scale, Y(o) + o.vy * 0.3 * scale, { color: "#fff", width: 2 });
+        const speed = Math.hypot(o.vx, o.vy);
+        if (speed <= 1) return;
+        const ux = o.vx / speed, uy = o.vy / speed, len = speed * .49 * scale, edge = o.r * scale + 3;
+        // 白球將碰到紅球時，入射箭頭留在白球後方，避免橫穿紅球。
+        const back = !done && p1.x > -110 || timeToRail(o) < .55;
+        const from = back ? -edge - len : edge, to = from + len;
+        const points = [X(o) + ux * from, Y(o) + uy * from, X(o) + ux * to, Y(o) + uy * to];
+        D.arrow(ctx, ...points, { color: "#112938", width: 5.2, head: 12 });
+        D.arrow(ctx, ...points, { color: o === p1 ? "#ffffff" : "#ffa898", width: 2.8, head: 9 });
       });
       const angle = p => done && Math.hypot(p.vx, p.vy) > 1e-9 ? Math.atan2(-p.vy, p.vx) * 180 / Math.PI : null;
       const a1 = angle(p1), a2 = angle(p2);
@@ -452,8 +521,9 @@
 
   /* 反衝與爆炸 */
   PL.register("recoil", { build(root) {
+    const guided = PL.ask?.guided?.(root);
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.5);
+    const cv = PL.canvas.create(L.canvasWrap, 0.5, 780, { minH: 284 });
     let x1, x2, v1, v2, fired, age = 0, rp = null;
     const sM1 = PL.ui.slider(L.controls, { label: "砲身の質量 M", min: 4, max: 30, step: 1, value: 16, unit: "kg", digits: 0, onInput: reset });
     const sM2 = PL.ui.slider(L.controls, { label: "砲弾の質量 m", min: 0.5, max: 6, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: reset });
@@ -466,9 +536,9 @@
     const rP = PL.ui.readout(L.readouts, { label: "運動量の合計 p", unit: "kg·m/s" });
     function reset() { x1 = 0; x2 = 0; v1 = 0; v2 = 0; fired = false; age = 0; if (rp) rp.clear(); }
     reset();
-    // 發射前拖「預期砲彈」箭頭尖端改爆炸釋放的砲彈速度（6 px 代表 1 m/s）
-    let rX0 = 0;
-    const grip = PL.ui.handle(cv, { slider: sE, label: "砲弾の速さ（矢印をドラッグ）", toValue: x => (x - rX0) / 6 });
+    // 發射前拖「預期砲彈」箭頭尖端改爆炸釋放的砲彈速度（兩支箭以相同單位換算）
+    let rX0 = 0, arrowScale = 6;
+    const grip = PL.ui.handle(cv, { slider: sE, label: "砲弾の速さ（矢印をドラッグ）", toValue: x => (x - rX0) / arrowScale });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const AP = PL.apparatus;
@@ -477,40 +547,41 @@
       AP.steel(ctx, 20, gy, W - 40, 8, -6);
       const M = sM1.get(), m = sM2.get();
       if (fired && v2 === 0) { v2 = sE.get(); v1 = -m * v2 / M; }
+      cv.state = { x1, x2, fired, age, v1, v2 };
       // 大砲放在軌道上、輪子可以自由滾：開砲時整台往後退
-      const cs = 1.25 + M / 30 * 0.9, pivotY = gy - AP.cannonWheelDrop(cs), barrel = 58 * cs;
+      const cs = Math.min(1, W / 580) * (1.25 + M / 30 * 0.9), pivotY = gy - AP.cannonWheelDrop(cs), barrel = 58 * cs;
       // 右端的沙箱接住砲彈；左端的彈簧擋板緩衝後座
-      const sbx = W - 70;
+      const sbx = W - 55;
+      const ppm = Math.min((cx - 66 - 38 * cs) / 4.5, (sbx - 35 - cx - barrel) / 6);
+      arrowScale = Math.min(6, (cx - 24) / 30, (W - cx - 62) / 20);
       AP.woodBlock(ctx, sbx, gy, 70, 44, 0);
       ctx.fillStyle = "rgb(218,190,130)"; ctx.fillRect(sbx - 31, gy - 44, 62, 8);
       D.text(ctx, "砂箱", sbx, gy - 50, { color: PL.col("text-dim"), size: 10, align: "center" });
       AP.steel(ctx, 26, gy - 36, 8, 36, 0);
       D.spring(ctx, 34, gy - 18, 70, gy - 18, 4, 5, "#9aa8b8");
       const ballR = 5 + m * 1.3;
-      AP.sportBall(ctx, cx + barrel - ballR + x2 * 30, pivotY, ballR, "cannonball", x2);
-      if (rp && fired) rp.mark(cx + barrel - ballR + x2 * 30, pivotY);
-      AP.cannon(ctx, cx + x1 * 30, pivotY, 0, { s: cs, fired: fired ? age : null, roll: x1 * 30 / (12 * cs) });
-      D.text(ctx, "M = " + M + " kg", cx + x1 * 30 - 10, gy + 26, { color: PL.col("text-dim"), size: 11, align: "center", weight: "700" });
+      AP.sportBall(ctx, cx + barrel - ballR + x2 * ppm, pivotY, ballR, "cannonball", x2);
+      if (rp && fired) rp.mark(cx + barrel - ballR + x2 * ppm, pivotY);
+      AP.cannon(ctx, cx + x1 * ppm, pivotY, 0, { s: cs, fired: fired ? age : null, roll: x1 * ppm / (12 * cs) });
+      D.text(ctx, "M = " + M + " kg", cx + x1 * ppm - 10, gy + 26, { color: PL.col("text-dim"), size: 11, align: "center", weight: "700" });
       /*
        * 「爆炸釋放（砲彈速度）」原本只在按下發射之後才影響畫面。
        * 動量守恆的重點是「兩邊的 mv 大小相等、方向相反」，
        * 這件事在發射前就可以先算給學生看，讓他預測再驗證。
        */
       grip.hide();
-      if (!fired) {
-        const vp2 = sE.get(), vp1 = -m * vp2 / M;
-        D.arrow(ctx, cx, gy - 70, cx + vp1 * 6, gy - 70,
-          { color: MC(), width: 2, head: 7, label: "反動の予想 " + PL.fmt(Math.abs(vp1), 2) + " m/s" });
-        D.arrow(ctx, cx + 40, gy - 70, cx + 40 + vp2 * 6, gy - 70,
-          { color: CB, width: 2, head: 7, label: "砲弾の予想 " + PL.fmt(vp2, 1) + " m/s" });
-        rX0 = cx + 40; grip.place(cx + 40 + vp2 * 6, gy - 70);
-        D.text(ctx, "両側の運動量の大きさは同じ：M·v₁ = m·v₂ = " + PL.fmt(m * vp2, 1) + " kg·m/s",
-          cx, 28, { color: PL.col("text-dim"), size: 11, align: "center" });
-      }
-      if (fired) { D.arrow(ctx, cx + x1 * 30, gy - 62, cx + x1 * 30 + v1 * 6, gy - 62, { color: MC(), width: 2, label: "反動" }); D.arrow(ctx, cx + barrel + x2 * 30, gy - 40, cx + barrel + x2 * 30 + v2 * 6, gy - 40, { color: CB, width: 2, label: "砲弾", lx: cx + barrel + x2 * 30 + v2 * 6 > W - 40 ? -v2 * 6 - 4 : 6 }); }      // 箭頭尖端快出畫面時，名字寫在箭頭尾端
+      const vp2 = fired ? v2 : sE.get(), vp1 = -m * vp2 / M;
+      const pX = cx + x1 * ppm, pY = gy - 75, bX = Math.min(W - 20 - vp2 * arrowScale, cx + (fired ? barrel + x2 * ppm : 40));
+      const hide = guided && !fired;
+      if (!hide) D.arrow(ctx, pX, pY, pX + vp1 * arrowScale, pY, { color: MC(), width: 2.5, head: 7 });
+      D.arrow(ctx, bX, pY, bX + vp2 * arrowScale, pY, { color: CB, width: 2.5, head: 7 });
+      D.text(ctx, hide ? "V = ?" : (fired ? "V = " : "反動の予想 ") + PL.fmt(vp1, 2) + " m/s", W * .27, pY - 13, { color: MC(), size: 11, align: "center" });
+      D.text(ctx, (fired ? "v = " : "砲弾の予想 ") + PL.fmt(vp2, 1) + " m/s", W * .73, pY - 13, { color: CB, size: 11, align: "center" });
+      if (!fired) { rX0 = bX; grip.place(bX + vp2 * arrowScale, pY); }
+      D.text(ctx, hide ? "M = " + M + " kg  ·  m = " + m + " kg" : "M V = −m v = −" + PL.fmt(m * vp2, 1) + " kg·m/s", W / 2, 25, { color: PL.col("text"), size: 12, align: "center" });
       // 動量長條：砲身往左、砲彈往右，一樣長——合起來還是零
       {
-        const pv = fired ? m * v2 : m * sE.get(), pw = Math.min(280, W * 0.38), px0 = W / 2, py0 = fired ? 22 : 44, bl = Math.min(pw / 2 - 10, pv * (pw / 2 - 10) / 60);
+        const pv = fired ? m * v2 : hide ? 0 : m * sE.get(), pw = Math.min(340, W * .72), px0 = W / 2, py0 = 40, bl = Math.min(pw / 2 - 10, pv * (pw / 2 - 10) / 120);
         AP.infoCard(ctx, px0 - pw / 2, py0, pw, 44);
         D.line(ctx, px0, py0 + 6, px0, py0 + 38, PL.col("text-faint"), 1);
         ctx.save(); if (!fired) ctx.globalAlpha = 0.45;
@@ -523,8 +594,16 @@
       }
       rV1.set(Math.abs(v1), 2); rV2.set(v2, 1); rP.set(M * v1 + m * v2, 2);
     }
-    const anim = PL.loop(dt => { if (dt && fired) { age += dt; x1 += v1 * dt; x2 += v2 * dt; if (cv.W * 0.42 + 90 + x2 * 30 > cv.W - 100) rp.end(); } draw(); });
-    // 砲彈飛到畫面邊緣就停；把砲彈拖回砲口（或再按「發射」）重來
+    const anim = PL.loop(dt => {
+      if (dt && fired && !rp.ended) {
+        if (!v2) { v2 = sE.get(); v1 = -sM2.get() * v2 / sM1.get(); }
+        const end = Math.min(6 / v2, -4.5 / v1);
+        age = Math.min(end, age + dt); x1 = v1 * age; x2 = v2 * age;
+        if (age >= end) rp.end();
+      }
+      draw();
+    });
+    // 任一側先抵達觀察終點就停；把砲彈拖回砲口（或再按「發射」）重來
     rp = PL.motion.replay(cv, { loop: anim, label: "砲弾（砲口にもどすとまた撃てる）",
       snapshot: () => ({ x1, x2, v1, v2, fired, age }), restore: q => { ({ x1, x2, v1, v2, fired, age } = q); },
       reset: () => { x1 = 0; x2 = 0; v1 = 0; v2 = 0; age = 0; fired = true; }, redraw: draw });
@@ -535,12 +614,22 @@
   /* 彈道擺 */
   PL.register("ballistic-pendulum", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.66);
-    const g = 9.8, Lp = 2; let phase = "ready", bx = 0, th = 0, V = 0, hmax = 0, t = 0;
-    const sm = PL.ui.slider(L.controls, { label: "弾丸の質量 m", min: 0.005, max: 0.1, step: 0.005, value: 0.01, unit: "kg", digits: 3 });
-    const sM = PL.ui.slider(L.controls, { label: "木片の質量 M", min: 1, max: 5, step: 0.5, value: 2, unit: "kg", digits: 1 });
-    const sv = PL.ui.slider(L.controls, { label: "弾丸の初速度 v", min: 100, max: 500, step: 10, value: 300, unit: "m/s", digits: 0 });
-    PL.ui.button(PL.ui.buttonRow(L.controls), "発射", () => { const m = sm.get(), M = sM.get(); V = m * sv.get() / (m + M); hmax = V * V / (2 * g); phase = "fly"; bx = 0; th = 0; t = 0; anim.start(); }, { primary: true, trigger: true });
+    const cv = PL.canvas.create(L.canvasWrap, 0.66, 780, { minH: 330 });
+    const guided = PL.ask?.guided?.(root);
+    const g = 9.8, Lp = 2; let phase = "ready", bx = 0, th = 0, V = 0, hmax = 0, omega = 0;
+    // 觀察範圍止於第一次折返、繩張力歸零或到達最高點。
+    // T/(M+m) = V²/L + g(3 cos θ − 2)，不能把任意初動能都換成擺升高度。
+    function limit(speed) {
+      const q = speed * speed / (g * Lp);
+      const kind = q <= 2 ? "turn" : q < 5 ? "slack" : "top";
+      const cosine = kind === "turn" ? 1 - q / 2 : kind === "slack" ? (2 - q) / 3 : -1;
+      return { kind, angle: Math.acos(cosine), rise: Lp * (1 - cosine) };
+    }
+    function reset() { phase = "ready"; bx = th = omega = V = hmax = 0; }
+    const sm = PL.ui.slider(L.controls, { label: "弾丸の質量 m", min: 0.005, max: 0.1, step: 0.005, value: 0.01, unit: "kg", digits: 3, onInput: reset });
+    const sM = PL.ui.slider(L.controls, { label: "木片の質量 M", min: 1, max: 5, step: 0.5, value: 2, unit: "kg", digits: 1, onInput: reset });
+    const sv = PL.ui.slider(L.controls, { label: "弾丸の初速度 v", min: 100, max: 500, step: 10, value: 300, unit: "m/s", digits: 0, onInput: reset });
+    PL.ui.button(PL.ui.buttonRow(L.controls), "発射", () => { const m = sm.get(), M = sM.get(); V = m * sv.get() / (m + M); hmax = limit(V).rise; phase = "fly"; bx = 0; th = 0; omega = V / Lp; anim.start(); }, { primary: true, trigger: true });
     const rV = PL.ui.readout(L.readouts, { label: "一体になったときの速さ V", unit: "m/s" });
     const rH = PL.ui.readout(L.readouts, { label: "上がる高さ h", unit: "m" });
     const rTh = PL.ui.readout(L.readouts, { label: "振れの角", unit: "°" });
@@ -549,7 +638,9 @@
     const grip = PL.ui.handle(cv, { slider: sv, label: "弾丸の初速度 v（矢印をドラッグ）", toValue: x => (x - bX0) / 0.12 });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
-      const px = W * 0.6, py = 40, Lpx = Math.min(H - 110, W * 0.4);
+      const Vpred = sm.get() * sv.get() / (sm.get() + sM.get()), goal = limit(Vpred);
+      const px = W * .6, Lpx = Math.min(W * .4 - 45, (H - 176) / Math.max(1, goal.rise / Lp));
+      const restY = H - 96, py = restY - Lpx;
       const AP = PL.apparatus;
       AP.benchTop(ctx, W, H, H - 22);
       const sX = px - Math.min(126, W * 0.16);           // 窄畫面時鐵架往內收，才不會擋在槍口前
@@ -566,23 +657,26 @@
       const m = sm.get(), M = sM.get(), v0 = sv.get();
       const bw = 30 + M * 8, bh = 26 + M * 5;      // 1kg→38×31，5kg→70×51
       const br = 3 + m * 18;                        // 0.01kg→3.2，0.2kg→6.6
-      /* 擺角超過約 100° 時繩子會鬆弛（題目只考小角度），畫面上最多畫到 100° */
-      const thD = PL.clamp(th, -1.75, 1.75), restY = py + Lpx;
+      const thD = th;
+      cv.state = { phase, thD, bx, px, rise: goal.rise / Lp, limit: goal.angle };
+      // 自學時跟著木塊量高度；到達觀察終點後才拿到完整一筆。
+      const angle = guided ? thD : goal.angle, height = guided ? Lp * (1 - Math.cos(thD)) : goal.rise;
+      ctx.save(); ctx.strokeStyle = PL.col("text-dim"); ctx.lineWidth = 1.35;
+      ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(px, py, Lpx, Math.PI / 2 - angle, Math.PI / 2); ctx.stroke(); ctx.restore();
       const bxp = px + Lpx * Math.sin(thD), byp = py + Lpx * Math.cos(thD);
       AP.cord(ctx, px, py, bxp, byp);
       AP.woodBlock(ctx, bxp, byp + bh / 2, bw, bh, 0);
+      if (phase === "swing") AP.sportBall(ctx, bxp - bw * .38, byp, br, "steel");
       D.text(ctx, "M = " + PL.fmt(M, 1) + " kg", bxp, byp + bh / 2 + 14,
         { color: PL.col("text-dim"), size: 10, align: "center" });
 
-      // 這組設定的預期擺升高度：發射前就畫出來，可以先預測再驗證
-      const Vpred = m * v0 / (m + M), hPred = Vpred * Vpred / (2 * g);
-      const hPx = Math.min(Lpx * 0.92, hPred / Lp * Lpx);
-      if (phase === "ready" && hPx > 1) {
-        D.line(ctx, px - Lpx * 0.75, py + Lpx - hPx, px + Lpx * 0.5, py + Lpx - hPx,
-          PL.col("warn"), 1.4, [6, 5]);
-        D.text(ctx, "振れ上がりの予想 " + PL.fmt(hPred, 3) + " m", px + bw / 2 + 8, py + Lpx - hPx - 6,
-          { color: PL.col("warn"), size: 10.5 });
-      }
+      const peakY = restY - height / Lp * Lpx;
+      D.line(ctx, px, peakY, W - 22, peakY, PL.col("warn"), 1.5, [6, 5]);
+      D.line(ctx, W - 24, restY, W - 24, peakY, PL.col("warn"), 2.5);
+      D.text(ctx, guided ? "K₀ = " + PL.fmt(.5 * m * v0 * v0, 1) + " J" : "m v = (M + m)V", 18, 23, { color: MC(), size: 12, weight: "700" });
+      D.text(ctx, guided ? "ΔU = " + PL.fmt((M + m) * g * height, 2) + " J" : (phase === "ready" ? "衝突後の予想速度 " : "V = ") + PL.fmt(Vpred, 2) + " m/s", 18, 44, { color: MC(), size: 12 });
+      D.text(ctx, (!guided && phase === "ready" ? "振れ上がりの予想 " : "h = ") + PL.fmt(height, 3) + " m", W - 18, 23, { color: PL.col("warn"), size: 12, align: "right" });
+      D.text(ctx, (!guided && phase === "ready" ? "予想角度 " : "θ = ") + PL.fmt(angle * 180 / Math.PI, 1) + "°", W - 18, 44, { color: PL.col("warn"), size: 12, align: "right" });
       // 發射器固定架在左邊，槍口對準木塊靜止時的高度（不會跟著木塊一起動）
       const gunX = 118;
       AP.steel(ctx, gunX - 70, restY + 12, 12, H - 22 - restY - 12, 8);
@@ -592,18 +686,36 @@
         // 待發射的子彈停在槍口，大小隨質量；箭頭長度隨初速
         AP.sportBall(ctx, gunX + br, restY, br, "steel");
         D.arrow(ctx, gunX + 2 * br + 2, restY - 14, gunX + 2 * br + 2 + v0 * 0.12, restY - 14,
-          { color: "#ff6b6b", width: 2, head: 7, label: PL.fmt(m, 2) + "kg · " + v0 + "m/s" });
+          { color: "#ff6b6b", width: 2, head: 7 });
+        D.text(ctx, PL.fmt(m, 3) + " kg · " + v0 + " m/s", 18, restY - 42, { color: MC(), size: 11 });
         bX0 = gunX + 2 * br + 2; grip.place(bX0 + v0 * 0.12, restY - 14);
       } else grip.hide();
       if (phase === "fly") { const bulletX = gunX + bx; AP.sportBall(ctx, bulletX, restY, Math.max(4, br), "steel"); AP.smokePuff(ctx, gunX + 6, restY, bx / 420, { dir: 0, scale: 0.6, seed: 9 }); D.arrow(ctx, bulletX + 6, restY, bulletX + 30, restY, { color: "#ff6b6b", width: 2 }); }
-      if (hmax > Lp) D.text(ctx, "上がる高さが振り子の長さをこえている：実際には糸がたるむので、弾動振り子は小さな角度でしか使えない", W / 2, H - 34, { color: PL.col("danger"), size: 11, align: "center", weight: "700" });
-      D.text(ctx, "h = " + PL.fmt(hmax, 3) + " m", px + 34, py + 18, { color: PL.col("text-dim"), size: 11 });
-      rV.set(V, 2); rH.set(hmax, 3); rTh.set(Math.acos(PL.clamp(1 - hmax / Lp, -1, 1)) * 180 / Math.PI, 1);
+      const caption = guided && thD < goal.angle ? "K₀ = ½mv²   ·   ΔU = (M + m)gh" : goal.kind === "slack" ? "糸の張力がゼロになる高さ"
+        : goal.kind === "top" ? "頂点でも速度が残る" : "½(M + m)V² = (M + m)gh";
+      D.text(ctx, caption, W / 2, H - 37, { color: PL.col(goal.kind === "turn" ? "text" : "warn"), size: 11, align: "center", weight: "700" });
+      rV.set(guided && phase !== "swing" ? 0 : V, 2);
+      rH.set(guided ? height : hmax, 3);
+      rTh.set((guided ? angle : Math.acos(PL.clamp(1 - hmax / Lp, -1, 1))) * 180 / Math.PI, 1);
     }
     const anim = PL.loop(dt => {
-      if (dt) {
-        if (phase === "fly") { bx += 420 * dt; if (118 + bx >= cv.W * 0.6 - 22 - 4 * sM.get()) { phase = "swing"; t = 0; } }
-        else if (phase === "swing") { t += dt; const thMax = Math.acos(PL.clamp(1 - hmax / Lp, -1, 1)), w = Math.sqrt(g / Lp); th = thMax * Math.sin(w * t) * Math.exp(-0.08 * t); if (t > 14) { phase = "ready"; th = 0; anim.stop(); } }
+      if (dt && phase === "fly") {
+        // 碰撞前慢動作，碰後從同一幀餘下的時間開始解非線性單擺。
+        const contact = Math.max(0, cv.W * .6 - 118 - 15 - 4 * sM.get() - (3 + sm.get() * 18));
+        const arrive = (contact - bx) / 420;
+        if (dt < arrive) { bx += 420 * dt; dt = 0; }
+        else { bx = contact; phase = "swing"; dt -= Math.max(0, arrive); }
+      }
+      if (dt && phase === "swing") {
+        const goal = limit(V);
+        while (dt > 1e-9) {
+          const h = Math.min(dt, 1 / 360);
+          omega -= h / 2 * g / Lp * Math.sin(th);
+          th += h * omega;
+          omega -= h / 2 * g / Lp * Math.sin(th);
+          dt -= h;
+          if (omega <= 0 || th >= goal.angle) { th = goal.angle; anim.stop(); break; }
+        }
       }
       draw();
     });

@@ -4,14 +4,14 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>波耳氫原子模型與光譜系列 學習單｜物理實驗室</title>
-<meta name="description" content="可列印的「波耳氫原子模型與光譜系列」學習單，正反兩面 A4：量「落回能階 n_f」和「光子能量 hf = ΔE」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
+<meta name="description" content="可列印的「波耳氫原子模型與光譜系列」學習單，正反兩面 A4：量「高能階 nᵢ（電子被激發到）」和「光子能量 hf = ΔE」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
 <link rel="canonical" href="https://senior-science.vercel.app/p/worksheet-bohr-hydrogen.html" />
 <link rel="alternate" hreflang="zh-Hant" href="https://senior-science.vercel.app/p/worksheet-bohr-hydrogen.html" />
 <link rel="alternate" hreflang="ja" href="https://senior-science.vercel.app/ja/p/worksheet-bohr-hydrogen.html" />
 <link rel="alternate" hreflang="x-default" href="https://senior-science.vercel.app/p/worksheet-bohr-hydrogen.html" />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="波耳氫原子模型與光譜系列 學習單｜物理實驗室" />
-<meta property="og:description" content="可列印的「波耳氫原子模型與光譜系列」學習單，正反兩面 A4：量「落回能階 n_f」和「光子能量 hf = ΔE」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
+<meta property="og:description" content="可列印的「波耳氫原子模型與光譜系列」學習單，正反兩面 A4：量「高能階 nᵢ（電子被激發到）」和「光子能量 hf = ΔE」的關係，有記錄表、作圖格子、題目和老師用的答案。" />
 <meta property="og:locale" content="zh_TW" />
 <meta property="og:url" content="https://senior-science.vercel.app/p/worksheet-bohr-hydrogen.html" />
 <meta property="og:site_name" content="物理實驗室" />
@@ -22,11 +22,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261228-1921" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261228-1921" />
-<link rel="stylesheet" href="../css/formula.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/sheet.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/style.css?v=20261228-1921" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261229-1832" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261229-1832" />
+<link rel="stylesheet" href="../css/formula.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/style.css?v=20261229-1832" />
 <script>
 (function () {
   try {
@@ -38,16 +38,34 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
+
+<script defer src="../js/sheet.js?v=20261229-1832"></script>
+
 </head>
 <body class="static-page">
 <header class="license-topbar">
-  <a class="license-home" href="../index.html"><span class="license-home-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 10.8h18.4M4.4 10.8v1.6h15.2v-1.6M5.8 12.4v6.8M18.2 12.4v6.8M5.8 16h12.4M10.1 10.8V8.1l-1.75 2.7M11.7 10.8V8.1M9.65 8.1h1.2M14.2 10.8V9h3.2v1.8"/></svg></span>物理實驗室</a>
+  <a class="license-home" href="../index.html"><img class="license-home-mark" src="../icons/icon.svg?v=20261229-1832" width="30" height="30" alt="">物理實驗室</a>
   <div class="license-topbar-actions">
     <a class="license-toplink" href="../experiments.html">全部實驗</a>
+    <a class="license-toplink" href="../missions.html">立體實作</a>
     <a class="license-toplink" href="../licensing.html">授權</a>
   </div>
 </header>
-<main class="license-page">
+<main class="license-page sheet-page">
+  <aside class="sheet-bench" data-experiment="bohr-hydrogen" data-x="高能階 nᵢ（電子被激發到）" data-y="光子能量 hf = ΔE" data-xu="" data-yu="eV">
+    <div class="sheet-preview"><img class="index-art" src="../icons/benches/bohr-hydrogen.webp?v=20261229-1832" width="640" height="320" alt="" loading="eager" decoding="async"></div>
+    <div class="sheet-resource">
+      <div class="sheet-label"><span>實驗記錄</span><b class="sheet-count"></b></div>
+      <p class="sheet-help">先預測，再用實驗台逐筆量測。也可以直接在表格填入自己的讀數。</p>
+      <a class="sheet-primary" href="../index.html#bohr-hydrogen?step=try" target="_blank" rel="noopener">開啟實驗台</a>
+      <div class="sheet-tools">
+        <a href="#data">記錄表</a>
+        <a href="#plot">看圖表</a>
+        <button type="button" onclick="window.print()">列印</button>
+      </div>
+      <span class="sheet-storage" role="status"></span>
+    </div>
+  </aside>
   <div class="worksheet">
     <div class="sheet-front">
     <div class="worksheet-head">
@@ -61,39 +79,38 @@
 
     <section class="sheet-block">
       <h2><span class="sheet-num">1</span>先猜</h2>
-      <p>把「落回能階 n<sub>f</sub>」從 1 調到 5，其他都不動，「光子能量 hf = ΔE」會怎麼變？</p>
-      <p class="sheet-pick"><span><i class="sheet-box"></i>變大</span><span><i class="sheet-box"></i>變小</span><span><i class="sheet-box"></i>先變大再變小</span><span><i class="sheet-box"></i>幾乎不變</span></p>
+      <p>把「高能階 nᵢ（電子被激發到）」從 3 調到 6，其他都不動，「光子能量 hf = ΔE」會怎麼變？</p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>變大</span><span><i class="sheet-box"></i>變小</span><span><i class="sheet-box"></i>先變大再變小</span><span><i class="sheet-box"></i>先變小再變大</span><span><i class="sheet-box"></i>幾乎不變</span></p>
       <p class="sheet-small">我這樣想，是因為</p><p class="sheet-line"></p>
     </section>
 
-    <section class="sheet-block">
+    <section class="sheet-block" id="data">
       <h2><span class="sheet-num">2</span>動手量</h2>
-      <p>只動「落回能階 n<sub>f</sub>」，照左邊的值一個一個調，把畫面上的「光子能量 hf = ΔE」抄下來。其他維持一打開的樣子：高能階 nᵢ（電子被激發到） 3。</p>
+      <p>只動「高能階 nᵢ（電子被激發到）」，照左邊的值一個一個調，把畫面上的「光子能量 hf = ΔE」抄下來。其他維持一打開的樣子：落回能階 n<sub>f</sub> 2。</p>
       <div class="worksheet-table-wrap">
       <table class="worksheet-table">
-        <thead><tr><th>落回能階 n<sub>f</sub></th><th>光子能量 hf = ΔE（eV）</th><th>自己再算的量：</th></tr></thead>
+        <thead><tr><th>高能階 nᵢ（電子被激發到）</th><th>光子能量 hf = ΔE（eV）</th><th>自己再算的量：</th></tr></thead>
         <tbody>
-        <tr><td>1</td><td></td><td></td></tr>
-        <tr><td>2</td><td></td><td></td></tr>
         <tr><td>3</td><td></td><td></td></tr>
         <tr><td>4</td><td></td><td></td></tr>
         <tr><td>5</td><td></td><td></td></tr>
+        <tr><td>6</td><td></td><td></td></tr>
         </tbody>
       </table>
       </div>
     </section>
 
-    <section class="sheet-block is-plot">
+    <section class="sheet-block is-plot" id="plot">
       <h2><span class="sheet-num">3</span>畫圖</h2>
       <p>縱軸的刻度自己訂，讓點散開到大半張格子。如果連起來是彎的，試試把其中一個量平方、開根號或取倒數，寫在表格第三欄再畫一次。</p>
-      <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="作圖用的格子"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="14" y="280">0</text><text x="122" y="280">1</text><text x="230" y="280">2</text><text x="338" y="280">3</text><text x="446" y="280">4</text><text x="554" y="280">5</text><text class="is-name" x="20" y="14">光子能量 hf = ΔE（eV）</text><text class="is-name is-x" x="646" y="296">落回能階 n<tspan dy="3" font-size="9">f</tspan></text></svg>
+      <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="作圖用的格子"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="140" y="280">3</text><text x="266" y="280">4</text><text x="392" y="280">5</text><text x="518" y="280">6</text><text class="is-name" x="20" y="14">光子能量 hf = ΔE（eV）</text><text class="is-name is-x" x="646" y="296">高能階 nᵢ（電子被激發到）</text></svg>
     </section>
 
     <section class="sheet-block">
       <h2><span class="sheet-num">4</span>找規律</h2>
-      <p>「落回能階 n<sub>f</sub>」從小調到大，「光子能量 hf = ΔE」：</p>
+      <p>「高能階 nᵢ（電子被激發到）」從小調到大，「光子能量 hf = ΔE」：</p>
       <p class="sheet-pick"><span><i class="sheet-box"></i>一直變大</span><span><i class="sheet-box"></i>一直變小</span><span><i class="sheet-box"></i>先變大再變小</span></p>
-      <p>「落回能階 n<sub>f</sub>」每次多一樣多，「光子能量 hf = ΔE」每次改變的量：</p>
+      <p>「高能階 nᵢ（電子被激發到）」每次多一樣多，「光子能量 hf = ΔE」每次改變的量：</p>
       <p class="sheet-pick"><span><i class="sheet-box"></i>一樣多</span><span><i class="sheet-box"></i>越來越多</span><span><i class="sheet-box"></i>越來越少</span></p>
     </section>
 
@@ -134,8 +151,8 @@
   </div>
   <details class="sheet-key">
     <summary>老師看：答案（不會印出來）</summary>
-    <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>落回能階 n<sub>f</sub></th><th>光子能量 hf = ΔE（eV）</th></tr></thead><tbody><tr><td>1</td><td>12.089</td></tr><tr><td>2</td><td>1.889</td></tr><tr><td>3</td><td>0.661</td></tr><tr><td>4</td><td>0.306</td></tr><tr><td>5</td><td>0.166</td></tr></tbody></table></div>
-    <p><b>規律</b>　一直變小，每次改變的量越來越少。</p>
+    <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>高能階 nᵢ（電子被激發到）</th><th>光子能量 hf = ΔE（eV）</th></tr></thead><tbody><tr><td>3</td><td>1.889</td></tr><tr><td>4</td><td>2.550</td></tr><tr><td>5</td><td>2.856</td></tr><tr><td>6</td><td>3.022</td></tr></tbody></table></div>
+    <p><b>規律</b>　一直變大，每次改變的量越來越少。</p>
     <p><b>第 6 題</b>　C。E₃ = −1.51 eV，E₂ = −3.40 eV，ΔE = 1.89 eV，λ = 1240 / 1.89 ≈ 656 nm（紅色的 H<sub>α</sub>）。122 nm 是 2→1（來曼系紫外）；486 nm 是 4→2（H<sub>β</sub>）；1875 nm 是 4→3（帕申系紅外），這些都是把起點或終點能階代錯了。</p>
     <p><b>第 7 題</b>　B。可能的躍遷為 4→3、4→2、4→1、3→2、3→1、2→1，共 C(4,2) = 6 條。選 3 條的人只算了「一階一階往下跳」的路徑；選 4 條的人以為能階數就是譜線數；10 條是 C(5,2)，把 n = 5 也算進去了。</p>
   </details>

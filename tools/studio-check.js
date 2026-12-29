@@ -50,7 +50,8 @@ async function run(browser){
   await page.locator('[data-action="restart"]').click();
   await page.locator('[data-action="confirm"]').click();
   let total=0;
-  for(let start=0;start<ids.length;start+=9){
+  const batch=3;
+  for(let start=0;start<ids.length;start+=batch){
     // Short sessions avoid browser limits on rapid same-document navigations.
     const p=await ctx.newPage();
     await p.goto(site,{waitUntil:"domcontentloaded"});
@@ -66,7 +67,7 @@ async function run(browser){
       let count=0;const failures=[];
       for(const id of group){
         try{
-          const spec=S.labs.get(id),key="probe-studio-v2-"+id;
+          const spec=S.labs.get(id),key="probe-studio-v3-"+id;
           const check=(x,text)=>{if(!x)throw Error(text);};
           const get=()=>S.load(spec);
           const safe=()=>check(document.documentElement.scrollWidth<=innerWidth+2,"mobile width");
@@ -88,7 +89,9 @@ async function run(browser){
             const btn=Array.from(document.querySelectorAll(".tool")).find(b=>b.dataset.tool===name);
             check(btn&&!btn.disabled,name+" absent");
             if(c.kind==="drag"){
-              send("pointerdown",c.x,c.y);send("pointermove",x,y);send("pointerup",x,y);
+              send("pointerdown",c.x,c.y);
+              for(let i=1;i<act.length;i+=2)send("pointermove",act[i],act[i+1]);
+              send("pointerup",act.at(-2),act.at(-1));
             }else if(c.kind==="tap"){
               send("pointerdown",c.x,c.y);send("pointerup",c.x,c.y);
             }else btn.click();
@@ -113,22 +116,41 @@ async function run(browser){
           nodes[nodes.length-1].click();safe();check(document.querySelector(".solved"),"demo failed");
           const milestones=document.querySelectorAll(".phase-jump");
           check(milestones.length===spec.stages.length,"missing milestones");
+          const groups=document.querySelectorAll(".node-group");
+          check(groups.length===milestones.length,"missing chapter options");
+          const next=document.querySelector('[data-action="next-node"]');
+          const prev=document.querySelector('[data-action="previous-node"]');
+          check(next.disabled&&!prev.disabled,"end of demo");
           for(const [idx,node] of Array.from(milestones).entries()){
+            const chapter=spec.chapters[idx];
+            check(node.textContent.includes(chapter)&&groups[idx].querySelector(".node-title").textContent.includes(chapter),"chapter title");
             node.click();
             check(document.querySelector(".brief").textContent===spec.stages[idx].goal,"teacher jump");
+            const buttons=groups[idx].querySelectorAll("[data-node]");
+            check(groups[idx].classList.contains("active")&&buttons[0].getAttribute("aria-pressed")==="true","chapter start");
+            check(buttons.length>=2&&buttons[buttons.length-1].classList.contains("answer-step"),"chapter reveal");
+            for(const [j,target] of Array.from(buttons).entries()){
+              if(j)next.click();
+              check(target.getAttribute("aria-pressed")==="true","chapter progression");
+              const n=+target.dataset.node;
+              const path="#"+id+"/demo"+(n?"/"+n:"");
+              check(location.hash===path&&document.getElementById("language").hash===path,"shareable node "+n);
+            }
+            prev.click();
+            check(buttons[buttons.length-2].getAttribute("aria-pressed")==="true","step back");
           }
-          nodes[0].click();check(!document.querySelector(".solved")&&localStorage.getItem(key)===saved,"teacher isolation");
+          nodes[0].click();check(prev.disabled&&!next.disabled&&!document.querySelector(".solved")&&localStorage.getItem(key)===saved,"teacher isolation");
         }catch(e){failures.push(id+" "+e.message);}
       }
       return [count,failures];
-    },ids.slice(start,start+9));
+    },ids.slice(start,start+batch));
     total+=stats[0];errors.push(...stats[1]);await p.close();
-    console.log(engine,Math.min(start+9,ids.length),stats[1]);
+    console.log(engine,Math.min(start+batch,ids.length),stats[1]);
   }
   // The primer tab is still on this exact URL. Reload to get the newer attempt.
   await page.reload({waitUntil:"domcontentloaded"});
   await page.locator(".maker.solved").waitFor();
-  const transcript=()=>page.evaluate(()=>localStorage.getItem("probe-studio-v2-projectile"));
+  const transcript=()=>page.evaluate(()=>localStorage.getItem("probe-studio-v3-projectile"));
   const push=async name=>page.locator('[data-action="'+name+'"]').click();
   const before=await transcript();
   assert.equal(await page.evaluate(()=>localStorage.getItem("probe-studio-v1-projectile")),prior);
@@ -164,7 +186,7 @@ async function run(browser){
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await page.emulateMedia({reducedMotion:"no-preference"});
   await push("motion");
-  const svg=()=>page.locator(".apparatus svg").innerHTML();
+  const svg=()=>page.locator(".apparatus svg:not(.stroke-layer)").innerHTML();
   const still=await svg();await page.waitForTimeout(190);
   assert.equal(still,await svg());
   console.log("actions",total,"errors",errors.length);

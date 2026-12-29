@@ -28,25 +28,7 @@ struct Notebook: View {
             ScrollView {
                 VStack(spacing: 7) {
                     ForEach(lab.snapshots) { shot in
-                        let reading = shot.reading
-                        Button { close(reading.nm) } label: {
-                            HStack(spacing: 8) {
-                                HStack(spacing: 8) {
-                                    Text(String(format: "%02d", shot.index)).foregroundStyle(Color.secondaryInk)
-                                    Image(systemName: reading.emitted ? "arrow.up.circle.fill" : "xmark.square.fill")
-                                        .foregroundStyle(reading.emitted ? Color.sea : Color.orange)
-                                    Text("\(reading.nm) nm · \(reading.outcome)").font(.callout.bold())
-                                }.frame(width: 180, alignment: .leading)
-                                interval(shot)
-                                Text(shot.change).frame(width: 166, alignment: .trailing)
-                                    .font(.callout.monospacedDigit())
-                                Image(systemName: "arrow.uturn.backward").frame(width: 20)
-                                    .foregroundStyle(Color.secondaryInk)
-                            }.padding(.horizontal, 12)
-                        }.buttonStyle(ChoiceStyle())
-                        .accessibilityLabel("Pulse \(shot.index). " + reading.fullText + ". " + shot.explanation)
-                        .accessibilityHint("Replay this measurement.")
-                        .help(shot.explanation)
+                        row(shot)
                     }
                 }.padding(4)
             }
@@ -57,6 +39,35 @@ struct Notebook: View {
             }
         }.frame(width: 558, height: 442).padding(24)
             .background(Color.ink)
+    }
+
+    private func row(_ shot: Mystery.Snapshot) -> some View {
+        let reading = shot.reading
+        let summary = "Pulse \(shot.index). \(reading.fullText). \(reading.review ?? "") \(shot.explanation)"
+        return Button { close(reading.nm) } label: {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(String(format: "%02d", shot.index)).foregroundStyle(Color.secondaryInk)
+                    Image(systemName: reading.emitted ? "arrow.up.circle.fill" : "xmark.square.fill")
+                        .foregroundStyle(reading.emitted ? Color.sea : Color.orange)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(reading.nm) nm · \(reading.outcome)").font(.callout.bold())
+                        if let p = reading.prediction {
+                            Text("Predicted \(p.rawValue.lowercased())")
+                                .font(.caption).foregroundStyle(Color.secondaryInk)
+                        }
+                    }
+                }.frame(width: 180, alignment: .leading)
+                interval(shot)
+                Text(shot.change).frame(width: 166, alignment: .trailing)
+                    .font(.callout.monospacedDigit())
+                Image(systemName: "arrow.uturn.backward").frame(width: 20)
+                    .foregroundStyle(Color.secondaryInk)
+            }.padding(.horizontal, 12)
+        }.buttonStyle(ChoiceStyle())
+        .accessibilityLabel(summary)
+        .accessibilityHint("Replay this measurement.")
+        .help(shot.explanation)
     }
 
     private func interval(_ shot: Mystery.Snapshot) -> some View {

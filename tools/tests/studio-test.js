@@ -16,8 +16,10 @@ class Shape{
 }
 const partial=process.argv.includes("--partial");
 function tests(prefix){
-  const ctx=vm.createContext({window:{},document:{createElementNS:(_,tag)=>new Shape(tag)}});
-  for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio"]){
+  const old=require("./fixtures/studio-v2.json"),files=new Map();
+  const localStorage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)};
+  const ctx=vm.createContext({window:{},localStorage,document:{createElementNS:(_,tag)=>new Shape(tag)}});
+  for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments"]){
     vm.runInContext(fs.readFileSync(prefix+"js/missions/"+f+".js","utf8"),ctx,{filename:f});
   }
   const {catalog,studio:S}=ctx.window.ProbeLab;
@@ -79,7 +81,9 @@ function tests(prefix){
         assert.equal(v.met,view.met,"timing affects checkpoint");
         if(action[0]==="@next"){
           assert(!view.met&&!view.won,"starts at checkpoint");
-          assert(S.same(state.base,spec.task.initial),"instruments not restored");
+          const from=path.at(-2),carry=spec.stages[from.prior.length].carry;
+          const expected=carry?carry(from.base,from.prior):spec.task.initial;
+          assert(S.same(state.base,expected),"instruments not restored");
           assert(S.same(state.prior.at(-1),path.at(-2).base),"lost evidence");
           assert.equal(S.act(view,["@next"]),null,"multiple jumps");
           const restored=S.load(spec,JSON.stringify({actions:example.slice(0,path.length-1)}));
@@ -88,7 +92,7 @@ function tests(prefix){
       }
       if(spec.task){
         assert.equal(state.prior.length,spec.stages.length-1,"skipped inquiry");
-        assert(example.length-state.prior.length>=4,"fewer than four instrument actions");
+        assert(example.length-state.prior.length>=spec.stages.length,"stage without a decision");
       }
       assert(spatial,"example never uses the apparatus");
       assert(view.won,"proof failed "+view.reading);
@@ -99,6 +103,24 @@ function tests(prefix){
       assert.equal(S.load(spec,'{"won":true,"proof":[["!missing"]],"actions":[null]}').proof,null);
       assert.equal(S.load(spec,'broken').steps.length,1);
       assert.equal(S.load(spec,JSON.stringify({proof:Array(S.limit+1).fill(example[0])})).proof,null);
+      // v2 transcripts from b0f5f6d. Every saved victory is checked again,
+      // including those where only the appearance of the apparatus changed.
+      // Keep proof fixtures for the four newly redesigned instruments too.
+      // Their old answers remain readable but cannot solve the new task.
+      const retired=["standing-wave","rl-transient","diode-rectifier","electrolysis"];
+      const compatible=Object.hasOwn(old,id)&&!retired.includes(id),v2="probe-studio-v2-"+id;
+      assert.equal(spec.compatible,compatible);
+      const legacy=JSON.stringify({actions:(old[id]||example).slice(0,1),proof:old[id]||example});
+      files.set(v2,legacy);
+      assert.equal(S.raw(id),compatible?legacy:null);
+      assert.equal(!!S.load(spec).proof,compatible);
+      assert.equal(S.load(spec).steps.length,compatible?2:1);
+      const next=S.save(id,loaded.steps,loaded.proof,S.raw(id));
+      assert.equal(S.raw(id),data);
+      assert.equal(S.save(id,loaded.steps,null,null),null);
+      assert.equal(S.raw(id),next);
+      assert.equal(files.get(v2),legacy);
+      assert.equal(S.previous(spec)[0].version,2);
       const shapes=[];
       for(const s of path){
         for(const c of S.frame(spec,s).controls.values()){

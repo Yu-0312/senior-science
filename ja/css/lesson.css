@@ -114,3 +114,301 @@
   margin-left: auto; border-radius: 8px; padding: 0 10px; font-size: 14px;
   color: var(--accent); background: var(--lesson-soft);
 }
+
+.lesson .lesson-caption{align-items:center;gap:6px 10px}
+.lesson-thumbnail{display:block;object-fit:contain;border-radius:9px;background:radial-gradient(#34516b,#132437);padding:3px}
+@media(max-width:570px){
+  .lesson .lesson-caption{gap:6px}
+  .lesson-thumbnail{width:60px;height:41px}
+  .lesson .lesson-option button{min-height:42px}
+}
+
+/* Keep the hidden rendering surface at a known size even on a phone. */
+.lesson-sandbox{position:fixed;inset:0;contain:strict;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}
+.lesson-engine{display:block;width:724px;height:608px;border:0}
+.lesson .lesson-caption .lesson-frames{
+  font-size:14px;padding:0 10px;border-radius:8px;min-height:40px;
+  border:1px solid var(--border);display:inline-flex;align-items:center;gap:6px;
+}
+.lesson .lesson-caption .lesson-frames:before{
+  content:"";display:inline-block;width:14px;height:12px;border-radius:3px;
+  border:1.5px solid currentColor;background:
+    linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat,
+    linear-gradient(currentColor,currentColor) center / 1px 100% no-repeat;
+}
+.lesson .lesson-caption .lesson-frames[aria-expanded=true]{color:var(--accent);border-color:currentColor;background:var(--lesson-soft)}
+.lesson .lesson-browse{container-type:inline-size}
+.lesson-unit.with-frames .lesson-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lesson-unit.with-frames .lesson-option{min-width:0;position:relative;border-radius:13px}
+.lesson .with-frames .lesson-jump:not(.lesson-close){
+  display:grid;grid-template-columns:minmax(0,1fr);row-gap:4px;align-content:start;width:100%;text-align:left;
+  padding:5px 5px 10px;border-radius:12px;text-indent:5px;font-weight:750;
+}
+.lesson .frame-shot{display:block;width:100%;height:auto;aspect-ratio:1.83;object-fit:contain;background:var(--panel-2);border-radius:8px;margin-bottom:4px}
+.lesson .frame-reading{display:block;min-height:1.4em;padding:0 50px 0 5px;text-indent:0;font-size:13px;color:var(--text-dim);line-height:1.4;font-variant-numeric:tabular-nums}
+.lesson .with-frames .lesson-add:not(.lesson-close){position:absolute;right:5px;bottom:5px;width:44px;min-height:44px;border-radius:10px;border:1px solid var(--border);background:var(--panel-solid)}
+.lesson .with-frames .lesson-add.added:not(.lesson-close){background:var(--lesson-soft);border-color:currentColor}
+@container (max-width:550px){
+  .lesson .lesson-caption .lesson-guide-start{margin-left:0}
+  .lesson .lesson-caption .lesson-frames{min-height:44px}
+}
+@container (max-width:480px){
+  .lesson-unit.with-frames .lesson-strip{grid-template-columns:minmax(0,1fr)}
+}
+.lesson .frame-title{padding:0 50px 0 5px;text-indent:0}
+.lesson .with-frames .lesson-jump .frame-reading{font-size:14px;overflow-wrap:anywhere}
+.lesson .lesson-option .lesson-add:not(.lesson-close):focus-visible{outline-offset:-3px}
+@container (max-width:480px){
+  .lesson .lesson-caption{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:5px 8px}
+  .lesson .lesson-caption .lesson-thumbnail{width:60px;height:40px}
+  .lesson .lesson-caption .lesson-guide-start{grid-column:2;justify-self:start;margin:0}
+  .lesson .lesson-caption .lesson-frames{grid-column:3;justify-self:end}
+}
+
+/* A single divider compares two captures made at identical dimensions. */
+.lesson .frame-actions{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;color:var(--text-dim);font-size:14px;margin-top:10px}
+.lesson .frame-actions button:not(.lesson-close){
+  display:flex;align-items:center;gap:8px;padding:5px 11px;min-height:44px;
+  border-radius:10px;background:var(--lesson-soft);border:1px solid var(--border);color:var(--accent)
+}
+.lesson .frame-actions button:before{
+  content:"";width:20px;height:15px;border:1.5px solid currentColor;border-radius:4px;
+  background:linear-gradient(to right,transparent 43%,currentColor 43% 55%,color-mix(in srgb,currentColor 23%,transparent) 55%)
+}
+.lesson .frame-actions button:hover{border-color:currentColor}
+.frame-lens{
+  margin:auto;padding:0;max-width:100vw;width:min(860px,96vw);max-height:96dvh;
+  color:var(--text);background:var(--panel-solid);border-radius:18px;
+  border:1px solid var(--border);overscroll-behavior:contain;
+  box-shadow:0 16px 64px rgb(5 18 39/.42);
+}
+.frame-lens::backdrop{background:rgb(5 16 28/.65)}
+.frame-lens .lesson-header{padding:10px 18px;background:var(--panel-solid);position:sticky;top:0;z-index:5}
+.lesson .frame-lens .lesson-header h2{font-size:19px;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.frame-lens .lesson-header h2 span{display:inline-block;margin-left:12px;font-size:14px;color:var(--accent);white-space:nowrap}
+.frame-lens .lesson-close{flex-shrink:0;width:44px;height:44px;margin:0}
+.lesson .frame-lens .lesson-header button:not(.lesson-close){
+  flex:none;min-width:48px;min-height:44px;padding:6px 12px;border-radius:10px;
+  color:var(--text);background:var(--panel-2);border:1px solid var(--border)
+}
+.lesson .frame-lens .lesson-header .frame-side{margin-inline-start:auto}
+.lesson .frame-lens .lesson-header button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.lesson .frame-lens .lesson-header button:not(:disabled):hover{border-color:var(--accent)}
+.frame-lens.show-both{width:min(1450px,98vw)}
+.frame-lens .frame-ask{display:none}
+.frame-lens.show-both .frame-ask{display:block;color:var(--text);margin-top:5px;font-weight:600;line-height:1.5;font-size:16px}
+.frame-lens .frame-save-status{color:var(--accent);margin-bottom:12px;font-size:14px}
+.frame-lens .frame-save-status:empty{display:none}
+.frame-pane{padding:14px 18px 12px}
+.frame-lead{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin-bottom:14px}
+.frame-lead p{flex:1 1 min(22em,100%);min-width:0;font-size:clamp(16px,1.6vw,21px);font-weight:700;color:var(--text);line-height:1.4;text-wrap:pretty}
+.lesson .frame-lead .frame-suggest{color:var(--accent);background:var(--panel-2);border:1px solid var(--border);border-radius:10px;font-size:14px;min-height:44px;padding:4px 12px}
+.frame-lead .frame-suggest[hidden]{display:none}
+.frame-picks,.frame-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.frame-select{display:flex;gap:8px;align-items:center;color:var(--accent)}
+.frame-select span{font:bold 18px system-ui}
+.lesson .frame-select select{width:100%;max-width:none;padding:0 7px;cursor:pointer}
+.frame-select + .frame-select{color:var(--text)}
+.frame-space{display:contents}
+.frame-wipe{
+  --max-h:max(48dvh,200px);
+  width:min(100%,calc(var(--max-h) * var(--ratio,2)));
+  position:relative;background:var(--panel-2);margin:12px auto;
+  overflow:hidden;isolation:isolate;border-radius:12px;user-select:none;-webkit-user-select:none
+}
+.frame-photo{overflow:hidden;min-width:0}
+/* The cut, hairline and both photos must move in the same frame, even
+   with the site's reduced-motion transition duration. */
+.frame-wipe,.frame-photo,.frame-wipe img,.frame-line,.frame-map{transition-property:none}
+.frame-wipe img{
+  width:100%;display:block;max-height:var(--max-h);object-fit:contain;
+  transform:scale(var(--magnification,1));transform-origin:var(--focus-x,50%) var(--focus-y,50%)
+}
+.frame-photo + .frame-photo{position:absolute;inset:0;height:100%;clip-path:inset(0 0 0 var(--split))}
+.frame-optics:not([hidden]){
+  display:flex;align-items:center;justify-content:center;gap:10px 18px;
+  padding:8px 10px;background:var(--panel-2);border-radius:12px;margin:0 0 12px
+}
+.frame-map{
+  width:min(40%,calc(86px * var(--map-ratio,1.6)));height:auto;display:block;flex:none;cursor:crosshair;
+  touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 1px var(--border);border-radius:4px
+}
+.frame-map:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.frame-scale{display:flex;align-items:center;gap:2px;font:700 18px system-ui}
+.frame-scale output{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+.lesson .frame-optics button{
+  width:44px;height:44px;border-radius:10px;border:1px solid var(--border);
+  background:var(--panel-solid);color:var(--text);font:600 20px system-ui;padding:0
+}
+.lesson .frame-optics button:disabled{opacity:.45;cursor:default}
+.lesson .frame-optics button:enabled:hover{border-color:var(--accent);color:var(--accent)}
+.lesson .frame-optics p{max-width:20em;font-size:14px;color:var(--text);text-wrap:balance}
+.frame-line{
+  position:absolute;top:0;bottom:0;left:var(--split);width:2px;transform:translateX(-50%);
+  background:white;box-shadow:0 0 0 1px #162b42b0, 0 0 10px #10203266;pointer-events:none
+}
+.frame-line:after{
+  content:"‹  ›";position:absolute;bottom:10%;left:50%;transform:translateX(-50%);
+  border-radius:30px;width:42px;height:30px;color:white;background:#163348;white-space:pre;
+  border:2px solid white;text-align:center;font:600 20px/26px system-ui;box-shadow:0 2px 8px #16334852
+}
+.lesson .frame-wipe .frame-handle{
+  cursor:ew-resize;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;
+  border:none;touch-action:none;direction:ltr
+}
+.frame-wipe:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.frame-line[hidden]{display:none}
+.frame-data>div{display:flex;flex-direction:column;gap:2px;padding-left:10px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.frame-data>div+div{border-left-color:var(--text)}
+.frame-data span{font-variant-numeric:tabular-nums;color:var(--text-dim);font-size:15px}
+.frame-lens .frame-data .frame-present{
+  align-self:flex-start;min-height:44px;margin-top:6px;padding:8px 14px;
+  background:var(--panel-2);color:var(--accent);font-size:15px;font-weight:700;border-radius:10px;
+  border:1px solid var(--border)
+}
+.frame-lens .frame-data .frame-present:hover{border-color:currentColor}
+.frame-present::after{content:" →"}
+.frame-lens .frame-url{width:100%;font-size:16px;background:var(--panel-solid);color:var(--text);min-height:44px}
+.frame-tools{display:flex;border-radius:10px;border:1px solid var(--border);margin:14px auto 6px;max-width:520px;background:var(--panel-2);padding:3px}
+.lesson .frame-tools button:not(.lesson-close){border-radius:8px;flex:1;font-size:15px;min-height:44px}
+.lesson .frame-tools button[aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
+.lesson .frame-hint{text-align:center;color:var(--text-dim);font-size:14px}
+@media (max-width:600px){
+  .frame-lens{width:100vw;max-height:100dvh;border:0;border-radius:12px}
+  .frame-pane{padding:12px}
+  .frame-lens .lesson-header{padding:10px 12px}
+  .frame-lens .lesson-header h2 span{display:block;margin:2px 0 0}
+  .frame-picks,.frame-data{gap:10px}
+  .frame-select span{display:none}
+  .frame-data>div{padding-left:6px}
+  .frame-data span,.lesson .frame-tools button:not(.lesson-close){font-size:14px}
+}
+@media (max-height:480px){
+  .frame-lens .lesson-header{position:static}
+  .frame-wipe{--max-h:72dvh}
+}
+.show-both :is(.frame-handle,.frame-line,.frame-tools,.frame-hint){display:none}
+.show-both .frame-wipe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:14px;background:transparent;border-radius:0}
+.show-both .frame-wipe .frame-photo{
+  width:min(100%,calc(var(--max-h) * var(--ratio,2)));place-self:center;
+  border-radius:10px;background:var(--panel-2);height:auto;position:static;clip-path:none
+}
+/* Give measurement text and controls their actual height before sizing
+   the pictures. Preserve the aspect ratio and the exact wipe hit area.
+   On smaller screens or with very large type the full dialog scrolls. */
+@media (min-width:900px) and (min-height:620px){
+  .frame-lens[open] .lesson-header{padding-block:6px}
+  .frame-lens .frame-pane{padding-block:10px}
+  .frame-lens .frame-lead{margin-bottom:9px}
+  .frame-lens .frame-data>div{
+    display:grid;align-content:start;
+    grid-template-columns:minmax(0,1fr) auto;column-gap:10px
+  }
+  .frame-data>div>:is(strong,span){grid-column:1}
+  .frame-lens .frame-data .frame-present{grid-column:2;grid-row:1/3;margin:0;align-self:start}
+  .frame-data .frame-ask{grid-column:1/-1}
+  .frame-lens .frame-tools{margin:8px auto 4px}
+  @supports (height:1cqh){
+    .frame-lens[open]{display:flex;flex-direction:column;overflow:auto}
+    .frame-lens .lesson-header,.frame-pane>:not(.frame-space){flex:none}
+    .frame-lens .frame-pane{display:flex;flex-direction:column;min-height:0}
+    .frame-pane .frame-space{
+      display:grid;place-items:center;container-type:size;
+      height:48dvh;min-height:212px;margin:9px 0;
+      grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)
+    }
+    .frame-space .frame-wipe{--max-h:100cqh;margin:0 auto}
+    .frame-lens .frame-tools{width:100%}
+  }
+}
+@media (max-width:660px){
+  .lesson .frame-lens .lesson-header{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;align-items:center;
+    gap:4px 6px;padding:4px 12px 10px
+  }
+  .lesson .frame-lens .lesson-header h2{grid-column:1/3;margin:0}
+  .lesson .frame-lens .lesson-header .frame-magnify{grid-column:3;grid-row:1}
+  .frame-optics:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 9px;padding:8px}
+  .frame-map{width:min(100%,calc(88px * var(--map-ratio,1.6)));grid-row:1/3;justify-self:center}
+  .frame-scale{justify-content:center}
+  .lesson .frame-optics p{font-size:13px;max-width:10.5em;line-height:1.4;text-align:center}
+  .frame-lens.show-both .frame-optics{margin:0}
+  .lesson .frame-lens .lesson-header h2 span{display:none}
+  .lesson .frame-lens .lesson-header .lesson-close{grid-row:1;grid-column:4}
+  .lesson .frame-lens .lesson-header .frame-side{margin:0}
+  .lesson .frame-lens .lesson-header .frame-copy{grid-column:3/5}
+  .lesson .frame-lens .frame-present{padding:6px 9px;font-size:14px}
+  .frame-lens.show-both{width:100vw}
+  .frame-lens .lesson-header{gap:5px}
+  .lesson .frame-lens .lesson-header button:not(.lesson-close){padding-inline:7px;font-size:14px}
+  .lesson .frame-lens .lesson-header h2{font-size:16px}
+  .frame-lens.show-both .frame-pane{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .frame-lens.show-both .frame-lead{margin-bottom:0}
+  .frame-lens.show-both :is(.frame-picks,.frame-data,.frame-wipe){display:contents}
+  .show-both .frame-select{order:1}
+  .show-both .frame-select span{display:inline}
+  .show-both .frame-photo{order:2}
+  .show-both .frame-data>div{order:3;margin-bottom:14px}
+  .show-both .frame-select+.frame-select{order:4}
+  .show-both .frame-photo+.frame-photo{order:5}
+  .show-both .frame-data>div+div{order:6}
+  .frame-lens.show-both .frame-ask{font-size:15px}
+}
+.lesson-instrument{position:relative;display:inline-grid;place-items:center;min-height:44px;border-radius:10px;cursor:zoom-in}
+.lesson-instrument::after{position:absolute;right:3px;bottom:3px;content:"＋";background:#102536ec;color:#8affdd;border-radius:50%;font:700 14px/18px system-ui;width:18px;height:18px;text-align:center}
+.lesson-instrument:is(:hover,:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+
+/* The projector opens straight into a comparison. Only the loading state
+   needs a small panel behind it, never a second backdrop over the stage. */
+.lesson.pair-loading[open]{width:min(392px,94vw);height:auto}
+.lesson.pair-loading:has(.frame-lens[open]){
+  width:0;height:0;border:0;box-shadow:none
+}
+.lesson.pair-loading:has(.frame-lens[open])::backdrop{background:transparent}
+.lesson .lesson-queue .lesson-empty{margin:2px 0 0;padding:0;border:0}
+.lesson .lesson-suggestion{
+  margin:0 0 14px;border-radius:14px;background:var(--panel-solid);
+  border:1px solid var(--border);padding:12px;line-height:1.4
+}
+.lesson .suggestion-name,.lesson .suggestion-question{display:block;overflow-wrap:anywhere}
+.lesson .suggestion-name{color:var(--accent);font-size:14px;font-weight:750}
+.lesson .suggestion-question{margin:4px 0 10px;color:var(--text);font-size:17px;text-wrap:pretty}
+.lesson .suggestion-status{display:grid;min-height:128px;color:var(--text-dim);place-items:center}
+.lesson .suggestion-open:not(.lesson-close){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;
+  width:100%;border-radius:10px;text-align:left
+}
+.suggestion-frame{display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;font-size:14px}
+.suggestion-frame img{border:1px solid var(--border);width:100%;aspect-ratio:2/1;object-fit:contain;border-radius:8px;background:var(--panel-2)}
+.suggestion-frame b{font-size:13px;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.suggestion-expand{grid-column:1/-1;margin:2px auto 8px;font-size:14px;color:var(--accent)}
+.lesson .suggestion-add:not(.lesson-close){
+  display:block;min-height:44px;border:1px solid var(--border);border-radius:9px;
+  color:var(--accent);background:var(--lesson-soft);width:100%
+}
+.lesson .suggestion-add:not(:disabled):hover{border-color:currentColor}
+.lesson .lesson-suggestion:not([hidden]) + .lesson-invite{display:none}
+.lesson .frame-actions .frame-add-pair:before{display:none}
+.lesson .frame-actions .frame-add-pair:not(.lesson-close){color:var(--text);background:var(--panel-solid)}
+/* In the wipe view put the two sets of readings on their respective
+   sides of the picture. A longer label can wrap without shrinking the plot. */
+@media (min-width:960px) and (min-height:620px){
+  @supports (height:1cqh){
+    .frame-lens[open]:not(.show-both){width:min(1450px,98vw);height:min(970px,96dvh)}
+    .frame-lens:not(.show-both) .frame-pane{
+      flex:1;display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2.75fr) minmax(180px,1fr);
+      grid-template-rows:auto auto auto auto minmax(min-content,1fr) auto auto;
+      column-gap:clamp(10px,1.2vw,18px)
+    }
+    .frame-lens:not(.show-both) .frame-pane>*{grid-column:1/-1}
+    .frame-lens:not(.show-both) .frame-pane .frame-space{grid-area:5/2;height:auto;min-height:184px}
+    .frame-lens:not(.show-both) .frame-data{display:contents}
+    .frame-lens:not(.show-both) .frame-data>div{
+      display:flex;align-self:center;grid-area:5/1;gap:8px;margin:10px 0
+    }
+    .frame-lens:not(.show-both) .frame-data>div+div{grid-column:3}
+    .frame-lens:not(.show-both) .frame-data .frame-present{margin:5px 0 0}
+    .frame-lens:not(.show-both) .frame-tools{grid-row:6}
+    .frame-lens:not(.show-both) .frame-hint{grid-row:7}
+  }
+}

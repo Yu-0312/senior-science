@@ -24,9 +24,9 @@
     const rV = PL.ui.readout(L.readouts, { label: "波の速さ v（媒質で決まる）", unit: "m/s" });
     const rLam = PL.ui.readout(L.readouts, { label: "波長 λ = v/f", unit: "m" });
     // 抓住抖繩子（推彈簧）的那隻手：橫波上下拖、縱波左右拖，離中心多遠就是振幅 A
-    let gMid = 0;
+    let gMid = 0, gCm = 1;
     const grip = PL.ui.handle(cv, { slider: sA, label: "手（ドラッグして振幅 A を変える）",
-      toValue: (x, y) => (sType.get() === "trans" ? Math.abs(y - gMid) : Math.abs(x - 16) / 0.7) / 3 });
+      toValue: (x, y) => (sType.get() === "trans" ? Math.abs(y - gMid) / 3 : Math.abs(x - 34) / gCm) });
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       /*
@@ -38,39 +38,72 @@
        * 這對繩波與聲波都是錯的——同一條繩、同一團空氣，v 是定值，
        * 改變頻率改的是波長。現在固定 v，由 λ = v/f 反推 k。
        */
-      const midY = H / 2, V = W * 0.30, f = sF.get();
-      const lambda = V / f, k = TAU / lambda, w = TAU * f, A = sA.get() * 3;      // 振幅畫 1 cm = 3 px
+      const midY = H * .52, span = W - 68, V = span * .30, f = sF.get();
+      const lambda = V / f, k = TAU / lambda, w = TAU * f, A = sA.get() * 3;
+      gCm = span / 300;
+      const trans = sType.get() === "trans", dxMax = sA.get() * gCm;
+      cv.state = { t, W };
       const AP = PL.apparatus;
       AP.labRoom(ctx, W, H, H - 28, {});
+      const ink = PL.col("text"), light = PL.theme.isLight();
+      const red = light ? "#a51d2e" : "#ff9c99", wave = light ? "#344c9e" : "#afc7ff";
+      const cy = midY * .27;
+      D.line(ctx, 34, midY, W-34, midY, PL.theme.pale(.28), 1, [4,5]);
+      D.line(ctx, 34, cy + 7, 34+lambda, cy + 7, wave, 1.6);
+      for(const x of [34,34+lambda]) {
+        D.line(ctx,x,cy+1,x,cy+13,wave,2.3);
+        D.line(ctx,x,cy+14,x,midY,PL.theme.pale(.23),1,[3,4]);
+      }
+      D.text(ctx,"λ = " + (.9/f).toFixed(2) + " m",Math.max(59,34+lambda/2),cy,{align:"center",weight:"700",color:wave});
       if (sType.get() === "trans") {
         /* 橫波：手抓著繩子上下抖，繩子另一端綁在牆柱上 */
-        const post = AP.wallPost(ctx, W - 24, H - 28, midY - 44, midY);
+        const post = AP.wallPost(ctx, W - 34, H - 28, midY - 44, midY);
         ctx.save(); ctx.lineCap = "round";
         ctx.strokeStyle = "rgb(140,100,52)"; ctx.lineWidth = 5.5; ctx.beginPath();
-        for (let x = 30; x <= post.x; x += 3) { const y = midY + A * Math.sin(k * x - w * t) * Math.min(1, (post.x - x) / 30); x === 30 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
+        for (let x = 30; x <= post.x; x += 3) { const y = midY + A * Math.sin(k * (x-34) - w * t) * Math.min(1, (post.x - x) / 30); x === 30 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
         ctx.strokeStyle = "rgb(214,170,100)"; ctx.lineWidth = 3.5; ctx.stroke(); ctx.restore();
-        AP.hand(ctx, 34, midY + A * Math.sin(k * 30 - w * t), 1, 0.9, { pull: true });
-        for (let i = 0; i < 14; i++) { const x = 40 + i * (W - 80) / 13; const y = midY + A * Math.sin(k * x - w * t) * Math.min(1, (post.x - x) / 30); D.disc(ctx, x, y, i === 4 ? 6 : 3.5, { fill: i === 4 ? PL.col("danger") : "rgba(255,255,255,0.85)" }); if (i === 4) D.line(ctx, x, midY - A - 6, x, midY + A + 6, "rgba(255,107,107,0.45)", 1, [3, 3]); }
+        AP.hand(ctx, 34, midY + A * Math.sin(k * -4 - w * t), 1, 0.9, { pull: true });
+        for (let i = 0; i < 14; i++) { const x = 40 + i * (W - 80) / 13; const y = midY + A * Math.sin(k * (x-34) - w * t) * Math.min(1, (post.x - x) / 30); D.disc(ctx, x, y, i === 4 ? 6 : 3.5, { fill: i === 4 ? PL.col("danger") : "rgba(255,255,255,0.85)" }); if (i === 4) D.line(ctx, x, midY - A - 6, x, midY + A + 6, "rgba(255,107,107,0.45)", 1, [3, 3]); }
       } else {
         /* 縱波：手推拉一條彈簧（Slinky），線圈疏密往右傳 */
-        AP.hand(ctx, 34 + A * 0.7 * Math.sin(k * 34 - w * t) - 18, midY, 1, 0.9);
-        for (let i = 0; i < 60; i++) {
-          const x0 = 34 + i * (W - 68) / 59; const dx = A * 0.7 * Math.sin(k * x0 - w * t);
-          const red = i === 20;
+        AP.hand(ctx, 34 - dxMax * Math.sin(w * t), midY, 1, 0.9);
+        // Paint the tracked coil last so it remains red at maximum compression.
+        for (let j = 0; j < 60; j++) {
+          const i = j === 59 ? 20 : j < 20 ? j : j+1;
+          const x0 = 34 + i * (W - 68) / 59; const dx = dxMax * Math.sin(k * (x0-34) - w * t);
+          const tracked = i === 20;
           ctx.save();
-          ctx.strokeStyle = red ? "rgb(214,52,44)" : "rgb(150,158,172)"; ctx.lineWidth = red ? 2.6 : 1.8;
+          ctx.strokeStyle = tracked ? (light ? "#bb1629" : "#ff8887") : (light ? "#66758c" : "#9faec4"); ctx.lineWidth = tracked ? 3.1 : 1.8;
           ctx.beginPath(); ctx.ellipse(x0 + dx, midY, 3.2, 20, 0, 0, Math.PI * 2); ctx.stroke();
           ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 0.8;
           ctx.beginPath(); ctx.ellipse(x0 + dx - 0.8, midY, 2.2, 18, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
           ctx.restore();
         }
-        D.text(ctx, "疎", 34 + (W - 68) * 0.25, midY - 32, { color: PL.col("text-dim"), size: 10.5, align: "center", weight: "700" });
-        D.text(ctx, "密", 34 + (W - 68) * 0.5, midY - 32, { color: PL.col("text-dim"), size: 10.5, align: "center", weight: "700" });
+        // 在未變形座標上找 ∂u/∂x 的極值；這些點 u=0，標記也是真實的圈位。
+        for (const [p, label] of [[0, "疎"], [.5, "密"]]) {
+          const u = ((f*t+p)%1+1)%1;
+          const q = u + Math.round(.5*span/lambda-u);
+          const x = 34 + q*lambda;
+          D.line(ctx,x,midY-24,x,midY-33,ink,1.4);
+          D.text(ctx,label,x,midY-37,{align:"center",color:ink,weight:"700"});
+        }
       }
+      const mx = trans?40+4*(W-80)/13:34+20*span/59;
+      // Keep the vibration legend on a plain face clear of the room's baseboard.
+      const cardH=Math.min(46,Math.max(34,H*.135)), y=Math.min(H-cardH-5,midY+41);
+      const ay=y+cardH/2;
+      AP.infoCard(ctx,W*.036,y,W*.417,cardH);
+      AP.infoCard(ctx,W*.486,y,W*.479,cardH);
+      const ex=trans?0:Math.min(W*.058,Math.max(15,dxMax)),ey=trans?Math.min(16,cardH*.39):0;
+      const guideX=Math.max(W*.338,mx);
+      for(const d of [-1,1]) D.arrow(ctx,guideX,ay,guideX+d*ex,ay+d*ey,{color:red,head:6,width:2.2});
+      D.text(ctx,"粒子の振動",W*.176,ay,{align:"center",baseline:"middle",color:red,weight:"700",size:13,maxWidth:W*.241,halo:false});
+      D.text(ctx,"波の進行方向",W*.65,ay,{align:"center",baseline:"middle",color:wave,weight:"700",size:13,maxWidth:W*.282,halo:false});
+      D.arrow(ctx,W*.807,ay,W*.93,ay,{color:wave,width:2.5,head:7});
       gMid = midY;
-      if (sType.get() === "trans") grip.place(34, midY - A); else grip.place(16 + A * 0.7, midY);
-      // 繩子（彈簧）全長 3 m，剛好是整個畫面的寬
-      rV.set(3 * V / W, 2); rLam.set(3 * lambda / W, 2);
+      if (sType.get() === "trans") grip.place(34, midY - A); else grip.place(34 + dxMax, midY);
+      // 兩個端點之間的平衡長度為 3 m。
+      rV.set(.9, 2); rLam.set(.9 / f, 2);
     }
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); });
     cv.onResize(draw); anim.start();
@@ -101,8 +134,9 @@
       AP.labRoom(ctx, W, H, H - 22, {});
       const scr = AP.oscilloscope(ctx, 16, 12, W - 32, H - 44, { label: "CH1 + CH2" });
       const k = TAU / (scr.w * 0.36), w = 2.2, ph = sPh.get() * Math.PI / 180;
+      cv.state = { t, offset: scr.x, k };
       const amp = scr.h / 330, A1 = sA1.get() * amp, A2 = sA2.get() * amp;
-      const rows = [scr.y + scr.h * 0.2, scr.y + scr.h * 0.47, scr.y + scr.h * 0.78];
+      const rows = [scr.y + scr.h * 0.20, scr.y + scr.h * 0.46, scr.y + scr.h * 0.80];
       sg = { r0: rows[0], r1: rows[1], amp, k };
       gA1.place(scr.x + scr.w - 30, rows[0] - A1); gA2.place(scr.x + scr.w - 30, rows[1] - A2); gPh.place(scr.x + scr.w * 0.5, rows[1]);
       const wave = (y0, f, col, wid) => {
@@ -114,12 +148,24 @@
       wave(rows[0], x => A1 * Math.sin(k * x - w * t), "#f5d442", 1.8);
       wave(rows[1], x => A2 * Math.sin(k * x - w * t + ph), "#4fd8ff", 1.8);
       wave(rows[2], x => A1 * Math.sin(k * x - w * t) + A2 * Math.sin(k * x - w * t + ph), "#7dff9a", 2.6);
-      ctx.save(); ctx.font = "700 11px system-ui,sans-serif"; ctx.textAlign = "left";
-      ctx.fillStyle = "#f5d442"; ctx.fillText("CH1  波 1", scr.x + 8, rows[0] - scr.h * 0.12);
-      ctx.fillStyle = "#4fd8ff"; ctx.fillText("CH2  波 2", scr.x + 8, rows[1] - scr.h * 0.12);
-      ctx.fillStyle = "#7dff9a"; ctx.fillText("CH1 + CH2  合成波", scr.x + 8, rows[2] - scr.h * 0.13);
-      ctx.restore();
-      const sum = Math.sqrt(A1 * A1 + A2 * A2 + 2 * A1 * A2 * Math.cos(ph));
+      // 同一個採樣時刻。先加兩個未取整的訊號，再顯示各通道的讀數。
+      const sampleX = scr.x + scr.w * .39, p = k*sampleX - w*t;
+      const u = A1*Math.sin(p), v = A2*Math.sin(p+ph);
+      D.line(ctx,sampleX,scr.y+8,sampleX,scr.y+scr.h-7,"rgba(210,240,238,.7)",1,[3,4]);
+      for (const [i,signal] of [u,v,u+v].entries()) {
+        const row = rows[i], color = ["#f5d442","#4fd8ff","#7dff9a"][i];
+        const y0 = scr.y + scr.h * [.075,.34,.595][i] + 4;
+        D.line(ctx,scr.x,row,scr.x+scr.w,row,"rgba(162,205,189,.4)",1,[4,5]);
+        D.line(ctx,sampleX,row,sampleX,row-signal,color,2.6);
+        D.disc(ctx,sampleX,row-signal,3.6,{fill:color,stroke:"#fff",width:1});
+        ctx.save(); ctx.font = "700 12px system-ui,sans-serif"; ctx.fillStyle = color;
+        ctx.textAlign = "left";
+        ctx.fillText(["CH1","CH2","CH1 + CH2"][i],scr.x+7,y0);
+        ctx.textAlign = "right";
+        ctx.fillText((Math.abs(signal/amp)<.05?"0.0":(signal/amp).toFixed(1)) + " mV",scr.x+scr.w-8,y0);
+        ctx.restore();
+      }
+      const sum = sPh.get()===180 ? Math.abs(A1-A2) : Math.hypot(A1+A2*Math.cos(ph), A2*Math.sin(ph));
       rState.set(sPh.get() < 30 || sPh.get() > 330 ? "強め合う干渉" : Math.abs(sPh.get() - 180) < 30 ? "弱め合う干渉" : "一部だけ強め合う／弱め合う");
       rSum.set(sum / amp, 1);        // 除掉畫面比例：兩個 16 同相疊加就是 32
     }
@@ -145,40 +191,64 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const AP = PL.apparatus;
-      const n = sN.get(), x0 = 76, x1 = W - 88, Ls = x1 - x0, midY = H * 0.44, A = H * 0.26;
-      /*
-       * 原本振盪速率寫死成 w = 4，「波速 v」這根滑桿只改讀數不改畫面。
-       * 駐波的頻率 f = n·v /（2L），波速變快，弦本來就該抖得更快。
-       * 改成角頻率正比於實際頻率，波速這根滑桿就有了物理意義。
-       */
-      const vWave = sV.get(), Lm = 1.2;                 // 弦長取 1.2 m 作為畫面對應
-      const freq = n * vWave / (2 * Lm);
-      const k = n * Math.PI / Ls, w = freq * 0.12;
+      const n = sN.get(), x0 = 76, x1 = W - 88, Ls = x1 - x0, midY = H * 0.47, A = H * 0.22;
+      // 畫面以固定的 1/20 時間比例播放，所有讀數均為實際值。
+      const vWave = sV.get(), Lm = 4, freq = n * vWave / (2 * Lm);
+      const k = n * Math.PI / Ls, w = TAU * freq / 20;
+      cv.state = { t, w };
       /* 實驗裝置：左端電動振動器驅動，右端跨過滑輪掛重物提供張力。
          「波速由張力決定」這句話，要看得見那顆重物才成立。 */
-      const deskY = midY + A + 44;
+      const deskY = H - 23, px = x1 + 14, wx = px + 13;
       AP.benchTop(ctx, W, H, deskY);
+      const ink = PL.col("text-dim"), red = PL.col("danger");
+      const q = (vWave - 40) / 160, wwid = 18 + 10 * q, whgt = Math.min(14 + 30 * q * q, deskY - midY - 50);
+      for (const x of [x0 - 26, x1]){
+        AP.contactShadow(ctx, x, deskY + 1, 22);
+        AP.steel(ctx, x - 18, deskY - 7, 36, 7);
+        AP.steel(ctx, x - 4, midY + 5, 8, deskY - midY - 10);
+        AP.brass(ctx, x - 6, deskY - 18, 12, 6);
+      }
       AP.vibrator(ctx, x0 - 26, midY + 26, 52);
-      D.text(ctx, "振動子", x0 - 26, midY + 42, { color: PL.col("text-faint"), size: 10, align: "center" });
-      AP.pulley(ctx, x1 + 16, midY, 13);
-      AP.cord(ctx, x1 + 16, midY + 13, x1 + 16, midY + 46);
-      /* 波速 v = √(T/μ)：波速越快代表張力越大，掛的重物畫得越大 */
-      const q = (vWave - 40) / 160, wwid = 18 + 10 * q, whgt = 14 + 30 * q * q;
-      AP.weight(ctx, x1 + 16, midY + 46, wwid, whgt, null);
-      D.text(ctx, "張力", x1 + 16, midY + 60 + whgt, { color: PL.col("text-faint"), size: 10, align: "center" });
-      swg = { x0, Ls }; gW.place(x1 + 16, midY + 46 + whgt / 2); gN.place(x0 + Ls / (2 * n), midY);
+      AP.steel(ctx, x1 - 4, midY - 4, 8, 23);
+      AP.steel(ctx, x1, midY + 9, 16, 8);
+      AP.pulley(ctx, px, midY + 13, 13);
+      AP.cord(ctx, x1, midY, px, midY);
+      AP.cord(ctx, wx, midY + 13, wx, midY + 38);
+      AP.weight(ctx, wx, midY + 38, wwid, whgt, null);
+      D.text(ctx, "張力", wx, midY + 51 + whgt, { color: ink, size: 11, align: "center" });
+      D.text(ctx, "振動子", x0 - 26, midY - 32, { color: ink, size: 11, align: "center" });
+      AP.lcd(ctx, 8, 7, 89, 22, freq.toFixed(1) + " Hz", {align: "center"});
+      D.text(ctx, "λ/2 = " + (Lm/n).toFixed(2) + " m", (x0+x1)/2, 21, { align: "center", weight: "700", color: MC() });
+      D.text(ctx, "t × 1/20", W-12, 21, {align:"right", color:ink});
+      D.line(ctx, x0, midY, x1, midY, PL.theme.pale(.25), 1, [4,4]);
+      const yR = Math.max(36, midY - A - 18);
+      for (let i=0;i<=n;i++) {
+        const x=x0+i*Ls/n;
+        D.line(ctx,x,yR-5,x,yR+5,ink,1.5);
+        D.line(ctx,x,yR+7,x,midY-6,PL.theme.pale(.16),1,[3,5]);
+        if(i<n){
+          D.line(ctx,x+2,yR,x+Ls/n-2,yR,MC(),1.6);
+          AP.brassDisc(ctx,x+Ls/(2*n),yR,3.2);
+        }
+      }
+      swg = { x0, Ls }; gW.place(wx, midY + 38 + whgt / 2); gN.place(x0 + Ls / (2 * n), midY);
 
       // 包絡
-      ctx.save(); ctx.strokeStyle = PL.theme.pale(0.12); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      ctx.save(); ctx.strokeStyle = PL.theme.pale(0.28); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
       ctx.beginPath(); for (let x = x0; x <= x1; x += 2) ctx.lineTo(x, midY - A * Math.abs(Math.sin(k * (x - x0)))); ctx.stroke();
       ctx.beginPath(); for (let x = x0; x <= x1; x += 2) ctx.lineTo(x, midY + A * Math.abs(Math.sin(k * (x - x0)))); ctx.stroke(); ctx.restore();
       ctx.save(); ctx.strokeStyle = MC(); ctx.lineWidth = 2.6; ctx.beginPath();
       for (let x = x0; x <= x1; x += 2) { const y = midY - 2 * A * 0.5 * Math.sin(k * (x - x0)) * Math.cos(w * t); x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); ctx.restore();
       // 節點
-      for (let i = 0; i <= n; i++) { const x = x0 + Ls * i / n; D.disc(ctx, x, midY, 4, { fill: PL.col("danger") }); }
-      D.line(ctx, x0, midY - A - 10, x0, midY + A + 10, PL.col("text-faint"), 3); D.line(ctx, x1, midY - A - 10, x1, midY + A + 10, PL.col("text-faint"), 3);
-      const f = n * sV.get() / (2 * 4); // fₙ = n v /2L（L 以相對單位）
-      rF.set(sN.get() * sV.get() / 8, 1); rNodes.set(n + 1, 0);
+      for (let i = 0; i <= n; i++) { const x = x0 + Ls * i / n; D.disc(ctx, x, midY, 4, { fill: red }); }
+      const yL = midY + A + 18;
+      D.line(ctx, x0, yL, x1, yL, ink, 1.3);
+      for (let i=0;i<=16;i++) {
+        const x = x0 + i * Ls / 16;
+        D.line(ctx, x, yL, x, yL - (i%4?4:8), ink, 1.4);
+        if(i%4===0) D.text(ctx, i/4 + (i===16?" m":""), x, yL+14, {align:"center", color:ink});
+      }
+      rF.set(freq, 1); rNodes.set(n + 1, 0);
     }
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); });
     cv.onResize(draw); anim.start();
@@ -200,7 +270,7 @@
     const cv = PL.canvas.create(L.canvasWrap, 0.58, 880);
 
     const C_SOUND = 340;             // 空氣中的聲速（m/s）
-    let t = 0, wavefronts = [], emitAcc = 0, sourceX = 0;
+    let t = 0, sourceX = 0;
 
     PL.ui.section(L.controls, "音源");
     const sVs = PL.ui.slider(L.controls, { label: "音源の速さ vₛ", min: 0, max: 400, step: 10, value: 90, unit: "m/s", digits: 0, onInput: () => drawAll(), onReset: reset });
@@ -246,7 +316,7 @@
     const gObs = PL.ui.handle(cv, { slider: sObsY, label: "観測者（上下に引いて道路までの距離を変える）", toValue: (x, y) => (y - dg.roadY) / dg.sc });
 
     function reset() {
-      t = 0; wavefronts = []; emitAcc = 0; sourceX = -260; history = [];
+      t = 0; sourceX = -260; history = [];
     }
     reset();
 
@@ -264,8 +334,9 @@
     function observedFreq(sx, obsX, obsY, vs) {
       const dx = obsX - sx, dy = obsY, c2 = C_SOUND * C_SOUND - vs * vs;
       const disc = C_SOUND * C_SOUND * dx * dx + c2 * dy * dy;
-      if (Math.abs(c2) < 1e-6 || disc < 0 || (c2 < 0 && dx >= 0)) return NaN;
-      const delay = (dx * vs + Math.sqrt(disc)) / c2;
+      if (disc < 0 || (c2 <= 0 && dx >= 0)) return NaN;
+      // vₛ=c 時二次項消失，音源通過後仍有一個正的傳播時間。
+      const delay = c2 === 0 ? -(dx*dx+dy*dy)/(2*dx*vs) : (dx * vs + Math.sqrt(disc)) / c2;
       const cosT = delay > 1e-9 ? (dx + vs * delay) / (C_SOUND * delay) : 0;
       return sF0.get() * C_SOUND / (C_SOUND - vs * cosT);
     }
@@ -292,11 +363,14 @@
       for (let i = 0; i < 7; i++) AP.tree(ctx, 40 + i * (W - 60) / 6, roadY - 30, 26, 11 + i);
 
       // 波前：每一圈都是在某個時刻、某個位置發出的，之後以聲速等速擴散
+      // 讀數假設等速直線運動。畫同一等速解的取樣圓，即使拖動時間截面也保有聲源的發射位置。
+      const interval = 64 / sF0.get(), wavefronts = [];
+      for(let age=t%interval; age<1.71; age+=interval) wavefronts.push({t:t-age, x:sourceX-vs*age});
       if (layers.has("fronts")) {
         wavefronts.forEach(w => {
           const r = (t - w.t) * C_SOUND * sc;
           if (r <= 0) return;
-          const alpha = Math.max(0, 0.5 - (t - w.t) * 0.28);
+          const alpha = Math.max(0, 0.82 - (t - w.t) * 0.46);
           if (alpha <= 0.02) return;
           ctx.save();
           ctx.globalAlpha = alpha;
@@ -327,6 +401,7 @@
       const carX = px(sourceX);
       // 閃燈：頻率固定，和聲音無關，但讓畫面活起來
       const blink = Math.floor(t * 4) % 2 === 0;
+      cv.state = { t, blink, wavefronts, sourceX };
       AP.ambulanceTop(ctx, carX, roadY - 8, 44, blink);
       D.text(ctx, vs + " m/s（" + PL.fmt(mach, 2) + " マッハ）", carX, roadY + 32, { color: PL.col("text"), size: 10.5, align: "center", weight: "700" });
 
@@ -346,6 +421,11 @@
       const fFront = vs < C_SOUND ? sF0.get() * C_SOUND / (C_SOUND - vs) : NaN;      // 超音速時前方沒有聲音
       const fBack = sF0.get() * C_SOUND / (C_SOUND + vs);
 
+      if (layers.has("fronts")) {
+        AP.infoCard(ctx,10,H-39,149,29);
+        D.text(ctx,"64 周期ごとに 1 本",84,H-20,{color:PL.col("text-dim"),size:11,align:"center",weight:"700"});
+      }
+      AP.lcd(ctx,W-124,H-39,114,27,isFinite(fNow)?Math.round(fNow)+" Hz":"— Hz",{align:"center"});
       rFront.set(vs < C_SOUND ? fFront : "聞こえない", 0);
       rBack.set(fBack, 0);
       rNow.set(isFinite(fNow) ? fNow : "まだ聞こえない", 0);
@@ -359,15 +439,23 @@
 
     function chart() {
       cc.clear();
+      const start=Math.max(0,t-7.5), predicted=history.length<2;
+      const samples = predicted ? Array.from({length:241},(_,i)=>{
+        const dt=i/30;
+        return [dt,observedFreq(sourceX+sVs.get()*dt,0,sObsY.get(),sVs.get())];
+      }) : history;
+      const data = samples.filter(([time,f])=>isFinite(f) && f<1e5 && time>=start);
+      const ymax = Math.max(1400,sF0.get()*1.25,...data.map(p=>1.15*p[1]));
       const gph = PL.graph(cc, { x: 48, y: 14, w: cc.W - 62, h: cc.H - 36 },
-        { x0: 0, x1: 8, y0: 0, y1: Math.max(1400, sF0.get() * 2.2) });
+        { x0: start, x1: start+8, y0: 0, y1: ymax });
       gph.frame({ xlabel: "t (s)", ylabel: "f′ (Hz)" });
       gph.grid(6, 4);
       gph.hline(sF0.get(), { color: PL.theme.pale(0.3), dash: [4, 3], width: 1.2 });
-      gph.label(0.2, sF0.get() + 40, "元の振動数 " + sF0.get() + " Hz",
+      gph.label(start+.2, sF0.get()+.03*ymax, "元の振動数 " + sF0.get() + " Hz",
         { color: PL.col("text-faint"), size: 9.5 });
-      if (history.length > 1) {
-        gph.curve(history.filter(p => isFinite(p[1]) && p[1] < 1e5), { color: MC(), width: 2.2 });
+      if (data.length>1) {
+        gph.curve(data,{color:MC(),width:2.2,dash:predicted?[5,4]:[]});
+        if(predicted) gph.label(start+6.3,.80*ymax,"等速を仮定した予測",{color:MC(),size:11});
       } else gph.wait();
     }
 
@@ -378,10 +466,6 @@
         t += dt;
         if (!held) sourceX += sVs.get() * dt;
         if (sourceX > 300) reset();
-        // 依原始頻率發出波前；為了畫面清爽，只取實際頻率的一小部分
-        emitAcc += dt * 9;
-        while (emitAcc >= 1) { emitAcc -= 1; wavefronts.push({ t, x: sourceX }); }
-        wavefronts = wavefronts.filter(w => t - w.t < 3.6);
         const f = observedFreq(sourceX, 0, sObsY.get(), sVs.get());
         history.push([t, f]);
         if (history.length > 600) history.shift();
@@ -414,19 +498,37 @@
       const AP = PL.apparatus;
       /* 兩支音叉同時敲響，麥克風把聲音送進示波器：看得到響度一強一弱 */
       AP.labRoom(ctx, W, H, H - 24, {});
-      AP.tuningFork(ctx, 34, H - 24, 96); AP.tuningFork(ctx, 84, H - 24, 88);
-      D.text(ctx, "f₁", 34, H - 128, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-      D.text(ctx, "f₂", 84, H - 120, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-      gF1.place(34, H - 100); gF2.place(84, H - 60);
+      const f1 = sF1.get(), f2 = sF2.get();
+      const stem = Math.min(130, (H-105)/Math.SQRT2);
+      for (const [x,hz,grip] of [[34,f1,gF1],[89,f2,gF2]]) {
+        const h = stem*Math.sqrt(8/hz);
+        AP.tuningFork(ctx,x,H-24,h);
+        AP.brass(ctx,x-17,H-29,34,6);
+        D.text(ctx, hz.toFixed(1)+" Hz", x, H - h - 33, {color:PL.col("text"),size:11,align:"center",weight:"700"});
+        grip.place(x,H-24-.79*h);
+      }
+      const env = Math.abs(Math.cos(Math.PI*(f1-f2)*t));
+      AP.infoCard(ctx,11,12,133,41);
+      D.text(ctx,"A(t)",19,29,{color:PL.col("text-dim"),size:11,weight:"700"});
+      D.text(ctx,"Δf " + Math.abs(f1-f2).toFixed(1),135,29,{color:MC(),align:"right",weight:"700"});
+      D.rect(ctx,19,36,117,8,{r:3,fill:PL.theme.pale(.13)});
+      if(env>.005) D.rect(ctx,19,36,117*env,8,{r:Math.min(3,env*50),fill:MC()});
       AP.microphone(ctx, 130, H - 24, 70, 1);
       const scr = AP.oscilloscope(ctx, 170, 14, W - 186, H - 46, { label: "MIC" });
-      const f1 = sF1.get(), f2 = sF2.get(), midY = scr.y + scr.h / 2, A = scr.h * 0.2, x0 = scr.x, span = scr.w;
+      const midY = scr.y + scr.h * .46, A = scr.h * 0.18, x0 = scr.x, span = scr.w;
+      cv.state = { t };
       // 包絡
-      ctx.save(); ctx.strokeStyle = "rgba(125,255,154,0.35)"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      ctx.save(); ctx.strokeStyle = "rgba(190,252,172,0.72)"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
       ctx.beginPath(); for (let i = 0; i <= span; i += 2) { const x = x0 + i, tt = i / span * 2 + t; const env = 2 * A * Math.abs(Math.cos(Math.PI * (f1 - f2) * tt)); ctx.lineTo(x, midY - env); } ctx.stroke();
       ctx.beginPath(); for (let i = 0; i <= span; i += 2) { const x = x0 + i, tt = i / span * 2 + t; const env = 2 * A * Math.abs(Math.cos(Math.PI * (f1 - f2) * tt)); ctx.lineTo(x, midY + env); } ctx.stroke(); ctx.restore();
       ctx.save(); ctx.strokeStyle = "#7dff9a"; ctx.shadowColor = "#7dff9a"; ctx.shadowBlur = 5; ctx.lineWidth = 1.8; ctx.beginPath();
       for (let i = 0; i <= span; i += 1) { const x = x0 + i, tt = i / span * 2 + t; const y = midY - A * (Math.sin(TAU * f1 * tt) + Math.sin(TAU * f2 * tt)); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke(); ctx.restore();
+      const yt=scr.y+scr.h-19;
+      for (let j=0;j<=4;j++){
+        const xp=x0+span*j/4;
+        D.line(ctx,xp,yt-3,xp,yt+3,"#baddd3",1.5);
+        if(j%2===0||span>210) D.text(ctx,(j/2)+" s",xp,yt+15,{align:j===0?"left":j===4?"right":"center",size:11,color:"#caeee5"});
+      }
       rBeat.set(Math.abs(f1 - f2), 1);
     }
     const anim = PL.loop(dt => { if (dt) t += dt * 0.4; draw(); });
@@ -460,13 +562,14 @@
       const AP = PL.apparatus, Lt = PL.theme.isLight();
       const closed = sType.get() === "closed", n = sN.get(), Lm = sL.get();
       const lam = closed ? 4 * Lm / (2 * n - 1) : 2 * Lm / n, f = v / lam;
-      const benchY = Math.round(H * 0.86), midY = Math.round(H * 0.42), th = Math.round(Math.min(34, H * 0.085));
+      const benchY = Math.round(H * 0.86), midY = Math.round(H * 0.49), th = Math.round(Math.min(34, H * 0.085));
       AP.labRoom(ctx, W, H, benchY, {});
       /* 管長以滑桿上限 1 m 對應最大寬度——「管子多長決定哪些頻率會共鳴」要看得見 */
       const x0 = 50, x1 = 50 + (W - 170) * (0.25 + 0.75 * Lm / 1.0), span = x1 - x0;
       tW = W; grip.place(x1, midY);
       const shape = u => closed ? Math.sin((2 * n - 1) * Math.PI / 2 * u) : Math.cos(n * Math.PI * u);
-      const ph = Math.cos(4 * t);
+      const ph = Math.cos(TAU * f * t / 1000);
+      cv.state = { ph, t };
       // 夾具的立桿與底座（先畫，玻璃管擱在上面）
       const clamps = [x0 + span * 0.2, x0 + span * 0.8];
       clamps.forEach(sx => {
@@ -508,25 +611,34 @@
       // 夾具的夾環
       clamps.forEach(sx => { AP.steel(ctx, sx - 5, midY - th - 5, 10, th * 2 + 10, -18); AP.brassDisc(ctx, sx + 9, midY + th + 1, 3.5); });
       // 位移圖：包絡線（虛線）與此刻的位移（縱波的位移畫成上下）
-      const Ac = th * 0.78;
+      const Ac = th * 0.76, axis = midY - th - Ac - 11;
+      D.line(ctx,x0,axis,x1,axis,PL.theme.pale(.32),1.25,[4,4]);
       ctx.save(); ctx.strokeStyle = PL.theme.pale(0.22); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
-      [1, -1].forEach(sg => { ctx.beginPath(); for (let x = x0; x <= x1; x += 2) { const yy = midY + sg * Ac * Math.abs(shape((x - x0) / span)); x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); });
+      [1, -1].forEach(sg => { ctx.beginPath(); for (let x = x0; x <= x1; x += 2) { const yy = axis + sg * Ac * Math.abs(shape((x - x0) / span)); x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); });
       ctx.restore();
       ctx.save(); ctx.strokeStyle = MC(); ctx.globalAlpha = 0.85; ctx.lineWidth = 2.4; ctx.beginPath();
-      for (let x = x0; x <= x1; x += 2) { const yy = midY - Ac * shape((x - x0) / span) * ph; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+      for (let x = x0; x <= x1; x += 2) { const yy = axis - Ac * shape((x - x0) / span) * ph; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
       ctx.stroke(); ctx.restore();
       // 節與腹
       const nodes = [], anti = [];
       if (closed) for (let k = 0; k < n; k++) { nodes.push(2 * k / (2 * n - 1)); anti.push((2 * k + 1) / (2 * n - 1)); }
       else { for (let k = 0; k <= n; k++) anti.push(k / n); for (let k = 0; k < n; k++) nodes.push((k + 0.5) / n); }
+      for(const u of nodes) {
+        const x=x0+u*span;
+        D.line(ctx,x,axis,x,midY+th+5,"rgba(220,68,62,.52)",1,[3,4]);
+        D.disc(ctx,x,axis,3.4,{fill:PL.col("danger")});
+      }
+      const tight = span/(closed?2*n-1:2*n)<18;
       nodes.forEach(u => D.text(ctx, "節", x0 + u * span, midY + th + 17, { color: "#e5484d", size: 10.5, align: "center", weight: "800" }));
-      anti.forEach(u => D.text(ctx, "腹", x0 + u * span, midY + th + 17, { color: PL.col("accent-2"), size: 10.5, align: "center", weight: "800" }));
+      anti.forEach(u => D.text(ctx, "腹", x0 + u * span, midY + th + (tight?31:17), { color: PL.col("accent-2"), size: 10.5, align: "center", weight: "800" }));
       // 管長標示
-      const dy = midY + th + 38;
+      const dy = midY + th + (tight?46:37);
       D.arrow(ctx, (x0 + x1) / 2 - 36, dy, x0, dy, { color: PL.col("text-faint"), width: 1.2, head: 6 });
       D.arrow(ctx, (x0 + x1) / 2 + 36, dy, x1, dy, { color: PL.col("text-faint"), width: 1.2, head: 6 });
       D.text(ctx, "L = " + PL.fmt(Lm, 2) + " m", (x0 + x1) / 2, dy + 4, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
-      D.text(ctx, "変位のグラフ（縦波の変位を上下に描いている）", x0, midY - th - 12, { color: PL.col("text-faint"), size: 10 });
+      D.text(ctx, "変位のグラフ（縦波の変位を上下に描いている）", x0-18, 21, { color: PL.col("text-dim"), size: 11 });
+      D.text(ctx,"L = "+(closed?2*n-1:2*n)+"λ/4",W-12,21,{color:MC(),size:12,align:"right",weight:"700"});
+      D.text(ctx,"t × 1/1000",W-12,39,{color:PL.col("text-dim"),size:10.5,align:"right"});
       // 手拿音叉在開口端振動發聲
       const fx = x1 + 34, fBase = midY + 50, sw = 1.6 * ph;
       ctx.save(); ctx.translate(fx, fBase); ctx.rotate(sw * 0.004); ctx.translate(-fx, -fBase);
@@ -554,7 +666,7 @@
     const length = 800 - 66 - 96, speed = 190, sigma = 24;
     const cfg = {
       id: "reflection-boundary", kind: "wave", sweep: "b",
-      a: ["パルスの振幅", min, max, 7, "cm"], b: ["反射する端（0 固定／1 自由）", 0, 1, 0, ""],
+      a: ["パルスの振幅", min, max, 7, "cm"], b: ["反射する端（0 固定／1 自由）", 0, 1, 0, "", 1],
       output: "反射の位相", calc: (a, b) => b < 0.5 ? 180 : 0, unit: "°"
     };
     const scaleOf = cv => PL.clamp(Math.min(cv.W / 800, cv.H / 464), 0.5, 1.7);
@@ -562,7 +674,7 @@
     return PL.bench(root, cfg.id, cfg, {
       section: "実験の条件", ratio: 0.58, width: 860,
       caption: "ひもの端が固定：反射したパルスは上下が逆（位相差 180°）。端が自由：反射したパルスは上下そのまま",
-      digits: p => p[4] === "" ? 2 : 1, places: v => v < 1 ? 3 : 2,
+      digits: p => p[4] === "" ? 0 : 1, places: v => v < 1 ? 3 : 2,
       // 跳選時直接讓反射脈衝離開左端三分之一繩長，看清波峰或波谷。
       sceneTime: () => (2 * sigma + length * 4 / 3) / speed,
       setup({ cv, a }) {
@@ -586,6 +698,7 @@
         }
         const A = (14 + 42 * ((amp0 - min) / (max - min))) * s;
         const tau = kit.once(2 * length / speed + 1.1);
+        cv.state = { tau, length, speed, sigma };
         const cpos = handX + 2 * sig - v * tau, img = 2 * wallX - cpos, sg = fixed ? -1 : 1;
         const gf = x => A * Math.exp(-(x / sig) * (x / sig));
         const yAt = x => gf(x - cpos) + sg * gf(x - img);
@@ -603,7 +716,29 @@
         AP.hand(ctx, handX + 6 * s, ropeY - yAt(handX), -1, 0.85 * s, { pull: true, sleeve: "#3b82c4" });
         grip.place(handX + 6 * s, ropeY - A);
         D.text(ctx, fixed ? "固定端：ひもを壁に結んでいる" : "自由端：輪がなめらかな棒にそって上下にすべる", W / 2, 36 * s + 10, { color: PL.col("text"), size: 12.5, align: "center", weight: "700" });
-        if (img > wallX + sig * 0.5) {
+        const travel = (v*tau-2*sig)/(handX-wallX);
+        const left = wallX+29*s, len = handX-wallX+4*s, barY = H*.78;
+        D.line(ctx,left,barY,left+len,barY,PL.theme.pale(.24),3);
+        for(const [i,label] of ["発振","端点に到達","戻り"].entries()){
+          const x=left+i*len/2;
+          D.line(ctx,x,barY-4,x,barY+4,PL.col("text-dim"),1.5);
+          D.text(ctx,label,x,barY+15,{align:"center",size:11,color:PL.col("text-dim")});
+        }
+        D.disc(ctx,left+len*PL.clamp(travel/2,0,1),barY,4.8,{fill:c,stroke:"#fff"});
+        if(tau===0) {
+          const mx=handX-5*sig;
+          ctx.save(); ctx.strokeStyle=c; ctx.setLineDash([5,4]); ctx.lineWidth=2;
+          ctx.beginPath();
+          for(let j=-36;j<=36;j++){
+            const dx=j*sig/12;
+            ctx.lineTo(mx+dx,ropeY-gf(dx));
+          }
+          ctx.stroke(); ctx.restore();
+          D.arrow(ctx,mx-2*sig,ropeY-.6*A,mx-5*sig,ropeY-.6*A,{color:c});
+          D.text(ctx,"入射パルスの模式図",mx,ropeY-A-9,{size:11,color:c,align:"center",weight:"700"});
+          D.line(ctx,handX+6*s,ropeY-A,handX+6*s,ropeY,PL.col("danger"),1.6,[3,3]);
+          D.text(ctx,amp0.toFixed(1)+" cm",handX+10*s,ropeY-A-9,{align:"center",size:11,weight:"700",color:PL.col("danger")});
+        } else if (img > wallX + sig * 0.5) {
           const lx = PL.clamp(img, wallX + 60 * s, handX - 60 * s);
           D.text(ctx, fixed ? "反射波は上下が逆（位相差 180°）→" : "反射波は上下そのまま（同じ位相）→", lx, ropeY + (fixed ? A + 30 * s : -A - 22 * s), { color: fixed ? PL.col("danger") : c, size: 12, align: "center", weight: "700" });
         } else if (cpos < handX - sig) {

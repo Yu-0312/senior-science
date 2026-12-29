@@ -1,7 +1,11 @@
 /* Independent problems for the corresponding curriculum experiments. */
 (function (kit) {
   "use strict";
-  const { B, D, P, E, T, S, R } = kit;
+  const { B, D, P, E, T, S, R } = kit.register;
+  const {format:fmt}=kit;
+  const scale=(first,last,unit=1)=>Array.from({length:last-first+1},(_,i)=>(first+i)/unit);
+  const stop=(x,n)=>Math.max(0,Math.min(n-1,Math.round(x)));
+  const signed=x=>x>0?"+"+fmt(x):fmt(x);
 // Electric forces and circuits. Positive signed force means repulsion.
 B("coulomb", "ガラスの中の電荷",
   "未知の点電荷に +1 μC の探針を近づける。斥力は正、引力は負で示す。",
@@ -31,12 +35,69 @@ B("closed-circuit-emf", "電池が弱る手がかり",
   "開放電圧だけでは分からない。電流が大きく異なる二点を選ぼう。",
   "端子電圧は V = ε − Ir。電流を 1 A 増やしたときの電圧降下の数値が内部抵抗の値になる。");
 
-S("resistors", "工具箱の四枚の配線図",
-  "3、6、12 Ω の抵抗を各一個使う。括弧を先につなぎ、∥ は並列を表す。",
-  "四通りの合成抵抗を測り、小さい順に並べる。",
+S("resistors", "修理台の2つの分岐",
+  "3、6、12 Ω の抵抗を試しにつなぐ。括弧を先につなぎ、∥ は並列を表す。どの部分で合成抵抗が小さくなるか測ってみよう。",
+  "抵抗を一式交換してつなぎ直し、電流計を指定の値に戻そう。",
   "つなぎ方", [[1,"3 + (6 ∥ 12)"],[2,"(3 + 6) ∥ 12"],[3,"3 ∥ 6 ∥ 12"],[4,"(3 ∥ 6) + 12"]], "R (Ω)", n=>[0,3+6*12/18,9*12/21,1/(1/3+1/6+1/12),3*6/9+12][n],
-  "最後につなぐ部品に注目。電流の分岐を作るか、全電流がそこを通るか。",
-  "直列では抵抗値を、並列では逆数を加える。並列の合成抵抗はどの枝の抵抗よりも小さい。");
+  "まず2つを合成する。金色の抵抗に全電流を流すか、一部を分けるかを考えよう。",
+  "直列は抵抗値、並列はその逆数を足す。同じ3つの抵抗でも分岐を変えると電源から流れる総電流が変わる。");
+kit.transfer("resistors",3,v=>{
+  const target=[1.286,2.1,.643][v],stock=[4,8,16];
+  const pair=c=>stock.filter(r=>r!==c);
+  const join=(a,b,branch)=>branch?a*b/(a+b):a+b;
+  const total=([c,ab,out])=>join(join(...pair(c),ab),c,out);
+  const modes=[[0,"直列"],[1,"並列"]];
+  return {
+    prompt:"4、8、16 Ω を各1個すべて使う。12 V につなぎ、総電流と "+target+" A との差を 0.005 A 以内にしよう。",
+    axes:[{label:"金色の抵抗 C（Ω）",choices:stock},{label:"A と B",choices:modes},{label:"AB と C",choices:modes}],
+    action:"通電する",
+    judge(settings){
+      const r=total(settings),i=12/r,ok=Math.abs(i-target)<=.005;
+      return [ok,"R = "+fmt(r)+" Ω，I = "+fmt(i)+" A。"+(ok?"指定の電流になった。":i>target?"電流が大きすぎる。合成抵抗が大きくなるつなぎ方を探そう。":"電流が小さい。どこに分岐を作れるかな？")];
+    },
+    gesture:"上段で金色の抵抗を選び、+ か ∥ で配線を変えよう。",
+    aim(x,y){
+      if(y<3||y>56||x<8||x>472)return null;
+      if(x<176)return [0,Math.floor((x-8)/56)];
+      if(x>=188&&x<=321)return [1,x>=257?1:0];
+      if(x>=331)return [2,x>=401?1:0];
+      return null;
+    },
+    draw({L,C,R,W,steel,mint,gold,ink,bg,blue,dim},settings,tested){
+      const [c,ab,out]=settings,[a,b]=pair(c);
+      function key(x,w,val,on,color){
+        R(x,9,w,38,on?color:bg,on?color:steel,7);
+        W(x+w/2,28,val,on?bg:ink,19);
+      }
+      stock.forEach((n,i)=>key(10+56*i,50,n,n===c,gold));
+      key(189,65,"A+B",!ab,mint);key(260,59,"A∥B",ab,mint);
+      key(335,63,"+ C",!out,gold);key(404,63,"∥ C",out,gold);
+      function component(x,y,value,color){
+        R(x-40,y-15,80,30,bg,color,5);
+        W(x,y,value+" Ω",color,18);
+      }
+      const left=45,right=435,Y=out?84:110,end=out?right:272,mid=(left+end)/2;
+      for(const x of [left,right]){
+        const e=x===left?20:460;
+        L(x,110,e,110,ink,3);C(e,110,6,steel,ink);
+        if(out)L(x,Y,x,150,ink,3);
+      }
+      if(ab){
+        for(const x of [left,end])L(x,Y-21,x,Y+21,ink,3);
+        for(const s of [-1,1]){
+          L(left,Y+21*s,end,Y+21*s,ink,3);
+          component(mid,Y+21*s,s<0?a:b,s<0?mint:blue);
+        }
+      }else{
+        L(left,Y,end,Y,ink,3);
+        component(left+(end-left)*.27,Y,a,mint);component(left+(end-left)*.73,Y,b,blue);
+      }
+      const h=out?150:Y,x=out?left:end;
+      L(x,h,right,h,ink,3);component((x+right)/2,h,c,gold);
+      W(240,183,tested?"I = "+fmt(12/total(settings))+" A":"12 V   ·   I = ?",tested?mint:dim,18);
+    }
+  };
+});
 
 T("capacitor", "フラッシュの充電ランプ",
   "空の 1000 μF のコンデンサーを 600 Ω を介して 12 V で充電する。ランプ点灯の瞬間を絞ろう。",
@@ -115,12 +176,72 @@ D("oscilloscope", "波形を画面に収める",
   "横は画面全体の時間、縦はピーク間の電圧を使おう。",
   "一周期は 4 ms。時間軸で周期数、縦軸で高さを調整しても信号自体は変わらない。");
 
-S("electrostatic-induction", "検電器の四枚の写真",
-  "帯電棒は検電器に触れない。近似式 q′ = 6q/(r+6) で誘導電荷の大きさを比べる。",
-  "金箔の誘導電荷の大きさが小さい順に並べる。",
+S("electrostatic-induction", "棒を離して箔を見る",
+  "帯電した棒を箔検電器に触れさせず、簡略式 q′ = 6q/(r+6) で箔の誘導電荷量を見積もる。距離 r は cm、電荷量 q と q′ は大きさを μC で表す。",
+  "未知の棒を再現しよう。2か所での箔の開きから電荷量と距離を、金属球の電荷から符号を判断する。",
   "電荷と距離", [[1,"3 μC · 3 cm"],[2,"6 μC · 18 cm"],[3,"2 μC · 6 cm"],[4,"5 μC · 4 cm"]], "q′ (μC)", n=>[0,18/9,36/24,12/12,30/10][n],
-  "電荷の大きな棒でも遠く離すと開きはどうなるか。",
-  "誘導は距離と棒の電荷の両方に依存する。箔は同符号で反発するが、孤立した検電器全体は中性のまま。");
+  "最初の開きだけでは候補が複数ある。さらに 6 cm 離したときの変化を比べよう。球の棒に近い側にはどんな電荷が集まるかな？",
+  "電荷量と距離が違っても箔の開きは同じになることがある。別の位置でも調べると区別できる。球の棒に近い側には棒と逆符号の電荷が集まる。");
+kit.transfer("electrostatic-induction",3,v=>{
+  const pole=[1,-1,-1][v],after=[1.333,1.2,1.5][v];
+  const evaluate=([q,r])=>[6*q/(r+6),6*q/(r+12)];
+  const signedPlate=p=>p>0?"−":"+";
+  return {
+    prompt:"最初は q′ = 2 μC、6 cm 離すと "+after+" μC。球の棒に近い側は"+(pole>0?"負":"正")+"。棒の電荷量、符号、元の距離を再現しよう。両方とも誤差は 0.01 μC 以内。",
+    axes:[{label:"電荷量の大きさ（μC）",choices:[2,3,4,5,6]},{label:"元の距離（cm）",choices:scale(1,18),start:8,rail:true},
+      {label:"棒の電荷の符号",choices:[[1,"正"],[-1,"負"]]}],
+    action:"2か所を比較",
+    judge(s){
+      const [a,b]=evaluate(s),one=Math.abs(a-2)<=.01,both=one&&Math.abs(b-after)<=.01,ok=both&&s[2]===pole;
+      return [ok,"q′ = "+fmt(a)+" → "+fmt(b)+" μC。球の棒に近い側は "+signedPlate(s[2])+"。"+
+        (ok?"電荷量、距離、符号が一致した。":!one?"距離を変えて最初の値を 2 μC に近づけよう。":!both?"最初の値は一致した。電荷量の異なる棒に替えて距離を調整しよう。":"箔の開きは合っているが、球の棒に近い側の符号が逆だ。")];
+    },
+    gesture:"上段で電荷量と符号を選び、どちらかの棒を左右に動かそう。",
+    aim(x,y){
+      if(y<45){
+        if(x>=10&&x<245)return [0,Math.floor((x-10)/47)];
+        if(x>=302&&x<464)return [2,x>=383?1:0];
+      }
+      if(y>=54&&y<=124){
+        const k=x<240?0:1;
+        return [1,stop((170+226*k-x)/5-6*k-1,18)];
+      }
+      return null;
+    },
+    draw({R,L,C,W,bg,steel,ink,mint,red,dim,gold,blue},s,tested){
+      const [q,r,sign]=s,levels=evaluate(s),col=sign===1?red:blue;
+      for(let i=0;i<5;i++){
+        const x=11+47*i,on=q===i+2;
+        R(x,6,44,37,on?mint:bg,on?mint:steel,7);
+        W(x+22,24,i+2,on?bg:ink,20);
+      }
+      W(271,24,"μC",dim,18);
+      for(let i=0;i<2;i++){
+        const on=(sign===1)===(i===0),x=303+81*i;
+        R(x,6,76,37,on?col:bg,on?col:steel,7);
+        W(x+38,24,i?"−":"+",on?bg:ink,23);
+      }
+      L(249,55,249,189,steel,1.5);
+      for(let k=0;k<2;k++){
+        const X=209+226*k,gap=r+6*k,end=X-15-5*gap,m=106+226*k;
+        W(m,61,gap+" cm",ink,18);
+        R(end-49,79,49,25,steel,col,6);
+        W(end-24,91,(sign>0?"+":"−")+q,col,18);
+        L(end,110,X-15,110,dim,1.5,true);
+        R(X-37,114,74,77,bg,steel,12);
+        L(X,103,X,136,gold,5);C(X,91,15,gold);
+        W(X,91,tested?signedPlate(sign):"?",bg,19);
+        if(tested)for(const d of [-1,1]){
+          const angle=levels[k]*.26;
+          L(X,136,X+d*34*Math.sin(angle),136+34*Math.cos(angle),gold,5);
+        }
+        else W(X,159,"?",dim,20);
+        W(m-12,143,"q′ (μC)",dim,17);
+        W(m-12,172,tested?fmt(levels[k]):"—",mint,22);
+      }
+    }
+  };
+});
 
 P("electric-heating", "加熱パルスの組み合わせ",
   "12 Ω の発熱線に毎回 2 秒通電。放熱と温度による抵抗変化は無視する。",
@@ -171,12 +292,55 @@ D("bode-low-pass", "高音のノイズを分ける",
   "縦続接続では各段のデシベル値を足し合わせる。",
   "段数を増やすと高音だけでなく残したい成分も弱まる。遮断周波数を上げると低音を保てる。");
 
-S("wire-resistivity", "倉庫に眠る四巻きの銅線",
-  "温度の等しい銅線の抵抗率を 1.68×10⁻⁸ Ω·m とする。表示は長さと直径の順。",
-  "四巻きの線を両端間の抵抗が小さい順に並べる。",
+S("wire-resistivity", "同じ抵抗の銅線を切り出そう",
+  "同じ温度の銅線が4巻。抵抗率は 1.68×10⁻⁸ Ω·m。ラベルには長さと直径がある。",
+  "太さの違う銅線を切り出して元の抵抗と一致させよう。",
   "巻き線", [[1,"2 m · 0.2 mm"],[2,"4 m · 0.5 mm"],[3,"1 m · 0.3 mm"],[4,"8 m · 0.8 mm"]], "R (mΩ)", n=>67.2/Math.PI*[0,2/0.2**2,4/0.5**2,1/0.3**2,8/0.8**2][n],
-  "円の断面積は直径の二乗に比例する。",
-  "R = ρℓ/A。長い導線でも断面積が十分大きければ短い線より抵抗が小さくなる。");
+  "直径が2倍になると断面積は何倍？ 1 m 当たりの抵抗が小さくなるなら、交換用の線は長くする？ 短くする？",
+  "材質と温度が同じなら R は長さに比例し、直径の2乗に反比例する。抵抗を保つには長さを断面積と同じ比で変える。");
+kit.transfer("wire-resistivity",3,v=>{
+  const [length,d0,d]=[[3,.3,.45],[4.5,.6,.4],[1.75,.25,.5]][v];
+  const resistance=(l,diam)=>67.2*l/(Math.PI*diam**2);
+  const target=resistance(length,d0);
+  return {
+    prompt:"元の線の長さは "+length+" m、直径が "+d0+" mm。同じ温度で直径 "+d+" mm の銅線に替える。切断後の抵抗の誤差は 1% 以内。",
+    axes:[{label:"切断位置（m）",choices:scale(1,48,4),rail:true,start:19}],
+    action:"切って測定",
+    judge([l]){
+      const r=resistance(l,d),error=100*(r/target-1),ok=Math.abs(error)<=1;
+      return [ok,"元の線 "+fmt(target)+" mΩ、交換用は "+fmt(r)+" mΩ。"+
+        (ok?"この長さなら交換できる。":error>0?"交換用の線の抵抗が大きい。短くすると抵抗は小さくなる。":"交換用の線の抵抗が小さい。もう少し長くしてみよう。")];
+    },
+    gesture:"目盛りに沿ってはさみを動かそう。2つの円は断面の拡大図。",
+    aim(x,y){return y>56&&y<=174?[0,stop((x-78)/7.5-1,48)]:null;},
+    draw({L,R,C,W,mint,gold,red,ink,dim,steel,bg},[l],tested){
+      const tip=78+30*l;
+      for(const [a,h,c,mm] of [[length,31,mint,d0],[l,111,gold,d]]){
+        C(36,h,39*mm,"#84452e",c,2);
+        L(36-39*mm,h,36+39*mm,h,ink,1.4);
+        const w=mm*33;
+        R(78,h-w/2,30*a,w,"#b36a42",c,3);
+      }
+      W(335,20,d0+" mm  ·  "+length+" m",mint,18);
+      W(335,46,d+" mm  ·  "+l+" m",gold,18);
+      const waste=tip+(tested?10:0);
+      if(waste<438)L(waste,111,438,111,steel,6,!tested);
+      for(let i=0;i<=48;i++){
+        const x=78+7.5*i;
+        L(x,130,x,i%4?136:144,dim,i%4?1:2);
+        if(i%8===0)W(x,159,i/4,ink,16);
+      }
+      W(38,157,"m",dim,18);
+      L(tip,83,tip,143,red,2,true);
+      for(const s of [-1,1]){
+        L(tip+s*9,78,tip-s*6,111,ink,3);
+        C(tip+s*11,71,7,bg,gold,3);
+      }
+      C(tip,97,3,red);
+      W(240,185,tested?fmt(target)+" mΩ   ↔   "+fmt(resistance(l,d))+" mΩ":l+" m",ink,18);
+    }
+  };
+});
 
 B("resistance-vs-temperature", "温度センサーの取り違え",
   "三つのセンサーは 25 °C で全て 1 kΩ。温度係数が正、ゼロ、負のものがある。",
@@ -221,12 +385,68 @@ B("current-field", "方位磁針のそばの隠れた電流",
   "二点の差を取ると背景が消え、1/r の差に比例する成分が残る。",
   "直線電流の磁場は μ₀I/(2πr)。遠ざかると合成磁場は一定の 24 μT に近づく。");
 
-S("lorentz", "四本の飛跡",
-  "正イオンが 0.1 T の一様磁場に垂直入射する。表示は質量、電荷、速さの順。",
-  "旋回半径が小さい順に飛跡を並べる。",
+S("lorentz", "粒子の飛跡を鑑定",
+  "正イオンが 0.1 T の一様磁場に垂直に入る。質量、電荷、速さの異なる飛跡を比べ、回転半径を測ろう。",
+  "半円の直径と飛行時間の両方が観測に合うイオンを探そう。",
   "飛跡", [[1,"4 u · 2e · 80 km/s"],[2,"1 u · e · 100 km/s"],[3,"2 u · e · 120 km/s"],[4,"4 u · e · 45 km/s"],[5,"3 u · e · 90 km/s"]], "r (mm)", n=>0.10364*[0,4*80/2,100,2*120,4*45,3*90][n],
-  "運動量を電荷で割り、値を比べよう。",
-  "磁力が向心力となり、r = mv/(qB)。同じ運動量なら電荷を倍にすると半径は半分になる。");
+  "半周にかかる時間は πr/v。直径が同じなら、どちらが先に着くかな？",
+  "磁気力が向心力になるので r = mv/(qB)。半周の時間 πm/(qB) は速さによらない。時間から質量電荷比を決め、直径から速さを求められる。");
+kit.transfer("lorentz",3,v=>{
+  const diameter=[37.31,37.31,49.75][v],time=[.651,.488,1.302][v];
+  const masses=[3,4,6,7],speeds=[40,60,80,90,100,120];
+  const observe=([m,q,speed])=>[.20728*m*speed/q,Math.PI*.10364*m/q];
+  return {
+    prompt:"0.1 T の磁場中で正イオンが描く半円の直径は "+diameter+" mm、飛行時間は "+time+" μs。質量、電荷、速さを特定しよう。どちらも誤差は 1% 以内。",
+    axes:[{label:"質量（u）",choices:masses},{label:"電荷（e）",choices:[1,2]},{label:"速さ（km/s）",choices:speeds,start:2}],
+    action:"イオンを入射",
+    judge(s){
+      const [d,t]=observe(s),wide=Math.abs(d/diameter-1)<=.01,onTime=Math.abs(t/time-1)<=.01;
+      return [wide&&onTime,"D = "+fmt(d)+" mm，t = "+fmt(t)+" μs。"+
+        (onTime?wide?"直径も飛行時間も一致した。":"時間は一致した。質量電荷比を保ち、速さを変えよう。":
+          wide?"直径は一致したが時間が違う。質量電荷比を比べよう。":"半周の時間を比べよう。速さを増すと経路の長さも同じ割合で増える。")];
+    },
+    gesture:"質量と電荷を選んで速さを調整。金色は鑑定する記録。",
+    aim(x,y){
+      if(x>195||x<6)return null;
+      if(y<63)return [0,stop((x-30)/46,4)];
+      if(y<119)return [1,x<98?0:1];
+      const k=speeds.findIndex((n,i)=>!i?false:x<30+(n+speeds[i-1]-80)*.875);
+      return [2,k<0?5:k-1];
+    },
+    draw({W,L,A,P,C,R,mint,blue,ink,gold,steel,bg,dim},s,tested){
+      const [d,t]=observe(s);
+      const px=114/Math.max(diameter,tested?d:0);
+      function key(x,y,w,n,on){
+        R(x-w/2,y-19,w,38,on?mint:bg,on?mint:steel,7);
+        W(x,y,n,on?bg:ink,19);
+      }
+      W(99,15,"m (u)",dim,17);
+      masses.forEach((m,i)=>key(30+46*i,46,40,m,m===s[0]));
+      key(52,95,84,"+e",s[1]===1);key(146,95,84,"+2e",s[1]===2);
+      L(30,145,170,145,steel,6);
+      speeds.forEach(n=>C(30+(n-40)*1.75,145,n===s[2]?10:4,n===s[2]?mint:dim));
+      W(100,177,s[2]+" km/s",mint,18);
+      L(202,16,202,184,steel,2);
+      A(213,144,247,144,ink,2);
+      for(const x of [270,316])for(const y of [25,85,145]){
+        C(x,y,8,"none",steel,1.5);
+        for(const k of [-1,1])L(x-4,y+4*k,x+4,y-4*k,steel,1.5);
+      }
+      C(400,86,49,"none",steel,4);
+      const hand=(t,r)=>[400+r*Math.sin(t*Math.PI*.8),86-r*Math.cos(t*Math.PI*.8)];
+      for(let i=0;i<25;i++)L(...hand(.1*i,44),...hand(.1*i,i%5?41:36),dim,1.5);
+      for(const [D,T,c] of [[diameter,time,gold],...(tested?[[d,t,mint]]:[])]){
+        const r=D*px/2;
+        P(Array.from({length:49},(_,i)=>[248+r*Math.sin(Math.PI*i/48),144-r*(1-Math.cos(Math.PI*i/48))]),c,c===gold?5:2.5);
+        C(248,144-2*r,4,c);
+        L(400,86,...hand(T,38),c,c===gold?5:2.5);
+      }
+      C(400,86,5,ink);W(400,16,"t",dim,17);
+      W(272,177,fmt(tested?d:diameter)+" mm",tested?mint:gold,17);
+      W(401,177,fmt(tested?t:time)+" μs",tested?mint:gold,17);
+    }
+  };
+});
 
 R("induction", "消えた電圧パルスを再現",
   "50 巻きのコイルで一巻きの磁束を直線的に変化させる。正は指定した法線方向への増加。",
@@ -326,12 +546,49 @@ R("antenna-resonance", "伸縮アンテナの選局",
   "波速を毎秒 3×10⁸ m とする。全長が長いほど周波数は低い。",
   "最低共振の波長は全長の四倍。有効長が同じなら組み合わせが違っても共振周波数は同じ。");
 
-S("compass-field", "方位磁針のずれ比べ",
-  "地磁気の水平成分は北に 30 μT。各カードの東・北成分を加える。北の負値は南向き。",
-  "磁針が北から東へ振れる角度の小さい順に並べる。",
+S("compass-field", "針がそれた先の磁北",
+  "地磁気の水平成分は北向きに 30 μT。カードに外部磁場の東向き、北向き成分を順に示す。負の値は逆向き。",
+  "コイルの向きを変えると、磁針の赤い先端はどの方角を指すか予測しよう。",
   "東、北 (μT)", [[1,"(15, 0)"],[2,"(10, −25)"],[3,"(20, 30)"],[4,"(30, 0)"],[5,"(10, −35)"]], "θ (°)", n=>Math.atan2([0,15,10,20,30,10][n],30+[0,0,-25,30,0,-35][n])*180/Math.PI,
-  "北成分に地磁気を足し、合成磁場が南東を向く場合に注意しよう。",
-  "磁針は合成磁場に沿う。東成分が小さくても北成分が打ち消されると偏角は大きくなる。");
+  "地磁気の矢印の先に外部磁場の矢印をつなごう。合成磁場の北向き成分が負なら、赤い端はどちらの半円に来るかな？",
+  "赤い先端は合成磁場の向きを指す。両成分の符号から象限を判断しよう。逆正接の値だけでは半周ずれることがある。");
+kit.transfer("compass-field",3,v=>{
+  const [east,north]=[[20,-45],[-20,-50],[-15,-10]][v];
+  const angle=(x,y)=>(Math.atan2(x,y)*180/Math.PI+360)%360;
+  const truth=angle(east,north+30);
+  const needle=(d,r)=>[348+r*Math.sin(d*Math.PI/180),100-r*Math.cos(d*Math.PI/180)];
+  return {
+    prompt:"地磁気は北向きに 30 μT。外部磁場の東、北成分は（"+signed(east)+"、"+signed(north)+"）μT。北から時計回りに測り、赤い先端の向きを誤差 2.5° 以内に合わせよう。",
+    axes:[{label:"赤い先端の方位角（°）",choices:scale(0,71).map(i=>i*5),rail:true,start:9}],
+    action:"磁針を放す",
+    judge([d]){
+      const gap=(d-truth+540)%360-180,ok=Math.abs(gap)<=2.5;
+      return [ok,"合成磁場（"+signed(east)+"、"+signed(north+30)+"）μT。"+(ok?"向きが合った。誤差は "+fmt(Math.abs(gap))+"°。":
+        Math.abs(gap)>90?"赤い先端が逆の半円にある。南北と東西の符号を確かめよう。":gap>0?"時計回りに回しすぎている。":"もう少し時計回りに回そう。")];
+    },
+    gesture:"方位磁針の赤い端を回そう。左図の1目盛りは 5 μT。",
+    aim(x,y){
+      if(x<238||Math.hypot(x-348,y-100)<18)return null;
+      return [0,Math.round(angle(x-348,100-y)/5)%72];
+    },
+    draw({L,P,W,A,C,R,red,gold,bg,blue,ink,mint,dim,steel},[d],tested){
+      for(let i=0;i<=12;i++){
+        L(23+i*15,20,23+i*15,185,steel,1);
+        if(i<12)L(23,20+i*15,203,20+i*15,steel,1);
+      }
+      const x=113+3*east,y=110-3*(north+30);
+      A(113,110,113,20,blue,4);A(113,20,x,y,gold,4);
+      if(tested)A(113,110,x,y,mint,4);
+      C(113,110,5,ink);C(x,y,5,gold);
+      C(348,100,72,bg,steel,3);
+      for(let i=0;i<360;i+=5)L(...needle(i,72),...needle(i,i%30?66:59),i%30?steel:ink,2);
+      for(const [n,s] of ["N","E","S","W"].entries())W(...needle(90*n,85),s,ink,17);
+      for(const k of [0,180])P([needle(d+k,57),needle(d+k-90,9),needle(d+k+90,9)],k?blue:red,1,k?blue:red,true);
+      if(tested)A(348,100,...needle(truth,74),mint,3);
+      C(348,100,6,gold);
+    }
+  };
+});
 
 D("electromagnet", "電磁クレーンの発熱を抑える",
   "鉄心は未飽和。起磁力をアンペア回数で比べる。一巻きの抵抗は 0.01 Ω。",
@@ -343,7 +600,7 @@ D("electromagnet", "電磁クレーンの発熱を抑える",
 E("dc-motor", "巻上機の最大出力",
   "6 V の直流モーター。巻線抵抗 1 Ω、トルク定数と逆起電力定数は SI でともに 0.05。負荷を増やす。",
   "定常時の軸出力が最大になる負荷トルクと前後の設定を測る。",
-  "τ (N·m)", [0,0.05,0.1,0.125,0.15,0.175,0.2,0.25,0.3], "P (W)", t=>t*Math.max(0,(6-t/0.05)/0.05), "max",
+  "τ (N·m)", [0,0.05,0.1,0.125,0.15,0.175,0.2,0.25,0.3], "P (W)", t=>t*Math.max(0,(6-20*t)*20), "max",
   "軸出力はトルクと角速度の積。無負荷と停止時、どちらの因子がゼロになるか。",
   "負荷トルクが増すと速度が下がる。この線形モデルでは無負荷速度の半分で出力が最大になる。");
 
@@ -361,12 +618,49 @@ B("cyclotron-frequency", "旋回時計の正体",
   "同じ磁場では質量電荷比が大きい粒子ほど周回が遅い。",
   "低速では f = qB/(2πm) で入射速度によらない。同じ質量電荷比の粒子は周波数だけでは区別できない。");
 
-S("mutual-induction", "誘導波形の並べ直し",
-  "相互インダクタンスは 40 mH。ε₂ = −MΔI₁/Δt とする。各カードは一次電流の直線的な変化と所要時間を表す。",
-  "二次電圧を負から正へ、値の小さい順に並べる。",
+S("mutual-induction", "パルスから電流の傾きを探る",
+  "2つのコイルの相互インダクタンスは 40 mH。一定の割合で変わる一次電流の変化量と時間を二次側の誘導電圧と比べる。ε₂ = −MΔI₁/Δt。",
+  "一次電流の傾きを調整し、二次側のパルスの極性、高さ、面積を指定通りにしよう。",
   "ΔI₁ · Δt", [[1,"−2 A · 40 ms"],[2,"+1 A · 10 ms"],[3,"0 A · 20 ms"],[4,"−1 A · 10 ms"],[5,"+3 A · 60 ms"]], "ε₂ (V)", n=>-40*[0,-2/40,1/10,0,-1/10,3/60][n],
-  "電流が減ると誘導電圧は正になり、変化の速さが大きさを決める。",
-  "短時間の小さな変化でも大きな誘導電圧が生じる。電流が一定の区間はゼロになる。");
+  "誘導電圧と時間の積は −MΔI₁。符号付き面積から電流の変化量を求めてから時間を考えよう。",
+  "電流が増えると誘導電圧は負。電流の変化量でパルスの面積が、変化の速さで高さが決まる。平らな区間に誘導電圧は生じない。");
+kit.transfer("mutual-induction",3,v=>{
+  const [voltage,area]=[[-3,-60],[2,80],[-2,-100]][v];
+  const pulse=([end,ms])=>-40*(end-3)/ms;
+  return {
+    prompt:"一次電流は 3 A から始まり、相互インダクタンスは 40 mH。 "+signed(voltage)+" V の矩形パルスを作ろう。電圧と時間の積の目標は "+signed(area)+" V·ms。",
+    axes:[{label:"終点の電流（A）",choices:scale(0,12,2),rail:true,start:6},
+      {label:"継続時間（ms）",choices:scale(2,12).map(t=>5*t),rail:true,start:4}],
+    action:"パルスを送る",
+    judge(s){
+      const v=pulse(s),a=v*s[1],ok=v===voltage&&Math.abs(a-area)<1e-8;
+      return [ok,"ε₂ = "+signed(v)+" V、面積 "+signed(a)+" V·ms。"+
+        (ok?"両方の条件に一致した。":Math.sign(v)!==Math.sign(voltage)?"電流が変わる向きを確かめよう。":Math.abs(a-area)>1e-8?"終点の電流を変えるとパルスの面積を変えられる。":"面積は合っている。時間だけを調整しよう。")];
+    },
+    gesture:"左図の金色の点を左右に動かして時間を、上下に動かして電流を変えよう。",
+    aim(x,y){
+      if(x<38||x>235)return null;
+      return [[0,stop((163-y)/10.5,13)],[1,stop((x-44)/14-2,11)]];
+    },
+    draw({L,R,W,P,C,steel,mint,gold,ink,bg,dim},s,tested){
+      const [end,t]=s,tip=44+2.8*t,h=163-end*21;
+      for(const origin of [44,289]){
+        for(let i=0;i<=6;i++)L(origin+28*i,37,origin+28*i,163,steel,1);
+        for(let i=0;i<=6;i++)L(origin,37+21*i,origin+168,37+21*i,i===3?dim:steel,1);
+        for(let i=0;i<=6;i+=2)W(origin+28*i,182,i*10,dim,16);
+      }
+      W(125,16,"I₁ (A)  ·  ms",gold,17);W(366,16,"ε₂ (V)  ·  ms",mint,17);
+      for(const i of [0,1,2]){W(21,163-63*i,3*i,ink,16);W(256,163-63*i,12*(i-1),ink,16);}
+      P([[44,100],[tip,h],[225,h]],gold,3.5);L(tip,h,tip,163,gold,1,true);
+      C(tip,h,9,bg,gold,3);C(tip,h,4,gold);
+      if(tested){
+        const v=pulse(s),y=100-5.25*v;
+        if(v)R(289,Math.min(y,100),2.8*t,Math.abs(y-100),"#1a625c","none",0);
+        P([[278,100],[289,100],[289,y],[289+2.8*t,y],[289+2.8*t,100],[469,100]],mint,3);
+      }else W(373,79,"?",mint,28);
+    }
+  };
+});
 
 E("biot-savart-axis", "磁場を強める半径",
   "50 巻きの円形コイルに 0.8 A を流す。軸上で中心から 5 cm の位置にプローブを固定し、半径を替える。",
@@ -382,12 +676,53 @@ P("solenoid-field", "両端から中心を探る",
   "両端では軸上の磁場が急に弱くなる。",
   "形状の対称性により両端の値は等しい。位置の平均 2 cm が本当の中心だ。");
 
-S("em-spectrum", "天文台の観測チャンネル",
-  "受信機に周波数表示と真空波長表示が混在している。光速を 3×10⁸ m/s として換算する。",
-  "観測チャンネルを真空波長の短い順に並べる。",
+S("em-spectrum", "アンテナ列で最初に強め合う位置",
+  "天文台のチャンネルには周波数と真空中の波長が混在している。光速を 3×10⁸ m/s として、波長を mm にそろえよう。",
+  "2つのアンテナの受信周波数を選び、信号のずれをちょうど1周期にしよう。",
   "チャンネル", [[1,"1.5 GHz"],[2,"21 cm"],[3,"30 GHz"],[4,"3 mm"],[5,"100 MHz"],[6,"0.5 THz"]], "λ (mm)", n=>[0,300/1.5,210,300/30,3,300000/100,0.3/0.5][n],
-  "GHz、MHz、THz の桁の違いに注意しよう。",
-  "真空での速さは同じで、周波数と波長は反比例する。1.5 GHz は 20 cm で、21 cm より少し短い。");
+  "まず λ = c/f でチャンネルを特定する。経路差をちょうど1波長にすると、隣り合う山が2つのアンテナに同時に届く。",
+  "経路差が0、1波長、2波長のいずれでも波は同位相になる。0を除く最初の強め合いは経路差が1波長のとき。");
+kit.transfer("em-spectrum",3,v=>{
+  const [cm,k]=[[10,.5],[6,.75],[4,.25]][v],channels=[1500,3000,5000,7500,10000];
+  const wavelength=mhz=>300000/mhz;
+  const pos=d=>36+1.3*d;
+  return {
+    prompt:"天体から届く信号の波長は "+cm+" cm。2つのアンテナから天体までの経路差は、アンテナ間隔の "+k+" 倍。正しい周波数を選び、経路差を1波長にしよう。",
+    axes:[{label:"周波数（MHz）",choices:channels},{label:"アンテナ間隔（mm）",choices:scale(4,30).map(q=>q*10),rail:true,start:8}],
+    action:"信号を合成",
+    judge([mhz,d]){
+      const lam=wavelength(mhz),order=d*k/lam,ok=lam===10*cm&&Math.abs(order-1)<1e-8;
+      return [ok,"λ = "+fmt(lam)+" mm、経路差 "+fmt(d*k)+" mm。"+
+        (ok?"2つの山のずれが1周期になった。":lam!==10*cm?"周波数に対応する波長を確認しよう。1 cm は 10 mm。":order<1?"まだ1波長に届かない。アンテナを離そう。":"1波長を超えている。高次の強め合いに注意。")];
+    },
+    gesture:"上段の周波数を選び、右のアンテナを動かそう。受信後に2か所の山を比べよう。",
+    aim(x,y){
+      if(y<50)return [0,stop((x-56)/92,5)];
+      if(y<171&&x>55)return [1,stop((x-36)/13-4,27)];
+      return null;
+    },
+    draw({L,W,R,P,C,mint,steel,gold,bg,ink,blue,dim},[mhz,d],tested){
+      channels.forEach((f,i)=>{
+        R(13+92*i,6,86,38,f===mhz?mint:bg,f===mhz?mint:steel,7);
+        W(56+92*i,25,f,f===mhz?bg:ink,18);
+      });
+      const lam=wavelength(mhz),signal=u=>79-19*Math.cos(2*Math.PI*k*u/lam);
+      L(36,79,426,79,steel,1,true);
+      if(tested)P(Array.from({length:301},(_,u)=>[pos(u),signal(u)]),mint,2.5);
+      else W(240,79,"?",dim,23);
+      L(26,151,453,151,steel,5);
+      for(let i=0;i<=30;i++)L(pos(i*10),155,pos(i*10),i%5?158:163,dim,1.5);
+      for(const [s,c] of [[0,blue],[d,gold]]){
+        const x=pos(s);
+        if(tested){L(x,signal(s),x,108,c,1.5,true);C(x,signal(s),5,c);}
+        P(Array.from({length:25},(_,j)=>[x-20+40*j/24,126-16*((j-12)/12)**2]),c,4);
+        L(x,126,x,144,c,4);L(x,126,x,109,c,2);C(x,109,4,c);
+        R(x-13,142,26,11,c);
+      }
+      W(240,181,"d = "+d+" mm"+(tested?"   ·   Δs = "+fmt(k*d)+" mm":""),ink,18);
+    }
+  };
+});
 
 // Modern physics. A retarding grid changes what counts as a successful light pulse.
 B("photoelectric", "遅い電子を止める網",
@@ -440,11 +775,62 @@ P("cathode-ray-em", "二つの電子軌道を重ねる",
   "r = √(2V/(e/m))/B。電圧を四倍、磁場を二倍にすれば同じ円を再現できる。");
 
 S("spectroscopy", "破れたスペクトルの復元",
-  "準位図に下向き矢印だけが残った。各カードに初めと終わりのエネルギーを eV で示す。",
-  "発光線を波長の短い順に乾板へ戻す。",
+  "下向きの遷移とフィルム上の発光線を比べよう。各記録には始状態と終状態のエネルギーを eV で示している。",
+  "順に現れる2つの閃光から、原子の中間準位と最終準位を復元しよう。",
   "遷移 (eV)", [[1,"−1 → −3"],[2,"−3 → −6.1"],[3,"−0.5 → −2"],[4,"−1.2 → −3.7"],[5,"−2 → −6"]], "λ (nm)", n=>1240/[0,2,3.1,1.5,2.5,4][n],
-  "初めの値から終わりを引く。両方低い準位でも差が小さい場合がある。",
-  "光子はエネルギー差を運ぶ。波長はこの差に反比例し、片方の準位だけでは決まらない。");
+  "波長から光子のエネルギーを求め、出発点のエネルギーから引こう。2個目の光子のエネルギーはどの準位から引くかな？",
+  "放出光子は準位差に相当するエネルギーを持ち去る。連続放出では1段目の終点が2段目の始点になる。");
+kit.transfer("spectroscopy",3,v=>{
+  const target=[[689,477],[413,539],[443,729]][v];
+  const lines=([a,b])=>[1240/(-.5-a),b<a?1240/(a-b):null];
+  const tape=y=>19+24*(-y-.5);
+  return {
+    prompt:"原子が −0.5 eV から2段階で下がり、順に "+target[0]+"、"+target[1]+" nm の光を出した。両方の誤差が 2 nm 以内になるよう2つの準位を復元しよう。hc = 1240 eV·nm とする。",
+    axes:[{label:"中間準位（eV）",choices:scale(-40,-10,10),rail:true,start:20},
+      {label:"最終準位（eV）",choices:scale(-65,-20,10),rail:true,start:25}],
+    action:"フィルムを露光",
+    judge(s){
+      const [first,second]=lines(s);
+      if(!second)return [false,"2回目の発光にはもっと低い最終準位が必要だ。"];
+      const one=Math.abs(first-target[0])<=2,ok=one&&Math.abs(second-target[1])<=2;
+      return [ok,fmt(first)+" → "+fmt(second)+" nm。"+
+        (ok?"両方の線がフィルムの目印に重なった。":!one?"1本目の線で中間準位を探そう。波長が短いほど準位差は大きい。":"1本目は合っている。中間準位を保ち、最終準位だけを動かそう。")];
+    },
+    gesture:"左の青と金の点を上下させ、フィルムの白い印に合わせよう。",
+    aim(x,y){
+      if(x>=270)return null;
+      return x<132?[0,stop((tape(-4)-y)/2.4,31)]:[1,stop((tape(-6.5)-y)/2.4,46)];
+    },
+    draw({L,R,A,C,W,ink,bg,steel,blue,gold,mint,violet,red,dim},s,tested){
+      const y=tape(s[0]),z=tape(s[1]),photo=lines(s);
+      L(68,19,195,19,ink,3);W(232,19,"−0.5",ink,17);
+      for(let i=0;i<2;i++){
+        const h=i?z:y,c=i?gold:blue;
+        L(68,h,195,h,c,3);
+        C(i?195:68,h,8,bg,c,3);
+        W(i?232:33,h,s[i],c,18);
+      }
+      A(107,19,107,y,blue,2.5);
+      if(z>y)A(161,y,161,z,gold,2.5);
+      W(131,183,"E (eV)",dim,17);
+      L(270,13,270,187,steel,2);
+      const px=lambda=>298+154*(lambda-350)/450;
+      for(let i=0;i<2;i++){
+        const h=53+76*i,lam=photo[i],t=target[i];
+        W(374,h-32,"λ"+(i?"₂":"₁")+"  "+t+" nm",i?gold:blue,17);
+        R(291,h-17,168,39,bg,steel,6);
+        L(px(t),h-17,px(t),h+22,ink,1.8,true);
+        if(tested){
+          if(!lam)W(375,h,"×",red,18);
+          else if(lam<350)A(334,h,297,h,violet);
+          else if(lam>800)A(417,h,454,h,red);
+          else L(px(lam),h-11,px(lam),h+16,lam<450?violet:lam<495?blue:lam<565?mint:lam<620?gold:red,5);
+        }
+      }
+      W(375,179,"350 – 800 nm",dim,16);
+    }
+  };
+});
 
 R("solar-cell", "基地の一日分の発電を確保",
   "一枚 0.5 m²、効率 20% のパネル。1000 W/m² 相当の日照時間で一日の発電量を見積もる。",
@@ -467,12 +853,55 @@ R("atom-structure", "イオンの搭乗券",
   "まず電子数と陽子数をそろえ、一個電子を加えよう。",
   "陽子数から電子数を引いた値が Q/e。電子を増減しても元素は変わらない。");
 
-S("bohr-hydrogen", "水素原子の光子の収支",
-  "水素原子の準位は −13.6/n² eV。各カードは一回の下向き遷移を示す。",
-  "光子一個のエネルギーが小さい順に遷移を並べる。",
+S("bohr-hydrogen", "3個の光子の通過条件",
+  "水素のエネルギー準位 −13.6/n² eV を使って発光を比べよう。下がる段数が同じとき、基底状態に近いほど光子のエネルギーはどう変わるかな？",
+  "励起した水素原子が経由する2つの準位を選び、3個の光子をすべて検出器に届けよう。",
   "nᵢ → n𝒻", [[1,"3 → 2"],[2,"6 → 3"],[3,"2 → 1"],[4,"4 → 2"],[5,"5 → 4"]], "E (eV)", k=>13.6*[0,1/4-1/9,1/9-1/36,1-1/4,1/4-1/16,1/16-1/25][k],
-  "飛び越える段数よりも、終点が基底状態に近いかを確かめよう。",
-  "高い準位ほど間隔は狭い。2 から 1 への一段で、6 から 3 より大きなエネルギーを放出する。");
+  "最後の遷移を確かめよう。基底状態から遠い準位から落ちるほど光子のエネルギーは高い。最初の2段も検出範囲に入るかな？",
+  "始点と終点が決まれば放出される総エネルギーは一定。途中の準位を変えると、同じ総量を異なる周波数帯に振り分けられる。");
+kit.transfer("bohr-hydrogen",3,v=>{
+  const [lo,hi,edge,required]=[[.8,11,1,0],[.4,12.5,1,2],[.1,13,.4,2]][v];
+  const photon=(a,b)=>13.6*(1/b**2-1/a**2);
+  const energies=([a,b])=>[photon(6,a),photon(a,b),photon(b,1)];
+  const pass=e=>e>=lo&&e<=hi;
+  return {
+    prompt:"6 → A → B → 1 と順に下がる。3個の光子はそれぞれ "+lo+"～"+hi+" eV の範囲で、 "+edge+" eV 未満の光子はちょうど "+required+" 個。",
+    axes:[{label:"A（最初の準位）",choices:[2,3,4,5],start:3},{label:"B（次の準位）",choices:[2,3,4,5],start:0}],
+    action:"光子を検出",
+    judge(s){
+      if(s[0]<=s[1])return [false,"次の光子を出すには B を A より低くしよう。"];
+      const e=energies(s),n=e.filter(x=>x<edge).length,ok=e.every(pass)&&n===required;
+      return [ok,e.map(fmt).join(" / ")+" eV。"+(!e.every(pass)?"検出範囲外の光子がある。赤い値を確かめよう。":ok?"3個とも条件を満たした。":"低エネルギーの条件に合う光子は "+n+" 個。")];
+    },
+    gesture:"2つの円の中心から外側へ動かし、第2〜第5準位を選ぼう。",
+    aim(x,y){
+      const i=x>240?1:0,r=Math.hypot(x-106-i*268,y-85);
+      if(r>89)return null;
+      return [i,stop((r-16)/14,4)];
+    },
+    draw({L,P,C,R,W,A,mint,gold,red,dim,bg,steel,ink},s,tested){
+      const e=energies(s);
+      for(let i=0;i<2;i++){
+        const x=106+i*268,c=i?gold:mint;
+        W(x,14,(i?"B":"A")+"   n = "+s[i],c,18);
+        C(x,85,6,red);
+        for(let k=0;k<4;k++){
+          const active=k+2===s[i],r=16+14*k;
+          C(x,85,r,"none",active?c:steel,active?3:1.5);
+          if(active)C(x+r,85,6,c);
+        }
+      }
+      W(240,56,s[0]+" → "+s[1],ink,19);
+      A(194,85,286,85,s[0]>s[1]?ink:red,3);
+      W(240,121,"eV",dim,17);
+      for(let i=0;i<3;i++){
+        const x=90+150*i,on=tested&&e[i]>0;
+        R(x-69,155,138,37,bg,on?pass(e[i])?mint:red:steel,7);
+        W(x,173,on?fmt(e[i]):tested?"×":"?",on?pass(e[i])?e[i]<edge?gold:mint:red:dim,19);
+      }
+    }
+  };
+});
 
 D("matter-wave", "電子縞の撮影室",
   "静止から加速した電子を間隔 0.2 μm の二重スリットへ送る。近軸の縞間隔は約 λL/d、λ は 1.227/√V nm。",
@@ -488,12 +917,57 @@ B("x-ray-tube", "ずれたスペクトル目盛",
   "一個の電子が全運動エネルギーを一個の光子に渡す極限を使う。理想の pm 値は 1240 を kV 値で割る。",
   "測定値から理論値を引くと差は一定になる。ゼロ点がずれると表示は電圧に厳密には反比例しない。");
 
-S("mass-energy", "天びんに現れない蓄積エネルギー",
-  "閉じた容器がエネルギーを蓄え、再び静止する。c = 3×10⁸ m/s とし、蓄積量を静止質量の増分に換算する。",
-  "増加した質量の小さい順に容器を並べる。",
+S("mass-energy", "熱の出入りと質量の収支",
+  "エネルギーを吸収した容器は再び静止する。異なる単位の蓄積エネルギーを静止質量の増加に換算しよう。c = 3×10⁸ m/s とする。",
+  "容器にエネルギーを蓄えた後、外部と交換する。向きと時間を決め、最終的な質量変化を指定通りにしよう。",
   "蓄積量", [[1,"2 Wh"],[2,"4.5 kJ"],[3,"3 W × 20 min"],[4,"0.01 MJ"],[5,"8 W × 10 min"]], "Δm (pg)", n=>[0,2*3600,4500,3*1200,10000,8*600][n]/90,
-  "1 Wh は 3600 J、1 pg は 10⁻¹⁵ kg に等しい。",
-  "静止質量の増加は Δm = ΔE/c²。この光速の近似では 90 J を蓄えても増加は 1 pg にすぎない。");
+  "最初の容器を基準にしよう。1 Wh は 3600 J、90 J 増えると約 1 pg 重くなる。外へ熱が出るときは足す？ 引く？",
+  "静止質量の変化には正味のエネルギー変化が表れる。元からあった熱エネルギーも放出できるため、最終的な静止質量は蓄える前より小さくなることもある。");
+kit.transfer("mass-energy",3,v=>{
+  const [stash,power,target]=[[1.5,6,40],[2,5,100],[1,8,-8]][v];
+  const total=([sign,time])=>stash*3600+sign*power*time*60;
+  return {
+    prompt:"十分な熱エネルギーを持つ容器がまず "+stash+" Wh 吸収し、次に "+power+" W で熱交換する。吸収前を基準に静止質量の変化を次の値に合わせよう "+signed(target)+" pg。",
+    axes:[{label:"容器の熱の出入り",choices:[[1,"吸熱"],[-1,"放熱"]]},{label:"経過時間（min）",choices:scale(1,20),rail:true,start:9}],
+    action:"質量を計算",
+    judge(s){
+      const joules=total(s),pg=joules/90,ok=pg===target;
+      const direction=Math.sign(target-stash*40);
+      return [ok,"ΔE = "+signed(joules)+" J，Δm = "+signed(pg)+" pg。"+
+        (ok?"正味のエネルギー変化が質量差と一致した。":s[0]!==direction?"吸熱と放熱のどちらが必要か確かめよう。":(pg-target)*direction>0?"交換した熱量が多すぎる。":"熱の交換量をもう少し増やそう。")];
+    },
+    gesture:"矢印で熱の向きを選び、下のタイマーを動かそう。",
+    aim(x,y){
+      if(y>=137)return [1,stop((x-50)/20,20)];
+      return x>=14&&x<=118?[0,y<72?0:1]:null;
+    },
+    draw({L,W,A,R,P,C,mint,gold,bg,dim,ink,steel,blue},s,tested){
+      const [sign,time]=s,pg=total(s)/90,tilt=tested?Math.max(-17,Math.min(17,pg/6)):0;
+      for(let i=0;i<2;i++){
+        const y=41+56*i,on=sign===1-2*i,c=on?(i?blue:gold):dim;
+        R(14,y-21,99,42,bg,on?c:steel,8);
+        A(i?97:30,y,i?30:97,y,c,4);
+      }
+      R(126,24,107,98,steel,ink,10);
+      R(134,34,91,78,bg);
+      W(180,56,stash+" Wh",gold,18);
+      W(180,89,signed(sign*power)+" W",sign>0?gold:blue,17);
+      P([[353,53],[338,121],[368,121]],steel,2,steel,true);
+      L(270,53-tilt,436,53+tilt,ink,4);C(353,53,6,gold);
+      for(const side of [-1,1]){
+        const x=353+83*side,y=53+tilt*side;
+        L(x,y,x,y+20,dim,2);
+        R(x-28,y+20,56,29,bg,side<0?dim:mint,5);
+        W(x,y+35,side<0?"m₀":"m",ink,18);
+      }
+      W(353,15,tested?"Δm = "+signed(pg)+" pg":"Δm = ?",mint,18);
+      L(50,155,430,155,steel,6);
+      for(let i=1;i<=20;i++)L(30+20*i,148,30+20*i,162,dim,1.5);
+      R(20+20*time,144,20,22,gold);
+      W(240,183,time+" min",ink,18);
+    }
+  };
+});
 
 T("nuclear-chain-reaction", "世代リレーの分かれ目",
   "連鎖反応を抽象的な分岐模型で表す。最初の 100 事象から始め、各世代の平均増倍率 k は一定。",
@@ -502,4 +976,4 @@ T("nuclear-chain-reaction", "世代リレーの分かれ目",
   "一世代の増加が小さくても、五回掛け合わせた値が全倍率になる。",
   "二倍を超える条件は k⁵ > 2。ここでの値は多数の試行の平均で、一回の過程は途切れることもある。");
 
-})(window.ProbeLab.register);
+})(window.ProbeLab);

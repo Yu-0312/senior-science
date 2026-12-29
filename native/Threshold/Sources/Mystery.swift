@@ -4,9 +4,27 @@ import Foundation
 /// A positive result supplies a lower bound on the cutoff (inclusive).
 /// A negative result supplies an upper bound (exclusive).
 struct Mystery {
+    // A prediction belongs to exactly one lamp setting. It must never depend
+    // on the hidden plate or be counted as a detector reading.
+    enum Prediction: String, CaseIterable {
+        case escape = "Escape", stay = "Stay bound"
+        func implication(at nm: Int) -> String {
+            self == .escape ? "λ₀ ≥ \(nm) nm" : "λ₀ < \(nm) nm"
+        }
+        func spoken(at nm: Int) -> String {
+            self == .escape ? "The cutoff would be at least \(nm) nanometers." :
+                "The cutoff would be below \(nm) nanometers."
+        }
+    }
     struct Reading: Equatable, Identifiable {
         let nm: Int
         let emitted: Bool
+        let prediction: Prediction?
+        var matches: Bool? { prediction.map { ($0 == .escape) == emitted } }
+        var review: String? {
+            guard let prediction, let matches else { return nil }
+            return "Predicted \(prediction.rawValue.lowercased()) · " + (matches ? "Matched" : "Surprise")
+        }
         var id: Int { nm }
         var outcome: String { emitted ? "Escaped" : "Stayed" }
         var fullText: String { "\(nm) nm · " + (emitted ? "Electrons escaped" : "No emission") }
@@ -19,6 +37,7 @@ struct Mystery {
     private(set) var setting = 470
     private(set) var guess: Metal?
     private(set) var hintUsed = false
+    private(set) var prediction: Prediction?
 
     init(sample: Metal = Metal.allCases.randomElement() ?? .magnesium) {
         self.sample = sample
@@ -74,20 +93,42 @@ struct Mystery {
         }
         if canIdentify { return "Which sample’s cutoff falls inside your measured range?" }
         if readings.isEmpty { return "Fire a pulse. A shorter wavelength gives each photon more energy." }
+        if current == nil {
+            if let yes = longestYes, setting < yes {
+                return "\(yes) nm already released electrons. Test a longer wave to narrow the range."
+            }
+            if let no = shortestNo, setting > no {
+                return "\(no) nm kept electrons bound. Test a shorter wave to narrow the range."
+            }
+            if let no = shortestNo, longestYes == nil {
+                return "\(no) nm kept electrons bound. Will this shorter wave free them?"
+            }
+            if let yes = longestYes, shortestNo == nil {
+                return "Electrons escaped at \(yes) nm. Will they escape at this longer wavelength?"
+            }
+            return "This setting falls inside your range. Which limit will move?"
+        }
         if longestYes == nil { return "No electrons escaped. Try a shorter wavelength to find one that works." }
         if shortestNo == nil { return "Electrons escaped. Try a longer wavelength until they stay bound." }
         return "Test between your two closest opposite outcomes. Narrow the gap to 15 nm or less."
     }
     mutating func tune(_ nm: Int) {
         let bounded = max(Self.limits.lowerBound, min(Self.limits.upperBound, nm))
-        setting = Int((Double(bounded) / Double(Self.step)).rounded()) * Self.step
+        let next = Int((Double(bounded) / Double(Self.step)).rounded()) * Self.step
+        if next != setting { prediction = nil }
+        setting = next
+    }
+    mutating func predict(_ outcome: Prediction) {
+        guard !canIdentify, current == nil else { return }
+        prediction = prediction == outcome ? nil : outcome
     }
     mutating func suggest() {
         if let nextSetting { tune(nextSetting); hintUsed = true }
     }
     @discardableResult mutating func measure() -> Bool {
         guard !canIdentify, current == nil else { return false }
-        readings.append(Reading(nm: setting, emitted: beam.emits))
+        readings.append(Reading(nm: setting, emitted: beam.emits, prediction: prediction))
+        prediction = nil
         return true
     }
     mutating func identify(_ candidate: Metal) {
@@ -137,6 +178,7 @@ struct Mystery {
                      "Pulses: \(readings.count) · Midpoint hint: \(hintUsed ? "used" : "unused")"]
         for shot in snapshots {
             lines.append("\(shot.index). \(shot.reading.fullText) · \(shot.change)")
+            if let review = shot.reading.review { lines.append("   " + review) }
         }
         lines.append(spokenRange)
         if let energyBounds { lines.append("Work function: " + energyBounds) }

@@ -1,6 +1,9 @@
 /* 自學的分步探索。控制台仍留在原位供模型驅動，畫面一次只呈現一個操作。 */
 .lab-sim.is-path.is-exploring :is(.path-tools, .path-more, .sim-caption, .path-side > .sim-transport, .path-side > .sim-control-deck, .sim-handle-hint) { display: none; }
 .lab-sim.is-exploring .sim-canvas-wrap { pointer-events: none; }
+.lab-sim.is-path.is-exploring :is(.path-grip-hint, .path-orbit-hint) { display: none !important; }
+/* 等待套用條件時，儀器仍給出目前值，但不要把它當成本次待記錄的數字。 */
+.lab-sim.is-exploring:has(.explore-conditions > .explore-plan) .sim-readouts .readout.is-key :is(.readout-value, .readout-label) { color: var(--text); }
 .explore-panel, .explore-task { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
 .explore-panel [hidden], .explore-panel .explore-status:empty { display: none; }
 .explore-panel :is(p, .path-title) { margin: 0; }
@@ -15,7 +18,51 @@
 .explore-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .explore-conditions { border-block: 1px solid var(--border-soft); padding: 12px 0; }
 .explore-conditions .explore-target { font-weight: 750; margin-bottom: 10px; }
-.explore-panel .btn { min-height: 48px; width: 100%; font-size: 16px; }
+.explore-panel .btn { min-height: 48px; width: 100%; font-size: 16px; white-space: normal; }
+.explore-actions .explore-pick.btn-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.explore-plan { font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+.explore-same { color: var(--text-dim); font-weight: 600; }
+.explore-settings { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.explore-settings :is(th, td) { text-align: end; vertical-align: middle; padding: 5px 3px; }
+.explore-settings th { font-weight: 600; }
+.explore-settings th:first-child { width: 38%; padding-inline-start: 0; text-align: start; }
+.explore-settings :is(th, td):last-child { width: 34%; padding-inline: 20px 0; font-weight: 750; position: relative; }
+.explore-settings thead, .explore-settings td:nth-child(2) { color: var(--text-dim); }
+.explore-settings tbody tr { border-top: 1px solid var(--border-soft); }
+.explore-settings td:nth-child(2) { padding-inline-end: 5px; }
+.explore-settings td:last-child::before {
+  content: "→"; position: absolute; inset-inline-start: 5%; top: 50%; transform: translateY(-50%); color: var(--text-dim);
+}
+.explore-settings :last-child:is(td, th) { color: var(--accent); }
+.explore-applied > summary { min-height: 44px; line-height: 1.5; font-size: 14px; }
+.explore-applied > summary::marker { color: var(--accent); }
+.explore-applied[open] { border-bottom: 1px solid var(--border-soft); }
+
+/* 游標的整欄都是點按區。曲線和刻度用同一個座標系，文字則跟隨裝置字級。 */
+.explore-ruler { padding: 8px 0; font-variant-numeric: tabular-nums; background: var(--panel-2); border-radius: 12px; margin-bottom: 10px; }
+.explore-profile { position: relative; height: 80px; }
+.explore-profile svg { display: block; width: 100%; height: 100%; fill: none; }
+.explore-tick { stroke: var(--border); stroke-dasharray: 3 3; }
+.explore-curve { stroke-width: 2.2; stroke: var(--accent); }
+.explore-bracket { stroke-width: 2.4; stroke: var(--text); }
+.explore-axis, .explore-axis-title { text-align: center; color: var(--text-dim); font-size: 14px; }
+.explore-axis { display: grid; grid-template-columns: repeat(5,1fr); }
+.explore-peak {
+  position: absolute; top: 0; transform: translateX(-50%); height: 100%; padding: 0; border: none; border-radius: 8px;
+  background: transparent; cursor: pointer; color: var(--accent); touch-action: manipulation;
+}
+.explore-peak::before {
+  content: ""; position: absolute; box-sizing: border-box; left: 50%; top: var(--peak-y); transform: translate(-50%, -50%);
+  width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; background: var(--panel-2);
+}
+.explore-peak[aria-pressed="true"]::before {
+  width: 16px; height: 16px; border: 3px double var(--panel-2); outline: 2px solid var(--text); background: var(--text);
+}
+.explore-panel .explore-peak:focus-visible { outline-offset: -2px; }
+.explore-panel .explore-span { text-align: center; margin-top: 4px; padding-inline: 8px; font-size: 14px; font-weight: 650; }
+@media (hover: hover) {
+  .explore-peak:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}
 .explore-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .explore-table :is(td, th) { text-align: end; padding: 6px 4px; }
 .explore-table th { font-weight: 550; color: var(--text-dim); }
@@ -64,6 +111,9 @@
 .explore-filter { display: flex; align-items: center; gap: 5px; min-height: 44px; color: var(--text); cursor: pointer; }
 .explore-filter input { margin: 0; width: 17px; height: 17px; accent-color: var(--accent); }
 .explore-variable { font-weight: 700; padding: 4px; }
+.explore-focus { margin-bottom: 10px; }
+.explore-focus p { font-weight: 750; font-size: 1rem; line-height: 1.55; text-wrap: pretty; color: var(--text); }
+.explore-focus [hidden] { display: none; }
 .explore-setting, .explore-sample-warning { margin-bottom: 6px; color: var(--text-dim); }
 .explore-evidence-data .explore-table thead { background: var(--panel-2); }
 .explore-evidence-data .explore-table thead th { font-weight: 750; }
@@ -81,8 +131,14 @@
 @media (forced-colors: active) {
   .explore-replay[aria-pressed="true"] { border: 2px solid Highlight; }
   .explore-evidence-data .is-changed { text-decoration: underline; }
+  .explore-curve, .explore-tick { stroke: CanvasText; }
+  .explore-bracket { stroke: Highlight; }
+  .explore-peak[aria-pressed="true"]::before { outline: 2px solid Highlight; }
 }
 @media (max-width: 500px) {
+  .lab-sim.is-path.is-exploring .sim-readouts:has(> .readout:nth-child(4):last-child) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px;
+  }
   .explore-panel, .explore-task { gap: 9px; }
   .explore-pick { padding-inline: 4px; font-size: 14px; }
   .explore-track button { min-height: 44px; }

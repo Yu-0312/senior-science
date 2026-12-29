@@ -4,17 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>チャレンジ版 · 物理実験室</title>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://senior-science.vercel.app/ja/duo/">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:image" content="https://senior-science.vercel.app/ja/icons/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="description" content="物理実験室のチャレンジ版：実験 1 つが 1 ステージです。まず予想し、実験を目標の値に合わせ、データを読み、場面の問題を解きます。まちがえた問題は正解するまでもう一度出ます。" />
   <meta property="og:title" content="物理 Duo · 実験 1 つが 1 ステージ" />
   <meta property="og:description" content="予想して、実験を動かして、データを読んで、場面の問題を解く。中学から高校までの物理を、その場で操作しながら学べます。" />
   <meta name="theme-color" content="#58cc02" />
-  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261228-1921" />
+  <link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261229-1832" />
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="../css/formula.css?v=20261228-1921" />
-  <link rel="stylesheet" href="duo.css?v=20261228-1921" />
+  <link rel="stylesheet" href="../css/formula.css?v=20261229-1832" />
+  <link rel="stylesheet" href="duo.css?v=20261229-1832" />
+  <link rel="stylesheet" href="../css/workspace.css?v=20261229-1832" />
 </head>
 <body>
   <header class="top">
@@ -41,6 +49,7 @@
     <section class="view" id="view-map" aria-label="学習マップ">
       <h1 class="sr-only">物理 Duo チャレンジ版：学習マップ</h1>
       <div class="continue-card" id="continue-card"></div>
+      <div id="bench-progress" class="bench-progress" hidden></div>
       <div class="finder">
         <label class="find-text">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
@@ -49,6 +58,7 @@
         <select id="level-filter" aria-label="ステージを絞り込む">
           <option value="">すべて</option><option value="active">挑戦中</option>
           <option value="new">未クリア</option><option value="improve">星3つ未満</option><option value="done">クリア済み</option>
+          <option value="building">実習中</option><option value="built">実習済み</option>
         </select>
       </div>
       <div id="matched" hidden></div>
@@ -109,18 +119,20 @@
     </footer>
   </section>
 
-  <script src="../js/site-config.js?v=20261228-1921"></script>
-  <script src="../js/safe.js?v=20261228-1921"></script>
-  <script src="../js/formula.js?v=20261228-1921"></script>
-  <script src="../js/curriculum.js?v=20261228-1921"></script>
-  <script src="../js/advanced-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/extension-registry.js?v=20261228-1921"></script>
-  <script src="../js/open-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/school-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/exam-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/question-bank.js?v=20261228-1921"></script>
-  <script src="../js/duo-progress.js?v=20261228-1921"></script>
-  <script src="duo.js?v=20261228-1921"></script>
+  <script src="../js/site-config.js?v=20261229-1832"></script>
+  <script src="../js/missions/instruments.js?v=20261229-1832"></script>
+  <script src="../js/workspace.js?v=20261229-1832"></script>
+  <script src="../js/safe.js?v=20261229-1832"></script>
+  <script src="../js/formula.js?v=20261229-1832"></script>
+  <script src="../js/curriculum.js?v=20261229-1832"></script>
+  <script src="../js/advanced-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/extension-registry.js?v=20261229-1832"></script>
+  <script src="../js/open-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/school-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/exam-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/question-bank.js?v=20261229-1832"></script>
+  <script src="../js/duo-progress.js?v=20261229-1832"></script>
+  <script src="duo.js?v=20261229-1832"></script>
 </body>
 </html>

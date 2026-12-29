@@ -20,9 +20,10 @@ const list = a => a.slice(0, 5).join("、") + (a.length > 5 ? "…共 " + a.leng
 /* 一個實驗的遙控器：按按鈕、拉滑桿、換選單、讓時間往前走、讀讀數 */
 let now = 1e6;
 const clock = window.performance.now, date = Date.now;
-function open(id) {
+function open(id, duo = false) {
   LAST = null;
   const root = document.createElement("div"); root.dataset = { simId: id };
+  if (duo) root.dataset.duoGuide = "1";
   const api = PL.get(id).build(root), ctx = LAST;
   const every = (n, out) => { (n.children || []).forEach(c => { out.push(c); every(c, out); }); return out; };
   const nodes = () => every(root, []), text = n => String(n.textContent || "").trim();
@@ -149,16 +150,25 @@ R.section("照著做法做一遍，答案和實驗台一致");
       return [c < a && Math.abs(x - 8) < 1 && Math.abs(y - 3.2) < 0.5 ? 1 : -1, "10 秒平均 " + x.toFixed(1) + "%，60 秒平均 " + y.toFixed(1) + "%"];
     }
   };
-  PL.ask.ids.forEach(id => {
-    const b = open(id), got = b.ask.got;
+  function verify(id, duo) {
+    const b = open(id, duo), got = b.ask.got;
     // 做的過程中每 0.3 秒問一次「做完了沒」，和自學版的輪詢一樣
     const run = b.run; let k = 0; b.run = (sec, each) => run(sec, () => { if (b.ask.run && ++k % 15 === 0) got(); if (each) each(); });
     let r; try { r = DO[id](b); } catch (e) { r = [-1, e.message]; }
     b.run(0.7);
     const done = !b.ask.run || got();
-    R.ok(r[0] === b.ask.ok && done, id + "：" + b.ask.a[b.ask.ok] + (done ? "" : "（照著做完沒有公布答案）"), r[1]);
+    if (duo) {
+      const rows = b.ask.trial().rows;
+      const complete = rows?.length >= 2 && rows.every(row => row.length === 2 && row[0] && row[1] && row[1] !== "—");
+      if (complete) rows[0][1] = "changed";
+      R.ok(done && complete && b.ask.trial().rows[0][1] !== "changed", id + " 取得獨立的實驗紀錄");
+    } else R.ok(r[0] === b.ask.ok && done, id + "：" + b.ask.a[b.ask.ok] + (done ? "" : "（照著做完沒有公布答案）"), r[1]);
     b.stop();
-  });
+    return !!b.ask.run;
+  }
+  const trials = PL.ask.ids.filter(id => verify(id, false));
+  R.section("Duo 自訂操作題使用本次實測的比較資料");
+  trials.forEach(id => verify(id, true));
   window.performance.now = clock; Date.now = date;
 }
 

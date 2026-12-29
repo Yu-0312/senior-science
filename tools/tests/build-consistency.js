@@ -86,7 +86,7 @@ console.log("\n=== 社群分享預覽圖（og:image） ===");
    */
   const siteUrl = (cfg.match(/siteUrl:\s*"([^"]+)"/) || [])[1] || "";
   ok(fs.existsSync("icons/og-card.png"), "icons/og-card.png 存在");
-  const pages = ["index.html", "lab.html", "licensing.html", "experiments.html"]
+  const pages = ["index.html", "lab.html", "licensing.html", "experiments.html", "missions.html", "lessons.html", "duo/index.html"]
     .concat(fs.readdirSync("p").filter(f => f.endsWith(".html")).map(f => "p/" + f));
   const bad = pages.filter(f => {
     const html = fs.readFileSync(f, "utf8");

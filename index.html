@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261228-1921";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261229-1832";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261228-1921" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261228-1921" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261229-1832" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261229-1832" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,7 +76,8 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261228-1921" />
+  <link rel="stylesheet" href="css/style.css?v=20261229-1832" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261229-1832" />
 </head>
 
 <body>
@@ -96,21 +97,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <a class="brand" id="brand-home" href="#home" title="回首頁">
-        <span class="brand-logo" aria-hidden="true">
-          <!-- 與 PWA 圖示同一套語彙：實驗桌（黑白線稿，米色底由 CSS 提供） -->
-          <svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2.8 10.8h18.4"/>
-            <path d="M4.4 10.8v1.6h15.2v-1.6"/>
-            <path d="M5.8 12.4V19.2"/>
-            <path d="M18.2 12.4V19.2"/>
-            <path d="M5.8 16h12.4"/>
-            <path d="M10.1 10.8V8.1L8.35 10.8"/>
-            <path d="M11.7 10.8V8.1"/>
-            <path d="M9.65 8.1h1.2"/>
-            <path d="M14.2 10.8V9.0h3.2v1.8"/>
-            <path d="M17.4 9.45h0.95"/>
-          </svg>
-        </span>
+        <img class="brand-logo" src="icons/icon.svg?v=20261229-1832" width="40" height="40" alt="">
         <span class="brand-text">
           <span class="brand-name">物理實驗室</span>
           <span class="sub">台灣中學互動物理</span>
@@ -123,6 +110,7 @@
       </button>
       <nav class="topnav" aria-label="網站導覽">
         <a href="experiments.html">全部實驗</a>
+        <a href="missions.html">立體專題</a>
         <a href="duo/">關卡挑戰</a>
         <a href="lab.html">自訂實驗室</a>
       </nav>
@@ -159,80 +147,129 @@
       <main class="main" id="main-content" tabindex="-1">
         <!-- 首頁 -->
         <section id="home-view">
-          <!--
-            首頁英雄區
-            左：標題、主要動作；右：一個「真的在動」的單擺標本。擺錘下方的記錄紙把 x(t) 畫成正弦，
-            週期 2.0 s 對應 L = 1.00 m，和標註的公式一致，不是裝飾性的假動畫。
-            整個標本純 SVG＋CSS，不吃 JS，也遵守「減少動態效果」設定。
-          -->
+          <!-- The interactive swing uses the same small-angle model as the first reading. -->
           <div class="hero">
             <div class="hero-copy">
-              <div class="hero-badge"><span class="hero-badge-mark" aria-hidden="true"></span>依教育部 108 課綱設計 · 全繁體原創</div>
+              <div class="hero-badge"><span class="hero-badge-mark" aria-hidden="true"></span>108 課綱 · 國中自然與高中物理</div>
               <h1 class="hero-title"><span class="hero-line">課本上的物理，</span><span class="hero-line">自己<em>動手</em>做一次</span></h1>
-              <p class="hero-sub">12 個模組、<span id="hero-exp-count">0</span> 個實驗，從國中自然一路做到高中物理，有些還延伸到大學。每個實驗都能直接調參數看結果，也附碼錶、量角器和可以印的學習單。</p>
-              <div class="hero-actions">
-                <a class="btn-hero" id="hero-resume" href="#home" hidden><span class="btn-hero-k">繼續上次</span><span class="btn-hero-v" id="hero-resume-title">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-                <a class="btn-hero" id="hero-start" href="#home">從第一個實驗開始<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-                <button class="btn-hero ghost" id="hero-browse" type="button">看課程目錄<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-                <a class="hero-review" id="hero-hw" href="#hw" hidden></a>
-                <button class="hero-review" id="hero-review" type="button" hidden></button>
-              </div>
-              <dl class="hero-stats">
-                <div><dt class="hstat-l">學習模組</dt><dd class="hstat-n" id="stat-mod">0</dd></div>
-                <div><dt class="hstat-l">互動實驗</dt><dd class="hstat-n" id="stat-exp">0</dd></div>
-                <div><dt class="hstat-l">我做過的</dt><dd class="hstat-n" id="stat-done">0</dd></div>
-              </dl>
+              <p class="hero-sub">12 個模組、<span id="hero-exp-count">0</span> 個互動實驗。從國中到高中，先猜結果、親手量測，再用證據解釋。</p>
             </div>
-
-            <figure class="hero-specimen">
-              <div class="specimen-head" aria-hidden="true">
-                <span class="specimen-live"><i></i>LIVE</span>
-                <span>FIG. 01 · 單擺</span>
+            <figure class="hero-specimen" id="swing-bench">
+              <div class="swing-top">
+                <a class="specimen-link" href="#pendulum?step=try&amp;s=0~1_2~15"><span class="fig-no">試玩</span>繼續做單擺 ↗</a>
+                <button id="swing-pause" type="button">暫停</button>
               </div>
-              <svg class="specimen-svg" viewBox="0 0 400 360" role="img" aria-labelledby="specimen-cap">
+              <svg class="specimen-svg" viewBox="0 0 520 322" role="img" aria-label="調整擺長，觀察擺錘來回的時間">
                 <defs>
-                  <linearGradient id="trace-fade" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#fff" stop-opacity="1"/>
-                    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+                  <linearGradient id="ss-steel">
+                    <stop stop-color="#3a536b"/><stop offset=".18" stop-color="#8ca6b7"/>
+                    <stop offset=".32" stop-color="#e8f2ff"/><stop offset=".52" stop-color="#91acbd"/>
+                    <stop offset=".86" stop-color="#415367"/><stop offset="1" stop-color="#7089a3"/>
                   </linearGradient>
-                  <mask id="trace-mask"><rect x="40" y="236" width="320" height="124" fill="url(#trace-fade)"/></mask>
-                  <clipPath id="trace-clip"><rect x="40" y="236" width="320" height="124"/></clipPath>
+                  <linearGradient id="ss-rod" x2="0%" y2="100%">
+                    <stop stop-color="#495769"/><stop offset=".18" stop-color="#c1d3e3"/><stop offset=".32" stop-color="#f0f7ff"/>
+                    <stop offset=".46" stop-color="#a7bece"/><stop offset=".83" stop-color="#506477"/><stop offset="1" stop-color="#8298a9"/>
+                  </linearGradient>
+                  <linearGradient id="ss-copper">
+                    <stop stop-color="#70421b"/><stop offset=".19" stop-color="#d99239"/><stop offset=".33" stop-color="#ffe4a1"/>
+                    <stop offset=".54" stop-color="#f8ba56"/><stop offset=".93" stop-color="#96541b"/><stop offset="1" stop-color="#ffd47b"/>
+                  </linearGradient>
+                  <linearGradient id="ss-rail" x2="18%" y2="94%">
+                    <stop stop-color="#668599"/><stop offset=".55" stop-color="#344d64"/><stop offset="1" stop-color="#202f42"/>
+                  </linearGradient>
+                  <radialGradient id="ss-orb" cx="34%" cy="24%" r="83%">
+                    <stop stop-color="#fff6ca"/><stop offset=".12" stop-color="#ffe5a1"/><stop offset=".4" stop-color="#ebb05a"/>
+                    <stop offset=".76" stop-color="#985019"/><stop offset=".9" stop-color="#724318"/><stop offset="1" stop-color="#ffc875"/>
+                  </radialGradient>
+                  <radialGradient id="ss-shade">
+                    <stop stop-color="#04101d" stop-opacity=".92"/><stop offset="1" stop-color="#081d2c" stop-opacity="0"/>
+                  </radialGradient>
+                  <pattern id="ss-mm" width="12" height="14" patternUnits="userSpaceOnUse">
+                    <path stroke="#cae0e8" d="M1 0v8M7 0v4"/>
+                  </pattern>
+                  <g id="ss-screw">
+                    <circle r="6" fill="#132839"/><circle r="5" fill="url(#ss-rod)"/>
+                    <path stroke="#294456" stroke-width="1.4" d="M-3 2L3-2"/>
+                  </g>
                 </defs>
-                <!-- 天花板與懸點 -->
-                <g class="sp-ceiling">
-                  <path d="M128 40h144"/>
-                  <path d="M136 40l-8-10M152 40l-8-10M168 40l-8-10M184 40l-8-10M200 40l-8-10M216 40l-8-10M232 40l-8-10M248 40l-8-10M264 40l-8-10M280 40l-8-10"/>
+                <!-- A machined rail and counterbored feet, in slight elevation. -->
+                <ellipse cx="258" cy="297" rx="237" ry="23" fill="url(#ss-shade)"/>
+                <path fill="#14212f" stroke="#7895ae" d="M34 276H478V292L470 297H42L34 292Z"/>
+                <path fill="url(#ss-rail)" stroke="#9bb2c1" d="M57 256H454L478 276H34Z"/>
+                <path stroke="#a8c5d8" stroke-width="1.6" d="M35 277H476"/>
+                <path fill="#0e2133" d="M58 297H108V303H58ZM403 297H453V303H403Z"/>
+                <rect x="146" y="280" width="266" height="13" fill="url(#ss-mm)"/>
+                <use href="#ss-screw" x="55" y="287"/><use href="#ss-screw" x="458" y="287"/>
+                <ellipse id="ss-shadow" cx="304" cy="268" rx="40" ry="9" fill="url(#ss-shade)"/>
+                <rect x="73" y="12" width="15" height="250" rx="4" fill="url(#ss-steel)" stroke="#456378"/>
+                <rect x="64" y="238" width="33" height="28" rx="4" fill="url(#ss-steel)"/>
+                <rect x="55" y="259" width="51" height="10" rx="2" fill="#365365" stroke="#7693a5"/>
+                <path stroke="#ffda8e" stroke-width="2" d="M65 242H96M65 247H96"/>
+                <rect x="56" y="32" width="274" height="12" rx="4" fill="url(#ss-rod)"/>
+                <rect x="65" y="24" width="31" height="28" rx="5" fill="url(#ss-copper)" stroke="#ca8b46"/>
+                <rect x="42" y="35" width="31" height="6" fill="url(#ss-rod)"/>
+                <rect x="39" y="28" width="8" height="20" rx="3" fill="url(#ss-steel)"/>
+                <use href="#ss-screw" x="81" y="38"/>
+                <g stroke="#95c1ca" stroke-width="1" fill="none" opacity=".78">
+                  <path d="M304 44V253" stroke-dasharray="4 5"/>
+                  <path id="ss-fan" d="M270 166L304 38L338 166" stroke-dasharray="4 5"/>
+                  <path id="ss-arc" d="M270 166Q304 175 338 166" stroke="#74efd0" stroke-width="2"/>
+                  <path id="ss-length" d="M343 38H430M343 170H430M423 38V170"/>
                 </g>
-                <!-- 鉛垂參考線與擺角 -->
-                <path class="sp-ref" d="M200 40V214"/>
-                <path class="sp-arc" d="M200 120 A80 80 0 0 0 170.03 114.17"/>
-                <text class="sp-label" x="160" y="106" text-anchor="end">θ₀ = 22°</text>
-                <!-- 擺：繞懸點擺動 -->
-                <g class="sp-swing">
-                  <path class="sp-rod" d="M200 40V200"/>
-                  <text class="sp-label sp-label-l" x="208" y="132">L</text>
-                  <circle class="sp-bob" cx="200" cy="200" r="15"/>
-                  <circle class="sp-bob-hi" cx="195" cy="195" r="4"/>
+                <text x="441" y="104" id="ss-ll" fill="#bbd2e0" font-size="18" font-style="italic">L</text>
+                <g id="ss-reference" fill="none" stroke="#d2c0ff" stroke-width="2.2" stroke-dasharray="6 4" pointer-events="none" visibility="hidden">
+                  <path d="M304 38V170"/><circle cx="304" cy="170" r="20" fill="#b99cff" fill-opacity=".22"/>
                 </g>
-                <circle class="sp-pivot" cx="200" cy="40" r="4.5"/>
-                <!-- 記錄紙：x(t) 正弦，向下捲動 -->
-                <path class="sp-axis" d="M40 236H360"/>
-                <text class="sp-label sp-label-axis" x="360" y="228" text-anchor="end">x</text>
-                <text class="sp-label sp-label-axis" x="44" y="354">t ↓</text>
-                <g clip-path="url(#trace-clip)" mask="url(#trace-mask)">
-                  <polyline class="sp-trace" points="140.0,156 140.7,158 142.9,160 146.5,162 151.5,164 157.6,166 164.7,168 172.8,170 181.5,172 190.6,174 200.0,176 209.4,178 218.5,180 227.2,182 235.3,184 242.4,186 248.5,188 253.5,190 257.1,192 259.3,194 260.0,196 259.3,198 257.1,200 253.5,202 248.5,204 242.4,206 235.3,208 227.2,210 218.5,212 209.4,214 200.0,216 190.6,218 181.5,220 172.8,222 164.7,224 157.6,226 151.5,228 146.5,230 142.9,232 140.7,234 140.0,236 140.7,238 142.9,240 146.5,242 151.5,244 157.6,246 164.7,248 172.8,250 181.5,252 190.6,254 200.0,256 209.4,258 218.5,260 227.2,262 235.3,264 242.4,266 248.5,268 253.5,270 257.1,272 259.3,274 260.0,276 259.3,278 257.1,280 253.5,282 248.5,284 242.4,286 235.3,288 227.2,290 218.5,292 209.4,294 200.0,296 190.6,298 181.5,300 172.8,302 164.7,304 157.6,306 151.5,308 146.5,310 142.9,312 140.7,314 140.0,316 140.7,318 142.9,320 146.5,322 151.5,324 157.6,326 164.7,328 172.8,330 181.5,332 190.6,334 200.0,336 209.4,338 218.5,340 227.2,342 235.3,344 242.4,346 248.5,348 253.5,350 257.1,352 259.3,354 260.0,356 259.3,358 257.1,360 253.5,362 248.5,364 242.4,366 235.3,368 227.2,370 218.5,372 209.4,374 200.0,376 190.6,378 181.5,380 172.8,382 164.7,384 157.6,386 151.5,388 146.5,390 142.9,392 140.7,394 140.0,396 140.7,398 142.9,400 146.5,402 151.5,404 157.6,406 164.7,408 172.8,410 181.5,412 190.6,414 200.0,416 209.4,418 218.5,420 227.2,422 235.3,424 242.4,426 248.5,428 253.5,430 257.1,432 259.3,434 260.0,436 259.3,438 257.1,440"/>
+                <g id="ss-arm" transform="rotate(-15 304 38)">
+                  <path id="ss-string" d="M304 38V170" stroke="#f8dc9c" stroke-width="2.1"/>
+                  <g id="ss-ball" transform="translate(304 170)">
+                    <rect x="-4" y="-24" width="8" height="12" rx="1" fill="url(#ss-copper)"/>
+                    <circle r="29" fill="transparent"/>
+                    <circle r="19.6" fill="url(#ss-orb)" stroke="#edbb75" stroke-width=".7"/>
+                    <ellipse cx="-6" cy="-9" rx="6.1" ry="3.7" fill="#fff7e1" opacity=".74" transform="rotate(-18 -6 -9)"/>
+                  </g>
                 </g>
-                <g class="sp-pen"><circle cx="200" cy="236" r="5"/></g>
+                <g transform="translate(304 38)">
+                  <circle r="16" fill="url(#ss-copper)" stroke="#ffd589"/>
+                  <circle r="12" fill="#1c3349"/><circle r="8" fill="url(#ss-steel)"/>
+                  <use href="#ss-screw"/>
+                </g>
+                <!-- The vertical trace is angular displacement over the preceding 3 s. -->
+                <g transform="translate(111 104)">
+                  <rect width="127" height="105" rx="10" fill="#0b1b2a" stroke="#638598"/>
+                  <path stroke="#264658" fill="none" d="M0 68H127M33 45V95M64 45V95M95 45V95"/>
+                  <text x="11" y="29" fill="#85f8d5" font-size="20">T</text>
+                  <text id="ss-period" x="114" y="30" fill="#f4fafc" text-anchor="end" font-size="21">2.01 s</text>
+                  <path d="M11 43H116" stroke="#264658"/>
+                  <path id="ss-reference-trace" fill="none" stroke="#ded0ff" stroke-width="2.2" stroke-dasharray="4 3"/>
+                  <path id="ss-trace" d="M11 68H116" fill="none" stroke="#63e2bd" stroke-width="2.3" stroke-linecap="round"/>
+                  <circle id="ss-tick" cx="116" cy="68" r="3.8" fill="#72f5cd"/>
+                </g>
               </svg>
-              <figcaption id="specimen-cap" class="specimen-cap">
-                <span class="specimen-formula">T = 2π√(L/g) ≈ 2.01 s<span class="specimen-dim">L = 1.00 m</span></span>
-                <a class="specimen-link" href="#pendulum">打開這個實驗<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <div class="swing-tune">
+                <label for="swing-length">擺長</label>
+                <input type="range" min="25" max="144" step="1" value="100" id="swing-length">
+                <output id="swing-value" for="swing-length">1.00 m</output>
+              </div>
+              <figcaption class="specimen-cap" id="specimen-cap">
+                <div class="specimen-ask">
+                  <span id="ss-question">上下拖動擺錘，來回一次要多久？</span>
+                  <span class="specimen-formula" id="ss-law">T ≈ 2π√(L/g)</span>
+                  <span id="ss-baseline" hidden></span>
+                </div>
+                <button id="swing-pin" type="button" aria-pressed="false">釘住對照</button>
               </figcaption>
             </figure>
-          </div>
 
+            <div class="hero-actions">
+              <a class="btn-hero" id="hero-resume" href="#home" hidden><span class="btn-hero-k">繼續上次</span><span class="btn-hero-v" id="hero-resume-title">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="btn-hero" id="hero-start" href="#home"><span class="btn-hero-v">開始自學</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="btn-hero ghost mission-portal" href="missions.html">立體專題館 ↗</a>
+              <a class="hero-review" id="hero-hw" href="#hw" hidden></a>
+              <button class="hero-review" id="hero-review" type="button" hidden></button>
+            </div>
           <section class="hero-entry" aria-labelledby="hero-modes-title">
-            <h2 class="hero-prompt" id="hero-modes-title">你想怎麼開始？ <a href="missions.html" class="mission-portal">專題任務 ↗</a></h2>
+            <h2 class="hero-prompt" id="hero-modes-title">選擇學習方式 <button class="catalog-jump" id="hero-browse" type="button">看課程目錄<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>
             <div class="hero-modes" role="group" aria-labelledby="hero-modes-title">
               <button class="hero-mode teacher" id="enter-teacher" type="button">
                 <span class="hero-mode-top">
@@ -243,7 +280,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
                 </span>
                 <span class="hero-mode-name">教師演示版</span>
-                <span class="hero-mode-desc">選好關鍵節點，排成清單，直接投影講解</span>
+                <span class="hero-mode-desc">選關鍵節點，投影講解</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>開始演示</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </button>
               <button class="hero-mode student" id="enter-student" type="button">
@@ -255,7 +292,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></svg>
                 </span>
                 <span class="hero-mode-name">自學完整版</span>
-                <span class="hero-mode-desc">先猜、動手、看懂、練習，一次只做一步</span>
+                <span class="hero-mode-desc">先預測，再一步步驗證</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>開始自學</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </button>
               <a class="hero-mode duo" id="enter-duo" href="duo/">
@@ -267,7 +304,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.2H22l-6 4.8 2.3 7L12 16.8 5.7 21l2.3-7-6-4.8h7.6z"/></svg>
                 </span>
                 <span class="hero-mode-name">關卡挑戰版</span>
-                <span class="hero-mode-desc">先預測、把實驗台調到目標值，再解數據題與情境題</span>
+                <span class="hero-mode-desc">解開情境題，達成目標</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>開始闖關</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </a>
               <a class="hero-mode lab" id="enter-lab" href="lab.html">
@@ -279,11 +316,13 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7 15h10"/></svg>
                 </span>
                 <span class="hero-mode-name">自訂實驗室</span>
-                <span class="hero-mode-desc">從器材盒拖器材出來自己搭：力學、電路、光學都會即時模擬</span>
+                <span class="hero-mode-desc">自己組裝力學、電路與光學器材</span>
                 <span class="hero-mode-go" aria-hidden="true"><span>開始動手</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
               </a>
             </div>
           </section>
+          </div>
+
 
           <!--
             課程目錄（2026-11 改版）
@@ -292,7 +331,14 @@
             現在合成一個目錄：左邊選模組，右邊列出那個模組的每一個實驗，都是可以直接開的連結。
           -->
           <section class="catalog" id="catalog" aria-labelledby="catalog-title" data-view="module">
-            <div class="section-label" id="catalog-title" data-sec="01">課程目錄</div>
+            <div class="catalog-lead">
+              <div class="section-label" id="catalog-title" data-sec="01">課程目錄</div>
+              <dl class="hero-stats">
+                <div><dt class="hstat-l">學習模組</dt><dd class="hstat-n" id="stat-mod">0</dd></div>
+                <div><dt class="hstat-l">互動實驗</dt><dd class="hstat-n" id="stat-exp">0</dd></div>
+                <div><dt class="hstat-l">我做過的</dt><dd class="hstat-n" id="stat-done">0</dd></div>
+              </dl>
+            </div>
             <!-- 同一份目錄的四種排法，一次只攤開一種（2026-12）：以前四塊全部疊在首頁上 -->
             <div class="catalog-bar-top">
               <div class="catalog-views" id="catalog-views" role="group" aria-label="目錄的排法">
@@ -321,8 +367,18 @@
               <div class="path-tabs" id="path-tabs" role="tablist" aria-label="選擇銜接主題"></div>
               <div class="path-timeline" id="path-timeline"></div>
             </div>
+            <section class="catalog-panel catalog-set" id="catalog-instruments" aria-labelledby="gallery-title">
+              <div class="catalog-instrument-head">
+                <h2 id="gallery-title">立體實驗室</h2>
+                <select id="gallery-filter" aria-label="選擇器材單元"></select>
+                <a href="missions.html">全部專題 ↗</a>
+              </div>
+              <p class="catalog-intro">選圖進入實作挑戰，或開啟課堂模型，一邊調整參數一邊觀察。</p>
+              <div id="gallery-tray" class="gallery-tray"></div>
+            </section>
             <div class="catalog-panel catalog-set" id="catalog-3d">
-              <p class="catalog-intro">這幾個實驗的器材可以用手轉，也可以直接切到正面、側面和俯視。</p>
+              <h2>多鏡位導覽</h2>
+              <p class="catalog-intro">這些實驗還有專屬鏡位與提問。切換視角，對照同一筆量測。</p>
               <ol class="catalog-list"></ol>
             </div>
             <div class="catalog-panel catalog-set" id="catalog-exam">
@@ -578,12 +634,13 @@
     <button class="stage-nav" id="stage-next" type="button" aria-label="下一個實驗" title="下一個實驗（→）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <span class="stage-spacer"></span>
     <span class="stage-keys" aria-hidden="true"><kbd>空白</kbd> 播放 · <kbd>R</kbd> 重設 · <kbd>←</kbd><kbd>→</kbd> 換實驗 · <kbd>/</kbd> 選單 · <kbd>G</kbd> 圖表 · <kbd>N</kbd> 講下一步</span>
-    <button class="stage-btn" id="stage-moments" type="button" title="顯示或收起關鍵節點（K）" aria-label="關鍵節點" aria-controls="teacher-moments" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l4-6m4 0 4 6"/><circle cx="4.5" cy="17" r="2.5"/><circle cx="12" cy="7" r="2.5"/><circle cx="19.5" cy="17" r="2.5"/></svg><span>關鍵節點</span></button>
-    <button class="stage-btn stage-tour" id="stage-tour" type="button" title="照著步驟講一遍：按一下示範，再按一下往下講（N）" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h6v6H5zM13 13h6v6h-6zM11 8h5v5"/></svg><span>帶著講一遍</span></button>
+    <button class="stage-btn" id="stage-pair" type="button" title="對照兩個節點" aria-label="對照兩個節點" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="8" height="16" rx="2"/><rect x="14" y="4" width="8" height="16" rx="2"/></svg><span>對照</span></button>
+    <button class="stage-btn" id="stage-moments" type="button" title="顯示或收起關鍵節點（K）" aria-label="關鍵節點" aria-controls="teacher-moments" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l4-6m4 0 4 6"/><circle cx="4.5" cy="17" r="2.5"/><circle cx="12" cy="7" r="2.5"/><circle cx="19.5" cy="17" r="2.5"/></svg><span>關鍵節點</span><small>節點</small></button>
+    <button class="stage-btn stage-tour" id="stage-tour" type="button" title="照著步驟講一遍：按一下示範，再按一下往下講（N）" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h6v6H5zM13 13h6v6h-6zM11 8h5v5"/></svg><span>帶著講一遍</span><small>導覽</small></button>
     <button class="stage-btn" id="stage-exam" type="button" title="考題站起來：先看考卷，再讓圖立起來講解" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20l3-7h12l3 7z"/><path d="M9 13V5h6v8"/></svg><span>考題</span></button>
-    <button class="stage-btn" id="stage-share" type="button" title="把現在這組參數變成 QR code，學生用手機掃（Q）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span>給學生掃</span></button>
+    <button class="stage-btn" id="stage-share" type="button" title="把現在這組參數變成 QR code，學生用手機掃（Q）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg><span>給學生掃</span><small>掃碼</small></button>
     <button class="stage-btn stage-theme" id="stage-theme" type="button" title="切換深色／淺色（投影機偏暗時用淺色）"></button>
-    <button class="stage-btn" id="stage-chart" type="button" title="把結果圖放大到主畫面（G）" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>放大圖表</span></button>
+    <button class="stage-btn" id="stage-chart" type="button" title="把結果圖放大到主畫面（G）" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>放大圖表</span><small>圖表</small></button>
     <button class="stage-btn" id="stage-full" type="button" title="全螢幕（F）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>全螢幕</span></button>
     <button class="stage-btn stage-exit" id="stage-exit" type="button" title="離開演示（Esc）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><span>離開演示</span></button>
   </div>
@@ -600,15 +657,16 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261228-1921"></script>
-  <script src="js/safe.js?v=20261228-1921"></script>
-  <script src="js/curriculum.js?v=20261228-1921"></script>
-  <script src="js/advanced-curriculum.js?v=20261228-1921"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261228-1921"></script>
-  <script src="js/extension-registry.js?v=20261228-1921"></script>
-  <script src="js/open-curriculum.js?v=20261228-1921"></script>
-  <script src="js/school-curriculum.js?v=20261228-1921"></script>
-  <script src="js/exam-curriculum.js?v=20261228-1921"></script>
+  <script src="js/site-config.js?v=20261229-1832"></script>
+  <script src="js/home-bench.js?v=20261229-1832"></script>
+  <script src="js/safe.js?v=20261229-1832"></script>
+  <script src="js/curriculum.js?v=20261229-1832"></script>
+  <script src="js/advanced-curriculum.js?v=20261229-1832"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261229-1832"></script>
+  <script src="js/extension-registry.js?v=20261229-1832"></script>
+  <script src="js/open-curriculum.js?v=20261229-1832"></script>
+  <script src="js/school-curriculum.js?v=20261229-1832"></script>
+  <script src="js/exam-curriculum.js?v=20261229-1832"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -616,9 +674,10 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261228-1921"></script>
+  <script src="js/experiment-manifest.js?v=20261229-1832"></script>
 
+  <script src="js/workspace.js?v=20261229-1832"></script>
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261228-1921"></script>
+  <script src="js/app.js?v=20261229-1832"></script>
 </body>
 </html>

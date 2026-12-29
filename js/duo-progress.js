@@ -55,7 +55,13 @@
       if (!r || !["good", "bad", "info"].includes(r.mode) || !string(r.title) || !string(r.text) || !string(r.prompt)) return null;
       result = { mode: r.mode, title: r.title, text: r.text, prompt: r.prompt };
     }
+    // 只存目前情境題試過的控制值。起點和讀數一律由這次載入的模型重建。
+    const values = raw.attempt;
+    const attempt = raw.phase === "answer" && first?.kind === "scenario" && first.canPeek &&
+      Array.isArray(values) && values.length > 0 && values.length <= 64 &&
+      values.every(v => Number.isFinite(v) || (typeof v === "string" && v.length <= 256)) ? values.slice() : null;
     return { token: raw.token, at: raw.at, phase: raw.phase, queue, result, answered: raw.answered, total: raw.total,
+      ...(attempt ? { attempt } : {}),
       mistakes: raw.mistakes, combo: raw.combo, firstSeen: raw.firstSeen, firstRight: raw.firstRight,
       predictionPick: count(raw.predictionPick) && raw.predictionPick < 8 ? raw.predictionPick : null,
       selected: first?.numeric ? string(selected) ? selected : null : count(selected) && selected < first?.options?.length ? selected : null };

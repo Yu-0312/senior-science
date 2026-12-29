@@ -142,7 +142,11 @@
     const field = s => (s.el.closest && s.el.closest(".ctrl-slider, .ctrl-stepper")) || s.el;
     const card = r => Array.from(root.querySelectorAll(".readout")).find(n => { const l = n.querySelector(".readout-label"); return l && plain(l.textContent) === plain(r.label); });
     function put(s, v) {
-      if (s.el.tagName === "INPUT") { s.el.value = String(v); s.el.dispatchEvent(new Event("input", { bubbles: true })); } else s.write(v);
+      const was = context.tourInput;
+      context.tourInput = true;
+      try {
+        if (s.el.tagName === "INPUT") { s.el.value = String(v); s.el.dispatchEvent(new Event("input", { bubbles: true })); } else s.write(v);
+      } finally { context.tourInput = was; }
     }
     const restore = () => { for (let k = 0; k < 2; k++) sliders.forEach((s, i) => { if (Math.abs(s.read() - base[i]) > 1e-9) put(s, base[i]); }); };
 

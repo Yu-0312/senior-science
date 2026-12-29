@@ -43,13 +43,24 @@
     const canGuess = !!(own || (rel && rel.direction !== "peak" && q(".sim-predict")));
     const steps = STEPS.filter(s => s[0] !== "guess" || canGuess);
     const guessKey = "pl-guess-" + id, WORD = { up: "大きくなる", down: "小さくなる", flat: "ほとんど変わらない" };
-    const X = () => quote(rel.slider.label), Y = () => quote(rel.readout.label);
-    const num = (v, r) => PL.fmt(v, 2) + PL.unitText(r && r.unit).replace(" ", "\u00a0");
+    const X = () => quote(rel.slider.label), Y = () => quote(PL.quantity(rel.readout.label));
 
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
     const store = window.PhysicsLabSafe.makeStore(() => localStorage);
     const saved = store.object("pl-path")[id] || {}, done = new Set(saved.d || []);
     const asked = (/[?&]step=(\w+)/.exec(location.hash) || [])[1];
+    let linked=window.PhysicsLabSafe.questionLink(location.hash,id);
+    function replaceStepHash(hash){
+      if(location.hash!==hash)history.replaceState(history.state,"",hash);
+      const language=document.querySelector(".lang-link");
+      if(language)language.hash=hash;
+    }
+    function replaceQuestion(target){
+      if(!linked)return;
+      const hash=target || "#"+id+"?step=use";
+      replaceStepHash(hash);
+      linked=target?window.PhysicsLabSafe.questionLink(hash,id):null;
+    }
     const useKey = "pl-path-use-" + id, numberKey = "pl-path-number-" + id, spanKey = "pl-path-try-" + id;
     const write = (key, data) => {
       if (!store.set(key, data)) warning.textContent = "進み具合を保存できません。再読み込みの前に、入力した答えを控えてください。";
@@ -81,6 +92,9 @@
       const t = el("span", "path-step-name", b); t.textContent = s[1];
       el("span", "sr-only", b);                                      // 做過了：念給報讀器聽，畫面上是打勾
     });
+    const helpGrip = say("div", "path-grip-hint", bar, "画面の丸い点をドラッグして調整");
+    helpGrip.setAttribute("aria-hidden","true");
+    say("div","path-orbit-hint",bar,"ドラッグで回転・2本指で拡大縮小").setAttribute("aria-hidden","true");
     const tools = el("details", "path-tools", bar);
     say("summary", null, tools, "ツール").setAttribute("aria-label", "ツール：ストップウォッチ、スロー、共有、書き出し");
     const box = el("div", "path-tools-box", tools);
@@ -93,7 +107,7 @@
     if (transport && !transport.hidden) group("ゆっくり見る", [transport.querySelector(".sim-transport-btn"), transport.querySelector(".sim-speed")]);
     const recordBtn = PL.canRecord && PL.canRecord(context) && button("sim-command", null, "記録表", () => { more(true); shut(); const r = q(".sim-record"); if (r) r.scrollIntoView({ block: "center", behavior: glide }); });
     group("記録する", [recordBtn].concat(all(".sim-command-tools .sim-command:not(.sim-command-tour):not(.sim-command-exam):not(.sim-command-demo)")));
-    group("レイアウト", [button("sim-command path-all", null, "全部をまとめて見る", () => { write("pl-layout", "all"); window.dispatchEvent(new CustomEvent("pl-layout")); })]);
+    group("レイアウト", [button("sim-command path-all", null, "全部をまとめて見る", () => { replaceQuestion(null); write("pl-layout", "all"); window.dispatchEvent(new CustomEvent("pl-layout")); })]);
     const shut = () => { tools.open = false; };
     const outside = e => { if (tools.open && !tools.contains(e.target)) shut(); };
     const esc = e => { if (e.key === "Escape" && tools.open) { shut(); tools.firstChild.focus(); e.stopPropagation(); } };
@@ -126,6 +140,13 @@
     point();
     if (goRow) goRow.classList.add("is-go");
     const stay = n => !!own && !rel && own.show.some(t => n.textContent.indexOf(t) >= 0);
+    // Follow the first action in the instructions. Some trials need a
+    // source preset or a parameter change before the first launch.
+    if(own&&!rel){
+      const preferred=own.first==null?goRow:kids.find(n=>n.textContent.includes(own.show[own.first]));
+      const first=own.play?transport:preferred||kids.find(stay);
+      first?.classList.add("path-first");
+    }
     const rest = kids.filter(n => n !== keyBox && n !== goRow && !n.hidden && !stay(n));
     const spare = rest.filter(n => !/ctrl-section|ctrl-note|sim-presets/.test(n.className)).length;
     const foot = deck && el("div", "path-foot", deck);
@@ -140,6 +161,21 @@
     const reset = transport && transport.querySelector(".sim-transport-reset");
     if (reset && foot) { reset.classList.add("path-link"); foot.appendChild(reset); }
     const readouts = q(".sim-readout-panel"); if (readouts && visual && !visual.contains(readouts)) visual.appendChild(readouts);
+    // A timing strip needs the full width, even when numeric readouts move
+    // onto the narrow rail next to the apparatus.
+    const timing=readouts?.querySelector(".gate-log");
+    if(timing&&visual)visual.appendChild(timing);
+    const magnifier=visual?.querySelector(".sim-magnifier");
+    const meters=readouts?.querySelector(".sim-readouts");
+    if(meters && meters.querySelectorAll(".readout").length>1) {
+      const showMeters=button("path-readings",meters,"他の値",()=>{
+        const on=meters.classList.toggle("all-readings");
+        showMeters.setAttribute("aria-expanded",String(on));
+        showMeters.textContent=on?"閉じる":"他の値";
+        fit();
+      });
+      showMeters.setAttribute("aria-expanded","false");
+    }
 
     /* ---------- 頁尾：記錄表、課本銜接、學習單 ---------- */
     const moreBtn = button("path-more", root, "記録表・教科書とのつながり・ワークシート", () => more(!view.classList.contains("show-more")));
@@ -150,20 +186,93 @@
     const head = text => { const h = say("h2", "path-title", card, text); h.tabIndex = -1; return h; };
     const para = (text, cls) => say("p", cls || "path-text", card, text);
     const acts = () => el("div", "path-acts", card);
-    const law = () => (PL.tour && PL.tour.lawOf && rel ? PL.tour.lawOf(rel) : "");
+    // Keep the actual observations separate from the model's probe. The
+    // latter sweeps a slider on mount and may include values never visited.
+    const pairKey="pl-path-pair-"+id;
+    let left=null, right=null, middle=null, conditions=null, priorPair=false, localChange=false, observeMeter=null;
+    const turning=()=>!!rel && rel===base && (id==="beats" || id==="polarization");
+    const otherFork=()=>turning() && id==="beats" && Number(context.sliders[1].read())!==9;
+    const valley=()=>middle&&left&&right&&middle.x>lo&&middle.x<hi&&
+      !otherFork()&&middle.y<Math.min(left.y,right.y)&&middle.unit===left.unit&&
+      (id==="beats"?Math.abs(middle.x-9)<.21:Math.abs(middle.x-90)<=5);
+    const coupled=()=>id==="bohr-hydrogen"&&rel===base;
+    let changedOther=false;
+    const sameSettings = () => {
+      if (!rel) return "";
+      const n=context.sliders.indexOf(rel.slider);
+      let i=0;
+      return JSON.stringify((context.states||[]).map(s=>s.kind==="number" && i++===n ? null : s.get()));
+    };
+    const inputText = v => PL.fmt(v,rel.slider.digits)+PL.unitText(rel.slider.unit);
+    const outputText = p => p.text + (/^[-−+≈~<>≤≥]?\s?\.?\d/.test(p.text) ? PL.unitText(p.unit) : "");
+    function measure() {
+      const x=Number(rel.slider.read()), {number,value,unit}=rel.readout;
+      const text=String(value??"").trim();
+      const parsed=text.replace(/,/g,"").replace(/−/g,"-").match(/^[≈~<>≤≥]?\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/);
+      const y=Number.isFinite(number)?number:parsed?Number(parsed[1]):NaN;
+      return Number.isFinite(x)&&Number.isFinite(y)&&text&&text!=="—"?{x,y,text,unit:unit||""}:null;
+    }
+    function direction() {
+      if (!left||!right||left.x>=right.x || left.unit!==right.unit) return null;
+      const diff=right.y-left.y;
+      const scale=Math.max(Math.abs(left.y),Math.abs(right.y));
+      if (Math.abs(diff)<=scale*1e-6 || left.text===right.text ||
+          (rel.direction==="flat"&&Math.abs(diff)<scale*.015))return "flat";
+      return diff>0?"up":"down";
+    }
+    const onPlateau=()=>direction()==="flat" && (rel.direction==="up"||rel.direction==="down") &&
+      (lo>rel.from || hi<rel.to);
+    const pairOfReadings=()=>({
+      slider:rel.slider.label,readout:rel.readout.label,from:rel.from,to:rel.to,
+      lo,hi,left,right,middle,conditions
+    });
+    function readPair(pair) {
+      const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p.y)&&typeof p.text==="string"&&
+        p.text.length>0&&p.text.length<=90&&p.unit===(rel.readout.unit||"");
+      return pair?.slider===rel.slider.label && pair.readout===rel.readout.label &&
+        pair.from===rel.from && pair.to===rel.to && pair.lo>=rel.slider.min && pair.hi<=rel.slider.max &&
+        pair.lo<pair.hi && valid(pair.left) && valid(pair.right) && pair.left.x===pair.lo &&
+        pair.right.x===pair.hi && pair.conditions===sameSettings() &&
+        (!pair.middle || (valid(pair.middle) && pair.middle.x>=pair.lo && pair.middle.x<=pair.hi));
+    }
+    const observedRange = () => left&&right ? {
+      from:outputText(left), to:outputText(right),
+      standard:direction()===rel.direction
+    } : null;
+    function evidence(parent) {
+      const sheet=el("div","path-pair",parent);
+      if(turning())sheet.classList.add("three");
+      for(const p of turning()?[left,middle,right]:[left,right]) {
+        const item=el("div","path-sample",sheet);
+        say("span",null,item,inputText(p.x));
+        say("b",null,item,outputText(p));
+      }
+      return sheet;
+    }
+    const law = () => (PL.tour && PL.tour.lawOf && rel ? PL.tour.lawOf(rel,tried&&direction()?observedRange():null) : "");
     const choices = own ? own.a.map((t, i) => ["a" + i, t]) : Object.keys(WORD).map(k => [k, WORD[k]]);
     const guessed = () => choices.some(c => c[0] === prediction) ? prediction : null;
     function verdict() {
       if (own) {
         const g = guessed(), ok = !g || g === "a" + own.ok, box = el("div", "path-verdict" + (ok ? " is-ok" : ""), card);
         if (g) say("strong", null, box, ok ? "予想どおり" : "予想とちがいました");
+        if(turning()&&valley())evidence(box);
         say("span", null, box, (g && ok ? "" : "答えは" + quote(own.a[own.ok]) + "。") + own.why);
         return box;
       }
-      const g = canGuess && rel === base && guessed(); if (!g) return null;            // 猜的是一打開的那個選項
-      const ok = g === rel.direction, box = el("div", "path-verdict" + (ok ? " is-ok" : ""), card);
-      say("strong", null, box, ok ? "予想どおり" : "予想とちがいました");
-      say("span", null, box, "あなたの予想は「" + WORD[g] + "」。測った結果" + (ok ? "も、" : "は、") + WORD[rel.direction] + "：" + num(rel.first, rel.readout) + " → " + num(rel.last, rel.readout) + "。");
+      const g = canGuess && rel === base && guessed();
+      const change = direction();
+      if (!rel || !change) return null;
+      const ok = g === change;
+      const box=el("div","path-verdict"+(!g||ok?" is-ok":""),card);
+      const heading=priorPair?"前回の測定値":!g?"今回の測定値":ok?"予想どおり":"予想とちがいました";
+      say("strong",null,box,heading);
+      say("span","path-result",box,rel.slider.label+" → "+rel.readout.label);
+      evidence(box);
+      if (rel.direction==="peak") say("span",null,box,law());
+      else if (change==="flat" && rel.direction!=="flat")
+        say("span",null,box,"2回の測定値は同じ。ほかの条件を変えると、どこで変化が現れるだろう。");
+      else say("span",null,box,(g?"あなたの予想は「"+WORD[g]+"。":"")+"2回の測定を比べると、"+Y()+WORD[change]+"。");
       return box;
     }
 
@@ -198,7 +307,24 @@
       try() {
         const go1 = goBtn ? goBtn.textContent.trim() : transport && !transport.hidden && !transport.querySelector(".sim-transport-play").hidden ? "再生" : "";
         if (rel) {
-          head("" + X() + "：" + PL.fmt(rel.from, rel.slider.digits) + " から " + PL.fmt(rel.to, rel.slider.digits) + " までゆっくり動かして、見るのは" + Y()); again();
+          const task=head("変える量 " + X());
+          say("span","path-interval",task,"、" + PL.fmt(rel.from, rel.slider.digits) + " から " + PL.fmt(rel.to, rel.slider.digits) + PL.unitText(rel.slider.unit));
+          say("span",null,task,"、見る量 " + Y()); again();
+          const live=el("div","path-now",card);
+          const liveLabel=say("span",null,live,PL.quantity(rel.readout.label));
+          const liveValue=el("b",null,live);
+          liveLabel.title=PL.quantity(rel.readout.label);
+          const observe=()=>{
+            if(!rel||at!=="try"||PL.probing)return;
+            const v=measure();
+            const text=v?outputText(v):String(rel.readout.value||"—");
+            if(liveValue.textContent!==text)liveValue.textContent=text;
+          };
+          const target=root.querySelector(".readout.is-key .readout-value");
+          if(target&&window.MutationObserver){
+            observeMeter=new MutationObserver(observe);
+            observeMeter.observe(target,{childList:true,subtree:true,characterData:true});
+          }
           // 手指不容易停在指定刻度時，也能直接點兩端做比較，讀數仍由原來的實驗台更新。
           const range = el("div", "path-range", card), s = rel.slider;
           const end = value => {
@@ -217,18 +343,29 @@
           const low = end(rel.from), meter = el("div", "path-meter", range);
           const label = say("span", null, meter, "両端を押して比較"), i = el("i", null, meter);
           const high = end(rel.to);
+          let inner;
+          if(turning()){
+            range.classList.add("with-turn");
+            inner=end(id==="beats"?9:90);
+            range.insertBefore(inner,high);
+          }
           meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", "比較の進み具合");
           const show = () => {
             const pct = tried ? 100 : Math.min(99, Math.floor(used / 0.6 * 100));
             meter.setAttribute("aria-valuenow", String(pct));
             i.style.width = pct + "%";
-            label.textContent = tried ? "比較済み" : pct ? pct + "%" : "両端を押して比較";
+            observe();
+            label.textContent = tried ? (priorPair?"前回比較済み":"比較済み") :
+              turning()?"3か所で比較": !pct ? "両端を押して比較" :
+              onPlateau()?"反対の端も測る":(lo-rel.from>rel.to-hi?"もっと左で測る":"もっと右で測る");
+            meter.setAttribute("aria-valuetext",label.textContent);
+            if(inner)inner.setAttribute("aria-pressed",String(Number(s.read())===(id==="beats"?9:90)));
             low.setAttribute("aria-pressed", String(Number(s.read()) === rel.from));
             high.setAttribute("aria-pressed", String(Number(s.read()) === rel.to));
           };
           show(); CARD.try.show = show;
         } else if (own) {
-          head("動かしながら見るのは" + quote(own.see)); para(own.run);
+          head("見る量 " + quote(own.see)); para(own.run);
         } else if (base) {                              // 這個選項底下沒有「一個量帶著一個量變」（變壓器接直流電、直接看核分裂）
           head("選択肢を変えました。どこがちがうか見てみよう"); para(context.modes.say() + "です。画面と値を見て、元にもどして比べます。");
         } else {
@@ -237,16 +374,33 @@
           if (b[1]) para("ここを見る：" + b[1].textContent);
         }
         const out = el("div", "path-out", card), row = acts(); out.setAttribute("role", "status");
+        CARD.try.update = () => {
+          out.innerHTML = "";
+          if (tried) { const v = verdict(); if (v) out.appendChild(v); else if (law()) say("p", "path-verdict is-ok", out, "モデルの予測"+" · "+law()); }
+          else if(otherFork()){
+            say("p","path-flat",out,"最初の予想を確かめるには、2本目の音さを9 Hzに戻そう。");
+            button("path-link",out,"9 Hz に戻す",()=>{
+              const slider=context.sliders[1];
+              slider.write(9);
+              slider.el.dispatchEvent(new Event("change",{bubbles:true}));
+              card.querySelector(".path-end")?.focus();
+            });
+          }
+          else if(changedOther) say("p","path-flat",out,coupled()?
+            "上のエネルギー準位も変わった。今の準位に固定して、反対側をもう一度測ろう。":"ほかの条件が変わった。今の設定のまま、もう一度比較しよう。");
+          else if(turning()&&used>=.6&&!valley())say("p","path-flat",out,"両端の間で何が起きた？ 途中の値も測ろう。");
+          else if(onPlateau()) say("p","path-flat",out,"2回の測定値が同じなので、まだ傾向が分からない。");
+        };
         const paint = () => {
-          out.innerHTML = ""; row.innerHTML = ""; root.classList.toggle("is-tried", tried);
-          if (tried) { const v = verdict(); if (v) out.appendChild(v); else if (law()) say("p", "path-verdict is-ok", out, law()); }
+          row.innerHTML = ""; root.classList.toggle("is-tried", tried);
+          CARD.try.update();
           button(tried ? "btn btn-primary path-go" : "path-link", row, tried ? "なぜかを理解する" : "あとにする", () => go("why", true));
           const lead = root._labTourBtn; if (lead) { lead.classList.add("path-link"); row.appendChild(lead); }
         };
         CARD.try.paint = paint; paint();
       },
       why() {
-        head(rel && law() ? "測ってわかったこと" : "この実験で扱うこと"); again();
+        head(rel && law() ? (tried&&direction()?"測ってわかったこと":"モデルの予測") : "この実験で扱うこと"); again();
         if (rel && law()) para(law(), "path-law");
         if (lesson.formula) window.dispatchEvent(new CustomEvent("pl-formula", { detail: { box: el("div", "path-formula", card), src: lesson.formula } }));
         if (lesson.concept) para(lesson.concept);
@@ -276,22 +430,28 @@
     });
     function useCard(submit) {
       updateQuestionAction = null;
+      context.practiceTarget=null;
       const quiz = practice ? Array.from(practice.querySelectorAll(".practice-item")) : [], list = (challenge ? [challenge] : []).concat(quiz);
       const pending = practice && practice.dataset.state !== "ready";
       const exam = q(".sim-command-exam"), total = list.length + (!pending && exam && !exam.hidden ? 1 : 0);
-      if (item < 0 && quiz.length && !pending) {
-        // 今日複習優先。按題號儲存會在增減量測題時指到別題，改用題庫的穩定代號。
+      if (item < 0 && !pending && total) {
+        // 分享指定的題目優先，其餘沿用今日複習與上次位置。增減題目不影響代號。
         const due = list.findIndex(n => n.classList.contains("is-due"));
-        const key = store.get(useKey, null);
-        const last = key === "exam" && total > list.length ? list.length : list.findIndex(n => key && keyOf(n) === key);
-        item = due >= 0 ? due : last >= 0 ? last : Math.max(0, list.findIndex(n => !solved(n)));
+        const find=key=>key==="exam" && total>list.length ? list.length : list.findIndex(n=>key && keyOf(n)===key);
+        const target=find(linked?.key), last=find(store.get(useKey,null));
+        if(linked&&target<0){
+          warning.textContent="リンク先の問題は更新されました。今ある問題から選んでください。";
+          replaceQuestion(null);
+        }
+        item = target>=0 ? target : due >= 0 ? due : last >= 0 ? last : Math.max(0, list.findIndex(n => !solved(n)));
       }
       const now = Math.max(0, Math.min(item, total));
       card.innerHTML = "";
+      root.classList.toggle("is-adjusting", !!challenge?._labUpdate && list[now] === challenge);
       // 只要讀的題目和最後的「做完了」：控制項先收起來，手機上實驗台也不必一直黏在上面；挑戰和量測題要用到實驗台，照舊
       root.classList.toggle("is-reading", !list[now] || (list[now] !== challenge && !list[now].querySelector(".practice-run")));
       // 挑戰和量測題可以先做，但不能用不完整的題庫計分。題目清單要留在 DOM 供重試時填入。
-      if (!total || (pending && now >= list.length)) {
+      if (!total || (pending && (now >= list.length || linked))) {
         if (practice && finish) finish.appendChild(practice);
         const retry = practice && practice.querySelector(".practice-empty button");
         head(retry ? "問題がまだ届いていません" : "問題を読み込んでいます").setAttribute("role", "status");
@@ -323,17 +483,24 @@
         if (!pending && key && key !== store.get(useKey, null)) write(useKey, key);
         const top = el("div", "path-count", card);
         say("span", "path-index", top, list[now] ? "第 " + (now + 1) + " 問目／全 " + list.length + " 問" : "発展問題（採点対象外）");
+        if(!pending&&key&&PL.share?.open){
+          const seed=list[now]?.dataset.practiceSeed;
+          context.practiceTarget="#"+id+"?step=use&q="+encodeURIComponent(key)+(seed?"&seed="+seed:"");
+          replaceQuestion(context.practiceTarget);
+          button("path-link path-share-item",top,"この問題を共有",()=>PL.share.open("question"));
+        }
         jumpButtons(top, total);
         if (list[now]?.classList.contains("practice-numeric")) {
           const input = list[now].querySelector(".numeric-input"), draft = store.object(numberKey);
           if (input && !input.value && !solved(list[now]) && draft.seed === list[now].dataset.practiceSeed && draft.seed && draftValue(draft.value)) input.value = draft.value;
         }
       }
+      if(!pending&&now===total)replaceQuestion(null);
       const host = el("div", "path-use", card);
       if (challenge) host.appendChild(challenge);
       if (practice) host.appendChild(practice);
       list.forEach((n, i) => n.classList.toggle("is-off", i !== now));
-      if (list[now] === challenge && challenge && challenge._labUpdate && !solved(challenge)) challenge._labUpdate();      // 前面留下的位置剛好就在目標上，也算
+      challenge?._labUpdate?.();
       const row = acts();
       if (now < list.length) {
         const next = button("", row, "", () => flip(now + 1));
@@ -391,6 +558,12 @@
       const anchor = focusCard(), y = anchor.getBoundingClientRect().top;
       const top = document.querySelector(".topbar"), style = visual && getComputedStyle(visual);
       const header = top ? top.getBoundingClientRect().bottom : 0;
+      // In the single-column trial the task sits above the instrument.
+      if (at==="try" && getComputedStyle(side).display==="contents") {
+        const gap=bar.getBoundingClientRect().top-header;
+        if(Math.abs(gap)>7)scrollBy({top:gap-6,behavior:glide});
+        return;
+      }
       const lid = style?.position === "sticky" ? parseFloat(style.top) + visual.offsetHeight :
         header + (root.classList.contains("no-stick") && at === "try" ? 80 : 0);
       if (y < lid + 6 || y > Math.max(lid + 30, innerHeight * 0.35)) scrollBy({ top: y - lid - 14, behavior: glide });
@@ -428,26 +601,89 @@
       const back = String(session.get(returnKey, "")).split("&").filter(p => /^[sv]=/.test(p));
       location.hash = id + "?step=" + step + (back.length ? "&" + back.join("&") : "");
     }
+    // Reuse the map's replay worker. A stale key or a saved practice answer
+    // is never proof for the separate instrument.
+    let missionState = null, benchWorker, lastRecord, sessionWin = false;
+    function paintMission() {
+      const a = card.querySelector(".path-mission");
+      if (!a) return;
+      const done = sessionWin || missionState?.complete;
+      a.classList.toggle("has-proof", !!done);
+      a.textContent = done ? "✓ 実習済み" : missionState ? "実習の続き" : "立体実習";
+      const note = missionState && !done ?
+        "別記録 · " + missionState.phase + "/" + missionState.count : "進捗は別記録";
+      say("small", null, a, note);
+    }
+    function refreshMission() {
+      if (!window.Worker || location.protocol === "file:") return;
+      const current = store.raw("probe-studio-v3-" + id);
+      const raw = current ?? store.raw("probe-studio-v2-" + id);
+      const record = raw && (current == null ? "2" : "3") + raw;
+      if (record === lastRecord) return;
+      lastRecord = record;
+      benchWorker?.terminate(); benchWorker = null;
+      if (!raw) { missionState = null; paintMission(); return; }
+      try {
+        const job = benchWorker = new Worker("js/missions/work-log.js?v=" + window.PhysicsLabSite.build);
+        job.onmessage = e => {
+          if (benchWorker !== job) return;
+          missionState = new Map(e.data).get(id);
+          paintMission();
+          job.terminate(); benchWorker = null;
+        };
+        job.onerror = () => { job.terminate(); if (job === benchWorker) lastRecord = undefined; };
+        job.postMessage([[id, current == null ? 2 : 3, raw]]);
+      } catch { lastRecord = undefined; }
+    }
+    const options = context.signal ? { signal: context.signal } : false;
+    addEventListener("instrument-finished", e => {
+      if (e.detail.id !== id) return;
+      sessionWin = true; paintMission();
+    }, options);
+    addEventListener("instrument-closed", e => {
+      if (e.detail.id === id) refreshMission();
+    }, options);
+    addEventListener("storage", e => {
+      if (e.key && e.key !== "probe-studio-v3-" + id && e.key !== "probe-studio-v2-" + id) return;
+      if (document.querySelector(".instrument-dialog")) return;
+      sessionWin = false;
+      refreshMission(); paintMission();
+    }, options);
+    context.dispose?.(() => benchWorker?.terminate());
     let guided = false;
+    function shortcutsFor(step) {
+      if (step === "use") return;
+      const book = store.object(bookKey);
+      const label = book.solved ? "探究を振り返る" : book.rows?.length ? "探究の続きから" : "ステップ探究";
+      const shortcuts=el("div","path-shortcuts",card);
+      button("path-link path-explore-entry", shortcuts, label, enterExplore);
+      if(window.PhysicsLabVolumes?.has(id)&&window.PhysicsWorkspace){
+        const parts=el("a","path-link path-parts",shortcuts);
+        window.PhysicsWorkspace.bind(parts,id,{parts:true,label:"装置を知る"});
+      }
+      const mission = document.createElement("a");
+      mission.className = "path-link path-mission"; mission.textContent = "探究ミッション ↗";
+      mission.href = "missions.html#" + id + "/studio"; mission.target = "_blank"; mission.rel = "noopener";
+      window.PhysicsWorkspace?.bind(mission,id);
+      shortcuts.appendChild(mission);
+      paintMission();
+      refreshMission();
+    }
     function go(step, user) {
+      observeMeter?.disconnect(); observeMeter=null;
+      if(step!=="use"){context.practiceTarget=null;replaceQuestion(null);}
       if (guided) return exitExplore(step);
       if (at === "use" && step !== "use") home();
       if (step === "use" && context.modes && context.modes.away()) context.modes.home();      // 題目都是照一打開的選項量的
       at = step; root.dataset.step = step; root.classList.remove("is-reading"); card.innerHTML = ""; CARD[step]();
-      if (step !== "use") {
-        const book = store.object(bookKey);
-        const label = book.solved ? "探究を振り返る" : book.rows?.length ? "探究の続きから" : "ステップ探究";
-        button("path-link path-explore-entry", card, label, enterExplore);
-        const mission = document.createElement("a");
-        mission.className = "path-link path-mission"; mission.textContent = "探究ミッション ↗";
-        mission.href = "missions.html#" + id + "/studio"; mission.target = "_blank"; mission.rel = "noopener";
-        card.appendChild(mission);
-      }
+      root.classList.toggle("direct-try",step==="try"&&!!(rel||own));
+      if (step !== "use") { root.classList.remove("is-adjusting"); challenge?._labUpdate?.(); }
+      shortcutsFor(step);
       keep(); marks(); quiet();
       if (!user) return;
       (context.canvases || []).forEach(cv => { if (cv.sync) cv.sync(); });
       // 從指定步驟的連結進來，改步驟後重整仍回到自己剛選的那一步。
-      if (asked) history.replaceState(history.state, "", location.hash.replace(/([?&]step=)\w+/, "$1" + step));
+      if (asked) replaceStepHash(location.hash.replace(/([?&]step=)\w+/, "$1" + step));
       fit();
       if (innerWidth < 760 || step === "use") turn();
       else {
@@ -482,35 +718,106 @@
     /* 拉過六成的範圍就算看過，這時才公布答案 */
     if (rel) {
       // 只記住主選項已比較過的區間；重新整理或收到參數連結時，不擅自改動實驗台。
-      const span = store.object(spanKey);
-      if (!tried && span.slider === base.slider.label && span.from === base.from && span.to === base.to &&
-          Number.isFinite(span.lo) && Number.isFinite(span.hi) && span.lo >= base.slider.min && span.lo <= span.hi && span.hi <= base.slider.max) {
-        lo = span.lo; hi = span.hi;
+      const span=store.object(spanKey), completed=store.object(pairKey);
+      let shown=false;
+      // An edited secondary variable starts a new comparison. A fresh link
+      // is a starting value and cannot add an observation to a saved range.
+      const mine=e=>rel&&!PL.probing&&!context.applyingLink&&(keyBox||rel.slider.el).contains(e.target);
+      const resetInterval=()=>{
+        left=right=middle=null;
+        changedOther=false;
+        lo=Infinity; hi=-Infinity;
+        used=0; tried=shown=priorPair=localChange=false;
+        conditions=sameSettings();
+      };
+      const spanWidth=()=>Math.max(0,(hi-lo)/(rel.to-rel.from||1));
+      const recordPoint=p=>{
+        if(!p)return false;
+        let better=false;
+        if(turning()&&(!middle||p.y<middle.y)){middle=p;better=true;}
+        if(p.x<=lo){lo=p.x;left=p;}
+        else if(p.x<hi)return better;
+        if(p.x>=hi){hi=p.x;right=p;}
+        used=spanWidth();
+        return true;
+      };
+      const savePair=()=>{
+        if(rel!==base || !localChange || !(used>0) || !left || !right)return;
+        if(tried){
+          write(pairKey,pairOfReadings());
+          store.remove(spanKey);
+        }else write(spanKey,pairOfReadings());
+      };
+      // The paused transport normally repaints on the next animation
+      // frame. Flush this input now, before another input can overwrite it.
+      const refresh=()=>{
+        if(context.loops.length)context.loops.forEach(l=>l.render());
+        else api?.rerender?.();
+      };
+      const initialReading=()=>{
+        refresh();
+        const p=measure();
+        // Never pre-fill a turning point or a default outside the guided
+        // interval. The two comparison keys must describe their own samples.
+        if(!turning() && p && p.x>=rel.from && p.x<=rel.to)recordPoint(p);
+      };
+      const seen=()=>{
+        if(!rel||at!=="try"||context.applyingLink||context.tourInput||PL.probing)return;
+        const old=tried, flat=onPlateau();
+        refresh();
+        const changed=conditions!==sameSettings();
+        if(priorPair || changed){
+          resetInterval();
+          changedOther=changed;
+          if(rel===base){store.remove(spanKey);store.remove(pairKey);}
+        }
+        localChange=true;
+        const entered=recordPoint(measure());
+        if(!tried && used>=.6 && direction() && !onPlateau() && (!turning()||valley())){
+          tried=true;
+          if(rel===base){done.add("try");keep();savePair();}
+        }
+        if(old!==tried)CARD.try.paint();
+        else if((tried&&entered)||flat!==onPlateau()||changed||turning())CARD.try.update();
+        CARD.try.show?.();
+      };
+      const reveal=()=>{
+        if(at!=="try"||!rel)return;
+        savePair();
+        const row=card.querySelector(".path-acts"),out=card.querySelector(".path-out");
+        if(!tried||shown||!row||!out)return;
+        shown=true; bring(row,out);
+      };
+      function acceptStart(){
+        if(!rel)return;
+        const was=tried;
+        resetInterval();
+        const saved=rel===base && (readPair(span)?span:done.has("try")&&readPair(completed)?completed:null);
+        if(saved){
+          left=saved.left;right=saved.right;middle=saved.middle;lo=left.x;hi=right.x;
+          used=spanWidth();
+          shown=tried=priorPair=saved===completed&&used>=.6&&!onPlateau()&&(!turning()||valley());
+        }else initialReading();
+        if(at==="try"){
+          if(was!==tried)CARD.try.paint?.();
+          else CARD.try.update?.();
+          CARD.try.show?.();
+        }
       }
-      // 步進器附加的滑桿與 .stepper-box 是同層元素，放開時的 change 不會經過 .stepper-box。
-      const mine = e => rel && !PL.probing && (keyBox || rel.slider.el).contains(e.target);
-      const seen = () => {
-        const v = rel ? Number(rel.slider.read()) : NaN; if (!isFinite(v)) return;
-        lo = Math.min(lo, v); hi = Math.max(hi, v); used = (hi - lo) / (rel.to - rel.from || 1);
-        if (at !== "try") return;
-        if (used >= 0.6 && !tried) {
-          tried = true; done.add("try"); keep(); store.remove(spanKey); CARD.try.paint();
-        }
-        if (CARD.try.show) CARD.try.show();
+      context.onLinkedSettings=acceptStart;
+      acceptStart();
+      const checkOther=()=>{
+        if(!rel||at!=="try"||context.applyingLink||context.tourInput||PL.probing||sameSettings()===conditions)return;
+        resetInterval();
+        changedOther=true;
+        if(rel===base){store.remove(spanKey);store.remove(pairKey);}
+        initialReading();
+        CARD.try.paint();
+        CARD.try.show?.();
       };
-      // 放手之後才捲過去，拖到一半畫面不動
-      let shown = tried;
-      const reveal = () => {
-        if (at === "try" && !tried && rel === base && used > 0) {
-          write(spanKey, { slider: base.slider.label, from: base.from, to: base.to, lo, hi });
-        }
-        const row = card.querySelector(".path-acts"), out = card.querySelector(".path-out"); if (at !== "try" || !tried || shown || !row || !out) return;
-        shown = true; bring(row, out);
-      };
-      seen();
-      side.addEventListener("input", e => { if (mine(e) && at === "try") seen(); });
-      side.addEventListener("change", e => { if (mine(e)) reveal(); });
-      side.addEventListener("click", e => { if (mine(e) && e.target.closest(".stepper-btn")) reveal(); });
+      side.addEventListener("input",e=>{if(mine(e))seen();else checkOther();});
+      side.addEventListener("change",e=>{if(mine(e))reveal();else checkOther();});
+      side.addEventListener("click",e=>{if(mine(e)&&e.target.closest(".stepper-btn"))reveal();});
       /* 換了會改變規律的選項：要動的參數、要看的讀數、量到的規律整組換過，重新拉一次 */
       root.addEventListener("pl-rule", () => {
         const now = context.insight, off = context.modes.away();
@@ -518,9 +825,11 @@
         const twin = now.relations.find(r => r.slider === base.slider && r.readout === base.readout && moves(r)), main = lead(now);
         // 同一組還看得到變化就沿用；不然挑「換了選項才跟著變」的那一組（拔掉電池，板距才會帶動電壓）
         rel = !off ? base : twin || now.relations.find(r => moves(r) && (!was(r) || was(r).direction !== r.direction)) || (main && moves(main) ? main : null);
-        point(); used = 0; lo = Infinity; hi = -Infinity; shown = tried = !rel || (!off && done.has("try"));
-        if (at === "try" || at === "why") { card.innerHTML = ""; CARD[at](); }
-        seen();
+        observeMeter?.disconnect(); observeMeter=null;
+        point();
+        root.classList.toggle("direct-try",at==="try"&&!!(rel||own));
+        if(rel)acceptStart();else {resetInterval();tried=shown=true;}
+        if (at === "try" || at === "why") { card.innerHTML = ""; CARD[at](); shortcutsFor(at); }
       }, context.signal ? { signal: context.signal } : false);
     } else if (own) {
       /* 自己寫的問題：做到看得出答案（兩門砲都發射過、兩個位置都記下來了）才公布。手還按著就先等，不打斷 */
@@ -542,7 +851,17 @@
     /* 畫布不要高過一個畫面：題目、讀數、畫布要同時看得到 */
     function fit() {
       const cv = q(".sim-canvas"); if (!cv || !wrap || !visual) return;
+      if(timing||magnifier){
+        const after=at==="try"&&getComputedStyle(side).display==="contents";
+        const target=after?stage:visual;
+        if(timing&&timing.parentElement!==target)target.appendChild(timing);
+        if(magnifier&&magnifier.parentElement!==target){
+          if(after||!readouts)target.appendChild(magnifier);
+          else visual.insertBefore(magnifier,readouts);
+        }
+      }
       const ratio = cv.clientHeight / (cv.clientWidth || 1); if (!ratio) return;
+      if(innerWidth<1000||innerHeight<560)visual.classList.remove("rail-readings");
       if (innerWidth < 1000) {                        // 直拿的手機：實驗台黏在上面，不能佔掉半個螢幕；縮了還是太高就不黏
         // 儀器的刻度與錶盤有固定間距。窄螢幕寧可取消置頂，也不把整台再壓縮到畫不下。
         const part = innerWidth < 600 ? 0.29 : 0.36;
@@ -551,8 +870,16 @@
       }
       if (innerHeight < 560) { wrap.style.maxWidth = ""; return; }
       const cap = q(".sim-caption"), rd = q(".sim-readout-panel");
-      const room = innerHeight - (visual.getBoundingClientRect().top + scrollY) - (cap ? cap.offsetHeight : 0) - (rd ? Math.min(150, rd.offsetHeight) : 0) - 34;
-      wrap.style.maxWidth = Math.round(Math.max(460, room / ratio + 12)) + "px";
+      const room = innerHeight - (visual.getBoundingClientRect().top + scrollY) - (cap ? cap.offsetHeight : 0) - Math.min(64,timing?.offsetHeight||0) - 32;
+      const metrics=rd?rd.querySelectorAll(".readout").length:0;
+      // A tall plot needs vertical room. Readouts may sit beside it if the
+      // panel can fit both at their natural size without reducing type.
+      const rail=metrics>0&&metrics<=6&&visual.clientWidth>=645&&room>Math.max(335,metrics*65)&&
+        (room-82)/ratio+20<visual.clientWidth*.86;
+      visual.classList.toggle("rail-readings",rail);
+      const other=visual.querySelector(".view3d-bar")?.offsetHeight||0;
+      const available=room-(rd&&!rail?Math.min(150,rd.offsetHeight):0)-other;
+      wrap.style.maxWidth=Math.round(Math.max(rail?visual.clientWidth*.75:460,available/ratio+20))+"px";
     }
     const resized = () => { clearTimeout(timer); timer = setTimeout(() => { fit(); quiet(); if (api && api.rerender) { try { api.rerender(); } catch (e) {} } }, 140); };
     addEventListener("resize", resized);
@@ -581,6 +908,7 @@
 
     if (context.dispose) context.dispose(() => {
       if (watch) watch.disconnect();
+      observeMeter?.disconnect();
       home(); clearTimeout(timer); removeEventListener("resize", resized); document.removeEventListener("click", outside);
       view.classList.remove("show-more");
     });

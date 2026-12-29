@@ -122,4 +122,17 @@ R.section("theme.shade() 不可用來畫沒有描邊的物件");
       fs.readdirSync(dir).filter(f => f.endsWith(".js")).length + " 個實驗檔");
 }
 
+R.section("讀數卡的實際字寬");
+{
+  const ctx=require("./harness.js").ctxStub();
+  let font="";
+  ctx.measureText=s=>{font=ctx.font;return {width:[...s].length*13};};
+  const title="平均功率 P = W/t",value="150 W";
+  const w=PL.draw.labelWidth(ctx,title,12);
+  R.ok(w===title.length*13&&/12px/.test(font)&&/PingFang/.test(font),"讀數框依照標題實際字型量寬");
+  const box=PL.apparatus.readoutPill(ctx,670,14,title,value,"#116644",112);
+  R.ok(box.w>=w+20&&box.x+box.w===782,"靠右的讀數框含完整算式和兩側內距");
+  ctx._muted=true;
+  R.ok(PL.draw.labelWidth(ctx,title,12)===w,"暫停繪圖仍能量字寬");
+}
 R.done();

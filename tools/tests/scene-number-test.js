@@ -49,7 +49,7 @@ const OTHER = { "bohr-hydrogen": /^n=/, "apparent-depth": /^空氣/ };
 const axes = []; let frameTexts = null, now = "";
 {
   const text = PL.draw.text, graph = PL.graph;
-  PL.draw.text = function (ctx, s, x, y, o) { if (frameTexts && o && o.size === 9.5) frameTexts.push([String(s), o.align]); return text.apply(this, arguments); };
+  PL.draw.text = function (ctx, s, x, y, o) { if (frameTexts && o && o.axisTick === true) frameTexts.push([String(s), o.align]); return text.apply(this, arguments); };
   PL.graph = function (cv, box, dom) {
     const g = graph(cv, box, dom), frame = g.frame;
     g.frame = o => {

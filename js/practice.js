@@ -228,10 +228,11 @@ window.PhysicsLabPractice = function (app) {
     return direction + (q.hint || "請檢查單位換算與公式的移項方向。");
   }
 
-  function renderNumericQuestion(root, f, index) {
+  function renderNumericQuestion(root, f, index, local=false) {
     if (typeof window.PhysicsLabBuildNumericQuestion !== "function") return false;
     const key = "pl-numeric-" + f.exp.id, roll = store.get(key, 0);
-    const seed = questionSeed(roll ? f.exp.id + "-" + roll : f.exp.id);
+    const link = !local && window.PhysicsLabSafe?.questionLink?.(window.location?.hash,f.exp.id);
+    const seed = link?.seed ?? questionSeed(roll ? f.exp.id + "-" + roll : f.exp.id);
     const q = window.PhysicsLabBuildNumericQuestion(f.exp.id, seed);
     if (!q) return false;
 
@@ -301,7 +302,7 @@ window.PhysicsLabPractice = function (app) {
       store.set(key, next);
       setPracticeAnswer(id, null);
       item.remove();
-      renderNumericQuestion(root, f, index);
+      renderNumericQuestion(root, f, index, true);
       typeset(root.lastElementChild);
       updateFinish();
       queueMicrotask(() => {

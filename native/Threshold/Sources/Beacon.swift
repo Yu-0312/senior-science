@@ -33,10 +33,56 @@ struct Beacon {
 
     static let wavelengths = [410,420,430]
     static let singleSlots = [0,2,3,5,6]
+    static let pulseCount = 8
+    static let incoming = (0..<pulseCount).map { singleSlots.contains($0) ? 1 : 5 }
+
+    /// Observations available to the student, independent of the hidden
+    /// arrangement. A single photon is ambiguous until a scan separates it.
+    struct Pulse: Equatable, Identifiable {
+        enum Source: String { case unknown = "Unresolved", blue = "Blue", violet = "Violet" }
+        let id: Int
+        let photons: Int
+        let source: Source
+        let detectedThrough: Int?
+        let silentFrom: Int?
+        var label: String {
+            "Pulse \(id+1) · \(photons) " + (photons == 1 ? "photon" : "photons") + " · " + source.rawValue
+        }
+        var finding: String {
+            switch (detectedThrough, silentFrom) {
+            case let (a?, b?):
+                let span=DarkMeter.volts(a)+" < Vₛ ≤ "+DarkMeter.volts(b)
+                return span
+            case let (t?, nil): return "Detected at "+DarkMeter.volts(t)
+            case let (nil, t?): return "Silent at "+DarkMeter.volts(t)
+            default: return "No scans yet"
+            }
+        }
+    }
+    private(set) var selectedPulse: Int?
+    mutating func inspect(_ slot: Int) {
+        guard Self.incoming.indices.contains(slot) else { return }
+        selectedPulse = slot == selectedPulse ? nil : slot
+    }
+    var pulses: [Pulse] {
+        let resolved=scans.first(where: { $0.signal == .clear })
+        let history=scans + (stress.map { [$0.lower, $0.upper] } ?? [])
+        return Self.incoming.indices.map { i in
+            let input=Self.incoming[i]
+            let color: Pulse.Source
+            if input == 5 { color = .blue }
+            else if let resolved { color = resolved.counts[i] == 1 ? .violet : .blue }
+            else { color = .unknown }
+            let lastHit=history.filter { $0.counts[i] > 0 }.map(\.ticks).max()
+            let firstMiss=history.filter { $0.counts[i] == 0 }.map(\.ticks).min()
+            return Pulse(id:i,photons:input,source:color,detectedThrough:lastHit,silentFrom:firstMiss)
+        }
+    }
     let wavelength: Int
     private let slots: Set<Int>
     private(set) var scans: [Scan] = []
     private(set) var ticks = 0
+    private(set) var estimate: Int?
     private(set) var stress: Stress?
     private(set) var attempts = 0
 
@@ -49,8 +95,8 @@ struct Beacon {
     }
 
     func sample(_ t: Int) -> Scan {
-        let counts = (0..<8).map { i -> Int in
-            let rate = Self.singleSlots.contains(i) ? 1 : 5
+        let counts = Self.incoming.indices.map { i -> Int in
+            let rate = Self.incoming[i]
             let beam = Beam(wavelength: Double(slots.contains(i) ? wavelength : 460), flux: Double(rate), metal: .sodium)
             return beam.emits && beam.maximumEnergy > Double(t)/100 ? rate : 0
         }
@@ -64,6 +110,30 @@ struct Beacon {
     var blueProven: Bool {
         guard let a=lastNoise, let b=firstClear else { return false }
         return b-a == 1
+    }
+    struct RateRow: Identifiable, Equatable {
+        let ticks: Int
+        let faint: Int
+        let bright: Int
+        let violet: Int
+        var id: Int { ticks }
+        var voltage: String { DarkMeter.volts(ticks) }
+        var summary: String {
+            "\(voltage) • blue 1×: \(faint), blue 5×: \(bright), violet: \(violet) electrons per pulse"
+        }
+    }
+    /// Pick a representative of each observed group. No predicted counts
+    /// or hidden slot identities may stand in for a missing observation.
+    var blueEvidence: [RateRow] {
+        guard blueProven, let low=lastNoise, let high=firstClear else { return [] }
+        let seen=pulses
+        guard let faint=seen.first(where:{ $0.source == .blue && $0.photons==1 }),
+              let bright=seen.first(where:{ $0.source == .blue && $0.photons==5 }),
+              let violet=seen.first(where:{ $0.source == .violet }) else { return [] }
+        return [low,high].compactMap { tick in
+            guard let scan=scans.first(where:{ $0.ticks==tick }) else { return nil }
+            return RateRow(ticks:tick,faint:scan.counts[faint.id],bright:scan.counts[bright.id],violet:scan.counts[violet.id])
+        }
     }
     var violetProven: Bool {
         guard let a=lastClear, let b=firstDark else { return false }
@@ -83,6 +153,80 @@ struct Beacon {
     var midpoint: Int? {
         guard step == .ceiling, let lastClear, let firstDark else { return nil }
         return (lastClear+firstDark)/2
+    }
+
+    // The two colors illuminate the same plate. Subtracting the energy
+    // balances cancels the work function. This estimate uses the measured
+    // blue bracket and photon energies only, never the hidden pulse order.
+    var extraEnergy: Double {
+        Beam(wavelength:Double(wavelength)).energy - Beam(wavelength:460).energy
+    }
+    var energyLabel: String { String(format:"+%.3f eV",extraEnergy) }
+    var projectedLower: Int? {
+        guard blueProven,let lastNoise else { return nil }
+        return lastNoise + Int((extraEnergy*100).rounded())
+    }
+    var violetInterval: String? {
+        guard violetProven,let lastClear,let firstDark else { return nil }
+        return BrakeScale(low:lastClear,high:firstDark).interval
+    }
+    var forecastResult: String? {
+        guard let estimate,violetProven,let lastClear else { return nil }
+        let difference = lastClear - estimate
+        if difference == 0 { return "Your predicted interval matches the measurements." }
+        let step=abs(difference) == 1 ? "one tick" : "\(abs(difference)) ticks"
+        return "The measured interval is \(step) \(difference > 0 ? "above" : "below") your prediction."
+    }
+
+    var hasVioletBounds: Bool {
+        firstDark != nil || lastClear != firstClear
+    }
+    // An admissible estimate need not be correct. Rule out only intervals
+    // contradicted by the student's own measured endpoints.
+    func conflict(at lower:Int) -> String? {
+        if let t=lastClear, lower<t {
+            return "Violet passed at \(DarkMeter.volts(t)). Shift the dashed mark farther right."
+        }
+        if let t=firstDark, lower>=t {
+            return "Violet stopped at \(DarkMeter.volts(t)). Shift the dashed mark left."
+        }
+        return nil
+    }
+    func trial(for lower: Int) -> Int? {
+        guard step == .ceiling, estimate == nil, let lastClear, (lastClear..<80).contains(lower),
+              conflict(at:lower)==nil else { return nil }
+        return [lower,lower+1].first { $0>lastClear && $0<(firstDark ?? 81) }
+    }
+    /// Pin an interval and put the dial on one of its two marks. Never
+    /// substitute a calculated setting or create a reading in this action.
+    @discardableResult mutating func predictViolet(_ lower: Int) -> Bool {
+        guard let trial=trial(for:lower) else { return false }
+        estimate=lower
+        move(trial)
+        return true
+    }
+    // The transferred interval has finite resolution. A scan may require
+    // another tick on either side, even after a well placed prediction.
+    private var projectionTest: Int? {
+        guard step == .ceiling,let lastClear,let projectedLower else { return nil }
+        let upper=(firstDark ?? 81)-1
+        return min(upper,max(lastClear+1,projectedLower))
+    }
+    /// Only a setting, never a reading. A separate action is required to
+    /// measure, and manual exploration can still choose any untried tick.
+    func nextSetting(blueLow:Int, blueHigh:Int) -> Int? {
+        guard current != nil else { return nil }
+        switch step {
+        case .separate:
+            return [blueLow,blueHigh].first { t in !scans.contains { $0.ticks == t } }
+        case .ceiling:
+            // Choosing measurement only should leave the transfer problem
+            // open. Bisect observed bounds without computing the answer.
+            if estimate == nil { return midpoint ?? 80 }
+            return projectionTest ?? midpoint ?? 80
+        case .balance, .finished:
+            return nil
+        }
     }
     var channelList: String {
         guard let scan=scans.first(where:{$0.signal == .clear}) else { return "?" }
@@ -110,7 +254,17 @@ struct Beacon {
     var notes: [String] {
         var rows=["Sodium receiver • 460 nm blue at 1× and 5× • "+String(wavelength)+" nm violet at 1×"]
         rows+=scans.map(\.summary)
-        if blueProven { rows.append("Both blue rates stop within the same 0.01 V bracket.") }
+        if blueProven {
+            rows += blueEvidence.map(\.summary)
+            rows.append("Both blue rates stop within the same 0.01 V bracket.")
+        }
+        if let estimate {
+            rows.append("My prediction for \(wavelength) nm • "+BrakeScale(low:estimate,high:estimate+1).interval)
+        }
+        if let violetInterval {
+            rows.append("Violet measured • "+violetInterval+" • "+energyLabel+" per photon compared with blue")
+        }
+        if let forecastResult { rows.append(forecastResult) }
         if let span {
             rows.append("Clean settings, 0.01 V steps: "+DarkMeter.volts(span.lowerBound)+" to "+DarkMeter.volts(span.upperBound))
         }

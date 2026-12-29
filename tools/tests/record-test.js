@@ -170,6 +170,58 @@ async function openTable(id) {
   const lines = (await csv.text()).split("\n");
   R.ok(lines[0].includes('"Rₓ（未知） (Ω)"') && lines[1].split(",")[4] === '""' && lines[2].split(",")[4] === '"6"', "CSV 有第四個參數，舊列留空，新列有值");
   bridge.stop();
+  R.section("光電管記錄區分原表、零電流與沒有讀數");
+  const tubeKey = "pl-record-photoelectric:zh-Hant";
+  const oldTube = {sig:"入射光頻率 f|光強度|最大動能 Kmax|底限頻率 f₀|截止電壓 Vₛ|功函數 W",
+    s:[8,60],r:[1.012,2.3/.414,1.012,2.3],m:[],choices:["2.3"]};
+  localStorage.setItem(tubeKey, JSON.stringify([oldTube]));
+  const tube = await openTable("photoelectric");
+  R.ok(tube.rows().length===1 && all(tube.rows()[0],"TD").slice(-2).every(td=>td.textContent==="—"), "舊表沒有的能量差與飽和電流留空");
+  tube.c.states[0].set(5); window.flushFrames(2);
+  click(tube.button("記一行"));
+  const [earlier, dark] = JSON.parse(localStorage.getItem(tubeKey));
+  R.ok(JSON.stringify(earlier)===JSON.stringify(oldTube) && dark.r[0]===null && dark.r[2]===null && dark.r[4]<0 && dark.r[5]===0,
+    "原始列未改，門檻下沒有最大動能與截止電壓，電流確實為零");
+  tube.stop();
+  const zinc = {sig:oldTube.sig,s:[10,40],r:[0,4.3/.414,0,4.3],m:[]};
+  const short = {sig:oldTube.sig.split("|").slice(0,-1).join("|"),s:[9,20],r:[.826,2.9/.414,.826],m:[],choices:["2.9"]};
+  const unknown = {...short,choices:[]};
+  localStorage.setItem(tubeKey,JSON.stringify([earlier,zinc,short,unknown,dark]));
+  const mixed = await openTable("photoelectric");
+  const metal = mixed.c.states.find(s=>s.mode);
+  const metalNames = mixed.rows().map(tr=>all(tr,"TD")[1].textContent);
+  R.ok(metalNames.join("|")==="鈉 2.3|鋅 4.3|鈣 2.9|—|鈉 2.3","四欄讀取原功函數，三欄保留原選項，缺值不猜",metalNames.join("|"));
+  const replay = i => { click(mixed.rows()[i]); window.flushFrames(2); return metal.get(); };
+  R.ok(replay(1)==="4.3" && replay(0)==="2.3" && replay(2)==="2.9" && replay(3)==="2.9" && replay(4)==="2.3",
+    "舊表和新表能還原金屬，無原始選項的列不切換金屬");
+  try {
+    URL.createObjectURL = blob => { csv=blob;return "blob:record-test"; };
+    click(mixed.button("CSV"));
+  } finally { URL.createObjectURL=create; }
+  const tubeCsv = (await csv.text()).split("\n").map(row=>row.split(",").map(v=>v.slice(1,-1)));
+  R.ok(tubeCsv[2][1]==="鋅 4.3" && tubeCsv[2].slice(-3).join("|")==="4.3||" &&
+    tubeCsv[4][1]==="" && tubeCsv[5].at(-1)==="0","CSV 區分金屬、未曾量測和零電流");
+  mixed.stop();
+  R.section("讀數名稱更新，舊紀錄仍可追加，CSV 顯示目前物理量");
+  for (const [id,sig,s,r,label] of [
+    ["newton3","互推力 F|左車質量 m₁|右車質量 m₂|左車 a₁|右車 a₂|受力大小",[12,2,4],[6,3,12],"左車 |a₁|"],
+    ["force-time-profile","衝量 J|作用時間 Δt|平均力|0.5 kg 的球，速度變化",[30,1],[30,60],"0.5 kg 小車碰撞前後的 |Δv|"],
+    ["friction-thermal","摩擦係數 μ|滑行距離 d|轉化熱量 Q|剛好滑這麼遠的初速",[0.32,8],[25.088,7.08350195877717],"停止時熱量 Q"],
+    ["electrostatic-induction","帶電棒電量|距離|葉片張角|感應電量占棒子的",[3.8,8],[30.003622410977016,42.857142857142854],"葉片平衡張角"]
+  ]) {
+    const k="pl-record-"+id+":zh-Hant";
+    localStorage.setItem(k,JSON.stringify([{sig,m:[],s,r}]));
+    const rec=await openTable(id);
+    click(rec.button("記一行"));
+    const entries=JSON.parse(localStorage.getItem(k));
+    R.ok(entries.length===2 && entries.every(e=>e.sig===sig) && entries[1].r.every((v,j)=>Math.abs(v-r[j])<1e-8),id+" 讀回原欄位且物理量一致");
+    try {
+      URL.createObjectURL = blob => { csv=blob; return "blob:record-test"; };
+      click(rec.button("CSV"));
+    } finally { URL.createObjectURL=create; }
+    R.ok((await csv.text()).split("\n")[0].includes(label),id+" 匯出新欄名");
+    rec.stop();
+  }
   document.documentElement.lang = "ja";
   const ja = await openTable("wheatstone");
   click(ja.button("記一行"));

@@ -20,6 +20,9 @@ const ORIGIN = "https://example.test";
 /* 開一個假的瀏覽器環境。stores：快取名 → Map（網址 → 內容）；down：哪些網址連不上 */
 function boot(file, stores, down) {
   const base = ORIGIN + "/" + file, sent = [], on = {};
+  const source = fs.readFileSync(file, "utf8");
+  const ids = JSON.parse(/const BENCH_IDS = (\[[^\n]*\]);/.exec(source)[1]).sort();
+  const lang = file.startsWith("ja/") ? "ja" : "zh-Hant";
   const href = req => new URL(typeof req === "string" ? req : req.url, base).href;
   const open = async name => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -43,12 +46,26 @@ function boot(file, stores, down) {
     registration: { scope: new URL("./", base).href },
     clients: { claim: async () => {}, matchAll: async () => [{ postMessage: m => sent.push(m) }] }
   };
+  // 此處只測換版和下載狀態，真正的中日文頁面由 offline-test.js 核對。
+  async function fetch(req) {
+    const url = new URL(href(req));
+    const match = /\/p\/reading-(\d+)\.json$/.exec(url.pathname);
+    if (!match || url.searchParams.get("v") !== BUILD || down?.(url.href)) throw new Error("Unavailable " + url.href);
+    const start = Number(match[1]) * 16, pages = {};
+    for (const id of ids.slice(start, start + 16)) {
+      for (const name of [id + ".html", "worksheet-" + id + ".html"]) {
+        pages[name] = '<!doctype html><html lang="' + lang + '"><link rel="canonical" href="/p/' + name +
+          '"><link href="../css/style.css?v=' + BUILD + '"><script src="../js/sheet.js?v=' + BUILD + '"></script></html>';
+      }
+    }
+    return new Response(JSON.stringify(pages));
+  }
   const sandbox = {
     self, URL, console: { warn() {}, log() {} }, location: { origin: ORIGIN },
     caches: { open, keys: async () => [...stores.keys()], delete: async k => stores.delete(k), match: async () => undefined },
-    Response: function (body) { this.body = body; }, fetch: async () => { throw new Error("不該用到"); }
+    Response, fetch
   };
-  vm.runInNewContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
+  vm.runInNewContext(source, sandbox, { filename: file });
   const fire = async (type, extra) => {
     const jobs = [];
     on[type](Object.assign({ source: { postMessage: m => sent.push(m) }, waitUntil: p => jobs.push(p) }, extra));
@@ -118,9 +135,11 @@ const marked = store => !!store && [...store.keys()].some(u => MARK.test(u));
       await w.fire("install");
       const saved = stores.get(key), status = await w.status();
       const has = path => saved.has(ORIGIN + prefix + path);
+      const reading = has("/js/sheet.js?v=" + BUILD) &&
+        Array.from({ length: 15 }, (_, i) => has("/p/reading-" + i + ".json?v=" + BUILD)).every(Boolean);
       const actual = has("/js/experiments/shm.js?v=" + BUILD) && pages.every(has) &&
         has("/missions.html") && has("/js/missions/engine.js?v=" + BUILD);
-      R.ok(marked(saved) === want && actual === want && (status.done === status.total) === want,
+      R.ok(marked(saved) === want && actual === want && reading === want && (status.done === status.total) === want,
         file + " " + name + (want ? "：安裝時整套重新存好" : "：不替他下載"), status.done + " / " + status.total);
     }
   }

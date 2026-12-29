@@ -1,305 +1,308 @@
 # 分段探究逐題複核
 
-這份表涵蓋 226 題、506 個階段。每題先取得實驗證據，再解最後的問題。原本的七種量測任務仍保留。每列的題名可進入實作。
+這份表涵蓋 226 題、501 個階段。每題先取得實驗證據，再解最後的問題。每個實驗可另選量測及器材探索。每列的題名可進入實作。
 
 ## 如何讀表
 
 - 操作數比較舊版與新版的教師示範，包含移動器材、點選元件和功能按鈕。保留讀數與換階段不計入。示範不一定是最短解。
 - 每題以固定種子各跑 128 輪。在可用工具中等機率選擇，拖曳落點在整張圖上均勻取整數座標。達到階段條件時自動保留讀數並繼續，沒有額外的抽選機率或操作成本。無效操作也計次。
 - 8 次與 24 次兩欄顯示在該操作上限內成功的輪數，均按舊 → 新排列。短測試容易偏向較長的題目，因此也採用 24 次觀察。結果只用於尋找容易碰巧過關的設計，無法代替學生試教。
-- 同序列只比較拖曳、圖上點按和功能鍵三種輸入順序，沒有把換題名、改按鍵名稱或換顏色視為玩法差異。兩題可以有相同的輸入順序，卻需要不同的物理判斷。僅就示範路徑，輸入順序由 83 種變為 152 種。
+- 同序列只比較拖曳、描線、圖上點按和功能鍵四種輸入順序，沒有把換題名、改按鍵名稱或換顏色視為玩法差異。兩題可以有相同的輸入順序，卻需要不同的物理判斷。僅就示範路徑，輸入順序由 152 種變為 158 種。
 
-[舊版基準](https://github.com/Yu-0312/senior-science/tree/d1b9c9316dd071a8b0f44ac89e7247148260c02d) · [稽核程式](../tools/audit-inquiry.js)
+- 對準器材的測試只看新版。以標定後的滑軌或操作區抽取座標，最多重試五次沒有造成變化的操作。仍不參照範例答案。表中分別為 8 次和 24 次以內的成功輪數，兩者的全站加總為 17 與 249 輪，各測了 28,928 輪。
+
+[舊版基準](https://github.com/Yu-0312/senior-science/tree/b0f5f6dcbb8ab636c4b02c86d3f613c8c42ba2dd) · [稽核程式](../tools/audit-inquiry.js)
 
 以 Node 在專案目錄執行下列指令。把第一個參數換成舊版資料夾即可重跑基準。
 
 ```sh
 node tools/audit-inquiry.js js/missions 8
 node tools/audit-inquiry.js js/missions 24
+node tools/audit-inquiry.js js/missions 24 --aimed
 ```
 
 ## 運動學
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [001 畫出試車曲線](https://senior-science.vercel.app/missions.html#uniform-accel/studio) | 原先只需對齊兩點。新增分時積分取樣，對照兩種同位移卻有不同速度歷程的行程。 | 2 | 2 → 6 | 6 → 0 | 17 → 0 |
-| [002 雙塔合奏](https://senior-science.vercel.app/missions.html#freefall/studio) | 原本只求同步，容易亂按過關。加入同時出發基準，要求停在第一次著地。 | 2 | 6 → 10 | 1 → 0 | 7 → 1 |
-| [003 穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 原先只要瞄準一次。新增理想射程讀值，先證明可達靶心距離仍會撞牆。 | 2 | 2 → 4 | 0 → 0 | 2 → 1 |
-| [004 繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 舊題僅兩次選方向。起航時先鎖定位移預測，再驗證直渡受阻、殘留漂移與反向補償。 | 3 | 2 → 8 | 48 → 0 | 97 → 0 |
-| [005 紙帶補點師](https://senior-science.vercel.app/missions.html#ticker-tape/studio) | 局部等距和整段等加速易混淆。先做兩組中點，改用點距增量判斷。 | 2 | 2 → 4 | 0 → 0 | 2 → 0 |
-| [006 校正雙旋鈕](https://senior-science.vercel.app/missions.html#measurement-error/studio) | 只看一端可能誤判。先驗證兩誤差抵銷，保存標準件實測差異。 | 2 | 4 → 6 | 1 → 0 | 1 → 1 |
-| [007 貨傘接力區](https://senior-science.vercel.app/missions.html#terminal-velocity/studio) | 原本只需排快慢次序。先量最大剩餘高度，修正越過地面時的落地時間顯示。 | 2 | 4 → 8 | 5 → 0 | 34 → 3 |
-| [008 定位舞台上的演員](https://senior-science.vercel.app/missions.html#motion-sensor/studio) | 兩弧交點一眼可見。先做只符合左側回音的錯位解，再用第二側排除。 | 2 | 3 → 5 | 5 → 0 | 20 → 0 |
-| [009 提前送出煞車訊號](https://senior-science.vercel.app/missions.html#reaction-time/studio) | 舊題試半秒刻度可碰巧停準。新增最短停距對照，要求看反應與減速兩段。 | 2 | 5 → 7 | 1 → 0 | 4 → 3 |
-| [010 行進間交棒](https://senior-science.vercel.app/missions.html#chase-and-meet/studio) | 舊題調到讀數歸零即可。先捕捉同一起點兩次異速相遇的時間，再找出只相遇一次的相切情形。 | 2 | 2 → 6 | 0 → 0 | 1 → 0 |
-| [011 藏在零點裡的直徑](https://senior-science.vercel.app/missions.html#vernier-micrometer/studio) | 原本閉合只要按一下。改成先讀出偏差，再從夾件讀值扣除。 | 2 | 4 → 7 | 2 → 0 | 1 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [001 畫出試車曲線](https://senior-science.vercel.app/missions.html#uniform-accel/studio) | 最初調整折線與取樣線，後來直接畫出新的速度歷程。逐秒檢查斜率，讓同面積和同加速度分開判斷。 | 2 | 6 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [002 雙塔合奏](https://senior-science.vercel.app/missions.html#freefall/studio) | 保留逐拍釋放的決策，新增每半秒的殘影。球碰地後即凍結落下時間，避免把等待時間當成自由落體。 | 2 | 10 → 10 | 0 → 0 | 1 → 1 | 0／2 |
+| [003 穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 第一輪量初速造成的阻擋，第二輪直接操縱拋物線頂點，從高度和對稱軸反算可行速度。保留撞牆處與原軌跡供比較。 | 2 | 4 → 3 | 0 → 0 | 1 → 0 | 0／4 |
+| [004 繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 保留受水流影響的兩段航路。第一段到哪裡會改變第二段可選的行進方向，中途還有實際障礙。 | 3 | 8 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [005 紙帶補點師](https://senior-science.vercel.app/missions.html#ticker-tape/studio) | 保留摺紙的中點迷思，任選一段便可進入重建。用速度與加速度控制整組打點位置，從仍可見的摺痕反證中點假設，再把下一拍外推到新光閘。示範操作次數不變。 | 2 | 4 → 3 | 0 → 0 | 0 → 0 | 0／1 |
+| [006 校正雙旋鈕](https://senior-science.vercel.app/missions.html#measurement-error/studio) | 保留雙端校驗，每次換設定須重測兩端。它檢查整支量具的校正，與游標卡尺直接登錄讀值不同。 | 2 | 6 → 6 | 0 → 0 | 1 → 1 | 0／0 |
+| [007 貨傘接力區](https://senior-science.vercel.app/missions.html#terminal-velocity/studio) | 取消每秒重複選收傘或開傘。先用定高試降估計阻力，再以開傘線分配快慢兩段距離。 | 2 | 8 → 5 | 0 → 0 | 3 → 3 | 1／4 |
+| [008 定位舞台上的演員](https://senior-science.vercel.app/missions.html#motion-sensor/studio) | 第二輪不再亮出兩弧交點。學生必須避開等距測站，從推算和實測的來回時間定位。 | 2 | 5 → 4 | 0 → 0 | 0 → 0 | 0／6 |
+| [009 提前送出煞車訊號](https://senior-science.vercel.app/missions.html#reaction-time/studio) | 保留發訊和實際減速間隔。學生控制的是駕駛決定的時機，煞車的延遲和減速度都不能直接修改。 | 2 | 7 → 7 | 0 → 0 | 3 → 3 | 0／1 |
+| [010 行進間交棒](https://senior-science.vercel.app/missions.html#chase-and-meet/studio) | 在第一次超車時鎖定起跑間距，先找第二次相遇，再把兩次相遇合併成同速交棒。 | 2 | 6 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [011 藏在零點裡的直徑](https://senior-science.vercel.app/missions.html#vernier-micrometer/studio) | 用主尺與游標的刻線重合判讀兩個小數，再將零差從夾軸讀數扣回。不調整校正旋鈕。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／1 |
 
 ## 牛頓運動定律與力
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [012 冰上搬運員](https://senior-science.vercel.app/missions.html#inertia/studio) | 原題只追求停點。先讓學生維持運動，再設計使車停下的相反衝量。 | 2 | 5 → 7 | 1 → 0 | 5 → 1 |
-| [013 組裝推進車](https://senior-science.vercel.app/missions.html#newton2/studio) | 空車和滿載所需合力不同。要求先抵銷大部分推力，阻止只會開單側。 | 3 | 4 → 9 | 32 → 0 | 71 → 9 |
-| [014 斜坡接平地](https://senior-science.vercel.app/missions.html#incline/studio) | 終點距離可碰巧調中。先固定高度辨認墊面作用，再開放雙變因。 | 2 | 3 → 6 | 8 → 1 | 11 → 1 |
-| [015 不動的拔河](https://senior-science.vercel.app/missions.html#incline-applied-force/studio) | 原題只需在兩側各拍一次。先找能靜止的下界，再看方向逆轉。 | 2 | 4 → 6 | 15 → 0 | 76 → 1 |
-| [016 從車上移砝碼](https://senior-science.vercel.app/missions.html#table-hanger/studio) | 連按移重可猜出配置。先量起動門檻並留下懸掛質量和加速度，再追求指定加速度。 | 2 | 5 → 7 | 2 → 2 | 27 → 9 |
-| [017 繩鏈連續快照](https://senior-science.vercel.app/missions.html#rope-over-edge/studio) | 原題只對三個整數分段。新增加速度計，以非整數長度比例測試繩節與慣性的關係。 | 2 | 6 → 8 | 0 → 0 | 0 → 0 |
-| [018 封條先破還是先滑](https://senior-science.vercel.app/missions.html#friction/studio) | 原題易把起動值當維持值。先辨認靜止上界，再比較同樣拉力下的滑動摩擦。 | 3 | 3 → 7 | 3 → 0 | 6 → 0 |
-| [019 看板承重測試](https://senior-science.vercel.app/missions.html#wall-friction/studio) | 原先只需一次拉滿再掛滿。先量兩件的最小夾力，對照第三件需要的增量。 | 2 | 4 → 7 | 2 → 0 | 4 → 0 |
-| [020 三拍運貨](https://senior-science.vercel.app/missions.html#stacked-block-friction/studio) | 原題多種次序可猜中。加入摩擦需求預測尺，先比較相同總衝量下打滑與不打滑的兩個時序，再延長到三拍。 | 3 | 3 → 10 | 27 → 0 | 81 → 0 |
-| [021 拉起懸吊燈](https://senior-science.vercel.app/missions.html#two-rope-equilibrium/studio) | 原本也是左右兩點。新增實體配重，改變垂直分力需求，對照卸載後的繩索幾何。 | 2 | 2 → 5 | 1 → 0 | 2 → 0 |
-| [022 雙向輸送交接](https://senior-science.vercel.app/missions.html#conveyor-friction/studio) | 舊題只靠左右試探和按鈕亮起。新增帶正負的速度變化尺，交接需同時驗證方向和大小。 | 2 | 4 → 8 | 89 → 0 | 128 → 0 |
-| [023 交換下降端](https://senior-science.vercel.app/missions.html#atwood/studio) | 原題靠互換盤重。加入極端質量差與張力讀數作比較，檢查方向和張力是否同步翻轉。 | 2 | 8 → 11 | 0 → 0 | 9 → 0 |
-| [024 雙車互推攝影棚](https://senior-science.vercel.app/missions.html#newton3/studio) | 原題按下彈簧後可照抄車心。先擺出等位移假設，實驗時再用不同質量推翻。 | 2 | 3 → 5 | 0 → 0 | 1 → 0 |
-| [025 鐘樓的三個墜子](https://senior-science.vercel.app/missions.html#torque-equilibrium/studio) | 不再只拖兩個吊鉤。學生移動支點後，必須重算三個力臂，找出等距卻不平衡的反例。 | 2 | 2 → 5 | 23 → 0 | 66 → 5 |
-| [026 三線定心](https://senior-science.vercel.app/missions.html#force-table/studio) | 原先只需關閉向量三角形。加入單方向平衡，要求水平抵銷、鉛直仍有餘量。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [027 稱出包裹的質量](https://senior-science.vercel.app/missions.html#hookes-law/studio) | 原題點完三顆就可猜讀數。先用單點校準，最終再以兩標準件驗證線性外推。 | 2 | 4 → 6 | 1 → 0 | 4 → 0 |
-| [028 讓電梯停準一層](https://senior-science.vercel.app/missions.html#apparent-weight/studio) | 從兩拍停穩起步，第三拍搭配等速階段，分辨支持力與速度方向。 | 2 | 3 → 5 | 5 → 0 | 17 → 3 |
-| [029 雙路避震架](https://senior-science.vercel.app/missions.html#spring-series-parallel/studio) | 新增載重尺與不換組裝的雙載重校驗。先驗剛列鎖死、對稱分擔，最後同時檢驗承重、伸長和比例。 | 3 | 3 → 11 | 97 → 0 | 127 → 0 |
-| [030 三道同步衝線](https://senior-science.vercel.app/missions.html#rolling-motion/studio) | 新增以各物體過線事件為基準的定格照。先使薄環第二名，確認抵達順序再同步。 | 2 | 2 → 6 | 1 → 0 | 2 → 0 |
-| [031 撬開船艙蓋](https://senior-science.vercel.app/missions.html#lever-machine/studio) | 新增可換抬升高度的限位。先構造省力卻超出操作空間的反例，最後折衷。 | 2 | 2 → 5 | 31 → 0 | 65 → 4 |
-| [032 船塢穿繩工](https://senior-science.vercel.app/missions.html#pulley-system/studio) | 上、下架交替點選容易憑運氣。先量上固定兩段方案，再重新確定繩頭位置。 | 2 | 4 → 7 | 7 → 0 | 27 → 6 |
-| [033 浮冰上的貨架](https://senior-science.vercel.app/missions.html#contact-pressure/studio) | 舊題中央平均分配即可通過。最終改為偏心負載，迫使學生按反力比例配板。 | 2 | 3 → 6 | 19 → 0 | 52 → 3 |
-| [034 淨空下的三角橋](https://senior-science.vercel.app/missions.html#truss-bridge/studio) | 將繫桿改為可拆式。無繫桿時改由橋台承擔水平力，繫桿復位後再查跨距和強度。 | 2 | 2 → 5 | 17 → 1 | 49 → 3 |
-| [035 捕捉第一毫米](https://senior-science.vercel.app/missions.html#incline-friction-coefficient/studio) | 直接找相鄰角缺少區間推理。先量寬界，再收斂到一度內。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [012 冰上搬運員](https://senior-science.vercel.app/missions.html#inertia/studio) | 保留前段的水平動量，學生改以冰橇上看到的速度拋球，同時比對球與冰橇的位置。和定點投籃的地面座標不同。 | 2 | 7 → 4 | 0 → 0 | 1 → 0 | 0／0 |
+| [013 組裝推進車](https://senior-science.vercel.app/missions.html#newton2/studio) | 上版有輪按路徑。現在空車的推力直接帶到裝貨試驗，最後換成可調噴嘴，需同時滿足總出力與合力。 | 3 | 9 → 5 | 0 → 0 | 9 → 0 | 0／2 |
+| [014 斜坡接平地](https://senior-science.vercel.app/missions.html#incline/studio) | 保留光滑斜坡和平地不同材質的分界。先比較墊面，再反推坡頂高度，只有放車後能量到停距。 | 2 | 6 → 6 | 1 → 1 | 1 → 1 | 0／5 |
+| [015 不動的拔河](https://senior-science.vercel.app/missions.html#incline-applied-force/studio) | 第一張照片用沿板拉環測最小靜止拉力。第二張固定拉力，讓斜板轉過水平，要求同一大小、相反方向的靜摩擦。 | 2 | 6 → 4 | 0 → 0 | 1 → 0 | 1／2 |
+| [016 從車上移砝碼](https://senior-science.vercel.app/missions.html#table-hanger/studio) | 保留系統總質量與起動門檻，換成移動式光電門。光電門只能讓小車提早或延後被量到，質量分配才會影響加速度。 | 2 | 7 → 4 | 2 → 0 | 9 → 0 | 0／1 |
+| [017 繩鏈連續快照](https://senior-science.vercel.app/missions.html#rope-over-edge/studio) | 刪除三次拉繩鎖定的重複流程。快門時刻依實際加速度變化求出垂下長度，等長間隔不再等於等時間隔。 | 2 | 8 → 4 | 0 → 0 | 0 → 1 | 0／0 |
+| [018 封條先破還是先滑](https://senior-science.vercel.app/missions.html#friction/studio) | 讓箱子保留上一輪的滑動狀態。滑動後把拉力調回靜摩擦上限，學生可直接接續調到等速。 | 3 | 7 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [019 看板承重測試](https://senior-science.vercel.app/missions.html#wall-friction/studio) | 把兩件展品留到下一階段，讓夾力的安全餘裕直接決定能否再掛一件。失手滑落才需重新架設。 | 2 | 7 → 5 | 0 → 0 | 0 → 0 | 0／1 |
+| [020 三拍運貨](https://senior-science.vercel.app/missions.html#stacked-block-friction/studio) | 保留打滑和不打滑兩套等總衝量的起步法。學生要為最吃力的一拍作出預測，無法只求平均加速度。 | 3 | 10 → 10 | 0 → 0 | 0 → 0 | 0／0 |
+| [021 拉起懸吊燈](https://senior-science.vercel.app/missions.html#two-rope-equilibrium/studio) | 由水平施工轉成垂直吊裝。掛點直接沿用，燈具高度改變兩側索力，無需再對稱移動掛點。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [022 雙段輸送交接](https://senior-science.vercel.app/missions.html#conveyor-friction/studio) | 首段判斷加速所需的摩擦方向和速度變化。第二段滑上慢帶，移動地面光閘觀察同步時刻，再依隨帶移動的原點配置磁貼。同步後仍同速，卻不能把更晚的讀數當作第一次同步。 | 2 | 8 → 5 | 0 → 0 | 0 → 0 | 0／2 |
+| [023 換上有慣量的滑輪](https://senior-science.vercel.app/missions.html#atwood/studio) | 保留質量差最大的配置。換上有轉動慣量的滑輪後，學生以兩側受力及轉矩同時檢查預測，無須切換吊盤重試。 | 2 | 11 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [024 雙車互推攝影棚](https://senior-science.vercel.app/missions.html#newton3/studio) | 先用雙鏡頭同步測速，從行程比判斷密封配重。換強彈簧後既要重建同時刻的力，也要調整定距鏡頭架。只配到相同衝量而把力峰放錯時間不能通過，實際車位獨立於學生預測。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [025 鐘樓的三個墜子](https://senior-science.vercel.app/missions.html#torque-equilibrium/studio) | 保留掛出指定力矩的第一段。第二段同一支調節桿的兩個方向分別改變支點位置和支撐力，要求平移及轉動兩種平衡。加寬刻尺，無需額外操作就能分辨合力矩為零和靜力平衡。 | 2 | 5 → 4 | 0 → 0 | 5 → 0 | 0／3 |
+| [026 三線定心](https://senior-science.vercel.app/missions.html#force-table/studio) | 從兩支獨立向量調節改為首尾相接的向量作圖。檢查折角對應的力和末端殘差，圓弧上有多個可行解。 | 2 | 4 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [027 稱出包裹的質量](https://senior-science.vercel.app/missions.html#hookes-law/studio) | 直接保留第一條校正刻線。這裡是以彈簧的伸長量推估未知量，不改變量具的倍率旋鈕。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／3 |
+| [028 讓電梯停準一層](https://senior-science.vercel.app/missions.html#apparent-weight/studio) | 第一輪的增重與減重訊號帶入時間軸。改變兩段的持續時間，分別檢查末速和樓層位置。 | 2 | 5 → 4 | 0 → 0 | 3 → 0 | 0／2 |
+| [029 雙路避震架](https://senior-science.vercel.app/missions.html#spring-series-parallel/studio) | 同一支架依序檢驗剛性旁路、兩列均分與偏載。換掉任一構件都會使舊校準失效。 | 3 | 11 → 11 | 0 → 0 | 0 → 0 | 0／0 |
+| [030 三道同步衝線](https://senior-science.vercel.app/missions.html#rolling-motion/studio) | 最初調放行延遲並由終點相機取證，挑戰改為同刻出發，借由滾動距離抵銷轉動慣量的差異。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [031 斜拉艙蓋](https://senior-science.vercel.app/missions.html#lever-machine/studio) | 固定支點，讓學生改繩子的作用線。收繩時逐角檢查拉力和剩餘行程，能起步的配置仍可能卡在半途。 | 2 | 5 → 6 | 0 → 0 | 4 → 0 | 0／1 |
+| [032 船塢穿繩工](https://senior-science.vercel.app/missions.html#pulley-system/studio) | 從點架子改成手畫實際穿繩路徑。程式沿線檢查每一輪的入口、外側和出口，承重繩段數須同時符合力與距離限制。 | 2 | 7 → 4 | 0 → 0 | 6 → 0 | 0／0 |
+| [033 浮冰上的貨架](https://senior-science.vercel.app/missions.html#contact-pressure/studio) | 先在同厚冰面建立等壓對照，再讓兩腳的壓力上限不同。調整每片底板應落在哪一側，以及貨箱重心如何分配支持力。卡槽加寬，兩側受力和壓力分列。 | 2 | 6 → 5 | 0 → 0 | 3 → 0 | 1／7 |
+| [034 淨空下的三角橋](https://senior-science.vercel.app/missions.html#truss-bridge/studio) | 先拆繫桿查看水平推力，再引入方向相反的兩次風載。抬高橋頂會減少繫桿張力，也讓風力的力臂變長。只要改動橋形，就須重新比較兩個風向。 | 2 | 5 → 6 | 1 → 0 | 3 → 0 | 0／0 |
+| [035 捕捉第一毫米](https://senior-science.vercel.app/missions.html#incline-friction-coefficient/studio) | 直接保留粗測區間。兩端獨立更新，無須依照固定順序量角，直到相隔一度。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／3 |
 
 ## 動量與碰撞
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [036 撞出兩個速度](https://senior-science.vercel.app/missions.html#collision/studio) | 先做速度完全交換，再分配相同總動量，突出恢復係數的作用。 | 2 | 3 → 7 | 4 → 0 | 9 → 0 |
-| [037 無煞車編組場](https://senior-science.vercel.app/missions.html#momentum-cons/studio) | 將接合末速預測與裝貨分開。先保留非零末速，最後再平衡兩側動量。 | 2 | 4 → 10 | 26 → 0 | 80 → 0 |
-| [038 接住再回送](https://senior-science.vercel.app/missions.html#impulse/studio) | 同一末速可能有不同接球過程。先用恆力回送，再要求分段交界時速度為零。 | 2 | 2 → 4 | 2 → 0 | 9 → 0 |
-| [039 兩袋一桿](https://senior-science.vercel.app/missions.html#collision2d/studio) | 原題可直接對齊箭頭。先完成速率正確卻朝錯側的鏡像解，再將兩球送袋。 | 2 | 2 → 4 | 0 → 0 | 2 → 0 |
-| [040 太空艙分批卸貨](https://senior-science.vercel.app/missions.html#recoil/studio) | 原本只看卸貨終點很難察覺超限。要求先重現明確峰值和非零餘量，再安排四次卸貨。 | 2 | 4 → 6 | 3 → 0 | 14 → 1 |
-| [041 兩道測速閘](https://senior-science.vercel.app/missions.html#ballistic-pendulum/studio) | 把能量換算變成實際逆向放擺校準。接著用黏合試驗辨別何時改用動量守恆。 | 2 | 2 → 6 | 2 → 0 | 2 → 0 |
-| [042 無人機吊運板](https://senior-science.vercel.app/missions.html#center-of-mass/studio) | 原本只需消除紅箭頭。先限制水平位置，把質量矩分解成兩個方向。 | 2 | 2 → 4 | 0 → 0 | 1 → 0 |
-| [043 重塑推力脈衝](https://senior-science.vercel.app/missions.html#force-time-profile/studio) | 先做時間對稱的推力脈衝，再前移峰值但保留面積。修正可調終點被誤標為 4 秒。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [044 精密交會點火](https://senior-science.vercel.app/missions.html#rocket-equation/studio) | 先把有限的快排氣留到最有效的位置。交會任務改用相同燃料組合卻要縮小末速。 | 2 | 3 → 6 | 22 → 1 | 37 → 6 |
-| [045 空桶也有重量](https://senior-science.vercel.app/missions.html#multistage-rocket/studio) | 利用故障模擬比較丟棄空桶與保留空桶，讓分離的作用可直接量化。 | 3 | 3 → 7 | 11 → 0 | 34 → 7 |
-| [046 水量與氣室](https://senior-science.vercel.app/missions.html#water-rocket/studio) | 先展示有噴流也可能無法起飛。最後必須協調水量、氣室和向上淨力。 | 3 | 2 → 7 | 9 → 0 | 42 → 7 |
-| [047 可壓潰的車鼻](https://senior-science.vercel.app/missions.html#crumple-zone/studio) | 舊題三塊全硬也能過。先辨認容量不足與局部超載，再限制最外層材質和能量餘量。 | 3 | 5 → 13 | 42 → 0 | 88 → 0 |
-| [048 冰場雙人接力](https://senior-science.vercel.app/missions.html#skateboard-push/studio) | 先給一人的時間與距離，藉紀錄推回另一人的行程，再用同一比例同時達標。 | 2 | 2 → 4 | 6 → 1 | 27 → 4 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [036 頻閃照片裡的碰撞](https://senior-science.vercel.app/missions.html#collision/studio) | 取消輪換三款保險桿的猜法。先從兩張同步底片求分離速率，再改用迎面而來的不等質量車，以動量和恢復係數分別驗證有方向的速度。 | 2 | 7 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [037 無煞車編組場](https://senior-science.vercel.app/missions.html#momentum-cons/studio) | 讓兩車裝貨並預測碰撞後的末速，再把一箱貨移到另一輛車。重新發車後改用同一條底尺預測損失的動能，檢查兩次碰撞的差別。 | 2 | 10 → 8 | 0 → 0 | 0 → 1 | 0／0 |
+| [038 接住再回送](https://senior-science.vercel.app/missions.html#impulse/studio) | 先看相同推力能產生的末速。挑戰用定力手套保留一段零施力時間，必須同時檢驗這段的速度與最終速度。 | 2 | 4 → 4 | 0 → 0 | 0 → 1 | 0／1 |
+| [039 兩袋一桿](https://senior-science.vercel.app/missions.html#collision2d/studio) | 第一輪操控偏心距和入射速率，挑戰改從實際球桿方向求球心接觸點，偏過頭會完全碰不到。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [040 太空艙分批卸貨](https://senior-science.vercel.app/missions.html#recoil/studio) | 由分別點貨包改為沿線段偵測經過的包裹，依先後計算剩餘動量。途中誤碰另一包也會改變峰值。 | 2 | 6 → 3 | 0 → 0 | 1 → 0 | 0／1 |
+| [041 兩道測速閘](https://senior-science.vercel.app/missions.html#ballistic-pendulum/studio) | 第一輪由旗高放擺，第二輪旗高鎖定，改成從盒中挑選入射質量。碰撞的動量守恆和擺升的能量守恆分開用。 | 2 | 6 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [042 無人機吊運板](https://senior-science.vercel.app/missions.html#center-of-mass/studio) | 第一輪留下的偏心配置不重設。只能用外加配重平衡，選 1 kg 或 2 kg 各有一個有效解。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／1 |
+| [043 重塑推力脈衝](https://senior-science.vercel.app/missions.html#force-time-profile/studio) | 把第一輪的三角脈衝拆成一秒一段，每次在兩根銷釘間轉移推力。比較中段和兩側對前兩秒衝量的不同貢獻，同時保留總衝量與峰值限制。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／3 |
+| [044 精密交會點火](https://senior-science.vercel.app/missions.html#rocket-equation/studio) | 先在相同的推進劑總量下交換快慢噴嘴順序。再把一噸快排氣當作連續區間，和掉頭時機獨立配置，同時考慮轉向速率與最終殘速。允許多種可行安排。 | 2 | 6 → 6 | 1 → 0 | 6 → 0 | 0／3 |
+| [045 空桶也有重量](https://senior-science.vercel.app/missions.html#multistage-rocket/studio) | 保留空桶與提前分離兩種失敗對照。改為設定實際分離時機與二級保留量，以兩段速度增量分辨原因。 | 3 | 7 → 7 | 0 → 0 | 7 → 1 | 0／0 |
+| [046 水量與氣室](https://senior-science.vercel.app/missions.html#water-rocket/studio) | 用兩個相鄰水位找淨力轉向，第二段鎖定調壓閥並以噴口實測排空時間。延續首筆量測後，學生必須同時調節水量與調壓閥，對照流量、起始淨力和噴水時間。四組可行設定都必須經過試放，單獨掃水位或表壓無效。 | 3 | 7 → 7 | 0 → 0 | 7 → 0 | 0／0 |
+| [047 壓潰試驗台](https://senior-science.vercel.app/missions.html#crumple-zone/studio) | 從更換三塊材料改為控制液壓缸何時切換阻力。壓縮 20 cm 的剩餘動能和完全煞停的深度分別檢查，無法只湊足總容量。 | 3 | 13 → 8 | 0 → 0 | 0 → 0 | 0／2 |
+| [048 冰場雙人接力](https://senior-science.vercel.app/missions.html#skateboard-push/studio) | 互推後保留滑手位置和動量，互拉時積分等加速度和滑行位移。除了回程速率還要同時對準交棒點。 | 2 | 4 → 3 | 1 → 0 | 4 → 0 | 0／3 |
 
 ## 功與能量
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [049 牽引機換檔](https://senior-science.vercel.app/missions.html#work-power/studio) | 先用單檔完成全程，再讓學生衡量調速損失與逐段省時策略。 | 2 | 3 → 6 | 10 → 0 | 25 → 2 |
-| [050 設置緩停區](https://senior-science.vercel.app/missions.html#work-energy/studio) | 切換煞車材質製造非零等能平台，再改回弱煞車讓車完全停止，對照作用距離與阻力。 | 2 | 2 → 5 | 22 → 0 | 61 → 0 |
-| [051 谷底限速賽](https://senior-science.vercel.app/missions.html#energy-track/studio) | 修正到不了第二峰時的假零速。先出現不可達，再求過頂有餘速的滑道。 | 2 | 2 → 4 | 5 → 0 | 17 → 1 |
-| [052 彈簧投遞管](https://senior-science.vercel.app/missions.html#potential/studio) | 同為 80 cm，但先以放手點為零，最後改用彈簧原長為零，檢驗基準理解。 | 2 | 2 → 5 | 2 → 0 | 4 → 0 |
-| [053 兩條貨運山徑](https://senior-science.vercel.app/missions.html#conservative/studio) | 先固定路徑且只改阻力，再改路徑。避免靠點完四格就當成理解重力功。 | 2 | 5 → 8 | 24 → 0 | 112 → 10 |
-| [054 抵銷橫移的功](https://senior-science.vercel.app/missions.html#work-angle/studio) | 先讓兩段各自零功，再用正負互抵達零，將總功的兩種物理成因並列。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [055 卸貨月台排程](https://senior-science.vercel.app/missions.html#power-lab/studio) | 舊題只要拖到相反兩端。新增功率取樣線，先重現短暫過載，再於無重疊時取樣重貨中點。 | 2 | 2 → 6 | 95 → 0 | 124 → 0 |
-| [056 熱變色跑道](https://senior-science.vercel.app/missions.html#friction-thermal/studio) | 舊題點三塊材料就容易通關。新增熱點探針，在總熱量相同下分辨中央過熱與外側安全分散。 | 2 | 4 → 9 | 70 → 0 | 113 → 5 |
-| [057 救援燈的分流器](https://senior-science.vercel.app/missions.html#energy-forms/studio) | 原題只需換燈並平分。先以指定輸出比反推不同輸入，再看損耗上限。 | 2 | 2 → 4 | 5 → 0 | 24 → 3 |
-| [058 井口捲揚](https://senior-science.vercel.app/missions.html#simple-machine-efficiency/studio) | 用乾式捲揚作對照，讓學生先體驗固定能量預算失敗，再決定何時潤滑。 | 2 | 5 → 10 | 6 → 0 | 27 → 1 |
-| [059 水庫早晚兩班](https://senior-science.vercel.app/missions.html#hydroelectric-power/studio) | 新增可調整的長短班。先讓相同水量在不同時長發出不同功率，再改為等長班分配不同水量。 | 2 | 2 → 5 | 6 → 0 | 25 → 0 |
-| [060 岬角風機迎風試驗](https://senior-science.vercel.app/missions.html#wind-turbine/studio) | 先以相同半徑製造偏航，凸顯風速減半時功率損失遠大於一半。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [061 最矮的迴圈出發台](https://senior-science.vercel.app/missions.html#loop-track/studio) | 加入側面、頂端兩站壓力計。先確認半高仍貼軌但頂部脫離，再測剛好能過頂的臨界方案。 | 2 | 2 → 6 | 0 → 0 | 0 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [049 牽引機換檔](https://senior-science.vercel.app/missions.html#work-power/studio) | 無段變速先找全線最低牽引力，改用三段排檔後，畫線必須逐區依序穿過實際檔位，分辨空檔、失速與超時。 | 2 | 6 → 2 | 0 → 0 | 2 → 0 | 0／0 |
+| [050 設置緩停區](https://senior-science.vercel.app/missions.html#work-energy/studio) | 讓兩車從相反方向分次試車，分別記錄中央動能與停車位置。兩端起算的第五片煞車材負責不同停點，原有一路往右刷的配置無法通過。單筆可以完成，也能再刷一格修補，保留四種配置。 | 2 | 5 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [051 發電輪裝在哪裡？](https://senior-science.vercel.app/missions.html#energy-track/studio) | 原來過峰合格就必然通過谷底。改用限速接合的發電輪，選安裝座和回收量。移過光閘可改變谷底讀數而不改變過峰速率。 | 2 | 4 → 5 | 0 → 1 | 1 → 0 | 0／3 |
+| [052 彈簧投遞管](https://senior-science.vercel.app/missions.html#potential/studio) | 先將壓縮起點和原長線對照，接著沿用壓縮量，夾住部分彈簧並用光閘取樣。只有到達光閘才記錄當下的動能比例，碰到目標高度本身無法證明能量分配。 | 2 | 5 → 6 | 0 → 0 | 0 → 0 | 0／1 |
+| [053 兩條貨運山徑](https://senior-science.vercel.app/missions.html#conservative/studio) | 原先輪點兩條現成路線就能過關。現在量出學生所畫折線的真實弧長，反推需要的路程，無須固定走法。 | 2 | 8 → 4 | 0 → 0 | 10 → 0 | 0／0 |
+| [054 抵銷橫移的功](https://senior-science.vercel.app/missions.html#work-angle/studio) | 先讓兩段拉力各自不做功，再改用方向固定的力。翻折軌道交換相鄰兩段的作功次序，終點位移不變，途中累積功卻有不同峰值。 | 2 | 4 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [055 卸貨月台排程](https://senior-science.vercel.app/missions.html#power-lab/studio) | 第一輪把取樣線放在重疊區。挑戰改由功率上限自動排程，過低會有貨物無法起運，過高則兩梯同時工作。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [056 熱變色跑道](https://senior-science.vercel.app/missions.html#friction-thermal/studio) | 轉移貼片時粗糙程度總量守恆，探頭按所在位置回報該段的摩擦功。分配熱量後仍要從部分路程推斷熱量。 | 2 | 9 → 7 | 0 → 0 | 5 → 1 | 0／0 |
+| [057 救援燈的分流器](https://senior-science.vercel.app/missions.html#energy-forms/studio) | 從輸入分配改為實際吊重與照明需求的逆推。兩種工作共用同一顆電池，必須兼顧廢熱和供電能力。 | 2 | 4 → 4 | 0 → 0 | 3 → 0 | 0／0 |
+| [058 井口捲揚](https://senior-science.vercel.app/missions.html#simple-machine-efficiency/studio) | 不再連按搖柄。用實際指針掃過的角度積分輸入功，沿圓周繞行一次量效率，再決定自動運轉圈數。 | 2 | 10 → 3 | 0 → 0 | 1 → 0 | 0／1 |
+| [059 水庫早晚兩班](https://senior-science.vercel.app/missions.html#hydroelectric-power/studio) | 首段要求同水量但早班功率三倍。沿用兩班流量和時長，把晚班淨水頭由 10 m 降到 8 m。學生須改排班與兩閘流量，保住尖峰供電和備用水。三種可行調度分屬兩種班長，帳面超額會顯示缺水。 | 2 | 5 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [060 岬角風機迎風試驗](https://senior-science.vercel.app/missions.html#wind-turbine/studio) | 由單一風向最大輸出改為評估兩種變動風況。只有同一偏航設定的兩筆讀數才能判斷最差輸出。 | 2 | 4 → 5 | 0 → 0 | 0 → 0 | 0／1 |
+| [061 最矮的迴圈出發台](https://senior-science.vercel.app/missions.html#loop-track/studio) | 半徑沿用學習階段的設計。從底部到頂部連續掃過六個角度，依各點的速率與重力分量推算支持力。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／0 |
 
 ## 圓周運動與萬有引力
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [062 替頻閃照補箭頭](https://senior-science.vercel.app/missions.html#circular/studio) | 新增轉向開關。先補出反轉時的速度場，再依順時針方向重畫，區分切向與轉速。 | 2 | 2 → 5 | 0 → 0 | 0 → 0 |
-| [063 把墊圈懸在刻線](https://senior-science.vercel.app/missions.html#centripetal/studio) | 位置對準與動態平衡容易混同。先造出正確位置卻缺一片墊圈的情境，再校正力。 | 2 | 4 → 7 | 9 → 0 | 13 → 0 |
-| [064 鬆繩送球](https://senior-science.vercel.app/missions.html#angular-momentum/studio) | 原先對齊長箭頭即可。改短為方向預覽，實際放球後才顯示完整軌跡與一秒偏差。 | 2 | 3 → 8 | 45 → 0 | 69 → 0 |
-| [065 轉盤指針急停](https://senior-science.vercel.app/missions.html#rotation/studio) | 先累積超過整圈且保留末速，再設計靜止煞停，區隔角位移與指針方位。 | 2 | 3 → 6 | 6 → 0 | 12 → 0 |
-| [066 繩索的兩個極限](https://senior-science.vercel.app/missions.html#vertical-circle/studio) | 先找繞行極限，修正浮點微差導致零張力誤判脫離，再要求正張力餘裕。 | 2 | 2 → 4 | 3 → 0 | 5 → 0 |
-| [067 相接的兩處彎道](https://senior-science.vercel.app/missions.html#banked-curve/studio) | 原本兩角度各自追零。先保留相同傾角，透過半徑差讀出過大向心加速度。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [068 飛輪配重孔](https://senior-science.vercel.app/missions.html#rotation-dynamics/studio) | 原本只要猜對對稱孔。先重心平衡求極速，再重現相同轉動慣量卻偏心的反例。 | 3 | 2 → 6 | 31 → 1 | 67 → 5 |
-| [069 反向量測微小扭角](https://senior-science.vercel.app/missions.html#cavendish-balance/studio) | 先量半差所代表的引力，再取平均找零偏。游標改成可辨識兩種量的扭角尺。 | 2 | 4 → 8 | 1 → 0 | 15 → 0 |
-| [070 彗星雙閘門](https://senior-science.vercel.app/missions.html#kepler-orbits/studio) | 以不同離心率得到相同週期，對照半長軸和速率比兩種限制。 | 2 | 2 → 4 | 1 → 0 | 2 → 1 |
-| [071 雙脈衝換軌](https://senior-science.vercel.app/missions.html#satellite-orbit/studio) | 先定轉移橢圓，滑行至遠地點後才可修正速度。重調第一次脈衝會取消後段設定，避免兩次同地加速的誤解。 | 2 | 2 → 6 | 0 → 0 | 0 → 0 |
-| [072 旋轉傘穿光環](https://senior-science.vercel.app/missions.html#conical-pendulum/studio) | 先固定較長繩只對準高度，再改繩長與角速度，區分半徑和高度的控制因素。 | 2 | 3 → 6 | 15 → 0 | 32 → 5 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [062 替頻閃照補箭頭](https://senior-science.vercel.app/missions.html#circular/studio) | 沿用首次作出的兩支正確切線，平移到相同起點，讓學生從箭頭相減讀出速度變化，沒有再畫反向轉盤。 | 2 | 5 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [063 把墊圈懸在刻線](https://senior-science.vercel.app/missions.html#centripetal/studio) | 重量不足時不加砝碼，保留實驗配置，改調切線速率和初速方向。徑向誤差與向心力不足有各自的回饋。 | 2 | 7 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [064 鬆繩送球](https://senior-science.vercel.app/missions.html#angular-momentum/studio) | 保留首次釋放時的切線與落點，依一秒後的偏差調收繩量。收繩同時改變放球點和離開時速率。 | 2 | 8 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [065 轉盤指針急停](https://senior-science.vercel.app/missions.html#rotation/studio) | 第一輪用逐拍力矩累積轉角。第二輪定位實際觸發角，圖中保留制動距離，便於比較觸發處與停止處。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 1／2 |
+| [066 繩索的兩個極限](https://senior-science.vercel.app/missions.html#vertical-circle/studio) | 先找到剛好不鬆的臨界速度，接著導入發射器的速率波動。低端與高端受不同條件限制，須量測兩端。 | 2 | 4 → 4 | 0 → 0 | 0 → 1 | 0／1 |
+| [067 相接的兩處彎道](https://senior-science.vercel.app/missions.html#banked-curve/studio) | 兩段坡角校準後固定路面，換成速率與制動距離的工程設計，兩處誤差指出可能的失誤位置。 | 2 | 4 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [068 偏心飛輪的雙滑臂](https://senior-science.vercel.app/missions.html#rotation-dynamics/studio) | 原本移到對徑孔，轉動慣量便自動達標。現在套筒沿槽滑動，另一臂可轉向和伸縮。多組半徑都能消除偏心，通電才能比較實際角速度。 | 3 | 6 → 7 | 1 → 0 | 5 → 0 | 0／0 |
+| [069 反向量測微小扭角](https://senior-science.vercel.app/missions.html#cavendish-balance/studio) | 保留雙向扭秤讀值，直接用同一份量測辨認訊號和儀器偏移，省去重複記錄。 | 2 | 8 → 5 | 0 → 0 | 0 → 1 | 0／5 |
+| [070 彗星雙閘門](https://senior-science.vercel.app/missions.html#kepler-orbits/studio) | 保留固定時間取點，從調整兩端距離改成鎖住長軸移動焦點。學生沿橢圓剪出另一段曝光，並比較掃過面積、兩端速率和曝光時間，兩段弧形看起來相同並不夠。 | 2 | 4 → 4 | 0 → 0 | 1 → 0 | 0／3 |
+| [071 雙脈衝換軌](https://senior-science.vercel.app/missions.html#satellite-orbit/studio) | 把兩次換軌串成一趟飛行，從實測遠地點接續出發。保留滑行到遠地點才准許補速的物理條件。 | 2 | 6 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [072 旋轉傘穿光環](https://senior-science.vercel.app/missions.html#conical-pendulum/studio) | 保留原軌道作參照，馬達轉速改變後，學生分別移動懸點和調節繩長，辨認哪一個因素決定水平半徑。 | 2 | 6 → 5 | 0 → 0 | 5 → 0 | 0／2 |
 
 ## 簡諧運動
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [073 磁扣釋放器](https://senior-science.vercel.app/missions.html#spring/studio) | 原本換車後試拉就能成功，先以同速重車暴露能量超支，再設法節能。 | 2 | 3 → 5 | 0 → 0 | 1 → 0 |
-| [074 擺鐘的兩張門票](https://senior-science.vercel.app/missions.html#pendulum/studio) | 先取得反向過閘的假週期，對照同方向的完整週期，避免只背打卡時刻。 | 2 | 7 → 12 | 0 → 0 | 0 → 0 |
-| [075 縫合相空間軌道](https://senior-science.vercel.app/missions.html#shm-energy/studio) | 同一能量占比仍可能整體反向，先辨識對蹠相點再預測後續位置。 | 2 | 3 → 4 | 0 → 0 | 0 → 0 |
-| [076 阻尼器的兩次制動](https://senior-science.vercel.app/missions.html#damped-oscillation/studio) | 四開關容易猜中，改成三種同終值的制動時機對照，每次另推算第二輪剩餘機械能。 | 3 | 2 → 9 | 54 → 0 | 103 → 0 |
-| [077 鞦韆的定向推手](https://senior-science.vercel.app/missions.html#resonance/studio) | 原三次推法僅八種。累積有號推量，先重現同向推的負功，再用同相驅動。 | 2 | 3 → 5 | 10 → 2 | 39 → 22 |
-| [078 只留下反相模態](https://senior-science.vercel.app/missions.html#coupled-oscillators/studio) | 先令彈簧不伸縮而質心偏移，再交換兩條件分離兩個正常模態。 | 2 | 3 → 6 | 0 → 0 | 0 → 0 |
-| [079 可倒轉的擺尺](https://senior-science.vercel.app/missions.html#physical-pendulum/studio) | 把看兩條曲線改為倒轉實際支點，兩端獨立計時。移動刀口後須重測，先找谷底，再跨谷找同週期。 | 2 | 2 → 10 | 3 → 0 | 13 → 0 |
-| [080 扭擺配平盤](https://senior-science.vercel.app/missions.html#torsion-pendulum/studio) | 從緊湊配平改成向外配平，必須選擇扭絲剛度抵銷轉動慣量變化。 | 2 | 2 → 6 | 7 → 0 | 9 → 0 |
-| [081 重組相位箭頭](https://senior-science.vercel.app/missions.html#resonance-phase-lag/studio) | 先隔離正交分量，再在固定力幅下調整相位，避免兩個滑鈕盲調。 | 2 | 2 → 4 | 2 → 0 | 13 → 0 |
-| [082 擺球半徑的陷阱](https://senior-science.vercel.app/missions.html#pendulum-measure-g/studio) | 保留只量繩長的偏差作對照，讓修正擺長的理由可驗證。 | 2 | 4 → 7 | 0 → 0 | 3 → 0 |
-| [083 一把尺量兩段伸長](https://senior-science.vercel.app/missions.html#spring-measure-k/studio) | 把零點誤認為原長的錯誤比例先實測，下一步以斜率外推修正。 | 2 | 6 → 9 | 1 → 0 | 0 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [073 磁扣釋放器](https://senior-science.vercel.app/missions.html#spring/studio) | 釋放後能看見台車振動，並保留重車的伸長刻線，換車時可直接試原來的設定。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [074 擺鐘的兩張門票](https://senior-science.vercel.app/missions.html#pendulum/studio) | 保留半週與全週打票節奏。讀數同步本刻方向與票面，分開核對間隔和指定方向，轉到側面也能辨識向左整週錯票。 | 2 | 12 → 13 | 0 → 0 | 0 → 0 | 0／0 |
+| [075 縫合相空間軌道](https://senior-science.vercel.app/missions.html#shm-energy/studio) | 現在要求沿圓弧通過中間相位，光跳到終點無法表示守恆的路徑。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [076 阻尼器的兩次制動](https://senior-science.vercel.app/missions.html#damped-oscillation/studio) | 接續前次的制動開關與預測。移動制動時機，不必從空白的時間表重排。 | 3 | 9 → 9 | 0 → 0 | 0 → 0 | 0／0 |
+| [077 鞦韆的定向推手](https://senior-science.vercel.app/missions.html#resonance/studio) | 取消左右二選一。由手推幅度與方向決定每次的衝量，要求淨手推衝量與總功呈現不同結果。 | 2 | 5 → 5 | 2 → 0 | 22 → 0 | 0／1 |
+| [078 只留下反相模態](https://senior-science.vercel.app/missions.html#coupled-oscillators/studio) | 從兩車各自對數值改為利用機械連動選出模態。釋放後可觀察質心和彈簧長度，畫面以慢動作顯示。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／4 |
+| [079 可倒轉的擺尺](https://senior-science.vercel.app/missions.html#physical-pendulum/studio) | 保留倒轉刀口與獨立的五次計時，刀口移動只會使相應一側的紀錄失效。 | 2 | 10 → 10 | 0 → 0 | 0 → 0 | 0／0 |
+| [080 扭擺配平盤](https://senior-science.vercel.app/missions.html#torsion-pendulum/studio) | 保留兩種不同的質量。靜態平衡只排除一個自由度，還須用轉動慣量選扭絲。 | 2 | 6 → 6 | 0 → 0 | 0 → 0 | 1／2 |
+| [081 重組相位箭頭](https://senior-science.vercel.app/missions.html#resonance-phase-lag/studio) | 改用有時間軸的雙訊號盤。兩個樣本給出符號和量值，學生從缺失的相位反推波形。 | 2 | 4 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [082 遮罩裡的球心](https://senior-science.vercel.app/missions.html#pendulum-measure-g/studio) | 自由選擇兩個繩長，由週期平方差求出 g。用同一修正量預測兩次實驗的擺長，再用第三種繩長測試節拍。量尺或繩長移動後須重新計時。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／5 |
+| [083 彈簧回零試驗](https://senior-science.vercel.app/missions.html#spring-measure-k/studio) | 和胡克定律的等距外推分開。新試片逐級加卸載，測得永久伸長後選可逆上限，再用同批雙彈簧核對未知重量。 | 2 | 9 → 6 | 0 → 0 | 0 → 0 | 0／0 |
 
 ## 流體與熱學
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [084 雙浮筒裝貨](https://senior-science.vercel.app/missions.html#buoyancy/studio) | 大箱能達標卻有傾斜，透過更換箱型保持總重且配平。 | 2 | 5 → 8 | 3 → 0 | 16 → 3 |
-| [085 排水杯接力](https://senior-science.vercel.app/missions.html#spring-scale-buoyancy/studio) | 以半浸沒的排水量先驗證部分浮力，區分當下浸沒量與歷史溢水量。 | 2 | 3 → 5 | 25 → 0 | 80 → 1 |
-| [086 接回流速計](https://senior-science.vercel.app/missions.html#bernoulli/studio) | 原本只接兩孔。加入停滯壓與靜壓的跨段比較，避免把靜壓差當動壓。 | 3 | 2 → 6 | 33 → 0 | 90 → 17 |
-| [087 粒子的壓力預算](https://senior-science.vercel.app/missions.html#gas/studio) | 將分子數與溫度的聯合作用拆開，先製造確切壓差，再加熱補償。 | 2 | 5 → 9 | 7 → 0 | 23 → 1 |
-| [088 兩站活塞行程](https://senior-science.vercel.app/missions.html#gas-laws/studio) | 原流程依亮起的控制項操作即可。先拉出等溫端點，另鎖定已登記的終態。 | 2 | 4 → 5 | 0 → 0 | 15 → 6 |
-| [089 分配兩塊暖石](https://senior-science.vercel.app/missions.html#heat/studio) | 原本隨便點兩塊石頭就通過。改成可調樣本熱容量、同時與依次接觸、每石只用一次，三種熱平衡相互比較。 | 3 | 2 → 7 | 127 → 0 | 128 → 1 |
-| [090 氣缸畫出的迴圈](https://senior-science.vercel.app/missions.html#thermo1/studio) | 同一迴圈倒轉方向，讀出環路面積相同而功變號的差別。 | 2 | 4 → 8 | 3 → 0 | 9 → 1 |
-| [091 閘門的合力作用線](https://senior-science.vercel.app/missions.html#hydrostatic-pressure/studio) | 拆穿支軸置中即可的直覺，先驗證合力歸零仍有力矩。 | 2 | 2 → 4 | 8 → 1 | 22 → 1 |
-| [092 熔化到一半](https://senior-science.vercel.app/missions.html#phase-change/studio) | 以相同零度的不同冰水比例作對照，辨識升溫與潛熱。 | 2 | 4 → 7 | 16 → 0 | 14 → 3 |
-| [093 修補兩扇保溫窗](https://senior-science.vercel.app/missions.html#heat-transfer/studio) | 原路線只有八種分配，加入單側厚封與非均衡雙窗，逐步辨認熱阻與漏熱率的關係。 | 3 | 3 → 9 | 29 → 0 | 37 → 2 |
-| [094 鋼尺往哪裡長](https://senior-science.vercel.app/missions.html#thermal-expansion/studio) | 以固定於端點的碰壁案例，建立總伸長保持不變的分配直覺。 | 2 | 2 → 4 | 22 → 2 | 58 → 23 |
-| [095 縮尺水管的相似流](https://senior-science.vercel.app/missions.html#viscosity-reynolds/studio) | 先固定速度驗證雷諾數不同，下一步反過來以雷諾數固定求流速。 | 2 | 4 → 7 | 1 → 0 | 8 → 1 |
-| [096 液壓千斤頂的回程](https://senior-science.vercel.app/missions.html#continuity-hydraulic/studio) | 新增倒流記憶，必須觀察真的升過又落下，不能把初態當成回程。 | 2 | 5 → 7 | 9 → 1 | 43 → 25 |
-| [097 分配一份熱量](https://senior-science.vercel.app/missions.html#heat-engine-principle/studio) | 先作最小收支表，再對照兩倍輸入與兩倍輸出，分辨內能及活塞位置。 | 2 | 5 → 8 | 17 → 0 | 23 → 2 |
-| [098 壓住浮起的試片](https://senior-science.vercel.app/missions.html#density-lab/studio) | 先量輔助沉子體積，密度只在試片資料完整時才顯示，避免讀錯。 | 2 | 5 → 8 | 2 → 0 | 12 → 1 |
-| [099 手動抽氣罩](https://senior-science.vercel.app/missions.html#atmospheric-pressure/studio) | 先找 150 N 失敗邊界，再比較下一次抽氣增加的有效拉力。 | 2 | 6 → 11 | 4 → 0 | 60 → 4 |
-| [100 肥皂膜的滑桿](https://senior-science.vercel.app/missions.html#surface-tension/studio) | 以單面模型會下沉、雙面反而上拉的條件檢驗方向，再設計平衡。 | 2 | 3 → 5 | 2 → 0 | 17 → 2 |
-| [101 不能倒掉的水](https://senior-science.vercel.app/missions.html#calorimetry-mixing/studio) | 等量添加看似對稱，先留下錯開中點的對照，要求辨認原杯水的貢獻。 | 2 | 4 → 8 | 17 → 1 | 39 → 15 |
-| [102 讓兩邊的水面復位](https://senior-science.vercel.app/missions.html#u-tube-manometer/studio) | 比較同高水柱和油柱，先測壓力過補償的方向再找零位。 | 2 | 2 → 4 | 17 → 3 | 52 → 17 |
-| [103 量熱器的公平比較](https://senior-science.vercel.app/missions.html#metal-specific-heat/studio) | 以不同質量造成相同溫升的反例，排除以單次讀數猜材料。 | 2 | 4 → 7 | 1 → 0 | 9 → 2 |
-| [104 修復熱接點](https://senior-science.vercel.app/missions.html#heat-conduction/studio) | 保持中段最大熱阻，對照互換兩端後接點溫度如何偏移。 | 2 | 3 → 6 | 9 → 0 | 21 → 3 |
-| [105 冷卻接力賽](https://senior-science.vercel.app/missions.html#newton-cooling/studio) | 原本只有兩種順序。新增停留時間，必須先找同溫異時的路徑，再用零溫差維持終溫。 | 3 | 2 → 9 | 57 → 0 | 58 → 1 |
-| [106 汽門排練](https://senior-science.vercel.app/missions.html#four-stroke-engine/studio) | 舊題需記八步，先只處理吸氣末的密封，再進入完整循環。 | 2 | 8 → 11 | 0 → 0 | 4 → 0 |
-| [107 扣掉漂移的載玻片](https://senior-science.vercel.app/missions.html#brownian-diffusion/studio) | 先用單顆粒子固定參考，改用群體中心後再以離群程度作選擇。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [084 雙浮筒裝貨](https://senior-science.vercel.app/missions.html#buoyancy/studio) | 用不同截面積的浮筒，兩種偏載都能進入挑戰，但所需的移貨方向及質量不同。把總貨量平分會留下可測的水位差。 | 2 | 8 → 4 | 0 → 0 | 3 → 1 | 0／4 |
+| [085 排水杯接力](https://senior-science.vercel.app/missions.html#spring-scale-buoyancy/studio) | 升回方塊後，水杯會因為溢水量而出現較低的液面，秤上的收集歷史仍保留。 | 2 | 5 → 5 | 0 → 0 | 1 → 1 | 0／1 |
+| [086 接回流速計](https://senior-science.vercel.app/missions.html#bernoulli/studio) | 讓正負軟管保留在測點上，學生改接測孔並親自設定速度表，區分停滯壓力、靜壓和動壓。 | 3 | 6 → 6 | 0 → 0 | 17 → 0 | 0／0 |
+| [087 粒子的壓力預算](https://senior-science.vercel.app/missions.html#gas/studio) | 第一次分配後鎖住閘門，只能改分子熱運動，排除同時換粒子數的干擾。 | 2 | 9 → 5 | 0 → 0 | 1 → 3 | 0／1 |
+| [088 兩站活塞行程](https://senior-science.vercel.app/missions.html#gas-laws/studio) | 去除正解才有反應的登記鍵，改用真實插銷位置鎖定體積。插錯仍會記錄當時的壓力，可以退出重試。 | 2 | 5 → 4 | 0 → 0 | 6 → 2 | 0／0 |
+| [089 把暖石的餘熱用兩次](https://senior-science.vercel.app/missions.html#heat/studio) | 用熱容量校準、分次接觸與四端交換三種判斷取代兩次相同的同步按鍵。先後順序改變各自末溫，兩條合理交換路徑都能滿足要求。 | 3 | 7 → 8 | 0 → 0 | 1 → 0 | 0／4 |
+| [090 氣缸畫出的迴圈](https://senior-science.vercel.app/missions.html#thermo1/studio) | 取消四顆方向鍵。沿軌跡逐段累計有號作功，路徑可一次閉合或分段連接，並容許不同長寬。 | 2 | 8 → 2 | 0 → 0 | 1 → 0 | 0／0 |
+| [091 拉索控制的洩洪閘](https://senior-science.vercel.app/missions.html#hydrostatic-pressure/studio) | 水壓與作用高度會一起改變，一端由底鉸鏈固定。以脫扣水深驗證掛點選擇，不再重演兩個力調到平衡。 | 2 | 4 → 5 | 1 → 0 | 1 → 0 | 0／1 |
+| [092 熔化到一半](https://senior-science.vercel.app/missions.html#phase-change/studio) | 不預先指定升溫需幾焦耳，學生需辨認首次達到熔點的位置。保留初次熔化量，再依定功率安排後續供熱。 | 2 | 7 → 4 | 0 → 0 | 3 → 0 | 1／3 |
+| [093 查漏與窗面結露](https://senior-science.vercel.app/missions.html#heat-transfer/studio) | 以室內窗面熱像找出局部熱橋，再從同溫差校準附加熱阻。寒流時兩窗面臨不同室外溫度，需協調暖氣和隔熱板，僅把熱阻分均無法同時省能與防結露。 | 3 | 9 → 7 | 0 → 0 | 2 → 0 | 0／0 |
+| [094 拼接雙材質伸縮梁](https://senior-science.vercel.app/missions.html#thermal-expansion/studio) | 先比較達到同一伸長量所需的兩種溫升，再用兩筆校準數據設計雙材梁。接頭控制總伸長，錨座分配左右伸長，超量只以紅色示意自由伸長投影。 | 2 | 4 → 5 | 2 → 0 | 23 → 0 | 0／1 |
+| [095 縮尺水管的相似流](https://senior-science.vercel.app/missions.html#viscosity-reynolds/studio) | 保留 A 管實測作校準。第二步鎖定 B 管，只改流速，避免把換管重新量成另一組條件。 | 2 | 7 → 5 | 0 → 0 | 1 → 1 | 1／6 |
+| [096 液壓千斤頂的回程](https://senior-science.vercel.app/missions.html#continuity-hydraulic/studio) | 改為手動推拉。拉回時有實際流量，保留滿行程和隔離補液紀錄，最後一趟須計算部分行程。 | 2 | 7 → 7 | 1 → 0 | 25 → 0 | 0／0 |
+| [097 用配重倒轉熱機](https://senior-science.vercel.app/missions.html#heat-engine-principle/studio) | 改用完整理想可逆循環與同一個配重儲能。學生從能量差預測終點，再同時用位能差和熱量比選擇反轉行程與熱庫，替代重複吸熱和排熱按鍵。 | 2 | 8 → 6 | 0 → 0 | 2 → 0 | 0／1 |
+| [098 壓住浮起的試片](https://senior-science.vercel.app/missions.html#density-lab/studio) | 保留只放沉子的液面刻度和照片，讓綁上浮片後的排水差有可重現的對照。 | 2 | 8 → 6 | 0 → 0 | 1 → 1 | 0／3 |
+| [099 手動抽氣罩](https://senior-science.vercel.app/missions.html#atmospheric-pressure/studio) | 第一輪觀察固定載荷下安全扣是否受力。第二輪不顯示極限值，學生由不同拉力試驗找出承載力與最少抽氣次數。 | 2 | 11 → 9 | 0 → 0 | 4 → 1 | 0／0 |
+| [100 肥皂膜的滑桿](https://senior-science.vercel.app/missions.html#surface-tension/studio) | 桿必須達到力平衡才可滑動。保留前次砝碼與膜寬，對照接觸長度和新增面積的作用。 | 2 | 5 → 4 | 0 → 0 | 2 → 1 | 0／0 |
+| [101 不能倒掉的水](https://senior-science.vercel.app/missions.html#calorimetry-mixing/studio) | 淘汰交替按冷熱水按鍵。隔板同時限制兩槽可用質量，學生必須在放水前把原杯水算進去。 | 2 | 8 → 4 | 1 → 1 | 15 → 2 | 1／3 |
+| [102 讓兩邊的水面復位](https://senior-science.vercel.app/missions.html#u-tube-manometer/studio) | 沿用加入油柱後的真實壓差，不直接告知油密度。平衡只提供一筆壓力證據，還要換算出密度。 | 2 | 4 → 4 | 3 → 0 | 17 → 0 | 0／2 |
+| [103 量熱器的公平比較](https://senior-science.vercel.app/missions.html#metal-specific-heat/studio) | 第一次等溫升的兩金屬保留讀數。後續只換 B，讓 A 的加熱紀錄作為對照。 | 2 | 7 → 6 | 0 → 0 | 2 → 3 | 0／3 |
+| [104 修復熱接點](https://senior-science.vercel.app/missions.html#heat-conduction/studio) | 原本只能依序填滿，現在可對調相鄰棒段。交換會清除舊測值，兩個接點都要獨立量測。 | 2 | 6 → 8 | 0 → 0 | 3 → 2 | 0／0 |
+| [105 冷卻接力賽](https://senior-science.vercel.app/missions.html#newton-cooling/studio) | 保留相同末溫的兩條冷卻曲線。最後要讓樣本進第二浴前已達該浴溫度，這一步沒有熱流。 | 3 | 9 → 9 | 0 → 0 | 1 → 1 | 0／0 |
+| [106 四行程配氣正時台](https://senior-science.vercel.app/missions.html#four-stroke-engine/studio) | 舊版錯誤時按鈕無效，可以逐鍵試通。改為機械傳動比與整組正時排程；試車直接停在最早出錯的行程，也能用檢查尺比較兩次上止點。 | 2 | 11 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [107 載玻片上的足跡](https://senior-science.vercel.app/missions.html#brownian-diffusion/studio) | 固定粒子的判定改為逐幀計算殘差。重看同一段錄影時可省略中間影格，兩檔取樣得到不同的最長路程，位移平方和擴散預測卻不變。兩種觀察都能完成挑戰。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／1 |
 
 ## 波動與聲音
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [108 逐格搬運波峰](https://senior-science.vercel.app/missions.html#wave-types/studio) | 從局部追峰過渡到完整離散波形，分清繩結位移與波的前進方向。 | 2 | 4 → 6 | 1 → 0 | 6 → 0 |
-| [109 攔截雙峰脈衝](https://senior-science.vercel.app/missions.html#superposition/studio) | 先強化再相消，以相同位置與振幅鎖定極性的作用，修正取樣使峰值可精確讀到。 | 2 | 3 → 5 | 3 → 0 | 14 → 1 |
-| [110 夾住不動的弦](https://senior-science.vercel.app/missions.html#standing-wave/studio) | 夾具位置不固定，先比較第四模態多出的中央節點，再指定第三模態。 | 2 | 4 → 8 | 2 → 0 | 2 → 0 |
-| [111 相鄰波前的間距](https://senior-science.vercel.app/missions.html#doppler/studio) | 比較靜止與遠離的兩段間距，再換成靠近的等速波源，限制速度避免負波長。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
-| [112 拍音校時器](https://senior-science.vercel.app/missions.html#beats/studio) | 用跨兩拍和相鄰兩峰交叉檢查，避免把峰數或高頻波形當成拍頻。 | 2 | 4 → 6 | 0 → 0 | 0 → 0 |
-| [113 風琴管的改裝](https://senior-science.vercel.app/missions.html#resonance-tube/studio) | 先定位閉管基頻，再以開閉邊界選出相鄰的不同模態。 | 2 | 5 → 6 | 0 → 0 | 7 → 0 |
-| [114 送回一個波谷](https://senior-science.vercel.app/missions.html#reflection-boundary/studio) | 同時追蹤兩次反射的符號，排除只看最終波形的誤判。 | 2 | 4 → 7 | 7 → 0 | 35 → 2 |
-| [115 廣場雙擴音機](https://senior-science.vercel.app/missions.html#sound-intensity/studio) | 從聲強比設計距離，再實際單獨靜音取得各台讀值與總分貝，搬動音箱會作廢對應的舊讀值。 | 2 | 2 → 7 | 1 → 0 | 4 → 0 |
-| [116 量筒裡的兩次轟鳴](https://senior-science.vercel.app/missions.html#air-column-resonance/studio) | 先用兩倍長度檢驗閉管缺偶次模態，再掃描下一真實共鳴。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
-| [117 把砝碼分給兩條弦](https://senior-science.vercel.app/missions.html#string-wave-speed/studio) | 釐清速度高與到達早之別，先故意留下同時到達失敗的測量。 | 2 | 4 → 6 | 15 → 1 | 42 → 20 |
-| [118 重建音色指紋](https://senior-science.vercel.app/missions.html#sound-properties/studio) | 以偶次諧波製造波形不對稱，讓學生從失配型態重建音色。 | 2 | 2 → 5 | 17 → 0 | 52 → 14 |
-| [119 只接收兩層回聲](https://senior-science.vercel.app/missions.html#echo-ultrasound/studio) | 用標準回波校正時深換算器，原始波形不變，對照深度標尺調整後再收雙峰。 | 2 | 2 → 8 | 9 → 0 | 32 → 0 |
-| [120 雙頻振動台](https://senior-science.vercel.app/missions.html#seismic-waves/studio) | 將無阻尼器和只裝阻尼器的放大量並列，留存兩個輸入的讀值，最後再改剛度。 | 3 | 5 → 10 | 4 → 0 | 29 → 0 |
-| [121 追出震央的交點](https://senior-science.vercel.app/missions.html#seismic-triangulation/studio) | 先用兩站實際保留鏡像解，誤差只計已展開的圈，讓第三站具有判別意義。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
-| [122 用拾音器刪掉泛音](https://senior-science.vercel.app/missions.html#string-harmonic-spectrum/studio) | 分開顯示激發與拾音的模態振幅，先確認各自造成的零點，再切回聯合頻譜。 | 3 | 2 → 7 | 38 → 0 | 91 → 0 |
-| [123 雙向隔音牆](https://senior-science.vercel.app/missions.html#noise-barrier/studio) | 先測偏置牆只擋單向，再交換聲源鏡射比較，最後以共同高度限制解雙向遮蔽。 | 3 | 2 → 4 | 10 → 0 | 27 → 0 |
-| [124 滑尺測半波長](https://senior-science.vercel.app/missions.html#resonance-tube-sound-speed/studio) | 讓同數值但缺峰頂定位的量測先成立，再區分可重現的峰值證據。 | 2 | 3 → 6 | 0 → 0 | 0 → 0 |
-| [125 把斷掉的水波接回去](https://senior-science.vercel.app/missions.html#ripple-tank/studio) | 改變介質速比，讓學生把邊界相位連續的規則遷移到另一種水深。 | 2 | 2 → 4 | 1 → 0 | 7 → 0 |
-| [126 在兩喇叭間排座位](https://senior-science.vercel.app/missions.html#sound-interference/studio) | 舊題任一相鄰峰谷可猜中，加入喇叭相位切換，在同一對位置驗證強弱對調。 | 2 | 2 → 5 | 34 → 0 | 84 → 0 |
-| [127 找出漏進鐘罩的聲音](https://senior-science.vercel.app/missions.html#sound-vacuum/studio) | 新增同壓有墊、無墊實測，利用差值推算原底座貢獻，再保留低壓底噪，消除反覆按幫浦即過關的問題。 | 3 | 5 → 9 | 19 → 0 | 103 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [108 逐格搬運波峰](https://senior-science.vercel.app/missions.html#wave-types/studio) | 先追一個峰，再由軌跡和固定導軌的交點讀取半格位移。越出振幅會標出失誤，成功後以完整波形對照取樣。 | 2 | 6 → 3 | 0 → 0 | 0 → 1 | 0／0 |
+| [109 攔截雙峰脈衝](https://senior-science.vercel.app/missions.html#superposition/studio) | 不再把兩條靜止曲線拖到一處。改成相向運動的雙峰波包，學生設定拍照時刻及有號振幅。 | 2 | 5 → 6 | 0 → 0 | 1 → 0 | 0／0 |
+| [110 把兩個頻率分開](https://senior-science.vercel.app/missions.html#standing-wave/studio) | 非接觸探頭能交錯移動，先量波腹到相鄰波節的間隔，再於原位切換兩種頻率。分別檢查兩支探頭的實測振幅，排除兩個模態都太弱的位置。 | 2 | 8 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [111 相鄰波前的間距](https://senior-science.vercel.app/missions.html#doppler/studio) | 保留三個不同發射位置的波前，兩段波距要一致才能證明是等速逼近。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [112 拍音校時器](https://senior-science.vercel.app/missions.html#beats/studio) | 第二段沿用第一個響度峰的位置，只改變另一標記就能交叉驗證拍頻。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [113 風琴管的改裝](https://senior-science.vercel.app/missions.html#resonance-tube/studio) | 從調頻找相容的管蓋改為同時量測位移與壓力模態，選最靠近開口的壓力腹，和調水位測聲速區隔。 | 2 | 6 → 10 | 0 → 0 | 0 → 0 | 0／0 |
+| [114 送回一個波谷](https://senior-science.vercel.app/missions.html#reflection-boundary/studio) | 仍以先右後左的兩次反射作為證據。保留中途的符號，光看到最後一個波谷未必符合指定路徑。 | 2 | 7 → 7 | 0 → 0 | 2 → 2 | 0／4 |
+| [115 廣場雙擴音機](https://senior-science.vercel.app/missions.html#sound-intensity/studio) | 保留廣場上兩台音箱的位置。移動其中一台只會使該台先前的單獨讀數失效。 | 2 | 7 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [116 量筒裡的兩次轟鳴](https://senior-science.vercel.app/missions.html#air-column-resonance/studio) | 把只在正解才能刻下標記的按鍵改成任意刻線。掃描軌跡決定可見曲線，越過第二峰才有峰後下降的證據。 | 2 | 7 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [117 雙弦脈衝計時台](https://senior-science.vercel.app/missions.html#string-wave-speed/studio) | 保留原本兩弦同步配張力的核心。前段改量同時間傳播的距離，後段用分配桿一次轉移掛碼。兩個視圖按同一時刻顯示峰位，修正到站後燈號不一致。 | 2 | 6 → 6 | 1 → 0 | 20 → 0 | 0／1 |
+| [118 重建音色指紋](https://senior-science.vercel.app/missions.html#sound-properties/studio) | 取消輪選諧波，改為三路可同時混合且可反相的推桿。先處理單一誤差，再從多個疊加成分反推音色。 | 2 | 5 → 4 | 0 → 0 | 14 → 0 | 0／0 |
+| [119 只接收兩層回聲](https://senior-science.vercel.app/missions.html#echo-ultrasound/studio) | 保留校準聲速和時間窗，從標準層前移到兩個目標層，移動過程同時呈現深度與時間尺度。 | 2 | 8 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [120 雙頻振動台](https://senior-science.vercel.app/missions.html#seismic-waves/studio) | 保留裝好的阻尼器，再改樓板剛度。先後兩個頻率都須通過，不能只消除一個共振峰。 | 3 | 10 → 9 | 0 → 0 | 0 → 1 | 0／0 |
+| [121 從初至波找震央](https://senior-science.vercel.app/missions.html#seismic-triangulation/studio) | 捨棄先插錯旗再開站的流程。三份不同波形都有初至判讀，D 站只在預測後提供獨立波形，不能只憑距離解題。 | 2 | 7 → 11 | 0 → 0 | 0 → 0 | 0／0 |
+| [122 用拾音器刪掉泛音](https://senior-science.vercel.app/missions.html#string-harmonic-spectrum/studio) | 保留三種獨立頻譜來源。激發和感應位置雖都能消音，須用各自的節點證據來解釋。 | 3 | 7 → 7 | 0 → 0 | 0 → 0 | 0／1 |
+| [123 兩個音高的隔音牆](https://senior-science.vercel.app/missions.html#noise-barrier/studio) | 直達線被遮住後還要比較兩個音調的 Δ/λ。先把曲折路徑拉緊，接著保留牆板堆疊機制，依兩方最短繞路調整位置。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [124 共鳴紀錄缺了一峰](https://senior-science.vercel.app/missions.html#resonance-tube-sound-speed/studio) | 把量水柱的位置題改成混頻紀錄重建。用兩個頻率的已知峰距估聲速、反推共同管口修正，再把實際活塞移到漏記長度驗證。 | 2 | 6 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [125 在淺水區畫出下一道波峰](https://senior-science.vercel.app/missions.html#ripple-tank/studio) | 改用惠更斯作圖。先從同一時刻的兩水道取得行程，再由淺水子波與下一個入射點作切線，能分辨畫的是傳播方向或波前。 | 2 | 4 → 3 | 0 → 0 | 0 → 0 | 0／2 |
+| [126 在兩喇叭間排座位](https://senior-science.vercel.app/missions.html#sound-interference/studio) | 保留第一次的兩個席位。反相前移走收音器不能證明同一席位的強弱互換，還須找到下一個節點。 | 2 | 5 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [127 找出漏進鐘罩的聲音](https://senior-science.vercel.app/missions.html#sound-vacuum/studio) | 以同一氣壓和同一鐘罩拆裝隔振墊，比較結果後直接繼續抽氣，避免重建相同氣壓。 | 3 | 9 → 8 | 0 → 0 | 0 → 0 | 0／1 |
 
 ## 光學
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [128 折射接力](https://senior-science.vercel.app/missions.html#snell/studio) | 先在水中從已知入射角追光，換玻璃後由指定落點逆推光源，必須換介質與對光。 | 2 | 2 → 5 | 0 → 0 | 2 → 0 |
-| [129 把虛像描在鏡後](https://senior-science.vercel.app/missions.html#mirror/studio) | 先在預測像距實測屏幕無像，再改用反向延長線定位虛像，分清能見與可投影。 | 2 | 2 → 5 | 0 → 0 | 0 → 0 |
-| [130 投影幕上的倒字](https://senior-science.vercel.app/missions.html#lens/studio) | 比較互換物距與像距所得的倒像，倍率改變但焦距不變。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [131 光具座的雙重曝光](https://senior-science.vercel.app/missions.html#lens-displacement/studio) | 加入偏焦校驗，先體驗只偏一公分的光斑落差，再取兩次真實成像位置。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
-| [132 找出亮紋間的暗谷](https://senior-science.vercel.app/missions.html#double-slit/studio) | 先用雙縫夾出兩個週期，遮住第二縫保留原探頭位置，驗證原暗紋恢復亮度。 | 2 | 2 → 5 | 2 → 0 | 2 → 0 |
-| [133 把感光片放進第一暗帶](https://senior-science.vercel.app/missions.html#diffraction/studio) | 固定已知狹縫測第一零點，再以全寬反設計狹縫，分清半寬全寬。 | 2 | 2 → 4 | 1 → 0 | 9 → 0 |
-| [134 逐片轉動偏振方向](https://senior-science.vercel.app/missions.html#polarization/studio) | 從單片最佳值到兩片同軸反例，再分散轉角優化，加入實際拆裝中間偏振片的操作。 | 3 | 4 → 15 | 49 → 0 | 60 → 1 |
-| [135 光譜雙狹縫](https://senior-science.vercel.app/missions.html#dispersion/studio) | 先有意納入單側雜訊，留下偏置光窗的邊界證據，再消除兩側雜訊。 | 2 | 2 → 5 | 26 → 0 | 46 → 7 |
-| [136 挑出第二級藍光](https://senior-science.vercel.app/missions.html#grating/studio) | 先找紅光第二級剛好掠射的格距，再比較級次消失後仍存在的藍光。 | 2 | 3 → 5 | 2 → 0 | 8 → 1 |
-| [137 不用鍍銀的轉角鏡](https://senior-science.vercel.app/missions.html#critical-angle/studio) | 分開轉向與全反射兩個條件，展示水中直角漏光及剛進全反射的非直角案例。 | 3 | 2 → 4 | 5 → 0 | 14 → 0 |
-| [138 雙板平移補償](https://senior-science.vercel.app/missions.html#refraction-slab/studio) | 原本翻面再循環換厚度即可。新增材料選擇和連續拖尺，實測等厚異材殘差與過補償。 | 3 | 3 → 7 | 87 → 0 | 123 → 0 |
-| [139 讓望遠鏡對焦星點](https://senior-science.vercel.app/missions.html#optical-instruments/studio) | 用三倍與四倍望遠鏡的鏡筒長度驗證倍率增大時筒長反而縮短。 | 2 | 2 → 5 | 9 → 0 | 25 → 3 |
-| [140 把反光壓到一半](https://senior-science.vercel.app/missions.html#malus-law/studio) | 先連動兩片尋找共同角度，再解除機械連桿獨立旋轉，以不同絕對角得到相同相對夾角。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [141 兩批抗反射鍍膜](https://senior-science.vercel.app/missions.html#thin-film/studio) | 要求保留異色照在同一鍍膜時的反射殘差，對照重新鍍膜。 | 2 | 5 → 8 | 0 → 0 | 2 → 0 |
-| [142 齒輪的暗與亮](https://senior-science.vercel.app/missions.html#fizeau-light-speed/studio) | 用同樣的半亮狀態在暗點前後辨別相位，強制保留先前暗點證據。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
-| [143 針孔相機的取景框](https://senior-science.vercel.app/missions.html#shadow-pinhole/studio) | 先取得置中的縮小像，再保持中心把影像放大填滿，區分位置與尺寸兩種控制。 | 2 | 2 → 4 | 0 → 0 | 0 → 0 |
-| [144 舞台上的雙燈校色](https://senior-science.vercel.app/missions.html#rgb-color-mixing/studio) | 以半亮度同色度的參考光，對照通道同比放大後總量改變的效果。 | 2 | 7 → 15 | 0 → 0 | 14 → 0 |
-| [145 玻璃纖芯的入口](https://senior-science.vercel.app/missions.html#fiber-optics/studio) | 先保留高折射率外層的漏光，再找最大接收角，最後以換外層補救。 | 3 | 2 → 4 | 1 → 0 | 8 → 0 |
-| [146 從黑板看到書頁](https://senior-science.vercel.app/missions.html#human-eye/studio) | 記錄視線換近而眼睛尚未調節的失焦量，說明再調焦的理由。 | 2 | 5 → 8 | 0 → 0 | 1 → 0 |
-| [147 拍清楚掠過的號碼](https://senior-science.vercel.app/missions.html#camera-exposure/studio) | 分開清晰與曝光兩個目標，以欠曝照片為基準再用光圈補光。 | 2 | 4 → 7 | 19 → 0 | 40 → 6 |
-| [148 把雷射束擴寬](https://senior-science.vercel.app/missions.html#lens-combination/studio) | 用四倍的準直條件建立凹凸鏡的間距規則，再轉移到三倍目標。 | 2 | 2 → 5 | 6 → 0 | 26 → 11 |
-| [149 一燈照兩張圖](https://senior-science.vercel.app/missions.html#photometry-inverse-square/studio) | 紀錄兩幅畫的實際照度，不再只看差值，對照低燈與指定照度時的高度。 | 2 | 2 → 4 | 3 → 1 | 12 → 4 |
-| [150 對稱光路的最小偏向](https://senior-science.vercel.app/missions.html#prism-spectrometer/studio) | 先量非對稱光路的偏向角，其後比較最小偏向狀態兩界面角度。 | 2 | 2 → 4 | 0 → 0 | 1 → 0 |
-| [151 五環波帶片](https://senior-science.vercel.app/missions.html#fresnel-diffraction/studio) | 原先隨便關兩區也可能通過，改以同樣開放數量分別產生零與四倍強度，再預測三區焦點。 | 3 | 2 → 8 | 31 → 0 | 67 → 8 |
-| [152 鏡面回光測焦距](https://senior-science.vercel.app/missions.html#lens-focal-measurement/studio) | 用尺標正確但回光未重合的假焦距，先排除把任意讀尺值認作焦距。 | 2 | 3 → 6 | 0 → 0 | 0 → 0 |
-| [153 從斜視光線找硬幣](https://senior-science.vercel.app/missions.html#apparent-depth/studio) | 先把 5° 的近軸估計和幾何值並列，改以 30° 斜視找出近軸公式的限制。 | 2 | 2 → 5 | 0 → 0 | 1 → 0 |
-| [154 走廊裡的反射信號](https://senior-science.vercel.app/missions.html#plane-mirror/studio) | 先設定可量化的瞄準誤差，顯示鏡心與準星座標，再由落點偏差回推修正量。 | 2 | 2 → 4 | 1 → 0 | 6 → 0 |
-| [155 消掉櫥窗反光](https://senior-science.vercel.app/missions.html#brewster-angle/studio) | 先用 s 偏振找出幾何上的直角，再做混合與 p 偏振控制比較，避免只掃最小值。 | 3 | 2 → 6 | 3 → 0 | 5 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [128 折射接力](https://senior-science.vercel.app/missions.html#snell/studio) | 先在水中追蹤光點，換玻璃後由目標回推。實際檢查折線有沒有通過界面入射點，也要求正向光束回驗。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [129 把虛像描在鏡後](https://senior-science.vercel.app/missions.html#mirror/studio) | 畫線檢查的是鏡後的反向延長。交會容差放寬，同時要求整段延長線與反射方向一致。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [130 投影幕上的倒字](https://senior-science.vercel.app/missions.html#lens/studio) | 屏幕和字卡都可獨立移動。投影清晰時才看見方向，旋轉字卡能觀察不同角度的 F 在幕上如何反轉。 | 2 | 4 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [131 光具座的雙重曝光](https://senior-science.vercel.app/missions.html#lens-displacement/studio) | 第一張清晰照片可直接沿用，第二張完成才出現焦距估測，不再讓程式代算答案。 | 2 | 7 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [132 暗房裡的第三張底片](https://senior-science.vercel.app/missions.html#double-slit/studio) | 舊題與聲音干涉都靠兩支探頭和半週相移。現在先在底片上校距，再分辨平移和縮距，最後在曝光之前預測合成效果。 | 3 | 5 → 6 | 0 → 0 | 0 → 0 | 0／6 |
+| [133 圈出完整中央亮帶](https://senior-science.vercel.app/missions.html#diffraction/studio) | 先校準單邊讀數，後半改成一次連續左右掃描。軌跡兩側的最遠位置都要對到暗紋。 | 2 | 4 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [134 逐片轉動偏振方向](https://senior-science.vercel.app/missions.html#polarization/studio) | 以直接轉軸取代反覆按鍵，保留單片測試後的角度，讓分散方向改變造成的效果更容易比較。 | 3 | 15 → 5 | 0 → 0 | 1 → 0 | 0／0 |
+| [135 光譜雙狹縫](https://senior-science.vercel.app/missions.html#dispersion/studio) | 兩塊擋板可分開移動。先在入射譜線可見的條件下辨識邊界，再換稜鏡並遮住入口，只能從出射區取證。 | 2 | 5 → 4 | 0 → 0 | 7 → 0 | 0／0 |
+| [136 紅光的界線與紫光的二級譜線](https://senior-science.vercel.app/missions.html#grating/studio) | 沿弧記錄兩色的一級光，再用光程差核對終點的級次。虛線和空心圈區分掠射界線與射向前方的譜線。 | 2 | 5 → 4 | 0 → 0 | 1 → 0 | 0／1 |
+| [137 水位警報器的暗與亮](https://senior-science.vercel.app/missions.html#critical-angle/studio) | 由水中轉向與全反射的操作，進入可注水的水位警報器。直接計算非偏振光的反射率，分辨漏接、真正全反射及透射率不足。乾濕測量順序可互換，接受所有達標角度。 | 3 | 4 → 6 | 0 → 0 | 0 → 0 | 0／1 |
+| [138 雙板平移補償](https://senior-science.vercel.app/missions.html#refraction-slab/studio) | 讓第二片轉向與前一步的厚度都保留。過度補償後更換玻璃，觀察是方向、厚度還是材料造成剩餘偏移。 | 3 | 7 → 5 | 0 → 0 | 0 → 0 | 0／3 |
+| [139 讓望遠鏡對焦星點](https://senior-science.vercel.app/missions.html#optical-instruments/studio) | 對焦後分劃尺會呈現雙星間距，學生須同時驗證平行光和預期角放大，與擴束鏡的光束直徑分開。 | 2 | 5 → 7 | 0 → 0 | 3 → 0 | 0／4 |
+| [140 把反光壓到一半](https://senior-science.vercel.app/missions.html#malus-law/studio) | 從第一次的連動狀態拆開兩個檢偏片，在各自不同的入射偏振方向下比較透光率。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 0／1 |
+| [141 替兩批鍍膜換色](https://senior-science.vercel.app/missions.html#thin-film/studio) | 保留楔膜和雙色光度計。把只調參考光歸零改成辨認暗紋級次，再用旋轉擋片、鍍膜時間和蒸鍍後的實測反射檢驗推算。 | 2 | 8 → 5 | 0 → 0 | 0 → 2 | 0／3 |
+| [142 齒輪的暗與亮](https://senior-science.vercel.app/missions.html#fizeau-light-speed/studio) | 固定轉速，以往返距離和齒距共同決定回光，學生要排除距離不合的齒輪。 | 2 | 7 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [143 針孔相機的取景框](https://senior-science.vercel.app/missions.html#shadow-pinhole/studio) | 先校正孔高，換物後只顯示箭尾光線，學生必須親自預測另一端的路徑和像距。 | 2 | 4 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [144 舞台側燈的偏色](https://senior-science.vercel.app/missions.html#rgb-color-mixing/studio) | 先分辨色度與總光量。舞台上的綠光過量時，光靠加法混色無法達標。主燈總閘能單獨測量底光，再以不同濾片實現兩組可驗證的配光。 | 2 | 15 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [145 光纖的角度濾波器](https://senior-science.vercel.app/missions.html#fiber-optics/studio) | 先以兩個相鄰角度夾出接收角上限，依折射率反推待測材質，再改用相隔固定角度的雙光源。端面出射方向和側漏地點由折射、反射次數決定，降低包層折射率並非總能濾雜光。 | 2 | 4 → 6 | 0 → 0 | 0 → 0 | 1／5 |
+| [146 雙焦鏡驗配台](https://senior-science.vercel.app/missions.html#human-eye/studio) | 保留可卸鏡架和可調晶狀體，用同一隻眼的遠近極限判讀，再分區選鏡。兩個距離須用同一調節值驗光，允許不同的合理鏡片配對。 | 2 | 8 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [147 追拍湖畔車手](https://senior-science.vercel.app/missions.html#camera-exposure/studio) | 原版後半段只需開光圈。加入等速追拍補償，車手和欄杆的相對位移不同，快門會同時改變車手位移和曝光。可用不同快門與光圈組合交出照片。 | 2 | 7 → 6 | 0 → 0 | 6 → 0 | 0／1 |
+| [148 不翻面的擴束器](https://senior-science.vercel.app/missions.html#lens-combination/studio) | 從單點卡尺改成兩組鏡片互換。第一組會在鏡間交叉，第二組要同時保留光束次序與遠近束寬。只有鏡組相同的掃描才能互相比較。 | 2 | 5 → 6 | 0 → 0 | 11 → 0 | 0／0 |
+| [149 一燈照兩張圖](https://senior-science.vercel.app/missions.html#photometry-inverse-square/studio) | 取消兩支互相獨立的滑桿。直接搬燈，再按拖曳路徑留下照度對高度的量測曲線。 | 2 | 4 → 2 | 1 → 0 | 4 → 0 | 0／1 |
+| [150 分光儀的折返點](https://senior-science.vercel.app/missions.html#prism-spectrometer/studio) | 原來的連動臂自動消除不對稱。改用固定瞄準角找互易光路，追蹤譜線折返；用黃光定基準，切到紫光後讀差值。不同顏色改變對稱位置，不能沿用前一角度。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [151 軸上暗點與五環波帶片](https://senior-science.vercel.app/missions.html#fresnel-diffraction/studio) | 改用圓孔實測軸向光強，近谷位置決定半波帶大小。學生須辨識環帶寬度與相位延遲的差別，修正各環的四分之一波偏移。接受任意共同相位。 | 2 | 8 → 8 | 0 → 0 | 8 → 0 | 0／0 |
+| [152 鏡面回光測焦距](https://senior-science.vercel.app/missions.html#lens-focal-measurement/studio) | 由鏡面掃過一段距離檢驗準直，改變光源即重測，取代把尺搬到光源旁的重複操作。 | 2 | 6 → 3 | 0 → 0 | 0 → 0 | 0／3 |
+| [153 硬幣的視差反轉](https://senior-science.vercel.app/missions.html#apparent-depth/studio) | 從小角度的視深估算出發，改用兩次相鄰觀察夾出零視差。光點反轉由實際折射光的反向延長線判定，針高一變就不能沿用舊紀錄。可自行選擇有效針深與觀察方向。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／3 |
+| [154 走廊裡的反射信號](https://senior-science.vercel.app/missions.html#plane-mirror/studio) | 接收器換高度後，學生要找新的反射點並畫出兩段路徑。程式另算反射方向，畫到終點也不保證命中。 | 2 | 4 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [155 消除反光，保留顯示](https://senior-science.vercel.app/missions.html#brewster-angle/studio) | 將檢偏鏡移到真正觀察反光的位置。先量自然光的兩項反射，再讓偏振顯示光從玻璃內射出。學生要分清擋掉反光和透過有用訊號這兩種效果。 | 2 | 6 → 3 | 0 → 0 | 0 → 1 | 0／3 |
 
 ## 電場與電路
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [156 懸在兩球之間](https://senior-science.vercel.app/missions.html#coulomb/studio) | 原題只需換極再拖點。先在中點固定幾何、比較同向與反向合力，區分等距和等力。 | 3 | 2 → 5 | 0 → 0 | 0 → 0 |
-| [157 替燈絲配限流片](https://senior-science.vercel.app/missions.html#ohms/studio) | 原開關數有限容易窮舉。先用不同片數重現相同電流，再調電源與固定電源各做一次等功率設計。 | 4 | 3 → 13 | 32 → 0 | 84 → 0 |
-| [158 重接量測線](https://senior-science.vercel.app/missions.html#iv-measurement/studio) | 接對一支表筆就容易過關。先測小電阻的反向壓降，讓兩支表筆和極性都不可忽略。 | 3 | 2 → 6 | 32 → 0 | 83 → 5 |
-| [159 找回縱軸截距](https://senior-science.vercel.app/missions.html#closed-circuit-emf/studio) | 直線外推容易淪為對點。先以半安培間隔實測端電壓差，再用較寬基線推截距。 | 2 | 4 → 7 | 0 → 0 | 6 → 0 |
-| [160 拼出替代電阻](https://senior-science.vercel.app/missions.html#resistors/studio) | 四種總電阻可猜。先尋極值，再新增連續可拖的分流尺，要求用並聯支路電壓相等獨立推算電流比。 | 3 | 2 → 6 | 76 → 0 | 125 → 5 |
-| [161 閃光燈預充](https://senior-science.vercel.app/missions.html#capacitor/studio) | 原本按順序充放電即可。先只充一個時間常數，再量同樣一秒的放電，觀察不同路徑的效果。 | 2 | 6 → 10 | 0 → 0 | 7 → 1 |
-| [162 電橋的雙重校驗](https://senior-science.vercel.app/missions.html#wheatstone/studio) | 原題兩次都是追零。先改標準臂把原有平衡故意打破，量偏差而非只看指針到中點。 | 3 | 3 → 6 | 5 → 0 | 56 → 6 |
-| [163 兩段偏轉的電子束](https://senior-science.vercel.app/missions.html#e-deflection/studio) | 兩個拖點與電流平衡過像。新增可移除的狹縫與無場飛行段，預測打在哪一格，以出射斜率區分零位移和零垂直速度。 | 2 | 2 → 7 | 6 → 0 | 12 → 0 |
-| [164 斷路偵修台](https://senior-science.vercel.app/missions.html#circuit-sandbox/studio) | 三個開關容易窮舉。先分開診斷同電流的兩條支路，再新增斷絲故障，需確證平行支路獨立並復原。 | 3 | 3 → 9 | 71 → 0 | 123 → 2 |
-| [165 兩個節點的電流帳](https://senior-science.vercel.app/missions.html#kirchhoff/studio) | 原題逐個歸零。先造一個整體守恆但局部失衡的反例，凸顯節點的必要性。 | 2 | 2 → 4 | 0 → 0 | 4 → 0 |
-| [166 不抽電流的測壓法](https://senior-science.vercel.app/missions.html#meter-loading/studio) | 原題拔表後只要找零。先嘗試在有負載時精確平衡，辨認刻度解析度造成的殘差。 | 2 | 4 → 7 | 2 → 0 | 6 → 0 |
-| [167 讓感測器躲進空腔](https://senior-science.vercel.app/missions.html#electrostatic-shield/studio) | 原儀表只計圈入支數，暴力操作易碰巧達標。改讀有屏蔽保證的探針數，先分區屏蔽，再讓外部電荷左右交換，兩次驗證同一空腔。 | 3 | 2 → 9 | 31 → 0 | 70 → 0 |
-| [168 線圈續流接力](https://senior-science.vercel.app/missions.html#rl-transient/studio) | 原續流開關容易連按過關。先測無附加電阻的殘流，再新增可變續流支路和限定電流窗，實際積分每步衰減。 | 2 | 4 → 8 | 32 → 0 | 114 → 0 |
-| [169 整流橋的四扇單行門](https://senior-science.vercel.app/missions.html#diode-rectifier/studio) | 翻兩顆容易猜對。先建立無短路的斷流和相反整流，再加入兩個半週獨立驗收，改向須重新取樣。 | 3 | 2 → 8 | 55 → 0 | 90 → 0 |
-| [170 雙色串燈的方向](https://senior-science.vercel.app/missions.html#semiconductor-led/studio) | 兩顆串聯燈容易靠翻轉過關。先證明單顆反向就能封鎖整串，分離方向與限流因素。 | 3 | 3 → 8 | 12 → 0 | 47 → 3 |
-| [171 量出半週的延遲](https://senior-science.vercel.app/missions.html#oscilloscope/studio) | 原來只需擺兩條游標。新增延遲副本和波形相加模式，實看整週加倍、半週相消，同時檢查兩個過零斜率。 | 2 | 2 → 6 | 3 → 0 | 12 → 0 |
-| [172 不用接觸也能帶電](https://senior-science.vercel.app/missions.html#electrostatic-induction/studio) | 只看金箔分開容易誤以為導體帶電。先找出分箔但淨電荷仍為零，再故意先移棒觀察放電。 | 3 | 4 → 8 | 25 → 0 | 86 → 17 |
-| [173 三秒熱印章](https://senior-science.vercel.app/missions.html#electric-heating/studio) | 原題只分熱量總和，亂按也可能符合。先比較不同電壓相同時間的放熱，再要求兩次溫和脈衝夾住強脈衝。 | 2 | 5 → 8 | 6 → 0 | 26 → 0 |
-| [174 三格用電排班](https://senior-science.vercel.app/missions.html#household-circuit/studio) | 排班已有三格資源約束，保留。先在模擬器找出最小超載組合，辨認哪些設備必須錯開。 | 2 | 7 → 9 | 0 → 0 | 0 → 0 |
-| [175 鎖住載波與頻寬](https://senior-science.vercel.app/missions.html#rlc-resonance/studio) | 拖電阻換電容容易只看數字。先做固定峰位、頻寬減半，再刻意把峰調往低頻。 | 3 | 2 → 6 | 4 → 0 | 19 → 0 |
-| [176 夜燈的亮暗邏輯](https://senior-science.vercel.app/missions.html#voltage-divider/studio) | 原有兩次試燈能驗收，加入不換臂的反向案例，排除只調門檻就能反轉亮暗的誤解。 | 2 | 5 → 7 | 0 → 0 | 3 → 0 |
-| [177 記憶兩次短按](https://senior-science.vercel.app/missions.html#rc-timer/studio) | 時序目標清楚，先設計快速響應的反例，讓學生看見短時間常數為什麼會誤觸。 | 2 | 4 → 6 | 0 → 0 | 0 → 0 |
-| [178 電鍍轉盤](https://senior-science.vercel.app/missions.html#electrolysis/studio) | 原題只用析出，沒有逆向證據。新增剝層操作，確認同量反向電量能把鍍層拿回。 | 2 | 5 → 9 | 1 → 0 | 24 → 2 |
-| [179 替錄音機挑濾波模組](https://senior-science.vercel.app/missions.html#bode-low-pass/studio) | 原本只看高低兩端能否驗收。先用單級測截止點，觀察半功率時分貝值。 | 2 | 5 → 7 | 0 → 0 | 0 → 0 |
-| [180 一刀剪出分流器](https://senior-science.vercel.app/missions.html#wire-resistivity/studio) | 同一滑桿兼顧阻值比和等效值。先以等長、兩種線徑驗證等分不等於固定總阻值。 | 3 | 3 → 8 | 7 → 0 | 18 → 3 |
-| [181 冷熱兩端的風扇試車](https://senior-science.vercel.app/missions.html#resistance-vs-temperature/studio) | 原條件鼓勵選負溫係數。先用相反特性的探頭作低溫啟動器，避免只認探頭代號。 | 2 | 5 → 7 | 1 → 0 | 3 → 0 |
-| [182 探針畫等位弧](https://senior-science.vercel.app/missions.html#equipotential-mapping/studio) | 原目標只求三個相同電壓。新增直線排列的反例，揭示同一橫座標仍有電位差。 | 2 | 3 → 6 | 0 → 0 | 0 → 0 |
-| [183 繞過高地的搬運帳](https://senior-science.vercel.app/missions.html#electric-potential/studio) | 原題只認 C、E 兩站，先繞過最高點再到同電位終點，讓兩條路有可比較的功。 | 2 | 4 → 6 | 3 → 0 | 40 → 8 |
-| [184 拉開極板，存下機械功](https://senior-science.vercel.app/missions.html#parallel-plate-capacitor/studio) | 只做定電量拉板容易誤以為拉開就會增能。先在定電壓下拉至同間距，記錄相反結果。 | 2 | 3 → 4 | 2 → 0 | 5 → 0 |
-| [185 一塊布，三筆電荷帳](https://senior-science.vercel.app/missions.html#triboelectric/studio) | 多按幾次可能剛好達標。先探索分離後重接造成的分數電量，檢驗電荷守恆。 | 2 | 6 → 9 | 16 → 0 | 14 → 7 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [156 懸在兩球之間](https://senior-science.vercel.app/missions.html#coulomb/studio) | 先固定探球換極，保留位置比較合力。零力點增加沿線與橫向小擾動，讓靜電平衡和兩導線消磁有不同判據。 | 3 | 5 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [157 替燈絲配限流片](https://senior-science.vercel.app/missions.html#ohms/studio) | 每次沿用已接通的電路，直接比較一片和兩片的等效性。最後沿用高電壓設計，換電源時改補償路徑。 | 4 | 13 → 9 | 0 → 0 | 0 → 0 | 0／0 |
+| [158 重接量測線](https://senior-science.vercel.app/missions.html#iv-measurement/studio) | 從接錯儀表到換表筆，每步都直接沿用前次接線，指出零值與負值來自不同原因。 | 3 | 6 → 4 | 0 → 0 | 5 → 0 | 0／2 |
+| [159 找回縱軸截距](https://senior-science.vercel.app/missions.html#closed-circuit-emf/studio) | 保留近距離取樣，用滾動的最後兩筆重選測量基線。截距由轉動直線得到，和直接調電壓歸零不同。 | 2 | 7 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [160 看分流，重建密封電路](https://senior-science.vercel.app/missions.html#resistors/studio) | 從總路和任選支路的實測電流推算三個未知阻值。學生接通副本後才看到它的分流，排除用選剩的電阻過關，也不再把猜測當成測量值。 | 2 | 6 → 6 | 0 → 0 | 5 → 0 | 0／0 |
+| [161 閃光燈預充](https://senior-science.vercel.app/missions.html#capacitor/studio) | 保留三個實體接點，充與放的電阻不同。要決定何時斷開才能保存電壓，與用脈衝設計延時器不同。 | 2 | 10 → 10 | 0 → 0 | 1 → 1 | 0／3 |
+| [162 電橋的匿名電阻匣](https://senior-science.vercel.app/missions.html#wheatstone/studio) | 以原橋零點預測單換標準臂時的平衡，接匣後凍結偏差。兩種封裝匣分別保留或改變右下阻值，移動標籤不會移動指針。 | 3 | 6 → 6 | 0 → 0 | 6 → 0 | 0／0 |
+| [163 兩段偏轉的電子束](https://senior-science.vercel.app/missions.html#e-deflection/studio) | 保留可以拆掉的狹縫和無場飛行段，需用軌跡切線預測落點，不把通過小孔直接算成成功。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [164 一盞燈熄了，另一盞還剩多少電流？](https://senior-science.vercel.app/missions.html#circuit-sandbox/studio) | 描線後保留故障接法。學生自行隔離短路，再選擇切離哪盞燈。兩條路徑留下不同電流，需選不同備燈才能達到同一總電流。 | 3 | 9 → 4 | 0 → 0 | 2 → 0 | 0／0 |
+| [165 兩個節點的電流帳](https://senior-science.vercel.app/missions.html#kirchhoff/studio) | 把兩支調零滑桿換成可反向的並行電流。暫存節點呈現帶正負號的電荷差，重用第一次的支路設定。 | 2 | 4 → 4 | 0 → 1 | 0 → 0 | 0／1 |
+| [166 兩表讀數相同，就量準了嗎？](https://senior-science.vercel.app/missions.html#meter-loading/studio) | 以兩支不同內阻的電表單獨量同一電源，利用負載效應估計開路電壓，再權衡量程誤差與偏轉幅度，和電橋的指針歸零分開。 | 2 | 7 → 5 | 0 → 0 | 0 → 0 | 2／6 |
+| [167 讓感測器躲進空腔](https://senior-science.vercel.app/missions.html#electrostatic-shield/studio) | 保留幾何包覆、缺口和外部電荷的位置限制。改變外部擾動時必須用同一個空腔驗場，不能只看探針數。 | 3 | 9 → 9 | 0 → 0 | 0 → 0 | 0／0 |
+| [168 線圈的反壓與殘流](https://senior-science.vercel.app/missions.html#rl-transient/studio) | 觸發器一次保存斷電瞬間和 0.1 秒後的實測。滑動接點只能預設下一次，保留上次反壓。九組時間與附加電阻同時滿足兩個限制。 | 2 | 8 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [169 封裝整流橋的故障燈](https://senior-science.vercel.app/missions.html#diode-rectifier/studio) | 合併原本兩道可憑朝向拼出的練習。透明橋最後動過的管和測過的極性決定四種故障之一，保留原橋與翻修後兩組實測。 | 2 | 8 → 9 | 0 → 0 | 0 → 0 | 0／0 |
+| [170 雙色串燈的方向](https://senior-science.vercel.app/missions.html#semiconductor-led/studio) | 先觀察一顆反接、兩顆順接時的電流，再用冷熱壓降設計電源與限流電阻，兼顧亮度和耗電。 | 3 | 8 → 5 | 0 → 0 | 3 → 0 | 0／0 |
+| [171 用延遲線分開兩個音](https://senior-science.vercel.app/missions.html#oscilloscope/studio) | 保留游標和雙向延遲盤，將單一正弦波相消改為分離兩個頻率。學生從雙路波形和各音振幅找出接線方式，反接副本也能成功。 | 2 | 6 → 4 | 0 → 0 | 0 → 0 | 0／2 |
+| [172 替未知電荷找另一半](https://senior-science.vercel.app/missions.html#electrostatic-induction/studio) | 讓學生自行選參考開角，持正棒比較原先等開角的兩個樣本。所選樣本決定需要的電棒極性與接地時轉移的電量。斷地移棒後讓兩台接觸，驗證總電荷是否為零。 | 3 | 8 → 8 | 0 → 0 | 17 → 0 | 0／0 |
+| [173 三秒熱印章](https://senior-science.vercel.app/missions.html#electric-heating/studio) | 改成能在同一位置重印的空間熱量累積。印刷先後自由，學生選的是能源和落點。 | 2 | 8 → 5 | 0 → 0 | 0 → 1 | 0／0 |
+| [174 三格用電排班](https://senior-science.vercel.app/missions.html#household-circuit/studio) | 保留各時段並聯總電流和跨時段最低需求。允許多種輪值安排，超載的時段會被攔下。 | 2 | 9 → 9 | 0 → 0 | 0 → 0 | 0／0 |
+| [175 收進側帶，擋住鄰台](https://senior-science.vercel.app/missions.html#rlc-resonance/studio) | 學生先量半功率高度，再用不同頻率實測電流相位。選擇哪一翼會決定後續兩個側帶和鄰台的頻率，有多組可行串阻。只對準固定峰位無法通過。 | 2 | 6 → 4 | 0 → 0 | 0 → 1 | 1／2 |
+| [176 夜燈的亮暗邏輯](https://senior-science.vercel.app/missions.html#voltage-divider/studio) | 先看遮光讓燈熄滅的臨界位置。交換分壓臂後，學生必須用實測的臨界相鄰讀數反轉開燈條件。 | 2 | 7 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [177 只在快速連按時亮燈](https://senior-science.vercel.app/missions.html#rc-timer/studio) | 保留雙脈衝圖和兩個調節器，學生先在相鄰空檔留下殘壓證據，再替燈選門檻，用兩組最接近的連按實測。更換元件要重測，不同的時間常數和門檻搭配都能成功。 | 2 | 6 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [178 電鍍轉盤的兩種電量](https://senior-science.vercel.app/missions.html#electrolysis/studio) | 兩件的正負電量與總通過電量分別累計。固定銅的總質量，改用單位面積的銅量比較厚度。多次往返仍能達標，也會顯示多耗的電量。 | 2 | 9 → 9 | 0 → 0 | 2 → 0 | 0／0 |
+| [179 替錄音機挑濾波模組](https://senior-science.vercel.app/missions.html#bode-low-pass/studio) | 換模組會清除掃描讀數。能驗收頻帶兩端後，還須在同一條對數頻率軸上尋找新的截止頻率。 | 2 | 7 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [180 一刀剪出分流器](https://senior-science.vercel.app/missions.html#wire-resistivity/studio) | 直接挑選畫面上不同粗細的線捲，帶著原切點換線。能獨立改變總阻值或分流比例，因果清楚。 | 3 | 8 → 7 | 0 → 0 | 3 → 1 | 0／1 |
+| [181 冷熱兩端的風扇試車](https://senior-science.vercel.app/missions.html#resistance-vs-temperature/studio) | 替換的探頭有不同的室溫電阻和溫度係數，需按實測電流校正繼電器，再從相反方向回到同一室溫。 | 2 | 7 → 4 | 0 → 0 | 0 → 1 | 0／4 |
+| [182 探針畫等位弧](https://senior-science.vercel.app/missions.html#equipotential-mapping/studio) | 保留實際描弧與逐段驗證。B 點新裝對稱雙針測量電位差，兩個反向角度都能找到等位切線。單點歸零不能取代全程驗證。 | 2 | 6 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [183 繞過高地的搬運帳](https://senior-science.vercel.app/missions.html#electric-potential/studio) | 保留一筆連續走站與兩條路線。山腰的峰值變成下一段的供能上限，動手分電荷給兩趟車，分開檢查每趟峰值與回到等電位時的淨外功。 | 2 | 6 → 3 | 0 → 0 | 8 → 0 | 0／0 |
+| [184 為拉開極板的功塗色](https://senior-science.vercel.app/missions.html#parallel-plate-capacitor/studio) | 改為比較兩條吸力曲線，用圖上面積預測儲能改變，避免只切換開關反覆對準板距。 | 2 | 4 → 4 | 0 → 0 | 0 → 0 | 2／3 |
+| [185 摩擦出一對相反的電荷](https://senior-science.vercel.app/missions.html#triboelectric/studio) | 改用兩種方向與每趟轉移量都不同的布。學生沿共同橫軌換道，控制接通分流及分離時機。兩種極性分配都可行，繼續反覆摩擦同塊布無法解題。 | 2 | 9 → 5 | 0 → 0 | 7 → 0 | 0／1 |
 
 ## 磁場與電磁感應
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [186 把磁針放回零場](https://senior-science.vercel.app/missions.html#current-field/studio) | 原本與庫侖力幾乎同操作。先讓電流反向找最小殘場，再讓學生夾住零場兩側並驗證中心。 | 3 | 2 → 9 | 11 → 0 | 38 → 0 |
-| [187 半圓回旋門](https://senior-science.vercel.app/missions.html#lorentz/studio) | 原本可直接瞄準狹縫。先用半徑標定反向偏轉，在發射後再反推目標磁場。 | 2 | 3 → 6 | 5 → 0 | 18 → 0 |
-| [188 用磁通量寫三拍訊號](https://senior-science.vercel.app/missions.html#induction/studio) | 原題只有磁通量不停變化的波形。先創造穩定非零磁通而電壓為零的第二拍，避免誤認有磁通就有電壓。 | 2 | 6 → 9 | 0 → 0 | 0 → 0 |
-| [189 只在回程踩煞車](https://senior-science.vercel.app/missions.html#lenz/studio) | 原題只需操作開關。加入翻轉磁鐵，比較不同朝向的去回受力與感應磁極，保留兩段力的方向。 | 3 | 4 → 10 | 29 → 0 | 89 → 2 |
-| [190 在轉子上裝感測器](https://senior-science.vercel.app/missions.html#ac-generator/studio) | 原題直接找兩個峰谷。新增負電壓峰與零磁通的同位標記，分清正負和相位。 | 2 | 4 → 7 | 0 → 0 | 0 → 0 |
-| [191 雙電壓繞組抽頭](https://senior-science.vercel.app/missions.html#transformer/studio) | 只輪流點插頭便能湊出電壓。新增跨抽頭電表，先比較共點零壓與異點差壓，最後在雙燈輸出下驗證。 | 3 | 4 → 14 | 65 → 0 | 117 → 2 |
-| [192 分流兩束氖離子](https://senior-science.vercel.app/missions.html#mass-spec/studio) | 原本只是定位兩個收集器。先試同速同電荷是否會共用收集器，觀察同位素分歧。 | 2 | 3 → 6 | 0 → 0 | 1 → 0 |
-| [193 讓懸線剛好鬆弛](https://senior-science.vercel.app/missions.html#ampere-force/studio) | 原本只反向再調長。加上過補償試驗，讓學生辨認剪線後的合力與單看磁力的不同。 | 2 | 3 → 6 | 1 → 0 | 8 → 1 |
-| [194 往返都替同一端送電](https://senior-science.vercel.app/missions.html#motional-emf/studio) | 去回都同極性容易忘記原始效應。先刻意不換線，對照等速往返的反向電壓。 | 2 | 4 → 7 | 1 → 0 | 4 → 0 |
-| [195 磁通量搬家](https://senior-science.vercel.app/missions.html#rail-rods/studio) | 原題移動目標較完整，先讓兩棒縮合，讀出中心不動與面積改變的預報，再執行相反任務。 | 2 | 6 → 8 | 0 → 0 | 4 → 0 |
-| [196 彈簧指針的 60 度刻線](https://senior-science.vercel.app/missions.html#coil-torque/studio) | 原來只需對準刻線後循環電流。先讓通電線圈力矩歸零，區分無電流與無力臂。 | 2 | 4 → 9 | 1 → 0 | 8 → 0 |
-| [197 消掉霍爾電表的零偏](https://senior-science.vercel.app/missions.html#hall-effect/studio) | 原題與電橋同為歸零。先讓負磁場讀值歸零，觀察這種單點校正如何放大另一端。 | 2 | 4 → 9 | 5 → 0 | 33 → 5 |
-| [198 平行電流的天平](https://senior-science.vercel.app/missions.html#current-balance/studio) | 原本只要換向移砝碼。先把砝碼放到與導線相同的力臂，觀察同向電流仍不一定平衡。 | 3 | 2 → 5 | 6 → 0 | 21 → 2 |
-| [199 渦電流緩降跑道](https://senior-science.vercel.app/missions.html#eddy-current/studio) | 原流程已有熱分配。先做集中制動，實測第一區過熱的反例，再找分散策略。 | 2 | 7 → 10 | 1 → 0 | 4 → 0 |
-| [200 讓交叉偏振片透光](https://senior-science.vercel.app/missions.html#em-polarization/studio) | 原來只放對位置與角度。先用同一轉角換兩種插槽，取得相反的透光結果再做最佳化。 | 3 | 2 → 6 | 11 → 0 | 22 → 0 |
-| [201 在屋頂架設對稱偶極](https://senior-science.vercel.app/missions.html#antenna-resonance/studio) | 原來與雙環磁場皆對稱拖點。新增可獨立移動的饋入點，先製造頻率對但電流峰偏移的天線，再配合屋頂位置重新匹配。 | 2 | 2 → 5 | 0 → 0 | 0 → 0 |
-| [202 校正偏航的羅盤](https://senior-science.vercel.app/missions.html#compass-field/studio) | 原來兩條線圈各輪流點擊。新增單分量檢查和方位尺，用兩個表面成功的偏差例子作最後雙條件校正。 | 3 | 5 → 10 | 39 → 0 | 95 → 0 |
-| [203 吊起鐵片的省電線圈](https://senior-science.vercel.app/missions.html#electromagnet/studio) | 原實驗已有多種條件。先試辨認耗電達標但磁場不足的設計，強調兩者不能混用。 | 2 | 6 → 9 | 1 → 0 | 8 → 0 |
-| [204 起動電阻交棒](https://senior-science.vercel.app/missions.html#dc-motor/studio) | 原來只靠輪換電阻與推進。加入細調電阻後驗證兩種不同起動電流，確認起步後電流變小的原因。 | 3 | 7 → 12 | 2 → 0 | 66 → 0 |
-| [205 用反向電流找回地磁方向](https://senior-science.vercel.app/missions.html#tangent-galvanometer/studio) | 和霍爾計一樣有反向校正。先移動的是座標零點，量兩針之夾角而非讓其中一筆剛好為零。 | 2 | 4 → 8 | 0 → 0 | 5 → 0 |
-| [206 替離子守住加速相位](https://senior-science.vercel.app/missions.html#cyclotron-frequency/studio) | 原題只需連續三次按鍵。先錯設為半週電場週期，揭示第一次成功、第二次卻反向。 | 2 | 5 → 8 | 0 → 0 | 0 → 0 |
-| [207 讓第二線圈只響一長一短](https://senior-science.vercel.app/missions.html#mutual-induction/studio) | 原題用給定波形。先用一秒和兩秒的斜坡配出同一電壓，檢驗決定電壓的是變化率。 | 3 | 6 → 9 | 0 → 0 | 1 → 0 |
-| [208 兩環夾出的均勻磁區](https://senior-science.vercel.app/missions.html#biot-savart-axis/studio) | 新增線圈反接，看到中央抵銷與兩端反向。再比較同向中央凸起、凹陷，找出平坦磁區。 | 4 | 2 → 9 | 1 → 0 | 3 → 0 |
-| [209 不拆外殼量線圈長度](https://senior-science.vercel.app/missions.html#solenoid-field/studio) | 原本只找半高。先測兩側外部漏場有多遠，區分探測得到磁場的位置與線圈實際邊界。 | 2 | 4 → 8 | 0 → 0 | 0 → 0 |
-| [210 替觀測站開兩扇頻窗](https://senior-science.vercel.app/missions.html#em-spectrum/studio) | 原本只對頻道數。先用不開陷波的濾波器隔離最窄頻帶，找出夾在目標中間的第三束訊號。 | 2 | 3 → 5 | 3 → 0 | 9 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [186 把磁針放回零場](https://senior-science.vercel.app/missions.html#current-field/studio) | 保留反向時最弱點的探針位置，切換電流立即觀察轉向。最後以兩個磁場標記包住抵銷點，與力平衡的穩定性試驗不同。 | 3 | 9 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [187 半圓回旋門](https://senior-science.vercel.app/missions.html#lorentz/studio) | 把兩次發射瞄準拆成方向預測與反號離子的磁場設計。發射後才顯示實際軌跡。 | 2 | 6 → 5 | 0 → 0 | 0 → 3 | 0／6 |
+| [188 用磁通量寫三拍訊號](https://senior-science.vercel.app/missions.html#induction/studio) | 保留每秒交點平均感應電壓的描線。新增正反接的中段與末端輸出，切換時保留原圖。學生可用不同匝數和反向波形重建同一組訊號。 | 2 | 9 → 3 | 0 → 0 | 0 → 0 | 0／1 |
+| [189 只在回程踩煞車](https://senior-science.vercel.app/missions.html#lenz/studio) | 改為直接推拉磁鐵，保留開關與極向。去回兩段都能看到線圈近端磁極，檢驗何時有感應阻力。 | 3 | 10 → 10 | 0 → 0 | 2 → 0 | 0／1 |
+| [190 在轉子上裝感測器](https://senior-science.vercel.app/missions.html#ac-generator/studio) | 保留同軸的雙波形與兩個可獨立標記的角位置。重點是零點的斜率和正負峰間的相位。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [191 雙電壓繞組抽頭](https://senior-science.vercel.app/missions.html#transformer/studio) | 將反覆切換改成兩個可獨立拖曳的插頭。電表接上後持續量測，直接標出兩端點之間的繞組。 | 3 | 14 → 7 | 0 → 0 | 2 → 0 | 0／0 |
+| [192 從氖光點裡選出稀有同位素](https://senior-science.vercel.app/missions.html#mass-spec/studio) | 允許保留不同速率的參考束。實測 ²⁰Ne 的落點後，學生自行設兩道杯緣。慢束的部分光點重疊，必須改變入射寬度，快束可用另一條途徑分離。 | 2 | 6 → 5 | 0 → 0 | 0 → 0 | 0／2 |
+| [193 鬆開夾具也不翻轉的導線](https://senior-science.vercel.app/missions.html#ampere-force/studio) | 加入夾具反力與力矩。原本只看磁力大小，改用兩個獨立接點同時調整合力和作用線。 | 2 | 6 → 5 | 0 → 0 | 1 → 0 | 0／1 |
+| [194 往返都替同一端送電](https://senior-science.vercel.app/missions.html#motional-emf/studio) | 保留由速率決定電動勢大小、線序影響送往外部的極性。與移近磁鐵研究阻力的題目分開。 | 2 | 7 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [195 讓磁通量一路保持不變](https://senior-science.vercel.app/missions.html#rail-rods/studio) | 保留機械連動、雙區面積與齒輪，改成整個迴路跨區。用兩處切換點及起終點計算全程最大磁通量偏差，不能只把終點調回初值。 | 2 | 8 → 5 | 0 → 0 | 0 → 0 | 0／0 |
+| [196 彈簧指針的 60 度刻線](https://senior-science.vercel.app/missions.html#coil-torque/studio) | 加入放手後的平衡位置，依兩力矩求根畫出角位移。未達平衡時能直接看到會往哪邊偏轉。 | 2 | 9 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [197 消掉霍爾電表的零偏](https://senior-science.vercel.app/missions.html#hall-effect/studio) | 保留兩筆原始電壓。由樣片寬度還原電場，用漂移速度檢驗橫向受力。 | 2 | 9 → 5 | 0 → 0 | 5 → 1 | 0／1 |
+| [198 反轉電流秤出未知安培數](https://senior-science.vercel.app/missions.html#current-balance/studio) | 讓天平帶有固定偏差，正反電流的兩次力矩才足夠推回未知電流。與安培力夾具題的靜力設計不同。 | 2 | 5 → 4 | 0 → 0 | 2 → 0 | 1／1 |
+| [199 渦電流緩降跑道](https://senior-science.vercel.app/missions.html#eddy-current/studio) | 可以一次滑到出口或分段查讀數。依序從剩餘動能取熱，先後順序會影響最熱位置。 | 2 | 10 → 8 | 0 → 0 | 0 → 1 | 0／2 |
+| [200 功率相同，波峰去了哪裡？](https://senior-science.vercel.app/missions.html#em-polarization/studio) | 比較同一接收器的兩個方向。保留第一個實測方向與功率來找反相訊號，最後改變電場方向做盲測，和堆疊偏振片的透射實驗分開。 | 3 | 6 → 4 | 0 → 0 | 0 → 2 | 1／8 |
+| [201 在天線上找一個安靜點](https://senior-science.vercel.app/missions.html#antenna-resonance/studio) | 保留不等臂的試架與可移動的饋線，加入巡測電流的感應夾和頻段切換。天線和夾具都能移位，兩側都有合適的測點。 | 2 | 5 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [202 校正偏航的羅盤](https://senior-science.vercel.app/missions.html#compass-field/studio) | 把兩個重複按鈕換成可同時決定東西與南北分量的平面。方向和強度分開驗證。 | 3 | 10 → 4 | 0 → 0 | 0 → 0 | 0／0 |
+| [203 吊起鐵片的省電線圈](https://senior-science.vercel.app/missions.html#electromagnet/studio) | 改用可直接移動的繞組接點，沿用空心試吊結果。改匝數時磁場和銅損同時改變。 | 2 | 9 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [204 起動電阻交棒](https://senior-science.vercel.app/missions.html#dc-motor/studio) | 馬達自動運行到電流離開範圍，留下各段起始值。用停轉前後的電流設計只需一次換檔的起動方案。 | 3 | 12 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [205 遮住磁針，預報北端的方位](https://senior-science.vercel.app/missions.html#tangent-galvanometer/studio) | 沿磁針延長線量水平位移，再換電流插孔檢驗正切定律。第三次用反向電流預測新方位，遮片只給左右指示，不能靠兩讀數取平均。 | 3 | 8 → 4 | 0 → 0 | 0 → 5 | 0／8 |
+| [206 替離子守住加速相位](https://senior-science.vercel.app/missions.html#cyclotron-frequency/studio) | 一次注入即計算各次通過的相位、能量與半徑。錯相也會畫出減速與部分加速。 | 3 | 8 → 7 | 0 → 0 | 0 → 1 | 0／1 |
+| [207 一個電流峰，兩段感應電壓](https://senior-science.vercel.app/missions.html#mutual-induction/studio) | 一次編輯同時決定上升與下降時間，再用線圈耦合補償峰值電流限制。二次波形直接回應兩段斜率。 | 3 | 9 → 4 | 0 → 0 | 0 → 0 | 0／1 |
+| [208 兩環夾出的均勻磁區](https://senior-science.vercel.app/missions.html#biot-savart-axis/studio) | 首次對稱定位後改用連動支架。觀察中央的峰谷如何變化，再展開量尺檢查偏差剛超過門檻的位置。 | 4 | 9 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [209 不拆外殼量線圈長度](https://senior-science.vercel.app/missions.html#solenoid-field/studio) | 保留逐公分掃描和伸縮繞組，讓探頭在同一位置分別量總場與斷電背景。任兩個背景值能解出線性漂移，模型比對的是扣除背景後的全軸曲線。 | 2 | 8 → 4 | 0 → 0 | 0 → 0 | 0／2 |
+| [210 替觀測站開兩扇頻窗](https://senior-science.vercel.app/missions.html#em-spectrum/studio) | 先用較高的頻道檢查最窄通帶，再改成另一組波長。必須同時考量頻率換算、邊界與帶內干擾。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 0／0 |
 
 ## 近代物理與宇宙學
 
-| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 |
-|---|---|---:|---:|---:|---:|
-| [211 盲測金屬的兩條截止線](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 原有雙截止線較扎實。新加入固定反向電壓的盲測對照，讓相同儀表條件下的零與非零電流成為推理依據。 | 3 | 9 → 18 | 0 → 0 | 0 → 0 |
-| [212 把衰變曲線摺半](https://senior-science.vercel.app/missions.html#halflife/studio) | 直接找兩個半高點易忽略背景。先量未扣背景的假半衰，再觀察相等間隔的兩次讀數。 | 2 | 5 → 7 | 0 → 0 | 0 → 0 |
-| [213 看不見的一次跳變](https://senior-science.vercel.app/missions.html#millikan/studio) | 原本追逐兩次零位。先測多一個電子、不變電壓的向上淨力，建立改電壓前的判斷。 | 2 | 5 → 8 | 0 → 0 | 1 → 0 |
-| [214 把散射束送進側門](https://senior-science.vercel.app/missions.html#rutherford/studio) | 偏移和動能可混淆。先做正碰，再在同一高動能下比較擦邊射入與偏角。 | 3 | 5 → 11 | 0 → 0 | 0 → 0 |
-| [215 小而亮的藍白星](https://senior-science.vercel.app/missions.html#blackbody/studio) | 新增觀測距離，製造接收通量相同但光度不同的反例，再回到光譜與本質光度問題。 | 3 | 2 → 7 | 0 → 0 | 4 → 0 |
-| [216 分辨兩束穿透訊號](https://senior-science.vercel.app/missions.html#radiation-shielding/studio) | 原題連點同種濾片容易碰巧答中。先找出兩色同樣削弱到八分之一的組合，再設計選擇性削弱。 | 2 | 5 → 7 | 3 → 0 | 14 → 5 |
-| [217 先選速度，再量比荷](https://senior-science.vercel.app/missions.html#cathode-ray-em/studio) | 原本只追零與量半徑。先在束流偏下和偏上各留一筆，把無偏轉條件夾住再測比荷。 | 3 | 3 → 7 | 0 → 0 | 0 → 0 |
-| [218 消除混合光譜的殘線](https://senior-science.vercel.app/missions.html#spectroscopy/studio) | 原題對齊混合光譜即可。先鎖定一種成分，再故意加入干擾燈，辨認吻合條數與殘線數的差異。 | 3 | 3 → 9 | 0 → 0 | 6 → 0 |
-| [219 屋頂的陰影旁路](https://senior-science.vercel.app/missions.html#solar-cell/studio) | 原本旁路後調負載。先量未旁路時的上限，再用同一負載觀察旁路效果，避免誤認減少面板必定變差。 | 3 | 2 → 5 | 3 → 0 | 10 → 0 |
-| [220 分配計數器的十秒鐘](https://senior-science.vercel.app/missions.html#geiger-statistics/studio) | 原計數預算已有條件。先量等時分配的誤差作為基準，區分公平分配和統計精度。 | 2 | 5 → 8 | 3 → 0 | 10 → 0 |
-| [221 同位素離子雙胞胎](https://senior-science.vercel.app/missions.html#atom-structure/studio) | 連按粒子可直接湊數。先構造與鎂離子等電子、同質量數但非同元素的反例。 | 2 | 7 → 11 | 0 → 0 | 0 → 0 |
-| [222 一顆氫原子，三色接力](https://senior-science.vercel.app/missions.html#bohr-hydrogen/studio) | 依序按三層很容易猜中。比較直接跳到基態和經中間態的光子數、波段與總能量，再做三色接力。 | 3 | 3 → 6 | 7 → 0 | 25 → 7 |
-| [223 閉合電子波的接縫](https://senior-science.vercel.app/missions.html#matter-wave/studio) | 原本只按兩次整波。加入接縫近半波相差的反例，先辨認相位不連續。 | 2 | 4 → 5 | 0 → 0 | 0 → 0 |
-| [224 校對光譜的短波端](https://senior-science.vercel.app/missions.html#x-ray-tube/studio) | 原題轉到短波端後連按即可。改為先在虛擬光譜上保留同功率、不同截止線的對照資料。 | 2 | 4 → 6 | 15 → 0 | 41 → 9 |
-| [225 把光鎖進天平盒](https://senior-science.vercel.app/missions.html#mass-energy/studio) | 原題只調一組能量差。先讓兩盒都增加質量但天平不偏，區分總量與差量。 | 2 | 6 → 12 | 0 → 0 | 34 → 0 |
-| [226 讓世代接力穩定下來](https://senior-science.vercel.app/missions.html#nuclear-chain-reaction/studio) | 原抽象世代模型只追固定圖樣。增加非單調反例，要求先減半再恢復原值，辨認總倍率與逐代倍率。 | 2 | 6 → 14 | 0 → 0 | 4 → 0 |
+| 實作 | 複核與調整 | 階段 | 操作數 | 8 次 | 24 次 | 對準 8／24 |
+|---|---|---:|---:|---:|---:|---:|
+| [211 三束光的雙重截止](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 覆管判讀仍沿用三束光的同步掃描。把光管選擇明列為猜測，直接用該管零偏壓實測電流回應，並在單圖與重播讀數列出每束光子能量與有電流／零電流的電壓界線。 | 3 | 18 → 12 | 0 → 0 | 0 → 0 | 0／0 |
+| [212 把衰變曲線摺半](https://senior-science.vercel.app/missions.html#halflife/studio) | 先看總讀數的反例，遮板量出背景後直接套回這兩個時間點，再檢驗較遠的衰變預測。 | 2 | 7 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [213 讀出油滴漏拍的一次變化](https://senior-science.vercel.app/missions.html#millikan/studio) | 保留倒電壓尺、電子計數輪與盲拍快門，改為非等電荷間隔。同步還原漏拍的時點和電壓，再根據有效重量不變推算改變板距後的懸浮電壓。 | 3 | 8 → 5 | 0 → 0 | 0 → 0 | 0／1 |
+| [214 把散射束送進側門](https://senior-science.vercel.app/missions.html#rutherford/studio) | 沿用正碰的三倍動能做偏心對照，再以雙曲線的遠端方向判斷是否擊中兩個不同方位的探測器。 | 3 | 11 → 9 | 0 → 0 | 0 → 0 | 0／0 |
+| [215 從一束星光還原星體大小](https://senior-science.vercel.app/missions.html#blackbody/studio) | 先用同半徑的校正星建立通量與距離的關係。再以未知星的實測峰值、距離與總通量重建模型，直到比對曝光後才揭示結果。 | 3 | 7 → 5 | 0 → 0 | 0 → 0 | 0／2 |
+| [216 分辨兩束穿透訊號](https://senior-science.vercel.app/missions.html#radiation-shielding/studio) | 保留先調整雙楔片的均勻衰減。第二階段把每束展成八條光路，用可移動的狹縫找出漏光。多種錯位和厚度組合都能通過。 | 2 | 7 → 4 | 0 → 0 | 5 → 0 | 0／7 |
+| [217 先選速度，再量比荷](https://senior-science.vercel.app/missions.html#cathode-ray-em/studio) | 第二輪自動放大電場刻度並留下前次光點。找到速度後才改用半徑尺，兩次證據分別約束速度和向心力。 | 3 | 7 → 7 | 0 → 0 | 0 → 0 | 0／0 |
+| [218 消除混合光譜的殘線](https://senior-science.vercel.app/missions.html#spectroscopy/studio) | 先估儀器的固定偏移，改用遠方光源後要調整波長比率。兩排各自標識未配對的線，能排除誤判。 | 3 | 9 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [219 讓屋頂氣象站撐到日落](https://senior-science.vercel.app/missions.html#solar-cell/studio) | 保留分時旁路和共用負載，加入有限容量的儲電池。五個發報鍵直接改變用電時程，逐時顯示供電不足與剩餘電量，讓多種採能與發報組合都能通過。 | 2 | 5 → 5 | 0 → 0 | 0 → 0 | 1／1 |
+| [220 分配計數器的十秒鐘](https://senior-science.vercel.app/missions.html#geiger-statistics/studio) | 移動一條分界會同時增減兩種曝光時間。把量過的標準差畫成曲線，用兩側相鄰估計值檢查最佳分配。 | 2 | 8 → 8 | 0 → 0 | 0 → 0 | 0／1 |
+| [221 同位素離子雙胞胎](https://senior-science.vercel.app/missions.html#atom-structure/studio) | 用三排粒子計數珠保存質量數二十四的鈉模型。第一個鎂離子要守住質量數，下一個則要守住電荷與元素。 | 2 | 11 → 8 | 0 → 0 | 0 → 0 | 0／0 |
+| [222 一顆氫原子，三色接力](https://senior-science.vercel.app/missions.html#bohr-hydrogen/studio) | 保留直接與兩次躍遷作為比較。最後不再依序點能階，改讓學生用波長反推能量差，錯誤光子會顯示能量過多或不足。 | 3 | 6 → 6 | 0 → 0 | 7 → 0 | 0／0 |
+| [223 電子波的雙重接縫](https://senior-science.vercel.app/missions.html#matter-wave/studio) | 電源按整圈半波長數分檔。兩路同掃同一段弧，換電壓保留舊讀數。設有三組解，也能量到弧內同相卻整圈不閉合的反例。 | 2 | 5 → 3 | 0 → 0 | 0 → 0 | 0／0 |
+| [224 校對光譜的短波端](https://senior-science.vercel.app/missions.html#x-ray-tube/studio) | 同功率下比較兩條連續譜，再逐點檢查新舊訊號能否分辨，不以對齊指定刻度作結。 | 2 | 6 → 5 | 0 → 0 | 9 → 0 | 0／3 |
+| [225 把光鎖進天平盒](https://senior-science.vercel.app/missions.html#mass-energy/studio) | 分光比例改成可直接移動的連續刻度，天平傾斜量隨兩側儲能差改變。兩個脈衝有多種可行分法。 | 2 | 12 → 6 | 0 → 0 | 0 → 0 | 0／0 |
+| [226 讓世代接力穩定下來](https://senior-science.vercel.app/missions.html#nuclear-chain-reaction/studio) | 改成每一代都可回頭調整的分枝圖。前段比例改變會即時重算所有後代，避免重開和按順序推進。 | 2 | 14 → 5 | 0 → 0 | 0 → 0 | 0／0 |

@@ -1,0 +1,197 @@
+import SwiftUI
+
+/// A local preview. Selecting text or scrolling through the complete log
+/// never exports a reading. Only the Copy button writes to the clipboard.
+struct FieldReportSheet: View {
+    let lab: DarkMeter
+    let copied: Bool
+    let copy: () -> Void
+    @State var log = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing:0) {
+            HStack(spacing:14) {
+                Label("My report",systemImage:"doc.text").font(.title3.weight(.semibold))
+                Spacer()
+                Picker("View",selection:$log) {
+                    Text("Findings").tag(false)
+                    Text("Full log").tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:169)
+                Button(action:copy) {
+                    Label(copied ? "Copied" : "Copy",systemImage:copied ? "checkmark" : "doc.on.doc")
+                }.keyboardShortcut("c",modifiers:[.command,.shift])
+                    .help("Copy an image of your findings and the full text log (⇧⌘C)")
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }.controlSize(.large).padding(.horizontal,20).padding(.vertical,13)
+            Divider()
+            ScrollView {
+                if log {
+                    LazyVStack(alignment:.leading,spacing:13) {
+                        ForEach(Array(lab.report.components(separatedBy:"\n").enumerated()),id:\.offset) { _,line in
+                            Text(line).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+                        }
+                    }.monospacedDigit().padding(30).frame(width:600)
+                } else {
+                    ReportGraphic(lab:lab)
+                }
+            }.id(log).frame(maxWidth:.infinity).background(Color.ink)
+        }.frame(width:650,height:520).deskBackdrop()
+            .font(.system(size:15)).foregroundStyle(.white).tint(.sea).preferredColorScheme(.dark)
+    }
+}
+
+/// Draw the same observations used by the live instruments. An optional pin
+/// keeps its own two measured voltages even after the interval gets narrower.
+struct ReportGraphic: View {
+    let lab: DarkMeter
+
+    var body: some View {
+        VStack(alignment: .leading,spacing:12) {
+            HStack {
+                Label("THRESHOLD    /    460 nm",systemImage:"waveform.path")
+                Spacer()
+                Text("\(lab.shots.count) PULSES")
+            }.font(.headline.monospaced()).foregroundStyle(Color.sea)
+            HStack(spacing:12) {
+                Text("Two kinds of zero.").font(.system(size:32,weight:.bold,design:.rounded))
+                    .fixedSize(horizontal:true,vertical:true)
+                if let source=DarkMeter.Channel.allCases.first(where:{ lab.metal($0) == .sodium }) {
+                    // The opening 0.80 V pulse stays fixed even if the dial
+                    // is moved after the receiver task is finished.
+                    GeometryReader { geometry in
+                        let opening=DarkMeter.Tube(channel:source,setting:.init(),metal:.sodium,measured:false,preview:false)
+                        VacuumTube(tube:opening,phase:0.390625,scrub:50,camera:.section,viewSize:geometry.size)
+                    }
+                }
+            }.frame(height:58)
+            Text("At 0.80 V under blue light, tube \(lab.source ?? "") released electrons that the field sent back. The other surface held on to them.")
+                .fixedSize(horizontal:false,vertical:true)
+            results
+            if let note=lab.sensorNote { SensorEvidence(note:note) }
+            if let comparison=lab.recordedPair {
+                VStack(alignment:.leading,spacing:8) {
+                    Label("My comparison",systemImage:"pin.fill").font(.headline)
+                    RecordedSignals(pair:comparison)
+                        .accessibilityElement(children:.ignore).accessibilityLabel(comparison.summary)
+                    Text(comparison.difference + ". " + comparison.observed)
+                        .fixedSize(horizontal:false,vertical:true)
+                        .foregroundStyle(Color.sea)
+                }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+            }
+            if let pair=lab.pair {
+                flight(lab.pinned ?? FlightPair.Note(pair:pair,time:0.5))
+            }
+            if let stress=lab.receiver.stress,stress.passed,let drift=lab.receiver.drift {
+                signal(stress,drift)
+            }
+        }
+        .monospacedDigit().padding(.horizontal,30).padding(.vertical,20).frame(width:600).foregroundStyle(Color.white).background(Color.ink)
+    }
+
+    private var results: some View {
+        let settings=[80,0,lab.low,lab.high].reduce(into:[Int]()) { values,v in
+            if !values.contains(v) { values.append(v) }
+        }
+        return VStack(spacing:7) {
+            HStack {
+                Text("Blue  ·  1×")
+                Spacer()
+                ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
+                    Text(c.rawValue+"  ·  "+(lab.metal(c)?.rawValue ?? "Sealed")).frame(width:126)
+                }
+            }.font(.headline).foregroundStyle(Color.secondaryInk)
+            Divider().overlay(.white.opacity(0.2))
+            ForEach(settings,id:\.self) { voltage in
+                if let shot=lab.shots.first(where:{$0.setting == DarkMeter.Setting(ticks:voltage)}) {
+                    HStack {
+                        Text(shot.setting.voltage).fontWeight(.semibold)
+                        Spacer()
+                        ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
+                            let on=shot.hit(c)
+                            Label(on ? "Signal" : "Dark",systemImage:on ? "bolt.fill" : "minus.circle")
+                                .frame(width:126).foregroundStyle(on ? Color.sea : Color.secondaryInk)
+                        }
+                    }
+                }
+            }
+            HStack {
+                Text("Stopping voltage")
+                Spacer()
+                Text(lab.interval).font(.title3.bold()).foregroundStyle(Color.sea)
+            }.padding(.top,5)
+        }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+    }
+
+    private func flight(_ note:FlightPair.Note) -> some View {
+        let read=note.reading
+        return VStack(alignment:.leading,spacing:7) {
+            HStack {
+                Label(lab.pinned == nil ? "Model at the turn" : "My pinned instant",
+                      systemImage:lab.pinned == nil ? "clock" : "pin.fill")
+                Spacer()
+                Text(String(format:"%.1f%% of return time",read.time*100)).foregroundStyle(Color.secondaryInk)
+            }.font(.headline)
+            FlightPlot(pair:note.pair,time:.constant(read.time)).frame(height:115)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            HStack {
+                Label(DarkMeter.volts(note.pair.low),systemImage:"circle.fill").foregroundStyle(Color.sea)
+                Text(read.status)
+                Spacer()
+                Text(Flight.positionText(read.firstPosition)+" of gap")
+            }
+            HStack {
+                Label(DarkMeter.volts(note.pair.high),systemImage:"diamond.fill").foregroundStyle(Color.amber)
+                Text(read.direction)
+                Spacer()
+                Text(Flight.positionText(read.secondPosition)+" of gap")
+            }
+        }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+    }
+
+    private func signal(_ test:Beacon.Stress,_ drift:Int) -> some View {
+        let receiver=lab.receiver
+        return VStack(alignment:.leading,spacing:7) {
+            HStack {
+                Text("Sodium receiver  /  \(receiver.wavelength) nm")
+                Spacer()
+                Text(DarkMeter.volts(test.center)+" ± "+DarkMeter.volts(drift)).foregroundStyle(Color.sea)
+            }.font(.title3.bold())
+            Text("At 5× brightness I predicted " + (lab.prediction == true ? "a higher stopping voltage." : "no change in stopping voltage.") +
+                 " Both values fell in the same 0.01 V interval.").fixedSize(horizontal:false,vertical:true)
+            BlueEvidence(rows:receiver.blueEvidence,large:true)
+            if let violet=receiver.violetInterval {
+                Text("Violet cutoff   "+violet+"   ·   "+receiver.energyLabel+" per photon")
+                    .foregroundStyle(Beacon.Pulse.Source.violet.ink)
+                if let estimate=receiver.estimate,let result=receiver.forecastResult {
+                    Text("Prediction   "+DarkMeter.volts(estimate)+" – "+DarkMeter.volts(estimate+1)+". "+result)
+                        .fixedSize(horizontal:false,vertical:true)
+                }
+            }
+            if let span=receiver.span {
+                Text("Violet only   "+DarkMeter.volts(span.lowerBound)+" to "+DarkMeter.volts(span.upperBound))
+                    .foregroundStyle(Color.secondaryInk)
+            }
+            VStack(spacing:2) {
+                ForEach([test.lower,test.upper]) { row in
+                    HStack(spacing:9) {
+                        Text(row.voltage).font(.callout.bold()).frame(width:64)
+                        PulseTrace(sample:row,pulses:receiver.pulses,selected:nil).frame(height:56)
+                    }
+                }
+            }.padding(.horizontal,7).padding(.vertical,6)
+                .background(Color.ink,in:RoundedRectangle(cornerRadius:11))
+            Text("Pulses "+receiver.channelList+" survived at both extremes.").font(.headline)
+            if let fit=lab.thirdLamp,!fit.log.isEmpty {
+                VStack(alignment:.leading,spacing:2) {
+                    HStack {
+                        Text(fit.evidence).foregroundStyle(Color.sea)
+                        Spacer()
+                        Text(String(fit.remaining.count)+" of 2 lines still fit")
+                    }
+                    Text("Planck’s constant   "+fit.range(true)+"   ("+CutoffFit.unit+", rounded outward)")
+                }.font(.callout.monospacedDigit())
+            }
+        }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+    }
+}

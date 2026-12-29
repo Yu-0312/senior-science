@@ -18,7 +18,6 @@
   // 光線色：深色台用亮黃，淺色台的米白牆上黃色會消失，改用深橘
   const rayCol = () => isL() ? "#d84315" : "#ffd54f";
   const tri = x => { const m = ((x % 2) + 2) % 2; return m > 1 ? 2 - m : m; };
-  const sstep = u => u * u * (3 - 2 * u);
   function seeded(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
   function gauss() { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * Math.random()); }
   const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
@@ -118,28 +117,30 @@
     function lay(a2d) {
       const coin = sMode.get() === "coin", n = sN.get(), h = sH.get();
       const n1 = coin ? n : 1, n2 = coin ? 1 : n, sg = coin ? 1 : -1;
-      const a2 = a2d * DEG, s1 = n2 * Math.sin(a2) / n1, tir = s1 >= 0.9999;
+      const a2 = a2d * DEG, s1 = n2 * Math.sin(a2) / n1, tir = s1 >= 1;
       const a1 = tir ? 0 : Math.asin(s1);
       const off = tir ? h * 2 : h * Math.tan(a1);
       const d = tir ? NaN : h * (n2 / n1) * Math.pow(Math.cos(a2) / Math.cos(a1), 3);
-      const xc = clamp(G.x1 - 30 - off * G.s - G.R * Math.sin(a2), G.x0 + 100, G.x0 + (G.x1 - G.x0) * 0.3);
-      const P = { x: xc + off * G.s, y: G.ys }, O = { x: xc, y: G.ys + sg * h * G.s };
-      const E = { x: P.x + G.R * Math.sin(a2), y: G.ys - sg * G.R * Math.cos(a2) };
-      const I = tir ? null : { x: P.x - d * G.s * Math.tan(a2), y: G.ys + sg * d * G.s };
-      return { coin, n, h, n1, n2, sg, a1, a2, tir, d, xc, P, O, E, I };
+      const span=G.x1-G.x0, margin=span*.30;
+      const space=Math.max(20,span-margin-G.R*Math.sin(a2)-27);
+      const scale=Math.min(G.s,space/(30*(tir?2:Math.max(.01,Math.tan(a1)))));
+      const xc=G.x0+margin;
+      const P={x:xc+off*scale,y:G.ys},O={x:xc,y:G.ys+sg*h*scale};
+      const E={x:P.x+G.R*Math.sin(a2),y:G.ys-sg*G.R*Math.cos(a2)};
+      const I=tir?null:{x:P.x-d*scale*Math.tan(a2),y:G.ys+sg*d*scale};
+      return {coin,n,h,n1,n2,sg,a1,a2,tir,d,xc,P,O,E,I,scale};
     }
-    // 找出經過瞳孔上某一點的光線：對水面出射點做二分搜尋
     function through(g, tx, ty) {
       const dist = Math.abs(ty - G.ys);
       const m = g.n1 > g.n2 ? Math.asin(g.n2 / g.n1) - 1e-4 : 89.5 * DEG;
       const a2of = a1 => Math.asin(clamp(g.n1 * Math.sin(a1) / g.n2, -0.99999, 0.99999));
-      const X = a1 => g.xc + g.h * G.s * Math.tan(a1) + dist * Math.tan(a2of(a1));
+      const X = a1 => g.xc + g.h * g.scale * Math.tan(a1) + dist * Math.tan(a2of(a1));
       let lo = -m, hi = m;
       for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (X(mid) < tx) lo = mid; else hi = mid; }
-      return { x: g.xc + g.h * G.s * Math.tan(lo), y: G.ys };
+      return { x: g.xc + g.h * g.scale * Math.tan(lo), y: G.ys };
     }
     let cur = null;
-    const hObj = PL.ui.handle(cv, { slider: sH, label: "物体（引いて距離 h を変える）", toValue: (x, y) => (cur ? cur.sg : 1) * (y - G.ys) / G.s });
+    const hObj = PL.ui.handle(cv, { slider: sH, label: "物体（引いて距離 h を変える）", toValue: (x, y) => (cur ? cur.sg : 1) * (y-G.ys)/(cur?.scale||G.s) });
     const hEye = PL.ui.handle(cv, { slider: sA, label: "目（弧にそって引いて見る角度を変える）", toValue: (x, y) => {
       let best = sA.get(), bd = Infinity;
       for (let a = 0; a <= 65; a++) { const E = lay(a).E, dd = Math.hypot(E.x - x, E.y - y); if (dd < bd) { bd = dd; best = a; } }
@@ -156,13 +157,25 @@
       G.R = Math.min(H * 0.3, 150);
       // 從水中看岸上時虛像約在 n·h 高，比例尺要讓它留在畫面內
       G.s = Math.min((yb - G.ys - 16) / 30, (G.ys - 24) / (sMode.get() === "coin" ? 30 : 33 * sN.get()), W / 105);
-      const g = cur = lay(sA.get()), s = G.s, ys = G.ys, { O, P, E, I } = g;
+      const g = cur = lay(sA.get()), s=g.scale, ys=G.ys, { O, P, E, I } = g;
+      cv.state = { coin: g.coin, a1: g.a1, a2: g.a2, tir: g.tir };
       // 水槽：玻璃壁、水、槽底細砂；硬幣模式時槽壁貼一把尺（0 在水面）
       const tTop = ys - Math.round(H * 0.07);
       AP.water(ctx, G.x0, ys, G.x1 - G.x0, yb - ys, t, { flow: 4 });
       ctx.fillStyle = "rgba(205,232,245,0.10)"; ctx.fillRect(G.x0, tTop, G.x1 - G.x0, ys - tTop);
       const sand = ctx.createLinearGradient(0, yb - 8, 0, yb); sand.addColorStop(0, "#cdb98f"); sand.addColorStop(1, "#a48a5c");
       ctx.fillStyle = sand; ctx.fillRect(G.x0, yb - 8, G.x1 - G.x0, 8);
+      if(g.coin&&W>700){
+        const rect={x:W*.66,y:ys+64,w:W*.26,h:yb-ys-120};
+        if(rect.h>=78){
+          const graph=PL.graph(cv,rect,{x0:0,x1:70,y0:0,y1:32});
+          graph.frame({ylabel:"h′ / cm",xlabel:"θ₂ / °",tickCount:3});
+          graph.grid(4,3);
+          graph.fn(a=>lay(a).d,{color:col("accent-2"),width:2});
+          graph.vline(g.a2/DEG,{color:col("text-dim"),dash:[4,3]});
+          D.disc(ctx,graph.X(g.a2/DEG),graph.Y(g.d),4,{fill:col("accent-2")});
+        }
+      }
       if (g.coin) AP.ruler(ctx, G.x0 + 4, ys, yb - 8, s);
       ctx.strokeStyle = light ? "rgba(60,100,130,0.85)" : "rgba(200,230,245,0.7)"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(G.x0, tTop); ctx.lineTo(G.x0, yb); ctx.lineTo(G.x1, yb); ctx.lineTo(G.x1, tTop); ctx.stroke();
@@ -191,26 +204,28 @@
           D.line(ctx, O.x, O.y, Pi.x, Pi.y, rc, k ? 1 : 2);
           D.line(ctx, Pi.x, Pi.y, tg.x, tg.y, rc, k ? 1 : 2);
           const ux = tg.x - Pi.x, uy = tg.y - Pi.y, ul = Math.hypot(ux, uy) || 1;
-          const back = Math.hypot(I.x - Pi.x, I.y - Pi.y) + 26;
-          D.line(ctx, Pi.x, Pi.y, Pi.x - ux / ul * back, Pi.y - uy / ul * back, rc, 1.2, [5, 4]);
+          const back = Math.hypot(I.x - Pi.x, I.y - Pi.y);
+          D.line(ctx, Pi.x, Pi.y, Pi.x - ux / ul * back, Pi.y - uy / ul * back, col("accent-2"), 1.4, [5, 4]);
         });
         // 光點：在水中走 c/n，在空氣中走 c，頻率不變
         const c0 = 130, f0 = 5, v1 = c0 / g.n1, v2 = c0 / g.n2, l1 = Math.hypot(P.x - O.x, P.y - O.y);
         PL.motion.flow(ctx, [[O.x, O.y], [P.x, P.y]], t * v1, { gap: v1 / f0, r: 2.6, color: rc });
         PL.motion.flow(ctx, [[P.x, P.y], [E.x, E.y]], (t - l1 / v1) * v2, { gap: v2 / f0, r: 2.6, color: rc });
-        if (g.coin) coinSide(ctx, I.x, I.y, true);
+        const visible=I.y>15&&I.x>18;
+        if(visible){
+        if(g.coin)coinSide(ctx,I.x,I.y,true);
         else { ctx.save(); ctx.globalAlpha = 0.5; ctx.translate(I.x, I.y); ctx.rotate(Math.PI); AP.bulb(ctx, 0, 0, 9, 0.6); ctx.restore(); }
-        T(ctx, "虚像", I.x - 16, I.y + (g.coin ? -6 : 16), { size: 12, align: "right", color: col("accent-2"), weight: "700" });
+        T(ctx, "虚像", I.x+18, I.y + (g.coin?7:-4), {size:12,align:"left", color: col("accent-2"), weight: "700" });
+        } else T(ctx,"虚像は表示範囲外",14,25,{size:11.5,color:col("accent-2"),weight:"700"});
         if (g.a2 > 0.035) {
           const nv = g.coin ? -Math.PI / 2 : Math.PI / 2;
           arcA(ctx, P.x, P.y, 26, nv, Math.atan2(E.y - P.y, E.x - P.x), rc);
           arcA(ctx, P.x, P.y, 34, -nv, Math.atan2(O.y - P.y, O.x - P.x), col("accent-2"));
-          const md = mediumOf(g.n), inn = md === "水" ? "θ水 " : md === "ガラス" ? "θガラス " : "θ媒質 ", nm2 = g.coin ? "θ空気 " : inn, nm1 = g.coin ? inn : "θ空気 ";
-          T(ctx, nm2 + fmt(g.a2 / DEG, 0) + "°", P.x + 8 + 30 * Math.sin(g.a2 / 2), ys - g.sg * (36 * Math.cos(g.a2 / 2)) + (g.coin ? 0 : 8), { size: 11.5, color: rc, weight: "700" });
-          T(ctx, nm1 + fmt(g.a1 / DEG, 0) + "°", P.x + 6, ys + g.sg * 48 + 4, { size: 11.5, color: col("accent-2"), weight: "700" });
+          }
+        if(visible) {
+          D.line(ctx, I.x, I.y, O.x - 58, I.y, PL.theme.pale(0.45), 1, [3, 3]);
+        dimV(ctx,O.x-54,ys,I.y,"h′",col("accent-2"));
         }
-        D.line(ctx, I.x, I.y, O.x - 58, I.y, PL.theme.pale(0.45), 1, [3, 3]);
-        dimV(ctx, O.x - 54, ys, I.y, "h′", col("accent-2"));
       } else {
         // 超過臨界角：眼睛沿這方向看到的是水面的全反射，岸上的光進不來
         D.line(ctx, E.x, E.y, P.x, P.y, rc, 1.4, [5, 4]);
@@ -218,19 +233,20 @@
         T(ctx, "全反射", P.x + 8, ys + 18, { size: 12, color: col("danger"), weight: "700" });
       }
       dimV(ctx, O.x - 30, ys, O.y, "h", col("text"));
+      T(ctx, "物体", O.x + 18, O.y + (g.coin ? 12 : 5), { size: 12, weight: "700", color: col("text") });
 
       eyeIcon(ctx, E.x, E.y, Math.atan2(P.y - E.y, P.x - E.x), 13);
       if (!g.coin) { ctx.save(); ctx.strokeStyle = "rgba(30,34,40,0.9)"; ctx.lineWidth = 3; AP.rrPath(ctx, E.x - 21, E.y - 15, 42, 30, 9); ctx.stroke(); ctx.restore(); }
-      const eyeL = E.x > W - 290 && E.y < 130;            // 右上角是公式卡片，字改寫到眼睛左邊
-      T(ctx, g.coin ? "目" : "目（水中めがね）", E.x + (eyeL ? -18 : 18), E.y - 14, { size: 11.5, color: col("text"), weight: "600", align: eyeL ? "right" : "left" });
-
-      card(ctx, W - 12, 12, [
-        ["n₁ sin θ₁ = n₂ sin θ₂", col("text"), "700"],
-        [g.coin ? "真上から見下ろす：h′ ≈ h ÷ n" : "真下から見上げる：h′ ≈ n × h", col("text")],
-        g.tir ? ["臨界角をこえて、岸は見えない", col("danger"), "600"] : ["いまの h′ = " + fmt(g.d, 1) + " cm，h ÷ h′ = " + fmt(g.h / g.d, 2), col("accent-2"), "600"],
-        [g.coin ? "斜めから見るほど → 虚像は浅い" : "岸の物体は高めに見える", col("text-dim")]
-      ], { right: true, size: 12 });
-
+      const eyeL=E.x>W*.5;
+      T(ctx,g.coin?"目":"目（水中めがね）",E.x+(eyeL?-22:22),E.y-17,{size:11,weight:"700",align:eyeL?"right":"left"});
+      const left=g.coin&&E.x>W*.56&&E.y<110, right=!left;
+      const x=right?W-14:14, align=right?"right":"left";
+      const lines=g.tir?["陸上からの光は届かない","θ > "+fmt(Math.asin(1/g.n)/DEG,1)+"°"]:[
+        "h = "+fmt(g.h,1)+" cm",
+        "h′ = "+fmt(g.d,1)+" cm",
+        "θ₁ "+fmt(g.a1/DEG,1)+"° → θ₂ "+fmt(g.a2/DEG,1)+"°"
+      ];
+      lines.forEach((str,i)=>T(ctx,str,x,23+22*i,{size:11.5,align,weight:"700",color:i===1?col("accent-2"):col("text")}));
       rH.set(g.h, 1); rA.set(g.a1 / DEG, 1);
       if (g.tir) {
         rD.set("見えない"); rK.set("—"); rA.set("—");
@@ -344,26 +360,27 @@
 
       // 鏡後是虛像區：光沒有真的到這裡
       ctx.fillStyle = light ? "rgba(70,90,130,0.08)" : "rgba(0,0,0,0.22)"; ctx.fillRect(xm + 8, 0, split - xm - 8, floorY);
-      T(ctx, "鏡の後ろ（光はここまで来ていない）", (xm + split) / 2 + 4, 20, { size: 11, align: "center", color: col("text-faint") });
+      T(ctx,"像距離 = 物体距離",(xm+8+split)/2,25,{size:11,maxWidth:split-xm-18,align:"center",weight:"700",color:col("text-dim")});
       const wg = ctx.createLinearGradient(xm, 0, xm + 8, 0); wg.addColorStop(0, "#a3abb5"); wg.addColorStop(1, "#6b737d");
       ctx.fillStyle = wg; ctx.fillRect(xm, 0, 8, floorY);
       const mg = ctx.createLinearGradient(xm - 6, 0, xm, 0); mg.addColorStop(0, "#eef7fc"); mg.addColorStop(1, "#9fb8c8");
       ctx.fillStyle = mg; ctx.fillRect(xm - 6, yTopM, 6, yBotM - yTopM);
       ctx.strokeStyle = "rgba(60,80,100,0.9)"; ctx.lineWidth = 1; ctx.strokeRect(xm - 6.5, yTopM + 0.5, 6, yBotM - yTopM - 1);
       ctx.save(); ctx.globalAlpha = 0.42; AP.person(ctx, xi, floorY, hp, { facing: -1 }); ctx.restore();
-      T(ctx, "虚像", xi, yHead - 10, { size: 12, align: "center", color: col("accent-2"), weight: "700" });
+      T(ctx, "虚像", Math.min(xi,split-19), yHead - 10, { size: 12, align: "center", color: col("accent-2"), weight: "700" });
       AP.person(ctx, xp, floorY, hp, { facing: 1 });
       D.line(ctx, eyeX + 6, yEye, xm - 6, yEye, PL.theme.pale(0.4), 1, [3, 4]);
 
-      const headOK = yTopM <= m1 + 0.5, footOK = yBotM >= m2 - 0.5, paths = [];
-      [[yHead, m1, headOK, xp + 0.01 * hp], [floorY - 2, m2, footOK, xp + 0.07 * hp]].forEach(([yo, ym, ok, xo]) => {
+      const onGlass=y=>y>=yTopM-1e-7&&y<=yBotM+1e-7;
+      const headOK=onGlass(m1),footOK=onGlass(m2),paths=[];
+      [[yHead,m1,headOK,eyeX],[floorY,m2,footOK,eyeX]].forEach(([yo, ym, ok, xo]) => {
         if (ok) {
-          D.line(ctx, xo, yo, xm - 6, ym, rc, 1.8);
-          D.arrow(ctx, xm - 6, ym, eyeX + 4, yEye, { color: rc, width: 1.8, head: 7 });
+          D.line(ctx, xo, yo, xm,ym, rc, 1.8);
+          D.arrow(ctx, xm,ym, eyeX,yEye, { color: rc, width: 1.8, head: 7 });
           D.line(ctx, xm, ym, 2 * xm - xo, yo, rc, 1.1, [5, 4]);
-          paths.push([[xo, yo], [xm - 6, ym], [eyeX + 4, yEye]]);
+          paths.push([[xo, yo], [xm,ym], [eyeX,yEye]]);
         } else {
-          D.line(ctx, xo, yo, xm - 6, ym, col("danger"), 1.3, [3, 4]);
+          D.line(ctx, xo, yo, xm,ym, col("danger"), 1.3, [3, 4]);
           T(ctx, "✕", xm - 18, ym + 5, { color: col("danger"), size: 15, weight: "700" });
         }
       });
@@ -372,26 +389,25 @@
       if (u2 > u1) D.line(ctx, xm - 3, u1, xm - 3, u2, col("ok"), 4);
       D.arrow(ctx, xm + 20, (m1 + m2) / 2, xm + 20, m1, { color: col("ok"), width: 1.3, head: 6 });
       D.arrow(ctx, xm + 20, (m1 + m2) / 2, xm + 20, m2, { color: col("ok"), width: 1.3, head: 6 });
-      T(ctx, "H/2 = " + fmt(Hc / 2, 0) + " cm", xm + 25, (m1 + m2) / 2 + 4, { size: 11.5, color: col("ok"), weight: "700" });
+      T(ctx, "H/2 = " + fmt(Hc/2,1)+" cm",15,25, { size: 11.5, color: col("ok"), weight: "700" });
       T(ctx, "上の端 " + top + " cm", xm - 24, yTopM - 5, { size: 11, align: "right", color: col("text-dim") });
       T(ctx, "下の端 " + bot + " cm", xm - 24, Math.min(floorY - 4, yBotM + 14), { size: 11, align: "right", color: col("text-dim") });
       // 地板上的距離：物距 = 像距
-      const fy = floorY + 18;
-      [[xp, xm, "d = " + d + " cm"], [xm, xi, "像までの距離 " + d + " cm"]].forEach(([a, b, lab]) => {
+      const fy=floorY+8;
+      [[xp, xm, "d = " + d + " cm"], [xm, xi, "像距離 " + d + " cm"]].forEach(([a, b, lab]) => {
         D.arrow(ctx, (a + b) / 2, fy, a, fy, { color: col("text"), width: 1.2, head: 6 });
         D.arrow(ctx, (a + b) / 2, fy, b, fy, { color: col("text"), width: 1.2, head: 6 });
-        T(ctx, lab, (a + b) / 2, fy + 15, { size: 11, align: "center", color: col("text"), weight: "600" });
+        const mid=a===xm?(xm+split)/2:xm/2;
+        T(ctx,lab,mid,H-7, { size: 11, maxWidth:(a===xm?split-xm:xm)-10,align:"center", color: col("text"), weight: "600" });
       });
-      card(ctx, 12, 12, [["θ入射 = θ反射、像までの距離 = 物体までの距離", col("text"), "700"], ["全身鏡の最小の長さ = H/2 = " + fmt(Hc / 2, 0) + " cm", col("ok"), "600"], ["どれだけ離れて立っても同じ", col("text-dim")]], { size: 11.5 });
 
-      // ---------- 右：俯視兩面鏡 ----------
       const px0 = split + 8, py0 = 10, pw = W - px0 - 10, ph = floorY - 20;
       const tg = ctx.createLinearGradient(px0, py0, px0 + pw, py0 + ph);
       tg.addColorStop(0, light ? "#e6cfaa" : "#4c3a28"); tg.addColorStop(1, light ? "#d4b88c" : "#3c2d1f");
       AP.rrPath(ctx, px0, py0, pw, ph, 10); ctx.fillStyle = tg; ctx.fill();
       ctx.strokeStyle = light ? "rgba(110,80,40,0.5)" : "rgba(255,255,255,0.12)"; ctx.lineWidth = 1; ctx.stroke();
       PL.theme.note(ctx, light ? "#ddc39b" : "#45352a", px0, py0, pw, ph);
-      T(ctx, "上から見た図：2 枚の鏡のなす角 θ", px0 + 10, py0 + 18, { size: 12, color: col("text"), weight: "700" });
+      T(ctx, "鏡の角度 "+sTh.get()+"°", px0 + 10, py0 + 18, { size: 12, color: col("text"), weight: "700" });
       const th = sTh.get() * DEG, rho = Math.PI / 2 - th / 2, Lm = Math.min(pw * 0.42, ph * 0.3);
       const cx = px0 + pw / 2, cy = py0 + ph * 0.56;
       Object.assign(G, { cx, cy, th, rho });
@@ -420,6 +436,7 @@
       const E = { x: Math.cos(th / 2) * Lm * 1.45, y: Math.sin(th / 2) * Lm * 1.45 };
       const vis = imgs.map(im => ({ im, path: mirrorPath(im, E, Lm, th) })).filter(v => v.path);
       const curV = vis.length ? vis[Math.floor(t / 2.4) % vis.length] : null;
+      cv.state = { imgs, Lm, curV, O, headOK, footOK };
       imgs.forEach(im => drawFlag(im.M, 0.85 * Math.pow(0.82, im.seq.length), curV && curV.im === im));
       // 兩面真實的鏡子：亮面朝內，背面畫斜線
       [0, th].forEach((b, k) => {
@@ -450,16 +467,16 @@
       eyeIcon(ctx, se.x, se.y, Math.atan2(cy - se.y, cx - se.x), 10);
       const q = 360 / sTh.get(), qi = Math.abs(q - Math.round(q)) < 1e-6;
       const ly = py0 + ph - 46;
-      T(ctx, "見える像 N = " + N + " 個", px0 + 10, ly, { size: 12.5, color: col("accent-2"), weight: "700" });
-      T(ctx, qi ? "N = 360°/θ − 1 = " + Math.round(q) + " − 1" : "360°/θ = " + fmt(q, 2) + " が整数でない：N は位置によって変わる", px0 + 10, ly + 17, { size: 11, color: col("text") });
-      T(ctx, curV ? "明るい線：" + (imgs.indexOf(curV.im) + 1) + " 番目の像。光は " + curV.im.seq.length + " 回反射して目に入る" : "旗が反対側にある＝左右が逆", px0 + 10, ly + 33, { size: 11, color: col("text-dim") });
-
+      T(ctx, "像の数 N = "+N, px0 + 10, ly, { size: 12.5, color: col("accent-2"), weight: "700" });
+      const count=qi&&N===Math.round(q)-1?"360°/θ − 1 = "+N:"360°/θ = "+fmt(q,2);
+      T(ctx,count,px0+10,ly+19,{size:11,color:col("text")});
+      if(curV) T(ctx,"反射 "+curV.im.seq.length+" 回",px0+10,ly+38,{size:11,color:col("text-dim")});
       hPer.place(xp + 0.04 * hp, floorY - 8);
       hTop.place(xm - 3, yTopM); hBot.place(xm - 3, yBotM);
       rImg.set(d, 0); rImgH.set(Hc, 0); rNeed.set(Hc / 2, 1);
       rUse.set(Math.max(0, (u2 - u1) / s), 1); rN.set(N, 0); rQ.set(q, 2);
-      if (headOK && footOK) vd.set("全身が見える：鏡で使っているのは " + fmt(Hc / 2, 0) + " cm（身長の半分）だけで、近づいても離れても同じ", "ok");
-      else vd.set((headOK ? "" : "頭のてっぺんが見えない：上の端は少なくとも " + fmt((eCm + Hc) / 2, 0) + " cm。") + (footOK ? "" : "足が見えない：下の端は高くても " + fmt(eCm / 2, 0) + " cm。"), "warn");
+      if (headOK && footOK) vd.set("全身が見える：鏡で使っているのは " + fmt(Hc / 2, 1) + " cm（身長の半分）だけで、近づいても離れても同じ", "ok");
+      else vd.set((yTopM>m1?"上端は最低 "+fmt((eCm+Hc)/2,1)+" cm。":"")+(yBotM<m2?"下端は最高 "+fmt(eCm/2,1)+" cm。":""),"warn");
     }
     cv.onResize(draw); draw();
     return { stop() { clock.stop(); cv.destroy(); }, rerender: draw };
@@ -535,6 +552,7 @@
       const n2 = sN.get(), th = sTh.get() * DEG, phi = sP.get() * DEG, tB = Math.atan(n2);
       const F = fresnel(1, n2, th), R = (F.Rs + F.Rp) / 2, tt = F.tt;
       const Iout = (F.Rs * Math.cos(phi) ** 2 + F.Rp * Math.sin(phi) ** 2) / 2;
+      cv.state = { R, Iout, tt };
       // 介質：n 接近水時畫水槽，否則畫玻璃磚
       const bx0 = Math.round(W * 0.27), bx1 = W - 10;
       if (n2 < 1.4) {
@@ -550,12 +568,14 @@
       }
       D.line(ctx, bx0, ys, bx1, ys, light ? "rgba(20,80,130,0.9)" : "rgba(200,235,255,0.9)", 1.6);
       T(ctx, mediumOf(n2) + " n₂ = " + n2.toFixed(2), bx1 - 10, benchY - 12, { size: 12, align: "right", color: col("text"), weight: "600" });
-      T(ctx, "空気 n₁ = 1.00", bx1 - 10, ys - 8, { size: 11, align: "right", color: col("text-dim") });
+      T(ctx, "空気 n₁ = 1.00", bx1 - 10, 24, { size: 11, align: "right", color: col("text-dim") });
       D.line(ctx, X0, ys - H * 0.36, X0, ys + H * 0.3, PL.theme.pale(0.45), 1, [4, 4]);
 
-      const Ll = Math.min(H * 0.36, W * 0.28), Lp = Ll * 0.78;
+      const left=Math.min((ys-18)/Math.cos(th),(X0-15)/Math.sin(th));
+      const right=Math.min((ys-24)/Math.cos(th),(W-X0-42)/Math.sin(th));
+      const Ll=Math.min(left-36,.39*H), reach=Math.min(.57*H,right), Lp=reach-56;
       const las = { x: X0 - Ll * Math.sin(th), y: ys - Ll * Math.cos(th) }, P0 = { x: X0, y: ys };
-      const ur = { x: Math.sin(th), y: -Math.cos(th) }, pc = { x: X0 + ur.x * Lp, y: ys + ur.y * Lp }, det = { x: X0 + ur.x * (Lp + 76), y: ys + ur.y * (Lp + 76) };
+      const ur = { x: Math.sin(th), y: -Math.cos(th) }, pc = { x: X0 + ur.x * Lp, y: ys + ur.y * Lp }, det = { x: X0 + ur.x * reach, y: ys + ur.y * reach };
       G.pc = pc;
       const tl = (benchY - ys) / Math.max(0.2, Math.cos(tt)), tEnd = { x: X0 + Math.sin(tt) * tl, y: ys + Math.cos(tt) * tl };
       // 光束與偏振記號：s 與 p 振幅各自依菲涅耳係數，畫面內各光束自己正規化
@@ -570,10 +590,10 @@
       polMarks(ctx, P0, tEnd, t, v / n2, tS / mt, tP / mt, 0.9);
       // 角度：θ₁、θ_t，以及反射光與折射光的夾角
       arcA(ctx, X0, ys, 34, -Math.PI / 2 - th, -Math.PI / 2, col("text"));
-      T(ctx, "θ₁", X0 - 8 - 40 * Math.sin(th / 2), ys - 40 * Math.cos(th / 2), { size: 12, align: "right", color: col("text"), weight: "700" });
+      T(ctx, "θ₁", X0 - 8 - 52*Math.sin(th), ys - 51*Math.cos(th) - 8, { size: 12, align: "right", color: col("text"), weight: "700" });
       arcA(ctx, X0, ys, 34, Math.PI / 2 - tt, Math.PI / 2, col("text"));
-      T(ctx, "θ_t", X0 + 6 + 40 * Math.sin(tt / 2), ys + 44 * Math.cos(tt / 2) + 4, { size: 12, color: col("text"), weight: "700" });
-      const angR = -(Math.PI / 2 - th), angT = Math.PI / 2 - tt, between = 180 - (th + tt) / DEG, atB = Math.abs(th - tB) < 0.6 * DEG;
+      T(ctx, "θ_t", X0+15+55*Math.sin(tt),ys+55*Math.cos(tt)+4, { size: 12, color: col("text"), weight: "700" });
+      const angR = -(Math.PI / 2 - th), angT = Math.PI / 2 - tt, between = 180 - (th + tt) / DEG, atB = Math.abs(th-tB)<=.250001*DEG;
       if (atB) {
         const k = 14, a = { x: Math.cos(angR) * k, y: Math.sin(angR) * k }, b = { x: Math.cos(angT) * k, y: Math.sin(angT) * k };
         ctx.save(); ctx.strokeStyle = PL.theme.ink(ctx, col("ok"), X0, ys); ctx.lineWidth = 1.6; ctx.beginPath();
@@ -582,16 +602,14 @@
       const mid = (angR + angT) / 2;
       T(ctx, atB ? "90°" : fmt(between, 0) + "°", X0 + Math.cos(mid) * 30 + 4, ys + Math.sin(mid) * 30 + 4, { size: 12, color: atB ? col("ok") : col("warn"), weight: "700" });
       PL.motion.flow(ctx, [[las.x, las.y], [X0, ys]], t * 90, { gap: 18, r: 2, color: "#ffecb3" });
-      AP.laser(ctx, las.x, las.y, Math.atan2(ys - las.y, X0 - las.x));
+      AP.laser(ctx,las.x,las.y,Math.atan2(ys-las.y,X0-las.x),{len:35});
       // 偏光片（正面）與光度計
       AP.polarizer(ctx, pc.x, pc.y, 24, phi - Math.PI / 2);
-      T(ctx, "偏光板", pc.x + 30, pc.y + 4, { size: 11.5, color: col("text"), weight: "600" });
-      ctx.save(); AP.rrPath(ctx, det.x - 24, det.y - 15, 48, 30, 5); ctx.fillStyle = "rgb(40,44,52)"; ctx.fill(); ctx.restore();
-      AP.lcd(ctx, det.x - 20, det.y - 10, 40, 20, (Iout * 100).toFixed(1) + "%", { size: 11 });
-      T(ctx, "照度計", det.x, det.y - 20, { size: 11, align: "center", color: col("text-dim") });
-      // 反射率曲線：Rs、Rp 對入射角
+      T(ctx,"検光子の軸 "+sP.get()+"°",bx1-10,45,{size:11.5,align:"right",color:col("text"),weight:"700"});
+      D.rect(ctx,det.x-32,det.y-15,64,30,{fill:"#363a44",r:4,stroke:"#88909d"});
+      AP.lcd(ctx,det.x-28,det.y-11,56,22,fmt(Iout*100,2)+"%",{align:"center",size:12});
       const box = { x: 44, y: ys + 26, w: Math.max(80, bx0 - 64), h: benchY - ys - 60 };
-      if (box.h > 50) {
+      if(box.h>84&&box.w>133) {
         const gr = PL.graph(cv, box, { x0: 0, x1: 90, y0: 0, y1: 1 });
         gr.frame({ title: "反射率と入射角", ylabel: "R", xticks: Object.assign([0, 30, 60, 90], { digits: 0 }), tickCount: 3 });
         const sc = light ? "#1565c0" : "#82b1ff", pcl = light ? "#2e7d32" : "#a5d6a7";
@@ -599,12 +617,22 @@
         gr.fn(x => fresnel(1, n2, x * DEG).Rp, { color: pcl, width: 2 });
         gr.vline(tB / DEG, { color: col("ok"), width: 1.2, dash: [4, 3] });
         gr.vline(th / DEG, { color: col("danger"), width: 1.4 });
-        gr.label(22, 0.9, "Rs（点）", { color: sc, size: 10.5 });
-        gr.label(22, 0.76, "Rp（線）", { color: pcl, size: 10.5 });
+        gr.label(15,.9,"Rs",{color:sc,size:11});
+        gr.label(15,.7,"Rp",{color:pcl,size:11});
         gr.label(tB / DEG, 0.3, "θ_B", { color: col("ok"), size: 11, dx: 3, weight: "700" });
+        for(const [v,color] of [[F.Rs,sc],[F.Rp,pcl]])
+          D.disc(ctx,gr.X(th/DEG),gr.Y(v),3.5,{fill:color,stroke:col("text"),width:1});
+      }else{
+        const x=17, w=bx0-30;
+        const lines=[[F.Rs,"Rs",light?"#1565c0":"#82b1ff"],[F.Rp,"Rp",light?"#2e7d32":"#a5d6a7"]];
+        lines.forEach(([v,name,color],i)=>{
+          const y=ys+34+i*42;
+          T(ctx,name+" "+fmt(100*v,2)+"%",x,y,{size:11,color,weight:"700"});
+          D.rect(ctx,x,y+6,w,8,{fill:PL.theme.pale(.2),r:2});
+          if(v>0)D.rect(ctx,x,y+6,w*v,8,{fill:color});
+        });
       }
-      card(ctx, 12, 12, [["tan θ_B = n₂ / n₁", col("text"), "700"], ["θ_B = tan⁻¹(" + n2.toFixed(2) + ") = " + fmt(tB / DEG, 1) + "°", col("ok"), "600"], ["θ_B + θ_t = 90°", col("text")]], { size: 12 });
-
+      T(ctx,"θ_B = "+fmt(tB/DEG,1)+"°",12,24,{size:12,color:col("ok"),weight:"700"});
       hLas.place(las.x, las.y);
       hPol.place(pc.x + Math.sin(phi - Math.PI / 2) * 30, pc.y - Math.cos(phi - Math.PI / 2) * 30);
       const pol = (F.Rs - F.Rp) / (F.Rs + F.Rp);
@@ -639,8 +667,9 @@
     let P, k;
     if (ph < 180) { P = P0; k = 0; }
     else if (ph < 360) { P = comp; k = 1; }
-    else if (ph < 540) { P = comp + (pw - comp) * sstep(clamp((ph - 360) / 14, 0, 1)); k = 2; }
-    else { P = pw + (P0 - pw) * sstep(clamp((ph - 540) / 16, 0, 1)); k = 3; }
+    // 理想等容加熱、放熱發生在死點，避免橫跨數度的平滑插值讓壓力離開 P–V 曲線。
+    else if (ph < 540) { P = pw; k = 2; }
+    else { P = P0; k = 3; }
     const Tk = k === 0 ? T1 : Math.max(k === 3 ? c.Tex : 0, P * 1e3 * V * 1e-6 / (c.n * RG));
     return { V, P, k, T: Tk };
   }
@@ -694,7 +723,7 @@
       AP.labRoom(ctx, W, H, benchY);
       // ---------- 引擎剖面 ----------
       const ex = Math.round(W * 0.25), bw = Math.min(H * 0.2, W * 0.16), wall = bw * 0.28;
-      const Cy = H * 0.79, cr = H * 0.083, lr = cr * LAM, pistonH = H * 0.075;
+      const Cy = H * 0.79, cr = H * 0.076, lr = cr * LAM, pistonH = H * 0.075;
       const crownT = Cy - cr - lr - H * 0.05, hc = 2 * cr / (r - 1), yc = crownT - hc;
       const a = phi * DEG, pin = { x: ex + cr * Math.sin(a), y: Cy - cr * Math.cos(a) };
       const yPin = Cy - (cr * Math.cos(a) + Math.sqrt(lr * lr - (cr * Math.sin(a)) ** 2)), yCrown = yPin - H * 0.05;
@@ -747,6 +776,7 @@
       AP.steel(ctx, xl - wall, headTop, bw + 2 * wall, yc - headTop);
       const portY = yc - H * 0.045, vxI = ex - bw * 0.27, vxE = ex + bw * 0.27, pW = bw * 0.2;
       const liftI = phi < 180 ? Math.sin(phi * DEG) : 0, liftE = phi >= 540 ? Math.sin((phi - 540) * DEG) : 0;
+      cv.state = { phi, liftI, liftE, therm, hot, nVis, stroke: st.k, volume: st.V, pressure: st.P, work: c.W };
       const intakeGas = light ? "rgb(150,205,240)" : "rgb(70,130,170)", exGas = "rgb(120,120,120)";
       [[vxI, xl - wall - bw * 0.85, intakeGas], [vxE, xr + wall + bw * 0.75, exGas]].forEach(([vx, endX, gc]) => {
         ctx.save(); ctx.lineCap = "butt"; ctx.lineJoin = "round";
@@ -782,24 +812,29 @@
       G.piv = piv;
       ctx.save(); ctx.strokeStyle = "rgb(200,60,50)"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(piv.x, piv.y); ctx.lineTo(tip.x, tip.y); ctx.stroke(); ctx.restore();
       AP.brassDisc(ctx, piv.x, piv.y, 3.5);
-      T(ctx, "アクセル", piv.x - 10, piv.y - 8, { size: 11, align: "right", color: col("text"), weight: "600" });
+      T(ctx, "アクセル", Math.max(22,piv.x-20), piv.y - 8, { size: 10.5, align: "center", color: col("text"), weight: "600" });
       T(ctx, "混合気", xl - wall - bw * 0.85, portY + pW / 2 + 16, { size: 10.5, color: col("text-dim") });
       T(ctx, "排気ガス", xr + wall + bw * 0.75, portY + pW / 2 + 16, { size: 10.5, align: "right", color: col("text-dim") });
-      T(ctx, "点火プラグ", ex + 9, plugTop + 4, { size: 10.5, color: col("text-dim") });
-      T(ctx, "ピストン", xr + wall + 6, yCrown + pistonH / 2 + 4, { size: 10.5, color: col("text-dim") });
+      T(ctx,"点火プラグ",vxE+9,plugTop+8,{size:10.5,maxWidth:W*.455-vxE-9,color:col("text-dim")});
+      T(ctx, "ピストン", xl - wall - 12, yc + H*.183, { size: 10.5, align:"right",color: col("text-dim") });
       T(ctx, "はずみ車", xr + wall + 16, Cy + 4, { size: 10.5, color: col("text-dim") });
       const dir = st.k === 0 || st.k === 2 ? 1 : -1;
-      D.arrow(ctx, xr + wall + 30, yCrown + 10 - dir * 12, xr + wall + 30, yCrown + 10 + dir * 12, { color: STROKES[st.k][2], width: 2.4, head: 8 });
-      T(ctx, STROKES[st.k][0], 12, 24, { size: 15, color: STROKES[st.k][2], weight: "700" });
-      // 手機上右邊就是 P–V 圖，一行放不下：在逗號的地方換行
-      const say = STROKES[st.k][1], cut = W < 520 ? say.indexOf("、", say.length * 0.3) : -1;
-      T(ctx, cut > 0 ? say.slice(0, cut) : say, 12, 42, { size: 11.5, color: col("text") });
-      if (cut > 0) T(ctx, say.slice(cut + 1), 12, 57, { size: 11.5, color: col("text") });
+      const lineY=yc+H*.146;
+      D.arrow(ctx,xl-wall-27,lineY-(dir+1)*12,xl-wall-27,lineY+(dir-1)*12,{color:STROKES[st.k][2],width:2.4,head:8});
+      T(ctx,STROKES[st.k][0],12,21,{size:14.5,color:STROKES[st.k][2],weight:"700"});
+      const short=["下降して混合気を吸入","上昇して混合気を圧縮","燃焼ガスでピストンが下降","上昇して排気"];
+      T(ctx,W<650?short[st.k]:STROKES[st.k][1],12,41,{size:11,color:col("text")});
+      T(ctx,fmt(phi,0)+"°",W*.457,21,{size:11.5,align:"right",color:col("text")});
+      // 窄版把兩個時間讀數排在汽缸圖下緣，與進氣、點火及壓力刻度分開。
+      const small=W<620;
+      T(ctx,rpm+" rpm",small?6:12,small?H-10:H*.65,{size:11,color:col("text")});
+      T(ctx,"スロー再生 1/30",small?W*.506:12,small?H-10:H*.71,{size:10,align:small?"right":"left",color:col("text-dim"),maxWidth:small?W*.291:W*.2});
 
       // ---------- P–V 圖 ----------
-      const gx = Math.round(W * 0.53), gy = Math.round(H * 0.08), gw = Math.round(W * 0.44), gh = Math.round(H * 0.38);
+      const gx = Math.round(W * 0.53), gy = Math.round(H * 0.092), gw = Math.round(W * 0.44), gh = Math.round(H * 0.35);
       const gr = PL.graph(cv, { x: gx, y: gy, w: gw, h: gh }, { x0: 0, x1: 600, y0: 0, y1: 12 });
-      gr.frame({ title: "P–V グラフ（理想的なオットーサイクル）", xlabel: "V (cm³)", ylabel: "P (MPa)", tickCount: 4 });
+      gr.frame({xlabel:"V (cm³)",ylabel:"P (MPa)",tickCount:4});
+      T(ctx,"P–V グラフ（理想的なオットーサイクル）",gx+gw/2,gy-6,{size:11,weight:"700",align:"center",maxWidth:gw,color:col("text")});
       const comp = [], exp = [];
       for (let i = 0; i <= 48; i++) { const V = c.Vc + (c.V1 - c.Vc) * i / 48; comp.push([V, P0 * Math.pow(c.V1 / V, GAM) / 1e3]); exp.push([V, c.P3 * Math.pow(c.Vc / V, GAM) / 1e3]); }
       ctx.save(); ctx.beginPath(); ctx.rect(gx, gy, gw, gh); ctx.clip(); ctx.beginPath();
@@ -811,9 +846,9 @@
       gr.curve([[c.Vc, c.P2 / 1e3], [c.Vc, c.P3 / 1e3]], { color: "#ef5350", width: 2, dash: [4, 3] });
       gr.curve(exp, { color: "#ef5350", width: 2.2 });
       gr.curve([[c.V1, c.P4 / 1e3], [c.V1, P0 / 1e3]], { color: "#9e9e9e", width: 2, dash: [4, 3] });
-      gr.label(c.Vc, c.P3 / 1e3, "点火 Q入", { dx: 6, dy: 4, size: 10.5, color: col("danger"), weight: "700" });
-      gr.label(c.V1, c.P4 / 1e3, "Q出", { dx: -30, dy: -16, size: 10.5, color: col("text-dim"), weight: "700" });
-      gr.label((c.Vc + c.V1) / 2, c.P3 / 1e3 * 0.2, "面積 = W", { dx: -20, size: 11, color: col("danger"), weight: "700" });
+      gr.label(c.Vc, c.P3 / 1e3, "点火 Q入", { dx: 12, dy: 10, size: 10.5, color: col("danger"), weight: "700" });
+      gr.label(c.V1, c.P4 / 1e3, "Q出", { dx: -28, dy: -31, size: 10.5, color: col("text-dim"), weight: "700" });
+      gr.label(317,3.3, "面積 = W", { dx: -20, size: 11, color: col("danger"), weight: "700" });
       gr.dot(st.V, st.P / 1e3, { r: 5, color: STROKES[st.k][2], glow: STROKES[st.k][2] });
       // 行程時間軸：曲軸轉兩圈完成一個循環
       const ty = gy + gh + 34, sw = gw / 4;
@@ -823,21 +858,19 @@
       });
       const mx = gx + gw * phi / 720;
       D.arrow(ctx, mx, ty - 10, mx, ty - 1, { color: col("text"), width: 2, head: 6 });
-      T(ctx, W < 520 ? "1 回転目" : "クランク軸 1 回転目", gx + gw * 0.25, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
-      T(ctx, W < 520 ? "2 回転目" : "2 回転目（1 サイクル = 2 回転）", gx + gw * 0.75, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
+      T(ctx, W < 700 ? "1 回転目" : "クランク軸 1 回転目", gx + gw * 0.25, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
+      T(ctx, W < 700 ? "2 回転目" : "2 回転目（1 サイクル = 2 回転）", gx + gw * 0.75, ty + 30, { size: 10.5, align: "center", color: col("text-dim") });
       // 每循環能量流
-      const ey = ty + 44, eh = Math.min(H - ey - 10, 130);
-      if (eh > 60) {
-        AP.infoCard(ctx, gx, ey, gw, eh);
-        const bx = gx + 12, bwid = gw - 24;
-        T(ctx, "1 サイクルのエネルギー：W = Q入 − Q出", bx, ey + 18, { size: 12, color: col("text"), weight: "700" });
-        D.rect(ctx, bx, ey + 26, bwid, 12, { fill: "#ff9800", r: 3 });
-        T(ctx, "Q入 = " + QIN + " J（燃料の化学エネルギー）", bx + 4, ey + 52, { size: 10.5, color: col("text") });
-        D.rect(ctx, bx, ey + 58, bwid * c.eta, 12, { fill: "#43a047", r: 3 });
-        D.rect(ctx, bx + bwid * c.eta + 2, ey + 58, bwid * (1 - c.eta) - 2, 12, { fill: "#9e9e9e", r: 3 });
-        T(ctx, "W = " + fmt(c.W, 0) + " J", bx + 4, ey + 84, { size: 10.5, color: col("ok"), weight: "700" });
-        T(ctx, "Q出 = " + fmt(QIN - c.W, 0) + " J", bx + bwid, ey + 84, { size: 10.5, align: "right", color: col("text-dim"), weight: "700" });
-        if (eh > 100) T(ctx, "η = 1 − 1/r^(γ−1) = " + fmt(c.eta * 100, 1) + "% < 1（実際のエンジンは約 30%）", bx, ey + 102, { size: 11, color: col("text") });
+      const ey=ty+46,eh=Math.min(H-ey-8,125),bx=gx+12,bwid=gw-24;
+      if(eh>=56){
+        AP.infoCard(ctx,gx,ey,gw,eh);
+        T(ctx,"1 周期の吸熱 Q入 = "+QIN+" J",gx+gw/2,ey+18,{size:11,align:"center",maxWidth:gw-12,color:col("text"),weight:"700"});
+        D.rect(ctx,bx,ey+25,bwid*c.eta,10,{fill:"#43a047",r:3});
+        D.rect(ctx,bx+bwid*c.eta+2,ey+25,bwid*(1-c.eta)-2,10,{fill:"#9e9e9e",r:3});
+        T(ctx,"W = "+fmt(c.W,0)+" J",gx+7,ey+52,{size:10.5,maxWidth:gw*.45-9,color:col("ok"),weight:"700"});
+        T(ctx,"Q出 = "+fmt(QIN-c.W,0)+" J",gx+gw-7,ey+52,{size:10.5,maxWidth:gw*.55-9,align:"right",color:col("text"),weight:"700"});
+        if(eh>=81)T(ctx,"理想効率 η = "+fmt(c.eta*100,1)+"%",bx,ey+73,{size:10.5,color:col("text")});
+        if(eh>=107)T(ctx,"P = "+fmt(c.W*rpm/120000,2)+" kW",bx,ey+96,{size:11,color:col("text")});
       }
 
       hThr.place(tip.x, tip.y);
@@ -896,8 +929,11 @@
     const grains = [[-7, -5], [8, 3], [1, 10]].map(p => ({ x: p[0], y: p[1], tr: [] }));
     const mols = Array.from({ length: 120 }, () => { const a = rnd() * TAU, rr = Math.sqrt(rnd()) * RF, b = rnd() * TAU; return { x: rr * Math.cos(a), y: rr * Math.sin(a), dx: Math.cos(b), dy: Math.sin(b) }; });
     let flashes = [], ink = [], inkT = 0, hist = [], lastS = 0, held = false;
-    const HX = 25, HY = 10;   // 局部水域：寬 50 mm、深 20 mm（牆遠到不影響 12 小時內的擴散）
-    function resetInk() { const r2 = seeded(9); ink = Array.from({ length: 260 }, () => ({ x: (r2() - 0.5) * 1.2, y: (r2() - 0.5) * 1.2 })); inkT = 0; hist = [[0, 0]]; lastS = 0; }
+    const HX = 50, HY = 20;   // 局部水域：寬 100 mm、深 40 mm；高溫時也讓處於水平方向中央的墨滴有足夠空間
+    function resetInk() { const r2 = seeded(9); ink = Array.from({length:260},()=>{
+        const x=(r2()-.5)*1.2;
+        return {x,y:(r2()-.5)*1.2,x0:x};
+      }); inkT = 0; hist = [[0, 0]]; lastS = 0; }
     resetInk();
     const G = { mx: 0, my: 0, pu: 1, th: { x: 0, y0: 0, y1: 1 } };
     const hTh = PL.ui.handle(cv, { slider: sT, label: "温度計（液柱を引いて水温を変える）", toValue: (x, y) => 100 * (G.th.y1 - y) / (G.th.y1 - G.th.y0) });
@@ -933,7 +969,7 @@
         if (p.y > HY) p.y = 2 * HY - p.y; if (p.y < -HY) p.y = -2 * HY - p.y;
       });
       inkT += idt;
-      if (inkT - lastS >= 900) { lastS = inkT; hist.push([inkT / 3600, ink.reduce((s, p) => s + p.x * p.x, 0) / ink.length]); }
+      if (inkT - lastS >= 900) { lastS = inkT; hist.push([inkT / 3600, ink.reduce((s, p) => s + (p.x-p.x0)**2, 0) / ink.length]); }
       if (inkT > 12 * 3600) resetInk();
     }
     const clock = PL.motion.clock((dt) => { if (dt > 0) step(Math.min(dt, 0.05)); draw(); }, { ambient: true });
@@ -941,10 +977,10 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const light = isL(), TK = sT.get() + 273.15, a = sA.get();
-      const benchY = Math.round(H * 0.56);
+      const benchY = Math.round(H * 0.526);
       AP.labRoom(ctx, W, H, benchY);
       // ---------- 顯微鏡視野 ----------
-      const mx = W * 0.25, my = H * 0.5, Rv = Math.min(W * 0.22, H * 0.42), pu = Rv / RF;
+      const mx = W * 0.25, my = H * 0.5, Rv = Math.min(W * 0.22, H * 0.39), pu = Rv / RF;
       Object.assign(G, { mx, my, pu });
       const ring = ctx.createRadialGradient(mx, my, Rv, mx, my, Rv + 14);
       ring.addColorStop(0, "rgb(14,14,16)"); ring.addColorStop(1, "rgba(14,14,16,0)");
@@ -972,14 +1008,13 @@
       ctx.strokeStyle = "rgba(255,170,0,0.95)"; ctx.lineWidth = 1.3;
       flashes.forEach(f => { ctx.globalAlpha = f.life / 0.22; ctx.beginPath(); ctx.arc(mx + f.x * pu, my + f.y * pu, 2.6, 0, TAU); ctx.stroke(); });
       ctx.globalAlpha = 1;
-      const sbx = mx + Rv * 0.2, sby = my + Rv * 0.8;
+      const sbx = mx - 5*pu, sby = my + Rv * 0.87;
       ctx.fillStyle = "#222222"; ctx.fillRect(sbx, sby - 1.2, 10 * pu, 2.4);
       ctx.font = "700 10.5px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText("10 μm", sbx + 5 * pu, sby - 6); ctx.textAlign = "left";
       ctx.restore();
-      T(ctx, "顕微鏡の視野：水の中の花粉の粒子（時間 ×10）", mx, my - Rv - 18, { size: 12, align: "center", color: col("text"), weight: "700" });
-      card(ctx, Math.max(8, mx - Rv), Math.min(H - 30, my + Rv + 8), [[W < 520 ? "青い点：水分子（模式図）" : "青い点：粒子にぶつかる水分子（イメージ。実際は小さすぎて見えない）", col("text-dim")]], { size: 10.5 });
-
-      // ---------- 燒杯中的墨水 ----------
+      T(ctx,"花粉（時間 ×10）",mx,my-Rv-12,{size:11,align:"center",color:col("text"),weight:"700"});
+      T(ctx,"a = "+fmt(a,1)+" μm",mx-Rv+1,H-13,{size:10.5,color:col("text")});
+      T(ctx,"水分子は拡大模式図",mx+Rv,H-13,{size:10,align:"right",color:col("text-dim")});
       const cx = W * 0.76, base = benchY + 6, bw = Math.min(W * 0.36, (benchY - 50) * 1.8), pm = (bw - 8) / (2 * HX), bh = (2 * HY / 0.85) * pm + 4;
       const lev = AP.beaker(ctx, cx, base, bw, bh, 0.85);
       const wy = lev.waterY, cyI = wy + (base - 2 - wy) / 2;
@@ -991,22 +1026,22 @@
       G.th = { y0: thTop, y1: colBot };
       AP.thermometer(ctx, thx, thTop, thBot, tw, sT.get() / 100);
       T(ctx, sT.get() + " °C", thx - 8, thTop + 10, { size: 11.5, align: "right", color: col("text"), weight: "700" });
-      T(ctx, W < 520 ? "インクの拡散（1 秒 = 1 時間）" : "静かな水の中で広がるインク（早送り：1 秒 = 1 時間）", cx, Math.max(16, thTop - 8), { size: 12, align: "center", color: col("text"), weight: "700" });
+      T(ctx,"インクの拡散 · 1 秒 = 1 時間",cx,18,{size:11.5,align:"center",color:col("text"),weight:"700"});
       T(ctx, "t = " + fmt(inkT / 3600, 1) + " h", cx - bw / 2 + 6, wy + 16, { size: 11, color: col("text") });
       // ⟨x²⟩–t 圖
       const box = { x: Math.round(W * 0.56), y: benchY + 34, w: Math.round(W * 0.41), h: H - benchY - 62 };
       const Di = dInk(TK);
+      T(ctx,"⟨Δx²⟩ = 2Dt",cx-bw/2,thTop+10,{size:10.5,color:col("text-dim")});
       if (box.h > 40) {
-        const top = 2 * Di * 12 * 3600 * 1e6, gr = PL.graph(cv, box, { x0: 0, x1: 12, y0: 0, y1: [20, 40, 80].find(q => top * 1.1 <= q) || 160 });      // 縱軸分檔：室溫時的線才不會貼在底下
-        gr.frame({ title: "インクの ⟨x²⟩–t：直線 → ⟨x²⟩ = 2Dt", xlabel: "t (h)", ylabel: "⟨x²⟩ (mm²)", tickCount: 4 });
+        const top = 2 * Di * 12 * 3600 * 1e6, gr = PL.graph(cv, box, { x0: 0, x1: 12, y0: 0, y1: [20,40,80,160].find(q => top*1.15<=q)||200 });      // 縱軸分檔：室溫時的線才不會貼在底下
+        gr.frame({ title: "水平方向の拡散", xlabel: "t (h)", ylabel: "⟨Δx²⟩ (mm²)", tickCount: 4 });
         gr.fn(x => 2 * Di * x * 3600 * 1e6, { color: col("text-faint"), width: 1.4, dash: [5, 4] });
         gr.curve(hist, { color: light ? "#4527a0" : "#b39ddb", width: 2.2 });
         const last = hist[hist.length - 1]; gr.dot(last[0], last[1], { r: 4, color: light ? "#4527a0" : "#b39ddb" });
-        gr.label(7, 2 * Di * 7 * 3600 * 1e6, "理論 2Dt", { dx: 4, dy: -6, size: 10.5, color: col("text-dim") });
+        gr.label(6.4, 2 * Di * 6.4 * 3600 * 1e6, "理論 2Dt", { dx: 4, dy: -6, size: 10.5, color: col("text-dim") });
       }
-      card(ctx, Math.round(W * 0.53), 12, [["⟨x²⟩ = 2Dt → 距離 ∝ √t", col("text"), "700"], ["½ m v² の平均 = 3/2 kT", col("text")]].slice(0, W < 520 ? 1 : 2), { size: 11 });
-
       const g0 = grains[0];
+      cv.state = { grains, ink, mols, hist, inkT };
       hG.place(mx + (g0.x + a) * pu + 4, my + g0.y * pu);
       hTh.place(thx, G.th.y0 + (G.th.y1 - G.th.y0) * (1 - sT.get() / 100));
       const Dg = dGrain(TK, a), ke = 1.5 * KB * TK;
@@ -1095,9 +1130,27 @@
   PL.register("em-spectrum", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.6);
+    const guided = PL.ask?.guided?.(root);
+    let samples = {}, chosen = false;
+    const lgAt = lam => Math.round(Math.log10(lam) * 100) / 100;
     const sL = PL.ui.slider(L.controls, { label: "波長 log₁₀(λ / m)", min: -13, max: 3, step: 0.01, value: -6.26, digits: 2,
       fmt: v => v.toFixed(2) + "（λ = " + lamStr(Math.pow(10, v)) + "）", onInput: () => draw() });
-    const at = (lam) => () => { sL.set(Math.round(Math.log10(lam) * 100) / 100); draw(); };
+    // 量到一種才添一筆。初始綠光、探測程式路過的波長都不算學生選取。
+    function sample() {
+      if (PL.probing) { draw(); return; }
+      const lg = sL.get(), key = lg === lgAt(3) ? "fm" : lg === lgAt(5.5e-7) ? "green" : lg === lgAt(5e-11) ? "x" : "";
+      if (key) samples[key] = 1239.84 / (Math.pow(10, lg) * 1e9);
+      chosen = true;
+      draw();
+    }
+    sL.el.addEventListener("input", event => {
+      if (!chosen && !PL.probing && (event.isTrusted || root.querySelector(".sim-handle.is-dragging"))) {
+        chosen = true; draw();
+      }
+    });
+    sL.el.addEventListener("change", event => { if (event.isTrusted) sample(); });
+    PL._hooks.current()?.controls.push(() => { samples = {}; chosen = false; });
+    const at = lam => () => { sL.set(lgAt(lam)); sample(); };
     PL.ui.presets(L.controls, { label: "身のまわりの例", options: [
       { label: "FM ラジオ 100 MHz", hint: "λ = c/f = 3 m", apply: at(3) },
       { label: "電子レンジ 2.45 GHz", hint: "λ ≈ 12 cm", apply: at(0.1224) },
@@ -1124,7 +1177,7 @@
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const t = clock.t, light = isL(), lg = sL.get(), lam = Math.pow(10, lg), nm = lam * 1e9;
       const f = 2.998e8 / lam, E = 1239.84 / nm, band = bandOf(lg), isVis = band[6] === "vis";
-      const benchY = Math.round(H * 0.76);
+      const narrow = W < 600 || H < 342, benchY = Math.round(H * (narrow ? .806 : .76));
       AP.labRoom(ctx, W, H, benchY);
       // ---------- 掛圖 ----------
       const px = W * 0.03, pw = W * 0.94, ph = H * 0.42;
@@ -1155,20 +1208,22 @@
       ctx.fillStyle = zg; ctx.fillRect(zx0, zy, zx1 - zx0, 12);
       D.line(ctx, X(lg77), by + bh, zx0, zy, col("text-faint"), 1, [3, 3]); D.line(ctx, X(lg47), by + bh, zx1, zy, col("text-faint"), 1, [3, 3]);
       [700, 600, 500, 400].forEach(n => T(ctx, n + "", zv(n), zy + 24, { size: 10, align: "center", color: col("text-dim") }));
-      T(ctx, "可視光線の拡大（nm）", zx1 + 8, zy + 10, { size: 10.5, color: col("text"), weight: "600" });
-      T(ctx, "← 波長が長い", bx0, H * 0.4, { size: 11, color: col("text-dim") });
-      T(ctx, "振動数と光子のエネルギーが高い →", bx1, H * 0.4, { size: 11, align: "right", color: col("text-dim") });
+      const ryText = zy + 10;
+      T(ctx, "可視光線の拡大（nm）", zx0 - 15, ryText, { size: 10.5, align: "right", color: col("text"), weight: "600", maxWidth: zx0 - px - 24 });
+      T(ctx, narrow ? "← λ" : "← 波長が長い", bx0, ryText + 17, { size: 11, color: col("text-dim") });
+      T(ctx, narrow ? "f、E →" : "振動数と光子のエネルギーが高い →", bx1, ryText, { size: 11, align: "right", color: col("text-dim") });
       const cx = X(lg);
-      ctx.save(); ctx.fillStyle = PL.theme.ink(ctx, col("danger"), cx, by); ctx.beginPath(); ctx.moveTo(cx - 7, by - 12); ctx.lineTo(cx + 7, by - 12); ctx.lineTo(cx, by - 2); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.fillStyle = PL.theme.ink(ctx, col("danger"), cx, by); ctx.beginPath(); ctx.moveTo(cx - 7, by - 3); ctx.lineTo(cx + 7, by - 3); ctx.lineTo(cx, by + 7); ctx.closePath(); ctx.fill(); ctx.restore();
       D.line(ctx, cx, by - 2, cx, by + bh + 2, col("danger"), 2.4);
       if (isVis) D.line(ctx, zv(nm), zy - 3, zv(nm), zy + 15, col("danger"), 2.4);
 
       // ---------- 發射源 → 電磁波 → 偵測器 ----------
-      const sx = W * 0.1, x0 = sx + 44, dx = W * 0.88, x1 = dx - 34, wy = benchY - 52, A = Math.min(24, H * 0.055);
+      const sx = W * 0.1, x0 = sx + 44, dx = Math.min(W * 0.88, W - 54), x1 = dx - 50, wy = benchY - 52, A = Math.min(24, H * (W < 450 ? .04 : .055));
       G.x0 = x0;
       const vc = isVis ? AP.nmColor(nm) : band[3];
       srcIcon(ctx, band[6], sx, benchY + 4, t, isVis ? AP.nmColor(nm, 0.9) : null);
       const lv = lvOf(lg), v = 80;
+      cv.state = { source: band[6], lv, isVis, samples, chosen };
       ctx.save(); ctx.strokeStyle = vc; ctx.lineWidth = 2.4; ctx.shadowColor = vc; ctx.shadowBlur = isVis ? 8 : 0; ctx.beginPath();
       for (let x = x0; x <= x1; x += 1) { const y = wy - A * Math.sin(TAU * (x - x0 - v * t) / lv); x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
       ctx.stroke(); ctx.restore();
@@ -1180,29 +1235,33 @@
       const ry = wy + A + 12;
       D.line(ctx, x0, ry, x0 + lv, ry, col("text"), 1.4);
       D.line(ctx, x0, ry - 5, x0, ry + 5, col("text"), 1.4); D.line(ctx, x0 + lv, ry - 5, x0 + lv, ry + 5, col("text"), 1.4);
-      const far = x0 + lv + 160 > dx - 34;            // 波長很長時右邊就是偵測器，寫到尺的下面
-      T(ctx, "λ（イメージ。縮尺どおりではない）", far ? x0 + 4 : x0 + lv + 28, far ? ry + 17 : ry + 4, { size: 10.5, color: col("text-dim") });
+      const legend = "λ（イメージ。縮尺どおりではない）";
+      const far = x0 + lv + 38 + D.labelWidth(ctx, legend, 10.5) > x1;
+      T(ctx, legend, far ? x0 + 4 : x0 + lv + 28, far ? ry + 17 : ry + 4, { size: 10.5, color: col("text-dim"), maxWidth: x1 - x0 - (far ? 10 : lv + 34) });
       // 偵測器
       ctx.save(); const dg = ctx.createLinearGradient(0, benchY - 62, 0, benchY); dg.addColorStop(0, "rgb(70,76,86)"); dg.addColorStop(1, "rgb(36,40,48)");
-      ctx.fillStyle = dg; AP.rrPath(ctx, dx - 32, benchY - 62, 64, 62, 6); ctx.fill(); ctx.restore();
-      ctx.fillStyle = "rgb(20,22,26)"; ctx.beginPath(); ctx.arc(dx - 32, wy, 7, 0, TAU); ctx.fill();
-      AP.lcd(ctx, dx - 26, benchY - 30, 52, 20, sci(E, 2), { size: 10, align: "center" });
+      ctx.fillStyle = dg; AP.rrPath(ctx, dx - 48, benchY - 62, 96, 62, 6); ctx.fill(); ctx.restore();
+      ctx.fillStyle = "rgb(20,22,26)"; ctx.beginPath(); ctx.arc(dx - 48, wy, 7, 0, TAU); ctx.fill();
+      AP.lcd(ctx, dx - 42, benchY - 36, 84, 26, sci(E, 2), { size: 13, align: "center" });
       T(ctx, "検出器（eV）", dx, benchY - 68, { size: 10.5, align: "center", color: col("text-dim") });
       // ---------- 說明卡 ----------
-      const ion = E >= 10, uvc = !ion && E >= 3.1;
+      const ion = E >= 10, uvc = !ion && E >= 3.1, hide = guided && !chosen;
       const iy = benchY + 10, ih = H - iy - 6;
-      if (ih > 50) {
+      if (ih <= 50) {
+        T(ctx, band[0] + "　λ = " + lamStr(lam) + "　f = " + sci(f) + " Hz", W * .5, iy + 14, { align: "center", size: 11, weight: "700", color: col("text") });
+      } else {
         AP.infoCard(ctx, W * 0.03, iy, W * 0.94, ih);
         const tx = W * 0.03 + 10, roomy = ih > (W > 640 ? 60 : 76), fs = Math.min(12, roomy ? (ih - 26) / 4 : (ih - 20) / 3);      // 矮的畫面少寫一行：公式在「看懂」有
         T(ctx, band[0] + "　λ = " + lamStr(lam) + "　f = " + sci(f) + " Hz　E = hc/λ = " + sci(E) + " eV", tx, iy + fs + 4, { size: fs + 0.5, color: col("text"), weight: "700" });
         T(ctx, "出どころ：" + band[4] + "　｜　使いみち：" + band[5], tx, iy + 2 * fs + 10, { size: fs, color: col("text") });
-        T(ctx, ion ? "電離放射線：E ≥ 10 eV。原子の中の電子をはじき出せるので、DNA をこわす" : uvc ? "電離はしないが、光子のエネルギーは化学結合をこわせる（日焼け、皮膚がん）" : "非電離放射線：光子のエネルギーが小さすぎて、原子の中の電子をはじき出せない",
+        T(ctx, hide ? "波を一つ選び、光子のエネルギーと 10 eV のしきい値を比べましょう。" : ion ? "電離放射線。このモデルでは 10 eV を境界とし、実際のしきい値は物質によって異なります。" : "非電離放射線。このモデルでは 10 eV を境界とし、実際のしきい値は物質によって異なります。",
           tx, iy + 3 * fs + 16, { size: fs, color: ion ? col("danger") : uvc ? col("warn") : col("ok"), weight: "600" });
         if (roomy) T(ctx, "c = fλ = 3.0×10⁸ m/s；E = hf = hc/λ，hc ≈ 1240 eV·nm", tx, iy + 4 * fs + 22, { size: fs, color: col("text-dim") });
       }
       hCur.place(cx, by + bh / 2);
       hLv.place(x0 + lv, ry);
-      rL.set(lam, 3); rF.set(f, 3); rE.set(E, 3); rB.set(band[0]); rIon.set(ion ? "はい" : "いいえ");
+      rL.set(lam, 3); rF.set(f, 3); rE.set(E, 3); rB.set(band[0]); rIon.set(hide ? "—" : ion ? "はい" : "いいえ");
+      if (hide) { vd.set("波を一つ選び、光子のエネルギーと 10 eV のしきい値を比べましょう。"); return; }
       vd.set(ion ? band[0] + "：E = " + sci(E) + " eV ≥ 10 eV で、電離放射線" : band[0] + "：E = " + sci(E) + " eV で、電離放射線ではない" + (uvc ? "（ただし化学結合はこわせる）" : ""), ion ? "bad" : uvc ? "warn" : "ok");
     }
     cv.onResize(draw); draw();

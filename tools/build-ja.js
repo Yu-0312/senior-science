@@ -250,7 +250,7 @@ const HTML = ["missions.html", "index.html", "lab.html", "licensing.html", "duo/
 const TW_ONLY = ["js/exam-cards.js", "js/sim-exam.js"];
 const JS = listFiles(path.join(ROOT, "js"), /\.js$/).map(rel).filter(f => !f.startsWith("js/vendor/") && !TW_ONLY.includes(f)).concat(["duo/duo.js", "sw.js"]);
 const COPY = listFiles(path.join(ROOT, "css"), /\.css$/).map(rel).concat(["duo/duo.css"])
-  .concat(listFiles(path.join(ROOT, "icons"), /\.(png|svg|ico|webp)$/).map(rel));
+  .concat(listFiles(path.join(ROOT, "icons"), /\.(png|svg|ico|webp)$/).map(rel).filter(f => !f.startsWith("icons/benches/")));
 
 const outputs = [];
 HTML.forEach(f => outputs.push([f, localizeHtml(translateHtml(fs.readFileSync(path.join(ROOT, f), "utf8"), f))]));
@@ -304,7 +304,7 @@ if (MODE === "todo") {
   outputs.forEach(([f, s]) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); });
   COPY.forEach(f => {
     const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true });
-    if (!/\.css$/.test(f)) fs.copyFileSync(path.join(ROOT, f), p);   // CSS 已在上面翻好、放進 outputs
+    if (!/\.css$/.test(f)) fs.copyFileSync(path.join(ROOT, f==="icons/og-card.png"?"i18n/og-ja.png":f), p);
   });
   const tmp = path.join(OUT, "tools", "build-static.js");
   fs.mkdirSync(path.dirname(tmp), { recursive: true });

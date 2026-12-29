@@ -74,7 +74,13 @@
       if (s.kind === "number") { if (decimal(text)) values.set(s, Number(text)); }
       else values.set(s, text);
     });
-    const applied = PL._hooks.restoreStates(states, values);
+    let applied;
+    // Restoration dispatches real input events to redraw the equipment.
+    // A shared setting is the starting point, not evidence of a comparison.
+    context.applyingLink=true;
+    try { applied = PL._hooks.restoreStates(states, values); }
+    finally { context.applyingLink=false; }
+    if(applied)context.onLinkedSettings?.();
     if (data.view && context.view3d) applyView(context.view3d, data.view, context.signal);
     return applied;
   }
@@ -101,7 +107,11 @@
   /* ==================== 分享面板 ==================== */
   let panel = null, current = null;
   // 實驗設定都在 # 後面。來源網頁附帶的查詢參數不應跟著分享，也可能長到放不進 QR code。
-  const urlOf = context => location.origin + location.pathname + encode(context);
+  function baseUrl(){
+    if(location.protocol==="file:")return window.PhysicsLabSite.siteUrl;
+    return location.origin + location.pathname;
+  }
+  const urlOf = context => baseUrl() + encode(context);
   function close() {
     if (!panel) return;
     panel.remove(); panel = null;
@@ -126,9 +136,10 @@
     if (panel) { close(); return; }
     close.back = document.activeElement;
     const student = mode === "practice" || mode === "duo";
-    const heading = mode === "practice" ? "自主学習" : mode === "duo" ? "チャレンジ" : "今の画面を共有";
-    const url = student ? new URL((mode === "duo" ? "duo/#" : "./#") + current.id +
-      (mode === "practice" ? "?step=use" : ""), location.href).href : urlOf(current);
+    const item = mode==="question" && current.practiceTarget;
+    const heading = item ? "この問題を共有" : mode === "practice" ? "自主学習" : mode === "duo" ? "チャレンジ" : "実験の設定を共有";
+    const url = item ? baseUrl()+item : student ? new URL((mode === "duo" ? "duo/#" : "./#") + current.id +
+      (mode === "practice" ? "?step=use" : ""), baseUrl()).href : urlOf(current);
     const is3d = current.view3d && current.view3d.on;
     // 全螢幕時，全螢幕元素以外的東西看不到，所以掛進去
     panel = el("div", "share-back", document.fullscreenElement || document.body);
@@ -137,7 +148,9 @@
     const code = el("div", "share-qr", box); code.innerHTML = window.PhysicsLabQR.svg(url);
     const side = el("div", "share-side", box);
     const h = el("h2", null, side); h.textContent = heading;
-    const p = el("p", null, side); p.textContent = student ? PL.lesson(current.id).title + " · " + "スマートフォンでコードを読み取ると、この実験を自分で練習できます。" : is3d ? "スマホで読み取ると、同じ実験が同じ設定、同じ角度で開きます。" : "スマホで読み取ると、同じ実験が同じ設定で開きます。";
+    const p = el("p", null, side);
+    p.textContent = item ? PL.lesson(current.id).title+" · "+"コードを読み取るとこの問題が開きます。解答と進み具合はこの端末にだけ保存されます。" :
+      student ? PL.lesson(current.id).title + " · " + "スマートフォンでコードを読み取ると、この実験を自分で練習できます。" : is3d ? "スマホで読み取ると、同じ実験が同じ設定、同じ角度で開きます。" : "スマホで読み取ると、同じ実験が同じ設定で開きます。";
     const link = el("input", "share-link", side); link.readOnly = true; link.value = url; link.setAttribute("aria-label", "共有リンク"); link.addEventListener("focus", () => link.select());
     const row = el("div", "share-row", side);
     const copy = el("button", "share-btn is-main", row); copy.type = "button"; copy.textContent = "リンクをコピー";
@@ -157,19 +170,22 @@
     const btn = context.root._labShareBtn;
     if (btn) { btn.hidden = false; btn.addEventListener("click", open); }
     context.dispose(() => { if (current === context) { current = null; close(); } });
-    const data = parse(location.hash);
+    // Return to a student's live settings after showing a teacher frame.
+    // They can differ from the original link, including when reset to defaults.
+    const resume = context.root._studentSnapshot;
+    const data = parse(resume || location.hash);
     if (!data || data.id !== context.id || (!data.values.length && !data.view && !data.exam)) return;
     // 等探測引擎把滑桿放回原位、建置收尾做完再套用
     setTimeout(() => {
       if (current !== context) return;
       const applied = apply(context, data);
       if (data.exam && PL.tour && PL.tour.openExam) PL.tour.openExam(context);
-      if (!applied || context.root._teacherMoments) return;
+      if (resume || !applied || context.root._teacherMoments) return;
       const stage = context.root.querySelector(".sim-stage"), n = el("p", "share-note", null); n.setAttribute("role", "status");
       n.textContent = "リンクの設定を反映しました。もとの設定にもどすには「すべてリセット」を押してください。";
       if (stage && stage.parentNode) { stage.parentNode.insertBefore(n, stage); setTimeout(() => n.remove(), 9000); }
     }, 0);
   });
 
-  PL.share = { encode, parse, apply, open, close, url: () => current ? urlOf(current) : "" };
+  PL.share = { encode, parse, apply, open, close, snapshot: () => current && encode(current), url: () => current ? urlOf(current) : "" };
 })();

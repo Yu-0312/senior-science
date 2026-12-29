@@ -23,7 +23,11 @@ R.section("表格和規律");
 const odd = [], num = t => Number(String(t).replace(/,/g, "").replace("−", "-"));
 Object.entries(DATA).forEach(([id, d]) => {
   const xs = d.rows.map(r => r[0]), ys = d.rows.map(r => num(r[1]));
-  if (d.rows.length < 5 || d.rows.length > 7) odd.push(id + " 有 " + d.rows.length + " 列");
+  if (id === "bohr-hydrogen") {
+    if (xs.join(",") !== "3,4,5,6" || d.keep[0][1] !== 2 ||
+        ys.some((y,i) => Math.abs(y - 13.6*(1/4 - 1/(xs[i]*xs[i]))) > 0.00051))
+      odd.push("Balmer transitions must hold the final state at n = 2");
+  } else if (d.rows.length < 5 || d.rows.length > 7) odd.push(id + " 有 " + d.rows.length + " 列");
   if (new Set(xs).size !== xs.length || xs.some((x, i) => i && x <= xs[i - 1])) odd.push(id + " 的值沒有由小到大");
   if (ys.some(y => !isFinite(y))) odd.push(id + " 有一列不是數字");
   if (d.pair) { const [a, b] = d.pair.map(x => ys[xs.indexOf(x)]), want = Math.pow(d.pair[1] / d.pair[0], d.p), last = Math.pow(10, -Math.max(...d.rows.map(r => (String(r[1]).split(".")[1] || "").length))); if (Math.abs(b - a * want) > Math.max(Math.abs(b) * 0.03, last * (want + 1) * 0.55)) odd.push(id + "：" + d.pair.join("→") + " 應該差 " + want + " 倍，表裡是 " + (b / a).toFixed(3)); }
@@ -31,7 +35,7 @@ Object.entries(DATA).forEach(([id, d]) => {
   if (d.turn && !(d.at > xs[0] && d.at < xs[xs.length - 1])) odd.push(id + " 的轉折不在表格範圍裡");
   if (/undefined|NaN/.test(JSON.stringify(d))) odd.push(id + " 有壞掉的值");
 });
-R.ok(!odd.length, "每一張表 5 到 7 列、由小到大，寫的規律和數字對得上", list(odd));
+R.ok(!odd.length, "表格由小到大，規律和數字相符（巴耳末系四條可見譜線，其餘 5 至 7 列）", list(odd));
 
 R.section("印出來的頁面");
 const bad = [], bank = window.PhysicsLabQuestionBank;

@@ -88,7 +88,7 @@
     modern: [
       { id: "cathode-ray-em", title: "陰極射線管與電子比電荷", interactive: I, concept: "電子先經電壓加速，再受磁場偏轉成圓弧；由半徑、磁場與加速電壓可估算電子的比電荷。", formula: R`\( \frac{e}{m}=\frac{2V}{B^2r^2} \)`, points: ["磁力提供向心力", "偏轉半徑可量測", "e/m 是電子的重要常數", "陰極射線證明電子帶負電"] },
       { id: "spectroscopy", title: "發射光譜與元素指紋", interactive: I, concept: "原子中的電子在能階間躍遷時只能放出特定波長，形成每種元素獨特的線光譜。", formula: R`\( \Delta E=hf=\frac{hc}{\lambda} \)`, points: ["每種元素有獨特的譜線組合", "每條譜線對應一個能階差", "比對譜線位置可辨識元素", "天文學可用光譜分析恆星"] },
-      { id: "solar-cell", title: "太陽能電池與光電轉換", interactive: I, concept: "半導體吸收光子後產生電子與電洞，內建電場將它們分離而輸出電能；照度與面積影響輸出。", formula: R`\( P_{\text{out}}=IA\eta \)`, points: ["光子能量需跨過能隙", "照度提高通常增加電流", "面積越大輸出越大", "效率受材料與溫度影響"] }
+      { id: "solar-cell", title: "太陽能電池與光電轉換", interactive: I, concept: "半導體吸收光子後產生電子與電洞。內建電場將兩者分離，讓外電路得到電能。輻照度與面積都會影響輸出功率。", formula: R`\( P_{\text{out}}=IA\eta \)`, points: ["光子能量需跨過能隙", "輻照度提高通常增加電流", "面積越大輸出越大", "效率受材料與溫度影響"] }
     ]
   };
 

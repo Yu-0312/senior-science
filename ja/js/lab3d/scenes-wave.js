@@ -91,7 +91,7 @@
           if (rfr) lw.move(V(-nx * R * 0.5 - tx * W * 0.28, Y, cz - nz * R * 0.5 - tz * W * 0.28)).set("浅い所（下にガラス板）").show(true);
         } else if (slit) {
           const z = Z(D * 0.55); plank(wall[0], -W / 2, z, -s.w / 2, z); plank(wall[1], s.w / 2, z, W / 2, z);
-          lw.move(V(0, Y + 2, z)).set("すき間の幅 " + fmt(s.w, 1) + " cm").show(true);
+          lw.move(V(0, Y + 2, z)).set(s.compareSlit ? "λ / w = " + (s.la/s.w).toFixed(2) : "すき間の幅 " + fmt(s.w, 1) + " cm").show(true);
         } else {
           const c = s.d / 2, nm = s.lines / 2; let q = 0;
           for (let n = 1; n <= nm; n++) for (const sg of [-1, 1]) {
@@ -107,7 +107,7 @@
         update(s) {
           const F = s.F; if (!F || !F.re) return;
           if (Math.abs(s.high - D) > 0.05) { layout(s); key = ""; }
-          const nk = [s.mode, s.la, s.al, s.be, s.ra, s.w, s.d, D].join();
+          const nk = [s.mode, s.la, s.al, s.be, s.ra, s.w, s.d, D, s.compareSlit].join();
           if (nk !== key) { key = nk; gear(s); }
           // 水面高度：和平面圖同一份複數振幅，只是轉相位
           const c = Math.cos(s.wt), n = Math.sin(s.wt), gw = F.gw, gh = F.gh, A = 0.34;
@@ -247,17 +247,43 @@
       const SW = 28, SH = 14, PX = 34, scr = new T.Group(), rr = P.rider(Y - RY - SH / 2 - 0.4, { color: M.red() }); rr.position.y = RY - Y;
       const c = document.createElement("canvas"); c.width = SW * PX; c.height = SH * PX; const x = c.getContext("2d"), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
       const face = new T.Mesh(new T.PlaneGeometry(SW, SH), new T.MeshBasicMaterial({ map: tex, toneMapped: false })); face.rotation.y = -Math.PI / 2; face.position.x = -0.24; face.userData.shadow = false; scr.add(rr, box(0.4, SH + 0.9, SW + 0.9, M.dark(), 0.08), face); scr.position.y = Y; world.add(scr);
-      let drawn = 0, rgb = "", hitsRef = null;
-      function wipe() {
+      let drawn = 0, rgb = "", hitsRef = null, mm = DS.mm;
+      function wipe(half) {
+        mm = 13.2/half;
         x.fillStyle = "#0d1016"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#e9e4d6"; x.fillRect(0, c.height - 46, c.width, 46); x.fillStyle = "#2a2d31"; x.strokeStyle = "#2a2d31"; x.font = "600 22px sans-serif"; x.textAlign = "center";
-        for (let m = -12; m <= 12; m++) { const px = c.width / 2 + m * DS.mm * PX, big = m % 5 === 0; x.lineWidth = big ? 3 : 1.6; x.beginPath(); x.moveTo(px, c.height - 46); x.lineTo(px, c.height - (big ? 30 : 36)); x.stroke(); if (big) x.fillText(Math.abs(m) + (m ? "" : " mm"), px, c.height - 8); }
+        const step = half<=4 ? .5 : half<=12 ? 1 : half<=30 ? 2.5 : 5;
+        for(let n=-Math.floor(half/step);n<=Math.floor(half/step);n++){
+          const m=n*step,px=c.width/2+m*mm*PX,big=n%4===0;
+          x.lineWidth=big?3:1.6;x.beginPath();x.moveTo(px,c.height-46);
+          x.lineTo(px,c.height-(big?30:36));x.stroke();
+          if(big)x.fillText(m+(m?"":" mm"),px,c.height-8);
+        }
         drawn = 0; tex.needsUpdate = true;
       }
+      let showingPrediction = false;
       function dots(s) {
-        if (s.hits !== hitsRef || s.hits.length < drawn || s.rgb !== rgb) { hitsRef = s.hits; rgb = s.rgb; wipe(); }
+        const theory = !!s.prediction;
+        if (s.hits !== hitsRef || s.hits.length < drawn || s.rgb !== rgb ||
+            theory !== showingPrediction || mm !== 13.2/(s.half||12)) {
+          hitsRef = s.hits; rgb = s.rgb; showingPrediction = theory;
+          wipe(s.half||12);
+          if (theory) {
+            x.save();
+            x.fillStyle = rgb;
+            for (let i=0; i<c.width; i++) {
+              const position = (i+.5-c.width/2)/(mm*PX);
+              if (Math.abs(position)>s.half) continue;
+              x.globalAlpha = Math.sqrt(s.at(position)/s.peak);
+              x.fillRect(i,0,1,c.height-46);
+            }
+            x.globalAlpha=1; x.fillStyle="#0d1016"; x.fillRect(8,8,106,44);
+            x.fillStyle="#fff"; x.font="700 28px sans-serif"; x.fillText("予測",61,39);
+            x.restore();
+          }
+        }
         if (s.hits.length === drawn) return;
         x.fillStyle = rgb; const H = c.height - 46;
-        for (let i = drawn; i < s.hits.length; i++) { const px = c.width / 2 + s.hits[i] * DS.mm * PX; if (px < 0 || px > c.width) continue; x.globalAlpha = 0.85; x.beginPath(); x.arc(px, ((i * 7919 + 13) % 997) / 997 * (H - 16) + 8, 3.1, 0, TAU); x.fill(); }
+        for (let i = drawn; i < s.hits.length; i++) { const px = c.width / 2 + s.hits[i] * mm * PX; if (px < 0 || px > c.width) continue; x.globalAlpha = 0.85; x.beginPath(); x.arc(px, ((i * 7919 + 13) % 997) / 997 * (H - 16) + 8, 3.1, 0, TAU); x.fill(); }
         x.globalAlpha = 1; drawn = s.hits.length; tex.needsUpdate = true;
       }
       // 波：在狹縫與光屏之間的水平面上，用著色器即時疊兩個圓形波
@@ -293,13 +319,13 @@
           const gap = single ? 0 : dv - wv, edge = (single ? wv : dv + wv) / 2, w = 5.5 - edge; strips[0].scale.z = strips[1].scale.z = w; strips[0].position.z = -(edge + w / 2); strips[1].position.z = edge + w / 2; strips[2].visible = !single; strips[2].scale.z = Math.max(0.02, gap); strips[2].position.z = 0;
           eyes.forEach((q, i) => { q.visible = s.detect && !single; q.position.set(-1.2, 3.6, (i ? 1 : -1) * (dv / 2 + 0.4)); }); tE.show(s.detect && !single);
           // 條紋間距 dz（畫面上的公分）＝ λ′D / d′ → 反推畫面上的波長 λ′
-          const dz = s.dx * DS.mm, lv = dz * dv / D; U.k.value = TAU / Math.max(0.28, lv); U.d.value = dv; U.D.value = D; U.env.value = Math.PI * s.a * 1e-3 / (s.lam * 1e-9 * s.L) * 1e-3 / DS.mm; U.mode.value = single ? 2 : s.mode === "sum" || s.detect ? 1 : 0; U.col.value.copy(col); wave.scale.set(D, 28, 1); wave.position.set(XS + D / 2, Y, 0);
+          const dz = s.dx * mm, lv = dz * dv / D; U.k.value = TAU / Math.max(0.28, lv); U.d.value = dv; U.D.value = D; U.env.value = Math.PI * s.a * 1e-3 / (s.lam * 1e-9 * s.L) * 1e-3 / mm; U.mode.value = single ? 2 : s.mode === "sum" || s.detect ? 1 : 0; U.col.value.copy(col); wave.scale.set(D, 28, 1); wave.position.set(XS + D / 2, Y, 0);
           U.amp.value = 0.95; beam.material.color.copy(col); beam.material.opacity = 0.12 + Math.min(0.6, s.rate / 400); lglow.material.color.copy(col); ph.material.color.copy(col);
-          let n = 0; s.flying.forEach(q => { if (n >= NP) return; const X = -19.6 + q.progress * (xs + 19.6), z = X > XS ? q.y * DS.mm * (X - XS) / D : 0; if (Math.abs(z) > 14) return; ph.setMatrixAt(n, m4.makeTranslation(X, Y + 0.25, z)); if (n < halo.length) { halo[n].position.set(X, Y + 0.25, z); halo[n].material.color.copy(col); halo[n].visible = true; } n++; }); ph.count = n; ph.instanceMatrix.needsUpdate = true; for (let i = n; i < halo.length; i++) halo[i].visible = false;
+          let n = 0; s.flying.forEach(q => { if (n >= NP) return; const X = -19.6 + q.progress * (xs + 19.6), z = X > XS ? q.y * mm * (X - XS) / D : 0; if (Math.abs(z) > 14) return; ph.setMatrixAt(n, m4.makeTranslation(X, Y + 0.25, z)); if (n < halo.length) { halo[n].position.set(X, Y + 0.25, z); halo[n].material.color.copy(col); halo[n].visible = true; } n++; }); ph.count = n; ph.instanceMatrix.needsUpdate = true; for (let i = n; i < halo.length; i++) halo[i].visible = false;
           const show = !single && !s.detect && s.mode === "double" && dz < 26; tD.show(show); bl.visible = show; bt.forEach(q => { q.visible = show; });
           if (show) { const yb = Y - SH / 2 + 2.3, X = xs - 0.5; bl.set(a.set(X, yb, 0), b.set(X, yb, dz)); bt.forEach((q, i) => q.set(a.set(X, yb - 0.6, i * dz), b.set(X, yb + 0.6, i * dz))); tD.move(V(X, yb, dz / 2)).set("Δy = " + fmt(s.dx, 2) + " mm"); }
         },
-        hero: s => ({ label: "しまの間隔 Δy", value: s.dx, unit: "mm" }),
+        hero: s => s.mode==="double"&&!s.detect ? { label: "しまの間隔 Δy", value: s.dx, unit: "mm" } : { label: "スクリーン", value: "しまがない" },
         caption: s => s.mode === "single" ? "スリットが 1 つだけだと、波は広がるだけで重なる相手がありません。だから細いしまはできません。"
           : s.detect ? "光子がどちらのスリットを通ったかを調べると、しまは消え、それぞれのスリットで広がった光だけが残ります。"
             : s.mode === "sum" ? "これは単スリット 2 本分の結果をそのまま足したもので、干渉はありません。二重スリットと比べると、明暗のしまがなくなっています。"
@@ -351,17 +377,17 @@
         // 迎著光看的時候，光度計會擋在前面，先拿開
         view(id) { [det, wire, cnt].forEach(o => { o.visible = id !== "axis"; }); },
         update(s) {
-          const th = s.a * DEG, i0 = s.b / 100, E1 = 4.3 * Math.sqrt(i0), E2 = E1 * Math.cos(th), ph = kw * 9 * s.t;
+          const th = s.a * DEG, i0 = s.b / 100, E1 = 4.3 * Math.sqrt(i0), E2 = E1 * PL.cosd(s.a), ph = kw * 9 * s.t;
           A.inner.rotation.x = th; A.inner.userData.tag.set(0, Math.cos(th) * (R + 2.4), Math.sin(th) * (R + 2.4));
           b0.set(-19.6, X1, 0.16 + 0.3 * i0); b1.set(X1, X2, 0.05 + 0.26 * i0); b2.set(X2, XS - 2.2, 0.32 * s.v / 100);
           w0.set(-19, X1 - 1, Y, E1 * 1.1, x => { const n = Math.floor((x - 9 * s.t) / 4.2); return QS[((n * 5) % 7 + 7) % 7]; }, kw, ph, false); w1.set(X1 + 1, X2 - 1, Y, E1, () => 0, kw, ph); w2.set(X2 + 1, XS - 2.4, Y, Math.abs(E2), () => th, kw, ph);
           // 檢偏器正面：E₁ 投影到透射軸
           const x = X2 - 1.1; e1.set(a.set(x, Y, 0), b.set(x, Y + E1, 0)); e2.set(a.set(x, Y, 0), b.set(x, Y + Math.cos(th) * E2, Math.sin(th) * E2)); drop.set(a.set(x, Y + E1, 0), b.set(x, Y + Math.cos(th) * E2, Math.sin(th) * E2)); drop.visible = th > 0.05; t1.show(e1.visible); t2.show(e2.visible && th > 0.05);
-          win.material.color.setRGB(0.12 + 0.88 * s.v / 100, 0.1 + 0.76 * s.v / 100, 0.06 + 0.4 * s.v / 100); dg.material.opacity = 0.9 * s.v / 100; cnt.set(fmt(s.v, 1));
+          win.material.color.setRGB(0.12 + 0.88 * s.v / 100, 0.1 + 0.76 * s.v / 100, 0.06 + 0.4 * s.v / 100); dg.material.opacity = 0.9 * s.v / 100; cnt.set(fmt(s.v, 3));
         },
-        hero: s => ({ label: "通りぬける光の強さ I", value: s.v, unit: "", digits: 1 }),
-        caption: s => s.a > 88 ? "90° まで回すと、E₁ の透過軸方向の成分は 0 になり、光はすべてさえぎられます。"
-          : s.a < 3 ? "2 枚の向きが同じだと E₁ はすべて通り、光はまったく減りません。"
+        hero: s => ({ label: "通りぬける光の強さ I", value: s.v, unit: "", digits: 3 }),
+        caption: s => s.a === 90 ? "90° まで回すと、E₁ の透過軸方向の成分は 0 になり、光はすべてさえぎられます。"
+          : s.a === 0 ? "2 枚の向きが同じだと E₁ はすべて通り、光はまったく減りません。"
             : "検光子は透過軸にそった成分 E₁cosθ だけを通します。光の強さは振幅の 2 乗に比例するので、I₀cos²θ になります。"
       };
     }
@@ -397,15 +423,15 @@
       const kw = TAU / 7.4;
       return {
         update(s) {
-          const th = s.a * DEG, A = 0.6 + s.b * 0.36, Ao = A * Math.cos(th), ph = s.t * 7;
+          const th = s.a * DEG, A = 0.6 + s.b * 0.36, Ao = A * (s.v / s.b), ph = s.t * 7;
           g.rotation.x = th; g.userData.tag.set(0, Math.cos(th) * (R + 3), Math.sin(th) * (R + 3));
           // 電場、磁場與前進方向三個互相垂直，而且同時到最大
           E1.set(XT + 8, -1.2, Y, A, () => 0, kw, ph); B1.set(XT + 8, -1.2, Y, A * 0.8, () => Math.PI / 2, kw, ph); E2.set(1.2, XR - 8, Y, Ao, () => th, kw, ph); B2.set(1.2, XR - 8, Y, Ao * 0.8, () => th + Math.PI / 2, kw, ph);
           tE.move(V(-15, Y + A + 0.6, 0)); tB.move(V(-11, Y, A * 0.8 + 0.8)); m.set(s.v / 10);
         },
         hero: s => ({ label: "通りぬける振幅 E", value: s.v, unit: "" }),
-        caption: s => s.a > 86 ? "針金が電場と平行だと、電場が針金の中の電子を往復させてエネルギーがさえぎられ、受信側にはほとんど届きません。"
-          : s.a < 4 ? "針金が電場と垂直だと、電子はほんの少ししか動けず、マイクロ波はほとんど通りぬけます。"
+        caption: s => s.a === 90 ? "金属線が入射電場と平行です。理想的な格子では透過波の振幅も強度もゼロになります。"
+          : s.a === 0 ? "金属線が入射電場に垂直なので、理想的な格子ではマイクロ波がすべて通過します。"
             : "通れるのは針金に垂直な電場の成分だけです。向きによってさえぎられるのは、電磁波が横波である証拠です。"
       };
     }

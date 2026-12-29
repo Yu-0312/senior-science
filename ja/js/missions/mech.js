@@ -1,9 +1,13 @@
 /* Independent problems for the corresponding curriculum experiments. */
 (function (kit) {
   "use strict";
-  const { B, D, P, E, T, S, R } = kit;
+  const { B, D, P, E, T, S, R } = kit.register;
 const radM = d => d * Math.PI / 180;
 const closeM = (a,b) => Math.abs(a-b) < 1e-7;
+// The draggable diagrams and their keyboard controls share discrete settings.
+const rangeM = (count,start=0,step=1) => Array.from({length:count},(_,i)=>+(start+step*i).toFixed(3));
+const tickM = (value,last) => Math.max(0,Math.min(last,Math.round(value)));
+const fmtM = kit.format;
 
 E("uniform-accel","台車の折り返し",
   "台車が原点を 12 m/s で通過し、加速度 −3 m/s² で進む。毎秒の位置を調べよう。",
@@ -30,7 +34,8 @@ D("relative-motion","渡し舟の到着時刻",
   "川幅は 60 m、流速は 3 m/s。真向かいから上流へ船首を振る。ずれは下流を正とする。",
   "12 秒以内に渡り、真向かいからのずれを 1 m 以内にしよう。",
   "対水速度（m/s）",[4,5,6,7,8],"上流への角度（°）",[0,15,20,25,30,35,40,45],["所要時間（s）","ずれ（m）"],
-  (v,a)=>{const t=60/(v*Math.cos(radM(a)));return [t,(3-v*Math.sin(radM(a)))*t];},(v,a,t,d)=>t<=12&&Math.abs(d)<=1,
+  (v,a)=>{const t=60/(v*Math.cos(radM(a))),drift=3-v*Math.sin(radM(a));
+    return [t,Math.abs(drift)<1e-12?0:drift*t];},(v,a,t,d)=>t<=12&&Math.abs(d)<=1,
   "上流方向の速度で流れを打ち消し、対岸方向の速度が十分か確かめよう。",
   "対水速度は二方向に分けられる。上流を向きすぎると、ずれが小さくても到着が遅れる。");
 
@@ -48,12 +53,66 @@ B("measurement-error","ものさしの癖",
   "ある長さでは三つの読みが一致する。最短と最長で比べよう。",
   "一定のずれは長さに左右されない。倍率のずれがあると誤差は長さとともに増減する。");
 
-S("terminal-velocity","パラシュートの試験場",
-  "荷物は長く落下すると等速になる。表示は質量 kg、抵抗係数 b（kg/m）の順で、抵抗の大きさは bv²。",
-  "各組を落として、終端速度の大きさが小さい順に並べよう。",
+S("terminal-velocity","横風の中の空中投下",
+  "何種類かの荷物を空中で等速降下させる。ラベルは質量 m（kg）とパラシュートの抵抗係数 b（kg/m）を示す。鉛直方向の抵抗力は bv²。",
+  "荷物の質量や傘の広さで終端速度がどう変わるか調べ、横風が吹く中で目標に届く傘を選ぼう。",
   "荷物と傘",[[0,"カメラ 1.2／0.6"],[1,"手紙 0.1／0.02"],[2,"水筒 1／1"],[3,"試料 0.6／0.2"]],"終端速度の大きさ（m/s）",i=>Math.sqrt(9.8*[1.2,0.1,1,0.6][i]/[0.6,0.02,1,0.2][i]),
-  "等速では重力と抵抗がつり合う。各組の m/b を比べよう。",
-  "終端速度の大きさは mg/b の平方根。軽い手紙でも小さな傘なら最も速く落ちることがある。");
+  "等速で降下するとき mg = bv²。降下時間を求めると、その間に横風でどれだけ右へ流されるだろう。",
+  "傘を大きくするとゆっくり降下し、横風を受ける時間も長くなる。着地時の速さと風による水平移動の両方を考えよう。");
+kit.transfer("terminal-velocity",3,v=>{
+  const mass=[.65,1.05,1.45][v],wind=[1.8,2,2.2][v],sizes=[.45,.75,1.05];
+  const fall=(b,d)=>{
+    const speed=Math.sqrt(9.8*mass/b),offset=30*wind/speed-d;
+    return {speed,offset,ok:speed<=4&&Math.abs(offset)<=.5};
+  };
+  return {
+    prompt:mass+" kg の荷物は残り 30 m で既に終端速度に達し、風で毎秒右へ "+wind+" m 流される。傘と投下位置を選び、降下速度を 4 m/s 以下に抑え、中心から左右 0.5 m 以内に着地させよう。",
+    axes:[{label:"傘の b（kg/m）",choices:sizes,start:1},{label:"中心から左に（m）",choices:rangeM(7,12),rail:true}],
+    action:"空中投下",gesture:"上の傘を選び、左側のレールに沿って荷物を動かそう。",
+    aim(x,y){
+      if(y<=91&&x>=207)return [0,tickM((x-253)/87,2)];
+      if(y<=105&&x<=190)return [1,tickM((164-x)/13,6)];
+      return null;
+    },
+    judge([b,d]){
+      const {speed,offset,ok}=fall(b,d);
+      return [ok,"降下速度 "+fmtM(speed)+" m/s。着地点は中心から"+(offset<0?"左":"右")+" "+fmtM(Math.abs(offset))+" m。"+
+        (ok?"速さも着地点も条件を満たした。":speed>4?"降下が速すぎる。抵抗を増やそう。":
+          offset+d>18.5?"一番左から投下しても通り過ぎる。降下速度の上限を守りながら滞空時間を短くできるのはどの傘だろう。":
+          offset>0?"通り過ぎた。もっと左から投下しよう。":"届かなかった。投下位置を中心に近づけよう。")];
+    },
+    draw({mint,gold,blue,red,ink,dim,steel,bg,L,A,C,R,P,W},[b,d],tested){
+      const {speed,offset,ok}=fall(b,d);
+      const canopy=(x,y,s,c)=>{
+        const points=rangeM(21).map(i=>[x-s*Math.cos(i*Math.PI/20),y-.63*s*Math.sin(i*Math.PI/20)]);
+        P(points,c,2,steel,true);
+        for(const j of [-1,0,1])L(x+j*s,y,x+j*4,y+12,c,1.4);
+      };
+      sizes.forEach((value,i)=>{
+        const x=253+87*i,c=value===b?gold:dim;
+        R(x-38,7,76,50,value===b?steel:bg,c,7);
+        canopy(x,31,15+6*i,c);
+        W(x,75,value,ink,18);
+      });
+      const start=320-13*d,land=320+13*offset;
+      L(86,41,164,41,dim,3);
+      for(let i=0;i<=6;i++)C(86+13*i,41,3,ink);
+      C(start,41,8,gold);W(125,17,d+" m",gold,18);
+      L(start,47,start,70,dim,2);R(start-12,67,24,19,steel,gold);
+      for(let i=0;i<2;i++)A(31+i*14,112+12*i,98+i*14,112+12*i,blue,2.3);
+      W(72,147,wind+" m/s",blue,18);
+      L(16,171,469,171,dim,2);R(313.5,164,13,10,gold);
+      W(320,186,"±0.5 m",ink,18);
+      if(tested){
+        const c=ok?mint:red;
+        L(start+11,83,land,160,c,2,true);
+        canopy(land,136,15+6*sizes.indexOf(b),c);
+        R(land-12,148,24,21,steel,c);
+        W(166,146,fmtM(speed)+" m/s",c,18);
+      }
+    }
+  };
+});
 
 P("motion-sensor","廊下の往復エコー",
   "反射板はセンサーから 2 m の地点を 1.7 m/s で離れ、４秒後に同じ速さで引き返す。測定時だけ板を止め、音速は 340 m/s とする。",
@@ -170,12 +229,50 @@ P("atwood","滑車の重りを移し替える",
   "左右の重りを入れ替えたときの張力を比べよう。",
   "合計質量が一定なら張力は両端の質量の積に比例する。交換すると加速度の向きが逆転する。");
 
-S("newton3","リンクでの押し合い",
-  "２人が氷上で押し合う。表示は相手の力 N と追跡する人の質量 kg。氷の摩擦は無視する。",
-  "追跡する人の加速度の大きさが小さい順に並べよう。",
+S("newton3","氷上の二つの加速度計",
+  "氷の上で二人が押し合う。各ラベルは相手から受ける力（N）と測定対象の質量（kg）を示す。氷の摩擦は無視する。",
+  "一人ずつの記録から、同時に押し合ったときの二人の加速度を予測しよう。",
   "力と質量",[[0,"赤 90／60"],[1,"青 100／80"],[2,"黄 80／40"],[3,"緑 60／75"]],"加速度の大きさ（m/s²）",i=>[90,100,80,60][i]/[60,80,40,75][i],
-  "同じ力なら軽い人ほど加速する。１ kg 当たりの力を比べよう。",
-  "押し合う力は同じ大きさで逆向き。加速度は各人が受けた力を本人の質量で割って求める。");
+  "二人が受ける力の大きさは同じ。加速度の矢印の値にそれぞれの質量をかけると、力の大きさは一致するかな。",
+  "作用と反作用は大きさが等しく向きが反対で、それぞれ別の人に働く。軽い人ほど加速度は大きい。");
+kit.transfer("newton3",3,v=>{
+  const [left,right,force]=[[48,72,72],[72,48,108],[64,40,80]][v];
+  const scale=rangeM(11,.5,.25);
+  return {
+    prompt:"左の人は "+left+" kg、右の人は "+right+" kg。左の人が右向きに "+force+" N の力で押した。それぞれの加速度の矢印を正しい長さにしよう。",
+    axes:[{label:"左向きの加速度（m/s²）",choices:scale,rail:true},{label:"右向きの加速度（m/s²）",choices:scale,rail:true}],
+    action:"同時に押し合う",gesture:"左右の矢印を動かそう。両側に一つずつ加速度計がある。",
+    aim(x,y){
+      if(y>91||Math.abs(x-240)<28)return null;
+      return [x<240?0:1,tickM((Math.abs(x-240)-66)/14,10)];
+    },
+    judge([a,b]){
+      const f=left*a,g=right*b,ok=f===force&&g===force;
+      return [ok,"予測から逆算すると、左の人が受ける力は "+f+" N、右の人が受ける力は "+g+" N。"+
+        (ok?"力の大きさは等しく向きは反対。二人の加速度の大きさは異なる。":f===g?"二つの力の大きさは同じだが、手元の力計の値と違う。":"手のひらの間で働く力は一対だけ。それぞれの質量を確認しよう。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[a,b],tested){
+      L(25,164,455,164,dim,3);L(77,172,403,172,steel);
+      for(const [dir,mass,guess,c] of [[-1,left,a,blue],[1,right,b,gold]]){
+        const x=240+dir*53,p=240+dir*38,head=p+dir*56*guess;
+        for(let j=0;j<=12;j++)L(p+dir*j*14,48,p+dir*j*14,j%2?54:59,dim,1.5);
+        A(p,43,head,43,c,3.4);C(head,43,6,c);
+        W(240+dir*124,20,guess+" m/s²",c,18);
+        // The luminous pip is a separate observation, shown after release.
+        if(tested)C(p+dir*56*force/mass,65,6,mint,ink,1.3);
+        const u=Math.sqrt(mass/55);
+        C(x,88,10*u,c);R(x-9*u,101,18*u,32,steel,c,6);
+        P([[x,108],[x-20*dir,115],[240,108]],c,5);
+        for(const d of [-1,1]){
+          L(x,131,x+18*d,151,c,5);L(x+18*d-8,153,x+18*d+8,153,c,5);
+          L(x+18*d-10,161,x+18*d+10,161,ink,2.7);
+        }
+        W(240+dir*147,125,mass+" kg",c,18);
+      }
+      C(240,108,5,mint);W(240,186,force+" N",ink,18);
+    }
+  };
+});
 
 B("torque-equilibrium","隠れたおもり",
   "水平な軽い棒の支点から左 0.5 m に未知のおもり。右に 2 kg を掛け、時計回りを正として測ろう。",
@@ -199,12 +296,48 @@ B("hookes-law","フックの重さに注意",
   "２回の位置の差を取り、cm を m に直そう。",
   "ゼロ点とフックは切片を変えるだけ。荷重差を伸びの差で割ればばね定数が求まる。");
 
-S("apparent-weight","エレベーターの５場面",
-  "50 kg の人が体重計に乗る。数字は速さの１秒当たりの変化の大きさで単位は m/s²。",
-  "各場面を調べ、体重計から受ける力が小さい順に並べよう。",
+S("apparent-weight","エレベーターの中のセンサー",
+  "質量 50 kg の乗客がはかりに乗る。ラベルの数字は 1 秒間の速さの変化量（m/s²）。加速時と減速時に、はかりが乗客を支える力を調べよう。",
+  "はかりの値から加速度を求め、エレベーターの位置を予測しよう。",
   "運動の様子",[[0,"上昇中に減速 1"],[1,"下降中に減速 2"],[2,"下降中に加速 3"],[3,"等速で上昇"],[4,"上昇中に加速 1"]],"垂直抗力（N）",i=>50*(9.8+[-1,2,-3,0,1][i]),
-  "下降中に減速するとき、加速度は上向きだ。",
-  "垂直抗力と重力の差は質量と上向き加速度の積。速度の向きだけでは決まらない。");
+  "上向きを正とすると、はかりの値から mg を引いた値が合力。初速度と加速度による変位を足し合わせよう。",
+  "はかりの値は加速度によって変わる。上りで減速しても下りで加速しても体は軽く感じるが、進む向きは異なる。");
+kit.transfer("apparent-weight",3,v=>{
+  const [mass,speed,acc]=[[40,-5,1.5],[60,4,-1.5],[80,4,1.5]][v];
+  const normal=Math.round(mass*(9.8+acc)),end=2*speed+2*acc;
+  const slot=h=>100-6*h;
+  return {
+    prompt:mass+" kg の乗客が高さ 0 m の目印からエレベーターで"+(speed>0?"上昇":"下降")+"。初めの速さは "+Math.abs(speed)+" m/s。続く 2 秒間、はかりはずっと "+normal+" N を示す。g = 9.8 m/s² として到達位置を予測しよう。",
+    axes:[{label:"終点の相対高さ（m）",choices:rangeM(25,-12),start:12,rail:true}],
+    action:"エレベーターを動かす",gesture:"上向きを正とし、昇降路のかごを予測位置まで動かそう。",
+    aim(x,y){return x>=205&&x<=411?[0,tickM((slot(-12)-y)/6,24)]:null;},
+    judge([height]){
+      return [height===end,"平常時との差は"+(acc>0?"＋":"−")+Math.abs(mass*acc)+" N、加速度の向きは"+(acc>0?"上":"下")+"。"+
+        (height===end?"2 秒後にちょうど到着。高さは "+end+" m。":height>end?"実際の終点はもっと下だ。初速度の向きに注意しよう。":"実際の終点はもっと上だ。進む向きと加速度の向きを区別しよう。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[height],tested){
+      R(16,21,158,85,steel,dim,11);
+      R(24,29,142,54,bg,dim,6);W(95,56,normal+" N",mint,27);
+      for(let i=0;i<=20;i++)L(35+6*i,95,35+6*i,i%5?99:103,dim,1.5);
+      A(52,150+Math.sign(speed)*27,52,150-Math.sign(speed)*27,blue,4);
+      W(119,148,Math.abs(speed)+" m/s",blue,19);
+      R(225,7,112,186,bg,steel,6);
+      for(const x of [235,327])L(x,10,x,190,dim,2);
+      for(let i=-12;i<=12;i++){
+        L(343,slot(i),i%4?348:358,slot(i),dim,1.8);
+        if(i%4===0)W(386,slot(i),i+"",dim,18);
+      }
+      L(204,100,336,100,blue,1.8,true);
+      for(const x of [266,296])L(x,10,x,slot(height)-17,dim,2);
+      R(239,slot(height)-17,84,34,steel,gold,3);
+      W(281,slot(height),height+" m",gold,18);
+      if(tested){
+        A(460,slot(end),409,slot(end),mint,3.3);
+        C(451,slot(end),6,mint);
+      }
+    }
+  };
+});
 
 R("spring-series-parallel","つり具の組み替え",
   "60 N/m のばねと交換用ばねを使い、6 N をつるす。直列、並列、交換用だけの３通りを試そう。",
@@ -229,13 +362,73 @@ D("lever-machine","狭い窓からてこを使う",
   "必要な高さを決め、力と窓枠の制限を同時に満たす腕の比を探そう。",
   "理想てこは仕事を減らさない。力を４分の１にするには４倍の距離が必要だ。");
 
-S("pulley-system","舞台装置のつり上げ",
-  "各幕の表示は重力 N と支えるロープの本数。滑車の効率はすべて 82%。",
-  "各幕を等速で上げるのに必要な実際の力が小さい順に並べよう。",
+S("pulley-system","短いロープで舞台転換",
+  "劇場で効率 82% の組み合わせ滑車を使って大道具をつり上げる。ラベルは重さ（N）と支えるロープの本数を順に示す。",
+  "等速で持ち上げるのに必要な実際の力を比べ、力の軽減と巻き取る長さの関係を探ろう。",
   "舞台装置",[[0,"月 240／2"],[1,"城 600／6"],[2,"森 480／3"],[3,"雲 150／1"],[4,"波 360／4"]],
   "必要な力（N）",i=>[240,600,480,150,360][i]/[2,6,3,1,4][i]/0.82,
-  "ロープ１本当たりの荷重を先に比べ、次に効率を考えよう。",
-  "効率が同じなら１本当たりの荷重が小さいほど引く力は小さい。幕全体の重さだけでは決まらない。");
+  "支えるロープを増やすと重さを分担できるが、同じ高さまで上げるにはより長く巻き取る必要がある。効率で変わるのは引く力で、長さの関係は変わらない。",
+  "n 本のロープで支えるとき、引く力は重さを 0.82n で割った値。大道具を 1 m 上げるには n m 巻き取る。");
+kit.transfer("pulley-system",3,v=>{
+  const [weight,height,maxRope]=[[300,2,6.5],[410,1.5,6.5],[520,2,10.5]][v];
+  const top=62,base=147,scale=20,limit=130;
+  const test=(n,s)=>{
+    const force=weight/(n*.82),stuck=force>limit,h=stuck?0:s/n;
+    return {force,stuck,h,ok:closeM(h,height)};
+  };
+  return {
+    prompt:"重さ "+weight+" N の新しい大道具をちょうど "+height+" m 持ち上げよう。巻き上げ機の最大の力は 130 N、巻き取れる長さは "+maxRope+" m。効率は引き続き 82% とする。",
+    axes:[{label:"支える糸の本数",choices:[1,2,3,4,5,6]},{label:"巻き取る長さ（m）",choices:rangeM(1+maxRope*2,0,.5),rail:true}],
+    action:"大道具を上げる",gesture:"上でロープの本数を選び、右の金色の取っ手を引き下げよう。",
+    aim(x,y){
+      if(x>=334&&x<=405)return [1,tickM((y-87)*2*maxRope/88,maxRope*2)];
+      if(y<=45&&x>=79&&x<=332)return [0,tickM((310-x)/42,5)];
+      return null;
+    },
+    judge([n,s]){
+      const {force,stuck,h,ok}=test(n,s);
+      return [ok,"必要な力は "+fmtM(force)+" N。"+(stuck?"巻き上げ機の力が足りない。支えるロープを増やそう。":
+        "上昇した高さは "+fmtM(h)+" m。"+(ok?"大道具が舞台の目印にぴったり合った。":h>height?"目印を通り過ぎた。巻き取りすぎだ。":s===maxRope?"ロープはもう巻き取れない。支えるロープを減らしてみよう。":"目印まであと少し。もう少し巻き取ろう。"))];
+    },
+    draw({mint,gold,red,ink,dim,steel,bg,L,A,C,R,P,W},[n,s],tested){
+      const {h,ok,stuck}=test(n,s);
+      const y=base-(tested?h:0)*scale,yGrip=87+88*s/maxRope;
+      const strand=i=>310-42*i;
+      // The free end passes over one fixed sheave. From there the rope
+      // alternates below moving sheaves and above fixed ones.
+      const sheave=(x,cy,d)=>{
+        C(x,cy,18,steel,dim);
+        C(x,cy,4,ink);
+        P(rangeM(19).map(i=>[x+21*Math.cos(i*Math.PI/18),cy+d*21*Math.sin(i*Math.PI/18)]),mint,2.8);
+      };
+      R(79,34,278,7,steel);L(331,top,331,39,dim,4);sheave(331,top,-1);
+      for(let i=0;i<6;i++){
+        const x=strand(i),active=i<n;
+        R(x-17,5,34,26,i===n-1?mint:bg,active?mint:steel,6);
+        W(x,18,i+1,i===n-1?bg:ink,18);
+        if(!active)continue;
+        L(x,top,x,y-22,mint,2.8);
+        if(i===n-1){
+          const Y=i%2?top:y-22;
+          L(x,Y,x,i%2?37:y,dim,4);C(x,Y,4,ink);
+        }else{
+          const Y=i%2?top:y-22;
+          L(x-21,Y,x-21,i%2?37:y,dim,3);
+          sheave(x-21,Y,i%2?-1:1);
+        }
+      }
+      L(352,top,352,yGrip,gold,3);
+      R(338,yGrip-5,28,10,gold);
+      L(72,base-scale*height,323,base-scale*height,gold,1.6,true);
+      R(strand(n-1)-31,y,62+42*(n-1),32,steel,tested?(ok?mint:red):dim);
+      W((310+strand(n-1))/2,y+16,weight+" N",ink,18);
+      W(413,50,"130 N",tested&&stuck?red:gold,18);
+      W(418,150,s+" m",gold,18);
+      W(40,base-scale*height,height+" m",gold,18);
+      if(tested&&!stuck)A(63,base,63,y,mint,2.5);
+    }
+  };
+});
 
 R("contact-pressure","向きを変えて押し型を作る",
   "直方体の３面は異なる面積を持つ。向きと垂直力を変え、感圧紙の記録を再現しよう。",
@@ -308,13 +501,59 @@ P("center-of-mass","天びんの鏡像",
   "右端を左端の何倍かにし、その倍率の逆数も試そう。",
   "質量比を逆にすると重心は左右対称になる。右端が 1 kg と 9 kg のときが一例だ。");
 
-S("force-time-profile","パッドのピーク比較",
-  "どのパッドも力積は 30 N·s。力の波形と継続時間を比べよう。台形の平らな部分は全時間の半分。",
-  "力のピーク値が小さい順にパッドを並べよう。",
+S("force-time-profile","緩衝材に働く力の波形",
+  "どの緩衝材も 30 N·s の力積を伝えるが、波形と接触時間は異なる。台形波では力が一定になる区間が全体の半分を占める。",
+  "力の最大値を比べ、別の台車を停止させる波形を設計しよう。",
   "波形と継続時間",[[0,"長方形 0.4 s"],[1,"三角形 0.6 s"],[2,"台形 0.8 s"],[3,"三角形 1 s"],[4,"長方形 0.25 s"]],
   "最大の力（N）",i=>30/([0.4,0.6,0.8,1,0.25][i]*[1,0.5,0.75,0.5,1][i]),
-  "同じ底辺と高さなら三角形の面積は長方形の半分。",
-  "面積が一定ならピークは時間と波形で決まる。長く作用しても低くなるとは限らない。");
+  "力と時間のグラフの面積は初めの運動量の大きさに等しい。中央の長方形と両側の三角形に分けてみよう。",
+  "上辺を長くすると、同じ最大値でもより大きな力積を伝えられる。力積を一定に保てば、力の最大値を下げて乗客を守れる。");
+kit.transfer("force-time-profile",3,v=>{
+  const [mass,speed,time,cap]=[[3,9,.6,70],[5,7,.8,60],[7,5,.7,85]][v];
+  const stop=mass*speed,x0=48,x1=332,span=x1-x0;
+  const impulse=(flat,peak)=>time*peak*(1+flat/100)/2;
+  return {
+    prompt:mass+" kg の台車が "+speed+" m/s で緩衝材に衝突する。逆向きの力が "+time+" 秒間働き、最大値の上限は "+cap+" N。左右対称の波形で、台車を跳ね返さずに止めよう。",
+    axes:[{label:"力が一定の時間の割合（%）",choices:[0,25,50,75],start:1},
+      {label:"最大値（N）",choices:rangeM(14,35,5),rail:true}],
+    action:"緩衝材に衝突",gesture:"下の青い目盛りに沿って上辺を伸ばし、右の金色の点を動かして最大値を変えよう。",
+    aim(x,y){
+      if(x>=342)return [1,tickM((150-y-42)/6,13)];
+      if(x>=x0-10&&x<=x1+10)return [0,tickM(Math.abs(x-190)*8/span,3)];
+      return null;
+    },
+    judge([flat,peak]){
+      const j=impulse(flat,peak),ok=peak<=cap&&closeM(stop,j);
+      return [ok,"力積 "+fmtM(j)+" N·s，"+
+        (peak>cap&&flat===75?"上辺は既に最長だが、力の最大値が上限を超えている。まず赤線以下に下げてから面積を比べよう。":
+          peak>cap?"力が上限を超えた。上辺を長くし、最大値を下げてみよう。":ok?"最終速度はゼロ。力の最大値も条件を満たした。":
+          "台車は"+(j<stop?"まだ前進している":"跳ね返る")+"。速さは "+fmtM(Math.abs(stop-j)/mass)+" m/s。"+(j<stop?"面積をもう少し増やそう。":"波形の面積を小さくしよう。"))];
+    },
+    draw({mint,gold,blue,red,ink,dim,steel,bg,L,A,C,R,P,W},[flat,peak],tested){
+      const y=150-1.2*peak,d=span*flat/200,j=impulse(flat,peak);
+      for(let k=0;k<=5;k++)L(x0,150-24*k,x1,150-24*k,steel,1.2);
+      const c=tested?(peak<=cap&&closeM(j,stop)?mint:red):blue;
+      P([[x0,150],[190-d,y],[190+d,y],[x1,150]],c,2.7,steel,true);
+      for(const x of [190-d,190+d])L(x,y,x,150,blue,1.6,true);
+      L(x0,150-1.2*cap,x1,150-1.2*cap,red,1.6,true);
+      A(x0,150,x0,11,dim,2);A(x0,150,x1+10,150,dim,2);
+      W(21,25,"N",ink,18);W(307,181,time+" s",ink,18);
+      L(190,176,83.5,176,blue,2.2);
+      for(let i=0;i<4;i++)C(190-35.5*i,176,3,ink);
+      C(190-d,176,7,blue,ink,1.5);
+      L(375,30,375,108,dim,3);
+      for(let k=0;k<14;k++)L(370,30+6*k,381,30+6*k,dim,1.4);
+      L(190+d,y,375,y,gold,1.4,true);C(375,y,7,gold);
+      W(427,y,peak+" N",gold,18);
+      W(397,134,flat+"%",blue,18);
+      if(tested){
+        W(192,14,fmtM(j)+" N·s",c,18);
+        A(402,174,402+Math.max(-56,Math.min(56,(stop-j)*3)),174,c,3.4);
+        C(402,174,5,c);
+      }
+    }
+  };
+});
 
 T("rocket-equation","探査船の燃料ライン",
   "外力を受けない理想探査船。相対排気速度は 2 km/s。初期質量に対する燃料の割合を変えよう。",
@@ -396,13 +635,47 @@ P("work-angle","相殺する二つの仕事",
   "90° の両側で対称な向きを試そう。",
   "和が 180° の二つの角では余弦の大きさは同じで符号が逆。正負の仕事が相殺する。");
 
-S("power-lab","荷物リフトの仕事率競争",
-  "記録には１箱当たりの位置エネルギー増加、箱数、全体の所要時間を示す。全体の平均仕事率を比べよう。",
-  "平均の有効仕事率が小さい順に並べよう。",
+S("power-lab","2 台のリフトの分担",
+  "運搬記録には箱 1 個あたりの位置エネルギーの増加量と箱数、全体の作業時間がある。各回の平均の有効出力を比べよう。",
+  "2 台のリフトで高さと作業時間が違う。平均出力が同じになるように新しい荷物を振り分けよう。",
   "運搬記録",[[0,"60 J × 8 · 4 s"],[1,"90 J × 3 · 2 s"],[2,"50 J × 10 · 5 s"],[3,"80 J × 4 · 2 s"],[4,"120 J × 6 · 8 s"]],
   "平均仕事率（W）",i=>[60,90,50,80,120][i]*[8,3,10,4,6][i]/[4,2,5,2,8][i],
-  "１箱分の位置エネルギーに箱数を掛け、１秒当たりの仕事を比べよう。",
-  "箱数や時間だけで順位は決まらない。仕事の合計を経過時間で割って比べる。");
+  "箱 1 個あたりの位置エネルギーの増加量に箱数をかけ、各リフトの作業時間で割ろう。1 箱を A から B に移すと双方がどれだけ変わるかな。",
+  "平均出力が同じでも箱数は異なる場合がある。1 箱に必要な仕事と全体の作業時間の両方で配分が決まる。");
+kit.transfer("power-lab",3,v=>{
+  const [total,ea,ta,eb,tb]=[[15,90,3,100,5],[18,72,6,96,4],[20,120,5,80,5]][v];
+  const rateA=n=>ea*n/ta,rateB=n=>eb*(total-n)/tb;
+  return {
+    prompt:"全 "+total+" 箱。A は 1 箱あたり "+ea+" J 増え、"+ta+" 秒で全て運ぶ。B は 1 箱あたり "+eb+" J 増え、"+tb+" 秒で全て運ぶ。平均の有効出力が同じになるようにしよう。",
+    axes:[{label:"A に割り当てる箱数",choices:rangeM(total+1),start:Math.floor(total/2),rail:true}],
+    action:"振り分ける",gesture:"ベルトの仕切りを動かそう。左側の箱は A、残りは B が運ぶ。",
+    aim(x,y){return y>=56&&y<=144?[0,tickM((x-30)*total/420,total)]:null;},
+    judge([n]){
+      const a=rateA(n),b=rateB(n),ok=closeM(a,b);
+      return [ok,"A は "+fmtM(a)+" W、B は "+fmtM(b)+" W。"+
+        (ok?"どちらも毎秒増える位置エネルギーが同じ。":a>b?"A の方が毎秒の仕事が大きい。少し B に回そう。":"B の方が平均出力が大きい。仕切りを少し右へ動かそう。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[n],tested){
+      const d=420/total,x=30+n*d,full=Math.max(rateA(total),rateB(0));
+      for(const y of [73,127]){L(23,y,457,y,dim,2);for(let j=0;j<=20;j++)C(30+21*j,y,3,steel,dim,1);}
+      for(let j=0;j<total;j++){
+        const u=30+j*d,c=j<n?blue:gold;
+        R(u+2,85,d-4,30,steel,c,2);
+        L(u+5,88,u+d-5,112,c,2);
+      }
+      L(x,62,x,138,ink,3);
+      P([[x,80],[x-9,61],[x+9,61]],ink,1,mint,true);
+      C(x,138,6,mint,ink,1.3);
+      for(const [side,count,p,c] of [["A",n,rateA(n),blue],["B",total-n,rateB(n),gold]]){
+        const y=side==="A"?31:170,w=tested?p/full:count/total;
+        W(64,y,side+" × "+count,c,19);
+        R(126,y-10,202,20,bg,dim);
+        if(w>0)R(126,y-10,202*w,20,c);
+        W(392,y,tested?fmtM(p)+" W":side==="A"?ta+" s":tb+" s",ink,19);
+      }
+    }
+  };
+});
 
 B("friction-thermal","粗い区間を見つけよう",
   "1 kg の木片が水平面を等速で進む。長さ 2 m、動摩擦係数 0.5 の区間が１か所だけある。出発からの発熱量を測ろう。",
@@ -433,13 +706,61 @@ R("hydroelectric-power","渇水期の発電記録",
   "１秒当たりの水量と落差の積を比べよう。",
   "効率が同じなら流量が半分でも落差を２倍にすると同じ電力を保てる。");
 
-S("wind-turbine","風車の候補地選び",
-  "風力の 38% を取り出し、空気密度は 1.2 kg/m³。各地点の表示は羽根半径 m と風速 m/s。",
-  "各地点の出力が小さい順に並べよう。",
+S("wind-turbine","離島の発電所",
+  "風車は風のエネルギーの 38% を電気に変え、空気の密度は 1.2 kg/m³ とする。測定表には羽根の半径（m）と風速（m/s）がある。",
+  "各地点での瞬間の出力を比較し、風が吹く時間も考えて発電計画を立てよう。",
   "候補地",[[0,"岬 8／12"],[1,"平野 16／6"],[2,"河口 12／10"],[3,"峠 10／8"],[4,"離島 6／14"]],
   "出力（kW）",i=>0.000228*Math.PI*[8,16,12,10,6][i]**2*[12,6,10,8,14][i]**3,
-  "半径の２乗と風速の３乗の積を比べよう。",
-  "風速が２倍なら毎秒の空気質量は２倍、単位質量の運動エネルギーは４倍。出力は８倍になる。");
+  "出力は半径の 2 乗、風速の 3 乗に比例する。kW に 1 日の運転時間を時間単位でかけると kWh になる。",
+  "強風なら出力は高くなるが、電力変換器が過負荷になる恐れもある。弱い風が長く吹く場所でも、必要な 1 日の発電量に達することがある。");
+kit.transfer("wind-turbine",3,v=>{
+  const sites=[[6,12],[8,8],[10,5]],demand=[250,400,600][v],limit=[24,55,130][v];
+  const supply=(site,r)=>{
+    const [speed,hours]=sites[site],power=.000228*Math.PI*r*r*speed**3;
+    return {power,energy:power*hours};
+  };
+  const hub=i=>80+160*i;
+  return {
+    prompt:"風車を 1 台設置する場所を選ぼう。1 日の発電量は最低 "+demand+" kWh、出力の上限は "+limit+" kW。毎日、図に示す時間だけ風が吹く。風車の効率と空気の密度は同じとする。",
+    axes:[{label:"風速と 1 日の風が吹く時間",choices:sites.map(([u,h],i)=>[i,u+" m/s · "+h+" h"])},
+      {label:"羽根の半径（m）",choices:rangeM(10,5),rail:true}],
+    action:"1 日試運転する",gesture:"風車を選び、金色の羽根の先端を動かして半径を変えよう。",
+    aim(x,y,[site]){
+      const i=tickM((x-80)/160,2);
+      const distance=Math.hypot(x-hub(i),y-68);
+      if(i!==site||y>=108||distance<7)return [0,i];
+      return [1,tickM(distance/3-5,9)];
+    },
+    judge([site,r]){
+      const {power,energy}=supply(site,r),ok=power<=limit&&energy>=demand;
+      return [ok,"電力 "+fmtM(power)+" kW、理論上の 1 日の発電量は "+fmtM(energy)+" kWh。"+
+        (ok?"出力は上限以内で、必要な電力量も確保できた。":
+          limit*sites[site][1]<demand?"風が吹く間ずっと出力が上限でも、ここでは時間が足りない。もっと長く風が吹く場所を試そう。":
+          supply(site,14).energy<demand?"羽根を最長にしても電力量が足りない。出力は風速の何乗に比例するだろう。もっと風の強い場所を試そう。":
+          power>limit?"電力変換器が過負荷だ。場所はそのままで、羽根を短くして出力を下げよう。":"出力にはまだ余裕がある。羽根を長くすると、回転して描く円の面積はどう変わるだろう。")];
+    },
+    draw({mint,gold,red,ink,dim,steel,bg,L,A,C,R,P,W},[active,r],tested){
+      P([[8,138],[68,104],[148,134],[242,109],[309,130],[418,92],[473,125],[473,142],[8,142]],steel,1.4,steel,true);
+      const {power,energy}=supply(active,r);
+      sites.forEach(([speed,hours],i)=>{
+        const x=hub(i),radius=i===active?r*3:23,c=i===active?gold:dim;
+        if(i===active)R(x-73,6,146,188,"none",tested?(power>limit||energy<demand?red:mint):c,9);
+        P([[x-6,127],[x-2,67],[x+2,67],[x+6,127]],c,1.7,bg,true);
+        C(x,68,radius,"none",steel,1.4);
+        for(let k=0;k<3;k++){
+          const angle=k*2*Math.PI/3,tip=[x+radius*Math.sin(angle),68-radius*Math.cos(angle)];
+          P([[x,68],[x+Math.cos(angle)*5+Math.sin(angle)*10,68+Math.sin(angle)*5-Math.cos(angle)*10],tip],c,2,c,true);
+          if(i===active&&!k)C(...tip,5.5,gold,ink,1.4);
+        }
+        C(x,68,5,steel,ink,1.3);
+        W(x,157,speed+" m/s",c,18);W(x,180,hours+" h",ink,18);
+      });
+      const x=hub(active);
+      R(x-55,108,110,28,bg,dim,6);
+      W(x,122,tested?fmtM(power)+" kW":r+" m",ink,18);
+    }
+  };
+});
 
 T("loop-track","頂上でレールを離れる？",
   "0.5 kg の小物体を静止から半径 0.4 m の滑らかなループ内側へ滑らせる。頂上で必要な垂直抗力を計算し、負ならその前に離れる。",
@@ -477,13 +798,51 @@ D("rotation","回転台の始動計画",
   "同じ最終角速度なら、通電時間を短くすると回転角はどうなる？",
   "最終角速度は角力積で決まり、回転角は平均角速度と時間の積。短く強いトルクなら始動中の回転角を抑えられる。");
 
-S("vertical-circle","糸の張力検査",
-  "0.2 kg の球が鉛直面内を回る。表示は半径 m と最下点の速さ m/s。どれも一周できる。",
-  "最下点の張力が小さい順に並べよう。",
+S("vertical-circle","高速度カメラのシャッター",
+  "質量 0.2 kg の球が鉛直面内で円運動する。抵抗は無視しよう。記録は順に半径（m）と最下点の速さ（m/s）を示す。全ての球が 1 周できる。",
+  "最下点の張力を手がかりに、球が上がると張力がどう変わるか考えよう。",
   "周回記録",[[0,"1 m · 8 m/s"],[1,"0.5 m · 6 m/s"],[2,"1.5 m · 9 m/s"],[3,"0.8 m · 8 m/s"],[4,"2 m · 10 m/s"]],
   "最下点の張力（N）",i=>0.2*(9.8+[8,6,9,8,10][i]**2/[1,0.5,1.5,0.8,2][i]),
-  "最下点の中心方向は上。各組の v²/r を比べよう。",
-  "張力には重力を打ち消す分と向心力の分が必要。短い糸なら低い速さでも大きな張力がかかり得る。");
+  "最下点から θ だけ回ると、球は r(1−cos θ) だけ上がる。エネルギーからそのときの速さを求め、T = mv²/r + mg cos θ で張力を求めよう。",
+  "球が高さ h だけ上がると、速さが下がり、重力の糸方向の成分も変わる。張力は最下点より 3mgh/r 小さい。半径の分だけ上がると、球の重さの 3 倍だけ張力が減る。");
+kit.transfer("vertical-circle",3,v=>{
+  const [r,speed,target]=[[.9,6.8,6.4],[1.2,8.2,8.8],[1.6,9.1,4.4]][v];
+  const tension=angle=>{
+    const c=Math.cos(radM(angle)),v2=speed**2-2*9.8*r*(1-c);
+    return .2*(v2/r+9.8*c);
+  };
+  return {
+    prompt:"半径 "+r+" m、質量 0.2 kg の球が最下点から "+speed+" m/s で右へ動き始める。上昇中に張力が "+target+" ± 0.15 N になる瞬間にシャッターを合わせよう。g = 9.8 m/s² とする。",
+    axes:[{label:"最下点からの回転角（°）",choices:rangeM(37,0,5),start:6,rail:true}],
+    action:"シャッターを切る",gesture:"円の右半分に沿って金色のシャッターを動かそう。",
+    aim(x,y){
+      if(x<93||x>274||Math.hypot(x-136,y-100)<27)return null;
+      return [0,tickM(Math.atan2(Math.max(0,x-136),y-100)*36/Math.PI,36)];
+    },
+    judge([angle]){
+      const force=tension(angle),ok=Math.abs(force-target)<=.15;
+      return [ok,"回転角 "+angle+"° のとき、張力は "+fmtM(force)+" N。"+
+        (ok?"撮影成功。最下点から重力の糸方向の成分も変化した。":force>target?"張力がまだ大きすぎる。もっと上なら球の速さは下がる。":"張力が小さすぎる。シャッターを下に動かそう。")];
+    },
+    draw({mint,gold,blue,red,ink,dim,steel,bg,L,A,C,R,P,W},[angle],tested){
+      const point=(a,h=74)=>[136+h*Math.sin(radM(a)),100+h*Math.cos(radM(a))];
+      const [x,y]=point(angle),force=tension(angle),c=Math.abs(force-target)<=.15?mint:red;
+      C(136,100,74,"none",steel,2.6);
+      P(rangeM(angle/5+1,0,5).map(a=>point(a)),tested?c:blue,3);
+      for(let j=0;j<=180;j+=15)L(...point(j,81),...point(j,j%45?86:91),dim,1.6);
+      L(136,100,136,174,dim,2,true);
+      L(136,100,x,y,ink,1.8);C(136,100,5,ink);
+      C(136,174,6,blue);A(60,174,117,174,blue,2.5);
+      R(x-13,y-11,26,22,bg,gold,4);
+      C(x,y,7,tested?c:steel,gold,1.3);
+      R(270,31,183,138,steel,dim,12);
+      W(361,59,angle+"°",gold,25);
+      R(283,83,157,43,bg,dim,6);
+      W(361,104,tested?fmtM(force)+" N":"? N",tested?c:ink,22);
+      W(361,146,r+" m",ink,18);
+    }
+  };
+});
 
 E("banked-curve","摩擦に頼らないカーブ",
   "模型が半径 40 m のカーブを 14 m/s で進む。傾きを変え、同じ速さと半径を保つのに必要な静止摩擦力を 1 kg 当たりで求めよう。",
@@ -515,13 +874,70 @@ D("kepler-orbits","彗星の観測計画",
   "軌道長半径を固定し、離心率だけを変えよう。どちらの値が変わらないだろう。",
   "同じ太陽のまわりでは周期の２乗は軌道長半径の３乗に比例する。離心率で周期を変えずに近日点距離を調整できる。");
 
-S("satellite-orbit","軌道エネルギーの順位",
-  "地球の周囲で衛星を同時に観測する。表示は地心距離 km と速さ km/s。GM＝398600 km³/s² とする。",
-  "単位質量当たりの力学的エネルギーを小さい順に並べよう。最も負の値が先頭。",
+S("satellite-orbit","もう一つの衛星観測所",
+  "地球の周りの人工衛星を同時に観測する。ラベルは地球の中心からの距離（km）と速さ（km/s）を示す。GM = 398600 km³/s²、無限遠の位置エネルギーはゼロとする。",
+  "運動エネルギーと負の重力による位置エネルギーを比べ、同じ探査機が遠くへ飛んだときの速さを予測しよう。",
   "衛星の観測",[[0,"7000 km · 10 km/s"],[1,"8000 km · 7 km/s"],[2,"10000 km · 8 km/s"],[3,"20000 km · 4 km/s"],[4,"42000 km · 3 km/s"]],
   "単位質量の力学的エネルギー（MJ/kg）",i=>[10,7,8,4,3][i]**2/2-398600/[7000,8000,10000,20000,42000][i],
-  "速さの２乗の半分から GM/r を引こう。重力の位置エネルギーの基準は無限遠。",
-  "重力の位置エネルギーは負、運動エネルギーは正。速さや高度だけでは最も強く束縛された衛星を見落とす。");
+  "単位質量あたりの力学的エネルギー v²/2 − GM/r は 2 地点で等しい。符号を確認してから次の観測所での速さを求めよう。",
+  "力学的エネルギーが負なら地球に束縛される。速さが下がっていても、力学的エネルギーがゼロ以上なら探査機は無限遠に到達できる。");
+kit.transfer("satellite-orbit",3,v=>{
+  const [speed,distance]=[[9.5,12000],[10,18000],[10.6,24000]][v],mu=398600,start=8000;
+  const energy=speed**2/2-mu/start,escape=energy>=0?1:0;
+  const arrival=Math.sqrt(2*(energy+mu/distance));
+  // Launch tangentially at periapsis. Use the physical conic to place
+  // station B and the tangent there, even on an unbound trajectory.
+  const p=(start*speed)**2/mu,e=p/start-1,angle=Math.acos((p/distance-1)/e);
+  return {
+    prompt:"地球の中心から 8000 km の地点で、探査機が "+speed+" km/s で接線方向に出発する。地球の引力だけを受けて、地球の中心から "+distance+" km の観測所 B に達したときの速さは？ 0.1 km/s 単位で求め、地球から脱出できるかを判定しよう。",
+    axes:[{label:"観測所 B での速さ（km/s）",choices:rangeM(41,5,.1),start:20,rail:true},
+      {label:"軌道",choices:[[0,"束縛される"],[1,"脱出できる"]]}],
+    action:"観測データを受信",gesture:"観測所 B の針を回し、下の閉じた軌道か開いた軌道を選ぼう。",
+    aim(x,y){
+      if(x<258)return null;
+      if(y>=140)return [1,x<365?0:1];
+      if(Math.hypot(x-365,y-116)<18)return null;
+      return [0,tickM(Math.atan2(Math.max(0,116-y),365-x)*40/Math.PI,40)];
+    },
+    judge([value,kind]){
+      const measured=value**2/2-mu/distance;
+      const match=Math.round(10*arrival)===Math.round(10*value),ok=match&&kind===escape;
+      return [ok,"出発点での単位質量あたりの力学的エネルギーは "+fmtM(energy)+" MJ/kg。"+
+        (ok?"観測所 B での速さは "+fmtM(arrival)+" km/s。飛行中、力学的エネルギーは保存された。":
+          !match?"予測から逆算すると "+fmtM(measured)+" MJ/kg。単位質量あたりの力学的エネルギーは 2 地点で等しいはずだ。":
+          "速さは合っている。無限遠に達したとすると、残る運動エネルギーは負になるかな。")];
+    },
+    draw({mint,gold,blue,ink,dim,steel,bg,L,A,C,R,P,W},[value,kind],tested){
+      const scale=87/distance,point=a=>{
+        const r=p/(1+e*Math.cos(a));
+        return [116+scale*r*Math.cos(a),143-scale*r*Math.sin(a)];
+      };
+      const [xa,ya]=point(0),[xb,yb]=point(angle),r=6371*scale;
+      C(116,143,r,steel,blue);L(116-r,143,116+r,143,blue,1);
+      P(rangeM(41).map(i=>point(angle*i/40)),dim,2.2);
+      A(xa,ya,xa,ya-3*speed,gold,2.5);C(xa,ya,4,gold);
+      W(xa+20,ya,"A",gold,18);
+      L(116,143,xb,yb,dim,1.4,true);C(xb,yb,6,mint);
+      W(xb+20,yb,"B",mint,20);
+      if(tested)A(xb,yb,xb-3*mu*Math.sin(angle)/(start*speed),yb-3*mu*(e+Math.cos(angle))/(start*speed),mint,3);
+      W(83,20,distance+" km",ink,18);
+      const hand=(u,r)=>[365-r*Math.cos(Math.PI*(u-5)/4),116-r*Math.sin(Math.PI*(u-5)/4)];
+      P(rangeM(41,5,.1).map(u=>hand(u,83)),steel,4);
+      for(const s of rangeM(9,5,.5))L(...hand(s,76),...hand(s,84),dim,1.9);
+      if(tested)C(...hand(arrival,83),6,mint);
+      L(365,116,...hand(value,71),gold,3);C(...hand(value,71),6,gold);C(365,116,5,ink);
+      W(365,16,value+" km/s",gold,19);
+      W(266,116,"5",ink,18);W(464,116,"9",ink,18);
+      for(let i=0;i<2;i++){
+        const cx=314+102*i,c=i===kind?gold:dim;
+        R(cx-45,141,90,49,bg,c,7);C(cx-8,165,5,blue);
+        const arc=i?rangeM(25).map(j=>[cx-20+49*((j-12)/12)**2,165+1.3*(j-12)]):
+          rangeM(37).map(j=>[cx+28*Math.cos(j*Math.PI/18),165+14*Math.sin(j*Math.PI/18)]);
+        P(arc,c,2.2);
+      }
+    }
+  };
+});
 
 T("conical-pendulum","回転傘の開き始め",
   "糸の長さは 0.8 m。角速度を変え、ゼロでない定常円錐角をとれないときは鉛直の 0° を表示する。",
@@ -530,4 +946,4 @@ T("conical-pendulum","回転傘の開き始め",
   "定常な円運動には、鉛直方向の高さ g/ω² を取れる長さの糸が必要だ。",
   "ω²L が g を超えると、鉛直方向の高さが糸より短くなり、半径ゼロでない円運動が可能になる。");
 
-})(window.ProbeLab.register);
+})(window.ProbeLab);

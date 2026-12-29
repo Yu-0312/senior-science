@@ -44,6 +44,7 @@ function loadCurriculum() {
 
   const files = [
     "js/site-config.js",
+    "js/missions/instruments.js",
     "js/curriculum.js",
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -64,6 +65,7 @@ function loadCurriculum() {
     curriculum: sandbox.window.PhysicsLabCurriculum,
     site: sandbox.window.PhysicsLabSite || {},
     qbank: sandbox.window.PhysicsLabQuestionBank || {},
+    instruments: sandbox.window.PhysicsLabVolumes || new Map(),
     scenes: loadScenes()
   };
 }
@@ -147,16 +149,19 @@ ${(o.css || []).map(f => `<link rel="stylesheet" href="${o.base}${f}?v=${o.build
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
+${o.catalog ? '<script defer src="js/catalog-filter.js?v=' + o.build + '"></script>\n' : ""}
+${o.sheet ? '<script defer src="../js/sheet.js?v=' + o.build + '"></script>\n' : ""}
 ${o.jsonLd ? '<script type="application/ld+json">' + JSON.stringify(o.jsonLd) + "</script>\n" : ""}</head>
 <body class="static-page">
 <header class="license-topbar">
-  <a class="license-home" href="${o.base}index.html"><span class="license-home-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 10.8h18.4M4.4 10.8v1.6h15.2v-1.6M5.8 12.4v6.8M18.2 12.4v6.8M5.8 16h12.4M10.1 10.8V8.1l-1.75 2.7M11.7 10.8V8.1M9.65 8.1h1.2M14.2 10.8V9h3.2v1.8"/></svg></span>物理實驗室</a>
+  <a class="license-home" href="${o.base}index.html"><img class="license-home-mark" src="${o.base}icons/icon.svg?v=${o.build}" width="30" height="30" alt="">物理實驗室</a>
   <div class="license-topbar-actions">
     <a class="license-toplink" href="${o.base}experiments.html">全部實驗</a>
+    <a class="license-toplink" href="${o.base}missions.html">立體實作</a>
     <a class="license-toplink" href="${o.base}licensing.html">授權</a>
   </div>
 </header>
-<main class="license-page">
+<main class="license-page${o.catalog ? ' all-experiments' : o.sheet ? ' sheet-page' : ''}">
 ${subscripts(o.body)}
 </main>
 </body>
@@ -167,6 +172,11 @@ ${subscripts(o.body)}
 /* ---------------------------------------------------------------------------
    單一實驗頁
    --------------------------------------------------------------------------- */
+function imageOf(exp, site, base = "") {
+  if (!site.instruments.has(exp.id)) return "";
+  const src = base + (zh ? "" : "../") + "icons/benches/" + encodeURIComponent(exp.id) + ".webp?v=" + site.build;
+  return `<img class="index-art" src="${src}" width="640" height="320" alt="" loading="${base?"eager":"lazy"}" decoding="async">`;
+}
 function experimentPage(exp, mod, moduleIndex, site, prev, next, scene, scope) {
   const description = (exp.concept || "").slice(0, 150);
   const canonical = site.siteUrl + "p/" + exp.id + ".html";
@@ -190,7 +200,13 @@ ${scene.views.filter(v => v.say).map(v => `      <li><strong>${escapeHtml(v.labe
   </section>
 `;
 
-  const body = `  <p class="license-kicker">模組${escapeHtml(mod.no)} · ${escapeHtml(mod.title)}</p>
+  const art = imageOf(exp, site, "../");
+  const portrait = !art ? "" : `<a class="instrument-cover" href="../missions.html?view=3d#${escapeHtml(exp.id)}/studio">
+    ${art}
+    <span>${escapeHtml(site.instruments.get(exp.id))}</span><b>${"立體實作 ↗"}</b>
+  </a>`;
+  const body = `  <div class="experiment-intro"><div>
+  <p class="license-kicker">模組${escapeHtml(mod.no)} · ${escapeHtml(mod.title)}</p>
   <h1>${escapeHtml(exp.title)}</h1>
   <p class="license-lead">${escapeHtml(exp.concept)}</p>
   <div class="license-meta">
@@ -198,6 +214,12 @@ ${scene.views.filter(v => v.say).map(v => `      <li><strong>${escapeHtml(v.labe
     <span>互動模擬</span>${scene ? "\n    <span>立體器材</span>" : ""}
     <span>繁體中文</span>
   </div>
+  <div class="experiment-links">
+    <a class="static-cta" href="${escapeHtml(appUrl)}">${"開始自學"}</a>
+    <a href="${escapeHtml(appUrl)}?teach=1">${"教師演示"}</a>
+    <a href="../duo/index.html#${escapeHtml(exp.id)}">${"關卡挑戰"}</a>
+  </div>
+  </div>${portrait}</div>
 
   <section class="license-section">
     <h2>會用到的公式</h2>
@@ -216,7 +238,7 @@ ${solid}
     <p>這個實驗有可以直接操作的模擬：調參數、用碼錶和量角器量測、記錄資料，並自動作圖求出物理量。</p>
     <div class="license-cta">
       <a class="static-cta" href="${escapeHtml(appUrl)}">開啟「${escapeHtml(exp.title)}」互動模擬</a>
-      <a href="worksheet-${escapeHtml(exp.id)}.html">列印學習單</a>
+      <a href="worksheet-${escapeHtml(exp.id)}.html">互動學習單</a>
     </div>
   </section>
 
@@ -322,7 +344,21 @@ function worksheetPage(exp, mod, site, qbank, qr) {
     ${qs.map((q, i) => `<p><b>第 ${i + 6} 題</b>　${"ABCD"[q.correct]}。${say(q.answer)}</p>`).join("\n    ")}
   </details>`;
 
-  const body = `  <div class="worksheet">
+  const body = `  <aside class="sheet-bench" data-experiment="${say(exp.id)}" data-x="${say(d?.x)}" data-y="${say(d?.y)}" data-xu="${say(d?.xu)}" data-yu="${say(d?.yu)}">
+    <div class="sheet-preview">${imageOf(exp, site, "../")}</div>
+    <div class="sheet-resource">
+      <div class="sheet-label"><span>實驗記錄</span><b class="sheet-count"></b></div>
+      <p class="sheet-help">${d ? "先預測，再用實驗台逐筆量測。也可以直接在表格填入自己的讀數。" : "自己決定改變的條件，把觀察寫進表格。"}</p>
+      <a class="sheet-primary" href="../index.html#${say(exp.id)}?step=try" target="_blank" rel="noopener">開啟實驗台</a>
+      <div class="sheet-tools">
+        <a href="#data">記錄表</a>
+        <a href="#plot">看圖表</a>
+        <button type="button" onclick="window.print()">列印</button>
+      </div>
+      <span class="sheet-storage" role="status"></span>
+    </div>
+  </aside>
+  <div class="worksheet">
     <div class="sheet-front">
     <div class="worksheet-head">
       <div>
@@ -336,11 +372,11 @@ function worksheetPage(exp, mod, site, qbank, qr) {
     <section class="sheet-block">
       <h2><span class="sheet-num">1</span>先猜</h2>
 ${d ? `      <p>把「${say(d.x)}」從 ${say(amount(first[0], d.xu))} 調到 ${say(amount(last[0], d.xu))}，其他都不動，「${say(d.y)}」會怎麼變？</p>
-      ${pickOne(["變大", "變小", "先變大再變小", "幾乎不變"])}
+      ${pickOne(["變大", "變小", "先變大再變小", "先變小再變大", "幾乎不變"])}
       <p class="sheet-small">我這樣想，是因為</p>${lines(1)}` : `      <p>還沒打開實驗之前，先寫下你覺得會看到什麼。</p>${lines(2)}`}
     </section>
 
-    <section class="sheet-block">
+    <section class="sheet-block" id="data">
       <h2><span class="sheet-num">2</span>動手量</h2>
 ${d ? `      <p>只動「${say(d.x)}」，照左邊的值一個一個調，把畫面上的「${say(d.y)}」抄下來。${keep ? "其他維持一打開的樣子：" + say(keep) + "。" : ""}</p>` : `      <p>一次只改一個量，其他維持一打開的樣子。先寫下你要改的量、要看的量和單位。</p>`}
       <div class="worksheet-table-wrap">
@@ -353,7 +389,7 @@ ${rows}
       </div>
     </section>
 
-    <section class="sheet-block is-plot">
+    <section class="sheet-block is-plot" id="plot">
       <h2><span class="sheet-num">3</span>畫圖</h2>
       <p>${d ? "縱軸的刻度自己訂，讓點散開到大半張格子。" : "橫軸放改變的量，縱軸放量到的量，刻度自己訂。"}如果連起來是彎的，試試把其中一個量平方、開根號或取倒數，寫在表格第三欄再畫一次。</p>
       ${plotSvg(d)}
@@ -392,7 +428,7 @@ ${questions}
     title: exp.title + " 學習單｜物理實驗室",
     description: "可列印的「" + exp.title + "」學習單，正反兩面 A4：" + (d ? "量「" + d.x + "」和「" + d.y + "」的關係，" : "") + "有記錄表、作圖格子、題目和老師用的答案。",
     canonical: site.siteUrl + "p/worksheet-" + exp.id + ".html",
-    base: "../", build: site.build, css: ["css/formula.css", "css/sheet.css"],
+    base: "../", build: site.build, css: ["css/formula.css", "css/sheet.css"], sheet: true,
     body
   });
 }
@@ -400,32 +436,54 @@ ${questions}
 /* ---------------------------------------------------------------------------
    總索引頁
    --------------------------------------------------------------------------- */
-function indexPage(modules, site, total, scenes) {
+function indexPage(modules, site, total) {
+  let number = 0;
   const sections = modules.map(mod => {
-    const items = mod.experiments.map(exp =>
-      `      <li><a href="p/${escapeHtml(exp.id)}.html">${escapeHtml(exp.title)}${scenes[exp.id] ? ' <em class="tag-3d">立體</em>' : ""}</a><span>${escapeHtml((exp.concept || "").slice(0, 60))}…</span></li>`
-    ).join("\n");
-    return `  <section class="license-section">
+    const items = mod.experiments.map(exp => {
+      const id=escapeHtml(exp.id), art=imageOf(exp,site);
+      const copy=site.instruments.get(exp.id) || (exp.concept || "").slice(0, 74);
+      const code=String(++number).padStart(3,"0");
+      return `      <li data-id="${id}" data-no="${code}">
+        <a class="experiment-entry" href="p/${id}.html">
+          ${art}
+          <div><b>${code}</b><strong>${escapeHtml(exp.title)}</strong></div>
+          <span>${escapeHtml(copy)}</span>
+        </a>
+        <div class="entry-actions">
+          <a href="index.html#${id}">${"開始自學"}</a>
+          ${art?`<a href="missions.html?view=3d#${id}/studio">${"立體實作 ↗"}</a>`:""}
+        </div>
+      </li>`;
+    }).join("\n");
+    return `  <section class="license-section catalog-unit" data-unit="${escapeHtml(mod.id)}">
     <h2>模組${escapeHtml(mod.no)}　${escapeHtml(mod.title)}<small>（${mod.experiments.length} 個實驗）</small></h2>
     <ul class="static-list">
 ${items}
     </ul>
   </section>`;
   }).join("\n");
-
+  const prompt="搜尋名稱、器材或編號";
+  const units=modules.map(mod=>`<option value="${escapeHtml(mod.id)}">${escapeHtml(mod.no+" · "+mod.title)}</option>`).join("");
   const body = `  <p class="license-kicker">全部實驗一覽</p>
   <h1>${total} 個互動物理實驗</h1>
-  <p class="license-lead">從國中自然銜接到高中 108 課綱，每個實驗都有可以操作的模擬、可以拖曳的量測工具和可以印的學習單。全部免費、繁體中文原創。</p>
+  <p class="license-lead">${"點圖讀實驗說明，或直接進入自學與立體實作。"}</p>
+  <div id="catalog-filter" hidden>
+    <input type="search" aria-label="${prompt}" placeholder="${prompt}">
+    <select aria-label="${"全部單元"}"><option value="">${"全部單元"}</option>${units}</select>
+    <button type="button">${"清除篩選"}</button>
+    <span role="status"></span>
+  </div>
 ${sections}`;
 
   return layout(site, {
     title: "全部實驗一覽｜物理實驗室 · 台灣中學互動物理",
     description: total + " 個對齊 108 課綱的互動物理模擬，涵蓋運動學、力學、波動、光學、電磁與近代物理，全部免費使用。",
     canonical: site.siteUrl + "experiments.html",
-    base: "", build: site.build,
+    base: "", build: site.build, catalog: true,
     body
   });
 }
+
 
 /* ---------------------------------------------------------------------------
    正式網址的判定
@@ -459,15 +517,24 @@ function resolveSiteUrl(site) {
    主流程
    --------------------------------------------------------------------------- */
 function main() {
-  const { curriculum, site, qbank, scenes } = loadCurriculum();
+  const { curriculum, site, qbank, scenes, instruments } = loadCurriculum();
   if (!curriculum || !Array.isArray(curriculum.modules)) {
     console.error("找不到課程資料，請確認 js/curriculum.js 是否正常。");
     process.exit(1);
   }
   const siteUrl = resolveSiteUrl(site);
   OG_IMAGE = siteUrl + "icons/og-card.png";
-  const conf = { siteUrl, build: site.build || "dev" };
+  const conf = { siteUrl, build: site.build || "dev", instruments };
   const qr = require(path.join(ROOT, "js/qr.js"));
+  // The worker is also evaluated outside a Window. Keep it self-contained
+  // with a stable list of the pictures included in "Download all".
+  const worker = path.join(ROOT, "sw.js");
+  const ids = [...instruments.keys()].sort();
+  if (fs.existsSync(worker)) {
+    const src = fs.readFileSync(worker,"utf8");
+    const next = src.replace(/const BENCH_IDS = \[[^;]*\];/, "const BENCH_IDS = " + JSON.stringify(ids) + ";");
+    if (next !== src) fs.writeFileSync(worker,next);
+  }
 
   /*
    * 不整個刪掉重建：直接覆寫。
@@ -496,8 +563,22 @@ function main() {
 
   const stale = [...before].filter(f => !written.has(f));
 
+  // Keep the 452 printable and reading pages available offline in 15
+  // requests. The same sort and batch size are used in the service worker.
+  const batchSize = 16;
+  for (let i = 0; i < ids.length; i += batchSize) {
+    const pages = {};
+    for (const id of ids.slice(i, i + batchSize)) {
+      for (const file of [id + ".html", "worksheet-" + id + ".html"]) {
+        if (!written.has(file)) throw Error("Missing offline file " + file);
+        pages[file] = fs.readFileSync(path.join(OUT_DIR, file), "utf8");
+      }
+    }
+    fs.writeFileSync(path.join(OUT_DIR, "reading-" + i / batchSize + ".json"), JSON.stringify(pages, null, 1) + "\n");
+  }
+
   fs.writeFileSync(path.join(ROOT, "experiments.html"),
-    indexPage(curriculum.modules, conf, flat.length, scenes), "utf8");
+    indexPage(curriculum.modules, conf, flat.length), "utf8");
 
   /* sitemap */
   const urls = [

@@ -285,7 +285,7 @@
     const twin = r => r.exponent != null && Math.abs(r.exponent - 1) < 0.01 && word(r.slider.label).length > 2 && word(r.readout.label).endsWith(word(r.slider.label));
     // 抄滑桿、而且別的滑桿都動不了的讀數是設定值，不是結果：拿別的滑桿去比，只會得到「屏蔽厚度和外加場強沒有關係」這種廢話
     const settings = new Set(relations.filter(r => twin(r) || (same(r) && relations.every(q => q === r || q.readout !== r.readout || q.direction === "flat"))).map(r => r.readout));
-    const useful = relations.filter(r => !same(r) && !settings.has(r.readout));
+    const useful = relations.filter(r => !r.readout.setting && !same(r) && !settings.has(r.readout));
     if (!useful.length) return null;
 
     /*
@@ -408,7 +408,7 @@
     question.textContent = own ? own.q : "把「" + r.slider.label + "」從 " +
       fmtValue(r.from, r.slider.digits) + " 調到 " + fmtValue(r.to, r.slider.digits) +
       PL.unitText(r.slider.unit) +
-      "，這時「" + r.readout.label + "」會怎麼變？";
+      "，這時「" + PL.quantity(r.readout.label) + "」會怎麼變？";
 
     const options = own ? own.a.map((text, i) => ({ key: "a" + i, text })) : [
       { key: "up", text: "變大" },
@@ -533,37 +533,145 @@
   }
 
   /* ---------------- 2. 可驗證的挑戰任務 ---------------- */
-  function buildChallenge(context, insight) {
-    const r = insight.primary;
-    if (!r) return null;
-
-    const unit = PL.unitText(r.readout.unit);
-    const reading = () => (r.readout.number != null ? r.readout.number : numeric(r.readout.value)), start = reading();
-    const pick = context.modes ? context.modes.pick() : "";
-    let target, describe, test;
-
-    if (r.direction === "peak") {
-      // 非單調：找極大值最有意思。一打開就在最大值的（磁力的夾角預設 90°）沒得找，不出
-      target = r.max;
-      if (start >= target * 0.97) return null;
-      describe = pick + "調整「" + r.slider.label + "」，讓「" + r.readout.label + "」達到最大值（約 " +
-        fmtValue(target) + unit + "）";
-      test = value => value >= target * 0.97;
-    } else if (r.direction === "flat" || r.direction === "clamped") {
-      return null;                       // 沒有可達成的目標
-    } else {
-      // 取行程中段附近的一個「好看的數字」當目標，避免剛好落在滑桿兩端
-      const lo = Math.min(r.first, r.last), hi = Math.max(r.first, r.last);
-      const nice = k => {
-        const raw = lo + (hi - lo) * k, mag = Math.pow(10, Math.floor(Math.log10(Math.abs(raw) || 1)) - 1), t = Math.round(raw / mag) * mag;
-        return t <= lo || t >= hi ? raw : t;
-      };
-      target = nice(0.62);
-      if (Math.abs(start - target) <= Math.abs(target) * 0.05) target = nice(0.35);      // 預設值剛好就是答案，換一個
-      describe = pick + "調整「" + r.slider.label + "」，讓「" + r.readout.label + "」達到 " +
-        fmtValue(target) + unit + "（容差 ±3%）";
-      test = value => Math.abs(value - target) <= Math.abs(target) * 0.03;
+  // Pick an actual stop. A nice-looking interpolation can fall between
+  // two legal ticks or across a discontinuity. Recheck at the original
+  // settings: a coupled input may otherwise quietly move another control.
+  function taskFor(context, api, r) {
+    if (!r || !["up", "down", "peak"].includes(r.direction)) return null;
+    const s = r.slider, scales = context.sliders, before = scales.map(q => q.read());
+    const read = () => r.readout.number ?? numeric(r.readout.value);
+    const x0 = s.read(), y0 = read(), span = r.to - r.from;
+    const accepts = (v, t) => Number.isFinite(v) && Math.abs(v - t) <= Math.abs(t) * .03;
+    const fixed = () => scales.every((q, i) => q === s || q.read() === before[i]);
+    const options = new Set([.62,.34,.79,.18].map(f => r.from + span * f).concat(r.xs));
+    const stops = [];
+    try {
+      for (const value of options) {
+        if (!fixed()) restoreSliders(scales, before, api.rerender);
+        s.write(value);
+        api.rerender();
+        const x = s.read(), y = read();
+        if (!fixed() || !Number.isFinite(y) || accepts(y0, Number(y.toPrecision(3))) || x === x0 || stops.some(v => v.x === x)) continue;
+        const dx = Math.abs(x - x0) / span;
+        // Use local contrast for logarithmic and inverse-square scales.
+        // Normalising by the full output range would favour their end stops.
+        const dy = Math.abs(y - y0) / Math.max(Math.abs(y), Math.abs(y0));
+        const edge = x === r.from || x === r.to;
+        const score = (dx < .17 ? .9 : 0) + (dy < .13 ? .6 : 0) +
+          (edge ? 1.3 : 0) + (x === 0 || y === 0 ? .7 : 0) +
+          Math.abs((x - r.from) / span - .55) - .35 * Math.min(dx, .5);
+        stops.push({ x, y, score });
+      }
+    } finally {
+      restoreSliders(scales, before, api.rerender);
     }
+    const best = stops.sort((a,b) => a.score - b.score)[0];
+    if (!best) return null;
+    // Match the printed goal, keeping enough significant figures even for
+    // small voltages. A zero goal is only used for an exact zero reading.
+    const target = Number(best.y.toPrecision(3));
+    return { x: best.x, target, read, test: value => accepts(value, target) };
+  }
+
+  // A fixed, linear scale of the measured quantity. Fit the first visible
+  // reading and the goal, never the probe's extrema or the solution setting.
+  // Leave some room at the ends, except when the axis begins or ends at 0.
+  function goalAxis(target, first) {
+    const tolerance = Math.abs(target) * .03;
+    const low = Math.min(first, target - tolerance), high = Math.max(first, target + tolerance);
+    const raw = Math.max((high - low) / 8, tolerance) || .2;
+    const power = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 4, 5, 10].find(n => n * power >= raw) * power;
+    let start = Math.round((low / 2 + high / 2) / step) - 5;
+    if (low >= 0 && high > 0) start = Math.max(start, 0);
+    if (high <= 0 && low < 0) start = Math.min(start, -10);
+    const tick = i => Number(((start + i) * step).toPrecision(12));
+    const left = tick(0), right = tick(10);
+    if (!Number.isFinite(right - left) || right <= left) return null;
+    return { ticks: [left, tick(5), right], tolerance,
+      position: value => 100 * ((value - left) / (right - left)) };
+  }
+
+  function goalScale(panel, target, unit, format) {
+    const meter = el("div", "sim-goal-scale", panel);
+    meter.setAttribute("role", "img");
+    const track = el("div", "sim-goal-track", meter);
+    for (let i = 0; i <= 10; i++) el("span", "sim-goal-tick", track);
+    const zone = el("span", "sim-goal-zone", track);
+    const pin = el("span", "sim-goal-pin", track);
+    const labels = el("div", "sim-goal-labels", meter);
+    const ticks = [0, 5, 10].map(() => el("span", null, labels));
+    let axis = null, settle = 0;
+    meter.hidden = true;
+    const amount = v => format(v) + unit;
+    function paint(measured) {
+      if (!Number.isFinite(measured)) {
+        if (meter.hidden) return;
+        meter.hidden = true;
+        meter.removeAttribute("aria-label");
+        axis = null;
+        return;
+      }
+      if (!axis) {
+        axis = goalAxis(target, measured);
+        if (!axis) return;
+        ticks.forEach((node, i) => { node.textContent = amount(axis.ticks[i]); });
+        zone.style.left = axis.position(target - axis.tolerance) + "%";
+        zone.style.width = (axis.position(target + axis.tolerance) - axis.position(target - axis.tolerance)) + "%";
+        zone.classList.toggle("is-exact", !axis.tolerance);
+      }
+      const p = axis.position(measured), below = measured < axis.ticks[0], above = measured > axis.ticks[2];
+      pin.style.left = Math.max(0, Math.min(100, p)) + "%";
+      pin.classList.toggle("is-low", below);
+      pin.classList.toggle("is-high", above);
+      const caption = "量尺 " + amount(axis.ticks[0]) + " ～ " + amount(axis.ticks[2]) +
+        "，目標值 " + amount(target) + (axis.tolerance ? "，容差 ±3%" : "") +
+        "，實測值 " + amount(measured) + (below || above ? "（超出量尺）" : "");
+      meter.setAttribute("aria-label", caption);
+      meter.hidden = false;
+    }
+    // Continuous slider input, including a drag on the apparatus, is one
+    // observation. Don't give the learner a cursor to chase while sweeping.
+    function moving() {
+      pin.hidden = true;
+      clearTimeout(settle);
+      settle = setTimeout(() => { pin.hidden = false; }, 200);
+    }
+    return { paint, moving, stop: () => clearTimeout(settle) };
+  }
+
+  function buildChallenge(context, insight) {
+    const r = insight.primary, task = insight.task;
+    if (!r || !task) return null;
+    const {x, target, read: reading, test} = task, slider = r.slider;
+    const unit = PL.unitText(r.readout.unit);
+    const pick = context.modes ? context.modes.pick() : "";
+    // Round the pair before subtracting, so a student can check the gap
+    // from the screen. Near a tolerance edge keep the extra digits needed
+    // to tell which side of that edge the measurement belongs to.
+    const shown = v => {
+      const accept = test(v);
+      for (let digits = 3; digits <= 15; digits++) {
+        const n = Number(v.toPrecision(digits));
+        if (test(n) === accept) return n;
+      }
+      return v;
+    };
+    const format = v => {
+      const a = Math.abs(v);
+      if (!a) return "0";
+      const digits = Math.max(3, v.toExponential().split("e")[0].replace(/[-.]/g,"").length);
+      return (a >= 1e5 || a < 1e-3 ? PL.sci(v,digits-1) : String(v)).replace(/^-/, "−");
+    };
+    const describe = pick + "只調整「" + slider.label + "」，讓「" + r.readout.label +
+      (target === 0 ? "」歸零。" : "」達到 " + format(target) + unit + "（容差 ±3%）");
+    // A circuit diagram and the physical view show the same experiment.
+    // Keep display choices when restoring the actual conditions.
+    const scales = context.sliders, settings = (context.states || []).filter(q => !q.viewOnly);
+    const before = scales.map(q => q.read());
+    const base = new Map(settings.map(q => [q, q.get()]));
+    const different = () => scales.find((q, i) => q !== slider && q.read() !== before[i]);
+    const changed = () => !!different() || settings.some(q => q.kind !== "number" && q.get() !== base.get(q));
 
     const storeKey = "pl-challenge-" + context.id;
     let cleared = false;
@@ -579,83 +687,155 @@
     const text = el("p", "sim-challenge-text", panel);
     text.textContent = describe;
 
-    const meter = el("div", "sim-challenge-meter", panel);
-    const meterFill = el("div", "sim-challenge-fill", meter);
+    const bench = el("div", "sim-goal", panel);
+    bench.classList.toggle("is-exact", target === 0);
+    const metric = label => {
+      const group = el("div", "sim-goal-data", bench);
+      el("span", null, group).textContent = label;
+      return el("b", null, group);
+    };
+    metric("目標").textContent = format(target) + unit;
+    const current = metric("實測"), delta = metric("相差");
+    const scale = goalScale(panel, target, unit, format);
     const live = el("p", "sim-challenge-live", panel);
-    live.setAttribute("aria-live", "polite");
+    live.setAttribute("role", "status");
+    const restore = el("button", "sim-goal-reset", panel);
+    restore.type = "button";
+    restore.textContent = "套用本題起始設定";
 
-    /*
-     * 分層提示：卡住時先給方向，再給操作，最後才揭曉數值。
-     * 直接把答案貼出來，學生就不會自己動手找了。
-     */
     const hintBtn = el("button", "sim-hint-btn", panel);
     hintBtn.type = "button";
     hintBtn.textContent = "卡住了？看提示";
     hintBtn.setAttribute("aria-expanded", "false");
     const hintBody = el("div", "sim-hint-body", panel);
     hintBody.hidden = true;
-    let hintLevel = 0;
-    const hints = [
-      "先只動「" + r.slider.label + "」這一根，其他滑桿先不要碰（控制變因）。",
-      "往" + (r.direction === "up" ? "大" : r.direction === "peak" ? "中間偏大" : "小") +
-        "的方向推「" + r.slider.label + "」，盯著「" + r.readout.label + "」的讀數。",
-      "目標大約是 " + fmtValue(target) + unit + "。目前讀數見上方；差太多就繼續微調。"
-    ];
+    const lines = [], name = "「" + slider.label + "」";
+    function hints(match) {
+      if (!lines.length) return;
+      const gap = x - slider.read();
+      const tips = [
+        "只動" + name + "，每次調一小格，比較前後差距。",
+        match ? "讀數已落在目標範圍內。" : gap > 0 ? "把" + name + "調大，觀察差距。" : gap < 0 ?
+          "把" + name + "調小，觀察差距。" : "檢查其他條件，再量一次。",
+        "試試" + name + " = " + fmtValue(x, slider.digits) + PL.unitText(slider.unit) + "，再核對讀數。"
+      ];
+      lines.forEach((line,i) => {
+        const value = "提示 " + (i+1) + "：" + tips[i];
+        if (line.textContent !== value) line.textContent = value;
+      });
+    }
     hintBtn.addEventListener("click", () => {
-      if (hintLevel >= hints.length) return;
-      const line = el("p", "sim-hint-line", hintBody);
-      line.textContent = "提示 " + (hintLevel + 1) + "：" + hints[hintLevel];
+      if (lines.length === 3) return;
+      lines.push(el("p", "sim-hint-line", hintBody));
       hintBody.hidden = false;
       hintBtn.setAttribute("aria-expanded", "true");
-      hintLevel += 1;
-      if (hintLevel >= hints.length) {
-        hintBtn.textContent = "提示已全部展開";
-        hintBtn.disabled = true;
-      } else {
-        hintBtn.textContent = "再給下一層提示（" + hintLevel + "/" + hints.length + "）";
-      }
+      hintBtn.disabled = lines.length === 3;
+      hintBtn.textContent = hintBtn.disabled ? "提示已全部展開" : "再給下一層提示（" + lines.length + "/3）";
+      update();
     });
-    if (cleared) hintBtn.hidden = true;
 
-    /*
-     * 停在目標上才算達成，滑過去不算。以前滑桿從頭拉到尾，中間經過目標的那一瞬間就寫成「已達成」，
-     * 學生還沒看到題目就解完了。自學版的四步裡，走到「練習」才開始判定。
-     */
-    let hold = 0;
-    const armed = () => !context.root.classList.contains("is-path") || context.root.dataset.step === "use";
+    // A result belongs to the visible task and to a change the learner
+    // made here. Entering with a good reading, a tour, or restoring a row
+    // cannot count. Moving off the target cancels the entire dwell.
+    let hold = 0, attempted = false, last = slider.read(), frame = 0, disposed = false;
+    const busy = () => PL.probing || context.applyingLink || context.tourInput ||
+      context.root.classList.contains("is-touring") || context.root.classList.contains("is-exam");
+    const visible = () => !disposed && panel.isConnected !== false && !panel.classList.contains("is-off") &&
+      (!context.root.classList.contains("is-path") || context.root.dataset.step === "use");
+    const cancel = () => { clearTimeout(hold); hold = 0; };
     function clear() {
-      if (cleared || !test(reading()) || !armed()) return;
+      hold = 0;
+      if (cleared || !attempted || busy() || !visible() || changed() || last !== slider.read() || !test(reading())) return;
       cleared = true;
       panel.classList.add("is-cleared");
       state.textContent = "已達成";
       try { localStorage.setItem(storeKey, JSON.stringify(true)); } catch (e) {}
+      update();
       panel.dispatchEvent(new Event("pl-cleared"));
     }
-    if (context.dispose) context.dispose(() => clearTimeout(hold));
+    let drawn = "";
     function update() {
-      const value = reading();
-      if (value == null) { live.textContent = "目前讀數：—"; return; }
-      const ok = test(value);
-      live.textContent = "目前「" + r.readout.label + "」= " + fmtValue(value) + unit +
-        (ok ? "　✓ 達成" : "");
-      panel.classList.toggle("is-hit", ok);
-      // 進度條：離目標越近越滿
-      let ratio = 0;
-      if (r.direction === "peak") ratio = Math.max(0, Math.min(1, value / (r.max || 1)));
-      else {
-        const err = Math.abs(value - target) / (Math.abs(target) || 1);
-        ratio = Math.max(0, Math.min(1, 1 - err / 0.6));
+      const away = changed(), value = reading(), active = visible();
+      if (!active || away || busy() || last !== slider.read()) {
+        attempted = false;
+        last = slider.read();
       }
-      meterFill.style.width = (ratio * 100).toFixed(1) + "%";
-      // 播放中每 0.2 秒會再判定一次，不能每次都重新計時；離開目標才歸零
-      if (!ok || cleared || !armed()) { clearTimeout(hold); hold = 0; }
-      else if (!hold) hold = setTimeout(() => { hold = 0; clear(); }, 500);
+      if (!active) { drawn = ""; cancel(); scale.paint(null); return; }
+      const altered = away && different();
+      const token = [last,value,altered?.label,altered && altered.read(),away,busy(),attempted,cleared,lines.length].join("|");
+      if (drawn === token) return;
+      drawn = token;
+      const valid = Number.isFinite(value), match = test(value), ok = match && !away && (cleared || attempted);
+      const measured = valid ? shown(value) : 0;
+      current.textContent = valid ? format(measured) + unit : "—";
+      delta.textContent = valid && !away ? format(Number(Math.abs(measured-target).toPrecision(4))) + unit : "—";
+      // A handoff from the cover or a shared link can legitimately start
+      // elsewhere. Keep that setup until the student opts into this task.
+      const matchSetup = () => {
+        if (!altered || altered.named) return "本題使用另一組設定。準備好再切換。";
+        const display = n => PL.fmt(n, altered.digits) + PL.unitText(altered.unit);
+        return altered.label + " " + display(altered.read()) + " → " +
+          display(before[scales.indexOf(altered)]) + "（本題固定值）";
+      };
+      const message = away ? matchSetup() :
+        !valid ? "目前沒有有效讀數，試試其他刻度。" :
+        match ? cleared ? "✓ 已達成" : attempted ? "已進入範圍，停留半秒。" : "已在範圍內，請移開再調回來。" :
+        value > target ? "讀數高於目標" : "讀數低於目標";
+      if (live.textContent !== message) live.textContent = message;
+      restore.hidden = !away;
+      hintBtn.hidden = away || cleared;
+      hintBody.hidden = away || !lines.length;
+      if (!away) hints(match);
+      panel.classList.toggle("is-hit", !!ok);
+      scale.paint(valid && !away && !busy() ? measured : null);
+      if (!ok || cleared || !active || busy()) cancel();
+      else if (!hold) hold = setTimeout(clear, 500);
     }
-
-    // 學生每次動滑桿就重新判定。讀數要等這一次重繪完才會更新，馬上讀會讀到上一格的舊值：停在目標上卻說還沒到
-    const soon = () => requestAnimationFrame(() => setTimeout(update, 0));
-    context.sliders.forEach(s => s.el.addEventListener("input", soon));
+    restore.addEventListener("click", () => {
+      cancel();
+      attempted = false;
+      const previous = context.applyingLink;
+      context.applyingLink = true;
+      try {
+        PL._hooks.restoreStates(settings, base);
+        if (different()) PL._hooks.restoreStates(settings, base);
+      } finally { context.applyingLink = previous; }
+      context.api?.rerender?.();
+      update();
+      const knob = slider.el;
+      (knob.tagName === "INPUT" ? knob : knob.closest(".ctrl-stepper")?.querySelector("input,button"))?.focus();
+    });
+    function onInput(event) {
+      if (PL.probing || disposed) return;
+      if (panel.contains(event.target) || event.target.closest?.(".practice-item, .sim-observe-card")) return;
+      const v = slider.read(), mine = event.target === slider.el;
+      if (!visible() || busy() || changed() || (!mine && v !== last)) {
+        attempted = false;
+        cancel();
+      } else if (mine && v !== last) {
+        attempted = true;
+        scale.moving();
+        cancel();
+      }
+      last = v;
+      drawn = "";
+      if (!visible()) return;
+      // Let the instrument finish painting before reading it.
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!disposed) { context.api?.rerender?.(); update(); }
+      });
+    }
+    const opts = context.signal ? { signal: context.signal } : false;
+    context.root.addEventListener("input", onInput, opts);
+    context.root.addEventListener("change", onInput, opts);
     panel._labUpdate = update;
+    if (context.dispose) context.dispose(() => {
+      disposed = true;
+      cancel();
+      scale.stop();
+      if (frame) cancelAnimationFrame(frame);
+    });
     update();
     return panel;
   }
@@ -911,12 +1091,11 @@
      這裡用探測結果挑出「值得一看的操作點」，每一個都對應一個具體問題：
 
        主要變因拉到兩端 → 看清楚趨勢的兩個極端
-       把不影響的變因拉到極端 → 親手驗證「它真的不影響」
+       只換一個條件 → 指明要對照的讀數，讓全班自己判讀
        回到預設 → 隨時能回到設計者安排的起點
 
-     第三個特別重要：不變性是最容易被當成「實驗做壞了」的結果，
-     讓學生自己動手把那根滑桿推到底、看著讀數紋風不動，
-     比在說明文字裡寫一句「與此無關」有說服力得多。
+     同一個變因可能改變甲讀數，卻不改變乙讀數。不能省略在問哪個量，
+     也不能在切換時順便把老師已經調好的其他滑桿拉回預設。
      ======================================================================= */
   function buildPresets(context, insight) {
     // 實驗自己已經安排了預設就不要再加，設計者的選擇優先
@@ -931,39 +1110,70 @@
     const originals = sliders.map(s => (isFinite(s.initial) ? s.initial : s.read()));      // 換選項之後會重建，那時滑桿不一定在原位
     const opts = [];
 
-    const setOnly = (target, value) => () => {
-      const ti = sliders.indexOf(target);
-      restoreSliders(sliders, originals.map((v, i) => (i === ti ? value : v)));
+    const numbers = context.states.filter(s => s.kind === "number");
+    const stateOf = slider => numbers[context.sliders.indexOf(slider)];
+    const setOnly = (slider, value) => {
+      stateOf(slider).set(value);
+      context.api?.rerender?.();
     };
-
-    opts.push({
+    // 投影上方已經有相同控制項、相同數值的節點時，不再佔用右欄。
+    const plan = document.body.classList.contains("stage-only") && PL.teacherMoments?.plan(context);
+    const hasMoment = v => plan?.kind === "compare" && plan.items.some(m =>
+      m.state === stateOf(primary.slider) && m.value === v);
+    if (!hasMoment(primary.from)) opts.push({
       label: primary.slider.label + " 最小",
       hint: "把影響最大的變因推到下限，看趨勢的一端",
-      apply: setOnly(primary.slider, primary.from)
+      apply: () => setOnly(primary.slider, primary.from)
     });
-    opts.push({
+    if (!hasMoment(primary.to)) opts.push({
       label: primary.slider.label + " 最大",
       hint: "把影響最大的變因推到上限，和上一個對照",
-      apply: setOnly(primary.slider, primary.to)
+      apply: () => setOnly(primary.slider, primary.to)
     });
 
     const inv = (insight.invariants || [])[0];
-    if (inv && inv.slider) {
+    const wrap = el("div", "sim-insight-block");
+    const report = inv?.slider ? el("span", "sr-only") : null;
+    if (report) {
+      const slider = inv.slider, readings = [...new Set([inv.readout, primary.readout])];
+      report.setAttribute("role", "status");
+      report.setAttribute("aria-atomic", "true");
+      let previous = slider.initial === inv.to ? inv.from : slider.initial;
       opts.push({
-        label: "驗證「" + inv.slider.label + "」無關",
-        hint: "把它推到上限，「" + inv.readout.label + "」應該完全不動",
-        apply: setOnly(inv.slider, inv.to)
+        compare: true,
+        label: "調整「" + slider.label + "」後，「" + inv.readout.label + "」會變嗎？",
+        hint: "再按一次可切回原值，比較兩次的讀數。",
+        apply() {
+          const old = slider.read(), before = readings.map(r => r.value);
+          if (old !== inv.to) previous = old;
+          setOnly(slider, old === inv.to ? previous : inv.to);
+          const boxes = context.root.querySelectorAll(".sim-readouts .readout");
+          report.textContent = readings.map((r, i) => {
+            // 直接框出儀器上的讀數，不移動焦點，也不改寫儀器文字或尺寸。
+            const box = boxes[context.readouts.indexOf(r)];
+            box?.animate?.([{ outline: "2px solid var(--accent)", outlineOffset: "-2px" },
+              { outline: "2px solid var(--accent)", outlineOffset: "-2px" }], 3600);
+            return r.label + " " + before[i] + " → " + r.value + PL.unitText(r.unit);
+          }).join("、");
+        }
       });
     }
 
     opts.push({
       label: "回到預設",
       hint: "回到設計者安排的起始狀態",
-      apply: () => { restoreSliders(sliders, originals); }
+      apply: () => { restoreSliders(sliders, originals, context.api?.rerender); }
     });
 
-    const wrap = el("div", "sim-insight-block");
-    PL.ui.presets(wrap, { label: "值得一看的操作點", options: opts });
+    const controls = PL.ui.presets(wrap, { label: hasMoment(primary.from) ? "" : "值得一看的操作點", options: opts });
+    if (report) controls.appendChild(report);  // 投影模式只顯示預設列裡的內容
+    controls.querySelectorAll(".sim-preset").forEach((b, i) => {
+      b.style.whiteSpace = "normal"; b.style.maxWidth = "100%"; b.style.overflowWrap = "anywhere";
+      if (opts[i].compare) {
+        b.style.wordBreak = "keep-all";
+        b.style.fontSize = "13px"; b.style.minHeight = "40px"; b.style.lineHeight = "1.45";
+      }
+    });
     return wrap;
   }
 
@@ -1040,7 +1250,10 @@
       }
     };
     // 趁模型還在探測、畫面不上色的時候，順便把題目需要的那幾個點量好（sim-quiz.js）
-    insight = measure(got => { if (PL._quiz) got.quiz = PL._quiz(context, api, got); });
+    insight = measure(got => {
+      if (PL._quiz) got.quiz = PL._quiz(context, api, got);
+      got.task = taskFor(context, api, got.primary);
+    });
     if (!insight) {                                  // 沒有滑桿可以探測（冷次定律只有兩個選單），還是有自己寫的問題
       const ask = buildPredictPanel(context, null), at = context.root.querySelector(".sim-readout-panel") || context.root.querySelector(".sim-stage");
       if (ask && at && at.parentNode) { at.parentNode.insertBefore(ask, at); veilCharts(context.root, ask, context); }
@@ -1119,6 +1332,7 @@
     }
 
     refineBrief(context, insight);
+    if (challenge) challenge._labUpdate();
     if (predict) veilCharts(context.root, predict, context);
 
     // 動畫每一格也更新挑戰判定（有些讀數會隨模擬時間改變）

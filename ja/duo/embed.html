@@ -8,6 +8,7 @@
   <script>
     (function () {
       var params = new URLSearchParams(location.search);
+      if (params.get("sheet") === "1") document.documentElement.classList.add("sheet-embed");
       document.documentElement.setAttribute("data-theme", params.get("theme") === "dark" ? "dark" : "light");
       // 外層告訴我們畫布最高可以多高（見 sim-core 的 embedCap）
       var maxh = Number(params.get("maxh"));
@@ -16,7 +17,10 @@
       window.PhysicsLabNoAutoplay = true;
     })();
   </script>
-  <link rel="stylesheet" href="../css/style.css?v=20261228-1921" />
+  <link rel="stylesheet" href="../css/teaching.css?v=20261229-1832" />
+  <link rel="stylesheet" href="../css/style.css?v=20261229-1832" />
+  <link rel="stylesheet" href="../css/volume.css?v=20261229-1832" />
+  <link rel="stylesheet" href="../css/bench.css?v=20261229-1832" />
   <style>
     html, body { margin: 0; padding: 0; background: transparent; }
     /* 主站的實驗台版面用 container query（名稱 lab）切換左右兩欄；嵌入頁要自己提供這個容器 */
@@ -38,27 +42,82 @@
     input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
     /* 被外層指定為「這一題要動的滑桿」時加上提示框 */
     .duo-focus { outline: 3px solid #58cc02; outline-offset: 4px; border-radius: 10px; }
+    /* The actual control travels with the instrument. The lesson and the
+       worksheet share this frame, so only opt in for an assigned variable. */
+    .duo-aim {
+      order: -1; min-width: 0; display: grid; gap: 4px 10px;
+      background: color-mix(in srgb,var(--accent) 7%,var(--panel-solid));
+      padding: 10px 12px; border-radius: 13px;
+      border: 1px solid color-mix(in srgb,var(--accent) 42%,var(--border));
+    }
+    .duo-aim.duo-focus { outline-offset: -3px; }
+    /* 回看時統一重設到本題起點，避免兩個重設按鈕回到不同條件。 */
+    #sim-root.reviewing .sim-transport-reset { display: none; }
+    .duo-aim.ctrl-slider { grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; }
+    .duo-aim > .ctrl-head { grid-column: 1/-1; margin: 0; }
+    .duo-aim .ctrl-label { font-size: 15px; font-weight: 700; line-height: 1.4; }
+    .duo-aim .ctrl-value { font-size: 17px; font-weight: 750; }
+    #sim-root .duo-aim input[type="range"] {
+      min-width: 0; margin: 0; width: 100%; height: 44px; touch-action: pan-y;
+      background-size: 100% 8px; background-position: center; background-repeat: no-repeat;
+    }
+    .duo-aim input[type="range"]::-webkit-slider-runnable-track { height: 8px; }
+    .duo-aim input[type="range"]::-webkit-slider-thumb { box-sizing: border-box; margin-top: -7px; }
+    .duo-aim input[type="range"]::-moz-range-track { height: 8px; }
+    .duo-aim input[type="range"]::-moz-range-thumb { box-sizing: border-box; }
+    #sim-root .duo-aim input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+    .duo-aim .duo-nudge {
+      display: grid; place-content: center; min-height: 44px; border-radius: 12px;
+      font: 600 21px/1 system-ui; background: var(--panel-solid); color: var(--accent);
+      border: 1px solid var(--border); cursor: pointer; touch-action: manipulation;
+    }
+    .duo-aim .duo-nudge:active { background: var(--accent); color: var(--panel-solid); }
+    .duo-aim .duo-nudge:disabled { opacity: .48; cursor: default; }
+    #sim-root.has-aim .sim-control-deck:has(.sim-controls:empty) { display: none; }
+    #sim-root[data-duo-guide] .sim-controls .ctrl-head { flex-wrap: wrap; row-gap: 2px; }
+    #sim-root[data-duo-guide] .sim-controls .ctrl-head .ctrl-label { flex-basis: auto; }
+    #sim-root[data-duo-guide] .sim-controls .ctrl-value { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    @container lab (max-width: 759px) {
+      #sim-root.has-aim > .sim-stage { order: -1; }
+      #sim-root.has-aim .sim-stage:before { display: none; }
+      #sim-root.has-aim .sim-control-deck { margin-top: 0; }
+    }
+    @container lab (min-width: 760px) {
+      #sim-root.has-aim .duo-aim { grid-column: 2; grid-row: 1; }
+      #sim-root.has-aim .sim-visual-panel { grid-row: 1 / 6; }
+      /* A desktop lesson's instrument is already squeezed into a side column. */
+      #sim-root[data-duo-guide] .sim-control-deck .sim-controls { display: flex; align-items: stretch; flex-direction: column; }
+    }
+    @media (max-width: 840px) {
+      /* Put the entire apparatus at the top of the recording panel. */
+      .sheet-embed .sim-handle-hint { display: none; }
+      .sheet-embed #sim-root > .sim-stage { order: 0; }
+      .sheet-embed #sim-root > .sim-transport { order: 1; }
+      .sheet-embed #sim-root .sim-transport-time { flex: 1 1 auto; }
+    }
   </style>
 </head>
 <body>
   <div id="sim-root"><div class="embed-status" id="boot-status">シミュレーションを読み込んでいます…</div></div>
 
-  <script src="../js/site-config.js?v=20261228-1921"></script>
-  <script src="../js/curriculum.js?v=20261228-1921"></script>
-  <script src="../js/advanced-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/comprehensive-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/extension-registry.js?v=20261228-1921"></script>
-  <script src="../js/open-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/school-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/exam-curriculum.js?v=20261228-1921"></script>
-  <script src="../js/sim-core.js?v=20261228-1921"></script>
-  <script src="../js/sim-bench.js?v=20261228-1921"></script>
-  <script src="../js/sim-tools.js?v=20261228-1921"></script>
-  <script src="../js/sim-insight.js?v=20261228-1921"></script>
-  <script src="../js/sim-observe.js?v=20261228-1921"></script>
-  <script src="../js/teaching-notes.js?v=20261228-1921"></script>
-  <script src="../js/sim-a11y.js?v=20261228-1921"></script>
-  <script src="../js/experiment-manifest.js?v=20261228-1921"></script>
+  <script src="../js/site-config.js?v=20261229-1832"></script>
+  <script src="../js/curriculum.js?v=20261229-1832"></script>
+  <script src="../js/advanced-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/comprehensive-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/extension-registry.js?v=20261229-1832"></script>
+  <script src="../js/open-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/school-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/exam-curriculum.js?v=20261229-1832"></script>
+  <script src="../js/sim-core.js?v=20261229-1832"></script>
+  <script src="../js/sim-bench.js?v=20261229-1832"></script>
+  <script src="../js/sim-tools.js?v=20261229-1832"></script>
+  <script src="../js/sim-insight.js?v=20261229-1832"></script>
+  <script src="../js/sim-observe.js?v=20261229-1832"></script>
+  <script src="../js/teaching-notes.js?v=20261229-1832"></script>
+  <script src="../js/sim-a11y.js?v=20261229-1832"></script>
+  <script src="../js/experiment-manifest.js?v=20261229-1832"></script>
+  <script src="../js/sim-3d.js?v=20261229-1832"></script>
+  <script src="../js/sim-board.js?v=20261229-1832"></script>
   <script>
     (function () {
       "use strict";
@@ -156,10 +215,15 @@
             if (insight.invariants.indexOf(rel) >= 0) summary.invariants.push(i);
           });
         }
-        var listeners = [], pending = false, interactions = 0;
+        var listeners = [], pending = false, interactions = 0, resets = 0;
         var modes = (context.states || []).filter(function (s) { return s.mode && s.kind !== "number"; });
         var originalModes = modes.map(function (s) { return s.get(); });
-        function notify() { listeners.forEach(function (fn) { try { fn(); } catch (e) {} }); }
+        var originalState = (context.states || []).map(function (s) { return s.get(); });
+        var reviewClock = [];
+        function notify() {
+          if (aim) aim.sync();
+          listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+        }
         // 在畫布已捲出視窗時，動畫會暫停。即使學生還看得到控制項，也必須用新設定驗算。
         function notifySoon() {
           if (PL.probing || pending) return;
@@ -175,24 +239,137 @@
         simRoot.addEventListener("input", notifySoon);
         simRoot.addEventListener("change", notifySoon);
         simRoot.addEventListener("click", function (e) {
+          if (e.target.closest(".sim-transport-reset")) resets++;
           if (e.target.closest("button")) notifySoon();
         });
 
+        // Lift the registered row intact. The step, value formatter, keyboard
+        // handling and instrument callbacks must stay on the original input.
+        var aim = null, held = null;
+        function aimAt(si) {
+          if (aim && aim.si === si) return;
+          if (aim) {
+            aim.buttons.forEach(function (button) { button.remove(); });
+            aim.row.classList.remove("duo-aim", "duo-focus");
+            aim.place.replaceWith(aim.row);
+            simRoot.classList.remove("has-aim");
+            aim = held = null;
+          }
+          var s = sliders[si], stage = simRoot.querySelector(".sim-stage");
+          var row = s && s.el && s.el.closest(".ctrl-slider, .ctrl-stepper");
+          if (!row || !stage || !row.parentNode) return;
+          var place = document.createComment("lab setting");
+          aim = { si: si, row: row, place: place, buttons: [], sync: function () {} };
+          row.before(place);
+          stage.prepend(row);
+          row.classList.add("duo-aim");
+          simRoot.classList.add("has-aim");
+          var range = s.el;
+          if (range.matches('input[type="range"]')) {
+            var buttons = aim.buttons;
+            [-1, 1].forEach(function (dir) {
+              var btn = document.createElement("button");
+              btn.className = "duo-nudge";
+              btn.type = "button";
+              btn.setAttribute("aria-label", s.label + (dir < 0 ? " を減らす" : " を増やす"));
+              btn.textContent = dir < 0 ? "−" : "+";
+              btn.onclick = function () {
+                if (held || range.disabled) return;
+                if (dir < 0) range.stepDown();
+                else range.stepUp();
+                range.dispatchEvent(new Event("input", { bubbles:true }));
+                range.dispatchEvent(new Event("change", { bubbles:true }));
+              };
+              buttons.push(btn);
+              if (dir < 0) range.before(btn);
+              else range.after(btn);
+            });
+            aim.sync = function () {
+              buttons[0].disabled = range.disabled || +range.value <= +range.min;
+              buttons[1].disabled = range.disabled || +range.value >= +range.max;
+            };
+            aim.sync();
+          }
+          reportHeight();
+        }
+        // Readings are live during a stroke. Only the released position is
+        // evidence. Scrolling, a cancelled gesture or a window blur cannot win.
+        simRoot.addEventListener("pointerdown", function (e) {
+          if (!aim || held || !e.isPrimary || e.button !== 0) return;
+          if (!e.target.closest('.duo-aim input[type="range"], .sim-handle, canvas.sim-canvas')) return;
+          held = { id: e.pointerId, initial: sliders[aim.si].read() };
+        }, true);
+        function release(e) {
+          if (!held || e.type !== "blur" && e.pointerId !== held.id) return;
+          var original = held.initial;
+          held = null;
+          if (e.type !== "pointerup" && aim && sliders[aim.si].read() !== original)
+            window.DuoLab.set(aim.si, original);
+          notifySoon();
+        }
+        if (window.addEventListener) {
+          window.addEventListener("pointerup", release, true);
+          window.addEventListener("pointercancel", release, true);
+          window.addEventListener("blur", release);
+        }
+
         window.DuoLab = {
           summary: summary,
+          aimAt: aimAt,
+          adjusting: function () { return !!held; },
           got: function () { return !!own && own.got(); },      // 自己寫的問題：做到看得出答案了沒有
+          trial: function () { return own && own.trial ? own.trial() : null; },
           observation: function () {
             var r = own && readouts.find(function (entry) { return entry.label === own.see; });
             return r ? r.value + (r.unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(r.value) ? PL.unitText(r.unit) : "") : "";
           },
           pending: function () { return pending; },
           interactions: function () { return interactions; },
+          resets: function () { return resets; },
           fixed: function (si) {
             return !sliders[si].off && modes.every(function (s, i) { return s.get() === originalModes[i]; }) &&
               sliders.every(function (s, i) { return i === si || summary.sliders[i].off || s.read() === summary.sliders[i].initial; });
           },
           read: function (ri) { var r = readouts[ri]; return r ? readNum(r) : null; },
+          // Keep the precision the student saw when transcribing a reading.
+          displayed: function (ri) { var r = readouts[ri]; return r ? String(r.value).trim() : ""; },
+          unchanged: function (si) {
+            return this.fixed(si) && (context.states || []).every(function (s, i) {
+              return s.kind === "number" || s.get() === originalState[i];
+            });
+          },
           slider: function (si) { var s = sliders[si]; return s ? s.read() : null; },
+          // 回看題的起點與探測時相同，連模式、動畫時間、相依控制都重新建立。
+          // 用目前模型重算讀數，存檔只能帶回這題上次試過的控制值。
+          settings: function () { return context.states.map(function (s) { return s.get(); }); },
+          reviewReading: function (index) {
+            var r = readouts[index];
+            return PL.minus(String(r.value)) + (r.unit && /^[-−+≈~<>≤≥]?\s?\.?\d/.test(r.value) ? PL.unitText(r.unit) : "");
+          },
+          advanced: function () { return context.loops.some(function (l, i) { return l.running || l.t !== reviewClock[i]; }); },
+          pause: function () { context.loops.forEach(function (l) { l.stop(); }); },
+          endReview: function () { this.pause(); simRoot.classList.remove("reviewing"); },
+          beginReview: function (plan) {
+            simRoot.classList.add("reviewing");
+            this.reset();
+            PL._hooks.restoreStates(context.states, new Map(context.states.map(function (s, i) { return [s, originalState[i]]; })));
+            if (plan.s != null) this.set(plan.s, plan.x);
+            if (api && api.rerender) api.rerender();
+            // 有些模型會把初始畫面定位至可見反射脈衝的時刻。
+            reviewClock = context.loops.map(function (l) { return l.t; });
+          },
+          resumeReview: function (values) {
+            var fields = context.states;
+            if (!Array.isArray(values) || fields.length !== values.length || !fields.every(function (s, i) {
+              var v = values[i];
+              if (s.kind === "number") return Number.isFinite(v);
+              return typeof v === "string" && (s.multi ? !v || v.split(" ").every(function (n) { return s.options.includes(n); }) : s.options.includes(v));
+            })) return false;
+            // 先切換選項再依該模式的量程、步距還原，不能接受被偷偷截短的越界值。
+            PL._hooks.restoreStates(fields, new Map(fields.map(function (s, i) { return [s, values[i]]; })));
+            if (api && api.rerender) api.rerender();
+            return fields.every(function (s, i) { return s.get() === values[i]; });
+          },
           // 直接設定滑桿（走 sim-core 的 write，會觸發 onInput 與重繪）；給自動測試用
           set: function (si, v) {
             var s = sliders[si]; if (!s || !s.el) return;
@@ -210,7 +387,7 @@
             var box = s && s.el && (s.el.closest(".ctrl-slider, .ctrl-stepper") || s.el.parentElement);
             if (box) {
               box.classList.add("duo-focus");
-              var input = box.querySelector("input,button");
+              var input = box.querySelector("input") || box.querySelector("button:not(:disabled)");
               if (input) input.focus({ preventScroll: true });
               box.scrollIntoView({ block: "nearest" });
             }
@@ -219,15 +396,33 @@
             var btn = simRoot.querySelector(".sim-transport-reset");
             if (btn) btn.click();
             if (api && api.resetScene) api.resetScene();
-            if (own) own = PL.ask(context);
+            // 新版 ask 隨 transport 清除同一份取樣，不再疊加重設監聽。
+            if (own && !own.trial) own = PL.ask(context);
             notifySoon();
           }
         };
+        if (PL.teacherMoments && PL.teacherMoments.previews && simRoot.dataset.preview) {
+          // Only public, freshly simulated lesson images leave this frame.
+          // Local archives open with an opaque origin in some browsers.
+          Promise.resolve(document.fonts && document.fonts.ready).then(function () {
+            setTimeout(function () {
+              var rows;
+              try { rows = PL.teacherMoments.previews(context); } catch (e) { rows = []; }
+              parent.postMessage({ type:"teacher-preview", id:id, rows:rows },
+                location.protocol === "file:" ? "*" : location.origin);
+            }, 45);
+          });
+        }
         setTimeout(function () { post({ type: "lab-ready", id: id }); reportHeight(); }, 0);
       });
 
       var file = FILES[id];
       Promise.resolve()
+        .then(function () {
+          if (params.get("preview") !== "teacher") return;
+          simRoot.dataset.preview = "teacher";
+          return Promise.all([loadScript("../js/teacher-moments.js"), loadScript("../js/teacher-presets.js")]);
+        })
         .then(function () {
           if (PL.has(id)) return true;
           if (!file) return false;
@@ -240,6 +435,7 @@
           simRoot.innerHTML = "";
           try {
             simRoot.dataset.simId = id;
+            if (params.get("duoGuide") === "1" && !params.has("sheet") && !params.has("preview")) simRoot.dataset.duoGuide = "1";
             PL.get(id).build(simRoot);
             if (!window.DuoLab) fail("シミュレーションの読み込みで問題が起きました。ページを再読み込みしてください");
           } catch (err) {

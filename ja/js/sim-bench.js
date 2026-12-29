@@ -1,10 +1,9 @@
 /*
  * sim-bench.js — 模板式量測台
  *
- * comprehensive、comprehensive-2、extended、advanced、open-labs 五個檔案裡的 105 個實驗
- * 都是同一種長相：兩根滑桿、一個主讀數、一張關係圖、一個器材場景。這裡放它們共用的兩件事。
+ * extended、advanced、comprehensive 與 open-labs 系列共用量測、記錄和繪圖工具。
  *
- * 一、PL.bench：外殼。以前五個檔各抄一份，現在每個檔只寫自己不一樣的地方（場景怎麼畫、把手怎麼掛）。
+ * 一、PL.bench 負責量測與關係圖。PL.bench.instrument 把時間和器材把手傳給各場景。
  *
  * 二、PL.second：第二個物理量。
  *   以前第二個讀數只是把滑桿的值再印一次，等於整個實驗只量得到一個量。
@@ -20,7 +19,7 @@
   const PL = window.PhysicsLab;
   if (!PL || !PL.ui) return;
   const G = 9.8, PI = Math.PI, MU0 = 4e-7 * PI, sin = d => Math.sin(d * PI / 180), cos = d => Math.cos(d * PI / 180);
-  const hex = q => Math.round(q * 2.55).toString(16).padStart(2, "0").toUpperCase();
+  const hex = q => Math.round(q * 255 / 100).toString(16).padStart(2, "0").toUpperCase();
   /* 光從折射率 n 的介質射向空氣，反射光占多少（非偏振光的菲涅耳公式；超過臨界角就是全部） */
   const reflect = (n, deg) => {
     const s2 = n * sin(deg); if (s2 >= 1) return 1;
@@ -41,21 +40,22 @@
     "contact-pressure": [["大気圧の", "倍", (f, a, p) => p / 101.3, 2]],
     "truss-bridge": [["端の斜めの部材にかかる力", "N", (p, l) => p / 2 / Math.sin(Math.atan(24 / l)), 0]],
     "center-of-mass": [["重心までの距離の比 d₁ ÷ d₂", "", (p, q) => q / p, 2]],
-    "force-time-profile": [["0.5 kg のボールの速度の変化", "m/s", j => j / 0.5, 1]],
+    "force-time-profile": [["0.5 kg の台車の衝突前後の |Δv|", "m/s", j => j / 0.5, 1]],
     "rocket-equation": [["打ち上げ質量にしめる燃料", "%", (v, r) => 100 * (1 - 1 / r), 1]],
     "multistage-rocket": [["第一宇宙速度の", "%", (v, r, d) => d / 7900 * 100, 0]],
-    "water-rocket": [["推力 ÷ 重力", "倍", (f, m) => f / (m * G), 2]],
+    "water-rocket": [["推力 ÷ 重力", "倍", (f, m) => f / (m * G), 4]],
     "crumple-zone": [["平均の減速の大きさ", "g", (m, t) => 14 / t / G, 1]],
     "skateboard-push": [["A（60 kg）の速さ", "m/s", t => 150 * t / 60, 2]],
 
     /* ---------- 能量 ---------- */
-    "work-angle": [["仕事をしない分力 F sin θ", "N", (f, d) => f * sin(d), 1]],
+    "work-angle": [["仕事をしない分力 F sin θ", "N", (f, d) => f * PL.sind(d), 3]],
     "power-lab": [["馬力に換算", "hp", (w, t) => w / t / 746, 3]],
     "friction-thermal": [["ちょうどこの距離をすべる初速", "m/s", (m, d) => Math.sqrt(2 * m * G * d), 2]],
     "energy-forms": [["失われたエネルギー", "J", (e, n) => e * (1 - n / 100), 0]],
     "simple-machine-efficiency": [["摩擦で出た熱", "J", (w, l) => w * l / 100, 0]],
     "hydroelectric-power": [["水の流れの仕事率 ρgQh", "kW", (q, h) => G * q * h, 0]],
-    "wind-turbine": [["風の仕事率 ½ρAv³", "kW", (r, v) => 0.6 * PI * r * r * v * v * v / 1000, 0]],
+    // 最小葉片、最低風速只有 0.00377 kW，與記錄表同樣保留至 0.001 kW。
+    "wind-turbine": [["風の仕事率 ½ρAv³", "kW", (r, v) => 0.6 * PI * r * r * v * v * v / 1000, 3]],
     "solar-cell": [["日照 4 時間の発電量", "kWh", (i, s, p) => p * 4 / 1000, 2]],
 
     /* ---------- 轉動、重力與振動 ---------- */
@@ -99,7 +99,7 @@
     "critical-angle": [["反射する光の割合", "%", (n, d) => 100 * reflect(n, d), 1]],
     "refraction-slab": [["ガラスの中の屈折角", "°", (t, d) => Math.asin(sin(d) / 1.5) * 180 / PI, 1]],
     "optical-instruments": [["鏡筒の長さ fₒ + fₑ", "cm", (o, e) => (o + e) / 10, 1]],
-    "malus-law": [["残った電場の振幅 cos θ", "%", d => 100 * cos(d), 1]],
+    "malus-law": [["残った電場の振幅 cos θ", "%", d => 100 * PL.cosd(d), 1]],
     "thin-film": [["膜の中の屈折角 θ₂", "°", (t, d) => Math.asin(sin(d) / 1.33) * 180 / PI, 1]],
     "fizeau-light-speed": [["光の往復で歯車が回る分", "歯分", (n, f) => n * f * 2 * 8633 / 2.9979e8, 2]],
     "shadow-pinhole": [["身長 1.7 m の人の像の高さ", "cm", (o, i) => 170 * i / o, 1]],
@@ -129,9 +129,9 @@
     "oscilloscope": [["最大と最小の差 Vpp", "V", (f, v) => 2 * v, 2], ["実効値 V₀/√2", "V", (f, v) => v / Math.SQRT2, 2]],
 
     /* ---------- 磁 ---------- */
-    "ampere-force": [["最大値に対する割合", "%", (i, d) => 100 * sin(d), 1]],
+    "ampere-force": [["最大値に対する割合", "%", (i, d) => 100 * PL.sind(d), 1]],
     "motional-emf": [["回路の電流（R = 2 Ω）", "A", (v, b, e) => e / 2, 2], ["棒を押す力 F = BIL", "N", (v, b, e) => b * e / 2, 2]],
-    "coil-torque": [["コイルを貫く磁束", "mWb", (i, d) => 2 * cos(d), 2]],
+    "coil-torque": [["コイルを貫く磁束", "mWb", (i, d) => 2 * PL.cosd(d), 2]],
     "current-balance": [["てんびんの読みの増加 F/g", "g", (i, b, f) => f / G * 1000, 1]],
     "hall-effect": [["キャリアの平均の速さ", "m/s", i => i / 2, 2]],
     "eddy-current": [["ブレーキの仕事率 Fv", "W", (v, s, f) => f * v, 2]],
@@ -141,7 +141,7 @@
     "biot-savart-axis": [["コイルの中心の磁場の", "%", (z, r) => 100 * Math.pow(r * r / (r * r + z * z), 1.5), 1]],
     "cyclotron-frequency": [["10 MeV での軌道半径", "cm", (b, m) => 45.7 * Math.sqrt(m) / b, 1]],
     "mutual-induction": [["2 次コイルに 10 Ω をつないだ電流", "mA", (r, m, e) => e * 100, 1]],
-    "em-polarization": [["通りぬける強さ cos² θ", "%", d => 100 * cos(d) * cos(d), 1]],
+    "em-polarization": [["通りぬける強さ cos² θ", "%", d => 100 * PL.cosd(d) ** 2, 2]],
     "antenna-resonance": [["波長 λ = c/f", "m", f => 299.8 / f, 3], ["最もよい長さ λ/4", "m", f => 299.8 / f / 4, 3]],
 
     /* ---------- 近代物理 ---------- */
@@ -192,9 +192,12 @@
       if (dt && o.tick) o.tick(B, dt);
       const a = o.live ? o.live(B) : B.a.get(), b = B.b.get(), c = B.c ? B.c.get() : undefined, v = cfg.calc(a, b, c);
       once.before();
+      const previousGeometry = cv.state;
       o.scene(B, { a, b, c, v, dt, t: B.time, running: !!(B.loop && B.loop.running), clock: B.loop ? B.loop.t : 0, kit: once.kit(B.time) });
       once.after();
-      cv.state = { a, b, v, t: B.time };                                   // 立體器材讀這裡
+      // Preserve only geometry written by this frame. A mode change can
+      // remove a probe or swap a lens and must not leave a stale surface.
+      cv.state = { ...(cv.state !== previousGeometry ? cv.state : null), a, b, v, t: B.time };
       main.set(v, o.places ? o.places(Math.abs(v)) : Math.abs(v) >= 100 ? 1 : 3); more(a, b, v, c);
       if (count) count.set(o.records(B), 0);
       if (says) says.set(cfg.status(a, b, v));
@@ -218,7 +221,53 @@
         once.reset();
         B.time = o.sceneTime(B);
         B.loop.seek(B.time);
+        if (o.replayScene) once.finish();
       })
     };
+  };
+
+  // Scene packs share a clock and a coordinate system, but every mounted
+  // experiment owns its followers, slider inverses and transient drag state.
+  PL.bench.instrument = function (root, id, config, options) {
+    const { draw, attach, handles, ...layout } = options;
+    const st = { dt: 0, running: false, fresh: true };
+    const cfg = { ...config, id };
+    const designHeight = Math.round(800 * (layout.ratio || 0.59));
+    return PL.bench(root, id, cfg, {
+      section: "操作の条件",
+      ...layout,
+      hold: () => st.hold,
+      setup(B) {
+        Object.assign(st, {
+          cv: B.cv, sa: B.a, sb: B.b,
+          redraw: () => B.render(),
+          rewind: () => { B.time = 0; B.render(); }
+        });
+        if (attach) attach(st, B);
+        st.gr = (handles || []).map(q => {
+          const name = q.slice(1), slider = B[q[0]];
+          const grip = PL.ui.handle(B.cv, slider ? {
+            slider, label: name + "（" + B.cfg[q[0]][0] + "）",
+            toValue: (x, y) => grip.f(x, y)
+          } : {
+            label: name, onDrag: (x, y) => { grip.f(x, y); B.render(); }
+          });
+          return grip;
+        });
+      },
+      scene(B, frame) {
+        const { a, b, t, v, dt, running, clock, kit } = frame;
+        const { cv } = B, { ctx, W, H } = cv;
+        st.dt = dt;
+        st.running = running;
+        st.fresh = !running && clock === 0;
+        st.c3 = frame.c;
+        cv.clear();
+        PL.draw.bg(cv);
+        const s = PL.clamp(Math.min(W / 800, H / designHeight), 0.5, 1.7);
+        draw({ cv, ctx, W, H, cfg, a, b, t, v, s, c: PL.col("m-color", "#35e0cf"),
+          dt, running, clock, st, ...kit });
+      }
+    });
   };
 })();

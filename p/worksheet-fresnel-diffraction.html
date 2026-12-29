@@ -22,11 +22,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261228-1921" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261228-1921" />
-<link rel="stylesheet" href="../css/formula.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/sheet.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/style.css?v=20261228-1921" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261229-1832" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261229-1832" />
+<link rel="stylesheet" href="../css/formula.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/sheet.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/style.css?v=20261229-1832" />
 <script>
 (function () {
   try {
@@ -38,16 +38,34 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
+
+<script defer src="../js/sheet.js?v=20261229-1832"></script>
+
 </head>
 <body class="static-page">
 <header class="license-topbar">
-  <a class="license-home" href="../index.html"><span class="license-home-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 10.8h18.4M4.4 10.8v1.6h15.2v-1.6M5.8 12.4v6.8M18.2 12.4v6.8M5.8 16h12.4M10.1 10.8V8.1l-1.75 2.7M11.7 10.8V8.1M9.65 8.1h1.2M14.2 10.8V9h3.2v1.8"/></svg></span>物理實驗室</a>
+  <a class="license-home" href="../index.html"><img class="license-home-mark" src="../icons/icon.svg?v=20261229-1832" width="30" height="30" alt="">物理實驗室</a>
   <div class="license-topbar-actions">
     <a class="license-toplink" href="../experiments.html">全部實驗</a>
+    <a class="license-toplink" href="../missions.html">立體實作</a>
     <a class="license-toplink" href="../licensing.html">授權</a>
   </div>
 </header>
-<main class="license-page">
+<main class="license-page sheet-page">
+  <aside class="sheet-bench" data-experiment="fresnel-diffraction" data-x="孔徑半徑 a" data-y="菲涅耳數 N_F" data-xu="mm" data-yu="">
+    <div class="sheet-preview"><img class="index-art" src="../icons/benches/fresnel-diffraction.webp?v=20261229-1832" width="640" height="320" alt="" loading="eager" decoding="async"></div>
+    <div class="sheet-resource">
+      <div class="sheet-label"><span>實驗記錄</span><b class="sheet-count"></b></div>
+      <p class="sheet-help">先預測，再用實驗台逐筆量測。也可以直接在表格填入自己的讀數。</p>
+      <a class="sheet-primary" href="../index.html#fresnel-diffraction?step=try" target="_blank" rel="noopener">開啟實驗台</a>
+      <div class="sheet-tools">
+        <a href="#data">記錄表</a>
+        <a href="#plot">看圖表</a>
+        <button type="button" onclick="window.print()">列印</button>
+      </div>
+      <span class="sheet-storage" role="status"></span>
+    </div>
+  </aside>
   <div class="worksheet">
     <div class="sheet-front">
     <div class="worksheet-head">
@@ -62,11 +80,11 @@
     <section class="sheet-block">
       <h2><span class="sheet-num">1</span>先猜</h2>
       <p>把「孔徑半徑 a」從 0.2 mm 調到 1.4 mm，其他都不動，「菲涅耳數 N<sub>F</sub>」會怎麼變？</p>
-      <p class="sheet-pick"><span><i class="sheet-box"></i>變大</span><span><i class="sheet-box"></i>變小</span><span><i class="sheet-box"></i>先變大再變小</span><span><i class="sheet-box"></i>幾乎不變</span></p>
+      <p class="sheet-pick"><span><i class="sheet-box"></i>變大</span><span><i class="sheet-box"></i>變小</span><span><i class="sheet-box"></i>先變大再變小</span><span><i class="sheet-box"></i>先變小再變大</span><span><i class="sheet-box"></i>幾乎不變</span></p>
       <p class="sheet-small">我這樣想，是因為</p><p class="sheet-line"></p>
     </section>
 
-    <section class="sheet-block">
+    <section class="sheet-block" id="data">
       <h2><span class="sheet-num">2</span>動手量</h2>
       <p>只動「孔徑半徑 a」，照左邊的值一個一個調，把畫面上的「菲涅耳數 N<sub>F</sub>」抄下來。其他維持一打開的樣子：傳播距離 z 1.5 m。</p>
       <div class="worksheet-table-wrap">
@@ -85,7 +103,7 @@
       </div>
     </section>
 
-    <section class="sheet-block is-plot">
+    <section class="sheet-block is-plot" id="plot">
       <h2><span class="sheet-num">3</span>畫圖</h2>
       <p>縱軸的刻度自己訂，讓點散開到大半張格子。如果連起來是彎的，試試把其中一個量平方、開根號或取倒數，寫在表格第三欄再畫一次。</p>
       <svg class="sheet-plot" viewBox="0 0 660 300" role="img" aria-label="作圖用的格子"><path d="M14 24V266" class="is-main"/><path d="M32 24V266"/><path d="M50 24V266"/><path d="M68 24V266"/><path d="M86 24V266" class="is-main"/><path d="M104 24V266"/><path d="M122 24V266"/><path d="M140 24V266"/><path d="M158 24V266" class="is-main"/><path d="M176 24V266"/><path d="M194 24V266"/><path d="M212 24V266"/><path d="M230 24V266" class="is-main"/><path d="M248 24V266"/><path d="M266 24V266"/><path d="M284 24V266"/><path d="M302 24V266" class="is-main"/><path d="M320 24V266"/><path d="M338 24V266"/><path d="M356 24V266"/><path d="M374 24V266" class="is-main"/><path d="M392 24V266"/><path d="M410 24V266"/><path d="M428 24V266"/><path d="M446 24V266" class="is-main"/><path d="M464 24V266"/><path d="M482 24V266"/><path d="M500 24V266"/><path d="M518 24V266" class="is-main"/><path d="M536 24V266"/><path d="M554 24V266"/><path d="M572 24V266"/><path d="M590 24V266" class="is-main"/><path d="M608 24V266"/><path d="M626 24V266"/><path d="M644 24V266"/><path d="M14 266H646" class="is-main"/><path d="M14 248H646"/><path d="M14 230H646"/><path d="M14 212H646"/><path d="M14 194H646" class="is-main"/><path d="M14 176H646"/><path d="M14 158H646"/><path d="M14 140H646"/><path d="M14 122H646" class="is-main"/><path d="M14 104H646"/><path d="M14 86H646"/><path d="M14 68H646"/><path d="M14 50H646" class="is-main"/><path d="M14 32H646"/><path class="is-axis" d="M14 18V266H652"/><text x="14" y="280">0</text><text x="86" y="280">0.2</text><text x="158" y="280">0.4</text><text x="230" y="280">0.6</text><text x="302" y="280">0.8</text><text x="374" y="280">1</text><text x="446" y="280">1.2</text><text x="518" y="280">1.4</text><text class="is-name" x="20" y="14">菲涅耳數 N<tspan dy="3" font-size="9">F</tspan></text><text class="is-name is-x" x="646" y="296">孔徑半徑 a（mm）</text></svg>

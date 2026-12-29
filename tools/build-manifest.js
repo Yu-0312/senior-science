@@ -155,6 +155,17 @@ function main() {
     process.exit(1);
   }
 
+  const boards = {};
+  fs.readdirSync(SCENE_DIR).filter(f => /^board-[a-z]+\.js$/.test(f)).sort().forEach(file => {
+    const solid = key => {
+      const id = key.slice(7);
+      if (!key.startsWith("lesson:") || !map[id] || boards[id] || scenes[id]) throw new Error(file + " " + key);
+      boards[id] = file.slice(6,-3);
+    };
+    const scope = { window: { ProbeLab: { spatial: { solid } } } };
+    vm.runInNewContext(fs.readFileSync(path.join(SCENE_DIR,file),"utf8"),scope,{filename:file});
+  });
+
   const exams = readExams(), stray = Object.keys(exams).filter(id => !map[id]);
   if (stray.length) { console.error("考題對不到實驗：" + stray.join("、")); process.exit(1); }
 
@@ -172,6 +183,9 @@ window.PhysicsLabExperimentFiles = ${JSON.stringify(map, null, 2)};
 /* 有立體器材的實驗：id → js/lab3d/scenes-<名稱>.js */
 window.PhysicsLabScenes = ${JSON.stringify(scenes, null, 2)};
 
+/* 課堂同步立體圖：id → js/lab3d/board-<名稱>.js */
+window.PhysicsLabBoards = ${JSON.stringify(boards, null, 2)};
+
 /* 有「考題站起來」的實驗（題目在 js/exam-cards.js，按下去才下載） */
 window.PhysicsLabExams = ${JSON.stringify(exams)};
 `;
@@ -184,7 +198,8 @@ window.PhysicsLabExams = ${JSON.stringify(exams)};
 
   console.log("已產生 js/experiment-manifest.js");
   console.log("  實驗檔 " + files.length + " 個，登記 " + totalIds + " 個實驗");
-  console.log("  有立體器材的實驗 " + Object.keys(scenes).length + " 個");
+  console.log("  有立體器材的實驗 " + new Set([...Object.keys(scenes), ...Object.keys(boards)]).size +
+    " 個（獨立場景 " + Object.keys(scenes).length + "、課堂同步 " + Object.keys(boards).length + "）");
   console.log("  有考題講解的實驗 " + Object.keys(exams).length + " 個");
   console.log("  原本首次載入需要 " + (bytes / 1024).toFixed(0) + " KB 的實驗程式碼");
   console.log("  改為延遲載入後，開啟一個實驗最多只需 " + (largest.size / 1024).toFixed(0) +

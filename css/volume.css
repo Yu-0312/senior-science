@@ -1,0 +1,37 @@
+/* Interactive view shared by the studio and the custom lab. */
+.volume{min-width:0;position:sticky;top:12px;border:1px solid #375366;background:#122333;border-radius:18px;overflow:hidden;scroll-margin-top:12px}
+.volume-top,.camera-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.volume-top{justify-content:space-between;gap:6px;padding:13px 16px}
+.volume-top h2{font-size:1rem}
+.camera-tools button{min-height:40px;font-size:.91rem}
+.volume .viewport{position:relative;aspect-ratio:1.52;background:radial-gradient(ellipse at 50% 39%,#284158,#0b1726 82%);overflow:hidden;isolation:isolate}
+.viewport canvas,.marks{position:absolute;inset:0;width:100%;height:100%}
+.viewport canvas{display:block;outline-offset:-3px;touch-action:none;cursor:grab}
+.viewport canvas:active{cursor:grabbing}
+.viewport canvas:focus-visible{outline:3px solid #fbdc85}
+.marks{pointer-events:none}
+.marks .instrument-mark{position:absolute;width:max-content;pointer-events:auto;display:flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:4px 10px;border-radius:9px;background:#092931f2;border:1px solid #61dbbe;color:#99ffdf;font-weight:650;font-size:.83rem;line-height:1.25;max-width:52%}
+.marks .instrument-mark:disabled{pointer-events:none;color:#eef5ff;opacity:1;border-color:#9cb2c775;background:#0a1624d9;min-height:27px}
+.marks .instrument-mark:after,.marks .instrument-mark:before{content:"";position:absolute;left:var(--mx);pointer-events:none}
+.marks .instrument-mark:before{width:max(0px,calc(var(--stem) - 5px));height:1px;top:var(--sy);left:var(--sx);transform-origin:0 50%;transform:rotate(var(--dir));background:currentColor;box-shadow:0 .5px 1px #0a14239e;opacity:.88}
+.marks .instrument-mark:after{width:10px;height:10px;box-sizing:border-box;top:var(--my);transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid currentColor;background:transparent;box-shadow:0 0 0 1px #091520cc,0 0 3px #09152066}
+.status-volume{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);padding:26px;text-align:center}
+.volume .cameras{padding:13px 16px 4px}
+.camera-feedback{display:block;margin:0 16px;color:var(--sea);font:500 .88rem/1.45 ui-monospace,monospace}
+.camera-feedback:not(:empty){padding-top:5px}
+.volume-instruction{padding:6px 16px 15px;line-height:1.5}
+
+.volume .cameras button[aria-pressed="true"]{color:#8ff8dc;border-color:#58cbb3;background:#193e46}
+
+/* The guide exists only while a part is held. The projected rail moves
+   with the camera, and the SVG stays independent of the plotted diagram. */
+.marks .instrument-mark.adjustable{touch-action:none;cursor:grab}
+.marks .instrument-mark.adjustable:after{width:12px;height:12px;border-radius:3px;transform:translate(-50%,-50%) rotate(45deg);border-width:2px;outline:1.5px solid #10473f;box-shadow:0 0 0 4px #79ffe22e}
+.volume .viewport .grip-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+.volume .viewport.holding-part .grip-guide{display:block;filter:drop-shadow(0 1px 2px #051426ba)}
+.holding-part,.holding-part canvas{cursor:grabbing}
+.holding-part .marks{opacity:0}
+.grip-guide path{fill:none;stroke:#88ffe0;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:4 6}
+.grip-guide path.pad{fill:#73eccb26}
+.grip-guide circle{stroke:#073a39;stroke-width:3;fill:#aaffea}
+@media(pointer:coarse){.marks .instrument-mark.adjustable{min-height:40px}}

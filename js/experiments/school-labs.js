@@ -69,14 +69,26 @@
         const ys = records.map(p => p[1]).concat(highlight ? [highlight[1]] : []);
         const xMax = Math.max(cfg.xMax || 0, ...xs) * 1.12 || 1;
         const yMax = Math.max(cfg.yMax || 0, ...ys) * 1.12 || 1;
-        const g = PL.graph(chart, { x: 46, y: 16, w: chart.W - 60, h: chart.H - 40 },
+        // 小圖若在右下角標橫軸，長擺端的斜率三角形會穿過單位。
+        const box = cfg.outsideLabels ? { x: 22, y: 19, w: chart.W - 62, h: chart.H - 43 } :
+          { x: 46, y: 16, w: chart.W - 60, h: chart.H - 40 };
+        const g = PL.graph(chart, box,
           { x0: 0, x1: xMax, y0: cfg.yMin != null ? cfg.yMin : 0, y1: yMax });
-        g.frame({ xlabel: cfg.xLabel, ylabel: cfg.yLabel, xunit: cfg.xUnit });
+        if (cfg.outsideLabels) {
+          g.frame({ xticks: cfg.xTicks });
+          const style = { size: 11, color: PL.col("text-dim"), weight: "650" };
+          D.text(ctx, cfg.yLabel, box.x, 13, style);
+          D.text(ctx, cfg.xLabel, box.x + box.w + 4, box.y + box.h, style);
+        } else g.frame({ xlabel: cfg.xLabel, ylabel: cfg.yLabel, xunit: cfg.xUnit, xticks: cfg.xTicks });
         g.grid(5, 4);
         const fit = panel.fit();
         if (fit) {
           // 先畫擬合線再畫點，資料點才不會被線蓋住。
           g.fn(x => fit.slope * x + fit.intercept, { color: MC(), width: 2.2 });
+        }
+        if (cfg.drawSamples) {
+          cfg.drawSamples(ctx, g, records, fit, highlight);
+          return fit;
         }
         records.forEach(p => g.dot(p[0], p[1], { r: 4, color: PL.col("accent-2") }));
         if (highlight) g.dot(highlight[0], highlight[1], { r: 5, color: PL.col("warn"), glow: PL.col("warn") });
@@ -109,22 +121,53 @@
   /* ==================================================================
      模組六 · 單擺測重力加速度 g
      ================================================================== */
+  // 斜率三角形的兩端在擬合線上。用三筆以上資料時，不能直接連頭尾兩顆實測點。
+  function pendulumSamples(ctx, axes, points, fit, preview) {
+    const { X, Y } = axes;
+    if (fit && fit.slope > 0) {
+      const l = points[0][0], r = points[points.length - 1][0];
+      const y = Y(fit.slope * l + fit.intercept), z = Y(fit.slope * r + fit.intercept);
+      const ink = PL.col("text-dim");
+      if (X(r) - X(l) > 26 && y - z > 20) {
+        D.line(ctx, X(l), y, X(r), y, ink, 1.4, [4, 4]);
+        D.line(ctx, X(r), y, X(r), z, ink, 1.4, [4, 4]);
+        if (X(r) - X(l) > 98 && y - z > 58) {
+          D.text(ctx, "ΔL", (X(l) + X(r)) / 2, y - 5, { size: 12, weight: "700", align: "center", color: ink });
+          D.text(ctx, "ΔT²", X(r) - 5, (y + z) / 2 + 3, { size: 12, weight: "700", align: "right", color: ink });
+        }
+      }
+    }
+    for (const [x, y] of points) axes.dot(x, y, { r: 4.3, color: PL.col("accent-2") });
+    // 預覽與記錄重合時仍要辨認得出內部實心點，空心圈不計入迴歸。
+    if (preview) D.disc(ctx, X(preview[0]), Y(preview[1]), 7.6, { stroke: PL.col("warn"), width: 2.2 });
+  }
+
   PL.register("pendulum-measure-g", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
     const cv = PL.canvas.create(L.canvasWrap, 0.66);
     const G_TRUE = 9.80;
-    let t = 0, swings = 0, lastSign = 1;
+    // 學生主實驗台才接記錄表。教師演示、分鏡和嵌入的挑戰各用獨立的暫時量測。
+    const context = PL._hooks?.current?.();
+    const linked = context && PL.canRecord && root.id === "sim-root" && window.self === window.top &&
+      document.getElementById("exp-view")?.contains(root) && !document.body.matches(".stage-only, .demo-mode");
+    let book = null;
+    let t=0;
 
     PL.ui.section(L.controls, "實驗設定");
     const sL = PL.ui.slider(L.controls, { label: "擺長 L（懸點到球心）", min: 0.20, max: 1.60, step: 0.05, value: 0.40, unit: "m", digits: 2 });
     const sN = PL.ui.stepper(L.controls, { label: "每次計時擺動次數 n", min: 5, max: 50, step: 5, value: 20 });
     const cErr = PL.ui.checkbox(L.controls, { label: "加入計時反應誤差（±0.2 s）", checked: true, mode: true });
-    const row = PL.ui.buttonRow(L.controls);
-    const bRec = PL.ui.button(row, "記錄一筆", () => record(), { primary: true });
-    PL.ui.button(row, "清除資料", () => { panel.clear(); refresh(); });
+    // 跟擺長放在一起，讓「動手」的學生不用先展開其他設定。
+    const compact = linked && document.getElementById("exp-view").classList.contains("is-path");
+    const row = PL.ui.buttonRow(compact ? sL.el.parentElement : L.controls);
+    const bRec = PL.ui.button(row, "記錄一筆", () => book ? book.add() : record(), { primary: true });
+    const bTable = PL.ui.button(row, "清除資料", () => {
+      if (book) return book.table();
+      panel.clear(); refresh(); draw();
+    });
     PL.ui.note(L.controls,
-      "課本要求「測 n 次全振動再除以 n」，就是為了把一次按碼錶的反應誤差攤薄。" +
-      "把上面的次數從 5 調到 50，觀察資料點如何從散亂變成一條線。");
+      "碼錶只啟停一次。若總時間誤差最多為 0.2 s，計時 5 次全振動時，週期誤差最多為 0.04 s。改成 50 次呢？" +
+      "模擬會固定相同設定的計時誤差，方便重現結果。");
 
     // 把手抓擺錘：離懸點多遠就是擺長（改擺長會從頭計時）
     let pg = { x: 0, y: 0, k: 1 };
@@ -136,7 +179,8 @@
 
     const panel = fitPanel(root, {
       title: "T² – L 關係圖", xLabel: "L (m)", yLabel: "T² (s²)", xMax: 1.6, yMax: 6.5, xTolerance: 0.01,
-      cap: "理論上 T² = (4π²/g)·L 通過原點。斜率越準，求出的 g 就越接近 9.80 m/s²。"
+      cap: "理論上 T² = (4π²/g)·L 通過原點。斜率越準，求出的 g 就越接近 9.80 m/s²。",
+      xTicks: [0, 0.5, 1, 1.5], outsideLabels: linked, drawSamples: linked ? pendulumSamples : null
     });
 
     // 真實週期加上一次計時的反應誤差，再除以 n。
@@ -152,7 +196,7 @@
       const Lm = sL.get();
       const T = measure(Lm);
       panel.add(Lm, T * T);
-      refresh();
+      refresh(); draw();
     }
 
     function refresh() {
@@ -164,10 +208,13 @@
         rSlope.set(fit.slope, 3);
         rG.set(g, 2);
         const e = errorPct(g, G_TRUE);
-        rErr.set(e == null ? "—" : e.toFixed(1));
+        rErr.set(e < 1e-10 ? 0 : e, 1);
       } else {
-        rSlope.set("—"); rG.set("至少 2 筆"); rErr.set("—");
+        rSlope.set(fit ? fit.slope : "—", 3);
+        rG.set(fit ? "斜率須為正" : "至少 2 筆");
+        rErr.set("—");
       }
+      if (book && !PL.probing) book.update(Lm, T, fit);
     }
 
     function draw() {
@@ -179,10 +226,10 @@
       const th = th0 * Math.cos(w * t);
 
       // 計數目前累積的全振動次數，讓「數 20 次」這件事真的看得到。
-      const sign = Math.sign(Math.cos(w * t)) || 1;
-      if (sign !== lastSign) { lastSign = sign; swings += 0.5; }
-
-      const pivotX = W * 0.5, pivotY = 44;
+      const nTarget=sN.get(), period=TAU/w;
+      const elapsed=Math.min(t,period*nTarget);
+      const swings=Math.min(nTarget,Math.floor(elapsed/period+1e-9));
+      const pivotX=W*.435, pivotY = 44;
       const scale = (H - 130) / 1.6;                       // 擺長 1.6 m 對應可用高度
       cv.calibrate(scale, "m");   // 學生可以自己拿尺量擺長，而不只是讀滑桿
       const len = Lm * scale;
@@ -191,8 +238,30 @@
       // 支架：鐵架直柱 + 橫桿夾頭。擺長是從夾頭量到球心，架子畫出來這件事就自己解釋了
       const AP = PL.apparatus;
       AP.benchTop(ctx, W, H, H - 22);
-      AP.standRod(ctx, pivotX - 118, H - 20, pivotY - 26);
-      AP.crossArm(ctx, pivotX - 118, pivotY - 16, pivotX);
+      const pole=Math.max(47,pivotX-139);
+      AP.standRod(ctx,pole,H-20,pivotY-26);
+      AP.crossArm(ctx,pole,pivotY-9,pivotX);
+      const rule=pole+(pivotX-pole)*.43;
+      // Keep three-digit centimetre marks clear of both the ticks and
+      // pointer, including when the projected instrument is short.
+      const every=scale<80?40:20;
+      ctx.save();
+      ctx.fillStyle="#f3e9be";ctx.strokeStyle="#aa955a";ctx.lineWidth=1;
+      ctx.fillRect(rule,pivotY,36,scale*1.6+9);
+      ctx.strokeRect(rule,pivotY,36,scale*1.6+9);
+      ctx.restore();
+      PL.theme.note(ctx,"#f3e9be",rule,pivotY,36,scale*1.6+9);
+      for(let cm=0;cm<=160;cm+=scale<90?5:2){
+        const y=pivotY+scale*cm/100,major=cm%every===0;
+        D.line(ctx,rule,y,rule+(major?10:5),y,"#705b37",major?1.5:.9);
+        if(major&&cm)D.text(ctx,String(cm),rule+33,y+4,{size:10,align:"right",weight:"700",color:"#473719",halo:false});
+      }
+      D.text(ctx,"cm",rule+22,pivotY-25,{size:10,align:"center",weight:"700",color:PL.col("text")});
+      for(const [l] of panel.records) D.disc(ctx,rule-3,pivotY+l*scale,3,{fill:MC()});
+      const refY=pivotY+len;
+      D.arrow(ctx,rule-17,refY,rule+1,refY,{color:PL.col("warn"),width:2.4,head:6});
+      D.line(ctx,rule+37,refY,pivotX,refY,PL.theme.pale(.48),1,[3,3]);
+      for(const j of [-1,1])D.line(ctx,pivotX,pivotY,pivotX+j*len*Math.sin(th0),pivotY+len*Math.cos(th0),PL.theme.pale(.27),1,[3,4]);
       // 鉛直參考線與擺線
       D.line(ctx, pivotX, pivotY, pivotX, pivotY + len, PL.theme.pale(0.18), 1, [4, 4]);
       AP.cord(ctx, pivotX, pivotY, bobX, bobY);
@@ -200,47 +269,213 @@
       pg = { x: pivotX, y: pivotY, k: scale }; grip.place(bobX, bobY);
 
       // 擺長標示
-      D.arrow(ctx, pivotX - 92, pivotY, pivotX - 92, pivotY + len, { color: PL.col("accent-2"), width: 1.5, head: 7 });
-      D.text(ctx, "L = " + Lm.toFixed(2) + " m", pivotX - 88, pivotY + len / 2, { color: PL.col("accent-2"), size: 12 });
-
-      /*
-       * 「每次計時擺動次數 n」原本只影響計時何時停止，畫面上完全看不到。
-       * 這個實驗的方法重點正是「數多一點次數再除，可以把反應時間的誤差攤掉」，
-       * 因此把 n 畫成一排格子：已完成的填滿，還沒完成的留白。
-       * 學生一眼就知道「還要再擺幾次」，也看得到 n 調大時格子變多。
-       */
-      const nTarget = sN.get();
-      const gxs = 26, gys = H - 34, gw = Math.min(W - 52, nTarget * 13), cellW = gw / nTarget;
-      D.text(ctx, "計時區間：" + Math.floor(swings) + " / " + nTarget + " 次全振動",
-        gxs, gys - 8, { color: PL.col("text-dim"), size: 10.5 });
-      for (let i = 0; i < nTarget; i += 1) {
-        const done = i < Math.floor(swings);
-        D.rect(ctx, gxs + i * cellW, gys, Math.max(2, cellW - 2), 9,
-          { fill: done ? MC() : PL.theme.pale(0.10), r: 2 });
-      }
-
-      // 碼錶
-      const boxW = 132, boxX = W - boxW - 16, boxY = 16;
-      if (AP.stopwatch) {
-        AP.stopwatch(ctx, boxX + 28, boxY + 28, 22);
-        D.text(ctx, "累積全振動", boxX + 56, boxY + 18, { color: PL.col("text-faint"), size: 10 });
-        D.text(ctx, Math.floor(swings) + " / " + sN.get() + " 次", boxX + 56, boxY + 40, { color: MC(), size: 16, weight: "700" });
-      } else {
-        D.rect(ctx, boxX, boxY, boxW, 54, { fill: PL.theme.shade(0.45), stroke: PL.theme.pale(0.25), r: 6 });
-        D.text(ctx, "累積全振動", boxX + 10, boxY + 19, { color: PL.col("text-faint"), size: 10 });
-        D.text(ctx, Math.floor(swings) + " / " + sN.get() + " 次", boxX + 10, boxY + 40, { color: MC(), size: 17, weight: "700" });
-      }
-
+      D.text(ctx,"L = "+Lm.toFixed(2)+" m",pivotX,(H-54),{color:PL.col("accent-2"),size:12,weight:"700",align:"center"});
+      cv.state={nTarget,swings,th,t:elapsed,records:panel.records};
+      const cx=W*.778, cy=H*.316, r=Math.min(72,W*.135,H*.201);
+      AP.stopwatch(ctx,cx,cy,r);
+      const display=swings===nTarget?measure(Lm)*nTarget:elapsed;
+      AP.lcd(ctx,cx-r*.56,cy-r*.22,1.12*r,.43*r,display.toFixed(2),{align:"center"});
+      D.text(ctx,"s",cx,cy+r*.5,{size:11,weight:"700",align:"center",color:"#233043"});
+      const x0=W*.612,gw=W*.335, y=H*.66;
+      D.text(ctx,swings+" / "+nTarget+" 次全振動",cx,y-10,{size:12,align:"center",color:MC(),weight:"700"});
+      const cols=Math.min(nTarget,25),cw=gw/cols;
+      for(let i=0;i<nTarget;i++)
+        D.rect(ctx,x0+(i%cols)*cw,y+Math.floor(i/cols)*12,cw-1,9,{fill:i<swings?MC():PL.theme.pale(.2),r:1.5});
+      D.text(ctx,"±"+PL.fmt(cErr.get() ? .2/nTarget:0,3)+" s / T",cx,y+48,{size:11,align:"center",color:PL.col("text-dim")});
       PL.ui.caption(cv, "小角度（此處 8°）下 T = 2π√(L/g)，與擺錘質量、振幅無關。");
     }
 
-    const anim = PL.loop(dt => { if (dt) t += dt; draw(); }, 45);
-    sL.el.addEventListener("input", () => { t = 0; swings = 0; refresh(); });
-    sN.el.addEventListener("click", refresh);
-    cErr.el.addEventListener("change", refresh);
+    const duration = () => sN.get() * TAU * Math.sqrt(sL.get() / G_TRUE);
+    const anim = PL.loop(dt => {
+      if (dt) {
+        const end = duration();
+        if (linked && t >= end) { t = 0; anim.seek(dt); }
+        t += dt;
+        if (linked && t >= end) { t = end; anim.seek(t); anim.stop(); }
+      }
+      draw();
+    }, 45);
+    const restart = () => {
+      t = 0;
+      anim.seek(0);
+      if (linked && !anim.running && !PL.probing) anim.stop();
+      draw(); refresh();
+    };
+    if (context) context.controls.push(restart);
+    sL.el.addEventListener("input",restart);
+    sN.el.addEventListener("input",restart);
+    cErr.el.addEventListener("change", () => { draw(); refresh(); });
+
+    if (linked) {
+      // 記錄表保有原始量測順序。重測一個長度時，只把最後一筆交給擬合，
+      // 撤回該列便可找回前次量測。程式掃描滑桿和分享連結都不會新增資料。
+      const latest = new Map();
+      const lengthKey = x => Math.round(20 * x) / 20;
+      const temporary = !!document.querySelector('#exp-crumb a[href="#hw"]');
+      const covered = () => !compact && !!root.querySelector(".sim-charts.is-veiled");
+      const allowed = () => !context.signal?.aborted && !covered() && !root.matches(".is-exam, .is-exploring, .is-touring") &&
+        !document.body.matches(".stage-only, .demo-mode") &&
+        (!root.classList.contains("is-path") || ["try", "why"].includes(root.dataset.step));
+      const same = (length, cycles, mode, period) => {
+        const before = latest.get(lengthKey(length));
+        return before && before.s[1] === cycles && before.m[0] === mode && Math.abs(before.r[0] - period) < 1e-8;
+      };
+      context.pendulumLog = {
+        temporary, allowed, covered,
+        valid(sample) {
+          const [length, cycles] = sample.s, period = sample.r[0];
+          return length >= 0.2 && length <= 1.6 && cycles >= 5 && cycles <= 50 && cycles % 5 === 0 &&
+            Math.abs(length * 20 - Math.round(length * 20)) < 1e-6 && period > 0 &&
+            Math.abs(period - TAU * Math.sqrt(length / G_TRUE)) <= 0.20 / cycles + 0.001;
+        },
+        used: sample => latest.get(lengthKey(sample.s[0])) === sample,
+        same: sample => same(sample.s[0], sample.s[1], sample.m[0], sample.r[0]),
+        summary: () => book.summary,
+        connect(add, table, tableButton) {
+          const el = PL.el;
+          const card = el("section", "pendulum-fit");
+          card.setAttribute("aria-label", "用單擺作圖求 g");
+          row.parentElement.insertBefore(card, row);
+          const prompt = el("p", "pendulum-prompt", card);
+          card.appendChild(row);
+          const notice = el("p", "pendulum-warning", card);
+          notice.setAttribute("role", "status");
+          const plot = el("details", "pendulum-plot", card);
+          const summary = el("summary", null, plot);
+          const title = el("span", null, summary);
+          const result = el("strong", null, summary);
+          result.setAttribute("role", "status");
+          const graph = root.querySelector(":scope > .sim-charts");
+          if (covered()) {
+            // 一次看全部仍先做預測。若要自行量測，可直接揭開結果圖。
+            const begin = el("button", "btn pendulum-begin");
+            begin.type = "button";
+            begin.textContent = "直接開始量測作圖";
+            begin.addEventListener("click", () => this.returnToPlot());
+            card.before(begin);
+          }
+          const legend = el("div", "pendulum-legend", plot);
+          el("span", null, legend).textContent = "目前設定";
+          el("span", null, legend).textContent = "已記錄";
+          plot.appendChild(graph);
+          const canvas = graph.querySelector("canvas");
+          canvas.setAttribute("role", "img");
+          const timing = el("div", "pendulum-time", plot);
+          const time = el("p", null, timing), point = el("p", null, timing);
+          const math = el("div", "pendulum-math", plot);
+          const rise = el("p", null, math), slope = el("p", null, math), gravity = el("p", null, math);
+          const reason = el("p", "pendulum-reason", plot);
+          plot.addEventListener("toggle", () => {
+            if (plot.open && allowed()) { panel.chart.sync(); refresh(); }
+          });
+
+          book = {
+            add, table, card, plot, notice, rows: 0,
+            update(length, period, fit) {
+              if (card.hidden) return;
+              const cycles = sN.get(), count = latest.size;
+              const prev = latest.get(lengthKey(length));
+              const recorded = same(length, cycles, cErr.get() ? "1" : "0", period);
+              const valid = fit && fit.slope > 0;
+              const g = valid ? TAU * TAU / fit.slope : 0;
+              const span = fit ? panel.records[count - 1][0] - panel.records[0][0] : 0;
+              const measureText = recorded ? "已記錄此點" : prev ? "更新此點" : "記錄並作圖";
+              for (const button of [bRec, tableButton]) {
+                button.textContent = measureText;
+                button.setAttribute("aria-disabled", String(!!recorded));
+              }
+              bTable.textContent = "記錄表" + (book.rows ? " · " + book.rows : "");
+              prompt.textContent = !count ? "快測 " + cycles + " 次全振動，再換擺長求 g。" :
+                prev && !recorded ? "重測同一擺長時，圖上只採用最新一筆。" :
+                count === 1 ? (recorded ? "換個擺長再記一點，就能算斜率。" : "記下第二個擺長，連線求 g。") :
+                !valid || span < 0.4 ? "再取一個相隔較遠的擺長，減少計時誤差對斜率的影響。" :
+                count === 2 ? "兩點一定能連成直線。第三點也會落在線上嗎？" :
+                "換個擺長再量，看看 g 的估計值是否穩定。";
+              title.textContent = "T²–L 圖" + (count ? " · " + count + " 點" : "");
+              const answer = valid ? "g ≈ " + g.toFixed(2) + " m/s²" :
+                fit ? "斜率須為正" : count ? "還差一種擺長" : "怎麼作圖？";
+              if (result.textContent !== answer) result.textContent = answer;
+              book.summary = title.textContent + " · " + answer;
+              canvas.setAttribute("aria-label", book.summary);
+              const total = (cycles * period).toFixed(2);
+              time.textContent = (recorded ? "量測" : "預覽") + " · T ≈ " + total + " s ÷ " + cycles + " ≈ " + period.toFixed(3) + " s";
+              point.textContent = "L = " + length.toFixed(2) + " m · T² ≈ " + (period * period).toFixed(3) + " s²";
+              math.hidden = !valid;
+              if (valid) {
+                rise.textContent = "ΔT² ≈ " + (span * fit.slope).toFixed(3) + " s² · ΔL = " + span.toFixed(2) + " m";
+                slope.textContent = "斜率 k = ΔT² / ΔL ≈ " + fit.slope.toFixed(3) + " s²/m";
+                gravity.textContent = "g = 4π² / k ≈ " + g.toFixed(2) + " m/s²";
+              }
+              reason.textContent = valid ? (count > 2 ? "斜率用擬合線的高差和橫距來算，線不一定穿過每個點。" :
+                "小角度時 T² ≈ (4π²/g)L，所以斜率約為 4π²/g。") +
+                "與 9.80 m/s² 相差約 " + errorPct(g, G_TRUE).toFixed(1) + "%。" :
+                fit ? "計時誤差蓋過兩點的差異，這條斜率不能用來求 g。" :
+                "每次記錄會快轉完成計時。總時間除以全振動次數得到 T，再把 T 的平方畫在縱軸。";
+            }
+          };
+          if (context.signal) window.addEventListener("resize", () => this.place(), { signal: context.signal });
+        },
+        place() {
+          // 寬螢幕「看懂」保留原有的大圖，讓學生把推導和剛量的資料左右對照。
+          const { plot, card } = book;
+          const wide = root.dataset.step === "why" && !card.hidden && latest.size > 0 && root.clientWidth >= 760;
+          if (wide === (plot.parentElement === root)) return;
+          plot.classList.toggle("sim-charts", wide);
+          if (wide) { root.appendChild(plot); plot.open = true; }
+          else card.appendChild(plot);
+        },
+        replace(rows, added) {
+          const active = allowed(), first = book.card.hidden || !book.rows;
+          book.card.hidden = !active;
+          const begin = root.querySelector(".pendulum-begin");
+          if (begin && !covered()) begin.remove();
+          latest.clear();
+          panel.clear();
+          if (active) {
+            for (const sample of rows) latest.set(lengthKey(sample.s[0]), sample);
+            for (const [x, sample] of latest) panel.add(x, sample.r[0] ** 2);
+            // 只有學生明確按記錄才快轉。開舊表、刪列、更換分頁都不改儀器設定。
+            if (added) {
+              t = duration();
+              anim.seek(t);
+              anim.stop();
+            }
+            if (added || (first && rows.length)) book.plot.open = true;
+            if (!rows.length && book.rows) book.plot.open = false;
+          }
+          book.rows = rows.length;
+          this.place();
+          refresh();
+          draw();
+        },
+        storage(failed) {
+          book.notice.textContent = failed ? (book.rows ? "無法儲存，離開前請到記錄表下載 CSV。" : "瀏覽器無法儲存變更。") :
+            temporary ? "作業資料只留在本頁，可下載 CSV。" : "";
+          book.notice.hidden = !book.notice.textContent;
+        },
+        returnToPlot() {
+          if (covered()) root.querySelector(".sim-charts-reveal")?.click();
+          else if (!allowed()) PL.path?.go("try");
+          requestAnimationFrame(() => {
+            if (!allowed()) return;
+            sL.el.focus({ preventScroll: true });
+            sL.el.scrollIntoView({ block: "center" });
+          });
+        }
+      };
+    }
     cv.onResize(draw); panel.chart.onResize(refresh);
     refresh(); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); panel.chart.destroy(); }, rerender() { draw(); refresh(); } };
+    return { stop() { anim.stop(); cv.destroy(); panel.chart.destroy(); }, rerender() { draw(); refresh(); },
+      // The watch displays nT including its one reaction delay. A lesson
+      // demonstration never commits a row to a student's log.
+      teacherFrame() { t=duration(); anim.seek(t); draw(); refresh(); },
+      exploreReadings() {
+        const rows=[["擺長 L",sL.get().toFixed(2)+" m"]];
+        if(t>=duration())rows.push(["碼錶總時間",(measure(sL.get())*sN.get()).toFixed(2)+" s"]);
+        return rows;
+      }
+    };
   }});
 
   /* ==================================================================
@@ -297,38 +532,42 @@
       const m = sM.get(), w = Math.sqrt(K_TRUE / m);
       const natural = 90, stretch = m * 9.8 / K_TRUE * 260;   // 靜態伸長（像素）
       const amp = 26, dy = amp * Math.cos(w * t);
+      cv.state = { dy, stretch, natural, t, records: panel.records };
 
-      const topY = 44;
-      const AP = PL.apparatus;
-      AP.benchTop(ctx, W, H, H - 22);
-      // 左：靜態量伸長；右：動態量週期。並排讓兩種方法的關係一眼看清。
-      [{ x: W * 0.32, moving: false, tag: "靜態：掛上砝碼量伸長" },
-       { x: W * 0.68, moving: true, tag: "動態：拉一下量週期" }].forEach(col => {
-        const offset = col.moving ? dy : 0;
-        const bottom = topY + natural + stretch + offset;
-        // 兩座鐵架並排：同一根彈簧、同一顆砝碼，只差在量的方式
-        AP.standRod(ctx, col.x - 74, H - 20, topY - 22);
-        AP.crossArm(ctx, col.x - 74, topY - 12, col.x);
-        if (AP.clampHead) AP.clampHead(ctx, col.x, topY - 4, 16, 0);
-        D.spring(ctx, col.x, topY, col.x, bottom, 9, 11, MC());
-        AP.weight(ctx, col.x, bottom, 44, 30, m.toFixed(2) + " kg");
-        if (!col.moving) { sg = { y0: topY + natural + 15, k: 9.8 / K_TRUE * 260 }; grip.place(col.x, bottom + 15); }
-        D.text(ctx, col.tag, col.x, H - 30, { color: PL.col("text-faint"), size: 11, align: "center" });
-
-        if (!col.moving) {
-          // 自然長度基準線與伸長量標示
-          D.line(ctx, col.x - 66, topY + natural, col.x + 60, topY + natural, PL.theme.pale(0.22), 1, [4, 4]);
-          D.text(ctx, "自然長度", col.x - 68, topY + natural - 5, { color: PL.col("text-faint"), size: 10, align: "right" });
-          D.arrow(ctx, col.x - 62, topY + natural, col.x - 62, bottom, { color: PL.col("accent-2"), width: 1.5, head: 6 });
-          D.text(ctx, "x=" + (stretch / 260 * 100).toFixed(1) + "cm", col.x - 58, (topY + natural + bottom) / 2,
-            { color: PL.col("accent-2"), size: 11 });
-        } else {
-          D.line(ctx, col.x - 52, topY + natural + stretch, col.x + 52, topY + natural + stretch, PL.theme.pale(0.22), 1, [4, 4]);
-          D.text(ctx, "平衡位置", col.x + 56, topY + natural + stretch + 4, { color: PL.col("text-faint"), size: 10 });
+      const topY=54, AP=PL.apparatus;
+      const factor=Math.min(1,(H-129)/224), unit=260*factor;
+      cv.calibrate(unit,"m");
+      AP.benchTop(ctx,W,H,H-22);
+      for(const moving of [false,true]){
+        const x=W*(moving ? .69 : .267), support=x-Math.min(76,W*.15);
+        const y0=topY+factor*natural, ye=y0+factor*stretch;
+        const bottom=ye+(moving?factor*dy:0);
+        AP.standRod(ctx,support,H-20,topY-22);
+        AP.crossArm(ctx,support,topY-12,x);
+        AP.clampHead(ctx,x,topY-4,16,0);
+        D.spring(ctx,x,topY,x,bottom,9,11,MC());
+        AP.weight(ctx,x,bottom,44,30,m.toFixed(2)+" kg");
+        const tag=(text,xx,yy,color=PL.col("text"))=>D.text(ctx,text,xx,yy,{align:"center",size:11,weight:"700",color});
+        if(!moving){
+          sg={y0:y0+15,k:9.8/K_TRUE*unit};grip.place(x,bottom+15);
+          const r=x+W*.127;
+          AP.ruler(ctx,r,y0,y0+unit*.45,unit/100);
+          D.line(ctx,x-25,y0,r,y0,PL.theme.pale(.56),1,[4,4]);
+          D.line(ctx,x,bottom,r+17,bottom,PL.col("warn"),1.5);
+          D.arrow(ctx,r-12,y0,r-12,bottom,{color:PL.col("warn"),width:2,head:5});
+          tag("自然長度",r,y0-12,PL.col("text-dim"));
+          tag("靜態伸長  "+PL.fmt(m*9.8/K_TRUE*100,1)+" cm",x,20);
+        }else{
+          const r=x+W*.136;
+          D.line(ctx,x-32,ye,r+33,ye,PL.theme.pale(.58),1,[3,3]);
+          tag("平衡位置",r,ye-amp*factor-15,PL.col("text-dim"));
+          D.line(ctx,r,ye-amp*factor,r,ye+amp*factor,PL.theme.pale(.5),3);
+          D.line(ctx,x+19,bottom,r,bottom,MC(),1.5);
+          D.disc(ctx,r,bottom,4,{fill:MC()});
+          tag("振動週期  "+PL.fmt(period(m),3)+" s",x,20);
         }
-      });
+      }
     }
-
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); }, 45);
     sM.el.addEventListener("input", refresh);
     cErr.el.addEventListener("change", refresh);
@@ -342,7 +581,7 @@
      ================================================================== */
   PL.register("incline-friction-coefficient", { build(root) {
     const L = PL.ui.layout(root, { chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, 780, { minH: 336 });
     const SURFACES = {
       wood: { label: "木塊 / 木板", mu: 0.42 },
       rubber: { label: "橡膠 / 木板", mu: 0.72 },
@@ -356,16 +595,19 @@
       label: "接觸面組合",
       options: Object.entries(SURFACES).map(([value, s]) => ({ value, label: s.label })),
       value: "wood",
-      onChange: v => { key = v; angle = 0; sliding = false; slideS = 0; panel.clear(); refresh(); }
+      onChange: v => { key = v; panel.clear(); lower(); }
     });
     const sM = PL.ui.slider(L.controls, { label: "木塊質量 m", min: 0.2, max: 2.0, step: 0.2, value: 0.6, unit: "kg", digits: 1 });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "緩慢抬升到滑動", () => { angle = 0; sliding = false; slideS = 0; }, { primary: true });
-    PL.ui.button(row, "記錄這次臨界角", () => record());
+    function lower() {
+      angle = 0; sliding = false; slideS = 0;
+      refresh(); draw();
+    }
+    PL.ui.button(row, "緩慢抬升到滑動", lower, { primary: true, trigger: true });
+    const saveAngle = PL.ui.button(row, "記錄這次臨界角", () => record());
     PL.ui.button(row, "清除資料", () => { panel.clear(); refresh(); });
     PL.ui.note(L.controls,
-      "把質量從 0.2 調到 2.0 kg 再各記錄一筆：資料點會排成一條水平線。" +
-      "這條平的線就是實驗要證明的結論：靜摩擦係數跟物體重量無關。");
+      "按「緩慢抬升到滑動」，或上拖板端。剛開始滑動時，量角器會記住臨界角到 0.1°。試著換兩種質量再各記錄一筆，斜率有什麼變化？");
 
     /*
      * 把手抓斜面木板的上端：學生自己用手慢慢抬，超過臨界角木塊就開始滑（播放時才會滑下去）；
@@ -392,9 +634,9 @@
     const criticalAngle = () => Math.atan(SURFACES[key].mu) * 180 / Math.PI;
 
     function record() {
-      const m = sM.get();
-      // 量角器讀數本身有誤差，資料點才會像真的實驗一樣略有起伏。
-      const theta = criticalAngle() + jitter(m * 100 + key.length, 0.9);
+      // 穿越臨界角時鎖存量角器讀數。拖得更高也不會把滑動中的角度誤存為起滑角。
+      if (angle < criticalAngle()) return;
+      const m = sM.get(), theta = Math.round(criticalAngle() * 10) / 10;
       panel.add(m, Math.tan(theta * Math.PI / 180));
       refresh();
     }
@@ -414,33 +656,46 @@
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
       const thc = criticalAngle(), rad = angle * Math.PI / 180;
-      const baseX = 54, baseY = H - 58, run = W - 150;
-      const tipY = baseY - run * Math.tan(rad);
-
-      // 斜面本體：一端鉸接在桌上、慢慢抬起的木板
+      saveAngle.disabled = angle < thc;
+      // 木板繞左端鉸鏈轉，板長固定到 45° 也不會超出畫面。
+      const baseX = 45, baseY = H - 58;
+      const length = Math.min(W - 89, (baseY - 60) * Math.SQRT2);
+      const run = length * Math.cos(rad), tipY = baseY - length * Math.sin(rad), tipX = baseX + run;
       const AP = PL.apparatus;
+      AP.labRoom(ctx, W, H, baseY + 6, { bench: "none" });
       AP.benchTop(ctx, W, H, baseY + 6);
-      AP.ramp(ctx, baseX, baseY, run / Math.cos(rad), rad);
-      AP.brassDisc(ctx, baseX, baseY + 2, 5);
-      const gd = Math.min(run / Math.cos(rad) * 0.9, (baseY - 24) / Math.max(Math.sin(rad), 1e-6));
-      rg = { x: baseX, y: baseY }; grip.place(baseX + gd * Math.cos(rad), baseY - gd * Math.sin(rad));
-
-      // 角度弧與標示
-      D.ring(ctx, baseX, baseY, 46, PL.theme.pale(0.3), 1);
-      D.text(ctx, "θ = " + angle.toFixed(1) + "°", baseX + 54, baseY - 12, { color: PL.col("accent-2"), size: 13, weight: "700" });
-
+      AP.ramp(ctx, baseX, baseY, length, rad);
+      D.line(ctx, baseX, baseY, tipX, tipY, key === "wood" || key === "rubber" ? "#ba8657" : "#9da6af", 4);
+      AP.brassDisc(ctx, baseX, baseY + 2, 6);
+      AP.steel(ctx, tipX - 8, baseY - 5, 29, 11, 5);
+      AP.brassDisc(ctx, tipX, tipY, 8);
+      D.disc(ctx, tipX, tipY, 5, { fill: "#169f88" });
+      rg = { x: baseX, y: baseY }; grip.place(tipX, tipY);
+      const at = (theta, distance) => [baseX + Math.cos(theta) * distance, baseY - Math.sin(theta) * distance];
+      const radius = Math.min(92, length * .33);
+      ctx.save(); ctx.beginPath(); ctx.lineWidth = 12; ctx.strokeStyle = "rgba(126,145,166,.36)";
+      ctx.arc(baseX, baseY, radius, -Math.PI / 4, 0); ctx.stroke(); ctx.restore();
+      for (let i = 0; i <= 9; i++) {
+        const a = i * Math.PI / 36;
+        D.line(ctx, ...at(a, radius - (i % 2 ? 3 : 7)), ...at(a, radius + 5), PL.col("text-dim"), 1.25);
+      }
+      const threshold = thc * Math.PI / 180, end = at(threshold, length);
+      D.line(ctx, ...at(threshold, radius + 6), ...end, PL.col("warn"), 1.4, [5, 5]);
+      D.disc(ctx, ...at(threshold, radius), 4, { fill: PL.col("warn") });
+      D.text(ctx, "θc = " + thc.toFixed(1) + "°", end[0], end[1] - 15, { color: PL.col("warn"), weight: "700", size: 11, align: "center" });
+      D.line(ctx, ...at(rad, 7), ...at(rad, radius + 7), "#d85337", 2.4);
+      D.text(ctx, "θ = " + angle.toFixed(1) + "°", baseX + 8, baseY - radius - 7, { color: PL.col("accent-2"), size: 13, weight: "700" });
+      const demand = sM.get() * 9.8 * Math.sin(rad), limit = sM.get() * 9.8 * Math.cos(rad) * SURFACES[key].mu;
+      D.text(ctx, "mg sinθ = " + PL.fmt(demand, 2) + " N", 18, 74, { color: PL.col("text"), size: 11, weight: "700" });
+      D.text(ctx, "μₛN = " + PL.fmt(limit, 2) + " N", 18, 95, { color: PL.col("text-dim"), size: 11 });
       // 木塊沿斜面擺放（含滑動後的位移）
       const along = 0.42 + slideS;
-      const bx = baseX + run * (1 - along) + Math.cos(rad) * 0, by = baseY - run * (1 - along) * Math.tan(rad);
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(-rad);
-      const bw = 46, bh = 26 + sM.get() * 6;
-      ctx.restore();
-      AP.massBlock(ctx, bx, by, bw, bh, { color: MC(), label: sM.get().toFixed(1) + "kg", ang: -rad, noShadow: true });
-
+      cv.state = { key, rad, sliding, along, records: panel.records };
+      const [bx, by] = at(rad, Math.max(24, length * (1 - along)));
+      const colors = { wood: "#c48846", rubber: "#585f69", steel: "#8293ab", teflon: "#94bfcb" };
+      AP.massBlock(ctx, bx, by, 46, 26 + sM.get() * 6, { color: colors[key], label: sM.get().toFixed(1) + "kg", ang: -rad, noShadow: true });
       // 狀態徽章：靜止 / 剛好要滑 / 滑動
-      const state = sliding ? "滑動中" : (angle >= thc - 0.4 ? "即將滑動" : "靜止（靜摩擦力足夠）");
+      const state = slideS >= .5 ? "滑到底端" : sliding ? "滑動中" : (angle >= thc - 0.4 ? "即將滑動" : "靜止（靜摩擦力足夠）");
       const stateColor = sliding ? PL.col("danger") : (angle >= thc - 0.4 ? PL.col("warn") : PL.col("ok"));
       D.rect(ctx, 14, 14, 190, 30, { fill: PL.theme.shade(0.45), stroke: stateColor, r: 6 });
       D.text(ctx, state, 24, 34, { color: stateColor, size: 13, weight: "700" });
@@ -454,15 +709,15 @@
         const thc = criticalAngle();
         if (!held && !sliding && angle < thc) { angle = Math.min(thc, angle + dt * 7); }        // 緩慢抬升
         else if (!sliding && angle >= thc) { sliding = true; }
-        if (sliding) { slideS = Math.min(0.5, slideS + dt * 0.35); }
+        if (sliding) { slideS = Math.min(0.5, slideS + dt * 0.35); if (slideS >= .5) anim.stop(); }
         rAngle.set(angle, 1);
       }
       draw();
     }, 45);
 
-    sM.el.addEventListener("input", refresh);
+    sM.el.addEventListener("input", lower);
     cv.onResize(draw); panel.chart.onResize(refresh);
-    refresh(); anim.start();
+    refresh(); draw();
     return { stop() { anim.stop(); cv.destroy(); panel.chart.destroy(); }, rerender() { draw(); refresh(); } };
   }});
 
@@ -550,6 +805,16 @@
       // 俯視的實驗桌：待測導線拉直、兩端鎖在黃銅接線座上
       const AP = PL.apparatus;
       AP.deskTop(ctx, 0, 0, W, H);
+      // Magnified end view. A proportional diameter makes area changes visible
+      // even when the wire itself has to be drawn thicker than its true scale.
+      const ux = W * .18, uy = y * .49, ur = .255 * y, d = ur * .76 * sD.get() / 1.2;
+      D.disc(ctx, ux, uy, ur, { fill: "#243044", stroke: "#7e98a9", width: 2.4 });
+      D.disc(ctx, ux, uy, d, { fill: mat.color, stroke: "#f2ebcd", width: 1.4 });
+      D.line(ctx, ux - d, uy, ux + d, uy, "#fff", 1.25);
+      D.text(ctx, "A = πd² / 4", ux + ur + 12, uy - 4, { size: 12, weight: "700", color: PL.col("text") });
+      D.text(ctx, PL.fmt(area() * 1e6, 3) + " mm²", ux + ur + 12, uy + 15, { size: 12, color: PL.col("text") });
+      D.text(ctx, "R = ρℓ / A", W * .58, uy + 4, { size: 14, align: "center", color: PL.col("text"), weight: "700" });
+      AP.steel(ctx, x0 - 16, y + 12, W - 176, 7, -7);
       [x0 - 14, x1].forEach(cx0 => { AP.brass(ctx, cx0, y - 16, 14, 32); AP.brassDisc(ctx, cx0 + 7, y - 9, 3.5); AP.brassDisc(ctx, cx0 + 7, y + 9, 3.5); });
       ctx.save();
       ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.lineWidth = thick; ctx.lineCap = "round";
@@ -566,11 +831,12 @@
 
       // 三用電表（歐姆檔）：紅黑探棒夾在導線兩端
       const mW = 104, mH = 128, mX = W - mW - 16, mY = 12;
-      const jacks = AP.multimeter(ctx, mX, mY, mW, mH, PL.fmt(resistance(), 2), { unit: "Ω" });
+      const jacks = AP.multimeter(ctx, mX, mY, mW, mH, PL.fmt(resistance(), resistance() < .1 ? 4 : 2), { unit: "Ω" });
       AP.cable(ctx, [jacks.red, { x: jacks.red.x, y: mY + mH + 30 }, { x: x1 + 7, y: y + 9 }], "rgb(200,44,40)", 2.6, 0);
       // 黑探棒繞到導線下方再接左端，不和待測導線疊在一起（否則分不清哪條線上的電荷在走）
       const low = y + 96;
       const blackPath = [jacks.black, { x: jacks.black.x, y: low }, { x: x0 - 7, y: low }, { x: x0 - 7, y: y + 9 }];
+      cv.state = { key, sWire, sLead, records: panel.records };
       AP.cable(ctx, blackPath, "rgb(30,32,36)", 2.6, 0);
       // 測試電流：紅探棒 → 右端 → 沿導線往左 → 左端 → 黑探棒
       const dot = PL.theme.isLight() ? "#fff06a" : "#fff4c2";
@@ -578,6 +844,10 @@
       PL.motion.flow(ctx, blackPath.slice().reverse(), sLead, { gap: 22, r: 2.2, color: dot, glow: 5 });
       PL.motion.flow(ctx, [[x1, y], [x0, y]], sWire, { gap: 16, r: Math.min(2.6, 1.2 + thick * 0.18), color: dot, glow: 5 });
       D.text(ctx, "導線中電荷漂移速率 ∝ 1/A（同一測試電流）", x0, y + 74, { color: PL.col("text-dim"), size: 10.5 });
+      // Direction of conventional test current, opposite to electron drift.
+      const tipX = jacks.black.x - 39;
+      D.arrow(ctx, tipX - 37, low, tipX, low, { color: "#1b8c89", head: 8, width: 2.4 });
+      D.text(ctx, "I", tipX + 6, low + 5, { color: PL.col("text"), size: 12, weight: "700" });
       // 右端鱷魚夾：夾在導線上，拖曳即改變接入長度
       grip.place(x1 + 7, y);
 
@@ -610,7 +880,7 @@
     PL.ui.button(row, "清除資料", () => { metalPanel.records.length = 0; ntcPanel.records.length = 0; refresh(); });
     PL.ui.note(L.controls,
       "從 0 °C 每 10 °C 記錄一筆到 100 °C。金屬的點會排成直線（電阻隨溫度上升），" +
-      "熱敏電阻卻是一條急速下彎的曲線，所以它能當溫度感測器：同樣的溫差，電阻變化大得多。");
+      "比較兩條曲線在低溫和高溫時的斜率。相同溫差下，哪個元件的電阻變化量較大？");
 
     let tg = null;
     const grip = PL.ui.handle(cv, { slider: sT, label: "溫度計（上下拖設定水溫）", toValue: (x, y) => tg ? 100 * thF(tg[0], tg[1], 16, y) : sT.get() });
@@ -630,7 +900,7 @@
     });
     const ntcChart = PL.ui.chart(charts, {
       title: "熱敏電阻（NTC）：R – T", aspect: 0.62,
-      cap: "半導體升溫會釋出更多載子，電阻反而急遽下降，因此曲線是下彎的，不是直線。"
+      cap: "NTC 升溫時可移動的載子增加，電阻先快速下降，再逐漸趨緩。"
     });
     const metalPanel = { records: [] };
     const ntcPanel = { records: [] };
@@ -685,44 +955,77 @@
       cv.clear(); D.bg(cv);
       const T = sT.get();
       const AP = PL.apparatus;
-      const beakerX = 40, beakerW = W * 0.44;
+      const beakerX = W * .055, beakerW = W * .425;
       // 水浴放在電熱板上：溫度越高加熱盤越紅、水色越暖
       const warm = Math.max(0, Math.min(1, T / 100));
-      const water = "rgb(" + Math.round(60 + warm * 170) + "," + Math.round(140 - warm * 90) + "," + Math.round(210 - warm * 150) + ")";
+      const water = "rgb(" + Math.round(55 + warm * 112) + "," + Math.round(156 - warm * 31) + "," + Math.round(211 - warm * 71) + ")";
       AP.labRoom(ctx, W, H, H - 20, {});
       const plateTop = AP.hotPlate(ctx, beakerX + beakerW / 2, H - 20, beakerW + 24, warm);
-      const beakerY = 46, beakerH = plateTop - beakerY;
+      const beakerY = H * .205, beakerH = plateTop - beakerY;
       AP.beaker(ctx, beakerX + beakerW / 2, plateTop, beakerW, beakerH, (beakerH - 20) / beakerH, water);
 
       // 加熱時冒出的氣泡數量隨溫度增加
-      const bubbles = Math.round(warm * 14);
+      const bubbles = Math.round(Math.max(0, warm - .58) * 32);
       for (let i = 0; i < bubbles; i++) {
         const bx = beakerX + 16 + ((i * 53) % (beakerW - 32));
         const by = beakerY + beakerH - ((i * 37 + Date.now() / 22) % (beakerH - 40));
         D.disc(ctx, bx, by, 2 + (i % 3), { fill: "rgba(255,255,255,0.5)" });
       }
 
-      // 溫度計
-      const tx = beakerX + beakerW + 34;
-      AP.thermometer(ctx, tx + 8, beakerY, beakerY + beakerH, 16, warm);
-      tg = [beakerY, beakerY + beakerH]; grip.place(tx + 8, Math.max(thY(beakerY, beakerY + beakerH, 16, warm), beakerY + 10));
-      const col = (beakerH - 30) * warm;
-      D.text(ctx, T + " °C", tx + 26, beakerY + beakerH - 20 - col + 4, { color: PL.col("danger"), size: 14, weight: "700" });
-
-      // 兩顆待測元件浸在水裡，各自顯示即時電阻
-      const items = [
-        { label: "金屬 Pt100", value: metalR(T), color: PL.col("accent-2"), y: beakerY + beakerH * 0.35 },
-        { label: "熱敏 NTC", value: ntcR(T), color: PL.col("accent-3"), y: beakerY + beakerH * 0.68 }
+      // Three independent immersions. Leads go to the matching pair of sockets.
+      const tx = beakerX + beakerW * .19, top = beakerY - 15, bottom = plateTop - 9;
+      AP.thermometer(ctx, tx, top, bottom, 16, warm);
+      tg = [top, bottom]; grip.place(tx, Math.max(thY(top, bottom, 16, warm), top + 10));
+      // The hotplate has a light brushed-metal face in both themes.
+      const th = H - 24 - plateTop, displayH = Math.min(30, th - 6), displayW = Math.min(104, beakerW * .45);
+      AP.lcd(ctx, beakerX + (beakerW - displayW) / 2, plateTop + 4 + (th - displayH) / 2,
+        displayW, displayH, T + " °C", { size: 16, color: "#ffbf87", align: "center" });
+      cv.state = { records: metalPanel.records };
+      const mx = W * .59, mw = W * .36, mh = (H * .78 - 28) / 2;
+      const lightMeter = PL.theme.isLight();
+      const bezel = lightMeter ? "#b5c9da" : "#31445b";
+      const display = lightMeter ? PL.col("sim-bg-1") : "#0c1a2a";
+      const meters = [
+        { label: "Pt100", value: metalR(T), c: lightMeter ? "#ac3222" : "#ff8976", u: .52, f: .56 },
+        { label: "NTC", value: ntcR(T), c: lightMeter ? "#075d9b" : "#5fb9ff", u: .82, f: .74 }
       ];
-      items.forEach((item, k) => {
-        // 感測元件吊在導線上浸入水中：Pt100 是金屬探棒、NTC 是黑色小珠
-        ctx.strokeStyle = PL.theme.isLight() ? "rgba(40,44,52,0.8)" : "rgba(220,226,236,0.8)"; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(beakerX + 49, beakerY - 16); ctx.lineTo(beakerX + 49, item.y - 12); ctx.stroke();
-        if (k === 0) AP.steel(ctx, beakerX + 22, item.y - 8, 54, 16, 10);
-        else { ctx.fillStyle = "rgb(30,32,36)"; ctx.beginPath(); ctx.ellipse(beakerX + 49, item.y, 10, 8, 0, 0, Math.PI * 2); ctx.fill(); }
-        D.text(ctx, item.label, beakerX + 84, item.y - 2, { color: PL.col("text"), size: 11 });
-        D.text(ctx, PL.fmt(item.value, 1) + " Ω", beakerX + 84, item.y + 12, { color: item.color, size: 12, weight: "700" });
-      });
+      for (const [k, m] of meters.entries()) {
+        const x = beakerX + beakerW * m.u, y = beakerY + beakerH * m.f;
+        const my = H - 20 - (2 - k) * mh - (1 - k) * 8;
+        D.rect(ctx, mx + 2, my + 4, mw, mh, { fill: lightMeter ? "#75869a" : "#101d2f", r: 8 });
+        D.rect(ctx, mx, my, mw, mh, { fill: bezel, stroke: "#72869a", r: 8 });
+        D.rect(ctx, mx + 10, my + 7, mw - 20, mh * .46, { fill: display, r: 4 });
+        D.text(ctx, m.label, mx + 15, my + 12 + mh * .23, { size: 13, weight: "700", color: m.c });
+        D.text(ctx, PL.fmt(m.value, 1) + " Ω", mx + mw - 15, my + 12 + mh * .23,
+          { size: Math.min(20, mw * .09), weight: "700", color: lightMeter ? "#183d33" : "#ecf6ed", align: "right" });
+        // One common scale, including the cold end of the thermistor curve.
+        const left = mx + 14, right = mx + mw - 14, bar = my + mh * .72;
+        ctx.fillStyle = display; ctx.fillRect(left, bar - 3, right - left, 6);
+        for (let i = 0; i <= 16; i++) {
+          const u = left + (right - left) * i / 16;
+          D.line(ctx, u, bar + 3, u, bar + (i % 4 ? 5 : 8), lightMeter ? "#43596d" : "#abc2d5", 1);
+        }
+        ctx.fillStyle = m.c; ctx.fillRect(left, bar - 2.5, (right - left) * m.value / 400, 5);
+        const jackY = my + mh * .31;
+        for (const i of [-1, 1]) {
+          const c = i < 0 ? m.c : PL.theme.isLight() ? "#222835" : "#bac7d2", offset = i * 3, level = beakerY - 9 - (1 - k) * 15 + offset;
+          const turn = mx - 14 - k * 15 - offset;
+          ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 2.3; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(x + offset, y); ctx.lineTo(x + offset, level + 9);
+          ctx.quadraticCurveTo(x + offset, level, x + offset + 9, level);
+          ctx.lineTo(turn - 10, level); ctx.quadraticCurveTo(turn, level, turn, level + 10);
+          ctx.lineTo(turn, jackY + 3 * offset - 10); ctx.quadraticCurveTo(turn, jackY + 3 * offset, mx, jackY + 3 * offset); ctx.stroke(); ctx.restore();
+          D.disc(ctx, mx, jackY + 3 * offset, 4.4, { fill: c, stroke: "#cfd5d7", width: 1.3 });
+        }
+        if (k === 0) {
+          AP.steel(ctx, x - 6, beakerY + 1, 12, y - beakerY, 5);
+          D.rect(ctx, x - 9, beakerY - 4, 18, 10, { fill: m.c, r: 3 });
+        } else {
+          D.disc(ctx, x, y, 9, { fill: "#142232", stroke: m.c, width: 2 });
+          D.disc(ctx, x - 3, y - 3, 2, { fill: "#e6f3fa" });
+        }
+        D.text(ctx, m.label, x, y + 24, { color: PL.col("text"), size: 12, weight: "700", align: "center" });
+      }
 
       PL.ui.caption(cv, "同一個水浴、同一個溫度，兩種元件的反應完全不同。");
     }
@@ -823,7 +1126,7 @@
 
       // 燒杯與水：放在隔熱墊上的一杯熱水，水色隨溫度由紅轉藍
       const AP = PL.apparatus;
-      const bx = 46, by = 40, bw = W * (W < 600 ? 0.28 : 0.4), bh = H - 92;      // 手機上杯子畫窄一點，右邊才放得下讀數和溫差
+      const bx = W*.12, by=H*.226, bw=W*.262, bh=H-by-48;      // 手機上杯子畫窄一點，右邊才放得下讀數和溫差
       const water = "rgb(" + Math.round(60 + warm * 175) + "," + Math.round(150 - warm * 100) + "," + Math.round(215 - warm * 160) + ")";
       AP.labRoom(ctx, W, H, by + bh + 6, {});
       ctx.fillStyle = "rgb(214,210,196)"; ctx.fillRect(bx - 8, by + bh, bw + 16, 6);
@@ -837,6 +1140,7 @@
 
       // 蒸氣：溫差越大冒得越多，直接對應「散熱速率正比於溫差」
       const steam = Math.max(0, Math.min(10, Math.round((T - env) / 7)));
+      cv.state = { T, steam, t, curve };
       for (let i = 0; i < steam; i++) {
         const sx = bx + bw * (0.2 + 0.6 * ((i * 7) % 10) / 10);
         const phase = (t * 30 + i * 24) % 60;
@@ -845,30 +1149,50 @@
       }
 
       // 溫度計
-      const tx = bx + bw + 32;
-      AP.thermometer(ctx, tx + 8, by - 6, by - 6 + bh, 16, warm);
-      ng = [by - 6, by - 6 + bh]; gripT.place(tx + 8, Math.max(thY(by - 6, by - 6 + bh, 16, warm), by + 4));
-      const col = (bh - 36) * warm;
-      D.text(ctx, T.toFixed(1) + " °C", tx + 26, by - 6 + bh - 10 - col, { color: PL.col("danger"), size: 15, weight: "700" });
-      D.text(ctx, "室溫 " + env + " °C", tx + 26, by + bh - 4, { color: PL.col("accent-2"), size: 11 });
-
-      // 即時的溫差條，讓「溫差」不只是數字
-      const diff = T - env;
-      // 讓開溫度計旁邊的讀數：水很燙的時候讀數就在最上面
-      const barX = tx + (W < 600 ? 100 : 112), barY = by + 22, barW = Math.max(0, Math.min(W - barX - 34, diff * 2.4));
-      AP.infoCard(ctx, barX - 10, barY - 24, Math.min(W - barX - 14, 260), 46);
-      D.text(ctx, "溫差 ΔT = " + diff.toFixed(1) + " °C", barX, barY - 6, { color: PL.col("text-dim"), size: 11 });
-      D.rect(ctx, barX, barY, barW, 12, { fill: MC(), r: 6 });
+      const tx=bx+bw*.75,top=by-26,base=by+bh-18;
+      AP.thermometer(ctx,tx,top,base,16,warm);
+      ng=[top,base];gripT.place(tx,Math.max(thY(top,base,16,warm),top+6));
+      const text=(str,x,y,color,align="center",size=11)=>D.text(ctx,str,x,y,{size,align,color,weight:"700"});
+      const red=PL.col("danger"),blue=PL.col("accent-2"),ink=PL.col("text"),dim=PL.col("text-dim");
+      text(T.toFixed(1)+" °C",bx+bw*.53,18,red,"center",13);
+      text("室溫 "+env+" °C",bx+bw*.53,H-15,blue);
+      const start=sT0.get()-env,diff=T-env,half=Math.log(2)/sK.get();
+      const left=W*.476,right=W*.967,low=by+bh+4;
+      AP.infoCard(ctx,left,15,right-left,low-15);
+      const x0=left+14,x1=right-13,y0=71,y1=low-38;
+      const X=sec=>x0+(x1-x0)*sec/300,Y=d=>y1-(y1-y0)*d/start;
+      text("ΔT = "+diff.toFixed(1)+" °C",x0,38,ink,"left",12);
+      text("虛線為預測",x1,38,dim,"right",10);
+      text("k = "+PL.fmt(sK.get(),3)+" s⁻¹",x0,58,dim,"left",10);
+      D.line(ctx,x0,y0,x0,y1,dim,1);
+      D.line(ctx,x0,y1,x1,y1,dim,1);
+      D.line(ctx,X(half),Y(start/2),X(half),y1,blue,1.4,[3,3]);
+      D.line(ctx,x0,Y(start/2),X(half),Y(start/2),blue,1.4,[3,3]);
+      ctx.save();ctx.beginPath();
+      for(let i=0;i<=75;i++)ctx[i?"lineTo":"moveTo"](X(i*4),Y(temperature(i*4)-env));
+      ctx.setLineDash([4,4]);ctx.strokeStyle=dim;ctx.lineWidth=1.6;ctx.stroke();ctx.restore();
+      if(t>0){
+        ctx.beginPath();
+        for(let i=0;i<=75;i++)ctx[i?"lineTo":"moveTo"](X(t*i/75),Y(temperature(t*i/75)-env));
+        ctx.strokeStyle=red;ctx.lineWidth=2.4;ctx.stroke();
+      }
+      D.disc(ctx,X(half),Y(start/2),4,{fill:blue});
+      text("減半 "+PL.fmt(half,1)+" s",x1,y0+14,blue,"right");
+      D.disc(ctx,X(t),Y(diff),5,{fill:red});
+      text("t = "+PL.fmt(t,1)+" s",x0,low-14,ink,"left");
+      text("300 s",x1,low-14,dim,"right");
       PL.ui.caption(cv, "散熱速率 ∝ ΔT，所以溫差越小、降得越慢。");
 
-      D.text(ctx, "t = " + t.toFixed(0) + " s", 16, H - 16, { color: PL.col("text-faint"), size: 11 });
+
     }
 
     const anim = PL.loop(dt => {
       if (dt && t < 300) {
-        t += dt * 12;                                   // 加速 12 倍，5 分鐘的實驗 25 秒看完
-        curve.push([t, temperature(t)]);
-        if (curve.length > 1200) curve.shift();
+        if(!curve.length)curve.push([0,temperature(0)]);
+        t=Math.min(300,t+dt*12);
+        curve.push([t,temperature(t)]);
+        // 降採樣時不捨棄初溫和剛量到的值。
+        if(curve.length>1200)curve=curve.filter((_,i)=>i%2===0||i===curve.length-1);
       }
       show();
     }, 40);
@@ -952,54 +1276,51 @@
     let geo = { lensX: 0, scale: 1, W: 0 };
     const gripObj = PL.ui.handle(cv, { slider: sU, label: "蠟燭（物距 p）", toValue: x => (geo.lensX - x) / geo.scale });
     const gripScr = PL.ui.handle(cv, { label: "光屏（前後移動對焦）",
-      onDrag: x => { screenM = PL.clamp((x - geo.lensX) / geo.scale, 30 / geo.scale, (geo.W - 34 - geo.lensX) / geo.scale); draw(); } });
+      onDrag: x => { screenM = PL.clamp((x - geo.lensX) / geo.scale, 0.10, (geo.W - 34 - geo.lensX) / geo.scale); draw(); } });
 
     function draw() {
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
       const u = sU.get(), v = imageDistance(u);
       const axisY = H * 0.5;
-      const lensX = W * 0.42;
-      const scale = Math.min((lensX - 60) / 0.85, (W - lensX - 60) / Math.max(0.35, v));
+      const lensX = W * .462;
+      const scale = Math.min((lensX-37)/.8, (W-lensX-40)/.905);
       cv.calibrate(scale, "m");   // 可自己量物距與像距，不必只信讀數
       geo = { lensX, scale, W };
 
       // 光具座：導軌 + 滑座
       const AP = PL.apparatus;
       AP.benchTop(ctx, W, H, axisY + 88);
-      AP.bench(ctx, 24, W - 24, axisY + 62, { pxPerCm: scale / 100 });
+      AP.bench(ctx,lensX-scale*.83,W-23,axisY+62,{pxPerCm:scale/100,cm0:-83});
       D.line(ctx, 24, axisY, W - 24, axisY, PL.theme.pale(0.22), 1, [5, 4]);
 
       // 透鏡
       AP.carrier(ctx, lensX, axisY + 62, axisY + 62);
       AP.lens(ctx, lensX, axisY, 56, true);
-      D.text(ctx, "凸透鏡", lensX, axisY - 70, { color: MC(), size: 11, align: "center" });
+      D.text(ctx,"凸透鏡",lensX,axisY-72,{color:MC(),size:11,weight:"700",align:"center"});
 
       // 焦點
       [-1, 1].forEach(s => {
         const fx = lensX + s * F_TRUE * scale;
         D.disc(ctx, fx, axisY, 3.5, { fill: PL.col("warn") });
-        D.text(ctx, s < 0 ? "F" : "F′", fx, axisY - 8, { color: PL.col("warn"), size: 11, align: "center" });
+        D.text(ctx, s < 0 ? "F" : "F′", fx, axisY + 24, { color: PL.col("warn"), size: 11, align: "center" });
       });
 
       // 物體：蠟燭（燭焰頂端就是物高）
-      const objX = lensX - u * scale, objH = 42;
-      AP.carrier(ctx, objX, axisY + 62, axisY + 9);
-      AP.candle(ctx, objX, axisY + 9, { h: 30 });
-      D.text(ctx, "物體", objX, axisY - 58, { color: PL.col("accent-2"), size: 11, align: "center" });
-      gripObj.place(objX, axisY + 55);
-
-      // 像（倒立實像），高度依放大率縮放
-      const imgX = lensX + v * scale, imgH = objH * (v / u);
-      const onScreen = imgX < W - 26;
-      // 光屏位置：自動對焦時就在像上；像跑出導軌時停在導軌盡頭
-      const scrX = screenM != null ? lensX + screenM * scale : onScreen ? imgX : W - 34;
-      // 屏上光斑（模糊圈）直徑 ≈ 透鏡有效口徑 × |屏到像| / 像距
+      const objX=lensX-u*scale;
+      const imgX=lensX+v*scale;
+      const scrX=screenM==null?imgX:Math.min(W-34,lensX+screenM*scale);
+      // 將燭台調到令燭焰尖端與光軸的距離足夠小，使大倍率的像仍在紙屏內。
+      const objH=Math.min(35,50*u/v), base=axisY-objH+42;
+      AP.carrier(ctx,objX,axisY+62,base);
+      const flame=AP.candle(ctx,objX,base,{h:20,r:6});
+      const imgH=objH*v/u;
+      gripObj.place(objX,axisY+55);
       const blurPx = 84 * Math.abs(scrX - imgX) / Math.max(1, imgX - lensX);
       const sharp = 1 / (1 + blurPx / 5);
 
       // 三條特徵光線：在透鏡上的入射點，之後都朝像點前進，畫到光屏為止
-      const tip = [objX, axisY - objH], img = [imgX, axisY + imgH];
+      const tip=[objX,flame.flameTop], img = [imgX, axisY + imgH];
       // 光線畫到光屏為止；從屏下緣漏過去的光打到導軌就停（不畫進桌子裡）
       const toScreen = p => {
         const k = (scrX - p[0]) / (img[0] - p[0]), y = p[1] + (img[1] - p[1]) * k, floor = axisY + 60;
@@ -1011,38 +1332,34 @@
       const rays = [[tip, [lensX, axisY - objH]], [tip, [lensX, axisY]]];
       if (Math.abs(yF - axisY) < 52) rays.push([tip, [lensX, yF]]);
       const lightCol = PL.theme.isLight() ? "#e39400" : "#fff4c2";
+      AP.carrier(ctx,scrX,axisY+62,axisY+62);
+      const kS=(scrX-lensX)/(imgX-lensX), fh=PL.clamp(32*v/u*kS,8,160);
+      const tipY=axisY+imgH*kS,anchor=tipY-(.58*fh+2);
+      AP.screen(ctx,scrX,axisY,24,124,p=>AP.projectedFlame(p,scrX,anchor,fh+blurPx*.4,true,sharp));
       rays.forEach((r, i) => {
         const end = toScreen(r[1]), pts = [r[0], r[1], end];
         ctx.save(); ctx.globalAlpha = i === 0 ? 0.85 : 0.5;
         D.line(ctx, r[0][0], r[0][1], r[1][0], r[1][1], i === 0 ? PL.col("warn") : lightCol, 1.2, i === 1 ? [4, 3] : null);
         D.line(ctx, r[1][0], r[1][1], end[0], end[1], i === 0 ? PL.col("warn") : lightCol, 1.2, i === 1 ? [4, 3] : null);
         ctx.restore();
+        if(end[0]===scrX)D.disc(ctx,scrX,end[1],2.8,{fill:"#cf792c"});
         PL.motion.flow(ctx, pts, anim.t * C_PX, { gap: 20, r: 2.3, color: lightCol, glow: 6 });
       });
 
       // 白色紙屏上的倒立燭焰：對焦越準越清晰
-      AP.carrier(ctx, scrX, axisY + 62, axisY + 62);
-      // 像的大小與位置跟著光線走：燭焰（約 23 px 高）放大 m 倍，焰尖落在光線會聚點上；
-      // 光屏不在像上時，取主光線（過光心）打在屏上的位置
-      const kS = (scrX - lensX) / Math.max(1, imgX - lensX), fh = PL.clamp(32 * (v / u) * kS, 8, 160);
-      const tipY = axisY + imgH * kS, anchor = tipY - (0.58 * fh + 2);
-      AP.screen(ctx, scrX, axisY, 24, 124, c2 => AP.projectedFlame(c2, scrX, anchor, fh + blurPx * 0.4, true, sharp));
-      // 光屏把手放在屏框頂端：放在底座會蓋住屏面下半部的倒立像
-      gripScr.place(scrX, axisY - 66);
-      if (sharp > 0.8) D.text(ctx, "倒立實像", scrX, axisY - 90, { color: PL.col("ok"), size: 11, align: "center", weight: "700" });
-      else D.text(ctx, "像模糊：前後移動光屏對焦", Math.min(scrX, W - 90), axisY - 90, { color: PL.col("warn"), size: 11, align: "center", weight: "700" });
-      if (!onScreen) D.text(ctx, "像距太遠，紙屏推到導軌盡頭也接不到清晰的像", lensX + 40, axisY - 110, { color: PL.col("danger"), size: 12 });
-
-      // 距離標示
-      D.arrow(ctx, objX, axisY + 44, lensX, axisY + 44, { color: PL.col("text-faint"), width: 1.2, head: 6 });
-      D.text(ctx, "p = " + u.toFixed(2) + " m", (objX + lensX) / 2, axisY + 40, { color: PL.col("text-dim"), size: 11, align: "center" });
-      if (onScreen) {
-        D.arrow(ctx, lensX, axisY + 44, imgX, axisY + 44, { color: PL.col("text-faint"), width: 1.2, head: 6 });
-        D.text(ctx, "q = " + v.toFixed(2) + " m", (lensX + imgX) / 2, axisY + 40, { color: PL.col("text-dim"), size: 11, align: "center" });
+      cv.state={u,v,lensX,scrX,scale,sharp,kS,records:panel.records};
+      gripScr.place(scrX,axisY-66);
+      const txt=(str,x,y,color=PL.col("text"))=>D.text(ctx,str,x,y,{weight:"700",color,size:11,align:"center"});
+      const focus=sharp>.8;
+      txt(focus?"清晰倒像":"移屏對焦",W*.19,26,PL.col(focus?"ok":"warn"));
+      txt("屏距 "+(kS*v).toFixed(3)+" m",W*.795,26);
+      for(const [x,y] of [[objX,lensX],[lensX,imgX]]){
+        D.arrow(ctx,x,axisY+45,y,axisY+45,{color:PL.col("text-dim"),width:1.2,head:6});
+        D.line(ctx,x,axisY+40,x,axisY+50,PL.col("text-dim"),1.2);
       }
+      txt("p = "+u.toFixed(2)+" m",W*.25,H-13);
+      txt("q = "+v.toFixed(3)+" m",W*.75,H-13);
     }
-
-    // 光點用迴圈自己的時間前進；暫停時拉滑桿或勾選誤差也要立即重畫主畫面
     const anim = PL.loop(() => draw(), 30);
     sU.el.addEventListener("input", () => { screenM = null; draw(); refresh(); });
     cErr.el.addEventListener("change", () => { draw(); refresh(); });
@@ -1056,18 +1373,18 @@
      ================================================================== */
   PL.register("resonance-tube-sound-speed", { build(root) {
     const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
-    const cv = PL.canvas.create(L.canvasWrap, 0.62);
-    const V_TRUE = 343;              // 25 °C 空氣中的聲速
+    const cv = PL.canvas.create(L.canvasWrap, 0.62, 780, {minH:258});
+    const V_TRUE = 343;              // 約 20 °C 空氣中的聲速
     const TUBE_R = 0.02;             // 管半徑，用於端點修正
-    let t = 0;
+    let t = 0, rejected = false;
 
     PL.ui.section(L.controls, "音叉與水位");
     const sF = PL.ui.slider(L.controls, { label: "音叉頻率 f", min: 256, max: 1024, step: 32, value: 512, unit: "Hz", digits: 0 });
     const sLen = PL.ui.slider(L.controls, { label: "空氣柱長度 L（調水位）", min: 0.05, max: 0.60, step: 0.005, value: 0.16, unit: "m", digits: 3 });
     const row = PL.ui.buttonRow(L.controls);
-    PL.ui.button(row, "自動找到第一共鳴點", () => { sLen.set(firstResonance()); refresh(); }, { primary: true });
+    PL.ui.button(row, "自動找到第一共鳴點", () => { rejected=false; sLen.set(firstResonance()); refresh(); }, { primary: true });
     PL.ui.button(row, "記錄這個共鳴點", () => record());
-    PL.ui.button(row, "清除資料", () => { panel.clear(); refresh(); });
+    PL.ui.button(row, "清除資料", () => { rejected=false; panel.clear(); refresh(); });
     PL.ui.note(L.controls,
       "慢慢調水位，聲音最大的位置就是共鳴點。換 5 種音叉各記錄一次，" +
       "L 對 1/f 會連成直線，斜率乘以 4 就是聲速，不用真的去追一個跑掉的聲波。");
@@ -1097,13 +1414,16 @@
     function record() {
       const f = sF.get();
       // 用「耳朵判斷最大聲」的位置，本身就有幾 mm 的不確定度
-      panel.add(1 / f, firstResonance() + jitter(f, 0.003));
+      rejected = loudness() < .75;
+      if (!rejected) panel.add(1 / f, sLen.get());
       refresh();
     }
 
     function refresh() {
       rLoud.set(Math.round(loudness() * 100), 0);
-      rFirst.set(firstResonance(), 3);
+      // Tenths of a millimetre keep 256 and 512 Hz consistent when
+      // subtracting two near lengths to infer the small end correction.
+      rFirst.set(firstResonance(), 4);
       const fit = panel.draw([1 / sF.get(), sLen.get()]);
       if (fit && fit.slope > 0) {
         rSlope.set(fit.slope, 1);
@@ -1115,8 +1435,8 @@
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
       const f = sF.get(), Lm = sLen.get(), loud = loudness();
-      const tubeX = W * 0.30, tubeW = 66;
-      const top = 74, bottom = H - 40, span = bottom - top;      // 管口上面要放得下整支音叉
+      const small = W < 450, tubeX = small ? 68 : W * .265, tubeW = small?38:W<500?48:66;
+      const top = 68, bottom = H - 29, span = bottom - top;      // 管口上面要放得下整支音叉
       const scale = span / 0.62;                        // 0.62 m 對應整支管子
       cv.calibrate(scale, "m");   // 可自己量空氣柱長度，對照理論共鳴長
       const waterY = top + Lm * scale;
@@ -1125,23 +1445,33 @@
       const AP = PL.apparatus;
       AP.labRoom(ctx, W, H, bottom + 20, {});
       AP.standRod(ctx, tubeX - 60, bottom + 20, top - 10);
-      AP.clampHead(ctx, tubeX - 60, top + 40, 52, 0);
-      AP.clampHead(ctx, tubeX - 60, bottom - 60, 52, 0);
+      AP.clampHead(ctx, tubeX - 60, top + 40, 62, 0);
+      AP.clampHead(ctx, tubeX - 60, bottom - 28, 62, 0);
       AP.glassTube(ctx, tubeX + tubeW / 2, top, bottom, tubeW, waterY);
+      AP.steel(ctx,tubeX-63,top-39,6,34);
+      AP.steel(ctx,tubeX-60,top-39,60+tubeW/2,5);
+      for(let i=0;i<=60;i++){
+        const yy = top + scale*i/100;
+        D.line(ctx,tubeX+tubeW-1,yy,tubeX+tubeW-(i%10?4:10),yy,PL.theme.pale(.7),1);
+        if(i%10===0) D.text(ctx,String(i),tubeX+tubeW+12,yy+3,{size:10,align:"center",color:PL.col("text-dim")});
+      }
+      D.text(ctx,"cm",tubeX+tubeW+12,top-12,{align:"center",size:10});
       rq = { top, k: scale }; grip.place(tubeX + tubeW / 2, waterY);
       // 水位很高（管子很短）時，三個字擠在一起會換位置：腹點寫到管口上緣，節點和水位往下排
       const shortTube = waterY - top < 34;
-      D.text(ctx, "水位", tubeX + tubeW + 10, waterY + (shortTube ? 18 : 4), { color: PL.col("accent-2"), size: 11 });
+      D.text(ctx, "水位", tubeX + tubeW + 28, waterY + (shortTube ? 18 : 4), { color: PL.col("accent-2"), size: 11 });
 
       // 空氣柱長度標示
       D.arrow(ctx, tubeX - 20, top, tubeX - 20, waterY, { color: PL.col("accent-2"), width: 1.5, head: 7 });
-      D.text(ctx, "L = " + Lm.toFixed(3) + " m", tubeX - 26, (top + waterY) / 2, { color: PL.col("accent-2"), size: 12, align: "right" });
+      const meterX=small?12:tubeX-74, meterY=small?17:(top+waterY)/2;
+      D.text(ctx, "L = " + Lm.toFixed(3) + " m",meterX,meterY,
+        {color: PL.col("accent-2"),size:11.5,weight:"700",align:small?"left":"right"});
 
       // 管內駐波：開口是腹點、水面是節點
       ctx.save();
       ctx.strokeStyle = MC(); ctx.lineWidth = 2; ctx.globalAlpha = 0.35 + loud * 0.65;
       ctx.beginPath();
-      const amp = (tubeW / 2 - 8) * (0.35 + loud * 0.65) * Math.cos(TAU * 6 * t);
+      const amp = (tubeW / 2 - 8) * (0.35 + loud * 0.65) * Math.cos(TAU * f * t/256);
       for (let y = top; y <= waterY; y += 2) {
         const phase = (waterY - y) / (waterY - top) * (Math.PI / 2);
         const x = tubeX + tubeW / 2 + Math.sin(phase) * amp;
@@ -1149,32 +1479,60 @@
       }
       ctx.stroke();
       ctx.globalAlpha = 1; ctx.restore();
-      D.text(ctx, "腹點", tubeX + tubeW + 10, top + (shortTube ? 0 : 12), { color: MC(), size: 10 });
-      D.text(ctx, "節點", tubeX + tubeW + 10, waterY + (shortTube ? 4 : -8), { color: MC(), size: 10 });
+      D.text(ctx, "腹點", tubeX + tubeW + 28, top + (shortTube ? 0 : 12), { color: MC(), size: 10 });
+      D.text(ctx, "節點", tubeX + tubeW + 28, waterY + (shortTube ? 4 : -8), { color: MC(), size: 10 });
 
       // 音叉：振動幅度固定，聲音大小由共鳴決定
       const forkX = tubeX + tubeW / 2, forkY = top - 22;
-      const wob = Math.sin(TAU * 8 * t) * 1.5;
+      const wob = Math.sin(TAU * f * t/256) * 1.5;
+      cv.state = { wob, loud, t, amp, records: panel.records };
       AP.tuningFork(ctx, forkX + wob, forkY + 12, 36);
       D.text(ctx, f + " Hz", forkX + 24, forkY - 8, { color: PL.col("text-dim"), size: 11 });
 
       // 音量計：共鳴時衝到滿格，是最直觀的「找到了」訊號
-      const mX = W - 150, mY = 60, mW = 118, mH = 16;
+      const mW = Math.min(Math.max(130,.36*W),W-tubeX-tubeW-98),mX=W-mW-19,mY=43,mH=15;
       AP.infoCard(ctx, mX - 12, mY - 28, mW + 24, 100);
-      D.text(ctx, "耳朵聽到的音量", mX, mY - 10, { color: PL.col("text-faint"), size: 11 });
+      D.text(ctx, "第一共鳴響應", mX, mY - 10, { color: PL.col("text-faint"), size: 11 });
       D.rect(ctx, mX, mY, mW, mH, { fill: PL.theme.pale(0.10), stroke: PL.theme.pale(0.22), r: 8 });
       const barColor = loud > 0.85 ? PL.col("ok") : (loud > 0.4 ? PL.col("warn") : PL.col("text-faint"));
       D.rect(ctx, mX + 2, mY + 2, (mW - 4) * loud, mH - 4, { fill: barColor, r: 6 });
-      D.text(ctx, loud > 0.85 ? "共鳴！這裡最大聲" : (loud > 0.4 ? "接近共鳴，再微調" : "還沒共鳴"),
+      D.text(ctx, loud >= .75 ? "第一峰附近" : "先調到第一峰，再記錄",
         mX, mY + 36, { color: barColor, size: 12, weight: "700" });
-      D.text(ctx, "理論共鳴長 " + firstResonance().toFixed(3) + " m", mX, mY + 58, { color: PL.col("text-faint"), size: 11 });
+      D.text(ctx, (mW<126?"L₁ = ":"理論共鳴長 ") + firstResonance().toFixed(4) + " m", mX, mY + 58, { color: PL.col("text-dim"), size: 11 });
+      const chartH=bottom-126;
+      if(chartH>=65){
+        AP.infoCard(ctx,mX-12,123,mW+24,chartH);
+        const gy=bottom-31,gx=z=>mX+z/.6*mW,h=chartH-47;
+        D.line(ctx,mX,gy,mX+mW,gy,PL.col("text-faint"));
+        ctx.save();ctx.beginPath();ctx.strokeStyle=MC();ctx.lineWidth=2;
+        for(let j=0;j<=240;j++){
+          const z=j/400;
+          ctx.lineTo(gx(z),gy-h*Math.exp(-((z-firstResonance())**2)/.012**2));
+        }
+        ctx.stroke();ctx.restore();
+        D.line(ctx,gx(Lm),gy-h,gx(Lm),gy,barColor,1.4,[3,3]);
+        D.disc(ctx,gx(Lm),gy-loud*h,4.3,{fill:barColor,stroke:"#fff"});
+        D.text(ctx,"0",mX,gy+16,{size:11});
+        D.text(ctx,"L (m)",mX+mW/2,gy+16,{size:11,align:"center"});
+        D.text(ctx,"0.6",mX+mW,gy+16,{size:11,align:"right"});
+      }
+      if(rejected) D.text(ctx,"水位未到第一峰，未記錄",W-10,H-9,{align:"right",size:11,color:PL.col("danger"),weight:"700"});
     }
 
     const anim = PL.loop(dt => { if (dt) t += dt; draw(); }, 45);
-    [sF, sLen].forEach(s => s.el.addEventListener("input", refresh));
+    [sF, sLen].forEach(s => s.el.addEventListener("input", () => { rejected=false; refresh(); }));
     cv.onResize(draw); panel.chart.onResize(refresh);
     refresh(); anim.start();
-    return { stop() { anim.stop(); cv.destroy(); panel.chart.destroy(); }, rerender() { draw(); refresh(); } };
+    return { stop() { anim.stop(); cv.destroy(); panel.chart.destroy(); }, rerender() { draw(); refresh(); },
+      teacherFrame() {
+        // Locate the nearest reachable mark without pretending to have
+        // measured it or copying the calculated value into the data table.
+        rejected=false; t=0; anim.reset();
+        sLen.set(Math.round(firstResonance()*200)/200);
+        draw(); refresh();
+      },
+      exploreReadings() { return [["氣柱刻度 L",sLen.get().toFixed(3)+" m"]]; }
+    };
   }});
 
 })();

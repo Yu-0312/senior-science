@@ -35,7 +35,7 @@
     const sM = PL.ui.stepper(L.controls, { label: "質量 m", value: 0.5, min: 0.1, max: 3, step: 0.1, unit: "kg", digits: 1, onChange: reset });
     const sR = PL.ui.stepper(L.controls, { label: "ループの半径 R", value: 0.4, min: 0.2, max: 1.2, step: 0.05, unit: "m", digits: 2, onChange: reset });
     const sG = PL.ui.stepper(L.controls, { label: "重力加速度 g", value: 9.8, min: 1.6, max: 20, step: 0.1, unit: "m/s²", digits: 1, onChange: reset });
-    const sH = PL.ui.slider(L.controls, { label: "はなす高さ h", min: 0, max: 3, step: 0.01, value: 1.2, unit: "m", digits: 2, onInput: reset });
+    const sH = PL.ui.slider(L.controls, { label: "はなす高さ h", min: 0, max: 3, step: 0.005, value: 1.2, unit: "m", digits: 3, onInput: reset });
 
     PL.ui.presets(L.controls, {
       label: "大事な位置",
@@ -69,9 +69,7 @@
     function reset() { s = 0; detached = null; flightT = 0; anim.stop(); if (rp) rp.clear(); update(); }
 
     PL.ui.note(L.controls,
-      "まず、はなす高さをちょうど 2R にします。エネルギーは球をてっぺんまで持ち上げるのに足りますが、そこで速さが 0 になるので通りぬけられません。" +
-      "次に「ぎりぎりの h_min にする」を押します。高さは 0.5R 増えただけなのに、球は通りぬけられます。" +
-      "その 0.5R で手に入れたのは高さではなく、てっぺんで円運動を続けるのに必要な最小の速さ √(gR) です。");
+      "高さを 2R にすると、力学的エネルギーだけから求めた頂点の速さは 0 です。手を離して、どこで先に N が 0 になるかを見てください。次に限界の高さ h_min に変え、車両がレールから離れないか比べます。");
 
     /* ---------------- 幾何與物理 ----------------
      * 軌道由三段組成，全部以「弧長 s」為參數：
@@ -85,35 +83,33 @@
     const FLAT_LEN = 0.6;
 
     function rampY(u) {                       // u: 0..1，平滑的下坡
-      return sH.get() * (1 - u) * (1 - u * 0.35);
+      return sH.get() * (1 - u) ** 2;
     }
+    // 拋物線在接平軌處斜率恰為零。查表反解弧長，車廂、繫木和受力共用同一幾何。
+    const nRamp = 240, lengths = new Float64Array(nRamp + 1);
+    let rampHeight = null;
     function rampArc() {
-      // 數值積分斜坡弧長
-      let len = 0, prev = { x: 0, y: rampY(0) };
-      for (let i = 1; i <= 60; i++) {
-        const u = i / 60, p = { x: RAMP_LEN() * u, y: rampY(u) };
-        len += Math.hypot(p.x - prev.x, p.y - prev.y);
-        prev = p;
+      if (rampHeight !== sH.get()) {
+        rampHeight = sH.get();
+        const dx = RAMP_LEN() / nRamp;
+        for (let i = 1; i <= nRamp; i++) {
+          const dy = rampY(i / nRamp) - rampY((i - 1) / nRamp);
+          lengths[i] = lengths[i - 1] + Math.hypot(dx, dy);
+        }
       }
-      return len;
+      return lengths[nRamp];
     }
-
-    /* 由弧長取得位置、高度與軌道類型 */
     function pointAt(arc) {
       const ra = rampArc(), R = sR.get();
       if (arc <= ra) {
-        // 反解斜坡上的 u（線性搜尋足夠，段數不多）
-        let len = 0, prev = { x: 0, y: rampY(0) };
-        for (let i = 1; i <= 120; i++) {
-          const u = i / 120, p = { x: RAMP_LEN() * u, y: rampY(u) };
-          const d = Math.hypot(p.x - prev.x, p.y - prev.y);
-          if (len + d >= arc) {
-            const f = (arc - len) / (d || 1);
-            return { x: prev.x + (p.x - prev.x) * f, y: prev.y + (p.y - prev.y) * f, part: "ramp", theta: 0 };
-          }
-          len += d; prev = p;
+        let left = 0, right = nRamp;
+        while (right - left > 1) {
+          const mid = (left + right) >> 1;
+          if (lengths[mid] < arc) left = mid; else right = mid;
         }
-        return { x: RAMP_LEN(), y: 0, part: "ramp", theta: 0 };
+        const u = (left + (arc - lengths[left]) / (lengths[right] - lengths[left])) / nRamp;
+        const slope = -2 * sH.get() * (1 - u) / RAMP_LEN();
+        return { x: u * RAMP_LEN(), y: rampY(u), part: "ramp", slope };
       }
       if (arc <= ra + FLAT_LEN) {
         return { x: RAMP_LEN() + (arc - ra), y: 0, part: "flat", theta: 0 };
@@ -139,14 +135,13 @@
       return v2 > 0 ? Math.sqrt(v2) : 0;
     }
 
-    /*
-     * 圓環內側的軌道正向力：N = m v²/R − m g cosθ（θ 為距環頂的角度）
-     * N < 0 代表軌道必須「拉」住物體才行，但軌道只能推不能拉 → 脫軌。
-     */
-    function normalForce(p) {
-      if (p.part !== "loop") return Infinity;
-      const v = speedAt(p.y), R = sR.get(), m = sM.get(), g = sG.get();
-      return m * v * v / R - m * g * Math.cos(p.theta);
+    // φ 從環底算。低於側邊先在 v = 0 折返，較高則由 N/mg = 2(h/R − 1) + 3cosφ 求首次脫軌。
+    function event() {
+      const R = sR.get(), h = sH.get(), q = h / R;
+      if (h <= 0) return { type: "rest", arc: 0 };
+      if (q >= 2.5 - 1e-10) return { type: "pass", arc: loopEnd() };
+      const turn = q <= 1 + 1e-10, phi = Math.acos((turn ? 1 : 2 / 3) * (1 - q));
+      return { type: turn ? "turn" : "leave", arc: loopStart() + R * phi };
     }
 
     /* 關鍵能量（都以地面為位能零點） */
@@ -156,7 +151,7 @@
       const topKE = Math.max(0, m * g * (h - 2 * R));       // 到環頂還剩多少動能
       const critKE = 0.5 * m * g * R;                        // 環頂維持圓周所需的最小動能
       // 剛好臨界（h = 2.5R）時相減會剩 -2×10⁻¹⁶，那是浮點誤差：當成 0，徽章才不會在課本的標準答案上亮紅燈
-      const gap = topKE - critKE;
+      const gap = m * g * (h - 2.5 * R);
       return { total, topKE, critKE, margin: Math.abs(gap) < total * 1e-9 ? 0 : gap, m, g, R, h };
     }
 
@@ -170,7 +165,7 @@
     const rRatio = PL.ui.readout(L.readouts, { label: "高さの比 h/h_min" });
 
     const dv = PL.ui.derived(L.canvasWrap.parentNode, [
-      { label: "てっぺんでの運動エネルギー E<sub>k,頂</sub>", unit: "J", hint: "= mg(h − 2R)" },
+      { label: "てっぺんでの運動エネルギー E<sub>k,頂</sub>", unit: "J", hint: "頂点までレールに沿って進むと仮定した場合、Eₖ = mg(h − 2R)" },
       { label: "ぎりぎりの運動エネルギー ½mgR", unit: "J", hint: "円運動を続けるのに必要" },
       { label: "運動エネルギーの余裕 ΔE<sub>k</sub>", unit: "J", hint: "= mg(h − 2.5R)。負なら通りぬけられない" }
     ]);
@@ -178,8 +173,8 @@
     PL.ui.causality(L.canvasWrap.parentNode, {
       title: "2 つの条件は分けて考える",
       rows: [
-        { name: "上がれる", tone: "a", note: "エネルギーは物体をループのてっぺんの高さ 2R まで持ち上げるのに足りる。これは「届く」ことしか保証せず、「通りぬけられる」ことは保証しない。" },
-        { name: "通りぬけられる", tone: "b", note: "てっぺんでも速さ √(gR) が残っていないと、レールが下向きの力を出せない。2 つを合わせて初めて h ≥ 2.5R。" },
+        { name: "上がれる", tone: "a", note: "h ≥ 2R なら 2R 上がるだけのエネルギーがあります。頂点までレールに沿って進めるかは、垂直抗力も調べて判断します。" },
+        { name: "通りぬけられる", tone: "b", note: "頂点では重力も垂直抗力も下向きです。mg + N = mv²/R と N ≥ 0 より、v には少なくとも √(gR) が必要です。" },
         { name: "質量には関係しない", tone: "c", note: "m は不等式の両辺に出てきて消えるので、重い車にしてもぎりぎりの高さは同じ。" }
       ]
     });
@@ -209,11 +204,11 @@
       const { ctx, W, H } = cv;
       cv.clear(); D.bg(cv);
       const R = sR.get();
-      const worldW = RAMP_LEN() + FLAT_LEN + 2 * R + 0.6;
-      const worldH = Math.max(sH.get(), 2 * R) + 0.5;
+      const worldW = RAMP_LEN() + FLAT_LEN + R + 0.28;
+      const worldH = Math.max(sH.get(), hMin()) + 0.15;
       const pad = 46;
-      const sc = Math.min((W - pad * 2) / worldW, (H - pad * 1.7) / worldH);
-      const ox = pad, oy = H - pad * 0.9;
+      const sc = Math.min((W - pad * 2) / worldW, (H - 107) / worldH);
+      const ox = pad + (W - pad * 2 - worldW * sc) * .4, oy = H - pad * 0.9;
       const PX = x => ox + x * sc;
       const PY = y => oy - y * sc;
       cv.calibrate(sc, "m");
@@ -221,16 +216,16 @@
       // 場景：遊樂園。地面就是 y = 0 基準面
       const AP = PL.apparatus;
       AP.outdoor(ctx, W, H, PY(0), { ground: "grass", city: true, sunX: W * 0.12, sunY: 34 });
-      D.text(ctx, "y = 0 の基準面", 78, PY(0) + 18,
+      D.text(ctx, "y = 0 の基準面", 20, PY(0) + 21,
         { color: PL.col("text-faint"), size: 9.5 });
 
       // 高度座標
-      for (let y = 0; y <= worldH; y += 0.5) {
+      for (let y = 0; y <= worldH; y += sc < 35 ? 1 : 0.5) {
         D.line(ctx, 26, PY(y), 34, PY(y), PL.theme.pale(0.25), 1);
         D.text(ctx, PL.fmt(y, 1), 24, PY(y) + 3,
           { color: PL.col("text-faint"), size: 8.5, align: "right" });
       }
-      D.text(ctx, "高さ / m", 26, Math.max(44, PY(worldH) - 8), { color: PL.col("text-faint"), size: 9 });
+      D.text(ctx, "高さ / m", 9, 53, { color: PL.col("text-faint"), size: 9 });
 
       // 軌道：斜坡＋平段＋圓環 —— 雙鋼軌 + 枕木 + 支撐柱
       // 每影格只重畫「跟著球動」的部分；鋼軌與柱子用靜態圖層，改參數時才重畫。
@@ -302,18 +297,32 @@
       D.line(ctx, PX(0) - 10, PY(sH.get()), PX(RAMP_LEN() * 0.5), PY(sH.get()),
         MC(), 1.4, [6, 5]);
       // 文字往右讓出起點，起點上有「釋放點」把手
-      D.text(ctx, "はなす高さ h = " + PL.fmt(sH.get(), 2) + " m", PX(0) + 18, PY(sH.get()) - 10,
+      D.text(ctx, "h = " + PL.fmt(sH.get(), 3) + " m", PX(0) + 31, PY(sH.get()) - 8,
         { color: MC(), size: 10.5, weight: "700" });
       const hm = hMin();
-      const hmEnd = Math.min(PX(RAMP_LEN() + FLAT_LEN + 2 * sR.get() + 0.3), W - 106);
-      D.line(ctx, PX(RAMP_LEN() + FLAT_LEN - 0.3), PY(hm), hmEnd, PY(hm),
-        PL.col("warn"), 1.4, [4, 4]);
-      D.text(ctx, "h_min = 2.5R = " + PL.fmt(hm, 2) + " m", hmEnd + 5, PY(hm) + 4,
-        { color: PL.col("warn"), size: 10 });
-      // 環頂 2R：圓環小的時候，上面緊接著就是 h_min 的虛線，改寫在環頂左邊
-      const topY = 2 * sR.get(), snug = PY(topY) - PY(hm) < 24;
-      D.text(ctx, "てっぺん 2R", PX(RAMP_LEN() + FLAT_LEN - (snug ? 0.7 * sR.get() : 0)) - (snug ? 6 : 0), PY(topY) + (snug ? 6 : -10),
-        { color: PL.col("text-faint"), size: 9.5, align: snug ? "right" : "center" });
+      const center = RAMP_LEN() + FLAT_LEN, xC = PX(center);
+      D.line(ctx, PX(center - R), PY(hm), PX(center + R), PY(hm), PL.col("warn"), 1.4, [4, 4]);
+      D.text(ctx, "2.5R = " + PL.fmt(hm, 3) + " m", xC, PY(hm) - 6,
+        { color: PL.col("warn"), size: 10, align: "center", weight: "700" });
+      D.line(ctx, xC, PY(0), xC, PY(2 * R), PL.theme.pale(.52), 1.2, [4, 4]);
+      if (R * sc > 18) D.text(ctx, "2R", xC + 4, PY(R * 1.42), { color: PL.col("text"), size: 10, weight: "700" });
+      const stop = event(), mark = pointAt(stop.arc);
+      if (stop.type === "turn" || stop.type === "leave") {
+        const danger = stop.type === "leave" ? PL.col("danger") : PL.col("warn");
+        D.disc(ctx, PX(mark.x), PY(mark.y), 5, { stroke: danger, width: 2 });
+        const endX = Math.min(W - 24, Math.max(xC + 38, PX(mark.x) + 30));
+        const endY = Math.max(PY(hm) + 19, PY(mark.y) - 22);
+        D.line(ctx, PX(mark.x), PY(mark.y), endX, endY + 4, danger, 1.5);
+        D.text(ctx, stop.type === "leave" ? "N = 0" : "v = 0", endX, endY, { color: danger, size: 10, align: "center", weight: "700" });
+      }
+      if (detached) {
+        ctx.save(); ctx.beginPath();
+        for (let i = 0; i <= 32; i++) {
+          const u = flightT * i / 32, x = detached.x0 + detached.vx * u, y = detached.y0 + detached.vy0 * u - .5 * sG.get() * u * u;
+          i ? ctx.lineTo(PX(x), PY(y)) : ctx.moveTo(PX(x), PY(y));
+        }
+        ctx.strokeStyle = PL.col("danger"); ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.restore();
+      }
 
       // 小球
       let bx, by, v;
@@ -321,7 +330,7 @@
         bx = detached.x; by = detached.y; v = Math.hypot(detached.vx, detached.vy);
       } else {
         const p = pointAt(Math.min(s, total));
-        bx = p.x; by = p.y; v = speedAt(p.y);
+        bx = p.x; by = p.y; v = s === stop.arc && stop.type === "turn" ? 0 : speedAt(p.y);
       }
       if (rp) rp.mark(PX(bx), PY(by));
       const E = energies();
@@ -342,21 +351,23 @@
       const keFrac = ke / totalE;
       ctx.strokeStyle = KE_C;
       ctx.beginPath(); ctx.arc(PX(bx), PY(by), r0 + 5, -Math.PI / 2, -Math.PI / 2 + TAU * keFrac); ctx.stroke();
-      ctx.strokeStyle = PE_C;
+      ctx.strokeStyle = E.total ? PE_C : PL.theme.pale(.36);
       ctx.beginPath(); ctx.arc(PX(bx), PY(by), r0 + 5, -Math.PI / 2 + TAU * keFrac, -Math.PI / 2 + TAU); ctx.stroke();
       ctx.restore();
       // 車廂沿切線擺放（脫軌後沿速度方向）；車越重畫得越大
       let tang;
       if (detached) tang = Math.atan2(-detached.vy, detached.vx);
-      else { const pA = pointAt(Math.min(s, total)), pB = pointAt(Math.min(total, Math.min(s, total) + 0.01)); tang = Math.atan2(-(pB.y - pA.y), pB.x - pA.x || 1e-6); }
+      else { const p = pointAt(s); tang = p.part === "loop" ? -p.phi : -Math.atan(p.slope || 0); }
       AP.coasterCar(ctx, PX(bx), PY(by) + 1, tang, r0 * 2.3, "#e0473c");
-
-      D.text(ctx, "球のまわりの輪：", 40, 24, { color: PL.col("text-faint"), size: 9.5 });
-      D.disc(ctx, 104, 21, 4, { fill: KE_C });
-      D.text(ctx, "運動エネルギー Ek", 112, 24, { color: KE_C, size: 9.5 });
-      D.disc(ctx, 168, 21, 4, { fill: PE_C });
-      D.text(ctx, "位置エネルギー Ep", 176, 24, { color: PE_C, size: 9.5 });
-      D.text(ctx, "2 つの和（力学的エネルギー）はずっと変わらない", 232, 24, { color: PL.col("text-faint"), size: 9.5 });
+      cv.state = { bx, by, tang, v, event: stop.type, mark, flying: !!detached, flightT };
+      D.disc(ctx, 22, 19, 4, { fill: KE_C });
+      D.text(ctx, "Ek = " + PL.fmt(ke, 2) + " J", 31, 23, { color: KE_C, size: 10.5, weight: "700" });
+      D.disc(ctx, W * .36, 19, 4, { fill: PE_C });
+      D.text(ctx, "Ep = " + PL.fmt(pe, 2) + " J", W * .36 + 9, 23, { color: PE_C, size: 10.5, weight: "700" });
+      D.text(ctx, "E = " + PL.fmt(E.total, 2) + " J", W - 19, 23, { color: PL.col("text"), size: 11, align: "right", weight: "700" });
+      const barW = W - 42;
+      ctx.fillStyle = PE_C; ctx.fillRect(21, 31, E.total ? barW : 0, 5);
+      ctx.fillStyle = KE_C; ctx.fillRect(21, 31, E.total ? barW * keFrac : 0, 5);
 
       /*
        * 底部速度指示。
@@ -366,23 +377,17 @@
        */
       const vBottom = speedAt(0);
       const bxBottom = RAMP_LEN() + FLAT_LEN * 0.5;
-      D.arrow(ctx, PX(bxBottom - 0.05), PY(0) - 16, PX(bxBottom - 0.05) + vBottom * sc * 0.10, PY(0) - 16,
+      D.arrow(ctx, PX(bxBottom - 0.05), PY(0) - 16, PX(bxBottom - 0.05) + vBottom * Math.min(sc * 0.10, 6), PY(0) - 16,
         { color: KE_C, width: 2.2, head: 7 });
       // 寫在草地上：圓環裡面有支架、背景有房子，字放那裡看不清楚
       D.text(ctx, "v_底 = √(2gh) = " + PL.fmt(vBottom, 2) + " m/s",
-        PX(bxBottom - 0.05), PY(0) + 17, { color: KE_C, size: 11, weight: "700" });
-
-      // 脫軌點標記
-      if (detached) {
-        D.disc(ctx, PX(detached.x0), PY(detached.y0), 4, { fill: PL.col("danger") });
-        D.text(ctx, "ここでレールから離れる（N = 0）", PX(detached.x0) + 8, PY(detached.y0) - 6,
-          { color: PL.col("danger"), size: 10, weight: "700" });
-      }
-
-      PL.ui.caption(cv, E.margin >= -Math.max(1e-9, E.total * 1e-9)
+        W - 18, PY(0) + 21, { color: KE_C, size: 11, weight: "700", align: "right" });
+      PL.ui.caption(cv, stop.type === "pass"
         ? "球が下るとき重力による位置エネルギーが運動エネルギーに変わり、力学的エネルギー E = mgh は変わりません。てっぺんでの運動エネルギーが ½mgR 以上あるので、通りぬけられます。"
-        : "エネルギーが足りない：てっぺんでの運動エネルギーが ½mgR より少ない。不足分 " + PL.fmt(-E.margin, 3) + " J，" +
-          "レールが下向きの力を出せないので、球はてっぺんの手前でレールから離れます。");
+        : stop.type === "leave"
+          ? "垂直抗力がゼロになると車両は接線方向に離れます。破線はレールに再び触れるまでの放物線です。"
+          : stop.type === "turn" ? "車両はループの側面かそれより下で速さがゼロになり、折り返す瞬間に画面が止まります。"
+          : "出発点と地面が同じ高さなので車両は静止したままです。");
     }
 
     /* ---------------- 能量–高度圖 ---------------- */
@@ -395,14 +400,16 @@
       chart.clear();
       const E = energies();
       const yMax = Math.max(sH.get(), 2 * sR.get()) * 1.12 + 0.05;
-      const eMax = Math.max(E.total, 1e-6) * 1.15;
+      const eMax = Math.max(E.total, E.critKE, E.m * E.g * yMax) * 1.1;
       const g = PL.graph(chart, { x: 52, y: 18, w: chart.W - 70, h: chart.H - 46 },
         { x0: 0, x1: yMax, y0: 0, y1: eMax });
       g.frame({ xlabel: "高さ y (m)", ylabel: "E / J" });
       g.grid(5, 4);
       // 位能隨高度線性上升、動能線性下降、總和是水平線
       g.fn(y => E.m * E.g * y, { color: PE_C, width: 2.4 });
-      g.fn(y => Math.max(0, E.total - E.m * E.g * y), { color: KE_C, width: 2.4 });
+      if (E.h > 0) g.curve([[0, E.total], [E.h, 0]], { color: KE_C, width: 2.4 });
+      g.dot(cv.state.by, E.m * E.g * cv.state.by, { color: PE_C, r: 4 });
+      g.dot(cv.state.by, .5 * E.m * cv.state.v ** 2, { color: KE_C, r: 4 });
       g.hline(E.total, { color: PL.col("text-dim"), dash: [6, 5], width: 1.6 });
       g.label(0.05, E.total + eMax * 0.03, "力学的エネルギー E = mgh（水平 → 保存）",
         { color: PL.col("text-dim"), size: 9.5 });
@@ -411,7 +418,7 @@
       if (topY <= yMax) {
         g.vline(topY, { color: PL.col("warn"), dash: [5, 4], width: 1.5 });
         g.label(topY, eMax * 0.94, "てっぺん 2R", { color: PL.col("warn"), size: 9.5 });
-        g.dot(topY, Math.max(0, E.total - E.m * E.g * topY),
+        if (E.h >= topY) g.dot(topY, Math.max(0, E.total - E.m * E.g * topY),
           { color: KE_C, glow: KE_C, r: 5 });
         g.dot(topY, E.critKE, { color: PL.col("danger"), r: 4 });
         g.label(topY + yMax * 0.02, E.critKE, "½mgR", { color: PL.col("danger"), size: 9.5 });
@@ -451,7 +458,7 @@
         vd.set("ループを通りぬけた（余裕 " + PL.fmt(E.margin, 2) + " J）", "ok",
           Math.min(1, sH.get() / Math.max(1e-9, hMin())));
       } else if (sH.get() >= 2 * sR.get()) {
-        vd.set("上がれるが通りぬけられない：てっぺんでの速さが √(gR) に足りない", "warn",
+        vd.set("位置エネルギーは足りても必要な速さが不足しています", "warn",
           Math.min(1, sH.get() / Math.max(1e-9, hMin())));
       } else {
         vd.set("てっぺんの 2R まで上がるエネルギーがない", "bad",
@@ -461,45 +468,30 @@
 
     const anim = PL.loop(dt => {
       if (dt) {
-        const total = loopEnd();
-        if (detached) {
-          // 脫軌後的拋體運動
-          flightT += dt;
-          detached.vy -= sG.get() * dt;
-          detached.x += detached.vx * dt;
-          detached.y += detached.vy * dt;
-          if (detached.y <= 0) { detached.y = 0; rp.end(); }
-        } else {
-          const p = pointAt(Math.min(s, total));
-          const v = speedAt(p.y);
-          if (v <= 1e-6 && p.part === "loop") {
-            // 速度歸零：能量連爬到這裡都不夠，往回滑
-            rp.end();
-          } else {
-            /*
-             * 只用 v = √(2g(h − y)) 推進，從靜止釋放的那一刻 v = 0，小球永遠起不了步
-             * （按「釋放」畫面完全不動）。補上切線加速度 a = −g·dy/ds 的二階項：
-             * 起點 v = 0 但 a > 0，小球就會開始滑；之後速率仍由能量守恆決定，讀數不變。
-             */
-            const q2 = pointAt(Math.min(total, s + 1e-3));
-            const at = -sG.get() * (q2.y - p.y) / 1e-3;
-            const ds = v * dt + 0.5 * at * dt * dt;
-            if (ds > 0) s += ds;
+        const stop = event(), g = sG.get();
+        let remaining = dt;
+        while (remaining > 1e-10) {
+          if (detached) {
+            // 接觸點為拋物線與圓的二次相交，代入 N = 0 後得到 t = 4vy₀/g。
+            const contact = 4 * detached.vy0 / g;
+            flightT = Math.min(contact, flightT + remaining);
+            detached.vy = detached.vy0 - g * flightT;
+            detached.x = detached.x0 + detached.vx * flightT;
+            detached.y = Math.max(0, detached.y0 + detached.vy0 * flightT - .5 * g * flightT * flightT);
+            if (flightT >= contact) rp.end();
+            break;
           }
-          const q = pointAt(Math.min(s, total));
-          // 脫軌判斷同樣要容差：臨界狀態下 N 理論上恰為零，
-          // 浮點誤差會讓它變成 −1e-16 而誤判成脫軌。
-          if (q.part === "loop" && normalForce(q) < -1e-9 * sM.get() * sG.get()) {
-            const vv = speedAt(q.y);
-            // 脫軌瞬間的速度方向 = 軌道切線
-            const tang = q.phi;
-            detached = {
-              x: q.x, y: q.y, x0: q.x, y0: q.y,
-              vx: vv * Math.cos(tang), vy: vv * Math.sin(tang)
-            };
-            flightT = 0;
-          }
-          if (s >= total) { s = total; rp.end(); }
+          if (s >= stop.arc) { rp.end(); break; }
+          const p = pointAt(s), v = speedAt(p.y), h = Math.min(remaining, 1 / 240);
+          const slope = p.slope || 0, sin = p.part === "loop" ? Math.sin(p.phi) : slope / Math.hypot(1, slope);
+          const ds = v * h - .5 * g * sin * h * h;
+          if (ds > 0 && s + ds < stop.arc) { s += ds; remaining -= h; continue; }
+          remaining -= ds > 0 ? h * (stop.arc - s) / ds : h;
+          s = stop.arc;
+          if (stop.type !== "leave") { rp.end(); break; }
+          const q = pointAt(s), speed = speedAt(q.y), vy = speed * Math.sin(q.phi);
+          detached = { x: q.x, y: q.y, x0: q.x, y0: q.y, vx: speed * Math.cos(q.phi), vy, vy0: vy };
+          flightT = 0;
         }
       }
       update();

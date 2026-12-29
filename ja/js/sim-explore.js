@@ -26,6 +26,87 @@
     return cells;
   }
 
+  // 雙縫用儀器自己的強度函式和小角近似刻度。四次都固定顯示光屏中央 ±6 mm，
+  // 改變屏距或縫距時不跟著縮放。亮紋中心跟主圖右側的藍色刻度對齊。
+  function fringeRuler(state, parent, first, onMeasure) {
+    const { dx, at, peak, detect, mode } = state;
+    const interference = mode === "double" && !detect;
+    const x = mm => 150 + 20 * mm, y = mm => 72 - 48 * at(mm) / peak;
+    const fmt = mm => PL.minus(String(+mm.toFixed(3)));
+    const ruler = el("div", "explore-ruler", parent);
+    const label = "スクリーン上の位置（mm）";
+    say("p", "explore-axis-title", ruler, label);
+    const plot = el("div", "explore-profile", ruler);
+    plot.setAttribute("role", interference ? "group" : "img");
+    plot.setAttribute("aria-label", interference ? "光の強さのピークを2つ選んで距離を測ります。左右の矢印キーで移動できます。" : "光の強さは中央から両側に向かってなめらかに下がります。");
+    function svgNode(tag, host, attributes) {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attributes)) n.setAttribute(k, v);
+      return host.appendChild(n);
+    }
+    const svg = svgNode("svg", plot, { viewBox: "0 0 300 80", preserveAspectRatio: "none", "aria-hidden": "true" });
+    const axis = el("div", "explore-axis", ruler);
+    axis.setAttribute("aria-hidden", "true");
+    for (let mm = -6; mm <= 6; mm += 3) {
+      say("span", null, axis, fmt(mm));
+      svgNode("path", svg, { d: "M" + x(mm) + " 16V78", class: "explore-tick" });
+    }
+    const points = Array.from({ length: 241 }, (_, i) => (30 + i) + "," + y((i - 120) / 20).toFixed(2));
+    svgNode("polyline", svg, { points: points.join(" "), class: "explore-curve" });
+    const spanLabel = "グラフ上の間隔（mm）";
+    if (!interference) {
+      onMeasure([spanLabel, "—"]);  // 開啟路徑偵測後沒有干涉條紋，不能留下上次的游標。
+      return;
+    }
+    const bracket = svgNode("path", svg, { class: "explore-bracket" });
+    const hint = el("p", "explore-span", ruler);
+    hint.setAttribute("role", "status"); hint.setAttribute("aria-atomic", "true");
+    const limit = Math.floor(6 / dx + 1e-8), peaks = [];
+    // 第一次自己找兩點，換條件後先框出中央到右鄰的間距，仍可自由改量多個間距。
+    let chosen = first ? [] : [0, 1];
+    function draw() {
+      peaks.forEach((b, j) => b.setAttribute("aria-pressed", String(chosen.includes(j - limit))));
+      if (chosen.length < 2) {
+        bracket.removeAttribute("d");
+        hint.textContent = chosen.length ? "別のピークをもう1つ選んでください。" : "ピークを2つ選び、距離を測ります。";
+        onMeasure(null);
+        return;
+      }
+      const [lo, hi] = chosen.slice().sort((a, b) => a - b);
+      const gaps = hi - lo, span = fmt(gaps * dx);
+      let d = "M" + x(lo * dx) + " 18V8H" + x(hi * dx) + "V18";
+      for (let n = lo + 1; n < hi; n++) d += "M" + x(n * dx) + " 8v5";
+      bracket.setAttribute("d", d);
+      hint.textContent = fmt(lo * dx) + " → " + fmt(hi * dx) + " mm · " + span + " mm" +
+        (gaps > 1 ? " は " + gaps + " 区間分" : "（隣り合うピーク）");
+      onMeasure([spanLabel, span + " ÷ " + gaps + " = " + fmt(dx)]);
+    }
+    function activate(index) {
+      peaks.forEach((b, j) => { b.tabIndex = j === index ? 0 : -1; });
+    }
+    for (let n = -limit; n <= limit; n++) {
+      const mm = n * dx;
+      const b = btn(plot, "explore-peak", "", () => {
+        chosen = chosen.includes(n) ? chosen.filter(k => k !== n) : chosen.slice(-1).concat(n);
+        activate(n + limit); draw();
+      });
+      b.setAttribute("aria-label", "ピーク " + fmt(mm) + " mm");
+      b.style.left = x(mm) / 3 + "%";
+      b.style.width = Math.min(20, 20 * dx / 3) + "%";
+      b.style.setProperty("--peak-y", y(mm) / 0.8 + "%");
+      b.addEventListener("keydown", e => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const positions = { ArrowLeft: n - 1, ArrowRight: n + 1, Home: -limit, End: limit };
+        if (!Object.hasOwn(positions, e.key)) return;
+        e.preventDefault(); e.stopPropagation();
+        const j = Math.max(-limit, Math.min(limit, positions[e.key])) + limit;
+        activate(j); peaks[j].focus();
+      });
+      peaks.push(b);
+    }
+    activate(limit); draw();
+  }
+
   function mount(c, spec, ui) {
     const { card, store, bookKey, exit } = ui, { items, kind } = spec;
     const questions = PL.teacherQuestions[c.id], check = PL.exploreChecks[c.id], total = items.length;
@@ -86,7 +167,11 @@
       const count = book.rows.length;
       if (!count) return;
       const two = count > 1;
-      if (pair?.count !== count) pair = { count, indices: two ? [0, count - 1] : [0] };
+      // Compare the student's own records. Never insert a teacher example
+      // in place of a measurement the student has not made yet.
+      const focus = count===total && PL.teacherPairs?.[c.id];
+      const recommended = focus && [focus[0]-1,focus[1]-1];
+      if (pair?.count !== count) pair = { count, indices: recommended ? recommended.slice() : two ? [0, count - 1] : [0] };
       const ids = pair.indices;
       const details = el("details", "explore-notes explore-nav");
       panel.insertBefore(details, task);
@@ -94,6 +179,15 @@
       say("span", null, summary, "探究ノート" + " · " + count + " / " + total);
       const action = say("span", "explore-summary-action", summary, two ? "測定値を比較" : "測定値を見る");
       const body = el("div", "explore-evidence", details);
+      const lead = focus && el("div","explore-focus",body);
+      const question = focus && say("p", null, lead, focus[2]);
+      const suggest = focus && btn(lead,"explore-nav","おすすめの 2 件に戻す",()=>{
+        ids.splice(0,2,...recommended);
+        onlyChanges = false;
+        refresh();
+        if (replay >= 0) show(slots[replay].button.disabled ? -1 : replay);
+        slots[0].select.focus({preventScroll:true});
+      });
       const controls = el("div", "explore-pair", body);
       const slots = [], model = ["A", "B"];
       const title = tag.textContent, back = book.at === total ? "挑戦に戻る" : "この手順に戻る";
@@ -158,6 +252,10 @@
       let same = [];
       function refresh() {
         data.replaceChildren();
+        if (focus) {
+          suggest.hidden = recommended.every(i=>ids.includes(i));
+          question.hidden = !suggest.hidden;
+        }
         const rows = ids.map(i => book.rows[i]);
         slots.forEach(({ name, select, button }, side) => {
           name.textContent = label(ids[side]);
@@ -206,22 +304,74 @@
         bring(summary);
       });
     }
-    // 課堂情境的名稱有時正是答案。操作前只給條件，用控制項單位和選單文字呈現。
-    function conditions(item) {
+    // 情境名稱有時正是答案。只列儀器設定，不列「穩定靜止」等整套預設的名稱。
+    function settings(item) {
       let n = 0;
-      return c.states.map((state, k) => {
-        const value = item.values[k];
-        if (state.kind !== "number") return state.labels?.[state.options?.indexOf(String(value))] || "";
-        const control = c.sliders[n++];
-        if (!control || control.named) return "";
-        return control.label + " " + PL.fmt(value, control.digits) + PL.unitText(control.unit);
-      }).filter(Boolean).join(" · ");
+      const rows = [];
+      c.states.forEach((state, k) => {
+        let label, format;
+        if (state.kind === "number") {
+          const control = c.sliders[n++];
+          if (!control || (control.named && c.id !== "em-spectrum")) return;
+          label = control.label;
+          format = v => PL.minus(PL.fmt(v, control.digits)) + PL.unitText(control.unit);
+        } else if (state.labels) {
+          if (state.multi || c.id === "conveyor-friction" || c.id === "wall-friction") return;
+          label = state.mode || "";
+          format = v => state.labels[state.options.indexOf(String(v))];
+        } else {
+          label = c.id === "double-slit" ? "経路の検出器" : c.id === "ohms" ? "ヒューズ" : state.mode;
+          if (!label) return;
+          format = v => String(v) === "1" ? "あり" : "なし";
+        }
+        const before = format(state.get()), after = format(item.values[k]);
+        if (before && after) rows.push({ label, before, after });
+      });
+      return rows;
+    }
+    function conditions(item) {
+      return settings(item).map(r => (r.label ? r.label + " " : "") + r.after).join(" · ");
+    }
+    function proposal(area, item) {
+      const changes = settings(item).filter(r => r.before !== r.after);
+      const plan = el("div", "explore-plan", area);
+      let from, to;
+      if (changes.length) {
+        const table = el("table", "explore-settings", plan);
+        const head = el("tr", null, el("thead", null, table));
+        say("th", null, head, "条件").scope = "col";
+        from = say("th", null, head, "いま"); from.scope = "col";
+        to = say("th", null, head, "変更後"); to.scope = "col";
+        const body = el("tbody", null, table);
+        for (const { label, before, after } of changes) {
+          const tr = el("tr", null, body);
+          say("th", null, tr, label || "設定").scope = "row";
+          say("td", null, tr, before);
+          say("td", null, tr, after);
+        }
+        PL.subscripts?.(table);
+      } else {
+        say("p", "explore-same", plan, "いまの条件を使います");
+        PL.subscripts?.(say("p", null, plan, conditions(item)));
+      }
+      return {
+        action: changes.length ? "この条件に変更する" : "いまの条件で測る",
+        applied() {
+          const details = el("details", "explore-applied");
+          const summary = say("summary", null, details, changes.length ? "変更した条件を確認" : "今回の測定条件");
+          if (from) { from.textContent = "変更前"; to.textContent = "いま"; }
+          area.insertBefore(details, plan);
+          plan.remove();
+          details.appendChild(plan);
+          return summary;
+        }
+      };
     }
     function investigate(panel, i) {
       const item = items[i], row = book.rows[i];
       const area = el("div", "explore-conditions", panel);
       const target = comparing ? spec.title + " → " + item.label :
-        kind === "scene" && !row ? conditions(item) : item.label;
+        kind === "scene" && !row ? "" : item.label;
       if (target) PL.subscripts?.(say("p", "explore-target", area, target));
       if (row) {
         pick(i);
@@ -235,30 +385,47 @@
         return;
       }
       if (i && current?.i !== i - 1) pick(i - 1);
+      const plan = kind === "scene" && proposal(area, item);
       const buttons = el("div", "explore-actions", area);
       const status = el("p", "explore-status", area); status.setAttribute("role", "status");
+      const gauge = el("div", null, area);
       const preview = el("div", null, area);
       let trial;
       const record = btn(panel, "btn btn-primary explore-record", "測定値を記録", () => {
         if (!trial || book.rows.length !== i) return;
         book.rows.push(trial); go(i);
       });
-      record.disabled = true;
+      record.hidden = record.disabled = true;
       function choose(j, b) {
+        if (buttons.hidden) return;
         for (const option of buttons.children) option.setAttribute("aria-pressed", String(option === b));
         const measured = pick(j);
-        preview.replaceChildren();
-        reading(preview, book.rows[i - 1]?.cells, measured.cells);
-        trial = j === i ? measured : null;
-        record.disabled = !trial;
-        status.textContent = !trial ? "次はこのステップで指定された条件を試そう。" :
-          i ? "前回と比べて、どの値が変わった？" : "計器の目盛りを確かめてから記録しよう。";
+        function show(row) {
+          preview.replaceChildren();
+          if (row) reading(preview, book.rows[i - 1]?.cells, row.cells);
+          trial = j === i ? row : null;
+          record.hidden = record.disabled = !trial;
+        }
+        if (plan) {
+          buttons.hidden = true;
+          const summary = plan.applied();
+          ui.turn();
+          summary.focus({ preventScroll: true });
+        } else if (!comparing) b.classList.remove("btn", "btn-primary");
+        const state = c.id === "double-slit" && c.canvases?.find(cv => typeof cv.state?.at === "function")?.state;
+        if (state && state.dx >= 1.5 && state.dx <= 6) {
+          fringeRuler(state, gauge, i === 0, cell => show(cell && { ...measured, cells: [...measured.cells, cell] }));
+        } else {
+          show(measured);
+          status.textContent = !trial ? "次はこのステップで指定された条件を試そう。" :
+            i ? "前回と比べて、どの値が変わった？" : "計器の目盛りを確かめてから記録しよう。";
+        }
       }
       if (comparing) items.forEach((m, j) => {
         const b = btn(buttons, "explore-pick", m.label, () => choose(j, b));
       });
       else {
-        const b = btn(buttons, "explore-pick", kind === "time" ? "この時刻に移動" : "実験条件を適用", () => choose(i, b));
+        const b = btn(buttons, "btn btn-primary explore-pick", kind === "time" ? "この時刻に移動" : plan.action, () => choose(i, b));
       }
     }
 
@@ -304,6 +471,7 @@
       notes(panel, task, track, tag);
       const mission = say("a", "path-link path-mission", panel, "探究ミッション ↗");
       mission.href = "missions.html#" + c.id + "/studio"; mission.target = "_blank"; mission.rel = "noopener";
+      window.PhysicsWorkspace?.bind(mission,c.id,{label:"立体実習 ↗"});
       btn(panel, "path-link explore-exit", "自由操作に戻る", () => exit("try"));
       if (user) ui.turn();
     }

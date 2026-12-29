@@ -49,7 +49,13 @@ async function check(browser, base, w, h) {
   const ids = await page.evaluate(only => window.PhysicsLabCurriculum.modules.flatMap(m => m.experiments.map(e => e.id)).filter(id => !only.length || only.includes(id)), only);
   const bad = [];
   let fault = "";
-  const listen = p => { p.on("pageerror", e => { fault = e.message; }); p.on("console", m => { if (m.type() === "error" && /模擬載入失敗/.test(m.text())) fault = m.text().split("\n")[0].slice(0, 160); }); };
+  const listen = p => {
+    p.on("pageerror", e => { fault = e.message; });
+    p.on("console", m => {
+      if (/^Stage canvas resize|模擬載入失敗/.test(m.text()))
+        fault = m.text().split("\n")[0].slice(0, 190);
+    });
+  };
   listen(page);
   for (let i = 0; i < ids.length; i++) {
     fault = "";
@@ -78,6 +84,14 @@ async function check(browser, base, w, h) {
       for (const t of tabs) { t.click(); await raf(); await new Promise(res => setTimeout(res, 150)); over = Math.max(over, await excess()); }
       if (tabs[0]) tabs[0].click();
       const vis = document.querySelector(".sim-visual-panel");
+      // A thrown paint operation can leave just the background on canvas
+      // and a stale input layer at its previous size.
+      const plane = vis?.querySelector(".sim-canvas-wrap > canvas.sim-canvas");
+      const tools = vis?.querySelector(".sim-canvas-wrap > .sim-tool-host");
+      if (plane && tools?.offsetHeight && (
+        Math.abs(tools.offsetHeight - plane.offsetHeight) > 2 ||
+        Math.abs(tools.offsetWidth - plane.offsetWidth) > 2
+      )) return {missing: "測量工具與實驗圖尺寸不一致"};
       // 畫布上至少要有東西：抽樣看亮度的起伏（立體畫面看它自己的畫布，要在同一個工作裡重畫才讀得到）
       const lab = (document.querySelector("#sim-root") || {})._lab3d, st = lab && lab.on && lab.stage, cv = document.querySelector("#sim-root canvas.sim-canvas");
       const small = document.createElement("canvas"); small.width = 80; small.height = 50; const x = small.getContext("2d", { willReadFrequently: true });

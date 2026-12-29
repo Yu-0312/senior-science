@@ -29,7 +29,15 @@ function build() {
   const random = Math.random; let seed = 1; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   C.modules.flatMap(m => m.experiments).forEach(exp => {
     ctx = null; seed = 1; const root = document.createElement("div"), api = PL.get(exp.id).build(root), c = ctx, ins = c && c.insight, r = ins && ins.primary;
-    if (r && !r.slider.named && !SKIP.includes(exp.id)) { const d = measure(c, api, r); if (d) out[exp.id] = d; }
+    if (r && !r.slider.named && !SKIP.includes(exp.id)) {
+      // Sweeping n_f beyond n_i would silently change both levels. Instead
+      // measure the four distinct visible Balmer transitions into n_f = 2.
+      const plan = exp.id === "bohr-hydrogen"
+        ? {slider:c.sliders[0], readout:c.readouts[0], from:3, to:6, levels:[3,4,5,6]}
+        : r;
+      const d = measure(c, api, plan);
+      if (d) out[exp.id] = d;
+    }
     try { (c.loops || []).forEach(l => l.stop()); if (api && api.stop) api.stop(); } catch (e) {}
   });
   Math.random = random;
@@ -61,11 +69,14 @@ function measure(c, api, r) {
   const at = v => { s.write(v); api.rerender(); return num(); }, home = () => { for (let k = 0; k < 2; k += 1) c.sliders.forEach((o, i) => o.write(base[i])); api.rerender(); };
   const lo = Math.max(s.min, Math.min(r.from, r.to)), hi = Math.min(s.max, Math.max(r.from, r.to));
   let xs = values(s, lo, hi, 6), rows = [], ys = []; const fine = [], take = () => { rows = []; ys = xs.map(x => { const y = at(x); rows.push([x, String(r.readout.value).trim()]); return y; }); };
-  take(); for (let i = 0; i <= 40; i += 1) { const y = at(lo + (hi - lo) * i / 40); fine.push([s.read(), y]); }
+  if (r.levels) xs = r.levels;
+  take();
+  if (r.levels) xs.forEach((x, i) => fine.push([x, ys[i]]));
+  else for (let i = 0; i <= 40; i += 1) { const y = at(lo + (hi - lo) * i / 40); fine.push([s.read(), y]); }
   const d = { x: s.label, xu: s.unit || "", y: r.readout.label, yu: r.readout.unit || "", rows }; home();
   // 讀數顯示到第幾位（尾巴的 0 會被省略，所以看位數最多的那一列）
   const digit = () => Math.min(...rows.map(q => { const m = /\.(\d+)/.exec(q[1]); return Math.pow(10, m ? -m[1].length : 0); }));
-  if (ys.some(y => !isFinite(y)) || xs.length < 5) return null;
+  if (ys.some(y => !isFinite(y)) || xs.length < (r.levels ? r.levels.length : 5)) return null;
   const others = c.sliders.filter(o => o !== s && !o.named).map(o => [o.label, clean(o.read()), o.unit || ""]).slice(0, 4); if (others.length) d.keep = others;
   // 冪次：每一列都要對得上（差 1.5% 以內，或在畫面顯示的位數以內），只在一小段像的不算
   const law = r.exponent != null && POWER.find(p => Math.abs(p[0] - r.exponent) < 0.03);

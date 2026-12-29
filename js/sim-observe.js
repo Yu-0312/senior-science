@@ -9,7 +9,7 @@
  *
  * 觀察點 = 在模擬播放到關鍵時刻時：
  *   1. 自動暫停（不會因為學生沒注意就錯過）
- *   2. 彈出觀察卡：指出畫面上該看的位置與現象
+ *   2. 指出畫面上該看的位置與現象。手調門檻的觀察卡等學生自己展開。
  *   3. 附一道根據觀察就能回答的小問題
  *   4. 答對（或選「再看我一次」）之後自動繼續播放
  *
@@ -35,23 +35,23 @@
     "loop-track": [
       {
         t: 1.1,
-        title: "注意看：小球爬得上去，但過得了環頂嗎？",
-        hint: "盯著環頂。h = 2.5R 時小球剛好貼著軌道通過，注意它在環頂的速度還剩多少。",
+        title: "車廂能一路貼著軌道到頂嗎？",
+        hint: "比較 h = 2R 和「設為臨界 h_min」兩次釋放。找出正向力 N 首次降到零的位置，看看車廂當時還有多少動能。",
         quiz: {
-          q: "小球剛好在環頂不脫軌的條件，是釋放高度 h 至少要等於多少 R？",
+          q: "從靜止釋放，忽略摩擦。車廂要貼著軌道通過環頂，釋放高度 h 至少要多高？",
           choices: ["2R", "2.5R", "3R", "4R"],
           correct: 1,
-          explain: "h ≥ 2.5R 才過得去。h = 2R 的能量只夠爬到環頂的高度（速率為零），但在環頂至少要有 √(gR) 的速率才能貼著軌道轉，所以球會在半路脫軌。爬得上去和過得去是兩個條件。"
+          explain: "環頂的重力和正向力都朝下。當 N = 0，mg = mv²/R，仍需速率 √(gR)。除了升高 2R，還需相當於 0.5R 落差的動能。只從 2R 釋放，車廂會在到頂前離軌。"
         }
       }
     ],
     "doppler": [
       {
         t: 4.5,
-        title: "波前開始擠在一起了",
-        hint: "波源在動，它前方的波被「壓縮」、後方被「拉開」。看波前圓弧的間距：前方密、後方疏。",
+        title: "音源兩側的波前間距相同嗎？",
+        hint: "先把音源速度設在 0 到 340 m/s 之間。比較前後兩側相鄰波面的間距，再看觀測者當下的頻率。",
         quiz: {
-          q: "波源朝你過來時，聽到的聲音會怎樣？",
+          q: "音源以低於音速的速率朝靜止的你靠近，和音源靜止時相比，聽到的音調會如何？",
           choices: ["變低沉", "變高亢", "完全不變", "先高後低"],
           correct: 1,
           explain: "波源前方的波長被壓短、頻率變高，所以靠近時聽起來比較高；經過之後變成遠離，音調一下子降下來。救護車從身邊開過去時就是這樣。"
@@ -60,7 +60,7 @@
       {
         t: 0.0,
         near: { target: "slider", label: "音源速度 vₛ", op: "cross", value: 340 },
-        title: "馬赫錐出現了",
+        title: "跨過音速，哪些波面會相切？",
         hint: "速度超過 340 m/s 之後，波前來不及散開，疊成一個錐面。注意：波源前方在它經過之前是完全安靜的。",
         quiz: {
           q: "超音速飛機以兩倍音速飛來，你站在它的航線正下方。它在抵達之前你聽得到引擎聲嗎？",
@@ -73,10 +73,10 @@
     "double-slit": [
       {
         t: 6.0,
-        title: "前 20 顆光子完全隨機",
-        hint: "每個亮點就是一顆光子。單顆光子會落在哪裡沒辦法預測，但點一多，分布就慢慢出來了。",
+        title: "光子一顆一顆到達，落點能預測嗎？",
+        hint: "選雙縫，先不裝路徑偵測器。記下累積光子數，再按「一次打 500 顆」。比較亮點密集的地方和下方光強曲線。",
         quiz: {
-          q: "光源一次只發一顆光子，螢幕上的亮點會怎麼分布？",
+          q: "雙縫都開啟，也不測量光子路徑。一次只發一顆光子，累積許多次後會看到什麼？",
           choices: ["只落在兩條亮帶上", "完全均勻散開", "隨機累積，逐漸浮現干涉條紋", "全部落在中央"],
           correct: 2,
           explain: "單顆光子的落點是隨機的，但落在哪裡的機率由波動決定，累積幾百顆之後就排出干涉條紋。一顆一顆打，卻排出波的圖樣，這是量子最違反直覺的地方。"
@@ -84,26 +84,26 @@
       },
       {
         t: 13.0,
-        title: "條紋出現了。現在在縫上裝偵測器……",
-        hint: "偵測器一打開，就知道每顆光子走哪條縫，條紋也馬上消失。量測路徑這件事本身就會改變結果。",
+        title: "記錄光子通過哪條縫，分布會變嗎？",
+        hint: "固定波長和縫寬，雙縫模式下把偵測器關閉和開啟各試一次。累積相同顆數後，比較條紋對比度和光強曲線。",
         quiz: {
           q: "在雙縫後面裝偵測器、確認每顆光子走哪條縫之後，螢幕上會看到什麼？",
-          choices: ["更清晰的干涉條紋", "兩條亮帶（像子彈一樣）", "完全沒有亮點", "條紋變寬"],
+          choices: ["干涉條紋更清晰", "細密干涉條紋消失，保留單縫繞射的分布", "所有亮點消失", "干涉條紋間距加倍"],
           correct: 1,
-          explain: "一拿到路徑資訊，干涉就消失了，光子表現得像顆粒，只堆在兩條亮帶上。互補原理說的就是這件事：波動性和粒子性不會在同一個實驗裡同時出現。"
+          explain: "能分辨兩條路徑時，兩縫的光強直接相加。單縫仍會產生繞射，所以中央還有一片寬亮區。選「兩單縫相加」核對曲線。"
         }
       }
     ],
     "induction": [
       {
         t: 3.2,
-        title: "磁鐵停在正中央：磁通量最大，電動勢卻是零",
-        hint: "同時看 Φ（磁通量）和 ε（電動勢）兩個讀數。磁鐵停在最裡面時 Φ 最大，但那時 Φ 的「變化率」是零。",
+        title: "磁通量最大時，電動勢也最大嗎？",
+        hint: "播放時讓磁鐵穿過線圈，再停在圈外。對照 Φ 與 ε 的兩條曲線，找出磁通量斜率接近零的位置。",
         quiz: {
           q: "磁鐵插到線圈正中央停住時，感應電動勢是多少？",
           choices: ["最大（因為磁通量最大）", "零（因為磁通量不再變化）", "等於磁通量", "方向反轉"],
           correct: 1,
-          explain: "法拉第定律 ε = −ΔΦ/Δt：電動勢看的是磁通量的變化率，不是磁通量有多大。磁鐵停住時 Φ 最大但 ΔΦ = 0，所以 ε = 0。磁通量要有變化才會發電。"
+          explain: "圖中的 Φ 是每一匝的磁通量。線圈有 N 匝，感應電動勢 ε = −N dΦ/dt。磁鐵停住時，若磁場和線圈都保持不變，Φ 就不再改變，ε 為零。"
         }
       }
     ],
@@ -111,10 +111,10 @@
       {
         t: 5.0,
         title: "壓力是分子「撞」出來的",
-        hint: "左邊的活塞在抖？那是分子一顆顆撞上去、動量變化累積出來的。把溫度調高，看撞擊變得多頻繁。",
+        hint: "固定分子數和體積，把溫度從 300 K 調到 600 K。比較方均根速率和器壁碰撞，等壓力讀數穩定後再比較。",
         quiz: {
-          q: "體積不變、溫度升高時，壓力變大的直接原因是什麼？",
-          choices: ["分子變多了", "每顆分子撞得更用力、更頻繁", "分子變大了", "分子停止運動"],
+          q: "分子數、體積都不變，升溫後器壁受到的平均壓力為什麼增大？",
+          choices: ["分子數增加", "碰撞更頻繁，平均每次傳給器壁的動量也更大", "分子本身變大", "分子停止運動"],
           correct: 1,
           explain: "溫度升高 → 分子平均動能變大 → 撞得更頻繁、每次傳的動量也更大 → 壓力上升。氣體壓力就是大量分子撞擊器壁的平均效果。"
         }
@@ -124,9 +124,9 @@
       {
         t: 2.4,
         title: "每個點都是當下打出來的",
-        hint: "看紙帶：計時器每 1/60 秒打一個點。小車跑得快，點距就寬；跑得慢，點距就窄。點距就是速度的紀錄。",
+        hint: "計時器每隔一個打點週期 T 打一點。先固定 T，比較相鄰點距。把 T 加倍，再看看同一段時間會留下幾個點。",
         quiz: {
-          q: "打點計時器每 1/60 秒打一點。紙帶上的點距越來越寬，表示小車在做什麼？",
+          q: "打點週期固定時，紙帶上的點距越來越寬，表示小車在做什麼？",
           choices: ["等速前進", "加速中", "減速中", "靜止"],
           correct: 1,
           explain: "相鄰兩點的時間間隔固定，點距越來越寬，就是同樣時間內走得越來越遠，表示速度在變快。"
@@ -137,21 +137,21 @@
       {
         t: 4.0,
         title: "注意「速度相等」的那一刻",
-        hint: "看 v–t 圖：兩條線交點就是後車速度等於前車的瞬間。那一刻之前距離在縮小，之後呢？看 Δx–t 圖的極值。",
+        hint: "在 v–t 圖找兩車速度相等的時刻。交點前後，哪一輛較快？對照同一時刻的 Δx–t 圖。",
         quiz: {
-          q: "後車比前車快，一直在追。兩車速度相等的那一刻，兩車的距離會是？",
-          choices: ["最小值（還沒追上就永遠追不上了）", "最大值", "剛好等於零", "無法判斷"],
-          correct: 0,
-          explain: "速度相等之前，後車一直在縮短距離；相等之後換前車拉開，所以那一刻距離最小。如果那時還沒追上，之後就追不上了。"
+          q: "在「等速追煞車」的預設條件下，前車乙原本比甲快，煞車後變得比甲慢。兩車等速的瞬間，間距 Δx = x乙 − x甲 有什麼特徵？",
+          choices: ["達到最小值", "達到最大值", "剛好相遇，間距為零", "之後一直不變"],
+          correct: 1,
+          explain: "乙較快時，間距增加。甲較快時，間距減少。預設情境在第 2 秒等速，間距從 30 m 增至 38 m 後才縮小。換成「等速追起步」，再看交點兩側的斜率有何不同。"
         }
       }
     ],
     "lens": [
       {
         t: 0.0,
-        near: { target: "slider", label: "物距 p", op: "cross", value: 15 },
-        title: "物距跨過焦距：實像變成虛像",
-        hint: "把蠟燭從遠處慢慢移近透鏡。一跨過焦距 f，屏上的實像就消失，變成在物體同側的放大虛像（成像公式算出的 q 變成負的）。",
+        near: { target: "slider", label: "物距 p", op: "cross", reference: { target: "slider", label: "焦距 |f|" } },
+        title: "物距和焦距如何決定成像位置？",
+        hint: "選凸透鏡，比較物距 p 略大於和略小於焦距 f 時的出射光線。屏上接不到像時，還要看光線向前會聚，還是向後延長才相交。",
         quiz: {
           q: "凸透鏡成像時，蠟燭移到焦距以內，屏上會看到什麼？",
           choices: ["出現倒立縮小實像", "沒有像（什麼都沒有）", "接收不到實像，但透過透鏡看得到放大虛像", "出現正立實像"],
@@ -163,13 +163,13 @@
     "projectile": [
       {
         t: 3.4,
-        title: "45° 是真空中的最遠角度",
-        hint: "同樣的速度下，比較 45° 和其他角度的落點。再打開「空氣阻力」試一次，最遠的角度還是 45° 嗎？",
+        title: "什麼條件下 45° 射得最遠？",
+        hint: "把砲台高度設為 0 m，固定發射物和初速。先看真空中的射程曲線，再勾選「加入空氣阻力」，比較峰值的位置。",
         quiz: {
-          q: "有空氣阻力時，射得最遠的發射角會怎麼變？",
+          q: "發射點與落點等高、沒有風。加入空氣阻力後，理論上最遠射程的發射角會怎麼變？",
           choices: ["仍為 45°", "大於 45°", "小於 45°", "與角度無關"],
           correct: 2,
-          explain: "空氣阻力會一路消耗水平速度，飛得越久損失越多，所以角度低一點、飛行時間短一點反而比較遠。最遠角度降到大約 40°，而且這時輕的和重的物體結果就不一樣了。"
+          explain: "等高且無阻力時，射程正比於 sin(2θ)，所以 45° 最遠。加入阻力後，高角度飛行時水平速率損失較大，最佳角度會降低。換一種球，看看峰值移了多少。"
         }
       }
     ],
@@ -177,7 +177,7 @@
       {
         t: 6.0,
         title: "自己量：擺的角度大小影響週期嗎？",
-        hint: "看碼錶和週期讀數。振幅從 30° 改成 10°，週期幾乎不變；擺長減半，週期馬上變短。",
+        hint: "固定擺長與重力，分別從 5° 和 15° 放手。看擺錘何時回到原來的端點，對照週期讀數。再把擺長減半。",
         quiz: {
           q: "單擺的週期 T 由什麼決定？（小角度近似）",
           choices: ["振幅越大 T 越大", "只由擺長 L 與重力 g 決定", "擺錘質量越大 T 越大", "跟 L、g、m 都有關"],
@@ -189,25 +189,25 @@
     /* ---------------- 新增：12 個抽象／關鍵時刻實驗 ---------------- */
     "halflife": [
       {
-        t: 2.6,
+        near: { target: "readout", label: "經過半衰期", op: "gte", value: 1 },
         title: "第一個半衰期：正好一半衰變了嗎？",
-        hint: "看方格裡剩下的黃格數和曲線上的點。平均來說會剩一半，但每次擲骰都有一點起伏，這就是衰變的隨機性。",
+        hint: "金色硬幣代表還沒衰變的原子核。比較「剩餘核數」和理論曲線，重做時數量會一樣嗎？",
         quiz: {
-          q: "經過一個半衰期 T½ 後，原本 400 顆原子大約剩幾顆？",
-          choices: ["200 顆（正好一半）", "0 顆（全部衰變完）", "100 顆（四分之一）", "不一定，可能全剩"],
+          q: "每次從 144 個原子核開始。經過一個半衰期，重複很多次實驗的平均剩餘核數是多少？",
+          choices: ["平均 72 個", "平均 36 個", "平均 0 個", "平均 144 個"],
           correct: 0,
           explain: "半衰期是統計上的平均：單一顆原子什麼時候衰變完全隨機，但很多顆放在一起會照指數衰減，每過一個 T½ 大約剩一半。"
         }
       },
       {
-        t: 6.2,
+        near: { target: "readout", label: "經過半衰期", op: "gte", value: 2 },
         title: "兩個半衰期過去了",
-        hint: "剩下原本的 1/4。看曲線：它會越來越接近零，但不會剛好碰到零。",
+        hint: "看理論曲線在第二個半衰期的高度，再看這一盤的實際剩餘核數。差幾個？",
         quiz: {
-          q: "經過 n 個半衰期，剩下原本的多少？",
+          q: "經過 n 個半衰期，平均剩餘核數占最初的多少？",
           choices: ["1/n", "1/2n", "(1/2)ⁿ", "1 − 1/n"],
           correct: 2,
-          explain: "每過一個 T½ 就再剩一半，所以是 (1/2)ⁿ。碳-14 定年就是用這個算的。"
+          explain: "每經過一個半衰期，平均剩餘核數再減半。從 144 個開始，兩個半衰期後平均剩 36 個。單次實驗有起伏，最後也可能一個都不剩。"
         }
       }
     ],
@@ -227,34 +227,34 @@
     "beats": [
       {
         t: 5.0,
-        title: "聲音「嗡～嗡～」一下大一下小",
-        hint: "上面是兩個頻率接近的原始波，下面是疊加後的結果。疊加波的外框（包絡）一下大一下小，這叫做拍。",
+        title: "示波器上的包絡多久起伏一次？",
+        hint: "看兩支音叉的標示，再看合成波外圍的虛線。固定 f₂ = 9 Hz，慢慢調高 f₁，試著量相鄰兩次最強訊號的時間差。",
         quiz: {
-          q: "440 Hz 和 443 Hz 的兩支音叉同時響，會聽到什麼？",
-          choices: ["443 Hz 的一個音", "拍頻 3 Hz 的嗡嗡起伏", "完全沒有聲音", "883 Hz"],
+          q: "示波器模型中，f₁ = 8 Hz、f₂ = 9 Hz。包絡振幅相鄰兩次最大的時刻相隔多久？",
+          choices: ["0.5 秒", "1 秒", "2 秒", "17 秒"],
           correct: 1,
-          explain: "拍頻 = |f₁ − f₂| = 3 Hz，每秒強弱起伏 3 次。樂團調音時就是把這個嗡嗡聲調到消失，那時兩個頻率就一樣了。"
+          explain: "拍頻是兩個頻率差的絕對值。這裡相差 1 Hz，最強的訊號每隔 1 秒出現一次。讀示波器的時間刻度來驗算。"
         }
       }
     ],
     "resonance": [
       {
         t: 4.5,
-        title: "驅動頻率接近自然頻率，振幅變得很大",
-        hint: "看振幅讀數和曲線：驅動頻率 f 等於系統的自然頻率 f₀ 時，很小的推力也能累積出很大的振幅。",
+        title: "阻尼改變，共振峰會往哪裡移？",
+        hint: "記下曲線標示的共振峰頻率，再把阻尼 γ 從 0.5 調到 4。比較峰頂的高度與橫坐標，看看它和自然頻率 f₀ 的差距。",
         quiz: {
-          q: "共振（振幅最大）發生在什麼時候？",
-          choices: ["驅動頻率越高越好", "驅動頻率 = 自然頻率", "推力越大越容易", "阻尼越大越容易"],
+          q: "在這個受迫振動模型中，阻尼 γ 增大時，位移振幅最大的頻率怎麼變？",
+          choices: ["移到 f₀ 以上", "往低頻移動", "永遠等於 f₀", "振幅與頻率無關"],
           correct: 1,
-          explain: "推的節奏跟系統自己晃動的節奏一樣（f = f₀）時，每一推都順著運動方向加能量，振幅就越疊越大。軍隊過橋要改成便步走，就是怕整齊的步伐引起橋的共振。"
+          explain: "小阻尼時，共振峰很接近 f₀。阻尼增加後，位移的共振峰降低，也往較低頻移動。可從圖上分別讀出峰值頻率和自然頻率。"
         }
       }
     ],
     "collision": [
       {
         t: 1.2,
-        title: "碰撞的瞬間：動量交換了",
-        hint: "注意碰撞前後兩車的速度讀數。把恢復係數 e 調到 1（彈性）與 0（完全非彈性）各跑一次，看看差別。",
+        title: "兩車碰撞前後，哪個總量沒變？",
+        hint: "固定兩車質量和初速。把恢復係數 e 分別設成 1 和 0，記下碰前與碰後的總動量 p、總動能 K，並比較兩車相對速率。",
         quiz: {
           q: "完全非彈性碰撞（兩車黏在一起）之後，系統的動量和動能會怎樣？",
           choices: ["動量與動能都守恆", "動量守恆、動能損失最大", "動能守恆、動量改變", "兩者都不守恆"],
@@ -266,9 +266,9 @@
     "photoelectric": [
       {
         t: 0.0,
-        near: { target: "slider", label: "入射光頻率 f", op: "cross", value: 5.56 },
-        title: "調頻率：低於門檻再多光也沒用",
-        hint: "把頻率慢慢調高。頻率低於門檻 f₀ 時，不論光多強都沒有電子飛出；一跨過 f₀，電子立刻出現。",
+        near: { target: "slider", label: "入射光頻率 f", op: "cross", reference: { target: "readout", label: "底限頻率 f₀" } },
+        title: "跨過底限頻率，調亮光源有什麼不同？",
+        hint: "先讓光源保持開啟。對照最大動能曲線和底限頻率 f₀，在門檻兩側分別調整光強度，觀察電子數和最大動能。",
         quiz: {
           q: "把光調強，但頻率還是低於門檻，光電流會怎樣？",
           choices: ["出現（光夠強就行）", "仍然是零", "變成負的", "先出現後消失"],
@@ -293,13 +293,13 @@
     "superposition": [
       {
         t: 4.0,
-        title: "兩波相遇：疊加後又各自離開",
-        hint: "看兩波交會的那一下：同相會疊得更高（建設性干涉），反相會抵消變平（破壞性干涉）。分開之後，兩個波又照原樣繼續前進。",
+        title: "兩路訊號怎樣合成第三條波形？",
+        hint: "在示波器同一條取樣線上，讀出前兩路的正負電壓。把相位差從 0° 改到 180°，核對第三條曲線上的數值。",
         quiz: {
-          q: "兩個反相（一峰一谷）的波疊在一起的那一刻，會發生什麼事？",
-          choices: ["那一瞬間位移抵消成零，之後各自照原樣前進", "兩個波互相抵消，從此消失", "變成兩倍振幅", "反彈回去"],
+          q: "兩路同頻率的正弦訊號，振幅各為 16 mV，相位差 180°。合成振幅是多少？",
+          choices: ["0 mV", "8 mV", "16 mV", "32 mV"],
           correct: 0,
-          explain: "破壞性干涉讓那一瞬間的位移變成零，但兩個波都還在，穿過彼此之後照原樣前進。這是波才有的性質，兩顆粒子相遇會撞開。"
+          explain: "反相時，每一刻的兩個電壓都異號或同為零。等振幅時相加為零。只把其中一路調到 10 mV，合成振幅就會變成 6 mV。"
         }
       }
     ],
@@ -308,24 +308,32 @@
   /* ------------------------------------------------------------------
      UI：觀察卡
      ------------------------------------------------------------------ */
-  function buildCard(point, onResume, onAnswered) {
-    const backdrop = document.createElement("div");
-    backdrop.className = "sim-observe-backdrop";
+  function buildCard(point, onResume, onAnswered, optional, play) {
+    const backdrop = document.createElement(optional ? "details" : "div");
+    backdrop.className = optional ? "sim-observe-note" : "sim-observe-backdrop";
     const card = document.createElement("div");
     card.className = "sim-observe-card";
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "false");
-    card.setAttribute("aria-label", "觀察點");
+    if (optional) {
+      const summary = document.createElement("summary");
+      const tag = document.createElement("span");
+      tag.textContent = "觀察點";
+      const label = document.createElement("b");
+      label.textContent = point.title;
+      summary.append(tag, label);
+      backdrop.appendChild(summary);
+    } else {
+      card.setAttribute("role", "region");
+      card.setAttribute("aria-label", "觀察點");
+      const kicker = document.createElement("span");
+      kicker.className = "sim-observe-kicker";
+      kicker.textContent = point.kicker || "觀 察 點";
+      card.appendChild(kicker);
 
-    const kicker = document.createElement("span");
-    kicker.className = "sim-observe-kicker";
-    kicker.textContent = point.kicker || "觀 察 點";
-    card.appendChild(kicker);
-
-    const title = document.createElement("h4");
-    title.className = "sim-observe-title";
-    title.textContent = point.title;
-    card.appendChild(title);
+      const title = document.createElement("h4");
+      title.className = "sim-observe-title";
+      title.textContent = point.title;
+      card.appendChild(title);
+    }
 
     const hint = document.createElement("p");
     hint.className = "sim-observe-hint";
@@ -343,6 +351,7 @@
       choices.className = "sim-observe-choices";
       const result = document.createElement("div");
       result.className = "sim-observe-result";
+      result.tabIndex = -1;
       result.hidden = true;
 
       quiz.choices.forEach((text, i) => {
@@ -369,15 +378,14 @@
           const cont = document.createElement("button");
           cont.type = "button";
           cont.className = "sim-observe-continue";
-          cont.textContent = point.resumeText || "繼續播放 ▶";
-          cont.addEventListener("click", () => {
-            close();
-            if (onAnswered) onAnswered(correct);
-            onResume();
-          });
+          cont.textContent = optional ? "收起觀察點" : play ? (point.resumeText || "繼續播放 ▶") : "繼續實驗 ▶";
+          cont.addEventListener("click", onResume);
           result.appendChild(document.createElement("br"));
           result.appendChild(cont);
+          skip.hidden = true;
           if (onAnswered) onAnswered(correct);
+          result.focus({ preventScroll: true });
+          result.scrollIntoView({ block: "nearest" });
         });
         choices.appendChild(b);
       });
@@ -389,28 +397,82 @@
     const skip = document.createElement("button");
     skip.type = "button";
     skip.className = "sim-observe-skip";
-    skip.textContent = point.skipText || "不問了，直接繼續 ▶";
-    skip.addEventListener("click", () => { close(); onResume(); });
+    skip.textContent = optional ? "稍後再想" : play ? (point.skipText || "不問了，直接繼續 ▶") : "先不回答，繼續實驗 ▶";
+    skip.addEventListener("click", onResume);
     card.appendChild(skip);
 
-    function close() { backdrop.remove(); }
-    if (PL.subscripts) PL.subscripts(card);            // 讀數名稱裡的 W_net 要排成下標
     backdrop.appendChild(card);
+    if (PL.subscripts) PL.subscripts(backdrop);
     return backdrop;
   }
 
   /* ------------------------------------------------------------------
      引擎：掛進每個實驗建置完成後的生命週期
      ------------------------------------------------------------------ */
-  /* 一步一步的版面：問題排進右邊那一欄，不蓋住實驗台；只在「動手」這一步問 */
-  function mountCard(root, card) {
-    const side = root && root.classList.contains("is-path") && root.querySelector(".path-side");
-    if (side) { side.insertBefore(card, side.firstChild); card.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-    else document.body.appendChild(card);
-  }
-  // 分步探索有自己的觀察與作答卡。一般觀察點不能把它蓋住或偷走焦點。
   const offStep = root => root.classList.contains("is-exploring") ||
+    root.classList.contains("is-touring") || root.classList.contains("is-exam") ||
     (root.classList.contains("is-path") && root.dataset.step !== "try");
+  const scripted = ctx => PL.probing || ctx.applyingLink || ctx.tourInput || offStep(ctx.root);
+
+  // 跨過門檻可以來回試，問題留在控制區下方。只有稍縱即逝的現象才停格。
+  // 切換步驟或重建儀器會取消問題，不能把舊實驗的播放狀態帶進新步驟。
+  function present(context, point, stage, playing, finish) {
+    const { root, signal } = context;
+    const side = root.classList.contains("is-path") && root.querySelector(".path-side");
+    const optional = !!side && point.near?.target === "slider";
+    const loops = playing && !optional ? context.loops.filter(l => l.running) : [];
+    loops.forEach(l => l.stop());
+    const anchor = document.activeElement;
+    const node = buildCard(point, resume, correct => AUTO.mark(context.id, stage, correct), optional, !!loops.length);
+    const summary = node.querySelector("summary");
+    let closed = false;
+    const check = () => { if (offStep(root)) dismiss(); };
+    const watch = new MutationObserver(check);
+    function dismiss() {
+      if (closed) return;
+      closed = true;
+      watch.disconnect();
+      signal?.removeEventListener("abort", dismiss);
+      root.removeEventListener("click", transport, true);
+      node.remove();
+      finish();
+    }
+    function transport(ev) {
+      if (ev.target.closest(".sim-transport-reset, .sim-transport-play")) dismiss();
+    }
+    function resume() {
+      if (closed) return;
+      if (optional) {
+        node.open = false;
+        summary.focus();
+        return;
+      }
+      const restore = node.contains(document.activeElement);
+      dismiss();
+      if (scripted(context) || signal?.aborted) return;
+      loops.forEach(l => l.start());
+      if (restore) {
+        const trigger = anchor && root.contains(anchor) && anchor.offsetWidth ? anchor :
+          root.querySelector(".sim-transport-play, .path-title");
+        trigger?.focus({ preventScroll: true });
+        trigger?.scrollIntoView({ block: "nearest" });
+      }
+    }
+    watch.observe(root, { attributes: true, attributeFilter: ["class", "data-step"] });
+    signal?.addEventListener("abort", dismiss, { once: true });
+    root.addEventListener("click", transport, true);
+    if (optional) {
+      side.appendChild(node);
+      node.addEventListener("keydown", e => {
+        if (e.key !== "Escape" || !node.open) return;
+        e.stopPropagation();
+        resume();
+      });
+    } else if (side) {
+      side.insertBefore(node, side.firstChild);
+      node.scrollIntoView({ block: "nearest" });
+    } else document.body.appendChild(node);
+  }
 
   PL._hooks.onBuilt && PL._hooks.onBuilt(function (context) {
     if (document.documentElement.hasAttribute("data-embed-lab")) return;   // 關卡版有自己的題目
@@ -428,6 +490,7 @@
     let armed = points.map(() => true);
     let busy = false;           // 觀察卡開著時不重複觸發
     let lastT = points.map(() => 0);
+    const lastSide = points.map(() => null);   // near 型：上次取樣在門檻哪一側
     const root = context.root;
 
     // 入口提示：讓使用者知道這個實驗播放時會有關鍵時刻導覽
@@ -447,9 +510,9 @@
     if (resetBtn) resetBtn.addEventListener("click", () => {
       armed = points.map(() => true);
       lastT = points.map(() => 0);
+      lastSide.fill(null);
     });
 
-        const lastSide = points.map(() => null);   // near 型：上一 tick 在門檻哪一側
         const previousTick = context.onTick;
         // near 型檢查：播放中（onTick）與暫停中拉滑桿（readout 掃描）都要能觸發
         function readValue(p) {
@@ -461,16 +524,21 @@
           return (v == null || typeof v !== "number") ? null : v;
         }
         function checkNear() {
-          if (busy || offStep(context.root)) return;
+          if (busy || scripted(context)) return;
           points.forEach((p, i) => {
-            if (!armed[i] || !p.near) return;
+            if (busy || !armed[i] || !p.near) return;
+            // 焦距與金屬的底限頻率會改變。用這一次的設定判斷有沒有跨過門檻。
             const v = readValue(p);
-            if (v == null) return;
-            const side = v < p.near.value ? -1 : 1;
+            const limit = p.near.reference ? readValue({ near: p.near.reference }) : p.near.value;
+            if (v == null || !Number.isFinite(limit)) return;
+            if (context.id === "lens" && (context.canvases || []).some(c => c.isStage && c.state?.conv === false)) {
+              lastSide[i] = null; return;
+            }
+            const side = v < limit ? -1 : 1;
             const reached = p.near.op === "gte"
-              ? v >= p.near.value                                   // 到達門檻即觸發
+              ? v >= limit                                   // 到達門檻即觸發
               : (lastSide[i] !== null && side !== lastSide[i]);     // cross 型：確實跨過
-            if (reached || (lastSide[i] !== null && side !== lastSide[i])) {
+            if (reached) {
               armed[i] = false;
               fire(p);
             }
@@ -479,9 +547,9 @@
         }
         context.onTick = function (dt, t) {
           if (previousTick) previousTick(dt, t);
-          if (busy || offStep(context.root)) return;
+          if (busy || scripted(context)) return;
           points.forEach((p, i) => {
-            if (!armed[i]) return;
+            if (busy || !armed[i]) return;
             if (p.near) return;                       // near 型由 checkNear 處理
             let hit = false;
             if (p.t != null) {
@@ -496,7 +564,28 @@
           });
           checkNear();
         };
-        // 暫停中拉滑桿也會更新讀數：用低頻輪詢捕捉（實驗台是即時重畫的）
+        // 記住第一幀。從網址或記錄表套用的數值，不能算成學生跨過門檻。
+        if (hasNear) {
+          const seed = () => {
+            if (context.signal?.aborted) return;
+            points.forEach((p, i) => {
+              if (p.near?.target !== "slider" || !armed[i]) return;
+              const v = readValue(p), limit = p.near.reference ? readValue({ near: p.near.reference }) : p.near.value;
+              lastSide[i] = v == null || !Number.isFinite(limit) ? null : v < limit ? -1 : 1;
+            });
+          };
+          setTimeout(seed, 0);
+          root.addEventListener("input", () => {
+            if (PL.probing) return;
+            const demo = scripted(context);
+            if (demo) lastSide.fill(null);
+            queueMicrotask(() => {
+              if (context.signal?.aborted) return;
+              if (demo) seed(); else checkNear();
+            });
+          }, { signal: context.signal });
+        }
+        // 動畫暫停、讀數延遲到下一幀才更新時，用輪詢補捉。
         const poll = setInterval(() => {
           if (!root.isConnected) { clearInterval(poll); return; }
           checkNear();
@@ -504,16 +593,9 @@
         if (context.dispose) context.dispose(() => clearInterval(poll));
 
     function fire(p) {
-      if (document.querySelector(".sim-observe-backdrop")) { busy = false; return; }
-      // 暫停所有迴圈
-      const wasRunning = context.loops.some(l => l.running);
-      context.loops.forEach(l => { try { l.stop(); } catch (e) {} });
+      if (document.querySelector(".sim-observe-backdrop")) return;
       busy = true;
-      const card = buildCard(p, function onResume() {
-        busy = false;
-        if (wasRunning) context.loops.forEach(l => { try { l.start(); } catch (e) {} });
-      }, function onAnswered(correct) { AUTO.mark(context.id, "play", correct); });
-      mountCard(context.root, card);
+      present(context, p, "play", true, () => { busy = false; });
     }
   });
 
@@ -767,7 +849,7 @@
     const id = context.id, root = context.root;
     if (!root || !root.isConnected) return;     // 沒掛在頁面上（測試替身）：不出題，也不留輪詢計時器
     // 「帶我做一遍」「考題站起來」進行中，滑桿是導覽在拉：不跳出觀察題打斷。一步一步的版面，先做完「動手」那一件事再問
-    const guided = () => root.classList.contains("is-touring") || root.classList.contains("is-exam") || offStep(root) || (root.classList.contains("is-path") && !root.classList.contains("is-tried"));
+    const guided = () => scripted(context) || (root.classList.contains("is-path") && !root.classList.contains("is-tried"));
     const loops = context.loops || [];
     const handWritten = !!(OBSERVE_POINTS[id] && OBSERVE_POINTS[id].length);
     const sliders = context.sliders || [];
@@ -795,12 +877,7 @@
     const open = (point, wasRunning, stage) => {
       if (cardOpen()) return false;
       busy = true;
-      loops.forEach(l => { try { l.stop(); } catch (e) {} });
-      const card = buildCard(point, function onResume() {
-        busy = false;
-        if (wasRunning) loops.forEach(l => { try { l.start(); } catch (e) {} });
-      }, function onAnswered(correct) { AUTO.mark(id, stage, correct); });
-      mountCard(context.root, card);
+      present(context, point, stage, wasRunning, () => { busy = false; });
       return true;
     };
     // 指標與鍵盤狀態用模組層的單一監聽器（GLOBAL_INPUT），不在每次建置時往 window 加監聽——

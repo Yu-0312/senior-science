@@ -29,12 +29,12 @@
   // 建立扁平的實驗索引（含所屬模組），供導覽與搜尋使用
   const FLAT = [];
   C.modules.forEach(m => m.experiments.forEach((e, i) => FLAT.push({ exp: e, mod: m, indexInMod: i })));
-  // 有立體器材（可以轉著看）的實驗：目錄、側欄、搜尋都標出來。表由 tools/build-manifest.js 產生
+  // 所有器材皆可轉動，另有一組附上多鏡位導覽。表由 tools/build-manifest.js 產生
   const SCENES = window.PhysicsLabScenes || {};
   const has3d = id => Object.prototype.hasOwnProperty.call(SCENES, id);
   function tag3d(parent) {
     const tag = el("span", "tag-3d", parent);
-    tag.textContent = "立體"; tag.title = "有可以轉著看的立體器材";
+    tag.textContent = "多鏡位"; tag.title = "多鏡位導覽";
     return tag;
   }
   /*
@@ -229,7 +229,7 @@
    * 引擎和器材層是必要的，載不到就回報失敗；其餘外掛少一支只是少一個輔助功能，不擋實驗。
    * 失敗後下一次開實驗會整組重試（loadScript 不快取失敗）。
    */
-  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-tour.js", "js/qr.js", "js/sim-share.js"];
+  const ENGINE_ADDONS = ["js/sim-tools.js", "js/sim-insight.js", "js/sim-quiz.js", "js/teaching-notes.js", "js/sim-a11y.js", "js/sim-record.js", "js/sim-3d.js", "js/sim-board.js", "js/sim-tour.js", "js/qr.js", "js/sim-share.js"];
   /* 失敗時移除連結，下次開實驗可以重抓。逾時先用基本版面，遲到的樣式仍可用。 */
   const lateCss = {};
   function ensureCss(file) {
@@ -247,14 +247,15 @@
         if (lateCss[file] === entry) delete lateCss[file];
         link.remove(); resolve(false);
       };
-      document.head.appendChild(link);
+      if(file==="css/teaching.css")document.head.insertBefore(link,document.querySelector('link[href*="css/style.css"]'));
+      else document.head.appendChild(link);
     });
     return entry.ready;
   }
   let enginePromise = null;
   function ensureEngine() {
     if (enginePromise) return enginePromise;
-    const core = loadScript(versioned("js/sim-core.js")), css = ensureCss("css/bench.css");
+    const core = loadScript(versioned("js/sim-core.js")), css = Promise.all([ensureCss("css/teaching.css"),ensureCss("css/volume.css"),ensureCss("css/bench.css")]).then(styles => styles.every(Boolean));
     const files = ["js/sim-bench.js", ...ENGINE_ADDONS, "js/sim-apparatus.js", "js/sim-observe.js"];
     files.concat("js/sim-path.js").forEach(f => preloadScript(versioned(f)));
     let partial = false;
@@ -396,14 +397,15 @@
     const stageTheme = $("#stage-theme");
     if (stageTheme) {
       stageTheme.innerHTML = (theme === "light" ? moonIcon : sunIcon) + "<span>" + (theme === "light" ? "深色" : "淺色") + "</span>";
-      stageTheme.setAttribute("aria-label", theme === "light" ? "切換為深色主題" : "切換為淺色主題");
+      stageTheme.title = theme === "light" ? "切換為深色主題" : "切換為淺色主題";
+      stageTheme.removeAttribute("aria-label");
     }
     const btn = $("#theme-toggle");
     if (btn) {
       btn.innerHTML = theme === "light" ? moonIcon + "<span>深色</span>" : sunIcon + "<span>淺色</span>";
       btn.title = theme === "light" ? "切換為深色主題" : "切換為淺色主題";
-      // 名稱要包含按鈕上看得到的「深色／淺色」（WCAG 2.5.3）；名稱已經說明動作，不再另加 aria-pressed
-      btn.setAttribute("aria-label", btn.title);
+      // Visible label and accessible name stay identical in both languages.
+      btn.removeAttribute("aria-label");
       btn.removeAttribute("aria-pressed");
     }
     // 行動裝置的網址列顏色也要跟著換，否則淺色頁面上方會頂著一條深色。
@@ -698,8 +700,54 @@
     sec.dataset.view = view;
     document.querySelectorAll("#catalog-views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
     if (view === "path") renderLearningLadder();
-    if (view === "3d") renderCatalogRow("#catalog-3d", has3d, "");
+    if (view === "3d") {
+      const meta=versioned("js/missions/instruments.js");
+      renderEquipment();
+      if(!loadedFiles.has(meta))loadScript(meta).then(()=>{
+        if(sec.dataset.view==="3d")renderEquipment(true);
+      }).catch(err=>console.warn(err));
+      renderCatalogRow("#catalog-3d", has3d, "?step=try&model=3d");
+    }
     if (view === "exam") renderCatalogRow("#catalog-exam", id => exams[id], "?x=1", id => exams[id]);
+  }
+  function renderEquipment(hydrate){
+    const gallery=$("#catalog-instruments"), tray=$("#gallery-tray"), select=$("#gallery-filter");
+    if(!gallery)return;
+    const available=window.PhysicsLabVolumes, helper=window.PhysicsWorkspace;
+    const use=m=>labsIn(m).filter(x=>available?.has(x.id));
+    const groups=C.modules.filter(m=>use(m).length);
+    gallery.hidden=!helper||!groups.length;
+    if(gallery.hidden)return;
+    if(hydrate&&tray.children.length&&select.onchange){
+      for(const a of tray.querySelectorAll(".gallery-launch")){
+        const summary=available.get(a.dataset.instrument);
+        a.querySelector("span").textContent=summary;a.title=summary;
+      }
+      return;
+    }
+    const previous=select.value||catalogModule;
+    select.replaceChildren();
+    for(const m of groups){
+      const option=el("option",null,select);
+      option.value=m.id;option.textContent=m.no+" · "+m.title;
+      if(m.id===previous)option.selected=true;
+    }
+    select.onchange=()=>{
+      const m=groups.find(m=>m.id===select.value)||groups[0];
+      tray.replaceChildren();
+      for(const exp of use(m)){
+        const pair=el("div","gallery-pair",tray);
+        const a=el("a","gallery-launch",pair);
+        helper.bind(a,exp.id,{preview:true});
+        el("strong",null,a).textContent=exp.title;
+        const method=window.PhysicsLabVolumes.get(exp.id);
+        el("span",null,a).textContent=method===exp.title?"實作挑戰":method;
+        const view=el("a","gallery-study",pair);
+        view.href="#"+exp.id+"?step=try&model=3d";view.textContent="開啟課堂模型 →";
+        view.setAttribute("aria-label",exp.title+" · "+"開啟課堂模型");
+      }
+    };
+    select.onchange();
   }
   /* 一份挑好的清單，樣子和模組裡的清單一樣。label：考題那一份寫考點，不然兩份會一模一樣 */
   function renderCatalogRow(name, pick, query, label) {
@@ -769,6 +817,12 @@
       const name = el("span", "catalog-exp-name", text); name.textContent = exp.title;
       if (has3d(exp.id)) { name.appendChild(document.createTextNode(" ")); tag3d(name); }
       if (viewed.has(exp.id)) { const sr = el("span", "sr-only", text); sr.textContent = "（已完成）"; }
+      if(window.PhysicsLabVolumes?.has(exp.id)){
+        const instrument=el("a","catalog-art-link",li);
+        instrument.setAttribute("aria-label","立體實作 · "+exp.title);
+        window.PhysicsWorkspace?.bind(instrument,exp.id,{preview:true});
+        li.prepend(instrument);
+      }
     });
     refreshCatalogCounts();
   }
@@ -1271,11 +1325,12 @@
   }
   /* 自學版的版面：一步一步（預設，js/sim-path.js）或一次看全部 */
   const exploreRequested = () => /[?&]explore=1(?:&|$)/.test(location.hash);
-  const stepwise = () => exploreRequested() || store.get("pl-layout", "path") !== "all";
+  const questionRequested = () => !!SAFE.questionLink(location.hash, SAFE.hashId(location.hash));
+  const stepwise = () => exploreRequested() || questionRequested() || store.get("pl-layout", "path") !== "all";
   window.addEventListener("pl-layout", () => { if (currentId) openExp(currentId); });
   window.addEventListener("pl-formula", e => showFormula(e.detail.box, e.detail.src));
 
-  function openExp(id) {
+  function openExp(id, resume) {
     const f = byId[id];
     if (!f) { location.hash = ""; return; }
     /*
@@ -1284,7 +1339,7 @@
      * （CPU 節流 4 倍時約 100 ms，是開實驗第二貴的一步）。剛載入網址時本來就在頁首，不必動。
      */
     if (booted) { const main = $(".main"); if (main && main.scrollTop) main.scrollTop = 0; window.scrollTo({ top: 0, behavior: "instant" }); }
-    cancelDwell(); stopCurrentSim(); currentId = id;
+    cancelInteraction(); stopCurrentSim(); currentId = id;
     syncDemoMode();   // 一定在建置實驗之前：sim-core 建置時才讀模式
     const { exp, mod } = f;
     Object.assign(OBS, { id, stages: [], done: {}, nudged: false });
@@ -1383,7 +1438,13 @@
       const retry = () => openExp(id);
       if (state !== "ready") { showSimProblem(simRoot, state, retry); return; }
       try {
+        if (resume) simRoot._studentSnapshot = resume.settings;
         currentSim = engine().get(exp.id).build(simRoot) || {};
+        if (resume) requestAnimationFrame(() => {
+          if (token !== openToken) return;
+          $("#exp-present")?.focus({preventScroll:true});
+          window.scrollTo({top:resume.top,behavior:"instant"});
+        });
         if (!simRoot.classList.contains("is-path")) {
           view.classList.remove("is-path");
           if (stepwise() && !stageFlag() && !loadedFiles.has(versioned("js/sim-path.js"))) {
@@ -1462,9 +1523,9 @@
       link.href = "p/worksheet-" + encodeURIComponent(exp.id) + ".html";
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "列印這個實驗的學習單";
+      link.textContent = "開啟實驗學習單";
       const note = el("span", "worksheet-link-note", row);
-      note.textContent = "含資料記錄表格、作圖區與由圖求值欄位，可直接發給學生";
+      note.textContent = "直接量測、記錄與作圖，也能列印成雙面 A4";
 
       /* 鍵盤捷徑：自學與上台都用得到，寫在實驗頁而不是藏進說明書 */
       const keys = el("p", "sim-shortcuts", outputs);
@@ -1638,44 +1699,34 @@
   }
 
   /* ------------------------------- 進度 ------------------------------- */
-  /*
-   * 之前「開啟＝已完成」，用方向鍵掃過一輪就會顯示 100%，
-   * 學習進度、今日任務與複習清單全部失去意義。
-   * 改成要真的停留或動手操作過，才算完成一個實驗。
-   */
-  const DWELL_MS = 20000;
-  let dwellTimer = 0;
-  let dwellId = null;
-
-  let dwellAbort = null;
-  function cancelDwell() {
-    if (dwellTimer) { clearTimeout(dwellTimer); dwellTimer = 0; }
-    // 沒觸發的監聽器要跟著拿掉：#sim-root 是同一個元素，每換一個實驗就多掛三個，會一直累積
-    if (dwellAbort) { dwellAbort.abort(); dwellAbort = null; }
-    dwellId = null;
-  }
-
-  function startDwell(id) {
-    cancelDwell();
-    dwellId = id;
-    if (!exploreRequested()) dwellTimer = setTimeout(() => { if (dwellId === id) completeExperiment(id); }, DWELL_MS);
-    // 動手調整任何參數就立刻算數，不必等滿時間。
-    const simRoot = $("#sim-root");
-    if (!simRoot) return;
-    /*
-     * 只算「人」的操作（isTrusted）。有些實驗在建置時由程式自己撥滑桿、補發 input 事件
-     * （步進器的初始化、情境預設），以前這些也被當成動手操作：拋體運動一打開就被記成做過，
-     * 用方向鍵掃過去照樣會把進度灌滿。
-     */
-    const onInteract = e => { if (e.isTrusted && dwellId === id && !(e.target.closest && e.target.closest(".path-bar, .path-choices, .step-fallback, .path-explore-entry, .explore-nav, .explore-exit"))) completeExperiment(id); };      // 只猜答案、換步驟還不算動手
-    dwellAbort = typeof AbortController === "function" ? new AbortController() : null;
-    ["pointerdown", "input", "change"].forEach(type =>
-      simRoot.addEventListener(type, onInteract, dwellAbort ? { passive: true, signal: dwellAbort.signal } : { once: true, passive: true })
-    );
+  // Keep “last opened” separate from hands-on progress. Opening a guide,
+  // pausing to read, swiping a touch screen and making a guess are navigation.
+  let cancelInteraction = () => {};
+  function watchInteraction(id) {
+    cancelInteraction();
+    const root = $("#sim-root");
+    if (!root || viewed.has(id)) return;
+    const target = [
+      ".sim-controls :is(button,input,select,textarea)", ".sim-transport button",
+      ".sim-presets button", ".sim-handle", "canvas", ".sim-tool-btn",
+      ".sim-goal-reset", ".ctrl-stepper button", ".path-end",
+      ".explore-actions .explore-pick", ".explore-peak", ".explore-record"
+    ].join(",");
+    function record(e) {
+      if (e.isTrusted && currentId === id && e.target.closest?.(target)) completeExperiment(id);
+    }
+    // A click is cancelled when the browser takes over a pan gesture.
+    // Sliders emit input while dragging, and buttons are also keyboard-operable.
+    const events = ["click", "input", "change"];
+    events.forEach(type => root.addEventListener(type, record, true));
+    cancelInteraction = () => {
+      events.forEach(type => root.removeEventListener(type, record, true));
+      cancelInteraction = () => {};
+    };
   }
 
   function completeExperiment(id) {
-    cancelDwell();
+    cancelInteraction();
     if (viewed.has(id)) return;
     // 另一個分頁可能剛完成不同的實驗，寫回前先讀最新的清單。
     if (store.raw("pl-progress") != null) viewed = readViewed();
@@ -1687,7 +1738,7 @@
   function markVisited(id) {
     store.set("pl-last-viewed", id);
     refreshViewedMarks();
-    startDwell(id);
+    watchInteraction(id);
   }
   function markSidebar() {
     document.querySelectorAll(".exp-item").forEach(it => {
@@ -1719,7 +1770,12 @@
       const target = byId[store.get("pl-last-viewed", "")];
       resume.hidden = !target;
       // 兩顆主按鈕不同時出現：做過實驗的人看到「繼續上次」，第一次來的人看到「從第一個實驗開始」
-      if (start) { start.hidden = !!target; start.href = "#" + FLAT.find(inScope).exp.id; }
+      if (start) {
+        const first = FLAT.find(inScope).exp;
+        start.hidden = !!target;
+        start.href = "#" + first.id;
+        start.querySelector("span").textContent = "開始自學 · " + first.title;
+      }
       if (target) {
         resume.href = "#" + target.exp.id;
         const at = store.object("pl-path")[target.exp.id] || {}, step = !(at.d || []).includes("use") && { try: "動手", why: "看懂", use: "練習" }[at.s];
@@ -1787,7 +1843,7 @@
         if (PROGRESS_KEYS.includes(key) || PROGRESS_PREFIXES.some(prefix => key.indexOf(prefix) === 0)) store.remove(key);
       });
       viewed = new Set();
-      cancelDwell(); refreshViewedMarks();
+      cancelInteraction(); refreshViewedMarks();
       showSaveStatus("已清除全部學習進度", "warn");
     });
   }
@@ -1807,7 +1863,7 @@
       if (finder || !window.PhysicsLabSearch) return;
       const FORMULA = window.PhysicsLabFormula || { plain: s => s };
       const S = window.PhysicsLabSearch, index = S.build(FLAT.map(f => ({ f, id: f.exp.id, title: f.exp.title,
-        mod: f.mod.title + " 模組" + f.mod.no + (has3d(f.exp.id) ? " 立體器材 3d" : ""),
+        mod: f.mod.title + " 模組" + f.mod.no + (has3d(f.exp.id)||window.PhysicsLabVolumes?.has(f.exp.id) ? " 立體器材 3d" : ""),
         body: f.exp.concept + " " + (f.exp.points || []).join(" ") + " " + FORMULA.plain(f.exp.formula) })));
       finder = { find: (q, limit) => S.search(index, q, limit), marks: S.marks };
     }).catch(err => { console.warn(err); });
@@ -1845,12 +1901,13 @@
       else input.removeAttribute("aria-activedescendant");
     }
   }
-  function addPaletteItem(list, f, terms) {
+  function addPaletteItem(list, f, terms, model=false) {
     const a = el("a", "palette-item", list);
-    a.href = "#" + f.exp.id;
-    a.id = "palette-opt-" + list.querySelectorAll(".palette-item").length;
+    a.href = "#" + f.exp.id + (model?"?step=try&model=3d":"");
+    a.id = "palette-opt-" + list.childElementCount;
     a.setAttribute("role", "option");
     a.style.setProperty("--m-color", f.mod.color);
+    if(model && window.PhysicsWorkspace?.picture(a, f.exp.id))a.classList.add("with-model");
     const mod = el("span", "palette-mod", a); mod.textContent = "模組" + f.mod.no + " · " + f.mod.title;
     const title = el("span", "palette-title", a);
     if (terms && terms.length) appendHighlighted(title, f.exp.title, terms); else title.textContent = f.exp.title;
@@ -1890,7 +1947,13 @@
       setPaletteActive(picks.length ? 0 : -1, false);
       return;
     }
-    const { hits, terms, shown } = searchExperiments(q);
+    // Translate these search terms separately. A regex expanded against
+    // the whole parts dictionary would also match individual part names.
+    const modelQuery=q.normalize("NFKC").replace(/3d\s*/i,"3D");
+    const modelMatch=["立體器材","立體模型","3D器材","3D模型","立體","3D"].find(s=>modelQuery.includes(s));
+    const topic=modelMatch ? modelQuery.replace(modelMatch," ").trim() : q;
+    const { hits, terms, shown } = topic ? searchExperiments(topic) :
+      {hits:FLAT.filter(f=>window.PhysicsLabVolumes?.has(f.exp.id)||has3d(f.exp.id)),terms:[]};
     if (!hits.length) {
       const empty = el("p", "palette-empty", list);
       empty.textContent = "找不到符合「" + q + "」的實驗。換一個說法試試，或到「全部實驗」逐一瀏覽。";
@@ -1899,8 +1962,9 @@
       return;
     }
     if (shown) { const as = el("p", "palette-tip", list); as.textContent = "顯示「" + shown + "」的結果"; }      // 打楞次、找到的是冷次：說一聲這裡用哪一個寫法
-    hits.slice(0, PALETTE_LIMIT).forEach(f => addPaletteItem(list, f, terms));
-    if (hits.length > PALETTE_LIMIT) {
+    const limit=modelMatch ? hits.length : PALETTE_LIMIT;
+    hits.slice(0, limit).forEach(f => addPaletteItem(list, f, terms, !!modelMatch));
+    if (hits.length > limit) {
       const more = el("p", "palette-tip", list);
       more.textContent = "還有 " + (hits.length - PALETTE_LIMIT) + " 筆，多打幾個字可以縮小範圍。";
     }
@@ -1954,6 +2018,7 @@
   let stageInMemory = false;
   function stageFlag() { try { return stageInMemory || sessionStorage.getItem(STAGE_KEY) === "1"; } catch (e) { return stageInMemory; } }
   function setStageFlag(on) {
+    if (!on) studentOrigin = null;
     stageInMemory = on;
     try { if (on) sessionStorage.setItem(STAGE_KEY, "1"); else sessionStorage.removeItem(STAGE_KEY); } catch (e) {}
   }
@@ -1981,16 +2046,23 @@
     document.body.classList.toggle("demo-mode", demo);
     store.setRaw("pl-demo-mode", demo ? "1" : "0");
   }
+  let studentOrigin = null;
   function exitStageMode() {
+    const resume = studentOrigin;
     setStageFlag(false);
     syncDemoMode();
     closeStageMenu();
     syncStageMode("home");
-    location.hash = "";
+    if (resume) {
+      history.replaceState(resume.state, "", resume.hash);
+      openExp(resume.id, resume);
+    } else location.hash = "";
   }
   /* 從實驗頁直接進教師演示（頁首的「教師演示」鈕）：留在同一個實驗，重建成一頁式實驗台 */
   function presentCurrent() {
     if (!currentId || !byId[currentId]) return;
+    studentOrigin = {id: currentId, hash: location.hash, state: history.state,
+      settings: engine()?.share?.snapshot?.(), top: scrollY};
     setStageFlag(true);
     openExp(currentId);
   }
@@ -2169,7 +2241,9 @@
   function refitCanvas(canvas) {
     const cv = canvas && canvas._labCv;
     if (!cv || typeof cv.refit !== "function" || !canvas.parentNode.getBoundingClientRect().width) return;
-    try { cv.refit(); } catch (e) {}
+    try { cv.refit(); } catch (e) {
+      console.warn("Stage canvas resize", canvas.closest?.("[data-sim-id]")?.dataset.simId, e);
+    }
   }
 
   function fitStage() {
@@ -2487,12 +2561,32 @@
   }
 
   /* ------------------------------- 路由 ------------------------------- */
+  function restoreCatalogPosition(anchor, y) {
+    anchor.focus({preventScroll:true});
+    const align = () => {
+      if (currentId || !anchor.isConnected || document.activeElement !== anchor) return;
+      const dy=anchor.getBoundingClientRect().top-y;
+      if (Math.abs(dy)>1) window.scrollBy({top:dy,behavior:"instant"});
+    };
+    align();
+    // On Firefox the first frame still uses the previous view's container
+    // width. Re-anchor after reflow, but never fight a new user gesture.
+    if (!window.ResizeObserver || !window.AbortController) return;
+    const watch=new ResizeObserver(align), stop=new AbortController();
+    watch.observe($("#home-view"));
+    const finish=()=>{ watch.disconnect(); stop.abort(); };
+    for(const event of ["wheel","pointerdown","keydown","touchstart"])
+      window.addEventListener(event,finish,{signal:stop.signal,passive:true});
+    setTimeout(finish,450);
+  }
+
   function route() {
     closePalette(false);
     const id = SAFE.hashId(location.hash);
     if (id === "prepare") {
       setStageFlag(true);
-      openExp("projectile");
+      const pair = SAFE.frameLink(location.hash);
+      openExp(pair && byId[pair.id] ? pair.id : "projectile");
       return;
     }
     if (id === "hw") { openHomework(location.hash); return; }
@@ -2505,15 +2599,24 @@
        * 檔案抓到之後模擬照樣建在看不見的實驗頁裡，還把 currentSim 指到它。
        */
       openToken += 1;
-      cancelDwell();
+      cancelInteraction();
       stopCurrentSim(); currentId = null;
       freshSimRoot();
       clearExpToc();
       showView("home"); document.title = "物理實驗室｜台灣中學互動物理";
       if (homeState !== "fresh") paintHome(true);
       if (wasExp) selectCatalogModule(pickCatalogModule());
-      // 從實驗頁回來要回到頁首；一開站就在首頁時不動（免得打斷瀏覽器還原的捲動位置）
-      if (wasExp && booted) window.scrollTo({ top: 0, behavior: "instant" });
+      // Back should reveal the same row even if the summary above it
+      // changed height. A new Home link starts at the top.
+      if (wasExp && booted) {
+        const back = history.state?.catalogReturn;
+        const anchor = back && Array.from(document.querySelectorAll("#home-view .catalog-panel a"))
+          .find(a => a.hash === back.hash && a.offsetWidth &&
+            a.closest(".catalog-panel").id === back.panel && a.classList.contains("catalog-go") === back.go);
+        if (anchor && Number.isFinite(back.y)) {
+          restoreCatalogPosition(anchor,back.y);
+        } else window.scrollTo({top:0,behavior:"instant"});
+      }
       return;
     }
     const target = byId[id];
@@ -2521,7 +2624,7 @@
     // 老師可直接把某個節點的網址放進講義，普通的實驗連結依舊用自學版開啟。
     const teach = new URLSearchParams(location.hash.split("?")[1] || "").get("teach");
     if (/^[1-9]\d?$/.test(teach)) setStageFlag(true);
-    else if (exploreRequested()) setStageFlag(false);
+    else if (exploreRequested() || questionRequested()) setStageFlag(false);
     const current = currentId ? byId[currentId] : null;
     if (shouldShowCheckpoint(current && current.mod, target.mod)) {
       quiz().checkpoint(current.mod, target.mod, id);
@@ -2533,7 +2636,7 @@
   /* 作業頁：連結帶著清單就記下來（換成這一份），沒帶就打開記著的那一份 */
   function openHomework(hash) {
     setStageFlag(false); syncDemoMode();
-    openToken += 1; cancelDwell(); stopCurrentSim(); currentId = null; freshSimRoot(); clearExpToc();
+    openToken += 1; cancelInteraction(); stopCurrentSim(); currentId = null; freshSimRoot(); clearExpToc();
     const token = openToken, linked = hash.indexOf("?") > 0;
     ensureHomework().then(tool => {
       if (token !== openToken) return;
@@ -2602,7 +2705,7 @@
     const supported = "serviceWorker" in navigator && location.protocol.startsWith("http");
     const build = window.PhysicsLabSite && window.PhysicsLabSite.build;
     const label = cacheBtn.textContent;
-    let ready = false, downloading = false, complete = false;
+    let ready = false, downloading = false, complete = false, queued;
     status.setAttribute("role", "status");
 
     function describe() {
@@ -2612,7 +2715,7 @@
         return;
       }
       status.textContent = complete ? "完成，全部實驗都可以離線使用了。" : navigator.onLine
-        ? "按下方按鈕可把全部 " + FLAT.length + " 個實驗、關卡挑戰版和自訂實驗室一次存起來（約 1 MB），之後沒有網路也能開。"
+        ? "下載約 8 MB，離線也能使用全部 " + FLAT.length + " 個實驗、立體器材、關卡挑戰版和自訂實驗室。"
         : "目前沒有網路連線。已經看過的實驗仍可正常開啟。";
     }
     describe();
@@ -2636,10 +2739,19 @@
       const worker = controller();
       if (worker && !downloading) worker.postMessage({ type: "cache-status", build });
     }
-    cacheBtn.addEventListener("click", () => {
+    function download() {
       const worker = controller();
       if (!worker || !ready) {
-        status.textContent = "離線功能尚未就緒，請重新整理後再試一次。";
+        // The first visit may still be installing the worker. Remember this
+        // click until the versioned status reply arrives.
+        cacheBtn.disabled = true;
+        status.textContent = "正在準備離線檔案，就緒後會自動開始下載。";
+        clearTimeout(queued);
+        queued = setTimeout(() => {
+          queued = null;
+          cacheBtn.disabled = false;
+          status.textContent = "離線功能尚未就緒，請重新整理後再試一次。";
+        }, 30000);
         checkCache();
         return;
       }
@@ -2649,7 +2761,8 @@
       fill.style.width = "0%";
       progressText.textContent = "開始下載…";
       worker.postMessage({ type: "cache-all-experiments", build });
-    });
+    }
+    cacheBtn.addEventListener("click", download);
 
     if (supported) {
       navigator.serviceWorker.addEventListener("message", event => {
@@ -2669,6 +2782,11 @@
         cacheBtn.textContent = complete ? "已下載完成" : label;
         progress.hidden = data.type !== "cache-error";
         describe();
+        if (queued) {
+          clearTimeout(queued);
+          queued = null;
+          if (!complete && data.type === "cache-status") download();
+        }
         if (data.type === "cache-error") {
           status.textContent = "尚未全部下載。請檢查網路與儲存空間，重試時只會補下載缺少的檔案。";
           progressText.textContent = "已下載 " + data.done + " / " + data.total + " 個檔案";
@@ -2677,7 +2795,8 @@
       });
       // 裝置可能在上次下載後清過快取。直接查當前版本的檔案，不信任存檔帶來的完成旗標。
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        ready = downloading = complete = cacheBtn.disabled = false;
+        ready = downloading = complete = false;
+        cacheBtn.disabled = !!queued;
         progress.hidden = true;
         cacheBtn.textContent = label;
         describe();
@@ -2718,6 +2837,13 @@
   function init() {
     auditCurriculum();
     buildSidebar();
+    $("#home-view").addEventListener("click", e => {
+      const link = e.target.closest(".catalog-panel a[href^='#']");
+      if (!link || e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const catalogReturn = {hash:link.hash,y:link.getBoundingClientRect().top,
+        panel:link.closest(".catalog-panel").id,go:link.classList.contains("catalog-go")};
+      try { history.replaceState({...history.state,catalogReturn},""); } catch {}
+    });
     window.addEventListener("storage", event => {
       if (event.key === "pl-progress" || event.key === null) {
         viewed = readViewed();
@@ -2795,6 +2921,12 @@
       if (demo) setTimeout(openStageMenu, 60);
     }
     const teacherBtn = $("#enter-teacher");
+    for(const a of document.querySelectorAll("#hero-start, .specimen-link")) {
+      a.addEventListener("click",e=>{
+        if(e.ctrlKey||e.altKey||e.shiftKey||e.metaKey)return;
+        setStageFlag(false);syncDemoMode();
+      });
+    }
     if (teacherBtn) teacherBtn.addEventListener("click", () => enterWithMode(true));
     const studentBtn = $("#enter-student");
     if (studentBtn) studentBtn.addEventListener("click", () => enterWithMode(false));

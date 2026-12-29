@@ -51,8 +51,8 @@
     /* --- 摩擦：靜止 vs 滑動，是這一整組實驗的核心判準 --- */
     "friction": r => {
       const s = r("狀態").s;
-      if (/滑|動/.test(s)) return ["已經滑動：摩擦力變成動摩擦，比最大靜摩擦小", "bad"];
-      return ["仍然靜止：靜摩擦力自動等於外力，還沒到上限", "ok"];
+      if (/滑|動/.test(s)) return ["滑動時受動摩擦力。減小拉力，觀察木塊何時停住。", "bad"];
+      return ["木塊靜止。靜摩擦力與拉力大小相等、方向相反，大小不超過靜摩擦上限。", "ok"];
     },
     /*
      * 滑動之後讀到的是動摩擦，它本來就比最大靜摩擦小：拿「實際摩擦力 ≤ 上限」當判準，
@@ -82,7 +82,8 @@
     "incline-friction-coefficient": r => {
       const th = r("目前傾角 θ").n, tc = r("臨界角 θ_c").n;
       if (th == null || tc == null) return null;
-      if (Math.abs(th - tc) < 0.5) return ["剛好在臨界角：再抬高一點就會滑", "warn"];
+      if (Math.abs(th - tc) < 1e-8) return ["斜板到達臨界角。記下起滑角，再換質量重測。", "warn"];
+      if (th < tc && PL.fmt(th, 1) === PL.fmt(tc, 1)) return ["角度顯示到 0.1°，木塊還沒起滑。再把板端抬高一點。", "info"];
       return th < tc
         ? ["還沒滑：目前 " + PL.fmt(th, 1) + "° 小於臨界角 " + PL.fmt(tc, 1) + "°", "ok"]
         : ["已經滑動：超過臨界角 " + PL.fmt(tc, 1) + "°", "bad"];
@@ -91,39 +92,42 @@
       const f = r("實際摩擦力").n, max = r("最大靜摩擦").n, s = r("受力判讀").s;
       if (f == null || max == null) return null;
       return /滑/.test(s)
-        ? [s + "：要擋住它，摩擦力得超過上限 " + PL.fmt(max, 1) + " N，現在只剩動摩擦 " + PL.fmt(f, 1) + " N", "bad"]
-        : ["靜止：靜摩擦力 " + PL.fmt(f, 1) + " N，還沒到上限 " + PL.fmt(max, 1) + " N", "ok"];
+        ? [s + "，動摩擦力與滑動方向相反，大小為 " + PL.fmt(f, 1) + " N", "warn"]
+        : ["木塊靜止，所需靜摩擦力為 " + PL.fmt(f, 1) + " N，靜摩擦上限為 " + PL.fmt(max, 1) + " N", "ok"];
     },
-    /* 重物一直掛得好好的，鉛直分量合計永遠等於重量；會變的是繩子要出多大的力 */
+    /* 讀數列出平衡所需的張力，主圖在振盪時另顯示瞬時張力。 */
     "two-rope-equilibrium": r => {
       const sum = r("鉛直分量合計").n, top = Math.max(r("左繩張力 Tₗ").n, r("右繩張力 Tᵣ").n);
       if (!(sum > 0) || !isFinite(top)) return null;
       return top > sum
-        ? ["平衡，但繩子太平：比較吃力的那條要出 " + PL.fmt(top, 1) + " N，是重量的 " + PL.fmt(top / sum, 1) + " 倍", "warn"]
-        : ["平衡：兩條繩子往上的分量合計 " + PL.fmt(sum, 1) + " N，剛好等於重量", "ok"];
+        ? ["要維持平衡，張力較大的那條繩需要 " + PL.fmt(top, 1) + " N，是重量的 " + PL.fmt(top / sum, 1) + " 倍", "warn"]
+        : ["平衡時，兩條繩子向上的分量合計 " + PL.fmt(sum, 1) + " N，剛好等於重量", "ok"];
     },
     /* --- 彈性限度：課本一定會提醒，但模擬常常忽略 --- */
     "hookes-law": r => {
       const x = r("伸長量 x").n;
       if (x == null) return null;
-      return x <= 60                                   // 畫面上這條彈簧原長約 20 cm
-        ? ["在彈性限度內：F 與 x 成正比，斜率就是彈性常數 k", "ok"]
-        : ["拉到 " + PL.fmt(x, 0) + " cm，是原長的好幾倍：真的彈簧早就超過彈性限度，回不到原長了", "warn"];
+      return x === 0
+        ? ["卸下砝碼，記下彈簧原長。再用 F–x 圖的斜率量彈性常數 k。", "info"]
+        : ["理想彈簧的平衡伸長量為 " + PL.fmt(x, 1) + " cm。實物能否回到原長，要卸載檢驗彈性限度。", "info"];
     },
     /* --- 能量：摩擦有沒有把力學能吃掉 --- */
-    "energy-track": r => {
+    "energy-track": (r, ctx) => {
       const q = r("熱能").n, tot = r("總能量").n;
       if (q == null || tot == null || tot <= 0) return null;
-      return q < tot * 0.01
-        ? ["力學能守恆：沒有摩擦，動能與位能此消彼長，總量不變", "ok"]
-        : ["力學能不守恆：已有 " + PL.fmt(q / tot * 100, 0) + "% 變成熱能，回不去了", "warn"];
+      const mu = val(ctx, "摩擦係數 μ", 0);
+      if (q <= 1e-9) return mu > 0
+        ? ["摩擦係數大於零，目前還沒有產生熱能。先觀察滑板者是否移動。", "info"]
+        : ["力學能守恆。比較動能與位能的和。", "ok"];
+      return ["累積熱能 " + PL.fmt(q, 2) + " J。" +
+        (mu > 0 ? "動能、位能和熱能相加，總量仍不變。" : "摩擦調零後，先前產生的熱能仍保留。"), "warn"];
     },
     "vertical-circle": (r, ctx) => {
       const v = r("頂點速率").n, vm = r("過頂最小速率").n, v0 = val(ctx, "最低點速率 v₀", 0);
       if (vm == null) return null;
       // v₀² ≤ 2gr：升不到圓心的高度，繩子一直是緊的，只會來回擺，不會脫離圓周
-      if (v0 * v0 <= 2 * vm * vm) return ["升不到圓心的高度：只在下半圈來回擺，繩子一直是緊的", "info"];
-      if (v != null && Math.abs(v - vm) < 0.05) return ["剛好臨界：頂點繩張力恰為零", "warn"];
+      if (v0 * v0 <= 2 * vm * vm) return ["水桶在圓心等高處或更低處折返，觀察繩子的方向。", "info"];
+      if (v != null && Math.abs(v - vm) < 1e-8) return ["剛好臨界：頂點繩張力恰為零", "warn"];
       return v > vm
         ? ["順利過頂：頂點速率 " + PL.fmt(v, 2) + " > 臨界 " + PL.fmt(vm, 2) + " m/s", "ok"]
         : ["過不了頂：速率不足 √(gr)，繩會鬆脫、物體脫離圓周", "bad"];
@@ -146,28 +150,34 @@
     "critical-angle": r => {
       const th = r("入射角 θ").n, tc = r("臨界角").n;
       if (th == null || tc == null) return null;
-      if (Math.abs(th - tc) < 0.5) return ["剛好在臨界角：折射光沿著界面掠射", "warn"];
+      if (Math.abs(th - tc) < 1e-8) return ["剛好在臨界角：折射光沿著界面掠射", "warn"];
       return th < tc
-        ? ["光折射出去：入射角 " + PL.fmt(th, 0) + "° 小於臨界角 " + PL.fmt(tc, 1) + "°", "ok"]
+        ? ["入射角低於臨界角，仍能看到折射光。觀察折射光與界面的夾角。", "ok"]
         : ["全反射：入射角超過臨界角 " + PL.fmt(tc, 1) + "°，光完全折不出去", "bad"];
     },
-    "lens-displacement": r => {
+    "lens-displacement": (r, ctx) => {
       const img = r("光屏成像").s;
+      if (ctx?.root?.dataset?.step === "try" && r("已記錄位置").n < 2) {
+        return ["光屏成像" + " · " + img, img === "清晰" ? "ok" : "warn"];
+      }
+      if (img === "D ≤ 4f") return r("物體到光屏距離 D").n === 4 * r("實際焦距 f").n
+        ? ["D = 4f 時只有一個清晰像位置。加大物屏距，再找兩個位置。", "warn"]
+        : ["D < 4f 時，透鏡移到哪裡都無法在光屏上聚焦。先加大物屏距。", "warn"];
       if (/清晰|成像/.test(img) && !/未|不/.test(img)) return ["成像清晰：這是位移法的其中一個位置", "ok"];
       return ["尚未成像：移動透鏡直到光屏上出現清晰的像", "warn"];
     },
     "prism-spectrometer": r => {
       const dm = r("最小偏向角 Dₘ").n;
       if (dm == null) return null;
-      return ["目前偏向角 " + PL.fmt(dm, 2) + "°：轉動稜鏡找出偏向角的最小值再讀數", "info"];
+      return ["對稱光路的最小偏向角 Dₘ = " + PL.fmt(dm, 2) + "°。固定頂角 A，改變 Dₘ，觀察折射率。", "info"];
     },
     /* --- 電：過載與量測 --- */
     "household-circuit": r => {
       const load = r("負載率").n;
       if (load == null) return null;
-      if (load > 100) return ["過載：斷路器會跳脫，裝它就是為了這個", "bad"];
-      if (load > 80) return ["接近額定：負載率 " + PL.fmt(load, 0) + "%，再加電器就會跳脫", "warn"];
-      return ["安全：負載率 " + PL.fmt(load, 0) + "%", "ok"];
+      if (load > 100) return ["需求負載率超過 100%。模型中的斷路器跳脫後，實際電流降為零。", "bad"];
+      if (load > 80) return ["需求負載率 " + PL.fmt(load, 0) + "%。估算再增加多少功率會超過額定電流。", "warn"];
+      return ["未超過額定電流，需求負載率 " + PL.fmt(load, 0) + "%", "ok"];
     },
     "wire-resistivity": r => {
       const err = r("與公認值誤差").n;
@@ -180,8 +190,8 @@
     "iv-measurement": r => {
       const n = r("已記錄資料").n;
       if (n == null) return null;
-      if (n < 3) return ["資料不足：至少記錄 5 組不同電壓，才有辦法作圖求斜率", "warn"];
-      if (n < 5) return ["已記錄 " + n + " 組：再多幾組，斜率會更可靠", "warn"];
+      if (r("作圖斜率 R").n == null) return ["固定被測電阻，至少記錄兩個不同電流的測量點，才算得出斜率。", "warn"];
+      if (n < 6) return ["已記錄 " + n + " 組：再多幾組，斜率會更可靠", "warn"];
       return ["已記錄 " + n + " 組：可以作 V–I 圖，斜率就是電阻", "ok"];
     },
     "seismic-triangulation": r => {
@@ -194,15 +204,15 @@
     "damped-oscillation": r => {
       const q = r("阻尼比 β ÷ ω₀").n;
       if (q == null) return null;
-      if (Math.abs(q - 1) < 0.02) return ["臨界阻尼：最快回到平衡且不過衝", "warn"];
+      if (Math.abs(q - 1) < 1e-8) return ["臨界阻尼：最快回到平衡且不過衝", "warn"];
       return q < 1
         ? ["欠阻尼：仍會來回振盪，振幅逐漸衰減", "ok"]
         : ["過阻尼：不再振盪，緩慢爬回平衡位置", "bad"];
     },
-    "photoelectric": r => {
+    "photoelectric": (r, ctx) => {
+      if (val(ctx, "光強度", 0) === 0) return ["光源關閉，沒有光電子。先增加光強度，再比較頻率和門檻。", "info"];
       const k = r("最大動能 Kmax").n, f0 = r("底限頻率 f₀").n;
-      if (k == null) return null;
-      if (k <= 1e-9) {
+      if (k == null || k <= 1e-9) {
         return ["沒有光電子逸出：光的頻率低於底限頻率" +
           (f0 != null ? "（" + PL.fmt(f0, 2) + "×10¹⁴ Hz）" : "") + "，再亮也沒用", "bad"];
       }
@@ -270,7 +280,7 @@
     "lens-displacement": {
       title: "實驗流程：位移法（共軛法）測焦距",
       steps: [
-        "固定物與光屏，兩者距離 <strong>D 必須大於 4f</strong>，否則找不到成像位置。",
+        "固定物與光屏。要找到兩個清晰像位置，<strong>D 必須大於 4f</strong>。D = 4f 時兩個位置會重合。",
         "移動透鏡，會找到<strong>兩個</strong>都能成清晰像的位置（一個成放大像、一個成縮小像）。",
         "記下這兩個位置的距離 <strong>d</strong>。",
         "代入 <strong>f = (D² − d²) / (4D)</strong>。",
@@ -450,9 +460,9 @@
       { name: "相對誤差", tone: "c", note: "s/N ≈ 1/√N：計數越多，相對誤差越小，所以量久一點比較準。" }
     ]},
     "freefall": { title: "誰決定落體的快慢", rows: [
-      { name: "高度 h", tone: "a", note: "決定落地時間與速率：t = √(2h/g)、v = √(2gh)。高度變四倍，時間與速率都只變兩倍。" },
+      { name: "高度 h", tone: "a", note: "從靜止釋放，全程保持 g 不變，t = √(2h/g)、v = √(2gh)。高度變四倍，時間與落地速率都變兩倍。" },
       { name: "重力 g", tone: "a", note: "同樣決定時間與速率。到月球（g 約 1.6）同樣的高度會落得慢很多。" },
-      { name: "質量 m", tone: "b", note: "完全不影響。重的與輕的同時落地。重力和慣性都跟質量成正比，在 a = F/m 裡互相消掉了。" }
+      { name: "質量 m", tone: "b", note: "忽略空氣阻力時，a = mg/m = g。同一高度同時從靜止釋放，輕、重兩球同時落地。" }
     ]},
     "inertia": { title: "慣性講的是「不需要力」", rows: [
       { name: "初速", tone: "a", note: "決定它跑多遠、多久停下來，但不決定「會不會停」。" },
@@ -462,11 +472,11 @@
     "collision2d": { title: "碰撞裡什麼守恆、什麼不守恆", rows: [
       { name: "總動量", tone: "a", note: "守恆，而且是<strong>分量各自守恆</strong>：x 方向與 y 方向要分開列式。這是二維碰撞與一維最大的差別。" },
       { name: "總動能", tone: "b", note: "只有彈性碰撞才守恆。非彈性碰撞的動能會變成形變與熱，但動量照樣守恆。" },
-      { name: "碰撞角度", tone: "c", note: "由碰撞瞬間兩球中心的連線決定，不是由入射方向決定，正碰和偏碰的差別就在這裡。" }
+      { name: "碰撞角度", tone: "c", note: "光滑球的碰撞衝量沿兩球中心的連線。改變瞄準參數或質量比，再看兩球的速度方向。" }
     ]},
     "recoil": { title: "反衝：動量守恆的因果", rows: [
       { name: "總動量", tone: "a", note: "爆炸前為零，爆炸後仍為零：兩邊的 mv 大小相等、方向相反。這是「守恆」的意思。" },
-      { name: "速度分配", tone: "b", note: "由質量比決定：M·v₁ = m·v₂，所以砲身越重、後座速度越小。砲彈的動量並沒有「憑空出現」。" },
+      { name: "速度分配", tone: "b", note: "取發射方向為正，砲身與砲彈滿足 MV + mv = 0。固定砲彈的質量與速度，砲身越重，反衝速率越小。" },
       { name: "動能", tone: "c", note: "不守恆。爆炸把化學能轉成動能，總動能從零變成正的。動量守恆與動能守恆是兩回事。" }
     ]},
     "conservative": { title: "保守力與非保守力", rows: [
@@ -511,7 +521,7 @@
      */
     "ballistic-pendulum": { title: "彈道擺：兩個階段要分開算", rows: [
       { name: "第一階段", tone: "a", note: "子彈嵌入木塊是<strong>完全非彈性碰撞</strong>：動量守恆、動能不守恆（大量動能變成形變與熱）。用 mv = (m+M)V。" },
-      { name: "第二階段", tone: "b", note: "合體後擺上去是<strong>力學能守恆</strong>：½(m+M)V² = (m+M)gh。這一段沒有能量損失。" },
+      { name: "第二階段", tone: "b", note: "擺升時<strong>力學能守恆</strong>，V² = v² + 2gh。若到折返點才停下，v = 0。若先鬆繩或抵達圓頂，還要計入當時的動能。" },
       { name: "最常見的錯", tone: "c", note: "把兩個階段合起來用「能量守恆」一次算完，這樣算出來的初速是錯的，因為碰撞那一瞬間動能沒有守恆。" }
     ]},
     "rutherford": { title: "散射實驗推論出什麼", rows: [
@@ -545,19 +555,17 @@
           if (f && fr) { f.write(Math.min(fr.max, f.read())); fr.write(f.read()); }
         } }
     ],
-    "incline-friction-coefficient": ctx => [
-      { label: "調到剛好要滑", hint: "臨界角就是這個實驗要測的量",
-        apply: () => {
-          const tc = (ctx.readouts || []).find(x => x.label === "臨界角 θ_c");
-          const s = sliderOf(ctx, "傾角 θ") || sliderOf(ctx, "目前傾角 θ");
-          if (tc && tc.number != null && s) s.write(tc.number);
-        } },
-      { label: "換一個質量重測", hint: "臨界角應該完全不變，這是這個實驗最重要的結論",
-        apply: () => {
-          const m = sliderOf(ctx, "物體質量 m") || sliderOf(ctx, "質量 m");
-          if (m) m.write(m.read() >= (m.min + m.max) / 2 ? m.min : m.max);
-        } }
-    ]
+    // 斜板由上端把手抬起，沒有角度滑桿。兩個預設都沿用實驗本身的抬升與記錄流程。
+    "incline-friction-coefficient": ctx => {
+      const m = sliderOf(ctx, "木塊質量 m");
+      const lift = Array.from(ctx.root.querySelectorAll("button")).find(b => b.dataset?.trigger === "1");
+      if (!m || !lift) return [];
+      return [m.min, m.max].map(mass => ({
+        label: PL.fmt(mass, 1) + " kg",
+        hint: "固定接觸面，換載重後緩慢抬升。記錄兩次起滑角並比較。",
+        apply() { m.write(mass); lift.click(); }
+      }));
+    }
   };
 
   /* =====================================================================
@@ -571,69 +579,169 @@
      沒有 run 的（拍、偏振）就照原本的做法，把滑桿從頭拉到尾。
      答案都用實驗台驗過，見 tools/tests/ask-test.js。
      ===================================================================== */
-  const kinds = m => Object.keys(m).filter(k => k[0] === "=").length;
+  // 只保留當次操作量到的證據。條件不同的兩輪（例如換了砲彈）不可湊成一組。
+  function trials(m, ...conditions) {
+    const key = conditions.join();
+    if (key !== m.condition) { m.condition = key; m.samples = new Map(); }
+    return m.samples;
+  }
+  const speed = v => PL.fmt(v, 2) + " m/s";
   const ASK = {
     "measurement-error": {
       q: "尺的零點偏了 2 mm。多量幾次再取平均，平均值會更接近真正的長度嗎？",
       a: ["會，量越多次越準", "不會，還是差大約 2 mm", "反而越差越多"], ok: 1,
-      run: "按「未校零 +2mm」，再按「一次補滿到建議次數」，最後按「揭曉真值」。", see: "平均值與真值差",
-      show: ["量測情境", "量測一次"], got: r => r("平均值與真值差").n != null && Math.abs(r("零點偏移 b（系統誤差）").n) >= 1,
-      why: "每一筆都多了 2 mm，平均起來還是多 2 mm。多量幾次只能減少忽大忽小的隨機誤差；零點偏移要先歸零，或是最後扣掉。"
+      run: "選「未校零 +2mm」，按「一次補滿到建議次數」量滿 8 筆。先看平均值，再按「揭曉真值」算差距。", see: "平均值與真值差",
+      show: ["量測情境", "量測一次"],
+      got(r, m, s) {
+        const n = s.readings.length, bias = r("零點偏移 b（系統誤差）").n;
+        const ok = bias === 2 && r("尺的解析度 r").n === 1;
+        const diff = r("平均值與真值差").n, ready = ok && n >= 8 && s.revealed && diff != null;
+        if (!ok && (n || bias)) m.note = "先選「未校零 +2mm」，再用這支尺重新量。";
+        else if (ok && !ready) m.note = n < 8 ? "還差 " + (8 - n) + " 筆才滿 8 筆。" : "按「揭曉真值」檢查差距。";
+        if (n) m.rows = [[n + " 筆平均", PL.fmt(r("平均值 x̄").n, 2) + " mm"],
+          ["平均值與真值差", ready ? (diff > 0 ? "+" : "") + PL.fmt(diff, 2) + " mm" : "—"]];
+        return ready;
+      },
+      why: "這支尺每次都有 +2 mm 的偏移。多量幾次能減小隨機誤差對平均值的影響，卻無法消除偏移。要先校零，或從讀值扣掉偏移量。"
     },
     "inertia": {
       q: "地面完全沒有摩擦。推一下就放手，木箱會怎樣？",
       a: ["慢慢停下來", "一直用同樣的速度往前", "越滑越快"], ok: 1,
-      run: "把「摩擦係數 μ」拉到 0，按「推一下」。再把 μ 調大一點，推第二次比比看。", see: "速度 v",
-      show: ["推出初速", "摩擦係數 μ"], got: r => r("摩擦係數 μ").n < 0.005 && r("滑行距離").n > 8,
+      run: "把「摩擦係數 μ」拉到 0，按「推一下」。保持地面不變，比較剛放手和滑過 8 m 後的速度。", see: "速度 v",
+      show: ["推出初速", "摩擦係數 μ"], first: 1,
+      got(r, m, s) {
+        if (!(s.launch > 0)) return false;
+        const free = r("摩擦係數 μ").n === 0 && s.v === s.launch;
+        if (!free) m.note = "這趟有摩擦。先把 μ 調到 0，再推一次。";
+        if (free && s.x >= 8) {
+          m.rows = [["剛放手", speed(s.launch)], [PL.fmt(s.x, 1) + " m", speed(s.v)]];
+          return true;
+        }
+        m.live = [PL.fmt(s.x, 1) + " m", speed(s.v)];
+        return false;
+      },
       why: "沒有力去改變它，速度就不變，這就是慣性。平常的東西會停下來，是因為有摩擦力在拉。"
     },
     "collision2d": {
       q: "白球和一顆靜止、質量相同的球發生彈性斜碰。撞完之後，兩顆球的速度方向夾幾度？",
       a: ["小於 90°", "剛好 90°", "大於 90°"], ok: 1,
-      run: "按「發射」。換一個「瞄準參數 b」再發射一次，最後把「質量比 m₂/m₁」改成 2 比比看。", see: "夾角",
-      show: ["瞄準參數 b", "質量比"], got: r => r("夾角").n > 1,
-      why: "兩球質量相同，其中一球原本靜止。彈性斜碰時，動量和動能都守恆，所以碰後兩球的速度方向互相垂直。改變質量比，夾角也會改變。"
+      run: "先按「發射」。改變「瞄準參數 b」的大小，再斜碰一次。保持 b，把「質量比 m₂/m₁」調到 2，再發射比較。", see: "夾角",
+      show: ["瞄準參數 b", "質量比"],
+      got(r, m, s) {
+        const b = Math.abs(r("瞄準參數 b").n), ratio = r("質量比 m₂/m₁").n, angle = r("夾角").n;
+        const hits = trials(m), valid = b > 0 && b < 1;
+        if (s.done && valid && angle > 0 && (ratio === 1 || ratio === 2)) {
+          const pair = hits.get(b) || {};
+          pair[ratio] = PL.fmt(angle, 1) + "°";
+          hits.set(b, pair);
+        }
+        const equal = [...hits.keys()].filter(x => hits.get(x)[1]);
+        const match = equal.find(x => hits.get(x)[2]);
+        const last = match || (hits.get(b)?.[1] ? b : equal.at(-1));
+        const first = equal.find(x => x !== last);
+        const sample = (x, k) => [(k === 1 ? "等質量" : "質量比 2") + (x ? " · |b|=" + x : ""), hits.get(x)?.[k] || "—"];
+        if (equal.length) m.rows = [sample(first || last, 1), sample(first && last, 1), sample(first && last, 2)];
+        if (first && match) return true;
+        if (!valid) m.note = "正碰或擦邊看不出兩條斜向速度。讓 |b| 介於 0 和 1 之間。";
+        else if (equal.length < 2 && ratio !== 1) m.note = "先把質量比調回 1，找兩種不同的偏移量。";
+        else if (equal.length === 1) m.note = "保持等質量，換一個不同的 |b| 再發射。";
+        else if (last) m.note = "用 |b| = " + last + "、質量比 2 發射，對照同一個偏移量。";
+        return false;
+      },
+      why: "等質量、其中一球原本靜止時，動量和動能守恆使兩球在彈性斜碰後垂直分開。換重球再撞，夾角就變了。"
     },
     "recoil": {
       q: "砲彈不變，換一門比較重的砲。發射的時候，砲身往後退的速度會怎樣？",
       a: ["變快", "變慢", "一樣快"], ok: 1,
-      run: "按「發射」，記下砲身後座的速度。把「砲身質量 M」拉到 30 kg，再發射一次。", see: "砲身後座 V",
-      show: ["砲身質量 M"], got: (r, m) => { if (r("砲身後座 V").n > 0) m["=" + r("砲身質量 M").n] = 1; return kinds(m) > 1; },
+      run: "按「發射」，記下後座速率。只改「砲身質量 M」，再發射一次，比較兩次的速率。", see: "砲身後座 V",
+      show: ["砲身質量 M"],
+      got(r, m, s) {
+        const M = r("砲身質量 M").n, v = r("爆炸釋放（砲彈速度）").n;
+        const shots = trials(m, r("砲彈質量 m").n, v);
+        if (s.fired && s.v2 === v && s.v1 < 0) shots.set(M, speed(-s.v1));
+        if (shots.size) {
+          m.rows = [...shots].sort(([a], [b]) => a - b).map(([mass, u]) => [mass + " kg", u]);
+          if (shots.size === 1) m.rows.push(["另一門砲", "—"]);
+        }
+        return shots.size >= 2;
+      },
       why: "開砲前的總動量是 0，開砲後也要是 0，所以砲身和砲彈的動量一樣大、方向相反。砲身越重，速度就越小。"
     },
     "ballistic-pendulum": {
       q: "子彈打進木塊，停在裡面，兩個一起盪上去。子彈原本的動能，有多少變成盪高的位能？",
       a: ["幾乎全部", "大約一半", "不到一成"], ok: 2,
-      run: "按「發射」，看木塊盪得多高。再把「子彈質量 m」調大，發射第二次。", see: "上升高度 h",
-      show: ["子彈質量 m"], got: r => r("上升高度 h").n > 0.02,
-      why: "照一開始的設定，子彈的動能有 450 J，合體之後只剩大約 2.2 J，其餘在鑽進木塊時變成熱。碰撞的時候守恆的是動量；盪上去的時候，力學能才守恆。"
+      run: "用預設的 0.010 kg 子彈按「發射」，等擺停下讀取高度。調大「子彈質量 m」再發射，比較位能占原動能的百分比。", see: "上升高度 h",
+      show: ["子彈質量 m"],
+      got(r, m, s) {
+        const mass = r("子彈質量 m").n, M = r("木塊質量 M").n, v = r("子彈初速 v").n;
+        const base = mass === .01 && M === 2 && v === 300;
+        const end = s.phase === "swing" && Math.abs(s.thD - s.limit) < 1e-7;
+        const h = r("上升高度 h").n;
+        if (end && h > 0) {
+          const fraction = (mass + M) * 9.8 * h / (.5 * mass * v * v);
+          const row = [PL.fmt(mass * 1000, 0) + " g · " + PL.fmt(h, 3) + " m", PL.fmt(100 * fraction, 2) + "%"];
+          if (base) m.base = row;
+          else if (mass > .01) m.more = row;
+        }
+        if (m.base || m.more) m.rows = [m.base || ["10 g", "—"], m.more || ["較重的子彈", "—"]];
+        if (!m.base && !base) m.note = "還缺預設條件的讀數。用 0.010 kg、木塊 2 kg、初速 300 m/s 發射。";
+        else if (!end && s.phase !== "ready") m.live = ["上升高度 h", PL.fmt(h, 3) + " m"];
+        else if (m.base && !m.more) m.note = "改用大於 0.010 kg 的子彈，再發射一次。";
+        return m.base && m.more;
+      },
+      why: "嵌入時大部分動能轉成形變和熱。預設的 450 J 只剩約 2.2 J 動能可轉成位能。"
     },
     "work-energy": {
       q: "小車從靜止開始，拉過一樣長的距離。合力變成 4 倍，最後的速度會變成幾倍？",
       a: ["2 倍", "4 倍", "16 倍"], ok: 0,
-      run: "按「阻力設為 0」，把「施力 F」調成 5 N，按「施力」讓小車跑到底，記下速度。再調成 20 N 跑一次。", see: "速度 v",
-      show: ["施力", "操作重點"],
-      got: (r, m) => { const f = r("施力 F").n - r("阻力 f").n; if (f > 0 && r("淨功 W_net").n / f > 15.9) m["=" + f] = 1; return kinds(m) > 1; },      // 跑完 16 m 才算一次
+      run: "按「阻力設為 0」，把「施力 F」調成 5 N，按「施力」跑完 16 m。換成 20 N，讓同一台車再跑完全程。", see: "速度 v",
+      show: ["施力", "操作重點"], first: 1,
+      got(r, m, s) {
+        const f = r("施力 F").n, drag = r("阻力 f").n, runs = trials(m, r("質量 m").n);
+        const reached = s.x >= 16;
+        if (!drag && reached && (f === 5 || f === 20) && Math.abs(s.Wnet - 16 * f) < 1e-6) runs.set(f, speed(s.v));
+        if (runs.size) m.rows = [5, 20].map(force => [force + " N · 16 m", runs.get(force) || "—"]);
+        if (drag) m.note = "目前仍有阻力，按「阻力設為 0」。";
+        else if (reached && !runs.has(f)) m.note = "設定好施力後，按「施力」從起點重跑。";
+        else if (!reached && s.x) m.live = [PL.fmt(s.x, 1) + " / 16 m", speed(s.v)];
+        return runs.size === 2;
+      },
       why: "淨功變 4 倍，動能也變 4 倍。動能和速度的平方成正比，所以速度只變 2 倍。"
     },
     "heat-engine-principle": {
       q: "塞子噴出去的那一瞬間，試管裡氣體的內能會怎樣？",
       a: ["變大", "變小", "不變"], ok: 1,
       play: 1, run: "按「播放」加熱。壓力快滿的時候，注意塞子噴出去那一刻，內能是往上還是往下。", see: "管氣內能（相對）",
-      show: ["酒精燈加熱功率"], got: r => parseFloat(r("塞子力學能").s) > 0,
+      show: ["酒精燈加熱功率"],
+      got(r, m, s) {
+        if (!s.release) { m.live = ["管氣內能（相對）", r("管氣內能（相對）").s]; return false; }
+        m.rows = [["噴出前的內能", PL.fmt(s.release.before, 1)], ["噴出後的內能", PL.fmt(s.release.after, 1)]];
+        return true;
+      },
       why: "氣體把塞子推出去，是在對外作功，用掉的是自己的內能，所以溫度也跟著下降。管口的白霧，就是水蒸氣變冷之後凝成的小水滴。"
     },
     "beats": {
-      q: "另一支音叉固定 9 Hz，把這一支從 4 Hz 慢慢調到 12 Hz。聲音忽大忽小的次數（拍頻）會怎麼變？",
+      q: "固定 f₂ = 9 Hz，把 f₁ 從 4 Hz 慢慢調到 12 Hz。示波器上每秒強弱起伏的次數（拍頻）會怎麼變？",
       a: ["一直變多", "先變少，再變多", "一直變少"], ok: 1,
-      why: "拍頻就是兩個頻率的差。越接近 9 Hz，忽大忽小得越慢；兩支一樣的時候，就聽不到拍。"
+      why: "拍頻是頻率差的絕對值。越接近 9 Hz，包絡起伏越慢。兩路同頻時拍頻為零，繼續調高就再次增加。"
     },
     "lens-displacement": {
-      q: "物體和光屏都不動，只把中間的透鏡從左邊慢慢移到右邊。光屏上會出現幾次清楚的像？",
+      q: "物體和光屏相距 240 cm，凸透鏡焦距為 40 cm。把透鏡從左邊慢慢移到右邊，光屏上會出現幾次清楚的像？",
       a: ["1 次", "2 次", "一直都很清楚"], ok: 1,
-      run: "把「透鏡位置 x/D」從最左慢慢拉到最右。每次變清楚，就按「記錄清晰像位置」。", see: "光屏成像",
-      show: ["透鏡位置 x/D", "定位近端像", "記錄清晰像位置"], got: r => r("已記錄位置").n >= 2,
-      why: "物距和像距可以對調：第一個位置成放大的像，第二個位置成縮小的像。量出這兩個位置的距離，就能算出焦距。"
+      run: "慢慢掃過「透鏡位置 x/D」全程。看清晰度，接近峰值就左右微調，清晰時按「記錄清晰像位置」。", see: "光屏成像",
+      show: ["透鏡位置 x/D", "記錄清晰像位置"],
+      got(r, m, s) {
+        const D = r("物體到光屏距離 D").n, f = r("實際焦距 f").n;
+        if (D !== 240 || f !== 40) { m.note = "請把物屏距調回 240 cm、焦距 40 cm 再找。"; return false; }
+        const sharp = s.clarityNow === 1, x = r("目前透鏡位置 x").n;
+        const recorded = s.recorded.some(pos => (pos - D / 2) * (x - D / 2) > 0);
+        if (s.recorded.length) m.rows = s.recorded.map(pos => ["已記錄位置", PL.fmt(pos, 1) + " cm"]);
+        if (s.recorded.length === 2) return true;
+        if (sharp) m.note = recorded ? "這裡已記錄，繼續掃過剩下的導軌。" : "現在清晰，可以記錄了。";
+        else if (s.clarityNow > .6) m.note = "接近焦點了。每次只微調一格，看看有沒有更清楚。";
+        return false;
+      },
+      why: "兩個位置的物距和像距剛好對調。透鏡靠近蠟燭時像放大，靠近光屏時像縮小。"
     },
     "polarization": {
       q: "兩片偏振片本來方向相同，把其中一片從 0° 慢慢轉到 180°。穿過去的光會怎麼變？",
@@ -643,34 +751,130 @@
     "lenz": {
       q: "把磁鐵的 N 極推近線圈，線圈會把磁鐵往外推，還是往裡面拉？",
       a: ["往外推", "往裡面拉", "不推也不拉"], ok: 0,
-      play: 1, run: "按「播放」看 N 極接近。再把「磁鐵動作」改成遠離，最後換成 S 極，每換一次就播放一次，把畫面上的表填滿。", see: "磁鐵與線圈",
-      show: ["朝向線圈的磁極", "磁鐵動作"], got: (r, m) => { if (/[+−]/.test(r("檢流計").s)) m["=" + r("線圈近端感應極").s] = 1; return kinds(m) > 1; },
+      play: 1, run: "按「播放」看 N 極接近。改「磁鐵動作」讓它遠離，再播放。把「朝向線圈的磁極」換成 S，重做這兩種動作。", see: "磁鐵與線圈",
+      show: ["朝向線圈的磁極", "磁鐵動作"],
+      got(r, m, s) {
+        const cases = ["N1", "N0", "S1", "S0"];
+        m.rows = cases.map(key => {
+          const side = s.seen[key], label = key[0] + (key[1] === "1" ? " 極接近" : " 極遠離");
+          return [label, side ? side + (side === key[0] ? " 極 · 排斥" : " 極 · 吸引") : "—"];
+        });
+        return cases.every(key => s.seen[key]);
+      },
       why: "線圈總是反抗變化：靠近就往外推，離開就往回拉，換成 S 極也一樣。所以推磁鐵要出力，這份力作的功才會變成電能。"
     },
     "em-spectrum": {
       q: "哪一種電磁波會把原子裡的電子打出來（游離輻射）？",
       a: ["波長很長的無線電波", "看得見的光", "波長很短的 X 射線"], ok: 2,
-      run: "依序按「FM 廣播 100 MHz」「綠光 550 nm」「X 光 0.05 nm」，比較光子能量。", see: "游離輻射？",
-      show: ["波長 log₁₀(λ / m)", "生活中的例子"], got: r => r("光子能量 E = 1240 / λ(nm)").n >= 10,
+      run: "選「FM 廣播 100 MHz」「綠光 550 nm」「X 光 0.05 nm」，比較單一光子的能量，找出達到模型 10 eV 門檻的波。", see: "游離輻射？",
+      show: ["波長 log₁₀(λ / m)", "生活中的例子"], first: 1,
+      got(r, m, s) {
+        const cases = [["fm", "FM"], ["green", "綠光"], ["x", "X 光"]];
+        m.rows = cases.map(([id, title]) => [title + " (eV)", s.samples[id] ? PL.fmt(s.samples[id], 2) : "—"]);
+        if (cases.every(([id]) => s.samples[id])) return true;
+        if (s.chosen) m.live = ["游離輻射？", r("游離輻射？").s];
+        return false;
+      },
       why: "波長越短、頻率越高，一個光子的能量就越大。X 射線的光子夠把電子打出原子；無線電波開得再強，每個光子的能量還是太小。"
     },
     "geiger-statistics": {
       q: "每次數的時間從 10 秒加長到 60 秒。計數忽多忽少的程度（占平均的百分之幾）會怎樣？",
       a: ["變大", "變小", "不變"], ok: 1,
-      run: "按「連續計數 8 次」，記下相對標準差。把「每次量測時間窗」拉到 60 秒，再按一次。", see: "相對標準差 s/N̄",
-      show: ["每次量測時間窗", "計數一次"], got: (r, m) => { if (r("相對標準差 s/N̄").n > 0) m["=" + r("每次量測時間窗").n] = 1; return kinds(m) > 1; },
-      why: "衰變是隨機的，每次數到的都差一點，差的大小大約是 √N。數得越久，N 越大，差的比例就越小：10 秒大約 8%，60 秒大約 3%。"
+      run: "用 10 秒的時間窗按「連續計數 8 次」。把「每次量測時間窗」拉到 60 秒，再按一次，對照兩組相對標準差。", see: "相對標準差 s/N̄",
+      show: ["每次量測時間窗", "計數一次"], first: 1,
+      got(r, m, s) {
+        const win = r("每次量測時間窗").n, sets = s.comparison, n = s.trials.length;
+        if (win !== 10 && win !== 60) m.note = "用相同計數率，比較 10 秒和 60 秒的時間窗。";
+        else if (n && n < 8) m.note = "這組還差 " + (8 - n) + " 次。";
+        else if (n && sets[win] == null) m.note = "還沒數到事件。繼續計數，再比較相對標準差。";
+        m.rows = [10, 60].map(t => [t + " s", sets[t] == null ? "—" : PL.fmt(sets[t], 1) + "%"]);
+        return sets[10] != null && sets[60] != null;
+      },
+      why: "計數有隨機起伏。平均每窗 N 次，預期的相對標準差約為 1/√N。計數率不變，時間窗越長，預期比例越小。只做 8 次有時看不出趨勢，可以多量幾組。"
     }
   };
+  // 小螢幕的儀器可能已捲出畫面。把這一輪真正量到的數值留在操作區下方，
+  // 與滑桿題共用讀數卡。連續變化的即時值不進入報讀器的通知區。
+  function showTrial(root, m) {
+    if (root.id !== "sim-root" || root.dataset.step !== "try" || !root.classList.contains("is-path")) return;
+    const out = root.querySelector(".path-card > .path-out");
+    if (!out) return;
+    if (m.out !== out) {
+      m.out = out;
+      const panel = document.createElement("div");
+      panel.className = "path-manual";
+      panel.style.order = "5";
+      out.before(panel);
+      m.liveBox = document.createElement("div");
+      m.summary = document.createElement("div");
+      m.summary.setAttribute("role", "status");
+      panel.append(m.liveBox, m.summary);
+      m.last = m.lastLive = null;
+    }
+    function item(host, style, label, value) {
+      const box = document.createElement("div"), name = document.createElement("span"), text = document.createElement("b");
+      box.className = style;
+      name.textContent = label;
+      text.textContent = value;
+      box.append(name, text);
+      host.append(box);
+    }
+    const live = JSON.stringify(m.live);
+    if (m.lastLive !== live) {
+      m.lastLive = live;
+      m.liveBox.replaceChildren();
+      if (m.live) item(m.liveBox, "path-now", ...m.live);
+    }
+    const key = JSON.stringify([m.rows, m.note]);
+    if (key === m.last) return;
+    m.last = key;
+    m.summary.replaceChildren();
+    if (m.rows?.length) {
+      const sheet = document.createElement("div");
+      sheet.className = m.rows.length === 3 ? "path-pair three" : "path-pair";
+      for (const row of m.rows) item(sheet, "path-sample", ...row);
+      m.summary.append(sheet);
+    }
+    if (m.note) {
+      const hint = document.createElement("p");
+      hint.className = "path-flat";
+      hint.textContent = m.note;
+      m.summary.append(hint);
+    }
+  }
   /* 給自學版的「先猜」、預測面板和關卡版用。每次呼叫都是新的一份（m 從空白開始） */
   PL.ask = ctx => {
-    const a = ASK[ctx.id], r = reader(ctx), m = {}, knobs = () => (ctx.sliders || []).map(s => s.read()).join();
-    let was = a && knobs();
+    const a = ASK[ctx.id], r = reader(ctx), knobs = () => (ctx.sliders || []).map(s => s.read()).join();
+    let m = {}, was = a && knobs(), listening = false;
     /* 滑桿剛動過的那一刻，讀數可能還是上一組的（畫面晚一格才更新）：等滑桿停住再看 */
-    const got = () => { const now = knobs(), still = now === was; was = now; try { return still && !!a.got && !!a.got(r, m); } catch (e) { return false; } };
-    return a ? Object.assign({}, a, { got }) : null;
+    const got = () => {
+      if (!a.got || PL.probing) return false;
+      const now = knobs(), still = now === was;
+      was = now;
+      if (!still && ctx.id !== "lens-displacement") return false;
+      const scene = ctx.canvases?.find(c => c.isStage)?.state;
+      if (!scene) return false;
+      if (!listening && ctx.controls) {
+        listening = true;
+        ctx.controls.push(() => {
+          m.liveBox?.parentNode?.remove();
+          m = {};
+        });
+      }
+      m.rows = m.note = m.live = null;
+      const ready = !!a.got(r, m, scene);
+      showTrial(ctx.root, m);
+      return ready;
+    };
+    return a ? Object.assign({}, a, { got, trial: () => ({
+      rows: m.rows?.map(row => row.slice()), note: m.note, live: m.live?.slice()
+    }) }) : null;
   };
   PL.ask.ids = Object.keys(ASK);
+  // 逐步自學和闖關先讓學生親手操作。自由探索、教師操作與獨立建置保留預測及定位工具。
+  PL.ask.guided = root => root.dataset?.duoGuide === "1" ||
+    (root.id === "sim-root" && !!document.getElementById("exp-view")?.classList.contains("is-path")
+      && !/[?&]explore=1(?:&|$)/.test(location.hash));
 
   /* =====================================================================
      掛載

@@ -1,0 +1,3627 @@
+/* Recorded configurations of the oscillators, fluid and thermal rigs,
+   acoustic experiments and optical benches. The plots remain in 2D.
+   A path in space represents a measured ray, trail or instantaneous profile. */
+(function(kit){
+  "use strict";
+  const {solid}=kit.spatial;
+  const {sin,cos,sqrt,PI,abs,min,max}=Math,tau=2*PI,rad=v=>v*PI/180;
+  const sides=[-1,1],sample=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n));
+  const clamp=(x,a,b)=>min(max(x,a),b);
+  function wheel(k,x,y,z,r,tire="rubber"){
+    k.rod([x,y,z-4],[x,y,z+4],r,tire);
+    k.rod([x,y,z-4.6],[x,y,z+4.6],.66*r,"steel");
+    k.rod([x,y,z-5.6],[x,y,z+5.6],.27*r,"brass");
+  }
+  // Upright circular glassware. A level of zero leaves the vessel empty.
+  function beaker(k,x,bottom,z,r,h,level,liquid="water"){
+    const open=bottom-h;
+    k.rod([x,open,z],[x,bottom,z],r,"glass");
+    k.rod([x,bottom-3,z],[x,bottom,z],r,"haze");
+    k.hoop([x,open,z],r,1.6,"chrome",[0,1,0]);
+    if(level>0){
+      k.rod([x,bottom-3,z],[x,bottom-3-level,z],r-1.6,liquid);
+      k.hoop([x,bottom-3-level,z],r-2,.9,liquid==="water"?"ray":liquid,[0,1,0]);
+    }
+    for(let j=1;j<=8;j++){
+      const y=bottom-3-j*(h-5)/9;
+      k.rod([x-6,y,z+r],[x+(j%2?0:6),y,z+r],.85,"chalk");
+    }
+  }
+
+  // Circular meter with mechanical pointer. A disconnected gauge has no needle.
+  function gauge(k,x,y,z,r,reading,mat="hot",segments=8){
+    k.rod([x,y,z-8],[x,y,z+2],r,"slate");
+    k.rod([x,y,z+2],[x,y,z+3],r-2,"dark");
+    k.hoop([x,y,z+3],r-1,1.6,"chrome");
+    for(let i=0;i<=segments;i++){
+      const a=PI*i/segments;
+      k.rod([x-(r-5)*cos(a),y-(r-5)*sin(a),z+4],[x-(r-9)*cos(a),y-(r-9)*sin(a),z+4],.95,"chalk");
+    }
+    if(reading!=null)k.rod([x,y,z+6],[x-(r-6)*cos(PI*reading),y-(r-6)*sin(PI*reading),z+6],1.55,mat);
+    k.ball([x,y,z+6],3,"brass");
+  }
+  function thermometer(k,x,bottom,z,height,reading){
+    const top=bottom-height;
+    k.rod([x,bottom,z],[x,top,z],5,"glass");
+    k.rod([x,bottom,z],[x,bottom-(height-5)*clamp(reading,0,1),z],2.4,"red");
+    k.ball([x,bottom,z],6,"red");
+    for(let i=0;i<=8;i++){
+      const y=top+i*height/10;
+      k.rod([x+3,y,z],[x+(i%2?7:10),y,z],.7,"steel");
+    }
+  }
+
+  // Sliding optical mounts share a real dovetail rail. Each experiment
+  // determines the placement of its optics and constructs the actual rays.
+  function opticalRail(k,a=35,b=445){
+    const mid=(a+b)/2;
+    k.box([mid,205,0],b-a,13,58,"slate");
+    for(const j of sides)k.rod([a,196,j*16],[b,196,j*16],4,"chrome");
+    for(const x of [a+21,b-21]){
+      k.box([x,218,0],41,15,129,"dark");
+      for(const z of [-54,54])k.rod([x,224,z],[x,229,z],6,"rubber");
+    }
+  }
+  function mount(k,x,h,z=0){
+    k.box([x,192,z],28,17,51,"dark");
+    k.rod([x,187,z],[x,h,z],4,"chrome");
+    k.rod([x,180,z],[x,185,z],8,"brass");
+    k.rod([x,192,z+24],[x,192,z+32],5,"steel");
+  }
+  function lens(k,x,y,r,diverging=false){
+    mount(k,x,y+r);
+    if(diverging){
+      // Concave spherical profile as narrow transverse sections.
+      for(let i=0;i<13;i++){
+        const z=(i-6)/6.5,h=r*sqrt(1-z*z),d=r/6.5;
+        const edge=j=>sample(14,t=>{
+          const u=j*(2*t-1)*h;
+          return [x+j*(3+.17*r*(z*z+(u/r)**2)),y+u];
+        });
+        k.prism([...edge(-1),...edge(1)],r*z,d,"glass");
+      }
+    }else k.ball([x,y,0],.24*r,"glass",r,r);
+    k.hoop([x,y,0],r+1,3.5,"slate",[1,0,0]);
+    k.hoop([x-2,y,0],r,1.7,"brass",[1,0,0]);
+    k.hoop([x+2,y,0],r,1.2,"chrome",[1,0,0]);
+  }
+  function emitter(k,origin,tip,color){
+    const mix=t=>origin.map((v,i)=>v+t*(tip[i]-v));
+    k.rod(origin,mix(.75),12,"dark");k.rod(mix(.7),tip,10,"chrome",7);
+    for(const t of [.12,.23,.34])k.rod(mix(t),mix(t+.04),12.5,"steel");
+    k.rod(mix(.97),mix(1.02),5,color);
+  }
+// Project the full working face onto its matching area in the drawing.
+  // A free trace can leave the correct path and produce a failed measurement.
+  const plateMap=(l,t,r,b,pos)=>[[l,t],[r,t],[r,b],[l,b]].map(([x,y])=>[...pos(x,y),x,y]);
+
+  solid("spring",(k,[m,x,f])=>{
+    const {box,beam,rod,coil,arrow,mark}=k;
+    k.view(-23,19,[237,144,0],455);
+    const rest=230,stop=230+8*x,car=f?rest:stop;
+    k.baseplate(235,200,448,158);
+    for(const z of [-26,26]){
+      box([233,185,z],432,28,10,"dark");
+      rod([20,171,z],[444,171,z],3,"chrome");
+      for(const a of [-22,22])wheel(k,car+a,158,z,10);
+    }
+    box([31,154,0],13,91,70,"slate");
+    for(const z of [-23,23])beam([31,121,z],[12,197,z],4,6,"steel");
+    rod([36,135,0],[53,135,0],5,"brass");
+    coil([51,135,0],[car-36,135,0],14,13,2.3,"copper");
+    box([car,143,0],72,17,54,"mint");
+    box([car,133,0],60,4,48,"dark");
+    for(let j=0;j<m;j++)box([car,126-10*j,0],49,9,37,j%2?"brass":"steel");
+    for(const z of [-47,47]){
+      box([rest,148,z],10,101,10,"slate");
+      rod([rest,126,z],[rest,126,.8*z],4,"red");
+    }
+    rod([rest,126,-40],[rest,126,40],1,"laser");
+    for(let j=0;j<=20;j++)box([rest+8*j,198,62],1.2,2,j%5?8:18,j%5?"steel":"hot");
+    box([stop,184,56],14,28,11,"brass");
+    rod([stop,171,56],[stop,f?156:138,56],3,"chrome");
+    box([stop,f?156:138,47],11,10,20,f?"dark":"red");
+    if(f){
+      box([stop,139,0],70,17,48,"haze");
+      arrow([rest,65,6],[rest-7.1*x/sqrt(m),65,6],2.7,"glow");
+    }
+    mark("可換配重",[car,122-10*(m-1),0],"mass");
+    k.slide("磁性卡榫",[stop,165,56],"pull",[[238,165,56,238,91],[390,165,56,390,91]]);
+    mark("測速光閘",[rest,121,-47],"letgo");
+  });
+
+  solid("shm-energy",(k,[x,v,p,q,miss])=>{
+    const {box,ball,rod,path,hoop,coil,arrow,mark}=k;
+    // A projection mechanism converts the crank's horizontal component into real displacement.
+    k.view(18,12,[230,118,0],398);
+    k.baseplate(229,216,388,131);
+    const h=232+14*x,t=97-14*v;
+    for(const a of [181,283]){
+      k.stand(a,49,-39,215);
+      rod([a,97,-39],[232,97,-39],4,"steel");
+    }
+    rod([232,97,-40],[232,97,-4],9,"brass");
+    hoop([232,97,-14],70,5,"blue");
+    for(let j=0;j<12;j++){
+      const a=tau*j/12;
+      rod([232+65*cos(a),97+65*sin(a),-14],[232+73*cos(a),97+73*sin(a),-14],1.2,"ceramic");
+    }
+    rod([232,97,-5],[h,t,-5],4,"chrome");
+    rod([h,t,-10],[h,t,18],6,miss?"red":"brass");
+    if(p){
+      ball([232+14*p,97-14*q,-4],6,"mint");
+      if(k.won)path(sample(36,r=>[232+14*(p*cos(PI*r/2)+q*sin(PI*r/2)),97-14*(q*cos(PI*r/2)-p*sin(PI*r/2)),0]),2.5,"glow");
+    }
+    for(const j of sides)rod([h+j*9,18,9],[h+j*9,185,9],2.5,"steel");
+    box([h,18,9],22,6,6,"copper");
+    for(const a of [55,393])box([a,196,9],13,37,31,"slate");
+    rod([55,187,9],[393,187,9],5,"chrome");
+    coil([65,187,9],[h-17,187,9],11,10,1.7,"copper");
+    box([h,187,9],36,28,29,"mint");
+    arrow([h,189,29],[h+16*v,189,29],2,"glow");
+    k.pad("相位曲柄",p?[232+14*p,97-14*q,18]:[h,t,18],p?"track":"state",plateMap(65,26,245,206,(x,y)=>[232+(x-155)*14/18,97+(y-116)*14/18,18]));
+    mark("直線滑塊",[h,187,24],"store");
+    mark("儲能彈簧",[(65+h-17)/2,177,9]);
+  });
+
+  solid("damped-oscillation",(k,s)=>{
+    const {box,rod,path,hoop,coil,mark}=k;
+    k.view(-18,17,[240,119,0],449);
+    k.baseplate(238,212,432,148);
+    const amp=[16];
+    for(const b of s.slice(0,4))amp.push(amp.at(-1)*(b?.5:1));
+    const y=109-3.6*amp[4];
+    for(const x of [52,139])k.stand(x,30,-29,211);
+    box([95,28,-12],103,8,53,"slate");
+    coil([95,31,0],[95,y-11,0],14,7,1.75,"chrome");
+    box([95,y,0],58,24,42,"brass");
+    rod([95,y+12,0],[95,176,0],4,"chrome");
+    rod([95,133,0],[95,209,0],24,"glass");
+    rod([95,148,0],[95,209,0],22,"water");
+    rod([95,144,0],[95,151,0],21,"copper");
+    hoop([95,133,0],24,2,"slate",[0,1,0]);
+    // Roll chart: the most recent sample is at the moving pen on the left.
+    box([304,109,-36],249,191,12,"dark");
+    box([304,109,-25],232,152,4,"ceramic");
+    for(const x of [185,423]){
+      rod([x,23,-32],[x,199,-32],11,"steel");
+      rod([x,34,-32],[x,184,-32],12,"chalk");
+      box([x,205,-32],30,11,42,"slate");
+    }
+    for(let j=0;j<4;j++){
+      const x=416-j*56;
+      path(sample(49,r=>[x-56*r,109-3.6*amp[j]*(s[j]?.5**r:1)*cos(tau*r),-21]),1.8,s[j]?"red":"blue");
+      box([x-28,196,17],43,28,48,"slate");box([x-28,181,17],25,9,27,s[j]?"hot":"dark",0,0,s[j]?.28:-.28);
+    }
+    rod([120,y,0],[192,y,0],2.2,"steel");rod([192,y,0],[192,y,-22],5,"copper",1.1);
+    box([300,201,59],243,17,21,"dark");
+    rod([188,193,60],[412,193,60],2,"steel");
+    const cursor=188+14*s[4];
+    box([cursor,192,60],13,13,19,"mint");
+    for(let i=0;i<=16;i++)box([188+14*i,192,67],1.2,1.5,i%4?5:10,i%4?"steel":"chalk");
+    k.slide("第二輪能量游標",[cursor,185,60],"energy",[[188,185,60,96,157],[412,185,60,384,157]]);
+    const labels=["第一輪制動","第二輪制動","第三輪制動","第四輪制動"];
+    for(let i=0;i<4;i++)mark(labels[i],[388-i*56,176,17],"brake"+i);
+  });
+
+  solid("resonance",(k,[count,v,p,...imp])=>{
+    const {box,rod,path,arrow,mark}=k;
+    k.view(26,15,[242,121,0],411);
+    box([240,223,0],409,10,194,"wood");
+    for(const z of [-73,73]){
+      for(const j of sides){
+        rod([240+105*j,215,z],[240,20,z],6,"mint");
+        box([240+105*j,215,z],25,8,24,"dark");
+        rod([240+105*j,220,z],[240+105*j,204,z],8,"brass");
+      }
+      rod([173,143,z],[307,143,z],3.6,"steel");
+      rod([240,20,z-8],[240,20,z+8],11,"brass");
+    }
+    rod([240,20,-87],[240,20,87],6,"slate");
+    for(const j of sides){
+      const z=j*29;
+      rod([240,20,z-4],[240,20,z+4],10,"chrome");
+      rod([240,24,z],[240,131,z],1.8,"steel");
+      for(const a of sides)rod([240,131,z],[240+24*a,163,z],1.6,"steel");
+      box([240,163,z],68,6,9,"brass");
+    }
+    for(const z of [-22,0,22])box([240,158,z],69,7,20,"wood");
+    path(sample(56,t=>[240+138*sin(2.1*t-1.05),20+138*cos(2.1*t-1.05),0]),1.5,"haze");
+    for(const i of [-2,-1,1,2]){
+      const a=.525*i,x=240+138*sin(a),y=20+138*cos(a);
+      rod([x,y,-8],[x,y,8],3.4,abs(i)===2?"hot":"brass");
+    }
+    arrow([240,100,21],[240+15*v,100,21],2.7,"glow");
+    imp.forEach((d,j)=>{if(d)arrow([240-23*d,212,-32+32*j],[240+23*d,212,-32+32*j],2.4,"sun")});
+    k.slide("鞦韆座板",[240,158,20],"kick",sample(20,t=>[240+138*sin(2.1*t-1.05),20+138*cos(2.1*t-1.05),20,90+300*t,156]));
+    mark("轉軸套環",[240,20,-29],"again");
+    if(v)mark("瞬時速度",[240+15*v,100,21]);
+  });
+
+  solid("coupled-oscillators",(k,[a,g,f])=>{
+    const {box,ball,rod,hoop,coil,arrow,mark}=k;
+    const x=150+10*a,y=330+10*(g?-a:a),up=f?-27:0;
+    k.view(-17,22,[240,133,0],455);
+    k.baseplate(240,208,452,145);
+    for(const z of [-20,20]){
+      box([240,190,z],431,31,11,"slate");rod([25,174,z],[455,174,z],3,"steel");
+    }
+    for(const p of [28,452]){
+      box([p,159,0],12,97,66,"dark");rod([p,121,-20],[p,121,20],3,"chrome");
+    }
+    for(const p of [x,y]){
+      box([p,146,0],54,21,43,p===x?"mint":"blue");
+      for(const j of sides)for(const z of [-20,20])wheel(k,p+16*j,162,z,9);
+      rod([p,135+up,0],[p,125+up,0],4,"steel");
+      hoop([p,135,0],6,1.5,"brass",[0,1,0]);
+      rod([p,125+up,0],[p,125+up,-36],4,"chrome");
+    }
+    coil([34,145,0],[x-27,145,0],9,6,1.65,"steel");
+    coil([x+27,145,0],[y-27,145,0],10,8,2,"copper");
+    coil([y+27,145,0],[446,145,0],9,6,1.65,"steel");
+    k.stand(240,53,-51,207);
+    rod([240,82+up,-51],[240,82+up,-26],6,"steel");
+    if(g){
+      const z=-29;
+      rod([240,82+up,z-6],[240,82+up,z+6],21,"brass");
+      for(let j=0;j<12;j++){
+        const b=tau*j/12+10*a/22;
+        box([240+22*cos(b),82+up+22*sin(b),z],6,5,11,"brass",b);
+      }
+      for(const [p,t] of [[x,-1],[y,1]]){
+        const h=82+up+t*27;
+        rod([p,h,z],[p,125+up,z],4,"chrome");
+        box([p-t*81,h,z],166,7,11,"steel");
+      }
+    }else{
+      box([(x+y)/2,82+up,-29],188,12,10,"steel");
+      for(const p of [x,y])rod([p,82+up,-29],[p,125+up,-29],4,"chrome");
+    }
+    const center=(x+y)/2;
+    box([240,206,52],234,2,14,"steel");box([240,204,52],2,2,19,"hot");
+    ball([center,199,52],5,"glow");
+    if(f)for(const p of [x,y])arrow([p,126,20],[p+(p===x?-a:g?a:-a)*10,126,20],2,"sun");
+    mark("耦合彈簧",[center,135,0],"release");
+    mark(g?"反向齒輪":"同向連桿",[center,82+up,-22],"gear");
+    k.slide("左台車",[x,146,18],"lever",[[100,146,18,100,109],[200,146,18,200,109]]);
+    mark("質心指示珠",[center,199,52]);
+  });
+
+  solid("physical-pendulum",(k,[a,b,side,m])=>{
+    const {box,ball,rod,prism,mark}=k;
+    k.view(-29,14,[234,123,0],352);
+    k.baseplate(235,218,335,138);
+    const y=81+.77*(side?b:a),blade=i=>y+.77*(i?b:-a)*(side?-1:1);
+    for(const x of [168,300]){
+      k.stand(x,73,-37,217);
+      rod([x,81,-37],[x,81,0],4,"chrome");
+      box([x,85,0],23,10,23,"steel");
+      rod([x,69,-37],[x,69,-19],3,"brass");
+    }
+    box([234,y,0],16,139,12,"wood");
+    for(const j of sides)rod([234,y+31*j,-8],[234,y+31*j,8],13,"brass");
+    for(let j=-8;j<=8;j++)box([230,y+7.7*j,6.6],j%2?5:8,1,1,"chalk");
+    rod([234,y,-6],[234,y,9],5,"hot");
+    for(let i=0;i<2;i++){
+      const r=blade(i);
+      prism([[164,r-6],[304,r-6],[304,r],[164,r]],0,6,i===side?"chrome":"slate");
+      box([234,r,6],19,9,8,i?"blue":"mint");
+      for(const x of [172,296])rod([x,r-6,0],[x,r,0],5,"steel",.3);
+      const x=i?345:123;
+      box([x,195,23],49,40,54,"dark");rod([x,169,23],[x,178,23],14,"steel");
+      ball([x,168,23],11,m&(1<<i)?"glow":"rubber",5,11);
+      k.slide(i?"反掛刀口":"正掛刀口",[i?288:180,r,6],"pivot"+i,[10,80].map(d=>[i?288:180,y+.77*d*(i?1:-1)*(side?-1:1),6,240+(i?1:-1)*d*2.5,93]));
+    }
+    mark("擺尺質心",[234,y,10],"turn");
+    mark("五週期計時鍵",[side?345:123,166,23],"time");
+  });
+
+  solid("torsion-pendulum",(k,[a,b,n])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(17,24,[236,137,0],410);
+    k.baseplate(240,212,380,207);
+    for(const x of [76,403]){
+      k.stand(x,27,-26,211);
+      rod([x,28,-26],[x,28,0],5,"chrome");
+    }
+    box([240,28,0],346,12,16,"steel");
+    rod([240,18,0],[240,44,0],10,"dark");hoop([240,20,0],10,2,"brass",[0,1,0]);
+    rod([240,43,0],[240,157,0],1.4*2**(n/4),"copper");
+    rod([240,132,0],[240,159,0],7,"chrome");
+    rod([240,154,0],[240,162,0],108,"glass");
+    hoop([240,158,0],108,4,"slate",[0,1,0]);
+    box([240,149,0],211,8,14,"dark");
+    for(let j=1;j<7;j++){
+      hoop([240,154,0],j*14.5,.6,j%2?"steel":"ray",[0,1,0]);
+      for(const sign of sides)box([240+14.5*j*sign,145,0],2,1,11,"ceramic");
+    }
+    for(const [i,t] of [a,b].entries()){
+      const x=240+2.9*t*(i?1:-1),h=i?14:28;
+      rod([x,152,0],[x,152-h,0],13,i?"blue":"brass");
+      rod([x,152-h,0],[x,146-h,0],5,"steel");
+      hoop([x,149,0],13,1,"chrome",[0,1,0]);
+      k.slide(i?"輕滑錘":"重滑錘",[x,144-h,0],"r"+i,[5,30].map(d=>[240+2.9*d*(i?1:-1),144-h,0,240+d*6*(i?1:-1),116]));
+    }
+    const center=240+2.9*(b-2*a)/3;
+    box([240,201,80],134,12,15,"dark");box([240,194,80],2,2,18,"steel");ball([center,190,80],5,"red");
+    mark("可換扭絲",[240,72,0],"wire");
+    mark("配平指標",[center,190,80]);
+  });
+
+  solid("resonance-phase-lag",(k,[p,m])=>{
+    const {box,ball,rod,path,hoop,arrow,mark}=k;
+    k.view(21,13,[239,124,0],437);
+    k.baseplate(238,211,430,132);
+    const r=rad(p),x=119+66*cos(r),y=110-66*sin(r);
+    box([118,131,-31],157,156,32,"slate");
+    rod([119,110,-21],[119,110,-8],79,"chrome");
+    rod([119,110,-8],[119,110,-4],72,"dark");
+    hoop([119,110,-6],73,3,"brass");
+    for(let j=0;j<=18;j++){
+      const a=j*PI/18;
+      rod([119+69*cos(a),110-69*sin(a),0],[119+63*cos(a),110-63*sin(a),0],j%3?.9:1.6,"steel");
+    }
+    rod([119,110,-4],[119,110,16],9,"steel");
+    rod([119,110,8],[x,y,8],4,"hot");
+    rod([x,y,4],[x,y,26],8,"brass");
+    arrow([119,110,14],[172,110,14],2,"ray");
+    box([324,123,-13],218,170,72,"dark");
+    box([324,110,25],194,120,4,"rubber");
+    for(let j=0;j<=4;j++)rod([236+j*44,56,28],[236+j*44,162,28],.6,"slate");
+    for(const off of [0,r])path(sample(80,t=>[236+t*176,110-43*cos(t*tau+off),29]),1.55,off===r?"sun":"ray");
+    for(const i of [0,1]){
+      const x=236+i*44,on=!!(m&(1<<i));
+      if(on)ball([x,110-43*cos(r+i*PI/2),29],4,"glow");
+      rod([x,186,23],[x,186,29],11,"steel");
+      rod([x,186,29],[x,186,on?33:37],8,on?"mint":"blue");
+      mark(i?"四分之一週期取樣":"起點取樣",[x,186,36],"sample"+i);
+    }
+    for(let j=0;j<5;j++)box([364+12*j,188,24],4,19,3,"slate");
+    k.slide("驅動力相位盤",[x,y,24],"phase",sample(36,t=>[119+66*cos(t*PI),110-66*sin(t*PI),24,116+78*cos(t*PI),111-78*sin(t*PI)]));
+  });
+
+  solid("pendulum-measure-g",(k,[l,a,t1,b,t2,c,test,ok,span])=>{
+    const {box,ball,rod,hoop,mark,slide}=k;
+    k.view(14,11,[233,124,0],449);
+    k.baseplate(234,220,438,137);
+    const end=24+1.6*l,slider=46+11*c;
+    // The reel sets the length above the shield. The watch is triggered
+    // by an optical fork, never by an assumed location of the mass centre.
+    k.stand(49,21,-19,218);
+    rod([49,22,-19],[49,22,0],4,"brass");
+    rod([49,22,0],[128,22,0],3,"chrome");
+    rod([102,22,-6],[102,22,6],6,"dark");
+    rod([102,22,6],[102,22,8],3,"brass");
+    rod([102,24,0],[102,end,0],.94,"chalk");
+    rod([49,51,-20],[49,51,1],13,"slate");
+    rod([49,51,1],[49,51,3],10,"brass");
+    const r=(k.final?(l-40)/24:(l-75)/20),angle=tau*r;
+    rod([49,51,4],[49+8*cos(angle),51-8*sin(angle),4],1.5,"dark");
+    k.path([[49,51,-18],[49,32,-18],[57,23,-7],[102,23,-6]],1.2,"chalk");
+    box([50,end+10,-19],10,17,13,"brass");
+    box([96,end+10,-20],93,8,7,"steel");
+    for(const side of sides){
+      const x=102+side*(ok?28:15),gate=102+side*38;
+      box([gate,end+10,-4],8,30,32,"slate");
+      ball([gate,end+10,13],3,test||t2||t1?"glow":"hot");
+      box([x,end+11,0],30,22,28,"dark");
+      box([x,end+11,15],28,20,2,"slate");
+      for(const d of [-5,0,5])box([x+d,end+11,16.4],2,10,1,"rubber",.35);
+    }
+    if(ok){
+      ball([102,end+8,0],8,"brass");
+      rod([102,end+8,7],[102,end+8,10],2,"dark");
+    }
+    // Enlarged end scale and the corresponding optical pointer at the bob.
+    box([192,123,0],29,189,10,"wood");
+    box([192,101,6],23,126,3,"ceramic");
+    for(let j=0;j<=10;j++)box([188,46+11*j,8],j%5?9:16,1.4,1,"dark");
+    box([192,slider,12],34,9,9,k.final?"blue":"slate");
+    rod([192,slider,15],[192,slider,23],5,k.final?"ray":"steel");
+    box([163,end+1.6*c,21],10,8,9,"steel");
+    rod([164,end+1.6*c,18],[192,slider,13],1.4,"chrome");
+    if(k.final)rod([102,end+1.6*c,21],[161,end+1.6*c,21],.95,"ray");
+    const hand=tau*(k.final?test:t2||t1)/30;
+    box([330,187,-20],26,54,23,"slate");
+    box([330,213,-20],103,13,62,"dark");
+    rod([330,110,-30],[330,110,3],64,"chrome");
+    rod([330,110,3],[330,110,6],60,"ceramic");
+    hoop([330,110,6],59,2.1,"brass");
+    for(let j=0;j<30;j++){
+      const v=tau*j/30,d=j%5?49:43;
+      rod([330+54*sin(v),110-54*cos(v),7],[330+d*sin(v),110-d*cos(v),7],j%5?.75:1.4,"slate");
+    }
+    rod([330,110,9],[330+46*sin(hand),110-46*cos(hand),9],1.7,"red");
+    ball([330,110,10],4,"dark");
+    rod([330,47,-10],[330,36,-10],6,"steel");
+    rod([330,36,-10],[330,28,-10],12,k.tools.get("clock").apply?"mint":"slate");
+    for(const [i,t] of [t1,t2].entries()){
+      rod([314+32*i,137,6],[314+32*i,137,8],6,"dark");
+      ball([314+32*i,137,9],4,t?(i?"sun":"ray"):"slate");
+    }
+    const ring=t=>{
+      const v=rad(150+240*t);
+      return [330+60*cos(v),110+60*sin(v),12,179+42*cos(v),80+42*sin(v)];
+    };
+    const cursor=ring(span/10).slice(0,3);
+    if(!k.final){
+      k.path(sample(48,t=>ring(t).slice(0,3)),1.35,b?"ray":"steel");
+      for(let j=0;j<=10;j++)ball(ring(j/10).slice(0,3),1.8,"dark");
+      rod([cursor[0],cursor[1],7],cursor,6,b?"brass":"steel");
+      ball(cursor,4,b?"sun":"chrome");
+    }
+    const x=207+216*r;
+    box([315,208,39],242,22,36,"dark");
+    rod([202,197,39],[428,197,39],3,"chrome");
+    const steps=k.final?12:4;
+    for(let j=0;j<=steps;j++)box([207+216*j/steps,209,57],2,j%2?6:12,1,"chalk");
+    box([x,197,39],18,12,25,"brass");
+    rod([x,199,48],[x,199,61],6,"hot");
+    mark("球心遮罩",[102+(ok?28:15),end+10,17]);
+    if(k.final)slide("量尺游標",[192,slider,23],"edge",[[192,46,23,187,46],[192,156,23,187,156]]);
+    else slide("平方差錶圈",cursor,"span",sample(40,ring));
+    mark("光閘計時器",[330,31,-10],"clock");
+    slide("收線滑座",[x,199,61],"reel",[[207,199,61,216,213],[423,199,61,456,213]]);
+  });
+
+  solid("spring-measure-k",(k,[f,p,m,b,h,w,a])=>{
+    const {box,ball,rod,coil,mark,slide}=k;
+    k.view(-12,10,[235,119,0],453);
+    k.baseplate(236,221,439,113);
+    const spring=(x,y,direction,mat)=>{
+      k.stand(x,20,-30,221);rod([x,19,-30],[x,19,0],4,"chrome");
+      rod([x,19,0],[x,26,0],6,"brass");
+      coil([x,25,0],[x,y,0],12,11,1.8,mat);
+      rod([x,y-2,0],[x,y+3,0],12,"dark");
+      rod([x,y,0],[x+40*direction,y,2],1.6,"hot");
+      k.hoop([x,y+7,0],5,1.55,"steel");
+    };
+    const rail=(l,r,y,q,key,label,c,Y)=>{
+      rod([l,y,-3],[r,y,-3],3,"chrome");
+      const x=l+(r-l)*q;
+      box([x,y,-2],14,17,12,"slate");rod([x,y,4],[x,y,18],6,c);
+      slide(label,[x,y,18],key,[[l,y,18,l,Y],[r,y,18,r,Y]]);
+    };
+    box([330,115,-22],243,211,17,"dark");
+    k.stand(330,172,-27,221);
+    if(!k.final){
+      const set=2*max(0,p-4),ext=4*f+set,y=62+3.7*ext;
+      spring(89,y,1,"mint");
+      box([146,128,0],29,145,10,"ceramic");
+      for(let i=0;i<=36;i++)box([140,62+3.7*i,6],i%4?9:18,1,1,"dark");
+      rod([89,y+11,0],[89,y+26,0],16,"brass");
+      box([89,215,0],40,10,34,"slate");rod([89,215,0],[89,y+26,0],3,"steel");
+      rail(220,444,38,f/7,"cycle","加載與卸載","brass",39);
+      rail(220,444,199,b/7,"safe","可回零的最大載重","mint",213);
+      for(let i=0;i<=7;i++){
+        const X=220+32*i;
+        box([X,116,-12],1,110,1,"slate");
+        if(m&(1<<i)){
+          const v=2*max(0,i-4),mat=v?"red":"mint";
+          ball([X,170-3*(4*i+v),-8],4,mat);
+          box([X,170-3*v,-8],10,4,2,mat);
+        }
+      }
+      if(p)k.path([[220,170,-5],[220+32*min(p,4),170-12*min(p,4),-5],[220+32*p,170-3*(4*p+set),-5],[220+32*f,170-3*ext,-5]],1.7,"sun");
+      ball([220+32*f,170-3*ext,-4],4,"glow");
+      mark("伸長指針",[128,y,2]);
+    }else{
+      spring(48,131,1,"mint");spring(166,71+6*(a?w:0),-1,"blue");
+      box([107,119,0],30,117,10,"ceramic");
+      for(let j=0;j<=16;j++)box([107,71+6*j,6],j%4?13:26,1,1,"dark");
+      rod([48,142,0],[48,174,0],19,"dark");k.hoop([48,155,0],19,2,"mint",[0,1,0]);
+      const y=a?82+6*w:188,x=a?166:336;
+      if(w){
+        rod([x,y,0],[x,y+24,0],19,"brass");
+        for(let j=1;j<4;j++)k.hoop([x,y+6*j,0],19,1.1,"copper",[0,1,0]);
+      }
+      for(let j=0;j<=16;j++){
+        box([270+11*j,135,-10],1,j%4?6:13,1,"steel");
+        if(!(j%2))box([270+11*j,62,-10],1,11,1,"steel");
+      }
+      rail(270,446,81,(h-10)/40,"rate","彈簧常數","brass",106);
+      rail(270,446,153,w/16,"standard","標準砝碼的重量","blue",174);
+      rod([410,195,-13],[410,195,8],13,"red");
+      mark("掛上標準砝碼比對",[410,195,8],"compare");
+    }
+  });
+
+  solid("buoyancy",(k,[a,b,m,t])=>{
+    const {box,rod,hoop,mark}=k;
+    k.view(-22,21,[240,131,0],461);
+    box([240,211,0],439,12,162,"dark");
+    box([240,170,0],428,70,151,"water");
+    for(const j of sides){
+      box([240+j*216,156,0],5,103,156,"glass");
+      box([240,156,j*78],434,103,5,"glass");
+      box([240,105,j*78],441,4,5,"steel");
+      box([240+j*217,105,0],5,4,155,"steel");
+    }
+    for(const [i,v] of [a,b].entries()){
+      const x=125+230*i,area=i?9:7,r=18*sqrt(area),deck=135+35*(v+2)/area-73;
+      rod([x,deck+73,0],[x,deck,0],r,i?"blue":"mint");
+      for(let n=1;n<=10;n++)rod([x-5,deck+73-7*n,r],[x+5,deck+73-7*n,r],.9,"chalk");
+      rod([x,deck+3,0],[x,deck-3,0],r+4,"steel");
+      for(let j=0;j<Math.ceil(v/2.5);j++){
+        const p=x+((j%2)*2-1)*19,z=(j<2?-1:1)*18,h=10*min(2.5,v-2.5*j);
+        box([p,deck-3-h/2,z],34,h,30,"wood");
+        box([p,deck-3.4-h/2,z],4,h+1,31,"brass");
+      }
+      if(k.final){
+        for(const s of sides)rod([x+s*42,deck-2,0],[x,42,0],1.2,"chrome");
+        hoop([x,36,0],7,2,"brass");
+        k.slide(i?"右吊環":"左吊環",[x,36,0],"transfer"+i,[[125,36,0,125,59],[355,36,0,355,59]]);
+      }else{
+        const p=i?449:31,h=174-v*13;
+        rod([p,36,0],[p,207,0],4,"steel");
+        box([p,h,0],15,12,18,"brass");rod([p,h,0],[p,h,20],4,"slate");
+        k.slide(i?"右筒裝貨桿":"左筒裝貨桿",[p,h,16],i?"right":"left",[0,10].map(d=>[p,174-d*13,16,i?453:27,173-13*d]));
+      }
+    }
+    if(k.final){
+      for(const x of [43,437])box([x,65,0],12,82,14,"slate");
+      box([240,23,0],421,12,16,"steel");
+      box([240,24,0],138,27,41,"dark");
+      rod([183,24,22],[297,24,22],2,"chrome");
+      box([184+28*m,24,24],13,21,12,"hot");
+      for(const j of sides)rod([240+j*4,36,0],[240+j*(7+m*5),60,0],3,"brass");
+      k.slide("吊爪開度",[184+28*m,24,24],"load",[[184,24,24,116,25],[296,24,24,364,25]]);
+      if(t)mark("回送滑軌",[360,23,0],"restore");
+    }
+  });
+
+  solid("spring-scale-buoyancy",(k,[d,a,v,f])=>{
+    const {box,ball,rod,coil,mark}=k;
+    k.view(-22,16,[224,120,0],442);
+    k.baseplate(222,216,430,141);
+    const bottom=73+d,q=clamp((184*(d-20)-66*v)/(184-66),0,40),surface=93+(v-q)*66/184;
+    box([133,210,0],188,10,100,"slate");
+    box([133,(surface+205)/2,0],184,205-surface,95,"water");
+    for(const s of sides){
+      box([133,148,49*s],188,115,3,"glass");
+      box([133+93*s,148,0],3,115,98,"glass");
+      rod([39,91,s*49],[227,91,s*49],1.8,"steel");
+    }
+    k.stand(56,14,-57,215);
+    rod([56,14,-57],[133,14,-57],4,"chrome");
+    rod([133,14,-57],[133,14,0],4,"steel");
+    const extension=7+(d===132?0:8-q/10);
+    rod([95,12,-57],[95,12,0],4,"chrome");
+    wheel(k,95,12,0,9);
+    rod([95,3,0],[133,3,0],1.3,"steel");
+    rod([133,3,0],[133,10,0],1.5,"steel");
+    rod([133,10+extension,0],[133,bottom-43,0],1.4,"steel");
+    coil([133,10,0],[133,10+extension,0],8,4,.93,"copper");
+    box([133,bottom-20,0],66,40,95,"brass");
+    rod([133,bottom-45,0],[133,bottom-40,0],9,"slate");
+    rod([224,94,0],[307,110,0],6,"chrome");
+    box([342,202,0],118,26,108,"dark");
+    rod([342,189,0],[342,184,0],52,"steel");
+    beaker(k,342,184,0,42,70,v*1.45);
+    ball([365,201,55],6,f?"glow":"hot",3,2);
+    ball([103,14,-57],6,a?"glow":"rubber");
+    k.slide("懸吊方塊",[133,bottom-20,48],"block",[[133,53,48,133,53],[133,185,48,133,185]]);
+    mark("吊秤",[133,10+extension/2,8],"air");
+    mark("秤量盤",[342,184,47],"water");
+    mark("溢流口",[226,94,0]);
+  });
+
+  solid("bernoulli",(k,[a,b,speed])=>{
+    const {box,rod,path,hoop,arrow,mark}=k;
+    k.view(-19,14,[236,128,0],460);
+    k.baseplate(235,217,454,139);
+    const y=156,r=43,t=r/sqrt(2),pressure=[30,28,30,22];
+    for(const [p,q,r1,r2] of [[23,165,r,r],[165,269,r,t],[269,454,t,t]]){
+      rod([p,y,0],[q,y,0],r1,"glass",r2);
+      rod([p,y,0],[q,y,0],r1-1.8,"water",r2-1.8);
+    }
+    for(const [p,v] of [[40,r],[163,r],[272,t],[438,t]]){
+      hoop([p,y,0],v,3,"chrome",[1,0,0]);
+      box([p,201,0],11,32,30,"slate");
+    }
+    arrow([42,173,0],[70,173,0],1.9,"glow");
+    arrow([347,165,0],[403,165,0],1.9,"glow");
+    const ports=[89,145,329,404];
+    ports.forEach((x,i)=>{
+      const h=[162,106,162,134][i];
+      if(i%2===0)path([[x-24,y,0],[x,y,0],[x,h,46]],3,"brass");
+      else path([[x,y-(i<2?r:t),0],[x,h,24],[x,h,46]],3,"steel");
+      rod([x,h,46],[x,h,53],8,"brass");hoop([x,h,53],7,1.5,"chrome");
+    });
+    k.stand(217,48,-47,216);
+    rod([217,48,-47],[217,48,-30],5,"chrome");
+    gauge(k,217,47,-25,38,a<0||b<0?null:.5+(pressure[a]-pressure[b])/16,"glow");
+    for(const [j,i] of [a,b].entries()){
+      const u=j?240:194,x=i<0?166+j*98:ports[i],h=i<0?72:[162,106,162,134][i];
+      const hose=sample(18,q=>[u+q*(x-u),69+q*(h-69)-31*sin(PI*q),-25+81*q]);
+      path(hose,2.5,j?"blue":"red");rod([x,h,50],[x,h,62],6,j?"blue":"red");
+      k.pad(j?"負壓端接管":"正壓端接管",[x,h,58],"lead"+j,plateMap(62,52,433,194,(x,y)=>[x,y,58]));
+    }
+    mark("差壓計",[217,46,-19]);
+    if(k.final){
+      k.stand(387,64,-48,216);
+      rod([387,58,-48],[387,58,-39],5,"chrome");
+      gauge(k,387,52,-35,37,speed/6,"sun",6);
+      k.slide("速度標針",[387-31*cos(speed*PI/6),52-31*sin(speed*PI/6),-28],"speed",sample(24,t=>[387-31*cos(t*PI),52-31*sin(t*PI),-28,394-56*cos(t*PI),77-56*sin(t*PI)]));
+    }
+  });
+
+  solid("gas",(k,[left,T,open])=>{
+    const {box,ball,rod,coil,arrow,mark}=k;
+    k.view(21,19,[239,130,0],449);
+    k.baseplate(240,215,435,169);
+    box([240,185,0],411,15,136,"steel");
+    box([240,110,0],402,138,123,"glass");
+    for(const z of [-62,62])for(const x of [39,441]){
+      rod([x,38,z],[x,181,z],3,"chrome");
+      rod([39,40,z],[441,40,z],2.5,"slate");
+    }
+    for(const z of [-61,61])rod([240,25,z],[240,180,z],4,"steel");
+    box([240,open?73:109,0],8,open?112:139,122,"slate");
+    rod([240,open?15:36,-39],[240,open?15:36,39],5,"brass");
+    for(let i=0;i<12;i++){
+      const hot=i<left,j=hot?i:i-left,v=hot?sqrt(T/300):1;
+      const x=(hot?67:275)+43*(j%4),y=72+38*Math.floor(j/4),z=36*sin(i*1.78);
+      ball([x,y,z],8,hot?"hot":"mint");
+      arrow([x,y,z],[x+17*v*cos(i*2.3),y+14*v*sin(i*2.3),z+8*cos(i)],1.25,hot?"sun":"glow");
+    }
+    for(const x of [139,341]){
+      box([x,204,0],176,20,104,"dark");
+      if(x===139)coil([58,200,49],[220,200,49],7,12,1.8,T>300?"laser":"copper");
+    }
+    const dial=61+(T-300)/4;
+    box([136,209,73],178,12,20,"slate");box([dial,202,73],13,15,22,"hot");
+    k.slide("左室加熱器",[dial,202,78],"heat",[[61,202,78,44,201],[211,202,78,332,201]]);
+    mark("隔室閘門",[240,open?15:36,0],k.final?undefined:"gate");
+    if(!k.final){
+      mark("左室粒子",[67,72,0],"send");
+      mark("右室粒子",[275,72,36*sin(left*1.78)],"receive");
+    }
+  });
+
+  solid("gas-laws",(k,[v,T,a,p0])=>{
+    const {box,ball,rod,hoop,coil,mark}=k;
+    k.view(-21,12,[236,121,0],439);
+    k.baseplate(239,210,427,155);
+    const x=56+72*v,j=56+72*a;
+    for(const h of [51,350]){
+      box([h,173,0],21,72,48,"dark");
+      rod([h-5,119,0],[h+5,119,0],52,"slate");
+    }
+    rod([56,119,0],[345,119,0],48,"glass");
+    rod([x,119,0],[440,119,0],5,"chrome");
+    rod([440,119,0],[452,119,0],20,"brass");
+    rod([x-7,119,0],[x+7,119,0],47,"steel");
+    hoop([x-3,119,0],46,2.7,"rubber",[1,0,0]);
+    for(let i=0;i<12;i++){
+      const h=66+(x-86)*(i%4)/3,z=21*cos(i);
+      ball([h,119+25*(Math.floor(i/4)-1),z],4.5,T>300?"hot":"ray");
+    }
+    k.stand(354,45,-58,209);
+    rod([56,46,0],[352,46,0],4,"chrome");rod([352,46,-58],[352,46,0],4,"chrome");
+    rod([56,46,0],[56,74,0],4,"steel");
+    for(let i=1;i<=7;i++)hoop([92+36*i,46,0],5,1,"dark",[1,0,0]);
+    box([j,45,0],19,16,24,"brass");
+    rod([j,p0?37:13,0],[j,p0?85:61,0],4,p0?"mint":"red");
+    box([j,p0?33:13,0],26,6,14,"dark");
+    gauge(k,412,54,-32,32,T/150-2,"laser",6);
+    rod([412,82,-35],[412,207,-35],4,"steel");
+    coil([69,184,9],[331,184,9],13,17,2.4,T>300?"laser":"copper");
+    rod([x,119,45],[x,119,57],7,"mint");
+    k.slide("活塞滑柄",[x,119,57],"piston",[[128,119,57,128,105],[344,119,57,344,105]]);
+    if(!k.final){
+      mark("定容插銷",[j,p0?33:13,0]);
+      mark("加熱線圈",[136,184,21]);
+    }
+    if(k.final){
+      if(p0)mark("定容插銷",[j,33,0],"unlock");
+      else k.slide("定容插銷",[j,13,0],"pin",[[128,13,0,128,26],[344,13,0,344,26]]);
+      k.slide("熱源溫控",[412-26*cos(PI*(T-300)/150),54-26*sin(PI*(T-300)/150),-24],"heater",sample(24,t=>[412-26*cos(t*PI),54-26*sin(t*PI),-24,411,185-135*t]));
+    }
+  });
+
+  solid("heat",(k,[r,a,b,T,D,bits,...order])=>{
+    const {box,ball,rod,hoop,mark}=k,temps=[a,b,T,D];
+    const hue=t=>t>=70?"red":t>=45?"hot":t>=30?"mint":"blue";
+    k.view(18,k.final?34:18,[239,128,0],k.final?482:435);
+    k.baseplate(240,204,430,k.final?292:179);
+    if(k.final){
+      const place=[[92,157,-92],[388,157,92],[388,157,-92],[92,157,92]];
+      box([240,173,0],361,24,224,"dark");
+      for(const [j,[x,y,z]] of place.entries()){
+        const mat=hue(temps[j]);
+        rod([x,161,z],[x,148,z],39,"steel");
+        if(j<2)ball([x,127,z],31,mat,26,35);
+        else{
+          rod([x,150,z],[x,93,z],31,mat);
+          hoop([x,95,z],31,2,"chrome",[0,1,0]);
+        }
+        thermometer(k,x+(x<240?41:-41),147,z,105,temps[j]/100);
+      }
+      const edges=[[0,2],[0,3],[1,2],[1,3]],label=["A ↔ S","A ↔ D","B ↔ S","B ↔ D"];
+      edges.forEach(([a,b],i)=>{
+        const [x,,z]=place[a],[p,,q]=place[b],X=(x+p)/2,Z=(z+q)/2,on=bits&(1<<i);
+        rod([x,151,z],[p,151,q],7,"copper");
+        box([X,145,Z],45,28,41,"slate");
+        rod([X,137,Z],[X,on?126:113,Z],7,"chrome");
+        box([X,on?125:111,Z],40,9,24,on?"mint":"brass");
+        if(!on)mark(label[i],[X,112,Z],"pair"+i);
+        else for(let j=0;j<=order.indexOf(i);j++)box([X-13+j*8,120,Z],3,1,13,"chalk");
+      });
+      rod([240,161,0],[240,140,0],19,"red");
+      if(bits)mark("換新樣本與暖石",[240,140,0],"fresh");
+      return;
+    }
+    box([240,184,0],367,33,94,"dark");
+    for(const z of [-29,29])rod([53,163,z],[427,163,z],4,"chrome");
+    const radius=24*Math.cbrt(r);
+    rod([240,158,0],[240,157-1.85*radius,0],radius,hue(T));
+    hoop([240,156,0],radius,2.7,"chrome",[0,1,0]);
+    rod([240,157-1.85*radius,0],[240,148-1.85*radius,0],10,"slate");
+    for(let j=0;j<r;j++)hoop([240,147-j*13,0],radius,1,"ceramic",[0,1,0]);
+    thermometer(k,240,150,26,113,T/100);
+    for(let j=0;j<=k.phase;j++){
+      const t=temps[j],dir=j?1:-1,used=bits&(1<<j),x=240+dir*(used&&t===T?radius+27:133);
+      box([x,159,0],60,9,77,"steel");ball([x,130,0],27,hue(t),26,36);
+      box([x,139,-30],50,27,13,"slate");rod([x,127,-30],[x,82,-30],5,"steel");
+      rod([x-23,80,-30],[x+23,80,-30],8,"wood");
+      thermometer(k,x+13*dir,139,26,96,t/100);
+      mark(j?"接觸 B":"接觸 A",[x,127,30],"stone"+j);
+    }
+    box([240,187,69],100,24,27,"steel");
+    for(const i of sides)box([240+i*26,171,69],29,10,21,i<0?"copper":"brass");
+    if(k.phase||bits)mark(bits?"換新樣本與暖石":"兩石同時貼合",[240,174,67],bits?"fresh":"both");
+    if(!k.phase){
+      box([339,180,71],129,31,22,"slate");
+      rod([285,181,82],[393,181,82],3,"chrome");
+      for(let j=0;j<=4;j++)box([285+27*j,192,81],3,6,4,"ceramic");
+      const x=285+27*(r-1);
+      box([x,181,85],14,16,13,"mint");
+      k.slide("樣本熱容量",[x,181,85],"capacity",[[285,181,85,151,209],[393,181,85,347,209]]);
+      gauge(k,362,123,7,38,bits?(T-20)*r/40:null,"sun");
+      rod([362,159,-9],[362,120,-9],4,"chrome");
+    }
+  });
+
+  solid("thermo1",(k,[work,bad,...points])=>{
+    const {box,ball,rod,hoop,arrow,mark}=k;
+    k.view(23,25,[235,121,0],438);
+    k.baseplate(231,219,425,176);
+    const state=points.at(-1),V=state%3+1,P=Math.floor(state/3)+1,h=191-34*V;
+    // One weight per pressure interval. The displacement is linear in the cylinder volume.
+    rod([121,192,0],[121,219,0],64,"dark");
+    rod([121,192,0],[121,58,0],58,"glass");
+    hoop([121,58,0],59,3,"steel",[0,1,0]);
+    hoop([121,192,0],59,3,"chrome",[0,1,0]);
+    rod([121,h,0],[121,h-10,0],56,"chrome");
+    hoop([121,h-3,0],56,2,"rubber",[0,1,0]);
+    rod([121,h-11,0],[121,h-25,0],8,"steel");
+    for(let i=0;i<P;i++){
+      rod([121,h-25-i*16,0],[121,h-39-i*16,0],39,"brass");
+      hoop([121,h-29-i*16,0],39,.9,"copper",[0,1,0]);
+    }
+    for(let j=0;j<15;j++){
+      const x=121+36*cos(2.4*j),y=184-(185-h)*(j+.5)/15;
+      ball([x,y,33*sin(2.4*j)],4,P*V>3?"hot":"mint");
+    }
+    for(let i=1;i<=3;i++)rod([104,191-34*i,58],[138,191-34*i,58],1.25,"chalk");
+    // The marker follows the actual pressure and volume, including an unfinished loop.
+    const pt=v=>[252+74*(v%3),165-56*Math.floor(v/3),-7];
+    box([326,120,-25],193,182,23,"dark");
+    box([326,211,-25],194,15,49,"steel");
+    for(let i=0;i<3;i++){
+      rod(pt(3*i),pt(3*i+2),1.8,"slate");rod(pt(i),pt(i+6),1.8,"slate");
+    }
+    for(let j=1;j<points.length;j++)arrow(pt(points[j-1]),pt(points[j]),2.6,bad?"laser":points[j]%3===points[j-1]%3?"ray":"sun");
+    ball(pt(state),9,"mint");ball([325,193,-8],6,work<0?"blue":work>0?"hot":"steel");
+    mark("壓力砝碼",[121,h-23-16*P,0]);
+    mark("可動活塞",[121,h,52]);
+    k.pad("軌跡描針",pt(state),"cycle",plateMap(84,21,422,199,(x,y)=>[252+(x-106)*74/147,165+(y-182)*56/72,-7]));
+    mark("淨作功方向燈",[325,193,-8],"new");
+  });
+
+  solid("hydrostatic-pressure",(k,[a,g,b,depth,run])=>{
+    const d=depth||5;
+    const {box,rod,hoop,arrow,beam,slide,mark}=k;
+    k.view(14,13,[238,123,0],457);
+    k.baseplate(237,215,438,148);
+    const lever=k.final?b/2:.75,h=k.final?(run?Math.cbrt(8*lever):.5):1.5;
+    const Y=z=>208-60*z,hook=Y(lever),c=k.final?h/3:a/10;
+    const gate=z=>253+(run?10*z:0);
+    box([141,211,0],231,7,114,"slate");
+    box([32,115,0],7,187,114,"steel");
+    for(const z of sides)box([144,116,56*z],215,184,3,"glass");
+    k.prism([[36,Y(h)],[gate(h),Y(h)],[253,208],[36,208]],0,106,"water");
+    beam([253,208,0],[gate(3),28,0],10,110,"slate");
+    for(const z of sides){
+      beam([253,208,47*z],[gate(3),28,47*z],4,6,"chrome");
+      rod([253,208,55*z],[253,208,68*z],10,"brass");
+      box([253,210,61*z],29,10,10,"dark");
+    }
+    rod([253,208,-70],[253,208,70],6,"chrome");
+    rod([54,37,0],[54,210,0],3,"steel");rod([34,37,0],[54,37,0],3,"steel");
+    for(let i=1;i<=5;i++){
+      hoop([54,Y(i/2),0],6,1.3,"chrome");
+      rod([gate(i/2)-8,Y(i/2),0],[gate(i/2),Y(i/2),0],3,"steel");
+    }
+    box([54,hook,0],16,15,17,"brass");
+    rod([54,hook,0],[108,hook,0],2.2,"brass");
+    k.coil([108,hook,0],[149,hook,0],6,8,1.3,"brass");
+    rod([149,hook,0],[run?176:gate(lever),hook,0],2.2,"brass");
+    if(run)rod([gate(lever)-20,hook,0],[gate(lever),hook,0],2.2,"red");
+    for(let j=1;j<=8;j++)arrow([253-34*h*j/9,Y(h*(1-j/9)),59],[gate(h*(1-j/9)),Y(h*(1-j/9)),59],1.2,"ray");
+    arrow([113,Y(c),65],[gate(c)-6,Y(c),65],2.25,"glow");
+    box([295,118,5],30,186,9,"ceramic");
+    const scale=[];
+    for(let j=0;j<=30;j++){
+      const y=Y(j/10),x=j%5?290:299;
+      scale.push([282,y,10],[x,y,10],[x,y-1,10],[282,y-1,10]);
+    }
+    k.path(scale,.56,"dark");
+    if(!k.final){
+      k.stand(389,81,-12,215);gauge(k,389,93,-8,49,g/16,"hot");
+      rod([334,174,0],[444,174,0],3,"steel");
+      const x=334+110*g/16;
+      box([x,174,0],15,17,18,"brass");
+      slide("水壓合力作用點",[113,Y(c),65],"centre",[[113,208,65,113,208],[113,118,65,113,118]]);
+      slide("預測拉索張力",[x,174,9],"pull",[[334,174,9,341,194],[444,174,9,451,194]]);
+      mark("底鉸鏈",[253,208,68]);
+    }else{
+      slide("水平拉索掛點",[54,hook,8],"cable",[[54,178,8,54,178],[54,58,8,54,58]]);
+      rod([320,28,10],[320,208,10],3,"chrome");
+      box([320,73,10],11,12,9,"mint");
+      box([320,Y(d/10),16],14,11,11,"brass");
+      arrow([320,Y(d/10),19],[296,Y(d/10),19],1.4,"sun");
+      slide("開閘水深預報",[320,Y(d/10),21],"depth",[[320,178,21,321,178],[320,28,21,321,28]]);
+      rod([395,212,0],[395,139,0],11,"slate");
+      rod([395,160,0],[395,160,28],5,"chrome");
+      hoop([395,160,28],23,3.5,"red");
+      for(let j=0;j<3;j++){
+        const t=tau*(j/3+(run?.11:0));
+        rod([395,160,28],[395+23*cos(t),160+23*sin(t),28],2.6,"red");
+      }
+      rod([395,190,0],[440,190,0],9,"steel");
+      mark("注水至脫扣",[395,160,28],"flood");mark("底鉸鏈",[253,208,68]);
+    }
+  });
+
+  solid("phase-change",(k,[q,m,e,time=0,f=0])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(-18,20,[230,121,0],400);
+    k.baseplate(229,213,363,167);
+    const g=clamp((q-2100)/334,0,100),T=q<2100?q/210-10:max(0,q-35500)/420;
+    const ice=112*(1-g/100),ratio=(48/68)**2,full=112*.917*ratio;
+    // Before flotation, meltwater fills the annular gap around the ice.
+    const water=min(full,full*g/100/(1-ratio)),base=172-max(0,water-.917*ice);
+    rod([158,189,0],[158,212,0],79,"slate");
+    rod([158,176,0],[158,190,0],76,"dark");
+    for(const r of [51,61,71])hoop([158,177,0],r,2.5,f||!k.final?(m?"sun":"laser"):"copper",[0,1,0]);
+    beaker(k,158,175,0,69.6,135,water);
+    if(ice>0){
+      // Frost and inclusions stay within the shrinking ice cylinder. Its
+      // base lifts only when the meltwater can support the remaining ice.
+      rod([158,base,0],[158,base-ice,0],44,"chalk");
+      rod([158,base,0],[158,base-ice,0],48,"haze");
+      hoop([158,base-ice,0],46,min(1.5,ice/2),"chalk",[0,1,0]);
+      for(let j=0;j<7;j++)ball([158+44*sin(j*1.9),base-ice*(.2+j*.1),44*cos(j*1.9)],2.5,"water",min(2.5,ice*.1),2.5);
+    }
+    k.stand(254,28,-11,212);
+    rod([254,28,-11],[214,28,-11],3,"chrome");
+    thermometer(k,214,164,-11,150,(T+20)/45);
+    box([345,161,0],108,101,86,"dark");box([345,159,44],94,86,4,"slate");
+    const reading=k.final?time/100:(q-8350*m)/4200;
+    const dial=t=>[345-29*cos(PI*t),157-29*sin(PI*t),56];
+    gauge(k,345,157,49,35,reading,"sun",10);
+    ball(dial(reading),4,"brass");
+    if(k.final)k.slide("定時旋鈕",dial(reading),"time",sample(40,t=>[...dial(t),252+200*t,174]));
+    else k.slide("預熱能量盤",dial(reading),"pulse",sample(40,t=>[...dial(t),260+180*t,216]));
+    mark("冰水容器",[141,108,63]);
+    mark("熱源底盤",[156,183,73],k.final?"heat":"melt");
+    mark("溫度探針",[214,56,-11]);
+  });
+
+  solid("heat-transfer",(k,[scan,patch,a,b,c,T])=>{
+    const {box,ball,rod,arrow}=k;
+    k.view(13,12,[236,116,0],490);
+    box([237,224,-1],454,10,191,"slate");
+    const slots=[a,b,c],res=[2,1],depth=[-24,-24],colors=["blue","brass","violet"];
+    for(let i=0;i<2;i++){
+      const x=122+228*i;
+      for(const sign of sides){
+        box([x+sign*99,111,-40],13,189,35,"wood");
+        box([x,111+sign*89,-40],195,13,35,"wood");
+      }
+      for(const y of [79,147])box([x-97,y,-22],8,23,10,"brass");
+      box([x,210,-24],210,17,80,"wood");
+      box([x,111,-40],8,166,11,"wood");box([x,111,-40],189,6,11,"wood");
+      for(let j=0;j<4;j++){
+        const id=i*4+j,bad=id===6&&patch!==6;
+        const mat=!k.phase&&(scan&(1<<id))?bad?"blue":i?"violet":"brass":"glass";
+        const u=x+(j%2?48:-48),v=111+(j>=2?42:-42);
+        box([u,v,-40],90,79,7,mat);
+        if(!k.phase&&patch===id)for(const s of sides){
+          box([u+s*43,v,-27],4,79,4,"mint");box([u,v+s*38,-27],90,4,4,"mint");
+        }
+      }
+    }
+    if(!k.phase){
+      const pos=(x,y)=>[122+(x-118)*.94,111+(y-95)*.77,-20+(y-26)*.34];
+      const pad=plateMap(14,28,465,221,pos),at=pos(346,201);
+      if(patch<0){
+        const [x,y,z]=pos(101,207);
+        box([x,y,z],80,42,8,"glass");
+        for(const s of sides){
+          box([x+s*40,y,z],4,42,6,"mint");box([x,y+s*21,z],80,4,6,"mint");
+        }
+      }
+      const [x,y,z]=at;
+      box(at,53,28,32,"slate");box([x,y+17,z],19,24,23,"rubber");box([x,y,z+17],43,19,2,"blue");
+      rod([x,y,z-27],[x,y,z-16],13,"dark");rod([x,y,z-29],[x,y,z-26],10,"haze");
+      k.pad("熱像儀",at,"scan",pad);
+      k.pad("備用玻璃",patch<0?pos(101,207):pos(44+242*Math.floor(patch/4)+103*(patch%2),63+64*(Math.floor(patch/2)%2)),"patch",pad);
+      return;
+    }
+    for(const [i,n] of slots.entries()){
+      const x=n?122+228*(n-1):k.final?40+70*i:68+i*167,thickness=5*(i+1);
+      let target;
+      if(n){
+        const z=depth[n-1];
+        box([x,109,z+thickness/2],179,158,thickness,colors[i]);
+        depth[n-1]+=thickness+1;res[n-1]+=i+1;
+        target=[x-57+i*57,29,z+thickness/2];
+        box(target,24,28,thickness,colors[i]);
+      }else{
+        target=[x,194,55];
+        box(target,k.final?60:129,40,thickness,colors[i]);box([x,174,55],26,11,thickness,"chrome");
+      }
+      const label=["薄層板","中層板","厚層板"][i];
+      // Project the mounted pull tabs across both sashes and down to the rack.
+      const pos=(u,v)=>[target[0]+.93*(u-(n?54+64*i+242*(n-1):k.final?36+70*i:68+167*i)),target[1]+(v-(n?83:208))*(n?1.24:.8),target[2]];
+      k.pad(label,target,"panel"+i,plateMap(15,n?72:28,462,221,pos));
+    }
+    res.forEach((r,i)=>{
+      const x=122+228*i,q=(T-(k.final?i?2:-16:-4))/r,wet=k.final&&T-.5*q<17;
+      for(const dx of [-37,0,37])arrow([x+dx,115,depth[i]+2.6*q],[x+dx,115,depth[i]],2.5,"sun");
+      if(k.final){
+        ball([x+96,48,-19],6,wet?"laser":"glow");
+        if(wet)for(let j=0;j<4;j++)ball([x+39+12*j,152-j%2*13,depth[i]+4],4,"ray",7,3);
+      }
+    });
+    if(k.final){
+      box([344,198,59],222,36,26,"dark");rod([250,196,74],[438,196,74],2,"steel");
+      for(let j=0;j<=8;j++)box([250+23.5*j,210,74],2,6,2,"chalk");
+      const p=250+23.5*(T-16);
+      box([p,196,77],16,23,11,"red");
+      k.slide("室內暖氣調節桿",[p,196,82],"room",[[250,196,82,250,207],[438,196,82,450,207]]);
+    }
+  });
+
+  solid("thermal-expansion",(k,[a,b,m,p,test])=>{
+    const {box,rod,coil,arrow,mark}=k;
+    k.view(18,16,[238,117,-4],469);
+    box([240,222,0],451,12,171,"slate");
+    const bar=(l,r,y,c)=>{
+      for(const u of [-14,14])box([(l+r)/2,y+u,0],r-l,6,55,c);
+      box([(l+r)/2,y,0],r-l,24,9,"steel");
+    };
+    if(!k.final){
+      box([420,121,0],29,188,80,"dark");
+      for(const [i,T] of [a,b].entries()){
+        const y=44+105*i,d=T*(i?.18:.12),x=106-12*d;
+        bar(x,407,y,i?"brass":"blue");
+        for(const z of [-29,29])rod([62.8,y-23,z],[62.8,y+23,z],2,d>3.601?"laser":"glow");
+        for(const j of [0,1])rod([62.8,y+46*j-23,-29],[62.8,y+46*j-23,29],2,"mint");
+        for(const u of [129,374]){
+          box([u,y+42,0],17,38,51,"slate");
+          rod([u,y+23,-28],[u,y+23,28],6,"chrome");
+        }
+        coil([152,y+30,0],[346,y+30,0],7,14,1.4,T?"laser":"copper");
+        box([268,y+44,47],307,30,17,"dark");
+        rod([140,y+44,58],[410,y+44,58],3,"chrome");
+        for(let j=0;j<10;j++)box([140+30*j,y+55,58],2,6,2,"chalk");
+        box([140+6*T,y+44,60],14,14,10,i?"brass":"blue");
+        k.slide(i?"加熱黃銅試棒":"加熱鋼試棒",[140+6*T,y+44,65],i?"brass":"steel",[[140,y+44,65,140,90+i*111],[410,y+44,65,410,90+i*111]]);
+      }
+      mark("伸長基準線",[62.8,44,29]);
+      return;
+    }
+    const F=t=>50*test*(.012*min(m,t)+.018*max(0,t-m));
+    const l=111-12*F(p),r=371+12*(F(10)-F(p)),L=53.4,R=403.4;
+    const start=max(l,L),end=min(r,R),fix=111+26*p,joint=111+26*m+12*(F(m)-F(p));
+    const seam=fix+(joint-fix)*(m<p?(fix-start)/(fix-l||1):(end-fix)/(r-fix||1));
+    for(const [x,w] of [[33.4,40],[430.4,54]]){
+      box([x,139,0],w,151,88,"steel");box([x,69,0],w,10,98,"dark");
+      for(const z of [-30,30])rod([x,62,z],[x,69,z],5,"chrome");
+    }
+    for(const x of [119,364]){
+      box([x,171,0],27,87,65,"dark");
+      rod([x,122,-36],[x,122,36],8,"chrome");
+    }
+    bar(start,seam,98,"blue");bar(seam,end,98,"brass");
+    for(const [x,d] of [[L,L-l],[R,r-R]]){
+      box([x,98,0],3,49,72,d>.001?"laser":abs(d)<.001?"mint":"dark");
+      if(d>.001)arrow([x,51,0],[x+(x===L?-1:1)*min(d,41),51,0],2.2,"laser");
+    }
+    box([fix,167,0],16,91,83,"brass");
+    for(const z of [-39,39])rod([fix,90,z],[fix,172,z],4,"copper");
+    box([fix,136,0],24,8,88,"brass");
+    box([seam,87,0],13,64,63,"mint");rod([seam,55,-36],[seam,55,36],6,"chrome");
+    for(let i=0;i<=10;i++)box([111+26*i,136,47],2,5,4,"chalk");
+    coil([145,169,-5],[339,169,-5],10,16,1.65,test?"laser":"copper");
+    box([397,191,58],62,45,25,"dark");
+    rod([397,190,67],[397,190,78],13,test?"laser":"brass");
+    k.slide("兩段接頭",[seam,55,33],"joint",[2,8].map(j=>[seam+26*(j-m),55,33,seam+26*(j-m),55]));
+    k.slide("固定錨座",[fix,136,42],"fix",[[111,136,42,111,148],[371,136,42,371,148]]);
+    mark("試升溫 50 K",[397,190,78],"warm");
+  });
+
+  solid("viscosity-reynolds",(k,[pipe,v,ref,measured,liveA])=>{
+    const {box,ball,rod,path,hoop,arrow,mark}=k;
+    k.view(-22,18,[230,125,0],446);
+    const r=pipe?42:21,Re=1000*v*(pipe?2/3:1),active=pipe?measured:liveA;
+    k.baseplate(240,209,423,140);
+    for(const x of [79,383]){
+      box([x,163,0],25,90,58,"slate");
+      rod([x-7,123,0],[x+7,123,0],r+6,"steel");
+    }
+    rod([86,123,0],[376,123,0],r,"glass");
+    for(const x of [95,368])hoop([x,123,0],r,2,"brass",[1,0,0]);
+    path([[391,123,0],[419,123,0],[419,183,0],[44,183,0],[44,123,0],[72,123,0]],9,"steel");
+    rod([44,174,-18],[44,174,22],27,"dark");
+    rod([44,174,22],[44,174,28],20,"blue");
+    for(const j of [0,1,2]){
+      const a=v+j*tau/3;
+      rod([44,174,29],[44+15*cos(a),174+15*sin(a),29],2.7,"steel");
+    }
+    rod([135,33,0],[135,70,0],13,"glass");
+    rod([135,active?53:40,0],[135,70,0],11,"violet");
+    rod([135,22,0],[135,35,0],4,"steel");
+    box([135,22,0],33,6,13,"dark");
+    path([[135,70,0],[135,123,0],[153,123,0]],2,"brass");
+    if(active){
+      const turb=clamp(.015*(Re-2300),0,19);
+      path(sample(95,t=>[153+222*t,123+turb*t*sin(43*t)*cos(19*t),turb*t*cos(26*t)]),2.4,"uv");
+    }
+    arrow([167,108,r],[167+42*v,108,r],2.3,"glow");
+    // A brass bar holds the last A sample. The violet channel is live
+    // only after injecting the currently selected fluid at this speed.
+    box([225,187,40],189,31,14,"dark");
+    for(const [i,value] of [ref,active?Re:0].entries()){
+      const y=180+14*i,mat=i?"uv":"sun",width=159*value/4000;
+      ball([142,y,49],3.5,value?mat:"steel");
+      box([230,y,48],159,6,2,"slate");
+      if(value)box([150.5+width/2,y,50],width,6,1,mat);
+    }
+    for(let j=0;j<5;j++)box([150.5+j*39.75,187,49],1.5,4,1,"chalk");
+    const dial=t=>[44-24*cos(t*PI),174-24*sin(t*PI),32],setting=dial((v-.5)/3.5);
+    path(sample(32,dial),1.4,"brass");ball(setting,5,"hot");
+    k.slide("循環泵",setting,"speed",sample(28,t=>[...dial(t),115+308*t,175]));
+    mark("注色針",[135,45,0],"ink");
+    mark("可換試管段",[368,123,r],k.final?undefined:"pipe");
+  });
+
+  solid("continuity-hydraulic",(k,[gate,p,h,loss,strokes])=>{
+    const {box,ball,rod,hoop,arrow,mark}=k;
+    k.view(-21,14,[232,122,0],450);
+    k.baseplate(234,216,431,156);
+    // Piston areas have ratio 1:2. Equal displaced volumes move the load half as far.
+    const y=109+8*p,r=185-4*h;
+    for(const [x,w,top,H] of [[85,38,97,y],[352,2+36*sqrt(2),107,r]]){
+      rod([x,200,0],[x,top,0],w,"glass");
+      rod([x,200,0],[x,H,0],w-2,"water");
+      hoop([x,top,0],w,2.5,"chrome",[0,1,0]);
+      rod([x,H,0],[x,H-10,0],w-2,"steel");
+      hoop([x,H-3,0],w-1,1.7,"rubber",[0,1,0]);
+      rod([x,197,0],[x,215,0],w+4,"dark");
+    }
+    rod([85,y-79,0],[85,y-7,0],8,"brass");box([85,y-81,0],91,10,31,"slate");
+    for(let i=0;i<=8;i++)rod([66,109+i*8,38],[i%2?80:90,109+i*8,38],1.2,"chalk");
+    rod([352,r-83,0],[352,r-7,0],13,"chrome");
+    box([352,r-86,0],142,10,115,"brass");
+    box([352,r-104,0],108,26,71,"slate");
+    hoop([352,r-117,0],12,5,"steel");
+    beaker(k,214,145,-12,52,124,79+(p-h)*8*(36/50.4)**2);
+    rod([214,145,-12],[214,190,-12],6,"chrome");
+    rod([115,190,0],[307,190,0],8,"chrome");
+    rod([214,190,-27],[214,190,18],22,"dark");
+    rod([214,190,18],[214,190,25],15,"brass");
+    box([214,190,28],50,8,10,gate?"mint":"blue",gate?0:PI/2);
+    if(loss)arrow([283,190,16],[246,190,16],2.5,"laser");
+    for(let j=0;j<2;j++)ball([194+40*j,209,27],4,(strokes&(1<<j))?"glow":"rubber");
+    k.slide("小活塞壓柄",[85,y-81,0],"ram",[[85,28,0,89,57],[85,92,0,89,153]]);
+    mark("三通換向閥",[214,190,30],"valve");
+    mark("補液槽",[214,72,34],"drain");
+    mark("承重升降臺",[352,r-86,54]);
+  });
+
+  solid("heat-engine-principle",(k,[stop,T,run,Tc])=>{
+    const {box,ball,rod,hoop,path,arrow,mark}=k;
+    k.view(13,12,[239,110,0],477);
+    k.baseplate(237,220,451,149);
+    const initial=k.final?k.prior[0][0]:0,h=run?k.final?stop:2:initial;
+    const work=20*(h-initial),hot=work*T/(T-Tc),cold=hot-work;
+    rod([185,193,0],[185,94,0],42,"glass");rod([185,190,0],[185,219,0],46,"dark");
+    hoop([185,94,0],42,3,"steel",[0,1,0]);
+    rod([185,133,0],[185,120,0],40,"brass");hoop([185,131,0],40,2,"rubber",[0,1,0]);
+    for(let j=0;j<12;j++)ball([185+24*cos(2.4*j),145+3.6*j,24*sin(2.4*j)],3,work?"hot":"mint");
+    rod([185,72,-52],[185,212,-52],7,"slate");rod([185,72,-58],[185,72,16],8,"chrome");
+    hoop([185,72,0],41,5,"steel");rod([185,72,-34],[185,72,-16],30,"copper");
+    for(let j=0;j<6;j++){
+      const a=tau*(j/6+.21*h);
+      rod([185,72,0],[185+40*cos(a),72+40*sin(a),0],4,"steel");
+    }
+    const crank=[185+27*cos(tau*.21*h),72+27*sin(tau*.21*h),10];
+    rod(crank,[185,121,10],4,"brass");ball(crank,6,"red");
+    mark("轉動飛輪試跑",[185,72,16],"run");
+    for(const side of sides){
+      const x=185+side*122,c=side<0?"red":"blue",q=side<0?hot:cold;
+      box([x,152,0],66,130,72,"slate");
+      for(let j=0;j<7;j++)box([x,92+15*j,0],78,6,79,c);
+      rod([x,76,0],[x,94,0],24,"steel");
+      box([x,140,42],23,88,6,"rubber");
+      if(run)box([x,180-40*abs(q)/680,46],12,80*abs(q)/680,3,c);
+      rod([x-side*34,167,0],[185+side*42,167,0],8,"copper");
+      if(work)arrow([185+side*65-Math.sign(work)*22,160,25],[185+side*65+Math.sign(work)*22,160,25],3,side<0?"laser":"ray");
+    }
+    box([380,127,-48],21,179,12,"slate");
+    wheel(k,380,56,-24,16,"brass");rod([380,56,-46],[380,56,-15],4,"steel");
+    path([[185,42,-24],[380,40,-24],[391,45,-24],[396,56,-24],[396,179-h*36,-24]],1.7,"chalk");
+    rod([396,179-h*36,-24],[396,203-h*36,-24],21,"steel");
+    hoop([396,193-h*36,-24],21,2,"brass",[0,1,0]);
+    rod([446,34,0],[446,216,0],4,"chrome");
+    for(let j=0;j<=8;j++)box([453,191-j*18,0],j%2?10:17,2,3,"chalk");
+    const y=191-36*stop;
+    box([446,y,0],15,14,16,"mint");
+    rod([446,y,0],[418,y,-24],4,"mint");
+    k.slide("配重停靠扣",[446,y,8],"stop",[[446,191,8,446,191],[446,47,8,446,47]]);
+    if(k.final){
+      for(const j of [0,1]){
+        const p=29+160*j,m=j?"blue":"red",x=p+(j?1.6*(Tc-240):.8*(T-340));
+        box([p+64,198,66],151,39,23,"slate");
+        rod([p,196,80],[p+128,196,80],3,"chrome");
+        for(let i=0;i<=8;i++)box([p+i*16,209,80],6,7,2,m);
+        box([x,196,81],13,15,12,m);
+        k.slide(j?"低溫熱庫切換桿":"高溫熱庫切換桿",[x,196,87],j?"sink":"bath",[[p,196,87,p,211],[p+128,196,87,p+128,211]]);
+      }
+    }else mark("低溫熱庫",[307,105,40]);
+  });
+
+  solid("density-lab",(k,[p,m,v])=>{
+    const {box,rod,hoop,mark}=k;
+    k.view(23,16,[224,126,-4],358);
+    k.baseplate(225,219,348,144);
+    const h=[60,80,120][p];
+    beaker(k,182,211,0,54,178,h*1.22);
+    rod([182,211,0],[182,218,0],62,"dark");
+    const metal=p?182:328,wood=p===2?182:332;
+    const r=52.4,hm=20*1.22*(r/38)**2,hw=40*1.22*(r/42)**2;
+    rod([metal,208,0],[metal,208-hm,0],38,"brass");
+    hoop([metal,204-hm,0],38,1.6,"steel",[0,1,0]);
+    const b=p===2?208-hm-17:146;
+    rod([wood,b,0],[wood,b-hw,0],42,"wood");
+    for(const j of sides)rod([wood+23*j,b,36],[wood+23*j,b-hw,36],1.4,"dark");
+    if(p===2)rod([182,208-hm,0],[182,b,0],1.55,"chalk");
+    else{
+      box([332,149,0],98,6,80,"slate");
+      for(const j of sides)rod([332+44*j,149,-29],[332+44*j,218,-29],4,"steel");
+    }
+    if(!p)box([328,213,0],86,10,78,"slate");
+    rod([100,216,0],[100,36,0],4,"chrome");
+    for(const [j,t] of [80,120].entries())if(m&(1<<j)){
+      const h=208-1.22*t;box([100,h,0],16,6,13,"mint");
+      rod([100,h,1],[180,h,53],1.5,"glow");
+    }
+    const y=208-1.22*v;
+    box([258,128,-5],16,174,10,"slate");
+    for(let i=0;i<=14;i++)box([255,208-6.1*i,1],i%2?6:12,.9,1,"chalk");
+    box([258,y,5],24,11,18,"hot");
+    rod([244,208,7],[244,y,7],2,"brass");
+    mark("定容沉子",[metal,185,35],"sink");
+    mark("浮力試片",[wood,b-12,39],"tie");
+    mark("液面卡尺",[100,208-1.22*h,0],"snap");
+    k.slide("排水量游標",[258,y,15],"measure",[5,70].map(d=>[258,208-1.22*d,15,315,208-2*d]));
+  });
+
+  solid("atmospheric-pressure",(k,[open,n,test,F])=>{
+    const {box,ball,rod,path,hoop,coil,arrow,mark}=k;
+    k.view(-17,18,[243,126,0],443);
+    k.baseplate(235,217,428,211);
+    const fail=test&&F>200*(1-2**(-n)),z=0;
+    rod([159,205,0],[159,217,0],103,"slate");
+    hoop([159,201-z,0],95,4,"rubber",[0,1,0]);
+    rod([159,201-z,0],[159,154-z,0],95,"glass");
+    for(let i=0;i<12;i++){
+      const a=i*PI/24,b=a+PI/24;
+      rod([159,154-86*sin(a)-z,0],[159,154-86*sin(b)-z,0],95*cos(a),"glass",95*cos(b));
+    }
+    rod([159,76-z,0],[159,61-z,0],13,"brass");
+    hoop([159,48-z,0],15,4,"steel");
+    if(test)arrow([193,58,0],[193,58-.215*F,0],3,fail?"laser":"glow");
+    for(const j of sides){
+      box([159+97*j,197,0],8,24,19,"steel");
+      box([159+91*j,185,0],19,8,19,fail?"red":"brass");
+    }
+    if(k.final){
+      const y=28-.14*F;
+      k.stand(66,-4,-56,216);
+      path([[66,y,-56],[159,y,-56],[159,y,0]],3.5,"chrome");
+      coil([159,y,0],[159,35,0],5,4,1.2,"copper");
+      box([159,y,0],20,6,14,"brass");
+      const cursor=280-F;
+      rod([41,42,31],[41,213,31],4,"chrome");
+      for(let i=0;i<=15;i++)rod([41,55+10*i,31],[i%5?48:53,55+10*i,31],1.2,"steel");
+      box([41,cursor,32],22,12,14,"brass");
+      rod([41,cursor,31],[41,cursor,47],5,"slate");
+      path([[41,42,31],[41,19,31],[66,19,31],[66,19,-56]],3,"steel");
+      k.slide("試拉彈簧秤",[41,cursor,46],"pull",[[41,55,46,32,55],[41,205,46,32,205]]);
+    }
+    for(let i=0;i<32/2**n;i++)ball([159+55*cos(2.4*i),115+20*(i%4),58*sin(2.4*i)],3.7,"mint");
+    const t=64+(n%2)*35;
+    rod([379,119,0],[379,213,0],31,"slate");rod([379,210,0],[379,216,0],42,"steel");
+    for(const y of [120,199])hoop([379,y,0],31,3,"brass",[0,1,0]);
+    rod([379,t,0],[379,125,0],6,"chrome");rod([341,t,0],[417,t,0],10,"wood");
+    path([[236,110-z,0],[258,110,0],[258,176,0],[349,176,0]],6,"steel");
+    rod([300,176,-8],[300,176,11],17,"brass");
+    box([300,176,14],44,9,7,open?"mint":"red",open?0:PI/2);
+    gauge(k,300,108,-17,31,2**(-n),"ray");
+    rod([300,134,-18],[300,177,0],3,"steel");
+    mark("抽氣筒握柄",[380,t,0],"pump");
+    mark("隔離閥",[300,176,18],"valve");
+    if(!k.final)mark("上拉吊耳",[159,34-z,0],"test");
+    mark("罩內壓力表",[300,108,-9]);
+  });
+
+  solid("surface-tension",(k,[a,n,h])=>{
+    const {box,rod,path,arrow,mark}=k;
+    const l=110,r=110+20*a,x=(l+r)/2,y=105+14*h,force=.6*a-2*n;
+    k.view(-23,12,[240,126,0],416);
+    k.baseplate(240,220,406,117);
+    for(const j of [85,414])k.stand(j,28,-24,219);
+    rod([81,29,-23],[426,29,-23],5,"chrome");
+    for(const p of [l,r]){
+      rod([p,29,-27],[p,29,5],7,"brass");
+      rod([p,29,0],[p,177,0],2.3,"steel");
+      rod([p-6,y,0],[p+6,y,0],5,"chrome");
+    }
+    rod([l,37,0],[r,37,0],3,"steel");
+    box([x,(37+y)/2,0],r-l,y-37,1.8,"haze");
+    for(const j of sides){
+      path(sample(32,t=>[l+(r-l)*t,38+3*sin(t*PI),j*1.6]),.7,"ray");
+      for(let i=1;i<=3;i++){
+        const p=l+i*(r-l)/4;
+        arrow([p,y-2,j*3],[p,y-28,j*3],1.15,j<0?"uv":"glow");
+      }
+    }
+    rod([l-12,y,0],[r+12,y,0],3.25,"brass");
+    rod([x,y,0],[x,y+8+n*7,0],1.4,"steel");
+    for(let j=0;j<n;j++)rod([x,y+8+7*j,0],[x,y+14+7*j,0],17,"brass");
+    if(abs(force)>1e-6)arrow([x+23,y,12],[x+23,y-4.3*force,12],1.8,"sun");
+    k.slide("活動側框",[r,61,0],"width",[[170,61,0,170,58],[410,61,0,410,58]]);
+    k.slide("自由滑桿",[x,y,0],"slide",[[x,105,0,x,105],[x,161,0,x,161]]);
+    box([363,214,19],70,10,57,"steel");
+    for(let i=0;i<6-n;i++)rod([363,209-7*i,19],[363,203-7*i,19],17,"brass");
+    if(n<6)mark("備用砝碼",[363,209-7*(6-n),19],"add");
+    if(n)mark("已掛砝碼",[x,y+7+n*7,0],"remove");
+  });
+
+  solid("calorimetry-mixing",(k,[h,poured])=>{
+    const {box,rod,path,mark}=k;
+    k.view(-26,17,[232,117,0],423);
+    k.baseplate(235,215,397,164);
+    const start=76,end=394,j=start+(end-start)*h/200;
+    for(const x of [61,410]){
+      k.stand(x,36,-28,214);box([x,91,0],21,12,73,"slate");
+    }
+    box([235,54,0],325,66,71,"glass");
+    box([235,87,0],335,5,75,"steel");
+    if(!poured){
+      box([(start+j)/2,59,0],j-start,51,67,"red");
+      box([(j+end)/2,59,0],end-j,51,67,"water");
+    }
+    box([j,54,0],4,68,73,"chrome");box([j,20,0],17,9,28,"brass");
+    for(let i=0;i<=20;i++)box([76+i*15.9,76,37],1,i%5?9:16,1,"chalk");
+    for(const [x,r] of [[103,217],[370,253]]){
+      path([[x,87,0],[x,108,0],[r,108,0],[r,136,0]],6,"chrome");
+      if(poured&&(x<235?h>0:h<200))rod([r,136,0],[r,149,0],2,x<235?"red":"ray");
+    }
+    rod([104,108,-12],[104,108,14],11,"brass");
+    box([104,108,23],13,35,9,"mint",poured?PI/2:0);
+    beaker(k,235,210,0,62,77,poured?61:20);
+    rod([235,210,0],[235,215,0],64,"slate");
+    thermometer(k,280,193,19,81,(poured?20+h/5:20)/80);
+    k.slide("定量隔板",[j,20,15],"split",[[76,20,15,88,59],[394,20,15,392,59]]);
+    mark("分流閥",[104,108,25],"pour");
+    mark("混合杯",[203,172,53]);
+    mark("末溫計",[280,143,19]);
+  });
+
+  solid("u-tube-manometer",(k,[oil,p,rho])=>{
+    const {box,rod,path,hoop,mark}=k;
+    k.view(23,13,[237,125,0],416);
+    k.baseplate(234,215,400,137);
+    const d=(800*oil-p)/100,h=103+2*d,t=103-2*d;
+    const bend=sample(36,r=>[190-89*cos(PI*r),144+46*sin(PI*r),0]);
+    path([[101,26,0],...bend,[279,26,0]],19,"glass");
+    path([[101,h,0],...bend,[279,t,0]],15,"water");
+    for(const x of [101,279]){
+      hoop([x,26,0],19,2.3,"chrome",[0,1,0]);
+      k.stand(x,55,-40,214);rod([x,138,-40],[x,138,-18],4,"steel");
+      hoop([x,138,0],19,2.6,"copper",[0,1,0]);
+    }
+    if(oil){
+      rod([101,h-40,0],[101,h,0],15,"hot");
+      hoop([101,h,0],15,1,"brass",[0,1,0]);
+    }
+    box([190,119,-8],21,185,9,"steel");
+    for(let j=-6;j<=6;j++)box([188,103+j*10,-2],j%2?11:18,1,1,"rubber");
+    rod([85,103,21],[296,103,21],.65,"glow");
+    rod([279,20,0],[279,32,0],17,"rubber");
+    path([[279,20,0],[279,10,0],[374,10,0],[374,105,0]],4,"steel");
+    rod([374,106,0],[374,215,0],22,"slate");gauge(k,374,117,26,41,p/1200,"sun",12);
+    if(k.final){
+      const y=185-.15*(rho-400);
+      rod([56,46,0],[56,214,0],4,"chrome");
+      box([56,y,0],21,13,15,"brass");k.slide("油密度估值",[56,y,10],"estimate",[[56,185,10,120,216],[56,65,10,284,216]]);
+    }
+    mark("左管口",[101,26,0],!k.final?"oil":undefined);
+    k.slide("右管加壓器",[374-35*cos(PI*p/1200),117-35*sin(PI*p/1200),33],"press",sample(48,t=>[374-35*cos(t*PI),117-35*sin(t*PI),33,396,164-132*t]));
+    mark("等高參考線",[190,103,21]);
+  });
+
+  solid("metal-specific-heat",(k,[m,a,b,choice])=>{
+    const {box,rod,hoop,coil,mark}=k;
+    k.view(26,20,[234,126,0],411);
+    k.baseplate(232,211,409,181);
+    for(const [i,grams] of [100,m].entries()){
+      const on=i?b:a,x=125+214*i,h=.55*grams,delta=on?900/grams/(i?.9:.45):0;
+      rod([x,182,-9],[x,210,-9],78,"slate");
+      rod([x,174,-9],[x,182,-9],62,"ceramic");
+      rod([x,56,-9],[x,174,-9],57,"glass");
+      hoop([x,56,-9],57,2,"chrome",[0,1,0]);
+      rod([x,174,-9],[x,174-h,-9],38,i?"brass":"steel");
+      hoop([x,176-h,-9],38,1.8,choice===i+1?"glow":"dark",[0,1,0]);
+      coil([x,168,-9],[x,174-h,-9],42,4,2.5,on?"laser":"copper");
+      thermometer(k,x+15,153,-10,123,(delta+3)/27);
+      for(const dx of [-49,49])rod([x+dx,55,-9],[x+dx,175,-9],2,"chrome");
+      box([x,187,59],66,29,22,"dark");
+      rod([x,187,69],[x,187,on?74:79],11,on?"red":"brass");
+      mark(i?"加熱器 B":"加熱器 A",[x,187,75],"heat"+i);
+      if(i)k.slide("金屬樣本 B",[x,174-h,18],"grams",[[x,146.5,18,235,203],[x,64,18,355,203]]);
+      if(a&&b)mark(i?"選擇 B":"選擇 A",[x-27,154,18],"take"+i);
+    }
+  });
+
+  solid("heat-conduction",(k,[a,b,c,cursor,mask])=>{
+    const {box,ball,rod,hoop,arrow,mark}=k;
+    k.view(-17,17,[238,133,0],456);
+    k.baseplate(240,207,454,131);
+    for(const x of [43,437]){
+      box([x,147,0],39,119,67,"dark");
+      for(let i=0;i<5;i++)box([x,98+18*i,0],46,8,81,x<240?"red":"blue");
+    }
+    for(const [i,r] of [a,b,c].entries()){
+      const x=60+120*i;
+      rod([x,122,0],[x+120,122,0],22,["blue","brass","violet"][r-1]);
+      for(let j=0;j<r;j++)hoop([x+17+6*j,122,0],22,1.4,"steel",[1,0,0]);
+      box([x+60,178,0],19,56,48,"slate");hoop([x+60,122,0],24,4,"rubber",[1,0,0]);
+    }
+    for(let i=0;i<2;i++){
+      const x=180+120*i;
+      hoop([x,122,0],22,2,"chrome",[1,0,0]);
+      box([x,191,28],67,29,44,"dark");
+      for(const j of sides)arrow([x-j*18,188+j*6,52],[x+j*18,188+j*6,52],1.5,j<0?"ray":"sun");
+      ball([x,176,26],5,mask&(1<<i)?"glow":"steel");
+      mark(i?"右側換棒座":"左側換棒座",[x,190,52],"join"+i);
+    }
+    rod([44,69,-23],[436,69,-23],4,"steel");
+    for(const x of [44,436])rod([x,69,-23],[x,99,-23],4,"chrome");
+    const p=60+120*cursor;
+    rod([p,68,-26],[p,68,0],8,"brass");rod([p,68,0],[p,101,0],3,"chrome");
+    ball([p,99,0],4,"dark");gauge(k,p,50,2,28,cursor?[0,(60-10*a)/60,10*c/60][cursor]:1,"laser",6);
+    k.slide("接觸式溫度計",[p,62,11],"meter",[[60,62,11,60,96],[300,62,11,300,96]]);
+  });
+
+  solid("newton-cooling",(k,[T,m,q,h,t])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(-24,16,[237,123,0],432);
+    k.baseplate(236,215,423,183);
+    const x=!m?240:m===1?115:m===2?365:q===20||q===40?365:115;
+    for(const [i,p] of [115,365].entries()){
+      beaker(k,p,211,0,71,118,87);
+      rod([p,211,0],[p,214,0],72,"slate");
+      for(let j=0;j<4&&!i;j++){
+        const a=j*PI/2+.6;
+        box([p+42*cos(a),121,44*sin(a)],22,19,20,"haze",.15*j,.37*j);
+      }
+      k.stand(p,28,-80,214);
+      ball([p,28,-80],6,m&(1<<i)?"glow":"dark");
+      mark(i?"室溫浴槽":"冰水浴槽",[p,102,60],"bath"+i);
+    }
+    rod([84,31,-79],[395,31,-79],5,"chrome");
+    rod([x,31,-79],[x,31,0],6,"brass");
+    const y=m?153:95;
+    rod([x,31,0],[x,y,0],2,"steel");
+    rod([x,y-22,0],[x,y+23,0],21,T>50?"red":T>20?"hot":"blue");
+    hoop([x,y+17,0],21,2,"chrome",[0,1,0]);
+    thermometer(k,x+12,y,0,77,T/86);
+    box([240,178,45],76,72,42,"dark");
+    gauge(k,240,173,68,28,h===1?.25:.75,"sun",4);
+    for(let j=0;j<t;j++)ball([217+15*j,208,68],3,"glow");
+    k.slide("停留計時器",[240-22*cos(PI*(h/2-.25)),173-22*sin(PI*(h/2-.25)),73],"duration",sample(16,t=>[240-22*cos(PI*(.25+.5*t)),173-22*sin(PI*(.25+.5*t)),73,175+130*t,211]));
+    mark("轉移樣本",[x,y,19],"replace");
+  });
+
+  solid("four-stroke-engine",(k,[ratio,t,i,s,o,test])=>{
+    const {box,beam,rod,path,hoop,arrow,mark}=k;
+    k.view(14,12,[235,115,0],479);
+    const a=rad(t),cam=t/ratio,j=k.final?Math.floor(cam/90)%4:0;
+    const px=118+30*sin(a),py=192-30*cos(a),h=py-sqrt(82**2-(px-118)**2)-9;
+    const inlet=k.final?i===j:t<180,outlet=k.final&&o===j,spark=k.final&&s===j&&cam%90===0;
+    k.baseplate(235,230,448,146);
+    for(const side of sides){
+      box([118+79*side,133,0],13,188,33,"slate");
+      rod([118+79*side,192,-20],[118+79*side,192,21],11,"steel");
+    }
+    rod([118,42,0],[118,146,0],70,"glass");
+    for(const y of [42,147])hoop([118,y,0],70,3,"steel",[0,1,0]);
+    rod([118,31,0],[118,42,0],73,"slate");
+    rod([118,h,0],[118,h+15,0],65,"steel");
+    for(const y of [h+4,h+11])hoop([118,y,0],65,2,"dark",[0,1,0]);
+    rod([118,44,0],[118,h-1,0],63,spark?"laser":j===3?"smoke":"haze");
+    for(const [q,on] of [inlet,outlet].entries()){
+      const side=q?1:-1,x=118+43*side,y=43+11*on;
+      rod([x,12+10*on,0],[x,y,0],4,"steel");
+      rod([x,y,0],[x,y+4,0],13,on?"mint":"brass");
+      rod([x,9+11*on,0],[x,14+11*on,0],10,"steel");
+      path([[x,43,-5],[x,25,-5],[x+56*side,25,-5]],8,q?"copper":"blue");
+      if(on)arrow([x-23,14,15],[x+23,14,15],1.9,q?"sun":"ray");
+    }
+    rod([118,10,0],[118,47,0],8,"ceramic");
+    for(let i=0;i<4;i++)hoop([118,14+i*6,0],9,1.1,"steel",[0,1,0]);
+    if(spark)path([[118,47,0],[114,52,0],[122,54,0],[115,64,0]],2.7,"sun");
+    rod([118,192,-52],[118,192,59],7,"dark");
+    rod([118,192,17],[px,py,17],9,"copper");
+    beam([px,py,28],[118,h+9,28],10,11,"steel");
+    rod([px,py,12],[px,py,39],7,"brass");hoop([118,192,-18],30,5,"brass");
+    rod([px,py,-18],[118,192,-18],4,"steel");
+    box([348,122,-20],237,206,20,"slate");box([348,225,-20],241,10,89,"dark");
+    if(!k.final){
+      const r=16*ratio,f=Math.asin((r-16)/111);
+      for(const [x,radius,angle] of [[270,16,a],[381,r,rad(cam)]]){
+        rod([x,103,-10],[x,103,8],radius,"steel");
+        rod([x,103,8],[x,103,12],.78*radius,"dark");
+        for(let j=0;j<radius;j++){
+          const u=angle+tau*j/radius;
+          box([x+radius*sin(u),103-radius*cos(u),2],3,6,14,"chrome",u);
+        }
+        rod([x,103,14],[x+radius*sin(angle),103-radius*cos(angle),14],2.6,"sun");
+        rod([x,103,-10],[x,103,18],4,"brass");
+      }
+      for(const j of sides)rod([270-16*sin(f),103+j*16*cos(f),5],[381-r*sin(f),103+j*r*cos(f),5],3,"rubber");
+      rod([266,193,6],[428,193,6],4,"chrome");
+      for(const x of [266,347,428])box([x,179,0],5,9,4,"chalk");
+      const x=266+81*(ratio-1);
+      box([x,193,6],19,19,14,"brass");
+      k.slide("凸輪軸鏈輪",[x,193,13],"gear",[[266,193,13,266,193],[428,193,13,428,193]]);
+      k.slide("手轉曲柄銷",[px,py,39],"crank",sample(24,q=>{
+        const x=118+30*sin(PI*q),y=192-30*cos(PI*q);
+        return [x,y,39,x,y];
+      }));
+      mark("凸輪軸",[381,103,18]);
+    }else{
+      // The keyways are shown unrolled. Each cam is keyed a quarter turn
+      // from its neighbour on this ideal, zero-overlap training engine.
+      const labels=["進氣凸輪","點火觸點","排氣凸輪"];
+      [i,s,o].forEach((pos,m)=>{
+        const x=301+49*pos,y=64+55*m,mat=["blue","red","brass"][m];
+        rod([255,y,-10],[255,y,14],15,"steel");
+        const phi=rad(cam-pos*90);
+        rod([255,y,7],[255+15*sin(phi),y-15*cos(phi),7],9,mat);
+        rod([301,y,3],[448,y,3],3,"chrome");
+        for(let j=0;j<4;j++)box([301+j*49,y-15,1],5,8,5,test===j?"laser":"chalk");
+        box([x,y,8],m===1?15:30,19,14,mat);
+        k.slide(labels[m],[x,y,15],["in","spark","out"][m],[[301,y,15,301,y],[448,y,15,448,y]]);
+      });
+      rod([291,210,5],[448,210,5],3,"chrome");
+      const x=291+157*t/720;
+      box([x,210,9],12,14,9,"mint");
+      k.slide("預看凸輪角",[x,210,14],"inspect",[[291,210,14,291,220],[448,210,14,448,220]]);
+      mark("試轉兩圈",[px,py,39],"run");
+    }
+  });
+
+  solid("brownian-diffusion",(k,[dx,dy,pick,r,to=-1,stride=1])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(-13,15,[246,124,0],438);
+    // The same 0.5 s samples as the enlarged, registered microscope view.
+    const data=[
+      [[0,0],[-.5,.4],[-.3,.9],[-1,1.1],[-1.9,1.4],[-.5,2.2],[.3,2.6],[.6,2.2],[0,2]],
+      [[0,0],[-.9,.2],[-1.2,-.7],[-.5,-1.4],[-1,-2.2],[-1.9,-2.1],[-2.2,-1.1],[-1.8,-.6],[-1,-1]],
+      [[0,0],[.4,-.4],[1.2,-.2],[1.7,-1.1],[.8,-1.7],[1.2,-2.4],[.5,-2.2],[.3,-1.3],[1,-1]],
+      [[0,0],[.4,.6],[.3,1.2],[1.2,.8],[1.5,1.2],[2.2,.3],[2.8,.9],[2,1.2],[2,2]]
+    ];
+    box([113,205,0],131,20,151,"slate");
+    rod([77,193,-28],[77,36,-28],13,"dark");
+    box([104,42,-23],79,19,56,"steel");
+    rod([135,30,-5],[135,90,-5],20,"ceramic");
+    rod([135,6,-5],[135,30,-5],14,"dark");
+    rod([135,87,-5],[135,108,-5],15,"brass",7);
+    rod([77,77,-37],[77,77,7],18,"steel");
+    rod([77,77,7],[77,77,17],14,"blue");
+    box([125,133,-7],102,9,72,"dark");
+    box([135,127,-5],78,4,31,"glass");
+    ball([135,124,-5],8,"water",2.5,8);
+    rod([135,165,-5],[135,191,-5],19,"steel");rod([135,161,-5],[135,166,-5],14,"sun");
+    path([[135,127,4],[184,127,32],[219,167,57]],.75,"haze");
+    const p=(u,v,h=0)=>k.final?[310+20*u,115-20*v,h]:[245+26*u,141-26*v,h];
+    box([310,115,-7],215,209,12,"dark");
+    box([310,115,1],204,197,5,"glass");
+    if(k.final){
+      for(let i=-4;i<=4;i++){
+        rod(p(-5,i,4),p(5,i,4),.6,i?"slate":"steel");
+        rod(p(i,-4.8,4),p(i,4.8,4),.6,i?"slate":"steel");
+      }
+    }else{
+      for(let i=-1;i<=6;i++)rod(p(i,-2,4),p(i,4,4),.6,i?"slate":"steel");
+      for(let i=-2;i<=4;i++)rod(p(-1,i,4),p(6,i,4),.6,i?"slate":"steel");
+      data.push(Array.from({length:9},()=>[0,0]));
+    }
+    for(const x of [230,390])rod([x,218,-5],[x,226,-5],19,"steel");
+    for(const [i,pts] of data.entries()){
+      const c=["glow","ray","uv","sun","laser"][i],sel=i===pick;
+      const q=pts.map(([x,y],j)=>k.final?p(x,y,7):p(x+3*j/8,y+j/8,7)),end=q.at(-1);
+      const kept=k.final?q.filter((_,j)=>j%stride===0):q;
+      if(k.final&&stride>1)path(q,.65,"slate");
+      path(kept,sel?1.7:1.1,c);
+      for(const h of kept.slice(1,-1))ball(h,1.9,c);
+      ball(end,5.2,c);
+      if(k.final){
+        if(sel)hoop(end,9,1.4,"chrome");
+        if(i===to)rod(p(0,0,8),end,1.6,"chalk");
+        k.pad("粒子 "+"ABCD"[i],end,"bead"+i,plateMap(90,52,202,164,(x,y)=>p((x-135)/22,(119-y)/22,7)));
+      }
+    }
+    hoop(p(0,0,8),5,1.2,"chalk");
+    if(k.final){
+      hoop(p(0,0,11),20*r,1.3,"chalk");
+      hoop([77,77,19],16,1.8,"chrome");
+      const fine=stride===1;
+      rod([77,77,20],[fine?70:85,66,20],2,"sun");
+      box([438,121,0],32,190,15,"dark");
+      rod([438,41,9],[438,201,9],3,"steel");
+      for(let j=0;j<9;j++)box([449,41+20*j,10],j%2?5:10,2,2,"chrome");
+      box([438,221-40*r,11],25,12,14,"brass");
+      k.slide("預測量圈",[438,221-40*r,15],"radius",[[438,41,15,445,41],[438,201,15,445,201]]);
+      mark("取樣時鐘",[77,77,22],"sample");
+    }else{
+      k.arrow(p(0,0,9),p(dx,dy,9),1.6,"chalk");
+      // An inset gives the corrected track as well as its maximum excursion.
+      rod([157,165,37],[157,165,59],31,"slate");
+      rod([157,165,59],[157,165,61],28,"dark");
+      hoop([157,165,61],29,1.5,"chrome");
+      rod([132,165,62],[182,165,62],.65,"steel");
+      rod([157,140,62],[157,190,62],.65,"steel");
+      if(pick>=0){
+        const c=["glow","ray","uv","sun","laser"][pick];
+        const corrected=data[pick].map(([x,y],j)=>[157+10*(x+(3-dx)*j/8),165-10*(y+(1-dy)*j/8),64]);
+        path(corrected,1.2,c);for(const pt of corrected)ball(pt,1.5,c);
+      }
+      mark("扣除漂移",[157,165,61]);
+      k.pad("漂移向量",p(dx,dy,11),"stage",plateMap(21,25,238,211,(x,y)=>p((x-52)/31,(149-y)/31,11)));
+      mark("載玻片",[135,127,0]);
+    }
+  });
+
+  solid("wave-types",(k,s)=>{
+    const {ball,beam,rod,path,arrow,mark}=k;
+    k.view(-24,19,[238,136,1],463);
+    k.baseplate(238,204,454,172);
+    for(const j of sides){
+      const x=j<0?25:450;
+      rod([x,54,-42],[x,204,-42],6,"steel");
+      rod([x,131,40],[x,204,40],6,"steel");
+      beam([x,54,-42],[x,131,40],7,7,"slate");
+    }
+    const old=[1,0,-1,0];
+    for(const [i,values] of [old,s.slice(0,4)].entries()){
+      const y=i?136:68,z=i?40:-42;
+      const points=values.map((v,j)=>[107+86*j,y-32*v,z]);
+      path([[25,y,z],...points,[450,y,z]],2.4,i?"mint":"blue");
+      points.forEach(([x,h],j)=>{
+        rod([x,y-41,z],[x,202,z],1.45,"steel");
+        for(let t=-2;t<=2;t++)rod([x-4,y+16*t,z],[x+4,y+16*t,z],.85,"chrome");
+        rod([x,196,z],[x,204,z],8,"dark");
+        ball([x,h,z],7,i?(j<s[4]?"sun":s[4]===-1-j?"laser":"glow"):"ray");
+        if(i&&!k.final&&j<2)k.slide(j?"第二繩結":"第一繩結",[x,h,z],"k"+j,[[x,y-32,z,x,121],[x,y+32,z,x,205]]);
+      });
+    }
+    arrow([188,23,-44],[k.final?231:274,23,-44],2.8,"sun");
+    if(k.won)path([[64,136,42],...old.map((v,j)=>[150+j*86,136-32*v,42]),[450,136,42]],1.65,"sun");
+    mark("原波峰",[107,36,-42]);
+    if(k.final)k.pad("新波形起點",[25,136,40],"draw",plateMap(21,92,451,232,(x,y)=>[25+(x-21)*425/430,136+(y-163)*32/42,40]));
+  });
+
+  solid("superposition",(k,[t,a,f])=>{
+    const {box,ball,rod,path,arrow,mark}=k;
+    k.view(22,18,[234,121,0],451);
+    k.baseplate(233,209,449,174);
+    const left=95+40*t,right=375-40*t;
+    const impulse=(q,p)=>max(0,1-abs(q-p)/24)-.6*max(0,1-abs(q-p-37)/20);
+    const sum=q=>2*impulse(q,left)+a*impulse(q,right);
+    for(const [x,v] of [[52,2],[448,a]]){
+      box([x,160,0],39,94,50,"slate");
+      rod([x,68,0],[x,159,0],4,"chrome");
+      box([x,114-12*v,0],32,14,27,x===52?"blue":"brass");
+      rod([x,115,-16],[x,115,16],10,"steel");
+    }
+    path(sample(198,r=>{const q=52+396*r;return [q,115-12*sum(q),0]}),2.4,"glow");
+    for(const [x,c,sign] of [[left,"ray",1],[right,"sun",-1]]){
+      if(!f)arrow([x-21*sign,49,0],[x+21*sign,49,0],2.1,c);
+      const A=sign===1?2:a;
+      path(sample(32,r=>[x+81*r-24,115-12*A*impulse(x+81*r-24,x),-31*sign]),1.1,c);
+    }
+    k.stand(237,27,-57,208);
+    rod([237,28,-57],[237,28,1],4,"chrome");
+    box([237,26,0],63,33,40,"slate");rod([237,43,0],[237,58,0],13,"dark");rod([237,58,0],[237,60,0],10,"water");
+    ball([259,27,21],4,f?"laser":"steel");
+    box([237,193,47],284,28,42,"dark");
+    for(let j=0;j<=12;j++)box([117+20*j,186,69],2,j%2?5:10,3,"ceramic");
+    box([117+40*t,197,70],9,13,9,"mint");
+    k.slide("第二脈衝發射頭",[448,114-12*a,13],"source",[3,-3].map(d=>[448,114-12*d,13,26,96-16*d]));
+    k.slide("曝光定時器",[117+40*t,197,75],"clock",[[117,197,75,85,212],[357,197,75,385,212]]);
+    mark("同步相機",[237,31,20],"snap");
+  });
+
+  solid("standing-wave",(k,[m,a,b,a3,a4,b3,b4])=>{
+    const {box,ball,rod,path,mark,slide}=k;
+    k.view(-10,9,[240,127,1],466);
+    k.baseplate(240,205,449,139);
+    // The two optical heads run on opposite rails and can scan the same
+    // location without colliding or determining the string's boundary.
+    for(const x of [35,445]){
+      box([x,115,-4],26,177,47,"slate");
+      box([x,115,20],18,166,4,"dark");
+      rod([x,102,-22],[x,102,23],11,"chrome");
+      const end=x===35?48:432;
+      rod([x,102,0],[end,102,0],5,"brass");
+      for(const y of [29,175])rod([x,y,17],[x,y,25],8,"steel");
+    }
+    const lift=j=>Math.sin(m*PI*j/24);
+    for(let n=0;n<m;n++)for(const sign of sides){
+      path(sample(36,t=>{
+        const u=(n+t)/m;
+        return [48+384*u,102-44*sign*lift(24*u),0];
+      }),sign===1?2.1:1.25,sign===1?"glow":"haze");
+    }
+    rod([48,102,0],[432,102,0],.7,"smoke");
+    for(const [i,j] of [a,b].entries()){
+      const x=48+16*j,y=i?175:29,d=i?-1:1,beam=i?"sun":"ray",shade=i?"brass":"blue";
+      box([240,y,-5],390,15,14,"dark");
+      rod([36,y,10],[444,y,10],3.6,"chrome");
+      for(let t=0;t<=24;t++)box([48+16*t,y-5*d,3],1.7,t%2?3:t%6?6:9,1,"chalk");
+      box([x,y,5],24,22,29,"slate");
+      box([x,y,21],21,15,4,shade);
+      rod([x,y+8*d,0],[x,y+18*d,0],7,"dark",4);
+      rod([x,y+18*d,0],[x,y+20*d,0],4,beam);
+      const h=102-44*lift(j);
+      rod([x,y+20*d,0],[x,h,0],.95,beam);ball([x,h,0],3,beam);
+      // A folded service loop supplies each sensor from the near post.
+      const q=i?442:38;
+      path([[q,y,-15],[q,y-7*d,-27],[x,y-7*d,-27],[x,y,-8]],1.7,shade);
+      slide(i?"探頭 B":"探頭 A",[x,y,23],i?"probeB":"probeA",
+        [64,416].map(p=>[p,y,23,p,i?145:22]));
+    }
+    // Two detents select the third and fourth harmonics. A bank of live
+    // meters becomes a two-frequency memory during the second measurement.
+    box([89,183,43],84,43,39,"slate");
+    rod([75,183,62],[75,183,67],15,"brass");
+    rod([75,183,67],[75,183,72],12,"dark");
+    rod([75,183,73],[75+(m===3?-7:7),176,73],2,"chalk");
+    for(const i of [0,1])ball([108,175+16*i,64],4,i===m-3?"glow":"steel");
+    mark("頻率鈕",[75,183,72],"tone");
+    box([276,183,43],250,43,39,"slate");
+    box([256,183,63],185,36,3,"rubber");
+    for(const [i,row] of [[a3,a4],[b3,b4]].entries())for(let z=0;z<2;z++){
+      const x=172+z*89,y=175+15*i;
+      const v=k.final?row[z]:z===m-3?abs(lift(i?b:a)):-1;
+      const color=i?"sun":"ray";
+      box([x+40,y,65],64,6,1,"slate");
+      ball([x,y,66],3,v<0?"dark":color);
+      if(v>1e-7)box([x+8+32*v,y,66],64*v,6,1.4,color);
+    }
+    rod([374,183,62],[374,183,67],15,"dark");
+    rod([374,183,67],[374,183,72],11,k.tools.get("capture")?.apply?"mint":"steel");
+    if(k.final)mark("取樣鍵",[374,183,72],"capture");
+  });
+
+  solid("doppler",(k,[x,...p])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(19,17,[230,121,0],450);
+    box([231,209,0],428,16,108,"slate");
+    for(const z of [-19,19])rod([25,198,z],[428,198,z],3,"chrome");
+    const point=v=>185+.45*v,u=point(x);
+    // Match the measuring view's dotted 100 m reference. Only the solid
+    // expanding fronts correspond to previously recorded sound pulses.
+    if(p.length===1)for(let j=0;j<30;j++){
+      const a=tau*j/30;
+      ball([point(0)+45*cos(a),113+45*sin(a),0],1.9,"ray");
+    }
+    if(p.length===1)mark("100 m 參考圈",[point(0)-45,113,0]);
+    box([227.75,201,38],389,7,27,"ceramic");
+    for(let i=-32;i<=51;i++)box([point(10*i),197,46],i%5?1:1.7,1,i%5?7:12,"slate");
+    box([u,179,0],48,18,44,"hot");
+    for(const j of sides)for(const z of [-19,19])wheel(k,u+16*j,189,z,8);
+    rod([u,175,0],[u,116,0],4,"steel");
+    rod([u-23,113,0],[u-4,113,0],12,"dark");
+    rod([u-5,113,0],[u+18,113,0],9,"brass",24);
+    rod([u+18,113,0],[u+19,113,0],21,"dark");
+    hoop([u+18,113,0],23,2,"chrome",[1,0,0]);
+    ball([u+19,113,0],6,"hot");
+    for(const [j,v] of p.entries()){
+      const r=45*(p.length-1-j),h=point(v);
+      if(r){
+        hoop([h,113,0],r,1.9,j?"glow":"ray");
+        for(const side of sides)path(sample(64,t=>[h+r*cos(tau*t),113+.34*r*sin(tau*t),side*.94*r*sin(tau*t)]),.9,"haze");
+        ball([h+r,113,0],4,"sun");
+      }
+      box([h,196,38],5,5,19,["blue","mint","brass"][j]);
+    }
+    k.stand(390,105,0,198);
+    rod([378,113,0],[404,113,0],12,"dark");ball([378,113,0],12,"steel",11,11);
+    for(let j=0;j<3;j++)hoop([380+5*j,113,0],12,1,"slate",[1,0,0]);
+    k.slide("移動音源車",[u,176,0],"source",[[-10,210],[170,444]].map(([d,x])=>[point(d),176,0,x,214]));
+    mark("發聲喇叭",[u+16,113,0],"pulse");
+    mark("接收麥克風",[378,113,0]);
+    if(p.length>1||x!==0)mark("發波起點",[point(0),197,38],"restart");
+  });
+
+  solid("beats",(k,[a,b,logged,f])=>{
+    const {box,ball,rod,path,mark}=k;
+    k.view(-21,16,[244,119,0],431);
+    k.baseplate(241,218,435,151);
+    for(const [i,x] of [81,174].entries()){
+      box([x,188,0],81,58,104,"wood");
+      box([x,188,53],62,41,2,"rubber");
+      rod([x,125,0],[x,159,0],6,"steel");
+      path([[x-17,29,0],[x-17,111,0],...sample(20,t=>[x-17*cos(PI*t),111+17*sin(PI*t),0]),[x+17,29,0]],5,"chrome");
+      if(!i){
+        const y=40+10*(f-436);
+        rod([x+17,y-8,0],[x+17,y+8,0],10,"brass");rod([x+17,y,6],[x+17,y,15],4,"dark");
+        k.slide("音叉調節套",[x+17,y,12],"tune",[[98,40,12,83,207],[98,90,12,383,207]]);
+      }
+    }
+    box([334,144,-4],214,145,87,"slate");
+    box([334,137,41],202,112,5,"rubber");
+    for(const j of sides)path(sample(100,t=>[244+180*t,135+39*j*abs(cos(PI*(440-f)*(t-.125))),46]),1.4,"glow");
+    for(const [i,t] of [a,b].entries()){
+      const x=244+180*t/16;
+      rod([x,86,48],[x,190,48],1.25,i?"glow":"sun");box([x,190,50],8,12,10,i?"mint":"brass");
+      k.slide(i?"後峰標記":"前峰標記",[x,190,51],i?"b":"a",(i?[5,16]:[0,3]).map(d=>[244+180*d/16,190,51,30+25*d,142]));
+    }
+    ball([335,206,42],6,logged?"glow":"rubber");mark("拍週期記錄器",[335,206,44],"log");
+  });
+
+  solid("resonance-tube",(k,[closed,n,bits,slot,struck])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(-24,16,[237,117,0],452);
+    k.baseplate(237,202,452,139);
+    const match=n%2===closed,x=55+27.5*slot;
+    for(const p of [87,351]){
+      box([p,166,0],31,72,43,"slate");
+      hoop([p,104,0],47,4,"chrome",[1,0,0]);
+    }
+    rod([55,104,0],[385,104,0],45,"glass");
+    for(const p of [55,385])hoop([p,104,0],45,2.2,"steel",[1,0,0]);
+    if(match)for(const j of sides)path(sample(92,t=>[55+330*t,104+31*j*cos(PI*n*t/2),0]),1.7,j===1?"glow":"haze");
+    const y=closed?104:47;
+    if(closed)rod([385,104,0],[399,104,0],47,"brass");
+    else rod([414,y,-30],[427,y,-30],39,"brass");
+    rod([421,29,-44],[421,202,-44],4,"steel");
+    rod([421,y,-44],[391,y,0],3,"chrome");
+    rod([55,184,43],[385,184,43],4,"chrome");
+    box([x,184,43],23,18,23,"blue");
+    path([[x,179,43],[x,151,43],[x,104,0]],2,"steel");
+    ball([x,104,0],5.5,struck?"sun":"hot");
+    for(const j of sides)rod([30,122-23*n,j*12],[30,130,j*12],4,"chrome");
+    rod([30,130,-12],[30,130,12],5,"steel");rod([30,130,0],[30,201,0],4,"slate");
+    for(let i=0;i<2;i++)ball([419,186-14*i,-44],6,bits&(1<<i)?"glow":"rubber");
+    k.slide("壓力探頭",[x,104,0],"sensor",[[55,104,0,40,184],[385,104,0,400,184]]);
+    mark("活動端蓋",closed?[396,104,0]:[421,y,-30],"cap");
+    mark("試音叉",[30,122-23*n,9],"strike");
+    if(k.final)mark("音源座",[30,179,0],"pitch");
+  });
+
+  solid("reflection-boundary",(k,[a,b,h,count,first,incident])=>{
+    const {box,ball,rod,path,hoop,arrow,mark}=k;
+    k.view(23,14,[234,127,0],420);
+    k.baseplate(238,202,422,112);
+    for(const [i,fixed] of [a,b].entries()){
+      const x=i?420:60;
+      k.stand(x,37,0,201);rod([x,26,0],[x,41,0],9,"dark");
+      if(fixed){
+        box([x,114,0],25,27,23,"red");rod([x,114,9],[x,114,21],6,"brass");
+        box([x,114,23],25,5,6,"chrome");
+      }else{
+        hoop([x,114,0],8,3,"chrome",[0,1,0]);ball([x,114,7],3,"mint");
+      }
+      mark(fixed?"固定位移夾":"自由滑環",[x,114,15],i?"right":"left");
+    }
+    const x=count%2?315:165;
+    path(sample(130,t=>[60+360*t,114-h*49*Math.exp(-(((60+360*t-x)/29)**2)),0]),2.6,"glow");
+    const y=h>0?38:85;
+    arrow([x,y,1],[x+(count%2?-63:63),y,1],2,"sun");
+    box([240,184,29],111,33,39,"slate");
+    // The centre trace retains the endpoint displacement at the previous
+    // impact even after a student switches the clamp for the next one.
+    box([240,184,49],9,27,2,"dark");
+    if(count)ball([240,184-5*(incident+h),52],3.6,incident+h?"sun":"glow");
+    for(const [i,v] of [first,count>=2?h:0].entries()){
+      const p=216+48*i;
+      rod([p,184,47],[p,184,51],11,"rubber");
+      if(v)arrow([p,184+7*v,53],[p,184-7*v,53],1.7,v>0?"ray":"sun");
+    }
+    mark("脈衝峰谷",[x,114-h*49,0],"go");
+    mark("反射紀錄燈",[240,198,50],"new");
+  });
+
+  solid("sound-intensity",(k,[a,b,mute,recorded])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(0,19,[240,136,0],500);
+    box([240,205,0],500,16,151,"slate");
+    for(const z of [-38,38])rod([13,196,z],[467,196,z],3,"chrome");
+    for(let i=-6;i<=6;i++)box([240+34*i,196,59],2,2,15,"steel");
+    for(const [i,d] of [a,b].entries()){
+      // Keep the acoustic centres on the calibrated rail. Recess both
+      // cabinets behind the drivers to clear the microphone even at 1 m.
+      const j=i?1:-1,x=240+j*34*d,on=mute!==i+1,c=i?"mint":"hot";
+      const yaw=-j*PI/5,pos=(u,y,z)=>[x+u*cos(yaw)+z*sin(yaw),y,z*cos(yaw)-u*sin(yaw)];
+      const axis=[sin(yaw),0,cos(yaw)];
+      box([x+j*8,188,0],43,11,99,"dark");
+      box([x,188,47],25,10,6,c);
+      box(pos(0,122,-20),53,119,36,"rubber",0,yaw);
+      box(pos(0,122,-2),49,112,4,"slate",0,yaw);
+      for(const [y,r] of [[90,11],[144,21]]){
+        rod(pos(0,y,0),pos(0,y,4),r,"dark");
+        hoop(pos(0,y,4),r-2,2,on?c:"smoke",axis);
+        ball(pos(0,y,4),.4*r,"steel");
+      }
+      const light=pos(j*16,76,1);
+      ball(light,5,on?"glow":"laser");
+      k.slide(i?"右音箱滑座":"左音箱滑座",[x,188,50],i?"right":"left",[1,6].map(d=>[240+j*34*d,188,50,240+j*30*d,162]));
+      mark(i?"右側靜音":"左側靜音",light,"mute"+i);
+    }
+    rod([240,196,0],[240,125,0],3,"brass");
+    rod([240,125,0],[240,95,0],7,"slate");
+    ball([240,90,0],9,"chrome",14,9);
+    for(let i=0;i<4;i++)hoop([240,84+4*i,0],8.5,.9,"dark",[0,1,0]);
+    box([240,182,46],29,24,28,"dark");
+    for(let j=0;j<2;j++)ball([233+14*j,182,61],4,recorded&(1<<j)?"glow":"rubber");
+  });
+
+  solid("air-column-resonance",(k,[length,scanned,markAt])=>{
+    const {box,rod,path,hoop,mark}=k;
+    k.view(22,12,[230,122,0],343);
+    k.baseplate(228,219,321,134);
+    const y=l=>43+2.2*l,response=l=>1/(1+38*cos(PI*l/40)**2),r=response(length);
+    k.stand(102,33,-20,218);
+    rod([102,48,-20],[153,48,-20],3.6,"steel");
+    rod([179,43,0],[179,206,0],34,"glass");
+    rod([179,y(length),0],[179,206,0],32,"water");
+    for(const h of [43,206])hoop([179,h,0],34,2.5,"chrome",[0,1,0]);
+    box([179,212,0],78,10,81,"slate");
+    box([129,125,0],15,168,6,"steel");
+    for(let i=0;i<=14;i++)box([132,y(i*5),4],i%2?7:12,1,1,"slate");
+    if(markAt)hoop([179,y(markAt),0],35,1.65,"sun",[0,1,0]);
+    if(k.final&&scanned>60)hoop([179,y(60),0],35,1.75,"glow",[0,1,0]);
+    path([[155,6,0],[155,23,0],[165,29,0],[193,29,0],[203,23,0],[203,6,0]],3.6,"brass");
+    rod([179,29,0],[179,37,0],3,"chrome");
+    rod([102,28,-20],[179,28,-6],3,"slate");
+    path(sample(60,t=>[179+25*r*sin(PI*t*length/40),y(length*(1-t)),0]),1.9,"glow");
+    path([[179,201,0],[243,201,0],[243,146,0],[289,146,0]],5,"chrome");
+    rod([244,39,19],[244,204,19],3,"steel");
+    box([244,y(length),19],24,12,25,"blue");
+    box([314,143,0],87,147,67,"slate");
+    gauge(k,314,113,37,34,r,"sun");
+    // Record only the scanned part of the response. The second marker
+    // requires evidence on both sides of the local maximum.
+    box([314,175,36],79,41,5,"dark");
+    const trace=l=>[278+l,189-30*response(l),40];
+    if(scanned>4)path(sample(2*(scanned-4),t=>trace(4+t*(scanned-4))),1.3,"glow");
+    if(markAt)rod([278+markAt,157,41],[278+markAt,191,41],.8,"brass");
+    if(k.final&&scanned>60)rod([338,157,41],[338,191,41],.8,"mint");
+    k.ball(trace(length),2.8,"sun");
+    k.slide("管內水面",[179,y(length),29],"valve",[4,72].map(l=>[179,y(l),29,154,40+2.2*l]));
+    mark("音叉",[155,14,0]);
+    mark("響度表",[314,112,41],k.final?undefined:"mark");
+    if(markAt)mark("第一次共鳴刻線",[179,y(markAt),33]);
+  });
+
+  solid("string-wave-speed",(k,[a,fired,d,time])=>{
+    const {box,ball,rod,path,mark}=k;
+    k.view(-20,17,[238,127,1],470);
+    k.baseplate(238,217,451,187);
+    const elapsed=k.final?time:30;
+    for(const [i,force] of [a,13-a].entries()){
+      const z=i?41:-41,end=35+204*(i?1.5:1),x=end+20,y=i?104:68;
+      const distance=k.final?i?1.5:1:i?d/10:.9,gate=35+204*distance;
+      box([35,(215+y)/2,z],17,215-y,34,"dark");rod([35,y,z-12],[35,y,z+12],6,"brass");
+      const ms=100*distance/sqrt(force),pulse=35+204*elapsed*sqrt(force)/100;
+      path(sample(90,t=>{
+        const q=35+(x-35)*t;
+        return [q,y-(fired&&pulse<x?20:0)*Math.exp(-(((q-pulse)/12)**2)),z];
+      }),1.8,"glow");
+      k.stand(x,y+12,z-14,215);wheel(k,x,y+12,z,12,"slate");
+      path([[x,y,z],...sample(10,t=>[x+12*sin(PI*t/2),y+12-12*cos(PI*t/2),z]),[x+12,y+45,z]],1.4,"chalk");
+      for(let j=0;j<force;j++)rod([x+12,y+41+j*4,z],[x+12,y+44.5+j*4,z],15,i?"brass":"steel");
+      rod([x+12,y+44+4*force,z],[x+12,y+47+4*force,z],16,"dark");
+      for(const s of sides)box([gate,y-4,z+s*11],9,39,5,"slate");
+      box([gate,y+14,z],16,8,30,"steel");
+      ball([gate,y-19,z+14],4,!fired?"rubber":abs(ms-elapsed)<.01?"glow":ms>elapsed?"sun":"laser");
+      if(!k.final&&i){
+        rod([96.2,y+15,z],[341,y+15,z],3,"chrome");
+        for(let j=3;j<=15;j++)box([35+20.4*j,y+15,z+4],2,6,2,"chalk");
+        k.slide("下弦光閘",[gate,y-16,z+14],"finder",[[96.2,y-16,z+14,96.2,115],[341,y-16,z+14,341,115]]);
+      }else mark(i?"長弦終點":"短弦光閘",[gate,y-19,z+14]);
+    }
+    path([[35,68,-41],[35,118,-41],[35,118,41],[35,104,41]],4,"steel");
+    box([35,118,2],23,26,25,"mint");mark("同步撥片",[35,118,2],"pluck");
+    if(k.final){
+      box([186,175,35],93,79,60,"slate");gauge(k,186,171,69,31,(time-25)/50,"sun",10);
+      k.slide("雙閘計時盤",[186-25*cos(PI*(time-25)/50),171-25*sin(PI*(time-25)/50),76],"gate",sample(40,t=>[186-25*cos(t*PI),171-25*sin(t*PI),76,75+260*t,217]));
+      box([437,132,4],42,164,33,"slate");
+      for(let j=0;j<13;j++)box([437,63+11*j,24],28,8,5,j<a?"blue":"brass");
+      box([437,57+11*a,30],39,7,12,"mint");
+      k.slide("掛碼分配桿",[437,57+11*a,36],"split",[[437,68,36,442,33],[437,189,36,442,154]]);
+    }
+  });
+
+  solid("sound-properties",(k,s)=>{
+    const {box,ball,rod,path,mark}=k;
+    k.view(20,22,[236,135,0],424);
+    const goal=k.final?[-3,4,0]:[0,0,5];
+    const signal=(g,t)=>g.reduce((a,h,i)=>a+.1*h*sin(t*tau*(i+2)),sin(t*tau));
+    box([231,206,0],395,18,172,"wood");
+    box([151,129,-15],217,148,95,"slate");
+    box([151,124,35],199,121,6,"rubber");
+    for(const j of [0,1,2,3,4])rod([63+44*j,70,38],[63+44*j,181,38],.7,"dark");
+    for(const [i,levels] of [goal,s].entries()){
+      path(sample(110,t=>[63+176*t,110-19*signal(levels,t),39+i*2]),i?1.45:2.5,i?"glow":"sun");
+    }
+    path(sample(110,t=>[63+t*176,158+12*(signal(s,t)-signal(goal,t)),40]),1.6,"ray");
+    box([347,133,-1],151,128,97,"dark");
+    const cols=["hot","mint","violet"];
+    s.forEach((a,i)=>{
+      const x=299+i*48;
+      box([x,138,49],7,98,5,"rubber");
+      box([x,138,51],30,2,2,"chrome");
+      box([x,138-8*a,56],26,13,15,cols[i]);
+      box([x,138-8*a,64],24,1.5,1,"chalk");
+      rod([x,81,47],[x,81,58],8,"steel");
+      ball([x,81,59],4,a<0?"laser":a?"glow":"dark");
+      const z=22*i-25;
+      path([[x,78,z],[x,45,z],[x-23,30,z],[232,30,z],[232,61,z]],3,cols[i]);
+      k.slide(["第二諧波推桿","第三諧波推桿","第四諧波推桿"][i],[x,138-8*a,61],"mix"+i,[[x,90,61,340+48*i,45],[x,186,61,340+48*i,177]]);
+    });
+    mark("差波軌跡",[151,158,41]);
+  });
+
+  solid("echo-ultrasound",(k,[a,b,c])=>{
+    const {box,ball,rod,path,arrow,mark}=k;
+    k.view(24,17,[235,124,0],438);
+    k.baseplate(240,213,425,170);
+    box([122,141,0],141,140,120,"glass");
+    box([122,211,0],151,7,126,"slate");
+    const y=t=>72+.75*t;
+    for(const t of [20,60,80,100,120,160]){
+      box([122,y(t),0],125,2,108,t>=a&&t<=b?"mint":"smoke");
+      ball([122,y(t),60],3,t>=a&&t<=b?"glow":"sun");
+    }
+    rod([122,70,0],[122,30,0],24,"steel");
+    rod([122,28,0],[122,53,0],25,"dark");
+    rod([122,66,0],[122,71,0],22,"rubber");
+    arrow([108,72,0],[108,193,0],1.5,"ray");
+    arrow([135,193,0],[135,72,0],1.5,"sun");
+    path([[122,35,0],[122,11,0],[209,11,0],[250,67,0]],3.4,"rubber");
+    box([329,134,0],202,149,102,"dark");
+    box([329,118,53],187,87,6,"rubber");
+    const x=t=>245+.935*t;
+    for(const [i,t] of [20,60,80,100,120,160].entries()){
+      const amp=i%2?42:54;
+      path(sample(30,j=>[x(t-8+16*j),148-amp*Math.exp(-(((j-.5)*5)**2)),58]),1.55,t>=a&&t<=b?"glow":"sun");
+    }
+    for(const [i,t] of [a,b].entries()){
+      rod([x(t),77,61],[x(t),159,61],2,i?"violet":"blue");
+      box([x(t),i?161:77,63],11,10,9,i?"violet":"blue");
+      k.slide(i?"接收後緣":"接收前緣",[x(t),i?161:77,67],i?"end":"start",[0,180].map(d=>[x(d),i?161:77,67,50+2.2*d,i?191:47]));
+    }
+    rod([327,187,51],[327,187,68],17,"steel");
+    rod([327,187,69],[327+13*sin(PI*(c-1500)/200),187-13*cos(PI*(c-1500)/200),69],2,"dark");
+    mark("聲速換算旋鈕",[327,187,70],"speed");
+    mark("超音波探頭",[122,57,0]);
+  });
+
+  solid("seismic-waves",(k,[freq,damper,test])=>{
+    const {box,beam,rod,mark}=k;
+    k.view(13,16,[227,128,0],424);
+    k.baseplate(228,215,415,183);
+    const gain=w=>(w/freq)**2/Math.hypot(1-(w/freq)**2,(damper?.52:.08)*w/freq);
+    const shift=test?16*min(2,gain(test&2?2:1)):0;
+    for(const z of [-48,48]){
+      rod([39,197,z],[262,197,z],7,"chrome");
+      for(const x of [45,255])box([x,205,z],20,17,22,"slate");
+    }
+    box([145,184,0],182,15,148,"slate");
+    box([145+shift,48,0],181,14,141,"blue");
+    // A scale carried by the base reads the roof's relative excursion.
+    // The reference zero stays fixed even when the columns are deflected.
+    box([145,74,76],98,20,5,"dark");
+    for(const x of [98,192])rod([x,83,76],[x,177,72],1.8,"chrome");
+    for(let i=-5;i<=5;i++)box([145+i*8,74,79],1.6,i%2?6:12,2,i?"ceramic":"sun");
+    box([145+shift,53,75],21,16,14,"hot");
+    k.prism([[139+shift,61],[151+shift,61],[145+shift,75]],82,3,"hot");
+    for(let j=0;j<3;j++)box([132+13*j+shift,41,17],9,2,42,j<freq?"chalk":"slate");
+    for(const x of [78,211])for(const z of [-52,52]){
+      beam([x,176,z],[x+shift,56,z],4+3*freq,8+freq,"steel");
+      box([x,175,z],24,6,19,"dark");
+    }
+    if(damper)for(const z of [-52,52]){
+      rod([78,174,z],[211+shift,57,z],3.1,"steel");
+      rod([78,174,z],[(78+211+shift)/2,115.5,z],8,"brass");
+    }
+    for(const s of [-1,1])k.arrow([145,185,76],[145+57*s,185,76],2,"sun");
+    rod([236,183,0],[276,183,0],6,"chrome");
+    rod([261,183,0],[298,183,0],16,"brass");
+    for(const x of [264,293])rod([x-2,183,0],[x+2,183,0],18,"slate");
+    box([349,135,0],109,155,120,"dark");
+    for(const i of [0,1]){
+      const y=99+66*i,on=test&(i+1),g=gain(i+1);
+      rod([323,y,59],[323,y,73],15,on?"mint":"steel");
+      for(let j=0;j<=i;j++)box([323-3*i+6*j,y,74],2.5,12,1,"dark");
+      box([369,y,62],49,17,4,"rubber");
+      if(on)box([347+11*min(g,2),y,65],22*min(g,2),11,3,g<1.2?"glow":"laser");
+      box([347+22*1.2,y,67],2,20,1,"sun");
+      k.path(sample(42,t=>[310+t*77,y-27-8*sin(tau*t*(i+1)),63]),1.7,i?"ray":"glow");
+      mark(i?"高頻驅動鍵":"低頻驅動鍵",[323,y,74],i?"high":"low");
+    }
+    mark("樓板構架",[145+shift,44,41],"floor");
+    mark(damper?"斜撐阻尼器":"阻尼安裝座",damper?[136+shift/2,123,52]:[78,176,52],"damper");
+  });
+
+  solid("seismic-triangulation",(k,[j,p,q,r,s,t,w,px,py,forecast,open])=>{
+    const x=px||2,y=py||13,h=forecast||8;
+    const {box,ball,rod,hoop,prism,mark,slide}=k;
+    const data=[[p,q],[r,s],[t,w]],c=["glow","sun","uv","ray"];
+    const signal=(z,a,b)=>(z>a?10*Math.exp(-.26*(z-a))*sin(11*(z-a)):0)
+      +(z>b?34*Math.exp(-.24*(z-b))*sin(8*(z-b)):0);
+    if(!k.final){
+      k.view(-11,12,[240,120,0],475);
+      k.baseplate(240,222,452,114);
+      box([240,118,-9],449,202,36,"slate");box([240,95,10],431,113,5,"dark");
+      for(const a of [28,452])rod([a,39,13],[a,153,13],9,"steel");
+      const X=i=>45+26*i,[a,b]=data[j],P=6-j,S=11-2*j;
+      for(let i=0;i<=15;i++)box([X(i),96,14],1,102,1,"slate");
+      box([240,96,14],391,1,1,"slate");
+      k.path(sample(360,z=>[X(15*z),96-signal(15*z,P,S),16]),1.15,c[j]);
+      for(const [v,z,Y,key,label,mat] of [[a,34,31,"P","P 波初至","brass"],[b,158,161,"S","S 波初至","blue"]]){
+        rod([40,z,20],[440,z,20],2.5,"chrome");
+        box([X(v),95,20],2,100,2,mat);box([X(v),z,21],18,16,10,mat);
+        rod([X(v),z,23],[X(v),z,34],6,"dark");
+        slide(label,[X(v),z,34],key,[[45,z,34,30,Y],[435,z,34,450,Y]]);
+      }
+      rod([75,193,18],[390,193,18],3,"chrome");
+      for(let i=0;i<3;i++){
+        const g=80+150*i,ok=data[i][0]===6-i&&data[i][1]===11-2*i;
+        box([g,193,14],30,25,8,"dark");ball([g+28,193,17],6,ok?"glow":"rubber");
+        ball([g+45,193,17],4,c[i]);
+      }
+      box([80+150*j,193,23],23,23,13,"brass");
+      slide("切換測站",[80+150*j,193,30],"drum",[[80,193,30,43,211],[380,193,30,343,211]]);
+      return;
+    }
+    k.view(10,49,[234,146,0],466);
+    const pos=(u,v,d=0)=>[30+14*u,159-d,-112+14*v];
+    box([170,169,0],306,19,246,"wood");box([170,160,0],303,3,243,"slate");
+    for(let i=0;i<=20;i++)rod(pos(i,0,1),pos(i,16,1),.6,"dark");
+    for(let i=0;i<=16;i++)rod(pos(0,i,1),pos(20,i,1),.6,"dark");
+    for(const [i,[u,v]] of [[6,5],[10,12],[13,8],[10,2]].entries()){
+      if(i<3)hoop(pos(u,v,3),14*(data[i][1]-data[i][0]),1.35,c[i],[0,1,0]);
+      rod(pos(u,v,2),pos(u,v,15),6,"ceramic");ball(pos(u,v,17),5,c[i]);
+      for(let n=0;n<3;n++)rod(pos(u+.8*cos(n*tau/3),v+.8*sin(n*tau/3),2),pos(u,v,12),1.2,"chrome");
+    }
+    const [u,v,z]=pos(x,y);
+    if(px)rod(pos(x,y,2),pos(10,2,2),1,"ray");
+    rod(pos(x,y,3),pos(x,y,51),2,"chrome");ball(pos(x,y,4),6,"red");
+    prism([[u,v-50],[u+25,v-44],[u,v-36]],z,2,"red");
+    k.pad("震央定位旗",pos(x,y,4),"epicentre",plateMap(35,29,269,211,(a,b)=>pos((a-22)/13,(b-16)/13,4)));
+    box([396,153,0],134,50,220,"slate");
+    box([396,125,-53],120,6,81,"dark");
+    if(open){
+      k.path(sample(146,z=>[342+108*z,118,-53-.9*signal(8+12*z,7,13)]),1.1,"ray");
+      box([342+9*(h-8),116,-53],2,2,76,"sun");
+    }
+    rod([342,118,18],[450,118,18],3,"chrome");
+    box([342+9*(h-8),117,18],14,18,18,"brass");
+    slide("D 站的 S 波到時",[342+9*(h-8),108,18],"forecast",[[342,108,18,316,156],[450,108,18,460,156]]);
+    rod([396,128,72],[396,115,72],15,open?"mint":"red");
+    mark("比對 D 站波形",[396,115,72],"reveal");
+    mark("地震站 D",pos(10,2,17));
+  });
+
+  solid("string-harmonic-spectrum",(k,[pluck,pickup,mode])=>{
+    const {box,rod,path,prism,mark}=k;
+    k.view(18,21,[234,126,0],454);
+    k.baseplate(237,210,438,145);
+    const x=60+60*pluck,r=60+60*pickup;
+    box([240,173,-6],402,68,106,"wood");
+    for(let j=0;j<=6;j++)box([60+60*j,138,-6],1.5,2,77,"brass");
+    for(const p of [60,420]){
+      box([p,120,0],13,38,69,"steel");
+      rod([p,105,-37],[p,105,37],6,"brass");
+    }
+    path([[60,100,0],[x,62,0],[420,100,0]],1.9,"sun");
+    box([r,124,0],24,19,62,"dark");rod([r,114,0],[r,101,0],6,"chrome");
+    rod([r,125,31],[r,125,51],4,"chrome");
+    rod([60,35,-9],[420,35,-9],3,"steel");
+    for(const p of [60,420])rod([p,35,-9],[p,108,-9],3,"chrome");
+    box([x,36,-4],35,16,25,"slate");prism([[x-12,43],[x+12,43],[x,64]],0,5,"mint");
+    for(let j=1;j<=5;j++){
+      const A=abs((mode===2?1:sin(j*pluck*PI/6))*(mode===1?1:sin(j*pickup*PI/6)));
+      box([54+52*j,173,50],32,53,5,"dark");
+      box([54+52*j,197-24*A,53],22,48*A,3,j===2||j===3?"laser":"glow");
+    }
+    rod([383,173,47],[383,173,63],16,"steel");
+    rod([383,173,64],[383+12*sin((mode-1)*PI/2),173-12*cos((mode-1)*PI/2),64],2,"rubber");
+    k.slide("撥弦片",[x,53,3],"pick",[[120,53,3,120,40],[360,53,3,360,40]]);
+    k.slide("滑動拾音器",[r,118,19],"mic",[[120,118,19,120,124],[360,118,19,360,124]]);
+    mark("頻譜來源旋鈕",[383,173,64],"spectrum");
+  });
+
+  solid("noise-barrier",(k,[p,q,top,miss,f,wire,...stroke])=>{
+    const {box,ball,rod,mark,path}=k;
+    k.view(15,14,[238,126,0],479);
+    box([240,211,0],456,13,156,"slate");
+    const X=u=>40+20*u,h=top?4:2;
+    for(const j of sides)box([240,202,69*j],451,6,14,"steel");
+    for(let j=2;j<=18;j++)box([X(j),204,0],17,1.5,4,"chalk");
+    if(k.final)for(const x of [180,300])box([x,204,0],4,1,133,"hot");
+    for(const [i,sign] of sides.entries()){
+      const x=240+sign*200,z=sign*30;
+      box([x+13*sign,120,0],24,170,113,"dark");
+      for(let j=0;j<3;j++)for(const t of sides)box([x,58+41*j,t*30],2,22,24,"water");
+      if(k.final||i){
+        rod([x,115,-z],[x-sign*6,115,-z],10,"steel");ball([x-sign*5,115,-z],7,"sun");
+      }
+      if(!k.final&&i)continue;
+      const car=x-sign*22,c=i?"sun":"ray",hz=k.final?i?1200:680:f;
+      box([car,184,z],45,18,25,i?"brass":"blue");box([car,170,z],24,11,22,"steel");
+      for(const dx of sides)wheel(k,car+13*dx,196,z+7,8);
+      const d=i?20-max(p,q):min(p,q),blocked=h>.5+.2*d,cap=[X(i?20-d:d),205-20*h,z];
+      const source=[x,195,z],window=[480-x,115,z],extra=blocked?Math.hypot(d,h-.5)+Math.hypot(20-d,4.5-h)-Math.hypot(20,4):0;
+      rod(source,window,blocked?.8:1.8,blocked?"haze":"laser");
+      if(wire&&blocked){
+        path([source,cap,window],1.7,c);ball(cap,3.2,c);
+      }else if(stroke.length){
+        const points=[source];
+        for(let j=0;j<stroke.length;j+=2)points.push([stroke[j],stroke[j+1],z]);
+        path(points,1.4,"laser");
+      }
+      const m=i?355:125;
+      rod([x,54,-41],[m,54,-41],3,"steel");
+      box([m,54,-32],139,29,24,"dark");
+      box([m,54,-19],112,9,4,"steel");
+      const value=wire?min(1,extra*hz/340):0;
+      if(value)box([m-56*(1-value),54,-16],112*value,8,3,c);
+      box([m,54,-13],2,20,2,"chalk");
+      if(!k.final){
+        rod([55,54,-20],[55,54,-8],11,"steel");
+        rod([55,54,-8],[55,54,-3],9,hz===680?"blue":"brass");
+        mark("切換測試音",[55,54,-3],"tone");
+      }
+    }
+    if(!k.final){
+      box([240,165,0],12,80,122,"slate");
+      for(const y of [125,145,165,185])box([240,y,0],15,4,122,"brass");
+      k.pad("測距線",[40,195,-30],"cord",plateMap(22,22,462,209,(x,y)=>[x,y,-30]));
+      mark("收音窗",[435,115,-30]);
+      return;
+    }
+    for(const [i,d] of [p,q].entries()){
+      const x=X(d),y=185-(top===i+1?40:0),mat=i?"blue":"brass";
+      box([x,y,0],11,40,122,mat);
+      if(y===185)box([x,203,0],18,5,127,"dark");
+      for(const j of sides)box([x,y,j*59],16,40,6,"chrome");
+      for(let a=0;a<3;a++)box([x+6,y+11*(a-1),0],1,3,115,"slate");
+      if(!top){
+        for(const s of sides)rod([x+8*s,164,56],[x+8*s,125,56],.85,"haze");
+        rod([x-8,125,56],[x+8,125,56],.85,"haze");
+      }
+      const handle=abs(p-q)===1?(i?201:165):y;
+      k.pad(i?"藍色隔音板":"黃色隔音板",[x,handle,57],i?"b":"a",plateMap(48,85,432,213,(x,y)=>[x,y,57]));
+    }
+  });
+
+  solid("resonance-tube-sound-speed",(k,[a,b,c,d,v,e,L,on])=>{
+    const {box,ball,rod,slide,path}=k;
+    const slots=[a,b,c,d],lengths=[18,23,98,123];
+    if(!k.final){
+      k.view(-13,17,[239,121,0],468);
+      k.baseplate(240,225,451,103);
+      box([240,118,-17],443,206,21,"wood");box([240,118,-4],431,195,6,"slate");
+      const X=i=>177+114*(i%3),Y=i=>i<3?67:129;
+      for(let i=0;i<6;i++){
+        const x=X(i),y=Y(i),mat=i<3?"mint":"brass";
+        box([x,y,1],97,47,4,"dark");
+        box([x,y+21,5],98,5,10,mat);
+        if(!(i%3)){
+          path([[45,y-21,8],[45,y+3,8],[57,y+9,8],[69,y+3,8],[69,y-21,8]],3,mat);
+          rod([57,y+9,8],[57,y+23,8],3,mat);
+          for(let j=0;j<(i?5:4);j++)box([82+6*j,y,3],3,16,4,mat);
+        }
+        if(i<3)for(let j=0;j<=i;j++)ball([x+12*j-6*i,30,5],4,"steel");
+      }
+      box([240,218,4],425,4,24,"steel");
+      const tile=(x,y,size,color)=>{
+        box([x,y,10],82,34,8,"ceramic");
+        box([x,y-9,15],70,4,2,color);box([x-33+.27*size,y+5,15],.54*size,5,2,"dark");
+      };
+      tile(X(4),Y(4),58,"brass");
+      for(const side of sides)rod([X(4)+36*side,Y(4),11],[X(4)+36*side,Y(4),17],3,"chrome");
+      slots.forEach((i,j)=>{
+        const x=i<0?78+108*j:X(i),y=i<0?200:Y(i);
+        tile(x,y,lengths[j],i<0?"steel":i<3?"mint":"brass");
+        k.pad(lengths[j]+" cm",[x-26,y,16],"tag"+j,plateMap(25,38,452,206,(a,b)=>[a,38+(b-38)*162/168,16]));
+      });
+      return;
+    }
+    k.view(-15,17,[233,125,0],456);
+    k.baseplate(239,214,438,142);
+    box([236,81,-44],416,121,20,"slate");
+    for(const [i,x] of [[0,96],[1,198],[2,300]]){
+      box([x,41,-32],84,25,5,"dark");
+      for(const j of [0,1]){
+        const q=i+3*j,s=q===4?58:lengths[slots.indexOf(q)];
+        if(s)box([x-34+.27*s,36+j*10,-28],.54*s,4,3,j?"brass":"mint");
+      }
+    }
+    for(const [l,r,t,key,label,mat] of [[56,245,(v-300)/90,"velocity","聲速估計","blue"],[292,454,e/12,"end","管口修正量","brass"]]){
+      const x=l+(r-l)*t;
+      rod([l,92,-22],[r,92,-22],3,"chrome");
+      for(let j=0;j<=6;j++)box([l+(r-l)*j/6,78,-29],2,10,2,"steel");
+      box([x,92,-22],16,20,15,mat);
+      slide(label,[x,92,-14],key,[[l,92,-14,l,110],[r,92,-14,r,110]]);
+    }
+    const X=67+3.3*L,power=1/(1+240*sin(PI*(L-73)/50)**2);
+    for(const x of [109,346]){
+      rod([x,212,16],[x,177,16],6,"steel");
+      k.hoop([x,158,16],22,3,"brass",[1,0,0]);
+    }
+    rod([67,158,16],[397,158,16],21,"glass");
+    for(const x of [67,397])k.hoop([x,158,16],21,2,"chrome",[1,0,0]);
+    rod([X,158,16],[431,158,16],4,"steel");
+    rod([X-5,158,16],[X+5,158,16],19,"blue");
+    rod([431,158,16],[443,158,16],16,"dark");
+    slide("閉端活塞",[X,158,35],"piston",[[232,158,35,28,171],[397,158,35,428,171]]);
+    box([50,166,16],23,94,46,"dark");
+    rod([59,158,16],[63,158,16],18,"steel",14);rod([63,158,16],[65,158,16],12,"rubber");
+    rod([50,119,16],[50,108,16],8,on?"mint":"red");
+    k.mark("開啟 340 Hz 音源",[50,108,16],"tone");
+    if(on)path(sample(120,z=>[67+(X-67)*z,158-15*sqrt(power)*sin(PI*(1-z)*L/50),18]),1.75,"glow");
+    for(let j=0;j<6;j++)box([372+10*j,53-2*j,-30],6,8+4*j,4,on&&power*6>j?"glow":"dark");
+  });
+
+  solid("ripple-tank",(k,[t,r,kind,gap,...stroke])=>{
+    const {box,rod,arrow,path,mark}=k;
+    k.view(12,50,[240,136,6],482);
+    const bottom=187,level=122,shallow=65*4/9;
+    box([240,bottom+4,0],452,8,202,"dark");
+    box([240,(bottom+level)/2,-41],446,bottom-level,82,"water");
+    box([240,bottom-(65-shallow)/2,48],446,65-shallow,96,"slate");
+    box([240,level+shallow/2,48],446,shallow,96,"water");
+    for(const j of sides){
+      const z=j>0?97:-83;
+      box([240,151,z],449,80,4,"glass");
+      box([240+224*j,151,7],5,80,184,"glass");
+      rod([16,111,z],[464,111,z],2,"chrome");
+      for(const x of [22,458])box([x,198,z],24,7,18,"rubber");
+    }
+    const V=(x,y,h=3)=>[x,level-h,y-96];
+    rod(V(18,96),V(462,96),1.35,"chalk");
+    if(!k.final){
+      box([240,151,0],446,81,3,"glass");
+      for(const [i,d] of [12*t/20,8*t/20].entries()){
+        const y=i?136:51,x=46+d*30,c=i?"glow":"ray";
+        box(V(31,y,13),26,33,39,"dark");
+        box(V(46,y,3),6,25,60,"brass");
+        rod(V(30,y,14),V(46,y,14),4,"steel");
+        for(let j=0;j<3;j++)if(x-6*j>=46)rod(V(x-6*j,y-29),V(x-6*j,y+29),2.6-.85*j,c);
+        if(x>56)arrow(V(46,y,6),V(x,y,6),1.55,c);
+        for(let j=0;j<=11;j++)box(V(46+j*30,y+33),1.5,2,8,"chrome");
+      }
+      for(let j=0;j<7;j++)rod(V(226,19+9*j,5),V(226,24+9*j,5),1.15,"chalk");
+      box([228,162,113],394,23,27,"dark");
+      rod([48,147,113],[408,147,113],3,"chrome");
+      for(let j=0;j<=18;j++)box([48+20*j,158,127],2,8,2,"steel");
+      const p=48+t*20;
+      box([p,147,113],19,15,23,"brass");k.ball([p,137,113],5,"sun");
+      k.slide("閃光回放桿",[p,137,113],"strobe",[[48,137,113,48,217],[408,137,113,408,217]]);
+      mark("一個波長",V(226,51,6));mark("淺水波峰",V(46+12*t,136));
+      return;
+    }
+    const a=152,b=308,R=13*r,angle=Math.asin(r/12);
+    const fronts=(theta,below)=>{
+      const m=Math.tan(theta);
+      for(let i=-1;i<5;i++){
+        const h=a+156*i,p=max(19,below?h-94/m:h),q=min(461,below?h:h+81/m);
+        if(p<q)rod(V(p,96+(h-p)*m),V(q,96+(h-q)*m),1.75,below?"glow":"ray");
+      }
+    };
+    fronts(rad(30),false);
+    box(V(221,15,20),44,30,28,"dark");
+    rod(V(221,15,14),V(239,46,9),4,"chrome");
+    rod(V(209,63,5),V(266,30,5),4.5,"brass");
+    arrow(V(107,18,8),V(a,96,8),2,"ray");
+    for(let i=0;i<=28;i++)box(V(48+13*i,92,4),1.3,1.5,i%4?5:8,"chalk");
+    path(sample(44,s=>V(a+R*cos(PI*s),96+R*sin(PI*s),5)),1.7,"sun");
+    rod(V(a-R,96,8),V(a,96,8),2.3,"brass");
+    for(const p of [a-R,a,b])k.ball(V(p,96,8),5.2,"sun");
+    if(kind===5){
+      fronts(angle,true);
+      const p=a+R*sin(angle),y=96+R*cos(angle);
+      arrow(V(a,96,8),V(p,y,8),2,"sun");
+      k.ball(V(p,y,8),3,"chalk");
+      if(r===8*t/20)arrow(V(p,y,8),V(p+32*sin(angle),y+32*cos(angle),8),2.1,"glow");
+    }else if(stroke.length){
+      const pts=[V(b,96,8)];
+      for(let i=0;i<stroke.length;i+=2)pts.push(V(stroke[i],stroke[i+1],8));
+      path(pts,1.8,"laser");
+    }
+    k.slide("子波圓規",V(a-R,96,8),"radius",[[...V(61,96,8),61,96],[...V(126,96,8),126,96]]);
+    k.pad("從 B 畫波前",V(b,96,8),"front",plateMap(18,15,462,191,(x,y)=>V(x,y,8)));
+    mark("A 點",V(a,96,8));
+  });
+
+  solid("sound-interference",(k,[a,b,phase,observed])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(24,15,[240,116,0],460);
+    k.baseplate(240,217,440,135);
+    for(const j of sides){
+      const x=240+180*j;
+      box([x+j*19,145,0],26,143,84,"slate");
+      rod([x+j*25,116,0],[x,116,0],20,"steel",36);
+      rod([x,116,0],[x-j,116,0],33,"dark");
+      hoop([x-j,116,0],35,3,"brass",[1,0,0]);
+      rod([x,116,0],[x-5*j,116,0],14,"chrome",6);
+      rod([x+j*18,26,0],[x+j*18,73,0],4,"steel");
+    }
+    rod([43,26,0],[437,26,0],4,"chrome");
+    rod([57,192,0],[423,192,0],5,"chrome");
+    path(sample(142,t=>[60+360*t,116+27*cos((6*t-3+phase/2)*PI),0]),2,"glow");
+    for(const [i,t] of [a,b].entries()){
+      const x=60+30*t,y=i?192:26,s=i?1:-1,loud=abs(cos(PI*(t-6+phase)/2))>.5;
+      box([x,y,0],26,19,34,i?"violet":"blue");
+      rod([x,y,0],[x,116+17*s,0],2.7,"brass");
+      ball([x,116+13*s,0],7,"steel",11,7);
+      ball([x,y,18],5,loud?"sun":"rubber");
+      k.slide(i?"收音器 B":"收音器 A",[x,y,19],i?"B":"A",[90,390].map(x=>[x,y,19,x,i?169:61]));
+    }
+    box([437,180,44],23,35,12,"dark");
+    box([437,180,53],14,21,9,observed?"mint":"hot",0,0,phase?.34:-.34);
+    mark("相位反轉開關",[437,180,57],"phase");
+  });
+
+  solid("sound-vacuum",(k,[level,pad,record,g])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(-24,17,[240,132,0],456);
+    k.baseplate(238,214,431,189);
+    rod([155,213,0],[155,201,0],101,"dark");hoop([155,199,0],91,5,"rubber",[0,1,0]);
+    rod([155,199,0],[155,97,0],91,"glass");
+    for(let j=0;j<8;j++){
+      const a=j*PI/16,b=(j+1)*PI/16;
+      rod([155,97-73*sin(a),0],[155,97-73*sin(b),0],91*cos(a),"glass",91*cos(b));
+    }
+    rod([155,20,0],[155,32,0],12,"brass");
+    box([155,193,0],86,13,56,pad?"mint":"steel");
+    rod([155,188,-13],[155,71,-13],5,"steel");
+    rod([155,78,0],[155,119,0],12,"brass",36);
+    hoop([155,119,0],36,4,"brass",[0,1,0]);
+    rod([155,104,0],[162,133,0],2,"dark");ball([162,133,0],9,"copper");
+    for(let j=0;j<16/10**level;j++)ball([155+56*cos(2.4*j),65+6*j,54*sin(2.4*j)],2,"ray");
+    path([[240,175,0],[287,175,0],[287,138,0],[335,138,0]],6,"chrome");
+    box([368,143,0],111,138,109,"dark");
+    gauge(k,367,111,56,39,10**(-level),"glow");
+    // Store the two readings from the same pressure on a common 0–20% scale.
+    k.prior.forEach(([step,pad],i)=>{
+      const I=90*10**(-step)+(pad?.1:10),y=152+6*i;
+      box([368,y,55],94,4,2,"slate");
+      box([321+I*2.35,y,57],I*4.7,3,2,pad?"glow":"sun");
+    });
+    rod([342,174,54],[342,174,64],14,"brass");
+    ball([394,174,55],6,record?"glow":"rubber");
+    box([366,203,70],146,18,36,"slate");rod([303,192,72],[430,192,72],2,"steel");
+    box([303+3.15*g,190,72],9,11,24,"mint");
+    mark("隔振墊座",[155,193,26],"pad");
+    mark("真空泵按鈕",[342,174,65],"pump");
+    mark("底噪記錄燈",[394,174,57],"record");
+    k.slide("傳聲估值標記",[303+3.15*g,190,72],"floor",[[303,190,72,287,214],[429,190,72,447,214]]);
+    if(level)mark("通氣閥",[155,21,0],"vent");
+  });
+
+  solid("snell",(k,[x,d,glass,back])=>{
+    const {box,ball,rod,path,mark}=k;
+    k.view(-17,13,[241,123,0],461);
+    k.baseplate(240,220,453,142);
+    const n=glass?1.5:1.33,angle=Math.atan((240-x)/80),b=Math.asin(sin(angle)/n),p=240+90*Math.tan(b);
+    box([240,155,0],444,90,105,glass?"glass":"water");
+    box([240,210,0],445,15,110,"slate");
+    for(const j of sides){
+      rod([18,110,52*j],[462,110,52*j],1.4,"steel");
+      rod([240,68,55*j],[240,194,55*j],.65,"chalk");
+    }
+    for(const a of [24,451])k.stand(a,32,-61,219);
+    rod([24,31,-61],[451,31,-61],4,"chrome");
+    rod([x,31,-62],[x,31,-4],6,"steel");
+    const tip=[x+20*sin(angle),30+20*cos(angle),0];
+    emitter(k,[x,30,0],tip,"glow");
+    path([tip,[240,110,0],[p,200,0]],1.9,"glow");
+    if(!k.final){
+      box([d,203,0],19,8,54,"blue");
+      k.slide("槽底光接收器",[d,197,16],"receiver",[[240,197,16,240,216],[440,197,16,440,216]]);
+    }else{
+      ball([303,198,0],6,"sun");
+      if(back>0)path([[303,200,2],[240,110,2],[back,30,2]],1.7,"sun");
+      box([44,153,55],29,42,8,"dark");box([44,153,61],17,27,8,glass?"brass":"blue",0,0,glass?.4:-.4);
+      mark("槽內介質切換",[44,153,64],"swap");
+      if(glass)ball([240,110,0],4,"sun");
+      if(glass)k.pad("逆描起點",[303,200,2],"back",plateMap(18,10,462,215,(a,b)=>[a,b,2]));
+    }
+    k.slide("入射光源",[x,30,0],"lamp",[[30,30,0,30,30],[230,30,0,230,30]]);
+  });
+
+  solid("mirror",(k,[p,x,y,tool,drawn])=>{
+    const {box,rod,path,arrow,prism,mark}=k;
+    k.view(-22,12,[239,120,0],440);
+    opticalRail(k);
+    mount(k,220,154);
+    const pos=220-p;
+    const edge=offset=>sample(28,t=>[220+offset-13*(2*t-1)**2,38+174*t]);
+    prism([...edge(1),...edge(8).reverse()],0,90,"slate");
+    prism([...edge(-1),...edge(1).reverse()],0,86,"chrome");
+    mount(k,pos,134);arrow([pos,134,0],[pos,110,0],2.1,"sun");
+    path([[pos,110,0],[220,110,0],[58,148.88,0]],1.4,"glow");
+    path([[pos,110,0],[220,134,0],[100,134+2880/p,0]],1.4,"glow");
+    const m=100/(100-p),q=p*m;
+    if(tool===1){
+      mount(k,220+q,144);
+      box([220+q,102,0],6,144,96,"ceramic");
+      mark("背面光屏",[220+q,103,26]);
+    }else if(tool===2){
+      for(let j=0;j<17;j++){
+        const point=v=>[220+210*v,110-50.4*v,0];
+        rod(point(j/17),point((j+.57)/17),1.1,"ray");
+      }
+      if(drawn){
+        const mat=drawn===1?"uv":"laser";
+        rod([220,134,0],[x,y,0],1.3,mat);
+        arrow([x,134,0],[x,y,0],2,mat);
+      }
+      k.pad("虛像描圖筆",[220,134,3],"pen",plateMap(185,13,458,216,(a,b)=>[a,b,3]));
+    }
+    k.slide("物箭座",[pos,185,17],"object",[[155,185,17,155,183],[190,185,17,190,183]]);
+    mark("凹面反射鏡",[214,72,32],"screen");
+    if(tool!==2){
+      box([318,179,38],70,18,28,"slate");
+      rod([293,170,38],[341,170,38],4,"violet");
+      mark("取用描圖筆",[318,170,38],"trace");
+    }
+  });
+
+  solid("lens",(k,[p,q,t])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(-41,15,[235,126,0],423);
+    const a=205-5*p,b=205+5*q,y=110+16*q/p,z=110+16*(q/10-1),c=cos(rad(t)),u=sin(rad(t));
+    opticalRail(k,19,445);mount(k,a,149);mount(k,b,173);
+    lens(k,205,110,61);
+    rod([a-2,110,0],[a+2,110,0],34,"dark");
+    hoop([a,110,0],36,3,"chrome",[1,0,0]);
+    const knob=[a-3,110+35*u,35*c];
+    ball(knob,5,"brass");
+    box([b,110,0],5,138,122,"ceramic");
+    const F=(x,d,mat)=>{
+      const pt=(h,v)=>[x,110+d*(16*v*c+10*h*u),d*(10*h*c-16*v*u)];
+      path([pt(-1,1),pt(-1,-1),pt(1,-1)],2.45,mat);
+      rod(pt(-1,0),pt(.45,0),2.45,mat);
+    };
+    F(a-3,1,"sun");
+    if(abs(y-z)<.2)F(b-4,-q/p,"mint");
+    else ball([b-4,(y+z)/2,0],2,"water",5+abs(y-z)/2,6+abs(y-z)/4);
+    path([[a,94,0],[205,94,0],[b-3,z,0]],1.4,"glow");
+    rod([a,94,0],[b-3,y,0],1.4,"uv");
+    ball([b-4,z,0],2.9,"glow");ball([b-4,y,0],2.9,"uv");
+    k.slide("滑動字卡",[a,144,0],"card",[[35,144,0,35,180],[145,144,0,145,180]]);
+    if(k.final)k.slide("旋轉字樣",knob,"turn",sample(48,r=>[a-3,110+35*sin(tau*r),35*cos(tau*r),80+32*cos(tau*r),49+32*sin(tau*r)]));
+    k.slide("投影面",[b,81,52],"screen",[[255,81,52,255,193],[430,81,52,430,193]]);
+    mark("成像凸透鏡",[205,48,0]);
+  });
+
+  solid("lens-displacement",(k,[p,a,b,f])=>{
+    const {box,ball,rod,path,arrow,mark}=k;
+    k.view(-23,14,[231,124,0],449);
+    opticalRail(k);
+    const x=v=>45+v*5,q=75-p,r=91+q,s=103+12*q/p,ok=abs(p*q/75-12)<.05;
+    mount(k,45,103);lens(k,x(p),103,51);
+    arrow([45,103,0],[45,91,0],1.9,"sun");
+    box([420,114,0],7,181,115,"slate");box([415,114,0],4,174,111,"dark");
+    path([[45,91,0],[x(p),91,0],[412,r,0]],1.6,"glow");
+    rod([45,91,0],[412,s,0],1.6,"uv");
+    if(ok)arrow([410,103,0],[410,(r+s)/2,0],2.1,"sun");
+    else rod([411,r,0],[411,s,0],2,"laser");
+    for(let n=0;n<=15;n++)box([x(5*n),205,31],2,10,3,"chalk");
+    for(const pos of [a,b])if(pos){
+      const u=x(pos);
+      box([u,199,43],7,21,23,"brass");
+      rod([u,200,46],[u,136,46],1,"sun");
+    }
+    rod([420,37,-25],[420,19,-25],8,"brass");
+    ball([421,25,15],6,a?"glow":"rubber");
+    if(b){
+      box([233,197,77],239,25,33,"slate");
+      rod([133,184,78],[333,184,78],3,"steel");
+      box([133+10*f,181,78],12,18,22,"hot");
+      k.slide("焦距估值游標",[133+10*f,181,88],"calc",[[133,181,88,133,26],[333,181,88,333,26]]);
+    }
+    k.slide("可移動鏡座",[x(p),156,0],"slider",[[85,156,0,85,188],[380,156,0,380,188]]);
+    mark("曝光快門",[420,19,-25],"photo");
+  });
+
+  solid("diffraction",(k,[a,x,l,r])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(-42,20,[217,132,0],426);
+    opticalRail(k,27,421);
+    const z=v=>5.1*v,opening=a/19,step=1000/a;
+    for(const p of [63,175,385])mount(k,p,p===63?110:168);
+    emitter(k,[32,109,0],[117,109,0],"glow");
+    rod([117,109,0],[174,109,0],2.2,"glow");
+    for(const j of sides){
+      box([174,109,j*(24+opening/2)],6,107,48,"steel");
+      rod([174,109,j*(48+opening/2)],[174,109,j*66],6,"brass");
+    }
+    box([386,109,0],9,134,205,"dark");
+    for(let j=-18;j<=18;j++){
+      const m=PI*j/step,I=j===0?1:(sin(m)/m)**2;
+      if(I>.001)box([380,108,z(j)],2,72,5,I>.7?"glow":I>.23?"mint":I>.065?"blue":I>.008?"slate":"dark");
+    }
+    for(const j of sides)rod([176,109,0],[379,109,j*z(step)],.95,"haze");
+    rod([368,167,-98],[368,167,98],3,"chrome");
+    if(k.final){
+      if(r>l)box([365,165,(z(l)+z(r))/2],6,7,z(r-l),"sun");
+      ball([365,165,0],5,"mint");
+      k.slide("曝光掃描頭",[365,165,0],"coat",[[-18,24],[18,456]].map(([d,x])=>[365,165,z(d),x,162]));
+      const tip=t=>[174-23*cos(PI*t),109-23*sin(PI*t),76],p=tip((a-75)/125);
+      rod([174,109,62],[174,109,73],26,"slate");
+      hoop([174,109,73],26,1.8,"chrome");
+      for(let i=0;i<=5;i++)ball(tip(i/5),2,"chalk");
+      rod([174,109,76],p,2,"brass");ball(p,4,"hot");
+      k.slide("狹縫調整螺絲",p,"slit",sample(30,t=>[...tip(t),40+250*t,209]));
+    }else{
+      rod([367,170,z(x)],[367,108,z(x)],2,"chrome");
+      rod([362,109,z(x)],[378,109,z(x)],6,"brass");
+      k.slide("感光元件",[362,109,z(x)],"sensor",[[362,109,z(1),252,160],[362,109,z(17),444,160]]);
+    }
+    mark("單縫遮光板",[174,89,20]);
+    mark("雷射頭",[95,110,0]);
+  });
+
+  solid("polarization",(k,[p,q,inserted])=>{
+    const {ball,rod,hoop,mark}=k;
+    k.view(-34,17,[241,122,0],433);
+    opticalRail(k,29,453);
+    let I=1,last=0;
+    for(const [i,v] of [0,p,q,90].entries()){
+      const x=79+106*i,a=rad(v),active=i!==2||inserted;
+      mount(k,x,155);
+      hoop([x,105,0],51,4,active?"chrome":"slate",[1,0,0]);
+      if(active){
+        I*=cos(rad(v-last))**2;last=v;
+        rod([x-2,105,0],[x+2,105,0],47,"glass");
+        for(let offset=-30;offset<=30;offset+=15){
+          const b=sqrt(46**2-offset**2);
+          const at=t=>[x-3,105-offset*cos(a)-t*sin(a),t*cos(a)-offset*sin(a)];
+          rod(at(-b),at(b),offset?.9:2.5,offset?"slate":"brass");
+        }
+        const handle=[x-2,105-49*sin(a),49*cos(a)];
+        if(i===1||i===2){
+          ball(handle,7,"hot");
+          k.slide(i===1?"中間膜一":"中間膜二",handle,i===1?"first":"last",sample(24,t=>[x-2,105-49*sin(PI*t/2),49*cos(PI*t/2),61+119*i+38*cos(PI*t/2),94-38*sin(PI*t/2)]));
+        }
+      }
+      if(I>.0001)rod([x,105,0],[i===3?448:x+106,105,0],4*sqrt(I),"glow");
+    }
+    mount(k,42,105);emitter(k,[23,105,0],[62,105,0],"glow");rod([62,105,0],[79,105,0],4,"glow");
+    mount(k,447,119);rod([446,105,0],[452,105,0],17,"dark");
+    if(I>.0001)ball([443,105,0],2,"glow",16*sqrt(I),16*sqrt(I));
+    mark("中間膜插槽",[291,156,0],"insert");
+    mark("出射光探頭",[448,102,0]);
+  });
+
+  solid("dispersion",(k,[l,r,arms])=>{
+    const {box,rod,path,prism,mark}=k;
+    k.view(-22,15,[232,110,0],441);
+    opticalRail(k,39,448);
+    const y=a=>108+5.7*(a-46),d=k.final?10:8,w=116*Math.tan(rad(d/2));
+    mount(k,62,121);emitter(k,[18,109,0],[103,109,0],"sun");mount(k,135,157);
+    prism([[135,43],[135-w,159],[135+w,159]],0,63);
+    path([[135-w,159,31.5],[135,43,31.5],[135+w,159,31.5]],1,"ray");
+    box([135,159,0],2*w+6,5,67,"brass");
+    rod([103,109,0],[136,109,0],2,"sun");
+    lens(k,205,114,34);
+    mount(k,314,181);mount(k,410,178);
+    box([411,110,0],10,149,84,"dark");
+    for(const [i,u] of [l,r].entries()){
+      const h=y(u),top=i?h:24,bot=i?190:h;
+      box([314,(top+bot)/2,0],8,bot-top,76,"slate");
+      rod([314,h,-38],[314,h,42],1.5,"brass");
+      rod([314,h,42],[314,h,53],5,i?"blue":"mint");
+      k.slide(i?"大偏向角遮光板":"小偏向角遮光板",[314,h,53],i?"right":"left",[34,58].map(v=>[314,y(v),53,230+16*(v-46),i?137:77]));
+    }
+    if(k.final){
+      box([263,110,0],88,161,79,"dark");
+      for(const x of [226,296])box([x,110,0],4,163,82,"steel");
+      if(arms!==3){
+        box([355,110,0],7,152,81,"slate");
+        for(const j of sides)box([355,110,40*j],9,152,3,"brass");
+      }
+    }
+    for(const [i,v] of (k.final?[48,50,55,57]:[38,40,44,46]).entries()){
+      const c=["chalk","laser","ray","chalk"][i],h=y(v);
+      const focal=[205,109+69*Math.tan(rad(v/10)),0];
+      if(!k.final)path([[136,109,0],focal,[312,h,0]],1.8,c);
+      if((!k.final||arms===3)&&v>=l&&v<=r){
+        rod([315,h,0],[406,h,0],1.8,c);
+        box([405,h,0],3,5,60,c);
+      }
+    }
+    for(let j=34;j<=58;j++)rod([314,y(j),44],[j%5?319:325,y(j),44],.75,"chalk");
+    rod([314,21,44],[314,195,44],2.5,"chrome");
+    mark("小頂角稜鏡",[134,107,28]);
+    mark("透射光屏",[407,117,37]);
+  });
+
+  solid("grating",(k,[d,a,seen])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(17,11,[208,119,0],373);
+    k.baseplate(207,218,358,137);
+    const pt=(t,r=167,z=0)=>[141+r*cos(t),191-r*sin(t),z];
+    // The two wavelengths travel together up to the transmission grating.
+    for(const x of [65,141,308]){
+      box([x,212,0],37,10,53,"dark");
+      rod([x,209,0],[x,x===65?199:191,0],6,"chrome");
+    }
+    emitter(k,[34,191,0],[104,191,0],"chalk");
+    for(const j of sides)rod([104,191+j*1.5,0],[141,191+j*1.5,0],1.25,j>0?"uv":"laser");
+    box([141,175,0],6,62,49,"glass");
+    for(const j of sides)box([141,176,j*25],8,67,3,"slate");
+    box([141,144,0],10,5,54,"brass");
+    for(let j=-6;j<=1;j++){
+      const y=191+(j+.5)*d/217;
+      rod([141,y,-23],[141,y,23],1.05,"steel");
+    }
+    path(sample(60,t=>pt(t*PI/2,167,-10)),5,"slate");
+    for(let j=0;j<=18;j++){
+      const t=j*PI/36;
+      rod(pt(t,163,-5),pt(t,j%6?173:180,-5),j%6?1:1.65,j%6?"chrome":"chalk");
+    }
+    // Use a separate arm behind the spectrum so the light remains visible
+    // when the detector lines up with a ray.
+    rod([141,191,-14],[141,191,8],7,"brass");
+    rod([141,191,-4],pt(rad(a),163,-4),2.5,a===90?"slate":"brass");
+    rod(pt(rad(a),139,-4),pt(rad(a),155,-4),7,"dark");
+    rod(pt(rad(a),141,-4),pt(rad(a),146,-4),7.6,"chrome");
+    hoop(pt(rad(a),167,1),9,1.6,"sun");
+    if(a)rod(pt(0,160,-4),pt(0,176,-4),2.5,"steel");
+    rod([358,216,0],[358,129,0],6,"steel");
+    box([358,157,0],42,85,28,"dark");
+    for(const [i,L] of [650,400].entries()){
+      const color=i?"uv":"laser";
+      for(let j=1;j*L<=d;j++){
+        const t=Math.asin(j*L/d),p=pt(t);
+        if(j*L===d){
+          // A dashed tangent and an empty ring mark the cutoff at 90°.
+          for(let s=8;s<155;s+=13)rod(pt(t,s),pt(t,s+6),1.5,color);
+          hoop(p,5.5,1.6,color);
+        }else{
+          rod([141,191,0],p,1.5,color);
+          if(i)box(p,7.8,7.8,5,color,PI/4);
+          else ball(p,4.7,color);
+        }
+      }
+      const y=137+40*i,mat=seen&(1<<i)?color:"rubber";
+      hoop([358,y,15],12,1.5,color);
+      if(i)box([358,y,16],11,11,6,mat,PI/4);
+      else ball([358,y,16],7.5,mat,7.5,4);
+    }
+    mark("可換光柵片",[141,155,22],"plate");
+    k.pad("掃描起點",pt(0,167,1),"scan",plateMap(59,14,257,212,(x,y)=>[141+(x-70)*167/170,191+(y-197)*167/170,1]));
+    mark("一級光紀錄燈",[358,117,14]);
+  });
+
+  solid("critical-angle",(k,[index,a,phi,dry,wet])=>{
+    const {box,rod,path,arrow,mark}=k;
+    k.view(12,10,[239,121,0],414);
+    k.baseplate(238,231,404,136);
+    const n=index/100,c=cos(rad(a)),s=sin(rad(a)),r=1.5*s/n;
+    const b=sqrt(max(0,1-r*r)),rs=(1.5*c-n*b)/(1.5*c+n*b),rp=(n*c-1.5*b)/(n*c+1.5*b);
+    const T=1-(rs**2+rp**2)/2;
+    box([240,170,0],320,120,94,"glass");
+    if(index===133)box([240,64,0],320,92,94,"water");
+    for(const z of sides){
+      rod([81,110,47*z],[399,110,47*z],1.5,"steel");
+      for(const x of [80,400])rod([x,18,47*z],[x,229,47*z],2.1,"chrome");
+    }
+    rod([240,15,-3],[240,224,-3],.8,"chalk");
+    const ray=(v,j,z=0)=>[240+j*v*s,110+v*c,z];
+    const source=(t,d)=>[240-d*sin(rad(15+60*t)),110+d*cos(rad(15+60*t))];
+    path(sample(36,t=>[...source(t,108),55]),3,"slate");
+    rod(ray(108,-1,55),ray(108,-1),3,"dark");
+    emitter(k,ray(121,-1),ray(86,-1),"sun");
+    rod(ray(86,-1),[240,110,0],2,"sun");
+    rod([240,110,0],ray(115,1),1+2*(1-T),"glow");
+    const top=(theta,r=86,z=0)=>[240+r*sin(theta),110-r*cos(theta),z];
+    if(r<=1)arrow([240,110,0],top(Math.asin(r)),1.2+1.3*T,"ray");
+    if(k.final){
+      path(sample(35,t=>top(rad(15+70*t),86,53)),2,"steel");
+      rod(top(rad(phi),86,53),top(rad(phi)),3,"slate");
+      rod(top(rad(phi)),top(rad(phi),75),10,"dark");
+      rod(top(rad(phi),76),top(rad(phi),72),8,"brass");
+      const air=index===100?+(r>1):dry;
+      const signal=index===133?(r<=1&&abs(Math.asin(r)-rad(phi))<=rad(6)?100*T:0):wet;
+      box([367,177,53],54,32,10,"slate");
+      for(const [j,v] of [[-1,air],[1,signal<0?-1:+(signal>=90)]]){
+        k.hoop([367+j*13,177,61],9,2,"chrome");
+        k.ball([367+j*13,177,61],7,v<0?"dark":v?"glow":"laser");
+      }
+      rod([365,70,45],[403,70,45],6,"steel");
+      rod([404,94,45],[404,55,45],9,"chrome");
+      rod([382,55,45],[426,55,45],4,"hot");
+      if(index===133)box([403,54,45],8,10,41,"mint");
+      k.slide("外側接收器",top(rad(phi),86,53),"outside",sample(28,t=>[...top(rad(15+t*70),86,53),...top(rad(15+t*70)).slice(0,2)]));
+    }
+    k.slide("入射角滑座",ray(108,-1,55),"incident",sample(36,t=>[...source(t,108),55,...source(t,110)]));
+    mark("內外介質交界",[240,110,0]);
+    if(k.final)mark("注排水閥",[404,55,45],"fill");
+  });
+
+  solid("refraction-slab",(k,[sign,h,type])=>{
+    const {box,ball,rod,path,prism,mark}=k;
+    k.view(-17,18,[239,124,0],442);
+    opticalRail(k);
+    let x=40,y=112;
+    rod([24,112,-9],[448,112,-9],.8,"chalk");
+    for(const [i,t] of [12,h].entries()){
+      const j=i?sign:1,l=i?288:98,a=PI/6,w=5*t/cos(a);
+      const r=Math.asin(.5/(i&&!type?1.33:1.5)),shift=t*5*sin(a-r)*j/cos(r);
+      const upper=l+38*j,lower=l-38*j;
+      const xy=[[upper,y-66],[lower,y+66],[lower+w,y+66],[upper+w,y-66]];
+      prism(xy,0,74,i&&!type?"water":"glass");
+      for(const z of sides){
+        path([...xy,xy[0]].map(([p,q])=>[p,q,z*37]),1.5,i?"brass":"steel");
+      }
+      box([lower+w/2,y+66,0],w+8,7,88,"slate");
+      box([upper+w/2,y-66,0],w+8,7,88,"steel");
+      box([lower+w/2,194,0],w,16,55,"dark");
+      path([[x,y,0],[l,y,0],[l+w-j*shift*Math.tan(a),y+shift,0]],2.2,"glow");
+      if(i){
+        mark("第二板旋轉座",[lower+w/2,187,22],"flip");
+        k.slide("板厚標尺",[upper+w,y-66,39],"thick",[6,18].map(d=>[upper+5*d/cos(a),y-66,39,229+(d-6)*16,211]));
+        mark("平板材料",[l+w/2,y,36],"material");
+      }
+      x=l+w-j*shift*Math.tan(a);y+=shift;
+    }
+    mount(k,447,161);
+    rod([x,y,0],[444,y,0],2.2,"glow");box([447,110,0],6,90,42,"dark");
+    ball([443,y,0],4,"glow");ball([443,112,-9],3,"chalk");
+    mark("側移比對屏",[444,120,14]);
+  });
+
+  solid("optical-instruments",(k,[f,d,j])=>{
+    const {ball,rod,path,hoop,mark}=k;
+    const x=60+16*d,slope=(d-12)/f-1;
+    k.view(29,19,[231,123,0],440);
+    opticalRail(k);
+    lens(k,60,110,61);lens(k,x,110,31);
+    rod([60,110,0],[241,110,0],63,"glass",42);
+    rod([226,110,0],[x,110,0],36,"glass");
+    for(const p of [69,88,225,x-9])hoop([p,110,0],p<90?62-(p-60)*.117:p===225?44:35,2,"slate",[1,0,0]);
+    for(const sign of sides){
+      const y=110+sign*4*(12-d),end=y+sign*.25*slope*(444-x);
+      path([[25,110+sign*48,0],[60,110+sign*48,0],[x,y,0],[444,end,0]],1.55,"glow");
+    }
+    ball([252,110,0],4,"sun");ball([x-16*f,110,0],3.5,"uv");
+    if(k.final){
+      rod([391,56,-38],[391,56,-25],55,"slate");
+      rod([391,56,-25],[391,56,-22],50,"rubber");
+      rod([391,92,-39],[391,211,-39],4,"steel");
+      const spacing=29*6/f;
+      for(const p of [355,355+spacing])ball([p,56,-20],slope?7:2.8,slope?"haze":"chalk");
+      rod([355,70,-19],[442,70,-19],1.3,"chrome");
+      const u=355+7.25*j;
+      rod([u,39,-18],[u,51,-18],1.35,"brass");
+      rod([u,61,-18],[u,76,-18],1.35,"brass");
+      k.slide("雙星角距尺",[u,68,-15],"reticle",[[355,68,-15,334,37],[442,68,-15,454,37]]);
+    }
+    mark("物鏡組",[61,110,61]);
+    k.slide("伸縮鏡筒",[(x+227)/2,75,0],"tube",[13,20].map(d=>[(60+16*d+227)/2,75,0,60+16*d,195]));
+    mark("替換目鏡",[x,111,31],"ocular");
+  });
+
+  solid("malus-law",(k,[p,q,linked])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(19,17,[237,126,0],415);
+    k.baseplate(238,212,395,157);
+    for(const [i,t] of [p,q].entries()){
+      const x=i?348:126,u=rad(15+i*60),v=rad(t),T=cos(v-u)**2;
+      box([x,130,-42],97,155,39,"slate");
+      rod([x,107,-34],[x,107,-16],60,"dark");
+      hoop([x,107,-16],61,3,"steel");
+      rod([x-46*cos(u),107+46*sin(u),-12],[x+46*cos(u),107-46*sin(u),-12],2.7,"sun");
+      hoop([x,107,20],62,5,linked?"mint":"chrome");
+      rod([x,107,18],[x,107,22],60,"glass");
+      for(const sign of sides)rod([x+sign*60,107,-30],[x+sign*60,107,22],3,"steel");
+      const head=[x+58*cos(v),107-58*sin(v),27];
+      rod([x-58*cos(v),107+58*sin(v),27],head,3,"ray");ball(head,6,"blue");
+      rod([x,107,0],[x,107,64],7*sqrt(T),"glow");
+      box([x,192,17],133,24,44,"dark");
+      box([x-57+57*T,190,40],114*T,9,3,"glow");
+      k.slide(i?"檢偏軸 B":"檢偏軸 A",head,"AB"[i],sample(36,t=>[x+58*cos(PI*t/2),107-58*sin(PI*t/2),27,x-1+63*cos(PI*t/2),111-63*sin(PI*t/2)]));
+    }
+    for(const x of [191,283]){
+      const j=x===191?1:-1;
+      rod([x,107,20],[x+(linked?47:15)*j,107,20],4,"brass");
+    }
+    if(linked)box([237,107,20],16,18,19,"slate");
+    mark("耦合軸套",linked?[237,107,20]:[206,107,20],"unlink");
+  });
+
+  solid("thin-film",(k,[h,a,b,T,j,done])=>{
+    const {box,ball,rod,path,prism,mark,hoop}=k;
+    const reflection=(d,L)=>cos(PI*2.5*d/L)**2;
+    if(!k.final){
+      k.view(24,17,[229,129,0],435);k.baseplate(232,214,416,147);
+      const x=53+h*.62,H=178-h*.18;
+      box([165,191,0],249,24,92,"dark");
+      prism([[53,178],[276.2,113.2],[276.2,178]],0,83,"glass");
+      for(const z of [-41,41])path([[53,178,z],[276.2,113.2,z],[276.2,178,z],[53,178,z]],1.7,"chrome");
+      for(const p of [48,285])k.stand(p,35,-53,213);
+      rod([48,35,-53],[285,35,-53],5,"chrome");rod([x,35,-53],[x,35,18],5,"brass");
+      box([x,56,0],40,39,69,"slate");
+      for(const [i,L] of [500,600].entries()){
+        const z=i?16:-16,c=i?"sun":"glow",v=reflection(h,L);
+        rod([x,74,z],[x,87,z],10,"dark");rod([x,85,z],[x,H,z],1.45,c);
+        rod([x+6,H,z],[x+6,87,z],2.8*sqrt(v),c);
+        gauge(k,365,72+84*i,-1,37,v,c);
+      }
+      box([365,126,-30],111,166,44,"dark");
+      for(let i=0;i<=18;i++)box([53+i*12.4,192,48],1.5,i%5?7:16,4,"steel");
+      for(const d of [a,b])if(d)box([53+d*.62,192,51],4,21,8,"mint");
+      k.slide("雙色測頭",[x,56,32],"probe",[[53,56,32,40,83],[276.2,56,32,400,83]]);
+      mark("楔形薄膜",[191,154,41]);mark("雙波段光度計",[365,108,0]);
+      return;
+    }
+    k.view(15,13,[239,118,0],446);k.baseplate(232,216,437,151);
+    // Two chambers and a rotary shutter controller. Film thicknesses are
+    // unresolved optically; the return beam and meter supply the evidence.
+    for(const [i,d] of [b,a].entries()){
+      const x=77+i*98,c=i?"sun":"ray",dose=(i?8-j:j)*T*10/8,R=reflection(d+(done?dose:0),600);
+      rod([x,183,0],[x,207,0],42,"dark");
+      rod([x,89,0],[x,183,0],39,"glass");
+      for(const y of [89,180])hoop([x,y,0],40,2.5,"chrome",[0,1,0]);
+      rod([x,166,0],[x,180,0],30,"steel");
+      rod([x,161,0],[x,166,0],26,i?"brass":"blue");
+      rod([x,73,0],[x,90,0],41,"slate");
+      rod([x,91,-11],[x,109,-11],9,"brass",15);
+      rod([x,91,13],[x,104,13],8,"dark");
+      rod([x,104,13],[x,161,13],1.8,"sun");
+      if(R>1e-6)rod([x+6,104,13],[x+6,161,13],3.2*sqrt(R),"sun");
+      rod([x,36,-12],[x,76,-12],4,"steel");
+      gauge(k,x,45,2,30,R,c,5);
+      box([x,195,43],62,8,4,"steel");
+      box([x-30+.25*dose,195,46],.5*dose,5,3,c);
+    }
+    const p=(s,r,z)=>[342+r*sin(s*tau/8),102-r*cos(s*tau/8),z];
+    box([341,141,-30],145,142,40,"dark");
+    rod([342,102,-43],[342,102,5],79,"slate");
+    hoop([342,102,6],77,3,"chrome");
+    for(let i=0;i<8;i++){
+      const arc=(x,y,r)=>sample(10,t=>p(x+(y-x)*t,r,9).slice(0,2));
+      prism([...arc(i+.04,i+.96,70),...arc(i+.96,i+.04,43)],9,6,i<j?"blue":"brass");
+    }
+    rod([342,102,6],[342,102,18],22,"dark");rod([342,102,18],[342,102,22],8,"chrome");
+    rod(p(0,41,13),p(0,79,13),2.5,"chalk");rod(p(j,17,20),p(j,73,20),3.5,"steel");ball(p(j,65,20),8,"chalk");
+    box([220,209,60],341,13,24,"dark");
+    rod([71,198,62],[295,198,62],3,"steel");
+    for(let i=0;i<=8;i++)box([71+28*i,207,73],2,9,2,"chrome");
+    box([71+(T-4)*28,198,62],17,13,22,"blue");
+    rod([362,202,60],[362,190,60],15,"dark");rod([362,190,60],[362,184,60],12,done?"mint":"hot");
+    k.slide("分時擋片",p(j,65,20),"blade",sample(24,t=>{
+      const v=1+6*t;return [...p(v,65,20),360+65*sin(v*tau/8),100-65*cos(v*tau/8)];
+    }));
+    k.slide("一圈時間",[71+(T-4)*28,198,72],"turn",[[71,198,72,36,213],[295,198,72,244,213]]);
+    mark(done?"換同批新片":"蒸鍍一圈",[362,184,60],"coat");
+    mark("A "+j+"/8",[77,44,15]);mark("B "+(8-j)+"/8",[175,44,15]);
+  });
+
+  solid("fizeau-light-speed",(k,[L,z])=>{
+    const {box,rod,path,hoop,mark}=k;
+    k.view(-34,19,[238,133,0],443);
+    k.baseplate(239,217,438,179);
+    const x=197+15*L,d=20*z*2000*L/3e8,V=1-2*abs(d-Math.round(d)),N=z/31.25;
+    box([162,163,-52],44,106,35,"dark");
+    rod([162,123,-68],[162,123,11],8,"chrome");
+    rod([148,123,0],[179,123,0],9,"brass");
+    rod([155,123,0],[163,123,0],58,"slate");
+    for(let j=0;j<N;j++){
+      const a=(j+.5+d)*tau/N;
+      box([159,123-66*cos(a),66*sin(a)],9,20,66*PI/N,"brass",0,0,a);
+    }
+    hoop([151,123,0],43,2,"chrome",[1,0,0]);
+    rod([189,201,0],[434,201,0],5,"steel");
+    box([x,136,0],14,137,14,"chrome");box([x,201,0],23,25,31,"dark");
+    box([x,57,0],6,57,45,"steel");
+    emitter(k,[79,152,0],[79,98,0],"sun");rod([79,151,0],[79,216,0],7,"slate");
+    box([79,57,0],3,43,42,"glass",PI/4);
+    path([[79,98,0],[79,57,0],[x-3,57,0]],1.55,"sun");
+    rod([x-3,61,0],[159,61,0],2,"glow");
+    rod([155,61,0],[37,61,0],2*V,"glow");
+    k.stand(37,61,0,216);rod([26,61,0],[49,61,0],14,"dark");
+    for(const n of [500,750,1000]){
+      const p=246+(n-500)*.3;
+      box([p,196,51],51,39,36,"slate");
+      rod([p,193,69],[p,193,75],14,n===z?"mint":"steel");
+      mark("齒輪選擇鍵"+" "+n,[p,193,75],"wheel"+n);
+    }
+    k.slide("遠端反射鏡",[x,57,12],"mirror",[[212,57,12,86,194],[422,57,12,450,194]]);
+  });
+
+  solid("shadow-pinhole",(k,[y,q,a,b,marked])=>{
+    const {box,rod,hoop,arrow}=k;
+    k.view(-29,14,[219,124,0],430);
+    opticalRail(k,37,418);
+    const h=k.final?60:90,x=214+q,end=v=>y+(y-v)*q/150;
+    mount(k,64,150);
+    arrow([64,150,0],[64,h,0],3,"ray");
+    box([214,(22+y-5)/2,0],5,y-27,108,"dark");
+    box([214,(y+5+204)/2,0],5,199-y,108,"dark");
+    for(const j of sides)box([214,y,j*30],5,10,49,"dark");
+    hoop([210,y,0],7,1.7,"brass",[1,0,0]);
+    box([214+q/2,113,-55],q,182,3,"slate");
+    box([214+q/2,22,0],q,3,111,"glass");
+    box([214+q/2,203,0],q,3,110,"dark");
+    box([x,112,0],6,181,110,"ceramic");
+    const top=k.final?90:105,bottom=k.final?180:135;
+    for(const j of sides){
+      rod([x-4,top,35*j],[x-4,bottom,35*j],2,"brass");
+      const v=j<0?top:bottom;
+      rod([x-4,v,-35],[x-4,v,35],2,"brass");
+    }
+    rod([64,150,0],[x-4,end(150),0],1.45,"glow");
+    if(!k.final||marked===1){
+      rod([64,h,0],[x-4,end(h),0],1.45,"glow");
+      arrow([x-5,end(150),0],[x-5,end(h),0],2.7,"violet");
+    }
+    if(marked<0)rod([64,h,4],[a,b,4],1.2,"laser");
+    k.slide("針孔光闌",[210,y,4],"hole",[[210,99,4,214,99],[210,141,4,214,141]]);
+    k.slide("感光板",[x,139,45],"plate",[[284,139,45,284,211],[394,139,45,394,211]]);
+    if(k.final)k.pad("發光箭尖",[64,h,0],"ray",plateMap(40,25,420,220,(p,q)=>[p,q,0]));
+  });
+
+  solid("rgb-color-mixing",(k,[r,g,total,mode,off])=>{
+    const {box,ball,rod,path,prism,mark}=k;
+    k.view(19,13,[234,116,0],432);
+    k.baseplate(239,210,405,172);
+    const d=[r,g,12-r-g],main=d.map(v=>off?0:v*total/12);
+    const ambient=k.final?[[1,3,0],[.5,1.5,0],[1,1,0]][mode]:[0,0,0];
+    for(const x of [66,405]){
+      k.stand(x,32,-58,209);
+      rod([x,32,-58],[x,32,2],4,"steel");
+    }
+    for(const z of [-46,0])rod([66,31,z],[405,31,z],5,"chrome");
+    for(let j=0;j<10;j++)rod([66+j*34,31,j%2?-46:0],[100+j*34,31,j%2?0:-46],2,"steel");
+    rod([241,202,0],[241,209,0],78,"dark");
+    rod([241,199,0],[241,202,0],69,"ceramic");
+    for(let i=0;i<3;i++){
+      const x=117+122*i,c=["laser","glow","ray"][i],h=main[i];
+      const pt=t=>[x+t*(241-x),49+t*150,-22+t*22];
+      rod([x,29,-22],[x,51,-22],6,"brass");
+      rod(pt(0),pt(.18),18,"dark",23);
+      rod(pt(.18),pt(.22),24,"steel");
+      rod(pt(.22),pt(.235),19,h?c:"dark");
+      if(h)rod(pt(.24),pt(1),1.7*sqrt(h),c,4.6*sqrt(h));
+      // Linear meters compare the measured output with the fixed colour card.
+      const p=214+i*27;
+      box([p,199,83],23,48,8,"dark");
+      box([p,199,88],12,42,2,"slate");
+      const v=3.8*(ambient[i]+h);
+      box([p,220-v/2,90],12,v,3,c);
+      box([p,220-(i?2:4)*3.8,93],21,1.9,3,"chalk");
+    }
+    if(k.final){
+      rod([404,110,-58],[404,110,0],17,"slate");
+      rod([404,110,0],[395,110,0],19,"chrome");
+      for(let i=0;i<2;i++)rod([391,110+i*6,0],[241,199,i*4],sqrt(ambient[i]),i?"glow":"laser",2.8*sqrt(ambient[i]));
+      k.hoop([405,110,24],22,3,"steel");
+      const a=mode*tau/3;
+      rod([405,110,26],[405+18*sin(a),110-18*cos(a),26],2.5,"sun");
+      box([232,26,18],59,17,21,"slate");
+      box([off?219:245,26,33],17,12,12,off?"red":"mint");
+    }
+    const left=[57,193,56],right=[187,193,56],tip=[122,93,56];
+    prism([[45,200],[122,78],[199,200]],51,13,"dark");
+    path([left,right,tip,left],1.5,"steel");
+    const lever=(x,y)=>[122+(x-132)*65/96,93+(y-26)*100/156,63];
+    const knob=lever(132+8*(d[2]-g),26+13*(12-r));
+    for(const [p,c] of [[tip,"laser"],[left,"glow"],[right,"ray"]])ball([p[0],p[1],60],4,c);
+    ball(knob,8,"chrome");
+    box([366,194,51],117,31,42,"slate");rod([323,193,76],[409,193,76],2,"dark");
+    box([323+86*(total-2)/6,193,78],14,16,8,"brass");
+    k.pad("配光操縱桿",knob,"mix",plateMap(36,26,228,182,lever));
+    k.slide("光量調節器",[323+86*(total-2)/6,193,78],"total",[[323,193,78,48,214],[409,193,78,264,214]]);
+    if(k.final){
+      mark("側燈濾輪",[405,110,26],"filter");
+      mark("主燈總閘",[off?219:245,26,33],"blackout");
+    }
+  });
+
+  solid("fiber-optics",(k,[a,c,g,l,s])=>{
+    const {box,rod,path,hoop,mark}=k;
+    k.view(-13,15,[236,125,0],484);
+    k.baseplate(235,218,455,164);
+    const n=k.final?[1.48,1.45,1.41,1.36][c]:1.45,axis=[1,0,0];
+    rod([110,115,0],[410,115,0],50,"glass");rod([110,115,0],[410,115,0],33,"haze");
+    for(const x of [117,402]){
+      hoop([x,115,0],50,3,"chrome",axis);hoop([x,115,0],33,1.8,"steel",axis);
+      box([x,190,0],22,54,50,"slate");
+    }
+    for(let j=0;j<4;j++)hoop([368+j*6,115,0],50,1.7,k.final&&j===c?"sun":"slate",axis);
+    const follow=(i,mat)=>{
+      const b=Math.asin(sin(rad(i))/1.5),w=33/Math.tan(b);
+      const pt=r=>[110-r*cos(rad(i)),115+r*sin(rad(i)),0];
+      emitter(k,pt(106),pt(77),mat);rod(pt(77),pt(0),1.7,mat);
+      rod([110,115,-31],[...pt(95).slice(0,2),-31],3,"steel");
+      rod([...pt(95).slice(0,2),-31],pt(95),3,"chrome");
+      const rays=[pt(0)];let good=false;
+      if(1.5*cos(b)>n){
+        let j=1;for(;j*w<300;j+=2)rays.push([110+j*w,j%4===1?82:148,0]);
+        const y=82+33*abs(((300/w+1)%4)-2),end=y+(j%4===3?50:-50)*Math.tan(rad(i));
+        rays.push([410,y,0],[460,end,0]);
+        good=mat==="glow"&&abs(end-160)<=10;
+      }else{
+        const t=Math.tan(Math.acos(1.5*cos(b)/n)),r=min(300-w,17/t);
+        rays.push([110+w,82,0],[110+w+r,82-r*t,0]);
+        good=mat==="sun"&&abs(s-110-w)<=14;
+      }
+      path(rays,1.8,mat);
+      return good;
+    };
+    const hit=follow(a,"glow");
+    if(k.final){
+      const catchLight=follow(a+12,"sun");
+      box([460,142,0],9,149,42,"slate");box([454,160,0],6,20,32,hit?"glow":"brass");
+      rod([128,48,0],[391,48,0],3,"chrome");
+      for(const x of [128,391])rod([x,48,0],[x,65,0],3,"steel");
+      box([s,48,0],24,13,24,"brass");rod([s,48,0],[s,80,0],3,"steel");
+      box([s,80,0],28,5,13,catchLight?"glow":"brass");
+      k.slide("包層監測頭",[s,48,12],"loss",[[128,48,12,128,48],[391,48,12,391,48]]);
+      mark("收光窗",[453,160,18]);
+    }else{
+      mark("纖芯",[204,115,33]);mark("包層",[335,77,29]);
+    }
+    {
+      box([350,197,63],177,38,26,"slate");
+      rod([278,191,78],[422,191,78],3,"chrome");
+      for(let j=0;j<4;j++)box([278+j*48,206,77],13,6,2,c===j?"sun":"steel");
+      box([278+48*c,191,77],22,19,12,"blue");
+      k.slide(k.final?"包層切換桿":"折射率估計尺",[278+48*c,191,83],"coat",[[278,191,83,270,209],[422,191,83,450,209]]);
+    }
+    box([119,200,61],212,31,30,"dark");
+    rod([24,196,79],[214,196,79],3,"steel");
+    for(let j=0;j<=10;j++)box([24+19*j,209,77],2,8,2,"chalk");
+    if(k.final){
+      // A white notch is held at the original measured cladding; the blue
+      // limit can move beyond the input scale when both beams are guided.
+      const cutoff=index=>Math.asin(sqrt(1.5**2-index**2))*180/PI;
+      const toX=i=>24+(i-10)*9.5;
+      box([toX(cutoff(1.45)),182,78],4,8,3,"chalk");
+      if(cutoff(n)<=30)box([toX(cutoff(n)),209,80],4,10,3,"ray");
+      else k.arrow([214,208,80],[231,208,80],1.5,"ray");
+    }
+    const x=24+(a-10)*9.5;
+    box([x,196,79],15,15,14,"brass");
+    k.slide("光筒微調螺桿",[x,196,86],"beam",[[24,196,86,28,209],[214,196,86,218,209]]);
+  });
+
+  solid("human-eye",(k,[D,h,seen,F,N])=>{
+    const {box,ball,rod,path,hoop,prism,mark}=k;
+    k.view(18,13,[231,115,0],465);
+    k.baseplate(229,225,446,161);
+    const near=k.final&&h===8,y=k.final?near?134:56:94,m=near?N:F;
+    const x=190+8000/(D+m-h/2),r=8+5*(D-51),obj=k.final?41:17+(h-1)*15;
+    // Translation of the whole eye carriage selects one of two segments.
+    box([259,114,-61],22,202,18,"slate");box([259,y,-54],40,28,24,"brass");
+    box([259,219,-52],72,10,43,"dark");
+    ball([264,y,0],94,"glass",46,46);
+    for(const z of [-25,0,25]){
+      const t=sqrt(1-(z/46)**2);
+      path(sample(36,u=>[264+89*t*cos((u-.5)*2.32),y+44*t*sin((u-.5)*2.32),z]),z===0?2.7:1.5,"copper");
+    }
+    hoop([182,y,0],25,5,"blue",[1,0,0]);ball([190,y,0],r,"haze",31,31);
+    for(const j of sides){
+      rod([187,y+30*j,-10],[222,y+37*j,-10],2,"red");
+      path([[obj+4,y,0],[190,y+j*22,0],[x,y,0],[381,y-j*22*(381-x)/(x-190),0]],1.5,abs(x-350)<.01?"glow":"sun");
+    }
+    rod([350,y-20,0],[350,y+20,0],3,"sun");ball([x,y,0],4,"glow");
+    if(k.final){
+      box([41,117,-40],11,204,14,"slate");box([145,118,-40],12,205,14,"slate");
+      box([234,220,0],407,9,33,"dark");
+      for(const [i,power] of [F,N].entries()){
+        const Y=i?134:56;
+        box([41,Y,0],8,52,72,i?"ceramic":"dark");
+        for(let j=-2;j<=2;j++)box([46,Y+j*8,0],2,3,j*3+43,i?"slate":"chalk");
+        if(i)rod([48,Y-22,0],[48,Y+22,0],2,"copper");
+        hoop([145,Y,0],32,3,Y===y?"brass":"slate",[1,0,0]);
+        if(power>0)ball([145,Y,0],5+3*power,"glass",31,31);
+        if(power<0)for(let j=-4;j<=4;j++){
+          const z=j/4.5,h=31*sqrt(1-z*z);
+          const edge=s=>sample(10,t=>{
+            const u=s*(2*t-1)*h;
+            return [145+s*(2+4*abs(power)*(z*z+(u/31)**2)),Y+u];
+          });
+          prism([...edge(-1),...edge(1)],31*z,31/4.5);
+        }
+        ball([146,Y+24,29],5,seen&(1<<i)?"glow":"rubber");
+      }
+      mark(near?"看遠處黑板":"看近處書頁",[41,near?56:134,32],near?"far":"read");
+      const region=plateMap(12,17,455,223,(x,y)=>[x,y,0]);
+      for(const [i,power] of [-2,-1.5,1.5,2].entries()){
+        const x=38+114*i,at=power===F?[145,56,0]:power===N?[145,134,0]:[x,197,0];
+        if(power!==F&&power!==N){
+          hoop(at,17,2,power<0?"blue":"brass");ball(at,16,"glass",16,2+abs(power));
+        }
+        box([x,215,0],36,7,20,"slate");
+        for(let j=0;j<2*abs(power);j++)box([x-9+6*j,215,11],2,5,1,power<0?"ray":"sun");
+        k.pad((power>0?"+":"")+power+" D",at,"plus"+power,region);
+      }
+    }else{
+      box([obj,y,0],7,69,65,"dark");for(let i=-2;i<=2;i++)box([obj+4,y+i*10,0],1,4,30+6*i,"chalk");
+      rod([obj,128,0],[obj,174,0],4,"steel");box([obj,176,0],24,17,40,"brass");
+      box([81,191,0],147,15,38,"dark");
+      for(let j=0;j<=8;j++)box([17+15*j,190,20],1,8,2,"chalk");
+      for(let i=0;i<2;i++){
+        k.stand(35+i*90,194,0,224);
+        ball([35+i*90,214,24],7,seen&(1<<i)?"glow":"rubber");
+      }
+      k.slide("視標軌道",[obj,y,24],"chart",[[17,y,24,17,94],[137,y,24,137,94]]);
+      mark("晶狀體",[190,y,30]);mark("視網膜",[350,y,0]);
+    }
+    box([427,118,-18],46,197,30,"slate");box([427,217,-18],49,15,45,"dark");
+    rod([427,30,7],[427,158,7],3,"chrome");
+    if(k.final)rod([427,62,7],[427,126,7],4,"mint");
+    for(let j=0;j<=4;j++)box([439,30+j*32,-2],11,2,2,"chalk");
+    const Y=158-64*(D-51);
+    box([427,Y,7],23,14,15,"brass");
+    k.slide("眼睛調節桿",[427,Y,15],"muscle",[[427,30,15,427,30],[427,158,15,427,158]]);
+  });
+
+  solid("camera-exposure",(k,[f,t,shot,pan])=>{
+    const {box,rod,path,hoop,prism,mark}=k;
+    k.view(26,13,[239,120,0],443);
+    k.baseplate(237,210,430,174);
+    const E=8*t/f**2,r=89/f,dx=2*t-pan;
+    box([145,134,-4],201,133,79,"dark");
+    box([64,134,14],48,117,78,"rubber");
+    box([145,59,-4],60,26,51,"slate");box([145,59,23],34,15,8,"water");
+    box([145,202,-3],98,14,55,"steel");
+    rod([152,131,23],[152,131,70],62,"slate");
+    for(const z of [39,46,53,70])hoop([152,131,z],62,2.5,"chrome");
+    rod([152,131,70],[152,131,76],57,"rubber");
+    for(let i=0;i<9;i++){
+      const a=tau*i/9,b=a+tau/9;
+      const p=(u,v)=>[152+u*cos(v),131+u*sin(v)];
+      prism([p(r,a),p(r,b),p(56,b+.4),p(56,a+.4)],78,2,i%2?"dark":"slate");
+    }
+    rod([152,131,77],[152,131,79],r,"water");
+    rod([72,56,0],[72,68,0],15,"brass");
+    rod([219,59,0],[219,71,0],13,shot?"mint":"red");
+    const h=PI*(t/8+.5);
+    rod([72,55,0],[72+13*cos(h),55,13*sin(h)],2,"dark");
+    box([353,116,-12],141,139,23,"steel");
+    box([353,116,1],131,128,5,E>1.05?"ceramic":E<.95?"rubber":"slate");
+    k.stand(353,150,-14,209);
+    // Magnified sensor. Positive compensation moves fence posts to the
+    // left while the bib trails by the difference of two displacements.
+    prism([[289,92],[307,73],[331,94],[372,71],[417,94],[417,124],[289,124]],5,2,"blue");
+    prism([[289,105],[306,98],[335,114],[385,93],[417,100],[417,124],[289,124]],7,2,"slate");
+    box([353,126,7],128,14,2,"water");box([353,134,10],128,2,2,"brass");
+    for(let i=0;i<5;i++){
+      const x=303+27*i;
+      rod([x,131,10],[x,140,10],1,"sun");
+      if(pan)box([x-min(x-289,2.6*pan)/2,136,11],min(x-289,2.6*pan),9,1,"smoke");
+    }
+    for(const j of sides){
+      hoop([353+14*j,145,13],8,1.4,"rubber");
+      if(dx)hoop([353+2.6*dx+14*j,145,13],8,1,"smoke");
+    }
+    path([[339,145,13],[347,132,13],[353,145,13],[339,145,13],[347,132,13],[361,132,13],[353,145,13]],1.4,"chalk");
+    path([[367,145,13],[360,127,13],[364,127,13]],1.4,"chalk");
+    path([[347,132,13],[356,136,13],[353,145,13]],2,"rubber");
+    rod([347,132,13],[354,112,13],5,"hot");
+    path([[354,114,13],[357,126,13],[364,127,13]],1.8,"brass");
+    k.ball([357,108,13],4,"ceramic");
+    k.ball([356,105,13],5,"red",2,4);
+    box([352,122,18],12,14,2,"dark");
+    if(dx)box([352+1.3*dx,122,20],2.6*abs(dx),13,1,"smoke");
+    for(let i=0;i<=min(6,abs(dx));i++){
+      const x=352+2.6*dx*i/(min(6,abs(dx))||1);
+      path([[x-3,118,21],[x+3,118,21],[x-2,126,21]],i?.8:1.3,i?"smoke":"chalk");
+    }
+    const stop=353+2.6*dx;
+    rod([353,68,12],[stop,68,12],1,"sun");k.ball([stop,68,12],3.5,"brass");
+    if(k.final)k.slide("號碼尾影游標",[stop,68,12],"pan",[16,0].map(v=>[353+2.6*(2*t-v),68,12,330+5*(2*t-v),39]));
+    // Cutaway strip below the exposure shows the moving curtains' separation.
+    const edge=303+12*t;
+    box([353,188,3],145,29,15,"dark");
+    box([353,188,12],133,21,4,"sun");
+    box([292,188,16],23,22,4,"slate");box([(420+edge)/2,188,16],420-edge,22,5,"slate");
+    rod([edge,176,20],[edge,200,20],2.5,"chrome");
+    for(let i=0;i<8;i++)box([303+12*i,199,20],1.4,4,2,"steel");
+    k.slide("快門後簾",[edge,187,21],"time",[[309,187,21,219,211],[399,187,21,414,211]]);
+    if(k.final)k.slide("光圈葉片",[152+r,131,80],"iris",[11,2.5].map(d=>[152+89/d,131,80,105+212/d,98]));
+    mark("拍照按鈕",[219,59,0],"snap");
+  });
+
+  solid("lens-combination",(k,[f,g,d,z,lo,hi])=>{
+    const {box,ball,rod,path,mark}=k;
+    k.view(-15,8,[233,117,0],493);
+    opticalRail(k,20,462);
+    const X=t=>80+10*t,x=X(d),s=X(z),q=1-d/f,m=-1/f-q/g,H=t=>q+(t-d)*m;
+    // One interval on the screen is half the width of the input beam.
+    for(let u=53;u<s-5;u+=14)rod([u,105,0],[min(s-3,u+6),105,0],.8,"steel");
+    mount(k,31,127);
+    for(const j of sides)emitter(k,[10,105+j*12,0],[54,105+j*12,0],j<0?"glow":"sun");
+    lens(k,80,105,32,f<0);
+    mount(k,x,173);
+    ball([x,105,0],12*10/g,"glass",68,68);
+    for(const j of sides)k.hoop([x+j*2,105,0],68,2,"chrome",[1,0,0]);
+    k.hoop([x,105,0],70,3,"dark",[1,0,0]);
+    for(let i=0;i<=36;i++)box([X(i),202,30],1.5,i%5?6:12,2,"chrome");
+    mount(k,s,177);
+    box([s,105,0],5,150,78,"glass");
+    for(let t=-5;t<=5;t++)rod([s-3,105+t*12,12],[s-3,105+t*12,t?19:26],1,"chrome");
+    for(const j of sides){
+      rod([s,30,j*39],[s,180,j*39],2,"steel");
+      rod([s,105+j*75,-39],[s,105+j*75,39],2,"steel");
+      const y=v=>105+j*12*v,c=j<0?"glow":"sun";
+      path([[54,y(1),0],[80,y(1),0],[x,y(q),0],[s-2,y(H(z)),0]],1.6,c);
+      const ray=t=>[x+t*(s-x-2),y(q+t*(H(z)-q)),0];
+      k.arrow(ray(.36),ray(.56),1.8,c);
+      if(j<0)k.prism([[s-4,y(H(z))-6],[s-4,y(H(z))+5],[s-10,y(H(z))+5]],0,9,c);
+      else ball([s-4,y(H(z)),0],4.8,c);
+    }
+    if(hi>lo)for(const t of [lo,hi])if(t!==z){
+      rod([X(t),33,8],[X(t),177,8],.8,"haze");
+      for(const j of sides)k.hoop([X(t),105+j*12*H(t),8],5.3,1.25,"chalk");
+    }
+    if(k.final){
+      mark("換前鏡 "+(f>0?"+":"")+f+" cm",[80,76,14],"front");
+      mark("換後鏡 +"+g+" cm",[x,41,23],"rear");
+    }else mark("前置凸透鏡",[80,76,14]);
+    k.slide("後鏡滑座",[x,192,32],"mount",[[140,192,32,140,190],[300,192,32,300,190]]);
+    k.slide("移動光屏",[s,105,39],"screen",[[340,105,39,340,190],[440,105,39,440,190]]);
+  });
+
+  solid("photometry-inverse-square",(k,[a,h,lo,hi])=>{
+    const {box,ball,rod,mark}=k;
+    k.view(-23,18,[230,120,0],435);
+    const x=229+50*a,y=200-50*h;
+    box([231,210,-5],407,16,178,"wood");
+    for(const p of [39,420]){
+      rod([p,13,-79],[p,201,-79],5,"slate");
+      rod([p,13,-79],[p,13,0],5,"chrome");
+    }
+    rod([39,13,0],[420,13,0],4,"chrome");
+    box([x,13,0],24,11,20,"dark");rod([x,13,0],[x,y-8,0],1.5,"dark");
+    rod([x,y-13,0],[x,y-6,0],7,"brass");ball([x,y,0],9,"sun");
+    for(const j of [-1.5,1.5]){
+      const p=229+j*50,E=500*h/Math.hypot(a-j,h)**3;
+      box([p,199,0],114,6,144,"brass");
+      box([p,196,0],105,3,136,"ceramic");
+      for(let i=0;i<5;i++)box([p+23*cos(i*1.4),193,40*sin(i*1.4)],23,2,26,["mint","hot","violet","blue","slate"][i],0,i*.6);
+      rod([p,190,0],[p,195,0],10,"dark");ball([p,189,0],clamp(sqrt(E)*.78,2,10),"sun",2,clamp(sqrt(E)*.78,2,10));
+      rod([x,y,0],[p,190,0],1.2,"sun");
+      mark(j<0?"左畫照度計":"右畫照度計",[p,190,0]);
+    }
+    if(k.final){
+      rod([255,200-50*hi,0],[255,200-50*lo,0],2,"ray");
+      ball([255,y,0],4,"brass");
+    }
+    if(k.final)k.slide("點光源吊燈",[x,y,0],"lamp",[[x,25,0,175,25],[x,185,0,175,185]]);
+    else k.pad("點光源吊燈",[x,y,0],"lamp",plateMap(50,25,300,185,(x,y)=>[x+54,y,0]));
+  });
+
+  solid("prism-spectrometer",(k,[i,g,a,b,lo,hi,uv,v,seen])=>{
+    const {box,rod,path,prism,mark,hoop,arrow}=k;
+    k.view(13,15,[227,116,0],483);
+    k.baseplate(233,216,454,161);
+    const glass=uv?1.54:1.5,color=uv?"uv":"sun",r=Math.asin(sin(rad(i))/glass),e=Math.asin(glass*sin(PI/3-r)),t=Math.tan(PI/6-r);
+    const l=190-64/(sqrt(3)+t),x=190+64/(sqrt(3)-t),z=100+t*(l-190),y=100+t*(x-190);
+    const alpha=k.final?2*Math.asin((1.42+g*.04+uv*v*.02)/2)-PI/3:rad(40),d=rad(i-60)+e;
+    const source=h=>[l-h*cos(rad(i-30)),z+h*sin(rad(i-30)),0],arm=h=>[x+h*cos(alpha+rad(30-i)),y+h*sin(alpha+rad(30-i)),0];
+    rod([190,168,0],[190,215,0],56,"slate");
+    rod([190,164,0],[190,170,0],81,"steel");
+    prism([[190,36],[116.1,164],[263.9,164]],0,74,"glass");
+    for(const q of [-37,37])path([[190,36,q],[116.1,164,q],[263.9,164,q],[190,36,q]],1.1,"chrome");
+    rod([190,100,-62],[190,211,-62],7,"slate");
+    for(const [j,pt] of [source,arm].entries()){
+      const p=pt(98);
+      rod([190,100,-62],[p[0],p[1],-62],4,k.final?"brass":"steel");
+      rod([p[0],p[1],-62],p,4,"chrome");
+      if(j){
+        rod(arm(75),arm(109),11,"blue");rod(arm(109),arm(124),8,"slate");
+        rod(arm(73),arm(76),12,"chrome");
+        rod([x,y,0],arm(76),.95,"ray");
+      }else emitter(k,source(124),source(75),color);
+    }
+    path([source(75),[l,z,0],[x,y,0],[x+85*cos(e-PI/6),y+85*sin(e-PI/6),0]],1.8,color);
+    // Project the telescope field on a reticle attached to the stand.
+    k.stand(401,116,0,216);
+    rod([401,99,-18],[401,99,20],53,"slate");
+    rod([401,99,20],[401,99,22],47,"rubber");
+    hoop([401,99,22],48,2.5,"chrome");
+    box([401,99,24],82,8,1,"mint");box([401,99,24],1,82,1,"steel");
+    const off=(d-alpha)*180/PI,h=clamp(off*8,-39,39);
+    if(abs(off)<=5)box([401,99+h,26],2*sqrt(43**2-h*h),3,2,color);
+    else arrow([401,99+Math.sign(off)*21,26],[401,99+h,26],1.7,color);
+    for(let j=-4;j<=4;j++)box([401,99+j*8,25],11,1,1,"chalk");
+    box([165,199,63],293,33,26,"slate");rod([30,194,77],[300,194,77],3,"chrome");
+    for(let j=0;j<=18;j++)box([30+15*j,209,77],2,7,2,"chalk");
+    for(const q of [a,b])if(q)box([30+(q-32)*7.5,181,77],9,6,3,"ray");
+    const at=30+(i-32)*7.5;
+    box([at,194,78],13,15,9,"brass");
+    k.slide("入射臂微調桿",[at,194,83],"incidence",[[30,194,83,30,208],[300,194,83,300,208]]);
+    if(k.final){
+      box([391,199,63],139,33,26,"slate");rod([331,194,77],[451,194,77],3,"chrome");
+      for(let j=0;j<5;j++)box([331+30*j,209,77],2,7,2,"chalk");
+      box([331+30*(uv?v:g),194,78],15,16,11,"blue");
+      mark(uv?"換回黃光":"切換紫光",source(101),"color");
+      for(let j=0;j<2;j++)k.ball([380+35*j,159,21],5,seen&(1<<j)?j?"uv":"sun":"rubber");
+      k.slide(uv?"望遠鏡差值尺":"望遠鏡折射率尺",[331+30*(uv?v:g),194,84],"scale",[[331,194,84,331,208],[451,194,84,451,208]]);
+    }else mark("定角望遠鏡",arm(100));
+    mark("目鏡十字線",[401,99,24]);mark("三角稜鏡",[190,68,37]);
+  });
+
+  solid("fresnel-diffraction",(k,[d,lo,hi,a,b,q,...phase])=>{
+    const {box,ball,rod,path,hoop,mark,arrow}=k,axis=[1,0,0];
+    k.view(-24,14,[238,113,0],505);
+    opticalRail(k,20,450);
+    const x=157+10*d,mat=["blue","violet","brass","mint"];
+    mount(k,45,110);emitter(k,[12,110,0],[70,110,0],"glow");
+    lens(k,106,110,60);mount(k,157,176);hoop([157,110,0],62,5,"dark",axis);
+    let I;
+    if(!k.final){
+      I=sin(tau*10/d)**2;
+      hoop([157,110,0],49,11,"slate",axis);hoop([154,110,0],38,1.8,"brass",axis);
+      for(let j=0;j<6;j++){
+        const y=110+36*sin(tau*j/6),z=36*cos(tau*j/6);
+        path([[70,110,0],[106,y,z],[157,y,z],[x,110,0]],1.1,"glow");
+      }
+      for(let j=8;j<=28;j++)box([157+10*j,199,26],2,1,j%5?4:9,"chalk");
+      for(const j of [a,b])if(j)box([157+10*j,206,30],7,10,4,"sun");
+      k.slide("軸向探頭",[x,162,20],"sensor",[8,28].map(j=>[157+10*j,162,20,28+15*j,51]));
+      box([101,165,86],121,92,30,"dark");box([101,217,86],134,13,70,"slate");
+      gauge(k,88,160,103,34,I,"mint");
+      ball([143,160,106],10,I<.03?"glow":"rubber",10,6);
+      for(const j of [a,b].keys())box([71+32*j,201,103],23,5,3,(j?b:a)?"sun":"steel");
+      mark("記下暗點",[143,160,110],"log");
+      mark("圓孔",[157,72,0]);
+    }else{
+      const panel=(u,v)=>[370+.84*(u-329),114+.90*(v-118),75];
+      box([393,114,61],196,207,18,"dark");box([393,221,61],198,10,70,"slate");
+      let X=0,Y=0;
+      const h=q*2.5/d,amp=sin(tau*h/4);
+      for(let i=0;i<5;i++){
+        const r=21*sqrt(i*q/4),R=21*sqrt((i+1)*q/4),mid=(R+r)/2;
+        if(i)hoop([157,110,0],mid,(R-r)/2,mat[phase[i]],axis);
+        else rod([153,110,0],[161,110,0],R,mat[phase[i]]);
+        hoop([150,110,0],R,.85,"brass",axis);
+        for(const s of sides){
+          const z=s*mid*sin(i*2.2),y=110+s*mid*cos(i*2.2);
+          path([[70,110,0],[106,y,z],[154,y,z],[x,110,0]],.9,"glow");
+          const [u,v,w]=panel(329+46*s,38+40*i);
+          rod([u,v,w-5],[u,v,w],11,s>0?"mint":"brass");
+          box([u,v,w+1],12,2,1,"chalk");if(s>0)box([u,v,w+1],2,12,1,"chalk");
+        }
+        const [u,v,w]=panel(432,38+40*i),phi=tau*(h*(i+.5)/2+(phase[i]-1)/4);
+        const dx=amp*cos(phi),dy=amp*sin(phi);
+        X+=dx;Y+=dy;
+        hoop([u,v,w],15,1.4,"steel");
+        arrow([u,v,w],[u+14*dx,v-14*dy,w],1.7,mat[phase[i]]);
+        box([307,v,w-4],9,16,3,mat[phase[i]]);
+      }
+      I=(X*X+Y*Y)/25;
+      ball(panel(329,118),9,"violet");
+      k.pad("四分之一波調相板",panel(329,118),"plate",plateMap(255,15,402,221,panel));
+      box([152,197,75],160,34,26,"slate");rod([92,197,92],[212,197,92],3,"chrome");
+      for(let i=0;i<5;i++)box([92+30*i,188,89],2,6,1,"chalk");
+      box([92+(q-2)*30,197,92],15,25,11,"brass");
+      k.slide("環帶面積調節桿",[92+(q-2)*30,197,97],"zone",[[92,197,97,30,203],[212,197,97,190,203]]);
+      mark("五環波帶片",[150,69,26]);
+    }
+    mount(k,x,163);box([x,110,0],7,113,102,"dark");
+    rod([x-6,110,0],[x-3,110,0],24,"slate");
+    if(I>.0001)ball([x-7,110,0],3,"glow",21*sqrt(I),21*sqrt(I));
+    if(k.final)mark("焦點光感測器",[x-7,110,0]);
+  });
+
+  solid("lens-focal-measurement",(k,[p,d,lo,hi])=>{
+    const {box,ball,rod,path,mark}=k;
+    k.view(-28,11,[235,115,0],459);
+    opticalRail(k,26,454);
+    const x=260-8*p,h=260+8*d,a=1/p-1/15;
+    lens(k,260,107,75);
+    mount(k,x,107);
+    ball([x,107,0],6,"glow");
+    rod([x,113,0],[x,124,0],8,"dark");
+    mount(k,h,186);
+    box([h+5,107,0],10,171,78,"slate");
+    box([h-1,107,0],3,164,73,"chrome");
+    box([h-3,107,0],1,162,72,"glass");
+    for(const j of sides){
+      const y=107+34*j,z=y+34*j*d*a;
+      path([[x,107,0],[260,y,0],[h-2,z,0]],1.8,"glow");
+      const ret=2*z-y;
+      if(abs(ret-107)<=75){
+        const atPin=ret+p*(34*j*a-(ret-107)/15);
+        path([[h-2,z,2],[260,ret,2],[x,atPin,2]],1.25,"sun");
+        ball([260,ret,2],3.4,"sun");
+      }else{
+        const t=(75-abs(z-107))/abs(z-y);
+        k.arrow([h-2,z,2],[h-2-(h-262)*t,107+j*75,2],1.65,"red");
+      }
+    }
+    for(let i=0;i<=46;i++)box([60+i*8,198,24],1,2,i%5?6:11,"ceramic");
+    if(k.final)rod([260+8*lo,194,35],[260+8*hi,194,35],2.7,abs(a)<1e-6?"mint":"red");
+    k.slide("發光針尖",[x,107,0],"pin",[[44,107,0,44,112],[188,107,0,188,112]]);
+    mark("待測凸透鏡",[260,106,75]);
+    k.slide("回光平面鏡",[h,72,36],"mirror",[[308,72,36,308,112],[436,72,36,436,112]]);
+  });
+
+  solid("apparent-depth",(k,[i,d,held])=>{
+    const {box,ball,rod,path,hoop,arrow,mark}=k;
+    k.view(5,8,[238,116,0],434);
+    const t=Math.tan(rad(i)),u=Math.tan(Math.asin(4*sin(rad(i))/3)),y=78+10*d;
+    const eye=a=>240+120*Math.tan(rad(a))+58*Math.tan(Math.asin(4*sin(rad(a))/3));
+    box([240,207,0],398,14,140,"slate");
+    box([240,201,0],392,5,138,"glass");
+    box([240,138,0],387,120,129,"water");
+    for(const j of sides){
+      box([240+j*195,134,0],4,132,136,"glass");
+      box([240,134,j*66],388,132,4,"glass");
+      rod([43,68,j*66],[437,68,j*66],2.5,"steel");
+      rod([43,78,j*66],[437,78,j*66],.85,"ray");
+      const x=240+j*120*t,p=x+58*j*u;
+      const dir=(a,z=0)=>[p-j*a*u/sqrt(1+u*u),20+a/sqrt(1+u*u),z];
+      rod([p,22,-66],dir(0),3,"steel");
+      rod(dir(-10),dir(0),12,"dark");rod(dir(-11),dir(-9),13,"chrome");rod(dir(-2),dir(0),10,"water");
+      path([[240,198,0],[x,78,0],dir(0)],1.5,"glow");
+      const q=x-j*d*10*u,col=j<0?"sun":"uv";
+      for(let m=0;m<10;m++)rod([x+.1*m*(q-x),78+m*d,0],[x+(.1*m+.056)*(q-x),78+(m+.56)*d,0],1.1,col);
+      ball([q,y,0],3.1,col);
+      for(let a=5;a<=35;a+=5)box([240+j*(eye(a)-240),22,-66],a===held?6:2,a===held?16:10,7,a===held?"ray":"steel");
+    }
+    for(const x of [41,439])rod([x,22,-66],[x,209,-66],3.5,"slate");
+    rod([41,22,-66],[439,22,-66],3.3,"chrome");
+    rod([240,194,0],[240,199,0],18,"brass");hoop([240,194,0],14,1.4,"copper",[0,1,0]);
+    rod([171,68,68],[171,199,68],3.5,"steel");
+    for(let j=0;j<=12;j++)box([165,78+j*10,68],j%3?7:13,1.6,3,"chalk");
+    box([171,y,68],18,13,13,"violet");arrow([179,y,68],[240,y,68],2.8,"violet");
+    if(k.final)k.slide("雙觀察孔",[eye(i),20,0],"view",[5,35].map(a=>[eye(a),20,0,eye(a),20]));
+    k.slide("水槽外的比對針",[171,y,68],"pin",[[171,108,68,180,108],[171,198,68,180,198]]);
+    mark("水底硬幣",[240,194,0]);
+    if(k.final){
+      box([370,149,69],102,77,11,"dark");
+      for(const [j,a] of [i,held].entries()){
+        if(!a)continue;
+        const dx=31*clamp(4*(12*Math.tan(rad(a))-d*Math.tan(Math.asin(4*sin(rad(a))/3))),-1,1);
+        const h=j?151:128;
+        rod([333,h,77],[407,h,77],2,"slate");box([370,h,79],2,15,3,"steel");
+        ball([370-dx,h,81],5,"sun");box([370+dx,h,81],8,8,6,"uv");
+      }
+      rod([370,173,74],[370,173,83],9,held?"blue":"steel");
+      mark("光點記錄鍵",[370,173,83],"capture");
+    }
+  });
+
+  solid("plane-mirror",(k,[x,a])=>{
+    const {box,ball,rod,hoop,mark}=k;
+    k.view(14,31,[238,122,0],466);
+    const y=k.final?15:59,b=a+(a-66)*(y+53)/112,hit=abs(x-a)<=26;
+    box([241,181,4],440,12,190,"wood");
+    for(let i=0;i<7;i++)box([61+i*60,174,7],57,2,167,i%2?"ceramic":"steel");
+    box([240,118,-80],437,116,7,"slate");
+    rod([34,63,-61],[443,63,-61],4,"chrome");
+    for(const u of [34,443])rod([u,63,-61],[u,172,-61],4,"dark");
+    for(let i=0;i<3;i++)box([66+i*174,118,-74],5,102,5,"steel");
+    box([x,106,-59],56,95,10,"dark");box([x,110,-54],52,77,3,"chrome");
+    box([x,110,-52],52,76,2,"glass");
+    for(const [v,w] of [[66,59],[414,y]]){
+      rod([v,174,w],[v,168,w],18,"slate");
+      rod([v,169,w],[v,118,w],5,"chrome");
+    }
+    const len=Math.hypot(a-66,112),src=f=>[66+(a-66)*f/len,115,59-112*f/len];
+    emitter(k,src(-27),src(10),"glow");
+    rod([414,115,y],[414,115,y+14],19,"slate");
+    ball([414,115,y+14],6,hit&&abs(b-414)<=12?"glow":"rubber");
+    rod([414,115,y-1],[414,115,y],12,hit&&abs(b-414)<=12?"glow":"violet");
+    hoop([414,115,y-2],12,1.4,"chrome");
+    rod(src(9),[a,115,-53],1.8,"glow");
+    if(hit){
+      const u=min(461,b);
+      rod([a,115,-53],[u,115,-53+112*(u-a)/(a-66)],1.8,"glow");
+    }else rod([a,115,-53],[a+.17*(a-66),115,-72],1.8,"laser");
+    if(k.final)k.pad("轉向發射器",src(0),"bounce",plateMap(39,41,452,212,(x,y)=>[x,115,y-132]));
+    else {
+      ball([a,115,-53],4,"brass");
+      k.slide("發射準星",[a,115,-53],"aim",[[110,115,-53,110,79],[365,115,-53,365,79]]);
+    }
+    k.slide("壁上滑動短鏡",[x,82,-52],"glass",[[86,82,-52,86,25],[391,82,-52,391,25]]);
+    mark("內圈接收器",[414,115,y]);
+  });
+
+  solid("brewster-angle",(k,[a,q,miss,b])=>{
+    const {box,ball,rod,path,hoop,mark}=k;
+    k.view(26,17,[235,122,0],439);
+    const i=rad(a),r=Math.asin(sin(i)/1.5),m=cos(rad(q)),h=sin(rad(q));
+    const P=(Math.tan(i-r)/Math.tan(i+r))**2,S=(sin(i-r)/sin(i+r))**2;
+    const G=k.final?(P*m*m+S*h*h)/2:(P+S)/2,t=rad(2*b-60);
+    const D=(sqrt(1-P)*cos(t)*m+sqrt(1-S)*sin(t)*h)**2;
+    const at=l=>[233-l*sin(i),154-l*cos(i),0];
+    const det=(l,d=0)=>[233+l*sin(i)+d*cos(i)*m,154-l*cos(i)+d*sin(i)*m,d*h];
+    box([232,192,0],377,76,132,"glass");box([232,231,0],393,6,147,"slate");
+    for(const z of [-66,66])rod([44,154,z],[420,154,z],1,"chrome");
+    const arc=sample(36,t=>[233-126*cos(PI*t),154-126*sin(PI*t),-43]);
+    path(arc,4.5,"steel");
+    for(let j=0;j<=18;j++){
+      const p=arc[j*2];
+      rod(p,[233+(p[0]-233)*.94,154+(p[1]-154)*.94,-43],1,"brass");
+    }
+    for(const p of [at(126),det(126)])rod([p[0],p[1],-43],p,3.5,"slate");
+    emitter(k,at(151),at(103),"sun");rod(at(102),at(0),1.65,"sun");
+    rod(det(119),det(142),14,"slate");rod(det(117),det(121),12,"rubber");
+    rod(at(0),[233+70*sin(r),154+70*cos(r),0],2.4*(1-(P+S)/2),"glow");
+    if(k.final){
+      // Ambient reflections reach the analyser without passing through the
+      // half-wave plate. Only the display ray is rotated under the glass.
+      const lamp=(l,d=0)=>[233-l*sin(r)+d*cos(r)*cos(rad(b)),154+l*cos(r)+d*sin(r)*cos(rad(b)),d*sin(rad(b))];
+      rod(lamp(73),lamp(78),14,"violet");hoop(lamp(51),17,2,"brass",[sin(r),-cos(r),0]);
+      rod(lamp(53),lamp(49),16,"water");rod(lamp(51,-16),lamp(51,16),1.7,"sun");
+      rod(lamp(73),[233,154,2],1.5,"uv");rod(det(0),det(79),2,"ray");
+      const shift=pt=>[pt[0],pt[1],pt[2]+3];
+      rod(shift(det(0)),shift(det(79)),1.6,"uv");
+      if(G>.0002)rod(det(82),det(118),1+6*sqrt(G),"ray");
+      if(D>.001)rod(shift(det(82)),shift(det(118)),2.1*sqrt(D),"uv");
+      ball(det(118),2+9*sqrt(D),"violet");
+      rod([det(80)[0],det(80)[1],-42],[det(80)[0],det(80)[1],-26],3.2,"slate");
+      hoop(det(80),25,4,"dark",[sin(i),-cos(i),0]);rod(det(79),det(81),24,"water");
+      rod(det(80,-24),det(80,24),2.3,"uv");ball(det(80,25),4,miss?"red":"brass");
+      k.pad("檢偏鏡透光軸",det(80,25),"polar",plateMap(317,0,477,159,(x,y)=>[233+80*sin(i)+(x-397)*25/49*cos(i),154-80*cos(i)+(x-397)*25/49*sin(i),(y-79)*25/49]));
+      box([131,207,69],165,37,18,"dark");rod([60,206,80],[203,206,80],3,"chrome");
+      for(let j=0;j<=11;j++)box([60+13*j,218,80],3,6,2,"chalk");
+      const x=60+13*b/15;
+      box([x,206,81],12,16,9,"brass");
+      k.slide("半波片快軸調節桿",[x,206,86],"plate",[[60,206,86,26,208],[203,206,86,169,208]]);
+      mark("偏振顯示光源",lamp(76));
+    }else{
+      rod(det(0),det(118),1+6*sqrt(G),"ray");ball(det(117),sqrt(G)*14,"ray");
+      k.slide("入射角弧形導軌",at(126),"light",sample(63,t=>[233-126*sin(rad(15+63*t)),154-126*cos(rad(15+63*t)),0,233-128*sin(rad(15+63*t)),154-128*cos(rad(15+63*t))]));
+      mark("反射光電池",det(120));mark("空氣與玻璃介面",at(0));
+    }
+  });
+})(window.ProbeLab);

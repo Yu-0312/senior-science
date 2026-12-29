@@ -1,5 +1,5 @@
-/* Evidence model shared by the seven kinds of instrument. A saved observation stores dial
-   indices only. Rebuild readings and verify any saved solution against the current model. */
+/* Rebuild readings and verify a saved solution from the instrument settings.
+   A previous test stores dial indices only, never a result or a verdict. */
 (function (root) {
   "use strict";
   const cases = new Map();
@@ -18,12 +18,36 @@
     cases.set(id, m);
   }
   const register = Object.fromEntries(kinds.map(k => [k, (...args) => define(k, ...args)]));
+  function archive(id,title,xs,compute) {
+    const m=cases.get(id);
+    if(!m || m.archive) throw Error(id);
+    m.archive={...m,title,xs:opts(xs),compute};
+  }
+  const storeKey=(m,free)=>"probe-v"+(m.archive?2:1)+(free?"-try-":"-run-")+m.id;
+  // Calibration samples and a new, unmeasured situation use the same law.
+  // Axes have independent ranges. Two equal slider indices are legitimate.
+  function transfer(id, n, build) {
+    const m=cases.get(id);
+    if (m?.kind!=="S" || m.scenarios || !Number.isInteger(n) || n<2) throw Error(id);
+    m.scenarios=Array.from({length:n},(_,i)=>{
+      const spec=build(i);
+      return {...spec,axes:spec.axes.map(a=>({...a,start:a.start??0,steps:opts(a.choices)}))};
+    });
+  }
+  const accepts = (spec,settings) => Array.isArray(settings) && settings.length===spec.axes.length &&
+    spec.axes.every((a,i)=>has(a.steps,settings[i]));
+  const inputs = (spec,settings) => spec.axes.map((a,i)=>a.steps[settings[i]].n);
+  function testPlan(spec,settings) {
+    if (!accepts(spec,settings)) return null;
+    const [ok,note]=spec.judge(inputs(spec,settings));
+    return {ok,note};
+  }
   function format(n) {
     if (!Number.isFinite(n)) throw Error("Invalid reading");
     return String(Number(n.toPrecision(4)));
   }
   const has = (list, i) => Number.isInteger(i) && i >= 0 && i < list.length;
-  const variants = m => m.kind === "B" ? m.zs.length : m.kind === "R" ? m.rule.length : 1;
+  const variants = m => m.kind === "B" ? m.zs.length : m.kind === "R" ? m.rule.length : m.scenarios?.length ?? 1;
   const count = m => m.xs.length * (two(m) ? m.zs.length : 1);
   const key = (m, i, j) => i + (two(m) ? j * m.xs.length : 0);
   function read(m, v, k) {
@@ -35,7 +59,9 @@
     return { k, i, j, x, z, ys, values: ys.map(format) };
   }
   function fresh(m, v = Math.floor(Math.random() * variants(m))) {
-    return { v, cursor: 0, rows: [], pick: [], done: false };
+    const s={ v, cursor: 0, rows: [], pick: [], done: false };
+    if (m.scenarios) s.settings=m.scenarios[v].axes.map(a=>a.start);
+    return s;
   }
   function record(s, k) {
     if (s.done || s.rows.includes(k)) return false;
@@ -44,6 +70,18 @@
   }
   function matches(m, s, candidate) {
     return s.rows.every(k => read(m, s.v, k).values[0] === read(m, candidate, k).values[0]);
+  }
+  // Compare what students can actually read off the meters, at the displayed
+  // precision. A blind sample never becomes a labelled variable. A free-mode
+  // preview may be compared, but only a recorded setting can be pinned.
+  function compare(m,s,cursor,free=false) {
+    if(!s.rows.includes(s.reference))return null;
+    const base=read(m,s.v,s.reference),now=read(m,s.v,cursor),changes=[];
+    if(base.i!==now.i)changes.push(m.x);
+    if(two(m)&&base.j!==now.j)changes.push(m.z);
+    const differences=free||s.rows.includes(cursor)?now.values.map((v,i)=>format(+v-Number(base.values[i]))):null;
+    const {k,i,values}=base;
+    return {base:{k,i,j:two(m)?base.j:0,values},changes,differences};
   }
   function grade(m, s) {
     const { rows, pick, cursor, v } = s;
@@ -56,11 +94,9 @@
       if (m.zs.some((_, i) => i !== pick[0] && matches(m, s, i))) return "ambiguous";
       return "won";
     }
-    if (m.kind === "S") {
-      if (rows.length !== m.xs.length) return "measureAll";
-      if (pick.length !== rows.length || !chosen.every(Boolean)) return "sequence";
-      const sorted = pick.map(k => read(m, v, k).ys[0]);
-      return sorted.every((n, i) => !i || n > sorted[i - 1]) ? "won" : "inversion";
+    if (m.scenarios) {
+      if (rows.length<2) return "few";
+      return testPlan(m.scenarios[v],s.settings)?.ok ? "won" : "revise";
     }
     if (m.kind === "T" || m.kind === "P") {
       if (pick.length !== 2 || pick[0] === pick[1] || !chosen.every(Boolean)) return "pair";
@@ -93,10 +129,22 @@
     const s = fresh(m, raw.v);
     s.cursor = legal(raw.cursor) ? raw.cursor : 0;
     s.rows = clean(raw.rows, legal);
-    s.pick = m.kind === "B" ? clean(raw.pick, i => has(m.zs, i)).slice(0,1)
-      : clean(raw.pick, k => s.rows.includes(k)).slice(0, m.kind === "S" ? count(m) : 2);
+    if(s.rows.includes(raw.reference))s.reference=raw.reference;
+    if (m.scenarios) {
+      const spec=m.scenarios[s.v];
+      if (accepts(spec,raw.settings)) s.settings=raw.settings.slice();
+      if (s.rows.length>=2 && accepts(spec,raw.last) && !testPlan(spec,raw.last).ok)
+        s.last=raw.last.slice();
+      // Keep the student's completed ranking as a separate piece of evidence.
+      // It cannot earn credit for the new physical prediction.
+      const order=clean(raw.order ?? (raw.done && !raw.settings ? raw.pick : []),k=>s.rows.includes(k));
+      if (order.length===count(m) && order.every((k,i)=>!i ||
+        read(m,s.v,k).ys[0]>read(m,s.v,order[i-1]).ys[0])) s.order=order;
+    } else s.pick = m.kind === "B" ? clean(raw.pick, i => has(m.zs, i)).slice(0,1)
+      : clean(raw.pick, k => s.rows.includes(k)).slice(0, 2);
     s.done = raw.done === true && grade(m,s) === "won";
     return s;
   }
-  root.ProbeLab = { cases, kinds, register, two, variants, count, key, read, format, fresh, record, matches, grade, restore };
+  root.ProbeLab = { cases, kinds, register, two, variants, count, key, read, format, fresh, record, matches, grade, restore, compare,
+    transfer, inputs, testPlan, archive, storeKey };
 })(window);

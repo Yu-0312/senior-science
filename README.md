@@ -32,12 +32,12 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
-  <img src="docs/images/hero-light.webp" alt="物理實驗室首頁：標題、即時擺動的單擺標本與三種使用方式的入口" width="100%">
+  <img src="docs/images/hero-light.webp" alt="物理實驗室首頁展示可調擺長的單擺與教師、自學、闖關、自訂實驗室入口" width="100%">
 </picture>
 
 </div>
 
-全站繁體中文，內容涵蓋國中基礎、必修物理和選修物理，目前有 **12 個模組、226 個實驗**，每個實驗都有可以操作的模擬，其中 16 個有[可以轉著看的立體器材](#lab3d)，每個立體器材都配了一題[考題講解](#exam)。目錄是資料驅動的，實驗和題目數量沒有上限。網站是純靜態的，沒有後端、不用帳號，打開就能用。
+繁中與日文兩版涵蓋國中基礎、必修物理和選修物理，共有 **12 個模組、226 個實驗**。每個實驗都有互動模擬、[可轉動的立體器材](#lab3d)、分步探索和獨立的實作題，其中 16 個另有[考題講解](#exam)。網站是純靜態的，免帳號即可使用。
 
 | | |
 | --- | --- |
@@ -51,7 +51,12 @@
 
 ## 專題任務與 Threshold
 
-[動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也能用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。過關之後可繼續嘗試並回放先前的成功紀錄。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/studio-dark.webp">
+  <img src="docs/images/studio-light.webp" alt="三束光的雙重截止，同步調整三支光電管的反向電壓，找出零讀數背後的原因" width="100%">
+</picture>
+
+[動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也可在立體器材上直接操作有標記的部件。鍵盤可用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。過關之後可繼續嘗試並回放先前的成功紀錄。
 
 每題先做一至多個探究，再完成實作挑戰。例如在「穿窗進籃」先找一條射程夠遠卻撞牆的軌跡，再調整拋射條件。取得證據後按「保留讀數」，下一階段會用同一組器材重新開始。「並排比較」可檢查前一階段或指定紀錄的圖和讀數。「重試本階段」保留前段證據。舊版實作紀錄可在該題下載，分段探究會另外儲存。
 
@@ -63,12 +68,19 @@
 | [穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 拖出初速向量並試投，讓球穿過窗口落在靶心 |
 | [繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 分兩段決定船的航向，同時避障和抵銷水流 |
 | [磁扣釋放器](https://senior-science.vercel.app/missions.html#spring/studio) | 裝配台車、拉伸彈簧再解鎖，兼顧速度與儲能 |
-| [找出亮紋間的暗谷](https://senior-science.vercel.app/missions.html#double-slit/studio) | 移動兩支光度探頭，以相鄰暗谷框出第一亮紋 |
-| [盲測金屬的兩條截止線](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 切換光源，在兩組反向電壓下量出光電流消失的邊界 |
+| [暗房裡的第三張底片](https://senior-science.vercel.app/missions.html#double-slit/studio) | 用三齒遮罩比較亮紋的平移和縮放，預測改變縫距並加上光程片後的圖案 |
+| [三束光的雙重截止](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 讓三個零讀數分出兩種原因，用兩組相鄰的截止讀數反推逸出功 |
 
-老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含每一步的示意圖與實測值。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,774 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
 
-原來的[量測任務](https://senior-science.vercel.app/missions.html#measurements)可從同一題切換。先在自由探索調整設定，切換數據比較對照結果，再用新的一組量測證明結論。圖中運動速度、比例與顏色為教學示意，數值以讀數欄為準。
+可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 777 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/parts-dark.webp">
+  <img src="docs/images/parts-light.webp" alt="單擺的立體器材、部位標示與觀察提示" width="100%">
+</picture>
+
+[量測任務](https://senior-science.vercel.app/missions.html#measurements)可從同一題切換。先在自由探索調整設定，切換數據比較對照結果，再用新的一組量測證明結論。圖中運動速度、比例與顏色為教學示意，數值以讀數欄為準。
 
 | 玩法 | 例子 | 過關依據 |
 | --- | --- | --- |
@@ -78,11 +90,15 @@
 | 尋找極值 | [倒帶的滑車](https://senior-science.vercel.app/missions.html#uniform-accel/challenge) | 提交極值及兩側相鄰的讀數 |
 | 讀數復原 | [紙帶缺一格](https://senior-science.vercel.app/missions.html#ticker-tape/challenge) | 改變雙控制項，重現每輪指定的讀數 |
 | 臨界點 | [紅燈前的白線](https://senior-science.vercel.app/missions.html#reaction-time/challenge) | 找到結果相反且相鄰的兩個刻度 |
-| 實測排序 | [洛倫茲力](https://senior-science.vercel.app/missions.html#lorentz/challenge) | 逐一量測後，把各組結果按物理量排序 |
+| 換條件預測 | [洛倫茲力](https://senior-science.vercel.app/missions.html#lorentz/challenge) | 用半圓直徑和飛行時間反推離子質量、電荷與速率，兩項誤差各在 1% 內 |
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-[Threshold 5 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，逐格查看電子路徑與動能，並用實測夾出截止電壓。接著用鈉接收器在藍光干擾中找出兩個微弱紫光脈衝，量出有效範圍並驗證電源波動時仍能保留訊號。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
+[Threshold 6 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，移動感測器就能發現同一顆電子可能通過兩次。將兩次發射對齊，觀察一顆抵達、另一顆在最後一段折返，再用相鄰讀數夾出截止電壓。接著用鈉接收器在藍光干擾中找出兩個微弱紫光脈衝，量出有效範圍並驗證電源波動時仍能保留訊號。選用第三種顏色後，兩條同時符合原始讀數的直線也能被實驗推翻，學生可看到量測解析度如何限制普朗克常數的估計。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
+
+| 同一位置的兩次發射 | 同一塊金屬的三種光 |
+| --- | --- |
+| [![兩次發射共用感測器位置與時鐘](docs/images/threshold-sensor.webp)](docs/images/threshold-sensor.webp) | [![綠光推翻兩個預測並縮小斜率範圍](docs/images/threshold-green.webp)](docs/images/threshold-green.webp) |
 
 <a id="principles"></a>
 
@@ -134,6 +150,15 @@ flowchart LR
 ### 教師演示版：一頁式實驗台
 
 在首頁選「教師演示版」，或在任一實驗按「教師演示」。點畫布上方的節點，實驗會暫停並顯示一句講解。可直接從最後一個節點往回講，按播放或單步就能繼續觀察。
+
+**[對照自由落體的兩個時刻](https://senior-science.vercel.app/#prepare?pair=freefall.2.3.both)**
+
+在備課清單點「看分鏡」，選兩個節點並排或用分隔線來回比對。點「放大」同步查看同一位置，方向鍵移動，`Home` 置中。可複製連結保留範圍和倍率，也可以把全圖下載成 PNG。掃碼的學生會從自己的練習開始。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pair-dark.webp">
+  <img src="docs/images/pair-light.webp" alt="教師投影自由落體的兩個講解節點" width="100%">
+</picture>
 
 **[分步講解，從光電效應的提問開始](https://senior-science.vercel.app/#photoelectric?guide=start&teach=1)**
 
@@ -197,7 +222,7 @@ flowchart LR
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/student-dark.webp">
-  <img src="docs/images/student-light.webp" alt="自學完整版：上面是先猜、動手、看懂、練習四個步驟，左邊是拋體運動實驗台，右邊一張卡寫著這一步要做的事、一根滑桿和猜得對不對" width="100%">
+  <img src="docs/images/student-light.webp" alt="雙縫干涉的自學實驗台，右邊顯示觀察任務、量測目標與目前讀數" width="100%">
 </picture>
 
 一次只做一步。左邊是實驗台，右邊一張卡，照著四步走：
@@ -350,15 +375,17 @@ flowchart LR
   <img src="docs/images/lab3d-light.webp" alt="六個實驗的立體器材：亥姆霍茲線圈裡的圓周運動、交流發電機、水波槽、電位地形、克卜勒軌道、電磁波的電場與磁場" width="100%">
 </picture>
 
-磁場穿進畫面、線圈的中性面、三個方向互相垂直：這些概念畫在平面上就是看不懂，所以有 16 個實驗的器材做成立體的，用手就能轉。
+226 個實驗都能切換平面與立體。課堂裡的 16 個專用場景和 210 個立體模型都跟著實驗數據更新。切換視角時保留時間和參數。動手實作另有各題專用的器材，支援在模型上選部件、移動和比對讀數。立體視圖用來理解相對位置，精確作圖與取值請依平面上的刻度及數字。
 
-- **換個角度，看到的就是考卷上的圖**。每個實驗有三到四個鏡位，按一下鏡頭就轉過去，並說一句「從這裡要看什麼」。例如勞侖茲力轉到正面，就是「× × ×」裡繞圈的那張圖；馬達沿著轉軸看，左邊往上、右邊往下；錐動擺可以跟著擺錘一起轉，三支力的箭頭就停住不動。
+以下是 16 個專用場景的例子。
+
+- **換個角度，看到的就是考卷上的圖**。這些場景有三到四個鏡位，按一下鏡頭就轉過去，並說一句「從這裡要看什麼」。例如勞侖茲力轉到正面，就是「× × ×」裡繞圈的那張圖；馬達沿著轉軸看，左邊往上、右邊往下；錐動擺可以跟著擺錘一起轉，三支力的箭頭就停住不動。
 - **一個問題、一個大讀數、一句解說**。畫面上只留這三樣。問題例如「一次只放一顆光子，它要跟誰干涉？」，解說跟著參數改：把銅棒轉到和磁場平行，它就說「電流再大也不受力」。
 - **器材上的刻度與螢幕都是真的**：特斯拉計、光電計時器、電子秤顯示的就是這一刻算出來的值；量角轉盤、直尺照比例刻。
 - **同一套模擬，不是另外做的動畫**。滑桿、播放、讀數、圖表、導覽、分享連結全部共用；按 `V` 隨時換回平面圖。
 - **不拖慢其他實驗**：three.js 只打包用得到的部分（gzip 約 155 KB），第一次打開有立體器材的實驗才下載。省流量模式、記憶體很小或不支援 WebGL 的裝置直接用平面圖。只有畫面真的有變才重畫，顯示卡太慢會先降解析度。
 
-單擺、錐動擺、連接體與張力、克卜勒定律、氣體動力論、水波槽、透鏡成像、雙縫干涉、馬呂士定律、電磁波偏振、勞侖茲力、螺線管、交流發電機、直流馬達、磁力、電位地形。目錄與搜尋裡標著「立體」的就是，搜尋「立體」可以一次列出來。
+專用場景包括單擺、錐動擺、連接體與張力、克卜勒定律、氣體動力論、水波槽、透鏡成像、雙縫干涉、馬呂士定律、電磁波偏振、勞侖茲力、螺線管、交流發電機、直流馬達、磁力、電位地形。其餘 210 題由 `js/sim-board.js` 讀取目前模擬的狀態，各題的幾何與對應關係在 `js/lab3d/board-*.js`。
 
 ---
 
@@ -392,7 +419,7 @@ flowchart LR
 
 ### 手機也能用
 
-![手機畫面：首頁、自學版實驗頁、教師版（直式改上下排）](docs/images/mobile.webp)
+![手機上的首頁、自學單擺與立體實作穿窗進籃](docs/images/mobile.webp)
 
 ---
 
@@ -422,7 +449,7 @@ flowchart LR
 
 ### 介面與可用性
 
-- **完整實驗工作台**：實驗參數、即時量測、專題化 Canvas 場景（16 個有立體器材）、資料／圖表與一步一步的導覽。
+- **完整實驗工作台**：實驗參數、即時量測、專題化 Canvas 場景與立體器材、資料／圖表與一步一步的導覽。
 - **標註讀得到、不打架**：字和底色的對比至少 4.5，木桌、草地、水面這些中間調的底色也算在內，再描一圈淡淡的邊；兩個標籤撞在一起，後寫的會讓開，快被畫布切掉的會拉回來；`v_max` 會畫成真的下標（`label-test` 把關）。
 - **分享「現在這個畫面」**：參數、選項、立體視角都寫進網址，打開就是同一個畫面。QR code 在瀏覽器裡自己算，網址不會傳到任何網站；`share-test` 另外寫了一個解碼器，確認每一種大小都掃得出來。網址是別人給的，所以每個值都夾在滑桿自己的範圍內，看不懂的直接忽略。
 - **可拖曳的量測工具**：碼錶、量角器與（已校準比例尺的實驗才提供的）尺。碼錶量的是模擬時間，慢動作與單步都會正確計入，學生能自己量出單擺週期再和公式對照。
@@ -668,7 +695,7 @@ senior-science/
    ├─ question-bank.js    題庫的共用部分：登記題目、每次數值都不同的計算題
    ├─ questions/          逐題寫的練習題，一個模組一個檔案（打開那個模組的實驗才下載）
    ├─ experiments/        26 個互動模擬註冊檔（226 個實驗分佈其中）
-   ├─ lab3d/              立體器材：攝影棚（stage）、零件庫（parts）、16 個場景（scenes-*）
+   ├─ lab3d/              立體器材：攝影棚（stage）、零件庫（parts）、16 個專用場景（scenes-*）、210 個連動模型（board-*）
    ├─ vendor/             別人寫的程式：three.js（只打包用得到的部分）
    └─ lab/                自訂實驗室：力學引擎、電路求解、光線追蹤、器材清單、介面
 ```

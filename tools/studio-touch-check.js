@@ -27,23 +27,25 @@ async function run(browser){
     await page.goto(url+"#"+id+"/studio");
     await page.locator(".apparatus").waitFor();
     let n=0;
-    for(const [key,x,y] of example){
+    for(const action of example){
+      const [key,x,y]=action;
       try{
         const d=await page.evaluate(([id,key])=>{
           const board=document.querySelector(".apparatus");
           board.scrollIntoView({block:"center",behavior:"instant"});
           const rect=board.getBoundingClientRect(),S=ProbeLab.studio,m=S.labs.get(id);
           const v=S.frame(m,S.load(m).steps.at(-1).state);
-          const {kind,x,y}=v.controls.get(key);
-          return {kind,x,y,left:rect.left,top:rect.top,w:rect.width,h:rect.height};
+          const {kind,x,y,trace}=v.controls.get(key);
+          return {kind,x,y,trace,left:rect.left,top:rect.top,w:rect.width,h:rect.height};
         },[id,key]);
         const at=(x,y)=>({x:d.left+x*d.w/480,y:d.top+y*d.h/240});
         if(d.kind==="btn")await page.locator('.tool[data-tool="'+key+'"]').tap();
         else{
           await touch("touchStart",at(d.x,d.y));
           if(d.kind==="drag"){
-            await touch("touchMove",at((x+d.x)/2,(y+d.y)/2));
-            await touch("touchMove",at(x,y));
+            // Gesture slop can hide the first move unless it covers a few pixels.
+            if(!d.trace)await touch("touchMove",at((x+d.x)/2,(y+d.y)/2));
+            for(let i=1;i<action.length;i+=2)await touch("touchMove",at(action[i],action[i+1]));
           }
           await touch("touchEnd");
         }

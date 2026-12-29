@@ -29,4 +29,16 @@ R.ok(snapshot({...state, current: calc, selected: "0.00"}, 1).selected === "0.00
 const end = snapshot({...state, phase: "result", answered: 4, queue: [], feedback: {mode: "good", title: "正確", text: "說明", prompt: "代入"}}, 2);
 R.ok(end && read(JSON.parse(JSON.stringify(end))).result.text === "說明", "最後一題回饋保留到確認後才結算");
 R.ok(!read({...end, phase: "answer"}) && !read({...end, result: null}), "不接受空白畫面");
+R.section("回實驗台的暫存與舊題");
+const scenario = {kind:"scenario", title:"情境題", prompt:"調哪一格？", options:["高","低"], correct:0,
+  canPeek:true, comparison:{s:1234, r:774, x:Infinity}};
+const review = snapshot({...state, current:scenario, attempt:[3, 0, "model", 0.45]}, 2);
+R.ok(read(JSON.parse(JSON.stringify(review))).attempt?.[3] === .45 &&
+  !("comparison" in review.queue[0]), "恢復本題控制值，拒收存檔指定的模型起點");
+R.ok(!read({...run, attempt:[1]})?.attempt && !read({...end, attempt:[1]})?.attempt,
+  "一般題、已作答結果不攜帶試驗暫存");
+R.ok([null, [], [1,Infinity], [NaN], [["x"]], ["a".repeat(257)], new Array(65).fill(1)].every(attempt => {
+  const next = read({...review, attempt});
+  return next?.queue[0].canPeek && !next.attempt;
+}), "缺少或損壞的操作草稿仍可開啟原來題目");
 R.done();

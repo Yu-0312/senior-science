@@ -19,9 +19,9 @@
     const spec=labs.get(id);
     if(!spec||spec.task||!parts.length)throw Error("inquiry "+id);
     const task=Object.freeze({...spec});
-    const stages=parts.map(([goal,hint,example,test])=>{
-      if(!goal||!hint||!example?.length||typeof test!=="function")throw Error(id);
-      return {goal,hint,example,test};
+    const stages=parts.map(([goal,hint,example,test,carry])=>{
+      if(!goal||!hint||!example?.length||typeof test!=="function"||(carry&&typeof carry!=="function"))throw Error(id);
+      return {goal,hint,example,test,carry};
     });
     stages.push({goal:task.goal,example:task.example});
     Object.assign(spec,{task,stages,initial:stageState(task.initial,[]),
@@ -30,7 +30,7 @@
   function frame(spec,state,svg=null,t=0.37) {
     if(!spec.task)return instrument(spec,state,svg,t);
     const {base,prior}=state,index=prior.length,part=spec.stages[index];
-    const v=instrument(spec.task,base,svg,t);
+    const v=instrument(spec.task,base,svg,t,prior,!part.test);
     v.stage=part;
     v.state=state;
     v.spec=spec;
@@ -40,19 +40,35 @@
       v.hint=part.hint;
       if(v.met){
         const key="@next",label=index+2===spec.stages.length?"記録して課題へ":"記録して次の探究へ";
-        v.controls.set(key,{key,label,kind:"btn",x:0,y:0,apply:()=>spec.task.initial});
+        v.controls.set(key,{key,label,kind:"btn",x:0,y:0,
+          apply:()=>part.carry?part.carry(base,prior):spec.task.initial});
       }
     }
     return v;
   }
-  function instrument(spec,state,svg,t) {
+  // Test whole segments, including their endpoints. A sparse keyboard path
+  // and a pointer moving quickly across a gate have the same meaning.
+  const maxTrace=96;
+  function trail(points,x,y,r) {
+    for(let i=1;i<points.length;i++){
+      const [a,b]=points[i-1],dx=points[i][0]-a,dy=points[i][1]-b;
+      const t=Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+      if((a+dx*t-x)**2+(b+dy*t-y)**2<=r*r)return true;
+    }
+    return false;
+  }
+  function instrument(spec,state,svg,t,prior=[],final=true) {
     const controls=new Map();
     function add(kind,key,label,x,y,apply) {
       if(controls.has(key) || !Number.isFinite(x+y))throw Error(spec.id+" "+key);
       controls.set(key,{kind,key,label,x,y,apply});
     }
     const u={
-      t,
+      t,phase:prior.length,prior,final,trail,
+      trace:(key,label,x,y,apply)=>{
+        add("drag",key,label,x,y,apply);
+        controls.get(key).trace=true;
+      },
       drag:(key,label,x,y,apply)=>add("drag",key,label,x,y,apply),
       tap:(key,label,x,y,apply)=>add("tap",key,label,x,y,apply),
       btn:(key,label,apply)=>add("btn",key,label,0,0,apply)
@@ -66,9 +82,16 @@
     const ctrl=view.controls.get(key);
     if(!ctrl?.apply)return null;
     const drag=ctrl.kind==="drag";
-    if(drag && (!Number.isInteger(x)||x<0||x>480||!Number.isInteger(y)||y<0||y>240))return null;
-    if(action.length!==(drag?3:1))return null;
-    const next=drag?ctrl.apply(x,y):ctrl.apply();
+    if(ctrl.trace){
+      if(action.length<3||action.length>2*maxTrace+1||action.length%2!==1)return null;
+    }else if(action.length!==(drag?3:1))return null;
+    const path=ctrl.trace?[[Math.round(ctrl.x),Math.round(ctrl.y)]]:null;
+    for(let i=1;i<action.length;i+=2){
+      const a=action[i],b=action[i+1];
+      if(!Number.isInteger(a)||a<0||a>480||!Number.isInteger(b)||b<0||b>240)return null;
+      if(path)path.push([a,b]);
+    }
+    const next=path?ctrl.apply(path):drag?ctrl.apply(x,y):ctrl.apply();
     if(!valid(next))return null;
     Object.freeze(next);
     if(!view.state)return next;
@@ -89,22 +112,27 @@
   // An earned result can be kept independently of subsequent free experiments.
   const memory=new Map();
   let blocked=false;
-  const key=id=>"probe-studio-v2-"+id;
+  const key=(id,version=3)=>"probe-studio-v"+version+"-"+id;
   function raw(id){
-    if(!blocked)try{return localStorage.getItem(key(id));}catch{blocked=true;}
+    if(!blocked)try{
+      const text=localStorage.getItem(key(id));
+      if(text!=null||!labs.get(id)?.compatible)return text;
+      // Only compatible instruments keep the same controls and decisions.
+      // Even for these, load() replays the actions and checks the current goal.
+      return localStorage.getItem(key(id,2));
+    }catch{blocked=true;}
     return memory.get(id)??null;
   }
-  // v1 sessions remain readable and cannot satisfy a new checkpoint implicitly.
+  // Never claim a retired control measured something on a new instrument.
   function previous(spec){
-    try{
-      const text=localStorage.getItem("probe-studio-v1-"+spec.id);
-      if(!text)return null;
-      const data=JSON.parse(text);
-      const actions=data?.proof?.length?data.proof:data?.actions;
-      if(!Array.isArray(actions)||!actions.length)return null;
-      const task=spec.task||spec,steps=history(task,actions);
-      return {steps,actions,task,complete:steps.length===actions.length+1&&frame(task,steps.at(-1).state).won};
-    }catch{return null;}
+    const rows=[];
+    for(const version of [2,1])try{
+      const data=JSON.parse(localStorage.getItem(key(spec.id,version)));
+      const actions=Array.isArray(data?.actions)?data.actions:[];
+      const proof=Array.isArray(data?.proof)?data.proof:[];
+      if(actions.length||proof.length)rows.push({version,actions,proof});
+    }catch{}
+    return rows;
   }
   function load(spec,text=raw(spec.id)){
     let data;
@@ -125,5 +153,5 @@
     if(!blocked)try{localStorage.setItem(key(id),data);}catch{blocked=true;}
     return data;
   }
-  kit.studio={lab,inquire,previous,labs,limit,frame,act,same,history,raw,load,save,transcript,unavailable:()=>blocked};
+  kit.studio={lab,inquire,previous,labs,limit,maxTrace,trail,frame,act,same,history,raw,load,save,transcript,unavailable:()=>blocked};
 })(window.ProbeLab);

@@ -141,6 +141,21 @@
     return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === v.d &&
       (v.n === undefined || (Number.isSafeInteger(v.n) && v.n >= 0));
   }
+  function questionKey(id,v) {
+    return v==="exam" || v==="challenge" ||
+      (typeof v==="string" && v.startsWith(id) && /^-(?:[qmw]\d{1,3}|num)$/.test(v.slice(id.length)));
+  }
+  // A link carries only the stable item ID and, for calculation problems,
+  // the public problem variant. Never import progress or answers from it.
+  function questionLink(hash,id) {
+    if(!hash||hash.length>1500||hashId(hash)!==id||!hash.includes("?"))return null;
+    const params=new URLSearchParams(hash.slice(hash.indexOf("?")+1));
+    const key=params.get("q"), raw=params.get("seed");
+    if(params.get("step")!=="use"||!questionKey(id,key)||params.getAll("q").length!==1)return null;
+    if(key!==id+"-num")return {key};
+    if(!/^\d{1,10}$/.test(raw)||+raw>0xffffffff||params.getAll("seed").length!==1)return null;
+    return {key,seed:Number(raw)};
+  }
   function saveEntryOk(key, value) {
     if (typeof key !== "string" || !/^pl-[A-Za-z0-9_.:-]{1,80}$/.test(key)) return false;
     if (typeof value !== "string" || value.length > MAX_VALUE) return false;
@@ -171,12 +186,18 @@
           Array.isArray(pair) && pair.length === 2 && pair.every(t => typeof t === "string" && t.length <= 240)));
     if (key.startsWith("pl-path-use-")) {
       const id = key.slice("pl-path-use-".length);
-      return v === "exam" || v === "challenge" || (typeof v === "string" && v.startsWith(id) && /^-(?:[qmw]\d+|num)$/.test(v.slice(id.length)));
+      return questionKey(id,v);
     }
     if (key.startsWith("pl-path-number-")) return isPlain(v) && typeof v.seed === "string" && /^\d{1,10}$/.test(v.seed) &&
       Number(v.seed) <= 0xffffffff && numericDraft(v.value);
-    if (key.startsWith("pl-path-try-")) return isPlain(v) && typeof v.slider === "string" &&
-      [v.from, v.to, v.lo, v.hi].every(Number.isFinite) && v.lo <= v.hi;
+    if (key.startsWith("pl-path-try-") || key.startsWith("pl-path-pair-")) {
+      if(!isPlain(v)||typeof v.slider!=="string"||![v.from,v.to,v.lo,v.hi].every(Number.isFinite)||v.lo>v.hi)return false;
+      if(!("left" in v || "right" in v))return key.startsWith("pl-path-try-"); // previous span-only records
+      const point=p=>isPlain(p)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&
+        typeof p.text==="string"&&p.text.length>0&&p.text.length<=90&&typeof p.unit==="string"&&p.unit.length<=75;
+      return typeof v.readout==="string"&&typeof v.conditions==="string"&&point(v.left)&&point(v.right)&&
+        v.left.x===v.lo&&v.right.x===v.hi&&(!v.middle||point(v.middle)&&v.middle.x>=v.lo&&v.middle.x<=v.hi);
+    }
     if (key === "pl-practice-answers") return isPlain(v);
     if (key === "pl-review") return isPlain(v) && Object.values(v).every(reviewOk);
     if (key === "pl-study-plan") return !!cleanPlan(v);
@@ -188,7 +209,18 @@
     return true;   // 其他鍵只要求是合法 JSON；讀的那一端各自有預設值
   }
 
-  const api = { dict, hashId, isPlain, makeStore, cleanPlan, numericDraft, saveEntryOk };
+  // A comparison is just a local catalogue id, two one-based indices and
+  // a viewing position. It carries no saved lesson, state or destination.
+  function frameLink(hash) {
+    if (typeof hash !== "string" || hash.length>150) return null;
+    const m=/^#prepare\?pair=([a-z0-9-]+)\.([1-9]\d?)\.([1-9]\d?)(?:\.(both|100|[1-9]?\d)(?:\.z([2-5])\.(1000|[1-9]\d{0,2}|0)\.(1000|[1-9]\d{0,2}|0))?)?$/.exec(hash);
+    if (!m || m[2]===m[3]) return null;
+    const pair = { id:m[1], first:Number(m[2])-1, second:Number(m[3])-1,
+      both:m[4]==="both", split:m[4] && m[4]!=="both" ? Number(m[4]) : 50 };
+    if (m[5]) pair.focus = {zoom:Number(m[5]),x:Number(m[6])/1000,y:Number(m[7])/1000};
+    return pair;
+  }
+  const api = { dict, hashId, isPlain, makeStore, cleanPlan, numericDraft, questionLink, frameLink, saveEntryOk };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.PhysicsLabSafe = api;
 })(typeof window !== "undefined" ? window : null);

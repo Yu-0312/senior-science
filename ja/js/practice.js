@@ -228,10 +228,11 @@ window.PhysicsLabPractice = function (app) {
     return direction + (q.hint || "単位の換算と式の移項を確認してください。");
   }
 
-  function renderNumericQuestion(root, f, index) {
+  function renderNumericQuestion(root, f, index, local=false) {
     if (typeof window.PhysicsLabBuildNumericQuestion !== "function") return false;
     const key = "pl-numeric-" + f.exp.id, roll = store.get(key, 0);
-    const seed = questionSeed(roll ? f.exp.id + "-" + roll : f.exp.id);
+    const link = !local && window.PhysicsLabSafe?.questionLink?.(window.location?.hash,f.exp.id);
+    const seed = link?.seed ?? questionSeed(roll ? f.exp.id + "-" + roll : f.exp.id);
     const q = window.PhysicsLabBuildNumericQuestion(f.exp.id, seed);
     if (!q) return false;
 
@@ -301,7 +302,7 @@ window.PhysicsLabPractice = function (app) {
       store.set(key, next);
       setPracticeAnswer(id, null);
       item.remove();
-      renderNumericQuestion(root, f, index);
+      renderNumericQuestion(root, f, index, true);
       typeset(root.lastElementChild);
       updateFinish();
       queueMicrotask(() => {
@@ -339,7 +340,7 @@ window.PhysicsLabPractice = function (app) {
       } else {
         feedback.textContent = numberHint(f.exp.id, q, value);
         hint.hidden = true; hintBtn.setAttribute("aria-expanded", "false");
-        status.textContent = "もう一度";
+        status.textContent = "もう一度試そう";
       }
     }
 
@@ -422,7 +423,7 @@ window.PhysicsLabPractice = function (app) {
         if (choiceIndex !== q.correct) {
           option.classList.add("is-incorrect");
           excluded.add(choiceIndex);
-          status.textContent = "もう一度";
+          status.textContent = "もう一度試そう";
           feedback.classList.remove("is-correct");
           feedback.textContent = excluded.size === 1 ? "もう一度考えてみよう：" + q.hint :
             excluded.size === optionButtons.length - 1 ? "残りは1つです。なぜそれが正しいのか、説明してから選んでください。" :

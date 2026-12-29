@@ -31,7 +31,7 @@ async function test(browser) {
   async function layout(name) {
     if (process.env.EXPLORE_SHOTS) await page.screenshot({ path: process.env.EXPLORE_SHOTS + "/" + name + ".png" });
     const overflow = await page.evaluate(() => [document.documentElement,
-      ...document.querySelectorAll("#sim-root, .path-side, .explore-panel, .explore-actions, .explore-track, .explore-table, .explore-check, .explore-evidence, .explore-pair, .explore-field, .explore-memo")]
+      ...document.querySelectorAll("#sim-root, .path-side, .explore-panel, .explore-actions, .explore-track, .explore-table, .explore-check, .explore-evidence, .explore-pair, .explore-field, .explore-memo, .explore-settings, .explore-plan, .explore-profile")]
       .filter(n => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1).map(n => [n.className, n.scrollWidth, n.clientWidth]));
     assert.deepEqual(overflow, [], name + " 不得超出畫面");
   }
@@ -118,7 +118,11 @@ async function test(browser) {
   await summary.press("Enter");
   await q(".explore-evidence-data tbody").waitFor();
   const indices = () => selectors.evaluateAll(nodes => nodes.map(n => n.value));
-  assert.deepEqual(await indices(), ["0", "2"]);
+  const focus=await page.evaluate(id=>PhysicsLab.teacherPairs[id],id);
+  assert.deepEqual(await indices(),focus.slice(0,2).map(i=>String(i-1)));
+  assert.equal(await q(".explore-focus p").textContent(),focus[2]);
+  await selectors.first().selectOption("0");
+  await selectors.last().selectOption("2");
   assert.equal(await q(".explore-memo p").first().textContent(), note);
   const table = q(".explore-evidence-data tbody tr");
   assert.equal(await table.count(), retry.rows[0].cells.length);
@@ -218,6 +222,45 @@ async function test(browser) {
   assert.equal((await book("photoelectric")).rows.length, 1);
   await layout("explore-photoelectric");
   console.log("✓ 光電效應停下來觀察時，記錄鍵仍可操作，記錄後才公布結論");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await route("double-slit?step=try&explore=1"); await panel("double-slit");
+  const changedSettings = q(".explore-settings tbody tr"), peaks = q(".explore-peak");
+  assert.equal(await changedSettings.count(), 5);
+  assert.deepEqual(await changedSettings.first().locator("td").allTextContents(), ["550 nm", "600 nm"]);
+  assert(!await q(record).isVisible() && await q(".explore-actions .btn-primary").isVisible());
+  await layout("explore-double-slit-plan");
+  await q(picks).press("Enter");
+  assert.equal(await peaks.count(), 5);
+  assert(!await q(picks).isVisible() && !await q(record).isVisible());
+  await click(".explore-applied summary");
+  assert(await changedSettings.first().isVisible());
+  await click(".explore-applied summary");
+  await peaks.nth(2).press("ArrowLeft");
+  assert(await peaks.nth(1).evaluate(n => n === document.activeElement));
+  await page.keyboard.press("Space");
+  assert(!await q(record).isVisible());
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  assert(await q(record).isEnabled() && await q(record).isVisible());
+  assert.equal(await q(".explore-peak[aria-pressed=true]").count(), 2);
+  assert.equal(await q(".explore-table tbody tr:last-child td").textContent(), "9 ÷ 3 = 3");
+  await layout("explore-double-slit-distance");
+  await peaks.nth(4).click();
+  assert(!await q(record).isVisible() && !await q(".explore-table").count(), "撤下游標，暫存讀數也要撤下");
+  await peaks.nth(2).click();
+  await click(record);
+  assert.equal((await book("double-slit")).rows[0].cells.at(-1)[1], "3 ÷ 1 = 3");
+  for (const count of [9, 3, 0]) {
+    await click(".explore-next"); await choose(0);
+    assert.equal(await peaks.count(), count);
+    if (count) assert(await peaks.first().evaluate(n => n.getBoundingClientRect().width >= 24));
+    else assert.equal(await q(".explore-bracket").count(), 0);
+    await layout("explore-double-slit-peaks-" + count);
+    await click(record);
+  }
+  assert.deepEqual((await book("double-slit")).rows.map(row => row.cells.at(-1)[1]),
+    ["3 ÷ 1 = 3", "1.5 ÷ 1 = 1.5", "6 ÷ 1 = 6", "—"]);
+  console.log("✓ 雙縫調整前後的條件、方向鍵選峰、跨距除以間距數、開啟路徑偵測器");
   assert.deepEqual(errors, []);
   console.log("✓ 時間節點、整組情境、回看筆記、跨實驗隔離與手機寬度");
   await ctx.close();

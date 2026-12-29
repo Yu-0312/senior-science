@@ -14,7 +14,7 @@
       if (!v || v === "—" || v.includes("…") || v.length > 24) continue;
       const numeric = /^[-−+≈~<>≤≥]?\s?\.?\d/.test(v);
       if (!numeric && r.unit) continue; // 尚未量測、資料累積中等提示
-      readings.push({ label: r.label, unit: r.unit, value: PL.minus(v) + (numeric ? PL.unitText(r.unit) : ""),
+      readings.push({ label: PL.teacherMoments.teachingName(c,r), unit: r.unit, value: PL.minus(v) + (numeric ? PL.unitText(r.unit) : ""),
         primary: r === spec.readout, text: !numeric, clock: r.unit === "s" && r.number === seconds });
     }
     const settings = c.sliders.map(s => {
@@ -103,6 +103,7 @@
     button("guide-link", handoff, "關卡挑戰 QR", () => PL.share?.open("duo"));
     const mission = make("a", "guide-link", handoff, "專題任務 ↗");
     mission.href = "missions.html#" + c.id + "/demo"; mission.target = "_blank"; mission.rel = "noopener";
+    window.PhysicsWorkspace?.bind(mission,c.id,{label:"立體演示 ↗",demo:true});
     // 暫借投影幕既有的讀數區，一次放大一個量。切回普通演示立即恢復原讀數。
     const dock = c.root.querySelector(".sim-readout-panel");
     const compare = make("div", "guide-compare", dock);
@@ -236,7 +237,7 @@
         dirty = revealed = false;
         live = null;
         if (phase() === "step") {
-          const batch = PL.teacherMoments.sample(c, samples.get(page));
+          const batch = PL.teacherMoments.sample(c, samples.get(page), true);
           if (batch) samples.set(page, batch);
           live = measure(c, spec, page);
         }

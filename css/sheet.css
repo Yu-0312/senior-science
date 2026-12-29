@@ -68,3 +68,228 @@
   .sheet-front .sheet-plot { flex: 1 1 0; min-height: 0; margin-top: 4px; }
   .worksheet-foot { margin-top: 8px; }
 }
+
+/* The screen is a working notebook. The plain A4 questions still render
+   with JavaScript disabled and use the same measurement cells on paper. */
+@media screen {
+  body.static-page .license-page.sheet-page {
+    width:min(100% - 48px,1124px);
+    display:grid;
+    grid-template-columns:minmax(0,1fr) clamp(280px,27vw,318px);
+    align-items:start;
+    gap:18px 28px;
+    margin-block:24px 84px;
+  }
+  .sheet-bench,.sheet-page .worksheet {
+    background:var(--panel-solid);
+    border:1px solid var(--border-soft);
+    border-radius:20px;
+    box-shadow:0 7px 22px rgb(12 28 49 / .05);
+  }
+  .sheet-page .worksheet { padding:clamp(20px,3vw,40px);max-width:none; }
+  .sheet-page .worksheet-head h1 {font-size:clamp(25px,3vw,34px);line-height:1.4;margin-top:6px}
+  .sheet-page .worksheet-head {border-bottom:1px solid var(--border)}
+  .sheet-bench {
+    position:sticky; top:18px;overflow:hidden;
+    grid-area:1 / 2 / span 3;
+  }
+  .sheet-preview {padding:8px 8px 0}
+  .sheet-preview .index-art {border-radius:13px}
+  .sheet-resource {padding:16px 18px}
+  .sheet-bench .sheet-help {font-size:14px;color:var(--text-dim);margin:9px 0 16px;line-height:1.65}
+  .sheet-label,.sheet-watch,.sheet-bar,.sheet-analysis {display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sheet-label {font-size:17px;font-weight:700}
+  .sheet-count,.sheet-capture .sheet-label span {color:var(--accent);font-size:15px;font-variant-numeric:tabular-nums}
+  .sheet-storage:not(:empty) {display:block;padding-top:8px;color:var(--text-dim);line-height:1.6;font-size:13px}
+  .sheet-storage.is-warning:not(:empty) {color:var(--danger);font-weight:650}
+  .sheet-tools {display:flex;align-items:center;margin-top:9px}
+  .sheet-tools :is(button,a) {background:none;padding:0 4px;flex:1;border:0;color:var(--text);text-align:center;display:grid;place-items:center;min-height:42px;font:inherit;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+  :is(.sheet-bench,.sheet-lab) .sheet-primary,.sheet-quiet {display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 14px;text-decoration:none;border-radius:11px;font:inherit;font-size:15px;font-weight:720;line-height:1.45;cursor:pointer;text-align:center}
+  :is(.sheet-bench,.sheet-lab) .sheet-primary {background:var(--accent);color:var(--on-accent);border:0}
+  .sheet-bench .sheet-primary {width:100%}
+  .sheet-quiet {color:var(--text);background:var(--panel-2);border:1px solid var(--border-soft)}
+  .sheet-quiet[hidden],.sheet-drawing[hidden],.sheet-print {display:none}
+  .sheet-lab button:disabled,.sheet-page button:disabled {opacity:.55;cursor:default}
+  .sheet-tools :is(button,a):hover,.sheet-quiet:hover:not(:disabled) {color:var(--accent)}
+  :is(.sheet-page,.sheet-lab) .sheet-primary:hover:not(:disabled) {box-shadow:inset 0 0 0 2px var(--text)}
+  .sheet-page .worksheet-actions,.sheet-page .sheet-key {grid-column:1;margin-top:0}
+  .sheet-page .sheet-block {padding-block:24px;scroll-margin-top:14px}
+  .sheet-page .sheet-block h2 {font-size:19px;gap:3px}
+  .sheet-page .sheet-block p {font-size:15px}
+  .sheet-page .sheet-num {background:var(--text);color:var(--bg);font-variant-numeric:tabular-nums}
+  .sheet-page .sheet-block .sheet-writing p,.sheet-page .sheet-watch {color:var(--text-dim);font-size:13px}
+  .sheet-watch {margin-top:8px}
+  .sheet-watch button {font-size:13px;min-height:38px;flex:none;padding:4px 10px}
+  .sheet-page .worksheet-table {margin-top:14px;table-layout:fixed}
+  .sheet-page .worksheet-table :is(td,th) {overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-size:14px;height:44px}
+  .sheet-page .worksheet-table td.sheet-cell {padding:3px}
+  .sheet-cell input,.sheet-now input {
+    width:100%;min-width:0;font:inherit;color:var(--text);font-variant-numeric:tabular-nums;
+    background:color-mix(in srgb,var(--accent-2) 5%,var(--panel-solid));
+    border:1px solid transparent;border-radius:6px;
+    height:40px;padding:0 9px;
+  }
+  .sheet-cell input:focus,.sheet-now input:focus {outline:2px solid var(--accent);outline-offset:-2px}
+  .sheet-cell input[aria-invalid=true] {border-color:var(--danger)}
+  .sheet-page tr.highlight td {background:color-mix(in srgb,var(--accent) 15%,transparent)}
+  .sheet-page .sheet-block .sheet-small {font-size:13px}
+  .sheet-analysis {margin:12px 0;flex-wrap:wrap;font-size:14px;gap:6px}
+  .sheet-analysis label {display:flex;align-items:center;gap:10px}
+  .sheet-analysis select {border:1px solid var(--border);border-radius:9px;padding:7px;min-height:42px;font:inherit;color:var(--text);background:var(--panel-2)}
+  .sheet-graph-note {color:var(--accent);font-variant-numeric:tabular-nums}
+  .sheet-drawing {border:1px solid var(--border);padding:10px;border-radius:12px;overflow:hidden}
+  .sheet-drawing svg {display:block;width:100%;font-size:15px}
+  .sheet-lab {
+    border:1px solid var(--border);width:min(1420px,calc(100% - 42px));max-width:none;padding:0;
+    height:min(970px,calc(100dvh - 46px));max-height:none;background:var(--bg);color:var(--text);
+    border-radius:20px;box-shadow:var(--shadow);
+  }
+  .sheet-lab[open] {display:flex;flex-direction:column}
+  .sheet-lab::backdrop {background:rgb(3 11 21 / .72)}
+  .sheet-active {overflow:hidden}
+  .sheet-bar {border-bottom:1px solid var(--border-soft);background:var(--panel-solid);padding:7px 16px;font-size:18px}
+  .sheet-bar button {flex:none}
+  .sheet-experiment {display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:0;flex:1}
+  .sheet-lab iframe {width:100%;height:100%;border:0;min-height:0}
+  .sheet-capture {padding:20px;display:flex;flex-direction:column;gap:16px;overflow:auto;overscroll-behavior:contain;background:var(--panel-solid);border-left:1px solid var(--border-soft)}
+  .sheet-hint,.sheet-cue {font-size:14px;line-height:1.65;margin:0;overflow-wrap:anywhere}
+  .sheet-now {display:grid;grid-template-columns:1fr;gap:9px;color:var(--text-dim);font-size:14px}
+  .sheet-now div,.sheet-now label {display:grid;gap:6px;min-width:0}
+  .sheet-now div {background:var(--panel-2);border-radius:12px;padding:11px}
+  .sheet-now strong {color:var(--text);font-size:21px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .sheet-stops {display:flex;flex-wrap:wrap;gap:6px}
+  .sheet-stops button {min-width:48px;min-height:42px;flex:auto;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:9px;font:inherit;cursor:pointer;padding:3px 8px;font-variant-numeric:tabular-nums}
+  .sheet-stops .filled {background:color-mix(in srgb, var(--accent) 12%, var(--panel-solid));color:var(--accent)}
+  .sheet-stops [aria-pressed=true] {border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent);font-weight:720}
+  .sheet-nudge,.sheet-lab-actions {display:flex;align-items:center;gap:8px}
+  .sheet-nudge button,.sheet-lab-actions button {flex:auto;min-width:0}
+  .sheet-nudge button {font-size:13px;padding:6px;min-height:38px}
+  .sheet-cue {color:var(--accent);font-variant-numeric:tabular-nums}
+  .sheet-capture :is(.sheet-nudge,.sheet-lab-actions,.sheet-stops,.sheet-cue):empty {display:none}
+}
+@media screen and (max-width:940px) {
+  body.static-page .license-page.sheet-page {max-width:780px;width:calc(100% - 24px);display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-top:12px}
+  .sheet-bench {position:static;display:flex;align-items:center;gap:14px;padding:12px}
+  .sheet-bench .sheet-preview {width:34%;flex:none;padding:0}
+  .sheet-bench .sheet-resource {flex:1;padding:0}
+  .sheet-page .worksheet {padding:20px}
+  .sheet-lab {width:100%;height:100dvh;border:0;border-radius:0}
+  .sheet-experiment {grid-template-columns:minmax(0,1fr) 248px}
+  .sheet-capture {padding:12px;gap:10px}
+}
+@media screen and (max-width:720px) {
+  .sheet-experiment {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) min(44vh,327px)}
+  .sheet-capture {border-top:1px solid var(--border);border-left:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));gap:8px}
+  .sheet-bar {padding:5px 12px;font-size:15px}
+  .sheet-bar button,.sheet-lab-actions button {min-height:39px;font-size:14px;padding:6px 12px}
+  .sheet-now {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:12px}
+  .sheet-now strong {font-size:17px}
+  .sheet-now div {padding:7px 10px;gap:4px}
+  .sheet-now input {font-size:16px}
+  .sheet-capture .sheet-label,.sheet-hint,.sheet-cue {font-size:13px}
+  .sheet-stops {flex-wrap:nowrap;overflow:auto;flex:none}
+  .sheet-stops button {min-height:38px;min-width:41px;white-space:nowrap;font-size:14px}
+  .sheet-nudge {order:2}
+  .sheet-page .worksheet {padding:14px}
+  .sheet-page .sheet-block {padding-block:16px}
+  .sheet-page .worksheet-table :is(td,th) {font-size:13px;padding-inline:5px}
+  .sheet-page .worksheet-table input,.sheet-analysis select {font-size:16px;padding-inline:5px}
+  .sheet-drawing {padding:4px}
+  .sheet-drawing svg {font-size:12px}
+}
+@media screen and (max-width:520px) {
+  .sheet-bench {display:grid;grid-template-columns:33% 1fr;gap:9px 13px;border-radius:14px}
+  .sheet-resource {display:contents}
+  .sheet-bench .sheet-preview {width:auto;grid-row:1 / 3}
+  .sheet-bench .index-art {aspect-ratio:1.15}
+  .sheet-bench .sheet-help {margin:0;font-size:13px;line-height:1.5}
+  .sheet-bench .sheet-label {font-size:14px}
+  .sheet-bench .sheet-primary,.sheet-tools,.sheet-privacy,.sheet-storage:not(:empty) {grid-column:1/-1}
+  .sheet-bench .sheet-storage:empty {display:none}
+  .sheet-tools {margin:0}
+  .sheet-tools :is(button,a) {min-height:36px}
+  .sheet-bench .sheet-storage:not(:empty) {padding:0;text-align:center}
+}
+@media screen and (orientation:landscape) and (max-height:510px) {
+  .sheet-experiment {grid-template-columns:minmax(0,1fr) 230px;grid-template-rows:auto}
+  .sheet-bar {padding-block:3px}
+  .sheet-capture {padding:10px}
+  .sheet-now {grid-template-columns:1fr}
+  .sheet-stops {flex-wrap:wrap}
+}
+.sheet-drawing .grid {stroke:var(--border-soft)}
+.sheet-drawing .axis {stroke:var(--text-dim);stroke-width:1.5}
+.sheet-drawing text {fill:var(--text-dim);font-variant-numeric:tabular-nums}
+.sheet-drawing .name {font-weight:700;fill:var(--text)}
+.sheet-drawing .sample {fill:var(--accent);cursor:pointer}
+.sheet-drawing .chosen {stroke:var(--accent);stroke-width:3}
+.sheet-drawing .hit {opacity:0}
+@media print {
+  .sheet-bench,.sheet-watch,.sheet-analysis,.sheet-writing,.sheet-lab,.sheet-cell input {display:none!important}
+  .sheet-page .sheet-drawing:not([hidden]) {flex:1;min-height:0;display:flex}
+  .sheet-drawing svg {width:100%;height:100%;font-size:14px}
+  .sheet-drawing .sample {fill:black;stroke:none}
+  .sheet-cell {overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+}
+
+.sheet-pick:has(input) .sheet-box {display:none}
+:is(.sheet-options,.sheet-pick) label {display:flex;gap:.55em;align-items:center;min-width:0}
+:is(.sheet-options,.sheet-pick) label input {flex:none;margin:0}
+.sheet-options .sheet-copy {display:flex;gap:.6em;align-items:baseline}
+.sheet-drawing .chord {stroke:var(--accent);stroke-width:2}
+.sheet-drawing .projection {stroke:var(--text-dim);fill:none;stroke-width:1.5;stroke-dasharray:5 5}
+.sheet-drawing .rim {fill:var(--accent);stroke:var(--panel-solid);stroke-width:1}
+.sheet-drawing .marker {font-weight:800;fill:var(--on-accent);font-size:12px;stroke:none}
+.sheet-slope {font-variant-numeric:tabular-nums}
+.sheet-compare[hidden],.sheet-privacy[hidden] {display:none}
+@media screen {
+  .sheet-privacy {margin-top:4px;color:var(--text-dim);font-size:13px;line-height:1.5}
+  .sheet-front .sheet-who {display:none}
+  .sheet-page .sheet-pick {margin:12px 0;gap:7px}
+  .sheet-page :is(.sheet-pick,.sheet-options) label {
+    padding:8px 12px;min-height:44px;cursor:pointer;background:var(--panel-solid);
+    border:1px solid var(--border);border-radius:10px;line-height:1.5;
+  }
+  .sheet-page :is(.sheet-pick,.sheet-options) label:hover {border-color:var(--accent)}
+  .sheet-page :is(.sheet-pick,.sheet-options) label:has(:checked) {
+    border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel-solid));
+    box-shadow:inset 0 0 0 1px var(--accent);
+  }
+  .sheet-page :is(.sheet-pick,.sheet-options) input {width:16px;height:16px;accent-color:var(--accent)}
+  .sheet-page .sheet-options label {width:100%}
+  .sheet-page :is(.sheet-pick .sheet-copy,.sheet-options .sheet-copy) {white-space:normal;overflow-wrap:anywhere;min-width:0}
+  .sheet-page :is(.sheet-line,.sheet-space).sheet-answer {height:auto;border:0;margin-top:9px}
+  .sheet-page .sheet-blank.sheet-answer {border:0;vertical-align:middle;min-width:72px}
+  .sheet-answer :is(input,textarea) {
+    width:100%;font:inherit;line-height:1.55;min-height:42px;color:var(--text);
+    font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--accent-2) 5%,var(--panel-solid));
+    border-radius:8px;border:1px solid var(--border);padding:7px 10px;
+  }
+  .sheet-answer textarea {resize:vertical;display:block;field-sizing:content;min-height:4.3em;max-height:14em}
+  .sheet-page :is(.sheet-answer,.sheet-compare,.sheet-pick,.sheet-options) :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+  .sheet-compare {margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:0 14px}
+  .sheet-compare[open] {padding-bottom:14px}
+  .sheet-compare summary {font-size:15px;color:var(--accent);font-weight:700;cursor:pointer;line-height:1.6;padding:11px 0}
+  .sheet-two {display:flex;gap:10px 20px;flex-wrap:wrap}
+  .sheet-two label {display:flex;align-items:center;gap:12px;min-width:0;flex:1 0 200px;font-weight:700}
+  .sheet-compare select {border:1px solid var(--border);border-radius:8px;min-width:0;flex:1;background:var(--panel-2);
+     color:var(--text);padding:7px;font:inherit;font-weight:480;min-height:42px}
+  .sheet-slope {color:var(--text);font-size:15px;line-height:1.7;margin-top:10px;overflow-wrap:anywhere}
+}
+@media screen and (max-width:720px) {
+  .sheet-page :is(textarea,input,select) {font-size:16px}
+  .sheet-page .sheet-pick label {padding:8px 10px}
+}
+@media print {
+  .sheet-answer input,.sheet-answer textarea,.sheet-compare,.sheet-privacy {display:none!important}
+  .sheet-answer .sheet-print {overflow-wrap:anywhere;white-space:pre-wrap}
+  .sheet-blank .sheet-print {font-size:11.5px}
+  .sheet-page .sheet-line.sheet-answer {height:auto;min-height:calc(25px * var(--rows));line-height:1.55}
+  .sheet-line.sheet-answer:has(.sheet-print:empty) {background:repeating-linear-gradient(transparent,transparent 24px,#999 24px,#999 25px);print-color-adjust:exact}
+  .sheet-space.sheet-answer {height:auto;min-height:82px;padding:4px;line-height:1.5;font-size:12px}
+  .sheet-page :is(.sheet-pick,.sheet-options) label input {width:12px;height:12px;accent-color:#000;print-color-adjust:exact}
+  .sheet-page :is(.sheet-pick,.sheet-options) label:has(:checked) .sheet-copy {font-weight:750;text-decoration:underline}
+  .sheet-drawing .chord {stroke:#131313}
+  .sheet-drawing .rim {fill:#000;stroke:#fff}
+  .sheet-drawing .marker {fill:#fff}
+}

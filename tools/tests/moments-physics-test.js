@@ -40,7 +40,7 @@ function check(id, test) {
     R.ok(close(loop.t, half) && grip.pos.x < p.x, "從中點拖至左端再放手，計時對準半週期，扣除手持時間");
     root._labTransport.resetBtn.click();
   }
-  test({ jump, set, read, loop, ctx, moments });
+  test({ jump, set, read, loop, ctx, moments, root });
   root._labTransport.resetBtn.click();
   R.ok(!loop.running && snapshot() === first, "全部重設還原初始時間、設定和讀數");
   api.stop();
@@ -104,13 +104,21 @@ check("projectile", ({ jump, set, read, loop, ctx }) => {
   R.ok(close(read("當前速率"), Math.sqrt(300 + 0.098 ** 2)), "頂點後重新加速");
   jump(4);
   R.ok(close(loop.t, (10 + Math.sqrt(198)) / 9.8) && close(read("當前速率"), Math.sqrt(498)), "落地時間和能量守恆");
-  const arrow = PL.draw.arrow, vx = [];
+  const {arrow,text} = PL.draw, vx = [], vy = [], labels = [];
   PL.draw.arrow = function (c, x, y, u, v, o) {
-    if (o && o.label === "vₓ") vx.push(u - x);
+    // Text stays in the legend even when a velocity arrow touches an edge.
+    if (v === y) vx.push(u - x);
+    if (u === x) vy.push(v - y);
     return arrow.apply(this, arguments);
   };
-  try { jump(1); jump(2); jump(3); } finally { PL.draw.arrow = arrow; }
+  PL.draw.text = function (c, s) {
+    if (typeof s === "string" && s.startsWith("vₓ = ")) labels.push(s);
+    return text.apply(this, arguments);
+  };
+  try { jump(1); jump(2); jump(3); } finally { PL.draw.arrow = arrow; PL.draw.text = text; }
   R.ok(vx.length === 3 && vx.every(x => x > 0 && close(x, vx[0])), "真空中水平速度箭頭等長");
+  R.ok(labels.length === 3 && labels.every(s => s === "vₓ = 17.32 m/s"), "水平分量標示實測速率和單位");
+  R.ok(vy.length === 2 && vy[0] < 0 && vy[1] > 0, "鉛直分量先上後下，頂點不畫非零箭頭");
   ctx.states.find(c => c.options && c.options.includes("balloon")).set("balloon");
   ctx.states.find(c => c.mode && c.options.includes("1")).set("1");
   jump(2);
@@ -134,7 +142,7 @@ check("projectile", ({ jump, set, read, loop, ctx }) => {
   R.ok(Number(ctx.readouts.find(r => r.label === "最大高度").value) > 0, "低角度小高度不會顯示成零");
 });
 
-check("pendulum", ({ jump, set, read, loop, ctx }) => {
+check("pendulum", ({ jump, set, read, loop, ctx, root }) => {
   const cv = ctx.canvases.find(c => c.isStage);
   R.ok(cv.state.th0 * 180 / Math.PI < 10, "預設角度符合小角度示範條件");
   const stage = PL.lab3d.createStage(document.createElement("div"), defs.pendulum, { title: "單擺", points: [], color: "#2f6f5b" });
@@ -151,6 +159,24 @@ check("pendulum", ({ jump, set, read, loop, ctx }) => {
   R.ok(synced, "五個相位同步更新立體場景的角度、擺長及週期");
   jump(1); loop.stepOnce(0.01);
   R.ok(read("當前角度") < 0 && stage.state.th < 0, "向左過最低點，續播後角度為負");
+  const record=root.querySelector(".gate-log-head").querySelector("button");
+  const row=root.querySelector(".gate-stamps"),buttons=row.querySelectorAll("button");
+  const stamp=i=>parseFloat(buttons[i].querySelector("b").textContent);
+  const message=()=>root.querySelector(".gate-log").querySelector("p").textContent;
+  jump(0);record.onclick();loop.stepOnce(.02);jump(1);
+  R.ok(row.hidden&&cv.state.gatePulse,"直接跳過線節點會點亮感測器，不會偽造時間戳");
+  set("擺長 L",.25);set("重力 g",20);set("初始角 θ₀",2);
+  jump(0);loop.stepOnce(.027);record.onclick();
+  const fast=2*Math.PI*Math.sqrt(.25/20);
+  for(let i=0;i<8;i++)loop.stepOnce(.2);
+  R.ok(!row.hidden&&buttons.length===3&&Array.from(buttons).every((b,i)=>!b.disabled&&
+    Math.abs(stamp(i)-(fast*(.25+.5*i)-.027))<=.00051),"快速短擺跨幀過線，以按鍵為時間原點記錄三次毫秒讀數");
+  buttons[2].onclick();buttons[1].onclick();
+  R.ok(message().includes((stamp(2)-stamp(1)).toFixed(3))&&message().includes("反向"),"反序選相鄰兩個時間戳，呈現反向與半週期");
+  buttons[1].onclick();buttons[0].onclick();
+  R.ok(message().includes((stamp(2)-stamp(0)).toFixed(3))&&message().includes("同向"),"第一筆與第三筆相減，以顯示精度計算整週期");
+  set("重力 g",9.8);
+  R.ok(row.hidden,"改變重力會清除前一組的感測資料");
   cv.onState = null; stage.destroy();
 });
 

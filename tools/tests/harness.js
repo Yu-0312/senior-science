@@ -94,6 +94,10 @@ function makeEl(tag) {
       return c;
     },
     remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+    contains(node) {
+      for (let n = node; n; n = n.parentNode) if (n === this) return true;
+      return false;
+    },
     replaceChildren() { this.children.length = 0; },
     get nextSibling() {
       const p = this.parentNode; if (!p) return null;
@@ -251,6 +255,15 @@ class IntersectionObserverStub {
   constructor(cb) { this._cb = cb; }
   observe() {} unobserve() {} disconnect() {}
 }
+// The observation prompts watch the active lab's step attribute. In this
+// fixture only the synchronous launch path runs. Step changes and teardown
+// are exercised in a browser by observations-check.js.
+class MutationObserverStub {
+  constructor(cb) { this._cb = cb; }
+  observe(node, options) { this.node = node; this.options = options; }
+  takeRecords() { return []; }
+  disconnect() { this.node = null; }
+}
 
 /* 排隊中的影格 callback；只有 flushFrames() 會把它們跑掉。 */
 const rafQueue = [];
@@ -326,6 +339,8 @@ def("flushFrames", flushFrames);
 window.flushFrames = flushFrames;
 def("ResizeObserver", ResizeObserverStub);
 def("IntersectionObserver", IntersectionObserverStub);
+def("MutationObserver", MutationObserverStub);
+window.MutationObserver = MutationObserverStub;
 window.ResizeObserver = ResizeObserverStub;
 window.IntersectionObserver = IntersectionObserverStub;
 

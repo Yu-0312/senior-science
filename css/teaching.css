@@ -1,0 +1,630 @@
+/* Observations, prompts and presenter controls. Loaded with the simulation engine. */
+.exp-learning-path { max-width: 980px; margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--border-soft); }
+.exp-path-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 9px; }
+.exp-path-eyebrow { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 11px; font-weight: 800; letter-spacing: 1px; }
+
+.exp-path-summary { color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+.exp-path-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.exp-path-step {
+  min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text); text-align: left; font: inherit;
+}
+button.exp-path-step { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+button.exp-path-step:hover { border-color: var(--m-ink, var(--m-color, var(--accent))); background: color-mix(in srgb, var(--m-color, var(--accent)) 8%, transparent); }
+.exp-path-step.current { border-color: color-mix(in srgb, var(--m-color, var(--accent)) 60%, var(--border)); background: color-mix(in srgb, var(--m-color, var(--accent)) 10%, transparent); }
+.exp-path-label { display: block; color: var(--text-faint); font-size: 10px; letter-spacing: 0.6px; }
+/* 「目前」那一格底色有模組色調，--text-faint 只剩 4.2:1；改用 --text-dim */
+.exp-path-step.current .exp-path-label { color: var(--text-dim); }
+.exp-path-title { display: block; margin-top: 2px; overflow-wrap: anywhere; color: inherit; font-size: 12px; line-height: 1.45; }
+
+/* 將操作、課本與解題轉成每次實驗都能帶走的學習輸出。 */
+.learning-output { margin: 0 0 22px; padding: 17px 0 15px; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
+.learning-output-heading { max-width: 780px; }
+.learning-output-eyebrow { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; }
+.learning-output-title { margin: 3px 0 0; color: var(--text); font-size: 19px; letter-spacing: 0; }
+.learning-output-intro { margin: 5px 0 0; color: var(--text-dim); font-size: 12.5px; line-height: 1.65; }
+.learning-output-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 16px; }
+.learning-output-step { min-width: 0; padding: 0 18px; border-left: 1px solid var(--border-soft); }
+.learning-output-step:first-child { padding-left: 0; border-left: 0; }
+.learning-output-no { display: block; color: var(--m-ink, var(--m-color, var(--accent))); font-size: 10.5px; font-weight: 800; letter-spacing: 1px; }
+.learning-output-copy { margin: 7px 0 0; color: var(--text); font-size: 12.5px; line-height: 1.7; }
+.textbook-bridge { display: grid; gap: 5px; margin: 7px 0 0; }
+.textbook-bridge-row { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 7px; }
+.textbook-bridge dt { color: var(--text-faint); font-size: 10.5px; font-weight: 700; }
+.textbook-bridge dd { min-width: 0; margin: 0; color: var(--text); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.learning-takeaways { display: grid; gap: 5px; margin: 7px 0 0; padding: 0; list-style: none; }
+.learning-takeaways li { position: relative; padding-left: 16px; color: var(--text); font-size: 12px; line-height: 1.55; }
+.learning-takeaways li::before { content: ""; position: absolute; left: 3px; top: 7px; width: 6px; height: 6px; border: 1px solid var(--m-color, var(--accent)); border-radius: 50%; }
+.learning-transfer { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 11px; align-items: baseline; margin-top: 16px; padding: 10px 12px; border-left: 2px solid var(--m-color, var(--accent)); background: color-mix(in srgb, var(--m-color, var(--accent)) 7%, transparent); }
+.learning-transfer-label { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 11px; font-weight: 800; letter-spacing: 0.7px; }
+.learning-transfer-copy { margin: 0; color: var(--text); font-size: 12.5px; line-height: 1.65; }
+.learning-reflection { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+.learning-reflection-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.learning-reflection-label { color: var(--text); font-size: 13px; font-weight: 750; }
+.learning-reflection-prompt { flex: 1; margin: 0; color: var(--text-dim); font-size: 11.5px; line-height: 1.55; text-align: right; }
+.learning-reflection-input { width: 100%; min-height: 62px; margin-top: 8px; padding: 9px 10px; resize: vertical; border: 1px solid var(--border); border-radius: 6px; outline: none; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; line-height: 1.55; }
+.learning-reflection-input:focus { border-color: var(--m-ink, var(--m-color, var(--accent))); box-shadow: 0 0 0 3px color-mix(in srgb, var(--m-color, var(--accent)) 12%, transparent); }
+.learning-reflection-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 7px; }
+.learning-reflection-saved { color: var(--text-faint); font-size: 10.5px; }
+.learning-reflection-save { min-height: 30px; padding: 0 10px; border: 1px solid var(--m-color, var(--accent)); border-radius: 6px; cursor: pointer; background: transparent; color: var(--m-ink, var(--m-color, var(--accent))); font: inherit; font-size: 11.5px; font-weight: 750; }
+.learning-reflection-save:hover { background: color-mix(in srgb, var(--m-color, var(--accent)) 10%, transparent); }
+
+/*
+ * 學習單列
+ * 這一列原本完全沒有樣式，於是渲染成「一條藍色底線的裸連結」直接黏著一段說明文字，
+ * 中間沒有任何間距，看起來像是漏排版。改成左邊一顆有邊框的按鈕、右邊一句灰色補充。
+ */
+.worksheet-link-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-top: 14px; padding-top: 13px; border-top: 1px dashed var(--border-soft);
+}
+.worksheet-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  border: 1px solid var(--m-color, var(--accent)); border-radius: 7px;
+  color: var(--m-ink, var(--m-color, var(--accent)));
+  font-size: 12px; font-weight: 750; text-decoration: none; white-space: nowrap;
+}
+.worksheet-link::before { content: "🖨"; font-size: 12px; }
+.worksheet-link:hover { background: color-mix(in srgb, var(--m-color, var(--accent)) 10%, transparent); }
+.worksheet-link:focus-visible { outline: 2px solid var(--m-color, var(--accent)); outline-offset: 2px; }
+.worksheet-link-note { color: var(--text-faint); font-size: 11.5px; line-height: 1.6; min-width: 0; }
+.sim-shortcuts {
+  margin: 8px 0 0; color: var(--text-faint); font-size: 11.5px; line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 先預測再操作 */
+.sim-predict {
+  padding: 12px 13px; border: 1px solid var(--sim-edge); border-left: 3px solid var(--accent-2);
+  border-radius: 8px; background: color-mix(in srgb, var(--accent-2) 6%, var(--panel-solid));
+}
+.sim-predict-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sim-predict-kicker { color: var(--accent-2); font-size: 10.5px; font-weight: 800; letter-spacing: 1px; }
+.sim-predict-note { color: var(--text-faint); font-size: 10.5px; }
+.sim-predict-question { margin: 8px 0 0; color: var(--text); font-size: 14px; font-weight: 650; line-height: 1.6; }
+.sim-predict-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.sim-predict-choice {
+  min-height: 38px; padding: 0 16px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 650;
+}
+.sim-predict-choice:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); }
+.sim-predict-choice:disabled { cursor: default; opacity: 0.75; }
+.sim-predict-choice.is-correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); opacity: 1; font-weight: 800; }
+.sim-predict-choice.is-wrong { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); opacity: 1; }
+.sim-predict-result {
+  margin-top: 11px; padding: 10px 11px; border-left: 2px solid var(--danger);
+  background: var(--panel-2); color: var(--text-dim); font-size: 12.5px; line-height: 1.7;
+}
+.sim-predict-result.is-correct { border-left-color: var(--ok); }
+.sim-predict-result strong { color: var(--text); margin-right: 4px; }
+.sim-predict-law {
+  display: block; margin-top: 6px; color: var(--accent-2); font-size: 13px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sim-predict-cta { margin: 7px 0 0; color: var(--text-faint); font-size: 11.5px; }
+
+/* 可驗證的挑戰任務 */
+.sim-challenge {
+  padding: 12px 13px; border: 1px solid var(--sim-edge); border-left: 3px solid var(--warn);
+  border-radius: 8px; background: var(--panel-solid);
+}
+.sim-challenge.is-cleared { border-left-color: var(--ok); }
+.sim-challenge-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sim-challenge-kicker { color: var(--warn); font-size: 10.5px; font-weight: 800; letter-spacing: 1px; }
+.sim-challenge.is-cleared .sim-challenge-kicker { color: var(--ok); }
+.sim-challenge-state { color: var(--text-faint); font-size: 11px; font-weight: 700; }
+.sim-challenge.is-cleared .sim-challenge-state { color: var(--ok); }
+.sim-challenge-text { margin: 7px 0 0; color: var(--text); font-size: 13px; line-height: 1.6; }
+.sim-challenge-meter { height: 6px; margin-top: 10px; border-radius: 999px; overflow: hidden; background: var(--panel-3); }
+.sim-challenge-fill { width: 0; height: 100%; border-radius: inherit; background: var(--warn); transition: width 0.2s ease; }
+.sim-challenge.is-hit .sim-challenge-fill, .sim-challenge.is-cleared .sim-challenge-fill { background: var(--ok); }
+.sim-challenge-live { margin: 7px 0 0; color: var(--text-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sim-challenge.is-hit .sim-challenge-live { color: var(--ok); font-weight: 700; }
+.lab-sim.is-path[data-step="guess"] .readout-law,
+.lab-sim.is-path[data-step="try"]:not(.is-tried) .readout-law,
+.lab-sim:not(.is-path):has(.sim-predict-result[hidden]) .readout-law { display: none; }
+.sim-goal {
+  display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: 8px;
+  border-block: 1px solid var(--border); padding: 8px 0; font-variant-numeric: tabular-nums;
+  color: var(--text-dim); line-height: 1.45; font-size: 13px;
+}
+.sim-goal-data { padding-inline: 6px; text-align: center; overflow-wrap: anywhere; }
+.sim-goal-data + .sim-goal-data { border-inline-start: 1px solid var(--border); }
+.sim-goal-data b { display: block; font-size: 15px; color: var(--text); }
+.sim-goal-data:nth-child(2) b { color: var(--accent); }
+.is-hit .sim-goal-data:last-child b { color: var(--ok); }
+/* The table doubles as the key. The open rectangle marks the admissible
+   interval, the solid pointer a single reading in the same physical unit. */
+.sim-goal-data:first-child > span::before,
+.sim-goal-data:nth-child(2) > span::before {
+  content: ""; display: inline-block; margin-inline-end: 5px; vertical-align: .05em;
+}
+.sim-goal-data:first-child > span::before {
+  box-sizing: border-box; width: 12px; height: 9px; border: 2px solid var(--warn);
+}
+.sim-goal.is-exact .sim-goal-data:first-child > span::before {
+  width: 2px; height: 11px; border-width: 0 0 0 2px;
+}
+.sim-goal-data:nth-child(2) > span::before, .sim-goal-pin {
+  width: 11px; height: 9px; background: var(--accent); clip-path: polygon(0 0,100% 0,50% 100%);
+}
+.sim-goal-scale {
+  min-width: 0; padding: 10px 6px 0; color: var(--text); font-size: 13px;
+  line-height: 1.35; font-variant-numeric: tabular-nums; direction: ltr;
+}
+.sim-goal-track {
+  display: flex; position: relative; justify-content: space-between; margin: 8px 0 3px;
+  height: 10px; border-top: 1px solid var(--text-dim);
+}
+.sim-goal-tick { width: 1px; height: 5px; background: var(--text-dim); }
+.sim-goal-tick:nth-child(5n + 1) { height: 9px; }
+.sim-goal-zone {
+  position: absolute; top: -2px; height: 10px; outline: 1px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+}
+.sim-goal-zone.is-exact { outline: none; }
+.sim-goal-zone::after {
+  content: ""; position: absolute; left: 50%; top: -1px; height: 12px;
+  border-left: 2px solid var(--warn); transform: translateX(-50%);
+}
+.sim-goal-pin { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); }
+.sim-goal-pin.is-low { transform: translateX(-50%) rotate(90deg); }
+.sim-goal-pin.is-high { transform: translateX(-50%) rotate(-90deg); }
+.sim-goal-labels {
+  display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px;
+  color: var(--text-dim); overflow-wrap: anywhere;
+}
+.sim-goal-labels > :nth-child(2) { text-align: center; }
+.sim-goal-labels > :last-child { text-align: right; }
+@media (forced-colors:active) {
+  .sim-goal-tick, .sim-goal-pin, .sim-goal-data:nth-child(2) > span::before {
+    forced-color-adjust: none; background: CanvasText;
+  }
+}
+.sim-challenge .sim-challenge-live { margin-bottom: 0; font-size: 14px; }
+.sim-challenge :is(.sim-goal-reset,.sim-hint-btn) {
+  min-height: 44px; padding: 6px 12px; margin-top: 6px; border-radius: 10px;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.sim-goal-reset { color: var(--accent); background: var(--panel-2); border: 1px solid currentColor; }
+.sim-challenge [hidden] { display: none; }
+.sim-challenge .sim-hint-line { font-size: 14px; }
+@media(prefers-reduced-motion:reduce){.sim-challenge .sim-challenge-fill{transition:none}}
+
+/* 小謎題：找出無關的變因 */
+.sim-puzzle {
+  padding: 12px 13px; border: 1px solid var(--sim-edge); border-left: 3px solid var(--accent-3);
+  border-radius: 8px; background: color-mix(in srgb, var(--accent-3) 6%, var(--panel-solid));
+}
+.sim-puzzle.is-solved { border-left-color: var(--ok); }
+.sim-puzzle-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sim-puzzle-kicker { color: var(--accent-3); font-size: 10.5px; font-weight: 800; letter-spacing: 1px; }
+.sim-puzzle.is-solved .sim-puzzle-kicker { color: var(--ok); }
+.sim-puzzle-state { color: var(--text-faint); font-size: 11px; font-weight: 700; }
+.sim-puzzle.is-solved .sim-puzzle-state { color: var(--ok); }
+.sim-puzzle-question { margin: 7px 0 0; color: var(--text); font-size: 13.5px; line-height: 1.6; }
+.sim-puzzle-choices { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.sim-puzzle-choice {
+  min-height: 38px; padding: 0 13px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 650;
+}
+.sim-puzzle-choice:hover:not(:disabled) { border-color: var(--accent-3); color: var(--accent-3); }
+.sim-puzzle-choice:disabled { cursor: default; opacity: 0.72; }
+.sim-puzzle-choice.is-correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); opacity: 1; font-weight: 800; }
+.sim-puzzle-choice.is-wrong { border-color: var(--danger); color: var(--danger); opacity: 1; }
+.sim-puzzle-result {
+  margin: 10px 0 0; padding: 9px 10px; border-left: 2px solid var(--danger);
+  background: var(--panel-2); color: var(--text-dim); font-size: 12px; line-height: 1.7;
+}
+.sim-puzzle-result.is-correct { border-left-color: var(--ok); }
+.sim-relation.is-hidden-answer { color: var(--text-faint); font-style: italic; }
+
+/* 關係摘要（預設收合，想看答案的人再展開） */
+.sim-relations-details {
+  border: 1px solid var(--border-soft); border-radius: 8px; background: var(--panel-solid);
+}
+.sim-relations-details > summary {
+  padding: 9px 12px; cursor: pointer; color: var(--text-dim); font-size: 12px; font-weight: 700; list-style: none;
+}
+.sim-relations-details > summary::-webkit-details-marker { display: none; }
+.sim-relations-details > summary::before { content: "▸ "; color: var(--text-faint); }
+.sim-relations-details[open] > summary::before { content: "▾ "; }
+.sim-relations-details > summary:hover { color: var(--m-ink, var(--m-color, var(--accent))); }
+.sim-relations-list { display: grid; gap: 6px; margin: 0; padding: 0 12px 10px 30px; }
+.sim-relation { color: var(--text-dim); font-size: 12px; line-height: 1.65; }
+.sim-relation.is-flat { color: var(--accent-3); font-weight: 650; }
+.sim-relation.is-clamped { color: var(--text-faint); }
+.sim-relations-foot { margin: 0; padding: 0 12px 11px; color: var(--text-faint); font-size: 11px; line-height: 1.6; }
+
+@media (max-width: 600px) {
+  .sim-predict-choices { display: grid; grid-template-columns: 1fr; }
+  .sim-predict-choice, .sim-puzzle-choice { width: 100%; min-height: 46px; }
+  .sim-predict-question { font-size: 13px; }
+}
+
+/* ---------------- 觀察點（自動暫停 + 提示 + 小問題） ---------------- */
+.sim-observe-backdrop {
+  position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  background: var(--scrim); backdrop-filter: blur(3px); padding: 20px;
+}
+.sim-observe-card {
+  width: min(520px, 94vw); max-height: 86vh; overflow: auto;
+  background: var(--panel-solid); border: 1px solid var(--border); border-top: 4px solid var(--warn);
+  border-radius: 14px; padding: 20px 22px 16px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.55);
+}
+.sim-observe-kicker {
+  display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.18em;
+  color: var(--warn); margin-bottom: 8px;
+}
+.sim-observe-title { margin: 0 0 10px; font-size: 18px; line-height: 1.4; color: var(--text); }
+.sim-observe-hint { margin: 0 0 14px; font-size: 13.5px; line-height: 1.75; color: var(--text-dim); }
+.sim-observe-q { margin: 0 0 10px; font-size: 14.5px; font-weight: 700; color: var(--text); }
+.sim-observe-choices { display: grid; gap: 8px; margin-bottom: 12px; }
+.sim-observe-choice {
+  text-align: left; padding: 10px 14px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.sim-observe-choice:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); }
+.sim-observe-choice.is-correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel-2)); font-weight: 700; }
+.sim-observe-choice.is-wrong { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--panel-2)); }
+.sim-observe-result {
+  padding: 12px 14px; border-radius: 9px; margin-bottom: 12px;
+  background: color-mix(in srgb, var(--ok) 8%, var(--panel-2));
+  font-size: 13px; line-height: 1.7; color: var(--text-dim);
+}
+.sim-observe-result.is-correct strong { color: var(--ok); }
+.sim-observe-result strong { display: block; margin-bottom: 4px; color: var(--text); font-size: 14px; }
+.sim-observe-continue {
+  margin-top: 10px; padding: 8px 18px; border: 0; border-radius: 8px;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.sim-observe-skip {
+  display: block; margin: 0 auto; padding: 6px 12px; border: 0; background: none;
+  color: var(--text-faint); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline;
+}
+.sim-observe-skip:hover { color: var(--text-dim); }
+@media (prefers-reduced-motion: no-preference) {
+  .sim-observe-card { animation: observeIn 0.22s ease-out; }
+  @keyframes observeIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+}
+.sim-a11y-details { border: 1px solid var(--border-soft); border-radius: 8px; background: var(--panel-solid); }
+.sim-a11y-details > summary {
+  padding: 9px 12px; cursor: pointer; color: var(--text-dim);
+  font-size: 12px; font-weight: 700; list-style: none;
+}
+.sim-a11y-details > summary::-webkit-details-marker { display: none; }
+.sim-a11y-details > summary::before { content: "▸ "; color: var(--text-faint); }
+.sim-a11y-details[open] > summary::before { content: "▾ "; }
+.sim-a11y-details > summary:hover { color: var(--m-ink, var(--m-color, var(--accent))); }
+/* 操作說明：沒有播放鍵的實驗，這段是「怎麼開始」的唯一文字來源 */
+.sim-a11y-howto {
+  margin: 0; padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.sim-a11y-howto-title {
+  margin: 0 0 4px; color: var(--m-ink, var(--m-color, var(--accent)));
+  font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+}
+.sim-a11y-howto-body {
+  margin: 0; color: var(--text); font-size: 12.5px; line-height: 1.7;
+}
+.sim-a11y-list { display: grid; gap: 4px; margin: 0; padding: 0 12px 10px; }
+.sim-a11y-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; padding: 5px 0; border-top: 1px solid var(--border-soft); }
+.sim-a11y-row:first-child { border-top: 0; }
+.sim-a11y-row dt { color: var(--text-dim); font-size: 12px; }
+.sim-a11y-row dd { margin: 0; color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sim-a11y-row.is-readout dd { color: var(--m-ink, var(--m-color, var(--accent))); font-weight: 650; }
+.sim-a11y-hint { margin: 0; padding: 0 12px 11px; color: var(--text-faint); font-size: 11px; line-height: 1.6; }
+/* 播報區只給報讀器，不佔版面 */
+.sim-a11y-live {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* 分層提示 */
+.sim-hint-btn {
+  margin-top: 8px; min-height: 32px; padding: 0 10px;
+  border: 1px dashed var(--border); border-radius: 6px; cursor: pointer;
+  background: transparent; color: var(--text-dim); font: inherit; font-size: 11.5px; font-weight: 700;
+}
+.sim-hint-btn:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); }
+.sim-hint-btn:disabled { opacity: 0.55; cursor: default; }
+.sim-hint-body { margin-top: 8px; display: grid; gap: 6px; }
+.sim-hint-body[hidden] { display: none; }
+.sim-hint-line {
+  margin: 0; padding: 7px 9px; border-left: 2px solid var(--accent-2);
+  background: var(--panel-2); color: var(--text-dim); font-size: 12px; line-height: 1.6;
+}
+
+/* 演示模式：讀數放大；只留一行示範重點 */
+body.demo-mode .readout-value { font-size: 20px; }
+.sim-demo-tip {
+  margin: 10px 0 0; padding: 8px 12px;
+  border-left: 3px solid var(--warn); border-radius: 6px;
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel-solid));
+  color: var(--text); font-size: 13px; font-weight: 650; line-height: 1.55;
+}
+body:not(.demo-mode) .sim-demo-tip { display: none; }
+
+.step-fallback {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  grid-column: 1 / -1; margin-bottom: 12px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem;
+}
+.sim-tool-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  padding: 7px 12px 9px; border-top: 1px solid var(--border-soft);
+}
+.sim-tool-bar-label { color: var(--text-faint); font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; }
+.sim-tool-btn {
+  min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+  background: var(--panel-2); color: var(--text-dim); font: inherit; font-size: 11.5px; font-weight: 650;
+}
+.sim-tool-btn:hover { color: var(--text); border-color: var(--m-color, var(--accent)); }
+.sim-tool-btn.active {
+  color: var(--m-ink, var(--m-color, var(--accent))); border-color: var(--m-color, var(--accent));
+  background: color-mix(in srgb, var(--m-color, var(--accent)) 13%, transparent);
+}
+.sim-tool-hint { flex: 1 1 220px; min-width: 0; color: var(--text-faint); font-size: 10.5px; line-height: 1.5; }
+
+.sim-learning-brief { margin: 0 0 12px; padding: 12px; border: 1px solid var(--sim-edge); border-left: 2px solid var(--m-color, var(--accent)); border-radius: 8px; background: color-mix(in srgb, var(--panel-solid) 88%, var(--m-color, var(--accent)) 12%); }
+.sim-learning-brief-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sim-learning-brief-kicker { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+.sim-learning-brief-title { color: var(--text-dim); font-size: 10.5px; }
+.sim-learning-goal { margin: 7px 0 0; color: var(--text); font-size: 13px; font-weight: 650; line-height: 1.62; }
+.sim-learning-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 11px 0 0; }
+.sim-learning-step { min-width: 0; padding-left: 10px; border-left: 1px solid var(--border); }
+.sim-learning-step dt { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 10px; font-weight: 800; letter-spacing: 0.7px; }
+.sim-learning-step dd { margin: 4px 0 0; color: var(--text-dim); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
+/* ---------------------------------------------------------------------------
+   演示模式（原型）
+   目標：回到 PhET 那種直覺——打開就能拖、拖了就有現象，中間不要一堵字牆。
+   收起所有教學鷹架，只留畫布、控制項、讀數、播放、圖表與量測工具。
+   保留完整版（不加 body.demo-mode 時）給自學的學生。
+   --------------------------------------------------------------------------- */
+body.demo-mode .learning-output,
+body.demo-mode .content-grid > .guide,
+body.demo-mode .sim-learning-brief,
+body.demo-mode .sim-verdict,
+body.demo-mode .sim-derived,
+body.demo-mode .sim-causality,
+body.demo-mode .sim-procedure-card,
+body.demo-mode:not(.stage-only) .sim-insight-block,
+body.demo-mode .sim-magnifier,
+/* 指令列的標題與提示文字、麵包屑、控制項裡的說明——教師演示不需要，收掉更像 PhET。 */
+body.demo-mode .sim-command-title,
+body.demo-mode .exp-crumb,
+body.demo-mode .exp-learning-path,
+body.demo-mode .ctrl-note,
+/* 量測工具列（碼錶／量角器／尺）是學生自己量測的活動，實驗台底部的識別列是裝飾——
+   教師演示都用不到，收掉讓畫面只剩「演示＋調整」。圖表與讀數保留：那是演示畫面本身。 */
+body.demo-mode .sim-tool-bar,
+body.demo-mode .sim-instrument-strip,
+/* 指令列只留「演示模式」開關與「全螢幕」，其餘（指南、分步、專注、匯出、截圖）收掉。 */
+body.demo-mode .sim-command-tools .sim-command:not(.sim-command-demo):not(.sim-command-full) { display: none; }
+/* 實驗台以外的學習區塊（動手前先預測、示範重點、文字版讀數、量到的關係、小謎題、挑戰…）
+   教師演示一律不要：只留工具列、播放列、實驗台本體、讀數與圖表。
+   文字版讀數是螢幕報讀器用的，視覺上隱藏但留在無障礙樹裡。 */
+body.demo-mode:not(.stage-only) #sim-root > :not(.sim-command-bar):not(.sim-transport):not(.sim-stage):not(.sim-readout-panel):not(.sim-charts):not(.sim-a11y) { display: none !important; }
+body.demo-mode #sim-root > .sim-a11y {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* 右側概念卡收起後，模擬工作區就佔滿整列，畫布更大。 */
+body.demo-mode .content-grid { grid-template-columns: minmax(0, 1fr); }
+/* 演示模式的開關本身用主色點一下，讓老師找得到。 */
+.sim-command-demo { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+body.demo-mode .sim-command-demo { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* 教師演示版：一頁式實驗台（body.stage-only）。整頁與右欄都不捲動；排版由 app.js 的 fitStage() 決定。 */
+body.stage-only { overflow: hidden; }
+body.stage-only .topbar,
+body.stage-only .sidebar,
+body.stage-only .sidebar-handle,
+body.stage-only .scrim,
+body.stage-only .aurora,
+body.stage-only .exp-header,
+body.stage-only .exp-nav,
+body.stage-only .learning-output,
+body.stage-only .content-grid > .guide,
+body.stage-only .content-grid > .card > .card-title,
+body.stage-only .sim-command-bar,
+body.stage-only .sim-visual-panel > .sim-panel-head,
+body.stage-only .sim-transport-hint,
+body.stage-only .sim-readout-head,
+body.stage-only .sim-chart .cap,
+body.stage-only #sim-root > :not(.sim-stage,.sim-a11y,.stage-side,.stage-dock,.sim-loading,.sim-problem) { display: none !important; }
+body.stage-only #sim-root > :is(.sim-loading,.sim-problem) {
+  grid-column: 1 / -1; grid-row: 1 / -1; align-content: center; overflow: auto; padding: 12px;
+}
+body.stage-only .stage-pane > .sim-insight-block > :not(.sim-presets) { display: none !important; }
+/* 螢幕報讀器用的文字版讀數：視覺上隱藏，但留在無障礙樹裡。 */
+body.stage-only #sim-root > .sim-a11y {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+body.stage-only .layout { min-height: 0; }
+body.stage-only .main { height: 100vh; height: 100dvh; padding: 60px clamp(10px, 1.2vw, 22px) 10px; overflow: hidden; }
+body.stage-only #exp-view { max-width: none; height: 100%; }
+body.stage-only .content-grid { display: block; height: 100%; gap: 0; margin: 0; }
+body.stage-only .content-grid > .card { height: 100%; border: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+body.stage-only .content-grid > .card > .card-body { height: 100%; padding: 0; }
+body.stage-only #sim-root {
+  --stage-side-w: clamp(300px, 23vw, 420px);
+  display: grid; height: 100%; min-height: 0; margin: 0;
+  grid-template-columns: minmax(0, 1fr) var(--stage-side-w); grid-template-rows: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 10px;
+}
+body.stage-only #sim-root.stage-wide { --stage-side-w: clamp(420px, 33vw, 620px); }
+body.stage-only #sim-root > .sim-stage { grid-column: 1; grid-row: 1; align-self: stretch; }
+body.stage-only #sim-root > .stage-dock { grid-column: 1; grid-row: 2; min-width: 0; }
+body.stage-only #sim-root > .stage-side { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+body.stage-only #sim-root > .sim-stage { display: block; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body.stage-only .sim-visual-panel { height: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+body.stage-only .sim-visual-panel > .sim-canvas-wrap { flex: 0 0 auto; }
+body.stage-only .sim-visual-panel > .sim-caption { flex: none; padding-bottom: 6px; }
+
+body.stage-only .stage-side {
+  display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; overflow: hidden;
+}
+body.stage-only .stage-side > .sim-transport { flex: none; margin: 0; }
+body.stage-only .stage-side .sim-transport-play { flex: 1 1 auto; }
+.stage-tabs[hidden], .stage-tab[hidden], .stage-pane[hidden], .stage-dock[hidden] { display: none !important; }
+body.stage-only .stage-pane { display: flex; flex-direction: column; gap: 10px; flex: none; min-height: 0; }
+body.stage-only .stage-pane > * { flex: none; margin: 0 !important; order: 0 !important; }
+body.stage-only .stage-side.is-overflowing .stage-pane:not([hidden]) { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+body.stage-only .stage-side .sim-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+body.stage-only .stage-side .sim-chart { padding: 8px 10px; }
+body.stage-only .stage-side .sim-chart .chart-title { margin-bottom: 2px; }
+body.stage-only .sim-predict .sim-predict-kicker { font-size: 0; }
+body.stage-only .sim-predict .sim-predict-kicker::before { content: "課堂提問・先讓全班舉手"; font-size: 11.5px; }
+body.stage-only .sim-predict .sim-predict-note { display: none; }
+
+/* 右欄分頁 */
+.stage-tabs {
+  flex: none; display: flex; gap: 3px; padding: 3px;
+  border: 1px solid var(--border-soft); border-radius: 10px; background: var(--tint-1);
+}
+.stage-tab {
+  flex: 1 1 0; min-height: 32px; padding: 0 8px; border: 0; border-radius: 7px; cursor: pointer;
+  background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.stage-tab:hover { color: var(--text); }
+.stage-tab.is-active {
+  background: var(--panel-solid); color: var(--m-ink, var(--m-color, var(--accent)));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 0 0 1px color-mix(in srgb, var(--m-color, var(--accent)) 40%, transparent);
+}
+.stage-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+body.stage-only .stage-side.has-tabs .sim-control-deck > .sim-panel-head { display: none; }
+
+/* 讀數列 */
+body.stage-only .stage-dock .sim-readout-panel { margin: 0; border-radius: 10px; }
+body.stage-only .stage-dock .sim-readouts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 8px; }
+body.stage-only .stage-dock .readout { padding: 6px 12px 7px; min-width: 0; }
+body.stage-only .stage-dock .readout-value { font-size: clamp(18px, 1.5vw, 26px); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+body.stage-only .stage-dock .readout-label { margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+/* 教師版讀數列：文字型讀數可換第二行，不再截成「…」 */
+body.stage-only .stage-dock .sim-readouts > .readout.is-text { grid-column: auto; }
+body.stage-only .stage-dock .readout.is-text .readout-value {
+  font-size: clamp(14px, 1.05vw, 18px); line-height: 1.3; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+
+/* 緊湊排版：第一級收間距，第二級收字級，加寬則參數排兩欄 */
+body.stage-only .stage-side.is-compact { gap: 8px; }
+body.stage-only .stage-side.is-compact .stage-pane { gap: 8px; }
+body.stage-only .stage-side.is-compact > .sim-transport { padding: 6px 8px; gap: 6px; }
+body.stage-only .stage-side.is-compact .sim-control-deck > .sim-panel-head { display: none; }
+body.stage-only .stage-side.is-compact .sim-controls { padding: 9px 11px; gap: 9px; }
+body.stage-only .stage-side.is-compact .ctrl-slider .ctrl-head { margin-bottom: 2px; }
+body.stage-only .stage-side.is-compact .ctrl-section { margin: 2px 0 -3px; }
+body.stage-only .stage-side.is-compact .ctrl-stepper { display: flex; align-items: center; gap: 10px; }
+body.stage-only .stage-side.is-compact .ctrl-stepper .ctrl-label { margin: 0; flex: 1 1 auto; min-width: 0; }
+body.stage-only .stage-side.is-compact .ctrl-stepper .stepper-box { flex: 0 0 min(150px, 52%); }
+body.stage-only .stage-side.is-compact .stepper-btn { height: 30px; width: 30px; }
+body.stage-only .stage-side.is-compact .stepper-val { font-size: 14px; }
+body.stage-only .stage-side.is-compact .ctrl-select { display: flex; align-items: center; gap: 10px; }
+body.stage-only .stage-side.is-compact .ctrl-select .ctrl-label { margin: 0; flex: 0 1 auto; min-width: 0; }
+body.stage-only .stage-side.is-compact .ctrl-select select { flex: 1 1 auto; min-width: 0; padding: 5px 8px; }
+body.stage-only .stage-side.is-compact .chip-row { gap: 6px; }
+body.stage-only .stage-side.is-compact .chip { padding: 5px 10px; }
+body.stage-only .stage-side.is-compact .btn { padding: 7px 12px; }
+body.stage-only .stage-side.is-compact .sim-presets { gap: 5px; }
+body.stage-only .stage-side.is-compact .sim-preset { min-height: 26px; padding: 0 9px; }
+body.stage-only .stage-side.is-compact .sim-demo-tip { padding: 6px 10px; }
+body.stage-only .stage-side.is-compact .sim-predict { padding: 9px 11px; }
+body.stage-only .stage-side.is-compact .sim-predict-question { margin-top: 4px; }
+body.stage-only .stage-side.is-compact .sim-predict-choices { margin-top: 8px; gap: 6px; }
+body.stage-only .stage-side.is-compact .sim-predict-choice { min-height: 32px; padding: 0 12px; }
+body.stage-only .stage-side.is-compact .sim-predict-result { margin-top: 8px; padding: 7px 9px; line-height: 1.55; }
+body.stage-only .stage-side.is-dense .sim-controls { gap: 6px; padding: 8px 10px; }
+body.stage-only .stage-side.is-dense .ctrl-label, body.stage-only .stage-side.is-dense .ctrl-value, body.stage-only .stage-side.is-dense .ctrl-check { font-size: 12px; }
+body.stage-only .stage-side.is-dense .sim-presets-label { display: none; }
+body.stage-only .stage-side.is-dense .chip { padding: 4px 9px; font-size: 11.5px; }
+body.stage-only .stage-side.is-dense .sim-predict-question { font-size: 13px; line-height: 1.5; }
+body.stage-only .stage-side.is-dense .sim-transport-play, body.stage-only .stage-side.is-dense .sim-transport-btn, body.stage-only .stage-side.is-dense .sim-transport-reset { min-height: 30px; }
+/* 最後一級：情境預設收起、區段標題縮成細線 */
+body.stage-only .stage-side.is-tight .stage-pane > .sim-insight-block, body.stage-only .stage-side.is-tight .sim-controls .sim-presets { display: none !important; }
+body.stage-only .stage-side.is-tight .ctrl-section { font-size: 9.5px; margin: 0 0 -4px; }
+body.stage-only .stage-side.is-wide .sim-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+body.stage-only .stage-side.is-wide .sim-controls > .ctrl-section,
+body.stage-only .stage-side.is-wide .sim-controls > .btn-row,
+body.stage-only .stage-side.is-wide .sim-controls > .chip-row,
+body.stage-only .stage-side.is-wide .sim-controls > .ctrl-note,
+body.stage-only .stage-side.is-wide .sim-controls > .sim-presets,
+body.stage-only .stage-side.is-wide .sim-controls > .sim-insight-block,
+body.stage-only .stage-side.is-wide .sim-controls > :not([class^="ctrl-"]) { grid-column: 1 / -1; }
+
+/* 讀數有七個以上時縮窄一點排成一列，才不會多出一整行只放一格 */
+body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) { grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 6px; }
+body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) .readout { padding: 6px 8px 7px; }
+body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) .readout-value { font-size: clamp(15px, 1.22vw, 22px); }
+
+/* 演示列 */
+body.stage-only .stage-bar {
+  position: fixed; inset: 0 0 auto 0; z-index: 60; height: 54px; padding: 0 clamp(12px, 1.4vw, 24px);
+  display: flex; align-items: center; gap: 8px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom: 1px solid var(--border-soft);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.stage-picker {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: min(56vw, 640px); height: 40px; padding: 0 12px 0 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--panel-solid); color: var(--text); font: inherit; cursor: pointer;
+}
+.stage-picker:hover, .stage-picker[aria-expanded="true"] { border-color: var(--accent); }
+.stage-picker-mod { flex: none; font-family: var(--font-mono); font-size: 11.5px; color: var(--m-ink, var(--accent)); }
+.stage-picker-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 18px; font-weight: 900; }
+.stage-picker-count { flex: none; color: var(--text-faint); font-family: var(--font-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.stage-picker-count:empty { display: none; }
+.stage-picker svg, .stage-nav svg, .stage-btn svg { width: 16px; height: 16px; flex: none; }
+.stage-nav, .stage-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--panel-solid); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.stage-nav { padding: 0; }
+.stage-nav:hover:not(:disabled), .stage-btn:hover { border-color: var(--accent); color: var(--accent); }
+.stage-nav:disabled { opacity: 0.4; cursor: default; }
+.stage-spacer { flex: 1; }
+.stage-keys { color: var(--text-faint); font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
+.stage-keys kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; font: inherit; color: var(--text-dim); }
+.stage-btn.stage-exit { color: var(--text-dim); }
+/* 快捷鍵提示要在按鈕都放得下之後還有空間才顯示；每顆按鈕的滑鼠提示裡也寫了按鍵 */
+@media (max-width: 1760px) { .stage-keys { display: none; } }
+.stage-btn { white-space: nowrap; }
+.stage-btn[hidden] { display: none; }                      /* inline-flex 會蓋過瀏覽器內建的 [hidden] */
+.stage-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+/*
+ * 直式畫面（手機、直拿的平板）放不下左右兩欄：右欄 300px 一佔，畫布只剩一條縫。
+ * 改成上下排列、整頁可捲動——直式本來就不是投影的情境，一頁式的保證只針對橫式螢幕。
+ */
+@media (max-width: 900px), (orientation: portrait) {
+  body.stage-only { overflow: auto; }
+  body.stage-only .main { height: auto; overflow: visible; padding-bottom: 24px; }
+  body.stage-only #exp-view, body.stage-only .content-grid, body.stage-only .content-grid > .card, body.stage-only .content-grid > .card > .card-body { height: auto; }
+  body.stage-only #sim-root { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; row-gap: 12px; }
+  body.stage-only #sim-root > .stage-side { grid-column: 1; grid-row: 3; overflow: visible; }
+  body.stage-only #sim-root > .stage-dock { grid-row: 2; }
+  body.stage-only .sim-visual-panel { height: auto; }
+}
+
+/* 實驗選單 */
+body.stage-only .stage-menu:not([hidden]) {
+  position: fixed; z-index: 70; top: 60px; left: clamp(12px, 1.4vw, 24px); width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 80px);
+  display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-solid);
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.55); overflow: hidden;
+}
+.stage-menu-search { padding: 12px; border-bottom: 1px solid var(--border-soft); }
+.stage-menu-search input {
+  width: 100%; height: 42px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; outline: none;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px;
+}
+.stage-menu-search input:focus { border-color: var(--accent); }
+.stage-menu-list { overflow: auto; padding: 6px 12px 14px; columns: 2 280px; column-gap: 18px; }
+.stage-menu-mod { break-inside: avoid; padding-top: 10px; }
+.stage-menu-mod-title { display: flex; gap: 8px; align-items: baseline; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--m-ink, var(--text-dim)); }
+.stage-menu-mod-title span { font-family: var(--font-mono); }
+.stage-menu-item {
+  display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.stage-menu-item:hover, .stage-menu-item:focus-visible { background: var(--hover); color: var(--accent); }
+.stage-menu-item.current { color: var(--accent); font-weight: 700; }
+.stage-menu-empty { padding: 18px 8px; color: var(--text-faint); font-size: 13px; }

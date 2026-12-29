@@ -19,7 +19,17 @@ async function verify(browser) {
       && document.querySelector(".moment-jump[aria-pressed=true]"), hash);
   };
   const guided = async (phase, n) => {
-    await p.waitForFunction(end => location.hash.endsWith(end) && document.querySelector(".guide-tab[aria-current=step]"), "guide=" + phase + "&teach=" + n);
+    // The next hash is visible before the previous experiment unmounts.
+    // Require the matching instrument, node and discussion phase together.
+    await p.waitForFunction(({phase, n}) => {
+      const root = document.querySelector("#sim-root");
+      if (root?.dataset.simId !== location.hash.slice(1).split("?")[0] ||
+          !location.hash.endsWith("guide=" + phase + "&teach=" + n)) return false;
+      const tabs = root.querySelectorAll(".guide-tab");
+      const index = phase === "start" ? 0 : phase === "end" ? tabs.length - 1 : n;
+      return tabs[index]?.getAttribute("aria-current") === "step" &&
+        root.querySelectorAll(".moment-jump")[n - 1]?.getAttribute("aria-pressed") === "true";
+    }, { phase, n });
     assert.equal(await p.locator(".guide-answer").isVisible(), false, "討論前不可先露出解答");
     assert.equal(await p.locator(".moment-jump:visible,.moments-note:visible,.stage-side .sim-predict:visible,.sim-visual-panel .sim-caption:visible,.lab3d-cap:visible,.sim-handle-hint:visible").count(), 0);
   };
@@ -66,9 +76,12 @@ async function verify(browser) {
   await go("#photoelectric?guide=step&teach=1");
   await main(); await p.click(".guide-pin"); await p.click(".guide-next");
   await guided("step", 2);
-  assert.deepEqual(await values(), ["0 eV", "？"]);
+  // Below threshold there is no emitted electron with a measured Kmax.
+  // Compare the signed photon energy margin across the threshold instead.
+  assert.match(await board.locator(".guide-measure").textContent(), /ΔE/);
+  assert.deepEqual(await values(), ["−0.23 eV", "？"]);
   await main();
-  assert.deepEqual(await values(), ["0 eV", "1.01 eV"]);
+  assert.deepEqual(await values(), ["−0.23 eV", "1.01 eV"]);
   assert.deepEqual(await fits(), []);
   const rect = await board.boundingBox();
   assert(rect.y >= 0 && rect.y + rect.height <= 601 && rect.height < 155, "低矮投影幕須看得到兩筆數據");
@@ -105,22 +118,40 @@ async function verify(browser) {
   assert.deepEqual(await read(), [saved]);
   const second = await ctx.newPage();
   await second.goto(base.href + "#prepare", { waitUntil: "domcontentloaded" });
-  await second.locator(".lesson-add").first().click();
+  const remote = second.locator(".lesson-add").first(), local = p.locator(".lesson-add").nth(1);
+  const personal = [saved, await remote.getAttribute("data-key"), await local.getAttribute("data-key")];
+  await remote.click();
   await p.waitForFunction(() => document.querySelectorAll(".lesson-entry").length === 2);
-  await p.locator(".lesson-add").nth(1).click();
-  assert.equal((await read()).length, 3, "跨分頁更新後不可覆寫另一份清單");
+  await local.click();
+  assert.deepEqual(await read(), personal, "跨分頁更新後不可覆寫另一份清單");
   await second.close();
   await p.locator(".lesson-guide-start").first().click();
   await guided("start", 1);
   const list = [saved, "#photoelectric?guide=start&teach=1"];
-  await p.goto(base.href + "#prepare?list=" + encodeURIComponent(JSON.stringify(list)), { waitUntil: "domcontentloaded" });
-  await p.click(".lesson-actions .primary"); await guided("step", 2);
+  const preview = items => "#prepare?list=" + encodeURIComponent(JSON.stringify(items));
+  const dialog = p.locator("dialog.lesson[open]");
+  const entries = dialog.locator(".lesson-entry");
+  await p.goto(base.href + preview([saved]), { waitUntil: "domcontentloaded" });
+  await entries.first().waitFor();
+  assert.equal(await entries.count(), 1);
+  // Reproduce a second navigation reaching the address bar before the old
+  // dialog's queued close handler. Capture makes the event order deterministic.
+  const afterClose = await dialog.evaluate((d, hash) => new Promise(resolve => {
+    d.addEventListener("close", () => { location.hash = hash; }, {capture:true, once:true});
+    d.addEventListener("close", () => resolve(location.hash), {once:true});
+    d.querySelector(".lesson-header .lesson-close").click();
+  }), preview(list));
+  assert.equal(afterClose, preview(list), "上一份清單關閉時不可改寫新分享網址");
+  await entries.nth(1).waitFor();
+  assert.equal(await entries.count(), 2);
+  assert.deepEqual(await read(), personal, "切換分享預覽不可覆寫個人清單");
+  await dialog.locator(".lesson-actions .primary").click(); await guided("step", 2);
   await p.click(".guide-next"); await guided("step", 3);
   await p.reload({ waitUntil: "domcontentloaded" }); await guided("step", 3);
   await p.waitForSelector(".lesson-go");
   await key("PageDown"); await guided("start", 1);
   assert.match(p.url(), /#photoelectric/);
-  assert.equal((await read()).length, 3);
+  assert.deepEqual(await read(), personal);
   console.log("✓ 備課、同步、分享預覽、同一實驗改步驟重整後仍能跨課翻頁");
 
   await main(); await guided("step", 1);
@@ -141,6 +172,26 @@ async function verify(browser) {
   assert(!p.url().includes("guide="));
   assert(await p.locator(".moments-note").isVisible());
   console.log("✓ 提問、逐題討論、歸納、兩種學生 QR 與回到普通節點");
+
+  // A custom setting restores its sliders on a later task. Follow another
+  // link immediately after the controls mount, before that task can run.
+  await p.evaluate(([custom, shared]) => {
+    const watch = new MutationObserver(() => {
+      if (!document.querySelector("#sim-root[data-sim-id=pendulum] .moment-jump")) return;
+      watch.disconnect();
+      location.hash = shared;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    location.hash = custom;
+  }, [saved, preview(list)]);
+  await p.waitForFunction(() => document.querySelector(
+    "dialog.lesson[open] .lesson-actions .primary, #sim-root[data-sim-id=pendulum] .moment-jump[aria-pressed=true]"));
+  assert.equal(new URL(p.url()).hash, preview(list), "延後套用自訂節點不可改寫後來的分享清單");
+  assert.equal(await entries.count(), 2);
+  await dialog.locator(".lesson-header .lesson-close").click();
+  await p.waitForFunction(() => location.hash === "#" + document.querySelector("#sim-root")?.dataset.simId);
+  assert.deepEqual(await read(), personal);
+  console.log("✓ 快速切換分享清單、自訂節點與關閉備課視窗");
 
   await go("#heat-engine-principle?guide=step&teach=3");
   const before = await p.innerText(".stage-dock");

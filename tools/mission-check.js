@@ -41,18 +41,20 @@ async function test(browser, base=url) {
         click("measure");
         await run(id+"/challenge");
         within();
-        const state=()=>JSON.parse(localStorage.getItem("probe-v1-run-"+id));
+        const state=()=>JSON.parse(localStorage.getItem(kit.storeKey(m,false)));
         const initial=state();
         ok(initial&&!initial.rows.length&&!initial.done,"free mode leaked");
         ok(!document.querySelector(".display svg"),"unmeasured outcome leaked");
+        ok(document.querySelector(".covered img")&& !document.querySelector(".reference-reading"),"apparatus preview");
         ok(dom("verify").disabled,"empty verdict");
         const v=initial.v;
         const rows=Array.from({length:kit.count(m)},(_,k)=>kit.read(m,v,k));
         const ys=rows.map(r=>r.ys[0]);
-        let proof=[],pick=[];
-        if(K==="B"||K==="S") {
+        let proof=[];
+        if(K==="B") {
           proof=rows.map(r=>r.k);
-          if(K==="S")pick=[...proof].sort((a,b)=>ys[a]-ys[b]);
+        }else if(K==="S"){
+          proof=[0,rows.length-1];
         }else if(K==="E"){
           const i=ys.indexOf((m.rule==="max"?Math.max:Math.min)(...ys));
           proof=[i-1,i+1,i];
@@ -71,10 +73,23 @@ async function test(browser, base=url) {
           const r=rows[k];
           click("axis-x-"+r.i);
           if(kit.two(m)) click("axis-z-"+r.j);
+          if(k!==proof[0]){
+            ok(!document.querySelector(".delta"),"unmeasured comparison");
+            ok(!document.querySelector(".display svg"),"unmeasured diagram");
+          }
           click("measure");
+          if(k===proof[0]){
+            click("pin");
+            ok(state().reference===k,"reference did not persist");
+          }else{
+            ok(document.querySelectorAll(".compare-line .delta").length===m.y.length,"missing measured difference");
+          }
+          within();
           ok(dom("measure").disabled,"duplicate");
           if(k===proof[0]){
-            click("verify");ok(!state().done,"too early");
+            ok(dom("verify").disabled&&!state().done,"first sample should never be enough");
+            ok(document.querySelector(".missing-evidence")?.textContent,"evidence requirements");
+            if(!["P","T","S"].includes(K))ok(dom("recall-"+k),"missing recent measurement");
             click("hint");ok(document.querySelector(".hint"),"hint");click("hint");
           }
         }
@@ -84,9 +99,29 @@ async function test(browser, base=url) {
           click("axis-candidate-"+v);
         }
         if(K==="S"){
-          pick.slice().reverse().forEach(k=>click("pick-"+k));click("verify");
-          ok(!state().done&&document.querySelector(".warning"),"reversed sort");
-          click("clear");pick.forEach(k=>click("pick-"+k));
+          const spec=m.scenarios[v];
+          const goal=spec.axes.reduce((p,a)=>p.flatMap(w=>a.steps.map((_,k)=>w.concat(k))),[[]])
+            .find(set=>kit.testPlan(spec,set).ok);
+          ok(goal && dom("predict") && !dom("pick-0"),"missing physical task");
+          click("verify");
+          ok(!state().done && !document.querySelector(".trial-outcome").hidden,"initial trial");
+          goal.forEach((k,i)=>{
+            const control=dom("trial-"+i);
+            if(control){
+              control.value=k;control.dispatchEvent(new Event("input",{bubbles:true}));
+            }else click("trial-"+i+"-"+k);
+          });
+          ok(state().last && !document.querySelector(".trial-prior").hidden,"previous trial");
+          ok(document.querySelector(".trial-outcome").hidden,"untried prediction leaked");
+        }
+        if(!["P","T","S"].includes(K)){
+          const saved=state().cursor;
+          const recent=document.querySelectorAll(".recall-reading");
+          ok(recent.length===2,"missing pair of recent readings");
+          const rows=state().rows;
+          click("recall-"+rows.at(-2));
+          ok(state().cursor===rows.at(-2)&&state().rows.length===rows.length,"recall changed measurements");
+          if(state().cursor!==saved)click("row-"+saved);
         }
         within(); click("verify");
         ok(state().done&&document.querySelector(".proof"),"no proof");
@@ -103,7 +138,7 @@ async function test(browser, base=url) {
   await page.locator('[data-action="confirm"]').click();
   assert(await page.locator(".fire").isEnabled());
   const id=suite.at(-1);
-  const record=()=>page.evaluate(id=>localStorage.getItem("probe-v1-run-"+id),id);
+  const record=()=>page.evaluate(id=>localStorage.getItem(ProbeLab.storeKey(ProbeLab.cases.get(id),false)),id);
   const student=await record();
   assert.equal(JSON.parse(student).rows.length,0);
   const teach=page.locator('.modes a[href="#'+id+'/teach"]');

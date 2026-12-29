@@ -1,9 +1,310 @@
+/* =======================================================================
+   教學元件組
+   對照市面上做得最細的中學物理模擬後補齊的七類元件。共通原則：
+   數值一律用等寬數字（tabular-nums）避免跳動；顏色只作輔助，
+   任何「量」都必須同時有文字或幾何呈現，不能只靠顏色分辨。
+   ======================================================================= */
+
+/* 學習鷹架裡的每一塊（自動生成的因果面板、情境預設等）
+   彼此之間要有呼吸空間，否則會黏成一整片讀不下去。 */
+.sim-insight-block { margin-top: 12px; }
+.sim-insight-block:first-child { margin-top: 0; }
+
+/* 判定徽章 */
+.sim-verdict {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--tint-1);
+  font-size: 11.5px; font-weight: 700; color: var(--text-dim);
+}
+.sim-verdict-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+/* 判定文字：允許換行但不要把徽章撐破，數字用等寬避免每次更新都在跳 */
+.sim-verdict-text { min-width: 0; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.sim-verdict[data-tone="ok"]   { color: var(--ok);     border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.sim-verdict[data-tone="warn"] { color: var(--warn);   border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.sim-verdict[data-tone="bad"]  { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.sim-verdict-meter { width: 62px; height: 5px; border-radius: 3px; background: var(--tint-2); overflow: hidden; flex: none; }
+.sim-verdict-meter > i { display: block; height: 100%; background: currentColor; transition: width 0.18s; }
+
+/* 衍生量卡 */
+.sim-derived {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  gap: 10px; margin-top: 12px;
+}
+.sim-derived-cell {
+  min-width: 0; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 8px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel-solid));
+}
+.sim-derived-cell[data-tone="ok"]   { border-color: color-mix(in srgb, var(--ok) 45%, var(--border-soft)); }
+.sim-derived-cell[data-tone="warn"] { border-color: color-mix(in srgb, var(--warn) 45%, var(--border-soft)); }
+.sim-derived-cell[data-tone="bad"]  { border-color: color-mix(in srgb, var(--danger) 45%, var(--border-soft)); }
+.sim-derived-label { color: var(--text-faint); font-size: 10.5px; line-height: 1.5; }
+.sim-derived-value {
+  margin-top: 3px; color: var(--text); font-size: 15px; font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.sim-derived-hint { margin-top: 2px; color: var(--text-faint); font-size: 9.5px; }
+
+/* 情境預設 */
+.sim-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.sim-presets-label { color: var(--text-faint); font-size: 10.5px; margin-right: 2px; }
+.sim-preset {
+  min-height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--panel-2); color: var(--text-dim); font: inherit; font-size: 11.5px;
+  cursor: pointer; white-space: nowrap;
+}
+.sim-preset:hover { border-color: var(--m-color, var(--accent)); color: var(--m-ink, var(--m-color, var(--accent))); }
+.sim-preset.is-active {
+  border-color: var(--m-color, var(--accent));
+  background: color-mix(in srgb, var(--m-color, var(--accent)) 14%, transparent);
+  color: var(--m-ink, var(--m-color, var(--accent))); font-weight: 700;
+}
+
+/* 圖表分頁 */
+.sim-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sim-chart-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.sim-chart-tab {
+  min-height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent; color: var(--text-faint); font: inherit; font-size: 10.5px; cursor: pointer;
+}
+.sim-chart-tab.is-active {
+  border-color: var(--m-color, var(--accent)); color: var(--m-ink, var(--m-color, var(--accent)));
+  background: color-mix(in srgb, var(--m-color, var(--accent)) 12%, transparent); font-weight: 700;
+}
+
+/* 放大窗 */
+.sim-magnifier {
+  margin-top: 12px; padding: 11px 12px 8px;
+  border: 1px solid var(--border-soft); border-radius: 9px; background: var(--tint-1);
+}
+.sim-magnifier-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sim-magnifier-title { color: var(--text); font-size: 12px; font-weight: 750; }
+.sim-magnifier-mode { color: var(--text-faint); font-size: 10px; }
+.sim-magnifier-note { margin: 4px 0 8px; color: var(--text-faint); font-size: 10.5px; line-height: 1.6; }
+
+/* 因果面板 */
+.sim-causality { margin-top: 12px; display: grid; gap: 8px; }
+.sim-causality-title { color: var(--text-dim); font-size: 11px; font-weight: 750; letter-spacing: 0.5px; }
+.sim-causality-row {
+  display: grid; grid-template-columns: minmax(0, 84px) minmax(0, 1fr); gap: 4px 10px;
+  padding: 9px 11px; border-left: 3px solid var(--border);
+  border-radius: 0 7px 7px 0; background: var(--tint-1);
+}
+.sim-causality-row[data-tone="a"] { border-left-color: var(--accent-2); }
+.sim-causality-row[data-tone="b"] { border-left-color: var(--danger); }
+.sim-causality-row[data-tone="c"] { border-left-color: var(--warn); }
+.sim-causality-name { color: var(--text); font-size: 12px; font-weight: 750; }
+.sim-causality-flow { color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sim-causality-note { grid-column: 1 / -1; color: var(--text-faint); font-size: 10.5px; line-height: 1.6; }
+
+/* 步驟教學 */
+.sim-procedure-card {
+  margin-top: 12px; padding: 12px 14px;
+  border: 1px solid var(--border-soft); border-radius: 9px; background: var(--tint-1);
+}
+.sim-procedure-card-title { color: var(--text); font-size: 12px; font-weight: 750; margin-bottom: 7px; }
+.sim-steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.sim-step { color: var(--text-dim); font-size: 11.5px; line-height: 1.7; }
+.sim-step strong, .sim-step b { color: var(--text); }
+.sim-rule {
+  display: flex; gap: 8px; margin-top: 10px; padding: 8px 10px;
+  border-radius: 7px; background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
+}
+.sim-rule-tag { color: var(--danger); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.sim-rule-text { color: var(--text-dim); font-size: 11px; line-height: 1.65; }
+
+@media (max-width: 720px) {
+  .sim-derived { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  .sim-causality-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 觀察點入口徽章 */
+.sim-observe-badge {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 10px; padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warn) 7%, var(--panel-solid));
+  font-size: 12px; color: var(--text-dim);
+}
+.sim-observe-badge-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--warn); flex: 0 0 auto;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+/* ------------------------------------------------------------------
+   畫布拖曳把手（2026-10；2026-12 改細）
+   疊在畫布與量測工具層之上。可以抓的範圍仍是 34 px，但看得到的只有一圈細環：
+   以前整塊填色，會把箭頭名稱、砝碼上的數字蓋掉。滑過去、碰到或按住時才變明顯。
+   ------------------------------------------------------------------ */
+.sim-handles { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.sim-handle {
+  position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 78%, transparent);
+  background: none;
+  transition: box-shadow .15s, background .15s, border-color .15s;
+  outline: none;
+}
+.sim-handle[hidden] { display: none; }
+.sim-handle::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  animation: sim-handle-pulse 2.2s ease-out 3;
+  opacity: 0;
+}
+.sim-handles.was-used .sim-handle::after { animation: none; opacity: 0; }
+.sim-handle:hover, .sim-handle.is-near, .sim-handle:focus-visible, .sim-handle.is-dragging {
+  border-style: solid; border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sim-handle.is-dragging { cursor: grabbing; }
+/* 手指要按得到：看得到的圈一樣大，按得到的範圍放到 50 px。上下拖一定要按在這裡面，按在外面是捲頁 */
+@media (pointer: coarse) { .sim-handle::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; } }
+.sim-handle-tip {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  white-space: nowrap; font-weight: 700; font-size: 11.5px; line-height: 1.2;
+  padding: 4px 8px; border-radius: 7px; color: var(--text);
+  background: var(--panel-solid); border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+/* 靠近畫布邊緣時貼齊那一側（sim-apparatus 的 handle.place 判斷），不要被畫布邊界裁掉 */
+.sim-handle-tip.at-end { left: auto; right: -8px; transform: none; }
+.sim-handle-tip.at-start { left: -8px; transform: none; }
+.sim-handle:hover .sim-handle-tip, .sim-handle.is-near .sim-handle-tip, .sim-handle:focus-visible .sim-handle-tip, .sim-handle.is-dragging .sim-handle-tip { opacity: 1; }
+.sim-handle-hint {
+  position: absolute; left: 18px; bottom: 14px; pointer-events: none;
+  font-weight: 700; font-size: 11.5px; line-height: 1; color: var(--text-dim);
+  padding: 6px 10px 6px 26px; border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-solid) 86%, transparent);
+  border: 1px solid var(--border);
+  transition: opacity .3s;
+  animation: sim-hint-out .5s ease-in 5s forwards;     /* 看過就好，五秒後自己淡掉，不一直壓在畫面上 */
+}
+@keyframes sim-hint-out { to { opacity: 0; visibility: hidden; } }
+.sim-handle-hint::before {
+  content: ""; position: absolute; left: 9px; top: 50%; width: 10px; height: 10px; margin-top: -7px;
+  border-radius: 50%; border: 2px solid var(--accent);
+}
+.sim-handles.was-used .sim-handle-hint { opacity: 0; }
+@keyframes sim-handle-pulse { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sim-handle::after { animation: none; } }
+@media print { .sim-handles { display: none; } }
+
+/* 結果圖：預測作答前先模糊（sim-insight.js 的 veilCharts） */
+.sim-charts.is-veiled { position: relative; }
+.sim-charts.is-veiled > .sim-chart { filter: blur(7px) saturate(0.5); opacity: 0.5; pointer-events: none; user-select: none; }
+.sim-charts-veil {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 16px; text-align: center;
+}
+.sim-charts-veil p {
+  margin: 0; max-width: 34em; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px;
+  background: color-mix(in srgb, var(--panel-solid) 90%, transparent); color: var(--text); font-size: 14px; font-weight: 700; line-height: 1.6;
+}
+.sim-charts-veil .sim-charts-reveal { flex: none; align-self: center; }
+body.stage-only .sim-charts-veil, body.demo-mode .sim-charts-veil { display: none; }
+body.stage-only .sim-charts.is-veiled > .sim-chart, body.demo-mode .sim-charts.is-veiled > .sim-chart { filter: none; opacity: 1; pointer-events: auto; }
+
+/* 教師演示版：圖表放大到主畫面（app.js 的 toggleStageChart，快捷鍵 G） */
+body.stage-only .stage-chart-overlay {
+  position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel-solid);
+}
+body.stage-only .stage-chart-overlay > .sim-charts {
+  flex: 1 1 auto; min-height: 0; margin: 0; display: grid; gap: 10px; align-content: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+}
+body.stage-only .stage-chart-overlay .sim-chart { padding: 10px 12px; }
+body.stage-only .stage-chart-overlay .chart-title { font-size: 16px; margin-bottom: 4px; }
+.stage-chart-back {
+  flex: none; align-self: flex-end; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--tint-1); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.stage-chart-back:hover { border-color: var(--accent); }
+.stage-chart-back:focus-visible, .sim-charts-reveal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stage-chart[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+body.stage-only .stage-chart-overlay .sim-chart .cap { display: block !important; font-size: 13px; }
+
+/* ---------------------------------------------------------------------------
+   實驗記錄表（sim-record.js）：記一行／點列還原參數／CSV
+   接在結果圖後面；教師演示版與演示模式本來就只留實驗台，不會出現
+   --------------------------------------------------------------------------- */
+.lab-sim > .sim-record { order: 5; }
+@container lab (max-width: 759px) { .lab-sim > .sim-record { order: 6; } }
+.sim-record { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-solid, var(--panel)); }
+.sim-record-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sim-record-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sim-record-btn { min-height: 32px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--tint-1); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.sim-record-btn:hover:not(:disabled) { border-color: var(--accent); }
+.sim-record-btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }   /* 深色主題的主色是亮綠，白字只有 1.9:1；跟其他主色按鈕一樣用 --on-accent */
+.sim-record-btn:disabled { opacity: 0.45; cursor: default; }
+.sim-record-btn:focus-visible, .sim-record-table tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sim-record-hint { margin: 8px 0 0; color: var(--text-dim); font-size: 12px; line-height: 1.6; }
+.sim-record-hint[hidden], .sim-record-table[hidden] { display: none; }
+.sim-record-table { margin-top: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 6px; }
+.sim-record-table table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sim-record-table th, .sim-record-table td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border-soft); }
+.sim-record-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-solid, var(--panel)); color: var(--text-dim); font-size: 11.5px; font-weight: 700; }
+.sim-record-table th:first-child, .sim-record-table td.idx { text-align: center; color: var(--text-faint); width: 2.5em; }
+.sim-record-table .is-param { color: var(--accent); }
+.sim-record-table tbody tr { cursor: pointer; }
+.sim-record-table tbody tr:hover { background: var(--tint-1); }
+.sim-record-table tbody tr:last-child td { border-bottom: 0; }
+@container lab (min-width: 760px) { .lab-sim > .sim-record { margin: 0; } }
+@media print { .sim-record-actions, .sim-record-hint { display: none; } .sim-record-table { max-height: none; overflow: visible; } }
+
 /*
  * bench.css — 實驗台外掛的樣式：立體器材、帶我做一遍、分享
  *
  * 只有打開實驗才用得到，所以不放在 style.css（首頁不必先下載）；
  * 由 app.js 的 ensureEngine() 和引擎一起載入。顏色一律用 style.css 定義的變數。
  */
+
+/* ---------------------------------------------------------------------------
+   因果說明列（2026-10）
+   因果面板以前被塞在右欄讀數卡裡：沒有內距、貼著卡邊，又把右欄拉得比畫布長一大截。
+   現在一律移到實驗台正下方（sim-core 的 arrangeStage），整列橫排成幾張卡。
+   --------------------------------------------------------------------------- */
+.lab-sim > .sim-notes { order: 3; margin: 0 0 12px; padding: 12px 14px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-solid, var(--panel)); }
+.sim-notes > .sim-causality { margin: 0; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.sim-notes > .sim-causality + .sim-causality { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.sim-notes .sim-causality-title { grid-column: 1 / -1; color: var(--text); font-size: 12.5px; font-weight: 800; letter-spacing: 0.4px; }
+.sim-notes .sim-causality-row { align-content: start; grid-template-columns: minmax(0, 1fr) auto; }
+.sim-notes .sim-causality-flow:empty, .sim-notes .sim-causality-flow:not(:empty) { justify-self: end; color: var(--text-dim); }
+.sim-notes .sim-causality-note { font-size: 11.5px; color: var(--text-dim); }
+/* 還留在卡片裡的因果面板（例如教師版沒有搬家）也要有內距，不能貼邊 */
+.sim-readout-panel > .sim-causality, .sim-visual-panel > .sim-causality { margin: 4px 12px 12px; }
+.sim-readout-panel > .sim-derived { margin-left: 10px; margin-right: 10px; }
+@container lab (min-width: 760px) {
+  .lab-sim > .sim-notes { margin: 0; }
+}
+[data-theme="dark"] .lab-sim > .sim-notes { background: var(--panel-solid); border-color: var(--border); }
+.sim-causality-flow.is-empty { display: none; }
+.sim-notes > .sim-procedure-card { margin: 0; padding: 0; border: 0; background: transparent; }
+.sim-notes > * + .sim-procedure-card, .sim-notes > .sim-procedure-card + * { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.sim-notes .sim-procedure-card-title { color: var(--text); font-size: 12.5px; font-weight: 800; margin-bottom: 8px; }
+.sim-notes .sim-steps { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 28px; }
+.sim-notes .sim-step { font-size: 12px; }
+.sim-notes .sim-rule-text { font-size: 11.5px; }
+/* 右欄太長時，量測讀數或因果說明列搬進畫布卡底部（sim-core 的 arrangeStage 依實際高度決定） */
+.sim-visual-panel > .sim-readout-panel { margin: 0; border: 0; border-top: 1px solid var(--border-soft); border-radius: 0; background: transparent; }
+.sim-visual-panel > .sim-readout-panel .sim-readouts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 10px 12px 12px; gap: 8px; }
+.sim-visual-panel > .sim-notes { margin: 0; padding: 12px 14px 14px; border: 0; border-top: 1px solid var(--border-soft); border-radius: 0; background: transparent; }
+
+/* 模擬實測的因果面板與情境預設：同樣不貼邊，收進一張卡 */
+.sim-insight-block:has(> .sim-causality) { padding: 12px 14px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-solid, var(--panel)); }
+.sim-insight-block > .sim-causality { margin-top: 0; }
+.sim-insight-block .sim-causality-title { color: var(--text); font-size: 12.5px; font-weight: 800; }
+/* 因果卡用 flex 換行：卡片數少於一整列時也會撐滿，不會在右邊留一塊空白 */
+.sim-notes > .sim-causality, .sim-insight-block > .sim-causality { display: flex; flex-wrap: wrap; gap: 10px; }
+.sim-notes .sim-causality-title, .sim-insight-block .sim-causality-title { flex: 1 1 100%; }
+.sim-notes .sim-causality-row { flex: 1 1 220px; min-width: 0; }
+.sim-insight-block .sim-causality-row { flex: 1 1 100%; }
 
 /* ===========================================================================
    立體器材（sim-3d.js、lab3d/）
@@ -272,7 +573,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .show-more .lab-sim.is-path > .sim-a11y { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 
 /* 上面一列：四個步驟 */
-.path-bar { position: relative; scroll-margin-top: calc(var(--topbar-h, 65px) + 10px); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.path-bar { position: relative; scroll-margin-top: calc(var(--topbar-h, 65px) + 10px); display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .path-steps ol { display: flex; gap: 2px; margin: 0; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); list-style: none; }
 .path-step { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px 0 10px; white-space: nowrap; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
 .path-step:hover { color: var(--text); }
@@ -283,7 +584,10 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-step.is-done .path-step-n { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 
 /* 工具：量一量、放慢看、記下來、版面 */
-.path-tools { position: relative; }
+.path-tools { position: relative; flex:none; margin-left:auto; white-space:normal; }
+.path-steps{min-width:0;max-width:100%}
+.path-steps ol{flex-wrap:wrap}
+.path-steps ol:has(li:nth-child(4)){row-gap:3px}
 .path-tools > summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: var(--text-dim); font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; }
 .path-tools > summary::-webkit-details-marker { display: none; }
 .path-tools > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -338,6 +642,29 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-verdict { display: grid; gap: 3px; margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--warn, #b26a00) 12%, transparent); color: var(--text); font-size: 14.5px; line-height: 1.7; }
 .path-verdict.is-ok { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .path-verdict strong { font-size: 15.5px; }
+.path-now,.path-pair{font-variant-numeric:tabular-nums}
+.path-now{
+  display:flex;align-items:baseline;justify-content:space-between;gap:6px 10px;
+  flex-wrap:wrap;color:var(--text-dim);font-size:14px;padding:10px 12px;margin:0 0 10px;
+  background:var(--panel-2);border-radius:10px;line-height:1.4;overflow-wrap:anywhere;
+}
+.path-now b{font-size:19px;color:var(--accent)}
+.lab-sim.is-path[data-step="try"] .path-card>.path-now{order:4}
+.path-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:3px 0}
+.path-pair.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.path-pair.three .path-sample{padding:6px}
+.path-range.with-turn{flex-wrap:wrap}
+.path-range.with-turn .path-meter{order:3;flex:1 0 100%}
+.path-sample{
+  display:flex;flex-flow:column;justify-content:space-between;overflow-wrap:anywhere;line-height:1.4;
+  padding:7px 9px;border:1px solid var(--border);background:var(--panel-solid);border-radius:9px;
+}
+.path-sample span,.path-result{font-size:14px;color:var(--text-dim)}
+.path-sample b{font-weight:750;font-size:16px}
+.path-flat{margin:10px 0 0;font-size:14px;color:var(--text-dim)}
+@media(min-width:960px){
+  .lab-sim:not(.no-stick) .path-card>.path-now{display:none}
+}
 
 /* 控制項：先留要動的那一個，其他收在「其他設定」 */
 .is-path .path-side > .sim-transport { display: flex; gap: 10px; margin: 0 0 14px; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -401,12 +728,27 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .lab-sim.is-path > .sim-charts { margin: 0; }
 
 /* 練習：一次一題 */
-.path-count { margin-bottom: 12px; color: var(--text-dim); font-size: 13.5px; font-weight: 700; }
+.path-count { display:flex;flex-wrap:wrap;gap:0 10px;align-items:center;margin-bottom:12px;color:var(--text-dim);font-size:13.5px;font-weight:700; }
+.path-count .path-share-item{font:inherit;margin-inline-start:auto;min-height:40px;padding:5px 3px}
+.path-count .path-dots{flex:1 0 100%;min-width:0}
 .path-index { display: block; outline: none; }
 .path-dots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .path-jump { flex: 1 0 36px; max-width: 62px; position: relative; }
 .path-jump.is-done::after { content: "✓"; position: absolute; top: -4px; right: -3px; color: var(--on-accent); background: var(--btn-primary, var(--accent)); font-size: 11px; width: 16px; line-height: 16px; border-radius: 50%; }
 .path-use[hidden] { display: none; }
+/* 量測題：讀目標後先動器材，再選擇答下一題或略過。 */
+.lab-sim.is-path.is-adjusting .path-card > .path-acts {
+  order: 5; margin: 10px 0 0; padding: 0; border-bottom: 0;
+}
+.lab-sim.is-path.is-adjusting .path-side > .sim-control-deck { order: 3; margin-top: 12px; }
+.lab-sim.is-path.is-adjusting .path-side > .sim-transport { order: 4; margin: 6px 0 0; }
+.lab-sim.is-path.is-adjusting .sim-control-deck:not(.show-rest) .sim-controls > .is-rest { display: none; }
+.lab-sim.is-path.is-adjusting .sim-control-deck:not(.is-many) .path-rest { display: inline-flex; }
+.lab-sim.is-path.is-adjusting .sim-controls > .is-key { order: -3; }
+.path-use .sim-challenge-head { display: none; }
+.path-use .sim-challenge-text { text-wrap: pretty; }
+.path-use .sim-challenge:not(:has(.sim-hint-body:not([hidden]))) .sim-challenge-live { display: inline; }
+.path-use .sim-challenge .sim-hint-btn { margin-inline-start: 8px; }
 .path-use .is-off { display: none; }
 .path-use .practice-list { display: block; }
 .path-use :is(.practice-item, .sim-challenge, .sim-puzzle) { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -454,15 +796,23 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .is-path .path-side { order: 2; }
   .lab-sim.is-path:not([data-step="why"]) .sim-caption { display: none; }
   .lab-sim.is-path[data-step="why"] .sim-visual-panel { position: static; order: 3; }
+  /* Put a shared question in the first viewport even before a scroll.
+     Tasks that rely on the apparatus keep it above the response. */
+  .lab-sim.is-path.is-reading .sim-visual-panel{order:3}
   .lab-sim.is-path > .path-more { order: 9; }
   /* 往下拉參數的時候，實驗台留在畫面上 */
   .is-path .sim-visual-panel { border-radius: 14px; }
   .lab-sim.is-path:not(.is-exam):not(.no-stick):not(.is-reading) .sim-visual-panel { position: sticky; top: var(--topbar-h, 65px); z-index: 6; }
-  .is-path .sim-visual-panel .sim-readouts { flex-wrap: nowrap; gap: 20px; padding: 6px 12px 9px; overflow-x: auto; scrollbar-width: none; }
-  .is-path .sim-readouts .readout { flex: none; }
+  .is-path .sim-visual-panel .sim-readouts {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(94px,100%),1fr));
+    gap:5px 12px;padding:6px 12px 9px;
+  }
+  .is-path .sim-readouts .readout { justify-content:flex-end; }
+  .is-path .sim-readouts .readout-label { text-wrap:balance; }
+  .is-path .sim-readouts .readout-value { text-wrap:pretty; }
   .is-path .sim-readouts .readout-value { font-size: 16px; }
   .is-path .sim-readouts .readout.is-key .readout-value { font-size: 20px; }
-  .path-steps { flex: 1; }
+  .path-steps { flex:1 1 max-content; }
   .path-steps ol { justify-content: space-between; padding: 3px; }
   .path-steps li { flex: 1; }
   .path-step { justify-content: center; width: 100%; min-height: 44px; padding: 0 4px; gap: 5px; font-size: 14px; }
@@ -483,7 +833,37 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 /* 觀察題排在右欄最上面：和步驟卡同一個樣子，不另外蓋一層 */
 .path-side > .sim-observe-backdrop { order: 0; position: static; inset: auto; z-index: auto; display: block; padding: 0; background: none; backdrop-filter: none; pointer-events: auto; }
 .path-side > .sim-observe-backdrop .sim-observe-card { width: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.path-side:has(> .sim-observe-backdrop) > :not(.sim-observe-backdrop) { display: none; }
+.path-side > .sim-observe-backdrop { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); scroll-margin-block: 86px 16px; }
+.path-side > .sim-observe-note {
+  order: 6; min-width: 0; margin-top: 12px; color: var(--text);
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel-solid));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border-soft));
+  border-radius: 12px;
+}
+.sim-observe-note summary {
+  display: grid; grid-template-columns: minmax(0,1fr) 16px; gap: 3px 8px;
+  min-height: 48px; padding: 10px 13px; align-items: center;
+  cursor: pointer; list-style: none; line-height: 1.42; font-size: .93rem; text-wrap: pretty;
+}
+.sim-observe-note summary::-webkit-details-marker { display: none; }
+.sim-observe-note summary span { font-size: .8rem; color: var(--accent); font-weight: 750; }
+.sim-observe-note summary b { grid-column: 1; }
+.sim-observe-note summary::after {
+  content: ""; grid-column: 2; grid-row: 1 / span 2; width: 8px; height: 8px;
+  color: var(--accent); border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.sim-observe-note[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.path-side > .sim-observe-note .sim-observe-card {
+  width: 100%; max-height: none; padding: 0 12px 8px; border: 0; background: none;
+  box-shadow: none; animation: none; overflow: visible;
+}
+.path-side .sim-observe-card :is(.sim-observe-choice,.sim-observe-skip,.sim-observe-continue) {
+  min-height: 44px; line-height: 1.5; font-size: .92rem;
+}
+.path-side .sim-observe-result { scroll-margin-block: 76px 12px; font-size: .9rem; }
+.sim-observe-card .sim-observe-skip[hidden] { display: none; }
+.path-side .sim-observe-skip { color: var(--text-dim); text-underline-offset: 3px; }
 
 /* 實驗頁的頂欄與標題：只留找得到路的東西 */
 .app:has(#exp-view.is-path:not([style*="none"])) .topbar :is(a[href="duo/"], a[href="lab.html"]) { display: none; }
@@ -511,6 +891,9 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .path-tools > summary { padding: 0 6px; }
   .path-tools-box { width: calc(100vw - 24px); }
 }
+.path-bar .path-tools-box{max-width:calc(100vw - 32px);max-height:min(70dvh,610px);overflow:auto}
+.path-tools summary{white-space:nowrap}
+.path-step-name{line-height:1.3}
 
 /* 教師演示的講解節點。列高由 fitMain 和畫布共用，圖表與考題接手時騰出整個畫面。 */
 #stage-moments[aria-expanded="true"] {
@@ -529,7 +912,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   font: inherit; font-size: clamp(15px,1.12vw,21px); line-height: 1.3; font-weight: 700; font-variant-numeric: tabular-nums;
   background: var(--panel-solid); color: var(--text); cursor: pointer; overflow-wrap: anywhere;
 }
-.moment-index { font-family: var(--font-mono); font-weight: 600; font-size: 0.8em; color: var(--accent); }
+.moment-index { flex:none; white-space:nowrap; font-family: var(--font-mono); font-weight: 600; font-size: 0.8em; color: var(--accent); }
 .moment-jump:hover { color: var(--accent); border-color: var(--accent); }
 .moment-jump:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .moment-jump[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -707,3 +1090,409 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
 .path-card > .path-explore-entry::after { content: "  ⟶"; }
 .path-mission,.guide-handoff a.guide-link{color:var(--accent);display:inline-flex;align-items:center;min-height:42px;text-underline-offset:4px}
 .guide-handoff a.guide-link{padding-inline:5px;font-size:14px}
+.lesson-model{display:inline-flex;min-height:40px;min-width:44px;align-items:center;justify-content:center;font-weight:750;color:var(--accent);text-decoration:none;background:var(--panel-solid);border:1px solid var(--border);border-radius:10px;font-size:.91rem}
+.lesson-model:hover{border-color:var(--accent)}
+@media(max-width:450px){.lesson-model{min-height:44px}.lesson-tools:has(.lesson-go) .lesson-model{display:none}}
+/* Preserve the entire plotted area. Hints have a place outside the axes. */
+.is-path .sim-handle-hint,body.stage-only .sim-handle-hint,.path-grip-hint,.path-orbit-hint{display:none}
+@media(min-width:810px){
+  .lab-sim.is-path.is-3d:not(.is-reading,.is-exam) .path-orbit-hint,
+  .lab-sim.is-path:not(.is-3d,.is-reading,.is-exam):has(.sim-handle:not([hidden])) .path-grip-hint{display:flex;align-items:center;gap:9px;margin-left:auto;font-weight:600;color:var(--text-dim);font-size:.85rem}
+  .path-grip-hint:before{content:"";width:11px;height:11px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent)}
+}
+.path-card>.path-shortcuts{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;order:8;margin-top:12px;padding-top:9px;border-top:1px solid var(--border-soft)}
+.path-shortcuts .path-link{border-radius:11px;min-height:41px;font-size:.91rem;padding:5px 11px;line-height:1.42;display:inline-flex;gap:6px;align-items:center;justify-content:center;background:var(--panel-2);color:var(--text);border:1px solid var(--border-soft);text-decoration:none;flex:1}
+.path-shortcuts .path-link:hover{border-color:var(--accent)}
+.path-shortcuts .path-mission{background:color-mix(in srgb,var(--accent) 8%,var(--panel-solid));color:var(--accent)}
+.path-shortcuts .path-link{min-width:0;text-align:center;line-height:1.3;text-wrap:balance}
+.path-shortcuts .path-mission{flex-direction:column;gap:2px;min-height:52px}
+.path-shortcuts .path-mission small{font-size:.78rem;color:var(--text-dim);font-weight:600}
+.path-shortcuts .path-mission.has-proof{color:var(--ok);border-color:var(--ok)}
+.path-shortcuts .path-explore-entry:after{content:"→"}
+.is-path .path-step,.is-path .path-choices,.is-path .path-choice{letter-spacing:.012em}
+.path-choice{display:flex;gap:10px;align-items:center;line-height:1.5}
+.path-choice:before{content:"";border-radius:50%;width:16px;height:16px;flex:none;border:1.6px solid color-mix(in srgb,var(--text-dim) 58%,transparent)}
+.path-choice.is-on:before{border:4px solid var(--accent);background:var(--panel-solid)}
+.is-path .sim-readouts{font-variant-numeric:tabular-nums}
+.is-path .sim-readouts .readout-value{line-height:1.5;font-weight:700}
+.is-path .sim-readouts .readout-label{font-size:.85rem;font-weight:580}
+.is-path .sim-canvas-wrap:not(.is-3d)>.sim-canvas{border-radius:10px}
+.is-path .path-side,.is-path .sim-visual-panel{box-shadow:0 5px 16px #091d2f08}
+@media(min-width:1000px){
+  .lab-sim.is-path .sim-visual-panel.rail-readings{display:grid;grid-template-columns:minmax(0,1fr) minmax(142px,21%);align-items:center;align-content:start}
+  .is-path .rail-readings>:not(.sim-canvas-wrap,.sim-readout-panel){grid-column:1/-1;min-width:0}
+  .is-path .rail-readings .sim-canvas-wrap{grid-column:1;min-width:0;align-self:center}
+  .is-path .rail-readings .sim-readout-panel{grid-column:2;grid-row:auto;align-self:stretch;display:flex;min-width:0;align-items:center;background:color-mix(in srgb,var(--panel-solid),var(--bg) 54%);border-left:1px solid var(--border-soft)}
+  .is-path .rail-readings .sim-readout-panel .sim-readouts{border:0;display:flex;flex-direction:column;padding:8px 14px;gap:0;width:100%}
+  .is-path .rail-readings .sim-readout-panel .readout{width:100%;padding:11px 0;box-shadow:none;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+  .is-path .rail-readings .sim-readout-panel .readout:not(.is-key){border-top:1px solid var(--border)}
+}
+@media(max-width:580px){
+  .path-choice{gap:6px;justify-content:center}
+  .is-long .path-choice{justify-content:flex-start}
+  .path-choice:before{width:13px;height:13px}
+  .path-choice.is-on:before{border-width:3px}
+  .path-shortcuts .path-link{min-height:44px;padding:4px 7px}
+  .path-card>.path-shortcuts{gap:7px}
+  .path-side .path-title{font-size:1.06rem;line-height:1.5}
+}
+
+/* Same-state 3D in the lessons, projection desk and embedded challenges. */
+.board-bar{gap:6px 9px}
+.board-bar .view3d-note:empty,.board-bar [hidden],.sim-canvas-wrap .board-volume[hidden]{display:none}
+.board-bar .view3d-cams{gap:5px}
+.board-bar .view3d-cams button,.board-bar .view3d-parts{font-size:.83rem;min-width:34px;min-height:35px;padding:4px 10px}
+.board-bar .view3d-parts[aria-pressed=true],.board-bar .view3d-cams button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--tint-2)}
+.board-bar [aria-busy=true]{cursor:progress}
+.sim-canvas-wrap .board-volume{display:block;position:absolute;inset:6px 9px 10px;border-radius:14px;
+  --dim:#d1e1e8;--sea:#95eddb;color:#f4fffd;border:1px solid #466071;overflow:hidden;z-index:1}
+.board-volume .viewport{position:absolute;inset:0;aspect-ratio:auto}
+.board-volume .volume-top,.board-volume .volume-instruction,.board-volume .camera-feedback{
+  position:absolute;overflow:hidden;width:1px;height:1px;padding:0;margin:0;clip-path:inset(50%);white-space:nowrap}
+.board-volume .volume-top .camera-tools{display:none}
+.board-volume [hidden]{display:none}
+.board-bar .view3d-seg button{min-height:33px;font-size:.87rem}
+@media(max-width:900px){
+ .board-bar{padding:7px 7px 1px;gap:5px 8px}
+ .board-bar .view3d-cams{flex-wrap:nowrap;gap:4px}
+ .board-bar .view3d-parts,.board-bar .view3d-cams button{min-width:36px;font-size:.82rem;min-height:39px;padding:4px 7px}
+ .board-bar .view3d-parts{margin:0;order:-1}
+ .board-bar .view3d-seg{order:-2}
+ .board-bar .view3d-seg button{padding:0 10px;min-height:34px}
+ .sim-canvas-wrap .board-volume{inset:5px}
+}
+@media(max-width:620px){
+ .board-bar{flex-wrap:wrap;overflow:visible}
+ .board-bar .view3d-cams{order:1;flex:1 0 100%;justify-content:space-between}
+ .board-bar .view3d-cams button{flex:1;padding:3px 4px;min-width:28px}
+ .board-bar .view3d-cams button[data-action^="zoom"]{flex:0 0 36px}
+ .board-volume .instrument-mark{font-size:.8rem;padding:4px 6px}
+}
+@media print{.board-volume{display:none!important}}
+
+.lab-sim.is-path .path-orbit-hint::before{content:"↻";font-size:1.32em;color:var(--accent)}
+@media print{.sim-canvas-wrap .board-volume,.path-orbit-hint{display:none!important}}
+@media (pointer:coarse){
+ .board-bar .view3d-cams button,.board-bar .view3d-parts,.board-bar .view3d-seg button{min-height:42px}
+ .board-bar .view3d-cams button[data-action^=zoom]{flex-basis:42px}
+}
+
+/* Keep the parts legible over the instrument, including portrait cutaways. */
+.lab3d-leaders {position:absolute;inset:0;pointer-events:none;overflow:hidden;transition:opacity .35s}
+.lab3d-leader {position:absolute;top:0;left:0;transform-origin:0 0;height:1px;background:linear-gradient(to right,transparent 4px,var(--lab-ink) 4px);opacity:.83}
+.lab3d-leader:before {content:"";position:absolute;top:-3.5px;left:-4px;width:8px;height:8px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--lab-ink);box-shadow:0 0 0 1px var(--lab-pill)}
+.lab3d.is-night {background:radial-gradient(110% 85% at 48% 38%,#334a60,#192b3c 53%,#0d1926);--lab-dim:#d5e3ee}
+.lab3d .lab3d-hero {border:1px solid var(--lab-edge);background:var(--lab-pill);max-width:62%}
+.lab3d-hero b {font-weight:720;line-height:1.16;font-variant-numeric:tabular-nums}
+.lab3d .lab3d-tag {box-shadow:0 1px 5px #0914271f;max-width:calc(100% - 12px)}
+@container (max-width:510px) {
+  .lab3d .lab3d-tip {display:none}
+  .lab3d .lab3d-hero {top:8px;right:8px;padding:4px 9px;border-radius:9px}
+  .lab3d .lab3d-hero b {font-size:clamp(19px,6cqw,25px)}
+  .lab3d .lab3d-hero-k {font-size:12px;line-height:1.4}
+  .lab3d .lab3d-tag {font-size:12px;line-height:1.3;padding:3px 6px}
+  .lab3d .lab3d-tag.is-vec {font-size:15px}
+}
+
+/* A real time stamp is latched only as the pendulum crosses its centre. */
+.gate-log {padding:10px 14px 12px;border-top:1px solid var(--border-soft);color:var(--text);font-size:14px}
+.gate-log-head {display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.gate-log-head strong {display:flex;align-items:center;gap:8px}
+.gate-log-head strong:before {content:"";width:10px;height:14px;border:3px solid var(--accent);border-top:none;border-radius:2px}
+.gate-log-head .sim-command {flex:0 1 auto;min-height:40px;padding:6px 13px;font-size:14px;color:var(--accent);font-weight:650;border-color:color-mix(in srgb,var(--accent) 55%,var(--border));white-space:normal}
+.gate-log p {font-size:13px;line-height:1.55;color:var(--text-dim);margin:6px 0 0}
+.gate-stamps:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.gate-stamps button {display:grid;align-content:center;gap:4px;padding:6px 2px;min-height:58px;text-align:center;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:13px;font-variant-numeric:tabular-nums}
+.gate-stamps button:disabled {color:var(--text-faint);border-style:dashed}
+.gate-stamps button[aria-pressed="true"] {background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px}
+.gate-stamps b {font-size:clamp(12px,3.6vw,16px)}
+.stage-only .gate-log,.is-exam .gate-log,[data-embed-lab] .gate-log {display:none}
+@media print {.gate-log {display:none}}
+
+.is-path:is([data-step="guess"],[data-step="use"]) .gate-log{display:none}
+.is-path .sim-visual-panel:has(.gate-stamps:not([hidden])){position:static!important}
+@media(min-width:1000px){
+  .is-path:is([data-step="try"],[data-step="why"]) .gate-log:has(.gate-stamps[hidden]){display:flex;align-items:center;gap:14px}
+  .is-path:not([data-step="guess"]) .gate-log:has(.gate-stamps[hidden]) .gate-log-head{display:contents}
+  .is-path:not([data-step="guess"]) .gate-log:has(.gate-stamps[hidden]) .sim-command{order:1;margin-left:auto}
+  .is-path:not([data-step="guess"]) .gate-log:has(.gate-stamps[hidden]) p{margin:0}
+}
+
+/* 082 單擺量測。控制項、實測圖和記錄表共用同一批數據。 */
+.pendulum-fit { grid-column:1 / -1; margin-top:8px; }
+.pendulum-fit,.pendulum-plot { min-width:0; color:var(--text); font-size:.875rem; line-height:1.55; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.pendulum-fit p,.pendulum-plot p { margin:0; }
+.pendulum-fit .pendulum-prompt { margin-bottom:8px; font-weight:650; text-wrap:pretty; }
+.pendulum-fit .btn-row > button { flex:1 1 auto; min-width:0; min-height:44px; padding:8px 10px; border-radius:10px; font-size:inherit; white-space:normal; }
+.pendulum-fit .btn-row > .btn-primary { flex-grow:2; }
+.pendulum-fit .btn-row > button[aria-disabled="true"], .pendulum-ledger .sim-record-btn[aria-disabled="true"] {
+  color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,transparent); border-color:var(--border-soft); cursor:default; box-shadow:none;
+}
+.pendulum-fit :is(button,summary):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.pendulum-fit .pendulum-warning { margin-top:7px; color:var(--warn); }
+.pendulum-plot { margin-top:9px; border:1px solid var(--border); border-radius:10px; background:color-mix(in srgb,var(--bg) 52%,var(--panel-solid)); }
+.pendulum-plot > summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; min-height:44px; padding:7px 11px; font-weight:650; cursor:pointer; list-style:none; }
+.pendulum-plot > summary::-webkit-details-marker { display:none; }
+.pendulum-plot > summary::before { content:""; width:7px; height:7px; margin:-3px 4px 0 1px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.pendulum-plot[open] > summary::before { margin-top:3px; transform:rotate(225deg); }
+.pendulum-plot > summary strong { margin-left:auto; color:var(--accent); font-weight:750; }
+.pendulum-legend { display:flex; gap:3px 16px; flex-wrap:wrap; padding:0 12px; font-size:.8125rem; color:var(--text-dim); }
+.pendulum-legend span { display:inline-flex; align-items:center; gap:6px; }
+.pendulum-legend span::before { content:""; width:12px; height:12px; border:2px solid var(--warn); border-radius:50%; }
+.pendulum-legend span + span::before { width:9px; height:9px; border:0; background:var(--accent-2); }
+.pendulum-plot .sim-charts { display:block; margin:0; }
+.pendulum-plot .sim-charts > .sim-chart { padding:0 5px; background:none; border:0; box-shadow:none; }
+.pendulum-plot .sim-chart .sim-canvas { border:0; box-shadow:none; }
+.pendulum-plot .sim-chart :is(.cap,.chart-title) { display:none; }
+.pendulum-plot .pendulum-time,.pendulum-plot .pendulum-reason { color:var(--text-dim); font-size:.8125rem; line-height:1.6; padding:0 12px 9px; text-wrap:pretty; }
+.pendulum-plot .pendulum-math { padding:9px 12px; margin-bottom:9px; border-block:1px solid var(--border-soft); background:var(--panel-solid); }
+.pendulum-math p:last-child { font-weight:750; color:var(--accent); }
+.pendulum-ledger { container:pendulum-table / inline-size; }
+.pendulum-ledger .sim-record-head { flex-wrap:wrap; align-items:center; }
+.pendulum-ledger .sim-record-head .sim-panel-hint { flex:1; white-space:nowrap; }
+.pendulum-ledger .pendulum-return { color:var(--accent); }
+.pendulum-ledger .sim-record-btn { min-height:44px; padding-inline:10px; font-size:.875rem; }
+.pendulum-ledger .sim-record-hint,.pendulum-ledger .sim-record-table :is(th,td) { font-size:.8125rem; }
+.pendulum-ledger .sim-record-table :is(th,td) { padding:7px 5px; }
+.pendulum-ledger .sim-record-table td { min-width:3.6em; height:44px; }
+.pendulum-ledger .sim-record-table td.idx { min-width:1.9em; color:var(--text-dim); }
+.pendulum-ledger .sim-record-table .pendulum-replaced :is(td,td.is-param) { color:var(--text-dim); }
+.pendulum-ledger .sim-record-table .pendulum-replaced .idx { text-decoration:line-through; }
+.pendulum-ledger.is-paused :is(.sim-record-actions,.sim-record-hint,.sim-record-table),
+.pendulum-ledger .sim-record-btn[hidden],.pendulum-fit[hidden],.pendulum-fit [hidden],.pendulum-plot [hidden] { display:none; }
+@container pendulum-table (max-width:34rem) {
+  /* 窄螢幕把次要欄位排在同一筆下方，滑動表格時仍能對齊欄名。 */
+  .pendulum-ledger .sim-record-table :is(table,thead,tbody) { display:block; }
+  .pendulum-ledger .sim-record-table thead { position:sticky; top:0; z-index:1; background:var(--panel-solid); }
+  .pendulum-ledger .sim-record-table tr { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:center; border-bottom:1px solid var(--border); }
+  .pendulum-ledger .sim-record-table tr > :is(th,td,td.idx) {
+    position:static; grid-column:span 3; min-width:0; width:auto; height:auto; padding:7px 1px;
+    white-space:normal; overflow-wrap:anywhere; text-align:center; border:0;
+  }
+  .pendulum-ledger .sim-record-table tr > :first-child:is(th,td.idx) { grid-column:span 1; }
+  .pendulum-ledger .sim-record-table tr > :is(th,td):nth-child(5) { grid-column:span 2; }
+  .pendulum-ledger .sim-record-table tr > th:nth-child(n+6) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(n+6) { padding:0 1px 7px; color:var(--text-dim); }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(n+6)::before { content:attr(data-label) " "; }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(6) { grid-column:span 5; }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(6)::after { content:" s"; }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(7) { grid-column:span 4; }
+}
+@container lab (min-width:760px) {
+  .lab-sim.is-path > .pendulum-plot summary { font-size:1rem; padding-inline:16px; }
+  .lab-sim.is-path > .pendulum-plot summary strong { font-size:1.2rem; }
+  .lab-sim.is-path > .pendulum-plot :is(.pendulum-math:not([hidden]),.pendulum-time) { display:flex; align-items:baseline; gap:4px 24px; flex-wrap:wrap; }
+  .lab-sim.is-path > .pendulum-plot :is(.pendulum-legend,.pendulum-time,.pendulum-reason,.pendulum-math) { padding-inline:16px; font-size:.9375rem; }
+  .lab-sim.is-path > .pendulum-plot .pendulum-math p:last-child { font-size:1.125rem; }
+}
+.pendulum-ledger .pendulum-result { margin:10px 0 0; color:var(--accent); font-weight:750; font-size:.9375rem; font-variant-numeric:tabular-nums; }
+@container lab (max-width:759px) {
+  /* 圖展開後停止固定上方實驗台，窄螢幕才能同時看到座標軸、量測點和斜率。 */
+  .lab-sim.is-path[data-step="try"]:has(.pendulum-fit .pendulum-plot[open]) .sim-visual-panel { position:static; }
+}
+@container pendulum-table (max-width:18.5rem) {
+  .pendulum-ledger .sim-record-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pendulum-ledger .sim-record-actions > button:last-child { grid-column:1 / -1; }
+  .pendulum-ledger .sim-record-actions > button { padding-inline:4px; white-space:normal; }
+}
+@container pendulum-table (max-width:15rem) {
+  .pendulum-ledger .sim-record-table { max-height:min(25rem,65vh); }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(6) { grid-column:span 12; }
+  .pendulum-ledger .sim-record-table tr > td:nth-child(n+7) { grid-column:span 6; }
+}
+
+/* On phones, prioritize changing the quantity named in the question.
+   The scale, the image and the primary control keep their native sizes. */
+.view3d-bar button.view3d-menu{display:none}
+@container lab (max-width:759px) {
+  .lab-sim.is-path.direct-try:not(.is-touring,.is-exam,.is-exploring) .path-side{display:contents}
+  .lab-sim.direct-try .path-card>.path-title{
+    order:0;line-height:1.45;margin:0 3px;font-size:1.01rem;
+    padding-inline-start:10px;border-inline-start:3px solid var(--accent);text-wrap:balance
+  }
+  .lab-sim.direct-try .path-interval{display:none}
+  .lab-sim.is-path.direct-try .path-side>.sim-control-deck{
+    order:2;padding:10px 13px 3px;border:1px solid var(--border-soft);border-radius:14px;background:var(--panel-solid)
+  }
+  .lab-sim.is-path.direct-try .sim-stage>.gate-log{
+    order:7;border:1px solid var(--border);border-radius:14px;background:var(--panel-solid)
+  }
+  .lab-sim.is-path.direct-try:has(.readout.is-key) .path-card>.path-now{display:none}
+  .lab-sim.is-path.direct-try .path-card>.path-range{order:3;margin:0}
+  .lab-sim.is-path.direct-try .path-side>.sim-transport{order:4;margin:0}
+  .lab-sim.is-path.direct-try .path-card>.path-out:empty{display:none}
+  .lab-sim.is-path.direct-try .path-card>.path-acts,.lab-sim.direct-try .path-shortcuts{margin-top:0}
+  .lab-sim.is-path .view3d-bar{flex-wrap:wrap;align-items:center;padding:6px 7px 0;gap:5px 6px}
+  .lab-sim.is-path .view3d-seg{order:-2}
+  .lab-sim.is-path .view3d-seg button{font-size:.85rem;padding-inline:9px;min-height:34px}
+  .lab-sim.is-path .view3d-bar:has(.view3d-cams:not([hidden])) button.view3d-menu{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:41px;
+    order:-1;margin-left:auto;font-size:.86rem;padding-inline:10px
+  }
+  .lab-sim.is-path .view3d-menu:after{content:"";width:6px;height:6px;transform:translateY(-2px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+  .lab-sim.is-path .view3d-menu[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+  .lab-sim.is-path .view3d-parts{order:0;margin-left:0;font-size:.84rem;padding-inline:8px;min-height:41px}
+  .lab-sim.is-path .view3d-bar:not(.show-views) .view3d-cams{display:none}
+  .lab-sim.is-path .view3d-bar.show-views .view3d-cams{order:2;flex:1 0 100%;gap:5px;flex-wrap:wrap}
+  .lab-sim.is-path .view3d-bar.show-views .view3d-cams button{min-height:42px;min-width:38px;flex:auto}
+  .lab-sim.is-path .sim-visual-panel:has(.show-views .view3d-cams:not([hidden])){position:static!important}
+}
+
+/* Additional readings stay live while collapsed. */
+.path-readings{display:none}
+.sim-controls input[type=range]{margin-inline:0}
+@container lab (max-width:759px) {
+  .lab-sim.is-path.direct-try .sim-controls>.is-key{order:-3}
+  .lab-sim.direct-try .path-card>.path-text{order:0;margin:-3px 3px 0;font-size:.96rem;line-height:1.5}
+  .lab-sim.direct-try .sim-stage>.sim-magnifier{order:3;background:var(--panel-solid);margin:0}
+  .direct-try .sim-readouts>.readout.is-key{order:-2}
+  .lab-sim.is-path.direct-try .sim-readouts:has(>.readout.is-key)>.path-readings{
+    display:inline-flex;order:-1;align-items:center;justify-content:center;gap:7px;
+    min-height:42px;border:1px solid var(--border);border-radius:10px;
+    font:inherit;font-size:.88rem;color:var(--accent);background:var(--panel-solid);cursor:pointer
+  }
+  .path-readings:after{content:"";width:6px;height:6px;transform:translateY(-2px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+  .path-readings[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+  .lab-sim.is-path.direct-try .sim-readouts:has(>.readout.is-key):has(.path-readings):not(.all-readings){
+    grid-template-columns:minmax(0,1fr) minmax(92px,auto);padding:4px 10px 6px;align-items:center;gap:5px 8px
+  }
+  .direct-try .sim-readouts:not(.all-readings):has(.path-readings):has(>.readout.is-key)>.readout:not(.is-key){display:none}
+  .lab-sim.is-path.direct-try .sim-readouts:not(.all-readings)>.readout.is-key{
+    flex-direction:row;justify-content:flex-start;flex-wrap:wrap;align-items:baseline;gap:1px 10px;padding-block:0
+  }
+  .direct-try .sim-readouts:not(.all-readings)>.readout.is-key .readout-label{order:-1}
+  .lab-sim.direct-try .sim-visual-panel:has(.all-readings){position:static!important}
+}
+
+@container lab (max-width:759px){
+  .lab-sim.is-path.direct-try .sim-controls>.path-first{order:-4}
+  .lab-sim.is-path.direct-try .path-side>.sim-transport.path-first{order:2}
+  .lab-sim.is-path.direct-try .sim-transport.path-first+.sim-control-deck{order:3}
+}
+@media(max-width:460px) and (max-height:845px){
+  .main:has(#exp-view.is-path .direct-try){padding-top:6px}
+  #exp-view.is-path:has(.direct-try) .exp-crumb{display:none}
+  #exp-view.is-path:has(.direct-try) .exp-header{margin-bottom:4px}
+  .lab-sim.is-path.direct-try,.lab-sim.is-path.direct-try>.sim-stage{gap:7px}
+}
+@media(max-width:420px) and (max-height:700px){
+  .main:has(#exp-view.is-path .direct-try){padding-top:0}
+  .lab-sim.is-path.direct-try .sim-visual-panel .sim-readouts{padding-block:3px 5px}
+  .lab-sim.is-path.direct-try .sim-readouts .readout{padding-block:0}
+  .lab-sim.is-path.direct-try .path-side>.sim-control-deck{padding-top:6px}
+}
+
+/* A selected node already has one explanation and one question. Hide
+   unrelated prediction prompts until the teacher returns to live controls. */
+body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moments:not([hidden]) .moment-jump[aria-pressed="true"])
+  .stage-side .stage-pane > :is(.sim-insight-block:has(.sim-presets),.sim-demo-tip,.sim-predict),
+body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moments:not([hidden]) .moment-jump[aria-pressed="true"])
+  .stage-side .sim-controls > .instrument-guide,
+body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big) .sim-visual-panel:has(.moments:not([hidden]) .moment-jump[aria-pressed="true"])
+  :is(.sim-caption,.lab3d-cap) {display:none}
+.moments .moments-note:has(.moment-flip){
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;
+  margin-top:7px;text-wrap:pretty
+}
+.moment-copy{grid-column:2}
+.moment-copy:first-child{grid-column:1/3}
+.moment-flip{
+  grid-column:3;min-width:62px;min-height:38px;align-self:center;padding:4px 10px;
+  background:var(--panel-solid);color:var(--accent);border:1px solid var(--border);border-radius:10px;
+  font:inherit;font-weight:700;font-size:clamp(14px,1.05vw,18px);line-height:1.3;white-space:nowrap;cursor:pointer
+}
+.moment-flip:hover{background:var(--hover);border-color:currentColor}
+@media(pointer:coarse){.moment-flip{min-height:44px}}
+@media(min-width:901px) and (orientation:landscape){
+  .moments:not(.is-guided) .moments-row{flex-wrap:nowrap}
+  .moments:not(.is-guided) .moments-steps{
+    flex:1 1 0%;flex-wrap:nowrap;overflow-x:auto;
+    padding:5px;margin:-5px;overscroll-behavior-x:contain;scrollbar-width:thin
+  }
+  .moments .moment-jump{flex:0 1 auto;min-width:68px;padding-inline:9px;gap:5px}
+  .moments .moment-jump > span:last-child{min-width:0;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+  .moments .lesson-model{padding-inline:8px;white-space:nowrap}
+  .moments-title{max-width:11vw}
+}
+@media(min-width:721px) and (max-width:1500px){
+  .moments:not(.is-guided) .moments-title{display:none}
+  body.stage-only .stage-bar{gap:6px}
+  body.stage-only .stage-btn{padding-inline:9px}
+}
+@media(min-width:721px) and (max-width:1260px){
+  body.stage-only :is(#stage-full,#stage-chart,#stage-theme,.stage-exit) span{display:none}
+}
+@media(min-width:721px) and (max-width:1020px){
+  body.stage-only :is(#stage-tour,#stage-share,#stage-exam) span{display:none}
+}
+@media(max-width:720px){
+  .moments .moments-note:has(.moment-flip){grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
+  .moments-note .moment-copy{grid-column:1}
+  .moments-note .moment-flip{grid-column:2;grid-row:1/-1}
+  .moments-note .moment-reading + .moment-copy{grid-row:2;grid-column:1/-1}
+}
+.stage-btn > small{display:none}
+@media(max-width:510px){
+  body.stage-only .stage-btn:has(small) > span{display:none!important}
+  .stage-btn > small{display:block;font:inherit}
+  body.stage-only .stage-btn{font-size:11px;min-width:32px}
+  body.stage-only .stage-picker{flex-basis:calc(100% - 129px)}
+  body.stage-only .stage-bar{gap:5px 3px}
+  :lang(ja) .stage-btn{letter-spacing:0}
+}
+
+/* Five or six instruments frequently share the dock (e.g. photoelectric
+   current). Fit whole rows without shrinking the type on the projector. */
+body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
+@container (min-width:520px) and (max-width:639px) {
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(4):last-child){
+    grid-template-columns:repeat(4,minmax(0,1fr));gap:6px
+  }
+}
+/* 4 + 3 instruments. Give the final observation the unused fourth cell. */
+@container (min-width:498px) and (max-width:875px) {
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(7):last-child){
+    grid-template-columns:repeat(12,minmax(0,1fr))
+  }
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(7):last-child)>.readout{grid-column:span 3}
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(7):last-child:not(.is-text))>.readout:nth-child(n+5){grid-column:span 4}
+  body.stage-only .stage-dock .sim-readouts>.readout.is-text:nth-child(7):last-child{grid-column:span 6}
+}
+@media(min-width:901px) and (max-height:680px) and (orientation:landscape){
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(7)){padding:5px;gap:5px}
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(7)) .readout{padding-block:4px}
+  .moments:not(.is-guided) .moment-jump{padding-block:5px}
+}
+@container(min-width:498px) and (max-width:875px){
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(6):last-child){
+    grid-template-columns:repeat(3,minmax(0,1fr))
+  }
+}
+@container(min-width:876px){
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(6):last-child){
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:6px
+  }
+}
+@container(min-width:640px){
+  body.stage-only .stage-dock .sim-readouts:has(>.readout:nth-child(5):last-child){
+    grid-template-columns:repeat(5,minmax(0,1fr));gap:6px
+  }
+}
+@media(min-width:901px) and (orientation:landscape){
+  .moments:not(.is-guided) .moments-title.is-condition{display:block}
+}
+
+.stage-bar > .lesson-model{
+  flex:none;gap:6px;white-space:nowrap;line-height:1.2;padding:0 10px;font-size:13px;border-radius:12px
+}
+.stage-bar > .lesson-model:before{
+  content:"";width:16px;height:16px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+@media(min-width:901px) and (max-width:1150px){
+  body.stage-only .stage-bar{padding-inline:9px;gap:5px}
+  .moments button.guide-toggle,.moments .lesson-plan{padding-inline:8px}
+  .moments button.guide-toggle:before,.moments .lesson-plan:before{display:none}
+  .moments .moment-jump{gap:3px;padding-inline:7px}
+}
+@media(max-width:1930px){body.stage-only .stage-keys{display:none}}

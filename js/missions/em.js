@@ -1,7 +1,11 @@
 /* Independent problems for the corresponding curriculum experiments. */
 (function (kit) {
   "use strict";
-  const { B, D, P, E, T, S, R } = kit;
+  const { B, D, P, E, T, S, R } = kit.register;
+  const {format:fmt}=kit;
+  const scale=(first,last,unit=1)=>Array.from({length:last-first+1},(_,i)=>(first+i)/unit);
+  const stop=(x,n)=>Math.max(0,Math.min(n-1,Math.round(x)));
+  const signed=x=>x>0?"+"+fmt(x):fmt(x);
 // Electric forces and circuits. Positive signed force means repulsion.
 B("coulomb", "封在玻璃裡的電荷",
   "用 +1 μC 探球靠近未知點電荷。排斥力記正，吸引力記負。",
@@ -31,12 +35,69 @@ B("closed-circuit-emf", "斷電前的電池履歷",
   "只量開路電壓無法分辨。選兩個電流相差較大的點。",
   "端電壓 V = ε − Ir。電流每多 1 A，電壓下降的伏特數等於內電阻的歐姆數。");
 
-S("resistors", "修理箱裡的四張接線卡",
-  "只有 3、6、12 Ω 三顆電阻。每張卡都用完三顆，括號先接，∥ 表示並聯。",
-  "量出四種接法的等效電阻，由小到大排列。",
+S("resistors", "修理箱裡的兩道分流",
+  "用 3、6、12 Ω 三顆電阻試接。括號先接，∥ 表示並聯，量看看哪一段會降低總電阻。",
+  "更換整套阻值後，重接電路，讓電流表回到指定讀數。",
   "接法", [[1,"3 + (6 ∥ 12)"],[2,"(3 + 6) ∥ 12"],[3,"3 ∥ 6 ∥ 12"],[4,"(3 ∥ 6) + 12"]], "R (Ω)", n=>[0,3+6*12/18,9*12/21,1/(1/3+1/6+1/12),3*6/9+12][n],
-  "先看最後接入的元件。它額外開路分流，還是讓整股電流經過？",
-  "串聯直接加阻值，並聯則加倒數。最後並聯的總阻值比任何一條並聯支路都小。");
+  "先把兩顆電阻化成一顆，再決定金色電阻讓整股電流通過，還是分走一部分。",
+  "串聯加阻值，並聯加倒數。同樣的三顆電阻，改動分流接點就能改變電源輸出的總電流。");
+kit.transfer("resistors",3,v=>{
+  const target=[1.286,2.1,.643][v],stock=[4,8,16];
+  const pair=c=>stock.filter(r=>r!==c);
+  const join=(a,b,branch)=>branch?a*b/(a+b):a+b;
+  const total=([c,ab,out])=>join(join(...pair(c),ab),c,out);
+  const modes=[[0,"串聯"],[1,"並聯"]];
+  return {
+    prompt:"用完 4、8、16 Ω 各一顆。接上 12 V，讓總電流與 "+target+" A 相差不超過 0.005 A。",
+    axes:[{label:"金色電阻 C（Ω）",choices:stock},{label:"A 與 B",choices:modes},{label:"AB 與 C",choices:modes}],
+    action:"接通電源",
+    judge(settings){
+      const r=total(settings),i=12/r,ok=Math.abs(i-target)<=.005;
+      return [ok,"R = "+fmt(r)+" Ω，I = "+fmt(i)+" A。"+(ok?"電流符合要求。":i>target?"電流過大，找出能增加總電阻的接法。":"電流偏小，哪段還能分流？")];
+    },
+    gesture:"上排選金色電阻，再點 + 或 ∥ 改接線。",
+    aim(x,y){
+      if(y<3||y>56||x<8||x>472)return null;
+      if(x<176)return [0,Math.floor((x-8)/56)];
+      if(x>=188&&x<=321)return [1,x>=257?1:0];
+      if(x>=331)return [2,x>=401?1:0];
+      return null;
+    },
+    draw({L,C,R,W,steel,mint,gold,ink,bg,blue,dim},settings,tested){
+      const [c,ab,out]=settings,[a,b]=pair(c);
+      function key(x,w,val,on,color){
+        R(x,9,w,38,on?color:bg,on?color:steel,7);
+        W(x+w/2,28,val,on?bg:ink,19);
+      }
+      stock.forEach((n,i)=>key(10+56*i,50,n,n===c,gold));
+      key(189,65,"A+B",!ab,mint);key(260,59,"A∥B",ab,mint);
+      key(335,63,"+ C",!out,gold);key(404,63,"∥ C",out,gold);
+      function component(x,y,value,color){
+        R(x-40,y-15,80,30,bg,color,5);
+        W(x,y,value+" Ω",color,18);
+      }
+      const left=45,right=435,Y=out?84:110,end=out?right:272,mid=(left+end)/2;
+      for(const x of [left,right]){
+        const e=x===left?20:460;
+        L(x,110,e,110,ink,3);C(e,110,6,steel,ink);
+        if(out)L(x,Y,x,150,ink,3);
+      }
+      if(ab){
+        for(const x of [left,end])L(x,Y-21,x,Y+21,ink,3);
+        for(const s of [-1,1]){
+          L(left,Y+21*s,end,Y+21*s,ink,3);
+          component(mid,Y+21*s,s<0?a:b,s<0?mint:blue);
+        }
+      }else{
+        L(left,Y,end,Y,ink,3);
+        component(left+(end-left)*.27,Y,a,mint);component(left+(end-left)*.73,Y,b,blue);
+      }
+      const h=out?150:Y,x=out?left:end;
+      L(x,h,right,h,ink,3);component((x+right)/2,h,c,gold);
+      W(240,183,tested?"I = "+fmt(12/total(settings))+" A":"12 V   ·   I = ?",tested?mint:dim,18);
+    }
+  };
+});
 
 T("capacitor", "閃光燈的就緒訊號",
   "1000 μF 電容從零開始，經 600 Ω 接 12 V 電源。捕捉就緒燈剛亮的時刻。",
@@ -115,12 +176,72 @@ D("oscilloscope", "把波形裝進螢幕",
   "橫軸先算整個視窗的時間，縱軸則用峰對峰值。",
   "每個週期 4 ms。時間檔改變顯示週期數，電壓檔改變波高，訊號本身不變。");
 
-S("electrostatic-induction", "驗電器的四張快照",
-  "帶電棒不碰驗電器。用簡化式 q′ = 6q/（r+6） 比較感應電量的大小。",
-  "按金箔感應電量由小到大排列快照。",
+S("electrostatic-induction", "離遠一點再看金箔",
+  "帶電棒不碰驗電器。用簡化模型 q′ = 6q/(r+6) 估算金箔感應電量。距離 r 用 cm，電量 q 和 q′ 都取大小，單位 μC。",
+  "重建未知帶電棒。用兩個位置的張角找出電量和距離，用球頭電性判斷正負。",
   "電量與距離", [[1,"3 μC · 3 cm"],[2,"6 μC · 18 cm"],[3,"2 μC · 6 cm"],[4,"5 μC · 4 cm"]], "q′ (μC)", n=>[0,18/9,36/24,12/12,30/10][n],
-  "電量大的棒若離得遠，張角一定比較大嗎？",
-  "感應同時受距離與棒上電荷影響。箔片同號互斥，整台孤立驗電器仍保持中性。");
+  "只看原來的張角，許多棒都可能符合。再退後 6 cm，比較各棒的變化幅度。球頭靠近棒的一側會聚集哪種電荷？",
+  "不同電量和距離能造成相同張角。第二個位置能區分這些組合，球頭近端的電性與帶電棒相反。");
+kit.transfer("electrostatic-induction",3,v=>{
+  const pole=[1,-1,-1][v],after=[1.333,1.2,1.5][v];
+  const evaluate=([q,r])=>[6*q/(r+6),6*q/(r+12)];
+  const signedPlate=p=>p>0?"−":"+";
+  return {
+    prompt:"原位 q′ = 2 μC，退後 6 cm 變成 "+after+" μC，球頭近端帶"+(pole>0?"負電":"正電")+"。重建棒的電量、極性和原距離，兩讀數誤差各限 0.01 μC。",
+    axes:[{label:"電量大小（μC）",choices:[2,3,4,5,6]},{label:"原距離（cm）",choices:scale(1,18),start:8,rail:true},
+      {label:"棒的電性",choices:[[1,"正電"],[-1,"負電"]]}],
+    action:"前後比對",
+    judge(s){
+      const [a,b]=evaluate(s),one=Math.abs(a-2)<=.01,both=one&&Math.abs(b-after)<=.01,ok=both&&s[2]===pole;
+      return [ok,"q′ = "+fmt(a)+" → "+fmt(b)+" μC，球頭近端 "+signedPlate(s[2])+"。"+
+        (ok?"電量、距離和極性都吻合。":!one?"先改變距離，讓原位讀數接近 2 μC。":!both?"原位吻合。換一根不同電量的棒，再調整距離。":"張角吻合，球頭近端的電性相反。")];
+    },
+    gesture:"上排選電量與電性，左右拖動任一支棒。",
+    aim(x,y){
+      if(y<45){
+        if(x>=10&&x<245)return [0,Math.floor((x-10)/47)];
+        if(x>=302&&x<464)return [2,x>=383?1:0];
+      }
+      if(y>=54&&y<=124){
+        const k=x<240?0:1;
+        return [1,stop((170+226*k-x)/5-6*k-1,18)];
+      }
+      return null;
+    },
+    draw({R,L,C,W,bg,steel,ink,mint,red,dim,gold,blue},s,tested){
+      const [q,r,sign]=s,levels=evaluate(s),col=sign===1?red:blue;
+      for(let i=0;i<5;i++){
+        const x=11+47*i,on=q===i+2;
+        R(x,6,44,37,on?mint:bg,on?mint:steel,7);
+        W(x+22,24,i+2,on?bg:ink,20);
+      }
+      W(271,24,"μC",dim,18);
+      for(let i=0;i<2;i++){
+        const on=(sign===1)===(i===0),x=303+81*i;
+        R(x,6,76,37,on?col:bg,on?col:steel,7);
+        W(x+38,24,i?"−":"+",on?bg:ink,23);
+      }
+      L(249,55,249,189,steel,1.5);
+      for(let k=0;k<2;k++){
+        const X=209+226*k,gap=r+6*k,end=X-15-5*gap,m=106+226*k;
+        W(m,61,gap+" cm",ink,18);
+        R(end-49,79,49,25,steel,col,6);
+        W(end-24,91,(sign>0?"+":"−")+q,col,18);
+        L(end,110,X-15,110,dim,1.5,true);
+        R(X-37,114,74,77,bg,steel,12);
+        L(X,103,X,136,gold,5);C(X,91,15,gold);
+        W(X,91,tested?signedPlate(sign):"?",bg,19);
+        if(tested)for(const d of [-1,1]){
+          const angle=levels[k]*.26;
+          L(X,136,X+d*34*Math.sin(angle),136+34*Math.cos(angle),gold,5);
+        }
+        else W(X,159,"?",dim,20);
+        W(m-12,143,"q′ (μC)",dim,17);
+        W(m-12,172,tested?fmt(levels[k]):"—",mint,22);
+      }
+    }
+  };
+});
 
 P("electric-heating", "兩顆電熱脈衝",
   "12 Ω 電熱絲每次通電 2 s，忽略散熱與溫度造成的電阻變化。",
@@ -171,12 +292,55 @@ D("bode-low-pass", "隔離高頻嘯聲",
   "級聯時，各級的分貝值直接相加。",
   "增加級數能壓低高頻，卻也會衰減想保留的訊號。提高截止頻率能補回低頻。");
 
-S("wire-resistivity", "倉庫裡的四捲銅線",
-  "同溫銅線的電阻率取 1.68×10⁻⁸ Ω·m。標籤依序寫長度、直徑。",
-  "將四捲線按端到端電阻由小到大排好。",
+S("wire-resistivity", "裁一段等阻替線",
+  "四捲銅線同溫，電阻率為 1.68×10⁻⁸ Ω·m。線捲標籤標出長度和直徑。",
+  "換用另一種線徑，裁出與原線電阻相等的替換線。",
   "線捲", [[1,"2 m · 0.2 mm"],[2,"4 m · 0.5 mm"],[3,"1 m · 0.3 mm"],[4,"8 m · 0.8 mm"]], "R (mΩ)", n=>67.2/Math.PI*[0,2/0.2**2,4/0.5**2,1/0.3**2,8/0.8**2][n],
-  "圓截面積和直徑的平方成正比。",
-  "R = ρℓ/A。長導線只要截面夠大，電阻也可能比短線小。");
+  "直徑加倍，圓截面積增加為幾倍？若每公尺的電阻變小，應把替線加長還是縮短？",
+  "同材同溫時，R 與長度成正比，與直徑的平方成反比。要保持電阻，長度必須跟著截面積同比例改變。");
+kit.transfer("wire-resistivity",3,v=>{
+  const [length,d0,d]=[[3,.3,.45],[4.5,.6,.4],[1.75,.25,.5]][v];
+  const resistance=(l,diam)=>67.2*l/(Math.PI*diam**2);
+  const target=resistance(length,d0);
+  return {
+    prompt:"原線長 "+length+" m、直徑 "+d0+" mm。改用直徑 "+d+" mm 的同溫銅線。裁好後電阻誤差須在 1% 以內。",
+    axes:[{label:"裁切位置（m）",choices:scale(1,48,4),rail:true,start:19}],
+    action:"試剪量阻",
+    judge([l]){
+      const r=resistance(l,d),error=100*(r/target-1),ok=Math.abs(error)<=1;
+      return [ok,"原線 "+fmt(target)+" mΩ，替線 "+fmt(r)+" mΩ。"+
+        (ok?"這個長度可以替換。":error>0?"替線阻值偏大，剪短能降低電阻。":"替線阻值偏小，試著多留一段。")];
+    },
+    gesture:"沿刻度拖剪刀，兩個圓是放大的截面。",
+    aim(x,y){return y>56&&y<=174?[0,stop((x-78)/7.5-1,48)]:null;},
+    draw({L,R,C,W,mint,gold,red,ink,dim,steel,bg},[l],tested){
+      const tip=78+30*l;
+      for(const [a,h,c,mm] of [[length,31,mint,d0],[l,111,gold,d]]){
+        C(36,h,39*mm,"#84452e",c,2);
+        L(36-39*mm,h,36+39*mm,h,ink,1.4);
+        const w=mm*33;
+        R(78,h-w/2,30*a,w,"#b36a42",c,3);
+      }
+      W(335,20,d0+" mm  ·  "+length+" m",mint,18);
+      W(335,46,d+" mm  ·  "+l+" m",gold,18);
+      const waste=tip+(tested?10:0);
+      if(waste<438)L(waste,111,438,111,steel,6,!tested);
+      for(let i=0;i<=48;i++){
+        const x=78+7.5*i;
+        L(x,130,x,i%4?136:144,dim,i%4?1:2);
+        if(i%8===0)W(x,159,i/4,ink,16);
+      }
+      W(38,157,"m",dim,18);
+      L(tip,83,tip,143,red,2,true);
+      for(const s of [-1,1]){
+        L(tip+s*9,78,tip-s*6,111,ink,3);
+        C(tip+s*11,71,7,bg,gold,3);
+      }
+      C(tip,97,3,red);
+      W(240,185,tested?fmt(target)+" mΩ   ↔   "+fmt(resistance(l,d))+" mΩ":l+" m",ink,18);
+    }
+  };
+});
 
 B("resistance-vs-temperature", "溫度探頭混箱",
   "三款探頭在 25 °C 都標示 1 kΩ，分別為正斜率、零斜率和負溫度係數元件。",
@@ -221,12 +385,68 @@ B("current-field", "羅盤旁的暗電流",
   "兩點相減會消去背景場，剩下的差與 1/r 的差成正比。",
   "直導線的磁場是 μ₀I/（2πr）。往外移動時，合場逐漸接近固定的 24 μT。");
 
-S("lorentz", "四條粒子航跡",
-  "正離子垂直射入 0.1 T 均勻磁場。航跡標籤列出質量、電荷量、速率。",
-  "按迴轉半徑由小到大排列航跡。",
+S("lorentz", "粒子航跡鑑定",
+  "正離子垂直射入 0.1 T 均勻磁場。比較質量、電荷和速率不同的航跡，量出各自的迴轉半徑。",
+  "從半圓直徑和飛行時間，找出符合兩項觀測的離子。",
   "航跡", [[1,"4 u · 2e · 80 km/s"],[2,"1 u · e · 100 km/s"],[3,"2 u · e · 120 km/s"],[4,"4 u · e · 45 km/s"],[5,"3 u · e · 90 km/s"]], "r (mm)", n=>0.10364*[0,4*80/2,100,2*120,4*45,3*90][n],
-  "用動量除以電荷量，再比較比值。",
-  "磁力提供向心力，r = mv/（qB）。雙電荷可以讓相同動量的粒子轉得更急。");
+  "半圈時間等於 πr/v。若兩條航跡直徑相同，先到的是哪一顆？",
+  "磁力提供向心力，r = mv/(qB)。半圈時間 πm/(qB) 與速率無關，所以先用時間辨別質荷比，再用直徑求速率。");
+kit.transfer("lorentz",3,v=>{
+  const diameter=[37.31,37.31,49.75][v],time=[.651,.488,1.302][v];
+  const masses=[3,4,6,7],speeds=[40,60,80,90,100,120];
+  const observe=([m,q,speed])=>[.20728*m*speed/q,Math.PI*.10364*m/q];
+  return {
+    prompt:"在 0.1 T 中，正離子的半圓直徑為 "+diameter+" mm，飛行 "+time+" μs。找出質量、電荷及速率，兩項誤差各限 1%。",
+    axes:[{label:"質量（u）",choices:masses},{label:"電荷（e）",choices:[1,2]},{label:"速率（km/s）",choices:speeds,start:2}],
+    action:"打入離子",
+    judge(s){
+      const [d,t]=observe(s),wide=Math.abs(d/diameter-1)<=.01,onTime=Math.abs(t/time-1)<=.01;
+      return [wide&&onTime,"D = "+fmt(d)+" mm，t = "+fmt(t)+" μs。"+
+        (onTime?wide?"直徑與飛行時間都吻合。":"時間吻合，保持質荷比，調整速率。":
+          wide?"直徑吻合，時間不同。比較兩種離子的質荷比。":"先比半圈時間。提高速率會把路徑等比例拉長。")];
+    },
+    gesture:"點質量與電荷，再拖速率尺。金色是待辨識的紀錄。",
+    aim(x,y){
+      if(x>195||x<6)return null;
+      if(y<63)return [0,stop((x-30)/46,4)];
+      if(y<119)return [1,x<98?0:1];
+      const k=speeds.findIndex((n,i)=>!i?false:x<30+(n+speeds[i-1]-80)*.875);
+      return [2,k<0?5:k-1];
+    },
+    draw({W,L,A,P,C,R,mint,blue,ink,gold,steel,bg,dim},s,tested){
+      const [d,t]=observe(s);
+      const px=114/Math.max(diameter,tested?d:0);
+      function key(x,y,w,n,on){
+        R(x-w/2,y-19,w,38,on?mint:bg,on?mint:steel,7);
+        W(x,y,n,on?bg:ink,19);
+      }
+      W(99,15,"m (u)",dim,17);
+      masses.forEach((m,i)=>key(30+46*i,46,40,m,m===s[0]));
+      key(52,95,84,"+e",s[1]===1);key(146,95,84,"+2e",s[1]===2);
+      L(30,145,170,145,steel,6);
+      speeds.forEach(n=>C(30+(n-40)*1.75,145,n===s[2]?10:4,n===s[2]?mint:dim));
+      W(100,177,s[2]+" km/s",mint,18);
+      L(202,16,202,184,steel,2);
+      A(213,144,247,144,ink,2);
+      for(const x of [270,316])for(const y of [25,85,145]){
+        C(x,y,8,"none",steel,1.5);
+        for(const k of [-1,1])L(x-4,y+4*k,x+4,y-4*k,steel,1.5);
+      }
+      C(400,86,49,"none",steel,4);
+      const hand=(t,r)=>[400+r*Math.sin(t*Math.PI*.8),86-r*Math.cos(t*Math.PI*.8)];
+      for(let i=0;i<25;i++)L(...hand(.1*i,44),...hand(.1*i,i%5?41:36),dim,1.5);
+      for(const [D,T,c] of [[diameter,time,gold],...(tested?[[d,t,mint]]:[])]){
+        const r=D*px/2;
+        P(Array.from({length:49},(_,i)=>[248+r*Math.sin(Math.PI*i/48),144-r*(1-Math.cos(Math.PI*i/48))]),c,c===gold?5:2.5);
+        C(248,144-2*r,4,c);
+        L(400,86,...hand(T,38),c,c===gold?5:2.5);
+      }
+      C(400,86,5,ink);W(400,16,"t",dim,17);
+      W(272,177,fmt(tested?d:diameter)+" mm",tested?mint:gold,17);
+      W(401,177,fmt(tested?t:time)+" μs",tested?mint:gold,17);
+    }
+  };
+});
 
 R("induction", "重播消失的電壓脈衝",
   "50 匝線圈的每匝磁通量在線性斜坡中改變。正變化表示沿指定法向增加。",
@@ -326,12 +546,49 @@ R("antenna-resonance", "折疊天線調頻",
   "把波速近似為每秒 3×10⁸ m，總長越長，頻率越低。",
   "最低共振時波長是兩段總長的四倍。相同有效長度的不同組合會收到同一頻率。");
 
-S("compass-field", "替偏航的指南針排序",
-  "水平地磁向北 30 μT。每張卡另加東向、北向兩個分量，北向負值代表向南。",
-  "按磁針由北向東偏轉的角度，由小到大排列。",
+S("compass-field", "偏航後的磁北",
+  "水平地磁向北 30 μT。卡片依序寫外加場的東向、北向分量。負值代表反向。",
+  "線圈換向後，預測磁針紅端會停在哪一個方位。",
   "東、北 （μT）", [[1,"(15, 0)"],[2,"(10, −25)"],[3,"(20, 30)"],[4,"(30, 0)"],[5,"(10, −35)"]], "θ (°)", n=>Math.atan2([0,15,10,20,30,10][n],30+[0,0,-25,30,0,-35][n])*180/Math.PI,
-  "先把地磁加進北向分量，留意合場有沒有指向東南。",
-  "磁針沿合成磁場。即使東向分量小，只要北向分量被抵銷，偏角也可能很大。");
+  "先畫地磁，再從箭頭尖端接上外加場。總場的北向分量如果變成負值，紅端會落在哪個半圓？",
+  "磁針紅端沿合場方向。要用兩個分量的正負判斷象限，只取反正切可能會錯半圈。");
+kit.transfer("compass-field",3,v=>{
+  const [east,north]=[[20,-45],[-20,-50],[-15,-10]][v];
+  const angle=(x,y)=>(Math.atan2(x,y)*180/Math.PI+360)%360;
+  const truth=angle(east,north+30);
+  const needle=(d,r)=>[348+r*Math.sin(d*Math.PI/180),100-r*Math.cos(d*Math.PI/180)];
+  return {
+    prompt:"地磁向北 30 μT，外加場的東、北分量為（"+signed(east)+"，"+signed(north)+"）μT。由正北順時針量，紅端方向誤差須在 2.5° 內。",
+    axes:[{label:"紅端方位角（°）",choices:scale(0,71).map(i=>i*5),rail:true,start:9}],
+    action:"釋放磁針",
+    judge([d]){
+      const gap=(d-truth+540)%360-180,ok=Math.abs(gap)<=2.5;
+      return [ok,"合場（"+signed(east)+"，"+signed(north+30)+"）μT。"+(ok?"方向吻合，偏差 "+fmt(Math.abs(gap))+"°。":
+        Math.abs(gap)>90?"紅端指向了另一個半圓，檢查南北與東西的符號。":gap>0?"紅端轉過頭了。":"紅端還需順時針轉。")];
+    },
+    gesture:"沿羅盤轉動紅端。左圖每小格代表 5 μT。",
+    aim(x,y){
+      if(x<238||Math.hypot(x-348,y-100)<18)return null;
+      return [0,Math.round(angle(x-348,100-y)/5)%72];
+    },
+    draw({L,P,W,A,C,R,red,gold,bg,blue,ink,mint,dim,steel},[d],tested){
+      for(let i=0;i<=12;i++){
+        L(23+i*15,20,23+i*15,185,steel,1);
+        if(i<12)L(23,20+i*15,203,20+i*15,steel,1);
+      }
+      const x=113+3*east,y=110-3*(north+30);
+      A(113,110,113,20,blue,4);A(113,20,x,y,gold,4);
+      if(tested)A(113,110,x,y,mint,4);
+      C(113,110,5,ink);C(x,y,5,gold);
+      C(348,100,72,bg,steel,3);
+      for(let i=0;i<360;i+=5)L(...needle(i,72),...needle(i,i%30?66:59),i%30?steel:ink,2);
+      for(const [n,s] of ["N","E","S","W"].entries())W(...needle(90*n,85),s,ink,17);
+      for(const k of [0,180])P([needle(d+k,57),needle(d+k-90,9),needle(d+k+90,9)],k?blue:red,1,k?blue:red,true);
+      if(tested)A(348,100,...needle(truth,74),mint,3);
+      C(348,100,6,gold);
+    }
+  };
+});
 
 D("electromagnet", "替起重機省下熱損",
   "鐵芯尚未飽和。以安匝數衡量磁化能力，每匝線阻 0.01 Ω。",
@@ -343,7 +600,7 @@ D("electromagnet", "替起重機省下熱損",
 E("dc-motor", "吊車最忙的一刻",
   "6 V 理想直流馬達，線阻 1 Ω，力矩與反電動勢常數均取 0.05（SI）。緩慢增加負載。",
   "找出穩態軸功率最大的負載力矩，並測前後兩檔。",
-  "τ (N·m)", [0,0.05,0.1,0.125,0.15,0.175,0.2,0.25,0.3], "P (W)", t=>t*Math.max(0,(6-t/0.05)/0.05), "max",
+  "τ (N·m)", [0,0.05,0.1,0.125,0.15,0.175,0.2,0.25,0.3], "P (W)", t=>t*Math.max(0,(6-20*t)*20), "max",
   "軸功率是力矩乘角速度。空載與堵轉各有哪一項為零？",
   "力矩增加伴隨轉速下降。在此線性模型，最大輸出發生於無負載轉速的一半。");
 
@@ -361,12 +618,49 @@ B("cyclotron-frequency", "迴旋鐘的身分證",
   "同一磁場中，質荷比越大的粒子繞得越慢。",
   "f = qB/（2πm），與低速下的入射速率無關。相同質荷比的粒子無法單靠頻率區分。");
 
-S("mutual-induction", "把感應波形接回去",
-  "兩線圈互感 40 mH，採 ε₂ = −MΔI₁/Δt。記錄卡給出一次側電流的線性變化與歷時。",
-  "依二次側電壓從最負排到最正。",
+S("mutual-induction", "反推脈衝的斜坡",
+  "兩線圈的互感是 40 mH。把一次側電流的線性變化量和歷時對照二次側的感應電壓，採 ε₂ = −MΔI₁/Δt。",
+  "調整一次側的電流斜坡，讓二次側脈衝的極性、高度和面積都符合要求。",
   "ΔI₁ · Δt", [[1,"−2 A · 40 ms"],[2,"+1 A · 10 ms"],[3,"0 A · 20 ms"],[4,"−1 A · 10 ms"],[5,"+3 A · 60 ms"]], "ε₂ (V)", n=>-40*[0,-2/40,1/10,0,-1/10,3/60][n],
-  "電流減少時感應電壓為正，變化速率才決定大小。",
-  "短時間的小變化也能產生大感應電壓。維持電流不變的片段讀數為零。");
+  "感應電壓乘上歷時，就是 −MΔI₁。先從有正負號的面積找電流變化量，再考慮歷時。",
+  "電流上升時感應電壓為負。電流總變化量控制脈衝面積，變化速率控制高度，平坦段沒有感應電壓。");
+kit.transfer("mutual-induction",3,v=>{
+  const [voltage,area]=[[-3,-60],[2,80],[-2,-100]][v];
+  const pulse=([end,ms])=>-40*(end-3)/ms;
+  return {
+    prompt:"一次側從 3 A 起，互感 40 mH。做出 "+signed(voltage)+" V 的矩形脈衝，電壓乘歷時須為 "+signed(area)+" V·ms。",
+    axes:[{label:"終點電流（A）",choices:scale(0,12,2),rail:true,start:6},
+      {label:"歷時（ms）",choices:scale(2,12).map(t=>5*t),rail:true,start:4}],
+    action:"送出脈衝",
+    judge(s){
+      const v=pulse(s),a=v*s[1],ok=v===voltage&&Math.abs(a-area)<1e-8;
+      return [ok,"ε₂ = "+signed(v)+" V，面積 "+signed(a)+" V·ms。"+
+        (ok?"兩個條件都吻合。":Math.sign(v)!==Math.sign(voltage)?"檢查電流變化方向。":Math.abs(a-area)>1e-8?"改變終點電流，脈衝面積才會改變。":"面積吻合，只調整歷時。")];
+    },
+    gesture:"拖左圖金點，左右改歷時，上下改電流。",
+    aim(x,y){
+      if(x<38||x>235)return null;
+      return [[0,stop((163-y)/10.5,13)],[1,stop((x-44)/14-2,11)]];
+    },
+    draw({L,R,W,P,C,steel,mint,gold,ink,bg,dim},s,tested){
+      const [end,t]=s,tip=44+2.8*t,h=163-end*21;
+      for(const origin of [44,289]){
+        for(let i=0;i<=6;i++)L(origin+28*i,37,origin+28*i,163,steel,1);
+        for(let i=0;i<=6;i++)L(origin,37+21*i,origin+168,37+21*i,i===3?dim:steel,1);
+        for(let i=0;i<=6;i+=2)W(origin+28*i,182,i*10,dim,16);
+      }
+      W(125,16,"I₁ (A)  ·  ms",gold,17);W(366,16,"ε₂ (V)  ·  ms",mint,17);
+      for(const i of [0,1,2]){W(21,163-63*i,3*i,ink,16);W(256,163-63*i,12*(i-1),ink,16);}
+      P([[44,100],[tip,h],[225,h]],gold,3.5);L(tip,h,tip,163,gold,1,true);
+      C(tip,h,9,bg,gold,3);C(tip,h,4,gold);
+      if(tested){
+        const v=pulse(s),y=100-5.25*v;
+        if(v)R(289,Math.min(y,100),2.8*t,Math.abs(y-100),"#1a625c","none",0);
+        P([[278,100],[289,100],[289,y],[289+2.8*t,y],[289+2.8*t,100],[469,100]],mint,3);
+      }else W(373,79,"?",mint,28);
+    }
+  };
+});
 
 E("biot-savart-axis", "線圈半徑的甜蜜點",
   "50 匝圓線圈通 0.8 A，探棒固定在軸上距圓心 5 cm 處。更換線圈半徑。",
@@ -382,12 +676,53 @@ P("solenoid-field", "從兩端找回中心",
   "兩個管口都在軸上磁場迅速下降的地方。",
   "幾何對稱讓兩個管口的讀數相同。平均位置是 2 cm，這才是實際中心。");
 
-S("em-spectrum", "天文台的頻道清單",
-  "接收器有的標頻率，有的標真空波長。以光速 3×10⁸ m/s 統一換算。",
-  "按真空波長由短到長排列觀測頻道。",
+S("em-spectrum", "天線陣列的第一個亮峰",
+  "天文台有些頻道標頻率，有些標真空波長。把它們換成毫米，光速取 3×10⁸ m/s。",
+  "替兩座接收天線選頻，調出相隔一個完整週期的訊號。",
   "頻道", [[1,"1.5 GHz"],[2,"21 cm"],[3,"30 GHz"],[4,"3 mm"],[5,"100 MHz"],[6,"0.5 THz"]], "λ (mm)", n=>[0,300/1.5,210,300/30,3,300000/100,0.3/0.5][n],
-  "先把 GHz、MHz 和 THz 的倍率寫清楚。",
-  "真空波速相同，頻率和波長成反比。1.5 GHz 對應 20 cm，比 21 cm 略短。");
+  "先用 λ = c/f 辨認頻道。路程差剛好等於一個波長時，相鄰兩個波峰會同時到達兩座天線。",
+  "零個、一個、兩個波長的路程差都讓兩波同相。第一個非零同相峰只對應一個波長。");
+kit.transfer("em-spectrum",3,v=>{
+  const [cm,k]=[[10,.5],[6,.75],[4,.25]][v],channels=[1500,3000,5000,7500,10000];
+  const wavelength=mhz=>300000/mhz;
+  const pos=d=>36+1.3*d;
+  return {
+    prompt:"天體訊號波長 "+cm+" cm。兩座天線到天體的路程差為間距的 "+k+" 倍。選對頻道，讓路程差恰為一個波長。",
+    axes:[{label:"頻道（MHz）",choices:channels},{label:"天線間距（mm）",choices:scale(4,30).map(q=>q*10),rail:true,start:8}],
+    action:"合併訊號",
+    judge([mhz,d]){
+      const lam=wavelength(mhz),order=d*k/lam,ok=lam===10*cm&&Math.abs(order-1)<1e-8;
+      return [ok,"λ = "+fmt(lam)+" mm，路程差 "+fmt(d*k)+" mm。"+
+        (ok?"兩波峰相差一個週期。":lam!==10*cm?"先確認頻道的波長，1 cm 等於 10 mm。":order<1?"還差不到一個波長，拉開天線。":"已超過一個波長，留意較高階的同相峰。")];
+    },
+    gesture:"點上排頻道，再拖右方天線。試收後比較兩處的波峰。",
+    aim(x,y){
+      if(y<50)return [0,stop((x-56)/92,5)];
+      if(y<171&&x>55)return [1,stop((x-36)/13-4,27)];
+      return null;
+    },
+    draw({L,W,R,P,C,mint,steel,gold,bg,ink,blue,dim},[mhz,d],tested){
+      channels.forEach((f,i)=>{
+        R(13+92*i,6,86,38,f===mhz?mint:bg,f===mhz?mint:steel,7);
+        W(56+92*i,25,f,f===mhz?bg:ink,18);
+      });
+      const lam=wavelength(mhz),signal=u=>79-19*Math.cos(2*Math.PI*k*u/lam);
+      L(36,79,426,79,steel,1,true);
+      if(tested)P(Array.from({length:301},(_,u)=>[pos(u),signal(u)]),mint,2.5);
+      else W(240,79,"?",dim,23);
+      L(26,151,453,151,steel,5);
+      for(let i=0;i<=30;i++)L(pos(i*10),155,pos(i*10),i%5?158:163,dim,1.5);
+      for(const [s,c] of [[0,blue],[d,gold]]){
+        const x=pos(s);
+        if(tested){L(x,signal(s),x,108,c,1.5,true);C(x,signal(s),5,c);}
+        P(Array.from({length:25},(_,j)=>[x-20+40*j/24,126-16*((j-12)/12)**2]),c,4);
+        L(x,126,x,144,c,4);L(x,126,x,109,c,2);C(x,109,4,c);
+        R(x-13,142,26,11,c);
+      }
+      W(240,181,"d = "+d+" mm"+(tested?"   ·   Δs = "+fmt(k*d)+" mm":""),ink,18);
+    }
+  };
+});
 
 // Modern physics. A retarding grid changes what counts as a successful light pulse.
 B("photoelectric", "攔住慢電子的網",
@@ -440,11 +775,62 @@ P("cathode-ray-em", "讓兩條電子軌道重合",
   "r = √（2V/（e/m））/B。電壓加到四倍、磁場加到兩倍，兩種設定能重現同一個圓。");
 
 S("spectroscopy", "修復被撕掉的光譜",
-  "能階圖只剩幾條向下的箭頭。每張卡標示初態與末態能量，單位 eV。",
-  "把發射譜線按波長由短到長排回底片。",
+  "對照向下躍遷與底片上的發射線。每筆資料標出初態和末態能量，單位 eV。",
+  "從依序出現的兩道閃光，還原原子經過的中間能階和末能階。",
   "躍遷 （eV）", [[1,"−1 → −3"],[2,"−3 → −6.1"],[3,"−0.5 → −2"],[4,"−1.2 → −3.7"],[5,"−2 → −6"]], "λ (nm)", n=>1240/[0,2,3.1,1.5,2.5,4][n],
-  "先用初態減末態。兩個能階都很低，也可能只差一點。",
-  "放出的光子帶走能量差。波長和能量差成反比，與單一能階的高低無法直接對應。");
+  "先用波長求光子能量，再從起點能量扣掉它。第二顆光子帶走的能量從哪一層扣？",
+  "放出的光子帶走能量差。連續發射時，第一步的終點是第二步的起點。");
+kit.transfer("spectroscopy",3,v=>{
+  const target=[[689,477],[413,539],[443,729]][v];
+  const lines=([a,b])=>[1240/(-.5-a),b<a?1240/(a-b):null];
+  const tape=y=>19+24*(-y-.5);
+  return {
+    prompt:"原子從 −0.5 eV 連續下降兩次，依序發出 "+target[0]+"、"+target[1]+" nm。補回兩條能階，使兩譜線誤差各在 2 nm 內。取 hc = 1240 eV·nm。",
+    axes:[{label:"中間能階（eV）",choices:scale(-40,-10,10),rail:true,start:20},
+      {label:"末能階（eV）",choices:scale(-65,-20,10),rail:true,start:25}],
+    action:"曝光底片",
+    judge(s){
+      const [first,second]=lines(s);
+      if(!second)return [false,"末能階必須更低，第二次下降才能放光。"];
+      const one=Math.abs(first-target[0])<=2,ok=one&&Math.abs(second-target[1])<=2;
+      return [ok,fmt(first)+" → "+fmt(second)+" nm。"+
+        (ok?"兩條譜線都落在底片的記號上。":!one?"先用第一條譜線找中間能階，波長越短，能階差越大。":"第一條已吻合，保留中間能階，只移動末能階。")];
+    },
+    gesture:"上下拖動左側的藍點與金點，對準底片上的白記號。",
+    aim(x,y){
+      if(x>=270)return null;
+      return x<132?[0,stop((tape(-4)-y)/2.4,31)]:[1,stop((tape(-6.5)-y)/2.4,46)];
+    },
+    draw({L,R,A,C,W,ink,bg,steel,blue,gold,mint,violet,red,dim},s,tested){
+      const y=tape(s[0]),z=tape(s[1]),photo=lines(s);
+      L(68,19,195,19,ink,3);W(232,19,"−0.5",ink,17);
+      for(let i=0;i<2;i++){
+        const h=i?z:y,c=i?gold:blue;
+        L(68,h,195,h,c,3);
+        C(i?195:68,h,8,bg,c,3);
+        W(i?232:33,h,s[i],c,18);
+      }
+      A(107,19,107,y,blue,2.5);
+      if(z>y)A(161,y,161,z,gold,2.5);
+      W(131,183,"E (eV)",dim,17);
+      L(270,13,270,187,steel,2);
+      const px=lambda=>298+154*(lambda-350)/450;
+      for(let i=0;i<2;i++){
+        const h=53+76*i,lam=photo[i],t=target[i];
+        W(374,h-32,"λ"+(i?"₂":"₁")+"  "+t+" nm",i?gold:blue,17);
+        R(291,h-17,168,39,bg,steel,6);
+        L(px(t),h-17,px(t),h+22,ink,1.8,true);
+        if(tested){
+          if(!lam)W(375,h,"×",red,18);
+          else if(lam<350)A(334,h,297,h,violet);
+          else if(lam>800)A(417,h,454,h,red);
+          else L(px(lam),h-11,px(lam),h+16,lam<450?violet:lam<495?blue:lam<565?mint:lam<620?gold:red,5);
+        }
+      }
+      W(375,179,"350 – 800 nm",dim,16);
+    }
+  };
+});
 
 R("solar-cell", "把基地的日發電量補回來",
   "每片面板 0.5 m²，效率 20%。用等效滿照時數估算每天發電量，滿照取 1000 W/m²。",
@@ -467,12 +853,55 @@ R("atom-structure", "離子登機牌",
   "先把電子數設成質子數，再試加一個電子。",
   "正電荷數減電子數就是 Q/e。改變電子數會改變淨電荷，但不會改變元素。");
 
-S("bohr-hydrogen", "氫原子光子的能量帳",
-  "氫原子的能階按 −13.6/n² eV 排列。每張卡是一個單次向下躍遷。",
-  "依單顆光子能量由小到大排列躍遷。",
+S("bohr-hydrogen", "三顆光子的通行條件",
+  "用氫原子的能階 −13.6/n² eV 比較各次放光。試試跨同樣多層，靠近基態發出的光子能量有何不同。",
+  "替高能態的氫原子選兩個停靠能階，讓三顆光子都被偵測器接收。",
   "nᵢ → n𝒻", [[1,"3 → 2"],[2,"6 → 3"],[3,"2 → 1"],[4,"4 → 2"],[5,"5 → 4"]], "E (eV)", k=>13.6*[0,1/4-1/9,1/9-1/36,1-1/4,1/4-1/16,1/16-1/25][k],
-  "跳過更多層不一定能量更高，先檢查終點靠不靠近基態。",
-  "高能階越來越密。2 到 1 只跨一階，卻比 6 到 3 放出更多能量。");
+  "先檢查最後一步，離基態越遠的起點會放出越高能的光子。再比較前兩步是否落在偵測範圍內。",
+  "起點和終點固定時，放出的總能量不變。改變中間停靠的能階，能讓同一筆總能量分配到不同頻段。");
+kit.transfer("bohr-hydrogen",3,v=>{
+  const [lo,hi,edge,required]=[[.8,11,1,0],[.4,12.5,1,2],[.1,13,.4,2]][v];
+  const photon=(a,b)=>13.6*(1/b**2-1/a**2);
+  const energies=([a,b])=>[photon(6,a),photon(a,b),photon(b,1)];
+  const pass=e=>e>=lo&&e<=hi;
+  return {
+    prompt:"6 → A → B → 1 逐次降低。三顆光子各須在 "+lo+"～"+hi+" eV，且低於 "+edge+" eV 的恰有 "+required+" 顆。",
+    axes:[{label:"A（第一站）",choices:[2,3,4,5],start:3},{label:"B（第二站）",choices:[2,3,4,5],start:0}],
+    action:"偵測光子",
+    judge(s){
+      if(s[0]<=s[1])return [false,"B 必須比 A 低，才能再放出一顆光子。"];
+      const e=energies(s),n=e.filter(x=>x<edge).length,ok=e.every(pass)&&n===required;
+      return [ok,e.map(fmt).join(" / ")+" eV。"+(!e.every(pass)?"有光子超出範圍，檢查紅色讀數。":ok?"三顆光子符合條件。":"符合低能條件的有 "+n+" 顆。")];
+    },
+    gesture:"從兩個圓心往外拖，選第 2 到第 5 層。",
+    aim(x,y){
+      const i=x>240?1:0,r=Math.hypot(x-106-i*268,y-85);
+      if(r>89)return null;
+      return [i,stop((r-16)/14,4)];
+    },
+    draw({L,P,C,R,W,A,mint,gold,red,dim,bg,steel,ink},s,tested){
+      const e=energies(s);
+      for(let i=0;i<2;i++){
+        const x=106+i*268,c=i?gold:mint;
+        W(x,14,(i?"B":"A")+"   n = "+s[i],c,18);
+        C(x,85,6,red);
+        for(let k=0;k<4;k++){
+          const active=k+2===s[i],r=16+14*k;
+          C(x,85,r,"none",active?c:steel,active?3:1.5);
+          if(active)C(x+r,85,6,c);
+        }
+      }
+      W(240,56,s[0]+" → "+s[1],ink,19);
+      A(194,85,286,85,s[0]>s[1]?ink:red,3);
+      W(240,121,"eV",dim,17);
+      for(let i=0;i<3;i++){
+        const x=90+150*i,on=tested&&e[i]>0;
+        R(x-69,155,138,37,bg,on?pass(e[i])?mint:red:steel,7);
+        W(x,173,on?fmt(e[i]):tested?"×":"?",on?pass(e[i])?e[i]<edge?gold:mint:red:dim,19);
+      }
+    }
+  };
+});
 
 D("matter-wave", "電子條紋攝影棚",
   "電子從靜止加速，雙縫間距 0.2 μm。近軸條紋間距約 λL/d，λ 取 1.227/√V nm。",
@@ -488,12 +917,57 @@ B("x-ray-tube", "失準的光譜刻度",
   "電子最多把全部動能交給一顆光子。理想短波端的 pm 數為 1240 除以 kV 數。",
   "各次量測減去理論短波端應留下同一個差。零偏使讀值不再與電壓精確成反比。");
 
-S("mass-energy", "天平秤不到的儲能",
-  "封閉容器吸收能量後重新靜止。把各張卡的儲能換成靜質量增量，取 c = 3×10⁸ m/s。",
-  "將各容器按增加的質量由小到大排好。",
+S("mass-energy", "熱量出入的質量帳",
+  "容器吸收能量後重新靜止。把不同單位的儲能換成靜質量增量，取 c = 3×10⁸ m/s。",
+  "容器先儲能，再與外界交換能量。控制傳遞方向與時間，讓最終的質量變化符合要求。",
   "儲能", [[1,"2 Wh"],[2,"4.5 kJ"],[3,"3 W × 20 min"],[4,"0.01 MJ"],[5,"8 W × 10 min"]], "Δm (pg)", n=>[0,2*3600,4500,3*1200,10000,8*600][n]/90,
-  "1 Wh 等於 3600 J，一皮克等於 10⁻¹⁵ kg。",
-  "靜質量增加 Δm = ΔE/c²。以此近似光速，儲存 90 J 只讓質量增加 1 pg。");
+  "以最初的容器為基準。1 Wh 是 3600 J，每增加 90 J 就增加約 1 pg。若向外放熱，這筆能量該加還是減？",
+  "靜質量變化反映淨能量變化。容器原有熱能也能流出，因此最後的靜質量可能比開始儲能前還小。");
+kit.transfer("mass-energy",3,v=>{
+  const [stash,power,target]=[[1.5,6,40],[2,5,100],[1,8,-8]][v];
+  const total=([sign,time])=>stash*3600+sign*power*time*60;
+  return {
+    prompt:"有足夠熱能的容器先吸收 "+stash+" Wh，再以 "+power+" W 交換熱量。以儲能前為準，讓靜質量改變 "+signed(target)+" pg。",
+    axes:[{label:"容器熱流",choices:[[1,"吸熱"],[-1,"放熱"]]},{label:"作用時間（min）",choices:scale(1,20),rail:true,start:9}],
+    action:"結算質量",
+    judge(s){
+      const joules=total(s),pg=joules/90,ok=pg===target;
+      const direction=Math.sign(target-stash*40);
+      return [ok,"ΔE = "+signed(joules)+" J，Δm = "+signed(pg)+" pg。"+
+        (ok?"淨能量符合質量差。":s[0]!==direction?"檢查需要吸熱還是放熱。":(pg-target)*direction>0?"交換的熱量太多。":"再多交換一些熱量。")];
+    },
+    gesture:"點箭頭改變熱流，拖動底部的計時滑塊。",
+    aim(x,y){
+      if(y>=137)return [1,stop((x-50)/20,20)];
+      return x>=14&&x<=118?[0,y<72?0:1]:null;
+    },
+    draw({L,W,A,R,P,C,mint,gold,bg,dim,ink,steel,blue},s,tested){
+      const [sign,time]=s,pg=total(s)/90,tilt=tested?Math.max(-17,Math.min(17,pg/6)):0;
+      for(let i=0;i<2;i++){
+        const y=41+56*i,on=sign===1-2*i,c=on?(i?blue:gold):dim;
+        R(14,y-21,99,42,bg,on?c:steel,8);
+        A(i?97:30,y,i?30:97,y,c,4);
+      }
+      R(126,24,107,98,steel,ink,10);
+      R(134,34,91,78,bg);
+      W(180,56,stash+" Wh",gold,18);
+      W(180,89,signed(sign*power)+" W",sign>0?gold:blue,17);
+      P([[353,53],[338,121],[368,121]],steel,2,steel,true);
+      L(270,53-tilt,436,53+tilt,ink,4);C(353,53,6,gold);
+      for(const side of [-1,1]){
+        const x=353+83*side,y=53+tilt*side;
+        L(x,y,x,y+20,dim,2);
+        R(x-28,y+20,56,29,bg,side<0?dim:mint,5);
+        W(x,y+35,side<0?"m₀":"m",ink,18);
+      }
+      W(353,15,tested?"Δm = "+signed(pg)+" pg":"Δm = ?",mint,18);
+      L(50,155,430,155,steel,6);
+      for(let i=1;i<=20;i++)L(30+20*i,148,30+20*i,162,dim,1.5);
+      R(20+20*time,144,20,22,gold);
+      W(240,183,time+" min",ink,18);
+    }
+  };
+});
 
 T("nuclear-chain-reaction", "世代接力的分水嶺",
   "用純數學分枝模型模擬連鎖反應。第一批 100 個事件，每代平均繁衍倍數 k 相同。",
@@ -502,4 +976,4 @@ T("nuclear-chain-reaction", "世代接力的分水嶺",
   "一代只放大一點點，五次連乘才是總倍率。",
   "要超過兩倍需 k⁵ > 2。這裡算的是許多次模擬的平均，單次路徑仍可能中斷。");
 
-})(window.ProbeLab.register);
+})(window.ProbeLab);

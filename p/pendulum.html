@@ -22,10 +22,10 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261228-1921" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261228-1921" />
-<link rel="stylesheet" href="../css/formula.css?v=20261228-1921" />
-<link rel="stylesheet" href="../css/style.css?v=20261228-1921" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20261229-1832" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20261229-1832" />
+<link rel="stylesheet" href="../css/formula.css?v=20261229-1832" />
+<link rel="stylesheet" href="../css/style.css?v=20261229-1832" />
 <script>
 (function () {
   try {
@@ -37,17 +37,21 @@
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
+
+
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"單擺","description":"小角度擺動時單擺近似簡諧運動，週期只與擺長和重力有關，與質量、振幅無關。調整擺長觀察週期並可測 g。","inLanguage":"zh-Hant","learningResourceType":"互動模擬","educationalLevel":"國中自然、選修物理Ⅰ","isAccessibleForFree":true,"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://senior-science.vercel.app/p/pendulum.html"}</script>
 </head>
 <body class="static-page">
 <header class="license-topbar">
-  <a class="license-home" href="../index.html"><span class="license-home-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 10.8h18.4M4.4 10.8v1.6h15.2v-1.6M5.8 12.4v6.8M18.2 12.4v6.8M5.8 16h12.4M10.1 10.8V8.1l-1.75 2.7M11.7 10.8V8.1M9.65 8.1h1.2M14.2 10.8V9h3.2v1.8"/></svg></span>物理實驗室</a>
+  <a class="license-home" href="../index.html"><img class="license-home-mark" src="../icons/icon.svg?v=20261229-1832" width="30" height="30" alt="">物理實驗室</a>
   <div class="license-topbar-actions">
     <a class="license-toplink" href="../experiments.html">全部實驗</a>
+    <a class="license-toplink" href="../missions.html">立體實作</a>
     <a class="license-toplink" href="../licensing.html">授權</a>
   </div>
 </header>
 <main class="license-page">
+  <div class="experiment-intro"><div>
   <p class="license-kicker">模組六 · 簡諧運動</p>
   <h1>單擺</h1>
   <p class="license-lead">小角度擺動時單擺近似簡諧運動，週期只與擺長和重力有關，與質量、振幅無關。調整擺長觀察週期並可測 g。</p>
@@ -59,6 +63,15 @@
     <span>立體器材</span>
     <span>繁體中文</span>
   </div>
+  <div class="experiment-links">
+    <a class="static-cta" href="../index.html#pendulum">開始自學</a>
+    <a href="../index.html#pendulum?teach=1">教師演示</a>
+    <a href="../duo/index.html#pendulum">關卡挑戰</a>
+  </div>
+  </div><a class="instrument-cover" href="../missions.html?view=3d#pendulum/studio">
+    <img class="index-art" src="../icons/benches/pendulum.webp?v=20261229-1832" width="640" height="320" alt="" loading="eager" decoding="async">
+    <span>在擺錘通過光閘時打兩張有方向的票</span><b>立體實作 ↗</b>
+  </a></div>
 
   <section class="license-section">
     <h2>會用到的公式</h2>
@@ -79,8 +92,9 @@
     <h2>立體器材</h2>
     <p>這個實驗的器材可以用手轉，也可以直接切換角度：</p>
     <ul>
+      <li><strong>正視</strong>　從正面找出兩個折返點。比較擺錘在折返點和最低點經過相同距離要花多久。</li>
       <li><strong>側面</strong>　從側面看，擺錘一直在同一個平面裡來回。如果推歪了開始繞圈，那就不是單擺了。</li>
-      <li><strong>光電閘</strong>　擺錘擋住光就計時一次。來回一趟會擋兩次，所以隔一次才算一個週期。</li>
+      <li><strong>光電閘</strong>　擺錘中心經過最低點時，光電閘亮一次。連續兩次亮燈時，擺錘往同一邊走嗎？</li>
     </ul>
     <details class="static-think">
       <summary>想一想：擺長變成 4 倍，週期會變成幾倍？</summary>
@@ -93,7 +107,7 @@
     <p>這個實驗有可以直接操作的模擬：調參數、用碼錶和量角器量測、記錄資料，並自動作圖求出物理量。</p>
     <div class="license-cta">
       <a class="static-cta" href="../index.html#pendulum">開啟「單擺」互動模擬</a>
-      <a href="worksheet-pendulum.html">列印學習單</a>
+      <a href="worksheet-pendulum.html">互動學習單</a>
     </div>
   </section>
 

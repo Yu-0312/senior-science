@@ -5,7 +5,7 @@
  * 用法：node tools/tests/run-all.js        （在專案根目錄執行）
  *      node tools/tests/run-all.js --fast  （略過耗時的稽核）
  *
- * 慢的兩支（meaning-audit、theme-audit）要對 246 個實驗各建置數百次，
+ * 慢的兩支（meaning-audit、theme-audit）要對 226 個實驗各建置數百次，
  * 合計數分鐘。日常開發用 --fast，發佈前一定要跑完整版。
  */
 "use strict";
@@ -43,7 +43,8 @@ files.forEach(f => {
   } catch (e) {
     const out = String(e.stdout || "") + String(e.stderr || "");
     console.log("✗ " + f.padEnd(24) + "失敗");
-    const errors = out.match(/^\s*✗.*$/gm);
+    // Audits put affected experiments on indented lines below the check.
+    const errors = out.match(/^[ \t]*✗.*(?:\r?\n[ \t]{5,}[^\r\n]+)*/gm);
     const detail = errors || String(e.stderr || e.message || out).split("\n").filter(Boolean);
     detail.slice(0, 6).forEach(l => console.log("     " + l.trim().slice(0, 350)));
     failed.push(f);

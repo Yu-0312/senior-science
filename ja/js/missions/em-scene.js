@@ -106,18 +106,33 @@ draw("closed-circuit-emf",({x,y,t})=>{
 });
 
 draw("resistors",({x,t})=>{
+  // Each bus is in series with the next one. The fraction of the incoming
+  // current entering a branch is its conductance divided by the total.
   const bus=(a,b,rows)=>{
-    for(const q of [a,b])L(q,rows[0][0],q,rows[rows.length-1][0]);
-    for(const [h,...parts] of rows){
-      L(a,h,b,h);parts.forEach((n,k)=>unit(a+(b-a)*(k+.5)/parts.length,h,n+" Ω",n===3?gold:n===6?blue:mint));
-    }
+    const weights=rows.map(([,...parts])=>1/parts.reduce((sum,r)=>sum+r,0));
+    const total=weights.reduce((sum,g)=>sum+g,0);
+    for(const q of [a,b])L(q,rows[0][0],q,rows.at(-1)[0],ink,2.5);
+    rows.forEach(([h,...parts],i)=>{
+      const ratio=weights[i]/total;
+      L(a,h,b,h,ink,1.5+2*ratio);
+      parts.forEach((n,k)=>{
+        const p=a+(b-a)*(k+.5)/parts.length,c=n===3?gold:n===6?blue:mint;
+        R(p-30,h-14,60,28,bg,c,4);W(p,h,n+" Ω",c,16);
+      });
+      if(rows.length>1)W(b-27,h-(parts.length>1?23:16),Math.round(100*ratio)+"%",ink,15);
+    });
   };
-  L(32,80,92,80);L(388,80,448,80);
+  L(32,80,92,80,ink,3);L(388,80,448,80,ink,3);
   if(x===1){bus(92,223,[[80,3]]);bus(223,388,[[50,6],[110,12]]);}
   if(x===2)bus(92,388,[[50,3,6],[110,12]]);
   if(x===3)bus(92,388,[[34,3],[80,6],[126,12]]);
   if(x===4){bus(92,253,[[50,3],[110,6]]);bus(253,388,[[80,12]]);}
-  for(const q of [32,448])C(q,80,6,bg,ink);wireDot(38,80,87,80,t);
+  for(const q of [32,448]){
+    C(q,80,6,bg,ink);
+    const p=q===32?51:429;
+    A(p-19,55,p+19,55,mint);W(p,32,"I",mint,18);W(p,108,"100%",dim,15);
+  }
+  wireDot(40,80,87,80,t);wireDot(393,80,440,80,t);
 });
 
 draw("capacitor",({x,y})=>{
@@ -141,19 +156,34 @@ draw("wheatstone",({x,z,y,t})=>{
   C(34,79,4,ink);C(406,79,4,ink);W(241,15,"+",red);W(241,143,"−",blue);
 });
 
-draw("e-deflection",({x,z,y,w,t})=>{
-  R(30,66,47,40);W(54,86,"e⁻",ink);
-  R(106,23,290,8,red);R(106,138,290,8,blue);
-  for(let j=0;j<6;j++) {
-    W(122+50*j,13,"+",red);W(122+50*j,128,"−",blue);
+draw("e-deflection",({y,t})=>{
+  // Display the 20 mm plate separation and the exit offset on the same
+  // vertical scale. The loupe enlarges the offset, not the electric field.
+  const p=u=>[76+192*u,86-5*y*u*u],exit=p(1),read=132-40*y;
+  R(10,66,42,40,steel,dim);W(31,86,"e⁻",ink);
+  R(76,29,192,7,red);R(76,136,192,7,blue);
+  for(let j=0;j<5;j++){
+    W(89+42*j,18,"+",red);W(89+42*j,126,"−",blue);
   }
-  L(76,86,446,86,dim,1,true);
-  const p=u=>[106+290*u,86-24*y*u*u];
-  L(76,86,106,86,mint);P(pathOf(32,p));
-  for(let n=0;n<3;n++)C(...p((t*2+n/3)%1),4,mint);
-  R(415,35,7,21);R(415,65,7,60);
-  const fy=86-24*y*(1+2*19/290);
-  L(396,86-24*y,415,fy,mint);
+  L(74,86,270,86,dim,1,true);
+  for(const x of [105,167,229])A(x,46,x,71,steel,2);
+  L(52,86,76,86,mint);P(pathOf(40,p),mint,2.5);
+  for(let n=0;n<3;n++)C(...p((t+n/3)%1),4,mint);
+  C(268,82,16,"none",gold,2);
+  C(...exit,3.5,gold);
+  L(280,71,314,35,gold,1,true);L(280,93,314,143,gold,1,true);
+  R(314,7,155,146,bg,steel,8);
+  W(391,22,"Δy (mm)  ×8",gold,16);
+  R(326,132-40*1.1,66,40*.3,"#135662","none",2);
+  L(391,39,391,132,dim,1.5);
+  for(let i=0;i<=9;i++){
+    const h=132-10*i;
+    L(391,h,i%2?396:401,h,dim,1.5);
+    if(i%2===0)W(428,h,i/4,ink,14);
+  }
+  L(326,132,391,132,dim,1,true);
+  A(332,read,388,read,gold,3);
+  C(351,read,5,mint);
 });
 
 draw("circuit-sandbox",({x,z,y,w,t})=>{
@@ -241,16 +271,25 @@ draw("oscilloscope",({x,z,y,w,t})=>{
 });
 
 draw("electrostatic-induction",({x,y})=>{
-  const height=[0,3,18,6,4][x],q=[0,3,6,2,5][x],p=241-height*7;
-  R(186,74,166,68,"none",dim,17);
-  R(261,47,16,40);C(269,41,20,gold);W(269,40,"−",bg,22);
+  const gap=[0,3,18,6,4][x],q=[0,3,6,2,5][x],p=288-gap*9;
+  R(225,74,166,74,"none",dim,17);
+  R(300,47,16,40);C(308,41,20,gold);W(308,40,"−",bg,22);
   R(p-86,29,86,25,steel,red);
-  for(let n=0;n<q;n++)W(p-8-13*n,41,"+",red,15);
-  L(p+2,60,248,60,dim,1,true);
-  for(const s of [-1,1]){
-    const end=[269+s*50*Math.sin(y*.26),84+50*Math.cos(y*.26)];
-    L(269,84,...end,gold,5);C(...end,6,red);W(...end,"+",bg,12);
+  for(let n=0;n<q;n++){
+    const x=p-9-13*n;
+    L(x-4,41,x+4,41,red,2);L(x,37,x,45,red,2);
   }
+  L(p,60,288,60,dim,1,true);
+  for(const a of [p,288])L(a,55,a,65,dim,1.5);
+  R(29,77,169,66,bg,steel,9);
+  W(113,96,"q = +"+q+" μC",red,17);
+  W(113,124,"r = "+gap+" cm",ink,17);
+  for(const s of [-1,1]){
+    const end=[308+s*50*Math.sin(y*.26),84+50*Math.cos(y*.26)];
+    L(308,84,...end,gold,5);C(...end,7,red);W(...end,"+",bg,14);
+  }
+  W(435,86,"q′",mint,17);
+  W(435,113,y+" μC",mint,17);
 });
 
 draw("electric-heating",({x,y,t})=>{
@@ -340,15 +379,19 @@ draw("bode-low-pass",({x,z,y,w,t})=>{
   W(87,80,"200 Hz",mint,14);W(85,148,"4 kHz",gold,14);
 });
 
-draw("wire-resistivity",({x,y})=>{
+draw("wire-resistivity",({x})=>{
   const d=[0,.2,.5,.3,.8][x],l=[0,2,4,1,8][x];
-  const a=57,b=57+30*l;
-  L(a,28,b,28,dim,1,true);W((a+b)/2,16,"ℓ",ink);
+  const a=56,b=a+30*l;
+  L(a,36,b,36,dim,1,true);
+  for(const q of [a,b])L(q,31,q,41,dim,1.5);
+  W((a+b)/2,18,l+" m",ink,17);
   R(a,72-d*22,b-a,d*44,"#c27a50",gold,2);
-  C(b,72,d*22,"#d7956a",gold);C(394,72,58*d,"#c27a50",gold);
-  L(394-d*58,72,394+d*58,72,ink);W(394,132,"d");
-  L(57,72+d*22,57,130,blue);L(b,72+d*22,b,130,blue);
-  L(57,130,b,130,blue);unit((57+b)/2,130,"Ω",blue,29);
+  C(b,72,d*22,"#d7956a",gold);
+  C(394,68,51*d,"#c27a50",gold);L(394-d*51,68,394+d*51,68,ink);
+  W(394,15,d+" mm",gold,16);
+  W(394,133,Number((Math.PI*d*d/4).toPrecision(3))+" mm²",gold,17);
+  L(a,72+d*22,a,130,blue);L(b,72+d*22,b,130,blue);
+  L(a,130,b,130,blue);unit((a+b)/2,130,"Ω",blue,29);
 });
 
 draw("resistance-vs-temperature",({x,y})=>{
@@ -416,13 +459,35 @@ draw("current-field",({x,y,t})=>{
 });
 
 draw("lorentz",({x,y,t})=>{
-  const r=y*1.85,a=239-r;
-  for(let i=0;i<5;i++)for(let j=0;j<3;j++)field(58+i*91,39+j*41,-1,steel);
-  const q=atAngle(a,80,r,-turn*t),th=-turn*t;
-  C(a,80,r,"none",mint);
-  A(...q,q[0]+Math.sin(th)*28,q[1]-Math.cos(th)*28,blue);
-  A(...q,a,80,gold);C(...q,8,red);W(...q,"+",bg,14);
-  W(408,136,"B",dim);
+  // Keep the same scale and clock for every shot. At 1 km/s the ion
+  // travels 1 mm in a microsecond. Freeze at the detector until reset.
+  const speed=[0,80,100,120,45,90][x],charge=x===1?2:1,half=Math.PI*y/speed;
+  const r=1.9*y,X=191,Y=135,elapsed=Math.min(half,1.5*t);
+  const at=h=>[X+r*Math.sin(h),Y-r*(1-Math.cos(h))],angle=Math.PI*elapsed/half;
+  R(9,9,127,142,bg,steel,9);
+  W(72,31,[0,4,1,2,4,3][x]+" u",ink,18);
+  W(72,62,charge===2?"+2e":"+e",red,19);
+  W(72,94,speed+" km/s",blue,18);
+  field(35,126,-1,dim);W(84,126,"0.1 T",dim,17);
+  for(const a of [221,260,299])for(const b of [21,59,97,135])field(a,b,-1,steel);
+  R(X-8,11,8,Y-19,dim,"none",2);R(X-8,Y+8,8,10,dim,"none",2);
+  A(145,Y,X,Y,blue);
+  P(pathOf(64,u=>at(Math.PI*u)),mint,2.5);
+  L(X-11,Y-2*r,X+3,Y-2*r,gold,4);
+  L(X,Y-r,X+r,Y-r,dim,2,true);
+  C(X,Y-r,3,ink);
+  // Velocity is tangent and the magnetic force always points inward.
+  const q=at(angle),v=speed*.38,f=charge*speed*.27;
+  A(...q,q[0]+v*Math.cos(angle),q[1]-v*Math.sin(angle),blue);
+  A(...q,q[0]-f*Math.sin(angle),q[1]-f*Math.cos(angle),gold);
+  C(...q,7,red);W(...q,"+",bg,14);
+  const hand=(s,l)=>[395+l*Math.sin(.8*Math.PI*s),61-l*Math.cos(.8*Math.PI*s)];
+  C(395,61,49,"none",steel,4);
+  for(let i=0;i<25;i++)L(...hand(i/10,44),...hand(i/10,i%5?41:36),dim,1.5);
+  L(395,61,...hand(half,38),gold,5);
+  L(395,61,...hand(elapsed,38),mint,2.5);
+  C(395,61,4,ink);
+  W(395,136,Number(half.toPrecision(4))+" μs",gold,18);
 });
 
 draw("induction",({x,z,y,t})=>{
@@ -469,13 +534,40 @@ draw("transformer",({x,z,y,t})=>{
 });
 
 draw("mass-spec",({x,y,t})=>{
-  const diam=1.9*y;
-  for(let a=0;a<4;a++)for(let j=0;j<3;j++)field(207+72*a,35+43*j,-1,steel);
-  R(37,77,130,6,red);R(37,124,130,6,blue);
-  A(64,84,64,123,gold,2);L(36,104,187,104,mint);
-  const curve=u=>[187+diam*(1-Math.cos(u*Math.PI))/2,104-diam*Math.sin(Math.PI*u)/2];
-  P(pathOf(32,curve));C(...curve(t),6,mint);L(188,107,452,107,dim,3);
-  L(187+diam,100,187+diam,117,gold,4);W(112,57,"E × B",gold,14);
+  // E points down and both fields point into the page. The magnetic force
+  // on the selected positive ion points up. Neither its velocity nor the
+  // tangent changes abruptly as the electric force ceases at the slit.
+  const X=256,Y=128,scale=2.4,r=scale*y/2,hit=Y-2*r;
+  const arc=u=>[X+r*Math.sin(Math.PI*u),Y-r*(1-Math.cos(Math.PI*u))];
+  R(261,7,203,145,"#10243a",steel,8);
+  for(const a of [284,325,381,432])for(const b of [26,60,94,131])field(a,b,-1,steel);
+  R(18,10,163,77,bg,steel,8);
+  W(99,31,"E = "+x+" kV/m",gold,16);
+  W(99,63,"B = 0.2 T",blue,16);
+  R(15,122,22,12,steel,dim);
+  R(44,100,137,6,red);R(44,150,137,6,blue);
+  W(31,102,"+",red);W(31,147,"−",blue);
+  for(const a of [63,114,165])field(a,128,-1,blue);
+  A(89,110,89,146,gold,2);A(139,146,139,110,blue,2);
+  // Film and ruler are vertical, with zero at the entrance.
+  R(X-8,11,8,Y-18,dim,"none",1);R(X-8,Y+7,8,17,dim,"none",1);
+  W(218,146,"cm",dim,14);
+  for(let i=0;i<=45;i+=5){
+    const h=Y-i*scale;
+    L(X-8,h,i%10?241:235,h,ink,1.5);
+    if(i&&i%10===0)W(218,h,i,ink,14);
+  }
+  L(37,Y,X,Y,mint,2.5);P(pathOf(64,arc),mint,2.5);
+  A(184,Y,212,Y,mint,2);
+  const s=t*(X-37+Math.PI*r);
+  const ion=s<X-37?[37+s,Y]:arc((s-X+37)/(Math.PI*r));
+  C(...ion,5,mint);
+  L(X-11,hit,X+3,hit,gold,4);
+  for(const h of [hit,Y])L(X+6,h,364,h,dim,1,true);
+  L(355,hit,355,Y,gold,2);
+  for(const h of [hit,Y])L(349,h,361,h,gold,2);
+  R(370,(Y+hit)/2-14,49,28,bg);
+  W(394,(Y+hit)/2,"2r",gold,19);
 });
 
 draw("ampere-force",({x,y,t})=>{
@@ -502,15 +594,42 @@ draw("motional-emf",({x,z,y,t})=>{
 });
 
 draw("rail-rods",({x,z,y,w,t})=>{
-  const a=53+39*x*t,b=170+39*z*t;
-  R(a,38,b-a,84,"#14374a");
-  for(let i=0;i<6;i++){field(72+i*68,77,-1,blue);}
-  for(const h of [38,122])L(27,h,454,h,dim,5);
-  for(const [p,v,c] of [[a,x,gold],[b,z,mint]]){
-    R(p-7,30,14,99,c);
-    A(p,18,p+v*22,18,c);
+  // Hold the measured state at t = 2 s, including in reduced motion.
+  // Only the conventional current moves. The faint pair marks t = 0.
+  const px=35,start=45,front=start+3*px,a=start+2*x*px,b=front+2*z*px;
+  const top=68,bottom=top+px,m=(a+b)/2;
+  W((start+front)/2,13,"0 s  ·  3 m",dim,15);
+  W(399,16,"t = 2 s",ink,17);
+  for(const p of [start,front]){
+    L(p,22,p,118,dim,1,true);
+    R(p-5,59,10,53,"none",steel);
   }
-  if(w){const m=(a+b)/2,s=Math.sign(z-x)*Math.min((b-a)*.25,20*w);A(m+s,38,m-s,38,ink);A(m-s,122,m+s,122,ink);}
+  L(start,22,front,22,dim,1.5);
+  for(const [from,to,h,c] of [[start,a,34,gold],[front,b,48,mint]]){
+    A(from,h,to,h,c,3);L(to,h,to,59,c,1.5,true);C(from,h,3,c);
+  }
+  R(a,top,b-a,px,"#14374a");
+  for(let i=0;i<11;i++)field(start+px*(i+.5),85,-1,blue);
+  for(const h of [top,bottom]){
+    L(23,h,454,h,dim,6);
+    for(const p of [23,454])C(p,h,4,steel,dim);
+  }
+  for(const [p,c] of [[a,gold],[b,mint]]){
+    R(p-6,56,12,59,c);
+    for(const h of [top,bottom])C(p,h,3,bg);
+    L(p,119,p,148,c,1.5);
+  }
+  if(w){
+    const s=Math.sign(z-x)*Math.min((b-a)*.29,23);
+    A(m+s,top,m-s,top,ink,3);A(m-s,bottom,m+s,bottom,ink,3);
+    const progress=(w*4*t)%1,u=z>x?progress:1-progress;
+    C(a+(b-a)*u,bottom,3.5,mint);
+    C(b-(b-a)*u,top,3.5,mint);
+  }
+  L(a,137,b,137,ink,1.5);
+  const label=b-a<55?b+34:m;
+  R(label-26,122,52,30,bg);
+  W(label,137,y+" m",ink,17);
 });
 
 draw("coil-torque",({x,y})=>{
@@ -578,13 +697,24 @@ draw("antenna-resonance",({x,z,y,t})=>{
 
 draw("compass-field",({x,y})=>{
   const east=[0,15,10,20,30,10][x],north=[0,0,-25,30,0,-35][x];
-  C(332,80,58,"none",steel,3);
-  for(let n=0;n<24;n++)L(...atAngle(332,80,52,n*turn/24),...atAngle(332,80,58,n*turn/24),dim);
-  const a=rad(y)-Math.PI/2;
-  for(const d of [-1,1])A(332,80,...atAngle(332,80,47*d,a),d>0?red:blue,5);
-  W(332,13,"N",ink,14);W(403,80,"E",ink,14);
-  A(75,125,75,77,blue);A(75,77,75+1.6*east,77-1.6*north,gold);
-  A(75,125,75+1.6*east,77-1.6*north,mint);
+  // One cell is 5 μT. Use the same head-to-tail construction and clockwise
+  // bearings that the learner will need in the unknown-field trial.
+  for(let i=0;i<=15;i++)L(66+10*i,14,66+10*i,144,steel,1);
+  for(let i=0;i<=13;i++)L(66,14+10*i,216,14+10*i,steel,1);
+  const X=96+2*east,Y=74-2*north;
+  A(96,134,96,74,blue,3.5);
+  A(96,74,X,Y,gold,3.5);
+  A(96,134,X,Y,mint,3.5);
+  C(96,134,4,ink);C(X,Y,4,gold);
+  W(33,87,"30",blue,17);W(33,108,"μT",blue,17);
+  L(235,12,235,148,steel,2);
+  const needle=(d,r)=>atAngle(356,80,r,rad(d)-Math.PI/2);
+  C(356,80,54,bg,steel,3);
+  for(let i=0;i<360;i+=10)L(...needle(i,54),...needle(i,i%30?49:44),i%30?steel:dim,2);
+  P(pathOf(36,u=>needle(y*u,33)),mint,2);
+  for(const [i,s] of ["N","E","S","W"].entries())W(...needle(90*i,66),s,ink,16);
+  for(const k of [0,180])P([needle(y+k,43),needle(y+k-90,7),needle(y+k+90,7)],k?blue:red,1,k?blue:red,true);
+  C(356,80,5,gold);
 });
 
 draw("electromagnet",({x,z,y,w,t})=>{
@@ -629,13 +759,22 @@ draw("cyclotron-frequency",({x,y,t})=>{
 });
 
 draw("mutual-induction",({x,y,t})=>{
-  const i=[0,-2,1,0,-1,3][x],ms=[0,40,10,20,10,60][x];
-  L(38,80,223,80,steel,1);W(45,22,"I₁",gold);
-  P([[33,80],[68,80],[68+ms*2.2,80-i*20],[220,80-i*20]],gold);
-  L(250,80,453,80,steel,1);W(266,21,"ε₂",mint);
-  const h=80-y*12;
-  P([[252,80],[290,80],[290,h],[290+ms*2.2,h],[290+ms*2.2,80],[452,80]],mint);
-  C(68+t*ms*2.2,80-i*20*t,4,ink);C(290+t*ms*2.2,h,4,ink);
+  const delta=[0,-2,1,0,-1,3][x],ms=[0,40,10,20,10,60][x];
+  const length=2.8*ms,h=85-10*y,end=85-16*delta;
+  const signed=n=>(n>0?"+":"")+n;
+  for(const from of [47,287]){
+    for(let i=0;i<=6;i++)L(from+i*28,32,from+i*28,129,steel,1);
+    L(from-18,85,from+184,85,dim,1,true);
+    W(from-27,143,"ms",dim,14);
+    for(let i=0;i<=3;i++)W(from+56*i,143,i*20,dim,15);
+  }
+  W(127,16,"ΔI₁ = "+signed(delta)+" A",gold,17);
+  W(367,16,"ε₂ = "+signed(y)+" V",mint,17);
+  P([[29,85],[47,85],[47+length,end],[231,end]],gold,3);
+  L(47+length,85,47+length,end,dim,1,true);
+  if(y)R(287,Math.min(h,85),length,Math.abs(h-85),"#1a625c","none",0);
+  P([[269,85],[287,85],[287,h],[287+length,h],[287+length,85],[471,85]],mint,3);
+  C(47+t*length,85-16*delta*t,4,ink);C(287+t*length,h,4,ink);
 });
 
 draw("biot-savart-axis",({x,y,t})=>{
@@ -661,14 +800,21 @@ draw("solenoid-field",({x,y})=>{
   dial(400,95,y/0.65-1,"B",mint,41);
 });
 
-draw("em-spectrum",({x,y,t})=>{
-  const k=2+Math.log10(3000/y)*2.8;
-  R(29,37,18,81,steel);R(433,37,18,81,steel);
-  wave(47,433,78,35,k,-turn*t*Math.max(1,Math.round(k*.6)),mint);
-  L(47,78,433,78,steel,1,true);
-  const a=118,b=a+386/k;
-  P([[a,123],[a,132],[b,132],[b,123]],gold);
-  W((a+b)/2,145,"λ",gold,14);W(240,21,"c",ink);A(189,21,221,21,dim);
+draw("em-spectrum",({y,t})=>{
+  // Switch the ruler, never the wavelength law. The 200 mm and 210 mm
+  // calibrations use exactly the same zoom, including the crests.
+  const span=y>250?10000:y>=100?1000:y>=10?50:y>=1?10:3;
+  const x0=40,x1=440,k=span/y,a=94,b=a+(x1-x0)/k;
+  R(22,40,18,71,steel);R(440,40,18,71,steel);
+  L(x0,74,x1,74,steel,1,true);
+  wave(x0,x1,74,30,k,-turn*t,mint,2.5);
+  W(127,17,"λ = "+y+" mm",gold,17);
+  W(349,17,Number((300000/y).toPrecision(6))+" MHz",ink,17);
+  P([[a,109],[a,117],[b,117],[b,109]],gold,2.5);
+  L(x0,126,x1,126,dim,1.5);
+  for(let i=0;i<=20;i++)L(x0+20*i,126,x0+20*i,i%5?130:134,dim,1.4);
+  for(let i=0;i<=4;i++)W(x0+100*i,145,i*span/4,ink,14);
+  W(16,145,"mm",dim,14);
 });
 
 draw("photoelectric",({x,y,t})=>{
@@ -759,11 +905,17 @@ draw("cathode-ray-em",({x,y,t})=>{
 
 draw("spectroscopy",({x,y,t})=>{
   const a=[0,1,3,.5,1.2,2][x],b=[0,3,6.1,2,3.7,6][x];
-  L(32,24+17*a,159,24+17*a,blue,3);
-  L(32,24+17*b,159,24+17*b,blue,3);
-  A(96,24+17*a,96,24+17*b,mint);C(96,24+17*(a+(b-a)*t),5,gold);
-  wave(121,230,22+8.5*(a+b),6,1250/y,-turn*t,gold);
+  const pos=e=>18+20*e;
+  W(120,13,"E (eV)",ink,15);
+  for(const e of [a,b]){
+    L(70,pos(e),173,pos(e),blue,3);
+    W(43,pos(e),"−"+e,blue,16);
+  }
+  A(107,pos(a),107,pos(b),mint);C(107,pos(a+(b-a)*t),5,gold);
+  wave(124,227,pos((a+b)/2),6,1240/y,-turn*t,gold);
   spectrum(241,451,76,y);
+  W(346,21,"ΔE = "+Number((b-a).toFixed(1))+" eV",gold,17);
+  W(346,132,Number(y.toPrecision(4))+" nm",ink,17);
 });
 
 draw("solar-cell",({x,z,y,t})=>{
@@ -778,14 +930,35 @@ draw("solar-cell",({x,z,y,t})=>{
   W(304,134,"E = P × t",mint);
 });
 
-draw("geiger-statistics",({x,y,t})=>{
-  const d=4.5*y;
-  L(44,111,436,111,dim);
-  for(let i=-4;i<=4;i++)L(240+46*i,108,240+46*i,117,dim);
-  P(pathOf(90,u=>[48+384*u,110-77*Math.exp(-.5*((u-.5)*384/d)**2)]),mint);
-  L(240,33,240,111,ink,1,true);
-  P([[240-d,91],[240-d,80],[240+d,80],[240+d,91]],gold,2);
-  W(240,132,"N / μ",mint,14);
+draw("geiger-statistics",({x,y})=>{
+  // Plot the discrete Poisson mass at each integer count. At the largest
+  // mean (600) exp(−μ) is still representable. Normalize by the modal mass
+  // to compare widths as t changes. The bracket is ± one standard deviation.
+  const mean=5*x,dx=360/mean,d=3.6*y;
+  const x0=240-mean*dx,base=111;
+  const p=[Math.exp(-mean)];
+  for(let k=1;k<=Math.ceil(1.55*mean);k++)p.push(p[k-1]*mean/k);
+  const h=p[mean],bars=[];
+  L(42,base,438,base,dim,1.5);
+  for(let i=0;i<p.length;i++){
+    const a=x0+dx*i,height=64*p[i]/h;
+    if(a<45||a>435||height<.15)continue;
+    const half=dx*.43;
+    bars.push([a-half,base],[a-half,base-height],[a+half,base-height],[a+half,base]);
+  }
+  P(bars,mint,.4,"#279b87");
+  L(240,42,240,base,ink,1,true);
+  W(68,19,"μ = "+mean,ink,16);
+  W(395,19,"σ/μ = "+Number(y.toFixed(2))+"%",gold,16);
+  P([[240-d,41],[240-d,31],[240+d,31],[240+d,41]],gold,2);
+  W(240,15,"±σ",gold,15);
+  for(const q of [.5,.75,1,1.25,1.5]){
+    const a=240+(q-1)*360;
+    L(a,base,a,base+6,dim,1.5);
+    W(a,127,q,ink,14);
+  }
+  W(240,147,"N / μ",ink,14);
+  W(99,58,"P / Pₘₐₓ",dim,14);
 });
 
 draw("atom-structure",({x,z,t})=>{
@@ -801,12 +974,20 @@ draw("atom-structure",({x,z,t})=>{
 draw("bohr-hydrogen",({x,y,t})=>{
   const n=[0,3,6,2,4,5][x],m=[0,2,3,1,2,4][x];
   for(let k=1;k<=6;k++){
-    C(132,80,10*k,"none",k===n?gold:k===m?mint:steel,1.5);
+    const active=k===n||k===m;
+    C(128,80,10*k,"none",k===n?gold:k===m?mint:steel,active?2.5:1.5);
   }
-  C(132,80,5,red);
-  A(132+10*n,80,132+10*m,80,mint);C(132+10*n,80,4,gold);
-  wave(225,443,80,21,1+y,-turn*t,violet);
-  W(329,138,"hν",violet);
+  C(128,80,5,red);
+  A(128+10*n,80,128+10*m,80,mint);
+  C(128+10*n,80,4,gold);
+  W(39,41,"n = "+n,gold,16);W(39,119,"n = "+m,mint,16);
+  // The window spans 1240 nm, so its number of cycles is E in eV.
+  const lambda=1240/y;
+  W(335,24,"λ = "+Number(lambda.toPrecision(4))+" nm",violet,17);
+  L(222,80,448,80,steel,1,true);
+  wave(222,448,80,23,y,-turn*t,violet,2.5);
+  P([[222,114],[222,123],[448,123],[448,114]],dim,1.5);
+  W(335,141,"1240 nm",ink,16);
 });
 
 draw("matter-wave",({x,z,y,w,t})=>{
@@ -839,6 +1020,7 @@ draw("x-ray-tube",({x,y})=>{
 draw("mass-energy",({x,y})=>{
   R(209,112,54,19,steel);P([[236,42],[208,112],[263,112]],dim,2,steel,true);
   const d=y*0.15;
+  W(236,15,"ΔE = "+Math.round(y*90)+" J",gold,17);
   L(86,48-d,386,48+d,ink,4);C(236,48,6,gold);
   for(const s of [-1,1]){
     const p=236+s*150,h=48+s*d;
@@ -846,7 +1028,7 @@ draw("mass-energy",({x,y})=>{
     R(p-40,h+28,80,32,bg);if(s>0)R(p-40,h+28,Math.min(80,y*.68),32,gold);
     else W(p,h+43,"m₀",ink);
   }
-  W(236,145,"ΔE / c²",gold,14);
+  W(236,145,"Δm = ΔE / c²",gold,16);
 });
 
 draw("nuclear-chain-reaction",({x,y,t})=>{

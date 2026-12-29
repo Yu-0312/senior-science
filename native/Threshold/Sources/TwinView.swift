@@ -4,6 +4,7 @@ import AppKit
 struct TwinView: View {
     @Binding var lab: Twins
     @State private var history = false
+    @State private var showMap = false
     @State private var reset = false
     @State private var saved: String?
     private var wavelength: Binding<Int> { Binding(get: { lab.nm }, set: { lab.tune($0) }) }
@@ -85,12 +86,24 @@ struct TwinView: View {
                     Button { history = true } label: { Label("Evidence", systemImage: "list.bullet.rectangle") }
                         .disabled(lab.shots.isEmpty).keyboardShortcut("l",modifiers:.command)
                     Spacer()
+                    if !lab.unique || lab.solved {
+                        Button { showMap=true } label: {
+                            Label(lab.solved ? "Test proof" : "Pair map",systemImage:"square.grid.3x3")
+                        }.keyboardShortcut("p",modifiers:[])
+                    }
+                    Spacer()
                     if !lab.solved { Button("New pair") { reset = true } }
                 }.buttonStyle(.borderless).controlSize(.large)
-            }.frame(width:314).padding(22).background(Color.surface,in:RoundedRectangle(cornerRadius:20))
+            }.frame(width:314).padding(22).panel(20)
         }
         .confirmationDialog("Replace both plates and clear your evidence?",isPresented:$reset) {
             Button("New pair",role:.destructive) { lab.next(); saved = nil }
+        }
+        .sheet(isPresented:$showMap) {
+            HypothesisMap(map:FlashMap(history:lab.shots,nm:lab.nm,rebuilding:lab.solved)) { nm in
+                if let nm, !lab.unique { lab.tune(nm) }
+                showMap=false
+            }
         }
         .sheet(isPresented:$history) {
             VStack(alignment:.leading,spacing:16) {
@@ -122,7 +135,7 @@ struct TwinView: View {
                     .disabled(lab.nm>=700).accessibilityLabel("Longer by 5 nanometers")
             }
             Spectrum(nm:wavelength)
-        }.padding(14).background(Color.surface,in:RoundedRectangle(cornerRadius:16))
+        }.padding(14).panel(16)
     }
     private var reference: some View {
         VStack(alignment:.leading,spacing:8) {
@@ -135,7 +148,7 @@ struct TwinView: View {
                     }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
                 }
             }.font(.system(size:13))
-        }.padding(15).background(Color.surface,in:RoundedRectangle(cornerRadius:16))
+        }.padding(15).panel(16)
     }
     private var forecast: some View {
         let bins=lab.forecast
@@ -190,40 +203,18 @@ struct TwinView: View {
                 Spacer()
                 Text("\(lab.nm) nm").font(.callout.monospacedDigit()).foregroundStyle(light)
             }
-            Canvas { g, size in
-                let x=size.width/2, y=size.height*0.79
-                let base=CGRect(x:x-69,y:y,width:138,height:15)
-                g.fill(Path(roundedRect:base,cornerRadius:5),with:.linearGradient(
-                    Gradient(colors:[.gray,.white,.gray]),startPoint:CGPoint(x:x-69,y:y),endPoint:CGPoint(x:x+69,y:y)))
-                let source=CGPoint(x:x-50,y:6), point=CGPoint(x:x,y:y)
-                func ball(_ p:CGPoint, _ r:CGFloat, _ c:Color) {
-                    g.fill(Path(ellipseIn:CGRect(x:p.x-r,y:p.y-r,width:r*2,height:r*2)),with:.color(c))
-                }
-                var ray=Path()
-                ray.move(to:source);ray.addLine(to:point)
-                g.stroke(ray,with:.color(light.opacity(0.42)),style:StrokeStyle(lineWidth:2,dash:[5,6]))
-                ball(source,7,light)
-                if let emits=active {
-                    for i in 1...3 {
-                        let f=CGFloat(i)/4
-                        let center=CGPoint(x:source.x+f*50,y:6+(y-6)*f)
-                        ball(center,10,light.opacity(0.2)); ball(center,4,light)
-                    }
-                    ball(point,14,color.opacity(0.2));ball(point,5,color)
-                    if emits {
-                        for i in 0...2 {
-                            let head=CGPoint(x:x+26+CGFloat(i)*22,y:y*(0.16+CGFloat(i)*0.20))
-                            var trail=Path();trail.move(to:point);trail.addLine(to:head)
-                            g.stroke(trail,with:.color(Color.sea.opacity(0.45)),lineWidth:2)
-                            ball(head,7,.sea)
-                            g.fill(Path(CGRect(x:head.x-3,y:head.y-1,width:6,height:2)),with:.color(.ink))
-                        }
-                    }
-                }
+            GeometryReader { proxy in
+                let surface = bit == 2 ? lab.revealed?.a : lab.revealed?.b
+                EmitterRig(beam:beam,surface:surface,reading:active,vertical:true,
+                           pose:BenchCamera(yaw:-22,elevation:4),elapsed:1.45,size:proxy.size)
             }.frame(minHeight:92)
             Label(state,systemImage:active == true ? "arrow.up.circle.fill" : active == false ? "xmark.square.fill" : "circle.dotted")
                 .bold().foregroundStyle(color)
-        }.padding(17).background(Color.surface,in:RoundedRectangle(cornerRadius:18))
+        }.padding(17).background(
+            RadialGradient(colors:[light.opacity(0.095),.clear],center:.center,startRadius:0,endRadius:198),
+            in:RoundedRectangle(cornerRadius:18))
+            .panel(18)
+            .overlay(RoundedRectangle(cornerRadius:18).stroke(color.opacity(active == true ? 0.5 : 0.17)))
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Plate \(label). \(lab.nm) nanometers. \(state).")
     }

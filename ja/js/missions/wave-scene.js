@@ -78,14 +78,19 @@ draw("physical-pendulum",({x,t})=>{
   W(368,33,"d",gold);R(276,53,186,12,steel);R(276,53,186*x/1.5,12,gold);
   W(368,94,"I + md²",mint,15);R(276,112,186,12,steel);R(276,112,186*(.16+x*x)/2.41,12,mint);
 });
-draw("torsion-pendulum",({x,t})=>{
-  const r=[30,16,50,20][x],m=[7,12,5,10][x],a=.8*Math.cos(tau*t);
+draw("torsion-pendulum",({x,y,t})=>{
+  const r=[30,16,50,20][x],m=[7,12,5,10][x],a=.8*Math.cos(2*tau*t/y);
   L(55,15,228,15,dim,4);L(142,16,142,98,ink,2);
   const b=r*Math.cos(a),h=r*Math.sin(a);
   L(142-b,100-h*.26,142+b,100+h*.26,blue,4); C(142,100,4,ink);
   C(142-b,100-h*.26,m,gold);C(142+b,100+h*.26,m,gold);
-  C(350,80,r,"none",steel);L(350-b,80-h,350+b,80+h,blue,3);C(350,80,4,ink);
-  C(350-b,80-h,m,gold);C(350+b,80+h,m,gold);
+  C(350,72,r,"none",steel);L(350-b,72-h,350+b,72+h,blue,3);C(350,72,4,ink);
+  C(350-b,72-h,m,gold);C(350+b,72+h,m,gold);
+  W(142,138,"Σm = "+[200,500,100,400][x]+" g",gold,16);
+  W(350,13,"r = "+r/2+" cm",ink,16);
+  L(260,139,440,139,dim,1,true);
+  wave(260,440,139,-10,2/y,Math.PI/2,mint,2);
+  C(260+180*t,139-12.5*a,3.5,gold);W(457,139,"2s",dim,15);
 });
 draw("resonance-phase-lag",({y,t})=>{
   const a=rad(y),f=tau*t;
@@ -139,15 +144,22 @@ draw("bernoulli",({x,y,t})=>{
   A(38,79,38+x*13,79,ink);A(188,80,188+x*21,80,mint);
   W(244,27,"P₂",y<=0?red:mint);L(244,41,244,62,dim);
 });
+function pressureGauge(cx,cy,kpa,max){
+  const pt=(v,r)=>[cx-r*Math.cos(Math.PI*v/max),cy-r*Math.sin(Math.PI*v/max)];
+  C(cx,cy,53,steel,dim);C(cx,cy,48,bg);
+  for(let j=0;j<=10;j++)L(...pt(max*j/10,45),...pt(max*j/10,j%5?39:36),dim,2);
+  A(cx,cy,...pt(kpa,35),gold,2.5);C(cx,cy,4,ink);
+  W(cx-35,cy+14,0,ink,14);W(cx+31,cy+14,max,ink,14);W(cx,cy+32,"kPa",dim,15);
+}
 draw("gas",({x,y,t})=>{
   const w=[152,304,228,182][x];
-  bath(34,24,w,113,0);R(31,20,w+6,8,dim);
+  bath(34,21,w,107,0);R(31,17,w+6,8,dim);
   for(let j=1;j<=[12,24,12,18][x];j++){
-    const a=45+(w-22)*(.5+.47*Math.cos(j*2.4+t*tau)),b=82+43*Math.sin(j*1.65+t*tau);
+    const a=45+(w-22)*(.5+.47*Math.cos(j*2.4+t*tau)),b=76+45*Math.sin(j*1.65+t*tau);
     C(a,b,3,j%3?blue:gold);
   }
-  C(403,79,43,"none",steel);A(403,79,403+35*Math.cos(rad(140+y*1.4)),79+35*Math.sin(rad(140+y*1.4)),red);
-  W(403,105,"P",ink,14);
+  L(34+w,78,350,78,dim,4);pressureGauge(403,78,y,200);
+  W(34+w/2,145,[20,40,30,24][x]+" L · "+[300,280,360,320][x]+" K",ink,16);
 });
 draw("gas-laws",({x,z,t})=>{
   const p=61+27*x;
@@ -220,19 +232,23 @@ draw("continuity-hydraulic",({x,z,y,w})=>{
   A(329,h-9,329,Math.max(12,h-9-y*.03),mint); W(208,42,"p",blue);
 });
 draw("heat-engine-principle",({x,y})=>{
-  const d=[4,2,6,5][x]*20;
+  const d=[4,2,6,5][x]*20,load=[8,7,9,12][x];
   bath(225-d/2,40,d,96,65);
   R(220-d/2,59,d+10,13,gold); L(225,59,225,28,dim,9);
-  A(225,25,225,55,red);
+  A(225,55-3.6*load,225,55,red);
+  W(80,51,d/20+" cm²",ink,18);W(80,86,load+" N",red,18);
   for(let i=0;i<3;i++)A(225+(i-1)*d*.33,112,225+(i-1)*d*.33,74,mint);
-  clockAt(379,85,43,y/50);
+  L(225+d/2,104,340,104,dim,4);pressureGauge(385,85,y,50);
 });
 draw("density-lab",({x})=>{
   const a=[40,35,30,56][x],b=[60,75,54,72][x];
   [a,b].forEach((q,i)=>{
     const u=99+191*i;
     bath(u,12,92,128,1.5*q);
-    for(let j=0;j<8;j++)L(u+1,140-j*15,u+12,140-j*15,dim,1);
+    for(let j=0;j<=8;j++)L(u+1,140-j*15,u+12,140-j*15,dim,1);
+    const edge=i?u+92:u;
+    L(edge,140-1.5*q,edge+(i?17:-17),140-1.5*q,blue,2);
+    W(edge+(i?48:-48),140-1.5*q,q+" mL",blue,16);
     if(i)C(u+50,113,Math.sqrt(b-a)*3.6,dim,gold);
   });
   A(216,80,270,80,ink);
@@ -301,11 +317,24 @@ draw("four-stroke-engine",({x,z,t})=>{
 });
 draw("brownian-diffusion",({x,y,t})=>{
   const r=[1,.5,2,1.5][x],q=4*y;
-  R(35,13,410,133,bg,dim);
-  const path=i=>[165+q*(i*.33+Math.sin(i*1.9)),79+q*(Math.cos(i*2)+Math.cos(i*.52)-2)*.95];
+  R(22,13,206,115,bg,dim);
+  const path=i=>[98+q*(i*.33+Math.sin(i*1.9)),90+q*(Math.cos(i*2)+Math.cos(i*.52)-2)*.95];
   P(Array.from({length:15},(_,i)=>path(i)),blue,2);
   C(...path(0),4,gold);C(...path(14),6*r+2,mint);
-  for(let i=0;i<22;i++)C(51+(i*77%370)+8*Math.cos(tau*t+i),32+(i*53%96)+7*Math.sin(tau*t*2+i),2,dim);
+  for(let i=0;i<22;i++)C(36+(i*77%176)+8*Math.cos(tau*t+i),32+(i*53%83)+7*Math.sin(tau*t*2+i),2,dim);
+  W(125,144,r+" μm · "+[12,4,10,24][x]+" s",ink,16);
+  // A single path is not an RMS measurement. Plot a symmetric sample of
+  // projected displacements, normalized to the measured second moment.
+  const offsets=[.08,.17,.26,.34,.42,.54,.61,.77,.91,1.05,1.21,1.42,1.64,1.87];
+  const scale=16*y/Math.sqrt(offsets.reduce((a,b)=>a+b*b,0)/offsets.length);
+  R(247,13,211,115,bg,dim);
+  R(352-16*y,15,32*y,111,steel,"none",0);
+  L(352,15,352,126,gold,1.5,true);
+  for(const [i,d] of offsets.entries())for(const s of [-1,1]){
+    C(352+s*scale*d,27+((17*i+21*s+25)%83),3.5,mint);
+  }
+  for(const s of [-1,1])L(352+s*16*y,130,352+s*16*y,146,mint,2);
+  W(352,143,"±σ",mint,16);
 });
 
 // Acoustic and seismic fields
@@ -328,10 +357,15 @@ function stringMode(l,n,t){
   for(let i=0;i<=n;i++)C(36+i*l/n,80,4,gold);
 }
 draw("standing-wave",({x,t})=>{
-  const d=[1.2,.8,1.5,1][x]*268;
-  stringMode(d,[3,1,5,2][x],t);
+  const d=[1.2,.8,1.5,1][x]*268,m=[3,1,5,2][x];
+  stringMode(d,m,t);
   for(let a of [36,36+d])L(a,27,a,132,dim,5);
-  W(36+d/2,22,(d/268).toFixed(1)+" m",ink,14);
+  W(36+d/2,18,(d/268).toFixed(1)+" m",ink,16);
+  for(let j=0;j<m;j++){
+    const a=36+d*j/m,b=36+d*(j+1)/m;
+    L(a,126,b,126,blue,1.5);L(a,121,a,131,blue,2);L(b,121,b,131,blue,2);
+    W((a+b)/2,144,"λ/2",blue,15);
+  }
 });
 draw("doppler",({x,y,t})=>{
   const r=x/y;
@@ -358,14 +392,16 @@ draw("resonance-tube",({x,t})=>{
   C(x<3?b+l/2:b,80,4,gold);
 });
 draw("reflection-boundary",({x,y})=>{
-  const sequence=["FF","OF","FOO","OO","FOF"][x];
+  const sequence=["FF","OF","FOO","OO","FOF"][x],step=446/(sequence.length+1);
   let sign=1;
   for(let i=0;i<=sequence.length;i++){
-    let a=32+107*i;
+    const a=240+step*(i-sequence.length/2)-42;
     L(a,80,a+84,80,steel);
     curve(28,s=>[a+84*s,80-Math.abs(y)*8*sign*Math.sin(Math.PI*s)**6],sign>0?mint:red);
+    W(a+42,142,(sign>0?"+":"−")+Math.abs(y)+" cm",sign>0?mint:red,16);
     if(i<sequence.length){
-      W(a+95,24,sequence[i],gold,14);A(a+85,80,a+104,80,gold,2);
+      const cx=a+42+step/2;
+      W(cx,29,sequence[i],gold,17);A(cx-10,80,cx+10,80,gold,2);
       if(sequence[i]==="F")sign*=-1;
     }
   }
@@ -381,11 +417,16 @@ draw("sound-intensity",({x,z,t})=>{
   W((b+83)/2,117,z+" m",ink,13);
 });
 draw("air-column-resonance",({x,y,t})=>{
-  const l=4.9*x,b=54+l;
-  R(51,39,370,82,bg,dim);R(53,41,2+l,78,bg);R(b,41,420-b,78,blue);
-  wave(54,b,80,33*Math.cos(tau*t),x/80,Math.PI-Math.PI*x/40,mint,3);
-  L(54,36,54,124,gold,1,true); C(54,80+33*y,4,gold);
-  L(54,139,b,139,dim);W(60+l*.5,20,x+" cm",ink,14);
+  // The new fork has a wavelength of 100 cm. The sign at the open end
+  // reverses across the second mode, so indicate the full displacement.
+  const b=54+4.5*x;
+  P([[54,39],[422,39],[422,121],[54,121]],dim,3);
+  R(b,41,420-b,78,blue,"none",0);
+  for(const sign of [-1,1])wave(54,b,80,33*sign,x/100,Math.PI-Math.PI*x/50,dim,1.2);
+  wave(54,b,80,33*Math.cos(tau*t),x/100,Math.PI-Math.PI*x/50,mint,3);
+  L(54,36,54,124,gold,1,true);
+  for(const sign of [-1,1])C(54,80+sign*33*y,4,gold);
+  L(54,139,b,139,dim);W(124,20,x+" cm",ink,16);W(353,20,"340 Hz",blue,16);
 });
 draw("string-wave-speed",({x,z,y,t})=>{
   L(31,34,31,126,dim,6);L(34,80,367,80,dim,1,true);
@@ -474,11 +515,19 @@ draw("sound-interference",({x,y,t})=>{
 });
 draw("sound-vacuum",({x,y,t})=>{
   const p=[20,5,0,12][x];
-  R(111,15,190,113,bg,dim,44);R(86,123,240,14,steel,gold);
-  soundSource(164,74);
-  for(let j=0;j<p;j++)C(187+(17*j%92)+4*Math.cos(j+tau*t),38+11*j%68,2,blue);
-  wave(323,445,75,1.2*y,2,-tau*t,mint);
-  wave(339,431,129,y-p,2,-tau*t,gold);
+  R(39,15,190,113,bg,dim,44);R(20,123,228,14,steel,gold);
+  L(92,76,92,123,dim,5);soundSource(92,74);
+  for(let j=0;j<p;j++)C(116+(17*j%92)+4*Math.cos(j+tau*t),38+11*j%68,2.8,blue);
+  if(p)wave(102,176,74,Math.sqrt(4*p),2,-tau*t,blue);
+  wave(34,234,130,3.5,3,-tau*t,gold,1.8);
+  // At zero pressure only the solid path remains. Add intensities on the bar.
+  W(361,27,p+" kPa",blue,17);
+  R(271,48,180,25,steel);
+  R(271,48,7.2*p,25,blue,"none",0);
+  R(271+7.2*p,48,7.2*(y-p),25,gold,"none",0);
+  for(let j=0;j<=25;j++)L(271+7.2*j,74,271+7.2*j,j%5?79:85,dim,1.5);
+  W(361,111,p+" + "+(y-p)+" = "+y,ink,19);
+  L(244,130,449,130,gold,2,true);
 });
 
 // Optical axes, thin lenses and wave fronts
@@ -563,7 +612,11 @@ draw("dispersion",({x,y})=>{
   L(230,12,230,140,dim,1,true);
   L(170,20,230,80,c,3);
   A(230,80,230+45*Math.tan(rad(y)),125,c);
-  W(390,34,[450,650,550,600][x]+" nm",c,15);
+  W(390,28,[450,650,550,600][x]+" nm",c,16);
+  W(390,56,"B = "+[.004,.008,.008,.004][x],ink,16);
+  W(128,48,"45°",ink,17);
+  curve(16,t=>[230-36*Math.sin(t*Math.PI/4),80-36*Math.cos(t*Math.PI/4)],ink,1.4);
+  curve(16,t=>[230+36*Math.sin(t*rad(y)),80+36*Math.cos(t*rad(y))],c,1.6);
 });
 draw("grating",({x,y})=>{
   const c=x<3?blue:x===3?mint:red;
@@ -637,9 +690,10 @@ draw("rgb-color-mixing",({x,y})=>{
   const rgb=[[100,0,0],[0,40,0],[0,0,100],[60,0,60],[20,20,20]][x];
   const encode=v=>Math.round(255*(1.055*(v/100)**(1/2.4)-.055));
   const color=a=>"rgb("+a.map(v=>v===0?0:encode(v)).join(",")+")";
-  rgb.forEach((v,i)=>{W(37,42+i*39,"RGB"[i],ink);R(61,36+i*39,100,12,steel);R(61,36+i*39,v,12,[red,mint,blue][i])});
+  rgb.forEach((v,i)=>{W(24,42+i*39,"RGB"[i],ink);R(42,36+i*39,100,12,steel);R(42,36+i*39,v,12,[red,mint,blue][i]);W(170,42+i*39,v,ink,16)});
   R(201,32,94,96,color(rgb),ink);A(311,80,339,80,dim);
   R(354,32,94,96,color([y,y,y]),ink);
+  W(248,145,"RGB",ink,16);W(401,145,"Y",ink,16);
 });
 draw("fiber-optics",({x,y,t})=>{
   const b=191+x*7;
@@ -708,6 +762,10 @@ draw("lens-focal-measurement",({x,y})=>{
   A(38,80,38,53,gold);A(b,80,b,80+27*q/p,mint);
   P([[38,53],[a,53],[b,80+27*q/p]],gold);
   L(38,53,b,80+27*q/p,mint);C(a+5.4*y,80,4,blue);
+  L(38,22,b,22,dim,1.5);
+  for(const h of [38,a,b])L(h,17,h,27,dim,2);
+  W((38+a)/2,11,"p = "+p,gold,15);W((a+b)/2,11,"q = "+q,mint,15);
+  L(a+5.4*y,85,a+5.4*y,124,blue,1,true);W(a+5.4*y,137,"F",blue,16);
 });
 draw("apparent-depth",({x,y})=>{
   const v=38+x*5.7,h=38+y*5.7;

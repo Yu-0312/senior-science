@@ -34,11 +34,12 @@
       }
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261228-1921" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261228-1921" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261229-1832" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261229-1832" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=20261228-1921" />
-  <link rel="stylesheet" href="css/lab.css?v=20261228-1921" />
+  <link rel="stylesheet" href="css/style.css?v=20261229-1832" />
+  <link rel="stylesheet" href="css/volume.css?v=20261229-1832">
+  <link rel="stylesheet" href="css/lab.css?v=20261229-1832" />
 </head>
 
 <body class="lab-page">
@@ -102,13 +103,12 @@
     <section class="lab-stage" id="lab-stage">
       <canvas id="lab-canvas" tabindex="0" aria-label="実験台。器具箱から器具を追加します。Delete で削除、R で回転、スペースで再生。" aria-describedby="lab-status"></canvas>
       <div class="lab-empty" id="lab-empty" hidden>
-        <h2>器具を実験台に置いてみよう</h2>
-        <p>左の器具箱は力学、電気、光、測定器具に分かれています。並べて「再生」を押すと、物理法則のとおりに動きます。</p>
-        <ul>
-          <li><b>ばね、糸、ばねばかり</b>：器具をクリックしてから、始点と終点を順にクリックします（物体やフックの上をクリックするとつながります）。水平・鉛直に近いと自動でそろいます</li>
-          <li><b>電気回路</b>：端子から別の端子までドラッグすると導線になります</li>
-          <li><b>光</b>：レーザーや光源を置くと、すぐに光の道すじを計算します</li>
-        </ul>
+        <h2>実験台に器具を並べよう</h2>
+        <p>ここに器具をドラッグするか、実験例を選んで試せます。</p>
+        <div class="lab-start">
+          <button class="lab-btn" id="lab-start-blank" type="button">空の実験台から</button>
+          <button class="lab-btn" id="lab-all-examples" type="button" aria-haspopup="menu" aria-controls="lab-examples" aria-expanded="false">すべての実験例</button>
+        </div>
         <div class="lab-empty-actions" id="lab-empty-actions"></div>
       </div>
       <div class="lab-zoom" role="group" aria-label="拡大・縮小">
@@ -126,13 +126,17 @@
 
   <input type="file" id="lab-import" accept="application/json,.json" hidden />
 
-  <script src="js/site-config.js?v=20261228-1921"></script>
-  <script src="js/sim-core.js?v=20261228-1921"></script>
-  <script src="js/sim-apparatus.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-engine.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-circuit.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-optics.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-items.js?v=20261228-1921"></script>
-  <script src="js/lab/lab-app.js?v=20261228-1921"></script>
+  <script src="js/site-config.js?v=20261229-1832"></script>
+  <script src="js/sim-core.js?v=20261229-1832"></script>
+  <script src="js/sim-apparatus.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-engine.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-circuit.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-optics.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-items.js?v=20261229-1832"></script>
+  <script src="js/missions/spatial.js?v=20261229-1832"></script>
+  <script src="js/missions/volume.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-geometry.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-space.js?v=20261229-1832"></script>
+  <script src="js/lab/lab-app.js?v=20261229-1832"></script>
 </body>
 </html>

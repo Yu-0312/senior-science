@@ -96,13 +96,44 @@ function run(id) {
       assert.equal(one(".path-title").textContent, PL.teacherQuestions[id][i + 1]);
       const choices = all(".explore-actions button"), record = one(".explore-record");
       assert.ok(record.disabled && all(".explore-track button").every((b, j) => b.disabled === (j > i)));
+      assert.ok(record.hidden, "沒有量測結果時，只強調可執行的操作");
+      if (spec.kind === "scene") {
+        assert.ok(one(".explore-plan") && choices[0].classList.contains("btn-primary"));
+        const changes = all(".explore-settings tbody tr").map(r => r.children.map(td => td.textContent));
+        assert.ok(changes.every(([, from, to]) => from && to && from !== to), "只列出要改的條件");
+        if (id === "double-slit") {
+          assert.equal(changes.length, [5, 1, 2, 2][i]);
+          if (!i) assert.deepEqual(changes[0].slice(1), ["550 nm", "600 nm"]);
+          if (i === 3) assert.deepEqual(changes.at(-1), ["路徑偵測器", "未裝上", "已裝上"]);
+        }
+        if (id === "newton2" && i === 1) assert.deepEqual(changes[0].slice(1), ["6 N", "12 N"]);
+      }
       if (spec.kind === "compare") {
         choices[(i + 1) % total].click();
         assert.ok(record.disabled && one(".explore-table"), "可以試別的條件，還不能記下來");
       } else assert.equal(choices.length, 1);
       choices[spec.kind === "compare" ? i : 0].click();
+      if (spec.kind === "scene") assert.ok(one(".explore-actions").hidden && one(".explore-applied"));
+      if (id === "double-slit") {
+        const peaks = all(".explore-peak");
+        const bracket = all(".explore-profile path").find(n => n.getAttribute("class") === "explore-bracket");
+        assert.equal(peaks.length, [5, 9, 3, 0][i], "固定刻度下的亮峰數目應隨條件改變");
+        if (!i) {
+          assert.ok(record.disabled && !one(".explore-table"));
+          peaks[1].click(); peaks[1].click();
+          assert.ok(record.disabled && !one(".explore-table"), "重選同一亮峰不能當作兩點");
+          peaks[1].click(); peaks[4].click();
+          assert.match(one(".explore-span").textContent, /9 mm 跨 3 個間距/);
+          assert.ok(bracket.getAttribute("d"));
+          peaks[4].click();
+          assert.ok(record.disabled && !one(".explore-table"), "撤銷其中一個游標後，舊讀數不得寫入");
+          peaks[4].click();
+        }
+        if (i === 3) assert.ok(!bracket, "記錄路徑後不再標出干涉峰距");
+      }
       assert.ok(!record.disabled && context.loops.every(l => !l.running));
-      const preview = all(".explore-conditions tbody tr").map(tr => tr.children.at(-1).textContent);
+      assert.ok(!record.hidden);
+      const preview = all(".explore-conditions .explore-table tbody tr").map(tr => tr.children.at(-1).textContent);
       const readings = live();
       if (i === 1) {
         const original = book();
@@ -151,6 +182,10 @@ function run(id) {
     if (id === "ballistic-pendulum") assert.ok(column(1).every(h => h > 0 && h < 2));
     if (id === "gas-laws") assert.deepEqual(column(0), [750, 300, 188], "等溫壓力");
     if (id === "lens") assert.deepEqual(column(0), [24, 30, 40, -30], "實像與虛像");
+    if (id === "double-slit") {
+      assert.deepEqual(rows.map(r => r.cells.at(-1)[1]), ["9 ÷ 3 = 3", "1.5 ÷ 1 = 1.5", "6 ÷ 1 = 6", "—"]);
+      assert.deepEqual(column(0).slice(0, 3), [3, 1.5, 6]);
+    }
     if (id === "work-energy") {
       assert.deepEqual(column(0), column(1), "相同的能量不能顯示兩種四捨五入結果");
       assert.deepEqual(column(2), [0, 2.5, 4.5], "每次從靜止施力半秒，不累加上次的速度");
@@ -169,7 +204,23 @@ function run(id) {
     toggleNotes(true);
     const indices = () => all(".explore-select").map(s => +s.value);
     const cells = () => all(".explore-evidence-data tbody tr").map(tr => tr.children.map(td => td.textContent));
-    assert.deepEqual(indices(), [0, total - 1], "預設從第一筆比到最後一筆");
+    const [a,b,prompt]=PL.teacherPairs[id],suggested=[a-1,b-1];
+    assert.deepEqual(indices(),suggested,"完成量測後，以推薦的兩筆資料回答指定問題");
+    const suggestion=one(".explore-focus button");
+    assert.equal(one(".explore-focus p").textContent,prompt);
+    for(const [k,i] of suggested.entries()) {
+      assert.deepEqual(cells().map(row=>row[k+1]),rows[i].cells.map(x=>x[1]));
+    }
+    const third=rows.findIndex((r,i)=>!suggested.includes(i));
+    if(third>=0){
+      select(0,third);
+      assert.ok(!suggestion.hidden && one(".explore-focus p").hidden);
+      suggestion.click();
+      assert.deepEqual(indices(),suggested);
+      assert.ok(suggestion.hidden && !one(".explore-focus p").hidden);
+    }
+    select(0,0);select(1,total-1);
+    assert.deepEqual(indices(), [0, total - 1], "仍然能自行選第一筆和最後一筆");
     assert.deepEqual(cells().map(x => x[2]), rows[total - 1].cells.map(x => x[1]));
     if (id === "gas-laws") {
       const filter = one(".explore-filter input");
@@ -200,6 +251,7 @@ function run(id) {
       old.rows[0].cells = [["原有欄位", "以前的值"], ...rows[0].cells.slice(1).reverse()];
       store.set(bookKey, old);
       mount(); toggleNotes(true);
+      select(0,0);select(1,total-1);
       assert.equal(cells()[0][1], "—", "新增欄位不可沿用舊資料");
       assert.equal(cells()[2][1], rows[0].cells[2][1], "欄位重排仍依同名觀察量對齊");
       assert.deepEqual(cells().at(-1), ["原有欄位", "以前的值", "—"]);
@@ -209,7 +261,7 @@ function run(id) {
     assert.deepEqual(book(), empty);
   } finally { api.stop?.(); }
 }
-const sample = ["collision", "collision2d", "impulse", "ballistic-pendulum", "uniform-accel", "gas-laws", "work-energy", "lens", "lenz", "measurement-error", "geiger-statistics"];
+const sample = ["collision", "collision2d", "impulse", "ballistic-pendulum", "uniform-accel", "gas-laws", "work-energy", "lens", "lenz", "measurement-error", "geiger-statistics", "double-slit", "newton2"];
 for (const id of process.argv.includes("--all") ? ids : sample) {
   try { run(id); R.ok(true, id); } catch (e) { R.ok(false, id, e.stack); }
 }

@@ -10,6 +10,27 @@
 		1568C3BDB88397D689980548 /* Mystery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9711B7EE20E8B7C3BD07B3F6 /* Mystery.swift */; };
 		2EB365408BF78A50057F60F6 /* Twins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */; };
 		D028B60511F7AA52177F08C2 /* FlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F2 /* FlightView.swift */; };
+		EF0102030405060708091D12 /* GateComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D12 /* GateComparison.swift */; };
+		EF0102030405060708091D11 /* SensorTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D11 /* SensorTrack.swift */; };
+		EF0102030405060708091D10 /* EnergyMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D10 /* EnergyMap.swift */; };
+		EF0102030405060708091D0F /* HypothesisMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D0F /* HypothesisMap.swift */; };
+		EF0102030405060708091D0E /* FlightProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D0E /* FlightProbe.swift */; };
+		EF0102030405060708091D0D /* VoltageWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D0D /* VoltageWindow.swift */; };
+		EF0102030405060708091D0C /* PulseComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D0C /* PulseComparison.swift */; };
+		EF0102030405060708091D0B /* ModelGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D0B /* ModelGuide.swift */; };
+		EF0102030405060708091D0A /* TubeInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D0A /* TubeInspector.swift */; };
+		EF0102030405060708091D09 /* ThresholdMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D09 /* ThresholdMark.swift */; };
+		EF0102030405060708091D07 /* LabTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D07 /* LabTheme.swift */; };
+		EF0102030405060708091D06 /* ReportGraphic.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D06 /* ReportGraphic.swift */; };
+		EF0102030405060708091D08 /* ReceiverScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D08 /* ReceiverScope.swift */; };
+		EF0102030405060708090D9D /* CutoffFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708090D9D /* CutoffFit.swift */; };
+		EF0102030405060708090D9E /* ScanMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708090D9E /* ScanMap.swift */; };
+		EF0102030405060708090D9F /* PhotonBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708090D9F /* PhotonBudget.swift */; };
+		EF0102030405060708091D05 /* EmitterRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D05 /* EmitterRig.swift */; };
+		EF0102030405060708091D04 /* FlightComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D04 /* FlightComparison.swift */; };
+		EF0102030405060708091D03 /* FlightPair.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D03 /* FlightPair.swift */; };
+		EF0102030405060708091D02 /* VacuumTube.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D02 /* VacuumTube.swift */; };
+		EF0102030405060708091D01 /* InstrumentArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D01 /* InstrumentArt.swift */; };
 		D028B60511F7AA52177F08C1 /* DetectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F1 /* DetectorView.swift */; };
 		D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F0 /* DarkMeter.swift */; };
 		AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */; };
@@ -43,6 +64,27 @@
 		4124218F2A36DABE5095DB9B /* Chamber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chamber.swift; sourceTree = "<group>"; };
 		4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Twins.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F2 /* FlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightView.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D12 /* GateComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateComparison.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D11 /* SensorTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorTrack.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D10 /* EnergyMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyMap.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D0F /* HypothesisMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HypothesisMap.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D0E /* FlightProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightProbe.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D0D /* VoltageWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoltageWindow.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D0C /* PulseComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseComparison.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D0B /* ModelGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelGuide.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D0A /* TubeInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TubeInspector.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D09 /* ThresholdMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThresholdMark.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D07 /* LabTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabTheme.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D06 /* ReportGraphic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportGraphic.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D08 /* ReceiverScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverScope.swift; sourceTree = "<group>"; };
+		AF0102030405060708090D9D /* CutoffFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutoffFit.swift; sourceTree = "<group>"; };
+		AF0102030405060708090D9E /* ScanMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanMap.swift; sourceTree = "<group>"; };
+		AF0102030405060708090D9F /* PhotonBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotonBudget.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D05 /* EmitterRig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmitterRig.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D04 /* FlightComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightComparison.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D03 /* FlightPair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightPair.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D02 /* VacuumTube.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacuumTube.swift; sourceTree = "<group>"; };
+		AF0102030405060708091D01 /* InstrumentArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentArt.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F1 /* DetectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectorView.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F0 /* DarkMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkMeter.swift; sourceTree = "<group>"; };
 		AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Beacon.swift; sourceTree = "<group>"; };
@@ -96,6 +138,27 @@
 				18A7A22485F2A0A2F6216B77 /* ThresholdApp.swift */,
 				4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */,
 				C09B4528F121B0254B0022F2 /* FlightView.swift */,
+				AF0102030405060708091D12 /* GateComparison.swift */,
+				AF0102030405060708091D11 /* SensorTrack.swift */,
+				AF0102030405060708091D10 /* EnergyMap.swift */,
+				AF0102030405060708091D0F /* HypothesisMap.swift */,
+				AF0102030405060708091D0E /* FlightProbe.swift */,
+				AF0102030405060708091D0D /* VoltageWindow.swift */,
+				AF0102030405060708091D0C /* PulseComparison.swift */,
+				AF0102030405060708091D0B /* ModelGuide.swift */,
+				AF0102030405060708091D0A /* TubeInspector.swift */,
+				AF0102030405060708091D09 /* ThresholdMark.swift */,
+				AF0102030405060708091D07 /* LabTheme.swift */,
+				AF0102030405060708091D06 /* ReportGraphic.swift */,
+				AF0102030405060708091D08 /* ReceiverScope.swift */,
+				AF0102030405060708090D9D /* CutoffFit.swift */,
+				AF0102030405060708090D9E /* ScanMap.swift */,
+				AF0102030405060708090D9F /* PhotonBudget.swift */,
+				AF0102030405060708091D05 /* EmitterRig.swift */,
+				AF0102030405060708091D04 /* FlightComparison.swift */,
+				AF0102030405060708091D03 /* FlightPair.swift */,
+				AF0102030405060708091D02 /* VacuumTube.swift */,
+				AF0102030405060708091D01 /* InstrumentArt.swift */,
 				C09B4528F121B0254B0022F1 /* DetectorView.swift */,
 				C09B4528F121B0254B0022F0 /* DarkMeter.swift */,
 				AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */,
@@ -207,6 +270,27 @@
 				5C5D393EE95E0BBB7899B860 /* TwinView.swift in Sources */,
 				2EB365408BF78A50057F60F6 /* Twins.swift in Sources */,
 				D028B60511F7AA52177F08C2 /* FlightView.swift in Sources */,
+				EF0102030405060708091D12 /* GateComparison.swift in Sources */,
+				EF0102030405060708091D11 /* SensorTrack.swift in Sources */,
+				EF0102030405060708091D10 /* EnergyMap.swift in Sources */,
+				EF0102030405060708091D0F /* HypothesisMap.swift in Sources */,
+				EF0102030405060708091D0E /* FlightProbe.swift in Sources */,
+				EF0102030405060708091D0D /* VoltageWindow.swift in Sources */,
+				EF0102030405060708091D0C /* PulseComparison.swift in Sources */,
+				EF0102030405060708091D0B /* ModelGuide.swift in Sources */,
+				EF0102030405060708091D0A /* TubeInspector.swift in Sources */,
+				EF0102030405060708091D09 /* ThresholdMark.swift in Sources */,
+				EF0102030405060708091D07 /* LabTheme.swift in Sources */,
+				EF0102030405060708091D06 /* ReportGraphic.swift in Sources */,
+				EF0102030405060708091D08 /* ReceiverScope.swift in Sources */,
+				EF0102030405060708090D9D /* CutoffFit.swift in Sources */,
+				EF0102030405060708090D9E /* ScanMap.swift in Sources */,
+				EF0102030405060708090D9F /* PhotonBudget.swift in Sources */,
+				EF0102030405060708091D05 /* EmitterRig.swift in Sources */,
+				EF0102030405060708091D04 /* FlightComparison.swift in Sources */,
+				EF0102030405060708091D03 /* FlightPair.swift in Sources */,
+				EF0102030405060708091D02 /* VacuumTube.swift in Sources */,
+				EF0102030405060708091D01 /* InstrumentArt.swift in Sources */,
 				D028B60511F7AA52177F08C1 /* DetectorView.swift in Sources */,
 				D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */,
 				AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */,
@@ -336,7 +420,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -357,7 +441,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 5.0;
+				MARKETING_VERSION = 6.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -404,7 +488,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -419,7 +503,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 5.0;
+				MARKETING_VERSION = 6.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

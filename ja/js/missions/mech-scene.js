@@ -244,14 +244,27 @@ draw("atwood",({x,t})=>{
 });
 
 draw("newton3",({x,y,t})=>{
-  const f=[90,100,80,60][x],c=[red,blue,gold,mint][x];
+  const f=[90,100,80,60][x],c=[red,blue,gold,mint][x],m=[60,80,40,75][x];
+  // Accelerate only while the palms touch. At separation velocity is
+  // continuous, and each skater coasts at that velocity on the ice.
+  const u=t/.45,pushing=u<=1,travel=9*(pushing?u*u:2*u-1);
   trackM(127);
-  for(const [d,u,cc] of [[-1,236-y*33*t*t,c],[1,244+f*.55*t*t,ink]]){
-    C(u+d*24,39,10,cc);P([[u,70],[u+d*24,58],[u+d*35,93],[u+d*21,122]],cc,7);
-    L(u+d*35,93,u+d*56,121,cc,6);L(u+14*d,122,u+63*d,122,cc,4);
-    A(240+d*7,20,240+d*(7+f),20,cc);
+  for(const [d,a,kg,cc] of [[-1,y,m,c],[1,f/60,60,ink]]){
+    const p=240+d*(34+a*travel),hand=pushing?240:p-d*(34+9*a);
+    C(p,45,10,cc);L(p,55,p+d*9,91,cc,8);
+    P([[p,62],[(p+hand)/2,70+13*Math.max(0,1-u*u)],[hand,72]],cc,5);
+    for(const side of [-1,1]){
+      const foot=p+d*9+side*18;
+      L(p+d*9,91,foot,117,cc,5);L(foot-9,118,foot+9,118,cc,5);
+      L(foot-10,124,foot+10,124,dim,2);
+    }
+    if(pushing){
+      A(240+d*6,20,240+d*(6+f),20,cc);
+      W(240+d*145,20,f+" N",cc,15);
+    }
+    W(240+d*178,67,kg+" kg",cc);
   }
-  W(88,68,[60,80,40,75][x]+" kg",c);
+  if(pushing)C(240,72,4,gold);
 });
 
 draw("torque-equilibrium",({x,y})=>{
@@ -493,12 +506,17 @@ draw("skateboard-push",({x,z,t})=>{
 });
 
 draw("work-power",({x,t})=>{
-  const v=[1,1,1.5,2,2.5,3][x],a=degM([0,30,45,60,45,60][x]),p=85+72*v*t;
+  const v=[1,1,1.5,2,2.5,3][x],a=degM([0,30,45,60,45,60][x]),p=111+72*v*t;
   trackM(115);cartM(p,115,mint,64);R(p-30,69,58,25,steel,mint);
   L(p+25,82,p+25+72*Math.cos(a),82,dim,2,true);
+  if(a)L(p+25+72*Math.cos(a),82,p+25+72*Math.cos(a),82-72*Math.sin(a),dim,1.5,true);
   A(p+25,82,p+25+72*Math.cos(a),82-72*Math.sin(a),gold);
-  A(p-30,88,p-30-48*Math.cos(a),88,red);
-  A(p,133,p+32*v,133,blue);W(382,136,v+" m/s",blue,14);
+  // Both force vectors use 3.6 board units per newton. At constant
+  // velocity the resistance cancels exactly the horizontal projection.
+  A(p-30,88,p-30-72*Math.cos(a),88,red);
+  W(p-30-36*Math.cos(a),70,"f",red,16);
+  W(p+52+72*Math.cos(a),82-72*Math.sin(a),"20 N",gold,14);
+  A(p,137,p+32*v,137,blue);W(46,137,v+" m/s",blue,14);
 });
 
 draw("work-energy",({x,y})=>{
@@ -669,9 +687,11 @@ draw("vertical-circle",({x,y})=>{
   const r=[1,.5,1.5,.8,2][x],v=[8,6,9,8,10][x],d=30*r;
   C(176,79,d,"none",steel);C(176,79,5,dim);L(176,79,176,79+d,ink);
   C(176,79+d,8,gold);A(186,79+d,186+8*v,79+d,blue);
-  A(353,113,353,113-4.8*y,mint,4);A(353,113,353,136,gold,3);
-  C(353,113,6,ink);W(322,51,"T",mint);W(388,133,"mg",gold);
-  W(71,78,r+" m");
+  // Use one scale for the two forces in the free-body diagram.
+  const k=6.1;
+  A(353,128,353,128-k*y,mint,3);A(353,128,353,128+k*.2*9.8,gold,3);
+  C(353,128,4,ink);W(328,66,"T",mint);W(386,137,"mg",gold);
+  W(68,67,r+" m");W(68,95,v+" m/s",blue);
 });
 
 draw("banked-curve",({x,y})=>{
@@ -694,15 +714,26 @@ draw("rotation-dynamics",({x,y,t})=>{
 });
 
 draw("cavendish-balance",({x,y})=>{
-  const d=[.2,.3,.4,.4,.5,.6][x]*78,r=3+Math.sqrt([10,20,30,40,60,80][x])*1.95,a=y*.00075;
+  // The torsion arm moves by microradians. Only the optical readout
+  // magnifies the turn. Magnifying the arm would push it into the masses.
+  const d=[.2,.3,.4,.4,.5,.6][x]*88,r=3+Math.sqrt([10,20,30,40,60,80][x])*1.95,a=y*1e-6;
   for(const s of [-1,1]){
-    C(190+102*s,80-s*d,r,steel,dim);
-    L(190+s*102,80,190+s*102,80-s*d,dim,1,true);
-    L(190,80,190+s*102,80,dim,1,true);
-    L(190,80,190+s*102*Math.cos(a),80-s*102*Math.sin(a),mint,3);
-    C(190+s*102*Math.cos(a),80-s*102*Math.sin(a),6,mint);
+    const p=159+102*s;
+    L(p,80,p,80-s*d,dim,1.5,true);
+    C(p,80-s*d,r,steel,dim);
+    C(p-r*.26,80-s*d-r*.28,r*.18,dim);
+    L(159,80,159+s*102*Math.cos(a),80-s*102*Math.sin(a),mint,3);
+    C(159+s*102*Math.cos(a),80-s*102*Math.sin(a),6,mint);
   }
-  C(190,80,5,ink);dialM(393,103,54,y/270,gold);W(393,122,"θ",gold);
+  C(159,80,7,ink);R(148,74,22,5,blue,ink,1);
+  R(304,12,163,136,bg,steel,10);
+  W(386,32,"θ · μrad",ink,17);
+  const sx=322+126*y/270;
+  for(let j=0;j<=9;j++)L(322+j*14,55,322+j*14,55+(j%3?6:11),dim,1.6);
+  L(321,69,449,69,steel,4);L(385,119,322,70,dim,1,true);
+  L(385,119,sx,70,red,2);C(sx,69,5,red);C(sx,69,2,ink);
+  R(370,118,30,6,blue,dim,1);L(317,123,369,123,red,2);
+  W(387,138,"拡大表示",dim,14);
 });
 
 draw("kepler-orbits",({x,z,t})=>{
@@ -718,11 +749,20 @@ draw("kepler-orbits",({x,z,t})=>{
 
 draw("satellite-orbit",({x})=>{
   const r=[7000,8000,10000,20000,42000][x],v=[10,7,8,4,3][x],p=80+r*.0078;
-  C(80,92,49.8,steel,blue);
-  pathM(21,f=>[80+37*Math.sin(f*tauM),92+16*Math.cos(f*tauM)],blue,1);
-  L(80,92,p,92,dim,2,true);R(p-8,84,16,16,gold);R(p-19,87,10,10,blue);R(p+9,87,10,10,blue);
-  A(p,80,p,80-6*v,mint,3);
-  W(315,122,r+" km",dim);W(315,49,v+" km/s",mint);
+  C(80,92,6371*.0078-1,steel,blue);
+  for(const a of [20,38])pathM(30,f=>[80+a*Math.sin(f*tauM),92+48*Math.cos(f*tauM)],blue,1);
+  pathM(32,f=>[80+48*Math.sin(f*tauM),92+14*Math.cos(f*tauM)],blue,1);
+  // Keep the solar wings tangent to the limb. Even the lowest sample
+  // leaves a visible gap between the bus and Earth's surface.
+  L(80,92,p,92,dim,1.6,true);C(80,92,3,ink);
+  for(const sign of [-1,1]){
+    L(p,92,p,92+sign*15,ink);
+    R(p-4,86+sign*16,8,12,steel,blue,1);
+    L(p-3,92+sign*16,p+3,92+sign*16,blue,1);
+  }
+  R(p-3,86,6,12,gold,"none",1);
+  A(p+12,92,p+12,92-6*v,mint,3);
+  W(301,137,r+" km",ink);W(301,27,v+" km/s",mint);
 });
 
 draw("conical-pendulum",({x,y,t})=>{

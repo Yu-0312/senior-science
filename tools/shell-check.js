@@ -381,10 +381,11 @@ const section = t => console.log("\n=== " + t + " ===");
     await p.click("#exp-present"); await p.waitForTimeout(1500);
     let m = await mode();
     ok(m.stage && m.demo && m.hash === "#pendulum", "實驗頁的「教師演示」直接把同一個實驗切成一頁式實驗台");
+    await p.locator(".moment-jump").nth(1).click();
     await p.keyboard.press("Escape"); await p.waitForTimeout(600);
-    await p.click("#catalog-panel .catalog-exp"); await p.waitForTimeout(1500);
+    await p.waitForSelector("#sim-root.is-path");
     m = await mode();
-    ok(!m.stage && !m.demo && m.predict && m.crumb, "離開演示後再開實驗是完整版（以前會一直停在沒有預測與麵包屑的精簡版）", JSON.stringify(m));
+    ok(!m.stage && !m.demo && m.predict && m.crumb && m.hash==="#pendulum", "從學生版切到節點演示，Esc 回到原實驗，恢復預測與麵包屑", JSON.stringify(m));
     await p.context().close();
   }
 
@@ -799,11 +800,16 @@ const section = t => console.log("\n=== " + t + " ===");
     const h = await open("/index.html", { wait: 900 });
     await h.click('#catalog-views [data-view="3d"]'); await h.click('#catalog-views [data-view="exam"]');
     const n = await h.evaluate(() => ({ chips: document.querySelectorAll("#catalog-3d a").length, all: Object.keys(window.PhysicsLabScenes || {}).length }));
-    ok(n.chips === n.all && n.all >= 16, "首頁列出每一個有立體器材的實驗", n.chips + " / " + n.all);
+    ok(n.chips === n.all && n.all >= 16, "首頁列出每一組多鏡位導覽", n.chips + " / " + n.all);
     const e8 = await h.evaluate(() => [document.querySelectorAll("#catalog-exam a").length, Object.keys(window.PhysicsLabExams || {}).length]);
     ok(e8[0] === e8[1] && e8[1] >= 8, "首頁列出每一題考題講解", e8.join(" / "));
     await h.keyboard.press("/"); await h.waitForTimeout(150); await h.keyboard.type("立體"); await h.waitForTimeout(200);
-    ok(await h.evaluate(k => document.querySelectorAll("#palette-list .palette-item").length === k, n.all), "搜尋「立體」一次列出全部");
+    ok(await h.evaluate(()=>{
+      const hits=new Set(Array.from(document.querySelectorAll("#palette-list .palette-item"),a=>a.hash));
+      return hits.size===226 && Array.from(window.PhysicsLabVolumes.keys()).every(id=>hits.has("#"+id+"?step=try&model=3d"));
+    }), "搜尋「立體」一次列出全部並直達課堂模型");
+    await h.fill("#search-input", "單擺 3D");
+    ok(await h.locator('#palette-list a[href="#pendulum?step=try&model=3d"] img').count()===1, "搜尋主題加 3D 顯示相符器材與圖片");
     await h.context().close();
   }
 

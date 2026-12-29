@@ -9,44 +9,110 @@
 window.PhysicsLabHomework = function (app) {
   "use strict";
   const { $, el, byId, store, base, minutes, setCatalogView } = app;
-  const MAX = 30, NAME_MAX = 24;
+  const MAX = 30, NAME_MAX = 24, SHOW_MISSING = 5;
   const say = (tag, cls, parent, text) => { const n = el(tag, cls, parent); n.textContent = text; return n; };
   const button = (cls, parent, text, fn) => { const b = say("button", cls, parent, text); b.type = "button"; b.addEventListener("click", fn); return b; };
 
   /* ---------- 這份作業 ---------- */
   function parse(hash) {
-    const q = new URLSearchParams(String(hash).split("?")[1] || ""), ids = (q.get("l") || "").split(".").filter((id, i, a) => byId[id] && a.indexOf(id) === i).slice(0, MAX);
-    return ids.length ? { ids, name: (q.get("n") || "").trim().slice(0, NAME_MAX) } : null;
+    const q = new URLSearchParams(String(hash).split("?")[1] || ""), parts = (q.get("l") || "").split(".");
+    const ids = [], positions = [], missing = [], seen = new Set();
+    let unknown = 0, extra = 0;
+    parts.forEach((id, i) => {
+      if (!Object.hasOwn(byId, id)) {
+        unknown++;
+        if (missing.length < SHOW_MISSING) missing.push(i + 1);
+      } else if (!seen.has(id)) {
+        seen.add(id);
+        if (ids.length === MAX) extra++;
+        else { ids.push(id); positions.push(i + 1); }
+      }
+    });
+    if (!ids.length) return null;
+    const hw = { ids, name: (q.get("n") || "").trim().slice(0, NAME_MAX) };
+    // 不保留陌生字串。作業進度只算能打開的實驗，交件時則要能和老師手上的原序號核對。
+    if (unknown || extra) hw.linkInfo = { total: parts.length, positions, missing, unknown, extra };
+    return hw;
+  }
+  function linkInfo(hw, linked) {
+    // 從實驗回到 #hw 時，導覽只傳回有效清單。確認是同一份作業才沿用缺項資訊。
+    const saved = linked || hw.linkInfo ? hw : store.object("pl-hw");
+    const info = saved.linkInfo;
+    if (!info || saved.name !== hw.name || !Array.isArray(saved.ids) ||
+        saved.ids.length !== hw.ids.length || saved.ids.some((id, i) => id !== hw.ids[i])) return null;
+    const { total, positions, missing, unknown, extra } = info;
+    const valid = (list, size) => Array.isArray(list) && list.length === size && list.every((n, i) =>
+      Number.isSafeInteger(n) && n > (list[i - 1] || 0) && n <= total);
+    if (![total, unknown, extra].every(n => Number.isSafeInteger(n) && n >= 0) || !(unknown || extra) ||
+        total < unknown + extra + hw.ids.length || !valid(positions, hw.ids.length) ||
+        !valid(missing, Math.min(unknown, SHOW_MISSING)) || missing.some(n => positions.includes(n))) return null;
+    let text = "元のリンクは全 " + total + " 件" + (unknown ? " で、うち " + unknown + " 件を認識できません（番号 " +
+      missing.join("、") + (unknown > SHOW_MISSING ? "…" : "") + "）。" : "。");
+    if (extra) text += "上限を超えたため、先頭から " + MAX + " 種類の実験だけを表示しています。";
+    if (total > unknown + extra + hw.ids.length) text += "重複する実験は1つにまとめました。";
+    return { positions, text: text + "先生にリンクの確認をお願いします。" };
   }
   const linkOf = (ids, name) => base() + "#hw?l=" + ids.join(".") + (name ? "&n=" + encodeURIComponent(name) : "");
   const finished = p => !!p && Array.isArray(p.d) && p.d.includes("use");
   const started = p => (p.d || []).length > 0;
   const unfinished = p => started(p) ? "途中" : "まだ";
+  function apparatus(parent, id) {
+    const picture = el("img", "hw-picture", parent);
+    picture.alt = "";
+    picture.width = 640;
+    picture.height = 320;
+    picture.loading = "lazy";
+    picture.decoding = "async";
+    picture.addEventListener("error", () => picture.remove(), { once: true });
+    picture.src = window.PhysicsLabSite.artwork(id);
+  }
 
   /* ---------- 學生打開連結看到的那一頁 ---------- */
-  function view(root, hw, broken) {
+  function view(root, hw, linked) {
     root.innerHTML = "";
     const box = el("section", "hw", root);
     if (!hw) {
-      say("h1", "hw-title", box, broken ? "課題のリンクが途中で切れています" : "いまは課題がありません");
-      say("p", "hw-meta", box, broken ? "コピーのときに一部が抜けたのかもしれません。先生にもう一度送ってもらってください。" : "先生からもらったリンクを開くと、ここに課題が表示されます。");
-      const a = say("a", "study-btn primary hw-link", el("div", "hw-acts", box), "トップへ戻る"); a.href = "#home";
+      box.classList.add("hw-empty");
+      const copy = el("div", "hw-message", box);
+      say("p", "hw-kicker", copy, "授業の課題");
+      say("h1", "hw-title", copy, linked ? "課題のリンクが途中で切れています" : "いまは課題がありません");
+      say("p", "hw-meta", copy, linked ? "コピーのときに一部が抜けたのかもしれません。先生にもう一度送ってもらってください。" : "先生からもらったリンクを開くと、ここに課題が表示されます。");
+      const links = el("div", "hw-acts", copy);
+      say("a", "study-btn primary hw-link", links, "実験を探す").href = "experiments.html";
+      say("a", "study-btn hw-link", links, "トップへ戻る").href = "#home";
+      apparatus(box, linked ? "circuit-sandbox" : "pendulum");
       return;
     }
+    const issue = linkInfo(hw, linked);
     say("p", "hw-kicker", box, "先生の課題");
     say("h1", "hw-title", box, hw.name || hw.ids.length + " 個の実験");
     const meta = el("p", "hw-meta", box);
+    const track = el("div", "hw-progress", box);
+    const progress = el("progress", null, track);
+    progress.max = hw.ids.length;
+    progress.setAttribute("aria-label", issue ? "開ける実験の進み具合" : "完了した実験");
+    const tally = el("span", null, track);
+    tally.setAttribute("aria-hidden", "true");
+    if (issue) {
+      const warning = say("p", "hw-link-warning", box, issue.text);
+      warning.id = "hw-link-warning";
+      progress.setAttribute("aria-describedby", warning.id);
+    }
     const actions = el("div", "hw-acts", box);
     const list = el("ol", "hw-list", box);
     const rows = hw.ids.map((id, i) => {
-      const a = el("a", "catalog-exp", el("li", null, list)); a.href = "#" + id;
+      const li = el("li", null, list), number = issue ? issue.positions[i] : i + 1;
+      li.value = number;
+      const a = el("a", "catalog-exp", li); a.href = "#" + id;
       const index = el("span", "catalog-exp-idx", a); index.setAttribute("aria-hidden", "true");
+      if (issue) say("span", "sr-only", a, number + ". ");
+      apparatus(a, id);
       say("span", "catalog-exp-name", a, byId[id].exp.title);
       const state = el("span", "hw-state", a);
       return p => {
         const ok = finished(p);
         a.classList.toggle("is-done", ok);
-        index.textContent = ok ? "✓" : String(i + 1);
+        index.textContent = ok && !issue ? "✓" : String(number);
         state.textContent = ok ? score(p) || "完了" : unfinished(p);
       };
     });
@@ -61,7 +127,10 @@ window.PhysicsLabHomework = function (app) {
       if (paths && hw.ids.every(id => JSON.stringify(paths[id]) === JSON.stringify(current[id]))) return;
       paths = current;
       const left = hw.ids.filter(id => !finished(path(id))), next = left.find(id => started(path(id))) || left[0];
-      meta.textContent = left.length ? "あと " + left.length + " 個、およそ " + minutes(left.length) + " 分です。進み具合はこの端末に保存されるので、途中で閉じてもかまいません。" : "すべて終わりました。下の結果をコピーして、先生に送ってください。";
+      progress.value = progress.max - left.length;
+      tally.textContent = progress.value + " / " + progress.max;
+      meta.textContent = left.length ? "あと " + left.length + " 個、およそ " + minutes(left.length) + " 分です。進み具合はこの端末に保存されるので、途中で閉じてもかまいません。" :
+        issue ? "開ける実験はすべて終わりました。結果と一緒にリンクの問題も先生に伝えてください。" : "すべて終わりました。下の結果をコピーして、先生に送ってください。";
       if (next) {
         if (!actions.parentNode) box.insertBefore(actions, list);
         const a = actions.firstChild || el("a", "btn-hero hw-go", actions); a.href = "#" + next;
@@ -71,7 +140,7 @@ window.PhysicsLabHomework = function (app) {
       if (left.length === hw.ids.length) {
         if (hand) { hand.details.remove(); hand = null; }
       } else {
-        if (!hand) hand = handIn(out, hw, path);
+        if (!hand) hand = handIn(out, hw, path, issue);
         if (!left.length) hand.details.open = true;
         hand.paint();
       }
@@ -83,7 +152,7 @@ window.PhysicsLabHomework = function (app) {
   }
   const score = p => (p.n ? "正解 " + p.r + " / " + p.n : "");
   /* 交作業：一段純文字，貼到 Google Classroom、LINE 或信裡都不會跑版 */
-  function handIn(footer, hw, path) {
+  function handIn(footer, hw, path, issue) {
     const d = el("details", "hw-hand"); footer.parentNode.insertBefore(d, footer);
     say("summary", null, d, "結果を先生に送る");
     const lab = el("label", "hw-who", d); say("span", null, lab, "番号と名前");
@@ -91,7 +160,8 @@ window.PhysicsLabHomework = function (app) {
     const out = el("textarea", "hw-out", d); out.readOnly = true; out.rows = Math.min(12, hw.ids.length + 3); out.setAttribute("aria-label", "課題の結果");
     const paint = () => {
       const t = new Date(), two = n => String(n).padStart(2, "0");
-      out.value = ["物理の課題" + (hw.name ? "：" + hw.name : "")].concat(who.value.trim() || [], hw.ids.map((id, i) => (i + 1) + ". " + byId[id].exp.title + "：" + (finished(path(id)) ? "完了" + (score(path(id)) ? "、" + score(path(id)).replace(" / ", "/") : "") : unfinished(path(id)))),
+      out.value = ["物理の課題" + (hw.name ? "：" + hw.name : "")].concat(who.value.trim() || [], issue ? [issue.text] : [],
+        hw.ids.map((id, i) => (issue ? issue.positions[i] : i + 1) + ". " + byId[id].exp.title + "：" + (finished(path(id)) ? "完了" + (score(path(id)) ? "、" + score(path(id)).replace(" / ", "/") : "") : unfinished(path(id)))),
         t.getFullYear() + "/" + (t.getMonth() + 1) + "/" + t.getDate() + " " + two(t.getHours()) + ":" + two(t.getMinutes())).join("\n");
     };
     who.addEventListener("input", () => { store.set("pl-hw-who", who.value.trim()); paint(); });

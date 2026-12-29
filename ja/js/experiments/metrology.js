@@ -173,7 +173,8 @@
       onChange: v => { mode = v; answered = null; if (v === "practice") newQuestion(); draw(); }
     });
 
-    const sValue = PL.ui.slider(L.controls, {
+    const valueWrap = PL.el("div", "", L.controls);
+    const sValue = PL.ui.slider(valueWrap, {
       label: "ドラッグして読みを変える", min: 0, max: VERNIER_MAX, step: 0.001, value: 81.32,
       unit: "mm", digits: 2,
       onInput: v => { value = v; answered = null; draw(); }
@@ -188,7 +189,7 @@
         { label: "0.5 mm の線が見えたばかり", hint: "マイクロメーターでいちばん多いわな：スリーブの下の段の 0.5 mm の線が見えているか",
           apply: () => { tool === "micrometer" ? (value = 6.512) : (value = 42.5); sValue.set(value); answered = null; draw(); } },
         { label: "まん中でそろう", hint: "副尺のまん中あたりでそろうと、目盛りの番号をいちばん数えまちがえやすい",
-          apply: () => { const p = precision(); value = 33 + Math.round((tool === "vernier" ? 24 : 25)) * p; sValue.set(value); answered = null; draw(); } },
+          apply: () => { const p = precision(); value = tool === "vernier" ? 33 + Math.floor(divisions / 2) * p : 6.25; sValue.set(value); answered = null; draw(); } },
         { label: "ランダムに 1 問", hint: "別の位置で自分で読んでみる",
           apply: () => { newQuestion(); draw(); } }
       ]
@@ -257,7 +258,8 @@
     }
 
     /* ---------------- 練習模式 ---------------- */
-    let choices = [], correctIndex = 0, choiceBox = null;
+    let choices = [], correctIndex = 0, choiceBox = null, choiceKey = "";
+    const questionKey = () => [tool, divisions, seed, value].join("|");
     function newQuestion() {
       seed = (seed + 7919) | 0;
       const r = rng(seed);
@@ -269,7 +271,7 @@
       } else {
         const halves = Math.floor(r() * 40);
         const n = Math.floor(r() * 50);
-        const est = Math.round(r() * 9) / 10;         // 估讀那一位
+        const est = Math.floor(r() * 10);         // 估讀那一位
         value = halves * 0.5 + n * 0.01 + est * 0.001;
       }
       value = Math.min(value, tool === "vernier" ? VERNIER_MAX : MICRO_MAX);
@@ -278,6 +280,7 @@
       buildChoices();
     }
     function buildChoices() {
+      choiceKey = questionKey();
       const digits = tool === "vernier" ? (divisions === 10 ? 1 : 2) : 3;
       const truth = tool === "vernier" ? decompose().snapped : microParts().snapped;
       const right = truth.toFixed(digits);
@@ -288,8 +291,8 @@
        *   · 測微器漏看半毫米線（少 0.5 mm）——這是最經典的陷阱
        */
       const wrongs = tool === "vernier"
-        ? [truth.toFixed(digits + 1), (truth + precision()).toFixed(digits), (truth - precision()).toFixed(digits)]
-        : [truth.toFixed(2), (truth - 0.5).toFixed(3), (truth + 0.01).toFixed(3)];
+        ? [truth.toFixed(digits + 1), (truth + (truth >= VERNIER_MAX ? -2 : 1) * precision()).toFixed(digits), (truth + (truth <= 0 ? 2 : -1) * precision()).toFixed(digits)]
+        : [truth.toFixed(2), (truth + (truth < 0.5 ? 0.5 : -0.5)).toFixed(3), (truth + (truth > 24.99 ? -0.01 : 0.01)).toFixed(3)];
       const all = [right].concat(wrongs.filter(w => w !== right)).slice(0, 4);
       const r = rng(seed ^ 0x5bf03635);
       for (let i = all.length - 1; i > 0; i--) {
@@ -361,7 +364,7 @@
       // 拖曳把手時凍結視窗，否則指標底下的尺一直捲動、手感會失控
       const d = decompose(shown), dv0 = decompose();
       const pad = 40, C = 10, mmPx = (W - pad * 2) / 136;          // 畫面寬約 136 mm：量爪、主尺和整把游標尺都看得到
-      const view0 = gripV.dragging && geo.view0 != null ? geo.view0 : Math.max(0, dv0.M - 84);
+      const view0 = gripV.dragging && geo.view0 != null ? geo.view0 : Math.max(0, Math.max(dv0.M, d.M) - 84);
       const barY = staged ? 66 : H * 0.34, barH = 34, edge = barY + barH, tip = edge + 78, fixed = pad - C;
       const vLen = divisions === 10 ? 9 : divisions === 20 ? 19 : 49;   // 游標總長 = n−1 mm
       const X = mm => pad + (mm - view0) * mmPx, vx = X(d.snapped), face = vx - C, step = (vLen / divisions) * mmPx;
@@ -376,13 +379,15 @@
         poly(ctx, "body", [[fixed - 15, edge - 2], [fixed, edge - 2], [fixed, tip], [fixed - 5, tip], [fixed - 15, tip - 34]]);
         rod(ctx, fixed, edge + 34, pad + (dv0.snapped - from) * mmPx - C - fixed, 32);
         box(ctx, "body", pad - 26, barY, W - pad + 12, barH, 3);
-        for (let mm = Math.ceil(from); mm <= VERNIER_MAX; mm += 1) {
+        for (let mm = Math.ceil(from); mm <= VERNIER_MAX + vLen; mm += 1) {
           const x = pad + (mm - from) * mmPx, long = mm % 10 === 0;
           if (x > W - 18) break;
           D.line(ctx, x, edge - (long ? 17 : mm % 5 === 0 ? 12 : 8), x, edge, METAL.tick(), long ? 1.4 : 1);
-          if (long) D.text(ctx, String(mm / 10), x, barY + 12, { color: METAL.label(), size: 10, align: "center", weight: "700" });
+          // 兩段畫在同一張布上，裁切範圍外的字不參與排版，斷口也不留半字。
+          const visible=!view0||(from?x>=pad+32:x<pad+9);
+          if (long&&visible) D.text(ctx, String(mm / 10), x, barY + 12, { color: METAL.label(), size: 10, align: "center", weight: "700" });
         }
-        D.text(ctx, "cm", pad - 23, barY + 12, { color: METAL.label(), size: 9.5 });
+        if(!from)D.text(ctx, "cm", pad - 24, barY + 12, { color: METAL.label(), size: 9.5 });
       };
       if (view0 > 0) {
         const zig = (x, side) => {
@@ -429,7 +434,7 @@
       box(ctx, "body", -6, edge - th, W + 12, th, 0);
       box(ctx, "slide", -6, edge, W + 12, th, 0, true);
       // 主尺的整毫米線往上、游標的格線往下，在同一條邊上碰頭
-      for (let mm = Math.floor(start) - 1; mm <= Math.min(VERNIER_MAX, start + span + 2); mm += 1) {
+      for (let mm = Math.floor(start) - 1; mm <= Math.min(VERNIER_MAX + vLenMm, start + span + 2); mm += 1) {
         const x = X(mm);
         if (mm < 0 || x < 8 || x > W - 8) continue;
         D.line(ctx, x, edge - th * (mm % 5 === 0 ? 0.56 : 0.44), x, edge, METAL.tick(), 1.5);
@@ -447,8 +452,7 @@
       if (tell()) {
         const x = X(d.snapped + d.k * per);
         D.line(ctx, x, edge - th * 0.56, x, edge + th * 0.56, PL.col("ok"), 3);
-        const right = x > W - 90;
-        D.text(ctx, "そろう目盛り k = " + d.k, x + (right ? -8 : 8), edge + th * 0.26, { color: PL.col("ok"), size: 11, weight: "700", align: right ? "right" : "left" });
+        D.text(ctx,"そろう目盛り k = "+d.k,W-12,edge+th+13,{color:PL.col("ok"),size:11,weight:"700",align:"right"});
       }
     }
 
@@ -486,7 +490,7 @@
       // 砧座
       box(ctx, "anvil", xa - 24, cy - 12, 24, 24, 2);
       // 待測物：厚度就是讀數 value，夾在砧座與螺桿之間
-      rod(ctx, xa, cy - 27, Math.max(2, mv.snapped * k), 54);
+      if (mv.snapped > 0) rod(ctx, xa, cy - 27, mv.snapped * k, 54);
       // 測微螺桿（從套管伸出來）
       box(ctx, "anvil", xSp, cy - 9, Math.max(0, xsl - xSp), 18, 1);
       // 固定套管與刻度：上排整毫米、下排半毫米（只看得到微分筒左緣以左的部分）
@@ -495,7 +499,7 @@
       for (let i = 0; i <= 25; i += 1) {
         const x = xs0 + i * k;
         D.line(ctx, x, cy - (i % 5 === 0 ? 9 : 6), x, cy, METAL.tick(), 1.2);
-        if (i % 5 === 0) D.text(ctx, String(i), x, cy - 10, { color: METAL.label(), size: 8.5, align: "center" });
+        if (i % 5 === 0 && x < xT - (i < 10 ? 4 : 7)) D.text(ctx, String(i), x, cy - 10, { color: METAL.label(), size: 8.5, align: "center" });
         // 下排的半毫米線：錯開半格，這排就是最常被漏看的那一排
         if (i < 25) D.line(ctx, x + k / 2, cy, x + k / 2, cy + 8, METAL.tick(), 1.2);
       }
@@ -661,6 +665,19 @@
 
       // 練習模式把答案蓋住，否則等於直接給答案
       const hide = mode === "practice" && answered == null;
+      const snap = number => tool === "vernier" ? decompose(number).snapped : microParts(number).snapped;
+      cv.state = { tool, divisions, shown: snap(shown), value: snap(value), hide };
+      valueWrap.style.display = hide ? "none" : "";
+      const shownValue = valueWrap.querySelector(".ctrl-value");
+      if (shownValue) shownValue.textContent = hide ? "？" : snap(value).toFixed(digits) + PL.unitText("mm");
+      if (mode === "practice" && (!choiceBox || choiceKey !== questionKey())) buildChoices();
+      if (mode !== "practice" && choiceBox) renderChoices();
+      if (!hide && !staged && !act && H - geo.low >= 20) {
+        const d = tool === "vernier" ? decompose(shown) : microParts(shown);
+        const parts = tool === "vernier" ? d.M + " + " + d.k + " × " + d.p : d.sleeve.toFixed(1) + " + " + d.thimble.toFixed(1) + " × 0.01";
+        D.text(ctx, parts + " = " + readingText + " mm", W / 2, H - 12,
+          { color: PL.col("text"), size: 12, weight: "700", align: "center" });
+      }
       rRead.set(hide ? "？？" : readingText);
       if (hide) { rMain.set("？"); rK.set("？"); rFine.set("？"); }
 
@@ -668,7 +685,7 @@
         if (answered == null) vd.set("読む練習中：まず自分で読んでから、答えを選ぶ", "info");
         else if (answered === correctIndex) vd.set("正解：" + readingText + " mm", "ok", 1);
         else vd.set("拡大窓をもう一度見る", "bad", 0.35);
-        mag.setMode("練習モード · そろう目盛りに印をつけません");
+        mag.setMode(hide ? "練習モード · そろう目盛りに印をつけません" : "練習モード · 読み取りの確認");
       } else {
         vd.set("読み " + readingText + " mm（精度 " + PL.fmt(precision(), 2) + " mm）", "ok", 1);
         mag.setMode("説明モード · そろう目盛りに印をつけています");
@@ -724,10 +741,12 @@
    * 改成任務式：一按一筆，自己決定要不要再量，看平均值與離散如何收斂。
    */
   PL.register("measurement-error", { build(root) {
-    const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" }), cv = PL.canvas.create(L.canvasWrap, 0.7, 900);
+    const L = PL.ui.layout(root, { controls: "bottom", chrome: "quiet" });
+    const cv = PL.canvas.create(L.canvasWrap, 0.7, 900, {minH:320});
     const trueLength = 100;                 // mm，模擬裡的真值（學生看不到直到揭曉）
     let readings = [];                      // 學生實際記錄的每一筆
     let revealed = false;
+    const checking = () => root.dataset?.step === "try" && !root.classList.contains("is-tried");
 
     PL.ui.section(L.controls, "課題：この金属の棒を測る");
     const sResolution = PL.ui.slider(L.controls, { label: "ものさしの目盛りの細かさ r", min: 0.1, max: 5, step: 0.1, value: 1, unit: "mm", digits: 1, onInput: () => { clearRecords(); } });
@@ -740,9 +759,9 @@
       options: [
         { label: "理想的なものさし r=1mm", hint: "目盛りは中くらいで、ゼロ点は校正ずみ。比べる基準にする",
           apply: () => { sResolution.set(1); sBias.set(0); sTarget.set(5); clearRecords(); } },
-        { label: "精密なものさし r=0.1mm", hint: "目盛りがとても細かい：読みはほとんどばらつかないが、系統誤差は残る",
+        { label: "精密なものさし r=0.1mm", hint: "目盛りの細かい定規に替え、測定値のばらつきを比べます。",
           apply: () => { sResolution.set(0.1); sBias.set(0); sTarget.set(5); clearRecords(); } },
-        { label: "ゼロ点未校正 +2mm", hint: "ゼロ点のずれ＝系統誤差：何回測っても平均値は本当の値からずれたまま",
+        { label: "ゼロ点未校正 +2mm", hint: "同じ定規で 8 回測り、平均値と本当の値の差を確かめます。",
           apply: () => { sResolution.set(1); sBias.set(2); sTarget.set(8); clearRecords(); } },
         { label: "目の粗いものさし r=5mm", hint: "目盛りが粗い：どの読みも 5 mm の目盛りの上にしかならない",
           apply: () => { sResolution.set(5); sBias.set(0); sTarget.set(8); clearRecords(); } }
@@ -769,8 +788,8 @@
     const rReport = PL.ui.readout(L.readouts, { label: "報告するときの書き方" });
     const rTask = PL.ui.readout(L.readouts, { label: "課題の進み具合" });
 
-    function normal() {
-      const u = Math.max(1e-8, Math.random()), v = Math.max(1e-8, Math.random());
+    function normal(random = Math.random) {
+      const u = Math.max(1e-8, random()), v = Math.max(1e-8, random());
       return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
     }
     function stats() {
@@ -795,15 +814,18 @@
     function stepEye(dt) {
       const sg = sigma();
       if (eyeR !== sg) { eye *= sg / Math.max(1e-9, eyeR); eyeR = sg; }   // 換了尺：飄移幅度跟著換
-      let left = Math.min(dt, 0.1);
-      while (left > 1e-6) { const h = Math.min(left, 1 / 60); eye += -eye / TAU_EYE * h + sg * Math.sqrt(2 * h / TAU_EYE) * normal(); left -= h; }
+      // 精確的 Ornstein–Uhlenbeck 轉移，取樣分布不隨裝置幀率而偏移。
+      if (dt > 0) {
+        const decay = Math.exp(-dt / TAU_EYE);
+        eye = decay * eye + sg * Math.sqrt(1 - decay * decay) * normal();
+      }
       drops.forEach(d => { d.age += dt; }); drops = drops.filter(d => d.age < 1.1);
     }
-    function measureOnce(silent) {
+    function measureOnce(silent, random) {
       const resolution = sResolution.get(), bias = sBias.get();
       const live = clock && clock.running && !silent;
       // 均勻量化到尺的刻度：讀數只能是解析度的整數倍
-      const raw = trueLength + bias + (live ? eye : normal() * sigma());
+      const raw = trueLength + bias + (live ? eye : normal(random) * sigma());
       const snapped = Math.round(raw / resolution) * resolution;
       readings.push(snapped);
       if (live) drops.push({ idx: readings.length - 1, raw, snapped, age: 0 });
@@ -818,8 +840,13 @@
     function taskState() {
       const target = Math.round(sTarget.get());
       const n = readings.length;
+      if (checking()) {
+        if (sBias.get() !== 2 || sResolution.get() !== 1) return "まず「ゼロ点未校正 +2mm」を選び、この定規で測り直そう。";
+        if (n < 8) return "記録した回数" + " " + n + " / 8";
+      }
       if (n === 0) return "まだ測っていない：「1 回測る」を押して始める";
       if (n < target) return "" + n + " 回測った。報告する前に少なくとも " + target + " 回は測る";
+      if (!revealed) return "十分な回数を測りました。「本当の値を見る」で平均値を確かめましょう。";
       if (Math.abs(sBias.get()) > 0.05) return "回数は足りているが、ゼロ点が校正されていないので、平均値が全体にずれる";
       return "回数は十分：x̄ ± u と書いて提出できる";
     }
@@ -835,12 +862,13 @@
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const resolution = sResolution.get(), bias = sBias.get(), result = stats();
+      cv.state = { eye: clock.running ? eye : 0, readings, revealed, live: clock.running };
       const target = Math.round(sTarget.get());
       rCount.set(readings.length, 0);
       rTask.set(taskState());
 
       const AP = PL.apparatus;
-      /* 鋼尺（實物）：銀色尺身＋刻線＋數字；tickAt(i) 回傳第 i 條刻線的 x */
+      /* 鋼尺（實物）：銀色尺身＋刻線＋數字 */
       const steelRuler = (xa, xb, y, h) => {
         const g = ctx.createLinearGradient(0, y, 0, y + h);
         g.addColorStop(0, "rgb(236,239,243)"); g.addColorStop(0.55, "rgb(204,209,216)"); g.addColorStop(1, "rgb(160,166,176)");
@@ -856,36 +884,53 @@
       };
       if (!readings.length) {
         AP.labRoom(ctx, W, H, H * 0.74, {});
-        D.text(ctx, "同じ金属の棒：ものさしで長さを読む", W / 2, H * 0.34, { color: PL.col("text"), size: 16, align: "center", weight: "700" });
-        D.text(ctx, "「1 回測る」を押すたびに、実際に目盛りを 1 回読んだことにする", W / 2, H * 0.34 + 26,
-          { color: PL.col("text-faint"), size: 12, align: "center" });
-        D.text(ctx, "いまの設定：目盛りの細かさ " + PL.fmt(resolution, 1) + " mm · ゼロ点のずれ " + PL.fmt(bias, 1) +
-          " mm · すすめる回数 " + target + " 回以上", W / 2, H * 0.34 + 48,
-          { color: PL.col("text-dim"), size: 11, align: "center" });
+        D.text(ctx, "同じ金属の棒：ものさしで長さを読む", W / 2, H * 0.099, { color: PL.col("text"), size: 15, align: "center", weight: "700" });
+        D.text(ctx, "「1 回測る」を押すたびに、実際に目盛りを 1 回読んだことにする", W / 2, H * 0.099 + 21,
+          { color: PL.col("text-faint"), size: 11.5, align: "center" });
         // 靜態示意：尺（刻度密疏跟解析度）與棒（位置跟零點偏移）
-        const x0 = 80, x1 = W - 80, y = H * 0.74 - 34;
+        const x0 = W * 0.104, x1 = W - x0, y = H * 0.74 - 34;
         steelRuler(x0, x1, y, 34);
-        // 解析度越粗，刻度越疏
-        const ticks = PL.clamp(Math.round(40 * (1 / Math.max(0.1, resolution))), 8, 40);
-        ctx.strokeStyle = "rgba(30,34,40,0.85)"; ctx.lineWidth = 1;
-        for (let i = 0; i <= ticks; i++) {
-          const x = Math.round(x0 + (x1 - x0) * i / ticks) + 0.5, major = i % 5 === 0;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + (major ? 16 : 9)); ctx.stroke();
+        const zero = x0 + (x1 - x0) * 0.129, scale = (x1 - x0) * 0.74 / trueLength;
+        const shift = scale * bias;
+        const step = Math.max(1, Math.ceil(2 / (resolution * scale)));
+        // 以實際分度的整數倍標數字。尺上保留棒端附近的未標刻度給學生估讀。
+        const major = [1, 2, 5, 10, 20].find(n => n * step * resolution * scale >= 31) || 20;
+        for (let j = 0; zero + j * resolution * scale <= x1; j += step) {
+          const x = zero + j * resolution * scale;
+          const mark = j % (major * step) === 0;
+          D.line(ctx, x, y, x, y + (mark ? 16 : 9), "rgba(30,34,40,.85)", 1);
+          if (mark && j * resolution < trueLength - 1) D.text(ctx, PL.fmt(j * resolution, 1), x, y + 28, { color: "#243141", size: 10, align: "center" });
         }
-        // 棒子擺在尺上，整支隨零點偏移左右微移（放大 8 倍才看得出來）
-        const shift = bias * 8;
-        steelRod(x0 + (x1 - x0) * 0.2 + shift, x0 + (x1 - x0) * 0.8 + shift, y - 16, 18);
-        D.text(ctx, "測る金属の棒", x0 + (x1 - x0) * 0.5 + shift, y - 22, { color: PL.col("text"), size: 10, align: "center", weight: "700" });
-        grip.place(x0 + (x1 - x0) * 0.35 + shift, y - 7);
+        steelRod(zero + shift, zero + scale * trueLength + shift, y - 16, 16);
+        grip.place(zero + shift + scale * 30, y - 7);
+        D.text(ctx, "mm", x0 + 5, y + 28, { color: "#243141", size: 10 });
+        D.line(ctx, zero, y - 18, zero, y + 16, PL.col("accent-2"), 1.8);
+        D.line(ctx, zero + shift, y - 18, zero + shift, y + 8, EYE_C(), 1.6, [3, 2]);
+        // 放大零線、棒端和真正的一格，細尺也能分辨偏移方向。右端數值留到記錄後。
+        const lx = W * .27, ly = H * .339, width = W * .222;
+        const zoom = width / Math.max(2.8, 4 * resolution);
+        D.line(ctx, zero, y - 19, lx, ly + 16, PL.theme.pale(0.52), 1.4, [3, 3]);
+        steelRuler(lx - width, lx + width, ly - 2, 22);
+        const stride = Math.max(1, Math.ceil(3 / (resolution * zoom)));
+        for (let j = 0; j * resolution * zoom < width; j += stride) {
+          for (const dir of [-1, 1]) {
+            const x = lx + dir * j * resolution * zoom;
+            D.line(ctx, x, ly - 2, x, ly + (j % (5 * stride) ? 6 : 12), "#27313c", 1.1);
+          }
+        }
+        steelRod(lx + bias * zoom, lx + width, ly - 18, 16);
+        D.line(ctx, lx, ly - 20, lx, ly + 18, PL.col("accent-2"), 2);
+        D.line(ctx, lx + bias * zoom, ly - 20, lx + bias * zoom, ly + 18, EYE_C(), 1.8, [4, 2]);
+        D.text(ctx, "ゼロ点のずれ " + PL.fmt(bias, 1) + " mm", W * .535, ly - 5, { color: EYE_C(), size: 11, weight: "700" });
+        D.text(ctx, "r = " + PL.fmt(resolution, 1) + " mm", W * .535, ly + 14, { color: PL.col("text"), size: 11 });
         if (clock.running) {
-          // 視線：在棒子末端附近飄（同樣放大 8 倍）
-          const ex = x0 + (x1 - x0) * 0.8 + shift + eye * 8;
+          const ex = zero + scale * (trueLength + bias + eye);
           D.line(ctx, ex, y - 20, ex, y + 38, EYE_C(), 1.6, [3, 2]);
           D.text(ctx, "あなたの視線", ex, y + 50, { color: EYE_C(), size: 9.5, align: "center", weight: "700" });
         }
         // 建議次數進度格
-        const gx = x0, gy = y + 66, cell = Math.min(22, (x1 - x0) / Math.max(8, target));
-        D.text(ctx, "すすめる測定の進み具合", gx, gy - 6, { color: PL.col("text-faint"), size: 9 });
+        const gx = x0, gy = y + 66, cell = Math.min(22, (x1 - x0) / Math.max(8, target) - 3);
+        D.text(ctx, "すすめる測定の進み具合" + "  0 / " + target, gx, gy - 6, { color: PL.col("text-faint"), size: 9 });
         for (let i = 0; i < target; i++) {
           D.rect(ctx, gx + i * (cell + 3), gy, cell, 8, { fill: PL.theme.pale(0.10), r: 2 });
         }
@@ -896,9 +941,12 @@
       const standardError = result.spread / Math.sqrt(readings.length);
       const instrumentUncertainty = resolution / Math.sqrt(12);
       const uncertainty = Math.sqrt(standardError * standardError + instrumentUncertainty * instrumentUncertainty);
-      const halfRange = Math.max(4, ...readings.map(value => Math.abs(value - trueLength) + resolution * 1.5));
+      const halfRange = Math.max(4 * resolution + Math.abs(bias), ...readings.map(value => Math.abs(value - trueLength) + resolution * 1.5));
       const min = trueLength - halfRange, max = trueLength + halfRange;
-      const x0 = 60, x1 = W - 42, mapX = value => x0 + (value - min) / (max - min) * (x1 - x0);
+      const compact = H < 296;
+      const split = compact && W >= 552;
+      const x0 = W < 520 || split ? 23 : 60, x1 = split ? W * .60 : W - (W < 520 ? 23 : 42);
+      const mapX = value => x0 + (value - min) / (max - min) * (x1 - x0);
 
       AP.labStrip(ctx, W, 92, 86, {});
       D.text(ctx, "課題：この金属の棒を測る（記録 " + readings.length + " 回）", x0, 25, { color: PL.col("text"), size: 12, weight: "700" });
@@ -907,37 +955,45 @@
       // 尺與棒
       steelRuler(x0, x1, 52, 34);
       ctx.strokeStyle = "rgba(30,34,40,0.85)"; ctx.lineWidth = 1;
-      for (let value = Math.ceil(min); value <= Math.floor(max); value++) {
-        const x = Math.round(mapX(value)) + 0.5, major = value % 2 === 0;
-        ctx.beginPath(); ctx.moveTo(x, 52); ctx.lineTo(x, 52 + (major ? 16 : 9)); ctx.stroke();
-        if (major) D.text(ctx, String(value), x, 82, { color: PL.col("text-dim"), size: 8.5, align: "center" });
+      const tickPx = resolution * (x1 - x0) / (max - min);
+      const labelEach = Math.max(1, Math.ceil(38 / tickPx)), stride = Math.max(1, Math.ceil(2.5 / tickPx));
+      for (let j = Math.ceil(min / resolution); j * resolution <= max; j++) {
+        const value = j * resolution, x = mapX(value), major = j % labelEach === 0;
+        if (major || j % stride === 0) D.line(ctx, x, 52, x, 52 + (major ? 16 : 9), "#253140", 1.1);
+        if (major) D.text(ctx, PL.fmt(value, 1), x, 82, { color: "#1a2939", size: 9, align: "center" });
       }
       // 棒子由左邊伸進來（放大檢視棒子末端附近）。零點沒對準時整支棒相對尺錯開 b，
       // 所以末端落在尺上 L + b 的位置——讀值整群偏移的原因就在這裡看得到
       const rodEnd = mapX(trueLength + bias);
       steelRod(x0 - 12, rodEnd, 36, 16);
       D.text(ctx, "棒の端の拡大図", x0 - 2, 47.5, { color: "#2a3038", size: 9.5, weight: "700" });      // 寫在棒子上：上面一行是標題，擠不下
-      grip.place(x0 + 140, 46);
+      grip.place((x0 + rodEnd) / 2, 46);
       if (clock.running) {
         const ex = mapX(trueLength + bias + eye);
         D.line(ctx, ex, 30, ex, 92, EYE_C(), 1.6, [3, 2]);
         D.text(ctx, "視線", ex + 5, 47, { color: EYE_C(), size: 9, weight: "700" });
       }
 
-      // 散布：每一筆是一顆綠點，按記錄順序排開
-      const scatterTop = H * 0.28, scatterBottom = H * 0.51;
-      D.rect(ctx, x0, scatterTop, x1 - x0, scatterBottom - scatterTop, { fill: "rgba(7,11,17,0.35)", stroke: "rgba(255,255,255,0.15)", r: 5 });
+      // 散布：每一筆是一顆綠點，同值疊放。
+      const scatterTop = compact ? 92 : Math.max(99, H * 0.265);
+      const scatterBottom = split ? H - 38 : compact ? Math.max(138,H * .52) : Math.max(154, H * 0.52);
+      D.rect(ctx, x0, scatterTop, x1 - x0, scatterBottom - scatterTop, { fill: PL.theme.pale(.055), stroke: PL.theme.pale(.18), r: 5 });
       D.text(ctx, "毎回の読み", x0 + 10, scatterTop + 17, { color: PL.col("text-faint"), size: 9 });
       if (revealed) D.line(ctx, mapX(trueLength), scatterTop + 25, mapX(trueLength), scatterBottom - 12, PL.col("warn"), 1.8, [4, 4]);
       D.line(ctx, mapX(result.mean), scatterTop + 25, mapX(result.mean), scatterBottom - 12, PL.col("accent-2"), 2);
-      const pad = scatterBottom - scatterTop < 120 ? 32 : 48, gap = (scatterBottom - scatterTop - pad - 14) / 3;      // 矮的畫面（手機）四排才不會擠成一排
-      const rowY = index => scatterTop + pad + (index % 4) * gap;
+      // 同值資料逐一往上堆疊，避免第五筆覆蓋第一筆而看不出多次量測。
+      const levels = new Map(), rank = readings.map(value => {
+        const h = levels.get(value) || 0;
+        levels.set(value, h + 1);
+        return h;
+      });
+      const tallest = Math.max(...levels.values()), gap = Math.min(14, (scatterBottom - scatterTop - 36) / Math.max(tallest, 1));
+      const rowY = index => scatterBottom - 14 - rank[index] * gap;
       const flying = new Set(drops.filter(d => d.age < 0.9).map(d => d.idx));
       readings.forEach((value, index) => {
         if (flying.has(index)) return;
         const y = rowY(index);
-        D.disc(ctx, mapX(value), y, 5, { fill: color(), glow: color(), glowSize: 7 });
-        if (gap > 15) D.text(ctx, String(index + 1), mapX(value), y - 9, { color: PL.col("text-faint"), size: 8, align: "center" });
+        D.disc(ctx, mapX(value), y, Math.max(1.5, Math.min(5, gap * .44, tickPx * .4)), { fill: color(), glow: color(), glowSize: 4 });
       });
       /*
        * 剛記下的那一筆：先在尺上停在當下的視線位置（還沒量化），
@@ -960,41 +1016,62 @@
       if (revealed) D.text(ctx, "本当の値", mapX(trueLength), scatterBottom - 2, { color: PL.col("warn"), size: 9, align: "center" });
 
       // 直方圖
-      const histTop = H * 0.64, histBottom = H - 42, binCount = 10, binWidth = (max - min) / binCount;
+      // Use a separate scale on short projectors. Keep the same ten bins
+      // and domain as the ruler. Even at minimum height no bar runs backwards.
+      const histLeft = split ? x1+33 : x0, histRight = split ? W-25 : x1;
+      const histX = v => histLeft + (v-min)/(max-min)*(histRight-histLeft);
+      const histTop = split ? 50 : compact ? scatterBottom+28 : Math.max(scatterBottom+42,H*.64);
+      const histBottom = Math.max(histTop+12,H-(compact && !split ? 24 : 42));
+      const binCount = 10, binWidth = (max - min) / binCount;
       const bins = Array.from({ length: binCount }, () => 0);
       readings.forEach(value => { const bin = PL.clamp(Math.floor((value - min) / binWidth), 0, binCount - 1); bins[bin] += 1; });
-      const maxBin = Math.max(1, ...bins), barWidth = (x1 - x0) / binCount;
-      D.text(ctx, "読みの分布：回数が多いほど平均値は安定する", x0, histTop - 14, { color: PL.col("text"), size: 11, weight: "700" });
-      D.line(ctx, x0, histBottom, x1, histBottom, "rgba(255,255,255,0.42)", 1);
+      const maxBin = Math.max(1, ...bins), barWidth = (histRight - histLeft) / binCount;
+      D.text(ctx, "読みの分布：回数が多いほど平均値は安定する", histLeft, histTop - (split ? 25 : 12), { color: PL.col("text"), size: 11, weight: "700", maxWidth:histRight-histLeft });
+      D.line(ctx, histLeft, histBottom, histRight, histBottom, PL.theme.pale(.45), 1);
+      if(split) for(const v of [min,(min+max)/2,max]) {
+        D.text(ctx, PL.fmt(v,2), histX(v), histBottom+13, {color:PL.col("text-dim"),size:10,align:"center"});
+      }
       bins.forEach((count, index) => {
         const height = (histBottom - histTop) * count / maxBin;
-        D.rect(ctx, x0 + index * barWidth + 3, histBottom - height, Math.max(3, barWidth - 6), height, { fill: "rgba(53,224,207,0.52)", stroke: color(), r: 2 });
+        if (count) D.text(ctx, String(count), histLeft + (index + .5) * barWidth, histBottom - height - 3, { color: PL.col("text"), size: 9, align: "center" });
+        D.rect(ctx, histLeft + index * barWidth + 3, histBottom - height, Math.max(3, barWidth - 6), height, { fill: "rgba(53,224,207,0.52)", stroke: color(), r: 2 });
       });
-      if (revealed) D.line(ctx, mapX(trueLength), histTop, mapX(trueLength), histBottom, PL.col("warn"), 1.5, [4, 4]);
-      D.line(ctx, mapX(result.mean), histTop, mapX(result.mean), histBottom, PL.col("accent-2"), 2);
-      const biasText = Math.abs(bias) < 0.05
+      if (revealed) D.line(ctx, histX(trueLength), histTop, histX(trueLength), histBottom, PL.col("warn"), 1.5, [4, 4]);
+      D.line(ctx, histX(result.mean), histTop, histX(result.mean), histBottom, PL.col("accent-2"), 2);
+      const biasText = !revealed ? "b = " + PL.fmt(bias, 1) + " mm · n = " + readings.length : Math.abs(bias) < 0.05
         ? "ゼロ点は校正ずみ：何回も測ることで偶然誤差を小さくしている"
         : "ゼロ点のずれ " + PL.fmt(bias, 1) + " mm：系統誤差なので、何回測ってもなくならない";
-      D.text(ctx, biasText, W / 2, H - 16, { color: Math.abs(bias) < 0.05 ? PL.col("text-faint") : PL.col("danger"), size: 9.5, align: "center" });
+      D.text(ctx, biasText, W / 2, H - (compact ? 8 : 16), { maxWidth:W-16, color: Math.abs(bias) < 0.05 ? PL.col("text-faint") : PL.col("danger"), size: 9.5, align: "center" });
 
       rMean.set(result.mean, 2);
       rSpread.set(result.spread, 2);
       rUncertainty.set(uncertainty, 2);
-      rDifference.set(result.mean - trueLength, 2);
-      rReport.set(PL.fmt(result.mean, 1) + " ± " + PL.fmt(uncertainty, 1) + " mm");
+      rDifference.set(revealed ? result.mean - trueLength : "—", 2);
+      const digits = Math.max(1, Math.min(3, Math.ceil(-Math.log10(uncertainty))));
+      rReport.set(result.mean.toFixed(digits) + " ± " + uncertainty.toFixed(digits) + " mm");
     }
 
     PL.ui.button(row, "本当の値を見る", () => {
       if (!readings.length) return;
+      if (checking() && (readings.length < 8 || sBias.get() !== 2 || sResolution.get() !== 1)) return;
       revealed = true;
       draw();
     });
 
     cv.onResize(() => draw()); draw();
     // 探索筆記重播原始樣本，回頭看時不重新取亂數。
-    function sampleBatch(saved) {
+    function sampleBatch(saved, example) {
       clearRecords();
       if (saved?.length) { readings = saved.slice(); draw(); }
+      else if (example) {
+        // The same normal deviates in units of one ruler division at
+        // every resolution. Ordinary measurements still draw fresh samples.
+        let seed = 38150;
+        const drawExample = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0) + .5) / 4294967296;
+        const target = Math.round(sTarget.get());
+        while (readings.length < target) measureOnce(true, drawExample);
+        draw();
+      }
       else bFill.click();
       return readings.slice();
     }
