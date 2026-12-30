@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261230-2209";
+const BUILD = "20261231-0014";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -66,6 +66,13 @@ const EXPERIMENTS = [
   "js/teacher-moments.js",
   "js/teacher-presets.js",
   "js/teacher-lesson.js",
+  "css/threshold.css",
+  "js/threshold/model.js",
+  "js/threshold/optics.js",
+  "js/threshold/dark.js",
+  "js/threshold/extensions.js",
+  "js/threshold/room.js",
+  "js/threshold/rig.js",
   "js/teacher-guide.js",
   "js/teacher-stage.js",
   "js/teacher-questions.js",
@@ -175,6 +182,7 @@ const SUBAPP_VERSIONED = [
   "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
   "css/measure.css", "js/missions/measure.js", "js/missions/measure-questions.js", "js/missions/measure-space.js",
   "css/inquiry.css", "js/missions/inquiry.js", "js/missions/inquiry-index.js", "js/missions/inquiry-view.js", "js/missions/inquiry-journal.js",
+  "js/missions/inquiry-paths.js", "js/missions/inquiry-ideas.js",
   "js/missions/inquiry-mech-kit.js", "js/missions/inquiry-mech-1.js", "js/missions/inquiry-mech-2.js", "js/missions/inquiry-mech-3.js",
   "js/missions/inquiry-wave-kit.js", "js/missions/inquiry-wave-1.js", "js/missions/inquiry-wave-2.js", "js/missions/inquiry-wave-3.js",
   "js/missions/inquiry-em-kit.js", "js/missions/inquiry-em-1.js", "js/missions/inquiry-em-2.js", "js/missions/inquiry-em-3.js",

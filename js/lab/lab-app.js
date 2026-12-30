@@ -1618,10 +1618,40 @@
     closeMenus();
     const json = sim.status === "edit" ? serialize() : (sim.snapshot || serialize());
     if (act === "share") {
-      const url = location.origin + location.pathname + "#lab=" + b64.enc(json);
+      const local = location.protocol === "file:";
+      const base = local ? new URL("lab.html", window.PhysicsLabSite.siteUrl).href : location.origin + location.pathname;
+      const hash = "#lab=" + b64.enc(json);
+      const url = base + hash;
       const done = () => toast("分享連結已複製");
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => { history.replaceState(null, "", "#lab=" + b64.enc(json)); toast("已放進網址列，請直接複製網址"); });
-      else { history.replaceState(null, "", "#lab=" + b64.enc(json)); toast("已放進網址列，請直接複製網址"); }
+      function manual() {
+        if (!local) {
+          history.replaceState(null, "", hash);
+          toast("已放進網址列，請直接複製網址");
+          return;
+        }
+        // An offline reader has no address bar. Offer the public URL
+        // directly, keeping the local file system path out of the link.
+        const dialog = document.createElement("dialog");
+        dialog.className = "lab-space-dialog";
+        dialog.style.cssText = "width:min(92vw,28rem);padding:1rem";
+        const label = document.createElement("label");
+        label.textContent = "複製分享連結";
+        dialog.setAttribute("aria-label", label.textContent);
+        const field = document.createElement("input");
+        field.readOnly = true; field.type = "url"; field.value = url;
+        field.style.cssText = "display:block;width:100%;min-height:44px;margin:.75rem 0;padding:0 8px;font-size:16px;box-sizing:border-box";
+        field.setAttribute("aria-label", "分享連結");
+        label.appendChild(field);
+        const close = document.createElement("button");
+        close.type = "button"; close.textContent = "關閉";
+        close.addEventListener("click", () => dialog.close());
+        dialog.addEventListener("keydown", e => e.stopPropagation());
+        dialog.addEventListener("close", () => { dialog.remove(); $("#lab-file-btn").focus(); });
+        dialog.append(label, close); document.body.appendChild(dialog);
+        dialog.showModal(); field.focus(); field.select();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, manual);
+      else manual();
     } else if (act === "export") download("physics-lab-custom.json", new Blob([json], { type: "application/json" }));
     else if (act === "import") $("#lab-import").click();
     else if (act === "png") canvas.toBlob(b => b && download("physics-lab-custom.png", b));

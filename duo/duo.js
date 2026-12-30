@@ -479,7 +479,7 @@
     if (["building", "built"].includes(filter.value)) findLevels();
   }
   function restoreWork() {
-    if (!window.Worker || location.protocol === "file:") return;
+    if (!workshop?.workLog) return;
     worker?.terminate(); worker = null;
     const records = new Map();
     for (const key of store.keys("probe-studio-v")) {
@@ -490,7 +490,7 @@
     }
     if (!records.size) return paintWork([]);
     try {
-      const job = worker = new Worker("../js/missions/work-log.js?v=" + window.PhysicsLabSite.build);
+      const job = worker = workshop.workLog("../js/missions/work-log.js?v=" + window.PhysicsLabSite.build);
       job.onmessage = e => {
         if (job !== worker) return;
         paintWork(e.data);
@@ -613,6 +613,7 @@
   window.addEventListener("instrument-finished",e=>{
     const id=e.detail.id;
     if (!byId[id]) return;
+    if (location.protocol === "file:") { scheduleWork(); return; }
     if (!store.raw("probe-studio-v3-" + id)) inSession.add(id);
     benchLog.set(id, {complete:true});
     paintWork(benchLog);

@@ -34,3 +34,6 @@ i18n/ja-todo.json
 xcuserdata/
 DerivedData/
 *.xcresult/
+
+# Generated from the bilingual website by PhysicsLabTools
+/native/PhysicsLab/Site/

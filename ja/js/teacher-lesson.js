@@ -149,6 +149,7 @@
     const playing = position >= 0 && draft?.[position];
     const label = playing ? (position + 1) + " / " + draft.length : "授業リスト";
     c.placeLaunch?.();
+    if (c.investigate && !playing) c.tools.append(c.investigate);
     if (playing) button(c.tools, "lesson-go", "‹", () => go(position - 1), "リストの前の項目（Page Up）").disabled = position === 0;
     const open = button(c.tools, "lesson-plan", label, show, "授業リストを開く（P）");
     if (playing) {
@@ -172,6 +173,13 @@
       const launch = make("a","lesson-model",null);
       window.PhysicsWorkspace.bind(launch,ctx.id,{label:"実習デモ",demo:true});
       launch.setAttribute("aria-label","実習デモを開く");
+      if (window.PhysicsWorkspace.investigate) {
+        const choose = c.investigate = make("button","lesson-investigate",null);
+        choose.type = "button";
+        choose.textContent = "探究場面";
+        choose.setAttribute("aria-haspopup","dialog");
+        choose.onclick = () => window.PhysicsWorkspace.investigate(ctx.id, window.PhysicsLabVolumes.get(ctx.id), choose);
+      }
       const wide = window.matchMedia("(min-width: 901px) and (orientation:landscape)");
       c.placeLaunch = () => {
         if (wide.matches && pair) {
@@ -1026,7 +1034,7 @@
       });
     }
     async function copy() {
-      const url = new URL(location.href);
+      const url = new URL(location.protocol === "file:" ? window.PhysicsLabSite.siteUrl : location.href);
       url.hash = "prepare?list=" + encodeURIComponent(JSON.stringify(draft.map(item => item.hash)));
       if (url.hash.length > 50000) { notice.textContent = "リストが長すぎます。短いリストに分けてください。"; return; }
       notice.replaceChildren();

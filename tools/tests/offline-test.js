@@ -200,6 +200,11 @@ async function handoff(worker, pageBuild) {
   for (const [dir, w] of [["", zh], ["ja/", ja]]) {
     const own = origin + "/" + dir;
     const files = stores.get("physics-lab-" + (dir ? "ja-" : "") + build);
+    for(const name of ["inquiry-paths","inquiry-ideas"]){
+      const url=own+"js/missions/"+name+".js?v="+build;
+      R.ok(files.has(url)&&await w.emit("fetch",{request:{url,mode:"no-cors",method:"GET"}})===new URL(url).pathname,
+        "預測與延伸提問可使用本語系的離線檔 " + dir + name);
+    }
     R.ok(files.has(own + "js/sheet.js?v=" + build) &&
       Array.from({ length: 15 }, (_, i) => files.has(own + "p/reading-" + i + ".json?v=" + build)).every(Boolean),
       own + " 分包和學習單程式都使用本語系的當前版本");

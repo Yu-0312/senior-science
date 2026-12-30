@@ -52,7 +52,10 @@ window.PhysicsLabHomework = function (app) {
     if (total > unknown + extra + hw.ids.length) text += "重複する実験は1つにまとめました。";
     return { positions, text: text + "先生にリンクの確認をお願いします。" };
   }
-  const linkOf = (ids, name) => base() + "#hw?l=" + ids.join(".") + (name ? "&n=" + encodeURIComponent(name) : "");
+  // Keep the teacher's own preview local. A classmate's QR code needs
+  // the public site in this language, never the teacher's file path.
+  const linkOf = (ids, name) => (location.protocol === "file:" ? window.PhysicsLabSite.siteUrl : base()) +
+    "#hw?l=" + ids.join(".") + (name ? "&n=" + encodeURIComponent(name) : "");
   const finished = p => !!p && Array.isArray(p.d) && p.d.includes("use");
   const started = p => (p.d || []).length > 0;
   const unfinished = p => started(p) ? "途中" : "まだ";
@@ -171,7 +174,19 @@ window.PhysicsLabHomework = function (app) {
   function copyButton(row, cls, text, field) {
     const b = button(cls, row, text, () => {
       const ok = () => { b.textContent = "コピー済み"; setTimeout(() => { b.textContent = text; }, 1800); };
-      const old = () => { field.focus(); field.select(); try { if (document.execCommand("copy")) ok(); } catch (e) {} };
+      const old = () => {
+        field.focus(); field.select();
+        try { if (document.execCommand("copy")) return ok(); } catch (e) {}
+        // Embedded readers can deny both clipboard APIs. Expose the same
+        // read-only field for manual copying even without an address bar.
+        if (field.classList.contains("hw-url")) {
+          field.classList.add("hw-need");
+          field.removeAttribute("aria-hidden"); field.removeAttribute("tabindex");
+          field.setAttribute("aria-label", "共有リンク");
+          field.style.cssText = "position:static;opacity:1;pointer-events:auto;width:min(80vw,22rem);padding-inline:12px";
+          field.focus(); field.select();
+        }
+      };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(field.value).then(ok, old); else old();
     });
     return b;
@@ -227,7 +242,11 @@ window.PhysicsLabHomework = function (app) {
       const qr = el("div", "hw-qr", bar); qr.hidden = true;
       const q = button("study-btn hw-need", row, "QR code", () => { qr.hidden = !qr.hidden; q.setAttribute("aria-expanded", String(!qr.hidden)); if (!qr.hidden) app.needQr().then(() => { if (bar) drawQr(); }); });
       q.setAttribute("aria-expanded", "false");
-      button("study-btn hw-need", row, "生徒の画面を見る", () => window.open(url.value, "_blank", "noopener"));
+      button("study-btn hw-need", row, "生徒の画面を見る", () => {
+        if (!url.value) return;
+        const preview = location.protocol === "file:" ? new URL(new URL(url.value).hash, location.href).href : url.value;
+        window.open(preview, "_blank", "noopener");
+      });
       button("study-btn", row, "やめる", stop);
     }
     mark(); sec.scrollIntoView({ block: "start" });

@@ -1533,10 +1533,16 @@ body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
   .moments .moments-row:has(.guide-toggle):has(.lesson-model):not(:has(.lesson-go)){
     grid-template-columns:minmax(0,1fr) minmax(0,2.08fr);gap:7px 5px
   }
+  .moments .moments-row:has(.guide-toggle):has(.lesson-model):has(.lesson-investigate):not(:has(.lesson-go)){
+    grid-template-columns:minmax(0,1fr) minmax(0,3.16fr)
+  }
+  .moments .moments-row:has(.lesson-model):has(.lesson-investigate) .lesson-tools{
+    grid-template-columns:repeat(3,minmax(0,1fr))
+  }
   .moments-row:has(.lesson-model):not(:has(.lesson-go)) .lesson-tools{
     margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px
   }
-  .moments-row:has(.lesson-model):not(:has(.lesson-go)) :is(button.guide-toggle,.lesson-model,.lesson-plan){
+  .moments-row:has(.lesson-model):not(:has(.lesson-go)) :is(button.guide-toggle,.lesson-model,.lesson-plan,.lesson-investigate){
     padding-inline:4px;font-size:clamp(13px,3.65vw,15px);line-height:1.28;
     width:100%;min-width:0;min-height:44px;gap:5px;white-space:normal;text-wrap:balance;
     background:color-mix(in srgb,var(--accent) 4%,var(--panel-solid));border-color:transparent

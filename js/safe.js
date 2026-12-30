@@ -167,6 +167,7 @@
     const strings = a => Array.isArray(a) && a.every(x => typeof x === "string");
     if (key === "pl-progress" || key === "pl-practice-done") return strings(v);
     if (key === "pl-hw") return isPlain(v) && strings(v.ids);
+    if (key === "pl-threshold-v1") return !!globalThis.ThresholdLab?.validBackup?.(value);
     // 匯入學習進度也可能帶著自訂實驗或整張記錄表。先驗證容器，避免把原本可讀的作品蓋掉。
     if (key === "pl-lab-v1") return isPlain(v) && Array.isArray(v.items) &&
       v.items.every(it => isPlain(it) && typeof it.type === "string" && typeof it.id === "string") &&

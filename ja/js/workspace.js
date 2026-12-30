@@ -9,6 +9,56 @@
     window.PhysicsLabVolumes=new Map(rows);
   }
   const catalog=window.PhysicsLabVolumes;
+  // A file origin cannot reliably start a Worker. Only a page with a
+  // saved transcript needs this replay engine. An empty child document
+  // keeps the instrument models separate from the lesson's live 3D API.
+  let replay;
+  function localReplay(src){
+    if(replay)return replay;
+    const frame=document.createElement("iframe");
+    frame.hidden=true;frame.inert=true;frame.tabIndex=-1;
+    document.body.append(frame);
+    replay=new Promise((resolve,reject)=>{
+      const doc=frame.contentDocument;
+      const script=doc.createElement("script");
+      script.src=new URL(src,location.href).href;
+      script.onload=()=>{
+        const ready=frame.contentWindow?.replayReady;
+        if(ready)resolve(ready);else reject(new Error("work-log"));
+      };
+      script.onerror=reject;
+      doc.head.append(script);
+    }).catch(error=>{
+      frame.remove();replay=null;
+      throw error;
+    });
+    return replay;
+  }
+  function workLog(src){
+    if(location.protocol!=="file:")return new Worker(src);
+    let closed=false;
+    return {
+      terminate(){closed=true;},
+      async postMessage(rows){
+        try{
+          const check=await localReplay(src),out=[];
+          let start=performance.now();
+          for(const row of rows){
+            if(closed)return;
+            const result=check(row);
+            if(result)out.push(result);
+            // Let scrolling, changing level and cancelling a stale job
+            // proceed between small groups of replayed observations.
+            if(performance.now()-start>6){
+              await new Promise(next=>setTimeout(next,0));
+              start=performance.now();
+            }
+          }
+          if(!closed)this.onmessage({data:out});
+        }catch(error){if(!closed)this.onerror(error);}
+      }
+    };
+  }
   // A browser swipe should dismiss the bench before leaving the lesson.
   // Keep the URL (including teacher parameters) and history state intact.
   let active=null, recent=null, serial=0;
@@ -120,7 +170,7 @@
   function bind(a,id,opts={}){
     if(!catalog.has(id))return a;
     const part=opts.board?(opts.demo?"/teach/board/"+opts.node:"/challenge/board"):
-      opts.field?(opts.demo?"/teach-field/1/start":"/transfer"):opts.parts?"/parts":opts.demo?"/demo":"/studio";
+      opts.field?(opts.demo?"/teach-field/1/start":"/transfer"):opts.meter?"/try":opts.parts?"/parts":opts.demo?"/demo":"/studio";
     const mode=opts.field&&opts.demo?"":"?view=3d";
     const path=(opts.root||"")+"missions.html"+mode+"#"+id+part;
     a.href=path;a.target="_blank";a.rel="noopener";
@@ -220,5 +270,85 @@
     });
     return a;
   }
-  window.PhysicsWorkspace={bind,picture,offer,inquiry,stations};
+  // Launch the real activity for the selected instrument. Keep the original
+  // lesson mounted behind the bench, including its selected teaching frame.
+  const opticsNodes=Object.freeze({
+    dark:"電流計はゼロ", trace:"同じ位置で", arrival:"どちらが先？",
+    stop:"阻止電圧", sensor:"センサーを動かす", receiver:"八つのパルス",
+    message:"光で絵を送る", fit:"三色目の光", guided:"光子と金属",
+    mystery:"未知の金属", twins:"二枚の金属板"
+  });
+  function investigate(id, title, trigger) {
+    if(!catalog.has(id))return;
+    document.querySelector("dialog.investigate")?.close();
+    const box=el("dialog","investigate",document.body);
+    box.setAttribute("aria-labelledby","investigate-name");
+    const head=el("div","investigate-head",box);
+    el("strong","",head,title);
+    const close=el("button","",head,"×");
+    close.type="button";
+    close.setAttribute("aria-label","閉じる");
+    close.onclick=()=>box.close();
+    box.addEventListener("click",e=>{
+      if(e.target===box){
+        const r=box.getBoundingClientRect();
+        if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close();
+      }
+      if(e.target.closest?.("a")&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)box.close();
+    },true);
+    box.addEventListener("keydown",e=>e.stopPropagation());
+    box.addEventListener("close",()=>{
+      box.remove();
+      if(trigger?.isConnected&&!document.querySelector("dialog[open]"))trigger.focus({preventScroll:true});
+    },{once:true});
+    const hero=el("div","investigate-preview",box);
+    const img=picture(hero,id);
+    if(img)img.loading="eager";
+    const copy=el("div","",hero);
+    const name=el("h2","",copy,title);name.id="investigate-name";
+    const prompt=el("p","",copy,"条件を一つ変えて、二つの測定値から規則性を探そう。");
+    titles("",true).then(data=>{
+      const challenge=data?.get(id);
+      if(challenge&&box.isConnected){name.textContent=challenge[0];prompt.textContent=challenge[1];}
+    });
+    const menu=el("div","investigate-activities",box);
+    function destination(label,question,options) {
+      const a=el("a","",menu);bind(a,id,options);
+      el("strong","",a,label);
+      el("small","",a,question);
+      el("span","",a,"→").setAttribute("aria-hidden","true");
+    }
+    destination("自由測定","装置を回し、測定値を一つ固定して比較する",{meter:true});
+    destination("実験ミッション","この装置で課題を解く",{});
+    destination("図で解く","予想し、測定してから図で解く",{board:true});
+    const row=el("div","investigate-nodes",box);
+    el("b","",row,"授業の場面を選ぶ");
+    const nav=el("div","",row);
+    ["1 回目","比較元","図で解く"].forEach((label,i)=>{
+      const node=el("a","",nav);
+      bind(node,id,{board:true,demo:true,node:i+1});
+      el("span","",node,"0"+(i+1));
+      el("strong","",node,label);
+    });
+    if(id==="photoelectric") {
+      const next=el("a","investigate-dark",box,"Threshold · 電流計が両方ともゼロなら、電子はどちらからも出ていない？");
+      const presenting=document.body.classList.contains("stage-only");
+      next.href="#photoelectric?threshold=dark"+(presenting?"&teach=1":"");
+      const nodes=el("details","investigate-optics",box);
+      const heading=el("summary","",nodes,"光電効果の 11 場面を直接実演");
+      const steps=el("div","",nodes);
+      Object.entries(opticsNodes).forEach(([key,name],i)=>{
+        const a=el("a","",steps);
+        a.href="#photoelectric?threshold="+key+"&teach=1";
+        el("span","",a,String(i+1).padStart(2,"0"));
+        el("strong","",a,name);
+      });
+      nodes.open=presenting;
+      heading.addEventListener("click",()=>{
+        if(!nodes.open)requestAnimationFrame(()=>heading.scrollIntoView({block:"nearest"}));
+      });
+    }
+    box.showModal();
+  }
+  window.PhysicsWorkspace={bind,picture,offer,inquiry,stations,workLog,investigate,opticsNodes};
 })();

@@ -149,6 +149,7 @@
     const playing = position >= 0 && draft?.[position];
     const label = playing ? (position + 1) + " / " + draft.length : "備課清單";
     c.placeLaunch?.();
+    if (c.investigate && !playing) c.tools.append(c.investigate);
     if (playing) button(c.tools, "lesson-go", "‹", () => go(position - 1), "清單上一個（Page Up）").disabled = position === 0;
     const open = button(c.tools, "lesson-plan", label, show, "開啟備課清單（P）");
     if (playing) {
@@ -172,6 +173,13 @@
       const launch = make("a","lesson-model",null);
       window.PhysicsWorkspace.bind(launch,ctx.id,{label:"實作演示",demo:true});
       launch.setAttribute("aria-label","開啟專題實作演示");
+      if (window.PhysicsWorkspace.investigate) {
+        const choose = c.investigate = make("button","lesson-investigate",null);
+        choose.type = "button";
+        choose.textContent = "探究節點";
+        choose.setAttribute("aria-haspopup","dialog");
+        choose.onclick = () => window.PhysicsWorkspace.investigate(ctx.id, window.PhysicsLabVolumes.get(ctx.id), choose);
+      }
       const wide = window.matchMedia("(min-width: 901px) and (orientation:landscape)");
       c.placeLaunch = () => {
         if (wide.matches && pair) {
@@ -1026,7 +1034,7 @@
       });
     }
     async function copy() {
-      const url = new URL(location.href);
+      const url = new URL(location.protocol === "file:" ? window.PhysicsLabSite.siteUrl : location.href);
       url.hash = "prepare?list=" + encodeURIComponent(JSON.stringify(draft.map(item => item.hash)));
       if (url.hash.length > 50000) { notice.textContent = "清單太長，請分成較短的清單。"; return; }
       notice.replaceChildren();

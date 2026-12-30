@@ -107,11 +107,58 @@
     return s;
   }
   // Pupil writing is optional, plain text, and never an input to grading.
-  const writing=value=>typeof value==="string"?value.replace(/[\u0000-\u001f\u007f]/g," ").slice(0,180).replace(/[\ud800-\udfff]/gu,"�"):"";
+  const writing=value=>typeof value==="string"?value.slice(0,180).replace(/[\u0000-\u001f\u007f]/g," ").replace(/[\ud800-\udfff]/gu,"�"):"";
+  // A student can come back to the same instrument with a question from
+  // another lesson. Keep the questions distinct, even across languages.
+  function question(m,source=m.id){
+    const item=kit.inquiry.paths?.get(source);
+    if(!item)return null;
+    if(source===m.id)return {source,ask:item.predict,settings:item.settings};
+    if(item.to===m.id)return {source,ask:item.bridge,settings:item.compare};
+    return null;
+  }
+  // Only look up the meter for conditions that have actually been recorded.
+  // In particular a sealed sample has no public second control.
+  function examples(m,s,q){
+    const dual=kit.two(m);
+    return q.settings.map(value=>{
+      const [x,z]=Array.isArray(value)?value:[value];
+      const i=m.xs.findIndex(item=>item.n===x),j=dual?m.zs.findIndex(item=>item.n===z):0;
+      if(i<0||j<0||dual!==(z!==undefined))return null;
+      const k=kit.key(m,i,j),number=s.rows.indexOf(k)+1;
+      const condition=m.xs[i].text+(dual?" · "+m.zs[j].text:"");
+      return {condition,number,values:number?kit.read(m,s.v,k).values:null};
+    }).filter(Boolean);
+  }
+  // Notes are optional, scoped to this attempt and never used as proof.
+  // At most three prompts can address an instrument (its own and two links).
+  function restoreThoughts(m,s,raw){
+    if(!Array.isArray(raw?.thoughts)||raw.v!==s.v)return;
+    const notes=[];
+    for(const entry of raw.thoughts.slice(0,3)){
+      const source=entry?.source;
+      if(typeof source!=="string"||!question(m,source)||notes.some(note=>note.source===source))continue;
+      const before=writing(entry.before),after=s.rows.length?writing(entry.after):"";
+      if(before.trim()||after.trim())notes.push({source,before,after});
+    }
+    if(notes.length)s.thoughts=notes;
+  }
+  function write(m,s,source,phase,value){
+    if(typeof source!=="string"||phase!==(s.rows.length?"after":"before")||!question(m,source))return false;
+    const notes=s.thoughts||[];
+    let item=notes.find(note=>note.source===source);
+    if(!item){item={source,before:"",after:""};notes.push(item);}
+    item[phase]=writing(value);
+    if(!item.before.trim()&&!item.after.trim())notes.splice(notes.indexOf(item),1);
+    if(notes.length)s.thoughts=notes;
+    else delete s.thoughts;
+    return true;
+  }
   // Ignore stored explanations, marks and any data from the other grader.
   // The case, display precision and rubric are authoritative on every load.
   function restore(m,raw){
     const s=kit.restore(m,raw&&{v:raw.v,rows:raw.rows,cursor:raw.cursor,reference:raw.reference});
+    restoreThoughts(m,s,raw);
     if(!s.rows.length||!jobs.has(m.id))return s;
     const {plan}=open(m,s.v,s.rows);
     if(plan.need||!same(raw.evidence,plan.keys)||!valid(plan,raw.answer))return s;
@@ -151,5 +198,5 @@
     return s;
   }
   kit.inquiry={register,jobs,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,
-    same,key,prepare,restore,reconcile,example,demo,writing};
+    same,key,prepare,restore,reconcile,example,demo,writing,question,examples,restoreThoughts,write};
 })(window.ProbeLab);

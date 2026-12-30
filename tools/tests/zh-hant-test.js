@@ -50,7 +50,9 @@ function listFiles(dir, out) {
   if (!fs.existsSync(dir)) return out;
   fs.readdirSync(dir, { withFileTypes: true }).forEach(d => {
     const p = path.join(dir, d.name);
-    if (d.isDirectory()) { if (!/^(\.git|node_modules|tests|ja|i18n)$/.test(d.name)) listFiles(p, out); }
+    // Swift 的 Tests 和網站的 tests 都會用日文按鈕名稱驗證語系切換。
+    // 只排除測試目錄，保留網站、教材和所有會隨 App 附上的繁中內容。
+    if (d.isDirectory()) { if (!/^(\.git|node_modules|[Tt]ests|ja|i18n)$/.test(d.name)) listFiles(p, out); }
     else if (/\.(js|html|css|json|md)$/.test(d.name)) out.push(p);
   });
   return out;

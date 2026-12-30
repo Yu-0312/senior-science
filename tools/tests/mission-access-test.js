@@ -33,7 +33,8 @@ const ctx=vm.createContext({window,location,history,document,URL,URLSearchParams
 function run(file){
   vm.runInContext(fs.readFileSync(path.join(ROOT,"js/missions",file+".js"),"utf8"),ctx,{filename:file});
 }
-["engine","catalog","mech","wave","em","plot","measure","measure-questions","scene","inquiry","inquiry-index"].forEach(run);
+["engine","catalog","mech","wave","em","plot","measure","measure-questions","scene","inquiry","inquiry-index",
+  "inquiry-paths","inquiry-ideas"].forEach(run);
 const L=window.ProbeLab;
 L.art={scenes:new Set(L.cases.keys()),stop(){},show(){}};
 run("ui");

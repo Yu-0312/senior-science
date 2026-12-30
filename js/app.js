@@ -1033,7 +1033,7 @@
     if (file.size > 8 * 1024 * 1024) { showSaveStatus("檔案過大，請確認是本站存檔", "warn"); return; }
     const reader = new FileReader();
     reader.onerror = () => showSaveStatus("讀取檔案失敗", "warn");
-    reader.onload = () => {
+    reader.onload = async () => {
       let entries, skipped = 0;
       try {
         const save = JSON.parse(String(reader.result || ""));
@@ -1048,6 +1048,10 @@
          * 而且沒有任何畫面可以把它清掉。形狀不對的那幾筆略過，其餘照常匯入。
          */
         const all = Object.entries(save.data);
+        if (Object.hasOwn(save.data,"pl-threshold-v1") && !window.ThresholdLab) {
+          // Revalidate physical history before replacing the existing record.
+          await Promise.all(["model","room"].map(file => loadScript(versioned("js/threshold/"+file+".js")))).catch(()=>{});
+        }
         entries = all.filter(([key, value]) => SAFE.saveEntryOk(key, value));
         skipped = all.length - entries.length;
         if (!entries.length) { showSaveStatus("存檔內沒有可用的學習資料", "warn"); return; }
@@ -1388,6 +1392,16 @@
       crumb.replaceChild(back, modLink); here.previousElementSibling.remove(); here.remove();
     }
     $("#exp-title").textContent = exp.title;
+    const threshold = $("#exp-threshold");
+    if (threshold) {
+      threshold.hidden = id !== "photoelectric";
+      threshold.href = "#photoelectric?threshold=dark" + (stageFlag() ? "&teach=1" : "");
+    }
+    const explore = $("#exp-investigate");
+    if (explore) {
+      explore.hidden = !window.PhysicsWorkspace?.investigate;
+      explore.onclick = () => window.PhysicsWorkspace.investigate(id, exp.title, explore);
+    }
     $("#exp-lead").textContent = exp.concept;
     // 學測、分科，還是課綱沒有的延伸；教材區另外有一段「考題怎麼問」
     const where = scopeOf(id);
@@ -2009,6 +2023,8 @@
     $("#home-view").style.display = name === "home" ? "" : "none";
     $("#exp-view").style.display = name === "exp" ? "" : "none";
     $("#hw-view").style.display = name === "hw" ? "" : "none";
+    const threshold = $("#threshold-view");
+    if (threshold) threshold.style.display = name === "threshold" ? "" : "none";
     // 版面依畫面切換：首頁沒有側欄與目錄鈕（首頁自己就有目錄），實驗頁才有
     const app = document.querySelector(".app");
     if (app) app.setAttribute("data-view", name);
@@ -2238,9 +2254,59 @@
     setTimeout(finish,450);
   }
 
+  let leaveThreshold = null;
+  async function openThreshold(params) {
+    setStageFlag(false);
+    syncDemoMode();
+    const token = ++openToken;
+    cancelInteraction(); stopCurrentSim(); currentId = null;
+    freshSimRoot(); clearExpToc();
+    showView("threshold");
+    const root = $("#threshold-view");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.title = "Threshold · 光電效應｜物理實驗室";
+    root.replaceChildren();
+    const loading = el("p","",root);
+    loading.textContent = "正在準備雙光電管…";
+    const modules = ["model", "optics", "dark", "extensions", "room"];
+    const sources = modules.map(file => versioned("js/threshold/" + file + ".js"));
+    try {
+      const [styled] = await Promise.all([ensureCss("css/threshold.css"), ...sources.map(loadScript)]);
+      if (token !== openToken) return;
+      if (!styled || !window.ThresholdLab) throw Error("Threshold did not load");
+      leaveThreshold = window.ThresholdLab.open(root, params, {
+        loadRig: async () => {
+          // The original 3D lab may have already loaded its shared renderer.
+          if (!window.THREE) {
+            const src = (/^ja/.test(document.documentElement.lang) ? "../" : "") + "js/vendor/three-lab.min.js";
+            if (window.PhysicsLab?.view3d?.load) await window.PhysicsLab.view3d.load(src);
+            else await loadScript(versioned(src));
+          }
+          await loadScript(versioned("js/threshold/rig.js"));
+          return window.ThresholdRig;
+        }
+      });
+    } catch (error) {
+      if (token !== openToken) return;
+      console.warn("Threshold", error);
+      root.replaceChildren();
+      el("p","",root).textContent = "雙光電管暫時無法開啟，已儲存的實驗紀錄仍會保留。";
+      const retry = el("button","study-btn",root); retry.type = "button";
+      retry.textContent = "重新載入"; retry.onclick = () => openThreshold(params);
+      const back = el("a","study-btn",root);
+      back.href = "#photoelectric"; back.textContent = "回光電效應";
+    }
+  }
+
   function route() {
     closePalette(false);
+    document.querySelector("dialog.investigate")?.close();
+    if (leaveThreshold) { leaveThreshold(); leaveThreshold = null; }
     const id = SAFE.hashId(location.hash);
+    if (id === "photoelectric") {
+      const params = new URLSearchParams(location.hash.split("?")[1] || "");
+      if (params.has("threshold")) { openThreshold(params); return; }
+    }
     if (id === "prepare") {
       setStageFlag(true);
       const pair = SAFE.frameLink(location.hash);

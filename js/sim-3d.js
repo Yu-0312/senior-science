@@ -43,6 +43,7 @@
   /* ---------------- 下載 ---------------- */
   const loaded = new Map();
   function load(src) {
+    if (src === FILES[0] && window.THREE) return Promise.resolve();
     if (!loaded.has(src)) {
       loaded.set(src, new Promise((res, rej) => {
         const s = document.createElement("script");

@@ -346,11 +346,12 @@
       else draw(current(),tested(s));
     }
     function commitURL(model){
-      if(file)return;
       const url=new URL(location.href);
       if(model)url.searchParams.set("view","3d");else url.searchParams.delete("view");
       if(node&&teacher)url.hash=linkTo(id,v,true)+"/"+node;
-      if(url.href===location.href)return;
+      // File readers leave the current URL untouched. Even if it already
+      // matches, the translation may still have the last projection.
+      if(!file&&url.href===location.href)return;
       rememberPoint(url);
     }
 

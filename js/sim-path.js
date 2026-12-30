@@ -620,16 +620,17 @@
       say("small", null, a, note);
     }
     function refreshMission() {
-      if (!window.Worker || location.protocol === "file:") return;
+      if (!window.PhysicsWorkspace?.workLog) return;
       const current = store.raw("probe-studio-v3-" + id);
       const raw = current ?? store.raw("probe-studio-v2-" + id);
       const record = raw && (current == null ? "2" : "3") + raw;
       if (record === lastRecord) return;
       lastRecord = record;
       benchWorker?.terminate(); benchWorker = null;
-      if (!raw) { missionState = null; paintMission(); return; }
+      missionState = null; paintMission();
+      if (!raw) return;
       try {
-        const job = benchWorker = new Worker("js/missions/work-log.js?v=" + window.PhysicsLabSite.build);
+        const job = benchWorker = window.PhysicsWorkspace.workLog("js/missions/work-log.js?v=" + window.PhysicsLabSite.build);
         job.onmessage = e => {
           if (benchWorker !== job) return;
           missionState = new Map(e.data).get(id);
@@ -643,6 +644,8 @@
     const options = context.signal ? { signal: context.signal } : false;
     addEventListener("instrument-finished", e => {
       if (e.detail.id !== id) return;
+      // Offline links open a sibling page, never an embedded verifier.
+      if (location.protocol === "file:") { refreshMission(); return; }
       sessionWin = true; paintMission();
     }, options);
     addEventListener("instrument-closed", e => {
@@ -653,6 +656,9 @@
       if (document.querySelector(".instrument-dialog")) return;
       sessionWin = false;
       refreshMission(); paintMission();
+    }, options);
+    addEventListener("pageshow", e => {
+      if (e.persisted) refreshMission();
     }, options);
     context.dispose?.(() => benchWorker?.terminate());
     let guided = false;

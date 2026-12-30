@@ -14,6 +14,12 @@
 .inq-sheet .name-space span{flex:1;min-width:8em;display:flex;gap:8px}
 .inq-sheet .name-space span::after{content:"";flex:1;border-bottom:1px solid #879cb0}
 .inq-sheet .task{font-size:1.08em;font-weight:600;margin-top:.36em}
+.inq-sheet .thought{border-inline-start:3px solid #72b2ad;margin:.72em 0;padding-left:.78em;break-inside:avoid}
+.inq-sheet .thought b,.inq-sheet .further b{color:var(--green);margin-right:.6em}
+.inq-sheet .thought .copy{white-space:pre-wrap}
+.inq-sheet .thought .sample{color:#41576a;font-size:.93em;white-space:pre-line}
+.inq-sheet .thought .answer-space{height:1.8em;border-bottom:1px solid #c1ced6}
+.inq-sheet .further{clear:both;padding-top:.8em;break-inside:avoid}
 .inq-sheet .observations{display:grid;gap:.4em;list-style:none;margin:.8em 0 1.2em}
 .inq-sheet .observations li{display:flex;align-items:baseline;gap:.7em;border-bottom:1px solid #cdd9e2;padding-bottom:.4em}
 .inq-sheet [hidden]{display:none!important}
@@ -45,10 +51,13 @@
   .inq-sheet figure:only-child{grid-column:1/-1;max-width:145mm;width:100%;margin:auto}
   .inq-sheet h1{font-size:18pt;margin:.45em 0 .25em}.inq-sheet p{line-height:1.45}
   .inq-sheet .observations{margin:.7em 0}
-  .inq-sheet:has(.name-space) figure{max-width:163mm}
+  .inq-sheet:has(.name-space) figure{max-width:136mm}
   .inq-sheet:has(.name-space) .empty-space{
-    height:141px;background:linear-gradient(#c1ced6,#c1ced6) left 35px / 100% 1px no-repeat
+    height:106px
   }
+  .inq-sheet .thought{margin:.5em 0}
+  .inq-sheet :is(.thought,.further){font-size:10.8pt;line-height:1.4}
+  .inq-sheet .footnote{margin-top:.7em}
   .inq-sheet:has(.name-space) .pupil-code svg{width:107px}
   .inq-sheet .evidence{margin-top:.8em;padding-top:.5em}
 }`;
@@ -68,7 +77,7 @@
     doc.body.append(doc.importNode(sheet,true));
     return "<!doctype html>\n"+doc.documentElement.outerHTML;
   }
-  B.journal=function({host,opener,id,unit,activity,story,s,exercise,rows,teacher,el,button,status,save}){
+  B.journal=function({host,opener,id,unit,activity,story,s,exercise,rows,ideas,trail="",teacher,el,button,status,save}){
     const plan=exercise.plan;
     if(!plan||plan.need||(!teacher&&!s.done))return;
     const record=el("dialog","inquiry-paper",host);
@@ -88,6 +97,23 @@
     }
     el("h1","",sheet,exercise.title);
     el("p","",sheet,story);
+    if(ideas){
+      // A projection or a fresh worksheet contains only the class question.
+      for(const item of teacher?[{ask:ideas.ask}]:ideas.records){
+        const block=el("section","thought",sheet);
+        const line=el("p","",block);
+        el("b","",line,teacher||item.before?"先預測":"對照讀數");
+        el("span","",line,item.ask);
+        if(teacher){el("div","answer-space",block);continue;}
+        if(item.before)el("p","copy",block,item.before);
+        if(item.rows.length)el("p","sample",block,[ideas.axis,...item.rows].join("\n"));
+        if(item.after){
+          const after=el("p","",block);
+          el("b","",after,"量測後的發現");
+          el("span","copy",after,item.after);
+        }
+      }
+    }
     el("p","",sheet,exercise.lead);
     el("p","task",sheet,plan.ask);
     const source=el("ul","observations",sheet);
@@ -123,7 +149,7 @@
     const conclusion=el("section","evidence",sheet);
     if(teacher&&window.PhysicsLabQR&&window.PhysicsLabSite){
       const to=new URL("missions.html",window.PhysicsLabSite.siteUrl);
-      to.hash=id+"/challenge/board";
+      to.hash=id+"/challenge/board"+trail;
       const qr=el("div","pupil-code",conclusion);
       qr.innerHTML=window.PhysicsLabQR.svg(to.href);
       el("div","",qr,"掃碼動手做");
@@ -132,6 +158,11 @@
     el("h2","",conclusion,prompt);
     const note=el("p","pupil",conclusion);
     const lines=el("div","empty-space",conclusion);
+    if(ideas){
+      const more=el("p","further",sheet);
+      el("b","",more,"延伸討論"+" · "+ideas.target);
+      el("span","",more,ideas.bridge);
+    }
     el("p","footnote",sheet,teacher?"這是起始配置。請在圖上標出你想調整的位置，並用兩筆量測說明理由。":
       "圖面根據模擬量測重建。");
     function sync(){

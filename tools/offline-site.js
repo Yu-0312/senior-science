@@ -10,7 +10,10 @@ const remoteFont=/<link\b[^>]*\bhref=["']https:\/\/fonts\.(?:googleapis|gstatic)
 // the language, query and fragment, including a teacher's encoded lesson.
 // Only rewrite the site's own relative navigation, never QR/share URLs.
 function localPage(source){
-  return source.replace(remoteFont,"").replace(/<noscript>\s*<\/noscript>/gi,"")
+  // An extracted page cannot install a PWA. WebKit still tries to
+  // fetch its manifest from an opaque file origin and rejects it.
+  return source.replace(remoteFont,"").replace(/<link\b[^>]*\srel\s*=\s*["']manifest["'][^>]*>/gi,"")
+    .replace(/<noscript>\s*<\/noscript>/gi,"")
     .replace(/(<a\b[^>]*?\s+href\s*=\s*["'])((?:(?:\.{1,2}|duo|ja)\/)+)(?=["'#?])/gi,"$1$2index.html");
 }
 // These three paths are assembled after the activity changes phase.

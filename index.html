@@ -25,7 +25,7 @@
       if (h && h !== "home") {
         document.documentElement.setAttribute("data-boot", "exp");
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261230-2209";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20261231-0014";
         document.head.appendChild(pre);
       }
     })();
@@ -57,8 +57,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261230-2209" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261230-2209" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261231-0014" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20261231-0014" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
@@ -76,8 +76,8 @@
   -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20261230-2209" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261230-2209" />
+  <link rel="stylesheet" href="css/style.css?v=20261231-0014" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261231-0014" />
 </head>
 
 <body>
@@ -97,7 +97,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <a class="brand" id="brand-home" href="#home" title="回首頁">
-        <img class="brand-logo" src="icons/icon.svg?v=20261230-2209" width="40" height="40" alt="">
+        <img class="brand-logo" src="icons/icon.svg?v=20261231-0014" width="40" height="40" alt="">
         <span class="brand-text">
           <span class="brand-name">物理實驗室</span>
           <span class="sub">台灣中學互動物理</span>
@@ -520,6 +520,14 @@
           <div class="exp-header" id="exp-header">
             <nav class="exp-crumb" id="exp-crumb" aria-label="目前位置"></nav>
             <h1 id="exp-title"></h1>
+            <a id="exp-threshold" class="exp-threshold" href="#photoelectric?threshold=dark" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 9 10 5M3 15l7 4M6 12h4M12 4v16M21 4v16M18 8c-2.5 1-3 4-5 4"/><circle cx="18" cy="8" r="2"/></svg>
+              Threshold
+            </a>
+            <button id="exp-investigate" class="exp-investigate" type="button" aria-haspopup="dialog">
+              深度探究
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
             <!-- 找到實驗之後一鍵投影：以前教師演示版只能從首頁進，進去還要再從選單找一次同一個實驗 -->
             <button class="exp-present" id="exp-present" type="button" title="切到教師演示版：一頁式實驗台，適合投影（Esc 離開）">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
@@ -582,6 +590,7 @@
         </section>
         <!-- 作業頁：打開老師給的連結才會用到，內容由 js/homework.js 產生 -->
         <section id="hw-view" style="display:none"></section>
+        <section id="threshold-view" style="display:none" aria-label="Threshold"></section>
       </main>
     </div>
   </div>
@@ -658,16 +667,16 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20261230-2209"></script>
-  <script src="js/home-bench.js?v=20261230-2209"></script>
-  <script src="js/safe.js?v=20261230-2209"></script>
-  <script src="js/curriculum.js?v=20261230-2209"></script>
-  <script src="js/advanced-curriculum.js?v=20261230-2209"></script>
-  <script src="js/comprehensive-curriculum.js?v=20261230-2209"></script>
-  <script src="js/extension-registry.js?v=20261230-2209"></script>
-  <script src="js/open-curriculum.js?v=20261230-2209"></script>
-  <script src="js/school-curriculum.js?v=20261230-2209"></script>
-  <script src="js/exam-curriculum.js?v=20261230-2209"></script>
+  <script src="js/site-config.js?v=20261231-0014"></script>
+  <script src="js/home-bench.js?v=20261231-0014"></script>
+  <script src="js/safe.js?v=20261231-0014"></script>
+  <script src="js/curriculum.js?v=20261231-0014"></script>
+  <script src="js/advanced-curriculum.js?v=20261231-0014"></script>
+  <script src="js/comprehensive-curriculum.js?v=20261231-0014"></script>
+  <script src="js/extension-registry.js?v=20261231-0014"></script>
+  <script src="js/open-curriculum.js?v=20261231-0014"></script>
+  <script src="js/school-curriculum.js?v=20261231-0014"></script>
+  <script src="js/exam-curriculum.js?v=20261231-0014"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -675,10 +684,10 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20261230-2209"></script>
+  <script src="js/experiment-manifest.js?v=20261231-0014"></script>
 
-  <script src="js/workspace.js?v=20261230-2209"></script>
+  <script src="js/workspace.js?v=20261231-0014"></script>
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20261230-2209"></script>
+  <script src="js/app.js?v=20261231-0014"></script>
 </body>
 </html>

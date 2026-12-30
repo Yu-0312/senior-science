@@ -51,6 +51,22 @@
 
 ## 專題任務與 Threshold
 
+### 從原本的物理實驗室進入
+
+打開任一實驗，從「深度探究」選自由量測、實作任務或圖解挑戰。想先試心裡的猜想，可以在第一筆量測前寫下預測。看見數據後，對照原本的想法，還能帶著新問題去另一題實驗。226 題都有自己的提問與延伸路線。[看教師與學生的操作說明](docs/inquiry.md)
+
+| 起點 | 學生可以做什麼 |
+| --- | --- |
+| [原本的光電效應](https://senior-science.vercel.app/#photoelectric) | 調入射光的頻率和金屬的功函數，再打開 Threshold，找出電表指零的兩種原因 |
+| [雙光電管](https://senior-science.vercel.app/#photoelectric?threshold=dark) | 只看得到電表時，先改一個條件。打開管子後，找出電子通過同一位置的兩個時刻 |
+| [八個脈衝](https://senior-science.vercel.app/#photoelectric?threshold=receiver) | 用電壓篩選訊號，測試電源波動，再把剛才的讀數用在光畫和第三種顏色上 |
+| [未知金屬](https://senior-science.vercel.app/#photoelectric?threshold=mystery) | 用波長縮小逸出功的範圍，再到雙板鑑定，試著刪掉不必要的量測 |
+| [從渦電流到彈道擺](https://senior-science.vercel.app/missions.html?view=3d#ballistic-pendulum/challenge/board/from-eddy-current) | 先推測換重一點的黏土會不會改變擺升高的高度，再取兩筆讀數比對 |
+
+教師演示版點「探究節點」即可選擇第一筆、對照或解圖。光電效應還有 11 個可直接進入的講解節點，例如[雙向飛行](https://senior-science.vercel.app/#photoelectric?threshold=trace&teach=1)、[移動感測器](https://senior-science.vercel.app/#photoelectric?threshold=sensor&teach=1)和[用光傳畫](https://senior-science.vercel.app/#photoelectric?threshold=message&teach=1)。教師節點帶入事先量過的示範資料，學生的想法和筆記留在原裝置上。[三分鐘引起動機與 11 個教師節點](docs/threshold.md)
+
+[物理實驗室 App](native/PhysicsLab/) 將同一套繁中與日文教材打包，支援 Mac、iPhone 和 iPad。教室沒有網路時，也能在 App 選「開啟課堂連結」進入已收錄的課堂。網站原始碼更新後，重新建置即可同步 App 內的教材。
+
 ### 同一個概念，換個現場還能用嗎？
 
 [情境應用](https://senior-science.vercel.app/missions.html#field)有 226 個實驗，每個實驗有三種情境。可以直接進入其中一題，也能從自學、關卡、實作及演示接過來。先依據圖和條件預測，再動手測一次。按「保留對照」後改動條件，就能將兩次結果放在同一條時間軸上比較。教室示範和學生筆記分開，分享學生連結時只帶題號和情境。

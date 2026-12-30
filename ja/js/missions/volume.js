@@ -783,10 +783,14 @@
     async function toggle(value){
       open=value;
       const round=++total;
-      if(!custom&&location.protocol!=="file:" && (round>1||!new URLSearchParams(location.search).has("view"))){
-        const address=new URL(location.href);
-        if(open)address.searchParams.set("view","3d");else address.searchParams.delete("view");
-        try{history.replaceState(history.state,"",address.href);}catch{ /* The model still opens when History is throttled. */ }
+      if(!custom){
+        if(location.protocol!=="file:"&&(round>1||!new URLSearchParams(location.search).has("view"))){
+          const address=new URL(location.href);
+          if(open)address.searchParams.set("view","3d");else address.searchParams.delete("view");
+          try{history.replaceState(history.state,"",address.href);}catch{ /* The model still opens when History is throttled. */ }
+        }
+        // The language link can carry the projection even in a file
+        // reader that cannot replace this document's location.
         const lang=document.getElementById("language");
         lang.href=(ja?"../":"ja/")+"missions.html"+(open?"?view=3d":"")+location.hash;
       }

@@ -1,0 +1,85 @@
+name: PhysicsLab
+options:
+  minimumXcodeGenVersion: 2.42.0
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  developmentLanguage: zh-Hant
+  groupSortPosition: top
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: 1.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: "5.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+targetTemplates:
+  SiteApp:
+    type: application
+    sources:
+      - path: Sources
+      - path: Resources
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: PhysicsLab
+        INFOPLIST_KEY_CFBundleDisplayName: 物理實驗室
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: app.vercel.senior-science.physicslab
+        CODE_SIGN_STYLE: Automatic
+    preBuildScripts:
+      - name: Bundle the classroom website
+        basedOnDependencyAnalysis: false
+        script: /bin/sh "$SRCROOT/embed.sh"
+  UnitChecks:
+    type: bundle.unit-test
+    sources:
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.vercel.senior-science.physicslab.tests
+        GENERATE_INFOPLIST_FILE: YES
+targets:
+  PhysicsLab:
+    platform: macOS
+    templates: [SiteApp]
+    settings:
+      base:
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_USER_SELECTED_FILES: readwrite
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: PhysicsLab.entitlements
+    scheme:
+      testTargets: [PhysicsLabTests]
+      gatherCoverageData: false
+  PhysicsLabMobile:
+    platform: iOS
+    templates: [SiteApp]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+    scheme:
+      testTargets: [PhysicsLabMobileTests]
+      gatherCoverageData: false
+  PhysicsLabTests:
+    templates: [UnitChecks]
+    platform: macOS
+    dependencies:
+      - target: PhysicsLab
+  PhysicsLabMobileTests:
+    templates: [UnitChecks]
+    platform: iOS
+    dependencies:
+      - target: PhysicsLabMobile
