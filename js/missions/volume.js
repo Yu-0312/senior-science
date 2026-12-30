@@ -572,7 +572,7 @@
     // Arrange callouts around the actual projected instrument, including
     // connectors and other targets. A leader ends at the same 3D anchor
     // through rotation, zoom, keyboard navigation and replay.
-    let positions=[];
+    let positions=[],placed=null;
     function paintParts(){
       label.setAttribute("aria-pressed",String(show));
       markers.hidden=!show;
@@ -643,7 +643,16 @@
       });
       while(markers.children.length>targets.length)markers.lastChild.remove();
       for(const t of targets){t.nw=t.node.offsetWidth;t.nh=t.node.offsetHeight;}
-      positions=layout(targets,w,h,positions,scene.coverage?.(w,h));
+      // Re-running the placement search with its own answer as a new
+      // preference can swap two labels even if no part moved. A cancelled
+      // preview restores the very same frozen observation. Keep its exact
+      // layout unless the camera, projected targets or label sizes changed.
+      const footprint=custom?null:JSON.stringify([w,h,az,elevation,zoom,locked,
+        targets.map(t=>[t.node.hidden,t.nw,t.nh,t.cx,t.cy,t.limits,t.axis])]);
+      if(custom||!positions.length||placed?.state!==frame.state||placed?.footprint!==footprint){
+        positions=layout(targets,w,h,positions,scene.coverage?.(w,h));
+        placed=custom?null:{state:frame.state,footprint};
+      }
       for(const {i,node,cx,cy,nw,nh} of targets){
         if(node.hidden)continue;
         const {l:left,t:top}=positions[i];

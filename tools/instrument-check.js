@@ -1,10 +1,11 @@
-// node tools/instrument-check.js <site root> [--touch] [--width=320] [--cpu] [--all] [--only=pendulum,doppler]
+// node tools/instrument-check.js <site root> [chromium|webkit|firefox] [--touch] [--width=320] [--cpu] [--all] [--cancel-all] [--only=pendulum,doppler]
 // Visit every student instrument in disposable browser storage. Derive a stroke
 // from the same physical calibration students can see, then use browser input.
 // No transcript writes. The only non-instrument click in a full run is Next.
 "use strict";
-const {chromium}=require("playwright"),assert=require("node:assert/strict");
+const playwright=require("playwright"),assert=require("node:assert/strict");
 const options=process.argv.slice(2);
+const engine=options[1]&&!options[1].startsWith("--")?options[1]:"chromium";
 const url=new URL("missions.html?view=3d",options[0]||"http://127.0.0.1:49455/");
 const touch=options.includes("--touch"),all=options.includes("--all"),cpu=options.includes("--cpu");
 const only=options.find(a=>a.startsWith("--only="))?.slice(7).split(",");
@@ -80,9 +81,15 @@ async function run(browser){
   const context=await browser.newContext({serviceWorkers:"block",reducedMotion:"reduce",
     viewport:{width,height:touch?826:896},
     hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1});
+  if(cpu&&engine!=="chromium")await context.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(kind,...args){
+      return kind.startsWith("webgl")?null:get.call(this,kind,...args);
+    };
+  });
   if(url.protocol==="file:")await context.setOffline(true);
   const page=await context.newPage(),errors=[],failed=[];
-  const session=await context.newCDPSession(page);
+  const session=touch?await context.newCDPSession(page):null;
   const send=(type,x,y)=>session.send("Input.dispatchTouchEvent",{
     type,touchPoints:x==null?[]:[{x,y,id:1,radiusX:6,radiusY:6}]
   });
@@ -128,11 +135,11 @@ async function run(browser){
           const {x,y,ds,trace}=await page.evaluate(locate,[id,action]);
           if(ds){
             // Validate cancellation and rollback on the first part and on a trace.
-            if(touch&&(!cancelled||cancelled===1&&trace)){
+            if(touch&&(options.includes("--cancel-all")||!cancelled||cancelled===1&&trace)){
               await down(x,y);await move(x+ds[0][0],y+ds[0][1]);await send("touchCancel");
               await paint();assert.equal((await state(id)).n,n,"cancel changed the record");cancelled++;
               const back=await page.evaluate(locate,[id,action]);
-              assert.ok(Math.hypot(x-back.x,y-back.y)<2,"cancel moved the control");
+              assert.ok(Math.hypot(x-back.x,y-back.y)<2,`cancel moved the control (${x},${y}) → (${back.x},${back.y})`);
             }
             await down(x,y);
             for(const [dx,dy] of ds)await move(x+dx,y+dy);
@@ -155,7 +162,7 @@ async function run(browser){
       console.error(issue.join(" "));failed.push(issue);
     }
   }
-  console.log({site:url.href,touch,cpu,all,passed,dragged,tapped,turns,traces,cancelled,failed:failed.map(a=>a[0])});
+  console.log({site:url.href,engine,touch,cpu,all,passed,dragged,tapped,turns,traces,cancelled,failed:failed.map(a=>a[0])});
   await context.close();
   assert.deepEqual(errors,[]);
   assert.equal(failed.length,0);
@@ -163,6 +170,8 @@ async function run(browser){
 }
 module.exports={locate};
 if(require.main===module)(async()=>{
-  const browser=await chromium.launch({args:[cpu?"--disable-webgl":"--enable-unsafe-swiftshader"]});
+  assert(["chromium","webkit","firefox"].includes(engine),"Unknown browser "+engine);
+  assert(!touch||engine==="chromium","--touch needs Chromium's native touch input. Omit it to use a pointer.");
+  const browser=await playwright[engine].launch(engine==="chromium"?{args:[cpu?"--disable-webgl":"--enable-unsafe-swiftshader"]}:{});
   try{await run(browser);}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
