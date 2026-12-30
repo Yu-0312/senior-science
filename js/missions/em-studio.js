@@ -3740,13 +3740,17 @@ lab("em-spectrum","替觀測站開兩扇頻窗",
   });
 
 // Shared by the shuttered cover experiment and the full measurement.
-const photoEnergies=[18,30,36];
+const photoEnergies=Object.freeze([18,30,36]);
 function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
 function photocurrent(j,v,flux=1){
   const stop=photoStop(j);
   return stop?100*flux*Math.max(0,1-v/stop):0;
 }
-kit.studio.photocurrent=photocurrent;
+// Both views draw the same five sample trajectories. Keep their
+// energies in tenths until the division so a just-stopped track never
+// becomes a collected electron through rounding.
+function photoSample(j,k){return photoStop(j)*(5-k)/5;}
+Object.assign(kit.studio,{photocurrent,photoEnergies,photoStop,photoSample});
 
 lab("photoelectric","三束光的雙重截止",
   "沿用兩管的實測點，找出各自從有電流到零的相鄰兩格。拖逸出功尺，讓兩管的金色預測記號都對準第一個零點。逸出功是 0.1 eV 的整數倍。",
@@ -3820,7 +3824,7 @@ lab("photoelectric","三束光的雙重截止",
       }else if(stop){
         for(let k=0;k<5;k++){
           // Accelerated flight along the plate normal, each duration normalized.
-          const t=(u.t+.21*k)%1,K=stop*(1-.2*k),r=v/K;
+          const t=(u.t+.21*k)%1,K=photoSample(j,k),r=v/K;
           const s=t/(1+Math.sqrt(Math.max(0,1-r)));
           const frac=r>=1?4*t*(1-t)/r:2*s-r*s*s;
           const h=y-12+k*6;

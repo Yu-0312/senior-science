@@ -1557,8 +1557,13 @@ lab("heat-engine-principle","おもりで熱機関を逆回転させる",
   for(let j=0;j<6;j++)C(152+13*j,145+8*Math.sin(j*3.9),3,mint);
   R(128,175,114,9,steel,dim);
   const y=sy(h),v=sy(stop);
-  L(185,28,373,28,dim,3);L(373,28,387,42,dim,3);L(387,42,387,y-12,ink,2);
-  C(373,42,14,steel,dim);bolt(373,42,5);
+  // The 4 m stop puts the top of the weight at y=35. Keep the return
+  // sheave clear of it and meet both rims on their common upper tangent.
+  const tilt=Math.atan2(-52,188)+Math.asin((41-14)/Math.hypot(188,52));
+  const nx=Math.sin(tilt),ny=-Math.cos(tilt);
+  L(185+41*nx,69+41*ny,373+14*nx,17+14*ny,dim,3);
+  L(387,17,387,y-12,ink,2);
+  C(373,17,14,steel,dim);bolt(373,17,5);
   C(185,69,41,bg,dim,5);
   for(let j=0;j<6;j++){
     const a=tau*(j/6+.21*h);
@@ -3350,7 +3355,9 @@ lab("lens","投影幕に逆さの文字",
  "凸レンズの実像は上下左右が逆になる。カードを半回転するとスクリーンの文字は正立する。鮮明なときの倍率の絶対値は像距離と物体距離の比だ。",
  [24,20,0],[["turn",48,49],["screen",355,193],["card",130,180]],([p,q,t],u)=>{
   const a=205-5*p,b=205+5*q,y=110+16*q/p,z=110+(16*q/10-16);
-  const blur=Math.abs(y-z),sharp=blur<.2;
+  // Accept two tenths inclusively. Cross multiplication keeps the
+  // 16 cm / 27 cm borderline identical on the screen and in 3D.
+  const blur=Math.abs(y-z),sharp=Math.abs(80*(p+q)-8*p*q)<=p;
   R(27,177,424,11,steel,dim);ticks(30,188,430,188,40,10);
   for(const x of [a,b,205]){L(x,111,x,177,dim,4);R(x-15,173,30,15,steel,dim)}
   R(a-4,91,8,39,steel);R(b-9,46,18,9,dim);

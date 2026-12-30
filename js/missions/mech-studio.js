@@ -406,11 +406,18 @@
       return [a===4&&b===2,(archive?"舊題用半秒連拍，讓兩球同拍落地。"+" · ":"")+"A · "+sec(a,4)+"    B · "+sec(b,2),miss?"已錯過同步時刻，收球再試。":"把兩張半秒照片之間的落距和前一拍比較。為什麼高塔落下一半時才放低塔球，兩球不會同步？"];
     });
 
+  // In both views the tracked point can graze either edge of the opening.
+  // Moving a constrained apex and back may leave a few ulps of difference.
+  function windowShot(vx,vy){
+    const range=vx*vy/5,h=vy*10/vx-500/(vx*vx);
+    return {range,h,pass:abs(h-5)<=.5+1e-10};
+  }
+  kit.studio.windowShot=windowShot;
   lab("projectile","穿窗進籃",
     "沿藍箭頭拉動初速，只改速率。再上下拖動頂點，裝置會保持無牆射程並調整仰角。試投，讓球穿過 10 m 處的窗，落在 20 m 靶心前後半公尺內。",
     "仰角不變時，速率改變會同時移動頂點和落點。鎖定射程後，降低頂點會縮短飛行時間，水平分速就必須加大。",
     [6,5,0],[["aim",126,88],["apex",209,118],["shoot"]],([vx,vy,f,rig],u)=>{
-      const range=vx*vy/5,h=vy*10/vx-500/(vx*vx),pass=h>=4.5&&h<=5.5;
+      const {range,h,pass}=windowShot(vx,vy);
       const end=min(range,24,pass?24:10),pt=(p,a=vx,b=vy)=>[39+p*17,203-17*(b*p/a-5*(p/a)**2)];
       const retry=u.final&&u.prior.length>0,shown=!!f||retry,hit=!pass&&range>=10;
       // Show enough digits to distinguish an impact from grazing the edge.
@@ -3898,7 +3905,9 @@
       const modern=u.final?u.prior[0][2]===-1:turns===-1,old=!modern&&(u.final||j!==0);
       const target=old?80:4*d;
       const N=u.final?turns:[20,8,10][j],k=1960/N,E=k*(d/100)**2/2;
-      const rise=100*E/(.5*g),h=rise-d,release=152+d,top=152-h,goal=(u.final?152:release)-target;
+      // E = m g Δh, m = 0.5 kg and k = 1960/N. Cancel units before
+      // dividing: at the exact turning point there is no crossing.
+      const rise=2*d*d/N,h=rise-d,release=152+d,top=152-h,goal=(u.final?152:release)-target;
       const Y=f?152:release,flash=f&&h>H,ratio=1-(d+H)/rise;
       R(55,13,94,214,"#1b3247",dim,15);
       for(const x of [65,139])L(x,25,x,214,steel,3);
@@ -3952,7 +3961,10 @@
           !near(h,target,2)?"先調圈數。從放手處算起，總上升量要比原長線上方的目標多出壓縮量。":
           !flash?"膠囊到不了這麼高的光閘。把光閘移到原長線與最高點之間。":
           "剩餘動能對應光閘到最高點的高度差。把它和從放手處到最高點的總上升量比較。";
-        return [!!flash&&near(h,target,2)&&near(ratio,.5,.02),
+        // 48% ≤ K/E ≤ 52%. N changes by half turns, so both endpoints
+        // remain exact after multiplying by the common denominator.
+        const halfEnergy=abs(d*d-N*(d+H))*25<=d*d;
+        return [!!flash&&near(h,target,2)&&halfEnergy,
           "N = "+N+" · k = "+n(k,1)+" N/m · E = "+n(E)+" J · H = "+H+" cm · h = "+(f?n(h,1)+" cm":"—")+" · K / E = "+fraction,hint];
       }
       // This benchmark follows the release point, unlike the fixed ring in the second run.
@@ -5501,8 +5513,7 @@
     ["膠囊質量 0.5 kg。移動彈簧匣選一根彈簧，調壓板讓金點從放手處上升壓縮量 d 的四倍。記下總升幅。白線是彈簧原長時的膠囊中心。",
      "讀數 h 從白線量起。放手位置在白線下方，怎麼用壓縮量算出整段上升距離？",[["magazine",442,171],["push",286,147]],([d,j,m])=>{
        if(m!==-1)return d===20&&j===2;
-       const energy=.5*(1960/[20,8,10][j])*(d/100)**2;
-       return near(100*energy/(.5*g),4*d);
+       return 2*d*d===4*d*[20,8,10][j];
      },s=>s[2]===-1?[s[0],s[1],10]:s]);
   kit.studio.inquire("conservative",
     ["選一條路，點它把 1 kg 貨物等速升高 3 m。拖動下方滑座，在同一路上比較無拖板（−）和任一拖板的搬運功。各拖板的阻力固定。",

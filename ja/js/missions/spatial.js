@@ -97,7 +97,14 @@
       rod([x,bottom-5,z],[x,y,z],2.8,"steel");
       rod([x,y-3,z],[x,y+5,z],5,"brass");
     };
-    const k={box,ball,rod,beam,hoop,lathe,path,prism,coil,arrow,baseplate,stand,mark,slide,pad,adjust,choose,view,pin,tools,
+    // A row of measured sRGB samples lives on the instrument's front
+    // surface. Samples are centred in their bins, including on the CPU.
+    const lightStrip=(at,w,h,pixels)=>{
+      if(w<=0||h<=0||!pixels.length||!pixels.every(c=>Number.isInteger(c)&&c>=0&&c<=0xffffff))
+        throw Error(id+" invalid light strip");
+      forms.push({kind:"lightStrip",at,w,h,mat:"#ffffff",pixels});
+    };
+    const k={box,ball,rod,beam,hoop,lathe,path,prism,coil,arrow,lightStrip,baseplate,stand,mark,slide,pad,adjust,choose,view,pin,tools,
       prior,phase:prior.length,final:!frame.stage?.test,met:frame.met,won:frame.won};
     // The atlas describes the complete instrument in its starting pose.
     // Pin numbers live in shared classroom URLs, so the order must survive

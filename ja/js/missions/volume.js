@@ -148,6 +148,9 @@
   // Small screens use short names on the instrument. Keep the long form
   // in the tooltip and the accessible name. A measured value is never cut.
   const compactNames=new Map([
+    ["B · 1 枠","B · 1 枠"],
+    ["送信 ①","①"],["送信 ②","②"],["送信 ③","③"],["送信 ④","④"],["送信 ⑤","⑤"],
+    ["入射位置の微調整","微調整"],["入射時の運動エネルギー","運動エネルギー"],
     ["第 2 パルスの発生器","パルス2"],
     ["撮影タイマー","撮影時刻"],
     ["軽量物の発進設定","軽荷開始"],

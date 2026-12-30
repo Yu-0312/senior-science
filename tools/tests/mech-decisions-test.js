@@ -717,7 +717,11 @@ assert(legacy>15);
       for(let H=0;H<=100;H++){
         const fired=run(mount,["gate",182,152-H],"fire");
         const K=total-4.9*(d+H)/100;
-        outcome(fired,abs(h-height)<=2&&K>0&&abs(K/total-.5)<=.02);
+        // The allowed interval includes 48.0% and 52.0%. The same
+        // SI calculation at exactly zero speed must not flash the gate.
+        const pct=100*K/total;
+        assert.equal(fired.reading.includes("未穿越光閘"),K<=1e-10);
+        outcome(fired,abs(h-height)<=2&&pct>=48-1e-9&&pct<=52+1e-9);
         if(fired.won)wins.push([n,H]);
       }
     }
@@ -727,7 +731,7 @@ assert(legacy>15);
   }
   assert.deepEqual(matches.map(x=>x[0]),[16,20]);
   assert(matches[0][1].every(([n,H])=>n===6.5&&H<26));
-  assert(matches[1][1].every(([n,H])=>n===8&&H>26));
+  assert.deepEqual(matches[1][1],[[8,28],[8,29],[8,30],[8,31],[8,32]]);
 }
 {
   // The energy cost per painted metre is constant. Front and rear bands

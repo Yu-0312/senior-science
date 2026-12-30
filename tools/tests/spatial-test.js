@@ -45,6 +45,13 @@ function run(prefix){
   for(const f of (list||fs.readdirSync(root+"/"+base).filter(f=>f.endsWith("-solids.js")&&!f.startsWith("field-")).sort()))script(base+f);
   const {studio:S,spatial:B}=context.window.ProbeLab;
   checkGuide(B);
+  // Light sources and screens carry observed sRGB values. Any other
+  // surface must match a known material, even in the CPU renderer.
+  assert.equal(B.surface("steel"),B.palette.steel);
+  assert.deepEqual(Array.from(B.surface("#43eB2C")),[0x43eb2c]);
+  assert.deepEqual(Array.from(B.surface("#000000")),[0]);
+  for(const invalid of ["#42c","#abcdef00","#h3eb2c","red ","constructor","toString","",null,42])
+    assert.equal(B.surface(invalid),undefined);
   const hands=new Set(),drags=new Set(),taps=new Set(),bindings=new Set();
   const seen=new Set(),snapshot=[],problems=[],staticModels=[],counts=[];
   let frames=0,built=0,marks=0;
@@ -93,7 +100,7 @@ function run(prefix){
       }
       const finite=x=>typeof x==="number"?Number.isFinite(x):Array.isArray(x)?x.every(finite):typeof x==="string";
       for(const o of forms){
-        assert(o.mat in B.palette,"unknown material "+o.mat);
+        assert(B.surface(o.mat),"unknown material "+o.mat);
         assert(Object.values(o).every(finite),"bad geometry "+JSON.stringify(o).slice(0,100));
         for(const k of ["a","b","at","normal"])if(k in o)assert(pt(o[k]),"invalid "+k);
         if(o.points)assert(o.points.every(pt),"invalid path");

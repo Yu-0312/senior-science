@@ -406,11 +406,18 @@
       return [a===4&&b===2,(archive?"以前の課題では 0.5 秒ごとに撮り、同じコマで着地させます。"+" · ":"")+"A · "+sec(a,4)+"    B · "+sec(b,2),miss?"同時に着けない。両方を戻して再試行しよう。":"隣り合う 0.5 秒ごとの写真で落下距離を比べよう。高い塔の球が半分落ちてからもう一方を放すと、なぜ同時に着かないのでしょう。"];
     });
 
+  // In both views the tracked point can graze either edge of the opening.
+  // Moving a constrained apex and back may leave a few ulps of difference.
+  function windowShot(vx,vy){
+    const range=vx*vy/5,h=vy*10/vx-500/(vx*vx);
+    return {range,h,pass:abs(h-5)<=.5+1e-10};
+  }
+  kit.studio.windowShot=windowShot;
   lab("projectile","窓を通してゴールへ",
     "青い矢印に沿って初速度を引き、速さだけを変えます。次に頂点を上下に引くと、装置が壁のない場合の飛距離を保ちながら角度を調整します。投げて 10 m 地点の窓を通し、20 m の的の前後 0.5 m 以内に落とします。",
     "角度が一定なら速さを変えると頂点も着地点も動きます。飛距離を保って頂点を下げると飛行時間が短くなり、水平方向の速度を増やす必要があります。",
     [6,5,0],[["aim",126,88],["apex",209,118],["shoot"]],([vx,vy,f,rig],u)=>{
-      const range=vx*vy/5,h=vy*10/vx-500/(vx*vx),pass=h>=4.5&&h<=5.5;
+      const {range,h,pass}=windowShot(vx,vy);
       const end=min(range,24,pass?24:10),pt=(p,a=vx,b=vy)=>[39+p*17,203-17*(b*p/a-5*(p/a)**2)];
       const retry=u.final&&u.prior.length>0,shown=!!f||retry,hit=!pass&&range>=10;
       // Show enough digits to distinguish an impact from grazing the edge.
@@ -3898,7 +3905,9 @@
       const modern=u.final?u.prior[0][2]===-1:turns===-1,old=!modern&&(u.final||j!==0);
       const target=old?80:4*d;
       const N=u.final?turns:[20,8,10][j],k=1960/N,E=k*(d/100)**2/2;
-      const rise=100*E/(.5*g),h=rise-d,release=152+d,top=152-h,goal=(u.final?152:release)-target;
+      // E = m g Δh, m = 0.5 kg and k = 1960/N. Cancel units before
+      // dividing: at the exact turning point there is no crossing.
+      const rise=2*d*d/N,h=rise-d,release=152+d,top=152-h,goal=(u.final?152:release)-target;
       const Y=f?152:release,flash=f&&h>H,ratio=1-(d+H)/rise;
       R(55,13,94,214,"#1b3247",dim,15);
       for(const x of [65,139])L(x,25,x,214,steel,3);
@@ -3952,7 +3961,10 @@
           !near(h,target,2)?"まず巻き数を調整します。手を離す位置からの上昇距離には、自然長の基準線から目標までの高さに、ばねを縮めた長さを足す必要があります。":
           !flash?"光ゲートが高すぎてカプセルが通りません。自然長の基準線と最高点の間に移してみてください。":
           "残っている運動エネルギーは、光ゲートと最高点の高さの差に対応します。手を離してから最高点までの上昇距離と比べてみてください。";
-        return [!!flash&&near(h,target,2)&&near(ratio,.5,.02),
+        // 48% ≤ K/E ≤ 52%. N changes by half turns, so both endpoints
+        // remain exact after multiplying by the common denominator.
+        const halfEnergy=abs(d*d-N*(d+H))*25<=d*d;
+        return [!!flash&&near(h,target,2)&&halfEnergy,
           "N = "+N+" · k = "+n(k,1)+" N/m · E = "+n(E)+" J · H = "+H+" cm · h = "+(f?n(h,1)+" cm":"—")+" · K / E = "+fraction,hint];
       }
       // This benchmark follows the release point, unlike the fixed ring in the second run.
@@ -5501,8 +5513,7 @@
     ["カプセルの質量は 0.5 kg です。交換台でばねを選び、出発点から金の点までの上昇距離が圧縮量 d の 4 倍になるように押し板を動かします。上昇距離を記録します。白線はばねが自然長のときのカプセルの中心です。",
      "表示の h は白線から測った高さです。手を離す位置は白線の下です。ばねを縮めた長さをどう使えば、上昇距離全体を出せますか？",[["magazine",442,171],["push",286,147]],([d,j,m])=>{
        if(m!==-1)return d===20&&j===2;
-       const energy=.5*(1960/[20,8,10][j])*(d/100)**2;
-       return near(100*energy/(.5*g),4*d);
+       return 2*d*d===4*d*[20,8,10][j];
      },s=>s[2]===-1?[s[0],s[1],10]:s]);
   kit.studio.inquire("conservative",
     ["道を一つ選んで押し、1 kg の荷物を等速で 3 m 上げます。下のつまみを動かし、同じ道でそりなし（−）と好きなそりの仕事を比べます。各そりの抵抗は一定です。",

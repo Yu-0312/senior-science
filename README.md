@@ -623,15 +623,18 @@ python3 -m http.server 8080   # 然後開 http://localhost:8080
 
 ### 教室電腦免伺服器版
 
-先在有網路的開發機執行以下指令。前兩步只需 Node.js，最後一步使用 Playwright 與 Chromium 在斷網狀態檢查入口、語言和畫面寬度。
+先在有網路的開發機執行以下指令。前兩步只需 Node.js，後兩步使用 Playwright 與 Chromium 在斷網狀態檢查入口、語言、畫面寬度與 226 個關卡。
 
 ```bash
 node tools/minify.js --out ../web-build
 node tools/offline-site.js ../web-build ../display
 node tools/offline-entry-check.js ../display
+node tools/offline-navigation-check.js ../display chromium --all
 ```
 
-把整個 `display` 資料夾複製到教室電腦，開啟其中的 `index.html` 或 `ja/index.html`。資料夾須保留原來的層次。這份副本使用裝置字型，教室示範課 `lessons.html` 目前提供繁中版。分享網址、QR 碼目的地與外部參考連結需要網路。若要重新打包，請為第二步指定新的目的資料夾。
+把整個 `display` 資料夾複製到教室電腦，開啟其中的 `index.html` 或 `ja/index.html`。資料夾須保留原來的層次。這份副本使用裝置字型，教室示範課 `lessons.html` 目前提供繁中版。
+
+關卡地圖會從副本內的 `embed.html` 內容建立實驗台，實驗題沿用線上的模型和讀值。自學、關卡和教師版的立體專題在獨立分頁開啟。離線檔案的儲存方式由瀏覽器決定，切換檔案或搬動資料夾時，先前的進度可能無法接續。分享網址、QR 碼目的地與外部參考連結需要網路。若要重新打包，請為第二步指定新的目的資料夾。
 
 ---
 

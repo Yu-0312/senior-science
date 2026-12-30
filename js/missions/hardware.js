@@ -240,6 +240,25 @@
   // Reuse the last frame's geometry, lights and material programs. Only the
   // shapes present now are retained, including when a path is redrawn at
   // many different positions. A moving rod only needs a new transform.
+  // Reuse one texture for each simultaneously visible recording. Moving
+  // the registration comb does not upload the same strip on every frame.
+  function setStrip(material,pixels){
+    let map=material.map,changed=false;
+    if(!map||map.image.width!==pixels.length){
+      map?.dispose();
+      map=new T.DataTexture(new Uint8Array(pixels.length*4),pixels.length,1);
+      map.colorSpace=T.SRGBColorSpace;
+      material.map=map;
+      material.needsUpdate=true;changed=true;
+    }
+    const data=map.image.data;
+    for(let i=0,j=0;i<pixels.length;i++,j+=4){
+      const color=pixels[i],r=color>>16,g=color>>8&255,b=color&255;
+      if(data[j]===r&&data[j+1]===g&&data[j+2]===b&&data[j+3]===255)continue;
+      data[j]=r;data[j+1]=g;data[j+2]=b;data[j+3]=255;changed=true;
+    }
+    if(changed)map.needsUpdate=true;
+  }
   function assemblyCache(){
     return {shapes:new Map(),materials:new Map(),meshes:[]};
   }
@@ -258,13 +277,14 @@
     // Number the distinct screen colours afresh on each observation.
     // The cache is bounded by simultaneous colours, not slider history.
     const spectrum=new Map();
+    let strips=0;
     for(const o of model.forms){
       const values=surface(o.mat);
       if(!values)throw Error(model.id+" material "+o.mat);
       const machined=o.kind==="rod"&&o.r===o.end&&o.r>11&&values[2]>.6&&
         Math.hypot(o.a[0]-o.b[0],o.a[1]-o.b[1],o.a[2]-o.b[2])<.8*o.r;
-      if(o.mat[0]==="#"&&!spectrum.has(o.mat))spectrum.set(o.mat,spectrum.size);
-      const key=spectrum.has(o.mat)?spectrum.get(o.mat):o===board?"board-"+o.mat:machined?"turned-"+o.mat:o.mat;
+      if(!o.pixels&&o.mat[0]==="#"&&!spectrum.has(o.mat))spectrum.set(o.mat,spectrum.size);
+      const key=o.pixels?"light-"+(strips++):spectrum.has(o.mat)?spectrum.get(o.mat):o===board?"board-"+o.mat:machined?"turned-"+o.mat:o.mat;
       if(!materials.has(key)){
         const [color,roughness,metalness,opacity=1]=values;
         const m=values.length===1?new T.MeshBasicMaterial({color,toneMapped:false}):
@@ -284,7 +304,10 @@
       }
       const pos=o.at?center(o.at):new T.Vector3(),q=new T.Quaternion();
       let g,stretch=[1,1,1];
-      if(o.kind==="box"){
+      if(o.kind==="lightStrip"){
+        g=shape("I"+[o.w,o.h],()=>new T.PlaneGeometry(o.w,o.h));
+        if(!low)setStrip(materials.get(key),o.pixels);
+      }else if(o.kind==="box"){
         const {w,h,d}=o;
         g=shape("B"+[w,h,d],()=>boxGeometry(w,h,d));
         q.setFromEuler(new T.Euler(o.pitch,o.yaw,-o.roll,"YXZ"));
@@ -350,7 +373,10 @@
     const bounds=new T.Box3().setFromObject(root);
     return {root,bounds,dispose(){
       for(const g of next.values())g.dispose();
-      for(const m of materials.values())m.dispose();
+      for(const m of materials.values()){
+        if(m.map&&m.map!==pool.map)m.map.dispose();
+        m.dispose();
+      }
       pool.map?.dispose();pool.map=pool.grain=null;
       next.clear();materials.clear();meshes.length=0;
     }};
@@ -406,6 +432,15 @@
         rgba[p+3]=sum*255;
       }
     }
+    function light(i,end,z,dz,U,du,offset,row){
+      for(;i<end;i++,z+=dz,U+=du){
+        if(z>=depth[i])continue;
+        depth[i]=z;
+        const u=Math.floor(row.length*U/(z+offset));
+        const c=row[Math.max(0,Math.min(row.length-1,u))],p=4*i;
+        rgba[p]=c>>16;rgba[p+1]=c>>8&255;rgba[p+2]=c&255;rgba[p+3]=255;
+      }
+    }
     function texture(i,end,z,dz,l,dl,g,dg,red,green,blue,U,du,V,dv,offset,surface,map){
       for(;i<end;i++,z+=dz,l+=dl,g+=dg,U+=du,V+=dv){
         if(z>=depth[i])continue;
@@ -438,7 +473,7 @@
         const [hex,rough,metal,opacity=1]=surface(mat);
         const red=hex>>16,green=hex>>8&255,blue=hex&255;
         const clear=mat==="glass"||mat==="water",machined=obj.material.anisotropy;
-        const map=obj.userData.map;
+        const map=obj.userData.map,row=obj.userData.part.pixels;
         mvp.multiplyMatrices(vp,obj.matrixWorld);
         axes.multiplyMatrices(view,obj.matrixWorld).invert().transpose();
         const {index,attributes:{position,normal:normals,uv}}=obj.geometry,count=position.count;
@@ -488,7 +523,7 @@
           // including on a long base seen nearly edge on.
           const surface=map?(normals.getY(a/6)>.98?0:normals.getZ(a/6)>.98?1:2):-1;
           let U=0,V=0,dU=0,dV=0,eU=0,eV=0;
-          if(surface>=0){
+          if(surface>=0||row){
             U=uv.getX(a/6)*(az+offset);V=uv.getY(a/6)*(az+offset);
             dU=uv.getX(b/6)*(v[b+2]+offset)-U;dV=uv.getY(b/6)*(v[b+2]+offset)-V;
             eU=uv.getX(c/6)*(v[c+2]+offset)-U;eV=uv.getY(c/6)*(v[c+2]+offset)-V;
@@ -507,6 +542,7 @@
             const i=y*w+left,stop=y*w+end;
             const z=az+dz*u+ez*k,L=l+dl*u+el*k,G=g+dg*u+eg*k;
             if(pass)coat(i,stop,z,sz,L,sl,G,sg,red,green,blue,t+dt*u+et*k,st);
+            else if(row)light(i,stop,z,sz,U+dU*u+eU*k,su,offset,row);
             else if(surface>=0)texture(i,stop,z,sz,L,sl,G,sg,red,green,blue,
               U+dU*u+eU*k,su,V+dV*u+eV*k,sv,offset,surface,map);
             else solid(i,stop,z,sz,L,sl,G,sg,red,green,blue);

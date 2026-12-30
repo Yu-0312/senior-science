@@ -4,9 +4,11 @@
 const assert = require("node:assert/strict");
 const { chromium, firefox, webkit } = require("playwright");
 const engine = process.argv[3] || "chromium";
-const base = new URL("duo/", process.argv[2] || "http://localhost:8000/").href;
+const root = new URL(process.argv[2] || "http://localhost:8000/");
+const disk = root.protocol === "file:";
+const base = new URL(disk ? "duo/index.html" : "duo/", root).href;
 async function test(browser) {
-  const ctx = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce", viewport: { width: 375, height: 760 } });
+  const ctx = await browser.newContext({ offline: disk, serviceWorkers: "block", reducedMotion: "reduce", viewport: { width: 375, height: 760 } });
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(20000);

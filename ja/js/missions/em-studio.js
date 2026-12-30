@@ -3740,13 +3740,17 @@ lab("em-spectrum","観測局の二つの周波数窓",
   });
 
 // Shared by the shuttered cover experiment and the full measurement.
-const photoEnergies=[18,30,36];
+const photoEnergies=Object.freeze([18,30,36]);
 function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
 function photocurrent(j,v,flux=1){
   const stop=photoStop(j);
   return stop?100*flux*Math.max(0,1-v/stop):0;
 }
-kit.studio.photocurrent=photocurrent;
+// Both views draw the same five sample trajectories. Keep their
+// energies in tenths until the division so a just-stopped track never
+// becomes a collected electron through rounding.
+function photoSample(j,k){return photoStop(j)*(5-k)/5;}
+Object.assign(kit.studio,{photocurrent,photoEnergies,photoStop,photoSample});
 
 lab("photoelectric","三つの光で二つの停止電圧を探る",
   "2本の管の実測点を使い、各管で電流がゼロになる直前と直後の隣り合う目盛りを探そう。仕事関数の目盛りを動かし、2本の金色の予測マークをそれぞれ最初のゼロ点に合わせよう。仕事関数は 0.1 eV の整数倍とする。",
@@ -3820,7 +3824,7 @@ lab("photoelectric","三つの光で二つの停止電圧を探る",
       }else if(stop){
         for(let k=0;k<5;k++){
           // Accelerated flight along the plate normal, each duration normalized.
-          const t=(u.t+.21*k)%1,K=stop*(1-.2*k),r=v/K;
+          const t=(u.t+.21*k)%1,K=photoSample(j,k),r=v/K;
           const s=t/(1+Math.sqrt(Math.max(0,1-r)));
           const frac=r>=1?4*t*(1-t)/r:2*s-r*s*s;
           const h=y-12+k*6;

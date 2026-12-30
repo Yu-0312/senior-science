@@ -1279,18 +1279,38 @@
     }
   }
 
+  function labMessage(data) {
+    if (!data || !L.f || L.review) return;
+    if (data.type === "lab-height") frame.style.height = Math.max(380, Math.min(1400, data.height)) + "px";
+    if (data.id !== L.f.exp.id) return;
+    if (data.type === "lab-ready") labReady();
+    if (data.type === "lab-error") labReady(true);
+  }
   window.addEventListener("message", e => {
-    if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data || !L.f || L.review) return;
-    if (e.data.type === "lab-height") frame.style.height = Math.max(380, Math.min(1400, e.data.height)) + "px";
-    if (e.data.type === "lab-ready" && L.f && e.data.id === L.f.exp.id) labReady();
-    if (e.data.type === "lab-error" && L.f && e.data.id === L.f.exp.id) labReady(true);
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    labMessage(e.data);
   });
 
-  /*
-   * 換 iframe 的網址要用 location.replace：直接改 src 會在瀏覽器歷史多塞一筆，
-   * 學生按「上一頁」時退的是 iframe 而不是關卡，看起來像按了沒反應。
-   */
+  // A browser may isolate two separate file URLs. Only the downloadable
+  // archive carries the local copy of embed.html. A srcdoc view inherits
+  // the map's document origin and can use the same measured DuoLab API.
   function setFrame(url) {
+    const packed = location.protocol === "file:" && document.getElementById("local-bench");
+    if (packed) {
+      if (url === "about:blank") {
+        delete frame.dataset.lessonQuery;
+        delete frame.receiveBench;
+        frame.removeAttribute("srcdoc");
+        return;
+      }
+      frame.dataset.lessonQuery = new URL(url, location.href).search;
+      frame.receiveBench = (source, data) => {
+        if (source === frame.contentDocument) labMessage(data);
+      };
+      frame.srcdoc = JSON.parse(packed.textContent);
+      return;
+    }
+    // Replacing the document keeps the Back button on the lesson history.
     try { frame.contentWindow.location.replace(url); } catch (e) { frame.src = url; }
   }
 
