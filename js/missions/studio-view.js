@@ -315,7 +315,7 @@
       }
       const previous=view,keyboard=wrap.contains(document.activeElement)&&document.activeElement.matches(":focus-visible");
       const step={state,action,label:action[0]==="@next"?"新階段起點":c.label};
-      if(view.archive||current.earlier)step.earlier=true;
+      if(view.archive||current.earlier)step.earlier=view.archive?.book||current.earlier||true;
       steps.push(step);demo=-1;sync(true);
       if(action[0]==="@next"){
         brief.focus({preventScroll:true});
@@ -678,9 +678,10 @@
       // A replay can start on a shared first pose. Use its last, verified
       // state to choose the headings even when stepping all the way back.
       const end=review&&playback?.at(-1);
-      const old=view.archive||(current.earlier||end?.earlier)&&spec.previousEdition||
-        end&&S.frame(spec,end.state).archive;
-      edition=old?(spec.previousEdition||old):null;
+      const saved=end&&S.frame(spec,end.state).archive;
+      const source=view.archive?.book||current.earlier||saved?.book||end?.earlier;
+      edition=source&&source!==true?source:
+        view.archive||source||saved?spec.previousEdition||view.archive||saved:null;
       if(changed){
         if(view.won&&(!proof||steps.length-1<proof.length))proof=S.transcript(steps);
         persist();

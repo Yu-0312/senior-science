@@ -231,6 +231,12 @@ lab("u-tube-manometer",({start,final,go,expect,view})=>{
   assert.equal(good,2);
 });
 lab("heat-conduction",({start,go,expect})=>{
+  // Retired dual thermometer. Run the historical settings through replay.
+  const replay=(initial,...actions)=>{
+    const rows=S.history({...S.labs.get("heat-conduction"),initial},actions);
+    assert.equal(rows.length,actions.length+1);
+    return rows.at(-1).state;
+  };
   const swap=(i,j)=>["fit"+i,120+j*120,96],scan=x=>["profile",x,55];
   let good=0;
   for(const exchange of [[swap(0,1)],[swap(0,1),swap(0,2)]]){
@@ -238,11 +244,11 @@ lab("heat-conduction",({start,go,expect})=>{
     const [p,,r]=q.prior[0],target=(100-10*p+40+10*r)/2;
     for(const [a,b,c] of [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]){
       let set=q;
-      for(const [i,v]of [a,b,c].entries())if(set.base[i]!==v)set=go(set,swap(i,set.base.indexOf(v)));
+      for(const [i,v]of [a,b,c].entries())if(set.base[i]!==v)set=replay(set,swap(i,set.base.indexOf(v)));
       const at=x=>100-[a,b,c].reduce((sum,R,j)=>sum+10*R*Math.max(0,Math.min(1,(x-60)/120-j)),0);
       for(let x=60;x<=420;x+=10){
         const l=at(x-30),r=at(x+30),ok=x>=90&&x<=390&&Math.abs(l-r-10)<=1&&Math.abs((l+r)/2-target)<=2;
-        expect(go(set,scan(x)),ok);if(ok)good++;
+        expect(replay(set,scan(x)),ok);if(ok)good++;
       }
     }
   }

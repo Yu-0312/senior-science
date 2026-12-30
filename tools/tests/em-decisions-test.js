@@ -173,7 +173,11 @@ function start(id) {
   for (let g=0;g<8;g++) for (let i=0;i<=8;i++) for (let j=0;j<=8;j++) {
     const [h,v] = incoming.map((src,channel) => src.reduce((s,n,k) =>
       s + n / ((k===3?1:[2,4][channel]**(i/2)) * (k===g?1:[4,2][channel]**(j/2))),0));
-    const view = step(s, ["windowB",217,29+g*17], ["wedgeB",280+j*20,191], ["wedgeA",40+i*20,191]);
+    // Only a recorded plug can select the earlier integrating detector.
+    const saved = S.history(s.spec,[["wedgeB",320,191],["wedgeA",80,191],next,
+      ["windowB",217,29+g*17], ["wedgeB",280+j*20,191], ["wedgeA",40+i*20,191]]);
+    assert.equal(saved.length,7);
+    const view = S.frame(s.spec,saved.at(-1).state);
     verdict(view, h>=27 && v<=28);
     ways[g] += +view.won;
   }
@@ -225,7 +229,11 @@ function start(id) {
 // Compare the measured work with Q²/(2C) at different switch positions.
 // A fixed reading of 8 mN ceases to work after the release point moves.
 {
-  const s = step(start("parallel-plate-capacitor"), ["gap",188,118], next);
+  const fresh=start("parallel-plate-capacitor");
+  const recording=S.history(fresh.spec,[["gap",188,118],next]);
+  assert.equal(recording.length,3);
+  const s=S.frame(fresh.spec,recording.at(-1).state);
+  assert(!fresh.controls.has("gap"));
   for (const d0 of [2,2.5,3,3.5,4,4.5,5]) {
     const clip = ["cutClip",64+(d0-2)*48,211];
     const charge = 4 * 4/d0;

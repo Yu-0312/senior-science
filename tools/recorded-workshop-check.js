@@ -4,7 +4,10 @@
 // displayed record should choose the wording. Never seed an actual class.
 "use strict";
 const a=require("node:assert/strict");
-const records=require("./tests/fixtures/studio-20261230-1457.json");
+const records={
+  "1457":require("./tests/fixtures/studio-20261230-1457.json"),
+  "1653":require("./tests/fixtures/studio-20261230-1653.json")
+};
 const engine=process.argv[3]||"chromium";
 const url=new URL("missions.html",process.argv[2]||"http://127.0.0.1:49455/");
 async function run(browser){
@@ -17,14 +20,14 @@ async function run(browser){
   const jobs=await p.evaluate(records=>{
     const S=ProbeLab.studio,out=[];
     for(const [id,spec] of S.labs){
-      const book=spec.previousEdition;
+      for(const book of [spec.previousEdition,spec.recentEdition]){
       if(!book)continue;
-      const old=records[id],path=S.history(spec,old);
+      const old=records[book.revision][id],path=S.history(spec,old);
       const frames=path.map(step=>S.frame(spec,step.state));
       const last=frames.at(-1);
       if(!last.won||frames.length!==old.length+1)throw Error("unreadable "+id);
       if(S.history(spec,spec.example).some(({state})=>S.frame(spec,state).archive))throw Error("new state treated as archived "+id);
-      if(!frames.some(v=>v.archive))throw Error("unused archive "+id);
+      if(!frames.some(v=>v.archive?.book===book))throw Error("unused archive "+book.revision+" "+id);
       // A completed older phase can hand off to a shared instrument. Its
       // controls use today's model, but the recording owns the prompt.
       const prompts=frames.map((v,k)=>{
@@ -35,9 +38,9 @@ async function run(browser){
       const i=partial<0?frames.length-1:partial;
       const key="probe-studio-v3-"+id;
       const trial=JSON.stringify({actions:old.slice(0,i),proof:old});
-      localStorage.setItem(key,trial);
       out.push({id,key,trial,book,title:spec.title,first:spec.stages[0].goal,goal:prompts[i].goal,hint:prompts[i].hint,prompts,
         last:last.archive?.goal||book.goals.at(-1),why:last.archive?.why||book.why,count:old.length,partial:partial>=0});
+      }
     }
     return out;
   },records);
@@ -47,6 +50,7 @@ async function run(browser){
   const record=key=>p.evaluate(key=>localStorage.getItem(key),key);
   for(const it of jobs){
     const {id,key,trial,book}=it;
+    await p.evaluate(([k,s])=>localStorage.setItem(k,s),[key,trial]);
     await p.goto(url.href+"#"+id+"/studio");
     await p.locator(".maker .brief").waitFor();
     a.equal(await text(".maker h1"),book.title,id);
@@ -74,7 +78,7 @@ async function run(browser){
     a.equal(await text(".maker h1"),it.title,id+" new title");
     a.equal(await text(".brief"),it.first,id+" reset to today's challenge");
     const fresh=await record(key);
-    a.deepEqual(JSON.parse(fresh).actions,[]);a.deepEqual(JSON.parse(fresh).proof,records[id]);
+    a.deepEqual(JSON.parse(fresh).actions,[]);a.deepEqual(JSON.parse(fresh).proof,records[book.revision][id]);
     await click("proof");a.equal(await text(".brief"),it.last,id+" retained proof");await click("leave");
     a.equal(await text(".brief"),it.first,id+" continue new experiment");
     a.equal(await record(key),fresh);

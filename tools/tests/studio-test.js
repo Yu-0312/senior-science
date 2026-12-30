@@ -18,7 +18,7 @@ const partial=process.argv.includes("--partial");
 function tests(prefix){
   const old=require("./fixtures/studio-v2.json"),files=new Map();
   const archives=[require("./fixtures/studio-20261230.json"),require("./fixtures/studio-20261230-0353.json"),
-    require("./fixtures/studio-20261230-1457.json")];
+    require("./fixtures/studio-20261230-1457.json"),require("./fixtures/studio-20261230-1653.json")];
   const localStorage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)};
   const ctx=vm.createContext({window:{},localStorage,document:{createElementNS:(_,tag)=>new Shape(tag)}});
   for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments"]){

@@ -25,7 +25,7 @@ function lab(id,check){
     const live=S.frame(spec,s);
     let next=S.act(live,a);
     if(live.legacyControls.has(a[0])){
-      const archive={"viscosity-reynolds":["ink"],"dispersion":["left","right"],"fiber-optics":["coat","loss"],"lens-focal-measurement":["pin"]};
+      const archive={"air-column-resonance":["valve"],"viscosity-reynolds":["ink"],"dispersion":["left","right"],"fiber-optics":["coat","loss"],"lens-focal-measurement":["pin"]};
       assert(archive[id]?.includes(a[0]),id+" unexpected legacy control");
       assert.equal(next,null,id+" replay command leaked");
       next=S.history({...spec,initial:s},[a])[1]?.state;

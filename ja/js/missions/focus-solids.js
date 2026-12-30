@@ -182,9 +182,10 @@
     mark(retry?"的 20 ± 0.5 m":"的 20 m · R₀ 20–22 m",[379,202,0]);
   });
 
-  solid("pendulum",(k,[count,first,second])=>{
+  solid("pendulum",(k,[count,first,second,gap=1,mode=0,start=-1])=>{
     const {rod,box,ball,arrow,path,mark,hoop}=k;
-    k.view(16,12,[206,121,0],410);
+    const live=k.final&&mode>=0;
+    k.view(16,12,[live?239:206,live?134:121,0],live?480:410);
     k.baseplate(240,214,320,108);
     // A common rear frame holds the quarter-turn escapement clear of
     // the pendulum. The suspension point and the sensor share x and z.
@@ -202,6 +203,7 @@
     hoop([240,31,9],9,1.5,"brass");
     rod([240,31,9],[240,31,12],5.8,"brass");
     box([240,31,12],7,1.8,1,"rubber",-.65);
+    if(live&&start<0)count=k.prior[0][2];
     const angle=-.68*cos(tau*count/4);
     const position=(a,r=134)=>[240+r*sin(a),31+r*cos(a),0];
     const bob=position(angle),crossing=count%2===1;
@@ -226,7 +228,7 @@
     if(crossing)arrow([240,129,0],[240+58*sin(tau*count/4),129,0],2.2,"glow");
     [first,second].forEach((t,i)=>{
       const x=i?332:145,d=i?1:-1;
-      const present=t>=0,dir=t%4===1?1:-1;
+      const present=t>=0&&(!live||t%2===1),dir=t%4===1?1:-1;
       path([[240+15*d,209,11],[240+26*d,210,11],[240+39*d,209,3],[x,210,5],[x,206,20]],1.8,"rubber");
       box([x,202,31],53,22,32,"dark");
       box([x,202,47],47,15,3,"slate");
@@ -254,6 +256,28 @@
     rod([75,87,10],[75,87,13],56,"slate");
     hoop([75,87,14],57,2.3,"chrome");
     hoop([75,87,13],31,1.4,"dark");
+    if(live){
+      const origin=k.prior[0][2],X=i=>40+25*i,Y=i=>221+12*cos(tau*(origin+i)/4);
+      box([240,221,74],435,40,8,"slate");
+      for(const x of [115,365])rod([x,213,49],[x,221,75],4,"chrome");
+      for(let i=0;i<=16;i++){
+        ball([X(i),Y(i),79],3.5,"chalk");
+        if(i)rod([X(i-1),Y(i-1),79],[X(i),Y(i),79],1,"steel");
+      }
+      const slot=Math.max(0,start);
+      for(let i of [slot,slot+gap]){
+        box([X(i),221,84],13,41,3,"glass");
+        for(const s of [-1,1])box([X(i)+s*7,221,86],2,41,2,i===slot?"brass":"violet");
+        ball([X(i),221,88],4,i===slot?"sun":"violet");
+      }
+      for(let j=1;j<=8;j++)ball(notch(j/2,48,16),5,j===gap?"hot":"steel");
+      const at=notch(gap/2);
+      rod([75,87,15],at,2.7,"brass");ball(at,7,"sun");
+      k.pad("時刻ダイヤル",at,"gap",[[17,29],[133,29],[133,145],[17,145]].map(([x,y])=>[x,y,23,x,y]));
+      k.slide("フォトゲート",[X(slot),221,88],"reader",[[40,221,88,40,204],[240,221,88,240,204]]);
+      mark("記録を消す",[188,196,32]);k.atlas?.(0,1,3,4,2);
+      return;
+    }
     for(let j=0;j<4;j++){
       const [x,y]=notch(j);
       rod([x,y,13],[x,y,18],8.4,"steel");
@@ -274,7 +298,80 @@
     k.atlas?.(0,1,3,4,2);
   });
 
-  solid("photoelectric",(k,[v,mask,pick,guess])=>{
+  function contactInstrument(k,state){
+    const {rod,box,hoop,ball,path,mark}=k,{rows,ready}=kit.studio.contactPair(state);
+    k.view(-11,11,[239,117,9],458);
+    k.baseplate(238,221,445,165);
+    box([231,113,-30],403,199,45,"dark");
+    const meter=(x,y,value)=>{
+      rod([x,y,-6],[x,y,13],21,"slate");
+      rod([x,y,13],[x,y,15],18,"dark");
+      hoop([x,y,15],19,1.6,"chrome");
+      for(let j=0;j<=4;j++){
+        const a=tau*j/8;
+        rod([x-16*cos(a),y-16*sin(a),16],[x-12*cos(a),y-12*sin(a),16],1.2,"ceramic");
+      }
+      if(value!==null){
+        const a=tau*value/200;
+        rod([x,y+3,17],[x-15*cos(a),y+3-15*sin(a),17],1.7,"hot");
+        ball([x,y+3,18],2.8,"brass");
+        ball([x,y+12,17],3,value>0?"glow":"sun");
+      }else box([x,y+4,17],10,2,2,"steel");
+    };
+    for(const [j,{q,low,high,current,ok}] of rows.entries()){
+      const y=49+57*j,c=["ray","uv","sun"][j],X=n=>132+10*n;
+      box([226,y,-5],382,54,6,"slate");
+      box([212,y,1],192,46,8,"dark");
+      rod([43,y,15],[106,y,15],14,"glass");
+      for(const x of [49,98]){
+        rod([x-5,y,15],[x+5,y,15],15,"steel");
+        hoop([x,y,15],15,1.4,"brass",[1,0,0]);
+        rod([x,y,0],[x,y,10],6,"dark");
+      }
+      // Visible even without colour. One to three grooves identify the source.
+      for(let a=0;a<=j;a++)hoop([60+6*a,y,15],14.5,1.35,c,[1,0,0]);
+      rod([55,y,15],[93,y,15],j===2&&!state[9]?2.7:4.5,c);
+      path([[98,y,16],[108,y,16],[115,y+16,16],[124,y+16,16]],1.6,"rubber");
+      rod([125,y+16,15],[320,y+16,15],1.4,"chrome");
+      for(let i=0;i<=18;i++){
+        const a=current(i),x=X(i);
+        box([x,y+18,16],1,i%3?4:7,2,"steel");
+        if(a==null)continue;
+        if(a>0){
+          rod([x,y+13,14],[x,y+13-.25*a,14],1.3,c);
+          ball([x,y+13-.25*a,14],3.2,c);
+        }else hoop([x,y+13,14],3.1,1.3,"mint");
+      }
+      const u=X(q-.5);
+      for(const x of [u-5,u+5]){
+        rod([x,y-18,18],[x,y-8,18],2,"brass");
+        rod([x,y-8,18],[x,y-4,18],2,"chrome",.6);
+      }
+      box([u,y-18,18],21,8,9,"brass");
+      ball([u,y-18,24],3.5,ok?"glow":"slate");
+      if(j===2)k.slide("D の阻止電圧を予測",[u,y-18,24],"forecast",[[137,y-18,24,237,195],[307,y-18,24,407,195]]);
+      else k.slide(j?"C の二接点":"B の二接点",[u,y-18,24],j?"pairC":"pairB",[[137,y-18,24,113.5,21+70*j],[307,y-18,24,334.5,21+70*j]]);
+      meter(344,y,low);meter(393,y,high);
+    }
+    box([230,201,40],377,34,66,"rubber");
+    box([147,201,75],186,22,4,"slate");
+    rod([79,201,79],[222,201,79],3.2,"chrome");
+    for(const [j,x] of [134,197].entries()){
+      box([x,201,79],17,23,6,"brass");
+      ball([x,201,84],4,rows.slice(0,2).every(a=>(j?a.high:a.low)!=null)?"glow":"dark");
+    }
+    box([79,201,81],18,27,13,"blue");
+    ball([79,201,91],8,"steel");
+    k.slide("レバーを二段引く",[79,201,91],"rock",[[79,201,91,36,203],[223,201,91,180,203]]);
+    for(const x of [271,305])rod([x,201,75],[x,201,83],6,x===271?"red":"dark");
+    path([[271,201,83],[277,215,89],[297,215,89],[305,201,83]],2.8,"red");
+    rod([376,201,71],[376,201,81],14,"steel");
+    rod([376,201,81],[376,201,state[9]?83:88],10,ready?"mint":"rubber");
+    if(ready)mark("D を検証",[376,201,89],"flash");
+  }
+  solid("photoelectric",(k,state)=>{
+    if(state.length>4)return contactInstrument(k,state);
+    const [v,mask,pick,guess]=state;
     const {box,rod,hoop,ball,path,mark}=k;
     const seen=!!(mask&(1<<v)),opaque=k.phase===0||!seen;
     k.view(21,11,[228,116,1],427);

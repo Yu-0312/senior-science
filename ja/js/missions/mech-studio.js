@@ -245,16 +245,16 @@
     }
   }
   lab("uniform-accel","試走曲線を描く",
-    "原点から 4 s の線まで描こう。毎秒、速度を整数で記録します。静止から等加速度で同じ 16 m を進ませよう。金色の線は前の記録です。Δx は 2 s 時点の新しい車のリードで、負は遅れを表します。",
-    "両区間の傾きが同じなら等加速度だ。速度グラフの二つの面積の和が４秒間の変位になる。",
-    [6,2,4],[["sketch",149,166,234,132,319,98,404,64]],([a,b,t,c=0,d1=0,k=0],u)=>{
-      const x=234,y=200-17*a,z=200-17*b,d=2*a+b;
+    "金線は前の車です。原点から右へ4秒まで線を描き、新しい車を静止から等加速度で16 m走らせます。下の光電ゲートを動かし、前回の記録時刻に通過させます。速度は毎秒、整数で読み取ります。",
+    "等加速度運動では毎秒の速度の増分が一定です。走行距離は同じでも、初めに大きく加速した前の車は、記録線の左の面積が大きく、この時点では先にいます。",
+    [6,2,4],[["record",149,166,234,132,319,98,404,64],["fork",285,222]],([a,b,t,c=0,d1=0,k=0,gate],u)=>{
+      const x=234,y=200-17*a,z=200-17*b,d=2*a+b,linked=u.final&&gate!=null;
       for(let i=0;i<=10;i+=2){L(64,200-i*17,429,200-i*17,steel,1);W(43,200-i*17,i,dim,14)}
       for(let j=0;j<=10;j++)L(60,200-j*17,66,200-j*17,dim,1.5);
       L(64,30,64,200,dim,1);L(404,30,404,200,dim,1,true);
-      W(137,18,"v (m/s)",ink,15);L(64,201,404,201,dim);for(let j=1;j<=4;j++)W(64+j*85-7,225,j+" s",dim,15);
+      W(137,18,"v (m/s)",ink,15);L(64,201,404,201,dim);if(!linked)for(let j=1;j<=4;j++)W(64+j*85-7,225,j+" s",dim,15);
       if(u.final&&u.prior.length){
-        const [prev,tip]=u.prior[0],v=[0,c,a,d1,b],area=v.slice(1,k+1).reduce((s,h,i)=>s+(h+v[i])/2,0);
+        const [prev,tip,at]=u.prior[0],v=[0,c,a,d1,b],area=v.slice(1,k+1).reduce((s,h,i)=>s+(h+v[i])/2,0);
         for(let i=1;i<=4;i++){
           const x=64+85*i,y=200-17*v[i];
           L(x,28,x,200,steel,1,true);
@@ -268,8 +268,8 @@
         L(64,200,234,200-17*prev,gold,2,true);
         L(234,200-17*prev,404,200-17*tip,gold,2,true);
         const difference=c+a/2-prev;
-        if(k>=2)W(323,18,"Δx(2 s) = "+difference+" m",gold,15);
-        u.trace("sketch","速度の線を描く",64,200,points=>{
+        if(!linked&&k>=2)W(323,18,"Δx(2 s) = "+difference+" m",gold,15);
+        const sample=points=>{
           const speeds=[];
           for(let i=1;i<=4;i++){
             const col=64+85*i;
@@ -282,8 +282,40 @@
           }
           const [c=0,a=0,d=0,b=0]=speeds;
           return [a,b,4,c,d,speeds.length];
-        });
+        };
         const straight=k===4&&v.every((value,i)=>value===c*i);
+        if(linked){
+          // The lamp on the sliding gate is read at the retained shutter
+          // instant. Position comes from the integrated, sampled polyline.
+          const distance=v.slice(1,at+1).reduce((s,h,i)=>s+(h+v[i])/2,0);
+          const old=at<=2?prev*at*at/4:2*prev+(tip-prev)/4;
+          const seen=k>=at,delta=distance-gate,hit=seen&&delta===0;
+          const x0=64+85*at,rail=m=>105+20*m;
+          W(311,15,"x₀("+at+" s) = "+old+" m",gold,15);
+          L(x0,30,x0,200,gold,2,true);
+          for(let j=1;j<=4;j++)W(64+85*j-8,187,j+" s",ink,14);
+          L(rail(0),222,rail(16),222,dim,3);
+          for(let j=0;j<=16;j++)L(rail(j),216,rail(j),j%4?225:231,ink,1.8);
+          W(65,222,"m",dim,16);W(453,222,"16",dim,15);
+          R(rail(gate)-11,212,22,20,steel,hit?mint:gold);
+          if(seen){
+            const atX=rail(min(16,distance));
+            C(atX,208,4,hit?mint:blue);
+            if(!hit)A(rail(gate),209,atX,209,blue,2);
+          }
+          u.trace("record","試走の記録ペン",64,200,pts=>[...sample(pts),gate]);
+          u.drag("fork","計測用光電ゲート",rail(gate),222,x=>[a,b,t,c,d1,k,snap((x-105)/20,1,16)],gate+" m");
+          u.legacyTrace("sketch","速度の線を描く",64,200,sample);
+          const read="x₀("+at+" s) = "+old+" m · x = "+area+" m · D = "+gate+" m";
+          const status=!seen?"":hit?" · 同期":delta>0?" · 通過済み":" · 未到達";
+          const hint=k<4?"金線の記録時刻にゲートを合わせます。原点から4秒の線まで描き、記録線の左側の面積に注目します。":
+            !straight?"1秒ごとに速度を読むと、隣り合う2点の速度の差はどこも同じですか？":
+            area!==16?"ゲートが見るのは一瞬だけです。線全体の下の面積で終点も確かめます。":
+            "青い点は撮影時の新しい車です。記録線の左にある三角形の面積から位置を求め、前の車と比べます。";
+          return [straight&&area===16&&hit,read+status,hint];
+        }
+        u.archive?.("原点から 4 s の線まで描こう。毎秒、速度を整数で記録します。静止から等加速度で同じ 16 m を進ませよう。金色の線は前の記録です。Δx は 2 s 時点の新しい車のリードで、負は遅れを表します。","両区間の傾きが同じなら等加速度だ。速度グラフの二つの面積の和が４秒間の変位になる。");
+        u.trace("sketch","速度の線を描く",64,200,sample);
         return [straight&&area===16,
           "v = "+v.slice(0,k+1).join(" / ")+" m/s · x = "+area+" m"+(k>=2?" · Δx(2 s) = "+difference+" m":""),
           k<4?"右の 4 s の線まで描くと、途中の各秒の速さを記録できる。":
@@ -297,8 +329,8 @@
         if(j%2){L(X,Y,X,200,dim,1,true);C(X,Y,3,j<2?mint:gold)}
         if(j===t)C(X,200,4,ink);
       }
-      u.drag("mid","２秒後の速度",x,y,(p,q)=>[snap((200-q)/17,0,10),b,t]);
-      u.drag("end","４秒後の速度",404,z,(p,q)=>[a,snap((200-q)/17,0,10),t]);
+      u.drag("mid","２秒後の速度",x,y,(p,q)=>[snap((200-q)/17,0,10),b,t],a+" m/s");
+      u.drag("end","４秒後の速度",404,z,(p,q)=>[a,snap((200-q)/17,0,10),t],b+" m/s");
       const s=t<=2?a*t*t/4:a+a*(t-2)+(b-a)*(t-2)**2/4;
       L(64+85*t,32,64+85*t,199,ink,2,true);
       for(let j=1;j<=4;j++)u.tap("t"+j,"測定 "+j+" s",64+85*j+23,222,()=>[a,b,j]);
@@ -759,15 +791,53 @@
     });
 
   lab("measurement-error","二つのつまみで校正",
-    "二つの目盛りは前回の設定をゼロとします。つまみを調節するか、中央の連結レバーで長い方の指示値を保ったまま調整しよう。両端を再測定し、閉じたときと 100 mm のブロックの両方で正しく読めるようにします。",
+    "右は100 mmに戻ります。つまみは前回からの変化量です。連動棒は前の短いブロックの読みを保ちます。閉じた状態と100 mmの両方を校正し、実測します。",
     "ゼロ点で一定のずれを補い、もう一つの標準片で倍率を確かめる。設定変更後は両端を再測定する。",
-    [2,98,0],[["zero",132,153],["gain",348,153],["short"],["long"]],([o,k,m],u)=>{
+    [2,98,0,100],[["balance",240,161],["empty"],["gauge"]],([o,k,m,length],u)=>{
       // The knobs show *changes* relative to the reference trial. Their
       // absolute error and gain must be inferred from the two contacts.
-      const [oldO,oldK]=u.prior[0]||[2,98];
-      const shifts=[o-oldO,k-oldK];
+      const [oldO,oldK,mask,cal=100]=u.prior[0]||[2,98];
+      const live=length!=null,ref=length??100;
+      if(!live)u.archive?.(u.final?"二つの目盛りは前回の設定をゼロとします。つまみを調節するか、中央の連結レバーで長い方の指示値を保ったまま調整しよう。両端を再測定し、閉じたときと 100 mm のブロックの両方で正しく読めるようにします。":"ゼロ点と倍率を調節できる。長い標準器だけが正しく読める設定を探そう。両端とも実測すること。",null,u.final?null:"まず両端を調べよう。二つのずれが相殺する場合がある。");
+      const O=live&&u.final?oldO:0,K=live&&u.final?oldK:100;
+      const read0=()=>[o,k,m|1],read1=()=>[o,k,m|2];
+      const zero=x=>[snap((x-132)/15,-5,5),k,0];
+      const gain=x=>[o,100+snap((x-348)/15,-5,5),0];
+      if(live&&!u.final){
+        u.legacy("short","0 mmを検査",read0,"tap");u.legacy("long","100 mmを検査",read1,"tap");
+        u.legacy("zero","ゼロ点",zero);u.legacy("gain","倍率",gain);
+        Lmark();
+      }
+      function Lmark(){
+        L(462,24,462,105,dim,3);
+        for(let j=0;j<=3;j++)L(450,24+j*27,464,24+j*27,dim,2);
+        const y=132-ref*1.08;
+        R(451,y-6,21,12,gold,bg);
+        u.drag("blocks","ブロック台",462,y,(_,q)=>{
+          const s=25*snap((132-q)/27,1,4);
+          return s===ref?[o,k,m,ref]:[o,k,0,s];
+        },ref+" mm");
+      }
+      const shifts=live?[o-O,k-K]:[o-oldO,k-oldK];
       const signed=v=>(v>0?"+":"")+v;
-      if(u.final){
+      if(u.final&&live){
+        // The fulcrum ratio is set by the retained length. Solutions
+        // on the screw detents keep 100 Δz + calibration Δk = 0.
+        const dz=cal===75?3:1,dk=100*dz/cal;
+        const ok=i=>abs(o-O+dz*i)<=5&&abs(k-K-dk*i)<=5;
+        const steps=Array.from({length:11},(_,j)=>j-5).filter(ok);
+        const level=i=>153-8*(o-O+dz*i);
+        for(const i of steps)R(232,level(i)-1,16,2,dim);
+        const y=level(0);
+        L(240,level(steps[0]),240,level(steps.at(-1)),dim,2);
+        L(132+15*(o-O),153,240,y,blue,1.6,true);
+        L(348+15*(k-K),153,240,y,blue,1.6,true);
+        C(240,y,9,steel,mint);W(240,212,cal+" mm",blue,14);
+        if(steps.length>1)u.drag("balance","逆動レバー",240,y,(_,q)=>{
+          const i=snap((y-q)/(8*dz),steps[0],steps.at(-1));
+          return i?[o+dz*i,k-dk*i,0,ref]:[o,k,m,ref];
+        },n(o+cal*k/100)+" mm");
+      }else if(u.final){
         // Opposed screws keep y(100) = offset + gain unchanged.
         const lo=max(-5,o+k-105),hi=min(5,o+k-95),y=153-8*o;
         L(240,153-hi*8,240,153-lo*8,dim,3);
@@ -781,33 +851,44 @@
         });
       }
       for(let i=0;i<2;i++){
-        const x=132+216*i,v=o+i*k;
+        const x=132+216*i,v=o+i*k*ref/100;
         const read=m&1<<i,center=x-52;
         R(x-91,18,182,93,steel,dim);
-        R(x-19,65,66,30,bg,dim);W(x+14,42,i*100+" mm");W(x+14,80,read?v+" mm":"—",read&&v===100*i?mint:gold,15);
+        R(x-19,65,66,30,bg,dim);W(x+14,42,i*ref+" mm");W(x+14,80,read?v+" mm":"—",read&&v===ref*i?mint:gold,15);
         C(center,54,29,bg,dim);
         for(let j=-5;j<=5;j++){
           const a=.38*j;
           L(center+19*sin(a),54-19*cos(a),center+25*sin(a),54-25*cos(a),j?dim:gold,j?1:2);
         }
         if(u.final){
-          const a=.19*(oldO+i*(oldK-100));
+          const a=(live?.095:.19)*(oldO+i*(oldK-100));
           L(center+7*sin(a),54-7*cos(a),center+23*sin(a),54-23*cos(a),dim,1.5,true);
         }
         if(read){
-          const a=.19*(v-i*100);
+          const a=(live&&u.final?.095:.19)*(v-i*ref);
           L(center,54,center+22*sin(a),54-22*cos(a),mint,2.5);
         }
         C(center,54,3,ink);L(center,83,center,94-i*7,dim,3);
-        if(i)R(center-9,87,18,9,blue,bg,1);
+        if(i)R(center-9,96-ref*.09,18,ref*.09,blue,bg,1);
         L(center-17,96,center+17,96,ink,3);
         for(let j=0;j<=10;j++)L(x-75+15*j,141,x-75+15*j,j%5?146:150,dim,1.5);
+        if(live){
+          const diff=i?k-K:o-O;
+          u.tap(i?"gauge":"empty",i?"ブロックに接触":"測定面を閉じる",x+62,62,()=>[o,k,m|1<<i,ref]);
+          marks(x-75,x+75,153,2,j=>signed(-5+5*j));
+          W(x,210,(i?"Δk ":"Δz ")+signed(diff)+(i?" %":" mm"),i?gold:mint);
+          u.drag(i?"span":"tare",i?"倍率":"ゼロ点",x+15*diff,153,p=>{
+            const value=snap((p-x)/15,-5,5);
+            return value===diff?[o,k,m,ref]:i?[o,K+value,0,ref]:[O+value,k,0,ref];
+          },signed(diff)+(i?"%":" mm"));
+          continue;
+        }
         u.tap(i?"long":"short","検査"+" "+i*100+" mm",x+62,62,()=>[o,k,m|1<<i]);
         marks(x-75,x+75,153,2,j=>signed((i?95-oldK:-5-oldO)+5*j));
         W(x,210,(i?"Δk ":"Δz ")+signed(shifts[i])+(i?" %":" mm"),i?gold:mint);
         u.drag(i?"gain":"zero",i?"倍率":"ゼロ点",x+15*(i?k-100:o),153,a=>i?[o,100+snap((a-x)/15,-5,5),0]:[snap((a-x)/15,-5,5),k,0]);
       }
-      return [m===3&&o===0&&k===100,"Δz = "+signed(shifts[0])+" mm · Δk = "+signed(shifts[1])+"%"+(m?" · "+(m&1?o:"—")+" / "+(m&2?o+k:"—")+" mm":""),m===3?"短い方のずれから、長い方の余分な誤差を考えよう。":"つまみを動かしたら両方とも再確認しよう。"];
+      return [m===3&&o===0&&k===100,(live?"L = "+ref+" mm · ":"")+"Δz = "+signed(shifts[0])+" mm · Δk = "+signed(shifts[1])+"%"+(m?" · "+(m&1?o:"—")+" / "+(m&2?o+k*ref/100:"—")+" mm":""),m===3?"短い方のずれから、長い方の余分な誤差を考えよう。":"つまみを動かしたら両方とも再確認しよう。"];
     });
 
   lab("terminal-velocity","パラシュートの通過区間",
@@ -1053,13 +1134,16 @@
     });
 
   lab("chase-and-meet","走りながらバトンを渡す",
-    "甲は原点から 8 m/s で等速、乙は指定位置から静止して 2 m/s² で加速。同時に出発し、同じ位置・速度で受け渡そう。",
+    "乙のスタート台は固定です。右下の合図盤を回して乙が何秒先に、または後に出るか決めます。1目盛りは⅛秒です。甲のバトンを動かし、位置も速さも一致する地点を選びます。",
     "追いつくには位置が一致し、滑らかな受け渡しには速度も一致する。速度差の面積がスタートの間隔になる。",
-    [4,2,0],[["lead",134,89],["clock",269,201]],([d,t,m],u)=>{
-      const a=8*t,b=d+t*t;rail(71);rail(158);
+    [4,2,0],[["startDelay",421,162],["relay",224,201]],([d,t,m,e],u)=>{
+      const timed=e!=null,age=t+(e||0)/8;
+      if(u.final&&!timed)u.archive?.("甲は原点から 8 m/s で等速、乙は指定位置から静止して 2 m/s² で加速。同時に出発し、同じ位置・速度で受け渡そう。");
+      const a=8*t,b=d+age*age;rail(71);rail(158);
       // Paired footprints compare positions at equal one-second intervals.
       for(let j=1;j<=6;j++){
-        const X=38+48*j,Y=38+6*(d+j*j);
+        const X=38+48*j,Y=38+6*(d+(j+(e||0)/8)**2);
+        if(timed&&j>5)continue;
         C(X,69,3.1,j===t?mint:dim,bg,1);
         C(Y,156,3.1,j===t?gold:dim,bg,1);
         if(u.final&&u.prior.length){
@@ -1074,7 +1158,7 @@
         A(38+6*a,177,38+6*b,177,b<a?red:blue,2.3);
       }
       for(let i=0;i<2;i++){
-        const x=38+6*(i?b:a),y=i?158:71,c=i?gold:mint,v=i?2*t:8;
+        const x=38+6*(i?b:a),y=i?158:71,c=i?gold:mint,v=i?2*age:8;
         const p=sin(x*.13),r=11*p;
         for(let j=0;j<=10;j++)L(38+36*j,y-4,38+36*j,y,dim,1);
         for(const d of [-1,1]){
@@ -1089,22 +1173,51 @@
       }
       L(38+6*d,93,38+6*d,158,gold,1,true);
       for(let j=0;j<=6;j++)L(38+24*j,85,38+24*j,93,dim,1);
+      if(timed){
+        // The starter advances B by e/8 seconds. The relay stick
+        // still travels with A, at 8 m/s or one metre per click.
+        const arm=(j,r=33)=>[411+r*sin(j*pi/8*0.8),193-r*cos(j*pi/8*0.8)];
+        C(411,193,39,bg,steel);
+        for(let j=-8;j<=8;j++)L(...arm(j,28),...arm(j,37),j%4?dim:ink,1.6);
+        L(411,193,...arm(e),gold,3);
+        W(355,210,"−",dim,16);W(467,210,"+",dim,16);
+        W(411,190,(e>0?"+":"")+e,ink,14);
+        L(86,201,278,201,steel,4);
+        for(let i=0;i<=32;i++)L(86+6*i,196,86+6*i,i%8?202:207,ink,1.3);
+        for(let i=1;i<=5;i++)W(38+48*i,224,8*i+" m",dim,14);
+        const X=38+6*a;
+        L(X,179,X,210,mint,2);
+        u.drag("relay","受け渡し位置",X,201,x=>[d,snap((x-38)/6,8,40)/8,0,e],a+" m");
+        u.drag("startDelay","乙が先に出る秒数",...arm(e),(x,y)=>{
+          if(hypot(x-411,193-y)<12)return [d,t,0,e];
+          return [d,t,0,snap(Math.atan2(x-411,193-y)*10/pi,-8,8)];
+        },e/8+" s");
+        u.legacy("lead","乙の出発位置",x=>[snap((x-38)/6,0,24),2,0]);
+        u.legacy("clock","受け渡し時刻",x=>[4,snap((x-98)/57+1,1,6),0]);
+        return [a===b&&age===4,"d = "+d+" m · t₁ / t₂ = "+t+" / "+age+" s · Δx = "+n(b-a,3)+" m · Δv = "+(2*age-8)+" m/s","乙は何秒加速すれば甲と同じ速さになりますか？その間の変位に出発位置の差を加え、甲がそこに来る時刻を求めます。"];
+      }
       marks(98,383,201,5,i=>i+1+" s");L(38,89,182,89,dim);
-      u.drag("lead","乙の出発位置",38+6*d,89,a=>[snap((a-38)/6,0,24),t,0]);
-      u.drag("clock","受け渡し時刻",98+57*(t-1),201,a=>[d,snap((a-98)/57+1,1,6),m]);
+      if(!u.final)u.legacy("lead","乙の出発位置",x=>[snap((x-38)/6,0,24),t,0]);
+      u.drag(u.final?"lead":"blocks","乙の出発位置",38+6*d,89,x=>{
+        const p=snap((x-38)/6,0,24);return [p,t,!u.final&&p===d?m:0];
+      },d+" m");
+      u.drag("clock","受け渡し時刻",98+57*(t-1),201,a=>[d,snap((a-98)/57+1,1,6),m],t+" s");
       if(m)L(38+48*m,22,38+48*m,161,gold,2,true);
       u.btn("mark","追越しを撮影",a===b&&2*t<8&&!m?()=>[d,t,t]:null);
       return [a===b&&8===2*t,(m?"t₁ = "+m+" s · ":"")+"t = "+t+" s · d = "+d+" m · Δx = "+(b-a)+" m · Δv = "+(2*t-8)+" m/s",a===b?"横に並んだ。矢印も同じ長さだろうか。":u.final?"紫色は先ほどの 2 回の出会いの位置です。受け渡しの時に並ぶだけでなく、前後 1 秒ずつの足跡の間隔からも同じ速さか確かめよう。":"足跡は 1 秒ごとです。甲が初めて追いつくときの乙の足跡の間隔を見て記録し、その後の変化も調べよう。"];
     });
 
   lab("vernier-micrometer","ゼロ点に潜む直径",
-    "軸を挟み、副尺の下の照合レンズを動かして一致する目盛りを探そう。右上にずれを拡大表示します。副尺は 1 目盛り 0.1 mm です。先ほど閉じて読んだ値で補正し、直径を記入します。",
-    "閉じた時点で 0.2 mm 多く表示するので、軸を挟んだときの 6.5 mm から差し引く。",
-    [0,3,7],[["check"],["clamp"],["main",280,145],["fine",160,197]],([m,a,b],u)=>{
-      const base=52+22*(m===2?6.5:.2);
+    "軸を挟み、右の補正ねじで先ほどのゼロ点のずれを打ち消します。1目盛り0.1 mmです。本尺の整数を入力し、拡大鏡の2本の線を重ねて直径を記録します。",
+    "補正ねじで動くのは副尺だけで、測定面の間隔は変わりません。閉じたときに読みが大きく出た分だけ目盛りを逆にずらします。",
+    [0,3,7],[["seat"],["comp",451,118],["main",280,145],["scope",250,108]],([m,a,b,z],u)=>{
+      const live=z!=null,raw=m===2?6.5:.2;
+      const base=52+22*(raw+(z||0)/10);
+      const value=(m,a,b)=>live?[m,a,b,z]:[m,a,b];
+      if(u.final&&!live)u.archive?.("軸を挟み、副尺の下の照合レンズを動かして一致する目盛りを探そう。右上にずれを拡大表示します。副尺は 1 目盛り 0.1 mm です。先ほど閉じて読んだ値で補正し、直径を記入します。","閉じた時点で 0.2 mm 多く表示するので、軸を挟んだときの 6.5 mm から差し引く。");
       R(36,41,404,24,"#1a364e",dim,1);
       for(let i=0;i<=17;i++){const x=52+22*i;L(x,64,x,i%2?52:45,ink,1.6);if(i%2===0&&(!m||i<10))W(x,27,i,ink,15)}
-      const edge=base-4.4;
+      const edge=52+22*(raw-.2);
       P([[36,64],[52,64],[52,122],[43,115],[36,91]],dim,1.5,steel,true);
       if(m===2){
         R(52,106,edge-52,15,blue,dim,2);
@@ -1124,20 +1237,78 @@
         L(main,42,main,65,gold,2.4);
         L(cursor,66,cursor,100,mint,2.4);
         C(cursor,65,10,"none",ink,1.5);
-        u.drag("scope","照合レンズと小数盤",cursor,108,x=>[m,a,snap((x-base)/19.8,0,9)]);
+        u.drag("scope","照合レンズと小数盤",cursor,108,x=>value(m,a,snap((x-base)/19.8,0,9)),b+" × 0.1 mm");
       }
+      if(live){
+        u.legacy("check","閉じて確認",()=>[1,a,b],"tap");
+        u.tap("closeJaws","閉じて確認",27,79,()=>value(1,a,b));
+        u.btn("seat","軸を挟む",m===2?null:()=>value(2,a,b));
+        L(451,55,451,145,steel,4);
+        for(let j=-5;j<=5;j++)L(442,100-9*j,454,100-9*j,j?dim:gold,1.6);
+        W(452,47,"+",dim,15);W(452,158,"−",dim,15);
+        R(444,96-9*z,14,8,gold,bg);
+        u.drag("comp","補正ねじ",451,100-9*z,(_,y)=>[m,a,b,snap((100-y)/9,-5,5)],z/10+" mm");
+      }else{
       u.tap("check","閉じて確認",27,79,()=>[1,a,b]);
       u.btn("clamp","軸を挟む",m?()=>[2,a,b]:null);
-      for(let i=0;i<2;i++){const y=145+52*i;W(436,y,i?"×0.1":"×1",i?mint:gold,14);marks(40,400,y,9,k=>k);u.drag(i?"fine":"main",i?"小数部":"整数部",40+40*(i?b:a),y,x=>i?[m,a,snap((x-40)/40,0,9)]:[m,snap((x-40)/40,0,9),b]);}
+      }
+      for(let i=0;i<2;i++){const y=145+52*i;W(436,y,i?"×0.1":"×1",i?mint:gold,14);marks(40,400,y,9,k=>k);u.drag(i?"fine":"main",i?"小数部":"整数部",40+40*(i?b:a),y,x=>i?value(m,a,snap((x-40)/40,0,9)):value(m,snap((x-40)/40,0,9),b),(i?b/10:a)+" mm");}
+      if(live){
+        const p=u.prior[0][2],correct=z===-p;
+        const read="D₀ = "+p/10+" mm · Δ = "+z/10+" mm · D = "+a+"."+b+" mm";
+        return [m===2&&correct&&10*a+b===63,read,m!==2?"閉じたまま補正を試してから軸を挟めます。":!correct?"測定面は動かしません。閉じたときの値と補正量の和がゼロになるようにします。":"重なる目盛りを探し直します。副尺は補正済みなので、補正量は再び引きません。"];
+      }
       return [m===2&&10*a+b===63,(u.final&&u.prior.length?"D₀ = "+u.prior[0][1]+"."+u.prior[0][2]+" mm · ":"")+"D = "+a+"."+b+" mm",m===2?"一致する目盛を探し、閉じたときの値を引こう。":"まず閉じたときのゼロ点のずれを覚えよう。"];
     });
 
   lab("inertia","氷上の運び屋",
-    "2 秒後のそりの速さを保ちます。そりから見たボールの初速度を描いて投げ、元の高さに戻ったときに 8 m 地点で同じそりが受け取るようにします。位置の誤差はそれぞれ 0.1 m 以内、g＝10 です。",
+    "そりは滑り続けます。左の地上から見た初速度を設定し、球が元の高さに戻るとき8 mでそりに戻します。両方の許容差は0.1 mです。右の追跡カメラの速度を調整し、試投で鉛直に上下する軌道を撮ります。g＝10。",
     "手を離れた瞬間、球はそりと一緒に右へ進んでいます。水平方向に力がないため地上からはその速さを保つように、そりからは真上に上がって戻るように見えます。",
-    [0,0,0],[["toss",164,65],["try"]],([p,v,t,a=0,b=0,f=0],u)=>{
+    [0,0,0],[["launch",132,65],["camera",419,201],["try"]],([p,v,t,a=0,b=0,f=0,cam],u)=>{
       if(u.final&&u.prior.length){
         const T=b/5,X=p+(v+a)*T,cartX=p+v*T;
+        if(cam!=null){
+          // Keep a in the cart frame. The left instrument commands
+          // ground speed, the right film projects in a third frame.
+          const ground=v+a,drift=ground-cam,px=m=>16+19*m,py=h=>175-13*h;
+          const height=q=>b*q-5*q*q;
+          const P=q=>[px(p+ground*q*T),py(height(q*T))];
+          rail(207,15,307);
+          for(let i=0;i<=14;i+=2){L(px(i),207,px(i),214,ink);W(px(i),225,i,dim,14)}
+          W(292,226,"m",dim,14);
+          R(px(8)-14,166,28,40,"none",gold);
+          sled(px(p),207,f?steel:mint);
+          R(320,21,146,156,steel,dim,6);
+          W(392,39,"vc = "+cam+" m/s",ink,14);
+          L(393,54,393,158,dim,1,true);L(328,158,458,158,dim,1);
+          if(f){
+            path(42,P,blue,2);sled(px(cartX),207,mint);C(...P(1),6,gold);
+            const film=q=>[393+4.5*drift*q*T,158-10*height(q*T)];
+            path(42,film,gold,2);
+            for(let i=0;i<=6;i++)C(...film(i/6),3,gold,bg);
+            W(254,24,"T = "+n(T)+" s",ink,15);
+          }
+          W(59,24,"v = "+v+" m/s",mint,15);
+          const tip=px(p)+20*ground,Y=175-11*b;
+          A(px(p),175,tip,Y,gold,4);
+          for(let i=0;i<=4;i++){
+            L(332+29*i,194,332+29*i,208,dim,2);W(332+29*i,222,i-1,dim,14);
+          }
+          u.drag("camera","追跡カメラの速度",361+29*cam,201,x=>{
+            const c=snap((x-361)/29,-1,3);
+            return [p,v,t,a,b,c===cam?f:0,c];
+          },cam+" m/s");
+          u.drag("launch","地上から見た初速度",tip,Y,(x,y)=>{
+            const z=snap((x-px(p))/4,0,20)/5-v,h=snap((175-y)/5.5,5,28)/2;
+            return [p,v,t,z,h,z===a&&h===b?f:0,cam];
+          },n(ground)+", "+b+" m/s");
+          u.btn("try","投げてみる",f?null:()=>[p,v,t,a,b,1,cam]);
+          u.legacy("toss","そりから投げる速度",(x,y)=>[p,v,t,snap((x-60-26*p)/4.8,-10,10)/5,snap((175-y)/5.5,5,28)/2,0]);
+          return [!!f&&near(X,8,.1)&&near(cartX,8,.1)&&near(drift,0),
+            "v₀ = ("+n(ground)+", "+b+") m/s"+(f?" · x = "+n(X)+" / "+n(cartX)+" m · Δxc = "+n(drift*T)+" m":""),
+            "左は地上、右はカメラから見た図です。球とそりの水平速度を比べ、誰を追えば球が横にずれないか考えます。"];
+        }
+        u.archive?.("2 秒後のそりの速さを保ちます。そりから見たボールの初速度を描いて投げ、元の高さに戻ったときに 8 m 地点で同じそりが受け取るようにします。位置の誤差はそれぞれ 0.1 m 以内、g＝10 です。");
         const pos=x=>60+26*x,above=t=>175-13*(b*t-5*t*t);
         rail(207,26,452);
         for(let i=0;i<=12;i+=2){L(pos(i),207,pos(i),214,ink);W(pos(i),226,i+"",dim,14)}
@@ -1433,7 +1604,7 @@
   lab("table-hanger","おもりを移そう",
     "総質量 5 kg、分銅は 1 個 0.2 kg、μₛ＝0.3、μₖ＝0.25。下の仕切りの左側は台車、右側はつりかごです。分銅を分け、光電ゲートを移動して、手を離して 1 秒後に 1.96 m/s で通過させます。",
     "おもりを移すと駆動力が増え机の摩擦は減るが、全体の慣性は変わらない。",
-    [5,0],[["split",192,204],["gate",240,138]],([k,f],u)=>{
+    [5,0,6],[["split",192,204],["gate",240,138]],([k,f,pin],u)=>{
       const h=k/5,m=5-h,a=h>.3*m?(h-.25*m)/5:0;
       if(u.final){
         const t=a>0?sqrt(2*f/(100*g*a)):0,v=g*a*t,x=44+2*f;
@@ -1451,22 +1622,45 @@
         }
         for(const d of [-1,1])R(x-5,77+10*d,10,6,gold,bg,1);
         L(60+(15-k)*22,177,60+(15-k)*22,225,ink,3);
-        u.drag("split","おもりの仕切り",60+(15-k)*22,204,x=>[15-snap((x-60)/22,0,14),f]);
-        u.drag("gate","光電ゲートの位置",x,138,x=>[k,snap((x-44)/2,0,190)]);
+        u.drag("split","おもりの仕切り",60+(15-k)*22,204,x=>[15-snap((x-60)/22,0,14),f],n(h)+" kg");
+        u.drag("gate","光電ゲートの位置",x,138,x=>[k,snap((x-44)/2,0,190)],f+" cm");
         return [near(t,1,.01)&&near(v,1.96,.01),
           "a = "+n(a)+"g · t = "+(a>0?n(t,3)+" s":"—")+" · v = "+n(v,3)+" m/s",
           "動き出したら速さと時間で加速度を確かめ、金色のゲートの位置を見直そう。初速はゼロです。"];
       }
+      const coupled=pin!=null;
       for(const x of [69,273]){
-        R(x,134,12,76,steel,dim);L(x-6,210,x+19,210,dim,4);
+        R(x,134,12,46,steel,dim);L(x-6,180,x+19,180,dim,4);
       }
       R(58,119,238,18,steel);disc(302,106,16);
       L(301,106,278,129,dim,3);C(301,106,4,bg,dim);
       for(let j=0;j<10;j++)L(71+j*22,133,64+j*22,126,dim,1);
-      P([[283,157],[318,137],[352,157]],gold,2);L(190,90,302,90,ink);L(318,106,318,158,ink);
-      R(98,83,98,35,steel,mint);R(281,157,74,33,steel,gold);
-      for(let i=0;i<15;i++)if(i<k)R(283+i*4.5,161,3,22,gold);else R(109+i*5,88,4,23,mint);
+      const slide=coupled&&f?.15*50*a*g*.8**2:0,Y=142+slide;
+      P([[283,Y],[318,Y-15],[352,Y]],gold,2);L(190+slide,90,302,90,ink);L(318,106,318,Y,ink);
+      L(98,77,98,118,dim,1.4,true);L(275,142,352,142,dim,1.4,true);
+      R(98+slide,83,98,35,steel,mint);R(281,Y,74,25,steel,gold);
+      for(let i=0;i<15;i++)if(i<k)R(283+i*4.5,Y+4,3,17,gold);else R(109+slide+i*5,88,4,23,mint);
       W(153,37,n(m)+" kg");W(404,147,h+" kg");
+      if(coupled){
+        // The cart, not the basket, starts clamped. The cord switch
+        // is normally open. Give equal readings no switching margin.
+        const high=h*g,low=high*(1-a),live=f?low:high,X=v=>49+12*v;
+        const on=live>pin+1e-9;
+        L(X(0),211,X(30),211,dim,2);
+        for(let j=0;j<=30;j++)L(X(j),207,X(j),j%5?215:221,dim);
+        W(25,212,"N",ink);W(444,213,n(pin)+"",gold);
+        L(X(0),202,X(live),202,on?mint:blue,5);
+        L(X(high),192,X(high),207,ink,2);L(X(pin),196,X(pin),226,gold,3);
+        C(237,62,10,on?gold:steel,ink);L(237,73,237,88,dim,2);
+        u.legacy("up","机に戻す",()=>[max(1,k-1),0],"tap");
+        u.legacy("down","かごに移す",()=>[min(15,k+1),0],"tap");
+        u.tap("return","机に戻す",151,65,()=>[max(1,k-1),0,pin]);
+        u.tap("load","かごに移す",394,169,()=>[min(15,k+1),0,pin]);
+        u.drag("switch","張力スイッチ",X(pin),210,x=>[k,f,snap((x-49)/2.4,0,150)/5],pin+" N");
+        u.btn("go","放す",()=>[k,1,pin]);
+        return [false,"T = "+n(high,3)+(f?" → "+n(low,3):"")+" N · "+(on?"点灯":"消灯")+" · a = "+(f?n(a)+"g":"—"),"固定中の張力はかごの重さと同じです。解放してかごが下向きに加速すると、張力はどう変わりますか。金色の接点を二つの張力の間に置きます。"];
+      }
+      u.archive?.("全質量 5 kg、μₛ＝0.3、μₖ＝0.25。おもりは 1 個 0.2 kg。台車が動き始める最小のつり下げ質量を見つけ、手を放そう。",null,"つり下げた重さを台車の最大静止摩擦力と比べよう。動摩擦で発進は決まらない。");
       u.tap("up","机に戻す",151,65,()=>[max(1,k-1),0]);
       u.tap("down","かごに移す",394,169,()=>[min(15,k+1),0]);
       u.btn("go","放す",()=>[k,1]);
@@ -1558,9 +1752,51 @@
     });
 
   lab("friction","封が切れるか滑るか",
-    "重さ 10 N の箱がまだ滑っている。μₖ＝0.4。等速になるまで引く力を下げて撮影しよう。封の限界は引き続き 8 N。",
+    "直前の滑走中の一瞬を使います。リングを斜め右上に引き、床が箱の重さの半分以上を支え、箱が等速で動くときに撮影します。重さは 10 N、μₖ＝0.4、封の耐力は 8 N です。",
     "始動時は最大静止摩擦を超え、等速では動摩擦とつり合わせる。",
-    [0,0,0],[["pull",200,72],["photo"]],([f,m,c],u)=>{
+    [0,0,0],[["sling",203,144],["photo"]],([f,m,c,lift],u)=>{
+      if(u.final&&lift!=null){
+        // A snapshot of a moving crate. Every trial starts with the
+        // same non-zero speed, so friction uses the kinetic branch.
+        const T=hypot(f,lift),torn=m===2,N=10-lift,r=.4*N,level=near(f,r);
+        const X=v=>155+16*v,Y=v=>184-16*v,x=X(f),y=Y(lift);
+        rail(211,46,333);crate(55,154,90,55,torn?red:ink);
+        for(let i=0;i<=10;i++){
+          L(X(i),24,X(i),184,i%5?steel:dim,1);
+          L(155,Y(i),315,Y(i),i%5?steel:dim,1);
+          if(i%5===0){W(X(i),198,i,dim,14);W(137,Y(i),i||"",dim,14);}
+        }
+        P(Array.from({length:25},(_,i)=>[X(8*sin(i*pi/48)),Y(8*cos(i*pi/48))]),red,2);
+        W(284,47,"8 N",red,15);W(179,13,"Fᵧ (N)",ink,14);W(349,188,"Fₓ",mint,16);
+        W(80,24,"N",blue);W(80,46,n(torn?10:N)+" N",blue);
+        W(80,89,"f",red);W(80,112,n(torn?4:r)+" N",red);
+        const plot=(a,b)=>[359+10*a,157-11*b];
+        L(...plot(0,6),...plot(0,0),dim);L(...plot(0,0),...plot(10,0),dim);
+        for(let i=1;i<=6;i++)L(355,157-11*i,363,157-11*i,dim);
+        for(const [i,[a,m]]of u.prior.entries())C(...plot(a,m?4:a),6,"none",i?gold:blue,2);
+        W(355,75,"f",red,16);W(459,174,"Fₓ",mint,15);camera(411,31,c);
+        if(torn){P([[143,175],[155,181],[146,187],[156,194]],red,3);C(x,y,7,bg,red);}
+        else{
+          L(155,184,x,184,gold,1.7,true);L(x,184,x,y,gold,1.7,true);A(155,184,x,y,mint,3);
+          A(55,185,55-10*r,185,red);A(100,209,100,209-6*N,blue);
+          C(...plot(f,r),4,ink);C(x,y,6,bg,mint,2);
+        }
+        u.legacyTrace("pull","引く力",40+40*f,72,pts=>{
+          const loads=pts.slice(1).map(([x])=>snap((x-40)/40,0,10));
+          return [loads.at(-1),max(...loads)>8||m===2?2:1,0];
+        });
+        u.legacy("repair","封を貼り直す",()=>[0,0,0],"btn");
+        u.drag("sling","斜めに引くリング",x,y,(X,Y)=>{
+          const a=snap((X-155)/8,0,20)/2,b=snap((184-Y)/8,0,20)/2;
+          return a===f&&b===lift?[f,m,c,lift]:[a,torn||hypot(a,b)>8?2:1,0,b];
+        },f+" / "+lift+" N");
+        u.btn("photo","撮影",torn?null:()=>[f,m,1,lift]);
+        u.btn("rewind","滑走時の写真に戻す",()=>[u.prior[1][0],1,0,0]);
+        return [!torn&&lift>0&&N>=5&&level&&c===1,
+          "Fₓ = "+f+" N · Fᵧ = "+lift+" N · |F| = "+n(T)+" N"+(torn?" · "+"封印が破れた":" · f = "+n(r)+" N"),
+          torn?"引く力が 8 N を超えました。滑走時の写真に戻し、力の矢印を短くします。":N<5?"床が支える力が半分を下回っています。リングを少し下げると、摩擦力はどう変わりますか。":level&&!lift?"水平方向は釣り合っています。リングを持ち上げて、箱の底にかかる力を減らします。":"封には引く力全体がかかります。上向きの成分は垂直抗力を減らします。右向きの成分と新しい動摩擦力を釣り合わせます。"];
+      }
+      if(u.final)u.archive?.("重さ 10 N の箱がまだ滑っている。μₖ＝0.4。等速になるまで引く力を下げて撮影しよう。封の限界は引き続き 8 N。");
       const r=m===1?4:m===2?0:min(f,6);
       rail(180);crate(137,121,120,57,m===2?red:ink);
       if(m===2){
@@ -1710,10 +1946,63 @@
       return [k===3&&f===70,"N = "+f+" N · fₛ max = "+f/2+" N · "+(drop?"落下":"f = "+load+" N · "+k+"/3"),drop?"滑り落ちた。立て直して調整しよう。":"次の品を掛ける前に摩擦力の余裕を確保しよう。"];
     });
 
+  // Two safe force levels are taken from the learner's own non-slip
+  // run. One cam revolution lasts three seconds. Each constant-force
+  // sector advances the cargo by its exact uniform-acceleration motion.
+  function deliveryCam(previous,on,off){
+    const a=previous[5],b=previous[6],lo=min(a,b),hi=max(a,b);
+    let x=0,speed=0,seconds=0;
+    const bands=Array.from({length:12},(_,i)=>{
+      const high=on<=off?i>=on&&i<off:i>=on||i<off,F=high?hi:lo;
+      x+=speed/4+F/128;speed+=F/16;
+      if(high)seconds+=.25;
+      return F;
+    });
+    return {bands,lo,hi,x,speed,seconds};
+  }
+  kit.studio.deliveryCam=deliveryCam;
   lab("stacked-block-friction","３拍の運搬",
-    "3 拍に必要な静止摩擦力の最大値 f* を上で予測し、毎秒の押す力を選ぼう。3 kg の板と 1 kg の荷物が滑らず 3 秒後に 7 m/s になり、予測も当たること。",
-    "加速度の上限は 0.4g。摩擦の上限を守りながら３秒間の力積をそろえる。",
-    [0,0,0,0,0],[["limit",265,22],["jet2"],["jet1"],["jet1"]],([t,v,slip,q,m,...pulses],u)=>{
+    "直前の滑らなかった 2 段の推力を使います。カムは時計回りに 3 秒で 1 周します。外周で高出力に、内周で低出力に切り替えます。静止から 3 秒後に 10.5 m の線を 7 m/s で通過させます。高出力の区間は開始点をまたげます。",
+    "一体で動く最大加速度は 0.4g です。力積で最終速度が決まり、加速の時機で 3 秒間の変位が変わります。",
+    [0,0,0,0,0],[["round"],["fast",447,159],["slow",323,141],["round"]],([t,v,slip,q,m,...pulses],u)=>{
+      if(u.final&&t===-1){
+        const on=v,off=slip,fired=q,{bands,lo,hi,x,speed,seconds}=deliveryCam(u.prior[1],on,off);
+        const center=where=>44+13*where,at=center(fired?x:0),target=center(10.5);
+        rail(83,16,250);cart(at,83,mint,44);crate(at-13,31,26,22,gold);
+        L(target,20,target,101,gold,1.7,true);
+        W(target,11,"10.5 m",gold,15);
+        L(44,95,220,95,dim,1.5);
+        for(let i=0;i<=13;i++)L(center(i),91,center(i),i%5?99:103,dim);
+        W(33,117,"N",ink,16);W(33,145,hi,gold,15);W(33,165,lo,blue,15);
+        for(const [i,f]of bands.entries()){
+          const h=5*f;
+          R(49+15*i,205-h,14,h,f===hi?gold:blue);
+        }
+        for(let i=0;i<=3;i++)W(49+60*i,219,i+" s",ink,14);
+        const point=(r,j)=>[369+r*sin(j*pi/6),114-r*cos(j*pi/6)];
+        C(369,114,90,bg,dim);C(369,114,50,bg,dim);
+        for(let i=0;i<12;i++){
+          const color=bands[i]===hi?gold:blue;
+          path(5,t=>point(69,i+t),color,12);
+          L(...point(43,i),...point(95,i),ink,i%4?1:2);
+        }
+        W(369,11,"0",ink,16);W(369,106,seconds+" s",gold,15);W(369,125,"↑ "+hi+" N",gold,14);
+        const slot=(x,y)=>((round(Math.atan2(x-369,114-y)*6/pi)%12)+12)%12;
+        for(const [i,radius,key,label]of [[on,90,"fast","外周で高出力に切替"],[off,50,"slow","内周で低出力に切替"]]){
+          const [x,y]=point(radius,i),up=key==="fast";
+          C(x,y,9,bg,up?gold:blue,3);
+          u.drag(key,label,x,y,(a,b)=>{
+            const j=slot(a,b);
+            return [-1,up?j:on,up?off:j,j===i?fired:0,0];
+          },i/4+" s");
+        }
+        u.btn("round","1 周させる",()=>[-1,on,off,1,0]);
+        u.legacy("limit","必要な摩擦力を予測",x=>[0,0,0,snap((x-145)/20,0,10)/2,0]);
+        for(const i of [0,1,2,3])u.legacy("jet"+i,"１秒押す "+(i+1)*4+" N",()=>[1,i+1,+(i===3),0,i+1,(i+1)*4],"tap");
+        return [!!fired&&speed===7&&x===10.5,"↑ "+on/4+" s · ↓ "+off/4+" s · "+(fired?"v = "+speed+" m/s · x = "+n(x,3)+" m":"Δt = "+seconds+" s"),
+          fired&&speed===7&&x!==10.5?"最終速度は合っています。遠すぎる場合は高出力の区間を遅らせ、近すぎる場合は早めます。高出力の時間は変えません。":"先に高い推力の区間が何目盛りあるかを見て、次に区間全体をずらします。力積が同じとき、加速が早い場合と遅い場合のどちらが遠くまで運べますか。"];
+      }
+      if(u.final)u.archive?.("3 拍に必要な静止摩擦力の最大値 f* を上で予測し、毎秒の押す力を選ぼう。3 kg の板と 1 kg の荷物が滑らず 3 秒後に 7 m/s になり、予測も当たること。","加速度の上限は 0.4g。摩擦の上限を守りながら３秒間の力積をそろえる。");
       rail(120);R(113,91,176,28,steel,blue);
       L(115,93,286,93,gold,2);
       for(let i=0;i<16;i++)L(120+i*10.5,95,117+i*10.5,99,dim,1);
@@ -1739,15 +2028,54 @@
         u.tap("jet"+i,"１秒押す "+f+" N",91+94*i,202,()=>t===3||slip?[1,f/4,+(f>15.68),q,f/4,f]:[t+1,v+f/4,+(f>15.68),q,max(m,f/4),...pulses,f])});
       W(82,22,"f* = "+q+" N",gold);
       L(145,22,345,22,dim);for(let j=0;j<=10;j++)L(145+20*j,17,145+20*j,27,dim);
-      u.drag("limit","必要な摩擦力を予測",145+40*q,22,x=>[0,0,0,snap((x-145)/20,0,10)/2,0]);
+      if(!u.final)u.legacy("limit","必要な摩擦力を予測",x=>[0,0,0,snap((x-145)/20,0,10)/2,0]);
+      u.drag(u.final?"limit":"forecast","必要な摩擦力を予測",145+40*q,22,x=>{
+        const next=snap((x-145)/20,0,10)/2;
+        return !u.final&&next===q?[t,v,slip,q,m,...pulses]:[0,0,0,next,0];
+      },q+" N");
       return [t===3&&v===7&&!slip&&q===m,"f* = "+q+" N · t = "+t+" s · v = "+(slip?"—":v)+" m/s · J = "+4*v+" N·s"+(slip?" · 滑り発生":"")+(t?" · "+pulses.join(" / ")+" N":""),slip?"滑った。次の拍で出発し直そう。":"必要な摩擦力は上の荷物の質量と共通の加速度の積。最大値を調べよう。予測を変えると最初に戻る。"];
     });
 
+  // The left cable supports a fraction of the weight proportional
+  // to the horizontal distance from the right support and vice versa.
+  function fixtureLoad(prev,h,offset,m){
+    const [a,b,p]=prev,W=40+20*m,H=W*(a+offset)*(b-offset)/((a+b)*h);
+    const V=d=>W*(d<0?b-offset:a+offset)/(a+b);
+    const limit=(40+20*p)*a*hypot(3,b)/(3*(a+b));
+    return {H,V,Lt:hypot(H,V(-1)),Rt:hypot(H,V(1)),limit};
+  }
+  kit.studio.fixtureLoad=fixtureLoad;
   lab("two-rope-equilibrium","照明をつり上げる",
-    "間隔 3 m の取付点を保ち、20 N の重りを外します。40 N のランプを上下させ、各取付点で内向きの水平な力を 15 N にしよう。許容差は 0.2 N です。力計は張力全体を示します。",
-    "左右の鉛直成分は各 20 N。水平成分は打ち消し合うので取り付け点は左右対称になる。",
-    [4,1,0],[["ballast"],["sag",240,139]],([a,b,m,h=3],u)=>{
+    "支点を固定し、20 N のおもりを外して 40 N の照明を動かします。左は耐力 20 N の細いロープ、右は前回の張力が上限です。各支点を内向きに引く力を 15 N にします。誤差は 0.2 N 以内です。",
+    "照明が静止すると両側の水平成分は打ち消し合います。照明を寄せた側の支点がより多くの重さを支えます。",
+    [4,1,0],[["ballast"],["lamp",267,121]],([a,b,m,h=3,offset],u)=>{
+      if(u.final&&offset!=null){
+        const x=240+36*offset,y=47+36*h;
+        const {H,Lt,Rt,limit,V}=fixtureLoad(u.prior[0],h,offset,m);
+        R(161,31,158,16,steel,dim);L(186,47,x,y,mint,2);L(294,47,x,y,gold,4);
+        C(186,47,5,mint);C(294,47,6,gold);
+        L(240,47,240,182,dim,1,true);
+        for(let i=-9;i<=9;i++)L(240+4.5*i,34,240+4.5*i,i%4?40:45,dim,1);
+        for(const d of [-1,1]){
+          const a=d<0?Lt:Rt,b=d<0?20:limit,col=d<0?mint:gold;
+          const X=d<0?34:446,M=d<0?80:400,Z=X-1.9*d*H;
+          W(M,28,n(a,2)+" N",a>b+1e-9?red:col);
+          R(M-43,46,86,8,steel);R(M-43,46,min(a/b,1)*86,8,a>b+1e-9?red:col);
+          L(X-28.5*d,68,X-28.5*d,91,ink,2);
+          A(X,80,Z,80,blue,2);A(Z,80,Z,80+1.9*V(d),dim,2);A(X,80,Z,80+1.9*V(d),col,2);
+        }
+        C(x,y,5,steel,dim);C(x,y+25,12,gold);
+        P([[x-7,y+7],[x+7,y+7],[x+29,y+28],[x-29,y+28]],gold,2,steel,true);
+        if(m)R(x-14,y+40,28,13,steel,blue);
+        W(80,197,"h = "+h+" m",ink);
+        W(400,185,m?"−20 N":"+20 N",blue);
+        u.tap("ballast","おもりを着脱",400,214,()=>[a,b,1-m,h,offset]);
+        u.legacy("sag","照明の上下",(_,p)=>[a,b,m,snap((p-67)/3.6,7,36)/10]);
+        u.drag("lamp","照明を移動",x,y+20,(p,q)=>[a,b,m,snap((q-67)/3.6,7,36)/10,snap((p-240)/4.5,-9,9)/8],offset+" / "+h+" m");
+        return [!m&&Lt<=20+1e-9&&Rt<=limit+1e-9&&near(H,15,.2),"H = "+n(H,2)+" N · Tₗ = "+n(Lt,2)+" N · Tᵣ = "+n(Rt,2)+" N","水平成分が同じでも、支える重さは異なります。まず強いロープの側に寄せ、それから高さを変えます。青い水平矢印が白線に届くと 15 N です。"];
+      }
       if(u.final){
+        u.archive?.("間隔 3 m の取付点を保ち、20 N の重りを外します。40 N のランプを上下させ、各取付点で内向きの水平な力を 15 N にしよう。許容差は 0.2 N です。力計は張力全体を示します。","左右の鉛直成分は各 20 N。水平成分は打ち消し合うので取り付け点は左右対称になる。");
         const y=47+36*h,total=40+20*m,T=total*hypot(h,a)/(2*h);
         R(43,34,394,16,steel,dim);
         L(43,40,437,40,bg,2);
@@ -2475,9 +2803,11 @@
     });
 
   lab("spring-series-parallel","二列の緩衝器",
-    "2 列を組み、まず 3 N で 2 cm 伸びることを記録しよう。組み方を保ったまま 6 N で板を 4 cm 下げ、左列が 2 N を支えるようにしよう。",
+    "左右の列は 30 cm 離れています。組み立てて 3 N で 2 cm の伸びを記録し、6 N で板が 4 cm 下がり左列が 2 N 支えるようにします。板の下のつり金具を動かし、ガイドが回転を抑えずに済む位置を探します。",
     "直列なら伸びを、並列なら支える力を足し合わせる。この模型の剛体棒は伸びない。",
-    [0,6,0],[["a"],["b"],["c"],["load",439,149],["calibrate"],["load",439,104]],([m,f,record],u)=>{
+    [0,6,0],[["a"],["b"],["c"],["force",439,149],["calibrate"],["force",439,104],["eye",230,213]],([m,f,record,eye],u)=>{
+      const mobile=eye!=null;
+      if(u.final&&!mobile)u.archive?.("2 列を組み、まず 3 N で 2 cm 伸びることを記録しよう。組み方を保ったまま 6 N で板を 4 cm 下げ、左列が 2 N を支えるようにしよう。");
       const l=(m&1)+(m>>1&1),r=(m>>2&1)+(m>>3&1),k=l*r?100/l+100/r:Infinity,h=100*f/k;
       rail(22,68,336);
       for(const x of [77,327]){
@@ -2485,7 +2815,7 @@
         R(x-6,160+4*h,12,17,steel,dim);
       }
       L(68,163,336,163,dim,1,true);
-      if(record)L(66,171,338,171,blue,1.6,true);
+      if(record)L(66,163+1200/k,338,163+1200/k,blue,1.6,true);
       R(68,163+4*h,268,11,steel,ink);
       for(let i=0;i<4;i++){
         // A rigid link retains its unloaded length. Only the springs in
@@ -2496,15 +2826,34 @@
         R(x-8,y-2,16,6,steel,dim);
         R(x-8,e-3,16,6,steel,dim);
         L(x+11,(y+e)/2,x+27,(y+e)/2,steel,1.8);
-        C(x,e,3,ink);u.tap("abcd"[i],["A","B","C","D"][i],x+39,(y+e)/2,()=>[m^1<<i,f,0]);
+        C(x,e,3,ink);u.tap("abcd"[i],["A","B","C","D"][i],x+39,(y+e)/2,()=>mobile?[m^1<<i,f,0,eye]:[m^1<<i,f,0]);
       }
-      A(202,174+4*h,202,228,gold);W(245,220,f+" N");
+      // The guides keep the plate level even off centre. An indicator
+      // measures the couple they must supply, not a fabricated slope.
+      const right=l*r?h/r:l?f:r?0:null,torque=right==null?null:.3*right-f*(eye??15)/100;
+      if(mobile){
+        const x=119+166*eye/30,y=174+4*h;
+        if(right!=null){
+          const a=1.28*torque/2.7;
+          path(20,t=>[202+42*sin(2.56*t-1.28),91-42*cos(2.56*t-1.28)],dim,2);
+          L(202,41,202,54,mint,2);A(202,91,202+37*sin(a),91-37*cos(a),near(torque,0)?mint:gold);
+          W(202,111,n(torque,3)+" N·m",ink,15);
+        }else W(202,85,"—",dim);
+        for(let i=0;i<=15;i++)L(119+166*i/15,y-10,119+166*i/15,i%5?y-6:y-1,dim);
+        C(x,y+3,6,"none",gold,2);L(x,y+8,x,y+17,gold,2);
+        R(x-13,y+12,26,13,steel,gold);W(439,32,f+" N",gold);
+        u.drag("eye","荷重のつり金具",x,y+16,p=>[m,f,record,snap((p-119)*30/166,0,30)],eye+" cm");
+      }else{A(202,174+4*h,202,228,gold);W(245,220,f+" N");}
       W(368,47,"Δx",dim);W(370,72,n(h)+" cm",mint,15);
       W(396,210,record?"✓ 3 N":"—",blue);
       for(let i=0;i<f;i++)R(375,166-9*i,26,8,steel,gold,1);
       L(439,59,439,179,dim);for(let j=1;j<=9;j++)L(432,194-j*15,446,194-j*15,dim);
-      u.drag("load","試験荷重",439,194-15*f,(_,y)=>[m,snap((194-y)/15,1,9),record]);
-      u.btn("calibrate","3 N での伸びを記録",f===3&&!record?()=>[m,f,1]:null);
+      const lift=(_,y)=>[m,snap((194-y)/15,1,9),record];
+      if(mobile)u.legacy("load","試験荷重",lift);
+      u.drag(mobile?"force":"load","試験荷重",439,194-15*f,mobile?(...args)=>[...lift(...args),eye]:lift,f+" N");
+      u.btn("calibrate","3 N での伸びを記録",f===3&&!record?()=>mobile?[m,f,1,eye]:[m,f,1]:null);
+      if(mobile)return [f===6&&record===1&&near(h,4)&&l===2&&near(torque,0),
+        "Δx = "+n(h)+" cm · "+(right==null?"Fₗ = —":"Fₗ = "+n(f-right)+" N · Fᵣ = "+n(right)+" N")+" · x = "+eye+" cm","ガイドが板を水平に保っていても、左右の支える力は同じとは限りません。左列を中心にモーメントを考え、力を多く受け持つ側へ金具を動かして針をゼロに戻します。"];
       return [f===6&&record===1&&near(h,4)&&l===2,f+" N · k = "+(k===Infinity?"∞":n(k))+" N/m · Δx = "+n(h)+" cm"+(l*r?" · Fₗ = "+n(h/l)+" N":""),"組み替えると記録は消える。両列の伸びは同じなので、小さな力を支える側を柔らかくしよう。右の目盛で荷重を変更できる。"];
     });
 
@@ -2713,11 +3062,39 @@
     });
 
   lab("pulley-system","ドックのロープ掛け",
-    "左下の固定端からロープを引き、右に向かって交互に滑車の外側を一筆で回そう。上の滑車から先端を下に垂らし、80 N 以下で 3 m 以内引いて 240 N の箱を 1 m 上げよう。",
+    "左下の固定端から右へ、上下の滑車の外側の溝に沿って一筆でロープを通し、上の滑車から端を垂らします。取っ手を下に引いて 240 N の箱を 1 m 上げます。力は 80 N 以下、引く長さは 3 m 以内です。",
     "下枠を引く部分だけを数える。各部分の張力は等しく、下枠が上がると同じ長さずつ短くなる。",
-    [],[["thread",67,69,101,35,135,69,135,145,169,179,203,145,203,69,237,35,271,69,271,146]],(s,u)=>{
+    [],[["reeve",67,69,101,35,135,69,135,145,169,179,203,145,203,69,237,35,271,69,271,146],["tail",271,164]],(s,u)=>{
       if(u.final){
-        const [n=0,end=0,...xy]=s,posts=[];
+        const fresh=s[0]===-1;
+        const [n=0,end=0,...xy]=fresh?s.slice(2):s,posts=[];
+        if(!fresh)u.archive?.("左下の固定端からロープを引き、右に向かって交互に滑車の外側を一筆で回そう。上の滑車から先端を下に垂らし、80 N 以下で 3 m 以内引いて 240 N の箱を 1 m 上げよう。");
+        if(fresh&&end){
+          const pulled=s[1]/10,force=240/n,locked=force>80,travel=locked?0:pulled;
+          const h=travel/n,rise=26*h,handle=67+68*n,grip=86+26*travel;
+          R(54,9,384,12,steel,dim);R(54,190-rise,384,12,steel,dim);
+          L(54,190,438,190,dim,1.4,true);
+          crate(193,202-rise,102,32,gold);R(218,204-rise,53,28,bg);
+          W(244,220-rise,"240 N",gold,16);
+          for(let i=0;i<n;i++){
+            const x=101+68*i,d=i%2?1:-1,y=d===1?145-rise:69;
+            L(x,y,x,i%2?190-rise:18,dim,4);disc(x,y,33,mint);
+            path(20,q=>[x-34*cos(pi*q),y+d*34*sin(pi*q)],gold,3);
+            const angle=-(i+1)*rise*d/34;
+            L(x,y,x+22*cos(angle),y+22*sin(angle),ink,2);
+            L(x-34,69,x-34,i?145-rise:190-rise,gold,3);
+          }
+          for(let i=0;i<=8;i++)L(handle+11,86+13*i,handle+(i%2?18:24),86+13*i,i>6?red:ink,1.5);
+          L(handle,69,handle,grip,gold,3);
+          R(handle-13,grip-7,26,14,locked||travel>3?red:gold,ink);
+          R(16,15,26,139,steel,dim);C(29,32,7,locked?red:mint);W(28,65,n,ink,18);
+          L(44,190,44,138,dim);for(let j=0;j<3;j++)L(33,190-j*26,55,190-j*26,ink);
+          L(34,190-rise,61,190-rise,gold,3);
+          u.drag("tail","自由端を下に引く",handle,grip,(_,y)=>locked?s:[-1,snap((y-86)/2.6,0,40),n,end],travel+" m");
+          u.btn("reset","ロープを掛け直す",()=>[-1,0,0,0]);
+          return [!locked&&travel<=3&&near(h,1),"F = "+force+" N · L = "+travel+" m · h = "+Math.round(h*1000)/1000+" m",
+            locked?"80 N を超え、ブレーキが掛かりました。支えるロープの本数を増やします。":travel>3?"引いた長さが 3 m を超えました。支える本数が多すぎるのか、引き過ぎなのかを見分けます。":"上下の枠をつなぐ部分だけを数えます。下枠が 1 m 上がると、それぞれどれだけ短くなりますか。取っ手を引けないときはロープを掛け直せます。"];
+        }
         R(54,9,384,12,steel,dim);R(54,190,384,12,steel,dim);
         for(const x of [60,430])R(x-3,22,6,167,steel,dim,1);
         crate(193,202,102,32,gold);R(218,204,53,28,bg);
@@ -2730,7 +3107,7 @@
         const saved=[[67,171]];for(let i=0;i<xy.length;i+=2)saved.push([xy[i],xy[i+1]]);
         if(xy.length)P(saved,end?mint:red,3);
         L(67,190,67,171,ink,4);W(243,222,"240 N",gold);
-        u.trace("thread","滑車の溝に通す",67,171,points=>{
+        const trace=points=>{
           let hit=0;
           for(let j=1;j<points.length&&hit<posts.length;j++){
             const [x,y]=points[j-1],[a,b]=points[j],parts=max(1,Math.ceil(hypot(a-x,b-y)/6));
@@ -2742,8 +3119,12 @@
           const count=Math.floor(hit/3),[x,y]=points.at(-1);
           const free=count%2===1&&abs(x-(67+68*count))<=28&&y>=125;
           return [count,+free,...points.slice(1).flat().map((v,i)=>trim(v,2,i%2?238:478))];
-        });
-        return [n===3&&!!end,"N = "+n+(end?" · F = "+240/n+" N · "+n+" m":""),
+        };
+        if(fresh){
+          u.trace("reeve","滑車の溝に通す",67,171,p=>{const path=trace(p);return [-1,0,...(path[1]?path.slice(0,2):path)]});
+          u.legacyTrace("thread","滑車の溝に通す",67,171,trace);
+        }else u.trace("thread","滑車の溝に通す",67,171,trace);
+        return [!fresh&&n===3&&!!end,"N = "+n+(end?" · F = "+240/n+" N · "+n+" m":""),
           end?"力の倍率とロープを引く距離を比べよう。":"左下から上へ、最初の滑車の左、上、右を通る。次は下側を回ろう。"];
       }
       const k=s.length,t=s[k-1],j=k-1,end=k>=3&&t===0;
@@ -2844,7 +3225,8 @@
   lab("truss-bridge","高さ制限のある三角橋",
     "支間 10 m の橋に水平材を戻した。頂点に下向き 6 kN、風で水平に 1.5 kN がかかる。頂点を動かし、左右から風を当てよう。両方の試験で鉛直反力を左 3 kN、右 4.2 kN 以下、水平材の張力を 4.8 kN 以下に保とう。",
     "頂点を高くすると水平材の張力は減るが、風の力の腕は長くなる。左端の水平位置は固定、右端は水平に動けるので、風が逆になると両端の鉛直反力も変わる。",
-    [1,3,0],[["west"],["joint",278,79],["east"]],([h,d,k,load=5,wind=0,seen=0],u)=>{
+    [1,3,0,0,0],[["west"],["joint",278,79],["east"]],(state,u)=>{
+      const [h,d,k,load=5,wind=0,seen=0]=state;
       for(const x of [13,392]){
         const b=u.final?x:x===13?240-38*d-37:240+38*d-38;
         R(b,196,75,26,steel,dim);
@@ -2907,6 +3289,46 @@
       }
       const f=3*hypot(h,d)/h,x=240+38*d,y=195-38*h;
 
+      const mobile=state.length>3;
+      if(mobile){
+        // J is the inward force at EACH support. The removable bar
+        // can carry tension or compression until its pin comes free.
+        const H=3*d/h,J=load,T=H-J,free=near(T,0);
+        const point=t=>[79+39*sin((t-7.5)*.29),69-39*cos((t-7.5)*.29)];
+        C(79,69,44,steel,dim);
+        for(let j=0;j<=15;j++)C(...point(j),j%5?1.7:3,dim);
+        L(79,69,...point(J),gold,3);W(79,69,J+"",ink,18);W(79,104,"kN",gold,14);
+        u.drag("jack","橋台ジャッキ",...point(J),(p,q)=>{
+          const j=snap(Math.atan2(p-79,69-q)/.145+15,0,30)/2;
+          return j===J?state:[h,d,0,j,0];
+        },J+" kN");
+        for(const side of [-1,1]){
+          const a=240+side*38*d;
+          A(a,173,a+side*H*2.3,173,gold,2.5);
+          A(a,212,a-side*J*2.3,212,mint,2.5);
+        }
+        if(!k)L(480-x,195,x,195,free?mint:T>0?blue:red,5);
+        else L(480-x,195,x,195,dim,1.5,true);
+        R(221,186,38,18,steel,wind||!free?red:mint,2);
+        if(!k)L(240,184,240,206,free?mint:ink,4);
+        W(240,224,"T = "+n(T,2)+" kN",free?mint:T>0?blue:red,16);
+        W(390,62,2*d+" × "+h+" m",ink);
+        W(390,84,wind?"固着":k?"取外し済み":"",wind?red:mint);
+        P([[480-x,195],[240,y],[x,195]],h===3?mint:blue,6);
+        A(240,17,240,y-16,gold);W(291,30,"6 kN",gold);
+        u.tap("pin","つなぎ材のピンを抜き差し",240,195,()=>[h,d,k?0:+free,J, +(!k&&!free)]);
+        u.legacy("tie","下弦材を着脱",()=>[h,d,1-k],"tap");
+        u.drag("peak","頂点",240,y,(_,b)=>{
+          const v=snap((195-b)/38,1,3);
+          return v===h?state:[v,d,0,J,0];
+        },h+" m");
+        u.drag("span","支間",x,195,a=>{
+          const v=snap((a-240)/38,2,5);
+          return v===d?state:[h,v,0,J,0];
+        },2*d+" m");
+        return [false,2*d+" × "+h+" m · F = "+n(f)+" kN · J = "+J+" kN · T = "+n(T,2)+" kN","斜材は橋台を外に押します。ジャッキが弱いとつなぎ材に引張力、強いと圧縮力がかかります。力を抜いてからピンを外します。橋の形を変えるとピンが戻ります。"];
+      }
+      u.archive?.("支間を 10 m に広げて水平材を外し、固定した両橋台で横向きの力を受ける。各斜材の軸方向の圧縮力を最小にして、各橋台にかかる水平力を読もう。",null,"底辺の中央で下弦材を切り替えよう。スパンを固定し、頂点を上げると圧縮力と水平力はどうなる？");
       if(k){
         A(480-x,195,445-x,195,gold);A(x,195,x+35,195,gold);
         L(480-x,195,x,195,dim,1,true);
@@ -3005,7 +3427,7 @@
   lab("collision","ストロボ写真で見る衝突",
     "先ほど測った反発係数を使います。台車 A は 1 kg、B は 2 kg で、衝突前の速度はそれぞれ +5、−1 m/s です。右向きを正として、2 本の予測目盛りの矢印を衝突後の速度に合わせ、実際に衝突させて確かめます。",
     "反発係数は遠ざかる速さを近づく速さで割った値です。台車が変われば近づく速さも変わります。各車の速度にそれぞれの質量を掛けて、運動量の合計を確かめます。",
-    [0,0,4],[["guessA",205,121],["guessB",310,186],["test"]],([f,a,b],u)=>{
+    [0,0,4,2],[["guessA",170,121],["guessB",328,186],["test"]],([f,a,b,material=2],u)=>{
       if(u.final){
         const [,pa,pb]=u.prior[0],e=(pb-pa)/4,spread=b-a,P=a+2*b;
         const diff=near(spread,6*e),momentum=near(P,3),match=diff&&momentum;
@@ -3016,10 +3438,11 @@
           const c=i?blue:mint,V=f?actual[i]:i?-1:5;
           cart(x,72,c,59);
           for(let j=0;j<=i;j++)R(x-19,36-10*j,38,9,steel,c,1);
-          W(i?440:60,45,(i+1)+" kg",c);
+          W(i?439:41,15,(i+1)+" kg",c);
           const start=x+31*Math.sign(V);
+          if(i)R(x-36,48,6,14,[gold,red,blue,violet][u.prior[0][3]??2]);
           A(start,47,start+14*V,47,gold,3);
-          W(x,15,f?(i?"B":"A"):signed(V)+" m/s",gold,15);
+          W(x,f?85:15,f?(i?"B":"A"):signed(V)+" m/s",gold,15);
           const y=121+65*i,v=i?b:a,X=240+35*v;
           R(54,y-19,372,38,steel,dim,3);
           for(let j=-10;j<=10;j++)L(240+17.5*j,y+6,240+17.5*j,y+(j%2?10:15),dim,1.3);
@@ -3028,7 +3451,7 @@
           u.drag(i?"guessB":"guessA",i?"B の衝突後の速度":"A の衝突後の速度",X,y,x=>{
             const s=snap((x-240)/17.5,-10,10)/2;
             return i?[0,a,s]:[0,s,b];
-          });
+          },signed(v)+" m/s");
         }
         for(let j=-4;j<=4;j+=2)W(240+35*j,223,signed(j),dim,14);
         W(437,223,"m/s",dim,14);W(238,17,"e = "+n(e),ink);
@@ -3058,16 +3481,21 @@
       }
       // Both photo strips start at the centre of their own cart at contact.
       // They measure displacements, not the separation of the two bumpers.
+      const grade=material/4,dA=2*(1-grade),dB=2*(1+grade);
+      const xa=f?180+40*dA:91,xb=f?238+40*dB:241;
       rail(75,22,452);
-      for(const [i,x] of [f?228:91,f?385:241].entries()){
+      for(const [i,x] of [xa,xb].entries()){
         cart(x,75,i?blue:mint);
         W(x,24,"1 kg",ink,14);
-        if(f||!i)A(x+27,55,x+27+(f?i?36:12:96),55,gold);
+        if(f||!i)A(x+27,55,x+27+(f?12*(i?dB:dA):96),55,gold);
       }
+      const pad=[gold,red,blue,violet][material];
+      R(xb-34,47,7,20,pad);W(f?xb-54:357,25,["","Ⅰ","Ⅱ","Ⅲ"][material],pad,16);
+      u.tap("pad","緩衝材を交換",xb-31,55,()=>[0,0,4,material%3+1]);
       if(!f){
         R(23,40,9,36,steel,dim,1);S(32,56,63,56,4,7,gold);
         W(190,27,"8 m/s",gold,14);
-        u.tap("fire","台車 A を放す",45,56,()=>[1,a,b]);
+        u.tap("fire","台車 A を放す",45,56,()=>[1,a,b,material]);
       }
       W(381,99,"Δt = 0.25 s",dim,14);
       for(let j=0;j<2;j++){
@@ -3077,25 +3505,27 @@
         for(let i=0;i<=16;i++)L(94+18*i,y+8,94+18*i,y+(i%4?11:15),dim,1);
         if(f){
           for(let i=0;i<3;i++){
-            const x=94+36*i*(j?3:1);
+            const x=94+36*i*(j?dB:dA);
             C(x,y,7,bg,c,1.8);C(x,y,3,c);
           }
           const X=94+72*reading;
           L(94,y-12,X,y-12,gold,2);L(X,y-15,X,y+15,gold,2);
           u.drag(j?"jawB":"jawA",j?"B の変位を測る":"A の変位を測る",X,y,x=>{
             const d=snap((x-94)/18,0,16)/4;
-            return j?[1,a,d]:[1,d,b];
-          });
+            return j?[1,a,d,material]:[1,d,b,material];
+          },reading+" m");
         }
       }
       for(let i=0;i<=4;i++)W(94+72*i,218,i+" m",dim,14);
-      return [false,f?"Δx = "+a+" / "+b+" m · Δxᵣ = "+n(b-a)+" m · e = "+(b>=a?n((b-a)/4,4):"×"):"A / B = +8 / 0 m/s","2 枚の写真の原点は、どちらも衝突した瞬間の各台車の中心です。"];
+      return [false,f?"Δx = "+a+" / "+b+" m · Δxᵣ = "+n(b-a)+" m · e* = "+(b>=a?n((b-a)/4,4):"×"):"A / B = +8 / 0 m/s","2 枚の写真の原点は、どちらも衝突した瞬間の各台車の中心です。"];
     });
 
   lab("momentum-cons","ブレーキのない操車場",
     "いったん停止し、上の荷箱を隣の車両に移そう。外力で２両を再び +3、−2 m/s まで加速する。連結で失う運動エネルギーを下の目盛りで予測し、衝突を試そう。",
     "発車し直すと、全運動量は前回の 5 t·m/s からゼロに変わる。それぞれの衝突の前後では運動量が保存される。運動エネルギーは初回が 17.5 から 2.5 kJ、今回は 15 から 0 kJ に減り、損失はどちらも 15 kJ だ。",
-    [1,1,0,-.4],[["transfer",373,129],["absorb",235,222],["join"]],([a,b,k,w],u)=>{
+    [1,1,0,-.4],[["transfer",373,129],["absorb",235,222],["join"]],([a,b,k,w,...slot],u)=>{
+      const carrier=slot.length===3;
+      const arrange=carrier?slot:[0,1,2].map(i=>i<a-1?-1:i<a+b-2?1:0);
       const {p,v,before,after,loss}=coupling(a,b);
       const ref=u.prior[0],swapped=ref&&a===ref[1]&&b===ref[0];
       const predict=u.final?w+" kJ":w+" m/s";
@@ -3110,11 +3540,11 @@
         if(k)L(235,164,245,164,mint,5);
         if(!k){
           A(x,64,x+(i?-54:81),64,c);
-          W(x,30,(i?"−2":"+3")+" m/s",c);
+          W(u.final?x:i?416:64,30,(i?"−2":"+3")+" m/s",c);
           W(x+(i?59:-59),100,m+" t",c,16);
         }
-        if(!u.final)u.tap(i?"east":"west",i?"右の車両":"左の車両",x,128,
-          ()=>i?[a,a+b===5?1:b+1,0,w]:[a+b===5?1:a+1,b,0,w]);
+        if(!u.final)u.legacy(i?"east":"west",i?"右の車両":"左の車両",
+          ()=>i?[a,a+b===5?1:b+1,0,w]:[a+b===5?1:a+1,b,0,w],"tap");
       });
       if(k){
         W(240,26,"K = "+n(before)+" → "+n(after)+" kJ",ink,17);
@@ -3125,18 +3555,43 @@
         const old=coupling(ref[0],ref[1]);
         W(240,26,n(old.before)+" → "+n(old.after)+" kJ",dim,14);
         W(240,69,"K = "+n(before)+" kJ",ink,15);
-      }else W(240,30,(a+b-2)+" / 3",ink);
+      }else{
+        // The three independent crates are interchangeable. Leaving a
+        // crate on the gantry does not silently add it to the train.
+        L(131,9,349,9,dim,4);
+        for(const [i,d]of arrange.entries()){
+          const position=arrange.slice(0,i).filter(k=>d===k).length;
+          const x=d?240+138*d:164+76*i,y=d?145-24*position:30;
+          if(!d){L(x,9,x,20,dim);crate(x-27,y-11,54,22,gold)}
+          u.drag("crate"+i,["荷物 1","荷物 2","荷物 3"][i],x,y,p=>{
+            const place=p<156?-1:p>324?1:0;
+            if(place===d)return [a,b,0,w,...slot];
+            const next=arrange.map((j,n)=>i===n?place:j);
+            return [1+next.filter(d=>d===-1).length,1+next.filter(d=>d===1).length,0,w,...next];
+          },"1 t");
+        }
+        W(240,61,(a+b-2)+" / 3",ink,15);
+        // A pair of signed bars uses one common momentum scale.
+        const q=3*a,r=2*b;
+        L(240,91,240,155,dim,1.5);
+        A(240,107,240+7*q,107,blue,4);A(240,135,240-7*r,135,gold,4);
+        W(212,107,"+"+q,blue,15);W(268,135,"−"+r,gold,15);
+        W(240,86,"t·m/s",dim,14);
+      }
       if(u.final){
         const left=a===3,pin=k?(left?197:283):(left?102:378);
         u.drag("transfer","荷物を 1 箱もう一台へ",pin,121,x=>(left?x>270:x<210)?[b,a,0,w]:[a,b,k,w]);
         u.drag("absorb","失う運動エネルギーの予測",75+16*(w-5),222,x=>{
           const guess=5+snap((x-75)/8,0,40)/2;
           return [a,b,guess===w?k:0,guess];
-        });
-      }else u.drag("velocity","連結後の速度を予測",235+80*w,222,x=>{
+        },w+" kJ");
+      }else{
+        if(k)u.btn("unload","積み込みに戻る",()=>[1,1,0,w]);
+        u.drag("velocity","連結後の速度を予測",235+80*w,222,x=>{
         const guess=snap((x-235)/16,-10,10)/5;
-        return [a,b,guess===w?k:0,guess];
-      });
+        return [a,b,guess===w?k:0,guess,...slot];
+      },w+" m/s");
+      }
       L(75,222,395,222,dim);
       for(let j=0;j<=20;j++)L(75+16*j,217,75+16*j,227,dim);
       W(43,221,u.final?"5":"−2",dim,14);
@@ -3340,11 +3795,30 @@
       return [hypot(X-316.2,Y-57.6)<8&&hypot(p-255.8,q-200.4)<8,"b / 2r = "+n(b)+" · v₁ = "+n(v*abs(b))+" · v₂ = "+n(v*a)+" m/s","まずエネルギー保存から入射の速さを求め、手球をずらす側を選ぼう。"];
     });
 
+  function bayDrift(tick,order){
+    // Every projectile has a prescribed GROUND momentum. Between
+    // ejections, divide the remaining momentum by the remaining mass.
+    const t=[0],x=[0];let p=0;
+    for(const [i,j]of order.slice(0,3).entries()){
+      p-=[-3,5,-4,2][j];
+      const dt=i===1?tick/8:1;
+      t.push(t[i]+dt);x.push(x[i]+dt*p/(4-i));
+    }
+    // Retain one vertical scale for the chosen order, including both
+    // extremes of the time slider, so a longer wait preserves slopes.
+    const rate=t.length>2?(x[2]-x[1])/(tick/8):0;
+    const extent=x.flatMap((v,i)=>i<2?[v]:[v+(.5-tick/8)*rate,v+(4-tick/8)*rate]);
+    const scale=21/max(1,...extent.map(abs));
+    return {t,x,plot:t.map((v,i)=>[45+58*v,205-scale*x[i]])};
+  }
+  kit.studio.bayDrift=bayDrift;
   lab("recoil","宇宙船の荷降ろし",
-    "ハッチから出発し、四つの荷物を順に通る経路を描こう。各荷物は表示の対地運動量で放出する。宇宙船と残りの荷物の運動量の大きさは常に 3 N·s 以内で、最後は静止させる。",
-    "射出するたび残った系の運動量は逆向きに変化する。順番によって途中の最大値が変わる。",
-    [0,0,0],[["order",104,78,316,78,206,146,400,146]],([m,p,h,...order],u)=>{
-      for(let j=-3;j<=3;j++)L(240+20*j,192,240+20*j,213,j?steel:ink,1.5);
+    "空の船と荷物は各 1 kg。ハッチから 4 個を線で結び、表示された地上基準の運動量で放出します。間隔は 1 秒で、2 個目と 3 個目の間だけ調整できます。常に運動量を ±3 N·s 以内に保ち、原点から 5 cm 以内で静止させます。",
+    "反動による運動量は荷物の運動量と逆向きです。放出順で各区間の速度が決まり、待ち時間で変位が変わります。最後に静止しても原点に戻るとは限りません。",
+    [0,0,0],[["dispatch",104,78,316,78,206,146,400,146],["pause",255,208]],(state,u)=>{
+      const fresh=u.final&&state[0]===-1,[m,p,h,...order]=fresh?state.slice(2):state;
+      const limit=u.final?3:4;
+      if(!fresh)for(let j=-limit;j<=limit;j++)L(240+20*j,192,240+20*j,213,j?steel:ink,1.5);
       if(u.final){
         const sites=[[104,78],[316,78],[206,146],[400,146]],load=[-3,5,-4,2];
         R(20,16,440,159,"#173551",dim,30);
@@ -3362,8 +3836,7 @@
           W(x,y,pos<0?"~":pos+1,ink);
           W(x,y-35,load[i]+" N·s",load[i]>0?mint:gold,15);
         });
-        L(180,205,300,205,mint,7);A(240,205,240+20*p,205,h>3?red:ink);
-        u.trace("order","放出順を描く",55,144,points=>{
+        const plan=points=>{
           const route=[];let p=0,peak=0;
           for(let j=1;j<points.length;j++){
             const [x,y]=points[j-1],[a,b]=points[j],r=a-x,s=b-y;
@@ -3377,7 +3850,29 @@
             for(const [i] of hits){route.push(i);p-=load[i];peak=max(peak,abs(p))}
           }
           return [route.length,p,peak,...route];
-        });
+        };
+        if(fresh){
+          const tick=state[1],{x,plot}=bayDrift(tick,order);
+          u.trace("dispatch","放出順を線で結ぶ",55,144,p=>[-1,tick,...plan(p)]);
+          u.legacyTrace("order","放出順を描く",55,144,plan);
+          const time=1+tick/8,X=45+58*time;
+          L(45,205,393,205,dim);L(45,179,45,229,dim);
+          for(let j=0;j<=6;j++)L(45+58*j,200,45+58*j,210,dim);
+          W(20,205,"x",ink);W(406,211,"t",dim,14);
+          if(m){
+            P(plot,h>3?red:mint,2.5);
+            for(const [x,y]of plot.slice(1))C(x,y,3.6,bg,h>3?red:mint,1.3);
+          }
+          L(X,178,X,228,gold,2.1);C(X,208,6,bg,gold,2);
+          W(439,187,tick/8+" s",gold,14);
+          W(439,226,n(x.at(-1),3)+" m",abs(x.at(-1))>.05?gold:mint,14);
+          u.drag("pause","3 個目の放出時刻",X,208,x=>[-1,snap((x-103)*8/58,4,32),m,p,h,...order],tick/8+" s");
+          return [m===4&&p===0&&h<=3&&abs(x.at(-1))<=.05,m+"/4 · p = "+p+" N·s · max = "+h+" N·s · Δt = "+tick/8+" s · Δx = "+n(x.at(-1),3)+" m",
+            h>3?"どの荷物で上限を超えたか確認します。待ち時間を変えても反動の運動量は変わりません。":"反動の運動量をそのときの残りの質量で割ると漂う速度になります。下のグラフの傾きを見ます。ほかの 2 区間の変位を打ち消すには、2 個目の放出後に何秒間戻りますか。"];
+        }
+        u.archive?.("ハッチから出発し、四つの荷物を順に通る経路を描こう。各荷物は表示の対地運動量で放出する。宇宙船と残りの荷物の運動量の大きさは常に 3 N·s 以内で、最後は静止させる。","射出するたび残った系の運動量は逆向きに変化する。順番によって途中の最大値が変わる。");
+        L(180,205,300,205,mint,7);A(240,205,240+20*p,205,h>3?red:ink);
+        u.trace("order","放出順を描く",55,144,plan);
         return [m===4&&p===0&&h<=3,m+"/4 · p = "+p+" N·s · max = "+h+" N·s · "+order.map(i=>load[i]).join(" → "),
           "どの放出で緑の範囲を超えるか見よう。ハッチから描き直し、後で出す荷物をよけて通れる。"];
       }
@@ -3395,15 +3890,17 @@
         else R(x-28,96,56,50,bg,dim);
         u.tap("abcd"[i],z+" N·s",x,121,()=>m&1<<i?[m,p,h]:[m|1<<i,p-z,max(h,abs(p-z))]);
       });
-      L(180,201,300,201,mint,6);A(240,201,240+20*p,201,h>3?red:ink);
+      L(160,201,320,201,mint,6);A(240,201,240+20*p,201,h>4?red:ink);
       u.btn("again","全て戻す",()=>[0,0,0]);
       return [m===15&&p===0&&h<=3,"p = "+p+" N·s · max = "+h+" N·s","緑が許容範囲だ。大きな運動量の荷物の前に逆向きの荷物を放そう。"];
     });
 
   lab("ballistic-pendulum","二つの速度計",
-    "入射速度は 198 m/s、おもりは 990 g。粘土を一つ選び、衝突してくっついた後 20 cm 上がるようにしよう。高さの許容差は 0.5 cm。衝突直後の予想速度も 0.025 m/s 以内に設定しよう。",
+    "粘土が 198 m/s で振り子に当たります。粘土を選んで振り子の質量を調整し、一体になってから先ほどの旗の 2 倍の高さまで上げます。高さの誤差は 0.5 cm 以内。衝突直後の速度ゲートも誤差 0.025 m/s 以内に設定します。",
     "短い衝突では水平運動量がほぼ保存されるが、付着で運動エネルギーは減る。その後の上昇で残った運動エネルギーが位置エネルギーに変わる。",
-    [1,8,0],[["clay2"],["gate",135,111],["impact"]],([v,h,f,m=0],u)=>{
+    [1,8,0],[["clay3"],["ballast",276,214],["match",167,111],["impact"]],([v,h,f,m=0,mass],u)=>{
+      const fresh=u.final&&mass!=null;
+      if(u.final&&!fresh)u.archive?.("入射速度は 198 m/s、おもりは 990 g。粘土を一つ選び、衝突してくっついた後 20 cm 上がるようにしよう。高さの許容差は 0.5 cm。衝突直後の予想速度も 0.025 m/s 以内に設定しよう。");
       R(227,14,212,10,steel,dim);
       L(434,24,434,203,steel,6);L(414,203,452,203,dim,4);
       R(243,22,16,16,steel,dim);
@@ -3415,9 +3912,14 @@
       R(55,107,160,9,bg,dim,2);
       for(let j=0;j<=16;j++)L(55+j*10,116,55+j*10,j%4?121:126,dim,1);
       marks(55,215,130,4,i=>i);
-      u.drag("gate","速度計",55+40*v,111,x=>[snap((x-55)/4,0,40)/10,h,0,...(u.final?[m]:[])]);
+      const gate=x=>[snap((x-55)/4,0,40)/10,h,0,...(u.final?[m]:[])];
+      if(fresh&&h===20)u.legacy("gate","速度計",gate);
+      u.drag(fresh?"match":"gate","速度計",55+40*v,111,x=>{
+        const s=gate(x);
+        return fresh?[s[0],h,s[0]===v?f:0,m,mass]:s;
+      },v+" m/s");
       if(u.final){
-        const speed=198*m/(990+m),height=100*speed**2/(2*g),y=183-2.4*height;
+        const speed=198*m/((mass??990)+m),height=100*speed**2/(2*g),y=183-2.4*height;
         path(35,t=>[251+150*sin(t*1.51),33+150*cos(t*1.51)],dim);
         const Y=f?y:183,X=251+sqrt(max(0,150**2-(Y-33)**2));
         L(251,33,X,Y,blue);C(251,33,6,ink);C(X,Y,17,gold);
@@ -3433,16 +3935,30 @@
           if(!f)A(210,183,232,183,red,2);
         }
         if(f)L(251,33,251,183,dim,1,true);
-        L(261,135,429,135,mint,2,true);W(416,156,"20 cm",mint);
+        const goal=183-2.4*h;
+        L(261,goal,429,goal,mint,2,true);W(336,45,h+" cm",mint);
+        if(fresh){
+          // Slide equal 10 g weights into the bob. All mass is
+          // modelled at its centre, so the pendulum length is unchanged.
+          const grip=261+(mass-810)/2;
+          L(261,214,421,214,dim,3);
+          for(let i=0;i<=32;i++)L(261+5*i,208,261+5*i,i%4?214:219,dim,1.4);
+          L(261,214,grip,214,gold,6);R(grip-6,204,12,20,steel,gold);
+          W(332,190,mass+" g",gold,16);
+          u.drag("ballast","振り子のおもり",grip,214,x=>{
+            const M=810+10*snap((x-261)/5,0,32);
+            return [v,h,M===mass?f:0,m,M];
+          },mass+" g");
+        }
         [6,8,10,12,14].forEach((q,i)=>{
           const x=37+44*i;
           C(x,43,13+q/4,q===m?"#664323":steel,q===m?gold:dim);
           W(x,75,q+" g",q===m?gold:ink,14);
-          u.tap("clay"+i,q+" g",x,43,()=>[v,h,0,q]);
+          u.tap("clay"+i,q+" g",x,43,()=>fresh?[v,h,0,q,mass]:[v,h,0,q]);
         });
-        u.btn("impact","粘土を衝突させる",m&&!f?()=>[v,h,1,m]:null);
-        return [!!f&&near(v,speed,.025)&&near(height,20,.5),"m = "+m+" g · v* = "+v+" m/s"+(f?" · v = "+n(speed)+" m/s · h = "+n(height)+" cm":""),
-          "20 cm から最下点での速さを求めよう。衝突後は粘土も振り子の質量に含めよう。"];
+        u.btn("impact","粘土を衝突させる",m&&!f?()=>fresh?[v,h,1,m,mass]:[v,h,1,m]:null);
+        return [!!f&&near(v,speed,.025)&&near(height,h,.5),(fresh?"M = "+mass+" g · ":"")+"m = "+m+" g · v* = "+v+" m/s"+(f?" · v = "+n(speed)+" m/s · h = "+n(height)+" cm":""),
+          fresh?"高さが 2 倍になると最下点での速さは何倍ですか。まず速度ゲートで予測し、衝突後は粘土と振り子が一緒に動くことを考えます。振り子が重いほど一体になった速さは小さくなります。":"20 cm から最下点での速さを求めよう。衝突後は粘土も振り子の質量に含めよう。"];
       }
       const speed=sqrt(2*g*h/100),accurate=near(v,speed,.025),y=183-3.5*h;
       const x=251+sqrt(max(0,150**2-(y-33)**2));
@@ -3731,11 +4247,65 @@
       return [false,"m = "+m+" t"+ledger,"同じ噴射の順番を変え、速い排気がいつ最も効くか調べよう。"];
     });
 
+  // Constant thrust on stage II. A higher exhaust velocity lowers
+  // the required mass flow. A depleted tank contributes no thrust.
+  function launchWindow(a,nozzle){
+    // The pin schedules separation, not depletion. Carrying
+    // the dry stage after burnout costs time but adds no impulse.
+    const t=round(10*a),burn=min(t,40),idle=t-burn;
+    const rate=.1/nozzle,coast=max(0,74-t-2/rate);
+    const left=n(max(0,2-(74-t)*rate),2);
+    const first=2*Math.log(10/(10-burn/10)),second=nozzle*Math.log(4/(2+left));
+    return {t,burn,idle,rate,left,coast,first,second,total:first+second};
+  }
+  kit.studio.launchWindow=launchWindow;
   lab("multistage-rocket","空のタンクにも質量がある",
-    "積載物は 1 t、各段の乾燥質量は順に 2 t、1 t、燃料は 4 t、2 t です。第 1 段の分離前消費量と第 2 段の停止時残量を調整し、試験飛行で速度増分を 2.13 ± 0.02 km/s にして第 2 段に 0.30 t 以上残してください。",
+    "試験飛行は74秒です。第1段は毎秒0.10 tを消費し、燃料切れの後も惰性で進んでから分離できます。分離と同時に第2段に点火します。ノズルでエンジンを選び、時間軸で分離時刻を決めます。速度増分は2.13 ± 0.02 km/s、第2段の残量は0.30 t以上です。",
     "切り離しそのものでは速度は変わらないが、次に加速する質量が減る。早過ぎる切り離しでは未使用の推進剤を捨ててしまう。",
-    [4,2,0,0],[["separateAt",405,69],["reserve",133,159],["mission"]],([a,b,k,v],u)=>{
+    [4,2,0,0],[["engine"],["pin",213,182],["run"]],([a,b,k,v,nozzle],u)=>{
+      if(u.final&&nozzle!=null){
+        const {t,burn,idle,rate,left,first,second,total,coast}=launchWindow(a,nozzle);
+        const X=s=>47+5.2*s,stop=X(t),done=X(74-coast),unused=n(4-burn/10);
+        W(108,22,"I · 残 "+unused+" t",gold,16);W(342,22,"II · 残 "+left+" t",mint,16);
+        const shift=k?16:0,Y=84+shift;
+        P([[47,Y-10],[21,Y-22],[21,Y+22],[47,Y+10]],dim,2,steel,true);
+        R(47,Y-28,156,56,steel,gold,6);R(54,Y-19,36*(k?unused:4),38,gold);
+        L(54+36*unused,Y-22,54+36*unused,Y+22,ink,2);
+        for(let i=0;i<=4;i++)L(54+36*i,Y+12,54+36*i,Y+22,ink);
+        const r=nozzle===2?17:27;
+        P([[272,75],[226,84-r],[226,84+r],[272,93]],gold,2,steel,true);
+        R(267,59,115,50,steel,mint,6);R(377-53*(k?left:2),65,53*(k?left:2),38,mint);
+        L(377-53*left,62,377-53*left,106,ink,2);
+        P([[383,60],[449,84],[383,108]],blue,2,steel,true);
+        W(112,46,"vₑ = 2 km/s",ink,14);W(332,44,"vₑ = "+nozzle+" km/s",ink,14);
+        W(107,149,"0.10 t/s",gold,16);W(342,149,rate+" t/s",mint,16);
+        L(X(0),182,X(74),182,steel,8);L(X(0),182,X(burn),182,gold,7);
+        L(stop,182,done,182,mint,7);
+        for(const i of [0,20,40,60,74]){
+          L(X(i),177,X(i),192,ink);W(X(i),211,i+" s",dim,14);
+        }
+        for(let j=0;j<=74;j++)L(X(j),164,X(j),j%5?168:173,dim,1);
+        R(stop-5,167,10,29,steel,gold);
+        u.drag("pin","第 1 段の分離時刻",stop,182,x=>{
+          const q=snap((x-47)/5.2,0,74)/10;
+          return q===a?[a,b,k,v,nozzle]:[q,b,0,0,nozzle];
+        },t+" s");
+        u.tap("engine","第 2 段のエンジンを交換",244,84,()=>[a,b,0,0,nozzle===2?2.5:2]);
+        u.btn("run","試飛行",k?null:()=>[a,b,1,total,nozzle]);
+        // A duration beyond burnout has no matching fuel mass.
+        // Enter that mode only from the common starting position.
+        if(t===20&&nozzle===2&&!k){
+          u.legacy("separateAt","第 1 段の分離前消費量",X=>[snap((X-85)/8,0,40)/10,b,0,0]);
+          u.legacy("reserve","第 2 段の停止時残量",X=>[a,snap((X-85)/8,0,40)/20,0,0]);
+          u.legacy("mission","試飛行",()=>[a,b,1,2*Math.log(10/(10-a))+2*Math.log(4/(2+b))],"btn");
+        }
+        return [!!k&&left>=.3&&near(total,2.13,.02),
+          "t₁ = "+burn+" s · t₂ = "+n(74-t-coast)+" s · "+"II · 残 "+left+" t · "+
+          (k?"Δv = "+n(first,3)+" + "+n(second,3)+" = "+n(total,3)+" km/s":"vₑ₂ = "+nozzle+" km/s · "+rate+" t/s"),
+          idle?"第1段の燃料が尽き、灰色の区間では推力がありません。これ以上分離を遅らせると、第2段の燃焼に使える時間が短くなるだけです。":coast?"第 2 段の燃料が尽きました。空白の時間は惰性で進みます。燃焼時間を短くするか、燃料消費の少ないエンジンに切り替えます。":left<.3?"残量が足りません。第 2 段の燃焼時間が 1 秒延びると、燃料はどれだけ余分に必要ですか。":"どちらも推力は 100 kN です。排気が速いほど毎秒必要な燃料は少なくなります。分離を遅らせて第 1 段の燃料を多く使うと、第 2 段は何秒間燃やせますか。"];
+      }
       if(u.final){
+        u.archive?.("積載物は 1 t、各段の乾燥質量は順に 2 t、1 t、燃料は 4 t、2 t です。第 1 段の分離前消費量と第 2 段の停止時残量を調整し、試験飛行で速度増分を 2.13 ± 0.02 km/s にして第 2 段に 0.30 t 以上残してください。");
         const drop=4-a,second=2*Math.log(4/(2+b)),first=2*Math.log(10/(10-a));
         const x=85+80*a,y=85+160*b;
         W(240,24,"I · "+a+" t / 4 t",gold);
@@ -3773,6 +4343,53 @@
           b<.3?"まず第 2 段に帰路の燃料を残してください。第 1 段で使わずに切り離した量はどれだけですか。":
           k&&hi-lo>=.7?"紫色の棒を動かし、総消費量が同じ飛行計画を比べよう。同じ燃料を使ってどの段で速度がより大きく増しますか。二段目の予備燃料にも注意。":"橙色は第 1 段で使う量、緑色は第 2 段に残す量です。第 1 段の燃え残りはタンクごと切り離されます。"];
       }
+      if(!u.final&&nozzle===-1){
+        // Redraw the lost mass trace of a flight with identical exhaust
+        // speeds. Shedding the lower stage costs mass but not speed.
+        const X=m=>64+46*(10-m),Y=x=>190-66*x;
+        const v1=m=>2*Math.log(10/m),v2=m=>2*Math.log(4/m);
+        const start=6+a,end=2+b,lift=v1(start);
+        const trace=(a,b,ink,motion)=>P(Array.from({length:41},(_,j)=>{
+          const m=a+(b-a)*j/40;return [X(m),Y(motion(m))];
+        }),ink,3.3);
+        L(65,190,449,190,dim,1.6);L(64,23,64,198,dim,1.6);
+        W(68,13,"Δv / km·s⁻¹",ink,14);
+        W(250,229,"m / t",dim,15);
+        for(let i=0;i<=40;i++){
+          const m=10-i/5,x=X(m);
+          L(x,190,x,i%5?194:198,dim,1.4);
+          if(i%5===0){
+            W(x,209,m,ink,14);
+            if(i)L(x,34,x,189,steel,1,true);
+          }
+        }
+        for(let i=0;i<=4;i++){
+          W(41,Y(i/2),i/2,dim,14);
+          if(i)L(65,Y(i/2),440,Y(i/2),steel,1,true);
+        }
+        const tx=X(2.6),ty=Y(1.41);
+        L(tx,ty-22,tx,188,dim,1.4,true);
+        L(78,ty,tx+20,ty,dim,1.4,true);
+        L(tx-9,ty,tx+9,ty,ink,2.4);L(tx,ty-9,tx,ty+9,ink,2.4);
+        trace(10,start,gold,v1);
+        L(X(start),Y(lift),X(4),Y(lift),violet,3.5);
+        C(X(4),Y(lift),3.2,violet);
+        trace(4,end,mint,m=>lift+v2(m));
+        W(204,20,"I · "+start+" t",gold,16);
+        W(366,20,"II · "+end+" t",mint,16);
+        W((X(start)+X(4))/2,Y(lift)-15,"−"+n(2+a)+" t",violet,14);
+        const redraw=(u,w)=>[u,w,1,v1(6+u)+v2(2+w),-1];
+        u.drag("sepStylus","分離ペン",X(start),Y(lift),x=>redraw(snap((248-x)/9.2,0,20)/5,b),start+" t");
+        u.drag("stopStylus","停止ペン",X(end),Y(v),x=>redraw(a,snap((432-x)/9.2,0,10)/5),end+" t");
+        if(a===4&&!b){
+          u.legacy("first","１段目噴射",()=>[0,2,0,v1(6)],"tap");
+          u.legacy("next","２段目噴射",()=>[4,0,0,v1(8)],"tap");
+          u.legacy("split","１段目を分離",()=>[0,2,1,0],"btn");
+          u.legacy("again","出発点に戻る",()=>[4,2,0,0],"btn");
+        }
+        return [false,start+" → 4 → "+end+" t · Δv = "+n(lift,3)+" + "+n(v-lift,3)+" = "+n(v,3)+" km/s","分離区間"];
+      }
+      if(u.prior.length&&!u.final)u.archive?.();
       const m=2+b+(k?0:a+2),gain=f=>f?2*Math.log(m/(m-f)):0;
       if(!k){
         P([[42,102],[14,92],[14,148],[42,138]],dim,2,steel,true);
@@ -3812,12 +4429,22 @@
     const speed=sqrt(2*p),flow=.05*speed;
     return {speed,flow,force:flow*speed-(.2+w/10)*g,time:w/10/flow};
   }
+  // Review a test without changing its initial force, prediction,
+  // or captured duration. The supply valve closes at water depletion.
+  function waterFrame([w,p,f,,,stamp]){
+    const {flow,time}=waterJet(w,p);
+    const at=f?min(time,stamp??time):0;
+    const cup=at>=time?w/10:at*flow,tank=w/10-cup;
+    return {at,cup,tank,net:(tank>0?.1*p:0)-g*(.2+tank)};
+  }
+  kit.studio.waterFrame=waterFrame;
   lab("water-rocket","水量と空気室",
-    "調圧弁のロックを解除しました。水量とゲージ圧を変え、ノズルを押して試験噴射してください。初めの上向きの合力を 5 N 以上、噴射時間を 0.60 s 以上にします。圧力を上げると毎秒噴き出す水量も変わります。",
+    "ゲージ圧と水量を調整し、ノズルを押して試します。最初の上向きの合力は 5 N 以上、噴射時間は 0.60 秒以上です。試した後に時間軸で水位を見直せます。水が尽きると弁が閉じます。判定には最初の矢印 F₀ を使います。",
     "ゲージ圧が同じなら、水を多く入れるほど噴射が長く続きますが、初めの重量も増えます。圧力を上げると推力は強まる一方、水は早くなくなります。この試験台では外から圧力を一定に保ち、損失は無視します。密閉したボトルでは気体が膨張して圧力が下がります。",
-    [8,80,0,0,0],[["fill",176,92],["valve",343,78],["release"]],(state,u)=>{
+    [8,80,0,0,0],[["release"],["frame",312,189],["fill",176,92],["valve",343,78],["release"]],(state,u)=>{
       const [w,p,f,prevW,prevP]=state,{speed,flow,force,time}=waterJet(w,p);
       const previous=prevW?waterJet(prevW,prevP):null;
+      const frame=waterFrame(state);
       const y=164-12*w,angle=(p-105)*pi/60,sign=force>0?"↑":"↓",c=force>0?mint:red;
       // The orange hose feeds the gas space, not the nozzle. After a test
       // the ring stays at the initial water mark; the water is in the cup.
@@ -3825,7 +4452,7 @@
       P([[113,34],[113,16],[213,16],[213,93],[232,93]],gold,2);
       R(101,26,24,14,steel,dim,2);
       R(59,35,108,131,"#163347",ink,12);
-      if(!f)R(64,y,98,164-y,blue,"none",3);
+      if(frame.tank>0)R(64,164-120*frame.tank,98,120*frame.tank,blue,"none",3);
       for(let i=0;i<=10;i++){
         L(64,164-12*i,i%5?74:84,164-12*i,ink,1.4);
         if(i%5===0)W(26,164-12*i,i/10,dim,14);
@@ -3837,9 +4464,10 @@
       R(99,166,28,11,steel,dim);R(105,177,16,9,gold,dim);
       L(128,173,176,184,steel,6);
       R(58,192,110,36,"#10253b",dim,4);
-      if(f)R(61,225-3.2*w,104,3.2*w,blue,"none",2);
+      if(frame.cup>0)R(61,225-32*frame.cup,104,32*frame.cup,blue,"none",2);
+      if(f&&frame.tank>0)L(113,186,113,225-32*frame.cup,blue,3);
       for(let j=0;j<=5;j++)L(60,225-6.4*j,72,225-6.4*j,ink,1.3);
-      R(84,199,62,22,bg,steel,4);W(115,210,n(f?w/10:0)+" L",ink,15);
+      R(84,199,62,22,bg,steel,4);W(115,210,n(frame.cup,3)+" L",ink,15);
       // A calibrated regulator and a force snapshot referenced to ignition.
       C(290,92,61,"#142b40",steel,3);
       for(let j=-5;j<=5;j++){
@@ -3848,41 +4476,54 @@
       }
       L(290,92,290+55*sin(angle),92-55*cos(angle),gold,3);
       C(290,92,6,steel,gold);W(290,120,p+" kPa",gold,16);
-      W(413,20,"F₀ "+sign,c,17);W(412,148,n(force)+" N",c,16);
+      W(413,20,"F₀ "+sign,c,17);W(f?389:412,148,n(force)+" N",c,16);
       L(386,111,441,111,dim,2);
       if(u.final)L(386,76,441,76,gold,1.5,true);
-      A(413,111,413,111-7*force,c,3);
-      C(413,111-7*force,3,c);
+      const peg=f?400:413;
+      A(peg,111,peg,111-7*force,c,3);
+      C(peg,111-7*force,3,c);
+      if(f){
+        A(436,111,436,111-7*frame.net,gold,3);C(436,111-7*frame.net,3,gold);
+        W(450,151,"F(t)",gold,14);
+      }
       const change=(v,q)=>w===v&&p===q?state:[v,q,0,f?w:prevW,f?p:prevP];
-      u.drag("fill","水位",176,y,(_,Y)=>change(snap((164-Y)/12,1,9),p));
+      u.drag("fill","水位",176,y,(_,Y)=>change(snap((164-Y)/12,1,9),p),w/10+" L");
       if(u.phase!==1)u.drag("valve","調圧弁",290+55*sin(angle),92-55*cos(angle),(X,Y)=>{
         const a=Math.atan2(X-290,max(0,92-Y));
         return change(w,105+5*snap(a*12/pi,-5,5));
-      });
+      },p+" kPa");
       if(u.phase)u.tap("release","試験噴射",176,184,f?null:()=>[w,p,1,prevW,prevP]);
       else C(176,184,5,steel,red);
       W(318,169,"Q = "+n(flow,3)+" L/s",blue,16);
       if(u.phase){
         const X=t=>222+150*t;
         R(222,184,225,11,bg,steel);
-        if(f)R(223,185,150*time,9,mint);
+        if(f){
+          R(223,185,150*time,9,mint);
+          L(X(frame.at),179,X(frame.at),199,gold,3);
+          u.drag("frame","噴射のコマ送り",X(frame.at),189,x=>{
+            const t=x>=round(X(time))?time:snap((x-222)/1.5,0,150)/100;
+            return near(t,frame.at,1e-8)?state:[w,p,f,prevW,prevP,t];
+          },n(frame.at,3)+" s");
+        }
         if(previous)L(222,202,X(previous.time),202,violet,3);
         if(u.final)L(X(.6),179,X(.6),207,gold,2);
         W(331,222,"t = "+(f?n(time,3)+" s":"—"),ink,16);
       }else W(329,206,"v = "+n(speed)+" m/s",ink,17);
+      const instant=f?" · "+n(frame.at,3)+" s → "+n(frame.net,2)+" N":"";
       const history=previous?" · 前回 "+n(previous.force)+" N / "+n(previous.time,3)+" s":"";
       const hint=!f?"まず水量を流量 Q で割って何秒続くか予測し、ノズルを押してください。空のボトルの緑線は初めの水位です。設定を変えると再び水が入ります。":
         force<5&&time<.6?"合力も噴射時間も足りません。ゲージ圧を上げてから、流量をもとに 0.60 s 続けるにはどれだけ水が必要か見積もってください。":
         force<5?"噴射時間は十分ですが、初めの合力が足りません。初めの重量を減らしたり、ゲージ圧を上げたりすると、噴射時間はどうなりますか？":
         "初めの合力は十分ですが、水が早くなくなりました。水を増やすと何が同時に変わるか、前回の値と比べてみてください。";
       return [!!f&&force>=5&&time>=.6,w/10+" L · "+p+" kPa · Q = "+n(flow,3)+" L/s · F₀ = "+n(force)+" N"+
-        (u.phase?" · t = "+(f?n(time,3)+" s":"—")+history:" · v = "+n(speed)+" m/s"),hint];
+        (u.phase?" · t = "+(f?n(time,3)+" s":"—")+history+instant:" · v = "+n(speed)+" m/s"),hint];
     });
 
   lab("crumple-zone","衝撃吸収試験台",
     "車の前部を 3 段式の油圧緩衝器に交換します。色帯は左から順に圧縮の進み方を表します。弁を反転させたり、圧力を切り替える 2 個のリングを動かしたりして、衝突時の 10 kJ のうち 20 cm 圧縮した時点で 7.5 kJ が残り、60 cm でちょうど止まるようにしてください。",
     "各区間で減る運動エネルギーは抵抗力と圧縮距離の積です。吸収できるエネルギーの合計が同じでも、どの区間から圧縮するかで途中の速さが変わります。",
-    [0,0,0],[["flip"],["firstRing",156,165],["secondRing",387,165]],(s,u)=>{
+    [0,0,0,1],[["flip"],["firstRing",156,165],["secondRing",387,165]],(s,u)=>{
       if(u.final){
         // A hydraulic cartridge changes its relief pressure at two adjustable
         // depths. At each depth only one section resists the moving piston.
@@ -3925,7 +4566,9 @@
           stop==null?"最後まで圧縮しても運動エネルギーが残っています。最初の区間はそのままにして、大きい抵抗力が働く距離を延ばします。":
           "三角印は止まった位置です。全行程を使い切るには、どの区間の圧縮距離を短くすればよいでしょうか。"];
       }
-      const f=s.map(j=>[0,10,20,30][j]),E=.2*f.reduce((a,b)=>a+b,0);
+      const press=s.length===4;
+      if(!press)u.archive?.(u.phase?"合計 10 kJ ちょうどで、中央だけが 20 kN を超え、両端は同じ緩衝材になるようにしよう。":"車は 200 kg、速さは 10 m/s、各区間は 20 cm つぶれる。同じ材料を 3 個使い、吸収容量の合計を衝突エネルギーより 4 kJ 少なくしよう。",null,u.phase?null:"各部分は 0.2 m つぶれる。kN と m の積は kJ。");
+      const f=s.slice(0,3).map(j=>[0,10,20,30][j]),E=.2*f.reduce((a,b)=>a+b,0);
       rail(177);cart(117,177,blue,130);R(55,73,109,74,steel,blue,14);
       R(61,76,92,10,bg,dim);L(63,136,158,136,dim,2);
       for(const x of [69,149])C(x,129,3,dim);
@@ -3934,7 +4577,41 @@
       for(let j=0;j<9;j++)L(396,45+15*j,409,36+15*j,j%2?gold:bg,4);
       L(188,148,391,148,dim,5);
       W(112,104,"200 kg");A(80,56,154,56,gold);
-      f.forEach((p,i)=>{
+      if(press){
+        // A continuous die controls the number of parallel layers in
+        // every bay it actually crosses, independent of sample rate.
+        const stage=(i,j)=>[216+65*i,153-31*j];
+        for(let j=0;j<4;j++){
+          L(181,153-31*j,376,153-31*j,dim,1,true);
+          W(441,153-31*j,j,ink,15);
+        }
+        for(const [i,z]of s.slice(0,3).entries()){
+          const x=216+65*i;
+          L(x,57,x,157,steel,4);
+          for(let j=0;j<z;j++){
+            R(x-27,128-31*j,54,21,steel,[dim,blue,mint,red][z]);
+            S(x-24,138-31*j,x+24,138-31*j,4,7,ink,1.4);
+          }
+          W(x,26,10*z+" kN",z===3?red:ink,14);
+          C(...stage(i,z),6,z===3?red:gold,ink,2);
+        }
+        P(s.slice(0,3).map((j,i)=>stage(i,j)),gold,2.3);
+        R(162,142,23,20,bg,gold);L(151,171,172,153,gold,5);
+        u.trace("form","吸収材の成形型",173,153,pts=>{
+          const next=s.slice();
+          for(let j=1;j<pts.length;j++){
+            const [x,y]=pts[j-1],[a,b]=pts[j];
+            for(let i=0;i<3;i++){
+              const target=216+65*i;
+              if(target<min(x,a)-6||target>max(x,a)+6)continue;
+              const t=x===a?1:trim((target-x)/(a-x),0,1);
+              next[i]=snap((153-y-(b-y)*t)/31,0,3);
+            }
+          }
+          return next;
+        });
+        ["one","two","three"].forEach((key,i)=>u.legacy(key,["I","II","III"][i],()=>s.slice(0,3).map((a,j)=>j===i?(a+1)%4:a),"tap"));
+      }else f.forEach((p,i)=>{
         const x=216+65*i,c=[dim,blue,mint,red][p/10];
         R(x-30,95,60,56,steel,c);
         if(p)for(let j=-1;j<=1;j++)S(x-27,123+j*15,x+27,123+j*15,2+p/10,5,c);
@@ -3945,7 +4622,7 @@
       });
       R(50,205,380,12,steel);R(50,205,380*E/18,12,max(...f)>20?red:mint);for(let j=0;j<=9;j++)L(50+380*j/9,218,50+380*j/9,223,dim,1);
       L(50+380*10/18,196,50+380*10/18,226,gold,3);
-      return [f[2]>0&&f[2]<min(f[0],f[1])&&near(E,10)&&max(...f)<=20,"E = "+n(E)+" / 10 kJ · max = "+max(...f)+" kN · ΔE = "+n(E-10)+" kJ","押すたびに材質が変わる。金の線は初期運動エネルギーで、赤い材料は許容荷重を超える。"];
+      return [f[2]>0&&f[2]<min(f[0],f[1])&&near(E,10)&&max(...f)<=20,"E = "+n(E)+" / 10 kJ · max = "+max(...f)+" kN · ΔE = "+n(E-10)+" kJ",press?"丸印がある縦線を横切るときの型の高さで、その区画に入る板の枚数が決まります。1 kN の力が 1 m にわたって働くと 1 kJ を吸収します。":"押すたびに材質が変わる。金の線は初期運動エネルギーで、赤い材料は許容荷重を超える。"];
     });
 
   // No impulse while the free length is being taken up. Reuse the
@@ -4277,7 +4954,7 @@
   lab("work-energy","制動区間を設ける",
     "同じ路面を別々に走らせます。初めの運動エネルギーは各 30 J。0 m から右に進む車は中央で 18 J を残して 8 m で停止、10 m から左に進む車は中央で 6 J を残して 2 m で停止させます。左下から 1 枚 1 m のタイルに制動力 6 N の素材を塗ります。もう一度塗ると消えます。",
     "2 回の試走では、それぞれの出発点から抵抗力のした負の仕事を積算します。中央までに失った運動エネルギーから左右に必要な枚数が決まり、運動エネルギーを使い切る最後の 1 枚で停止位置が決まります。",
-    [1,6,0],[["paint",107,210,107,143,145,143,145,210,259,210,259,143,373,143]],([a,b,k],u)=>{
+    [1,6,0,8],[["paint",107,210,107,143,145,143,145,210,259,210,259,143,373,143]],([a,b,k,probe],u)=>{
       if(u.final){
         // The same floor is tested twice, with a fresh kinetic energy budget
         // at each end. A missing gate reading must not be treated as zero.
@@ -4343,8 +5020,11 @@
       R(x,127,y-x,35,steel,red);
       for(let j=a;j<b;j++)for(let i=0;i<2+k;i++)
         L(56+38*j+10*i,156,62+38*j+10*i,135,k?red:dim,2);
-      W(170,15,F+" N",gold,14);
-      u.tap("pad","ブレーキ材を替える",110,17,()=>[a,b,1-k]);marks(50,430,166,10,i=>i);
+      const inspect=probe!=null;
+      W(170,15,inspect?(k?"B":"A"):F+" N",gold,14);
+      if(inspect)u.legacy("pad","ブレーキ材を替える",()=>[a,b,1-k],"tap");
+      else u.archive?.("初めの運動エネルギーは 30 J。9 N の強いブレーキに替え、出口を 5 m に置こう。5 m と 8 m の両方で 12 J 残せるかな。",null,"抵抗力の切り替えボタンを押してください。金色の輪は各光ゲートでの運動エネルギーの目標値、横線は未到達を表します。2 か所の測定値が同じなら、その間にエネルギーは失われていません。");
+      u.tap(inspect?"surface":"pad","ブレーキ材を替える",110,17,()=>inspect?[a,b,1-k,probe]:[a,b,1-k]);marks(50,430,166,10,i=>i);
       // A stopped car never reaches a later gate. End its trace at the
       // fractional stopping position instead of drawing fictional zeroes.
       const stop=E(b)>0?Infinity:a+30/F,end=min(b,stop);
@@ -4352,8 +5032,25 @@
       P([0,a,end,...(stop>10?[10]:[])].map(i=>[50+38*i,102-2.5*E(i)]),mint,3);
       for(const X of [240,354])C(X,72,6,"none",gold);
       stopDot(stop);W(397,14,"E / J",ink,15);
-      u.drag("in","入口",x,137,p=>[snap((p-50)/38,0,b-1),b,k]);
-      u.drag("out","出口",y,137,p=>[a,snap((p-50)/38,a+1,10),k]);
+      const retain=(x,y)=>inspect?[x,y,k,probe]:[x,y,k];
+      u.drag("in","入口",x,137,p=>retain(snap((p-50)/38,0,b-1),b),a+" m");
+      u.drag("out","出口",y,137,p=>retain(a,snap((p-50)/38,a+1,10)),b+" m");
+      if(inspect){
+        const q=50+38*probe;
+        // A stopped vehicle at a gate reads zero. After the stop
+        // there is no observation, even if a tile is still covered.
+        for(let i=0;i<=1;i++){
+          const X=q+38*i,pos=probe+i;
+          L(X,31,X,100,violet,1.6);
+          if(pos<=stop)C(X,102-2.5*E(pos),4,violet,ink,1.2);
+        }
+        L(q,50,q+38,50,violet,3);R(q+10,44,18,12,steel,violet,3);
+        u.drag("sample","1 区画の測定枠",q+19,50,x=>[a,b,k,snap((x-69)/38,0,9)],probe+"–"+(probe+1)+" m");
+        const delta=stop>=probe+1?E(probe)-E(probe+1):null;
+        W(240,220,"ΔE = "+(delta==null?"—":n(delta)+" J")+" / 1 m",violet,16);
+        return [false,(k?"B":"A")+" · "+a+"–"+b+" m · E₅ = "+gate(stop,5,E(5))+" · E₈ = "+gate(stop,8,E(8))+
+          " · "+gate(stop,probe,E(probe))+" → "+gate(stop,probe+1,E(probe+1)),"左上で材料を替え、上の測定枠を動かして両端の運動エネルギーを調べます。1 m あたりの消費が大きい材料はどちらですか。2 ゲート間では減速できません。"];
+      }
       return [false,F+" N · x = "+a+"–"+b+" m · E₅ = "+gate(stop,5,E(5))+" · E₈ = "+gate(stop,8,E(8)),"金の輪が目標だ。8 m より手前で停止していないか確認しよう。"];
     });
 
@@ -5071,10 +5768,55 @@
       return [p>=40&&q>=20&&h<=40,"M = "+n(p)+" J · L = "+(saved?n(light0)+" → ":"")+n(q)+" J · Q = "+(saved?n(heat0)+" → ":"")+n(h)+" J","配分の変更だけでは変換損失を補いきれない。まずランプの効率を確認しよう。"];
     });
 
+  function crankLaps(pts){
+    let phase=0;
+    for(let i=1;i<pts.length;i++){
+      const [x,y]=pts[i-1],[X,Y]=pts[i],a=x-338,b=y-79,c=X-338,d=Y-79;
+      const q=Math.atan2(a*d-b*c,a*c+b*d);
+      if(min(hypot(a,b),hypot(c,d))<21||abs(q)>1.9)break;
+      phase+=q;
+    }
+    const turns=Math.sign(phase)*Math.floor((abs(phase)+.33)/tau);
+    return turns;
+  }
   lab("simple-machine-efficiency","井戸の巻き上げ",
-    "ハンドルから巻き上げ機に給電し、1 回転の入力は 100 J。井戸の深さは 3 m、バケツの重さは 120 N。注油するか決め、下の目盛りかハンドルで回転数を設定してちょうど井戸の口まで上げよう。入力は 500 J までです。",
-    "入力の仕事に効率を掛けたものが桶を上げる仕事だ。摩擦が減ると同じ１回転で位置エネルギーがより多く増える。",
-    [0,0],[["oil"],["turns",380,183]],([j,k,angle=0],u)=>{
+    "空のバケツは 20 N、水は最大 100 N 入ります。140 N の水を 2 回に分けて 3 m 上げます。1 回転 100 J、合計 6 回転です。注油や水量、整数回転の配分を選びます。上端に届くと停止し、余分な仕事は次に回せません。",
+    "有効な仕事で水とバケツを持ち上げます。2 回ともバケツを持ち上げる必要があり、途中で上端に着いても、残りの入力は次に回せません。",
+    [0,0],[["lube"],["divide",200,222],["allocate",374,166]],([j,k,angle=0,water],u)=>{
+      if(u.final&&water!=null){
+        const eta=j?.9:.6,F=[20+water,160-water],count=[k,6-k],height=F.map((w,i)=>min(3,100*eta*count[i]/w));
+        const at=v=>50+2.5*(v-40),grip=at(water),delivered=F[0]*height[0]+F[1]*height[1];
+        R(29,87,196,119,"#183048",dim);
+        L(19,91,231,91,gold,2,true);
+        for(let i=0;i<=3;i++)L(29,187-32*i,46,187-32*i,dim);
+        for(const [i,X]of [80,172].entries()){
+          const y=187-32*height[i],color=i?blue:mint;
+          L(X,39,X,y,dim,3);disc(X,35,16,color);
+          P([[X-18,y],[X,y-11],[X+18,y]],ink,2);
+          R(X-23,y,46,18,bg,color);R(X-20,y+15-(F[i]-20)*.13,40,(F[i]-20)*.13,color);
+          W(X,65,(F[i]-20)+" N",color,15);
+          W(X+26,29,count[i],color);
+        }
+        L(97,35,154,35,steel,5);P([[188,35],[228,35],[228,79],[290,79]],steel,3);
+        disc(338,79,47);L(338,79,385,79,gold,3);
+        W(338,142,"η = "+n(100*eta)+"%",ink);
+        marks(230,446,166,6,i=>i);
+        L(50,222,200,222,steel,9);L(50,222,grip,222,mint,7);L(grip,222,200,222,blue,7);
+        for(let i=0;i<=12;i++)L(50+12.5*i,216,50+12.5*i,i%2?219:225,dim,1.4);
+        R(grip-6,211,12,20,steel,gold);
+        const origin=260;
+        L(origin,221,440,221,steel,9);
+        L(origin,221,origin+delivered*.3,221,mint,7);L(origin+delivered*.3,221,440,221,gold,7);
+        u.tap("lube","注油",338,79,()=>[1-j,k,0,water]);
+        u.drag("divide","給水の配分リング",grip,222,x=>[j,k,0,40+5*snap((x-50)/12.5,0,12)],water+" / "+(140-water)+" N");
+        u.drag("allocate","1 回目の回転数",230+36*k,166,x=>[j,snap((x-230)/36,0,6),0,water],k+" / "+(6-k));
+        u.trace("spin","手回しで回転数を配分",385,79,points=>[j,trim(k+crankLaps(points),0,6),0,water]);
+        u.legacy("turns","回転数の設定",x=>[j,snap((x-220)/40,0,5)]);
+        u.legacy("oil","注油",()=>[1-j,0],"tap");
+        u.legacyTrace("charge","ハンドルで回転数を設定",385,79,pts=>[j,trim(k+crankLaps(pts),0,5)]);
+        return [height.every(h=>h===3),"A / B = "+count.join(" / ")+" · h = "+height.map(v=>n(v,3)).join(" / ")+" m · W = "+n(delivered)+" / 600 J","空のバケツの重さを毎回加えます。下のリングで水を配分し、ハンドルか目盛りで回転数を配分します。どちらの回も上端まで上げ、停止後の仕事を無駄にしないようにします。"];
+      }
+      if(u.final)u.archive?.("ハンドルから巻き上げ機に給電し、1 回転の入力は 100 J。井戸の深さは 3 m、バケツの重さは 120 N。注油するか決め、下の目盛りかハンドルで回転数を設定してちょうど井戸の口まで上げよう。入力は 500 J までです。","入力の仕事に効率を掛けたものが桶を上げる仕事だ。摩擦が減ると同じ１回転で位置エネルギーがより多く増える。");
       const e=.6+.3*j,h=100*k*e/120,y=202-34*h;
       R(58,98,141,124,"#183048",dim);
       for(let j=0;j<=6;j++)L(58,202-17*j,j%2?65:75,202-17*j,dim,1.5);
@@ -5125,15 +5867,7 @@
       if(k){R(75,231,used/4,5,mint);R(75+used/4,231,(100*k-used)/4,5,gold)}
       L(338,79,385,79,gold,3);
       u.trace("charge","ハンドルで回転数を設定",385,79,pts=>{
-        let phase=0;
-        for(let i=1;i<pts.length;i++){
-          const [x,y]=pts[i-1],[X,Y]=pts[i],a=x-338,b=y-79,c=X-338,d=Y-79;
-          const q=Math.atan2(a*d-b*c,a*c+b*d);
-          if(min(hypot(a,b),hypot(c,d))<21||abs(q)>1.9)break;
-          phase+=q;
-        }
-        const turns=Math.sign(phase)*Math.floor((abs(phase)+.33)/tau);
-        return [j,trim(k+turns,0,5)];
+        return [j,trim(k+crankLaps(pts),0,5)];
       });
       marks(220,420,183,5,i=>i);
       u.drag("turns","回転数の設定",220+40*k,183,x=>[j,snap((x-220)/40,0,5)]);
@@ -5255,9 +5989,9 @@
     });
 
   lab("wind-turbine","岬の風車の風向試験",
-    "半径 3 m、風速 8 m/s、変換効率 40%。風向 10° と 50° で一度ずつ測り、風車の向きを変えずにどちらでも 2.8 kW 以上にしよう。",
-    "出力は正面からの風速の 3 乗に比例する。二つの風向の中間に風車を向けると、低い方の出力を高められる。",
-    [45,2],[["nose",81,80],["gust0"],["gust1"]],([a,r,log=0],u)=>{
+    "各風は 1 時間ずつ吹き、毎時の基本負荷は 2.8 kW です。さらに淡水化に使う 0.6 kWh を 2 時間に配分できます。風車の向きを一つ選んで両方の風を試し、配分レバーを動かして、どちらも電力不足にならないようにします。半径は 3 m、変換効率は 40% です。",
+    "1 時間では、出力が 0.1 kW 違うと発電量は 0.1 kWh 変わります。出力は正面からの風速の 3 乗に比例します。弱い風を先に考え、余裕の大きい時間帯に淡水化を多く割り振ります。",
+    [45,2],[["yaw",81,80],["fan0"],["fan1"],["yaw",75,93],["fan1"],["fan0"],["dispatch",114,220]],([a,r,log=0,prior,split=3],u)=>{
       const compass=()=>{
         for(let j=0;j<36;j++){
           const a=rad(j*10);
@@ -5267,30 +6001,73 @@
       };
       if(u.final){
         const c=cos(rad(a)),d=sin(rad(a)),x=150-80*c,y=120-80*d;
-        const power=z=>.24*pi*r*r*(8*max(0,cos(rad(a-z))))**3/1000;
-        C(150,120,84,steel,dim);L(150,120,x,y,gold,4);L(150-70*d,120+70*c,150+70*d,120-70*c,mint,6);
-        compass();W(150,225,a+"°",gold);
-        u.drag("nose","風車の機首",x,y,(x,y)=>[5*snap(Math.atan2(120-y,150-x)/rad(5),-16,16),r,0]);
-        [10,50].forEach((z,i)=>{
-          const X=cos(rad(z)),Y=sin(rad(z)),h=60+103*i,col=i?mint:blue;
-          A(150-121*X,120-121*Y,150-92*X,120-92*Y,col,3);
-          const seen=log&1<<i,dot=c*X+d*Y,normal=max(0,dot),rate=power(z);
-          W(333,h-10,z+"°",col);
-          W(411,h-10,seen?n(8*normal)+" m/s":"—",dim,15);
-          W(382,h+16,seen?n(rate)+" kW":"—",col);
-          L(280,h+39,455,h+39,steel,8);
-          if(seen&&rate) L(280,h+39,280+50*rate,h+39,col,7);
-          L(420,h+31,420,h+47,gold,2.4);
+        const fresh=prior!=null,remember=fresh&&prior<=80;
+        const demand=i=>fresh?(28+(i?6-split:split))/10:2.8;
+        if(!fresh)u.archive?.("半径 3 m、風速 8 m/s、変換効率 40%。風向 10° と 50° で一度ずつ測り、風車の向きを変えずにどちらでも 2.8 kW 以上にしよう。","出力は正面からの風速の 3 乗に比例する。二つの風向の中間に風車を向けると、低い方の出力を高められる。","垂線の足が風速成分です。赤い点は後ろからの風で正面成分ゼロ。出力の棒が 2.8 kW の金線に届くように向きを変え、両方の風を測り直そう。");
+        const winds=fresh?[7.8,9]:[8,8],z=[10,50];
+        const speed=(i,t)=>winds[i]*max(0,cos(rad(t-z[i]))),power=(i,t=a)=>.24*pi*r*r*speed(i,t)**3/1000;
+        C(150,120,84,steel,dim);
+        if(remember)L(150,120,150-80*cos(rad(prior)),120-80*sin(rad(prior)),dim,2,true);
+        L(150,120,x,y,gold,4);L(150-70*d,120+70*c,150+70*d,120-70*c,mint,6);
+        compass();W(fresh?218:150,fresh?22:225,a+"°",gold);
+        const angle=(x,y)=>5*snap(Math.atan2(120-y,150-x)/rad(5),-16,16);
+        const oldTurn=(x,y)=>[angle(x,y),r,0];
+        if(fresh){
+          u.drag("yaw","風車の機首",x,y,(x,y)=>{
+            const b=angle(x,y);
+            return b===a?[a,r,log,prior,split]:[b,r,0,log===3?a:prior,split];
+          },a+"°");
+          u.legacy("nose","風車の機首",oldTurn);
+        }else u.drag("nose","風車の機首",x,y,oldTurn);
+        z.forEach((w,i)=>{
+          const X=cos(rad(w)),Y=sin(rad(w)),h=52+98*i,col=i?mint:blue;
+          const from=92+4*winds[i];
+          A(150-from*X,120-from*Y,150-92*X,120-92*Y,col,3);
+          const seen=log&1<<i,dot=c*X+d*Y,rate=power(i);
+          W(379,h-22,w+"° · "+winds[i]+" m/s",col);
+          W(379,h+1,"v⊥ = "+(seen?n(speed(i,a))+" m/s":"—"),ink,15);
+          W(379,h+23,(seen?n(rate):"—")+(fresh?" / "+demand(i)+" kWh":seen?" kW":""),col,16);
+          L(278,h+42,453,h+42,steel,8);
+          if(seen&&rate)L(278,h+42,278+35*rate,h+42,col,7);
+          if(fresh){
+            L(376,h+48,278+35*demand(i),h+48,gold,2);
+            L(376,h+38,376,h+46,ink,1.3);
+          }
+          const threshold=278+35*demand(i);
+          L(threshold,h+34,threshold,h+50,gold,2.4);
+          if(remember){
+            const ref=278+35*power(i,prior);
+            L(ref,h+34,ref,h+48,ink,2.1);
+          }
           if(seen){
-            const px=150-62*dot*c,py=120-62*dot*d;
-            L(150-62*X,120-62*Y,px,py,col,1.5,true);
+            const len=7*winds[i],px=150-len*dot*c,py=120-len*dot*d;
+            L(150-len*X,120-len*Y,px,py,col,1.5,true);
             C(px,py,4,dot<0?red:col,bg);
           }
-          u.tap("gust"+i,"風向の試験 "+z+"°",286,h,()=>[a,r,log|1<<i]);
+          const label="風向の試験 "+w+"°",sample=()=>[a,r,log|1<<i];
+          if(fresh){
+            u.tap("fan"+i,label,283,h,()=>[...sample(),prior,split]);
+            u.legacy("gust"+i,label,sample,"tap");
+          }else u.tap("gust"+i,label,283,h,sample);
         });
-        return [log===3&&min(power(10),power(50))>=2.8,
-          a+"° · "+(log&1?n(power(10)):"—")+" / "+(log&2?n(power(50)):"—")+" kW",
-          "垂線の足が風速成分です。赤い点は後ろからの風で正面成分ゼロ。出力の棒が 2.8 kW の金線に届くように向きを変え、両方の風を測り直そう。"];
+        if(fresh){
+          // Each tab moves 0.1 kWh from one hour to the other.
+          for(let j=0;j<6;j++){
+            R(45+36*j,212,30,16,j<split?blue:mint,steel,2);
+            L(52+36*j,220,68+36*j,220,bg,1.2);
+          }
+          W(22,220,"Ⅰ",blue,16);W(282,220,"Ⅱ",mint,16);
+          u.drag("dispatch","淡水化の配分レバー",42+36*split,220,x=>[a,r,log,prior,snap((x-42)/36,0,6)],split/10+" / "+(6-split)/10+" kWh");
+          W(388,222,split/10+" + "+(6-split)/10+" kWh",gold,15);
+          const ok=power(0)>=demand(0)&&power(1)>=demand(1);
+          return [log===3&&ok,
+            a+"° · "+[0,1].map(i=>(log&(1<<i)?n(power(i)):"—")+" / "+demand(i)).join(" · ")+" kWh",
+            log!==3?"金色の線は需要、白線は前回の発電量です。両方の風を試し、どちらの時間帯に余裕があるか比べます。":min(power(0),power(1))<2.8?"まず各時間帯の基本負荷を確認します。発電量を変えられるのは風車の向きだけです。配分レバーは淡水化の時間を移すだけです。":"配分レバーを動かし、電力が不足する時間帯からもう一方へ淡水化の作業を移します。1 目盛は 0.1 kWh です。"];
+        }
+        W(406,221,"2.8 kW",gold,15);
+        return [log===3&&min(power(0),power(1))>=2.8,
+          a+"° · "+(log&1?n(power(0)):"—")+" / "+(log&2?n(power(1)):"—")+" kW",
+          "金の線は目標値、白い線は前回の両方の測定値です。中間の角度でどちらが不利か確かめてから、風車の向きを変えて2台で再測定します。"];
       }
       const c=cos(rad(a)),d=sin(rad(a)),v=8*c,p=.24*pi*r*r*v**3/1000;
       for(let j=0;j<5;j++)A(22,49+35*j,83,49+35*j,blue);
@@ -5302,16 +6079,30 @@
         P([[360-6*sin(z),120+6*cos(z)],[x,y],[360+5*sin(z),120-5*cos(z)]],mint,1.5,"#267a79",true);
         L(x,y,x-5*cos(z),y-5*sin(z),gold,3)}
       C(360,120,9,ink);W(151,225,a+"°");W(360,217,r+" m");
-      u.drag("nose","風車の機首",x,y,(x,y)=>[10*snap(Math.atan2(120-y,150-x)/rad(10),-8,8),r]);
-      u.drag("blade","羽根の長さ",360,120-20*r,(_,y)=>[a,snap((120-y)/10,2,8)/2]);
+      u.drag("nose","風車の機首",x,y,(x,y)=>{
+        const q=Math.atan2(120-y,150-x)/rad(1);
+        return [abs(q-a)<.6?a:10*snap(q/10,-8,8),r];
+      },a+"°");
+      u.drag("blade","羽根の長さ",360,120-20*r,(_,y)=>[a,snap((120-y)/10,2,8)/2],r+" m");
       return [r<=3&&p>=3.4,"v⊥ = "+n(v)+" m/s · P = "+n(p)+" kW","左は風向、右は羽根の長さだ。機首を風上に向けると正面の風速が最大になる。"];
     });
 
+  // Moving up the loop, either the tangential speed vanishes
+  // before mid-height, or the inward reaction first reaches zero.
+  // A contact that is just critical at the top still completes the loop.
+  function loopRun(h,r){
+    const q=h/r,back=q<=1,critical=back?1-q:(2-2*q)/3;
+    const limit=Math.acos(trim(critical,-1,1));
+    const load=t=>n(2*q-2+3*cos(t),8);
+    return {q,back,limit,load,broken:q<2.5-1e-8};
+  }
+  kit.studio.loopRun=loopRun;
   lab("loop-track","最も低いループ発車台",
-    "円の半径は 1 m。全区間でレールから離れない最も低い出発点を探そう。下端から右半周を頂上までなぞり、垂直抗力が常に重さの 6 倍以下か確かめます。右の棒は測定順です。",
+    "半径はそのままにします。下から右半分を頂点までなぞり、全区間で接触を保てる最低の出発台を探します。垂直抗力の上限は重さの6倍です。右の棒は測った順です。",
     "頂点で重力だけが向心力を供給すれば垂直抗力はゼロ。底では速さが最大で、下向きの重力も補う必要がある。",
-    [1.5,.7,0],[["height",53,59],["scan",349,201,371,179,379,149,371,119,349,97,319,89]],([h,r,k],u)=>{
-      const a=2*h/r-5,b=2*h/r+1,y=209-h*60,R0=60*r;
+    [1.5,.7,0],[["scan",343,203,361,185,367,161,361,137,343,119,319,113],["height",53,89],["scan",343,203,361,185,367,161,361,137,343,119,319,113]],([h,r,k],u)=>{
+      const {q,back,limit,load:force,broken}=loopRun(h,r);
+      const a=force(pi),b=force(0),y=209-h*60,R0=60*r;
       const track=t=>[53+266*t,y+30*h*(1-cos(pi*t))];
       L(34,217,450,217,steel,5);
       for(let j=0;j<7;j++){
@@ -5323,6 +6114,7 @@
         const [x,z]=track(j/20);L(x,z,x,z+5,dim,1.5);
       }
       C(54,y-12,8,bg,blue);C(54,y-12,3,ink);
+      if(u.final&&round(r*10)%2)for(let j=0;j<20;j++)L(36,32+6*j,38,32+6*j,dim);
       for(let j=0;j<=20;j++)L(36,29+6*j,j%5?40:45,29+6*j,dim,1);
       C(319,209-R0,R0,"none",mint,4);C(319,209-R0,R0-6,"none",steel,2);
       for(let j=0;j<24;j++){
@@ -5332,21 +6124,28 @@
       C(319,209-R0,4,steel,dim);L(319,209,447,209,mint,4);L(319,209-R0,319+R0,209-R0,gold);
       W(175,37,h+" m",blue);W(417,42,r+" m",gold);
       C(319,209-2*R0,6,u.final&&!k?steel:a<0?red:mint);
-      u.drag("height","発車台の高さ",53,y,(_,p)=>[snap((209-p)/6,10,30)/10,r,0]);
+      const per=u.final&&round(r*10)%2?20:10;
+      u.drag("height","発車台の高さ",53,y,(_,p)=>{
+        const v=snap((209-p)*per/60,per,3*per)/per;
+        return [v,r,v===h?k:0];
+      },h+" m");
       if(u.final){
         const at=i=>[319+R0*sin(pi*i/6),209-R0+R0*cos(pi*i/6)];
-        L(394,164,468,164,dim,1.6);
-        W(431,76,"6 mg",gold,15);
-        L(394,98,468,98,gold,1.8,true);
+        const fail=broken&&pi*k/6>limit+1e-8,unit=min(11,75/b);
+        W(205,66,"h/R = "+n(q,3),ink,15);
+        if(fail)C(319+R0*sin(limit),209-R0+R0*cos(limit),9,"none",gold,3);
+        L(399,164,469,164,dim,1.6);
+        W(434,75,"6 mg",gold,15);
+        L(399,164-6*unit,469,164-6*unit,gold,1.8,true);
         for(let i=0;i<=6;i++){
-          const [x,y]=at(i),load=n(2*h/r-2+3*cos(pi*i/6),8),X=400+10*i;
+          const [x,y]=at(i),load=force(pi*i/6),X=404+10*i;
           const c=load<0||load>6?red:load===0?mint:gold;
           C(x,y,5,k>=i?c:steel,dim,1);
           if(k>=i){
             if(load<0){
               L(X-3,169,X+3,175,red,2);L(X+3,169,X-3,175,red,2);
             }else if(load===0)C(X,164,3.6,mint);
-            else R(X-3.5,164-load*11,7,load*11,c);
+            else R(X-3.5,164-load*unit,7,load*unit,c);
           }
         }
         u.trace("scan","半円に沿った垂直抗力の測定",319,209,pts=>{
@@ -5361,16 +6160,23 @@
           }
           return [h,r,i];
         });
-        const current=n(2*h/r-2+3*cos(pi*k/6),8);
+        const current=force(pi*k/6);
         return [k===6&&a>=0&&b<=6,
-          "N₀ / mg = "+n(b)+" · "+k*30+"° · N / mg = "+(current<0?"×":n(current)),
-          "最下点から円に沿って右の 6 点を通ろう。× は接触を保てないことを表す。"];
+          "N₀ / mg = "+n(b)+" · "+k*30+"° · N / mg = "+(current<0?"×":n(current))+(fail?" · θ* = "+n(limit*180/pi,1)+"°":""),
+          b>6?"最下点の垂直抗力が上限を超えます。接触と谷底の荷重の両方に注目します。":fail?(back?"出発点が低く、車は途中で止まり、逆向きに滑ります。":"金の輪の位置で車がレールを離れ、以後は接触したまま測定点に届きません。"):"半円に沿って6個の印を通ります。金の線は荷重の上限です。頂点で抗力がちょうどゼロなら接触は続きます。×は届かないか、途中で離れた印です。"];
       }
-      u.drag("radius","ループの半径",319+R0,209-R0,p=>[h,snap((p-319)/6,5,14)/10,0]);
+      u.drag("radius","ループの半径",319+R0,209-R0,p=>{
+        const v=snap((p-319)/6,5,14)/10;
+        return [h,v,v===r?k:0];
+      },r+" m");
       u.tap("top","上部の力計",319,209-2*R0,()=>[h,r,2]);
       u.tap("side","右側の力計",444,121,()=>[h,r,1]);
       if(k===1)L(319+R0,209-R0,444,121,gold,1,true);
-      const side=2*h/r-2;
+      if(k&&broken){
+        const x=319+R0*sin(limit),Y=209-R0+R0*cos(limit);
+        C(x,Y,10,"none",gold,2.5);
+      }
+      const side=force(pi/2);
       return [k===2&&r>=1&&h<=2.5&&a>=0&&b<=6,"N↓ / mg = "+n(b)+" · N↑ / mg = "+(a<0?"×":n(a))+(k===1?" · N→ / mg = "+(side<0?"×":n(side)):""),"まず頂点で残る運動エネルギーを求めよう。×は頂点に届かないか、途中で離れることを示す。"];
     });
 
@@ -5467,11 +6273,12 @@
     });
 
   lab("centripetal","ワッシャーを目盛りに止める",
-    "半径 0.5 m、座金 4 枚。上面図で初速度の矢印を引き、放すとすぐ円運動するようにしよう。5 点は最初の 0.10 秒の予想、右はつり下げ部の初速度 v と加速度 a です。半径方向の速さは 0.06 m/s 未満、必要な向心力とつり下げた重さの差は 0.08 N 未満です。",
+    "半径と重さを保ち、上から見た初速度の矢印を引いて、おもり受けがほぼ上下しないようにします。半径方向の速さは0.06 m/s未満、必要な向心力と重さの差は0.08 N未満です。時間軸で最初の0.10秒をコマ送りできます。",
     "つり具が上下しなければ重力と張力がつり合う。同じ張力が机上の球の向心力を供給する。",
-    [.3,2],[["tangent",226,26]],([r,j,a,b],u)=>{
+    [.3,2],[["tangent",256,26],["strobe",29,105],["tangent",226,26]],([r,j,a,b,frame=5],u)=>{
       if(u.final){
-        const force=.2*b*b/r,weight=j*g/10;
+        const force=.2*b*b/r,weight=j*g/10,scale=j===6?25:30;
+        const limit=j===6?84:70;
         C(151,120,75,"#193755",dim);
         for(let j=0;j<16;j++){
           const q=tau*j/16;
@@ -5480,25 +6287,34 @@
 
         L(151,120,226,120,mint,3);C(151,120,5,ink);
         C(226,120,8,mint);
-        const preview=hanger(r,j,a,b);
-        for(const [x,y]of preview)C(151+150*x,120+150*y,3.4,mint,bg,1);
-        const end=116-150*(preview.at(-1)[2]-r);
-        L(365,end,420,end,gold,2,true);
-        A(226,120,226+30*a,120-30*b,gold,4);
-        W(99,120,r+" m",ink,14);
-        L(344,43,441,43,dim,4);L(392,43,392,116,mint,3);
-        R(368,116,48,32,steel,blue);
-        for(let i=0;i<j;i++)R(373,120+6*i,38,5,gold,bg,1);W(392,185,100*j+" g",blue);
-        W(345,31,"a",gold,16);W(444,31,"v",blue,16);
-        if(abs(weight-force)>.005)A(345,116,345,116+9*(weight-force)/(.2+j/10),gold,3);
-        else C(345,116,3,gold);
-        if(a)A(444,116,444,116-18*a,blue,3);else C(444,116,3,blue);
-        u.drag("tangent","真上から見た初速度",226+30*a,120-30*b,(x,y)=>[r,j,
-          snap((x-226)/1.5,-60,60)/20,snap((120-y)/1.5,-70,70)/20],"("+a+", "+b+") m/s");
+        const preview=[[r,0,r],...hanger(r,j,a,b)],lift=preview[frame][2]-r;
+        for(const [i,[x,y]]of preview.entries())if(i){
+          C(151+150*x,120+150*y,i===frame?6:3.4,i===frame?gold:mint,bg,1);
+        }
+        L(226,15,226,225,dim,1.5,true);
+        if(a||b)A(226,120,226+scale*a,120-scale*b,gold,4);
+        W(126,164,r+" m",ink,14);
+        W(106,221,j*100+" g",blue);
+        const end=101-150*lift;
+        L(350,101,430,101,gold,2,true);
+        L(357,29,427,29,dim,4);L(392,29,392,end,mint,3);
+        R(368,end,48,29,steel,blue);
+        for(let i=0;i<j;i++)R(373+20*(i%2),end+4+7*Math.floor(i/2),18,6,gold,bg,1);
+        W(343,29,"a₀",gold,16);W(445,29,"v₀",blue,16);
+        if(abs(weight-force)>.005)A(343,101,343,101+9*(weight-force)/(.2+j/10),gold,3);
+        else C(343,101,3,gold);
+        if(a)A(445,101,445,101-18*a,blue,3);else C(445,101,3,blue);
+        W(393,205,"Δh = "+n(1000*lift,1)+" mm",ink,15);
+        W(100,19,frame*20+" ms",gold,16);
+        L(29,45,29,195,steel,6);
+        for(let i=0;i<=5;i++)C(29,45+30*i,4.5,i===frame?gold:dim);
+        u.drag("strobe","おもり受けの時間軸",29,45+30*frame,(_,y)=>[r,j,a,b,snap((y-45)/30,0,5)],frame*20+" ms");
+        u.drag("tangent","真上から見た初速度",226+scale*a,120-scale*b,(x,y)=>[r,j,
+          snap((x-226)*20/scale,-60,60)/20,snap((120-y)*20/scale,-limit,limit)/20,frame],"("+a+", "+b+") m/s");
         return [abs(a)<.06&&near(force,weight,.08),
-          "vᵣ = "+a+" · vₜ = "+b+" m/s · Fᶜ = "+n(force)+" / "+n(weight)+" N",
-          abs(a)>=.06?"矢印が接線から外れると、放した瞬間から半径が変わります。":
-          "接線速度の大きさを変え、右のつり台が動こうとする向きを観察します。"];
+          "vᵣ = "+a+" · vₜ = "+b+" m/s · Fᶜ = "+n(force)+" / "+n(weight)+" N · Δh = "+n(lift*1000,1)+" mm",
+          abs(a)>=.06?"半径方向の初速度があると、おもり受けも動き出します。その瞬間の合力がゼロでも、同じ高さにとどまるとは限りません。":
+          "おもり受けの初速度は青い矢印、加速度は金の矢印です。接線方向の速さを変え、時間軸でおもり受けと最初の破線の間隔を比べます。"];
       }
       const x=210+160*r,y=53+160*(1-r),f=.2*3.5**2/r,z=j*g/10;
       rail(66);R(39,76,15,143,steel,dim);R(426,76,15,143,steel,dim);
@@ -5512,7 +6328,7 @@
       }W(90,99,100*j+" g");W(305,23,r+" m");
       const imbalance=z-f;
       if(!near(imbalance,0))A(145,y,145,trim(y+7*imbalance,20,215),imbalance>0?gold:mint,4);
-      u.drag("ball","机上の球",x,53,p=>[snap((p-210)/16,2,8)/10,j]);
+      u.drag("ball","机上の球",x,53,p=>[snap((p-210)/16,2,8)/10,j],r+" m");
       u.tap("rack","ワッシャー追加",210,y+15,()=>[r,j%8+1]);
       return [near(y,133)&&near(f,z),"Fᶜ = "+n(f)+" N · mg = "+n(z)+" N","つり具の上端を金線に合わせよう。ワッシャーは８枚の次に１枚に戻る。"];
     });
@@ -5641,11 +6457,25 @@
       return [f===1&&hypot(X-115,Y-80)<10,"r = "+r+" m · v = "+n(v)+" m/s · "+n(k*45,1)+"°"+(u.final?" · t = "+n(seconds,3)+" s":"")+(f?" · Δx = "+n((X-115)/40)+" m · Δy = "+n((80-Y)/40)+" m":""),"白い前回の軌跡と比べよう。糸を短くすると速さが増し、同じ角度を回る時間も短くなります。糸を離す方向と飛距離を分けて考えよう。"];
     });
 
+  // At the end of the one-second drive the rotor has turned
+  // one radian and spins at 2 rad/s. A tangential 10 N brake
+  // acts at the selected radius only after crossing the sensor.
+  function brakeRun(angle,radius=40,s=-1){
+    const torque=radius/10,start=(angle+1)/2,duration=4/torque;
+    const end=start+duration,tip=angle+duration,t=s<0?end:min(s,end);
+    const theta=t<1?t*t:t<start?2*t-1:tip-(end-t)**2/duration;
+    const omega=t<1?2*t:t<start?2:2*(end-t)/duration;
+    return {torque,start,duration,end,tip,t,theta,omega};
+  }
+  kit.studio.brakeRun=brakeRun;
   lab("rotation","回転台の針を止める",
-    "慣性モーメント 2 kg·m²。静止から 4 N·m を 1 秒加え、その後は空転させます。センサーを動かし、−4 N·m の制動トルクでちょうど 4 rad 回って止めよう。試してから右下の時間軸で角速度を振り返れます。",
-    "制動を始めたときはまだ角速度がある。逆のトルクで止まるまでの 1 秒間にさらに 1 rad 回るので、センサーは目標の手前に置く。",
-    [0,0],[["sensor",54,103],["spin"]],([a,w,...z],u)=>{
+    "慣性モーメントは2 kg·m²です。静止から4 N·mを1秒加え、その後は空転します。右上のブレーキの半径と外周のセンサーを決めます。作動後は接線方向に10 Nの力を逆向きに加えます。試運転で針を4 radに止めます。",
+    "作動時の角速度は2 rad/sです。ブレーキを軸から離すほど、同じ接線力でも逆向きのトルクが大きくなり、減速時間と回転角が小さくなります。",
+    [0,0],[["trigger",80,49],["trial"],["shoe",360,44],["trial"]],([a,w,...z],u)=>{
       if(u.final){
+        const fresh=z.length>1,cm=z[1]??40;
+        if(!fresh)u.archive?.("慣性モーメント 2 kg·m²。静止から 4 N·m を 1 秒加え、その後は空転させます。センサーを動かし、−4 N·m の制動トルクでちょうど 4 rad 回って止めよう。試してから右下の時間軸で角速度を振り返れます。","制動を始めたときはまだ角速度がある。逆のトルクで止まるまでの 1 秒間にさらに 1 rad 回るので、センサーは目標の手前に置く。","赤い弧は減速中に回った角度だ。金色の目標よりどれだけ手前でセンサーを作動させればよい？");
+        const {torque,start,duration,end,tip,t,theta,omega}=brakeRun(a,cm,z[0]);
         const pt=(q,r=103)=>[156+r*cos(q),119-r*sin(q)];
         C(156,119,103,"#183750",dim);
         for(let i=0;i<=60;i++)L(...pt(i/10,99),...pt(i/10,103),dim,1);
@@ -5657,36 +6487,61 @@
         for(let i=0;i<=6;i++)L(...pt(i,92),...pt(i,103),dim);
         path(40,x=>pt(x,89),mint,4);L(156,119,...pt(4,88),gold,5);
         L(...pt(a,85),...pt(a,103),red,4);
-        const tip=w?a+1:1;
-        const start=(a+1)/2,end=start+1,t=z[0]??end;
-        const theta=s=>s<1?s*s:s<start?2*s-1:tip-(end-s)**2;
-        const omega=t<1?2*t:t<start?2:2*(end-t);
+        if(fresh){
+          const shoe=260+4*cm;
+          L(281,44,460,44,steel,10);
+          for(let j=10;j<=50;j+=5)L(260+4*j,38,260+4*j,j%10?46:51,dim,1.4);
+          R(shoe-8,35,16,18,steel,gold);
+          W(378,17,cm+" cm · −"+n(torque)+" N·m",gold,16);
+          C(156,119,cm*1.75,"none",dim,1.25);
+          C(...pt(5.65,cm*1.75),4.5,gold);
+          u.drag("shoe","ブレーキの接触半径",shoe,44,x=>{
+            const v=5*snap((x-260)/20,2,10);
+            return v===cm?[a,w,...z]:[a,0,-1,v];
+          },cm+" cm");
+        }
         if(w){
-          path(24,q=>pt(a+q,56),red,3);
+          path(32,q=>pt(a+duration*q,56),red,3);
           for(let j=0;j<=4;j++){
-            const dt=j/4;
-            C(...pt(a+2*dt-dt**2,56),3,gold,bg,1);
+            const q=j/4;
+            C(...pt(a+duration*(2*q-q*q),56),3,gold,bg,1);
           }
-          for(let j=0;j<=round(end*20);j++){
+          for(let j=0;j<=Math.floor(end*20);j++){
             const x=290+166*j/(end*20);
             L(x,207,x,j%10?211:219,dim,1.4);
           }
           L(290,211,456,211,dim,1.7);
           W(372,184,n(t)+" s · "+n(omega)+" rad/s",violet,15);
-          u.drag("strobe","指針と角速度を振り返る",290+166*t/end,211,X=>[a,1,snap((X-290)*20*end/166,0,round(end*20))/20]);
+          L(290+166*start/end,204,290+166*start/end,220,red,2);
+          u.drag("strobe","指針と角速度を振り返る",290+166*t/end,211,X=>{
+            const s=snap((X-290)*20*end/166,0,round(end*20))/20;
+            return fresh?[a,1,X>=456?-1:s,cm]:[a,1,s];
+          },n(t,3)+" s");
         }
-        A(156,119,...pt(w?theta(t):1,84),w&&t<end?violet:mint,4);
+        A(156,119,...pt(w?theta:1,84),w&&t<end?violet:mint,4);
         for(let i=0;i<=6;i++){
           const p=pt(i,72);C(...p,10,"#183750");W(...p,i+"",ink,15);
         }
         W(370,77,a+" rad",red);W(370,117,"4 rad",gold);W(370,157,w?n(tip)+" rad":"—",mint);
-        u.drag("sensor","ブレーキセンサー",...pt(a),(x,y)=>{
+        const move=(x,y)=>{
           const t=Math.atan2(119-y,x-156);
-          return [snap((t<0?t+tau:t)*10,10,50)/10,0];
-        });
-        u.btn("spin","試運転",w?null:()=>[a,1]);
-        return [!!w&&near(tip,4),"θ* = "+a+" rad · θ = "+(w?n(tip):"—")+" rad"+(w?" · θ("+n(t)+" s) = "+n(theta(t),3)+" rad":""),
-          "赤い弧は減速中に回った角度だ。金色の目標よりどれだけ手前でセンサーを作動させればよい？"];
+          return snap((t<0?t+tau:t)*10,10,50)/10;
+        };
+        const oldMove=(x,y)=>[move(x,y),0];
+        if(fresh){
+          u.drag("trigger","ブレーキセンサー",...pt(a),(x,y)=>{
+            const b=move(x,y);
+            return b===a?[a,w,...z]:[b,0,-1,cm];
+          },a+" rad");
+          u.btn("trial","試運転",w?null:()=>[a,1,-1,cm]);
+          u.legacy("sensor","ブレーキセンサー",oldMove);
+          if(!w)u.legacy("spin","試運転",()=>[a,1],"btn");
+        }else{
+          u.drag("sensor","ブレーキセンサー",...pt(a),oldMove,a+" rad");
+          u.btn("spin","試運転",w?null:()=>[a,1]);
+        }
+        return [!!w&&near(tip,4),"θ* = "+a+" rad · θ = "+(w?n(tip,3):"—")+" rad"+(w?" · θ("+n(t,3)+" s) = "+n(theta,3)+" rad":""),
+          "試運転後に下の時間軸を動かします。赤い弧は減速中に回った角度です。早めに作動させても行き過ぎるとき、制動トルクをどう増やせますか。"];
       }
       const k=z.length;
       disc(136,117,89);
@@ -5695,10 +6550,14 @@
         L(136+79*cos(q),117-79*sin(q),136+87*cos(q),117-87*sin(q),j%5?dim:gold,j%5?1:2);
       }
       L(136,117,136+85*cos(7),117-85*sin(7),gold,6);A(136,117,136+70*cos(a),117-70*sin(a),mint,5);
+      if(abs(a)>=tau){
+        C(136,117,59,"none",gold,2);
+        path(20,t=>[136+47*cos(t*(a%tau)),117-47*sin(t*(a%tau))],blue,3);
+      }
       [4,0,-4].forEach((f,i)=>{
         const y=56+59*i;
         R(282,y-20,36,40,steel,[mint,dim,red][i]);
-        W(370,y,f+" N·m",ink);W(444,y,z[i]??"—",gold);
+        W(370,y,f+" N·m",ink);W(444,y,(i+1)+" · "+(z[i]??"—"),gold,14);
         u.tap(["plus","free","minus"][i],f+" N·m",300,y,()=>k<3?[a+w+f/4,w+f/2,...z,f]:[a,w,...z]);
       });
       u.btn("again","原点に戻る",()=>[0,0]);
@@ -5881,10 +6740,18 @@
       return [abs(err(a,40))<.1&&abs(err(b,20))<.1,pace+" m/s · Δa₁ = "+n(err(a,40),3)+" · Δa₂ = "+n(err(b,20),3)+" m/s²","負は水平成分の不足、正は曲がり過ぎを表す。角度を別々に合わせよう。"];
     });
 
+  // Once the driving torque is switched off, this is the lateral
+  // reaction ON the bearing. Y follows the top view (down the page).
+  function bearingAt(X,Y,I,phase){
+    const a=rad(phase),x=X*cos(a)+Y*sin(a),y=Y*cos(a)-X*sin(a);
+    const w=18/I;
+    return {x,y,fx:x*w*w,fy:-y*w*w};
+  }
+  kit.studio.bearingAt=bearingAt;
   lab("rotation-dynamics","偏ったはずみ車と 2 本の可動アーム",
     "横溝にあるおもりは真ちゅうの筒をかぶせて 2 kg にしました。溝に沿って動かし、1 kg のおもりをドラッグして半径と向きを調節します。はずみ車の重心を軸上に合わせ、静止状態から 9 N·m のトルクを 2 秒間加えた後の角速度を 2.5～2.7 rad/s にしてください。",
     "釣り合いには質量と半径の積、慣性モーメントには質量と半径の 2 乗の積が関係します。両方のアームを同じ割合で伸ばすと、釣り合いを保ったまま角加速度が小さくなります。",
-    [0],[["sleeve",121,120],["arm",229,120],["spin"]],([m,r=2,s=2,d=0,f=0],u)=>{
+    [0],[["sleeve",121,120],["arm",229,120],["spin"]],([m,r,s=2,d=0,f=0],u)=>{
       if(u.final){
         // The horizontal slider carries the extra sleeve. The hinged arm
         // can sweep over the opposite semicircle as well as change radius.
@@ -5906,11 +6773,15 @@
         C(cx,cy,9,dim,bg);C(cx,cy,4,bg);
         C(x,cy,17,steel,gold,3);C(x,cy,12,gold);
         C(p,q,13,mint,bg);
-        u.drag("sleeve","真ちゅうの筒",x,cy,X=>[m,snap(sign*(X-cx)/9,3,10)/4,s,d,0]);
+        u.drag("sleeve","真ちゅうの筒",x,cy,X=>{
+          const q=snap(sign*(X-cx)/9,3,10)/4;
+          return [m,q,s,d,q===r?f:0];
+        },r+" m");
         u.drag("arm","回転・伸縮アーム",p,q,(x,y)=>{
           const dx=max(0,-sign*(x-cx)),dy=y-cy;
-          return [m,r,snap(hypot(dx,dy)/9,3,10)/4,15*snap(Math.atan2(dy,dx)*12/pi,-6,6),0];
-        });
+          const R=snap(hypot(dx,dy)/9,3,10)/4,D=15*snap(Math.atan2(dy,dx)*12/pi,-6,6);
+          return [m,r,R,D,R===s&&D===d?f:0];
+        },s+" m · "+d+"°");
         W(366,24,"2 kg · "+r+" m",gold);W(366,51,"1 kg · "+s+" m",mint);
         R(285,72,164,78,steel,dim,6);C(327,111,30,bg,dim,1);
         L(303,111,351,111,dim,1);L(327,87,327,135,dim,1);
@@ -5925,6 +6796,8 @@
           !f?"両方のアームが釣り合いました。2 秒間通電し、この半径の組み合わせでの角速度を測ります。":
           "釣り合っていても、目標の角速度になるとは限りません。半径の比を保ったまま、軸からの距離を変えます。"];
       }
+      const scope=u.phase===1&&r!=null;
+      if(u.phase===1&&!scope)u.archive?.("おもり 2 個で慣性モーメントを 9 kg·m² にしながら、重心は軸からずらしてみよう。",null,"両方とも外側でも、バランスが取れるとは限らない。質量モーメントの両成分を見よう。");
       let I=1,X=0,Y=0,k=0;
       C(171,120,104,"#17324a",dim);C(171,120,90,"none",steel,6);
       for(let j=0;j<8;j++){
@@ -5940,52 +6813,83 @@
         C(a,b,17,t?mint:bg,t?mint:dim);
         if(t)C(a,b,8,bg,gold);
         else C(a,b,12,"none",steel,1);
-        if(u.final){
-          if(t)u.drag("balance"+i,"("+x+", "+-y+")",a,b,(q,p)=>{
-            const j=holes.findIndex(([h,w])=>hypot(171+h*46-q,120+w*46-p)<24);
-            return [j<0||m&1<<j?m:m^1<<j^1<<i];
-          });
-        }else u.tap(["outerL","innerL","innerR","outerR","base","top"][i],"("+x+", "+-y+")",a,b,()=>[m^1<<i]);
+        const click=["outerL","innerL","innerR","outerR","base","top"][i],label="("+x+", "+-y+")";
+        if(scope){
+          u.tap("peg"+i,label,a,b,()=>[m^1<<i,r]);
+          u.legacy(click,label,()=>[m^1<<i],"tap");
+        }else u.tap(click,label,a,b,()=>[m^1<<i]);
       });
       if(X||Y)A(171,120,171+12*X,120+12*Y,red);
+      if(scope){
+        const at=(angle,d=55)=>[372+d*cos(rad(angle)),123-d*sin(rad(angle))];
+        const {x,y,fx,fy}=bearingAt(X,Y,I,r);
+        W(372,22,k+" / 2 · I = "+I,ink,16);
+        W(372,45,"φ = "+r+"°",gold,16);
+        C(372,123,56,steel,dim);
+        for(let j=0;j<24;j++)L(...at(j*15,49),...at(j*15),dim,j%3?1:2.4);
+        L(330,123,414,123,blue,1.8);L(372,81,372,165,dim,1.4,true);
+        W(454,123,"x",blue,15);
+        if(X||Y)A(372,123,372+11*x,123+11*y,red,3);else C(372,123,5,mint);
+        L(...at(r,44),...at(r,61),gold,4);
+        W(373,205,"Fₓ = "+n(fx)+" N",abs(fx)<1e-8?mint:blue);
+        u.drag("phase","軸受のストロボ位相",...at(r),(x,y)=>{
+          const b=Math.atan2(123-y,x-372);
+          return [m,15*(round((b<0?b+tau:b)*12/pi)%24)];
+        },r+"°");
+        return [false,"I = "+I+" kg·m² · ω = "+n(18/I)+" rad/s · F = ("+n(fx)+", "+n(fy)+") N",
+          "左は取り付け位置、右はφだけ回転したときに重い側が向く方向です。赤い矢印を縦に向けます。左右の力がなくても、他の方向はどうですか。"];
+      }
       W(374,62,k+" / 2");W(374,119,"I = "+I);W(374,179,"Σmr = ("+X+", "+-Y+")",X||Y?red:mint);
       return [k===2&&!X&&!Y&&near(18/I,2),"I = "+I+" kg·m² · ω = "+n(18/I)+" rad/s","光る輪がおもりだ。２個の質量モーメントの和がゼロか確認してから角速度を確かめよう。"];
     });
 
   lab("cavendish-balance","向きを替えて微小なねじれを測る",
-    "鏡から目盛りまで 1.5 m。鏡が 1 μrad 回ると光線は 2 μrad 回ります。下の指針でゼロ点を探し、右側でスリットの半幅を調節して両方の光点が通る最小幅にしよう。目盛りは鏡のねじれ角に換算済みです。",
+    "鏡が1 μrad回ると光は2 μrad向きを変えます。左の受光器を動かし、鏡面からスクリーンまでの垂直距離Lを選びます。下の角度目盛でゼロ点を決め、両側の光点が通る最小のスリット半幅に調整します。",
     "大球の入れ替えで重力のモーメントは逆転するが、ゼロ点のずれは変わらない。平均がずれで、差の半分が重力信号になる。",
-    [1,0,0],[["tare",267,188],["slot",452,86]],([d,m,v,w=9],u)=>{
+    [1,0,0],[["slot",452,86],["baseline",130,115],["tare",267,188],["slot",452,58]],([d,m,v,w=9,D=1.5],u)=>{
       const q=2+d*7;
-      C(169,107,70,"none",steel,1.6);
-      for(const q of [-1,1])path(26,t=>[169+q*73*cos(t-0.5),107+80*sin(t-0.5)],steel,1.5);
-      R(151,30,36,36,steel,dim,7);
-      L(169,65,169,106,dim,1,true);
-      // The readout contains the zero offset; the actual deflection does not.
-      const dx=73*cos(d*7e-6),dy=73*sin(d*7e-6);
-      L(169-dx,107-dy,169+dx,107+dy,ink,3);C(169,107,6,dim);
-      for(const j of [-1,1]){C(169+dx*j,107+dy*j,9,gold);C(169+73*j,107+51*j*d,20,steel,blue)}
-      L(169,104,169,94,dim,2);
-      L(166,99,172,89,blue,4);
-      P([[47,77],[169,94],[240+13.5*q,181]],red,1.4);
-      R(25,70,32,14,steel,dim);C(55,77,4,red);
-      C(240+13.5*q,182,4,red);
+      // Plan view. Reflected and incident rays are indistinguishable
+      // at this scale. Draw a separate, calibrated angular ruler below.
+      const L0=55+30*D,x0=130-30*D*Math.tan(14e-6*d);
+      const dx=71*cos(d*7e-6),dy=71*sin(d*7e-6);
+      for(const j of [-1,1]){
+        L(130+71*j,23,130+71*j,87,steel,6);
+        C(130+71*j,55+32*j*d,17,steel,blue);
+        C(130+dx*j,55+dy*j,8,gold);
+      }
+      L(130-dx,55-dy,130+dx,55+dy,ink,2.6);
+      W(130,20,"L = "+D+" m",gold,16);
+      R(115,48,30,11,steel,dim);
+      L(114,59,146,59,blue,3);
+      L(130,59,x0,L0,red,2);
+      L(108,76,108,139,steel,4);
+      for(let j=0;j<4;j++)L(97,85+15*j,112,85+15*j,dim,1.7);
+      R(107,L0-6,47,14,steel,gold,3);
+      C(x0,L0,4,red);
+      const active=u.final&&u.prior.length;
+      if(active)W(211,132,"Δx = "+28*D+" μm",ink,15);
+      else C(240+13.5*q,182,4,red);
       R(292,18,132,78,bg,dim);W(358,36,u.final?"+9 / −5 μrad":"拡大表示",dim,14);
       W(341,69,q+" μrad",gold,17);
       if(u.final&&u.prior.length){
-        // In the paraxial limit x = 2 L θ. At L = 1.5 m the optical
-        // stop moves 3 micrometres per microradian of mirror deflection.
-        const signal=w/3,x=240+13.5*v;
+        // D is normal to the nominal mirror plane. A change in
+        // separation rescales the slit, never the measured angles.
+        const signal=w/(2*D),x=240+13.5*v;
         L(452,26,452,158,dim,3);
         for(let j=3;j<=36;j++)L(j%3?448:441,170-4*j,452,170-4*j,dim,1.4);
-        W(358,112,"L = 1.5 m",dim,15);W(358,138,"±"+w+" μm",violet);
-        u.drag("slot","スリットの半幅",452,170-4*w,(_,y)=>[d,m,v,snap((170-y)/4,3,36)]);
-        u.drag("tare","スリット中心のゼロ点",x,188,X=>[d,m,snap((X-240)/13.5,-12,12),w]);
+        W(358,112,2*D+" μm/μrad",dim,15);W(358,138,"±"+w+" μm",violet);
+        u.drag("baseline","反射光の受光器",130,L0,(_,y)=>[d,m,v,w,snap((y-55)/15,2,5)/2],D+" m");
+        u.drag("slot","スリットの半幅",452,170-4*w,(_,y)=>[d,m,v,snap((170-y)/4,3,36),D],"±"+w+" μm");
+        u.drag("tare","スリット中心のゼロ点",x,188,X=>[d,m,snap((X-240)/13.5,-12,12),w,D],v+" μrad");
         // The earlier double cursor's opening was mechanically fixed
         // to the observed half-signal. Retain that physical setting on replay.
         u.legacy("zero","ねじれ角のカーソル",X=>[d,m,snap((X-240)/13.5,-12,12),3*u.prior[0][2]]);
         L(max(7,x-13.5*signal),170,min(473,x+13.5*signal),170,dim,1.6);
         L(x,170,x,197,gold,2);
+        for(const side of [9,-5]){
+          const hit=abs(side-v)<=signal+1e-8;
+          C(240+13.5*side,184,5.2,hit?mint:bg,hit?mint:red,2.2);
+        }
         for(const j of [-1,1]){
           const c=j>0?mint:blue,X=x+j*13.5*signal;
           if(X<9||X>471){
@@ -5998,11 +6902,15 @@
       if(m&2)L(162.5,189,182.5,189,blue,2);
       if(!u.final){W(360,113,m&1?"+9 μrad":"—",mint);W(360,141,m&2?"−5 μrad":"—",blue)}
       marks(78,402,201,12,i=>2*i-12);
-      u.tap("flip","大球を入れ替える",169,48,()=>u.final?[-d,m,v,w]:[-d,m,v]);
-      u.tap("log","平衡値を記録",406,69,()=>[d,m|(d===1?1:2),v,...(u.final?[w]:[])]);
-      if(!u.final)u.drag("zero","ねじれ角のカーソル",240+13.5*v,188,x=>[d,m,snap((x-240)/13.5,-12,12)]);
+      u.tap("flip","大球を入れ替える",201,55+32*d,()=>active?[-d,m,v,w,D]:[-d,m,v]);
+      if(active)u.legacy("log","平衡値を記録",()=>[d,m,v,w,D],"tap");
+      else u.tap("log","平衡値を記録",406,69,()=>[d,m|(d===1?1:2),v]);
+      if(!u.final)u.drag("zero","ねじれ角のカーソル",240+13.5*v,188,x=>[d,m,snap((x-240)/13.5,-12,12)],v+" μrad");
       const log=(m&1?"+9":"—")+" / "+(m&2?"−5":"—");
-      return [m===3&&v===2&&w===21,"θ = "+q+" μrad · "+log+" μrad · θ* = "+v+" μrad"+(u.final&&u.prior.length?" · ±"+w+" μm":""),u.final?(v===2?"小さい角度では光点の変位は光路長と反射光の角度の積です。1 m × 1 μrad は 1 μm。必要なのはスリットの半幅です。":"スリットの中心を動かすと両方の印が同じだけ動きます。開口を最小にするには左右にどれずつ余裕が必要ですか。"):"入れ替えで重力によるねじれは逆になる。装置のずれも逆になるだろうか。"];
+      const pass=w>=max(abs(v-9),abs(v+5))*2*D;
+      return [m===3&&v===2&&w===14*D,
+        "θ = "+q+" μrad · "+log+" μrad · θ* = "+v+" μrad"+(active?" · "+D+" m · ±"+w+" μm":""),
+        active?(pass?"両方の光点が通りました。さらに狭めると、両方とも同時に遮られますか。":v===2?"緑の点は光が通り、赤い輪は遮られる印です。Lをmで表すと、鏡が1 μrad回るたびに光点は約2L μm移動します。":"2つの読みの中点がゼロ点のずれです。下は鏡の角度、右の開口はμmです。受光器を近づけたり遠ざけたりしたとき、変わらないのはどちらですか。"):"入れ替えで重力によるねじれは逆になる。装置のずれも逆になるだろうか。"];
     });
 
   lab("kepler-orbits","彗星の二つの観測点",
@@ -6248,8 +7156,8 @@
 
   // Checkpoints and carry rules are experiments the student can reproduce.
   kit.studio.inquire("uniform-accel",
-    ["静止から前後半とも加速し、前半の加速度を大きくして、4 秒で 16 m 進もう。下の測定点で 3 秒後の変位を読もう。",
-     "中点の速度を決め、終速度で全体の面積を調整しよう。測定線の左側の面積がその時点の変位。",[["mid",234,115],["end",404,98],["t3"]],([a,b,t])=>2*a+b===16&&b<2*a&&b>a&&t===3]);
+    ["静止から出発し、前半と後半で加速します。前半の加速度を大きくして4秒で16 m進め、下の1、2、3秒のどれかを押してその瞬間の位置を記録します。",
+     "中点の速度を決め、終速度で全体の面積を調整しよう。測定線の左側の面積がその時点の変位。",[["mid",234,115],["end",404,98],["t3"]],([a,b,t])=>2*a+b===16&&b<2*a&&b>a&&t>=1&&t<=3,()=>[0,0,4,0,0,0,13]]);
   kit.studio.inquire("freefall",
     ["2 球を同時に放し、先に着地した瞬間に止めよう。もう一方はどれだけ落ちた？",
      "放すだけでは時間は進まない。床の印で最初の着地を見よう。",[["high"],["low"],["step"],["step"]],([a,b])=>a===2&&b===2]);
@@ -6265,8 +7173,9 @@
     ["0.10 秒ごとに打点し、1～9 cm と 9～25 cm で一つずつ穴が抜けています。二つの折り目を動かし、各区間を等分して平均速度を求めよう。欠けた穴は折り目にあるでしょうか。紫のピンで予想できます。",
      "緑と青の帯は折り目の左右の長さです。両端が重なれば同じ長さです。各区間は 2 拍分なので、全体の変位を 0.20 秒で割ろう。",[["creaseA",96,149],["creaseB",216,149]],s=>s.length===3?!!(s[0]||s[1]):s[0]===1&&s[1]===1,s=>[s[0],s[1],.8,s[7]?14:26,29]]);
   kit.studio.inquire("measurement-error",
-    ["ゼロ点と倍率を調節できる。長い標準器だけが正しく読める設定を探そう。両端とも実測すること。",
-     "まず両端を調べよう。二つのずれが相殺する場合がある。",[["long"],["short"]],([o,k,m])=>m===3&&o!==0&&k+o===100]);
+    ["右のブロック台を上下に動かし、100 mmより短いブロックを選びます。ゼロ点と倍率を変えて、ブロックだけが正しく読めるように両方の比較器を押して測ります。",
+     "閉じたときの誤差は長さによりません。倍率が1ポイントずれると、50 mmの読みはどれだけ変わりますか？",[["blocks",462,78],["tare",147,153],["gauge"],["empty"]],([o,k,m,L])=>m===3&&o!==0&&(L==null?k+o===100:L<100&&100*o+L*k===100*L),
+     ([o,k,m,L])=>L==null?[2,98,0]:[o,k,0,100]]);
   kit.studio.inquire("terminal-velocity",
     ["荷物は高さ 16 m から 6 m/s で降下し、高さ 12 m で傘を替えるとすぐに新しい終端速度になります。着地時の降下速度が半分になる傘を探します。下の 6 m では風に流されるので、時間とずれを記録します。",
      "抵抗係数を変えて着地速度を比べよう。空気抵抗は速さの 2 乗に比例する。",[["canopy1"],["drop"]],([h,k,f])=>f&&k===2,([h,k])=>[h,k,0]]);
@@ -6280,13 +7189,13 @@
      ([,,j])=>j==null?[0,-1]:[0,-1,2]]);
   kit.studio.inquire("chase-and-meet",
     ["甲は 8 m/s の等速、前方の乙は静止から 2 m/s² で加速する。乙の出発点を変え、甲が追い越す瞬間を撮影し、乙が追い付く 2 回目の出会いも探そう。",
-     "どちらの出会いでも位置の差はゼロだが、速度差は逆符号。出発点を変えると写真は消える。",[["lead",128,89],["clock",212,201],["mark"],["clock",326,201]],([d,t,m])=>m>0&&t>m&&d+t*t===8*t&&2*t>8]);
+     "どちらの出会いでも位置の差はゼロだが、速度差は逆符号。出発点を変えると写真は消える。",[["blocks",128,89],["clock",212,201],["mark"],["clock",326,201]],([d,t,m])=>m>0&&t>m&&d+t*t===8*t&&2*t>8,([d])=>[d,2,0,0]]);
   kit.studio.inquire("vernier-micrometer",
     ["ノギスを閉じて照合レンズを一組の目盛りに合わせます。右上の 5 倍拡大図で二つの短い線のずれをなくそう。副尺は 1 目盛り 0.1 mm です。まず閉じたときの値を記録します。",
-     "副尺のゼロの手前の本尺目盛と、ぴったり重なる副尺目盛を読もう。",[["check"],["main",40,145],["fine",120,197]],([m,a,b])=>m===1&&a===0&&b===2]);
+     "副尺のゼロの手前の本尺目盛と、ぴったり重なる副尺目盛を読もう。",[["check"],["main",40,145],["fine",120,197]],([m,a,b])=>m===1&&a===0&&b===2,()=>[1,3,7,0]]);
   kit.studio.inquire("inertia",
     ["各拍で先に速度を変え、1 秒間滑る。最初の 2 拍で 4 m 進み、2 拍目の終わりも右向きに 2 m/s で滑ろう。",
-     "手を離した後の矢印を見よう。押さない拍でも速さは消えない。",[["right"],["glide"]],([p,v,t])=>p===4&&v===2&&t===2,s=>[...s,1,6,0]]);
+     "手を離した後の矢印を見よう。押さない拍でも速さは消えない。",[["right"],["glide"]],([p,v,t])=>p===4&&v===2&&t===2,s=>[...s,1,6,0,0]]);
   kit.studio.inquire("newton2",
     ["空車は 2 kg、荷物は 3 kg。空車のまま両方の推進器を使い、右向きに 1 m/s² で加速しよう。",
      "空車に必要な合力を求め、左右の推力の差と比べよう。",[["east"],["west"]],([m,a,b])=>!m&&8*a-6*b===2,s=>s],
@@ -6303,8 +7212,9 @@
      [["ring",188,110],["record"]],([f,m])=>m===1?f===2:m===5&&9.8-f>=5&&9.8-f<=8,
      ([f,m])=>m===1?[f,0,30]:[f,0,30,-18]]);
   kit.studio.inquire("table-hanger",
-    ["全質量 5 kg、μₛ＝0.3、μₖ＝0.25。おもりは 1 個 0.2 kg。台車が動き始める最小のつり下げ質量を見つけ、手を放そう。",
-     "つり下げた重さを台車の最大静止摩擦力と比べよう。動摩擦で発進は決まらない。",[["down"],["go"]],([k,f])=>k===6&&f===1,([k])=>[k,0]]);
+    ["全質量は 5 kg、μₛ＝0.3、μₖ＝0.25。分銅は 1 枚 0.2 kg。動き出す最小のつり下げ質量を探します。台車の固定中に点灯し、解放後に消灯するよう金色の接点を動かします。",
+     "固定中の張力はかごの重さと同じです。解放してかごが下向きに加速すると、張力はどう変わりますか。金色の接点を二つの張力の間に置きます。",[["load"],["switch",186,210],["go"]],([k,f,pin])=>k===6&&f===1&&
+       (pin==null||pin>1.2*g*.95+1e-9&&pin<1.2*g-1e-9),([k])=>[k,0]]);
   kit.studio.inquire("rope-over-edge",
     ["長さ 4 m の一様なロープを滑らかな机に置く。垂れた部分が机上の長さの 3/5 になるように端を動かし、加速度計を読もう。",
      "机上と机外の長さを合わせ、全長のうち垂れた割合を求めよう。",[["end",268,108],["chip"]],([h,m,r])=>r===1&&h===6,([h,,,j])=>j==null?[4,35,70]:[h,35,14,0]]);
@@ -6312,18 +7222,18 @@
     ["箱の重さは 10 N、μₛ＝0.6、μₖ＝0.4、封印の限界は 8 N。静止から始め、箱が動かずに耐えられる最大の整数の引く力を探そう。",
      "静止摩擦は引く力とともに増える。滑ったら封印を貼り直そう。",[["pull",280,72]],([f,m])=>m===0&&f===6,s=>s],
     ["力の目盛りを右に引いてから戻します。一筆でも操作できます。箱を滑らせた後に先ほど静止できた上限に戻して撮影しよう。右の白抜きの輪は前の引く力と摩擦力です。今回は同じ点になるでしょうか。",
-     "滑り出すには限界を超える必要がある。封印は破らないようにしよう。",[["pull",320,72],["pull",280,72],["photo"]],([f,m,c])=>m===1&&f===6&&c===1,s=>s]);
+     "滑り出すには限界を超える必要がある。封印は破らないようにしよう。",[["pull",320,72],["pull",280,72],["photo"]],([f,m,c])=>m===1&&f===6&&c===1,([f,m])=>[f,m,0,0]]);
   kit.studio.inquire("wall-friction",
     ["看板の重さは 20 N、展示品は 1 個 5 N、μₛ＝0.5。看板を押さえ、昇降台で 2 個掛けて、滑らずに済む最小の押す力を探します。",
      "挟む力の半分が摩擦力の上限。看板自体の重さを忘れずに。",[["press",210,44],["rack",446,118]],([f,k])=>f===60&&k===2,s=>s[3]?[s[0],3,0,1]:s]);
   kit.studio.inquire("stacked-block-friction",
     ["3 kg の板に荷物 1 kg、μₛ＝0.4。2 拍で 20 N·s を与え、後半だけ滑らせよう。滑らせないために必要な摩擦力の最大値 f* を先に予測しよう。",
-     "共通の加速度は押す力を 4 kg で割った値。上の荷物に必要な摩擦力を計算し、上の目盛で予測しよう。変更すると最初に戻る。",[["limit",305,22],["jet0"],["jet3"]],([t,v,s,q,m])=>t===2&&s&&4*v===20&&q===m],
+     "共通の加速度は押す力を 4 kg で割った値。上の荷物に必要な摩擦力を計算し、上の目盛で予測しよう。変更すると最初に戻る。",[["forecast",305,22],["jet0"],["jet3"]],([t,v,s,q,m])=>t===2&&s&&4*v===20&&q===m],
     ["同じ 2 拍で 20 N·s を与え、今度は滑らせずに運ぼう。必要な摩擦力の最大値も改めて予測しよう。",
-     "両方の拍で摩擦の限界内にしよう。大きいほうの力から予測し、変更すると最初に戻る。",[["limit",265,22],["jet1"],["jet2"]],([t,v,s,q,m])=>t===2&&!s&&4*v===20&&q===m]);
+     "両方の拍で摩擦の限界内にしよう。大きいほうの力から予測し、変更すると最初に戻る。",[["forecast",265,22],["jet1"],["jet2"]],([t,v,s,q,m])=>t===2&&!s&&4*v===20&&q===m,()=>[-1,1,5,0,0]]);
   kit.studio.inquire("two-rope-equilibrium",
     ["天井はランプの 3 m 上。20 N のおもりを加え、取付点を 3 m 離して張力を等しくしよう。各張力はいくら？",
-     "ランプの下のスイッチでおもりを足そう。真上を基準に、左右の水平距離を足した値が間隔。",[["ballast"],["left",180,47],["right",300,47]],([a,b,m])=>a===b&&a+b===3&&m===1,s=>s]);
+     "ランプの下のスイッチでおもりを足そう。真上を基準に、左右の水平距離を足した値が間隔。",[["ballast"],["left",180,47],["right",300,47]],([a,b,m])=>a===b&&a+b===3&&m===1,s=>[...s,3,0]]);
   kit.studio.inquire("conveyor-friction",
     ["右へ 1 m/s で滑る箱が、右へ 4 m/s で進む緑のベルトに乗ります。箱に働く摩擦力の向きを示し、速度が一致するまでの Δv を予測してください。",
      "右を正にして、ベルトの速度から箱の速度を引こう。上の目盛と力の矢印を動かそう。",[["change",288,24],["force",187,79]],([i,d,w])=>i===0&&d===1&&w===3,()=>[1,0,0,3]]);
@@ -6351,7 +7261,7 @@
     ["左に 100 N/m のばね 2 本を直列につなぎ、右に剛体棒を残そう。荷重を 9 N にしても動かないのはなぜ？",
      "右の目盛で力を変えよう。一方の列が伸びないと水平な板全体の動きが制限される。",[["a"],["b"],["load",439,59]],([m,f])=>m===3&&f===9],
     ["次は両列に等しく荷重を分け、6 N で板を 3 cm 下げよう。",
-     "並列の 2 列は変位が等しい。ばね 2 本を直列にすると、その列のばね定数は半分になる。",[["a"],["c"]],([m,f])=>f===6&&!!((m&3)&&(m&12))&&((m&1)+(m>>1&1))===1&&((m>>2&1)+(m>>3&1))===1]);
+     "並列の 2 列は変位が等しい。ばね 2 本を直列にすると、その列のばね定数は半分になる。",[["a"],["c"]],([m,f])=>f===6&&!!((m&3)&&(m&12))&&((m&1)+(m>>1&1))===1&&((m>>2&1)+(m>>3&1))===1,()=>[0,6,0,15]]);
   kit.studio.inquire("rolling-motion",
     ["輪・球・円柱が同じ傾斜を静止から滑らずに転がる。球と円柱を同時に放し、輪のゴールカメラで、球だけがすでに着いて円柱はまだの瞬間を撮ろう。",
      "到着時刻を比べ、輪が球と円柱の間に着くように調整しよう。輪の列の四角を押すと通過時に自動で静止する。",[["waitBall",377,119],["waitDrum",377,191],["gate0"]],([a,b,k])=>a===b&&a>sqrt(72/g)-sqrt(54/g)&&a<sqrt(72/g)-sqrt(50.4/g)&&k===0,s=>s[3]?[2,6,0,1]:[6,6,-1]]);
@@ -6363,22 +7273,22 @@
      },()=>[9,9,0,0,0,0]]);
   kit.studio.inquire("pulley-system",
     ["上枠に固定して、下枠を 2 本のロープが支え、自由端が下向きになるように通そう。引く力は？",
-     "上下の枠を結ぶ部分だけが短くなる。最後に向きを変えても支える本数は増えない。",[["top"],["bottom"],["top"]],s=>s.length===3&&s[0]===0,()=>[0,0]]);
+     "上下の枠を結ぶ部分だけが短くなる。最後に向きを変えても支える本数は増えない。",[["top"],["bottom"],["top"]],s=>s.length===3&&s[0]===0,()=>[-1,0,0,0]]);
   kit.studio.inquire("contact-pressure",
     ["脚の間隔は 8 m、敷板は 1 枚 50 cm² で計 4 枚あります。左右の脚を押して枚数を調整し、600 N の箱を中央に置いて、両側の圧力をちょうど 30 kPa にしてください。",
      "箱が中央にあれば、両脚で重さを半分ずつ支えます。表示は左から、左脚から箱までの距離、両脚の面積、支える力、圧力の順です。",[["left"],["right"],["load",240,67]],([a,b,j])=>a===2&&b===2&&j===4,s=>s]);
   kit.studio.inquire("truss-bridge",
-    ["支間を 10 m に広げて水平材を外し、固定した両橋台で横向きの力を受ける。各斜材の軸方向の圧縮力を最小にして、各橋台にかかる水平力を読もう。",
-     "底辺の中央で下弦材を切り替えよう。スパンを固定し、頂点を上げると圧縮力と水平力はどうなる？",[["span",430,195],["tie"],["peak",240,81]],([h,d,k])=>d===5&&h===3&&k===1,([h,d])=>[h,d,0,d,0,0]]);
+    ["支間を 10 m に広げ、斜材の圧縮力を最小にします。左上の圧力計を回すと両側のジャッキが内向きに押します。つなぎ材に引張力も圧縮力もかからないようにして、下のピンを抜きます。",
+     "斜材は橋台を外に押します。ジャッキが弱いとつなぎ材に引張力、強いと圧縮力がかかります。力を抜いてからピンを外します。橋の形を変えるとピンが戻ります。",[["span",430,195],["peak",240,81],["jack",53,40],["pin"]],([h,d,k,J])=>d===5&&h===3&&k===1&&(J==null||near(J,3*d/h)),([h,d])=>[h,d,0,d,0,0]]);
   kit.studio.inquire("incline-friction-coefficient",
     ["まず滑る角度と滑らない角度を 20° 以上離して実測しよう。",
      "青は静止、緑は滑動です。大まかな測定では両端の角度を残します。差が小さければ範囲を広げます。",[["rough"],["lift",203,49],["rough"]],([a,l,h])=>l>0&&h<90&&h-l>=20,s=>s[3]>=2?[s[1],s[1],s[2],0,80]:s]);
   kit.studio.inquire("collision",
-    ["台車 A を放し、8 m/s で静止している同じ質量の台車 B に衝突させます。ストロボは 0.25 秒おきに光ります。2 本の測定尺で衝突後の 0.5 秒間の変位をそれぞれ測り、2 台の間隔がどれだけ広がったか調べます。",
-     "各写真で衝突した瞬間の 1 点目から 3 点目までを測ります。2 台の変位の差を 0.5 秒で割ると、遠ざかる速さが求まります。",[["fire"],["jawA",166,123],["jawB",310,180]],([f,a,b])=>f===1&&a===1&&b===3,()=>[0,5,-1]]);
+    ["乙車を押して緩衝材を選びます。甲車が 8 m/s で同じ質量の静止した乙車に衝突します。0.25 秒ごとのストロボ写真から衝突後 0.5 秒間の各車の変位を測り、反発係数を求めます。",
+     "各写真で衝突した瞬間の 1 点目から 3 点目までを測ります。2 台の変位の差を 0.5 秒で割ると、遠ざかる速さが求まります。",[["pad"],["fire"],["jawA",130,123],["jawB",346,180]],([f,a,b,j=2])=>f===1&&a===2-j/2&&b===2+j/2,()=>[0,5,-1]]);
   kit.studio.inquire("momentum-cons",
-    ["空車２両と荷箱３個はそれぞれ 1 t。車両を押してすべて積もう。左の車両は +3 m/s、右は −2 m/s で発車する。下の目盛りで共通の速度を予測し、連結後に右向きに 1.5 m/s 未満で走らせよう。",
-     "右向きを正とし、２両の運動量を足して全質量で割ろう。積み終わってから車両を押すと荷物を降ろせる。",[["west"],["west"],["east"],["velocity",315,222],["join"]],([a,b,k,w])=>a===3&&b===2&&k===1&&w===1,([a,b])=>[a,b,0,10]]);
+    ["空車 2 両と荷物 3 箱はそれぞれ 1 t です。つり台から荷物を振り分け、左を +3 m/s、右を −2 m/s で発車させます。下の目盛りで連結後の速度を予測し、右向きで 1.5 m/s 未満にします。",
+     "荷物を左右の車両に引き、中央に戻すと降ろせます。逆向きの運動量を比べてから全質量を使って連結後の速度を求めます。",[["crate0",102,144],["crate2",378,144],["crate1",102,121],["velocity",315,222],["join"]],([a,b,k,w])=>a===3&&b===2&&k===1&&w===1,([a,b])=>[a,b,0,10]]);
   kit.studio.inquire("impulse",
     ["1 kg の球が右向きに 3 m/s で来ます。下の目盛りに沿って右に受けて左に返します。折り返しと放球の位置から 2 区間の力を整数値で近似します。0.5 秒ずつ別々に調整することもできます。同じ力を 1 秒加えて左向きに 2 m/s で返します。",
      "目盛りに沿って右から左へ折り返し、手を離して結果を読みます。同じ力なら 0.5 秒ごとの速度変化も同じです。速度がゼロになった瞬間、グローブは止まり続けますか。",[["scoop",300,219,244,219]],([a,b])=>a===b&&a+b===-10,()=>[3,6]]);
@@ -6387,10 +7297,10 @@
      "まずエネルギー保存から入射の速さを求め、手球をずらす側を選ぼう。",[["spot",105,102],["springCue",125,198]],([d,v,m])=>v===5&&(d===-18||m&&d===-24),s=>s[2]?[35,3,0,1]:[-13,3,0]]);
   kit.studio.inquire("recoil",
     ["表示は放出後の荷物の地面に対する運動量。荷物を 2 個だけ放し、残る系の運動量を −1 N·s、途中の絶対値の最大を 4 N·s にしよう。",
-     "負の運動量を放出すると船は正方向に反動を受ける。順序によって最大値が変わる。",[["c"],["b"]],([m,p,h])=>m===6&&p===-1&&h===4]);
+     "負の運動量を放出すると船は正方向に反動を受ける。順序によって最大値が変わる。",[["c"],["b"]],([m,p,h])=>m===6&&p===-1&&h===4,()=>[-1,8,0,0,0]]);
   kit.studio.inquire("ballistic-pendulum",
-    ["逆向きに校正しよう。振り子を 10 cm 持ち上げ、速度ゲートを設定し、旗の高さから放して最下点でゲートを作動させよう。g＝9.8。",
-     "今回は粘土を使わず、高さから速さを求める。速度ゲートの許容差は 0.025 m/s。",[["flag",425,148],["gate",111,111],["release"]],([v,h,f])=>v===1.4&&h===10&&f===1,([v])=>[v,20,0,0]]);
+    ["5、10、20 cm から旗の高さを選び、速度ゲートを設定して、旗の高さから振り子を放します。最下点を通過したときにゲートが反応するようにします。g＝9.8 です。",
+     "今回は粘土を使わず、高さから速さを求める。速度ゲートの許容差は 0.025 m/s。",[["flag",425,113],["gate",135,111],["release"]],([v,h,f])=>[5,10,20].includes(h)&&near(v,sqrt(2*g*h/100),.025)&&f===1,([v,h])=>[v,2*h,0,0,990]]);
   kit.studio.inquire("center-of-mass",
     ["カメラと電池を動かし、重心を右に半目盛り、上下どちらかにも半目盛りずらします。赤い矢印をどちらかの小さな緑の円に合わせます。",
      "電池とカメラは上下に動く。カメラは電池 1 個の 2 倍の質量なので、移動の効果も違う。",[["battery",240,60],["frame",320,160]],
@@ -6407,9 +7317,9 @@
        (s.length===4?m>=7.04&&v>470:m===7&&v>485),()=>[40,0,20]]);
   kit.studio.inquire("multistage-rocket",
     ["試験台で各段を独立して点火できます。乾燥質量は 2 t と 1 t、積み荷は 1 t。最後に 4 t 残り、両タンクが空になった最初の故障を再現しよう。何が起きたのでしょう。",
-     "両方の段で推力を出せます。最後の質量から、空のタンクを積んだままか判断しよう。",[["first"],["next"]],([a,b,k])=>!a&&!b&&!k],
-    ["二つ目の記録では最後に 2 t しか残っていないのに、速度の増加は 1 km/s を超えても前より小さくなりました。点火と分離の順を変えて原因を調べよう。",
-     "分離だけで速度は変わりません。切り離した質量のうち、推力に使わなかった燃料はどれだけでしょうか。",[["split"],["next"]],([a,b,k,v])=>k&&b===0&&near(v,2*Math.log(2)),()=>[2,1,0,0]]);
+     "両方の段で推力を出せます。最後の質量から、空のタンクを積んだままか判断しよう。",[["first"],["next"]],([a,b,k])=>!a&&!b&&!k,()=>[4,0,1,2*Math.log(2),-1]],
+    ["排気速度はどちらも 2 km/s です。2 回目の飛行には終点の質量 2.6 t と速度の増加 1.41 ± 0.01 km/s だけが残っています。2 本の記録ペンで飛行を再現します。水平な区間でどれだけ質量を捨てましたか。",
+     "横軸は右ほど質量が減ります。緑のペンで停止時の質量を合わせ、金色のペンで曲線の終点を十字に合わせます。水平部では質量を捨てるだけで、推力はありません。",[["stopStylus",404,133],["sepStylus",174,154]],([a,b,k,v,p])=>p===-1?b===.6&&near(v,1.41,.01):k&&b===0&&near(v,2*Math.log(2)),()=>[2,1,0,0,2]]);
   kit.studio.inquire("water-rocket",
     ["容量 1 L、空の質量 0.2 kg、ノズルの面積 0.5 cm² のボトルです。外部の調圧弁で圧力を一定に保ち、損失は無視します。ゲージ圧を 100 kPa に合わせ、初めの合力が下向きになる最小の水量の目盛りを探してください。",
      "推力と重力だけを考え、上向きを正とします。圧力が同じなら、水を増やすほど初めの重量は増えます。推力も変わりますか？",
@@ -6419,10 +7329,10 @@
      [["fill",176,68],["release"]],([w,p,f],prior)=>!!f&&p===prior[0][1]&&waterJet(w,p).force>0&&waterJet(w+1,p).force<=0,
      ([w,p])=>[w,p,0,w,p]]);
   kit.studio.inquire("crumple-zone",
-    ["車は 200 kg、速さは 10 m/s、各区間は 20 cm つぶれる。同じ材料を 3 個使い、吸収容量の合計を衝突エネルギーより 4 kJ 少なくしよう。",
-     "各部分は 0.2 m つぶれる。kN と m の積は kJ。",[["one"],["two"],["three"]],([a,b,c])=>a===1&&a===b&&b===c,s=>s],
-    ["合計 10 kJ ちょうどで、中央だけが 20 kN を超え、両端は同じ緩衝材になるようにしよう。",
-     "総量が同じでも最大の力は同じとは限らない。中央が赤くなる材料を探そう。",[["two"],["two"]],([a,b,c])=>a===1&&b===3&&c===1,()=>[20,40,1]]);
+    ["200 kg の車が 10 m/s で壁に衝突します。各区画の圧縮距離は 20 cm、板 1 枚の抵抗は 10 kN です。左から型を 3 区画に通し、同じ枚数ずつ入れて、吸収容量を衝突時の運動エネルギーより 4 kJ 小さくします。",
+     "丸印がある縦線を横切るときの型の高さで、その区画に入る板の枚数が決まります。1 kN の力が 1 m にわたって働くと 1 kJ を吸収します。",[["form",216,122],["form",216,91,346,91],["form",216,122,346,122]],([a,b,c])=>a===1&&a===b&&b===c,s=>s],
+    ["3 区画を型で組み替えて吸収容量を 10 kJ にし、中央だけ 20 kN を超えるようにします。両端は同じ枚数にします。通らなかった区画は元のままです。",
+     "総量が同じでも最大の力は同じとは限らない。中央が赤くなる材料を探そう。",[["form",216,91,281,122,346,91],["form",216,122,281,60,346,122]],([a,b,c])=>a===1&&b===3&&c===1,()=>[20,40,1]]);
   kit.studio.inquire("skateboard-push",
     ["左が 40 kg、右が 60 kg の 2 人が押し合う。3 秒間で軽い人が 4.5 m 進むようにしよう。もう一人は出発点からどれだけ離れる？",
      "まず時間から速さを求め、軽い人の質量を使って力積を逆算しよう。",[["separate",267,48],["time"]],([j,t])=>j===60&&t===3,s=>s]);
@@ -6431,8 +7341,8 @@
      "1 目盛は 10 N です。二つの印は第 2 区間で止まった最大の力と、完走した最小の力を記録します。もっと速く完走できそうなら、力を下げて試します。",[["ratio",238,154],["ratio",292,139]],s=>s.length<7?s[0]===3&&s[1]===9&&!s[2]:s[5]>=120&&s[6]===180,
      s=>s.length===7?[9,3,0,-1]:[0,0,0]]);
   kit.studio.inquire("work-energy",
-    ["初めの運動エネルギーは 30 J。9 N の強いブレーキに替え、出口を 5 m に置こう。5 m と 8 m の両方で 12 J 残せるかな。",
-     "抵抗力の切り替えボタンを押してください。金色の輪は各光ゲートでの運動エネルギーの目標値、横線は未到達を表します。2 か所の測定値が同じなら、その間にエネルギーは失われていません。",[["pad"],["in",164,137],["out",240,137]],([a,b,j])=>a===3&&b===5&&j===1,()=>[0,0,0]]);
+    ["初期運動エネルギーは 30 J。2 種類の制動材の抵抗値の表示が消えました。材料、入口、出口を選び、5 m と 8 m のゲートでともに 12 J 残る最短の区間を探します。グラフが下がる部分に幅 1 m の測定枠を合わせ、1 区画の値を記録します。",
+     "左上で材料を替え、上の測定枠を動かして両端の運動エネルギーを調べます。1 m あたりの消費が大きい材料はどちらですか。2 ゲート間では減速できません。",[["surface"],["in",164,137],["out",240,137],["sample",183,50]],([a,b,j,q])=>j===1&&(q==null?a===3&&b===5:b<=5&&b-a===2&&q>=a&&q<b),()=>[0,0,0]]);
   kit.studio.inquire("energy-track",
     ["2 つ目の山の高さを 3 m にします。台車は静止状態から滑り出します。g＝9.8 として、谷底で 7 m/s になるよう出発台を調節し、2 つ目の山の頂上まで行けるか観察します。",
      "谷底までに減った重力による位置エネルギーはすべて運動エネルギーになります。× は 2 つ目の山頂に届かないことを表します。",[["platform",55,120],["hill",365,104]],([h,k])=>h===2.5&&k===3,([h,k,i])=>i===2?[h,k,1,0,0,-1,-1]:[h,k,1,0,0]]);
@@ -6473,7 +7383,7 @@
      },([m,j])=>[m/25,(100-m)/5,j]]);
   kit.studio.inquire("simple-machine-efficiency",
     ["手回し発電機で巻き上げモーターを動かします。注油せずに右のハンドルを時計回りに 1 回転させ、100 J を入力しよう。120 N のバケツはどれだけ上がりますか。",
-     "回転軸を避けて円周に沿って回す。右の出発点に戻ると 1 回転になる。",[["wind",385,158,338,178,291,158,271,111,291,64,338,44,385,64,405,111]],([j,k])=>!j&&k===1]);
+     "回転軸を避けて円周に沿って回す。右の出発点に戻ると 1 回転になる。",[["wind",385,158,338,178,291,158,271,111,291,64,338,44,385,64,405,111]],([j,k])=>!j&&k===1,()=>[0,0,0,60]]);
   kit.studio.inquire("hydroelectric-power",
     ["有効落差はどちらも 10 m、効率は 80%。分水器で 300 m³ を分け、順番に各ゲートで配分した分だけ放流する。電力は異なっても発電量を同じにし、合計時間をちょうど 200 秒にする。",
      "水量計の境目に注目。同じ落差では発電量は水量に、電力は流量に比例する。水量と流量から各シフトの秒数をどう求める？",
@@ -6483,10 +7393,10 @@
      ([a,b,t,timed])=>[a,b,timed?t:t/a]]);
   kit.studio.inquire("wind-turbine",
     ["風速は 8 m/s。半径を 3 m にし、正面からの風速が元の半分になるようにしよう。このときの出力は？",
-     "風速は 8 m/s。半径を固定し、正面成分が合うまで機首を回そう。",[["nose",110,51],["blade",360,60]],([a,r])=>abs(a)===60&&r===3,s=>s]);
+     "風速は 8 m/s。半径を固定し、正面成分が合うまで機首を回そう。",[["nose",110,51],["blade",360,60]],([a,r])=>abs(a)===60&&r===3,([a,r])=>[a,r,0,180,3]]);
   kit.studio.inquire("loop-track",
-    ["半径を 1 m に合わせると、出発台は頂点と同じ高さになる。右側の中点で力計を選んで垂直抗力を測り、頂点でもレールに接していられるか確かめよう。",
-     "右の四角を押して中間の高さでの垂直抗力を読もう。出発点と頂点が等高でも頂点で速さが残るとは限らない。",[["height",53,89],["radius",379,149],["side"]],([h,r,k])=>h===2&&r===1&&k===1,([h,r])=>[h,r,0]]);
+    ["半径0.5～1.2 mのループを選び、出発台を頂点と同じ高さにします。右端で垂直抗力を測り、そこでも頂点でもレールに接していられるかを比べます。",
+     "ループの右端で半径、左の台で高さを変えます。右の枠で中間点の垂直抗力を読みます。レールを離れる瞬間、垂直抗力はいくらですか。",[["radius",367,161],["height",53,113],["side"]],([h,r,k])=>h===2*r&&r<=1.2&&k===1,([h,r])=>[h,r,0]]);
   kit.studio.inquire("circular",
     ["回転盤の半径は 1 m、角速度の大きさは 3 rad/s。時計回りか反時計回りを選び、上端 T と右端 R の速度を矢印で描く。輪の間隔は 1 m/s。",
      "回転方向に注意。急に球を放したら、どちらへ飛ぶ？ 速さは半径と角速度の大きさの積。",[["reverse"],["top",174,63],["right",282,99]],([a,b,c,d,k,newer])=>{
@@ -6494,15 +7404,15 @@
        return (newer||k===1)&&a===v&&b===0&&c===0&&d===v;
      },([a,b,c,d,k,newer])=>newer?[2,1,0,0,k,1]:[2,1,0,0,1]]);
   kit.studio.inquire("centripetal",
-    ["糸は 1 m、球の質量は 0.2 kg、速さは 3.5 m/s。つり台の上端を金色の線に合わせ、重さを必要な向心力より 0.98 N 小さくしよう。放すと台はどちらへ動く？",
-     "まず卓上の半径を決め、重力と必要な向心力を比べよう。ワッシャー 1 枚の重さは 0.98 N。",[["ball",290,53],["rack"],["rack"]],([r,j])=>r===.5&&j===4,([r,j])=>[r,j,1,2]]);
+    ["糸は1 m、球は0.2 kg、速さは3.5 m/sです。おもり受けの上端を金の線に合わせ、重さを必要な向心力より0.98 Nだけ軽くするか、重くします。手を離すとどちらへ動きますか。",
+     "まず卓上の半径を決め、重力と必要な向心力を比べよう。ワッシャー 1 枚の重さは 0.98 N。",[["ball",290,53],["rack"],["rack"]],([r,j])=>r===.5&&abs(j-5)===1,([r,j])=>[r,j,1,2,5]]);
   kit.studio.inquire("angular-momentum",
     ["球は初め、半径 2 m を 2 m/s で反時計回りに回る。ひもを引く際に外力のモーメントはない。半径を選んで固定し、接線が左を向く位置で球を放す。1 秒後の位置を的の中心から右へ 0.5 m 超、2 m 未満にする。",
      "円周に沿って球を動かし、白い矢印を真左に向ける。ひもを短くすると接線方向の速さはどうなる？ Δx で比べる。",[["rope",152,190],["azimuth",275,60],["cast"]],([r,k,f,at,live])=>
        k===2&&f===1&&(live?4-4/r>.5&&4-4/r<2:r===1.5),s=>s[4]?[s[0],0,0,.35,s[0]]:s]);
   kit.studio.inquire("rotation",
     ["静止から始める。慣性モーメントは 2 kg·m²、1 拍は 1 秒。3 拍で 7 rad 回し、最後も正方向へ 2 rad/s で回るようにしよう。針は一周を超える。",
-     "今回は終速度がゼロではない。早めに角速度を大きくして、回転角の蓄積を見よう。",[["plus"],["plus"],["minus"]],([a,w,...z])=>z.length===3&&a===7&&w===2,()=>[1,0]]);
+     "今回は終速度がゼロではない。早めに角速度を大きくして、回転角の蓄積を見よう。",[["plus"],["plus"],["minus"]],([a,w,...z])=>z.length===3&&a===7&&w===2,()=>[1,0,-1,10]]);
   kit.studio.inquire("vertical-circle",
     ["質量 0.5 kg、g＝9.8 の球です。金色の留め穴を 3 個から選び、底での速さを調整して、頂点の張力がゼロで糸がたるまない限界を探します。",
      "× は糸のたるみか途中での折り返し。十分な速さから少しずつ下げて限界を探そう。",[["knot",235,119],["launch",359,174]],([r,v,k])=>k===2?near(v*v/r,49):r===1&&v===7,s=>s[2]===2?[s[0],s[1],0,n(s[1]+.4)]:s]);
@@ -6510,13 +7420,17 @@
     ["試走速度を選びます。摩擦のない二つのカーブの外側を同じ角度まで上げ、急カーブの向心加速度の誤差を 0.1 m/s² 未満にします。同じ速さで緩いカーブに入るとどうなりますか。",
      "同じ速さなら半径が小さいほど大きな向心加速度が必要だ。まず傾斜をそろえよう。",[["broad",163,61],["tight",397,61]],([a,b,v=14])=>a===b&&abs(g*Math.tan(rad(b))-v**2/20)<.1,()=>[160,20,0]]);
   kit.studio.inquire("rotation-dynamics",
-    ["水平に置いたはずみ車の慣性モーメントはおもりなしで 1 kg·m²、おもりは 1 個 1 kg です。2 個のおもりで重心を軸上に合わせ、同じトルクで角速度が最も大きくなる配置を探します。",
-     "対称な穴を選ぼう。軸に近いほど慣性モーメントの増加が小さい。",[["innerL"],["innerR"]],([m])=>m===6],
-    ["おもり 2 個で慣性モーメントを 9 kg·m² にしながら、重心は軸からずらしてみよう。",
-     "両方とも外側でも、バランスが取れるとは限らない。質量モーメントの両成分を見よう。",[["outerL"],["top"]],([m])=>(m===17||m===24||m===33||m===40),([m])=>[m,2,2,m&16?90:-90,0]]);
+    ["空の回転体の慣性モーメントは1 kg·m²、おもりは各1 kgです。静止から9 N·mのトルクを2秒加えます。2個のおもりで重心を軸に合わせ、角速度を最大にします。",
+     "対称な穴を選ぼう。軸に近いほど慣性モーメントの増加が小さい。",[["innerL"],["innerR"]],([m])=>m===6,()=>[0,0]],
+    ["おもりを2個取り付け、慣性モーメントを9 kg·m²にし、重心は軸から外します。加速後、右のストロボ盤を回し、回転体が軸受に及ぼす力のx成分がゼロになる瞬間を探します。",
+     "左は取り付け位置、右はφだけ回転したときに重い側が向く方向です。赤い矢印を縦に向けます。左右の力がなくても、他の方向はどうですか。",[["peg0"],["peg5"],["phase",333,84]],([m,phase])=>{
+       if(![17,24,33,40].includes(m))return false;
+       const X=m&1?-2:2,Y=m&16?2:-2;
+       return phase==null||abs(bearingAt(X,Y,9,phase).fx)<1e-8;
+     },([m])=>[m,2,2,m&16?90:-90,0]]);
   kit.studio.inquire("cavendish-balance",
     ["両側の平衡値を記録し、片側の引力による信号の大きさにカーソルを合わせよう。",
-     "読みの差はゼロ点のずれを消すが、引力の信号は 2 倍になる。",[["log"],["flip"],["log"],["zero",335,188]],([d,m,v])=>m===3&&v===7,s=>s]);
+     "読みの差はゼロ点のずれを消すが、引力の信号は 2 倍になる。",[["log"],["flip"],["log"],["zero",335,188]],([d,m,v])=>m===3&&v===7,s=>[...s,9,1.5]]);
   kit.studio.inquire("kepler-orbits",
     ["太陽は楕円の一方の焦点です。もう一つの焦点のピンを動かし、鉛筆で糸を張り、長さを調整します。周期を 8 年、近日点の速さを遠日点の 2 倍未満にします。白点は等時間隔の記録です。",
      "弧に沿って鉛筆を動かしても、糸の長さの和は 2a です。糸の長さを保ってピンを動かすと、周期と両端の速さの比はそれぞれどう変わりますか。",

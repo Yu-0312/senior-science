@@ -478,12 +478,16 @@ lab("fizeau-light-speed",({start,go,view,won,model})=>{
   const gears=[500,750,1000];
   for(let initial of gears){
     const set=go(start,["wheel"+initial]);
-    const range=L=>["range",Math.round(60+26*L),194];
+    const range=L=>["baseline",Math.round(60+26*L),194];
     for(let l=1;l<=15;l+=.25){
       const trial=go(set,range(l));eq(trial.base[0],l);
       assert.equal(view(trial).met,initial*l===3750,"first extinction only");
     }
-    const ready=go(set,range(3750/initial),next);
+    // Replay the original 600–4800 rpm motor in its own calibration.
+    const path=S.history(S.labs.get("fizeau-light-speed"),[["wheel"+initial],
+      ["range",Math.round(60+26*3750/initial),194],next]);
+    assert.equal(path.length,4);
+    const ready=path.at(-1).state;
     const swept=go(ready,["drive",48,220,238,220,143,125]);
     eq(swept.base[4],600);eq(swept.base[5],4800);
     assert(S.same(swept,go(swept,["drive",143,220,442,180])),"neither the hub nor a distant click turns the gear");

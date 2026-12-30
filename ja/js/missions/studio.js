@@ -34,7 +34,10 @@
     // Old transcripts can end in the middle of a different instrument.
     // Only the replayed model can identify it, never a score or a flag
     // supplied by local storage. Keep the new targets immutable.
-    const old=v.archive&&spec.previousEdition;
+    // Choose wording from the instrument that actually ran. A newer
+    // archive can coexist with an even earlier, different set of controls.
+    const old=v.archive&&(v.archive.recent&&spec.recentEdition||spec.previousEdition);
+    if(old)v.archive.book=old;
     v.goal=v.archive?.goal||old?.goals?.[index]||part.goal;
     v.why=v.archive?.why||old?.why||spec.why;
     v.stage=v.goal===part.goal?part:{...part,goal:v.goal};
@@ -73,6 +76,7 @@
     const u={
       t,phase:prior.length,prior,final,trail,
       archive(goal,why,hint){archive={goal,why,hint};},
+      archiveRecent(goal,why,hint){archive={goal,why,hint,recent:true};},
       // Replay an old instrument command without exposing it as a gesture,
       // keyboard control or a part on the current instrument. The same
       // bounds, state checks and stage tests apply to either generation.
@@ -158,7 +162,7 @@
       // Remember when a recording used an older stage even if the next
       // chapter shares its controls with the new one. Never persist the tag.
       const step={action,state,label:action[0]==="@next"?"次の段階の開始":replayControl(view,action[0]).label};
-      if(view.archive||prev.earlier)step.earlier=true;
+      if(view.archive||prev.earlier)step.earlier=view.archive?.book||prev.earlier||true;
       steps.push(step);
     }
     return steps;

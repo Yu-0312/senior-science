@@ -25,6 +25,13 @@
     if(a.l<b.r+4&&a.r>b.l-4&&a.t<b.b+4&&a.b>b.t-4)return 40000;
     let penalty=crosses(a.ax,a.ay,a.cx,a.cy,b.ax,b.ay,b.cx,b.cy)?2300:0;
     if(obstructs(a,b)||obstructs(b,a))penalty+=730;
+    if(a.drag&&b.drag){
+      // Two aligned moving parts are read as a pair. Prefer labels in the
+      // same order even if the viewer could follow two uncrossed diagonals.
+      const dx=b.cx-a.cx,dy=b.cy-a.cy;
+      if(Math.abs(dy)<15&&Math.abs(dx)>18&&(b.l+b.r-a.l-a.r)*Math.sign(dx)<24)penalty+=450;
+      if(Math.abs(dx)<15&&Math.abs(dy)>18&&(b.t+b.b-a.t-a.b)*Math.sign(dy)<24)penalty+=450;
+    }
     return penalty;
   }
   // Score projected silhouettes, then solve the group together. Labels
@@ -57,17 +64,29 @@
         }
         if(limits){
           const loss=Math.max(0,limits[0]-x,x-limits[2])+Math.max(0,limits[1]-y,y-limits[3]);
-          if(loss>0)cost+=follow?Math.min(1950,loss*12):Math.min(1950,loss*12+100);
+          if(loss>0)cost+=p.slide&&!follow?Math.min(3000,loss*39+175):
+            follow?Math.min(1950,loss*12):Math.min(1950,loss*12+100);
         }
-        for(const a of visible)
+        for(const a of visible){
           if(a.cx>=l-9&&a.cx<=r+9&&a.cy>=t-9&&a.cy<=b+9)cost+=5200;
+          // Two nearly parallel leaders may never cross mathematically,
+          // yet one can terminate at the other control's diamond. Keep the
+          // entire line clear of neighbouring pins, including collinear ones.
+          if(p===a||length<10)continue;
+          const dx=ax-cx,dy=ay-cy,rx=a.cx-cx,ry=a.cy-cy;
+          const along=rx*dx+ry*dy;
+          if(along>0&&along<length*length&&rx*rx+ry*ry>=100){
+            const side=Math.abs(rx*dy-ry*dx)/length;
+            if(side<12)cost+=Math.min(2700,(12-side)*420);
+          }
+        }
         if(cover){
           // A wide callout covers more of the apparatus for the same
           // fraction of ink. Penalize it proportionately on smaller views.
           const area=clamp(nw*nh/(w*h)*32,1,2.1);
           cost+=(w<460?120:71)*area*cover(l-2,t-2,r+2,b+2);
         }
-        choices.push({i,l,r,t,b,cx,cy,ax,ay,cost,nw,nh,axis:p.axis});
+        choices.push({i,l,r,t,b,cx,cy,ax,ay,cost,nw,nh,axis:p.axis,drag:!!limits});
       }
       if(old&&old.nw===nw&&old.nh===nh)offer(old.l+nw/2,old.t+nh/2);
       for(const d of [gap,gap+29,gap+60])for(const sign of [-1,1]){
@@ -119,7 +138,7 @@
     }
     // In a bank of stacked switches, either lead can be forced across
     // its neighbour. Exchange just that pair, keeping all others still.
-    if(best>=floor+730)for(let u=0;u<n;u++)for(let v=u+1;v<n;v++){
+    if(best>=floor+450)for(let u=0;u<n;u++)for(let v=u+1;v<n;v++){
       const a=answer[u],b=answer[v];
       if(!conflict(a,b))continue;
       const fixed=answer.filter(p=>p!==a&&p!==b);
@@ -349,7 +368,7 @@
     if(!spec.volume)return null;
     let scene=null,model=null,frame=null,render=0,disposed=false,open=false,locked=false,show=true;
     let az=0,elevation=0,zoom=1,observer=null,gesture=null,reset=true,changed=true,total=0;
-    let grip=null,range=null,lookAt=null,cancelled=false;
+    let grip=null,range=null,lookAt=null,consumed=false;
     const tab=custom?.tab||button(bar,"chip model-switch","立體器材",()=>toggle(!open),"volume");
     const panel=el("section","volume",null);
     const top=el("div","volume-top",panel);
@@ -515,13 +534,15 @@
         }
         return nearest;
       }
-      // Do not activate the original marker on release after Escape.
+      // The captured pointer already acted in endGrab, or was cancelled.
+      // A short touch can still synthesize a click on the original button
+      // after release. Ignore only that pointer click, never Enter or Space.
       windowBox.addEventListener("click",e=>{
-        if(cancelled&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+        if(consumed&&e.detail){consumed=false;e.preventDefault();e.stopImmediatePropagation();}
       },true);
       windowBox.addEventListener("pointerdown",e=>{
         if(grip){e.stopPropagation();return;}
-        cancelled=false;
+        consumed=false;
         if(gesture||!model||!show||locked||!e.isPrimary||e.button!==0||!scene)return;
         const part=hit(e);
         if(!part?.kind)return;
@@ -560,6 +581,7 @@
       });
       function endGrab(e){
         if(!grip||e.pointerId!==grip.id)return;
+        consumed=true;
         if(e.type==="pointerup")trace(e,true);
         const g=grip;grip=null;releaseGrip();
         if(e.type!=="pointerup"||!g.moved)g.op.cancel();
@@ -639,7 +661,7 @@
           }
         }
         if(!direct&&node.childElementCount)showDirection(node,null);
-        return {i,node,cx:x*w,cy:y*h,limits,axis:part.lessonAxis};
+        return {i,node,cx:x*w,cy:y*h,limits,slide:part.kind==="slide",axis:part.lessonAxis};
       });
       while(markers.children.length>targets.length)markers.lastChild.remove();
       for(const t of targets){t.nw=t.node.offsetWidth;t.nh=t.node.offsetHeight;}
@@ -700,7 +722,7 @@
       if(!grip)return;
       const g=grip;
       grip=null;
-      cancelled=true;
+      consumed=true;
       releaseGrip();
       if(windowBox.hasPointerCapture(g.id))windowBox.releasePointerCapture(g.id);
       meter.textContent="";feedback.textContent="";

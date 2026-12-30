@@ -116,7 +116,7 @@
 
 | 實作 | 可以怎麼做 |
 | --- | --- |
-| [擺鐘的兩張門票](https://senior-science.vercel.app/missions.html?view=3d#pendulum/studio) | 轉動節拍輪，在光電閘記下兩次穿越。比較方向和間隔，分辨半個週期和一個週期 |
+| [擺鐘的兩張門票](https://senior-science.vercel.app/missions.html?view=3d#pendulum/studio) | 轉動節拍輪，在光電閘記下兩次穿越。再移動底片讀頭，轉動雙曝光輪，分辨同一位置的兩種方向 |
 | [雙塔合奏](https://senior-science.vercel.app/missions.html#freefall/studio) | 分別決定兩球的放手時機，讓不同高度的球同拍觸地 |
 | [穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 拖出初速向量並試投，讓球穿過窗口落在靶心 |
 | [繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 分兩段決定船的航向，同時避障和抵銷水流 |
@@ -125,15 +125,19 @@
 | [溢出的水去哪了？](https://senior-science.vercel.app/missions.html?view=3d#spring-scale-buoyancy/studio) | 比對提起前後的秤重和溢水量。將量杯傾斜，讓留下的水重恰好代表此刻浮力 |
 | [用兩塊面積倒轉熱機](https://senior-science.vercel.app/missions.html?view=3d#heat-engine-principle/studio) | 在溫度與熵的圖上找出吸放熱的面積，讓配重反過來帶動熱泵 |
 | [遮住半片鏡，還看得到整個字嗎？](https://senior-science.vercel.app/missions.html?view=3d#lens/studio) | 交換光源和屏幕的位置後對焦。再移動遮片，辨別影像變暗和影像缺角 |
-| [修復熱接點](https://senior-science.vercel.app/missions.html?view=3d#heat-conduction/studio) | 重排三段熱阻，用探頭沿著金屬棒量溫度，找出總熱流相同、接點溫度不同的安排 |
+| [分一半熱流給導熱帶](https://senior-science.vercel.app/missions.html?view=3d#heat-conduction/studio) | 移動螺旋導熱帶的兩個接點，壓下開關，比較兩條支路分流時的溫度與總功率 |
 | [只在回程踩煞車](https://senior-science.vercel.app/missions.html?view=3d#lenz/studio) | 在去程和回程改變開關狀態，對照感應電壓與電流，讓磁鐵只有退開時才受阻 |
-| [三束光的雙重截止](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 讓三個零讀數分出兩種原因，用兩組相鄰的截止讀數反推逸出功 |
+| [從三束光預測第四束](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 分辨三個零讀數的兩種成因。用 B、C 兩管夾住截止電壓，預測 D 管第一格零電流的位置 |
+| [兩小時的海風](https://senior-science.vercel.app/missions.html?view=3d#wind-turbine/studio) | 固定一個機鼻方向實測兩股風，讓每個時段都能供應基本負載，再分配淡化用電 |
+| [重建火箭的分離紀錄](https://senior-science.vercel.app/missions.html?view=3d#multistage-rocket/demo/chapter-2) | 沿圖移動兩支記錄筆，找出分離時質量下降、增速不變的一段 |
+| [在兩個喇叭之間掃描](https://senior-science.vercel.app/missions.html?view=3d#sound-interference/studio) | 掃到下一個波節，再回到波腹。調整對稱座位與 U 管，讓兩座一強一弱 |
+| [隔天的讀數](https://senior-science.vercel.app/missions.html#halflife/demo/chapter-2) | 比較兩組都能說明前四筆資料的半衰期模型。先預測，再揭開第 24 小時的讀數 |
 
-老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/chapter-1-step-1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,747 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。將目前的本機檔案網址加入書籤可記下這一幕。「在這一步接手」會在線上教室開啟相同節點與視圖。
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/chapter-1-step-1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,787 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。將目前的本機檔案網址加入書籤可記下這一幕。「在這一步接手」會在線上教室開啟相同節點與視圖。
 
 可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。`tools/demo-map-check.js` 檢查節點、連結與師生紀錄隔離。`tools/recorded-workshop-check.js` 檢查舊紀錄接續和重播。執行 `node tools/placement-check.js http://localhost:8000/ chromium --width=320 --drag` 可在本機網站以觸控拖曳重做逐題示範。
 
-可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 810 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
+可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 820 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/parts-dark.webp">

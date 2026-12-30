@@ -14,7 +14,7 @@ function lab(id,probe){
     const live=view(state);
     let next=S.act(live,action);
     if(live.legacyControls.has(action[0])){
-      const archive={"pendulum-measure-g":["clock"],"thin-film":["blade","turn"],"fiber-optics":["coat","loss"],"thermal-expansion":["warm"],"heat":["deliver0","deliver1"],"four-stroke-engine":["in","out","spark"],"brownian-diffusion":["radius"],"string-wave-speed":["split","gate"],"ripple-tank":["radius"]};
+      const archive={"pendulum":["wind","stamp"],"fresnel-diffraction":["plate","zone"],"prism-spectrometer":["incidence"],"lens-combination":["front","rear"],"camera-exposure":["iris"],"human-eye":["plus-2"],"pendulum-measure-g":["clock"],"thin-film":["blade","turn"],"fiber-optics":["coat","loss"],"thermal-expansion":["warm"],"heat":["deliver0","deliver1"],"four-stroke-engine":["in","out","spark"],"brownian-diffusion":["radius"],"string-wave-speed":["split","gate"],"ripple-tank":["radius"]};
       assert(archive[id]?.includes(action[0]),id+" unexpected legacy control");
       assert.equal(next,null,id+" replay command leaked");
       next=S.history({...spec,initial:state},[action])[1]?.state;

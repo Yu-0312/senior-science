@@ -265,7 +265,8 @@ for(let n=40;n<=160;n+=5)for(const short of [0,1]){
 // The background witness shows the original trace. Subtraction shifts
 // the whole curve without rescaling it or altering the measured half-life.
 {
-  const m=build("halflife");
+  // Preserve the calibrated net trace in the earlier shutter apparatus.
+  const m=build("halflife",[0,24,4,12]);
   const raw=m.all("path","steel")[0].points,net=m.all("path","glow")[0].points;
   net.forEach(([x,y],i)=>{
     close(y-raw[i][1],24*.35);

@@ -136,7 +136,7 @@
     k.slide(label,point(angle),key,steps(24,u=>[...point(a+u*(b-a)),...blend(low,high,u)]));
   }
 
-  solid("coulomb",(k,[x,y,s,test])=>{
+  solid("coulomb",(k,[x,y,s,test,...angles])=>{
     const {rod,ball,box,mark}=k;
     k.view(19,14,[240,126,3],443);
     k.baseplate(240,218,406,121);
@@ -183,7 +183,22 @@
       box([a,221,63],135,16,5,"rubber");box([a,221,66],2,15,3,"chalk");
       k.arrow([a,221,69],[a+scale*q,221,69],2,c);
     }
-    if(k.final)for(const [flag,dx,dy,key,c] of [[1,20,0,"right","ray"],[2,0,-20,"up","uv"]]){
+    if(k.tools.has("kick")){
+      const point=(i,d,z)=>along(301,120,d,-rad(15*i),z);
+      const last=angles.at(-1)??3;
+      rod([301,218,30],[301,120,30],3,"chrome");
+      cap(k,301,120,40,48,10,"slate");
+      k.hoop([301,120,46],47,2,"chrome");
+      for(let j=0;j<24;j++)rod(point(j,38,46),point(j,45,46),j%6?1:2,j%6?"steel":"ceramic");
+      for(const [j,i] of angles.entries()){
+        const a=rad(15*i),X=x+20*cos(a),Y=y-20*sin(a),c=j===angles.length-1?"sun":"ray";
+        ball([X,Y,17],4.5,c);force(X,Y,17,32,c);
+        rod([301,120,49],point(i,33,49),2.2,c);
+      }
+      const p=point(last,41,53);
+      rod([301,120,50],p,2.6,"brass");ball(p,5,"hot");
+      k.pad("変位の方向盤",p,"kick",face(257,76,345,164,53));
+    }else if(k.final)for(const [flag,dx,dy,key,c] of [[1,20,0,"right","ray"],[2,0,-20,"up","uv"]]){
       const p=[x+dx,y+dy,16];
       if(test&flag){ball(p,5,c);force(p[0],p[1],16,40,c);}
       else if(k.tools.get(key)?.apply){
@@ -196,26 +211,44 @@
     if(!k.final)mark("絶縁支柱",[90,183,8]);
   });
 
-  solid("ohms",(k,[m,on,v])=>{
+  solid("ohms",(k,[m,on,v,tie])=>{
     const {box,rod,mark}=k;
     k.view(-20,20,[239,126,0],453);
     rack(k,240,116,0,438,171,"dark");
-    let total=2;
+    const section=[2,3,5].map((r,j)=>m>>j&1?r:0),shared=k.final&&tie!=null;
+    const shunt=j=>shared&&j>=min(tie,2)&&j<max(tie,2);
+    const g=7.5/(7.5+section.reduce((s,n,j)=>s+(shunt(j)?n:0),0));
+    const weight=j=>shunt(j)?g:1;
+    const total=2+section.reduce((s,n,j)=>s+n*weight(j),0),I=on*v/total;
     for(const [i,r] of [2,3,5].entries()){
       const x=125+i*108,enabled=!!(m&(1<<i)),a=x-39,b=x+39;
-      if(enabled)total+=r;
+      const hot=shared&&enabled&&r*(weight(i)*I)**2>4;
       const tip=blade(k,[a,68,0],[b,68,0],!enabled);
       for(const h of [a,b])rod([h,68,6],[h,119,6],2.5,"copper");
-      resistor(k,[a,119,6],[b,119,6],r,enabled?"ceramic":"slate",9);
+      resistor(k,[a,119,6],[b,119,6],r,hot?"hot":enabled?"ceramic":"slate",9);
       if(i<2)rod([b,68,6],[a+108,68,6],2.5,"copper");
       mark(r+" Ω",tip,"r"+i);
+    }
+    if(shared){
+      const at=j=>[86+98*j,30,22],clip=at(tie);
+      const poles=[86,179,287,380];
+      for(let j=0;j<4;j++){
+        rod([poles[j],68,6],at(j),1.7,"copper");
+        cap(k,...at(j),5,7,"brass");
+      }
+      const left=[195,10,20],right=[276,10,20];
+      resistor(k,left,right,7.5,7.5*(I*(1-g))**2>4?"hot":"ceramic",8);
+      cable(k,left,[...clip.slice(0,2),36],"blue",10,11);
+      rod(right,at(2),2.6,"brass");
+      box([clip[0],30,32],12,11,19,"blue");
+      k.slide("分流用クリップ",[clip[0],30,42],"tie",[[86,30,42,86,18],[380,30,42,392,18]]);
     }
     // Same fractions as the voltage strip on the calibrated diagram.
     box([280,144,4],228,13,7,"rubber");
     rule(k,[168,156,6],10,22.4,5,6,"steel");
     let x0=168;
     if(on)for(const [j,value]of [2,3,5,2].entries())if(j===3||m&(1<<j)){
-      const w=value*224/total;
+      const w=value*weight(j)*224/total;
       box([x0+w/2,144,9],w-1,6,3,["ray","violet","sun","glow"][j]);x0+=w;
     }
     const power=2*(on*v/total)**2;
@@ -229,12 +262,16 @@
     cable(k,[135,149,44],[237,172,12],"rubber",19);
     dialScale(k,92,162,32,22,-2,2,7);
     dial(k,92,162,32,19,4*(v-8.5)/7);
-    knob(k,"電源つまみ","voltage",92,162,48,17,4*(v-8.5)/7,-2,2,[92,218],[372,218]);
+    knob(k,"電源つまみ",k.tools.has("regulate")?"regulate":"voltage",92,162,48,17,4*(v-8.5)/7,-2,2,[92,218],[372,218]);
     mark("主スイッチ",lever,"power");
   });
 
-  solid("iv-measurement",(k,[p,n,a])=>{
-    const {box,rod,mark}=k,xs=[96,216,380],d=p<0||n<0?null:[12,8,0][p]-[12,8,0][n];
+  solid("iv-measurement",(k,[p,n,a,ring])=>{
+    const {box,rod,mark}=k,xs=[96,216,380],loaded=ring!=null;
+    const low=min(p,n),high=max(p,n);
+    const r=loaded&&low===0&&high===1?8/3:4,s=loaded&&low===1&&high===2?4:8;
+    const I=12/(r+s),v=[12,I*s,0],d=p<0||n<0?null:v[p]-v[n];
+    const amps=[I*r/4,I*s/8,I+(low===0&&high===2?1.5:0)][ring];
     k.view(18,25,[235,133,2],468);
     k.baseplate(236,215,437,187);
     box([241,146,-46],369,128,21,"wood");
@@ -243,12 +280,12 @@
     }
     for(const [x1,x2,r] of [[96,216,4],[216,380,8]]){
       resistor(k,[x1,115,-29],[x2,115,-29],r,"ceramic",11);
-      if(r===8&&!(k.final&&a&&p===1&&n===2))rod([x1+21,115,-29],[x2-21,115,-29],12,"slate");
+      if(r===8&&!(k.final&&a&&p===1&&n===2&&(!loaded||ring===1)))rod([x1+21,115,-29],[x2-21,115,-29],12,"slate");
     }
     // Three local voltages share one zero. A disconnected circuit gives
     // three equally high columns even though the probe pair reads zero.
     for(const [j,x]of xs.entries()){
-      const h=3*(a?[12,8,0][j]:12);
+      const h=3*(a?v[j]:12);
       box([x,79,-32],18,46,7,"rubber");
       if(h)box([x,98-h/2,-27],10,h,4,j===p&&j!==n?"red":j===n&&j!==p?"ray":"chalk");
       for(const dy of [0,12,24,36])box([x+8,98-dy,-27],4,1.8,2,"steel");
@@ -259,11 +296,11 @@
         rod([x,43,-22],[x,57,-22],4,c);rod([x,57,-22],[x,64,-22],2,"chrome");
       }
       const at=(x,y)=>[96+(x-94)*284/298,115+(y-100)*.93,-16,x,y];
-      k.pad("プローブホルダー",at(439,33).slice(0,3),"pair",[at(70,20),at(460,20),at(460,125),at(70,125)]);
+      k.pad("プローブホルダー",at(439,33).slice(0,3),loaded?"connect":"pair",[at(70,20),at(460,20),at(460,125),at(70,125)]);
     }
     // One meter in the series break. Only the separate voltmeter leads move.
     box([125,200,26],106,27,71,"slate");
-    meter(k,125,157,55,105,a?2/3:1,"red");
+    meter(k,125,157,55,105,loaded?amps*2/3-1:a?2/3:1,"red");
     dial(k,125,200,60,10,a?1.1:-1.1,"brass");
     // An ideal series voltmeter can read a full 12 V while the current
     // is zero. Keep both ranges legible outside the central switch grip.
@@ -303,12 +340,22 @@
     for(const x of [217,249])lug(k,x,164,18,x===217?"red":"rubber");
     cable(k,[217,164,31],[96,115,-21],"red",12);
     cable(k,[249,164,31],[155,198,60],"rubber",15);
-    cable(k,[380,115,-21],[87,198,58],"blue",42,14);
-    mark("直列計器の切替",[125,200,75],"meter");
+    if(loaded){
+      rod([380,115,-21],[380,151,-21],2.8,"blue");
+      cable(k,[380,151,-21],[87,198,58],"blue",42,14);
+    }else cable(k,[380,115,-21],[87,198,58],"blue",42,14);
+    if(loaded){
+      // The third pickup surrounds the blue return wire after the two
+      // currents have recombined. Keep the probe pair free to slide.
+      const x=[111,232,380][ring],y=ring===2?134:115;
+      k.hoop([x,y,ring===2?-21:-29],14,3,"brass",ring===2?Y:X);
+      box([x,y-14,-14],12,11,23,"sun");
+      k.slide("電流センサー",[x,y-14,-2],"ring",[[111,101,-2,112,100],[232,101,-2,244,100],[380,120,-2,418,100]]);
+    }else mark("直列計器の切替",[125,200,75],"meter");
     mark("電圧計",[326,160,56]);
   });
 
-  solid("closed-circuit-emf",(k,[i,b,j,h])=>{
+  solid("closed-circuit-emf",(k,[i,b,j,h,resistance])=>{
     const {rod,box,mark}=k,av=t=>8-1.5*t;
     k.view(-19,18,[236,124,0],457);
     k.baseplate(239,216,424,171);
@@ -356,7 +403,24 @@
       else box([188,197,54],5,6,6,"glow");
     }
     mark("端子電圧",[222,111,0]);
-    mark("測定ボタン",[263,177,1],"save");
+    mark("測定ボタン",[263,177,1],k.final?"save":"sample");
+    if(k.final&&resistance!=null){
+      // The blue arm is a graphical load template, not a second physical
+      // load connected in parallel during acquisition.
+      box([94,159,50],119,78,9,"slate");
+      const point=(i,v,z)=>[46+48*i,189-5.8*v,z];
+      rod(point(0,0,56),point(2,0,56),1.3,"ceramic");
+      rod(point(0,0,56),point(0,11,56),1.3,"ceramic");
+      rod(point(1.6,0,56),point(1.6,10,56),.8,"steel");
+      const s=(av(h)-b)/h,end=min(2,s>0?(11-b)/s:2);
+      if(end>0)rod(point(0,b,57),point(end,b+s*end,57),1.5,"sun");
+      const tip=point(2,2*resistance,61);
+      rod(point(0,0,59),tip,1.8,"ray");
+      const q=b/(resistance-s);
+      if(q>0&&q<=2)k.hoop(point(q,q*resistance,63),4,1.3,"chalk");
+      k.ball(tip,4,"blue");
+      k.slide("試算用の抵抗",tip,"line",[[...point(2,10,61),450,36],[...point(2,5,61),450,96]]);
+    }
     knob(k,"切片の推定値","fit",222,180,12,20,(b-6.5)*.45,-2.025,2.025,[80,132],[80,24]);
   });
 
@@ -468,7 +532,8 @@
     }
   });
 
-  solid("capacitor",(k,[v,m,peak,seconds=0])=>{
+  solid("capacitor",(k,[v,m,peak,seconds=0,b,r])=>{
+    const pair=k.final&&b!=null;
     const {box,rod,mark}=k;
     k.view(22,13,[237,131,3],448);
     k.baseplate(240,221,426,155);
@@ -477,9 +542,9 @@
       const x=240+157*d;
       box([x,153,-15],45,133,49,"dark");
       rod([x,90,-13],[x,66,-13],10,"brass");rod([x,66,-13],[x-42*d,66,-13],3,"copper");
-      resistor(k,[x-34*d,66,-13],[x-111*d,66,-13],d<0?1000:2000,d<0?"hot":"ceramic",10);
+      resistor(k,[x-34*d,66,-13],[x-111*d,66,-13],d<0?1000:pair?1000*r:2000,d<0?"hot":"ceramic",10);
       rod([240+d*46,66,-13],[240+d*46,66,21],5,"chrome");
-      const key=d<0?"c1":"c2";
+      const key=d<0?k.tools.has("charge")?"charge":"c1":"c2";
       mark(d<0?"充電端子":"放電端子",[240+d*46,66,21],key);
     }
     box([240,142,-49],27,154,14,"slate");
@@ -504,7 +569,23 @@
     box([182+11.6*peak,206,56],3,13,2,"sun");
     for(const x of [182,298])rod([x,207,5],[x,177,5],6,"ceramic");
     cable(k,[240,175,6],[84,195,5],"blue",9,17);
-    cable(k,[240,175,6],[397,195,5],"rubber",9,17);
+    if(pair){
+      const cursor=290+(r-1)*23;
+      rod([290,88,6],[359,88,6],2.3,"chrome");
+      rule(k,[290,99,5],6,11.5,2,8);
+      rod([cursor,66,-3],[cursor,88,8],3,"brass");
+      box([cursor,88,10],12,12,9,"blue");
+      k.slide("移送用の抵抗",[cursor,88,14],"couple",[[290,88,14,456,65],[359,88,14,456,125]]);
+      for(const s of [-1,1]){
+        const y=187+12*s;
+        box([349,y,63],64,4,42,s<0?"copper":"steel");
+        for(let j=0;j<round(b);j++)k.ball([323+5.8*j,y-6*s,84],2.4,s<0?"laser":"ray");
+      }
+      box([349,210,64],68,20,42,"dark");
+      if(b)box([320+2.9*b,210,86],5.8*b,5,2,"ray");
+      cable(k,[240,175,6],[349,199,64],"blue",9,17);
+      cable(k,[397,195,5],[349,175,64],"rubber",8,11);
+    }else cable(k,[240,175,6],[397,195,5],"rubber",9,17);
     meter(k,85,142,22,70,v/5-1);
     // Clock positions line up with the three one-second releases on the plan.
     const stop=j=>along(396,139,21,PI+j*PI/3,29);
@@ -602,7 +683,7 @@
     mark(k.final?"検流計で確認":"ブリッジの検流計",k.final?[238,150,36]:[238,112,40],"check");
   });
 
-  solid("e-deflection",(k,[a,b,open,j])=>{
+  solid("e-deflection",(k,[a,b,open,j,p,q])=>{
     const {box,rod,mark}=k;
     k.view(-17,12,[234,126,-3],463);
     k.baseplate(234,237,443,136);
@@ -654,6 +735,30 @@
         mark("可動スリット",[x,13,z],"gate");
       }
     }
+    if(q!=null){
+      const {time,event,at,point}=kit.studio.labs.get("e-deflection").flight(a,b,open,0);
+      const passed=!open&&event==="predict",live=passed&&j===1;
+      const through=abs(point(2.25)[1]-p)<=6;
+      const end=live?through?2.75:2.25:time;
+      for(const [x,y,near] of [[370,p,true],[446,q,false]]){
+        const seen=live&&(near||through),dy=point(near?2.25:2.75)[1]-y;
+        const col=seen?abs(dy)<=6?"glow":"laser":"brass";
+        rod([x,30,-29],[x,237,-29],3.5,"chrome");
+        box([x,(y+20)/2,0],4,y-34,53,"slate");
+        box([x,(y+232)/2,0],4,218-y,53,"slate");
+        k.hoop([x,y,0],7,1.6,col,X);
+        if(!near)box([x,y,0],3,12,12,seen&&abs(dy)<=6?"glow":"glass");
+        rule(k,[x,35,29],18,10,3,7,"steel",true);
+        box([x,y,32],11,9,8,col);
+        k.slide(near?"手前のスリット":"奥の蛍光窓",[x,y,37],near?"near":"far",[[x,35,37,x,35],[x,215,37,x,215]]);
+      }
+      k.path(steps(64,u=>[...point(u*end),0]),2,"glow");
+      k.ball([...point(end),0],4.5,live?"hot":"glow");
+      if(passed&&!live)k.arrow([...at,0],[...point(2.13),0],1.6,"violet");
+      cap(k,18,120,17,7,7,passed?"hot":"slate");
+      mark("電子を発射",[18,120,22],"fire");
+      return;
+    }
     box([415,120,0],6,196,99,"dark");box([410,120,0],4,186,78,"glass");
     rod([415,218,0],[415,237,0],6,"chrome");
     // A folded return at the screen edge repeats the physical targets
@@ -675,14 +780,15 @@
       const q=Math.min(.21,(at[1]-5)/Math.max(1,-slope));
       k.arrow([...at,0],[...point(2+q),0],1.6,"violet");
     }
-    for(let n=1;n<=3;n++)mark("P"+n,[408,60*n,0],"spot"+n);
+    for(let n=1;n<=3;n++)mark("P"+n,[408,60*n,0],(k.final?"spot":"pick")+n);
   });
 
-  solid("circuit-sandbox",(k,[route,m,both,j,installed])=>{
+  solid("circuit-sandbox",(k,[route,m,both,j,installed,miss,second])=>{
+    const dual=second!=null,stock=[12,16,24,48];
     const {box,rod,mark}=k,spares=[6,8,12,18,7,9,10,11,13,14,15,16,17],X=[156,278,400];
     k.view(-13,13,[231,120,7],455);
     rack(k,233,110,0,437,202,"slate");
-    const mask=installed?5:m,enabled=k.phase>0&&!(mask&2),empty=m===1?2:0;
+    const mask=(installed?5:m)|(dual&&second>=0?2:0),enabled=k.phase>0&&(dual||!(mask&2)),empty=m===1?2:0;
     for(const y of [30,176]){
       rod([56,y,7],[400,y,7],3.3,"copper");
       lug(k,56,y,0);
@@ -704,18 +810,18 @@
       rod([x,30,7],[x,50,7],3,"copper");
       const tip=blade(k,[x,50,0],[x,89,0],on);
       for(const y of [30,176])cap(k,x,y,8,5.8,10,"brass");
-      if(i===1){
+      if(i===1&&!dual){
         rod([x,89,7],[x,176,7],4.5,"chrome");
         for(const y of [99,166])rod([x,y-3,7],[x,y+3,7],6,"steel");
       }
       else{
         for(const d of [-1,1])rod([x,d<0?89:176,7],[x,132+12*d,7],2.7,"copper");
         cap(k,x,132,12,20,14,"dark");cap(k,x,132,20,14,4,"brass");
-        if(k.final&&empty===i&&!installed){
+        if(k.final&&!on){
           cap(k,x,132,23,11,3,"rubber");
           k.hoop([x,132,25],20,2.6,"hot");
         }else{
-          const ohms=installed&&empty===i?spares[j]:i?24:12;
+          const ohms=i===1?stock[second]:installed&&empty===i?dual?stock[j]:spares[j]:i?24:12;
           const amps=enabled&&on?6/ohms:0;
           measured+=amps;
           if(k.phase){
@@ -724,7 +830,7 @@
             box([x-34,166-36*amps,10],5,72*amps,5,"glow");
           }
           lamp(k,x,132,20,23,amps*6);
-          if(k.final&&empty===i)k.hoop([x,132,25],21,2.6,"hot");
+          if(k.final&&(empty===i||i===1))k.hoop([x,132,25],21,2.6,"hot");
         }
       }
       if(k.phase===1)mark("S"+(i+1),tip,"sw"+i);
@@ -748,6 +854,22 @@
       if(k.final){
         box([236,218,37],429,9,56,"dark");
         for(const x of [62,393])rod([x,203,0],[x,218,43],4,"steel");
+        if(dual){
+          for(let i=0;i<4;i++){
+            const x=97+103*i,n=Number(j===i)+Number(second===i);
+            for(let t=0;t<2;t++){
+              const p=x-13+26*t;
+              rod([p,215,43],[p,209,43],10,t<n?"steel":"brass");
+              if(t>=n)lamp(k,p,206,43,10,0);
+            }
+            for(let j=0;j<=i;j++)box([x-5*i+10*j,216,66],5,7,3,"ceramic");
+          }
+          cap(k,35,204,46,8,9,"rubber");
+          for(const [i,key,n]of [[empty,"replace",j],[1,"repair",second]]){
+            k.pad("S"+(i+1)+(n<0?" Ω":" "+stock[n]+" Ω"),[X[i],132,65],key,face(28,64,450,220,65));
+          }
+          return;
+        }
         const slot=r=>74+30*(r-6),load=installed?slot(spares[j]):X[empty];
         for(let r=6;r<=18;r++){
           const x=slot(r),used=installed&&r===spares[j];
@@ -898,7 +1020,8 @@
     }
   });
 
-  solid("electrostatic-shield",(k,[x,y,sealed,right,h])=>{
+  solid("electrostatic-shield",(k,[x,y,sealed,right,h,p])=>{
+    const scan=k.final&&!(p==null&&h);
     const {box,rod,mark}=k,a=right?435:155;
     k.view(18,16,[243,128,0],470);
     k.baseplate(245,223,457,145);
@@ -941,17 +1064,25 @@
     rod([a,220,0],[a,127,0],4,"ceramic");k.ball([a,121,0],15,"red");
     for(const pos of [155,435])rod([pos,223,0],[pos,217,0],10,pos===a?"brass":"rubber");
     for(const t of [0,1])box([a,121,15],t?3:16,t?16:3,2,"chalk");
-    if(sealed&&!blocked)for(const side of [-1,1]){
+    if(sealed&&!blocked&&(!scan||p))for(const side of [-1,1]){
       const pos=side===(right?-1:1),p=x+side*112;
-      cap(k,p,y+29,43,9,4,pos?"red":"blue");
-      box([p,y+29,46],11,2.5,2,"chalk");
-      if(pos)box([p,y+29,46],2.5,11,2,"chalk");
+      cap(k,p,y+(scan?33:29),43,9,4,pos?"red":"blue");
+      box([p,y+(scan?33:29),46],11,2.5,2,"chalk");
+      if(pos)box([p,y+(scan?33:29),46],2.5,11,2,"chalk");
     }
     for(const w of [-1,1])box([211+24*w,220,58],14,3,8,h&(w<0?1:2)?"glow":"slate");
-    k.pad("導体の覆い",[x,y-61,37],"box",face(137,17,353,98,37));
+    k.pad("導体の覆い",[x,y-61,37],"box",face(137,17,k.phase===1?362:353,98,37));
     mark("スライド式のふた",[lid,y-70,1],"seal");
     mark("外部電荷",[a,121,13],"source");
-    mark("電場の探針",[370,163,9],"inspect");
+    if(scan){
+      const u=x+112*(p||0),b=y+61;
+      rod([x-112,b,49],[x+112,b,49],3,"chrome");
+      for(const c of [x-112,x+112])cap(k,c,b,49,7,10,"brass");
+      box([u,b,54],32,16,15,"brass");
+      box([u,b,63],19,6,4,"dark");
+      rod([u,b-7,53],[u,b-18,53],3,"ceramic");
+      k.slide("電場の探針",[u,b,63],"scan",[-1,0,1].map(t=>[x+t*112,b,63,x+t*112,b]));
+    }else mark("電場の探針",[370,163,9],"inspect");
   });
 
   solid("rl-transient",(k,[tick,r,last,hold,total,voltage,residual,delay=0,saved=0,gate])=>{
@@ -1247,7 +1378,7 @@
     k.atlas?.(1,3,0,2);
   });
 
-  solid("oscilloscope",(k,[a,b,d,g,pol,jack])=>{
+  solid("oscilloscope",(k,[a,b,d,g,pol,jack,split])=>{
     const {rod,box,mark}=k;
     k.view(-20,16,[242,124,0],459);
     box([235,121,-12],406,186,140,"slate");
@@ -1262,7 +1393,12 @@
     if(k.final){
       const mix=t=>sin(t)+.5*sin(2*t);
       for(const [s,y,c,x,key] of [[1,87,"glow",75,"phonesS"],[-1,141,"uv",148,"phonesD"]]){
-        k.path(steps(176,t=>{
+        if(split)for(const n of [1,2]){
+          k.path(steps(176,t=>{
+            const u=t*2*tau;
+            return [69+t*width,y-8*(sin(n*u)+s*pol*g/5*sin(n*(u-angle)))/n,81];
+          }),1.45,n===1?"ray":"sun");
+        }else k.path(steps(176,t=>{
           const u=t*2*tau;
           return [69+t*width,y-8*(mix(u)+s*pol*g/5*mix(u-angle)),81];
         }),1.55,c);
@@ -1273,7 +1409,7 @@
           const x=240+18*n,gain=s*pol*g/5;
           const amplitude=hypot(1+gain*cos(n*angle),gain*sin(n*angle))/n;
           box([x,y-2,79],13,38,1.5,"slate");
-          if(amplitude>1e-6)box([x,y+16-amplitude*8,81],9,16*amplitude,2,c);
+          if(amplitude>1e-6)box([x,y+16-amplitude*8,81],9,16*amplitude,2,split?(n===1?"ray":"sun"):c);
           for(let i=0;i<n;i++)box([x+5*(i-(n-1)/2),y+21,81],2.4,3.8,1,"ceramic");
         }
         // Both output sockets remain live. A single lead selects the monitor.
@@ -1300,6 +1436,7 @@
           [[69,y,91,40,y===57?51:185],[285,y,91,440,y===57?51:185]]);
         rod([69+n*27,59,82],[69+n*27,171,82],1.3,c);
         k.ball([69+n*27,114-38*sinus(n/8),82],4,c);
+        if(n%2===0)k.arrow([61+n*27,114+(n%4?-14:14),83],[77+n*27,114+(n%4?14:-14),83],1.7,c);
       }
       for(const x of [69,285]){cap(k,x,195,71,10,16,"chrome");cap(k,x,195,80,6,4,"dark");}
     }
@@ -1316,10 +1453,10 @@
       k.pad("遅延と利得の調整レバー",handle,"phase",
         face(316.6,63.6,417.4,164.4,83,322,42,466,186));
     }
-    mark(k.final?"2出力の波形":"信号の波形",[155,104,88]);
+    mark(k.final?"2出力の波形":"信号の波形",[155,k.final?114:104,88],k.final?"harmonics":undefined);
   });
 
-  solid("electrostatic-induction",(k,[p,g,q,s,j,target,link])=>{
+  solid("electrostatic-induction",(k,[p,g,q,s,j,target,link,err,delta=0])=>{
     const {rod,box,mark}=k;
     k.view(-12,9,[238,122,1],465);k.baseplate(239,220,452,152);
     const angle=v=>{
@@ -1379,7 +1516,7 @@
     }
     const shared=(q+j*target)/2,local=link?shared:q+s*p;
     const y=19+16*p;
-    scope(150,local);
+    scope(150,local,k.final&&!link?target:0);
     k.stand(66,16,-28);
     for(let i=0;i<=3;i++)box([66,19+16*i,-19],18,2,14,"ceramic");
     rod([66,y,-20],[66,y,10],8,"steel");
@@ -1392,6 +1529,12 @@
     rod([36,167,-3],[36,219,-3],3,"copper");
     box([36,160,-22],25,114,11,"ceramic");
     const lever=blade(k,[36,125,-16],[36,167,-16],!!g);
+    const flux=link?shared-q:delta;
+    if(flux){
+      const d=flux*(link?1:-1)>0?1:-1,x=link?255:78,y=link?97:108,z=link?45:12;
+      k.arrow([x-32*d,y,z],[x+32*d,y,z],3,"ray");
+      cap(k,x,y-13,z,7,3,"blue");box([x,y-13,z+2],10,2,2,"chalk");
+    }
     if(!link){
       k.slide("帯電棒の距離調整台",[66,y,11],"rod",[[66,19,11,66,19],[66,67,11,66,67]]);
       mark("接地スイッチ",lever,"earth");
@@ -1665,7 +1808,8 @@
     }
   });
 
-  solid("voltage-divider",(k,[s,r,j,prev])=>{
+  solid("voltage-divider",(k,[s,r,j,prev,w,light,lit,dimmed])=>{
+    const live=k.final&&w!=null,on=live?light:5*(s?1+2*j:r)/(r+1+2*j)>3;
     const {rod,box,mark}=k,l=1+2*j,v=5*(s?l:r)/(r+l);
     k.view(-17,17,[238,128,7],443);
     k.baseplate(238,221,423,129);
@@ -1681,7 +1825,7 @@
     if(j)box([83+6*j,109,20],12*j,78,6,"slate");
     box([83+12*j,109,25],9,93,11,"brass");
     box([350,146,-19],125,146,65,"slate");
-    lamp(k,351,129,13,41,v>3?4:0);
+    lamp(k,351,129,13,41,on?4:0);
     cap(k,166,183,8,19,12,"steel");
     rod([166,183,14],[166+(s?16:-16),180,37],4,"rubber");
     const pivot=[166+(s?16:-16),180,37];k.ball(pivot,8,"red");
@@ -1694,10 +1838,16 @@
     rule(k,[83,63,2],12,12,3,9,"steel");
     box([340,86,15],100,20,4,"rubber");
     rod([300,86,19],[380,86,19],1.8,"steel");
-    box([348,86,22],2.2,16,3,"sun");
+    if(live){
+      for(const d of [-1,1])box([348+1.6*w*d,86,22],1.8,16,3,"sun");
+      for(const [n,y,c]of [[lit,65,"glow"],[dimmed,154,"uv"]])if(n>=0)box([83+12*n,y,32],10,8,5,c);
+      dialScale(k,394,179,20,19,-1.72,1.72,4);
+      dial(k,394,179,23,15,(w-3)*.86);
+      knob(k,"比較器のヒステリシス調節","band",394,179,40,15,(w-3)*.86,-1.72,1.72,[162,146],[246,146]);
+    }else box([348,86,22],2.2,16,3,"sun");
     if(prev)k.hoop([300+prev*16,86,24],6,1.6,"violet");
-    k.ball([300+v*16,86,29],4,v>3?"glow":"ray");
-    k.slide("遮光板",[83+12*j,100,31],"shade",[[83,100,31,263,127],[227,100,31,455,127]]);
+    k.ball([300+v*16,86,29],4,on?"glow":"ray");
+    k.slide("遮光板",[83+12*j,100,31],k.final&&!live?"shade":"sweep",[[83,100,31,263,127],[227,100,31,455,127]]);
     mark("常夜灯",[350,129,75]);
     if(k.final){
       mark("上下の抵抗を交換",pivot,"swap");knob(k,"固定抵抗","r",346,193,37,14,(r-5)*.54,-2.16,2.16,[53,206],[309,206]);
@@ -1743,22 +1893,27 @@
     knob(k,"時定数","rc",397,146,33,23,4.6*(rc-2.25)/2.5,-2.3,2.3,[88,207],[278,207]);
     mark("放電後の残留電圧",[x(1+gap),y(rem),5],k.final?undefined:"hold");
     if(k.final){
-      // Separate indicators for the two boundary trials persist after moving
-      // the cam. The incandescent lamp previews the current setting only.
+      // Rings are measurements. The live graph alone is a preview.
       const result=t=>{
         const sampled=seen&(1<<(4*t-2));
         return !sampled?0:v>=limit?3:v*(1+exp(-(1+t)/rc))>=limit?2:1;
       };
       const colors=["rubber","ray","glow","laser"];
+      const tested=[];
       for(let j=0;j<=10;j++){
         const t=.5+.25*j,n=result(t);
-        if(n)cap(k,x(1+t),65,4,3.2,5,colors[n]);
+        if(n){
+          tested.push(t);
+          cap(k,x(1+t),65,4,3.2,5,colors[n]);
+          k.hoop([x(2+t),y(v*(1+exp(-(1+t)/rc))),6],6,1.5,colors[n]);
+        }
       }
-      for(const [i,n] of [result(1),result(2)].entries()){
+      for(const [i,t] of [tested.filter(t=>t<=1).at(-1),tested.find(t=>t>=2)].entries()){
+        const n=t?result(t):0;
         cap(k,383+29*i,103,18,9,7,"chrome");
         cap(k,383+29*i,103,22,6,5,colors[n]);
       }
-      lamp(k,73,197,3,16,peak>=limit?8:0,v>=limit?"laser":"sun");
+      lamp(k,73,197,3,16,result(gap)>1?8:0,v>=limit?"laser":"sun");
       box([110,198,14],43,34,35,"dark");
       cap(k,110,197,34,12,8,"steel");cap(k,110,197,40,9,7,"red");
       box([397,194,16],53,12,6,"slate");
@@ -1892,7 +2047,8 @@
     k.atlas?.(2,3,4,5,1);
   });
 
-  solid("wire-resistivity",(k,[l,g,m])=>{
+  solid("wire-resistivity",(k,[l,g,m,b])=>{
+    const triple=k.final&&b!=null;
     const {box,rod,mark}=k,cut=134+30*l,t=2.7*sqrt([.5,1,2][g]);
     k.view(-20,22,[238,131,0],451);k.baseplate(237,219,429,162);
     k.stand(72,26,-52,218);
@@ -1910,7 +2066,25 @@
     }
     for(const x of [134,434])box([x,116,-28],11,13,12,"dark");
     for(let j=0;j<=10;j++)box([134+j*30,92,-33],2,j%5?11:18,4,"slate");
-    if(!m){
+    if(triple){
+      const lengths=[l,b-l,10-b],sum=lengths.reduce((a,n)=>a+1/n,0);
+      const colors=["hot","violet","blue"];
+      if(!m)cable(k,[72,54+60*g,4],[134,118,-20],"copper",4,19,t);
+      if(m)for(const u of [134,434])rod([u,123,-23],[u,193,-23],3.2,"chrome");
+      for(let i=0;i<3;i++){
+        const y=123+35*i,c=colors[i],n=lengths[i],start=[134,cut,134+30*b][i];
+        if(m){
+          rod([134,y,-23],[134+30*n,y,-23],t,c);
+          rod([134+30*n,y,-23],[434,y,-23],1.7,"chrome");
+          cap(k,134+30*n,y,-23,4,8,"brass");
+          k.arrow([145,y+11,-16],[145+196/n/sum,y+11,-16],2.15,"mint");
+        }else{
+          rod([start,118,-20],[start+30*n,118,-20],t,c);
+          box([266,138+33*i,-34],259,13,3,"slate");
+          box([138+12.8*n,138+33*i,-32],25.6*n,6,2,c);
+        }
+      }
+    }else if(!m){
       cable(k,[72,54+60*g,4],[134,118,-20],"copper",4,19,t);
       rod([134,118,-20],[cut,118,-20],t,"hot");rod([cut,118,-20],[434,118,-20],t,"blue");
       // Project both unconnected lengths onto the two empty cutting
@@ -1938,7 +2112,19 @@
     box([431,156,-14],34,36,31,"dark");
     cap(k,431,156,6,11,13,m?"glow":"red");
     for(const d of [-1,1])box([431,156+d*4,13],12,2.1,1.8,"dark");
-    mark("切って並列接続",[431,156,14],"join");
+    mark("切って並列接続",[431,156,14],triple||k.phase===1?"press":"join");
+    if(triple){
+      for(const [x,key,lo,hi,label] of [[cut,"cut",1,8,"1 本目のはさみ"],[134+30*b,"cut2",2,9,"2 本目のはさみ"]]){
+        for(const d of [-1,1]){
+          k.hoop([x+d*7.6,52,3],5.7,1.8,"red");
+          rod([x+d*7.6,58,3],[x,84,1],2.8,"steel");
+          rod([x,84,1],[x-d*(m?3:10),123,-21],4.4,"chrome",1);
+        }
+        cap(k,x,84,3,5,10,"brass");
+        k.slide(label,[x,84,12],key,[lo,hi].map(i=>[134+30*i,84,12,60+36*i,80]));
+      }
+      return;
+    }
     for(const d of [-1,1]){
       k.hoop([cut+d*15,46,1],12,3,"red");
       rod([cut+d*15,58,1],[cut,84,0],3.5,"steel");
@@ -2182,9 +2368,56 @@
     if(!k.final)mark("迂回路",[235,116,17]);
   });
 
-  solid("parallel-plate-capacitor",(k,[d,m,q,w,h,cut])=>{
+  solid("parallel-plate-capacitor",(k,[d,m,q,w,h,cut,r,mass,bands=8])=>{
     const {box,rod,mark}=k,x=116+d*20,Q=m?16/d:q;
-    k.view(28,16,[237,130,1],447);k.baseplate(239,217,421,153);
+    if(r&&!k.final&&!k.atlas){
+      // The step of the bronze scale is one strip. Slide the carriage
+      // horizontally to change spacing and vertically to uncover strips.
+      const a=69+34*d,b=42+8*bands,F=4*bands/d**2;
+      k.view(15,12,[250,118,9],460);
+      k.baseplate(246,221,457,167);
+      for(const z of [-26,25])rod([83,201,z],[253,201,z],5,"chrome");
+      for(let j=0;j<=6;j++)box([137+j*17,203,38],2,7,3,"ceramic");
+      box([a,201,0],28,18,64,"slate");
+      rod([a,22,-41],[a,195,-41],5,"chrome");
+      for(const [p,y,s,c] of [[87,138,"red","copper"],[a,b,"blue","steel"]]){
+        box([p,y,0],6,96,79,c);
+        box([p,y,41],7,96,3,s);
+        for(let j=0;j<=12;j++)box([p,y-48+8*j,43],9,1.2,2,"chalk");
+        box([p,y-9,46],17,16,4,s);
+        box([p,y-9,49],12,2,2,"chalk");
+        if(p===87)box([p,y-9,49],2,12,2,"chalk");
+      }
+      for(let i=0;i<bands;i++){
+        const y=94+8*i;
+        box([91,y,1],2,7,75,"sun");
+        box([a-4,y,1],2,7,75,"sun");
+        if(i%2===1)k.arrow([98,y,23],[a-10,y,23],1.25,"sun");
+      }
+      box([87,194,0],24,17,69,"slate");
+      box([44,137,-23],38,117,41,"slate");
+      const lever=blade(k,[42,93,0],[42,134,0],1);
+      cap(k,42,178,0,5,10,"rubber");
+      cable(k,[42,134,2],[82,132,0],"red",-25);
+      cable(k,[42,178,0],[a,b,-43],"rubber",-36,-70);
+      box([367,122,-20],169,178,53,"dark");
+      box([367,116,8],155,129,6,"ceramic");
+      const pos=(d,f,z=14)=>[303+42*(d-2),169-9*f,z];
+      for(let n=2;n<=5;n++)rod(pos(n,0),pos(n,12),.65,"steel");
+      for(let n=0;n<=12;n+=2)rod(pos(2,n),pos(5,n),n===2?1.2:.7,n===2?"sun":n?"steel":"dark");
+      k.path(steps(48,t=>pos(2+3*t,16/(2+3*t)**2,16)),1.1,"slate");
+      k.path(steps(48,t=>pos(2+3*t,4*bands/(2+3*t)**2,18)),1.7,"blue");
+      const dot=pos(d,F,20);
+      cap(k,...dot,4,6,"red");
+      const grip=[a,b,57];
+      cap(k,...grip,7,10,"brass");
+      k.pad("可動極板",grip,"charge",face(137,58,239,138,57,130,61,220,131));
+      mark("電池スイッチ",lever);mark("力と極板間隔のグラフ",dot);
+      return;
+    }
+    const gear=r&&(k.final||k.atlas),shift=gear?56:0;
+    if(gear)k.view(24,24,[266,134,4],504);else k.view(28,16,[237,130,1],447);
+    k.baseplate(239+shift/2,217,421+shift,gear?209:153);
     for(const z of [-18,18])rod([72,185,z],[246,185,z],4,"steel");
     for(const [a,c] of [[116,"copper"],[x,"steel"]]){
       box([a,186,0],25,19,64,"slate");
@@ -2204,14 +2437,72 @@
     }
     cable(k,[65,111,-6],[106,72,-31],"red",-25);
     cable(k,[65,172,-11],[x-8,89,-40],"rubber",-32,-44);
-    rod([x,115,-11],[248,115,-11],5,"chrome");
-    k.ball([248,115,-11],12,"brass");
-    box([353,131,-23],171,168,53,"dark");
-    box([353,122,6],155,126,6,"ceramic");
-    const pos=(u,v,z=11)=>[285+43*u,170-v*8,z];
+    if(!r||!k.final&&!k.atlas){rod([x,115,-11],[248,115,-11],5,"chrome");k.ball([248,115,-11],12,"brass");}
+    box([353+shift,131,-23],171,168,53,"dark");
+    box([353+shift,122,6],155,126,6,"ceramic");
+    const pos=(u,v,z=11)=>[285+shift+43*u,170-v*8,z];
     for(let n=0;n<=3;n++)rod(pos(n,0),pos(n,12),.7,"steel");
     for(let n=0;n<=12;n+=2)rod(pos(0,n),pos(3,n),.7,n?"steel":"dark");
     for(let i=0;i<=6;i++)box([156+10*i,190,32],1.85,i%2?5:10,2,"ceramic");
+    if(r&&(k.final||k.atlas)){
+      const axle=251,Y=96,slot=R=>-51+14*(R-6),radius=R=>1.25*R;
+      const z=slot(r),t=radius(r),down=w*r/10,PY=152+42*down;
+      // The moving plate and the weight unwind on opposite sides of
+      // one shared axle. The input drum has a fixed 10 mm radius.
+      rod([axle,Y,-77],[axle,Y,99],4,"chrome");
+      for(const z0 of [-76,99]){
+        box([axle,157,z0],7,120,6,"slate");
+        cap(k,axle,Y,z0,7,8,"steel");
+      }
+      cap(k,axle,Y,-68,12.5,9,"copper");
+      rod([x,Y-12.5,-39],[x,Y-12.5,-68],2.6,"steel");
+      rod([x,Y-12.5,-68],[axle,Y-12.5,-68],1.6,"brass");
+      for(let j=6;j<=16;j++){
+        const a=slot(j),b=radius(j);
+        cap(k,axle,Y,a,b,11,"steel");
+        cap(k,axle,Y,a,b+.45,4,j===r?"sun":"slate");
+      }
+      const stopPoint=R=>[axle,Y-radius(R)-4,slot(R)];
+      k.ball(stopPoint(r),4.4,"hot");
+      k.hoop([axle,Y,z],t+1,1.6,"sun");
+      rod([axle+t,Y,z],[axle+t,PY,z],1.7,"brass");
+      const tray=at=>[axle+t,at,z];
+      box(tray(PY),26,4,22,"steel");
+      // The frame follows the selected groove. The pan's bottom
+      // reaches the top face of the stop at exactly 1 mm of travel.
+      box(tray(198),29,4,24,cut&&d<4-1e-9?"red":"slate");
+      box(tray(208),14,16,12,"dark");
+      let lift=PY-2;
+      const alloy=v=>v===1?"copper":v===2?"steel":"brass";
+      for(const v of [4,2,1])if(mass&v){
+        box(tray(lift-2.2*v),20,4.4*v-.4,17,alloy(v));
+        lift-=4.4*v;
+      }
+      if(k.final){
+        k.slide("糸を掛け替える",stopPoint(r),"hoist",steps(10,(t,i)=>[...stopPoint(i+6),254+19*i,153]));
+        const clip=cut?112+55*(cut-2):77;
+        rod([77,202,63],[201,202,63],3.4,"chrome");
+        for(let j=0;j<=3;j++)box([112+j*27.5,203,66],2.6,14,4,"chalk");
+        box([clip,201,69],14,17,9,"hot");
+        k.slide("切断時の極板間隔",[clip,201,72],"disconnect",[[77,201,72,33,211],[112,201,72,76,211],[194.5,201,72,202,211]]);
+        mark("電池スイッチ",lever);
+        k.path(steps(46,t=>pos(2*t,32/(2+2*t)**2,15)),1.6,"violet");
+        k.hoop(pos(2,2,17),5,1.4,"violet");
+        if(cut){
+          if(h)box([285+shift+43*(cut-2+w/2),170-4*h,13],43*w,8*h,3,"water");
+          rod(pos(cut-2,Q*Q/8,16),pos(d-2,Q*Q/8,16),1.7,"mint");
+        }
+        for(const [i,v] of [1,2,4].entries()){
+          const a=312+shift+i*57;
+          box([a,207,56],46,17,38,"slate");
+          box([a,197,56],31,3,26,"rubber");
+          if(!(mass&v))box([a,195-2.2*v,56],20,4.4*v-.4,17,alloy(v));
+          cap(k,a,206,76,5,5,mass&v?"glow":"rubber");
+          mark(v+" mN",[a,mass&v?195:195-4.4*v,56],"load"+v);
+        }
+        return;
+      }
+    }
     if(k.final){
       const stop=cut??(m?0:16/Q),prev=k.prior[0]?.[0]??4,from=stop||2;
       const right=cut==null&&!m?2+w:d,span=max(0,right-from);
@@ -2240,14 +2531,15 @@
     }
     k.path(steps(48,t=>pos(3*t,m?32/(2+3*t)**2:Q*Q/8,15)),1.7,"blue");
     cap(k,...pos(d-2,Q*Q/8,17),4,6,"red");
-    k.slide("可動極板",[x,182,28],"gap",[[156,182,28,148,170],[216,182,28,208,170]]);
+    k.slide("可動極板",[x,182,28],r?"charge":"gap",[[156,182,28,148,170],[216,182,28,208,170]]);
     if(!k.final){
       mark("電池スイッチ",lever);
       mark("力と極板間隔のグラフ",pos(d-2,Q*Q/8,17));
+      if(r)k.atlas?.(0,1,2,["同軸の溝",[251,79,12]],["行程制限付きの皿",[263.5,152,5]]);
     }
   });
 
-  solid("triboelectric",(k,[a,b,m,d,l,nx,ny])=>{
+  solid("triboelectric",(k,[a,b,m,d,l,nx,ny,err,clip=0])=>{
     const {box,ball,rod,mark}=k;
     k.view(12,13,[238,125,4],461);k.baseplate(235,221,448,139);
     for(const [x,n] of [[251,a],[405,b]]){
@@ -2288,7 +2580,17 @@
     // bare end bars. Its arrow changes with the completed stroke.
     k.arrow([x+15,y+(d?-13:13),30],[x+15,y+(d?-35:35),30],1.8,"glow");
     for(const u of [-1,1])cap(k,x+15*u,y,30,4,5,"brass");
-    cable(k,[x+18,y,25],[214,112,16],"copper",16,27);
+    if(k.final){
+      const grip=251+154*clip;
+      for(const z of [251,405]){
+        rod([z,139,18],[z,175,40],2.2,"copper");
+        cap(k,z,175,40,10,11,"brass");
+      }
+      rod([251,175,37],[405,175,37],2.5,"rubber");
+      cable(k,[x+18,y,25],[grip,175,49],"copper",20,25,2.4);
+      cap(k,grip,175,52,8,13,"hot");
+      k.slide("スライダーを A か B につなぐ",[grip,175,60],"clip",[[251,175,60,251,175],[405,175,60,405,175]]);
+    }else cable(k,[x+18,y,25],[214,112,16],"copper",16,27);
     k.pad("摩擦用のスライダー",[x,y,45],"rub",face(54,66,136,166,45));
     if(k.final){
       const end=[m?363:349,m?112:72,0];
@@ -2525,7 +2827,8 @@
     mark("区間ごとの電圧",[168,184,61]);
   });
 
-  solid("lenz",(k,[closed,near,force,history,first,s])=>{
+  solid("lenz",(k,[closed,near,force,history,first,s,d])=>{
+    const gate=k.final&&d!=null;
     const {box,rod,mark}=k,x=101+96*near;
     k.view(-24,16,[234,132,6],453);k.baseplate(237,218,424,150);
     for(const z of [-19,19]){
@@ -2555,7 +2858,17 @@
       k.arrow([346,105,0],[346+(north?-53:53),105,0],2.4,"glow");
     }
     box([344,197,41],139,35,50,"dark");
-    const lever=blade(k,[308,194,64],[377,194,64],!!closed);
+    const lever=gate?[344+48*d,204,77]:blade(k,[308,194,64],[377,194,64],!!closed);
+    if(gate){
+      for(const s of [-1,1]){
+        const x=344+48*s;
+        k.prism([[x-s*9,179],[x-s*9,195],[x+s*7,187]],68,3,"brass");
+        box([x+s*7,187,68],2.8,20,5,"brass");
+      }
+      rod([296,204,67],[392,204,67],3,"chrome");
+      box(lever,24,13,19,near?"steel":"hot");
+      box([344+48*d,204,87],4,10,2,"chalk");
+    }
     cable(k,[289,158,0],[308,194,66],"red",2);
     cable(k,[400,158,0],[377,194,66],"rubber",2);
     const seen=[first===2?null:first,near||first===2?null:history&2?1:0];
@@ -2566,9 +2879,10 @@
     meter(k,208,201,72,57,epsilon==null?null:(near?first:history&2)?epsilon:0,"blue",4);
     mark("移動中の誘導起電力",[149,201,74]);
     mark("移動中の誘導電流",[208,201,74]);
-    k.slide("磁石の移動台",[x,155,24],"magnet",[[101,155,24,101,108],[197,155,24,197,108]]);
+    k.slide("磁石の移動台",[x,155,24],k.phase===1?"stroke":"magnet",[[101,155,24,101,108],[197,155,24,197,108]]);
     mark("磁石の向きを反転",[x,106,32],"flip");
-    mark("コイルのスイッチ",lever,"key");
+    if(gate)k.slide("ダイオードの向き",lever,"oneWay",[-1,0,1].map(i=>[344+48*i,204,77,348+70*i,220]));
+    else mark("コイルのスイッチ",lever,"key");
     mark("コイルの近い側",[284,94,46]);
     k.atlas?.(2,3,4,5,0,1);
   });
@@ -2838,9 +3152,17 @@
     mark("入射スリット",[47,177,18]);
   });
 
-  solid("ampere-force",(k,[s,a,b,z])=>{
-    const {rod,box,mark}=k,F=s*10*(b-a),mid=(a+b)/2,R=60-F*mid/20,L=120-F-R;
-    const x=t=>75+16.5*t,y=t=>117+(z?.22*(L+(R-L)*t/20):0);
+  solid("ampere-force",(k,[s,a,b,z,t])=>{
+    const {rod,box,mark}=k;
+    const loaded=k.final&&t!=null,W0=loaded?160:120,center=loaded?7.5+t/4:10;
+    const F=s*10*(b-a),mid=(a+b)/2,Fr=(W0*center-F*mid)/20,Fl=W0-F-Fr;
+    // Initial acceleration after release, rescaled for this drawing.
+    // For the clamped bare rod keep the familiar reference geometry.
+    const gyration=loaded?25+.75*(center-10)**2+.25*(center-t)**2:100/3;
+    const acc=q=>W0-F-F*(mid-center)*(q-center)/gyration;
+    const scale=Math.min(.2,34/Math.max(1,Math.abs(acc(0)),Math.abs(acc(20))));
+    const X=q=>75+16.5*q,Y=q=>117+(z?scale*acc(q):0);
+    const x=X,y=Y,L=Fl,R=Fr;
     k.view(-8,10,[240,121,1],451);k.baseplate(240,221,437,139);
     box([240,139,-42],349,143,28,"slate");
     for(let u=0;u<6;u++)for(let j=0;j<3;j++)field(k,108+53*u,93+37*j,-25,-1);
@@ -2849,7 +3171,7 @@
     for(const [t,p] of [[0,L],[20,R]]){
       const X=x(t);
       k.stand(X,43,-38,221);rod([X,43,-38],[X,43,0],5,"chrome");
-      box([X,38,0],80,54,36,"slate");meter(k,X,38,21,72,z?null:p/160);
+      box([X,38,0],80,54,36,"slate");meter(k,X,38,21,72,z?null:p/(loaded?210:160));
       const h=z?78:117;
       rod([X,63,0],[X,h-10,0],2,"steel");
       if(!z){
@@ -2873,11 +3195,17 @@
     }
     k.arrow([x(mid)-18*s,y(mid)-17,6],[x(mid)+18*s,y(mid)-17,6],2,"sun");
     k.arrow([x(mid),y(mid),11],[x(mid),y(mid)-.23*F,11],2.5,"glow");
-    k.arrow([240,y(10),12],[240,y(10)+27.6,12],2.5,"laser");
+    if(loaded){
+      box([x(t),y(t),17],19,29,14,"violet");
+      for(const d of [-1,1])box([x(t)+6*d,y(t),26],2,21,4,"brass");
+      k.slide("棒に沿っておもりを動かす",[x(t),y(t),27],"load",[[x(4),y(4),27,x(4),211],[x(18),y(18),27,x(18),211]]);
+    }
+    const depth=loaded?28:12;
+    k.arrow([x(center),y(center),depth],[x(center),y(center)+.23*W0,depth],2.5,"laser");
     // Sight the centre of gravity against the thrust centre. These brass
     // and green fiducials separate even if the two forces have equal size.
     if(!z){
-      box([240,173,-17],4,9,4,"brass");
+      box([x(center),173,-17],4,9,4,"brass");
       box([x(mid),187,-16],3,10,4,"glow");
     }
     box([238,204,40],247,30,47,"dark");
@@ -2885,11 +3213,11 @@
     rod([226,202,65],[226+s*16,202,81],5,"red");
     for(const d of [-1,1])k.arrow([226+d*32,202,65],[226+d*67,202,65],1.9,d===s?"sun":"slate");
     for(const u of [136,335])cap(k,u,194,64,9,2,"brass");
-    mark("導線の電流を反転",[226+s*16,202,81],"polarity");
+    mark("導線の電流を反転",[226+s*16,202,81],k.final?"polarity":"reverse");
     if(k.final)mark("両端のクランプ",[75,43,20],"free");
   });
 
-  solid("motional-emf",(k,[n,s,v,a,b])=>{
+  solid("motional-emf",(k,[n,s,v,a,b,newRun])=>{
     const {rod,box,mark}=k,x=n===1?404:154;
     k.view(-18,19,[226,126,0],468);k.baseplate(227,222,455,159);
     box([270,158,-35],265,117,25,"slate");
@@ -2926,7 +3254,19 @@
     dialScale(k,366,53,-2,24,-1.6,1.6,2);
     dial(k,366,53,0,20,(v-2)*1.6);
     k.hoop([n===1?154:404,151,16],15,2.8,"glow");
-    k.slide(n===1?"導体棒を引き戻す":"導体棒を押し出す",[x,151,16],"traverse",[[154,151,16,156,98],[404,151,16,407,98]]);
+    if(k.final&&newRun){
+      box([260,200,49],215,51,7,"dark");
+      for(const [j,i] of [a,b].entries()){
+        const x=158+104*j;
+        box([x+48,200,54],96,2,2,"steel");
+        for(let u=0;u<=6;u++)box([x+16*u,200,55],1.5,6,2,"chalk");
+        if(i){
+          const width=9.6/abs(i),height=65*i;
+          box([x+width/2,200-height/2,57],width,abs(height),3,i>0?"laser":"ray");
+        }
+      }
+    }
+    k.slide(n===1?"導体棒を引き戻す":"導体棒を押し出す",[x,151,16],k.final?"traverse":"stroke",[[154,151,16,156,98],[404,151,16,407,98]]);
     knob(k,"移動の速さ","speed",366,53,14,18,(v-2)*1.6,-1.6,1.6,[238,206],[436,206]);
     mark("配線を入れ替え",lever,"swap");
   });
@@ -3024,14 +3364,19 @@
     k.path(xs.map(p),1.5,"sun");k.ball(p(d),2.6,"hot");
   });
 
-  solid("coil-torque",(k,[a,i,released])=>{
+  solid("coil-torque",(k,[a,i,released,bias])=>{
+    const dual=k.final&&bias!=null,pre=dual?bias:0;
     const {box,rod,mark}=k;
     k.view(17,15,[235,129,11],422);k.baseplate(236,219,414,134);
-    let lo=0,hi=90;
-    for(let j=0;j<15;j++){
-      const t=(lo+hi)/2;
-      if(2*i*cos(rad(t))>.05*t)lo=t;else hi=t;
-    }
+    const equilibrium=amps=>{
+      let lo=0,hi=90;
+      for(let j=0;j<32;j++){
+        const t=(lo+hi)/2;
+        if(2*amps*cos(rad(t))>.05*(t+pre))lo=t;else hi=t;
+      }
+      return lo;
+    };
+    const lo=equilibrium(i);
     const angle=released?lo:a,tip=(t,r,z)=>along(176,130,r,rad(t-90),z);
     for(const [x,col] of [[91,"red"],[257,"blue"]]){
       box([x,155,-7],29,124,61,"slate");box([x,131,-7],38,67,76,col);
@@ -3042,21 +3387,35 @@
       const p=(s,z)=>tip(angle+90,s*r,z);
       k.path([p(1,-36),p(-1,-36),p(-1,33),p(1,33),p(1,-36)],2,"copper");
     }
-    k.path(steps(160,t=>along(176,130,5+25*t,t*4*tau+rad(angle)*(1-t),44)),1.3,"brass");
+    k.path(steps(160,t=>along(176,130,5+25*t,t*4*tau+rad(angle)*(1-t)-rad(pre)*t,44)),1.3,"brass");
     rod([176,28,-53],[176,109,-53],3.2,"steel");
     rod([176,28,-53],[176,28,56],3.2,"steel");
     k.path(steps(40,t=>tip(t*90,102,56)),4,"steel");
     for(let q=0;q<=90;q+=5)rod(tip(q,93,61),tip(q,104,61),q===60?2.5:1,q===60?"hot":"slate");
     if(released)rod([176,130,59],tip(a,92,59),1.5,"haze");
     k.arrow([176,130,60],tip(angle,95,60),2.25,released?"uv":"glow");
+    if(dual){
+      k.path(steps(8,u=>tip(40+4*u,101,62)),2.8,"ray");
+      if(released)k.arrow([176,130,65],tip(equilibrium(i/2),88,65),1.85,"ray");
+      rod([330,204,32],[402,204,32],2.8,"chrome");
+      for(let j=0;j<=6;j++)box([330+12*j,197,31],2,6,2,"brass");
+      const slider=330+2.4*pre;
+      box([slider,204,38],12,15,14,"hot");
+      k.slide("ばねの初期ねじり角",[slider,204,46],"preload",[[330,204,46,318,185],[402,204,46,444,185]]);
+      const pin=along(176,130,30,-rad(pre),44);
+      cap(k,pin[0],pin[1],44,4,9,"brass");
+    }
     box([366,146,-5],95,141,65,"slate");
     dialScale(k,366,104,28,25,-1.65,1.65,3);
     dial(k,366,104,27,22,(i-2.5)*1.1);
     // Opposed torque strips share the same 0 … 8 mN·m scale. The two
     // moving tips meet vertically at the equilibrium deflection.
-    for(const [y,t,c] of [[138,2*i*cos(rad(angle)),"glow"],[151,.05*angle,"sun"]]){
+    for(const [y,t,c] of [[138,2*i*cos(rad(angle)),"glow"],[151,.05*(angle+pre),"sun"]]){
       box([366,y,29],76,8,3,"rubber");
       if(t>1e-6)box([330+4.5*t,y,31],9*t,5,2,c);
+    }
+    if(released)for(const [y,t]of [[138,2*i*cos(rad(a))],[151,.05*(a+pre)]]){
+      box([330+9*t,y,34],1.7,9,2,"chalk");
     }
     for(let j=0;j<=8;j++)box([330+9*j,144.5,31],j%2?1.25:1.8,j%2?3:5,1,"ceramic");
     cap(k,366,177,29,18,6,"steel");
@@ -3065,7 +3424,7 @@
     k.slide("法線を示す針",tip(a,90,60),"turn",
       steps(18,u=>[...tip(90*u,90,60),...along(154,146,105,rad(90*u-90)).slice(0,2)]));
     mark("ねじりばね",[177,108,43]);
-    knob(k,"コイルの電流","amps",366,104,43,20,(i-2.5)*1.1,-1.65,1.65,[317,54],[440,54]);mark("解放ボタン",[366,177,35],"release");
+    knob(k,"コイルの電流","amps",366,104,43,20,(i-2.5)*1.1,-1.65,1.65,[317,54],[440,54]);mark("解放ボタン",[366,177,35],k.final?"release":"rest");
   });
 
   solid("hall-effect",(k,[s,a,b,c,q,top=-c])=>{
@@ -3345,7 +3704,7 @@
     else mark("基準電場",p(E,64,31));
   });
 
-  solid("antenna-resonance",(k,[a,b,h,pos,mode])=>{
+  solid("antenna-resonance",(k,[a,b,h,pos,mode,last])=>{
     const {box,rod,mark}=k,x=240-6*a,y=240+6*b,feed=240+6*h;
     k.view(24,15,[241,119,1],463);
     // A rooftop mast carries the two separate sliding arms and a coax feeder.
@@ -3392,7 +3751,13 @@
     k.hoop([q,85,0],18,4,"brass",X);
     rod([q,67,0],[q,50,0],3,"brass");
     box([q,47,0],17,10,23,"brass");
-    k.ball([q,85-55*I,11],4,"sun");
+    const sample=t=>(mode===1?1:-1)*sin(mode*PI*(a+t)/(a+b));
+    if(last!=null)k.hoop([240+6*last,85-55*sample(last),14],6,1.4,"ceramic");
+    for(let i=0;i<mode;i++){
+      const sign=mode===1||i===1?1:-1,u=x+(y-x)*(i+.5)/mode,r=min(19,(y-x)/mode*.3);
+      k.arrow([u-r*sign,85-34*sign,12],[u+r*sign,85-34*sign,12],1.75,mode===1?"glow":"uv");
+    }
+    k.ball([q,85-55*sample(pos),15],5,"sun");
     box([129,181,70],104,70,36,"dark");
     meter(k,146,180,91,60,I*2-1);
     cap(k,98,180,93,13,11,"steel");
@@ -3471,9 +3836,10 @@
     mark("合成磁場の強さ",[356,164,77]);
   });
 
-  solid("electromagnet",(k,[n,core,j,lift])=>{
+  solid("electromagnet",(k,[n,core,j,lift,start])=>{
     const {rod,box,mark}=k,B=4*PI*.1*n*j/10*(core?10:1),P=2*n*(j/10)**2;
-    const y=lift&&B>=20?176:211;
+    const hold=k.final&&start!=null,raised=hold?start>0:lift&&B>=20;
+    const y=raised?176:211;
     k.view(-20,16,[236,132,0],412);k.baseplate(230,220,400,148);
     k.stand(59,42,-30,220);
     rod([59,42,-30],[200,42,-30],5,"steel");rod([190,42,-30],[190,42,16],6,"brass");
@@ -3488,7 +3854,7 @@
     rod([174,208,0],[174,218,0],39,"dark");
     box([174,y,0],107,12,73,"chrome");
     box([345,144,-9],125,148,96,"slate");
-    meter(k,345,113,41,107,B/25-1,"red",10);
+    meter(k,345,113,41,107,hold?B*(raised?2:1)/52.5-1:B/25-1,"red",10);
     // Flux density and coil heating have different dependencies on
     // turns and current. Keep the power strip live even before a trial.
     box([345,154,41],105,10,3,"dark");
@@ -3496,7 +3862,19 @@
     box([320,154,47],2,12,2,"ceramic");
     dialScale(k,372,183,40,21,-1.98,1.98,9);
     dial(k,372,183,43,19,(j-5.5)*.44);
-    cap(k,307,184,42,10,11,lift?B>=20?"glow":"laser":"rubber");
+    cap(k,307,184,42,10,11,lift?raised?"glow":"laser":"rubber");
+    if(hold&&raised){
+      const a=(start-5.5)*.44;
+      cap(k,372+25*sin(a),183-25*cos(a),48,3.4,8,"uv");
+      k.hoop([174,169,0],20,2.8,"glow",Y);
+      // Each segment shows joules. The white line marks the shared
+      // 3.5 J budget; the strip stops at 8 J on an overload.
+      const first=2*n*(start/10)**2,span=min(8-first,4*P);
+      box([345,76,42],105,8,3,"dark");
+      box([295+6.25*first,76,46],12.5*first,5,2,"uv");
+      if(span>0)box([295+12.5*(first+span/2),76,46],12.5*span,5,2,first+4*P>3.5?"laser":"glow");
+      box([338.75,76,48],2,10,2,"chalk");
+    }
     k.ball([342,184,42],5,P>2?"laser":"glow");
     for(const [t,h] of [[54,100],[154,148]]){
       const c=t===54?"red":"rubber";
@@ -3508,7 +3886,7 @@
     for(let t=1;t<=4;t++)cap(k,110+t*24,202,64,6,11,t===n?"hot":"steel");
     k.slide("着脱式鉄心",[x,30,15],"insert",[[98,30,15,42,25],[174,30,15,164,25]]);
     k.slide("巻線端子",[110+24*n,202,70],"turns",[[134,202,70,97,168],[206,202,70,247,168]]);
-    knob(k,"励磁電流","power",372,183,59,18,(j-5.5)*.44,-1.98,1.98,[95,206],[410,206]);mark("つり上げ試験ボタン",[307,184,49],"lift");
+    knob(k,"励磁電流","power",372,183,59,18,(j-5.5)*.44,-1.98,1.98,[95,206],[410,206]);mark("つり上げ試験ボタン",[307,184,49],k.final?"lift":"pull");
   });
 
   solid("dc-motor",(k,[e,r,n,...history])=>{
@@ -3729,8 +4107,9 @@
     }
   });
 
-  solid("cyclotron-frequency",(k,[p,s,launched])=>{
-    const {box,rod,mark}=k,v=t=>s*cos(t*tau/p);
+  solid("cyclotron-frequency",(k,[p,s,launched,delay])=>{
+    const timed=k.final&&delay!=null;
+    const {box,rod,mark}=k,v=t=>s*cos((t+(timed?delay:0))*tau/p),initial=abs(v(0))<1e-8?0:Math.sign(v(0));
     k.view(-17,15,[231,132,0],454);k.baseplate(237,222,434,136);
     cap(k,140,119,-39,108,36,"dark");
     // Split D electrodes sit inside one magnetic pole face. Field dots
@@ -3743,18 +4122,18 @@
       k.prism(arc.map(([x,y])=>[x,y]),-14,10,"copper");
       k.prism(arc.map(([x,y])=>[x,y]),13,3,"glass");
       k.path(arc,4.6,"brass");
-      rod([140+d*7,23,-6],[140+d*7,215,-6],2,d*s>0?"blue":"red");
+      rod([140+d*7,23,-6],[140+d*7,215,-6],2,!initial?"slate":d*initial>0?"blue":"red");
       for(const y of [83,155])field(k,140+d*59,y,-7,1,6);
       const x=140+d*27;
-      box([x,48,-5],12,2.3,2,"ceramic");
-      if(d*s<0)box([x,48,-5],2.3,12,2,"ceramic");
+      if(initial)box([x,48,-5],12,2.3,2,"ceramic");
+      if(d*initial<0)box([x,48,-5],2.3,12,2,"ceramic");
     }
     // Same three thin-gap impulses and radii as on the phase chart.
     let E=.5,y=69,spot=[133,y,0];
     for(let j=0;j<3&&launched;j++){
-      const d=(-1)**j,w=d*v(4*j),c=w>.999?"glow":w<0?"laser":"sun";
+      const d=(-1)**j,w=d*v(4*j),c=w>.999?"glow":w< -1e-8?"laser":"sun";
       E+=w;
-      if(E<=0){k.ball(spot,8,c);break;}
+      if(E<=1e-8){k.ball(spot,8,c);break;}
       const r=30*sqrt(E),x=140+d*7;
       rod(spot,[x,y,0],2,c);
       k.path(steps(60,t=>[x+d*r*sin(t*PI),y+d*r*(1-cos(t*PI)),0]),2,c);
@@ -3770,6 +4149,14 @@
     }
     k.path(steps(64,t=>[300+114*t,88-30*v(8*t),48]),1.6,"glow");
     for(let i=0;i<3;i++)k.ball([300+57*i,88-30*v(4*i),49],4,"sun");
+    if(timed){
+      box([357,36,40],141,18,9,"dark");
+      rod([302,36,50],[414,36,50],3,"chrome");
+      for(let i=0;i<8;i++)box([302+16*i,31,53],2,7,2,"chalk");
+      const x=286+16*delay;
+      box([x,36,59],13,17,13,"hot");
+      k.slide("入射を遅らせる",[x,36,67],"delay",[[302,36,67,36,224],[414,36,67,204,224]]);
+    }
     dialScale(k,334,171,43,26,-2,2,8);
     dial(k,334,171,43,22,(p-8)*.5);
     const flip=[384+s*9,152,59];rod([384,152,42],flip,5,"red");
@@ -3781,7 +4168,7 @@
     k.path([[102,148,-13],[102,148,-61],[228,148,-61]],2.4,"red");
     cable(k,[228,148,-61],[273,181,12],"red",8,2);
     knob(k,"交流周期","rf",334,171,60,20,(p-8)*.5,-2,2,[275,194],[451,194]);mark("初めの極性",flip,"phase");
-    mark("イオンの入射",[387,189,52],"launch");
+    mark("イオンの入射",[387,189,52],k.phase===1?"inject":"launch");
     mark("加速ギャップ",[140,113,0]);
   });
 
@@ -3836,7 +4223,7 @@
     mark("誘導電圧の波形",[319,178,46]);
   });
 
-  solid("biot-savart-axis",(k,[a,b,s,h=3])=>{
+  solid("biot-savart-axis",(k,[a,b,s,h=3,raw=0])=>{
     const {box,rod,mark}=k;
     k.view(-26,14,[235,127,0],429);k.baseplate(239,218,419,164);
     const X0=t=>240+9*t,B=z=>[a,b].reduce((r,v)=>r+(v>0?s:1)*50/(1+((z-v)/10)**2)**1.5,0);
@@ -3866,7 +4253,22 @@
     }
     box([387,202,44],67,30,52,"slate");
     rod([387,201,69],[387+15*s,196,81],4.6,"red");
-    mark("右コイルの反転",[387+15*s,196,81],"reverse");
+    mark("右コイルの反転",[387+15*s,196,81],k.final?"flipRight":"reverse");
+    if(k.final){
+      // Paired guard probes sit one centimetre past the two cursors.
+      for(const t of [-h-1,h+1])k.hoop([X0(t),108,0],11,2.2,s<0?"steel":abs(B(t)/B(0)-1)>.01?"laser":"glow",X);
+      const relative=s>0&&!raw;
+      box([150,184,80],164,56,16,"dark");
+      const point=t=>[139+4*t,184-(relative?clamp(100*(B(t)/B(0)-1),-2.2,2.2)*10:B(t)*.22),90];
+      for(const d of [-1,1])if(relative)rod([75,184+10*d,89],[203,184+10*d,89],1.3,"ray");
+      k.path(steps(96,u=>point(32*u-16)),1.65,"glow");
+      for(const d of [-1,1]){
+        k.ball(point(h*d),3,"sun");
+        k.hoop(point((h+1)*d),3,1,"ceramic");
+      }
+      cap(k,219,184,90,10,11,relative?"ray":"steel");
+      mark("相対偏差に切り替える",[219,184,97],"scale");
+    }
     if(k.final)k.slide("端のプローブ",[X0(h),108,0],"span",[[249,108,0,252,110],[330,108,0,360,110]]);
   });
 
@@ -4040,7 +4442,75 @@
     k.atlas?.(...[3,4,6].map(f=>[f*100+" MHz",[x(f),185,50]]),0,1);
   });
 
-  solid("halflife",(k,[m,b,j,l])=>{
+  function isotopeDisplay(k,state){
+    const {box,rod,hoop,ball,path,mark}=k;
+    const [,,,,slot,blank,n,h,first]=state;
+    const {sample,predict,residual,times,active,ready}=kit.studio.mixture(state);
+    k.view(-12,10,[238,117,8],470);
+    k.baseplate(235,218,445,157);
+    box([77,130,-32],82,167,42,"slate");
+    const on=(a,r,z)=>[81+r*sin(a),119-r*cos(a),z];
+    rod([81,119,-17],[81,119,18],64,"dark");
+    rod([81,119,18],[81,119,24],61,"steel");
+    hoop([81,119,25],60,3,"chrome");
+    for(let j=0;j<3;j++){
+      const p=(r,z)=>on((slot-j)*tau/3,r,z);
+      rod(p(33,23),p(33,26),21,"dark");
+      hoop(p(33,27),21,2,j===slot?"mint":"chrome");
+      if(j){
+        rod(p(33,26),p(33,29),15,"water");
+        for(let a=0;a<8;a++){
+          const [x,y]=p(33,30);
+          ball([x+10*cos(tau*a/8),y+10*sin(tau*a/8),31],3.3,j===2&&a%2?"sun":"ray");
+        }
+      }
+    }
+    rod([81,119,25],[81,119,36],7,"chrome");
+    const at=t=>on((t-1)*tau/3,54,36);
+    ball(at(slot),7.5,"brass");
+    k.slide("試料台を回す",at(slot),"carousel",steps(36,t=>{
+      const a=(2*t-1)*tau/3;
+      return [...at(2*t),75+54*sin(a),94-54*cos(a)];
+    }));
+    box([81,23,4],33,14,100,"slate");
+    rod([81,27,46],[81,54,46],11,"chrome");
+    rod([81,54,46],[81,60,46],9,"blue");
+    ball([81,62,46],4,blank?"glow":"rubber");
+    box([81,198,11],75,22,24,"dark");
+    for(let j=0;j<3;j++)ball([61+20*j,198,24],5,slot===j?"glow":"slate");
+    box([306,117,0],286,196,35,"slate");
+    box([306,100,19],276,151,6,"dark");
+    const X=t=>181+10.5*t,Y=c=>163-.465*c;
+    for(let j=0;j<=6;j++)box([X(j*4),99,23],1.2,130,1,"slate");
+    for(let j=0;j<=4;j++)box([307,Y(64*j),23],252,1.3,1,"slate");
+    if(blank)path(steps(56,t=>[X(t*24),Y(256*2**(-6*t)),25]),1.5,"steel");
+    if(active){
+      path(steps(64,t=>[X(24*t),Y(predict(24*t)),28]),1.9,"sun");
+      rod([181,Y(n),31],[X(h),Y(n),31],1.25,"ray");
+      rod([X(h),Y(n),31],[X(h),163,31],1.25,"ray");
+      box([X(h),Y(n),34],11,11,5,"brass");
+      k.pad("混合モデルの角を動かす",[X(h),Y(n),38],"compose",
+        [[5,240],[16,240],[16,16],[5,16]].map(([u,v])=>[X(u),Y(v),38,181+11*u,158-.47*v]));
+    }
+    for(const t of slot===2?[0,...times,...(first?[24]:[])]:[0,4,8,12,16,20,24])
+      ball([X(t),Y(sample(t)),31],4,"chalk");
+    for(const [j,t] of [...times,24].entries()){
+      const x=201+55*j;
+      box([x,193,22],43,28,8,"dark");
+      if(t===24&&!first){
+        box([x,193,28],35,22,5,"brass");
+        rod([x,193,29],[x,193,35],7,ready?"mint":"red");
+        if(ready)mark("翌日の封を開く",[x,193,36],"unseal");
+      }else if(active){
+        const error=residual(t),y=193-clamp(error*3,-10,10);
+        box([x,193,28],37,5,1,"steel");
+        box([x,y,31],29,3,3,abs(error)<=1?"glow":"hot");
+      }
+    }
+  }
+  solid("halflife",(k,state)=>{
+    if(state.length>4)return isotopeDisplay(k,state);
+    const [m,b,j,l]=state;
     const {box,rod,mark}=k;
     k.view(17,19,[237,130,0],465);k.baseplate(235,218,448,150);
     const X0=t=>206+13.7*t,Y0=t=>164-.35*(24+(m?0:256*2**(-t/4))-b);
@@ -4206,8 +4676,9 @@
     }
   });
 
-  solid("rutherford",(k,[b,e,h])=>{
-    const {rod,box,mark}=k,g=20/e,D=hypot(g,b);
+  solid("rutherford",(k,[b,e,h,prev,energy])=>{
+    const masked=k.final&&prev!=null,same=masked&&b===prev&&e===energy;
+    const {rod,box,mark}=k;
     k.view(-17,17,[238,124,7],452);
     k.baseplate(239,222,424,149);
     cap(k,231,120,-37,100,22,"slate");
@@ -4240,13 +4711,21 @@
     rod([57,32,-18],[57,218,-18],4,"chrome");
     rod([36,120-b,0],[89,120-b,0],14,"dark",6);
     box([57,120-b,-13],19,24,20,"slate");
-    const curve=steps(200,t=>{
-      const q=exp(10*t-5);
-      return [231+(b*b-g*g)*q/(2*D)-g-D/(2*q),120-b-g*b*q/D,0];
-    }).filter(([x,y])=>x>=88&&x<=441&&y>=12&&y<=220);
-    k.path(curve,1.9,"sun");k.ball(curve.at(-1),4,"glow");
-    // Put the arrow on the outgoing leg, including a head-on return.
-    if(curve.length>6)k.arrow(curve.at(-6),curve.at(-1),2.2,"sun");
+    const path=(b,e,preview)=>{
+      const g=20/e,D=hypot(g,b);
+      return steps(preview?100:200,t=>{
+        const q=exp((preview?5:10)*t-5);
+        return [231+(b*b-g*g)*q/(2*D)-g-D/(2*q),120-b-g*b*q/D,0];
+      }).filter(([x,y])=>x>=88&&x<=(masked?344:441)&&y>=12&&y<=220);
+    };
+    if(masked&&!same){
+      const ghost=path(prev,energy,false);
+      k.path(ghost,1.8,"uv");
+      if(ghost.length>6)k.arrow(ghost.at(-6),ghost.at(-1),2.2,"uv");
+    }
+    const curve=path(b,e,masked&&!same),color=same?"uv":"sun";
+    k.path(curve,1.9,color);k.ball(curve.at(-1),4,"glow");
+    if(curve.length>6)k.arrow(curve.at(-6),curve.at(-1),2.2,color);
     box([400,145,-43],114,145,62,"dark");
     // A centered trim lever adds a small correction to the vertical stage.
     rod([438,101,-5],[438,185,-5],3.5,"chrome");
@@ -4402,8 +4881,9 @@
     mark("フラックスの差を示す針",[342,104,46]);
   });
 
-  solid("radiation-shielding",(k,[a,b,g,profile])=>{
+  solid("radiation-shielding",(k,[a,b,g,profile,mask=0])=>{
     const {rod,box,mark}=k;
+    const bridge=k.final&&(profile==null||profile===2);
     const src=[[8,12,16,32,48,64,48,28],[36,64,56,40,24,16,12,8]];
     const flux=(j,z)=>profile||g===3?src[z<0?0:1][j]:32;
     k.view(23,k.final?41:31,[237,138,4],443);k.baseplate(237,217,421,152);
@@ -4425,7 +4905,7 @@
           for(let z=-56;z<=56;z+=16)rod([305,54,z],[310,54,z],1.6,"brass");
           for(const side of [-26,26])rod([307,54,p],[274,y,side+(j-3.5)*5],1.3,"ceramic");
           k.ball([307,54,p],5,"hot");
-          k.slide("B の継ぎ目を光路に合わせる",[307,54,p],"windowB",[[307,54,-56,217,29],[307,54,56,217,148]]);
+          k.slide("B の継ぎ目を光路に合わせる",[307,54,p],bridge?"balanceSeam":"windowB",[[307,54,-56,217,29],[307,54,56,217,148]]);
         }
       }else wedge(-49.5,49.5);
       for(const z of [-50,50])k.path([[x,y,z],[x-33,y+68,z],[x+33,y+68,z],[x,y,z]],1.75,c);
@@ -4469,22 +4949,56 @@
       const A=2**-p,B=2**-q;
       const z=c==="ray"?-26:26;
       let transmission=k.final?0:A*B;
-      if(k.final)for(let j=0;j<8;j++)transmission+=flux(j,z)/256*(j===3?1:A)*(j===g?1:B);
+      let difference=0;
+      if(k.final)for(let j=0;j<8;j++){
+        const n=flux(j,z)*(j===3?1:A)*(j===g?1:B);
+        transmission+=n/256;
+        difference+=n*((mask>>(j>>1))&1?1:-1)*(j%2?-1:1);
+      }
       cap(k,403,y,52,10,8,"rubber");cap(k,403,y,58,9*sqrt(transmission),6,c);
       // The magnified strip is linear up to 64 counts. The full-range
       // circular detector above it remains proportional in area.
       const n=min(64,256*transmission),limit=c==="ray"?27:28;
       box([403,y+19,52],30,9,4,"rubber");
-      box([390+13*n/64,y+19,55],26*n/64,6,2,c);
-      if(k.final)box([390+26*limit/64,y+19,57],1.6,11,1,"ceramic");
+      if(bridge){
+        // The two disks report total flux. The strips below them are
+        // signed bridge outputs on different, centre-zero scales.
+        const scale=c==="ray"?40:2,dx=13*clamp(difference/scale,-1,1);
+        if(abs(dx)>.001)box([403+dx/2,y+19,55],abs(dx),6,2,c);
+        box([403,y+19,57],1,11,1,"steel");
+        for(const t of c==="ray"?[22]:[-1,1])box([403+13*t/scale,y+19,57],1.3,12,1,"ceramic");
+      }else{
+        box([390+13*n/64,y+19,55],26*n/64,6,2,c);
+        if(k.final)box([390+26*limit/64,y+19,57],1.6,11,1,"ceramic");
+      }
     }
     mark("2 チャンネルの検出器",[391,116,28]);
+    if(bridge||k.atlas){
+      const bank=[148,200,76];
+      box(bank,216,31,31,"dark");
+      box([148,200,92],210,26,2,"slate");
+      for(let i=0;i<4;i++){
+        const x=67+54*i,s=mask>>i&1?1:-1;
+        const tip=[x+10*s,187,104];
+        cap(k,x,200,95,10,5,"rubber");
+        rod([x,200,96],tip,2.8,"chrome");
+        k.ball(tip,6,s>0?"blue":"hot");
+        for(const dir of [-1,1]){
+          const px=x+dir*19;
+          box([px,201,94],7,1.8,2,"chalk");
+          if(dir>0)box([px,201,94],1.8,7,2,"chalk");
+        }
+        if(bridge)mark([1,3,5,7][i]+" / "+[2,4,6,8][i],tip,"invert"+(i+1));
+      }
+      k.atlas?.(0,1,2,["4 組の極性切替器",[148,200,98]]);
+    }
   });
 
-  solid("cathode-ray-em",(k,[j,m,r,h])=>{
+  solid("cathode-ray-em",(k,[j,m,r,h,strong,lift=0,saved=0])=>{
+    const paired=k.final&&m&&strong!=null;
     const {box,rod,mark}=k;
     k.view(-18,13,[233,127,3],449);k.baseplate(230,224,428,140);
-    const origin=m?48:90;
+    const origin=m?48+7.2*lift:90;
     box([209,119,-39],273,201,23,"slate");
     for(let n=0;n<5;n++)for(let q=0;q<3;q++)field(k,114+47*n,53+67*q,-23,-1);
     rod([31,origin,0],[m?126:87,origin,0],13,"dark",6);
@@ -4493,7 +5007,19 @@
     dialScale(k,396,111,30,25,-2,2,k.phase?10:15);
     dial(k,396,111,32,22,k.phase?2*(j-9):4*j/15-2);
     if(m){
-      const p=t=>along(128,120,72,PI*(t-.5),0);
+      const radius=strong?57.6:72,center=origin+radius;
+      const p=t=>along(128,center,radius,PI*(t-.5),0);
+      if(paired){
+        cap(k,391,112,63,15,11,strong?"ray":"steel");
+        mark("偏向磁場を切り替える",[391,112,70],"field");
+        rod([119,center,2],[137,center,2],1.6,"glow");
+        if(strong){
+          if(saved)k.path(steps(65,t=>along(128,120,72,PI*(t-.5),-3)),1.55,"uv");
+          rod([31,43,-12],[31,113,-12],4,"chrome");
+          rule(k,[44,48,-9],8,7.2,2,10,"slate",true);
+          k.slide("電子銃の高さ",[31,origin,13],"gun",[[31,48,13,26,48],[31,105.6,13,26,105.6]]);
+        }
+      }
       k.path(steps(65,p),2,"glow");k.ball(p(1),5,"glow");
       box([128+7.2*r,120,8],14.4*r,12,7,"brass");
       for(let i=0;i<=2*r;i++)box([128+7.2*i,116,13],1,i%2?4:9,2,"dark");
@@ -4531,14 +5057,15 @@
     }
     const p=[408,m?185:158,53];
     rod([408,171,31],p,5,"chrome");k.ball(p,7,"red");
-    mark("電場スイッチ",p,"off");
+    mark("電場スイッチ",p,k.final&&!m?"quench":"off");
   });
 
-  solid("spectroscopy",(k,[m,d])=>{
+  solid("spectroscopy",(k,[m,d,zero])=>{
+    const drift=k.final&&zero!=null;
     const {rod,box,mark}=k,refs=[[410,434,486,656],[405,436,546,578],[447,502,588,668]];
     k.view(18,17,[241,126,1],467);k.baseplate(241,218,441,133);
-    const target=[...refs[0],...refs[2]].map(h=>h*(k.final?204:200));
-    const sample=refs.flatMap((z,i)=>m&(1<<i)?z:[]).map(h=>k.final?h*(200+d):200*(h+d-6));
+    const target=[...refs[0],...refs[2]].map(h=>h*(k.final?204:200)-(drift?800:0));
+    const sample=refs.flatMap((z,i)=>m&(1<<i)?z:[]).map(h=>k.final?h*(200+d)+(drift?200*zero:0):200*(h+d-6));
     for(const [j,hue] of ["uv","ray","hot"].entries()){
       const x=54+41*j;
       for(const y of [65,178])rod([x,y-13,0],[x,y+13,0],15,"slate");
@@ -4563,7 +5090,20 @@
     rule(k,[192,126,37],15,14,5,8,"steel");
     for(const q of sample)if(target.includes(q))box([192+.7*(q/200-400),122,42],2.2,17,2,"glow");
     for(let i=0;i<8;i++)box([208+23*i,44,-9],11,1,49,"rubber");
-    if(k.final){
+    if(drift){
+      for(const [origin,lambda,c]of [[222,410,"uv"],[347,656,"laser"]]){
+        const blue=lambda===410,x=blue?241:366;
+        box([x,199,39],118,31,7,"dark");
+        const ref=origin+1.8*(lambda*.02-4),live=origin+1.8*(lambda*d/200+zero);
+        box([ref,188,44],2.3,7,4,"sun");
+        if(m&1)box([live,196,44],2.3,8,4,abs(live-ref)<1e-6?"glow":c);
+        rod([x-47,207,46],[x+47,207,46],2,"chrome");
+        const fraction=blue?(zero+8)/16:(d+4)/12,u=x-47+94*fraction;
+        box([u,207,51],10,13,8,"brass");
+        k.slide(blue?"一律のずれ δ":"波長の伸縮率",[u,207,56],blue?"datum":"edge",
+          [[x-47,207,56,blue?68:287,220],[x+47,207,56,blue?212:443,220]]);
+      }
+    }else if(k.final){
       for(const [origin,lambda,c] of [[229,410,"uv"],[342,656,"laser"]]){
         const q=7*lambda/656,current=origin+d*q;
         box([origin+14,200,39],108,26,7,"dark");
@@ -4580,7 +5120,7 @@
     }else{
       dialScale(k,414,192,35,18,-2,2,10);
       dial(k,414,192,35,16,d*.2);
-      knob(k,"波長補正","align",414,192,52,15,d*.2,-2,2,[140,207],[340,207]);
+      knob(k,"波長補正","calibrate",414,192,52,15,d*.2,-2,2,[140,207],[340,207]);
     }
   });
 
@@ -5080,7 +5620,8 @@
     mark("金属ターゲット",[178,113,15]);
   });
 
-  solid("mass-energy",(k,[a,b,r])=>{
+  solid("mass-energy",(k,[a,b,r,n,Q,T])=>{
+    const sealed=k.final&&Q!=null;
     const {box,rod,mark}=k,dy=(a-b)*.16,x=310-17.5*r,pulses=(a+b)/90;
     k.view(21,15,[234,134,6],449);k.baseplate(239,220,417,160);
     k.prism([[194,219],[240,150],[286,219]],0,33,"slate");
@@ -5094,14 +5635,27 @@
       // The occupancy strip spans both 90 MJ pulses. Opposed rays
       // represent zero net momentum inside each reflective chamber.
       box([u,y-62,35],94,7,3,"slate");
-      if(v)box([u-45+v/4,y-62,38],v/2,5,2,s>0?"sun":"ray");
+      const heat=sealed?(s>0?Q:T):0;
+      if(v>heat)box([u-45+(v-heat)/4,y-62,38],(v-heat)/2,5,2,s>0?"sun":"ray");
+      if(heat){
+        box([u-45+v/2-heat/4,y-62,38],heat/2,5,2,"laser");
+        for(let i=0;i<4;i++)box([u-39+26*i,y-17,12],19,4,40,"hot");
+      }
       box([u,y-62,40],1.8,9,2,"chalk");
-      if(v){
+      if(v>heat){
         k.arrow([u-40,y-51,34],[u+40,y-51,34],1.3,"sun");
         k.arrow([u+40,y-32,34],[u-40,y-32,34],1.3,"ray");
       }
       box([u,y-70,0],103,3,65,"chrome");
       cap(k,u,y-72,0,5,13,"brass");
+      if(sealed){
+        const p=[u+46*s,68,9];
+        rod([u,y-72,0],[u,68,0],3,"chrome");
+        rod([u,68,0],[u+46*s,68,0],3,"chrome");
+        cap(k,p[0],68,9,10,17,r>0&&v-heat>=11.25*r?s>0?"sun":"ray":"slate");
+        k.arrow([u+58*s,68,10],[u+86*s,68,10],1.9,s>0?"sun":"ray");
+        mark(s>0?"左から右へ送る":"右から左へ送る",p,s>0?"fromL":"fromR");
+      }
       if(w&&pulses<2)rod([x,47,0],[u,y-72,0],.65+w*.3,s>0?"sun":"ray");
       // Every 7.2 units indicates ½ μg of imbalance. The index
       // follows the pan, while the reference scale stays vertical.
@@ -5121,7 +5675,17 @@
     rod([x-10,30,13],[x+10,49,13],2.1,"chrome");
     for(const d of [-1,1])cap(k,240+12*d,173,19,5,10,pulses>(d<0?0:1)?"glow":"rubber");
     cap(k,240,200,24,11,16,pulses<2?"mint":"slate");
-    if(a+b<180)k.slide("分光器",[x,36,16],"split",[[170,36,16,130,44],[310,36,16,350,44]]);mark("光パルスのボタン",[240,200,32],"pulse");
+    if(sealed){
+      rod([145,68,-7],[335,68,-7],2.6,"glass");
+      k.slide("光エネルギーの転送量",[x,36,16],"portion",[[170,36,16,130,44],[310,36,16,350,44]]);
+      box([240,108,48],42,34,11,"rubber");
+      cap(k,240,108,55,12,8,"dark");
+      k.pad("黒い板で光を熱に変える",[240,108,60],"absorb",face(38,55,442,187,60,46,67,434,196));
+      cap(k,293,205,27,13,14,"dark");cap(k,293,205,37,8,8,"red");
+      mark("等量の光に戻す",[293,205,42],"restart");
+      return;
+    }
+    if(a+b<180)k.slide("分光器",[x,36,16],"split",[[170,36,16,130,44],[310,36,16,350,44]]);mark("光パルスのボタン",[240,200,32],k.final?"pulse":"flash");
     cap(k,293,205,27,13,14,"dark");cap(k,293,205,37,8,8,"red");
     mark("箱を空にする",[293,205,42],"empty");
     mark("反射箱",[94,110+dy,33]);

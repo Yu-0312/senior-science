@@ -43,7 +43,7 @@ function inspect(prefix,reference){
     assert.equal(spec.stages.length,spec.chapters.length,id+" chapters");
     assert.ok(spec.method && spec.question && spec.volume,id+" missing activity");
   }
-  assert.equal(all.size,810);
+  assert.equal(all.size,820);
   // Slides printed before the rhythm wheel was introduced refer to
   // /parts/3. Keep the gate there, regardless of the live gesture order.
   if(!prefix)assert.deepEqual(Array.from(S.partCaptions.get("pendulum")),["擺錘","懸點","光電閘","清空票券","節拍輪"]);
