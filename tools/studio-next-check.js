@@ -136,7 +136,7 @@ async function swing(page,duo){
       const box=await frame.boundingBox(),cx=box.x+x,cy=box.y+y;
       if(k==="stamp")await page.touchscreen.tap(cx,cy);
       else{
-        assert.equal(k,"wind");assert(ds.length);
+        assert(["wind","reader","gap"].includes(k),k);assert(ds.length);
         const saved=await info(f);
         await touch("touchStart",cx,cy);
         for(const [dx,dy] of ds)await touch("touchMove",cx+dx,cy+dy);
@@ -190,6 +190,9 @@ async function trace(page){
   const line=[[64,200],[149,166],[234,132],[319,98],[404,64]];
   await stroke(line,true);
   await stroke(line);
+  assert(!(await info(f)).proof,"a correct speed graph still needs the sampling gate");
+  await stroke([[365,222],[285,222]],true);
+  await stroke([[365,222],[285,222]]);
   const finish=await completed(page,f,true);
   await checkBox(page,board,"graph with conclusion");
   await session.detach();
@@ -209,10 +212,14 @@ async function keyboard(page){
   assert(await active(tool(f,"@next")),"keyboard continuation");
   const old=(await info(f)).reading;
   await press("Enter");await entered(page,f,1,old);
-  await tool(f,"sketch").focus();
+  await tool(f,"record").focus();
   for(let i=0;i<34;i++)await press("Shift+ArrowRight");
   for(let i=0;i<14;i++)await press("Shift+ArrowUp");
   assert(!(await info(f)).proof);
+  await press("Enter");await draw(f);
+  assert(!(await info(f)).proof,"a correct graph alone cannot align the gate");
+  await tool(f,"fork").focus();
+  for(let i=0;i<8;i++)await press("Shift+ArrowLeft");
   await press("Enter");await draw(f);
   const finish=await completed(page,f,true);
   await checkBox(page,f.locator(".apparatus"),"projector graph");
@@ -241,7 +248,7 @@ async function standalone(page){
   await page.goto(new URL("missions.html#ohms/studio",root).href);
   const f=page.mainFrame(),actions=await f.evaluate(()=>ProbeLab.studio.labs.get("ohms").example);
   let stage=0;
-  for(const [k,x] of actions){
+  for(const [k,x,y] of actions){
     if(k==="@next"){
       await checkpoint(page,f,stage);
       const old=(await info(f)).reading;
@@ -260,9 +267,20 @@ async function standalone(page){
         assert.deepEqual(await values.allTextContents(),[first,current]);
         await compare.click();
       }
-    }else if(k==="voltage"){
-      const board=f.locator(".apparatus"),r=await board.boundingBox();
-      await board.click({position:{x:r.width*x/480,y:r.height*218/240}});
+    }else if(k==="regulate"||k==="tie"){
+      const board=f.locator(".apparatus");
+      await board.scrollIntoViewIfNeeded();
+      const r=await board.boundingBox();
+      const [a,b]=await f.evaluate(key=>{
+        const S=ProbeLab.studio,spec=S.labs.get("ohms");
+        const c=S.frame(spec,S.load(spec).steps.at(-1).state).controls.get(key);
+        return [c.x,c.y];
+      },k);
+      await page.mouse.move(r.x+r.width*a/480,r.y+r.height*b/240);
+      await page.mouse.down();
+      await page.mouse.move(r.x+r.width*x/480,r.y+r.height*y/240,{steps:5});
+      await page.mouse.up();
+      await draw(f);
     }else await tool(f,k).click();
   }
   assert.equal(stage,3);

@@ -46,6 +46,7 @@ function inspect(prefix,reference){
   assert.equal(all.size,820);
   // Slides printed before the rhythm wheel was introduced refer to
   // /parts/3. Keep the gate there, regardless of the live gesture order.
+  assert.ok(S.notes.get("pendulum")[2].includes(prefix?"光を遮る":"光束"),"the gate must be findable by light interruption");
   if(!prefix)assert.deepEqual(Array.from(S.partCaptions.get("pendulum")),["擺錘","懸點","光電閘","清空票券","節拍輪"]);
   console.log(prefix || "zh",S.notes.size,"models,",all.size,"named parts");
   return S.notes;
