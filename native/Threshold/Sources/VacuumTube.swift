@@ -255,7 +255,13 @@ extension InstrumentArt {
     }
     fileprivate func showFlight(_ flight:Flight,outcome:DarkMeter.Outcome,fraction:Double,tint:Color) {
         if outcome == .bound {
-            for j in -2...2 { light(p(-110,Double(j)*7,0),2.35,.sea) }
+            // A stationary minus sign on the surface is a bound charge.
+            // Keep it visually distinct from an incoming beam or a lit meter.
+            for j in -1...1 {
+                let y=Double(j)*10
+                let q=p(-110,y), h=max(2,3.5*unit)
+                stroke(CGPoint(x:q.x-h,y:q.y),CGPoint(x:q.x+h,y:q.y),.white.opacity(0.95),2.1)
+            }
             return
         }
         // Limit every luminous mark to its side of the collector axis.

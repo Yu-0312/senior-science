@@ -45,16 +45,79 @@ struct FlightProbe {
         let t=min(1,position/(sqrt(flight.energy)+sqrt(energy))/flight.end)
         return returns ? .pair(t,1-t) : .passage(t)
     }
+    /// The printed gap is never used as a contact tolerance. Within one
+    /// detent of a turn, read both positions on the same finer scale.
+    var returns: Bool { flight.energy > 0 && flight.energy <= flight.barrier }
+    var nearTurn: Bool { returns && abs(reach-position) <= 0.001 + 1e-12 }
+    var positionText: String {
+        let offGrid=abs(position*1000-(position*1000).rounded()) > 1e-9
+        return Self.gapText(position,fine:nearTurn || offGrid)
+    }
+    static func gapText(_ value: Double, fine: Bool) -> String {
+        fine ? String(format:"%.4f%%",value*100) : Flight.positionText(value)
+    }
+    var turnText: String { Self.gapText(reach,fine:nearTurn) }
+    var offsetText: String {
+        let d=abs(position-reach)
+        if d < 0.000001 && reading != .tangent { return "<0.0001%" }
+        return Self.gapText(d,fine:nearTurn)
+    }
+    var side: String {
+        switch reading {
+        case .pair: "before"
+        case .tangent: "at"
+        case .beyond: "beyond"
+        case .passage: ""
+        }
+    }
+    var location: String {
+        guard returns else { return positionText+" of the gap" }
+        let relation=reading == .tangent ? "at the turn" : offsetText+" of the gap "+side+" the turn"
+        return positionText+" of the gap, "+relation+" ("+turnText+")"
+    }
+    /// A vernier step from a non-grid point must visit the nearest detent
+    /// on the requested side. An exact turn is never snapped on entry.
+    func adjacent(forward: Bool) -> Double {
+        let units=position*1000,nearest=units.rounded()
+        let x=abs(units-nearest)<1e-9 ? nearest : units
+        let next=forward ? floor(x)+1 : ceil(x)-1
+        return min(1,max(0.01,next/1000))
+    }
+
+    func dragged(from start: CGFloat, to x: CGFloat, in view: BenchProjection) -> Double {
+        let gate=view.screen(InstrumentPoint(Self.coordinate(position))).x
+        if abs(x-start)<1.5 && abs(start-gate)<9 { return position }
+        return (Self.position(at:x,in:view)*1000).rounded()/1000
+    }
+
+    /// One optional, measured frame from the main bench. A position alone
+    /// selects the outward pass. An accompanying time selects the leg too.
+    struct Trace {
+        let position: Double
+        let time: Double
+        init?(flight: Flight, position: Double?, time: Double? = nil) {
+            guard let position, position.isFinite, (0.01...1).contains(position) else { return nil }
+            let probe=FlightProbe(flight:flight,position:position)
+            guard let first=probe.reading.times.first else { return nil }
+            let instant=time ?? first
+            guard instant.isFinite,(0...1).contains(instant),
+                  abs(flight.position(instant)-position)<1e-12 else { return nil }
+            self.position=position
+            self.time=instant
+        }
+    }
     var details: String {
+        let energy=max(0,flight.energy-flight.barrier*position)
+        let kinetic=energy > 1e-7 && energy < 0.001 ? String(format:"%.7f eV",energy) : Flight.energyText(energy)
         switch reading {
         case .beyond:
-            "The electron turns at "+Flight.positionText(reach)+" of the gap. Move the sensor toward the source until it sees the electron."
+            return "The sensor lies beyond the turn at "+turnText+". Move it toward the source to meet the electron."
         case .tangent:
-            "The electron arrives with zero kinetic energy and reverses here. Move the sensor a little left to split one instant into two."
+            return "At the turn, kinetic energy is zero for an instant. Move the sensor one tick left to separate the two passes."
         case .passage:
-            "The electron passes once with "+Flight.energyText(max(0,flight.energy-flight.barrier*position))+" of kinetic energy. It reaches the collector."
+            return "The electron passes once with "+kinetic+" of kinetic energy. It reaches the collector."
         case .pair:
-            "One electron, two directions. At this position its kinetic energy is "+Flight.energyText(max(0,flight.energy-flight.barrier*position))+" on both passes."
+            return "Before the turn, one electron passes in opposite directions with "+kinetic+" of kinetic energy each time."
         }
     }
     static func coordinate(_ position: Double) -> Double { 220*position-110 }
@@ -106,6 +169,112 @@ enum SensorGate {
     }
 }
 
+
+/// Both instruments use the same exact jumps and the same set of detents.
+/// Only direct manipulation snaps. Merely displaying a pinned location
+/// or a captured frame must not feed a rounded coordinate back to the model.
+struct SensorPositionBar: View {
+    let probe: FlightProbe
+    @Binding var position: Double
+    var trace: FlightProbe.Trace?
+    var traceDuration=1.0
+    var arrival=1.0
+    var contactSummary: String? = nil
+    let place: (Double,Double?) -> Void
+
+    private func step(_ forward: Bool) {
+        // The keyboard shortcut can outlive the view value that
+        // installed it. Always step from the current bound location.
+        let current=FlightProbe(flight:probe.flight,position:position)
+        place(current.adjacent(forward:forward),nil)
+    }
+    private func nudge(_ forward: Bool) -> some View {
+        let text=forward ? "Next 0.1% gap mark" : "Previous 0.1% gap mark"
+        return Button { step(forward) } label: {
+            Image(systemName:forward ? "plus" : "minus").frame(width:12)
+        }
+        .keyboardShortcut(forward ? "]" : "[",modifiers:[])
+        .accessibilityLabel(text).help(text+(forward ? " · ]" : " · ["))
+        .disabled(probe.position == (forward ? 1 : 0.01))
+    }
+    var body: some View {
+        HStack(spacing:8) {
+            Text("Sensor").fontWeight(.semibold)
+            Text(probe.positionText).monospacedDigit().foregroundStyle(Color.sea)
+                .frame(minWidth:78,alignment:.leading)
+            nudge(false)
+            Slider(value:Binding(get:{probe.position},set:{place(($0*1000).rounded()/1000,nil)}),in:0.01...1)
+                .accessibilityLabel("Sensor position across the gap")
+                .accessibilityValue(probe.location+". "+(contactSummary ?? probe.reading.headline)+".")
+                .accessibilityAdjustableAction { direction in
+                    step(direction == .increment)
+                }
+                .help("Drag the sensor or use the minus and plus buttons to step between 0.1% marks.")
+            nudge(true)
+            if let trace {
+                Button("Place here") { place(trace.position,trace.time*traceDuration) }
+                    .keyboardShortcut("g",modifiers:[])
+                    .accessibilityHint("Set the sensor at the electron in the captured frame, without rounding.")
+                    .help("Move to the electron's exact position at "+Flight.positionText(trace.time)+" of its flight (G).")
+            }
+            if probe.returns {
+                Button("At turn") { place(probe.reach,0.5) }
+                    .keyboardShortcut("t",modifiers:[])
+                    .help("Set the sensor at the exact turn, between marks (T).")
+            }
+            Button("At collector") { place(1,arrival) }
+                .help("Move to the collector at 100% of the gap.")
+        }.controlSize(.regular)
+    }
+}
+
+/// For a subpixel near miss, magnify the strip around the physical turn.
+/// The triangle marks the turn. The vertical bar is the virtual plane.
+struct TurnGauge: View {
+    let probe: FlightProbe
+    private var zoom: Double? {
+        guard probe.nearTurn else { return nil }
+        let separation=abs(probe.position-probe.reach)
+        return [0.00005,0.0001,0.0005,0.001].first(where:{ separation <= $0 }) ?? 0.001
+    }
+    var body: some View {
+        HStack(spacing:7) {
+            Text("Turn "+probe.turnText).fontWeight(.semibold).foregroundStyle(Color.amber)
+            VStack(spacing:0) {
+                Canvas { g,size in
+                    let x:(Double)->Double = { value in
+                        let f=zoom.map { 0.5+0.5*(value-probe.reach)/$0 } ?? value
+                        return 5+f*(size.width-10)
+                    }
+                    let gate=x(probe.position),limit=x(probe.reach)
+                    let mid=size.height/2
+                    func bar(_ x:Double,_ y:Double,_ width:Double,_ height:Double,_ color:Color) {
+                        g.fill(Path(CGRect(x:x,y:y,width:width,height:height)),with:.color(color))
+                    }
+                    bar(5,mid,size.width-10,1,.secondaryInk)
+                    for j in 0...10 {
+                        bar(5+(size.width-10)*Double(j)/10,mid-2,1,5,.secondaryInk)
+                    }
+                    bar(min(limit,gate),mid-0.5,abs(gate-limit),2,.sea)
+                    bar(gate-1.5,mid-6,3,13,.sea)
+                    let pointer=Path { p in
+                        p.addLines([CGPoint(x:limit-4,y:0),CGPoint(x:limit+4,y:0),CGPoint(x:limit,y:6)])
+                        p.closeSubpath()
+                    }
+                    g.fill(pointer,with:.color(.amber))
+                }.frame(width:104,height:16)
+                Text(zoom.map { String(format:"±%.3f%% of gap",100*$0) } ?? "Full gap")
+                    .font(.caption2).foregroundStyle(Color.secondaryInk)
+            }
+            Text(probe.reading == .tangent ? "At turn" : probe.offsetText+" of gap "+probe.side+" turn")
+                .foregroundStyle(Color.sea)
+        }.monospacedDigit().font(.callout)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel("Sensor at "+probe.location+".")
+            .help("The triangle marks the turn. The bar marks the sensor. Near the turn, the scale enlarges the space between them.")
+    }
+}
+
 struct SensorView: View {
     let tube: DarkMeter.Tube
     let flight: Flight
@@ -116,6 +285,12 @@ struct SensorView: View {
     var pair: FlightPair?
     var pin: ((Double) -> Void)?
     @State var comparing = false
+    var tracePosition: Double? = nil
+    var traceTime: Double? = nil
+    private var trace: FlightProbe.Trace? {
+        guard !tube.preview, tube.measured != nil else { return nil }
+        return FlightProbe.Trace(flight:flight,position:tracePosition,time:traceTime)
+    }
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var scene
     private var probe: FlightProbe { FlightProbe(flight:flight,position:position) }
@@ -137,7 +312,13 @@ struct SensorView: View {
         return reading == .beyond ? .amber : .sea
     }
     private var description: String {
-        (reading.times.map { Flight.positionText($0)+" of the flight" } + [probe.details]).joined(separator:". ")
+        if playback.active { return "Contacts so far: " + String(contacts) }
+        let labels=reading.times.enumerated().map { i,t in
+            let prefix=reading == .tangent ? "Turn" : (i == 0 ? "Outward" : "Return")
+            return prefix+" at "+track.clock.label(t)
+        }
+        let delta=track.intervalLabel.map { ". Crossings about "+$0+" of the flight time apart." } ?? ""
+        return labels.isEmpty ? "No contact." : labels.joined(separator:", ")+delta
     }
     private func set(_ x: Double) {
         playback.stop()
@@ -146,7 +327,7 @@ struct SensorView: View {
     private func crossing(_ back: Bool, at instant: Double) -> some View {
         let selected = back == backSelected && (!playback.active || contacts>0)
         let color: Color = back ? .amber : .sea
-        let when = Flight.positionText(instant)
+        let when = track.clock.label(instant)
         let title = back ? "Back" : "Out"
         return Button { playback.stop(); returning=back } label: {
             Label(title+"  "+when,systemImage:back ? "arrow.left" : "arrow.right")
@@ -154,62 +335,60 @@ struct SensorView: View {
                 .foregroundStyle(selected ? Color.ink : color)
                 .padding(.horizontal,12).frame(minHeight:29)
                 .background(selected ? color : color.opacity(0.08),in:.capsule)
-                .overlay(Capsule().stroke(color.opacity(selected ? 1 : 0.55)))
+                .overlay(Capsule().strokeBorder(color.opacity(selected ? 1 : 0.55)))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(back ? "Show the return crossing" : "Show the outward crossing")
+        .keyboardShortcut(back ? "j" : "f",modifiers:[])
+        .help(back ? "Show the return crossing (J)" : "Show the outward crossing (F)")
         .accessibilityLabel(back ? "Return crossing" : "Outward crossing")
         .accessibilityValue(when+" of flight time")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
     var body: some View {
         if comparing, let pair, let pin {
-            CompareSensor(pair:pair,channel:tube.channel,position:$position,close:{ comparing=false;returning=false },pin:pin)
+            let duration=probe.returns ? 1 : pair.arrival
+            CompareSensor(pair:pair,channel:tube.channel,position:$position,time:time*duration,
+                          close:{ comparing=false },pin:pin,trace:trace,traceDuration:duration)
         } else {
             single
         }
     }
 
     private var single: some View {
-        VStack(alignment:.leading,spacing:12) {
-            VStack(spacing:6) {
+        VStack(alignment:.leading,spacing:9) {
+            VStack(spacing:4) {
                 HStack {
                     Label("Virtual sensor",systemImage:"scope").foregroundStyle(Color.sea)
                     Spacer()
                     Text(tube.setting.label).foregroundStyle(Color.secondaryInk)
                     Spacer()
-                    if let detail=flight.collectorWindow {
-                        MeshGauge(detail:detail)
-                        Spacer()
+                    if tube.preview {
+                        Text("Model preview")
+                    } else {
+                        Text(tube.measured == true ? "Recorded · meter on" : "Recorded · meter dark")
                     }
-                    Text(tube.preview ? "Preview" : "Recorded pulse")
                 }.font(.headline.monospacedDigit())
                 instrument
                 HStack {
-                    Text("Drag across the tube").foregroundStyle(Color.secondaryInk)
-                    Spacer()
+                    if probe.returns {
+                        TurnGauge(probe:probe)
+                    } else if let detail=flight.collectorWindow {
+                        MeshGauge(detail:detail)
+                    } else {
+                        Text("Drag the sensor across the tube").foregroundStyle(Color.secondaryInk)
+                    }
+                    Spacer(minLength:4)
                     Button("Angle") { camera=BenchCamera() }
                     Button("Section") { camera = .section }
                     Button("Reverse") { camera = .detail }
                 }.buttonStyle(.borderless).foregroundStyle(Color.sea)
-            }.padding(14).panel(18)
-            HStack {
-                Text("Position").fontWeight(.semibold)
-                Text(Flight.positionText(position)).foregroundStyle(Color.sea)
-                    .monospacedDigit().frame(minWidth:69,alignment:.leading)
-                Slider(value:Binding(get:{position},set:{set(($0*1000).rounded()/1000)}),in:0.01...1)
-                    .accessibilityLabel("Sensor position across the gap")
-                    .accessibilityValue(Flight.positionText(position)+". "+reading.headline+". "+description)
-                    .accessibilityAdjustableAction { direction in
-                        set(position+(direction == .increment ? 0.01 : -0.01))
-                    }
-                if flight.energy <= flight.barrier {
-                    Button("At turn") { set(probe.reach) }.help("Put the sensor at the point where the electron reverses")
-                }
-                Button("At collector") { set(1) }
-            }.controlSize(.large)
-            VStack(alignment:.leading,spacing:8) {
+            }.padding(.horizontal,14).padding(.vertical,10).panel(18)
+            SensorPositionBar(probe:probe,position:$position,trace:trace) { x,t in
+                set(x)
+                if let t { returning=t>0.5 && t<1 && probe.returns }
+            }
+            VStack(alignment:.leading,spacing:6) {
                 HStack(spacing:10) {
                     Text(reading.headline).font(.title3.bold()).foregroundStyle(tint)
                     Spacer()
@@ -217,13 +396,13 @@ struct SensorView: View {
                         crossing(false,at:a)
                         crossing(true,at:b)
                     } else if let t=reading.times.first {
-                        Text("At "+Flight.positionText(t)+" of the flight")
+                        Text("At "+track.clock.label(t)+" of the flight")
                     }
                 }.frame(height:31).monospacedDigit()
                 timeline
                 Text(probe.details).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
-                    .frame(minHeight:39,alignment:.topLeading)
-            }.padding(14).panel(15)
+                    .frame(minHeight:37,alignment:.topLeading)
+            }.padding(.horizontal,14).padding(.vertical,10).panel(15)
             replayControls
         }
         .onDisappear { playback.stop() }
@@ -248,7 +427,7 @@ struct SensorView: View {
                 .accessibilityHint("Hear one sharp click at each contact. Two soft taps bracket the flight. Press R to stop.")
                 .help("Replay with sound (L). Two soft taps around the flight, a sharp click per contact.")
             Text(playback.unavailable ? "Audio unavailable. The timeline still shows every contact."
-                 : "Each click marks a contact between two soft taps.")
+                 : track.playbackHint)
                 .font(.callout).foregroundStyle(Color.secondaryInk)
                 .fixedSize(horizontal:false,vertical:true)
             Spacer(minLength:0)
@@ -273,7 +452,7 @@ struct SensorView: View {
             ZStack {
                 VacuumTube(tube:tube,phase:time/1.28,scrub:nil,camera:camera,viewSize:size,probeTime:time)
                 Canvas { context,_ in
-                    SensorGate.draw(&context,view:view,size:size,position:position,tint:tint)
+                    SensorGate.draw(&context,view:view,size:size,position:position,tint:.sea)
                     if case .pair = reading, !playback.active {
                         let axis=FlightProbe.axis(in:view, returning:returning)
                         func mark(_ along: CGFloat,_ across: CGFloat=0) -> CGPoint {
@@ -293,48 +472,32 @@ struct SensorView: View {
                 }
             }.contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance:0).onChanged { drag in
-                    let f=FlightProbe.position(at:drag.location.x,in:view)
-                    set((f*1000).rounded()/1000)
+                    set(probe.dragged(from:drag.startLocation.x,to:drag.location.x,in:view))
                 })
                 .accessibilityHidden(true)
-        }.frame(minHeight:113)
+                .help("Drag across the tube to position the sensor.")
+        }.frame(minHeight:108)
     }
 
     private var timeline: some View {
         VStack(spacing:1) {
-            Canvas { ctx,size in
-                let left=8.0
-                let width=size.width-2*left
-                let baseline=size.height-6
-                for j in 0...10 {
-                    let x=left+width*Double(j)/10
-                    ctx.fill(Path(CGRect(x:x-0.5,y:0,width:1,height:baseline+4)),with:.color(.white.opacity(0.12)))
-                }
-                ctx.fill(Path(CGRect(x:left,y:baseline-1,width:width,height:2)),with:.color(.secondaryInk.opacity(0.6)))
-                for t in reading.times {
-                    let x=left+width*t
-                    let c:Color=t>0.5 && reading.times.count==2 ? .amber : .sea
-                    let mark=Path { p in
-                        p.move(to:CGPoint(x:x,y:baseline))
-                        p.addLine(to:CGPoint(x:x,y:6))
-                    }
-                    ctx.stroke(mark,with:.color(c),lineWidth:2)
-                    let seen=playback.elapsed.map { $0 >= SensorTrack.lead + SensorTrack.span*t }
-                    let r=(seen ?? (t==time)) ? 5.0 : 3.0
-                    ctx.fill(Path(ellipseIn:CGRect(x:x-r,y:6-r,width:2*r,height:2*r)),with:.color(c))
-                }
-                if let phase=replayTime, !still {
-                    let cursor=left+width*phase
-                    ctx.fill(Path(CGRect(x:cursor-1,y:0,width:2,height:baseline+4)),with:.color(.white))
-                }
-            }.frame(height:27)
+            ContactScale(reading:reading,cursor:still ? nil : replayTime,selected:backSelected ? 1 : 0,
+                         seen:playback.active ? contacts : nil)
             HStack {
                 Text("Release")
                 Spacer()
-                Text(playback.active ? "Contacts so far: \(contacts)" : "Flight time").monospacedDigit()
+                if playback.active {
+                    Text("Contacts so far: \(contacts)").monospacedDigit()
+                } else if let spacing=track.intervalLabel {
+                    Text("Crossings about "+spacing+" of the flight time apart").monospacedDigit()
+                } else {
+                    Text("Flight time")
+                }
                 Spacer()
-                Text(flight.energy<=flight.barrier ? "Return" : "Arrival")
+                Text(probe.returns ? "Return" : "Arrival")
             }.font(.caption).foregroundStyle(Color.secondaryInk)
-        }.accessibilityHidden(true)
+        }.accessibilityElement(children:.ignore)
+            .accessibilityLabel("Model flight timeline")
+            .accessibilityValue(description)
     }
 }

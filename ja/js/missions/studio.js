@@ -112,7 +112,11 @@
   function pointer(control,point){
     const [px,py]=point.map(Math.round);
     if(!control?.align)return [px,py];
-    const [x,y]=control.align(...point);
+    // CSS coordinates can arrive as Float32. Undo only its tiny error
+    // at an integer division (e.g. 242.000005 on a 320 px phone). Preserve
+    // fractional graduations such as the 3.8 px collector cup interval.
+    const exact=n=>Math.abs(n-Math.round(n))<1e-4?Math.round(n):n;
+    const [x,y]=control.align(...point.map(exact));
     return [Number.isInteger(x)&&x>=0&&x<=480?x:px,
       Number.isInteger(y)&&y>=0&&y<=240?y:py];
   }

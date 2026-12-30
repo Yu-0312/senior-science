@@ -14,6 +14,9 @@ struct TubeInspector: View {
     var pair: FlightPair?
     var pin: ((Double) -> Void)?
     var initialPosition = 1.0
+    // The parts inspector also has a default pose. Only carry a real
+    // measured trace from the bench into the sensor's G shortcut.
+    var hasTrace = false
     @State private var start: BenchCamera?
     @Environment(\.dismiss) private var dismiss
     private var tube: Tube { channel == .a ? a : b }
@@ -80,7 +83,9 @@ struct TubeInspector: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).padding(.leading,8)
             }
             if probeActive,let flight=tube.flight {
-                SensorView(tube:tube,flight:flight,camera:$camera,position:initialPosition,pair:pair,pin:pin)
+                let when = hasTrace && tube.measured != nil ? Double(percent) / 100 : nil
+                SensorView(tube:tube,flight:flight,camera:$camera,position:initialPosition,pair:pair,pin:pin,
+                           tracePosition:when.map { flight.position($0) },traceTime:when)
             } else {
                 components
             }
@@ -97,7 +102,7 @@ struct TubeInspector: View {
                 Text(tube.setting.label).foregroundStyle(Color.secondaryInk)
                 Spacer()
                 let lamp = tube.indicator(at:Double(percent)/100)
-                Text(tube.flight == nil ? tube.state : (tube.preview ? "Model · " : "") + lamp.rawValue)
+                Text(tube.flight == nil ? tube.meter : tube.meter+"  /  Model · " + lamp.rawValue)
                     .foregroundStyle(lamp == .lit ? Color.sea : .white)
             }.font(.headline.monospacedDigit())
             diagram

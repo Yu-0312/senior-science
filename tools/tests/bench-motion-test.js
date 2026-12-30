@@ -118,6 +118,19 @@ for(const [id,j,axis] of [
     points++;
   }
   assert(changed,id+" fine adjustments should still be available");
+  // TouchEvent positions travel through Float32 on a 320 px display.
+  // Retain a true two-unit release on both sides of each division.
+  for(const d of [-2,2]){
+    const pt=[x,y];pt[axis-1]+=d;
+    const float=pt.map((n,i)=>{
+      const start=i?268.109375:15.59375,scale=i?144.390625/240:288.796875/480;
+      return (Math.fround(start+n*scale)-start)/scale;
+    });
+    assert.deepEqual(S.act(v,[key,...S.pointer(c,float)]),expected,id+" Float32 "+d);
+  }
+  if(id==="friction-thermal"){
+    assert.equal(S.pointer(c,[242.01,69])[0],242,"retain fine measurements outside the 2-unit detent");
+  }
   const adjacent=[x,y];
   adjacent[axis-1]+=id==="friction-thermal"?14:id==="resonance-phase-lag"?20:id==="rutherford"?5:10;
   assert.notDeepEqual(S.act(v,[key,...S.pointer(c,adjacent)]),expected,id);

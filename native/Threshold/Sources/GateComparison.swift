@@ -11,6 +11,7 @@ struct GateComparison: Equatable {
         let reading: FlightProbe.Reading
         let duration: Double
         let collected: Bool
+        var clock=SensorTrack.Clock([])
         var id: Int { ticks }
         var voltage: String { DarkMeter.volts(ticks) }
         var meter: String { collected ? "Meter on" : "Meter dark" }
@@ -18,77 +19,84 @@ struct GateComparison: Equatable {
             .reading(collected:collected,progress:time/duration)
         }
         var times: [Double] { reading.times.map { $0*duration } }
-        var instants: String { times.map(Flight.positionText).joined(separator:"  •  ") }
+        func direction(_ i: Int) -> String {
+            reading == .tangent ? "Turn" : (i==0 ? "Outward" : "Return")
+        }
+        var instants: String {
+            times.enumerated().map { i,t in direction(i)+" "+clock.label(t) }.joined(separator:", ")
+        }
         var label: String { voltage+" · "+meter+" · "+reading.headline+(times.isEmpty ? "" : " · "+instants) }
     }
+    var sensor: FlightProbe { FlightProbe(flight:pair.returning,position:position) }
     var rows: [Row] {
-        [Row(ticks:pair.low,reading:FlightProbe(flight:pair.passing,position:position).reading,
-             duration:pair.arrival,collected:true),
-         Row(ticks:pair.high,reading:FlightProbe(flight:pair.returning,position:position).reading,
-             duration:1,collected:false)]
+        var first=Row(ticks:pair.low,reading:FlightProbe(flight:pair.passing,position:position).reading,
+                      duration:pair.arrival,collected:true)
+        var second=Row(ticks:pair.high,reading:sensor.reading,duration:1,collected:false)
+        // A common number of places also makes close first arrivals
+        // distinguishable near the source, including 0.39 vs 0.40 V.
+        let clock=SensorTrack.Clock(first.times+second.times)
+        first.clock=clock
+        second.clock=clock
+        return [first,second]
+    }
+    /// Delay from the first pulse's sensor contact to the other pulse's
+    /// first contact. Normalize both against the same return flight.
+    var comparison: String {
+        let entries=rows
+        guard let t=entries[1].times.first,let a=entries[0].times.first else {
+            return "Only "+entries[0].voltage+" reaches the sensor"
+        }
+        let delta=SensorTrack.Clock.spacing(t-a)
+        return "First contacts · "+delta+" of return time apart"
     }
     var finding: String {
-        switch rows[1].reading {
-        case .pair: "The electron that crosses twice leaves the meter dark. The one that crosses once reaches the collector."
-        case .tangent: "One electron stops at the sensor for an instant and turns back. It touches the plane without crossing."
-        case .beyond: "The electron turns back before it reaches the sensor. The same sensor still detects the other pulse."
-        case .passage: ""
+        let voltage=DarkMeter.volts(pair.high)
+        switch sensor.reading {
+        case let .pair(out,back):
+            let spacing=SensorTrack.Clock.spacing(back-out)
+            return "At "+voltage+" the crossings are about "+spacing+" of the return time apart. The same electron passes twice and the meter stays dark."
+        case .tangent:
+            return "At "+voltage+" the electron stops for an instant at the sensor. It turns back without crossing."
+        case .beyond:
+            return "At "+voltage+" the electron turns back before reaching the sensor. The other electron crosses once."
+        case .passage: return ""
         }
     }
-    var heading: String { "Fixed sensor · "+Flight.positionText(position)+" of the gap" }
+    var heading: String { "Fixed sensor · "+sensor.location }
     var summary: String {
-        ([heading+" · sodium, 460 nm · Model time relative to the return flight"] + rows.map(\.label) + [finding]).joined(separator:"\n")
-    }
-}
-
-/// A solid mark is an outward contact. A return is hollow. The vertical
-/// cap is the end of the flight, even if the other electron is still moving.
-private struct ContactTrace: View {
-    let row: GateComparison.Row
-    var time: Double?
-    var body: some View {
-        Canvas { g,size in
-            let x:(Double)->Double = { 6+(size.width-12)*$0 }
-            let mid=size.height/2
-            let ink:Color = row.collected ? .sea : .amber
-            let base=CGRect(x:6,y:mid-1,width:x(row.duration)-6,height:2)
-            g.fill(Path(base),with:.color(ink.opacity(0.72)))
-            for i in 0...10 {
-                let p=x(Double(i)/10)
-                g.fill(Path(CGRect(x:p-0.5,y:mid-5,width:1,height:10)),with:.color(.white.opacity(0.29)))
-            }
-            g.fill(Path(CGRect(x:x(row.duration)-1,y:mid-6,width:2,height:12)),with:.color(ink))
-            for (i,t) in row.times.enumerated() {
-                let dot=Path(ellipseIn:CGRect(x:x(t)-4.5,y:mid-4.5,width:9,height:9))
-                g.fill(dot,with:.color(i == 0 ? ink : .ink))
-                g.stroke(dot,with:.color(ink),lineWidth:1.8)
-            }
-            if let time {
-                g.fill(Path(CGRect(x:x(time)-1,y:1,width:2,height:size.height-2)),with:.color(.white))
-            }
-        }.frame(height:22).accessibilityHidden(true)
+        let settings="Sodium, 460 nm, 1×. Meter readings are for the complete pulses."
+        let reference="Model contact times as a percentage of the "+DarkMeter.volts(pair.high)+" return flight."
+        return ([heading,settings,reference] + rows.map(\.label) + [comparison,finding]).joined(separator:"\n")
     }
 }
 
 struct SensorEvidence: View {
     let note: GateComparison
     var body: some View {
-        VStack(alignment:.leading,spacing:6) {
+        VStack(alignment:.leading,spacing:7) {
             HStack {
-                Label(note.heading,systemImage:"scope").font(.headline)
+                Label("Fixed sensor · "+note.sensor.positionText+" of gap",systemImage:"scope").font(.headline)
                 Spacer()
-                Text("Shared flight clock").font(.callout).foregroundStyle(Color.secondaryInk)
+                Text("Model · shared clock").font(.callout).foregroundStyle(Color.secondaryInk)
             }
+            TurnGauge(probe:note.sensor)
             ForEach(note.rows) { row in
                 HStack(spacing:9) {
-                    Text(row.voltage).fontWeight(.semibold).frame(width:57,alignment:.leading)
+                    Text(row.voltage).fontWeight(.semibold).frame(width:55,alignment:.leading)
                     Text(row.meter).frame(width:85,alignment:.leading).foregroundStyle(row.collected ? Color.sea : Color.amber)
-                    ContactTrace(row:row)
-                    Text(row.instants.isEmpty ? "No contact" : row.instants).frame(width:143,alignment:.trailing)
+                    ContactScale(reading:row.reading,duration:row.duration)
+                    VStack(alignment:.trailing,spacing:3) {
+                        if row.times.isEmpty { Text("No contact") }
+                        ForEach(Array(row.times.enumerated()),id:\.offset) { i,t in
+                            Text(row.direction(i)+" "+row.clock.label(t))
+                        }
+                    }.font(.callout).frame(width:142,alignment:.trailing)
                 }
             }
+            Text(note.comparison+". Scale ends when the "+DarkMeter.volts(note.pair.high)+" electron returns.")
+                .font(.caption).foregroundStyle(Color.secondaryInk)
             Text(note.finding).font(.callout).fixedSize(horizontal:false,vertical:true)
-        }.padding(14).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+        }.monospacedDigit().padding(14).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
             .accessibilityElement(children:.ignore).accessibilityLabel(note.summary)
     }
 }
@@ -100,61 +108,96 @@ struct CompareSensor: View {
     @State var time = 0.5
     let close: () -> Void
     let pin: (Double) -> Void
+    var trace: FlightProbe.Trace?
+    var traceDuration=1.0
     private var note: GateComparison { GateComparison(pair:pair,position:position) }
+    private var cursor: FlightPair.Note { FlightPair.Note(pair:pair,time:time) }
 
     var body: some View {
-        VStack(spacing:10) {
+        let rows=note.rows
+        return VStack(spacing:9) {
+            SensorPositionBar(probe:note.sensor,position:$position,trace:trace,traceDuration:traceDuration,arrival:pair.arrival,
+                contactSummary:rows.map { $0.voltage+". "+$0.reading.headline }.joined(separator:". ")) { x,t in
+                position=x
+                if let t { time=t }
+            }
             HStack {
-                Label("Fixed sensor",systemImage:"scope").fontWeight(.semibold)
-                Text(Flight.positionText(position)).foregroundStyle(Color.sea).frame(minWidth:76,alignment:.leading)
-                Slider(value:$position,in:0.01...1,step:0.001).accessibilityLabel("Shared sensor across both gaps")
-                    .accessibilityValue(Flight.positionText(position)+". "+note.finding)
-                Button("At turn") { position=pair.turn;time=0.5 }
-                Button("At collector") { position=1;time=pair.arrival }
-            }.controlSize(.large)
-            ForEach(note.rows) { row in
-                let lamp = row.indicator(at: time)
+                TurnGauge(probe:note.sensor)
+                Spacer(minLength:6)
+                Text(note.comparison).font(.callout).foregroundStyle(Color.secondaryInk)
+            }
+            ForEach(rows) { row in
                 HStack(spacing:12) {
                     detector(row)
-                    VStack(alignment:.leading,spacing:4) {
+                    VStack(alignment:.leading,spacing:3) {
                         HStack {
                             Text(row.voltage).fontWeight(.bold)
                             Spacer()
-                            Label(lamp.rawValue,systemImage:lamp == .lit ? "bolt.fill" : lamp == .travel ? "clock" : "minus.circle")
-                                .foregroundStyle(lamp == .lit ? Color.sea : lamp == .travel ? Color.secondaryInk : Color.amber)
+                            Text("Recorded · "+row.meter.lowercased())
+                                .foregroundStyle(row.collected ? Color.sea : Color.amber)
                         }
-                        ContactTrace(row:row,time:time)
-                        Text(row.reading.headline).font(.callout.weight(.medium))
+                        Text(cursorReading(row)).font(.callout).foregroundStyle(Color.secondaryInk)
+                        ContactScale(reading:row.reading,duration:row.duration,cursor:time,
+                                     selected:row.times.firstIndex { abs(time-$0)<1e-12 })
                         HStack(spacing:5) {
                             if row.times.isEmpty {
-                                Text("Turns at "+Flight.positionText(pair.turn)).foregroundStyle(Color.secondaryInk)
+                                Text("Out of reach").foregroundStyle(Color.amber)
+                                Spacer()
+                                Button("Show turn") { time=0.5 }
+                                    .accessibilityLabel("Show the turn at "+note.sensor.turnText+" of the gap")
                             }
                             ForEach(Array(row.times.enumerated()),id:\.offset) { i,t in
-                                Button { time=t } label: {
-                                    Label(Flight.positionText(t),systemImage:i==0 ? "circle.fill" : "circle")
-                                }.tint(time==t ? .sea : nil)
-                                    .accessibilityLabel("Show contact \(i+1) at "+Flight.positionText(t))
+                                contact(row,index:i,instant:t)
                             }
-                        }.controlSize(.regular).font(.callout).frame(height:23)
-                    }.frame(width:223)
-                }.padding(.horizontal,12).padding(.vertical,8).panel(14)
+                        }.controlSize(.regular).font(.callout).frame(height:24)
+                    }.frame(width:254)
+                }.padding(.horizontal,12).padding(.vertical,7).panel(14)
             }
             HStack {
                 Text("Shared clock").fontWeight(.medium)
-                Text(Flight.positionText(time)).frame(width:74,alignment:.trailing)
-                Slider(value:$time,in:0...1,step:0.001)
-                    .accessibilityLabel("Time in both flights").accessibilityValue(Flight.positionText(time)+" of the return flight")
-                Text("of return time").foregroundStyle(Color.secondaryInk)
+                Text(rows[0].clock.label(time)).frame(minWidth:77,alignment:.trailing)
+                let voices=rows.map { $0.voltage+". "+cursorReading($0) }.joined(separator:". ")
+                Slider(value:Binding(get:{time},set:{time=($0*1000).rounded()/1000}),in:0...1)
+                    .accessibilityLabel("Model time in both flights")
+                    .accessibilityValue(rows[0].clock.label(time)+" of the return flight. "+voices)
+                Text("of "+rows[1].voltage+" return time").foregroundStyle(Color.secondaryInk)
             }
-            HStack(spacing:16) {
+            HStack(spacing:14) {
                 Button("Single pulse",action:close).buttonStyle(.borderless)
                 Text(note.finding).font(.callout).fixedSize(horizontal:false,vertical:true)
                     .frame(maxWidth:.infinity,alignment:.leading)
                 Button { pin(position) } label: {
                     Label("Pin sensor",systemImage:"pin.fill")
-                }.buttonStyle(ChoiceStyle(primary:true)).frame(width:143)
+                }.buttonStyle(ChoiceStyle(primary:true)).frame(width:140)
+                    .accessibilityHint("Save both measured pulses and model contact times at this sensor position.")
             }.frame(minHeight:48)
         }.monospacedDigit()
+    }
+
+    private func cursorReading(_ row: GateComparison.Row) -> String {
+        let reading=cursor.reading
+        let direction=row.collected ? reading.status : reading.direction
+        let gap=row.collected ? cursor.firstPositionText : cursor.secondPositionText
+        return direction+" · "+gap+" of gap"
+    }
+
+    private func contact(_ row: GateComparison.Row,index: Int,instant: Double) -> some View {
+        let selected=abs(time-instant)<1e-12
+        let title=row.reading == .tangent ? "Turn" : (index==0 ? "Out" : "Back")
+        let when=row.clock.label(instant)
+        let color:Color=index==1 || row.reading == .tangent ? .amber : .sea
+        return Button { time=instant } label: {
+            Text(title+" "+when)
+                .font(.callout.weight(.medium)).lineLimit(1).minimumScaleFactor(0.92)
+                .frame(maxWidth:124,minHeight:25)
+                .foregroundStyle(selected ? Color.ink : color)
+                .background(selected ? color : color.opacity(0.12),in:.capsule)
+                .overlay(Capsule().strokeBorder(color.opacity(0.6)))
+                .contentShape(Capsule())
+        }.buttonStyle(.plain)
+            .accessibilityLabel(row.voltage+" · "+row.direction(index)+" at "+when+" of the return flight")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .help("Show "+row.direction(index).lowercased()+" at "+when+" on the shared clock.")
     }
 
     private func detector(_ row: GateComparison.Row) -> some View {
@@ -169,11 +212,11 @@ struct CompareSensor: View {
                     SensorGate.draw(&g,view:view,size:size,position:position,tint:.sea)
                 }
             }.contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged { action in
-                position=(1000*FlightProbe.position(at:action.location.x,in:view)).rounded()/1000
+                position=note.sensor.dragged(from:action.startLocation.x,to:action.location.x,in:view)
             })
         }.frame(minHeight:94)
             .accessibilityElement(children:.ignore)
-            .accessibilityLabel(row.voltage + ". " + row.indicator(at: time).rawValue + ". Electron at " + Flight.positionText(row.collected
-                ? pair.sample(time).firstPosition : pair.sample(time).secondPosition) + " of the gap.")
+            .accessibilityLabel(row.label+". Model now: "+cursorReading(row)+".")
+            .accessibilityHint("Use the sensor position control to move the detector in both tubes.")
     }
 }

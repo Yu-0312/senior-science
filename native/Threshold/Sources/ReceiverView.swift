@@ -126,6 +126,10 @@ struct ReceiverView: View {
             if let evidence=r.blueFinding {
                 Text(evidence.replacingOccurrences(of:" V",with:"\u{00a0}V"))
             }
+            if r.blueProven {
+                Text((lab.prediction == true ? "You expected a higher cutoff. " : "Your prediction fits. ") +
+                     "Different counts, same 0.01 V bracket.").font(.callout.weight(.semibold)).foregroundStyle(Color.sea)
+            }
             if let estimate=r.estimate {
                 Text("Your prediction   \(DarkMeter.volts(estimate)) – \(DarkMeter.volts(estimate+1))")
                     .font(.callout.bold().monospacedDigit()).foregroundStyle(Beacon.Pulse.Source.violet.ink)

@@ -1,4 +1,4 @@
-# Threshold 10
+# Threshold 11
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -11,10 +11,19 @@ Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and 
 ## Try a short experiment
 
 1. In **Dark meter**, the opening pulse has already been recorded. Keep blue at 1×. Drag either brass slider all the way left to set both brakes to 0 V. Press Return to pulse both tubes. Once you have both readings, slide the handle back and forth to replay them. You can also use **1** and **2**. Which meter saw an electron only after you removed the brake? If you try 5× first, measure it with and without the brake. Then return to 1× at zero volts.
-2. Choose the tube that emitted electrons. Both sleeves open. Which side shows an electron turning back? Grab the glow, click its lit path, or choose **Trace electron**. Drag the electron toward the mesh. Watch the velocity arrow shrink. **Other pass** jumps to the same point with the opposite velocity. Does the kinetic energy change? **Preview flight** lets you try an unmeasured setting without recording a pulse. To find the stopping voltage, continue to the midpoint. For a closer look, choose **Try sensor** or press **S**. Can one electron cross the ring twice? **Listen** plays a click at each contact. **Compare here** puts the two measured flights on a shared clock.
-3. Set the midpoint and record. At 0.40 V, compare the electron’s kinetic energy with the electrical barrier. Would one tick less let the electron through? Record a second pulse. The small ruler shows the last 4% of the gap. Click it or press **T** to stop the replay at the closest approach. **Compare flights** puts two measured launches on one clock.
-4. Predict whether a fivefold photon rate changes the stopping voltage. In **Receiver**, scan the two ends of your blue interval. At which voltage do just two pulses survive? Use the extra energy per photon to shift the dashed band on **Predict only**. The voltage stays fixed while you make a prediction. Press **V** to switch between the two tools without losing your draft. **Save & set** moves the dial. Scan to take a reading and check a neighboring tick. Or choose **Measure without a prediction** to try a midpoint. Press **G** and drag across the voltage scale or use the arrow keys to compare measured scans. Empty positions have no reading.
-5. Drag the supply bracket over the measured violet window. Use the arrow keys for fine adjustments. Can both ends stay in range while the supply drifts? **Test both extremes** checks the setting. Choose **View my report** to see your findings or read the full log. **Copy** writes a graphic and text to the clipboard only when pressed.
+2. Choose the tube that released electrons. The sleeves open on the original pulse. Grab the glow, drag on the plot, or press **F**. The meter shows the recorded outcome and the model shows what is happening inside. Pause between the plate and the turn. Use **J** to catch the electron at the same spot on its other pass. What changed? Compare the arrows and both kinetic energies, then choose a finding.
+3. Open **My evidence**. The graph marks your two instants, and the table shows which meter lit up at zero volts. Explain how both meters could go dark for different reasons. This completes the short investigation. **Copy** puts an image and your full text log on the clipboard.
+
+## Test the explanation
+
+- **Faulty meter?** keeps the brake at 0.80 V. Compare 5× blue with the original blue pulse. Then test 260 nm light at the original photon rate. Does the quiet meter ever respond? If you already recorded the pulse, **U** recalls it. The voltage search still uses only 1× blue.
+- **Sensor** opens the measured tube. From a traced frame use **G** to put the probe at that exact position. Try the next graduation, or choose **At turn** to test the difference between touching the plane once and crossing it twice.
+
+## Measure the cutoff and build a receiver
+
+1. Choose **Find the stopping voltage**. Try the midpoint and record. At 0.40 V, compare the electron’s kinetic energy with the electrical barrier. Would one tick less let the electron through? Take a second reading. Choosing a suggested voltage prepares a new test. **Preview flight** lets you explore the model before firing a pulse. Use **T** to see the closest approach and **K** to put two measured launches on one clock. If you already measured the bracket, you can proceed directly to the prediction.
+2. Predict whether a fivefold photon rate changes the stopping voltage. In **Receiver**, scan the two ends of your blue interval. At which voltage do just two pulses survive? Use the extra energy per photon to shift the dashed band on **Predict only**. The voltage stays fixed while you make a prediction. Press **V** to switch between the two tools without losing your draft. **Save & set** moves the dial. Scan to take a reading and check a neighboring tick. Or choose **Measure without a prediction** to try a midpoint. Press **G** and drag across the voltage scale or use the arrow keys to compare measured scans. Empty positions have no reading.
+3. Drag the supply bracket over the measured violet window. Use the arrow keys for fine adjustments. Can both ends stay in range while the supply drifts? **Test both extremes** checks the setting. Choose **View my report** to see your findings or read the full log. **Copy** writes a graphic and text to the clipboard only when pressed.
 
 ## Follow the signal
 
@@ -40,9 +49,11 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | B, then 1 through 5 | Open the photon budget in Guided lab and change the photon rate |
 | F | Trace an electron, preview an unmeasured flight or exit the replay |
 | J | Switch between the two passes at one position, or rewind from the turn |
+| D or E | In the replay decision, choose direction or kinetic energy |
+| U | After solving the replay, check the two meters or revisit the result |
 | T | Show the closest approach on a near-threshold flight |
 | V | Switch between the prediction ruler and the dial until a prediction is saved in Receiver |
-| G | Open the scan map in Receiver |
+| G | In Move sensor, use the traced position. In Receiver, open the scan map |
 | D | Send a light picture after the supply test |
 | 1 through 4 | In the picture editor, compare four measured voltages |
 | R | In the editor, read, pause or resume the picture. With Reduce Motion, advance by one row |

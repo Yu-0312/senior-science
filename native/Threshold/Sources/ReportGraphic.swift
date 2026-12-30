@@ -45,13 +45,17 @@ struct FieldReportSheet: View {
 /// keeps its own two measured voltages even after the interval gets narrower.
 struct ReportGraphic: View {
     let lab: DarkMeter
+    private var condensed: Bool {
+        let extras=[lab.evidence != nil, lab.sensorNote != nil, lab.recordedPair != nil, lab.messageNote != nil].filter { $0 }.count
+        return extras >= 3 || (lab.receiver.stress?.passed == true && extras >= 2)
+    }
 
     var body: some View {
-        VStack(alignment: .leading,spacing:12) {
+        VStack(alignment: .leading,spacing:condensed ? 7 : 12) {
             HStack {
-                Label("THRESHOLD    /    460 nm",systemImage:"waveform.path")
+                Label("THRESHOLD    /    DARK METER",systemImage:"waveform.path")
                 Spacer()
-                Text("\(lab.shots.count) PULSES")
+                Text("ALL PULSES  ·  \(lab.shots.count)")
             }.font(.headline.monospaced()).foregroundStyle(Color.sea)
             HStack(spacing:12) {
                 Text("Two kinds of zero.").font(.system(size:32,weight:.bold,design:.rounded))
@@ -64,39 +68,78 @@ struct ReportGraphic: View {
                         VacuumTube(tube:opening,phase:0.390625,scrub:50,camera:.section,viewSize:geometry.size)
                     }
                 }
-            }.frame(height:58)
-            Text("At 0.80 V under blue light, tube \(lab.source ?? "") released electrons that the field sent back. The other surface held on to them.")
+            }.frame(height:condensed ? 38:58)
+            Text(lab.controlFinding).fixedSize(horizontal:false,vertical:true)
+            Text("Model · "+lab.inference)
                 .fixedSize(horizontal:false,vertical:true)
             results
-            if let note=lab.sensorNote { SensorEvidence(note:note) }
+            if let note=lab.evidence {
+                if condensed {
+                    Label(note.finding,systemImage:"arrow.left.arrow.right")
+                        .fixedSize(horizontal:false,vertical:true)
+                } else { passage(note) }
+            }
+            if let check=lab.lampFinding {
+                Label(check,systemImage:"lightbulb.max").font(.callout).foregroundStyle(Color.sea)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+            if let note=lab.sensorNote {
+                if condensed { compactSensor(note) }
+                else { SensorEvidence(note:note) }
+            }
             if let comparison=lab.recordedPair {
-                VStack(alignment:.leading,spacing:8) {
+                VStack(alignment:.leading,spacing:condensed ? 4 : 8) {
                     Label("My comparison",systemImage:"pin.fill").font(.headline)
-                    RecordedSignals(pair:comparison)
-                        .accessibilityElement(children:.ignore).accessibilityLabel(comparison.summary)
+                    if condensed {
+                        Text(comparison.reference.summary)
+                        Text(comparison.test.summary)
+                    } else {
+                        RecordedSignals(pair:comparison)
+                            .accessibilityElement(children:.ignore).accessibilityLabel(comparison.summary)
+                    }
                     Text(comparison.difference + ". " + comparison.observed)
                         .fixedSize(horizontal:false,vertical:true)
                         .foregroundStyle(Color.sea)
-                }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
             }
             if let pair=lab.pair {
-                flight(lab.pinned ?? FlightPair.Note(pair:pair,time:0.5))
+                if let pinned=lab.pinned { flight(pinned) }
+                else if !condensed { flight(FlightPair.Note(pair:pair,time:0.5)) }
             }
             if let stress=lab.receiver.stress,stress.passed,let drift=lab.receiver.drift {
                 signal(stress,drift)
-                if let note=lab.messageNote { MessageEvidence(note:note) }
+                if let note=lab.messageNote { MessageEvidence(note:note,compact:condensed) }
             }
         }
         .monospacedDigit().padding(.horizontal,30).padding(.vertical,20).frame(width:600).foregroundStyle(Color.white).background(Color.ink)
     }
 
+    private func compactSensor(_ note:GateComparison) -> some View {
+        VStack(alignment:.leading,spacing:5) {
+            HStack {
+                Label("Sensor at "+note.sensor.positionText+" of gap",systemImage:"scope")
+                Spacer()
+                Text("Turn at "+note.sensor.turnText).foregroundStyle(Color.secondaryInk)
+            }.font(.headline)
+            ForEach(note.rows) { row in
+                Text(row.label).fixedSize(horizontal:false,vertical:true)
+            }
+            Text(note.comparison).font(.callout).foregroundStyle(Color.secondaryInk)
+            Text(note.finding).foregroundStyle(Color.sea)
+        }.padding(.horizontal,16).padding(.vertical,10)
+            .frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+            .accessibilityElement(children:.ignore).accessibilityLabel(note.summary)
+    }
     private var results: some View {
         let settings=[80,0,lab.low,lab.high].reduce(into:[Int]()) { values,v in
             if !values.contains(v) { values.append(v) }
         }
-        return VStack(spacing:7) {
+        return VStack(spacing:condensed ? 4 : 7) {
             HStack {
-                Text("Blue  ·  1×")
+                Text("Selected  ·  460 nm  ·  1×")
                 Spacer()
                 ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
                     Text(c.rawValue+"  ·  "+(lab.metal(c)?.rawValue ?? "Sealed")).frame(width:126)
@@ -121,45 +164,66 @@ struct ReportGraphic: View {
                 Spacer()
                 Text(lab.interval).font(.title3.bold()).foregroundStyle(Color.sea)
             }.padding(.top,5)
-        }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+    }
+
+    private func passage(_ pair:DarkMeter.Passes) -> some View {
+        VStack(alignment:.leading,spacing:9) {
+            Text("My two passes   /   0.80 V").font(.headline).foregroundStyle(Color.sea)
+            TurnTrack(flight:Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:0.80),
+                      cursor:nil,pair:pair)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            Text(pair.finding).fixedSize(horizontal:false,vertical:true)
+        }.padding(.horizontal,16).padding(.vertical,11)
+            .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
     }
 
     private func flight(_ note:FlightPair.Note) -> some View {
         let read=note.reading
-        return VStack(alignment:.leading,spacing:7) {
+        return VStack(alignment:.leading,spacing:condensed ? 5 : 7) {
             HStack {
                 Label(lab.pinned == nil ? "Model at the turn" : "My pinned instant",
                       systemImage:lab.pinned == nil ? "clock" : "pin.fill")
                 Spacer()
-                Text(String(format:"%.1f%% of return time",read.time*100)).foregroundStyle(Color.secondaryInk)
+                Text(note.timeText+" of return time").foregroundStyle(Color.secondaryInk)
             }.font(.headline)
-            FlightPlot(pair:note.pair,time:.constant(read.time)).frame(height:115)
+            FlightPlot(pair:note.pair,time:.constant(read.time)).frame(height:condensed ? 73 : 115)
                 .allowsHitTesting(false).accessibilityHidden(true)
             HStack {
                 Label(DarkMeter.volts(note.pair.low),systemImage:"circle.fill").foregroundStyle(Color.sea)
                 Text(read.status)
                 Spacer()
-                Text(Flight.positionText(read.firstPosition)+" of gap")
+                Text(note.firstPositionText+" of gap")
             }
             HStack {
                 Label(DarkMeter.volts(note.pair.high),systemImage:"diamond.fill").foregroundStyle(Color.amber)
                 Text(read.direction)
                 Spacer()
-                Text(Flight.positionText(read.secondPosition)+" of gap")
+                Text(note.secondPositionText+" of gap")
             }
-        }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
     }
 
     private func signal(_ test:Beacon.Stress,_ drift:Int) -> some View {
         let receiver=lab.receiver
-        return VStack(alignment:.leading,spacing:7) {
+        return VStack(alignment:.leading,spacing:condensed ? 5 : 7) {
             HStack {
                 Text("Sodium receiver  /  \(receiver.wavelength) nm")
                 Spacer()
                 Text(DarkMeter.volts(test.center)+" ± "+DarkMeter.volts(drift)).foregroundStyle(Color.sea)
             }.font(.title3.bold())
-            Text("At 5× brightness I predicted " + (lab.prediction == true ? "a higher stopping voltage." : "no change in stopping voltage.") +
-                 " Both values fell in the same 0.01 V interval.").fixedSize(horizontal:false,vertical:true)
+            if condensed {
+                let prediction=lab.prediction == true ? "higher" : "unchanged"
+                Text("5× prediction · "+prediction+" cutoff. Both fit the same 0.01 V interval.")
+                    .fixedSize(horizontal:false,vertical:true)
+            } else {
+                Text("At 5× brightness I predicted " + (lab.prediction == true ? "a higher stopping voltage." : "no change in stopping voltage.") +
+                     " Both values fell in the same 0.01 V interval.").fixedSize(horizontal:false,vertical:true)
+            }
             BlueEvidence(rows:receiver.blueEvidence,large:true)
             if let violet=receiver.violetInterval {
                 Text("Violet cutoff   "+violet+"   ·   "+receiver.energyLabel+" per photon")
@@ -177,7 +241,7 @@ struct ReportGraphic: View {
                 ForEach([test.lower,test.upper]) { row in
                     HStack(spacing:9) {
                         Text(row.voltage).font(.callout.bold()).frame(width:64)
-                        PulseTrace(sample:row,pulses:receiver.pulses,selected:nil).frame(height:56)
+                        PulseTrace(sample:row,pulses:receiver.pulses,selected:nil).frame(height:condensed ? 44 : 56)
                     }
                 }
             }.padding(.horizontal,7).padding(.vertical,6)
@@ -193,6 +257,8 @@ struct ReportGraphic: View {
                     Text("Planck’s constant   "+fit.range(true)+"   ("+CutoffFit.unit+", rounded outward)")
                 }.font(.callout.monospacedDigit())
             }
-        }.padding(.horizontal,16).padding(.vertical,11).background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
     }
 }

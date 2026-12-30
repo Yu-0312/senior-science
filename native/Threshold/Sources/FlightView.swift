@@ -92,14 +92,13 @@ struct FlightView: View {
     private func channel(_ c: DarkMeter.Channel, _ phase: Double, _ aperture:Double) -> some View {
         let tube = lab.tube(c)
         let metal = tube.metal
-        let replay = tube.metal != nil && tube.measured != nil
-        let state = (replay ? "Pulse result · " : "") + tube.state
+        let state = metal == nil ? tube.state : tube.meter
         let outcome = tube.outcome
-        let on = tube.active
+        let on = tube.measured == true
         let label = metal?.rawValue ?? "Sealed"
-        let color: Color = on ? .sea : (outcome == .returned ? .amber : .secondaryInk)
+        let color: Color = on ? .sea : (tube.measured != nil && outcome == .returned ? .amber : .secondaryInk)
         let detail=tube.flight?.collectorWindow
-        let budget=tube.budget(at:lab.scrub)
+        let budget=tube.modelDescription(at:lab.scrub)
         let magnified=detail != nil || lab.tube(c == .a ? .b : .a).flight?.collectorWindow != nil
         return VStack(spacing: magnified ? 2 : 4) {
             HStack(spacing: 9) {
@@ -107,7 +106,7 @@ struct FlightView: View {
                     .frame(width: 24,height: 24).background(Color.white,in: Circle())
                 Text(label).fontWeight(.semibold)
                 Spacer()
-                Label(state,systemImage: on ? "bolt.fill" : outcome == .returned ? "arrow.uturn.left" : "circle.dashed")
+                Label(state,systemImage: on ? "bolt.fill" : tube.measured == nil ? "circle.dashed" : "minus.circle")
                     .fontWeight(.semibold).foregroundStyle(color)
             }.accessibilityHidden(true)
             GeometryReader { proxy in

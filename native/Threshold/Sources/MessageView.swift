@@ -305,15 +305,16 @@ struct MessageArray: View {
 
 struct MessageEvidence: View {
     let note: LightMessage.Note
+    var compact=false
     var body: some View {
         VStack(alignment:.leading,spacing:9) {
-            Text("My light message").font(.headline)
+            if !compact { Text("My light message").font(.headline) }
             Text("Model from recorded counts · Blue \(note.frames[0].bright ? 5 : 1)× · Violet 1×")
                 .font(.callout).foregroundStyle(Color.secondaryInk)
             HStack {
                 ForEach(note.frames,id:\.row.id) { frame in
                     VStack(spacing:4) {
-                        MessageArray(bits:frame.received).frame(width:93,height:93)
+                        MessageArray(bits:frame.received).frame(width:compact ? 68:93,height:compact ? 68:93)
                         Text(frame.row.voltage).font(.callout.weight(.semibold))
                         Text("\(frame.lit) lit").font(.caption).foregroundStyle(Color.secondaryInk)
                     }.frame(maxWidth:.infinity)

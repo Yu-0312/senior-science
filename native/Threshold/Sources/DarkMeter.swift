@@ -67,10 +67,89 @@ struct DarkMeter {
     private(set) var corrected = false
     private(set) var opened = false
     private(set) var prediction: Bool?
+    // A reading from the detector is a binary signal. The two instantaneous
+    // velocities below are model evidence from replaying that same pulse.
+    struct Passes: Equatable {
+        let source: Channel
+        let out: Int
+        var back: Int { 100 - out }
+        let position: Double
+        let kinetic: Double
+        var distance: String { Flight.positionText(position) }
+        var energy: String { Flight.energyText(kinetic) }
+
+        init?(source: Channel, flight: Flight, first: Int, second: Int) {
+            guard (1...99).contains(first), first != 50, second == 100 - first,
+                  flight.energy > 0, flight.energy <= flight.barrier else { return nil }
+            let early = min(first,second)
+            let a = Double(early) / 100, b = Double(100-early) / 100
+            let x = flight.position(a), k = flight.kineticEnergy(a)
+            guard abs(x - flight.position(b)) < 1e-12, x > 0, x < flight.reach,
+                  k > 0, abs(k - flight.kineticEnergy(b)) < 1e-12 else { return nil }
+            self.source=source
+            out=early
+            position=x
+            kinetic=k
+        }
+        var finding: String {
+            "Model · Tube \(source.rawValue) at 0.80 V. At \(out)% and \(back)% of the flight, the electron was \(distance) across the gap. Its direction reversed. Its kinetic energy was \(energy) on both passes."
+        }
+    }
+    enum Change { case direction, kineticEnergy }
+    enum TurnStep { case restore, catchGlow, otherPass, decide, found }
+    private(set) var comparing: Passes?
+    private(set) var evidence: Passes?
+    private(set) var reconsider = false
+    private(set) var exploring = false
+    var turnStep: TurnStep? {
+        guard opened, !exploring, prediction == nil else { return nil }
+        if evidence != nil { return .found }
+        guard dial == Setting(), current != nil else { return .restore }
+        if comparing != nil { return .decide }
+        return scrub == nil ? .catchGlow : .otherPass
+    }
+    var controlFinding: String {
+        guard let source else { return "" }
+        return "At 460 nm and 1×, both meters were dark at 0.80 V. At 0 V only \(source) lit up."
+    }
+    var inference: String {
+        guard let source else { return "" }
+        let other = emitter == .a ? "B" : "A"
+        return "At 0.80 V, sodium in \(source) released electrons that turned back. Blue light freed none from magnesium in \(other)."
+    }
+
+    @discardableResult mutating func identifyChange(_ change: Change) -> Bool {
+        guard turnStep == .decide, let comparing else { return false }
+        guard change == .direction else { reconsider=true; return false }
+        evidence=comparing
+        reconsider=false
+        return true
+    }
+
+    @discardableResult mutating func extendStudy() -> Bool {
+        guard turnStep == .found else { return false }
+        exploring=true
+        inspect(at:nil)
+        return true
+    }
+
+    /// A suggested measurement must start with a clean meter. Deliberate
+    /// continuous adjustments in replay can still explore the model.
+    mutating func prepareMeasurement(_ tick: Int) {
+        guard stage == .measure else { return }
+        inspect(at:nil)
+        setVoltage(tick)
+    }
+
     private(set) var scrub: Int?
     mutating func inspect(at percent: Int?) {
         guard opened else { return }
-        scrub = percent.map { min(100, max(0, $0)) }
+        let next = percent.map { min(100, max(0, $0)) }
+        if next != scrub {
+            comparing=nil
+            reconsider=false
+        }
+        scrub=next
     }
 
     /// Read the current frame at activation time. A keyboard shortcut can
@@ -79,7 +158,11 @@ struct DarkMeter {
         guard opened, let step = scrub, Self.outcome(.sodium, at: dial) == .returned else { return nil }
         let flight = Flight(energy: Self.beam(.sodium, .blue).maximumEnergy, barrier: dial.volts)
         let next = flight.otherPass(at: step) ?? 25
+        let matching = dial == Setting() && current != nil && turnStep != nil && evidence == nil
         inspect(at: next)
+        if matching {
+            comparing = Passes(source:emitter,flight:flight,first:step,second:next)
+        }
         return "\(next) percent. " + flight.annotation(next)
     }
 
@@ -102,6 +185,40 @@ struct DarkMeter {
         }
         return Observation(setting: setting, a: detects(.a), b: detects(.b))
     }
+    /// Isolate the original pulse from the voltage search. A control uses a
+    /// different lamp at the original 0.80 V. It may already be in the log.
+    func lampControl(_ lamp:Lamp) -> Observation? {
+        shots.first { $0.setting == Setting(lamp:lamp,ticks:80) }
+    }
+    var checkedBoth: Bool {
+        guard opened,let uv=lampControl(.ultraviolet) else { return false }
+        return uv.a && uv.b
+    }
+    var lampFinding: String? {
+        guard checkedBoth else { return nil }
+        return "At 0.80 V and 1×, both meters responded to 260 nm light. Both were dark at 460 nm."
+    }
+    @discardableResult mutating func checkMeters(with lamp:Lamp) -> Observation? {
+        guard evidence != nil else { return nil }
+        if let recorded=lampControl(lamp) { return recorded }
+        let row=Self.observe(Setting(lamp:lamp,ticks:80),emitter)
+        shots.append(row)
+        return row
+    }
+    var needsBrightControl: Bool {
+        dial.lamp == .bright && dial.ticks > 0 && !shots.contains(where: { $0.setting == Setting(lamp:.bright,ticks:0) })
+    }
+    var brightTip: String {
+        if current == nil {
+            return dial.ticks == 0 ? "Test 5× blue with the brake off. Then compare with 1× at the same voltage." : "Will brighter blue light change the result?"
+        }
+        if !needsBrightControl {
+            return "One meter lit at 5× with the brake off. Test 1× at 0 V to match the original light."
+        }
+        if dial.ticks==80 { return "Both meters stayed dark at 1× and 5×. Keep 5× and change only the brake." }
+        return "Keep 5× blue. What happens if you release the brake?"
+    }
+
     var current: Observation? { shots.first { $0.setting == dial } }
     var comparison: Observation? { shots.first { $0.setting == Setting(ticks: 0) } }
     /// Only the two pulses that held both wavelength and flux constant.
@@ -143,6 +260,17 @@ struct DarkMeter {
             // bound electron has no flight to replay.
             guard flight != nil else { return active ? .lit : .dark }
             return .reading(collected:active,progress:progress)
+        }
+        var meter: String {
+            measured.map { $0 ? "Meter on" : "Meter off" } ?? "Unmeasured"
+        }
+        func modelDescription(at percent: Int?) -> String {
+            guard metal != nil else { return "" }
+            let value=budget(at:percent)
+            guard let outcome else { return value }
+            let origin=preview ? "Preview" : "Model"
+            if percent != nil, flight != nil { return origin+" · "+value }
+            return origin+" · "+outcome.rawValue+" · "+value
         }
         var state: String {
             let status = outcome?.rawValue ?? (measured.map { $0 ? "Signal" : "No signal" } ?? "Unmeasured")
@@ -267,7 +395,12 @@ struct DarkMeter {
     }
     mutating func setVoltage(_ value: Int) {
         guard stage != .explain else { return }
-        dial.ticks = max(0, min(80, value))
+        let tick = max(0, min(80, value))
+        if dial.ticks != tick {
+            comparing=nil
+            reconsider=false
+        }
+        dial.ticks=tick
     }
     mutating func setLamp(_ lamp: Lamp) {
         guard stage == .investigate else { return }
@@ -297,8 +430,11 @@ struct DarkMeter {
     }
     var report: String {
         var lines = ["Threshold • The dark meter"] + shots.map(\.summary)
-        if let source {
-            lines.append("With the same blue light, \(source) alone lights up at zero bias.")
+        if opened {
+            lines.append(controlFinding)
+            lines.append("Model · " + inference)
+            if let evidence { lines.append(evidence.finding) }
+            if let lampFinding { lines.append(lampFinding) }
             lines.append("A · \(metal(.a)!.rawValue)    B · \(metal(.b)!.rawValue)")
             lines.append("Stopping potential at 460 nm · " + interval)
         }

@@ -8,7 +8,8 @@ struct FlightComparison: View {
     @State var closeUp = true
     let save: (Double) -> Void
     let close: () -> Void
-    private var point: FlightPair.Sample { pair.sample(time) }
+    private var note: FlightPair.Note { FlightPair.Note(pair:pair,time:time) }
+    private var point: FlightPair.Sample { note.reading }
 
     var body: some View {
         VStack(alignment:.leading,spacing:13) {
@@ -29,7 +30,7 @@ struct FlightComparison: View {
                     HStack {
                         Text("Distance across the gap").fontWeight(.semibold)
                         Spacer()
-                        Text("Turn at " + String(format:"%.2f%%",100*pair.turn))
+                        Text("Turn at " + FlightProbe.gapText(pair.turn,fine:true))
                             .font(.callout.monospacedDigit()).foregroundStyle(Color.amber)
                     }
                     FlightPlot(pair:pair,time:$time)
@@ -57,12 +58,12 @@ struct FlightComparison: View {
             }.frame(height:218)
             HStack(spacing:12) {
                 row(ticks:pair.low,symbol:"circle.fill",label:point.status,
-                    progress:point.firstPosition,energy:point.firstKinetic,arrived:point.collected,tint:.sea)
+                    position:note.firstPositionText,energy:point.firstKinetic,arrived:point.collected,tint:.sea)
                 row(ticks:pair.high,symbol:"diamond.fill",label:point.direction,
-                    progress:point.secondPosition,energy:point.secondKinetic,arrived:false,tint:.amber)
+                    position:note.secondPositionText,energy:point.secondKinetic,arrived:false,tint:.amber)
             }
             HStack {
-                Text(String(format:"%5.1f%%",time*100)).monospacedDigit().frame(width:63,alignment:.leading)
+                Text(note.timeText).monospacedDigit().frame(minWidth:72,alignment:.leading)
                 Slider(value:$time,in:0...1)
                     .accessibilityLabel("Shared time as a fraction of the return flight")
                     .accessibilityValue(FlightPair.Note(pair:pair,time:time).summary)
@@ -92,7 +93,7 @@ struct FlightComparison: View {
         return "The same photon energy gave both electrons the same launch speed. The stronger brake slows one of them faster."
     }
 
-    private func row(ticks:Int,symbol:String,label:String,progress:Double,energy:Double,arrived:Bool,tint:Color) -> some View {
+    private func row(ticks:Int,symbol:String,label:String,position:String,energy:Double,arrived:Bool,tint:Color) -> some View {
         VStack(alignment:.leading,spacing:6) {
             HStack{
                 Label(DarkMeter.volts(ticks),systemImage:symbol).fontWeight(.bold)
@@ -100,7 +101,7 @@ struct FlightComparison: View {
                 Text(label).fontWeight(.semibold)
             }.foregroundStyle(tint)
             HStack {
-                Text(Flight.positionText(progress)+" of gap")
+                Text(position+" of gap")
                 Spacer()
                 Text(Flight.energyText(energy)+(arrived ? " at arrival" : " kinetic"))
             }.font(.callout).foregroundStyle(Color.secondaryInk)

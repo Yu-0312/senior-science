@@ -58,11 +58,30 @@ struct FlightPair: Equatable {
         let pair: FlightPair
         let time: Double
         var reading: Sample { pair.sample(time) }
+        /// Retain small displacements that would otherwise print as an
+        /// apparent stop while the cursor still says “Returning”.
+        var firstPositionText: String { gapText(reading.firstPosition) }
+        var secondPositionText: String { gapText(reading.secondPosition) }
+        private func gapText(_ value: Double) -> String {
+            let nearTurn=abs(value-pair.turn) <= 0.001+1e-12
+            let close=abs(reading.firstPosition-reading.secondPosition)<0.001
+            return FlightProbe.gapText(value,fine:nearTurn || close)
+        }
+        var timeText: String {
+            let t=reading.time
+            let whole=(t*1000).rounded()
+            // An exact tenth needs no trailing zeroes unless it would
+            // conceal a distinct turn or arrival on the same clock.
+            if abs(t*1000-whole)<1e-9 && ![0.5,pair.arrival].contains(where:{
+                abs($0-t)>1e-12 && ($0*1000).rounded()==whole
+            }) { return String(format:"%.1f%%",t*100) }
+            return SensorTrack.Clock([t,0.5,pair.arrival]).label(t)
+        }
         var summary: String {
             let a=DarkMeter.volts(pair.low), b=DarkMeter.volts(pair.high)
-            let t=String(format:"%.1f%%",reading.time*100)
-            let x=Flight.positionText(reading.firstPosition)
-            let y=Flight.positionText(reading.secondPosition)
+            let t=timeText
+            let x=firstPositionText
+            let y=secondPositionText
             return "Linked clock at " + t + " of the return flight\n"
                 + a + " · " + x + " · " + reading.status + "\n"
                 + b + " · " + y + " · " + reading.direction

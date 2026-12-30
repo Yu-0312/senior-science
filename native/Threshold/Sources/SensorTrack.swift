@@ -12,6 +12,51 @@ struct SensorTrack {
     static let duration = lead * 2 + span
     let reading: FlightProbe.Reading
 
+
+    /// A comparison uses one scale for both rows. Two near-simultaneous
+    /// contacts can have different times even when both print as 0.25%.
+    struct Clock {
+        let places: Int
+        init(_ instants: [Double]) {
+            let times=Set(instants)
+            let nearTurn=times.contains { $0 != 0.5 && abs($0-0.5)<0.01 }
+            for precision in (nearTurn ? 3 : 2)...5 {
+                let scale=pow(10.0,Double(precision+2))
+                if Set(times.map { ($0*scale).rounded() }).count == times.count {
+                    places=precision
+                    return
+                }
+            }
+            places=6
+        }
+        /// Intervals are calculated from the roots, never from printed
+        /// times. Keep at least two significant digits for very short gaps.
+        static func spacing(_ fraction: Double) -> String {
+            guard fraction > 0 else { return "0%" }
+            if fraction<1e-8 { return "<0.000001%" }
+            let digits=min(6,max(2,Int(ceil(-log10(fraction)))-1))
+            return String(format:"%.*f%%",digits,fraction*100)
+        }
+        func label(_ fraction: Double) -> String {
+            String(format:"%.*f%%",places,fraction*100)
+        }
+    }
+    var clock: Clock { Clock(reading.times) }
+    var interval: Double? {
+        guard case let .pair(out,back)=reading else { return nil }
+        return back-out
+    }
+    var intervalLabel: String? {
+        interval.map { Clock.spacing($0) }
+    }
+    var playbackHint: String {
+        if let interval, interval*Self.span < 0.04 {
+            let gap=interval*Self.span<0.0001 ? "<0.1 ms" : String(format:"%.1f ms",1000*interval*Self.span)
+            return "Clicks are "+gap+" apart in replay. Use Out and Back to inspect each pass."
+        }
+        return "Each click marks a contact between two soft taps."
+    }
+
     var onsets: [Double] {
         reading.times.map { Self.lead + Self.span * $0 }
     }
@@ -71,6 +116,55 @@ struct SensorTrack {
         for value in buffer { int(value) }
         #endif
         return data
+    }
+}
+
+/// Marks stay at their analytic times. Separate vertical lanes keep the
+/// outbound dot and hollow return leg legible even one pixel apart.
+struct ContactScale: View {
+    let reading: FlightProbe.Reading
+    var duration=1.0
+    var cursor: Double?
+    var selected: Int?
+    var seen: Int?
+    var body: some View {
+        Canvas { g,size in
+            let x:(Double)->Double = { 8+(size.width-16)*$0 }
+            let mid=size.height/2
+            let base=Path(CGRect(x:8,y:mid-1,width:x(duration)-8,height:2))
+            g.fill(base,with:.color(.secondaryInk.opacity(0.7)))
+            for i in 0...10 {
+                let p=x(Double(i)/10),half=i==5 ? mid-1 : 5.0
+                let stroke=Path(CGRect(x:p-0.5,y:mid-half,width:1,height:2*half))
+                g.fill(stroke,with:.color(.white.opacity(i==5 ? 0.42 : 0.25)))
+            }
+            let cap=Path(CGRect(x:x(duration)-1,y:mid-6,width:2,height:12))
+            g.fill(cap,with:.color(.white.opacity(0.85)))
+            if let cursor {
+                let line=Path(CGRect(x:x(cursor)-1,y:1,width:2,height:size.height-2))
+                g.fill(line,with:.color(.white))
+            }
+            let times=reading.times
+            for (i,t) in times.enumerated() {
+                let p=x(t*duration)
+                let y=mid+(times.count==2 ? (i==0 ? -5.5 : 5.5) : 0)
+                let ink:Color=i==1 || reading == .tangent ? .amber : .sea
+                let active=seen.map { i<$0 } ?? (selected==i)
+                let r=active ? 4.8 : 3.6
+                let stem=Path(CGRect(x:p-0.8,y:min(mid,y),width:1.6,height:abs(mid-y)))
+                g.fill(stem,with:.color(ink))
+                var mark=Path()
+                if reading == .tangent {
+                    mark.addLines([CGPoint(x:p-r-1,y:mid),CGPoint(x:p,y:mid-r-1),
+                                   CGPoint(x:p+r+1,y:mid),CGPoint(x:p,y:mid+r+1)])
+                    mark.closeSubpath()
+                } else {
+                    mark.addEllipse(in:CGRect(x:p-r,y:y-r,width:2*r,height:2*r))
+                }
+                g.fill(mark,with:.color(i==1 ? .ink : ink))
+                g.stroke(mark,with:.color(ink),lineWidth:1.8)
+            }
+        }.frame(height:26).accessibilityHidden(true)
     }
 }
 

@@ -6,6 +6,7 @@ struct DetectorView: View {
     let paused: Bool
     @State var camera = BenchCamera()
     @State private var compare = false
+    @State private var checking = false
     private enum Inspection: String, Identifiable {
         case parts, sensor
         var id: String { rawValue }
@@ -22,19 +23,28 @@ struct DetectorView: View {
     @State private var confirm = false
     private var stage: DarkMeter.Stage { lab.stage }
     private var title: String {
-        switch stage {
+        if let turn=lab.turnStep {
+            switch turn {
+            case .catchGlow, .restore: return "Catch the glow."
+            case .otherPass: return "Follow its path."
+            case .decide: return "Compare the passes."
+            case .found: return "Case solved."
+            }
+        }
+        return switch stage {
         case .investigate: "Two dark meters."
         case .explain: "Which tube emitted?"
-        case .measure: "Catch the turn."
+        case .measure: "Find the cutoff."
         case .complete: lab.prediction == nil ? "Make a prediction." : "Two kinds of zero."
         }
     }
     private var chapter: String {
-        switch stage {
+        if lab.turnStep != nil { return "03    REPLAY" }
+        return switch stage {
         case .investigate: "01    INVESTIGATE"
         case .explain: "02    EXPLAIN"
-        case .measure: "03    MEASURE"
-        case .complete: lab.prediction == nil ? "04    PREDICT" : "04    REVIEW"
+        case .measure: "04    MEASURE"
+        case .complete: lab.prediction == nil ? "05    PREDICT" : "05    REVIEW"
         }
     }
     var body: some View {
@@ -42,6 +52,8 @@ struct DetectorView: View {
             if lab.tuning {
                 ReceiverView(lab:$lab,report:{ report=true },announce:announce)
             } else { tubes }
+        }.sheet(isPresented:$checking) {
+            LampBench(lab:$lab,announce:announce)
         }.sheet(isPresented:$report) {
             FieldReportSheet(lab:lab,copied:copiedReport == lab.report,copy:copyCard)
         }
@@ -49,7 +61,7 @@ struct DetectorView: View {
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:lab,paused:paused || compare || inspection != nil || report || entry != nil,camera:$camera,
+                FlightView(lab:lab,paused:paused || compare || checking || inspection != nil || report || entry != nil,camera:$camera,
                            adjustBrake:{ lab.slideBrake(to:$0) }) { lab.inspect(at:$0) }
                 instruments
             }
@@ -72,7 +84,7 @@ struct DetectorView: View {
                 Text(title).font(.system(size:24,weight:.bold,design:.rounded)).fixedSize(horizontal:false,vertical:true)
                 ScrollView {
                     VStack(alignment:.leading,spacing:13) {
-                        lesson
+                        if let step=lab.turnStep { turnLesson(step) } else { lesson }
                         if stage != .explain { Divider() }
                         if let gate=lab.sensorNote {
                             Label(gate.heading,systemImage:"scope").font(.headline).foregroundStyle(Color.sea)
@@ -87,12 +99,17 @@ struct DetectorView: View {
                         }
                         if stage != .explain { logbook }
                     }.padding(3).frame(maxWidth:.infinity,alignment:.leading)
-                }.id("\(stage)-\(lab.prediction != nil)")
-                actions
+                }.id("\(stage)-\(String(describing:lab.turnStep))-\(lab.prediction != nil)")
+                if let step=lab.turnStep { turnActions(step) } else { actions }
                 HStack {
                     Button("Start over") { confirm=true }
                     Spacer()
-                    if lab.opened {
+                    if lab.evidence != nil {
+                        Button(lab.checkedBoth ? "UV check" : "Faulty meter?") { checking=true }
+                            .keyboardShortcut("u",modifiers:[])
+                            .help("Test the same meters with a different lamp (U)")
+                    }
+                    if lab.opened && lab.turnStep == nil && lab.evidence == nil {
                         Button("Original pulse") { lab.setVoltage(80) }
                             .disabled(lab.dial.ticks == 80)
                     }
@@ -113,7 +130,7 @@ struct DetectorView: View {
                                   inspection=nil
                                   announce("Sensor comparison pinned. " + (lab.sensorNote?.finding ?? ""))
                               }
-                          },initialPosition:lab.initialSensorPosition)
+                          },initialPosition:lab.initialSensorPosition,hasTrace:lab.current != nil && lab.scrub != nil)
         }.sheet(isPresented:$compare) {
             if let pair=lab.pair {
                 FlightComparison(pair:pair,time:lab.pinned?.pair == pair ? lab.pinned?.time ?? 0.5 : 0.5) { value in
@@ -186,8 +203,15 @@ struct DetectorView: View {
                     Label("Inspect",systemImage:"plus.magnifyingglass")
                 }.foregroundStyle(Color.sea).keyboardShortcut("i",modifiers:[])
                     .help("Enlarge a tube and explore its parts (I)")
-                Text(gestureHint).foregroundStyle(Color.secondaryInk)
-                    .accessibilityLabel("Rotate both instruments").accessibilityValue(camera.description)
+                if lab.turnStep != nil && lab.canProbe {
+                    Button(action:openSensor) {
+                        Label("Sensor",systemImage:"scope")
+                    }.foregroundStyle(Color.sea).keyboardShortcut("s",modifiers:[])
+                        .help("Use G in the sensor to place it at the measured frame (S)")
+                } else {
+                    Text(gestureHint).foregroundStyle(Color.secondaryInk)
+                        .accessibilityLabel("Rotate both instruments").accessibilityValue(camera.description)
+                }
                 Spacer()
                 ForEach(["Angle","Section","Reverse"],id:\.self) { name in
                     let target: BenchCamera = name == "Angle" ? BenchCamera() : name == "Section" ? .section : .detail
@@ -250,6 +274,23 @@ struct DetectorView: View {
                     Text(lab.dial.lamp.description).monospacedDigit().font(.callout)
                 }
             }
+            if lab.turnStep != nil {
+                TurnTrack(flight:openingFlight,cursor:lab.dial == .init() ? lab.scrub : nil,
+                          pair:lab.evidence ?? lab.comparing) { t in
+                    lab.setVoltage(80)
+                    lab.inspect(at:t)
+                }
+                .accessibilityAdjustableAction { direction in
+                    lab.setVoltage(80)
+                    lab.inspect(at:(lab.scrub ?? 25) + (direction == .increment ? 1 : -1))
+                }
+            } else {
+                brake
+            }
+        }.padding(16).panel(18)
+    }
+
+    @ViewBuilder private var brake: some View {
             HStack {
                 Text(lab.opened ? "460 nm · Brake" : stage == .explain ? "Recorded voltage" : "Opposing voltage").fontWeight(.semibold)
                 Spacer()
@@ -268,7 +309,7 @@ struct DetectorView: View {
                 Button("0 V · Off") { voltage(0) }
                 Spacer()
                 if stage == .measure {
-                    Button("Midpoint") { lab.midpoint() }.keyboardShortcut("m",modifiers:[])
+                    Button("Midpoint") { lab.prepareMeasurement((lab.low+lab.high)/2) }.keyboardShortcut("m",modifiers:[])
                         .help("Set the midpoint (M). Press Return to record.")
                 }
                 if lab.canProbe && !lab.inviteSensor {
@@ -281,7 +322,6 @@ struct DetectorView: View {
                 Spacer()
                 Button("0.80 V · Full") { voltage(80) }
             }.buttonStyle(.borderless).controlSize(.large)
-        }.padding(16).panel(18)
     }
 
     private func voltage(_ tick:Int) {
@@ -329,6 +369,109 @@ struct DetectorView: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .help(original ? "Replay the original pulse (1)" : "Replay without the brake (2)")
             }
+        }
+    }
+
+    private var openingFlight: Flight {
+        Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:0.80)
+    }
+
+    @ViewBuilder private func turnLesson(_ step: DarkMeter.TurnStep) -> some View {
+        switch step {
+        case .restore, .catchGlow:
+            Text(lab.controlFinding).font(.headline).lineSpacing(2)
+            Text("The meter only sees arrivals. Replay the first pulse inside the tube. How far did the fastest electron get?")
+                .foregroundStyle(Color.secondaryInk)
+            Label("Catch the glow in tube \(lab.source ?? "") or drag across the plot.",systemImage:"hand.draw")
+                .foregroundStyle(Color.sea)
+        case .otherPass:
+            if let t=lab.scrub {
+                Text(openingFlight.annotation(t)).font(.headline.monospacedDigit()).foregroundStyle(Color.amber)
+                if t == 50 {
+                    Text("Here it stops for an instant. The field still acts. Move away from the turn to find two passages.")
+                } else if t == 0 || t == 100 {
+                    Text("This is the plate. Choose a spot inside the gap so you can see the motion on both passes.")
+                } else {
+                    Text("Can the same electron pass this spot twice?")
+                    Text("Keep an eye on the arrow and kinetic energy as you switch to the other instant.")
+                        .foregroundStyle(Color.secondaryInk)
+                }
+            }
+        case .decide:
+            if let pair=lab.comparing {
+                Text("One spot, two instants.").font(.headline)
+                passRows(pair)
+                Text("What changed at this spot?").font(.headline)
+                if lab.reconsider {
+                    Text("Both readings show \(pair.energy). Switch passes again and watch the arrow.")
+                        .foregroundStyle(Color.amber)
+                } else {
+                    Text("Use J to switch between the two instants.").foregroundStyle(Color.secondaryInk)
+                }
+            }
+        case .found:
+            Label("Two kinds of zero",systemImage:"checkmark.circle.fill")
+                .font(.headline).foregroundStyle(Color.sea)
+            Text(lab.controlFinding)
+            Text(lab.inference).foregroundStyle(Color.secondaryInk)
+            if let pair=lab.evidence {
+                passRows(pair)
+                Text("At the same spot the electron has the same speed, travelling in opposite directions.")
+                    .font(.callout).foregroundStyle(Color.sea)
+            }
+        }
+    }
+
+    private func passRows(_ pair:DarkMeter.Passes) -> some View {
+        VStack(alignment:.leading,spacing:9) {
+            Text("Model  ·  \(pair.distance) of gap").foregroundStyle(Color.secondaryInk)
+            ForEach([pair.out,pair.back],id:\.self) { time in
+                let first=time==pair.out
+                HStack {
+                    Text("\(time)%").frame(width:40,alignment:.leading)
+                    Label(first ? "Out" : "Back",systemImage:first ? "arrow.right" : "arrow.left")
+                        .foregroundStyle(first ? Color.sea : Color.amber)
+                    Spacer()
+                    Text(pair.energy)
+                }.accessibilityElement(children:.ignore)
+                    .accessibilityLabel("\(time) percent of flight time. " + (first ? "Out. " : "Back. ") + pair.energy)
+            }
+        }.font(.callout.monospacedDigit().weight(.medium)).padding(12)
+            .background(Color.ink.opacity(0.6),in:RoundedRectangle(cornerRadius:13))
+    }
+
+    @ViewBuilder private func turnActions(_ step: DarkMeter.TurnStep) -> some View {
+        switch step {
+        case .restore, .catchGlow:
+            Button("Catch the electron") {
+                lab.setVoltage(80)
+                lab.inspect(at:25)
+                announce("25 percent of flight time. " + openingFlight.annotation(25))
+            }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+        case .otherPass:
+            let edge = [0,50,100].contains(lab.scrub ?? 0)
+            Button(edge ? "Look inside the gap" : "Show the other pass") {
+                if edge { lab.inspect(at:25); announce(openingFlight.annotation(25)) }
+                else if let result=lab.swapPass() { announce(result+" What changed at this spot?") }
+            }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+        case .decide:
+            HStack {
+                Button("Direction") {
+                    if lab.identifyChange(.direction) { announce("Direction reversed. " + lab.inference) }
+                }.buttonStyle(ChoiceStyle()).keyboardShortcut("d",modifiers:[])
+                Button("Kinetic energy") {
+                    _=lab.identifyChange(.kineticEnergy)
+                    announce("Compare both energy readings and try again.")
+                }.buttonStyle(ChoiceStyle()).keyboardShortcut("e",modifiers:[])
+            }
+        case .found:
+            Button("My evidence") { report=true }
+                .buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+            Button(stage == .complete ? "Test a brighter lamp" : "Find the stopping voltage") {
+                if lab.extendStudy() {
+                    announce(stage == .complete ? "Make a prediction." : "Find the stopping voltage.")
+                }
+            }.buttonStyle(.borderless).foregroundStyle(Color.sea).controlSize(.large)
         }
     }
 
@@ -393,18 +536,7 @@ struct DetectorView: View {
         }
     }
     private var investigationTip: String {
-        if lab.dial.lamp == .bright {
-            if lab.current == nil {
-                return lab.dial.ticks == 0 ? "Test 5× blue with the brake off. Then compare with 1× at the same voltage." : "Will brighter blue light change the result?"
-            }
-            if lab.dial.ticks == 0 {
-                return "One meter lit at 5×. Keep 0 V and match the original 1× rate."
-            }
-            if lab.dial.ticks == 80 {
-                return "Both meters stayed dark at 1× and 5×. Keep 5× and change only the brake."
-            }
-            return "Keep 5× blue. What happens if you release the brake?"
-        }
+        if lab.dial.lamp == .bright { return lab.brightTip }
         if lab.dial.lamp == .ultraviolet {
             return lab.current == nil ? "UV changes the energy of each photon." : "Both meters work. Switch back to blue to test the original light."
         }
@@ -426,8 +558,7 @@ struct DetectorView: View {
                         Button("Try 5× blue light") { lab.setLamp(.bright) }
                             .buttonStyle(ChoiceStyle())
                     }
-                    if lab.dial.lamp == .bright && lab.dial.ticks > 0 &&
-                        !lab.shots.contains(where:{ $0.setting == .init(lamp:.bright,ticks:0) }) {
+                    if lab.needsBrightControl {
                         Button("Keep 5× blue · Release brake") { lab.setVoltage(0) }
                             .buttonStyle(ChoiceStyle(primary:true))
                     } else {
@@ -440,7 +571,7 @@ struct DetectorView: View {
             } else if let plan=lab.measurement, !plan.record {
                 HStack {
                     Button("Set " + plan.voltage) {
-                        lab.setVoltage(plan.ticks)
+                        lab.prepareMeasurement(plan.ticks)
                         announce("Set " + plan.voltage + ". Ready to record.")
                     }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
                         .help(plan.cue)
@@ -515,4 +646,194 @@ struct FieldNote: View {
         return renderer.nsImage
     }
     var body: some View { ReportGraphic(lab:lab) }
+}
+
+/// One horizontal axis is flight time. A horizontal chord cuts the model
+/// trajectory at two times with the same distance from the emitting plate.
+struct TurnTrack: View {
+    let flight: Flight
+    let cursor: Int?
+    let pair: DarkMeter.Passes?
+    var seek: ((Int) -> Void)?
+    @Environment(\.colorSchemeContrast) private var contrast
+    var body: some View {
+        VStack(spacing:3) {
+            HStack {
+                Text("From plate to turn · "+Flight.positionText(flight.reach))
+                Spacer()
+                if let pair {
+                    Text(pair.distance+" of gap").foregroundStyle(Color.sea)
+                } else if let cursor {
+                    Text("Time \(cursor)%").foregroundStyle(Color.amber)
+                } else {
+                    Text("0.80 V  ·  Model")
+                }
+            }
+            GeometryReader { geo in
+                let w=max(1,geo.size.width-16)
+                Canvas { context, size in
+                    let bottom=size.height-5, height=max(1,bottom-6)
+                    let mid=8+w/2
+                    let faint=Color.white.opacity(contrast == .increased ? 0.6 : 0.25)
+                    func xy(_ t:Double) -> CGPoint {
+                        CGPoint(x:8+t*w,y:bottom-height*flight.position(t)/flight.reach)
+                    }
+                    func line(_ p:CGPoint,_ q:CGPoint,_ ink:Color,_ width:Double=1,_ dash:[CGFloat]=[]) {
+                        var path=Path()
+                        path.move(to:p)
+                        path.addLine(to:q)
+                        context.stroke(path,with:.color(ink),style:.init(lineWidth:width,dash:dash))
+                    }
+                    line(xy(0),xy(1),faint)
+                    line(xy(0.5),CGPoint(x:mid,y:bottom),faint,1,[3,4])
+                    for index in 0...1 {
+                        var path=Path()
+                        path.move(to:xy(Double(index)/2))
+                        for j in 1...50 { path.addLine(to:xy(Double(index*50+j)/100)) }
+                        context.stroke(path,with:.color(index==0 ? .sea : .amber),style:.init(lineWidth:2.5,lineCap:.round))
+                    }
+                    func mark(_ time:Int,_ active:Bool) {
+                        let p=xy(Double(time)/100)
+                        line(CGPoint(x:p.x,y:bottom),p,.white.opacity(0.55),1)
+                        let r:CGFloat=active ? 5 : 4
+                        let dot=Path(ellipseIn:CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r))
+                        context.fill(dot,with:.color(active ? .white : .ink))
+                        context.stroke(dot,with:.color(time<50 ? .sea : .amber),lineWidth:2)
+                    }
+                    if let pair {
+                        line(xy(Double(pair.out)/100),xy(Double(pair.back)/100),.white,1.5,[4,3])
+                        mark(pair.out,cursor == pair.out)
+                        mark(pair.back,cursor == pair.back)
+                    }
+                    if let cursor, cursor != pair?.out && cursor != pair?.back { mark(cursor,true) }
+                }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance:0).onChanged { value in
+                    guard let seek else { return }
+                    let t=Double(min(1,max(0,(value.location.x-8)/w)))
+                    let step=Int((t*100).rounded())
+                    if cursor != step { seek(step) }
+                })
+            }.frame(height:51)
+            HStack {
+                Text(pair.map { "Out · \($0.out)%" } ?? "0% · Out").foregroundStyle(Color.sea)
+                Spacer()
+                Text("50% · Turn")
+                Spacer()
+                Text(pair.map { "\($0.back)% · Back" } ?? "Back · 100%").foregroundStyle(Color.amber)
+            }
+        }.font(.callout.monospacedDigit().weight(.medium))
+            .foregroundStyle(Color.secondaryInk)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel("Model distance against time. The turn is at half the flight time.")
+            .accessibilityValue(pair?.finding ?? cursor.map { "\($0) percent of flight time. " + flight.annotation($0) } ?? "At the plate")
+    }
+}
+
+/// Change one property of the light. Neither control adjusts the original
+/// brake, the blue cutoff bracket, or the flight pinned by the learner.
+struct LampBench: View {
+    @Binding var lab: DarkMeter
+    let announce:(String) -> Void
+    @State var lamp=DarkMeter.Lamp.bright
+    @State private var replay:Int = 100
+    @Environment(\.dismiss) private var dismiss
+    private var recorded:DarkMeter.Observation? { lab.lampControl(lamp) }
+    private var pair:PulseComparison? {
+        guard let first=lab.shots.first,let recorded else { return nil }
+        return PulseComparison(reference:first,test:recorded)
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:16) {
+            HStack {
+                Text("Could the other meter be broken?").font(.system(size:25,weight:.bold,design:.rounded))
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            HStack(spacing:12) {
+                Label("Brake   0.80 V",systemImage:"lock.fill").foregroundStyle(Color.secondaryInk)
+                Spacer()
+                Picker("Test lamp",selection:$lamp) {
+                    Text("5× blue  ·  460 nm").tag(DarkMeter.Lamp.bright)
+                    Text("1× UV  ·  260 nm").tag(DarkMeter.Lamp.ultraviolet)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:330)
+                    .onChange(of:lamp) { _,_ in replay=100 }
+            }.controlSize(.large)
+            HStack(alignment:.top,spacing:17) {
+                VStack(alignment:.leading,spacing:9) {
+                    ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
+                        let tube=DarkMeter.Tube(channel:c,setting:.init(lamp:lamp,ticks:80),metal:lab.metal(c),
+                                                measured:recorded?.hit(c),preview:false)
+                        channel(tube)
+                    }
+                    if recorded != nil {
+                        HStack {
+                            Text("Model  \(replay)%").font(.callout.monospacedDigit()).frame(width:98,alignment:.leading)
+                            Slider(value:Binding(get:{ Double(replay) },set:{ replay=Int($0.rounded()) }),in:0...100,step:1)
+                                .accessibilityLabel("Replay each flight in its own time")
+                        }
+                    } else {
+                        Text("Keep the brake fixed. Predict which meters will light up.")
+                            .foregroundStyle(Color.secondaryInk)
+                    }
+                }.frame(maxWidth:.infinity)
+                VStack(alignment:.leading,spacing:12) {
+                    if let pair {
+                        RecordedSignals(pair:pair).font(.callout)
+                        Divider()
+                        if lamp == .ultraviolet {
+                            Text("Both respond.").font(.headline).foregroundStyle(Color.sea)
+                            Text("Each UV photon had enough energy to release an electron from either plate and overcome the brake.")
+                        } else {
+                            Text("Two dark meters again.").font(.headline).foregroundStyle(Color.amber)
+                            Text("A brighter blue beam sent more photons. Try changing their individual energy instead.")
+                        }
+                        Button("Rewind the model") { replay=25 }
+                            .disabled(replay == 25).buttonStyle(.borderless).foregroundStyle(Color.sea)
+                    } else {
+                        Label("Original pulse",systemImage:"lock.fill").foregroundStyle(Color.sea)
+                        Text("460 nm  ·  1×  ·  0.80 V").font(.headline.monospacedDigit())
+                        HStack {
+                            Label("A  Dark",systemImage:"minus.circle")
+                            Spacer()
+                            Label("B  Dark",systemImage:"minus.circle")
+                        }
+                        Divider()
+                        Text("One change").font(.headline)
+                        Text(lamp == .bright ? "Send more blue photons in the same time." : "Keep the photon rate. Change only the wavelength.")
+                        Text("A signal from the silent tube would rule out a dead meter.")
+                            .foregroundStyle(Color.secondaryInk)
+                        Spacer()
+                        Button("Pulse both tubes") {
+                            if let row=lab.checkMeters(with:lamp) {
+                                replay=100
+                                announce(row.summary)
+                            }
+                        }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+                    }
+                }.frame(width:315,alignment:.leading).padding(17).panel(16)
+            }
+        }.padding(24).frame(width:802,height:536).deskBackdrop()
+            .font(.system(size:15)).monospacedDigit().foregroundStyle(Color.white)
+            .preferredColorScheme(.dark).tint(.sea)
+    }
+
+    private func channel(_ tube:DarkMeter.Tube) -> some View {
+        let metal=tube.metal?.rawValue ?? "Plate"
+        let summary=tube.flight?.annotation(replay) ?? (recorded == nil ? "Awaiting pulse" : "No electron escaped")
+        return VStack(alignment:.leading,spacing:4) {
+            HStack {
+                Text(tube.channel.rawValue+"  ·  "+metal).fontWeight(.semibold)
+                Spacer()
+                Text(tube.meter).foregroundStyle(tube.measured == true ? Color.sea : Color.secondaryInk)
+            }
+            GeometryReader { geometry in
+                VacuumTube(tube:tube,phase:1,scrub:recorded == nil ? nil : replay,camera:.section,viewSize:geometry.size)
+            }
+            Text(summary).font(.system(size:13,weight:.medium)).foregroundStyle(Color.secondaryInk)
+        }.padding(12).panel(16)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel(tube.channel.rawValue+" "+metal+". "+tube.meter+". "+summary)
+    }
 }
