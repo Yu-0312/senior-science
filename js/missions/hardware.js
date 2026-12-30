@@ -40,12 +40,45 @@
   // Three's default Catmull-Rom splines round sharp bends. A linear curve
   // keeps the exact corners of optical paths, connectors and broken wires.
   class Segments extends T.Curve {
-    constructor(points){super();this.points=points;}
+    constructor(points,radius=0){
+      super();
+      this.points=points;
+      if(!radius)return;
+      // On a steep zigzag two consecutive bisectors may be almost
+      // perpendicular to the connecting edge. Insert rings just inside
+      // the straight edges without moving any of the original samples.
+      const rail=[points[0]];
+      for(let i=1;i<points.length-1;i++){
+        const p=points[i],a=points[i-1],b=points[i+1];
+        const left=new T.Vector3().subVectors(a,p),right=new T.Vector3().subVectors(b,p);
+        if(left.dot(right)>.25*left.length()*right.length()){
+          rail.push(p.clone().lerp(a,Math.min(.22,1.25*radius/left.length())),p,
+            p.clone().lerp(b,Math.min(.22,1.25*radius/right.length())));
+        }else rail.push(p);
+      }
+      rail.push(points.at(-1));
+      this.points=rail;
+    }
     getPoint(t,out=new T.Vector3()){
       const p=this.points,n=p.length-1,x=t*n,i=Math.min(n-1,Math.floor(x));
       return out.copy(p[i]).lerp(p[i+1],x-i);
     }
     getPointAt(u,p){return this.getPoint(u,p);}
+    // TubeGeometry samples one ring per vertex here. A curve sampled by
+    // segment index cannot use Curve's default arc-length tangent. In a
+    // narrow rectangular pulse that turned both rings along the vertical
+    // edges and flattened the top. Bisect the two unit directions at a
+    // corner so that neither adjacent span loses its cross-section.
+    getTangentAt(u,out=new T.Vector3()){
+      const p=this.points,n=p.length-1,x=Math.max(0,Math.min(n,u*n)),i=Math.round(x);
+      if(i>0&&i<n&&Math.abs(x-i)<1e-6){
+        out.subVectors(p[i],p[i-1]).normalize();
+        out.add(new T.Vector3().subVectors(p[i+1],p[i]).normalize());
+        if(out.lengthSq()>1e-12)return out.normalize();
+      }
+      const a=Math.min(n-1,Math.floor(x));
+      return out.subVectors(p[a+1],p[a]).normalize();
+    }
   }
   // Contact occlusion for the main flat bench or wiring board. One small
   // texture belongs to the assembly, not the individual contacts. Work in
@@ -351,7 +384,8 @@
         const coil=o.kind==="coil";
         g=shape(coil?"C"+[o.a,o.b,o.n,o.r,o.t]:"W"+[o.r,o.points],()=>{
           const points=coil?spring(o):o.points.map(center);
-          return new T.TubeGeometry(new Segments(points),points.length-1,coil?o.t:o.r,low?5:9,false);
+          const curve=new Segments(points,coil?0:o.r);
+          return new T.TubeGeometry(curve,curve.points.length-1,coil?o.t:o.r,low?5:9,false);
         });
       }else throw Error("geometry "+o.kind);
       if(low)retainFrame(g,o);

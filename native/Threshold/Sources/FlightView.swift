@@ -58,12 +58,10 @@ struct FlightPlayback {
 /// The two channels share one clock. While sealed, only the lamps and the
 /// outside circuit are visible. Replaying a known dial position has no cost.
 struct FlightView: View {
-    let lab: DarkMeter
+    @Binding var lab: DarkMeter
     let paused: Bool
     @Environment(\.accessibilityReduceMotion) private var still
     @Binding var camera: BenchCamera
-    let adjustBrake: (Int)->Void
-    let inspect: (Int)->Void
     @State private var origin: BenchCamera?
     @State private var trace: FlightDrag?
     @State private var carriage: BrakeRail.Grip?
@@ -82,7 +80,10 @@ struct FlightView: View {
             }
         }
         .onChange(of:dragging) { _,down in
-            if !down { origin=nil; trace=nil; carriage=nil }
+            if !down {
+                if trace != nil { lab.cancelTrace() }
+                origin=nil; trace=nil; carriage=nil
+            }
         }
         .onChange(of:input,initial:true) { _,next in
             playback.update(next,at:Date())
@@ -135,19 +136,19 @@ struct FlightView: View {
                             }
                             if let carriage {
                                 let tick=carriage.tick(value.location)
-                                if tick != lab.dial.ticks { adjustBrake(tick) }
+                                if tick != lab.dial.ticks { lab.slideBrake(to:tick) }
                             } else if var drag=trace {
                                 let next=drag.seek(value.location)
                                 trace=drag
-                                if lab.scrub != next { inspect(next) }
+                                if !lab.isSeekingPass || lab.scrub != next { lab.previewTrace(at:next) }
                             } else if let origin {
                                 camera=origin.rotated(by:value.translation,in:proxy.size)
                             }
                         }.onEnded { value in
                             if let carriage {
                                 let tick=carriage.tick(value.location)
-                                if tick != lab.dial.ticks { adjustBrake(tick) }
-                            } else if var drag=trace { inspect(drag.seek(value.location)) }
+                                if tick != lab.dial.ticks { lab.slideBrake(to:tick) }
+                            } else if var drag=trace { lab.finishTrace(at:drag.seek(value.location)) }
                             origin=nil; trace=nil; carriage=nil
                         })
                     .onTapGesture(count:2) { camera=BenchCamera() }
@@ -165,7 +166,7 @@ struct FlightView: View {
                         .frame(maxWidth:.infinity,alignment:.leading)
                         .accessibilityHidden(true)
                     if let flight=tube.flight,let detail {
-                        Button { inspect(flight.closestTime) } label: {
+                        Button { lab.inspect(at:flight.closestTime) } label: {
                             MeshGauge(detail:detail)
                         }
                         .buttonStyle(.plain)
@@ -349,8 +350,14 @@ private struct FlightCursor: View {
                 let sign:CGFloat=f>0 ? 1 : -1
                 let tip=42*CGFloat(f)
                 let length=min(5,abs(tip)*0.66)
-                mark([p(0,y),p(tip,y)],.sea,2)
-                mark([p(tip-sign*length,y-length*0.72),p(tip,y),p(tip-sign*length,y+length*0.72)],.sea)
+                let leg: Color=f>0 ? .sea : .amber
+                mark([p(0,y),p(tip,y)],leg,2)
+                mark([p(tip-sign*length,y-length*0.72),p(tip,y),p(tip-sign*length,y+length*0.72)],leg)
+                // Keep the arrow proportional, even below one point. A
+                // separate direction mark sits across the particle from it.
+                if abs(tip)<13 {
+                    mark([p(-3*sign,-29),p(3*sign,-24),p(-3*sign,-19)],leg,2.6)
+                }
             } else {
                 mark([p(0,y-3),p(0,y+3)],.amber,2.3)
             }

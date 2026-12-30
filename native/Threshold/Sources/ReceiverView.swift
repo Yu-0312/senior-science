@@ -51,6 +51,7 @@ struct ReceiverView: View {
                 HStack {
                     Text(final ? "05    REVIEW" : "05    RECEIVER").tracking(1.2)
                     Spacer()
+                    if lab.reportAvailable && !final { ReportAccess(open:report) }
                     if r.scans.isEmpty {
                         Text("0 SCANS")
                     } else {

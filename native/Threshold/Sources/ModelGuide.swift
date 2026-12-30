@@ -49,7 +49,7 @@ struct ModelGuide: View {
             note("Plan a comparison",
                  "Each pulse tests both tubes together. Change one condition at a time. In Explain, press 1 or 2 to replay the two blue pulses with the brake on or off.")
             note("Once the tubes open",
-                 "Choose Trace electron. Drag the glowing point toward the mesh. The arrow shows velocity relative to launch speed. After the turn, drag back to the plate. Try Other pass to visit the same place at a different time.")
+                 "Choose Trace electron. Drag the glowing point toward the mesh. The arrow scales with speed. Near the turn, a separate chevron shows direction. Release to mark a spot. Drag across the time plot and stop at that distance again, or press J.")
             note("Catch a returning electron",
                  "Press S on a recorded pulse and drag the ring. Press L to hear the contacts or R to replay silently. Can you make two clicks merge? Compare here holds the ring in place across two voltages.")
             note("Use your evidence",
@@ -106,10 +106,10 @@ struct ModelGuide: View {
             note("Tab    Move between controls", "Use arrows on sliders. Return runs the default action. Escape closes a sheet. Enable Keyboard navigation in macOS settings for all buttons.")
             note("P    Pause or resume", "Freezing the particles keeps all readings. Reduce Motion also stops them. In Twin plates, P opens the pair map instead.")
             note("I    Inspect a tube", "Drag a tube to rotate. Double-click to reset. Select a part to learn what it does. After opening the tubes, press S on a recorded pulse to place the sensor.")
-            note("U    Check both meters", "After solving the replay, keep the original brake and test a faster photon rate or a shorter wavelength. An existing pulse is recalled without counting it twice.")
+            note("U    Check both meters", "After solving the replay, keep the original brake and test a faster photon rate or a shorter wavelength. Both tubes start together. The longer flight sets the clock. You can replay either test without adding a pulse.")
             note("E    Energy map", "In Mystery metal, explore the range between opposite readings.")
             note("B    Energy per photon", "In Guided lab, use 1–5 for the photon rate. Zoom to threshold to inspect the energy near the escape cost. This preview leaves your readings intact.")
-            note("F    Trace electron", "Enter or exit a replay without adding a pulse. Move through time with the slider. Press J to compare two passes at one location. In the replay, use D for direction or E for kinetic energy. In Move sensor, G transfers a measured position at full precision.")
+            note("F    Trace electron", "Enter or exit a replay without adding a pulse. Stop at a spot inside the gap. Use the plot or press J to find its other pass. Use D for direction or E for kinetic energy. After solving, Command-R reopens your evidence. In Move sensor, G transfers a measured position at full precision.")
             note("T    Closest approach", "Select the small ruler beside the tube to pause the replay at its closest point to the mesh. The ruler magnifies the final 4% of the gap.")
             note("V    Violet prediction", "Switch between predicting a cutoff and changing the voltage. The draft stays separate until you save it. Scan to make a measurement.")
             note("G    Scan map", "In Receiver, drag or use the arrows to move between measured voltages. Check one pulse across scans. Before the supply test, choose Replay to revisit a reading.")

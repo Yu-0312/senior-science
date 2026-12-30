@@ -88,7 +88,20 @@
   let find = "", type = "", unit = "", paused = false, flat = false;
   let partFind = "",partUnit = "";
   let resume=null;
-  let cleanup;
+  let cleanup,unwrittenView;
+  // Some browsers throttle History writes during rapid view changes.
+  // The selected projection and all controls must stay usable in that case.
+  function rememberView(value){
+    unwrittenView=value;
+    if(location.protocol==="file:")return;
+    const url=new URL(location.href);
+    if(value)url.searchParams.set("view",value);
+    else url.searchParams.delete("view");
+    try{
+      if(url.href!==location.href)history.replaceState(history.state,"",url.href);
+      unwrittenView=undefined;
+    }catch{ /* Keep this tab's pending choice without changing its address. */ }
+  }
   function illustration(parent,id,highlight=false) {
     const img=el("img","catalog-art",parent);
     img.alt="";img.width=640;img.height=320;
@@ -113,7 +126,7 @@
       if(e.metaKey||e.shiftKey||e.ctrlKey||e.altKey||e.button)return;
       if(location.protocol==="file:")return;
       e.preventDefault();
-      history.pushState(null,"",a.href);
+      try{history.pushState(null,"",a.href);}catch{location.assign(a.href);return;}
       route();
     });
     return a;
@@ -712,6 +725,9 @@
     const values = r=>m.y.map((y,i)=>y+" "+r.values[i]).join("  ·  ");
     const labeled = r=>m.x+" "+m.xs[r.i].text+(dual?"  ·  "+m.z+" "+m.zs[r.j].text:"");
     const print = r=>labeled(r)+"  →  "+values(r);
+    // Let speech input use the visible button text, including the sample
+    // number. Supply the axes and units without repeating every value.
+    const units=m.x+(dual?" · "+m.z:"")+" → "+m.y.join(" · ");
     function hold(k){
       if(!s.rows.includes(k))return;
       if(s.reference===k)delete s.reference;
@@ -767,11 +783,18 @@
       msg="";warn=false;paint();
       announce(print(data(k))+(selectRows?" · "+selectionStatus():""));
     }
-    function focus(name) {
+    function focus(name,returnToSetup=false) {
       const target=wrap.querySelector('[data-action="'+name+'"]:not(:disabled)');
       if(!target||target.tabIndex<0)return;
       target.focus({preventScroll:true});
-      if(target.matches(":focus-visible"))target.scrollIntoView({block:"nearest",inline:"nearest"});
+      if(returnToSetup){
+        // Pointer activation need not match :focus-visible. Bring back the
+        // question too, leaving space for the apparatus on tall screens.
+        const intro=adjustments.querySelector(".meter-question")||target;
+        if(intro.getBoundingClientRect().top<0||target.getBoundingClientRect().bottom>innerHeight)
+          intro.scrollIntoView({block:"center"});
+      }
+      if(returnToSetup||target.matches(":focus-visible"))target.scrollIntoView({block:"nearest",inline:"nearest"});
     }
     function announce(text) { live.textContent=text; }
     function selectionStatus(){
@@ -812,25 +835,30 @@
       for(const k of recent){
         const r=data(k),b=button(box,"recall-reading",null,()=>play(k),"recall-"+k);
         const number=s.rows.indexOf(k)+1;
-        b.setAttribute("aria-label","回看"+" #"+number+" · "+print(r));
+        b.setAttribute("aria-description","回看"+" · "+units);
         pressed(b,s.cursor===k);
         el("span","",b,"#"+number);
         el("span","recall-setting",b,names(r));
         el("strong","",b,r.values.join(" · "));
       }
     }
-    function take() {
+    function take(fromDevice) {
       if (!record(s,s.cursor)) return;
+      previousSample=null;
       const r=data(s.cursor);warn=false;
       if(selectRows&&pair) { if(s.pick.length===2)s.pick.shift();s.pick.push(s.cursor); }
       msg=print(r);
       paint();
       if(!teacher&&conflict.hidden)remember(m.id,free?"try":"challenge");
-      focus("axis-x-"+r.i);
-      const controls=bench.querySelector(".controls");
-      if(controls.getBoundingClientRect().height+bench.querySelector(".readings").offsetHeight<innerHeight)
-        controls.scrollIntoView({block:"nearest"});
-      announce(msg+(free?"":" · "+(missingEvidence()||(transfer?"可以預測新情境":"可驗證"))));
+      if(view==="3d")device.afterRead();
+      if(fromDevice!==true){
+        focus("axis-x-"+r.i);
+        const controls=bench.querySelector(".controls");
+        if(controls.getBoundingClientRect().height+bench.querySelector(".readings").offsetHeight<innerHeight)
+          controls.scrollIntoView({block:"nearest"});
+      }
+      const follow=guide&&(s.rows.length===1?guide.first:s.rows.length===2?guide.compare:"");
+      announce(msg+(free?"":" · "+(missingEvidence()||(transfer?"可以預測新情境":"可驗證")))+(follow?" · "+follow:""));
     }
     function verify() {
       const result=grade(m,s);
@@ -884,8 +912,67 @@
         });
       });
     }
-    let chartView=false,stopPlot;
-    cleanup=()=>stopPlot?.();
+    // Keep the controls for the projected device mounted while data,
+    // evidence and hints are redrawn. The canvas owns its pointer capture.
+    const guide=kit.measure.questions.get(m.id);
+    let previousSample=null;
+    function question(){
+      if(!guide)return;
+      const phase=!s.rows.length?"setup":s.rows.length===1?"first":"compare";
+      if(view!=="3d"&&phase==="setup")return;
+      const block=el("div","meter-question",adjustments);
+      block.dataset.phase=phase;block.id="measurement-question";
+      const label=phase==="setup"?"動手觀察":phase==="first"?"下一筆怎麼量":"比較你的證據";
+      el("strong","",block,label);
+      el("p","",block,guide[phase]);
+    }
+    function undoChange(parent){
+      if(!previousSample||s.rows.length)return;
+      const row=el("div","sample-back",parent);
+      const back=button(row,"link",null,()=>{
+        s=previousSample;previousSample=null;warn=false;msg="";
+        paint();focus("axis-v-"+s.v);
+        announce(print(data(s.cursor)));
+      },"recover-variant");
+      el("span","",back,"還原剛才的紀錄");
+      el("span","",back," · "+m.zs[previousSample.v].text);
+    }
+    const hasScene=kit.art.scenes.has(m.id);
+    work.classList.add("measuring");
+    const surface=el("div","meter-face",bench);
+    const out=el("div","readings",surface);
+    const nav=el("div","scene-modes",surface);
+    const three=button(nav,"link","立體器材",()=>switchTo("3d"),"apparatus");
+    const flatView=button(nav,"link","平面示意",()=>switchTo("2d"),"diagram");
+    const chart=button(nav,"link","數據比較",()=>switchTo("chart"),"chart");
+    const pause=button(nav,"link pause","暫停",()=>{paused=!paused;paint();},"pause");
+    const stage=el("div","meter-space",surface);
+    const notice=el("p","meter-offline",surface);
+    const adjustments=el("div","meter-adjustments",bench);
+    notice.hidden=true;notice.setAttribute("role","status");
+    stage.id="measurement-space";three.setAttribute("aria-controls",stage.id);
+    const initial=unwrittenView??new URLSearchParams(location.search).get("view");
+    let view=!hasScene?"chart":initial==="chart"||initial==="2d"?initial:"3d";
+    let device,stopPlot,left=false;
+    nav.hidden=!hasScene;
+    function switchTo(value){
+      if(left||value===view)return;
+      view=value;notice.hidden=true;
+      rememberView(value);
+      lang.href=(ja?"../":"ja/")+"missions.html?view="+value+location.hash;
+      paint();
+    }
+    function fallback(){
+      if(left||view!=="3d")return;
+      switchTo("2d");
+      notice.hidden=false;
+      notice.textContent="立體器材暫時無法載入。已切換到平面示意，原有讀數都保留了。";
+    }
+    const height=window.ResizeObserver&&new ResizeObserver(()=>{
+      surface.style.setProperty("--space-height",surface.offsetHeight+"px");
+    });
+    height?.observe(surface);
+    cleanup=()=>{left=true;height?.disconnect();stopPlot?.();device?.dispose();};
     function paint() {
       stopPlot?.();stopPlot=null;
       kit.art.stop();
@@ -895,7 +982,9 @@
       const oldChart={left:chartScroll?.scrollLeft||0,top:chartScroll?.scrollTop||0};
       const records=bottom.querySelector(".records");
       const scroll={left:records?.scrollLeft||0,top:records?.scrollTop||0};
-      bench.replaceChildren();side.replaceChildren();bottom.replaceChildren();
+      while(surface.lastElementChild!==notice)surface.lastElementChild.remove();
+      adjustments.replaceChildren();adjustments.hidden=!!s.done;
+      out.replaceChildren();side.replaceChildren();bottom.replaceChildren();
       save();
       const proof=s.done?proofRows():null;
       const scenario=transfer && m.scenarios[s.v];
@@ -903,7 +992,7 @@
       work.classList.toggle("field-test",!!ready);
       const cursor=proof&&!proof.includes(s.cursor)?proof[0]:s.cursor;
       const r=data(cursor), measured=s.rows.includes(cursor);
-      const show=free||measured, out=el("div","readings",bench);
+      const show=free||measured;
       m.y.forEach((name,i)=>{
         const meter=el("div","meter",out);
         el("span","muted",meter,name);
@@ -919,18 +1008,18 @@
         el("span","muted",hidden,m.z);
         el("strong","digit",hidden,s.done?m.zs[s.v].text:"?");
       }
-      const hasScene=kit.art.scenes.has(m.id);
-      if (hasScene) {
-        const nav=el("div","scene-modes",bench);
-        const button1=button(nav,"link","物理示意",()=>{chartView=false;paint();},"diagram");
-        const button2=button(nav,"link","數據比較",()=>{chartView=true;paint();},"chart");
-        pressed(button1,!chartView);pressed(button2,chartView);
-        if (!chartView&&show&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
-          button(nav,"link pause",paused?"播放":"暫停",()=>{paused=!paused;paint();},"pause");
-        }
-      }
-      if (hasScene&&!chartView){
-        const display=el("div","display",bench);
+      pressed(three,view==="3d");pressed(flatView,view==="2d");pressed(chart,view==="chart");
+      pause.hidden=!(view==="2d"&&show&&!matchMedia("(prefers-reduced-motion: reduce)").matches);
+      pause.textContent=paused?"播放":"暫停";
+      stage.hidden=view!=="3d";
+      bench.dataset.view=view;
+      if(view==="3d"){
+        if(!device)device=kit.measure.mount({root,stage,tab:three,el,button,m,free,
+          select:choose,read:()=>take(true),announce,fail:fallback});
+        device.update(s,cursor);
+      }else device?.hide();
+      if(view==="2d"){
+        const display=el("div","display",surface);
         if (show) {
           kit.art.show(display,m,r,paused);
           display.setAttribute("role","img");
@@ -947,24 +1036,28 @@
           el("strong","",labels,m.x+"  "+m.xs[r.i].text);
           if(dual)el("strong","",labels,m.z+"  "+m.zs[r.j].text);
         }
-        el("p","caption",bench,show?labeled(r):"選好條件後，按量測觀察結果。");
-      }else {
-        const chart=el("div","plot",bench);
+        el("p","caption",surface,show?labeled(r):"選好條件後，按量測觀察結果。");
+      }else if(view==="chart"){
+        const chart=el("div","plot",surface);
         stopPlot=kit.plot(chart,m,{...s,cursor},free,choose,oldChart);
       }
-      comparison(bench,r,show);
+      comparison(surface,r,show);
       if (!s.done) {
-        const controls=el("div","controls",bench);
+        question();
+        const controls=el("div","controls",adjustments);
         if (blind&&free) dial(controls,m.z,m.zs,s.v,"v",i=>{
           if (s.v===i) return;
+          if(s.rows.length)previousSample=s;
           s=fresh(m,i);s.cursor=r.i;msg="";warn=false;paint();
           announce(values(data(s.cursor)));
         });
+        if(blind&&free)undoChange(controls);
         dial(controls,m.x,m.xs,r.i,"x",i=>choose(i,r.j));
         if (dual) dial(controls,m.z,m.zs,r.j,"z",j=>choose(r.i,j));
         const bar=el("div","record-actions",controls);
         const action=button(bar,"primary fire",measured ? "已量過這組設定" : free?"記下這筆讀數":"量測這組設定",take,"measure");
         action.disabled=measured;
+        if(adjustments.querySelector("#measurement-question"))action.setAttribute("aria-describedby","measurement-question");
         if(measured&&s.cursor!==s.reference){
           const pin=button(bar,"chip","設為基準",()=>{
             hold(s.cursor);focus("unpin");
@@ -983,6 +1076,11 @@
       if(!free&&!s.done&&!ready)el("span","",meter,"至少 "+minimum+" 組");
       const header=el("h2","",side,s.done?"證據成立":ready?scenario.prompt:m.goal);
       header.tabIndex=-1;
+      if(teacher&&guide){
+        const ask=el("aside","meter-ask",side);
+        el("strong","",ask,"課堂提問");
+        el("p","",ask,guide.teacher);
+      }
       const precision=m.kind==="P"&&s.rows.length>=2?"讀數最多顯示四位有效數字，配對以原始值計算。":"";
       if (s.done) {
         el("p","muted",side,scenario?scenario.prompt:m.goal);
@@ -999,7 +1097,7 @@
         }
       } else {
         if(!ready)el("p","muted",side,free ?
-          (blind?"調整已知參數，觀察讀數如何改變。更換樣本會清空練習紀錄，挑戰時將隱藏參數。":
+          (blind?"調整已知參數，觀察讀數如何改變。換樣本後可還原上組紀錄，量新一筆前有效。挑戰時會隱藏參數。":
             "調整刻度，讀數會即時更新。記下幾組結果後試著挑戰，兩邊的紀錄分開保留。") : tips[m.kind]);
         if (free) {
           link(side,"primary proceed","進入挑戰 →",origin+"/challenge");
@@ -1034,7 +1132,7 @@
                 // Keep each target in place as order numbers appear/disappear.
                 el("span","pick-index",b,pos<0?"+":String(pos+1));
                 el("span","",b,names(d)+" → "+d.values[0]);
-                b.setAttribute("aria-label",(pos<0?"選取":String(pos+1))+" · "+print(d));
+                b.setAttribute("aria-description",(pos<0?"選取":"清除選取")+" · "+units);
                 pressed(b,pos>=0);
               }
               if(s.pick.length){
@@ -1080,8 +1178,9 @@
         el("span","",actions,"清除此輪紀錄？");
         button(actions,"chip","取消",()=>{reset=false;paint();focus("reset");},"cancel");
         button(actions,"chip","確定重做",()=>{
+          previousSample=null;
           const n=variants(m);s=fresh(m,n>1?(s.v+1+Math.floor(Math.random()*(n-1)))%n:0);
-          reset=false;hint=false;msg="";warn=false;paint();focus("axis-x-0");
+          reset=false;hint=false;msg="";warn=false;announce("");paint();focus("axis-x-0",true);
         },"confirm");
       } else button(actions,"link",(variants(m)>1&&!free)?"換一題":"重新開始",()=>{reset=true;paint();focus("cancel");},"reset");
       const head=el("div","row",bottom);
@@ -1121,7 +1220,8 @@
           if(!s.done) {
             const pos=s.pick.indexOf(k);
             const b=button(cell,"chip",canPick?(pos>=0?"✓ "+(pos+1):"+"):"↶ "+(s.rows.length-i),()=>play(k),"row-"+k);
-            b.setAttribute("aria-label",(canPick?(pos<0?"選取":String(pos+1)):"回看")+" · "+print(d));pressed(b,active);
+            const action=canPick?(pos<0?"選取":"清除選取"):"回看";
+            b.setAttribute("aria-label",b.textContent+" · "+action+" · "+print(d));pressed(b,active);
           } else cell.textContent=String(s.rows.length-i);
           el("td","",line,m.xs[d.i].text);
           if(dual)el("td","",line,m.zs[d.j].text);
@@ -1131,19 +1231,21 @@
         });
         list.scrollTop=scroll.top;list.scrollLeft=scroll.left;
       }
-      if(previous)focus(previous);
+      if(previous&&document.activeElement?.dataset.action!==previous)focus(previous);
     }
     paint();
   }
   function route() {
     cleanup?.();cleanup=null;kit.art.stop();
+    live.textContent="";
     const [id,part]=location.hash.slice(1).split("/");
     const m=cases.get(id);
     const mode=["challenge","teach"].includes(part)?part:"try";
-    if(!m&&location.protocol!=="file:"&&location.search==="?view=3d"){
-      history.replaceState(null,"",location.pathname+location.hash);
+    const view=unwrittenView??new URLSearchParams(location.search).get("view");
+    if(!m&&location.protocol!=="file:"&&/^\?view=(3d|2d|chart)$/.test(location.search)){
+      rememberView("");
     }
-    lang.href=(ja?"../":"ja/")+"missions.html"+(m&&new URLSearchParams(location.search).get("view")==="3d"?"?view=3d":"")+(m||id==="measurements"||id==="parts"||id==="field"?location.hash:"#list");
+    lang.href=(ja?"../":"ja/")+"missions.html"+(m&&["3d","2d","chart"].includes(view)?"?view="+view:"")+(m||id==="measurements"||id==="parts"||id==="field"?location.hash:"#list");
     // Use the concise target language already in each localized header.
     // Keep the script name in the tooltip instead of wrapping the brand.
     lang.title=ja?"\u7e41\u9ad4\u4e2d\u6587":"\u65e5\u672c\u8a9e";

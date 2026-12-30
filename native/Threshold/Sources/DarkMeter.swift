@@ -119,15 +119,16 @@ struct DarkMeter {
     }
 
     @discardableResult mutating func identifyChange(_ change: Change) -> Bool {
-        guard turnStep == .decide, let comparing else { return false }
+        guard !isSeekingPass, turnStep == .decide, let comparing else { return false }
         guard change == .direction else { reconsider=true; return false }
         evidence=comparing
+        passAnchor=nil
         reconsider=false
         return true
     }
 
     @discardableResult mutating func extendStudy() -> Bool {
-        guard turnStep == .found else { return false }
+        guard !isSeekingPass, turnStep == .found else { return false }
         exploring=true
         inspect(at:nil)
         return true
@@ -142,27 +143,136 @@ struct DarkMeter {
     }
 
     private(set) var scrub: Int?
+
+    // Only a deliberate stop in the recorded opening flight can hold a
+    // location. Keep this separate from the live cursor and the final receipt.
+    private(set) var passAnchor: Int?
+    private struct TraceStart {
+        let scrub: Int?
+        let comparing: Passes?
+        let reconsider: Bool
+    }
+    private var traceStart: TraceStart?
+    var isSeekingPass: Bool { traceStart != nil }
+    private var canMatchPass: Bool {
+        opened && !exploring && prediction == nil && evidence == nil &&
+            dial == Setting() && current != nil
+    }
+
+    private static func isInterior(_ frame: Int) -> Bool {
+        (1...99).contains(frame) && frame != 50
+    }
+    private var openingFlight: Flight {
+        Flight(energy: Self.beam(.sodium, .blue).maximumEnergy, barrier: Setting().volts)
+    }
+
+    /// Discrete input is a stop. Continuous input is provisional until
+    /// finishTrace, including any intermediate SwiftUI slider callbacks.
     mutating func inspect(at percent: Int?) {
         guard opened else { return }
-        let next = percent.map { min(100, max(0, $0)) }
-        if next != scrub {
+        guard let percent else {
+            traceStart=nil
+            scrub=nil
+            passAnchor=nil
+            comparing=nil
+            reconsider=false
+            return
+        }
+        if isSeekingPass {
+            previewTrace(at:percent)
+            return
+        }
+        let next=min(100,max(0,percent))
+        if next != scrub { reconsider=false }
+        scrub=next
+        guard canMatchPass else {
+            passAnchor=nil
+            comparing=nil
+            return
+        }
+        // Moving between the two already compared instants is reversible.
+        if let pair=comparing, next==pair.out || next==pair.back { return }
+        comparing=nil
+        guard Self.isInterior(next) else { return }
+        if let first=passAnchor {
+            comparing=Passes(source:emitter,flight:openingFlight,first:first,second:next)
+        } else {
+            passAnchor=next
+        }
+    }
+
+    /// Crossing a matching point during a drag never advances the lesson.
+    /// A cancelled drag even restores a pending correction to the learner.
+    mutating func previewTrace(at percent: Int) {
+        guard opened else { return }
+        if traceStart == nil {
+            traceStart=TraceStart(scrub:scrub,comparing:comparing,reconsider:reconsider)
             comparing=nil
             reconsider=false
         }
-        scrub=next
+        scrub=min(100,max(0,percent))
     }
 
-    /// Read the current frame at activation time. A keyboard shortcut can
-    /// outlive the particular frame that supplied its visible button label.
-    mutating func swapPass() -> String? {
-        guard opened, let step = scrub, Self.outcome(.sodium, at: dial) == .returned else { return nil }
-        let flight = Flight(energy: Self.beam(.sodium, .blue).maximumEnergy, barrier: dial.volts)
-        let next = flight.otherPass(at: step) ?? 25
-        let matching = dial == Setting() && current != nil && turnStep != nil && evidence == nil
-        inspect(at: next)
-        if matching {
-            comparing = Passes(source:emitter,flight:flight,first:step,second:next)
+    mutating func finishTrace(at percent: Int? = nil) {
+        guard isSeekingPass else { return }
+        let end=percent ?? scrub
+        cancelTrace()
+        inspect(at:end)
+    }
+
+    mutating func cancelTrace() {
+        guard let start=traceStart else { return }
+        scrub=start.scrub
+        comparing=start.comparing
+        reconsider=start.reconsider
+        traceStart=nil
+    }
+
+    /// A run of arrow-key steps can cross a turn or an old pairing. Never
+    /// move the held location to a nearby frame as a side effect of stepping.
+    var canHoldPassHere: Bool {
+        guard canMatchPass, !isSeekingPass, comparing == nil, let scrub else { return false }
+        return Self.isInterior(scrub) && scrub != passAnchor
+    }
+    @discardableResult mutating func holdPassHere() -> Bool {
+        guard canHoldPassHere else { return false }
+        passAnchor=scrub
+        reconsider=false
+        return true
+    }
+
+    /// The plate and the turning point cannot form a pair inside the gap.
+    /// In the lesson, J and Return move back inside rather than shuttling
+    /// between the two plate events. Free replay retains both endpoints.
+    var passJumpTitle: String {
+        guard let step=scrub else { return "Catch the electron" }
+        if turnStep != nil && dial == Setting() && !Self.isInterior(step) {
+            return passAnchor != nil || evidence != nil ? "Return to spot" : "Move inside"
         }
+        if canHoldPassHere { return "Compare here" }
+        return step == 50 ? "Before turn" : "Other pass"
+    }
+    mutating func replayJump() -> String? {
+        guard !isSeekingPass, let step=scrub else { return nil }
+        if turnStep != nil, dial == Setting(), !Self.isInterior(step) {
+            let next=passAnchor ?? evidence?.out ?? 25
+            inspect(at:next)
+            return "\(next) percent. " + openingFlight.annotation(next)
+        }
+        return swapPass()
+    }
+
+    /// Use the current frame at activation time. If the student moved away
+    /// from the held point, Compare here explicitly requests a new location.
+    mutating func swapPass() -> String? {
+        guard opened, !isSeekingPass, let step=scrub,
+              Self.outcome(.sodium, at:dial) == .returned else { return nil }
+        let flight=Flight(energy: Self.beam(.sodium,.blue).maximumEnergy,barrier:dial.volts)
+        let next=flight.otherPass(at:step) ?? 25
+        if canMatchPass && comparing == nil && Self.isInterior(step) { passAnchor=step }
+        inspect(at:next)
+        // A jump from the turn itself is a repositioning, not a second stop.
+        if !Self.isInterior(step) { comparing=nil }
         return "\(next) percent. " + flight.annotation(next)
     }
 
@@ -190,6 +300,100 @@ struct DarkMeter {
     func lampControl(_ lamp:Lamp) -> Observation? {
         shots.first { $0.setting == Setting(lamp:lamp,ticks:80) }
     }
+    /// A shared clock for the two plates under one recorded pulse. A
+    /// percentage of each tube's own flight would make the slower electron
+    /// look farther ahead. The longer nonzero flight sets the common scale.
+    struct LampPlayback {
+        struct Sample {
+            let progress: Double       // local flight fraction for rendering
+            let position: Double?      // fraction of gap
+            let kinetic: Double?       // eV, retained at arrival
+            let arrived: Bool
+            let summary: String
+
+            fileprivate init(_ tube: Tube, time: Double) {
+                guard let flight=tube.flight else {
+                    progress=0
+                    position=nil
+                    kinetic=nil
+                    arrived=false
+                    summary="No electron escaped"
+                    return
+                }
+                let p=min(1,time/flight.end)
+                progress=p
+                position=flight.position(p)
+                kinetic=flight.kineticEnergy(p)
+                arrived=tube.active && time >= flight.end
+                summary=flight.annotation(progress:p)
+            }
+        }
+
+        let percent: Int
+        let duration: Double
+        let time: Double
+        private let a: Sample
+        private let b: Sample
+        private let clockDescription: String
+
+        fileprivate init?(a: Tube, b: Tube, percent: Int) {
+            let first=a.flight?.end ?? 0, second=b.flight?.end ?? 0
+            let end=max(first,second)
+            guard end > 0 else { return nil }
+            let tick=min(100,max(0,percent)), elapsed=end*(Double(tick)/100)
+            self.percent=tick
+            duration=end
+            time=elapsed
+            self.a=Sample(a,time:elapsed)
+            self.b=Sample(b,time:elapsed)
+            clockDescription=first > 0 && second > 0 ? "of the longer flight" : "of the flight"
+        }
+
+        subscript(_ channel: Channel) -> Sample { channel == .a ? a : b }
+        var clockLabel: String { "Time \(percent)%" }
+        var accessibilityValue: String {
+            "\(percent) percent " + clockDescription + ". Tube A. " + a.summary + ". Tube B. " + b.summary + "."
+        }
+    }
+
+    func lampPlayback(_ lamp: Lamp, at percent: Int) -> LampPlayback? {
+        guard opened, let row=lampControl(lamp) else { return nil }
+        func tube(_ c: Channel) -> Tube {
+            Tube(channel:c,setting:row.setting,metal:metal(c),measured:row.hit(c),preview:false)
+        }
+        return LampPlayback(a:tube(.a),b:tube(.b),percent:percent)
+    }
+
+    /// A one-frame timing observation from the model. The meters themselves
+    /// retain only the final yes/no outcomes, never these flight times.
+    struct ArrivalNote: Equatable {
+        let percent: Int
+        let first: Channel
+        let other: Channel
+        let distance: String
+        var observation: String {
+            "At \(percent)% of the longer flight, \(first.rawValue) had arrived. \(other.rawValue) was \(distance) across the gap."
+        }
+        var finding: String { "Model · 260 nm at 0.80 V. " + observation }
+    }
+    private(set) var arrivalNote: ArrivalNote?
+
+    func singleArrival(at percent: Int) -> ArrivalNote? {
+        guard evidence != nil,checkedBoth,(0...100).contains(percent),
+              let frame=lampPlayback(.ultraviolet,at:percent),
+              frame[.a].arrived != frame[.b].arrived else { return nil }
+        let first: Channel=frame[.a].arrived ? .a : .b
+        let other: Channel=first == .a ? .b : .a
+        guard let x=frame[other].position else { return nil }
+        return ArrivalNote(percent:percent,first:first,other:other,distance:Flight.positionText(x))
+    }
+
+    @discardableResult mutating func pinArrival(at percent: Int) -> Bool {
+        guard let note=singleArrival(at:percent) else { return false }
+        arrivalNote=note
+        return true
+    }
+
     var checkedBoth: Bool {
         guard opened,let uv=lampControl(.ultraviolet) else { return false }
         return uv.a && uv.b
@@ -397,6 +601,8 @@ struct DarkMeter {
         guard stage != .explain else { return }
         let tick = max(0, min(80, value))
         if dial.ticks != tick {
+            cancelTrace()
+            passAnchor=nil
             comparing=nil
             reconsider=false
         }
@@ -435,6 +641,7 @@ struct DarkMeter {
             lines.append("Model · " + inference)
             if let evidence { lines.append(evidence.finding) }
             if let lampFinding { lines.append(lampFinding) }
+            if let arrivalNote { lines.append(arrivalNote.finding) }
             lines.append("A · \(metal(.a)!.rawValue)    B · \(metal(.b)!.rawValue)")
             lines.append("Stopping potential at 460 nm · " + interval)
         }
@@ -502,11 +709,14 @@ struct Flight {
         return String(format:"%.2f%%",fraction * 100)
     }
     func annotation(_ percent: Int) -> String {
+        annotation(progress: Double(min(100,max(0,percent))) / 100)
+    }
+    func annotation(progress: Double) -> String {
         guard energy > 0 else { return "No electron released" }
-        let step = min(100, max(0, percent)), t = Double(step) / 100
+        let t=min(1,max(0,progress))
         let turns = energy <= barrier
-        let direction = !turns ? (step == 100 ? "Arrived" : "Out")
-            : (step < 50 ? "Out" : step == 50 ? "Turn" : step == 100 ? "Back at plate" : "Back")
+        let direction = !turns ? (t == 1 ? "Arrived" : "Out")
+            : (t < 0.5 ? "Out" : t == 0.5 ? "Turn" : t == 1 ? "Back at plate" : "Back")
         return direction + " · " + Self.positionText(position(t)) + " of gap · " +
             Self.energyText(kineticEnergy(t)) + " kinetic"
     }

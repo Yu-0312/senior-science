@@ -144,7 +144,19 @@
   <img src="docs/images/parts-light.webp" alt="單擺的立體器材、部位標示與觀察提示" width="100%">
 </picture>
 
-[量測任務](https://senior-science.vercel.app/missions.html#measurements)可從同一題切換。先在自由探索調整設定，切換數據比較對照結果，再用新的一組量測證明結論。圖中運動速度、比例與顏色為教學示意，數值以讀數欄為準。
+### 用器材取得證據
+
+[量測任務](https://senior-science.vercel.app/missions.html#measurements)的 226 題都能在立體器材、平面示意和數據比較之間切換。三個畫面共用目前的設定與量測紀錄。圖中運動速度、比例與顏色為教學示意，計算時請用讀數欄的數值。
+
+| [自由落體 · 自由探索](https://senior-science.vercel.app/missions.html?view=3d#freefall/try) | [兩支音叉 · 課堂演示](https://senior-science.vercel.app/missions.html?view=3d#beats/teach) |
+| --- | --- |
+| [![在真空管調整落距、放球和讀秒](docs/images/meter-freefall.webp)](docs/images/meter-freefall.webp) | [![調整音叉、量拍頻與回看波形](docs/images/meter-beats.webp)](docs/images/meter-beats.webp) |
+
+* **自由探索**　拖動菱形標示，觀察讀數如何變化。按金色標示記錄這次測量，設為基準後，換一個條件觀察差值。也可以用下方的按鈕逐格調整。
+* **任務挑戰**　先決定要量哪一筆，操作器材後才能看到讀數。同一設定可以重播、倒帶或停在中間觀察，不會多算一筆。探索與挑戰的進度各自保存。
+* **課堂演示**　量到可比較的證據時，老師會看到這題專屬的追問。演示不寫入學生紀錄。若要直接跳到某個實作步驟，請切換到「示範節點」。
+
+拖背景轉動器材，雙指可以縮放。從「視角」可切換正視、側視、俯視，或按「斜視」回到原位。標示太密時可以暫時隱藏。遇到側看重疊的刻度，拖動時會暫時展開刻度。
 
 | 玩法 | 例子 | 過關依據 |
 | --- | --- | --- |
@@ -158,17 +170,18 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-### Threshold 11
+### Threshold 12
 
 [Mac 版原始碼與操作指南](native/Threshold/) 可在 Xcode 開啟。先進入 **Dark meter**，試著回答一個問題。兩支管的電表都指零，能斷定兩邊都沒有電子逸出嗎？
 
 1. 保持 460 nm、1×，關閉反向電壓再量一次。用這兩筆證據選管，找出有電子逸出的一側。
-2. 解封後回到原本的 0.80 V 紀錄。按 **F** 停住電子，再按 **J** 切到同一位置的另一個時刻。比較兩個箭頭和動能，選出改變的量。重播不會增加脈衝。
-3. 選 **My evidence** 匯出證據。想檢驗另一支電表是否故障，可按 **U**，保持反向電壓不變，分別試試五倍藍光和 260 nm 紫外光。
+2. 解封後回到原本的 0.80 V 紀錄。拖動電子或時間圖，放開後會留下第一個停點。越過轉折，再找一次相同位置，也可用 **F** 進入回放，按 **J** 對照另一個時刻。比較兩次的箭頭和動能，選出改變的量。
+3. 選 **My evidence** 即可複製報告圖和文字紀錄。延伸實驗時也可以用 **⌘R** 再次開啟報告。
+4. 按 **U** 檢驗另一支電表。固定反向電壓，先試五倍藍光，再試 260 nm 紫外光。兩個電表都有訊號，就代表兩顆電子同時到達嗎？倒轉共用時鐘，在只有一顆電子到達的時刻按 **Pin frame**。這筆模型觀察會和電表的實測結果分開列在報告裡。
 
-| 用兩次讀數解釋零訊號 | 只換波長，測試另一支電表 |
+| 用兩次讀數解釋零訊號 | 比較兩顆電子到達的先後 |
 | --- | --- |
-| [![兩次讀數與模型證據](docs/images/threshold-evidence.webp)](docs/images/threshold-evidence.webp) | [![紫外光讓兩個電表都有訊號](docs/images/threshold-lamp.webp)](docs/images/threshold-lamp.webp) |
+| [![兩次讀數與模型證據](docs/images/threshold-evidence.webp)](docs/images/threshold-evidence.webp) | [![兩個電表最終都有訊號，時鐘停在 63% 時只有第一管的電子先到](docs/images/threshold-lamp.webp)](docs/images/threshold-lamp.webp) |
 
 想繼續量測可選 **Find the stopping voltage**。移動固定感測器，觀察同一個電子通過一次、兩次或在感測器處折返。按 **G** 把探頭移到目前重播的電子位置。以相鄰的實測讀數夾出截止電壓，預測把光子率提高五倍的結果。預覽與實測分開記錄。
 

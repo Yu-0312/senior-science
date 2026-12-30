@@ -1,4 +1,4 @@
-# Threshold 11
+# Threshold 12
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -11,12 +11,12 @@ Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and 
 ## Try a short experiment
 
 1. In **Dark meter**, the opening pulse has already been recorded. Keep blue at 1×. Drag either brass slider all the way left to set both brakes to 0 V. Press Return to pulse both tubes. Once you have both readings, slide the handle back and forth to replay them. You can also use **1** and **2**. Which meter saw an electron only after you removed the brake? If you try 5× first, measure it with and without the brake. Then return to 1× at zero volts.
-2. Choose the tube that released electrons. The sleeves open on the original pulse. Grab the glow, drag on the plot, or press **F**. The meter shows the recorded outcome and the model shows what is happening inside. Pause between the plate and the turn. Use **J** to catch the electron at the same spot on its other pass. What changed? Compare the arrows and both kinetic energies, then choose a finding.
-3. Open **My evidence**. The graph marks your two instants, and the table shows which meter lit up at zero volts. Explain how both meters could go dark for different reasons. This completes the short investigation. **Copy** puts an image and your full text log on the clipboard.
+2. Choose the tube that released electrons. The sleeves open on the original pulse. Grab the glow, drag on the plot, or press **F**. The meter shows the recorded outcome and the model shows what is happening inside. Release between the plate and the turn. The plot holds this first frame. Drag across the turn on the time plot and release at the same distance, or use **J** to find the other pass. For example, try holding 28% and looking again at 72%. What changed? Compare the arrows and both kinetic energies, then choose a finding.
+3. Open **My evidence**. The graph marks your two instants, and the table shows which meter lit up at zero volts. Explain how both meters could go dark for different reasons. This completes the short investigation. **Copy** puts an image and your full text log on the clipboard. Use **Command-R** to reopen the report during the extended investigation.
 
 ## Test the explanation
 
-- **Faulty meter?** keeps the brake at 0.80 V. Compare 5× blue with the original blue pulse. Then test 260 nm light at the original photon rate. Does the quiet meter ever respond? If you already recorded the pulse, **U** recalls it. The voltage search still uses only 1× blue.
+- **Faulty meter?** keeps the brake at 0.80 V. Compare 5× blue with the original blue pulse. Then test 260 nm light at the original photon rate. Does the quiet meter ever respond? If you already recorded the pulse, **U** recalls it. Pull the time slider back to halfway. Both tubes start together, and 100% marks the end of the longer flight. The meter keeps the recorded outcome while the model shows the moving electron. Can you catch a moment when just one has arrived? Use **Pin frame** to save that model observation with your evidence. The voltage search still uses only 1× blue.
 - **Sensor** opens the measured tube. From a traced frame use **G** to put the probe at that exact position. Try the next graduation, or choose **At turn** to test the difference between touching the plane once and crossing it twice.
 
 ## Measure the cutoff and build a receiver
@@ -48,7 +48,7 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | 1, 2 | In Explain, replay the original blue pulse or the same lamp without the brake |
 | B, then 1 through 5 | Open the photon budget in Guided lab and change the photon rate |
 | F | Trace an electron, preview an unmeasured flight or exit the replay |
-| J | Switch between the two passes at one position, or rewind from the turn |
+| J | Compare the two passes at this spot. From the turn or a plate, return to the held spot or move inside |
 | D or E | In the replay decision, choose direction or kinetic energy |
 | U | After solving the replay, check the two meters or revisit the result |
 | T | Show the closest approach on a near-threshold flight |
@@ -63,6 +63,7 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | I, S | Inspect a tube or jump to the sensor on a measured pulse |
 | L, R | Listen to the sensor, replay silently or stop an active replay |
 | K | Compare flights, or compare two pulses with the sensor fixed in place |
+| Command-R | Reopen the evidence after solving the replay |
 | Shift-Command-C | Copy the field report from its preview |
 | E | Open the energy map after opposite readings in Mystery metal |
 | M | Select a midpoint when offered |

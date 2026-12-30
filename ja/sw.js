@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261230-1944";
+const BUILD = "20261230-2024";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -173,6 +173,10 @@ const SUBAPP_VERSIONED = [
   "js/missions/mech-solids.js", "js/missions/wave-solids.js", "js/missions/em-solids.js",
   "js/missions/spatial.js", "js/missions/volume.js", "js/missions/hardware.js", "js/missions/focus-solids.js",
   "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
+  "css/measure.css", "js/missions/measure.js", "js/missions/measure-questions.js", "js/missions/measure-space.js",
+  "js/missions/measure-mech-kit.js", "js/missions/measure-mech-1.js", "js/missions/measure-mech-2.js", "js/missions/measure-mech-3.js",
+  "js/missions/measure-wave-kit.js", "js/missions/measure-wave-1.js", "js/missions/measure-wave-2.js", "js/missions/measure-wave-3.js",
+  "js/missions/measure-em-kit.js", "js/missions/measure-em-1.js", "js/missions/measure-em-2.js", "js/missions/measure-em-3.js",
   "js/missions/scene.js", "js/missions/mech-scene.js", "js/missions/wave-scene.js", "js/missions/em-scene.js",
   "css/missions.css", "js/missions/engine.js", "js/missions/catalog.js",
   "css/field.css", "js/missions/field.js", "js/missions/field-view.js", "js/missions/field-shelf.js",

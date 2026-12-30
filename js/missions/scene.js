@@ -89,7 +89,7 @@
     }
   }
   function render(svg,m,r,t){
-    paint(svg,()=>scenes.get(m.id)({x:r.x,z:r.z,y:r.ys[0],w:r.ys[1],i:r.i,j:r.j,t}));
+    paint(svg,()=>scenes.get(m.id)({x:r.x,z:r.z,y:r.ys[0],w:r.ys[1],i:r.i,j:r.j,t,xs:m.xs}));
   }
   let phase=0.37, activeID;
   const stop=()=>{cancelAnimationFrame(frame);frame=0;};

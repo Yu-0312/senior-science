@@ -1,0 +1,150 @@
+/* Each choice changes the view of one experiment. Keep the shared
+   controls in reach without placing buttons over the instrument. */
+.measuring .bench{display:contents}
+.measuring :is(.meter-face,.meter-adjustments){
+  border:1px solid var(--edge);background:var(--card);border-radius:19px;
+  min-width:0;padding:clamp(14px,1.5vw,21px)
+}
+.measuring .meter-face{padding:12px;container-type:inline-size}
+.measuring .readings{
+  padding:2px 9px 12px;border-bottom:1px solid var(--edge);
+  font-variant-numeric:tabular-nums
+}
+.measuring .meter+.meter{padding-inline-start:14px;border-inline-start:1px solid var(--edge)}
+.measuring .digit{letter-spacing:-.02em;line-height:1.18;margin-top:4px}
+.measuring .scene-modes{margin:9px 0;gap:4px}
+.mission .measuring .scene-modes .link{font-weight:550;min-height:41px;padding:6px 13px;line-height:1.3}
+.mission .measuring .scene-modes button[aria-pressed=true]{text-decoration:none;background:var(--sea);color:var(--bg);box-shadow:none}
+.measuring .meter-face .display{margin-top:0}
+.measuring .reference-reading{margin-bottom:0}
+.measuring .meter-offline{border-inline-start:3px solid var(--hot);padding:3px 10px;margin-bottom:10px}
+.meter-space .volume{position:relative;top:auto;border:0;border-radius:12px;background:transparent}
+.meter-space .volume .viewport{aspect-ratio:1.74;border-radius:12px}
+.meter-space .volume-top h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.meter-space .volume-top{justify-content:flex-end;padding:0 0 8px}
+.meter-space .volume .camera-tools{gap:5px}
+.meter-space .volume .camera-tools .chip{padding:.32em .8em;font-size:.88rem}
+.meter-space .volume .cameras{padding:10px 0 2px}
+.meter-space .volume-notes{
+  display:grid;align-items:center;min-height:2.7rem;padding:7px 1px;
+  border-bottom:1px solid var(--edge)
+}
+.meter-space .volume-notes>*{grid-area:1/1}
+.meter-space .volume-notes .camera-feedback{margin:0;padding:0;line-height:1.5}
+.meter-space .volume-instruction{padding:0;font-size:.86rem;color:var(--dim)}
+.meter-space .volume-notes:has(.camera-feedback:not(:empty),.model-reading:not(:empty)) .volume-instruction,
+.meter-space .volume-notes:has(.model-reading:not(:empty)) .camera-feedback{visibility:hidden}
+.meter-space .model-reading{color:var(--sea);font-weight:650;font-size:.94rem;font-variant-numeric:tabular-nums}
+.meter-space .marks .instrument-mark[data-tool=read]:enabled{
+  background:#ffcf80;color:#34240b;border-color:#ffdeac;font-weight:700;
+  box-shadow:0 2px 7px #02142ca6,inset 0 0 0 1px #93590833
+}
+.meter-space .marks .instrument-mark[data-tool=read]::after{
+  color:#ffcc7c;background:#ffcc7c;border:2px solid #251707;box-shadow:0 0 0 1px #ffce81
+}
+.meter-space .marks .instrument-mark[data-tool=read]::before{color:#ffcc7c;opacity:1}
+.meter-space .marks .instrument-mark[data-tool=read]:enabled:hover{background:#ffe7bb}
+.meter-space .marks .instrument-mark:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.meter-space .marks .instrument-mark:enabled{min-height:40px}
+.meter-footer{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;padding:7px 1px 0}
+.meter-label{font-size:.93rem;font-weight:600;font-variant-numeric:tabular-nums}
+.meter-player{display:flex;align-items:center;gap:8px;flex:1 0 min(100%,230px);max-width:310px}
+.meter-player .chip{flex-shrink:0;min-height:42px}
+.meter-player input[type=range]{
+  flex:1;min-width:32px;height:44px;margin:0;padding:0;cursor:pointer;touch-action:pan-y;
+  accent-color:var(--sea);border:0;background:transparent
+}
+.meter-player output{font-size:.86rem;color:var(--dim);text-align:end;min-width:5ch;font-variant-numeric:tabular-nums}
+.measuring [hidden]{display:none!important}
+@media(min-width:761px){
+  .mission .measuring .meter-face{grid-column:1;grid-row:1/3}
+  .mission .measuring{grid-template-rows:auto 1fr}
+  .mission .measuring :is(.meter-adjustments,.side){grid-column:2}
+  .mission .measuring .side{grid-row:2}
+  .mission .measuring:has(.meter-adjustments[hidden]) .side{grid-row:1/3}
+  .mission .measuring:has(.meter-adjustments[hidden]){grid-template-rows:auto}
+  .measuring .controls{gap:16px}
+}
+@media(min-width:761px) and (min-height:710px){
+  .mission .measuring .meter-face{position:sticky;top:min(10px,calc(100svh - var(--space-height,100svh) - 12px))}
+}
+@media(max-width:760px){
+  .mission .measuring{grid-template-columns:minmax(0,1fr);gap:11px}
+  .measuring :is(.meter-face,.meter-adjustments){border-radius:14px}
+  .measuring .meter-face{padding:10px}
+  .measuring .readings{padding:0 3px 8px;gap:9px}
+  .measuring .meter+.meter{padding-inline-start:9px}
+  .measuring .meter-face:has(.meter-space:not([hidden]))+.meter-adjustments{padding:13px}
+  .meter-player{max-width:none}
+}
+@container(max-width:489px){
+  .meter-space .volume .viewport{aspect-ratio:1.36}
+  .meter-space .volume-top{justify-content:space-between}
+  .meter-space .volume .camera-tools .chip{min-height:38px;font-size:.85rem;padding:.32em .7em}
+  .meter-space .volume-notes{line-height:1.42}
+  .meter-space .volume-instruction{font-size:.83rem}
+  .meter-space .volume-top h2{position:static;clip-path:none;overflow:visible;height:auto;width:auto;font-size:.93rem}
+  .mission .measuring .scene-modes .link{flex:1;padding:5px 4px;font-size:.88rem;min-height:42px}
+  .mission .measuring .scene-modes .link.pause{flex:none}
+}
+@container(max-width:335px){
+  .meter-space .volume .viewport{aspect-ratio:1.15}
+  .mission .measuring .scene-modes .link{padding:5px 2px;font-size:.83rem}
+  .measuring .meter-face .meter .digit{font-size:1.24rem}
+  .meter-space .volume-top h2{font-size:.87rem}
+  .measuring .readings{line-height:1.28}
+}
+@media(forced-colors:active){
+  .meter-space .marks .instrument-mark[data-tool=read]:enabled{border-width:3px}
+  .mission .measuring .scene-modes button[aria-pressed=true]{text-decoration:underline}
+}
+
+
+/* Prompts follow the available evidence, not an assumed solution path. */
+.measuring .meter-question,.measuring .meter-ask{line-height:1.55;text-wrap:pretty}
+.measuring .meter-question{
+  margin-bottom:15px;padding-bottom:13px;border-bottom:1px solid var(--edge);
+  color:var(--ink);font-size:1.03rem
+}
+.measuring .meter-ask{padding:12px 15px;background:color-mix(in srgb,var(--hot) 8%,var(--card));border-radius:12px;border-inline-start:4px solid var(--hot)}
+.measuring :is(.meter-question,.meter-ask) strong{
+  display:block;font-size:.87rem;font-weight:700;letter-spacing:.035em;margin-bottom:4px;
+  color:var(--sea)
+}
+.measuring .meter-ask strong{color:var(--hot)}
+.measuring .sample-back{margin:-8px 0 -4px}
+.measuring .sample-back .link{min-height:42px;flex-wrap:wrap;gap:4px;font-size:.9rem}
+.measuring .meter-space .meter-dock{display:none}
+.measuring .meter-face [data-tool=read].instrument-mark:enabled{border-radius:9px}
+@media(max-width:760px){
+  .measuring .meter-question{font-size:1rem;margin-bottom:12px;padding-bottom:10px}
+}
+
+
+.meter-space .grip-guide path.stepped{stroke-dasharray:none;stroke:#d2fff1;stroke-width:2}
+.meter-space .grip-stops rect{fill:#0c282e;stroke:#cdfff4;stroke-width:1.7}
+.meter-space .grip-guide circle{fill:#ffcd77;stroke:#5b3306;stroke-width:2;r:8px}
+
+/* The three views and both camera tools fit on a single line on a phone.
+   At larger text scales leave the camera row below the mode selector. */
+@container(min-width:17.3rem){
+  .meter-space .volume{overflow:visible}
+  .meter-space .volume-top{position:absolute;top:calc(-9px - max(44px,2.75rem));right:0;padding:0;height:max(44px,2.75rem)}
+  .meter-space .volume-top h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .meter-space .volume-top .camera-tools{gap:4px;flex-wrap:nowrap}
+  .meter-space .volume .volume-top .camera-tools .chip{
+    box-sizing:border-box;min-height:max(44px,2.75rem);width:clamp(2.85rem,15.8cqi,3.5rem);padding:0;font-size:.83rem
+  }
+  .mission .measuring .bench[data-view="3d"] .scene-modes{
+    margin-right:calc(clamp(5.7rem,31.6cqi,7rem) + 10px);gap:1px
+  }
+  .mission .measuring .bench[data-view="3d"] .scene-modes .link{
+    flex:1 0 auto;padding:4px 1px;min-height:max(44px,2.75rem);font-size:clamp(.8rem,4cqi,.88rem)
+  }
+}
+
+@container(min-width:28rem){
+  .mission .measuring .bench[data-view="3d"] .scene-modes{gap:4px}
+  .mission .measuring .bench[data-view="3d"] .scene-modes .link{flex:0 1 auto;padding:6px .8rem;font-size:.9rem}
+}
+:lang(ja):is(.meter-space .marks .instrument-mark,.measuring .record-actions .fire){text-wrap:balance;line-break:strict}

@@ -1,0 +1,185 @@
+/* A physical measurement and its two projections share the same cursor.
+   Previewing a rail is transient. Only the host may record a reading. */
+(function(kit){
+  "use strict";
+  const B=kit.spatial;
+  const M=kit.measure;
+  // Five stage buttons share a narrow lower rail. Keep the full action in
+  // the accessible name and the title even when the scenery is named alone.
+  const compact=new Map([
+    ["吊起月亮","月亮"],["吊起城堡","城堡"],["吊起森林","森林"],["吊起雲朵","雲朵"],["吊起海浪","海浪"],
+    ["向下收繩","下拉"],["調整試驗車配重","配重"],["調節緩衝閥時長","緩衝時間"],["啟動等減速臺","啟動減速臺"]
+  ]);
+  M.mount=function({root,stage,tab,el,button,m,free,select,read,announce,fail}){
+    const d=M.device(m),files=M.source(m.id),id="measure-"+m.id;
+    const still=matchMedia("(prefers-reduced-motion: reduce)");
+    const dock=el("div","meter-dock",stage);
+    const lower=el("div","meter-footer",stage);
+    const current=el("p","meter-label",lower);
+    const motion=el("div","meter-player",lower);
+    const play=button(motion,"chip","重播",togglePlay,"meter-play");
+    const scrub=el("input","",motion);
+    Object.assign(scrub,{type:"range",min:0,max:100,step:1,value:100});
+    scrub.setAttribute("aria-label","觀察進度");
+    const stamp=el("output","",motion,"100%");
+    stamp.setAttribute("aria-live","off");
+    let task=null,cursor=0,open=false,disposed=false,t=1,playing=false,af=0,dragging=false;
+    const model=B.mount({
+      root,work:stage,bench:dock,bar:null,el,button,
+      spec:{id,title:m.title,volume:true},grab,interact,
+      custom:{
+        tab,keepCamera:true,readoutPriority:true,module:files.module,
+        layoutKey:state=>JSON.stringify(state.base),
+        load(path){
+          // The parts kit defines shared physical primitives, not a model.
+          return path===files.module?B.load(files.kit).then(()=>B.load(path)):B.load(path);
+        },
+        compact,marker:(i,part)=>part.label,
+        decorate(node,i,part){
+          const key=part.key;
+          node.dataset.key=key||"";
+          if(!key)return;
+          if(key==="read"){
+            node.dataset.tool="read";
+            const action=task?.rows.includes(cursor)?"重播":"量測";
+            const name=node.dataset.short?node.textContent+" · "+part.label:part.label;
+            node.setAttribute("aria-label",name+" · "+action);
+            node.title=part.label+" · "+action;
+          }else{
+            delete node.dataset.tool;
+            if(!node.dataset.short)node.setAttribute("aria-label",part.label);
+          }
+        },
+        moving:()=>playing,
+        visibility(value){open=value;},
+        failure(){
+          if(!disposed&&open)fail();
+        }
+      }
+    });
+    const top=model.panel.querySelector(".camera-tools");
+    top.querySelector('[data-action="volume-close"]').hidden=true;
+    const angles=button(top,"chip","視角",showTools,"meter-angles");
+    angles.setAttribute("aria-expanded","false");
+    angles.setAttribute("aria-controls",model.views.id="meter-camera");
+    model.views.hidden=true;
+    function showTools(){
+      model.views.hidden=!model.views.hidden;
+      angles.setAttribute("aria-expanded",String(!model.views.hidden));
+    }
+    const label=model.label;
+    // Camera choices do not move the lab cursor or invalidate a reading.
+    label.title="顯示或隱藏操作標示";
+    function redraw(k=cursor,q=t){
+      if(disposed||!open||!task)return;
+      const frame=d.frame(task,k,q,free),p=frame.state.base;
+      model.update(frame,!!task.done);
+      const wording=frame.reading+(p.show?"":" · 尚未量測");
+      if(current.textContent!==wording)current.textContent=wording;
+    }
+    function choose(k){
+      if(disposed||!open||task.done)return;
+      stop();t=1;
+      if(k!==cursor){const {i,j}=d.from(k);select(i,j);}
+      else refresh();
+    }
+    function interact(c,part){
+      if(!open||!c||!part||disposed||task.done)return;
+      if(c.key==="read"){
+        if(task.rows.includes(cursor)){start(0);return;}
+        stop();
+        read();
+      }else choose(d.select(cursor,c.key));
+    }
+    function grab(part){
+      if(!open||disposed||task.done)return;
+      const old=cursor,state=task;
+      const at=p=>d.select(old,part.key,p);
+      const valid=()=>open&&!disposed&&old===cursor&&state===task&&!state.done;
+      stop();dragging=true;
+      return {
+        preview:p=>{
+          if(valid())redraw(at(p),1);
+        },
+        commit(p){
+          dragging=false;
+          if(valid())choose(at(p));else refresh();
+        },
+        cancel(){dragging=false;refresh();}
+      };
+    }
+    function progress(){
+      const percent=Math.round(t*100);
+      if(+scrub.value!==percent)scrub.value=percent;
+      const text=percent+"%";
+      if(stamp.textContent!==text)stamp.textContent=text;
+    }
+    function stop(){
+      cancelAnimationFrame(af);af=0;playing=false;
+      play.textContent=t>0&&t<1?"繼續":"重播";
+      stage.classList.remove("meter-playing");
+    }
+    function togglePlay(){
+      if(playing){stop();redraw();return;}
+      start(t===1?0:t);
+    }
+    function start(at){
+      if(!open||disposed||dragging||motion.hidden)return;
+      stop();
+      let first=null,last=-Infinity;
+      playing=true;play.textContent="暫停";t=at;
+      stage.classList.add("meter-playing");
+      function tick(now){
+        if(!playing||disposed||!open)return;
+        if(first===null)first=now;
+        t=Math.min(1,at+(now-first)/2600);
+        if(t>=1){stop();progress();redraw();return;}
+        if(now-last>=48){
+          progress();redraw();last=now;
+        }
+        af=requestAnimationFrame(tick);
+      }
+      af=requestAnimationFrame(tick);
+    }
+    scrub.addEventListener("input",()=>{
+      t=+scrub.value/100;stop();progress();redraw();
+    });
+    function refresh(){
+      if(!task||!open||disposed)return;
+      motion.hidden=!(free||task.rows.includes(cursor));
+      progress();redraw();
+    }
+    function hide(){
+      if(!open)return;
+      stop();model.toggle(false);
+    }
+    function interrupt(){
+      if(!playing)return;
+      stop();redraw();
+    }
+    const visibility=()=>{if(document.hidden)interrupt();};
+    document.addEventListener("visibilitychange",visibility);
+    still.addEventListener("change",interrupt);
+    return {
+      update(s,k){
+        const changed=task!==s||cursor!==k;
+        if(dragging)model.cancelGrip();
+        task=s;cursor=k;
+        if(changed){t=1;stop();}
+        if(!open)model.toggle(true);
+        refresh();
+      },
+      afterRead(){
+        if(!open)return;
+        if(!still.matches)start(0);
+        else{t=1;stop();refresh();}
+      },
+      hide,
+      dispose(){
+        disposed=true;stop();model.dispose();
+        document.removeEventListener("visibilitychange",visibility);
+        still.removeEventListener("change",interrupt);
+      }
+    };
+  };
+})(window.ProbeLab);

@@ -6,6 +6,7 @@ struct DetectorView: View {
     let paused: Bool
     @State var camera = BenchCamera()
     @State private var compare = false
+    @State private var movingSlider = false
     @State private var checking = false
     private enum Inspection: String, Identifiable {
         case parts, sensor
@@ -20,6 +21,7 @@ struct DetectorView: View {
     private struct Entry: Identifiable { let id: Int }
     @State private var entry: Entry?
     @State private var copiedReport: String?
+    @State private var copyFailed = false
     @State private var confirm = false
     private var stage: DarkMeter.Stage { lab.stage }
     private var title: String {
@@ -53,22 +55,25 @@ struct DetectorView: View {
                 ReceiverView(lab:$lab,report:{ report=true },announce:announce)
             } else { tubes }
         }.sheet(isPresented:$checking) {
-            LampBench(lab:$lab,announce:announce)
-        }.sheet(isPresented:$report) {
-            FieldReportSheet(lab:lab,copied:copiedReport == lab.report,copy:copyCard)
+            LampBench(lab:$lab,announce:announce,lamp:lab.checkedBoth ? .ultraviolet:.bright,
+                      replay:lab.arrivalNote?.percent ?? 100)
+        }.sheet(isPresented:$report,onDismiss:{ copiedReport=nil; copyFailed=false }) {
+            FieldReportSheet(lab:lab,copied:copiedReport == lab.report,copy:copyCard,copyFailed:copyFailed)
         }
     }
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:lab,paused:paused || compare || checking || inspection != nil || report || entry != nil,camera:$camera,
-                           adjustBrake:{ lab.slideBrake(to:$0) }) { lab.inspect(at:$0) }
+                FlightView(lab:$lab,paused:paused || compare || checking || inspection != nil || report || entry != nil,camera:$camera)
                 instruments
             }
             VStack(alignment:.leading,spacing:12) {
                 HStack {
                     Text(chapter).tracking(1)
                     Spacer()
+                    if lab.reportAvailable {
+                        ReportAccess { report=true }
+                    }
                     if lab.shots.count > 1 {
                         Button { entry=Entry(id:lab.shots.count-1) } label: {
                             Label("Log · \(lab.shots.count)",systemImage:"rectangle.split.2x1")
@@ -83,9 +88,9 @@ struct DetectorView: View {
                 }.font(.system(size:12,weight:.bold)).foregroundStyle(Color.sea)
                 Text(title).font(.system(size:24,weight:.bold,design:.rounded)).fixedSize(horizontal:false,vertical:true)
                 ScrollView {
-                    VStack(alignment:.leading,spacing:13) {
+                    VStack(alignment:.leading,spacing:lab.turnStep == .found ? 9:13) {
                         if let step=lab.turnStep { turnLesson(step) } else { lesson }
-                        if stage != .explain { Divider() }
+                        if stage != .explain && lab.turnStep != .found { Divider() }
                         if let gate=lab.sensorNote {
                             Label(gate.heading,systemImage:"scope").font(.headline).foregroundStyle(Color.sea)
                             ForEach(gate.rows) { row in
@@ -97,7 +102,8 @@ struct DetectorView: View {
                             Label("Pinned flight",systemImage:"pin.fill").font(.headline).foregroundStyle(Color.sea)
                             Text(note.summary).font(.caption.monospacedDigit()).foregroundStyle(Color.secondaryInk)
                         }
-                        if stage != .explain { logbook }
+                        // The header keeps Log available while the case summary is in view.
+                        if stage != .explain && lab.turnStep != .found { logbook }
                     }.padding(3).frame(maxWidth:.infinity,alignment:.leading)
                 }.id("\(stage)-\(String(describing:lab.turnStep))-\(lab.prediction != nil)")
                 if let step=lab.turnStep { turnActions(step) } else { actions }
@@ -226,17 +232,26 @@ struct DetectorView: View {
                     if let percent=lab.scrub {
                         let flight=Flight(energy:DarkMeter.beam(.sodium,.blue).maximumEnergy,barrier:lab.dial.volts)
                         Text("\(percent)%").font(.callout.monospacedDigit()).frame(width:42,alignment:.leading)
-                        Slider(value:Binding(get:{Double(percent)},set:{lab.inspect(at:Int($0.rounded()))}),in:0...100,step:1)
+                        Slider(value:Binding(get:{Double(percent)},set:{
+                            let t=Int($0.rounded())
+                            if movingSlider { lab.previewTrace(at:t) }
+                            else { lab.inspect(at:t) }
+                        }),in:0...100,step:1,onEditingChanged:{ editing in
+                            movingSlider=editing
+                            if !editing { lab.finishTrace() }
+                        })
+                            .onDisappear {
+                                if movingSlider { lab.cancelTrace(); movingSlider=false }
+                            }
                             .accessibilityLabel("Time in one flight")
                             .accessibilityValue("\(percent) percent. " + flight.annotation(percent))
                         if flight.energy<=flight.barrier {
-                            let other=flight.otherPass(at:percent)
-                            Button(other == nil ? "Before turn" : "Other pass") {
-                                if let result = lab.swapPass() { announce(result) }
+                            Button(lab.passJumpTitle) {
+                                if let result = lab.replayJump() { announce(result) }
                             }.buttonStyle(.borderless).foregroundStyle(Color.sea)
                                 .keyboardShortcut("j",modifiers:[])
-                                .help(other == nil ? "Rewind to 25% of the flight (J)" :
-                                    "Same place, opposite velocity. Visit \(other ?? 25)% of this flight (J)")
+                                .disabled(lab.isSeekingPass)
+                                .help("Move to another instant on this flight (J)")
                         }
                         Button { compare=true } label: {
                             Image(systemName:"chart.xyaxis.line")
@@ -276,10 +291,9 @@ struct DetectorView: View {
             }
             if lab.turnStep != nil {
                 TurnTrack(flight:openingFlight,cursor:lab.dial == .init() ? lab.scrub : nil,
-                          pair:lab.evidence ?? lab.comparing) { t in
-                    lab.setVoltage(80)
-                    lab.inspect(at:t)
-                }
+                          pair:lab.evidence ?? lab.comparing, resolved:lab.evidence != nil, anchor:lab.passAnchor,
+                          seek:{ t in lab.setVoltage(80); lab.previewTrace(at:t) },
+                          stop:{ lab.finishTrace(at:$0) },cancel:{ lab.cancelTrace() })
                 .accessibilityAdjustableAction { direction in
                     lab.setVoltage(80)
                     lab.inspect(at:(lab.scrub ?? 25) + (direction == .increment ? 1 : -1))
@@ -392,7 +406,11 @@ struct DetectorView: View {
                 } else if t == 0 || t == 100 {
                     Text("This is the plate. Choose a spot inside the gap so you can see the motion on both passes.")
                 } else {
-                    Text("Can the same electron pass this spot twice?")
+                    if let first=lab.passAnchor,first != t {
+                        Text("Holding \(first)%. Find that spot again, or compare the spot you see now.")
+                    } else {
+                        Text("Can the same electron pass this spot twice?")
+                    }
                     Text("Keep an eye on the arrow and kinetic energy as you switch to the other instant.")
                         .foregroundStyle(Color.secondaryInk)
                 }
@@ -416,7 +434,7 @@ struct DetectorView: View {
             Text(lab.inference).foregroundStyle(Color.secondaryInk)
             if let pair=lab.evidence {
                 passRows(pair)
-                Text("At the same spot the electron has the same speed, travelling in opposite directions.")
+                Text("Same spot, same speed, opposite directions.")
                     .font(.callout).foregroundStyle(Color.sea)
             }
         }
@@ -449,11 +467,17 @@ struct DetectorView: View {
                 announce("25 percent of flight time. " + openingFlight.annotation(25))
             }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
         case .otherPass:
-            let edge = [0,50,100].contains(lab.scrub ?? 0)
-            Button(edge ? "Look inside the gap" : "Show the other pass") {
-                if edge { lab.inspect(at:25); announce(openingFlight.annotation(25)) }
-                else if let result=lab.swapPass() { announce(result+" What changed at this spot?") }
+            if lab.canHoldPassHere {
+                Button("Hold this frame instead") {
+                    if lab.holdPassHere(), let anchor=lab.passAnchor { announce("Holding at \(anchor) percent.") }
+                }.buttonStyle(.borderless).foregroundStyle(Color.sea)
+            }
+            Button(lab.passJumpTitle == "Other pass" ? "Show the other pass" : lab.passJumpTitle) {
+                if let result=lab.replayJump() {
+                    announce(result+(lab.comparing == nil ? "" : " What changed at this spot?"))
+                }
             }.buttonStyle(ChoiceStyle(primary:true)).keyboardShortcut(.defaultAction)
+                .disabled(lab.isSeekingPass)
         case .decide:
             HStack {
                 Button("Direction") {
@@ -620,14 +644,8 @@ struct DetectorView: View {
         }
     }
     private func copyCard() {
-        guard lab.receiver.step == .finished else { return }
-        let board=NSPasteboard.general
-        let image=FieldNote(lab:lab).copyImage()
-        let item=NSPasteboardItem()
-        item.setString(lab.report,forType:.string)
-        if let data=image?.tiffRepresentation { item.setData(data,forType:.tiff) }
-        board.clearContents()
-        let copied=board.writeObjects([item])
+        let copied=FieldNote(lab:lab).copy(to:.general)
+        copyFailed = !copied
         copiedReport=copied ? lab.report : nil
         announce(copied ? "Field report copied" : "Could not copy the report")
     }
@@ -638,8 +656,41 @@ struct DetectorView: View {
     }
 }
 
+extension DarkMeter {
+    // A solved two-pulse case is a complete investigation. Later extensions
+    // can add to its report without ever withdrawing the learner's copy.
+    var reportAvailable: Bool { evidence != nil || receiver.step == .finished }
+}
+
+struct ReportAccess: View {
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            Label("My evidence", systemImage: "doc.text")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 34, height: 30)
+                .background(Color.sea.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("r", modifiers: .command)
+        .help("Review your evidence and copy the report (⌘R)")
+    }
+}
+
 struct FieldNote: View {
     let lab: DarkMeter
+
+    // Prepare both representations before touching the destination. Tests
+    // use a private named pasteboard, never the system clipboard.
+    @MainActor func copy(to destination: NSPasteboard) -> Bool {
+        guard lab.reportAvailable, let data=copyImage()?.tiffRepresentation else { return false }
+        let item=NSPasteboardItem()
+        guard item.setString(lab.report, forType: .string), item.setData(data, forType: .tiff) else { return false }
+        destination.clearContents()
+        return destination.writeObjects([item])
+    }
     @MainActor func copyImage() -> NSImage? {
         let renderer=ImageRenderer(content:self)
         renderer.scale=2
@@ -654,7 +705,35 @@ struct TurnTrack: View {
     let flight: Flight
     let cursor: Int?
     let pair: DarkMeter.Passes?
+    var resolved = false
+    var anchor: Int?
     var seek: ((Int) -> Void)?
+    var stop: ((Int) -> Void)?
+    var cancel: (() -> Void)?
+    @GestureState private var tracing=false
+    @State private var moving=false
+
+    /// Read observations before asking the learner to draw a conclusion.
+    /// A solved case always keeps its original pair, even as time changes.
+    var spokenReading: String {
+        func observation(_ t:Int) -> String {
+            "\(t) percent of flight time. " + flight.annotation(t)
+        }
+        var readings=[String]()
+        if let cursor { readings.append(observation(cursor)) }
+        if let pair {
+            if resolved { readings.append("Recorded. " + pair.finding) }
+            else {
+                for t in [pair.out,pair.back] where t != cursor {
+                    readings.append(observation(t))
+                }
+            }
+        } else if let anchor, anchor != cursor {
+            readings.append("Holding " + observation(anchor))
+        }
+        return readings.isEmpty ? "At the plate" : readings.joined(separator: ". ")
+    }
+
     @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
         VStack(spacing:3) {
@@ -664,6 +743,9 @@ struct TurnTrack: View {
                 if let pair {
                     Text(pair.distance+" of gap").foregroundStyle(Color.sea)
                 } else if let cursor {
+                    if let anchor,anchor != cursor {
+                        Text("Held \(anchor)%").foregroundStyle(Color.sea)
+                    }
                     Text("Time \(cursor)%").foregroundStyle(Color.amber)
                 } else {
                     Text("0.80 V  ·  Model")
@@ -695,8 +777,12 @@ struct TurnTrack: View {
                     func mark(_ time:Int,_ active:Bool) {
                         let p=xy(Double(time)/100)
                         line(CGPoint(x:p.x,y:bottom),p,.white.opacity(0.55),1)
-                        let r:CGFloat=active ? 5 : 4
-                        let dot=Path(ellipseIn:CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r))
+                        let other=[cursor,pair?.out,pair?.back,pair == nil ? anchor:nil]
+                            .compactMap { $0 }.filter { $0 != time }
+                        let gap=other.map { CGFloat(abs($0-time))*w/100 }.min() ?? 16
+                        let r=min(active ? 5 : 4,max(1.2,gap/2-1.4))
+                        let rect=CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r)
+                        let dot=time>50 ? Path(roundedRect:rect,cornerRadius:0.6) : Path(ellipseIn:rect)
                         context.fill(dot,with:.color(active ? .white : .ink))
                         context.stroke(dot,with:.color(time<50 ? .sea : .amber),lineWidth:2)
                     }
@@ -704,16 +790,28 @@ struct TurnTrack: View {
                         line(xy(Double(pair.out)/100),xy(Double(pair.back)/100),.white,1.5,[4,3])
                         mark(pair.out,cursor == pair.out)
                         mark(pair.back,cursor == pair.back)
+                    } else if let anchor,anchor != cursor {
+                        mark(anchor,false)
                     }
                     if let cursor, cursor != pair?.out && cursor != pair?.back { mark(cursor,true) }
                 }
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance:0).onChanged { value in
-                    guard let seek else { return }
-                    let t=Double(min(1,max(0,(value.location.x-8)/w)))
-                    let step=Int((t*100).rounded())
-                    if cursor != step { seek(step) }
-                })
+                .gesture(DragGesture(minimumDistance:0)
+                    .updating($tracing) { _,active,_ in active=true }
+                    .onChanged { value in
+                        guard let seek else { return }
+                        let t=min(1,max(0,(value.location.x-8)/w))
+                        let step=Int((t*100).rounded())
+                        if !moving || cursor != step { seek(step) }
+                        moving=true
+                    }.onEnded { value in
+                        let t=min(1,max(0,(value.location.x-8)/w))
+                        stop?(Int((t*100).rounded()))
+                        moving=false
+                    })
+                .onChange(of:tracing) { _,down in
+                    if !down && moving { cancel?(); moving=false }
+                }
             }.frame(height:51)
             HStack {
                 Text(pair.map { "Out · \($0.out)%" } ?? "0% · Out").foregroundStyle(Color.sea)
@@ -726,7 +824,7 @@ struct TurnTrack: View {
             .foregroundStyle(Color.secondaryInk)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Model distance against time. The turn is at half the flight time.")
-            .accessibilityValue(pair?.finding ?? cursor.map { "\($0) percent of flight time. " + flight.annotation($0) } ?? "At the plate")
+            .accessibilityValue(spokenReading)
     }
 }
 
@@ -736,7 +834,8 @@ struct LampBench: View {
     @Binding var lab: DarkMeter
     let announce:(String) -> Void
     @State var lamp=DarkMeter.Lamp.bright
-    @State private var replay:Int = 100
+    @State var replay:Int = 100
+    private var frame: DarkMeter.LampPlayback? { lab.lampPlayback(lamp,at:replay) }
     @Environment(\.dismiss) private var dismiss
     private var recorded:DarkMeter.Observation? { lab.lampControl(lamp) }
     private var pair:PulseComparison? {
@@ -767,11 +866,13 @@ struct LampBench: View {
                                                 measured:recorded?.hit(c),preview:false)
                         channel(tube)
                     }
-                    if recorded != nil {
+                    if let frame {
                         HStack {
-                            Text("Model  \(replay)%").font(.callout.monospacedDigit()).frame(width:98,alignment:.leading)
+                            Text(frame.clockLabel).font(.callout.monospacedDigit()).frame(width:98,alignment:.leading)
                             Slider(value:Binding(get:{ Double(replay) },set:{ replay=Int($0.rounded()) }),in:0...100,step:1)
-                                .accessibilityLabel("Replay each flight in its own time")
+                                .accessibilityLabel("Replay both tubes on one clock")
+                                .accessibilityValue(frame.accessibilityValue)
+                                .help("Both tubes start together. The clock ends when the last flight ends.")
                         }
                     } else {
                         Text("Keep the brake fixed. Predict which meters will light up.")
@@ -783,14 +884,13 @@ struct LampBench: View {
                         RecordedSignals(pair:pair).font(.callout)
                         Divider()
                         if lamp == .ultraviolet {
-                            Text("Both respond.").font(.headline).foregroundStyle(Color.sea)
-                            Text("Each UV photon had enough energy to release an electron from either plate and overcome the brake.")
+                            timing
                         } else {
                             Text("Two dark meters again.").font(.headline).foregroundStyle(Color.amber)
                             Text("A brighter blue beam sent more photons. Try changing their individual energy instead.")
+                            Button("Rewind the model") { replay=25 }
+                                .disabled(replay == 25).buttonStyle(.borderless).foregroundStyle(Color.sea)
                         }
-                        Button("Rewind the model") { replay=25 }
-                            .disabled(replay == 25).buttonStyle(.borderless).foregroundStyle(Color.sea)
                     } else {
                         Label("Original pulse",systemImage:"lock.fill").foregroundStyle(Color.sea)
                         Text("460 nm  ·  1×  ·  0.80 V").font(.headline.monospacedDigit())
@@ -819,21 +919,59 @@ struct LampBench: View {
             .preferredColorScheme(.dark).tint(.sea)
     }
 
+    private var timing: some View {
+        let candidate=lab.singleArrival(at:replay)
+        let saved=lab.arrivalNote
+        let atPin=saved?.percent == replay
+        return VStack(alignment:.leading,spacing:8) {
+            Text("Did they arrive together?").font(.headline).foregroundStyle(Color.sea)
+            if let candidate {
+                Text(atPin ? "Sodium needs less energy to release an electron. Its electron starts faster." :
+                    "Only \(candidate.first.rawValue) has arrived. Keep this frame to explain the two signals.")
+            } else {
+                Text(replay == 100 ? "Both meters lit under UV. Rewind and find a moment with just one arrival." :
+                     "Neither has reached the collector yet. Move the clock forward.")
+            }
+            HStack {
+                if let saved, !atPin {
+                    Button("View \(saved.percent)%") { replay=saved.percent }
+                        .accessibilityLabel("View \(saved.percent) percent, pinned in my evidence")
+                } else {
+                    Button("Rewind") { replay=25 }
+                        .disabled(replay == 25)
+                }
+                Spacer()
+                Button {
+                    if lab.pinArrival(at:replay),let note=lab.arrivalNote {
+                        announce("Saved in My evidence. " + note.finding)
+                    }
+                } label: {
+                    Label(atPin ? "Saved" : saved == nil ? "Pin frame" : "Replace pin",
+                          systemImage:atPin ? "checkmark" : "pin")
+                }
+                .disabled(candidate == nil || atPin)
+                .help("Save a model frame with just one arrival in My evidence")
+            }.controlSize(.regular)
+        }
+    }
+
     private func channel(_ tube:DarkMeter.Tube) -> some View {
         let metal=tube.metal?.rawValue ?? "Plate"
-        let summary=tube.flight?.annotation(replay) ?? (recorded == nil ? "Awaiting pulse" : "No electron escaped")
+        let sample=frame?[tube.channel]
+        let summary=sample.map { "Model · " + $0.summary } ?? "Awaiting pulse"
+        let result=tube.measured == nil ? tube.meter : "Recorded · " + tube.meter
         return VStack(alignment:.leading,spacing:4) {
             HStack {
                 Text(tube.channel.rawValue+"  ·  "+metal).fontWeight(.semibold)
                 Spacer()
-                Text(tube.meter).foregroundStyle(tube.measured == true ? Color.sea : Color.secondaryInk)
+                Text(result).foregroundStyle(tube.measured == true ? Color.sea : Color.secondaryInk)
             }
             GeometryReader { geometry in
-                VacuumTube(tube:tube,phase:1,scrub:recorded == nil ? nil : replay,camera:.section,viewSize:geometry.size)
+                VacuumTube(tube:tube,phase:1,scrub:nil,camera:.section,viewSize:geometry.size,probeTime:sample?.progress)
             }
             Text(summary).font(.system(size:13,weight:.medium)).foregroundStyle(Color.secondaryInk)
         }.padding(12).panel(16)
             .accessibilityElement(children:.ignore)
-            .accessibilityLabel(tube.channel.rawValue+" "+metal+". "+tube.meter+". "+summary)
+            .accessibilityLabel(tube.channel.rawValue+" "+metal+". "+result+". "+summary)
     }
 }

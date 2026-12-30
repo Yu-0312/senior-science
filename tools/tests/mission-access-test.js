@@ -5,6 +5,10 @@ const assert=require("node:assert/strict"), fs=require("node:fs"), path=require(
 const {makeEl,ROOT,window:{localStorage}}=require("./harness.js");
 function element(tag){
   const el=makeEl(tag), query=el.querySelector;
+  Object.defineProperties(el,{
+    lastElementChild:{get:()=>el.children.at(-1)||null},
+    id:{get:()=>el.getAttribute("id")||"",set:v=>el.setAttribute("id",v)}
+  });
   el.matches=selector=>selector===":focus-visible";
   el.focus=()=>{document.activeElement=el;};
   el.querySelector=selector=>{
@@ -20,14 +24,16 @@ const nodes=Object.fromEntries(["workspace","language","tone","live"].map(id=>[i
 const document={documentElement:element("html"),getElementById:id=>nodes[id],
   querySelector:()=>element("meta"),createElement:element};
 let reload;
-const location={hash:"#projectile/challenge",search:"",protocol:"http:"};
+// This lightweight DOM has no canvas or projection host.
+const location=new URL("https://example.test/missions.html?view=2d#projectile/challenge");
+const history={replaceState(state,title,href){location.href=href;}};
 const window={location,localStorage,scrollTo(){},addEventListener(name,fn){if(name==="hashchange")reload=fn;},
   PhysicsLabSite:{artwork:id=>id}};
-const ctx=vm.createContext({window,location,document,URLSearchParams,localStorage,innerHeight:640,matchMedia:()=>({matches:true})});
+const ctx=vm.createContext({window,location,history,document,URL,URLSearchParams,localStorage,innerHeight:640,matchMedia:()=>({matches:true})});
 function run(file){
   vm.runInContext(fs.readFileSync(path.join(ROOT,"js/missions",file+".js"),"utf8"),ctx,{filename:file});
 }
-["engine","catalog","mech","wave","em","plot"].forEach(run);
+["engine","catalog","mech","wave","em","plot","measure","measure-questions"].forEach(run);
 const L=window.ProbeLab;
 L.art={scenes:new Set(L.cases.keys()),stop(){},show(){}};
 run("ui");
@@ -50,7 +56,18 @@ const store=id=>JSON.parse(localStorage.getItem("probe-v1-run-"+id));
 
 // A correct pair remains valid even when the last cursor was only a preview.
 assert.equal(btn("verify").getAttribute("aria-describedby"),$(".missing-evidence").id);
-tap("measure","axis-x-10","measure","clear");
+assert(!$(".meter-question")&&!btn("measure").hasAttribute("aria-describedby"));
+tap("measure");
+const guide=L.measure.questions.get("projectile");
+assert.equal($(".meter-question p").textContent,guide.first);
+assert.equal(btn("measure").getAttribute("aria-describedby"),$(".meter-question").id);
+assert(nodes.live.textContent.endsWith(guide.first));
+tap("axis-x-10","measure");
+assert.equal($(".meter-question p").textContent,guide.compare);
+assert(nodes.live.textContent.endsWith(guide.compare));
+assert.equal(btn("pick-0").getAttribute("aria-label"),null);
+assert(btn("pick-0").getAttribute("aria-description").includes(L.cases.get("projectile").y[0]));
+tap("clear");
 assert.equal(active(),"pick-0");
 tap("pick-0","pick-10","axis-x-8");
 assert($(".covered"));assert.equal($(".digit").textContent,"—");
@@ -81,7 +98,15 @@ press("axis-x-7","Home");assert.equal(active(),"axis-x-0");
 assert(!btn("axis-z-1").classList.contains("recorded"));
 tap("measure","axis-x-1","measure","row-15");
 assert(selected(btn("recall-15")),"earlier setting must be identifiable before submission");
+assert.equal(btn("recall-15").getAttribute("aria-label"),null);
+assert(btn("recall-15").getAttribute("aria-description").includes(L.cases.get("kepler-orbits").z));
+assert(btn("row-15").getAttribute("aria-label").startsWith(btn("row-15").textContent));
 assert.equal(nodes.workspace.querySelectorAll(".recall-reading").length,2);
+
+tap("reset","confirm");
+assert.equal(active(),"axis-x-0");
+assert.equal(nodes.live.textContent,"");
+assert(!$(".meter-question"));
 
 open("freefall",1);
 tap("measure","axis-x-1","measure","axis-candidate-0","verify");

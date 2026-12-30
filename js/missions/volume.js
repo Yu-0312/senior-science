@@ -37,7 +37,7 @@
   // Score projected silhouettes, then solve the group together. Labels
   // with limited room for a drag get first choice. Trying another order
   // lets a neighbouring part yield its spot without changing keyboard order.
-  function layout(targets,w,h,prior,cover){
+  function layout(targets,w,h,prior,cover,clearLeaders=false){
     const visible=targets.filter(p=>!p.node.hidden);
     if(!visible.length)return [];
     const gap=w<390?16:22;
@@ -45,8 +45,10 @@
       const {i,cx,cy,nw,nh,limits}=p,old=prior[i],choices=p.choices=[];
       // A one-tick turn must not trade places with a neighbouring dial.
       // Relax the tether on a new camera angle or a long displacement.
+      const drift=old?Math.hypot(old.cx-cx,old.cy-cy):Infinity;
+      const fixed=clearLeaders&&drift<2;
       const follow=old&&p.axis!=null&&old.axis===p.axis&&old.nw===nw&&old.nh===nh&&
-        Math.hypot(old.cx-cx,old.cy-cy)<Math.min(w,h)*.09;
+        (fixed||drift<Math.min(w,h)*.09);
       const x0=4+nw/2,x1=w-x0,y0=4+nh/2,y1=h-y0;
       const known=new Set();
       function offer(u,v){
@@ -60,7 +62,7 @@
         let cost=Math.abs(length-gap)+.012*Math.max(0,length-w*.17)**2;
         if(old&&old.nw===nw&&old.nh===nh){
           const jump=Math.hypot(old.l-l,old.t-t);
-          cost+=follow?Math.min(1150,jump*6):Math.min(35,.56*jump);
+          cost+=follow?fixed?Math.min(1550,jump*15):Math.min(1150,jump*6):Math.min(35,.56*jump);
         }
         if(limits){
           const loss=Math.max(0,limits[0]-x,x-limits[2])+Math.max(0,limits[1]-y,y-limits[3]);
@@ -85,6 +87,15 @@
           // fraction of ink. Penalize it proportionately on smaller views.
           const area=clamp(nw*nh/(w*h)*32,1,2.1);
           cost+=(w<460?120:71)*area*cover(l-2,t-2,r+2,b+2);
+          // Long leaders can cut across a bright display even when
+          // the label itself sits in a clear patch. Sample the stem
+          // after it has cleared the handle it belongs to.
+          if(clearLeaders&&length>20){
+            for(let d=12;d<length-4;d+=6){
+              const x=cx+(ax-cx)*d/length,y=cy+(ay-cy)*d/length;
+              cost+=1.3*cover(x-2,y-2,x+2,y+2);
+            }
+          }
         }
         choices.push({i,l,r,t,b,cx,cy,ax,ay,cost,nw,nh,axis:p.axis,drag:!!limits});
       }
@@ -167,6 +178,7 @@
   // Small screens use short names on the instrument. Keep the long form
   // in the tooltip and the accessible name. A measured value is never cut.
   const compactNames=new Map([
+    ["移動左索吊耳","左索吊耳"],["移動右索吊耳","右索吊耳"],
     ["B · 開一格","B · 一格"],
     ["發報 ①","①"],["發報 ②","②"],["發報 ③","③"],["發報 ④","④"],["發報 ⑤","⑤"],
     ["入射高度微調","高度微調"],["入射動能","動能"],
@@ -516,7 +528,9 @@
       overlay.setAttribute("aria-hidden","true");
       const line=document.createElementNS(ns,"path"),cursor=document.createElementNS(ns,"circle");
       cursor.setAttribute("r","7");
-      overlay.append(line,cursor);windowBox.append(overlay);
+      const graduations=document.createElementNS(ns,"g");
+      graduations.setAttribute("class","grip-stops");
+      overlay.append(line,graduations,cursor);windowBox.append(overlay);
       const drawn=p=>{
         cursor.setAttribute("cx",p[0]);cursor.setAttribute("cy",p[1]);
       };
@@ -546,7 +560,8 @@
         if(gesture||!model||!show||locked||!e.isPrimary||e.button!==0||!scene)return;
         const part=hit(e);
         if(!part?.kind)return;
-        const guide=B.guide(part,scene.project,windowBox.clientWidth,windowBox.clientHeight);
+        const room=[e.clientX,e.clientY,innerWidth-e.clientX,innerHeight-e.clientY].map(d=>Math.max(0,d-8));
+        const guide=B.guide(part,scene.project,windowBox.clientWidth,windowBox.clientHeight,room);
         if(!guide)return;
         const op=grab(part);
         if(!op)return;
@@ -556,6 +571,15 @@
         windowBox.setPointerCapture(e.pointerId);
         line.setAttribute("d","M"+guide.track.map(p=>p.join(",")).join(" L")+(guide.pad?" Z":""));
         line.classList.toggle("pad",guide.pad);
+        line.classList.toggle("stepped",!!guide.stops);
+        graduations.replaceChildren();
+        if(guide.stops||guide.ticks){
+          for(const [x,y] of guide.ticks||guide.track){
+            const point=document.createElementNS(ns,"rect");
+            for(const [a,v] of Object.entries({x:x-3.5,y:y-3.5,width:7,height:7,rx:3.5}))point.setAttribute(a,v);
+            graduations.append(point);
+          }
+        }
         drawn([guide.start.x,guide.start.y]);
         windowBox.classList.add("holding-part");
         op.locate?.(overlay,guide,e.clientY-windowBox.getBoundingClientRect().top);
@@ -621,7 +645,7 @@
         const c=frame.controls.get(part.key),active=c?.apply&&!locked;
         const direct=!!(active&&part.kind&&grab);
         const fullText=custom?.marker?custom.marker(i,part,direct):part.label+(active&&c.kind!=="drag"?" ↗":"");
-        const compact=w<420&&(!custom?.marker||part.kind)&&compactNames.get(part.label);
+        const compact=w<420&&(custom?.compact?.get(part.label)||(!custom?.marker||part.kind)&&compactNames.get(part.label));
         const text=compact&&fullText.startsWith(part.label)?compact+fullText.slice(part.label.length):fullText;
         let node=markers.children[i];
         if(!node)node=button(markers,"instrument-mark",text,()=>{
@@ -657,11 +681,15 @@
           showDirection(node,g);
           if(g){
             const dx=g.track.map(p=>p[0]-g.start.x),dy=g.track.map(p=>p[1]-g.start.y);
-            limits=[12-Math.min(...dx),12-Math.min(...dy),w-12-Math.max(...dx),h-12-Math.max(...dy)];
+            // Touch stays captured when it leaves the canvas. A centered
+            // phone can use some of the free space above and below it.
+            // Do not force the callout onto the graph it operates.
+            const travel=g.stops?Math.max(0,Math.min(126,(innerHeight-h)*.36)):0;
+            limits=[12-Math.min(...dx),12-Math.min(...dy)-travel,w-12-Math.max(...dx),h-12-Math.max(...dy)+travel];
           }
         }
         if(!direct&&node.childElementCount)showDirection(node,null);
-        return {i,node,cx:x*w,cy:y*h,limits,slide:part.kind==="slide",axis:part.lessonAxis};
+        return {i,node,cx:x*w,cy:y*h,limits,slide:part.kind==="slide",axis:part.lessonAxis??(custom?.readoutPriority?part.key:null)};
       });
       while(markers.children.length>targets.length)markers.lastChild.remove();
       for(const t of targets){t.nw=t.node.offsetWidth;t.nh=t.node.offsetHeight;}
@@ -669,11 +697,16 @@
       // preference can swap two labels even if no part moved. A cancelled
       // preview restores the very same frozen observation. Keep its exact
       // layout unless the camera, projected targets or label sizes changed.
-      const footprint=custom?null:JSON.stringify([w,h,az,elevation,zoom,locked,
+      const canReuse=!custom||custom.layoutKey;
+      const layoutState=custom?.layoutKey?custom.layoutKey(frame.state):frame.state;
+      const footprint=!canReuse?null:JSON.stringify([w,h,az,elevation,zoom,locked,
         targets.map(t=>[t.node.hidden,t.nw,t.nh,t.cx,t.cy,t.limits,t.axis])]);
-      if(custom||!positions.length||placed?.state!==frame.state||placed?.footprint!==footprint){
-        positions=layout(targets,w,h,positions,scene.coverage?.(w,h));
-        placed=custom?null:{state:frame.state,footprint};
+      if(!canReuse||!positions.length||placed?.state!==layoutState||placed?.footprint!==footprint){
+        const occupied=scene.coverage?.(w,h);
+        const clear=custom?.readoutPriority;
+        const cover=occupied&&clear?(l,t,r,b)=>2.4*occupied(l,t,r,b):occupied;
+        positions=layout(targets,w,h,positions,cover,clear);
+        placed=canReuse?{state:layoutState,footprint}:null;
       }
       for(const {i,node,cx,cy,nw,nh} of targets){
         if(node.hidden)continue;
@@ -753,7 +786,7 @@
       if(!custom&&location.protocol!=="file:" && (round>1||!new URLSearchParams(location.search).has("view"))){
         const address=new URL(location.href);
         if(open)address.searchParams.set("view","3d");else address.searchParams.delete("view");
-        history.replaceState(null,"",address.href);
+        try{history.replaceState(history.state,"",address.href);}catch{ /* The model still opens when History is throttled. */ }
         const lang=document.getElementById("language");
         lang.href=(ja?"../":"ja/")+"missions.html"+(open?"?view=3d":"")+location.hash;
       }
@@ -761,7 +794,7 @@
       if(!custom?.tab)tab.textContent=open?"收起立體":"立體器材";
       work.classList.toggle("with-model",open);panel.hidden=!open;
       if(rail)rail.hidden=!open;
-      if(custom&&open){reset=true;positions=[];feedback.textContent="";}
+      if(custom&&open){if(!custom.keepCamera)reset=true;positions=[];feedback.textContent="";}
       custom?.visibility(open);
       if(!open){detach();return;}
       state.hidden=false;state.textContent="正在準備器材…";

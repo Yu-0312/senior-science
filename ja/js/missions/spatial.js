@@ -21,9 +21,11 @@
       const tool=tools.get(key);
       if(tool?.kind!=="drag")return mark(label,at);
       const part={label,at,key,kind,points};
+      if(kind==="slide"&&tool.stops)part.stop=key==="z"?base.j:base.i;
       // A projected pad can address one set of cells, or a pair of
       // calibrated axes. The camera still interpolates in local x/y.
       if(grid)part.grid=grid;
+      if(kind==="pad"&&key==="xz"&&tools.get("x")?.stops&&tools.get("z")?.stops)part.cell=[base.i,base.j];
       parts.push(part);
     };
     const slide=(...args)=>bind("slide",...args),pad=(...args)=>bind("pad",...args);
@@ -120,17 +122,128 @@
   // Invert a projected rail or pad without an invisible mesh. Perspective
   // shortens the far side, so interpolate with reciprocal camera depth. If
   // the part is viewed edge-on, its label still selects the diagram tool.
-  function guide(part,project,width,height){
+  // The angle between marks on a dial is often nonuniform. At phone
+  // size the original projected step can be just two pixels. Enlarge each
+  // interval of this temporary guide separately, retaining its direction.
+  // Only calibrated stops can be selected. This never changes the geometry
+  // or physical values of the instrument itself.
+  function stopGuide(points,at,width,height,room){
+    const minStep=Math.min(21,Math.max(16,width*.042));
+    let track=[[0,0]];
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1];
+      const step=Math.hypot(dx,dy);
+      if(step<.1)break;
+      const f=Math.max(1,minStep/step);
+      const [x,y]=track[i-1];
+      track.push([x+dx*f,y+dy*f]);
+    }
+    // An enlarged projection must fit the drawing AND the finger's travel.
+    // Picking up the actual part can start much closer to a screen edge
+    // than its text label. Freeze the scale at the start of the gesture.
+    const fit=path=>{
+      const min=j=>Math.min(...path.map(p=>p[j]));
+      const span=j=>Math.max(...path.map(p=>p[j]))-min(j);
+      const x=min(0),y=min(1),w=span(0),h=span(1);
+      let s=Math.min(1,(width-48)/w,(height-40)/h);
+      if(room)for(const p of path)for(let j=0;j<2;j++){
+        const d=p[j]-path[at][j];
+        if(d)s=Math.min(s,room[d<0?j:j+2]/Math.abs(d));
+      }
+      return {x,y,w,h,s};
+    };
+    let area=track.length===points.length&&fit(track);
+    // An edge-on dial folds back over earlier marks. Compare all pairs,
+    // not just adjacent ones. Unroll only this temporary guide to a row
+    // of equally spaced detents. The original camera and values stay put.
+    const precision=!area||track.some(([x,y],i)=>track.some(([u,v],j)=>
+      j<i&&Math.hypot(x-u,y-v)*area.s<14));
+    if(precision){
+      area=null;
+      const [ax,ay]=points[0],[bx,by]=points[points.length-1];
+      const dirs=[[1,0],[0,-1],[-1,0],[0,1]];
+      if(Math.hypot(bx-ax,by-ay)>12)dirs.sort(([x,y],[u,v])=>(u-x)*(bx-ax)+(v-y)*(by-ay));
+      for(const [dx,dy] of dirs){
+        const row=points.map((_,i)=>[19*i*dx,19*i*dy]),fitRow=fit(row);
+        if(!area||fitRow.s>area.s){track=row;area=fitRow;}
+        if(area.s*19>=16)break;
+      }
+    }
+    if(precision)area.s=Math.max(area.s,Math.min(12/19,(width-48)/area.w,(height-40)/area.h));
+    const {x,y,w,h,s}=area;
+    if(!(s>0))return null;
+    const origin=(pos,u,start,end,limit)=>Math.max(12,Math.min(limit-12-end*s,pos-(u-start)*s));
+    const offset=(p,n)=>p+(p<n/2?1:-1)*Math.min(n*.24,60);
+    const [px,py]=points[at];
+    const left=origin(precision&&!w?offset(px,width):px,track[at][0],x,w,width);
+    const top=origin(precision&&!h?offset(py,height):py,track[at][1],y,h,height);
+    for(const p of track){
+      p[0]=left+(p[0]-x)*s;p[1]=top+(p[1]-y)*s;
+    }
+    const start={x:track[at][0],y:track[at][1]};
+    return {track,pad:false,gain:1,start,stops:true,precision,read(dx,dy){
+      let best=Infinity,index=at;
+      for(let i=0;i<track.length;i++){
+        const d=(track[i][0]-start.x-dx)**2+(track[i][1]-start.y-dy)**2;
+        if(d<best){best=d;index=i;}
+      }
+      return {point:track[index],value:[points[index][2],points[index][3]]};
+    }};
+  }
+  function guide(part,project,width,height,room){
     if(!part.kind)return null;
     const points=part.points.map(p=>{
       const [x,y,,w=1]=project(p);
       return [x*width,y*height,p[3],p[4],1/w];
     });
     if(points.some(p=>p[4]<=0||!p.every(Number.isFinite)))return null;
+    if(Number.isInteger(part.stop)&&points[part.stop])return stopGuide(points,part.stop,width,height,room);
     const pad=part.kind==="pad",n=points.length;
     const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
     const span=k=>Math.max(...points.map(p=>p[k]))-Math.min(...points.map(p=>p[k]));
     const extent=Math.max(span(0),span(1));
+    const scaleBy=Math.max(1,Math.min(110,width*.35,height*.44)/extent);
+    // When the projected measuring pad is nearly edge-on, unfold its
+    // calibrated cells. Preserve axis directions as far as the view allows.
+    // Other pads (freehand and classroom) stay continuous.
+    if(part.cell){
+      const [i,j]=part.cell,nx=points[2][2],ny=points[2][3];
+      const [u,v]=project(part.at),x0=u*width,y0=v*height;
+      const gain=Math.min(4,scaleBy);
+      const visible=points.every((p,t)=>{
+        const a=points[(t+1)%4],b=points[(t+3)%4];
+        const dx=(p[0]-x0)*gain,dy=(p[1]-y0)*gain;
+        if(room&&(-dx>room[0]||-dy>room[1]||dx>room[2]||dy>room[3]))return false;
+        if(Math.min(x0+dx,y0+dy,width-x0-dx,height-y0-dy)<8)return false;
+        const gap=Math.abs(cross(p,a,b))/Math.hypot(a[0]-p[0],a[1]-p[1]);
+        return gap*gain>=(t%2?nx:ny)*15;
+      });
+      if(!visible){
+        const size=Math.min(21,(width-48)/nx,(height-40)/ny);
+        const step=(axis,k,n,sign)=>{
+          if(!room)return sign*size;
+          const fit=d=>{
+            const back=d>0?k:n-k,ahead=n-back;
+            return Math.min(size,back?room[axis]/back:Infinity,ahead?room[axis+2]/ahead:Infinity);
+          };
+          const a=fit(sign),b=fit(-sign);
+          // On a partially scrolled-off board a full sweep may not fit.
+          // Keep the ticks distinct; a student can continue in a new drag.
+          return a>=14||a>=b?sign*Math.max(12,a):-sign*Math.max(12,b);
+        };
+        const sx=step(0,i,nx,points[1][0]<points[0][0]-7?-1:1);
+        const sy=step(1,j,ny,points[3][1]>points[0][1]+7?1:-1);
+        const at=(u,v)=>[width*.5+(u-nx/2)*sx,height*.5+(v-ny/2)*sy];
+        const track=points.map(p=>at(p[2],p[3])),ticks=[];
+        for(let b=0;b<=ny;b++)for(let a=0;a<=nx;a++)ticks.push(at(a,b));
+        const [x,y]=at(i,j);
+        const limit=(k,n)=>Math.max(0,Math.min(n,Math.round(k)));
+        return {track,ticks,pad:true,gain:1,start:{x,y},precision:true,read(dx,dy){
+          const u=limit(i+dx/sx,nx),v=limit(j+dy/sy,ny);
+          return {point:at(u,v),value:[u,v]};
+        }};
+      }
+    }
     // A pair can reach a mechanical limit with only one stop left.
     // Keep a short linked track usable while it is still visible.
     const linked=!pad&&part.grid?.second!=null;
@@ -175,7 +288,7 @@
     const start=nearest([x*width,y*height]);
     // An enlarged guide makes closely spaced stops controllable by touch.
     // Keep the initial pick fixed during the entire drag.
-    let gain=Math.min(narrow?16:4,Math.max(1,Math.min(110,width*.35,height*.44)/extent));
+    let gain=Math.min(narrow?16:4,scaleBy);
     // Keep a magnified classroom grip on the instrument, even when
     // picking it up at the very last stop on a narrow screen.
     if(part.lessonAxis!=null){

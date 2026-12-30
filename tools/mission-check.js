@@ -18,13 +18,24 @@ async function test(browser, base=url) {
   await page.locator("input[type=search]").fill("photoelectric");
   assert.equal(await page.locator(".ticket").count(),1);
   const sample=await page.evaluate(()=>[...new Set(["photoelectric","projectile","pendulum","lorentz","relative-motion","spring","freefall",...ProbeLab.kinds.map(k=>[...ProbeLab.cases.values()].find(m=>m.kind===k).id)])]);
+  // Enter the flat projection explicitly. meter-check.js exercises
+  // the default apparatus, gesture controls and changes of view.
+  base+="?view=2d";
+  await page.goto(base+"#"+sample[0]+"/try",{waitUntil:"domcontentloaded"});
   const suite=all?ids:sample;
   for(let step=0;step<suite.length;step+=10){
-    const done=await page.evaluate(async group=>{
+    const done=await page.evaluate(async({group,gap})=>{
       const kit=window.ProbeLab;
-      const run=id=>new Promise(resolve=>{
-        addEventListener("hashchange",()=>resolve(),{once:true}); location.hash=id;
-      });
+      const run=async id=>{
+        // Leave room for a real navigation. WebKit otherwise drops the
+        // 101st consecutive hash change in a tight automated loop.
+        if(gap)await new Promise(resolve=>setTimeout(resolve,gap));
+        await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>reject(Error("navigation stalled at "+id)),4000);
+          addEventListener("hashchange",()=>{clearTimeout(timer);resolve();},{once:true});
+          location.hash=id;
+        });
+      };
       const ok=(v,msg)=>{if(!v)throw Error(location.hash+" "+msg);};
       const dom=action=>document.querySelector('[data-action="'+action+'"]');
       function click(action){const btn=dom(action);ok(btn&&!btn.disabled,"control unavailable "+action);btn.click();}
@@ -130,7 +141,7 @@ async function test(browser, base=url) {
         within();
       }
       return group.length;
-    },suite.slice(step,step+10));
+    },{group:suite.slice(step,step+10),gap:engine==="webkit"&&all?130:0});
     if(step%50===0)console.log(engine,base,step+done);
   }
   await page.reload({waitUntil:"domcontentloaded"});

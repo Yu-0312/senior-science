@@ -6,6 +6,7 @@ struct FieldReportSheet: View {
     let lab: DarkMeter
     let copied: Bool
     let copy: () -> Void
+    var copyFailed = false
     @State var log = false
     @Environment(\.dismiss) private var dismiss
 
@@ -24,6 +25,10 @@ struct FieldReportSheet: View {
                     .help("Copy an image of your findings and the full text log (⇧⌘C)")
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }.controlSize(.large).padding(.horizontal,20).padding(.vertical,13)
+            if copyFailed {
+                Label("Couldn't copy. Select Full log to copy the text, or try again.", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(Color.amber).padding(.bottom,10)
+            }
             Divider()
             ScrollView {
                 if log {
@@ -82,6 +87,10 @@ struct ReportGraphic: View {
             if let check=lab.lampFinding {
                 Label(check,systemImage:"lightbulb.max").font(.callout).foregroundStyle(Color.sea)
                     .fixedSize(horizontal:false,vertical:true)
+            }
+            if let note=lab.arrivalNote {
+                Label(note.finding,systemImage:"clock")
+                    .font(.callout).fixedSize(horizontal:false,vertical:true)
             }
             if let note=lab.sensorNote {
                 if condensed { compactSensor(note) }
