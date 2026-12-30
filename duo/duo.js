@@ -758,7 +758,7 @@
     renderStats(); findLevels();
   }
 
-  // 在同一列展開兩條路線，讓窄螢幕與鍵盤也看得見完整選項。
+  // 在同一列展開各條路線，讓窄螢幕與鍵盤也看得見完整選項。
   function closePop(restoreFocus = false) {
     document.querySelectorAll(".node-wrap.open").forEach(wrap => {
       const node = $(".node", wrap);
@@ -791,6 +791,7 @@
       workshop.bind(alt, exp.id, { root: "../" });
       el("b", "", alt, "立體實作進度另計");
       el("span", "", alt, instruments.get(exp.id));
+      workshop.inquiry?.(pop,exp.id,"../",true);
     }
     go.focus({ preventScroll: true });
     wrap.scrollIntoView({ block: "nearest" });

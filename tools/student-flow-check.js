@@ -175,7 +175,7 @@ async function check(browser){
       const subjects=["photoelectric","pendulum-measure-g","pendulum"];
       for(const id of subjects){
         await visit("missions.html?view=3d#"+id+"/studio");
-        await q('.maker .verdict a[href="#'+id+'/challenge"]').waitFor({state:"attached"});
+        await q('.maker .verdict a[href="#'+id+'/challenge/board"]').waitFor({state:"attached"});
         await seen(".volume[data-ready=true]");
         await p.evaluate(id=>{
           const actions=ProbeLab.studio.labs.get(id).example;
@@ -214,6 +214,10 @@ async function check(browser){
           await p.keyboard.press(engine==="webkit"?"Shift+Alt+Tab":"Shift+Tab");
           assert(await link.evaluate(e=>e===document.activeElement));
           assert((await hit("a.primary")).ok);
+          await link.press("Enter");
+          await seen(".inquiry-intro");
+          assert.equal(new URL(p.url()).hash,"#"+id+"/challenge/board");
+          await q(".meter-space [data-ready=true]").waitFor({state:"attached"});
         }
       }
       console.log("6 projector layouts, expand/restore, pointer and keyboard passed.");

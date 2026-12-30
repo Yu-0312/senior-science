@@ -3,6 +3,7 @@
 "use strict";
 const assert=require("node:assert/strict");
 module.exports=async function verify(p,id,teacher=false,source="student"){
+  await require("./verify-inquiry-sheet.js")(p,id,teacher,source);
   const before=new URL(p.url());
   const link=p.locator('[data-field-invite="'+id+'"]').first();
   await link.waitFor();

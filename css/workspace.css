@@ -39,3 +39,35 @@ body:has(.instrument-dialog[open]){overflow:hidden}
   .instrument-strip .instrument-status{font-size:.81rem}
   .field-invite{padding:8px;gap:8px}
 }
+.workspace-invites{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(268px,100%),1fr));
+  gap:9px;order:7;margin:13px auto 6px;width:min(100%,860px);min-width:0
+}
+.workspace-invites .field-invite,.board-invite{
+  width:100%;max-width:100%;margin:0;min-height:80px;padding:11px 12px;gap:10px
+}
+.board-invite{
+  display:flex;align-items:center;box-sizing:border-box;text-align:left;
+  background:#0b192a;border:1px solid #3c556e;color:#fff;text-decoration:none;
+  border-radius:15px;line-height:1.4;min-width:0
+}
+.board-invite:focus-visible,.guide-boards a:focus-visible{outline:3px solid var(--accent,#008a78);outline-offset:3px}
+.board-invite:hover,.board-invite:focus-visible{background:#162942;border-color:#9fceff;text-decoration:none}
+.board-invite-image{position:relative;display:block;flex:0 0 clamp(58px,31%,143px);aspect-ratio:2;overflow:hidden;border-radius:6px}
+.board-invite-image img{position:absolute;display:block;margin:0!important;max-width:none!important;max-height:none!important;width:500%!important;height:400%!important}
+.board-invite-copy{display:grid;gap:4px;font-size:.85rem;font-weight:650;color:#99d3ff;min-width:0}
+.board-invite-copy strong{color:#f7fbff;font-size:1.02rem;line-height:1.52;text-wrap:pretty;overflow-wrap:anywhere}
+.board-invite-arrow{font-size:1.25rem;color:#99d3ff;margin-left:auto}
+.guide-boards{display:flex;align-items:center;justify-content:space-between;gap:4px;
+  border-top:1px solid var(--border,#9aa3b94d);padding-top:6px;width:100%;margin-top:3px;flex-wrap:wrap}
+.guide-boards b{font-size:.87rem;margin-right:4px}
+.guide-boards a{min-height:40px;display:flex;align-items:center;justify-content:center;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);border-radius:9px;text-decoration:none;
+  font-size:.92rem;font-weight:620;line-height:1.45;padding:5px 8px;flex:1 0 auto}
+.guide-boards a:hover{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+@media(max-width:640px){
+  .workspace-invites .field-invite,.board-invite{min-height:72px;padding:9px 10px;gap:8px}
+  .guide-boards a{min-height:44px}
+}
+@media print{.workspace-invites,.guide-boards{display:none}}

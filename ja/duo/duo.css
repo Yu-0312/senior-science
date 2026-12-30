@@ -987,3 +987,8 @@ ol.task-goal li + li { margin-top: 6px; }
   .settings-label { grid-column:1/-1; grid-row:3; }
   .settings-pair { grid-column:1/-1; grid-row:4; grid-template-columns:minmax(0,1fr); }
 }
+.node-pop .board-branch b{color:#b6deff}
+.node-pop .board-branch{border-left:1px solid #ffffff40;padding-left:14px}
+@media(max-width:780px){
+  .node-pop .board-branch{border:0;border-top:1px solid #ffffff40;padding:9px 0 0}
+}

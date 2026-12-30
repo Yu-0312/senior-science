@@ -107,6 +107,7 @@
     if(window.PhysicsWorkspace){
       const apply=make("a","guide-link",handoff,"情境追問");
       window.PhysicsWorkspace.bind(apply,c.id,{field:true,demo:true});
+      window.PhysicsWorkspace.stations?.(body,c.id);
     }
     // 暫借投影幕既有的讀數區，一次放大一個量。切回普通演示立即恢復原讀數。
     const dock = c.root.querySelector(".sim-readout-panel");

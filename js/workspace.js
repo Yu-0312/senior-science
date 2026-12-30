@@ -17,7 +17,7 @@
     if(active && key!==active.key)active.close();
     if(!active && key && key===recent?.key && recent.url===location.href){
       const launch=recent.anchor.isConnected?recent.anchor:
-        Array.from(document.querySelectorAll("[data-instrument],[data-field-invite]")).find(a=>a.href===recent.path);
+        Array.from(document.querySelectorAll("[data-instrument],[data-field-invite],[data-board-invite]")).find(a=>a.href===recent.path);
       launch?.click();
     }
   });
@@ -38,21 +38,64 @@
   }
   // The challenge names and photos are optional. Register a working link
   // immediately, even when the small title index is not cached yet.
-  let index;
-  function titles(root){
-    if(window.PhysicsFieldIndex)return Promise.resolve(window.PhysicsFieldIndex);
-    if(!index)index=new Promise(resolve=>{
+  const indices=new Map();
+  function titles(root,board=false){
+    const key=board?"PhysicsInquiryIndex":"PhysicsFieldIndex";
+    if(window[key])return Promise.resolve(window[key]);
+    if(!indices.has(key))indices.set(key,new Promise(resolve=>{
       const script=document.createElement("script");
-      script.src=root+"js/missions/field-index.js?v="+window.PhysicsLabSite.build;
-      script.onload=()=>resolve(window.PhysicsFieldIndex);
-      script.onerror=()=>{index=null;resolve(null);};
+      script.src=root+"js/missions/"+(board?"inquiry":"field")+"-index.js?v="+window.PhysicsLabSite.build;
+      script.onload=()=>resolve(window[key]);
+      script.onerror=()=>{indices.delete(key);resolve(null);};
       document.head.append(script);
+    }));
+    return indices.get(key);
+  }
+  function inquiry(parent,id,root="",compact=false){
+    if(!catalog.has(id))return;
+    const a=el("a",compact?"node-branch board-branch":"board-invite",parent);
+    bind(a,id,{root,board:true});
+    const copy=compact?a:el("span","board-invite-copy",a);
+    el(compact?"b":"span","",copy,"圖解挑戰");
+    const label=el(compact?"span":"strong","",copy,"把讀數畫成證據");
+    if(!compact)el("span","board-invite-arrow",a,"→").setAttribute("aria-hidden","true");
+    titles(root,true).then(data=>{
+      const item=data?.get(id);
+      if(!item)return;
+      label.textContent=item[0];
+      a.title=item[1];
+      if(compact)return;
+      // Group just 20 unlabeled sketches per sheet. The catalog determines
+      // their stable ordering in both languages, including offline archives.
+      const i=Array.from(data.keys()).indexOf(id);
+      const src=root+(document.documentElement.lang==="ja"?"../":"")+
+        "icons/inquiry/set-"+Math.floor(i/20)+".webp?v="+window.PhysicsLabSite.build;
+      const tile=el("span","board-invite-image",null);
+      const img=el("img","",tile);
+      img.width=1600;img.height=640;img.alt="";img.loading="lazy";img.decoding="async";
+      img.style.left=-(i%5)*100+"%";img.style.top=-Math.floor(i%20/5)*100+"%";
+      img.onerror=()=>tile.remove();
+      img.src=src;a.prepend(tile);
     });
-    return index;
+    return a;
+  }
+  function stations(parent,id){
+    if(!catalog.has(id))return;
+    const group=el("div","guide-boards",parent);
+    group.setAttribute("role","group");
+    group.setAttribute("aria-label","圖解挑戰");
+    el("b","",group,"圖解");
+    ["第一筆","對照","解圖"].forEach((text,i)=>{
+      const a=el("a","",group,text);
+      bind(a,id,{board:true,demo:true,node:i+1});
+      a.title="圖解挑戰"+" · "+text;
+    });
   }
   function offer(parent,id,root=""){
     if(!catalog.has(id))return;
-    const a=el("a","field-invite",parent);
+    const set=el("div","workspace-invites",parent);
+    inquiry(set,id,root);
+    const a=el("a","field-invite",set);
     bind(a,id,{root,field:true});
     const lines=el("span","field-invite-copy",a);
     el("span","",lines,"情境應用");
@@ -76,13 +119,16 @@
   }
   function bind(a,id,opts={}){
     if(!catalog.has(id))return a;
-    const part=opts.field?(opts.demo?"/teach-field/1/start":"/transfer"):opts.parts?"/parts":opts.demo?"/demo":"/studio";
+    const part=opts.board?(opts.demo?"/teach/board/"+opts.node:"/challenge/board"):
+      opts.field?(opts.demo?"/teach-field/1/start":"/transfer"):opts.parts?"/parts":opts.demo?"/demo":"/studio";
     const mode=opts.field&&opts.demo?"":"?view=3d";
     const path=(opts.root||"")+"missions.html"+mode+"#"+id+part;
     a.href=path;a.target="_blank";a.rel="noopener";
-    if(opts.field)a.dataset.fieldInvite=id;else a.dataset.instrument=id;
+    if(opts.board)a.dataset.boardInvite=id;
+    else if(opts.field)a.dataset.fieldInvite=id;
+    else a.dataset.instrument=id;
     if(opts.label)a.textContent=opts.label;
-    const summary=opts.field?(opts.demo?"教師節點":"情境應用"):opts.parts?"器材導覽":window.PhysicsLabVolumes.get(id)||catalog.get(id);
+    const summary=opts.board?(opts.demo?"教師解圖":"圖解挑戰"):opts.field?(opts.demo?"教師節點":"情境應用"):opts.parts?"器材導覽":window.PhysicsLabVolumes.get(id)||catalog.get(id);
     a.title=summary;
     if(opts.preview)picture(a,id,opts.root);
     // Local archives open a sibling file directly. Some browsers give each
@@ -106,11 +152,11 @@
       }
       if(key)recent={anchor:a,key,url,path:a.href};
       const dlg=el("dialog","instrument-dialog",document.body);
-      dlg.setAttribute("aria-label",summary);
+      dlg.setAttribute("aria-label",opts.board?summary+" · "+catalog.get(id):summary);
       const top=el("div","instrument-strip",dlg);
       const back=el("button","instrument-return",top,"← 返回");
       back.type="button";
-      const status=el("span","instrument-status",top,opts.field?summary:opts.parts?"器材導覽":opts.demo?"立體演示":"立體實作");
+      const status=el("span","instrument-status",top,opts.field||opts.board?summary:opts.parts?"器材導覽":opts.demo?"立體演示":"立體實作");
       status.setAttribute("role","status");
       const external=el("a","instrument-out",top,"另開分頁 ↗");
       external.rel="noopener";external.target="_blank";external.href=path;
@@ -123,7 +169,15 @@
         if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=="bench-state"||e.data.id!==id)return;
         const state=e.data;
         if(state.close){dismiss();return;}
-        if(opts.field){
+        if(opts.board){
+          if(!state.board||state.teacher!==!!opts.demo)return;
+          const n=state.node;
+          if(opts.demo&&(!Number.isInteger(n)||n<1||n>3))return;
+          external.hash=id+(opts.demo?"/teach/board/"+n:"/challenge/board");
+          if(["2d","3d","chart"].includes(state.view))external.search="?view="+state.view;
+          status.textContent=summary+(opts.demo?" · "+n+" / 3":"")+(state.solved?" ✓":"");
+          status.classList.toggle("verified",!!state.solved);
+        }else if(opts.field){
           if(!Number.isInteger(state.scenario)||state.scenario<1||state.scenario>3)return;
           const step=["start","near","change","pass"].includes(state.point)?"/"+state.point:"";
           const suffix=state.teacher?"/teach-field/"+state.scenario+step:"/transfer/"+state.scenario;
@@ -147,7 +201,7 @@
         dlg.remove();
         if(a.isConnected && location.href===url)a.focus({preventScroll:true});
         if(completed)window.dispatchEvent(new CustomEvent("instrument-finished",{detail:{id}}));
-        if(!opts.demo&&!opts.parts&&!opts.field)window.dispatchEvent(new CustomEvent("instrument-closed",{detail:{id}}));
+        if(!opts.demo&&!opts.parts&&!opts.field&&!opts.board)window.dispatchEvent(new CustomEvent("instrument-closed",{detail:{id}}));
       }
       function dismiss(){
         if(active?.dialog!==dlg)return;
@@ -166,5 +220,5 @@
     });
     return a;
   }
-  window.PhysicsWorkspace={bind,picture,offer};
+  window.PhysicsWorkspace={bind,picture,offer,inquiry,stations};
 })();

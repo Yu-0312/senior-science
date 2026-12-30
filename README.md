@@ -144,6 +144,25 @@
   <img src="docs/images/parts-light.webp" alt="單擺的立體器材、部位標示與觀察提示" width="100%">
 </picture>
 
+### 用實測讀數解圖
+
+[從 226 題中挑一題](https://senior-science.vercel.app/missions.html#measurements) · [教師備課](https://senior-science.vercel.app/missions.html#measurements/teach) · [日本語](https://senior-science.vercel.app/ja/missions.html#measurements)
+
+先操控儀器，留下兩筆以上符合題意的讀數。圖上的光閘、砝碼、夾具或探頭會依照剛才量到的值改變。你可以先試一個做法，再對照上一次的圖和讀數，決定下一個要調整的地方。每題也有可用鍵盤精調的控制項。
+
+| 想試什麼 | 學生解圖 | 教師切入點 |
+| --- | --- | --- |
+| 一輛車在兩次曝光之間是否折返 | [補回遺失的車影](https://senior-science.vercel.app/missions.html?view=3d#uniform-accel/challenge/board) | [先看第一筆位置](https://senior-science.vercel.app/missions.html#uniform-accel/teach/board/1) |
+| 改變氣路如何平衡壓床 | [分配膜片](https://senior-science.vercel.app/missions.html?view=3d#gas/challenge/board) | [對照兩筆讀數](https://senior-science.vercel.app/missions.html#gas/teach/board/2) |
+| 不同曝光時間如何改變色彩 | [調整兩色快門](https://senior-science.vercel.app/missions.html?view=3d#rgb-color-mixing/challenge/board) | [直接進入配色](https://senior-science.vercel.app/missions.html#rgb-color-mixing/teach/board/3) |
+| 粒子如何決定原子和離子的性質 | [移動粒子](https://senior-science.vercel.app/missions.html?view=3d#atom-structure/challenge/board) | [操作原子模型](https://senior-science.vercel.app/missions.html#atom-structure/teach/board/3) |
+
+* **學生**　解圖後開啟「我的圖解紀錄」，可以補上理由，列印或下載為單獨的 HTML。檔案保留你選用的讀數、上次嘗試和通過驗證的圖，不會執行程式。自己的文字只寫入這台裝置，下載時也會一併收進檔案。
+* **老師**　從「第一筆」「對照」「解圖」任選切入點，隨時切換。點「圖解活動單」會得到空白作答區和起始圖。學生 QR 一律開啟學生關卡，不會帶出教師的答題狀態。投影操作不寫入學生進度，切換節點會重建示範。
+* **繼續舊進度**　原有的量測挑戰和作答紀錄仍可回看。解圖有獨立的進度，符合條件時可以引用已有的量測。未知樣本使用同一次實驗的讀數，避免把兩種材料當成同一種。
+
+詳見 [教材、路由與圖解回歸測試](docs/inquiry.md)。
+
 ### 用器材取得證據
 
 [量測任務](https://senior-science.vercel.app/missions.html#measurements)的 226 題都能在立體器材、平面示意和數據比較之間切換。三個畫面共用目前的設定與量測紀錄。圖中運動速度、比例與顏色為教學示意，計算時請用讀數欄的數值。

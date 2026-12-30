@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261230-2024";
+const BUILD = "20261230-2209";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -176,6 +176,10 @@ const SUBAPP_VERSIONED = [
   "js/missions/spatial.js", "js/missions/volume.js", "js/missions/hardware.js", "js/missions/focus-solids.js",
   "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
   "css/measure.css", "js/missions/measure.js", "js/missions/measure-questions.js", "js/missions/measure-space.js",
+  "css/inquiry.css", "js/missions/inquiry.js", "js/missions/inquiry-index.js", "js/missions/inquiry-view.js", "js/missions/inquiry-journal.js",
+  "js/missions/inquiry-mech-kit.js", "js/missions/inquiry-mech-1.js", "js/missions/inquiry-mech-2.js", "js/missions/inquiry-mech-3.js",
+  "js/missions/inquiry-wave-kit.js", "js/missions/inquiry-wave-1.js", "js/missions/inquiry-wave-2.js", "js/missions/inquiry-wave-3.js",
+  "js/missions/inquiry-em-kit.js", "js/missions/inquiry-em-1.js", "js/missions/inquiry-em-2.js", "js/missions/inquiry-em-3.js",
   "js/missions/measure-mech-kit.js", "js/missions/measure-mech-1.js", "js/missions/measure-mech-2.js", "js/missions/measure-mech-3.js",
   "js/missions/measure-wave-kit.js", "js/missions/measure-wave-1.js", "js/missions/measure-wave-2.js", "js/missions/measure-wave-3.js",
   "js/missions/measure-em-kit.js", "js/missions/measure-em-1.js", "js/missions/measure-em-2.js", "js/missions/measure-em-3.js",
@@ -214,6 +218,8 @@ const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(READING_ASSETS)
   .concat([(PAGE_LANG === "ja" ? "../" : "") + "icons/photoelectric-09.webp?v=" + BUILD])
   .concat(BENCH_IDS.map(id => (PAGE_LANG === "ja" ? "../" : "") + "icons/benches/" + id + ".webp?v=" + BUILD))
+  .concat(Array.from({length: Math.ceil(BENCH_IDS.length / 20)}, (_, i) =>
+    (PAGE_LANG === "ja" ? "../" : "") + "icons/inquiry/set-" + i + ".webp?v=" + BUILD))
   .concat(BENCH_IDS.filter(id => !FIELD_PLANES.includes(id)).map(id =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/field/" + id + ".webp?v=" + BUILD))
   .concat(PAGE_LANG === "ja" ? [] : ["lessons.html"])

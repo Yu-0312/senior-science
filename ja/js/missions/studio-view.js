@@ -77,7 +77,7 @@
     nodes.forEach(box=>watcher.observe(box));
     return ()=>watcher.disconnect();
   }
-  function mount({root,live,info,spec,teacher,el,button,link,route,modes,storageWarning,remember,fieldOffer}){
+  function mount({root,live,info,spec,teacher,el,button,link,route,modes,challenge,storageWarning,remember,fieldOffer}){
     const {id}=spec,origin="#"+id;
     const embedded=parent!==window&&location.protocol!=="file:"&&new URLSearchParams(location.search).get("inside")==="lesson";
     const relay=data=>{if(embedded)window.parent.postMessage({type:"bench-state",id,...data},location.origin);};
@@ -233,7 +233,7 @@
     const tip=button(outcome,"chip","ヒントを見る",()=>{help=!help;feedback();},"hint");
     const next=embedded
       ?button(outcome,"primary","元の問題に戻る",()=>relay({close:true}),"return-to-lesson")
-      :link(outcome,"primary","次は測定に挑戦 →",origin+"/challenge");
+      :link(outcome,"primary","次は測定に挑戦 →",origin+"/"+challenge(id));
     const think=el("div","rethink",status);
     let onward;
     el("strong","",think,teacher?"生徒への問い":"条件を変えて考えよう");

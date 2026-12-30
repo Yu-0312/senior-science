@@ -81,6 +81,8 @@ async function check(browser, base, w, h) {
         const tabs = [...document.querySelectorAll(".guide-tab")], main = document.querySelector(".guide-main");
         if (tabs.length < 3 || !main) return { missing: "沒有分步講解" };
         for (let k = 1; k < tabs.length; k++) {
+          if (Array.from(document.querySelectorAll(".guide-boards [data-board-invite]")).filter(a=>a.checkVisibility()).length !== 3)
+            return { missing: "缺少教師解圖節點" };
           tabs[k].click();
           await raf();
           main.click();

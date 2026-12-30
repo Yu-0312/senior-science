@@ -60,7 +60,7 @@ async function completed(page,f,embedded){
   if(embedded){
     await page.locator(".instrument-status.verified").waitFor();
     assert.equal(await button.getAttribute("data-action"),"return-to-lesson");
-  }else assert.equal(await button.getAttribute("href"),"#ohms/challenge");
+  }else assert.equal(await button.getAttribute("href"),"#ohms/challenge/board");
   return checkBox(page,button,"completed",true);
 }
 async function open(page,selector,touch){

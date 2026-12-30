@@ -671,6 +671,10 @@
       mission.href = "missions.html#" + id + "/studio"; mission.target = "_blank"; mission.rel = "noopener";
       window.PhysicsWorkspace?.bind(mission,id);
       shortcuts.appendChild(mission);
+      if(window.PhysicsWorkspace){
+        const sketch=el("a","path-link path-inquiry",shortcuts);
+        window.PhysicsWorkspace.bind(sketch,id,{board:true,label:"図で解く"});
+      }
       paintMission();
       refreshMission();
     }
