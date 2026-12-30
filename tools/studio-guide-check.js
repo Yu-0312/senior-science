@@ -14,7 +14,18 @@ async function check(browser){
     const original=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind.startsWith("webgl")?null:original.call(this,kind,...args)};
   });
-  await p.goto(src);
+  const bookmark="#projectile/demo/chapter-1-step-1";
+  await p.goto(src+bookmark+"/3d");
+  const chosen=p.locator("#teacher");
+  await p.locator("#solid canvas").waitFor();
+  assert((await chosen.getAttribute("href")).endsWith("?view=3d"+bookmark));
+  assert.match(await p.locator("#place").innerText(),/^節點 1/);
+  await p.locator("#flat").click();
+  assert(!(await chosen.getAttribute("href")).includes("?view=3d"));
+  await p.waitForFunction(hash=>location.hash===hash,bookmark);
+  await p.reload();
+  assert((await chosen.getAttribute("href")).endsWith(bookmark));
+  assert(await p.locator("#scene").isVisible());
   assert.deepEqual(errors,[]);
   const q=s=>p.locator(s);
   const ids=await q("#menu button").evaluateAll(bs=>bs.map(b=>b.dataset.id));
@@ -38,7 +49,7 @@ async function check(browser){
   await q("#solid").press("PageDown");
   await q("#solid").press("v");
   assert(await q("#scene").isVisible());
-  assert.match(await q("#teacher").getAttribute("href"),/#projectile\/demo\/1$/);
+  assert.match(await q("#teacher").getAttribute("href"),/#projectile\/demo\/chapter-1-step-1$/);
   await q("#flat").press("v");
   if(!phone){
     await p.keyboard.press("f");
@@ -65,10 +76,13 @@ async function check(browser){
       const S=ProbeLab.studio,s=S.labs.get(id);
       const history=S.history(s,s.example);
       $('#menu button[data-id="'+id+'"]').click();
-      function verify(k,slug=k){
+      function verify(k,slug=S.timeline(s).token(k)){
         const box=$("#solid"),canvas=$("#solid canvas"),state=history[k].state;
         if(!canvas?.width||box.dataset.id!==id||box.dataset.node!==String(k))throw Error(id+" empty model "+k);
-        if(!$("#teacher").href.endsWith("#"+id+"/demo/"+slug)||!$("#student").href.endsWith("#"+id+"/studio"))throw Error(id+" wrong link");
+        if(!$("#teacher").href.endsWith("?view=3d#"+id+"/demo/"+slug)||!$("#student").href.endsWith(".html#"+id+"/studio"))throw Error(id+" wrong link "+k);
+        if(!$("#place").textContent.startsWith("節點 "+k+" / "+(history.length-1)+"　"))throw Error(id+" wrong number "+k);
+        const v=S.frame(s,state);
+        if(v.met&&!v.won&&!$("#take").textContent.includes(v.stage.carry?"沿用":"回到起點"))throw Error(id+" wrong hand-off "+k);
         if(!$("#read").textContent.endsWith(S.frame(s,state).reading))throw Error(id+" wrong record "+k);
         if($("#evidence").textContent!==s.question)throw Error(id+" question");
         if(document.documentElement.scrollWidth>innerWidth+2)throw Error(id+" exceeds viewport "+k);

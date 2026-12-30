@@ -17,7 +17,8 @@ class Shape{
 const partial=process.argv.includes("--partial");
 function tests(prefix){
   const old=require("./fixtures/studio-v2.json"),files=new Map();
-  const archives=[require("./fixtures/studio-20261230.json"),require("./fixtures/studio-20261230-0353.json")];
+  const archives=[require("./fixtures/studio-20261230.json"),require("./fixtures/studio-20261230-0353.json"),
+    require("./fixtures/studio-20261230-1457.json")];
   const localStorage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)};
   const ctx=vm.createContext({window:{},localStorage,document:{createElementNS:(_,tag)=>new Shape(tag)}});
   for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments"]){
@@ -34,6 +35,39 @@ function tests(prefix){
     const {id,initial,example}=spec;
     try{
       assert(ids.includes(id));assert(!titles.has(spec.title),"duplicate title");titles.add(spec.title);
+      const map=S.timeline(spec);
+      const names=new Set();
+      let i=0;
+      spec.stages.forEach((stage,k)=>{
+        const start=i;
+        assert.equal(map.starts[k],start);
+        assert.equal(map.seek("chapter-"+(k+1)+"-step-"+stage.example.length).index,start,"an old observation cannot show the answer");
+        for(let j=0;j<=stage.example.length;j++,i++){
+          const entry=map.token(i);
+          assert.equal(entry,"chapter-"+(k+1)+(j===0?"":j===stage.example.length?"-end":"-step-"+j));
+          assert(!names.has(entry));names.add(entry);
+          const link=map.seek(entry);
+          assert.equal(link.index,i);assert(link.chapter);assert(!link.changed);
+          assert.equal(map.seek(String(i)).index,i);
+        }
+      });
+      assert.equal(i,example.length+1);
+      for(const key of ["chapter-0","chapter-99","chapter-01","chapter-x","chapter-1-end-2","-1","+1","1.0","1e0","0x1","Infinity","__proto__","99999"]){
+        assert.equal(map.seek(key).index,0,"malformed demo URL");
+      }
+      for(const old of archives.map(a=>a[id])){
+        for(let n=example.length+1;n<=old.length;n++){
+          const newest=archives.slice().reverse().map(a=>a[id]).find(a=>a.length>=n);
+          const k=newest.slice(0,n).filter(a=>a[0]==="@next").length;
+          const end=n===newest.length||newest[n][0]==="@next";
+          const recovered=map.seek(String(n));
+          assert(recovered.changed&&recovered.chapter,"lost published link");
+          const link=map.token(recovered.index);
+          assert.equal(Number(link.split("-")[1]),k+1);
+          assert.equal(link.endsWith("-end"),end,"old observation became a reveal");
+        }
+      }
+      assert(!map.seek(String(Math.max(example.length,...archives.map(a=>a[id].length))+1)).chapter);
       assert(!goals.has(spec.goal),"duplicate goal");goals.add(spec.goal);
       const render=(s,t)=>{
         frames++;
@@ -44,6 +78,10 @@ function tests(prefix){
         for(const c of v.controls.values()){
           assert(c.label && typeof c.key==="string" && c.key.length);
           assert(c.x>=0&&c.x<=480&&c.y>=0&&c.y<=240,"out of bounds "+c.key);
+          if(c.value!=null){
+            assert.equal(c.kind,"drag");
+            assert(typeof c.value==="string"&&!/(NaN|Infinity|undefined|\[object)/.test(c.value),"bad calibration "+id+" "+c.key);
+          }
         }
         return v;
       };

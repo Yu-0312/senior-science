@@ -170,7 +170,23 @@ const active=(el,on)=>el.setAttribute('aria-current',String(on));
 function button(parent,label,action){
  const b=document.createElement('button');b.textContent=label;b.onclick=action;$(parent).append(b);return b;
 }
-function show(n,fromChapter=false){
+// The classroom and this file share the same chapter-relative addresses.
+let stamp;
+function bookmark(){
+ if(!current)return;
+ const target=new URL($('student').href),solid=!$('solid').hidden;
+ if(solid)target.searchParams.set('view','3d');
+ target.hash=current.id+'/demo/'+S.timeline(current.spec).token(index);
+ $('teacher').href=target.href;
+ const hash=target.hash+(solid?'/3d':'');
+ // Keep the file bookmarkable. Coalesce rapid projector key repeats.
+ clearTimeout(stamp);
+ stamp=setTimeout(()=>{
+   if(location.hash===hash)return;
+   try{history.replaceState(null,'',hash)}catch{}
+ },120);
+}
+function show(n){
  const spec=current.spec;
  projection.hideNotes();
  index=n;
@@ -178,7 +194,7 @@ function show(n,fromChapter=false){
  svg.querySelectorAll('.hotspot').forEach(node=>node.remove());
  const v=S.frame(spec,records[n].state,svg);
  const indexOfStage=records[n].state.prior?.length||0;
- $('place').textContent='節點 '+(n+1)+' / '+records.length+'　'+(n?records[n].label:'起點');
+ $('place').textContent='節點 '+n+' / '+(records.length-1)+'　'+(n?records[n].label:'起點');
  Array.from($('chapters').children).forEach((b,k)=>active(b,k===indexOfStage));
  projection.update(current.id,v);
  $('goal').textContent=(spec.stages?(indexOfStage+1)+' / '+spec.stages.length+'　':'')+(v.stage?.goal||spec.goal);
@@ -190,11 +206,11 @@ function show(n,fromChapter=false){
  }
  $('read').textContent=(v.won?'✓ ':'')+v.reading;
  $('scene').setAttribute('aria-label',spec.title+' · '+v.reading);
- $('take').textContent=v.won?spec.why:v.met?'已取得對照。下一步會保留這筆讀數，器材回到起點。':v.hint;
+ $('take').textContent=v.won?spec.why:v.met?
+   (v.stage.carry?'保留這筆讀數，下一段將沿用實驗中的設定。':'保留這筆讀數，下一段器材會回到起點。'):v.hint;
  $('back').disabled=n===0;$('next').disabled=n===records.length-1;
  Array.from($('nodes').children).forEach((b,k)=>active(b,k===n));
- const slug=fromChapter?'chapter-'+(indexOfStage+1):String(n);
- $('teacher').href=$('student').href.replace(/studio$/,'demo/'+slug);
+ bookmark();
 }
 function select(r){
  current=r;records=S.history(r.spec,r.spec.example);
@@ -204,13 +220,13 @@ function select(r){
  r.spec.chapters.forEach((title,k)=>{
   const node=records.findIndex(x=>(x.state.prior?.length||0)===k);
   if(node<0)throw Error('Missing chapter '+r.id+' '+k);
-  button('chapters',(k+1)+'　'+title,()=>show(node,true));
+  button('chapters',(k+1)+'　'+title,()=>show(node));
  });
  $('evidence').textContent=r.spec.question;
  $('why').textContent=r.spec.why;$('details').open=false;
  $('nodes').replaceChildren();$('steps').replaceChildren();
  records.forEach((step,i)=>{
-   const label=i?i+' · '+step.label:'起點';
+   const label=i?i+' · '+step.label:'0 · 起點';
    button('nodes',label,()=>show(i));
    if(i){
     const li=document.createElement('li');li.textContent=step.label+'　'+S.frame(r.spec,step.state).reading;$('steps').append(li);
@@ -268,7 +284,18 @@ document.addEventListener("keydown",e=>{
  if(command==="model"&&!$('solid').hidden)$('flat').click();
  else $(command).click();
 });
-filter();
+function openBookmark(){
+ const [id,kind,token,view]=location.hash.slice(1).split('/');
+ const row=kind==='demo'&&rows.find(r=>r.id===id);
+ if(row)$('q').value=$('filter').value='';
+ filter();
+ if(!row)return;
+ if(current!==row)select(row);
+ show(S.timeline(row.spec).seek(token).index);
+ if((view==='3d')!==!$('solid').hidden)$(view==='3d'?'model':'flat').click();
+}
+window.addEventListener('hashchange',openBookmark);
+openBookmark();
 })();</script></body></html>`;
 fs.writeFileSync(out,doc);
 console.log(out,Buffer.byteLength(doc));

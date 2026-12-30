@@ -1,4 +1,4 @@
-// node tools/audit-inquiry.js [path to missions folder] [actions per trial] [--aimed] [--only=id,id] > audit.json
+// node tools/audit-inquiry.js [path to missions folder] [actions per trial] [--aimed] [--only=id,id] [--seed=1123] [--trials=128] [--stages] > audit.json
 // Difficulty indicators for manual review, not a model of real students.
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
@@ -13,12 +13,24 @@ if(aimed){
     vm.runInContext(fs.readFileSync(path.join(dir,f),"utf8"),ctx);
 }
 const {catalog,studio:S,spatial:B}=ctx.window.ProbeLab;
-const trials=128,budget=Number(process.argv[3]||8);
+// Keep the original stream for comparisons. Use a separate seed to
+// cross-check short runs before changing an experiment.
+function numeric(name,fallback,min,max){
+  const flag=process.argv.find(a=>a.startsWith("--"+name+"="));
+  if(flag===undefined)return fallback;
+  const raw=flag.slice(name.length+3);
+  if(!/^\d+$/.test(raw)||Number(raw)<min||Number(raw)>max)throw Error("invalid "+name);
+  return Number(raw);
+}
+const detail=process.argv.includes("--stages");
+const salt=numeric("seed",1123,0,4294967295);
+const trials=numeric("trials",128,1,4096),budget=Number(process.argv[3]||8);
 if(!Number.isInteger(budget)||budget<1||budget>S.limit)throw Error("invalid action budget");
 const only=process.argv.find(a=>a.startsWith("--only="))?.slice(7).split(",");
 const rows=catalog.filter(([id])=>!only||only.includes(id)).map(([id,topic,unit])=>{
   const m=S.labs.get(id);
-  let seed=1123;
+  let seed=salt;
+  const passes=m.stages.map(()=>0);
   for(const c of id)seed=(Math.imul(31,seed)+c.charCodeAt(0))>>>0;
   const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296);};
   let actions=0,pattern=[],hits=0,shortest=null,steps=S.history(m,m.example);
@@ -71,7 +83,7 @@ const rows=catalog.filter(([id])=>!only||only.includes(id)).map(([id,topic,unit]
     actions++;
   }
   for(let j=0;j<trials;j++){
-    let view=S.frame(m,m.initial);
+    let view=S.frame(m,m.initial),stage=0;
     for(let n=1;n<=budget;n++){
       const choices=[...view.controls.values()].filter(c=>c.apply&&c.key!=="@next");
       if(!choices.length)break;
@@ -83,12 +95,19 @@ const rows=catalog.filter(([id])=>!only||only.includes(id)).map(([id,topic,unit]
       if(!next)throw Error(id+" invalid "+a);
       view=S.frame(m,next);
       // Never count pressing Continue as an achievement or a random choice.
-      if(view.controls.get("@next")?.apply)view=S.frame(m,S.act(view,["@next"]));
-      if(view.won){hits++;shortest=Math.min(shortest??n,n);winAt.push(n);break;}
+      if(view.controls.get("@next")?.apply){
+        passes[stage++]++;
+        view=S.frame(m,S.act(view,["@next"]));
+      }
+      if(view.won){passes[stage]++;hits++;shortest=Math.min(shortest??n,n);winAt.push(n);break;}
     }
   }
   const row={id,topic,unit,title:m.title,actions,pattern:pattern.join(" "),hits,shortest};
+  if(detail){
+    if(passes.at(-1)!==hits||passes.some((k,i)=>k>(i?passes[i-1]:trials)))throw Error("invalid stages "+id);
+    row.passes=passes;
+  }
   if(aimed)row.withinEight=winAt.filter(n=>n<=8).length;
   return row;
 });
-console.log(JSON.stringify({trials,budget,...(aimed?{aimed}:{}),rows},null,2));
+console.log(JSON.stringify({trials,budget,...(salt!==1123||detail?{seed:salt}:{}),...(aimed?{aimed}:{}),rows},null,2));

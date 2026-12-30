@@ -17,7 +17,15 @@ function lab(id,stages,verify){
   const won = state => view(state).won;
   function go(state,...actions){
     for(const act of actions){
-      state = S.act(view(state),act);
+      const live=view(state);
+      let next=S.act(live,act);
+      if(live.legacyControls.has(act[0])){
+        const archive={"brownian-diffusion":["radius"],"critical-angle":["outside"]};
+        assert(archive[id]?.includes(act[0]),id+" unexpected legacy control");
+        assert.equal(next,null,id+" replay command leaked");
+        next=S.history({...spec,initial:state},[act])[1]?.state;
+      }
+      state=next;
       assert(state,id+" missing "+act[0]);
     }
     return state;

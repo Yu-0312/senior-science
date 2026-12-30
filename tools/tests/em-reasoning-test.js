@@ -20,15 +20,24 @@ for (const file of ["engine", "catalog", "scene", "studio", "em-studio", "spatia
 const { studio: S, spatial: B } = context.window.ProbeLab;
 const next = ["@next"], close = (a, b) => assert(Math.abs(a - b) < 1e-10, a + " ≠ " + b);
 
-function instrument(id) {
+function instrument(id, archived = false) {
   const spec = S.labs.get(id);
-  const frame = state => S.frame(spec, state);
+  // The original bridge used polarity probes without a filter board.
+  // Exercise those transcripts through replay instead of admitting retired
+  // keys to S.act. Every other instrument uses the live controller.
+  const records = new WeakMap();
+  const frame = (state, actions = []) => {
+    const view = S.frame(spec, state);
+    if (archived) records.set(view, actions);
+    return view;
+  };
   const run = (view, ...actions) => {
     for (const action of actions) {
       if (typeof action === "string") throw Error("Use an action array");
-      const state = S.act(view, action);
+      const route = archived ? [...records.get(view), action] : null;
+      const state = archived ? S.history(spec, route)[route.length]?.state : S.act(view, action);
       assert(state, id + " unavailable " + action);
-      view = frame(state);
+      view = frame(state, route);
     }
     return view;
   };
@@ -46,7 +55,7 @@ function instrument(id) {
     const saved = S.load(spec, JSON.stringify({ actions: rewound, proof: actions }));
     assert(S.same(saved.steps.at(-1).state, replay(rewound).state));
     assert.equal(JSON.stringify(saved.proof), JSON.stringify(actions), id + " alternate proof");
-    const step = run(frame(saved.steps.at(-1).state), actions.at(-1));
+    const step = run(frame(saved.steps.at(-1).state, rewound), actions.at(-1));
     assert(step.won, id + " cannot resume alternative solution");
   };
   const transcript = S.history(spec, spec.example);
@@ -78,7 +87,7 @@ function instrument(id) {
 }
 
 {
-  const { run, replay, model, diagram, verify } = instrument("diode-rectifier");
+  const { run, replay, model, diagram, verify } = instrument("diode-rectifier", true);
   const A = ["testA"], B = ["testB"];
   // Enumerate directed paths independently from the renderer. With zero
   // resistance across a row, the supply is shunted before the load.

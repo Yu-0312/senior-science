@@ -74,7 +74,14 @@ for(const id of ["momentum-cons","work-power","energy-forms","cavendish-balance"
 {
   // Horizontal forces must balance for constant velocity, including the
   // first animation frame, when the resistive arrow is closest to the edge.
-  const id="work-power",start=last.get(id);
+  // Preserve all 27 original route checks on the original gearbox.
+  // Today's two recorded traction settings carry into the drum rig.
+  const id="work-power",spec=S.labs.get(id);
+  const previous=S.history(spec,[["schedule",292,139],["@next"]]);
+  assert.equal(previous.length,3);
+  const start=S.frame(spec,previous.at(-1).state);
+  assert(start.controls.has("gearChart"));
+  assert(last.get(id).controls.has("cam"));
   for(const t of [0,.37,1])for(let i=0;i<6;i++){
     const {A}=sample(id,i,t),pull=A.find(a=>a[4]===tools.gold),drag=A.find(a=>a[4]===tools.red);
     close(pull[2]-pull[0],drag[0]-drag[2]);

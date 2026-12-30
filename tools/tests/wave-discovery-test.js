@@ -14,7 +14,7 @@ function lab(id,probe){
     const live=view(state);
     let next=S.act(live,action);
     if(live.legacyControls.has(action[0])){
-      const archive={"pendulum-measure-g":["clock"],"thin-film":["blade","turn"],"fiber-optics":["coat","loss"]};
+      const archive={"pendulum-measure-g":["clock"],"thin-film":["blade","turn"],"fiber-optics":["coat","loss"],"thermal-expansion":["warm"],"heat":["deliver0","deliver1"],"four-stroke-engine":["in","out","spark"],"brownian-diffusion":["radius"],"string-wave-speed":["split","gate"],"ripple-tank":["radius"]};
       assert(archive[id]?.includes(action[0]),id+" unexpected legacy control");
       assert.equal(next,null,id+" replay command leaked");
       next=S.history({...spec,initial:state},[action])[1]?.state;
@@ -73,8 +73,13 @@ lab("prism-spectrometer",({start,final,go,view,won})=>{
   assert(won(go(violet,["incidence",165,208])));
 });
 
-lab("heat-engine-principle",({final,go,won})=>{
-  const warm=go(final,["bath",77,211],["sink",285,211]);
+lab("heat-engine-principle",({spec,final,go,won})=>{
+  const warm=go(S.history(spec,[["stop",446,119],["run"],["@next"]]).at(-1).state,
+    ["bath",77,211],["sink",285,211]);
+  assert(!won(go(final,["give",188,64])),"one reservoir does not define a reversible pump");
+  assert(won(go(final,["draw",204,111],["give",204,78])),"360 K / 270 K with ΔS = 1/3");
+  assert(!won(go(final,["draw",188,100],["give",204,78])),"correct heat amounts but entropy is not balanced");
+  assert.equal(S.act(S.frame(spec,final),["run"]),null,"no old cycle shortcut");
   assert(won(go(warm,["stop",446,173],["run"])),"400 K / 300 K is also 4/3");
   assert(!won(go(warm,["stop",446,65],["run"])),"equal height change in the wrong direction");
 });

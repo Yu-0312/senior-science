@@ -102,7 +102,7 @@
   <img src="docs/images/studio-light.webp" alt="三束光的雙重截止，同步調整三支光電管的反向電壓，找出零讀數背後的原因" width="100%">
 </picture>
 
-[動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也可在立體器材上直接操作有標記的部件。鍵盤可用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。過關之後可繼續嘗試並回放先前的成功紀錄。
+[動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也可在立體器材上直接操作有標記的部件。鍵盤可用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。窄螢幕上拖動平面圖的細刻度可看放大鏡。若兩件器材重疊，可以先點工具，再點圖面放置。過關之後可繼續嘗試並回放先前的成功紀錄。
 
 在清單搜尋器材名或觀察重點，按「看任務」可先看這題怎麼動手。找到特定部位時，按「看部位」可直接辨認它在立體器材上的位置。
 
@@ -110,7 +110,9 @@
 
 [逐題複核](docs/inquiry-review.md) 列出各題的操作、判斷依據、階段連結與抽樣結果。`node tools/audit-inquiry.js js/missions 24 --aimed` 可在各器材的軌道上抽樣，`node tools/audit-motion.js js/missions` 可檢查每段的移動方向和手勢落點敏感度。傳入舊版的 `js/missions` 資料夾即可比對。
 
-要從一段任務起點開始，直接分享階段連結，例如[繩波的半格取樣](https://senior-science.vercel.app/missions.html?view=3d#wave-types/demo/chapter-2)。即使前一段的操作數改變，連結仍會對準第二段。舊的數字連結會定位到目前示範的同一個步數。
+要從一段任務起點開始，直接分享階段連結，例如[繩波的半格取樣](https://senior-science.vercel.app/missions.html?view=3d#wave-types/demo/chapter-2)。即使前一段的操作數改變，連結仍會對準第二段。點擊示範工具列的節點編號，可看各段的起始畫面、每一步的動作，或直接選一段的結果。分享時會記住平面或立體顯示。舊數字若仍在範圍內，會對應目前的步數。已調整過的舊示範若較長，超出範圍的已知編號會改至對應的章節節點。
+
+以屋頂振動為例，先投影[滑塊還沒調諧的初始狀態](https://senior-science.vercel.app/missions.html?view=3d#seismic-waves/demo/chapter-3)，請全班預測樓板位移變小時，屋頂滑塊的行程會怎樣。再開啟[試驗結果](https://senior-science.vercel.app/missions.html?view=3d#seismic-waves/demo/chapter-3-end)，比對振幅最高處的位置。分享連結只包含示範狀態。
 
 | 實作 | 可以怎麼做 |
 | --- | --- |
@@ -119,14 +121,19 @@
 | [穿窗進籃](https://senior-science.vercel.app/missions.html#projectile/studio) | 拖出初速向量並試投，讓球穿過窗口落在靶心 |
 | [繞過沙洲](https://senior-science.vercel.app/missions.html#relative-motion/studio) | 分兩段決定船的航向，同時避障和抵銷水流 |
 | [磁扣釋放器](https://senior-science.vercel.app/missions.html#spring/studio) | 裝配台車、拉伸彈簧再解鎖，兼顧速度與儲能 |
-| [暗房裡的第三張底片](https://senior-science.vercel.app/missions.html#double-slit/studio) | 用三齒遮罩比較亮紋的平移和縮放，預測改變縫距並加上光程片後的圖案 |
+| [只洗出一條亮帶](https://senior-science.vercel.app/missions.html?view=3d#double-slit/studio) | 比較底片，沿毫米尺滾動遮光輪，讓兩邊的暗紋框住一道亮紋 |
+| [溢出的水去哪了？](https://senior-science.vercel.app/missions.html?view=3d#spring-scale-buoyancy/studio) | 比對提起前後的秤重和溢水量。將量杯傾斜，讓留下的水重恰好代表此刻浮力 |
+| [用兩塊面積倒轉熱機](https://senior-science.vercel.app/missions.html?view=3d#heat-engine-principle/studio) | 在溫度與熵的圖上找出吸放熱的面積，讓配重反過來帶動熱泵 |
+| [遮住半片鏡，還看得到整個字嗎？](https://senior-science.vercel.app/missions.html?view=3d#lens/studio) | 交換光源和屏幕的位置後對焦。再移動遮片，辨別影像變暗和影像缺角 |
 | [修復熱接點](https://senior-science.vercel.app/missions.html?view=3d#heat-conduction/studio) | 重排三段熱阻，用探頭沿著金屬棒量溫度，找出總熱流相同、接點溫度不同的安排 |
 | [只在回程踩煞車](https://senior-science.vercel.app/missions.html?view=3d#lenz/studio) | 在去程和回程改變開關狀態，對照感應電壓與電流，讓磁鐵只有退開時才受阻 |
 | [三束光的雙重截止](https://senior-science.vercel.app/missions.html#photoelectric/studio) | 讓三個零讀數分出兩種原因，用兩組相鄰的截止讀數反推逸出功 |
 
-老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,747 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/chapter-1-step-1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,747 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。將目前的本機檔案網址加入書籤可記下這一幕。「在這一步接手」會在線上教室開啟相同節點與視圖。
 
-可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 807 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
+可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。`tools/demo-map-check.js` 檢查節點、連結與師生紀錄隔離。`tools/recorded-workshop-check.js` 檢查舊紀錄接續和重播。執行 `node tools/placement-check.js http://localhost:8000/ chromium --width=320 --drag` 可在本機網站以觸控拖曳重做逐題示範。
+
+可先從[器材圖鑑](https://senior-science.vercel.app/missions.html#parts)選一個部位，用「找位置」在立體器材上辨認。226 組器材共 810 個標示。以[單擺](https://senior-science.vercel.app/missions.html#pendulum/parts/3)為例，調整視角、近看部件後，能直接進入實作。切換平面和立體會保留同一份操作紀錄。手機上用「視角」選擇斜視、正視、側視或俯視，切換視角不會計入操作。部件網址沿用圖鑑編號，例如 [單擺的光電閘](https://senior-science.vercel.app/missions.html#pendulum/parts/3) 和 [節拍輪](https://senior-science.vercel.app/missions.html#pendulum/parts/5) 有各自的連結。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/parts-dark.webp">
@@ -147,7 +154,7 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-[Threshold 9 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，移動感測器就能發現同一顆電子可能通過兩次。按 F 拖動電子，按 J 切到同一位置的另一個時刻，比較速度方向與動能。預覽尚未量測的電壓時不會寫入紀錄。用放大尺比較飛行末段，按 T 定格在最靠近集電極的位置，再用相鄰讀數夾出截止電壓。接著用鈉接收器在藍光干擾中找出兩個微弱紫光脈衝，按 V 來回切換預測尺和量測鈕，確認預測後才調整電壓，量出有效範圍後，將電源波動的兩端一起拖進有效區，驗證電源不穩時仍能保留訊號。通過電源測試後按 D，畫一張 8 × 8 的光訊息，從實測過的四個電壓選一個接收。按 R 逐格傳送，拖動接收端能回看任一個脈衝，將圖案和各電壓下的電子總數一起存進報告。選用第三種顏色後，兩條同時符合原始讀數的直線也能被實驗推翻，學生可看到量測解析度如何限制普朗克常數的估計。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
+[Threshold 10 的 macOS 研究原型](native/Threshold/) 可在 Xcode 開啟。Dark meter 從兩個同樣讀零的偵測器出發，讓學生分辨電子沒有逸出和逸出後被電場推回的差異，移動感測器就能發現同一顆電子可能通過兩次。按 F 拖動電子，按 J 切到同一位置的另一個時刻，比較速度方向與動能。預覽尚未量測的電壓時不會寫入紀錄。用放大尺比較飛行末段，按 T 定格在最靠近集電極的位置，再用相鄰讀數夾出截止電壓。接著用鈉接收器在藍光干擾中找出兩個微弱紫光脈衝，按 V 來回切換預測尺和量測鈕，確認預測後才調整電壓，量出有效範圍後，將電源波動的兩端一起拖進有效區，驗證電源不穩時仍能保留訊號。通過電源測試後按 D，畫一張 8 × 8 的光訊息，從實測過的四個電壓選一個接收。按 R 逐格傳送，拖動接收端能回看任一個脈衝，將圖案和各電壓下的電子總數一起存進報告。選用第三種顏色後，兩條同時符合原始讀數的直線也能被實驗推翻，學生可看到量測解析度如何限制普朗克常數的估計。Mystery metal 由臨界值辨識試板，Twin plates 用同一束光辨識兩塊不同的金屬，Guided lab 探究光強、波長與逸出功。原型包含大量 AI 輔助設計與程式，尚未報名競賽。開發與測試方法見專案內的英文 README。
 
 | 比較電子經過同一點時的兩種速度 | 在藍光干擾中還原自己的圖案 |
 | --- | --- |

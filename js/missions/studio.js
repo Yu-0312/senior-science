@@ -31,13 +31,19 @@
     if(!spec.task)return instrument(spec,state,svg,t);
     const {base,prior}=state,index=prior.length,part=spec.stages[index];
     const v=instrument(spec.task,base,svg,t,prior,!part.test);
-    v.stage=part;
+    // Old transcripts can end in the middle of a different instrument.
+    // Only the replayed model can identify it, never a score or a flag
+    // supplied by local storage. Keep the new targets immutable.
+    const old=v.archive&&spec.previousEdition;
+    v.goal=v.archive?.goal||old?.goals?.[index]||part.goal;
+    v.why=v.archive?.why||old?.why||spec.why;
+    v.stage=v.goal===part.goal?part:{...part,goal:v.goal};
     v.state=state;
     v.spec=spec;
     v.met=part.test?!!part.test(base,prior):false;
     if(part.test){
       v.won=false;
-      v.hint=part.hint;
+      v.hint=v.archive?.hint||old?.hints?.[index]||part.hint;
       if(v.met){
         const key="@next",label=index+2===spec.stages.length?"保留讀數，進入挑戰":"保留讀數，繼續探究";
         v.controls.set(key,{key,label,kind:"btn",x:0,y:0,
@@ -59,12 +65,14 @@
   }
   function instrument(spec,state,svg,t,prior=[],final=true) {
     const controls=new Map(),legacyControls=new Map();
+    let archive=null;
     function add(kind,key,label,x,y,apply) {
       if(controls.has(key)||legacyControls.has(key)||!Number.isFinite(x+y))throw Error(spec.id+" "+key);
       controls.set(key,{kind,key,label,x,y,apply});
     }
     const u={
       t,phase:prior.length,prior,final,trail,
+      archive(goal,why,hint){archive={goal,why,hint};},
       // Replay an old instrument command without exposing it as a gesture,
       // keyboard control or a part on the current instrument. The same
       // bounds, state checks and stage tests apply to either generation.
@@ -82,7 +90,12 @@
         add("drag",key,label,x,y,apply);
         controls.get(key).trace=true;
       },
-      drag:(key,label,x,y,apply)=>add("drag",key,label,x,y,apply),
+      // A calibrated value belongs to the instrument. Its display must
+      // never participate in the verdict or be accepted as a saved action.
+      drag(key,label,x,y,apply,value){
+        add("drag",key,label,x,y,apply);
+        if(value!=null)controls.get(key).value=value;
+      },
       // Only a pointer on the physical scale feels its regular detents.
       // Keyboard nudges and saved transcripts keep their exact coordinates.
       detents(key,align){
@@ -94,13 +107,14 @@
       btn:(key,label,apply)=>add("btn",key,label,0,0,apply)
     };
     const [won,reading,hint]=kit.art.paint(svg,()=>spec.experiment(state,u));
-    return {controls,legacyControls,won:!!won,reading,hint};
+    return {controls,legacyControls,won:!!won,reading,hint:archive?.hint||hint,archive};
   }
   function pointer(control,point){
-    if(!control?.align)return point;
+    const [px,py]=point.map(Math.round);
+    if(!control?.align)return [px,py];
     const [x,y]=control.align(...point);
-    return [Number.isInteger(x)&&x>=0&&x<=480?x:point[0],
-      Number.isInteger(y)&&y>=0&&y<=240?y:point[1]];
+    return [Number.isInteger(x)&&x>=0&&x<=480?x:px,
+      Number.isInteger(y)&&y>=0&&y<=240?y:py];
   }
   function replayControl(view,key){
     return view.controls.get(key)??view.legacyControls?.get(key);
@@ -137,7 +151,11 @@
       const prev=steps.at(-1), view=frame(spec,prev.state);
       const state=advance(view,action,true);
       if(!state)break;
-      steps.push({action,state,label:action[0]==="@next"?"新階段起點":replayControl(view,action[0]).label});
+      // Remember when a recording used an older stage even if the next
+      // chapter shares its controls with the new one. Never persist the tag.
+      const step={action,state,label:action[0]==="@next"?"新階段起點":replayControl(view,action[0]).label};
+      if(view.archive||prev.earlier)step.earlier=true;
+      steps.push(step);
     }
     return steps;
   }
@@ -185,5 +203,39 @@
     if(!blocked)try{localStorage.setItem(key(id),data);}catch{blocked=true;}
     return data;
   }
-  kit.studio={lab,inquire,previous,labs,limit,maxTrace,trail,frame,act,pointer,same,history,raw,load,save,transcript,unavailable:()=>blocked};
+  // Stable classroom links name a chapter and its start, an observation,
+  // or its reveal. A shortened observation can only fall back to the start.
+  // The route never accepts a sequence of student or teacher actions.
+  function timeline(spec){
+    const starts=[];
+    let last=-1;
+    for(const stage of spec.stages){
+      starts.push(last+1);
+      last+=stage.example.length+1;
+    }
+    function token(i){
+      if(!Number.isInteger(i)||i<0||i>last)return "";
+      const k=starts.findLastIndex(n=>i>=n);
+      const j=i-starts[k],end=spec.stages[k].example.length;
+      return "chapter-"+(k+1)+(j===0?"":j===end?"-end":"-step-"+j);
+    }
+    function seek(s){
+      if(/^[1-9]\d{0,3}$/.test(s)){
+        const i=Number(s);
+        if(i<=last)return {index:i,chapter:false};
+        // Only numeric nodes known to have been published can move.
+        const earlier=spec.previousNodes?.[i-last-1];
+        if(Number.isInteger(earlier)&&earlier>=0&&earlier<=last)return {index:earlier,chapter:true,changed:true};
+      }
+      const m=/^chapter-([1-9]\d?)(?:-(end)|-step-([1-9]\d{0,2}))?$/.exec(s);
+      if(m&&Number(m[1])<=starts.length){
+        const k=Number(m[1])-1,start=starts[k],end=spec.stages[k].example.length;
+        const j=Number(m[3])||0;
+        return {index:start+(m[2]?end:j<end?j:0),chapter:true,changed:j>=end};
+      }
+      return {index:0,chapter:false};
+    }
+    return {starts,token,seek};
+  }
+  kit.studio={lab,inquire,previous,labs,timeline,limit,maxTrace,trail,frame,act,pointer,same,history,raw,load,save,transcript,unavailable:()=>blocked};
 })(window.ProbeLab);

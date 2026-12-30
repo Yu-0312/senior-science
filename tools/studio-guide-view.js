@@ -35,6 +35,7 @@ const projection=(()=>{
     $("model").setAttribute("aria-pressed",String(on));
     drag=null;
     if(on)render();
+    bookmark();
   }
   $("flat").onclick=()=>showModel(false);
   $("model").onclick=()=>showModel(true);

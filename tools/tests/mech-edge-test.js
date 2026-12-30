@@ -75,7 +75,14 @@ for(const id of ["force-time-profile","work-angle","truss-bridge"]){
 {
   // Enumerate every shortest route over the track. Evaluate F·r directly
   // at the vertices, independently of how the links are folded.
-  const start=final.get("work-angle"),key=v=>v.state.base.slice(2).join("");
+  // A recorded two-arrow experiment still leads to the 10 N dial.
+  // Its 20 routes and all 24 force directions remain replayable.
+  const spec=S.labs.get("work-angle");
+  const archived=S.history(spec,[["east",130,84],["north",405,120],["@next"]]);
+  assert.equal(archived.length,4);
+  const start=S.frame(spec,archived.at(-1).state),key=v=>v.state.base.slice(2).join("");
+  assert(start.controls.has("linked"));
+  assert(final.get("work-angle").controls.has("resultant"));
   const queue=new Map([[key(start),start]]);
   let passes=0;
   for(const [route,v] of queue){

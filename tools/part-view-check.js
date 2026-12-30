@@ -106,7 +106,7 @@ async function check(b){
         await q('[data-action="study-parts"]').click();
       }
     }
-    if(option("all"))assert.equal(pins,807);
+    if(option("all"))assert.equal(pins,810);
     assert.equal(pins,correct);
     console.log(JSON.stringify({engine,site:base.href,width,pins,correct,links,bad:bad.length,errs:errs.slice(0,3)}));
     assert.deepEqual(errs,[]);assert.equal(bad.length,0);

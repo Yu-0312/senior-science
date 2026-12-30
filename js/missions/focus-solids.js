@@ -427,7 +427,8 @@
     mark("同步掃描",[228,201,77],"scan");
   });
 
-  solid("double-slit",(k,[pitch,shift,b,exposed])=>{
+  solid("double-slit",(k,[pitch,shift,b,exposed,cursor,down])=>{
+    const roller=k.final&&cursor!=null;
     const {box,rod,ball,mark}=k, first=k.phase===0;
     k.view(13,10,[238,127,0],464);
     k.baseplate(238,222,446,124);
@@ -497,15 +498,51 @@
       film(48,3,0,"sun");film(89,6,2,"ray");
       film(130,3,1,"glow",!exposed);
       mark("A",[66,48,8]);mark("B",[435,89,8]);
-      box([56,205,23],47,29,30,"rubber");
-      rod([56,203,37],[56,203,47],12,exposed?"mint":"red");
-      mark("曝光",[56,203,48],"print");
+      if(!roller){
+        box([56,205,23],47,29,30,"rubber");
+        rod([56,203,37],[56,203,47],12,exposed?"mint":"red");
+        mark("曝光",[56,203,48],"print");
+      }
     }
     box([251,163,2],410,19,6,"ceramic");
     for(let v=-4;v<=14;v++){
       if(v<14)box([x(v+.5),159,6],.8,3,2,"slate");
       box([x(v),161,6],1,v%2===0?11:6,2,"dark");
       if(v%2===0)box([x(v),169,6],2,2,2,"brass");
+    }
+    if(roller){
+      // The cutter follows the pressure stroke. Hinged pointers remain at
+      // both extremes even if the carriage reverses before it is lifted.
+      const right=shift+2*pitch,h=down?130:205,bx=x(cursor);
+      // The alignment datum has to survive the change of tools. A zero
+      // and a double stroke are readable without distinguishing the hues.
+      box([x(0),161,8],2.7,16,2,"red");
+      for(const s of [-1,1])box([x(0)+s*3,163,8],1,9,2,"dark");
+      k.hoop([x(0),175,9],3.4,1.15,"sun");
+      box([238,205,15],378,20,16,"slate");
+      rod([55,205,24],[422,205,24],3.1,"chrome");
+      for(let j=-4;j<=14;j++)box([x(j),198,26],1.6,j%2?4:8,2,"chalk");
+      for(const end of [58,418]){
+        box([end,205,26],12,25,11,"rubber");
+        rod([end,205,31],[end,205,34],3,"brass");
+      }
+      if(down||exposed){
+        box([x(shift+pitch),181,18],40*pitch+2,5,6,"sun");
+        for(const d of [shift,right]){
+          const dark=Math.abs(Math.cos(Math.PI*(d-1)/3))<1e-7;
+          const color=exposed?dark?"mint":"red":"brass";
+          box([x(d),155,17],2.3,52,3,color);
+          k.prism([[x(d)-6,144],[x(d),132],[x(d)+6,144]],17,3,color);
+        }
+        if(exposed)k.hoop([x(shift+pitch),130,17],6,1.3,"chalk");
+      }
+      box([bx,205,37],20,21,9,"brass");
+      rod([bx,205,43],[bx,h,43],2,"steel");
+      rod([bx-10,h,38],[bx+10,h,38],8,"rubber");
+      for(const i of [-1,1])rod([bx+10*i,h,38],[bx+12*i,h,38],9,"chrome");
+      box([bx,h,46],14,10,6,down?"mint":"sun");
+      k.pad("顯影滾輪",[bx,h,49],"roller",[[58,130,49,58,124],[418,130,49,418,124],[418,205,49,418,207],[58,205,49,58,207]]);
+      return;
     }
     // Fixed zero and slider bearings stay on the board when the
     // photographic pair or the moving three-tooth mask changes.
@@ -538,7 +575,7 @@
       for(let i=-10;i<=10;i++)box([248+16*i,200,32],1.3,i%4?6:11,2,"chalk");
       box([fine,204,33],14,13,17,"mint");
       k.path([[x(shift),184,21],[x(shift),191,34],[fine,191,34],[fine,204,34]],1.6,"brass");
-      k.slide("平移",[fine,204,34],"register",[[88,204,34,88,204],[408,204,34,408,204]]);
+      k.slide("平移",[fine,204,34],k.final?"register":"offset",[[88,204,34,88,204],[408,204,34,408,204]]);
     }
   });
 })(window.ProbeLab);

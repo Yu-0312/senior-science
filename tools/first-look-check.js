@@ -166,6 +166,6 @@ const width=flag("tiny")?320:flag("phone")?390:1280,touch=width<500;
     console.log(JSON.stringify({site:site.href,engine,ja,width,...counts,errors:errors.slice(0,6)}));
     assert.deepEqual(await saved(),before);
     assert.equal(counts.bad,0);assert.deepEqual(errors,[]);
-    if(flag("all"))assert.deepEqual([counts.models,counts.chapters,counts.parts],[226,501,807]);
+    if(flag("all"))assert.deepEqual([counts.models,counts.chapters,counts.parts],[226,501,810]);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

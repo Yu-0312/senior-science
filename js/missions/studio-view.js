@@ -85,11 +85,12 @@
     let revision=teacher?null:S.raw(id);
     let {steps,proof}=S.load(spec,revision);
     let current=steps.at(-1),view,selected=null,drag=null,pending=null,paused=false;
-    let ink=[],drawing=false;
+    let ink=[],drawing=false,placement=null;
     let time=.37,request=0,stale=false,help=false,demo=-1,review=false;
     const media=matchMedia("(prefers-reduced-motion: reduce)");
     const samples=teacher?S.history(spec,spec.example):[];
-    let chapterLink=false;
+    const timeline=teacher?S.timeline(spec):null;
+    let chapterLink=false,menu,copyNode,changedLesson;
     document.title=spec.title+" · "+info.title;
     const crumbs=el("div","breadcrumb",root);
     link(crumbs,"back","‹  回動手實作","#list");
@@ -100,15 +101,18 @@
     const heading=el("div","heading",wrap);
     const name=el("div","",heading);
     if(teacher)el("span","kicker",name,"LIVE DEMO");
-    el("h1","",name,spec.title);
+    const archived=el("span","kicker",name,"舊版實作紀錄");
+    archived.hidden=true;
+    const experimentTitle=el("h1","",name,spec.title);
     modes(heading,origin,teacher?"demo":"studio");
     const line=el("div","milestones",wrap);
     const path=el("ol","study-path",line);
     const brief=el("p","story brief",wrap,spec.goal);
     brief.tabIndex=-1;
     const phases=spec.stages||[spec];
-    const phaseLabel=i=>spec.chapters?.[i]||(i===phases.length-1?"實作挑戰":"探究 "+(i+1));
-    const phaseStart=i=>Math.max(0,samples.findIndex(step=>step.state.prior?.length===i));
+    let edition=null,lastEdition=null,lastGoal="";
+    const phaseLabel=i=>edition?.chapters?.[i]||spec.chapters?.[i]||(i===phases.length-1?"實作挑戰":"探究 "+(i+1));
+    const phaseStart=i=>timeline.starts[i];
     const markers=phases.map((part,i)=>{
       const item=el("li","",path);
       if(!teacher)return item;
@@ -118,13 +122,18 @@
     });
     const destination=el("details","target-brief",line);
     el("summary","",destination,"最後目標");
-    appendQuantities(el("p","muted",destination),spec.goal);
+    const finalGoal=el("p","muted",destination);
+    appendQuantities(finalGoal,spec.goal);
+    const explanation=()=>view.archive?.why||edition?.why||view.why||spec.why;
     let previousNode,nextNode,nodePosition;
     if(teacher){
       const transport=el("div","demo-stepper",line);
       previousNode=button(transport,"chip","‹",()=>replay(demo-1),"previous-node");
       previousNode.setAttribute("aria-label","上一個示範節點");
-      nodePosition=el("span","",transport);
+      nodePosition=button(transport,"chip node-switch","",()=>menu(),"choose-node");
+      nodePosition.setAttribute("aria-haspopup","dialog");
+      nodePosition.setAttribute("aria-controls","demo-map");
+      nodePosition.title="開啟節點選單";
       nodePosition.setAttribute("aria-live","polite");
       nextNode=button(transport,"chip","下一步 ›",()=>{
         replay(demo<0?phaseStart(current.state.prior.length):demo+1);
@@ -143,7 +152,7 @@
       if(!ready()||!view.controls.get(c.key)?.apply)return;
       if(c.kind==="drag"){
         volume?.pairViews(true);
-        select(c.key);
+        select(c.key,true);
         focusKey(c.key);board.scrollIntoView({block:"nearest"});
       }else apply([c.key]);
     }});
@@ -187,7 +196,7 @@
     const dots=button(sketch,"chip","分點描線",()=>{
       if(drawing){select(selected);return;}
       volume?.pairViews(true);
-      drawing=true;updateSketch();
+      disarm();drawing=true;updateSketch();
     },"draw-points");
     const attach=button(sketch,"chip","加入轉折點",mark,"bend");
     const erase=button(sketch,"chip","移除末點",()=>{
@@ -228,7 +237,7 @@
     const think=el("div","rethink",status);
     let onward;
     el("strong","",think,teacher?"給學生的問題":"換個條件想一想");
-    el("p","",think,spec.question);
+    const reflection=el("p","",think,spec.question);
     const demoBox=el("div","demonstration",side);
     if(teacher)side.prepend(demoBox);
     const journal=el("section","journal",side);
@@ -305,7 +314,9 @@
         select(selected);live.textContent=view.reading;return;
       }
       const previous=view,keyboard=wrap.contains(document.activeElement)&&document.activeElement.matches(":focus-visible");
-      steps.push({state,action,label:action[0]==="@next"?"新階段起點":c.label});demo=-1;sync(true);
+      const step={state,action,label:action[0]==="@next"?"新階段起點":c.label};
+      if(view.archive||current.earlier)step.earlier=true;
+      steps.push(step);demo=-1;sync(true);
       if(action[0]==="@next"){
         brief.focus({preventScroll:true});
         if(brief.getBoundingClientRect().top<0)brief.scrollIntoView({block:"start"});
@@ -324,7 +335,18 @@
         paired.open=false;
         lastPhase=idx;
       }
-      if(entered){brief.replaceChildren();appendQuantities(brief,phases[idx].goal);}
+      const goal=view.archive?.goal||edition?.goals?.[idx]||view.goal||phases[idx].goal;
+      if(entered||goal!==lastGoal){
+        brief.replaceChildren();appendQuantities(brief,goal);lastGoal=goal;
+      }
+      if(edition!==lastEdition){
+        lastEdition=edition;
+        archived.hidden=!edition;
+        experimentTitle.textContent=edition?.title||spec.title;
+        document.title=experimentTitle.textContent+" · "+info.title;
+        finalGoal.replaceChildren();appendQuantities(finalGoal,edition?.goals?.at(-1)||spec.goal);
+        reflection.textContent=edition?.question||spec.question||"";
+      }
       destination.hidden=idx===phases.length-1;
       markers.forEach((b,i)=>{
         b.setAttribute("aria-current",i===idx?"step":"false");
@@ -360,14 +382,15 @@
       else if(status.parentElement===bench)side.prepend(status);
       stepCount.textContent=(teacher?"DEMO":"STEP")+"  /  "+String(steps.length-1).padStart(2,"0");
       result.textContent=done?(embedded&&!teacher?"這次的發現":"✓ 實作成功"):review?"回看過關操作":full?"本次紀錄已滿":proof?"已過關，繼續探索":steps.length>1?"觀察變化":"從圖上開始";
-      reason.textContent=done?spec.why:full?"可先下載紀錄，再重新操作。":help?view.hint:steps.length>1?current.label+" · "+view.reading:
+      const prompt=view.archive?.hint||edition?.hints?.[current.state.prior.length]||view.hint;
+      reason.textContent=done?explanation():full?"可先下載紀錄，再重新操作。":help?prompt:steps.length>1?current.label+" · "+view.reading:
         [...view.controls.values()].filter(c=>c.apply).map(c=>c.label).join("  ·  ");
       if(view.met&&!full){
         result.textContent="找到一組證據";
         reason.textContent=view.stage.carry?"保留這筆讀數，下一段將沿用實驗中的設定。":"保留這筆讀數後，器材會回到起點。試著找出下一次有哪些變化。";
       }
       if(done||help){const text=reason.textContent;reason.replaceChildren();appendQuantities(reason,text);}
-      think.hidden=!spec.question||(!done&&(!teacher||!help&&!view.met));
+      think.hidden=!reflection.textContent||(!done&&(!teacher||!help&&!view.met));
       tip.hidden=done||full||view.met;tip.textContent=help?"收起線索":"看一個線索";
       tip.setAttribute("aria-pressed",String(help));
       next.hidden=!done||teacher;
@@ -387,6 +410,7 @@
     function replay(i,byChapter=false) {
       if(i<0||i>=samples.length)return;
       chapterLink=byChapter;
+      if(changedLesson)changedLesson.hidden=true;
       steps=samples.slice(0,i+1);demo=i;sync();
     }
     function nodeURL(){
@@ -395,7 +419,7 @@
       if(!teacher)return;
       // Chapter links follow the start of a lesson even if its sample
       // demonstration takes a different number of gestures after an update.
-      const href=origin+"/demo"+(chapterLink&&demo>=0?"/chapter-"+(current.state.prior.length+1):demo>0?"/"+demo:"");
+      const href=origin+"/demo"+(chapterLink&&demo>=0?"/"+timeline.token(demo):demo>0?"/"+demo:"");
       if(location.hash===href)return;
       try {window.history.replaceState(window.history.state,"",href);}catch{}
       const lang=document.getElementById("language");
@@ -404,7 +428,7 @@
     if(teacher){
       const demoHead=el("div","row",demoBox);
       el("h3","",demoHead,"示範節點");
-      const nodes=el("div","nodes",demoBox);
+      const nodes=el("div","nodes",demoBox),index=[];
       const groups=phases.map((_,i)=>{
         const group=el("div","node-group",nodes);
         const header=el("span","node-title",group,(i+1)+" · "+phaseLabel(i));
@@ -422,6 +446,7 @@
         const kind=start?"起點":last?"揭曉":control.trace?"描線":control.kind==="drag"?"調整":"操作";
         const b=button(groups[phase],"chip",i+" "+kind,()=>replay(i),"demo-"+i);
         b.dataset.node=i;
+        index.push({phase,start,last,kind,control});
         b.classList.toggle("answer-step",last);
       });
       if(window.PhysicsLabQR){
@@ -445,21 +470,114 @@
           copy.textContent="複製連結";panel.showModal();
         },"share");
       }
-      const token=location.hash.split("/")[2]||"";
-      const n=Number(/^chapter-([1-9]\d*)$/.exec(token)?.[1]);
-      chapterLink=Number.isInteger(n)&&n<=phases.length;
-      const requested=chapterLink?phaseStart(n-1):Number(token);
-      demo=Number.isInteger(requested)&&requested>0&&requested<samples.length?requested:0;
+      // A thumb is the first frame of a chapter, never a later solution.
+      // Render on demand so ordinary lessons don't pay for another SVG tree.
+      const map=el("dialog","demo-map",wrap);
+      map.id="demo-map";
+      const head=el("div","row cue-head",map);
+      const title=el("div","",head);
+      el("span","kicker",title,"選擇示範節點");
+      const caption=el("h2","",title,spec.title);caption.id="demo-map-title";
+      map.setAttribute("aria-labelledby",caption.id);
+      const close=button(head,"chip","關閉",()=>map.close(),"close-map");
+      const body=el("div","cue-body",map),jumps=[];
+      const footer=el("div","cue-foot",map);
+      const shareBar=el("div","row cue-link",footer);
+      const name=el("label","",shareBar,"備課連結");
+      const url=el("input","",shareBar);url.type="text";url.id="demo-link";url.readOnly=true;
+      url.onfocus=()=>url.select();name.htmlFor=url.id;
+      const message=el("p","muted",footer);message.setAttribute("role","status");
+      const address=()=>{
+        const target=new URL("missions.html",window.PhysicsLabSite.siteUrl);
+        if(volume?.panel&&!volume.panel.hidden)target.searchParams.set("view","3d");
+        target.hash=id+"/demo/"+timeline.token(demo);
+        return target.href;
+      };
+      async function copy(source){
+        if(demo<0)return;
+        const value=address();
+        try{
+          await navigator.clipboard.writeText(value);
+          if(demo<0||address()!==value||!map.isConnected)return;
+          source.textContent="已複製";
+          if(map.open)message.textContent="本節點連結已複製";
+        }catch{
+          if(demo<0||address()!==value||!map.isConnected)return;
+          if(!map.open)menu();
+          url.focus();url.select();
+          message.textContent="已選取連結，請複製";
+        }
+      }
+      const inMenu=button(shareBar,"chip","複製本節點",()=>copy(inMenu),"copy-lesson");
+      copyNode=button(demoHead,"link share","複製本節點",()=>copy(copyNode),"copy-node");
+      copyNode.setAttribute("aria-live","polite");
+      const drawMenu=()=>{
+        const strips=phases.map((_,i)=>{
+          const block=el("section","cue-chapter",body);
+          const photo=el("div","cue-image",block);
+          S.frame(spec,samples[phaseStart(i)].state,diagram(photo));
+          const info=el("div","cue-text",block);
+          const title=el("h3","",info,(i+1)+" · "+phaseLabel(i));
+          title.id="cue-heading-"+i;
+          block.setAttribute("aria-labelledby",title.id);
+          return el("div","cue-steps",info);
+        });
+        index.forEach(({phase,start,last,control,kind},i)=>{
+          // A multiple-choice button may itself name the winning answer.
+          const label=!last&&control?.kind==="drag"?control.label:kind;
+          const jump=button(strips[phase],"chip","",()=>{
+            map.close();
+            replay(i,true);
+            nodePosition.focus({preventScroll:true});
+          },"jump-"+i);
+          el("span","cue-number",jump,String(i));
+          el("span","",jump,label);
+          jump.classList.toggle("cue-result",last);
+          jumps.push(jump);
+        });
+      };
+      menu=()=>{
+        if(!body.childElementCount)drawMenu();
+        jumps.forEach((b,i)=>b.setAttribute("aria-current",i===demo?"step":"false"));
+        const selected=jumps[demo];
+        shareBar.hidden=!selected;
+        url.value=selected?address():"";
+        inMenu.textContent="複製本節點";
+        message.textContent=selected?"":"自由操作不會寫入連結，請先選擇示範節點。";
+        map.showModal();
+        const target=selected||jumps[phaseStart(current.state.prior.length)]||close;
+        target.focus({preventScroll:true});
+        const row=target.closest(".cue-chapter");
+        if(row){
+          const offset=row.getBoundingClientRect().top-body.getBoundingClientRect().top;
+          body.scrollTop+=offset-Math.max(0,(body.clientHeight-row.offsetHeight)/2);
+          if(target.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom)
+            body.scrollTop+=target.getBoundingClientRect().bottom-body.getBoundingClientRect().bottom+12;
+        }
+      };
+      const route=timeline.seek(location.hash.split("/")[2]||"");
+      chapterLink=route.chapter;
+      demo=route.index;
+      if(route.changed){
+        changedLesson=el("p","muted cue-redirect",line,"示範流程已更新，已帶你到新版對應的階段。");
+        changedLesson.setAttribute("role","status");
+      }
       if(demo)steps=samples.slice(0,demo+1);
     }else demoBox.hidden=true;
     function history(){
       log.replaceChildren();log.scrollTop=0;
-      const lines=[spec.title,phases[0].goal];
+      const lines=[edition?.title||spec.title,edition?.goals?.[0]||phases[0].goal];
+      let goalRow=1;
       const ordered=[];
       steps.forEach((step,i)=>{
         if(i===0)return;
-        const read=S.frame(spec,step.state).reading;
-        if(step.action[0]==="@next")lines.push("",phases[step.state.prior.length].goal);
+        const entry=S.frame(spec,step.state),read=entry.reading;
+        if(step.action[0]==="@next"){
+          const i=step.state.prior.length;
+          lines.push("",edition?.goals?.[i]||entry.goal||phases[i].goal);
+          goalRow=lines.length-1;
+        }
+        if(entry.archive?.goal)lines[goalRow]=entry.archive.goal;
         lines.push(i+" · "+step.label+"  "+read);
         if(i<steps.length-24)return;
         const item=el("li","",null);
@@ -477,7 +595,7 @@
       });
       if(steps.length===1)el("li","muted",log,"每次操作都會留下讀數，拖曳到放手算一次。");
       else log.append(...ordered.reverse());
-      if(view.won)lines.push(spec.why,spec.question||"");
+      if(view.won)lines.push(explanation(),reflection.textContent||"");
       save.hidden=steps.length===1;
       save.href="data:text/plain;charset=utf-8,"+encodeURIComponent(lines.join("\n"));
       if(teacher){
@@ -487,7 +605,11 @@
         nextNode.disabled=demo===samples.length-1;
         const reveal=demo>=0&&demoBox.querySelector('[data-node="'+(demo+1)+'"]')?.classList.contains("answer-step");
         nextNode.textContent=demo<0?"回本段起點":reveal?"揭曉 ›":"下一步 ›";
-        nodePosition.textContent=demo<0?"自由示範":demo+" / "+(samples.length-1);
+        nodePosition.textContent=demo<0?"自由示範":"節點 "+demo+" / "+(samples.length-1);
+        nodePosition.setAttribute("aria-label","選擇示範節點"+" · "+nodePosition.textContent);
+        copyNode.disabled=demo<0;
+        copyNode.textContent="複製本節點";
+        if(demo<0&&changedLesson)changedLesson.hidden=true;
       }
     }
     function scene(state){
@@ -523,14 +645,25 @@
       finish.disabled=!ink.length&&!pending;
       fine.textContent=c.label+(ink.length?" · "+ink.length/2+" 點":"")+(pending?" · "+pending.join(", "):"");
     }
-    function select(key){
+    const dragHelp="拖動圓點，或選工具後點圖。方向鍵微調，Enter 放下。";
+    function disarm(){
+      if(!placement)return;
+      placement=null;board.classList.remove("placing");
+      instruction.textContent=dragHelp;
+    }
+    function select(key,place=false){
+      disarm();
       selected=key;pending=null;ink=[];drawing=false;
       for(const btn of controls.children)if(btn.dataset.kind==="drag")
         btn.setAttribute("aria-pressed",String(btn.dataset.tool===key));
       const chosen=view.controls.get(selected);
       bench.classList.toggle("tracing",!!chosen?.trace);
       precision.hidden=!chosen||!ready();
-      instruction.textContent=review?"回看過關操作":chosen?"拖動圓點，或選工具後點圖。方向鍵微調，Enter 放下。":"按圖上的方點或下方按鈕。";
+      instruction.textContent=review?"回看過關操作":chosen?dragHelp:"按圖上的方點或下方按鈕。";
+      if(place&&chosen?.apply&&ready()){
+        placement=chosen;board.classList.add("placing");
+        instruction.textContent="點圖放置選好的工具。也能直接拖動其他圓點。";
+      }
       fine.textContent=chosen?.label||"";
       scene(current.state);
       const last=current.action&&S.frame(spec,steps.at(-2).state).controls.get(current.action[0]);
@@ -539,9 +672,15 @@
     }
     function sync(changed=false){
       const focus=document.activeElement?.dataset.tool;
-      drag=null;pending=null;ask.hidden=true;
+      hideScope();drag=null;pending=null;ask.hidden=true;
       current=steps.at(-1);
       view=S.frame(spec,current.state);
+      // A replay can start on a shared first pose. Use its last, verified
+      // state to choose the headings even when stepping all the way back.
+      const end=review&&playback?.at(-1);
+      const old=view.archive||(current.earlier||end?.earlier)&&spec.previousEdition||
+        end&&S.frame(spec,end.state).archive;
+      edition=old?(spec.previousEdition||old):null;
       if(changed){
         if(view.won&&(!proof||steps.length-1<proof.length))proof=S.transcript(steps);
         persist();
@@ -555,7 +694,7 @@
         const b=button(onward?checkpoint:controls,"key tool "+c.kind,c.label,()=>{
           if(c.kind==="drag"){
             volume?.pairViews(true);
-            if(!c.trace||!drawing||selected!==c.key)select(c.key);
+            if(!c.trace||!drawing||selected!==c.key)select(c.key,true);
             focusKey(c.key);
           }
           else apply([c.key]);
@@ -576,7 +715,7 @@
       }
       select(view.controls.get(selected)?.kind==="drag"&&view.controls.get(selected).apply?selected:firstDrag);
       comparison();feedback();history();nodeURL();
-      live.textContent=view.reading+(view.won?" · "+spec.why:advance?" · "+advance.textContent:"");
+      live.textContent=view.reading+(view.won?" · "+explanation():advance?" · "+advance.textContent:"");
       if(focus&&focus!=="@next")focusKey(focus);
     }
     function animate(){
@@ -604,8 +743,9 @@
     function preview(key,points){
       const state=S.act(view,[key,...points]);
       if(state){
-        scene(state);
+        const next=scene(state);
         drawStroke(view.controls.get(key),points);
+        return next.controls.get(key)?.value;
       }
     }
     // Freeze the original observation while its hardware is being moved.
@@ -639,18 +779,20 @@
     function nudge(dx,dy){
       const c=view.controls.get(selected);
       if(!ready()||!c||drag)return;
+      disarm();
       const [x,y]=pending||(ink.length?ink.slice(-2):[c.x,c.y]);
       pending=anchor(x+dx,y+dy);
       if(c.trace){
         const points=ink.slice();extend(points,pending);preview(c.key,points);
         updateSketch();
       }else{
-        preview(c.key,pending);
-        fine.textContent=c.label+" · "+pending.join(", ");
+        const value=preview(c.key,pending);
+        fine.textContent=c.label+" · "+(value??pending.join(", "));
       }
       live.textContent=dial.textContent;
     }
     function drop(){
+      disarm();
       if(pending||ink.length){
         if(pending)extend(ink,pending);
         apply([selected,...ink]);
@@ -673,9 +815,60 @@
       const b=button(arrows,"chip",t,()=>nudge(dx,dy));b.setAttribute("aria-label",label);
     }
     button(arrows,"chip","放下",drop,"drop");
-    function at(event){
+    // The drawing under a finger can be narrower than a millimeter.
+    // Magnify the active board only while dragging. Reuse the rendered
+    // instrument so the preview, the lens and the retained value agree.
+    svg.id="studio-plane";
+    let scope=null;
+    function hideScope(){
+      scope?.pane.remove();scope=null;
+    }
+    function magnify(e,x,y,value){
+      if(e.pointerType!=="touch"&&e.pointerType!=="pen")return;
+      const boardRect=board.getBoundingClientRect();
+      if(!boardRect.width||boardRect.width>675)return;
+      if(!scope){
+        const pane=el("div","pointer-scope",wrap);
+        pane.setAttribute("aria-hidden","true");
+        const lens=diagram(pane);
+        const ref=document.createElementNS(ns,"use");
+        ref.setAttribute("href","#"+svg.id);
+        ref.setAttribute("width",480);ref.setAttribute("height",240);
+        const reticle=document.createElementNS(ns,"path");
+        reticle.setAttribute("d","M-13 0H-5M5 0H13M0-13V-5M0 5V13");
+        lens.append(ref,reticle);
+        scope={pane,lens,reticle,reading:el("span","",pane)};
+      }
+      const {pane,lens,reticle,reading}=scope;
+      const label=value!=null&&String(value).length<=20;
+      reading.textContent=label?value:"";
+      const w=Math.min(194,Math.round(Math.max(155,boardRect.width*.42)));
+      const ideal=Math.round(.56*w)+(label?25:0);
+      const above=boardRect.top>=(label?79:62);
+      const h=above?Math.min(ideal,Math.floor(boardRect.top)-16):ideal;
+      const image=h-(label?25:0);
+      lens.style.height=image+"px";
+      const scale=2.4*boardRect.width/480;
+      const x0=Math.max(0,Math.min(480-w/scale,x-w/(2*scale)));
+      const y0=Math.max(0,Math.min(240-image/scale,y-image/(2*scale)));
+      lens.setAttribute("viewBox",[x0,y0,w/scale,image/scale].join(" "));
+      reticle.setAttribute("transform","translate("+x+" "+y+") scale("+1/scale+")");
+      // Prefer the space just outside the graph. In a shallow window
+      // keep the lens on the other side of the finger.
+      const left=above?e.clientX-w/2:x>240?boardRect.left:boardRect.right-w;
+      const top=above?boardRect.top-h-9:Math.max(6,Math.min(boardRect.top,innerHeight-h-6));
+      Object.assign(pane.style,{width:w+"px",height:h+"px",
+        left:Math.max(6,Math.min(innerWidth-w-6,left))+"px",top:top+"px"});
+    }
+    function at(event,control){
       const rect=board.getBoundingClientRect();
-      return anchor((event.clientX-rect.x)*480/rect.width,(event.clientY-rect.y)*240/rect.height);
+      // Some browsers expose the containing CSS pixel. Target its centre
+      // so a fractional notch does not systematically miss above or to the left.
+      const {clientX:x,clientY:y}=event;
+      const offset=Number.isInteger(x)&&Number.isInteger(y) ? .5 : 0;
+      const a=(x+offset-rect.x)*480/rect.width,b=(y+offset-rect.y)*240/rect.height;
+      // Snap sub-pixel input once, directly to the instrument's scale.
+      return control?.align?S.pointer(control,[Math.min(480,Math.max(0,a)),Math.min(240,Math.max(0,b))]):anchor(a,b);
     }
     function near(point){
       const radius=Math.max(14,Math.min(30,20*480/board.getBoundingClientRect().width));
@@ -686,37 +879,56 @@
       }
       return hit;
     }
+    // An explicit tool choice reserves one tap, even on top of a different
+    // handle. If the gesture becomes a drag, grab the handle under the finger.
+    // The threshold is in CSS pixels, independent of the 480 × 240 diagram.
+    const smallMove=e=>Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=5;
     board.onpointerdown=e=>{
       if(!ready()||drag||e.button!==0||!e.isPrimary)return;
       const point=at(e),hit=near(point);
+      const place=drawing?null:placement;
       const c=drawing?view.controls.get(selected):hit||view.controls.get(selected);
       if(!c)return;
-      if(c.kind==="drag"&&!drawing)select(c.key);
-      drag={id:e.pointerId,c,point,hit:!!hit,path:[]};
+      if(!place&&c.kind==="drag"&&!drawing)select(c.key);
+      drag={id:e.pointerId,c,point,hit:!!hit,path:[],place,x:e.clientX,y:e.clientY};
       board.setPointerCapture(e.pointerId);
     };
     board.onpointermove=e=>{
-      if(e.pointerId!==drag?.id||drag.c.kind!=="drag")return;
-      if(!drag.c.trace){preview(drag.c.key,S.pointer(drag.c,at(e)));return;}
+      if(e.pointerId!==drag?.id)return;
+      if(drag.place){
+        if(smallMove(e))return;
+        drag.place=null;
+        if(drag.c.kind==="drag")select(drag.c.key);
+        else disarm();
+      }
+      if(drag.c.kind!=="drag")return;
+      if(!drag.c.trace){
+        const p=at(e,drag.c);
+        const value=preview(drag.c.key,p);
+        magnify(e,...p,value);return;
+      }
       if(drawing){const pendingPath=ink.slice();extend(pendingPath,at(e));preview(drag.c.key,pendingPath);return;}
       for(const p of e.getCoalescedEvents?.()||[])extend(drag.path,at(p));
       extend(drag.path,at(e));preview(drag.c.key,drag.path);
     };
     board.onpointerup=e=>{
       if(e.pointerId!==drag?.id)return;
-      const {c,point,hit,path}=drag, end=at(e);
-      drag=null;
-      if(c.kind==="tap"){
+      const {c,point,hit,path,place}=drag,end=at(e,drag.place||drag.c);
+      const put=place&&smallMove(e);
+      hideScope();drag=null;
+      disarm();
+      if(put)apply([place.key,...end]);
+      else if(c.kind==="tap"){
         if(near(end)?.key===c.key)apply([c.key]);else scene(current.state);
       }else if(c.trace&&drawing){
         pending=end;mark();
       }else if(hit&&!path.length&&Math.hypot(point[0]-end[0],point[1]-end[1])<1)select(c.key);
       else if(c.trace){extend(path,end);apply([c.key,...path]);}
-      else apply([c.key,...S.pointer(c,end)]);
+      else apply([c.key,...end]);
     };
     board.onlostpointercapture=board.onpointercancel=e=>{
       if(e.pointerId===drag?.id){
-        drag=null;
+        hideScope();drag=null;
         if(drawing&&ink.length)preview(selected,ink);
         else select(selected);
       }
