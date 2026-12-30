@@ -189,13 +189,28 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-### Threshold 12
+### Threshold 14
 
-[Mac 版原始碼與操作指南](native/Threshold/) 可在 Xcode 開啟。先進入 **Dark meter**，試著回答一個問題。兩支管的電表都指零，能斷定兩邊都沒有電子逸出嗎？
+[Mac 版原始碼與英文操作指南](native/Threshold/) 包含 12 個單元的 226 個實驗，以及一段可以直接開始的光電效應探究。用 Xcode 開啟 [Threshold.xcodeproj](native/Threshold/Threshold.xcodeproj)，選 **My Mac** 後按 ⌘R。支援 macOS 14 以上。課程、圖像、計算與作圖都在本機運作。
+
+| 選一項實驗 | 從教師卡片直接跳到示範 |
+| --- | --- |
+| [![全部 226 項實驗的 Mac 版首頁](docs/images/threshold-library.png)](docs/images/threshold-library.png) | [![每題可選第一筆、比較和作圖](docs/images/threshold-stations.png)](docs/images/threshold-stations.png) |
+| **用閥門分配兩組氣壓** | **移動電子驗證兩個原子的電荷量** |
+| [![啟閉氣壓閥，讓兩側合力接近](docs/images/threshold-valves.png)](docs/images/threshold-valves.png) | [![在氧、鈉與電子庫之間移動電子](docs/images/threshold-electrons.png)](docs/images/threshold-electrons.png) |
+
+- **Explore** 可轉動立體設備、移動把手，觀察設定與讀值的關係。以 ⌘F 搜尋 `002`，先試 1 m 和 4 m 的自由落體。
+- **Challenge** 要先量測才會顯示新讀數。第一筆之前可寫下預測，選一筆固定為基準，再根據觀察作圖。可回看上次作答、解釋修正，完成後帶著新問題跳到另一題。個人筆記會存於這個 Mac 帳號。
+- **Teach** 每題有 **First**、**Compare** 和 **Draw** 三個入口。上課能直接選到想用的情境，共 678 個節點。示範資料與個人筆記分開。按 ⌘S 可存成一頁 A4 空白活動單，學生模式則會印出實際進度。
+- [同步工具](native/LibraryTools/) 會核對網頁和英文版 8,088 個量測條件的讀值，並檢查操作與判定。Xcode 專案使用 SwiftUI、Metal 和 JavaScriptCore，完整原始碼與英文資源都放在專案內。
+
+#### 三分鐘光電效應探究
+
+在首頁按 **Start Threshold** 進入 **Dark meter**。兩支管的電表都指零，能斷定兩邊都沒有電子逸出嗎？
 
 1. 保持 460 nm、1×，關閉反向電壓再量一次。用這兩筆證據選管，找出有電子逸出的一側。
 2. 解封後回到原本的 0.80 V 紀錄。拖動電子或時間圖，放開後會留下第一個停點。越過轉折，再找一次相同位置，也可用 **F** 進入回放，按 **J** 對照另一個時刻。比較兩次的箭頭和動能，選出改變的量。
-3. 選 **My evidence** 即可複製報告圖和文字紀錄。延伸實驗時也可以用 **⌘R** 再次開啟報告。
+3. 選 **My evidence** 即可複製報告圖和文字紀錄，或選 **Save PDF** 匯出報告。延伸實驗時也可以用 **⌘R** 再次開啟報告。光電專題會把探索進度留在記憶體中，結束 App 前請另存報告。
 4. 按 **U** 檢驗另一支電表。固定反向電壓，先試五倍藍光，再試 260 nm 紫外光。兩個電表都有訊號，就代表兩顆電子同時到達嗎？倒轉共用時鐘，在只有一顆電子到達的時刻按 **Pin frame**。這筆模型觀察會和電表的實測結果分開列在報告裡。
 
 | 用兩次讀數解釋零訊號 | 比較兩顆電子到達的先後 |

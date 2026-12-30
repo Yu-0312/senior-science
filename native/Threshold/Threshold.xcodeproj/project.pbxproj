@@ -24,6 +24,7 @@
 		EF0102030405060708091D09 /* ThresholdMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D09 /* ThresholdMark.swift */; };
 		EF0102030405060708091D07 /* LabTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D07 /* LabTheme.swift */; };
 		EF0102030405060708091D06 /* ReportGraphic.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D06 /* ReportGraphic.swift */; };
+		EF0102030405060708093A19 /* ReportPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708093A19 /* ReportPDF.swift */; };
 		EF0102030405060708091D08 /* ReceiverScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D08 /* ReceiverScope.swift */; };
 		EF0102030405060708090D9D /* CutoffFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708090D9D /* CutoffFit.swift */; };
 		EF0102030405060708090D9E /* ScanMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708090D9E /* ScanMap.swift */; };
@@ -37,13 +38,35 @@
 		D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F0 /* DarkMeter.swift */; };
 		AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */; };
 		AA2FA35DB8F661C70B7ACAB5 /* ReceiverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */; };
+		44AD1F96773F6769790C90C6 /* Observatory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E3133E7A099073E4774391 /* Observatory.swift */; };
+		FDBCC71CAAF67BE2E752CB99 /* RigMesh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430EE723524E4127D469EAE8 /* RigMesh.swift */; };
+		E83B0F5E79893A7A7237920C /* BenchRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 998DF85681F43D635CD6BA8A /* BenchRenderer.swift */; };
+		C6461F1ACFD94051E83B8D6D /* RigProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10710EA6D0362FA0D53DF539 /* RigProjection.swift */; };
+		D34C98607B82D0767F66E619 /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8023AE258B748D6E10DB1364 /* Workbench.swift */; };
+		2E6127DC6404436F72872765 /* LibraryHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = E759D603388B55ABD9CCDA6F /* LibraryHome.swift */; };
+		452E6199DFB8862BDB634556 /* LiveBench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D6AD1AC7BFA555FBF59F8DB /* LiveBench.swift */; };
+		5AB3802957FC69C858C9E335 /* BenchControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BE83FF9C8389A97DF5ABD5B /* BenchControls.swift */; };
+		E27EFD75310B3492779B2D85 /* EvidenceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48F012AD7D869BE5F248DBEB /* EvidenceArt.swift */; };
+		AD95F383EAAFF95AB2FD95FD /* LabPaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FA0EA518E79A0FD6384176A /* LabPaper.swift */; };
+		D401F538EACEF4485AF65923 /* BenchJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0193932D11F0A0844A375E /* BenchJournal.swift */; };
+		E75D0F103A06D9A4CCD92D25 /* StudyRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A09ABAAA95309CF25F4908E /* StudyRoom.swift */; };
+		8431FB15EBE3F99BA64BF957 /* LabInvitation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29259FD75739C3710A0174A0 /* LabInvitation.swift */; };
+		6927126F67AD5FFCBF2974B0 /* LibraryGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAEC5EFACD97557EB6E08A4A /* LibraryGuide.swift */; };
+		4337170C1B07BC1815AA85EC /* LabSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB8D8B8A395E47872A63D7E /* LabSearch.swift */; };
 		522B62EEAA616556ADE20F19 /* ThresholdApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18A7A22485F2A0A2F6216B77 /* ThresholdApp.swift */; };
 		5C5D393EE95E0BBB7899B860 /* TwinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DA2BFE0F3242FB8CC82E153 /* TwinView.swift */; };
 		6A0F84AE2B12810F52A159F4 /* Notebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = F559C51429069ECC1A2D34C3 /* Notebook.swift */; };
 		6C2D61C3756B544F8D5C8DB8 /* Investigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E30760BCDD0213D8321C3C06 /* Investigation.swift */; };
 		728D26A9EB8A03DFB6E49E2D /* Experiment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F658DE5F1106CDF5808600 /* Experiment.swift */; };
+		41C592A76BAAA171626AE1F6 /* LibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F0CB5CCB5ADE20937A83D3 /* LibraryTests.swift */; };
+		376FCA12BEB33FB1B607C4EF /* RigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F4C51C54D70F7C8FD0F06C /* RigTests.swift */; };
+		C3FA631EEB1E31E03A1EC71D /* ShelfTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59394C1FE3F2B3BD96D3042A /* ShelfTests.swift */; };
+		8D25FAB56E288DF0EB8A1004 /* InstrumentControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C496B527C27DD6DEB30779 /* InstrumentControlTests.swift */; };
+		2245847022263CBD6F92E7C4 /* NotebookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49DE70DC5C5B8E912CA92336 /* NotebookTests.swift */; };
+		630447FA95B1F6011A26D07D /* PaperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D0F1A100E687BA4E98F7EE /* PaperTests.swift */; };
 		961FF2622891E22516E4B371 /* ThresholdTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B898DFF8F18F2A68CF79B98 /* ThresholdTests.swift */; };
 		AFEFE5FA362571EB4F85732E /* Chamber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4124218F2A36DABE5095DB9B /* Chamber.swift */; };
+		FB787AF656C1E5E32BE4645D /* Library in Resources */ = {isa = PBXBuildFile; fileRef = 34065726CB6300295C7511B1 /* Library */; };
 		EBD5616884D2E70DB68C5A8D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B954DE0F8FE58975AFD292A /* Assets.xcassets */; };
 		ED0DF61D7A439A0402F0A36D /* Spectrum.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A40533A4B452E7EA607C821 /* Spectrum.swift */; };
 /* End PBXBuildFile section */
@@ -59,9 +82,31 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		B2E3133E7A099073E4774391 /* Observatory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Observatory.swift; sourceTree = "<group>"; };
+		430EE723524E4127D469EAE8 /* RigMesh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigMesh.swift; sourceTree = "<group>"; };
+		998DF85681F43D635CD6BA8A /* BenchRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchRenderer.swift; sourceTree = "<group>"; };
+		10710EA6D0362FA0D53DF539 /* RigProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigProjection.swift; sourceTree = "<group>"; };
+		8023AE258B748D6E10DB1364 /* Workbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workbench.swift; sourceTree = "<group>"; };
+		E759D603388B55ABD9CCDA6F /* LibraryHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryHome.swift; sourceTree = "<group>"; };
+		9D6AD1AC7BFA555FBF59F8DB /* LiveBench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBench.swift; sourceTree = "<group>"; };
+		8BE83FF9C8389A97DF5ABD5B /* BenchControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchControls.swift; sourceTree = "<group>"; };
+		48F012AD7D869BE5F248DBEB /* EvidenceArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvidenceArt.swift; sourceTree = "<group>"; };
+		2FA0EA518E79A0FD6384176A /* LabPaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabPaper.swift; sourceTree = "<group>"; };
+		1D0193932D11F0A0844A375E /* BenchJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchJournal.swift; sourceTree = "<group>"; };
+		5A09ABAAA95309CF25F4908E /* StudyRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyRoom.swift; sourceTree = "<group>"; };
+		29259FD75739C3710A0174A0 /* LabInvitation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabInvitation.swift; sourceTree = "<group>"; };
+		CAEC5EFACD97557EB6E08A4A /* LibraryGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryGuide.swift; sourceTree = "<group>"; };
+		ABB8D8B8A395E47872A63D7E /* LabSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabSearch.swift; sourceTree = "<group>"; };
 		18A7A22485F2A0A2F6216B77 /* ThresholdApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThresholdApp.swift; sourceTree = "<group>"; };
 		1DA2BFE0F3242FB8CC82E153 /* TwinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwinView.swift; sourceTree = "<group>"; };
+		95F0CB5CCB5ADE20937A83D3 /* LibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryTests.swift; sourceTree = "<group>"; };
+		C1F4C51C54D70F7C8FD0F06C /* RigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigTests.swift; sourceTree = "<group>"; };
+		59394C1FE3F2B3BD96D3042A /* ShelfTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfTests.swift; sourceTree = "<group>"; };
+		97C496B527C27DD6DEB30779 /* InstrumentControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentControlTests.swift; sourceTree = "<group>"; };
+		49DE70DC5C5B8E912CA92336 /* NotebookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookTests.swift; sourceTree = "<group>"; };
+		87D0F1A100E687BA4E98F7EE /* PaperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTests.swift; sourceTree = "<group>"; };
 		2B898DFF8F18F2A68CF79B98 /* ThresholdTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThresholdTests.swift; sourceTree = "<group>"; };
+		34065726CB6300295C7511B1 /* Library */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Library; sourceTree = "<group>"; };
 		2B954DE0F8FE58975AFD292A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4124218F2A36DABE5095DB9B /* Chamber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chamber.swift; sourceTree = "<group>"; };
 		4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Twins.swift; sourceTree = "<group>"; };
@@ -80,6 +125,7 @@
 		AF0102030405060708091D09 /* ThresholdMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThresholdMark.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D07 /* LabTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabTheme.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D06 /* ReportGraphic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportGraphic.swift; sourceTree = "<group>"; };
+		AF0102030405060708093A19 /* ReportPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportPDF.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D08 /* ReceiverScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverScope.swift; sourceTree = "<group>"; };
 		AF0102030405060708090D9D /* CutoffFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CutoffFit.swift; sourceTree = "<group>"; };
 		AF0102030405060708090D9E /* ScanMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanMap.swift; sourceTree = "<group>"; };
@@ -106,6 +152,12 @@
 		064242D7CF54EE1FD857BE57 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				95F0CB5CCB5ADE20937A83D3 /* LibraryTests.swift */,
+				C1F4C51C54D70F7C8FD0F06C /* RigTests.swift */,
+				59394C1FE3F2B3BD96D3042A /* ShelfTests.swift */,
+				97C496B527C27DD6DEB30779 /* InstrumentControlTests.swift */,
+				49DE70DC5C5B8E912CA92336 /* NotebookTests.swift */,
+				87D0F1A100E687BA4E98F7EE /* PaperTests.swift */,
 				2B898DFF8F18F2A68CF79B98 /* ThresholdTests.swift */,
 			);
 			path = Tests;
@@ -132,6 +184,7 @@
 		F40A10BAF7C0EC1421D6353F /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				34065726CB6300295C7511B1 /* Library */,
 				2B954DE0F8FE58975AFD292A /* Assets.xcassets */,
 				4124218F2A36DABE5095DB9B /* Chamber.swift */,
 				97F658DE5F1106CDF5808600 /* Experiment.swift */,
@@ -139,6 +192,21 @@
 				9711B7EE20E8B7C3BD07B3F6 /* Mystery.swift */,
 				F559C51429069ECC1A2D34C3 /* Notebook.swift */,
 				7A40533A4B452E7EA607C821 /* Spectrum.swift */,
+				B2E3133E7A099073E4774391 /* Observatory.swift */,
+				430EE723524E4127D469EAE8 /* RigMesh.swift */,
+				998DF85681F43D635CD6BA8A /* BenchRenderer.swift */,
+				10710EA6D0362FA0D53DF539 /* RigProjection.swift */,
+				8023AE258B748D6E10DB1364 /* Workbench.swift */,
+				E759D603388B55ABD9CCDA6F /* LibraryHome.swift */,
+				9D6AD1AC7BFA555FBF59F8DB /* LiveBench.swift */,
+				8BE83FF9C8389A97DF5ABD5B /* BenchControls.swift */,
+				48F012AD7D869BE5F248DBEB /* EvidenceArt.swift */,
+				2FA0EA518E79A0FD6384176A /* LabPaper.swift */,
+				1D0193932D11F0A0844A375E /* BenchJournal.swift */,
+				5A09ABAAA95309CF25F4908E /* StudyRoom.swift */,
+				29259FD75739C3710A0174A0 /* LabInvitation.swift */,
+				CAEC5EFACD97557EB6E08A4A /* LibraryGuide.swift */,
+				ABB8D8B8A395E47872A63D7E /* LabSearch.swift */,
 				18A7A22485F2A0A2F6216B77 /* ThresholdApp.swift */,
 				4DD2D4CF1E4B7909C87B1C89 /* Twins.swift */,
 				C09B4528F121B0254B0022F2 /* FlightView.swift */,
@@ -156,6 +224,7 @@
 				AF0102030405060708091D09 /* ThresholdMark.swift */,
 				AF0102030405060708091D07 /* LabTheme.swift */,
 				AF0102030405060708091D06 /* ReportGraphic.swift */,
+				AF0102030405060708093A19 /* ReportPDF.swift */,
 				AF0102030405060708091D08 /* ReceiverScope.swift */,
 				AF0102030405060708090D9D /* CutoffFit.swift */,
 				AF0102030405060708090D9E /* ScanMap.swift */,
@@ -255,6 +324,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FB787AF656C1E5E32BE4645D /* Library in Resources */,
 				EBD5616884D2E70DB68C5A8D /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -272,6 +342,21 @@
 				1568C3BDB88397D689980548 /* Mystery.swift in Sources */,
 				6A0F84AE2B12810F52A159F4 /* Notebook.swift in Sources */,
 				ED0DF61D7A439A0402F0A36D /* Spectrum.swift in Sources */,
+				44AD1F96773F6769790C90C6 /* Observatory.swift in Sources */,
+				FDBCC71CAAF67BE2E752CB99 /* RigMesh.swift in Sources */,
+				E83B0F5E79893A7A7237920C /* BenchRenderer.swift in Sources */,
+				C6461F1ACFD94051E83B8D6D /* RigProjection.swift in Sources */,
+				D34C98607B82D0767F66E619 /* Workbench.swift in Sources */,
+				2E6127DC6404436F72872765 /* LibraryHome.swift in Sources */,
+				452E6199DFB8862BDB634556 /* LiveBench.swift in Sources */,
+				5AB3802957FC69C858C9E335 /* BenchControls.swift in Sources */,
+				E27EFD75310B3492779B2D85 /* EvidenceArt.swift in Sources */,
+				AD95F383EAAFF95AB2FD95FD /* LabPaper.swift in Sources */,
+				D401F538EACEF4485AF65923 /* BenchJournal.swift in Sources */,
+				E75D0F103A06D9A4CCD92D25 /* StudyRoom.swift in Sources */,
+				8431FB15EBE3F99BA64BF957 /* LabInvitation.swift in Sources */,
+				6927126F67AD5FFCBF2974B0 /* LibraryGuide.swift in Sources */,
+				4337170C1B07BC1815AA85EC /* LabSearch.swift in Sources */,
 				522B62EEAA616556ADE20F19 /* ThresholdApp.swift in Sources */,
 				5C5D393EE95E0BBB7899B860 /* TwinView.swift in Sources */,
 				2EB365408BF78A50057F60F6 /* Twins.swift in Sources */,
@@ -290,6 +375,7 @@
 				EF0102030405060708091D09 /* ThresholdMark.swift in Sources */,
 				EF0102030405060708091D07 /* LabTheme.swift in Sources */,
 				EF0102030405060708091D06 /* ReportGraphic.swift in Sources */,
+				EF0102030405060708093A19 /* ReportPDF.swift in Sources */,
 				EF0102030405060708091D08 /* ReceiverScope.swift in Sources */,
 				EF0102030405060708090D9D /* CutoffFit.swift in Sources */,
 				EF0102030405060708090D9E /* ScanMap.swift in Sources */,
@@ -310,6 +396,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				41C592A76BAAA171626AE1F6 /* LibraryTests.swift in Sources */,
+				376FCA12BEB33FB1B607C4EF /* RigTests.swift in Sources */,
+				C3FA631EEB1E31E03A1EC71D /* ShelfTests.swift in Sources */,
+				8D25FAB56E288DF0EB8A1004 /* InstrumentControlTests.swift in Sources */,
+				2245847022263CBD6F92E7C4 /* NotebookTests.swift in Sources */,
+				630447FA95B1F6011A26D07D /* PaperTests.swift in Sources */,
 				961FF2622891E22516E4B371 /* ThresholdTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -348,6 +440,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -366,6 +459,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -428,7 +522,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -449,7 +543,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 12.0;
+				MARKETING_VERSION = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -496,7 +590,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -511,7 +605,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 12.0;
+				MARKETING_VERSION = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

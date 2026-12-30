@@ -2,13 +2,14 @@ import SwiftUI
 
 @main
 struct ThresholdApp: App {
+    @State private var shelf:LabShelf? = (try? LabCollection.bundled.get()).map{ LabShelf($0) }
     var body: some Scene {
         Window("Threshold", id: "lab") {
-            LabView()
+            LabView(shelf:shelf,libraryActive:true)
                 .frame(minWidth: 900, minHeight: 610)
                 .preferredColorScheme(.dark)
         }
-        .defaultSize(width: 1130, height: 730)
+        .defaultSize(width: 1180, height: 770)
         .windowResizability(.contentMinSize)
     }
 }
@@ -33,6 +34,9 @@ struct LabView: View {
     @State var mode = Mode.dark
     @State var detector = DarkMeter()
     @State var twins = Twins()
+    var shelf:LabShelf?=nil
+    @State var libraryActive=false
+    @State private var hasEntered=false
     @State var comparing = false
     private var displayed: Beam { comparing ? trial.initial : beam }
     @State private var paused = false
@@ -48,14 +52,52 @@ struct LabView: View {
     private var changingRate: Bool { trial == .brightness || trial == .flux }
     private var canRecord: Bool { experiment.canRecord }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if libraryActive,let shelf {
+            Group {
+                if let running=shelf.current {
+                    StudyRoom(shelf:shelf,work:running,featured:openFeature)
+                        .id(ObjectIdentifier(running))
+                } else {
+                    LibraryHome(shelf:shelf,hasBegun:hasEntered,start:openFeature)
+                }
+            }
+            .alert("Experiment library",isPresented:Binding(get:{shelf.problem != nil},set:{if !$0 {shelf.problem=nil}})){
+                Button("OK",role:.cancel){}
+            }message:{Text(shelf.problem ?? "")}
+        }else if libraryActive {
+            ContentUnavailableView {
+                Label("Experiment library unavailable",systemImage:"books.vertical")
+            } description:{
+                Text(InstrumentError.resources.localizedDescription)
+            } actions:{
+                Button("Open Threshold",action:openFeature)
+            }
+        } else {
+            feature
+        }
+    }
+
+    private func openFeature(){
+        shelf?.close();hasEntered=true;libraryActive=false
+    }
+
+    private var feature: some View {
         VStack(spacing: 16) {
             HStack(spacing: 16) {
-                HStack(spacing: 5) {
+                if shelf != nil {
+                    Button {libraryActive=true} label:{
+                        Label("Library",systemImage:"chevron.left")
+                    }.buttonStyle(BenchButtonStyle(small:true))
+                        .keyboardShortcut("[",modifiers:.command)
+                        .help("All 226 experiments")
+                } else {
+                    HStack(spacing: 5) {
                     ThresholdMark().frame(width: 40,height: 40)
                     Text("Threshold").font(.system(size: 23, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.88)
                         .accessibilityLabel("Threshold. Explore the photoelectric effect.")
+                    }
                 }
                 LabModes(mode:$mode)
                 Spacer(minLength:0)

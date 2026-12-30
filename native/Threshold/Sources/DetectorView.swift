@@ -90,7 +90,7 @@ struct DetectorView: View {
                 ScrollView {
                     VStack(alignment:.leading,spacing:lab.turnStep == .found ? 9:13) {
                         if let step=lab.turnStep { turnLesson(step) } else { lesson }
-                        if stage != .explain && lab.turnStep != .found { Divider() }
+                        if stage != .explain && lab.turnStep != .found && lab.turnStep != .decide { Divider() }
                         if let gate=lab.sensorNote {
                             Label(gate.heading,systemImage:"scope").font(.headline).foregroundStyle(Color.sea)
                             ForEach(gate.rows) { row in
@@ -102,8 +102,8 @@ struct DetectorView: View {
                             Label("Pinned flight",systemImage:"pin.fill").font(.headline).foregroundStyle(Color.sea)
                             Text(note.summary).font(.caption.monospacedDigit()).foregroundStyle(Color.secondaryInk)
                         }
-                        // The header keeps Log available while the case summary is in view.
-                        if stage != .explain && lab.turnStep != .found { logbook }
+                        // Keep both pass readings and the reconstruction in view. The header preserves access to the log.
+                        if stage != .explain && lab.turnStep != .found && lab.turnStep != .decide { logbook }
                     }.padding(3).frame(maxWidth:.infinity,alignment:.leading)
                 }.id("\(stage)-\(String(describing:lab.turnStep))-\(lab.prediction != nil)")
                 if let step=lab.turnStep { turnActions(step) } else { actions }
@@ -291,7 +291,7 @@ struct DetectorView: View {
             }
             if lab.turnStep != nil {
                 TurnTrack(flight:openingFlight,cursor:lab.dial == .init() ? lab.scrub : nil,
-                          pair:lab.evidence ?? lab.comparing, resolved:lab.evidence != nil, anchor:lab.passAnchor,
+                          pair:lab.evidence ?? lab.comparing, resolved:lab.evidence != nil, anchor:lab.passAnchor, overlay:lab.passOverlay,
                           seek:{ t in lab.setVoltage(80); lab.previewTrace(at:t) },
                           stop:{ lab.finishTrace(at:$0) },cancel:{ lab.cancelTrace() })
                 .accessibilityAdjustableAction { direction in
@@ -421,10 +421,10 @@ struct DetectorView: View {
                 passRows(pair)
                 Text("What changed at this spot?").font(.headline)
                 if lab.reconsider {
-                    Text("Both readings show \(pair.energy). Switch passes again and watch the arrow.")
+                    Text("Both readings show \(pair.energy). Select a time and follow its arrow.")
                         .foregroundStyle(Color.amber)
                 } else {
-                    Text("Use J to switch between the two instants.").foregroundStyle(Color.secondaryInk)
+                    Text("Select a time on the tube or press J to switch passes.").foregroundStyle(Color.secondaryInk)
                 }
             }
         case .found:
@@ -434,27 +434,44 @@ struct DetectorView: View {
             Text(lab.inference).foregroundStyle(Color.secondaryInk)
             if let pair=lab.evidence {
                 passRows(pair)
-                Text("Same spot, same speed, opposite directions.")
+                Text("Same spot, same speed, opposite directions. Drag the glow to test a new spot.")
                     .font(.callout).foregroundStyle(Color.sea)
             }
         }
     }
 
     private func passRows(_ pair:DarkMeter.Passes) -> some View {
-        VStack(alignment:.leading,spacing:9) {
-            Text("Model  ·  \(pair.distance) of gap").foregroundStyle(Color.secondaryInk)
+        let saved = lab.evidence != nil
+        return VStack(alignment:.leading,spacing:4) {
+            Text((saved ? "Saved  ·  " : "Model  ·  ") + pair.distance+" of gap")
+                .foregroundStyle(Color.secondaryInk)
             ForEach([pair.out,pair.back],id:\.self) { time in
                 let first=time==pair.out
-                HStack {
-                    Text("\(time)%").frame(width:40,alignment:.leading)
-                    Label(first ? "Out" : "Back",systemImage:first ? "arrow.right" : "arrow.left")
-                        .foregroundStyle(first ? Color.sea : Color.amber)
-                    Spacer()
-                    Text(pair.energy)
-                }.accessibilityElement(children:.ignore)
-                    .accessibilityLabel("\(time) percent of flight time. " + (first ? "Out. " : "Back. ") + pair.energy)
+                let color: Color = first ? .sea : .amber
+                let active=lab.passOverlay?.selected == time
+                Button {
+                    guard lab.selectPass(time,in:pair) else { return }
+                    announce("\(time) percent. "+openingFlight.annotation(time))
+                } label:{
+                    HStack(spacing:7) {
+                        Image(systemName:first ? "circle" : "square")
+                            .symbolVariant(active ? .fill : .none)
+                            .foregroundStyle(color)
+                        Text("\(time)%").frame(width:32,alignment:.leading)
+                        Label(first ? "Out" : "Back",systemImage:first ? "arrow.right" : "arrow.left")
+                            .foregroundStyle(color)
+                        Spacer(minLength:2)
+                        Text(pair.energy)
+                    }
+                    .padding(.horizontal,7).frame(minHeight:27)
+                    .background(color.opacity(active ? 0.13:0),in:RoundedRectangle(cornerRadius:6))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityLabel("Show \(time) percent of flight time. " + (first ? "Out. " : "Back. ") + pair.energy)
+                    .accessibilityAddTraits(active ? .isSelected:[])
+                    .help("Show this instant in the tube and on the graph.")
             }
-        }.font(.callout.monospacedDigit().weight(.medium)).padding(12)
+        }.font(.callout.monospacedDigit().weight(.medium)).padding(9)
             .background(Color.ink.opacity(0.6),in:RoundedRectangle(cornerRadius:13))
     }
 
@@ -675,7 +692,7 @@ struct ReportAccess: View {
         }
         .buttonStyle(.plain)
         .keyboardShortcut("r", modifiers: .command)
-        .help("Review your evidence and copy the report (⌘R)")
+        .help("Review, copy or print your evidence (⌘R)")
     }
 }
 
@@ -707,6 +724,7 @@ struct TurnTrack: View {
     let pair: DarkMeter.Passes?
     var resolved = false
     var anchor: Int?
+    var overlay: DarkMeter.PassOverlay?
     var seek: ((Int) -> Void)?
     var stop: ((Int) -> Void)?
     var cancel: (() -> Void)?
@@ -722,7 +740,12 @@ struct TurnTrack: View {
         var readings=[String]()
         if let cursor { readings.append(observation(cursor)) }
         if let pair {
-            if resolved { readings.append("Recorded. " + pair.finding) }
+            if resolved {
+                if let overlay,overlay.pair != pair {
+                    readings.append("Same position at " + observation(overlay.companion))
+                }
+                readings.append("Recorded. " + pair.finding)
+            }
             else {
                 for t in [pair.out,pair.back] where t != cursor {
                     readings.append(observation(t))
@@ -736,12 +759,14 @@ struct TurnTrack: View {
 
     @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
+        let pair=overlay?.pair ?? self.pair
+        let moved=overlay != nil && resolved && pair != self.pair
         VStack(spacing:3) {
             HStack {
                 Text("From plate to turn · "+Flight.positionText(flight.reach))
                 Spacer()
                 if let pair {
-                    Text(pair.distance+" of gap").foregroundStyle(Color.sea)
+                    Text((moved ? "Live · " : "")+pair.distance+" of gap").foregroundStyle(Color.sea)
                 } else if let cursor {
                     if let anchor,anchor != cursor {
                         Text("Held \(anchor)%").foregroundStyle(Color.sea)
@@ -785,6 +810,12 @@ struct TurnTrack: View {
                         let dot=time>50 ? Path(roundedRect:rect,cornerRadius:0.6) : Path(ellipseIn:rect)
                         context.fill(dot,with:.color(active ? .white : .ink))
                         context.stroke(dot,with:.color(time<50 ? .sea : .amber),lineWidth:2)
+                    }
+                    if moved,let saved=self.pair {
+                        for t in [saved.out,saved.back] {
+                            let p=xy(Double(t)/100)
+                            line(CGPoint(x:p.x,y:bottom-5),CGPoint(x:p.x,y:bottom+3),.white.opacity(0.7),2)
+                        }
                     }
                     if let pair {
                         line(xy(Double(pair.out)/100),xy(Double(pair.back)/100),.white,1.5,[4,3])

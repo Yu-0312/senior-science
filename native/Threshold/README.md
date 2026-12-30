@@ -1,18 +1,49 @@
-# Threshold 12
+# Threshold 14
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
-Threshold is an English-language, offline Mac app with four connected investigations. Switch labs to keep exploring with your observations intact. Copy your lab notes or field report before closing the window. No data is sent anywhere.
+Threshold is an English-language, offline Mac app with 226 interactive physics experiments across 12 topics. Its featured story opens four connected investigations of the photoelectric effect. No sign-in or internet connection is needed.
 
 ## Run locally
 
 Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and press Command-R. Run the tests with Command-U. The icon, source and tests are included. The project has no package dependencies and requires no account, external assets, network connection or project generator. The deployment target is macOS 14. The reference build used Xcode 26.6.
 
-## Try a short experiment
+## Explore the library
+
+All 226 instruments are available from the first screen. The three-minute story is a separate entry into the photoelectric effect. You can leave it for the library and return without losing the live session.
+
+1. Press **Command-F** and search for **002**. Choose **Free fall**. In **Explore** measurements preview as you move the apparatus. In **Challenge** a new setting stays hidden until you ask for a reading.
+2. Make a prediction before the first measurement if you wish. Try heights of 1 m and 4 m. Move the mint handle or use the controls below the model. Use **Record** or the amber switch. A second click on a measured switch replays the schematic motion.
+3. Pin a reading as a baseline. When the readings answer the comparison question, choose **Use these readings**. On the drawing, calibrate both squares using the same distance scale. Then set the stopwatch to predict a third fall. Select **Check**. A revision explains which measurement the model missed. Compare an earlier attempt or return to the instrument.
+4. After verification, compare the prediction with your measurements. Explain which reading changed your mind. Follow the related question to the pendulum. The link back returns to the original proof.
+5. In **Teach**, each card has three starting points. **First** shows one observation, **Compare** shows a sufficient set and **Draw** starts a class discussion with an ungraded diagram. Switching stations resets the demonstration, leaving the personal notebook untouched.
+
+Search by a topic, name, apparatus term or three-digit number. Select a star for quick access or pick a guided path. Drag the background to orbit, pinch or use the zoom buttons, and use the plus and minus controls for precise changes. Screens, timers and replay rates are schematic. Use the numerical readings for calculations. In identification tasks, the sample stays the same across all observations in a run.
+
+### Local notebooks
+
+**My work** and **Verified** on the library screen belong to the current Mac account. The app stores settings, observations, drawing choices, optional written notes and stars locally. It reconstructs readings from the simulation and rechecks saved solutions. Anyone who uses this account may see those notes. Avoid identifying information on a shared device.
+
+Press **Command-S** in a lab to save a PDF. An unfinished observation stays marked as a draft. A classroom export uses a fresh example with no answers or private notes. Longer records continue on extra pages. **Start over** clears that experiment's run and may select another sample. Previously exported files remain separate.
+
+The featured investigation keeps its own session in memory. Use **My evidence** to save or copy the Dark meter report before quitting. The four investigations within that feature share a different control scheme, described below.
+
+## Try the featured story
+
+Choose **Start Threshold** on the library screen.
 
 1. In **Dark meter**, the opening pulse has already been recorded. Keep blue at 1×. Drag either brass slider all the way left to set both brakes to 0 V. Press Return to pulse both tubes. Once you have both readings, slide the handle back and forth to replay them. You can also use **1** and **2**. Which meter saw an electron only after you removed the brake? If you try 5× first, measure it with and without the brake. Then return to 1× at zero volts.
-2. Choose the tube that released electrons. The sleeves open on the original pulse. Grab the glow, drag on the plot, or press **F**. The meter shows the recorded outcome and the model shows what is happening inside. Release between the plate and the turn. The plot holds this first frame. Drag across the turn on the time plot and release at the same distance, or use **J** to find the other pass. For example, try holding 28% and looking again at 72%. What changed? Compare the arrows and both kinetic energies, then choose a finding.
-3. Open **My evidence**. The graph marks your two instants, and the table shows which meter lit up at zero volts. Explain how both meters could go dark for different reasons. This completes the short investigation. **Copy** puts an image and your full text log on the clipboard. Use **Command-R** to reopen the report during the extended investigation.
+2. Choose the tube that released electrons. The sleeves open on the original pulse. Grab the glow, drag on the plot, or press **F**. The meter shows the recorded outcome and the model shows what is happening inside. Release between the plate and the turn. The plot holds this first frame. Drag across the turn on the time plot and release at the same distance, or use **J** to find the other pass. Try holding 28% and looking again at 72%. The circle and square refer to two instants in one electron’s flight. Select either time on the tube or in the comparison. What changed? Compare the arrows and both kinetic energies, then choose a finding.
+3. Open **My evidence**. The graph marks your two instants, and the table shows which meter lit up at zero volts. Explain how both meters could go dark for different reasons. This completes the short investigation. Use **Command-R** to reopen the report during the extended investigation.
+
+After the finding, slide to a new position. The plot gives you a second pair of times for comparison. At the turn, the two crossings merge. Select a saved time to return to your original pair. The report always keeps those original instants.
+
+## Take your evidence with you
+
+- **Copy** puts an image and the full text log on the clipboard.
+- **Save PDF…** opens a system dialog. Choose a local destination to save a printable report. It pairs your recorded observations with the predicted path. The solid and dashed sections distinguish the directions in monochrome. The axis shows a fraction of the flight’s duration, so you can compare runs without measuring an absolute time.
+- If you have saved a light message, compare its pattern with the receiver at four measured voltages on the last page. The diamond grid shows the violet pulses. Dark squares show where the receiver lit up.
+- Previewing the report creates no file. Only an explicit save writes a report to the selected location.
 
 ## Test the explanation
 
@@ -65,6 +96,7 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | K | Compare flights, or compare two pulses with the sensor fixed in place |
 | Command-R | Reopen the evidence after solving the replay |
 | Shift-Command-C | Copy the field report from its preview |
+| Command-S | Save a printable PDF from the report preview |
 | E | Open the energy map after opposite readings in Mystery metal |
 | M | Select a midpoint when offered |
 | Command-L | Compare pulses in Dark meter or review measurements in the blind labs |
@@ -100,12 +132,24 @@ Work functions are representative. Real surfaces vary. The ideal detector assume
 | Experiment, DarkMeter, Mystery, Twins, Beacon | Physical model, observations, progression and evidence |
 | InstrumentArt, VacuumTube, EmitterRig, Chamber | Locally drawn perspectives, optical bench, vacuum tubes and plates |
 | FlightView, FlightProbe, SensorTrack, GateComparison, FlightPair, FlightComparison, TubeInspector | Inspection, virtual sensor, optional timed clicks and aligned flight replay |
-| DetectorView, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic | Measurements, scope, adjustable scales and export |
+| DetectorView, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic, ReportPDF | Measurements, scope, adjustable scales and export |
 | LightMessage, MessageView | Pixel editor, shutter, receiver predictions and pinned picture evidence |
 | CutoffFit, ScanMap, PhotonBudget | Slope constraints, measured scan history and rate comparisons |
 | Investigation, EnergyMap, Notebook, TwinView, HypothesisMap, Spectrum | Blind tests, competing predictions and evidence review |
 | ThresholdApp, LabTheme, ThresholdMark, ModelGuide | App shell, guided experiment, controls and offline reference |
+| LibraryHome, LibraryGuide, LabInvitation | Search, paths, optional predictions and related experiments |
+| StudyRoom, Workbench, BenchControls, BenchJournal | Observations, comparison, classroom stations and save state |
+| Observatory, Library/Inventory.json, Library/Observatory.js | Native JavaScriptCore model boundary, readable equations and individual instrument definitions |
+| RigProjection, RigMesh, BenchRenderer, LiveBench | Projected stop positions, 3D geometry, Metal lighting, shadows and fallback rendering |
+| EvidenceArt, LabPaper | Interactive vector diagrams, accessible controls and printable records |
+| Tests/LibraryTests, RigTests, InstrumentControlTests, ShelfTests, NotebookTests, PaperTests | Coverage of instruments, judgment, controls, progress and export |
 | Tests/ThresholdTests.swift | Physical boundaries, hidden-state isolation, predictions, evidence, replay and window captures |
+
+## Local resources and credits
+
+The educational content is an English adaptation of [Physics Lab, Taiwan Secondary Physics by Yu-0312](https://github.com/Yu-0312/senior-science). English text, interactive models, drawings and offline lessons were adapted for the native workspace. The project's original educational texts, activities and visual material are shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The project reserves rights to its code, name and marks. See the [project licensing notes](https://github.com/Yu-0312/senior-science/blob/main/LICENSE.md).
+
+The native interface, notebook, gestures, mesh builder, renderer and PDF layout use Swift and Apple frameworks. A local JavaScriptCore context runs the same models and grading rules as the classroom version. It receives numerical settings and normalized coordinates. It has no web view, file access, network bridge or access to the learner's written notes. Rendering uses Metal with a software path when Metal is unavailable. Preview images were rendered from the included 3D geometry. The original physics source references for the featured story are listed above.
 
 ## Authorship and use
 

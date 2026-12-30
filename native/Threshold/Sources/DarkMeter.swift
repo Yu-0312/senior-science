@@ -95,6 +95,45 @@ struct DarkMeter {
             "Model · Tube \(source.rawValue) at 0.80 V. At \(out)% and \(back)% of the flight, the electron was \(distance) across the gap. Its direction reversed. Its kinetic energy was \(energy) on both passes."
         }
     }
+    /// Both strokes belong to one electron. Until the student finds a pair,
+    /// no model-generated counterpart or direction can appear in the tube.
+    struct PassOverlay: Equatable {
+        let pair: Passes
+        let selected: Int
+
+        var companion: Int { selected == pair.out ? pair.back : pair.out }
+        var caption: String {
+            "Model · \(pair.out)% and \(pair.back)% · \(pair.distance) of gap · \(pair.energy) each"
+        }
+        var spoken: String {
+            let leg = selected == pair.out ? "outward" : "returning"
+            return caption + ". Selected time, \(selected) percent, " + leg + "."
+        }
+    }
+
+    /// Once the finding is recorded, the two time markers move together.
+    /// Neither dragging nor a trip to the turning point changes the report.
+    var passOverlay: PassOverlay? {
+        guard let t=scrub, Self.isInterior(t), opened, !exploring,
+              prediction == nil, dial == Setting(), current != nil else { return nil }
+        if evidence != nil, let probe=Passes(source:emitter,flight:openingFlight,first:t,second:100-t) {
+            return PassOverlay(pair:probe,selected:t)
+        }
+        guard !isSeekingPass,let pair=comparing,t == pair.out || t == pair.back else { return nil }
+        return PassOverlay(pair:pair,selected:t)
+    }
+
+    /// The live markers and the saved observation are the only two places a
+    /// time button may take us. A stale label cannot manufacture a comparison.
+    @discardableResult mutating func selectPass(_ time:Int, in pair:Passes) -> Bool {
+        guard !isSeekingPass, turnStep == .decide || turnStep == .found,
+              time == pair.out || time == pair.back,
+              passOverlay?.pair == pair || evidence == pair else { return false }
+        setVoltage(80)
+        inspect(at:time)
+        return passOverlay?.selected == time
+    }
+
     enum Change { case direction, kineticEnergy }
     enum TurnStep { case restore, catchGlow, otherPass, decide, found }
     private(set) var comparing: Passes?
@@ -162,7 +201,7 @@ struct DarkMeter {
     private static func isInterior(_ frame: Int) -> Bool {
         (1...99).contains(frame) && frame != 50
     }
-    private var openingFlight: Flight {
+    var openingFlight: Flight {
         Flight(energy: Self.beam(.sodium, .blue).maximumEnergy, barrier: Setting().volts)
     }
 

@@ -99,7 +99,9 @@ struct FlightView: View {
         let label = metal?.rawValue ?? "Sealed"
         let color: Color = on ? .sea : (tube.measured != nil && outcome == .returned ? .amber : .secondaryInk)
         let detail=tube.flight?.collectorWindow
-        let budget=tube.modelDescription(at:lab.scrub)
+        let passes=lab.passOverlay
+        let overlay=passes?.pair.source == c ? passes : nil
+        let budget=overlay?.caption ?? tube.modelDescription(at:lab.scrub)
         let magnified=detail != nil || lab.tube(c == .a ? .b : .a).flight?.collectorWindow != nil
         return VStack(spacing: magnified ? 2 : 4) {
             HStack(spacing: 9) {
@@ -115,7 +117,7 @@ struct FlightView: View {
                            brakeReplay:lab.stage == .explain)
                     .overlay {
                         if let percent=lab.scrub, let flight=tube.flight {
-                            FlightCursor(flight:flight,percent:percent,camera:camera)
+                            FlightCursor(flight:flight,percent:percent,camera:camera,overlay:overlay)
                         }
                     }
                     .contentShape(Rectangle())
@@ -158,6 +160,16 @@ struct FlightView: View {
                           tube.flight != nil ?
                           "Catch the electron on its lit path. Drag the glass to rotate both tubes." :
                           "Drag either tube to turn both. Double-click to centre the camera.")
+                    .overlay {
+                        if let overlay,let flight=tube.flight {
+                            let view=BenchProjection(proxy.size,camera)
+                            ForEach(PassBadge.place(overlay,on:flight,in:view)) { badge in
+                                TimeBadge(badge:badge,selected:overlay.selected==badge.id) {
+                                    lab.selectPass(badge.id,in:overlay.pair)
+                                }
+                            }
+                        }
+                    }
             }.frame(minHeight:magnified ? 65 : 74)
             if metal != nil {
                 HStack(spacing:7) {
@@ -183,7 +195,7 @@ struct FlightView: View {
                 in: RoundedRectangle(cornerRadius:18))
             .overlay(RoundedRectangle(cornerRadius:18).stroke(color.opacity(on ? 0.58 : 0.13)))
             .accessibilityElement(children:.contain)
-            .accessibilityLabel("Tube \(c.rawValue), \(label), \(state). " + budget)
+            .accessibilityLabel("Tube \(c.rawValue), \(label), \(state). " + (overlay?.spoken ?? budget))
     }
 }
 
@@ -320,10 +332,59 @@ extension Flight {
     }
 }
 
+/// A tag is on the opposite side of the electron from its arrow. Keep the
+/// luminous point clear so it can still be grabbed at either instant.
+struct PassBadge: Identifiable {
+    let id: Int
+    let center: CGPoint
+    var outward: Bool { id<50 }
+    var rect: CGRect { CGRect(x:center.x-21,y:center.y-12,width:42,height:24) }
+
+    static func place(_ overlay:DarkMeter.PassOverlay, on flight:Flight,
+                      in view:BenchProjection) -> [PassBadge] {
+        let point=FlightDrag.head(overlay.selected,flight,view)
+        let axis=FlightProbe.axis(in:view,returning:false)
+        let dx=max(35,36*axis.dx-18*axis.dy)
+        let dy=max(12,36*axis.dy+18*axis.dx)
+        return [overlay.pair.out,overlay.pair.back].map { time in
+            let sign:CGFloat=time<50 ? -1:1
+            let center=CGPoint(x:min(view.size.width-23,max(23,point.x+dx*sign)),
+                               y:min(view.size.height-14,max(14,point.y+dy*sign)))
+            return PassBadge(id:time,center:center)
+        }
+    }
+}
+
+private struct TimeBadge: View {
+    let badge: PassBadge
+    let selected: Bool
+    let action: () -> Void
+    @State private var hover=false
+
+    var body: some View {
+        let color:Color=badge.outward ? .sea:.amber
+        Button(action:action) {
+            Text("\(badge.id)%").font(.system(size:12,weight:.bold,design:.monospaced))
+                .foregroundStyle(selected ? Color.ink:color)
+                .frame(width:badge.rect.width,height:badge.rect.height-2)
+                .background(selected ? color:Color.ink.opacity(0.96),in:RoundedRectangle(cornerRadius:6))
+                .overlay(RoundedRectangle(cornerRadius:6)
+                    .stroke(hover || selected ? Color.white:color,lineWidth:hover ? 2:1.1))
+                .frame(height:badge.rect.height).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .onHover { hover=$0 }
+            .help("Replay \(badge.id)% of the electron’s flight.")
+            .accessibilityLabel("Show \(badge.id) percent in the tube")
+            .accessibilityAddTraits(selected ? .isSelected:[])
+            .position(badge.center)
+    }
+}
+
 private struct FlightCursor: View {
     let flight: Flight
     let percent: Int
     let camera: BenchCamera
+    let overlay: DarkMeter.PassOverlay?
 
     var body: some View {
         Canvas { g,size in
@@ -338,6 +399,35 @@ private struct FlightCursor: View {
                 path.addLines(pts)
                 g.stroke(path,with:.color(.ink.opacity(0.86)),style:StrokeStyle(lineWidth:width+2,lineCap:.round,lineJoin:.round))
                 g.stroke(path,with:.color(color),style:StrokeStyle(lineWidth:width,lineCap:.round,lineJoin:.round))
+            }
+            if let overlay {
+                // One luminous point, two tangents. A circle and a square
+                // correspond to the two symbols on the position plot. The
+                // badges stay upright even when the camera is tilted.
+                for t in [overlay.pair.out,overlay.pair.back] {
+                    let outward = t == overlay.pair.out
+                    let chosen = t == percent
+                    let sign:CGFloat = outward ? 1 : -1
+                    let tint:Color = outward ? .sea : .amber
+                    let y:CGFloat = -sign*18
+                    let tip = CGFloat(flight.velocityFraction(at:t))*42
+                    let length = min(5,abs(tip)*0.58)
+                    let width:CGFloat = chosen ? 2.4 : 1.7
+                    mark([p(0,y),p(tip,y)],tint,width)
+                    mark([p(tip-sign*length,y-length*0.72),p(tip,y),p(tip-sign*length,y+length*0.72)],tint,width)
+                    if abs(tip)<8 {
+                        // Keep velocity proportional even at 49% and 51%.
+                        // The open chevron is a direction key, separate from
+                        // the short, quantitative line.
+                        mark([p(11*sign,y-3),p(15*sign,y),p(11*sign,y+3)],tint,2.2)
+                    }
+                    let point = p(0,-sign*10)
+                    let box = CGRect(x:point.x-3,y:point.y-3,width:6,height:6)
+                    let marker = outward ? Path(ellipseIn:box) : Path(box)
+                    g.fill(marker,with:.color(chosen ? tint:.ink))
+                    g.stroke(marker,with:.color(tint),lineWidth:1.5)
+                }
+                return
             }
             // Two white chevrons sit above and below the particle. They
             // never enlarge the luminous spot at the collector.

@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import AVFoundation
+import PDFKit
 @testable import Threshold
 
 final class ThresholdTests: XCTestCase {
@@ -3504,6 +3505,11 @@ extension ThresholdTests {
         lab.message.stop = .high
         XCTAssertTrue(lab.pinMessage())
         try captureReport(lab,"All-evidence")
+        let pdf=try printReport(lab,"Flight-full")
+        let last=try XCTUnwrap(pdf.page(at:pdf.pageCount-1)?.string)
+        XCTAssertTrue(last.contains("Light message"))
+        XCTAssertTrue(last.contains("Sent"))
+        XCTAssertTrue(last.contains("Dark square"))
         let turn=try XCTUnwrap(lab.pair).returning.reach
         for (i,p) in [turn,turn-0.000001,turn+0.000001].enumerated() {
             XCTAssertTrue(lab.pinSensor(at:p))
@@ -3626,5 +3632,191 @@ extension ThresholdTests {
             try capture(view,size:CGSize(width:802,height:536),name:"Arrival-\(i)")
         }
         try captureReport(lab,"UV-clock")
+    }
+}
+
+extension ThresholdTests {
+    func testOnePositionTwoInstantsNoExtraMeasurement() throws {
+        for source in DarkMeter.Channel.allCases {
+            let original=unseal(source)
+            XCTAssertNil(original.passOverlay)
+            for t in 1...49 {
+                var lab=original
+                lab.inspect(at:t)
+                XCTAssertNil(lab.passOverlay)
+                lab.previewTrace(at:100-t)
+                XCTAssertNil(lab.passOverlay)
+                lab.cancelTrace()
+                XCTAssertNil(lab.passOverlay)
+                let pulses=lab.shots
+                lab.inspect(at:100-t)
+                let overlay=try XCTUnwrap(lab.passOverlay)
+                XCTAssertEqual(overlay.pair.source,source)
+                XCTAssertEqual(overlay.companion,t)
+                XCTAssertEqual(overlay.selected,100-t)
+                XCTAssertFalse(overlay.spoken.contains("direction reversed"))
+                XCTAssertTrue(overlay.spoken.contains(overlay.pair.energy))
+                XCTAssertNil(lab.evidence)
+                XCTAssertTrue(lab.identifyChange(.direction))
+                let report=lab.report
+                for frame in [0,1,23,49,50,51,68,99,100] {
+                    lab.previewTrace(at:frame)
+                    let display=lab.passOverlay
+                    if [0,50,100].contains(frame) {
+                        XCTAssertNil(display)
+                    } else {
+                        let live=try XCTUnwrap(display)
+                        XCTAssertEqual(live.selected,frame)
+                        XCTAssertEqual(live.companion,100-frame)
+                        XCTAssertEqual(live.pair.source,source)
+                        let flight=try XCTUnwrap(lab.tube(source).flight)
+                        let u=Double(frame)/100
+                        XCTAssertEqual(live.pair.position,flight.position(u),accuracy:1e-12)
+                        XCTAssertEqual(live.pair.kinetic,flight.kineticEnergy(u),accuracy:1e-12)
+                        XCTAssertEqual(flight.velocityFraction(at:frame),-flight.velocityFraction(at:100-frame),accuracy:1e-12)
+                    }
+                    lab.finishTrace(at:frame)
+                    XCTAssertEqual(lab.passOverlay,display)
+                    XCTAssertEqual(lab.evidence,overlay.pair)
+                }
+                XCTAssertEqual(lab.report,report)
+                XCTAssertEqual(lab.shots,pulses)
+                lab.inspect(at:t)
+                XCTAssertEqual(lab.passOverlay?.companion,100-t)
+                lab.setVoltage(79)
+                XCTAssertNil(lab.passOverlay)
+                lab.setVoltage(80);lab.inspect(at:t)
+                XCTAssertTrue(lab.extendStudy())
+                lab.inspect(at:t)
+                XCTAssertNil(lab.passOverlay)
+            }
+        }
+    }
+    @MainActor
+    func testLiveOverlayAndSavedPairScreens() throws {
+        for emitter in DarkMeter.Channel.allCases {
+            var lab=unseal(emitter)
+            lab.inspect(at:25)
+            lab.inspect(at:75)
+            XCTAssertTrue(lab.identifyChange(.direction))
+            for (k,t) in [1,26,49,50,51,75,98].enumerated() {
+                lab.inspect(at:t)
+                let camera=[BenchCamera.section,BenchCamera(),BenchCamera(yaw:-42,elevation:24),
+                            BenchCamera(yaw:42,elevation:-15)][k % 4]
+                let size=emitter == .a ? CGSize(width:852,height:520) : CGSize(width:1130,height:730)
+                let view=DetectorView(lab:.constant(lab),paused:true,camera:camera)
+                    .frame(width:size.width,height:size.height).preferredColorScheme(.dark)
+                try capture(view,size:size,name:"TwoPass-\(emitter.rawValue)-\(t)")
+            }
+        }
+    }
+}
+
+extension ThresholdTests {
+    func testTubeTimeButtonsStayClearAndNeverReplaceEvidence() throws {
+        for source in DarkMeter.Channel.allCases {
+            var lab=unseal(source)
+            lab.inspect(at:26);lab.inspect(at:74)
+            let saved=try XCTUnwrap(lab.comparing)
+            let runs=lab.shots
+            XCTAssertFalse(lab.selectPass(25,in:saved))
+            XCTAssertTrue(lab.selectPass(26,in:saved))
+            XCTAssertTrue(lab.selectPass(74,in:saved))
+            XCTAssertEqual(lab.turnStep,.decide)
+            XCTAssertTrue(lab.identifyChange(.direction))
+            let report=lab.report
+            let flight=try XCTUnwrap(lab.tube(source).flight)
+            for t in 1...49 {
+                lab.inspect(at:t)
+                let overlay=try XCTUnwrap(lab.passOverlay)
+                for size in [CGSize(width:365,height:74),CGSize(width:645,height:216)] {
+                    for yaw in [-42.0,0.0,19.0,42.0] {
+                        for el in [-15.0,0.0,24.0] {
+                            let projection=BenchProjection(size,BenchCamera(yaw:yaw,elevation:el))
+                            let tags=PassBadge.place(overlay,on:flight,in:projection)
+                            XCTAssertEqual(tags.map(\.id),[t,100-t])
+                            let head=FlightDrag.head(t,flight,projection)
+                            XCTAssertFalse(tags[0].rect.intersects(tags[1].rect))
+                            for tag in tags {
+                                XCTAssertTrue(CGRect(origin:.zero,size:size).contains(tag.rect))
+                                XCTAssertFalse(tag.rect.insetBy(dx:-10,dy:-10).contains(head))
+                            }
+                        }
+                    }
+                }
+                lab.previewTrace(at:88)
+                XCTAssertFalse(lab.selectPass(t,in:overlay.pair))
+                lab.cancelTrace()
+                XCTAssertTrue(lab.selectPass(100-t,in:overlay.pair))
+                XCTAssertEqual(lab.scrub,100-t)
+                XCTAssertTrue(lab.selectPass(saved.out,in:saved))
+                XCTAssertEqual(lab.scrub,saved.out)
+                if t != 26 { XCTAssertFalse(lab.selectPass(t,in:overlay.pair)) }
+                XCTAssertEqual(lab.evidence,saved)
+            }
+            XCTAssertEqual(lab.report,report)
+            XCTAssertEqual(lab.shots,runs)
+            XCTAssertTrue(lab.extendStudy())
+            XCTAssertFalse(lab.selectPass(saved.out,in:saved))
+        }
+    }
+}
+
+extension ThresholdTests {
+    @MainActor
+    private func printReport(_ lab:DarkMeter,_ name:String) throws -> PDFDocument {
+        let before=lab.report
+        let bytes=try XCTUnwrap(ReportPDF(lab:lab)?.data)
+        let pdf=try XCTUnwrap(PDFDocument(data:bytes))
+        XCTAssertFalse(pdf.isEncrypted)
+        XCTAssertEqual(before,lab.report)
+        for n in 0..<pdf.pageCount {
+            let sheet=try XCTUnwrap(pdf.page(at:n))
+            XCTAssertEqual(sheet.bounds(for:.mediaBox),CGRect(x:0,y:0,width:595,height:842))
+            XCTAssertTrue(sheet.string?.contains("THRESHOLD") == true)
+            XCTAssertTrue(sheet.string?.contains("Simulated readings") == true)
+        }
+        let record=XCTAttachment(data:bytes,uniformTypeIdentifier:"com.adobe.pdf")
+        record.name=name
+        record.lifetime = .keepAlways
+        add(record)
+        return pdf
+    }
+
+    @MainActor
+    func testPrintableRecordFollowsSavedEvidenceAndGrowsWithRealReadings() throws {
+        XCTAssertNil(ReportPDF(lab:DarkMeter(emitter:.a)))
+        for (first,source) in [(1,DarkMeter.Channel.a),(25,.b),(49,.a)] {
+            var lab=unseal(source)
+            XCTAssertNil(ReportPDF(lab:lab))
+            lab.inspect(at:first)
+            _=lab.swapPass()
+            XCTAssertNil(ReportPDF(lab:lab))
+            XCTAssertTrue(lab.identifyChange(.direction))
+            let saved=try XCTUnwrap(lab.evidence)
+            lab.inspect(at:33)
+            let page=try printReport(lab,"Flight-\(first)")
+            let text=try XCTUnwrap(page.string)
+            XCTAssertEqual(page.pageCount,1)
+            XCTAssertTrue(text.contains("Tube \(source.rawValue)"))
+            XCTAssertTrue(text.contains("\(first)%"))
+            XCTAssertTrue(text.contains("\(100-first)%"))
+            XCTAssertTrue(text.contains(saved.energy))
+            XCTAssertTrue(text.contains(saved.distance))
+            XCTAssertTrue(text.contains("Stopping potential"))
+            XCTAssertFalse(text.contains("At 33%"))
+            if first==25 {
+                XCTAssertTrue(lab.extendStudy())
+                for tick in (1...37) {
+                    lab.setVoltage(tick)
+                    XCTAssertTrue(lab.pulse())
+                }
+                let pdf=try printReport(lab,"Flight-long")
+                let log=try XCTUnwrap(pdf.string)
+                XCTAssertGreaterThan(pdf.pageCount,1)
+                for shot in lab.shots { XCTAssertTrue(log.contains(shot.setting.voltage)) }
+                XCTAssertTrue(log.contains("Stopping potential"))
+            }
+        }
     }
 }

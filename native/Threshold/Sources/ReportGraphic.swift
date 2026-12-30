@@ -1,13 +1,17 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A local preview. Selecting text or scrolling through the complete log
-/// never exports a reading. Only the Copy button writes to the clipboard.
+/// never exports a reading. Copy and Save PDF require separate user actions.
 struct FieldReportSheet: View {
     let lab: DarkMeter
     let copied: Bool
     let copy: () -> Void
     var copyFailed = false
     @State var log = false
+    @State private var document:ReportPDF?
+    @State private var exporting=false
+    @State private var exportFailed=false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,6 +27,12 @@ struct FieldReportSheet: View {
                     Label(copied ? "Copied" : "Copy",systemImage:copied ? "checkmark" : "doc.on.doc")
                 }.keyboardShortcut("c",modifiers:[.command,.shift])
                     .help("Copy an image of your findings and the full text log (⇧⌘C)")
+                Button("Save PDF…") {
+                    document=ReportPDF(lab:lab)
+                    if document == nil { exportFailed=true } else { exporting=true }
+                }
+                .keyboardShortcut("s", modifiers:.command)
+                .help("Save the flight plot and full log for printing (⌘S)")
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }.controlSize(.large).padding(.horizontal,20).padding(.vertical,13)
             if copyFailed {
@@ -42,6 +52,18 @@ struct FieldReportSheet: View {
                 }
             }.id(log).frame(maxWidth:.infinity).background(Color.ink)
         }.frame(width:650,height:520).deskBackdrop()
+            .fileExporter(isPresented:$exporting,document:document,contentType:.pdf,
+                          defaultFilename:"Threshold – The dark meter") { result in
+                document=nil
+                if case .failure(let error)=result, (error as? CocoaError)?.code != .userCancelled {
+                    exportFailed=true
+                }
+            }
+            .alert("Couldn’t save the PDF",isPresented:$exportFailed) {
+                Button("OK",role:.cancel) {}
+            } message: {
+                Text("Your log is still here. Choose another location or copy your findings.")
+            }
             .font(.system(size:15)).foregroundStyle(.white).tint(.sea).preferredColorScheme(.dark)
     }
 }
