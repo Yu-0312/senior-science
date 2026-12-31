@@ -58,7 +58,7 @@ enum LabPaper {
                     // A finished board can be hidden while the student is
                     // looking at the apparatus. Rebuild it without navigation.
                     let model = try Observatory(LabCollection.bundled.get())
-                    _ = try model.enter(spec, variant: log.variant, rows: rows)
+                    _ = try model.enter(spec, variant: log.variant, rows: rows, restoring: log)
                     diagram = try model.diagram(log.answer)
                 } else {
                     diagram = work.diagram
@@ -115,7 +115,7 @@ enum LabPaper {
         func make() -> Data? {
             let data = NSMutableData()
             var bounds = page
-            let title = "Threshold \(record.spec.serial) - \(record.spec.task)"
+            let title = "Threshold \(record.spec.serial) - \(record.brief.previousTitle ?? record.spec.task)"
             let info = [kCGPDFContextTitle: title, kCGPDFContextCreator: "Threshold"] as CFDictionary
             guard let output = CGDataConsumer(data: data),
                   let context = CGContext(consumer: output, mediaBox: &bounds, info) else { return nil }
@@ -253,7 +253,7 @@ enum LabPaper {
         private func next(_ title: String) -> CGFloat {
             end()
             begin()
-            let h = text(record.spec.task, at: left, 63, width: width, size: 19, color: ink, weight: .bold)
+            let h = text(record.brief.previousTitle ?? record.spec.task, at: left, 63, width: width, size: 19, color: ink, weight: .bold)
             label(title, left, 71 + h, 12, quiet, .semibold)
             return 99 + h
         }
@@ -269,7 +269,7 @@ enum LabPaper {
         private func mainPage(_ rows: [Int]) -> CGFloat {
             let lab = record.spec
             var y: CGFloat = 61
-            y += text(lab.task, at: left, y, width: width, size: compact ? 21 : 23, color: ink, weight: .bold)
+            y += text(record.brief.previousTitle ?? lab.task, at: left, y, width: width, size: compact ? 21 : 23, color: ink, weight: .bold)
             y += 2
             let subWidth = record.teacher ? width - 248 : width
             let sub = text(lab.title, at: left, y, width: subWidth, size: 10.8, color: quiet, weight: .medium)
@@ -302,7 +302,7 @@ enum LabPaper {
             let aside = !full ? "Full log follows  /  \(record.rows.count) readings" :
                 (!record.teacher && record.diagram != nil && record.evidence.count < rows.count ? "Diagram uses \(used)" : "")
             y = section(record.hasPrediction ? "02" : "01", tableName, y + gap, aside)
-            y += text(lab.lead, at: left, y, width: width, size: body, color: ink, weight: .medium)
+            y += text(record.brief.previousLead ?? lab.lead, at: left, y, width: width, size: body, color: ink, weight: .medium)
             y += compact ? 6 : 9
             y = table(rows, from: y, paged: false)
             let title = record.diagram == nil ? "Plan the next reading" :
@@ -580,7 +580,7 @@ enum LabPaper {
         }
 
         private func darkPlot(_ board: EvidenceDiagram) -> Bool {
-            let wording = [record.spec.lead, record.brief.ask ?? "", board.live].joined(separator: " ")
+            let wording = [record.brief.previousLead ?? record.spec.lead, record.brief.ask ?? "", board.live].joined(separator: " ")
             return wording.localizedCaseInsensitiveContains("white") ||
                 board.marks.contains { $0.c.hasPrefix("rgb") || $0.fill?.hasPrefix("rgb") == true }
         }

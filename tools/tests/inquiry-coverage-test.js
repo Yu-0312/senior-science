@@ -50,7 +50,7 @@ for(const [id,{title,lead}] of B.jobs){
     plan.draw(plan.axes.map(a=>Math.floor(a.last/2)),.5);
     const invalid=state.slice();invalid[0]=plan.axes[0].last+1;
     const rows=demo.rows,evidence=plan.keys;
-    const forged={v,rows,evidence,answer:state,done:true,opened:true};
+    const forged={boardVersion:plan.boardVersion,v,rows,evidence,answer:state,done:true,opened:true};
     assert(!B.restore(m,forged).done,id);
     assert(!B.restore(m,{...forged,answer:invalid}).done,id);
     assert(!B.restore(m,{...forged,rows:rows.slice(0,1)}).done,id);
@@ -97,7 +97,7 @@ for(const [id,{title,lead}] of B.jobs){
       if(!hits){
         assert(!/NaN|undefined|Infinity|@\d/.test(result.note),id);
         plan.draw(a.slice(),1);
-        const won={v,rows,evidence,answer:a,done:true,opened:true};
+        const won={boardVersion:plan.boardVersion,v,rows,evidence,answer:a,done:true,opened:true};
         assert(B.restore(m,won).done,id);
         assert(!B.restore(m,{...won,evidence:[]}).done,id);
         assert(!B.restore(m,{...won,done:false}).done,id);

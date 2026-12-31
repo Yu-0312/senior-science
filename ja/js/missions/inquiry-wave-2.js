@@ -771,6 +771,75 @@
     };
   });
 
+// The nuisance tone is a signed, coherent sinusoid. Scope traces show
+  // one cycle per channel. The student's oscillator has a common time base.
+  kit.inquiry.revise("sound-properties","録音の雑音だけを消そう",
+    "基本周波数は220 Hz。基本波より上の奇数次と偶数次の倍音を一つずつ測り、それぞれ2次上を録音する。元の波はゼロから上向きに始まり、一方だけに同じ周波数の雑音が重なった。",c=>{
+    const rows=duo(c,(a,b)=>a.x>1&&b.x>1&&a.x%2!==b.x%2);
+    if(!rows)return {need:"第2〜第7倍音から奇数次と偶数次を一つずつ測ろう。振幅ゼロも記録する。"};
+    // A reproducible interference source made only from the measured pair.
+    // If both channels were silent a tone is still audible on the second.
+    const audible=rows.filter(r=>reading(r)>0);
+    const band=audible[0]||rows[1],other=rows.find(r=>r!==band);
+    const leak=(audible.length===2?-1:1)*(other.x+4+2*audible.length)/40;
+    const actual=r=>Math.round(reading(r)*r.x)/(r.x+2);
+    const recorded=r=>actual(r)+(r===band?leak:0);
+    const gain=i=>(i-20)/40,amp=i=>(i>20?"+":"")+num(gain(i),3);
+    const X=204,Y=118,width=252,mag=160;
+    const points=pts(7,i=>pts(40,j=>[X+2*width/(i+3),Y-mag*gain(j),i,j])).flat();
+    const live=([i,j])=>{
+      const out=rows.map(r=>num(recorded(r)+(i+3===r.x+2?gain(j):0),3));
+      return "n = "+(i+3)+" · "+unit(220*(i+3),"Hz")+" · A = "+amp(j)+" · 補正後 "+out.join(" / ");
+    };
+    return {
+      keys:keys(rows),
+      ask:"左は2次上の録音を各1周期拡大した図。Aは元の測定値、↕は録音の山と谷の差。右の最初の山か谷を動かして雑音だけを消そう。",
+      hint:"偶数次同士、奇数次同士では次数と振幅の積がほぼ一定。2次上の振幅を求めよう。録音は山と谷の差の半分で、下向きに始まれば負。どれだけ足せばよい？",
+      axes:[axis("補正周波数",7,7,i=>unit(220*(i+3),"Hz")),axis("向きと振幅",40,40,amp)],
+      grips:()=>[pad(0,1,points,gold)],
+      draw([i,j],t){
+        for(const [k,r] of rows.entries()){
+          const y=60+119*k,u=recorded(r),col=k?violet:blue;
+          R(7,y-52,160,104,"#10283d",steel,6);
+          W(35,y-35,"n="+(r.x+2),col,18);
+          W(110,y-35,"A"+"₀₁₂₃₄₅₆₇"[r.x]+"="+r.values[0],ink,17);
+          L(16,y,158,y,dim,1.3);
+          L(51,y-21,51,y+21,steel,1.5,true);
+          L(121,y-21,121,y+21,steel,1.5,true);
+          // Independent vertical zoom preserves the sign even at a near-null.
+          const phase=Math.abs(u)<1e-9?0:Math.sign(u);
+          P(pts(60,(_,x)=>[16+140*x,y-phase*17*Math.sin(tau*x)]),col,3);
+          if(t<1)C(16+140*t,y-phase*17*Math.sin(tau*t),3.5,ink);
+          W(87,y+35,"↕ "+num(Math.abs(2*u),3),ink,18);
+        }
+        R(179,26,289,184,"#10283d",steel,6);
+        for(let k=1;k<8;k++)L(X+width*k/8,35,X+width*k/8,201,steel,1.3);
+        for(const a of [-.5,-.25,.25,.5])L(X,Y-mag*a,X+width,Y-mag*a,steel,1.3);
+        L(X,35,X,201,dim,1.8);
+        A(X,Y,463,Y,dim,1.8);
+        W(192,Y-62,"+",ink,19);W(192,Y+62,"−",ink,19);
+        const u=gain(j),n=i+3;
+        const trace=x=>[X+width*x,Y-mag*u*Math.sin(n*x*pi/4)];
+        P(pts(128,(_,x)=>trace(x)),gold,3);
+        L(X+2*width/n,Y-mag*u,X+2*width/n,Y,gold,1.6,true);
+        for(let k=3;k<=10;k++)C(X+2*width/k,Y,2,ink);
+        if(t<1)C(...trace(t),4,ink);
+        W(324,14,220*n+" Hz   ·   A="+amp(j),gold,18);
+        W(205,225,"0",dim,17);W(388,225,"T₁/8 ≈ 0.57 ms",ink,17);
+      },
+      live,
+      judge([i,j]){
+        const right=i+3===band.x+2,error=leak+(right?gain(j):0),ok=right&&near(error,0,1e-7);
+        const value=live([i,j]);
+        return verdict(ok,value,ok?"両方とも測定した倍音の減衰の規則に戻った。雑音と補正波が打ち消し合い、元の倍音が残った。":
+          !right?"周波数が雑音と合わない。補正する次数に基本周波数220 Hzを掛けよう。":
+          gain(j)*leak>=0?"ずれが小さくならなかった。ゼロからどちら向きに始めるとよい？":
+          Math.abs(gain(j))>Math.abs(leak)?"打ち消しすぎて残りの波が反転した。山か谷を中心線に近づけよう。":
+          "雑音が少し残っている。周波数と向きは合っているので、振幅を比べよう。");
+      }
+    };
+  });
+
   register("echo-ultrasound","不感帯を斜めに抜ける",
     "反射が早すぎる板と受信できる板を1枚ずつ測ろう。元の位置に送受信部を置き、長さ 18 cm の2本の腕を左右に開く。",c=>{
     const rows=duo(c,(a,b)=>(reading(a)<2)!==(reading(b)<2));
@@ -1169,6 +1238,101 @@
       judge([i]){
         const ok=(i===0||diff(i)<=diff(i-1)+1e-8)&&(i===64||diff(i)<=diff(i+1)+1e-8);
         return verdict(ok,"A = "+num(level(i,0),3)+" 目盛り"+" · B = "+num(level(i,1),3)+" 目盛り",ok?"合計が最も近くても、圧力は同じとは限らない。圧力差で台座の差を補った。":level(i,0)>level(i,1)?"A の合計が大きい。A の体積を増やしてみよう。":"B の合計が大きい。B の体積を増やしてみよう。");
+      }
+    };
+  });
+
+// A partition sets the volumes BEFORE mixing. The source reservoirs
+  // maintain their own pressure. Contact intensity is independent of gas.
+  kit.inquiry.revise("sound-vacuum","鐘の音の二つの経路をつなごう",
+    "二つの容器で測り、気体を体積比で取り分けて等温で混ぜる。浮かせたセンサーは気体の音だけを拾い、台に触れると固体の振動も加わる。",c=>{
+    const rows=duo(c);
+    if(!rows)return {need:"別の容器でも測ろう。圧力ゼロでも合計を記録する。"};
+    const pressure=[20,5,0,12];
+    const [a,b]=rows,pa=pressure[a.x],pb=pressure[b.x];
+    const left=reading(a)-pa,right=reading(b)-pb;
+    const contact=[left,left/2,0,right/2,right];
+    const names=["#"+a.n+" ×1","#"+a.n+" ×½","非接触","#"+b.n+" ×½","#"+b.n+" ×1"];
+    const gas=i=>(i*pa+(10-i)*pb)/10;
+    // Unknown settings of the archived test. Only the two observed
+    // intensities are shown. Accept any setup consistent with both.
+    const split=2+3*c.variant+(a.i<b.i?-1:1);
+    const jack=[1,4,3,0][(b.i+c.variant)%4];
+    const hanging=gas(split),grounded=hanging+contact[jack];
+    const sockets=[[43,155],[141,196],[240,174],[339,196],[437,155]];
+    const volume=i=>"#"+a.n+" : #"+b.n+" = "+i+" : "+(10-i);
+    const live=([i,j])=>volume(i)+" · "+names[j];
+    return {
+      keys:keys(rows),
+      ask:"センサーを浮かせると "+num(hanging)+" 目盛り、台に触れると "+num(grounded)+" 目盛り。仕切りで採取量の比を決め、差が再現できる位置にプローブをつなごう。",
+      hint:"気圧1 kPaで1目盛り。混合後の気圧は体積比で重みを付けた平均値。元の合計から気圧分を引くと台の寄与がわかる。防振材はそれを半分にする。",
+      axes:[axis("左の採取量",10,0,i=>i+" / 10"),choice("接触プローブ",names,2)],
+      grips:()=>[rail(0,line(10,133,70,347,70),gold),rail(1,sockets,mint)],
+      draw([i,j],t){
+        const x=133+21.4*i;
+        // Source jars and two real contact paths per base. Empty sample
+        // space is retained for a vacuum; it contains no gas particles.
+        for(const [q,r] of rows.entries()){
+          const h=q?416:64,d=q?-1:1,col=q?violet:blue,p=pressure[r.x];
+          W(h,18,"#"+r.n+"  "+p+" kPa",col,17);
+          P([[h-39,104],[h-39,56],[h-32,39],[h+32,39],[h+39,56],[h+39,104]],
+            col,2,"#12283d",true);
+          for(let n=0;n<p;n++){
+            const u=h-27+13.4*(n%5),v=49+14*Math.floor(n/5);
+            C(u+1.6*Math.sin(t*tau+n),v,2.6,col);
+          }
+          L(h+39*d,70,h+69*d,70,col,5);
+          R(h-50,101,100,9,steel,dim,2);
+          W(h,126,"Σ = "+r.values[0],ink,18);
+          const bare=h-21*d,soft=h+77*d;
+          P([[h+47*d,110],[h+47*d,155],[bare,155]],dim,4);
+          L(h+47*d,155,soft,155,dim,3);
+          S(soft,155,soft,185,4,10,ink);
+          R(bare-19,163,38,6,steel,dim,2);
+          R(soft-19,184,38,7,steel,dim,2);
+          // A contact signal follows the solid branch, including when
+          // the jar above that base has no gas to carry sound.
+          if(j===(q?4:0)||j===(q?3:1)){
+            const port=j===0||j===4?bare:soft,wire=h+47*d;
+            L(wire,106,wire,155,gold,3.5);
+            L(wire,155,port,155,gold,3.5);
+            if(port===soft)S(soft,155,soft,185,4,10,gold);
+            C(wire,106+49*Math.min(1,2*t),3.6,gold);
+            if(t>.5)C(wire+(port-wire)*(2*t-1),155,3.6,gold);
+          }
+        }
+        W(240,18,volume(i),ink,17);
+        R(129,41,222,58,steel,ink,7);
+        R(133,45,x-133,50,"#215474","none",0);
+        R(x,45,347-x,50,"#483c70","none",0);
+        for(const [p,lo,hi] of [[pa,133,x],[pb,x,347]]){
+          const n=p&&hi>lo?Math.max(1,Math.round(p*(hi-lo)/214)):0;
+          for(let k=0;k<n;k++){
+            const v=(.5+(k*13)%n)/n;
+            C(lo+5+v*(hi-lo-10),52+((17*k)%36),2.8,p===pa?blue:violet);
+          }
+        }
+        scale(133,41,347,41,10,5,8,ink);
+        L(x,40,x,100,gold,5);
+        L(240,101,240,117,dim,4);
+        C(240,129,12,steel,ink,2);
+        const [u,v]=sockets[j];
+        P([[240,130],[240,143],[u,v-12],[u,v]],mint,3.5);
+        for(const [k,[sx,sy]] of sockets.entries()){
+          C(sx,sy,11,bg,k===j?mint:dim,2);
+          C(sx,sy,4,k===j?mint:steel);
+          W(sx,sy+(k===0||k===4?33:28),names[k],k===j?mint:ink,17);
+        }
+      },
+      live,
+      judge([i,j]){
+        const p=gas(i),total=p+contact[j],air=near(p,hanging,1e-8),solid=near(total,grounded,1e-8);
+        const value="非接触 "+num(p)+" · 接触 "+num(total);
+        return verdict(air&&solid,value,!air?(p>hanging?
+          "浮かせた値が高い。低圧側からもっと取ろう。台を替えても気圧は下がらない。":
+          "浮かせた値が低い。高圧側からもっと取ろう。"):!solid?
+          "気体の寄与は合っている。接触による差は台だけで決まる。プローブの位置と防振材を調べよう。":
+          "両方の測定値を再現した。空気を抜くと気体からの音は減るが、固体を通る振動は残る。");
       }
     };
   });

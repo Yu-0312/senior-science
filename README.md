@@ -55,6 +55,8 @@
 
 打開任一實驗，從「深度探究」選自由量測、實作任務或圖解挑戰。想先試心裡的猜想，可以在第一筆量測前寫下預測。看見數據後，對照原本的想法，還能帶著新問題去另一題實驗。226 題都有自己的提問與延伸路線。[看教師與學生的操作說明](docs/inquiry.md)
 
+換裝置時可在首頁選「備份、還原進度」。網頁和物理實驗室 App 可互相搬移學習進度、網頁版 Threshold、量測、圖解、實作、情境任務和關卡紀錄。匯入前可先看分類和數量，選擇保留本機或逐筆取代。預設保留同一筆的本機版本。
+
 | 起點 | 學生可以做什麼 |
 | --- | --- |
 | [原本的光電效應](https://senior-science.vercel.app/#photoelectric) | 調入射光的頻率和金屬的功函數，再打開 Threshold，找出電表指零的兩種原因 |
@@ -162,6 +164,8 @@
 
 ### 用實測讀數解圖
 
+[十四個課堂例子，直接開啟原題與教師解圖節點](docs/inquiry-classroom.md)。試試切料分給兩座橋、反向接上一顆電池、或從聲音的兩條路徑推斷取樣比例。舊題已記下的作答能用原題檢視，重新開始可換成新題。
+
 [從 226 題中挑一題](https://senior-science.vercel.app/missions.html#measurements) · [教師備課](https://senior-science.vercel.app/missions.html#measurements/teach) · [日本語](https://senior-science.vercel.app/ja/missions.html#measurements)
 
 先操控儀器，留下兩筆以上符合題意的讀數。圖上的光閘、砝碼、夾具或探頭會依照剛才量到的值改變。你可以先試一個做法，再對照上一次的圖和讀數，決定下一個要調整的地方。每題也有可用鍵盤精調的控制項。
@@ -205,7 +209,7 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-### Threshold 14
+### Threshold 15
 
 [Mac 版原始碼與英文操作指南](native/Threshold/) 包含 12 個單元的 226 個實驗，以及一段可以直接開始的光電效應探究。用 Xcode 開啟 [Threshold.xcodeproj](native/Threshold/Threshold.xcodeproj)，選 **My Mac** 後按 ⌘R。支援 macOS 14 以上。課程、圖像、計算與作圖都在本機運作。
 

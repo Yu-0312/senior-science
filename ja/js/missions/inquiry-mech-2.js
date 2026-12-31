@@ -454,6 +454,89 @@
     };
   });
 
+  kit.inquiry.revise("truss-bridge","1 本の材料から 2 橋分の高さゲージを",
+    "高さ 2 m の模型橋の中央にそれぞれ 1200 N をかけます。中央の上弦材の圧縮力が 1800 N 以下の橋と、超える橋を探します。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<=1800&&b.ys[0]>1800);
+    if(!rows)return {need:"支間を変えて、上弦材の圧縮力が 1800 N 以下と、それを超える測定を 1 回ずつ記録します。"};
+    // One setting gauge per bridge, not the total length of its members.
+    // Use decimetres throughout. With unchanged load and span Fh is fixed.
+    const moment=rows.map(r=>20*r.ys[0]);
+    const lengths=([i,j])=>[4+j,28+i-(4+j)];
+    const safe=(k,d)=>1800*d>=moment[k];
+    const wheel=arc(26,66,183,43,-206,26),X=d=>126+6*d;
+    const cut=line(18,X(4),153,X(22),153);
+    const wide=380/(rows[0].x+rows[1].x);
+    function bridge(k,h,t){
+      const width=wide*rows[k].x,x0=k?454-width:26,x1=x0+width,x=x0+width/2;
+      const y=110-h*1.3,color=k?gold:mint;
+      W(x,15,(k?"B  ":"A  ")+rows[k].x+" m",color,19);
+      for(const u of [x0,x1]){
+        P([[u-9,123],[u,110],[u+9,123]],dim,1.4,steel,true);
+        L(u-11,125,u+11,125,dim,2);
+      }
+      const bays=width>175?6:4;
+      for(let j=0;j<=bays;j++){
+        const u=x0+j*width/bays;
+        L(u,110,u,y,dim,1.8);
+        if(j<bays)L(u,j%2?y:110,u+width/bays,j%2?110:y,dim,1.9);
+      }
+      L(x0,110,x1,110,steel,5);L(x0,y,x1,y,color,4);
+      L(x0-8,84,x1+8,84,ink,1.2,true);
+      L(x0,110,x0,y,color,3.5);
+      C(x0,110,3.4,ink);C(x1,110,3.4,ink);
+      A(x,30,x,y-3,ink,2.8);
+      // The opposed arrowheads denote compression, not an extra applied load.
+      const s=min(36,width*.37);
+      for(const dir of [-1,1])A(x+dir*s,y,x+dir*(13-9*t),y,ink,2.5);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"ローラーで材料を送り、刃を動かして A、B の高さゲージに切り分けます。1 目盛りは 0.1 m。両方の中央上弦材を 1800 N 以下に保ち、全長を最短にします。",
+      hint:"支間と荷重が同じなら圧縮力と橋の高さの積は一定です。高さ 2 m の各測定から見積もります。刃を動かすと片方は伸び、もう片方は縮みます。",
+      axes:[scale("材料の全長",26,7,i=>(28+i)/10," m"),scale("左端から刃まで",18,11,j=>(4+j)/10," m")],
+      grips:()=>[rail(0,wheel,ink),rail(1,cut,mint)],
+      draw(a,t){
+        const [i,j]=a,[u,v]=lengths(a),seam=X(u),end=X(u+v);
+        bridge(0,u,t);bridge(1,v,t);
+        R(126,175,324,23,bg,steel,4);
+        R(126,175,seam-126,23,mint);R(seam,175,end-seam,23,gold);
+        for(let k=0;k<=54;k++){
+          const x=X(k);
+          L(x,198,x,198-(k%10?k%5?5:10:16),x<end?bg:dim,k%5?1:1.8);
+        }
+        L(end,171,end,202,ink,2.3);
+        P(cut,steel,6);ticks(cut,1,5,5);
+        P([[seam-9,159],[seam+9,159],[seam,176]],ink,1.8,steel,true);
+        L(seam,175,seam,201,bg,3);
+        W(186,221,"A  "+u/10+" m",mint,20);
+        W(358,221,"B  "+v/10+" m",gold,20);
+        L(76,186,126,186,steel,7);
+        C(66,183,27,bg,steel,5);
+        dial(wheel,66,183,i,5,ink);
+        W(66,221,(u+v)/10+" m",ink,19);
+      },
+      live(a){
+        const [u,v]=lengths(a);
+        return text("全長 @0 m。A の支間 @1 m、高さ @2 m。B の支間 @3 m、高さ @4 m。破線は元の高さ 2 m です。",(u+v)/10,rows[0].x,u/10,rows[1].x,v/10);
+      },
+      judge(a){
+        const d=lengths(a),pass=d.map((h,k)=>safe(k,h)),spare=d.map((h,k)=>safe(k,h-1));
+        const ok=pass.every(Boolean)&&!spare.some(Boolean);
+        const forces=text("上弦材の圧縮力は A が @0 N、B が @1 N。",n(moment[0]/d[0],1),n(moment[1]/d[1],1));
+        let why;
+        if(ok)why="どちらも 1 目盛り短くすると上限を超えます。中央の上弦材だけの結果で、橋全体の安全は判断できません。";
+        else if(pass.every(Boolean))why="両方とも上限内です。各橋を 0.1 m 低くしたとき、まだ余裕があるのはどちらですか。";
+        else if(!pass.some(Boolean))why="両方とも上限を超えています。刃の移動だけでは両方を高くできません。";
+        else{
+          const k=pass[0]?1:0;
+          why=text(spare[1-k]?"@0 が上限を超えました。もう一方は 1 目盛り下げても上限内です。材料をどちらに回せますか。":
+            "@0 が上限を超えました。もう一方は 1 目盛りも下げられません。全長は足りていますか。",k?"B":"A");
+        }
+        return {ok,note:forces+why};
+      }
+    };
+  });
+
   register("incline-friction-coefficient","滑るか止まるかだけを読む",
     "静止と滑りを一度ずつ測ります。すべての記録から、静止摩擦係数の範囲に材料が一つだけ残るようにできますか。",c=>{
     const value=r=>tan(deg(r.x));
@@ -854,6 +937,72 @@
       judge([i]){
         const ok=abs(delta(i)-gap)<=best+1e-8;
         return {ok,note:text(ok?"増速は順に @0、@1 km/s。後半は船が軽く、少ない燃料でも大きく増速できます。":"増速は順に @0、@1 km/s。後半から前半を引き、二回の測定の差と比べます。",n(gain(i),3),n(b.ys[0]-gain(i),3))};
+      }
+    };
+  });
+
+  kit.inquiry.revise("rocket-equation","1 秒後に並んで飛ぶ",
+    "静止した探査船が 2 機あり、初期質量は各 100 kg です。速度増分が 2.5 km/s 未満の A と、それ以上の B を測ります。B は逆噴射用に燃料を残します。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<2.5&&b.ys[0]>=2.5);
+    if(!rows)return {need:"燃料の割合を変え、速度増分が 2.5 km/s 未満と 2.5 km/s 以上の記録を 1 回ずつ取ります。"};
+    const [a,b]=rows,dry=100-b.x;
+    const X=i=>430-7*i,Y=j=>207-4*j;
+    // In the frame moving with A, splitting B's original burn costs the
+    // withheld increment once during flight, and twice after the reversal.
+    function run([i,j]){
+      const back=2000*Math.log((dry+j/2)/dry);
+      const gain=(b.ys[0]-a.ys[0])*1000-back;
+      return {gain,position:gain-50*i,velocity:gain-back};
+    }
+    function ship(x,y,color){
+      P([[x-14,y-5],[x-5,y-12],[x+10,y-8],[x+21,y],[x+10,y+8],[x-5,y+12],[x-14,y+5]],color,2,steel,true);
+      L(x-15,y-6,x-15,y+6,ink,3);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"同時に発進し、A は全燃料を使います。B を動かして初期位置を決め、仕切りで残した燃料を 1 秒後の逆噴射に使い切ります。噴射は瞬間的とし、進行方向の位置差を 25 m 以内、速度差を 50 m/s 以内にします。",
+      hint:"B の逆噴射直前の質量は乾燥質量と残した燃料の和です。逆噴射による減速は 2 km/s に噴射前後の質量比の自然対数を掛けた値です。発進時の速度増分も試験よりその分だけ小さくなります。",
+      axes:[scale("B の初期の遅れ",40,0,i=>50*i," m"),scale("逆噴射用の燃料",44,0,j=>j/2," kg")],
+      grips:()=>[rail(0,line(40,X(0),76,X(40),76),gold),rail(1,line(44,53,Y(0),53,Y(44)),blue)],
+      draw(s,t){
+        const [i,j]=s,{gain,velocity}=run(s);
+        W(53,14,j/2+" kg",blue,18);
+        R(25,29,56,180,bg,dim,6);
+        R(28,Y(j),50,207-Y(j),blue,"none",1);
+        for(let k=0;k<=44;k++)L(25,Y(k),k%4?31:38,Y(k),k<j?bg:dim,k%4?1:1.7);
+        L(20,Y(j),86,Y(j),ink,3.5);
+        L(53,210,53,216,steel,5);
+        P([[46,216],[60,216],[67,229],[39,229]],dim,2,steel,true);
+        W(267,25,"A   "+a.ys[0]+" km/s",mint,18);
+        L(430,11,430,99,dim,1.4,true);ship(430,25,mint);
+        L(X(0),76,X(40),76,steel,4);
+        for(let k=0;k<=40;k++)L(X(k),65,X(k),k%5?60:54,dim,1.4);
+        ship(X(i),76,gold);
+        W(286,110,"B   "+(-50*i)+" m",gold,19);
+        // Relative flight lane, 40 px per km. At cutoff, draw the new
+        // velocity, without advancing the position by an extra time step.
+        R(105,130,362,105,bg,steel,8);
+        const start=290-2*i,x=start+gain*t*.04;
+        W(290,148,"A",mint,18);W(414,148,n(t,2)+" s",dim,17);
+        L(290,161,290,207,mint,1.5,true);
+        L(128,185,449,185,steel,2);
+        for(let k=-3;k<=3;k++)L(290+40*k,179,290+40*k,191,dim,1.4);
+        L(start,185,x,185,gold,3);
+        const v=t>=1?velocity:gain;
+        if(abs(v)>=1)A(x,185,x+Math.sign(v)*min(27,8+abs(v)/30),185,ink,2.4);
+        C(x,185,6,gold,ink,1.4);
+        W(172,217,"−3 km",dim,17);W(290,217,"0",mint,17);W(410,217,"+3 km",dim,17);
+      },
+      live([i,j]){
+        return text("B は @0 m 後方から発進し、@1 kg を消費。逆噴射前は @2 kg、乾燥質量は @3 kg。下図は A から見た B の位置で、矢印は相対速度の向きです。",50*i,b.x-j/2,dry+j/2,dry);
+      },
+      judge(s){
+        const {position,velocity}=run(s),near=abs(position)<=25,matched=abs(velocity)<=50;
+        const reading=text("逆噴射後の B − A は、位置の差 @0 m、速度の差 @1 m/s。",n(position,2),n(velocity,2));
+        const why=!matched?"初期位置で変わるのは位置だけです。逆噴射用の燃料を増やすと、発進時と最後の速度はそれぞれどう変わりますか。":
+          !near?"最後の速度は近づきました。逆噴射までの 1 秒で B が A に追い付く距離は、どの間隔を埋める必要がありますか。":
+            "B は飛行中に距離を縮め、逆噴射で速度差を縮めました。編隊飛行の練習で、まだドッキングはできません。";
+        return {ok:near&&matched,note:reading+why};
       }
     };
   });

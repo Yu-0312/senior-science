@@ -5,17 +5,29 @@ var laboratory=(function(K) {
   let m,device,plan,model,v,rows,guide;
   const figure=a=>plan.axes.map(({label},i)=>String(label(a[i])));
   const out=value=>JSON.stringify(value);
-  function select(id,variant,evidence){
+  function select(id,variant,evidence,revision=0,keys=[],answer=[]){
     m=K.cases.get(id);
     if(!m||!Number.isInteger(variant)||variant<0||variant>=K.variants(m))throw RangeError(id);
     v=variant;device=K.measure.device(m);rows=evidence;
-    plan=B.open(m,v,rows).plan;
-    const next=plan.need?B.example(m,v,rows)?.find(k=>!rows.includes(k)):null;
+    let choice=B.open(m,v,rows);
+    if(B.jobs.get(id).previous && (revision===1 || revision===0 && answer.length)){
+      const original=B.open(m,v,rows,{boardVersion:1});
+      const before=original.plan;
+      // A saved answer without a version came from the original publication.
+      // Its indices have meaning only on its own axes and observations.
+      if(revision===1 || !before.need && B.same(keys,before.keys) && B.valid(before,answer)){
+        choice=original;
+      }
+    }
+    plan=choice.plan;
+    const next=plan.need?B.example(m,v,rows,plan)?.find(k=>!rows.includes(k)):null;
     const demo=B.example(m,v);
     const samples=rows.map(k=>K.read(m,v,k).values);
     const axes=plan.axes?.map(a=>({name:a.name,start:a.start,
         steps:Array.from({length:a.last+1},(_,i)=>String(a.label(i)))}));
-    return out({samples,next,demo,keys:plan.keys,need:plan.need,ask:plan.ask,hint:plan.hint,axes});
+    return out({samples,next,demo,keys:plan.keys,need:plan.need,ask:plan.ask,hint:plan.hint,axes,
+      boardVersion:plan.boardVersion,previousTitle:plan.boardVersion===1?choice.title:undefined,
+      previousLead:plan.boardVersion===1?choice.lead:undefined});
   }
   function instrument(k,ref,t,preview){
     if(!Number.isFinite(t)||!Number.isInteger(k)||k<0||k>=K.count(m))throw RangeError(m.id);

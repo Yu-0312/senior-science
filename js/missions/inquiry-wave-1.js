@@ -584,6 +584,85 @@
     };
   });
 
+// A sealed sample of this same liquid acts as ballast. Each section has
+  // volume 80 mL. Flipping changes the draft but never the equilibrating volume.
+  kit.inquiry.revise("spring-scale-buoyancy","把水線留在細頸上",
+    "量兩組排液量與秤讀數。舀取排液量差的四成，裝入空殼質量 30 g 的浮標密封。導桿光滑，浮標保持直立。",c=>{
+    const rows=duo(c);
+    if(!rows)return {need:"改變浸沒體積，再量一次拉力。"};
+    const [a,b]=rows,loss=(reading(a)-reading(b))/(b.x-a.x);
+    const fill=.4*Math.abs(b.x-a.x),weight=.30+fill*loss;
+    const ends=["細端朝下","粗端朝下"];
+    const Y=h=>216-8*h;
+    function displaced(f,h){
+      const bottom=f?8:16;
+      return Math.min(bottom,h)*(f?10:5)+Math.max(0,h-bottom)*(f?5:10);
+    }
+    const neck=(f,h)=>f?h>8:h<16;
+    const live=([f,k])=>ends[f]+" · h = "+unit(k/2,"cm")+" · V = "+unit(displaced(f,k/2),"mL");
+    return {
+      keys:keys(rows),
+      ask:"內裝 "+unit(fill,"mL")+" 原液。點雙箭頭翻面，拖水線到平衡處，每小格 0.5 cm。水線須在每公分排開 5 mL 的細段。取 g＝10 m/s²。",
+      hint:"秤少拉的力除以多排的體積，就是每毫升液體的重量。先算空殼加內液要排開幾毫升，再從底部逐段算高度。",
+      axes:[choice("浮標朝向",ends,1),axis("由底量到水線",48,6,k=>unit(k/2,"cm"))],
+      grips:()=>[
+        handle([0],179,194,([f,k])=>[1-f,k],mint,{tap:true}),
+        rail(1,line(48,445,Y(0),445,Y(24)),gold)
+      ],
+      draw([f,k],t){
+        const h=k/2,y=Y(h),F=displaced(f,h)*loss;
+        const joint=Y(f?8:16),lower=f?49:35,upper=f?35:49,cx=307;
+        // The two scale readings, and a key for the two cross-sections.
+        for(const [j,r] of rows.entries()){
+          const v=21+30*j;
+          W(54,v,r.x+" mL",blue,18);A(97,v,117,v,dim,1.7);
+          W(159,v,r.values[0]+" N",ink,18);
+        }
+        L(13,69,205,69,steel,1.5);
+        for(const j of [0,1]){
+          const v=94+j*36,w=j?28:20;
+          R(44-w,v-10,2*w,20,steel,ink,3);
+          W(140,v,j?"10 cm² × 8 cm":"5 cm² × 16 cm",ink,17);
+        }
+        W(78,174,"30 g",ink,19);
+        W(78,204,"+ "+unit(fill,"mL"),blue,19);
+        arc(179,194,26,-1.28,1.08,mint,2.5);
+        arc(179,194,26,pi-1.28,pi+1.08,mint,2.5);
+        A(192,217,178,221,mint,2.5);A(166,171,180,167,mint,2.5);
+        // The gold mark moves in 5 mm increments on a continuous ruler.
+        L(222,12,222,228,steel,2);
+        R(237,13,132,214,"#11283e",steel,6);
+        R(238,y,130,226-y,"#1a4561","none",0);
+        L(cx,9,cx,231,dim,4);
+        P([[cx-upper,24],[cx+upper,24],[cx+upper,joint],[cx+lower,joint],
+          [cx+lower,216],[cx-lower,216],[cx-lower,joint],[cx-upper,joint]],ink,2.1,"#273c53",true);
+        L(cx-upper+7,30,cx-upper+7,joint-6,dim,2);
+        L(cx-lower+7,joint+6,cx-lower+7,210,dim,2);
+        L(cx-upper,32,cx+upper,32,steel,3);
+        L(cx-lower,208,cx+lower,208,steel,3);
+        L(cx-31,joint,cx+31,joint,dim,1.4,true);
+        for(let v=0;v<=24;v+=4)W(388,Y(v),v,ink,17);
+        scale(409,216,409,24,48,8,13,dim);
+        L(237,y,368,y,blue,3);
+        L(406,y,445,y,gold,3);
+        diamond(363,y,6,gold);
+        A(cx-10,120,cx-10,120+43*weight*t,gold,4);
+        A(cx+10,120,cx+10,120-43*F*t,mint,4);
+      },
+      live,
+      judge([f,k]){
+        const h=k/2,F=displaced(f,h)*loss,balance=near(F,weight,1e-7),thin=neck(f,h);
+        const result="F = "+unit(F,"N",3)+" · W = "+unit(weight,"N",3);
+        if(!thin&&!balance&&near(F,weight,loss*2.5)&&!!f===(weight/loss<80))
+          return verdict(false,result,"平衡點靠近粗段。先翻面，再把相同的排液量換成另一個高度。");
+        return verdict(balance&&thin,result,!balance?
+          (F<weight?"浮力不足。浮標下沉時，水線會沿浮標往上移。":"浮力大於重量。讓露出水面的部分再長一點。"):
+          thin?"浮力剛好支撐殼與液體。細頸每公分只排開 5 mL，刻度能拉得更開。":
+          "重量已平衡，但粗段每排開 5 mL 只升半公分。把浮標倒過來，保持排液量相同。");
+      }
+    };
+  });
+
   register("bernoulli","喉管不進也不出",
     "量兩個入口速度下的喉部表壓。沿用較快的一次，更換圓形喉管，讓側孔既不出水也不吸氣。",c=>{
     const rows=duo(c);

@@ -317,6 +317,86 @@
     };
   });
 
+  kit.inquiry.revise("em-spectrum","節かな、それとも打ち消し合い？","二つの波長を測ろう。長い方は 210 mm 以下で、短い方の5倍以内。長方形の導波管に、固定と可動のプローブが1本ずつある。二つの信号から周波数を選り分けられるかな？",c=>{
+    const r=pair(c.rows,(a,b)=>max(a.ys[0],b.ys[0])<=min(210,5*min(a.ys[0],b.ys[0]))+1e-8);
+    if(!r)return {need:"同じ方眼で比較できるように、長い波長が210 mm以下で短い方の5倍までの2つを選ぼう。"};
+    r.sort((a,b)=>b.ys[0]-a.ys[0]);
+    // Each tone separately excites its highest propagating TE(m,0) mode.
+    // An ideal matched receiver projects the two same-plane readings onto
+    // one unit vector. The two frequencies never interfere with each other.
+    const M=r[0].ys[0],width=M<=3?1.9:M<=10?6.7:205;
+    const order=r.map(s=>Math.ceil(2*width/s.ys[0])-1);
+    const field=(k,n)=>sin(PI*n*order[k]/48),probe=(k,i)=>[field(k,6),field(k,12+i)];
+    const angle=j=>3*j-90,theta=j=>angle(j)*PI/180;
+    const dot=([a,b],u)=>a*cos(u)+b*sin(u);
+    const amplitude=(k,i,j)=>abs(dot(probe(k,i),theta(j)));
+    const v=c.variant;
+    const options=list(35,i=>list(60,j=>{
+      const a=amplitude(0,i,j),b=amplitude(1,i,j);
+      const reject=v===0?a:v===1?b:abs(a-b),keep=v===0?b:v===1?a:min(a,b);
+      return {a,b,reject,keep,score:reject<=.05+1e-9?keep:-1};
+    }));
+    const peak=max(...options.flat().map(o=>o.score));
+    const X=n=>24+5.25*n,mm=n=>num(width*n/48,4)+" mm";
+    const centre=[376,118],point=(u,d)=>turn(...centre,d,-u);
+    const pointer=list(60,j=>point(theta(j),85));
+    const aim=["青の長波長を 0.05 以下に抑え、金色の短波長をできるだけ強くしよう。","金色の短波長を 0.05 以下に抑え、青の長波長をできるだけ強くしよう。","振幅の差を 0.05 以内にして、弱い方をできるだけ強くしよう。"][v];
+    return {
+      keys:r.map(s=>s.k),
+      ask:"B を動かし、右の受信軸を回そう。矢印の横、縦の成分は同じ周波数での A、B の電場を表す。軸への射影の長さが受信振幅だ。"+aim+" 最大値との差は 0.03 まで。",
+      hint:"各周波数で mλ < 2W となる最大の整数 m を使い、電場の最大値を 1 とする。受信振幅は |A cos θ + B sin θ|。A は幅の 1/8 に固定。B が節にあっても一成分しか消えない。どの向きの軸なら矢印全体の射影が消える？",
+      axes:[axis("プローブ B の位置",35,0,i=>mm(i+12)),axis("受信軸の角度",60,30,j=>pm(angle(j))+"°")],
+      draw([i,j],t){
+        const x=X(i+12),u=theta(j);
+        card(16,36,268,165);
+        for(const k of [0,1]){
+          const col=k?gold:blue,y=k?163:73,Y=d=>y-28*d;
+          W(148,k?221:17,"λ "+r[k].ys[0]+" mm     m = "+order[k],col,18);
+          L(X(0),y,X(48),y,dim,1.7,true);
+          P(curve(144,s=>[X(48*s),Y(field(k,48*s))]),col,2.8);
+          for(const [n,c] of [[6,ink],[12+i,mint]]){
+            const h=Y(field(k,n));
+            L(X(n),y,X(n),h,c,3);C(X(n),h,4.5,c,bg);
+          }
+        }
+        L(X(6),44,X(6),192,ink,1.4,true);L(x,44,x,192,mint,1.5,true);
+        L(X(12),118,X(47),118,steel,4);stops(X(12),118,X(47),118,35,6,6);
+        const label=x+(x>251?-22:22);
+        for(const [p,h,col] of [[X(6),"A",ink],[label,"B",mint]]){
+          R(p-8,108,16,20,"#10243a","none",2);W(p,118,h,col,17);
+        }
+        W(334,15,"A →    B ↑",ink,17);
+        C(...centre,85,"#101e32",steel,1.8);
+        L(295,118,457,118,dim,1.4,true);L(376,37,376,199,dim,1.4,true);
+        P(arc(...centre,85,-PI/2,PI/2,60),dim,2);
+        for(let n=0;n<=60;n+=5)L(...point(theta(n),n%15?81:76),...pointer[n],dim,1.8);
+        L(...point(u,-85),...point(u,85),mint,2.5);
+        for(const k of [0,1]){
+          const p=probe(k,i),d=55*dot(p,u),col=k?gold:blue;
+          const tip=[376+55*p[0],118-55*p[1]],z=point(u,d);
+          L(...tip,...z,col,1.6,true);A(...centre,...tip,col,3.2);
+          C(...z,4,col,bg,1);C(...point(u,t*d),2.6,col);
+        }
+        C(...centre,3,ink);
+        W(376,225,"θ = "+pm(angle(j))+"°",mint,18);
+      },
+      grips:()=>[rail(0,line(35,X(12),118,X(47),118),mint),rail(1,pointer,mint)],
+      live:([i,j])=>{
+        const {a,b}=options[i][j];
+        return "W "+width+" mm    A "+mm(6)+"    B "+mm(i+12)+"    θ "+pm(angle(j))+"°    |E₁| "+num(a,4)+"    |E₂| "+num(b,4);
+      },
+      judge([i,j]){
+        const {a,b,score}=options[i][j],ok=score>=peak-.03-1e-9;
+        const msg=ok&&v===2?"各周波数を別々に射影し、弱い方もほぼ最大になった。ここで異なる周波数の電場が互いを打ち消すことはない。":
+          ok?"同じ周波数の二つの信号が打ち消し合った。どちらも節に置かなくても振幅を小さくできる。":
+          score<0&&v===2?"2本の矢印の射影を比べよう。軸を回すと射影の長さが変わり、B を動かすと矢印自体が変わる。":
+          score<0?"抑えたい周波数の矢印とほぼ直角に受信軸を合わせよう。B が節にあっても A の信号は残る。":
+          "振幅の条件は満たした。B を動かして必要な射影が長くなる位置を探し、もう一度軸を回そう。";
+        return {ok,note:msg+"  |E₁| = "+num(a,4)+"   |E₂| = "+num(b,4)};
+      }
+    };
+  });
+
   register("photoelectric","信号が0でも電子はどこまで飛んだか","同じ未知の金属で信号が0から1に変わる隣り合う周波数を探す。低い方の光で最も速い電子はどこへ行っただろう。",c=>{
     const r=pair(c.rows,(a,b)=>abs(a.x-b.x)===1&&a.ys[0]!==b.ys[0]);
     const allowed=r&&c.zs.filter(w=>r.every(s=>Number(.414*s.x-w>.5)===s.ys[0]));
@@ -448,6 +528,76 @@
         const msg=ok?"電荷は整数個の電子のまま、強弱の電場を交互にかけて平均の合力をほぼ0にできた。":
           e<0?"平均電気力が弱く油滴が沈む。必要電子数が小さい方が強い電場だ。":"平均電気力が強い。高電圧をつなぐ時間を減らそう。";
         return {ok,note:msg+"  ΔF / G = "+pm(e*100,2)+"%"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("millikan","油滴はいつ視線の高さに戻る？","極板間隔と油滴の電荷を保つ。静止に必要な電子数が実際の 0.8 倍以下と 1.25 倍以上になる条件を測ろう。低い電圧を1秒かけ、高い電圧に切り替える。",c=>{
+    const q=c.target;
+    const r=pair(c.rows,(a,b)=>a.x===b.x&&min(a.ys[0],b.ys[0])<=.8*q+1e-6&&max(a.ys[0],b.ys[0])>=1.25*q-1e-6);
+    if(!r)return {need:"目標の電子数"+" "+q+"    n₁ ≤ "+num(.8*q)+"   n₂ ≥ "+num(1.25*q)+"   "+ "同じ板間隔で最大と最小の電圧を試す。両方とも小さすぎるなら板間隔を広げよう。"};
+    r.sort((a,b)=>a.z-b.z);
+    const [lo,hi]=r.map(s=>s.ys[0]),fall=n=>250*(1-q/n),rise=n=>250*(q/n-1);
+    // Allow the half-unit in the last place of each four-significant-figure
+    // reading. Both depth and return time increase with either relevant n.
+    const ulp=n=>.5*10**(Math.floor(Math.log10(n))-3);
+    const limits=[-1,1].map(sign=>{
+      const depth=fall(lo+sign*ulp(lo));
+      return [depth,1+depth/rise(hi+sign*ulp(hi))];
+    });
+    const fits=(k,x,half)=>x>=limits[0][k]-half-1e-8&&x<=limits[1][k]+half+1e-8;
+    const depth=i=>5*i,time=j=>1+j/20,D=i=>depth(i)+" µm",T=j=>num(time(j))+" s";
+    const Y=d=>36+.77*d,X=s=>143+77*s;
+    return {
+      keys:r.map(s=>s.k),
+      ask:"余分な電子数 N = "+q+"。無電場では毎秒 250 µm 沈む。抵抗力は速さに比例し、加速時間は無視する。低電圧を1秒かけて高電圧に替える。光の線を1秒時の深さに、シャッターを元の高さに戻るまでの総時間に合わせよう。1目盛りは 5 µm、0.05 s。最も近い目盛りを選ぶ。",
+      hint:"上向きの電気力は有効重量の N/n 倍。N は実際の電子数、n は静止に必要な数。まず 250 × (1 − N/n) で沈む速さを出し、上がる速さから戻る時間を求めよう。",
+      axes:[axis("1秒後の深さ",44,0,D),axis("元の高さに戻るまでの総時間",62,0,T)],
+      draw([i,j],t){
+        const y=Y(depth(i)),x=X(time(j)),u=t*time(j);
+        const z=u<=1?u:(time(j)-u)/(time(j)-1);
+        const level=Y(0)+(y-Y(0))*z;
+        W(55,15,"N = "+q,ink,18);
+        // A cropped microscope view and a time record, not a lateral flight.
+        R(47,26,74,188,"#102c46",steel,14);
+        L(47,36,121,36,dim,2,true);
+        for(let n=0;n<=220;n+=5){
+          const h=Y(n);
+          L(47,h,n%25?52:58,h,dim,1.3);
+          if(n%50===0)W(24,h,n,ink,16);
+        }
+        W(57,225,"µm",dim,16);
+        L(59,y,132,y,gold,2.6);C(77,level,7,gold,ink,1.5);C(75,level-2,2,ink);
+        P([[102,y-8],[90,y],[102,y+8]],gold,1.5,bg,true);
+        W(177,15,r[0].z+" V",gold,17);W(338,15,r[1].z+" V",mint,17);
+        R(143,36,77,Y(220)-36,"#2f2b28",steel,1);
+        R(220,36,3.1*77,Y(220)-36,"#102941",steel,1);
+        for(const n of [50,100,150,200])L(143,Y(n),459,Y(n),steel,1.5,true);
+        for(let n=0;n<=4;n++){
+          L(X(n),36,X(n),Y(220),n===1?gold:steel,n===1?2:1.5,n!==1);
+          W(X(n),224,n+(n===4?" s":""),ink,17);
+        }
+        stops(143,Y(220),X(4.1),Y(220),82,5,-6);
+        L(143,36,459,36,dim,2);
+        L(143,36,X(220/250),Y(220),dim,2.1,true);
+        W(165,176,"0 V",dim,16);L(151,190,179,190,dim,2.1,true);
+        L(121,y,141,y,gold,1.6,true);L(186,y,220,y,gold,1.6,true);
+        L(143,36,220,y,gold,3.6);C(143,36,4,ink);
+        if(j)L(220,y,x,36,mint,3.6);
+        L(x,36,x,Y(220),mint,1.8,true);C(220,y,5,gold,bg);
+        C(X(u),level,4.5,ink,bg);
+      },
+      grips:()=>[rail(0,line(44,112,Y(0),112,Y(220)),gold),rail(1,line(62,X(1),36,X(4.1),36),mint)],
+      live:([i,j])=>"N = "+q+"     1 s → "+D(i)+"     0 µm → "+T(j),
+      judge([i,j]){
+        const down=fits(0,depth(i),2.5),end=fits(1,time(j),.025),ok=down&&end;
+        const msg=ok?"油滴は沈んでから上がった。二つの変位は打ち消し合うが、戻る時間は1秒とは限らない。":
+          !down&&depth(i)>=250*q/lo&&fall(lo)<250*q/lo?"低電圧でも電気力は上向きだ。有効重量から電気力を引き、無電場で沈む速さと比べよう。":
+          !down?"まず1秒で折り返す深さを合わせよう。上向きの電気力が有効重量の一部を打ち消すので、無電場のときよりゆっくり沈む。":
+          time(j)<=1?"高電圧に切り替えたとき、油滴はまだ下にある。シャッターを切るのはその後だよ。":
+          time(j)<1+fall(lo)/rise(hi)?"シャッターが早すぎる。電気力が有効重量を上回る分で上がる速さが決まる。初めの1秒も忘れずに。":
+          "シャッターが遅すぎる。戻る距離は同じだ。電気力が有効重量を上回るほど、短い時間で戻れる。";
+        return {ok,note:msg+"  "+D(i)+"    "+T(j)};
       }
     };
   });

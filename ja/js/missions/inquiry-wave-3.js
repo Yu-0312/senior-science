@@ -259,6 +259,70 @@
     };
   });
 
+// Each recorded intensity includes the original 90° analyser. Undo only
+  // that projection. Axes are unoriented lines, so angles repeat at 180°.
+  kit.inquiry.revise("polarization","同じ明るさの光を区別できる？",
+    "最後の偏光板が90°のとき、同じ明るさでゼロでない中間板の角度を二つ探そう。両方の配置を残し、最後の板を別々に回せるようにする。",c=>{
+    const rows=duo(c,(a,b)=>reading(a)>0&&reading(a)===reading(b));
+    if(!rows)return {need:"ゼロでない同じ明るさの記録が2件必要だ。中間の角度の和が直角になる組を試そう。"};
+    const power=(r,i)=>reading(r)*(Math.cos((3*i-r.x)*deg)/Math.sin(r.x*deg))**2;
+    const gap=(i,j)=>3*Math.min(Math.abs(i-j),60-Math.abs(i-j));
+    const describe=(r,i)=>"#"+r.n+"  "+3*i+"° → "+num(power(r,i))+"%";
+    const live=([i,j])=>describe(rows[0],i)+" · "+describe(rows[1],j)+" · Δθ = "+gap(i,j)+"°";
+    const cx=[112,368],y=134,col=[gold,mint];
+    const dials=cx.map(x=>pts(59,i=>polar(x,y,94,-3*i*deg)));
+    return {
+      keys:keys(rows),
+      ask:"最後の板をそれぞれ回して、出射光の偏光方向を直交させよう。各センサーは2%以上、明るさの差は1ポイント以内にする。",
+      hint:"破線は中間板、実線は最後の板。まず実線を直交させ、同じ向きに同じ目盛りずつ回そう。自分の破線に近いほど、その光は明るい。",
+      axes:rows.map(r=>axis("#"+r.n+" 最後の角度",59,30,i=>3*i+"°")),
+      grips:()=>dials.map((path,i)=>rail(i,path,col[i])),
+      draw(a,t){
+        const angle=gap(...a);
+        for(const [k,r] of rows.entries()){
+          const x=cx[k],v=power(r,a[k]),theta=-a[k]*3*deg,color=col[k];
+          W(x,18,"#"+r.n+"  "+r.x+"° → "+3*a[k]+"°",color,19);
+          arc(x,y,94,-pi,0,steel,7,72);
+          for(let m=0;m<=60;m++){
+            const u=-3*m*deg;
+            L(...polar(x,y,m%5?89:82,u),...polar(x,y,97,u),m%5?steel:ink,m%5?1.1:2.2);
+          }
+          C(x,y,57,"#102539",dim,2);
+          for(const h of [-36,-18,0,18,36]){
+            const d=Math.sqrt(55**2-h*h),p=polar(x,y,h,theta+pi/2);
+            L(...polar(...p,-d,theta),...polar(...p,d,theta),steel,1.6);
+          }
+          // Spot area scales with irradiance, with a separate numerical readout.
+          C(x,y,53*Math.sqrt(Math.max(v,0)*t/100),color);
+          L(...polar(x,y,-55,-r.x*deg),...polar(x,y,78,-r.x*deg),ink,2.2,true);
+          L(...polar(x,y,-56,theta),...polar(x,y,94,theta),bg,6);
+          L(...polar(x,y,-56,theta),...polar(x,y,94,theta),color,3.4);
+          C(x,y,5,ink,bg,1.5);
+          W(x,216,num(v)+" %",color,20);
+        }
+        // The small common reference compares orientations, not intensities.
+        W(240,77,"Δθ",dim,17);W(240,100,angle+"°",ink,19);
+        C(240,156,27,bg,steel,2);
+        for(const [i,k] of a.entries()){
+          const u=-3*k*deg;
+          L(...polar(240,156,-24,u),...polar(240,156,24,u),col[i],i?3:5);
+        }
+        C(240,156,3,ink);
+        W(240,216,"|Δ| "+num(Math.abs(power(rows[0],a[0])-power(rows[1],a[1]))),ink,16);
+      },
+      live,
+      judge([i,j]){
+        const [p,q]=[power(rows[0],i),power(rows[1],j)];
+        const crossed=gap(i,j)===90,seen=Math.min(p,q)>=2,match=near(p,q,1);
+        return verdict(crossed&&seen&&match,live([i,j]),!crossed?
+          "直角になっていない。出射光の偏光方向は最後の板で決まる。中央の2本の実線を見よう。":!seen?
+          "少なくとも一方が暗すぎる。明るさが近いだけでは足りない。暗い点の反対側も試そう。":!match?
+          "方向は直交した。2枚を同じ向きに1目盛り動かそう。差が広がれば逆に回そう。":
+          "両方のセンサーが反応した。明るさは近くても偏光方向は直角なので、検光子でもう一方だけを遮れる。");
+      }
+    };
+  });
+
   register("dispersion","一番手前で2色を見分ける",
     "同じガラスで2種類の波長を測ろう。幅 2 mm の受光板をガラスの中で動かし、2色を見分けられる最も浅い位置を探す。",
     c=>{

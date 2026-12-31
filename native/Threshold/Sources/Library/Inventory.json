@@ -950,8 +950,8 @@
     "number": 17,
     "story": "A uniform rope hangs over a smooth table edge. Change the rope length and overhang. Measure acceleration at release.",
     "principle": "Acceleration is g times the fraction hanging over the edge. Different rope lengths can give the same fraction.",
-    "task": "A knot at the table edge",
-    "lead": "Measure two uniform ropes of different lengths. Join them, keeping the same material and thickness. Reproduce the target acceleration at release.",
+    "task": "Unequal accelerations, similar tensions",
+    "lead": "Test two uniform ropes of different lengths. Each has a mass of 0.10 kg per meter. Does greater acceleration at release mean more tension at a smooth table edge?",
     "x": "Rope length (m)",
     "xs": [
       {
@@ -1929,8 +1929,8 @@
     "number": 34,
     "story": "A model truss bridge is 2 m tall. A 1200 N point load acts at midspan. Check the central member of the top chord.",
     "principle": "At fixed height, compression in this member grows in proportion to the span. This test applies only to the specified member in this model.",
-    "task": "How high must the bridge be?",
-    "lead": "On a 2 m tall model, find the span giving 1800 N of compression in the central top member. Try the next longer span. How tall must the bridge be at this span?",
+    "task": "One strip, two truss heights",
+    "lead": "Each model truss is 2 m tall with a 1200 N load at midspan. Find a span with no more than 1800 N of compression in its central top chord and another over the limit.",
     "x": "Span (m)",
     "xs": [
       {
@@ -2537,8 +2537,8 @@
     "number": 44,
     "story": "An ideal probe ejects gas at 2 km/s relative to the probe. No external forces act. Vary the fuel as a percentage of initial mass.",
     "principle": "Speed gain scales with the natural log of initial mass divided by final mass. Equal increases in fuel percentage give different increases in speed.",
-    "task": "Divide the fuel between two tanks",
-    "lead": "Find the first setting that reaches a speed gain of 2.5 km/s and the one just below. Take the larger fuel supply and split it into two burns in the same direction.",
+    "task": "Side by side in one second",
+    "lead": "Two probes start at rest, each with a mass of 100 kg. Find a test burn A that gains less than 2.5 km/s and a burn B that meets or beats it. B will now save fuel to brake.",
     "x": "Fuel fraction (%)",
     "xs": [
       {
@@ -3370,8 +3370,8 @@
     "number": 57,
     "story": "A display lamp converts electrical energy to light and heat. Measure both outputs each time it lights. Ignore other losses.",
     "principle": "More input raises both light and heat output. Higher efficiency sends more of the same input into light and less into heat.",
-    "task": "How many lights need an upgrade?",
-    "lead": "At fixed input energy, test a lamp that overheats and one that meets both limits. Divide the wall into 100 equal-input lights. Use as few costly high-efficiency lights as possible.",
+    "task": "Two lamps, two cooling baths",
+    "lead": "At one input energy, measure a lamp that gives at least 720 J of light and no more than 250 J of heat, and a lamp that overheats. They will take turns on a constant-power supply.",
     "x": "Electrical input (J)",
     "xs": [
       {
@@ -3620,8 +3620,8 @@
     "number": 61,
     "story": "A 0.5 kg slider starts from rest and enters a smooth loop of radius 0.4 m. Find the required inward normal force at the top. Negative means it loses contact earlier.",
     "principle": "At the contact limit, v² = gR. Beyond climbing 2R, the slider needs kinetic energy equivalent to an extra half radius of height.",
-    "task": "Keep the slider on the loop",
-    "lead": "Find adjacent settings where the required normal force at the top goes from negative to zero or positive. For the lower start, how much double-sided track is needed at the top?",
+    "task": "One curved top for two runs",
+    "lead": "Record run A with a negative required normal force at the top and B with zero or more. Fit an adjustable smooth arc. Release from rest at each original height and check only the top.",
     "x": "Release height (m)",
     "xs": [
       {
@@ -5030,8 +5030,8 @@
     "number": 85,
     "story": "A cylinder weighs 6 N in air. Lower it into the same liquid in stages. Keep it clear of the bottom. Take g = 10 m/s².",
     "principle": "For the same displaced volume, a denser liquid gives a larger buoyant force and a lower scale reading.",
-    "task": "Mark a buoy’s waterline",
-    "lead": "Record the displaced volume and the scale reading twice for the same cylinder. How deep will a 120 g buoy with a uniform 10 cm² cross section float?",
+    "task": "Mark the float’s narrow stem",
+    "lead": "Measure displacement and tension twice. Seal 40% of the volume difference inside a 30 g float. A frictionless guide keeps it upright.",
     "x": "Displaced volume (mL)",
     "xs": [
       {
@@ -6935,8 +6935,8 @@
     "number": 118,
     "story": "Three tones have a fundamental of 220 Hz with amplitude 1. Use the spectrum analyzer to read each harmonic without playing audio.",
     "principle": "A sine wave has only the fundamental. A square wave has only odd harmonics. A sawtooth has both odd and even harmonics. These patterns distinguish tones of the same pitch.",
-    "task": "Recover the missing high harmonics",
-    "lead": "Starting with the second harmonic, measure one odd and one even harmonic. Extend the pattern beyond the right edge of the spectrum analyzer.",
+    "task": "Cancel only the added tone",
+    "lead": "The fundamental is 220 Hz. Measure one higher odd harmonic and one even harmonic. Record two orders above each. The original waves start upward from zero. One track has an added tone at its own frequency.",
     "x": "Harmonic number n",
     "xs": [
       {
@@ -7500,8 +7500,8 @@
     "number": 127,
     "story": "At fixed temperature and vibration speed, plane-wave intensity scales with gas pressure. Labels give pressure and base reading. The meter adds both contributions.",
     "principle": "Even in a vacuum the solid base can vibrate. Subtract sound through the gas to find the base reading. Recalculate both paths after pumping and isolating the base.",
-    "task": "Turn a divider to share space",
-    "lead": "Choose two runs with gas left in the bell jar. Replace the jar with two sealed sectors of an equal-height cylinder. Each starts as a semicircle with its original gas and base.",
+    "task": "Trace two paths through a bell jar",
+    "lead": "Measure two bell jars. Take a volume from each and mix at constant temperature. A suspended pickup receives only airborne sound. Contact with a base adds its vibration.",
     "x": "Run",
     "xs": [
       {
@@ -7935,8 +7935,8 @@
     "number": 134,
     "story": "Two ideal polarizers have perpendicular transmission axes. Insert a third between them and rotate it. Take the intensity after the first polarizer as 100%.",
     "principle": "The two projections give an intensity ratio of cos²θ sin²θ. Halfway between the crossed axes, the middle polarizer lets one quarter through the system.",
-    "task": "Separate two equal intensities",
-    "lead": "Choose two middle polarizer angles that give equal nonzero output. Keep both setups and turn the two final polarizers together.",
+    "task": "Can equally bright beams be separated?",
+    "lead": "With the last polarizer at 90°, find two middle angles with equal nonzero readings. Keep both setups and turn their final polarizers independently.",
     "x": "Middle axis from first (°)",
     "xs": [
       {
@@ -9359,8 +9359,8 @@
     "number": 158,
     "story": "The voltage across a fixed resistor is reliable, but the ammeter has a constant offset. Take the difference between two readings to cancel it.",
     "principle": "A change of 4 V divided by 0.040 A gives 100 Ω. Extend the line to 0 V and the meter still reads 4 mA.",
-    "task": "Calibrate an offset ammeter",
-    "lead": "The ammeter has a zero offset. Take readings at two voltages at least 3 V apart. Turn it into a voltmeter for this fixed resistor.",
+    "task": "Reverse just the second cell",
+    "lead": "The meter reads both signs and has a fixed offset. Test two ideal cells at least 3 V apart on the same resistor, one at a time. What will the meter read in each series connection?",
     "x": "V (V)",
     "xs": [
       {
@@ -10409,8 +10409,8 @@
     "number": 176,
     "story": "Two 3 kΩ resistors in series divide the supply voltage. A sensor sits across the lower resistor. The voltmeter draws no current.",
     "principle": "Lower sensor resistance reduces the effective resistance of the lower arm. The output becomes a smaller fraction of the input.",
-    "task": "Restore a sensor’s voltage ratio",
-    "lead": "Measure one sensor at two input voltages. Add an ideal amplifier that draws no input current. Restore both outputs to half their supply voltage, as before the sensor was connected.",
+    "task": "One resistor to rebalance the divider",
+    "lead": "Keep the sensor connected. Measure at two input voltages. One adjustable resistor can go in series with either 3 kΩ resistor or across either arm. How can you restore half supply and save power?",
     "x": "Vᵢₙ (V)",
     "xs": [
       {
@@ -11086,8 +11086,8 @@
     "number": 188,
     "story": "Flux through each of 50 turns changes at a constant rate. A positive change means more flux along the chosen normal.",
     "principle": "The minus sign in ε = −NΔΦ / Δt means that the induced effect opposes the change in magnetic flux.",
-    "task": "Return the flux to its starting value",
-    "lead": "Record two pulses of equal duration with opposite voltages of different magnitudes. Join the two flux ramps end to end. Can you bring the flux back to its initial value?",
+    "task": "Where did the coil stop?",
+    "lead": "Measure two pulses of equal duration with opposite signs and different magnitudes. Read them as a coil moving horizontally, then vertically, at constant speed on each leg. Only the upper right region has a magnetic field.",
     "x": "ΔΦ (mWb)",
     "xs": [
       {
@@ -12467,8 +12467,8 @@
     "number": 210,
     "story": "Some observatory channels list frequency and others list vacuum wavelength. Convert all to millimeters using a light speed of 3 × 10⁸ m/s.",
     "principle": "Path differences of zero, one or two wavelengths all give signals in phase. The first nonzero in-phase peak corresponds to one wavelength.",
-    "task": "Separate two channels with probes",
-    "lead": "Measure two wavelengths. The longer must be at most 210 mm and at most five times the shorter. In a rectangular waveguide, the two channels have different field patterns. Can two probes separate them?",
+    "task": "A node or cancellation?",
+    "lead": "Measure two wavelengths. The longer must be at most 210 mm and no more than five times the shorter. Can two probes, one fixed and one movable, separate the channels in a rectangular waveguide?",
     "x": "Channel",
     "xs": [
       {
@@ -12643,8 +12643,8 @@
     "number": 213,
     "story": "A negatively charged drop has effective weight 3.2 × 10⁻¹⁴ N. The upper plate is positive. Set plate spacing and voltage. Read how many excess electrons would balance the drop.",
     "principle": "At balance neV/d equals the effective weight, with e = 1.6 × 10⁻¹⁹ C. A calculation can give a fraction, but an actual drop carries a whole number of excess electrons.",
-    "task": "Hold an oil drop with two voltages",
-    "lead": "Keep charge and plate spacing fixed. Find one required count at most 0.8 times the actual electron count and another at least 1.25 times it. Can fast switching hold the drop steady on average?",
+    "task": "When will the drop return?",
+    "lead": "Keep the plate gap and charge fixed. Find one suspension count at most 0.8 times the actual electron count and one at least 1.25 times as large. Use the lower voltage for one second, then switch to the higher voltage.",
     "x": "d (mm)",
     "xs": [
       {

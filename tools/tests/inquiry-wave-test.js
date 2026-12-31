@@ -110,7 +110,7 @@ for(const [id] of P.catalog.slice(72,155)){
       for(let j=0;j<5;j++)inspect(plan,plan.axes.map(a=>pick(a.last+1)),.56);
       perform(plan,values);
       pitch(plan,start);
-      const log={v,rows:keys,evidence:plan.keys,answer:values,done:true,opened:true};
+      const log={v,rows:keys,evidence:plan.keys,answer:values,done:true,opened:true,boardVersion:plan.boardVersion};
       ok(I.restore(m,log).done,"valid pupil record lost");
       ok(!I.restore(m,{...log,answer:start}).done,"unearned completion");
       for(const [j,k] of start.entries())for(const d of [-1,1]){
@@ -122,9 +122,9 @@ for(const [id] of P.catalog.slice(72,155)){
 }
 // Targeted regression checks use the rounded readings in the notebook.
 // They deliberately reconstruct acceptance independently of each renderer.
-function verify(id,v,keys,correct){
+function verify(id,v,keys,correct,boardVersion){
   current=id+" #"+v+" rows "+keys;
-  const {plan:p,c}=I.open(P.cases.get(id),v,keys);
+  const {plan:p,c}=I.open(P.cases.get(id),v,keys,{boardVersion});
   ok(!p.need,"evidence unexpectedly rejected");
   let winners=[];
   function visit(a){
@@ -170,8 +170,13 @@ for(let v=0;v<4;v++){
   });
   verify("doppler",v,[0,1],([i])=>near(diff[i],Math.min(...diff),1e-11));
 }
-for(const [v,levels] of [[.04,.02],[.085,1/9+.02],[.04,1/9+.02]].entries())
-  verify("sound-properties",v,[1,2],a=>a.every((n,j)=>near(n*.005,levels[j],.0025)));
+for(const [v,levels] of [[.04,.02],[.085,1/9+.02],[.04,1/9+.02]].entries()){
+  // Prove that all original two-column answers are still available.
+  verify("sound-properties",v,[1,2],a=>a.every((n,j)=>near(n*.005,levels[j],.0025)),1);
+  // Same two readings in the revised phase-sensitive repair.
+  const [order,correction]=[[5,-.15],[4,.275],[5,-.20]][v];
+  verify("sound-properties",v,[1,2],([i,j])=>i+3===order&&near((j-20)/40,correction,1e-9));
+}
 for(const rows of [[0,2],[0,3],[1,2],[1,3]]){
   const [A,B]=sample("rgb-color-mixing",0,rows).map(r=>r.ys[0]);
   const wanted=63*(20-B)/(A-B);

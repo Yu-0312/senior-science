@@ -1,4 +1,4 @@
-# Threshold 14
+# Threshold 15
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -25,6 +25,8 @@ Search by a topic, name, apparatus term or three-digit number. Select a star for
 **My work** and **Verified** on the library screen belong to the current Mac account. The app stores settings, observations, drawing choices, optional written notes and stars locally. It reconstructs readings from the simulation and rechecks saved solutions. Anyone who uses this account may see those notes. Avoid identifying information on a shared device.
 
 Press **Command-S** in a lab to save a PDF. An unfinished observation stays marked as a draft. A classroom export uses a fresh example with no answers or private notes. Longer records continue on extra pages. **Start over** clears that experiment's run and may select another sample. Previously exported files remain separate.
+
+Fourteen instruments now pose a different question on the drawing. If you recorded a solution or a draft on an earlier drawing, open the lab to continue with that instrument. Save a PDF before choosing **Start over** to try the new version. A fresh class demonstration uses the current drawing.
 
 The featured investigation keeps its own session in memory. Use **My evidence** to save or copy the Dark meter report before quitting. The four investigations within that feature share a different control scheme, described below.
 

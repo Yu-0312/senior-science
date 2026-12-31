@@ -109,6 +109,67 @@ final class ThresholdTests: XCTestCase {
         }
     }
 
+    func testMoveResearchToNewClassroom() async throws {
+        let source = try MountedSite()
+        defer { source.close() }
+        try await source.visit("/missions.html#freefall/challenge/board",
+                               until: "document.querySelector('.idea-write textarea')")
+        try await source.check("""
+            (() => {
+              const area = document.querySelector('.idea-write textarea');
+              area.value = '從一公尺落下';
+              area.dispatchEvent(new Event('input',{bubbles:true}));
+              return !!document.querySelector('.idea-status:not(.unsaved)');
+            })()
+            """)
+        try await source.load("index.html", ready: "document.querySelector('#home-export-save')")
+        try await source.check("""
+            (() => {
+              localStorage.setItem('pl-progress','["pendulum"]');
+              localStorage.setItem('pl-path','{}');
+              document.querySelector('#home-export-save').click();
+              return !!document.querySelector('#save-status.ok');
+            })()
+            """)
+        try await source.wait("Save file reaches the native exporter") {
+            source.browser.download != nil || source.browser.issue != nil
+        }
+        XCTAssertNil(source.browser.issue)
+        let file = try XCTUnwrap(source.browser.download)
+        XCTAssertTrue(file.name.hasSuffix(".json"))
+        let payload = try XCTUnwrap(try JSONSerialization.jsonObject(with: file.data) as? [String: Any])
+        XCTAssertEqual(payload["version"] as? Int, 2)
+        let data = try XCTUnwrap(payload["data"] as? [String: String])
+        XCTAssertTrue(data["probe-v1-run-freefall:board-v1"]?.contains("從一公尺落下") == true)
+
+        let dest = try MountedSite()
+        defer { dest.close() }
+        try await dest.load("ja/index.html", ready: "document.querySelector('#home-import-save')")
+        let view = dest.browser.view
+        let result = try await view.callAsyncJavaScript("""
+            if (localStorage.getItem("probe-v1-run-freefall:board-v1")) return false;
+            localStorage.setItem("pl-progress",'["freefall"]');
+            const input = document.querySelector("#import-save-file");
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([text], "lab.json", { type: "application/json" }));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event("change", {bubbles:true}));
+            return true;
+            """, arguments: ["text": String(decoding: file.data, as: UTF8.self)], in: nil, contentWorld: .page)
+        XCTAssertEqual(result as? Bool, true)
+        try await dest.wait("Preview keeps the local version by default") {
+            try await view.evaluateJavaScript("!!document.querySelector('dialog[open] #notebook-keep:checked')") as? Bool == true
+        }
+        try await dest.check("document.querySelector('#confirm-notebooks').click() === undefined")
+        try await dest.wait("Finished importing both languages") {
+            try await view.evaluateJavaScript("!!document.querySelector('#save-status.ok')") as? Bool == true
+        }
+        try await dest.check("JSON.parse(localStorage.getItem('pl-progress'))[0] === 'freefall'")
+        try await dest.visit("/ja/missions.html#freefall/challenge/board",
+                             until: "document.querySelector('.idea-write textarea')")
+        try await dest.check("document.querySelector('.idea-write textarea').value === '從一公尺落下'")
+    }
+
     func testStudentEvidenceSurvivesNewWebView() async throws {
         // A fresh, isolated website data store exercises disk persistence without
         // reading or writing the installed app's default classroom.

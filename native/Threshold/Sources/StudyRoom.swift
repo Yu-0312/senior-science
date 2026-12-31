@@ -127,7 +127,7 @@ struct StudyRoom:View {
     private func surface(_ compact:Bool)->some View {
         VStack(spacing:compact ? 10:14) {
             if enlarge {
-                Text(work.showingDiagram ? work.brief.ask ?? lab.lead:lab.lead)
+                Text((work.showingDiagram ? work.brief.ask : nil) ?? work.brief.previousLead ?? lab.lead)
                     .font(.system(size:16,weight:.semibold))
                     .frame(maxWidth:.infinity,alignment:.leading)
                     .fixedSize(horizontal:false,vertical:true)

@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20261231-0014";
+const BUILD = "20261231-0125";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -22,7 +22,7 @@ async function trimCdnCache() {
 const CORE = ["./", "index.html", "licensing.html", "manifest.json"];
 const VERSIONED = [
   "css/style.css",
-  "css/homework.css",
+  "css/homework.css", "css/learning-file.css",
   "css/sheet.css",
   "js/site-config.js",
   "js/missions/instruments.js",
@@ -42,6 +42,7 @@ const VERSIONED = [
   "js/homework.js",
   "js/search.js",
   "js/app.js",
+  "js/learning-file.js",
 ];
 const EXPERIMENTS = [
   // 首頁與搜尋用不到模擬引擎。使用時才存，或由「下載全部實驗」一次存好。

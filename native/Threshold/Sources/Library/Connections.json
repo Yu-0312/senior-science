@@ -15,7 +15,7 @@
     "id": "projectile",
     "predict": "Will raising the launch arm by 5° add more range near 10° or near 40°?",
     "to": "e-deflection",
-    "bridge": "Fire an electron horizontally at fixed plate voltage. If you double its speed, do flight time and deflection shrink in the same ratio?"
+    "bridge": "Double an electron's speed from 4 × 10⁷ m/s and raise the plate voltage from 20 to 80 V. Can it reach the same exit point sooner?"
   },
   {
     "id": "relative-motion",
@@ -33,19 +33,19 @@
     "id": "measurement-error",
     "predict": "If one block is twice as long as another, will the suspect ruler show twice the reading?",
     "to": "meter-loading",
-    "bridge": "Change the measuring tool instead of the object. If a voltmeter's resistance goes from 5 to 10 kΩ, what happens to its error?"
+    "bridge": "Increase a voltmeter's resistance from 5 to 10 kΩ or from 15 to 20 kΩ. Which change cuts error by more percentage points?"
   },
   {
     "id": "terminal-velocity",
     "predict": "The letter weighs less than the camera but has a smaller drag coefficient. Which will descend faster?",
     "to": "eddy-current",
-    "bridge": "Trade air drag for magnetic braking. After 0.25 s, will the plate with the highest braking coefficient still absorb the most power?"
+    "bridge": "At 0.25 s compare brakes with b of 0.3 and 0.8 kg/s. Using P = bv², is the cart moving faster in the run with greater heating power?"
   },
   {
     "id": "motion-sensor",
     "predict": "As the reflector moves away, does the echo delay grow as much from 1 to 2 s as from 2 to 3 s?",
     "to": "echo-ultrasound",
-    "bridge": "The next sensor needs 2 ms to start listening. Will it pick up a plate at 25 cm, one at 40 cm, both, or neither?"
+    "bridge": "Move the reflector from 36 to 45 cm. Does 9 cm divided by the change in echo time give the speed of sound, or is a factor missing?"
   },
   {
     "id": "reaction-time",
@@ -75,25 +75,25 @@
     "id": "newton2",
     "predict": "With the same resistance, would doubling the pull from 4 to 8 N double the crate's acceleration?",
     "to": "table-hanger",
-    "bridge": "The hanging basket pulls but must also speed up. Do two equal additions of sand always give equal acceleration gains?"
+    "bridge": "With a 1.8 kg then a 2.4 kg hanger, its weight minus sliding friction doubles. Does the whole system accelerate twice as fast?"
   },
   {
     "id": "incline",
     "predict": "Leave the liner in place and raise the ramp from 20° to 40°. Will both sensor readings rise?",
     "to": "banked-curve",
-    "bridge": "Now bend the ramp into a turn. At fixed speed, does raising the outer edge keep reducing the friction needed to stay on course?"
+    "bridge": "Bank the track. With at most 1 N of static friction per kg of car mass, which angles let it turn without sliding, 20°, 30° or 40°?"
   },
   {
     "id": "incline-applied-force",
     "predict": "Will friction change the same way when the uphill pull goes from 3 to 5 N and from 15 to 17 N?",
     "to": "friction",
-    "bridge": "Move the box to a level surface. As the push rises from 9 to 11 to 13 N, how closely will friction follow it?"
+    "bridge": "Raise the push on a level table from 11 N to 15 N. Does the net force rise by all 4 N or does friction offset part of the increase?"
   },
   {
     "id": "table-hanger",
     "predict": "Which extra 0.2 kg of sand makes more difference to acceleration, starting at 1.2 kg or at 1.6 kg?",
     "to": "atwood",
-    "bridge": "This time, move weights across a pulley without adding mass. Is rope tension greater with a balanced pair or a lopsided one?"
+    "bridge": "Shift 1 kg from the right pan to the left. Does tension change more if the left pan starts with 1 kg or 4 kg?"
   },
   {
     "id": "rope-over-edge",
@@ -105,7 +105,7 @@
     "id": "friction",
     "predict": "Would a block pushed with 11 N face more friction than one pushed with 9 N?",
     "to": "conveyor-friction",
-    "bridge": "On a moving belt, friction can speed a box up. Which entry speed produces the least heat, 0, 2.5 or 6 m/s?"
+    "bridge": "A belt runs at 3 m/s. Slowing an incoming box from 2 m/s to 1 m/s doubles its initial relative speed, but does the heat double?"
   },
   {
     "id": "wall-friction",
@@ -135,7 +135,7 @@
     "id": "atwood",
     "predict": "Which split of the 10 kg load will pull harder on the rope, 1 and 9 kg or 5 and 5 kg?",
     "to": "pulley-system",
-    "bridge": "Now ropes share a load backstage. Will lifting the castle on six sections take a harder pull than lifting the moon on two?"
+    "bridge": "Raise the moon and castle sets by 1 m each. Does the setup that needs less pulling force also take less work at the rope?"
   },
   {
     "id": "newton3",
@@ -147,7 +147,7 @@
     "id": "torque-equilibrium",
     "predict": "Slide the right hook from 0.25 to 0.75 m in two equal steps. Will torque change equally each time?",
     "to": "center-of-mass",
-    "bridge": "This time the loads stay at the ends. Does the support shift as far going from 3 to 6 kg as from 6 to 9 kg on the right?"
+    "bridge": "Hang 2 kg, then 6 kg on the right. At balance, does the left-to-right arm ratio match the mass ratio or its reciprocal?"
   },
   {
     "id": "force-table",
@@ -165,7 +165,7 @@
     "id": "apparent-weight",
     "predict": "When going up, will the scale read lowest as you speed up, travel steadily or slow down?",
     "to": "spring-scale-buoyancy",
-    "bridge": "A scale reading can change even at rest. Is the drop from displacing the first 100 mL the same as for the next 100 mL?"
+    "bridge": "Dip a 6 N cylinder in a liquid. When it displaces 100 mL instead of 50 mL, does the buoyant force double, the scale reading or both?"
   },
   {
     "id": "spring-series-parallel",
@@ -183,7 +183,7 @@
     "id": "lever-machine",
     "predict": "To lift the board 8 cm, how would changing the arm ratio from 2 to 4 affect hand force and hand travel?",
     "to": "continuity-hydraulic",
-    "bridge": "Try a hydraulic press at fixed input force. Can a wider output piston give both more force and more travel without a load?"
+    "bridge": "Try area ratios of 4 at 160 N and 8 at 80 N. Can a hydraulic lift deliver the same force but different travel with no load?"
   },
   {
     "id": "pulley-system",
@@ -201,7 +201,7 @@
     "id": "truss-bridge",
     "predict": "Will adding 2 m to a 4 m span increase compression as much as adding 2 m to a 14 m span?",
     "to": "torque-equilibrium",
-    "bridge": "Move a hanging load along a beam. Can you predict the torque at 0.50 m by averaging readings at 0.25 and 0.75 m?"
+    "bridge": "Test the beam at 0.1, 0.5 and 1.25 m. Do the torque signs put the balance point nearer the pivot than 0.5 m, farther out or right there?"
   },
   {
     "id": "incline-friction-coefficient",
@@ -225,7 +225,7 @@
     "id": "impulse",
     "predict": "Can a triangular pulse peaking at 8 N over 2 s slow the cart as much as one peaking at 16 N over 1 s?",
     "to": "force-time-profile",
-    "bridge": "Now all pads deliver the same impulse. Will a 0.6 s triangular pulse have a lower peak force than a 0.4 s rectangle?"
+    "bridge": "Two pads deliver triangular force pulses lasting 0.6 s and 1 s. Can both keep the peak force within an 80 N limit?"
   },
   {
     "id": "collision2d",
@@ -243,7 +243,7 @@
     "id": "ballistic-pendulum",
     "predict": "Will doubling the clay mass have the same effect on the rise starting at 50 g and at 200 g?",
     "to": "energy-track",
-    "bridge": "A cart loses energy to a brake on the track. Does raising its start by 1 m always add the same energy margin at the crest?"
+    "bridge": "Release the cart from 4 m and 5 m. Does the energy left at the crest represent the same fraction of its initial potential energy?"
   },
   {
     "id": "center-of-mass",
@@ -327,7 +327,7 @@
     "id": "power-lab",
     "predict": "Which crew delivers more power, eight 60 J boxes in 4 s or four 80 J boxes in 2 s?",
     "to": "mass-energy",
-    "bridge": "Store the energy instead of lifting boxes. Which gives a larger mass gain, 3 W for 20 min or 8 W for 10 min?"
+    "bridge": "Store energy in a container at 3 W for 20 minutes, twice. Do the two gains in rest mass add up to the gain from storing 2 Wh at once?"
   },
   {
     "id": "friction-thermal",
@@ -357,7 +357,7 @@
     "id": "wind-turbine",
     "predict": "Plains has twice the blade radius of Cape but half the wind speed. Which generator delivers more power?",
     "to": "blackbody",
-    "bridge": "Area matters for stars, too. At the same temperature, would twice the radius change peak wavelength, luminosity or both?"
+    "bridge": "Try a star with radius 1 at 6000 K and one with radius 2 at 4500 K. Must the cooler star emit less power?"
   },
   {
     "id": "loop-track",
@@ -393,7 +393,7 @@
     "id": "vertical-circle",
     "predict": "Will a 10 m/s ball on a 2 m string pull harder at the bottom than an 8 m/s ball on a 1 m string?",
     "to": "apparent-weight",
-    "bridge": "At the bottom of a circle the acceleration points up. Which upward elevator ride feels heavier, speeding up or slowing down?"
+    "bridge": "Look for upward acceleration. Will slowing down on descent and speeding up on ascent both raise the lift scale reading above normal?"
   },
   {
     "id": "banked-curve",
@@ -405,7 +405,7 @@
     "id": "rotation-dynamics",
     "predict": "Does adding 2 N·m save more time on the first turn starting at 1 N·m or at 6 N·m?",
     "to": "torsion-pendulum",
-    "bridge": "Take the drive away and let a wire twist back. Which bead ring takes longer to return, heavy B near the axis or light C farther out?"
+    "bridge": "For bead sets B and C, find the ratio of moments of inertia. Is it closer to the ratio of their periods or of their squared periods?"
   },
   {
     "id": "cavendish-balance",
@@ -435,7 +435,7 @@
     "id": "spring",
     "predict": "Does adding 0.5 kg change the period as much on an unloaded cart as on one already carrying 1.5 kg?",
     "to": "hookes-law",
-    "bridge": "Stop the oscillation and hang weights. With the hook still on, does each newton move the pointer through the same distance?"
+    "bridge": "Hang 2 N and 3 N together to make 5 N. Can you add the pointer readings directly, or should you add shifts from the empty hook?"
   },
   {
     "id": "pendulum",
@@ -447,13 +447,13 @@
     "id": "shm-energy",
     "predict": "At half the starting displacement, has the spring released half of its energy, more, or less?",
     "to": "capacitor",
-    "bridge": "Look at energy building up in a capacitor. Do successive half seconds of charging store equal amounts of extra energy?"
+    "bridge": "You have 2 s to charge the flash. Which stores more energy in all, one capacitor charged for 2 s or two identical ones for 1 s each?"
   },
   {
     "id": "damped-oscillation",
     "predict": "Will the lamp lose as many centimeters of amplitude in the eighth second as it does in the first?",
     "to": "halflife",
-    "bridge": "A counter records decay and a steady background. Over equal times, which falls by a steadier fraction, the total or net count rate?"
+    "bridge": "Track a falling count rate. After subtracting the background, do 0 to 6 s and 6 to 12 s show a steadier drop in amount or in fraction?"
   },
   {
     "id": "resonance",
@@ -465,7 +465,7 @@
     "id": "coupled-oscillators",
     "predict": "With 1 kg carts, will a stiffer link make energy transfer and out-of-phase oscillation both faster?",
     "to": "beats",
-    "bridge": "Swap the carts for tuning forks. Does shifting one fork up by 4 Hz change the beat rate the same way at 432 Hz and at 440 Hz?"
+    "bridge": "Try tuning forks at 434, 440 and 442 Hz. Which two settings give the same time between consecutive loud beats?"
   },
   {
     "id": "physical-pendulum",
@@ -477,19 +477,19 @@
     "id": "torsion-pendulum",
     "predict": "Set D has twice the mass of A but sits closer to the axis. Which set will take longer to swing back?",
     "to": "angular-momentum",
-    "bridge": "Let a ball circle a hole on a smooth table. At which radius will it sweep out a larger angle each second, 1 m or 2 m?"
+    "bridge": "Pull the orbiting ball from a radius of 2 m to 1 m. How does its speed, given by radius times angular speed, change?"
   },
   {
     "id": "resonance-phase-lag",
     "predict": "Which sweep adds more phase lag, 1 to 1.5 Hz or 1.8 to 2.3 Hz?",
     "to": "rlc-resonance",
-    "bridge": "Sweep an electrical tuner instead of a motor. Which frequency draws the most current at 1 V, 1200, 1500 or 1800 Hz?"
+    "bridge": "Test the tuner at 1 V and 800 or 2200 Hz. Which impedance magnitude, found by dividing voltage by current, is closer to 10 Ω?"
   },
   {
     "id": "pendulum-measure-g",
     "predict": "If the timer stops late, which run gives the longest average time per swing, 1, 5 or 20 cycles?",
     "to": "geiger-statistics",
-    "bridge": "Trade a late timer for a random counter. Does counting for twice as long halve the percentage uncertainty?"
+    "bridge": "Time a counter for 10 s longer. Does the relative standard deviation fall by more percentage points from 10 to 20 s or from 30 to 40 s?"
   },
   {
     "id": "spring-measure-k",
@@ -531,7 +531,7 @@
     "id": "heat",
     "predict": "Pour 25, 50 or 100 g of hot water into a cool cup. Which portion will cool the most?",
     "to": "metal-specific-heat",
-    "bridge": "Start with hot metal and cool water instead. Will a larger mass of water now give a higher or lower final temperature?"
+    "bridge": "Dip the same metal, reheated to 90°C, in 75 g and 150 g of water. Does the water that warms more also absorb more heat?"
   },
   {
     "id": "thermo1",
@@ -549,7 +549,7 @@
     "id": "phase-change",
     "predict": "Can a 100 W heater running for 240 s melt as much ice as a 200 W heater running for 120 s?",
     "to": "electrolysis",
-    "bridge": "In a plating bath, compare 3 A for 300 s with 1.5 A for 600 s. Will the two runs deposit the same mass of copper?"
+    "bridge": "Switch to copper plating. With 1 A for 300 s or 0.8 A for 600 s, does the lower current deposit less copper?"
   },
   {
     "id": "heat-transfer",
@@ -573,7 +573,7 @@
     "id": "continuity-hydraulic",
     "predict": "Try area ratios of 4 and 8 at 100 N. Does the stronger output piston also travel farther when unloaded?",
     "to": "electromagnet",
-    "bridge": "A magnetic lift trades turns for current. Comparing 100 turns at 2 A with 200 turns at 1 A, which readings match?"
+    "bridge": "Trade the lift for a magnetic crane. Do 50 turns at 4 A and 200 turns at 2 A give equal ampere-turns per watt of heating?"
   },
   {
     "id": "heat-engine-principle",
@@ -597,13 +597,13 @@
     "id": "surface-tension",
     "predict": "Widen a tube from 0.3 to 0.5 mm in radius or from 0.7 to 0.9 mm. Which changes the water level more?",
     "to": "diffraction",
-    "bridge": "Shine light through a slit with the screen in place. Does narrowing the slit from 160 to 80 μm shrink the bright band as well?"
+    "bridge": "Widen a slit from 80 to 160 μm and move the screen from 1 to 2 m. Can the central band keep its width while the slit passes more light?"
   },
   {
     "id": "calorimetry-mixing",
     "predict": "Top up 100 g at 80°C and 300 g at 40°C to 500 g each with 20°C water. Can they finish equally warm?",
     "to": "heat",
-    "bridge": "Let the cup itself be the cool part. Which pour leaves the final temperature closer to the cup's starting point, 25 or 150 g?"
+    "bridge": "Pour 100 g of hot water into one cool cup or 50 g into each of two identical cool cups. Does the water lose the same total heat?"
   },
   {
     "id": "u-tube-manometer",
@@ -621,7 +621,7 @@
     "id": "heat-conduction",
     "predict": "Keep the poorer conductor at 10 cm. Will taking the other rod from 10 to 40 cm cut heat flow in half?",
     "to": "wire-resistivity",
-    "bridge": "Compare the 8 m and 2 m copper reels. Can a longer but thicker wire offer less resistance to current?"
+    "bridge": "Try series resistance with copper wire. Would joining the 1 m and 8 m coils give more resistance than the 2 m coil alone?"
   },
   {
     "id": "newton-cooling",
@@ -639,7 +639,7 @@
     "id": "brownian-diffusion",
     "predict": "Clip D runs twice as long as A but tracks a larger particle. Will its spread be twice as wide?",
     "to": "ticker-tape",
-    "bridge": "Track a cart instead. Which widens the gap between dots 4 and 5 more, twice the time per dot or twice the acceleration?"
+    "bridge": "On a ticker tape at 3 m/s², which change spreads dots 4 and 5 farther apart, going from 20 to 30 ms or from 40 to 50 ms?"
   },
   {
     "id": "wave-types",
@@ -651,13 +651,13 @@
     "id": "superposition",
     "predict": "With the drivers half a cycle apart, will a stronger second driver always mean more motion?",
     "to": "sound-interference",
-    "bridge": "Create a phase difference with a detour. Will the combined sound intensity be the same at path differences of 25 and 75 cm?"
+    "bridge": "Add 15 cm to one sound path. Starting at differences of 0 and 25 cm, does intensity fall by the same number of percentage points?"
   },
   {
     "id": "standing-wave",
     "predict": "Which photo has the higher frequency, B with the shortest string or C with the most interior nodes?",
     "to": "string-wave-speed",
-    "bridge": "Swap strings at a fixed tension of 20 N. How will wave speed compare at 1 g/m and 4 g/m?"
+    "bridge": "Replace a 1 g/m string at 10 N with a 5 g/m string at 50 N. Will a wave take less time to cover the same distance?"
   },
   {
     "id": "doppler",
@@ -687,7 +687,7 @@
     "id": "sound-intensity",
     "predict": "Will four speakers at 10 m give a higher dB reading than one at 5 m, a lower reading or a tie?",
     "to": "photometry-inverse-square",
-    "bridge": "Raise a 700 cd lamp by 1 m. How close does the center illuminance come to that of a 500 cd lamp shining straight on?"
+    "bridge": "Raise an 800 cd lamp by 1.5 m, taking its distance from 2 to 2.5 m. Will an inverse-square estimate alone overstate the illuminance?"
   },
   {
     "id": "air-column-resonance",
@@ -705,7 +705,7 @@
     "id": "sound-properties",
     "predict": "For your mystery tone, will both the second and fifth harmonics register, only one, or neither?",
     "to": "string-harmonic-spectrum",
-    "bridge": "Place a pickup one third of the way along a string. Which of the 200, 300 and 400 Hz modes will it miss?"
+    "bridge": "Measure a third of the way along the string. Does the mean of the amplitude ratios at 500 Hz and 700 Hz predict the reading at 600 Hz?"
   },
   {
     "id": "echo-ultrasound",
@@ -735,7 +735,7 @@
     "id": "noise-barrier",
     "predict": "At equal cost, which is quieter, 30 m with an 8 dB wall or 10 m with an 18 dB wall?",
     "to": "bode-low-pass",
-    "bridge": "Use a filter to quiet two tones. At a 1000 Hz cutoff, how many dB does a second stage remove from each tone?"
+    "bridge": "Raise the cutoff of a two-stage filter from 400 Hz to 1500 Hz. Does gain change by more dB at 200 Hz or 4 kHz?"
   },
   {
     "id": "resonance-tube-sound-speed",
@@ -747,13 +747,13 @@
     "id": "ripple-tank",
     "predict": "At 34° and 40° incidence, will the required sine stay in range at both angles, one or neither?",
     "to": "critical-angle",
-    "bridge": "Keep a light ray at 60°. If the outside index rises from 1.24 to 1.40, does the critical angle pass the ray’s angle?"
+    "bridge": "Change the liquid index from 1.24 to 1.27 or from 1.33 to 1.36. Does the critical angle increase by the same number of degrees?"
   },
   {
     "id": "sound-interference",
     "predict": "How will the sound intensity compare for extra path lengths of 25, 50 and 75 cm?",
     "to": "thin-film",
-    "bridge": "Light can take a detour inside a film. At thicknesses of 50 and 100 nm, do the two reflections give the same combined brightness?"
+    "bridge": "Now give light two paths. Do the reflected intensities from 20 nm and 120 nm films add up to about 100% of peak intensity?"
   },
   {
     "id": "sound-vacuum",
@@ -765,7 +765,7 @@
     "id": "snell",
     "predict": "A ray enters glass from air at 30°. How closely will the 19.47° ray from glass retrace its path?",
     "to": "refraction-slab",
-    "bridge": "A ray crosses two parallel faces. If the slab thickness goes from 5 to 15 mm, how does the sideways shift change?"
+    "bridge": "Shift a laser beam sideways by at least 3 mm. Which slab of this material can do it, one 8 mm thick, one 15 mm thick or both?"
   },
   {
     "id": "mirror",
@@ -783,7 +783,7 @@
     "id": "lens-displacement",
     "predict": "If you slide the lens 8 cm either way from the center, will the two focus errors match?",
     "to": "lens-focal-measurement",
-    "bridge": "Card A also spans 64 cm. How does its focal length compare with card C, where the two distances are equal?"
+    "bridge": "In records C and D, object and image distances add up to 72 cm. Is the distance from object to screen enough to fix the focal length?"
   },
   {
     "id": "double-slit",
@@ -801,7 +801,7 @@
     "id": "polarization",
     "predict": "Which middle angle will pass the most light through crossed filters, 15°, 45° or 75°?",
     "to": "em-polarization",
-    "bridge": "Trade the last filter for a receiving antenna. How do the powers at 30° and 60° compare with the maximum?"
+    "bridge": "Replace the analyzer with an antenna. Do the powers measured at 30° and 60° to the electric field add up to the maximum power?"
   },
   {
     "id": "dispersion",
@@ -813,7 +813,7 @@
     "id": "grating",
     "predict": "For the 675 nm line, will the second bright order lie at twice the first order’s angle?",
     "to": "spectroscopy",
-    "bridge": "A grating sorts photons by wavelength. Which transition gives the shorter wave, −1 to −3 eV or −2 to −6 eV?"
+    "bridge": "An atom falls from −1 via −3 to −6.1 eV. Dividing 1240 by each wavelength in nm, how close is the sum to the full energy drop?"
   },
   {
     "id": "critical-angle",
@@ -837,7 +837,7 @@
     "id": "malus-law",
     "predict": "If you turn the analyzer from 30° to 120°, will the two readings add to about 100%?",
     "to": "polarization",
-    "bridge": "A third polarizer can go between crossed filters. What will the meter show as its axis turns from 0° through 45° to 90°?"
+    "bridge": "Insert a polarizer between crossed ones. Can the intensity alone tell a 30° setting from 60° relative to the first axis?"
   },
   {
     "id": "thin-film",
@@ -861,7 +861,7 @@
     "id": "rgb-color-mixing",
     "predict": "In grayscale, will the 40% green patch look brighter than full red, dimmer or the same?",
     "to": "semiconductor-led",
-    "bridge": "Compare radiant power from two LEDs. At 6 mA, do red and blue emit the same number of milliwatts?"
+    "bridge": "Drive a red LED at 2 mA and a blue one at 4 mA. Do they give the same total light power as a single green LED at 6 mA?"
   },
   {
     "id": "fiber-optics",
@@ -873,13 +873,13 @@
     "id": "human-eye",
     "predict": "Will the meter show different focus errors at 19.1 and 19.3 mm, or will they look alike?",
     "to": "mirror",
-    "bridge": "A mirror can enlarge a nearby object. As the object moves through 9, 11 and 13 cm, do equal shifts give equal magnification changes?"
+    "bridge": "With a 15 cm concave mirror, move the object from 5 to 10 cm. Does halving the distance to the focus double the upright magnification?"
   },
   {
     "id": "camera-exposure",
     "predict": "At a fixed 4 ms shutter time, what exposure ratio do you expect for f/2 and f/4?",
     "to": "solar-cell",
-    "bridge": "A roof can trade panel area for hours of sun. How does the energy from two panels over 6 h compare with four over 3 h?"
+    "bridge": "Start with 3 panels and 4 hours of sun a day. Which adds more daily energy, one more panel or one more hour of sun?"
   },
   {
     "id": "lens-combination",
@@ -891,7 +891,7 @@
     "id": "photometry-inverse-square",
     "predict": "Can raising an 800 cd lamp by 2 m leave the display as bright as 400 cd straight on?",
     "to": "coulomb",
-    "bridge": "Set aside the tilt and vary distance alone. If you move a positive probe from 2 to 6 cm, could its force reading change sign?"
+    "bridge": "Move a charged probe from 2 to 4 cm, then to 6 cm. Will the magnitude of the force fall by the same number of newtons each time?"
   },
   {
     "id": "prism-spectrometer",
@@ -915,7 +915,7 @@
     "id": "apparent-depth",
     "predict": "For actual depths of 3, 9 and 15 cm, will the apparent depth steps be about the same size?",
     "to": "resonance-tube-sound-speed",
-    "bridge": "A ruler marks a resonant air column. Do the 300 and 600 Hz forks give the same product of frequency and ruler reading?"
+    "bridge": "Raise the fork frequency by 20%, from 250 to 300 Hz or from 500 to 600 Hz. Does the resonant air column shorten by the same amount?"
   },
   {
     "id": "plane-mirror",
@@ -933,13 +933,13 @@
     "id": "coulomb",
     "predict": "Move the probe from 4 to 8 cm. What fraction of the push or pull will remain?",
     "to": "cavendish-balance",
-    "bridge": "Gravity also acts across a gap. Which sphere twists the balance farther, 20 kg at 0.3 m or 30 kg at 0.4 m?"
+    "bridge": "Try 10 kg at 0.2 m and 60 kg at 0.5 m. Does twist per kilogram times distance or times distance squared stay closer to constant?"
   },
   {
     "id": "ohms",
     "predict": "With the same battery, which load will get more power, 3 Ω or 12 Ω, or will they tie?",
     "to": "dc-motor",
-    "bridge": "A motor also works against a load. At which torque will it deliver the most shaft power, 0.05, 0.15 or 0.25 N·m?"
+    "bridge": "At load torques of 0.05 and 0.25 N·m, can shaft power alone tell the runs apart, or should you divide by torque to compare speeds?"
   },
   {
     "id": "iv-measurement",
@@ -969,7 +969,7 @@
     "id": "wheatstone",
     "predict": "Set the top left arm to 3 Ω and the top right to 12 Ω. What happens to the voltage if you swap them?",
     "to": "equipotential-mapping",
-    "bridge": "Move the probes from the bridge onto conducting paper. Would a meter connected between B and E register a voltage difference?"
+    "bridge": "Move the probe from A to F via B or C. If you add the signed voltage changes along the two legs, does the route matter?"
   },
   {
     "id": "e-deflection",
@@ -1005,19 +1005,19 @@
     "id": "rl-transient",
     "predict": "Will the coil gain energy faster at 20 ms or at 150 ms after switch-on?",
     "to": "shm-energy",
-    "bridge": "Try a spring with 4 cm amplitude. Halfway from the center to a turning point, what fraction of its peak kinetic energy remains?"
+    "bridge": "A spring stores energy too. With amplitudes of 4 and 8 cm, how does the kinetic energy compare at 2 cm from equilibrium in both runs?"
   },
   {
     "id": "diode-rectifier",
     "predict": "At a 5 V peak, what happens to the ripple and minimum voltage if you swap 100 μF for 400 μF?",
     "to": "rc-timer",
-    "bridge": "Replace the steady load with a resistor. Will a 9 V capacitor lose as much voltage from 1 to 2 s as from 0 to 1 s?"
+    "bridge": "A circuit needs at least 4.5 V. If a capacitor starts at 9 V and has to supply it alone, will it still work after 1 s and after 1.5 s?"
   },
   {
     "id": "semiconductor-led",
     "predict": "Which will emit more optical power, red at 6 mA or green at 5 mA, or will they tie?",
     "to": "photoelectric",
-    "bridge": "An LED turns current into light. Can a phototube tell two beams apart by grid signal alone at 5 × 10¹⁴ Hz and 12 × 10¹⁴ Hz?"
+    "bridge": "Try 7 × 10¹⁴ and 10 × 10¹⁴ Hz light in the phototube. With 0.50 V opposing the electrons, what bounds on work function can you infer?"
   },
   {
     "id": "oscilloscope",
@@ -1035,19 +1035,19 @@
     "id": "electric-heating",
     "predict": "For two pulses of the same length, how much heat will 8 V produce compared with 4 V?",
     "to": "phase-change",
-    "bridge": "Send the heat into ice. Which leaves more ice, 100 W for 240 s or 200 W for 120 s, or will both melt the same amount?"
+    "bridge": "Heat ice at 180 W and 200 W for 210 s each. With the energy meter covered, can you tell which supplied more energy from the ice left?"
   },
   {
     "id": "household-circuit",
     "predict": "With a 400 W light on A, where should the 500 W plate go to keep the larger branch current low?",
     "to": "kirchhoff",
-    "bridge": "A third branch draws an unknown current. Can you predict the change in total current when R₂ goes from 6 to 12 Ω?"
+    "bridge": "One of three branches is hidden. At R₂ values of 4, 8 and 48 Ω, does total current minus the current in branch two stay constant?"
   },
   {
     "id": "rlc-resonance",
     "predict": "Which of the 1500 and 1700 Hz signals will draw more current through the circuit?",
     "to": "resonance",
-    "bridge": "Compare an acoustic resonance. Will the sound box have equal amplitude gain at 94 and 102 Hz?"
+    "bridge": "Try a sound box in place of a tuned circuit. Which of 70, 88, 108 and 120 Hz give an amplitude gain of at least 2?"
   },
   {
     "id": "voltage-divider",
@@ -1065,7 +1065,7 @@
     "id": "electrolysis",
     "predict": "How will copper deposits from 3 A for 300 s and 1.5 A for 600 s compare?",
     "to": "electric-heating",
-    "bridge": "Try a wire instead of a bath. Do two 4 V pulses release as much heat as one 8 V pulse of the same length?"
+    "bridge": "Apply 2 s pulses to the same wire, 5 V then 11 V or 8 V twice. Does the same total charge mean the same heat?"
   },
   {
     "id": "bode-low-pass",
@@ -1077,13 +1077,13 @@
     "id": "wire-resistivity",
     "predict": "Will the 8 m reel of 0.8 mm wire have more resistance than the 2 m reel of 0.2 mm wire?",
     "to": "heat-conduction",
-    "bridge": "Keep the k = 400 rod at 20 cm. If you double the other rod from 5 to 10 cm, does the rate of heat flow through the metal halve?"
+    "bridge": "Shorten the rod with k = 400 from 40 cm to 20 cm and lengthen the one with k = 100 from 5 cm to 10 cm. Does heat flow rate change?"
   },
   {
     "id": "resistance-vs-temperature",
     "predict": "For your probe at 20, 25 and 30°C, will the two resistance steps match, or will one be larger?",
     "to": "thermal-expansion",
-    "bridge": "Steel beams also respond to heating. With temperature rises of 10, 20 and 30 K, will the gap change in equal steps?"
+    "bridge": "Test steel beams at temperature rises of 40 K and 50 K. In each case, how much extra gap would keep the beams from pressing together?"
   },
   {
     "id": "equipotential-mapping",
@@ -1113,7 +1113,7 @@
     "id": "current-field",
     "predict": "At 1, 2 and 4 cm from the wire, will the meter reading halve each time?",
     "to": "compass-field",
-    "bridge": "Earth adds a background field too. Do the cards (10, −25) and (10, −35) μT put a compass needle on the same side of due east?"
+    "bridge": "Swap the (15, 0) μT field card for (20, 30) μT. Must a larger eastward component turn the compass farther from north?"
   },
   {
     "id": "lorentz",
@@ -1149,7 +1149,7 @@
     "id": "mass-spec",
     "predict": "For one isotope, will 30 kV/m give about twice the impact distance of 15 kV/m?",
     "to": "cathode-ray-em",
-    "bridge": "Now an electron beam curves in a fixed 2 mT field. Does doubling the accelerating voltage from 150 to 300 V double the radius?"
+    "bridge": "Raise the electron accelerating voltage from 100 to 250 V while increasing the field from 1 to 3 mT. Does the orbit grow?"
   },
   {
     "id": "ampere-force",
@@ -1161,7 +1161,7 @@
     "id": "motional-emf",
     "predict": "Can a rod at +4 m/s in +0.5 T produce the same voltage as one at −2 m/s in −1 T?",
     "to": "rail-rods",
-    "bridge": "Set two rods sliding. If rear and front speeds go from 1 and 2 to 2 and 3 m/s, what changes in gap and current after 2 s?"
+    "bridge": "In a magnetic field, keep the front rod at 2 m/s. How does the current change as the rear rod goes from 1 m/s to match it?"
   },
   {
     "id": "rail-rods",
@@ -1173,37 +1173,37 @@
     "id": "coil-torque",
     "predict": "At 60° and 120°, will the spring leave equal net torques on the coil?",
     "to": "torque-equilibrium",
-    "bridge": "Replace the spring with a hanging mass. As the right lever arm goes from 0.25 to 0.5 to 0.75 m, are the net torque steps equal?"
+    "bridge": "Replace the spring with a counterweight. When the right arm grows from 0.25 m to 1 m, is the net torque four times its old value?"
   },
   {
     "id": "hall-effect",
     "predict": "Without reversing the field, will the meter move by equal steps at 0, 0.5 and 1 T?",
     "to": "measurement-error",
-    "bridge": "A ruler may have a shifted zero or a faulty scale. Will its errors on the 25 and 75 mm blocks match?"
+    "bridge": "Rulers can have offsets too. Is subtracting the 25 mm reading from the 100 mm reading more accurate than measuring 75 mm directly?"
   },
   {
     "id": "current-balance",
     "predict": "At 0, 2 and 4 A, can the magnet scale keep dropping by the same amount at each step?",
     "to": "spring-scale-buoyancy",
-    "bridge": "Let a liquid supply the upward force. From 0 to 100 to 200 mL displaced, how will the two changes in scale reading compare?"
+    "bridge": "Displace 150 mL or 250 mL of liquid. In which trial, if either, does buoyancy support at least half the weight?"
   },
   {
     "id": "eddy-current",
     "predict": "After 0.25 s, which brake will dissipate the most power, b = 0.3, 0.9 or 2.4 kg/s?",
     "to": "ballistic-pendulum",
-    "bridge": "A pendulum absorbs a moving lump of clay. For the same impact energy, which clay mass lifts it highest, 50, 200 or 600 g?"
+    "bridge": "Fire 100 g and 400 g clay lumps into the pendulum. Does rise height alone reveal which impact leaves more mechanical energy?"
   },
   {
     "id": "em-polarization",
     "predict": "What fraction of the received power at 0° will remain at 45°?",
     "to": "superposition",
-    "bridge": "Vary the phase difference between two 5 mm vibrations. Will 90° or 180° give a larger combined amplitude?"
+    "bridge": "Superpose two vibrations 90° apart. With the second amplitude at 3 mm or 4 mm, does the squared result match the sum of squares?"
   },
   {
     "id": "antenna-resonance",
     "predict": "Will a 20 cm base with a 15 cm extension tune like a 30 cm base with a 5 cm extension?",
     "to": "resonance-tube",
-    "bridge": "Test the role of a boundary. With a 40 cm pipe, how does the fundamental change when you close one of its two open ends?"
+    "bridge": "Try resonant air columns. Must a 25 cm pipe closed at one end play a higher fundamental than a 40 cm pipe open at both ends?"
   },
   {
     "id": "compass-field",
@@ -1221,31 +1221,31 @@
     "id": "dc-motor",
     "predict": "At the motor shaft, will doubling the load from 0.1 to 0.2 N·m give twice the power?",
     "to": "lever-machine",
-    "bridge": "Lift a board 10 cm with a lever. If you double the arm ratio from 2 to 4, what happens to hand force and hand travel?"
+    "bridge": "Use a lever to lift the board 12 cm at arm ratios of 3 and 5. Does needing less force mean your hand also does less work?"
   },
   {
     "id": "tangent-galvanometer",
     "predict": "If you add the needle angles at 50 and 200 mA, will the sum fall short of 90°, equal it or exceed it?",
     "to": "force-table",
-    "bridge": "Try adding pulls on a force table. Will a third rope at 3 N west leave the same net force magnitude as one at 3 N south?"
+    "bridge": "On the force table, pull the third cord along (−3, −4). Can the size of the resultant alone distinguish tensions of 4 N and 6 N?"
   },
   {
     "id": "cyclotron-frequency",
     "predict": "How will the frequency steps compare as your field goes from 0.2 to 0.6 to 1 T?",
     "to": "ac-generator",
-    "bridge": "Try producing cycles by spinning a coil at 240 rpm. As you increase its turns from 40 to 80, which meter readings change?"
+    "bridge": "Spin a 60-turn generator at 120 rpm, then 360 rpm. Does dividing peak voltage by output frequency give nearly the same value?"
   },
   {
     "id": "mutual-induction",
     "predict": "Can −2 A in 40 ms and +3 A in 60 ms induce pulses of equal height but opposite signs?",
     "to": "force-time-profile",
-    "bridge": "Trade voltage pulses for force pulses. At equal impulse, which has a higher peak, a 0.4 s rectangle or a 0.6 s triangle?"
+    "bridge": "Try force pulses. For a 0.25 s rectangle and a 0.8 s trapezoid, which gives a better estimate of impulse from peak force times duration?"
   },
   {
     "id": "biot-savart-axis",
     "predict": "If the coil radius goes from 4 to 8 to 16 cm, will the field at the probe keep getting stronger?",
     "to": "physical-pendulum",
-    "bridge": "Try moving a pendulum pivot. Which distance above the center of mass gives the shortest period, 0.2, 0.4 or 0.8 m?"
+    "bridge": "Suspend an exhibit as a pendulum. Could the period alone tell you whether the support is 0.2 m or 0.8 m above its center of mass?"
   },
   {
     "id": "solenoid-field",
@@ -1263,13 +1263,13 @@
     "id": "photoelectric",
     "predict": "At the same reverse voltage, will 8 × 10¹⁴ Hz and 11 × 10¹⁴ Hz light give different grid signals?",
     "to": "incline-friction-coefficient",
-    "bridge": "A ramp also reports just 0 or 1. At 2°, 20° and 40°, which of the two angle steps makes the signal change for your block?"
+    "bridge": "Another sensor reports only 0 or 1. Can readings at 2° and 40° alone tell you for certain whether the block slides at 15°?"
   },
   {
     "id": "halflife",
     "predict": "Including background, which span keeps a larger fraction of its starting count rate, 0–3 or 3–6 s?",
     "to": "geiger-statistics",
-    "bridge": "With a steady source, can you halve the relative uncertainty by counting for 40 s instead of 20 s, or will you need longer?"
+    "bridge": "Count for 10 and 40 s. Multiplying the mean count by relative standard deviation, do absolute and relative spread both fall?"
   },
   {
     "id": "millikan",
@@ -1281,25 +1281,25 @@
     "id": "rutherford",
     "predict": "At offsets of 12 and 40 fm, will both particles scatter back toward the source?",
     "to": "collision2d",
-    "bridge": "Try aiming a billiard ball. Will the two balls leave with more nearly equal speeds after a direct hit or an offset of 0.7 diameters?"
+    "bridge": "Try scattering on a pool table. Can the speed gap after impact tell an offset of 0.6 ball diameters from one of 0.8?"
   },
   {
     "id": "blackbody",
     "predict": "At 6000 K, will doubling the radius from 1 to 2 change a star’s peak wavelength, luminosity or both?",
     "to": "dispersion",
-    "bridge": "Let two colors enter the same glass. For beams B and C, will the shorter wavelength make a larger or smaller angle to the normal?"
+    "bridge": "Try to match the refraction of ray A. Is its angle closer to D in the same glass or B in a different glass?"
   },
   {
     "id": "radiation-shielding",
     "predict": "Will a 12 cm shield bring the total reading below one tenth of the 6 cm reading?",
     "to": "sound-vacuum",
-    "bridge": "A bell jar also has a second path to the meter. Will run C at zero pressure give a lower total than run D at 12 kPa?"
+    "bridge": "Compare bell jar records B and D. Does subtracting each reading through the base reverse the ranking of the two sound levels?"
   },
   {
     "id": "cathode-ray-em",
     "predict": "Compare 50 V at 1 mT with 200 V at 2 mT. Will one ring fit inside the other, or will they line up?",
     "to": "e-deflection",
-    "bridge": "Deflect electrons with 80 V across plates. If speed doubles from 4 × 10⁷ m/s, will deflection and flight time halve together?"
+    "bridge": "Keep the electron speed at 5 × 10⁷ m/s. As plate voltage rises from 40 to 100 V, does deflection or flight time scale with voltage?"
   },
   {
     "id": "spectroscopy",
@@ -1317,7 +1317,7 @@
     "id": "geiger-statistics",
     "predict": "If you want half the relative spread you get in 5 s, will 10 or 20 s come closer?",
     "to": "pendulum-measure-g",
-    "bridge": "Try timing a pendulum with a late timer. How different are your estimates of the period after one cycle and after 20 cycles?"
+    "bridge": "A stopwatch always stops late. Does timing 10 swings or subtracting the 5-swing time from the 15-swing time cancel the delay?"
   },
   {
     "id": "atom-structure",
@@ -1335,7 +1335,7 @@
     "id": "matter-wave",
     "predict": "At a 1 m screen distance, what happens to fringe spacing if the voltage jumps from 25 to 100 V?",
     "to": "lorentz",
-    "bridge": "Momentum also shapes an ion track. With the same mass per charge, do the 80 and 120 km/s ions trace circles of the same size?"
+    "bridge": "Compare ions with charge e, one at 2 u and 120 km/s, the other at 3 u and 90 km/s. Does more momentum mean a larger orbit?"
   },
   {
     "id": "x-ray-tube",
@@ -1353,6 +1353,6 @@
     "id": "nuclear-chain-reaction",
     "predict": "After five generations, will k = 1.1 add as many events on average as k = 0.9 takes away?",
     "to": "damped-oscillation",
-    "bridge": "Try repeated changes in a fading swing. Does the lamp lose the same number of centimeters from 0 to 2 s as from 2 to 4 s?"
+    "bridge": "Check the lamp each second. Does the first dip below a quarter of its initial amplitude take twice as long as the first dip below half?"
   }
 ]

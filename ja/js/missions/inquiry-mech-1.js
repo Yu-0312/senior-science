@@ -742,6 +742,71 @@
     };
   });
 
+  kit.inquiry.revise("rope-over-edge","加速度が違っても張力はそろう？",
+    "長さの違う一様なロープを 1 本ずつ測ります。どちらも 1 m あたり 0.10 kg。滑らかな机の縁で手を放すと、初期加速度の大きい方が張力も大きいでしょうか。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.x<b.x);
+    if(!rows)return {need:"長さの違うひもに替え、それぞれ垂らした長さと手を離した瞬間の加速度を記録します。"};
+    // Each rope has 40 equal divisions, with its own length scale. Either end
+    // can be grasped. The other end must follow without stretching the rope.
+    const lip=k=>k?275:205,sign=k=>k?1:-1,Y=35;
+    function at(k,i){
+      const r=rows[k],h=r.x*(i+1)/40,a=r.ys[0]*h/r.z;
+      return {h,a,force:.10*(r.x-h)*a};
+    }
+    const paths=rows.flatMap((r,k)=>{
+      const x=lip(k),color=k?gold:mint;
+      return [rail(k,line(38,x,Y+4.5,x,Y+175.5),color),
+        rail(k,line(38,x+sign(k)*175.5,Y,x+sign(k)*4.5,Y),color)];
+    });
+    function rig(k,i,t){
+      const r=rows[k],v=at(k,i),x=lip(k),s=sign(k),col=k?gold:mint;
+      const X=u=>x+s*u,run=180*(1-v.h/r.x);
+      const left=k?x+7:x-185;
+      R(left,41,178,16,steel,dim,2);
+      R(k?x+7:x-20,57,13,161,steel,bg,2);
+      for(let q=1;q<40;q++){
+        const d=4.5*q,l=q%5?3:7;
+        L(X(d),22,X(d),22-l,dim,1.4);
+        L(X(-14),Y+d,X(-14-l),Y+d,dim,1.4);
+      }
+      P([[X(run),Y],[x,Y],[x,215-run]],col,6);
+      const offset=180*(v.h-r.z)/r.x;
+      C(X(max(-offset,0)),Y+max(offset,0),3.4,bg,ink,1.5);
+      W(X(103),82,(k?"B  ":"A  ")+r.x+" m",col,20);
+      W(X(103),116,"h = "+n(v.h,3)+" m",ink,19);
+      // Linked indicators use one scale for the two edge tensions.
+      const stop=X(158-110*v.force*t/2);
+      R(X(k?42:166),149,124,20,bg,steel,4);
+      S(X(161),159,stop,159,7,5,col);
+      L(stop,146,stop,172,ink,3);
+      for(let j=0;j<=4;j++)L(X(158-27.5*j),177,X(158-27.5*j),184,dim,1.5);
+      W(X(158),201,"0",dim,16);W(X(104),201,"T",col,18);W(X(48),201,"2 N",dim,16);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:text("どちらの端でも引けます。手を放す瞬間、B の加速度を A より @0 m/s² 大きくします。誤差は 0.01 m/s² 以内、縁の張力差は 0.10 N 以内です。",c.target),
+      hint:"各ロープの加速度は垂れた長さに比例します。測定値から換算できます。縁の張力が引くのは机上の部分です。長く垂らすと加速度と机上の質量はどう変わりますか。",
+      axes:rows.map((r,k)=>scale(k?"B の垂れた長さ":"A の垂れた長さ",38,9,i=>r.x*(i+1)/40," m")),
+      grips:()=>paths,
+      draw(s,t){
+        for(let k=0;k<2;k++)rig(k,s[k],t);
+      },
+      live(s){
+        const h=rows.map((r,k)=>at(k,s[k]).h);
+        return text("A は垂れた部分 @0 m、机上 @1 m。B は @2 m と @3 m。図は各ロープの全長に合わせた縮尺です。白い輪は測定時の机の縁です。",h[0],n(rows[0].x-h[0],3),h[1],n(rows[1].x-h[1],3));
+      },
+      judge(s){
+        const u=at(0,s[0]),v=at(1,s[1]),delta=v.a-u.a;
+        const gap=abs(delta-c.target)<=.01+1e-10,tied=abs(u.force-v.force)<=.1+1e-10;
+        const reading=text("加速度の差 B − A は @0 m/s²。縁の張力は A が @1 N、B が @2 N。",n(delta,4),n(u.force,4),n(v.force,4));
+        const why=!gap?"垂れた部分は全長の何割ですか。同じ長さを垂らしても加速度が同じとは限りません。":
+          !tied?"加速度の差は条件内です。張力は机上の質量と加速度の積です。両方をもう 1 目盛りずつ垂らすとどうなりますか。":
+          "B は加速度が大きくても、机上の質量は小さくなっています。張力を決めるのはその積です。";
+        return {ok:gap&&tied,note:reading+why};
+      }
+    };
+  });
+
   register("friction","消えたこすれ跡",
     "摩擦力が同じで、木片が静止する場合と滑る場合を測ります。どちらの紙に長い跡が残りますか。",c=>{
     const rows=pair(c.rows,(a,b)=>a.x===a.ys[0]&&b.x>b.ys[0]&&a.ys[0]===b.ys[0]);

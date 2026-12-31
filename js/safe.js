@@ -156,9 +156,26 @@
     if(!/^\d{1,10}$/.test(raw)||+raw>0xffffffff||params.getAll("seed").length!==1)return null;
     return {key,seed:Number(raw)};
   }
+  // The ID must be found in the current catalogue before a notebook can
+  // participate in a backup. Storage for devices, caches and teacher UI
+  // preferences never becomes an arbitrary application key on restore.
+  function notebookKey(key, known) {
+    if (typeof key !== "string" || key.length > 120) return null;
+    if (key === "duo2-state") return { type:"map" };
+    let m;
+    if ((m = /^duo-run-v1-(zh-Hant|ja)-([a-z0-9-]+)$/.exec(key)) && known(m[2]))
+      return { type:"run", id:m[2], lang:m[1] };
+    if ((m = /^probe-studio-v([123])-([a-z0-9-]+)$/.exec(key)) && known(m[2]))
+      return { type:"studio", id:m[2], version:+m[1] };
+    if ((m = /^probe-v([12])-(try|run)-([a-z0-9-]+)(:board-v1)?$/.exec(key)) && known(m[3]) && (!m[4] || m[2] === "run"))
+      return { type:m[4] ? "board" : "meter", id:m[3], free:m[2] === "try", version:+m[1] };
+    if ((m = /^field-v([12])-([a-z0-9-]+)-([012])$/.exec(key)) && known(m[2]))
+      return { type:"field", id:m[2], version:+m[1], index:+m[3] };
+    return null;
+  }
   function saveEntryOk(key, value) {
     if (typeof key !== "string" || !/^pl-[A-Za-z0-9_.:-]{1,80}$/.test(key)) return false;
-    if (typeof value !== "string" || value.length > MAX_VALUE) return false;
+    if (typeof value !== "string" || value.length > (key === "pl-threshold-v1" ? 2000000 : MAX_VALUE)) return false;
     // 顯示偏好直接存原始字串，和其餘 JSON 格式的進度分開檢查。
     if (key === "pl-demo-mode" || key === "pl-view3d-slow") return value === "0" || value === "1";
     if (key === "pl-view3d") return value === "2d" || value === "3d";
@@ -221,7 +238,7 @@
     if (m[5]) pair.focus = {zoom:Number(m[5]),x:Number(m[6])/1000,y:Number(m[7])/1000};
     return pair;
   }
-  const api = { dict, hashId, isPlain, makeStore, cleanPlan, numericDraft, questionLink, frameLink, saveEntryOk };
+  const api = { dict, hashId, isPlain, makeStore, cleanPlan, numericDraft, questionLink, frameLink, saveEntryOk, notebookKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.PhysicsLabSafe = api;
 })(typeof window !== "undefined" ? window : null);

@@ -26,9 +26,10 @@ extension LabProgress {
     mutating func validateResult(_ lab:LabSpec,in machine:Observatory?) {
         guard verified else{return}
         if let machine,
-           let brief=try? machine.enter(lab,variant:variant,rows:rows),
+           let brief=try? machine.enter(lab,variant:variant,rows:rows,restoring:self),
            let keys=brief.keys, !keys.isEmpty, keys==evidence, brief.accepts(answer),
            let result=try? machine.review(answer),result.ok {
+            boardVersion=brief.boardVersion
             return
         }
         verified=false

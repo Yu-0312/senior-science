@@ -317,6 +317,86 @@
     };
   });
 
+  kit.inquiry.revise("em-spectrum","波節還是相消？","量兩個波長，長的不超過 210 mm，也不超過短的五倍。矩形導波管有兩支探頭，一支固定，另一支可移動。能從兩支探頭的訊號分出頻道嗎？",c=>{
+    const r=pair(c.rows,(a,b)=>max(a.ys[0],b.ys[0])<=min(210,5*min(a.ys[0],b.ys[0]))+1e-8);
+    if(!r)return {need:"選兩個相差不超過五倍的波長，長的也不要超過 210 mm，兩者就能共用一張刻度紙。"};
+    r.sort((a,b)=>b.ys[0]-a.ys[0]);
+    // Each tone separately excites its highest propagating TE(m,0) mode.
+    // An ideal matched receiver projects the two same-plane readings onto
+    // one unit vector. The two frequencies never interfere with each other.
+    const M=r[0].ys[0],width=M<=3?1.9:M<=10?6.7:205;
+    const order=r.map(s=>Math.ceil(2*width/s.ys[0])-1);
+    const field=(k,n)=>sin(PI*n*order[k]/48),probe=(k,i)=>[field(k,6),field(k,12+i)];
+    const angle=j=>3*j-90,theta=j=>angle(j)*PI/180;
+    const dot=([a,b],u)=>a*cos(u)+b*sin(u);
+    const amplitude=(k,i,j)=>abs(dot(probe(k,i),theta(j)));
+    const v=c.variant;
+    const options=list(35,i=>list(60,j=>{
+      const a=amplitude(0,i,j),b=amplitude(1,i,j);
+      const reject=v===0?a:v===1?b:abs(a-b),keep=v===0?b:v===1?a:min(a,b);
+      return {a,b,reject,keep,score:reject<=.05+1e-9?keep:-1};
+    }));
+    const peak=max(...options.flat().map(o=>o.score));
+    const X=n=>24+5.25*n,mm=n=>num(width*n/48,4)+" mm";
+    const centre=[376,118],point=(u,d)=>turn(...centre,d,-u);
+    const pointer=list(60,j=>point(theta(j),85));
+    const aim=["讓藍色長波振幅不超過 0.05，金色短波儘量強。","讓金色短波振幅不超過 0.05，藍色長波儘量強。","兩頻振幅差不超過 0.05，較弱的一頻儘量強。"][v];
+    return {
+      keys:r.map(s=>s.k),
+      ask:"平移 B 針，再轉右邊的接收軸。箭頭的橫、縱分量是同一頻道在 A、B 的電場，投影長度是收到的振幅。"+aim+" 最強值容許差 0.03。",
+      hint:"每頻取 mλ < 2W 的最大整數 m，峰值為 1。接收振幅是 |A cos θ + B sin θ|。A 固定在管寬的 1/8。B 在波節只會讓一個分量歸零，哪個接收方向能讓一整支箭頭的投影消失？",
+      axes:[axis("B 針位置",35,0,i=>mm(i+12)),axis("接收軸角度",60,30,j=>pm(angle(j))+"°")],
+      draw([i,j],t){
+        const x=X(i+12),u=theta(j);
+        card(16,36,268,165);
+        for(const k of [0,1]){
+          const col=k?gold:blue,y=k?163:73,Y=d=>y-28*d;
+          W(148,k?221:17,"λ "+r[k].ys[0]+" mm     m = "+order[k],col,18);
+          L(X(0),y,X(48),y,dim,1.7,true);
+          P(curve(144,s=>[X(48*s),Y(field(k,48*s))]),col,2.8);
+          for(const [n,c] of [[6,ink],[12+i,mint]]){
+            const h=Y(field(k,n));
+            L(X(n),y,X(n),h,c,3);C(X(n),h,4.5,c,bg);
+          }
+        }
+        L(X(6),44,X(6),192,ink,1.4,true);L(x,44,x,192,mint,1.5,true);
+        L(X(12),118,X(47),118,steel,4);stops(X(12),118,X(47),118,35,6,6);
+        const label=x+(x>251?-22:22);
+        for(const [p,h,col] of [[X(6),"A",ink],[label,"B",mint]]){
+          R(p-8,108,16,20,"#10243a","none",2);W(p,118,h,col,17);
+        }
+        W(334,15,"A →    B ↑",ink,17);
+        C(...centre,85,"#101e32",steel,1.8);
+        L(295,118,457,118,dim,1.4,true);L(376,37,376,199,dim,1.4,true);
+        P(arc(...centre,85,-PI/2,PI/2,60),dim,2);
+        for(let n=0;n<=60;n+=5)L(...point(theta(n),n%15?81:76),...pointer[n],dim,1.8);
+        L(...point(u,-85),...point(u,85),mint,2.5);
+        for(const k of [0,1]){
+          const p=probe(k,i),d=55*dot(p,u),col=k?gold:blue;
+          const tip=[376+55*p[0],118-55*p[1]],z=point(u,d);
+          L(...tip,...z,col,1.6,true);A(...centre,...tip,col,3.2);
+          C(...z,4,col,bg,1);C(...point(u,t*d),2.6,col);
+        }
+        C(...centre,3,ink);
+        W(376,225,"θ = "+pm(angle(j))+"°",mint,18);
+      },
+      grips:()=>[rail(0,line(35,X(12),118,X(47),118),mint),rail(1,pointer,mint)],
+      live:([i,j])=>{
+        const {a,b}=options[i][j];
+        return "W "+width+" mm    A "+mm(6)+"    B "+mm(i+12)+"    θ "+pm(angle(j))+"°    |E₁| "+num(a,4)+"    |E₂| "+num(b,4);
+      },
+      judge([i,j]){
+        const {a,b,score}=options[i][j],ok=score>=peak-.03-1e-9;
+        const msg=ok&&v===2?"兩頻分別投影，較弱的一頻也接近最佳。不同頻道的電場不會在這裡互相抵銷。":
+          ok?"同一頻道的兩份訊號相消，即使個別探頭都不在波節，也能把它壓低。":
+          score<0&&v===2?"比較兩支箭頭在接收軸上的投影。轉軸可改變兩個長度，移 B 針會改變箭頭本身。":
+          score<0?"想壓低哪個頻道，就讓接收軸接近垂直於那支箭頭。B 在波節時，別忘了 A 仍有訊號。":
+          "投影限制已經符合。沿導波管挪動 B 針，找能把有用投影拉長的位置，再轉軸。";
+        return {ok,note:msg+"  |E₁| = "+num(a,4)+"   |E₂| = "+num(b,4)};
+      }
+    };
+  });
+
   register("photoelectric","零訊號裡的電子飛了多遠","用同一未知金屬找出相鄰兩個頻率，一次沒有檢出，下一次剛好檢出。回頭看較低的那一束，最快的電子去哪了？",c=>{
     const r=pair(c.rows,(a,b)=>abs(a.x-b.x)===1&&a.ys[0]!==b.ys[0]);
     const allowed=r&&c.zs.filter(w=>r.every(s=>Number(.414*s.x-w>.5)===s.ys[0]));
@@ -448,6 +528,76 @@
         const msg=ok?"電荷一直是整數個電子，輪流施加一強一弱的場，平均合力就能接近零。":
           e<0?"平均電力偏弱，油滴會下沉。所需電子數較少的那筆其實場比較強。":"平均電力偏強。要減少高電壓占用的時間。";
         return {ok,note:msg+"  ΔF / G = "+pm(e*100,2)+"%"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("millikan","油滴何時回到視線？","固定板距和油滴電荷。量兩筆懸浮所需的電子數，一筆最多是實際的 0.8 倍，另一筆至少是 1.25 倍。先用低電壓一秒，再換高電壓。",c=>{
+    const q=c.target;
+    const r=pair(c.rows,(a,b)=>a.x===b.x&&min(a.ys[0],b.ys[0])<=.8*q+1e-6&&max(a.ys[0],b.ys[0])>=1.25*q-1e-6);
+    if(!r)return {need:"目標電子數"+" "+q+"    n₁ ≤ "+num(.8*q)+"   n₂ ≥ "+num(1.25*q)+"   "+ "板距相同，先試最高和最低電壓。兩筆都太小就加大板距。"};
+    r.sort((a,b)=>a.z-b.z);
+    const [lo,hi]=r.map(s=>s.ys[0]),fall=n=>250*(1-q/n),rise=n=>250*(q/n-1);
+    // Allow the half-unit in the last place of each four-significant-figure
+    // reading. Both depth and return time increase with either relevant n.
+    const ulp=n=>.5*10**(Math.floor(Math.log10(n))-3);
+    const limits=[-1,1].map(sign=>{
+      const depth=fall(lo+sign*ulp(lo));
+      return [depth,1+depth/rise(hi+sign*ulp(hi))];
+    });
+    const fits=(k,x,half)=>x>=limits[0][k]-half-1e-8&&x<=limits[1][k]+half+1e-8;
+    const depth=i=>5*i,time=j=>1+j/20,D=i=>depth(i)+" µm",T=j=>num(time(j))+" s";
+    const Y=d=>36+.77*d,X=s=>143+77*s;
+    return {
+      keys:r.map(s=>s.k),
+      ask:"多餘電子數 N = "+q+"。無場每秒沉 250 µm，阻力正比於速度，忽略加速時間。低壓一秒後換高壓。上下移光標預測一秒時的深度，再把快門移到回原高的總時間。每格 5 µm、0.05 s，取最近一格。",
+      hint:"電力向上，大小是有效重量的 N/n 倍。N 是實際電子數，n 是懸浮所需。先算下沉速率 250 × (1 − N/n)，再用上升速率算回程。",
+      axes:[axis("一秒時下沉距離",44,0,D),axis("返回原高的總時間",62,0,T)],
+      draw([i,j],t){
+        const y=Y(depth(i)),x=X(time(j)),u=t*time(j);
+        const z=u<=1?u:(time(j)-u)/(time(j)-1);
+        const level=Y(0)+(y-Y(0))*z;
+        W(55,15,"N = "+q,ink,18);
+        // A cropped microscope view and a time record, not a lateral flight.
+        R(47,26,74,188,"#102c46",steel,14);
+        L(47,36,121,36,dim,2,true);
+        for(let n=0;n<=220;n+=5){
+          const h=Y(n);
+          L(47,h,n%25?52:58,h,dim,1.3);
+          if(n%50===0)W(24,h,n,ink,16);
+        }
+        W(57,225,"µm",dim,16);
+        L(59,y,132,y,gold,2.6);C(77,level,7,gold,ink,1.5);C(75,level-2,2,ink);
+        P([[102,y-8],[90,y],[102,y+8]],gold,1.5,bg,true);
+        W(177,15,r[0].z+" V",gold,17);W(338,15,r[1].z+" V",mint,17);
+        R(143,36,77,Y(220)-36,"#2f2b28",steel,1);
+        R(220,36,3.1*77,Y(220)-36,"#102941",steel,1);
+        for(const n of [50,100,150,200])L(143,Y(n),459,Y(n),steel,1.5,true);
+        for(let n=0;n<=4;n++){
+          L(X(n),36,X(n),Y(220),n===1?gold:steel,n===1?2:1.5,n!==1);
+          W(X(n),224,n+(n===4?" s":""),ink,17);
+        }
+        stops(143,Y(220),X(4.1),Y(220),82,5,-6);
+        L(143,36,459,36,dim,2);
+        L(143,36,X(220/250),Y(220),dim,2.1,true);
+        W(165,176,"0 V",dim,16);L(151,190,179,190,dim,2.1,true);
+        L(121,y,141,y,gold,1.6,true);L(186,y,220,y,gold,1.6,true);
+        L(143,36,220,y,gold,3.6);C(143,36,4,ink);
+        if(j)L(220,y,x,36,mint,3.6);
+        L(x,36,x,Y(220),mint,1.8,true);C(220,y,5,gold,bg);
+        C(X(u),level,4.5,ink,bg);
+      },
+      grips:()=>[rail(0,line(44,112,Y(0),112,Y(220)),gold),rail(1,line(62,X(1),36,X(4.1),36),mint)],
+      live:([i,j])=>"N = "+q+"     1 s → "+D(i)+"     0 µm → "+T(j),
+      judge([i,j]){
+        const down=fits(0,depth(i),2.5),end=fits(1,time(j),.025),ok=down&&end;
+        const msg=ok?"油滴先沉再升。兩段位移互相抵銷，回程卻不必也花一秒。":
+          !down&&depth(i)>=250*q/lo&&fall(lo)<250*q/lo?"低電壓也有向上的電力。先從有效重量扣掉電力，再和無場下沉速率比較。":
+          !down?"先對準一秒時的轉折點。電力向上抵消一部分有效重量，油滴會比無場時沉得慢。":
+          time(j)<=1?"換成高電壓時油滴還在下方，快門應該在切換之後才觸發。":
+          time(j)<1+fall(lo)/rise(hi)?"快門太早。上升速率取決於電力超過有效重量的部分，總時間還要算第一秒。":
+          "快門太晚。回程要走相同距離，電力超過有效重量越多，回程越短。";
+        return {ok,note:msg+"  "+D(i)+"    "+T(j)};
       }
     };
   });

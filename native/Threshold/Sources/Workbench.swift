@@ -29,6 +29,7 @@ struct LabProgress:Codable, Equatable {
     var cursor=0
     var rows=[Int]()
     var reference:Int?
+    var boardVersion:Int?
     var evidence=[Int]()
     var answer=[Int]()
     var tried:[Int]?
@@ -45,7 +46,8 @@ struct LabProgress:Codable, Equatable {
         if let ref=reference,!rows.contains(ref){reference=nil}
         reason=String(reason.prefix(220))
         if let prediction {self.prediction=String(prediction.prefix(160))}
-        if rows.isEmpty {
+        if rows.isEmpty || (boardVersion != nil && boardVersion != 1 && boardVersion != 2) {
+            boardVersion=nil
             verified=false;opened=false;reason="";evidence=[];answer=[];tried=nil;previous=nil
         }
     }
@@ -222,7 +224,7 @@ struct LabTrail:Identifiable {
         if role == .explore {run.opened=false}
         stage=0
         log=run
-        brief=try machine.enter(spec,variant:run.variant,rows:run.rows)
+        brief=try machine.enter(spec,variant:run.variant,rows:run.rows,restoring:run)
         instrument=RigMesh(try machine.scene(run.cursor,reference:run.reference,preview:role == .explore))
         try reconcile()
         if role == .teach {try demonstrate(step)}
@@ -230,6 +232,7 @@ struct LabTrail:Identifiable {
     }
 
     private func reconcile() throws {
+        log.boardVersion=brief.boardVersion
         let keys=brief.keys ?? []
         if keys != log.evidence || !brief.accepts(log.answer) {
             log.evidence=keys; log.answer=brief.start
@@ -260,7 +263,7 @@ struct LabTrail:Identifiable {
         if !teaching {onSave?(log)}
     }
     private func refresh() throws {
-        brief=try core.enter(spec,variant:log.variant,rows:log.rows)
+        brief=try core.enter(spec,variant:log.variant,rows:log.rows,restoring:log)
         try reconcile()
         try pose()
     }

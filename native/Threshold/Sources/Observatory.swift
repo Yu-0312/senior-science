@@ -43,6 +43,8 @@ struct LabBrief: Decodable {
     let next: Int?
     let keys: [Int]?
     let need, ask, hint: String?
+    let boardVersion: Int?
+    let previousTitle, previousLead: String?
     let axes: [Axis]?
     var start: [Int] { axes?.map(\.start) ?? [] }
     func accepts(_ a: [Int]) -> Bool {
@@ -176,12 +178,13 @@ final class Observatory {
         guard value.isString, let data=value.toString().data(using:.utf8) else { throw InstrumentError.invalidSession }
         return try decoder.decode(T.self,from:data)
     }
-    func enter(_ lab:LabSpec, variant:Int, rows:[Int]) throws -> LabBrief {
+    func enter(_ lab:LabSpec, variant:Int, rows:[Int], restoring draft:LabProgress? = nil) throws -> LabBrief {
         guard (0..<lab.variants).contains(variant), rows.count <= lab.count,
               rows.allSatisfy({(0..<lab.count).contains($0)}),Set(rows).count == rows.count else {
             throw InstrumentError.invalidSession
         }
-        return try call("select",[lab.id,variant,rows])
+        return try call("select",[lab.id,variant,rows,draft?.boardVersion ?? 0,
+                                   draft?.evidence ?? [],draft?.answer ?? []])
     }
     func scene(_ cursor:Int, reference:Int?, time:Double = 1, preview:Bool = false) throws -> InstrumentScene {
         try call("instrument",[cursor,reference ?? -1,time,preview])

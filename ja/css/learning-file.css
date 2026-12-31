@@ -1,0 +1,29 @@
+/* Notebook preview shared by the browser and the bundled classroom. */
+.notebook-preview {
+  box-sizing:border-box; width:min(440px, calc(100vw - 24px)); margin:auto;
+  max-width:none; max-height:calc(100dvh - 32px); padding:clamp(16px,4vw,26px);
+  background:var(--panel-solid); color:var(--text); border:1px solid var(--border);
+  border-radius:22px; font-size:15px; line-height:1.55; overflow:auto; overscroll-behavior:contain;
+}
+.notebook-preview::backdrop { background:rgba(6,16,34,.55); }
+.notebook-preview h2 { margin:0; font-size:1.38rem; text-align:start; }
+.notebook-counts { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px 14px; margin:16px 0; }
+.notebook-counts dd { margin:0; font-variant-numeric:tabular-nums; justify-self:end; color:var(--accent); font-weight:750; }
+.notebook-preview fieldset { margin:16px 0; padding:12px; border:1px solid var(--border); min-width:0; border-radius:14px; }
+.notebook-preview fieldset[hidden], .notebook-counts:empty { display:none; }
+.notebook-preview fieldset legend { font-size:.93rem; font-weight:700; padding:0 5px; }
+.notebook-preview p { margin:0 0 .5em; font-size:.9rem; }
+.notebook-preview label { display:flex; gap:10px; padding-block:8px; min-height:44px; align-items:center; cursor:pointer; }
+.notebook-preview input { flex:0 0 18px; width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.notebook-preview button { font:inherit; cursor:pointer; min-height:44px; }
+.notebook-preview button:disabled { opacity:.6; cursor:default; }
+.notebook-first { padding:0; background:none; color:var(--accent); border:none; text-decoration:underline; text-underline-offset:3px; }
+.notebook-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; }
+.notebook-actions .study-btn { flex:1 1 auto; font-weight:700; }
+.notebook-skip { border-inline-start:3px solid var(--warn); padding-inline-start:8px; }
+
+.notebook-items { max-height:30dvh; padding:0 9px; overflow:auto; border:1px solid var(--border); border-radius:10px; }
+.notebook-items label + label { border-top:1px solid var(--border-soft); }
+.notebook-items label, .notebook-preview fieldset p { overflow-wrap:anywhere; }
+.notebook-items input[type=checkbox] { border-radius:4px; }
+.notebook-preview button[hidden] { display:none; }

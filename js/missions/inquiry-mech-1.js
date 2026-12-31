@@ -742,6 +742,71 @@
     };
   });
 
+  kit.inquiry.revise("rope-over-edge","加速度不同，桌緣張力卻相近",
+    "選兩條長度不同的均勻繩，各量一次。兩繩每公尺都是 0.10 kg，分別搭在光滑桌邊。放手瞬間，加速度較大的那條，張力就較大嗎？",c=>{
+    const rows=pair(c.rows,(a,b)=>a.x<b.x);
+    if(!rows)return {need:"再換一條總長不同的繩，記錄各自的懸空長度和放手瞬間加速度。"};
+    // Each rope has 40 equal divisions, with its own length scale. Either end
+    // can be grasped. The other end must follow without stretching the rope.
+    const lip=k=>k?275:205,sign=k=>k?1:-1,Y=35;
+    function at(k,i){
+      const r=rows[k],h=r.x*(i+1)/40,a=r.ys[0]*h/r.z;
+      return {h,a,force:.10*(r.x-h)*a};
+    }
+    const paths=rows.flatMap((r,k)=>{
+      const x=lip(k),color=k?gold:mint;
+      return [rail(k,line(38,x,Y+4.5,x,Y+175.5),color),
+        rail(k,line(38,x+sign(k)*175.5,Y,x+sign(k)*4.5,Y),color)];
+    });
+    function rig(k,i,t){
+      const r=rows[k],v=at(k,i),x=lip(k),s=sign(k),col=k?gold:mint;
+      const X=u=>x+s*u,run=180*(1-v.h/r.x);
+      const left=k?x+7:x-185;
+      R(left,41,178,16,steel,dim,2);
+      R(k?x+7:x-20,57,13,161,steel,bg,2);
+      for(let q=1;q<40;q++){
+        const d=4.5*q,l=q%5?3:7;
+        L(X(d),22,X(d),22-l,dim,1.4);
+        L(X(-14),Y+d,X(-14-l),Y+d,dim,1.4);
+      }
+      P([[X(run),Y],[x,Y],[x,215-run]],col,6);
+      const offset=180*(v.h-r.z)/r.x;
+      C(X(max(-offset,0)),Y+max(offset,0),3.4,bg,ink,1.5);
+      W(X(103),82,(k?"B  ":"A  ")+r.x+" m",col,20);
+      W(X(103),116,"h = "+n(v.h,3)+" m",ink,19);
+      // Linked indicators use one scale for the two edge tensions.
+      const stop=X(158-110*v.force*t/2);
+      R(X(k?42:166),149,124,20,bg,steel,4);
+      S(X(161),159,stop,159,7,5,col);
+      L(stop,146,stop,172,ink,3);
+      for(let j=0;j<=4;j++)L(X(158-27.5*j),177,X(158-27.5*j),184,dim,1.5);
+      W(X(158),201,"0",dim,16);W(X(104),201,"T",col,18);W(X(48),201,"2 N",dim,16);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:text("每條繩都能拉動任一端。放手時 B 的加速度要比 A 多 @0 m/s²，允差 0.01 m/s²。兩邊桌緣張力相差不超過 0.10 N。",c.target),
+      hint:"各繩的加速度與垂長成正比，可用實測值換算。桌緣張力只需拉動桌面上那段。垂長增加時，加速度和桌面上的質量怎麼變？",
+      axes:rows.map((r,k)=>scale(k?"B 垂長":"A 垂長",38,9,i=>r.x*(i+1)/40," m")),
+      grips:()=>paths,
+      draw(s,t){
+        for(let k=0;k<2;k++)rig(k,s[k],t);
+      },
+      live(s){
+        const h=rows.map((r,k)=>at(k,s[k]).h);
+        return text("A 垂下 @0 m，桌上 @1 m。B 垂下 @2 m，桌上 @3 m。兩圖各按全長縮放，白圈是原桌緣記號。",h[0],n(rows[0].x-h[0],3),h[1],n(rows[1].x-h[1],3));
+      },
+      judge(s){
+        const u=at(0,s[0]),v=at(1,s[1]),delta=v.a-u.a;
+        const gap=abs(delta-c.target)<=.01+1e-10,tied=abs(u.force-v.force)<=.1+1e-10;
+        const reading=text("加速度 B 減 A 為 @0 m/s²。桌緣張力 A @1 N、B @2 N。",n(delta,4),n(u.force,4),n(v.force,4));
+        const why=!gap?"先看兩繩各垂下全長的幾分之幾。相同垂長不一定有相同加速度。":
+          !tied?"加速度差已符合。桌面上那段質量乘加速度才是張力。兩條繩都多垂一格，張力會怎麼變？":
+          "B 的加速度較大，但桌面上要拉動的質量較小。張力看兩者的乘積。";
+        return {ok:gap&&tied,note:reading+why};
+      }
+    };
+  });
+
   register("friction","找回沒有留下的擦痕",
     "量到相同的摩擦力，一次木塊不動，一次已滑動。哪一張拓印應該留下長痕？",c=>{
     const rows=pair(c.rows,(a,b)=>a.x===a.ys[0]&&b.x>b.ys[0]&&a.ys[0]===b.ys[0]);

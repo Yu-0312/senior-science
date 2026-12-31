@@ -1000,21 +1000,25 @@
     if (tone) status.classList.add(tone);
   }
 
-  function collectLearningSave() {
-    const data = {};
-    store.keys("pl-").forEach(key => { const value = store.raw(key); if (value != null) data[key] = value; });
-    return {
-      app: "senior-science",
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      totalExperiments: C.totalExperiments,
-      data
-    };
-  }
+  const knownNotebook = key => SAFE.notebookKey(key, id => typeof id === "string" && !!byId[id]);
+  const backupLimit = 20 * 1024 * 1024;
+  let readingSave = false;
 
+  function collectLearningSave() {
+    const data = SAFE.dict();
+    for (const key of store.keys()) {
+      if (!key.startsWith("pl-") && !knownNotebook(key)) continue;
+      const value = store.raw(key);
+      if (value != null) data[key] = value;
+    }
+    return { app:"senior-science", version:2, exportedAt:new Date().toISOString(), totalExperiments:C.totalExperiments, data };
+  }
   function exportLearningSave() {
     const save = collectLearningSave();
-    const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
+    const count = Object.keys(save.data).length;
+    if (!count) { showSaveStatus("這台裝置還沒有可備份的紀錄", "warn"); return; }
+    const blob = new Blob([JSON.stringify(save)], { type:"application/json" });
+    if (blob.size > backupLimit) { showSaveStatus("存檔超出還原上限，請先各自下載活動單。", "warn"); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -1022,68 +1026,40 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    // 有些瀏覽器的下載是非同步開始的，馬上撤銷網址會讓下載變成 0 位元組
+    // Some browsers begin the download asynchronously.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showSaveStatus("已匯出學習存檔", "ok");
+    showSaveStatus("已匯出學習存檔" + " · " + count, "ok");
   }
 
-  function importLearningSave(file) {
-    if (!file) return;
-    // 8 MB 以上不可能是這個網站的存檔，先擋掉避免瀏覽器卡死。
-    if (file.size > 8 * 1024 * 1024) { showSaveStatus("檔案過大，請確認是本站存檔", "warn"); return; }
-    const reader = new FileReader();
-    reader.onerror = () => showSaveStatus("讀取檔案失敗", "warn");
-    reader.onload = async () => {
-      let entries, skipped = 0;
-      try {
-        const save = JSON.parse(String(reader.result || ""));
-        if (!save || save.app !== "senior-science" || !save.data || typeof save.data !== "object") {
-          showSaveStatus("存檔格式不正確", "warn");
-          return;
+  async function importLearningSave(file) {
+    if (!file || readingSave) return;
+    if (file.size > backupLimit) { showSaveStatus("檔案過大，請確認是本站存檔", "warn"); return; }
+    const trigger = $("#home-import-save");
+    readingSave = true;
+    trigger.disabled = true;
+    try {
+      showSaveStatus("正在檢查存檔…");
+      const load = name => loadScript(versioned(name));
+      await Promise.all([load("js/learning-file.js"),ensureCss("css/learning-file.css")]);
+      await window.PhysicsNotebooks.restore(file, {
+        $, el, store, byId, load, knownNotebook, showSaveStatus, exportLearningSave,
+        refresh() {
+          viewed = readViewed();
+          setScope(store.get(SCOPE_KEY, ""));
+          applyTheme(preferredTheme());
+          refreshViewedMarks();
+          renderStudyCenter();
+          syncPlanControls(readPlan());
+          route();
         }
-        /*
-         * 先把資料驗完、整理好，再動現有進度。
-         * 逐筆檢查形狀（safe.js 的 saveEntryOk）：以前只確認「值是字串」，
-         * 一份 pl-progress 寫成 5 的存檔匯入之後，這台裝置每次開站都停在空白頁，
-         * 而且沒有任何畫面可以把它清掉。形狀不對的那幾筆略過，其餘照常匯入。
-         */
-        const all = Object.entries(save.data);
-        if (Object.hasOwn(save.data,"pl-threshold-v1") && !window.ThresholdLab) {
-          // Revalidate physical history before replacing the existing record.
-          await Promise.all(["model","room"].map(file => loadScript(versioned("js/threshold/"+file+".js")))).catch(()=>{});
-        }
-        entries = all.filter(([key, value]) => SAFE.saveEntryOk(key, value));
-        skipped = all.length - entries.length;
-        if (!entries.length) { showSaveStatus("存檔內沒有可用的學習資料", "warn"); return; }
-      } catch (e) {
-        showSaveStatus("存檔不是有效的 JSON", "warn");
-        return;
-      }
-
-      // 只更新通過驗證且確實存在於存檔的項目。舊版存檔不含的作品與被略過的資料都保留。
-      const changes = [];
-      for (const [key, value] of entries) {
-        const before = store.raw(key);
-        if (store.setRaw(key, value)) { changes.push([key, before]); continue; }
-        // 倒序還原，先騰出剛才寫入的空間，避免配額不足讓回復本身也失敗。
-        for (const [k, old] of changes.reverse()) {
-          if (old == null) store.remove(k); else store.setRaw(k, old);
-        }
-        showSaveStatus("寫入失敗，已回復原本進度", "warn");
-        return;
-      }
-
-      viewed = readViewed();
-      setScope(store.get(SCOPE_KEY, ""));
-      applyTheme(preferredTheme());
-      // 側邊目錄的完成標記與展開狀態也要一起重畫，否則畫面與存檔不一致。
-      refreshViewedMarks();
-      renderStudyCenter();
-      syncPlanControls(readPlan());
-      route();
-      showSaveStatus("已匯入 " + entries.length + " 筆學習資料" + (skipped ? "，略過 " + skipped + " 筆格式不符的資料" : ""), skipped ? "warn" : "ok");
-    };
-    reader.readAsText(file);
+      });
+    } catch (error) {
+      console.warn(error);
+      showSaveStatus("無法完成存檔檢查。請確認實驗教材已下載，再重新匯入。", "warn");
+    } finally {
+      readingSave = false;
+      trigger.disabled = false;
+    }
   }
 
   function getPlanDaysValue() {

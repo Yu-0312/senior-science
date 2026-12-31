@@ -408,6 +408,75 @@
     };
   });
 
+  kit.inquiry.revise("induction","コイルは何目盛りで止まった？","同じ長さで、電圧の符号が逆、大きさも異なるパルスを二つ測ろう。コイルは横、次に縦に動いた。各区間では等速で、磁場は右上の領域だけにある。",c=>{
+    const r=pair(c.rows,(a,b)=>a.z===b.z&&a.ys[0]*b.ys[0]<0&&abs(a.ys[0])!==abs(b.ys[0]));
+    if(!r)return {need:"時間を同じにし、磁束が増える場合と減る場合で変化の大きさも変えよう。"};
+    // In the field quadrant a large rectangular coil overlaps x by y cm.
+    // The two sides opposite the visible corner always stay outside.
+    const x0=[18,20,24][c.variant%3],y0=20,pol=c.variant<3?1:-1;
+    const flux=(x,y)=>pol*x*y/40; // mWb per turn at 0.25 T
+    const dt=r[0].z,v=r.map(s=>s.ys[0]),peak=max(...v.map(abs));
+    const change=v.map(e=>-e*dt/50);
+    const width=i=>x0+i-10,height=j=>y0+j-16;
+    const X=x=>35+5.3*x,Y=y=>212-5.3*y;
+    const stage=grid(20,32,(i,j)=>[X(width(i)),Y(height(j))]);
+    const line1=i=>flux(width(i)-x0,y0),line2=(i,j)=>flux(width(i),height(j)-y0);
+    const xy=(x,y)=>x+" × "+y+" cm";
+    const field=pol>0?"⊙ 0.25 T":"⊗ 0.25 T";
+    return {
+      keys:r.map(s=>s.k),
+      ask:"紙面に垂直な磁場は、手前向きが正。⊙ は手前、⊗ は奥。初めの重なりを "+xy(x0,y0)+" とし、コイルの右上の角を動かし、最後に重なる幅と高さを 1 cm 単位で最も近い目盛りに合わせよう。",
+      hint:"1巻きの磁束変化は −電圧 × 時間（ms）÷ 50 で、単位は mWb。40 cm² が 1 mWb に対応し、符号は磁場の向きで決まる。初めの高さで幅を求め、新しい幅で高さを求めよう。",
+      axes:[axis("重なる幅",20,10,i=>width(i)+" cm"),axis("重なる高さ",32,16,j=>height(j)+" cm")],
+      draw([i,j],t){
+        const x=width(i),y=height(j),u=X(x),w=Y(y),a=X(x0),b=Y(y0),z=2*t;
+        const px=a+(u-a)*min(1,z),py=b+(w-b)*max(0,z-1);
+        R(X(0),10,202,Y(0)-10,"#102941",steel,2);
+        R(X(0),w,u-X(0),Y(0)-w,"#224644","none",0);
+        for(let h=4;h<38;h+=6)for(let k=4;k<38;k+=6){
+          const p=X(h),q=Y(k);
+          C(p,q,6,"none","#64809a",1.2);
+          if(pol>0)C(p,q,1.6,dim);
+          else{L(p-3,q-3,p+3,q+3,dim,1.5);L(p-3,q+3,p+3,q-3,dim,1.5);}
+        }
+        L(X(0),10,X(0),Y(0),dim);L(X(0),Y(0),237,Y(0),dim);
+        stops(X(0),Y(0),X(38),Y(0),38,5,5);
+        stops(X(0),Y(0),X(0),Y(38),38,5,-5);
+        for(const n of [10,20,30]){W(X(n),228,n,ink,16);W(15,Y(n),n,ink,16);}
+        W(220,228,"cm",dim,16);
+        L(35,b,a,b,ink,2,true);L(a,b,a,212,ink,2,true);C(a,b,4,ink);
+        // Dashed opening, copper end position and moving inspection spot.
+        for(const off of [-2,2])P([[33,w+off],[u-off,w+off],[u-off,214]],gold,1.8);
+        A(a,b,u,b,blue,3.3);A(u,b,u,w,mint,3.3);C(px,py,4,ink,bg);
+        W(300,21,field,ink,18);W(409,21,"N = 50",dim,18);
+        card(252,41,215,128);
+        const Yv=d=>104-30*d/peak;
+        for(const k of [0,1]){
+          const x=265+94*k,col=k?mint:blue,level=Yv(v[k]);
+          R(x,min(level,104),94,abs(level-104),k?"#24534e":"#233e63","none",0);
+          L(x,level,x+94,level,col,3);
+          W(x+47,57,pm(v[k])+" V",col,18);
+          W(x+47,153,dt+" ms",col,17);
+        }
+        L(261,104,457,104,dim,1.6);L(359,73,359,135,dim,1.5,true);
+        C(265+94*z,Yv(v[z<1?0:1]),4,ink,bg);
+        W(358,190,xy(x0,y0)+" →",dim,17);W(358,218,xy(x,y),gold,21);
+      },
+      grips:()=>[pad(0,1,stage,gold)],
+      live:([i,j])=>field+"    "+xy(x0,y0)+" → "+xy(width(i),y0)+" → "+xy(width(i),height(j)),
+      judge([i,j]){
+        const u=line1(i),w=line2(i,j),first=abs(u-change[0])<=y0/80+1e-8;
+        const ok=first&&abs(w-change[1])<=width(i)/80+1e-8;
+        const msg=ok?"どちらの区間も目盛りの精度で一致した。次の区間で 1 cm 進むごとに通過する面積は、新しい幅で決まる。":
+          !first&&u*change[0]<=0?"まず初めの区間を見よう。電圧が正なら磁束は減る。磁場が紙面の奥向きなら、面積が増すほど磁束は負の側へ進む。":
+          !first?"最初に通過する面積が合わない。初めの高さに横の変位を掛けて磁束変化に換算し、最初のパルスと比べよう。":
+          w*change[1]<=0?"最初の区間は合った。次の電圧は逆符号だから、重なりの面積も逆の変化をするはずだよ。":
+          "曲がるときには幅が変わっている。次に通過する面積は、新しい幅に縦の変位を掛けて求めよう。";
+        return {ok,note:msg+"  ΔΦ = "+pm(u,3)+" / "+pm(w,3)+" mWb"};
+      }
+    };
+  });
+
   register("lenz","中心を越えると逆転する","N極とS極で0以外の振れを1回ずつ測る。各動作を同形の20巻きと50巻きのコイルに割り当て、同じ向きに直列接続。磁石が同じ距離にある瞬間を比べよう。",c=>{
     const r=pair(c.rows,(a,b)=>a.ys[0]&&b.ys[0]&&(a.i<3)!==(b.i<3));
     if(!r)return {need:"両極で1回ずつ、どちらも近づけるか遠ざけて磁石を動かそう。"};

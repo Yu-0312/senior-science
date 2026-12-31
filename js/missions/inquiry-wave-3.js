@@ -259,6 +259,70 @@
     };
   });
 
+// Each recorded intensity includes the original 90° analyser. Undo only
+  // that projection. Axes are unoriented lines, so angles repeat at 180°.
+  kit.inquiry.revise("polarization","等亮也能分出兩束光嗎？",
+    "找兩個不同的中間片角度，讓末片在 90° 時一樣亮又不全黑。保留兩種配置，各自換上一片可以旋轉的末片。",c=>{
+    const rows=duo(c,(a,b)=>reading(a)>0&&reading(a)===reading(b));
+    if(!rows)return {need:"要有兩筆相同的非零光強。用兩個相加剛好成直角的中間片角度比較。"};
+    const power=(r,i)=>reading(r)*(Math.cos((3*i-r.x)*deg)/Math.sin(r.x*deg))**2;
+    const gap=(i,j)=>3*Math.min(Math.abs(i-j),60-Math.abs(i-j));
+    const describe=(r,i)=>"#"+r.n+"  "+3*i+"° → "+num(power(r,i))+"%";
+    const live=([i,j])=>describe(rows[0],i)+" · "+describe(rows[1],j)+" · Δθ = "+gap(i,j)+"°";
+    const cx=[112,368],y=134,col=[gold,mint];
+    const dials=cx.map(x=>pts(59,i=>polar(x,y,94,-3*i*deg)));
+    return {
+      keys:keys(rows),
+      ask:"分別轉兩片末片，讓出射光的偏振方向垂直。兩個感測器都要讀到至少 2%，亮度差不超過 1 個百分點。",
+      hint:"虛線是中間片，實線是末片。先讓末片互相垂直，再把兩片同向轉相同格數。末片和自己的虛線越接近，這一路越亮。",
+      axes:rows.map(r=>axis("#"+r.n+" 末片角度",59,30,i=>3*i+"°")),
+      grips:()=>dials.map((path,i)=>rail(i,path,col[i])),
+      draw(a,t){
+        const angle=gap(...a);
+        for(const [k,r] of rows.entries()){
+          const x=cx[k],v=power(r,a[k]),theta=-a[k]*3*deg,color=col[k];
+          W(x,18,"#"+r.n+"  "+r.x+"° → "+3*a[k]+"°",color,19);
+          arc(x,y,94,-pi,0,steel,7,72);
+          for(let m=0;m<=60;m++){
+            const u=-3*m*deg;
+            L(...polar(x,y,m%5?89:82,u),...polar(x,y,97,u),m%5?steel:ink,m%5?1.1:2.2);
+          }
+          C(x,y,57,"#102539",dim,2);
+          for(const h of [-36,-18,0,18,36]){
+            const d=Math.sqrt(55**2-h*h),p=polar(x,y,h,theta+pi/2);
+            L(...polar(...p,-d,theta),...polar(...p,d,theta),steel,1.6);
+          }
+          // Spot area scales with irradiance, with a separate numerical readout.
+          C(x,y,53*Math.sqrt(Math.max(v,0)*t/100),color);
+          L(...polar(x,y,-55,-r.x*deg),...polar(x,y,78,-r.x*deg),ink,2.2,true);
+          L(...polar(x,y,-56,theta),...polar(x,y,94,theta),bg,6);
+          L(...polar(x,y,-56,theta),...polar(x,y,94,theta),color,3.4);
+          C(x,y,5,ink,bg,1.5);
+          W(x,216,num(v)+" %",color,20);
+        }
+        // The small common reference compares orientations, not intensities.
+        W(240,77,"Δθ",dim,17);W(240,100,angle+"°",ink,19);
+        C(240,156,27,bg,steel,2);
+        for(const [i,k] of a.entries()){
+          const u=-3*k*deg;
+          L(...polar(240,156,-24,u),...polar(240,156,24,u),col[i],i?3:5);
+        }
+        C(240,156,3,ink);
+        W(240,216,"|Δ| "+num(Math.abs(power(rows[0],a[0])-power(rows[1],a[1]))),ink,16);
+      },
+      live,
+      judge([i,j]){
+        const [p,q]=[power(rows[0],i),power(rows[1],j)];
+        const crossed=gap(i,j)===90,seen=Math.min(p,q)>=2,match=near(p,q,1);
+        return verdict(crossed&&seen&&match,live([i,j]),!crossed?
+          "沒有交成直角。偏振方向跟著末片，先看中央兩條實線。":!seen?
+          "至少一束太暗。亮度接近還不夠，試試移到暗點的另一側。":!match?
+          "方向已垂直。兩片一起挪一格。亮度差變大時，換另一邊找。":
+          "兩束都能觸發感測器，亮度相近但偏振互相垂直。再用一片分析片就能擋掉其中一束。");
+      }
+    };
+  });
+
   register("dispersion","最靠近入射面的雙色照",
     "在同一種玻璃量兩種波長。用一片寬 2 mm 的接收片，在玻璃裡找出剛好能分辨兩色的深度。",
     c=>{

@@ -63,7 +63,7 @@ const measuring=source("measure").split("  // Registration order")[0]+
   "  kit.measure={device};\n})(window.ProbeLab);";
 const inquiry=source("inquiry").split("  const key=m=>")[0]+
   excerpt("inquiry","  function example(","  function demo(")+
-  "  kit.inquiry={jobs,register,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,same,example};\n})(window.ProbeLab);";
+  "  kit.inquiry={jobs,register,revise,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,same,example};\n})(window.ProbeLab);";
 const departments=["Motion","Forces","Momentum","Work & energy","Gravity & orbits","Oscillations",
   "Fluids & heat","Waves & sound","Optics","Fields & circuits","Magnetism","Modern physics"];
 const course=K.catalog.map(([id,title,subject,unit],n)=>({id,title,unit,topic:departments[unit],number:n+1}));

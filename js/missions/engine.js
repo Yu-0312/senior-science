@@ -145,6 +145,7 @@
     s.done = raw.done === true && grade(m,s) === "won";
     return s;
   }
-  root.ProbeLab = { cases, kinds, register, two, variants, count, key, read, format, fresh, record, matches, grade, restore, compare,
-    transfer, inputs, testPlan, archive, storeKey };
+  // A lesson may already have loaded the spatial viewer before opening a backup.
+  Object.assign(root.ProbeLab ||= {}, { cases, kinds, register, two, variants, count, key, read, format, fresh, record, matches, grade, restore, compare,
+    transfer, inputs, testPlan, archive, storeKey });
 })(window);

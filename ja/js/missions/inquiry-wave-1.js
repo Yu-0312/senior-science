@@ -584,6 +584,85 @@
     };
   });
 
+// A sealed sample of this same liquid acts as ballast. Each section has
+  // volume 80 mL. Flipping changes the draft but never the equilibrating volume.
+  kit.inquiry.revise("spring-scale-buoyancy","細い部分に水面の印をつけよう",
+    "押しのけた体積とばねばかりの値を2組記録しよう。体積の差の40%だけ液体を取り、空の質量が30 gの浮きに入れて密閉する。摩擦のないガイドで浮きは鉛直に保たれる。",c=>{
+    const rows=duo(c);
+    if(!rows)return {need:"沈める体積を変えて張力をもう一度測ろう。"};
+    const [a,b]=rows,loss=(reading(a)-reading(b))/(b.x-a.x);
+    const fill=.4*Math.abs(b.x-a.x),weight=.30+fill*loss;
+    const ends=["細い方が下","太い方が下"];
+    const Y=h=>216-8*h;
+    function displaced(f,h){
+      const bottom=f?8:16;
+      return Math.min(bottom,h)*(f?10:5)+Math.max(0,h-bottom)*(f?5:10);
+    }
+    const neck=(f,h)=>f?h>8:h<16;
+    const live=([f,k])=>ends[f]+" · h = "+unit(k/2,"cm")+" · V = "+unit(displaced(f,k/2),"mL");
+    return {
+      keys:keys(rows),
+      ask:"同じ液体を "+unit(fill,"mL")+" 入れた。矢印をタップして上下を返し、1目盛り0.5 cmの水面を動かそう。つり合いの水面を1 cmあたり5 mLの細い部分に合わせる。g＝10 m/s²。",
+      hint:"張力の減少を押しのけた体積の増加で割ると、1 mLあたりの重さになる。浮きと中の液体を支える体積を求め、下から部分ごとに高さに直そう。",
+      axes:[choice("浮きの向き",ends,1),axis("底から水面まで",48,6,k=>unit(k/2,"cm"))],
+      grips:()=>[
+        handle([0],179,194,([f,k])=>[1-f,k],mint,{tap:true}),
+        rail(1,line(48,445,Y(0),445,Y(24)),gold)
+      ],
+      draw([f,k],t){
+        const h=k/2,y=Y(h),F=displaced(f,h)*loss;
+        const joint=Y(f?8:16),lower=f?49:35,upper=f?35:49,cx=307;
+        // The two scale readings, and a key for the two cross-sections.
+        for(const [j,r] of rows.entries()){
+          const v=21+30*j;
+          W(54,v,r.x+" mL",blue,18);A(97,v,117,v,dim,1.7);
+          W(159,v,r.values[0]+" N",ink,18);
+        }
+        L(13,69,205,69,steel,1.5);
+        for(const j of [0,1]){
+          const v=94+j*36,w=j?28:20;
+          R(44-w,v-10,2*w,20,steel,ink,3);
+          W(140,v,j?"10 cm² × 8 cm":"5 cm² × 16 cm",ink,17);
+        }
+        W(78,174,"30 g",ink,19);
+        W(78,204,"+ "+unit(fill,"mL"),blue,19);
+        arc(179,194,26,-1.28,1.08,mint,2.5);
+        arc(179,194,26,pi-1.28,pi+1.08,mint,2.5);
+        A(192,217,178,221,mint,2.5);A(166,171,180,167,mint,2.5);
+        // The gold mark moves in 5 mm increments on a continuous ruler.
+        L(222,12,222,228,steel,2);
+        R(237,13,132,214,"#11283e",steel,6);
+        R(238,y,130,226-y,"#1a4561","none",0);
+        L(cx,9,cx,231,dim,4);
+        P([[cx-upper,24],[cx+upper,24],[cx+upper,joint],[cx+lower,joint],
+          [cx+lower,216],[cx-lower,216],[cx-lower,joint],[cx-upper,joint]],ink,2.1,"#273c53",true);
+        L(cx-upper+7,30,cx-upper+7,joint-6,dim,2);
+        L(cx-lower+7,joint+6,cx-lower+7,210,dim,2);
+        L(cx-upper,32,cx+upper,32,steel,3);
+        L(cx-lower,208,cx+lower,208,steel,3);
+        L(cx-31,joint,cx+31,joint,dim,1.4,true);
+        for(let v=0;v<=24;v+=4)W(388,Y(v),v,ink,17);
+        scale(409,216,409,24,48,8,13,dim);
+        L(237,y,368,y,blue,3);
+        L(406,y,445,y,gold,3);
+        diamond(363,y,6,gold);
+        A(cx-10,120,cx-10,120+43*weight*t,gold,4);
+        A(cx+10,120,cx+10,120-43*F*t,mint,4);
+      },
+      live,
+      judge([f,k]){
+        const h=k/2,F=displaced(f,h)*loss,balance=near(F,weight,1e-7),thin=neck(f,h);
+        const result="F = "+unit(F,"N",3)+" · W = "+unit(weight,"N",3);
+        if(!thin&&!balance&&near(F,weight,loss*2.5)&&!!f===(weight/loss<80))
+          return verdict(false,result,"つり合う位置が太い部分に近い。上下を返し、同じ排水体積になる高さを探そう。");
+        return verdict(balance&&thin,result,!balance?
+          (F<weight?"浮力が足りない。浮きが沈むと、水面の印は浮きに沿って上がる。":"浮力が重さを超えている。水面より上に出る部分を長くしよう。"):
+          thin?"浮力と全体の重さがつり合った。細い部分は1 cmで5 mLしか押しのけないので、目盛りの間隔が広がる。":
+          "つり合っているが、太い部分では5 mLで0.5 cmしか動かない。同じ排水体積になるように上下を返そう。");
+      }
+    };
+  });
+
   register("bernoulli","側孔での出入りを止める",
     "入口速度を2通りにしてのど部のゲージ圧を測ろう。速い方の条件で円形の穴を調整し、側孔で水も空気も出入りしないようにしよう。",c=>{
     const rows=duo(c);

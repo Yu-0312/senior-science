@@ -789,7 +789,7 @@
     let revision=teacher?null:raw(storage);
     if (free && !s.rows.length && !revision && !memory.has(storage)) s=fresh(m,0);
     const feature=B.index.get(m.id);
-    const heading=board?feature[0]:m.title;
+    let heading=board?feature[0]:m.title;
     document.title=heading+" · "+info.title;
     const top=el("div","breadcrumb",root);
     link(top,"back",teacher&&board?"‹  授業用の図に戻る":"‹  測定ミッションへ",teacher&&board?"#measurements/teach":"#measurements");
@@ -798,7 +798,7 @@
     const header=el("div","heading",wrap);
     const name=el("div","",header);
     el("span","tag",name,board?m.title:labels[m.kind]);
-    el("h1","",name,heading);
+    const boardTitle=el("h1","",name,heading);
     modes(header,origin,mode,board,trail);
     if(board)wrap.classList.add("investigating");
     const intro=!free&&feature?el("div","inquiry-intro",wrap):wrap;
@@ -810,7 +810,7 @@
       }
     }
     const stations=board&&teacher?el("div","inquiry-nodes",intro):null;
-    el("p","story",intro,board?feature[1]:m.story);
+    const boardStory=el("p","story",intro,board?feature[1]:m.story);
     const prompt=el("p","mobile-goal",wrap,m.goal);
     const conflict=el("div","warning conflict",wrap);
     conflict.hidden=true; conflict.setAttribute("role","alert");
@@ -1189,7 +1189,7 @@
               (choice===old?"チャレンジの測定値を使う":"自由実験の測定値を使う")+" · "+choice.rows.length+" "+"組",()=>bring(choice),"inquiry-reuse");
           }
           if(!teacher){
-            const next=B.example(m,s.v,s.rows)?.find(k=>!s.rows.includes(k));
+            const next=B.example(m,s.v,s.rows,s)?.find(k=>!s.rows.includes(k));
             if(next!=null){
               const help=el("details","inquiry-help",side);
               el("summary","",help,"どの条件で測ればいい？");
@@ -1504,7 +1504,13 @@
       release?.();release=null;
       if(board){
         sheet.replaceChildren();
-        exercise=B.open(m,s.v,s.rows);
+        exercise=B.open(m,s.v,s.rows,s);
+        if(heading!==exercise.title){
+          heading=exercise.title;
+          boardTitle.textContent=heading;
+          document.title=heading+" · "+info.title;
+        }
+        boardStory.textContent=exercise.lead;
         B.reconcile(s,exercise.plan);
         surface.hidden=!!s.opened;sheet.hidden=!s.opened;
         work.classList.toggle("working",!!s.opened);
@@ -1534,6 +1540,8 @@
         work.classList.toggle("has-ideas",active);
         if(active&&ideasBox.parentNode!==work)work.insertBefore(ideasBox,bench);
       }
+      if(board&&s.boardVersion===1)
+        el("p","muted",side,"以前の課題です。やり直すと新版に切り替わります。残したい記録は先にダウンロードしてください。");
       if(board)boardPanel();
       else classicPanel({r,cursor,measured,ready,scenario,proof});
       if(s.opened)conclude(sheet);

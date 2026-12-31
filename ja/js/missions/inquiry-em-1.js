@@ -141,6 +141,62 @@
     };
   });
 
+  kit.inquiry.revise("iv-measurement","2個目の電池だけを逆にする","電流計は正負どちらも測れるが、ゼロ点が一定量ずれている。電圧の差が 3 V 以上の理想電池を二つ選び、同じ抵抗に1個ずつつなごう。直列につなぐと、電池の向きで読みはどう変わる？",c=>{
+    const r=pair(c.rows,(a,b)=>abs(a.x-b.x)>=3);
+    if(!r)return {need:"針が近いと目盛を合わせにくい。電圧差が3 V以上になる2点を測ろう。"};
+    const [a,b]=r,[u,v]=r.map(q=>q.ys[0]),g=(v-u)/(b.x-a.x);
+    // Two memory pointers on a centre-zero instrument. Reversing B changes
+    // only its contribution to the current, not the offset of the meter.
+    const current=i=>2*(i-60),ma=i=>pm(current(i))+" mA";
+    const spot=(mA,d)=>turn(240,217,d,(mA/120-1)*PI/2);
+    const tracks=[179,145].map(d=>list(120,i=>spot(current(i),d)));
+    return {
+      keys:r.map(q=>q.k),
+      ask:"A = "+a.x+" V，B = "+b.x+" V。A だけで流れる電流を正とする。外の青い針で同じ向きに直列につないだ読みを、内の金色の針で B だけ逆にした読みを示そう。1目盛りは 2 mA。",
+      hint:"二つの読みの差を電圧の差で割ると、1 V あたりの電流の増加がわかる。B を逆にすると B の分だけ向きが変わる。ゼロ点のずれも反転するかな？",
+      axes:[axis("同じ向きに直列にした読み",120,60,ma),axis("B だけ逆にした読み",120,60,ma)],
+      draw([i,j],t){
+        for(const d of [145,179])P(arc(240,217,d,-PI,0,90),steel,3);
+        for(let m=-120;m<=120;m+=2){
+          const col=m===0?ink:m%20===0?dim:steel;
+          L(...spot(m,m%10?158:152),...spot(m,m%10?169:176),col,m%20?1.6:2.6);
+          if(m%20===0)W(spot(m,216)[0],spot(m,204)[1],m,col===ink?gold:ink,17);
+        }
+        // Fixed marks are measured, moving marks are the pupil's predictions.
+        for(const [k,h] of [u,v].entries()){
+          W(...spot(h,111),k?"B":"A",ink,16);
+          P([spot(h-3,121),spot(h+3,121),spot(h,132)],ink,1,ink,true);
+        }
+        for(const [k,h] of [i,j].entries()){
+          const m=current(h),col=k?gold:blue;
+          L(...spot(m,k?144:163),...spot(m,k?162:180),bg,6);
+          L(...spot(m,k?144:163),...spot(m,k?162:180),col,3.8);
+          const [x,y]=tracks[k][h];C(x,y,6,col,bg,1.5);
+        }
+        for(const [k,h] of [i,j].entries()){
+          const y=151+35*k,col=k?gold:blue;
+          W(191,y,k?"A − B":"A + B",col,18);
+          W(274,y,ma(h),col,18);
+        }
+        W(240,220,"A "+pm(u)+" mA   ·   B "+pm(v)+" mA",ink,17);
+        const p=t<.5?t*2:2-2*t;
+        C(...spot(current(j)+(current(i)-current(j))*p,163),3.8,ink,bg,1);
+      },
+      grips:()=>[rail(0,tracks[0],blue),rail(1,tracks[1],gold)],
+      live:([i,j])=>"A + B   "+ma(i)+"       A − B   "+ma(j),
+      judge([i,j]){
+        const sum=current(i),dif=current(j),mid=(sum+dif)/2,span=(sum-dif)/2;
+        const ok=mid===u&&abs(span-b.x*g)<1e-8;
+        const msg=ok?"2本の針の中点は A だけの読みと一致した。針の間隔の半分は B だけで実際に流れる電流で、ゼロ点のずれは含まれない。":
+          sum===u+v||dif===u-v?"読みを足すとずれを2回数え、引くとずれが消えてしまう。電池を2個使っても電流計は一つだよ。":
+          span<=0?"同じ向きなら B も正の電流を流す。B だけ逆にしたとき、金色の針は青い針のどちら側かな？":
+          mid!==u?"B の寄与は正負が逆になる。二つの読みを平均すると、A だけの読みに戻るはずだよ。":
+          "針の中点は合っている。間隔の半分は B だけで流れる電流だね。そこにまだゼロ点のずれが含まれていないかな？";
+        return {ok,note:msg+"  ½(I₊ + I₋) = "+pm(mid)+" mA    ½(I₊ − I₋) = "+pm(span)+" mA"};
+      }
+    };
+  });
+
   register("closed-circuit-emf","パルス負荷で電圧を保つ","異なる2つの電流で端子電圧を測ろう。この6 Vの電池で各1秒の6区間に給電する。電圧が下がりすぎると再起動する。",c=>{
     const r=pair(c.rows);
     if(!r)return {need:"別の電流でも測ろう。開放時の測定も使える。"};
@@ -944,6 +1000,88 @@
         const msg=ok?"両方とも電源電圧の半分に戻った。増幅したのは比で、センサーは依然として電流を分け取る。":
           e[0]<0?"補正が足りない。使うフィードバック抵抗を大きくすると増幅率が上がる。":"増幅率が高すぎてセンサーをつなぐ前の電圧を超えた。";
         return {ok,note:msg+"  ΔU = "+pm(e[0],3)+" / "+pm(e[1],3)+" V"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("voltage-divider","抵抗一つで分圧回路を直す","センサーは外せない。入力電圧を2通りにして測ろう。可変抵抗をどちらかの 3 kΩ と直列にするか、上側か下側と並列にする。出力を入力の半分に戻し、電力消費を抑えるには？",c=>{
+    const r=pair(c.rows);
+    if(!r)return {need:"同じセンサーのまま入力電圧を変えてもう一度測ろう。"};
+    // Slope of the measured transfer curve. The sealed sample contributes
+    // an extra conductance to the bottom arm. No sample index is available.
+    const ratio=(r[1].ys[0]-r[0].ys[0])/(r[1].x-r[0].x),G=(1/ratio-2)/3;
+    const modes=["上側に直列","上側に並列","下側に並列","下側の抵抗に直列"];
+    const ports=[[104,85],[205,66],[205,163],[104,183]];
+    const resistance=i=>(i+1)/2,label=i=>resistance(i)+" kΩ";
+    const supply=max(...r.map(s=>s.x));
+    const circuits=modes.map((_,k)=>list(23,i=>{
+      const z=resistance(i);
+      const top=k===0?3+z:k===1?1/(1/3+1/z):3;
+      const low=1/(G+1/(k===3?3+z:3)+(k===2?1/z:0));
+      const gain=low/(low+top),mA=supply/(top+low);
+      return {gain,mA,balanced:abs(gain-.5)<=.002+1e-9};
+    }));
+    const least=min(...circuits.flat().filter(p=>p.balanced).map(p=>p.mA));
+    const Y=i=>194-7*i;
+    return {
+      keys:r.map(q=>q.k),
+      ask:"青いプラグを四つの差込口のどれかに移し、金色のつまみで抵抗値を選ぼう。どちらの測定でも出力を入力の 49.8～50.2% にする。条件を満たす中で電池の電流が最も小さい接続を探そう。",
+      hint:"出力の差を入力の差で割れば、元の分圧比がわかる。センサーで下側の合成抵抗が小さくなった。上側も小さくする代わりに、下側を大きくできるかな？ 下の直列端子で変わるのは 3 kΩ の枝だけだよ。",
+      axes:[choice("補償抵抗の接続",modes),axis("補償抵抗",23,8,label)],
+      draw([k,i],t){
+        const x=104,m=205,s=277;
+        for(const [y,title,end] of [[19,"Vᵢₙ",m],[115,"Vₒᵤₜ",s],[213,"0 V",s]]){
+          W(43,y,title,ink,17);
+          L(77,y,end,y,dim,2.8);post(77,y,ink,4);post(x,y,ink,3.5);post(m,y,ink,3.5);
+        }
+        for(const [a,b] of [[19,115],[115,213]]){
+          L(x,a,x,a+8,dim,2.5);S(x,a+8,x,a+40,4,7,ink);
+          W(48,a+25,"3 kΩ",ink,17);
+          L(x,a+40,x,b-48,dim,2.5);L(x,b-12,x,b,dim,2.5);
+        }
+        for(const [n,[u,v]] of ports.entries()){
+          const shunt=n===1||n===2;
+          if(shunt){
+            L(u,n===1?19:115,u,v-18,dim,2.5);
+            L(u,v+18,u,n===1?115:213,dim,2.5);
+          }
+          if(n===k){
+            R(u-23,v-17,46,34,"#193652",blue,7);
+            P([[u,v-18],[u-15,v-18],[u-15,v-13]],blue,2.4);
+            S(u-15,v-13,u-15,v+13,3,4,blue);
+            P([[u-15,v+13],[u-15,v+18],[u,v+18]],blue,2.4);
+            L(u+15,v-11,u+15,v+11,blue,2.5);
+            C(u+15,v-11+22*t,2.7,ink);
+          }else{
+            R(u-23,v-19,46,38,"none",steel,8);
+            if(!shunt)L(u,v-18,u,v+18,dim,2.6);
+          }
+          post(u,v-18,k===n?blue:dim,4);post(u,v+18,k===n?blue:dim,4);
+        }
+        L(s,115,s,139,mint,2.5);L(s,189,s,213,mint,2.5);
+        R(s-25,139,50,50,"#143338",mint,7);W(s,164,"R ?",mint,18);
+        W(282,30,"ΔV "+num(abs(r[1].x-r[0].x))+" V",ink,16);
+        W(282,62,"ΔU",dim,16);W(282,85,num(abs(r[1].ys[0]-r[0].ys[0]),4)+" V",mint,17);
+        card(330,9,139,223);
+        R(353,31,22,165,"#593d20",gold,3);
+        for(let n=0;n<=23;n++){
+          L(350,Y(n),380,Y(n),n<=i?gold:dim,2);
+          if([0,5,11,17,23].includes(n))W(432,Y(n),resistance(n),ink,16);
+        }
+        A(397,Y(i),364,Y(i),gold,3);L(397,194,397,Y(i),gold,2);
+        W(400,216,label(i),gold,18);
+      },
+      grips:()=>[rail(0,ports,blue),rail(1,line(23,397,Y(0),397,Y(23)),gold)],
+      live:([k,i])=>modes[k]+"   "+label(i)+"    |ΔU| = "+num(abs(r[1].ys[0]-r[0].ys[0]),4)+" V    |ΔV| = "+num(abs(r[1].x-r[0].x))+" V",
+      judge([k,i]){
+        const {gain,mA,balanced}=circuits[k][i],ok=balanced&&mA<=least+1e-8;
+        const msg=ok?"上下の合成抵抗がほぼ等しくなった。電圧を半分に分ける接続なら、全抵抗が大きいほど電池の電流は小さい。":
+          balanced?"電圧は半分になった。上側に並列につなぐと電池の電流が増える。下側の抵抗に直列にする方法はないかな？":
+          k===0||k===2?"この差込口では出力の割合がさらに下がる。上側の抵抗を小さくするか、下側の合成抵抗を大きくしよう。":
+          k===3&&G>=1/3-.001?"センサーだけでも多くの電流が流れる。下の枝に有限の抵抗を直列に加えても、下側全体を 3 kΩ まで上げられないよ。":
+          gain<.5?"下側にかかる電圧が低い。並列では抵抗が小さいほど多く流れ、直列では抵抗が大きいほど流れにくい。":
+          "下側にかかる電圧が高い。入力に対する二つの出力の割合を比べて、補償を弱めてみよう。";
+        return {ok,note:msg+"  U = "+r.map(s=>num(s.x*gain,3)).join(" / ")+" V    I ("+supply+" V) = "+num(mA,3)+" mA"};
       }
     };
   });

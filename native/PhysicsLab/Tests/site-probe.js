@@ -62,6 +62,10 @@
       if (v) return v;
       await sleepMs(16);
     } while (now() < end);
+    // WebKit can coalesce the 16 ms timer during a cold start. Observe
+    // the actual state once after that sleep before reporting a timeout.
+    v = read();
+    if (v) return v;
     throw Error("Timed out waiting for " + message);
   }
   const frames = async (n = 1) => {
@@ -107,7 +111,8 @@
       addEventListener("hashchange", moved, {once:true});
       try {
         location.hash = "#" + hash;
-        await wait(() => changed,"hashchange #" + hash,1800);
+        // Teacher pages may normalize the remaining query with preset values.
+        await wait(() => changed,"hashchange #" + hash,8000);
       } finally {removeEventListener("hashchange",moved);}
     }
     await wait(ready, "#" + hash, timeout);

@@ -113,7 +113,9 @@ private final class RenderingWindow: NSWindow {
         let info = try? await browser.view.evaluateJavaScript(
             #"[location.pathname.split("/").pop(), location.hash, document.title,document.body.innerText.slice(0,135)].join(' ')"#
         ) as? String
-        throw Problem.timeout(purpose + " " + (info ?? "") + " " + (browser.issue ?? ""))
+        let detail = purpose + " " + (info ?? "") + " " + (browser.issue ?? "")
+        print("Wait expired \(detail), loaded \(browser.finished), missing \(browser.missing)")
+        throw Problem.timeout(detail)
     }
 
     func load(_ page: String, ready: String = "document.body.innerText.length > 8") async throws {
@@ -165,6 +167,33 @@ final class BrowserTests: XCTestCase {
         view.goBack()
         try await host.wait("return to pendulum") { host.browser.publicURL?.fragment == "pendulum" }
         try await host.wait("forward history") { host.browser.forward }
+    }
+
+    @MainActor func testAllBundledImagesDecode() async throws {
+        let host = try MountedSite()
+        defer { host.close() }
+        try await host.load("experiments.html")
+        let files = try FileManager.default.subpathsOfDirectory(atPath: host.browser.site.root.path)
+            .filter { $0.hasSuffix(".webp") }.sorted()
+        XCTAssertGreaterThanOrEqual(files.count, 452)
+        let output = try await host.browser.view.callAsyncJavaScript("""
+            const errors = [], canvas = document.createElement("canvas");
+            canvas.width = 36; canvas.height = 18;
+            const ctx = canvas.getContext("2d");
+            for (const url of files) {
+              const img = new Image();
+              try {
+                img.src = url;
+                await img.decode();
+                if (img.naturalWidth <= 0 || img.naturalHeight <= 0) throw Error("missing size");
+                ctx.drawImage(img, 0, 0, 36, 18);
+              } catch(error) { errors.push(url + " " + error.name); }
+            }
+            return errors;
+            """, arguments: ["files": files], in: nil, contentWorld: .page)
+        let errors = try XCTUnwrap(output as? [String])
+        print("WebP decoding and drawing \(files.count) images, \(errors.count) failures")
+        XCTAssertEqual(errors, [])
     }
 
     @MainActor func testArtwork() async throws {

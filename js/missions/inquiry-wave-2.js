@@ -771,6 +771,75 @@
     };
   });
 
+// The nuisance tone is a signed, coherent sinusoid. Scope traces show
+  // one cycle per channel. The student's oscillator has a common time base.
+  kit.inquiry.revise("sound-properties","只消掉錄音裡的雜音",
+    "基頻 220 Hz。量一根高次奇諧波和一根偶諧波，再把次數各加二錄音。原有分音都從零往上起振，其中一軌混入同頻雜音。",c=>{
+    const rows=duo(c,(a,b)=>a.x>1&&b.x>1&&a.x%2!==b.x%2);
+    if(!rows)return {need:"在第二到第七次之間，各量一根奇次與偶次。振幅為零也要保留。"};
+    // A reproducible interference source made only from the measured pair.
+    // If both channels were silent a tone is still audible on the second.
+    const audible=rows.filter(r=>reading(r)>0);
+    const band=audible[0]||rows[1],other=rows.find(r=>r!==band);
+    const leak=(audible.length===2?-1:1)*(other.x+4+2*audible.length)/40;
+    const actual=r=>Math.round(reading(r)*r.x)/(r.x+2);
+    const recorded=r=>actual(r)+(r===band?leak:0);
+    const gain=i=>(i-20)/40,amp=i=>(i>20?"+":"")+num(gain(i),3);
+    const X=204,Y=118,width=252,mag=160;
+    const points=pts(7,i=>pts(40,j=>[X+2*width/(i+3),Y-mag*gain(j),i,j])).flat();
+    const live=([i,j])=>{
+      const out=rows.map(r=>num(recorded(r)+(i+3===r.x+2?gain(j):0),3));
+      return "n = "+(i+3)+" · "+unit(220*(i+3),"Hz")+" · A = "+amp(j)+" · 修補後 "+out.join(" / ");
+    };
+    return {
+      keys:keys(rows),
+      ask:"左圖 n 是高兩階的錄音，各自放大一週期。A 是先前實測，↕ 是錄音峰谷差。拖右圖第一個峰或谷，只抵消雜音。",
+      hint:"同奇偶的諧波，次數乘振幅約為同一個數。先推算高兩階的振幅。錄音取峰谷差的一半，起頭往下就取負。還要補多少？",
+      axes:[axis("補償頻率",7,7,i=>unit(220*(i+3),"Hz")),axis("起振方向與振幅",40,40,amp)],
+      grips:()=>[pad(0,1,points,gold)],
+      draw([i,j],t){
+        for(const [k,r] of rows.entries()){
+          const y=60+119*k,u=recorded(r),col=k?violet:blue;
+          R(7,y-52,160,104,"#10283d",steel,6);
+          W(35,y-35,"n="+(r.x+2),col,18);
+          W(110,y-35,"A"+"₀₁₂₃₄₅₆₇"[r.x]+"="+r.values[0],ink,17);
+          L(16,y,158,y,dim,1.3);
+          L(51,y-21,51,y+21,steel,1.5,true);
+          L(121,y-21,121,y+21,steel,1.5,true);
+          // Independent vertical zoom preserves the sign even at a near-null.
+          const phase=Math.abs(u)<1e-9?0:Math.sign(u);
+          P(pts(60,(_,x)=>[16+140*x,y-phase*17*Math.sin(tau*x)]),col,3);
+          if(t<1)C(16+140*t,y-phase*17*Math.sin(tau*t),3.5,ink);
+          W(87,y+35,"↕ "+num(Math.abs(2*u),3),ink,18);
+        }
+        R(179,26,289,184,"#10283d",steel,6);
+        for(let k=1;k<8;k++)L(X+width*k/8,35,X+width*k/8,201,steel,1.3);
+        for(const a of [-.5,-.25,.25,.5])L(X,Y-mag*a,X+width,Y-mag*a,steel,1.3);
+        L(X,35,X,201,dim,1.8);
+        A(X,Y,463,Y,dim,1.8);
+        W(192,Y-62,"+",ink,19);W(192,Y+62,"−",ink,19);
+        const u=gain(j),n=i+3;
+        const trace=x=>[X+width*x,Y-mag*u*Math.sin(n*x*pi/4)];
+        P(pts(128,(_,x)=>trace(x)),gold,3);
+        L(X+2*width/n,Y-mag*u,X+2*width/n,Y,gold,1.6,true);
+        for(let k=3;k<=10;k++)C(X+2*width/k,Y,2,ink);
+        if(t<1)C(...trace(t),4,ink);
+        W(324,14,220*n+" Hz   ·   A="+amp(j),gold,18);
+        W(205,225,"0",dim,17);W(388,225,"T₁/8 ≈ 0.57 ms",ink,17);
+      },
+      live,
+      judge([i,j]){
+        const right=i+3===band.x+2,error=leak+(right?gain(j):0),ok=right&&near(error,0,1e-7);
+        const value=live([i,j]);
+        return verdict(ok,value,ok?"兩軌都符合實測的衰減規律。雜音和補償波相消，原音的諧波仍保留。":
+          !right?"這個頻率沒有對準雜音。用基頻 220 Hz 乘上需要修補的次數。":
+          gain(j)*leak>=0?"這一軌的差異沒有縮小。過零時要朝哪一側起振？":
+          Math.abs(gain(j))>Math.abs(leak)?"抵消過頭，殘差已反相。把峰或谷拉近中線。":
+          "原來的雜音還有一部分。頻率和方向正確，再比較振幅。");
+      }
+    };
+  });
+
   register("echo-ultrasound","把盲區折出來",
     "量到一塊回波太早的板和一塊能收到的板。換成兩臂各長 18 cm 的收發頭，在原位置開始對稱張開。",c=>{
     const rows=duo(c,(a,b)=>(reading(a)<2)!==(reading(b)<2));
@@ -1169,6 +1238,101 @@
       judge([i]){
         const ok=(i===0||diff(i)<=diff(i-1)+1e-8)&&(i===64||diff(i)<=diff(i+1)+1e-8);
         return verdict(ok,"A = "+num(level(i,0),3)+" 格（聲強）"+" · B = "+num(level(i,1),3)+" 格（聲強）",ok?"兩邊總讀值最接近時，氣壓不必相同。壓力差補回兩座底盤的差別。":level(i,0)>level(i,1)?"A 總讀值較高，讓 A 的氣體有更多空間。":"B 總讀值較高，讓 B 的氣體有更多空間。");
+      }
+    };
+  });
+
+// A partition sets the volumes BEFORE mixing. The source reservoirs
+  // maintain their own pressure. Contact intensity is independent of gas.
+  kit.inquiry.revise("sound-vacuum","接回鐘罩的兩條聲路",
+    "量兩座鐘罩。把兩邊的氣體按體積取樣，等溫混合。拾音器懸空時只收氣體聲，接觸底座後會多出固體傳來的訊號。",c=>{
+    const rows=duo(c);
+    if(!rows)return {need:"量另一座鐘罩。即使氣壓為零，也請記下總讀值。"};
+    const pressure=[20,5,0,12];
+    const [a,b]=rows,pa=pressure[a.x],pb=pressure[b.x];
+    const left=reading(a)-pa,right=reading(b)-pb;
+    const contact=[left,left/2,0,right/2,right];
+    const names=["#"+a.n+" ×1","#"+a.n+" ×½","懸空","#"+b.n+" ×½","#"+b.n+" ×1"];
+    const gas=i=>(i*pa+(10-i)*pb)/10;
+    // Unknown settings of the archived test. Only the two observed
+    // intensities are shown. Accept any setup consistent with both.
+    const split=2+3*c.variant+(a.i<b.i?-1:1);
+    const jack=[1,4,3,0][(b.i+c.variant)%4];
+    const hanging=gas(split),grounded=hanging+contact[jack];
+    const sockets=[[43,155],[141,196],[240,174],[339,196],[437,155]];
+    const volume=i=>"#"+a.n+" : #"+b.n+" = "+i+" : "+(10-i);
+    const live=([i,j])=>volume(i)+" · "+names[j];
+    return {
+      keys:keys(rows),
+      ask:"拾音器懸空時 "+num(hanging)+" 格，碰到底座後 "+num(grounded)+" 格。拖隔板分配取樣體積，再把探針接到能重現差值的插座。",
+      hint:"每 1 kPa 貢獻一格。混合氣壓按兩邊體積加權平均。原總讀值扣掉氣壓就是底座貢獻，經過隔振墊只剩一半。",
+      axes:[axis("左側取樣份數",10,0,i=>i+" / 10"),choice("接觸探針",names,2)],
+      grips:()=>[rail(0,line(10,133,70,347,70),gold),rail(1,sockets,mint)],
+      draw([i,j],t){
+        const x=133+21.4*i;
+        // Source jars and two real contact paths per base. Empty sample
+        // space is retained for a vacuum; it contains no gas particles.
+        for(const [q,r] of rows.entries()){
+          const h=q?416:64,d=q?-1:1,col=q?violet:blue,p=pressure[r.x];
+          W(h,18,"#"+r.n+"  "+p+" kPa",col,17);
+          P([[h-39,104],[h-39,56],[h-32,39],[h+32,39],[h+39,56],[h+39,104]],
+            col,2,"#12283d",true);
+          for(let n=0;n<p;n++){
+            const u=h-27+13.4*(n%5),v=49+14*Math.floor(n/5);
+            C(u+1.6*Math.sin(t*tau+n),v,2.6,col);
+          }
+          L(h+39*d,70,h+69*d,70,col,5);
+          R(h-50,101,100,9,steel,dim,2);
+          W(h,126,"Σ = "+r.values[0],ink,18);
+          const bare=h-21*d,soft=h+77*d;
+          P([[h+47*d,110],[h+47*d,155],[bare,155]],dim,4);
+          L(h+47*d,155,soft,155,dim,3);
+          S(soft,155,soft,185,4,10,ink);
+          R(bare-19,163,38,6,steel,dim,2);
+          R(soft-19,184,38,7,steel,dim,2);
+          // A contact signal follows the solid branch, including when
+          // the jar above that base has no gas to carry sound.
+          if(j===(q?4:0)||j===(q?3:1)){
+            const port=j===0||j===4?bare:soft,wire=h+47*d;
+            L(wire,106,wire,155,gold,3.5);
+            L(wire,155,port,155,gold,3.5);
+            if(port===soft)S(soft,155,soft,185,4,10,gold);
+            C(wire,106+49*Math.min(1,2*t),3.6,gold);
+            if(t>.5)C(wire+(port-wire)*(2*t-1),155,3.6,gold);
+          }
+        }
+        W(240,18,volume(i),ink,17);
+        R(129,41,222,58,steel,ink,7);
+        R(133,45,x-133,50,"#215474","none",0);
+        R(x,45,347-x,50,"#483c70","none",0);
+        for(const [p,lo,hi] of [[pa,133,x],[pb,x,347]]){
+          const n=p&&hi>lo?Math.max(1,Math.round(p*(hi-lo)/214)):0;
+          for(let k=0;k<n;k++){
+            const v=(.5+(k*13)%n)/n;
+            C(lo+5+v*(hi-lo-10),52+((17*k)%36),2.8,p===pa?blue:violet);
+          }
+        }
+        scale(133,41,347,41,10,5,8,ink);
+        L(x,40,x,100,gold,5);
+        L(240,101,240,117,dim,4);
+        C(240,129,12,steel,ink,2);
+        const [u,v]=sockets[j];
+        P([[240,130],[240,143],[u,v-12],[u,v]],mint,3.5);
+        for(const [k,[sx,sy]] of sockets.entries()){
+          C(sx,sy,11,bg,k===j?mint:dim,2);
+          C(sx,sy,4,k===j?mint:steel);
+          W(sx,sy+(k===0||k===4?33:28),names[k],k===j?mint:ink,17);
+        }
+      },
+      live,
+      judge([i,j]){
+        const p=gas(i),total=p+contact[j],air=near(p,hanging,1e-8),solid=near(total,grounded,1e-8);
+        const value="懸空 "+num(p)+" · 接觸 "+num(total);
+        return verdict(air&&solid,value,!air?(p>hanging?
+          "懸空讀值過高。多取一些低壓側的體積，換底座無法降低氣壓。":
+          "懸空讀值過低。多取一些高壓側的體積。"):!solid?
+          "氣路正確。接觸前後的差只來自底座，檢查探針位置與隔振墊。":
+          "兩筆記錄都吻合。抽氣會減少氣路傳聲，卻無法截斷固體的振動。");
       }
     };
   });

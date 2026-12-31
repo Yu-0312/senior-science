@@ -337,6 +337,85 @@
     };
   });
 
+  kit.inquiry.revise("energy-forms","2 灯の明かりと 2 杯の冷却水",
+    "入力電力量を固定し、光が 720 J 以上、熱が 250 J 以下の灯と、熱が上限を超える灯を測ります。次は電力一定の電源に交互につなぎます。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.x===b.x&&a.ys[0]>=720&&a.ys[1]<=250&&b.ys[1]>250);
+    if(!rows)return {need:"光が 720 J 以上、熱が 250 J 以下の灯を測り、入力を変えず効率を下げて過熱する例も測ります。"};
+    const [a]=rows,dialRadius=82,arm=arc(60,240,110,dialRadius,-198,18);
+    const Y=g=>214-2*g;
+    // The switch completes one revolution at constant speed. A conducts
+    // until the movable stop, B for the remainder. The two cups are isolated.
+    function split([i,j]){
+      const duty=20+i,water=10+2*j;
+      return rows.map((r,k)=>{
+        const p=k?100-duty:duty,m=k?100-water:water;
+        return {p,m,input:r.x*p/100,light:r.ys[0]*p/100,heat:r.ys[1]*p/100};
+      });
+    }
+    function lamp(k,{m,p,input,light,heat},t){
+      const x=k?360:120,u=k?434:46,sign=k?1:-1,color=k?gold:mint;
+      const f=clamp(k?1-(1-t)*100/p:t*100/p,0,1);
+      const y=Y(m);
+      R(u-22,12,44,204,bg,dim,6);
+      R(u-19,y,38,214-y,blue,"none",1);
+      L(u-19,y,u+19,y,ink,3);
+      for(let g=10;g<=90;g+=10)L(u+19*sign,Y(g),u+(g===50?6:12)*sign,Y(g),g<m?bg:dim,1.5);
+      W(x,26,(k?"B  ":"A  ")+rows[k].z+"%",color,18);
+      L(x-sign*14,110,240+sign*dialRadius,110,steel,5);
+      for(let z=0;z<=8;z++){
+        const angle=deg(135+z*33.75),r=20+light*f/70;
+        L(x+cos(angle)*19,84+sin(angle)*19,x+cos(angle)*r,84+sin(angle)*r,color,2.2);
+      }
+      C(x,84,16,light*f>0?color:steel,ink,1.4);
+      R(x-10,99,20,17,steel,ink,3);
+      L(x-9,107,x+9,107,dim,2);
+      const bend=x+sign*31;
+      P([[x,116],[x,125],[bend,125],[bend,203],[u+sign*13,203],[u+sign*13,210],[u-sign*13,210]],red,3);
+      if(f>0)C(bend,125+78*f,3.4,ink);
+      W(x,149,input+" J",ink,18);
+      W(x,182,m+" g",blue,18);
+      // The thermometer uses one common scale. Water mass alone sets the
+      // drag positions. A warm cup cannot change the allocation by itself.
+      const sx=u-sign*29;
+      L(sx,193,sx,30,steel,5);
+      L(sx,193,sx,193-16*heat*f/(4.2*m),red,3);
+      C(sx,193,4.8,red);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:text("接点を回して @0 J を A、B の順に配分し、水面を動かして 100 g の水を分けます。光エネルギーの差は 10 J 以内、水温の上昇幅の差は 0.05°C 以内です。",a.x),
+      hint:"各灯の光と熱の測定値に通電時間の割合を掛けます。熱はすべて各灯の水に伝わり、1 g を 1°C 温めるには 4.2 J が必要です。水は時間と熱のどちらに合わせますか。",
+      axes:[scale("A の通電時間の割合",60,30,i=>20+i,"%"),scale("A の水量",40,20,j=>10+2*j," g")],
+      grips:()=>[rail(0,arm,gold),rail(1,line(40,46,Y(10),46,Y(90)),blue),rail(1,line(40,434,Y(90),434,Y(10)),blue)],
+      draw(s,t){
+        const [i]=s,port=arm[i],p=20+i,results=split(s);
+        for(let k=0;k<2;k++)lamp(k,results[k],t);
+        const ring=arc(100,240,110,dialRadius,-270,90);
+        P(ring,steel,10);P(ring.slice(0,p+1),mint,5);P(ring.slice(p),gold,5);
+        ticks(arm,1,5,7,ink);
+        L(240,110,...port,gold,4);C(240,110,8,steel,ink);
+        // The inner sweep shows elapsed time, distinct from the gold stop.
+        const q=round(100*t);
+        if(q>0)P(arc(q,240,110,53,-270,-270+3.6*q),ink,2);
+        W(240,141,"A "+p+"%",mint,18);
+        W(240,215,a.x+" J",ink,20);
+      },
+      live(s){
+        const [u,v]=split(s);
+        return text("A は時間の @0%、電気 @1 J、水 @2 g。B は @3%、@4 J、@5 g です。",u.p,u.input,u.m,v.p,v.input,v.m);
+      },
+      judge(s){
+        const [u,v]=split(s),light=u.light-v.light,dT=(u.heat/u.m-v.heat/v.m)/4.2;
+        const lit=abs(light)<=10+1e-10,cool=abs(dT)<=.05+1e-10;
+        const reading=text("光は A が @0 J、B が @1 J。水温の上昇幅の差は @2°C。",n(u.light),n(v.light),n(abs(dT),5));
+        const why=!lit?text("@0 の光が多くなりました。同じ時間だけつなぐと、より多くの電気エネルギーを光に変えるのはどちらですか。",light>0?"A":"B"):
+          !cool?text("光は近いのに @0 の水温の方が大きく上がりました。水 1 g あたりの吸収熱量を比べます。",dT>0?"A":"B"):
+            "同じ光を得るのに、効率の高い A は電力を使う時間が短く、放出する熱も少なくなります。温度上昇をそろえるには熱に応じて水を分けます。";
+        return {ok:lit&&cool,note:reading+why};
+      }
+    };
+  });
+
   register("simple-machine-efficiency","二台で何 kg の水を残せる？",
     "3 m 上げられる場合と届かない場合の隣り合う損失率を測ります。二台を上下に置き、各 500 J ずつ使います。",c=>{
     const rows=pair(c.rows,(a,b)=>a.i+1===b.i&&a.ys[0]>=3&&b.ys[0]<3);
@@ -496,6 +575,81 @@
         return {ok,note:text(ok?"境界では元の軌道が @0 N を供給できます。頂上近くは内側の押さえが外へ押します。":
           N<0?"境界で内向きの力は @0 N 必要です。負なら元の軌道では支えられず押さえを延ばします。":
           "境界で元の軌道が @0 N 押せます。一目盛り短くしても接触を保てるか確認します。",n(N,3))};
+      }
+    };
+  });
+
+  kit.inquiry.revise("loop-track","2 回の走行に一つの円弧",
+    "頂上で必要な垂直抗力が負の A と、ゼロ以上の B を測ります。滑らかな円弧に交換し、元の各高さから静かに放して、頂上だけを調べます。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<0&&b.ys[0]>=0);
+    if(!rows)return {need:"出発高を変えて、頂上で必要な垂直抗力が負の記録と、ゼロ以上の記録を取ります。"};
+    const [a,b]=rows,weight=n((b.ys[0]-a.ys[0])*.4/(2*(b.x-a.x)),6);
+    const unit=170,X=138,height=i=>(14+i)/40,radius=j=>(3+j)/40,Y=h=>211-unit*h;
+    // The replacement is a short circular arc, not a full loop. Its two
+    // shoulders drop 0.4 R from the apex and are each 0.8 R off the axis.
+    const angle=Math.atan2(.8,.6)*180/PI;
+    const slider=line(28,25,Y(height(0)),25,Y(height(28)));
+    // An extending horizontal sleeve keeps the grip clear of small arcs
+    // and gives each radius stop enough travel on a phone.
+    const edge=(i,j)=>[X+12+1.1*unit*radius(j),Y(height(i))+.4*unit*radius(j)];
+    function forces([i,j]){
+      const H=height(i),R=radius(j);
+      return rows.map(r=>r.x<=H?null:n(weight*(2*(r.x-H)/R-1),9));
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"左の支柱で頂上の高さ H、右端で半径 R を変えます。頂上で A の垂直抗力は 0〜0.25 N、B は自身に働く重力との差が 0.25 N 以内になるようにします。",
+      hint:"元の半径は 0.4 m です。垂直抗力の差は半径に反比例します。頂上の高さを変えると両方の運動エネルギーが変わります。頂上では重力と垂直抗力の和が向心力です。",
+      axes:[scale("頂上の高さ H",28,0,height," m"),scale("曲率半径 R",31,31,radius," m")],
+      grips:([i])=>[rail(0,slider,mint),rail(1,seq(31,j=>edge(i,j)),gold)],
+      draw(s,t){
+        const [i,j]=s,y=Y(height(i)),r=unit*radius(j),f=forces(s);
+        const path=arc(48,X,y+r,r,-90-angle,-90+angle);
+        const track=seq(31,k=>edge(i,k));
+        P(slider,steel,7);ticks(slider,1,4,6);
+        L(25,y,X,y,mint,2.4);
+        L(X,y,X,211,dim,1.5,true);
+        L(20,211,287,211,steel,2);
+        P(track,steel,5);ticks(track,1,4,5);
+        P(path,steel,9);P(path,ink,2.2);
+        L(...path.at(-1),...edge(i,j),gold,4);
+        W(77,229,"H "+height(i)+" m",mint,17);
+        W(223,229,"R "+radius(j)+" m",gold,17);
+        // At the crest, positive normal force points down. The common
+        // scale contracts for large loads, keeping both arrows in view.
+        R(322,9,150,222,bg,steel,8);
+        const scale=62/max(weight,...f.map(v=>abs(v||0)));
+        for(const k of [0,1]){
+          const x=360+73*k,color=k?gold:mint;
+          W(x,29,k?"B":"A",color,18);
+          W(x,52,rows[k].x+" m",ink,16);
+          L(x-27,131,x+27,131,dim,1.5);
+          if(f[k]===null){
+            L(x-10,121,x+10,141,red,3);L(x-10,141,x+10,121,red,3);
+          }else{
+            const u=f[k]*scale*t;
+            if(u)A(x,131,x,131+u,color,3);
+            C(x,131,2.8,ink);
+            W(x+18,117,f[k]===0?"0":f[k]<0?"−":"+",color,17);
+          }
+        }
+        L(329,131+weight*scale,465,131+weight*scale,ink,1.4,true);
+        W(397,214,"− ↑     N     ↓ +",dim,17);
+      },
+      live(s){
+        const [i,j]=s;
+        return text("頂上の高さ @0 m、半径 @1 m。右は頂上で必要な垂直抗力を同じ縮尺で比較した図です。下向きが正、破線は重力、× は正の速さで通過できないことを示します。",height(i),radius(j));
+      },
+      judge(s){
+        const [u,v]=forces(s);
+        if(u===null)return {ok:false,note:"頂上が A の出発点以上の高さです。途中をガイドで支えても、頂上で前進する速さは残りますか。"};
+        const first=u>=0&&u<=.25,last=abs(v-weight)<=.25+1e-9;
+        const reading=text("頂上で必要な垂直抗力は A が @0 N、B が @1 N。重力は @2 N。",n(u,4),n(v,4),weight);
+        const why=u<0?"負なら上向きの力が必要ですが、レールが押せるのは下向きだけです。A の運動エネルギーと円弧の曲がり方を考えます。":
+          first&&last?"A はほぼ重力だけで曲がり、B にはレールからさらに重力と同じくらいの力が必要です。確認したのは頂上だけです。":
+          abs(v-u-weight)>.5?"二つの値の差が合いません。円弧全体を上下すると、この差は変わりますか。":
+          "高さを変えると両方の垂直抗力が一緒に増減します。半径を変えると二つの値の差も変わります。";
+        return {ok:first&&last,note:reading+why};
       }
     };
   });

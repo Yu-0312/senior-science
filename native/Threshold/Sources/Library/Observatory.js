@@ -648,6 +648,14 @@ var window={ProbeLab:{}};
     if(jobs.has(id)||!kit.cases.has(id)||!title||!lead||typeof make!=="function")throw Error("inquiry "+id);
     jobs.set(id,{title,lead,make});
   }
+  // Revised investigations keep their own physics and grades. A pupil who
+  // previously recorded an answer must be able to inspect it, including a
+  // failed attempt. The next fresh run always uses the current problem.
+  function revise(id,title,lead,make){
+    const previous=jobs.get(id);
+    if(!previous||previous.previous||!title||!lead||typeof make!=="function")throw Error("revision "+id);
+    jobs.set(id,{title,lead,make,previous});
+  }
   function axis(name,last,start=0,label=String){
     if(!name||!Number.isSafeInteger(last)||last<1||!Number.isInteger(start)||start<0||start>last||typeof label!=="function")
       throw RangeError("axis "+name);
@@ -664,8 +672,9 @@ var window={ProbeLab:{}};
   function handle(indices,x,y,change,color=mint,{tap=false,radius=24,name="",mark=true}={}){
     return {type:"handle",indices,x,y,change,color,tap,radius,name,mark};
   }
-  function open(m,v,keys){
-    const job=jobs.get(m.id);
+  function open(m,v,keys,state){
+    const current=jobs.get(m.id);
+    const job=state?.boardVersion===1&&current?.previous?current.previous:current;
     if(!job||!Number.isInteger(v)||v<0||v>=kit.variants(m)||!Array.isArray(keys)||
         keys.length>kit.count(m)||new Set(keys).size!==keys.length||
         keys.some(k=>!Number.isInteger(k)||k<0||k>=kit.count(m)))return null;
@@ -679,6 +688,7 @@ var window={ProbeLab:{}};
         return {n:index+1,k,i:d.i,j:twin?d.j:0,x:d.x,z:twin?d.z:null,values:d.values,ys:d.values.map(Number)};
       })};
     const plan=job.make(c);
+    if(current.previous&&plan)plan.boardVersion=job===current?2:1;
     if(!plan?.need){
       if(!Array.isArray(plan?.keys)||new Set(plan.keys).size<2||!plan.keys.every(k=>keys.includes(k))||
           !Array.isArray(plan.axes)||plan.axes.length<1||plan.axes.length>6||!plan.ask||!plan.hint||
@@ -724,18 +734,18 @@ var window={ProbeLab:{}};
     return valid(plan,result)?result:a;
   }
   const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((k,i)=>b[i]===k);
-  function example(m,v,rows=[]){
+  function example(m,v,rows=[],state){
     const keys=Array.from({length:kit.count(m)},(_,i)=>i).filter(i=>!rows.includes(i));
-    let all=rows.slice(),p=open(m,v,all).plan;
+    let all=rows.slice(),p=open(m,v,all,state).plan;
     for(const k of keys){
       if(!p.need)break;
-      all.push(k);p=open(m,v,all).plan;
+      all.push(k);p=open(m,v,all,state).plan;
     }
     if(p.need)return null;
     const keep=all.filter(k=>rows.includes(k)||p.keys.includes(k));
-    return open(m,v,keep).plan.need?all:keep;
+    return open(m,v,keep,state).plan.need?all:keep;
   }
-  kit.inquiry={jobs,register,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,same,example};
+  kit.inquiry={jobs,register,revise,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,same,example};
 })(window.ProbeLab);
 
 /* Machined components shared by the mechanics measuring benches.
@@ -2421,6 +2431,71 @@ var window={ProbeLab:{}};
     };
   });
 
+  kit.inquiry.revise("rope-over-edge","Unequal accelerations, similar tensions",
+    "Test two uniform ropes of different lengths. Each has a mass of 0.10 kg per meter. Does greater acceleration at release mean more tension at a smooth table edge?",c=>{
+    const rows=pair(c.rows,(a,b)=>a.x<b.x);
+    if(!rows)return {need:"Choose another rope of a different total length. Record the overhang and initial acceleration for each."};
+    // Each rope has 40 equal divisions, with its own length scale. Either end
+    // can be grasped. The other end must follow without stretching the rope.
+    const lip=k=>k?275:205,sign=k=>k?1:-1,Y=35;
+    function at(k,i){
+      const r=rows[k],h=r.x*(i+1)/40,a=r.ys[0]*h/r.z;
+      return {h,a,force:.10*(r.x-h)*a};
+    }
+    const paths=rows.flatMap((r,k)=>{
+      const x=lip(k),color=k?gold:mint;
+      return [rail(k,line(38,x,Y+4.5,x,Y+175.5),color),
+        rail(k,line(38,x+sign(k)*175.5,Y,x+sign(k)*4.5,Y),color)];
+    });
+    function rig(k,i,t){
+      const r=rows[k],v=at(k,i),x=lip(k),s=sign(k),col=k?gold:mint;
+      const X=u=>x+s*u,run=180*(1-v.h/r.x);
+      const left=k?x+7:x-185;
+      R(left,41,178,16,steel,dim,2);
+      R(k?x+7:x-20,57,13,161,steel,bg,2);
+      for(let q=1;q<40;q++){
+        const d=4.5*q,l=q%5?3:7;
+        L(X(d),22,X(d),22-l,dim,1.4);
+        L(X(-14),Y+d,X(-14-l),Y+d,dim,1.4);
+      }
+      P([[X(run),Y],[x,Y],[x,215-run]],col,6);
+      const offset=180*(v.h-r.z)/r.x;
+      C(X(max(-offset,0)),Y+max(offset,0),3.4,bg,ink,1.5);
+      W(X(103),82,(k?"B  ":"A  ")+r.x+" m",col,20);
+      W(X(103),116,"h = "+n(v.h,3)+" m",ink,19);
+      // Linked indicators use one scale for the two edge tensions.
+      const stop=X(158-110*v.force*t/2);
+      R(X(k?42:166),149,124,20,bg,steel,4);
+      S(X(161),159,stop,159,7,5,col);
+      L(stop,146,stop,172,ink,3);
+      for(let j=0;j<=4;j++)L(X(158-27.5*j),177,X(158-27.5*j),184,dim,1.5);
+      W(X(158),201,"0",dim,16);W(X(104),201,"T",col,18);W(X(48),201,"2 N",dim,16);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:text("Drag either end of each rope. At release, B must accelerate @0 m/s² more than A, within 0.01 m/s². Keep the edge tensions within 0.10 N of each other.",c.target),
+      hint:"Scale each measured acceleration with the length hanging over the edge. The tension pulls the portion on the table. How do that mass and the acceleration change as more rope hangs down?",
+      axes:rows.map((r,k)=>scale(k?"B overhang":"A overhang",38,9,i=>r.x*(i+1)/40," m")),
+      grips:()=>paths,
+      draw(s,t){
+        for(let k=0;k<2;k++)rig(k,s[k],t);
+      },
+      live(s){
+        const h=rows.map((r,k)=>at(k,s[k]).h);
+        return text("A has @0 m hanging and @1 m on the table. B has @2 m hanging and @3 m on the table. Each sketch scales to its own rope. White rings mark the original edge positions.",h[0],n(rows[0].x-h[0],3),h[1],n(rows[1].x-h[1],3));
+      },
+      judge(s){
+        const u=at(0,s[0]),v=at(1,s[1]),delta=v.a-u.a;
+        const gap=abs(delta-c.target)<=.01+1e-10,tied=abs(u.force-v.force)<=.1+1e-10;
+        const reading=text("B minus A is @0 m/s². Edge tensions are @1 N for A and @2 N for B. ",n(delta,4),n(u.force,4),n(v.force,4));
+        const why=!gap?"Compare the fractions hanging over the edge. Equal overhangs in meters can give different accelerations.":
+          !tied?"The acceleration gap fits. Tension is mass on the table times acceleration. What if both ropes hang one more division over the edge?":
+          "B accelerates more, but has less mass on the table. Their product sets the tension.";
+        return {ok:gap&&tied,note:reading+why};
+      }
+    };
+  });
+
   register("friction","Recover the missing streak",
     "Measure equal friction forces in two runs, one stationary and one sliding. Which sheet should show a long streak?",c=>{
     const rows=pair(c.rows,(a,b)=>a.x===a.ys[0]&&b.x>b.ys[0]&&a.ys[0]===b.ys[0]);
@@ -4032,6 +4107,89 @@ var window={ProbeLab:{}};
     };
   });
 
+  kit.inquiry.revise("truss-bridge","One strip, two truss heights",
+    "Each model truss is 2 m tall with a 1200 N load at midspan. Find a span with no more than 1800 N of compression in its central top chord and another over the limit.",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<=1800&&b.ys[0]>1800);
+    if(!rows)return {need:"Change the span. Record one top chord force at or below 1800 N and one above it."};
+    // One setting gauge per bridge, not the total length of its members.
+    // Use decimetres throughout. With unchanged load and span Fh is fixed.
+    const moment=rows.map(r=>20*r.ys[0]);
+    const lengths=([i,j])=>[4+j,28+i-(4+j)];
+    const safe=(k,d)=>1800*d>=moment[k];
+    const wheel=arc(26,66,183,43,-206,26),X=d=>126+6*d;
+    const cut=line(18,X(4),153,X(22),153);
+    const wide=380/(rows[0].x+rows[1].x);
+    function bridge(k,h,t){
+      const width=wide*rows[k].x,x0=k?454-width:26,x1=x0+width,x=x0+width/2;
+      const y=110-h*1.3,color=k?gold:mint;
+      W(x,15,(k?"B  ":"A  ")+rows[k].x+" m",color,19);
+      for(const u of [x0,x1]){
+        P([[u-9,123],[u,110],[u+9,123]],dim,1.4,steel,true);
+        L(u-11,125,u+11,125,dim,2);
+      }
+      const bays=width>175?6:4;
+      for(let j=0;j<=bays;j++){
+        const u=x0+j*width/bays;
+        L(u,110,u,y,dim,1.8);
+        if(j<bays)L(u,j%2?y:110,u+width/bays,j%2?110:y,dim,1.9);
+      }
+      L(x0,110,x1,110,steel,5);L(x0,y,x1,y,color,4);
+      L(x0-8,84,x1+8,84,ink,1.2,true);
+      L(x0,110,x0,y,color,3.5);
+      C(x0,110,3.4,ink);C(x1,110,3.4,ink);
+      A(x,30,x,y-3,ink,2.8);
+      // The opposed arrowheads denote compression, not an extra applied load.
+      const s=min(36,width*.37);
+      for(const dir of [-1,1])A(x+dir*s,y,x+dir*(13-9*t),y,ink,2.5);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"Turn the feed wheel and drag the blade to cut height gauges A and B. Each division is 0.1 m. Use the shortest total strip that holds both central top chords to 1800 N or less.",
+      hint:"At fixed span and load, top chord force times truss height stays constant. Use each reading at 2 m. Moving the blade lengthens one gauge at the expense of the other.",
+      axes:[scale("Strip length",26,7,i=>(28+i)/10," m"),scale("Blade from left end",18,11,j=>(4+j)/10," m")],
+      grips:()=>[rail(0,wheel,ink),rail(1,cut,mint)],
+      draw(a,t){
+        const [i,j]=a,[u,v]=lengths(a),seam=X(u),end=X(u+v);
+        bridge(0,u,t);bridge(1,v,t);
+        R(126,175,324,23,bg,steel,4);
+        R(126,175,seam-126,23,mint);R(seam,175,end-seam,23,gold);
+        for(let k=0;k<=54;k++){
+          const x=X(k);
+          L(x,198,x,198-(k%10?k%5?5:10:16),x<end?bg:dim,k%5?1:1.8);
+        }
+        L(end,171,end,202,ink,2.3);
+        P(cut,steel,6);ticks(cut,1,5,5);
+        P([[seam-9,159],[seam+9,159],[seam,176]],ink,1.8,steel,true);
+        L(seam,175,seam,201,bg,3);
+        W(186,221,"A  "+u/10+" m",mint,20);
+        W(358,221,"B  "+v/10+" m",gold,20);
+        L(76,186,126,186,steel,7);
+        C(66,183,27,bg,steel,5);
+        dial(wheel,66,183,i,5,ink);
+        W(66,221,(u+v)/10+" m",ink,19);
+      },
+      live(a){
+        const [u,v]=lengths(a);
+        return text("Total length @0 m. A spans @1 m and rises @2 m. B spans @3 m and rises @4 m. Dashes mark the original height of 2 m.",(u+v)/10,rows[0].x,u/10,rows[1].x,v/10);
+      },
+      judge(a){
+        const d=lengths(a),pass=d.map((h,k)=>safe(k,h)),spare=d.map((h,k)=>safe(k,h-1));
+        const ok=pass.every(Boolean)&&!spare.some(Boolean);
+        const forces=text("Top chord compression is @0 N on A and @1 N on B. ",n(moment[0]/d[0],1),n(moment[1]/d[1],1));
+        let why;
+        if(ok)why="Shortening either gauge one division overloads that top chord. This checks only the central top chord. It cannot establish the safety of the whole bridge.";
+        else if(pass.every(Boolean))why="Both meet the limit. Imagine lowering each by 0.1 m. Which still has room to spare?";
+        else if(!pass.some(Boolean))why="Both trusses are overloaded. Moving the blade can transfer height but cannot raise both.";
+        else{
+          const k=pass[0]?1:0;
+          why=text(spare[1-k]?"@0 is overloaded. The other gauge can lose a division. Which way could you shift some material?":
+            "@0 is overloaded. The other truss cannot lose another division. Is the total length enough?",k?"B":"A");
+        }
+        return {ok,note:forces+why};
+      }
+    };
+  });
+
   register("incline-friction-coefficient","Slip or stay?",
     "Find an angle where the block holds and one where it slips. Do your readings narrow the range of possible friction coefficients to just one pair of materials?",c=>{
     const value=r=>tan(deg(r.x));
@@ -4432,6 +4590,72 @@ var window={ProbeLab:{}};
       judge([i]){
         const ok=abs(delta(i)-gap)<=best+1e-8;
         return {ok,note:text(ok?"The burns add @0 and @1 km/s. The lighter craft can gain more speed from less fuel on the second burn.":"The burns add @0 and @1 km/s. Subtract the first gain from the second. Compare with the difference between your tests.",n(gain(i),3),n(b.ys[0]-gain(i),3))};
+      }
+    };
+  });
+
+  kit.inquiry.revise("rocket-equation","Side by side in one second",
+    "Two probes start at rest, each with a mass of 100 kg. Find a test burn A that gains less than 2.5 km/s and a burn B that meets or beats it. B will now save fuel to brake.",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<2.5&&b.ys[0]>=2.5);
+    if(!rows)return {need:"Test two fuel fractions. Record one speed gain below 2.5 km/s and another at or above it."};
+    const [a,b]=rows,dry=100-b.x;
+    const X=i=>430-7*i,Y=j=>207-4*j;
+    // In the frame moving with A, splitting B's original burn costs the
+    // withheld increment once during flight, and twice after the reversal.
+    function run([i,j]){
+      const back=2000*Math.log((dry+j/2)/dry);
+      const gain=(b.ys[0]-a.ys[0])*1000-back;
+      return {gain,position:gain-50*i,velocity:gain-back};
+    }
+    function ship(x,y,color){
+      P([[x-14,y-5],[x-5,y-12],[x+10,y-8],[x+21,y],[x+10,y+8],[x-5,y+12],[x-14,y+5]],color,2,steel,true);
+      L(x-15,y-6,x-15,y+6,ink,3);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"Both launch together. A uses all its fuel. Drag B to its start and move the divider to save fuel for a braking burn 1 s later. Treat both burns as instant. Finish within 25 m along the flight path and 50 m/s of A.",
+      hint:"Before braking, B carries its dry mass plus the reserve. Braking costs 2 km/s times the natural log of the mass ratio before and after braking. B also gains that much less at launch.",
+      axes:[scale("B starts behind by",40,0,i=>50*i," m"),scale("Braking reserve",44,0,j=>j/2," kg")],
+      grips:()=>[rail(0,line(40,X(0),76,X(40),76),gold),rail(1,line(44,53,Y(0),53,Y(44)),blue)],
+      draw(s,t){
+        const [i,j]=s,{gain,velocity}=run(s);
+        W(53,14,j/2+" kg",blue,18);
+        R(25,29,56,180,bg,dim,6);
+        R(28,Y(j),50,207-Y(j),blue,"none",1);
+        for(let k=0;k<=44;k++)L(25,Y(k),k%4?31:38,Y(k),k<j?bg:dim,k%4?1:1.7);
+        L(20,Y(j),86,Y(j),ink,3.5);
+        L(53,210,53,216,steel,5);
+        P([[46,216],[60,216],[67,229],[39,229]],dim,2,steel,true);
+        W(267,25,"A   "+a.ys[0]+" km/s",mint,18);
+        L(430,11,430,99,dim,1.4,true);ship(430,25,mint);
+        L(X(0),76,X(40),76,steel,4);
+        for(let k=0;k<=40;k++)L(X(k),65,X(k),k%5?60:54,dim,1.4);
+        ship(X(i),76,gold);
+        W(286,110,"B   "+(-50*i)+" m",gold,19);
+        // Relative flight lane, 40 px per km. At cutoff, draw the new
+        // velocity, without advancing the position by an extra time step.
+        R(105,130,362,105,bg,steel,8);
+        const start=290-2*i,x=start+gain*t*.04;
+        W(290,148,"A",mint,18);W(414,148,n(t,2)+" s",dim,17);
+        L(290,161,290,207,mint,1.5,true);
+        L(128,185,449,185,steel,2);
+        for(let k=-3;k<=3;k++)L(290+40*k,179,290+40*k,191,dim,1.4);
+        L(start,185,x,185,gold,3);
+        const v=t>=1?velocity:gain;
+        if(abs(v)>=1)A(x,185,x+Math.sign(v)*min(27,8+abs(v)/30),185,ink,2.4);
+        C(x,185,6,gold,ink,1.4);
+        W(172,217,"−3 km",dim,17);W(290,217,"0",mint,17);W(410,217,"+3 km",dim,17);
+      },
+      live([i,j]){
+        return text("B starts @0 m behind and burns @1 kg at launch. Mass before braking is @2 kg, dry mass @3 kg. The lower view follows A. The arrow shows the direction of B's relative velocity.",50*i,b.x-j/2,dry+j/2,dry);
+      },
+      judge(s){
+        const {position,velocity}=run(s),near=abs(position)<=25,matched=abs(velocity)<=50;
+        const reading=text("After braking, B minus A is @0 m in position and @1 m/s in velocity. ",n(position,2),n(velocity,2));
+        const why=!matched?"The starting point changes only position. How does a bigger braking reserve affect the launch and final speeds?":
+          !near?"The final speeds nearly match. What gap must B close relative to A in the second before braking?":
+            "Coasting closes the gap. Braking then narrows the speed difference. This is formation training only. Docking would require a much closer match.";
+        return {ok:near&&matched,note:reading+why};
       }
     };
   });
@@ -5737,6 +5961,85 @@ var window={ProbeLab:{}};
     };
   });
 
+  kit.inquiry.revise("energy-forms","Two lamps, two cooling baths",
+    "At one input energy, measure a lamp that gives at least 720 J of light and no more than 250 J of heat, and a lamp that overheats. They will take turns on a constant-power supply.",c=>{
+    const rows=pair(c.rows,(a,b)=>a.x===b.x&&a.ys[0]>=720&&a.ys[1]<=250&&b.ys[1]>250);
+    if(!rows)return {need:"Find at least 720 J of light with at most 250 J of heat. Keep the input fixed and lower efficiency until the lamp overheats."};
+    const [a]=rows,dialRadius=82,arm=arc(60,240,110,dialRadius,-198,18);
+    const Y=g=>214-2*g;
+    // The switch completes one revolution at constant speed. A conducts
+    // until the movable stop, B for the remainder. The two cups are isolated.
+    function split([i,j]){
+      const duty=20+i,water=10+2*j;
+      return rows.map((r,k)=>{
+        const p=k?100-duty:duty,m=k?100-water:water;
+        return {p,m,input:r.x*p/100,light:r.ys[0]*p/100,heat:r.ys[1]*p/100};
+      });
+    }
+    function lamp(k,{m,p,input,light,heat},t){
+      const x=k?360:120,u=k?434:46,sign=k?1:-1,color=k?gold:mint;
+      const f=clamp(k?1-(1-t)*100/p:t*100/p,0,1);
+      const y=Y(m);
+      R(u-22,12,44,204,bg,dim,6);
+      R(u-19,y,38,214-y,blue,"none",1);
+      L(u-19,y,u+19,y,ink,3);
+      for(let g=10;g<=90;g+=10)L(u+19*sign,Y(g),u+(g===50?6:12)*sign,Y(g),g<m?bg:dim,1.5);
+      W(x,26,(k?"B  ":"A  ")+rows[k].z+"%",color,18);
+      L(x-sign*14,110,240+sign*dialRadius,110,steel,5);
+      for(let z=0;z<=8;z++){
+        const angle=deg(135+z*33.75),r=20+light*f/70;
+        L(x+cos(angle)*19,84+sin(angle)*19,x+cos(angle)*r,84+sin(angle)*r,color,2.2);
+      }
+      C(x,84,16,light*f>0?color:steel,ink,1.4);
+      R(x-10,99,20,17,steel,ink,3);
+      L(x-9,107,x+9,107,dim,2);
+      const bend=x+sign*31;
+      P([[x,116],[x,125],[bend,125],[bend,203],[u+sign*13,203],[u+sign*13,210],[u-sign*13,210]],red,3);
+      if(f>0)C(bend,125+78*f,3.4,ink);
+      W(x,149,input+" J",ink,18);
+      W(x,182,m+" g",blue,18);
+      // The thermometer uses one common scale. Water mass alone sets the
+      // drag positions. A warm cup cannot change the allocation by itself.
+      const sx=u-sign*29;
+      L(sx,193,sx,30,steel,5);
+      L(sx,193,sx,193-16*heat*f/(4.2*m),red,3);
+      C(sx,193,4.8,red);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:text("Turn the contact to split @0 J between A and B in that order. Drag either water level to share 100 g of water. Match the light outputs within 10 J and the two temperature rises within 0.05°C.",a.x),
+      hint:"Scale each lamp's measured light and heat by its share of time. All its heat goes to its own water. Raising 1 g by 1°C takes 4.2 J. Should the water split follow time or heat?",
+      axes:[scale("A's share of time",60,30,i=>20+i,"%"),scale("Water for A",40,20,j=>10+2*j," g")],
+      grips:()=>[rail(0,arm,gold),rail(1,line(40,46,Y(10),46,Y(90)),blue),rail(1,line(40,434,Y(90),434,Y(10)),blue)],
+      draw(s,t){
+        const [i]=s,port=arm[i],p=20+i,results=split(s);
+        for(let k=0;k<2;k++)lamp(k,results[k],t);
+        const ring=arc(100,240,110,dialRadius,-270,90);
+        P(ring,steel,10);P(ring.slice(0,p+1),mint,5);P(ring.slice(p),gold,5);
+        ticks(arm,1,5,7,ink);
+        L(240,110,...port,gold,4);C(240,110,8,steel,ink);
+        // The inner sweep shows elapsed time, distinct from the gold stop.
+        const q=round(100*t);
+        if(q>0)P(arc(q,240,110,53,-270,-270+3.6*q),ink,2);
+        W(240,141,"A "+p+"%",mint,18);
+        W(240,215,a.x+" J",ink,20);
+      },
+      live(s){
+        const [u,v]=split(s);
+        return text("A gets @0% of the time, @1 J of electrical energy and @2 g of water. B gets @3%, @4 J and @5 g.",u.p,u.input,u.m,v.p,v.input,v.m);
+      },
+      judge(s){
+        const [u,v]=split(s),light=u.light-v.light,dT=(u.heat/u.m-v.heat/v.m)/4.2;
+        const lit=abs(light)<=10+1e-10,cool=abs(dT)<=.05+1e-10;
+        const reading=text("A emits @0 J of light and B emits @1 J. The temperature rises differ by @2°C. ",n(u.light),n(v.light),n(abs(dT),5));
+        const why=!lit?text("@0 gives more light. Which lamp turns more of its input into light over the same interval?",light>0?"A":"B"):
+          !cool?text("The light outputs are close, but the water at @0 warms more. Compare the heat absorbed per gram.",dT>0?"A":"B"):
+            "For similar light output, the more efficient A uses less energy and gives off less heat. Splitting water in proportion to heat matches the temperature rises.";
+        return {ok:lit&&cool,note:reading+why};
+      }
+    };
+  });
+
   register("simple-machine-efficiency","Two winches, how much water?",
     "Find adjacent loss rates where a winch goes from lifting 3 m to falling short. Connect the two winches in stages, with 500 J of input for each lift.",c=>{
     const rows=pair(c.rows,(a,b)=>a.i+1===b.i&&a.ys[0]>=3&&b.ys[0]<3);
@@ -5896,6 +6199,81 @@ var window={ProbeLab:{}};
         return {ok,note:text(ok?"The original track can supply @0 N at the edge. Nearer the top the inner rail takes over and pushes outward.":
           N<0?"The edge needs @0 N of inward force. A negative value means the original track cannot supply it. Extend the rail.":
           "The original track can push with @0 N at the edge. Move one step closer to the top and check contact again.",n(N,3))};
+      }
+    };
+  });
+
+  kit.inquiry.revise("loop-track","One curved top for two runs",
+    "Record run A with a negative required normal force at the top and B with zero or more. Fit an adjustable smooth arc. Release from rest at each original height and check only the top.",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<0&&b.ys[0]>=0);
+    if(!rows)return {need:"Change the release height. Get one negative required normal force at the top and another that is zero or positive."};
+    const [a,b]=rows,weight=n((b.ys[0]-a.ys[0])*.4/(2*(b.x-a.x)),6);
+    const unit=170,X=138,height=i=>(14+i)/40,radius=j=>(3+j)/40,Y=h=>211-unit*h;
+    // The replacement is a short circular arc, not a full loop. Its two
+    // shoulders drop 0.4 R from the apex and are each 0.8 R off the axis.
+    const angle=Math.atan2(.8,.6)*180/PI;
+    const slider=line(28,25,Y(height(0)),25,Y(height(28)));
+    // An extending horizontal sleeve keeps the grip clear of small arcs
+    // and gives each radius stop enough travel on a phone.
+    const edge=(i,j)=>[X+12+1.1*unit*radius(j),Y(height(i))+.4*unit*radius(j)];
+    function forces([i,j]){
+      const H=height(i),R=radius(j);
+      return rows.map(r=>r.x<=H?null:n(weight*(2*(r.x-H)/R-1),9));
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"Drag the left support to set height H and the right end to set radius R. At the top, A should just stay in contact with a normal force of 0 to 0.25 N. B's normal force should match its weight within 0.25 N.",
+      hint:"The original radius was 0.4 m. The difference in normal forces scales inversely with radius. Height affects both kinetic energies. At the top, gravity and the normal force together provide centripetal force.",
+      axes:[scale("Height H",28,0,height," m"),scale("Radius R",31,31,radius," m")],
+      grips:([i])=>[rail(0,slider,mint),rail(1,seq(31,j=>edge(i,j)),gold)],
+      draw(s,t){
+        const [i,j]=s,y=Y(height(i)),r=unit*radius(j),f=forces(s);
+        const path=arc(48,X,y+r,r,-90-angle,-90+angle);
+        const track=seq(31,k=>edge(i,k));
+        P(slider,steel,7);ticks(slider,1,4,6);
+        L(25,y,X,y,mint,2.4);
+        L(X,y,X,211,dim,1.5,true);
+        L(20,211,287,211,steel,2);
+        P(track,steel,5);ticks(track,1,4,5);
+        P(path,steel,9);P(path,ink,2.2);
+        L(...path.at(-1),...edge(i,j),gold,4);
+        W(77,229,"H "+height(i)+" m",mint,17);
+        W(223,229,"R "+radius(j)+" m",gold,17);
+        // At the crest, positive normal force points down. The common
+        // scale contracts for large loads, keeping both arrows in view.
+        R(322,9,150,222,bg,steel,8);
+        const scale=62/max(weight,...f.map(v=>abs(v||0)));
+        for(const k of [0,1]){
+          const x=360+73*k,color=k?gold:mint;
+          W(x,29,k?"B":"A",color,18);
+          W(x,52,rows[k].x+" m",ink,16);
+          L(x-27,131,x+27,131,dim,1.5);
+          if(f[k]===null){
+            L(x-10,121,x+10,141,red,3);L(x-10,141,x+10,121,red,3);
+          }else{
+            const u=f[k]*scale*t;
+            if(u)A(x,131,x,131+u,color,3);
+            C(x,131,2.8,ink);
+            W(x+18,117,f[k]===0?"0":f[k]<0?"−":"+",color,17);
+          }
+        }
+        L(329,131+weight*scale,465,131+weight*scale,ink,1.4,true);
+        W(397,214,"− ↑     N     ↓ +",dim,17);
+      },
+      live(s){
+        const [i,j]=s;
+        return text("Height @0 m, radius @1 m. The arrows compare the required top normal forces at the same scale. Down is positive. Dashes mark the weight. A cross means no passage with positive speed.",height(i),radius(j));
+      },
+      judge(s){
+        const [u,v]=forces(s);
+        if(u===null)return {ok:false,note:"The top is at or above A's release height. Even with a guide all the way, could A still have forward speed at the top?"};
+        const first=u>=0&&u<=.25,last=abs(v-weight)<=.25+1e-9;
+        const reading=text("Required normal forces at the top are @0 N for A and @1 N for B. Weight is @2 N. ",n(u,4),n(v,4),weight);
+        const why=u<0?"A negative value calls for an upward push. The rail can push only down. Consider A's kinetic energy and the curvature of the arc.":
+          first&&last?"Gravity turns A almost on its own. B needs the rail to supply about another weight's worth of force. This checks only the top.":
+          abs(v-u-weight)>.5?"The gap between the readings is off. Would lifting the whole arc change that gap?":
+          "Both normal forces rise or fall together as you move the top. Changing the radius also changes the gap.";
+        return {ok:first&&last,note:reading+why};
       }
     };
   });
@@ -8331,6 +8709,85 @@ var window={ProbeLab:{}};
       judge([i]){
         const F=10*h(i)*loss,ok=near(F,1.2,.015);
         return verdict(ok,"F = "+unit(F,"N",3),ok?"The displaced liquid weighs exactly 1.2 N. The buoy balances at this mark.":F<1.2?"Too little buoyancy. The buoy will sink farther and the waterline will rise.":"Too much liquid displaced. The buoy will rise.");
+      }
+    };
+  });
+
+// A sealed sample of this same liquid acts as ballast. Each section has
+  // volume 80 mL. Flipping changes the draft but never the equilibrating volume.
+  kit.inquiry.revise("spring-scale-buoyancy","Mark the float’s narrow stem",
+    "Measure displacement and tension twice. Seal 40% of the volume difference inside a 30 g float. A frictionless guide keeps it upright.",c=>{
+    const rows=duo(c);
+    if(!rows)return {need:"Change the submerged volume and measure the tension again."};
+    const [a,b]=rows,loss=(reading(a)-reading(b))/(b.x-a.x);
+    const fill=.4*Math.abs(b.x-a.x),weight=.30+fill*loss;
+    const ends=["Narrow end down","Wide end down"];
+    const Y=h=>216-8*h;
+    function displaced(f,h){
+      const bottom=f?8:16;
+      return Math.min(bottom,h)*(f?10:5)+Math.max(0,h-bottom)*(f?5:10);
+    }
+    const neck=(f,h)=>f?h>8:h<16;
+    const live=([f,k])=>ends[f]+" · h = "+unit(k/2,"cm")+" · V = "+unit(displaced(f,k/2),"mL");
+    return {
+      keys:keys(rows),
+      ask:"The float holds "+unit(fill,"mL")+" of the same liquid. Tap the arrows to flip it. Drag the waterline in 0.5 cm steps. Balance it on the stem that displaces 5 mL per cm. Use g = 10 m/s².",
+      hint:"Divide the drop in tension by the extra volume displaced to get the weight of 1 mL. Find the volume that supports the shell and its contents. Work up from the bottom one section at a time.",
+      axes:[choice("Orientation",ends,1),axis("Draft from base",48,6,k=>unit(k/2,"cm"))],
+      grips:()=>[
+        handle([0],179,194,([f,k])=>[1-f,k],mint,{tap:true}),
+        rail(1,line(48,445,Y(0),445,Y(24)),gold)
+      ],
+      draw([f,k],t){
+        const h=k/2,y=Y(h),F=displaced(f,h)*loss;
+        const joint=Y(f?8:16),lower=f?49:35,upper=f?35:49,cx=307;
+        // The two scale readings, and a key for the two cross-sections.
+        for(const [j,r] of rows.entries()){
+          const v=21+30*j;
+          W(54,v,r.x+" mL",blue,18);A(97,v,117,v,dim,1.7);
+          W(159,v,r.values[0]+" N",ink,18);
+        }
+        L(13,69,205,69,steel,1.5);
+        for(const j of [0,1]){
+          const v=94+j*36,w=j?28:20;
+          R(44-w,v-10,2*w,20,steel,ink,3);
+          W(140,v,j?"10 cm² × 8 cm":"5 cm² × 16 cm",ink,17);
+        }
+        W(78,174,"30 g",ink,19);
+        W(78,204,"+ "+unit(fill,"mL"),blue,19);
+        arc(179,194,26,-1.28,1.08,mint,2.5);
+        arc(179,194,26,pi-1.28,pi+1.08,mint,2.5);
+        A(192,217,178,221,mint,2.5);A(166,171,180,167,mint,2.5);
+        // The gold mark moves in 5 mm increments on a continuous ruler.
+        L(222,12,222,228,steel,2);
+        R(237,13,132,214,"#11283e",steel,6);
+        R(238,y,130,226-y,"#1a4561","none",0);
+        L(cx,9,cx,231,dim,4);
+        P([[cx-upper,24],[cx+upper,24],[cx+upper,joint],[cx+lower,joint],
+          [cx+lower,216],[cx-lower,216],[cx-lower,joint],[cx-upper,joint]],ink,2.1,"#273c53",true);
+        L(cx-upper+7,30,cx-upper+7,joint-6,dim,2);
+        L(cx-lower+7,joint+6,cx-lower+7,210,dim,2);
+        L(cx-upper,32,cx+upper,32,steel,3);
+        L(cx-lower,208,cx+lower,208,steel,3);
+        L(cx-31,joint,cx+31,joint,dim,1.4,true);
+        for(let v=0;v<=24;v+=4)W(388,Y(v),v,ink,17);
+        scale(409,216,409,24,48,8,13,dim);
+        L(237,y,368,y,blue,3);
+        L(406,y,445,y,gold,3);
+        diamond(363,y,6,gold);
+        A(cx-10,120,cx-10,120+43*weight*t,gold,4);
+        A(cx+10,120,cx+10,120-43*F*t,mint,4);
+      },
+      live,
+      judge([f,k]){
+        const h=k/2,F=displaced(f,h)*loss,balance=near(F,weight,1e-7),thin=neck(f,h);
+        const result="F = "+unit(F,"N",3)+" · W = "+unit(weight,"N",3);
+        if(!thin&&!balance&&near(F,weight,loss*2.5)&&!!f===(weight/loss<80))
+          return verdict(false,result,"The balance point is near the wide section. Flip the float and find a new height for the same displacement.");
+        return verdict(balance&&thin,result,!balance?
+          (F<weight?"Buoyancy is too weak. As the float sinks, the waterline moves up the stem.":"Buoyancy exceeds the weight. Leave more of the float above water."):
+          thin?"Buoyancy supports both the shell and its contents. A narrow stem displaces only 5 mL per cm, so its marks are farther apart.":
+          "The forces balance. On the wide end, 5 mL moves the waterline only 0.5 cm. Flip the float and keep the same displacement.");
       }
     };
   });
@@ -10969,6 +11426,75 @@ var window={ProbeLab:{}};
     };
   });
 
+// The nuisance tone is a signed, coherent sinusoid. Scope traces show
+  // one cycle per channel. The student's oscillator has a common time base.
+  kit.inquiry.revise("sound-properties","Cancel only the added tone",
+    "The fundamental is 220 Hz. Measure one higher odd harmonic and one even harmonic. Record two orders above each. The original waves start upward from zero. One track has an added tone at its own frequency.",c=>{
+    const rows=duo(c,(a,b)=>a.x>1&&b.x>1&&a.x%2!==b.x%2);
+    if(!rows)return {need:"Measure an odd and an even harmonic from 2 through 7. Keep any zero reading."};
+    // A reproducible interference source made only from the measured pair.
+    // If both channels were silent a tone is still audible on the second.
+    const audible=rows.filter(r=>reading(r)>0);
+    const band=audible[0]||rows[1],other=rows.find(r=>r!==band);
+    const leak=(audible.length===2?-1:1)*(other.x+4+2*audible.length)/40;
+    const actual=r=>Math.round(reading(r)*r.x)/(r.x+2);
+    const recorded=r=>actual(r)+(r===band?leak:0);
+    const gain=i=>(i-20)/40,amp=i=>(i>20?"+":"")+num(gain(i),3);
+    const X=204,Y=118,width=252,mag=160;
+    const points=pts(7,i=>pts(40,j=>[X+2*width/(i+3),Y-mag*gain(j),i,j])).flat();
+    const live=([i,j])=>{
+      const out=rows.map(r=>num(recorded(r)+(i+3===r.x+2?gain(j):0),3));
+      return "n = "+(i+3)+" · "+unit(220*(i+3),"Hz")+" · A = "+amp(j)+" · Repaired "+out.join(" / ");
+    };
+    return {
+      keys:keys(rows),
+      ask:"Each left trace shows one cycle two orders higher. A is the earlier reading. ↕ is the recorded peak-to-peak span. Drag the first crest or trough on the right to cancel just the interference.",
+      hint:"Order times amplitude is nearly constant within each odd or even family. Predict the amplitude two orders higher. Halve the recorded span and use a negative sign if it starts downward. What must you add?",
+      axes:[axis("Tone frequency",7,7,i=>unit(220*(i+3),"Hz")),axis("Signed amplitude",40,40,amp)],
+      grips:()=>[pad(0,1,points,gold)],
+      draw([i,j],t){
+        for(const [k,r] of rows.entries()){
+          const y=60+119*k,u=recorded(r),col=k?violet:blue;
+          R(7,y-52,160,104,"#10283d",steel,6);
+          W(35,y-35,"n="+(r.x+2),col,18);
+          W(110,y-35,"A"+"₀₁₂₃₄₅₆₇"[r.x]+"="+r.values[0],ink,17);
+          L(16,y,158,y,dim,1.3);
+          L(51,y-21,51,y+21,steel,1.5,true);
+          L(121,y-21,121,y+21,steel,1.5,true);
+          // Independent vertical zoom preserves the sign even at a near-null.
+          const phase=Math.abs(u)<1e-9?0:Math.sign(u);
+          P(pts(60,(_,x)=>[16+140*x,y-phase*17*Math.sin(tau*x)]),col,3);
+          if(t<1)C(16+140*t,y-phase*17*Math.sin(tau*t),3.5,ink);
+          W(87,y+35,"↕ "+num(Math.abs(2*u),3),ink,18);
+        }
+        R(179,26,289,184,"#10283d",steel,6);
+        for(let k=1;k<8;k++)L(X+width*k/8,35,X+width*k/8,201,steel,1.3);
+        for(const a of [-.5,-.25,.25,.5])L(X,Y-mag*a,X+width,Y-mag*a,steel,1.3);
+        L(X,35,X,201,dim,1.8);
+        A(X,Y,463,Y,dim,1.8);
+        W(192,Y-62,"+",ink,19);W(192,Y+62,"−",ink,19);
+        const u=gain(j),n=i+3;
+        const trace=x=>[X+width*x,Y-mag*u*Math.sin(n*x*pi/4)];
+        P(pts(128,(_,x)=>trace(x)),gold,3);
+        L(X+2*width/n,Y-mag*u,X+2*width/n,Y,gold,1.6,true);
+        for(let k=3;k<=10;k++)C(X+2*width/k,Y,2,ink);
+        if(t<1)C(...trace(t),4,ink);
+        W(324,14,220*n+" Hz   ·   A="+amp(j),gold,18);
+        W(205,225,"0",dim,17);W(388,225,"T₁/8 ≈ 0.57 ms",ink,17);
+      },
+      live,
+      judge([i,j]){
+        const right=i+3===band.x+2,error=leak+(right?gain(j):0),ok=right&&near(error,0,1e-7);
+        const value=live([i,j]);
+        return verdict(ok,value,ok?"Both tracks fit the measured decay pattern. The added tone and the correction cancel, preserving the original harmonics.":
+          !right?"This frequency misses the interference. Multiply its harmonic order by 220 Hz.":
+          gain(j)*leak>=0?"The mismatch did not shrink. Which way should the correction leave zero?":
+          Math.abs(gain(j))>Math.abs(leak)?"The residual has flipped phase. Move the crest or trough closer to the center line.":
+          "Some interference remains. You have the right frequency and direction. Compare amplitudes.");
+      }
+    };
+  });
+
   register("echo-ultrasound","Open the arms past the blind zone",
     "Find one reflector with an echo that arrives too early and one with a detectable echo. Fit two 18 cm arms at the same spot. Open them symmetrically.",c=>{
     const rows=duo(c,(a,b)=>(reading(a)<2)!==(reading(b)<2));
@@ -11367,6 +11893,101 @@ var window={ProbeLab:{}};
       judge([i]){
         const ok=(i===0||diff(i)<=diff(i-1)+1e-8)&&(i===64||diff(i)<=diff(i+1)+1e-8);
         return verdict(ok,"A = "+num(level(i,0),3)+" units"+" · B = "+num(level(i,1),3)+" units",ok?"The closest total readings can have different pressures. The pressure difference offsets the difference between the bases.":level(i,0)>level(i,1)?"A reads higher. Give the gas in A more room.":"B reads higher. Give the gas in B more room.");
+      }
+    };
+  });
+
+// A partition sets the volumes BEFORE mixing. The source reservoirs
+  // maintain their own pressure. Contact intensity is independent of gas.
+  kit.inquiry.revise("sound-vacuum","Trace two paths through a bell jar",
+    "Measure two bell jars. Take a volume from each and mix at constant temperature. A suspended pickup receives only airborne sound. Contact with a base adds its vibration.",c=>{
+    const rows=duo(c);
+    if(!rows)return {need:"Measure a second jar. Record the total even at zero pressure."};
+    const pressure=[20,5,0,12];
+    const [a,b]=rows,pa=pressure[a.x],pb=pressure[b.x];
+    const left=reading(a)-pa,right=reading(b)-pb;
+    const contact=[left,left/2,0,right/2,right];
+    const names=["#"+a.n+" ×1","#"+a.n+" ×½","Free","#"+b.n+" ×½","#"+b.n+" ×1"];
+    const gas=i=>(i*pa+(10-i)*pb)/10;
+    // Unknown settings of the archived test. Only the two observed
+    // intensities are shown. Accept any setup consistent with both.
+    const split=2+3*c.variant+(a.i<b.i?-1:1);
+    const jack=[1,4,3,0][(b.i+c.variant)%4];
+    const hanging=gas(split),grounded=hanging+contact[jack];
+    const sockets=[[43,155],[141,196],[240,174],[339,196],[437,155]];
+    const volume=i=>"#"+a.n+" : #"+b.n+" = "+i+" : "+(10-i);
+    const live=([i,j])=>volume(i)+" · "+names[j];
+    return {
+      keys:keys(rows),
+      ask:"The pickup read "+num(hanging)+" units suspended and "+num(grounded)+" units on contact. Drag the divider to set the sample volumes. Connect the probe to the socket that reproduces the difference.",
+      hint:"Each kPa contributes one unit. Average the pressures by volume. Subtract the air reading from each original total to find the base signal. A pad halves that signal.",
+      axes:[axis("Left sample",10,0,i=>i+" / 10"),choice("Contact probe",names,2)],
+      grips:()=>[rail(0,line(10,133,70,347,70),gold),rail(1,sockets,mint)],
+      draw([i,j],t){
+        const x=133+21.4*i;
+        // Source jars and two real contact paths per base. Empty sample
+        // space is retained for a vacuum; it contains no gas particles.
+        for(const [q,r] of rows.entries()){
+          const h=q?416:64,d=q?-1:1,col=q?violet:blue,p=pressure[r.x];
+          W(h,18,"#"+r.n+"  "+p+" kPa",col,17);
+          P([[h-39,104],[h-39,56],[h-32,39],[h+32,39],[h+39,56],[h+39,104]],
+            col,2,"#12283d",true);
+          for(let n=0;n<p;n++){
+            const u=h-27+13.4*(n%5),v=49+14*Math.floor(n/5);
+            C(u+1.6*Math.sin(t*tau+n),v,2.6,col);
+          }
+          L(h+39*d,70,h+69*d,70,col,5);
+          R(h-50,101,100,9,steel,dim,2);
+          W(h,126,"Σ = "+r.values[0],ink,18);
+          const bare=h-21*d,soft=h+77*d;
+          P([[h+47*d,110],[h+47*d,155],[bare,155]],dim,4);
+          L(h+47*d,155,soft,155,dim,3);
+          S(soft,155,soft,185,4,10,ink);
+          R(bare-19,163,38,6,steel,dim,2);
+          R(soft-19,184,38,7,steel,dim,2);
+          // A contact signal follows the solid branch, including when
+          // the jar above that base has no gas to carry sound.
+          if(j===(q?4:0)||j===(q?3:1)){
+            const port=j===0||j===4?bare:soft,wire=h+47*d;
+            L(wire,106,wire,155,gold,3.5);
+            L(wire,155,port,155,gold,3.5);
+            if(port===soft)S(soft,155,soft,185,4,10,gold);
+            C(wire,106+49*Math.min(1,2*t),3.6,gold);
+            if(t>.5)C(wire+(port-wire)*(2*t-1),155,3.6,gold);
+          }
+        }
+        W(240,18,volume(i),ink,17);
+        R(129,41,222,58,steel,ink,7);
+        R(133,45,x-133,50,"#215474","none",0);
+        R(x,45,347-x,50,"#483c70","none",0);
+        for(const [p,lo,hi] of [[pa,133,x],[pb,x,347]]){
+          const n=p&&hi>lo?Math.max(1,Math.round(p*(hi-lo)/214)):0;
+          for(let k=0;k<n;k++){
+            const v=(.5+(k*13)%n)/n;
+            C(lo+5+v*(hi-lo-10),52+((17*k)%36),2.8,p===pa?blue:violet);
+          }
+        }
+        scale(133,41,347,41,10,5,8,ink);
+        L(x,40,x,100,gold,5);
+        L(240,101,240,117,dim,4);
+        C(240,129,12,steel,ink,2);
+        const [u,v]=sockets[j];
+        P([[240,130],[240,143],[u,v-12],[u,v]],mint,3.5);
+        for(const [k,[sx,sy]] of sockets.entries()){
+          C(sx,sy,11,bg,k===j?mint:dim,2);
+          C(sx,sy,4,k===j?mint:steel);
+          W(sx,sy+(k===0||k===4?33:28),names[k],k===j?mint:ink,17);
+        }
+      },
+      live,
+      judge([i,j]){
+        const p=gas(i),total=p+contact[j],air=near(p,hanging,1e-8),solid=near(total,grounded,1e-8);
+        const value="Suspended "+num(p)+" · Contact "+num(total);
+        return verdict(air&&solid,value,!air?(p>hanging?
+          "The suspended reading is high. Use more of the low-pressure sample. Changing the base cannot lower the pressure.":
+          "The suspended reading is low. Increase the high-pressure share."):!solid?
+          "The air reading fits. Only the base accounts for the change on contact. Check the socket and pad.":
+          "Both readings match. Removing air reduces airborne sound while vibration can still travel through the solid.");
       }
     };
   });
@@ -12890,6 +13511,70 @@ var window={ProbeLab:{}};
       judge([i]){
         const ok=near(contrast(i),max,1e-7);
         return verdict(ok,live([i])+" · |Δ| = "+num(contrast(i))+" %",ok?"The middle polarizers remove different fractions of light. This final angle reveals the largest difference in output on the scale.":near(contrast(i),0,.01)?"Still equally bright. Turn away from the original right angle.":"Maximize the difference between the bar heights. The tallest single bar may give a smaller difference.");
+      }
+    };
+  });
+
+// Each recorded intensity includes the original 90° analyser. Undo only
+  // that projection. Axes are unoriented lines, so angles repeat at 180°.
+  kit.inquiry.revise("polarization","Can equally bright beams be separated?",
+    "With the last polarizer at 90°, find two middle angles with equal nonzero readings. Keep both setups and turn their final polarizers independently.",c=>{
+    const rows=duo(c,(a,b)=>reading(a)>0&&reading(a)===reading(b));
+    if(!rows)return {need:"Find equal nonzero readings. Compare two middle angles that add up to a right angle."};
+    const power=(r,i)=>reading(r)*(Math.cos((3*i-r.x)*deg)/Math.sin(r.x*deg))**2;
+    const gap=(i,j)=>3*Math.min(Math.abs(i-j),60-Math.abs(i-j));
+    const describe=(r,i)=>"#"+r.n+"  "+3*i+"° → "+num(power(r,i))+"%";
+    const live=([i,j])=>describe(rows[0],i)+" · "+describe(rows[1],j)+" · Δθ = "+gap(i,j)+"°";
+    const cx=[112,368],y=134,col=[gold,mint];
+    const dials=cx.map(x=>pts(59,i=>polar(x,y,94,-3*i*deg)));
+    return {
+      keys:keys(rows),
+      ask:"Turn both final polarizers so the outgoing polarizations are perpendicular. Each sensor must read at least 2%, with a difference of at most one percentage point.",
+      hint:"Dashed lines show the middle axes. Set the solid axes at right angles and turn both the same number of steps in one direction. Each beam brightens as its two axes align.",
+      axes:rows.map(r=>axis("#"+r.n+" Final axis",59,30,i=>3*i+"°")),
+      grips:()=>dials.map((path,i)=>rail(i,path,col[i])),
+      draw(a,t){
+        const angle=gap(...a);
+        for(const [k,r] of rows.entries()){
+          const x=cx[k],v=power(r,a[k]),theta=-a[k]*3*deg,color=col[k];
+          W(x,18,"#"+r.n+"  "+r.x+"° → "+3*a[k]+"°",color,19);
+          arc(x,y,94,-pi,0,steel,7,72);
+          for(let m=0;m<=60;m++){
+            const u=-3*m*deg;
+            L(...polar(x,y,m%5?89:82,u),...polar(x,y,97,u),m%5?steel:ink,m%5?1.1:2.2);
+          }
+          C(x,y,57,"#102539",dim,2);
+          for(const h of [-36,-18,0,18,36]){
+            const d=Math.sqrt(55**2-h*h),p=polar(x,y,h,theta+pi/2);
+            L(...polar(...p,-d,theta),...polar(...p,d,theta),steel,1.6);
+          }
+          // Spot area scales with irradiance, with a separate numerical readout.
+          C(x,y,53*Math.sqrt(Math.max(v,0)*t/100),color);
+          L(...polar(x,y,-55,-r.x*deg),...polar(x,y,78,-r.x*deg),ink,2.2,true);
+          L(...polar(x,y,-56,theta),...polar(x,y,94,theta),bg,6);
+          L(...polar(x,y,-56,theta),...polar(x,y,94,theta),color,3.4);
+          C(x,y,5,ink,bg,1.5);
+          W(x,216,num(v)+" %",color,20);
+        }
+        // The small common reference compares orientations, not intensities.
+        W(240,77,"Δθ",dim,17);W(240,100,angle+"°",ink,19);
+        C(240,156,27,bg,steel,2);
+        for(const [i,k] of a.entries()){
+          const u=-3*k*deg;
+          L(...polar(240,156,-24,u),...polar(240,156,24,u),col[i],i?3:5);
+        }
+        C(240,156,3,ink);
+        W(240,216,"|Δ| "+num(Math.abs(power(rows[0],a[0])-power(rows[1],a[1]))),ink,16);
+      },
+      live,
+      judge([i,j]){
+        const [p,q]=[power(rows[0],i),power(rows[1],j)];
+        const crossed=gap(i,j)===90,seen=Math.min(p,q)>=2,match=near(p,q,1);
+        return verdict(crossed&&seen&&match,live([i,j]),!crossed?
+          "The beams are not perpendicular. Each follows its final polarizer. Compare the two solid lines in the center.":!seen?
+          "At least one beam is too dim. Look for a match on the other side of the dark point.":!match?
+          "The axes are perpendicular. Turn both by one step. If the gap grows, try the other direction.":
+          "Both sensors respond. The brightnesses nearly match, but a single analyzer can block one beam and pass the other because their polarizations are perpendicular.");
       }
     };
   });
@@ -15092,6 +15777,62 @@ var window={ProbeLab:{}};
     };
   });
 
+  kit.inquiry.revise("iv-measurement","Reverse just the second cell","The meter reads both signs and has a fixed offset. Test two ideal cells at least 3 V apart on the same resistor, one at a time. What will the meter read in each series connection?",c=>{
+    const r=pair(c.rows,(a,b)=>abs(a.x-b.x)>=3);
+    if(!r)return {need:"Closely spaced pointers make calibration difficult. Use two voltages at least 3 V apart."};
+    const [a,b]=r,[u,v]=r.map(q=>q.ys[0]),g=(v-u)/(b.x-a.x);
+    // Two memory pointers on a centre-zero instrument. Reversing B changes
+    // only its contribution to the current, not the offset of the meter.
+    const current=i=>2*(i-60),ma=i=>pm(current(i))+" mA";
+    const spot=(mA,d)=>turn(240,217,d,(mA/120-1)*PI/2);
+    const tracks=[179,145].map(d=>list(120,i=>spot(current(i),d)));
+    return {
+      keys:r.map(q=>q.k),
+      ask:"A = "+a.x+" V, B = "+b.x+" V. Take the current driven by A alone as positive. Set the outer blue pointer for cells in series aiding each other. Set the inner gold pointer for B reversed. Each tick is 2 mA.",
+      hint:"Divide the change in the meter reading by the change in voltage. This gives the extra current per volt. Reversing B flips its contribution. Does it flip the offset too?",
+      axes:[axis("Cells aiding",120,60,ma),axis("B reversed",120,60,ma)],
+      draw([i,j],t){
+        for(const d of [145,179])P(arc(240,217,d,-PI,0,90),steel,3);
+        for(let m=-120;m<=120;m+=2){
+          const col=m===0?ink:m%20===0?dim:steel;
+          L(...spot(m,m%10?158:152),...spot(m,m%10?169:176),col,m%20?1.6:2.6);
+          if(m%20===0)W(spot(m,216)[0],spot(m,204)[1],m,col===ink?gold:ink,17);
+        }
+        // Fixed marks are measured, moving marks are the pupil's predictions.
+        for(const [k,h] of [u,v].entries()){
+          W(...spot(h,111),k?"B":"A",ink,16);
+          P([spot(h-3,121),spot(h+3,121),spot(h,132)],ink,1,ink,true);
+        }
+        for(const [k,h] of [i,j].entries()){
+          const m=current(h),col=k?gold:blue;
+          L(...spot(m,k?144:163),...spot(m,k?162:180),bg,6);
+          L(...spot(m,k?144:163),...spot(m,k?162:180),col,3.8);
+          const [x,y]=tracks[k][h];C(x,y,6,col,bg,1.5);
+        }
+        for(const [k,h] of [i,j].entries()){
+          const y=151+35*k,col=k?gold:blue;
+          W(191,y,k?"A − B":"A + B",col,18);
+          W(274,y,ma(h),col,18);
+        }
+        W(240,220,"A "+pm(u)+" mA   ·   B "+pm(v)+" mA",ink,17);
+        const p=t<.5?t*2:2-2*t;
+        C(...spot(current(j)+(current(i)-current(j))*p,163),3.8,ink,bg,1);
+      },
+      grips:()=>[rail(0,tracks[0],blue),rail(1,tracks[1],gold)],
+      live:([i,j])=>"A + B   "+ma(i)+"       A − B   "+ma(j),
+      judge([i,j]){
+        const sum=current(i),dif=current(j),mid=(sum+dif)/2,span=(sum-dif)/2;
+        const ok=mid===u&&abs(span-b.x*g)<1e-8;
+        const msg=ok?"The midpoint matches the reading for A alone. Half the gap is the actual current driven by B alone, free of the offset.":
+          sum===u+v||dif===u-v?"Adding the readings counts the offset twice. Subtracting cancels it. There is still only one meter in the new circuit.":
+          span<=0?"When the cells aid each other, B also drives positive current. Which side of the blue pointer should the gold pointer be on after reversing B?":
+          mid!==u?"B contributes with opposite signs. The average should recover the meter reading for A alone.":
+          "The midpoint is right. Half the gap is the true current driven by B alone. Have you included the offset there?";
+        return {ok,note:msg+"  ½(I₊ + I₋) = "+pm(mid)+" mA    ½(I₊ − I₋) = "+pm(span)+" mA"};
+      }
+    };
+  });
+
   register("closed-circuit-emf","Keep a pulsed load running","Measure terminal voltage at two currents. A 6 V battery must feed six pulses lasting 1 s each. A voltage dip can restart the device.",c=>{
     const r=pair(c.rows);
     if(!r)return {need:"Try a different current. An open circuit also counts."};
@@ -15895,6 +16636,88 @@ var window={ProbeLab:{}};
         const msg=ok?"Both readings are back at half the supply voltage. The amplifier restores the ratio while the sensor still draws current.":
           e[0]<0?"Gain is too low. Include more of the feedback resistor to raise the gain.":"Gain is too high. The output exceeds the voltage before the sensor was connected.";
         return {ok,note:msg+"  ΔU = "+pm(e[0],3)+" / "+pm(e[1],3)+" V"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("voltage-divider","One resistor to rebalance the divider","Keep the sensor connected. Measure at two input voltages. One adjustable resistor can go in series with either 3 kΩ resistor or across either arm. How can you restore half supply and save power?",c=>{
+    const r=pair(c.rows);
+    if(!r)return {need:"Keep the same sensor and try another input voltage."};
+    // Slope of the measured transfer curve. The sealed sample contributes
+    // an extra conductance to the bottom arm. No sample index is available.
+    const ratio=(r[1].ys[0]-r[0].ys[0])/(r[1].x-r[0].x),G=(1/ratio-2)/3;
+    const modes=["In series above","Across the upper arm","Across the lower arm","In series with lower resistor"];
+    const ports=[[104,85],[205,66],[205,163],[104,183]];
+    const resistance=i=>(i+1)/2,label=i=>resistance(i)+" kΩ";
+    const supply=max(...r.map(s=>s.x));
+    const circuits=modes.map((_,k)=>list(23,i=>{
+      const z=resistance(i);
+      const top=k===0?3+z:k===1?1/(1/3+1/z):3;
+      const low=1/(G+1/(k===3?3+z:3)+(k===2?1/z:0));
+      const gain=low/(low+top),mA=supply/(top+low);
+      return {gain,mA,balanced:abs(gain-.5)<=.002+1e-9};
+    }));
+    const least=min(...circuits.flat().filter(p=>p.balanced).map(p=>p.mA));
+    const Y=i=>194-7*i;
+    return {
+      keys:r.map(q=>q.k),
+      ask:"Drag the blue plug into a socket and set resistance with the gold contact. Keep both outputs within 49.8% to 50.2% of input. Which working connection draws the least current from the battery?",
+      hint:"Divide the change in output by the change in input. The sensor lowers the effective resistance below. Can you raise it instead of reducing the upper resistance? The lower series socket affects only the 3 kΩ branch.",
+      axes:[choice("Trim connection",modes),axis("Trim resistance",23,8,label)],
+      draw([k,i],t){
+        const x=104,m=205,s=277;
+        for(const [y,title,end] of [[19,"Vᵢₙ",m],[115,"Vₒᵤₜ",s],[213,"0 V",s]]){
+          W(43,y,title,ink,17);
+          L(77,y,end,y,dim,2.8);post(77,y,ink,4);post(x,y,ink,3.5);post(m,y,ink,3.5);
+        }
+        for(const [a,b] of [[19,115],[115,213]]){
+          L(x,a,x,a+8,dim,2.5);S(x,a+8,x,a+40,4,7,ink);
+          W(48,a+25,"3 kΩ",ink,17);
+          L(x,a+40,x,b-48,dim,2.5);L(x,b-12,x,b,dim,2.5);
+        }
+        for(const [n,[u,v]] of ports.entries()){
+          const shunt=n===1||n===2;
+          if(shunt){
+            L(u,n===1?19:115,u,v-18,dim,2.5);
+            L(u,v+18,u,n===1?115:213,dim,2.5);
+          }
+          if(n===k){
+            R(u-23,v-17,46,34,"#193652",blue,7);
+            P([[u,v-18],[u-15,v-18],[u-15,v-13]],blue,2.4);
+            S(u-15,v-13,u-15,v+13,3,4,blue);
+            P([[u-15,v+13],[u-15,v+18],[u,v+18]],blue,2.4);
+            L(u+15,v-11,u+15,v+11,blue,2.5);
+            C(u+15,v-11+22*t,2.7,ink);
+          }else{
+            R(u-23,v-19,46,38,"none",steel,8);
+            if(!shunt)L(u,v-18,u,v+18,dim,2.6);
+          }
+          post(u,v-18,k===n?blue:dim,4);post(u,v+18,k===n?blue:dim,4);
+        }
+        L(s,115,s,139,mint,2.5);L(s,189,s,213,mint,2.5);
+        R(s-25,139,50,50,"#143338",mint,7);W(s,164,"R ?",mint,18);
+        W(282,30,"ΔV "+num(abs(r[1].x-r[0].x))+" V",ink,16);
+        W(282,62,"ΔU",dim,16);W(282,85,num(abs(r[1].ys[0]-r[0].ys[0]),4)+" V",mint,17);
+        card(330,9,139,223);
+        R(353,31,22,165,"#593d20",gold,3);
+        for(let n=0;n<=23;n++){
+          L(350,Y(n),380,Y(n),n<=i?gold:dim,2);
+          if([0,5,11,17,23].includes(n))W(432,Y(n),resistance(n),ink,16);
+        }
+        A(397,Y(i),364,Y(i),gold,3);L(397,194,397,Y(i),gold,2);
+        W(400,216,label(i),gold,18);
+      },
+      grips:()=>[rail(0,ports,blue),rail(1,line(23,397,Y(0),397,Y(23)),gold)],
+      live:([k,i])=>modes[k]+"   "+label(i)+"    |ΔU| = "+num(abs(r[1].ys[0]-r[0].ys[0]),4)+" V    |ΔV| = "+num(abs(r[1].x-r[0].x))+" V",
+      judge([k,i]){
+        const {gain,mA,balanced}=circuits[k][i],ok=balanced&&mA<=least+1e-8;
+        const msg=ok?"The arms now have similar effective resistances. Among equal splits, a larger total resistance draws less current.":
+          balanced?"The split works. A shunt across the upper arm draws extra current. Could you put the trim resistor in series with the lower resistor?":
+          k===0||k===2?"This socket lowers the output fraction further. Reduce the upper resistance or raise the effective resistance below.":
+          k===3&&G>=1/3-.001?"The sensor alone draws too much. No finite resistor in the lower series socket can bring the entire lower arm up to 3 kΩ.":
+          gain<.5?"The lower voltage is too low. A smaller shunt draws more current. A larger series resistor limits its branch current.":
+          "The lower voltage is too high. Compare both output fractions and try less compensation.";
+        return {ok,note:msg+"  U = "+r.map(s=>num(s.x*gain,3)).join(" / ")+" V    I ("+supply+" V) = "+num(mA,3)+" mA"};
       }
     };
   });
@@ -17541,6 +18364,75 @@ var window={ProbeLab:{}};
         const msg=ok?"The voltages differ but their signed areas cancel. The flux returns to its starting value.":
           abs(a*u)>abs(b*v)?"The left area is still larger in magnitude. Move the stop left to shorten the left ramp or restore more of the right one.":"The right area is still larger in magnitude. Check the active time left on each side.";
         return {ok,note:msg+"  ΔΦ = "+pm(phi,3)+" mWb"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("induction","Where did the coil stop?","Measure two pulses of equal duration with opposite signs and different magnitudes. Read them as a coil moving horizontally, then vertically, at constant speed on each leg. Only the upper right region has a magnetic field.",c=>{
+    const r=pair(c.rows,(a,b)=>a.z===b.z&&a.ys[0]*b.ys[0]<0&&abs(a.ys[0])!==abs(b.ys[0]));
+    if(!r)return {need:"Use equal durations. Let flux rise in one run and fall in the other by a different amount."};
+    // In the field quadrant a large rectangular coil overlaps x by y cm.
+    // The two sides opposite the visible corner always stay outside.
+    const x0=[18,20,24][c.variant%3],y0=20,pol=c.variant<3?1:-1;
+    const flux=(x,y)=>pol*x*y/40; // mWb per turn at 0.25 T
+    const dt=r[0].z,v=r.map(s=>s.ys[0]),peak=max(...v.map(abs));
+    const change=v.map(e=>-e*dt/50);
+    const width=i=>x0+i-10,height=j=>y0+j-16;
+    const X=x=>35+5.3*x,Y=y=>212-5.3*y;
+    const stage=grid(20,32,(i,j)=>[X(width(i)),Y(height(j))]);
+    const line1=i=>flux(width(i)-x0,y0),line2=(i,j)=>flux(width(i),height(j)-y0);
+    const xy=(x,y)=>x+" × "+y+" cm";
+    const field=pol>0?"⊙ 0.25 T":"⊗ 0.25 T";
+    return {
+      keys:r.map(s=>s.k),
+      ask:"The field is perpendicular to the page. ⊙ points out and counts as positive. ⊗ points in. Start at "+xy(x0,y0)+" of overlap. Drag the top right corner to mark the final width and height of the overlap to the nearest centimeter.",
+      hint:"Flux change per turn in mWb is −voltage × time in ms ÷ 50. Each 40 cm² gives 1 mWb with the sign of the field. Use the initial height to find the width, then the new width to find the height.",
+      axes:[axis("Overlap width",20,10,i=>width(i)+" cm"),axis("Overlap height",32,16,j=>height(j)+" cm")],
+      draw([i,j],t){
+        const x=width(i),y=height(j),u=X(x),w=Y(y),a=X(x0),b=Y(y0),z=2*t;
+        const px=a+(u-a)*min(1,z),py=b+(w-b)*max(0,z-1);
+        R(X(0),10,202,Y(0)-10,"#102941",steel,2);
+        R(X(0),w,u-X(0),Y(0)-w,"#224644","none",0);
+        for(let h=4;h<38;h+=6)for(let k=4;k<38;k+=6){
+          const p=X(h),q=Y(k);
+          C(p,q,6,"none","#64809a",1.2);
+          if(pol>0)C(p,q,1.6,dim);
+          else{L(p-3,q-3,p+3,q+3,dim,1.5);L(p-3,q+3,p+3,q-3,dim,1.5);}
+        }
+        L(X(0),10,X(0),Y(0),dim);L(X(0),Y(0),237,Y(0),dim);
+        stops(X(0),Y(0),X(38),Y(0),38,5,5);
+        stops(X(0),Y(0),X(0),Y(38),38,5,-5);
+        for(const n of [10,20,30]){W(X(n),228,n,ink,16);W(15,Y(n),n,ink,16);}
+        W(220,228,"cm",dim,16);
+        L(35,b,a,b,ink,2,true);L(a,b,a,212,ink,2,true);C(a,b,4,ink);
+        // Dashed opening, copper end position and moving inspection spot.
+        for(const off of [-2,2])P([[33,w+off],[u-off,w+off],[u-off,214]],gold,1.8);
+        A(a,b,u,b,blue,3.3);A(u,b,u,w,mint,3.3);C(px,py,4,ink,bg);
+        W(300,21,field,ink,18);W(409,21,"N = 50",dim,18);
+        card(252,41,215,128);
+        const Yv=d=>104-30*d/peak;
+        for(const k of [0,1]){
+          const x=265+94*k,col=k?mint:blue,level=Yv(v[k]);
+          R(x,min(level,104),94,abs(level-104),k?"#24534e":"#233e63","none",0);
+          L(x,level,x+94,level,col,3);
+          W(x+47,57,pm(v[k])+" V",col,18);
+          W(x+47,153,dt+" ms",col,17);
+        }
+        L(261,104,457,104,dim,1.6);L(359,73,359,135,dim,1.5,true);
+        C(265+94*z,Yv(v[z<1?0:1]),4,ink,bg);
+        W(358,190,xy(x0,y0)+" →",dim,17);W(358,218,xy(x,y),gold,21);
+      },
+      grips:()=>[pad(0,1,stage,gold)],
+      live:([i,j])=>field+"    "+xy(x0,y0)+" → "+xy(width(i),y0)+" → "+xy(width(i),height(j)),
+      judge([i,j]){
+        const u=line1(i),w=line2(i,j),first=abs(u-change[0])<=y0/80+1e-8;
+        const ok=first&&abs(w-change[1])<=width(i)/80+1e-8;
+        const msg=ok?"Both legs match within the scale resolution. The new width sets how much area the coil sweeps per centimeter on the second leg.":
+          !first&&u*change[0]<=0?"Check the first pulse. Positive voltage means decreasing flux. With a field into the page, more area makes the flux more negative.":
+          !first?"Check the first swept area. Multiply the horizontal displacement by the initial height, convert to a flux change and compare with the first pulse.":
+          w*change[1]<=0?"The first leg fits. The second voltage changes sign, so the overlap area must change the other way.":
+          "The width has changed by the turn. Multiply that new width by the vertical displacement to get the second swept area.";
+        return {ok,note:msg+"  ΔΦ = "+pm(u,3)+" / "+pm(w,3)+" mWb"};
       }
     };
   });
@@ -19616,6 +20508,86 @@ var window={ProbeLab:{}};
     };
   });
 
+  kit.inquiry.revise("em-spectrum","A node or cancellation?","Measure two wavelengths. The longer must be at most 210 mm and no more than five times the shorter. Can two probes, one fixed and one movable, separate the channels in a rectangular waveguide?",c=>{
+    const r=pair(c.rows,(a,b)=>max(a.ys[0],b.ys[0])<=min(210,5*min(a.ys[0],b.ys[0]))+1e-8);
+    if(!r)return {need:"Choose wavelengths within a factor of five, both at most 210 mm. They then fit on the same scale."};
+    r.sort((a,b)=>b.ys[0]-a.ys[0]);
+    // Each tone separately excites its highest propagating TE(m,0) mode.
+    // An ideal matched receiver projects the two same-plane readings onto
+    // one unit vector. The two frequencies never interfere with each other.
+    const M=r[0].ys[0],width=M<=3?1.9:M<=10?6.7:205;
+    const order=r.map(s=>Math.ceil(2*width/s.ys[0])-1);
+    const field=(k,n)=>sin(PI*n*order[k]/48),probe=(k,i)=>[field(k,6),field(k,12+i)];
+    const angle=j=>3*j-90,theta=j=>angle(j)*PI/180;
+    const dot=([a,b],u)=>a*cos(u)+b*sin(u);
+    const amplitude=(k,i,j)=>abs(dot(probe(k,i),theta(j)));
+    const v=c.variant;
+    const options=list(35,i=>list(60,j=>{
+      const a=amplitude(0,i,j),b=amplitude(1,i,j);
+      const reject=v===0?a:v===1?b:abs(a-b),keep=v===0?b:v===1?a:min(a,b);
+      return {a,b,reject,keep,score:reject<=.05+1e-9?keep:-1};
+    }));
+    const peak=max(...options.flat().map(o=>o.score));
+    const X=n=>24+5.25*n,mm=n=>num(width*n/48,4)+" mm";
+    const centre=[376,118],point=(u,d)=>turn(...centre,d,-u);
+    const pointer=list(60,j=>point(theta(j),85));
+    const aim=[" Keep the blue, longer wavelength at or below 0.05 and maximize gold."," Keep the gold, shorter wavelength at or below 0.05 and maximize blue."," Keep the amplitudes within 0.05 of each other and maximize the weaker one."][v];
+    return {
+      keys:r.map(s=>s.k),
+      ask:"Slide B and turn the receiver axis. Each arrow uses one channel’s fields at A and B as its horizontal and vertical components. Its projection length gives the received amplitude."+aim+" Aim within 0.03 of the maximum.",
+      hint:"Use the largest integer m with mλ < 2W for each channel. The peak field is 1 and the receiver reads |A cos θ + B sin θ|. A sits at 1/8 of the width. A node at B zeros one component. Which axis zeros the whole projection?",
+      axes:[axis("Probe B position",35,0,i=>mm(i+12)),axis("Receiver axis",60,30,j=>pm(angle(j))+"°")],
+      draw([i,j],t){
+        const x=X(i+12),u=theta(j);
+        card(16,36,268,165);
+        for(const k of [0,1]){
+          const col=k?gold:blue,y=k?163:73,Y=d=>y-28*d;
+          W(148,k?221:17,"λ "+r[k].ys[0]+" mm     m = "+order[k],col,18);
+          L(X(0),y,X(48),y,dim,1.7,true);
+          P(curve(144,s=>[X(48*s),Y(field(k,48*s))]),col,2.8);
+          for(const [n,c] of [[6,ink],[12+i,mint]]){
+            const h=Y(field(k,n));
+            L(X(n),y,X(n),h,c,3);C(X(n),h,4.5,c,bg);
+          }
+        }
+        L(X(6),44,X(6),192,ink,1.4,true);L(x,44,x,192,mint,1.5,true);
+        L(X(12),118,X(47),118,steel,4);stops(X(12),118,X(47),118,35,6,6);
+        const label=x+(x>251?-22:22);
+        for(const [p,h,col] of [[X(6),"A",ink],[label,"B",mint]]){
+          R(p-8,108,16,20,"#10243a","none",2);W(p,118,h,col,17);
+        }
+        W(334,15,"A →    B ↑",ink,17);
+        C(...centre,85,"#101e32",steel,1.8);
+        L(295,118,457,118,dim,1.4,true);L(376,37,376,199,dim,1.4,true);
+        P(arc(...centre,85,-PI/2,PI/2,60),dim,2);
+        for(let n=0;n<=60;n+=5)L(...point(theta(n),n%15?81:76),...pointer[n],dim,1.8);
+        L(...point(u,-85),...point(u,85),mint,2.5);
+        for(const k of [0,1]){
+          const p=probe(k,i),d=55*dot(p,u),col=k?gold:blue;
+          const tip=[376+55*p[0],118-55*p[1]],z=point(u,d);
+          L(...tip,...z,col,1.6,true);A(...centre,...tip,col,3.2);
+          C(...z,4,col,bg,1);C(...point(u,t*d),2.6,col);
+        }
+        C(...centre,3,ink);
+        W(376,225,"θ = "+pm(angle(j))+"°",mint,18);
+      },
+      grips:()=>[rail(0,line(35,X(12),118,X(47),118),mint),rail(1,pointer,mint)],
+      live:([i,j])=>{
+        const {a,b}=options[i][j];
+        return "W "+width+" mm    A "+mm(6)+"    B "+mm(i+12)+"    θ "+pm(angle(j))+"°    |E₁| "+num(a,4)+"    |E₂| "+num(b,4);
+      },
+      judge([i,j]){
+        const {a,b,score}=options[i][j],ok=score>=peak-.03-1e-9;
+        const msg=ok&&v===2?"The weaker channel is near its best. Each frequency projects separately. The two frequencies do not cancel each other here.":
+          ok?"Two readings at the same frequency cancel. Neither probe needs to be at a node to suppress that channel.":
+          score<0&&v===2?"Compare both projections. Turning the axis changes the projected lengths. Moving B changes the arrows themselves.":
+          score<0?"Turn the axis nearly perpendicular to the arrow you want to suppress. Even when B is at a node, A still picks up a signal.":
+          "The projection limit is met. Move B to find a longer useful projection and retune the axis.";
+        return {ok,note:msg+"  |E₁| = "+num(a,4)+"   |E₂| = "+num(b,4)};
+      }
+    };
+  });
+
   register("photoelectric","How far did the unseen electrons go?","Test one unknown metal at neighboring frequencies. Find a zero followed by a detection. What happened to the fastest electrons at the lower frequency?",c=>{
     const r=pair(c.rows,(a,b)=>abs(a.x-b.x)===1&&a.ys[0]!==b.ys[0]);
     const allowed=r&&c.zs.filter(w=>r.every(s=>Number(.414*s.x-w>.5)===s.ys[0]));
@@ -19747,6 +20719,76 @@ var window={ProbeLab:{}};
         const msg=ok?"Charge stays a whole number of electrons. Alternating stronger and weaker fields brings the average net force close to zero.":
           e<0?"Average electric force is too weak. The drop sinks. The field that needs fewer electrons is the stronger one.":"Average electric force is too strong. Spend less time at high voltage.";
         return {ok,note:msg+"  ΔF / G = "+pm(e*100,2)+"%"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("millikan","When will the drop return?","Keep the plate gap and charge fixed. Find one suspension count at most 0.8 times the actual electron count and one at least 1.25 times as large. Use the lower voltage for one second, then switch to the higher voltage.",c=>{
+    const q=c.target;
+    const r=pair(c.rows,(a,b)=>a.x===b.x&&min(a.ys[0],b.ys[0])<=.8*q+1e-6&&max(a.ys[0],b.ys[0])>=1.25*q-1e-6);
+    if(!r)return {need:"Actual electron count"+" "+q+"    n₁ ≤ "+num(.8*q)+"   n₂ ≥ "+num(1.25*q)+"   "+ "Try the highest and lowest voltages at one spacing. If both counts are too small, widen the gap."};
+    r.sort((a,b)=>a.z-b.z);
+    const [lo,hi]=r.map(s=>s.ys[0]),fall=n=>250*(1-q/n),rise=n=>250*(q/n-1);
+    // Allow the half-unit in the last place of each four-significant-figure
+    // reading. Both depth and return time increase with either relevant n.
+    const ulp=n=>.5*10**(Math.floor(Math.log10(n))-3);
+    const limits=[-1,1].map(sign=>{
+      const depth=fall(lo+sign*ulp(lo));
+      return [depth,1+depth/rise(hi+sign*ulp(hi))];
+    });
+    const fits=(k,x,half)=>x>=limits[0][k]-half-1e-8&&x<=limits[1][k]+half+1e-8;
+    const depth=i=>5*i,time=j=>1+j/20,D=i=>depth(i)+" µm",T=j=>num(time(j))+" s";
+    const Y=d=>36+.77*d,X=s=>143+77*s;
+    return {
+      keys:r.map(s=>s.k),
+      ask:"Excess electrons N = "+q+". The drop falls 250 µm/s with no field. Drag is linear and acceleration time negligible. Switch from low to high voltage at 1 s. Place the light beam at the depth then and the shutter at the total return time. Round to 5 µm and 0.05 s.",
+      hint:"The upward electric force is N/n times the effective weight. N is the actual count and n is the suspension count. Find the falling speed with 250 × (1 − N/n), then use the rising speed for the trip back.",
+      axes:[axis("Depth after one second",44,0,D),axis("Total return time",62,0,T)],
+      draw([i,j],t){
+        const y=Y(depth(i)),x=X(time(j)),u=t*time(j);
+        const z=u<=1?u:(time(j)-u)/(time(j)-1);
+        const level=Y(0)+(y-Y(0))*z;
+        W(55,15,"N = "+q,ink,18);
+        // A cropped microscope view and a time record, not a lateral flight.
+        R(47,26,74,188,"#102c46",steel,14);
+        L(47,36,121,36,dim,2,true);
+        for(let n=0;n<=220;n+=5){
+          const h=Y(n);
+          L(47,h,n%25?52:58,h,dim,1.3);
+          if(n%50===0)W(24,h,n,ink,16);
+        }
+        W(57,225,"µm",dim,16);
+        L(59,y,132,y,gold,2.6);C(77,level,7,gold,ink,1.5);C(75,level-2,2,ink);
+        P([[102,y-8],[90,y],[102,y+8]],gold,1.5,bg,true);
+        W(177,15,r[0].z+" V",gold,17);W(338,15,r[1].z+" V",mint,17);
+        R(143,36,77,Y(220)-36,"#2f2b28",steel,1);
+        R(220,36,3.1*77,Y(220)-36,"#102941",steel,1);
+        for(const n of [50,100,150,200])L(143,Y(n),459,Y(n),steel,1.5,true);
+        for(let n=0;n<=4;n++){
+          L(X(n),36,X(n),Y(220),n===1?gold:steel,n===1?2:1.5,n!==1);
+          W(X(n),224,n+(n===4?" s":""),ink,17);
+        }
+        stops(143,Y(220),X(4.1),Y(220),82,5,-6);
+        L(143,36,459,36,dim,2);
+        L(143,36,X(220/250),Y(220),dim,2.1,true);
+        W(165,176,"0 V",dim,16);L(151,190,179,190,dim,2.1,true);
+        L(121,y,141,y,gold,1.6,true);L(186,y,220,y,gold,1.6,true);
+        L(143,36,220,y,gold,3.6);C(143,36,4,ink);
+        if(j)L(220,y,x,36,mint,3.6);
+        L(x,36,x,Y(220),mint,1.8,true);C(220,y,5,gold,bg);
+        C(X(u),level,4.5,ink,bg);
+      },
+      grips:()=>[rail(0,line(44,112,Y(0),112,Y(220)),gold),rail(1,line(62,X(1),36,X(4.1),36),mint)],
+      live:([i,j])=>"N = "+q+"     1 s → "+D(i)+"     0 µm → "+T(j),
+      judge([i,j]){
+        const down=fits(0,depth(i),2.5),end=fits(1,time(j),.025),ok=down&&end;
+        const msg=ok?"The drop falls and rises. The displacements cancel, but the trip back need not take one second.":
+          !down&&depth(i)>=250*q/lo&&fall(lo)<250*q/lo?"Even at low voltage the electric force acts upward. Subtract it from the effective weight and compare with the fall without a field.":
+          !down?"Check the turning depth at 1 s. The upward electric force offsets some of the effective weight, so the drop falls more slowly than in zero field.":
+          time(j)<=1?"The drop is still below the starting height when the voltage switches. Trigger the shutter later.":
+          time(j)<1+fall(lo)/rise(hi)?"Too early. The electric force above the effective weight sets the rising speed. Remember to include the first second.":
+          "Too late. The drop travels the same distance back. The more the electric force exceeds the effective weight, the sooner it returns.";
+        return {ok,note:msg+"  "+D(i)+"    "+T(j)};
       }
     };
   });
@@ -20352,17 +21394,29 @@ var laboratory=(function(K) {
   let m,device,plan,model,v,rows,guide;
   const figure=a=>plan.axes.map(({label},i)=>String(label(a[i])));
   const out=value=>JSON.stringify(value);
-  function select(id,variant,evidence){
+  function select(id,variant,evidence,revision=0,keys=[],answer=[]){
     m=K.cases.get(id);
     if(!m||!Number.isInteger(variant)||variant<0||variant>=K.variants(m))throw RangeError(id);
     v=variant;device=K.measure.device(m);rows=evidence;
-    plan=B.open(m,v,rows).plan;
-    const next=plan.need?B.example(m,v,rows)?.find(k=>!rows.includes(k)):null;
+    let choice=B.open(m,v,rows);
+    if(B.jobs.get(id).previous && (revision===1 || revision===0 && answer.length)){
+      const original=B.open(m,v,rows,{boardVersion:1});
+      const before=original.plan;
+      // A saved answer without a version came from the original publication.
+      // Its indices have meaning only on its own axes and observations.
+      if(revision===1 || !before.need && B.same(keys,before.keys) && B.valid(before,answer)){
+        choice=original;
+      }
+    }
+    plan=choice.plan;
+    const next=plan.need?B.example(m,v,rows,plan)?.find(k=>!rows.includes(k)):null;
     const demo=B.example(m,v);
     const samples=rows.map(k=>K.read(m,v,k).values);
     const axes=plan.axes?.map(a=>({name:a.name,start:a.start,
         steps:Array.from({length:a.last+1},(_,i)=>String(a.label(i)))}));
-    return out({samples,next,demo,keys:plan.keys,need:plan.need,ask:plan.ask,hint:plan.hint,axes});
+    return out({samples,next,demo,keys:plan.keys,need:plan.need,ask:plan.ask,hint:plan.hint,axes,
+      boardVersion:plan.boardVersion,previousTitle:plan.boardVersion===1?choice.title:undefined,
+      previousLead:plan.boardVersion===1?choice.lead:undefined});
   }
   function instrument(k,ref,t,preview){
     if(!Number.isFinite(t)||!Number.isInteger(k)||k<0||k>=K.count(m))throw RangeError(m.id);

@@ -12,6 +12,24 @@ final class LibraryTests: XCTestCase {
     @MainActor func testStudio() async throws { try await check("studio", page: "missions.html") }
     @MainActor func testInquiry() async throws { try await check("inquiry", page: "missions.html") }
 
+    @MainActor func testColdTeacherNavigation() async throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "site-probe", withExtension: "js"))
+        let script = try String(contentsOf: file, encoding: .utf8)
+        let host = try MountedSite()
+        defer { host.close() }
+        try await host.load("ja/index.html")
+        let view = host.browser.view
+        _ = try await view.evaluateJavaScript(script)
+        let data = try await view.callAsyncJavaScript(
+            "return await window.SiteProbe.run('teacher',{from:13,count:1,timeoutMs:25000})",
+            arguments: [:], in: nil, contentWorld: .page)
+        let json = try XCTUnwrap(data as? String)
+        let result = try JSONDecoder().decode(Result.self, from: Data(json.utf8))
+        print("Cold classroom \(json)")
+        XCTAssertTrue(result.ok, json)
+        XCTAssertEqual(result.rows.map(\.id), ["newton2"])
+    }
+
     private struct Result: Decodable {
         struct Row: Decodable {
             let id: String
@@ -42,8 +60,19 @@ final class LibraryTests: XCTestCase {
             // Periodically drop detached instruments, cached WebGL contexts and
             // workers, just as when starting a fresh lesson with another class.
             for start in stride(from: 1, through: total, by: 12) {
-                try await checkClass(script, mode: mode, page: prefix + page, from: start,
-                                     through: min(start + 11, total), visited: &visited)
+                if start > 1 {
+                    // Allow the previous ephemeral WebKit store and its media
+                    // surfaces to drain before requesting a new classroom.
+                    try await Task.sleep(for: .milliseconds(230))
+                }
+                do {
+                    try await checkClass(script, mode: mode, page: prefix + page, from: start,
+                                         through: min(start + 11, total), visited: &visited)
+                } catch {
+                    print("Classroom \(prefix + page) \(mode) #\(start): \(error)")
+                    XCTFail("Classroom \(prefix + page) \(mode) #\(start): \(error)")
+                    return
+                }
             }
             XCTAssertEqual(visited.count, total, "\(mode) \(prefix)")
         }

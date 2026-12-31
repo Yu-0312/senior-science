@@ -141,6 +141,62 @@
     };
   });
 
+  kit.inquiry.revise("iv-measurement","只把第二顆電池翻面","安培計帶著固定零偏，正負電流都能量。選相差至少 3 V 的兩顆理想電池，各自接上同一顆定值電阻。再把電池串聯，兩種接法會讀到什麼？",c=>{
+    const r=pair(c.rows,(a,b)=>abs(a.x-b.x)>=3);
+    if(!r)return {need:"兩針太近不容易校準。至少量兩次，電壓差要到 3 V。"};
+    const [a,b]=r,[u,v]=r.map(q=>q.ys[0]),g=(v-u)/(b.x-a.x);
+    // Two memory pointers on a centre-zero instrument. Reversing B changes
+    // only its contribution to the current, not the offset of the meter.
+    const current=i=>2*(i-60),ma=i=>pm(current(i))+" mA";
+    const spot=(mA,d)=>turn(240,217,d,(mA/120-1)*PI/2);
+    const tracks=[179,145].map(d=>list(120,i=>spot(current(i),d)));
+    return {
+      keys:r.map(q=>q.k),
+      ask:"A = "+a.x+" V，B = "+b.x+" V。以 A 推動的電流為正。拖藍色外針預測同向串聯讀數，金色內針預測只反接 B 的讀數。每格 2 mA。",
+      hint:"兩次示值的差除以電壓差，能找出每伏真正增加的電流。翻轉 B 只改變它的貢獻方向，表的零偏也跟著翻轉嗎？",
+      axes:[axis("同向串聯的示值",120,60,ma),axis("反接 B 的示值",120,60,ma)],
+      draw([i,j],t){
+        for(const d of [145,179])P(arc(240,217,d,-PI,0,90),steel,3);
+        for(let m=-120;m<=120;m+=2){
+          const col=m===0?ink:m%20===0?dim:steel;
+          L(...spot(m,m%10?158:152),...spot(m,m%10?169:176),col,m%20?1.6:2.6);
+          if(m%20===0)W(spot(m,216)[0],spot(m,204)[1],m,col===ink?gold:ink,17);
+        }
+        // Fixed marks are measured, moving marks are the pupil's predictions.
+        for(const [k,h] of [u,v].entries()){
+          W(...spot(h,111),k?"B":"A",ink,16);
+          P([spot(h-3,121),spot(h+3,121),spot(h,132)],ink,1,ink,true);
+        }
+        for(const [k,h] of [i,j].entries()){
+          const m=current(h),col=k?gold:blue;
+          L(...spot(m,k?144:163),...spot(m,k?162:180),bg,6);
+          L(...spot(m,k?144:163),...spot(m,k?162:180),col,3.8);
+          const [x,y]=tracks[k][h];C(x,y,6,col,bg,1.5);
+        }
+        for(const [k,h] of [i,j].entries()){
+          const y=151+35*k,col=k?gold:blue;
+          W(191,y,k?"A − B":"A + B",col,18);
+          W(274,y,ma(h),col,18);
+        }
+        W(240,220,"A "+pm(u)+" mA   ·   B "+pm(v)+" mA",ink,17);
+        const p=t<.5?t*2:2-2*t;
+        C(...spot(current(j)+(current(i)-current(j))*p,163),3.8,ink,bg,1);
+      },
+      grips:()=>[rail(0,tracks[0],blue),rail(1,tracks[1],gold)],
+      live:([i,j])=>"A + B   "+ma(i)+"       A − B   "+ma(j),
+      judge([i,j]){
+        const sum=current(i),dif=current(j),mid=(sum+dif)/2,span=(sum-dif)/2;
+        const ok=mid===u&&abs(span-b.x*g)<1e-8;
+        const msg=ok?"兩針中點落在 A 的原示值。兩針間距的一半是 B 單獨推動的真電流，與零偏無關。":
+          sum===u+v||dif===u-v?"直接加示值會把偏移算兩次，直接相減又把偏移消掉了。兩顆一起用仍只接一只表。":
+          span<=0?"同向時 B 也在推動正電流。只反接 B，金針應在藍針的哪一側？":
+          mid!==u?"B 的作用一正一反。兩種讀數取平均，應能找回 A 單獨接上時的示值。":
+          "兩針中心對了。半個間距是 B 單獨造成的真電流，還含有表的偏移嗎？";
+        return {ok,note:msg+"  ½(I₊ + I₋) = "+pm(mid)+" mA    ½(I₊ − I₋) = "+pm(span)+" mA"};
+      }
+    };
+  });
+
   register("closed-circuit-emf","讓脈衝電源撐住","量兩個電流下的端電壓。這顆 6 V 電池要供應六段各一秒的脈衝，電壓過低會重啟。",c=>{
     const r=pair(c.rows);
     if(!r)return {need:"改用另一個電流，開路也可作一筆。"};
@@ -944,6 +1000,88 @@
         const msg=ok?"兩筆都回到半電源電壓。放大器補的是比例，感測器仍在分流。":
           e[0]<0?"補得不夠。增加接入的回授電阻，放大倍率就會提高。":"倍率太大，輸出已超過未接感測器時的電壓。";
         return {ok,note:msg+"  ΔU = "+pm(e[0],3)+" / "+pm(e[1],3)+" V"};
+      }
+    };
+  });
+
+  kit.inquiry.revise("voltage-divider","一顆電阻救回分壓器","感測器不能拔掉。量兩個輸入電壓。現在只有一顆可調電阻，可以和其中一顆 3 kΩ 電阻串聯，或並在任一臂。怎樣找回半電源輸出，又盡量省電？",c=>{
+    const r=pair(c.rows);
+    if(!r)return {need:"保留這個感測器，換一個輸入電壓再讀一次。"};
+    // Slope of the measured transfer curve. The sealed sample contributes
+    // an extra conductance to the bottom arm. No sample index is available.
+    const ratio=(r[1].ys[0]-r[0].ys[0])/(r[1].x-r[0].x),G=(1/ratio-2)/3;
+    const modes=["上臂串聯","上臂並聯","下臂並聯","下臂電阻串聯"];
+    const ports=[[104,85],[205,66],[205,163],[104,183]];
+    const resistance=i=>(i+1)/2,label=i=>resistance(i)+" kΩ";
+    const supply=max(...r.map(s=>s.x));
+    const circuits=modes.map((_,k)=>list(23,i=>{
+      const z=resistance(i);
+      const top=k===0?3+z:k===1?1/(1/3+1/z):3;
+      const low=1/(G+1/(k===3?3+z:3)+(k===2?1/z:0));
+      const gain=low/(low+top),mA=supply/(top+low);
+      return {gain,mA,balanced:abs(gain-.5)<=.002+1e-9};
+    }));
+    const least=min(...circuits.flat().filter(p=>p.balanced).map(p=>p.mA));
+    const Y=i=>194-7*i;
+    return {
+      keys:r.map(q=>q.k),
+      ask:"把藍色插頭拖到四個插座之一，移金色滑片選阻值。兩次輸出都要在輸入的 49.8% 至 50.2% 之間。比一比符合的接法，留下電池總電流最小的。",
+      hint:"兩次輸出差除以輸入差，就是原分壓比。感測器讓下臂變小。除了把上臂也變小，還能調高下臂的等效電阻嗎？下方串聯插座只調整 3 kΩ 這一路。",
+      axes:[choice("補償電阻接法",modes),axis("補償電阻",23,8,label)],
+      draw([k,i],t){
+        const x=104,m=205,s=277;
+        for(const [y,title,end] of [[19,"Vᵢₙ",m],[115,"Vₒᵤₜ",s],[213,"0 V",s]]){
+          W(43,y,title,ink,17);
+          L(77,y,end,y,dim,2.8);post(77,y,ink,4);post(x,y,ink,3.5);post(m,y,ink,3.5);
+        }
+        for(const [a,b] of [[19,115],[115,213]]){
+          L(x,a,x,a+8,dim,2.5);S(x,a+8,x,a+40,4,7,ink);
+          W(48,a+25,"3 kΩ",ink,17);
+          L(x,a+40,x,b-48,dim,2.5);L(x,b-12,x,b,dim,2.5);
+        }
+        for(const [n,[u,v]] of ports.entries()){
+          const shunt=n===1||n===2;
+          if(shunt){
+            L(u,n===1?19:115,u,v-18,dim,2.5);
+            L(u,v+18,u,n===1?115:213,dim,2.5);
+          }
+          if(n===k){
+            R(u-23,v-17,46,34,"#193652",blue,7);
+            P([[u,v-18],[u-15,v-18],[u-15,v-13]],blue,2.4);
+            S(u-15,v-13,u-15,v+13,3,4,blue);
+            P([[u-15,v+13],[u-15,v+18],[u,v+18]],blue,2.4);
+            L(u+15,v-11,u+15,v+11,blue,2.5);
+            C(u+15,v-11+22*t,2.7,ink);
+          }else{
+            R(u-23,v-19,46,38,"none",steel,8);
+            if(!shunt)L(u,v-18,u,v+18,dim,2.6);
+          }
+          post(u,v-18,k===n?blue:dim,4);post(u,v+18,k===n?blue:dim,4);
+        }
+        L(s,115,s,139,mint,2.5);L(s,189,s,213,mint,2.5);
+        R(s-25,139,50,50,"#143338",mint,7);W(s,164,"R ?",mint,18);
+        W(282,30,"ΔV "+num(abs(r[1].x-r[0].x))+" V",ink,16);
+        W(282,62,"ΔU",dim,16);W(282,85,num(abs(r[1].ys[0]-r[0].ys[0]),4)+" V",mint,17);
+        card(330,9,139,223);
+        R(353,31,22,165,"#593d20",gold,3);
+        for(let n=0;n<=23;n++){
+          L(350,Y(n),380,Y(n),n<=i?gold:dim,2);
+          if([0,5,11,17,23].includes(n))W(432,Y(n),resistance(n),ink,16);
+        }
+        A(397,Y(i),364,Y(i),gold,3);L(397,194,397,Y(i),gold,2);
+        W(400,216,label(i),gold,18);
+      },
+      grips:()=>[rail(0,ports,blue),rail(1,line(23,397,Y(0),397,Y(23)),gold)],
+      live:([k,i])=>modes[k]+"   "+label(i)+"    |ΔU| = "+num(abs(r[1].ys[0]-r[0].ys[0]),4)+" V    |ΔV| = "+num(abs(r[1].x-r[0].x))+" V",
+      judge([k,i]){
+        const {gain,mA,balanced}=circuits[k][i],ok=balanced&&mA<=least+1e-8;
+        const msg=ok?"上下臂等效阻值相當。能平分電壓時，總電阻越大，電池供電越省。":
+          balanced?"已經平分。上臂並聯會讓電池多供電，能否改在下臂原有的電阻上串聯？":
+          k===0||k===2?"這個插座使輸出占比更低。想辦法降低上臂阻值，或提高下臂的等效阻值。":
+          k===3&&G>=1/3-.001?"光是感測器一支路就已經分流太多。下方用有限的串聯電阻無法把整個下臂提高到 3 kΩ。":
+          gain<.5?"下臂分到的電壓不足。並聯電阻越小分流越多，串聯電阻越大分流越少。":
+          "下臂分到的電壓過多。比較兩次輸出占輸入的比例，試著減少補償。";
+        return {ok,note:msg+"  U = "+r.map(s=>num(s.x*gain,3)).join(" / ")+" V    I ("+supply+" V) = "+num(mA,3)+" mA"};
       }
     };
   });

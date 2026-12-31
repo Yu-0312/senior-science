@@ -9,6 +9,14 @@
     if(jobs.has(id)||!kit.cases.has(id)||!title||!lead||typeof make!=="function")throw Error("inquiry "+id);
     jobs.set(id,{title,lead,make});
   }
+  // Revised investigations keep their own physics and grades. A pupil who
+  // previously recorded an answer must be able to inspect it, including a
+  // failed attempt. The next fresh run always uses the current problem.
+  function revise(id,title,lead,make){
+    const previous=jobs.get(id);
+    if(!previous||previous.previous||!title||!lead||typeof make!=="function")throw Error("revision "+id);
+    jobs.set(id,{title,lead,make,previous});
+  }
   function axis(name,last,start=0,label=String){
     if(!name||!Number.isSafeInteger(last)||last<1||!Number.isInteger(start)||start<0||start>last||typeof label!=="function")
       throw RangeError("axis "+name);
@@ -25,8 +33,9 @@
   function handle(indices,x,y,change,color=mint,{tap=false,radius=24,name="",mark=true}={}){
     return {type:"handle",indices,x,y,change,color,tap,radius,name,mark};
   }
-  function open(m,v,keys){
-    const job=jobs.get(m.id);
+  function open(m,v,keys,state){
+    const current=jobs.get(m.id);
+    const job=state?.boardVersion===1&&current?.previous?current.previous:current;
     if(!job||!Number.isInteger(v)||v<0||v>=kit.variants(m)||!Array.isArray(keys)||
         keys.length>kit.count(m)||new Set(keys).size!==keys.length||
         keys.some(k=>!Number.isInteger(k)||k<0||k>=kit.count(m)))return null;
@@ -40,6 +49,7 @@
         return {n:index+1,k,i:d.i,j:twin?d.j:0,x:d.x,z:twin?d.z:null,values:d.values,ys:d.values.map(Number)};
       })};
     const plan=job.make(c);
+    if(current.previous&&plan)plan.boardVersion=job===current?2:1;
     if(!plan?.need){
       if(!Array.isArray(plan?.keys)||new Set(plan.keys).size<2||!plan.keys.every(k=>keys.includes(k))||
           !Array.isArray(plan.axes)||plan.axes.length<1||plan.axes.length>6||!plan.ask||!plan.hint||
@@ -97,6 +107,7 @@
   // An answer belongs to the readings it used. Changing the focus, adding a
   // reading not in the model, and switching projection all preserve the work.
   function reconcile(s,plan){
+    if(plan.boardVersion)s.boardVersion=plan.boardVersion;
     if(plan.need||!same(s.evidence,plan.keys)||!valid(plan,s.answer)){
       delete s.tried;delete s.answer;delete s.evidence;delete s.before;
       delete s.earlier;delete s.reason;
@@ -160,8 +171,20 @@
     const s=kit.restore(m,raw&&{v:raw.v,rows:raw.rows,cursor:raw.cursor,reference:raw.reference});
     restoreThoughts(m,s,raw);
     if(!s.rows.length||!jobs.has(m.id))return s;
-    const {plan}=open(m,s.v,s.rows);
-    if(plan.need||!same(raw.evidence,plan.keys)||!valid(plan,raw.answer))return s;
+    const revised=jobs.get(m.id).previous;
+    if(revised&&raw.boardVersion!==undefined&&raw.boardVersion!==1&&raw.boardVersion!==2)return s;
+    const fits=p=>!p.need&&same(raw.evidence,p.keys)&&valid(p,raw.answer);
+    let plan;
+    if(revised&&raw.boardVersion!==2&&Array.isArray(raw.answer)){
+      const past=open(m,s.v,s.rows,{boardVersion:1}).plan;
+      // Untagged web notebooks predate per-problem revisions. Preserve the
+      // previous geometry only when the actual observations still support it.
+      if(fits(past))plan=past;
+      else if(raw.boardVersion===1)return s;
+    }
+    if(!plan)plan=open(m,s.v,s.rows).plan;
+    if(!fits(plan))return s;
+    if(plan.boardVersion)s.boardVersion=plan.boardVersion;
     s.evidence=plan.keys.slice();s.answer=raw.answer.slice();
     if(valid(plan,raw.before)&&!same(raw.before,s.answer))s.before=raw.before.slice();
     if(valid(plan,raw.tried)&&!plan.judge(raw.tried.slice()).ok)s.tried=raw.tried.slice();
@@ -177,16 +200,16 @@
   }
   // Get a small, sufficient demonstration set without knowing any solution.
   // Try the student's existing observations first when suggesting a setting.
-  function example(m,v,rows=[]){
+  function example(m,v,rows=[],state){
     const keys=Array.from({length:kit.count(m)},(_,i)=>i).filter(i=>!rows.includes(i));
-    let all=rows.slice(),p=open(m,v,all).plan;
+    let all=rows.slice(),p=open(m,v,all,state).plan;
     for(const k of keys){
       if(!p.need)break;
-      all.push(k);p=open(m,v,all).plan;
+      all.push(k);p=open(m,v,all,state).plan;
     }
     if(p.need)return null;
     const keep=all.filter(k=>rows.includes(k)||p.keys.includes(k));
-    return open(m,v,keep).plan.need?all:keep;
+    return open(m,v,keep,state).plan.need?all:keep;
   }
   function demo(m,v,step){
     const s=kit.fresh(m,v);
@@ -197,6 +220,6 @@
     s.cursor=s.rows.at(-1);s.opened=step===3;
     return s;
   }
-  kit.inquiry={register,jobs,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,
+  kit.inquiry={register,revise,jobs,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,
     same,key,prepare,restore,reconcile,example,demo,writing,question,examples,restoreThoughts,write};
 })(window.ProbeLab);

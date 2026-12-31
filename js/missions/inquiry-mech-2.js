@@ -454,6 +454,89 @@
     };
   });
 
+  kit.inquiry.revise("truss-bridge","一根尺料，兩座桁架橋",
+    "兩座模型橋都高 2 m，跨中各承受 1200 N。找出一座中央上弦壓力不超過 1800 N 的橋，再找一座超標的橋。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<=1800&&b.ys[0]>1800);
+    if(!rows)return {need:"改變橋跨，保留一筆上弦壓力不超過 1800 N 和一筆超過 1800 N 的讀數。"};
+    // One setting gauge per bridge, not the total length of its members.
+    // Use decimetres throughout. With unchanged load and span Fh is fixed.
+    const moment=rows.map(r=>20*r.ys[0]);
+    const lengths=([i,j])=>[4+j,28+i-(4+j)];
+    const safe=(k,d)=>1800*d>=moment[k];
+    const wheel=arc(26,66,183,43,-206,26),X=d=>126+6*d;
+    const cut=line(18,X(4),153,X(22),153);
+    const wide=380/(rows[0].x+rows[1].x);
+    function bridge(k,h,t){
+      const width=wide*rows[k].x,x0=k?454-width:26,x1=x0+width,x=x0+width/2;
+      const y=110-h*1.3,color=k?gold:mint;
+      W(x,15,(k?"B  ":"A  ")+rows[k].x+" m",color,19);
+      for(const u of [x0,x1]){
+        P([[u-9,123],[u,110],[u+9,123]],dim,1.4,steel,true);
+        L(u-11,125,u+11,125,dim,2);
+      }
+      const bays=width>175?6:4;
+      for(let j=0;j<=bays;j++){
+        const u=x0+j*width/bays;
+        L(u,110,u,y,dim,1.8);
+        if(j<bays)L(u,j%2?y:110,u+width/bays,j%2?110:y,dim,1.9);
+      }
+      L(x0,110,x1,110,steel,5);L(x0,y,x1,y,color,4);
+      L(x0-8,84,x1+8,84,ink,1.2,true);
+      L(x0,110,x0,y,color,3.5);
+      C(x0,110,3.4,ink);C(x1,110,3.4,ink);
+      A(x,30,x,y-3,ink,2.8);
+      // The opposed arrowheads denote compression, not an extra applied load.
+      const s=min(36,width*.37);
+      for(const dir of [-1,1])A(x+dir*s,y,x+dir*(13-9*t),y,ink,2.5);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"轉輪送出尺料，拖刀口分成 A、B 兩把定高尺。每格 0.1 m。讓兩橋的中央上弦壓力都不超過 1800 N，總用料越短越好。",
+      hint:"橋跨和載重不變，中央上弦壓力乘橋高也不變。用兩筆原橋高 2 m 的讀數各估一次。刀口移動會讓一把尺變長，另一把變短。",
+      axes:[scale("送出總長",26,7,i=>(28+i)/10," m"),scale("刀口到左端",18,11,j=>(4+j)/10," m")],
+      grips:()=>[rail(0,wheel,ink),rail(1,cut,mint)],
+      draw(a,t){
+        const [i,j]=a,[u,v]=lengths(a),seam=X(u),end=X(u+v);
+        bridge(0,u,t);bridge(1,v,t);
+        R(126,175,324,23,bg,steel,4);
+        R(126,175,seam-126,23,mint);R(seam,175,end-seam,23,gold);
+        for(let k=0;k<=54;k++){
+          const x=X(k);
+          L(x,198,x,198-(k%10?k%5?5:10:16),x<end?bg:dim,k%5?1:1.8);
+        }
+        L(end,171,end,202,ink,2.3);
+        P(cut,steel,6);ticks(cut,1,5,5);
+        P([[seam-9,159],[seam+9,159],[seam,176]],ink,1.8,steel,true);
+        L(seam,175,seam,201,bg,3);
+        W(186,221,"A  "+u/10+" m",mint,20);
+        W(358,221,"B  "+v/10+" m",gold,20);
+        L(76,186,126,186,steel,7);
+        C(66,183,27,bg,steel,5);
+        dial(wheel,66,183,i,5,ink);
+        W(66,221,(u+v)/10+" m",ink,19);
+      },
+      live(a){
+        const [u,v]=lengths(a);
+        return text("總長 @0 m。A 跨 @1 m、高 @2 m。B 跨 @3 m、高 @4 m。虛線是原橋高 2 m。",(u+v)/10,rows[0].x,u/10,rows[1].x,v/10);
+      },
+      judge(a){
+        const d=lengths(a),pass=d.map((h,k)=>safe(k,h)),spare=d.map((h,k)=>safe(k,h-1));
+        const ok=pass.every(Boolean)&&!spare.some(Boolean);
+        const forces=text("上弦壓力 A @0 N、B @1 N。",n(moment[0]/d[0],1),n(moment[1]/d[1],1));
+        let why;
+        if(ok)why="兩把尺各少一格都會使對應的上弦超標。這裡只檢查中央上弦，不能據此判定整座橋。";
+        else if(pass.every(Boolean))why="兩橋都合格。分別想像降低 0.1 m，哪一座仍有餘裕？";
+        else if(!pass.some(Boolean))why="兩橋都超標。移動刀口只能挪用高度，無法同時增高兩座橋。";
+        else{
+          const k=pass[0]?1:0;
+          why=text(spare[1-k]?"@0 超標。另一座若少一格仍能合格，可以把尺料移給哪一邊？":
+            "@0 超標。另一座已不能再降低一格，兩把尺的總長還夠嗎？",k?"B":"A");
+        }
+        return {ok,note:forces+why};
+      }
+    };
+  });
+
   register("incline-friction-coefficient","感測器只說滑或停",
     "停住和滑下各量一次。把所有結果一起看，能把靜摩擦係數夾在僅剩一種材料的區間嗎？",c=>{
     const value=r=>tan(deg(r.x));
@@ -854,6 +937,72 @@
       judge([i]){
         const ok=abs(delta(i)-gap)<=best+1e-8;
         return {ok,note:text(ok?"前後段分別增速 @0 和 @1 km/s。後段船身較輕，少量燃料也能帶來較大增速。":"前後段分別增速 @0 和 @1 km/s。將後段減前段，再與兩次試飛相減的結果比較。",n(gain(i),3),n(b.ys[0]-gain(i),3))};
+      }
+    };
+  });
+
+  kit.inquiry.revise("rocket-equation","一秒後並肩飛行",
+    "兩艘探測船起初質量各為 100 kg，都靜止。量到一次增速低於 2.5 km/s 的試飛 A，再量一次達標的試飛 B。讓 B 留一部分燃料反推。",c=>{
+    const rows=pair(c.rows,(a,b)=>a.ys[0]<2.5&&b.ys[0]>=2.5);
+    if(!rows)return {need:"量兩個燃料占比，增速一筆低於 2.5 km/s，另一筆至少 2.5 km/s。"};
+    const [a,b]=rows,dry=100-b.x;
+    const X=i=>430-7*i,Y=j=>207-4*j;
+    // In the frame moving with A, splitting B's original burn costs the
+    // withheld increment once during flight, and twice after the reversal.
+    function run([i,j]){
+      const back=2000*Math.log((dry+j/2)/dry);
+      const gain=(b.ys[0]-a.ys[0])*1000-back;
+      return {gain,position:gain-50*i,velocity:gain-back};
+    }
+    function ship(x,y,color){
+      P([[x-14,y-5],[x-5,y-12],[x+10,y-8],[x+21,y],[x+10,y+8],[x-5,y+12],[x-14,y+5]],color,2,steel,true);
+      L(x-15,y-6,x-15,y+6,ink,3);
+    }
+    return {
+      keys:rows.map(r=>r.k),
+      ask:"兩船同時起步，A 用完燃料。拖 B 選起點，拉隔板預留燃料，1 s 後反推用完。噴氣視為瞬間完成。讓兩船沿航向的位置差不超過 25 m，速差不超過 50 m/s。",
+      hint:"B 反推前的質量是乾質量加預留燃料。反推減速量等於 2 km/s 乘上反推前後質量比的自然對數。起步增速也比試飛少了這一份。",
+      axes:[scale("B 起步落後距離",40,0,i=>50*i," m"),scale("反推燃料",44,0,j=>j/2," kg")],
+      grips:()=>[rail(0,line(40,X(0),76,X(40),76),gold),rail(1,line(44,53,Y(0),53,Y(44)),blue)],
+      draw(s,t){
+        const [i,j]=s,{gain,velocity}=run(s);
+        W(53,14,j/2+" kg",blue,18);
+        R(25,29,56,180,bg,dim,6);
+        R(28,Y(j),50,207-Y(j),blue,"none",1);
+        for(let k=0;k<=44;k++)L(25,Y(k),k%4?31:38,Y(k),k<j?bg:dim,k%4?1:1.7);
+        L(20,Y(j),86,Y(j),ink,3.5);
+        L(53,210,53,216,steel,5);
+        P([[46,216],[60,216],[67,229],[39,229]],dim,2,steel,true);
+        W(267,25,"A   "+a.ys[0]+" km/s",mint,18);
+        L(430,11,430,99,dim,1.4,true);ship(430,25,mint);
+        L(X(0),76,X(40),76,steel,4);
+        for(let k=0;k<=40;k++)L(X(k),65,X(k),k%5?60:54,dim,1.4);
+        ship(X(i),76,gold);
+        W(286,110,"B   "+(-50*i)+" m",gold,19);
+        // Relative flight lane, 40 px per km. At cutoff, draw the new
+        // velocity, without advancing the position by an extra time step.
+        R(105,130,362,105,bg,steel,8);
+        const start=290-2*i,x=start+gain*t*.04;
+        W(290,148,"A",mint,18);W(414,148,n(t,2)+" s",dim,17);
+        L(290,161,290,207,mint,1.5,true);
+        L(128,185,449,185,steel,2);
+        for(let k=-3;k<=3;k++)L(290+40*k,179,290+40*k,191,dim,1.4);
+        L(start,185,x,185,gold,3);
+        const v=t>=1?velocity:gain;
+        if(abs(v)>=1)A(x,185,x+Math.sign(v)*min(27,8+abs(v)/30),185,ink,2.4);
+        C(x,185,6,gold,ink,1.4);
+        W(172,217,"−3 km",dim,17);W(290,217,"0",mint,17);W(410,217,"+3 km",dim,17);
+      },
+      live([i,j]){
+        return text("B 起點落後 @0 m。起步用 @1 kg 燃料，反推前共 @2 kg，乾質量 @3 kg。下圖跟著 A 看 B 的位置，箭頭表示相對速度方向。",50*i,b.x-j/2,dry+j/2,dry);
+      },
+      judge(s){
+        const {position,velocity}=run(s),near=abs(position)<=25,matched=abs(velocity)<=50;
+        const reading=text("反推後，B 減 A 的位置差 @0 m、速度差 @1 m/s。",n(position,2),n(velocity,2));
+        const why=!matched?"起點只改變位置。多留燃料反推，起步增速和最後的速度會分別改變多少？":
+          !near?"末速接近了。反推前那一秒，B 相對 A 前進的距離要抵銷哪一段？":
+            "B 滑行時拉近距離，反推時才把速差縮小。這是編隊練習，還不能直接對接。";
+        return {ok:near&&matched,note:reading+why};
       }
     };
   });

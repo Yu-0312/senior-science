@@ -194,7 +194,7 @@ struct BenchJournal:View {
             }
         }else{
             if !log.verified {
-                Text(lab.lead).fixedSize(horizontal:false,vertical:true)
+                Text(work.brief.previousLead ?? lab.lead).fixedSize(horizontal:false,vertical:true)
             }
             if work.ready {
                 Button{work.setDrawing(true)}label:{
@@ -269,7 +269,10 @@ struct BenchJournal:View {
                     navigation.id("top")
                     backReference
                     intro(status)
-                    Text(lab.task).font(.system(size:21,weight:.bold,design:.rounded))
+                    if work.brief.boardVersion == 1 {
+                        supplementary("Original task. Save your work before resetting to the new question.")
+                    }
+                    Text(work.brief.previousTitle ?? lab.task).font(.system(size:21,weight:.bold,design:.rounded))
                         .lineLimit(nil).fixedSize(horizontal:false,vertical:true)
                     if log.rows.isEmpty && !work.showingDiagram {
                         supplementary(lab.story)

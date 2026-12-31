@@ -21,6 +21,76 @@ import SwiftUI
         let image=XCTAttachment(data:png,uniformTypeIdentifier:"public.png")
         image.name=name+".png";image.lifetime = .keepAlways;add(image)
     }
+    func testRevisedDiagramsRestoreTheCorrectInstrument() throws {
+        // Each pair was solved separately on the two sets of physical axes.
+        // A coordinate may happen to fit both but have a different meaning.
+        typealias Pair = (String, [Int], [Int], [Int], [Int], [Int], [Int])
+        let cases: [Pair] = [
+            ("rope-over-edge", [0,1], [0,1], [5], [0,1], [0,1], [22,27]),
+            ("truss-bridge", [5,6], [5,6], [25], [0,6], [0,6], [1,3]),
+            ("rocket-equation", [5,6], [5,6], [44], [0,6], [0,6], [21,38]),
+            ("energy-forms", [5,37], [37,5], [100], [5,37], [37,5], [22,9]),
+            ("loop-track", [3,4], [3,4], [8,1], [0,4], [0,4], [10,13]),
+            ("spring-scale-buoyancy", [0,1], [0,1], [22], [0,1], [0,1], [0,23]),
+            ("sound-properties", [1,2], [1,2], [8,4], [1,2], [1,2], [2,14]),
+            ("sound-vacuum", [0,1], [0,1], [40], [0,1], [0,1], [1,4]),
+            ("polarization", [3,5], [3,5], [7], [3,5], [3,5], [58,28]),
+            ("iv-measurement", [0,3], [0,3], [6,11], [0,3], [0,3], [87,47]),
+            ("voltage-divider", [0,1], [0,1], [48], [0,1], [0,1], [1,1]),
+            ("induction", [0,4], [0,4], [10], [0,4], [0,4], [2,20]),
+            ("em-spectrum", [0,1], [1,0], [18,6,1], [0,1], [1,0], [26,18]),
+            ("millikan", [0,20], [20,0], [30], [0,20], [0,20], [37,60])
+        ]
+        let library = try LabCollection.bundled.get()
+        let machine = try Observatory(library)
+        XCTAssertEqual(cases.count, 14)
+        for (id, oldRows, oldKeys, oldAnswer, rows, keys, answer) in cases {
+            let lab = try XCTUnwrap(library.entries.first { $0.id == id })
+            var previous = LabProgress(variant: 0)
+            previous.rows = oldRows
+            previous.evidence = oldKeys
+            previous.answer = oldAnswer
+            previous.opened = true
+            previous.verified = true
+            previous.reason = "The old observation"
+            let before = try Workbench(library: library, spec: lab, role: .challenge, draft: previous)
+            XCTAssertTrue(before.log.verified, id)
+            XCTAssertEqual(before.log.boardVersion, 1, id)
+            XCTAssertNotNil(before.brief.previousTitle, id)
+            XCTAssertNotEqual(before.brief.previousTitle, lab.task, id)
+            XCTAssertEqual(before.log.answer, oldAnswer)
+            XCTAssertEqual(before.log.reason, previous.reason)
+            previous.validateResult(lab, in: machine)
+            XCTAssertTrue(previous.verified, id)
+            XCTAssertEqual(previous.boardVersion, 1, id)
+            before.reset()
+            XCTAssertFalse(before.log.verified, id)
+            XCTAssertNil(before.brief.previousTitle, id)
+            XCTAssertEqual(before.log.boardVersion, 2, id)
+            let teacher = try Workbench(library: library, spec: lab, role: .teach, draft: previous, step: 3)
+            XCTAssertNil(teacher.brief.previousTitle, id)
+            XCTAssertEqual(teacher.log.boardVersion, 2, id)
+            XCTAssertTrue(teacher.log.reason.isEmpty)
+            var current = previous
+            current.rows = rows
+            current.evidence = keys
+            current.answer = answer
+            current.boardVersion = 2
+            current.reason = "The new observation"
+            current.validateResult(lab, in: machine)
+            XCTAssertTrue(current.verified, id)
+            let after = try Workbench(library: library, spec: lab, role: .challenge, draft: current)
+            XCTAssertEqual(after.log.boardVersion, 2, id)
+            XCTAssertNil(after.brief.previousTitle, id)
+            XCTAssertEqual(after.log.answer, answer)
+            XCTAssertEqual(after.log.reason, current.reason)
+            current.answer = [-1]
+            current.validateResult(lab, in: machine)
+            XCTAssertFalse(current.verified, id)
+            XCTAssertTrue(current.reason.isEmpty)
+        }
+    }
+
     func testLibraryLayouts() throws {
         let shelf=LabShelf(try LabCollection.bundled.get(),defaults:nil)
         func home()->some View { LibraryHome(shelf:shelf,hasBegun:false,start:{}) }
