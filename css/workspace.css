@@ -157,3 +157,26 @@ body:has(.instrument-dialog[open]){overflow:hidden}
 .investigate-optics a{display:flex;align-items:center;gap:7px;min-height:44px;line-height:1.3;padding:8px;font-size:14px;border-radius:10px;background:var(--bg)}
 .investigate-optics a span{color:var(--accent);font-size:12px}
 @media(max-width:580px){.investigate-optics>div{grid-template-columns:1fr 1fr}.investigate-optics a{font-size:13px}}
+
+/* A second instrument can use a result established at the first one. */
+.investigate-application{border-block-start:1px solid var(--border);margin-top:14px;padding-top:10px}
+.investigate-application a{text-decoration:none;color:var(--text);display:flex;align-items:center;
+  min-height:44px;gap:10px;overflow-wrap:anywhere;line-height:1.45;font-size:15px;
+  padding:8px 12px;border:1px solid var(--border);border-radius:12px}
+.investigate-application>a{background:color-mix(in srgb,var(--accent) 7%,var(--panel-solid))}
+.investigate-application b{color:var(--accent);font-size:13px;flex:none}
+.investigate-application>a .board-invite-image{flex-basis:90px;background:#0b192a}
+.investigate-application>a>span:last-child{margin-inline-start:auto;color:var(--accent)}
+.investigate-application summary{cursor:pointer;color:var(--text-dim);font-size:14px;
+  padding:10px 2px;min-height:44px}
+.investigate-application details>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.investigate-application details a{justify-content:center;text-align:center;font-weight:600;font-size:14px}
+@media(max-width:550px){
+  .investigate-application>a{display:grid;grid-template-columns:26% minmax(0,1fr) auto;gap:2px 10px}
+  .investigate-application>a .board-invite-image{grid-column:1;grid-row:1/3;width:100%}
+  .investigate-application>a>span:last-child{grid-column:3;grid-row:1/3}
+  .investigate-application>a:not(:has(img)){grid-template-columns:minmax(0,1fr) auto}
+  .investigate-application>a:not(:has(img))>span:last-child{grid-column:2}
+  .investigate-application details>div{grid-template-columns:1fr}
+  .investigate-application details a{justify-content:flex-start}
+}

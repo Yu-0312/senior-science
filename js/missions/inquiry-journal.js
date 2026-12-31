@@ -149,7 +149,7 @@
     const conclusion=el("section","evidence",sheet);
     if(teacher&&window.PhysicsLabQR&&window.PhysicsLabSite){
       const to=new URL("missions.html",window.PhysicsLabSite.siteUrl);
-      to.hash=id+"/challenge/board"+trail;
+      to.hash=id+(s.certified?"/challenge":"/challenge/board")+trail;
       const qr=el("div","pupil-code",conclusion);
       qr.innerHTML=window.PhysicsLabQR.svg(to.href);
       el("div","",qr,"掃碼動手做");
@@ -192,7 +192,7 @@
       sheet.classList.add("editing");
     }
     const download=el("a","chip",bar,"下載圖文檔");
-    download.download=id+(teacher?"-worksheet":"-record")+".html";
+    download.download=id+(s.certified?"-application-"+(s.round+1):"")+(teacher?"-worksheet":"-record")+".html";
     download.href="#";
     download.addEventListener("click",()=>{
       // Include only the two drawings, selected readings and the learner's

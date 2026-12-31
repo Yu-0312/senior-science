@@ -85,7 +85,7 @@
     try { return volatile ? null : localStorage.getItem(k); }
     catch { volatile=true;return null; }
   }
-  const B=kit.inquiry;
+  const B=kit.inquiry,C=kit.consequence;
   function priorBoard(m){
     const name=B.key(m),json=raw(name);
     if(!json)return volatile?memory.get(name):null;
@@ -169,11 +169,11 @@
   }
   // Only course identifiers enter these links. A scan opens the learner's
   // independent investigation. A teacher may copy a fixed classroom scene.
-  function shareInquiry(name,id,step,host,action,via){
+  function shareInquiry(name,id,step,host,action,via,application=false){
     const to=new URL("missions.html",window.PhysicsLabSite.siteUrl);
-    to.hash=id+"/challenge/board"+via;
+    to.hash=id+(application?"/challenge":"/challenge/board")+via;
     const lesson=new URL(to);
-    lesson.hash=id+"/teach/board/"+step+via;
+    lesson.hash=id+(application?"/teach/apply/":"/teach/board/")+step+via;
     const panel=el("dialog","studio-share inquiry-share",host);
     const title=el("h2","",panel,name);
     title.id="inquiry-share-title";title.tabIndex=-1;
@@ -191,8 +191,9 @@
       },code);
       return input;
     }
-    offer(to,"生徒用の作図リンク","リンクをコピー","inquiry-student-link");
-    el("h3","",panel,"授業用リンク"+" · "+["1 回目","比較元","図で解く"][step-1]);
+    offer(to,application?"生徒用の測定リンク":"生徒用の作図リンク","リンクをコピー","inquiry-student-link");
+    const where=application?window.PhysicsApplicationIndex?.get(id)?.[step]||name:["1 回目","比較元","図で解く"][step-1];
+    el("h3","",panel,"授業用リンク"+" · "+where);
     el("p","muted",panel,"この段階の例を開きます。ここでの操作は現在の画面に残ります。");
     offer(lesson,"授業用リンク","この手順をコピー","inquiry-node-link");
     button(panel,"primary","閉じる",()=>panel.close(),"close-inquiry-share");
@@ -249,12 +250,21 @@
     recentMemory=[[id,mode],...entries.slice(0,23)];
     try{localStorage.setItem(recentKey,JSON.stringify(recentMemory));}catch{}
   }
-  function inventory(studio) {
+  function inventory(studio,applied=false) {
     const active=new Map(), solved=new Set(), trail=recent().filter(([,step])=>studio===(step==="studio"||step==="model"));
     const modes=new Map(trail);
     const rows=new Map();
     for(const [id,m] of cases){
-      if(studio){
+      if(applied){
+        if(!C?.has(m))continue;
+        const run=load(m,false),f=load(m,true).rows.length,n=run.rows.length;
+        rows.set(id,{free:f,run:n,step:"challenge"});
+        // Old meters and the independent drawing share a lesson id, not
+        // the application rubric. Show exactly where a student left off.
+        if(run.certified&&run.done)solved.add(id);
+        else if(n)active.set(id,{step:"challenge",label:run.certified?
+          "測定結果を使う"+" · 2 / 2":run.done?"以前の測定課題を達成":"測定"+" · 1 / 2"});
+      }else if(studio){
         const spec=kit.studio.labs.get(id);
         if(!spec)continue;
         const raw=kit.studio.raw(id);
@@ -338,17 +348,17 @@
   // Find the piece of evidence behind a match instead of leaving a student
   // wondering why an unrelated looking card appeared. Terms need not be in
   // the same order or field. A part description can supply a missing term.
-  function evidence(id,item,m,studio,terms){
+  function evidence(id,item,m,studio,terms,application){
     if(!terms.length)return {};
     const spec=kit.studio.labs.get(id);
-    const title=[pad(item.no),item.title,studio?spec?.title:m.title,studio?spec?.method:m.goal];
+    const title=[pad(item.no),item.title,studio?spec?.title:application?.[0]||m.title,studio?spec?.method:m.goal];
     const hidden=terms.filter(t=>!fold(title.join(" ")).includes(t));
     if(!hidden.length)return {};
     const names=kit.studio.partCaptions?.get(id)||[];
     const notes=kit.studio.notes?.get(id)||[];
     const fields=[
       ...names.map((name,i)=>({text:name,part:i})),
-      ...[id,item.unit,item.topic,spec?.question,...(spec?.chapters||[]),spec?.method,
+      ...[...(application||[]),id,item.unit,item.topic,spec?.question,...(spec?.chapters||[]),spec?.method,
           m.x,...m.y,m.title,m.story,m.goal,...(B.index.get(id)||[]),spec?.title,spec?.goal,spec?.volume?"3D装置":"",
           ...(spec?.stages||[]).map(p=>p.goal)].filter(Boolean).map(text=>({text:String(text)})),
       ...notes.map((text,i)=>({text,part:i}))
@@ -365,27 +375,32 @@
     if(remaining.size)return null;
     return {clue:hits.map(h=>h.text).join(" · "),part:hits.find(h=>h.part!=null)?.part};
   }
-  function library(studio,guide=false,classroom=false) {
+  function library(studio,guide=false,classroom=false,applied=false) {
+    const applications=window.PhysicsApplicationIndex;
+    const total=applied?applications?.size||0:cases.size;
     document.title = guide?"装置図鑑"+" · "+"立体実験室":"物理実験室｜立体実験室";
     if(classroom)document.title="授業用の図"+" · "+"立体実験室";
+    if(applied)document.title="測定結果を使う"+" · "+(classroom?"授業の要点":"測定ミッション");
     const {active,solved,latest,rows:measurements}=guide||classroom?
-      {active:new Map(),solved:new Set(),rows:new Map()}:inventory(studio);
-    const kind=guide?"parts":classroom?"teach":studio?"studio":"data";
-    const todo=()=>filtersByLab[kind];
+      {active:new Map(),solved:new Set(),rows:new Map()}:inventory(studio,applied);
+    const kind=(guide?"parts":classroom?"teach":studio?"studio":"data")+(applied?"-apply":"");
+    const todo=()=>filtersByLab[kind]||"";
     const head = el("section","intro",root);
     const left = el("div","",head);
     el("p","kicker",left,guide?"PHYSICS  /  3D ATLAS":"PHYSICS  /  FIELD LAB");
-    el("h1","",left,guide?"装置図鑑":classroom?"授業用の図":"立体実験室");
-    el("p","muted",left,guide?"部位を選び、模型を回して位置を確かめよう。":studio?"装置を選んで、自分の方法で根拠を見つけよう。":classroom?"測定 1 回目、比較、図で解くの 3 段階から選べます。授業中の操作は、生徒の記録に影響しません。":"法則を探し、自分で測った記録を使って課題を解こう。");
+    el("h1","",left,applied?"測定結果を使う":guide?"装置図鑑":classroom?"授業用の図":"立体実験室");
+    el("p","muted",left,applied?
+      (classroom?"条件を選び、測定結果を使って実演できます。投影中の操作は生徒の記録に残りません。":
+      "一つ目の装置で法則を見つけ、その測定結果を別の装置の課題に使います。"):guide?"部位を選び、模型を回して位置を確かめよう。":studio?"装置を選んで、自分の方法で根拠を見つけよう。":classroom?"測定 1 回目、比較、図で解くの 3 段階から選べます。授業中の操作は、生徒の記録に影響しません。":"法則を探し、自分で測った記録を使って課題を解こう。");
     const right = el("div","tally",left);
     if(classroom){
-      el("strong","",right,B.index.size+" × 3");
+      el("strong","",right,(applied?total:B.index.size)+" × 3");
       el("span","",right,"各課題に 3 つの開始位置");
     }else if(!guide){
-      el("strong","",right,solved.size+" / "+cases.size);
-      const totalLabel=studio?"この端末で完了した実習":"この端末で完了した測定課題";
+      el("strong","",right,solved.size+" / "+total);
+      const totalLabel=applied?"クリアした応用課題":studio?"この端末で完了した実習":"この端末で完了した測定課題";
       el("span","",right,totalLabel);
-      const bar=el("progress","",right);bar.max=cases.size;bar.value=solved.size;
+      const bar=el("progress","",right);bar.max=total;bar.value=solved.size;
       bar.setAttribute("aria-label",totalLabel);
     }
     if(guide){
@@ -395,6 +410,16 @@
       el("span","kicker",caption,"03  /  "+lesson.get("pendulum").title);
       el("strong","",caption,"フォトゲートはどうやって時間を測る？");
       el("span","launch",caption,"フォトゲートを見る →");
+    }else if(applied&&(classroom||!latest)&&applications?.has("photoelectric")){
+      const id="photoelectric",title=applications.get(id);
+      const feature=link(head,"featured",null,"#"+id+(classroom?"/teach/apply/2":"/challenge"));
+      const panel=el("div","inquiry-preview featured-image",feature);
+      panel.dataset.inquiry=id;panel.dataset.round="1";
+      illustration(panel,id,true);
+      const caption=el("div","featured-copy",feature);
+      el("span","kicker",caption,"K⊥  /  "+lesson.get(id).title);
+      el("strong","",caption,title[0]);
+      el("span","launch",caption,(classroom?title[2]:"測定")+" →");
     }else if(classroom){
       const feature=link(head,"featured",null,"#freefall/teach/board/3");
       illustration(el("div","featured-image",feature),"freefall",true);
@@ -410,7 +435,7 @@
       illustration(picture,latest,true);
       const caption=el("div","featured-copy",feature);
       el("span","kicker",caption,"RESUME  /  "+pad(info.no));
-      el("strong","",caption,info.title);
+      el("strong","",caption,applied?applications.get(latest)[0]:info.title);
       el("span","last-stage",caption,item.label);
       el("span","launch",caption,"続きを開く →");
     }else if(studio){
@@ -441,20 +466,28 @@
     }
     const units = [...new Set(catalog.map(a=>a[2]))];
     select("すべての単元",units.map(t=>[t,t]),guide?partUnit:unit,t=>{if(guide)partUnit=t;else unit=t;});
-    if(!studio&&!guide&&!classroom)select("測定値の検証方法",Object.entries(labels),type,t=>type=t);
+    if(!studio&&!guide&&!classroom&&!applied)select("測定値の検証方法",Object.entries(labels),type,t=>type=t);
     if(!guide&&!classroom)select("進み具合",[["started","挑戦中"+" · "+active.size],
-      ["solved","完了"+" · "+solved.size],["todo","未達成"+" · "+(cases.size-solved.size)]],
+      ["solved","完了"+" · "+solved.size],["todo","未達成"+" · "+(total-solved.size)]],
       todo(),v=>filtersByLab[kind]=v);
     const resultLine=el("div","row match-row",root);
+    if(!studio&&applications?.size){
+      const paths=el("div","inquiry-routes application-tabs",resultLine);
+      const to=classroom?"#measurements/teach":"#measurements";
+      const all=link(paths,"",classroom?"図で解く":"測定一覧",to);
+      const extra=link(paths,"","測定結果を使う"+" · "+applications.size,to+"/apply");
+      (applied?extra:all).setAttribute("aria-current","page");
+    }
     const count = el("p","muted results",resultLine); count.setAttribute("role","status");
     const art=studio&&!guide?button(resultLine,"link preview-style","平面図",()=>{flat=!flat;results();}):null;
     if(!guide){
       if(classroom)tools.classList.add("atlas-tools");
-      const role=link(resultLine,"inquiry-role",classroom?"生徒の測定に戻る":"授業用の図",classroom?"#measurements":"#measurements/teach");
+      const role=link(resultLine,"inquiry-role",classroom?"生徒の測定に戻る":applied?"授業の要点":"授業用の図",
+        (classroom?"#measurements":"#measurements/teach")+(applied?"/apply":""));
       role.setAttribute("aria-label",role.textContent+" · "+(classroom?"測定ミッション":"各課題に 3 つの開始位置"));
     }
     const lists = el("div","topics",root);
-    lists.classList.toggle("inquiry-catalog",classroom);
+    lists.classList.toggle("inquiry-catalog",classroom||applied);
     lists.addEventListener("click",e=>{
       const dest=e.target.closest("a");
       if(dest)resume={href:dest.getAttribute("href"),pin:!!dest.closest(".atlas-pins"),y:window.scrollY,kind};
@@ -505,8 +538,9 @@
         const m=cases.get(id), item=lesson.get(id);
         const spec=studio?kit.studio.labs.get(id):null;
         const visible=todo()==="started"?active.has(id):todo()==="solved"?solved.has(id):todo()==="todo"?!solved.has(id):true;
-        if(!m||studio&&!spec||unit&&item.unit!==unit||!studio&&!classroom&&type&&m.kind!==type||!visible||classroom&&!B.index.has(id))return false;
-        const match=evidence(id,item,m,studio,terms);
+        if(applied&&!applications?.has(id))return false;
+        if(!m||studio&&!spec||unit&&item.unit!==unit||!studio&&!classroom&&!applied&&type&&m.kind!==type||!visible||classroom&&!B.index.has(id))return false;
+        const match=evidence(id,item,m,studio,terms,applied?applications.get(id):null);
         if(match)clues.set(id,match);
         return !!match;
       });
@@ -529,9 +563,9 @@
           const spec=studio?kit.studio.labs.get(id):null;
           const card=el("div","specimen",grid);
           const current=active.get(id),stats=measurements.get(id),complete=solved.has(id);
-          const task=studio?"studio":classroom?"teach/board/3":stats?.step||challenge(id);
-          const feature=classroom||task==="challenge/board"?B.index.get(id):null;
-          const target=studio||classroom||complete?task:current?.step||"try";
+          const task=applied?(classroom?"teach/apply/1":"challenge"):studio?"studio":classroom?"teach/board/3":stats?.step||challenge(id);
+          const feature=applied?[applications.get(id)[0],m.goal]:classroom||task==="challenge/board"?B.index.get(id):null;
+          const target=applied||studio||classroom||complete?task:current?.step||"try";
           card.classList.toggle("recorded",!!current);
           card.classList.toggle("finished",complete);
           const a=link(card,"ticket",null,destination(id,target));
@@ -545,8 +579,9 @@
               scene.classList.add("render");
               illustration(scene,id);
             }else scene.dataset.preview=id;
-          }else if(classroom){
+          }else if(classroom||applied){
             const preview=el("div","inquiry-preview",a);
+            if(applied)preview.dataset.round="0";
             preview.dataset.inquiry=id;
             illustration(preview,id);
           }else{
@@ -594,13 +629,14 @@
             demo.setAttribute("aria-label",demo.textContent+" · "+info.title);
           }else if(classroom){
             const links=el("div","card-links inquiry-entries",card);
-            ["1 回目","比較元","図で解く"].forEach((label,i)=>{
-              const go=link(links,"",label,"#"+id+"/teach/board/"+(i+1));
+            if(applied)links.classList.add("application-entries");
+            (applied?applications.get(id).slice(1):["1 回目","比較元","図で解く"]).forEach((label,i)=>{
+              const go=link(links,"",label,"#"+id+(applied?"/teach/apply/":"/teach/board/")+(i+1));
               go.setAttribute("aria-label",info.title+" · "+label);
             });
           }else{
             const links=el("div","card-links meter-links",card);
-            for(const [step,label,n] of [["try","自由探究",stats?.free],[task,"課題に挑む",stats?.run]]){
+            for(const [step,label,n] of [["try","自由探究",stats?.free],[task,applied?"測定結果を使う":"課題に挑む",stats?.run]]){
               const go=link(links,step==="try"?"demo-link":"",label,destination(id,step));
               if(n)el("small","",go,n+" "+"組");
               go.setAttribute("aria-label",info.title+" · "+label+(n?" · "+n+" "+"件の測定記録":""));
@@ -608,7 +644,8 @@
           }
         }
       }
-      if(classroom)cleanup=B.preview(lists);
+      if(applied)cleanup=B.preview(root);
+      else if(classroom)cleanup=B.preview(lists);
       else if(studio)cleanup=kit.studio.previews(lists);
     }
     search.onfocus=preloadNotes;
@@ -760,18 +797,26 @@
   let carry;
   function start(m,mode,board=false,node=0,practice=null) {
     const free=mode==="try", teacher=mode==="teach", dual=two(m);
-    const embedded=board&&window!==parent&&location.protocol!=="file:"&&new URLSearchParams(location.search).get("inside")==="lesson";
+    const application=!free&&!board&&!!C?.has(m);
+    const embedded=(board||application)&&window!==parent&&location.protocol!=="file:"&&new URLSearchParams(location.search).get("inside")==="lesson";
     if(embedded)html.classList.add("inside-lesson");
-    const relay=fields=>parent.postMessage({type:"bench-state",id:m.id,board:true,teacher,...fields},location.origin);
+    const relay=fields=>parent.postMessage({type:"bench-state",id:m.id,board,application,teacher,...fields},location.origin);
     const info=lesson.get(m.id), blind=m.kind==="B", transfer=!board && !free && !!m.scenarios;
     const pair=m.kind==="P" || m.kind==="T";
     const selectRows=!board && !free && pair;
     const minimum=m.kind==="E"?3:2;
+    let replayKey=null;
     const origin="#"+m.id;
     const from=location.hash.split("/").at(-1);
     const via=from.startsWith("from-")&&from.slice(5)!==m.id&&B.question(m,from.slice(5))?from.slice(5):null;
     const trail=via?"/from-"+via:"";
     let s=board?(teacher?B.demo(m,0,node):B.restore(m,priorBoard(m))):teacher?fresh(m):load(m,free);
+    // A finished record from a previous edition stays available. Only a
+    // new or unfinished student run adopts the additional instrument.
+    if(application){
+      if(teacher&&node)s=C.demo(m,node-1);
+      else if(!s.done&&s.round===undefined)C.begin(m,s,teacher?0:undefined);
+    }
     function reuse(source){
       // Never erase a prediction already made at this bench. Restore only
       // observations, with their voluntary notes, never a grade or solution.
@@ -792,26 +837,46 @@
     let heading=board?feature[0]:m.title;
     document.title=heading+" · "+info.title;
     const top=el("div","breadcrumb",root);
-    link(top,"back",teacher&&board?"‹  授業用の図に戻る":"‹  測定ミッションへ",teacher&&board?"#measurements/teach":"#measurements");
+    const toApplied=application&&(teacher||!resume||resume.kind?.endsWith("-apply"));
+    link(top,"back",toApplied?"‹  "+"測定結果を使う":teacher&&board?"‹  授業用の図に戻る":"‹  測定ミッションへ",
+      (teacher&&(board||toApplied)?"#measurements/teach":"#measurements")+(toApplied?"/apply":""));
     el("span","topic",top,pad(info.no)+"  /  "+info.unit+"  /  "+info.title);
     const wrap=el("article","mission",root);wrap.dataset.kind=m.kind;
     const header=el("div","heading",wrap);
     const name=el("div","",header);
-    el("span","tag",name,board?m.title:labels[m.kind]);
+    const activityTag=el("span","tag",name,board?m.title:labels[m.kind]);
     const boardTitle=el("h1","",name,heading);
     modes(header,origin,mode,board,trail);
     if(board)wrap.classList.add("investigating");
     const intro=!free&&feature?el("div","inquiry-intro",wrap):wrap;
     if(intro!==wrap&&!embedded){
       const nav=el("div","inquiry-routes",intro);
-      for(const [path,title] of [["/board","図で解く"],["","測定値で解く"]]){
+      for(const [path,title] of [["/board","図で解く"],["",C?.has(m)?"測定結果を使う":"測定値で解く"]]){
         const a=link(nav,"",title,origin+"/"+mode+path+trail);
         if(!!path===board)a.setAttribute("aria-current","page");
       }
     }
-    const stations=board&&teacher?el("div","inquiry-nodes",intro):null;
+    const stations=(board||application)&&teacher?el("div","inquiry-nodes",intro):null;
     const boardStory=el("p","story",intro,board?feature[1]:m.story);
     const prompt=el("p","mobile-goal",wrap,m.goal);
+    function applicationNodes(){
+      stations.replaceChildren();
+      stations.setAttribute("role","group");
+      stations.setAttribute("aria-label","応用例を選んで実演");
+      stations.classList.add("application-nodes");
+      const labels=window.PhysicsApplicationIndex?.get(m.id);
+      const row=el("div","",stations);
+      for(let i=0;i<3;i++){
+        const a=link(row,"",labels?.[i+1]||("応用"+" "+(i+1)),origin+"/teach/apply/"+(i+1)+trail);
+        if(s.certified&&s.round===i)a.setAttribute("aria-current","step");
+        a.onclick=e=>{
+          if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button||!embedded&&a.hash!==location.hash)return;
+          e.preventDefault();
+          if(embedded)history.replaceState(history.state,"",a.hash);
+          route();
+        };
+      }
+    }
     const conflict=el("div","warning conflict",wrap);
     conflict.hidden=true; conflict.setAttribute("role","alert");
     el("span","",conflict,"別のタブで進捗が更新されたため保存を停止しました。必要な記録を先にダウンロードしてください。");
@@ -877,7 +942,7 @@
       });
     }
     const choose = (i,j) => {
-      if (s.done) return;
+      if (s.done||s.certified) return;
       s.cursor=key(m,i,j);msg="";warn=false;paint();
       announce(free||s.rows.includes(s.cursor)?values(data(s.cursor)):errors.unseen);
     };
@@ -897,6 +962,11 @@
       if(volatile) nfo.textContent=storageWarning;
     }
     function play(k) {
+      if(s.certified){
+        replayKey=k;
+        turn(false);
+        return;
+      }
       if (s.done) return;
       if(board)s.opened=false;
       s.cursor=k;
@@ -928,7 +998,7 @@
     // A completed attempt can still have an unrelated (even unmeasured)
     // cursor. Display only the settings actually submitted, also on reload.
     function proofRows(){
-      if(board)return exercise.plan.keys;
+      if(board||s.certified)return exercise.plan.keys;
       if(blind||transfer)return s.rows;
       if(selectRows)return s.pick;
       if(m.kind==="E")return [s.cursor-1,s.cursor,s.cursor+1];
@@ -989,6 +1059,10 @@
     }
     function verify() {
       const result=grade(m,s);
+      if(result==="apply"&&application&&C.certify(m,s)){
+        warn=false;msg="";hint=false;reset=false;
+        revisit();commit();return;
+      }
       if (result==="won") {
         s.done=true;msg="";warn=false;hint=false;
         paint();
@@ -1043,7 +1117,7 @@
     // evidence and hints are redrawn. The canvas owns its pointer capture.
     function revisit(){
       paint();
-      const destination=s.opened?sheet.querySelector("h2"):s.done?side.querySelector("h2"):adjustments.querySelector(".meter-question");
+      const destination=s.opened?sheet.querySelector("h2"):s.done||s.certified?side.querySelector("h2"):adjustments.querySelector(".meter-question");
       destination?.focus({preventScroll:true});
       const place=s.opened?sheet:surface;
       if(place.getBoundingClientRect().top<0||place.getBoundingClientRect().bottom>innerHeight)
@@ -1056,7 +1130,7 @@
     }
     function commit(){
       save();
-      if(!teacher&&conflict.hidden)remember(m.id,"challenge/board");
+      if(!teacher&&conflict.hidden)remember(m.id,board?"challenge/board":"challenge");
     }
     function bring(source){
       if(s.rows.length||!source.rows.length||teacher)return;
@@ -1106,7 +1180,7 @@
     }
     function testDrawing(){
       const result=exercise.plan.judge(s.answer.slice());
-      if(result.ok){
+      if(result.ok&&(!application||grade(m,s)==="won")){
         if(!teacher&&s.tried)s.earlier=s.tried.slice();
         s.done=true;delete s.tried;delete s.before;hint=false;
       }else s.tried=s.answer.slice();
@@ -1145,8 +1219,10 @@
         }
         // The same hash can be selected again after changing the apparatus.
         a.onclick=e=>{
-          if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button||a.hash!==location.hash)return;
-          e.preventDefault();route();
+          if(e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button||!embedded&&a.hash!==location.hash)return;
+          e.preventDefault();
+          if(embedded)history.replaceState(history.state,"",a.hash);
+          route();
         };
       });
     }
@@ -1156,7 +1232,7 @@
       el("span","tag",row,s.done?"✓ 検証済み":teacher?"授業で実演":s.opened?"図で解く":"測定");
       el("span","serial",row,"測定済み "+s.rows.length+" 組");
       const share=teacher?button=>shareInquiry(exercise.title,m.id,
-        s.opened?3:s.rows.length>1?2:1,wrap,button,trail):null;
+        application?s.round+1:s.opened?3:s.rows.length>1?2:1,wrap,button,trail,application):null;
       if(share){
         const launch=button(row,"link inquiry-code","生徒用 QR",()=>share(launch),"inquiry-share");
         launch.setAttribute("aria-haspopup","dialog");
@@ -1173,10 +1249,11 @@
       paper?.(row);
       const heading=el("h2","",side,s.done?"証拠を確認":s.opened?"図に使った測定値":p.need?"実験の条件":"図を解く準備ができた");
       heading.tabIndex=-1;
-      if(teacher)exampleNodes();
+      if(teacher&&board)exampleNodes();
       if(p.need)el("p","inquiry-story",side,m.story);
       if(!s.opened){
-        if(s.done)button(side,"primary","図をもう一度見る",()=>turn(true),"inquiry-open");
+        if(application)button(side,"primary",s.done?"図をもう一度見る":"応用問題に戻る",()=>turn(true),"inquiry-open");
+        else if(s.done)button(side,"primary","図をもう一度見る",()=>turn(true),"inquiry-open");
         else if(p.need){
           if(teacher&&guide){
             const ask=el("aside","meter-ask",side);
@@ -1207,8 +1284,9 @@
         const notes=el("details","inquiry-pocket",null);
         const summary=el("summary","",notes);
         el("span","",summary,units);
+        if(application&&p.keys.length>3)el("span","inquiry-key",summary,"測定済み "+p.keys.length+" 組");
         for(const k of p.keys){
-          const r=data(k),row=el("span","inquiry-key",summary);
+          const r=data(k),row=el("span","inquiry-key",application&&p.keys.length>3?notes:summary);
           el("b","",row,"#"+(s.rows.indexOf(k)+1));
           el("span","",row,names(r)+"  →  "+r.values.join(" · "));
         }
@@ -1217,14 +1295,21 @@
       }
       if(p.need)recentReadings(side);
       else{
-        const list=el("ol","inquiry-sources",side);
+        if(application){
+          el("strong","application-result",side,exercise.lead);
+          const why=el("details","application-why",side);
+          el("summary","",why,"最初の測定結果の読み方");
+          el("p","muted",why,m.story);
+          el("p","muted",why,m.why);
+        }
+        const list=el("ol",application&&s.done?"inquiry-sources proof":"inquiry-sources",side);
         for(const k of p.keys){
           const entry=el("li","",list);
           el("span","",entry,"#"+(s.rows.indexOf(k)+1));
           const row=el("div","",entry);
           el("p","",row,labeled(data(k)));el("strong","",row,values(data(k)));
         }
-        el("p","muted inquiry-story",side,m.story);
+        if(!application)el("p","muted inquiry-story",side,m.story);
       }
       if(s.done){
         if(blind)el("strong","solution",side,m.z+"  "+m.zs[s.v].text);
@@ -1232,7 +1317,7 @@
         if(embedded)button(side,"primary","元の問題に戻る",()=>relay({close:true}),"return-to-lesson");
         else fieldOffer(side,m.id,teacher);
       }
-      if(embedded)relay({node:s.opened?3:s.rows.length>1?2:1,solved:!!s.done,view});
+      if(embedded&&board)relay({node:s.opened?3:s.rows.length>1?2:1,solved:!!s.done,view});
     }
     const guide=kit.measure.questions.get(m.id);
     let previousSample=null;
@@ -1273,7 +1358,7 @@
     const stage=el("div","meter-space",surface);
     const notice=el("p","meter-offline",surface);
     const adjustments=el("div","meter-adjustments",bench);
-    const sheet=board?el("section","inquiry-board",bench):null;
+    const sheet=board||application?el("section","inquiry-board",bench):null;
     notice.hidden=true;notice.setAttribute("role","status");
     stage.id="measurement-space";three.setAttribute("aria-controls",stage.id);
     const initial=unwrittenView??new URLSearchParams(location.search).get("view");
@@ -1312,7 +1397,7 @@
       if (blind&&!free) {
         const hidden=el("div","meter target",out);
         el("span","muted",hidden,m.z);
-        el("strong","digit",hidden,s.done?m.zs[s.v].text:"?");
+        el("strong","digit",hidden,s.done||s.certified?m.zs[s.v].text:"?");
       }
       pressed(three,view==="3d");pressed(flatView,view==="2d");pressed(chart,view==="chart");
       pause.hidden=!(view==="2d"&&show&&!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -1322,7 +1407,7 @@
       if(view==="3d"){
         if(!device)device=kit.measure.mount({root,stage,tab:three,el,button,m,free,
           select:choose,read:()=>take(true),announce,fail:fallback});
-        device.update(s,cursor);
+        device.update(s.certified?{...s,done:true}:s,cursor);
       }else device?.hide();
       if(view==="2d"){
         const display=el("div","display",surface);
@@ -1345,10 +1430,10 @@
         el("p","caption",surface,show?labeled(r):"条件を決めて測定し、結果を観察しよう。");
       }else if(view==="chart"){
         const chart=el("div","plot",surface);
-        stopPlot=kit.plot(chart,m,{...s,cursor},free,choose,oldChart);
+        stopPlot=kit.plot(chart,m,{...s,cursor,done:s.done||!!s.certified},free,choose,oldChart);
       }
       comparison(surface,r,show);
-      if (!s.done) {
+      if (!s.done&&!s.certified) {
         if(board)guidance();else question();
         const controls=el("div","controls",adjustments);
         if (blind&&free) dial(controls,m.z,m.zs,s.v,"v",i=>{
@@ -1391,7 +1476,18 @@
       el("span","tag",line,s.done?"✓ 検証済み":free?"自由探究":teacher?"授業で実演":ready?"新しい場面で予測":"課題に挑む");
       const meter=el("span","serial samples",line,"測定済み "+s.rows.length+" 組");
       if(!free&&!s.done&&!ready)el("span","",meter,"最低 "+minimum+" 組");
-      const header=el("h2","",side,s.done?"証拠を確認":ready?scenario.prompt:m.goal);
+      const header=el("h2","",side,application&&s.done?"以前の測定課題を達成":s.done?"証拠を確認":ready?scenario.prompt:m.goal);
+      if(application){
+        const task=el("div","application-goal",side);
+        el("span","",task,s.done?"この測定結果をどう生かす？":
+          "測定結果を確かめ、別の装置で試そう");
+        const title=C.jobs.get(m.id).title;
+        if(s.done)button(task,"link",title+" →",()=>{
+          C.begin(m,s);
+          if(C.certify(m,s)){msg="";warn=false;reset=false;hint=false;revisit();commit();}
+        },"apply-record");
+        else el("strong","",task,title);
+      }
       header.tabIndex=-1;
       if(teacher&&guide){
         const ask=el("aside","meter-ask",side);
@@ -1477,7 +1573,7 @@
             el("p","offset",side,m.y[0]+" · "+"実測値 − 目標値");
             el("strong","difference",side,r.values[0]+" − "+(+target<0?"("+target+")":target)+" = "+format(Number(r.values[0])-Number(target)));
           }
-          const check=button(side,"primary verify",scenario?scenario.action:selectRows?"選択結果を検証":blind?"仮説を検証":"この設定で検証",verify,"verify");
+          const check=button(side,"primary verify",application?"測定を確かめて応用へ"+" →":scenario?scenario.action:selectRows?"選択結果を検証":blind?"仮説を検証":"この設定で検証",verify,"verify");
           const missing=missingEvidence();
           check.disabled=!!missing;
           if(missing){
@@ -1502,9 +1598,23 @@
       stopPlot?.();stopPlot=null;
       kit.art.stop();
       release?.();release=null;
-      if(board){
+      if(application){
+        if(teacher)applicationNodes();
+        activityTag.textContent=s.certified?"測定結果を使う"+" · 2 / 2":labels[m.kind]+(s.done?"":" · 1 / 2");
+        wrap.classList.toggle("investigating",!!s.certified);
+        wrap.classList.toggle("applying",!!s.certified);
+        if(!s.certified){
+          exercise=undefined;
+          heading=m.title;boardTitle.textContent=heading;
+          document.title=heading+" · "+info.title;
+          boardStory.textContent=m.story;
+          surface.hidden=false;sheet.hidden=true;sheet.replaceChildren();
+          work.classList.remove("working");
+        }
+      }
+      if(board||s.certified){
         sheet.replaceChildren();
-        exercise=B.open(m,s.v,s.rows,s);
+        exercise=board?B.open(m,s.v,s.rows,s):C.open(m,s);
         if(heading!==exercise.title){
           heading=exercise.title;
           boardTitle.textContent=heading;
@@ -1515,21 +1625,22 @@
         surface.hidden=!!s.opened;sheet.hidden=!s.opened;
         work.classList.toggle("working",!!s.opened);
       }
-      prompt.hidden=board||s.done;
+      prompt.hidden=board||s.done||!!s.certified;
       const previous=document.activeElement?.dataset.action;
       const chartScroll=bench.querySelector(".matrix-wrap,.chart");
       const oldChart={left:chartScroll?.scrollLeft||0,top:chartScroll?.scrollTop||0};
       const records=bottom.querySelector(".records");
       const scroll={left:records?.scrollLeft||0,top:records?.scrollTop||0};
       while(surface.lastElementChild!==notice)surface.lastElementChild.remove();
-      adjustments.replaceChildren();adjustments.hidden=!!s.done||!!s.opened;
+      adjustments.replaceChildren();adjustments.hidden=!!s.done||!!s.opened||!!s.certified;
       out.replaceChildren();side.replaceChildren();bottom.replaceChildren();
       save();
-      const proof=s.done?proofRows():null;
+      const proof=s.done||s.certified?proofRows():null;
       const scenario=transfer && m.scenarios[s.v];
       const ready=transfer && s.rows.length>=minimum;
       work.classList.toggle("field-test",!!ready);
-      const cursor=proof&&!proof.includes(s.cursor)?proof[0]:s.cursor;
+      const cursor=s.certified&&s.rows.includes(replayKey)?replayKey:
+        proof&&!proof.includes(s.cursor)?proof[0]:s.cursor;
       const r=data(cursor), measured=s.rows.includes(cursor);
       const show=free||measured;
       if(s.opened)device?.hide();
@@ -1542,7 +1653,7 @@
       }
       if(board&&s.boardVersion===1)
         el("p","muted",side,"以前の課題です。やり直すと新版に切り替わります。残したい記録は先にダウンロードしてください。");
-      if(board)boardPanel();
+      if(board||s.certified)boardPanel();
       else classicPanel({r,cursor,measured,ready,scenario,proof});
       if(s.opened)conclude(sheet);
       if (s.order){
@@ -1556,7 +1667,9 @@
         button(actions,"chip","キャンセル",()=>{reset=false;paint();focus("reset");},"cancel");
         button(actions,"chip","やり直す",()=>{
           previousSample=null;
+          const round=s.round==null?0:(s.round+1)%3;
           const n=variants(m);s=fresh(m,n>1?(s.v+1+Math.floor(Math.random()*(n-1)))%n:0);
+          if(application){C.begin(m,s,round);replayKey=null;}
           reset=false;hint=false;msg="";warn=false;announce("");paint();focus("axis-x-0",true);
         },"confirm");
       } else button(actions,"link",(variants(m)>1&&!free)?"別の問題":"やり直す",()=>{reset=true;paint();focus("cancel");},"reset");
@@ -1580,17 +1693,18 @@
             exportText.push(names(data(k))+"   "+m.y.map((name,i)=>name+" Δ "+differences[i]).join("  ·  "));
           }
         }
-        if(blind&&(free||s.done)) exportText.push(m.z+" "+m.zs[s.v].text);
+        if(blind&&(free||s.done||s.certified)) exportText.push(m.z+" "+m.zs[s.v].text);
         if(s.order) exportText.push("✓ 旧版の並べ替えを達成",s.order.map(k=>names(data(k))).join(" → "));
         if(scenario){
           exportText.push(scenario.prompt);
           if(s.last)exportText.push("前回の試行",planLabel(scenario,s.last),kit.testPlan(scenario,s.last).note);
           if(s.done)exportText.push(planLabel(scenario,s.settings),kit.testPlan(scenario,s.settings).note);
         }
-        if(s.done&&!board) exportText.push(m.why);
+        if(s.certified)exportText.push(heading,exercise.lead);
+        if((s.done||s.certified)&&!board) exportText.push(m.why);
         const saveLink=link(head,"chip","記録を保存","data:text/plain;charset=utf-8,"+encodeURIComponent(exportText.join("\n")));
         saveLink.download=m.id+"-"+mode+(board?"-board":"")+".txt";
-        if(board||ideas)updateFile(saveLink,exportText);
+        if(board||ideas||s.certified)updateFile(saveLink,exportText);
         const list=el("div","records",bottom);
         const table=el("table","",list), th=el("tr","",el("thead","",table));
         table.setAttribute("aria-label","測定の記録");
@@ -1601,7 +1715,7 @@
           const canPick=selectRows;
           const active=s.opened?s.evidence.includes(k):canPick?s.pick.includes(k):k===cursor;
           if(active)line.className="selected";
-          if(!s.done) {
+          if(!s.done||s.certified) {
             const pos=s.pick.indexOf(k);
             const b=button(cell,"chip",canPick?(pos>=0?"✓ "+(pos+1):"+"):"↶ "+(s.rows.length-i),()=>play(k),"row-"+k);
             const action=canPick?(pos<0?"選択":"選択を解除"):"再表示";
@@ -1615,6 +1729,7 @@
         });
         list.scrollTop=scroll.top;list.scrollLeft=scroll.left;
       }
+      if(embedded&&application)relay({round:s.round??0,solved:!!s.done&&!!s.certified,view});
       if(previous&&document.activeElement?.dataset.action!==previous)focus(previous);
     }
     paint();
@@ -1641,7 +1756,8 @@
     const pending=[];
     if(board&&!B.jobs.has(id))pending.push(m);
     const classroom=id==="measurements"&&part==="teach";
-    if(id==="measurements"&&!classroom)for(const c of cases.values()){
+    const applied=id==="measurements"&&(classroom?activity:part)==="apply";
+    if(id==="measurements"&&!classroom&&!applied)for(const c of cases.values()){
       if(B.index.has(c.id)&&!B.jobs.has(c.id)&&priorBoard(c)?.rows?.length)pending.push(c);
     }
     function openBoard(){
@@ -1696,9 +1812,15 @@
     }else if(m && (part==="studio"||part==="demo") && kit.studio.labs.has(id)){
       cleanup=kit.studio.mount({root,live,info:lesson.get(id),spec:kit.studio.labs.get(id),
         teacher:part==="demo",el,button,link,route,modes,challenge,storageWarning,remember,fieldOffer});
-    }else if(m)start(m,mode);else library(id!=="measurements",id==="parts",classroom);
+    }else if(m&&mode!=="try"&&kit.applicationKind(m)&&!C?.has(m)){
+      // A failed script request must never open a weaker grader or overwrite
+      // a newer two-stage record with a measurement-only attempt.
+      el("p","warning",root,"応用課題の装置を読み込めませんでした。測定記録と解答図は保存されたままです。");
+      button(root,"chip","再読み込み",()=>location.reload(),"retry-application");
+      link(root,"link","図で解く","#"+m.id+"/"+mode+"/board");
+    }else if(m)start(m,mode,false,activity==="apply"&&C?.has(m)?teacherNode():0);else library(id!=="measurements",id==="parts",classroom,applied);
     root.focus({preventScroll:true});window.scrollTo(0,0);
-    if(!pending.length&&!m&&id!=="parts"&&id!=="field")restorePosition(classroom?"teach":id==="measurements"?"data":"studio");
+    if(!pending.length&&!m&&id!=="parts"&&id!=="field")restorePosition((classroom?"teach":id==="measurements"?"data":"studio")+(applied?"-apply":""));
   }
   function restorePosition(kind){
     if(resume){

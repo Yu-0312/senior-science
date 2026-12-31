@@ -13,7 +13,10 @@
 | `#freefall/teach/board/1` | 從第一筆開始討論 |
 | `#freefall/teach/board/2` | 看足夠的對照資料 |
 | `#freefall/teach/board/3` | 操作圖面並示範修正方法 |
-| `#freefall/challenge` | 保留原量測題及進度 |
+| `#freefall/challenge` | 量測天體的重力加速度，再設定接樣車的接球條件 |
+| `#measurements/apply` | 在[讀數應用館](reading-applications.md)找任務，查看通過兩階段的紀錄 |
+| `#measurements/teach/apply` | 依器材、單元或條件搜尋教師示範 |
+| `#freefall/teach/apply/2` | 直接投影接樣車第二組條件，保留可操作的圖面 |
 | `#chase-and-meet/challenge/board/from-uniform-accel` | 帶著滑車實驗提出的問題，改用兩車的距離驗證 |
 
 ## 先預測，再對照

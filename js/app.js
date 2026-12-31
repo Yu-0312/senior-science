@@ -256,7 +256,7 @@
   function ensureEngine() {
     if (enginePromise) return enginePromise;
     const core = loadScript(versioned("js/sim-core.js")), css = Promise.all([ensureCss("css/teaching.css"),ensureCss("css/volume.css"),ensureCss("css/bench.css")]).then(styles => styles.every(Boolean));
-    const files = ["js/sim-bench.js", ...ENGINE_ADDONS, "js/sim-apparatus.js", "js/sim-observe.js"];
+    const files = ["js/work-log-reader.js", "js/sim-bench.js", ...ENGINE_ADDONS, "js/sim-apparatus.js", "js/sim-observe.js"];
     files.concat("js/sim-path.js").forEach(f => preloadScript(versioned(f)));
     let partial = false;
     enginePromise = core.then(async () => {

@@ -8,6 +8,8 @@ final class ClassroomLinkTests: XCTestCase {
         for path in ["/#pendulum?teach=3", "/#photoelectric?threshold=dark",
                      "/ja/#photoelectric?threshold=message&teach=1",
                      "/missions.html?view=3d#freefall/teach/board/3",
+                     "/missions.html#measurements/apply", "/ja/missions.html#measurements/teach/apply",
+                     "/ja/missions.html?view=3d#photoelectric/teach/apply/2",
                      "/#hw?l=freefall.pendulum&n=%E7%89%A9%E7%90%86",
                      "/ja/duo/#pendulum", "/p/worksheet-photoelectric.html"] {
             let input = "https://" + LabSite.publicHost + path
@@ -122,15 +124,25 @@ final class ThresholdTests: XCTestCase {
               return !!document.querySelector('.idea-status:not(.unsaved)');
             })()
             """)
-        try await source.load("index.html", ready: "document.querySelector('#home-export-save')")
-        try await source.check("""
+        try await source.load("index.html", ready: "document.querySelector('#home-export-save') && document.querySelector('#hero-exp-count').textContent === '226'")
+        let report = try await source.browser.view.evaluateJavaScript("""
             (() => {
+              const b = document.querySelector('#home-export-save'), log = [];
+              const fold = b.closest('details');
+              fold.querySelector('summary').click();
+              b.scrollIntoView({block:'center',behavior:'instant'});
+              window.addEventListener('error', e => log.push(e.message), {once:true});
+              b.addEventListener('click', () => log.push('delivered'), {once:true});
               localStorage.setItem('pl-progress','["pendulum"]');
               localStorage.setItem('pl-path','{}');
-              document.querySelector('#home-export-save').click();
-              return !!document.querySelector('#save-status.ok');
+              b.click();
+              const out = document.querySelector('#save-status');
+              return JSON.stringify({ok:out.classList.contains('ok'), log, status:out.textContent, expanded:fold.open,
+                  ready:document.readyState, visible:b.offsetWidth, entries:localStorage.length});
             })()
-            """)
+            """) as? String
+        print("Classroom export check",report ?? "missing")
+        XCTAssertTrue(report?.contains(#""ok":true"#) == true)
         try await source.wait("Save file reaches the native exporter") {
             source.browser.download != nil || source.browser.issue != nil
         }
@@ -144,7 +156,7 @@ final class ThresholdTests: XCTestCase {
 
         let dest = try MountedSite()
         defer { dest.close() }
-        try await dest.load("ja/index.html", ready: "document.querySelector('#home-import-save')")
+        try await dest.load("ja/index.html", ready: "document.querySelector('#home-import-save') && document.querySelector('#hero-exp-count').textContent === '226'")
         let view = dest.browser.view
         let result = try await view.callAsyncJavaScript("""
             if (localStorage.getItem("probe-v1-run-freefall:board-v1")) return false;
@@ -168,6 +180,103 @@ final class ThresholdTests: XCTestCase {
         try await dest.visit("/ja/missions.html#freefall/challenge/board",
                              until: "document.querySelector('.idea-write textarea')")
         try await dest.check("document.querySelector('.idea-write textarea').value === '從一公尺落下'")
+    }
+
+    func testMeasurementApplicationPersistsAcrossLanguages() async throws {
+        let host = try MountedSite()
+        defer { host.close() }
+        let view = host.browser.view
+        try await host.visit("/missions.html?view=2d#freefall/challenge",
+                             until: "document.querySelector('.application-goal')")
+        // Model an existing, verified meter record. It has no solution for the second device.
+        try await host.check("""
+            (() => {
+              const K = ProbeLab, m = K.cases.get('freefall'), demo = K.consequence.demo(m, 0);
+              const {v, rows, pick, cursor} = demo;
+              const saved = {v, rows, pick, cursor, done:true};
+              K.inquiry.write(m, saved, m.id, 'after', '一公尺');
+              localStorage.setItem(K.storeKey(m,false), JSON.stringify(saved));
+              return K.restore(m, saved).done;
+            })()
+            """)
+        try await host.visit("/ja/missions.html?view=2d#freefall/challenge",
+                             until: "document.querySelector('[data-action=apply-record]')")
+        try await host.check("""
+            (() => {
+              const K = ProbeLab, m = K.cases.get('freefall'), key = K.storeKey(m,false);
+              const state = () => JSON.parse(localStorage.getItem(key));
+              const hit = action => document.querySelector('[data-action="'+action+'"]').click();
+              const prior = state();
+              hit('apply-record');
+              const s = state();
+              if (!s.opened || s.done || !s.certified || s.rows.join() !== prior.rows.join()) return false;
+              hit('inquiry-check');
+              if (state().done || !state().tried) return false;
+              const plan = K.consequence.open(m,s).plan;
+              hit('inquiry-fine');
+              plan.example.forEach((value,i) => {
+                const input = document.querySelector('#inquiry-axis-'+i);
+                input.value = value;
+                input.dispatchEvent(new Event('input', {bubbles:true}));
+              });
+              hit('inquiry-check');
+              return state().done && K.grade(m,state()) === 'won' && !!state().earlier;
+            })()
+            """)
+        let read = "localStorage.getItem(ProbeLab.storeKey(ProbeLab.cases.get('freefall'),false))"
+        let before = try await view.evaluateJavaScript(read) as? String
+        XCTAssertTrue(before?.contains("一公尺") == true)
+        try await host.visit("/#freefall", until: "document.querySelector('#sim-root[data-sim-id=freefall] canvas')")
+        try await host.check("document.querySelector('#exp-investigate').click() === undefined")
+        try await host.wait("Application choices in the original lesson") {
+            try await view.evaluateJavaScript("document.querySelectorAll('.investigate-application details a').length") as? Int == 3
+        }
+        try await host.check("""
+            (() => {
+              const picker = document.querySelector('.investigate-application details');
+              picker.open = true;
+              const last = picker.querySelector('a:last-child');
+              if (!last || last.hash !== '#freefall/teach/apply/3') return false;
+              last.click();
+              return true;
+            })()
+            """)
+        try await host.wait("Teacher link opens from the offline file") {
+            guard view.url?.fragment == "freefall/teach/apply/3" else { return false }
+            return (try? await view.evaluateJavaScript(
+                "!!document.querySelector('.application-nodes a[aria-current=step]')"
+            ) as? Bool) == true
+        }
+        try await host.check("""
+            (() => {
+              const items = document.querySelectorAll('.application-nodes a');
+              if (items.length !== 3 || !items[2].hasAttribute('aria-current')) return false;
+              document.querySelector('[data-action=inquiry-check]').click();
+              items[0].click();
+              return true;
+            })()
+            """)
+        try await host.wait("Move directly between conditions") {
+            try await view.evaluateJavaScript(
+                "document.querySelector('.application-nodes a[aria-current=step]')?.hash === '#freefall/teach/apply/1'"
+            ) as? Bool == true
+        }
+        let after = try await view.evaluateJavaScript(read) as? String
+        XCTAssertEqual(before,after)
+        host.browser.go("missions.html", fragment: "measurements/apply")
+        try await host.wait("Offline application shelf") {
+            guard view.url?.fragment == "measurements/apply" else { return false }
+            return (try? await view.evaluateJavaScript("!!document.querySelector('.application-tabs')") as? Bool) == true
+        }
+        try await host.check("""
+            (() => {
+              const cards = document.querySelectorAll('.specimen');
+              const pass = document.querySelector('.specimen.finished .ticket');
+              return cards.length === PhysicsApplicationIndex.size && cards.length > 0 &&
+                pass?.hash === '#freefall/challenge' &&
+                document.querySelector('progress').value === 1;
+            })()
+            """)
     }
 
     func testStudentEvidenceSurvivesNewWebView() async throws {

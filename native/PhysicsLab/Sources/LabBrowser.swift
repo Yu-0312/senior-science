@@ -105,8 +105,16 @@ import UniformTypeIdentifiers
         go("index.html")
     }
 
-    func go(_ path: String) {
-        guard let url = site.page((japanese ? "ja/" : "") + path) else {
+    func go(_ path: String, fragment: String? = nil) {
+        // Resolve the bundled file first. A section name must not become
+        // part of a filename, even in the Japanese directory.
+        guard let page = site.page((japanese ? "ja/" : "") + path),
+              var parts = URLComponents(url: page, resolvingAgainstBaseURL: false) else {
+            missing = true
+            return
+        }
+        parts.fragment = fragment
+        guard let url = parts.url else {
             missing = true
             return
         }

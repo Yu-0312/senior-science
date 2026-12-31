@@ -75,6 +75,23 @@ const measurements=()=>({v:0,rows:[0],cursor:0,pick:[],done:false});
   }
   const leaked=await next.verify(bad.map(json));
   assert.equal(leaked.size,0,[...leaked.keys()].slice(0,8).join(", "));
+  const applied=[],damaged=[];
+  for(const m of K.cases.values())if(K.applicationKind(m)){
+    const key=K.storeKey(m,false);
+    const demo=K.consequence.demo(m,2);
+    const p=K.consequence.open(m,demo).plan;
+    const s={...demo,earlier:demo.answer,answer:p.example.slice(),done:true,reason:"用讀數校準第二個器材"};
+    assert(B.write(m,s,m.id,"after","先排除其他可能"));
+    applied.push([key,s]);
+    for(const mutation of [{round:3},{certified:false},{rows:[]},{answer:demo.answer},{evidence:[]},
+      {thoughts:[{source:m.id,before:42,after:["bad"]}]}])damaged.push([key,{...s,...mutation}]);
+    damaged.push([K.storeKey(m,true),{...demo,done:false}]);
+  }
+  const other=open(),accepted=await other.verify(applied.map(json));
+  assert(applied.length>0);
+  for(const [key,s] of applied)assert.deepEqual(accepted.get(key),s,key);
+  assert.equal((await other.verify(damaged.map(json))).size,0);
+  console.log("PASS",applied.length,"calibrated drawings with notes,",damaged.length,"altered records skipped");
   const partial=open();
   assert.equal((await partial.verify([json(["duo2-state",map])])).size,1);
   assert(![...partial.seen].some(s=>s.includes("missions/")));

@@ -164,6 +164,19 @@
         insist(steps.length===11&&new Set(steps.map(a=>a.hash)).size===11&&steps.every(a=>a.hash.endsWith("&teach=1")),"Teacher scenes");
         insist(q(".investigate-dark",box).hash.endsWith(teacher?"&teach=1":"=dark"),"Initial role");
       }
+      const extra = window.PhysicsApplicationIndex?.get(id);
+      const scenes = all(".investigate-application a",box);
+      insist(scenes.length === (extra ? 4 : 0),"Unexpected application count");
+      if (extra) {
+        const paths = ["/challenge","/teach/apply/1","/teach/apply/2","/teach/apply/3"];
+        insist(scenes.every((a,i) => a.hash === "#"+id+paths[i] && a.dataset.application === id &&
+          txt(a).includes(extra[i])),"Missing application or scene label");
+        const sketch = q("img",scenes[0]);
+        sketch.loading = "eager";
+        await sketch.decode();
+        insist(sketch.naturalWidth === 1600,"No application preview");
+        row.applications = scenes.length;
+      }
       row.destinations=links.length;
       row.prompt=txt(q("h2",box));
       click(q(".investigate-head button",box),"Close investigation chooser");

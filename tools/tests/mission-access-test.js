@@ -11,6 +11,11 @@ function element(tag){
   });
   el.matches=selector=>selector===":focus-visible";
   el.focus=()=>{document.activeElement=el;};
+  el.prepend=(...children)=>{for(const c of children)c.parentNode=el;el.children.unshift(...children);};
+  el.after=(...children)=>{
+    const p=el.parentNode;
+    if(p){for(const c of children)c.parentNode=p;p.children.splice(p.children.indexOf(el)+1,0,...children);}
+  };
   el.querySelector=selector=>{
     const byAction=selector.match(/^\[data-action="([^"]+)"\]/);
     if(byAction)return el.querySelectorAll("button").find(b=>b.dataset.action===byAction[1]&&!b.disabled);
@@ -22,21 +27,23 @@ function element(tag){
 const selected=b=>b.getAttribute("aria-pressed")==="true";
 const nodes=Object.fromEntries(["workspace","language","tone","live"].map(id=>[id,element("div")]));
 const document={documentElement:element("html"),getElementById:id=>nodes[id],
-  querySelector:()=>element("meta"),createElement:element};
+  querySelector:()=>element("meta"),createElement:element,createElementNS:(ns,tag)=>element(tag),
+  addEventListener(){},removeEventListener(){}};
 let reload;
 // This lightweight DOM has no canvas or projection host.
 const location=new URL("https://example.test/missions.html?view=2d#projectile/challenge");
 const history={replaceState(state,title,href){location.href=href;}};
-const window={location,localStorage,scrollTo(){},addEventListener(name,fn){if(name==="hashchange")reload=fn;},
+const window={location,localStorage,removeEventListener(){},scrollTo(){},addEventListener(name,fn){if(name==="hashchange")reload=fn;},
   PhysicsLabSite:{artwork:id=>id}};
-const ctx=vm.createContext({window,location,history,document,URL,URLSearchParams,localStorage,innerHeight:640,matchMedia:()=>({matches:true})});
+const ctx=vm.createContext({window,parent:window,location,history,document,URL,URLSearchParams,localStorage,innerHeight:640,
+  cancelAnimationFrame(){},matchMedia:()=>({matches:true,addEventListener(){},removeEventListener(){}})});
 function run(file){
   vm.runInContext(fs.readFileSync(path.join(ROOT,"js/missions",file+".js"),"utf8"),ctx,{filename:file});
 }
 ["engine","catalog","mech","wave","em","plot","measure","measure-questions","scene","inquiry","inquiry-index",
-  "inquiry-paths","inquiry-ideas"].forEach(run);
+  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em"].forEach(run);
 const L=window.ProbeLab;
-L.art={scenes:new Set(L.cases.keys()),stop(){},show(){}};
+L.art={scenes:new Set(L.cases.keys()),stop(){},show(){},paint(){}};
 run("ui");
 const $=selector=>nodes.workspace.querySelector(selector);
 const btn=name=>nodes.workspace.querySelectorAll("button").find(b=>b.dataset.action===name);
@@ -116,7 +123,18 @@ assert.equal(btn("verify").getAttribute("aria-describedby"),wrong.id);
 assert(wrong.textContent.includes(L.cases.get("freefall").zs[0].text));
 assert(!wrong.textContent.includes(L.cases.get("freefall").zs[1].text));
 press("axis-candidate-0","ArrowRight");
-assert(!$(".side .warning"));tap("verify");assert(store("freefall").done);
+assert(!$(".side .warning"));tap("verify");
+const meter=store("freefall");
+assert(meter.certified&&!meter.done);
+const plan=L.consequence.open(L.cases.get("freefall"),meter).plan;
+tap("inquiry-check");
+assert(!store("freefall").done&&store("freefall").tried);
+plan.example.forEach((value,i)=>{
+  const at=store("freefall").answer[i];
+  for(let j=0;j<Math.abs(at-value);j++)tap("inquiry-axis-"+i+(value>at?"-more":"-less"));
+});
+tap("inquiry-check");
+assert(store("freefall").done&&store("freefall").earlier);
 assert.equal($(".field-onward").href,"#freefall/transfer");
 
 open("uniform-accel");

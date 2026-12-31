@@ -176,24 +176,75 @@ final class BrowserTests: XCTestCase {
         let files = try FileManager.default.subpathsOfDirectory(atPath: host.browser.site.root.path)
             .filter { $0.hasSuffix(".webp") }.sorted()
         XCTAssertGreaterThanOrEqual(files.count, 452)
-        let output = try await host.browser.view.callAsyncJavaScript("""
-            const errors = [], canvas = document.createElement("canvas");
-            canvas.width = 36; canvas.height = 18;
-            const ctx = canvas.getContext("2d");
-            for (const url of files) {
-              const img = new Image();
-              try {
-                img.src = url;
-                await img.decode();
-                if (img.naturalWidth <= 0 || img.naturalHeight <= 0) throw Error("missing size");
-                ctx.drawImage(img, 0, 0, 36, 18);
-              } catch(error) { errors.push(url + " " + error.name); }
+        // Pages opened with file: may display sibling files, but JavaScript
+        // cannot read their pixels back from a canvas. Take a snapshot of
+        // this test's isolated WKWebView instead. Check every rendered tile.
+        let columns = 4, rows = 6, strideCount = columns * rows
+        var invalid = [String]()
+        for start in stride(from: 0, to: files.count, by: strideCount) {
+            var chunk = Array(files[start..<min(start + strideCount, files.count)])
+            while chunk.count < strideCount { chunk.append(chunk[0]) }
+            let output = try await host.browser.view.callAsyncJavaScript("""
+                const pane = document.createElement('div');
+                pane.style.cssText = 'position:fixed;inset:0;overflow:hidden;background:#0b1624;z-index:10000';
+                document.body.replaceChildren(pane);
+                const errors = [];
+                const rect=pane.getBoundingClientRect(),w=rect.width/columns,h=rect.height/rows;
+                await Promise.all(files.map(async (url,i) => {
+                  const img = new Image();
+                  img.style.cssText='position:absolute;object-fit:contain;display:block;min-width:0;min-height:0';
+                  img.style.left = w*(i%columns)+'px';
+                  img.style.top = h*Math.floor(i/columns)+'px';
+                  img.style.width = w+'px';
+                  img.style.height = h+'px';
+                  img.src = url;
+                  pane.append(img);
+                  try {
+                    await img.decode();
+                    const r=img.getBoundingClientRect();
+                    if (!img.naturalWidth || !img.naturalHeight || w<1 || h<1 ||
+                        Math.abs(r.width-w)>1 || Math.abs(r.height-h)>1) errors.push(url+' layout');
+                  } catch(e) { errors.push(url + ' ' + e.name); }
+                }));
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                return errors;
+                """, arguments: ["files":chunk,"columns":columns,"rows":rows], in: nil, contentWorld: .page)
+            invalid += try XCTUnwrap(output as? [String])
+            // Image decoding and WebKit's first composited frame are asynchronous.
+            // Keep the same page and the same image URLs until all 24 are visible.
+            var blanks = [String]()
+            for attempt in 0..<12 {
+                if attempt > 0 { try await Task.sleep(for: .milliseconds(120)) }
+                blanks.removeAll()
+                let snapshot = try await host.browser.view.takeSnapshot(configuration: nil)
+                #if os(macOS)
+                let bitmap = try XCTUnwrap(snapshot.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                #else
+                let bitmap = try XCTUnwrap(snapshot.cgImage)
+                #endif
+                let unit = 56, w = columns * unit, h = rows * unit
+                let canvas = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                    bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                canvas.draw(bitmap, in: CGRect(x: 0, y: 0, width: w, height: h))
+                let pixels = try XCTUnwrap(canvas.data).assumingMemoryBound(to: UInt32.self)
+                for (i, name) in chunk.enumerated() {
+                    var colors = Set<UInt32>()
+                    let x = i % columns * unit, y = i / columns * unit
+                    for row in 3..<(unit-3) {
+                        let offset = (y+row)*w+x
+                        for col in 3..<(unit-3) { colors.insert(pixels[offset+col]) }
+                        if colors.count >= 8 { break }
+                    }
+                    if colors.count < 8 { blanks.append(name + " blank snapshot") }
+                }
+                if blanks.isEmpty { break }
+                if attempt == 0 { print("Waiting for compositing", blanks.prefix(3)) }
             }
-            return errors;
-            """, arguments: ["files": files], in: nil, contentWorld: .page)
-        let errors = try XCTUnwrap(output as? [String])
-        print("WebP decoding and drawing \(files.count) images, \(errors.count) failures")
-        XCTAssertEqual(errors, [])
+            invalid += blanks
+        }
+        print("WebP decoding and snapshots \(files.count) images, \(invalid.count) failures",invalid.prefix(3))
+        XCTAssertTrue(invalid.isEmpty, String(describing:invalid.prefix(6)))
     }
 
     @MainActor func testArtwork() async throws {

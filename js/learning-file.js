@@ -20,6 +20,11 @@
     await scripts(["catalog","mech","wave","em","scene"]);
     await scripts(["measure","inquiry","field",...(includes("studio")?["studio"]:[])]);
     const K=root.ProbeLab;
+    const applied=items.filter(d=>d.type==="meter"&&!d.free&&K.applicationKind(K.cases.get(d.id)));
+    if(applied.length){
+      await load(lab("consequence"));
+      await scripts(applied.map(d=>"consequence-"+K.measure.source(d.id).team));
+    }
     const units=new Map(K.catalog.map(([id,,,unit])=>[id,unit]));
     const fields=[],teams=[],kits=[],pages=[];
     for(const {id,type} of items) {
@@ -45,11 +50,13 @@
     if(key!==(type==="board"?B.key(current):K.storeKey(m,free)))return;
     if(!whole(raw.v)||raw.v>=K.variants(m)||!list(raw.rows,K.count(m))||
        !whole(raw.cursor)||raw.cursor>=K.count(m)||typeof raw.done!=="boolean"||free&&raw.done)return;
+    if((raw.round!==undefined||raw.certified!==undefined)&&
+       (free||type!=="meter"||!K.consequence?.has(m)||!whole(raw.round)||raw.round>2||typeof raw.certified!=="boolean"))return;
     const s=type==="board"?B.restore(m,raw):K.restore(m,raw);
     if(type!=="board")B.restoreThoughts(m,s,raw);
     // A truncated or fabricated solution must leave the destination intact.
     if(s.done!==raw.done||!eq(s.rows,raw.rows)||!contains(s,raw,
-       ["reference","answer","evidence","reason","settings","order","last","boardVersion"]))return;
+       ["reference","answer","evidence","reason","settings","order","last","boardVersion","round","certified"]))return;
     if(type==="meter"&&!m.scenarios&&!contains(s,raw,["pick"]))return;
     if(raw.thoughts!=null&&(!Array.isArray(raw.thoughts)||raw.thoughts.length!==(s.thoughts?.length||0)||
        raw.thoughts.some((entry,i)=>!["source","before","after"].every(k=>entry?.[k]===s.thoughts[i]?.[k]))))return;

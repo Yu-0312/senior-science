@@ -20,7 +20,7 @@
     siteUrl: "https://senior-science.vercel.app/",
 
     /* 版本號：同時用於快取破壞與 Service Worker */
-    build: "20261231-0125",
+    build: "20270101-0316",
 
     // zh and ja use the same unlabelled, offline-capable camera renders.
     artwork(id, root = "", field = false) {

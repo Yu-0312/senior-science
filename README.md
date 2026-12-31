@@ -55,6 +55,8 @@
 
 打開任一實驗，從「深度探究」選自由量測、實作任務或圖解挑戰。想先試心裡的猜想，可以在第一筆量測前寫下預測。看見數據後，對照原本的想法，還能帶著新問題去另一題實驗。226 題都有自己的提問與延伸路線。[看教師與學生的操作說明](docs/inquiry.md)
 
+[讀數應用](https://senior-science.vercel.app/missions.html#measurements/apply)有 63 題。先用量測排除其他可能或確認極值，再把得到的條件用在另一件器材上。例如從自由落體反推重力加速度，再讓接樣車按時接到球，還要控制撞擊速率。老師可以從[示範索引](https://senior-science.vercel.app/missions.html#measurements/teach/apply)或[逐題講解表](docs/reading-applications.md)直接選 189 個情境。
+
 換裝置時可在首頁選「備份、還原進度」。網頁和物理實驗室 App 可互相搬移學習進度、網頁版 Threshold、量測、圖解、實作、情境任務和關卡紀錄。匯入前可先看分類和數量，選擇保留本機或逐筆取代。預設保留同一筆的本機版本。
 
 | 起點 | 學生可以做什麼 |

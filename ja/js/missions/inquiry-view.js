@@ -39,9 +39,16 @@
       const m=kit.cases.get(cover.dataset.inquiry);
       if(!m)return;
       try{
-        await B.prepare(m);
-        if(gone||!cover.isConnected)return;
-        const s=B.demo(m,0,3),p=B.open(m,s.v,s.rows).plan;
+        let p;
+        if(cover.dataset.round!=null){
+          const C=kit.consequence,s=C.demo(m,Number(cover.dataset.round));
+          p=C.open(m,s).plan;
+        }else{
+          await B.prepare(m);
+          if(gone||!cover.isConnected)return;
+          const s=B.demo(m,0,3);
+          p=B.open(m,s.v,s.rows).plan;
+        }
         if(p.need)return;
         const svg=document.createElementNS(svgNS,"svg");
         svg.setAttribute("viewBox","0 0 480 240");svg.setAttribute("aria-hidden","true");

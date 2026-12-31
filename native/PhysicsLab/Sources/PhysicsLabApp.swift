@@ -109,6 +109,15 @@ private struct Classroom: View {
                         Divider()
                         destination("全部實驗", "実験一覧", "square.grid.2x2", "experiments.html")
                         destination("立體專題", "立体プロジェクト", "cube", "missions.html")
+                        destination("讀數應用", "測定結果を使う", "ruler", "missions.html", "measurements/apply")
+                        Menu {
+                            destination("圖解挑戰", "作図に挑戦", "pencil.and.ruler", "missions.html", "measurements/teach")
+                            destination("讀數應用", "測定結果を使う", "ruler", "missions.html", "measurements/teach/apply")
+                            destination("光電效應 · Threshold", "光電効果 · Threshold", "sun.max",
+                                        "index.html", "photoelectric?threshold=dark&teach=1")
+                        } label: {
+                            Label(ja ? "授業の実演" : "教師演示", systemImage: "person.crop.rectangle")
+                        }
                         destination("關卡挑戰", "チャレンジ", "flag.checkered", "duo/index.html")
                         destination("自訂實驗室", "実験を作る", "slider.horizontal.3", "lab.html")
                         Divider()
@@ -144,7 +153,7 @@ private struct Classroom: View {
         } message: { Text(browser.issue ?? "") }
     }
 
-    private func destination(_ zh: String, _ jp: String, _ symbol: String, _ path: String) -> some View {
-        Button { browser.go(path) } label: { Label(ja ? jp : zh, systemImage: symbol) }
+    private func destination(_ zh: String, _ jp: String, _ symbol: String, _ path: String, _ fragment: String? = nil) -> some View {
+        Button { browser.go(path, fragment: fragment) } label: { Label(ja ? jp : zh, systemImage: symbol) }
     }
 }

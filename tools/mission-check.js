@@ -135,6 +135,28 @@ async function test(browser, base=url) {
           if(state().cursor!==saved)click("row-"+saved);
         }
         within(); click("verify");
+        if(kit.consequence?.has(m)){
+          const s=state();
+          ok(s.certified&&!s.done&&s.opened,"meter alone may not complete the task");
+          const plan=kit.consequence.open(m,s).plan;
+          ok(document.querySelector(".inquiry-board svg")&&dom("inquiry-check"),"second instrument");
+          within();
+          click("inquiry-check");
+          ok(!state().done&&state().tried,"an unchanged drawing passed");
+          click("inquiry-back");
+          ok(!state().opened&&state().certified&&!dom("measure"),"unlocked evidence after verification");
+          click("inquiry-open");
+          ok(state().opened&&state().tried,"opening the log lost the proposal");
+          click("inquiry-fine");
+          plan.example.forEach((value,i)=>{
+            const x=dom("inquiry-axis-"+i);
+            ok(x&&x.valueAsNumber>=0&&x.valueAsNumber<=x.max,"axis missing");
+            x.value=String(value);
+            x.dispatchEvent(new Event("input",{bubbles:true}));
+          });
+          click("inquiry-check");
+          ok(kit.grade(m,state())==="won"&&state().earlier,"second apparatus requires both proofs");
+        }
         ok(state().done&&document.querySelector(".proof"),"no proof");
         ok(document.querySelector(".field-onward")?.hash==="#"+id+"/transfer","next application");
         ok(document.querySelector(".log [download]"),"export");

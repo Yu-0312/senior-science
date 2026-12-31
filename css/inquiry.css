@@ -451,3 +451,37 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
   .idea-panel,.idea-next{break-inside:avoid;background:none}
   .idea-action,.idea-line small,.idea-status,.idea-write,.idea-select,.idea-go,.idea-next img{display:none}
 }
+
+.application-goal{display:grid;gap:3px;padding:10px 12px;border-inline-start:3px solid var(--sea);
+  background:color-mix(in srgb,var(--sea) 6%,var(--card));border-radius:0 10px 10px 0}
+.application-goal span{color:var(--dim);font-size:.88rem}
+.application-goal .link{justify-self:start;text-align:start}
+.application-goal strong,.application-result{overflow-wrap:anywhere;font-weight:700}
+.application-result{color:var(--sea)}
+.inquiry-intro:has(.application-nodes){flex-wrap:wrap}
+.inquiry-intro .application-nodes{flex:1 1 auto;max-width:100%}
+.inquiry-intro .application-nodes>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.application-nodes a{min-height:44px;overflow-wrap:anywhere;text-wrap:balance}
+.applying .inquiry-sources.proof{padding:0}
+.applying .inquiry-sources.proof li{margin:0}
+.application-nodes+.story{flex:1 1 25ch}
+@media(max-width:720px){
+  .inquiry-intro .application-nodes{width:100%;flex:none}
+  .application-nodes+.story{flex:auto}
+  .application-nodes a{font-size:.88rem;line-height:1.45;padding:5px}
+}
+#inquiry-current{white-space:pre-wrap}
+.application-why summary{cursor:pointer;color:var(--sea);font-weight:650;padding-block:10px}
+.inquiry-pocket>.inquiry-key{display:flex;gap:8px;margin-block:4px;overflow-wrap:anywhere}
+.inquiry-pocket>.inquiry-key b{color:var(--sea)}
+.inquiry-preview.featured-image{margin:0;min-width:0}
+.application-tabs{margin-inline-end:auto}
+.application-tabs a{min-height:44px}
+.inquiry-entries.application-entries{grid-template-columns:minmax(0,1fr);padding:4px 0}
+.card-links.application-entries a{min-height:44px;border:0;overflow-wrap:anywhere}
+.card-links.application-entries a+a{border-block-start:1px solid var(--edge)}
+.card-links.application-entries a:last-child{color:inherit}
+@media(max-width:645px){
+  .application-tabs{width:100%;margin-top:6px}
+  .application-tabs a{flex:1 1 auto;padding-inline:5px;font-size:.87rem}
+}

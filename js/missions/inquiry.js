@@ -33,10 +33,8 @@
   function handle(indices,x,y,change,color=mint,{tap=false,radius=24,name="",mark=true}={}){
     return {type:"handle",indices,x,y,change,color,tap,radius,name,mark};
   }
-  function open(m,v,keys,state){
-    const current=jobs.get(m.id);
-    const job=state?.boardVersion===1&&current?.previous?current.previous:current;
-    if(!job||!Number.isInteger(v)||v<0||v>=kit.variants(m)||!Array.isArray(keys)||
+  function context(m,v,keys){
+    if(!Number.isInteger(v)||v<0||v>=kit.variants(m)||!Array.isArray(keys)||
         keys.length>kit.count(m)||new Set(keys).size!==keys.length||
         keys.some(k=>!Number.isInteger(k)||k<0||k>=kit.count(m)))return null;
     const twin=kit.two(m),dual=twin||m.kind==="B";
@@ -48,6 +46,13 @@
         const d=kit.read(m,v,k);
         return {n:index+1,k,i:d.i,j:twin?d.j:0,x:d.x,z:twin?d.z:null,values:d.values,ys:d.values.map(Number)};
       })};
+    return c;
+  }
+  function open(m,v,keys,state){
+    const current=jobs.get(m.id);
+    const job=state?.boardVersion===1&&current?.previous?current.previous:current;
+    const c=context(m,v,keys);
+    if(!job||!c)return null;
     const plan=job.make(c);
     if(current.previous&&plan)plan.boardVersion=job===current?2:1;
     if(!plan?.need){
@@ -183,7 +188,10 @@
       else if(raw.boardVersion===1)return s;
     }
     if(!plan)plan=open(m,s.v,s.rows).plan;
-    if(!fits(plan))return s;
+    return restoreDrawing(s,raw,plan);
+  }
+  function restoreDrawing(s,raw,plan){
+    if(!plan||plan.need||!same(raw.evidence,plan.keys)||!valid(plan,raw.answer))return s;
     if(plan.boardVersion)s.boardVersion=plan.boardVersion;
     s.evidence=plan.keys.slice();s.answer=raw.answer.slice();
     if(valid(plan,raw.before)&&!same(raw.before,s.answer))s.before=raw.before.slice();
@@ -221,5 +229,5 @@
     return s;
   }
   kit.inquiry={register,revise,jobs,axis,choice,line,rail,pad,handle,open,start,valid,grips,apply,
-    same,key,prepare,restore,reconcile,example,demo,writing,question,examples,restoreThoughts,write};
+    context,same,key,prepare,restore,restoreDrawing,reconcile,example,demo,writing,question,examples,restoreThoughts,write};
 })(window.ProbeLab);

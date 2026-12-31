@@ -4,6 +4,7 @@
   "use strict";
   const cases = new Map();
   const kinds = ["B", "D", "P", "E", "T", "S", "R"];
+  const applicationKind = m => !!m && ["B","E"].includes(m.kind);
   const two = m => m.kind === "D" || m.kind === "R";
   const opts = a => a.map(item => Array.isArray(item) ? { n: item[0], text: item[1] } : { n: item, text: String(item) });
   function define(kind, id, title, story, goal, ...spec) {
@@ -64,7 +65,7 @@
     return s;
   }
   function record(s, k) {
-    if (s.done || s.rows.includes(k)) return false;
+    if (s.done || s.certified || s.rows.includes(k)) return false;
     s.rows.push(k);
     return true;
   }
@@ -83,7 +84,14 @@
     const {k,i,values}=base;
     return {base:{k,i,j:two(m)?base.j:0,values},changes,differences};
   }
-  function grade(m, s) {
+  // This is the complete rubric for the original reading challenge. A
+  // versioned application also needs evidence from the second instrument.
+  function grade(m,s) {
+    const first=calibration(m,s);
+    if(first!=="won"||s.round===undefined)return first;
+    return root.ProbeLab.consequence?.grade(m,s) || "apply";
+  }
+  function calibration(m, s) {
     const { rows, pick, cursor, v } = s;
     const chosen = pick.map(k => rows.includes(k));
     if (!rows.length) return "empty";
@@ -142,10 +150,14 @@
         read(m,s.v,k).ys[0]>read(m,s.v,order[i-1]).ys[0])) s.order=order;
     } else s.pick = m.kind === "B" ? clean(raw.pick, i => has(m.zs, i)).slice(0,1)
       : clean(raw.pick, k => s.rows.includes(k)).slice(0, 2);
+    if(raw.round!==undefined||raw.certified!==undefined){
+      root.ProbeLab.consequence?.restore(m,s,raw);
+      return s;
+    }
     s.done = raw.done === true && grade(m,s) === "won";
     return s;
   }
   // A lesson may already have loaded the spatial viewer before opening a backup.
-  Object.assign(root.ProbeLab ||= {}, { cases, kinds, register, two, variants, count, key, read, format, fresh, record, matches, grade, restore, compare,
+  Object.assign(root.ProbeLab ||= {}, { cases, kinds, register, two, variants, count, key, read, format, fresh, record, matches, grade, calibration, restore, compare, applicationKind,
     transfer, inputs, testPlan, archive, storeKey });
 })(window);

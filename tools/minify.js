@@ -303,6 +303,8 @@ if (require.main === module) {
     copy("");
   }
 
+  // Verify the snapshot, not a source tree that may have changed while copying.
+  if (outDir || inPlace) require("./verify-bilingual.cjs")(outDir || ROOT);
   const files = targets(ROOT);
   const br = s => zlib.brotliCompressSync(Buffer.from(s), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }).length;
   let rawBefore = 0, rawAfter = 0, brBefore = 0, brAfter = 0, skipped = 0, written = 0;

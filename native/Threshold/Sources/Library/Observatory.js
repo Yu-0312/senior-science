@@ -672,10 +672,8 @@ var window={ProbeLab:{}};
   function handle(indices,x,y,change,color=mint,{tap=false,radius=24,name="",mark=true}={}){
     return {type:"handle",indices,x,y,change,color,tap,radius,name,mark};
   }
-  function open(m,v,keys,state){
-    const current=jobs.get(m.id);
-    const job=state?.boardVersion===1&&current?.previous?current.previous:current;
-    if(!job||!Number.isInteger(v)||v<0||v>=kit.variants(m)||!Array.isArray(keys)||
+  function context(m,v,keys){
+    if(!Number.isInteger(v)||v<0||v>=kit.variants(m)||!Array.isArray(keys)||
         keys.length>kit.count(m)||new Set(keys).size!==keys.length||
         keys.some(k=>!Number.isInteger(k)||k<0||k>=kit.count(m)))return null;
     const twin=kit.two(m),dual=twin||m.kind==="B";
@@ -687,6 +685,13 @@ var window={ProbeLab:{}};
         const d=kit.read(m,v,k);
         return {n:index+1,k,i:d.i,j:twin?d.j:0,x:d.x,z:twin?d.z:null,values:d.values,ys:d.values.map(Number)};
       })};
+    return c;
+  }
+  function open(m,v,keys,state){
+    const current=jobs.get(m.id);
+    const job=state?.boardVersion===1&&current?.previous?current.previous:current;
+    const c=context(m,v,keys);
+    if(!job||!c)return null;
     const plan=job.make(c);
     if(current.previous&&plan)plan.boardVersion=job===current?2:1;
     if(!plan?.need){

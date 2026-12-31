@@ -35,6 +35,7 @@ function stage(src,out){
   assert(!fs.existsSync(to),"Choose a new folder. Existing files are never replaced.");
   assert(!to.startsWith(from+path.sep),"Choose a folder outside the source tree.");
   for(const entry of assets)assert(fs.existsSync(path.join(from,entry)),"Missing "+entry);
+  require("./verify-bilingual.cjs")(from);
   fs.mkdirSync(to,{recursive:true});
   for(const entry of assets)fs.cpSync(path.join(from,entry),path.join(to,entry),{recursive:true});
   let pages=0,changed=0;

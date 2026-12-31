@@ -63,7 +63,7 @@ function snapshot() {
   }
   entries.forEach(add);
   const hash = createHash("sha256");
-  for (const file of [__filename, require.resolve("../../tools/minify.js"), require.resolve("../../tools/offline-site.js")]) {
+  for (const file of [__filename, require.resolve("../../tools/minify.js"), require.resolve("../../tools/offline-site.js"), require.resolve("../../tools/verify-bilingual.cjs")]) {
     hash.update(sha(fs.readFileSync(file)));
   }
   for (const [name, bytes] of inputs) hash.update(name + "\0" + sha(bytes));
