@@ -279,7 +279,7 @@
     const [l,r,u,d]=q,side=v===2?-1:1;
     const wires=[[0,0,2],[-1,-1,5],[2,0,3],[-2,0,-4],[2,1,-6],[0,1,1],[-3,1,-2],
       [3,-1,-5],[0,-2,-3],[3,-2,4],[-2,2,7],[1,2,-4],[-3,-1,6],[1,-1,-1]];
-    k.view(-14,39,[240,125,0],446);
+    k.view(-6,56,[240,119,0],448);
     k.box([240,180,0],390,13,204,"dark");
     k.box([240,172,0],384,3,200,"slate");
     for(let i=0;i<=7;i++)k.box([65+i*50,170,0],.8,.8,170,"steel");
@@ -294,7 +294,9 @@
       k.rod([x,85-8*s,z],[x,85+8*s,z],w+4,I>0?"glow":"laser",0);
     }
     const a=215-50*l,b=265+50*r,h=-17-34*u,m=17+34*d;
-    const corners=[[b,119,h],[a,119,h],[a,119,m],[b,119,m],[b,119,h]];
+    // The loop cuts each wire below its cap and above the current arrow.
+    // Keep the four sliders in the lanes between wires.
+    const y=66,corners=[[b,y,h],[a,y,h],[a,y,m],[b,y,m],[b,y,h]];
     if(side<0)corners.reverse();
     const L=2*(b-a+m-h);
     let s=t*L,probe=corners[0];
@@ -307,17 +309,17 @@
       }
     }
     if(sent)k.ball(probe,7,"glow");
-    const pos=(i,n)=>i<2?[i?265+n*50:215-n*50,115,(m+h)/2]:
-      [(a+b)/2,115,i===2?-17-34*n:17+34*n];
+    const pos=(i,n)=>i<2?[i?265+n*50:215-n*50,y-4,(m+h)/2]:
+      [(a+b)/2,y-4,i===2?-17-34*n:17+34*n];
     ["左の境界","右の境界","枠の奥辺","枠の手前"].forEach((label,i)=>{
       const c=pos(i,q[i]);
       k.box(c,i<2?11:21,8,i<2?19:11,"dark");
-      k.box([c[0],109,c[2]],i<2?9:18,5,i<2?17:9,"hot");
+      k.box([c[0],y-10,c[2]],i<2?9:18,5,i<2?17:9,"hot");
       axis(k,label,i,i<2?4:3,n=>pos(i,n),c);
     });
     const x0=(a+b)/2;
-    k.arrow([x0-14*side,103,m],[x0+14*side,103,m],2,"sun");
-    k.arrow([x0+14*side,103,h],[x0-14*side,103,h],2,"sun");
+    k.arrow([x0-14*side,y-16,m],[x0+14*side,y-16,m],2,"sun");
+    k.arrow([x0+14*side,y-16,h],[x0-14*side,y-16,h],2,"sun");
   });
 
   solid("field-mass-spec",(k,{v,q,sent,t})=>{
@@ -375,31 +377,33 @@
     const [angle,B,zero]=q,step=[90,60,120][v],a=rad(angle);
     const target=[[-4,4.2,2],[7.93,1,-5.93],[-1.46,2,5.46]][v],cols=["glow","ray","uv"];
     const s=sent?t:0,n=rad(2*step*s),active=cols[Math.ceil(s*2)];
-    k.view(-22,30,[239,123,9],462);
+    k.view(-14,19,[239,123,9],462);
     k.box([240,230,0],418,13,99,"dark");
     k.box([240,222,0],413,4,94,"slate");
     const p=(r,theta,z=24)=>along(139,120,r,theta,z);
     cap(k,139,120,-6,101,27,"slate");
     cap(k,139,120,7,96,4,"dark");
-    for(let j=1;j<=4;j++)k.hoop([139,120,9],19*j,.9,"steel");
-    for(let j=0;j<12;j++)k.rod(p(79,rad(30*j),10),p(92,rad(30*j),10),j?1:2,j?"steel":"chalk");
-    cols.forEach((c,i)=>k.ball(p(86,rad(step*i),14),4,c));
+    for(let j=1;j<=4;j++)k.hoop([139,120,9],16*j,1.1,"steel");
+    for(let j=0;j<12;j++)k.rod(p(72,rad(30*j),10),p(95,rad(30*j),10),j?1:2,j?"steel":"chalk");
+    cols.forEach((c,i)=>k.ball(p(79,rad(step*i),14),4,c));
     // Hall film is edge-on in the scan plane. Its brass spindle turns with
     // the film and the glowing line points along its sensitive normal.
     cap(k,139,120,18,9,18,"brass");
     k.box(p(0,0,26),4,47,26,"ceramic",-n);
     k.box(p(2.6,n,26),1.6,34,22,"copper",-n);
     k.arrow(p(4,n,24),p(52,n,24),2.1,active);
-    const knob=j=>p(91,rad(30*j),14),field=j=>p(19*(j+1),a,49);
-    k.rod(p(0,a,44),p(91,a,44),1.4,"brass");
-    k.rod(p(91,a,14),p(91,a,44),3.5,"brass");
+    // A raised rim grip sets direction. The magnitude sleeve stays
+    // on the inner radial scale even at its outermost detent.
+    const knob=j=>p(97,rad(30*j),45),field=j=>p(16*(j+1),a,49);
+    k.rod(p(0,a,44),p(97,a,44),1.4,"brass");
+    k.rod(p(97,a,8),p(97,a,44),3.5,"brass");
     k.ball(knob(angle/30),8,"hot");
     k.arrow(p(0,a,49),field(B-1),2.7,"sun");
-    k.ball(field(B-1),4,"hot");
+    k.ball(field(B-1),5,"hot");
     axis(k,"磁場の向き",0,12,knob,knob(angle/30));
     axis(k,"磁場の強さ",1,4,field,field(B-1));
     if(sent){
-      const point=p(19*B*cos(a-n),n,49);
+      const point=p(16*B*cos(a-n),n,49);
       k.rod(field(B-1),point,1.25,"chalk");
       k.arrow(p(0,0,49),point,2,active);
       k.ball(point,4,active);
@@ -718,9 +722,9 @@
     k.rod([x,y,72],along(x,y,34,theta,72),2.3,"hot");
     k.ball(along(x,y,34,theta,72),4,"sun");
     // The timer disc controls the contact interval for one revolution.
-    k.box([355,115,1],168,170,84,"slate");
-    const dial=(r,n,z=52)=>along(355,105,r,rad(n),z);
-    cap(k,355,105,45,72,8,"dark");
+    k.box([355,109,1],168,182,84,"slate");
+    const dial=(r,n,z=52)=>along(355,91,r,rad(n),z);
+    cap(k,355,91,45,72,8,"dark");
     k.hoop(dial(0,0,50),59,5,"steel");
     for(let i=0;i<12;i++)k.rod(dial(50,i*30),dial(67,i*30),1.5,i?"brass":"chalk");
     k.path(steps(36,s=>dial(59,a+d*s,56)),4.5,"hot");
@@ -733,9 +737,10 @@
       k.rod(dial(0,0,66),dial(55,a+d*t,66),2,"chalk");
       k.ball(dial(59,a+d*t,66),3.5,"chalk");
     }
-    cap(k,355,105,57,7,18,"brass");
-    const amp=j=>[314+41*j,186,52];
-    k.box([355,186,45],108,11,5,"dark");
+    cap(k,355,91,57,7,18,"brass");
+    const amp=j=>[314+41*j,188,53];
+    k.box([355,188,45],108,11,5,"dark");
+    for(let j=0;j<3;j++)cap(k,amp(j)[0],188,48,3,3,"steel");
     k.box(amp(I-1),16,16,12,"hot");
     axis(k,"コイル電流",2,3,amp,amp(I-1));
   });
@@ -848,10 +853,13 @@
     const B=z=>20*PI*n*r*r*current(z)/(r*r+(d+z)**2)**1.5;
     const signal=z=>v===1?B(z)-B(z+2):B(z);
     const gain=67/max(...[0,3,6].map(z=>abs(signal(z))));
-    k.view(25,16,[232,126,0],463);
+    k.view(11,16,[232,126,0],463);
     k.box([232,233,0],394,12,225,"dark");
     k.box([232,226,0],388,5,219,"slate");
-    for(const z of [-104,104])k.box([186,H,z],272,6,8,"steel");
+    // Support the plate from the sides and rear. A metal front crossbar
+    // would cross the first two depth stops in this sight line.
+    k.box([186,H,-104],272,6,8,"steel");
+    for(const x of [53,317])k.box([x,H,0],8,6,215,"steel");
     for(const s of [-1,1]){
       k.box([X+70*s,H,0],122,3,201,"glass");
       k.box([X,H,55*s],18,3,91,"glass");

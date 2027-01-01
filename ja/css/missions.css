@@ -119,7 +119,15 @@ footer span{margin-inline-start:auto}
 .points .spot.picked .dot{border-radius:2px;background:var(--tone);transform:translate(-50%,50%) rotate(45deg)}
 .axis-name{position:absolute;top:calc(100% + 4px);line-height:1.38;left:0;width:100%;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .spot::after{content:"";display:block}
-.unknown{font-size:20px;font-style:normal}
+/* An unsampled x has no y position. A centred dot can look like a
+   measured point, especially when it lands on the zero line. */
+.points .unknown{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  display:grid;place-items:center;width:20px;height:20px;
+  font-size:0;font-style:normal;background:#0b1624;
+  border:1px dashed currentColor;border-radius:6px
+}
+.points .unknown::before{content:"?";font:700 14px/1 var(--font)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:940px){.deck{grid-template-columns:repeat(2,minmax(0,1fr))}.bench,.side,.log{padding:16px}.work{gap:12px}.chart{padding-bottom:40px}}
 @media(max-width:760px){
@@ -892,7 +900,7 @@ nav{min-height:56px}
 .mission:not(.maker) .plot .clipped:not(:focus){
   color:transparent;pointer-events:none;forced-color-adjust:none
 }
-.mission:not(.maker) .plot .clipped:not(:focus) .axis-name{visibility:hidden}
+.mission:not(.maker) .plot .clipped:not(:focus) :is(.axis-name,.unknown){visibility:hidden}
 .mission:not(.maker) .records td,.mission:not(.maker) .records th{overflow-wrap:normal;word-break:normal}
 .mission:not(.maker) .records .reading-value{white-space:nowrap}
 .mission:not(.maker) .records th{background:var(--card);position:sticky;top:0;z-index:3}

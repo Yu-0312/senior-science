@@ -54,7 +54,7 @@
   const tauText = tau => tau < .01 ? PL.fmt(1000*tau, 2) + " ms" : PL.fmt(tau, 3) + " s";
   const LABS = {
     "malus-law": cfg("polarizer", ["偏光の角 θ", 0, 90, 38, "°", 0.1, 1], ["入ってくる光の強さ I₀", 1, 100, 72, "a.u."], "通りぬける光の強さ I", "a.u.", (theta, intensity) => intensity * PL.cosd(theta) ** 2, (theta, intensity, out) => "検光子の角度 " + PL.fmt(theta, 1) + "°、透過光の強度 " + PL.fmt(out, 3), (x, intensity) => intensity * PL.cosd(x) ** 2),
-    "thin-film": cfg("thinfilm", ["膜の厚さ t", 20, 900, 320, "nm"], ["見る角度 θ", 0, 70, 18, "°"], "強め合う波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => l < 360 ? "膜がうすすぎる：可視光はどれも打ち消し合い、黒く見える" : l > 780 ? "強め合うのは赤外線で、はっきりした色は見えない" : "いま強め合っているのは約 " + PL.fmt(l, 0) + " nm の光", visibleFilmWavelength),
+    "thin-film": cfg("thinfilm", ["膜の厚さ t", 20, 900, 320, "nm"], ["見る角度 θ", 0, 70, 18, "°"], "反射が強まる波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => l < 360 ? "膜がうすすぎる：可視光はどれも打ち消し合い、黒く見える" : l > 780 ? "強め合うのは赤外線で、はっきりした色は見えない" : "いま強め合っているのは約 " + PL.fmt(l, 0) + " nm の光", visibleFilmWavelength),
     "fizeau-light-speed": cfg("fizeau", ["歯車の歯の数 N", 100, 1800, 720, "枚"], ["回転数 f", 0, 24, 8, "回転/s"], "もどってくる光の割合", "%", gearGlow, (n, f, i) => { const m = gearShift(n, f); return i < 6 && m < 0.6 ? "はじめて真っ暗：c = 4dNf = " + PL.fmt(4 * 8633 * n * f / 1e8, 2) + " × 10⁸ m/s" : m < 0.5 ? "まだ真っ暗ではない：もう少し速く回す" : "はじめて暗くなる点を過ぎ、光は次のすきまからもどっている"; }, gearGlow),
     "rl-transient": cfg("rl", ["インダクタンス L", 0.01, 3, 0.85, "H"], ["抵抗 R", 0.2, 50, 8, "Ω"], "時定数 τ", "s", (l, r) => l / r, (l, r, tau) => "電流は τ=" + tauText(tau) + " で増加する", (x, r) => x / r),
     "diode-rectifier": cfg("rectifier", ["入力の振幅 V₀", 1, 24, 12, "V"], ["平滑用のコンデンサー C", 0, 3000, 900, "μF"], "出力の平均 V", "V", (v, c) => v * rectified(c).mean, (v, c, out) => c < 1 ? "コンデンサーなし：平均は振幅の 2/π（約 64%）" : rectified(c).low > 0.8 ? "リプルは小さく、安定した直流に近い" : "谷がまだ深い：電気容量をもう少し大きくする", (x, c) => x * rectified(c).mean),
@@ -291,7 +291,7 @@
     D.text(ctx,"相対反射スペクトル",left+w/2,y-h-12,{align:"center",size:11,weight:"700",color:PL.col("text")});
     D.text(ctx,"380",left,y+18,{size:10,color:PL.col("text-dim")});
     D.text(ctx,"780 nm",left+w,y+18,{size:10,align:"right",color:PL.col("text-dim")});
-    label(ctx, 20, 18, "強め合う波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
+    label(ctx, 20, 18, "反射が強まる波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
   };
 
   /* 斐左測光速：光穿過轉動齒輪的縫，到遠方山頂的鏡子再回來 */

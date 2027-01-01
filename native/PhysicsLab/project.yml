@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: 1.5
-    CURRENT_PROJECT_VERSION: 6
+    MARKETING_VERSION: 1.6
+    CURRENT_PROJECT_VERSION: 7
     SWIFT_VERSION: "5.0"
     SWIFT_EMIT_LOC_STRINGS: YES
     GENERATE_INFOPLIST_FILE: YES

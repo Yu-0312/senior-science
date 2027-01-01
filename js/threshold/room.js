@@ -103,10 +103,31 @@
   }
   const helpers={el,btn,link,row,tell,pill,stat,dial,overlay};
   const path=(key,teach)=>"#photoelectric?threshold="+key+(teach?"&teach=1":"");
+  // A teacher can start at any question. Keep the instrument presets
+  // independent of the student's private notebook, even on a shared Mac.
+  const questions=[
+    ["meters","dark","兩個零","兩支電表都讀零，管內發生的事一定相同嗎？","460 nm · 1× · 0.80 V。先看第一筆讀數，請兩組同學各想一種解釋。","寫出兩種可能使電表讀零的情況。"],
+    ["draw","dark","畫位置","第一束光照下去，電子最遠能到哪裡？","第二次閃光前，先在兩管各標一點。認為沒有電子離開金屬，就選原板。","在 A、B 標出你的猜想。原板為 0%，另一端為 100%。"],
+    ["zero","dark","關電壓","只關掉反向電壓，哪一種解釋還說得通？","保持藍光和光子率。先預測兩支電表的讀數，再閃光一次。","記錄 0 V 時 A、B 的讀值，圈出和第一筆不同之處。"],
+    ["passes","trace","找回程","同一顆電子兩度經過記號，哪些量變了？","回放第一束光。沿時間軸找到回程經過黃線的時刻，比較速度箭頭與動能。","畫去程與回程的速度箭頭，分別記下動能。"],
+    ["rate","arrival","加亮","每秒打進五倍的光子，電表會怎麼變？","保持 460 nm 和 0.80 V。用五倍藍光測一次，再切回原來的記錄比較。","比較 1× 與 5× 的讀值。電表能告訴你電子有幾顆嗎？"],
+    ["uv","arrival","換波長","只改變波長，兩支管的反應會一樣嗎？","回到 1×、0.80 V。比較 460 nm 和 260 nm，再倒轉共用時鐘，看看抵達的順序。","記錄 260 nm 的最終讀數，再畫出時鐘倒轉時看到的證據。"]
+  ].map(([id,mode,label,title,act,write],index)=>({id,mode,label,title,act,write,index}));
+  const classroom=q=>path(q.mode,true)+"&ask="+q.id;
+  // The six-question activity keeps two marks in memory. Browser Back and
+  // Forward can revisit them. Leaving this activity clears the class drawing.
+  let classDrawing=null;
+  function questionAt(params){
+    if(params.get("teach")!=="1")return null;
+    return questions.find(q=>q.mode===params.get("threshold")&&q.id===params.get("ask"));
+  }
   function open(root,params,{loadRig}) {
     const P=window.ThresholdPhysics, O=window.ThresholdOptics;
     const teaching=params.get("teach")==="1";
     const selected=params.get("threshold");
+    const question=questionAt(params);
+    const ask=question?.id;
+    if(!question)classDrawing=null;
     // A WebKit fragment update can become visible to the host before the
     // hashchange handler has detached the previous experiment.
     const activeRoute=()=>{
@@ -182,7 +203,11 @@
       if(!bag[m])return "receiver";
       return key;
     }
-    if(teaching)window.ThresholdExtensions.lesson(P,bag,mode);
+    if(teaching){
+      window.ThresholdExtensions.lesson(P,bag,mode,ask);
+      if(ask==="uv")ui.lamp="blue";
+      if((ask==="draw"||ask==="zero")&&classDrawing)apply("dark","sketchTurns",...classDrawing);
+    }
     if(!playable(mode))mode=mode==="message"||mode==="fit"?"receiver":"dark";
     mode=prepare(mode);
     if(!teaching&&mode==="dark"&&bag.dark.opened) {
@@ -202,6 +227,7 @@
     btn(tabs,teaching?"教師節點":"所有探究",()=>menu(teaching),"","library");
     btn(tabs,teaching?"學生自學":"教師演示",()=>teaching?go("dark",false):menu(true),"","switch");
     btn(tabs,teaching?"示範證據":"我的證據",report,"","report");
+    if(teaching)btn(tabs,question?"六問學習單":"課堂六問",handout,"th-class-open","class-sheet");
     const banner=el("aside",root,"th-notice");
     banner.setAttribute("role","status");notice();
     const intro=el("div",root,"th-intro");
@@ -225,6 +251,15 @@
     const status=el("div",side,"th-status");
     status.setAttribute("role","status");
     status.setAttribute("aria-live","polite");
+    if(question){
+      const nav=el("nav",intro,"th-steps");
+      nav.setAttribute("aria-label","課堂六問");
+      for(const q of questions)questionLink(nav,q,"th-step");
+      const actions=row(side,"th-class-actions");
+      btn(actions,"顯示這題的起始條件",()=>moveQuestion(question),"th-quiet","class-restart");
+      const next=questions[question.index+1];
+      btn(actions,(next?"下一問":"回到第一問")+" →",()=>moveQuestion(next||questions[0]),"","class-next");
+    }
     const extra=el("div",root,"th-extra");
     const footer=el("div",root,"th-footer");
     const footerNav=row(footer);
@@ -264,6 +299,8 @@
     }
     function show(next,options={}) {
       frame=next;callbacks=options;views.hidden=false;
+      if(next.tubes?.length)stamp.dataset.reading=next.tubes.some(t=>typeof t.signal==="boolean")?"measured":"pending";
+      else delete stamp.dataset.reading;
       if(chosen3D&&rig)rig.update(frame,callbacks);
       else if(chosen3D){O.paint(pane,frame);set3D(true);}
       else{flat.setAttribute("aria-pressed","true");solid.setAttribute("aria-pressed","false");O.paint(pane,frame);}
@@ -272,7 +309,79 @@
       if(frame)set3D(false);
       frame=null;views.hidden=true;pane.replaceChildren();return pane;
     }
+    function moveQuestion(q) {
+      if(!q)return;
+      const url=classroom(q);
+      if(location.hash!==url){location.hash=url;return;}
+      // Reselecting a question restores the starting demonstration.
+      for(const k in ui)delete ui[k];
+      bag.dark=P.create("dark",{emitter:"A"});
+      window.ThresholdExtensions.lesson(P,bag,mode,ask);
+      if(ask==="uv")ui.lamp="blue";
+      if(ask==="draw")classDrawing=null;
+      if(ask==="zero"&&classDrawing)apply("dark","sketchTurns",...classDrawing);
+      paint();
+      heading.focus();
+    }
+    function questionLink(parent,q,cls) {
+      const a=link(parent,"",classroom(q),cls);
+      el("span",a,"th-q-no",String(q.index+1).padStart(2,"0"));
+      el("b",a,"",q.label);
+      if(q===question)a.setAttribute("aria-current","step");
+      a.addEventListener("click",e=>{
+        if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;
+        e.preventDefault();
+        a.closest("dialog")?.close();
+        moveQuestion(q);
+      });
+      return a;
+    }
+    function handout(){
+      const box=overlay("課堂六問 · 學習單");
+      box.classList.add("th-report","th-class-sheet");
+      const sheet=el("article",box,"th-class-body");
+      const head=el("header",sheet);
+      el("strong",head,"","Threshold");
+      el("b",head,"","雙光電管 · 從兩個零開始");
+      el("span",head,"th-print-name","姓名"+" __________________");
+      tell(sheet,"選一題就能開始投影。每題有獨立的示範條件，列印可取得空白學習單。","th-class-help");
+      tell(sheet,"先猜，再量。用讀數或圖指出你改變想法的原因。","th-print-name");
+      for(const q of questions){
+        const card=el("section",sheet,"th-class-card");
+        const jump=questionLink(card,q,"th-card-link");
+        const text=el("div",jump,"th-class-caption");
+        el("strong",text,"",q.title);
+        el("span",text,"",q.write);
+        const field=el("div",card,"th-blank th-"+q.id);
+        if(q.id==="draw"){
+          for(const ch of ["A","B"]){
+            const tube=el("div",field,"th-empty-track");
+            el("b",tube,"",ch);
+            el("span",tube,"","0%");
+            el("i",tube);
+            el("span",tube,"","100%");
+          }
+        }else if(q.id==="zero"||q.id==="rate"||q.id==="uv"){
+          for(const label of q.id==="zero"?["0.80 V","0 V"]:q.id==="rate"?["1×","5×"]:["460 nm","260 nm"]){
+            el("div",field,"",label+"     A ______    B ______");
+          }
+        }else if(q.id==="passes"){
+          for(const leg of ["去程","回程"])el("div",field,"",leg+"    ______     K = ______ eV");
+        }else field.classList.add("th-lines");
+        if(q.id==="uv"||q.id==="rate")el("div",card,"th-blank th-writing");
+      }
+      const end=el("footer",sheet,"th-print-name");
+      el("strong",end,"","最初的解釋還站得住腳嗎？哪一筆證據最有說服力？");
+      el("div",end,"th-blank th-lines");
+      const buttons=row(box,"th-report-tools");
+      btn(buttons,"列印空白學習單",()=>window.print(),"th-main","class-print");
+      btn(buttons,"關閉",()=>box.close(),"","class-done");
+      box.showModal();
+    }
     function go(next,teacher=teaching) {
+      if(teacher&&question&&((ask==="zero"&&next==="trace")||(ask==="passes"&&next==="arrival"))){
+        moveQuestion(questions[question.index+1]);return;
+      }
       const hash=path(next,teacher);
       if(location.hash!==hash){location.hash=hash;return;}
       if(teaching){
@@ -285,12 +394,14 @@
     function reply(text,cls="") {status.textContent=text;status.className="th-status "+cls;}
     function commit(action,...args) {
       const changed=apply(family(),action,...args);
+      if(changed&&ask==="draw"&&action==="sketchTurns"&&activeRoute())classDrawing=bag.dark.sketch.slice();
       if(changed)save();
       return changed;
     }
     function run(action,...args){if(commit(action,...args))paint();}
     function title(text,tag,tip){
-      heading.textContent=text;stamp.textContent=tag;
+      heading.textContent=question?.title||text;stamp.textContent=tag;
+      if(question)tip=question.act;
       if(tip)tell(prompt,tip,"th-instruction");
     }
     function onDraw(fn){dispose=fn;}
@@ -299,7 +410,7 @@
       dispose?.();dispose=null;
       for(const slot of [below,prompt,controls,extra])slot.replaceChildren();
       reply("");
-      stage.className="th-stage";
+      stage.className="th-stage";delete stamp.dataset.reading;
       board.className="th-grid";
       pane.onpointerdown=pane.onpointermove=pane.onpointerup=pane.onpointercancel=null;
       pane.style.touchAction="";pane.style.cursor="";
@@ -307,7 +418,8 @@
       const s=bag[family()];
       const order=Object.keys(names).indexOf(mode)+1;
       kicker.textContent=(teaching?"教師演示":"光電實驗")+"   /   "+String(order).padStart(2,"0")+"    "+names[mode];
-      const ctx={...helpers,P,O,s,bag,mode,teaching,ui,root,show,drawing,stage,pane,stamp,below,prompt,controls,status,extra,
+      if(question)kicker.textContent="課堂提問"+"   /   0"+(question.index+1)+"   ·   "+question.label;
+      const ctx={...helpers,P,O,s,bag,mode,teaching,ask,ui,root,show,drawing,stage,pane,stamp,below,prompt,controls,status,extra,
         run,commit,paint,apply,save,reply,title,go,onDraw,report,menu,events};
       if(primary.includes(mode))window.ThresholdDark(ctx);
       else window.ThresholdExtensions.render(ctx);
@@ -316,6 +428,7 @@
     function menu(teacher) {
       const box=overlay(teacher?"從哪裡開始講解？":"選擇探究");
       tell(box,teacher?"每個節點都備好示範資料。學生的筆記不會出現在投影上。":"從第一筆零讀數找線索。也可以單獨鑑定金屬，或挑戰接收器。");
+      if(teacher)btn(box,"開啟課堂六問",()=>{box.close();handout();},"th-class-open","class-menu");
       const groups=[
         ["雙光電管",primary],
         ["光訊號",["receiver","message","fit"]],
@@ -349,7 +462,7 @@
         if(replace){save(true);return;}
         if(teaching){
           for(const k in ui)delete ui[k];
-          note="";go(mode,true);return;
+          note="";if(question)moveQuestion(question);else go(mode,true);return;
         }
         if(key==="receiver"){delete bag.message;delete bag.fit;}
         delete bag[key];
@@ -382,6 +495,15 @@
       for(const {setting:c,a,b} of d.shots){
         const tr=el("tr",body);
         for(const k of [c.nm+" nm",c.rate+"×",P.volts(c.ticks),reading(a),reading(b)])el("td",tr,"",k);
+      }
+      if(d.sketch){
+        el("h3",paper,"","第二次閃光前的預測");
+        line("第一束光","460 nm · 0.80 V");
+        for(const r of P.turnMap(d,...d.sketch,0)){
+          const limit=r.upper===0?"停在原板":r.lower===null?"0% ≤ x ≤ "+r.upper+"%":r.lower+"% < x ≤ "+r.upper+"%";
+          const conflict=r.conflict===null?"目前相符":"第 "+(r.conflict+1)+" 筆排除這個位置";
+          line(r.name,(r.mark?r.mark+"%":"停在原板")+" · "+conflict+" · "+limit);
+        }
       }
       if(d.source)line("釋放電子的管",d.source+" · 460 nm");
       if(d.recordedPair)line("已配對",P.volts(d.recordedPair.reference.setting.ticks)+" / "+P.volts(d.recordedPair.test.setting.ticks));
@@ -434,6 +556,10 @@
     heading.focus({preventScroll:true});
     return ()=>{
       if(!teaching&&(limited||blocked))volatileDraft={bag,note,saved,limited,blocked};
+      if(question){
+        const [target,params]=location.hash.split("?");
+        if(target!=="#photoelectric"||!questionAt(new URLSearchParams(params||"")))classDrawing=null;
+      }
       closed=true;serial++;events.abort();themeObserver?.disconnect();
       rig?.destroy();dispose?.();
       for(const d of document.querySelectorAll("dialog.th-pop")){

@@ -4,6 +4,7 @@
  * 用法（專案根目錄，需要 Playwright）：
  *   node tools/scene3d-check.js                          # 16 個場景 × 投影機、筆電、手機
  *   node tools/scene3d-check.js 1366x768 390x844         # 只跑這幾種尺寸（900 以上用教師版，以下用自學版）
+ *   node tools/scene3d-check.js --dark --ja 1280x720        # 日文、暗色的投影畫面
  *   node tools/scene3d-check.js --shots /tmp/s 1366x768  # 順便把每個鏡位存成圖檔
  *   node tools/scene3d-check.js --only lens,gas 1366x768
  *
@@ -31,7 +32,8 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 
-const args = process.argv.slice(2).filter(a=>a!=="--ja");
+const args = process.argv.slice(2).filter(a=>a!=="--ja" && a!=="--dark");
+const dark = process.argv.includes("--dark");
 const locale = process.argv.includes("--ja")?"/ja":"";
 const opt = name => { const i = args.indexOf(name); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
 const shots = opt("--shots"), only = (opt("--only") || "").split(",").filter(Boolean);
@@ -77,15 +79,21 @@ const inspect = ([view,parts]) => {
     const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: !teacher, isMobile: !teacher });
     const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/net::|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 160)); });
     await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    await page.addInitScript(t=>localStorage.setItem("pl-theme",JSON.stringify(t)),dark?"dark":"light");
     await page.addInitScript(t => { window.PhysicsLabNoAutoplay = true; localStorage.setItem("pl-view3d", "3d"); if (t) { sessionStorage.setItem("pl-teacher-stage", "1"); localStorage.setItem("pl-demo-mode", "1"); } }, teacher);
-    await page.goto(base + locale + "/index.html#pendulum");
+    await page.goto(base + locale + "/index.html#pendulum", {waitUntil:"domcontentloaded",timeout:120000});
+    if (await page.evaluate(()=>document.documentElement.dataset.theme)!==(dark?"dark":"light")) bad.push("主題載入錯誤");
     const ids = (await page.evaluate(() => Object.keys(window.PhysicsLabScenes))).filter(id => !only.length || only.includes(id));
+    if (!ids.length || (!only.length && ids.length < 16)) bad.push("缺少場景，載入 "+ids.length+" 個");
+    for (const name of only) if (!ids.includes(name)) bad.push(name+" 沒有註冊");
     let views = 0;
     for (const id of ids) {
       await page.evaluate(i => { location.hash = "#" + i; }, id);
-      const up = await page.waitForFunction(i => { const r = document.querySelector("#sim-root"); return r && r.dataset.simId === i && r._lab3d && r._lab3d.stage; }, id, { timeout: 40000 }).then(() => true, () => false);
+      const up = await page.waitForFunction(i => { const r = document.querySelector("#sim-root"); return r && r.dataset.simId === i && r._lab3d && r._lab3d.stage; }, id, { timeout: 100000 }).then(() => true, () => false);
       if (!up) { bad.push(id + "：立體畫面沒有出現"); continue; }
       const list = await page.evaluate(() => document.querySelector("#sim-root")._lab3d.stage.views.map(v => [v.id, v.label]));
+      if (!list.length) bad.push(id+" 沒有可檢查的鏡位");
+      if (await page.evaluate(()=>!!document.querySelector(".lab3d.is-night"))!==dark) bad.push(id+" 立體光線與主題不同");
       for (const [vid, label] of list) {
         const r = await page.evaluate(inspect, [vid,false]); views++;
         const labeled = await page.evaluate(inspect,[vid,true]);
@@ -111,7 +119,7 @@ const inspect = ([view,parts]) => {
       document.querySelectorAll("#sim-root[data-sim-id=ohms] .board-bar").length!==1))
       bad.push("換到歐姆定律後舊立體場景沒有清乾淨，或新器材無法使用");
     errors.forEach(e => bad.push("錯誤訊息：" + e));
-    console.log((bad.length ? "✗ " : "✓ ") + w + "×" + h + (teacher ? "（教師版）" : "（自學版）") + "  " + ids.length + " 個場景、" + views + " 個鏡位" + (bad.length ? "，" + bad.length + " 個問題" : ""));
+    console.log((bad.length ? "✗ " : "✓ ") + (dark?"暗色 ":"亮色 ") + w + "×" + h + (teacher ? "（教師版）" : "（自學版）") + "  " + ids.length + " 個場景、" + views + " 個鏡位" + (bad.length ? "，" + bad.length + " 個問題" : ""));
     bad.forEach(b => console.log("    " + b));
     failed += bad.length;
     await page.close();

@@ -117,7 +117,7 @@ struct RecordedSignals: View {
         .monospacedDigit()
     }
     private func signal(_ on: Bool) -> some View {
-        Label(on ? "Signal" : "Dark",systemImage:on ? "bolt.fill" : "minus.circle")
+        Label(on ? "Signal" : "Dark",systemImage:on ? "bolt.fill" : "0.circle")
             .foregroundStyle(on ? Color.sea : Color.secondaryInk)
             .frame(width:112)
     }

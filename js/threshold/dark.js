@@ -32,6 +32,7 @@
   function render(c){
     const {P,O,s,mode,ui,el,btn,row,pill,tell,stat,dial,show,title,go,run,commit,paint,reply,
       pane,below,stamp,prompt,controls,extra,report}=c;
+    const ask=c.ask;
     const bar=(p=controls)=>row(p,"th-wrap");
     const main=(parent,text,id,fn)=>btn(parent,text,fn,"th-main",id);
     function reading(frame,options={}) {
@@ -47,6 +48,254 @@
           const t=P.tube(state,name,progress);
           return {name,signal:t.measured,metal:t.metal,electron:O.travel(t.flight)};
         })};
+    }
+    const markText=x=>x===null?"尚未標記":x===0?"停在原板":x+"%";
+    function limitText({lower,upper}) {
+      if(upper===0)return markText(0);
+      return lower===null?"0% ≤ x ≤ "+upper+"%":lower+"% < x ≤ "+upper+"%";
+    }
+    function sketchMap() {
+      const draft=s.canSketch;
+      const values=s.sketch?.slice()||[null,null];
+      const tool=c.overlay(draft?"畫出管內的猜想":"哪些位置還有可能？");
+      tool.classList.add("th-turnmap");
+      const explainMap=tell(tool,draft?
+        "兩支電表都指零。拖動光點，標出第一束藍光下電子可能到過的最遠位置。認為它沒動，就選原板。":
+        s.sketch?"金色標記保留第一次的猜想。拖動光點試其他位置，點綠色範圍查看哪些 1× 藍光讀數限制了它。":
+        "沒有最初的猜想。拖動光點試試看，點綠色範圍查看 1× 藍光的量測紀錄。");
+      const label=row(tool,"th-split th-sketch-head");
+      el("b",label,"","460 nm · 1× · 0.80 V");
+      const scene=el("div",tool,"th-sketch-plate");
+      // The model is read-only. Opening or closing an interval neither
+      // fires a pulse nor revises the first prediction.
+      function ruler(item,name,button) {
+        const {lower,upper,start,span,readings}=P.positionRuler(s,name);
+        const detail=el("div",item,"th-position-detail");
+        detail.id="th-position-"+name;
+        detail.hidden=true;
+        button.setAttribute("aria-expanded","false");
+        button.setAttribute("aria-controls",detail.id);
+        const header=row(detail,"th-split");
+        el("span",header,"",name+" · "+"第一束光的位置");
+        el("span",header,"",span===100?"全尺":100/span+"× "+"局部放大");
+        const scale=el("div",detail,"th-position-scale");
+        scale.setAttribute("aria-hidden","true");
+        const at=v=>100*(v-start)/span+"%";
+        const bounds=el("div",scale,"th-position-band");
+        bounds.style.left=at(lower??0);
+        bounds.style.right=100-100*(upper-start)/span+"%";
+        bounds.classList.toggle("open",lower!==null);
+        const marker=el("span",scale,"th-position-guess");
+        for(let i=0;i<=10;i++){
+          const tick=el("span",scale,"th-position-tick");
+          tick.style.left=i*10+"%";
+          if(i%5===0)tick.textContent=(start+span*i/10)+"%";
+        }
+        for(const test of readings){
+          const entry=row(detail,"th-measure-limit");
+          el("span",entry,"","#"+test.number);
+          el("span",entry,"",P.volts(test.ticks));
+          el("span",entry,"",signal(test.signal));
+          el("span",entry,"","x "+(test.signal?"> ":"≤ ")+test.bound+"%");
+        }
+        el("p",detail,"",upper===0?"在 0 V 時電表仍為零，能符合讀數的位置只剩原板。":
+          lower===null?"原板仍有可能。實心點包含在範圍內。":"有訊號時要超過空心點。讀數為零時，實心點也符合。");
+        return v=>{
+          marker.hidden=v===null||v<start||v>start+span;
+          if(!marker.hidden)marker.style.left=at(v);
+        };
+      }
+      const plots=["A","B"].map((name,i)=>{
+        const item=el("div",scene,"th-track");
+        const legend=row(item,"th-wrap");
+        el("b",legend,"",name);
+        const value=el("strong",legend);
+        const range=draft?null:btn(legend,"",()=>{
+          const detail=item.querySelector(".th-position-detail");
+          detail.hidden=!detail.hidden;
+          range.setAttribute("aria-expanded",String(!detail.hidden));
+        },"th-allowance","ruler-"+name);
+        const left=btn(legend,"原板",()=>place(0),"","plate-"+name);
+        left.setAttribute("aria-label",name+" · "+"停在原板");
+        const slot=el("div",item,"th-guess-rail");
+        const bore=el("div",slot,"th-bore");
+        bore.setAttribute("aria-hidden","true");
+        const band=el("span",bore,"th-maybe");
+        band.hidden=draft;
+        const focus=el("span",bore,"th-reach");
+        const pin=el("span",bore,"th-prior");
+        pin.hidden=draft||!s.sketch;
+        if(s.sketch)pin.style.left=s.sketch[i]+"%";
+        const knob=el("input",slot);
+        Object.assign(knob,{type:"range",min:0,max:100,step:1,value:values[i]??0});
+        knob.setAttribute("aria-label",name+" · "+"電子最遠位置");
+        knob.dataset.th="turn-"+name;
+        const proof=el("div",item,"th-check-point");
+        const indicate=draft?null:ruler(item,name,range);
+        function place(v){
+          values[i]=v;knob.value=v;
+          redraw();
+        }
+        knob.oninput=()=>place(knob.valueAsNumber);
+        knob.onchange=knob.oninput;
+        knob.onkeydown=e=>{
+          if(e.key==="Home"||e.key==="Enter"||e.key===" "){
+            e.preventDefault();place(e.key==="Home"?0:knob.valueAsNumber);
+          }
+        };
+        return result=>{
+          const v=values[i];
+          value.textContent=(draft||v===null?"":"猜想位置"+" ")+markText(v);
+          left.setAttribute("aria-pressed",String(v===0));
+          knob.setAttribute("aria-valuetext",markText(v));
+          slot.classList.toggle("unset",v===null);
+          focus.style.width=(v??0)+"%";
+          band.style.left=(result.lower??0)+"%";
+          band.style.right=(100-result.upper)+"%";
+          band.classList.toggle("open",result.lower!==null);
+          if(!draft){
+            range.textContent=limitText(result);
+            range.setAttribute("aria-label",name+" · "+"查看量測範圍"+" · "+limitText(result));
+            indicate(v);
+          }
+          proof.hidden=draft||v===null;
+          proof.classList.toggle("contradicted",result.conflict!==null);
+          proof.replaceChildren();
+          if(s.sketch)el("span",proof,"","初稿"+" "+markText(s.sketch[i]));
+          el("span",proof,"",result.conflict===null?"這個位置符合讀數":"第 "+(result.conflict+1)+" 筆排除這個位置");
+        };
+      });
+      const scale=row(scene,"th-split");
+      el("span",scale,"","0%");el("span",scale,"","50%");el("span",scale,"","100%");
+      const planner=el("div",tool,"th-sketch-plate th-plan-plate");
+      planner.hidden=true;
+      const heading=tool.querySelector("h2");
+      const intro=explainMap.textContent,firstTitle=heading.textContent;
+      let held=null,help=false;
+      const toggle=btn(label,"挑選測試電壓",()=>{
+        const opening=planner.hidden;
+        planner.hidden=!opening;scene.hidden=opening;
+        heading.textContent=opening?"哪個電壓能區分猜想？":firstTitle;
+        toggle.textContent=opening?"回到位置圖":"挑選測試電壓";
+        toggle.setAttribute("aria-expanded",String(opening));
+        explainMap.textContent=opening?
+          "移動電壓，把還有可能的位置分成兩組。想想看，電表有沒有訊號，各會排除哪一組？":intro;
+        redraw();
+      },"th-plan-toggle","plan-turns");
+      toggle.setAttribute("aria-expanded","false");
+      const groups=["A","B"].map(name=>{
+        const part=el("div",planner,"th-split-row");
+        const legend=el("div",part,"th-split-key");
+        const badge=el("b",legend,"",name);
+        badge.setAttribute("aria-label",name);
+        const dark=el("span",legend);
+        const lit=el("span",legend);
+        const line=el("div",part,"th-split-line");
+        line.setAttribute("aria-hidden","true");
+        const darkPart=el("i",line);
+        const lightPart=el("i",line);
+        return ({off,on})=>{
+          dark.textContent="指零"+" "+off+" "+"個位置";
+          lit.textContent="有訊號"+" "+on+" "+"個位置";
+          darkPart.style.flexGrow=off;
+          lightPart.style.flexGrow=on;
+        };
+      });
+      const compare=el("div",planner,"th-plan-verdict");
+      compare.setAttribute("role","status");
+      compare.setAttribute("aria-atomic","true");
+      const conclusion=el("strong",compare);
+      const delta=el("span",compare);
+      const choices=el("div",planner,"th-plan-btns");
+      const lock=btn(choices,"",()=>{
+        held=held===null?ticks:null;
+        help=false;redraw();
+      },"","hold-test");
+      const hint=btn(choices,"找方向",()=>{help=!help;redraw();},"","guide-test");
+      function plan(){
+        const result=P.planVoltage(s,...values,ticks,held);
+        groups.forEach((render,i)=>render(result.rows[i]));
+        conclusion.textContent=result.resolved?"目前的電壓刻度已分不出更多位置":
+          result.measured?"這個電壓已量過":result.optimal?"這一格能區分最多對畫法":
+          result.useful?"這一格能區分不同畫法":"所有畫法都會給出相同的讀數";
+        conclusion.classList.toggle("level",result.optimal);
+        lock.textContent=held===null?"固定這格比較":"解除固定"+" "+P.volts(held);
+        lock.setAttribute("aria-pressed",String(held!==null));
+        lock.hidden=result.resolved;
+        hint.hidden=!result.direction;
+        hint.setAttribute("aria-pressed",String(help));
+        const change=result.compared;
+        delta.textContent=result.resolved?(result.rows.some(r=>r.lo<r.hi)?
+          "不同的位置，在每格電壓下都會給出相同讀數。":"兩管各只剩一個刻度，真實位置仍可能在刻度之間。"):
+          help && result.direction ? (result.direction>0?"試著調高電壓，再看兩組的位置數。":"試著調低電壓，再看兩組的位置數。"):
+          held===null?"從 0% 到 100% 每隔 1% 算一個位置。":
+          held===ticks?"已固定。移動電壓，和這一格比。":
+          change===0?"兩種電壓能區分的圖對一樣多。":
+          change>0?"現在能分辨更多對圖。":"剛才固定的電壓能分辨更多對圖。";
+      }
+      const test=el("div",tool,"th-sketch-trial");
+      let ticks=s.dial.lamp==="blue"&&s.dial.ticks!==80?s.dial.ticks:0;
+      const glance=el("div",test,"th-result-line");
+      const expected=el("output",glance);
+      const actual=el("div",glance);
+      const voltage=dial(test,"turn-volts","460 nm · 改變電壓試推演",0,80,ticks,P.volts,set,set);
+      test.prepend(voltage.parentElement);
+      function set(t){ticks=t;redraw();}
+      const allowTest=!ask&&(s.stage==="investigate"||mode==="stop"&&s.stage==="measure");
+      const acts=row(tool,"th-wrap");
+      const action=main(acts,"","test-turns",()=>{
+        if(draft&&values.includes(null)){
+          toggle.click();
+          scene.querySelector(".th-guess-rail.unset input")?.focus();
+          return;
+        }
+        if(draft)commit("sketchTurns",...values);
+        if(allowTest){
+          if(s.stage==="investigate")commit("setLamp","blue");
+          commit(s.stage==="measure"?"prepareMeasurement":"setVoltage",ticks);
+        }
+        tool.close();paint();
+        const next=c.root.querySelector('[data-th="pulse"]:not(:disabled)');
+        if(allowTest&&next)next.focus();
+        if(ask==="draw")c.root.querySelector('[data-th="class-pencil"]')?.focus();
+      });
+      function redraw(){
+        const map=P.turnMap(s,values[0]??0,values[1]??0,ticks);
+        plots.forEach((draw,i)=>draw(map[i]));
+        const pair=key=>map.map((r,i)=>r.name+" "+signal(key==="seen"||values[i]!==null?r[key]:null)).join("   ");
+        expected.textContent="推演"+"　"+pair("signal");
+        actual.textContent=map[0].seen===null?"尚未量測":"實測"+"　"+pair("seen");
+        if(!planner.hidden)plan();
+        const markFirst=draft&&values.includes(null);
+        action.disabled=planner.hidden&&markFirst;
+        action.textContent=markFirst?(planner.hidden?"請先標記 A、B 兩管":"回去標記兩管的位置"):ask==="draw"?"保留全班的猜想":draft?"保留預測，設定藍光 "+P.volts(ticks):
+          allowTest?"設定藍光 "+P.volts(ticks):"回到實驗";
+      }
+      const math=el("details",tool,"th-sketch-math");
+      el("summary",math,"","為什麼能從位置推演電表？");
+      tell(math,"均勻電場中，電子走完板距的 x%，會失去 0.80 × x/100 eV。若在該處折返，這就是它原來的動能。動能恰好用完時，電表仍指零。");
+      tell(math,"推演只用 460 nm、1× 的藍光。設定好電壓後，再按閃光量一次。");
+      tell(math,"每種畫法都各選 A、B 的一個刻度。若兩張圖在這個電壓下至少有一管預測不同，就能分辨。這裡只比較能分辨幾對圖，格數不代表機率。");
+      redraw();tool.showModal();
+    }
+    function offerSketch(){
+      const pinned=s.sketch;
+      const open=btn(below,"",sketchMap,"th-sketch-invite","turn-map");
+      const name=el("strong",open,"",s.canSketch&&!pinned?"先猜猜電子飛了多遠":pinned?"核對最初的預測":"讀數能排除哪些位置？");
+      el("small",open);
+      el("span",open,"","↗").setAttribute("aria-hidden","true");
+      const text=name.nextElementSibling;
+      if(!pinned) {
+        text.textContent=s.canSketch?"畫出猜想，再用一次閃光檢驗":"畫出第一束光下的可能路徑";
+        return;
+      }
+      const map=P.turnMap(s,...pinned,0);
+      const conflicts=map.filter(r=>r.conflict!==null);
+      if(conflicts.length){
+        text.textContent=conflicts.map(r=>r.name+" · "+"第 "+(r.conflict+1)+" 筆排除這個位置").join("　");
+      }else{
+        text.textContent=(s.canSketch?"預測":"目前相符")+"　A "+markText(pinned[0])+"　B "+markText(pinned[1]);
+      }
     }
     function tableNotes(){
       const details=el("details",extra,"th-log");
@@ -101,9 +350,41 @@
         left.textContent=v.nm+" nm · "+v.rate+"×";volts.textContent=P.volts(v.ticks);
         titleA.textContent=signal(state.a.measured);titleB.textContent=signal(state.b.measured);
         stamp.textContent=state.current?"電表實測":"未量測 · 調整中";
-        reading(fromSetting(state),{voltage:value=>run("slideBrake",Math.round(value*100))});
+        reading(fromSetting(state),ask?{}:{voltage:value=>run("slideBrake",Math.round(value*100))});
       };
       update(s);
+      if(ask==="meters"){
+        const reveal=main(controls,"電表能確定什麼？","class-zero-fact",()=>{
+          const hidden=reveal.getAttribute("aria-expanded")==="true";
+          reveal.setAttribute("aria-expanded",String(!hidden));
+          reveal.textContent=hidden?"電表能確定什麼？":"暫時收起說明";
+          reply(hidden?"先說出預測，再開啟說明。":"它只記錄有沒有電子抵達另一端。單看這兩個零，還無法判定電子是否曾經離開金屬。",hidden?"":"good");
+        });
+        reveal.setAttribute("aria-expanded","false");
+        reply("先說出預測，再開啟說明。");
+        return;
+      }
+      if((ask==="draw"||ask==="zero")&&s.sketch){
+        const panel=el("div",controls,"th-chalk");
+        el("strong",panel,"","原來的猜想");
+        for(const [i,mark] of s.sketch.entries()){
+          const track=el("div",panel);
+          el("b",track,"",i?"B":"A");
+          const groove=el("span",track);
+          groove.style.setProperty("--reach",mark+"%");
+          el("em",track,"",markText(mark));
+        }
+      }
+      if(ask==="draw"){
+        main(controls,s.sketch?"修改全班的猜想":"畫出兩管的猜想","class-pencil",sketchMap);
+        reply(s.sketch?"選下一問，用 0 V 檢驗這幅圖。":"先比較小組的想法，再選一組畫到投影上。");
+        return;
+      }
+      if(ask==="zero"&&!explain){
+        main(controls,"在 0 V 閃光一次","pulse",()=>run("pulse"));
+        reply("尚未閃光。兩支電表的空格都不能當成零。");
+        return;
+      }
       if(!explain) {
         el("b",controls,"th-label","光源");
         const lamps=bar();
@@ -128,12 +409,21 @@
           "已記下 0.80 V 的結果。保留藍光，只改變電壓試試看。":
           "讓反向電壓完全消失，看看電子能不能通過。");
       } else {
-        const pairs=el("div",below,"th-samples");
+        // The next step is to compare two measured pulses. No more
+        // prompting the class to take a measurement that is already done.
+        const classroom=ask==="zero";
+        if(classroom)prompt.replaceChildren();
+        const pairs=el("div",classroom?prompt:below,"th-samples");
         for(const sample of s.controlPair){
           const tick=sample.setting.ticks;
           const b=pill(pairs,P.volts(tick)+"　A "+signal(sample.a)+"　B "+signal(sample.b),
             s.dial.ticks===tick,()=>run("replay",tick),"replay-"+tick);
           b.classList.add("th-sample");
+          if(classroom){
+            b.replaceChildren();
+            el("strong",b,"",P.volts(tick));
+            el("span",b,"","A "+signal(sample.a)+"　B "+signal(sample.b));
+          }
         }
         tell(controls,"回看最初的 0.80 V。哪一管曾經有電子飛出，卻沒抵達另一端？","th-question");
         const select=bar();
@@ -239,15 +529,20 @@
       update(start);
       el("b",controls,"th-label","最終電表讀數 · 實測");
       const group=el("div",controls,"th-samples");
-      for(const key of ["blue","bright","ultraviolet"]){
+      for(const key of ask==="rate"?["blue","bright"]:ask==="uv"?["blue","ultraviolet"]:["blue","bright","ultraviolet"]){
         const a=P.lampControl(s,key);
         const b=pill(group,bulb[key]+" · "+P.lamps[key].nm+" nm",key===lamp,()=>{
           if(!a)commit("checkMeters",key);
           ui.lamp=key;ui.progress=100;paint();
         },"flash-"+key);
         el("span",b,"",a?"A "+signal(a.a)+"　 B "+signal(a.b):"閃光 →");
-        b.disabled=key==="ultraviolet"&&!bright;
+        b.disabled=key==="ultraviolet"&&!bright&&ask!=="uv";
       }
+      if(ask==="rate"){
+        if(bright)reply("每秒的光子數不同。只憑這兩組電表讀數，無法算出逸出的電子數量。","good");
+        return;
+      }
+      if(ask==="uv"&&!uv)return;
       if(uv&&lamp==="ultraviolet"){
         dial(controls,"shared","共用時鐘",0,100,start,v=>v+"%",update,update);
         main(controls,"釘住這一刻","pin-arrival",()=>{
@@ -408,6 +703,7 @@
     else if(mode==="stop")cutoff();
     else if(mode==="sensor")sensors();
     else trace();
+    if(!ask&&(mode==="dark"||mode==="trace"||mode==="stop"))offerSketch();
     tableNotes();
   }
   window.ThresholdDark=render;

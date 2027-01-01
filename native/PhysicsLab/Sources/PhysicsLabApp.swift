@@ -117,6 +117,22 @@ private struct Classroom: View {
                             destination("讀數應用", "測定結果を使う", "ruler", "missions.html", "measurements/teach/apply")
                             destination("光電效應 · Threshold", "光電効果 · Threshold", "sun.max",
                                         "index.html", "photoelectric?threshold=dark&teach=1")
+                            Menu {
+                                destination("01 · 兩個零", "01 · 二つのゼロ", "circle.dotted",
+                                            "index.html", "photoelectric?threshold=dark&teach=1&ask=meters")
+                                destination("02 · 畫出位置", "02 · 位置を描く", "pencil.and.outline",
+                                            "index.html", "photoelectric?threshold=dark&teach=1&ask=draw")
+                                destination("03 · 關掉反向電壓", "03 · 逆電圧をゼロにする", "bolt.slash",
+                                            "index.html", "photoelectric?threshold=dark&teach=1&ask=zero")
+                                destination("04 · 找出回程", "04 · 折り返しを追う", "arrow.uturn.left",
+                                            "index.html", "photoelectric?threshold=trace&teach=1&ask=passes")
+                                destination("05 · 五倍光子率", "05 · 毎秒の光子数を5倍に", "sun.max",
+                                            "index.html", "photoelectric?threshold=arrival&teach=1&ask=rate")
+                                destination("06 · 改變波長", "06 · 波長を変える", "waveform",
+                                            "index.html", "photoelectric?threshold=arrival&teach=1&ask=uv")
+                            } label: {
+                                Label(ja ? "光電管・授業の6問" : "雙光電管 · 課堂六問", systemImage: "lightbulb")
+                            }
                         } label: {
                             Label(ja ? "授業の実演" : "教師演示", systemImage: "person.crop.rectangle")
                         }

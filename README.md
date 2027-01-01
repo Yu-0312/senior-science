@@ -129,6 +129,8 @@
 
 [動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也可在立體器材上直接操作有標記的部件。鍵盤可用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。窄螢幕上拖動平面圖的細刻度可看放大鏡。若兩件器材重疊，可以先點工具，再點圖面放置。過關之後可繼續嘗試並回放先前的成功紀錄。
 
+上課前可在[立體器材備課表](docs/apparatus.md)用編號或單元找實驗。每題有實作台、情境應用、量測器材三個入口，附觀察問題。老師按「示範」選節點，學生按「自己試」操作同一台器材。
+
 在清單搜尋器材名或觀察重點，按「看任務」可先看這題怎麼動手。找到特定部位時，按「看部位」可直接辨認它在立體器材上的位置。
 
 每題先探究，再完成實作挑戰。例如「穿窗進籃」先找一條射程夠遠卻撞牆的軌跡，再沿原方向改變初速，或保持射程調整頂點。取得證據後按「保留讀數」，畫面會提示哪些設定將沿用，哪些會回到起點。「並排比較」可檢查前一階段或指定紀錄的圖和讀數。「重試本階段」保留前段證據。舊版實作紀錄可在該題下載，分段探究會另外儲存。
@@ -216,7 +218,22 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-### Threshold 15
+### Threshold 16
+
+#### 教師投影的六個節點
+
+把下列連結放進投影片，可以從任一題直接開始。老師也能在課堂六問中切換題目、畫下全班預測、重播兩次讀數和列印學習單。這一輪的畫記只留在教師示範中，學生的探究進度會保留。繁中與日文版都可以操作。
+
+| 直接投影 | 先問學生 | 請學生用什麼作證 |
+| --- | --- | --- |
+| [01　兩個零](https://senior-science.vercel.app/#photoelectric?threshold=dark&teach=1&ask=meters) | 兩支表都讀零，兩管裡發生的事一定一樣嗎？ | 先說出兩種可能的原因 |
+| [02　畫位置](https://senior-science.vercel.app/#photoelectric?threshold=dark&teach=1&ask=draw) | 電子可能走多遠？ | 分別標記兩管最遠的位置 |
+| [03　關電壓](https://senior-science.vercel.app/#photoelectric?threshold=dark&teach=1&ask=zero) | 只撤去電壓，哪一種解釋還成立？ | 比較 0.80 V 與 0 V 的讀數 |
+| [04　找回程](https://senior-science.vercel.app/#photoelectric?threshold=trace&teach=1&ask=passes) | 同一位置，兩次的速度相同嗎？ | 比對速度方向、動能與時間 |
+| [05　加亮](https://senior-science.vercel.app/#photoelectric?threshold=arrival&teach=1&ask=rate) | 藍光亮五倍，電表會怎麼變？ | 固定波長與電壓，比較 1× 與 5× 藍光 |
+| [06　換波長](https://senior-science.vercel.app/#photoelectric?threshold=arrival&teach=1&ask=uv) | 換成紫外光，兩管會有相同的反應嗎？ | 回到相同的光子率，比較抵達時刻 |
+
+#### 英文 Mac 版
 
 [Mac 版原始碼與英文操作指南](native/Threshold/) 包含 12 個單元的 226 個實驗，以及一段可以直接開始的光電效應探究。用 Xcode 開啟 [Threshold.xcodeproj](native/Threshold/Threshold.xcodeproj)，選 **My Mac** 後按 ⌘R。支援 macOS 14 以上。課程、圖像、計算與作圖都在本機運作。
 
@@ -234,6 +251,8 @@
 #### 三分鐘光電效應探究
 
 在首頁按 **Start Threshold** 進入 **Dark meter**。兩支管的電表都指零，能斷定兩邊都沒有電子逸出嗎？
+
+做第二次量測前，按 **⌘J** 在兩支管標下預測。用 **Compare** 比較不同電壓能排除哪些猜想。再按 A 或 B 旁邊的區間，查看哪些量測決定了上下界。例如，同樣使用 460 nm、1× 藍光，0.39 V 還有訊號，0.40 V 剛好讀零，就能把原本 0.80 V 下電子最遠的位置限在 **大於 48.75%、至多 50%**。[看放大尺的開、閉端點](docs/images/threshold-position-ruler.png)。
 
 1. 保持 460 nm、1×，關閉反向電壓再量一次。用這兩筆證據選管，找出有電子逸出的一側。
 2. 解封後回到原本的 0.80 V 紀錄。拖動電子或時間圖，放開後會留下第一個停點。越過轉折，再找一次相同位置，也可用 **F** 進入回放，按 **J** 對照另一個時刻。比較兩次的箭頭和動能，選出改變的量。

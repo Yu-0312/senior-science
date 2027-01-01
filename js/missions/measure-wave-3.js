@@ -113,7 +113,8 @@
     const X=object(p)[0];
     k.arrow([X,96,1],[X,51,1],4,"sun");
     k.box([X,99,0],9,7,24,"mint");
-    pin(k,q,"z","移發光字卡",object);
+    k.box([X,108,28],16,9,4,"brass");
+    pin(k,q,"z","移發光字卡",v=>[object(v)[0],108,30]);
     lens(k,[objective,68,0],43,84/f);
     k.rod([objective,109,0],[objective,120,0],6,"brass");
     // The six matched lenses in the revolving magazine have different
@@ -235,7 +236,7 @@
     k.view(-17,14,[240,123,0],472);
     k.baseplate(240,222,438,154);rail(k,165);
     const ref=q.reference,Y=96,S=415,X=v=>S-111*v,x=X(q.z),a=q.x*.209;
-    const at=v=>[X(v),155,0];
+    const at=v=>[X(v),155,26];
     mount(k,x,142,0,165);
     for(const side of [-1,1]){
       k.box([x,Y+side*(52+a)/2,0],8,52-a,63,"steel");
@@ -246,17 +247,18 @@
     // The rear edge joins both blades without crossing the optical axis.
     k.rod([x,44,-31],[x,148,-31],3.4,"slate");
     k.rod([x,147,-31],[x,152,-19],4,"steel");
-    k.rod([x-55,40,12],[x-55,91,0],3.1,"slate");
-    const c=[x-55,40,24],screw=v=>polar(c,24,pi*(.7+1.55*(v-60)/120));
-    k.rod([x-55,40,15],[x,40,15],4,"steel");
-    k.rod([x,40,15],[x,Y-a-2,15],3,"brass");
-    axle(k,[x-55,40,13],29,18,"slate");
+    // Bring the screw onto the slit carriage, clear of the laser trigger.
+    const c=[x-31,40,39],screw=v=>polar(c,24,pi*(.7+1.55*(v-60)/120));
+    k.rod([x-31,40,21],[x,40,21],4,"steel");
+    k.rod([x,40,21],[x,Y-a-2,21],3,"brass");
+    axle(k,[x-31,40,28],29,18,"slate");
     k.hoop(c,27,2.3,"chrome");
     for(const v of q.xs)k.rod(screw(v),blend(screw(v),c,.25),1.25,"steel");
     k.rod(c,screw(q.x),3.1,"brass");k.ball(screw(q.x),7.5,"hot");
     pin(k,q,"x","旋開單縫",screw);
     pin(k,q,"z","移動狹縫座",at);
     k.box([x-35,156,0],96,13,49,"blue");
+    k.box([x,155,25],14,10,4,"brass");
     k.rod([x-65,154,0],[x-65,Y,0],4,"steel");
     emitter(k,x-56,Y,0,q.show,"glow","發射綠光");
     card(k,S,Y,118,74,0,"dark");mount(k,S,152,0,165);
@@ -1015,7 +1017,12 @@
       for(const s of [-1,0,1]){
         const y=Y+r*s;
         k.arrow([75,y,0],[X-6,y,0],1.6,"glow");
-        pulse(k,[[X,y,0],[screen,Y,0]],q.t,s?"glow":"sun",1.3);
+        const origin=[X,y,0],target=[screen,Y,0],c=s?"glow":"sun";
+        k.path([origin,target],1.3,c);
+        // Rays converge onto a single axial detector, not three
+        // independently coloured samples at the same point.
+        if(q.t<1)k.ball(blend(origin,target,q.t),3.4,c);
+        else if(!s)k.ball(target,3.4,"chalk");
       }
       k.arrow(centre,pos(q.ys[0]),2.1,"glow");
       k.box([meter(q.ys[0]),181,41],4,17,4,"glow");

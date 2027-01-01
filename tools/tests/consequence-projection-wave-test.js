@@ -1,4 +1,4 @@
-/* node tools/tests/consequence-projection-wave-test.js [--table] [--sweep] [--risk]
+/* node tools/tests/projection-wave-test.js [--table] [--sweep] [--risk]
  * The expected answers come from a second physical calculation for each
  * application, independent of the plan's example, feedback or rendering.
  * Use the calibrated site engine, including recovery and teacher examples. */

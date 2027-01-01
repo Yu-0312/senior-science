@@ -229,6 +229,9 @@
     ["mass-energy","把已儲存的光轉送或吸收，比較總質量與兩盒質量差","讓右盒不再發光，從出口送走光和在盒內吸收光，對天平的影響一樣嗎？","em",false,["量單次增重","轉送光與吸收光"]],
     ["nuclear-chain-reaction","把整個閘門移到另一代，比較平均數和整批中斷的機率","交換兩道閘門後，第三代平均數不變，為什麼仍有事件的機率會改變？用前兩代的讀數說明。","em",false,["追蹤單一世代","換序看中斷機率"]]
   ];
+  // A shelf may be reopening offline with one missing subject. The route
+  // loader will retry the missing models before attaching replay metadata.
+  if(S&&entries.some(([id])=>!S.labs.has(id)))return;
   window.PhysicsLabVolumes=new Map();
   for(const [id,method,question,volume,compatible,chapters] of entries){
     if(volume)window.PhysicsLabVolumes.set(id,method);

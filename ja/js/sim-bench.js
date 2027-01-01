@@ -77,7 +77,7 @@
     "continuity-hydraulic": [["小ピストンを 10 cm 押すと大ピストンが上がる高さ", "cm", r => 10 / r, 2]],
     "u-tube-manometer": [["血圧計の単位に換算", "mmHg", p => p / 133.3, 1]],
     "phase-change": [["とけたあと沸とうするまでの時間", "s", (m, p) => m * 4186 * 100 / p, 0]],
-    "heat-transfer": [["10 時間でもれる電力量", "kWh", (t, r, q) => q / 100, 2]],
+    "heat-transfer": [["10 時間で失われる熱エネルギー", "kWh", (t, r, q) => q / 100, 2]],
     "heat-conduction": [["1 時間でとかせる氷", "g", (t, l, p) => p * 3600 / 334, 0]],
     "thermal-expansion": [["両端を固定したときの熱応力", "MPa", (l, t) => 2.4 * t, 0]],
     "calorimetry-mixing": [["湯が出した熱（冷水 100 g）", "kJ", (h, c, t) => 0.14 * 4.186 * (h - t), 2]],
@@ -110,7 +110,7 @@
     "lens-combination": [["屈折力の合計", "D", (p, q) => 100 / p + 100 / q, 2]],
     "photometry-inverse-square": [["ちょうど 500 lx（読書の明るさ）になる距離", "m", (r, i) => Math.sqrt(i / 500), 2]],
     "prism-spectrometer": [["対称な光路での入射角", "°", (p, d) => (p + d) / 2, 1]],
-    "fresnel-diffraction": [["中心の明るさは入射光の", "倍", (r, z, n) => 4 * Math.pow(Math.sin(PI * n / 2), 2), 2]],
+    "fresnel-diffraction": [["中心の明るさは入射光の", "倍", (r, z, n) => 4 * Math.pow(Math.sin(PI * n / 2), 2), 4]],
 
     /* ---------- 電 ---------- */
     "kirchhoff": [["もう一方の電流 I₃（24 Ω）", "A", v => v / 24, 3], ["全体の電流 I₁ = I₂ + I₃", "A", (v, r) => v / r + v / 24, 3]],

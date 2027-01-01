@@ -26,6 +26,7 @@ const url=new URL("missions.html?view=2d#freefall",args[0]);
           const m=lib.cases.get(id);
           let p;
           if(application){
+            await lib.measure.prepare?.(m);
             const C=lib.consequence;
             p=C.open(m,C.demo(m,0)).plan;
           }else{

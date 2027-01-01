@@ -530,7 +530,8 @@
   });
 
   solid("measure-rope-over-edge",(k,q)=>{
-    k.view(9,14,[228,122,0],478);
+    // Look along the edge so the nearest hanging knot clears the ruler.
+    k.view(24,26,[228,122,0],478);
     const {x,z,show,t,ys,reference:r}=q,X=331,Y=57,s=37;
     const head=l=>[X-s*(l-z),Y,0],tail=h=>[X,Y+s*h,0];
     k.box([177,70,0],300,14,67,"wood");

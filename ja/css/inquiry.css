@@ -221,9 +221,12 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
 .inquiry-stage::backdrop{background:#081523}
 .inquiry-stage .inquiry-caption{
   grid-area:1/2;padding:var(--rim);padding-top:max(var(--rim),env(safe-area-inset-top));
-  flex-direction:column-reverse;gap:14px;border-bottom:1px solid var(--edge);max-height:45dvh;overflow:auto
+  flex-direction:column;gap:14px;border-bottom:1px solid var(--edge);max-height:45dvh;overflow:auto
 }
-.inquiry-stage .inquiry-icons{width:100%;justify-content:space-between}
+/* 放大文字後從題首開始捲，保留關閉和放大鍵，不讓反向排列藏起第一行。 */
+.inquiry-stage .inquiry-icons{
+  order:-1;position:sticky;top:0;z-index:1;background:var(--card);width:100%;justify-content:space-between
+}
 .inquiry-stage .inquiry-screen{background:var(--card);color:var(--ink)}
 .inquiry-stage .inquiry-rail{
   grid-area:2/2;min-width:0;min-height:0;overflow:auto;padding:var(--rim);
@@ -236,7 +239,7 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
   padding:max(10px,env(safe-area-inset-top)) var(--rim) max(10px,env(safe-area-inset-bottom)) max(var(--rim),env(safe-area-inset-left))
 }
 .inquiry-display .inquiry-frame{width:min(100%,calc((100dvh - 8rem) * 2));margin:0;border:none}
-.inquiry-display .inquiry-note{width:100%;min-height:4.5em;justify-content:center;align-items:center;
+.inquiry-display .inquiry-note{width:100%;min-height:4.5em;justify-content:safe center;align-items:safe center;
   gap:10px 18px;color:#f3f8ff;font-size:clamp(1rem,1.55vw,1.5rem);max-height:25dvh;overflow:auto}
 .inquiry-display .inquiry-note strong{color:#76e7d3;font-size:.94em}
 .inquiry-display .inquiry-note p{text-align:center;flex:0 1 auto}
@@ -264,16 +267,16 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
   .inquiry-stage .inquiry-caption{padding:7px 12px;gap:5px}
   .inquiry-stage .inquiry-caption h2{font-size:.96rem;line-height:1.42}
   .inquiry-display .inquiry-frame{width:min(100%,calc((100dvh - 5rem) * 2))}
-  .inquiry-display .inquiry-note{min-height:3em;max-height:3em;padding:3px 0;font-size:.88rem}
+  .inquiry-display .inquiry-note{min-height:3em;max-height:calc(2lh + 6px);padding:3px 0;font-size:.88rem}
   .inquiry-stage .inquiry-rail{padding:10px}
 }
 @media(max-width:640px),(orientation:portrait) and (max-width:1070px){
   .inquiry-stage[open]{display:block;overflow:auto}
   .inquiry-stage .inquiry-caption{
     position:sticky;top:0;z-index:3;background:var(--card);padding:8px 12px;
-    display:flex;align-items:center;flex-direction:row;gap:8px;max-height:30dvh
+    display:flex;align-items:safe center;flex-direction:row;gap:8px;max-height:30dvh
   }
-  .inquiry-stage .inquiry-icons{width:auto;float:none;margin:0}
+  .inquiry-stage .inquiry-icons{order:1;width:auto;float:none;margin:0}
   .inquiry-stage .inquiry-display{padding:6px}
   .inquiry-stage .inquiry-frame{width:100%}
   .inquiry-stage .inquiry-note{min-height:2.7em;gap:4px;max-height:21dvh}
@@ -495,7 +498,7 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
 .inquiry-watch input[type=range]{box-shadow:none}
 
 .inquiry-time,.inquiry-partition{
-  display:grid;grid-template-columns:44px 40px minmax(0,1fr) 40px 50px;align-items:center;
+  display:grid;grid-template-columns:44px 40px minmax(0,1fr) 40px minmax(50px,max-content);align-items:center;
   min-width:0;gap:2px;color:#d9edff;font-size:.92rem;line-height:1.35;
   border-radius:12px;background:#102438;border:1px solid #36556f;padding:0 7px 0 2px
 }
@@ -508,7 +511,11 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
 .inquiry-watch button:focus-visible{outline:2px solid #ffe198;outline-offset:-3px}
 .inquiry-watch [data-action=inquiry-play]{color:#79f1d2}
 .inquiry-watch button[aria-disabled=true]{color:#8197ab;cursor:default}
-.inquiry-time span{text-align:end;font-variant-numeric:tabular-nums;font-size:.88rem;font-weight:650}
+/* 依實際字級先留到百分之百的寬度，播放和拖曳時軌道不伸縮。 */
+.inquiry-time span,.inquiry-time::after{
+  grid-area:1/5;text-align:end;font-variant-numeric:tabular-nums;font-size:.88rem;font-weight:650
+}
+.inquiry-time::after{content:"100%";visibility:hidden;pointer-events:none}
 .inquiry-watch input{
   margin:0;width:100%;min-width:0;min-height:44px;padding:0 2px;border:0;
   accent-color:#74e8cc;cursor:ew-resize;background:none;touch-action:pan-y;direction:ltr
@@ -556,8 +563,8 @@ html:has(.inquiry-stage[open]){overflow:hidden;scrollbar-gutter:stable}
 .inquiry-tools [aria-pressed=true]{text-decoration:underline;text-underline-offset:.28em;font-weight:700}
 @media(hover:hover){.inquiry-watch button:not([aria-disabled=true]):hover{background:#2d4962}}
 @container (max-width:285px){
-  .inquiry-time{grid-template-columns:40px 36px minmax(0,1fr) 36px 43px;padding-inline:0 5px;gap:0}
-  .inquiry-time span{font-size:.81rem}
+  .inquiry-time{grid-template-columns:40px 36px minmax(0,1fr) 36px minmax(43px,max-content);padding-inline:0 5px;gap:0}
+  .inquiry-time span,.inquiry-time::after{font-size:.81rem}
   .inquiry-partition{grid-template-columns:auto minmax(0,1fr) auto 40px;padding-inline-start:8px;gap:4px}
 }
 @media print{.inquiry-watch,.inquiry-before,.inquiry-seam{display:none}}

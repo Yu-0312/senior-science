@@ -282,13 +282,16 @@ body.in-lesson { overflow: hidden; }
   .factor-choice { min-height:52px;padding:8px;gap:8px }
 }
 .choice.selected { border-color: #84d8ff; border-bottom-color: #4fc3f7; background: var(--blue-bg); color: var(--blue-ink); }
-.choice.selected .choice-key { border-color: #84d8ff; color: var(--blue-ink); }
+.choice.selected:not(.right,.wrong) .choice-key {
+  border-color: var(--blue-ink); border-radius: 50%; background: var(--blue-ink); color: white;
+}
 .choice.right { border-color: #a5ed6e; border-bottom-color: #79d23a; background: var(--green-bg); color: var(--green-ink); }
 .lesson.answered-good .choice.right { animation: hop .45s cubic-bezier(.2,1.6,.4,1); }
 .choice.wrong { animation: shake .4s; }
 @keyframes hop { 40% { transform: translateY(-6px) scale(1.02); } }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-.choice.right .choice-key { border-color: #a5ed6e; color: var(--green-ink); }
+.choice.right .choice-key { border-color: var(--green-ink); border-radius: 50%; background: var(--green-ink); color: white; }
+.choice.wrong .choice-key { border-style: dashed; border-color: currentColor; color: var(--red-ink); }
 .choice.wrong { border-color: #ffb2b2; border-bottom-color: #ff8a8a; background: var(--red-bg); color: var(--red-ink); }
 .choice:disabled { cursor: default; }
 
@@ -401,9 +404,13 @@ ol.task-goal li + li { margin-top: 6px; }
 .trial-actions:not(:empty) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 10px; }
 .trial-sample { background: white; border: 2px solid #c8deec; border-bottom-width: 4px; border-radius: 12px; font-size: 13px; padding: 6px 3px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .trial-sample strong { display: block; color: var(--blue-ink); font-size: 14px; }
-.trial-sample.measured { border-color: #86ccec; }
+.trial-sample.measured { border-bottom-color: var(--blue-ink); }
+.trial-sample:not(.measured) strong { color: var(--muted); }
+.lesson :is(.choice,.trial-sample,.btn,.lab-dock button):focus-visible {
+  outline-color: var(--blue-ink);
+}
 .trial-sample:disabled { cursor: default; opacity: .55; }
-.trial-sample:hover:not([disabled]) { border-color: var(--blue); }
+.trial-sample:hover:not([disabled]) { border-color: var(--blue-ink); }
 .trial-evidence { margin: 14px 0; padding: 1px 12px; text-align: left; border: 2px solid #c8deec; border-radius: 16px; background: white; }
 .trial-evidence summary { cursor: pointer; color: var(--blue-ink); font-size: 15px; font-weight: 900; padding: 11px 0; min-height: 44px; }
 .trial-evidence .task-live { margin: 0 0 12px; font-weight: 700; }

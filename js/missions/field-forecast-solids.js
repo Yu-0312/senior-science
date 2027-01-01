@@ -499,12 +499,15 @@
       k.box([x,151,0],15,8,16,"brass");
       rail(k,i,i?"第二張":"第一張",6+angle/10,stops);
     }
-    const aMax=abs(alpha);
-    const pos=(q,d)=>[240+41*q/aMax,122-41*d*sqrt(max(0,1-(q/aMax)**2)),59];
-    k.rod([240,211,48],[240,122,48],4,"steel");
-    disc(k,240,122,51,43,7,"dark");k.hoop([240,122,56],41,2,"steel",[0,0,1]);
-    k.rod([199,122,56],[281,122,56],.9,"steel");
-    k.arrow([225,69,56],[255,69,56],1.8,"chalk");k.arrow([255,175,56],[225,175,56],1.8,"chalk");
+    // Mount the phase display at the front edge, below the swept arcs.
+    // At ±60° the pointers are nearest to the dial, never behind it.
+    const aMax=abs(alpha),cy=160,z=84;
+    const pos=(q,d)=>[240+41*q/aMax,cy-41*d*sqrt(max(0,1-(q/aMax)**2)),z];
+    k.rod([240,216,z-11],[240,cy,z-11],4,"steel");
+    disc(k,240,cy,z-8,43,7,"dark");k.hoop([240,cy,z-3],41,2,"steel",[0,0,1]);
+    k.rod([199,cy,z-3],[281,cy,z-3],1.15,"steel");
+    k.arrow([225,cy-52,z-3],[255,cy-52,z-3],1.8,"chalk");
+    k.arrow([255,cy+51,z-3],[225,cy+51,z-3],1.8,"chalk");
     // The same angle occurs twice on the phase circle. The endpoints
     // have zero instantaneous speed and use one stop each.
     const ticks=seq(2*aMax/10+1).map(i=>10*i-aMax);
@@ -522,9 +525,9 @@
     k.ball(pos(q,d),5.5,"sun");
     k.slide("相位輪",pos(q,d),"a2",track,{second:1});
     if(sent){
-      const w=b*t*2*PI/period,u=240+41*alpha/aMax*cos(w),h=122+41*alpha/aMax*sin(w);
-      k.rod([240,122,60],[u,h,60],1.5,"glow");
-      k.ball([u,h,60],4,"glow");
+      const w=b*t*2*PI/period,u=240+41*alpha/aMax*cos(w),h=cy+41*alpha/aMax*sin(w);
+      k.rod([240,cy,z+1],[u,h,z+1],1.5,"glow");
+      k.ball([u,h,z+1],4,"glow");
     }
   });
 
@@ -690,9 +693,9 @@
   });
 
   solid("field-standing-wave",(k,{v,q:[len,closed,mic],sent,t})=>{
-    const X=u=>45+5.5*u,end=X(len),plate=(l,c)=>[X(l)+9,c?109:29,0];
+    const X=u=>45+5.5*u,end=X(len),plate=(l,c)=>[X(l)+18,c?109:29,0];
     const order=t>=.5?(v===2?2:1):0,n=(1+order*(1+closed))/(1+closed);
-    k.view(-19,11,[233,112,0],476);k.baseplate(236,214,438,148);
+    k.view(21,14,[233,112,0],476);k.baseplate(236,214,438,148);
     for(const x of [61,end-15]){
       foot(k,x,0,214);
       k.rod([x,207,0],[x,140,0],4,"steel");
@@ -702,10 +705,11 @@
     for(const x of [45,end])k.hoop([x,109,0],34,2.8,"chrome",[1,0,0]);
     k.rod([45,181,42],[380,181,42],3.6,"steel");
     for(const j of seq(31))k.box([X(j*2),180,42],1.5,3,j%5===0?22:11,"chalk");
-    k.rod([end+13,27,-23],[end+13,145,-23],3,"brass");
-    k.box([end+13,143,-23],16,15,18,"slate");
-    k.box([end+13,109,-35],10,12,9,"steel");
+    k.rod([end+13,27,-23],[end+13,207,-23],3,"brass");
+    k.box([end+13,208,-23],26,10,32,"slate");
     const [,y]=plate(len,closed);
+    k.box([end+13,y,-23],10,11,10,"steel");
+    k.rod([end+13,y,-23],[end+13,y,0],2.6,"steel");
     k.rod([end+1,y,0],[end+9,y,0],33,"brass");
     k.rod([end+9,y,0],[end+18,y,0],6,"steel");
     k.ball([end+18,y,0],8,"hot");

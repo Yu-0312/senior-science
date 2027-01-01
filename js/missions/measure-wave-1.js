@@ -872,10 +872,15 @@
     for(const [x,s,m] of [[a,-1,"red"],[b,1,"blue"]]){
       k.box([x+s*7,150,0],14,140,82,m);
       k.box([x+s*8,208,0],25,25,101,"slate");
-      k.path([[x+s*12,111,0],[x+s*29,111,0],[x+s*29,177,0],[x+s*12,177,0]],5,"chrome");
+      // Both grips project forward of the full-depth plates. Viewed
+      // from the hot side the cold-side grip still clears the insulation.
+      for(const [y,v] of [[111,125],[177,165]]){
+        k.path([[x+s*8,y,40],[x+s*8,y,53],[x+s*29,y,53],[x+s*29,v,53]],5,"chrome");
+      }
+      k.rod([x+s*29,125,53],[x+s*29,165,53],6.5,"brass");
     }
-    pin(k,q,"x","抽換牆板",v=>[left(v)-29,145,0]);
-    pin(k,q,"z","鋪保溫層",v=>[right(v)+29,145,0]);
+    pin(k,q,"x","抽換牆板",v=>[left(v)-29,145,58]);
+    pin(k,q,"z","鋪保溫層",v=>[right(v)+29,145,58]);
     // All three arrows are through both sheets. Slope and interface
     // temperature use the same 20 K difference as Φ = 12·20 / ΣR.
     if(q.show){
@@ -973,9 +978,11 @@
       k.hoop([x,154,0],28,3.8,"brass",[1,0,0]);
       k.box([x,199,0],14,44,24,"slate");
     }
-    k.path([[112,124,0],[112,154,0],[133,154,0]],3,"copper");
-    k.ball([112,120,0],8,"hot");
-    k.mark("注入染線",[112,120,0],"read");
+    // Route the dye trigger in front of the inlet, below the sample selector.
+    k.path([[129,133,38],[112,133,38],[112,154,38],[112,154,0],[133,154,0]],3,"copper");
+    k.rod([129,133,38],[129,133,45],9,"steel");
+    k.ball([129,133,46],8,"hot");
+    k.mark("注入染線",[129,133,50],"read");
     jar(k,[390,221,0],36,144,q.show?44*q.ys[0]*q.t:0);
     ruler(k,[432,106,0],110,10);
     if(q.reference)k.box([420,216-44*q.reference.ys[0],13],32,4,4,"uv");

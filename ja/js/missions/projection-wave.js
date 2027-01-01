@@ -10,6 +10,12 @@
   const u=(v,label,d=2)=>val(v,d)+"\u00a0"+label;
   const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
   const near=(a,b,d=1e-8)=>Math.abs(a-b)<=d+1e-9;
+  // A rounded value at a limit must not imply the opposite decision.
+  function digits(x,target,band,places){
+    const inside=near(x,target,band);
+    while(places<8&&near(+x.toFixed(places),target,band)!==inside)places++;
+    return places;
+  }
   const points=(n,f)=>Array.from({length:n+1},(_,i)=>f(i,i/n));
   const mesh=(n,m,f)=>points(n,i=>points(m,j=>[...f(i,j),i,j])).flat();
   const polar=(x,y,r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
@@ -86,7 +92,7 @@
       live,
       judge(a){
         const [d,w]=read(a),ok=near(d,0,2)&&near(w,goal,8);
-        return liveResult(ok,"Δθ "+sign(d,2)+"° · "+sign(w,2)+"°/s",ok?
+        return liveResult(ok,"Δθ "+sign(d,digits(d,0,2,2))+"° · "+sign(w,digits(w,goal,8,2))+"°/s",ok?
           "同じ角度でも回転の向きは逆の場合がある。連結後の角速度は慣性モーメントが大きい長周期の円盤の値に近づく。":
           !near(d,0,2)?"目盛が合っていない。金色の針で金色の曲線の振幅と符号を変え、連結時刻を交点に合わせよう。":
           "目盛は合ったが、連結時の角速度が違う。交点での両曲線の傾きの符号と大きさを比べよう。");
@@ -170,7 +176,7 @@
       hint:"角度 φ でのゲージ圧＝最大圧力 × [1＋cos(φ−ピークの角度)]／2。角度は右から反時計回りに読む。各時点がピークの前か後かを見よう。0° をまたぐ跡もひと続きだ。",
       axes:[axis("ピークの角度",35,0,i=>phase(i)+"°"),axis("カムの最大圧力",14,0,i=>u(peak(i),"kPa"))],
       example,
-      grips:()=>[pad(0,1,mesh(35,14,pin),gold)],
+      grips:()=>[{...pad(0,1,mesh(35,14,pin),gold),reach:26}],
       draw([i,j],t){
         const [x,y]=pin(i,j),a=phase(i)*rad,p=peak(j);
         C(119,120,109,bg,steel,4);
@@ -323,7 +329,7 @@
       judge(a){
         const n=count(a),ok=n.every((x,k)=>near(x,target[k],3));
         const ratio=n[0]*target[1]-n[1]*target[0];
-        return liveResult(ok,n.map(q=>val(q,1)).join(" / "),ok?
+        return liveResult(ok,n.map((q,k)=>val(q,digits(q,target[k],3,1))).join(" / "),ok?
           "羽根の角度は両群の捕集数の期待値を同じ割合で変える。中心を隠すと分布の狭い群の方が多くの割合を失う。":
           n.every((x,k)=>x>target[k])?"両群とも捕集数が多すぎる。開き角を小さくして比を見よう。":
           n.every((x,k)=>x<target[k])?"両群とも少なすぎる。羽根を開き、それでも足りなければ遮蔽板を小さくしよう。":
@@ -344,7 +350,7 @@
       return q[1]-q[0]>=3?-Math.hypot(u-a,v-b):-Infinity;
     });
     const goal=sample(example).map(Math.round);
-    const ports=points(15,k=>polar(117,120,96,k*pi/8-pi/2));
+    const ports=points(15,k=>polar(117,120,92,k*pi/8-pi/2));
     const label=k=>k+" · "+u(k*step,"ms"),live=a=>a.map(label).join(" / ");
     function socket(k){
       const [x,y]=ports[k];
@@ -363,13 +369,13 @@
       grips:()=>ports.map((_,k)=>socket(k)),
       draw([i,j],t){
         C(117,120,108,"#122940",steel,4);
-        C(117,120,82,bg,steel,2);
+        C(117,120,78,bg,steel,2);
         L(...ports[i],...ports[j],gold,4);
         L(117,120,...polar(117,120,106,tau*t-pi/2),mint,2.5);
         for(const [k,p] of ports.entries()){
           const on=k===i||k===j,col=on?gold:dim;
           C(...p,on?14:11,bg,col,on?3.2:1.6);
-          const [x,y]=polar(117,120,66,k*pi/8-pi/2);
+          const [x,y]=polar(117,120,63,k*pi/8-pi/2);
           R(x-11,y-10,22,20,bg,"none",0);
           W(x,y,k,col,16);
         }
@@ -395,7 +401,7 @@
       judge(a){
         if(a[0]===a[1])return liveResult(false,live(a),"別々の穴を選ぼう。");
         const q=sample(a),match=q.map((x,n)=>near(x,goal[n],2)),ok=match.every(Boolean);
-        return liveResult(ok,q.map(v=>sign(v,2)+"%").join(" / "),ok?
+        return liveResult(ok,q.map((v,k)=>sign(v,digits(v,goal[k],2,2))+"%").join(" / "),ok?
           "同じ時刻に光っても、それぞれの弦の位相は異なる。像の重心は二回の変位の向きにも左右される。":
           match.some(Boolean)?"一方の弦だけが合っている。もう一方の曲線で高さを補い合う二点を探し、最初の弦でも確かめよう。":
           "両方の曲線の金色の二点を見よう。軸を挟んでいれば平均するときに一部が打ち消し合う。");
@@ -598,7 +604,7 @@
       live,
       judge(a){
         const [x,y]=intensity(a),ok=fits(a)&&offset(a)<=offset(example)+1+1e-9;
-        return liveResult(ok,"A "+val(x,2)+"% · B "+val(y,2)+"%",ok?
+        return liveResult(ok,"A "+val(x,digits(x,100*desired[0],5,2))+"% · B "+val(y,digits(y,100*desired[1],5,2))+"% · r "+u(offset(a),"mm",3),ok?
           "厚さが増す向きは異なる。縦縞は何本もの斜めの縞と交わる。条件を満たす交点で中央に最も近いものなら移動が少ない。":
           fits(a)?"明暗は合った。赤い十字にもっと近い別の交点を探そう。":
           !near(x,100*desired[0],5)?"まず A の縦縞を見よう。実線は明線、破線は暗線の中心。":
@@ -631,7 +637,7 @@
       hint:"目標から暗い板の輝度を引き、両測定値の差で割ると、明るい板の割合が求まる。両センサーは中心から板の高さの 40% ずつ離れている。右では明るい部分の高さが中心より 40 tan θ ポイント増え、左では同じだけ減る。",
       axes:[axis("中心での境界の高さ",20,1,k=>h(k)+"%"),axis("境界の傾き",30,15,k=>sign(slope(k))+"°")],
       example,
-      grips:([i])=>[rail(0,points(20,n=>[165,Y(h(n))]),gold),rail(1,points(30,j=>at(i,j)),mint)],
+      grips:([i])=>[rail(0,points(20,n=>[165,Y(h(n))]),gold),{...rail(1,points(30,j=>at(i,j)),mint),reach:29}],
       draw([i,j],t){
         const a=[i,j],v=sample(a),y=Y(h(i));
         R(X(-40),30,144,180,colors[0],"none",0);
@@ -658,7 +664,7 @@
       live,
       judge(a){
         const p=sample(a),ok=p.every((v,k)=>near(v,target[k],tolerance));
-        return liveResult(ok,p.map(v=>val(v,4)+"%").join(" / "),ok?
+        return liveResult(ok,p.map((v,k)=>val(v,digits(v,target[k],tolerance,4))+"%").join(" / "),ok?
           "中心を上下すると両方の平均が変わる。境界を回すと、一方で増えた明るい面積が他方で減る分と釣り合う。":
           !near(p[0]+p[1],target[0]+target[1],2*tolerance)?"二つの値の和が合わない。まず境界の中心を動かそう。線形輝度と三色の値の和は別の量だ。":
           "平均は近づいた。中心を保ち、傾きを変えて左右の輝度差を調整しよう。");
@@ -687,7 +693,7 @@
       hint:"上下の縁の光線を追跡しよう。高さは mm、光軸方向は cm を使う。薄いレンズを通るたび、傾きから（光線の高さ−レンズの中心の高さ）÷ そのレンズの焦点距離を引く。ある距離進むと、高さに現在の傾きと距離の積が加わる。",
       axes:[axis("レンズの間隔",56,2,k=>u(d(k),"cm")),axis("後のレンズの中心高",10,0,k=>u(height(k),"mm"))],
       example,
-      grips:()=>[pad(0,1,mesh(56,10,(i,j)=>[X(d(i)),Y(height(j))]),gold)],
+      grips:()=>[{...pad(0,1,mesh(56,10,(i,j)=>[X(d(i)),Y(height(j))]),gold),reach:27}],
       draw(a,t){
         const [i,j]=a,x=X(d(i)),y=Y(height(j)),screen=X(40);
         L(12,Y(0),screen,Y(0),dim,1.6,true);

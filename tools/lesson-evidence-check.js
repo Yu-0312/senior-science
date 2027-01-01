@@ -47,7 +47,11 @@ async function run(b){
   await visit("lens","try");
   await p.evaluate(()=>{const m=lab.modes.list[0];m.set(m.options.find(x=>x!==m.get()));});
   await p.waitForFunction(()=>lab.modes.away());
-  assert.equal(await $(".path-shortcuts a,.path-shortcuts button").count(),3);
+  const shortcuts=$(".path-shortcuts");
+  assert.equal(await shortcuts.count(),1);
+  assert.equal(await shortcuts.locator("a,button").count(),4);
+  for(const item of ["explore-entry","parts","mission","inquiry"])
+    assert.equal(await shortcuts.locator(".path-"+item).count(),1,item+" survives a mode switch");
   await visit("uniform-accel","use");
   const current=$(".sim-challenge:not(.is-off)");
   const task=async key=>p.evaluate(key=>{

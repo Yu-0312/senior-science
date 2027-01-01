@@ -732,7 +732,7 @@ var window={ProbeLab:{}};
     });
     // A peg or a probe can miss the plate. Keep ordinary tracks unbounded.
     // Distances are in diagram units, relative to the original grip point.
-    if(Number.isFinite(g.reach)&&distance>g.reach*g.reach)return a;
+    if(Number.isFinite(g.reach)&&(x<0||x>480||y<0||y>240||distance>g.reach*g.reach))return a;
     const result=a.slice();
     if(g.type==="rail")result[g.indices[0]]=index;
     else{
@@ -1439,7 +1439,8 @@ var window={ProbeLab:{}};
   });
 
   solid("measure-rope-over-edge",(k,q)=>{
-    k.view(9,14,[228,122,0],478);
+    // Look along the edge so the nearest hanging knot clears the ruler.
+    k.view(24,26,[228,122,0],478);
     const {x,z,show,t,ys,reference:r}=q,X=331,Y=57,s=37;
     const head=l=>[X-s*(l-z),Y,0],tail=h=>[X,Y+s*h,0];
     k.box([177,70,0],300,14,67,"wood");
@@ -5332,16 +5333,18 @@ var window={ProbeLab:{}};
   });
 
   solid("measure-angular-momentum",(k,q)=>{
-    k.view(16,24,[222,121,0],480);
-    const {x,t,ys,show,reference:r}=q,X=173,Y=80,R=38*x,a=show?.85*t*ys[0]:0;
+    // A higher deck leaves room for the full stroke of the rope grip,
+    // including the largest radius with the ball on the near edge.
+    k.view(14,20,[222,118,0],480);
+    const {x,t,ys,show,reference:r}=q,X=173,Y=44,R=38*x,a=show?.85*t*ys[0]:0;
     const point=v=>[X+R*cos(v),Y,R*sin(v)];
     k.baseplate(227,232,430,90);
-    for(const u of [73,272])k.rod([u,229,0],[u,91,0],5,"slate");
-    k.rod([X,102,0],[X,89,0],123,"slate");
-    k.hoop([X,87,0],114,2.4,"steel",[0,1,0]);
-    k.hoop([X,87,0],R,1.5,"mint",[0,1,0]);
-    if(r)k.hoop([X,85,0],38*r.x,1.9,"uv",[0,1,0]);
-    k.rod([X,89,0],[X,86,0],8,"rubber");
+    for(const u of [73,272])k.rod([u,229,0],[u,Y+11,0],5,"slate");
+    k.rod([X,Y+22,0],[X,Y+9,0],123,"slate");
+    k.hoop([X,Y+7,0],114,2.4,"steel",[0,1,0]);
+    k.hoop([X,Y+7,0],R,1.5,"mint",[0,1,0]);
+    if(r)k.hoop([X,Y+5,0],38*r.x,1.9,"uv",[0,1,0]);
+    k.rod([X,Y+9,0],[X,Y+6,0],8,"rubber");
     k.rod([X,Y,0],point(a),1.9,"ceramic");k.ball(point(a),9,"hot");
     const grip=v=>[X,123+38*(3-v),0];
     k.rod([X,Y,0],grip(x),1.7,"ceramic");
@@ -7787,10 +7790,15 @@ var window={ProbeLab:{}};
     for(const [x,s,m] of [[a,-1,"red"],[b,1,"blue"]]){
       k.box([x+s*7,150,0],14,140,82,m);
       k.box([x+s*8,208,0],25,25,101,"slate");
-      k.path([[x+s*12,111,0],[x+s*29,111,0],[x+s*29,177,0],[x+s*12,177,0]],5,"chrome");
+      // Both grips project forward of the full-depth plates. Viewed
+      // from the hot side the cold-side grip still clears the insulation.
+      for(const [y,v] of [[111,125],[177,165]]){
+        k.path([[x+s*8,y,40],[x+s*8,y,53],[x+s*29,y,53],[x+s*29,v,53]],5,"chrome");
+      }
+      k.rod([x+s*29,125,53],[x+s*29,165,53],6.5,"brass");
     }
-    pin(k,q,"x","Swap wall panel",v=>[left(v)-29,145,0]);
-    pin(k,q,"z","Lay insulation",v=>[right(v)+29,145,0]);
+    pin(k,q,"x","Swap wall panel",v=>[left(v)-29,145,58]);
+    pin(k,q,"z","Lay insulation",v=>[right(v)+29,145,58]);
     // All three arrows are through both sheets. Slope and interface
     // temperature use the same 20 K difference as Φ = 12·20 / ΣR.
     if(q.show){
@@ -7888,9 +7896,11 @@ var window={ProbeLab:{}};
       k.hoop([x,154,0],28,3.8,"brass",[1,0,0]);
       k.box([x,199,0],14,44,24,"slate");
     }
-    k.path([[112,124,0],[112,154,0],[133,154,0]],3,"copper");
-    k.ball([112,120,0],8,"hot");
-    k.mark("Inject dye",[112,120,0],"read");
+    // Route the dye trigger in front of the inlet, below the sample selector.
+    k.path([[129,133,38],[112,133,38],[112,154,38],[112,154,0],[133,154,0]],3,"copper");
+    k.rod([129,133,38],[129,133,45],9,"steel");
+    k.ball([129,133,46],8,"hot");
+    k.mark("Inject dye",[129,133,50],"read");
     jar(k,[390,221,0],36,144,q.show?44*q.ys[0]*q.t:0);
     ruler(k,[432,106,0],110,10);
     if(q.reference)k.box([420,216-44*q.reference.ys[0],13],32,4,4,"uv");
@@ -9441,7 +9451,8 @@ var window={ProbeLab:{}};
     const grip=m=>[x(m),28,2];
     k.box(grip(hot),22,10,61,"brass");
     if(ref)k.box([x(ref.x),67,43],3,72,4,"uv");
-    pin(k,q,"x","Mix hot and cold",grip);
+    k.box([x(hot),28,34],16,7,4,"dark");
+    pin(k,q,"x","Mix hot and cold",m=>[x(m),28,36]);
     const heater=v=>[73,98-(v-40)*1.42,41];
     k.coil([83,93,11],[83,49,11],11,4,2.5,temp>50?"copper":"brass");
     k.rod([73,100,41],[73,40,41],3.3,"chrome");
@@ -10155,7 +10166,7 @@ var window={ProbeLab:{}};
       for(const s of [-1,1])k.rod([x,y+s*18,z],[x,y+s*14,z],24,"wood");
       for(let j=0;j<3;j++)k.hoop([x,y+9*j-9,z],18+Math.sqrt(q.xs[i]),.8+Math.sqrt(q.xs[i]),"brass",[0,1,0]);
     }
-    pin(k,q,"x","Swap spool",bobbin);
+    pin(k,q,"x","Swap spool",(v,i)=>[bobbin(v,i)[0],186,43+Math.sqrt(v)]);
     const pick=[65,53,18];axle(k,pick,11,21,"brass");
     k.rod(pick,[75,80,9],3,"steel");k.mark("Pluck and time",pick,"read");
   });
@@ -10211,7 +10222,8 @@ var window={ProbeLab:{}};
     }
     k.box(at(q.x),9,98,75,"chrome");
     k.box([at(q.x)[0],188,0],35,9,66,"blue");
-    pin(k,q,"x","Move reflector",at);
+    k.box([at(q.x)[0],144,39],12,27,7,"brass");
+    pin(k,q,"x","Move reflector",v=>[at(v)[0],144,42]);
     if(ref)k.box([at(ref.x)[0],187,34],4,22,4,"uv");
     const sensor=[57,123,24];
     axle(k,sensor,10,15,"hot");
@@ -10319,8 +10331,10 @@ var window={ProbeLab:{}};
       // therefore r/6. The first reading compares the top two separations.
       if(q.show)for(const [speed,c] of [[6,"ray"],[3,"sun"]]){
         const arrival=r/speed;
-        k.ball(blend(start,p,limit(t/arrival)),3.6,c);
-        if(t>=arrival){
+        // The moving marker ends at arrival. The timing trace retains
+        // both picks without painting two balls on the same station.
+        if(t<arrival)k.ball(blend(start,p,t/arrival),3.6,c);
+        else{
           const x=277+48*arrival;
           k.path([[x-4,Y,1],[x-2,Y-11,1],[x+1,Y+12,1],[x+5,Y,1]],1.7,c);
         }
@@ -12168,7 +12182,8 @@ var window={ProbeLab:{}};
     const X=object(p)[0];
     k.arrow([X,96,1],[X,51,1],4,"sun");
     k.box([X,99,0],9,7,24,"mint");
-    pin(k,q,"z","Move lit card",object);
+    k.box([X,108,28],16,9,4,"brass");
+    pin(k,q,"z","Move lit card",v=>[object(v)[0],108,30]);
     lens(k,[objective,68,0],43,84/f);
     k.rod([objective,109,0],[objective,120,0],6,"brass");
     // The six matched lenses in the revolving magazine have different
@@ -12290,7 +12305,7 @@ var window={ProbeLab:{}};
     k.view(-17,14,[240,123,0],472);
     k.baseplate(240,222,438,154);rail(k,165);
     const ref=q.reference,Y=96,S=415,X=v=>S-111*v,x=X(q.z),a=q.x*.209;
-    const at=v=>[X(v),155,0];
+    const at=v=>[X(v),155,26];
     mount(k,x,142,0,165);
     for(const side of [-1,1]){
       k.box([x,Y+side*(52+a)/2,0],8,52-a,63,"steel");
@@ -12301,17 +12316,18 @@ var window={ProbeLab:{}};
     // The rear edge joins both blades without crossing the optical axis.
     k.rod([x,44,-31],[x,148,-31],3.4,"slate");
     k.rod([x,147,-31],[x,152,-19],4,"steel");
-    k.rod([x-55,40,12],[x-55,91,0],3.1,"slate");
-    const c=[x-55,40,24],screw=v=>polar(c,24,pi*(.7+1.55*(v-60)/120));
-    k.rod([x-55,40,15],[x,40,15],4,"steel");
-    k.rod([x,40,15],[x,Y-a-2,15],3,"brass");
-    axle(k,[x-55,40,13],29,18,"slate");
+    // Bring the screw onto the slit carriage, clear of the laser trigger.
+    const c=[x-31,40,39],screw=v=>polar(c,24,pi*(.7+1.55*(v-60)/120));
+    k.rod([x-31,40,21],[x,40,21],4,"steel");
+    k.rod([x,40,21],[x,Y-a-2,21],3,"brass");
+    axle(k,[x-31,40,28],29,18,"slate");
     k.hoop(c,27,2.3,"chrome");
     for(const v of q.xs)k.rod(screw(v),blend(screw(v),c,.25),1.25,"steel");
     k.rod(c,screw(q.x),3.1,"brass");k.ball(screw(q.x),7.5,"hot");
     pin(k,q,"x","Adjust slit",screw);
     pin(k,q,"z","Move slit mount",at);
     k.box([x-35,156,0],96,13,49,"blue");
+    k.box([x,155,25],14,10,4,"brass");
     k.rod([x-65,154,0],[x-65,Y,0],4,"steel");
     emitter(k,x-56,Y,0,q.show,"glow","Send green light");
     card(k,S,Y,118,74,0,"dark");mount(k,S,152,0,165);
@@ -13070,7 +13086,12 @@ var window={ProbeLab:{}};
       for(const s of [-1,0,1]){
         const y=Y+r*s;
         k.arrow([75,y,0],[X-6,y,0],1.6,"glow");
-        pulse(k,[[X,y,0],[screen,Y,0]],q.t,s?"glow":"sun",1.3);
+        const origin=[X,y,0],target=[screen,Y,0],c=s?"glow":"sun";
+        k.path([origin,target],1.3,c);
+        // Rays converge onto a single axial detector, not three
+        // independently coloured samples at the same point.
+        if(q.t<1)k.ball(blend(origin,target,q.t),3.4,c);
+        else if(!s)k.ball(target,3.4,"chalk");
       }
       k.arrow(centre,pos(q.ys[0]),2.1,"glow");
       k.box([meter(q.ys[0]),181,41],4,17,4,"glow");
@@ -15412,15 +15433,21 @@ var window={ProbeLab:{}};
       }
     }
     for(const [key,y,c,name] of [["x",96,"hot","Light box plug"],["z",135,"red","Warmer plug"]]){
-      const stop=(_,j)=>[93+190*floor(j/2)+80*(j%2),y,15];
+      const stop=(_,j)=>[93+190*floor(j/2)+80*(j%2),y,31];
       for(let j=0;j<4;j++){
         const [x]=stop(0,j);
         lug(k,x,y,0,"ceramic",11);
         for(let u=0;u<=j%2;u++)box([x+16,y-3+6*u,6],7,2.7,3,c);
       }
       const p=axis(k,q,name,stop,key);
-      cap(k,...p,12,21,c);cap(k,p[0],y,27,8,7,"rubber");
-      wire(k,[p[0],y,30],[key==="x"?119:359,183,6],c,key==="x"?-10:13,30,2.8);
+      const x=p[0];
+      cap(k,x,y,15,12,21,c);cap(k,x,y,27,8,8,"rubber");
+      // Strain reliefs lead into separate cable channels, leaving the
+      // other row of sockets and the double-pole switch unobstructed.
+      const lamp=key==="x",dir=lamp?-1:1,edge=lamp?49:418;
+      k.path([p,[x,y,41],[x+dir*6,y+7,46],[x+dir*17,y+15,46],
+        [edge-dir*9,y+15,46],[edge,y+21,42],[edge,172,32],
+        [edge-dir*6,182,21],[lamp?65:400,187,12]],2.7,c);
     }
     box([111,187,7],101,38,21,"slate");
     for(let i=0;i<3;i++)flash(k,79+32*i,187,23,9,q.show);
@@ -17797,7 +17824,9 @@ var window={ProbeLab:{}};
     k.hoop([X,Y,-8],81,2,"steel");
     for(let d=0;d<=90;d+=10)rod(p(d,75,-7),p(d,82,-7),1.4,"ceramic");
     const mag=h===90?0:cos(radians(h));
-    rod(p(0,-65,-4),p(0,65,-4),1.4,"ray");
+    // A hairline on the front glass stays visible when the copper
+    // dipole itself is vertical. The projection sweeps just above it.
+    rod(p(0,-76,14),p(0,76,14),1.2,"ray");
     k.arrow([199,139,-7],[199,91,-7],1.5,"ray");
     for(const s of [-1,1])rod(p(h,6*s,7),p(h,68*s,7),4.8,"copper");
     cap(k,X,Y,8,8,11,"brass");
@@ -19821,7 +19850,10 @@ var window={ProbeLab:{}};
     k.path(steps(28,t=>sun(6*t)),2,"chrome");
     for(let h=0;h<=6;h++)k.ball(sun(h),3.3,"brass");
     const h=axis(k,q,"Full-sun hours",sun,"z");
-    k.hoop(h,10,2.2,"sun");k.ball(h,6,"hot");
+    // The moving bead reaches the centre of the duration stop.
+    // Do not leave a second, exactly coincident sphere at the end.
+    k.hoop(h,10,2.5,"hot");
+    if(!q.show)k.ball(h,5,"brass");
     box([361,154,32],97,78,6,"rubber");
     for(const n of [0,2,4,6])rod([322+13*n,125,37],[322+13*n,185,37],.8,"slate");
     for(const n of [0,2,4,6,8,10])rod([322,185-6*n,37],[400,185-6*n,37],.8,"slate");

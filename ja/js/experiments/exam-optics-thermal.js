@@ -716,7 +716,7 @@
     const rA = PL.ui.readout(L.readouts, { label: "クランク軸の角度（1 サイクル 720°）", unit: "°" });
     const rP = PL.ui.readout(L.readouts, { label: "シリンダーの中の圧力", unit: "kPa" });
     const rE = PL.ui.readout(L.readouts, { label: "理想的な効率 η", unit: "%" });
-    const rW = PL.ui.readout(L.readouts, { label: "出力 P = W × (rpm/2) / 60", unit: "kW" });
+    const rW = PL.ui.readout(L.readouts, { label: "出力 P = W(J) × rpm / 120000", unit: "kW" });
     let phi = 30, therm = 0, grabbed = false;
     const G = { cx: 0, cy: 0, piv: { x: 0, y: 0 } };
     const hThr = PL.ui.handle(cv, { slider: sRpm, label: "アクセルレバー（回転数）", toValue: (x, y) => {

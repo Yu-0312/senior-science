@@ -21,25 +21,33 @@
     arm.setAttribute("transform","rotate("+(-angle*180/Math.PI)+" 304 38)");
     get("ss-shadow").setAttribute("cx",304+r*Math.sin(angle));
     // Use one timebase for the two traces. Both bobs start at rest.
-    drawTrace(trace,clock,omega,dot);
+    moveTrace(trace,clock,omega);
+    dot.setAttribute("cy",68+18*Math.cos(clock));
     if(reference){
       ghost.setAttribute("transform","rotate("+(-15*Math.cos(reference.phase))+" 304 38)");
-      drawTrace(past,reference.phase,reference.rate);
+      moveTrace(past,reference.phase,reference.rate);
     }
   }
-  function drawTrace(path,phase,rate,marker){
-    let d="",y;
-    for(let i=0;i<=105;i++){
-      y=68+18*Math.cos(phase+(i-105)*rate/35);
-      d+=(i?"L":"M")+(11+i)+" "+y.toFixed(2);
+  // The scope shows three seconds at 35 px/s. Cache those three seconds
+  // plus one period, then move the curve under the fixed clip on each tick.
+  // This avoids building and parsing two SVG paths on every animation frame.
+  function plot(path,rate){
+    const end=116+Math.ceil(2*Math.PI*35/rate);
+    let d="";
+    for(let x=11;x<=end;x++){
+      const y=68+18*Math.cos((x-116)*rate/35);
+      d+=(x===11?"M":"L")+x+" "+y.toFixed(2);
     }
     path.setAttribute("d",d);
-    marker?.setAttribute("cy",y);
+  }
+  function moveTrace(path,phase,rate){
+    path.setAttribute("transform","translate("+(-phase*35/rate)+" 0)");
   }
   function setLength(){
     clock=0;
     const L=Number(slider.value)/100;
     omega=Math.sqrt(g/L);r=132*L;
+    plot(trace,omega);
     const dx=r*Math.sin(amp),y=38+r*Math.cos(amp);
     const period=(2*Math.PI/omega).toFixed(reference ? 3 : 2),sec=period+" s";
     length.textContent=L.toFixed(2)+" m";
@@ -103,6 +111,8 @@
       pin.textContent="比較に残す";
     }else{
       reference={cm:+slider.value,period:(2*Math.PI/omega).toFixed(3),rate:omega,phase:0};
+      // Both runs start at phase zero.
+      past.setAttribute("d",trace.getAttribute("d"));
       ghost.firstElementChild.setAttribute("d","M304 38V"+(38+r));
       ghost.lastElementChild.setAttribute("cy",38+r);
       baseline.textContent=length.textContent+" · "+reference.period+" s";

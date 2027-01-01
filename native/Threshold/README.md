@@ -1,4 +1,4 @@
-# Threshold 15
+# Threshold 16
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -6,7 +6,7 @@ Threshold is an English-language, offline Mac app with 226 interactive physics e
 
 ## Run locally
 
-Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and press Command-R. Run the tests with Command-U. The icon, source and tests are included. The project has no package dependencies and requires no account, external assets, network connection or project generator. The deployment target is macOS 14. The reference build used Xcode 26.6.
+Open `Threshold.xcodeproj`, choose the **Threshold** scheme and **My Mac**, and press Command-R. Run the tests with Command-U. The icon, source and tests are included. The project has no package dependencies and requires no account, external assets, network connection or project generator. The deployment target is macOS 14. The local reference build used Xcode 26.6. The repository also includes a manual Xcode 27 validation job.
 
 ## Explore the library
 
@@ -33,6 +33,16 @@ The featured investigation keeps its own session in memory. Use **My evidence** 
 ## Try the featured story
 
 Choose **Start Threshold** on the library screen.
+
+**Optional prediction** — Before making a second observation, press **Command-J**. Mark the farthest point an electron might have reached in each tube. If you think nothing moved, choose **At plate**. Vary the test voltage and compare the two predicted signals. Keeping a prediction sets the voltage for the next trial. Only a pulse records a measurement. You can edit your prediction until that next pulse.
+
+**Compare** groups the 0% to 100% marks by the signal each would predict in the proposed test. Hold a voltage, move the slider and compare how many pairs of drawings each setting can distinguish. A drawing has one mark per tube. This comparison counts drawings without treating them as a probability distribution of actual materials. The hint only gives a direction. Once all remaining drawings predict the same pair of signals at every dial position, a finer instrument would be needed to tell them apart. For example, 49% and 50% both predict a signal at 0.39 V and no signal at 0.40 V.
+
+Reopen the drawing to try other positions alongside your first marks. It compares only 460 nm, 1× pulses so that you can test the effect of brightness separately. A lit meter rules out a limit at or below its voltage. A dark meter includes the limiting case. A narrow band can still fit several positions. The marks represent your hypothesis.
+
+Choose the range beside A or B to see the ruler and the recorded pulses that set its limits. The view magnifies narrow intervals up to 10×. On the original 460 nm setting, a signal at 0.39 V puts the farthest point above 48.75% of the gap. A zero at 0.40 V includes 50% as a possible endpoint. The open and filled ends keep this distinction visible when the ruler zooms in.
+
+Read the silver zero as a measured absence of signal. A dashed ring with three dots marks an unmeasured setting, a clock marks a flight in progress, and the illuminated face indicates collection. While the sleeves are closed the two housings look alike. After opening them, follow the gold electron and use the meter to check whether it arrived.
 
 1. In **Dark meter**, the opening pulse has already been recorded. Keep blue at 1×. Drag either brass slider all the way left to set both brakes to 0 V. Press Return to pulse both tubes. Once you have both readings, slide the handle back and forth to replay them. You can also use **1** and **2**. Which meter saw an electron only after you removed the brake? If you try 5× first, measure it with and without the brake. Then return to 1× at zero volts.
 2. Choose the tube that released electrons. The sleeves open on the original pulse. Grab the glow, drag on the plot, or press **F**. The meter shows the recorded outcome and the model shows what is happening inside. Release between the plate and the turn. The plot holds this first frame. Drag across the turn on the time plot and release at the same distance, or use **J** to find the other pass. Try holding 28% and looking again at 72%. The circle and square refer to two instants in one electron’s flight. Select either time on the tube or in the comparison. What changed? Compare the arrows and both kinetic energies, then choose a finding.
@@ -76,6 +86,7 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | Key | Action |
 | --- | --- |
 | Command-1 through Command-4 | Switch labs |
+| Command-J | Sketch a prediction before the second pulse in Dark meter, then test it against recorded readings |
 | Arrow keys, Return, Escape | Adjust the focused scale, run the main action, dismiss a sheet |
 | P | Pause motion, or open the pair map in Twin plates |
 | 1, 2 | In Explain, replay the original blue pulse or the same lamp without the brake |
@@ -134,7 +145,7 @@ Work functions are representative. Real surfaces vary. The ideal detector assume
 | Experiment, DarkMeter, Mystery, Twins, Beacon | Physical model, observations, progression and evidence |
 | InstrumentArt, VacuumTube, EmitterRig, Chamber | Locally drawn perspectives, optical bench, vacuum tubes and plates |
 | FlightView, FlightProbe, SensorTrack, GateComparison, FlightPair, FlightComparison, TubeInspector | Inspection, virtual sensor, optional timed clicks and aligned flight replay |
-| DetectorView, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic, ReportPDF | Measurements, scope, adjustable scales and export |
+| DetectorView, TurnSketch, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic, ReportPDF | Measurements, scope, adjustable scales and export |
 | LightMessage, MessageView | Pixel editor, shutter, receiver predictions and pinned picture evidence |
 | CutoffFit, ScanMap, PhotonBudget | Slope constraints, measured scan history and rate comparisons |
 | Investigation, EnergyMap, Notebook, TwinView, HypothesisMap, Spectrum | Blind tests, competing predictions and evidence review |
@@ -155,6 +166,6 @@ The native interface, notebook, gestures, mesh builder, renderer and PDF layout 
 
 ## Authorship and use
 
-This study prototype was developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagrams, icon, interface text and tests, and prepared the project. It uses system fonts and symbols. No submission has been made to Apple.
+This study prototype was developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagrams, icon, interface text and tests, and prepared the project. Claude Code reviewed keyboard input, readouts, the prediction model and classroom images. It also edited the Swift drawing code for the instrument finishes, voltage carriage and part layering. Codex integrated and revised those edits, checked the sleeve and meter states, and tested the projected instrument across camera angles. Antigravity proposed the scoring method for comparing two voltages. WorkBuddy contributed ideas for classroom questions in the companion web lab. It uses system fonts and symbols. No submission has been made to Apple.
 
-The [2027 Swift Student Challenge rules](https://developer.apple.com/swift-student-challenge/policy/) require Xcode 27 or later for an Xcode app. This reference build has not been validated with that toolchain. An applicant must satisfy the individual-work requirement, make significant personal technical contributions, understand and disclose the use of AI, and write their own responses. Do not represent this prototype as work completed solely by the applicant.
+The [2027 Swift Student Challenge rules](https://developer.apple.com/swift-student-challenge/policy/) require Xcode 27 or later for an Xcode app. The repository's manual workflow tests the archived project on a Mac with Xcode 27 or later. Check its result for the exact commit being considered. An applicant must satisfy the individual-work requirement, make significant personal technical contributions, understand and disclose the use of AI, and write their own responses. Do not represent this prototype as work completed solely by the applicant.

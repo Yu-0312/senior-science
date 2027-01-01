@@ -510,16 +510,18 @@
   });
 
   solid("measure-angular-momentum",(k,q)=>{
-    k.view(16,24,[222,121,0],480);
-    const {x,t,ys,show,reference:r}=q,X=173,Y=80,R=38*x,a=show?.85*t*ys[0]:0;
+    // A higher deck leaves room for the full stroke of the rope grip,
+    // including the largest radius with the ball on the near edge.
+    k.view(14,20,[222,118,0],480);
+    const {x,t,ys,show,reference:r}=q,X=173,Y=44,R=38*x,a=show?.85*t*ys[0]:0;
     const point=v=>[X+R*cos(v),Y,R*sin(v)];
     k.baseplate(227,232,430,90);
-    for(const u of [73,272])k.rod([u,229,0],[u,91,0],5,"slate");
-    k.rod([X,102,0],[X,89,0],123,"slate");
-    k.hoop([X,87,0],114,2.4,"steel",[0,1,0]);
-    k.hoop([X,87,0],R,1.5,"mint",[0,1,0]);
-    if(r)k.hoop([X,85,0],38*r.x,1.9,"uv",[0,1,0]);
-    k.rod([X,89,0],[X,86,0],8,"rubber");
+    for(const u of [73,272])k.rod([u,229,0],[u,Y+11,0],5,"slate");
+    k.rod([X,Y+22,0],[X,Y+9,0],123,"slate");
+    k.hoop([X,Y+7,0],114,2.4,"steel",[0,1,0]);
+    k.hoop([X,Y+7,0],R,1.5,"mint",[0,1,0]);
+    if(r)k.hoop([X,Y+5,0],38*r.x,1.9,"uv",[0,1,0]);
+    k.rod([X,Y+9,0],[X,Y+6,0],8,"rubber");
     k.rod([X,Y,0],point(a),1.9,"ceramic");k.ball(point(a),9,"hot");
     const grip=v=>[X,123+38*(3-v),0];
     k.rod([X,Y,0],grip(x),1.7,"ceramic");

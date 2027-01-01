@@ -61,13 +61,17 @@
       const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(k), side: T.DoubleSide }));
       m.position.set(pos[0], pos[1], pos[2]); m.lookAt(look[0], look[1], look[2]); s.add(m);
     };
-    const room = new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.MeshBasicMaterial({ color: 0x6c7480, side: T.BackSide }));
+    const room = new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.MeshBasicMaterial({ color: 0x828a94, side: T.BackSide }));
     s.add(room);
-    add(100, 100, 0x4c463e, 1, [0, -14, 0], [0, 0, 0]);
-    add(34, 26, 0xfff6e6, 5.2, [-6, 30, 10], [0, 0, 0]);
-    add(10, 34, 0xfff2dc, 3.4, [-34, 10, 6], [0, 4, 0]);
-    add(9, 32, 0xdce8ff, 3.0, [34, 12, -8], [0, 4, 0]);
-    add(30, 8, 0xffffff, 1.6, [0, 8, -38], [0, 4, 0]);
+    // Seen from above, upright metal mirrors the table: a black one turns brass olive.
+    add(100, 100, 0xe9e0d0, 0.7, [0, -14, 0], [0, 0, 0]);
+    // Small overhead box: crisp highlight without flooding paper and case tops.
+    add(24, 18, 0xfffaf2, 4.4, [-6, 30, 10], [0, 0, 0]);
+    // Side strips reach the table so highlights run the full length of vertical rods.
+    add(10, 34, 0xfff2dc, 3.4, [-34, 3, 6], [0, 4, 0]);
+    add(9, 32, 0xdce8ff, 3.0, [34, 3, -8], [0, 4, 0]);
+    // Lit wall behind, for flat metal tops to reflect.
+    add(48, 16, 0xf4f7fb, 1.15, [0, 18, -36], [0, 4, 0]);
     const pm = new T.PMREMGenerator(renderer);
     const tex = pm.fromScene(s, 0.035).texture;
     pm.dispose();
@@ -84,7 +88,7 @@
     const W = 1400, H = 990, c = document.createElement("canvas");
     c.width = W; c.height = H;
     const x = c.getContext("2d");
-    const ink = "#2b3138", soft = "#7c8792", line = "#c9cdc9", accent = info.color || "#1f7a5a";
+    const ink = "#2b3138", soft = "#65707b", line = "#aeb5b0", accent = info.color || "#1f7a5a";
     x.fillStyle = "#faf7ef"; x.fillRect(0, 0, W, H);
     // 對頁：左邊文字、右邊作圖方格
     x.fillStyle = "rgba(60,48,30,0.05)"; x.fillRect(W / 2 - 26, 0, 52, H);
@@ -127,8 +131,8 @@
     // 右頁作圖方格
     const gx = W / 2 + 76, gy = 120, gs = 36, nx = 15, ny = 20;
     text("作圖區", gx, 92, 24, { color: soft, weight: 600 });
-    for (let i = 0; i <= nx; i++) { x.strokeStyle = i % 5 ? "#e2e2da" : "#c8cdc6"; x.lineWidth = i % 5 ? 1.5 : 2.2; x.beginPath(); x.moveTo(gx + i * gs, gy); x.lineTo(gx + i * gs, gy + ny * gs); x.stroke(); }
-    for (let i = 0; i <= ny; i++) { x.strokeStyle = i % 5 ? "#e2e2da" : "#c8cdc6"; x.lineWidth = i % 5 ? 1.5 : 2.2; x.beginPath(); x.moveTo(gx, gy + i * gs); x.lineTo(gx + nx * gs, gy + i * gs); x.stroke(); }
+    for (let i = 0; i <= nx; i++) { x.strokeStyle = i % 5 ? "#d2d7cf" : "#aab3aa"; x.lineWidth = i % 5 ? 1.5 : 2.2; x.beginPath(); x.moveTo(gx + i * gs, gy); x.lineTo(gx + i * gs, gy + ny * gs); x.stroke(); }
+    for (let i = 0; i <= ny; i++) { x.strokeStyle = i % 5 ? "#d2d7cf" : "#aab3aa"; x.lineWidth = i % 5 ? 1.5 : 2.2; x.beginPath(); x.moveTo(gx, gy + i * gs); x.lineTo(gx + nx * gs, gy + i * gs); x.stroke(); }
     if (info.no) text(info.no, W - 70, H - 46, 22, { align: "right", color: soft });
     const tex = new T.CanvasTexture(c);
     tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
@@ -321,11 +325,12 @@
       box.classList.toggle("is-night", !L);
       renderer.toneMappingExposure = L ? 1.0 : 0.92;
       scene.environmentIntensity = L ? 0.72 : 0.42;
-      key.intensity = L ? 2.5 : 2.3; key.color.set(L ? 0xfff4e2 : 0xffe9cc);
-      rim.intensity = L ? 0.7 : 1.5; rim.color.set(L ? 0xdbe7ff : 0x8fb4ff);
-      sky.intensity = L ? 0.55 : 0.2;
+      key.intensity = L ? 2.5 : 2.3; key.color.set(L ? 0xfffaf0 : 0xffe9cc);
+      rim.intensity = L ? 0.7 : 1.7; rim.color.set(L ? 0xdbe7ff : 0x8fb4ff);
+      sky.intensity = 0.2;      // table bounce now comes from the environment
       floor.material.opacity = L ? 0.24 : 0.5;
-      if (sheetMat) sheetMat.color.setScalar(L ? 1 : 0.5);
+      // Keep lit paper below clipping so ink, grid and shadows survive; slightly cool against the cream backdrop.
+      if (sheetMat) { if (L) sheetMat.color.setRGB(0.77, 0.79, 0.83); else sheetMat.color.setScalar(0.5); }
       if (api && api.theme) api.theme(L);
       invalidate();
     }
@@ -725,7 +730,11 @@
         if (api && api.dispose) { try { api.dispose(); } catch (e) {} }
         const seen = new Set();
         scene.traverse(o => {
-          if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose();
+          // Instance attributes and the light's private shadow target outlive geometry.dispose().
+          if (o.isInstancedMesh || (o.isLight && o.shadow)) o.dispose();
+          if (o.geometry && !o.geometry.userData.keep && !seen.has(o.geometry)) {
+            seen.add(o.geometry); o.geometry.dispose();
+          }
           (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
             if (!m || seen.has(m)) return; seen.add(m);
             if (m.userData.keep) return;

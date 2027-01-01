@@ -109,7 +109,7 @@ struct FlightView: View {
                     .frame(width: 24,height: 24).background(Color.white,in: Circle())
                 Text(label).fontWeight(.semibold)
                 Spacer()
-                Label(state,systemImage: on ? "bolt.fill" : tube.measured == nil ? "circle.dashed" : "minus.circle")
+                Label(state,systemImage: on ? "bolt.fill" : tube.measured == nil ? "circle.dashed" : "0.circle")
                     .fontWeight(.semibold).foregroundStyle(color)
             }.accessibilityHidden(true)
             GeometryReader { proxy in

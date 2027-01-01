@@ -86,7 +86,7 @@ struct VoltageWindow: View {
         let ink = low ? Color.sea : Color.orange
         return Button { move(number) } label: {
             HStack(spacing:4) {
-                Image(systemName:low ? "bolt.fill" : "minus.circle")
+                Image(systemName:low ? "bolt.fill" : "0.circle")
                 Text(label)
                 Text(String(format:"%.2f",Double(number)/100)).monospacedDigit()
             }

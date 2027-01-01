@@ -428,12 +428,15 @@
     k.box([313,116.5,-14],239,192,12,"slate");
     const X=i=>211+17*i,R=i=>(F-f*i)/(G-l*i);
     const low=min(R(0),R(12)),span=abs(R(0)-R(12));
-    const tip=(i,r,z=6)=>[313+r*cos(rad(-225+270*(R(i)-low)/span)),64+r*sin(rad(-225+270*(R(i)-low)/span)),z];
-    disc(k,313,64,-5,43,4,"dark");
-    disc(k,313,64,1,5,17,"chrome");
+    // Two sampling times can be just one detent apart. Give the
+    // start and end hands separate faces with identical ratio scales.
+    const hub=i=>[257+112*i,63,7];
+    const tip=(i,j,r,z=7)=>{
+      const angle=rad(-225+270*(R(j)-low)/span);
+      return [hub(i)[0]+r*cos(angle),63+r*sin(angle),z];
+    };
     for(let i=0;i<=12;i++){
       k.box([X(i),143,-6],9,87,4,"dark");
-      k.rod(tip(i,35,1),tip(i,40,1),1.25,q[0]<=i&&i<=q[1]?"mint":"steel");
       if(sent&&i>j)continue;
       for(const d of [0,1]){
         const load=d?G-l*i:F-f*i,h=4.25*load;
@@ -450,10 +453,16 @@
       k.arrow([150,63,16],[150,63+5*W,16],2.7,"ray");
     }
     for(const i of [0,1]){
-      const z=i?15:8,p=h=>tip(h,i?32:43,z);
-      k.rod([313,64,z],p(q[i]),1.9,i?"mint":"brass");
-      k.ball(p(q[i]),4.8,i?"mint":"brass");
-      k.box([X(q[i]),189,6],10,6,8,i?"mint":"brass");
+      const [x,y]=hub(i),p=h=>tip(i,h,34),c=i?"mint":"brass";
+      disc(k,x,y,-5,42,4,"dark");
+      disc(k,x,y,1,5,17,"chrome");
+      for(let j=0;j<=12;j++){
+        const active=q[0]<=j&&j<=q[1];
+        k.rod(tip(i,j,34,1),tip(i,j,40,1),1.25,active?c:"steel");
+      }
+      k.rod(hub(i),p(q[i]),2.1,c);
+      k.ball(p(q[i]),5.15,c);
+      k.box([X(q[i]),189,6],10,6,8,c);
       rail(k,i,i?"末尾クリップ":"先頭クリップ",13,q[i],p);
     }
   });

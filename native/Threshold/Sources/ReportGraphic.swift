@@ -73,7 +73,7 @@ struct FieldReportSheet: View {
 struct ReportGraphic: View {
     let lab: DarkMeter
     private var condensed: Bool {
-        let extras=[lab.evidence != nil, lab.sensorNote != nil, lab.recordedPair != nil, lab.messageNote != nil].filter { $0 }.count
+        let extras=[lab.evidence != nil, lab.sensorNote != nil, lab.recordedPair != nil, lab.messageNote != nil, lab.sketch != nil].filter { $0 }.count
         return extras >= 3 || (lab.receiver.stress?.passed == true && extras >= 2)
     }
 
@@ -105,6 +105,10 @@ struct ReportGraphic: View {
                     Label(note.finding,systemImage:"arrow.left.arrow.right")
                         .fixedSize(horizontal:false,vertical:true)
                 } else { passage(note) }
+            }
+            if let sketch=lab.sketchSummary {
+                Label(sketch,systemImage:"pencil.and.ruler").font(.callout.monospacedDigit())
+                    .fixedSize(horizontal:false,vertical:true)
             }
             if let check=lab.lampFinding {
                 Label(check,systemImage:"lightbulb.max").font(.callout).foregroundStyle(Color.sea)
@@ -184,7 +188,7 @@ struct ReportGraphic: View {
                         Spacer()
                         ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
                             let on=shot.hit(c)
-                            Label(on ? "Signal" : "Dark",systemImage:on ? "bolt.fill" : "minus.circle")
+                            Label(on ? "Signal" : "Dark",systemImage:on ? "bolt.fill" : "0.circle")
                                 .frame(width:126).foregroundStyle(on ? Color.sea : Color.secondaryInk)
                         }
                     }

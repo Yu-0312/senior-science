@@ -363,6 +363,7 @@ const CORE_ORDER = [
   "js/sim-insight.js", "js/sim-quiz.js",
   "js/sim-a11y.js",
   "js/sim-observe.js",
+  "js/teaching-cards.js",
   "js/teaching-notes.js",
   "js/experiment-manifest.js",      // sim-3d 要用裡面的場景表，所以排在它前面
   "js/sim-3d.js",

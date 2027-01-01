@@ -12,7 +12,7 @@
     const lines=Array.from({length:27},(_,i)=>'<path d="M'+(261+i*10)+' -30v60"/>').join("");
     const rays=Math.min(5,Math.max(1,frame.rate||1));
     function meter(hit) {
-      const ink=hit===null?"#9bb7c7":hit?"#80f4cd":"#ffca78";
+      const ink=hit===null?"#a5bacb":hit?"#80f4cd":"#d8e2ec";
       const value=hit===null?"—":hit?"信号あり":"0";
       const angle=hit===true?47:hit===false?-48:0;
       const marks=Array.from({length:21},(_,i)=>'<path transform="rotate('+(-57+5.7*i)+')" d="M0 -44v'+(i%5?3:7)+'"/>').join("");
@@ -24,7 +24,7 @@
         (hit===null?'':'<path d="M-2 3 0 -41 2 3Z" transform="rotate('+angle+')" fill="'+ink+'"/>')+
         '<circle r="5" fill="url(#th-rivet)"/></g>'+
         '<rect x="-49" y="16" width="98" height="31" rx="6" fill="#091d28"/>'+
-        '<text y="39" font-weight="750" font-size="21" text-anchor="middle" fill="'+ink+'">'+value+'</text></g>';
+        '<text y="40" font-weight="750" font-size="'+(hit===true?21:26)+'" text-anchor="middle" fill="'+ink+'">'+value+'</text></g>';
     }
     function tube(item,i) {
       const name=i?"B":"A", y=frame.tubes.length===1?214:i?304:118;

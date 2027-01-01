@@ -895,7 +895,7 @@
           D.text(ctx, "R = " + PL.fmt(m.R, 0) + " Ω", lamp.x,lamp.y-29,{color:PL.col("text-dim"),size:11,align:"center",maxWidth:59});
         }
         const range=[.1,.5,1,2,5,10,20,50,100].find(x=>x>=m.E0-1e-9);
-        AP.meter(ctx,mx,my,mr,.5+PL.clamp(m.e/range,-1,1)*.46,"V",{marks:["−","0","+"]});
+        AP.meter(ctx,mx,my,mr,.5+PL.clamp(m.e/range,-1,1)*.5,"V",{marks:["−","0","+"]});
         D.text(ctx,"±"+PL.fmt(range,1)+" V",mx,post+17,{size:11,color:PL.col("text-dim"),weight:"700",align:"center"});
         D.text(ctx, "ε = " + PL.fmt(m.e, 2) + " V", mx, my - mr * 1.14 - 10, { color: Math.abs(m.e)<1e-9 ? PL.col("ok") : PL.col("text"), size: 12, align: "center", weight: "700" });
         D.text(ctx,"スリップリングとブラシ",cx,y2+34,{color:PL.col("text"),size:11,align:"center",weight:"700"});

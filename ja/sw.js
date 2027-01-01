@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20270101-1132";
+const BUILD = "20270101-1447";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -84,6 +84,7 @@ const EXPERIMENTS = [
   "js/sim-share.js",
   "js/sim-path.js",
   "js/sim-observe.js",
+  "js/teaching-cards.js",
   "js/teaching-notes.js",
   "js/sim-apparatus.js",      // 器材繪製層：和實驗程式一樣延遲載入
   "js/experiments/kinematics.js",
@@ -256,10 +257,30 @@ async function hadEverything() {
   return false;
 }
 
+// A Response body is already decoded. Keep its policy and content type,
+// without carrying over the compressed wire size or compression headers.
+function copyHtml(cached) {
+  const html = new Response(cached.body, cached);
+  html.headers.delete("Content-Encoding");
+  html.headers.delete("Content-Length");
+  return html;
+}
+
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(async cache => {
     // 核心下載中斷不能取代舊版；其餘資源若有缺漏，仍可進站只補缺少的部分。
-    await cache.addAll(ASSETS);
+    // Both entry URLs serve this scope's index. Avoid downloading the
+    // shell twice. A redirect could point to a different page, so in that
+    // case keep the server's separate response for the directory.
+    await cache.addAll(ASSETS.filter(path => path !== "./"));
+    const scope = self.registration.scope;
+    const index = new URL("index.html", scope).href;
+    const page = await cache.match(index);
+    if (page?.url === index && !page.redirected) {
+      await cache.put(scope, copyHtml(page));
+    } else {
+      await cache.add("./");
+    }
     try { if (await hadEverything()) await downloadAll(); } catch (e) {}
     await self.skipWaiting();
   }));
@@ -388,7 +409,16 @@ async function cachedPage(key) {
       }
     }
   }
-  return lookup(key);
+  const cached = await lookup(key);
+  const scope = self.registration.scope;
+  if (cached?.headers && (key === scope || key === scope + "index.html")) {
+    // A browser can report online when only the local network is up.
+    // Tell the app that the network-first navigation actually fell back.
+    const page = copyHtml(cached);
+    page.headers.append("Server-Timing", "pl-offline");
+    return page;
+  }
+  return cached;
 }
 
 // 網路回來的 HTML 可能已換版，但新版安裝若中斷，舊版的離線入口仍要能開。
@@ -400,9 +430,10 @@ async function storePage(cache, key, response) {
 }
 
 // 網路一回應就交給頁面，背景寫入則由 waitUntil 保護，避免使用者換頁時被中斷。
-function fetchAndStore(event, key, name = CACHE) {
+function fetchAndStore(event, key, name = CACHE, accept) {
   let save;
   const network = fetch(event.request).then(res => {
+    if (accept && !accept(res)) throw new TypeError("Unexpected response");
     const cdn = name === CDN_CACHE;
     if (res.status === 200 && (cdn ? res.type !== "opaque" : res.type === "basic")) {
       const copy = res.clone();
@@ -441,7 +472,16 @@ self.addEventListener("fetch", e => {
     if (!immutable && !revalidate) return;   // 其他第三方一律交給瀏覽器，不攔截
     e.respondWith(lookup(req, CDN_CACHE).then(cached => {
       if (cached && immutable) return cached;
-      const network = fetchAndStore(e, req, CDN_CACHE).catch(() => cached || Response.error());
+      // A captive portal may return its login page with HTTP 200.
+      const style = res => res.ok && /^text\/css(?:\s*;|$)/i.test(res.headers.get("Content-Type") || "");
+      if (revalidate && cached && !style(cached)) cached = null;
+      // Old documents may still request a font sheet without a connection.
+      // Use a valid, non-cacheable empty style sheet if the font host fails.
+      const fallback = () => cached || (revalidate ? new Response("", {
+        headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" }
+      }) : Response.error());
+      if (self.navigator?.onLine === false) return fallback();
+      const network = fetchAndStore(e, req, CDN_CACHE, revalidate && style).catch(fallback);
       return cached || network;
     }));
     return;

@@ -49,7 +49,7 @@
       hint:"週期能看出球有沒有留在車上。先由落高求球速。撞後車速是球速乘 0.5／總質量，完全彈性時再乘二。最大壓縮時，振動物的動能全存入彈簧。",
       axes:[axis("離鉛直的角度",30,2,i=>3*i+"°"),choice("車頭接法",ends)],
       example:[release,lock],
-      grips:()=>[rail(0,points(30,at),gold),handle([1],194,113,([i,k])=>[i,1-k],mint,{tap:true})],
+      grips:()=>[{...rail(0,points(30,at),gold),reach:18},handle([1],194,113,([i,k])=>[i,1-k],mint,{tap:true})],
       draw([i,k],t){
         const [x,y]=at(i),tip=compression(i,k)/4,shift=tip*Math.sin(pi*clamp((t-.48)/.52)/2);
         L(18,157,466,157,steel,1.6,true);
@@ -464,29 +464,44 @@
     const heat=(i,j)=>mass(i,j)*capacity*50;
     const center=(i,j)=>4*(i+j+24)/3;
     const need=10*Math.round(heat(u0-12,v0-12)/10),pin=+num(center(u0-12,v0-12),1);
-    const X=i=>41+7.9*(i+12),Y=j=>198-3.16*(j+12);
+    const X=i=>20+7.5*(i+12),Y=j=>198-3.16*(j+12);
+    // Each jaw rides a horizontal rack. Opposite sloping slots share
+    // a pin, so moving it vertically preserves the support moment arm.
+    const drive=(i,j)=>[(X(i)+X(j))/2,120+(i-j)*2.625];
     const live=([i,j])=>"x = "+u(4*(i+12),"mm")+" · y = "+u(4*(j+12),"mm");
     return {
-      ask:"等厚三角片 200 g，比熱 "+capacity+" J/(g·K)。拖鋸線兩端，保留左尖角。由 90°C 降到 40°C，要放熱 "+need+" ± 20 J，重心須在距尖端水平 "+pin+" ± 1 mm 的支承線上。",
-      hint:"上下兩端的水平座標 x、y 都從尖端量到 200 mm。留下的面積比例是 (x／200) 乘 (y／200)。重心橫座標是三個頂點橫座標的平均，尖端算零。",
+      ask:"等厚三角片 200 g，比熱 "+capacity+" J/(g·K)。拖交叉槽的銷帶動兩個刀座，保留左尖角。由 90°C 降到 40°C，要放熱 "+need+" ± 20 J，重心須在距尖端水平 "+pin+" ± 1 mm 的支承線上。",
+      hint:"銷左右移，兩座同向走。上下移，一進一退，重心的水平位置不變。兩端的水平座標 x、y 都從尖端量到 200 mm。留下的面積比例是 (x／200) 乘 (y／200)。重心橫座標是三個頂點橫座標的平均，尖端算零。",
       axes:[axis("下端 x",38,3,i=>u(4*(i+12),"mm")),axis("上端 y",38,34,j=>u(4*(j+12),"mm"))],
       example:[u0-12,v0-12],
-      grips:()=>[rail(0,points(38,i=>[X(i),198]),gold),rail(1,points(38,j=>[X(j),Y(j)]),mint)],
+      grips:()=>[{...pad(0,1,mesh(38,38,drive),gold),reach:28}],
       draw([i,j],t){
-        const edge=X(i),height=Y(j),end=X(j),post=41+1.975*pin;
-        P([[41,198],[436,198],[436,40]],dim,2,"#23435b",true);
-        P([[41,198],[edge,198],[end,height]],gold,2,"#825438",true);
-        ticks(41,198,436,198,50,5,8,dim);
-        for(let k=0;k<=50;k+=10)W(41+7.9*k,222,k*4,ink,16);
+        const low=X(i),high=X(j),top=Y(j),post=20+1.875*pin,[x,y]=drive(i,j);
+        const cut=heat(i,j),centroid=20+1.875*center(i,j);
+        P([[20,198],[395,198],[395,40]],dim,2,"#23435b",true);
+        P([[20,198],[low,198],[high,top]],gold,2,"#825438",true);
+        ticks(20,198,395,198,50,5,8,dim);
         for(let k=0;k<=38;k+=2)L(X(k),Y(k),X(k)-2,Y(k)-6,mint,1.4);
-        L(post,64,post,200,ink,2.3,true);
-        P([[post-6,206],[post,198],[post+6,206]],ink,1.4,steel,true);
-        L(edge,198,end,height,bg,5);L(edge,198,end,height,ink,2.4);
-        C(edge+(end-edge)*t,198+(height-198)*t,4,ink);
-        C(edge,198,7,gold);C(end,height,7,mint);
-        W(124,20,"90 → 40 °C",ink,18);
-        W(347,20,u(need,"J"),gold,18);
-        W(post,51,u(pin,"mm"),ink,16);
+        L(post,32,post,198,ink,2,true);
+        P([[post-8,218],[post,201],[post+8,218]],ink,1.6,steel,true);
+        L(low,198,high,top,bg,5);L(low,198,high,top,ink,2.7);
+        C(low+(high-low)*t,198+(top-198)*t,4,ink);
+        L(110,120,395,120,dim,2,true);
+        for(const [a,b,col] of [[low,198,gold],[high,top,mint]]){
+          L(a,120,a,b,col,2.2,true);
+          L(a,120,x,y,bg,7);L(a,120,x,y,col,3.5);
+          C(a,b,5,bg,col,2);C(a,120,4.5,col);
+        }
+        C(x,y,7,bg,gold,2.8);
+        C(centroid,203,5,gold,bg,1.4);
+        W(64,24,"90 → 40°C",ink,16);
+        W(22,222,"0",dim,16);W(395,222,"200",dim,16);
+        const z=h=>197-148*clamp(h/(need*1.55));
+        L(434,48,434,197,steel,16);
+        L(434,197,434,z(cut*t),gold,9);
+        L(419,z(need),449,z(need),ink,2.5);
+        W(432,24,u(need,"J"),gold,16);
+        W(post,228,u(pin,"mm"),ink,16);
       },
       live,
       judge([i,j]){
@@ -615,38 +630,56 @@
     const response=(i,j)=>[left(i),length-left(i)].map(cm=>50*speed(j)/cm);
     const usable=points(cap-1,k=>k+1).filter(n=>available(n)&&length%(n+1)===0);
     const top=usable.at(-1),cut=length-length/(1+top);
-    const lever=j=>polar(240,216,78,pi+pi*j/62);
+    // A hanging square of uniform sheet gives T proportional to side².
+    // At a fixed linear density, wave speed therefore scales with side.
+    const blank=(x,y)=>[146+4.3*(x-.1*y),147+1.032*y];
+    const corner=j=>blank(j+12,j+12);
     const live=([i,j])=>u(left(i),"cm")+" / "+u(length-left(i),"cm")+" · "+u(speed(j),"m/s",1)+" · "+response(i,j).map(f=>num(f,1)).join(" / ")+"\u00a0Hz";
     return {
-      ask:"用 220 Hz "+kinds[kind]+"驅動 "+length+" cm 弦，只保留前 "+cap+" 次分音。移琴橋，轉動下方弦鈕改變波速。左段基頻對準 220 Hz，右段對準能發聲的最高分音，誤差各在 2.5 Hz 內。",
-      hint:"每段的基頻等於波速除以兩倍弦長。兩段波速相同，右段若要高 n 倍，長度就要剩左段的 1/n。先看這個音色實際有哪些分音，並檢查整公分刻度。",
+      ask:"用 220 Hz "+kinds[kind]+"驅動 "+length+" cm 弦，只保留前 "+cap+" 次分音。移琴橋。沿下方方片的對角線拖刀定邊長，弦端掛上這片配重就會改變波速。左段基頻對準 220 Hz，右段對準能發聲的最高分音，誤差各在 2.5 Hz 內。",
+      hint:"每段的基頻等於波速除以兩倍弦長。兩段波速相同，右段若要高 n 倍，長度就要剩左段的 1/n。配重靜止，張力正比於等厚方片面積，波速正比於張力的平方根，所以邊長加倍時波速也加倍。檢查音色裡有哪些分音和整公分刻度。",
       axes:[axis("左段長度",length-16,0,i=>u(left(i),"cm")),axis("弦波速",62,5,j=>u(speed(j),"m/s",1))],
       example:[cut-10,cut-12],
-      grips:()=>[rail(0,points(length-16,i=>[X(i),74]),gold),rail(1,points(62,lever),mint)],
+      grips:()=>[rail(0,points(length-16,i=>[X(i),74]),gold),{...rail(1,points(62,corner),mint),reach:27}],
       draw([i,j],t){
         const x=X(i),[f,g]=response(i,j);
         ticks(37,47,443,47,length,4,10,dim);
-        for(const z of [37,443])R(z-5,64,10,34,steel,dim,3);
+        R(32,64,10,34,steel,dim,3);
+        C(443,86,12,steel,dim,2);
+        C(443,86,3,ink);
+        arc(443,86,12,-pi/2,0,ink,2.5);
+        L(455,86,455,103,ink,2.5);
+        const load=3+(j+12)*.16;
+        for(const sign of [-1,1])L(455,103,455+sign*load,130,mint,1.8);
+        R(455-load,129,2*load,5,mint,dim,1);
         L(37,74,443,74,dim,1.3);
         P([[x-10,99],[x,71],[x+10,99]],gold,2,steel,true);
         for(const [l,r,mode] of [[37,x,f],[x,443,g]]){
           const n=Math.round(mode/220);
           const present=n>=1&&n<=cap&&available(n)&&near(mode,n*220,2.5);
-          P(points(44,(_,u)=>[l+(r-l)*u,74+(present?15/n:2)*Math.sin(pi*u)*Math.cos(t*tau)]),present?mint:dim,2.4);
+          P(points(44,(_,u)=>[l+(r-l)*u,74+(present?15/n:2)*Math.sin(pi*u)*Math.cos(t*tau*(present?n:1))]),present?mint:dim,2.4);
         }
         W(117,20,u(left(i),"cm"),gold,19);W(357,20,u(length-left(i),"cm"),ink,19);
-        W(85,120,u(f,"Hz",1),ink,18);W(391,120,u(g,"Hz",1),ink,18);
+        W(240,20,u(speed(j),"m/s",1),mint,18);
+        W(76,120,u(f,"Hz",1),ink,17);W(374,120,u(g,"Hz",1),ink,17);
+        const side=j+12,mm=5*side;
+        W(222,120,mm+" × "+mm+" mm",mint,17);
         for(let n=1;n<=cap;n++){
-          const x0=30+n*18;
-          L(x0,209,x0,209-(available(n)?48/n:0),blue,7);
-          W(x0,224,n,dim,16);
+          const x0=8+n*15;
+          L(x0,207,x0,207-(available(n)?48/n:0),blue,7);
+          W(x0,223,n,dim,16);
         }
-        L(41,210,150,210,dim,1.5);
-        arc(240,216,78,pi,tau,steel,7);
-        for(let a=0;a<=62;a+=4)L(...lever(a),...polar(240,216,69,pi+pi*a/62),ink,1.4);
-        L(240,216,...lever(j),mint,3);
-        C(240,216,8,steel,ink);
-        W(399,188,u(speed(j),"m/s",1),mint,18);
+        L(16,209,105,209,dim,1.5);
+        const sheet=n=>[blank(0,0),blank(n,0),blank(n,n),blank(0,n)];
+        P(sheet(74),dim,2,"#142f46",true);
+        for(let k=5;k<74;k+=5){
+          L(...blank(k,0),...blank(k,74),steel,1);
+          L(...blank(0,k),...blank(74,k),steel,1);
+        }
+        P(sheet(side),mint,2.4,"#25585c",true);
+        L(...blank(0,0),...blank(74,74),dim,1.8,true);
+        L(...blank(0,side),...corner(j),ink,2.6);
+        L(...blank(side,0),...corner(j),ink,2.6);
       },
       live,
       judge([i,j]){
@@ -725,7 +758,7 @@
       hint:"聲速乘脈衝來回時間是兩倍管長，長度要沿彎管量。封閉端反射壓力不翻相，開口端反射壓力會翻相。別把壓力當成位移。",
       axes:[axis("單程管長",76,7,i=>u(length(i),"cm")),choice("管末狀態",kind)],
       example:[Math.round((target-60)/5),open],
-      grips:()=>[rail(0,points(76,i=>track(length(i))),mint),
+      grips:()=>[{...rail(0,points(76,i=>track(length(i))),mint),reach:27},
         handle([1],412,172,([i,k])=>[i,1-k],gold,{tap:true})],
       draw([i,k],t){
         const total=length(i),full=points(130,(_,a)=>track(440*a));
@@ -873,8 +906,9 @@
       live,
       judge([i,j]){
         const t=percent(i,j),ok=t>=99&&j===first;
-        return result(ok,num(t,2)+" %",ok?
+        return result(ok,u(force(j),"N")+" · "+num(t,2)+" %",ok?
           "兩個等幅分量有了接近半波長的延遲。應力片能改變偏振方向，不必像中間偏振片那樣吸掉一部分光。":
+          t>=99?"通光已到標準，但還能用更小的拉力。查看亮峰另一側的同亮度位置。":
           !near(Math.abs(Math.cos(2*rad*(5*i-a-tilt))),1)?"張力方向還沒讓兩個分量等大。量的是相對首片的角度。":
           j<first?"分量等大了。光程差還沒進入第一個亮區。":"方向正確。從較小的拉力找第一個合格值。");
       }
@@ -1035,22 +1069,32 @@
     const powers=([i,j])=>[source(i)*fraction(j)*ta,source(i)*(1-fraction(j))*tb];
     const lit=(i,j)=>powers([i,j]).every(p=>p>=1-1e-9);
     const low=answer(28,i=>points(18,j=>j).some(j=>lit(i,j)));
-    const example=[low,answer(18,j=>lit(low,j))],x=i=>35+4.5*i,y=j=>69+5*(j+1);
+    const example=[low,answer(18,j=>lit(low,j))],y=j=>69+5*(j+1);
+    // Each coupled emitter contributes half a milliwatt to a homogeniser.
+    // A movable contact energises the bank up to the selected tap.
+    const led=k=>[22+32*Math.floor(k/10),35+18*(k%20<10?k%10:9-k%10)];
     const live=([i,j])=>u(source(i),"mW")+" · A "+5*(j+1)+"% · B "+(95-5*j)+"%";
     return {
-      ask:"A 路 "+a+" km，經過查出的 "+bends+" 個急彎。B 路 "+b+" km 無急彎。移動光源下的功率桿，拉刀口分開均勻光束。兩間教室各須收到至少 1 mW，發射功率越小越好。",
+      ask:"A 路 "+a+" km，經過查出的 "+bends+" 個急彎。B 路 "+b+" km 無急彎。沿左側燈列移接點，每盞供應 0.5 mW。光混勻後，拉刀口分光。兩間教室各須收到至少 1 mW，發射功率越小越好。",
       hint:"每公里損失 0.2 dB，每急彎再損 1.5 dB。把損失除以 10 再當作 10 的指數，就得到每路起點至少要幾 mW。刀口每格分配總功率的 5%。",
       axes:[axis("發射功率",28,0,i=>u(source(i),"mW")),axis("送到 A 的比例",18,9,j=>5*(j+1)+"%")],
       example,
-      grips:()=>[rail(0,points(28,i=>[x(i),203]),gold),rail(1,points(18,j=>[227,y(j)]),mint)],
+      grips:()=>[{...rail(0,points(28,i=>led(i+1)),gold),reach:22},{...rail(1,points(18,j=>[227,y(j)]),mint),reach:28}],
       draw([i,j],t){
         const q=powers([i,j]),cut=y(j);
-        R(15,66,37,106,steel,dim,4);
-        R(51,69,169,cut-69,"#234969","none",0);
-        R(51,cut,169,169-cut,"#43355b","none",0);
+        R(8,22,92,188,"#122940",steel,4);
+        P(points(29,led),dim,3);P(points(i+1,led),gold,3);
+        for(let k=0;k<30;k++){
+          const p=led(k);
+          C(...p,6.2,k<=i+1?gold:bg,k<=i+1?ink:dim,1.4);
+        }
+        for(const r of [0,1,2,3])L(103,62+r*36,131,92+r*18,dim,1.5);
+        R(119,68,16,102,steel,dim,4);
+        R(135,69,85,cut-69,"#234969","none",0);
+        R(135,cut,85,169-cut,"#43355b","none",0);
         for(let k=0;k<20;k++){
           const h=71.5+5*k;
-          L(50,h,218,h,h<cut?blue:violet,1.4);
+          L(135,h,218,h,h<cut?blue:violet,1.2+i/17);
         }
         const route=[[229,cut-4],[274,39]];
         for(let n=0;n<bends;n++)route.push([289+23*n,39],[300+23*n,27],[311+23*n,39]);
@@ -1070,11 +1114,10 @@
             C(x,h-12*notch/11,3.8,ink);
           }
         }
-        W(101,26,u(source(i),"mW"),gold,20);
+        W(154,16,"× "+(i+2),gold,16);
         W(197,48,"A "+a+" km",blue,16);
         W(302,221,"B "+b+" km",violet,16);
-        ticks(35,203,161,203,28,4,11,dim);
-        L(35,203,x(i),203,gold,4);
+        W(85,226,u(source(i),"mW"),gold,17);
       },
       live,
       judge(a){
@@ -1098,23 +1141,39 @@
     const fits=a=>{const [b,r]=spot(a);return Math.abs(b-center)+r<=half+1e-8};
     const possibilities=points(16,i=>points(13,j=>[i,j])).flat();
     const best=possibilities.filter(fits).sort((a,b)=>b[1]-a[1])[0];
-    const xy=(i,j)=>[111+12.5*size(j),118-25*shift(i)];
+    const mid=i=>118-25*shift(i);
+    const turn=j=>(215+j*110/13)*rad;
+    const xy=(i,j)=>polar(111,mid(i),61,turn(j));
     const live=([i,j])=>"h = "+u(shift(i),"mm")+" · D = "+u(size(j),"mm");
     return {
-      ask:"固定焦距 "+f+" mm，視網膜距鏡 20 mm。軸上光點移到鏡前 "+p+" mm。拖瞳孔右緣，上下移中心、左右調直徑。網膜光斑須全在 "+center+" ± "+half+" μm 內，進光越多越好。忽略繞射。",
+      ask:"固定焦距 "+f+" mm，視網膜距鏡 20 mm。軸上光點移到鏡前 "+p+" mm。推金色弧槽上的銷開合光圈，整座上下移可改瞳孔中心。網膜光斑須全在 "+center+" ± "+half+" μm 內，進光越多越好。忽略繞射。",
       hint:"先由薄透鏡公式求像距 q。瞳孔上高度 h 的光線，在網膜上高度是 h × (1−20／q)。上、下緣都要算，並把毫米換成微米。",
       axes:[axis("瞳孔中心高度",16,8,i=>u(shift(i),"mm")),axis("瞳孔直徑",13,13,j=>u(size(j),"mm"))],
       example:best,
-      grips:()=>[pad(0,1,mesh(16,13,xy),gold)],
+      grips:()=>[{...pad(0,1,mesh(16,13,xy),gold),reach:26}],
       draw([i,j],t){
-        const [x,y]=xy(i,j),[h,r]=spot([i,j]),Y=z=>118-.18*z;
+        const y=mid(i),[h,r]=spot([i,j]),Y=z=>118-.18*z;
+        const hole=9.5*size(j),phi=turn(j);
         C(111,118,110,"#163a4e",dim,2);
         for(let n=0;n<36;n++){
           const q=n*pi/18;L(...polar(111,118,88,q),...polar(111,118,107,q+.06),steel,1.6);
         }
-        C(111,y,x-111,bg,gold,2.5);
+        for(const x of [36,186])L(x,78,x,158,blue,3);
+        L(36,y,186,y,blue,4);
+        C(111,y,66,"#25455c",mint,2.4);
+        // Each blade edge is tangent to the opening. The rack translates
+        // the entire iris, while a lever on its slotted rim opens it.
+        for(let k=0;k<10;k++){
+          const angle=k*tau/10+phi*.35;
+          const p=polar(111,y,hole,angle);
+          L(...p,...polar(...p,Math.sqrt(56*56-hole*hole),angle+pi/2),blue,1.7);
+        }
+        C(111,y,hole,bg,ink,2.2);
         L(3,118,220,118,dim,1.4,true);
-        L(111,y,x,y,gold,2);C(111,y,3,ink);
+        L(111-hole,y,111+hole,y,mint,2);C(111,y,3,ink);
+        arc(111,y,61,turn(0),turn(13),gold,3);
+        for(let n=0;n<=13;n++)L(...xy(i,n),...polar(111,y,55,turn(n)),dim,1.5);
+        C(...xy(i,j),6,gold,ink,1.5);
         R(255,35,195,166,"#10263d",dim,3);
         R(257,Y(center+half),191,.36*half,"#18453e","none",0);
         for(const z of [center-half,center+half])L(256,Y(z),449,Y(z),mint,2.4);
@@ -1247,14 +1306,21 @@
     }
     const beam=a=>{const p=path(a);return p.hit&&p.escape&&near(p.out,target,2)};
     const example=points(26,i=>points(21,j=>[i,j])).flat().find(beam);
-    const Y=31+6*depth,hub=[374,117],end=j=>polar(...hub,78,-tilt(j)*rad);
+    const Y=31+6*depth,hub=[365,139];
+    // A second, parallel alignment beam always hits the gimballed mirror.
+    // Project its reflection onto a three-sided calibration screen.
+    function end(j){
+      const angle=water-2*tilt(j)*rad;
+      const length=Math.min(94/Math.abs(Math.sin(angle)),98/Math.cos(angle));
+      return polar(...hub,length,angle-pi/2);
+    }
     const live=([i,j])=>"x = "+u(mirror(i),"cm")+" · α = "+tilt(j)+"°";
     return {
-      ask:"以剛找到的 "+theta+"° 從空氣照入水中，水折射率 4/3。把長 1.7 cm 的小鏡移到深 "+depth+" cm 的光路上，轉右盤調傾角。讓反射光從入水點右 "+target+" ± 2 cm 處穿出水面。",
-      hint:"先用折射定律求水中與鉛直的夾角 r，再由深度找光線。鏡面右端抬高 α，回程對鉛直的有號角就成了 r−2α。太斜還會全反射。",
+      ask:"以剛找到的 "+theta+"° 從空氣照入水中，水折射率 4/3。把長 1.7 cm 的小鏡移到深 "+depth+" cm 的光路上。右圖用平行試光校準鏡面，沿三面屏移試光點來轉鏡。讓左圖反射光從入水點右 "+target+" ± 2 cm 處穿出水面。",
+      hint:"先用折射定律求水中與鉛直的夾角 r，再由深度找光線。試光照準鏡心，方便看方向。鏡面右端抬高 α，回程對鉛直的有號角就成了 r−2α。太斜還會全反射。",
       axes:[axis("小鏡中心位置",26,0,i=>u(mirror(i),"cm")),axis("鏡面向右抬高",21,9,j=>tilt(j)+"°")],
       example,
-      grips:()=>[rail(0,points(26,i=>[X(mirror(i)),Y]),mint),rail(1,points(21,end),gold)],
+      grips:()=>[{...rail(0,points(26,i=>[X(mirror(i)),Y]),mint),reach:27},{...rail(1,points(21,end),gold),reach:26}],
       draw(a,t){
         const [i,j]=a,p=path(a),x=X(mirror(i)),phi=-tilt(j)*rad;
         R(12,31,245,195,"#15344e","none",2);
@@ -1280,14 +1346,23 @@
         }
         L(...polar(x,Y,-5.1,phi),...polar(x,Y,5.1,phi),ink,4);
         W(120,13,"x = "+target+" cm",gold,17);
-        C(...hub,82,bg,dim);
-        for(let k=0;k<=21;k++)L(...end(k),...polar(...hub,71,-tilt(k)*rad),dim,1.7);
-        L(...polar(...hub,-68,phi),...end(j),gold,3.6);
-        L(374,46,374,188,dim,1.4,true);
-        L(...hub,...polar(...hub,59,-pi/2+phi),ink,2);
-        C(...hub,6,ink);
-        W(374,16,theta+"° → "+num(water/rad,1)+"°",mint,17);
-        W(374,220,"α = "+tilt(j)+"°",gold,19);
+        const sight=end(j);
+        R(265,35,200,161,"#122c42",steel,3);
+        P([[271,116],[271,41],[459,41],[459,116]],steel,8);
+        for(let k=0;k<=21;k++)C(...end(k),k%5?2.2:3.2,dim);
+        const source=polar(...hub,86,-pi/2-water);
+        L(365,46,365,188,dim,1.4,true);
+        A(...source,...hub,mint,2.5);
+        L(...hub,...sight,gold,2.6);
+        C(...sight,5,gold,ink);
+        const dx=hub[0]-source[0],dy=hub[1]-source[1];
+        if(t<.5)C(source[0]+dx*t*2,source[1]+dy*t*2,3.4,ink);
+        else C(hub[0]+(2*t-1)*(sight[0]-hub[0]),hub[1]+(2*t-1)*(sight[1]-hub[1]),3.4,ink);
+        L(...polar(...hub,-58,phi),...polar(...hub,58,phi),ink,5);
+        L(...hub,...polar(...hub,67,-pi/2+phi),blue,1.8,true);
+        C(...hub,4,bg,ink,2);
+        W(365,15,theta+"° → "+num(water/rad,1)+"°",mint,17);
+        W(365,218,"α = "+tilt(j)+"°",gold,19);
       },
       live,
       judge(a){

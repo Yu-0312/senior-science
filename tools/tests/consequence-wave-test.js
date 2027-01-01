@@ -1,11 +1,13 @@
-/* Run with node tools/tests/consequence-wave-test.js [--sweep] [--table].
+/* Run with node tools/tests/consequence-wave-test.js [--sweep] [--table] [--source=path].
    Independently certify every setting, including the alternatives. No DOM,
    storage or wave-kit. Exercise the same axis and drag functions as the UI. */
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const jobs=new Map(),w={};
 const root=path.resolve(__dirname,"../.."),sweep=process.argv.includes("--sweep");
-const load=name=>new Function("window",fs.readFileSync(path.join(root,"js/missions/"+name+".js"),"utf8"))(w);
+const drawing=process.argv.find(v=>v.startsWith("--source="))?.slice(9);
+const load=name=>new Function("window",fs.readFileSync(name==="consequence-wave"&&drawing?
+  drawing:path.join(root,"js/missions/"+name+".js"),"utf8"))(w);
 ["engine","catalog","wave","scene","inquiry"].forEach(load);
 const K=w.ProbeLab,B=K.inquiry;
 K.consequence={add(id,title,make){
@@ -39,9 +41,16 @@ function states(p,fn,a=[]){
  if(a.length===p.axes.length){fn(a);return}
  for(let i=0;i<=p.axes[a.length].last;i++)states(p,fn,a.concat(i));
 }
+// Read the printed measurements, including on the generated Japanese
+// page. A translated literal is accepted only for an explicit --source.
+function readPrompt(p,zh,ja){
+  const found=p.ask.match(zh)||(drawing&&p.ask.match(ja));
+  assert(found,"unrecognised measurements in "+p.ask);
+  return found;
+}
 const independent={
  spring(c,p){
-   const m=c.sample,[period,dock]=p.ask.match(/週期 ([\d.]+) s 及最大壓縮 ([\d.]+)/).slice(1).map(Number);
+   const m=c.sample,[period,dock]=readPrompt(p,/週期 ([\d.]+) s 及最大壓縮 ([\d.]+)/,/周期 ([\d.]+) s、最大の縮み ([\d.]+)/).slice(1).map(Number);
    return ([i,k])=>{
     const inertia=m+k/2;
     const energy=2.5*(1-Math.cos(D*3*i)); // release: (0.5 kg)*g*h
@@ -57,7 +66,7 @@ const independent={
  },
  "physical-pendulum"(c,p){
    const [l,r]=[[.25,.5],[.3,.2],[.2,.25]][c.round];
-   const f=+p.ask.match(/轉速為 ([\d.]+)/)[1];
+   const f=+readPrompt(p,/轉速為 ([\d.]+)/,/軸上に保って毎秒 ([\d.]+)/)[1];
    return ([i,j])=>{
     const x=.1+i*.025,y=.1+j*.025;
     const moment=.16+l*x*x+r*y*y;
@@ -74,7 +83,7 @@ const independent={
   return ([i,j])=>near(c.sample*(150+j*5),240,2)&&near(c.sample*j*5*i/2,40*lever,30);
  },
  heat(c,p){
-   const T=Number(p.ask.match(/終溫 ([\d.]+)/)[1]);
+   const T=Number(readPrompt(p,/終溫 ([\d.]+)/,/最終温度は ([\d.]+)/)[1]);
    return ([i,j])=>{
     const M=80+i+j,t=(20*(4.2*(80+i)+c.sample)+j*(420+2260))/(4.2*M+c.sample);
     return M===[100,120,140][c.round]&&near(t,T,.5);
@@ -88,7 +97,7 @@ const independent={
    };
  },
  "atmospheric-pressure"(c,p){
-   const limit=Number(p.ask.match(/承受 ([\d.]+)/)[1]);
+   const limit=Number(readPrompt(p,/承受 ([\d.]+)/,/ふたが ([\d.]+) N/)[1]);
    const sizes=p.axes.map(k=>parseFloat(k.name));
    const cut=100*(2*(100-c.sample)/limit-1);
    const volume=a=>a.reduce((q,on,k)=>q+on*sizes[k],0);
@@ -97,7 +106,7 @@ const independent={
    return a=>volume(a)===best;
  },
  "metal-specific-heat"(c,p){
-   const heat=+p.ask.match(/要放熱 ([\d.]+)/)[1],balance=+p.ask.match(/水平 ([\d.]+)/)[1];
+   const heat=+readPrompt(p,/要放熱 ([\d.]+)/,/放熱は ([\d.]+)/)[1],balance=+readPrompt(p,/水平 ([\d.]+)/,/水平に ([\d.]+)/)[1];
    return ([i,j])=>{
       const x=4*(12+i),y=4*(12+j),area=x*y*.4/2,m=200*area/8000;
       return near(m*c.sample*50,heat,20)&&near((x+y)/3,balance,1);
@@ -158,11 +167,11 @@ const independent={
     return ([i,j])=>near(2*i/10+L,g*L,.2)&&near(.4*j+L,3*g*L,.2);
  },
  "malus-law"(c,p){
-    const red=Number(p.ask.match(/紅光通過 ([\d.]+)°/)[1]),blue=Number(p.ask.match(/藍光通過 ([\d.]+)°/)[1]);
+    const red=Number(readPrompt(p,/紅光通過 ([\d.]+)°/,/赤は ([\d.]+)°/)[1]),blue=Number(readPrompt(p,/藍光通過 ([\d.]+)°/,/青は ([\d.]+)°/)[1]);
     return ([i,j])=>Math.cos((c.sample+3*i-4*j-red)*D)**2>=.999&&Math.cos((c.sample+6*i-5*j-blue)*D)**2<=.001;
  },
  "thin-film"(c,p){
-    const [d1,d2]=p.ask.match(/亮環直徑為 ([\d.]+)、([\d.]+)/).slice(1).map(Number);
+    const [d1,d2]=readPrompt(p,/亮環直徑為 ([\d.]+)、([\d.]+)/,/明るい輪の直径を ([\d.]+)、([\d.]+)/).slice(1).map(Number);
     return ([i,j])=>{
        const radius=(i+4)/10,min=j*5e-9;
        const diameter=order=>2000*Math.sqrt(2*radius*(order*540e-9/(4*1.35)-min));

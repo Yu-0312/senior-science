@@ -7,7 +7,7 @@
  *
  * 這裡沒有拿掉任何功能，只是換成四步，一次看一步：
  *   先猜   只有一個問題
- *   動手   只留要動的那個參數，拉過一段之後才公布猜得對不對
+ *   動手   只留要動的那個參數，用自己選的條件量出一組對照
  *   看懂   結果圖、量到的規律、公式、重點
  *   練習   挑戰與題目，一次一題
  * 碼錶、單步、匯出這些收進「工具」；記錄表、課本銜接、學習單收進頁尾的「更多」。
@@ -26,6 +26,145 @@
   const button = (cls, parent, text, fn) => { const b = say("button", cls, parent, text); b.type = "button"; b.addEventListener("click", fn); return b; };
   const quote = t => "「" + t + "」";
 
+  // 依原實驗的主控制項與讀值設計。x、y 是以畫面單位表示的設定或讀值分界，
+  // still 對照零與非零，first 保留基準，per 和 over 從實測數字算 y/x 或 x/y。
+  // wide 的探究重點在另一個可見現象，讀值仍要有足夠的比較範圍。
+  const COMPARISONS={
+    "ticker-tape": ["y",0.5,"台車の質量を変え、5点目の速さが0.5 m/s未満とそれ以上になる条件を探す"],
+    "motion-sensor": ["over",1,"移動時間を固定して距離を2通り試す。平均の速さから時間を求められますか？","距離 ÷ 平均の速さ（s）"],
+    "reaction-time": ["y",10,"10 m先に線を引く。車速を変え、反応中の走行距離が10 m未満とそれ以上になる条件を探す"],
+    "incline": ["still",0,"静止状態から傾きを変え、滑らない場合と斜面を加速して下る場合を比べる"],
+    "incline-applied-force": ["per",1,"傾斜角はそのまま、質量を2通りに変え、1 kgあたりの垂直抗力を比較","質量あたりの垂直抗力（N/kg）"],
+    "table-hanger": ["still",0,"机の上の物体の質量を変え、系全体が加速する場合としない場合を探す"],
+    "rope-over-edge": ["x",0.5,"垂らす長さがロープの半分未満と半分以上のとき、瞬間の加速度はどう違いますか？"],
+    "wall-friction": ["per",1,"壁に押しつける力を変え、最大静止摩擦力が押す力の何倍か比べる","最大静止摩擦力 ÷ 押す力"],
+    "stacked-block-friction": ["y",10,"上の物体の質量を変え、静止摩擦力が10 Nに届かない場合と届く場合を探す"],
+    "two-rope-equilibrium": ["y",50,"左の糸の張力が50 N以上で警報が出るとしたら、どの荷重で鳴り、どの荷重で鳴りませんか？"],
+    "atwood": ["wide",0,"右のおもりは固定し、左を軽いおもりと重いおもりに替えて糸の張力を比べる"],
+    "newton3": ["over",1,"2台が押し合う力を変えて2回測り、左の台車の加速度の大きさから質量を求める","力 ÷ 加速度の大きさ（kg）"],
+    "torque-equilibrium": ["per",1,"腕の長さを固定して左のおもりを替える。1 kgあたりの力のモーメントは？","左のモーメント ÷ 左の質量（N·m/kg）"],
+    "force-table": ["wide",0,"2力のなす角を保って1つ目の力を変え、合力の矢印の長さと向きを比べる"],
+    "apparent-weight": ["y",500,"乗客の質量を変え、体重計の値が500 N未満とそれ以上になる場合を測る"],
+    "spring-series-parallel": ["wide",0,"2本目を固定し、1本目を軟らかいばねと硬いばねに替えて直列の合成ばね定数を測る"],
+    "rolling-motion": ["x",30,"30°未満と30°以上の斜面で、転がり落ちるときの加速度を比較"],
+    "lever-machine": ["over",1,"支点は動かさず荷重を2通りに変える。つり合わせるのに必要な力は？","荷重 ÷ 加えた力"],
+    "pulley-system": ["y",200,"引く力の目安は200 N。荷重を変え、実際に必要な力が200 N未満とそれ以上になる場合を測る"],
+    "contact-pressure": ["y",101.3,"接触面積を固定し、垂直な力を変えて圧力が約1気圧の101.3 kPaをまたぐ2点を探す"],
+    "truss-bridge": ["y",1000,"上弦材中央の力が1 kN以上で点検するとしたら、どの支間長で点検が必要になりますか？境目の両側で測る"],
+    "incline-friction-coefficient": ["wide",0,"接触面の材質はそのまま、同じ板に軽い物体と重い物体を載せて限界角を比べる"],
+    "impulse": ["per",1,"力を変えて力積を2回読む。力が働いた時間を求められますか？","力積 ÷ 力（s）"],
+    "center-of-mass": ["y",5,"右の質量を変え、重心が5 mの目盛りの左にある場合と、目盛り上か右にある場合を探す"],
+    "rocket-equation": ["per",1,"燃料の割合はそのままで噴射速度を変え、速度変化が噴射速度の何倍かを調べる","速度変化 ÷ 噴射速度"],
+    "multistage-rocket": ["y",5000,"必要な速度変化を5 km/sとする。排気速度を変え、2段の合計で届く場合と届かない場合を探す"],
+    "water-rocket": ["still",0,"噴射の推力を変え、ロケットが発射台にとどまる場合と上向きに加速し始める場合を比べる"],
+    "crumple-zone": ["y",50,"平均の緩衝力が50 kN以上でランプが点灯するとしたら、どの車両質量で点灯し、どこで消えますか？"],
+    "skateboard-push": ["per",1,"押す力はそのままで時間を変える。相手の速度が1秒あたりどれだけ変わるか比べる","相手の速度 ÷ 時間（m/s²）"],
+    "work-power": ["per",1,"速さと角度を固定し、力を2通り変える。1 Nあたりの仕事率は？","仕事率 ÷ 力（W/N）"],
+    "energy-track": ["y",2,"出発位置を変え、コース上で高さが2 m未満と2 m以上の地点を探す"],
+    "power-lab": ["over",1,"同じ時間で行う仕事の量を変える。仕事と平均の仕事率から時間を求められますか？","仕事 ÷ 平均の仕事率（s）"],
+    "friction-thermal": ["wide",0,"停止位置を同じにし、摩擦係数を変えたときの初速度と停止までの発熱量を比べる"],
+    "energy-forms": ["per",100,"入力エネルギーを変えて2回測る。有効な出力に変わる割合は何％ですか？","有効な出力の割合（%）"],
+    "simple-machine-efficiency": ["y",1000,"有効な仕事として1 kJを得たい。入力した仕事が不足する場合と足りる場合を探す"],
+    "hydroelectric-power": ["y",1000,"流量を変え、水力発電の出力が1 MW未満と1 MW以上になる条件を探す"],
+    "loop-track": ["per",1,"同じ高さから出発し、台車の質量を変えて1 kgあたりの力学的エネルギーを比べる","力学的エネルギー ÷ 質量（J/kg）"],
+    "circular": ["per",1,"同じ回転台で半径を2通り選んで速さを測り、それぞれ角速度を求める","速さ ÷ 半径（rad/s）"],
+    "centripetal": ["y",0.5,"回転数は一定にしてゴム栓の質量を変え、向心力が0.5 N未満とそれ以上になる条件を探す"],
+    "vertical-circle": ["wide",0,"最下点の速さを変えてそこでの張力を比べ、糸が途中でたるまないか観察する"],
+    "rotation-dynamics": ["over",1,"慣性モーメントを固定してトルクを変え、測った角加速度から慣性モーメントを求める","トルク ÷ 角加速度（kg·m²）"],
+    "cavendish-balance": ["y",100,"100 μrad以上のねじれ角を読み取れる装置を想定し、大きい鉛球の質量を変えて測定できる場合とできない場合を比べる"],
+    "conical-pendulum": ["y",45,"回転の速さを変え、糸と鉛直線のなす角が45°未満とそれ以上になる場合を探す"],
+    "damped-oscillation": ["per",100,"減衰の強さを固定し、初めの振幅を変える。5秒後に何％残りますか？","初めの振幅に対する割合（%）"],
+    "resonance": ["wide",0,"減衰が弱い場合と強い場合で、振幅が駆動側の何倍になるか比べる"],
+    "coupled-oscillators": ["y",0.2,"連結ばねを替え、エネルギー交換の周波数が0.2 Hz未満とそれ以上になる条件を探す"],
+    "physical-pendulum": ["y",2,"重心まわりの慣性モーメントだけを変え、1往復が2秒未満と2秒以上の場合を探す"],
+    "resonance-phase-lag": ["y",90,"駆動周波数を少しずつ変え、位相差が90°未満とそれ以上のときに1回ずつ測る"],
+    "pendulum-measure-g": ["y",2,"半周期が1秒の時計を作りたい。振り子の長さを変え、周期が2秒未満と2秒以上の場合を測る"],
+    "spring-measure-k": ["per",1,"異なるおもりをつるし、1 kgあたり何cmばねが伸びるか比べる","静止時の伸び ÷ 質量（cm/kg）"],
+    "buoyancy": ["y",100,"物体の密度を変え、一部が水面から出る場合と全体が水中にある場合で、水中に入った割合を読む"],
+    "spring-scale-buoyancy": ["y",10,"密度を変え、空気中の重さが10 N未満とそれ以上の場合を測る"],
+    "gas": ["y",101.3,"体積と温度を固定し、分子数を変えて圧力が約1気圧の101.3 kPaをまたぐ2点を探す"],
+    "heat": ["wide",0,"物体2は同じ温度のまま、物体1の初めの温度を変えて熱平衡の温度を比べる"],
+    "phase-change": ["y",60,"加熱の強さを固定して質量を変え、溶け終わるまで1分未満と1分以上の例を探す"],
+    "thermal-expansion": ["y",1,"継ぎ目のすき間は1 mm。もとの長さを変え、伸びですき間が埋まる場合と残る場合を探す"],
+    "viscosity-reynolds": ["y",2300,"管の内径はそのままで、レイノルズ数が2300未満と2300以上になる流速を探す"],
+    "continuity-hydraulic": ["y",1000,"1000 Nの荷重を持ち上げたい。ピストンの面積比を変え、力が足りる場合と不足する場合を探す"],
+    "density-lab": ["y",1,"体積を固定して質量を変え、密度が水の近似値1 g/cm³未満とそれ以上の場合を探す"],
+    "atmospheric-pressure": ["per",1,"内外の圧力は一定にして開口面積を変え、合力から内外の圧力差を見積もる","圧力差による力 ÷ 面積（kPa）"],
+    "calorimetry-mixing": ["y",40,"混合後の目標は40 °C。お湯の温度だけを変え、目標未満とそれ以上の例を探す"],
+    "u-tube-manometer": ["y",100,"圧力差を変え、両側の液面の高さの差が1 m未満と1 m以上の場合を測る"],
+    "metal-specific-heat": ["wide",0,"熱した金属は同じ条件で、水の初めの温度を変えて平衡温度を比べる"],
+    "heat-conduction": ["per",1,"銅棒の長さを固定して両端の温度差を変える。温度差1 °Cあたりの熱流率は？","熱流率 ÷ 温度差（W/°C）"],
+    "newton-cooling": ["y",30,"室温は変えずにお湯の初めの温度を変え、室温との差が30 °C未満とそれ以上になる条件を探す"],
+    "four-stroke-engine": ["x",3000,"エンジンの回転数を毎分3000回転未満とそれ以上にして、出力を比べる"],
+    "brownian-diffusion": ["wide",0,"冷水と温水で試し、粒子の拡散係数から熱運動を比べる"],
+    "superposition": ["wide",0,"波2の設定を保ち、波1の振幅を変えて合成波の振幅を比べる"],
+    "standing-wave": ["first",1,"基本振動と好きな高次の振動で、周波数と腹の数を比べる"],
+    "resonance-tube": ["first",1,"基本音と別の共鳴モードで、管に沿って波長を比べる"],
+    "sound-properties": ["x",1,"相対振幅1を基準に、それより小さい場合と1以上の場合の音のレベルを測る"],
+    "echo-ultrasound": ["y",10,"反射音が戻るまでの時間を変え、障害物までが10 m未満と10 m以上の場合を探す"],
+    "seismic-waves": ["y",1,"地面の振動数を変え、応答（相対値）が1倍未満と1倍以上になる条件を探す"],
+    "seismic-triangulation": ["y",100,"P波とS波の到着時刻の差を変え、震源距離が100 km未満とそれ以上の例を探す"],
+    "resonance-tube-sound-speed": ["x",512,"512 Hz未満と512 Hz以上の音叉を使い、最初に共鳴する長さを比べる"],
+    "sound-vacuum": ["x",50.65,"容器内の気圧が0.5気圧（50.65 kPa）未満とそれ以上のとき、空気の密度を比較"],
+    "mirror": ["wide",0,"物体の位置を固定して鏡の焦点距離を変え、光軸に沿って像の距離を比べる"],
+    "lens": ["wide",0,"ろうそくは動かさず、焦点距離の長いレンズと短いレンズで像が鮮明に映る位置を比べる"],
+    "dispersion": ["x",45,"入射角が45°未満とそれ以上のとき、緑の光が第1面で屈折する角度を追う"],
+    "critical-angle": ["y",45,"入射角を45°と仮定し、屈折率を変えて臨界角が45°未満と45°以上になる例を探す"],
+    "refraction-slab": ["per",1,"厚さの異なる平行ガラス板を使い、厚さ1 mmあたりの横ずれを比べる","横ずれ ÷ 厚さ"],
+    "optical-instruments": ["y",10,"接眼レンズを固定して対物レンズを替え、角倍率が10倍未満とそれ以上の例を探す"],
+    "thin-film": ["y",400,"膜の厚さを変え、装置が示す反射の強まる波長が400 nm未満とそれ以上の例を探す"],
+    "fizeau-light-speed": ["y",0.5,"歯数を変え、光が往復する間に歯車が回転する量が半ピッチ未満とそれ以上の例を探す"],
+    "fiber-optics": ["y",50,"光ファイバーの長さを変え、伝わる光の強さが元の半分未満とそれ以上になる例を探す"],
+    "human-eye": ["wide",0,"物体は動かさず水晶体の焦点距離を変え、像が網膜からどれだけ離れるか比べる"],
+    "lens-combination": ["wide",0,"2枚目を固定して1枚目の焦点距離を変え、組み合わせたときの合成焦点距離を比べる"],
+    "prism-spectrometer": ["x",60,"正三角形を目安に、頂角が60°未満と60°以上の場合の屈折率を読む"],
+    "lens-focal-measurement": ["y",1,"レンズは動かさず物体の距離を変え、像が実物より小さい場合と同じか大きい場合の倍率を測る"],
+    "apparent-depth": ["per",1,"水中の物体の深さを変え、見かけの深さと実際の深さの比を比べる","見かけの深さ ÷ 実際の深さ"],
+    "plane-mirror": ["wide",0,"鏡を上下させ、実際に使われる鏡の長さを比べる"],
+    "brewster-angle": ["x",45,"入射角を45°未満とそれ以上に変え、屈折角を比べる"],
+    "ohms": ["over",1,"抵抗器を替えずに電圧を2通り設定し、電流から抵抗値を求める","電圧 ÷ 電流（Ω）"],
+    "iv-measurement": ["y",0.5,"電流計の0.5 Aに赤線があると仮定し、電源電圧を変えて赤線の手前と赤線以上で測る"],
+    "closed-circuit-emf": ["over",1,"負荷はそのままで起電力を変える。電流から内部抵抗を含む全抵抗を求める","起電力 ÷ 電流（Ω）"],
+    "resistors": ["wide",0,"接続を変えずにR₁だけを取り替え、回路の合成抵抗を比べる"],
+    "capacitor": ["y",0.5,"時定数を0.5秒にしたい。抵抗を替え、時定数が0.5秒未満とそれ以上の例を探す"],
+    "circuit-sandbox": ["wide",0,"配線はそのままで電池の起電力を変え、電池を流れる電流を比べる"],
+    "kirchhoff": ["y",0.5,"電源電圧を変え、同じ枝の電流が0.5 A未満とそれ以上になる条件を探す"],
+    "meter-loading": ["y",5,"電圧計を固定して測る抵抗を替え、並列接続による測定誤差が5％未満とそれ以上になる例を探す"],
+    "electrostatic-shield": ["per",1,"外部電場を変えて殻の外面の誘導電荷の面密度を読み、電場との比を比べる","面電荷密度 ÷ 電場（pF/m）"],
+    "rl-transient": ["over",1,"インダクタンスだけを変えて時定数を2回測り、回路の抵抗を求める","インダクタンス ÷ 時定数（Ω）"],
+    "diode-rectifier": ["y",5,"整流後の目標は平均5 V。入力振幅を変え、平均出力が目標に届く場合と届かない場合を探す"],
+    "semiconductor-led": ["y",500,"バンドギャップを変え、発光波長が500 nm未満とそれ以上のときに1点ずつ測る"],
+    "electrostatic-induction": ["y",30,"帯電棒の電荷量を変え、検電器の箔の開きが30°未満とそれ以上になる条件を探す"],
+    "household-circuit": ["y",100,"機器の合計電力を変え、負荷率が定格の100％未満とそれ以上になる場合を比べる"],
+    "voltage-divider": ["y",3,"出力の目標は3 V。抵抗を替えず入力電圧を変え、目標に届かない場合と届く場合を探す"],
+    "electrolysis": ["per",1,"電流を流す時間を固定し、電流を変えて1 Aあたりの銅の析出量を比べる","銅の析出質量 ÷ 電流（mg/A）"],
+    "bode-low-pass": ["y",-3,"信号の周波数を変え、電圧利得が−3 dB未満とそれ以上になる点を測る"],
+    "wire-resistivity": ["y",5,"同じ材質の導線で長さを変え、抵抗計の値が5 Ω未満とそれ以上になる条件を探す"],
+    "resistance-vs-temperature": ["x",25,"気温が25 °C未満と25 °C以上の場合に、サーミスターの抵抗を測る"],
+    "equipotential-mapping": ["y",5,"プローブを固定し、電源電圧を変えてプローブの電位が5 V未満とそれ以上になる例を探す"],
+    "parallel-plate-capacitor": ["per",1,"極板の位置を固定し、電池の電圧を変えて蓄えた電荷量から静電容量を求める","電荷量 ÷ 電圧（nF）"],
+    "current-field": ["per",1,"方位磁針の位置を固定して電流を変え、その位置で1 Aあたりに生じる磁場を比べる","磁場 ÷ 電流（μT/A）"],
+    "lorentz": ["y",3,"磁場は固定して速さを変え、円運動の半径が3 cm未満とそれ以上になる場合を探す"],
+    "induction": ["wide",0,"同じ位置で強い磁石と弱い磁石を使い、コイル1巻きを貫く磁束を比べる"],
+    "ac-generator": ["per",1,"回転数を保って巻数を変え、1巻きあたりの誘導起電力の最大値を求める","最大値 ÷ 巻数（V/巻）"],
+    "mass-spec": ["y",1,"速度選別器の電場を変え、選ばれる速さが10⁵ m/s未満とそれ以上になる条件を探す"],
+    "ampere-force": ["y",0.5,"導線と磁場はそのままで電流を変え、磁力が0.5 N未満とそれ以上の例を探す"],
+    "motional-emf": ["per",1,"同じ導体棒を異なる速さで動かし、速さ1 m/sあたりの誘導起電力を求める","誘導起電力 ÷ 速さ（V·s/m）"],
+    "rail-rods": ["y",1.5,"磁場を変え、レール上の導体棒の誘導起電力が1.5 V未満とそれ以上の例を探す"],
+    "coil-torque": ["per",1,"コイルの向きはそのままで電流を変え、1 Aあたりの力のモーメントを求める","力のモーメント ÷ 電流（N·m/A）"],
+    "hall-effect": ["per",1,"同じ試料と磁場で電流を変え、ホール電圧と電流の比を求める","ホール電圧 ÷ 電流（mΩ）"],
+    "current-balance": ["y",0.98,"100 gのおもりの重さ約0.98 Nを基準に、電流を変えて天びんにかかる力がそれ未満とそれ以上になる条件を探す"],
+    "eddy-current": ["per",1,"磁石を異なる速さで動かし、制動力と速さの比から減衰を比べる","制動力 ÷ 速さ（N·s/m）"],
+    "electromagnet": ["per",1,"電流と鉄心の条件を固定し、巻数を変えて鉄心の端の磁場から1巻きあたりの平均を求める","鉄心端の磁場 ÷ 巻数（mT/巻）"],
+    "dc-motor": ["still",0,"電源電圧を変え、モーターが停止している場合と回転している場合の回転数を比べる"],
+    "cyclotron-frequency": ["per",1,"粒子の種類を固定して磁場を変え、1 Tあたりのサイクロトロン周波数を求める","サイクロトロン周波数 ÷ 磁場（MHz/T）"],
+    "mutual-induction": ["y",1,"1次コイルの電流の変化率を変え、2次コイルの誘導電圧の大きさが1 V未満とそれ以上になる条件を探す"],
+    "halflife": ["y",10,"半減期を変え、10秒後に残る原子核の平均が10個未満と10個以上の場合を探す"],
+    "rutherford": ["y",30,"入射条件を固定し、核電荷を変えて散乱角が30°未満とそれ以上になる例を探す"],
+    "solar-cell": ["y",100,"パネルの条件を固定し、放射照度を変えて出力が100 W未満とそれ以上になる場合を探す"],
+    "bohr-hydrogen": ["wide",0,"初めの高い準位は一定にして、遷移先を変え、放出される光子のエネルギーを比べる"]
+  };
+
   function wanted(root) {
     const view = document.getElementById("exp-view"), body = document.body.classList;
     return !!(view && view.contains(root) && view.classList.contains("is-path") && !body.contains("stage-only") && !body.contains("demo-mode"));
@@ -43,7 +182,9 @@
     const canGuess = !!(own || (rel && rel.direction !== "peak" && q(".sim-predict")));
     const steps = STEPS.filter(s => s[0] !== "guess" || canGuess);
     const guessKey = "pl-guess-" + id, WORD = { up: "大きくなる", down: "小さくなる", flat: "ほとんど変わらない" };
-    const X = () => quote(rel.slider.label), Y = () => quote(PL.quantity(rel.readout.label));
+    // 儀表上的顯示名稱可能註明「大小」。儲存仍沿用原量名，避免舊筆記斷開。
+    const caption = r => r.readout.displayLabel || r.readout.label;
+    const X = () => quote(rel.slider.label), Y = () => quote(PL.quantity(caption(rel)));
 
     /* ---------- 進度：每個實驗記住做到哪一步 ---------- */
     const store = window.PhysicsLabSafe.makeStore(() => localStorage);
@@ -63,7 +204,9 @@
     }
     const useKey = "pl-path-use-" + id, numberKey = "pl-path-number-" + id, spanKey = "pl-path-try-" + id;
     const write = (key, data) => {
-      if (!store.set(key, data)) warning.textContent = "進み具合を保存できません。再読み込みの前に、入力した答えを控えてください。";
+      const ok=store.set(key,data);
+      if (!ok) warning.textContent = "進み具合を保存できません。再読み込みの前に、入力した答えを控えてください。";
+      return ok;
     };
     let prediction = store.get(guessKey, null);
     let at = "", used = 0, lo = Infinity, hi = -Infinity, tried = done.has("try");      // tried：動手這一步夠了，可以看懂為什麼
@@ -132,7 +275,7 @@
       if (keyBox && keyBox !== next) { keyBox.classList.remove("is-key"); if (open) keyBox.classList.add("is-rest"); }
       if (next) { next.classList.add("is-key"); next.classList.remove("is-rest"); }
       keyBox = next;
-      const eye = rel ? rel.readout.label : own ? own.see : "";
+      const eye = rel ? caption(rel) : own ? own.see : "";
       all(".readout").forEach(b => { const l = b.querySelector(".readout-label"); b.classList.toggle("is-key", !!(eye && l && l.textContent === eye)); });
       if (!next || !next.classList.contains("ctrl-stepper") || next.querySelector("input")) return;
       const s = rel.slider, bar = el("input", null, next); bar.type = "range"; bar.min = s.min; bar.max = s.max; bar.step = s.step; bar.value = s.read();      // 和加減鍵使用同一個刻度，滑桿讀值才會和實際設定相同
@@ -199,20 +342,31 @@
       !otherFork()&&middle.y<Math.min(left.y,right.y)&&middle.unit===left.unit&&
       (id==="beats"?Math.abs(middle.x-9)<.21:Math.abs(middle.x-90)<=5);
     const coupled=()=>id==="bohr-hydrogen"&&rel===base;
-    let changedOther=false;
+    let changedOther=false, takingMark=false, unavailable=false, beforeTrial=null;
     const sameSettings = () => {
       if (!rel) return "";
       const n=context.sliders.indexOf(rel.slider);
       let i=0;
       return JSON.stringify((context.states||[]).map(s=>s.kind==="number" && i++===n ? null : s.get()));
     };
+    const standard=sameSettings();
+    // 自由改變其他設定後，原來的量程可能已無法跨過指定分界。保留
+    // 新條件，在同一組設定下做開放式對照，避免要求學生復原整台儀器。
+    const design=()=>rel===base&&(conditions===null||conditions===standard||coupled())?COMPARISONS[id]:null;
     const inputText = v => PL.fmt(v,rel.slider.digits)+PL.unitText(rel.slider.unit);
     const outputText = p => p.text + (/^[-−+≈~<>≤≥]?\s?\.?\d/.test(p.text) ? PL.unitText(p.unit) : "");
+    function visibleNumber(text) {
+      const parsed=text.replace(/,/g,"").replace(/−/g,"-").match(/^[≈~<>≤≥]?\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/);
+      return parsed?Number(parsed[1]):NaN;
+    }
+    function reading(p){
+      const n=visibleNumber(p.text);
+      return Number.isFinite(n)?n:p.y;
+    }
     function measure() {
       const x=Number(rel.slider.read()), {number,value,unit}=rel.readout;
       const text=String(value??"").trim();
-      const parsed=text.replace(/,/g,"").replace(/−/g,"-").match(/^[≈~<>≤≥]?\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/);
-      const y=Number.isFinite(number)?number:parsed?Number(parsed[1]):NaN;
+      const y=Number.isFinite(number)?number:visibleNumber(text);
       return Number.isFinite(x)&&Number.isFinite(y)&&text&&text!=="—"?{x,y,text,unit:unit||""}:null;
     }
     function direction() {
@@ -225,22 +379,123 @@
     }
     const onPlateau=()=>direction()==="flat" && (rel.direction==="up"||rel.direction==="down") &&
       (lo>rel.from || hi<rel.to);
+    // 每一種對照都能從自己的量測值判定。模型資料只用於出題，不取代學生的讀數。
+    function contrast(r) {
+      if(!r||r!==base)return "wide";
+      if(turning())return "valley";
+      if(design())return design()[0];
+      if(r.from<0&&r.to>0)return "sign";
+      if(r.first*r.last<0&&conditions===standard)return "balance";
+      if(r.from===0&&r.to===1&&r.slider.step===1)return "either";
+      if(r.from===0&&r.to>0&&!["heat","metal-specific-heat","brownian-diffusion","resistance-vs-temperature"].includes(id))return "zero";
+      // 平方根關係適合把設定變成四倍。倍率只用在可由零開始計數的量。
+      if(r.from>0&&r.to>=3*r.from&&Number.isFinite(r.exponent)){
+        const n=r.exponent;
+        if(Math.abs(Math.abs(n)-.5)<.001&&r.to>=6*r.from)return "four";
+        if(Math.abs(Math.abs(n)-2)<.001||Math.abs(n+1)<.001)return "twice";
+      }
+      return "wide";
+    }
+    const goal=()=>contrast(rel);
+    const across=()=>left&&right&&reading(left)*reading(right)<0;
+    const below=p=>(goal()==="x"?p.x:reading(p))<design()[1];
+    // 其他變因可以改變零點，甚至把原轉折移出可量範圍。學生實際量過
+    // 整段仍在同一側時，兩端的結果本身就是一組有效的反例。
+    function enough(){
+      if(!direction()||onPlateau())return false;
+      switch(goal()){
+        case "first":return lo===rel.from;
+        case "x":case "y":return below(left)!==below(right);
+        case "still":return (reading(left)===0)!==(reading(right)===0);
+        case "valley":return !!valley()&&used>=.6;
+        case "sign":return lo<0&&hi>0;
+        case "balance":return across()||lo<=rel.from&&hi>=rel.to;
+        case "either":return true;
+        case "zero":return lo===0&&hi>0;
+        case "per":case "over":case "twice":return lo>0&&hi>=2*lo-1e-8*rel.slider.step;
+        case "four":return lo>0&&hi>=4*lo-1e-8*rel.slider.step;
+        default:return used>=.6;
+      }
+    }
+    // 不替學生指定一組答案。舊版先猜直接點名兩個刻度，卻允許用其他數字驗證。
+    const describe=(s,r)=>s.replace("@1",quote(r.slider.label)).replace("@2",quote(PL.quantity(caption(r))));
+    function prompt(){
+      if(own)return own.q;
+      if(id==="thin-film")return "厚さの異なる膜を2枚選びます。薄い膜から厚い膜に替えると、反射が強まる波長の表示はどう変わりますか？";
+      if(id==="seismic-waves")return "地面がゆっくり揺れるときと比べ、建物の固有振動数よりずっと速く揺れると「応答（相対値）」はどう変わりますか？";
+      const text={
+        sign:"@1を負の値から正の値に変えると、@2はどう変わりますか？",
+        either:"固定端から自由端に変えると、@2はどう変わりますか？",
+        zero:"@1をゼロから大きくすると、@2はどう変わりますか？",
+        twice:"@1を元の2倍以上にすると、@2はどう変わりますか？",
+        four:"@1を元の4倍以上にすると、@2はどう変わりますか？"
+      };
+      const ask=contrast(base);
+      return describe(text[ask==="per"||ask==="over"?"twice":ask]||"他の条件はそのままで@1を大きくすると、@2はどう変わりますか？",base);
+    }
+    function instruction(){
+      if(design())return design()[2];
+      const text={
+        sign:"@1を正と負に設定し、@2を比較",
+        balance:"@1を調整し、@2が正になる点と負になる点を探す",
+        either:"固定端と自由端で@2を比較",
+        zero:"@1がゼロのときと正のときの@2を比較",
+        twice:"@1を一方が他方の2倍以上になるように設定し、@2を比較",
+        four:"@1を一方が他方の4倍以上になるように設定し、@2を比較",
+        valley:"@1を調整し、中央とその両側で@2を比較"
+      };
+      return describe(text[goal()]||"@1を調整し、離れた2点で@2を比較",rel);
+    }
+    function nextReading(){
+      if(tried)return priorPair?"前回比較済み":"比較済み";
+      if(otherFork())return "音叉を調整";
+      if(unavailable)return "別の点で測る";
+      if(!left){
+        if(turning())return "3か所で比較";
+        return goal()==="per"||goal()==="over"?"2倍以上":"まず1点";
+      }
+      if(onPlateau())return "別の点で測る";
+      switch(goal()){
+        case "first":return lo===rel.from?"別の振動へ":"基本音を測る";
+        case "x":case "y":return below(left)?"境界値以上":"境界値未満";
+        case "still":return reading(left)===0?"ゼロ以外":"ゼロを探す";
+        case "valley":return !middle||middle.x===lo||middle.x===hi?"谷を探す":"両側を離す";
+        case "sign":return lo>=0?"負の値で測る":"正の値で測る";
+        case "balance":return left.y===0&&right.y===0?"ゼロの両側":"逆の符号を探す";
+        case "either":return "反対側で測る";
+        case "zero":return lo>0?"ゼロで測る":"正の値で測る";
+        case "per":case "over":case "twice":case "four":{
+          const scale=goal()==="four"?4:2;
+          if(lo*scale<=rel.to+1e-8*rel.slider.step)return scale===4?"4倍以上":"2倍以上";
+          if(hi<rel.from*scale-1e-8*rel.slider.step)return "小さい値で測る";
+          return scale===4?"4分の1以下":"半分以下";
+        }
+        default:return used>0?"間隔を広げる":"別の点で測る";
+      }
+    }
+    // 舊檔可能包含剛進實驗的預設讀數。新檔只記下親手選定的點，
+    // lo===hi 代表已選好第一筆，重開後可以接著量。
     const pairOfReadings=()=>({
       slider:rel.slider.label,readout:rel.readout.label,from:rel.from,to:rel.to,
-      lo,hi,left,right,middle,conditions
+      lo,hi,left,right,middle,conditions,selected:true
     });
     function readPair(pair) {
       const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p.y)&&typeof p.text==="string"&&
         p.text.length>0&&p.text.length<=90&&p.unit===(rel.readout.unit||"");
-      return pair?.slider===rel.slider.label && pair.readout===rel.readout.label &&
+      // 名稱校訂前的讀數，物理量和單位均未改變。仍須通過原本的條件核對。
+      const matches=pair?.readout===rel.readout.label || rel===base&&(
+        id==="thin-film"&&pair?.readout==="強め合う波長 λ" ||
+        id==="four-stroke-engine"&&pair?.readout==="出力 P = W × (rpm/2) / 60");
+      return pair?.slider===rel.slider.label && matches &&
         pair.from===rel.from && pair.to===rel.to && pair.lo>=rel.slider.min && pair.hi<=rel.slider.max &&
-        pair.lo<pair.hi && valid(pair.left) && valid(pair.right) && pair.left.x===pair.lo &&
+        (pair.lo<pair.hi || (pair.lo===pair.hi && pair.selected===true)) &&
+        valid(pair.left) && valid(pair.right) && pair.left.x===pair.lo &&
         pair.right.x===pair.hi && pair.conditions===sameSettings() &&
         (!pair.middle || (valid(pair.middle) && pair.middle.x>=pair.lo && pair.middle.x<=pair.hi));
     }
     const observedRange = () => left&&right ? {
       from:outputText(left), to:outputText(right),
-      standard:direction()===rel.direction
+      standard:conditions===standard&&direction()===rel.direction
     } : null;
     function evidence(parent) {
       const sheet=el("div","path-pair",parent);
@@ -252,7 +507,12 @@
       }
       return sheet;
     }
-    const law = () => (PL.tour && PL.tour.lawOf && rel ? PL.tour.lawOf(rel,tried&&direction()?observedRange():null) : "");
+    const law = () => {
+      if(id==="thin-film")return "1枚の膜で複数の波長の反射が強まります。モデルは360〜780 nmで反射が強まる波長のうち、550 nmに最も近いものを表示します。範囲内になければ最も長いものを示します。膜が厚くなると表示値が必ず大きくなるわけではありません。";
+      if(id==="seismic-waves")return "共振に近づくと建物の揺れが大きくなることがあります。地面の振動数が建物の固有振動数の√2倍を超えて初めて、応答（相対値）は1倍未満になります。";
+      const model=rel?.readout.displayLabel?{...rel,readout:{...rel.readout,label:caption(rel)}}:rel;
+      return PL.tour && PL.tour.lawOf && model ? PL.tour.lawOf(model,tried&&direction()?observedRange():null) : "";
+    };
     const choices = own ? own.a.map((t, i) => ["a" + i, t]) : Object.keys(WORD).map(k => [k, WORD[k]]);
     const guessed = () => choices.some(c => c[0] === prediction) ? prediction : null;
     function verdict() {
@@ -270,25 +530,42 @@
       const box=el("div","path-verdict"+(!g||ok?" is-ok":""),card);
       const heading=priorPair?"前回の測定値":!g?"今回の測定値":ok?"予想どおり":"予想とちがいました";
       say("strong",null,box,heading);
-      say("span","path-result",box,rel.slider.label+" → "+rel.readout.label);
+      say("span","path-result",box,rel.slider.label+" → "+caption(rel));
       evidence(box);
       if (rel.direction==="peak") say("span",null,box,law());
       else if (change==="flat" && rel.direction!=="flat")
         say("span",null,box,"2回の測定値は同じ。ほかの条件を変えると、どこで変化が現れるだろう。");
-      else say("span",null,box,(g?"あなたの予想は「"+WORD[g]+"。":"")+"2回の測定を比べると、"+Y()+WORD[change]+"。");
+      else {
+        const guess=g&&!ok?"予想は「@1」でした。".replace("@1",WORD[g]):"";
+        const observed="測った2点のうち、@1が大きい方では、@2は@3。"
+          .replace("@1",X()).replace("@2",Y()).replace("@3",WORD[change]);
+        say("span",null,box,guess+observed);
+      }
+      if((goal()==="twice"||goal()==="four")&&lo>0&&reading(left)>0&&reading(right)>0){
+        const factor=n=>" × "+Number(n.toPrecision(3));
+        say("span","path-scale",box,rel.slider.label+factor(hi/lo)+" · "+PL.quantity(caption(rel))+factor(reading(right)/reading(left)));
+      }
+      if(goal()==="per"||goal()==="over"){
+        const [,factor,,caption]=design();
+        const derive=p=>factor*(goal()==="per"?reading(p)/p.x:p.x/reading(p));
+        const a=derive(left),b=derive(right);
+        if(Number.isFinite(a)&&Number.isFinite(b))
+          say("span","path-scale",box,caption+" ≈ "+Number(a.toPrecision(3))+" → "+Number(b.toPrecision(3)));
+      }
       return box;
     }
 
     /* 手機上剛長出來的答案和按鈕常在畫面外面：row 是按鈕那一列，out 是它上面的答案 */
     const bring = (row, out) => {
-      const r = row.getBoundingClientRect(), lack = Math.max(r.bottom - innerHeight, out ? out.getBoundingClientRect().bottom - r.top : 0);
+      const r=(out&&row.querySelector(".path-go")||row).getBoundingClientRect();
+      const lack=Math.max(r.bottom-innerHeight,out?out.getBoundingClientRect().bottom-r.top:0);
       if (lack > 0) scrollBy({ top: lack + 10, behavior: glide });
     };
 
     const again = () => { if (rel && rel !== base) para(context.modes.say() + "です。関係を測り直しました。", "path-text path-mode"); };
     const CARD = {
       guess() {
-        head(own ? own.q : q(".sim-predict-question").textContent);
+        head(prompt());
         const list = el("div", "path-choices", card), row = acts(); let picked = guessed();
         const paint = () => {
           list.querySelectorAll("button").forEach(b => { const on = b.dataset.key === picked; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
@@ -310,13 +587,15 @@
       try() {
         const go1 = goBtn ? goBtn.textContent.trim() : transport && !transport.hidden && !transport.querySelector(".sim-transport-play").hidden ? "再生" : "";
         if (rel) {
-          const task=head("変える量 " + X());
-          say("span","path-interval",task,"、" + PL.fmt(rel.from, rel.slider.digits) + " から " + PL.fmt(rel.to, rel.slider.digits) + PL.unitText(rel.slider.unit));
-          say("span",null,task,"、見る量 " + Y()); again();
+          let taskPlan=instruction();
+          const task=head(taskPlan);
+          again();
           const live=el("div","path-now",card);
-          const liveLabel=say("span",null,live,PL.quantity(rel.readout.label));
+          const liveLabel=say("span",null,live,PL.quantity(caption(rel)));
           const liveValue=el("b",null,live);
-          liveLabel.title=PL.quantity(rel.readout.label);
+          const cue=el("span","path-cue",live);
+          cue.setAttribute("aria-hidden","true"); // 矮螢幕補在控制項旁，進度條已經朗讀
+          liveLabel.title=PL.quantity(caption(rel));
           const observe=()=>{
             if(!rel||at!=="try"||PL.probing)return;
             const v=measure();
@@ -328,23 +607,26 @@
             observeMeter=new MutationObserver(observe);
             observeMeter.observe(target,{childList:true,subtree:true,characterData:true});
           }
-          // 手指不容易停在指定刻度時，也能直接點兩端做比較，讀數仍由原來的實驗台更新。
+          // 不方便拖曳時可直接選刻度。按下當前刻度也是明確選點，單純載入則不記。
           const range = el("div", "path-range", card), s = rel.slider;
           const end = value => {
             const title = PL.fmt(value, s.digits) + PL.unitText(s.unit);
             const b = button("path-end", range, title, () => {
-              if (s.el.classList.contains("stepper-box")) s.write(value);
-              else {
-                s.el.value = String(value);
-                s.el.dispatchEvent(new Event("input", { bubbles: true }));
-              }
-              s.el.dispatchEvent(new Event("change", { bubbles: true }));
+              takingMark=true;
+              try{
+                if (s.el.classList.contains("stepper-box")) s.write(value);
+                else {
+                  s.el.value = String(value);
+                  s.el.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                s.el.dispatchEvent(new Event("change", { bubbles: true }));
+              }finally{takingMark=false;}
             });
             b.setAttribute("aria-label", s.label + " " + title);
             return b;
           };
           const low = end(rel.from), meter = el("div", "path-meter", range);
-          const label = say("span", null, meter, "両端を押して比較"), i = el("i", null, meter);
+          const label = el("span", null, meter), i = el("i", null, meter);
           const high = end(rel.to);
           let inner;
           if(turning()){
@@ -354,13 +636,17 @@
           }
           meter.setAttribute("role", "progressbar"); meter.setAttribute("aria-label", "比較の進み具合");
           const show = () => {
-            const pct = tried ? 100 : Math.min(99, Math.floor(used / 0.6 * 100));
+            const current=instruction();
+            if(taskPlan!==current){
+              taskPlan=current;
+              task.textContent=current; PL.subscripts?.(task);
+            }
+            const pct = tried ? 100 : !left ? 0 : turning() ? (lo===hi?33:67) : 50;
             meter.setAttribute("aria-valuenow", String(pct));
             i.style.width = pct + "%";
             observe();
-            label.textContent = tried ? (priorPair?"前回比較済み":"比較済み") :
-              turning()?"3か所で比較": !pct ? "両端を押して比較" :
-              onPlateau()?"反対の端も測る":(lo-rel.from>rel.to-hi?"もっと左で測る":"もっと右で測る");
+            label.textContent = nextReading();
+            cue.textContent=left&&!tried?"測定済み"+" "+inputText(lo)+(lo!==hi?" ～ "+inputText(hi):"")+" · "+label.textContent:"";
             meter.setAttribute("aria-valuetext",label.textContent);
             if(inner)inner.setAttribute("aria-pressed",String(Number(s.read())===(id==="beats"?9:90)));
             low.setAttribute("aria-pressed", String(Number(s.read()) === rel.from));
@@ -379,8 +665,14 @@
         const out = el("div", "path-out", card), row = acts(); out.setAttribute("role", "status");
         CARD.try.update = () => {
           out.innerHTML = "";
-          if (tried) { const v = verdict(); if (v) out.appendChild(v); else if (law()) say("p", "path-verdict is-ok", out, "モデルの予測"+" · "+law()); }
-          else if(otherFork()){
+          if (tried) { const v = verdict(); if (v) out.appendChild(v); else if (law()) say("p", "path-verdict is-ok", out, "モデルの予測"+" · "+law()); return; }
+          if(!rel)return;
+          if(left){
+            const prior=el("p","path-reference",out);
+            say("span",null,prior,"測定済み");
+            for(const p of lo===hi?[left]:[left,right])say("b",null,prior,inputText(p.x)+" → "+outputText(p));
+          }
+          if(otherFork()){
             say("p","path-flat",out,"最初の予想を確かめるには、2本目の音さを9 Hzに戻そう。");
             button("path-link",out,"9 Hz に戻す",()=>{
               const slider=context.sliders[1];
@@ -389,10 +681,13 @@
               card.querySelector(".path-end")?.focus();
             });
           }
-          else if(changedOther) say("p","path-flat",out,coupled()?
+          else if(unavailable)say("p","path-flat",out,"比較できる範囲外です。測定範囲は "+inputText(rel.from)+" ～ "+inputText(rel.to)+"。");
+          else if(changedOther) say("p","path-flat",out,coupled()&&left?
             "上のエネルギー準位も変わった。今の準位に固定して、反対側をもう一度測ろう。":"ほかの条件が変わった。今の設定のまま、もう一度比較しよう。");
           else if(turning()&&used>=.6&&!valley())say("p","path-flat",out,"両端の間で何が起きた？ 途中の値も測ろう。");
           else if(onPlateau()) say("p","path-flat",out,"2回の測定値が同じなので、まだ傾向が分からない。");
+          else if(goal()==="balance"&&used>0)say("p","path-flat",out,"ゼロを挟んで逆側の値を探します。見つからなければ両端で測ります。");
+          else if(left)say("span","sr-only",out,nextReading());
         };
         const paint = () => {
           row.innerHTML = ""; root.classList.toggle("is-tried", tried);
@@ -563,9 +858,9 @@
       const top = document.querySelector(".topbar"), style = visual && getComputedStyle(visual);
       const header = top ? top.getBoundingClientRect().bottom : 0;
       // In the single-column trial the task sits above the instrument.
-      if (at==="try" && getComputedStyle(side).display==="contents") {
+      if ((at==="try" || at==="guess") && getComputedStyle(side).display==="contents") {
         const gap=bar.getBoundingClientRect().top-header;
-        if(Math.abs(gap)>7)scrollBy({top:gap-6,behavior:glide});
+        if(Math.abs(gap)>7&&(scrollY>0||gap<0))scrollBy({top:gap-6,behavior:glide});
         return;
       }
       const beside = visual && visual.getBoundingClientRect().right <= side.getBoundingClientRect().left;
@@ -690,6 +985,7 @@
       if (guided) return exitExplore(step);
       if (at === "use" && step !== "use") home();
       if (step === "use" && context.modes && context.modes.away()) context.modes.home();      // 題目都是照一打開的選項量的
+      if(step==="try")beforeTrial?.();
       at = step; root.dataset.step = step; root.classList.remove("is-reading"); card.innerHTML = ""; CARD[step]();
       root.classList.toggle("direct-try",step==="try"&&!!(rel||own));
       if (step !== "use") { root.classList.remove("is-adjusting"); challenge?._labUpdate?.(); }
@@ -759,8 +1055,14 @@
 
     // The exploration path mounts its own controls and returns early.
     // Observe the visual panel in both paths, including a later 3D mount.
-    const benchSize = window.ResizeObserver && visual && new ResizeObserver(measureBench);
+    let benchFrame=0;
+    const benchSize = window.ResizeObserver && visual && new ResizeObserver(()=>{
+      // A layout switch can also change the observed panel's height.
+      // Finish the resize cycle first, especially in mobile WebKit.
+      if(!benchFrame)benchFrame=requestAnimationFrame(()=>{benchFrame=0;measureBench();});
+    });
     benchSize?.observe(visual);
+    context.dispose?.(()=>cancelAnimationFrame(benchFrame));
     let timer = 0;
     if (exploring) {
       const spec = PL.teacherPresets && PL.teacherMoments?.plan(context);
@@ -785,17 +1087,23 @@
       warning.textContent = "探究教材が未読込みです。自由に操作したあと、ページを再読込みしてください。";
     }
 
-    /* 拉過六成的範圍就算看過，這時才公布答案 */
+    /* 滑過的數字只供預覽。親手選的兩筆須同條件、可比較，才公布答案。 */
     if (rel) {
-      // 只記住主選項已比較過的區間；重新整理或收到參數連結時，不擅自改動實驗台。
-      const span=store.object(spanKey), completed=store.object(pairKey);
-      let shown=false;
+      let shown=false,drag=null,resetting=false,last=Number(rel.slider.read());
+      // 換條件時只清目前這一組草稿。另一分頁的量測、已完成的對照都要保留。
+      let draft=null;
+      const dropDraft=()=>{
+        if(draft!==null&&draft===store.raw(spanKey))store.remove(spanKey);
+        draft=null;
+      };
       // An edited secondary variable starts a new comparison. A fresh link
       // is a starting value and cannot add an observation to a saved range.
-      const mine=e=>rel&&!PL.probing&&!context.applyingLink&&(keyBox||rel.slider.el).contains(e.target);
+      const active=()=>rel&&at==="try"&&!PL.probing&&!context.applyingLink&&!context.tourInput&&
+        !root.classList.contains("is-touring")&&!root.classList.contains("is-exam")&&!resetting;
+      const mine=e=>rel&&(keyBox||rel.slider.el).contains(e.target);
       const resetInterval=()=>{
         left=right=middle=null;
-        changedOther=false;
+        changedOther=unavailable=false;
         lo=Infinity; hi=-Infinity;
         used=0; tried=shown=priorPair=localChange=false;
         conditions=sameSettings();
@@ -803,6 +1111,17 @@
       const spanWidth=()=>Math.max(0,(hi-lo)/(rel.to-rel.from||1));
       const recordPoint=p=>{
         if(!p)return false;
+        // 讀數不一定單調。例如薄膜會換到另一階的增強波長。
+        // 若相隔最遠的兩次都在界線同側，仍要能用中間的反例完成對照。
+        if(left&&goal()==="y"){
+          const candidates=[left,right].filter(q=>below(q)!==below(p));
+          if(candidates.length){
+            const other=candidates.sort((a,b)=>Math.abs(b.x-p.x)-Math.abs(a.x-p.x))[0];
+            [left,right]=p.x<other.x?[p,other]:[other,p];
+            lo=left.x; hi=right.x; used=spanWidth();
+            return true;
+          }
+        }
         let better=false;
         if(turning()&&(!middle||p.y<middle.y)){middle=p;better=true;}
         if(p.x<=lo){lo=p.x;left=p;}
@@ -812,11 +1131,12 @@
         return true;
       };
       const savePair=()=>{
-        if(rel!==base || !localChange || !(used>0) || !left || !right)return;
+        if(rel!==base || !localChange || !left || !right)return;
         if(tried){
-          write(pairKey,pairOfReadings());
-          store.remove(spanKey);
-        }else write(spanKey,pairOfReadings());
+          if(write(pairKey,pairOfReadings()))dropDraft();
+        }else if(done.has("try")||!store.object("pl-path")[id]?.d?.includes("try")){
+          if(write(spanKey,pairOfReadings()))draft=store.raw(spanKey);
+        }
       };
       // The paused transport normally repaints on the next animation
       // frame. Flush this input now, before another input can overwrite it.
@@ -824,36 +1144,37 @@
         if(context.loops.length)context.loops.forEach(l=>l.render());
         else api?.rerender?.();
       };
-      const initialReading=()=>{
+      const seen=(mark=false)=>{
+        if(!active()||(!mark&&last===Number(rel.slider.read())))return;
+        const old=tried;
         refresh();
+        last=Number(rel.slider.read());
         const p=measure();
-        // Never pre-fill a turning point or a default outside the guided
-        // interval. The two comparison keys must describe their own samples.
-        if(!turning() && p && p.x>=rel.from && p.x<=rel.to)recordPoint(p);
-      };
-      const seen=()=>{
-        if(!rel||at!=="try"||context.applyingLink||context.tourInput||PL.probing)return;
-        const old=tried, flat=onPlateau();
-        refresh();
+        unavailable=!p || p.x<rel.from || p.x>rel.to;
+        if(unavailable){
+          CARD.try.update(); CARD.try.show?.();
+          return;
+        }
         const changed=conditions!==sameSettings();
         if(priorPair || changed){
+          if(changed)dropDraft();
           resetInterval();
           changedOther=changed;
-          if(rel===base){store.remove(spanKey);store.remove(pairKey);}
         }
         localChange=true;
-        const entered=recordPoint(measure());
-        if(!tried && used>=.6 && direction() && !onPlateau() && (!turning()||valley())){
+        recordPoint(p);
+        if(used>0)changedOther=false;
+        if(!tried && enough()){
           tried=true;
-          if(rel===base){done.add("try");keep();savePair();}
+          if(rel===base){done.add("try");keep();}
         }
+        savePair();
         if(old!==tried)CARD.try.paint();
-        else if((tried&&entered)||flat!==onPlateau()||changed||turning())CARD.try.update();
+        else CARD.try.update();
         CARD.try.show?.();
       };
       const reveal=()=>{
-        if(at!=="try"||!rel)return;
-        savePair();
+        if(!active()||drag)return;
         const row=card.querySelector(".path-acts"),out=card.querySelector(".path-out");
         if(!tried||shown||!row||!out)return;
         shown=true; bring(row,out);
@@ -861,13 +1182,19 @@
       function acceptStart(){
         if(!rel)return;
         const was=tried;
+        drag=null;
+        last=Number(rel.slider.read());
         resetInterval();
-        const saved=rel===base && (readPair(span)?span:done.has("try")&&readPair(completed)?completed:null);
+        const span=store.object(spanKey),completed=store.object(pairKey);
+        const saved=rel===base && (span.selected===true&&readPair(span)?span:done.has("try")&&readPair(completed)?completed:null);
+        draft=saved===span?store.raw(spanKey):null;
         if(saved){
           left=saved.left;right=saved.right;middle=saved.middle;lo=left.x;hi=right.x;
           used=spanWidth();
-          shown=tried=priorPair=saved===completed&&used>=.6&&!onPlateau()&&(!turning()||valley());
-        }else initialReading();
+          const prior=saved.selected===true?enough():used>=.6&&!onPlateau()&&(!turning()||valley());
+          shown=tried=priorPair=saved===completed&&!!prior;
+          if(saved===completed&&!prior)resetInterval();
+        }
         if(at==="try"){
           if(was!==tried)CARD.try.paint?.();
           else CARD.try.update?.();
@@ -875,19 +1202,75 @@
         }
       }
       context.onLinkedSettings=acceptStart;
+      beforeTrial=()=>{
+        drag=null;
+        if(!rel)return;
+        last=Number(rel.slider.read());
+        if(conditions!==sameSettings()){dropDraft();resetInterval();changedOther=true;}
+      };
       acceptStart();
       const checkOther=()=>{
-        if(!rel||at!=="try"||context.applyingLink||context.tourInput||PL.probing||sameSettings()===conditions)return;
+        if(!active()||sameSettings()===conditions)return;
+        last=Number(rel.slider.read());
+        dropDraft();
         resetInterval();
         changedOther=true;
-        if(rel===base){store.remove(spanKey);store.remove(pairKey);}
-        initialReading();
         CARD.try.paint();
         CARD.try.show?.();
       };
-      side.addEventListener("input",e=>{if(mine(e))seen();else checkOther();});
-      side.addEventListener("change",e=>{if(mine(e))reveal();else checkOther();});
-      side.addEventListener("click",e=>{if(mine(e)&&e.target.closest(".stepper-btn"))reveal();});
+      // 2D 拖曳只發 input，立體微調在確認時發 input，原生滑桿則在放手後
+      // 另發 change。把同一手勢合成一次選點，捲頁或取消時不留下中途讀數。
+      root.addEventListener("pointerdown",e=>{
+        if(active()&&(mine(e)||visual?.contains(e.target)))drag={id:e.pointerId,start:Number(rel.slider.read()),moved:false};
+      },true);
+      root.addEventListener("keydown",e=>{
+        if(!active()||e.repeat||!/^((Arrow|Page)(Left|Right|Up|Down)|Home|End)$/.test(e.key))return;
+        if(mine(e)||e.target.closest(".sim-handle"))drag={id:e.key,start:Number(rel.slider.read()),moved:false};
+      },true);
+      const release=(e,cancel)=>{
+        if(!drag||drag.id!==(e.key||e.pointerId))return;
+        const d=drag;drag=null;
+        if(!active())return;
+        if(cancel||!d.moved||d.start===Number(rel.slider.read())){
+          if(d.other)checkOther();
+          if(d.moved){last=Number(rel.slider.read());CARD.try.show?.();}
+          return;
+        }
+        seen();reveal();
+      };
+      for(const type of ["pointerup","pointercancel","keyup"]){
+        const finish=e=>release(e,type==="pointercancel");
+        root.addEventListener(type,finish);
+        addEventListener(type,finish);
+        context.dispose?.(()=>removeEventListener(type,finish));
+      }
+      const blur=()=>{drag=null;if(rel)last=Number(rel.slider.read());};
+      addEventListener("blur",blur);
+      context.dispose?.(()=>removeEventListener("blur",blur));
+      side.addEventListener("input",e=>{
+        if(!active())return;
+        if(!mine(e)){
+          // 同一把手可能同時改兩個量，例如磁鐵方位與距離。
+          // 等放手再核對條件，取消時器材會把兩個量都還原。
+          if(drag)drag.other=true;
+          else checkOther();
+          return;
+        }
+        if(drag){drag.moved=true;CARD.try.show?.();return;}
+        if(!takingMark)seen();
+      });
+      side.addEventListener("change",e=>{
+        if(!active()||drag)return;
+        if(mine(e)){seen(takingMark);reveal();}else checkOther();
+      });
+      const supplied=e=>e.target.closest(".sim-transport-reset,.sim-preset");
+      side.addEventListener("click",e=>{if(supplied(e))resetting=true;},true);
+      side.addEventListener("click",e=>{
+        if(supplied(e)){
+          resetting=false;
+          if(active()){last=Number(rel.slider.read());checkOther();CARD.try.show?.();}
+        }else if(mine(e)&&e.target.closest(".stepper-btn"))reveal();
+      });
       /* 換了會改變規律的選項：要動的參數、要看的讀數、量到的規律整組換過，重新拉一次 */
       root.addEventListener("pl-rule", () => {
         const now = context.insight, off = context.modes.away();
@@ -924,6 +1307,10 @@
     function measureBench() {
       if (!visual) return;
       const h = visual.offsetHeight;
+      // 操作項需要留出頁首、題幹、圖面和可觸控的滑桿。高圖也可能在
+      // 直向手機用盡空間，此時先放操作項，保留儀器原來的刻度大小。
+      if(!meters?.classList.contains("all-readings")&&!visual.querySelector(".show-views"))
+        root.classList.toggle("path-control-first",innerHeight<=735||innerHeight-h<375||!!own&&innerHeight<900);
       const paired = guided && getComputedStyle(stage).display === "contents";
       const header = document.querySelector(".topbar")?.offsetHeight || 0;
       root.classList.toggle("no-stick", paired ? h + header + 24 > innerHeight :

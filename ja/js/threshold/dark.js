@@ -32,6 +32,7 @@
   function render(c){
     const {P,O,s,mode,ui,el,btn,row,pill,tell,stat,dial,show,title,go,run,commit,paint,reply,
       pane,below,stamp,prompt,controls,extra,report}=c;
+    const ask=c.ask;
     const bar=(p=controls)=>row(p,"th-wrap");
     const main=(parent,text,id,fn)=>btn(parent,text,fn,"th-main",id);
     function reading(frame,options={}) {
@@ -47,6 +48,254 @@
           const t=P.tube(state,name,progress);
           return {name,signal:t.measured,metal:t.metal,electron:O.travel(t.flight)};
         })};
+    }
+    const markText=x=>x===null?"未選択":x===0?"出発点のまま":x+"%";
+    function limitText({lower,upper}) {
+      if(upper===0)return markText(0);
+      return lower===null?"0% ≤ x ≤ "+upper+"%":lower+"% < x ≤ "+upper+"%";
+    }
+    function sketchMap() {
+      const draft=s.canSketch;
+      const values=s.sketch?.slice()||[null,null];
+      const tool=c.overlay(draft?"管の中を予想する":"どこまで進んだと考えられる？");
+      tool.classList.add("th-turnmap");
+      const explainMap=tell(tool,draft?
+        "両方の電流計がゼロです。光点を動かして、最初の青い光で電子がどこまで進んだか予想してください。動いていないと思ったら「出発点」を選びます。":
+        s.sketch?"金色の印が最初の予想です。光点を動かして別の位置も試せます。緑の範囲を押すと、その根拠となる 1× の青色光での測定値がわかります。":
+        "最初の予想は未記入です。光点を動かして試せます。緑の範囲を押すと、1× の青色光での測定記録を確認できます。");
+      const label=row(tool,"th-split th-sketch-head");
+      el("b",label,"","460 nm · 1× · 0.80 V");
+      const scene=el("div",tool,"th-sketch-plate");
+      // The model is read-only. Opening or closing an interval neither
+      // fires a pulse nor revises the first prediction.
+      function ruler(item,name,button) {
+        const {lower,upper,start,span,readings}=P.positionRuler(s,name);
+        const detail=el("div",item,"th-position-detail");
+        detail.id="th-position-"+name;
+        detail.hidden=true;
+        button.setAttribute("aria-expanded","false");
+        button.setAttribute("aria-controls",detail.id);
+        const header=row(detail,"th-split");
+        el("span",header,"",name+" · "+"最初の照射での位置");
+        el("span",header,"",span===100?"全体":100/span+"× "+"拡大");
+        const scale=el("div",detail,"th-position-scale");
+        scale.setAttribute("aria-hidden","true");
+        const at=v=>100*(v-start)/span+"%";
+        const bounds=el("div",scale,"th-position-band");
+        bounds.style.left=at(lower??0);
+        bounds.style.right=100-100*(upper-start)/span+"%";
+        bounds.classList.toggle("open",lower!==null);
+        const marker=el("span",scale,"th-position-guess");
+        for(let i=0;i<=10;i++){
+          const tick=el("span",scale,"th-position-tick");
+          tick.style.left=i*10+"%";
+          if(i%5===0)tick.textContent=(start+span*i/10)+"%";
+        }
+        for(const test of readings){
+          const entry=row(detail,"th-measure-limit");
+          el("span",entry,"","#"+test.number);
+          el("span",entry,"",P.volts(test.ticks));
+          el("span",entry,"",signal(test.signal));
+          el("span",entry,"","x "+(test.signal?"> ":"≤ ")+test.bound+"%");
+        }
+        el("p",detail,"",upper===0?"0 V でも表示はゼロです。測定結果に合うのは、元の電極の位置だけです。":
+          lower===null?"元の電極の位置も候補です。塗りつぶした点は範囲に含みます。":"信号があれば白抜きの点を超えた位置です。表示がゼロなら塗りつぶした点も含みます。");
+        return v=>{
+          marker.hidden=v===null||v<start||v>start+span;
+          if(!marker.hidden)marker.style.left=at(v);
+        };
+      }
+      const plots=["A","B"].map((name,i)=>{
+        const item=el("div",scene,"th-track");
+        const legend=row(item,"th-wrap");
+        el("b",legend,"",name);
+        const value=el("strong",legend);
+        const range=draft?null:btn(legend,"",()=>{
+          const detail=item.querySelector(".th-position-detail");
+          detail.hidden=!detail.hidden;
+          range.setAttribute("aria-expanded",String(!detail.hidden));
+        },"th-allowance","ruler-"+name);
+        const left=btn(legend,"出発点",()=>place(0),"","plate-"+name);
+        left.setAttribute("aria-label",name+" · "+"出発点のまま");
+        const slot=el("div",item,"th-guess-rail");
+        const bore=el("div",slot,"th-bore");
+        bore.setAttribute("aria-hidden","true");
+        const band=el("span",bore,"th-maybe");
+        band.hidden=draft;
+        const focus=el("span",bore,"th-reach");
+        const pin=el("span",bore,"th-prior");
+        pin.hidden=draft||!s.sketch;
+        if(s.sketch)pin.style.left=s.sketch[i]+"%";
+        const knob=el("input",slot);
+        Object.assign(knob,{type:"range",min:0,max:100,step:1,value:values[i]??0});
+        knob.setAttribute("aria-label",name+" · "+"電子の到達位置");
+        knob.dataset.th="turn-"+name;
+        const proof=el("div",item,"th-check-point");
+        const indicate=draft?null:ruler(item,name,range);
+        function place(v){
+          values[i]=v;knob.value=v;
+          redraw();
+        }
+        knob.oninput=()=>place(knob.valueAsNumber);
+        knob.onchange=knob.oninput;
+        knob.onkeydown=e=>{
+          if(e.key==="Home"||e.key==="Enter"||e.key===" "){
+            e.preventDefault();place(e.key==="Home"?0:knob.valueAsNumber);
+          }
+        };
+        return result=>{
+          const v=values[i];
+          value.textContent=(draft||v===null?"":"予想"+" ")+markText(v);
+          left.setAttribute("aria-pressed",String(v===0));
+          knob.setAttribute("aria-valuetext",markText(v));
+          slot.classList.toggle("unset",v===null);
+          focus.style.width=(v??0)+"%";
+          band.style.left=(result.lower??0)+"%";
+          band.style.right=(100-result.upper)+"%";
+          band.classList.toggle("open",result.lower!==null);
+          if(!draft){
+            range.textContent=limitText(result);
+            range.setAttribute("aria-label",name+" · "+"測定結果からわかる範囲を開く"+" · "+limitText(result));
+            indicate(v);
+          }
+          proof.hidden=draft||v===null;
+          proof.classList.toggle("contradicted",result.conflict!==null);
+          proof.replaceChildren();
+          if(s.sketch)el("span",proof,"","最初の予想"+" "+markText(s.sketch[i]));
+          el("span",proof,"",result.conflict===null?"測定と一致":"第 "+(result.conflict+1)+" 回の測定と不一致");
+        };
+      });
+      const scale=row(scene,"th-split");
+      el("span",scale,"","0%");el("span",scale,"","50%");el("span",scale,"","100%");
+      const planner=el("div",tool,"th-sketch-plate th-plan-plate");
+      planner.hidden=true;
+      const heading=tool.querySelector("h2");
+      const intro=explainMap.textContent,firstTitle=heading.textContent;
+      let held=null,help=false;
+      const toggle=btn(label,"電圧を選ぶ",()=>{
+        const opening=planner.hidden;
+        planner.hidden=!opening;scene.hidden=opening;
+        heading.textContent=opening?"どの電圧なら区別できる？":firstTitle;
+        toggle.textContent=opening?"位置の図に戻る":"電圧を選ぶ";
+        toggle.setAttribute("aria-expanded",String(opening));
+        explainMap.textContent=opening?
+          "電圧を変えて、候補の位置を二つのグループに分けましょう。信号が出たときと出なかったとき、それぞれどの候補を除けますか？":intro;
+        redraw();
+      },"th-plan-toggle","plan-turns");
+      toggle.setAttribute("aria-expanded","false");
+      const groups=["A","B"].map(name=>{
+        const part=el("div",planner,"th-split-row");
+        const legend=el("div",part,"th-split-key");
+        const badge=el("b",legend,"",name);
+        badge.setAttribute("aria-label",name);
+        const dark=el("span",legend);
+        const lit=el("span",legend);
+        const line=el("div",part,"th-split-line");
+        line.setAttribute("aria-hidden","true");
+        const darkPart=el("i",line);
+        const lightPart=el("i",line);
+        return ({off,on})=>{
+          dark.textContent="ゼロ"+" "+off+" "+"か所";
+          lit.textContent="信号あり"+" "+on+" "+"か所";
+          darkPart.style.flexGrow=off;
+          lightPart.style.flexGrow=on;
+        };
+      });
+      const compare=el("div",planner,"th-plan-verdict");
+      compare.setAttribute("role","status");
+      compare.setAttribute("aria-atomic","true");
+      const conclusion=el("strong",compare);
+      const delta=el("span",compare);
+      const choices=el("div",planner,"th-plan-btns");
+      const lock=btn(choices,"",()=>{
+        held=held===null?ticks:null;
+        help=false;redraw();
+      },"","hold-test");
+      const hint=btn(choices,"ヒント",()=>{help=!help;redraw();},"","guide-test");
+      function plan(){
+        const result=P.planVoltage(s,...values,ticks,held);
+        groups.forEach((render,i)=>render(result.rows[i]));
+        conclusion.textContent=result.resolved?"今の電圧目盛りではこれ以上絞れません":
+          result.measured?"この電圧は測定済みです":result.optimal?"最も多くの図の組を区別できる電圧です":
+          result.useful?"異なる予想を見分けられる電圧です":"どの予想でも同じ結果になります";
+        conclusion.classList.toggle("level",result.optimal);
+        lock.textContent=held===null?"この電圧を固定":"固定を解除"+" "+P.volts(held);
+        lock.setAttribute("aria-pressed",String(held!==null));
+        lock.hidden=result.resolved;
+        hint.hidden=!result.direction;
+        hint.setAttribute("aria-pressed",String(help));
+        const change=result.compared;
+        delta.textContent=result.resolved?(result.rows.some(r=>r.lo<r.hi)?
+          "どの電圧でも同じ結果になる位置が複数残っています。":"両方とも目盛りは一つに絞れました。実際の位置は目盛りの間かもしれません。"):
+          help && result.direction ? (result.direction>0?"電圧を上げて、両グループの候補の数を比べましょう。":"電圧を下げて、両グループの候補の数を比べましょう。"):
+          held===null?"0% から 100% まで 1% 刻みで位置を数えます。":
+          held===ticks?"固定しました。電圧を動かして比べましょう。":
+          change===0?"どちらの電圧でも区別できる図の組の数は同じです。":
+          change>0?"今の電圧のほうが多くの組を区別できます。":"固定した電圧のほうが多くの組を区別できます。";
+      }
+      const test=el("div",tool,"th-sketch-trial");
+      let ticks=s.dial.lamp==="blue"&&s.dial.ticks!==80?s.dial.ticks:0;
+      const glance=el("div",test,"th-result-line");
+      const expected=el("output",glance);
+      const actual=el("div",glance);
+      const voltage=dial(test,"turn-volts","460 nm で電圧を変更",0,80,ticks,P.volts,set,set);
+      test.prepend(voltage.parentElement);
+      function set(t){ticks=t;redraw();}
+      const allowTest=!ask&&(s.stage==="investigate"||mode==="stop"&&s.stage==="measure");
+      const acts=row(tool,"th-wrap");
+      const action=main(acts,"","test-turns",()=>{
+        if(draft&&values.includes(null)){
+          toggle.click();
+          scene.querySelector(".th-guess-rail.unset input")?.focus();
+          return;
+        }
+        if(draft)commit("sketchTurns",...values);
+        if(allowTest){
+          if(s.stage==="investigate")commit("setLamp","blue");
+          commit(s.stage==="measure"?"prepareMeasurement":"setVoltage",ticks);
+        }
+        tool.close();paint();
+        const next=c.root.querySelector('[data-th="pulse"]:not(:disabled)');
+        if(allowTest&&next)next.focus();
+        if(ask==="draw")c.root.querySelector('[data-th="class-pencil"]')?.focus();
+      });
+      function redraw(){
+        const map=P.turnMap(s,values[0]??0,values[1]??0,ticks);
+        plots.forEach((draw,i)=>draw(map[i]));
+        const pair=key=>map.map((r,i)=>r.name+" "+signal(key==="seen"||values[i]!==null?r[key]:null)).join("   ");
+        expected.textContent="予想"+"　"+pair("signal");
+        actual.textContent=map[0].seen===null?"未測定":"実測"+"　"+pair("seen");
+        if(!planner.hidden)plan();
+        const markFirst=draft&&values.includes(null);
+        action.disabled=planner.hidden&&markFirst;
+        action.textContent=markFirst?(planner.hidden?"まず A、B の両方に印を付ける":"戻って両方の位置を示す"):ask==="draw"?"クラスの予想を残す":draft?"予想を残し、青い光で "+P.volts(ticks):
+          allowTest?"青い光で "+P.volts(ticks):"実験に戻る";
+      }
+      const math=el("details",tool,"th-sketch-math");
+      el("summary",math,"","位置から電流計の反応が分かるのは？");
+      tell(math,"一様な電場で電子が極板間の x% 進むと、運動エネルギーは 0.80 × x/100 eV 減ります。そこで折り返すなら、これが元の運動エネルギーです。反対の板でちょうどゼロになる場合も電流計は反応しません。");
+      tell(math,"推定には 460 nm、1× の青い光だけを使います。電圧を決めてから、光を当てて測定してください。");
+      tell(math,"A と B に一つずつ位置を選んだものを、一つの予想とします。二つの予想で少なくとも一方の管の結果が違えば、この電圧で区別できます。区別できる予想の組数を比較します。目盛りの数は確率を表しません。");
+      redraw();tool.showModal();
+    }
+    function offerSketch(){
+      const pinned=s.sketch;
+      const open=btn(below,"",sketchMap,"th-sketch-invite","turn-map");
+      const name=el("strong",open,"",s.canSketch&&!pinned?"電子はどこまで進んだ？":pinned?"最初の予想と比べる":"測定から除外できる位置は？");
+      el("small",open);
+      el("span",open,"","↗").setAttribute("aria-hidden","true");
+      const text=name.nextElementSibling;
+      if(!pinned) {
+        text.textContent=s.canSketch?"予想を図に描き、次の光で確かめる":"最初の光での軌道を描く";
+        return;
+      }
+      const map=P.turnMap(s,...pinned,0);
+      const conflicts=map.filter(r=>r.conflict!==null);
+      if(conflicts.length){
+        text.textContent=conflicts.map(r=>r.name+" · "+"第 "+(r.conflict+1)+" 回の測定と不一致").join("　");
+      }else{
+        text.textContent=(s.canSketch?"予測":"今のところ一致")+"　A "+markText(pinned[0])+"　B "+markText(pinned[1]);
+      }
     }
     function tableNotes(){
       const details=el("details",extra,"th-log");
@@ -101,9 +350,41 @@
         left.textContent=v.nm+" nm · "+v.rate+"×";volts.textContent=P.volts(v.ticks);
         titleA.textContent=signal(state.a.measured);titleB.textContent=signal(state.b.measured);
         stamp.textContent=state.current?"電流計の測定":"未測定 · 調整中";
-        reading(fromSetting(state),{voltage:value=>run("slideBrake",Math.round(value*100))});
+        reading(fromSetting(state),ask?{}:{voltage:value=>run("slideBrake",Math.round(value*100))});
       };
       update(s);
+      if(ask==="meters"){
+        const reveal=main(controls,"表示からわかることは？","class-zero-fact",()=>{
+          const hidden=reveal.getAttribute("aria-expanded")==="true";
+          reveal.setAttribute("aria-expanded",String(!hidden));
+          reveal.textContent=hidden?"表示からわかることは？":"説明を閉じる";
+          reply(hidden?"予想を話してから説明を開こう。":"電子が反対側に届いたかどうかだけがわかる。二つのゼロだけでは、電子が金属を離れたかどうかは決められない。",hidden?"":"good");
+        });
+        reveal.setAttribute("aria-expanded","false");
+        reply("予想を話してから説明を開こう。");
+        return;
+      }
+      if((ask==="draw"||ask==="zero")&&s.sketch){
+        const panel=el("div",controls,"th-chalk");
+        el("strong",panel,"","最初の予想");
+        for(const [i,mark] of s.sketch.entries()){
+          const track=el("div",panel);
+          el("b",track,"",i?"B":"A");
+          const groove=el("span",track);
+          groove.style.setProperty("--reach",mark+"%");
+          el("em",track,"",markText(mark));
+        }
+      }
+      if(ask==="draw"){
+        main(controls,s.sketch?"クラスの予想を変える":"両方の予想を描く","class-pencil",sketchMap);
+        reply(s.sketch?"次の問いで、この図を 0 V で確かめよう。":"班の考えを比べてから、一つ選んで画面に描こう。");
+        return;
+      }
+      if(ask==="zero"&&!explain){
+        main(controls,"0 V で光を当てる","pulse",()=>run("pulse"));
+        reply("まだ照射していない。空欄はゼロとは限らない。");
+        return;
+      }
       if(!explain) {
         el("b",controls,"th-label","光源");
         const lamps=bar();
@@ -128,12 +409,21 @@
           "0.80 V の結果を記録済み。青色光のままで電圧だけを変えよう。":
           "逆電圧をゼロにして、電子が届くか調べよう。");
       } else {
-        const pairs=el("div",below,"th-samples");
+        // The next step is to compare two measured pulses. No more
+        // prompting the class to take a measurement that is already done.
+        const classroom=ask==="zero";
+        if(classroom)prompt.replaceChildren();
+        const pairs=el("div",classroom?prompt:below,"th-samples");
         for(const sample of s.controlPair){
           const tick=sample.setting.ticks;
           const b=pill(pairs,P.volts(tick)+"　A "+signal(sample.a)+"　B "+signal(sample.b),
             s.dial.ticks===tick,()=>run("replay",tick),"replay-"+tick);
           b.classList.add("th-sample");
+          if(classroom){
+            b.replaceChildren();
+            el("strong",b,"",P.volts(tick));
+            el("span",b,"","A "+signal(sample.a)+"　B "+signal(sample.b));
+          }
         }
         tell(controls,"最初の 0.80 V で、電子が飛び出しても反対側に届かなかったのはどちら？","th-question");
         const select=bar();
@@ -239,15 +529,20 @@
       update(start);
       el("b",controls,"th-label","最終的な電流計の測定値");
       const group=el("div",controls,"th-samples");
-      for(const key of ["blue","bright","ultraviolet"]){
+      for(const key of ask==="rate"?["blue","bright"]:ask==="uv"?["blue","ultraviolet"]:["blue","bright","ultraviolet"]){
         const a=P.lampControl(s,key);
         const b=pill(group,bulb[key]+" · "+P.lamps[key].nm+" nm",key===lamp,()=>{
           if(!a)commit("checkMeters",key);
           ui.lamp=key;ui.progress=100;paint();
         },"flash-"+key);
         el("span",b,"",a?"A "+signal(a.a)+"　 B "+signal(a.b):"照射 →");
-        b.disabled=key==="ultraviolet"&&!bright;
+        b.disabled=key==="ultraviolet"&&!bright&&ask!=="uv";
       }
+      if(ask==="rate"){
+        if(bright)reply("毎秒の光子数が異なる。この二組の表示だけでは、飛び出した電子の個数はわからない。","good");
+        return;
+      }
+      if(ask==="uv"&&!uv)return;
       if(uv&&lamp==="ultraviolet"){
         dial(controls,"shared","共通の時計",0,100,start,v=>v+"%",update,update);
         main(controls,"この瞬間を記録","pin-arrival",()=>{
@@ -408,6 +703,7 @@
     else if(mode==="stop")cutoff();
     else if(mode==="sensor")sensors();
     else trace();
+    if(!ask&&(mode==="dark"||mode==="trace"||mode==="stop"))offerSketch();
     tableNotes();
   }
   window.ThresholdDark=render;

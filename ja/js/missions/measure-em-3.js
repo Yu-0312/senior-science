@@ -718,7 +718,10 @@
     k.path(steps(28,t=>sun(6*t)),2,"chrome");
     for(let h=0;h<=6;h++)k.ball(sun(h),3.3,"brass");
     const h=axis(k,q,"日照時間",sun,"z");
-    k.hoop(h,10,2.2,"sun");k.ball(h,6,"hot");
+    // The moving bead reaches the centre of the duration stop.
+    // Do not leave a second, exactly coincident sphere at the end.
+    k.hoop(h,10,2.5,"hot");
+    if(!q.show)k.ball(h,5,"brass");
     box([361,154,32],97,78,6,"rubber");
     for(const n of [0,2,4,6])rod([322+13*n,125,37],[322+13*n,185,37],.8,"slate");
     for(const n of [0,2,4,6,8,10])rod([322,185-6*n,37],[400,185-6*n,37],.8,"slate");

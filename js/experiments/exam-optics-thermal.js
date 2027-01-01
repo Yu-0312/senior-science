@@ -716,7 +716,7 @@
     const rA = PL.ui.readout(L.readouts, { label: "曲軸角度（一循環 720°）", unit: "°" });
     const rP = PL.ui.readout(L.readouts, { label: "汽缸內壓力", unit: "kPa" });
     const rE = PL.ui.readout(L.readouts, { label: "理想效率 η", unit: "%" });
-    const rW = PL.ui.readout(L.readouts, { label: "輸出功率 P = W × (rpm/2) / 60", unit: "kW" });
+    const rW = PL.ui.readout(L.readouts, { label: "輸出功率 P = W(J) × rpm / 120000", unit: "kW" });
     let phi = 30, therm = 0, grabbed = false;
     const G = { cx: 0, cy: 0, piv: { x: 0, y: 0 } };
     const hThr = PL.ui.handle(cv, { slider: sRpm, label: "油門拉桿（轉速）", toValue: (x, y) => {

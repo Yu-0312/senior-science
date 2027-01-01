@@ -286,8 +286,8 @@
     k.box([152,125,0],200,144,101,"haze");
     k.box([152,121,0],205,157,106,"glass");
     for(let i=0;i<=16;i++){
-      k.rod([X(i),53,-48],[X(i),Y(16),-48],i%2?.4:.7,"slate");
-      k.rod([91,Y(i),-48],[X(16),Y(i),-48],i%2?.4:.7,"slate");
+      k.rod([X(i),53,-48],[X(i),Y(16),-48],i%4?.68:1,"slate");
+      k.rod([91,Y(i),-48],[X(16),Y(i),-48],i%4?.68:1,"slate");
       k.box([67,Y(i),54],i%4?8:15,1.2,1,"chalk");
     }
     k.hoop([91,53,-8],13,4,"hot",[0,1,0]);
@@ -339,14 +339,17 @@
     }
     k.path([[78,55,0],[367,55,0],[367,84,0]],3,"blue");
     k.box([191,104,0],283,12,73,"slate");
-    k.rod([58,116,6],[323,116,6],3,"chrome");
+    // A standoff rail below the suction bar keeps the weight centred
+    // between the same supports and the carriage clear of the bar lip.
+    for(const u of [54,327])k.box([u,119,6],8,25,12,"slate");
+    k.rod([58,129,6],[323,129,6],3,"chrome");
     const h=mount(x);
-    k.box([h,116,6],20,13,15,"hot");
-    k.hoop([h,130,6],8,2.2,"brass");
-    k.rod([h,137,6],[h,150,6],2.7,"steel");
-    k.rod([h,150,6],[h,179,6],16+load/18,"hot");
-    k.hoop([h,172,6],16+load/18,1.6,"dark",[0,1,0]);
-    k.slide("掛重滑座",[h,116,6],"a0",stops(21,j=>[mount(j*5),116,6]));
+    k.box([h,129,6],20,13,15,"hot");
+    k.hoop([h,143,6],8,2.2,"brass");
+    k.rod([h,150,6],[h,163,6],2.7,"steel");
+    k.rod([h,163,6],[h,192,6],16+load/18,"hot");
+    k.hoop([h,185,6],16+load/18,1.6,"dark",[0,1,0]);
+    k.slide("掛重滑座",[h,129,6],"a0",stops(21,j=>[mount(j*5),129,6]));
     k.rod([367,210,0],[367,80,0],19,"slate");k.rod([367,83,0],[367,67,0],14,"chrome");
     const at=(n,r=37)=>[379-r*cos(pi*(1.5*n/ambient-.25)),134-r*sin(pi*(1.5*n/ambient-.25)),28];
     k.rod([379,134,9],[379,134,24],44,"slate");
@@ -1032,15 +1035,18 @@
     k.slide("視標滑座",[x,188,26],"a0",stops(23,j=>[X(10+5*j),188,26]));
     k.slide("字高把手",[x,y,3],"a1",stops(16,j=>[x,Y(j+1),3]));
     // 斜向導軌按整毫米刻度聯動物距與字高。上限外的點不能繼續延長導軌。
+    // A rigid outrigger lets a finger follow the equal-angle carriage
+    // without hitting the adjacent height bead on a small screen.
+    const link=(x,y)=>[x-34,y,27];
     const track=Array.from({length:23},(_,i)=>{
       const n=10+5*i,g=Math.round(n*h/d);
-      return [X(n)-15,Y(g),17,i,g-1];
+      return [...link(X(n),Y(g)),i,g-1];
     }).filter(p=>p[4]>=0&&p[4]<16);
     if(track.length>1){
       k.path(track.map(p=>p.slice(0,3)),1.4,"mint");
-      k.rod([x,y,3],[x-15,y,17],1.45,"brass");
-      k.ball([x-15,y,17],5,"mint");
-      k.slide("視角聯動",[x-15,y,17],"a0",track,{second:1});
+      k.rod([x,y,3],link(x,y),1.65,"brass");
+      k.ball(link(x,y),6.5,"mint");
+      k.slide("視角聯動",link(x,y),"a0",track,{second:1});
     }
     if(sent){
       const enter=min(1,2*t),exit=max(0,2*t-1),size=28*h/d;

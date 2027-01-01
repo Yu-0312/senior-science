@@ -2,7 +2,10 @@
    Only the verified observation and the new conditions enter these models. */
 (function(kit) {
   "use strict";
-  const {axis,choice,line,rail,handle}=kit.inquiry;
+  const {axis,choice,line,handle}=kit.inquiry;
+  // Match the largest touch hit radius of the 480-unit diagram. Releasing
+  // a carried part far beyond the apparatus leaves the old setting intact.
+  const rail=(index,points,color,reach=34)=>({...kit.inquiry.rail(index,points,color),reach});
   const {L,C,R,P,W,A,S,mint,gold,blue,red,violet,dim,steel,ink,bg}=kit.art.tools;
   const {abs,min,max,hypot,sqrt,round,sin,cos,PI}=Math;
   const seq=(last,f)=>Array.from({length:last+1},(_,i)=>f(i));
@@ -16,6 +19,14 @@
   const scale=(name,last,start,value,unit)=>axis(name,last,start,i=>n(value(i),4)+" "+unit);
   // Bounds include both end marks. Keep decision precision explicit in each instrument.
   const within=(x,e)=>abs(x)<=e+1e-9;
+  // Add a digit only if rounding would put the reading on the wrong
+  // side of a limit. This does not change the physical calculation.
+  function reading(value,goal,limit,d=2){
+    const ok=within(value-goal,limit);
+    let shown=n(value,d);
+    while(d<8&&within(shown-goal,limit)!==ok)shown=n(value,++d);
+    return shown;
+  }
   const result=(ok,note)=>({ok,note});
   // One valid classroom configuration. All other settings are judged on physics,
   // never against this witness. The largest instrument has only a few thousand stops.
@@ -60,9 +71,9 @@
     const shift=([i,j],t)=>u(i)*t+.5*f(j)*t*t;
     const miss=(a,k)=>shift(a,T[k])-targets[k];
     const valid=a=>within(miss(a,0),.08)&&within(miss(a,1),.15);
-    const base=line(40,47,209,47,39),fan=arc(32,406,123,51,225,-45);
+    const base=line(40,47,209,47,39),fan=line(32,434,196,434,52);
     return {
-      ask:text("画面上向きが正。元の二つの角度で横位置 0 m から台に対して 14 m/s で発射。台の横速度と一定の横風の力を調整。低い球は @0±0.08 m、高い球は @1±0.15 m に落とす。",...targets),
+      ask:text("真上から見て上を正とする。どちらの仰角でも横位置 0 m から台車に対して 14 m/s で発射する。台車で横移動の速度を、右の風道の板で一定の横加速度の向きと大きさを決める。低い軌道の的は @0±0.08 m、高い軌道の的は @1±0.15 m。",...targets),
       hint:text("飛距離 @0 m を前向きの速度で割ると風を受ける時間がわかる。台の移動によるずれは時間に比例する。風によるずれはどうか？",Rx),
       axes,example:example(axes,valid),grips:()=>[rail(0,base),rail(1,fan,gold)],
       draw(a,t){
@@ -86,17 +97,26 @@
           C(...pos(min(1,t*T[1]/T[k])),4,color,bg,1);
         }
         W(407,23,"横風",gold,17);W(406,221,n(f(j),1)+" m/s²",gold,16);
-        C(406,123,29,steel,dim);
-        for(let k=0;k<4;k++){
-          const z=PI*(k/2-t*f(j)*2);
-          L(406,123,406+20*cos(z),123+20*sin(z),blue,9);
+        // Opposing streams are mutually exclusive. At the centre the
+        // gate is shut, and reversing the offset reverses the side force.
+        const bore=fan[j][1];
+        R(414,43,38,162,bg,dim,5);ticks(fan,4,10);
+        L(407,124,459,124,dim,2);
+        L(434,124,434,bore,gold,4);
+        L(414,bore,453,bore,gold,7);
+        for(const dir of [-1,1]){
+          const y=124+dir*56,on=f(j)*dir<0;
+          P([[354,y],[365,y+dir*14],[385,y+dir*14],[396,y]],dim,1.5,on?blue:steel,true);
+          if(on){
+            A(375,124,375,124+dir*(11+abs(f(j))*24),gold,3);
+            for(let k=0;k<4;k++)C(359+32*(k%2),124+dir*(9+41*((t+k/4)%1)),2.5,blue);
+          }
         }
-        dial(fan,j,406,123,gold,4);
       },
-      live:a=>text("横の着地点　低い球 @0 m、高い球 @1 m。",...T.map(r=>n(shift(a,r),3))),
+      live:a=>text("横の着地点　低い球 @0 m、高い球 @1 m。",...T.map((r,k)=>reading(shift(a,r),targets[k],k?.15:.08,3))),
       judge(a){
         const ok=valid(a);
-        return result(ok,text("滞空時間は約 @0 と @1 s。低い球のずれ @2 m、高い球のずれ @3 m。",...T.map(r=>n(r,3)),n(miss(a,0),3),n(miss(a,1),3))+
+        return result(ok,text("滞空時間は約 @0 と @1 s。低い球のずれ @2 m、高い球のずれ @3 m。",...T.map(r=>n(r,3)),reading(miss(a,0),0,.08,3),reading(miss(a,1),0,.15,3))+
           (ok?"飛距離は同じでも着地の時刻が異なり、高い球ほど横風が効く。":"台車の速度は両方の球に加わる。間隔を変えるには横風を調整してから台車を微調整する。"));
       }
     };
@@ -111,13 +131,14 @@
       return [d,period(j)-echo-d];
     };
     const valid=a=>period(a[1])<=ceiling&&min(...gap(a))>=quiet-1e-9;
-    const first=34+5.5*echo,wall=line(20,first+5.5,66,first+115.5,66),timer=arc(38,386,91,57,143,397);
+    const first=34+5.5*echo,wall=line(20,first+5.5,66,first+115.5,66);
+    const X=q=>22+6.8*q,timer=line(38,X(25),153,X(63),153);
     return {
-      ask:text("二度同じ値が出た位置に半透過板を置く。壁と発信周期を調整し、板の反射音、壁の反射音、次の発信を順に @0 ms 以上空ける。周期 @1 ms 以下、音速 340 m/s。反射は各面一度。",quiet,ceiling),
+      ask:text("板を二つの測定値が一致した位置に置く。音の一部は板を透過する。奥の壁を動かし、下図の金色のパルスで次の発信時刻を決める。板と壁の反射音、次の発信の間隔を順に @0 ms 以上、周期を @1 ms 以下にする。音速 340 m/s、各面での反射は 1 回のみ。",quiet,ceiling),
       hint:"音の一部は板を通る。板から壁までの往復分だけ遅れる。その時間を次の発信までの間隔に含めていないか？",
       axes,example:example(axes,valid),grips:()=>[rail(0,wall),rail(1,timer,gold)],
       draw(a,t){
-        const [i,j]=a,end=wall[i][0],second=echo+gap(a)[0],rx=22;
+        const [i,j]=a,end=wall[i][0],second=echo+gap(a)[0],rx=X(0);
         R(12,44,22,43,steel,blue,4);
         for(let q=0;q<3;q++)L(17,51+q*8,27,51+q*8,blue,2);
         W(86,18,text("板 @0 ms",echo),blue,16);
@@ -131,9 +152,18 @@
         }
         P(wall,dim,1);ticks(wall.map(([x])=>[x,102]),5,5);
         W(208,126,n(depth(i),2)+" m",mint,17);
-        C(386,91,40,steel,bg);dial(timer,j,386,91,gold,5);
-        R(354,79,64,25,bg,dim,4);W(386,92,period(j)+" ms",ink,17);
-        const X=q=>rx+6.8*q;
+        const next=period(j),space=next-second,at=X(next);
+        W(371,19,"Δt₁ = "+n(second-echo)+" ms",mint,16);
+        W(371,49,"Δt₂ = "+n(space)+" ms",ink,16);
+        R(308,73,126,36,bg,gold,6);W(371,91,next+" ms",gold,18);
+        P(timer,steel,3);ticks(timer,5,5);
+        L(at,153,at,197,gold,1.8,true);
+        // First and second echo gaps share the timebase of the trace.
+        for(const [a,b,h,color] of [[echo,second,183,mint],[second,next,172,gold]]){
+          const s=X(a),z=X(b);
+          L(s,h,z,h,color,2);L(s,h-3,s,h+3,color,2);L(z,h-3,z,h+3,color,2);
+        }
+        const play=X(t*second);L(play,151,play,195,dim,1.5,true);
         L(rx,195,X(64),195,dim);
         for(let k=0;k<=60;k+=5)L(X(k),195,X(k),k%10?201:205,dim,2);
         for(const [q,col,h] of [[0,ink,31],[echo,blue,26],[second,mint,19],[period(j),gold,36]]){
@@ -160,29 +190,35 @@
     const axes=[scale("ぬれた路面の始点",36,36,edge,"m"),scale("ぬれた路面での減速の大きさ",25,0,brake,"m/s²")];
     const end=([i,j],k)=>min(stop[k],edge(i))+max(0,stop[k]-edge(i))*5/brake(j);
     const valid=z=>goal.every((x,k)=>within(end(z,k)-x,.25));
-    const X=m=>29+16*(m-30),seam=line(36,X(30),72,X(39),72);
-    const spray=seq(25,i=>[230+8.6*i,75-33*sin(i*PI/25)]);
+    const X=m=>25+15*(m-30),seam=line(36,X(30),77,X(39),77);
+    const spray=line(25,444,187,444,51);
     return {
-      ask:text("制動中に二台とも路面が変わる。境界を動かし、散水量で減速を変える。乾いた路面は 5 m/s²。@0 と @1 m/s の車をそれぞれ @2、@3 m に止める。許容差 0.25 m。",a.x,b.x,...goal),
+      ask:text("制動中に路面が変わる場合を調べる。境界を動かし、右の水門を持ち上げて散水量を増やし、濡れた路面での減速度を見る。乾いた路面では 5 m/s²。@0、@1 m/s の車をそれぞれ @2、@3 m の位置に止める。許容差は 0.25 m。",a.x,b.x,...goal),
       hint:"乾いたままならあと何 m で止まるか？ 境界で運動エネルギーは急変しない。減速を弱めると残りの距離は何倍になるか？",
       axes,example:example(axes,valid),grips:()=>[rail(0,seam),rail(1,spray,gold)],
       draw(z,t){
         const [i,j]=z,s=X(edge(i));
         W(99,21,text("@0 m から散水",edge(i)),mint,16);
         W(336,17,text("減速 @0 m/s²",n(brake(j))),gold,16);
-        track(seam,i,mint,4);P(spray,steel,6);ticks(spray,5,5);
-        P(spray.slice(0,j+1),blue,3.5);
-        L(223,86,457,86,steel,2);
-        for(let h=0;h<j;h++){
-          const x=232+8.6*h,y=spray[h][1]+8;
-          L(x,y,x-3,y+7,blue,2);
+        track(seam,i,mint,4);ticks(spray,5,11);
+        R(425,43,38,150,bg,blue,4);
+        const level=spray[j][1];
+        if(j)R(429,level,30,187-level,blue,"none",2);
+        R(431,47,26,level-43,steel,dim,2);
+        L(422,level,466,level,gold,4);
+        L(425,187,415,187,blue,3);L(415,187,415,54,blue,3);
+        L(415,54,s,54,blue,3);
+        for(let k=0;k<16;k++){
+          const x=s+(405-s)*(k+.5)/16;
+          L(x,54,x,60,steel,3);
+          if(j)C(x,63+15*((t*2+k/4)%1),1+1.8*j/25,blue);
         }
-        A(s,80,s,205,mint,2);
+        A(s,85,s,205,mint,2);
         for(let k=0;k<2;k++){
           const y=125+k*59,e=end(z,k),r=goal[k],d=stop[k],color=k?gold:blue;
-          R(17,y-18,445,23,steel,dim);
-          R(s,y-17,461-s,21,"#244d68","none",0);
-          for(let u=s+7;u<458;u+=15)L(u,y-16,u-6,y+3,blue,1.1);
+          R(17,y-18,388,23,steel,dim);
+          R(s,y-17,404-s,21,"#244d68","none",0);
+          for(let u=s+7;u<402;u+=15)L(u,y-16,u-6,y+3,blue,1.1);
           R(X(r)-4,y-25,8,33,bg,mint,2);
           L(X(d),y-27,X(d),y+7,ink,2,true);
           // Playback starts at the wet boundary or the original stop,
@@ -190,7 +226,7 @@
           const center=X(min(d,edge(i))+(e-min(d,edge(i)))*t*(2-t));
           trolley(center,y,color,27);C(center,y-11,3,ink);
           W(42,y+19,c.rows[k].x+" m/s",color,15);
-          W(345,y+19,text("目標 @0 m",r),mint,15);
+          W(332,y+19,text("目標 @0 m",r),mint,15);
         }
         W(211,226,"破線は元の停止位置",ink,16);
       },
@@ -329,14 +365,25 @@
         R(x-13,81,26,25,steel,blue,3);
         L(x-10,84,x+10,84,ink,3);
         if(lift&&d<len)A(x,98,x,73,mint,3);
+        if(lift)for(let k=0;k<5;k++){const u=x0+(k+.5)*(end-x0)/5;L(u,68,u,77,mint,1+lift/12,true);}
         R(342,117+60*d,34,21,steel,gold,3);
         W(418,160,m+" kg",gold,16);
         L(end,77,end,126,mint,2,true);L(314,75,314,126,gold,2,true);
         W(311,140,"1 m",gold,15);
         for(let k=1;k<=3;k++){
           const u=61+106*(k-1);
-          R(u-32,163,64,40,z[k]?gold:steel,z[k]?ink:dim,5);
-          C(u+21,173,4,z[k]?mint:bg,dim,1);
+          const tone=z[k]?gold:dim;
+          R(u-39,166,78,33,steel,tone,5);
+          L(u-29,182,u+29,182,bg,11);
+          for(let q=-2-k;q<=2+k;q++){
+            const x=u+5*q;
+            L(x-2,170,x+2,196,tone,2.4);
+          }
+          for(const offset of [-31,31]){
+            R(u+offset-3,162,6,40,bg,tone,2);
+            C(u+offset,158,3,z[k]?mint:steel);
+          }
+          if(z[k])P([[u-31,157],[u-22,149],[u+22,149],[u+31,157]],mint,1.6);
           W(u,222,(3*2**(k-1))+" N",z[k]?gold:dim,16);
         }
       },
@@ -563,10 +610,11 @@
     const axes=[scale("台の右向き速度",40,0,u,"m/s"),scale("右の受け口と衝突点の距離",18,18,d,"m")];
     const x=(i,s)=>(u(i)-v[s])*time,bin=(j,s)=>d(j)*(s?-k:1);
     const valid=([i,j])=>v.every((_,s)=>within(x(i,s)-bin(j,s),.18));
-    const roll=arc(40,78,171,51,140,400),gates=line(18,270.8,70,368,70);
     const X=q=>260+27*q;
+    // Read constant speed from the travel of one painted seam on the belt.
+    const roll=seq(40,i=>[X(u(i)*time),173]),gates=line(18,270.8,70,368,70);
     return {
-      ask:text("台上で各 4 m/s で衝突。台を右へ等速移動させ、地上の右の受け口を動かす。左の距離は右の @0 倍。衝突 @1 s 後、元の左車をエネルギーが小さい方では右、大きい方では左に入れる。許容差 0.18 m。",k,time),
+      ask:text("台上で各 4 m/s の台車を正面衝突させ、緩衝材を 2 種類試す。ベルトの緑の印で台が等速で右に進む距離を決める。右の受け口を動かすと、左の距離は右の @0 倍になる。衝突から @1 秒後に、元の左車を低エネルギー時は右、高エネルギー時は左に入れる。許容差は各 0.18 m。",k,time),
       hint:"各車 1 kg。台から見た衝突後の運動エネルギーの和から一台の反発の速さを求める。左の車は台から見ればどちらも左向き。地面から見るとどうか？",
       axes,example:example(axes,valid),grips:()=>[rail(0,roll),rail(1,gates,gold)],
       draw(z,t){
@@ -585,11 +633,20 @@
           W(413,y-30,"e = "+c.rows[s].x,col,15);
         }
         L(gates[j][0],52,gates[j][0],70,gold);
-        track(gates,j,gold,5,4);dial(roll,i,78,171,mint);
-        W(78,225,n(u(i),2)+" m/s",mint,16);
-        W(282,146,text("左 @0 m　右 @1 m",n(bin(j,1)),n(bin(j,0))),gold,16);
-        W(288,208,text("衝突 @0 s 後、右が正",time),ink,16);
-        A(165,182,165+u(i)*76,182,mint,2.5);
+        track(gates,j,gold,5,4);
+        const offset=u(i)*time,mark=X(offset*t);
+        W(130,143,text("左 @0 m　右 @1 m",n(bin(j,1)),n(bin(j,0))),gold,16);
+        W(369,141,n(offset,3)+" m",mint,17);
+        R(23,162,442,24,steel,dim,9);
+        for(let b=0;b<18;b++){
+          const x=26+(24*b+27*offset*t)%426;
+          L(x,168,x+8,180,dim,2);
+        }
+        L(260,160,260,188,ink,1.8,true);
+        track(roll,i,mint,5,7);
+        L(mark,162,mark,185,mint,4);
+        W(120,216,text("衝突 @0 s 後、右が正",time),ink,16);
+        W(357,216,n(u(i),2)+" m/s",mint,18);
       },
       live:z=>text("地面から見た元の左車。低エネルギー @0 m、高エネルギー @1 m。衝突点が 0 m。",n(x(z[0],0),3),n(x(z[0],1),3)),
       judge(z){
@@ -690,7 +747,7 @@
       live:z=>text("速度は右向き @0 km/s、上向き @1 km/s。",...speed(z).map(v=>n(v,4))),
       judge(z){
         const [u,v]=speed(z),ok=valid(z);
-        return result(ok,text("最終速度ベクトルの差は @0 km/s。",n(hypot(u-goal[0],v-goal[1]),4))+
+        return result(ok,text("最終速度ベクトルの差は @0 km/s。",reading(hypot(u-goal[0],v-goal[1]),0,.13,4))+
           (ok?"速度変化の大きさは各段の質量比で決まる。最終速度には向きも関係する。":abs(u-goal[0])>.13?
           "水平成分が合わない。水平から角度が離れるほど右向きの成分はどうなるか？":"上下の成分を引き算する。目標と矢印の先の高さを比べる。"));
       }
@@ -982,9 +1039,9 @@
       const p=read(z);
       return p.work<=E&&p.pull<=F&&p.length<=L0+1e-9;
     };
-    const stop=line(36,101.1,201,246.9,201),hook=line(7,283,50,437,50);
+    const stop=line(36,101.1,201,246.9,201),hook=seq(7,j=>[437-22*j,j%2?68:159]);
     return {
-      ask:text("外力のモーメントなし。0.1 kg の球を大半径から小半径へゆっくり引く。半径方向の運動エネルギーは無視。クリップで交代点を、理想滑車で本数を選び、上限はモーター @0 J、手の力 @1 N、引く長さ @2 m。",E,F,L0),
+      ask:text("外力のモーメントがない状態で 0.1 kg の球をゆっくり中心に寄せる。半径方向の運動エネルギーは無視する。クリップで切替位置を決め、モーターの仕事を @0 J 以下にする。ロープの端を上か下の枠の穴に掛け、理想滑車で残りを引く。手の力は @1 N、引く長さは @2 m まで。",E,F,L0),
       hint:"二つの記録で r²ω を確かめる。モーターの仕事は回転の運動エネルギーの増加分。半径が小さいほど糸の張力 mω²r は大きい。支えるロープを増やすと力は小さくなるが、長く引く必要がある。",
       axes,example:example(axes,valid),grips:()=>[rail(0,stop),rail(1,hook,gold)],
       draw(z,t){
@@ -998,21 +1055,27 @@
         W(91,27,text("交代 @0 m",n(mid(i),4)),mint,16);
         W(141,226,R0+" m → "+r+" m",blue,16);
         W(369,20,text("@0 本で支える",j+1),gold,16);
-        L(272,73,463,73,steel,7);L(274,156,453,156,steel,7);
-        ticks(hook,1,6);
+        // An odd strand count starts on the moving block. An even
+        // count starts on the fixed block. The hand end is always free.
+        L(271,68,462,68,steel,10);L(271,159,449,159,steel,10);
+        for(const [x,y] of hook)C(x,y,6,bg,dim,1.7);
+        const [ax,ay]=hook[j];
+        L(ax,ay,ax,j%2?87:141,gold,3);
         for(let k=0;k<=j;k++){
-          const x=hook[k][0];
-          L(x,84,x,145,gold,2.3);
-          if(k===0)L(x,0===j%2?145:84,x,0===j%2?156:73,gold,3);
+          const x=ax+22*k;
+          L(x,87,x,141,gold,2.3);
           if(k%2===j%2){
-            C(x+11,84,11,steel,dim);
-            P(arc(14,x+11,84,11,-180,0),gold,2);
-            if(k===j)A(x+22,84,x+22,125,gold,2.6);
+            L(x+11,68,x+11,87,dim,3);
+            C(x+11,87,11,steel,dim);
+            P(arc(14,x+11,87,11,-180,0),gold,2);
+            if(k===j)A(x+22,87,x+22,134,gold,2.6);
           }else{
-            C(x+11,145,11,steel,dim);P(arc(14,x+11,145,11,180,0),gold,2);
+            L(x+11,141,x+11,159,dim,3);
+            C(x+11,141,11,steel,dim);
+            P(arc(14,x+11,141,11,180,0),gold,2);
           }
         }
-        A(363,156,363,187,blue,3);
+        A(363,159,363,187,blue,3);
         W(367,212,text("最小半径で @0 N",n(tension,2)),blue,16);
       },
       live:z=>{
@@ -1037,9 +1100,9 @@
     const diff=(d,base=0)=>a.ys[0]*(r/(r-d))**2-b.ys[0]*(2*r/(2*r-d))**2-base;
     const signals=([i,j])=>[diff(step(i),j),diff(-step(i),j)];
     const valid=z=>signals(z).every((x,k)=>within(x-(k?-goal:goal),2.4));
-    const mic=line(45,22,188,259,188),trim=arc(32,339,119,95,-56,56);
+    const mic=line(45,22,188,259,188),trim=line(32,319,188,319,50);
     return {
-      ask:text("同じねじりばかりを二台使う。各球を元の位置から同じ距離だけ近づけ、または遠ざける。軽い球の角度から重い球の角度と指針の値を引き、近いとき +@0、遠いとき −@0 μrad。許容差 2.4 μrad。",goal),
+      ask:text("同じねじりばかりを 2 台使う。目盛りを動かして各球を同じ距離だけ近づけ、遠ざける。軽い球のねじれ角から重い球の値を引く。右のゼロ線を上下に動かし、両方を同じ量だけ補正する。近づけると +@0、遠ざけると −@0 μrad、許容差は各 2.4 μrad。",goal),
       hint:"補正前の二つの差を比べる。元のねじれ角に距離の比の 2 乗を掛けるとき、分子は新旧どちらの距離か？",
       axes,example:example(axes,valid),grips:()=>[rail(0,mic),rail(1,trim,gold)],
       draw(z,t){
@@ -1056,16 +1119,31 @@
         L(22,169,22,197,mint,3);L(22,169,mic[i][0],169,mint,2);
         L(mic[i][0],169,mic[i][0],197,mint,3);
         track(mic,i,mint,5);W(141,219,"破線は元の位置",ink,16);
-        L(303,22,303,219,steel,2);
-        W(381,17,"差の補正",gold,16);dial(trim,j,339,119,gold);
+        // A fixed pair of optical marks moves against one reference.
+        const raw=[diff(d),diff(-d)],y=trim[j][1],gain=76/(goal+32);
+        const Y=x=>142-gain*x,zero=Y(j);
+        L(302,27,302,209,steel,2);
+        track(trim,j,gold,4,6);
+        P([[319,y],[336,y],[348,zero]],gold,2);
+        W(391,17,"差の補正",gold,16);
+        R(348,33,119,174,bg,dim,5);
+        L(351,zero,464,zero,gold,2);
+        for(const dir of [1,-1])L(352,Y(j+dir*goal),464,Y(j+dir*goal),dim,1.5,true);
+        for(const [k,x] of raw.entries()){
+          const u=379+56*k,v=Y(x),clr=k?violet:blue;
+          L(u,zero,u,min(199,max(56,v)),clr,3);
+          if(v<56||v>199)A(u,v<56?71:184,u,v<56?54:201,clr,3);
+          else{L(u-14,v,u+14,v,clr,3);C(u,v,4,clr);}
+          W(u,44,k?"−":"＋",ink,14);
+        }
         W(388,222,(-j)+" μrad",gold,17);
       },
-      live:z=>text("補正後、近いとき @0 μrad、遠いとき @1 μrad。",...signals(z).map(y=>n(y,3))),
+      live:z=>text("補正後、近いとき @0 μrad、遠いとき @1 μrad。",...signals(z).map((y,k)=>reading(y,k?-goal:goal,2.4,3))),
       judge(z){
         const d=step(z[0]),p=diff(d),q=diff(-d),ok=valid(z);
         return result(ok,text("補正前の差は @0、@1 μrad。",n(p,3),n(q,3))+
           (ok?"同じ距離だけ動かしても、初めに近い球の影響が大きく、近づけた場合と遠ざけた場合は対称ではない。":
-            abs(p-q-2*goal)>4.8?"二回の信号の開きに注目する。両方から同じ値を引くと開きは大きくなるか？":"二回の信号の開きは近い。指針で二つの中点をゼロに合わせる。"));
+            abs(p-q-2*goal)>4.8?"二回の信号の開きに注目する。両方から同じ値を引くと開きは大きくなるか？":"二つの信号の差は目標に近い。ゼロ線を動かすと中点がゼロに近づく。"));
       }
     };
   });

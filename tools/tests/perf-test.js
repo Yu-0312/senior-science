@@ -19,12 +19,14 @@ const size = p => (fs.existsSync(p) ? fs.statSync(p).size : 0);
  * 量錯指標的測試比沒有測試更糟：它會逼人去「優化」一個根本不存在的問題。
  */
 const gzipSize = p => (fs.existsSync(p) ? zlib.gzipSync(fs.readFileSync(p), { level: 9 }).length : 0);
-const kb = n => (n / 1024).toFixed(0) + " KB";
+const kb = n => (n / 1024).toFixed(2) + " KiB";
 
 const html = fs.readFileSync("index.html", "utf8");
 const eager = Array.from(html.matchAll(/src="(js\/[^"?]+)/g)).map(m => m[1]);
-const eagerRaw = eager.reduce((s, p) => s + size(p), 0) + size("css/style.css") + size("index.html");
-const eagerGz = eager.reduce((s, p) => s + gzipSize(p), 0) + gzipSize("css/style.css") + gzipSize("index.html");
+const sheets = Array.from(html.matchAll(/<link\b(?=[^>]*\brel="stylesheet")[^>]*\bhref="(css\/[^"?]+)/gi), m => m[1]);
+const shell = ["index.html", ...eager, ...sheets];
+const eagerRaw = shell.reduce((s, p) => s + size(p), 0);
+const eagerGz = shell.reduce((s, p) => s + gzipSize(p), 0);
 
 /*
  * 上限 224 KB（原本 220）。
@@ -48,8 +50,10 @@ const eagerGz = eager.reduce((s, p) => s + gzipSize(p), 0) + gzipSize("css/style
  * 2026-12 收緊到 184 KB：等到搜尋或打開實驗才載入公式排版程式。
  */
 R.section("首次載入（以壓縮後為準）");
-R.ok(eagerGz < 184 * 1024, "首次載入 gzip " + kb(eagerGz) + "（上限 184 KB）",
-  "原始 " + kb(eagerRaw) + "，" + eager.length + " 支腳本 + style.css + index.html");
+R.ok(sheets.includes("css/style.css") && sheets.includes("css/workspace.css") && shell.every(size),
+  "統計首頁所有本機腳本與樣式，包括工作區縮圖樣式", shell.join("、"));
+R.ok(eagerGz < 184 * 1024, "首次載入 gzip " + kb(eagerGz) + "（上限 184 KiB）",
+  "原始 " + kb(eagerRaw) + "，" + eager.length + " 支腳本 + " + sheets.length + " 份樣式 + index.html");
 R.ok(eager.indexOf("js/sim-core.js") < 0, "模擬引擎不在首次載入之列（首頁不跑模擬）");
 R.ok(!eager.includes("js/formula.js"), "公式排版在搜尋或閱讀實驗時才載入");
 {
@@ -57,6 +61,36 @@ R.ok(!eager.includes("js/formula.js"), "公式排版在搜尋或閱讀實驗時�
   const appSrc = fs.readFileSync("js/app.js", "utf8");
   R.ok(!/const PL = window\.PhysicsLab;/.test(appSrc) && /function ensureEngine\(/.test(appSrc),
     "app.js 透過 ensureEngine() 取用引擎，不在啟動時就抓 window.PhysicsLab");
+}
+
+// The engine should not parse every lab's supplementary notes on each
+// visit. A missing ID would silently hide a procedure, so check both ways.
+{
+  const PL = {};
+  require("vm").runInNewContext(fs.readFileSync("js/teaching-cards.js", "utf8"), { window: { PhysicsLab: PL } });
+  const cards = [...new Set(Object.values(PL.teachingCards).flatMap(group => Object.keys(group)))].sort();
+  const app = fs.readFileSync("js/app.js", "utf8");
+  const list = JSON.parse(/const CARD_IDS = new Set\((\[[^;]+\])\);/.exec(app)[1]).sort();
+  R.ok(cards.length && JSON.stringify(list) === JSON.stringify(cards),
+    "教案資料按實驗載入，清單與操作流程、因果說明相符", cards.length + " 題");
+  R.ok(!eager.includes("js/teaching-cards.js") && !list.includes("uniform-accel"),
+    "首頁與第一個實驗不必下載其他題目的教案");
+  for (const f of ["sw.js", "duo/embed.html", "tools/tests/harness.js"]) {
+    R.ok(fs.readFileSync(f, "utf8").includes("js/teaching-cards.js"), f + " 保留完整教案資料");
+  }
+}
+
+// The first link and course counts are available even before app.js runs.
+// Catch stale fallbacks when a course is added or the order changes.
+{
+  const { totalModules, totalExperiments, modules } = window.PhysicsLabCurriculum;
+  const first = modules[0].experiments[0];
+  R.ok(html.includes('id="hero-start" href="#' + first.id + '"') &&
+    html.includes('id="hero-start-title">' + first.title + '</span>'),
+    "首屏按鈕直接開啟課綱的第一題", first.id);
+  R.ok([["hero-exp-count", totalExperiments], ["stat-exp", totalExperiments], ["stat-mod", totalModules]]
+    .every(([id, value]) => html.includes('id="' + id + '">' + value + '<')),
+    "啟動腳本完成前已顯示正確模組數與實驗數");
 }
 
 const expDir = "js/experiments";

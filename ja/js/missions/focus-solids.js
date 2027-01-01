@@ -37,8 +37,11 @@
     for(let i=1;i<=10;i++){
       box([209,203-17*i,58],i%5===0?12:7,1.45,1,i%5?"chalk":"sun");
     }
-    for(const y of [109.5,126.5])rod([209,y,57],[229,y,57],1.5,"sun");
-    rod([225,109.5,57],[225,126.5,57],1.5,"sun");
+    // A shadow edge keeps the exact opening readable on a white page.
+    for(const [z,r,c] of [[55,3.1,"dark"],[58,1.6,"sun"]]){
+      for(const y of [109.5,126.5])rod([209,y,z],[229,y,z],r,c);
+      rod([225,109.5,z],[225,126.5,z],r,c);
+    }
 
     const {range:distance,h:height,pass:clear}=kit.studio.windowShot(vx,vy);
     const impact=!clear&&distance>=10;
@@ -178,7 +181,7 @@
       }else k.pad("初速度ベクトル",tip,"aim",xy(89,63,179,163));
       mark("発射台",[39,198,20],"shoot");
     }
-    mark("窓 x=10 m · 4.5–5.5 m",[225,118,57]);
+    mark("窓 x=10 m · 4.5–5.5 m",retry?[209,118,-54]:[225,118,57]);
     mark(retry?"的 20 ± 0.5 m":"的 20 m · R₀ 20–22 m",[379,202,0]);
   });
 
@@ -210,7 +213,11 @@
     // The bail is outside the sphere. String length is measured to the
     // centre of mass, including the portion taken up by the fitting.
     path(steps(64,t=>position(1.36*t-.68)),.86,"haze");
-    rod([240,31,0],position(angle,115),1.02,"chalk");
+    // Braided cord with a light strand along the front edge. Both follow
+    // the same radius; the bob's suspension and centre stay unchanged.
+    rod([240,31,0],position(angle,115),1.8,"slate");
+    const strand=position(angle,115);strand[2]=1.55;
+    rod([240,31,1.55],strand,.79,"chalk");
     rod(position(angle,113),position(angle,123),3.2,"dark",6);
     ball(bob,14.5,"brass");
     hoop(bob,14.25,1,"copper",[sin(angle),cos(angle),0]);
@@ -435,7 +442,12 @@
         for(const x of [125,243]){
           rod([x,y,0],[x+6,y,0],21.9,x===125?color:"dark");
         }
-        for(let n=0;n<3;n++)box([183+8*n,y,21.7],3,11,1,"dark",.28);
+        // An opaque sliding sleeve, not an empty or inactive tube. Closed
+        // hardware is identical on all three channels before observation.
+        for(const x of [135,239])hoop([x,y,0],21.7,1.4,"steel",[1,0,0]);
+        for(const dy of [-11,11])rod([135,y+dy,18.5],[239,y+dy,18.5],1.3,"steel");
+        box([191,y,22],36,14,3,"dark");
+        for(let n=0;n<3;n++)box([183+8*n,y,24],3,10,1.5,"steel",.28);
         if(pick===j)hoop([227,y,0],22,1.8,"chalk",[1,0,0]);
         if(k.phase===0&&seen&&!v)mark(["光電管 A","光電管 B","光電管 C"][j],[172,y,21],"dark"+j);
       }else if(stop){
@@ -577,11 +589,11 @@
       rod([102,65,12],[201,65,12],16,"slate");
       for(const pos of [105,112,120,187,192])rod([pos,65,12],[pos+2,65,12],17,"chrome");
       rod([201,65,12],[215,65,8],9,"brass");
-      for(const y of [59,71])rod([215,65,8],[272,y,8],1.35,"laser");
+      for(const y of [59,71])rod([215,65,8],[272,y,8],1.55,"sun");
       for(const y of [50,65,80])box([272,y,8],6,11,27,"steel");
-      for(const y of [59,71])for(const end of [45,65,85])rod([272,y,8],[382,end,8],.8,"laser");
+      for(const y of [59,71])for(const end of [45,65,85])rod([272,y,8],[382,end,8],1.05,"sun");
       box([385,65,8],5,56,23,"chalk");
-      for(const end of [45,65,85])box([385,end,20],6,4,3,"laser");
+      for(const end of [45,65,85])box([385,end,20],6,4,3,"sun");
       film(129,6,0,"sun");
       mark("基準フィルム R",[76,129,9]);
     }else if(!k.final){

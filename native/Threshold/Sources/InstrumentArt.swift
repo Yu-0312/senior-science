@@ -31,6 +31,8 @@ struct BenchProjection {
     let size: CGSize
     let scale, sinYaw, cosYaw, sinEl, cosEl: Double
     private let distance=1420.0
+    static let meterRadius=27.0
+    var meterCenter: CGPoint { screen(InstrumentPoint(220,0,26)) }
 
     init(_ size: CGSize, _ camera: BenchCamera, width: Double=534, vertical: Double=106) {
         self.camera=camera; self.size=size
@@ -63,15 +65,17 @@ struct InstrumentArt {
     typealias V = InstrumentPoint
     enum Finish {
         case steel, brass, shadow, rubber, glass, copper, emitter, black
+        /// Metal highlights stay below the silver numeral on the meter.
+        /// The copper lead is muted so that it cannot pass for a gold control.
         var colors: [Color] {
             switch self {
-            case .steel: [0x647d91,0xf7fcff,0xa7bed0,0x526d81,0x273e54,0x8faabd,0x304557].map(Color.init(rgb:))
-            case .brass: [0xb27a3c,0xffeed0,0xffc679,0xb0763a,0x754629,0xf1b465,0x854f2d].map(Color.init(rgb:))
-            case .copper: [0xb56340,0xffddba,0xea9667,0x965339,0x592c25,0xc86c40,0x763d24].map(Color.init(rgb:))
+            case .steel: [0x5d768a,0xc4d3de,0x90a8ba,0x4c667a,0x263c51,0x748ea1,0x2c4153].map(Color.init(rgb:))
+            case .brass: [0xb27a3c,0xffe3b0,0xf9c074,0xb0763a,0x754629,0xe8ad5f,0x854f2d].map(Color.init(rgb:))
+            case .copper: [0x7f5848,0xb98e79,0x976957,0x6b4638,0x3f2923,0x865a4a,0x50342b].map(Color.init(rgb:))
             case .shadow: [0x3e5a74,0x6b879f,0x344c63,0x1c354b,0x102338,0x314a61,0x0a1826].map(Color.init(rgb:))
             case .rubber: [0x1c2c3e,0x3b4c5c,0x243445,0x101f2f,0x09121c,0x1e3043,0x09131d].map(Color.init(rgb:))
-            case .emitter: [0x738597,0xeff5ff,0xb1ccdb,0x81adbd,0x496875,0x8caebe,0x435463].map(Color.init(rgb:))
-            case .glass: [Color.cyan.opacity(0.18),.white.opacity(0.045),.clear,.clear,Color.cyan.opacity(0.09),.white.opacity(0.12)]
+            case .emitter: [0x6d8092,0xd2dfe8,0xa8becc,0x7c9bab,0x47616f,0x84a0b0,0x3f505f].map(Color.init(rgb:))
+            case .glass: [0.28,0.06,0,0,0.05,0.22].map { Color(rgb:0xa9dcef).opacity($0) }
             case .black: [Color(rgb:0x08131e),Color(rgb:0x0d1c2d),Color(rgb:0x040b13)]
             }
         }
@@ -229,7 +233,8 @@ extension InstrumentArt {
         pen.fill(slot,with:.color(Color(rgb:0x051421)))
         let x=BrakeRail.coordinate(tick)
         stroke(p(-86,0,38),p(86,0,38),Color(rgb:0x47667b),2)
-        if tick>0 { stroke(p(-86,0,38),p(x,0,38),.sea,2.5) }
+        // Neutral fill. Green is a signal, and a gold line is an electron path.
+        if tick>0 { stroke(p(-86,0,38),p(x,0,38),Color(rgb:0xc9d8e4),2.5) }
         for i in stride(from:0,through:80,by:5) where !playback || i==0 || i==80 {
             let at=BrakeRail.coordinate(i)
             let major=i%20==0
@@ -237,8 +242,17 @@ extension InstrumentArt {
         }
         for end in [-1.0,1.0] {
             let center=p(end*97,0,38)
-            if playback { ring(center,2.5,.sea,1.35) }
+            if playback { ring(center,2.5,.amber,1.35) }
             else { bolt(center,2.45) }
+        }
+        // Engraved unit on a raised plate past the last stop. The carriage
+        // ends at x=96 and cannot cover the V at any voltage or yaw.
+        trim(102,117,12,32,41,.steel)
+        let cell=path([p(103.2,9.8,41.3),p(115.8,9.8,41.3),p(115.8,-9.8,41.3),p(103.2,-9.8,41.3)],closed:true)
+        pen.fill(cell,with:.color(Color(rgb:0x051421)))
+        let volt=path([p(105.2,6.3,41.5),p(109.5,-6.3,41.5),p(113.8,6.3,41.5)])
+        for (tone,width) in [(Color(rgb:0x36546b),3.8),(Color(rgb:0xf1f6fa),2.5)] {
+            pen.stroke(volt,with:.color(tone),style:StrokeStyle(lineWidth:width*unit,lineCap:.round,lineJoin:.round))
         }
         trim(x-10,x+10,15,38,46,.brass)
         for offset in [-4.0,0,4] {

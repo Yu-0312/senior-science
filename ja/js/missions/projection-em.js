@@ -62,6 +62,8 @@
     const [a,b]=extremes(c),[qa,qb]=[[1,2],[2.5,1.5],[4,3]][c.round];
     const part=i=>(i+1)/72,volts=j=>j/10;
     const heat=(i,j)=>[part(i)*volts(j)**2/a,(1-part(i))*volts(j)**2/b];
+    // A displayed 2.100 J can lie just outside the 5% window.
+    const joules=(q,u)=>num(q,abs(abs(q-u)-.05*u)<=.0005+1e-8?4:3);
     const error=(i,j)=>{const [u,v]=heat(i,j);return max(abs(1-u/qa),abs(1-v/qb));};
     const sector=list(70,i=>polar(108,97,78,5*i-85)),pos=j=>33+4.58*j;
     const label=i=>(i+1)+" / 72",supply=j=>num(volts(j),1)+" V";
@@ -84,7 +86,7 @@
         L(108,97,...disk(t%1),mint,2.2);port(108,97);
         for(const [n,goal,col]of [[0,qa,blue],[1,qb,gold]]){
           const y=23+85*n,k=+(t%1>=end);
-          W(335,y,(n?"B  ":"A  ")+num(q[n],3)+" J",col,17);
+          W(335,y,(n?"B  ":"A  ")+joules(q[n],goal)+" J",col,17);
           R(225,y+16,216,28,"#112a3d",steel,4);
           if(q[n]>0)R(228,y+19,209*min(1,q[n]/(goal*1.5)),22,n?"#70532c":"#245980","none",3);
           S(234,y+30,432,y+30,12,7,k===n&&j?mint:col);
@@ -95,7 +97,7 @@
         L(33,206,pos(90),206,steel,5);L(33,206,pos(j),206,mint,4);
       },
       grips:()=>[rail(0,sector,blue),rail(1,line(90,33,206,pos(90),206),mint)],
-      live:([i,j])=>readings("A "+(i+1)+"/72",supply(j),"Q(A) "+num(heat(i,j)[0],3)+" J","Q(B) "+num(heat(i,j)[1],3)+" J"),
+      live:([i,j])=>readings("A "+(i+1)+"/72",supply(j),"Q(A) "+joules(heat(i,j)[0],qa)+" J","Q(B) "+joules(heat(i,j)[1],qb)+" J"),
       judge([i,j]){
         const [u,v]=heat(i,j),ok=error(i,j)<=.05+1e-8;
         return {ok,note:ok?"電圧を保つと、各発熱量と抵抗値の積を足した値は一定になる。境目を動かすと2枚の発熱量の合計は変わる。":
@@ -484,7 +486,7 @@
     const gap=18+steps.indexOf(best);
     const ray=(i,j,k,r=63)=>polar(125,120,r,180-phi(i)-(k?1:-1)*half(j));
     const turret=list(71,i=>polar(125,120,105,180-phi(i)));
-    const degrees=q=>pm(q,1)+"°";
+    const degrees=q=>pm(q,abs(abs(turn(q-aim))-3)<=.05+1e-8?3:1)+"°";
     return {
       ask:quantities("測った2種類の蓄積エネルギーを2本の光の束に置き換える。内側の光源を動かして対称に開閉し、系の不変質量を "+target+" pg に最も近づけよう。2本は入れ替えてよい。外側の輪で全運動量の向きを "+degrees(aim)+"に合わせよう。許容差は ±3°。右を 0° とし、反時計回りを正とする。"),
       hint:"測った質量の増加分を a、b とする。光子自体の静止質量はゼロだが、2本のなす角が 2θ なら系の不変質量は 2√(ab) と sin θ の積だ。全運動量は光の進行方向で長さの比が a 対 b の2つのベクトルの和になる。",

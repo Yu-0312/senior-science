@@ -178,7 +178,7 @@ const T = {
   "thermo1": [(Q, W) => ({ "內能變化 ΔU": abs(Q - W) > 0.5 ? Q - W : undefined })],
   "newton-cooling": [(t0, te, k) => ({ "溫差減半所需時間": log(2) / k })],
   "phase-change": [(m, P) => ({ "熔化時間": 334000 * m / P, "融化後再燒到沸騰要": 4186 * 100 * m / P })],
-  "heat-transfer": [(dt, r) => ({ "熱流率": 1.2 * dt / r, "開 10 小時漏掉的電": 1.2 * dt / r * 10 / 1000 })],
+  "heat-transfer": [(dt, r) => ({ "熱流率": 1.2 * dt / r, "10 小時散失的熱能": 1.2 * dt / r * 10 / 1000 })],
   "heat-conduction": [(dt, L) => ({ "導熱功率": 400 * 1.2e-4 * dt / L, "1 小時可以熔掉的冰": 400 * 1.2e-4 * dt / L * 3600 / 334 })],
   "thermal-expansion": [(L, dt) => ({ "伸長 ΔL": 1.2e-5 * L * dt * 1000, "兩端卡死時的熱應力": 200e9 * 1.2e-5 * dt / 1e6 })],
   "calorimetry-mixing": [(h, c) => { const T1 = (140 * h + 100 * c) / 240; return { "平衡溫度": T1, "熱水放出的熱（冷水 100 g）": 0.14 * 4.186 * (h - T1) }; }],
@@ -235,7 +235,7 @@ const T = {
   "diffraction": [(a, l) => ({ "中央亮紋半寬 λL/a": l * 1e-9 * 2 / (a * 1e-6) * 1000, "第一暗紋的角度 θ": deg(asin(l * 1e-9 / (a * 1e-6))) })],
   "grating": [(n, l) => ({ "縫距 d": 1e6 / n, "第一級角度": deg(asin(l * n / 1e6)) })],
   /* 薄膜：亮的條件是光程差加半波長等於整數倍；檢查讀到的波長真的符合某一級 */
-  "thin-film": [(t, a, v) => { const opd = 2 * 1.33 * t * cos(deg(asin(sin(a) / 1.33))), m = Math.round(opd / v["反射最強的波長 λ"] - 0.5); return { "反射最強的波長 λ": opd / (m + 0.5), "膜裡的折射角 θ₂": a > 0.5 ? deg(asin(sin(a) / 1.33)) : undefined }; }, { own: true }],
+  "thin-film": [(t, a, v) => { const opd = 2 * 1.33 * t * cos(deg(asin(sin(a) / 1.33))), m = Math.round(opd / v["反射增強波長 λ"] - 0.5); return { "反射增強波長 λ": opd / (m + 0.5), "膜裡的折射角 θ₂": a > 0.5 ? deg(asin(sin(a) / 1.33)) : undefined }; }, { own: true }],
   "fresnel-diffraction": [(a, z) => { const n = pow(a * 1e-3, 2) / (532e-9 * z); return { "菲涅耳數 N_F": n, "中心亮度是入射光的": hypot(1 - Math.cos(PI * n), Math.sin(PI * n)) ** 2 }; }, { floor: 0.01 }],
   "prism-spectrometer": [(A, D) => ({ "折射率 n": sin((A + D) / 2) / sin(A / 2), "對稱光路的入射角": (A + D) / 2 })],
   "rgb-color-mixing": [(r, gg, b) => ({ "感知亮度 Y": 0.2126 * r + 0.7152 * gg + 0.0722 * b })],

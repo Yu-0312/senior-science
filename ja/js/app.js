@@ -240,40 +240,59 @@
     const entry = lateCss[file] = { link };
     entry.ready = new Promise(resolve => {
       link.rel = "stylesheet"; link.href = versioned(file);
-      const timeout = setTimeout(() => { entry.timedOut = true; resolve(false); }, 4000);
-      link.onload = () => { clearTimeout(timeout); entry.timedOut = false; entry.ready = Promise.resolve(true); resolve(true); };
-      link.onerror = () => {
-        clearTimeout(timeout);
-        if (lateCss[file] === entry) delete lateCss[file];
-        link.remove(); resolve(false);
+      const controls = file === "css/teaching.css";
+      const finish = ok => {
+        if (controls && lateCss[file] === entry)
+          document.documentElement.classList.toggle("basic-bench", !ok);
+        resolve(ok);
       };
-      if(file==="css/teaching.css")document.head.insertBefore(link,document.querySelector('link[href*="css/style.css"]'));
+      const timeout = setTimeout(() => { entry.timedOut = true; finish(false); }, 4000);
+      link.onload = () => {
+        clearTimeout(timeout); entry.timedOut = false;
+        entry.ready = Promise.resolve(true); finish(true);
+      };
+      link.onerror = () => {
+        clearTimeout(timeout); finish(false);
+        if (lateCss[file] === entry) delete lateCss[file];
+        link.remove();
+      };
+      if (controls) document.head.insertBefore(link, document.querySelector('link[href*="css/style.css"]'));
       else document.head.appendChild(link);
     });
     return entry.ready;
   }
   let enginePromise = null;
-  function ensureEngine() {
-    if (enginePromise) return enginePromise;
+  function startEngine() {
     const core = loadScript(versioned("js/sim-core.js")), css = Promise.all([ensureCss("css/teaching.css"),ensureCss("css/volume.css"),ensureCss("css/bench.css")]).then(styles => styles.every(Boolean));
     const files = ["js/work-log-reader.js", "js/sim-bench.js", ...ENGINE_ADDONS, "js/sim-apparatus.js", "js/sim-observe.js"];
-    files.concat("js/sim-path.js").forEach(f => preloadScript(versioned(f)));
+    files.forEach(f => preloadScript(versioned(f)));
     let partial = false;
     enginePromise = core.then(async () => {
       const PL = engine();
       if (!PL) return false;
       const results = await Promise.all(files.map(f => loadScript(versioned(f)).catch(err => { console.warn(err); return false; })));
       if (!PL.bench || !PL.apparatus) return false;
-      // 最後才掛自學步驟，確保前面的規律與觀察點已經註冊。缺件時仍能操作完整實驗台。
       const styled = await css;
       partial = results.includes(false) || !styled;
-      if (styled && loadedFiles.has(versioned("js/sim-insight.js"))) {
-        await loadScript(versioned("js/sim-path.js")).catch(err => { console.warn(err); partial = true; });
-      }
-      return true;
+      return { styled };
     }).catch(err => { console.error(err); return false; })
       .then(ok => { if (!ok || partial) enginePromise = null; return ok; });
     return enginePromise;
+  }
+  function ensureEngine(withPath = false) {
+    const engineReady = enginePromise || startEngine();
+    // Only self-study mounts the path. Decide per opening, even when a
+    // teacher and a student link share a still-loading engine. Always
+    // register the path after the insight and observation hooks.
+    if (!withPath) return engineReady.then(Boolean);
+    const file = versioned("js/sim-path.js");
+    preloadScript(file);
+    return engineReady.then(async status => {
+      if (status?.styled && loadedFiles.has(versioned("js/sim-insight.js"))) {
+        await loadScript(file).catch(err => console.warn(err));
+      }
+      return !!status;
+    });
   }
 
   /*
@@ -303,13 +322,27 @@
     return practice;
   }
 
+  // Only these lessons use the procedure or cause-and-effect cards.
+  // perf-test checks the list against both tables in teaching-cards.js.
+  const CARD_IDS = new Set([
+    "pendulum-measure-g", "spring-measure-k", "lens-focal-measurement", "lens-displacement",
+    "lens", "mirror", "iv-measurement", "heat-engine-principle",
+    "circuit-sandbox", "wheatstone", "closed-circuit-emf", "resistance-vs-temperature",
+    "resonance-tube-sound-speed", "current-balance", "cathode-ray-em", "motion-sensor",
+    "measurement-error", "geiger-statistics", "freefall", "inertia",
+    "collision2d", "recoil", "conservative", "newton-cooling",
+    "polarization", "diode-rectifier", "current-field", "lenz",
+    "ampere-force", "ballistic-pendulum", "rutherford", "electrostatic-shield",
+    "incline-friction-coefficient"
+  ]);
+
   /*
    * 確保某個實驗的程式碼已經就緒。回傳三種結果，畫面上的說法不一樣：
    *   "ready"    可以建置
    *   "missing"  課程目錄有這個實驗、但沒有對應的程式（真的還沒做）
    *   "failed"   有程式但載不到（離線、網路不穩）：要能重試，不能說成「尚在開發中」
    */
-  function ensureExperiment(id) {
+  function ensureExperiment(id, withPath = false) {
     const file = EXPERIMENT_FILES[id];
     const has = () => !!(engine() && engine().has(id));
     if (!has() && !file) return Promise.resolve("missing");
@@ -319,10 +352,16 @@
      * 用 preload 先把檔案抓下來但不執行；等一下 loadScript 用同一個網址，直接拿到這份。
      */
     if (!has() && file && !(engine() && engine().apparatus)) preloadScript(versioned("js/experiments/" + file));
-    return ensureEngine().then(ok => {
+    const ready = ensureEngine(withPath);
+    const cards = CARD_IDS.has(id) && versioned("js/teaching-cards.js");
+    if (cards) preloadScript(cards);
+    return ready.then(async ok => {
       if (!ok) return "failed";
-      if (has()) return "ready";
-      return loadScript(versioned("js/experiments/" + file)).then(() => (has() ? "ready" : "missing"));
+      await Promise.all([
+        !has() && loadScript(versioned("js/experiments/" + file)),
+        cards && loadScript(cards).catch(err => console.warn(err))
+      ]);
+      return has() ? "ready" : "missing";
     }).catch(err => { console.error(err); return "failed"; });
   }
 
@@ -683,7 +722,7 @@
       tab.addEventListener("click", () => selectCatalogModule(m.id));
     });
     bindCatalogTabKeys(tabs);
-    selectCatalogModule(catalogModule);
+    // refreshHomeProgress fills the chosen panel once the tabs are ready.
     document.querySelectorAll("#catalog-views button").forEach(b => {
       b.hidden = b.dataset.view === "exam" && !TW;
       b.addEventListener("click", () => setCatalogView(b.dataset.view));
@@ -710,6 +749,25 @@
     }
     if (view === "exam") renderCatalogRow("#catalog-exam", id => exams[id], "?x=1", id => exams[id]);
   }
+  // Native lazy loading can fetch a whole module of 960 px instrument
+  // photos below the fold, especially on slow connections. Queue only
+  // the catalog thumbnails. Links, dimensions and keyboard use are live
+  // immediately, and the other workspace callers keep their normal API.
+  const previews = new WeakMap();
+  function nearCatalog(list) {
+    if (!window.IntersectionObserver) return true;
+    previews.get(list)?.disconnect();
+    const sources = new WeakMap();
+    const watcher = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        watcher.unobserve(target);
+        if (target.isConnected && list.contains(target)) target.src = sources.get(target);
+      }
+    }, {rootMargin: "300px 0px"});
+    previews.set(list, watcher);
+    return (image, src) => { sources.set(image, src); watcher.observe(image); };
+  }
   function renderEquipment(hydrate){
     const gallery=$("#catalog-instruments"), tray=$("#gallery-tray"), select=$("#gallery-filter");
     if(!gallery)return;
@@ -734,11 +792,12 @@
     }
     select.onchange=()=>{
       const m=groups.find(m=>m.id===select.value)||groups[0];
+      const preview = nearCatalog(tray);
       tray.replaceChildren();
       for(const exp of use(m)){
         const pair=el("div","gallery-pair",tray);
         const a=el("a","gallery-launch",pair);
-        helper.bind(a,exp.id,{preview:true});
+        helper.bind(a,exp.id,{preview});
         el("strong",null,a).textContent=exp.title;
         const method=window.PhysicsLabVolumes.get(exp.id);
         el("span",null,a).textContent=method===exp.title?"実践課題":method;
@@ -807,6 +866,7 @@
     goText.textContent = done === 0 ? "最初から始める" : done === total ? "もう一度最初から" : "続き：" + next.title;
     go.insertAdjacentHTML("beforeend", ARROW_SVG);
 
+    const preview = nearCatalog(panel);
     const list = el("ol", "catalog-list", panel);
     labs.forEach((exp, i) => {
       const li = el("li", null, list);
@@ -820,7 +880,7 @@
       if(window.PhysicsLabVolumes?.has(exp.id)){
         const instrument=el("a","catalog-art-link",li);
         instrument.setAttribute("aria-label","立体実習 · "+exp.title);
-        window.PhysicsWorkspace?.bind(instrument,exp.id,{preview:true});
+        window.PhysicsWorkspace?.bind(instrument,exp.id,{preview});
         li.prepend(instrument);
       }
     });
@@ -1298,6 +1358,7 @@
     if (!old || !old.parentNode) return old;
     // 建到一半就失敗的實驗沒有 api.stop 可以呼叫，由 root 上的 signal 收尾
     if (old._plAbort) { try { old._plAbort.abort(); } catch (e) {} }
+    if (old.previousElementSibling?.classList.contains("step-fallback")) old.previousElementSibling.remove();
     const next = document.createElement("div");
     next.id = "sim-root";
     old.parentNode.replaceChild(next, old);
@@ -1325,7 +1386,7 @@
     Object.assign(OBS, { id, stages: [], done: {}, nudged: false });
     document.querySelectorAll(".finish-nudge").forEach(n => n.remove());
     const plist = $("#practice-list");
-    if (plist) { plist.innerHTML = ""; plist.dataset.state = "loading"; }
+    if (plist) { plist.innerHTML = ""; plist.dataset.state = stageFlag() ? "idle" : "loading"; }
     updateFinish();
 
     showView("exp");
@@ -1406,6 +1467,7 @@
     loading.setAttribute("role", "status");
     loading.textContent = "シミュレーションを読み込んでいます…";
     const formula = ensureFormula();
+    const simulation = ensureExperiment(exp.id, view.classList.contains("is-path"));
     // Start the stage layout with the simulation. A failed download should
     // offer the same retry as the engine, never leave a half-built stage.
     const layout = !stageFlag() || loadScript(versioned("js/teacher-stage.js")).then(() => {
@@ -1422,11 +1484,11 @@
         loadScript(versioned("js/teacher-index.js")), ensureCss("css/lesson.css"), loadScript(versioned("js/teacher-presets.js"))
       ]), closeStageMenu);
     });
-    const exploring = !stageFlag() && exploreRequested() && ensureEngine().then(async ok => {
+    const exploring = !stageFlag() && exploreRequested() && ensureEngine(true).then(async ok => {
       if (ok) await Promise.all([ensureCss("css/explore.css").catch(err => console.warn(err)), ...["js/teacher-moments.js", "js/teacher-presets.js", "js/teacher-questions.js", "js/explore-checks.js", "js/sim-explore.js"]
         .map(file => loadScript(versioned(file)).catch(err => console.warn(err)))]);
     });
-    const ready = Promise.all([ensureExperiment(exp.id), layout, formula, teaching, exploring])
+    const ready = Promise.all([simulation, layout, formula, teaching, exploring])
       .then(([state, hasLayout]) => hasLayout ? state : "failed");
     ready.then(state => {
       if (token !== openToken) return;
@@ -1442,17 +1504,24 @@
           $("#exp-present")?.focus({preventScroll:true});
           window.scrollTo({top:resume.top,behavior:"instant"});
         });
-        if (!simRoot.classList.contains("is-path")) {
-          view.classList.remove("is-path");
-          if (stepwise() && !stageFlag() && !loadedFiles.has(versioned("js/sim-path.js"))) {
-            const note = el("div", "step-fallback", simRoot);
-            note.setAttribute("role", "status");
-            el("span", null, note).textContent = "学習ステップがまだ読み込まれていません。先に実験を操作するか、ステップの読み込みをもう一度試してください。";
-            const again = el("button", "study-btn", note);
-            again.type = "button"; again.textContent = "もう一度試す";
-            again.addEventListener("click", retry);
-            simRoot.prepend(note);
-          }
+        const path = simRoot.classList.contains("is-path");
+        if (!path) view.classList.remove("is-path");
+        const missingPath = !path && stepwise() && !loadedFiles.has(versioned("js/sim-path.js"));
+        const missingCards = CARD_IDS.has(id) && !engine().teachingCards;
+        if (!stageFlag() && (missingPath || missingCards)) {
+          const note = el("div", "step-fallback", simRoot);
+          note.setAttribute("role", "status");
+          el("span", null, note).textContent = missingPath
+            ? "学習ステップがまだ読み込まれていません。先に実験を操作するか、ステップの読み込みをもう一度試してください。"
+            : "読み込みに失敗：" + "説明";
+          const again = el("button", "study-btn", note);
+          again.type = "button"; again.textContent = "もう一度試す";
+          again.addEventListener("click", () => openExp(id, {
+            settings: engine()?.share?.snapshot?.(), top: scrollY
+          }));
+          // Self-study hides unrelated children of the simulation grid.
+          if (path) simRoot.before(note);
+          else simRoot.prepend(note);
         }
         if (!stageFlag()) markVisited(id);
         arrangeStage();
@@ -1498,7 +1567,9 @@
       }
       typeset(ul);
     };
-    ready.then(loadPractice);
+    // The stage does not display or check the student exercise sheet.
+    // Returning to student mode calls openExp again and starts that sheet.
+    if (!stageFlag()) ready.then(loadPractice);
     const formulaBox = $("#guide-formula");
     formulaBox.textContent = "";
     formula.then(() => { if (token === openToken) showFormula(formulaBox, exp.formula); });
@@ -1671,6 +1742,8 @@
   }
 
   function highlightSidebar(id, modId) {
+    // The drawer does not appear on Home. Build its index on the first lesson.
+    if (!$("#module-list").firstElementChild) buildSidebar();
     document.querySelectorAll(".exp-item.active").forEach(x => { x.classList.remove("active"); x.removeAttribute("aria-current"); });
     if (sideFill[modId]) sideFill[modId]();
     const item = document.querySelector('.exp-item[data-id="' + CSS.escape(id) + '"]');
@@ -1771,7 +1844,9 @@
         const first = FLAT.find(inScope).exp;
         start.hidden = !!target;
         start.href = "#" + first.id;
-        start.querySelector("span").textContent = "自習 · " + first.title;
+        const title = $("#hero-start-title");
+        if (title) title.textContent = first.title;
+        else start.querySelector("span").textContent = "自習 · " + first.title;
       }
       if (target) {
         resume.href = "#" + target.exp.id;
@@ -2230,6 +2305,11 @@
     setTimeout(finish,450);
   }
 
+  function thresholdRoute(id) {
+    if (id !== "photoelectric") return null;
+    const params = new URLSearchParams(location.hash.split("?")[1] || "");
+    return params.has("threshold") ? params : null;
+  }
   let leaveThreshold = null;
   async function openThreshold(params) {
     setStageFlag(false);
@@ -2279,10 +2359,8 @@
     document.querySelector("dialog.investigate")?.close();
     if (leaveThreshold) { leaveThreshold(); leaveThreshold = null; }
     const id = SAFE.hashId(location.hash);
-    if (id === "photoelectric") {
-      const params = new URLSearchParams(location.hash.split("?")[1] || "");
-      if (params.has("threshold")) { openThreshold(params); return; }
-    }
+    const optics = thresholdRoute(id);
+    if (optics) { openThreshold(optics); return; }
     if (id === "prepare") {
       setStageFlag(true);
       const pair = SAFE.frameLink(location.hash);
@@ -2305,7 +2383,7 @@
       clearExpToc();
       showView("home"); document.title = "物理実験室｜動かして学ぶ中高の物理";
       if (homeState !== "fresh") paintHome(true);
-      if (wasExp) selectCatalogModule(pickCatalogModule());
+      else if (wasExp) selectCatalogModule(pickCatalogModule());
       // Back should reveal the same row even if the summary above it
       // changed height. A new Home link starts at the top.
       if (wasExp && booted) {
@@ -2536,7 +2614,6 @@
   /* ------------------------------- 啟動 ------------------------------- */
   function init() {
     auditCurriculum();
-    buildSidebar();
     $("#home-view").addEventListener("click", e => {
       const link = e.target.closest(".catalog-panel a[href^='#']");
       if (!link || e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -2556,7 +2633,6 @@
       const main = $("#main-content");
       main.focus({ preventScroll: true }); main.scrollIntoView({ block: "start" });
     });
-    if (!byId[SAFE.hashId(location.hash)]) paintHome(true);
     applyTheme(preferredTheme());
 
     $("#theme-toggle").addEventListener("click", () => {
@@ -2779,13 +2855,24 @@
       if (!event.isTrusted) { scheduleStageFit(); return; }
       stageResizeTimer = setTimeout(scheduleStageFit, 120);
     });
-    /*
-     * 字型載完再排一次教師版版面。document.fonts.ready 一取用就會強制整份文件重算樣式，
-     * 放在初始化裡等於讓第一個畫面多等一次（節流時約 50 ms）；延到畫面畫出來之後。
-     */
-    requestAnimationFrame(() => setTimeout(() => {
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleStageFit()).catch(() => {});
-    }, 0));
+    // A stalled font host must not delay the page load or SW registration.
+    // Keep the system fallback on disk, and reconnect only when online.
+    const fonts = $("#optional-fonts");
+    if (fonts?.content && /^https?:$/.test(location.protocol)) {
+      function useFonts(event) {
+        const navigation = event.type === "load" && performance.getEntriesByType?.("navigation")[0];
+        if (navigator.onLine === false || navigation?.serverTiming?.some(t => t.name === "pl-offline")) {
+          window.addEventListener("online", useFonts, { once: true });
+          return;
+        }
+        document.head.appendChild(fonts.content);
+        fonts.remove();
+      }
+      window.addEventListener("load", useFonts, { once: true });
+      document.fonts?.addEventListener?.("loadingdone", () => {
+        if (document.body.classList.contains("stage-only")) scheduleStageFit();
+      });
+    }
     window.addEventListener("hashchange", route);
     route();
     booted = true;
@@ -2847,7 +2934,7 @@
    */
   (function () {
     const early = SAFE.hashId(location.hash);
-    if (early && byId[early]) ensureExperiment(early).catch(() => {});
+    if (early && byId[early] && !thresholdRoute(early)) ensureExperiment(early).catch(() => {});
   })();
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startApp);

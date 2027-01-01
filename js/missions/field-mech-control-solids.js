@@ -981,17 +981,21 @@
     k.rod(P(0,a),P(r,a),5.5,"steel");
     for(const [i,c]of [[0,"mint"],[1,"hot"]]){
       const d=r-2*i;
-      k.rod(P(d,a,-6),P(d,a,12),10,c);k.ball(P(d,a,14),4,"steel");
+      k.rod(P(d,a,-6),P(d,a,12),10,c);
+      // Stagger the grips above the probes. Both remain on the
+      // measured radii and move the same fixed-spacing carriage.
+      if(!i)k.rod(P(d,a,12),P(d,a,31),2.4,"steel");
+      k.ball(P(d,a,i?14:31),5.7,i?"brass":"mint");
       k.path(arc(42,f=>P(d,w*f,-15)),1.55,sent?"dark":c);
       if(sent){
         if(a>0)k.path(arc(42,f=>P(d,a*f,-14)),1.8,c);
         const height=i?21:43;
-        k.rod(P(d,a,12),P(d,a,height),1.4,c);
+        k.rod(P(d,a,i?14:31),P(d,a,height),1.4,c);
         k.arrow(P(d,a,height),P(d-4.375*d*w*w/15,a,height),2.35,c);
       }
     }
     rail(k,0,"內探頭沿臂滑動",9,r-4,i=>P(2+i,a,14));
-    rail(k,0,"外側探頭",9,r-4,i=>P(4+i,a));
+    rail(k,0,"外側探頭",9,r-4,i=>P(4+i,a,31));
     rail(k,1,"角速刻度",14,10*w-5,knob);
   });
 

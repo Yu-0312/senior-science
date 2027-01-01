@@ -40,8 +40,14 @@
       draw(s,t){
         const x=foot(s[5]),hz=54;
         P([[30,hz],[18,hz],[18,167],[30,167]],ink,2.6);
-        L(18,98,18,122,bg,5);L(6,101,30,101,red,3);L(11,117,25,117,blue,3);
-        W(53,109,"12 V",ink,16);
+        // The ammeter branch and the full slide wire both span 12 V.
+        // A battery placed in the left vertical would put them in series.
+        P([[18,167],[18,221],[209,221]],ink,2.5);
+        P([[223,221],[461,221],[461,167]],ink,2.5);
+        L(209,208,209,234,red,3.4);L(223,213,223,229,blue,3.4);
+        dot(18,167,ink);dot(461,167,ink);
+        W(257,205,"12 V",ink,17);
+        W(57,107,"I* "+display+" mA",blue,16);
         C(42,hz,15,bg,ink,2);W(42,hz,"A",ink,17);
         L(57,hz,64,hz,ink,2.7);S(64,hz,105,hz,5,6,ink);W(84,26,"X",ink,18);
         L(105,hz,129,hz,ink,2.8);port(115,hz,mint);
@@ -59,11 +65,11 @@
         W(293,115,"ΣR = "+sum(s)+" Ω",gold,18);
         L(30,167,450,167,steel,10);L(30,167,x,167,mint,6);
         strip(30,179,450,179,60,10,8);
-        W(30,213,"0",ink,17);W(156,213,mark(s[5]),mint,19);
-        W(290,213,"→ "+display+" mA",blue,18);W(426,213,"120 cm",ink,16);
+        W(30,203,"0",ink,17);W(120,203,mark(s[5]),mint,18);
+        W(424,203,"120 cm",ink,16);
       },
       grips:s=>[...blocks.map((r,k)=>toggle(k,X(k),84,s[k]?gold:mint,r+" Ω")),rail(5,line(60,30,167,450,167),mint)],
-      live:s=>"ΣR = "+sum(s)+" Ω    "+mark(s[5])+"    ΔV = "+num(s[5]/5,1)+" V",
+      live:s=>"ΣR = "+sum(s)+" Ω    "+mark(s[5])+"    U(L)\u202f=\u202f"+num(s[5]/5,1)+" V",
       judge(s){
         const I=reading(s),d=12*Rx/(Rx+sum(s))-s[5]/5;
         const ok=equal(I,display)&&equal(d,0);
@@ -81,19 +87,30 @@
     const current=i=>20+5*i,ms=i=>1000*charge/current(i),trace=i=>v*ms(i);
     const best=list(18,i=>i).find(i=>abs(trace(i))<=blur);
     const X=d=>315+10*d,limit=d=>max(171,min(459,X(d)));
-    const selector=list(18,i=>point(82,110,58,(144+i*14)*rad));
+    // The current and duration change reciprocally. Grabbing their
+    // intersection preserves the charge, i.e. the shaded area in I–t.
+    const selector=list(18,i=>[20+125*ms(i)/ms(0),173-1.2*current(i)]);
     const mark=i=>current(i)+" mA",label=j=>pm(j-12)+" mm";
     return {
-      ask:"從後筆儲能定電流放到前筆，這段時間閃光。像點每毫秒移動 "+pm(v)+" mm，向右為正。選能讓軌跡不長於 "+blur+" mm 的最小電流檔，再移起拍線讓軌跡置中，取最近 1 mm。",
+      ask:"從後筆儲能定電流放到前筆，這段時間閃光。像點每毫秒移動 "+pm(v)+" mm，向右為正。選能讓軌跡不長於 "+blur+" mm 的最小電流檔。拖左圖矩形的角，面積是放出的電量。再移起拍線讓軌跡置中，取最近 1 mm。",
       hint:"電容是 1 mF。把兩筆 mJ 各乘二開根號，就是各自的電壓。電壓差的數值等於放出的 mC，除以 mA 得到秒數。起拍時，像點要在中心哪一側？",
       axes:[axis("閃光電流",18,0,mark),axis("起拍位置",24,12,label)],
       example:[best,12+round(-trace(best)/2)],
       draw([i,j],t){
         const x=j-12,dx=trace(i);
-        W(80,24,"1 mF",ink,18);
-        C(82,110,59,"#192d45",steel,3);P(selector,dim,2.5);
-        for(const [n,p]of selector.entries())L(...point(82,110,n%2?53:47,(144+n*14)*rad),...p,dim,1.5);
-        L(82,110,...selector[i],blue,3.7);port(82,110);
+        const [a,b]=selector[i];
+        W(80,15,"1 mF",ink,17);
+        for(let m=1;m<=5;m++){
+          L(20,173-24*m,146,173-24*m,steel,1,true);
+          L(20+25*m,41,20+25*m,173,steel,1,true);
+        }
+        R(20,b,a-20,173-b,"#12475c",blue,1);
+        if(t>0)R(20,b,t*(a-20),173-b,"#205b6f","none",1);
+        A(20,173,20,32,dim,1.8);A(20,173,152,173,dim,1.8);
+        P(selector,blue,2.5);
+        for(const [x,y]of selector)dot(x,y,blue,2.6);
+        L(a,b,a,173,blue,2.5);L(20,b,a,b,blue,2.5);
+        dot(20+(a-20)*t,173,ink);
         W(80,193,mark(i),blue,19);W(80,221,num(ms(i))+" ms",dim,16);
         W(313,22,pm(v)+" mm/ms",mint,18);
         R(164,56,302,107,"#102434",dim,6);
@@ -109,7 +126,7 @@
         W(310,218,label(j),gold,19);
       },
       grips:()=>[rail(0,selector,blue),rail(1,line(24,X(-12),181,X(12),181),gold)],
-      live:([i,j])=>mark(i)+"    "+num(ms(i),2)+" ms    "+label(j)+" → "+pm(j-12+trace(i),2)+" mm",
+      live:([i,j])=>mark(i)+"    "+num(ms(i),2)+" ms    "+label(j)+"\u202f→\u202f"+pm(j-12+trace(i),2)+" mm",
       judge([i,j]){
         const d=trace(i),ok=i===best&&equal(j-12+d/2,0,.5);
         return {ok,note:(ok?"同樣兩個儲能狀態之間，流過的電荷固定。電流加大，曝光時間就縮短。":
@@ -120,46 +137,57 @@
     };
   });
 
-  kit.consequence.add("meter-loading","兩支表共用一個分接頭",c=>{
+  kit.consequence.add("meter-loading","用兩支表分流，並保住端電壓",c=>{
     const [a,b]=c.rows,g=[1,2,.5][c.round];
     const rs=r=>r.x*r.ys[0]/(100-r.ys[0]),source=(rs(a)+rs(b))/2;
-    const X=i=>39+4.25*i,Y=j=>206-4.25*j,board=grid(42,42,(i,j)=>[X(i),Y(j)]);
+    // Both meters use the same supply rails. Each U is one continuous
+    // resistance wire. Its moving lead selects the active portion.
+    const x=k=>k?375:105;
+    const bank=(k,i)=>{
+      const d=k?-1:1,step=9.4;
+      return [x(k)+d*step*(min(14,max(0,i-14))-7),165-step*min(i,14,42-i)];
+    };
+    const wires=[0,1].map(k=>list(42,i=>bank(k,i)));
     const ratio=(i,j)=>(b.x+j)/(a.x+i);
     const error=(i,j)=>100*source/(source+1/(1/(a.x+i)+1/(b.x+j)));
     const pass=(i,j)=>equal(ratio(i,j),g)&&error(i,j)<=5+1e-8;
-    const answer=board.map(p=>p.slice(2)).filter(p=>pass(...p)).sort(([i,j],[u,v])=>i+j-u-v)[0];
+    const answer=list(42,i=>list(42,j=>[i,j])).flat().filter(p=>pass(...p)).sort(([i,j],[u,v])=>i+j-u-v)[0];
     const value=n=>n+" kΩ";
     return {
-      ask:"在兩條並聯支路分別接上 "+a.x+" kΩ 的 A 表和 "+b.x+" kΩ 的 B 表。移動分接頭，左右調 A、上下調 B 各自串入的電阻。讓 A 電流是 B 的 "+g+" 倍，原端口的電壓下降不超過 5%，新增電阻總和最小。",
+      ask:"在兩條並聯支路分別接上 "+a.x+" kΩ 的 A 表和 "+b.x+" kΩ 的 B 表。沿兩段折回的電阻線各移一個表夾，每格串入 1 kΩ。讓 A 電流是 B 的 "+g+" 倍，原端口的電壓下降不超過 5%，新增電阻總和最小。",
       hint:"用兩筆原誤差估計等效內阻。把表阻乘以誤差百分數，再除以 100 減該百分數。新負載是兩支路的並聯值。比較端口電壓，別拿任一支表的分壓代替。",
       axes:[axis("A 串入",42,0,value),axis("B 串入",42,0,value)],example:answer,
       draw([i,j],t){
-        const x=X(i),y=Y(j),V=100-error(i,j);
-        R(31,19,194,196,"#102437",steel,6);
-        for(let k=0;k<=42;k+=2){
-          const col=k%10?steel:dim;
-          L(X(k),Y(0),X(k),Y(42),col,1);L(X(0),Y(k),X(42),Y(k),col,1);
+        const V=100-error(i,j);
+        // The outer ends form one bus. The two meter returns meet below
+        // their own openings, without crossing or shorting a supply wire.
+        const outer=wires.map(q=>q[0][0]);
+        P([[outer[0],165],[outer[0],222],[outer[1],222],[outer[1],165]],ink,2.2);
+        P([[105,146],[105,151],[141,151],[141,190],[339,190],[339,151],[375,151],[375,146]],dim,2.2);
+        port(240,222,red);port(240,190,blue);
+        for(const [k,r,n,col]of [[0,a.x,i,blue],[1,b.x,j,gold]]){
+          const trace=wires[k],X=x(k),xy=trace[n];
+          P(trace,steel,9);
+          if(n)P(trace.slice(0,n+1),col,5);
+          for(let h=0;h<=42;h++)dot(...trace[h],h%7?dim:ink,h%7?1.4:2.8);
+          // Keep the sliding clip connected to the upper terminal only.
+          const d=xy[0]-X;
+          P([xy,[X+d*.55,80],[X,80],[X,100]],col,2.7);
+          W(X,12,(k?"B   +":"A   +")+n+" kΩ",col,16);
+          C(X,122,23,"#152e41",col,2.3);
+          W(X,122,"V",ink,17);
+          // Trace the currently included series turns, not the unused tail.
+          if(n)dot(...bank(k,t*n),ink,3);
+          W(X,166,r+" kΩ",ink,16);
         }
-        L(X(0),y,x,y,blue,5);L(x,Y(0),x,y,gold,5);
-        W(125,229,"A →   "+value(i),blue,16);W(14,116,"B",gold,17);
-        W(349,22,"B ↑   "+value(j),gold,18);
-        P([[261,100],[278,100],[278,61],[310,61]],ink,2.6);
-        P([[278,100],[278,140],[310,140]],ink,2.6);
-        for(const [y,r,s,q,col]of [[61,a.x,i,"A",blue],[140,b.x,j,"B",gold]]){
-          C(326,y,16,bg,col,2);W(326,y,q==="A"?"Vₐ":"Vᵦ",col,17);
-          L(342,y,354,y,col,2.4);S(354,y,436,y,8,6,col);L(436,y,447,y,col,2.2);
-          W(387,y+24,"Σ "+(r+s)+" kΩ",col,16);
-          dot(278+29*t,y,col);
-        }
-        P([[447,61],[447,140]],ink,2.4);L(447,100,464,100,ink,2.5);
-        port(261,100);port(464,100);
-        L(261,195,454,195,steel,8);
-        L(261,195,261+193*max(0,(V-85)/15),195,V>=95?mint:red,6);
-        L(261+193*2/3,184,261+193*2/3,205,ink,2);
-        W(357,222,num(V,3)+"%",ink,17);
+        W(240,42,"I(A) / I(B)",dim,16);W(240,69,num(ratio(i,j),3),ink,18);
+        W(240,117,num(V,3)+"%",V<95?red:mint,17);
+        L(190,145,290,145,steel,9);
+        L(190,145,190+100*max(0,(V-85)/15),145,V>=95?mint:red,6);
+        L(190+200/3,134,190+200/3,155,ink,2.4);
       },
-      grips:()=>[pad(0,1,board,mint)],
-      live:([i,j])=>"A +"+value(i)+"    B +"+value(j)+"    Iₐ/Iᵦ = "+num(ratio(i,j),3)+"    Δ = "+num(error(i,j),4)+"%",
+      grips:()=>[rail(0,wires[0],blue),rail(1,wires[1],gold)],
+      live:([i,j])=>"A +"+value(i)+"    B +"+value(j)+"    I(A)/I(B)\u202f=\u202f"+num(ratio(i,j),3)+"    Δ\u202f=\u202f"+num(error(i,j),4)+"%",
       judge([i,j]){
         const ok=pass(i,j)&&i+j===answer[0]+answer[1];
         return {ok,note:ok?"電流按兩路總阻值的反比分配。兩路並接後，電源承受的等效阻值比任一路都低。":
@@ -297,6 +325,8 @@
     const [a,b]=c.rows,m=a.ys[0],M=[40,72,96][c.round],z=[1,3,2][c.round];
     const other=b.ys[0]*M/(63.5/2*z),balance=24*other/(m+other),weight=.01*(m+other);
     const pivot=i=>38+6*i,stop=j=>202-5*j,arm=i=>i/2+" cm",load=j=>num(j/5)+" mN";
+    // A small deflection indicates which end has the larger torque.
+    // A tilt is feedback on sign only. Neither mass is read from it.
     return {
       ask:"保留第一班的銅。第二班通過相同電量，換成 X 離子卡，每個離子收 "+z+" 個電子，莫耳質量 "+M+" g/mol。把兩份質量掛在 24 cm 輕桿兩端。移吊點讓桿平衡，再把右側秤標放在總重。各取最近一格。",
       hint:"假設全部電量都參與反應。相同電量析出的質量比要用每莫耳質量除以電子數。銅是 63.5 g/mol，每個離子收兩個電子。用左右力矩相等找吊點。取 g = 10 m/s²。",
@@ -305,19 +335,27 @@
         const x=pivot(i),y=stop(j);
         W(179,20,"X    "+M+" g/mol    "+z+" e⁻",gold,17);
         L(27,40,337,40,steel,6);R(x-12,35,24,11,dim,"none",2);
-        S(x,47,x,81,5,7,ink);L(x,81,x,100,ink,2.5);
-        R(34,94,296,12,steel,dim,2);strip(38,112,326,112,48,4);
-        for(const [k,col] of [blue,gold].entries()){
-          const u=k?326:38;
-          L(u,107,u,147,col,2);
-          P([[u-25,170],[u,147],[u+25,170]],col,2);
-          R(u-25,169,50,10,col,"none",3);
-          W(u,203,k?"X":"Cu",col,19);
+        S(x,47,x,68,5,7,ink);L(x,68,x,98,ink,2.5);
+        const delta=balance-i/2;
+        const tilt=.116*delta/(.8+abs(delta))*(.8+.2*t);
+        const pin=u=>[x+(u-x)*cos(tilt),98+(u-x)*sin(tilt)];
+        const left=pin(38),right=pin(326);
+        L(38,98,326,98,dim,1.6,true);
+        L(...left,...right,steel,10);
+        L(...left,x,98,blue,3);L(x,98,...right,gold,3);
+        for(let k=0;k<=48;k++){
+          const [u,w]=pin(pivot(k));
+          L(u,w+4,u,w+(k%4?8:13),dim,1.4);
         }
-        L(38,130,x,130,blue,3);L(x,130,326,130,gold,3);
-        L(x,120,x,137,mint,2);
-        W(122,156,arm(i),blue,18);W(240,156,arm(48-i),gold,18);
-        W(180,191,"24 cm",ink,17);
+        for(const [k,col] of [blue,gold].entries()){
+          const [u,w]=k?right:left;
+          L(u,w,u,w+36,col,2);port(u,w,col);
+          P([[u-22,w+56],[u,w+36],[u+22,w+56]],col,2);
+          R(u-24,w+55,48,8,col,"none",3);
+          W(k?326:38,219,k?"X":"Cu",col,19);
+        }
+        W(120,158,arm(i),blue,18);W(241,158,arm(48-i),gold,18);
+        W(180,196,"24 cm",ink,17);
         L(378,48,378,207,steel,7);
         strip(402,202,402,52,30,5,12);
         W(444,52,"6",dim,17);W(444,202,"0",dim,17);
@@ -449,23 +487,41 @@
     const [a,b]=c.rows,w=[a.ys[0],b.ys[0],a.ys[0]],names=["A","B","C"];
     const aim=[[1,0,3],[-1,3,0],[3,0,-1]][c.round],colors=[blue,gold,mint];
     const signals=s=>s.map((n,k)=>(n-2)*w[k]+(s[(k+1)%3]-2)*w[(k+1)%3]);
-    const X=i=>86+i*38,Y=k=>44+k*73;
+    const Y=k=>41+77*k;
+    // Two opposed tap banks and a neutral jumper. Restrict the loose
+    // plug to a socket instead of snapping to an unrelated panel edge.
+    const plugs=names.map((_,k)=>[[94,-19],[94,19],[155,0],[216,19],[216,-19]].map(([x,y])=>[x,Y(k)+y]));
     const label=n=>n===2?"旁路":pm(n-2)+" 匝";
     return {
-      ask:"A、C 重播前筆的磁鐵動作，B 重播後筆。三拍依序是 AB、BC、CA 同時動。把每組線圈接到帶正負號的匝數，讓三拍的串聯總訊號依序為 "+aim.map(t=>pm(t)).join("、")+"。中間的 0 代表旁路。",
+      ask:"A、C 重播前筆的磁鐵動作，B 重播後筆。三拍依序是 AB、BC、CA 同時動。把每組線圈接到帶正負號的匝數，讓三拍的串聯總訊號依序為 "+aim.map(t=>pm(t)).join("、")+"。把插頭移到左列反接或右列正接。中間的 0 代表旁路。",
       hint:"三組線圈互不影響。每匝的感應電壓以原偏轉為單位，反接會變號。看哪一拍要互相抵消，再比較這兩組與第三組疊加時的差異。",
       axes:names.map(k=>axis(k+" 接頭",4,2,label)),example:w.map((x,k)=>2+(aim[k]-aim[(k+1)%3]+aim[(k+2)%3])/(2*x)),
       draw(s,t){
         const q=signals(s);
         for(const [k,col]of colors.entries()){
-          const y=Y(k),x=X(s[k]);
+          const y=Y(k),bank=plugs[k],tip=bank[s[k]];
+          R(49,y-35,213,70,"#15283b",steel,9);
           W(24,y,names[k],col,19);
-          L(54,y-15,54,y+15,dim,5);
-          for(let h=0;h<3;h++)R(41,y-13+h*10,26,6,"#14283c",col,3);
-          for(let n=0;n<=4;n++){
-            port(X(n),y,col);W(X(n),y+26,pm(n-2),n===2?dim:ink,16);
+          // The common lead bends into the chosen winding tap.
+          for(const side of [-1,1]){
+            const x=155+61*side;
+            for(const dir of [-1,1]){
+              const p=y+dir*19;
+              L(x,p,x-11*side,p,dim,1.5);
+              const turns=dir===1?1:2;
+              P(curve(24,u=>[x-(11+23*u)*side,p-5*abs(sin(turns*PI*u))]),col,2);
+              L(x-34*side,p,x-34*side,y,col,1.4);
+              W(x+25*side,p,pm(side*(dir===1?1:2)),ink,16);
+            }
           }
-          P([[54,y-15],[54,y-24],[x,y-24],[x,y]],col,2.5);
+          L(128,y,182,y,col,1.8);W(155,y+23,"0",dim,16);
+          for(const p of bank)port(...p,col);
+          // Route the lead to a lower socket around the outside of the
+          // winding, without passing through the upper socket.
+          const edge=tip[0]<155?54:256;
+          P(tip[1]>y?[[155,y-31],[edge,y-31],[edge,y],[tip[0],y],tip]:
+            [[155,y-31],[tip[0],y-31],tip],col,3.3);
+          port(155,y-31,ink);
         }
         for(const [k,f]of q.entries()){
           const x=300+66*k;
@@ -478,8 +534,8 @@
           W(x,216,pm(f),mint,18);
         }
       },
-      grips:()=>colors.map((col,k)=>rail(k,line(4,X(0),Y(k),X(4),Y(k)),col)),
-      live:s=>"AB   BC   CA    "+signals(s).map(x=>pm(x)).join("    "),
+      grips:()=>colors.map((col,k)=>({...rail(k,plugs[k],col),reach:24})),
+      live:s=>signals(s).map((x,k)=>["AB","BC","CA"][k]+"\u202f"+pm(x)).join("    "),
       judge(s){
         const q=signals(s),k=q.findIndex((x,n)=>x!==aim[n]),ok=k<0;
         return {ok,note:ok?"靠近的 S 極和遠離的 N 極在這裡都讓磁通量減少。反接繞組能翻轉其中一份訊號。":
@@ -504,7 +560,17 @@
         C(122,120,103,"#122538",steel,2);
         for(let k=0;k<=12;k+=2)C(122,120,122*B(k),"none",steel,1.2);
         for(let n=0;n<24;n++)L(122,120,...tip(12,n),n%6?steel:dim,1.1);
-        for(const [k,r] of [a,b].entries())A(122,120,...point(122,120,110,-r.x*rad),k?gold:blue,3.5);
+        // Signed perpendicular height, rather than the projection along
+        // the wire, controls the out-of-plane magnetic force.
+        const tip0=tip(i,j);
+        for(const [k,r] of [a,b].entries()){
+          const col=k?gold:blue,d=-r.x*rad,projection=122*B(i)*cos((15*j-r.x)*rad);
+          const foot=point(122,120,projection,d);
+          if(projection<0)L(122,120,...foot,col,1.6,true);
+          L(...tip0,...foot,col,2.2,true);
+          A(122,120,...point(122,120,110,d),col,3.5);
+          C(...foot,3,bg,col,1.5);
+        }
         A(122,120,...tip(i,j),mint,5);port(122,120);
         W(352,24,num(B(i))+" T     "+15*j+"°",mint,18);
         const f=forces(i,j);
@@ -522,7 +588,7 @@
         }
       },
       grips:()=>[pad(0,1,board,mint)],
-      live:([i,j])=>num(B(i))+" T    "+(j*15)+"°    A   B    "+forces(i,j).map(unit).join("    "),
+      live:([i,j])=>num(B(i))+" T    "+(j*15)+"°    "+forces(i,j).map((x,k)=>(k?"B":"A")+"\u202f"+unit(x)).join("    "),
       judge([i,j]){
         const f=forces(i,j),ok=pass(i,j);
         return {ok,note:ok?"原本兩力等大，改變場的方向後，兩條導線垂直於場的分量也分別改變了。":
@@ -543,31 +609,42 @@
       return {peak,v,z:1000*(.5*peak*u+.5*(peak+v)*d)};
     };
     const u=sqrt(2*h*.001/(high*(1-high/low))),X=i=>30+5.85*i;
-    const secs=i=>num(i/50)+" s";
+    const secs=i=>num(i/50)+" s",V=v=>105-620*v;
+    const rise=list(45,k=>[X(k),V(physical(k,0).peak)]);
+    // The end jaw reads the tip through a short stalk, so both controls
+    // remain available when the low-current interval is zero.
+    const stop=i=>list(25,k=>[X(i+k),V(physical(i,k).v)+35]);
     return {
-      ask:"磁架從靜止開始，先用較大電流升起，再換成較小電流減速。假設力不隨高度改變。移上排換檔片和下排終點，讓磁架在 "+h+" mm 高處瞬間靜止，容許 ±0.3 mm。每格 0.02 s。",
+      ask:"磁架從靜止開始，先用較大電流升起，再換成較小電流減速。假設力不隨高度改變。拖速度圖的藍色峰頂切換電流，再沿斜線移金色終點夾，讓磁架在 "+h+" mm 高處瞬間靜止，容許 ±0.3 mm。每格 0.02 s。",
       hint:"質量 0.03 kg，g = 9.8 m/s²。用前筆的重量減支持力推回磁力，依電流比算後筆。秤面不能顯示負值。速度圖回到零時，底下的面積就是高度。",
       axes:[axis("上升加速",45,0,secs),axis("減速歷時",25,0,secs)],
       example:[round(50*u),round(-50*u*high/low)],
       draw([i,j],t){
-        const {peak,v,z}=physical(i,j),x=X(i),y=X(i+j),V=v=>85-496*v;
-        L(30,85,X(70),85,dim,1.8);L(30,24,30,135,steel,1.7);
-        P([[30,85],[x,V(peak)],[y,V(v)],[y,85]],"none",0,"#143645",true);
-        L(30,85,x,V(peak),blue,3.3);L(x,V(peak),y,V(v),gold,3.3);
-        dot(y,V(v),equal(v,0)?mint:gold,5);
-        L(x,V(peak),x,146,blue,1.6,true);
-        L(y,V(v),y,200,gold,1.6,true);
-        strip(30,145,X(45),145,45,5);
-        strip(x,200,X(i+25),200,25,5);
-        L(30,145,x,145,blue,5);L(x,200,y,200,gold,5);
-        W(99,17,"v  (mm/s)",dim,16);
+        const {peak,v,z}=physical(i,j),x=X(i),y=X(i+j),path=stop(i);
+        const top=V(peak),end=V(v),base=V(0);
+        A(23,base,X(70)+7,base,dim,1.8);L(30,36,30,179,steel,1.8);
+        for(let k=5;k<=70;k+=5)L(X(k),base-4,X(k),base+4,dim,1.2);
+        P([[30,base],[x,top],[y,end],[y,base]],"none",0,"#143645",true);
+        if(v<0){
+          const cross=X(i-50*peak/low);
+          P([[cross,base],[y,end],[y,base]],"none",0,"#5b343d",true);
+        }
+        P(rise,blue,1.5);
+        for(const [k,[u,h]]of rise.entries())if(k%5===0)L(u,h-4,u,h+3,blue,1.4);
+        P(path,gold,1.5);
+        for(const [k,[u,h]]of path.entries())if(k%5===0)L(u,h-3,u,h+4,gold,1.4);
+        L(30,base,x,top,blue,3.3);L(x,top,y,end,gold,3.3);
+        L(y,end,y,end+35,gold,2.1);dot(y,end,equal(v,0)?mint:gold,5);
+        const m=t*(i+j);
+        dot(X(m),V((high*min(i,m)+low*max(0,m-i))/50),ink,3);
+        W(92,17,"v  (mm/s)",dim,16);
         W(353,17,"h* = "+num(z,2)+" mm",equal(z,h,.3)?mint:ink,17);
         W(82,225,b.x+" A   "+secs(i),blue,17);
         W(395,225,a.x+" A   "+secs(j),gold,17);
         W(235,225,"t = "+secs(i+j),ink,16);
       },
-      grips:([i])=>[rail(0,line(45,30,145,X(45),145),blue),rail(1,line(25,X(i),200,X(i+25),200),gold)],
-      live:([i,j])=>b.x+" A   "+secs(i)+"    "+a.x+" A   "+secs(j)+"    v = "+pm(1000*physical(i,j).v)+" mm/s    h* = "+num(physical(i,j).z)+" mm",
+      grips:([i])=>[rail(0,rise,blue),rail(1,stop(i),gold)],
+      live:([i,j])=>b.x+" A\u202f"+secs(i)+"    "+a.x+" A\u202f"+secs(j)+"    v\u202f=\u202f"+pm(1000*physical(i,j).v)+" mm/s    h*\u202f=\u202f"+num(physical(i,j).z)+" mm",
       judge([i,j]){
         const {v,z}=physical(i,j),ok=equal(v,0)&&equal(z,h,.3);
         return {ok,note:ok?"高檔多出的上升力比低檔的向下合力小。上升加速時間較長，兩段速度圖的面積才是總位移。":
@@ -725,31 +802,36 @@
     const [a,b]=c.rows,tau=(b.x-a.x)/log((a.ys[0]-20)/(b.ys[0]-20)),T=3*(c.round+1),N=10*T;
     const start=a.ys[0]-20,net=t=>start*exp(-t/tau),sum=t=>tau*(start-net(t));
     const cuts=[1,2].map(k=>-tau*log(1-k/3*(1-net(T)/start)));
-    const X=i=>33+414*i/N,Y=i=>161-1.42*net(i/10),stamp=i=>num(i/10)+" s";
+    const X=i=>49+405*i/N,Y=i=>115-.84*net(i/10),Z=i=>193-49*sum(i/10)/sum(T),stamp=i=>num(i/10)+" s";
     const counts=(i,j)=>[sum(i/10),sum(j/10)-sum(i/10),sum(T)-sum(j/10)];
     return {
-      ask:"從前筆時刻重新計時，觀察接下來 "+T+" 秒。拖兩道時間閘，將預期淨計數分成三等份。藍閘在前、金閘在後，各自取最接近的 0.1 秒。",
+      ask:"從前筆時刻重新計時，觀察接下來 "+T+" 秒。沿上方每秒淨計數曲線移藍閘，再沿下方累計曲線移金閘，將預期淨計數分成三等份。藍閘在前、金閘在後，各自取最接近的 0.1 秒。",
       hint:"先從兩筆都扣掉每秒 20 次背景，再求半衰期。曲線下的面積是累計淨計數。指數曲線的面積和那一段掉下來的高度成正比，試試把總落差三等分。",
       axes:[axis("第一道閘",N,0,stamp),axis("第二道閘",N,N,stamp)],example:cuts.map(x=>round(10*x)),
       draw([i,j],t){
         const good=i<=j;
         for(const [u,v,col]of good?[[0,i,"#16405c"],[i,j,"#403822"],[j,N,"#123d36"]]:[[0,N,"#302130"]]){
           const points=list(v-u,k=>[X(u+k),Y(u+k)]);
-          P([[X(u),161],...points,[X(v),161]],"none",0,col,true);
+          P([[X(u),115],...points,[X(v),115]],"none",0,col,true);
         }
-        P(list(N,i=>[X(i),Y(i)]),ink,2.4);
-        for(const k of [1,2]){
-          const y=Y(0)+(Y(N)-Y(0))*k/3;
-          L(33,y,447,y,dim,1.5,true);
+        W(21,79,"R",dim,18);W(21,162,"Σ",dim,18);
+        P(list(N,k=>[X(k),Y(k)]),ink,2.5);
+        strip(X(0),116,X(N),116,N,10);
+        L(X(0),193,X(N),193,steel,1.6);
+        P(list(N,k=>[X(k),Z(k)]),mint,2.5);
+        // Both readings belong to the same proposed gate times.
+        // Indicate the pupils' own count intervals, not the correct cuts.
+        for(const [n,col]of [[i,blue],[j,gold]]){
+          L(X(n),Y(n),X(n),Z(n),col,2.2);
+          L(X(0),Z(n),X(n),Z(n),col,1.6,true);
+          dot(X(n),Y(n),col);dot(X(n),Z(n),col);
         }
-        strip(33,165,447,165,N,10);
-        L(X(i),Y(i),X(i),161,blue,3);
-        L(X(j),Y(j),X(j),197,gold,3);
-        W(106,22,stamp(i),blue,17);W(239,22,"N    0 → "+num(sum(T),1),ink,17);W(378,22,stamp(j),gold,17);
-        W(32,220,"0",dim,16);W(443,220,stamp(N),dim,16);
-        W(231,220,good?counts(i,j).map(x=>num(x,1)).join("    |    "):"↔",mint,17);
+        dot(X(N*t),Y(N*t),ink,3.2);dot(X(N*t),Z(N*t),ink,3.2);
+        W(82,19,stamp(i),blue,17);W(239,19,"N    0 → "+num(sum(T),1),ink,17);W(398,19,stamp(j),gold,17);
+        W(32,221,"0",dim,16);W(443,221,stamp(N),dim,16);
+        W(231,221,good?counts(i,j).map(x=>num(x,1)).join("    |    "):"↔",mint,17);
       },
-      grips:()=>[rail(0,list(N,i=>[X(i),Y(i)]),blue),rail(1,line(N,33,197,447,197),gold)],
+      grips:()=>[rail(0,list(N,i=>[X(i),Y(i)]),blue),rail(1,list(N,j=>[X(j),Z(j)]),gold)],
       live:([i,j])=>stamp(i)+"    "+stamp(j)+"    "+(i<=j?counts(i,j).map(x=>num(x,2)).join("   |   "):"兩道閘順序相反"),
       judge([i,j]){
         const ok=equal(i/10,cuts[0],.05)&&equal(j/10,cuts[1],.05);
@@ -764,29 +846,46 @@
     const [a,b]=c.rows,scale=[.5,1.5,2][c.round];
     const size=r=>r.x*tan(rad*r.ys[0]/2),beta=(a.x+b.x)*scale/(size(a)+size(b));
     const rho=1+hypot(1,beta),phi=90+atan(1/beta)/rad;
-    const r=i=>1+i/10,deg=j=>90+2*j,site=(i,j)=>point(183,180,39*r(i),-deg(j)*rad);
-    const dial=list(45,j=>point(450,180,151,-deg(j)*rad));
+    const r=i=>1+i/10,deg=j=>90+2*j,site=(i,j)=>point(213,207,39*r(i),-deg(j)*rad);
+    const dial=list(45,j=>point(213,207,191,-deg(j)*rad));
     const radius=i=>num(r(i))+" a",angle=j=>deg(j)+"°";
     return {
-      ask:"把入射偏距改成兩筆平均的 "+scale+" 倍。粒子由左向右，從中心上方掠過。用右盤定方位，在左圖沿半徑移動切線，標出最近點。方位從向右逆時針量，取最近 2° 和 0.1 a。",
+      ask:"把入射偏距改成兩筆平均的 "+scale+" 倍。粒子由左向右，從中心上方掠過。轉外弧定方位，沿同一半徑移動切線，標出最近點。綠線試畫這組設定的軌道，能量不足時不會出現。方位從向右逆時針量，取最近 2° 和 0.1 a。",
       hint:"兩筆 b tan(散射角/2) 的平均是長度單位 a。新偏距除以 a 得 β。能量與角動量守恆給出 (r/a)² = 2r/a + β²。最近點在入射來向與出射方向的角平分線上。",
       axes:[axis("最近距離",30,0,radius),axis("最近點方位",45,0,angle)],
       example:[round((rho-1)*10),round((phi-90)/2)],
       draw([i,j],t){
-        const [x,y]=site(i,j),d=deg(j)*rad,dx=23*sin(d),dy=23*cos(d),lane=180-39*beta;
-        for(let n=1;n<=4;n++)P(curve(36,u=>point(183,180,39*n,-(90+90*u)*rad)),steel,1.3);
-        L(17,180,246,180,dim,1.5);L(183,18,183,201,dim,1.6);
-        L(20,lane,183,lane,blue,1.5,true);
-        A(17,lane,75,lane,blue,3);L(183,lane,183,180,blue,2.5);
-        L(183,180,x,y,gold,2.7);
-        A(x-dx,y-dy,x+dx,y+dy,mint,3.2);
-        C(183,180,8,gold);W(215,165,"+",gold,19);
-        W(124,213,"r = "+radius(i),mint,18);
+        const [x,y]=site(i,j),d=deg(j)*rad,dx=20*sin(d),dy=20*cos(d),lane=207-39*beta;
+        for(let n=1;n<=4;n++)P(curve(36,u=>point(213,207,39*n,-(90+90*u)*rad)),steel,1.4);
+        L(22,207,248,207,dim,1.5);L(213,16,213,222,dim,1.6);
+        L(33,lane,213,lane,blue,1.7,true);
+        A(33,lane,93,lane,blue,3);L(213,lane,213,207,blue,2.6);
         P(dial,steel,8);
-        for(const [k,p]of dial.entries())L(...point(450,180,k%5?144:137,-deg(k)*rad),...p,dim,1.8);
-        L(450,180,...dial[j],gold,3.3);port(450,180);
-        W(389,213,angle(j),gold,18);
-        W(292,24,"b / a = "+num(beta,3),ink,16);
+        for(const [k,p]of dial.entries())L(...point(213,207,k%5?185:180,-deg(k)*rad),...p,dim,1.6);
+        L(213,207,...dial[j],gold,2.4);
+        // Repulsive Kepler orbit r/a = (e²−1)/(e cos δ−1).
+        // Use the trial periapsis and orientation, not the solved β.
+        // Clip to the quadrant of this sector and its 4.4 a field.
+        const e=r(i)-1;
+        if(e>1){
+          const limit=Math.acos((1+(e*e-1)/4.4)/e);
+          const lo=max(-limit,PI/2-d),hi=min(limit,PI-d);
+          const at=u=>{
+            const q=hi-u*(hi-lo),rho=(e*e-1)/(e*cos(q)-1);
+            return point(213,207,39*rho,-d-q);
+          };
+          P(curve(56,at),mint,2.5);dot(...at(t),ink,3);
+        }else if(e===1)L(x,y,...point(213,207,171.6,-d),mint,3.4);
+        A(x-dx,y-dy,x+dx,y+dy,ink,3.2);
+        C(213,207,8,gold);W(246,193,"+",gold,19);
+        W(354,22,"b / a = "+num(beta,3),ink,17);
+        W(354,55,"r = "+radius(i),mint,19);W(354,87,"φ = "+angle(j),gold,18);
+        P(curve(42,u=>point(360,205,81,-u*PI)),steel,1.7);
+        L(280,205,442,205,dim,1.6);
+        A(280,205,360,205,blue,3.1);
+        L(360,205,...point(360,205,81,-d),gold,1.9,true);
+        A(360,205,...point(360,205,81,PI-2*d),mint,3.5);
+        port(360,205,ink);
       },
       grips:([,j])=>[rail(0,list(30,i=>site(i,j)),mint),rail(1,dial,gold)],
       live:([i,j])=>radius(i)+"    "+angle(j)+"    (r/a)² − 2r/a = "+num(r(i)**2-2*r(i),2),
@@ -899,32 +998,45 @@
     const total=rate*(a.x+b.x),overlap=i=>a.x-2.5*i;
     const sigma=i=>sqrt(total+2*rate*overlap(i)),uncert=i=>100*sigma(i)/total;
     const best=list(30,i=>i).find(i=>uncert(i)<=limit);
-    const X=t=>35+t*2.6,band=j=>20+j/2,delay=i=>2.5*i+" s",bar=j=>"±"+band(j);
+    const at=(t,r=92)=>point(112,116,r,(120+300*t/(a.x+b.x))*rad);
+    const reader=list(30,i=>at(2.5*i)),band=j=>20+j/2,delay=i=>2.5*i+" s",bar=j=>"±"+band(j);
     return {
-      ask:"把兩次量測的長度改成同一串事件的兩個時窗，重疊時同一事件會數兩次。移動第二窗，找相加後相對標準差不超過 "+limit+"% 的最早起點，再把誤差棒半長設為總計數的標準差，取最近 0.5 次。",
+      ask:"把兩筆量測的長度當成同一串事件的兩個時窗，重疊時同一事件會數兩次。沿圓周拖金色第二窗，找相加後相對標準差不超過 "+limit+"% 的最早起點，再把誤差棒半長設為總計數的標準差，取最近 0.5 次。",
       hint:"每秒平均 5 次。先用原相對標準差反推每窗的預期次數。把時間拆成只數一次和數兩次的部分，獨立區段的變異數能相加，重複區的次數乘二，變異數會乘幾倍？",
       axes:[axis("第二窗起點",30,0,delay),axis("誤差棒半長",44,0,bar)],
       example:[best,round(2*sigma(best))-40],
       draw([i,j],t){
-        const p=X(2.5*i),q=X(a.x),u=X(2.5*i+b.x),h=band(j)*4.25;
-        R(X(0),19,q-X(0),26,"#173953",blue,4);
-        R(p,58,u-p,26,"#453524",gold,4);
-        W((X(0)+q)/2,32,a.x+" s",blue,17);
-        W((p+u)/2,71,b.x+" s",gold,17);
-        L(p,50,q,50,mint,5);
-        strip(35,94,X(a.x+b.x),94,31,5);
-        W(345,31,"∩   "+overlap(i)+" s",mint,17);
-        L(240,119,240,145,ink,2);
-        L(240-h,132,240+h,132,blue,3.3);
-        for(const x of [240-h,240+h])L(x,123,x,141,blue,3.5);
-        W(239,161,"μ = "+total+"    ± "+band(j),ink,18);
-        strip(46,201,434,201,44,4);
-        L(46,192,434,192,steel,5);
-        L(46,192,46+388*j/44,192,blue,4);
-        W(48,223,"±20",dim,16);W(432,223,"±42",dim,16);
+        const delay=2.5*i,h=band(j)*2.2,y=217-4.3*j;
+        const arc=(start,length,r,col,w)=>{
+          if(length>0)P(curve(70,u=>at(start+u*length,r)),col,w);
+        };
+        C(112,116,104,"#11273e",steel,2);
+        for(let n=0;n<=a.x+b.x;n+=5)L(...at(n,n%25?94:61),...at(n,101),dim,1.3);
+        arc(0,a.x+b.x,62,steel,8);arc(0,a.x+b.x,92,steel,8);
+        arc(0,a.x,62,blue,9);
+        arc(delay,b.x,92,gold,9);
+        arc(delay,overlap(i),77,mint,7);
+        L(...at(a.x,56),...at(a.x,84),blue,2);
+        L(...at(delay,72),...at(delay,99),gold,2);
+        dot(...at(delay+b.x),ink,3);
+        W(112,87,a.x+" s",blue,16);
+        W(112,116,"∩   "+overlap(i)+" s",mint,16);
+        W(112,145,b.x+" s",gold,16);
+        W(112,215,"+"+delay+" s",gold,17);
+        L(268,116,362,116,dim,1.6,true);
+        L(313,116-h,313,116+h,blue,3.3);
+        for(const u of [116-h,116+h])L(291,u,335,u,blue,3.3);
+        port(313,116,ink);
+        R(270,99,86,34,"#153549",steel,6);
+        W(313,116,"μ = "+total,ink,17);
+        W(309,224,bar(j),blue,17);
+        strip(425,217,425,217-44*4.3,44,4,9);
+        L(407,217,407,217-44*4.3,steel,5);
+        L(407,217,407,y,blue,4);A(398,y,351,116-h,blue,1.8);
+        W(454,26,"42",dim,16);W(454,217,"20",dim,16);
       },
-      grips:()=>[rail(0,line(30,X(0),71,X(a.x),71),gold),rail(1,line(44,46,192,434,192),blue)],
-      live:([i,j])=>delay(i)+"    ∩   "+overlap(i)+" s    "+bar(j)+"    σ? / μ   "+num(100*band(j)/total,3)+"%",
+      grips:()=>[rail(0,reader,gold),rail(1,line(44,407,217,407,217-44*4.3),blue)],
+      live:([i,j])=>delay(i)+"    ∩\u202f"+overlap(i)+" s    "+bar(j)+"    σ?\u202f/\u202fμ\u202f"+num(100*band(j)/total,3)+"%",
       judge([i,j]){
         const ok=i===best&&equal(band(j),sigma(i),.25);
         return {ok,note:(ok?"重疊讓同一串事件一起起伏。維持這個總計數期望值，錯開兩窗能降低變異數。":
@@ -943,31 +1055,37 @@
     const gainA=a.ys[0]/100,gainB=b.ys[0]/100;
     const ratio=n=>B0/A0*(gainB/gainA)**n,lead=n=>100*(ratio(n)-1);
     const event=list(20,n=>n).find(n=>ratio(n)>1);
-    const X=i=>274+i*9,Y=j=>205-j*3.75,scope=grid(20,50,(i,j)=>[X(i),Y(j)]);
+    const x=k=>26+9*k,y=k=>119-111*log(ratio(k));
+    const eventTrack=list(20,k=>[x(k),y(k)]),jaw=j=>258+4*j;
     const time=i=>5*i+" 代",delta=j=>num(j/10,1)+"%";
     return {
-      ask:"數學接力圖上，A 從 "+A0+" 開始，B 從 100 開始。每五代，A、B 各乘上前、後筆顯示值除以 100，視為精確倍率。移右邊的十字框，左右找 B 首次超過 A 的五代節點，上下標出這時 B 比 A 多百分之幾，取最近 0.1%。",
+      ask:"數學接力圖上，A 從 "+A0+" 開始，B 從 100 開始。每五代，A、B 各乘上前、後筆顯示值除以 100，視為精確倍率。沿左圖移動接力棒，找 B 首次超過 A 的五代節點。拉開右下量爪，以 A 為基準標出 B 領先的百分比，取最近 0.1%。",
       hint:"左圖畫 ln(B/A)，零線表示兩者相等。每一格，B/A 會乘上兩個倍率的比。先找由負變正的那一步，再用新比值減一算領先百分比。不要把兩隊總數當分母。",
       axes:[axis("接力進度",20,0,time),axis("B 領先",50,0,delta)],example:[event,round(10*lead(event))],
       draw([i,j],t){
-        const x=k=>26+9*k,y=k=>119-111*log(ratio(k));
         W(118,17,"ln(B/A)",ink,17);
         for(let k=0;k<=20;k+=5)L(x(k),34,x(k),207,steel,1.5);
         L(22,119,213,119,dim,1.8,true);W(12,119,"0",dim,16);
-        P(list(20,k=>[x(k),y(k)]),blue,2.4);
-        for(let k=0;k<=20;k++)dot(x(k),y(k),k===i?gold:blue,k===i?5:2.8);
+        P(eventTrack,blue,2.4);
+        if(i)P(eventTrack.slice(0,i+1),gold,3.4);
+        for(let k=0;k<=20;k++)dot(x(k),y(k),k<i?gold:blue,k%5?2.8:4);
         L(x(i),y(i),x(i),206,gold,1.6,true);
-        W(120,223,time(i)+"    "+delta(j),ink,16);
-        R(265,8,199,207,"#132538",steel,5);
-        W(239,Y(50),"5%",mint,16);W(239,Y(0),"0%",mint,16);
-        W(X(0),226,"0",gold,16);W(X(10),226,"50",gold,16);W(451,226,"100",gold,16);
-        for(let n=0;n<=20;n++)L(X(n),Y(0),X(n),Y(50),n%5?steel:dim,1.1);
-        for(let k=0;k<=50;k+=5)L(X(0),Y(k),X(20),Y(k),k%10?steel:dim,1);
-        L(X(i),Y(0),X(i),Y(50),gold,2.3);
-        L(X(0),Y(j),X(20),Y(j),mint,2.5);
+        dot(x(t*i),y(t*i),ink,3);
+        W(119,223,time(i),gold,17);
+        const a=jaw(0)+88,b=jaw(0)+88*ratio(i);
+        W(238,45,"A",blue,17);W(238,83,"B",gold,17);
+        L(jaw(0),45,a,45,blue,8);L(jaw(0),83,b,83,gold,8);
+        L(a,34,a,105,blue,2.2,true);
+        L(b,72,b,104,gold,2);dot(b,83,ink);
+        W(356,120,"B / A   "+num(ratio(i),5),ink,17);
+        L(258,168,458,168,steel,9);strip(258,175,458,175,50,10,10);
+        L(258,147,258,184,blue,3);L(258,168,jaw(j),168,mint,5);
+        L(jaw(j),143,jaw(j),169,mint,4);
+        W(269,205,"0%",dim,16);W(447,205,"5%",dim,16);
+        W(356,211,delta(j),mint,18);
       },
-      grips:()=>[pad(0,1,scope,mint)],
-      live:([i,j])=>time(i)+"    B / A = "+num(ratio(i),5)+"    "+delta(j),
+      grips:()=>[rail(0,eventTrack,gold),rail(1,line(50,jaw(0),153,jaw(50),153),mint)],
+      live:([i,j])=>time(i)+"    B\u202f/\u202fA\u202f=\u202f"+num(ratio(i),5)+"    "+delta(j),
       judge([i,j]){
         const ok=i===event&&equal(j/10,lead(i),.05);
         return {ok,note:ok?"每一格都讓比值乘上一樣的倍數。超前的時刻取決於開局差距，百分比要用當時的 A 作基準。":

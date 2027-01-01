@@ -431,7 +431,7 @@
       D.text(ctx,"m₂/m₁ = "+PL.fmt(sMr.get(),1),W-20,22,{color:PL.col("text"),size:12,align:"right",weight:"700"});
       D.text(ctx,"|b| "+compare+" R + R₂",20,46,{color:PL.col("text-dim"),size:12,weight:"700"});
       D.text(ctx,meet,W-20,46,{color:impactX===null?PL.col("warn"):PL.col("ok"),size:12,align:"right",weight:"700"});
-      AP.poolBall(ctx, X(p2), Y(p2), p2.r * scale, "#d9463b", 3);
+      AP.poolBall(ctx, X(p2), Y(p2), p2.r * scale, "#d9463b", null);
       AP.poolBall(ctx, X(p1), Y(p1), p1.r * scale, "#f4f2ea", null);
       if (Math.abs(Math.hypot(p1.x - p2.x, p1.y - p2.y) - p1.r - p2.r) < 1e-9) {
         D.line(ctx, X(p1), Y(p1), X(p2), Y(p2), "rgba(20,32,40,0.9)", 2.4, [4, 3]);

@@ -66,6 +66,28 @@ struct DarkMeter {
     private(set) var replayCount = 0
     private(set) var corrected = false
     private(set) var opened = false
+    // Saved predictions must precede the second pulse, even if a later
+    // control is restored or the user reviews the opening pulse.
+    private(set) var sketch: TurnSketch?
+    var canSketch: Bool { !opened && shots.count == 1 }
+
+    @discardableResult mutating func recordSketch(_ a: Int, _ b: Int) -> Bool {
+        guard canSketch, let proposal = TurnSketch(a,b), sketch != proposal else { return false }
+        sketch = proposal
+        return true
+    }
+
+    var sketchSummary: String? {
+        guard let sketch else { return nil }
+        let rows = Channel.allCases.map { channel in
+            let reading = TurnSketch.Evidence(shots,channel)
+            let mark = sketch[channel]
+            return "\(channel.rawValue)  \(TurnSketch.distance(mark)) · " +
+                reading.verdict(mark) + " · Possible range " + reading.range
+        }
+        return "Before pulse 2 · Proposed reach at 460 nm and 0.80 V\n" + rows.joined(separator:"\n")
+    }
+
     private(set) var prediction: Bool?
     // A reading from the detector is a binary signal. The two instantaneous
     // velocities below are model evidence from replaying that same pulse.
@@ -684,6 +706,7 @@ struct DarkMeter {
             lines.append("A · \(metal(.a)!.rawValue)    B · \(metal(.b)!.rawValue)")
             lines.append("Stopping potential at 460 nm · " + interval)
         }
+        if let sketchSummary { lines.append(sketchSummary) }
         if let recordedPair { lines.append(recordedPair.summary) }
         if let sensorNote { lines.append(sensorNote.summary) }
         if let pinned { lines.append(pinned.summary) }

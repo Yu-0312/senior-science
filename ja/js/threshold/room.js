@@ -103,10 +103,31 @@
   }
   const helpers={el,btn,link,row,tell,pill,stat,dial,overlay};
   const path=(key,teach)=>"#photoelectric?threshold="+key+(teach?"&teach=1":"");
+  // A teacher can start at any question. Keep the instrument presets
+  // independent of the student's private notebook, even on a shared Mac.
+  const questions=[
+    ["meters","dark","二つのゼロ","どちらもゼロなら、管の中でも同じことが起きたのだろうか？","460 nm・1倍・0.80 V。最初の記録を見て、二つの班で別々の説明を考えよう。","ゼロになる理由を二通り書こう。"],
+    ["draw","dark","位置を描く","最初の光で、電子はどこまで進むだろう？","2回目の照射の前に、両方の管に印を付けよう。電子が金属を離れなければ出発点を選ぼう。","A、B の管にそれぞれ予想の印を付けよう。出発点が 0%、反対側が 100%。"],
+    ["zero","dark","逆電圧ゼロ","逆電圧だけをゼロにすると、どの説明が成り立つだろう？","青色光の波長と毎秒の光子数は一定。両方のメーターの値を予想してから、もう一度光を当てよう。","0 V の A、B の値を記録し、最初と違うところに丸を付けよう。"],
+    ["passes","trace","折り返し","同じ電子が印を二度通るとき、何が変わるだろう？","最初の照射を再生。時間軸を動かして復路で黄色い線を通る時刻を見つけ、往路と復路の速度の矢印と運動エネルギーをそれぞれ比べよう。","往路と復路の速度の矢印を描き、運動エネルギーを記録しよう。"],
+    ["rate","arrival","光子数5倍","毎秒の光子数が5倍になったら、表示はどう変わる？","460 nm、0.80 V のまま光子数を5倍にして測ろう。元の記録に切り替えて比べよう。","1倍と5倍の表示を比べよう。メーターの表示から電子の個数はわかるだろうか？"],
+    ["uv","arrival","波長変更","波長だけを変えたら、二つの管は同じ反応をする？","1倍、0.80 V に戻す。460 nm と 260 nm を比べてから共通の時計を巻き戻し、到着の順を調べよう。","260 nm の最終表示を記録し、時計を戻して見つけた証拠を図にしよう。"]
+  ].map(([id,mode,label,title,act,write],index)=>({id,mode,label,title,act,write,index}));
+  const classroom=q=>path(q.mode,true)+"&ask="+q.id;
+  // The six-question activity keeps two marks in memory. Browser Back and
+  // Forward can revisit them. Leaving this activity clears the class drawing.
+  let classDrawing=null;
+  function questionAt(params){
+    if(params.get("teach")!=="1")return null;
+    return questions.find(q=>q.mode===params.get("threshold")&&q.id===params.get("ask"));
+  }
   function open(root,params,{loadRig}) {
     const P=window.ThresholdPhysics, O=window.ThresholdOptics;
     const teaching=params.get("teach")==="1";
     const selected=params.get("threshold");
+    const question=questionAt(params);
+    const ask=question?.id;
+    if(!question)classDrawing=null;
     // A WebKit fragment update can become visible to the host before the
     // hashchange handler has detached the previous experiment.
     const activeRoute=()=>{
@@ -182,7 +203,11 @@
       if(!bag[m])return "receiver";
       return key;
     }
-    if(teaching)window.ThresholdExtensions.lesson(P,bag,mode);
+    if(teaching){
+      window.ThresholdExtensions.lesson(P,bag,mode,ask);
+      if(ask==="uv")ui.lamp="blue";
+      if((ask==="draw"||ask==="zero")&&classDrawing)apply("dark","sketchTurns",...classDrawing);
+    }
     if(!playable(mode))mode=mode==="message"||mode==="fit"?"receiver":"dark";
     mode=prepare(mode);
     if(!teaching&&mode==="dark"&&bag.dark.opened) {
@@ -202,6 +227,7 @@
     btn(tabs,teaching?"授業の要点":"探究一覧",()=>menu(teaching),"","library");
     btn(tabs,teaching?"自習する":"演示用の表示",()=>teaching?go("dark",false):menu(true),"","switch");
     btn(tabs,teaching?"実演の記録":"実験記録",report,"","report");
+    if(teaching)btn(tabs,question?"6問シート":"授業の6問",handout,"th-class-open","class-sheet");
     const banner=el("aside",root,"th-notice");
     banner.setAttribute("role","status");notice();
     const intro=el("div",root,"th-intro");
@@ -225,6 +251,15 @@
     const status=el("div",side,"th-status");
     status.setAttribute("role","status");
     status.setAttribute("aria-live","polite");
+    if(question){
+      const nav=el("nav",intro,"th-steps");
+      nav.setAttribute("aria-label","授業の6問");
+      for(const q of questions)questionLink(nav,q,"th-step");
+      const actions=row(side,"th-class-actions");
+      btn(actions,"最初の条件に戻す",()=>moveQuestion(question),"th-quiet","class-restart");
+      const next=questions[question.index+1];
+      btn(actions,(next?"次の問い":"最初の問いへ")+" →",()=>moveQuestion(next||questions[0]),"","class-next");
+    }
     const extra=el("div",root,"th-extra");
     const footer=el("div",root,"th-footer");
     const footerNav=row(footer);
@@ -264,6 +299,8 @@
     }
     function show(next,options={}) {
       frame=next;callbacks=options;views.hidden=false;
+      if(next.tubes?.length)stamp.dataset.reading=next.tubes.some(t=>typeof t.signal==="boolean")?"measured":"pending";
+      else delete stamp.dataset.reading;
       if(chosen3D&&rig)rig.update(frame,callbacks);
       else if(chosen3D){O.paint(pane,frame);set3D(true);}
       else{flat.setAttribute("aria-pressed","true");solid.setAttribute("aria-pressed","false");O.paint(pane,frame);}
@@ -272,7 +309,79 @@
       if(frame)set3D(false);
       frame=null;views.hidden=true;pane.replaceChildren();return pane;
     }
+    function moveQuestion(q) {
+      if(!q)return;
+      const url=classroom(q);
+      if(location.hash!==url){location.hash=url;return;}
+      // Reselecting a question restores the starting demonstration.
+      for(const k in ui)delete ui[k];
+      bag.dark=P.create("dark",{emitter:"A"});
+      window.ThresholdExtensions.lesson(P,bag,mode,ask);
+      if(ask==="uv")ui.lamp="blue";
+      if(ask==="draw")classDrawing=null;
+      if(ask==="zero"&&classDrawing)apply("dark","sketchTurns",...classDrawing);
+      paint();
+      heading.focus();
+    }
+    function questionLink(parent,q,cls) {
+      const a=link(parent,"",classroom(q),cls);
+      el("span",a,"th-q-no",String(q.index+1).padStart(2,"0"));
+      el("b",a,"",q.label);
+      if(q===question)a.setAttribute("aria-current","step");
+      a.addEventListener("click",e=>{
+        if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;
+        e.preventDefault();
+        a.closest("dialog")?.close();
+        moveQuestion(q);
+      });
+      return a;
+    }
+    function handout(){
+      const box=overlay("授業の6問・ワークシート");
+      box.classList.add("th-report","th-class-sheet");
+      const sheet=el("article",box,"th-class-body");
+      const head=el("header",sheet);
+      el("strong",head,"","Threshold");
+      el("b",head,"","二つの光電管・ゼロから考える");
+      el("span",head,"th-print-name","氏名"+" __________________");
+      tell(sheet,"問いを選ぶと、実演用の条件から始まります。印刷すると記入用のシートになります。","th-class-help");
+      tell(sheet,"予想してから測ろう。考えが変わった理由を、数値や図で示そう。","th-print-name");
+      for(const q of questions){
+        const card=el("section",sheet,"th-class-card");
+        const jump=questionLink(card,q,"th-card-link");
+        const text=el("div",jump,"th-class-caption");
+        el("strong",text,"",q.title);
+        el("span",text,"",q.write);
+        const field=el("div",card,"th-blank th-"+q.id);
+        if(q.id==="draw"){
+          for(const ch of ["A","B"]){
+            const tube=el("div",field,"th-empty-track");
+            el("b",tube,"",ch);
+            el("span",tube,"","0%");
+            el("i",tube);
+            el("span",tube,"","100%");
+          }
+        }else if(q.id==="zero"||q.id==="rate"||q.id==="uv"){
+          for(const label of q.id==="zero"?["0.80 V","0 V"]:q.id==="rate"?["1×","5×"]:["460 nm","260 nm"]){
+            el("div",field,"",label+"     A ______    B ______");
+          }
+        }else if(q.id==="passes"){
+          for(const leg of ["往路","復路"])el("div",field,"",leg+"    ______     K = ______ eV");
+        }else field.classList.add("th-lines");
+        if(q.id==="uv"||q.id==="rate")el("div",card,"th-blank th-writing");
+      }
+      const end=el("footer",sheet,"th-print-name");
+      el("strong",end,"","最初の説明は成り立つだろうか？ 一番の決め手になった記録は？");
+      el("div",end,"th-blank th-lines");
+      const buttons=row(box,"th-report-tools");
+      btn(buttons,"ワークシートを印刷",()=>window.print(),"th-main","class-print");
+      btn(buttons,"閉じる",()=>box.close(),"","class-done");
+      box.showModal();
+    }
     function go(next,teacher=teaching) {
+      if(teacher&&question&&((ask==="zero"&&next==="trace")||(ask==="passes"&&next==="arrival"))){
+        moveQuestion(questions[question.index+1]);return;
+      }
       const hash=path(next,teacher);
       if(location.hash!==hash){location.hash=hash;return;}
       if(teaching){
@@ -285,12 +394,14 @@
     function reply(text,cls="") {status.textContent=text;status.className="th-status "+cls;}
     function commit(action,...args) {
       const changed=apply(family(),action,...args);
+      if(changed&&ask==="draw"&&action==="sketchTurns"&&activeRoute())classDrawing=bag.dark.sketch.slice();
       if(changed)save();
       return changed;
     }
     function run(action,...args){if(commit(action,...args))paint();}
     function title(text,tag,tip){
-      heading.textContent=text;stamp.textContent=tag;
+      heading.textContent=question?.title||text;stamp.textContent=tag;
+      if(question)tip=question.act;
       if(tip)tell(prompt,tip,"th-instruction");
     }
     function onDraw(fn){dispose=fn;}
@@ -299,7 +410,7 @@
       dispose?.();dispose=null;
       for(const slot of [below,prompt,controls,extra])slot.replaceChildren();
       reply("");
-      stage.className="th-stage";
+      stage.className="th-stage";delete stamp.dataset.reading;
       board.className="th-grid";
       pane.onpointerdown=pane.onpointermove=pane.onpointerup=pane.onpointercancel=null;
       pane.style.touchAction="";pane.style.cursor="";
@@ -307,7 +418,8 @@
       const s=bag[family()];
       const order=Object.keys(names).indexOf(mode)+1;
       kicker.textContent=(teaching?"演示用の表示":"光電効果の実験")+"   /   "+String(order).padStart(2,"0")+"    "+names[mode];
-      const ctx={...helpers,P,O,s,bag,mode,teaching,ui,root,show,drawing,stage,pane,stamp,below,prompt,controls,status,extra,
+      if(question)kicker.textContent="クラスへの問い"+"   /   0"+(question.index+1)+"   ·   "+question.label;
+      const ctx={...helpers,P,O,s,bag,mode,teaching,ask,ui,root,show,drawing,stage,pane,stamp,below,prompt,controls,status,extra,
         run,commit,paint,apply,save,reply,title,go,onDraw,report,menu,events};
       if(primary.includes(mode))window.ThresholdDark(ctx);
       else window.ThresholdExtensions.render(ctx);
@@ -316,6 +428,7 @@
     function menu(teacher) {
       const box=overlay(teacher?"どの場面から実演しますか？":"探究を選ぶ");
       tell(box,teacher?"各場面には実演用のデータがあります。自習ノートは投影されません。":"最初のゼロから手がかりを探そう。金属の鑑定や受信機の課題にも直接進めます。");
+      if(teacher)btn(box,"授業の6問を開く",()=>{box.close();handout();},"th-class-open","class-menu");
       const groups=[
         ["二本の光電管",primary],
         ["光の信号",["receiver","message","fit"]],
@@ -349,7 +462,7 @@
         if(replace){save(true);return;}
         if(teaching){
           for(const k in ui)delete ui[k];
-          note="";go(mode,true);return;
+          note="";if(question)moveQuestion(question);else go(mode,true);return;
         }
         if(key==="receiver"){delete bag.message;delete bag.fit;}
         delete bag[key];
@@ -382,6 +495,15 @@
       for(const {setting:c,a,b} of d.shots){
         const tr=el("tr",body);
         for(const k of [c.nm+" nm",c.rate+"×",P.volts(c.ticks),reading(a),reading(b)])el("td",tr,"",k);
+      }
+      if(d.sketch){
+        el("h3",paper,"","2 回目の照射前の予想");
+        line("最初の光","460 nm · 0.80 V");
+        for(const r of P.turnMap(d,...d.sketch,0)){
+          const limit=r.upper===0?"出発点のまま":r.lower===null?"0% ≤ x ≤ "+r.upper+"%":r.lower+"% < x ≤ "+r.upper+"%";
+          const conflict=r.conflict===null?"今のところ一致":"第 "+(r.conflict+1)+" 回の測定と不一致";
+          line(r.name,(r.mark?r.mark+"%":"出発点のまま")+" · "+conflict+" · "+limit);
+        }
       }
       if(d.source)line("電子を放出した管",d.source+" · 460 nm");
       if(d.recordedPair)line("比較した記録",P.volts(d.recordedPair.reference.setting.ticks)+" / "+P.volts(d.recordedPair.test.setting.ticks));
@@ -434,6 +556,10 @@
     heading.focus({preventScroll:true});
     return ()=>{
       if(!teaching&&(limited||blocked))volatileDraft={bag,note,saved,limited,blocked};
+      if(question){
+        const [target,params]=location.hash.split("?");
+        if(target!=="#photoelectric"||!questionAt(new URLSearchParams(params||"")))classDrawing=null;
+      }
       closed=true;serial++;events.abort();themeObserver?.disconnect();
       rig?.destroy();dispose?.();
       for(const d of document.querySelectorAll("dialog.th-pop")){

@@ -13,6 +13,7 @@
   const TAU = Math.PI * 2;
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const UP = V(0, 1, 0);
+  const PANEL = "#3c424a";      // painted panels and bases; name plates print on the same colour
 
   /* ------------------------------ 材質 ------------------------------
    * 整站共用、換實驗也不丟掉（userData.keep），免得每開一個實驗就重新編譯一次著色器。 */
@@ -23,25 +24,41 @@
     return m;
   }
   const std = o => new T.MeshStandardMaterial(o);
+  // Clear glass: thin face-on, denser at the rim, so it reads on cream and night backdrops alike.
+  // Hot highlights raise alpha too; otherwise they fade with the body.
+  function clearGlass(o) {
+    const m = new T.MeshPhysicalMaterial(o);
+    m.onBeforeCompile = s => {
+      s.fragmentShader = s.fragmentShader.replace("#include <tonemapping_fragment>", [
+        "float glassRim = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) );",
+        "float glassHot = max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) );",
+        "gl_FragColor.a = min( 0.9, gl_FragColor.a + 0.5 * glassRim * glassRim * glassRim + 0.4 * smoothstep( 0.6, 2.4, glassHot ) );",
+        "#include <tonemapping_fragment>"
+      ].join("\n"));
+    };
+    return m;
+  }
   const M = {
     steel: () => mat("steel", () => std({ color: 0xc4cad2, metalness: 0.95, roughness: 0.3 })),
     iron: () => mat("iron", () => std({ color: 0x6d7580, metalness: 0.8, roughness: 0.46 })),
-    dark: () => mat("dark", () => std({ color: 0x2b2f36, metalness: 0.35, roughness: 0.52 })),
-    black: () => mat("black", () => std({ color: 0x191b20, metalness: 0.05, roughness: 0.42 })),
-    brass: () => mat("brass", () => std({ color: 0xc79f55, metalness: 0.95, roughness: 0.3 })),
-    copper: () => mat("copper", () => std({ color: 0xc4703a, metalness: 0.9, roughness: 0.34 })),
+    // Paint and plastic are non-metals; lifted just enough that faces and edges are not crushed to black.
+    dark: () => mat("dark", () => std({ color: PANEL, metalness: 0, roughness: 0.6 })),
+    black: () => mat("black", () => std({ color: 0x2a2d33, metalness: 0, roughness: 0.36 })),
+    brass: () => mat("brass", () => std({ color: 0xe0c384, metalness: 0.95, roughness: 0.3 })),
+    copper: () => mat("copper", () => std({ color: 0xd58a62, metalness: 0.9, roughness: 0.34 })),
     alu: () => mat("alu", () => std({ color: 0xd9dde2, metalness: 0.75, roughness: 0.42 })),
-    enamel: () => mat("enamel", () => new T.MeshPhysicalMaterial({ color: 0xe9e3d5, roughness: 0.46, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35 })),
+    // Cool light grey: ivory cases vanished into the paper and the cream backdrop.
+    enamel: () => mat("enamel", () => new T.MeshPhysicalMaterial({ color: 0xc2c8c5, roughness: 0.46, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35 })),
     white: () => mat("white", () => std({ color: 0xf3f1ea, roughness: 0.6 })),
     paper: () => mat("paper", () => std({ color: 0xf8f5ec, roughness: 0.9, side: T.DoubleSide })),
     red: () => mat("red", () => new T.MeshPhysicalMaterial({ color: 0xb9362c, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3 })),
     blue: () => mat("blue", () => new T.MeshPhysicalMaterial({ color: 0x2c5aa8, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3 })),
     green: () => mat("green", () => new T.MeshPhysicalMaterial({ color: 0x2f6f5b, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.35 })),
     teal: () => mat("teal", () => std({ color: 0x3c6f78, roughness: 0.5, metalness: 0.1 })),
-    rubber: () => mat("rubber", () => std({ color: 0x24262b, roughness: 0.85 })),
+    rubber: () => mat("rubber", () => std({ color: 0x303237, roughness: 0.88 })),
     wood: () => mat("wood", () => std({ map: woodTexture("#c99a63", "#8f6234"), roughness: 0.62 })),
     darkwood: () => mat("darkwood", () => std({ map: woodTexture("#7b4e2e", "#48290f"), roughness: 0.58 })),
-    glass: () => mat("glass", () => new T.MeshPhysicalMaterial({ color: 0xeaf4fb, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.7 })),
+    glass: () => mat("glass", () => clearGlass({ color: 0x86a3a8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.7 })),
     // 大片玻璃（水槽、氣體槽）：薄一點，才不會蒙上一層霧
     pane: () => mat("pane", () => new T.MeshPhysicalMaterial({ color: 0xeaf4fb, roughness: 0.05, transparent: true, opacity: 0.07, side: T.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.9 })),
     lensGlass: () => mat("lensGlass", () => new T.MeshPhysicalMaterial({ color: 0xbfe0ee, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.42, side: T.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2 })),
@@ -170,20 +187,31 @@
       x.fillStyle = o.bg || "#efe9d8"; x.fillRect(0, 0, W, H);
       x.strokeStyle = o.ink || "#2a2d31"; x.fillStyle = o.ink || "#2a2d31"; x.textAlign = "center"; x.textBaseline = "alphabetic";
       const n = Math.round((v1 - v0) / step), pad = (o.pad || 0) / len * W;
+      // Stroke follows tick spacing: heavy enough to project, never wide enough to merge.
+      const wt = (k, lo, hi) => Math.max(lo, Math.min(hi, (W - pad * 2) / n * k));
       x.font = "600 " + H * (o.fs || 0.36) + "px " + FONT;
       for (let i = 0; i <= n; i++) {
         const v = v0 + i * step, px = pad + (W - pad * 2) * i / n, big = Math.abs(v / major - Math.round(v / major)) < 1e-6, mid = Math.abs(v / (major / 2) - Math.round(v / (major / 2))) < 1e-6;
-        x.lineWidth = Math.max(1, big ? 2.4 : 1.4);
+        if (px < 0 || px > W) continue; // A calibrated scale may run under the end stops.
+        x.lineWidth = big ? wt(0.3, 2.4, 6) : mid ? wt(0.2, 1.4, 4) : wt(0.15, 1.4, 3);
         x.beginPath(); x.moveTo(px, 0); x.lineTo(px, H * (big ? 0.46 : mid ? 0.34 : 0.22)); x.stroke();
-        if (big) x.fillText(String(Math.round(v * 100) / 100), px, H * 0.92);
+        if (big) {
+          const label = String(Math.round(v * 100) / 100), inset = x.measureText(label).width / 2 + 2;
+          x.fillText(label, Math.max(inset, Math.min(W - inset, px)), H * 0.92);
+        }
       }
     }, { px: o.px || Math.min(48, 2000 / len), rough: 0.7, init: "s" });
   }
 
   /* ------------------------------ 實驗室零件 ------------------------------ */
   /* 螺絲旋鈕（夾頭上那種） */
-  function wing(m, r) {
+  function wing(m, r, seat = r * 0.51) {
     const g = grp(cyl(r * 0.42, r * 1.5, M.steel(), 16)), k = cyl(r, r * 0.9, m || M.black(), 10); k.position.y = r * 1.1; g.add(k);
+    // Flat facets and a bright washer: the grip reads as a screw, apart from the clamp body.
+    k.geometry = k.geometry.toNonIndexed(); k.geometry.computeVertexNormals();
+    // Local y of the mounting face varies with clamp thickness.
+    const grip = r * 0.65;
+    g.add(at(cyl(r * 1.08, grip - seat, M.steel(), 24), 0, (seat + grip) / 2, 0));
     return g;
   }
   /* 鐵架：鑄鐵底座、鋼桿、頂帽。回傳的 group 原點在底座中心的桌面 */
@@ -203,8 +231,8 @@
     const m = o.color || M.blue();
     const g = grp(box(2.1, 2.0, 2.1, m, 0.35), at(rod(V(0, 0, 0), V(len, 0, 0), o.r || 0.36, M.steel()), 0, 0, 0));
     g.children[1].position.set(len / 2, 0, 0);
-    const w1 = wing(M.black(), 0.55); w1.rotation.x = Math.PI / 2; w1.position.set(0, 0, 0.9); g.add(w1);
-    const w2 = wing(M.black(), 0.45); w2.position.set(0.55, 0.9, 0); g.add(w2);
+    const w1 = wing(M.black(), 0.55, 1.05 - 0.9); w1.rotation.x = Math.PI / 2; w1.position.set(0, 0, 0.9); g.add(w1);
+    const w2 = wing(M.black(), 0.45, 1 - 0.9); w2.position.set(0.55, 0.9, 0); g.add(w2);
     if (o.tip !== false) g.add(at(ball((o.r || 0.36) * 1.25, M.brass(), 16), len, 0, 0));
     return g;
   }
@@ -233,10 +261,10 @@
       const cx = n === 1 ? 0 : (i - (n - 1) / 2) * (w - 1.4) / n;
       const ds = at(display(w / n - 2.4, 1.9, { color: c.color, init: c.init }), cx, h - 0.9, d / 2 + 0.2); g.add(ds); g.disp.push(ds);
       const kn = at(dialKnob(1.05), cx - (n === 1 ? 2.6 : 0), h * 0.36 + 0.4, d / 2 + 0.2); g.add(kn); g.knob.push(kn);
-      if (c.name) g.add(at(plate(c.name, Math.min(4.4, w / n - 1.6), 0.85, { bg: "#2b2f36", edge: "rgba(0,0,0,0)", color: "#d9dde2" }), cx, h - 2.35, d / 2 + 0.2));
+      if (c.name) g.add(at(plate(c.name, Math.min(4.4, w / n - 1.6), 0.85, { bg: PANEL, edge: "rgba(0,0,0,0)", color: "#f0f2f4" }), cx, h - 2.35, d / 2 + 0.2));
     });
     // 接線柱在機頂後緣，導線往後繞，不擋住面板
-    g.red = V(w / 2 - 2.2, h + 1.6, -d / 2 + 1.6); g.blk = V(w / 2 - 4.4, h + 1.6, -d / 2 + 1.6);
+    g.red = V(w / 2 - 2.2, h + 1.78, -d / 2 + 1.6); g.blk = V(w / 2 - 4.4, h + 1.78, -d / 2 + 1.6);
     g.add(at(post(true), g.red.x, h + 0.5, g.red.z), at(post(false), g.blk.x, h + 0.5, g.blk.z));
     return g;
   }
@@ -246,32 +274,47 @@
     const w = o.w || 9.5, h = o.h || 9, d = o.d || 4.2, g = new T.Group(), zero = o.center ? 0 : -1;
     g.add(at(box(w, h, d, o.body || M.black(), 0.45), 0, h / 2, 0));
     const fw = w - 1.2, fh = h * 0.6, fy = h - fh / 2 - 0.6;
-    const v0 = o.min == null ? (o.center ? -o.max : 0) : o.min, v1 = o.max || 1;
+    let v1 = o.max || 1, v0 = o.min == null ? (o.center ? -v1 : 0) : o.min;
+    const pivotY = 0.96, sweep = 0.82;
     const dial = face(fw, fh, (x, W, H) => {
       x.fillStyle = "#fbf8ee"; x.fillRect(0, 0, W, H);
-      const cx = W / 2, cy = H * 1.06, R = H * 0.86; x.strokeStyle = "#23272d"; x.fillStyle = "#23272d";
-      x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2 - 0.82, -Math.PI / 2 + 0.82); x.stroke();
+      const cx = W / 2, cy = H * pivotY, R = H * 0.86; x.strokeStyle = "#23272d"; x.fillStyle = "#23272d";
+      x.lineWidth = 4.5; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2 - sweep, -Math.PI / 2 + sweep); x.stroke();
       const nn = o.div || 10;
       for (let i = 0; i <= nn * 5; i++) {
-        const u = i / (nn * 5) * 2 - 1, a = -Math.PI / 2 + u * 0.82, big = i % 5 === 0, L = big ? 0.12 : 0.06;
-        x.lineWidth = big ? 3 : 1.5; x.beginPath(); x.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); x.lineTo(cx + Math.cos(a) * R * (1 - L), cy + Math.sin(a) * R * (1 - L)); x.stroke();
+        const u = i / (nn * 5) * 2 - 1, a = -Math.PI / 2 + u * sweep, big = i % 5 === 0, L = big ? 0.12 : 0.06;
+        x.lineWidth = big ? 5 : 2.5; x.beginPath(); x.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); x.lineTo(cx + Math.cos(a) * R * (1 - L), cy + Math.sin(a) * R * (1 - L)); x.stroke();
       }
       x.textAlign = "center"; x.textBaseline = "middle"; x.font = "600 " + H * 0.11 + "px " + FONT;
       const lab = o.labels || 4;
-      for (let i = 0; i <= lab; i++) { const u = i / lab * 2 - 1, a = -Math.PI / 2 + u * 0.82; x.fillText(String(Math.round((v0 + (v1 - v0) * i / lab) * 100) / 100), cx + Math.cos(a) * R * 0.77, cy + Math.sin(a) * R * 0.77); }
+      for (let i = 0; i <= lab; i++) {
+        const u = i / lab * 2 - 1, a = -Math.PI / 2 + u * sweep;
+        const v = Math.round((v0 + (v1 - v0) * i / lab) * 100) / 100;
+        x.fillText((o.center && v > 0 ? "+" : "") + v, cx + Math.cos(a) * R * 0.77, cy + Math.sin(a) * R * 0.77);
+      }
       x.font = "700 " + H * 0.2 + "px " + FONT; x.fillText(o.unit || "", cx, H * 0.6);
     }, { px: 60, init: "d" });
     g.add(at(dial, 0, fy, d / 2 + 0.03));
-    const piv = at(new T.Group(), 0, fy - fh * 0.5 - fh * 0.03, d / 2 + 0.14), nl = fh * 0.84;
+    // The dial and the needle share a pivot inside the glass, clear of the lower bezel.
+    const piv = at(new T.Group(), 0, fy + fh * (0.5 - pivotY), d / 2 + 0.14), nl = fh * 0.84;
     const nd = at(box(0.1, nl, 0.05, M.red(), 0), 0, nl / 2, 0); piv.add(nd); g.add(piv);
+    const pin = cyl(0.14, 0.04, M.brass(), 16); pin.rotation.x = Math.PI / 2; piv.add(at(pin, 0, 0, 0.035));
     g.add(at(box(w - 0.5, h - fh - 1.0, 0.24, M.dark(), 0.1), 0, (h - fh - 1.0) / 2 + 0.2, d / 2 + 0.04));
-    g.add(at(box(fw, fh, 0.12, M.glass(), 0), 0, fy, d / 2 + 0.26));
+    g.add(at(box(fw, fh, 0.12, M.pane(), 0), 0, fy, d / 2 + 0.26));      // thin pane: no veil over the scale
     const scr = cyl(0.3, 0.2, M.steel(), 18); scr.rotation.x = Math.PI / 2; g.add(at(scr, 0, h - fh - 1.05, d / 2 + 0.2));
-    g.red = V(w * 0.28, h * 0.13, d / 2 + 1.3); g.blk = V(-w * 0.28, h * 0.13, d / 2 + 1.3);
+    const portZ = d / 2 + 0.1 + 0.9 * 1.28;
+    g.red = V(w * 0.28, h * 0.13, portZ); g.blk = V(-w * 0.28, h * 0.13, portZ);
     const p1 = post(true), p2 = post(false); [p1, p2].forEach(p => { p.rotation.x = Math.PI / 2; p.scale.setScalar(0.9); });
     g.add(at(p1, g.red.x, g.red.y, d / 2 + 0.1), at(p2, g.blk.x, g.blk.y, d / 2 + 0.1));
     let cur = zero;
-    g.set = u => { u = Math.max(-1.06, Math.min(1.06, o.center ? u : u * 2 - 1)); if (u !== cur) { cur = u; piv.rotation.z = -u * 0.82; } return g; };
+    g.set = (u, range) => {
+      if (o.center && Number.isFinite(range) && range > 0 && range !== v1) {
+        v1 = range; v0 = -range; dial.set(range);
+      }
+      u = Math.max(-1.06, Math.min(1.06, o.center ? u : u * 2 - 1));
+      if (u !== cur) { cur = u; piv.rotation.z = -u * sweep; }
+      return g;
+    };
     cur = null; g.set(o.center ? 0 : 0);
     return g;
   }
@@ -306,7 +349,12 @@
     const h = at(glow(0xffc463, 11, 0), 0, 4.2, 0), core = at(glow(0xfff0cf, 4, 0), 0, 4.2, 0); g.add(h, core);
     const c0 = new T.Color(0x5a4a3a), c1 = new T.Color(0xffd98c);
     g.set = u => { u = Math.max(0, Math.min(1, u)); fil.material.color.copy(c0).lerp(c1, Math.min(1, u * 1.6)); h.material.opacity = u * 0.85; core.material.opacity = Math.min(1, u * 1.3); h.scale.setScalar(6 + u * 9); return g; };
-    g.red = V(2.0, 1.2, 0); g.blk = V(-2.0, 1.2, 0);
+    // Two insulated posts sit on the front of the socket, clear of the glass.
+    [true, false].forEach(red => {
+      const p = post(red), x = red ? 1.7 : -1.7;
+      p.scale.setScalar(0.78); g.add(at(p, x, 0.9, 1.2));
+      g[red ? "red" : "blk"] = V(x, 0.9 + 1.28 * 0.78, 1.2);
+    });
     return g.set(0);
   }
   /* 立體箭頭：set(起點, 終點)。長度太短就藏起來 */
@@ -351,12 +399,13 @@
   }
   /* 小羅盤：set(x, z) 指針轉到水平面上的那個方向 */
   function compass(r) {
-    const g = grp(at(cyl(r, r * 0.42, M.brass(), 36), 0, r * 0.21, 0), at(cyl(r * 0.88, 0.05, M.white(), 36), 0, r * 0.43, 0));
+    // Dark dial: the white (S) end was lost on a white one.
+    const g = grp(at(cyl(r, r * 0.42, M.brass(), 36), 0, r * 0.21, 0), at(cyl(r * 0.88, 0.05, M.tint(0x2a3037, 0.7), 36), 0, r * 0.43, 0));
     const nd = at(new T.Group(), 0, r * 0.52, 0), ng = new T.ConeGeometry(r * 0.17, r * 0.74, 4);
     const a = mesh(ng, M.tint(0xc8352b, 0.4)), b = mesh(ng, M.tint(0xe8ecf0, 0.4));
-    a.rotation.z = -Math.PI / 2; a.position.x = r * 0.37; b.rotation.z = Math.PI / 2; b.position.x = -r * 0.37; a.scale.z = b.scale.z = 0.35;
+    a.rotation.z = -Math.PI / 2; a.position.x = r * 0.37; b.rotation.z = Math.PI / 2; b.position.x = -r * 0.37; a.scale.x = b.scale.x = 0.35;      // local x is vertical here: lay the needle flat
     nd.add(a, b, at(cyl(r * 0.09, r * 0.16, M.brass(), 14), 0, 0, 0)); g.add(nd);
-    g.add(at(cyl(r * 0.9, 0.06, M.glass(), 36), 0, r * 0.66, 0));
+    g.add(at(cyl(r * 0.9, 0.06, M.pane(), 36), 0, r * 0.66, 0));
     g.set = (x, z) => { nd.rotation.y = Math.atan2(-z, x); return g; };
     return g;
   }
@@ -380,7 +429,9 @@
     const g = new T.Group(), y = 2.1;
     g.add(at(box(len, 1.5, 4.2, M.dark(), 0.2), 0, y - 0.75, 0), at(box(len, 0.45, 1.1, M.alu(), 0.1), 0, y + 0.12, 1.2), at(box(len, 0.45, 1.1, M.alu(), 0.1), 0, y + 0.12, -1.2));
     [-1, 1].forEach(s => { g.add(at(box(2.2, 1.5, 7.4, M.iron(), 0.3), s * (len / 2 - 2.4), 0.8, 0)); g.add(at(box(0.9, 2.6, 4.8, M.iron(), 0.25), s * (len / 2 + 0.1), y - 0.4, 0)); });
-    const f = scaleFace(len - 1.4, 1.3, o.v0 || 0, o.v1 == null ? len : o.v1, o.step || 1, o.major || 10, { fs: 0.44 });
+    const width = len - 1.4, from = o.v0 || 0, to = o.v1 == null ? len : o.v1;
+    const pad = o.pitch ? (width - (to - from) * o.pitch) / 2 : 0;
+    const f = scaleFace(width, 1.3, from, to, o.step || 1, o.major || 10, { fs: 0.44, pad });
     g.add(at(f, 0, y - 0.72, 2.12));
     g.y = y + 0.34;
     return g;
@@ -389,7 +440,7 @@
   function rider(top, o) {
     o = o || {};
     const g = grp(at(box(3.4, 1.5, 5.2, o.color || M.blue(), 0.3), 0, 0.5, 0), at(cyl(0.42, Math.max(0.5, top - 1), M.steel(), 20), 0, 1.2 + Math.max(0.5, top - 1) / 2, 0), at(cyl(0.8, 1.2, M.iron(), 22), 0, 1.7, 0));
-    const w = wing(M.black(), 0.55); w.rotation.x = Math.PI / 2; w.position.set(0, 0.5, 2.5); g.add(w);
+    const w = wing(M.black(), 0.55, 2.6 - 2.5); w.rotation.x = Math.PI / 2; w.position.set(0, 0.5, 2.5); g.add(w);
     return g;
   }
 
@@ -450,7 +501,7 @@
     g.add(at(box(w, h, d, o.body || M.enamel(), 0.45), 0, h / 2 + 0.3, 0), at(box(w - 0.8, h - 0.8, 0.26, M.dark(), 0.1), 0, h / 2 + 0.3, d / 2));
     [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(p => g.add(at(cyl(0.45, 0.4, M.rubber(), 14), p[0] * (w / 2 - 0.9), 0.2, p[1] * (d / 2 - 0.9))));
     const ds = at(display(w - 1.7, h * 0.46, { color: o.color, init: o.init }), 0, h * 0.62 + 0.3, d / 2 + 0.16); g.add(ds);
-    if (o.name) g.add(at(plate(o.name, w - 1.9, h * 0.2, { bg: "#2b2f36", edge: "rgba(0,0,0,0)", color: "#d9dde2" }), 0, h * 0.24 + 0.2, d / 2 + 0.16));
+    if (o.name) g.add(at(plate(o.name, w - 1.9, h * 0.2, { bg: PANEL, edge: "rgba(0,0,0,0)", color: "#f0f2f4" }), 0, h * 0.24 + 0.2, d / 2 + 0.16));
     g.set = v => { ds.set(v); return g; };
     g.jack = V(w / 2 - 1.2, h * 0.6, -d / 2);
     return g;

@@ -114,7 +114,7 @@
     // A row of beam holes or a bank of switches is a single target group.
     // Highlight all of its active cells without revealing which is correct.
     let selected="",locators,identity;
-    const groupKey=g=>g.targets?"port-"+g.index:g.indices.slice().sort((a,b)=>a-b).join("-");
+    const groupKey=g=>g.targets?"port-"+(g.portGroup??g.index):g.indices.slice().sort((a,b)=>a-b).join("-");
     function selectPart(key){
       cancel();
       const group=grips.filter(g=>groupKey(g)===key);
@@ -149,7 +149,7 @@
         target.style.setProperty("--handle",g.color);
         target.setAttribute("aria-pressed","false");
         el("span","",target,g.tap?"點選":"拖移");
-        el("strong","",target,nameOf(plan,g));
+        el("strong","",target,g.portLabel??nameOf(plan,g));
       }
     }
     function expand(){
@@ -564,8 +564,9 @@
       ring(source.x,source.y,20,source.color);
       for(const t of source.targets){
         const enabled=!B.same(passage(source,t),s.answer);
-        const close=at&&distance(at,...t)<=39;
-        ring(...t,close?26:22,enabled?"#effcff":"#8796ae",
+        const radius=source.targetRadius??22;
+        const close=at&&distance(at,...t)<=(source.targetRadius==null?39:radius*1.25);
+        ring(...t,close?radius*13/11:radius,enabled?"#effcff":"#8796ae",
           {"stroke-dasharray":close&&enabled?"none":"4 4",opacity:enabled?1:.55});
       }
       if(!at||distance(at,source.x,source.y)<6)return;

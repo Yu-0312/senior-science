@@ -15,9 +15,10 @@ struct VacuumTube: View {
     var body: some View {
         let layout = BenchProjection(viewSize,camera)
         let progress = probeTime ?? scrub.map { Double($0)/100 } ?? min(1,phase*1.28)
+        let reading = tube.indicator(at:progress)
         ZStack {
             Housing(tube:tube,camera:camera,size:viewSize).equatable()
-            Faces(indicator:tube.indicator(at:progress),camera:camera,size:viewSize,
+            Faces(indicator:reading,camera:camera,size:viewSize,
                   voltage:tube.metal == nil ? tube.setting.ticks:nil,replaying:brakeReplay).equatable()
             if tube.ready {
                 Canvas { g,_ in
@@ -25,7 +26,8 @@ struct VacuumTube: View {
                     art.photons(tube.beam,phase:phase)
                     if let outcome = tube.outcome {
                         let flight = Flight(energy:tube.beam.maximumEnergy,barrier:tube.setting.volts)
-                        art.showFlight(flight,outcome:outcome,fraction:progress,tint:tube.active ? .sea : .amber)
+                        // Electrons are always gold. Only the meter announces an arrival.
+                        art.showFlight(flight,outcome:outcome,fraction:progress,tint:.amber)
                     }
                 }
             }
@@ -57,15 +59,17 @@ struct VacuumTube: View {
         var body: some View {
             Canvas { g, _ in
                 let art = InstrumentArt(pen:g,view:BenchProjection(size,camera))
+                let tint = Beam(wavelength:Double(wavelength)).tint
+                // The end that leans toward the camera is painted after the tube.
+                let lampNear = !art.view.towardCamera(-160)
+                let meterNear = art.view.towardCamera(160)
                 art.supports()
-                art.emitter(Beam(wavelength:Double(wavelength)).tint)
-                art.monitorBody()
+                if !lampNear { art.emitter(tint) }
+                if !meterNear { art.monitorBody() }
                 art.envelope(isOpen:metal != nil)
-                if let metal {
-                    art.contacts(metal:metal)
-                } else {
-                    art.shutter()
-                }
+                if let metal { art.contacts(metal:metal) } else { art.shutter() }
+                if lampNear { art.emitter(tint) }
+                if meterNear { art.monitorBody() }
             }
         }
     }
@@ -129,27 +133,42 @@ extension InstrumentArt {
         shell(136,203,radius:5,.copper)
         shell(162,174,radius:8,.rubber)
         for x in [162.0,166,170] {rim(x,8,.white.opacity(0.24),1,front:true)}
-        shell(195,240,radius:19,.shadow)
-        shell(211,235,radius:21,.steel)
-        shell(236,246,radius:18,to:10,.shadow)
+        shell(192,242,radius:22,.shadow)
+        shell(205,236,radius:25,.steel)
+        shell(237,246,radius:21,to:11,.shadow)
+        rim(201,22,Color(rgb:0x8ba1b8),1.1,front:true)
     }
     fileprivate func monitorFace(_ indicator:DarkMeter.Indicator) {
-        let c:Color=indicator == .lit ? .sea : indicator == .idle ? Color(rgb:0x526780) : .secondaryInk
-        // The external indicator faces the observer on a swivel.
-        let pos=p(222,0,23)
-        dot(pos,21,.ink);ring(pos,20,Color(rgb:0x748ca4),1.5)
-        ring(pos,16,c.opacity(0.7),1.4)
+        // This head swivels towards the observer. Its marks have a
+        // constant projected size as the tube rotates underneath it.
+        let pos=view.meterCenter, r=BenchProjection.meterRadius
+        let c:Color=indicator == .lit ? .sea : indicator == .idle ? Color(rgb:0x9aaec2) : Color(rgb:0xd8e2ec)
+        func q(_ x:Double,_ y:Double) -> CGPoint {
+            CGPoint(x:pos.x+x*unit,y:pos.y+y*unit)
+        }
+        dot(pos,r,.ink)
+        ring(pos,r-1,Color(rgb:0x748ca4),1.8)
+        if indicator == .idle {
+            // Match the dashed outline in the instrument legend.
+            let frame=CGRect(x:q(-20,-20).x,y:q(-20,-20).y,width:40*unit,height:40*unit)
+            pen.stroke(Path(ellipseIn:frame),with:.color(c),
+                       style:StrokeStyle(lineWidth:1.7*unit,dash:[5.5*unit,4.15*unit]))
+        } else {
+            ring(pos,20,c.opacity(0.74),1.7)
+        }
         switch indicator {
-        case .lit: light(pos,7,c)
+        case .lit:
+            light(pos,10,c)
         case .travel:
-            // Hollow dial while travelling. No glow until collection.
-            ring(pos,8,c,1.6)
-            stroke(pos,CGPoint(x:pos.x,y:pos.y-5*unit),c,1.6)
-            stroke(pos,CGPoint(x:pos.x+4*unit,y:pos.y+2*unit),c,1.6)
+            ring(pos,10,c,2)
+            stroke(pos,q(0,-6.5),c,2.3)
+            stroke(pos,q(5,3),c,2.3)
         case .dark:
-            stroke(CGPoint(x:pos.x-5*unit,y:pos.y),CGPoint(x:pos.x+5*unit,y:pos.y),c,2.3)
+            // A hollow, tall zero stays distinct from the electron and the clock.
+            let rect=CGRect(x:q(-6.8,-10).x,y:q(-6.8,-10).y,width:13.6*unit,height:20*unit)
+            pen.stroke(Path(roundedRect:rect,cornerRadius:6.8*unit),with:.color(c),lineWidth:3.2*unit)
         case .idle:
-            for j in -1...1 {dot(CGPoint(x:pos.x+Double(j)*6*unit,y:pos.y),1.3,c)}
+            for j in -1...1 {dot(q(Double(j)*8,0),2,c)}
         }
     }
     fileprivate func envelope(isOpen:Bool) {

@@ -823,17 +823,21 @@
     const [first,A,B,r]=[[84,36,28,.5],[4,32,34,.5],[80,52,43,.75]][v];
     const temp=time=>room+(first-room)*r**(time/5);
     const elapsed=sent?(d+5)*t:0,z=17;
-    const X=time=>398+8*time,Y=T=>172-1.6*T,thermo=T=>[62,172-3.1*T,41];
+    const X=time=>398+8*time,Y=T=>172-1.6*T,thermo=T=>[35,172-3.1*T,61];
     k.view(15,15,[245,119,-1],456);
     k.baseplate(240,218,458,151);
     for(const x of [39,177])k.box([x,117,-5],6,179,95,"slate");
     k.box([108,205,-5],148,22,99,"dark");
     k.box([108,31,-5],148,13,99,"steel");
-    k.rod([62,179,41],[62,44,41],8,"glass");
-    k.rod([62,178,41],thermo(room),4,"laser");
-    k.ball([62,178,41],10,"red");k.hoop(thermo(room),10,2.2,"red",[0,1,0]);
+    // Keep the two liquid columns either side of the recording drum.
+    // The room setting has its own 0–40 °C scale, distinct from the trace.
+    k.box([41,116,49],38,163,10,"dark");
+    k.rod([35,184,61],[35,43,61],7,"glass");
+    k.rod([35,184,61],thermo(room),3.8,"laser");
+    k.ball([35,184,61],8.5,"red");
+    k.hoop(thermo(room),9,2.1,"red",[0,1,0]);
     k.slide("室温の設定",thermo(room),"a0",stops(21,j=>thermo(2*j)));
-    for(let j=0;j<=40;j+=5)k.box([81,172-j*3.1,42],j%10?7:12,1.7,1.6,"steel");
+    for(let j=0;j<=40;j+=5)k.box([52,172-j*3.1,61],j%10?6:11,1.9,2,"chalk");
     k.rod([125,194,-4],[125,155,-4],30,"slate");
     k.rod([125,155,-4],[125,87,-4],26,"haze");
     k.box([108,117,-7],145,180,97,"glass");
@@ -841,19 +845,21 @@
     k.hoop([125,87,-4],25,2.9,"steel",[0,1,0]);
     k.rod([125,115,-4],[125,40,-4],3,"chrome");
     k.path([[125,40,-4],[125,12,-4],[219,12,-4],[219,43,-4]],2.4,"dark");
-    k.rod([156,178,32],[156,32,32],7,"glass");
-    k.rod([156,178,32],[156,Y(temp(elapsed)),32],4,"glow");
+    k.box([171,112,49],16,165,10,"dark");
+    k.rod([171,178,61],[171,32,61],7,"glass");
+    k.rod([171,178,61],[171,Y(temp(elapsed)),61],4,"glow");
     k.box([320,122,-9],264,188,45,"slate");
     k.box([320,108,14],252,149,5,"dark");
     for(let j=-25;j<=5;j+=5)k.rod([X(j),39,z],[X(j),174,z],.9,"steel");
     k.rod([198,Y(room),20],[438,Y(room),20],1.2,"laser");
     // 放在樣品架前的捲筒決定記錄紙起點，紙上的垂直線才是實際時間座標。
-    const spool=n=>[111+46*sin(rad(12*(n-13))),142-46*cos(rad(12*(n-13))),73];
-    k.rod([111,142,46],[111,142,65],54,"slate");
-    k.rod([111,142,65],[111,142,68],50,"dark");
-    for(let n=1;n<=25;n++)k.ball(spool(n),n%5?1.5:2.1,n%5?"steel":"chrome");
-    k.rod([111,142,73],spool(d),2.3,"ray");k.ball(spool(d),6,"blue");
-    k.ball([111,142,73],6,"brass");
+    const hub=[118,165,73];
+    const spool=n=>[118+37*sin(rad(12*(n-13))),165-37*cos(rad(12*(n-13))),73];
+    k.rod([118,165,42],[118,165,65],44,"slate");
+    k.rod([118,165,65],[118,165,68],41,"dark");
+    for(let n=1;n<=25;n++)k.ball(spool(n),n%5?1.6:2.25,n%5?"steel":"chalk");
+    k.rod(hub,spool(d),2.3,"ray");k.ball(spool(d),6,"blue");
+    k.ball(hub,6,"brass");
     k.slide("記録紙リール",spool(d),"a1",stops(25,j=>spool(j+1)));
     k.ball([X(-d),Y(first),25],5,"blue");
     k.rod([X(-d),Y(first),23],[X(-d),186,23],1,"blue");

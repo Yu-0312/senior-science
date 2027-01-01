@@ -118,16 +118,23 @@ async function visit(browser,width) {
         for(const name of ["input","change"])e.dispatchEvent(new Event(name,{bubbles:true}));
       },value);
       await changeAngle(15);
-      // A single user edit counts from the transferred value. Neither the
-      // default nor a later shared setting should inflate the saved span.
+      // A single user edit selects one of two points. Neither the cover
+      // nor a later shared setting may supply a second sample.
       const length=p.locator('#sim-root .sim-controls input[type="range"]').first();
       await length.press("PageUp");
       const amount=Number(await locate(".path-meter").getAttribute("aria-valuenow"));
-      assert(amount>0&&amount<40,"small comparison "+amount);
+      const draft=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("pl-path-try-pendulum")));
+      const first=await draft();
+      assert.equal(amount,50);
+      assert.equal(first.lo,Number(await length.inputValue()));
+      assert.equal(first.hi,first.lo);
+      assert.deepEqual(first.left,first.right);
+      assert.equal(await locate(".path-verdict").count(),0);
       await p.goto(new URL("index.html#home",url).href);
       await range.waitFor();await range.press("End");await link.click();
       await p.waitForFunction(()=>document.querySelector('#sim-root .sim-controls input[type="range"]')?.value==="1.44");
       assert.equal(await locate(".path-meter").getAttribute("aria-valuenow"),String(amount));
+      assert.deepEqual(await draft(),first,"the cover must not overwrite the measured point");
       await changeAngle(16);
       assert.equal(await locate(".path-meter").getAttribute("aria-valuenow"),"0");
       assert.equal(await p.evaluate(()=>localStorage.getItem("pl-path-try-pendulum")),null);

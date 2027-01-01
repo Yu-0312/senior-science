@@ -4,14 +4,18 @@
 (function(kit,T){
   "use strict";
   const hardware=kit.spatial;
+  // [sRGB, roughness, metalness, opacity]. Keep paint and enamel diffuse
+  // so that their reflections stay distinct from those of the metal fittings.
+  // Rubber, dark, slate and steel are separate steps above the navy stage.
+  // Enamels keep the hues that stand for polarity, heat and switch state.
   const palette={
-    steel:[0xb9ccdf,.28,.72],chrome:[0xe2f0ff,.16,.9],dark:[0x203447,.42,.38],
-    slate:[0x486076,.48,.33],rubber:[0x101825,.82,0],ceramic:[0xf1ead8,.36,.06],
-    copper:[0xca6737,.27,.66],brass:[0xeba757,.29,.65],wood:[0xb47443,.74,.04],
-    mint:[0x26c4a0,.3,.3],hot:[0xfba73b,.32,.2],blue:[0x2f88dd,.28,.25],
-    red:[0xdb4642,.32,.22],violet:[0x9561de,.32,.24],chalk:[0xeef6ff,.69,0],
-    glass:[0xb3edff,.15,.15,.18],water:[0x298cd5,.15,.08,.56],
-    haze:[0x88deff,.48,.12,.24],smoke:[0x526b87,.38,.1,.64],
+    steel:[0xb1c4d4,.31,.82],chrome:[0xdce8f3,.14,.95],dark:[0x23394b,.53,0],
+    slate:[0x435f79,.58,0],rubber:[0x202934,.88,0],ceramic:[0xeae3d0,.42,0],
+    copper:[0xd07348,.3,.78],brass:[0xe5ad58,.27,.78],wood:[0xb87e4e,.8,0],
+    mint:[0x26c4a0,.4,0],hot:[0xfba73b,.4,0],blue:[0x2f88dd,.4,0],
+    red:[0xdb4642,.4,0],violet:[0x9561de,.4,0],chalk:[0xeef3f8,.72,0],
+    glass:[0xa0dcf3,.12,0,.2],water:[0x298cd5,.15,0,.56],
+    haze:[0x88deff,.5,0,.24],smoke:[0x5f758c,.45,0,.64],
     glow:[0x58ffca],laser:[0xff5758],sun:[0xffda57],ray:[0x59c6ff],uv:[0xc09aff],
     // An additive light experiment uses transmitted channels, independent
     // of the material lighting used on its shutters and stand.
@@ -29,6 +33,9 @@
   const center=p=>new T.Vector3(p[0]-240,120-p[1],p[2]);
   const unit=new T.Vector3(0,1,0),axis=new T.Vector3(1,0,0),normal=new T.Vector3(0,0,1);
   const tau=Math.PI*2,deg=Math.PI/180;
+  // One lamp rig for both renderers. Keep the back light well above the
+  // usual 18° camera. Level with it, every bench top mirrored the lamp.
+  const lamp={key:[-345,480,440],rim:[400,440,-440]};
   function spring(o){
     const a=center(o.a),b=center(o.b),d=b.clone().sub(a),q=new T.Quaternion().setFromUnitVectors(unit,d.clone().normalize());
     const m=Math.min(420,Math.max(10,Math.ceil(o.n*15)));
@@ -157,7 +164,7 @@
       for(let i=0;i<mapW*mapH;i++){
         const x=(i%mapW+.5)/mapW,y=(Math.floor(i/mapW)+.5)/mapH;
         const f=y*86+Math.sin(x*5+y*11)*1.5+.45*Math.sin(x*13+y*9);
-        const shade=242+13*(Math.sin(f+1.2*Math.sin(f*.36))+.6*Math.sin(f*2.7));
+        const shade=240+15*(Math.sin(f+1.2*Math.sin(f*.36))+.6*Math.sin(f*2.7));
         grain.fill(Math.min(255,shade),4*i,4*i+4);
       }
     }
@@ -168,6 +175,9 @@
 
   // Keep transmitted colours on the unlit path. Glass and liquid are
   // clearer head on, with a stronger reflection at grazing incidence.
+  // Only parts darker than the contour gain a rim, so enamel hues and
+  // white scales stay pure. Highlights then roll off below white without
+  // a hue shift. The CPU renderer repeats both steps in display space.
   function finish(shader){
     shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>","")
       .replace("#include <opaque_fragment>",`
@@ -177,19 +187,23 @@
           diffuseColor.a = opacity * .63 + .31 * edge;
           outgoingLight += vec3(.22,.48,.64) * edge;
         #else
-          outgoingLight += vec3(.025,.041,.059) * edge * (1.0 - roughness);
+          float tone = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+          outgoingLight += vec3(.55,.8,1.0) * max(0.0,.31 - tone)
+                         * edge * (.45 + .15*normal.y) * (1.0 - .6*metalness);
         #endif
         #ifdef LAB_WOOD
           float rings = vUv.y * 86.0 + sin(vUv.x * 5.0 + vUv.y * 11.0) * 1.5
                       + .45 * sin(vUv.x * 13.0 + vUv.y * 9.0);
           float grain = sin(rings + 1.2*sin(rings*.36)) + .6*sin(rings*2.7);
-          outgoingLight *= 1.0 + .07*grain*(1.0 - smoothstep(1.0,3.0,fwidth(rings)));
+          outgoingLight *= 1.0 + vec3(.075,.1,.125)*grain*(1.0 - smoothstep(1.0,3.0,fwidth(rings)));
         #endif
         #ifdef USE_MAP
           vec2 facing = (normal * mat3(viewMatrix)).yz;
           vec2 shade = texture2D(map, vMapUv).rg;
           outgoingLight *= 1.0 - dot(1.0-shade,smoothstep(vec2(.975),vec2(.999),facing));
         #endif
+        float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        if (peak > .6) outgoingLight *= (.6 + (peak-.6)/(1.0 + 2.78*(peak-.6))) / peak;
         #include <opaque_fragment>`);
   }
 
@@ -258,16 +272,48 @@
       .map(p=>new T.Vector2(...p)),n);
   }
 
-  // Keep the CPU camera's original fit envelope (10-sided cylinders and
-  // 22 × 6 rings) even when rendering rounder silhouettes. Geometry bounds
-  // stay exact. The calibrated 3D handles and the drag range stay put.
-  function retainFrame(g,o){
-    if(g.userData.frame)return;
-    let max;
-    if(o.kind==="rod")max=new T.Vector3(Math.fround(Math.cos(Math.PI/10)),.5,1);
-    else if(o.kind==="hoop")max=new T.Vector3(Math.fround(o.r+o.t),
-      Math.fround((o.r+o.t)*Math.cos(Math.PI/22)),Math.fround(o.t*Math.cos(Math.PI/6)));
-    if(max)g.userData.frame={min:max.clone().negate(),max};
+  // Fitting a low-detail mesh with its own bounds can move the projected
+  // handle when the graphics backend changes. Use the WebGL silhouette
+  // for the camera only. Picking and visibility use the actual triangles.
+  const ringFaces=10;
+  function rodSides(o,machined){
+    return machined&&o.r>30?128:Math.max(o.r,o.end)>12?44:o.r>2?26:12;
+  }
+  function fitBox(x,y,z){
+    const max=new T.Vector3(Math.fround(x),Math.fround(y),Math.fround(z));
+    return {min:max.clone().negate(),max};
+  }
+  const fullRod=fitBox(1,.5,1),thinRod=fitBox(Math.cos(Math.PI/26),.5,1);
+  // Keep the cheaper five-sided wires in software. Only the camera needs
+  // the extrema of the nine-sided profile used by WebGL. The two meshes
+  // share a centerline and oriented frames at all of its vertices.
+  const wireSides=9;
+  const profile=Array.from({length:wireSides},(_,i)=>{
+    const a=i/wireSides*tau;
+    return [-Math.cos(a),Math.sin(a)];
+  });
+  function wireFit(g){
+    const {path,radius,tubularSegments}=g.parameters;
+    const fit=new T.Box3(),p=new T.Vector3(),offset=new T.Vector3();
+    for(let i=0;i<=tubularSegments;i++){
+      path.getPointAt(i/tubularSegments,p);
+      for(const [x,y] of profile){
+        offset.copy(g.normals[i]).multiplyScalar(x).addScaledVector(g.binormals[i],y);
+        fit.expandByPoint(offset.normalize().multiplyScalar(radius).add(p));
+      }
+    }
+    for(const v of [fit.min,fit.max])v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z));
+    return fit;
+  }
+  function fitEnvelope(g,o,machined){
+    // A single simplified geometry can back both 12- and 26-sided rods.
+    // Cache the fit on each mesh, not on their shared geometry.
+    if(o.kind==="path"||o.kind==="coil")return g.userData.wireFit||=wireFit(g);
+    if(o.kind==="rod")return rodSides(o,machined)===26?thinRod:fullRod;
+    if(o.kind==="hoop"){
+      return g.userData.ringFit||=fitBox(o.r+o.t,o.r+o.t,o.t*Math.cos(Math.PI/ringFaces));
+    }
+    return null;
   }
 
   // Reuse the last frame's geometry, lights and material programs. Only the
@@ -322,7 +368,7 @@
         const [color,roughness,metalness,opacity=1]=values;
         const m=values.length===1?new T.MeshBasicMaterial({color,toneMapped:false}):
           new (machined?T.MeshPhysicalMaterial:T.MeshStandardMaterial)({color,roughness,metalness,opacity,transparent:opacity<1,
-            side:opacity<1?T.DoubleSide:T.FrontSide,depthWrite:opacity===1,envMapIntensity:.88});
+            side:opacity<1?T.DoubleSide:T.FrontSide,depthWrite:opacity===1});
         if(m.isMeshStandardMaterial){
           // A vessel bottom can coincide exactly with the plinth. Leave
           // the opaque mounting face in front at that depth.
@@ -356,7 +402,7 @@
           q.setFromUnitVectors(axis,dir.normalize());
         }else{
           const wide=Math.max(o.r,o.end)>12,seam=joints.get(o);
-          const n=low?(seam||o.r>35?32:wide?24:o.r>4?16:10):(machined&&o.r>30?128:wide?44:o.r>2?26:12);
+          const n=low?(seam||o.r>35?32:wide?24:o.r>4?16:10):rodSides(o,machined);
           const radius=Math.max(o.r,o.end),top=o.end/radius,bottom=o.r/radius;
           if(top===bottom&&radius>11&&len>1.3&&len<radius*5&&values.length===3&&o.mat!=="wood"){
             const h=len<radius*.6?.12:len<radius*2?.047:.018;
@@ -369,7 +415,7 @@
         }
       }else if(o.kind==="hoop"){
         const big=low&&o.r>24;
-        g=shape("H"+[o.r,o.t],()=>new T.TorusGeometry(o.r,o.t,low?big?8:6:10,low?big?36:22:56));
+        g=shape("H"+[o.r,o.t],()=>new T.TorusGeometry(o.r,o.t,low?big?8:6:ringFaces,low?big?36:22:56));
         q.setFromUnitVectors(normal,norm(o.normal).normalize());
       }else if(o.kind==="lathe"){
         g=shape("L"+o.profile,()=>new T.LatheGeometry(o.profile.map(p=>new T.Vector2(...p)),low?36:96));
@@ -385,10 +431,9 @@
         g=shape(coil?"C"+[o.a,o.b,o.n,o.r,o.t]:"W"+[o.r,o.points],()=>{
           const points=coil?spring(o):o.points.map(center);
           const curve=new Segments(points,coil?0:o.r);
-          return new T.TubeGeometry(curve,curve.points.length-1,coil?o.t:o.r,low?5:9,false);
+          return new T.TubeGeometry(curve,curve.points.length-1,coil?o.t:o.r,low?5:wireSides,false);
         });
       }else throw Error("geometry "+o.kind);
-      if(low)retainFrame(g,o);
       const m=materials.get(key);
       if(typeof key==="number")m.color.setHex(values[0]);
       const i=root.children.length;
@@ -397,7 +442,10 @@
       obj.position.copy(pos);obj.quaternion.copy(q);obj.scale.set(...stretch);
       obj.castShadow=obj.receiveShadow=!m.transparent&&!m.isMeshBasicMaterial;
       obj.userData.part=o;
-      if(low)obj.userData.map=softwareMap(o,m.map?.image.data,pool);
+      if(low){
+        obj.userData.frame=fitEnvelope(g,o,machined);
+        obj.userData.map=softwareMap(o,m.map?.image.data,pool);
+      }
       root.add(obj);
     }
     for(const [key,g] of shapes)if(!next.has(key))g.dispose();
@@ -496,8 +544,8 @@
       depth.fill(0);rgba.fill(0);
       const view=camera.matrixWorldInverse,offset=1+camera.projectionMatrix.elements[10];
       vp.multiplyMatrices(camera.projectionMatrix,view);
-      key.set(-335,530,360).transformDirection(view);
-      rim.set(425,234,-550).transformDirection(view);
+      key.fromArray(lamp.key).transformDirection(view);
+      rim.fromArray(lamp.rim).transformDirection(view);
       half.copy(key).add(normal).normalize();
       // Opaque, liquid/air, then the outer glass. Clear surfaces only test
       // the opaque depth. Drawing the vessel first used to hide the water.
@@ -505,7 +553,12 @@
         const mat=obj.userData.part.mat;
         if(pass!==(obj.material.transparent?mat==="glass"?2:1:0))continue;
         const [hex,rough,metal,opacity=1]=surface(mat);
+        // Thin translucent traces are tubes. WebGL blends both walls,
+        // while this rasterizer shades only the front. Keep the opacity
+        // of a screen or a vessel separate from the trace it surrounds.
+        const coverage=mat==="haze"&&obj.userData.part.kind==="path"?1-(1-opacity)**2:opacity;
         const red=hex>>16,green=hex>>8&255,blue=hex&255;
+        const brightest=Math.max(red,green,blue);
         const clear=mat==="glass"||mat==="water",machined=obj.material.anisotropy;
         const map=obj.userData.map,row=obj.userData.part.pixels;
         mvp.multiplyMatrices(vp,obj.matrixWorld);
@@ -516,7 +569,7 @@
         for(let i=0,j=0;i<count;i++,j+=6){
           pos.fromBufferAttribute(position,i).applyMatrix4(mvp);
           v[j]=(1+pos.x)*w*.5-.5;v[j+1]=(1-pos.y)*H*.5-.5;v[j+2]=pos.z-1;
-          let light=1,shine=0,alpha=opacity;
+          let light=1,shine=0,alpha=coverage;
           if(rough!=null){
             n.fromBufferAttribute(normals,i).transformDirection(axes);
             const edge=(1-Math.abs(n.z))**2;
@@ -524,13 +577,24 @@
             let d=Math.max(0,n.dot(half));
             d*=d;d*=d;d*=d;d*=d;
             const strip=Math.max(0,1-Math.abs(n.x+.43)*5-Math.abs(n.y)*.65)+.7*Math.max(0,1-Math.abs(n.x-.72)*6-Math.abs(n.y)*.65);
-            shine=(1-rough)*((36+metal*108)*d*d+edge*38+metal*94*strip*strip);
+            shine=(1-rough)*((36+metal*108)*d*d+metal*94*strip*strip);
             if(machined&&Math.abs(uv.getY(i)-.5)>.26)shine+=25+24*Math.cos(2*tau*uv.getX(i)-.55);
             light+=shine*metal*.0026;
             shine*=1-metal*.64;
             if(clear){
               alpha=1-(1-(opacity*.63+.31*edge))**2;
-              shine+=edge*45;
+              shine+=edge*67;
+            }else{
+              const dark=Math.max(0,1-(brightest*light+shine)/151);
+              shine+=edge*dark*(.85+.25*n.y)*(1-.56*metal)*62;
+            }
+            // In sRGB, begin compressing a lit surface at about .6 linear.
+            // Scale all channels together. Direct light, spectra and sensor
+            // pixels never enter this branch and retain their exact values.
+            const peak=brightest*light+shine;
+            if(peak>203){
+              const scale=(203+(peak-203)/(1+(peak-203)/47))/peak;
+              light*=scale;shine*=scale;
             }
           }
           v[j+3]=light;v[j+4]=shine;v[j+5]=alpha;
@@ -694,7 +758,7 @@
     const camera=new T.PerspectiveCamera(30,1,1,4600),scene=new T.Scene();
     if(gpu){
       const key=new T.DirectionalLight(0xffeed8,1.92),rim=new T.DirectionalLight(0xb3d5ff,1.74);
-      key.position.set(-335,530,360);rim.position.set(425,234,-550);
+      key.position.fromArray(lamp.key);rim.position.fromArray(lamp.rim);
       key.castShadow=true;key.shadow.mapSize.set(1024,1024);
       Object.assign(key.shadow.camera,{left:-345,right:345,top:340,bottom:-340,near:80,far:1580});
       key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.26;key.shadow.bias=-.00024;
@@ -703,8 +767,8 @@
       const room=new T.Scene();
       for(const [x,y,z,w,h,k,tint] of [
         [-12,60,0,78,100,3.2,0xfffaf3],[-63,8,6,22,108,3.6,0xf9fbff],
-        [49,2,27,18,98,2.5,0xcce5ff],[16,8,-50,95,30,3,0xd2e7ff],
-        [-17,-9,55,10,106,1.6,0xfff4e6],[8,-55,0,98,87,.48,0xe5efff]
+        [49,2,27,13,98,2.85,0xcce5ff],[16,10,-50,88,25,2.65,0xd2e7ff],
+        [-17,-9,55,10,106,1.82,0xfff4e6],[8,-55,0,98,87,.56,0xe5efff]
       ]){
         const softbox=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(tint).multiplyScalar(k),side:T.DoubleSide}));
         softbox.position.set(x,y,z);softbox.lookAt(0,0,0);room.add(softbox);
@@ -759,7 +823,7 @@
       for(const mesh of geometry.root.children){
         const g=mesh.geometry;
         if(!g.boundingBox)g.computeBoundingBox();
-        const {min,max}=g.userData.frame||g.boundingBox;
+        const {min,max}=mesh.userData.frame||g.boundingBox;
         for(let i=0;i<8;i++){
           p.set(i&1?min.x:max.x,i&2?min.y:max.y,i&4?min.z:max.z);
           p.applyMatrix4(mesh.matrixWorld).sub(target).applyQuaternion(q);

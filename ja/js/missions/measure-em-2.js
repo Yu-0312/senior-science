@@ -931,7 +931,9 @@
     k.hoop([X,Y,-8],81,2,"steel");
     for(let d=0;d<=90;d+=10)rod(p(d,75,-7),p(d,82,-7),1.4,"ceramic");
     const mag=h===90?0:cos(radians(h));
-    rod(p(0,-65,-4),p(0,65,-4),1.4,"ray");
+    // A hairline on the front glass stays visible when the copper
+    // dipole itself is vertical. The projection sweeps just above it.
+    rod(p(0,-76,14),p(0,76,14),1.2,"ray");
     k.arrow([199,139,-7],[199,91,-7],1.5,"ray");
     for(const s of [-1,1])rod(p(h,6*s,7),p(h,68*s,7),4.8,"copper");
     cap(k,X,Y,8,8,11,"brass");

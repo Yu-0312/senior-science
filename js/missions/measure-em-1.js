@@ -794,15 +794,21 @@
       }
     }
     for(const [key,y,c,name] of [["x",96,"hot","燈箱插頭"],["z",135,"red","保溫盤插頭"]]){
-      const stop=(_,j)=>[93+190*floor(j/2)+80*(j%2),y,15];
+      const stop=(_,j)=>[93+190*floor(j/2)+80*(j%2),y,31];
       for(let j=0;j<4;j++){
         const [x]=stop(0,j);
         lug(k,x,y,0,"ceramic",11);
         for(let u=0;u<=j%2;u++)box([x+16,y-3+6*u,6],7,2.7,3,c);
       }
       const p=axis(k,q,name,stop,key);
-      cap(k,...p,12,21,c);cap(k,p[0],y,27,8,7,"rubber");
-      wire(k,[p[0],y,30],[key==="x"?119:359,183,6],c,key==="x"?-10:13,30,2.8);
+      const x=p[0];
+      cap(k,x,y,15,12,21,c);cap(k,x,y,27,8,8,"rubber");
+      // Strain reliefs lead into separate cable channels, leaving the
+      // other row of sockets and the double-pole switch unobstructed.
+      const lamp=key==="x",dir=lamp?-1:1,edge=lamp?49:418;
+      k.path([p,[x,y,41],[x+dir*6,y+7,46],[x+dir*17,y+15,46],
+        [edge-dir*9,y+15,46],[edge,y+21,42],[edge,172,32],
+        [edge-dir*6,182,21],[lamp?65:400,187,12]],2.7,c);
     }
     box([111,187,7],101,38,21,"slate");
     for(let i=0;i<3;i++)flash(k,79+32*i,187,23,9,q.show);

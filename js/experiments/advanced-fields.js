@@ -54,7 +54,7 @@
   const tauText = tau => tau < .01 ? PL.fmt(1000*tau, 2) + " ms" : PL.fmt(tau, 3) + " s";
   const LABS = {
     "malus-law": cfg("polarizer", ["偏振夾角 θ", 0, 90, 38, "°", 0.1, 1], ["入射強度 I₀", 1, 100, 72, "a.u."], "透射強度 I", "a.u.", (theta, intensity) => intensity * PL.cosd(theta) ** 2, (theta, intensity, out) => "檢偏器轉至 " + PL.fmt(theta, 1) + "°，透射強度 " + PL.fmt(out, 3), (x, intensity) => intensity * PL.cosd(x) ** 2),
-    "thin-film": cfg("thinfilm", ["薄膜厚度 t", 20, 900, 320, "nm"], ["觀察角 θ", 0, 70, 18, "°"], "反射最強的波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => l < 360 ? "膜太薄：可見光都互相抵消，看起來是黑的" : l > 780 ? "增強的在紅外線，眼睛看不到明顯的顏色" : "目前增強接近 " + PL.fmt(l, 0) + " nm 的色光", visibleFilmWavelength),
+    "thin-film": cfg("thinfilm", ["薄膜厚度 t", 20, 900, 320, "nm"], ["觀察角 θ", 0, 70, 18, "°"], "反射增強波長 λ", "nm", visibleFilmWavelength, (t, theta, l) => l < 360 ? "膜太薄：可見光都互相抵消，看起來是黑的" : l > 780 ? "增強的在紅外線，眼睛看不到明顯的顏色" : "目前增強接近 " + PL.fmt(l, 0) + " nm 的色光", visibleFilmWavelength),
     "fizeau-light-speed": cfg("fizeau", ["齒輪齒數 N", 100, 1800, 720, "齒"], ["轉速 f", 0, 24, 8, "轉/s"], "回來的光剩下", "%", gearGlow, (n, f, i) => { const m = gearShift(n, f); return i < 6 && m < 0.6 ? "第一次完全變暗：c = 4dNf = " + PL.fmt(4 * 8633 * n * f / 1e8, 2) + " × 10⁸ m/s" : m < 0.5 ? "還沒完全變暗：轉速再加快一點" : "已經超過第一次變暗，光從下一個齒縫回來了"; }, gearGlow),
     "rl-transient": cfg("rl", ["電感 L", 0.01, 3, 0.85, "H"], ["電阻 R", 0.2, 50, 8, "Ω"], "時間常數 τ", "s", (l, r) => l / r, (l, r, tau) => "電流以 τ=" + tauText(tau) + " 的尺度上升", (x, r) => x / r),
     "diode-rectifier": cfg("rectifier", ["輸入振幅 V₀", 1, 24, 12, "V"], ["濾波電容 C", 0, 3000, 900, "μF"], "平均輸出 V", "V", (v, c) => v * rectified(c).mean, (v, c, out) => c < 1 ? "沒有電容：平均值是振幅的 2/π（約 64%）" : rectified(c).low > 0.8 ? "漣波已經很小，接近穩定的直流" : "谷底還很深：電容再加大一點", (x, c) => x * rectified(c).mean),
@@ -291,7 +291,7 @@
     D.text(ctx,"相對反射譜",left+w/2,y-h-12,{align:"center",size:11,weight:"700",color:PL.col("text")});
     D.text(ctx,"380",left,y+18,{size:10,color:PL.col("text-dim")});
     D.text(ctx,"780 nm",left+w,y+18,{size:10,align:"right",color:PL.col("text-dim")});
-    label(ctx, 20, 18, "反射最強的波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
+    label(ctx, 20, 18, "反射增強波長 λ", PL.fmt(lam, 0) + " nm", 110, c);
   };
 
   /* 斐左測光速：光穿過轉動齒輪的縫，到遠方山頂的鏡子再回來 */

@@ -118,6 +118,20 @@ function run(prefix){
           const values=m.geometry.attributes.position.array;
           for(let i=0;i<values.length;i+=13)assert(Number.isFinite(values[i]),"non-finite vertex "+i);
         }
+        // A student can move between devices with and without WebGL. The
+        // camera must fit the same world coordinates on both renderers, even
+        // if the CPU mesh simplifies a hoop, a wire or a large cylinder.
+        const software=B.assemble(model,true);
+        try{
+          assert.equal(software.root.children.length,root.children.length);
+          root.children.forEach((mesh,index)=>{
+            const lo=software.root.children[index],fit=lo.userData.frame||lo.geometry.boundingBox;
+            for(const end of ["min","max"]){
+              const cpu=fit[end],gpu=mesh.geometry.boundingBox[end];
+              assert(cpu.distanceTo(gpu)<.0001,id+" "+lo.userData.part.kind+" shifts camera "+end);
+            }
+          });
+        }finally{software.dispose();}
         dispose();built++;
       }
       frames++;

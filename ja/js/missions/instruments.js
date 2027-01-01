@@ -229,6 +229,9 @@
     ["mass-energy","蓄えた光を移動または吸収させ、全質量と 2 箱の質量差を比べる","右の箱を暗くするとき、出口から光を送り出すのと箱の中で吸収するのとでは、天秤への影響は同じ？","em",false,["一回の質量変化","光の転送と吸収"]],
     ["nuclear-chain-reaction","ゲートを別の世代へ移し、平均と全体が途絶える確率を比べる","2 つのゲートを入れ替えても第 3 世代の平均が変わらないのに、事象が残る確率が変わるのはなぜですか。前の 2 世代の値から説明してください。","em",false,["一世代を追う","順番と途絶える確率"]]
   ];
+  // A shelf may be reopening offline with one missing subject. The route
+  // loader will retry the missing models before attaching replay metadata.
+  if(S&&entries.some(([id])=>!S.labs.has(id)))return;
   window.PhysicsLabVolumes=new Map();
   for(const [id,method,question,volume,compatible,chapters] of entries){
     if(volume)window.PhysicsLabVolumes.set(id,method);

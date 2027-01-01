@@ -21,11 +21,17 @@
       // 同時先開始下載模擬引擎：它不在頁尾的腳本清單裡（首頁用不到），等 app.js 執行才抓會慢一拍。
       // 只先抓引擎本體。試過把其餘七支也一起預先下載：慢速連線上實驗台早 0.18 秒出現，
       // 但它們和 app.js 搶頻寬，標題與說明反而晚 0.2 秒，兩邊相抵，所以沒有這樣做。
-      var h = location.hash.replace(/^#/, "");
-      if (h && h !== "home") {
-        document.documentElement.setAttribute("data-boot", "exp");
+      var h = location.hash.slice(1).split("?"), id;
+      try { id = decodeURIComponent(h[0]); } catch (e) { return; }
+      if (id && id !== "home") {
+        // Reserve the correct header before any of the lesson scripts run.
+        var params = new URLSearchParams(h[1] || "");
+        var standalone = id === "hw" || (id === "photoelectric" && params.has("threshold"));
+        var stage = id === "prepare" || /^[1-9]\d?$/.test(params.get("teach"));
+        document.documentElement.setAttribute("data-boot", standalone ? "tool" : stage ? "stage" : "exp");
+        if (standalone) return;
         var pre = document.createElement("link");
-        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20270101-1132";
+        pre.rel = "preload"; pre.as = "script"; pre.href = "js/sim-core.js?v=20270101-1447";
         document.head.appendChild(pre);
       }
     })();
@@ -57,27 +63,22 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20270101-1132" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20270101-1132" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20270101-1447" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=20270101-1447" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="物理實驗室" />
 
   <!-- 首頁標題用宋體（Noto Serif TC）、數據與標註用等寬字（JetBrains Mono）。
        載不到時退回系統字型，版面不會壞，只是少了一點個性。 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <!--
-    字型表不擋首屏：Google Fonts 的 CSS 是第三方、而且 Noto Serif TC 的表本身就有上百個 unicode-range 區段。
-    同步載入時，校園網路若把 fonts.googleapis.com 擋成「不回應」而不是「拒絕」，
-    整個頁面會白屏到逾時為止。改成 media="print" 先下載、載完再套用：
-    首屏先用系統字型畫出來（display=swap 本來就允許），字型到了再換上。
-    crossorigin 讓回應走 CORS，Service Worker 才能把它存起來離線用。
-  -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin /></noscript>
-  <link rel="stylesheet" href="css/style.css?v=20270101-1132" />
-  <link rel="stylesheet" href="css/workspace.css?v=20270101-1132" />
+  <!-- app.js enables these optional fonts only after the page loads online.
+       Keeping all remote links in the template also prevents offline preconnects. -->
+  <template id="optional-fonts">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@700;900&display=swap" crossorigin media="print" onload="this.media='all'" />
+  </template>
+  <link rel="stylesheet" href="css/style.css?v=20270101-1447" />
+  <link rel="stylesheet" href="css/workspace.css?v=20270101-1447" />
 </head>
 
 <body>
@@ -97,7 +98,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
       <a class="brand" id="brand-home" href="#home" title="回首頁">
-        <img class="brand-logo" src="icons/icon.svg?v=20270101-1132" width="40" height="40" alt="">
+        <img class="brand-logo" src="icons/icon.svg?v=20270101-1447" width="40" height="40" alt="">
         <span class="brand-text">
           <span class="brand-name">物理實驗室</span>
           <span class="sub">台灣中學互動物理</span>
@@ -152,7 +153,7 @@
             <div class="hero-copy">
               <div class="hero-badge"><span class="hero-badge-mark" aria-hidden="true"></span>108 課綱 · 國中自然與高中物理</div>
               <h1 class="hero-title"><span class="hero-line">課本上的物理，</span><span class="hero-line">自己<em>動手</em>做一次</span></h1>
-              <p class="hero-sub">12 個模組、<span id="hero-exp-count">0</span> 個互動實驗。從國中到高中，先猜結果、親手量測，再用證據解釋。</p>
+              <p class="hero-sub">12 個模組、<span id="hero-exp-count">226</span> 個互動實驗。從國中到高中，先猜結果、親手量測，再用證據解釋。</p>
             </div>
             <figure class="hero-specimen" id="swing-bench">
               <div class="swing-top">
@@ -241,8 +242,11 @@
                   <text x="11" y="29" fill="#85f8d5" font-size="20">T</text>
                   <text id="ss-period" x="114" y="30" fill="#f4fafc" text-anchor="end" font-size="21">2.01 s</text>
                   <path d="M11 43H116" stroke="#264658"/>
-                  <path id="ss-reference-trace" fill="none" stroke="#ded0ff" stroke-width="2.2" stroke-dasharray="4 3"/>
-                  <path id="ss-trace" d="M11 68H116" fill="none" stroke="#63e2bd" stroke-width="2.3" stroke-linecap="round"/>
+                  <clipPath id="ss-window"><rect x="11" y="44" width="105" height="48"/></clipPath>
+                  <g clip-path="url(#ss-window)">
+                    <path id="ss-reference-trace" fill="none" stroke="#ded0ff" stroke-width="2.2" stroke-dasharray="4 3"/>
+                    <path id="ss-trace" d="M11 68H116" fill="none" stroke="#63e2bd" stroke-width="2.3" stroke-linecap="round"/>
+                  </g>
                   <circle id="ss-tick" cx="116" cy="68" r="3.8" fill="#72f5cd"/>
                 </g>
               </svg>
@@ -263,7 +267,7 @@
 
             <div class="hero-actions">
               <a class="btn-hero" id="hero-resume" href="#home" hidden><span class="btn-hero-k">繼續上次</span><span class="btn-hero-v" id="hero-resume-title">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              <a class="btn-hero" id="hero-start" href="#home"><span class="btn-hero-v">開始自學</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="btn-hero" id="hero-start" href="#uniform-accel"><span class="btn-hero-v">開始自學<span> · </span><span id="hero-start-title">等加速度直線運動</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
               <a class="btn-hero ghost mission-portal" href="missions.html">立體專題館 ↗</a>
               <a class="hero-review" id="hero-hw" href="#hw" hidden></a>
               <button class="hero-review" id="hero-review" type="button" hidden></button>
@@ -334,8 +338,8 @@
             <div class="catalog-lead">
               <div class="section-label" id="catalog-title" data-sec="01">課程目錄</div>
               <dl class="hero-stats">
-                <div><dt class="hstat-l">學習模組</dt><dd class="hstat-n" id="stat-mod">0</dd></div>
-                <div><dt class="hstat-l">互動實驗</dt><dd class="hstat-n" id="stat-exp">0</dd></div>
+                <div><dt class="hstat-l">學習模組</dt><dd class="hstat-n" id="stat-mod">12</dd></div>
+                <div><dt class="hstat-l">互動實驗</dt><dd class="hstat-n" id="stat-exp">226</dd></div>
                 <div><dt class="hstat-l">我做過的</dt><dd class="hstat-n" id="stat-done">0</dd></div>
               </dl>
             </div>
@@ -667,16 +671,16 @@
   </section>
 
   <!-- 核心 -->
-  <script src="js/site-config.js?v=20270101-1132"></script>
-  <script src="js/home-bench.js?v=20270101-1132"></script>
-  <script src="js/safe.js?v=20270101-1132"></script>
-  <script src="js/curriculum.js?v=20270101-1132"></script>
-  <script src="js/advanced-curriculum.js?v=20270101-1132"></script>
-  <script src="js/comprehensive-curriculum.js?v=20270101-1132"></script>
-  <script src="js/extension-registry.js?v=20270101-1132"></script>
-  <script src="js/open-curriculum.js?v=20270101-1132"></script>
-  <script src="js/school-curriculum.js?v=20270101-1132"></script>
-  <script src="js/exam-curriculum.js?v=20270101-1132"></script>
+  <script src="js/site-config.js?v=20270101-1447"></script>
+  <script src="js/home-bench.js?v=20270101-1447"></script>
+  <script src="js/safe.js?v=20270101-1447"></script>
+  <script src="js/curriculum.js?v=20270101-1447"></script>
+  <script src="js/advanced-curriculum.js?v=20270101-1447"></script>
+  <script src="js/comprehensive-curriculum.js?v=20270101-1447"></script>
+  <script src="js/extension-registry.js?v=20270101-1447"></script>
+  <script src="js/open-curriculum.js?v=20270101-1447"></script>
+  <script src="js/school-curriculum.js?v=20270101-1447"></script>
+  <script src="js/exam-curriculum.js?v=20270101-1447"></script>
   <!--
     模擬引擎（sim-core.js，gzip 45 KB）不在這裡載入：首頁不跑任何模擬。
     app.js 在第一次開實驗前才載（ensureEngine），和量測工具、器材層、實驗檔一起平行下載、依序執行。
@@ -684,10 +688,10 @@
   -->
 
   <!-- 實驗程式延遲載入：只掛對應表，開啟實驗時才抓對應的檔案 -->
-  <script src="js/experiment-manifest.js?v=20270101-1132"></script>
+  <script src="js/experiment-manifest.js?v=20270101-1447"></script>
 
-  <script src="js/workspace.js?v=20270101-1132"></script>
+  <script src="js/workspace.js?v=20270101-1447"></script>
   <!-- 應用外殼 -->
-  <script src="js/app.js?v=20270101-1132"></script>
+  <script src="js/app.js?v=20270101-1447"></script>
 </body>
 </html>

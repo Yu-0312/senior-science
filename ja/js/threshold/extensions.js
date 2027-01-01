@@ -2,12 +2,13 @@
    with the same public controls as a student; never mark a notebook complete. */
 (function(){
   "use strict";
-  function lesson(P,bag,mode){
+  function lesson(P,bag,mode,ask){
     const doIt=(key,actions)=>{for(const a of actions)bag[key]=P.step(bag[key],...a);};
+    if(ask==="zero"&&mode==="dark")doIt("dark",[["setVoltage",0]]);
     if(["trace","arrival","stop","sensor"].includes(mode)){
       doIt("dark",[["setVoltage",0],["pulse"],["diagnose","A"],["inspect",24]]);
       if(mode!=="trace")doIt("dark",[["inspect",76],["identifyChange","direction"]]);
-      if(mode==="arrival")doIt("dark",[["checkMeters","bright"],["checkMeters","ultraviolet"]]);
+      if(mode==="arrival"&&!ask)doIt("dark",[["checkMeters","bright"],["checkMeters","ultraviolet"]]);
       if(mode==="stop")doIt("dark",[["extendStudy"],["prepareMeasurement",40],["pulse"],["prepareMeasurement",35],["pulse"]]);
     }
     if(mode==="receiver"||mode==="message"||mode==="fit"){

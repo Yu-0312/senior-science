@@ -72,10 +72,14 @@
   const {storeKey}=kit;
   let volatile = false;
   const memory = new Map();
-  function load(m,free) {
+  function saved(m,free) {
     const k = storeKey(m,free);
     let value = memory.get(k);
     try { if (!volatile) value = JSON.parse(localStorage.getItem(k)); } catch { volatile = true; }
+    return value;
+  }
+  function load(m,free) {
+    const value=saved(m,free);
     const s = restore(m,value);
     B.restoreThoughts(m,s,value);
     if (free) s.done = false;
@@ -853,7 +857,7 @@
     const intro=!free&&feature?el("div","inquiry-intro",wrap):wrap;
     if(intro!==wrap&&!embedded){
       const nav=el("div","inquiry-routes",intro);
-      for(const [path,title] of [["/board","圖解挑戰"],["",C?.has(m)?"讀數應用":"讀數驗證"]]){
+      for(const [path,title] of [["/board","圖解挑戰"],["",kit.applicationKind(m)?"讀數應用":"讀數驗證"]]){
         const a=link(nav,"",title,origin+"/"+mode+path+trail);
         if(!!path===board)a.setAttribute("aria-current","page");
       }
@@ -1531,8 +1535,22 @@
         conclude(side);
         fieldOffer(side,m.id,teacher);
         if(!teacher){
-          const next=catalog.slice(info.no).concat(catalog.slice(0,info.no-1)).map(([id])=>cases.get(id)).find(n=>n&&!load(n,false).done);
-          if(next)link(side,"primary",next.title+"  →","#"+next.id);
+          // A legacy proof may lead past newer, already solved applications.
+          // Check those with their own grader before suggesting the next task.
+          const anchor=side.lastChild;
+          const order=catalog.slice(info.no).concat(catalog.slice(0,info.no-1));
+          const recommend=()=>{
+            for(const [id] of order){
+              const n=cases.get(id);
+              if(!C.has(n)&&saved(n,false)?.certified===true){
+                kit.measure.prepare(n).then(()=>{if(anchor.isConnected)recommend();},
+                  ()=>{if(anchor.isConnected)link(side,"primary","量測任務","#measurements");});
+                return;
+              }
+              if(!load(n,false).done){link(side,"primary",n.title+"  →","#"+id);return;}
+            }
+          };
+          recommend();
         }
       } else {
         if(!ready)el("p","muted",side,free ?
@@ -1764,11 +1782,56 @@
     paint();
     if(borrowed)commit();
   }
+  // Only a catalogue needs all subjects at once. Keep grading synchronous:
+  // never open a lesson, restore progress or save anything until its own
+  // instrument has registered. All filenames come from our case table.
+  const family={B:"consequence",E:"consequence",P:"pair",T:"pair",D:"anchor",R:"anchor",S:"projection"};
+  function pendingModules(m,kind){
+    const files=new Set(),S=kit.studio,M=kit.measure;
+    const all=kind==="catalogue";
+    if(all||kind==="studio"){
+      if(S.labs.size!==cases.size)for(const id of cases.keys()){
+        if(!S.labs.has(id))files.add(M.source(id).team+"-studio");
+      }
+      if(!window.PhysicsLabVolumes||S.labs.size!==cases.size)files.add("instruments");
+      if(!S.mount)files.add("studio-view");
+      if(!S.inspect)files.add("inspector");
+    }
+    if(all||kind==="meter"||kind==="challenge"){
+      if(M.questions?.size!==cases.size)files.add("measure-questions");
+      for(const row of m?[m]:cases.values()){
+        const id=row.id;
+        if(!kit.art.scenes.has(id))files.add(M.source(id).team+"-scene");
+        if(kind!=="meter"&&C&&!C.has(row))files.add(family[row.kind]+"-"+M.source(id).team);
+      }
+    }
+    return files;
+  }
+  // A host that needs the full synchronous API after a deep link can await
+  // prepareCatalogue() once. Normally only prepare the selected experiment.
+  function prepare(m,kind){
+    const files=pendingModules(m,kind);
+    if(!files.size)return null;
+    const request=name=>kit.spatial.load("js/missions/"+name+".js",
+      ()=>!pendingModules(m,kind).has(name));
+    // Replay metadata decorates the models in all three studio scripts.
+    // Always wait for them before evaluating instruments.js.
+    const instruments=files.delete("instruments");
+    return Promise.all(Array.from(files,request)).then(()=>{
+      if(instruments)return request("instruments");
+    }).then(()=>{
+      const missing=pendingModules(m,kind);
+      if(missing.size)throw Error("incomplete lesson modules "+[...missing]);
+    });
+  }
+  kit.measure.prepare=(m,meterOnly)=>prepare(m,meterOnly===true?"meter":"challenge")||Promise.resolve();
+  kit.prepareCatalogue=()=>prepare(null,"catalogue")||Promise.resolve();
   function route() {
     const practice=carry;carry=null;
     cleanup?.();cleanup=null;kit.art.stop();
     live.textContent="";
-    const [id,part,activity,station]=location.hash.slice(1).split("/");
+    const hash=location.hash;
+    const [id,part,activity,station]=hash.slice(1).split("/");
     const m=cases.get(id);
     const mode=["challenge","teach"].includes(part)?part:"try";
     const view=unwrittenView??new URLSearchParams(location.search).get("view");
@@ -1782,6 +1845,10 @@
     lang.lang=ja?"zh-Hant":"ja";
     root.replaceChildren();
     const board=m&&mode!=="try"&&activity==="board"&&B.index.has(id);
+    const field=id==="field"||m&&(part==="transfer"||part==="teach-field");
+    const studio=m&&["studio","demo","parts"].includes(part);
+    const dependencies=field?null:prepare(m,!m?"catalogue":studio?"studio":
+      board||mode==="try"?"meter":"challenge");
     const pending=[];
     if(board&&!B.jobs.has(id))pending.push(m);
     const classroom=id==="measurements"&&part==="teach";
@@ -1795,45 +1862,45 @@
     function teacherNode(){
       return mode==="teach"&&["1","2","3"].includes(station)?Number(station):0;
     }
-    if(pending.length){
+    if(dependencies||pending.length){
       let disposed=false;
       cleanup=()=>{disposed=true;};
       el("p","field-wait",root,"正在準備器材…").setAttribute("role","status");
-      Promise.all(pending.map(B.prepare)).then(()=>{
-        if(disposed)return;
-        root.replaceChildren();
-        if(board)openBoard();
-        else{library(false);restorePosition("data");}
-      }).catch(e=>{
-        if(disposed)return;
-        root.replaceChildren();
+      const active=()=>!disposed&&hash===location.hash;
+      const reopen=()=>{if(active()){carry=practice;route();}};
+      Promise.all([dependencies,...pending.map(B.prepare)]).then(reopen,e=>{
+        if(!active())return;
         console.error(e);
-        if(!board)library(false);
+        root.replaceChildren();
+        if(!board&&!dependencies)library(false);
         const error=el("div","warning",null);
-        el("p","",error,"解圖工具載入失敗，圖解紀錄仍保留在原處。");
-        button(error,"chip","重新載入",route);
+        error.setAttribute("role","alert");
+        el("p","",error,dependencies?"器材未能載入。請檢查網路或重新下載離線內容。":
+          "解圖工具載入失敗，圖解紀錄仍保留在原處。");
+        button(error,"chip","重新載入",reopen,"retry-lesson");
         if(board)link(error,"link","讀數驗證","#"+id+"/"+mode);
+        else if(m)link(error,"link","回到實作","#list");
         root.prepend(error);
       });
     }else if(board)openBoard();
-    else if(id==="field"||m&&(part==="transfer"||part==="teach-field")){
+    else if(field){
       let disposed=false,leave;
       cleanup=()=>{disposed=true;leave?.();};
       const setup={root,live,el,button,link,lesson,modes,switcher,route,storageWarning};
       const state=el("p","field-wait",root,"正在準備器材…");
       state.setAttribute("role","status");
-      kit.spatial.load("js/missions/field.js").then(()=>{
-        if(!disposed)return kit.fieldwork.prepare(m);
+      kit.spatial.load("js/missions/field.js",()=>kit.fieldwork?.prepare).then(()=>{
+        if(!disposed&&hash===location.hash)return kit.fieldwork.prepare(m);
       }).then(()=>{
-        if(disposed)return;
+        if(disposed||hash!==location.hash)return;
         root.replaceChildren();
         leave=m?kit.fieldwork.open(setup,id,part==="teach-field"):kit.fieldwork.library(setup);
       }).catch(e=>{
-        if(disposed)return;
+        if(disposed||hash!==location.hash)return;
         console.error(e);
         root.replaceChildren();
-        el("p","warning",root,"器材未能載入。請檢查網路或重新下載離線內容。");
-        button(root,"chip","重新載入",route);
+        el("p","warning",root,"器材未能載入。請檢查網路或重新下載離線內容。").setAttribute("role","alert");
+        button(root,"chip","重新載入",route,"retry-lesson");
         link(root,"link","回到實作","#list");
       });
     }else if(m && part==="parts" && kit.studio.labs.has(id)){
@@ -1849,7 +1916,7 @@
       link(root,"link","圖解挑戰","#"+m.id+"/"+mode+"/board");
     }else if(m)start(m,mode,false,activity==="apply"&&C?.has(m)?teacherNode():0);else library(id!=="measurements",id==="parts",classroom,applied);
     root.focus({preventScroll:true});window.scrollTo(0,0);
-    if(!pending.length&&!m&&id!=="parts"&&id!=="field")restorePosition((classroom?"teach":id==="measurements"?"data":"studio")+(applied?"-apply":""));
+    if(!dependencies&&!pending.length&&!m&&id!=="parts"&&id!=="field")restorePosition((classroom?"teach":id==="measurements"?"data":"studio")+(applied?"-apply":""));
   }
   function restorePosition(kind){
     if(resume){
@@ -1870,6 +1937,7 @@
       parent.postMessage({type:"bench-state",id:location.hash.slice(1).split("/")[0],close:true},location.origin);
     }
   });
+  window.addEventListener("pagehide",()=>{cleanup?.();cleanup=null;kit.art.stop();});
   window.addEventListener("pageshow",e=>{if(e.persisted)route();});
   route();
 })(window.ProbeLab);

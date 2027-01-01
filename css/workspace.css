@@ -10,6 +10,7 @@ body:has(.instrument-dialog[open]){overflow:hidden}
 .instrument-dialog .instrument-return:hover,.instrument-dialog .instrument-out:hover,.instrument-dialog .verified{color:#8defd3}
 .instrument-dialog .instrument-strip :focus-visible{outline:3px solid #ffce8c;outline-offset:1px}
 .instrument-dialog .instrument-frame{display:block;width:100%;height:100%;max-width:none;max-height:none;border:0;background:#102439}
+.workspace-art:not([src]){visibility:hidden}
 .workspace-art{display:block;width:100%;height:auto;aspect-ratio:2;object-fit:contain;pointer-events:none;filter:drop-shadow(0 4px 3px #03132826)}
 @media(max-width:780px),(max-height:500px){
   .instrument-dialog{border:0;border-radius:0;width:100vw;height:100vh;height:100dvh}

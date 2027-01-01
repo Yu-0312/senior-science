@@ -417,16 +417,6 @@ body.demo-mode .content-grid { grid-template-columns: minmax(0, 1fr); }
 body.demo-mode .sim-command-demo { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 /* 教師演示版：一頁式實驗台（body.stage-only）。整頁與右欄都不捲動；排版由 app.js 的 fitStage() 決定。 */
 body.stage-only { overflow: hidden; }
-body.stage-only .topbar,
-body.stage-only .sidebar,
-body.stage-only .sidebar-handle,
-body.stage-only .scrim,
-body.stage-only .aurora,
-body.stage-only .exp-header,
-body.stage-only .exp-nav,
-body.stage-only .learning-output,
-body.stage-only .content-grid > .guide,
-body.stage-only .content-grid > .card > .card-title,
 body.stage-only .sim-command-bar,
 body.stage-only .sim-visual-panel > .sim-panel-head,
 body.stage-only .sim-transport-hint,
@@ -442,11 +432,11 @@ body.stage-only #sim-root > .sim-a11y {
   position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 body.stage-only .layout { min-height: 0; }
-body.stage-only .main { height: 100vh; height: 100dvh; padding: 60px clamp(10px, 1.2vw, 22px) 10px; overflow: hidden; }
+body.stage-only .main { height: 100vh; height: 100dvh; overflow: hidden; }
 body.stage-only #exp-view { max-width: none; height: 100%; }
-body.stage-only .content-grid { display: block; height: 100%; gap: 0; margin: 0; }
+body.stage-only .content-grid { height: 100%; }
 body.stage-only .content-grid > .card { height: 100%; border: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
-body.stage-only .content-grid > .card > .card-body { height: 100%; padding: 0; }
+body.stage-only .content-grid > .card > .card-body { height: 100%; }
 body.stage-only #sim-root {
   --stage-side-w: clamp(300px, 23vw, 420px);
   display: grid; height: 100%; min-height: 0; margin: 0;
@@ -558,52 +548,31 @@ body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) { grid-te
 body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) .readout { padding: 6px 8px 7px; }
 body.stage-only .stage-dock .sim-readouts:has(> .readout:nth-child(7)) .readout-value { font-size: clamp(15px, 1.22vw, 22px); }
 
-/* 演示列 */
-body.stage-only .stage-bar {
-  position: fixed; inset: 0 0 auto 0; z-index: 60; height: 54px; padding: 0 clamp(12px, 1.4vw, 24px);
-  display: flex; align-items: center; gap: 8px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom: 1px solid var(--border-soft);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-}
-.stage-picker {
-  display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: min(56vw, 640px); height: 40px; padding: 0 12px 0 14px;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--panel-solid); color: var(--text); font: inherit; cursor: pointer;
-}
-.stage-picker:hover, .stage-picker[aria-expanded="true"] { border-color: var(--accent); }
-.stage-picker-mod { flex: none; font-family: var(--font-mono); font-size: 11.5px; color: var(--m-ink, var(--accent)); }
-.stage-picker-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 18px; font-weight: 900; }
-.stage-picker-count { flex: none; color: var(--text-faint); font-family: var(--font-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.stage-picker-count:empty { display: none; }
-.stage-picker svg, .stage-nav svg, .stage-btn svg { width: 16px; height: 16px; flex: none; }
-.stage-nav, .stage-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 12px;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--panel-solid); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.stage-nav { padding: 0; }
-.stage-nav:hover:not(:disabled), .stage-btn:hover { border-color: var(--accent); color: var(--accent); }
-.stage-nav:disabled { opacity: 0.4; cursor: default; }
-.stage-spacer { flex: 1; }
-.stage-keys { color: var(--text-faint); font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
-.stage-keys kbd { padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; font: inherit; color: var(--text-dim); }
-.stage-btn.stage-exit { color: var(--text-dim); }
-/* 快捷鍵提示要在按鈕都放得下之後還有空間才顯示；每顆按鈕的滑鼠提示裡也寫了按鍵 */
-@media (max-width: 1760px) { .stage-keys { display: none; } }
-.stage-btn { white-space: nowrap; }
-.stage-btn[hidden] { display: none; }                      /* inline-flex 會蓋過瀏覽器內建的 [hidden] */
-.stage-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-
 /*
  * 直式畫面（手機、直拿的平板）放不下左右兩欄：右欄 300px 一佔，畫布只剩一條縫。
  * 改成上下排列、整頁可捲動——直式本來就不是投影的情境，一頁式的保證只針對橫式螢幕。
  */
 @media (max-width: 900px), (orientation: portrait) {
   body.stage-only { overflow: auto; }
-  body.stage-only .main { height: auto; overflow: visible; padding-bottom: 24px; }
+  body.stage-only .main { height: auto; overflow: visible; }
   body.stage-only #exp-view, body.stage-only .content-grid, body.stage-only .content-grid > .card, body.stage-only .content-grid > .card > .card-body { height: auto; }
   body.stage-only #sim-root { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; row-gap: 12px; }
   body.stage-only #sim-root > .stage-side { grid-column: 1; grid-row: 3; overflow: visible; }
   body.stage-only #sim-root > .stage-dock { grid-row: 2; }
   body.stage-only .sim-visual-panel { height: auto; }
+}
+
+/* 橫拿的大手機夠寬可並排，卻不夠高。讓左側的器材和讀數一起捲，
+   右側的播放與控制保留在視野內，投影模式仍能把圖表放到左側。 */
+@media (min-width: 901px) and (max-height: 500px) and (orientation: landscape) {
+  body.stage-only #sim-root { grid-template-rows: minmax(max-content, 1fr) auto; overflow-y: auto; }
+  body.stage-only .sim-visual-panel { height: auto; }
+  body.stage-only #sim-root > .stage-side { position: sticky; top: 0; align-self: start; height: calc(100dvh - 70px); }
+  body.stage-only .stage-side.is-wide .sim-controls > .ctrl-stepper { grid-column: 1 / -1; }
+  body.stage-only .stage-side.is-compact .ctrl-stepper { flex-wrap: wrap; row-gap: 4px; }
+  body.stage-only .stage-side.is-compact .ctrl-stepper .ctrl-label { flex-basis: 5em; }
+  body.stage-only .stage-side.is-compact .ctrl-stepper .stepper-box { flex: 1 0 max-content; }
+  body.stage-only .stage-side.is-compact .stepper-btn { width: 40px; height: 40px; }
 }
 
 /* 實驗選單 */
@@ -655,3 +624,634 @@ body.stage-only .stage-side {position:relative}
   color:var(--text-dim);line-height:1.38;max-height:54px;overflow-wrap:anywhere
 }
 .moment-last .last-change strong {font-size:1rem;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* Draw the experiment controls only after opening a lesson. The base
+   stylesheet keeps the route header, progress, canvas and touch defaults. */
+/* 模擬工作區：以共用實驗台將每個主題收斂成同一套量測語言 */
+.lab-sim { --sim-edge: color-mix(in srgb, var(--m-color, var(--accent)) 28%, var(--border)); }
+.lab-sim[data-lab-family="mechanics"] { --lab-stage: #5aa2ff; }
+.lab-sim[data-lab-family="orbital"] { --lab-stage: #9c8cff; }
+.lab-sim[data-lab-family="thermal"] { --lab-stage: #ffb357; }
+.lab-sim[data-lab-family="waves"] { --lab-stage: #55d9d0; }
+.lab-sim[data-lab-family="optics"] { --lab-stage: #f6c95e; }
+.lab-sim[data-lab-family="circuit"] { --lab-stage: #57d889; }
+.lab-sim[data-lab-family="magnetism"] { --lab-stage: #c98cff; }
+.lab-sim[data-lab-family="modern"] { --lab-stage: #ed8fb9; }
+.lab-sim[data-lab-family="methods"] { --lab-stage: #f0b429; }
+.sim-stage {
+  /*
+   * 實驗台內部同樣要等高：畫布面板高、參數面板矮，
+   * 兩塊面板的下緣差距在多數實驗上超過 250px，是整頁最明顯的不對齊。
+   * stretch 之後參數面板變成一根完整的側欄，控制項靠上排列。
+   */
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(236px, 276px); gap: 14px; align-items: stretch;
+  padding: 12px; border: 1px solid var(--sim-edge); border-radius: 10px; overflow: hidden; position: relative;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sim-bg-1) 90%, var(--m-color, var(--accent)) 10%), var(--panel-solid));
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 16px 36px -30px rgba(0, 0, 0, 0.9);
+}
+/* 參數整列移到畫布下方：適合需要橫向寬畫面的實驗（光具座、軌道、長時間軸） */
+.lab-sim[data-lab-layout="bottom"] .sim-stage {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lab-sim[data-lab-layout="bottom"] .sim-control-deck { order: 2; }
+.lab-sim[data-lab-layout="bottom"] .sim-visual-panel { order: 1; }
+/* 下方參數列改成多欄，避免一根很矮的控制條佔滿整寬 */
+.lab-sim[data-lab-layout="bottom"] .sim-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 14px;
+  align-items: start;
+}
+.lab-sim[data-lab-layout="bottom"] .sim-controls > .ctrl-section,
+.lab-sim[data-lab-layout="bottom"] .sim-controls > .ctrl-note,
+.lab-sim[data-lab-layout="bottom"] .sim-controls > .ctrl-note-collapsible,
+.lab-sim[data-lab-layout="bottom"] .sim-controls > .btn-row,
+.lab-sim[data-lab-layout="bottom"] .sim-controls > .chip-row,
+.lab-sim[data-lab-layout="bottom"] .sim-controls > .sim-presets {
+  grid-column: 1 / -1;
+}
+/* 建置後發現沒有控制項／讀數時整塊收起，不留空白面板 */
+.sim-stage.is-solo { grid-template-columns: minmax(0, 1fr); }
+.sim-control-deck[hidden],
+.sim-readout-panel[hidden],
+.sim-command[hidden],
+.sim-learning-brief[hidden] { display: none !important; }
+.lab-sim[data-lab-no-brief="1"] .sim-learning-brief { display: none; }
+.sim-command-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; padding: 9px 10px 9px 12px;
+  border: 1px solid var(--sim-edge); border-radius: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--panel-solid) 86%, var(--m-color, var(--accent)) 14%), var(--panel-solid));
+}
+.sim-command-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sim-command-stage { color: var(--text); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.sim-command-meta { color: var(--text-faint); font-size: 10px; white-space: nowrap; }
+.sim-command-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.sim-command {
+  min-height: 30px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); background: var(--panel-2);
+  font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
+}
+.sim-command:hover, .sim-command[aria-pressed="true"] { color: var(--m-ink, var(--m-color, var(--accent))); border-color: var(--m-ink, var(--m-color, var(--accent))); background: color-mix(in srgb, var(--m-color, var(--accent)) 10%, var(--panel-2)); }
+/* ---------------------------------------------------------------------------
+   學習鷹架：預測、挑戰、關係摘要
+   全部由模型自動探測產生，用來回答學生的兩個問題：
+   「這個實驗要我看什麼？」與「怎樣算做完了？」
+   --------------------------------------------------------------------------- */
+.sim-insight { display: grid; gap: 10px; margin: 0 0 12px; }
+
+/* ---------------------------------------------------------------------------
+   時間控制列
+   PhET 的訪談結論是「學生不會自己找到播放／暫停鍵」，所以這一列刻意放在
+   實驗台正上方、用實心主色按鈕，而不是收進工具選單裡。
+   --------------------------------------------------------------------------- */
+.sim-transport {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px;
+  border: 1px solid var(--sim-edge); border-radius: 8px; background: var(--panel-solid);
+}
+.sim-transport[hidden] { display: none; }
+.sim-transport-play {
+  /* 播放鍵固定在傳輸列最左側，寬度不隨文字（播放／暫停）跳動 */
+  min-width: 78px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 6px; cursor: pointer;
+  flex: 0 0 auto;
+  background: var(--m-color, var(--accent)); color: #08131c; font: inherit; font-size: 13px; font-weight: 800;
+}
+.sim-transport-play.is-playing { background: var(--warn); }
+/* 淺色主題的 --warn 是深琥珀（#8a5a00），深色字只有 3.2:1；改白字到 5.9:1（WCAG AA） */
+[data-theme="light"] .sim-transport-play.is-playing { color: #fff; }
+.sim-transport-btn, .sim-transport-reset {
+  min-height: 34px; padding: 0 11px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700;
+}
+.sim-transport-btn:hover:not(:disabled), .sim-transport-reset:hover { border-color: var(--m-color, var(--accent)); color: var(--m-ink, var(--m-color, var(--accent))); }
+.sim-transport-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sim-speed { display: flex; align-items: center; gap: 4px; padding-left: 6px; border-left: 1px solid var(--border-soft); }
+.sim-speed[hidden] { display: none; }
+.sim-speed-label { color: var(--text-faint); font-size: 10.5px; margin-right: 2px; }
+.sim-speed-btn {
+  min-height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 5px; cursor: pointer;
+  background: transparent; color: var(--text-dim); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.sim-speed-btn:hover { color: var(--text); }
+.sim-speed-btn.active {
+  box-shadow: inset 0 -2px currentColor;
+  color: var(--m-ink, var(--m-color, var(--accent))); border-color: var(--m-color, var(--accent));
+  background: color-mix(in srgb, var(--m-color, var(--accent)) 12%, transparent); font-weight: 700;
+}
+.sim-transport-spacer { flex: 1 1 auto; min-width: 0; }
+.sim-transport-time { color: var(--text-faint); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-transport-time[hidden] { display: none; }
+/* 沒有播放鍵時，播放鍵的位置改成「怎麼開始」的一句提示 */
+.sim-transport-hint {
+  margin: 0; flex: 1 1 auto; min-width: 0;
+  color: var(--text-dim); font-size: 12px; line-height: 1.45;
+}
+.sim-transport-hint[hidden] { display: none; }
+.sim-transport-hint::before {
+  content: "▶";
+  display: inline-block; margin-right: 6px;
+  color: var(--m-color, var(--accent)); font-size: 10px; vertical-align: 1px;
+}
+
+/* wiggle-me：模擬進場後停在第一格，用一次性的抖動指出「從這裡開始」。
+   PhET 的定義是「引起注意但不干擾」，所以只跑幾次就停。 */
+@keyframes labWiggle {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-3px) rotate(-1.5deg); }
+  40% { transform: translateX(3px) rotate(1.5deg); }
+  60% { transform: translateX(-2px) rotate(-1deg); }
+  80% { transform: translateX(2px) rotate(1deg); }
+}
+.sim-transport-play.wiggle {
+  animation: labWiggle 0.9s ease-in-out 3;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--m-color, var(--accent)) 32%, transparent);
+}
+
+/* 文字版讀數：畫布內容的 DOM 對照，報讀器可逐項閱讀 */
+.sim-a11y { margin-top: 12px; }
+
+.lab-sim:fullscreen { padding: 18px; overflow: auto; background: var(--bg); }
+.lab-sim:fullscreen .sim-stage { max-width: 1600px; margin: 0 auto; }
+.sim-stage::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.32;
+  background: repeating-linear-gradient(90deg, transparent 0 39px, var(--tint-1) 40px), repeating-linear-gradient(0deg, transparent 0 39px, var(--tint-1) 40px);
+}
+.sim-visual-panel, .sim-control-deck, .sim-readout-panel {
+  position: relative; min-width: 0; border: 1px solid var(--border-soft); background: color-mix(in srgb, var(--panel-solid) 80%, transparent);
+}
+/*
+ * 兩塊面板都排成直向 flex，這樣等高撐出來的空白會落在正確的地方：
+ *   · 畫布面板：空白落在畫布與底部識別列之間，識別列貼齊面板下緣
+ *   · 參數面板：空白落在控制項下方，面板下緣與畫布面板切齊
+ * 若某個實驗的控制項比畫布還高，兩者角色互換，規則一樣成立。
+ */
+.sim-visual-panel { border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+.sim-visual-panel > .sim-canvas-wrap { flex: 1 1 auto; }
+.sim-visual-panel > .sim-instrument-strip { margin-top: auto; }
+.sim-control-deck { border-radius: 8px; display: flex; flex-direction: column; }
+.sim-control-deck > .sim-controls { flex: 1 1 auto; }
+.sim-panel-head {
+  min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px;
+  border-bottom: 1px solid var(--border-soft); background: var(--tint-1);
+}
+.sim-panel-title { font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--text-dim); text-transform: uppercase; }
+.sim-live { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 10px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.sim-live::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; vertical-align: 1px; }
+.sim-panel-hint { color: var(--text-faint); font-size: 10px; letter-spacing: 0.5px; white-space: nowrap; }
+.sim-canvas-wrap { min-width: 0; padding: 12px 12px 8px; }
+
+/* 畫面說明列：把原本畫在 canvas 上的解說長句移出來，讓畫布只留物理量標籤 */
+.sim-caption {
+  margin: 0; padding: 6px 12px 2px; color: var(--text-dim); font-size: 11.5px; line-height: 1.6;
+}
+
+/* 控制面板的長說明預設收合（PhET：學生只讀貼在控制項上的短文字） */
+.ctrl-note-collapsible { padding: 0; border-left-width: 2px; }
+.ctrl-note-collapsible > summary {
+  padding: 7px 10px; cursor: pointer; color: var(--text-dim); font-size: 11.5px; font-weight: 700; list-style: none;
+}
+.ctrl-note-collapsible > summary::-webkit-details-marker { display: none; }
+.ctrl-note-collapsible > summary::before { content: "▸ "; color: var(--text-faint); }
+.ctrl-note-collapsible[open] > summary::before { content: "▾ "; }
+.ctrl-note-collapsible > summary:hover { color: var(--m-ink, var(--m-color, var(--accent))); }
+.ctrl-note-body { padding: 0 10px 9px; color: var(--text-faint); font-size: 11.5px; line-height: 1.6; }
+
+.sim-instrument-strip {
+  min-height: 30px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px 8px;
+  border-top: 1px solid var(--tint-2); color: var(--text-faint); font-size: 9.5px; letter-spacing: 0.7px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lab-stage, var(--m-color, var(--accent))) 8%, transparent), transparent 58%);
+}
+.sim-instrument-code { color: var(--lab-stage, var(--m-color, var(--accent))); font-weight: 800; font-variant-numeric: tabular-nums; }
+.sim-instrument-mode { color: var(--text-faint); text-align: right; }
+.sim-controls { width: auto; min-width: 0; padding: 12px; display: flex; flex-direction: column; gap: 13px; }
+
+.ctrl-slider .ctrl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.ctrl-label { font-size: 12.5px; color: var(--text-dim); flex: 1; min-width: 0; }
+.ctrl-value { font-size: 12.5px; color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+
+/* 按鈕仍以文字寬度分列。單一長標籤比整欄寬才在按鈕內折行。 */
+.sim-controls > .btn-row > .btn { flex-basis: max-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.ctrl-select .ctrl-label { margin-bottom: 5px; display: block; }
+.ctrl-select select {
+  width: 100%; padding: 8px 11px; border-radius: 6px; font-family: inherit; font-size: 13px;
+  background: var(--panel-2); border: 1px solid var(--border); color: var(--text); outline: none; cursor: pointer;
+}
+.ctrl-select select:focus { border-color: var(--accent); }
+.ctrl-check { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; user-select: none; }
+.ctrl-check input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.ctrl-note { font-size: 11.5px; color: var(--text-faint); line-height: 1.5; padding: 8px 10px; border-left: 2px solid var(--border); background: var(--tint-1); border-radius: 0 6px 6px 0; }
+
+/* 區段標題 */
+.ctrl-section { font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-faint); margin: 6px 0 -2px; display: flex; align-items: center; gap: 8px; }
+.ctrl-section::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); }
+
+/* 數字步進器 */
+.ctrl-stepper .ctrl-label { margin-bottom: 6px; display: block; }
+.stepper-box { display: flex; align-items: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; transition: border-color 0.15s; }
+.stepper-box:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.stepper-btn { flex-shrink: 0; width: 34px; height: 36px; border: none; background: transparent; color: var(--text-dim); font-size: 17px; cursor: pointer; transition: background 0.14s, color 0.14s; }
+.stepper-btn:hover { background: var(--hover); color: var(--accent); }
+.stepper-btn:active { transform: scale(0.92); }
+.stepper-val { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.stepper-unit { font-size: 11px; color: var(--text-faint); padding: 0 10px 0 2px; }
+
+/* 膠囊選項 */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: inherit; font-size: 12px; padding: 7px 12px; border-radius: 999px; cursor: pointer; background: var(--panel-2); color: var(--text-dim); border: 1px solid var(--border); transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+.chip:hover { border-color: var(--chip, var(--accent)); color: var(--text); transform: translateY(-1px); }
+.chip.active { background: color-mix(in srgb, var(--chip, var(--accent)) 16%, transparent); border-color: var(--chip, var(--accent)); color: var(--chip, var(--accent)); font-weight: 600; }
+.chip .dotc { width: 8px; height: 8px; border-radius: 50%; background: var(--chip, var(--accent)); flex-shrink: 0; }
+
+/* 附屬圖表列 */
+.sim-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+.sim-chart { min-width: 0; background: linear-gradient(180deg, var(--panel-2), var(--panel-solid)); border: 1px solid var(--border-soft); border-radius: 8px; padding: 12px 13px; box-shadow: inset 0 1px 0 var(--tint-2); }
+.sim-chart .sim-canvas { border: none; box-shadow: none; background: transparent; }
+.sim-chart .cap { font-size: 11.5px; color: var(--text-faint); margin: 8px 2px 0; line-height: 1.55; }
+.chart-title { font-size: 12px; color: var(--text-dim); letter-spacing: 0.4px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.chart-title::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--m-color, var(--accent)); box-shadow: 0 0 8px var(--m-color, var(--accent)); }
+
+.sim-readout-panel { margin-top: 14px; border-radius: 8px; overflow: hidden; }
+.sim-readout-head { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px; background: var(--tint-1); border-bottom: 1px solid var(--border-soft); }
+.sim-readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin: 0; padding: 10px 12px 12px; }
+/*
+ * 讀數框用細邊框定義，不用實心填色。
+ * 舊版用 panel-2→panel-solid 的漸層填色，在中性炭底的新配色下那塊填色會讀成
+ * 泥綠／橄欖色（低飽和的綠在那個亮度就是這樣）。改成幾乎透明的淺色疊層 ＋ 清楚的邊框，
+ * 框線由邊界而非色塊分出來，數字也更跳。tint 與 border 都是語意變數，深淺主題自動翻面。
+ */
+.readout { background: var(--tint-1); border: 1px solid var(--border); border-radius: 7px; padding: 11px 12px; transition: border-color 0.16s; }
+.readout:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.readout-value { font-size: 18px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: 0.2px; line-height: 1.25; overflow-wrap: anywhere; }
+.readout-label { font-size: 11px; color: var(--text-faint); margin-top: 3px; overflow-wrap: anywhere; }
+/* 文字型讀數（readout() 依長度加 is-text）：整列寬、小字級 */
+.sim-readouts > .readout.is-text { grid-column: 1 / -1; }
+.readout.is-text .readout-value { font-size: 14.5px; font-weight: 700; line-height: 1.45; letter-spacing: 0; font-variant-numeric: normal; }
+
+.practice-panel { padding-top: 16px; border-top: 1px dashed var(--border); }
+.practice-list { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; width: 100%; gap: 10px; }
+.practice-item {
+  width: 100%; max-width: 100%; min-width: 0; min-inline-size: 0; padding: 12px; border: 1px solid var(--border-soft); border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel-2) 88%, var(--m-color, var(--accent)) 12%), var(--panel-solid));
+}
+.practice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.practice-type { color: var(--m-ink, var(--m-color, var(--accent))); font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; white-space: nowrap; }
+.practice-status { color: var(--text-faint); font-size: 10.5px; white-space: nowrap; }
+.practice-question { min-width: 0; margin: 0; color: var(--text); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.practice-formula {
+  display: block; max-width: 100%; margin: 8px 0; padding: 7px 9px; overflow-x: auto;
+  border-left: 2px solid var(--m-color, var(--accent)); background: color-mix(in srgb, var(--m-color, var(--accent)) 7%, var(--panel-2)); color: var(--text);
+}
+.practice-options { display: grid; gap: 8px; margin-top: 11px; }
+.practice-option {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 9px 11px;
+  border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; line-height: 1.5; text-align: left;
+  touch-action: manipulation; transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+.practice-option:hover:not(:disabled,.is-incorrect) { border-color: var(--m-ink, var(--m-color, var(--accent))); background: color-mix(in srgb, var(--m-color, var(--accent)) 8%, transparent); }
+.practice-option:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.practice-option:disabled { cursor: default; opacity: 0.76; }
+.practice-option.is-correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--text); opacity: 1; }
+.practice-option.is-incorrect { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--text); }
+.practice-option-key { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%; color: var(--text-faint); font-size: 10px; font-weight: 800; }
+.practice-option.is-correct .practice-option-key { color: var(--ok); }
+.practice-option.is-incorrect .practice-option-key { border: 2px dashed currentColor; color: var(--danger); }
+.practice-option.is-incorrect[aria-checked="true"] { box-shadow: inset 3px 0 var(--danger); }
+.practice-option-text { min-width: 0; }
+.practice-feedback { margin: 9px 0 0; padding: 9px 10px; border-left: 2px solid var(--danger); background: var(--panel-2); color: var(--text-dim); font-size: 12px; line-height: 1.65; }
+.practice-feedback.is-correct { border-left-color: var(--ok); }
+.practice-review { margin: 0 0 8px; font-size: 13px; line-height: 1.5; font-weight: 650; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.practice-item.is-due .practice-review { color: var(--m-ink, var(--accent)); }
+.practice-item[data-review="complete"] .practice-review { color: var(--ok); }
+.practice-empty { margin: 0; color: var(--text-dim); font-size: 14px; }
+.practice-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.practice-btn {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  background: var(--panel-2); color: var(--text-dim); font: inherit; font-size: 11.5px; font-weight: 700;
+}
+.practice-btn:hover, .practice-btn[aria-expanded="true"] {
+  color: var(--m-ink, var(--m-color, var(--accent))); border-color: var(--m-ink, var(--m-color, var(--accent)));
+  background: color-mix(in srgb, var(--m-color, var(--accent)) 10%, var(--panel-2));
+}
+/* 隨機化計算題：學生要輸入自己算出的數值，不是從選項裡挑 */
+.practice-numeric { border-color: color-mix(in srgb, var(--m-color, var(--accent)) 34%, var(--border-soft)); }
+.numeric-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
+.numeric-input {
+  flex: 1 1 150px; min-width: 0; min-height: 40px; padding: 0 11px; border: 1px solid var(--border); border-radius: 6px;
+  outline: none; background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.numeric-input:focus { border-color: var(--m-color, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--m-color, var(--accent)) 15%, transparent); }
+.numeric-unit { color: var(--text-dim); font-size: 13px; white-space: nowrap; }
+.numeric-submit {
+  min-height: 40px; padding: 0 15px; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--m-color, var(--accent)); color: #08131c; font: inherit; font-size: 12.5px; font-weight: 800;
+}
+.numeric-submit:hover { filter: brightness(1.06); }
+.numeric-steps { margin: 9px 0 0; padding: 9px 10px 9px 28px; }
+.numeric-steps li { margin: 3px 0; color: var(--text-dim); font-size: 12px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+
+.practice-detail { margin: 9px 0 0; padding: 9px 10px; border-left: 2px solid var(--m-color, var(--accent)); color: var(--text-dim); background: var(--tint-1); font-size: 12px; line-height: 1.65; }
+.practice-detail strong { color: var(--text); }
+
+@media (max-width: 960px) {
+  .sim-command-bar { align-items: flex-start; flex-direction: column; }
+  .sim-command-tools { justify-content: flex-start; }
+  .sim-learning-steps { grid-template-columns: 1fr; gap: 8px; }
+  .sim-stage { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .sim-control-deck { order: 2; }
+  .sim-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 12px; }
+  .sim-controls > .ctrl-section, .sim-controls > .ctrl-note, .sim-controls > .btn-row { grid-column: 1 / -1; }
+  .sim-controls .chip-row { grid-column: 1 / -1; }
+}
+
+@media (max-width: 560px) {
+  .sim-command-bar { padding: 8px; }
+  .sim-command-title { width: 100%; justify-content: space-between; }
+  .sim-command-tools { width: 100%; gap: 5px; }
+  .sim-command { flex: 1 1 calc(50% - 5px); padding: 0 7px; font-size: 10.5px; }
+  .sim-learning-brief { padding: 10px; }
+  .sim-learning-brief-head { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .sim-learning-goal { font-size: 12.5px; }
+  .sim-learning-step dd { font-size: 11px; }
+  .sim-stage { gap: 10px; padding: 8px; border-radius: 8px; }
+  .sim-canvas-wrap { padding: 8px 8px 6px; }
+  /* 畫面說明列：把原本畫在 canvas 上的解說長句移出來，讓畫布只留物理量標籤 */
+.sim-caption {
+  margin: 0; padding: 6px 12px 2px; color: var(--text-dim); font-size: 11.5px; line-height: 1.6;
+}
+
+/* 控制面板的長說明預設收合（PhET：學生只讀貼在控制項上的短文字） */
+.ctrl-note-collapsible { padding: 0; border-left-width: 2px; }
+.ctrl-note-collapsible > summary {
+  padding: 7px 10px; cursor: pointer; color: var(--text-dim); font-size: 11.5px; font-weight: 700; list-style: none;
+}
+.ctrl-note-collapsible > summary::-webkit-details-marker { display: none; }
+.ctrl-note-collapsible > summary::before { content: "▸ "; color: var(--text-faint); }
+.ctrl-note-collapsible[open] > summary::before { content: "▾ "; }
+.ctrl-note-collapsible > summary:hover { color: var(--m-ink, var(--m-color, var(--accent))); }
+.ctrl-note-body { padding: 0 10px 9px; color: var(--text-faint); font-size: 11.5px; line-height: 1.6; }
+
+.sim-instrument-strip { min-height: 28px; padding: 5px 8px 7px; font-size: 8.5px; }
+  .sim-panel-head { min-height: 36px; padding: 0 9px; }
+  .sim-panel-title { letter-spacing: 0.8px; }
+  .sim-controls { display: flex; padding: 10px; gap: 12px; }
+  .sim-charts { grid-template-columns: 1fr; gap: 10px; }
+  .sim-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 9px; gap: 8px; }
+  .readout { padding: 10px; }
+  .readout-value { font-size: 16px; }
+}
+
+[data-theme="light"] .sim-live::before { box-shadow: none; }
+
+[data-theme="light"] .sim-stage { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 10px -6px rgba(30, 50, 90, 0.35); }
+
+[data-theme="light"] .sim-visual-panel,
+[data-theme="light"] .sim-control-deck,
+[data-theme="light"] .sim-readout-panel { background: var(--panel-solid); border-color: var(--border); }
+[data-theme="light"] .readout,
+[data-theme="light"] .sim-chart { background: var(--panel-solid); border-color: var(--border); box-shadow: none; }
+
+/* 橫向手機的高度很吃緊，控制列先瘦身；畫布高度改由 sim-core 在計算尺寸時限制，
+   用 CSS 的 max-height 會讓畫布內容被壓扁。 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sim-transport { padding: 5px 8px; }
+  .sim-learning-brief { padding: 9px 10px; }
+}
+
+/* ===========================================================================
+   手機版的實驗頁順序
+
+   問題：桌機版由上到下是「指令列 → 任務導讀 → 預測 → 挑戰 → 關係摘要 → 實驗台」。
+   在 360px 寬的手機上，這些區塊疊起來約 690px，比一個 iPhone 的可視高度還高——
+   學生打開實驗看到的全是文字，必須先捲過一整個螢幕才看得到模擬。
+
+   重排原則：
+     · 預測面板留在最上面（先承諾答案再觀察，是這個設計的重點），但壓縮高度
+     · 播放鍵緊接其後，因為進場是暫停狀態，使用者需要它
+     · 模擬台往上提，讓畫布在第一屏就出現
+     · 導讀、挑戰、關係摘要、指令列全部移到畫布下方
+   =========================================================================== */
+@media (max-width: 760px) {
+  .lab-sim { display: flex; flex-direction: column; }
+  /* display: contents 讓 .sim-insight 的三個面板直接成為 .lab-sim 的排序項目，
+     才能把「預測」留在最上面、「挑戰」與「關係摘要」移到畫布下方。 */
+  .sim-insight { display: contents; }
+
+  .sim-insight > .sim-predict     { order: 1; margin-bottom: 10px; }
+  .lab-sim > .sim-transport       { order: 2; margin-bottom: 8px; }
+  .lab-sim > .sim-stage           { order: 3; }
+  .lab-sim > .sim-readout-panel   { order: 4; }
+  .lab-sim > .sim-charts          { order: 5; }
+  .sim-insight > .sim-challenge   { order: 6; margin-top: 12px; }
+  .sim-insight > .sim-puzzle      { order: 7; margin-top: 12px; }
+  .sim-insight > .sim-relations   { order: 8; margin-top: 10px; }
+  .lab-sim > .sim-learning-brief  { order: 9; margin: 12px 0 0; }
+  .lab-sim > .sim-command-bar     { order: 11; margin: 12px 0 0; }
+
+  /* 預測面板壓縮：省下的每一像素都是學生更早看到模擬的距離 */
+  .sim-predict { padding: 10px 11px; }
+  .sim-predict-note { display: none; }
+  .sim-predict-question { margin-top: 6px; font-size: 13.5px; line-height: 1.55; }
+  .sim-predict-choices { gap: 6px; margin-top: 9px; }
+  .sim-predict-result { margin-top: 9px; padding: 9px 10px; font-size: 12px; }
+
+  /* 時間控制列在手機上收成一列 */
+  .sim-transport { gap: 6px; padding: 7px 8px; }
+  .sim-speed-label { display: none; }
+  .sim-transport-time { flex: 1 1 100%; order: 9; text-align: right; }
+  .sim-speed { padding-left: 4px; }
+}
+
+@media (pointer: coarse) {
+  /* 核取方塊原本只有 15px */
+  .ctrl-check { min-height: 44px; }
+  .ctrl-check input { width: 22px; height: 22px; }
+
+  /* 步進器與下拉 */
+  .stepper-btn { width: 48px; height: 46px; font-size: 20px; }
+  .stepper-val { font-size: 16px; }
+  .ctrl-select select { min-height: 46px; font-size: 14px; }
+
+  /* 時間控制列、工具列、指令列 */
+  .sim-transport-play, .sim-transport-btn, .sim-transport-reset { min-height: 44px; padding: 0 16px; }
+  .sim-speed-btn { min-height: 40px; min-width: 52px; font-size: 12.5px; }
+  .sim-tool-btn { min-height: 44px; padding: 0 15px; font-size: 12.5px; }
+  .sim-command { min-height: 44px; padding: 0 13px; font-size: 12px; }
+
+  .chip { min-height: 44px; padding: 0 15px; }
+  .sim-predict-choice, .sim-puzzle-choice { min-height: 46px; }
+  .practice-btn { min-height: 44px; }
+  .numeric-submit, .numeric-input { min-height: 46px; }
+  .sim-speed-btn { min-height: 44px; }
+  .sim-relations-details > summary,
+  .ctrl-note-collapsible > summary,
+  .sim-a11y-details > summary { min-height: 44px; display: flex; align-items: center; }
+}
+
+/* 指令列：變成工作區的工具列，降低存在感 */
+.sim-command-bar { background: transparent; border-color: var(--border-soft); }
+.sim-command { border-radius: 7px; font-weight: 700; }
+
+/*
+ * 窄工作區（手機、平板）與參數在下方的實驗：單欄由上而下排，
+ * 順序改成「工具列 → 播放 → 實驗台 → 讀數 → 任務導讀 → 其他」——
+ * 實驗台不再被一整塊導讀文字推到第二屏。
+ */
+.lab-sim { display: flex; flex-direction: column; }
+.lab-sim > * { order: 5; }
+.lab-sim > .sim-command-bar { order: 0; }
+.lab-sim > .sim-transport { order: 1; }
+.lab-sim > .sim-stage { order: 2; }
+.lab-sim > .sim-readout-panel { order: 3; }
+.lab-sim > .sim-learning-brief { order: 4; }
+.lab-sim > .sim-readout-panel { margin-bottom: 12px; }
+/*
+ * 工作區窄（1024 寬的平板、筆電開著目錄）時，實驗台內的「畫布＋參數」兩欄
+ * 會把畫布擠到兩百多像素寬。改看工作區寬度而不是視窗寬度：窄就上下排，
+ * 參數排兩欄；再窄（手機）參數回到單欄，滑桿才有足夠的長度。
+ */
+@container lab (max-width: 759px) {
+  .sim-stage { grid-template-columns: minmax(0, 1fr); }
+  .sim-control-deck { order: 2; }
+  .sim-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 14px; }
+  .sim-controls > .ctrl-section, .sim-controls > .ctrl-note, .sim-controls > .ctrl-note-collapsible,
+  .sim-controls > .btn-row, .sim-controls > .chip-row, .sim-controls > .sim-presets { grid-column: 1 / -1; }
+}
+@container lab (max-width: 519px) {
+  .sim-controls, .lab-sim[data-lab-layout="bottom"] .sim-controls { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container lab (min-width: 760px) {
+  .lab-sim {
+    display: grid; align-items: start;
+    grid-template-columns: minmax(0, 1fr) clamp(272px, 29%, 330px);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: 14px; row-gap: 10px;
+  }
+  /* 沒有指定位置的區塊（預測、挑戰、關係、圖表…）一律整列排在實驗台下方 */
+  .lab-sim > * { grid-column: 1 / -1; margin-top: 0; margin-bottom: 0; }
+  .lab-sim > .sim-command-bar { grid-row: 1; }
+  /* 實驗台外框拆開：畫布進左欄，參數面板進右欄（原本參數在畫布下方的實驗也一樣） */
+  .lab-sim > .sim-stage { display: contents; }
+  .lab-sim .sim-visual-panel { grid-column: 1; grid-row: 2 / 6; align-self: start; }
+  /* 畫布卡頭的實驗台名稱和上方工具列重複，收掉讓畫布再往上 */
+  .lab-sim .sim-visual-panel > .sim-panel-head { display: none; }
+  .lab-sim > .sim-transport { grid-column: 2; grid-row: 2; }
+  .lab-sim .sim-control-deck { grid-column: 2; grid-row: 3; }
+  .lab-sim > .sim-readout-panel { grid-column: 2; grid-row: 4; }
+  /* 任務導讀與分步流程是三欄的橫向內容，排在實驗台正下方整列（DOM 順序本來就在最前面） */
+  /* 專注模式：參數、讀數收起後，畫布吃滿整列 */
+
+  /* 檢視欄裡的「實驗操作」卡：播放鍵佔一整行最上面，次要按鈕在旁，速度與時間同一行 */
+  .lab-sim > .sim-transport { padding: 11px 12px 12px; gap: 8px; }
+  .lab-sim > .sim-transport::before {
+    content: "実験の操作"; order: 0; flex-basis: 100%;
+    color: var(--text); font-size: 12.5px; font-weight: 800; letter-spacing: 0.4px;
+  }
+  .lab-sim .sim-transport-play { order: 1; flex: 1 1 auto; min-height: 40px; font-size: 14px; }
+  .lab-sim .sim-transport-btn { order: 2; min-height: 40px; }
+  .lab-sim .sim-transport-reset { order: 3; min-height: 40px; }
+  .lab-sim .sim-transport-hint { order: 4; flex-basis: 100%; }
+  .lab-sim .sim-speed { order: 5; flex: 1 1 auto; padding-left: 0; border-left: 0; }
+  .lab-sim .sim-transport-spacer { display: none; }
+  .lab-sim .sim-transport-time { order: 6; margin-left: auto; }
+
+  /* 原本「參數在畫布下方」的實驗是多欄橫排；進了右欄改回單欄直排 */
+  .lab-sim[data-lab-layout="bottom"] .sim-controls { display: flex; flex-direction: column; align-items: stretch; gap: 13px; }
+
+  /* 參數、讀數、導讀都變成同一款檢視卡 */
+  .lab-sim .sim-control-deck,
+  .lab-sim > .sim-readout-panel { border-radius: 8px; }
+  .lab-sim > .sim-readout-panel .sim-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; gap: 8px; }
+  .lab-sim > .sim-readout-panel .readout { padding: 9px 10px; }
+}
+
+/* 檢視卡的卡頭統一：主標用正文色、粗體，副標淡色——取代原本全大寫的儀器字樣 */
+.sim-panel-head, .sim-readout-head { background: transparent; }
+.sim-panel-title { color: var(--text); font-size: 12.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: none; }
+.sim-panel-hint { font-size: 10.5px; }
+
+[data-theme="dark"] .sim-stage {
+  background: transparent; border-color: var(--border-soft); box-shadow: none;
+}
+[data-theme="dark"] .sim-stage::before { opacity: 0; }
+[data-theme="dark"] .sim-visual-panel { background: var(--sim-bg-1); border-color: var(--border); border-radius: 8px; }
+[data-theme="dark"] .sim-control-deck,
+[data-theme="dark"] .sim-readout-panel,
+[data-theme="dark"] .sim-transport,
+[data-theme="dark"] .sim-learning-brief,
+[data-theme="dark"] .sim-learning-brief { border-left-color: var(--m-color, var(--accent)); }
+[data-theme="dark"] .readout { background: color-mix(in srgb, var(--sim-bg-1) 60%, transparent); border-color: var(--border-soft); }
+[data-theme="dark"] .sim-command-bar { border-color: transparent; padding-left: 2px; padding-right: 0; }
+[data-theme="dark"] .sim-command { background: color-mix(in srgb, var(--panel-solid) 92%, transparent); color: var(--text); }
+
+/* 手機：七顆工具鈕原本會疊成四列、把實驗台推下 150px，改成一列可橫向滑動 */
+@media (max-width: 560px) {
+  .sim-command-bar { flex-wrap: wrap; gap: 8px; }
+  .sim-command-tools { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -2px; padding: 0 2px 2px; }
+  .sim-command-tools::-webkit-scrollbar { display: none; }
+  .sim-command { flex: 0 0 auto; min-height: 36px; padding: 0 12px; font-size: 12px; }
+}
+
+/* ---------------------------------------------------------------------------
+   觀察點改成停靠在角落（2026-10）
+   觀察題問的是「你剛才看到什麼」，學生答題時要能回頭看實驗台與讀數；
+   以前整頁霧化遮住實驗，反而看不到要觀察的東西。
+   --------------------------------------------------------------------------- */
+/* 停在左下角：右側是量測讀數，觀察題問的正是讀數，不能蓋住它 */
+.sim-observe-backdrop { align-items: flex-end; justify-content: flex-start; background: transparent; backdrop-filter: none; pointer-events: none; padding: 18px; }
+.sim-observe-card { pointer-events: auto; width: min(420px, 94vw); max-height: min(78vh, 640px); box-shadow: 0 24px 60px -18px rgba(10, 20, 40, 0.5), 0 0 0 1px var(--border); }
+.sim-observe-title { font-size: 17px; }
+@media (max-width: 640px) {
+  .sim-observe-backdrop { padding: 8px; justify-content: center; }
+  .sim-observe-card { width: 100%; max-height: 62vh; padding: 16px 16px 12px; }
+}
+
+/* 教材欄：實驗進度清單 */
+.observe-track { padding-top: 14px; border-top: 1px dashed var(--border); }
+.observe-steps { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.observe-step { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--panel-2); }
+.observe-step-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--border); color: var(--text-faint); font-size: 12px; font-weight: 800; }
+.observe-step-text { min-width: 0; display: grid; gap: 1px; }
+.observe-step-text b { color: var(--text); font-size: 13px; }
+.observe-step-text span { color: var(--text-faint); font-size: 11.5px; line-height: 1.55; }
+.observe-step.is-right .observe-step-n, .observe-step.is-seen .observe-step-n { border-color: var(--ok); background: var(--ok); color: var(--on-accent, #fff); }
+.observe-step.is-seen .observe-step-n { background: color-mix(in srgb, var(--ok) 55%, var(--panel-2)); }
+.observe-step.is-link { position: relative; cursor: pointer; }
+.observe-step-hit { position: absolute; inset: 0; width: 100%; margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.observe-step-hit:focus-visible { outline: 2px solid var(--m-color, var(--accent)); outline-offset: 2px; }
+.observe-step.is-link:hover { border-color: var(--m-color, var(--accent)); }
+
+/* 觀察完成後的引導 */
+.finish-nudge { position: fixed; right: 18px; bottom: 18px; z-index: 80; display: flex; align-items: center; gap: 12px; max-width: min(460px, calc(100vw - 36px)); padding: 12px 12px 12px 16px; border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: 12px; background: var(--panel-solid); box-shadow: 0 20px 40px -18px rgba(10, 20, 40, 0.45); }
+.finish-nudge b { display: block; color: var(--text); font-size: 14px; }
+.finish-nudge span { display: block; color: var(--text-dim); font-size: 12.5px; line-height: 1.55; }
+.finish-nudge-go { flex: none; padding: 8px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.finish-nudge-x { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); font-size: 18px; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .finish-nudge { animation: observeIn 0.25s ease-out; }
+}
+.sim-visual-panel > .sim-predict, .sim-visual-panel > .sim-learning-brief { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+.sim-visual-panel > .sim-learning-brief { border-left-width: 0; }
+
+/* ---------------------------------------------------------------------------
+   2026-10 版面改版：操作與結果放在同一個視野
+   --------------------------------------------------------------------------- */
+/*
+ * 結果圖緊接在實驗台與讀數之後。
+ * 原本排在任務導讀、謎題、因果、挑戰之後，1440×900 時落在 y≈1700，
+ * 學生拉滑桿時看不到曲線怎麼動，要捲兩個螢幕。
+ * 寬版：實驗台 → 先預測 → 結果圖 → 任務導讀 → 其他；窄版：實驗台 → 讀數 → 任務導讀 → 先預測 → 結果圖 → 其他。
+ */
+.lab-sim > * { order: 7; }
+.lab-sim > .sim-predict { order: 4; }
+.lab-sim > .sim-charts { order: 5; }
+.lab-sim > .sim-learning-brief { order: 6; }
+/*
+ * 不要用 grid-row 指定結果圖的列：明確指定列的項目會先排，自動排版的「先預測」卡就被擠到圖表後面
+ * （1440 寬時 57 / 138 個實驗如此），遮罩卻要學生先去作答。只靠 order：先預測 → 結果圖 → 任務導讀。
+ * 窄版維持原本「實驗台 → 讀數 → 任務導讀」的承諾，結果圖接在預測之後。
+ */
+@container lab (max-width: 759px) {
+  .lab-sim > .sim-learning-brief { order: 4; }
+  .lab-sim > .sim-predict { order: 5; }
+  .lab-sim > .sim-charts { order: 6; }
+}
+/* 畫布卡頭的「運動量測台」和上方工具列重複（寬版早就收掉，窄版也收） */
+.lab-sim .sim-visual-panel > .sim-panel-head { display: none; }

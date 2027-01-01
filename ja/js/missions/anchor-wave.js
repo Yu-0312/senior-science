@@ -10,6 +10,12 @@
   const u=(v,label,d=2)=>val(v,d)+"\u00a0"+label;
   const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
   const near=(a,b,d=1e-8)=>Math.abs(a-b)<=d+1e-9;
+  // Use the same physical band before and after formatting.
+  function digits(x,target,band,places){
+    const inside=near(x,target,band);
+    while(places<8&&near(+x.toFixed(places),target,band)!==inside)places++;
+    return places;
+  }
   const points=(n,f)=>Array.from({length:n+1},(_,i)=>f(i,i/n));
   const mesh=(n,m,f)=>points(n,i=>points(m,j=>[...f(i,j),i,j])).flat();
   const polar=(x,y,r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
@@ -392,12 +398,16 @@
     };
     const target=sample(example).map(q=>val(q,3));
     const live=([i,j])=>[inside(i),outside(j)].map(x=>Math.round(500*x)).join(" ～ ")+" μm";
+    // Read the sample's two speed cutoffs on opposite halves of the
+    // parabola. Two horizontal cuts of that profile give a coaxial annulus.
+    const x=s=>261+180*(1-s*s),y=s=>119-91*s,probe=s=>[x(s),y(s)];
+    const edges=[points(11,k=>probe(inside(k))),points(11,k=>probe(-outside(k)))];
     return {
-      ask:"元の管は Re＝"+re+"、十分に発達した層流とする。左の内縁と上の外縁を動かし、流れを乱さず二つの円の間だけを採取する。毎秒 "+target[0]+" ± 0.015 mL、断面平均流速は "+target[1]+" ± 0.035 m/s。",
+      ask:"元の管は Re＝"+re+"、十分に発達した層流とする。右の速さの曲線に沿って二つのセンサーを動かし、上半分で内縁、下半分で外縁を決める。流れを乱さず左図の二円の間だけを採取する。毎秒 "+target[0]+" ± 0.015 mL、断面平均流速は "+target[1]+" ± 0.035 m/s。",
       hint:"管の半径は 500 μm。半径比 s の内側の流量は全体の 2s²−s⁴ 倍。外側と内側の割合の差を元の流量に掛け、環状部分の面積で割れば平均流速が出る。1 mL/s を 1 mm² で割ると 1 m/s。",
       axes:[axis("採取する輪の内半径",11,6,k=>u(500*inside(k),"μm",0)),axis("採取する輪の外半径",11,0,k=>u(500*outside(k),"μm",0))],
       example,
-      grips:()=>[rail(0,points(11,i=>[119-101*inside(i),117]),gold),rail(1,points(11,j=>[119,117-101*outside(j)]),mint)],
+      grips:()=>[{...rail(0,edges[0],gold),reach:28},{...rail(1,edges[1],mint),reach:28}],
       draw([i,j],t){
         const a=inside(i),b=outside(j);
         C(119,117,101,bg,steel,6);
@@ -405,7 +415,14 @@
         C(119,117,101*a,bg,gold,2.5);
         for(let k=0;k<8;k++)L(...polar(119,117,95,k*pi/4),...polar(119,117,100,k*pi/4),dim,1.5);
         C(119,117,2.5,ink);
-        const x=s=>261+180*(1-s*s),y=s=>118-81*s;
+        for(const s of [-1,1]){
+          L(119,117-101*a*s,261,y(a*s),gold,1.4,true);
+          L(119,117-101*b*s,261,y(b*s),mint,1.4,true);
+          C(119,117-101*a*s,3,gold);
+          C(119,117-101*b*s,3,mint);
+          const speedBand=points(20,(_,z)=>probe((a+(b-a)*z)*s));
+          P([[261,y(a*s)],...speedBand,[261,y(b*s)]],"none",0,"#123946",true);
+        }
         for(const s of [-1,1])L(248,y(s),458,y(s),dim,3);
         for(let k=-9;k<=9;k++){
           const s=k/10,col=Math.abs(s)>=a&&Math.abs(s)<=b?blue:steel;
@@ -417,8 +434,9 @@
           L(261,y(a*s),x(a),y(a*s),gold,2);
           L(261,y(b*s),x(b),y(b*s),mint,2);
         }
-        W(348,17,u(Q,"mL/s",3),blue,17);
-        W(348,222,"2v = "+u(2*v,"m/s"),ink,16);
+        for(const [k,edge] of edges.entries())for(const p of edge)C(...p,2,k?mint:gold);
+        W(382,14,u(Q,"mL/s",3),blue,17);
+        W(382,224,"2v = "+u(2*v,"m/s"),ink,16);
       },
       live,
       judge(a){
@@ -533,7 +551,7 @@
       live,
       judge(a){
         const [T,P]=reading(a),ok=near(T,aim,.2)&&near(P,flux,.4);
-        return liveResult(ok,u(T,"°C",3)+" · "+u(P,"W",3),ok?
+        return liveResult(ok,u(T,"°C",digits(T,aim,.2,3))+" · "+u(P,"W",digits(P,flux,.4,3)),ok?
           "温度が定常でも熱は流れる。両方を同じ倍率で深くすると、温度は変わらず伝熱量が増える。":
           !near(T,aim,.2)?(T>aim?"高すぎる。右のフィンを深くし、冷たい水に触れる面積を増やそう。":"低すぎる。左を深くし、高温側の影響を強めよう。"):
           P>flux?"温度は近いが熱が流れすぎる。支柱を上げ、深さの比を保とう。":"温度は近いが熱の流れが少ない。支柱を下げ、深さの比を調整しよう。");
@@ -561,7 +579,7 @@
       hint:"元の左の棒の熱伝導率は 400。実測の伝熱率に左の長さ（cm）を掛けて 4 で割ると左の温度降下になる。新しい銅帯 2 本は熱伝導率 400、断面積 1 cm²。銅帯を伝わる熱は 320 を全長で割った値。平衡時は接点が同温になる。",
       axes:[axis("左端からの水平位置",58,52,k=>u(X(k),"cm")),axis("接点の下向き位置",32,1,k=>u(Y(k),"cm"))],
       example:best,
-      grips:()=>[pad(0,1,mesh(58,32,pt),gold)],
+      grips:()=>[{...pad(0,1,mesh(58,32,pt),gold),reach:28}],
       draw([i,j],t){
         const [x,y]=pt(i,j),[,T]=heat([i,j]),z=120+192*lead/(lead+c.anchor.z);
         for(let n=0;n<=32;n+=4)L(80,76+4*n,312,76+4*n,steel,1.3);
@@ -588,7 +606,7 @@
       live,
       judge(a){
         const [p,T]=heat(a),ok=error(a)<=1+1e-8;
-        return liveResult(ok,"ΔT = "+sign(T-node,3)+"°C · "+u(p,"W",3),ok?
+        return liveResult(ok,"ΔT = "+sign(T-node,digits(T-node,0,1.1,3))+"°C · "+u(p,"W",digits(p,target,.27,3)),ok?
           "両経路の熱抵抗の比が同じなら接点間の温度差はない。つり合っても経路ごとの伝熱率は異なり得る。":
           !near(T,node,1.1)?(T>node?"新しい接点が熱い。全長に対する左の長さの割合を増やそう。":"新しい接点が冷たい。左の長さの割合を減らそう。"):
           p>target?"温度差は近いが銅帯の伝熱率が大きい。銅帯を長くしよう。":"温度差は近いが銅帯の伝熱率が小さい。全長を短くしてつり合わせよう。");
@@ -698,7 +716,7 @@
       live,
       judge(a){
         const q=read(a),diff=q.map((v,k)=>v-target[k]),ok=diff.every(n=>Math.abs(n)<=.16+1e-8);
-        return liveResult(ok,q.map(z=>val(z,4)).join(" / ")+" mm",ok?
+        return liveResult(ok,q.map((z,k)=>val(z,digits(z,target[k],.16,4))).join(" / ")+" mm",ok?
           "中心を動かすと両端の位相が一緒にずれる。回転すると両端の位相差が変わる。原点で打ち消し合っても全体が止まるわけではない。":
           Math.abs(diff[0])<.16?"青は近い。棒を回した後で中心を少し戻し、青の端を同じ破線上に保とう。":
           (q[0]>q[1])!==(target[0]>target[1])?"両端の強弱が逆だ。棒を反対側に傾けよう。":"両端の破線と包絡線の交点を見よう。包絡線の幅が広いほど振幅が大きい。");
@@ -753,7 +771,7 @@
       live,
       judge(a){
         const q=read(a),diff=q.map((z,k)=>z-demand[k]),ok=diff.every(v=>Math.abs(v)<=.35+1e-8);
-        return liveResult(ok,q.map(v=>val(v,3)).join(" / ")+" dB",ok?
+        return liveResult(ok,q.map((v,k)=>val(v,digits(v,demand[k],.35,3))).join(" / ")+" dB",ok?
           "ホーンを狭めると軸上の音は強まるが、軸から離れた席では弱くなる。向きと開きは別々に効く。":
           Math.abs(diff[0]-diff[1])>.7?(diff[0]>diff[1]?"上の列が相対的に強い。軸を少し下げよう。":"下の列が相対的に強い。軸を少し上げよう。"):
           "2 列の差は近い。軸を保ったまま開きを変え、両方とも目標に近づくか比べよう。");
@@ -1149,7 +1167,7 @@
       live,
       judge(a){
         const [r,s]=lost(a),ok=pass(a)&&a[0]===example[0];
-        return liveResult(ok,"A "+sign(-r,3)+" mm · B "+sign(-s,3)+" mm",ok?
+        return liveResult(ok,"A "+sign(-r,digits(-r,0,0,3))+" mm · B "+sign(-s,digits(-s,0,0,3))+" mm",ok?
           "両方の光束が収まった。瞳がずれると、最適な眼点は光束の向きによっても変わる。":
           pass(a)?"両方の光束が入った。さらに絞りを開いて眼点を調整しよう。":
           "負の値は光が一部遮られたことを表す。両方の光束が瞳の中心に近い位置を探してから口径を調整しよう。");
@@ -1218,45 +1236,83 @@
     const P0=c.anchor.ys[0],power=j=>1+.25*j;
     const meridians=[0,90,45],example=[[7,2],[24,8],[13,11]][c.round];
     const scan=([i,j])=>meridians.map(a=>P0+power(j)*Math.sin((a-5*i)*rad)**2);
-    const target=scan(example).map(x=>val(x)),radius=j=>50+4.5*j;
-    const at=(i,j)=>polar(121,120,radius(j),-i*5*rad);
+    const target=scan(example).map(x=>val(x));
+    // Each seat lies on its true optical meridian. Stagger consecutive
+    // holes across three radii to separate fingers on a small display.
+    const pivot=[173,166],slots=points(35,k=>polar(...pivot,94+27*(k%3),-5*k*rad));
+    const stock=points(12,k=>[24+34*k,217]);
+    const lens=k=>u(power(k),"D");
+    function port(card,k){
+      const [x,y]=(card?stock:slots)[k],targets=card?slots:stock;
+      const change=(a,p,q)=>{
+        const u=x+p[0]-q[0],v=y+p[1]-q[1];
+        let best=-1,d=card?18:20;
+        for(let n=0;n<targets.length;n++){
+          const r=Math.hypot(u-targets[n][0],v-targets[n][1]);
+          if(r<d){d=r;best=n}
+        }
+        return best<0?a:card?[best,k]:[k,best];
+      };
+      const name=card?lens(k):5*k+"°";
+      return {...handle([0,1],x,y,change,card?blue:gold,{name,mark:false}),
+        targets,targetRadius:card?10.5:15,portGroup:card?"glass":"axis",
+        portLabel:card?"試験用円柱レンズ":"軸合わせの穴"};
+    }
+    const grips=[...stock.map((_,k)=>port(true,k)),...slots.map((_,k)=>port(false,k))];
     const live=([i,j])=>"θ = "+5*i+"° · C = "+u(power(j),"D");
     return {
-      ask:"元のレンズに可変の正円柱レンズを重ねる。軸を回し、外に引くと円柱度数が強くなる。0°、90°、45° の総屈折力を順に "+target.map(x=>sign(x)).join("、")+" D にしよう。許容差は各 0.07 D。",
-      hint:"元のレンズの屈折力は全方向で同じ。正円柱レンズは軸方向に 0、軸と垂直な方向に C を加える。方向 φ での増加分は C sin²(φ−θ)。直交する二方向の増加分の和はどうなるかな。",
+      ask:"下段の正円柱レンズを上の軸合わせの穴へドラッグしよう。順にタップしてもよい。穴は右から反時計回りに五度刻みで、三列にずらしてある。0°、90°、45° の総屈折力を順に "+target.map(x=>sign(x)).join("、")+" D にしよう。許容差は各 0.07 D。",
+      hint:"下段は円柱度数で 0.25 D 刻み。元のレンズの屈折力は全方向で同じ。正円柱レンズは軸方向に 0、軸と垂直な方向に C を加える。方向 φ での増加分は C sin²(φ−θ)。直交する二方向の増加分の和はどうなるかな。",
       axes:[axis("円柱軸",35,31,i=>5*i+"°"),axis("円柱度数",12,3,j=>u(power(j),"D"))],
       example,
-      grips:()=>[pad(0,1,mesh(35,12,at),gold)],
+      grips:()=>grips,
       draw([i,j],t){
-        const a=-i*5*rad,n=radius(j);
-        C(121,120,107,bg,steel,4);
-        for(let k=0;k<36;k++)L(...polar(121,120,k%3?102:97,-5*k*rad),...polar(121,120,107,-5*k*rad),dim,k%3?1:2);
-        for(const m of meridians)L(...polar(121,120,-97,-m*rad),...polar(121,120,97,-m*rad),steel,1.5,true);
-        C(121,120,n,"none",dim,1.5);
-        for(let k=-4;k<=4;k++){
-          const d=k*n/5,u=Math.sqrt(n*n-d*d);
-          const p=polar(121,120,d,a+pi/2);
-          L(...polar(...p,-u,a),...polar(...p,u,a),k===0?gold:blue,k===0?4:1.6);
+        const a=-i*5*rad;
+        for(const r of [94,121,148])arc(...pivot,r,-pi,0,steel,1.5,80);
+        for(let k=0;k<36;k++){
+          const phi=-k*5*rad;
+          L(...polar(...pivot,79,phi),...slots[k],k%3?steel:dim,1.5);
         }
-        C(121,120,4.2,bg,ink,1.8);
-        W(353,23,"P = "+sign(P0)+" D",ink,17);
-        const X=d=>265+(d-P0)*46;
+        L(...pivot,...slots[i],gold,3.2);
+        for(const [k,p] of slots.entries()){
+          C(...p,8,k===i?gold:bg,k%3?blue:mint,1.8);
+          C(...p,k===i?3.5:1.8,k===i?bg:dim);
+        }
+        for(const k of [0,9,18,27]){
+          const [x,y]=polar(...pivot,61,-5*k*rad);
+          R(x-20,y-11,40,22,bg,"none",3);
+          W(x,y,5*k+"°",ink,16);
+        }
+        const r=27;
+        C(...pivot,r+2,"#183b57",blue,2.4);
+        for(let k=-3;k<=3;k++){
+          const d=7*k,h=Math.sqrt(r*r-d*d),p=polar(...pivot,d,a+pi/2);
+          L(...polar(...p,-h,a),...polar(...p,h,a),k?blue:gold,k?1.8:3.6);
+        }
+        W(400,17,"P = "+sign(P0)+" D",ink,16);
+        const X=d=>338+(d-P0)*31;
         for(const [k,d] of scan([i,j]).entries()){
-          const y=82+k*60;
-          W(278,y-21,meridians[k]+"°",dim,17);
-          W(392,y-21,sign(target[k])+" D",ink,16);
+          const y=60+k*48;
+          W(350,y-20,meridians[k]+"°",dim,16);
+          W(423,y-20,sign(target[k])+" D",ink,16);
           L(X(P0),y,X(P0+4),y,steel,7);
           L(X(P0),y,X(d),y,blue,6);
           C(X(P0+(d-P0)*t),y,3,ink);
           L(X(target[k]),y-8,X(target[k]),y+8,gold,3);
         }
+        W(400,183,"C "+lens(j),blue,16);
+        for(const [k,[x,y]] of stock.entries()){
+          C(x,y,15,k===j?blue:"#193550",k===j?ink:steel,1.6);
+          W(x,y,Math.floor(power(k))+["","¼","½","¾"][k%4],k===j?bg:ink,16);
+        }
+        W(462,217,"D",blue,16);
       },
       live,
       judge(a){
         const p=scan(a),fit=p.map((v,k)=>near(v,target[k],.07)),ok=fit.every(Boolean);
-        return liveResult(ok,p.map(v=>sign(v,3)).join(" / ")+" D",ok?
+        return liveResult(ok,p.map((v,k)=>sign(v,digits(v,target[k],.07,3))).join(" / ")+" D",ok?
           "水平と鉛直の読みで円柱度数が決まる。斜めの読みで鏡映関係にある二つの軸を区別できる。":
-          !near(p[0]+p[1],target[0]+target[1],.14)?"直交する二方向の合計が違う。円柱度数を調整しよう。回転では合計は変わらない。":
+          !near(p[0]+p[1],target[0]+target[1],.14)?"直交する二方向の合計が違う。円柱レンズを交換しよう。同じレンズを回しても合計は変わらない。":
           fit[0]&&fit[1]?"水平と鉛直は合うが 45° が違う。軸を鉛直線の反対側に傾けよう。":
           "屈折力の増加が小さい方向に軸を近づけよう。");
       }
@@ -1277,13 +1333,16 @@
     };
     const example=[[7,5],[23,11],[13,14]][c.round],target=lux(example).map(x=>val(x,1));
     const X=x=>39+60*x,Y=y=>170-60*y,tip=(i,j,s)=>[X(point(i,j,s)[0]),Y(point(i,j,s)[1])];
+    // Grip at the end of the rigid 1.1 m normal arm. Its height
+    // determines tilt uniquely. A parallel roll moves the stand.
+    const support=(i,j)=>[X(dist(i))-66*Math.cos(angle(j)*rad),170-66*Math.sin(angle(j)*rad)];
     const live=([i,j])=>"d = "+u(dist(i),"m")+" · θ = "+sign(angle(j))+"°";
     return {
-      ask:"光源の高さはそのままで、全方向に同じ光度とする。展示板の中心を引いて水平距離を変え、上端を動かして高さ 1.6 m の板を中心のまわりに回す。上端と下端の照度は順に "+target.join("、")+" lx、許容差は 1 lx。正の角度で上端が光源から離れる。",
+      ask:"光源の高さはそのままで、全方向に同じ光度とする。展示板に垂直な緑のアームをつかもう。左右で台を移動し、上下で高さ 1.6 m の板を中心のまわりに回す。上端と下端の照度は順に "+target.join("、")+" lx、許容差は 1 lx。正の角度で上端が光源から離れる。",
       hint:"元の照度に元の斜距離の 3 乗を掛け、2 m で割って光度 I を求め、整数の cd に丸める。新しい距離を板の法線方向に射影すると d cos θ＋光源の高さ sin θ。各点の照度は I と射影の積を光源までの距離の 3 乗で割った値。",
       axes:[axis("板の中心の水平距離",30,28,i=>u(dist(i),"m")),axis("展示板の仰角",16,1,j=>sign(angle(j))+"°")],
       example,
-      grips:([i])=>[rail(0,line(30,X(1.5),170,X(4.5),170),mint),rail(1,points(16,j=>tip(i,j,.8)),gold)],
+      grips:()=>[{...pad(0,1,mesh(30,16,support),mint),reach:29}],
       draw([i,j],t){
         const x=X(dist(i)),a=angle(j)*rad,v=lux([i,j]);
         L(39,Y(h),39,170,steel,5);
@@ -1296,8 +1355,13 @@
         }
         C(39,Y(h),13,bg,gold,3);C(39,Y(h),7,gold);
         L(x,170,x,112,dim,1.5,true);
-        A(x,170,x-43*Math.cos(a),170-43*Math.sin(a),mint,2.4);
-        arc(x,170,48,-125*rad,-45*rad,dim,1.8);
+        arc(x,170,66,145*rad,225*rad,dim,1.6);
+        for(let h=0;h<17;h+=2)L(...support(i,h),...polar(x,170,61,(180+angle(h))*rad),dim,1.9);
+        L(x,170,...support(i,j),mint,4);
+        C(...support(i,j),6,steel,mint,2.4);
+        const arm=(u,v)=>[x-u*Math.cos(a)+v*Math.sin(a),170-u*Math.sin(a)-v*Math.cos(a)];
+        P([arm(0,11),arm(11,11),arm(11,0)],mint,1.8);
+        R(x-10,167,20,7,steel,dim,2);
         L(...tip(i,j,.8),...tip(i,j,-.8),ink,7);
         C(...tip(i,j,-.8),6,blue,bg,1.6);
         W(197,24,"h = "+u(h,"m"),ink,17);

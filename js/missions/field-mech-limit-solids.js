@@ -496,7 +496,7 @@
   });
 
   solid("field-angular-momentum",(k,{v,q,sent,t})=>{
-    k.view(33,22,[238,130,15],484);
+    k.view(30,40,[238,130,15],484);
     const [a,b]=q,w=(2*a+b)/3,f=sent?clamp(t/.75):0;
     k.box([237,211,21],407,14,233,"dark");
     for(const x of [66,407]){
@@ -518,12 +518,20 @@
       }
       axle(k,237+s*(sent?7:13),112,-16,39,14,"copper");
       axle(k,237+s*20,112,-16,29,5,"steel");
-      const stop=i=>p(79,-PI/2-.5*(i-4));
+      // A stationary arc on standoffs reads the angle without hiding
+      // the negative stops behind a moving wheel or its axle.
+      const scale=(r,h,offset=19)=>[x+offset,112+r*sin(h),-16-r*cos(h)];
+      for(const h of [-PI/2-2,-PI/2+2]){
+        const top=scale(79,h,15);
+        k.rod(top,[top[0],204,top[2]],2.2,"steel");
+      }
+      k.path(arc(40,t=>scale(79,-PI/2+2-4*t,15)),3.1,"slate");
+      const stop=i=>scale(79,-PI/2-.5*(i-4));
       for(let i=0;i<9;i++){
         const h=-PI/2-.5*(i-4);
-        k.rod(p(73,h),p(i===4?88:82,h),i===4?2.3:1.6,"chalk");
+        k.rod(scale(73,h),scale(i===4?88:82,h),i===4?2.3:1.6,"chalk");
       }
-      if(!sent&&u)k.path(arc(19,t=>p(79,-PI/2-.5*u*t)),2.3,c);
+      if(!sent&&u)k.path(arc(19,t=>scale(79,-PI/2-.5*u*t)),2.3,c);
       k.ball(stop(u+4),6.7,c);
       rail(k,j,j?"薄輪起速":"厚輪起速",9,u+4,stop);
     }

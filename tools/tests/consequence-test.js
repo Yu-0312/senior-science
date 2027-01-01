@@ -22,6 +22,19 @@ assert.equal(C.jobs.size,226);
   assert.deepEqual(B.apply(plan,a,pin,[62.2,60]),a);
   assert.deepEqual(B.apply(plan,a,pin,[450,220]),a);
   assert.deepEqual(B.apply(plan,a,{...pin,reach:undefined},[450,220]),[1,1]);
+  // A finger may extend past the frame if the held object stays on it.
+  const edge={...pin,points:[[30,40,0,0],[480,0,1,0],[0,240,0,1],[480,240,1,1]]};
+  assert.deepEqual(B.apply(plan,a,edge,[480,0]),[1,0]);
+  assert.deepEqual(B.apply(plan,a,edge,[480,240]),[1,1]);
+  for(const miss of [[481,0],[480,-1],[0,241],[-1,240],[481,241]]){
+    assert.deepEqual(B.apply(plan,a,edge,miss),a);
+    assert.deepEqual(B.apply(plan,a,{...edge,reach:undefined},miss),miss[1]<10?[1,0]:miss[0]<10?[0,1]:[1,1]);
+  }
+  assert.deepEqual(B.apply(plan,a,edge,[490,247],[40,47]),[1,1]);
+  assert.deepEqual(B.apply(plan,a,edge,[479,238],[28,41]),a);
+  const rail={...edge,type:"rail",indices:[0],points:[[30,40],[480,0]]};
+  assert.deepEqual(B.apply(plan,a,rail,[481,0]),a);
+  assert.deepEqual(B.apply(plan,a,rail,[480,0]),[1,0]);
   assert.deepEqual(a,[0,0]);
 }
 assert.equal(w.PhysicsApplicationIndex.size,C.jobs.size);

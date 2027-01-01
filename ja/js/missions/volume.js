@@ -3,15 +3,34 @@
 (function(kit){
   "use strict";
   const B=kit.spatial,resources=new Map(),ja=document.documentElement.lang==="ja";
-  function script(path){
+  // A 200 response can still contain an older file, empty body or a syntax
+  // error. Keep network requests shared, but validate each caller's own
+  // registration before it can consume a lesson. Retry a bad body outside
+  // the versioned cache; ordinary network failures keep the original URL.
+  const invalid=new Set();
+  function script(path,registered){
     if(!resources.has(path))resources.set(path,new Promise((ok,fail)=>{
       const s=document.createElement("script");
-      s.src=path+"?v="+window.PhysicsLabSite.build;
+      s.src=path+(invalid.has(path)?"?retry=":"?v=")+window.PhysicsLabSite.build;
       s.onload=ok;
       s.onerror=()=>{resources.delete(path);s.remove();fail(new Error("missing "+path));};
       document.head.append(s);
     }));
-    return resources.get(path);
+    const pending=resources.get(path);
+    if(typeof registered!=="function")return pending;
+    return pending.then(event=>{
+      try{
+        if(registered())return event;
+        throw Error("unregistered "+path);
+      }catch(error){
+        if(resources.get(path)===pending){
+          resources.delete(path);
+          invalid.add(path);
+          event?.target?.remove();
+        }
+        throw error;
+      }
+    });
   }
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
   const side=(x,y,u,v,a,b)=>(u-x)*(b-y)-(v-y)*(a-x);
@@ -626,11 +645,11 @@
       if(!model||!show||!scene||!frame)return;
       const w=windowBox.clientWidth,h=windowBox.clientHeight;
       if(grab&&!grip){
-        const hint=locked?"背景をドラッグして回転、2本指で拡大縮小。":
+        const hint=locked?"背景のドラッグか矢印キーで回転、2 本指で拡大縮小。":
           model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
-          "矢印の方向にラベルをドラッグし、タップで微調整。背景をドラッグして回転、ピンチで拡大縮小。":
+          "矢印に沿ってラベルをドラッグし、タップで微調整。背景のドラッグか矢印キーで回転、2 本指で拡大縮小。":
           model.parts.some(p=>frame.controls.get(p.key)?.apply)?
-          "緑のラベルで装置を操作。背景をドラッグして回転、2本指で拡大縮小。":"背景をドラッグして回転、2本指で拡大縮小。";
+          "緑のラベルを選んで操作。背景のドラッグか矢印キーで回転、2 本指で拡大縮小。":"背景のドラッグか矢印キーで回転、2 本指で拡大縮小。";
         if(pointer.textContent!==hint)pointer.textContent=hint;
         if(compactTip){
           const text=locked?"背景で回転、ピンチで拡大縮小。":

@@ -35,6 +35,10 @@ async function test(browser, base=url) {
           addEventListener("hashchange",()=>{clearTimeout(timer);resolve();},{once:true});
           location.hash=id;
         });
+        // Leaving a subject can require a different set of grading scripts.
+        const until=performance.now()+10000;
+        while(document.querySelector("#workspace > .field-wait")&&performance.now()<until)
+          await new Promise(done=>setTimeout(done,16));
       };
       const ok=(v,msg)=>{if(!v)throw Error(location.hash+" "+msg);};
       const dom=action=>document.querySelector('[data-action="'+action+'"]');
@@ -194,6 +198,7 @@ async function test(browser, base=url) {
     if(step%50===0)console.log(engine,base,step+done);
   }
   await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator(".proof").waitFor();
   assert(await page.locator(".proof").isVisible(),"missing proof after reload");
   await page.locator(".field-onward").click();
   await page.locator('.field-room:not(.field-teach)[data-field="'+suite.at(-1)+'"]').waitFor();

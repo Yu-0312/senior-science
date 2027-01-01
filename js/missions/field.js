@@ -129,15 +129,17 @@
     return family+"-"+({B:"signal",E:"signal",P:"limit",T:"limit",D:"control",R:"control"})[m.kind];
   }
   function prepare(m){
-    const modules=new Set(["view"]);
-    modules.add(m?"space":"shelf");
+    const modules=new Map([["view",()=>kit.fieldwork.open]]);
+    if(m)modules.set("space",()=>kit.fieldwork.instrument);
+    else modules.set("shelf",()=>kit.fieldwork.library);
     for(const [id,,,topic] of kit.catalog){
       if(m&&id!==m.id)continue;
       const source=path(kit.cases.get(id),topic);
-      modules.add(source);
-      if(m)modules.add(source+"-guide");
+      modules.set(source,()=>labs.has(id));
+      if(m)modules.set(source+"-guide",()=>guides.has(id));
     }
-    return Promise.all(Array.from(modules,unit=>kit.spatial.load("js/missions/field-"+unit+".js")));
+    return Promise.all(Array.from(modules,([unit,ready])=>
+      kit.spatial.load("js/missions/field-"+unit+".js",ready)));
   }
   kit.field=field;
   kit.fieldGuide=fieldGuide;

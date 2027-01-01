@@ -153,7 +153,7 @@
     ],
     build(k) {
       const { P, M, V, world, label, part } = k, { at, grp, box, cyl, lathe } = P, Y = LEN.y, K = LEN.k, HO = 12 * K, R = LEN.R;
-      const rail = P.rail(64, { v0: -4, v1: 124, step: 2, major: 10 }); world.add(rail); const RY = rail.y;
+      const rail = P.rail(64, { v0: -4, v1: 124, step: 2, major: 10, pitch: LEN.k }); world.add(rail); const RY = rail.y;
       // 物距分區：學生最容易背混的三段，直接貼在導軌上
       const zone = [0xd9594c, 0xe5a53a, 0x4a9d6b].map(c => { const b = box(1, 0.18, 1.2, M.tint(c, 0.6), 0); b.position.set(0, RY + 0.12, 2.9); world.add(b); return b; });
       const marks = ["2F", "F", "F′", "2F′"].map(n => { const g = grp(at(cyl(0.12, 2.4, M.steel(), 10), 0, 1.2, 0), at(P.ball(0.32, M.red(), 16), 0, 2.5, 0)); world.add(g); return { g, t: label(n, g, { cls: "is-text", dy: -2 }), k: { "2F": -2, F: -1, "F′": 1, "2F′": 2 }[n] }; }); marks.forEach(m => { m.g.userData.tag = V(0, 3.2, 0); });
@@ -178,7 +178,7 @@
       const f1 = P.face(SW, SH, drawImg, { px: 34, glow: true, init: "0" }), f2 = P.face(SW, SH, drawImg, { px: 34, glow: true, init: "0" }); f1.rotation.y = -Math.PI / 2; f1.position.set(-0.16, Y, 0); f2.rotation.y = Math.PI / 2; f2.position.set(0.16, Y, 0);
       sg.add(sr, at(box(0.26, SH + 0.8, SW + 0.8, M.dark(), 0.05), 0, Y, 0), f1, f2); world.add(sg);
       // 虛像：半透明的蠟燭
-      const ghost = candle(); ghost.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; o.userData.shadow = false; } }); world.add(ghost);
+      const ghost = candle(); ghost.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); delete o.material.userData.keep; o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; o.userData.shadow = false; } }); world.add(ghost);
       // 光錐與三條特殊光線
       const N = 40, coneM = () => new T.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.13, side: T.DoubleSide, depthWrite: false, toneMapped: false });
       const cone = () => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(N * 6 * 3), 3)); const m = new T.Mesh(g, coneM()); m.frustumCulled = false; m.userData.shadow = false; m.userData.free = true; m.renderOrder = 2; world.add(m); m.set = (p, q) => { const a = g.attributes.position; let i = 0; for (let j = 0; j < N; j++) { const u = j / N * TAU, v = (j + 1) / N * TAU, A = p(u), B = p(v), C = q(u), D = q(v); [A, B, C, B, D, C].forEach(z => { a.setXYZ(i++, z[0], z[1], z[2]); }); } a.needsUpdate = true; }; return m; };
@@ -410,12 +410,20 @@
         const g = new T.Group(), h = new T.Mesh(new T.CylinderGeometry(4.6, 1.5, 6.5, 4, 1, true), new T.MeshStandardMaterial({ color: 0xcfd4da, metalness: 0.9, roughness: 0.3, side: T.DoubleSide })); h.rotation.y = Math.PI / 4; const hh = grp(h); hh.rotation.z = -d * Math.PI / 2; hh.position.x = d * 4.6;
         g.add(hh, box(4.4, 4.2, 4.2, col, 0.5), at(cyl(0.5, Y - 3, M.steel(), 20), 0, -(Y - 3) / 2 - 1.6, 0)); g.position.set(x, Y, 0); world.add(g, at(cyl(3.8, 0.9, M.dark(), 48), x, 0.45, 0)); return g;
       };
-      horn(XT, 1, M.blue()); horn(XR, -1, M.green());
+      horn(XT, 1, M.blue()); const receiver = horn(XR, -1, M.green());
       // 柵網：轉環上拉一排平行鐵絲；透射軸和鐵絲垂直
       const st = grp(at(cyl(0.5, Y - R - 1.4, M.steel(), 20), 0, (Y - R - 1.4) / 2, 0), at(cyl(4, 0.9, M.dark(), 48), 0, 0.45, 0)); world.add(st);
       const base = P.annulus(R + 0.7, R + 1.7, 1.6, M.black(), 90); base.rotation.z = Math.PI / 2; base.position.y = Y; world.add(base);
       const g = new T.Group(), rim = P.annulus(R, R + 0.8, 1, M.brass(), 90); rim.rotation.z = Math.PI / 2; g.add(rim); for (let i = -8; i <= 8; i++) { const y = i * 0.76, h = Math.sqrt(R * R - y * y) * 2; const w = cyl(0.11, h, M.steel(), 10); w.rotation.x = Math.PI / 2; w.position.y = y; g.add(w); } const ax = box(0.12, 2 * R + 4, 0.2, M.flat(0xff7a1a), 0); ax.userData.shadow = false; g.add(ax); const kn = cyl(0.6, 1.8, M.red(), 20); kn.rotation.z = Math.PI / 2; kn.position.y = R + 1.4; g.add(kn); g.position.set(0, Y, 0); world.add(g);
-      const m = P.meter({ w: 10, h: 9.4, d: 4.4, max: 10, unit: "E", labels: 5 }); m.position.set(17.5, 0, 11); m.rotation.y = -0.14; world.add(m, P.cable(V(20.3, 1.4, 14.4), V(XR + 1, Y - 2, 0.8), 0xb3382e, { r: 0.17, da: V(0, 0, 1), db: V(0.4, -0.6, 0.6), out: 2 }));
+      const m = P.meter({ w: 10, h: 9.4, d: 4.4, max: 10, unit: "E", labels: 5 }); m.position.set(17.5, 0, 11); m.rotation.y = -0.14; world.add(m);
+      const socket = red => {
+        const post = P.post(red); post.rotation.x = Math.PI / 2; post.scale.setScalar(0.72);
+        receiver.add(at(post, red ? 1 : -1, -0.8, 2.1)); return post.localToWorld(V(0, 1.28, 0));
+      };
+      world.add(P.tube([m.localToWorld(m.red.clone()), V(20.5, 0.99, 16), V(23, 0.49, 15.8), V(25.6, 0.72, 11),
+        V(26, 2.6, 7.2), V(26, 7, 5.3), V(26, 12.2, 4), socket(true)], 0.17, M.tint(0xb3382e, 0.55), 64),
+        P.tube([m.localToWorld(m.blk.clone()), V(14, 0.95, 16), V(17, 0.47, 18.4), V(23, 0.49, 18.1), V(28, 0.9, 13),
+          V(28.5, 4, 8), V(24, 8.8, 5.9), V(24, 12.6, 4.5), socket(false)], 0.17, M.tint(0x2b2f36, 0.55), 64));
       const E1 = P.fieldWave(0xe0661a, 64, 0.075), B1 = P.fieldWave(0x2f78d6, 64, 0.055), E2 = P.fieldWave(0xe0661a, 64, 0.075), B2 = P.fieldWave(0x2f78d6, 64, 0.055); world.add(E1, B1, E2, B2);
       const go = P.arrow(0x7a8590, 0.2); go.set(V(-19, Y - 8, 0), V(-9, Y - 8, 0)); world.add(go); label("波前進的方向", V(-14, Y - 8, 0), { cls: "is-text", dy: 16 });
       const tE = label("電場 E", V(-15, Y + 5, 0), { cls: "is-warn is-text",axis:[1,v=>[-15,Y+1.2+.36*v,0]] }), tB = label("磁場 B", V(-12, Y, 4.6), { cls: "is-blue is-text" }); label("透射軸", g, { cls: "is-text",axis:[0,(v,s,[x])=>[x,Y+(R+3)*Math.cos(v*DEG),(R+3)*Math.sin(v*DEG)],30] }); g.userData.tag = V(0, 0, 0);

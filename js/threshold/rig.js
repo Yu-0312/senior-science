@@ -178,11 +178,14 @@
     const steel=finish(0xa4bfd5,.78,.29), chrome=finish(0xe8f3ff,.87,.19);
     const blued=finish(0x344c63,.64,.36), shell=finish(0x4d697f,.56,.33);
     const black=finish(0x172533,.38,.44), rubber=finish(0x141c26,.02,.76);
-    const brass=finish(0xf0b66a,.74,.26), copper=finish(0xd58558,.68,.31);
+    const brass=finish(0xf0b66a,.74,.26);
     const red=finish(0xdf6249,.13,.41), ink=flat(0x091820), mint=flat(0x68f1d2);
     const cold=flat(0x94adc1), amber=flat(0xffbd6f), clear=paint(glass(T));
-    const blueWire=finish(0x4888aa,.28,.39), paper=flat(0xe0ecf5);
-    const violet=finish(0xb594ed,.5,.32), iris=flat(0xd7bcff), gateLine=flat(0xd9c6ff,.56);
+    const blueWire=finish(0x53b8ed,.1,.35), paper=flat(0xe0ecf5);
+    blueWire.emissive.setHex(0x062238);
+    const ceramic=finish(0xf5eed9,.02,.62), shaftCoat=finish(0x435769,.16,.6);
+    const trim=finish(0xa3afba,.61,.34), railInk=flat(0x93d8ff);
+    const violet=finish(0xc19aff,.24,.37), iris=flat(0xe1c7ff), gateLine=flat(0xc69bff);
     const tint = flat(0x55acff), weak = flat(0x55acff,.27), light = flat(0xf2ffff);
     const dark = flat(0x1b3646), spark=flat(0xc8fffb);
     const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
@@ -294,12 +297,12 @@
       function part(a,b,r,m,end=r){shaft(g,a*side,b*side,r,m,end);}
       part(114.8,120,35.4,steel);
       part(119,124,37,black);
-      part(124,130,38,brass);
+      part(124,130,38,trim);
       part(130,139,36.9,steel);
       part(139,145,36.8,blued,29);
       part(144.8,148,29,rubber,27.5);
-      for(const [x,r,t,m] of [[115,35,.83,chrome],[120,36.8,.54,chrome],[124,37.6,.65,brass],
-        [128,38,.38,shell],[130,37.4,.65,brass],[139,36.5,.6,chrome],[147,27,.7,blued]]) {
+      for(const [x,r,t,m] of [[115,35,.83,chrome],[120,36.8,.54,chrome],[124,37.6,.65,blued],
+        [128,38,.38,shell],[130,37.4,.65,chrome],[139,36.5,.6,chrome],[147,27,.7,blued]]) {
         rim(g,x*side,0,0,r,t,m);
       }
       for(let i=0;i<10;i++){
@@ -372,7 +375,8 @@
     function meter(base,group) {
       // The leads terminate in insulated sockets. The optical indicator
       // reports a binary collection result, not an invented current scale.
-      shaft(base,142,194,6.1,copper);
+      // This is a mechanical coupling, not a third electrical lead.
+      shaft(base,142,194,6.1,shaftCoat);
       shaft(base,153,161,9,rubber);
       shaft(base,179,191,10.3,blued,16.5);
       for(const x of [154,158,162,179,183])rim(base,x,0,0,x>170?11:9,.85,steel);
@@ -390,24 +394,28 @@
         const feed=130*sign;
         const wireMat=sign<0?red:blueWire;
         box(base,x,-24,12,13,13,16,black,3);
-        bezel(base,x,-25.4,21,5.7,7,steel);
+        bezel(base,x,-25.4,21,6.4,7,ceramic);
         bezel(base,x,-25.4,25,4.6,7,wireMat);
         bezel(base,x,-25.4,28.6,3.3,2.6,rubber);
         // The retarding supply's positive side meets the emitter.
-        rod(base,[feed,-17,24],[feed,-25,35],4.85,black);
-        rod(base,[feed,-24,34],[feed,-26.8,38],3.6,wireMat);
+        // Pale ceramic feedthroughs keep the terminals off the metal shell.
+        rod(base,[feed,-17,24],[feed,-23.6,33],6.9,black,20);
+        rod(base,[feed,-20.8,29],[feed,-25.2,35.6],6.2,ceramic,20);
+        rod(base,[feed,-23.8,33.6],[feed,-24.6,34.8],7,ceramic,20);
+        rod(base,[feed,-25,35.1],[feed,-27.1,38.6],3.8,wireMat);
         if(sign<0){
           wire(base,[[feed,-26,38],[-117,-37.8,38],[-61,-42,35],
-            [72,-43.5,34],[176,-40.4,35],[193,-35.5,36],[x,-25.4,30]],1.65,wireMat);
+            [72,-43.5,34],[176,-40.4,35],[193,-35.5,36],[x,-25.4,30]],2,wireMat);
         }else{
           wire(base,[[feed,-26,38],[141,-33.8,40],[181,-36.4,43],[218,-36.2,41],
-            [226,-31,34],[x,-25.4,30]],1.65,wireMat);
+            [226,-31,34],[x,-25.4,30]],2,wireMat);
         }
       }
       const ring=rim(group,211,0,30.7,17.6,1.25,cold,true);
       const idle=node(group,211,0,31),off=node(group,211,0,31),on=node(group,211,0,31);
-      for(const x of [-6,0,6])bezel(idle,x,0,0,1.65,.7,cold);
-      const zero=rim(off,0,0,.47,7.8,1.62,paper,true);
+      // A dash denotes a reading still to take. A drawn oval means measured zero.
+      box(idle,0,0,.5,14,2.9,1.1,cold,.45);
+      const zero=rim(off,0,0,.47,9,2.1,paper,true);
       zero.scale.x=.73;
       bezel(on,0,0,.6,8.3,1.8,mint);
       bezel(on,0,0,1.7,5.5,.9,spark);
@@ -443,6 +451,11 @@
         if(g.visible)for(const o of halves)o.scale.x=span;
       };
     }
+    const voltBadge=decal([160,160],c=>{
+      c.fillStyle="#0b1c2a";c.fillRect(0,0,160,160);
+      c.fillStyle="#d8edff";c.textAlign="center";c.textBaseline="middle";
+      c.font="bold 135px system-ui,sans-serif";c.fillText("V",80,87);
+    });
     const scaleFace=decal([1456,118],(c,w,h)=>{
       c.fillStyle="#0b1c2a";c.fillRect(0,0,w,h);
       const x=p=>w*(.5+(p-.5)*178/191);
@@ -451,7 +464,9 @@
         const k=i%4?i%2?28:38:52;
         c.fillRect(x(i/16)-5,11,10,k);
       }
-      c.fillStyle="#466070";c.fillRect(x(0),77,x(1)-x(0),14);
+      c.fillStyle="#466070";
+      c.beginPath();c.moveTo(x(0),92);c.lineTo(x(1),66);c.lineTo(x(1),98);
+      c.lineTo(x(0),98);c.closePath();c.fill();
     });
     function brake(parent){
       const g=node(parent,0,0,38.3);
@@ -464,7 +479,10 @@
       box(g,0,0,3.3,196,17.8,1.4,black,.4);
       plate(g,0,0,4.04,191,16,scaleFace);
       for(const x of [-99.4,99.4])screw(g,x,0,3.4,1.8,.48);
-      const fill=box(g,-89,-3.38,4.24,1,2.07,.17,mint);
+      // Keep the unit off the scale, so the thumb cannot cover it at 0.80 V.
+      box(g,111.2,0,-.7,21.2,22.5,10.6,blued,1.85);
+      plate(g,111.2,0,4.69,18.6,18.6,voltBadge);
+      const fill=box(g,-89,-4.45,4.24,1,2.1,.17,railInk);
       const knob=node(g);
       box(knob,0,0,4.6,22.5,25.4,5.3,black,2);
       box(knob,0,0,6.9,20.9,24.8,6.3,brass,2.35);
@@ -495,30 +513,37 @@
         }
         rim(g,side*(GAP+3.4),0,0,25.4,1.55,steel);
         rim(g,side*(GAP+1.7),0,0,25.4,.9,black);
+        // Terminate each lead behind its working face, clear of the flight path.
+        const lead=side<0?red:blueWire;
+        rod(g,[side*(GAP+2.4),-19,16.5],[side*114.8,-20,23.4],1.45,lead);
+        rod(g,[side*111.8,-19.9,22.6],[side*116,-20,23.7],2.9,ceramic);
       }
       // Light enters through a quartz neck behind the photocathode.
-      shaft(g,-116,-GAP-7,11.9,clear,16.24,0,0,true);
-      const port=shaft(g,-114,-GAP-7.2,10.3,weak,13.7,0,0,true);
+      shaft(g,-116,-GAP-1.7,11.9,clear,16.24,0,0,true);
+      const port=shaft(g,-114,-GAP-1.8,10.3,weak,13.7,0,0,true);
       const rays=node(g);
-      for(const y of [-6.4,0,6.4])rod(rays,[-115,y,0],[-GAP-7,y*1.32,0],.48,tint);
-      rim(g,-GAP-10,0,0,15.2,.96,brass);
-      shaft(g,-GAP-7,-GAP-3,19.5,blued,25.3);
-      shaft(g,-GAP-3,-GAP-1.7,24.9,steel);
-      rim(g,-GAP,0,0,24.6,1,chrome);
+      for(const y of [-6.4,0,6.4])rod(rays,[-115,y,0],[-GAP-1.7,y*1.32,0],.79,tint);
+      rim(g,-GAP-10,0,0,14.6,.96,trim);
+      // Light reaches the back of a thin photocathode. Its emitting face
+      // stays exactly at -GAP even when the camera turns edge-on.
+      shaft(g,-GAP-4,-GAP-1.7,23.8,clear,24.6,0,0,true);
+      rim(g,-GAP-1.1,0,0,24.5,1.04,blued);
       const plateMat=finish(0xbac6d4,.72,.37);
       shaft(parent,-GAP-1.7,-GAP,23.9,plateMat);
       const accents={sodium:0xf7cd8e,magnesium:0xdde8f0,zinc:0x91b5ca,copper:0xde8458};
       const meshWire=flat(0x9fbed1,.52);
-      rim(g,GAP,0,0,24.8,1.34,chrome);
-      for(let i=-4;i<=4;i++){
-        const y=i*5.2,d=Math.sqrt(24.8*24.8-y*y);
-        rod(g,[GAP+.36,y,-d],[GAP+.36,y,d],.36,steel,6);
-        rod(g,[GAP+.95,-d,y],[GAP+.95,d,y],.31,steel,6);
+      rim(g,GAP+1.65,0,0,24.8,1.65,chrome);
+      // Five strands remain legible on a narrow phone. The nearest
+      // surface touches the collection plane, never the active gap.
+      for(let i=-2;i<=2;i++){
+        const y=i*8.4,d=Math.sqrt(24.8*24.8-y*y);
+        rod(g,[GAP+.73,y,-d],[GAP+.73,y,d],.73,steel,8);
+        rod(g,[GAP+2.13,-d,y],[GAP+2.13,d,y],.67,steel,8);
       }
       // Fine, suspended fiducials at tenths of the electrode separation.
       for(let j=1;j<10;j++){
         const x=axis(j/10);
-        rod(g,[x,-23,-16],[x,-(j%5?19:15),-16],.65,steel);
+        rod(g,[x,-23,-16],[x,-(j%5?18:14),-16],.84,cold);
       }
       const envelope=shaft(g,-115,115,34.35,clear,34.35,0,0,true);
       envelope.renderOrder=4;
@@ -549,6 +574,15 @@
       point.add(symbol);
       electronSigns.push(symbol);
       const shine=halo(point,0,0,1,40,0xffba4b,.71);
+      // Project onto the graduated rail in the tube's own cross-section.
+      // Both endpoints have the very same world x, even in an oblique view.
+      const cursor=node(g);
+      for(const t of [.28,.57,.86]){
+        const foot=u=>[0,-21*u,-16*u];
+        rod(cursor,foot(t),foot(t+.16),.69,paper,8);
+      }
+      rod(cursor,[0,-24,-16],[0,-18,-16],1.28,amber,10);
+      batch(T,cursor);
       const pin=node(g);
       rim(pin,0,-12,0,4.7,.96,iris,true);
       rod(pin,[0,-7.5,0],[0,-1.8,0],.56,iris);
@@ -558,6 +592,9 @@
         pin.visible=mark!=null;
         if(pin.visible)pin.position.x=axis(mark);
         point.visible=!!electron;
+        // Don't draw a wide tick over a sub-pixel gap at the collector.
+        cursor.visible=!!electron&&electron.x>.025&&electron.x<.975;
+        if(cursor.visible)cursor.position.x=axis(electron.x);
         track.visible=!!electron?.dir;
         if(!electron)return;
         const {x,dir}=electron;
@@ -587,9 +624,9 @@
         box(g,sign*(GAP+13),43,0,6,6,9,black,1);
       }
       shaft(g,-GAP-13,GAP+13,1.35,steel,1.35,43,0);
-      box(slider,0,43,0,20,13,14,black,2.1);
-      box(slider,0,43.2,2.7,18.4,12.6,13,violet,2.2);
-      for(const x of [-4.4,0,4.4])box(slider,x,43.5,9.3,1.4,6,.6,black,.24);
+      box(slider,0,43,0,24,15,14,black,2.1);
+      box(slider,0,43.2,2.7,22.4,13.6,13,violet,2.2);
+      for(const x of [-5.3,0,5.3])box(slider,x,43.5,9.3,2.3,8,.8,black,.24);
       const tip=mesh(slider,new T.ConeGeometry(5.2,6,4),iris,0,35,3);
       tip.rotation.z=PI;
       // A non-contact sight plane. At either end its centre coincides
@@ -598,7 +635,12 @@
         const y=sign*(7+j*6);
         rod(gate,[0,y,0],[0,y+sign*3.4,0],.72,iris,6);
       }
-      rim(gate,0,0,0,27.2,.68,gateLine);
+      // A continuous front rim and interrupted rear arc show the sensing
+      // plane without making it look like a solid plate blocking the tube.
+      const sight=a=>[0,27.2*Math.cos(a),27.2*Math.sin(a)];
+      for(let i=0;i<24;i++)rod(gate,sight(PI*i/24),sight(PI*(i+1)/24),1.04,gateLine,8);
+      for(let j=0;j<12;j++)rod(gate,sight(PI+PI*j/12),sight(PI+PI*(j+.52)/12),.78,iris,8);
+      batch(T,gate);batch(T,slider);
       return (probe,exposed)=>{
         g.visible=probe!=null;
         if(g.visible){slider.position.x=axis(probe);gate.visible=exposed;}
@@ -613,7 +655,9 @@
       const shield=shutters(sleeve),trace=node(open);
       const lit=illumination(root),read=meter(base,root),adjust=brake(root);
       const expose=contacts(interior,open),sample=flight(trace),probe=sensor(root);
-      const selection=rim(root,-224,0,27.55,16.7,1.95,mint,true);
+      const selection=node(root,-224,0,27.55);
+      rim(selection,0,0,0,17.6,1.5,ink,true);
+      rim(selection,0,0,.1,19.4,1.7,paper,true);
       for(const group of [base,interior])batch(T,group);
       let openedAt=null,known=false;
       function update(t,f,selected,control,animate){
@@ -915,17 +959,17 @@
       listen(b,"click",()=>select(name));
       return b;
     });
-    function accessibleRange(type,title,max,step){
+    function accessibleRange(type,title,min,max,step){
       const wrapper=make("label","tr-anchor",well);
       const input=make("input",null,wrapper);
-      input.type="range";input.min=0;input.max=max;input.step=step;
+      input.type="range";input.min=min;input.max=max;input.step=step;
       input.dataset.handle=type;
       input.setAttribute("aria-label",title);
       listen(input,"input",()=>commit(type,Number(input.value)));
       return {wrapper,input};
     }
-    const voltageKey=accessibleRange("voltage","反向電壓",.8,.01);
-    const probeKey=accessibleRange("probe","探頭位置",1,.001);
+    const voltageKey=accessibleRange("voltage","反向電壓",0,.8,.01);
+    const probeKey=accessibleRange("probe","探頭位置",.01,1,.001);
     listen(probeKey.input,"keydown",e=>{
       if(!probe||e.ctrlKey||e.altKey||e.metaKey)return;
       const sign={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
@@ -938,7 +982,7 @@
     });
     function commit(type,value){
       if(type==="voltage"&&brake)bindings.voltage(Math.round(limit(value,0,.8)*100)/100);
-      if(type==="probe"&&probe)bindings.probe(Math.round(limit(value,0,1)*1000)/1000);
+      if(type==="probe"&&probe)bindings.probe(Math.round(limit(value,.01,1)*1000)/1000);
     }
     function syncRange(range,value,text){
       if(!range)return;

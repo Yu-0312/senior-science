@@ -327,15 +327,21 @@ lab("closed-circuit-emf","找回縱軸截距",
     for(const y of [4,8])W(44,156-12*y,y,dim,13);
     for(const n of [0,1,2])W(80+160*n,174,n,dim,16);
     if(k){const end=overlay?2:Math.max(j,k),slope=(v(k)-b)/k,last=Math.min(end,slope>0?(12-b)/slope:slope<0?-b/slope:end);L(80,156-b*12,80+160*last,156-12*(b+slope*last),gold,2);}
-    // The newest sample is the pivot. Show the vertical residual at the
-    // earlier current, and distinguish two copies of one reading.
+    // Before fitting, compare the two actual samples. The challenge
+    // pivots on the latest sample, so its residual is at the earlier one.
+    const comparison=u.final?"擬合 − 實測":"V₂ − V₁";
     let diff=null;
     if(j&&k&&j!==k){
-      const [x,y]=p(j),pred=b+(v(k)-b)*j/k;
-      diff=pred-v(j);
-      const z=clamp(156-12*pred,24,155);
-      L(x,y,x,z,violet,3,true);L(x-7,z,x+7,z,violet,2.5);
-      W(272,20,"ΔV = "+f(diff,3)+" V",violet,17);
+      const [x,y]=p(j),[x2,y2]=p(k);
+      if(u.final){
+        const pred=b+(v(k)-b)*j/k,z=clamp(156-12*pred,24,155);
+        diff=pred-v(j);
+        L(x,y,x,z,violet,3,true);L(x-7,z,x+7,z,violet,2.5);
+      }else{
+        diff=v(k)-v(j);
+        L(x,y,x2,y,violet,1.8,true);L(x2,y,x2,y2,violet,3);
+      }
+      W(272,20,comparison+" = "+f(diff,3)+" V",violet,17);
     }
     // Intersect the load ray V = IR with the current fit, even while the
     // estimated battery parameters are still wrong. Do not draw a negative
@@ -379,11 +385,11 @@ lab("closed-circuit-emf","找回縱軸截距",
       u.legacy("save","記下電壓",save,"btn");
     }
     if(overlay)return [Math.abs(j-k)>=1&&b===8&&working===1.6,
-      "I "+i+" A · V "+f(v(i),3)+" V · ε ? "+b+" V · ΔV "+(diff==null?"—":f(diff,3)+" V")+" · R "+resistance+" Ω · Iᵣ "+(working?f(working,3)+" A":"—"),
+      "I "+i+" A · V "+f(v(i),3)+" V · ε ? "+b+" V · "+comparison+" "+(diff==null?"—":f(diff,3)+" V")+" · R "+resistance+" Ω · Iᵣ "+(working?f(working,3)+" A":"—"),
       Math.abs(j-k)<1?"用一大一小兩個負載，記下相距夠遠的讀數。":
       b!==8?"右側只改試載電阻。先把左側截距調到兩個實測點都貼在線上。":
       "藍線越陡，代表相同電流需要越高電壓。交點會往左還是往右？"];
-    return [j>0&&Math.abs(j-k)>=1&&b===8,"I = "+i+" A   ·   V = "+f(v(i),3)+" V   ·   ε ? "+b+" V"+(diff==null?"":"   ·   ΔV = "+f(diff,3)+" V"),!j||Math.abs(j-k)<1?"用一大一小兩個負載，記下相距夠遠的讀數。":"轉動直線時最後一點固定。紫線是預測值減去較早的讀數。兩點相隔太近，差值會被放大還是縮小？"];
+    return [j>0&&Math.abs(j-k)>=1&&b===8,"I = "+i+" A   ·   V = "+f(v(i),3)+" V   ·   ε ? "+b+" V"+(diff==null?"":"   ·   "+comparison+" = "+f(diff,3)+" V"),!j||Math.abs(j-k)<1?"用一大一小兩個負載，記下相距夠遠的讀數。":"轉動直線時最後一點固定。紫線是預測值減去較早的讀數。兩點相隔太近，差值會被放大還是縮小？"];
   });
 
 lab("resistors","看分流，重建密封電路",
@@ -6957,7 +6963,7 @@ kit.studio.inquire("iv-measurement",
 
 kit.studio.inquire("closed-circuit-emf",
   ["先不調截距。依電流由小到大，取兩個相隔 0.5 A 的點，觀察端電壓改變多少。",
-   "移動藍圈只能預覽，實心點才會保留下來。",
+   "移動藍圈只能預覽。按取樣鍵留下實心點，V₁ 是較早的一筆，V₂ 是最新的一筆。",
    [["sample"],["load",320,196],["sample"]], ([i,b,j,k])=>b===4&&j>0&&k-j===.5,s=>s]);
 
 kit.studio.inquire("resistors",
@@ -7178,7 +7184,7 @@ kit.studio.inquire("rail-rods",
    [["gear",276,195],["calibrate",166,126]], ([d,k])=>k===3&&Math.abs(d-2)<.11,([,k,t])=>[0,k,t]]);
 
 kit.studio.inquire("coil-torque",
-  ["以最大電流轉動法線，找出磁力矩為零的位置，按扭簧中央放手。此時彈簧力矩也是零嗎？",
+  ["以最大電流轉動法線，找出磁力矩為零的位置，按下釋放鍵。此時彈簧力矩也是零嗎？",
    "磁場與法線平行時，線圈不再受到使它轉動的磁力矩。",
    [["amps",440,54],["turn",259,146],["rest"]], ([a,i,m])=>m&&a===90&&i===4,s=>s.length===3?s:[s[0],s[1],0,s[3]]]);
 

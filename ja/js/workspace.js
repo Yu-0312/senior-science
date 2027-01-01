@@ -28,12 +28,16 @@
     if(parent)parent.append(n);
     return n;
   }
-  function picture(parent,id,root=""){
+  function picture(parent,id,root="",preview){
     if(!catalog.has(id))return;
     const img=el("img","workspace-art",parent);
-    img.alt="";img.loading="lazy";img.decoding="async";img.width=640;img.height=320;
+    img.alt="";img.decoding="async";img.width=640;img.height=320;
     img.addEventListener("error",()=>img.remove(),{once:true});
-    img.src=window.PhysicsLabSite.artwork(id,root);
+    const src=window.PhysicsLabSite.artwork(id,root);
+    // The observer already schedules this image. A second lazy gate
+    // can keep it blank as the student scrolls into view on WebKit.
+    if(typeof preview==="function")preview(img,src);
+    else {img.loading="lazy";img.src=src;}
     return img;
   }
   // The challenge names and photos are optional. Register a working link
@@ -58,7 +62,7 @@
     if(i<0)return;
     const image=el("span","board-invite-image",null);
     const img=el("img","",image);
-    img.width=1600;img.height=640;img.alt="";img.loading="lazy";img.decoding="async";
+    img.width=1600;img.height=640;img.alt="";img.decoding="async";
     img.style.left=-(i%5)*100+"%";img.style.top=-Math.floor(i%20/5)*100+"%";
     img.onerror=()=>image.remove();
     img.src=root+(document.documentElement.lang==="ja"?"../":"")+
@@ -144,7 +148,7 @@
     if(opts.label)a.textContent=opts.label;
     const summary=opts.application?opts.application:opts.board?(opts.demo?"授業用の図":"図で解く"):opts.field?(opts.demo?"授業の要点":"応用実験"):opts.parts?"装置ガイド":window.PhysicsLabVolumes.get(id)||catalog.get(id);
     a.title=summary;
-    if(opts.preview)picture(a,id,opts.root);
+    if(opts.preview)picture(a,id,opts.root,opts.preview);
     // Local archives open a sibling file directly. Some browsers give each
     // file an opaque origin and cannot keep two windows in sync.
     if(location.protocol==="file:"||!window.HTMLDialogElement?.prototype.showModal)return a;

@@ -2,7 +2,11 @@
    The low and high rows refer to displayed y, not the original list. */
 (function(kit) {
   "use strict";
-  const {axis,choice,line,rail,pad}=kit.inquiry;
+  const {axis,choice,line}=kit.inquiry;
+  // Match the largest touch hit radius of the 480-unit diagram. Releasing
+  // a carried part far beyond the apparatus leaves the old setting intact.
+  const rail=(index,points,color,reach=34)=>({...kit.inquiry.rail(index,points,color),reach});
+  const pad=(i,j,points,color,reach=34)=>({...kit.inquiry.pad(i,j,points,color),reach});
   const {L,C,R,P,W,A,S,mint,gold,blue,red,violet,dim,steel,ink,bg}=kit.art.tools;
   const {abs,min,max,hypot,sqrt,sin,cos,PI}=Math;
   const seq=(last,f)=>Array.from({length:last+1},(_,i)=>f(i));

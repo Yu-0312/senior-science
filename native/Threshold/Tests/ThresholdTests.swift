@@ -5,6 +5,19 @@ import PDFKit
 @testable import Threshold
 
 final class ThresholdTests: XCTestCase {
+    func testMeterFaceStaysInsideTheBenchAtAllCameraExtremes() {
+        let sizes=[CGSize(width:310,height:96),CGSize(width:640,height:106),CGSize(width:758,height:190)]
+        for size in sizes {
+            for yaw in -42...42 {
+                for elevation in -15...24 {
+                    let view=BenchProjection(size,BenchCamera(yaw:Double(yaw),elevation:Double(elevation)))
+                    let p=view.meterCenter
+                    let margin=min(p.x,size.width-p.x,p.y,size.height-p.y)/view.scale
+                    XCTAssertGreaterThanOrEqual(margin,BenchProjection.meterRadius+8)
+                }
+            }
+        }
+    }
     func testNextActionFollowsSelectedVoltage() throws {
         for source in DarkMeter.Channel.allCases {
             var lab=DarkMeter(emitter:source)
@@ -3822,5 +3835,273 @@ extension ThresholdTests {
                 XCTAssertTrue(log.contains("Stopping potential"))
             }
         }
+    }
+}
+
+extension ThresholdTests {
+    func testSketchCanNeverSeeThroughTheSleeves() throws {
+        for mark in 0...100 {
+            XCTAssertEqual(TurnSketch.location(CGFloat(mark)*4,width:400),mark)
+            for tick in 0...80 {
+                let expected = Double(mark)/100 > Double(tick)/80
+                XCTAssertEqual(TurnSketch.signal(at:mark,brake:tick),expected)
+            }
+        }
+        XCTAssertNil(TurnSketch.move(nil,by:-1))
+        XCTAssertNil(TurnSketch.move(nil,by:0))
+        XCTAssertEqual(TurnSketch.move(nil,by:1),1)
+        XCTAssertEqual(TurnSketch.move(1,by:-1),0)
+        XCTAssertEqual(TurnSketch.move(0,by:-1),0)
+        XCTAssertEqual(TurnSketch.move(100,by:1),100)
+        XCTAssertEqual(TurnSketch.location(4,width:0),0)
+        XCTAssertEqual(TurnSketch.location(.nan,width:440),0)
+        XCTAssertEqual(TurnSketch.location(-45,width:100),0)
+        XCTAssertEqual(TurnSketch.location(140,width:100),100)
+        let a = DarkMeter(emitter:.a)
+        let b = DarkMeter(emitter:.b)
+        for c in DarkMeter.Channel.allCases {
+            let evidence = TurnSketch.Evidence(a.shots,c)
+            XCTAssertEqual(evidence,TurnSketch.Evidence(b.shots,c))
+            XCTAssertNil(evidence.lower)
+            XCTAssertNil(evidence.seen(at:0))
+            XCTAssertEqual(evidence.seen(at:80),false)
+            XCTAssertNil(evidence.conflict(100))
+            XCTAssertEqual(evidence.upper,100)
+        }
+        for channel in DarkMeter.Channel.allCases {
+            let other: DarkMeter.Channel = channel == .a ? .b : .a
+            var lab = DarkMeter(emitter:channel)
+            XCTAssertTrue(lab.canSketch)
+            XCTAssertFalse(lab.recordSketch(-1,0))
+            XCTAssertFalse(lab.recordSketch(20,101))
+            XCTAssertNil(lab.sketch)
+            XCTAssertTrue(lab.recordSketch(0,0))
+            XCTAssertFalse(lab.recordSketch(0,0))
+            XCTAssertTrue(lab.recordSketch(50,50))
+            XCTAssertEqual(lab.shots.count,1)
+            XCTAssertNil(lab.source)
+            XCTAssertEqual(lab.shots,a.shots)
+            XCTAssertFalse(lab.reportAvailable)
+            lab.setLamp(.ultraviolet)
+            lab.setVoltage(15)
+            XCTAssertTrue(lab.pulse())
+            XCTAssertFalse(lab.canSketch)
+            XCTAssertFalse(lab.recordSketch(41,72))
+            XCTAssertEqual(TurnSketch.Evidence(a.shots,channel),TurnSketch.Evidence(lab.shots,channel))
+            lab.setLamp(.bright)
+            lab.setVoltage(39)
+            XCTAssertTrue(lab.pulse())
+            let afterBright = TurnSketch.Evidence(lab.shots,channel)
+            XCTAssertEqual(afterBright,TurnSketch.Evidence(a.shots,channel))
+            XCTAssertNil(afterBright.seen(at:39))
+            XCTAssertNil(afterBright.lower)
+            lab.setLamp(.blue)
+            lab.setVoltage(39)
+            XCTAssertTrue(lab.pulse())
+            lab.setVoltage(40)
+            XCTAssertTrue(lab.pulse())
+            let reach = TurnSketch.Evidence(lab.shots,channel)
+            XCTAssertEqual(reach.range,"48.75% < x ≤ 50%")
+            XCTAssertEqual(reach.lower,48.75)
+            XCTAssertEqual(reach.upper,50)
+            XCTAssertEqual(reach.conflict(48),4)
+            XCTAssertNil(reach.conflict(49))
+            XCTAssertNil(reach.conflict(50))
+            XCTAssertEqual(reach.conflict(51),5)
+            XCTAssertEqual(reach.seen(at:39),true)
+            XCTAssertEqual(TurnSketch.Evidence(lab.shots,other).conflict(50),4)
+            lab.setVoltage(0)
+            XCTAssertTrue(lab.pulse())
+            let plate = TurnSketch.Evidence(lab.shots,other)
+            XCTAssertNil(plate.lower)
+            XCTAssertEqual(plate.upper,0)
+            XCTAssertEqual(plate.range,TurnSketch.distance(0))
+            XCTAssertNil(plate.conflict(0))
+            lab.diagnose(channel)
+            XCTAssertTrue(lab.opened)
+            XCTAssertFalse(lab.recordSketch(0,0))
+            XCTAssertEqual(lab.sketch,TurnSketch(50,50))
+        }
+    }
+
+    func testPlanUsesOnlyRecordedReadingsAcrossEveryDialPosition() throws {
+        typealias Plan = TurnSketch.Plan
+        for emitter in DarkMeter.Channel.allCases {
+            var lab = DarkMeter(emitter:emitter)
+            let initial=lab
+            lab.setLamp(.ultraviolet)
+            lab.setVoltage(19)
+            XCTAssertTrue(lab.pulse())
+            lab.setLamp(.bright)
+            lab.setVoltage(39)
+            XCTAssertTrue(lab.pulse())
+            let bright=lab
+            lab.setLamp(.blue)
+            lab.setVoltage(0)
+            XCTAssertTrue(lab.pulse())
+            let zero=lab
+            lab = bright
+            lab.setLamp(.blue)
+            lab.setVoltage(40)
+            XCTAssertTrue(lab.pulse())
+            let upper=lab
+            lab.setVoltage(39)
+            XCTAssertTrue(lab.pulse())
+            let window=lab
+            lab.setVoltage(0)
+            XCTAssertTrue(lab.pulse())
+            for trial in [initial,bright,zero,upper,window,lab] {
+                let left=TurnSketch.Evidence(trial.shots,.a)
+                let right=TurnSketch.Evidence(trial.shots,.b)
+                XCTAssertNil(Plan(left,right,a:-1,b:1,brake:0))
+                XCTAssertNil(Plan(left,right,a:1,b:101,brake:0))
+                XCTAssertNil(Plan(left,right,a:0,b:nil,brake:81))
+                XCTAssertNil(Plan(left,right,a:nil,b:nil,brake:80,held:-1))
+                func positions(_ channel: DarkMeter.Channel) -> [Int] {
+                    (0...100).filter { mark in
+                        trial.shots.allSatisfy { pulse in
+                            pulse.setting.lamp != .blue ||
+                            pulse.hit(channel) == (Double(mark)/100 > Double(pulse.setting.ticks)/80)
+                        }
+                    }
+                }
+                let a=positions(.a), b=positions(.b)
+                // Independent oracle. Enumerate every drawing in the four
+                // possible outcome groups for each position of the dial.
+                var scores:[Int]=[], useful:[Bool]=[]
+                for tick in 0...80 {
+                    var bins=[0,0,0,0]
+                    for x in a {
+                        for y in b {
+                            let i = Double(x)/100 > Double(tick)/80 ? 1 : 0
+                            let j = Double(y)/100 > Double(tick)/80 ? 2 : 0
+                            bins[i+j] += 1
+                        }
+                    }
+                    scores.append(bins.reduce(0) { $0 + $1 * $1 })
+                    useful.append(bins.filter { $0 > 0 }.count > 1)
+                }
+                let best=try XCTUnwrap(scores.min())
+                for tick in 0...80 {
+                    let hold=(tick+33)%81
+                    let result=try XCTUnwrap(Plan(left,right,a:81,b:nil,brake:tick,held:hold))
+                    XCTAssertEqual(result.a.on,a.filter { Double($0)/100 > Double(tick)/80 }.count)
+                    XCTAssertEqual(result.b.on,b.filter { Double($0)/100 > Double(tick)/80 }.count)
+                    XCTAssertEqual(result.a.on+result.a.off,a.count)
+                    XCTAssertEqual(result.b.on+result.b.off,b.count)
+                    XCTAssertEqual(result.comparison,(scores[hold]-scores[tick]).signum())
+                    XCTAssertEqual(result.useful,useful[tick])
+                    XCTAssertEqual(result.resolved,!useful.contains(true))
+                    XCTAssertEqual(result.optimal,!result.resolved && best==scores[tick])
+                    XCTAssertEqual(result.measured,trial.shots.contains { $0.setting.lamp == .blue && $0.setting.ticks == tick })
+                    if result.measured { XCTAssertFalse(result.useful) }
+                    if result.optimal || result.resolved { XCTAssertEqual(result.direction,0) }
+                    else if result.direction > 0 { XCTAssertTrue(scores.suffix(from:tick+1).contains(best)) }
+                    else { XCTAssertEqual(result.direction,-1); XCTAssertTrue(scores.prefix(tick).contains(best)) }
+                }
+            }
+            let src=TurnSketch.Evidence(lab.shots,emitter)
+            let same=try XCTUnwrap(Plan(src,src,a:49,b:50,brake:40))
+            XCTAssertEqual(same.a.on+same.a.off,2)
+            XCTAssertTrue(same.resolved)
+            XCTAssertNil(same.comparison)
+        }
+    }
+
+    func testPositionRulerKeepsTheMeasuredIntervalAtAll81Stops() throws {
+        for left in 0...80 {
+            for right in left...80 {
+                let low=Double(left)*1.25,high=Double(right)*1.25
+                let ruler=TurnSketch.Evidence.Ruler(lower:low,upper:high)
+                XCTAssertGreaterThanOrEqual(ruler.start,0)
+                XCTAssertLessThanOrEqual(ruler.end,100)
+                XCTAssertGreaterThanOrEqual(ruler.fraction(low),0)
+                XCTAssertLessThanOrEqual(ruler.fraction(high),1)
+                XCTAssertEqual((ruler.fraction(high)-ruler.fraction(low))*Double(ruler.span),high-low,accuracy:1e-9)
+            }
+        }
+        let first = TurnSketch.Evidence([], .a)
+        XCTAssertNil(first.leftTest)
+        XCTAssertNil(first.rightTest)
+        XCTAssertEqual(first.ruler.magnification,1)
+        for emitter in [DarkMeter.Channel.a,.b] {
+            var lab=DarkMeter(emitter:emitter)
+            lab.setVoltage(0)
+            XCTAssertTrue(lab.pulse())
+            lab.diagnose(emitter)
+            lab.inspect(at:28)
+            _ = lab.swapPass()
+            XCTAssertTrue(lab.identifyChange(.direction))
+            XCTAssertTrue(lab.extendStudy())
+            for n in [40,39] {
+                lab.prepareMeasurement(n)
+                XCTAssertTrue(lab.pulse())
+            }
+            let result=TurnSketch.Evidence(lab.shots,emitter)
+            let silent=TurnSketch.Evidence(lab.shots,emitter == .a ? .b : .a)
+            XCTAssertEqual(result.leftTest?.brake,39)
+            XCTAssertEqual(result.rightTest?.brake,40)
+            XCTAssertEqual(result.ruler.magnification,10)
+            XCTAssertEqual(result.lower,48.75)
+            XCTAssertEqual(result.upper,50)
+            XCTAssertNil(silent.leftTest)
+            XCTAssertEqual(silent.rightTest?.brake,0)
+            XCTAssertEqual(silent.upper,0)
+        }
+    }
+
+    @MainActor
+    func testSketchAndObservationScreens() throws {
+        var lab = DarkMeter(emitter:.b)
+        func record(_ suffix:String, planning:Bool=false) throws {
+            let sheet = SketchSheet(lab:.constant(lab),planning:planning)
+            let size = NSHostingView(rootView:sheet).fittingSize
+            XCTAssertLessThanOrEqual(size.height,590)
+            XCTAssertLessThanOrEqual(size.width,600)
+            // The borderless test window uses whole points. SwiftUI's
+            // intrinsic height can land between points on a Retina screen.
+            let window=CGSize(width:ceil(size.width),height:ceil(size.height))
+            print("Sketch dimensions",suffix,size,window)
+            try capture(sheet.frame(width:window.width,height:window.height),size:window,name:"Sketch-"+suffix)
+        }
+        try record("Start")
+        try record("Compare",planning:true)
+        XCTAssertTrue(lab.recordSketch(70,50))
+        try record("Plan")
+        let compact = CGSize(width:900,height:610)
+        let view = LabView(mode:.dark,detector:lab).frame(width:compact.width,height:compact.height).preferredColorScheme(.dark)
+        try capture(view,size:compact,name:"Sketch-Opening")
+        lab.setVoltage(0)
+        XCTAssertTrue(lab.pulse())
+        try record("Test")
+        lab.diagnose(.b)
+        lab.inspect(at:28)
+        _ = lab.swapPass()
+        XCTAssertTrue(lab.identifyChange(.direction))
+        XCTAssertTrue(lab.extendStudy())
+        for n in [40,39] {
+            lab.prepareMeasurement(n)
+            XCTAssertTrue(lab.pulse())
+        }
+        try record("Bounds")
+        for channel in [DarkMeter.Channel.a,.b] {
+            let evidence=TurnSketch.Evidence(lab.shots,channel)
+            let detail=PositionDetail(channel:channel,evidence:evidence,guess:lab.sketch?[channel])
+            let size=NSHostingView(rootView:detail).fittingSize
+            XCTAssertLessThanOrEqual(size.width,370)
+            XCTAssertLessThanOrEqual(size.height,380)
+            let window=CGSize(width:ceil(size.width),height:ceil(size.height))
+            try capture(detail.frame(width:window.width,height:window.height),size:window,name:"Ruler-"+channel.rawValue)
+        }
+        try record("Resolution",planning:true)
+        XCTAssertEqual(lab.sketch,TurnSketch(70,50))
+        XCTAssertTrue(lab.report.contains("Ruled out by pulse 2"))
+        XCTAssertTrue(lab.report.contains("Fits so far"))
+        let pdf = try printReport(lab,"Sketch-Proof")
+        let text = try XCTUnwrap(pdf.string)
+        XCTAssertTrue(text.contains("Before pulse 2"))
+        XCTAssertTrue(text.contains("Ruled out by pulse 2"))
+        XCTAssertTrue(text.contains("Fits so far"))
+        try captureReport(lab,"Sketch-Evidence")
     }
 }

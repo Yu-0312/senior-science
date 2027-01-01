@@ -116,8 +116,34 @@ window.PhysicsLabStage = function ({ $, el }) {
     const on = root.classList.contains("stage-chart-big");
     btn.hidden = !has;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
-    const label = btn.querySelector("span");
-    if (label) label.textContent = on ? "実験に戻る" : "グラフを拡大";
+    const label = btn.querySelector("span"), short = btn.querySelector("small");
+    const action = on ? "実験に戻る" : "グラフを拡大";
+    if (label) label.textContent = action;
+    if (short) short.textContent = on ? "閉じる" : "グラフ";
+    if (!btn.dataset.chartTip) btn.dataset.chartTip = btn.title;
+    btn.title = on ? "実験の画面に戻る（G）" : btn.dataset.chartTip;
+    btn.setAttribute("aria-label", on && short ? short.textContent + " · " + action : action);
+    btn.setAttribute("aria-keyshortcuts", "G");
+    if (on) btn.setAttribute("aria-controls", "stage-chart-panel");
+    else btn.removeAttribute("aria-controls");
+  }
+
+  // 等圖表重新量過寬高再決定捲動。開啟時報讀「放大的結果圖」，
+  // 返回時保留原控制點；從固定工具列進來則把器材帶回視野。
+  function focusChartView(stage, overlay, opening) {
+    requestAnimationFrame(() => {
+      if (!stage.isConnected || !document.body.classList.contains("stage-only") ||
+          opening !== overlay.isConnected || !opening && stage.querySelector(".stage-chart-overlay")) return;
+      const button = $("#stage-chart"), prior = overlay._returnTo;
+      const target = opening ? overlay : prior?.isConnected && prior.getClientRects().length ? prior : button;
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      const view = target === button ? stage.querySelector(".sim-canvas-wrap") || stage : target;
+      const rect = view.getBoundingClientRect(), bar = $(".stage-bar")?.getBoundingClientRect().bottom || 0;
+      if (rect.top < bar || rect.bottom > window.innerHeight) {
+        view.scrollIntoView({ block: view === prior ? "center" : "start", inline: "nearest", behavior: "instant" });
+      }
+    });
   }
   function toggleStageChart(force) {
     const root = $("#sim-root");
@@ -125,23 +151,22 @@ window.PhysicsLabStage = function ({ $, el }) {
     const stage = root.querySelector(":scope > .sim-stage");
     const charts = root.querySelector(".sim-charts");
     const was = root.classList.contains("stage-chart-big");
-    /*
-     * 只有教師版才需要量欄數。getComputedStyle(...).gridTemplateColumns 會強制整頁排版，
-     * 以前每次換頁（showView → 關掉放大圖）都量一次，開實驗時白白多一次同步排版。
-     */
-    const want = !!(force == null ? !was : force) && !!stage && !!charts && document.body.classList.contains("stage-only");
-    const on = want && getComputedStyle(root).gridTemplateColumns.split(" ").length >= 2;
+    const on = !!(force == null ? !was : force) && !!stage && !!charts && document.body.classList.contains("stage-only");
     let ov = stage && stage.querySelector(":scope > .stage-chart-overlay");
     if (on) {
       if (!ov) {
         ov = el("div", "stage-chart-overlay", stage);
+        ov.id = "stage-chart-panel"; ov.tabIndex = -1;
         ov.setAttribute("role", "region"); ov.setAttribute("aria-label", "拡大した結果のグラフ");
+        const active = document.activeElement;
+        ov._returnTo = root.contains(active) ? active : $("#stage-chart");
         const back = el("button", "stage-chart-back", ov); back.type = "button"; back.textContent = "実験の画面に戻る（G）";
         back.addEventListener("click", () => toggleStageChart(false));
       }
       ov.appendChild(charts);
       root.classList.add("stage-chart-big");
       scheduleStageFit();     // 右欄少了圖表分頁，重新分組；fitStage 最後會量放大後的圖表
+      if (!was) focusChartView(stage, ov, true);
     } else if (was || ov) {
       root.classList.remove("stage-chart-big");
       if (charts) {
@@ -151,6 +176,7 @@ window.PhysicsLabStage = function ({ $, el }) {
       }
       if (ov) ov.remove();
       scheduleStageFit();
+      if (ov && document.body.classList.contains("stage-only")) focusChartView(stage, ov, false);
     }
     updateStageChartBtn();
   }
@@ -176,7 +202,12 @@ window.PhysicsLabStage = function ({ $, el }) {
   function refitCanvas(canvas) {
     const cv = canvas && canvas._labCv;
     if (!cv || typeof cv.refit !== "function" || !canvas.parentNode.getBoundingClientRect().width) return;
-    try { cv.refit(); } catch (e) {
+    try {
+      // 分頁裡的圖表可能剛解除隱藏。先同步可見性，才不會在畫布
+      // 重設後仍跳過繪圖，暫停時也沒有下一幀能補畫。
+      if (cv.ctx?._hidden) cv.sync?.();
+      cv.refit();
+    } catch (e) {
       console.warn("Stage canvas resize", canvas.closest?.("[data-sim-id]")?.dataset.simId, e);
     }
   }
@@ -187,7 +218,9 @@ window.PhysicsLabStage = function ({ $, el }) {
     const side = root && root.querySelector(":scope > .stage-side");
     if (!side) return;
     // 直式／窄螢幕上下排列、可捲動
-    const stacked = getComputedStyle(root).gridTemplateColumns.split(" ").length < 2;
+    const style = getComputedStyle(root);
+    const stacked = style.gridTemplateColumns.split(" ").length < 2;
+    const flow = stacked || style.overflowY === "auto";
     stageFitBusy = true;
     try {
       const dock = root.querySelector(":scope > .stage-dock");
@@ -208,10 +241,23 @@ window.PhysicsLabStage = function ({ $, el }) {
         refitCanvas(c);
       });
 
+      if (flow) {
+        // 螢幕轉向後不沿用投影時的高度上限。捲動區的高度由內容
+        // 決定，再反過來量高度壓縮畫布，每次切換都會縮小一點。
+        const main = root.querySelector(".sim-visual-panel .sim-canvas-wrap > canvas.sim-canvas");
+        const wrap = main?.parentNode;
+        if (wrap?._stageMaxH) {
+          wrap._stageMaxH = wrap._stageMinH = 0;
+          refitCanvas(main);
+        }
+        root.querySelectorAll(".stage-chart-overlay .sim-chart").forEach(w => {
+          w._stageMaxH = w._stageMinH = 0;
+          refitCanvas(chartCanvas(w));
+        });
+      }
       if (stacked) {
         root._teacherMoments?.fitPrevious();
-        // 直式／窄螢幕上下排列時沒有「主畫面」可放大，收回右欄
-        if (root.classList.contains("stage-chart-big")) toggleStageChart(false);
+        // 單欄版沿用同一組圖表，依正常文件高度排列，轉向時也保留目前檢視。
         side.classList.remove("is-compact", "is-dense", "is-wide", "is-tight", "is-overflowing", "has-tabs");
         root.classList.remove("stage-wide");
         side._stageGroups = [present];
@@ -346,9 +392,9 @@ window.PhysicsLabStage = function ({ $, el }) {
         panes.forEach(p => { p.hidden = !p._stageHasContent || !g.includes(p.dataset.pane); });
         setChartCap(cap || 0, chosen.plan.min || 0);
       }
-      fitMain();
+      if (!flow) fitMain();
       selectStageTab(stageTab, false);
-      fitBigCharts();
+      if (!flow) fitBigCharts();
     } finally {
       requestAnimationFrame(() => {
         stageFitBusy = false;

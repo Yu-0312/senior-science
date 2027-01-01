@@ -2,7 +2,10 @@
    Only the verified observation and the new conditions enter these models. */
 (function(kit) {
   "use strict";
-  const {axis,choice,line,rail,handle}=kit.inquiry;
+  const {axis,choice,line,handle}=kit.inquiry;
+  // Match the largest touch hit radius of the 480-unit diagram. Releasing
+  // a carried part far beyond the apparatus leaves the old setting intact.
+  const rail=(index,points,color,reach=34)=>({...kit.inquiry.rail(index,points,color),reach});
   const {L,C,R,P,W,A,S,mint,gold,blue,red,violet,dim,steel,ink,bg}=kit.art.tools;
   const {abs,min,max,hypot,sqrt,round,sin,cos,PI}=Math;
   const seq=(last,f)=>Array.from({length:last+1},(_,i)=>f(i));
@@ -16,6 +19,14 @@
   const scale=(name,last,start,value,unit)=>axis(name,last,start,i=>n(value(i),4)+" "+unit);
   // Bounds include both end marks. Keep decision precision explicit in each instrument.
   const within=(x,e)=>abs(x)<=e+1e-9;
+  // Add a digit only if rounding would put the reading on the wrong
+  // side of a limit. This does not change the physical calculation.
+  function reading(value,goal,limit,d=2){
+    const ok=within(value-goal,limit);
+    let shown=n(value,d);
+    while(d<8&&within(shown-goal,limit)!==ok)shown=n(value,++d);
+    return shown;
+  }
   const result=(ok,note)=>({ok,note});
   // One valid classroom configuration. All other settings are judged on physics,
   // never against this witness. The largest instrument has only a few thousand stops.
@@ -60,9 +71,9 @@
     const shift=([i,j],t)=>u(i)*t+.5*f(j)*t*t;
     const miss=(a,k)=>shift(a,T[k])-targets[k];
     const valid=a=>within(miss(a,0),.08)&&within(miss(a,1),.15);
-    const base=line(40,47,209,47,39),fan=arc(32,406,123,51,225,-45);
+    const base=line(40,47,209,47,39),fan=line(32,434,196,434,52);
     return {
-      ask:text("俯視，上為正。兩種仰角都從橫向 0 m 以相對臺車 14 m/s 發射。拖臺車定橫移速度，轉風機給恆定側推。低拋靶 @0±0.08 m，高拋靶 @1±0.15 m。",...targets),
+      ask:text("俯視，上為正。兩種仰角都從橫向 0 m 以相對臺車 14 m/s 發射。拖臺車定橫移速度。沿右側風道移擋片，選恆定側推的方向與大小。低拋靶 @0±0.08 m，高拋靶 @1±0.15 m。",...targets),
       hint:text("射程 @0 m 除以前進分速，就知道側推多久。橫移速度造成的偏移與時間成正比，側推那一份呢？",Rx),
       axes,example:example(axes,valid),grips:()=>[rail(0,base),rail(1,fan,gold)],
       draw(a,t){
@@ -86,17 +97,26 @@
           C(...pos(min(1,t*T[1]/T[k])),4,color,bg,1);
         }
         W(407,23,"側推",gold,17);W(406,221,n(f(j),1)+" m/s²",gold,16);
-        C(406,123,29,steel,dim);
-        for(let k=0;k<4;k++){
-          const z=PI*(k/2-t*f(j)*2);
-          L(406,123,406+20*cos(z),123+20*sin(z),blue,9);
+        // Opposing streams are mutually exclusive. At the centre the
+        // gate is shut, and reversing the offset reverses the side force.
+        const bore=fan[j][1];
+        R(414,43,38,162,bg,dim,5);ticks(fan,4,10);
+        L(407,124,459,124,dim,2);
+        L(434,124,434,bore,gold,4);
+        L(414,bore,453,bore,gold,7);
+        for(const dir of [-1,1]){
+          const y=124+dir*56,on=f(j)*dir<0;
+          P([[354,y],[365,y+dir*14],[385,y+dir*14],[396,y]],dim,1.5,on?blue:steel,true);
+          if(on){
+            A(375,124,375,124+dir*(11+abs(f(j))*24),gold,3);
+            for(let k=0;k<4;k++)C(359+32*(k%2),124+dir*(9+41*((t+k/4)%1)),2.5,blue);
+          }
         }
-        dial(fan,j,406,123,gold,4);
       },
-      live:a=>text("橫向落點　低拋 @0 m，高拋 @1 m。",...T.map(r=>n(shift(a,r),3))),
+      live:a=>text("橫向落點　低拋 @0 m，高拋 @1 m。",...T.map((r,k)=>reading(shift(a,r),targets[k],k?.15:.08,3))),
       judge(a){
         const ok=valid(a);
-        return result(ok,text("滯空約 @0 和 @1 s。低拋偏差 @2 m，高拋偏差 @3 m。",...T.map(r=>n(r,3)),n(miss(a,0),3),n(miss(a,1),3))+
+        return result(ok,text("滯空約 @0 和 @1 s。低拋偏差 @2 m，高拋偏差 @3 m。",...T.map(r=>n(r,3)),reading(miss(a,0),0,.08,3),reading(miss(a,1),0,.15,3))+
           (ok?"同射程卻不同時落地，側推在高拋時更明顯。":"臺車速度會帶進兩球。要改變兩球的分離程度，試著調側推再修正臺車。"));
       }
     };
@@ -111,13 +131,14 @@
       return [d,period(j)-echo-d];
     };
     const valid=a=>period(a[1])<=ceiling&&min(...gap(a))>=quiet-1e-9;
-    const first=34+5.5*echo,wall=line(20,first+5.5,66,first+115.5,66),timer=arc(38,386,91,57,143,397);
+    const first=34+5.5*echo,wall=line(20,first+5.5,66,first+115.5,66);
+    const X=q=>22+6.8*q,timer=line(38,X(25),153,X(63),153);
     return {
-      ask:text("板停在兩筆相同讀數的位置，部分聲音可穿過。調後牆與週期。板回音、牆回音、下次發聲依序至少隔 @0 ms，週期不超過 @1 ms。聲速 340 m/s，各面只反射一次。",quiet,ceiling),
+      ask:text("板停在兩筆相同讀數的位置，部分聲音可穿過。移後牆，拖下圖金色脈衝選下次發聲。板回音、牆回音、下次發聲依序至少隔 @0 ms，週期不超過 @1 ms。聲速 340 m/s，各面只反射一次。",quiet,ceiling),
       hint:"板可透聲。從板到牆再回板要多走兩段，別把那段時間重複算進下一次發聲。",
       axes,example:example(axes,valid),grips:()=>[rail(0,wall),rail(1,timer,gold)],
       draw(a,t){
-        const [i,j]=a,end=wall[i][0],second=echo+gap(a)[0],rx=22;
+        const [i,j]=a,end=wall[i][0],second=echo+gap(a)[0],rx=X(0);
         R(12,44,22,43,steel,blue,4);
         for(let q=0;q<3;q++)L(17,51+q*8,27,51+q*8,blue,2);
         W(86,18,text("板 @0 ms",echo),blue,16);
@@ -131,9 +152,18 @@
         }
         P(wall,dim,1);ticks(wall.map(([x])=>[x,102]),5,5);
         W(208,126,n(depth(i),2)+" m",mint,17);
-        C(386,91,40,steel,bg);dial(timer,j,386,91,gold,5);
-        R(354,79,64,25,bg,dim,4);W(386,92,period(j)+" ms",ink,17);
-        const X=q=>rx+6.8*q;
+        const next=period(j),space=next-second,at=X(next);
+        W(371,19,"Δt₁ = "+n(second-echo)+" ms",mint,16);
+        W(371,49,"Δt₂ = "+n(space)+" ms",ink,16);
+        R(308,73,126,36,bg,gold,6);W(371,91,next+" ms",gold,18);
+        P(timer,steel,3);ticks(timer,5,5);
+        L(at,153,at,197,gold,1.8,true);
+        // First and second echo gaps share the timebase of the trace.
+        for(const [a,b,h,color] of [[echo,second,183,mint],[second,next,172,gold]]){
+          const s=X(a),z=X(b);
+          L(s,h,z,h,color,2);L(s,h-3,s,h+3,color,2);L(z,h-3,z,h+3,color,2);
+        }
+        const play=X(t*second);L(play,151,play,195,dim,1.5,true);
         L(rx,195,X(64),195,dim);
         for(let k=0;k<=60;k+=5)L(X(k),195,X(k),k%10?201:205,dim,2);
         for(const [q,col,h] of [[0,ink,31],[echo,blue,26],[second,mint,19],[period(j),gold,36]]){
@@ -160,29 +190,35 @@
     const axes=[scale("濕地起點",36,36,edge,"m"),scale("濕地減速大小",25,0,brake,"m/s²")];
     const end=([i,j],k)=>min(stop[k],edge(i))+max(0,stop[k]-edge(i))*5/brake(j);
     const valid=z=>goal.every((x,k)=>within(end(z,k)-x,.25));
-    const X=m=>29+16*(m-30),seam=line(36,X(30),72,X(39),72);
-    const spray=seq(25,i=>[230+8.6*i,75-33*sin(i*PI/25)]);
+    const X=m=>25+15*(m-30),seam=line(36,X(30),77,X(39),77);
+    const spray=line(25,444,187,444,51);
     return {
-      ask:text("兩趟都在煞車途中換路面。移分界，調灑水量改濕地減速，乾地仍為 5 m/s²。讓 @0 和 @1 m/s 的車各停在 @2、@3 m，容許 0.25 m。",a.x,b.x,...goal),
+      ask:text("兩趟都可能在煞車途中換路面。移動分界，提起右側閘門增加灑水量，觀察濕地減速。乾地仍為 5 m/s²。讓 @0 和 @1 m/s 的車各停在 @2、@3 m，容許 0.25 m。",a.x,b.x,...goal),
       hint:"乾地本來還要走幾公尺才停？到分界時剩下的動能不會跳變。改用較小的減速度，看看剩下這段會變成幾倍。",
       axes,example:example(axes,valid),grips:()=>[rail(0,seam),rail(1,spray,gold)],
       draw(z,t){
         const [i,j]=z,s=X(edge(i));
         W(99,21,text("濕地從 @0 m 開始",edge(i)),mint,16);
         W(336,17,text("減速 @0 m/s²",n(brake(j))),gold,16);
-        track(seam,i,mint,4);P(spray,steel,6);ticks(spray,5,5);
-        P(spray.slice(0,j+1),blue,3.5);
-        L(223,86,457,86,steel,2);
-        for(let h=0;h<j;h++){
-          const x=232+8.6*h,y=spray[h][1]+8;
-          L(x,y,x-3,y+7,blue,2);
+        track(seam,i,mint,4);ticks(spray,5,11);
+        R(425,43,38,150,bg,blue,4);
+        const level=spray[j][1];
+        if(j)R(429,level,30,187-level,blue,"none",2);
+        R(431,47,26,level-43,steel,dim,2);
+        L(422,level,466,level,gold,4);
+        L(425,187,415,187,blue,3);L(415,187,415,54,blue,3);
+        L(415,54,s,54,blue,3);
+        for(let k=0;k<16;k++){
+          const x=s+(405-s)*(k+.5)/16;
+          L(x,54,x,60,steel,3);
+          if(j)C(x,63+15*((t*2+k/4)%1),1+1.8*j/25,blue);
         }
-        A(s,80,s,205,mint,2);
+        A(s,85,s,205,mint,2);
         for(let k=0;k<2;k++){
           const y=125+k*59,e=end(z,k),r=goal[k],d=stop[k],color=k?gold:blue;
-          R(17,y-18,445,23,steel,dim);
-          R(s,y-17,461-s,21,"#244d68","none",0);
-          for(let u=s+7;u<458;u+=15)L(u,y-16,u-6,y+3,blue,1.1);
+          R(17,y-18,388,23,steel,dim);
+          R(s,y-17,404-s,21,"#244d68","none",0);
+          for(let u=s+7;u<402;u+=15)L(u,y-16,u-6,y+3,blue,1.1);
           R(X(r)-4,y-25,8,33,bg,mint,2);
           L(X(d),y-27,X(d),y+7,ink,2,true);
           // Playback starts at the wet boundary or the original stop,
@@ -190,7 +226,7 @@
           const center=X(min(d,edge(i))+(e-min(d,edge(i)))*t*(2-t));
           trolley(center,y,color,27);C(center,y-11,3,ink);
           W(42,y+19,c.rows[k].x+" m/s",color,15);
-          W(345,y+19,text("目標 @0 m",r),mint,15);
+          W(332,y+19,text("目標 @0 m",r),mint,15);
         }
         W(211,226,"虛線是原停點",ink,16);
       },
@@ -329,14 +365,25 @@
         R(x-13,81,26,25,steel,blue,3);
         L(x-10,84,x+10,84,ink,3);
         if(lift&&d<len)A(x,98,x,73,mint,3);
+        if(lift)for(let k=0;k<5;k++){const u=x0+(k+.5)*(end-x0)/5;L(u,68,u,77,mint,1+lift/12,true);}
         R(342,117+60*d,34,21,steel,gold,3);
         W(418,160,m+" kg",gold,16);
         L(end,77,end,126,mint,2,true);L(314,75,314,126,gold,2,true);
         W(311,140,"1 m",gold,15);
         for(let k=1;k<=3;k++){
           const u=61+106*(k-1);
-          R(u-32,163,64,40,z[k]?gold:steel,z[k]?ink:dim,5);
-          C(u+21,173,4,z[k]?mint:bg,dim,1);
+          const tone=z[k]?gold:dim;
+          R(u-39,166,78,33,steel,tone,5);
+          L(u-29,182,u+29,182,bg,11);
+          for(let q=-2-k;q<=2+k;q++){
+            const x=u+5*q;
+            L(x-2,170,x+2,196,tone,2.4);
+          }
+          for(const offset of [-31,31]){
+            R(u+offset-3,162,6,40,bg,tone,2);
+            C(u+offset,158,3,z[k]?mint:steel);
+          }
+          if(z[k])P([[u-31,157],[u-22,149],[u+22,149],[u+31,157]],mint,1.6);
           W(u,222,(3*2**(k-1))+" N",z[k]?gold:dim,16);
         }
       },
@@ -563,10 +610,11 @@
     const axes=[scale("平台向右速度",40,0,u,"m/s"),scale("右槽離撞點",18,18,d,"m")];
     const x=(i,s)=>(u(i)-v[s])*time,bin=(j,s)=>d(j)*(s?-k:1);
     const valid=([i,j])=>v.every((_,s)=>within(x(i,s)-bin(j,s),.18));
-    const roll=arc(40,78,171,51,140,400),gates=line(18,270.8,70,368,70);
     const X=q=>260+27*q;
+    // Read constant speed from the travel of one painted seam on the belt.
+    const roll=seq(40,i=>[X(u(i)*time),173]),gates=line(18,270.8,70,368,70);
     return {
-      ask:text("平台上各以 4 m/s 對撞，兩種墊各試一次。轉滾輪讓平台等速右移，拖地面右槽，左距連動為右距 @0 倍。碰後 @1 s，原左車在低能量那次進右槽，高能量進左槽，各容許 0.18 m。",k,time),
+      ask:text("平台上各以 4 m/s 對撞，兩種墊各試一次。拖帶面綠標記設定平台等速右移的距離，再移右槽，左距為右距 @0 倍。碰後 @1 s，原左車在低能量那次進右槽，高能量進左槽，各容許 0.18 m。",k,time),
       hint:"兩車各 1 kg，先用平台上的碰後總動能求單車回彈速率。左車相對平台都向左，地面看會怎樣？",
       axes,example:example(axes,valid),grips:()=>[rail(0,roll),rail(1,gates,gold)],
       draw(z,t){
@@ -585,11 +633,20 @@
           W(413,y-30,"e = "+c.rows[s].x,col,15);
         }
         L(gates[j][0],52,gates[j][0],70,gold);
-        track(gates,j,gold,5,4);dial(roll,i,78,171,mint);
-        W(78,225,n(u(i),2)+" m/s",mint,16);
-        W(282,146,text("左槽 @0 m　右槽 @1 m",n(bin(j,1)),n(bin(j,0))),gold,16);
-        W(288,208,text("碰後 @0 s，向右為正",time),ink,16);
-        A(165,182,165+u(i)*76,182,mint,2.5);
+        track(gates,j,gold,5,4);
+        const offset=u(i)*time,mark=X(offset*t);
+        W(130,143,text("左槽 @0 m　右槽 @1 m",n(bin(j,1)),n(bin(j,0))),gold,16);
+        W(369,141,n(offset,3)+" m",mint,17);
+        R(23,162,442,24,steel,dim,9);
+        for(let b=0;b<18;b++){
+          const x=26+(24*b+27*offset*t)%426;
+          L(x,168,x+8,180,dim,2);
+        }
+        L(260,160,260,188,ink,1.8,true);
+        track(roll,i,mint,5,7);
+        L(mark,162,mark,185,mint,4);
+        W(120,216,text("碰後 @0 s，向右為正",time),ink,16);
+        W(357,216,n(u(i),2)+" m/s",mint,18);
       },
       live:z=>text("地面看原左車。低能量 @0 m，高能量 @1 m，撞點為 0 m。",n(x(z[0],0),3),n(x(z[0],1),3)),
       judge(z){
@@ -690,7 +747,7 @@
       live:z=>text("速度向右 @0 km/s，向上 @1 km/s。",...speed(z).map(v=>n(v,4))),
       judge(z){
         const [u,v]=speed(z),ok=valid(z);
-        return result(ok,text("末速度向量差 @0 km/s。",n(hypot(u-goal[0],v-goal[1]),4))+
+        return result(ok,text("末速度向量差 @0 km/s。",reading(hypot(u-goal[0],v-goal[1]),0,.13,4))+
           (ok?"兩段增速大小由各自的質量比決定，末速還取決於方向。":abs(u-goal[0])>.13?
           "水平分量還不合。角度離水平愈遠，向右分量會變多少？":"上下分量要相減。比較目標與箭尖的高低。"));
       }
@@ -982,9 +1039,9 @@
       const p=read(z);
       return p.work<=E&&p.pull<=F&&p.length<=L0+1e-9;
     };
-    const stop=line(36,101.1,201,246.9,201),hook=line(7,283,50,437,50);
+    const stop=line(36,101.1,201,246.9,201),hook=seq(7,j=>[437-22*j,j%2?68:159]);
     return {
-      ask:text("無外力矩，將 0.1 kg 球從大半徑慢慢收到小半徑，不計徑向動能。移夾子選換手點，馬達最多作功 @0 J。再選理想滑輪股數收完，手力最多 @1 N，手拉繩長最多 @2 m。",E,F,L0),
+      ask:text("無外力矩，將 0.1 kg 球緩慢收向圓心，不計徑向動能。移夾子選換手點，馬達最多作功 @0 J。把繩頭掛到上架或下架的圓孔，讓理想滑輪接手。手力最多 @1 N，手拉繩長最多 @2 m。",E,F,L0),
       hint:"用兩筆紀錄檢查 r²ω。馬達作功等於轉動動能增加量。半徑愈小，繩張力 mω²r 愈大。多股繩省力，手卻得拉得更遠。",
       axes,example:example(axes,valid),grips:()=>[rail(0,stop),rail(1,hook,gold)],
       draw(z,t){
@@ -998,21 +1055,27 @@
         W(91,27,text("換手 @0 m",n(mid(i),4)),mint,16);
         W(141,226,R0+" m → "+r+" m",blue,16);
         W(369,20,text("@0 股承重",j+1),gold,16);
-        L(272,73,463,73,steel,7);L(274,156,453,156,steel,7);
-        ticks(hook,1,6);
+        // An odd strand count starts on the moving block. An even
+        // count starts on the fixed block. The hand end is always free.
+        L(271,68,462,68,steel,10);L(271,159,449,159,steel,10);
+        for(const [x,y] of hook)C(x,y,6,bg,dim,1.7);
+        const [ax,ay]=hook[j];
+        L(ax,ay,ax,j%2?87:141,gold,3);
         for(let k=0;k<=j;k++){
-          const x=hook[k][0];
-          L(x,84,x,145,gold,2.3);
-          if(k===0)L(x,0===j%2?145:84,x,0===j%2?156:73,gold,3);
+          const x=ax+22*k;
+          L(x,87,x,141,gold,2.3);
           if(k%2===j%2){
-            C(x+11,84,11,steel,dim);
-            P(arc(14,x+11,84,11,-180,0),gold,2);
-            if(k===j)A(x+22,84,x+22,125,gold,2.6);
+            L(x+11,68,x+11,87,dim,3);
+            C(x+11,87,11,steel,dim);
+            P(arc(14,x+11,87,11,-180,0),gold,2);
+            if(k===j)A(x+22,87,x+22,134,gold,2.6);
           }else{
-            C(x+11,145,11,steel,dim);P(arc(14,x+11,145,11,180,0),gold,2);
+            L(x+11,141,x+11,159,dim,3);
+            C(x+11,141,11,steel,dim);
+            P(arc(14,x+11,141,11,180,0),gold,2);
           }
         }
-        A(363,156,363,187,blue,3);
+        A(363,159,363,187,blue,3);
         W(367,212,text("最小半徑 @0 N",n(tension,2)),blue,16);
       },
       live:z=>{
@@ -1037,9 +1100,9 @@
     const diff=(d,base=0)=>a.ys[0]*(r/(r-d))**2-b.ys[0]*(2*r/(2*r-d))**2-base;
     const signals=([i,j])=>[diff(step(i),j),diff(-step(i),j)];
     const valid=z=>signals(z).every((x,k)=>within(x-(k?-goal:goal),2.4));
-    const mic=line(45,22,188,259,188),trim=arc(32,339,119,95,-56,56);
+    const mic=line(45,22,188,259,188),trim=line(32,319,188,319,50);
     return {
-      ask:text("用兩台相同扭秤。調尺，讓兩球各從原位移近或移遠相同距離。兩次都用輕球扭角減重球扭角，再扣同一指針值。移近讀 +@0、移遠讀 −@0 μrad，各容許 2.4 μrad。",goal),
+      ask:text("用兩台相同扭秤。調尺讓兩球各移近、移遠等距。兩次都用輕球扭角減重球扭角。上下拖右側零線，同時修正兩筆。移近讀 +@0、移遠讀 −@0 μrad，各容許 2.4 μrad。",goal),
       hint:"修正前先比較兩次差值。原扭角乘以新舊距離比的平方時，分子應放哪一個距離？",
       axes,example:example(axes,valid),grips:()=>[rail(0,mic),rail(1,trim,gold)],
       draw(z,t){
@@ -1056,16 +1119,31 @@
         L(22,169,22,197,mint,3);L(22,169,mic[i][0],169,mint,2);
         L(mic[i][0],169,mic[i][0],197,mint,3);
         track(mic,i,mint,5);W(141,219,"虛線是原位",ink,16);
-        L(303,22,303,219,steel,2);
-        W(381,17,"差值修正",gold,16);dial(trim,j,339,119,gold);
+        // A fixed pair of optical marks moves against one reference.
+        const raw=[diff(d),diff(-d)],y=trim[j][1],gain=76/(goal+32);
+        const Y=x=>142-gain*x,zero=Y(j);
+        L(302,27,302,209,steel,2);
+        track(trim,j,gold,4,6);
+        P([[319,y],[336,y],[348,zero]],gold,2);
+        W(391,17,"差值修正",gold,16);
+        R(348,33,119,174,bg,dim,5);
+        L(351,zero,464,zero,gold,2);
+        for(const dir of [1,-1])L(352,Y(j+dir*goal),464,Y(j+dir*goal),dim,1.5,true);
+        for(const [k,x] of raw.entries()){
+          const u=379+56*k,v=Y(x),clr=k?violet:blue;
+          L(u,zero,u,min(199,max(56,v)),clr,3);
+          if(v<56||v>199)A(u,v<56?71:184,u,v<56?54:201,clr,3);
+          else{L(u-14,v,u+14,v,clr,3);C(u,v,4,clr);}
+          W(u,44,k?"−":"＋",ink,14);
+        }
         W(388,222,(-j)+" μrad",gold,17);
       },
-      live:z=>text("修正後，移近 @0 μrad，移遠 @1 μrad。",...signals(z).map(y=>n(y,3))),
+      live:z=>text("修正後，移近 @0 μrad，移遠 @1 μrad。",...signals(z).map((y,k)=>reading(y,k?-goal:goal,2.4,3))),
       judge(z){
         const d=step(z[0]),p=diff(d),q=diff(-d),ok=valid(z);
         return result(ok,text("修正前兩次差值 @0、@1 μrad。",n(p,3),n(q,3))+
           (ok?"同樣移動幾毫米，原先離得近的球影響較大，而且移近和移遠不對稱。":
-            abs(p-q-2*goal)>4.8?"先看兩次訊號之間的距離。扣同一個數值，能讓訊號離得更遠嗎？":"兩次訊號的差距已接近，調指針讓它們的中點接近零。"));
+            abs(p-q-2*goal)>4.8?"先看兩次訊號之間的距離。扣同一個數值，能讓訊號離得更遠嗎？":"兩次訊號的差距已接近，調零線讓它們的中點接近零。"));
       }
     };
   });

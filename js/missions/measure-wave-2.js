@@ -25,7 +25,8 @@
     const grip=m=>[x(m),28,2];
     k.box(grip(hot),22,10,61,"brass");
     if(ref)k.box([x(ref.x),67,43],3,72,4,"uv");
-    pin(k,q,"x","分配冷熱水",grip);
+    k.box([x(hot),28,34],16,7,4,"dark");
+    pin(k,q,"x","分配冷熱水",m=>[x(m),28,36]);
     const heater=v=>[73,98-(v-40)*1.42,41];
     k.coil([83,93,11],[83,49,11],11,4,2.5,temp>50?"copper":"brass");
     k.rod([73,100,41],[73,40,41],3.3,"chrome");
@@ -739,7 +740,7 @@
       for(const s of [-1,1])k.rod([x,y+s*18,z],[x,y+s*14,z],24,"wood");
       for(let j=0;j<3;j++)k.hoop([x,y+9*j-9,z],18+Math.sqrt(q.xs[i]),.8+Math.sqrt(q.xs[i]),"brass",[0,1,0]);
     }
-    pin(k,q,"x","換弦軸",bobbin);
+    pin(k,q,"x","換弦軸",(v,i)=>[bobbin(v,i)[0],186,43+Math.sqrt(v)]);
     const pick=[65,53,18];axle(k,pick,11,21,"brass");
     k.rod(pick,[75,80,9],3,"steel");k.mark("撥弦計時",pick,"read");
   });
@@ -795,7 +796,8 @@
     }
     k.box(at(q.x),9,98,75,"chrome");
     k.box([at(q.x)[0],188,0],35,9,66,"blue");
-    pin(k,q,"x","移反射板",at);
+    k.box([at(q.x)[0],144,39],12,27,7,"brass");
+    pin(k,q,"x","移反射板",v=>[at(v)[0],144,42]);
     if(ref)k.box([at(ref.x)[0],187,34],4,22,4,"uv");
     const sensor=[57,123,24];
     axle(k,sensor,10,15,"hot");
@@ -903,8 +905,10 @@
       // therefore r/6. The first reading compares the top two separations.
       if(q.show)for(const [speed,c] of [[6,"ray"],[3,"sun"]]){
         const arrival=r/speed;
-        k.ball(blend(start,p,limit(t/arrival)),3.6,c);
-        if(t>=arrival){
+        // The moving marker ends at arrival. The timing trace retains
+        // both picks without painting two balls on the same station.
+        if(t<arrival)k.ball(blend(start,p,t/arrival),3.6,c);
+        else{
           const x=277+48*arrival;
           k.path([[x-4,Y,1],[x-2,Y-11,1],[x+1,Y+12,1],[x+5,Y,1]],1.7,c);
         }

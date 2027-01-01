@@ -125,11 +125,22 @@ const unknown = "p/worksheet-offline-check-unknown.html";
         for(let offset=0;offset<list.length;offset+=16)await Promise.all(list.slice(offset,offset+16).map(async img=>{
           img.loading="eager";
           await img.decode();
-          if(img.naturalWidth!==640||img.naturalHeight!==320)throw Error("Lost image "+img.src);
+          if(img.naturalWidth!==960||img.naturalHeight!==480)throw Error("Lost image "+img.src);
         }));
         return new Set(list.map(i=>i.src)).size;
       });
       assert.equal(art,226);
+      // A fresh offline document must not contact a font host, even if
+      // navigator.onLine is true after a worker-controlled navigation.
+      const fonts=[];
+      const watch=r=>{ if (/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//.test(r.url())) fonts.push(r.url()); };
+      p.on("request",watch);
+      await visit("index.html#photoelectric","#exp-title");
+      await p.waitForFunction(()=>document.readyState==="complete" && document.querySelector("#sim-root .sim-canvas"));
+      await visit("index.html#freefall","#exp-title");
+      await p.waitForFunction(()=>document.readyState==="complete" && document.querySelector("#sim-root .sim-causality"));
+      assert.deepEqual(fonts,[],"Optional fonts should be skipped offline");
+      p.off("request",watch);
       await visit("index.html#double-slit?step=try",".lab3d-canvas");
       await visit("index.html#coil-torque?teach=2&model=3d",'.board-volume[data-ready="true"]');
       await p.locator(".moment-jump").last().click();

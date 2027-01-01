@@ -226,10 +226,15 @@
     k.box([237,114,24],413,191,8,"dark");
     for(const x of [62,401])k.box([x,218,-26],45,10,101,"rubber");
     k.box([209,96,29],339,128,7,"rubber");
-    for(let j=0;j<=42;j++)k.rod([X(j),41,33],[X(j),148,33],j%5?.4:.85,"slate");
+    for(let j=0;j<=42;j++)k.rod([X(j),41,33.5],[X(j),148,33.5],j%5?.65:1,j%5?"slate":"steel");
     for(let j=0;j<=8;j++)k.rod([X(0),Y(j),33],[X(42),Y(j),33],.7,"slate");
     const mark=j=>[401,Y(1+j*.5),37];
     k.rod(mark(0),mark(12),3.5,"chrome");
+    for(let j=0;j<=12;j++)k.box([389,mark(j)[1],32],j%2?5:11,1.6,3,"steel");
+    // A short witness at the top uses the same horizontal time scale
+    // as the six pulses. The lower slider is an expanded detent rack.
+    k.rod([X(0),36,38],[X(w),36,38],1.4,"blue");
+    for(const x of [X(0),X(w)])k.box([x,36,38],2,7,3,"ray");
     k.path([[X(0),Y(h),35],[X(42),Y(h),35],[401,Y(h),37]],1.4,"sun");
     k.box(mark(2*h-2),22,9,12,"hot");
     axis(k,"しきい値",0,13,mark,mark(2*h-2));
@@ -247,9 +252,10 @@
     if(sent&&t<1)k.rod([X(u),39,40],[X(u),148,40],1.3,"glow");
     const tip=n=>[65+16*n,184,37],at=tip(2*w-1);
     k.rod([49,184,37],tip(11),3.7,"chrome");
-    k.path(Array.from({length:11},(_,i)=>i).flatMap(i=>[[65+16*i,183,31],[65+16*i,172,31],[65+16*i,183,31]]),1.1,"steel");
+    for(let i=0;i<12;i++)k.box([tip(i)[0],177,32],2.2,i%2?13:8,2,"steel");
     k.box([49,184,37],8,27,12,"steel");
     k.box(at,12,27,12,"blue");
+    k.box([at[0],184,44],2.6,19,2,"chalk");
     axis(k,"基準幅",1,12,tip,at);
     const lever=i=>[322+i*60,184,41];
     k.box([352,184,32],82,15,6,"rubber");
@@ -886,12 +892,16 @@
     const center=[348,121,0],pt=(a,r)=>[348+r*cos(a),121,-r*sin(a)];
     k.rod([348,135,0],[348,123,0],87,"dark");
     for(const r of [39,78])k.hoop(center,r,1,"steel",[0,1,0]);
-    for(let i=0;i<4;i++)k.rod(center,pt(i*north,84),1.3,"slate");
+    // Compass grid under the signal bearings. Show the requested and
+    // interfering directions even where the response is exactly zero.
+    for(let i=0;i<4;i++)k.rod(center,pt(i*north,84),1.1,"slate");
+    const bearing=(a,r)=>[348+r*cos(a),118,-r*sin(a)];
     station.concat(noise).forEach((a,j)=>{
       const c=j<station.length?"sun":"laser";
-      k.rod(center,pt(a,84),1.2,c);
+      k.rod(bearing(a,5),bearing(a,84),1.6,c);
+      k.ball(bearing(a,84),3.8,c);
       if(sent&&theta>=a)k.ball(pt(a,78*power(a)),4,c);
-      else k.arrow(pt(a,84),pt(a,62),1.8,c);
+      else k.arrow(bearing(a,84),bearing(a,61),1.8,c);
     });
     if(sent){
       k.path(steps(210,u=>pt(theta*u,78*power(theta*u))),2.2,"glow");

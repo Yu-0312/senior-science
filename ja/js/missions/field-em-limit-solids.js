@@ -269,7 +269,9 @@
     for(const [x,z] of [[0,0],[1,0],[1,1],[0,1]])k.rod(point(x,z),point(z,1-x),2,"brass");
     // A scanned relief map of potential, not the physical sheet bending.
     if(sent){
-      for(let j=0;j<=12;j++){
+      // The brass perimeter already draws the four boundary lines.
+      // Scan only the interior to avoid a second coincident contour.
+      for(let j=1;j<12;j++){
         if(j/12<=t)k.rod(point(0,j/12),point(1,j/12),1.45,j%3?"blue":"ray");
         k.rod(point(j/12,0),point(j/12,t),1.45,j%3?"blue":"ray");
       }
@@ -473,7 +475,7 @@
     const phase=sent?min(1,t*(v===2?2:1)):1,polarity=s*(reverse?-1:1);
     const X=185,Y=104;
     k.view(-26,21,[237,126,0],480);
-    k.box([236,213,0],420,43,160,"dark");
+    k.box([236,220,0],420,56,160,"dark");
     k.box([236,192,0],413,5,154,"slate");
     for(const x of [61,309]){
       k.box([x,173,0],20,33,54,"dark");
@@ -497,10 +499,13 @@
         const u=1/(24*n),dl=.3/(18*n),reverseFlow=reverse&&i;
         k.arrow(coil(u),coil(u+dl*(reverseFlow?-1:1)),2.1,"chalk");
       }
-      const pick=j=>[69+46*j,205+17*i,86];
-      k.box([184,205+17*i,81],250,10,4,"rubber");
-      for(let j=0;j<6;j++)cap(k,pick(j)[0],205+17*i,83,2.5,3,"steel");
-      k.box(pick(n-1),15,13,8,c);
+      // Two separately detented tracks match the two winding colours.
+      const row=201+36*i,pick=j=>[69+46*j,row,92];
+      k.box([184,row,81],256,13,5,"rubber");
+      for(let j=0;j<6;j++)cap(k,pick(j)[0],row,84,2.9,4,"steel");
+      k.box([43,row,82],10,12,5,c);
+      k.box([pick(n-1)[0],row,88],21,17,12,c);
+      k.box([pick(n-1)[0],row,95],3,13,2,"chalk");
       axis(k,i?"外巻数":"内巻数",i,6,pick,pick(n-1));
     }
     if(sent){
@@ -578,7 +583,7 @@
     const targets=[[[-.69,-.4],[0,0]],[[0,0],[.64,.17]],[[1.14,-.47],[.47,.2]]][v];
     const screen=(x,u,v)=>[100+290*x/back,104-v*35,-8-u*35];
     const point=x=>screen(x,.5/B*(sin(p+B*x*PI)-sin(p)),.5/B*(cos(p)-cos(p+B*x*PI)));
-    k.view(38,14,[233,123,3],504);
+    k.view(34,20,[233,123,3],504);
     k.box([237,211,0],427,17,188,"dark");
     k.box([237,201,0],423,5,182,"slate");
     k.rod([100,104,-8],[390,104,-8],.8,"steel");
@@ -587,7 +592,8 @@
     k.rod([90,104,-8],[96,104,-8],50,"rubber");
     k.hoop([97,104,-8],45,2.7,"chrome",[1,0,0]);
     const stop=j=>[98,104-39*sin(rad(15*j)),-8-39*cos(rad(15*j))];
-    k.arrow([98,104,-8],stop(a/15),2.1,"glow");
+    k.arrow([98,104,-8],stop(a/15),2.3,"glow");
+    k.ball(stop(a/15),4,"glow");
     axis(k,"初速度の矢印",0,24,stop,stop(a/15));
     for(const [j,u] of [front,back].entries()){
       const main=screen(u,0,0),aim=screen(u,...targets[j]);
@@ -598,7 +604,9 @@
       k.hoop(aim,4.2,1.4,"sun",[1,0,0]);
       if(sent&&x+1e-8>=u)k.ball(point(u),3.3,"chalk");
     }
-    for(const u of [.10,.38,.90]){
+    // The first coil sits just outside the launch dial. Leave the whole
+    // steering circle visible through the winding at the home view.
+    for(const u of [.055,.38,.90]){
       const centre=screen(back*u,0,0);
       k.hoop(centre,81,3,"copper",[1,0,0]);
       k.hoop([centre[0]+6,104,-8],81,3,"copper",[1,0,0]);
@@ -704,13 +712,21 @@
     for(const a of [target-limit,target+limit])k.rod([251,Y(a),41],[429,Y(a),41],.65,"brass");
     cable(k,[229,69,25],[269,187,45],"blue",18,46,3);
     socket(k,269,187,35,"blue");
+    // A magnified end-point comparison is useful when the two limits
+    // are less than one screen pixel apart. The centre notch is the
+    // target, the brass marks are ±one tolerance. White marks steady DC.
+    const error=u=>329+17*clip((u-target)/limit,-2,2);
+    k.box([329,187,36],82,29,5,"rubber");
+    for(const i of [-1,0,1])k.box([329+17*i,187,39],i?2.3:1.5,26,1.8,i?"brass":"steel");
+    if(sent)k.box([error(E/(1+r)),196,42],6,5,4,"chalk");
     caps.forEach((cm,i)=>{
       const cName=i?"uv":"glow",x=404-22*i;
       cap(k,x,187,36,7,6,"rubber");cap(k,x,187,40,5,4,cName);
       if(!sent)return;
       const edge=E*c/(c+cm),dc=E/(1+r),tau=(c+cm)*r/(1+r);
       const p=u=>[X(u),Y(dc+(edge-dc)*exp(-300*u/tau)),43+2*i];
-      if(!i)k.rod([263,Y(dc),42],[429,Y(dc),42],.9,"chalk");
+      if(!i)k.rod([428,Y(dc),43],[437,Y(dc),43],1.8,"chalk");
+      k.box([error(edge),179+8*i,42],6,5,4,cName);
       k.path([[251,Y(0),43+2*i],[263,Y(0),43+2*i],...steps(80,u=>p(t*u))],1.6,cName);
       k.ball(p(0),3,cName);k.ball(p(t),3.2,cName);
     });
@@ -771,15 +787,16 @@
     for(let k0=0;k0<2;k0++){
       const d=k0?1:-1,face=pads[k0].slice(),first=q[k0]-1,flip=q[k0+2],col=k0?"blue":"red";
       if(flip)face.reverse();
-      const stop=j=>[x(j+1.5),119+d*83,-21];
+      const stop=j=>[x(j+1.5),119+d*83,27];
       const lever=j=>[54+21*(2*j-1),119+d*65,10];
       k.rod([57,119+d*83,-38],[429,119+d*83,-38],5,"chrome");
-      k.box(stop(first),165,17,34,"slate");
-      k.box([x(first+1.5),119+d*83,7],167,12,37,col);
+      k.box([stop(first)[0],119+d*83,-21],165,17,34,"slate");
+      k.box([x(first+1.5),119+d*83,7],167,13,37,col);
+      k.box(stop(first),69,16,6,"rubber");
       k.box([54,119+d*65,-5],57,23,32,"slate");
       k.rod([54,119+d*65,10],lever(flip),4,"steel");
       k.ball(lever(flip),7,"hot");
-      k.arrow([x(first+1.5)+(flip?25:-25),119+d*83,29],[x(first+1.5)+(flip?-25:25),119+d*83,29],1.9,"chalk");
+      k.arrow([x(first+1.5)+(flip?25:-25),119+d*83,32],[x(first+1.5)+(flip?-25:25),119+d*83,32],1.9,"chalk");
       axis(k,k0?"下布の位置":"上布の位置",k0,5,stop,stop(first));
       axis(k,k0?"下布を反転":"上布を反転",k0+2,2,lever,lever(flip));
       face.forEach((amount,j)=>{
@@ -820,7 +837,7 @@
     const [wire,mag,I]=q,dir=sent?t<.5?2*t:3-4*t:0,amps=I*dir;
     const load=[0,0,0],X=j=>82+158*j;
     load[wire]+=24+5*amps;load[mag]+=80-5*amps;
-    k.view(-15,40,[236,126,0],499);
+    k.view(-13,36,[236,126,0],499);
     for(let j=0;j<3;j++){
       const x=X(j);
       k.box([x,211,0],138,47,158,"dark");
@@ -834,14 +851,20 @@
     }
     // Wire and magnet use separate front/back load paths, even on the
     // same pan. The third rigid support is independent of both balances.
-    const wireFoot=j=>[X(j)-16,175,-60],magFoot=j=>[X(j)+16,175,62];
+    // The rear post travels with its blue shoe. Keep both lifting tabs
+    // at the front, clear of the pole pieces even on the centre pan.
+    const wireFoot=j=>[X(j)-40,172,61],magFoot=j=>[X(j)+40,172,61];
     const W=wireFoot(wire),M=magFoot(mag);
-    k.box(W,39,9,24,"blue");
-    k.box(M,39,9,24,"red");
-    k.path([W,[W[0],33,-60],[240,33,-60],[240,33,0]],4,"blue");
+    k.box([W[0],176,0],24,7,142,"blue");
+    for(const [p,col] of [[W,"blue"],[M,"red"]]){
+      k.box([p[0],174,p[2]],40,11,27,col);
+      k.box([p[0],167,p[2]+6],24,5,12,col);
+      for(const x of [-7,7])k.box([p[0]+x,164,p[2]+6],2,1.5,9,"steel");
+    }
+    k.path([[W[0],176,-60],[W[0],33,-60],[240,33,-60],[240,33,0]],4,"blue");
     k.box([240,33,0],225,9,9,"blue");
     k.path([[130,33,0],[130,83,0],[350,83,0],[350,33,0]],4.3,"copper");
-    k.path([M,[M[0],139,62],[240,139,62],[240,139,0],[240,117,0]],5,"red");
+    k.path([[M[0],174,54],[M[0],139,54],[240,139,62],[240,139,0],[240,117,0]],5,"red");
     k.box([240,115,0],162,12,84,"slate");
     for(const j of [-1,1]){
       k.box([240,91,31*j],154,37,20,j<0?"red":"blue");
@@ -941,7 +964,7 @@
       if(r*sin(rad(a))>.1)k.hoop([p[0],y,0],r*sin(rad(a)),1.8,"sun",[1,0,0]);
       else k.ball(p,2.5,"sun");
     }
-    for(let j=0;j<14;j++)k.path(steps(10,u=>point(lo+2*u*w,TAU*j/14)),1.15,"brass");
+    for(let j=0;j<14;j++)k.path(steps(10,u=>point(lo+2*u*w,TAU*(j+.5)/14)),1.15,"brass");
     k.ball(north(center),8,"blue");
     axis(k,"検出器",0,29,j=>north(20+5*j),north(center));
     // A physical linked pair of jaws sets the angular half-width.
@@ -991,9 +1014,10 @@
       k.box([x,155,z],70,14,70,"slate");
       k.box([x,y,z],70,67,70,["glass","haze","water","smoke"][n]);
       k.box([x,80,z],69,4,69,"haze");
-      const stop=j=>[x-24+16*j,73,z];
-      k.box([x,78,z],60,4,12,"dark");
-      k.box(stop(n),10,9,20,"blue");
+      const stop=j=>[x-18+12*j,73,z];
+      k.box([x,78,z],51,4,12,"dark");
+      for(let j=0;j<4;j++)k.box([stop(j)[0],75,z],2,2,9,"steel");
+      k.box(stop(n),10,11,18,"blue");
       for(let j=0;j<n;j++)k.box([x-14+14*j,76,z+20],4,4,12,"chalk");
       axis(k,["左上の試料","右上の試料","左下の試料","右下の試料"][i],i,4,stop,stop(n));
     });

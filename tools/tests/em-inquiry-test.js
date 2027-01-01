@@ -144,7 +144,22 @@ const previous=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/studio-2
 }
 
 {
-  const {challenge}=bench("closed-circuit-emf");
+  const {start,challenge}=bench("closed-circuit-emf");
+  const first=walk(start,["sample"]);
+  assert(!first.reading.includes("V₂"));
+  const pair=walk(first,["load",320,196],["sample"]);
+  assert(pair.met);
+  assert(pair.reading.includes("V₂ − V₁ = -0.75 V"),pair.reading);
+  assert(walk(pair,["fit",80,60]).reading.includes("V₂ − V₁ = -0.75 V"));
+  assert(walk(pair,["load",240,196],["sample"]).reading.includes("V₂ − V₁ = 0.75 V"));
+  const bar=v=>model(v).forms.find(o=>o.kind==="box"&&o.at[1]===197&&o.mat==="violet");
+  assert.equal(bar(pair).w,18);
+  assert.equal(bar(pair).at[0],179);
+  assert.equal(bar(walk(pair,["fit",80,60])).w,18);
+  assert(challenge.reading.includes("擬合 − 實測 -1.333 V"),challenge.reading);
+  close(bar(challenge).w,32);
+  assert.equal(bar(walk(challenge,["fit",80,60])),undefined);
+  assert(walk(challenge,["fit",80,60]).reading.includes("擬合 − 實測 0 V"));
   for(let i=2;i<=8;i++)for(let b=2;b<=11;b++)for(let r=10;r<=20;r++){
     const v=walk(challenge,["load",80+40*i,207],["save"],["fit",80,156-12*b],["line",450,156-6*r]);
     const slope=(8-1.5*i/4-b)/(i/4);

@@ -7,6 +7,7 @@ struct DetectorView: View {
     @State var camera = BenchCamera()
     @State private var compare = false
     @State private var movingSlider = false
+    @State private var drawing = false
     @State private var checking = false
     private enum Inspection: String, Identifiable {
         case parts, sensor
@@ -54,6 +55,8 @@ struct DetectorView: View {
             if lab.tuning {
                 ReceiverView(lab:$lab,report:{ report=true },announce:announce)
             } else { tubes }
+        }.sheet(isPresented:$drawing) {
+            SketchSheet(lab:$lab)
         }.sheet(isPresented:$checking) {
             LampBench(lab:$lab,announce:announce,lamp:lab.checkedBoth ? .ultraviolet:.bright,
                       replay:lab.arrivalNote?.percent ?? 100)
@@ -64,7 +67,7 @@ struct DetectorView: View {
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:$lab,paused:paused || compare || checking || inspection != nil || report || entry != nil,camera:$camera)
+                FlightView(lab:$lab,paused:paused || drawing || compare || checking || inspection != nil || report || entry != nil,camera:$camera)
                 instruments
             }
             VStack(alignment:.leading,spacing:12) {
@@ -90,6 +93,17 @@ struct DetectorView: View {
                 ScrollView {
                     VStack(alignment:.leading,spacing:lab.turnStep == .found ? 9:13) {
                         if let step=lab.turnStep { turnLesson(step) } else { lesson }
+                        if lab.turnStep == nil {
+                            Button { drawing = true } label: {
+                                Label(lab.sketch != nil ? "Check my first prediction" :
+                                      lab.canSketch ? "Sketch a prediction" : "Which positions still fit?",
+                                      systemImage:"pencil.and.ruler")
+                                    .font(.headline)
+                            }
+                            .keyboardShortcut("j",modifiers:.command)
+                            .buttonStyle(.borderless).foregroundStyle(Color.sea)
+                            .help("Draw the possible paths of the first pulse. Only a new pulse adds evidence. (⌘J)")
+                        }
                         if stage != .explain && lab.turnStep != .found && lab.turnStep != .decide { Divider() }
                         if let gate=lab.sensorNote {
                             Label(gate.heading,systemImage:"scope").font(.headline).foregroundStyle(Color.sea)
@@ -176,7 +190,7 @@ struct DetectorView: View {
                     ForEach(DarkMeter.Channel.allCases,id:\.self) { c in
                         HStack(spacing:3) {
                             Text(c.rawValue)
-                            Image(systemName:shot.hit(c) ? "bolt.fill" : "minus.circle")
+                            Image(systemName:shot.hit(c) ? "bolt.fill" : "0.circle")
                                 .foregroundStyle(shot.hit(c) ? Color.sea : Color.secondaryInk)
                         }
                     }
@@ -367,7 +381,7 @@ struct DetectorView: View {
                             let lit=shot.hit(c)
                             HStack(spacing:4) {
                                 Text(c.rawValue).bold()
-                                Image(systemName:lit ? "bolt.fill" : "minus.circle").frame(width:15)
+                                Image(systemName:lit ? "bolt.fill" : "0.circle").frame(width:15)
                             }
                             .padding(.vertical,6).padding(.horizontal,6)
                             .foregroundStyle(lit ? Color.ink : Color.secondaryInk)
@@ -934,9 +948,9 @@ struct LampBench: View {
                         Label("Original pulse",systemImage:"lock.fill").foregroundStyle(Color.sea)
                         Text("460 nm  ·  1×  ·  0.80 V").font(.headline.monospacedDigit())
                         HStack {
-                            Label("A  Dark",systemImage:"minus.circle")
+                            Label("A  Dark",systemImage:"0.circle")
                             Spacer()
-                            Label("B  Dark",systemImage:"minus.circle")
+                            Label("B  Dark",systemImage:"0.circle")
                         }
                         Divider()
                         Text("One change").font(.headline)

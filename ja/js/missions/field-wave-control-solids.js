@@ -976,7 +976,7 @@
     k.box([119,111,5],201,161,6,"dark");
     for(let j=0;j<=12;j++){
       const x=X(j/12);
-      k.rod([x,37,9],[x,185,9],j%3?.55:.9,"slate");
+      k.rod([x,37,9],[x,185,9],j%3?.74:1,"slate");
     }
     for(const y0 of [-4,0,4])k.rod([21,Y(y0),9],[218,Y(y0),9],.9,y0?"slate":"steel");
     for(const i of [0,1])k.path(points(96,u=>[X(u),Y((i?b:5)*cos(2*pi*u+(i?phase:0))),12+4*i]),i?1.8:2.45,i?"sun":"ray");

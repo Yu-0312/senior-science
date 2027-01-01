@@ -93,7 +93,7 @@
     });
     // A peg or a probe can miss the plate. Keep ordinary tracks unbounded.
     // Distances are in diagram units, relative to the original grip point.
-    if(Number.isFinite(g.reach)&&distance>g.reach*g.reach)return a;
+    if(Number.isFinite(g.reach)&&(x<0||x>480||y<0||y>240||distance>g.reach*g.reach))return a;
     const result=a.slice();
     if(g.type==="rail")result[g.indices[0]]=index;
     else{
@@ -105,10 +105,14 @@
   const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((k,i)=>b[i]===k);
   const key=m=>kit.storeKey(m,false)+":board-v1";
   function prepare(m){
-    if(jobs.has(m.id))return Promise.resolve();
+    const meter=kit.measure?.prepare?.(m,true);
+    if(jobs.has(m.id))return meter||Promise.resolve();
     const files=kit.measure.source(m.id);
-    const fetch=path=>kit.spatial.load(path.replace("measure-","inquiry-"));
-    return fetch(files.kit).then(()=>fetch(files.module)).then(()=>{
+    const helpers={mech:"inquiryMech",wave:"inquiryWave",em:"inquiryEM"};
+    const fetch=(path,ready)=>kit.spatial.load(path.replace("measure-","inquiry-"),ready);
+    const drawing=fetch(files.kit,()=>kit[helpers[files.team]])
+      .then(()=>fetch(files.module,()=>jobs.has(m.id)));
+    return Promise.all([meter,drawing]).then(()=>{
       if(!jobs.has(m.id))throw Error("missing inquiry "+m.id);
     });
   }

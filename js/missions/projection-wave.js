@@ -10,6 +10,12 @@
   const u=(v,label,d=2)=>val(v,d)+"\u00a0"+label;
   const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
   const near=(a,b,d=1e-8)=>Math.abs(a-b)<=d+1e-9;
+  // A rounded value at a limit must not imply the opposite decision.
+  function digits(x,target,band,places){
+    const inside=near(x,target,band);
+    while(places<8&&near(+x.toFixed(places),target,band)!==inside)places++;
+    return places;
+  }
   const points=(n,f)=>Array.from({length:n+1},(_,i)=>f(i,i/n));
   const mesh=(n,m,f)=>points(n,i=>points(m,j=>[...f(i,j),i,j])).flat();
   const polar=(x,y,r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
@@ -86,7 +92,7 @@
       live,
       judge(a){
         const [d,w]=read(a),ok=near(d,0,2)&&near(w,goal,8);
-        return liveResult(ok,"Δθ "+sign(d,2)+"° · "+sign(w,2)+"°/s",ok?
+        return liveResult(ok,"Δθ "+sign(d,digits(d,0,2,2))+"° · "+sign(w,digits(w,goal,8,2))+"°/s",ok?
           "兩盤可在同一角度朝不同方向轉。扣合後角速度更靠近轉動慣量較大的長週期盤。":
           !near(d,0,2)?"刻線沒有對準。用金針改變金色曲線的幅度與正負，再把合軸線移到交點。":
           "刻線對上了，但扣合的快慢不符。比較交點處兩條斜率的正負和陡緩。");
@@ -170,7 +176,7 @@
       hint:"每轉到 φ 時，表壓＝峰壓 × [1＋cos(φ−峰位)]／2。由右逆時針讀角度。先看給定的兩次事件各在峰前或峰後，跨過 0° 的印痕仍是一段。",
       axes:[axis("壓力峰位",35,0,i=>phase(i)+"°"),axis("凸輪峰壓",14,0,i=>u(peak(i),"kPa"))],
       example,
-      grips:()=>[pad(0,1,mesh(35,14,pin),gold)],
+      grips:()=>[{...pad(0,1,mesh(35,14,pin),gold),reach:26}],
       draw([i,j],t){
         const [x,y]=pin(i,j),a=phase(i)*rad,p=peak(j);
         C(119,120,109,bg,steel,4);
@@ -323,7 +329,7 @@
       judge(a){
         const n=count(a),ok=n.every((x,k)=>near(x,target[k],3));
         const ratio=n[0]*target[1]-n[1]*target[0];
-        return liveResult(ok,n.map(q=>val(q,1)).join(" / "),ok?
+        return liveResult(ok,n.map((q,k)=>val(q,digits(q,target[k],3,1))).join(" / "),ok?
           "扇葉讓兩群的預期數量按同樣比例改變。擋住中心後，分布較窄的一群損失較多。":
           n.every((x,k)=>x>target[k])?"兩群都收得太多，縮小開角再看兩群比例。":
           n.every((x,k)=>x<target[k])?"兩群都太少。張開扇形，若仍不夠就縮小擋片。":
@@ -344,7 +350,7 @@
       return q[1]-q[0]>=3?-Math.hypot(u-a,v-b):-Infinity;
     });
     const goal=sample(example).map(Math.round);
-    const ports=points(15,k=>polar(117,120,96,k*pi/8-pi/2));
+    const ports=points(15,k=>polar(117,120,92,k*pi/8-pi/2));
     const label=k=>k+" · "+u(k*step,"ms"),live=a=>a.map(label).join(" / ");
     function socket(k){
       const [x,y]=ports[k];
@@ -363,13 +369,13 @@
       grips:()=>ports.map((_,k)=>socket(k)),
       draw([i,j],t){
         C(117,120,108,"#122940",steel,4);
-        C(117,120,82,bg,steel,2);
+        C(117,120,78,bg,steel,2);
         L(...ports[i],...ports[j],gold,4);
         L(117,120,...polar(117,120,106,tau*t-pi/2),mint,2.5);
         for(const [k,p] of ports.entries()){
           const on=k===i||k===j,col=on?gold:dim;
           C(...p,on?14:11,bg,col,on?3.2:1.6);
-          const [x,y]=polar(117,120,66,k*pi/8-pi/2);
+          const [x,y]=polar(117,120,63,k*pi/8-pi/2);
           R(x-11,y-10,22,20,bg,"none",0);
           W(x,y,k,col,16);
         }
@@ -395,7 +401,7 @@
       judge(a){
         if(a[0]===a[1])return liveResult(false,live(a),"選兩個不同的閃光孔。");
         const q=sample(a),match=q.map((x,n)=>near(x,goal[n],2)),ok=match.every(Boolean);
-        return liveResult(ok,q.map(v=>sign(v,2)+"%").join(" / "),ok?
+        return liveResult(ok,q.map((v,k)=>sign(v,digits(v,goal[k],2,2))+"%").join(" / "),ok?
           "閃光時間相同，兩條弦在這兩刻的相位卻不同。影像重心還取決於兩次位移的方向。":
           match.some(Boolean)?"只有一條弦符合。沿另一條曲線找高低互補的兩點，再用第一條弦複核。":
           "看兩條曲線上的兩個金點。若在軸的兩側，平均位移會互相抵銷一部分。");
@@ -598,7 +604,7 @@
       live,
       judge(a){
         const [x,y]=intensity(a),ok=fits(a)&&offset(a)<=offset(example)+1+1e-9;
-        return liveResult(ok,"A "+val(x,2)+"% · B "+val(y,2)+"%",ok?
+        return liveResult(ok,"A "+val(x,digits(x,100*desired[0],5,2))+"% · B "+val(y,digits(y,100*desired[1],5,2))+"% · r "+u(offset(a),"mm",3),ok?
           "光楔厚度沿不同方向增加。同一條直紋和多條斜紋相交，最靠近中心的合格交點才最省位移。":
           fits(a)?"明暗已符合。找離紅十字更近的另一個交點。":
           !near(x,100*desired[0],5)?"先看 A 的直紋。實線是亮紋中心，虛線是暗紋中心。":
@@ -631,7 +637,7 @@
       hint:"先將目標減去暗片亮度，再除以兩讀數的差，就是該處亮片所占比例。兩感測器離中心各為片高的 40%。亮片高度從中心往右增加 40 tan θ 個百分點，往左減少同樣多。",
       axes:[axis("中心分界高度",20,1,k=>h(k)+"%"),axis("分界傾角",30,15,k=>sign(slope(k))+"°")],
       example,
-      grips:([i])=>[rail(0,points(20,n=>[165,Y(h(n))]),gold),rail(1,points(30,j=>at(i,j)),mint)],
+      grips:([i])=>[rail(0,points(20,n=>[165,Y(h(n))]),gold),{...rail(1,points(30,j=>at(i,j)),mint),reach:29}],
       draw([i,j],t){
         const a=[i,j],v=sample(a),y=Y(h(i));
         R(X(-40),30,144,180,colors[0],"none",0);
@@ -658,7 +664,7 @@
       live,
       judge(a){
         const p=sample(a),ok=p.every((v,k)=>near(v,target[k],tolerance));
-        return liveResult(ok,p.map(v=>val(v,4)+"%").join(" / "),ok?
+        return liveResult(ok,p.map((v,k)=>val(v,digits(v,target[k],tolerance,4))+"%").join(" / "),ok?
           "升降中心會同時改變兩筆平均值。轉動邊界時，一邊多出的亮片面積正好抵銷另一邊少掉的部分。":
           !near(p[0]+p[1],target[0]+target[1],2*tolerance)?"兩筆的和還不符，先移分界中心。注意線性亮度和三色總和不同。":
           "平均值接近了。保持中心，改變傾角以調整左右亮度差。");
@@ -687,7 +693,7 @@
       hint:"用上、下兩條邊光線追跡。以 mm 表高度，沿軸用 cm。每經一片薄鏡，斜率扣掉（光線高度−鏡心高度）÷ 該鏡焦距。前進一段距離，高度就加上當前斜率乘距離。",
       axes:[axis("兩鏡間距",56,2,k=>u(d(k),"cm")),axis("第二鏡中心高",10,0,k=>u(height(k),"mm"))],
       example,
-      grips:()=>[pad(0,1,mesh(56,10,(i,j)=>[X(d(i)),Y(height(j))]),gold)],
+      grips:()=>[{...pad(0,1,mesh(56,10,(i,j)=>[X(d(i)),Y(height(j))]),gold),reach:27}],
       draw(a,t){
         const [i,j]=a,x=X(d(i)),y=Y(height(j)),screen=X(40);
         L(12,Y(0),screen,Y(0),dim,1.6,true);

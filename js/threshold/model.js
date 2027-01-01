@@ -189,13 +189,108 @@
     const detects = c => outcome(metalAt(emitter, c), dial.lamp, dial.ticks) === 'crossed';
     return { setting: dial, a: detects('A'), b: detects('B') };
   }
+  // A learner can place a hypothetical stopping point behind each
+  // sleeve before making a second observation. Nothing here consults the
+  // hidden metal. In the original 0.80 V uniform field a turn at x% means
+  // Kmax = 0.80 * x / 100 eV. A 0 mark means no motion from the plate.
+  // At the collector equality is still a silent meter. Compare integers.
+  function turnMap(s, a, b, ticks) {
+    if (s.mode !== 'dark' || !index(a, 101) || !index(b, 101) || !index(ticks, 81)) return null;
+    return channels.map((name, i) => {
+      const mark = i ? b : a;
+      const predicts = t => 4 * mark > 5 * t;
+      let above = null, through = 80, conflict = null, seen = null;
+      for (let j = 0; j < s.shots.length; j++) {
+        const shot = s.shots[j];
+        // Changing brightness is a separate investigation.
+        if (shot.setting.lamp !== 'blue') continue;
+        const t = shot.setting.ticks, signal = hit(shot, name);
+        if (t === ticks) seen = signal;
+        if (signal) above = Math.max(above ?? 0, t);
+        else through = Math.min(through, t);
+        if (signal !== predicts(t) && conflict === null) conflict = j;
+      }
+      // A signal gives a strict lower bound. A silent reading gives an
+      // inclusive upper bound. Null and zero represent different evidence.
+      const lower = above === null ? null : above * 1.25;
+      const upper = through * 1.25;
+      return { name, mark, lower, upper, conflict, seen, signal: predicts(ticks) };
+    });
+  }
+  // Read only the journal for this channel. A mark on the full gap is
+  // still measured against that gap after zooming in on the evidence.
+  function positionRuler(s, name) {
+    if (s.mode !== 'dark' || !channels.includes(name)) return null;
+    const {lower,upper} = turnMap(s,0,0,0)[channels.indexOf(name)];
+    const left = lower ?? 0, extent = upper-left;
+    const span = extent <= 8 ? 10 : extent <= 18 ? 20 : 100;
+    const start = clip(Math.floor((left+upper)*.5)-span/2,0,100-span);
+    const readings = [];
+    for (const [i,shot] of s.shots.entries()) {
+      if (shot.setting.lamp !== 'blue') continue;
+      const signal = hit(shot,name), ticks = shot.setting.ticks;
+      const bound = ticks*1.25;
+      if (bound === (signal ? lower : upper) && !readings.some(r=>r.signal===signal))
+        readings.push({number:i+1,signal,bound,ticks});
+    }
+    readings.sort((a,b)=>Number(b.signal)-Number(a.signal));
+    return {lower,upper,start,span,readings};
+  }
+  // Count positions on the learner's one-percent ruler, not electrons or
+  // probabilities. Only previous measurements made with the same lamp count.
+  function planVoltage(s, a, b, ticks, held = null) {
+    if (s.mode !== 'dark' || !index(ticks,81) || (held !== null && !index(held,81)) ||
+        [a,b].some(mark => mark !== null && !index(mark,101))) return null;
+    const map = turnMap(s, a ?? 0, b ?? 0, ticks);
+    const spans = map.map(({lower,upper},i) => {
+      const lo = lower === null ? 0 : Math.floor(lower)+1, hi = Math.floor(upper);
+      const mark = i ? b : a;
+      return { lo, hi, pin:mark !== null && mark >= lo && mark <= hi ? mark : null };
+    });
+    if (spans.some(c=>c.lo>c.hi)) return null;
+
+    function split(t) {
+      let cost=1, tests=0, gap=401;
+      const cut = Math.floor(5*t/4);
+      const rows = spans.map(({lo,hi,pin})=>{
+        const count = hi-lo+1;
+        const off = Math.max(0,Math.min(count,cut-lo+1)), on=count-off;
+        // In each outcome bin of size n, n² ordered pairs of drawings
+        // give indistinguishable readings. The joint cost factors by tube.
+        cost *= off*off + on*on;
+        if (on && off && pin!==null) {
+          tests++;
+          gap = Math.min(gap,Math.abs(5*t-4*pin));
+        }
+        return {lo,hi,on,off};
+      });
+      return {t,cost,tests,gap,rows,useful:rows.some(row=>row.on>0 && row.off>0)};
+    }
+    const choice = split(ticks);
+    let best=null;
+    for (let t=0;t<=80;t++) {
+      const r = split(t);
+      // An already measured voltage cannot separate surviving marks.
+      if (!r.useful) continue;
+      if (!best || r.cost < best.cost || (r.cost === best.cost &&
+          (r.tests > best.tests || (r.tests === best.tests && r.gap < best.gap)))) best=r;
+    }
+    return {
+      rows:choice.rows, measured:map[0].seen!==null, useful:choice.useful,
+      resolved:best===null, optimal:best!==null && choice.cost===best.cost,
+      // A direction is only for the optional hint. Nothing sets the dial.
+      direction:best && choice.cost!==best.cost ? Math.sign(best.t-ticks) : 0,
+      compared:held===null ? null : Math.sign(split(held).cost-choice.cost)
+    };
+  }
+
   function initialDark(emitter) {
     const dial = setting();
     return {
       mode: 'dark', dial, shots: [observe(dial, emitter)], replayCount: 0, corrected: false, source: null,
       prediction: null, scrub: null, passAnchor: null, comparing: null, evidence: null, reconsider: false,
       exploring: false, traceStart: null, arrivalNote: null, visitedSensor: false, sensorNote: null,
-      pinned: null, recordedPair: null
+      pinned: null, recordedPair: null, sketch: null
     };
   }
   function comparePulses(s, i, j) {
@@ -338,6 +433,7 @@
   function darkView(raw) {
     const { traceStart, ...s } = raw;
     s.opened = !!s.source;
+    s.canSketch = !s.opened && s.shots.length === 1;
     s.isSeekingPass = traceStart !== null;
     s.current = by(s.shots, r => sameSetting(r.setting, s.dial));
     s.comparison = recorded(s, 'blue', 0);
@@ -422,6 +518,10 @@
   }
   function darkAction(raw, s, emitter, name, v, w) {
     switch (name) {
+      case 'sketchTurns':
+        if (!s.canSketch || !index(v, 101) || !index(w, 101) ||
+            (s.sketch && v === s.sketch[0] && w === s.sketch[1])) return null;
+        return { ...raw, sketch: [v, w] };
       case 'setLamp':
         return s.stage === 'investigate' && validLamp(v) && v !== s.dial.lamp ?
           { ...raw, dial: setting(v, s.dial.ticks) } : null;
@@ -1104,7 +1204,7 @@
     dark: [
       'pulse cancelTrace holdPassHere swapPass replayJump extendStudy midpoint visitSensor finishTrace',
       'setLamp setVoltage slideBrake replay diagnose inspect previewTrace finishTrace selectPass identifyChange prepareMeasurement predict checkMeters pinArrival pinFlights pinSensor',
-      'pinPulses pinFlights'
+      'pinPulses pinFlights sketchTurns'
     ],
     receiver: ['scan test', 'move inspect showForecast draft predictViolet'],
     message: ['restore end advance showAll pinMessage', 'select replace toggle begin drag stop bright inspect sweep', 'move'],
@@ -1281,7 +1381,7 @@
     beam: readonly(beam), outcome, flight: readonly(flight), at: readonly(at), otherPass,
     sensor: readonly(sensor), trace: readonly(trace), clockPlaces, spacing, positionText, energyText, volts,
     brake: readonly(brake), tube: fromView(tube), lampControl: fromView(lampControl),
-    comparePulses: fromView(comparePulses), lampPlayback: fromView(lampPlayback),
+    positionRuler: fromView(positionRuler), planVoltage: fromView(planVoltage), turnMap: fromView(turnMap), comparePulses: fromView(comparePulses), lampPlayback: fromView(lampPlayback),
     singleArrival: fromView(singleArrival), pair: fromView(pair), compare: readonly(compare), gate: readonly(gate),
     rates: fromView(rates), trial: fromView(trial), shifted, ledger: fromView(ledger), nearestScan: fromView(nearestScan),
     cell, frame: fromView(frame), probe: fromView(probe), frequency, voltage, predictsHit,

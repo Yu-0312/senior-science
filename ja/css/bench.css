@@ -143,27 +143,42 @@
 .sim-handle {
   position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px;
   border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 78%, transparent);
-  background: none;
-  transition: box-shadow .15s, background .15s, border-color .15s;
-  outline: none;
+  background: none; transition: background .15s; outline: none;
 }
 .sim-handle[hidden] { display: none; }
+/* Leave horizontal and vertical arrows, scale ticks and their numbers clear.
+   The arcs carry a contrasting rim on the sky, road and apparatus alike. */
+.sim-handle::before {
+  content: ""; position: absolute; inset: -8px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 13px, var(--accent) 14px 16px,
+    var(--panel-solid) 16px 17.5px, var(--grip-focus, transparent 18px));
+}
+/* Both the resting grip and its initial attention pulse leave the axes free. */
+.sim-handle::before, .sim-handle::after {
+  mask-image: repeating-conic-gradient(from 25deg, #000 0 40deg, transparent 40deg 90deg);
+}
+@media (pointer: coarse) {
+  /* A 50 px hit area independent of the markings. */
+  .sim-handle::before { pointer-events: auto; }
+}
 .sim-handle::after {
-  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
   border: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
   animation: sim-handle-pulse 2.2s ease-out 3;
   opacity: 0;
 }
 .sim-handles.was-used .sim-handle::after { animation: none; opacity: 0; }
 .sim-handle:hover, .sim-handle.is-near, .sim-handle:focus-visible, .sim-handle.is-dragging {
-  border-style: solid; border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.sim-handle:focus-visible, .sim-handle.is-dragging {
+  --grip-focus: var(--accent-2) 18px 20px, var(--panel-solid) 20px 21px, transparent 22px;
 }
 .sim-handle.is-dragging { cursor: grabbing; }
-/* 手指要按得到：看得到的圈一樣大，按得到的範圍放到 50 px。上下拖一定要按在這裡面，按在外面是捲頁 */
-@media (pointer: coarse) { .sim-handle::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; } }
+@media (forced-colors: active) {
+  .sim-handle { border: 2px dashed ButtonText; }
+  .sim-handle:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
 .sim-handle-tip {
   --tip-offset: calc(-100% - 26px);
   position:absolute; left:50%; top:50%; box-sizing:border-box;
@@ -233,11 +248,28 @@ body.stage-only .stage-chart-overlay {
   border: 1px solid var(--border); border-radius: 10px; background: var(--panel-solid);
 }
 body.stage-only .stage-chart-overlay > .sim-charts {
-  flex: 1 1 auto; min-height: 0; margin: 0; display: grid; gap: 10px; align-content: center;
+  flex: 1 1 auto; min-height: 0; margin: 0; display: grid; gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  align-content: safe center; overflow-y: auto;
+}
+/* 圖表接手時，底下的節點和器材不應再收到鍵盤焦點。 */
+body.stage-only #sim-root.stage-chart-big .sim-visual-panel { visibility: hidden; }
+.stage-chart-overlay:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+@media (max-width: 900px), (orientation: portrait), (max-height: 500px) {
+  body.stage-only #sim-root.stage-chart-big .sim-visual-panel { position: absolute; inset: 0; }
+  body.stage-only .stage-chart-overlay { position: relative; inset: auto; padding: 8px 2px; }
+  body.stage-only .stage-chart-overlay > .sim-charts { overflow: visible; }
+  body.stage-only .stage-chart-overlay > .sim-charts > .sim-chart { padding-inline: 5px; }
+  body.stage-only .stage-chart-overlay .stage-chart-back { margin-inline-end: 6px; }
+}
+@media (max-width: 900px), (orientation: portrait) {
+  body.stage-only :is(.stage-chart-overlay,.sim-canvas-wrap) { scroll-margin-top: 60px; }
+}
+@media (max-width: 720px) {
+  body.stage-only :is(.stage-chart-overlay,.sim-canvas-wrap) { scroll-margin-top: 110px; }
 }
 body.stage-only .stage-chart-overlay .sim-chart { padding: 10px 12px; }
-body.stage-only .stage-chart-overlay .chart-title { font-size: 16px; margin-bottom: 4px; }
+body.stage-only .stage-chart-overlay .chart-title { font-size: 16px; margin-bottom: 4px; text-wrap: balance; }
 .stage-chart-back {
   flex: none; align-self: flex-end; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--tint-1); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
@@ -540,41 +572,10 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 @media print { .exam { display: none; } }
 
 /* ===========================================================================
-   演示列放不下的時候（sim-tour.js、sim-share.js、sim-exam.js 會多出三顆按鈕）
-   演示列只出現在實驗頁，窄畫面的排法跟著引擎一起載入，首頁不必先下載。
-   =========================================================================== */
-/* 畫面變窄時，先收起「看圖示就懂」的字，再收起其他的；實驗名稱一定要留得下來 */
-@media (max-width: 1240px) { .stage-theme span, #stage-full span, .stage-exit span { display: none; } }
-@media (max-width: 1000px) { #stage-chart span, #stage-share span { display: none; } }
-@media (max-width: 860px) { .stage-tour span, #stage-exam span, .stage-picker-count { display: none; } }
-@media (max-width: 720px) {
-  /* 手機放不下一整排：第一列是實驗名稱、上一個、下一個、離開；第二列是講課用的按鈕，圖示下面有字 */
-  body.stage-only .stage-bar { flex-wrap: wrap; align-content: center; gap: 6px; height: 104px; padding: 0 8px; }
-  body.stage-only .main { padding-top: 110px; }
-  .stage-picker { max-width: none; flex: 1 1 calc(100% - 144px); padding: 0 10px; }
-  .stage-picker-title { flex: 1; text-align: left; }
-  body.stage-only .stage-spacer { display: none; }
-  .stage-picker-mod { display: none; }
-  .stage-picker-title { font-size: 16px; }
-  .stage-btn { flex: 1 1 0; flex-direction: column; order: 1; gap: 2px; min-width: 0; height: 44px; padding: 0; font-size: 10.5px; }
-  .stage-btn span { display: block !important; }
-  .stage-btn.stage-exit { order: 0; flex: none; width: 40px; height: 40px; }
-  .stage-btn.stage-exit span { display: none !important; }
-}
-@media (max-width: 360px) { .stage-btn { font-size: 9px; } }
-
-/* ===========================================================================
    自學版：左邊實驗台，右邊一張卡，一次只做一件事（sim-path.js）
    #exp-view.is-path 由 app.js 在建置之前就加上，不屬於這一步的區塊從一開始就不出現。
    顏色只留一種重點色：要按的那顆鍵、這一步的標籤、要盯著看的那個讀數。
    =========================================================================== */
-#exp-view.is-path :is(#exp-toc, #exp-lead, #guide-card, #finish-card, #exp-learning-path),
-#exp-view.is-path:not(.show-more) #learning-output { display: none; }
-#exp-view.is-path .exp-header { margin-bottom: 12px; }
-/* 教材欄收起來了，寬螢幕上那一欄讓給實驗台 */
-#exp-view.is-path .content-grid { grid-template-columns: minmax(0, 1fr); }
-#exp-view.is-path .content-grid > .card:first-child, #exp-view.is-path .content-grid > .card:first-child > .card-body { overflow: visible; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
-#exp-view.is-path .learning-output { margin-top: 18px; }
 
 /* 收起來的區塊：不屬於四步的都先藏，後來才插進來的也一樣 */
 .lab-sim.is-path > :not(.path-bar):not(.sim-stage):not(.path-more):not(.sim-charts):not(.sim-a11y):not(.sim-insight-block) { display: none; }
@@ -598,7 +599,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-step-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--text) 10%, transparent); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .path-step.is-now { background: var(--panel-solid); color: var(--text); box-shadow: 0 1px 5px rgba(20, 40, 70, .16); }
 .path-step.is-now .path-step-n { background: var(--btn-primary, var(--accent)); color: var(--on-accent, #fff); }
-.path-step.is-done .path-step-n { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.path-step.is-done .path-step-n { background: color-mix(in srgb, var(--accent) 10%, var(--panel-solid)); color: var(--accent); }
 
 /* 工具：量一量、放慢看、記下來、版面 */
 .path-tools { position: relative; flex:none; margin-left:auto; white-space:normal; }
@@ -679,6 +680,16 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .path-sample span,.path-result{font-size:14px;color:var(--text-dim)}
 .path-sample b{font-weight:750;font-size:16px}
 .path-flat{margin:10px 0 0;font-size:14px;color:var(--text-dim)}
+.path-reference{
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;
+  margin:9px 0 0;padding:7px 10px;border-inline-start:3px solid var(--accent);
+  background:var(--panel-2);border-radius:2px 9px 9px 2px;
+  font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.path-reference>span{color:var(--text-dim)}
+.path-scale{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.path-meter{min-width:0;overflow-wrap:anywhere}
+.path-cue{display:none}
 @media(min-width:960px){
   .lab-sim:not(.no-stick) .path-card>.path-now{display:none}
 }
@@ -819,8 +830,8 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
   .lab-sim.is-path > .path-more { order: 9; }
   /* 往下拉參數的時候，實驗台留在畫面上 */
   .is-path .sim-visual-panel { border-radius: 14px; }
-  .lab-sim.is-path:not(.is-exam):not(.no-stick):not(.is-reading) .sim-visual-panel { position: sticky; top: var(--topbar-h, 65px); z-index: 6; }
-  .lab-sim.is-path:not(.is-exam):not(.no-stick):not(.is-reading) .path-side :is(a, button, input, select, textarea, summary, [tabindex]) {
+  .lab-sim.is-path:not(.is-exam,[data-step="guess"]):not(.no-stick):not(.is-reading) .sim-visual-panel { position: sticky; top: var(--topbar-h, 65px); z-index: 6; }
+  .lab-sim.is-path:not(.is-exam,[data-step="guess"]):not(.no-stick):not(.is-reading) .path-side :is(a, button, input, select, textarea, summary, [tabindex]) {
     scroll-margin-top: calc(var(--topbar-h, 65px) + var(--bench-block, 0px) + 12px);
   }
   .is-path .sim-visual-panel .sim-readouts {
@@ -885,18 +896,6 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 .sim-observe-card .sim-observe-skip[hidden] { display: none; }
 .path-side .sim-observe-skip { color: var(--text-dim); text-underline-offset: 3px; }
 
-/* 實驗頁的頂欄與標題：只留找得到路的東西 */
-.app:has(#exp-view.is-path:not([style*="none"])) .topbar :is(a[href="duo/"], a[href="lab.html"]) { display: none; }
-@media (max-width: 760px) {
-  #exp-view.is-path .exp-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; margin-bottom: 8px; padding-top: 0; }
-  #exp-view.is-path .exp-crumb { grid-column: 1; font-size: 12px; }
-  #exp-view.is-path .exp-crumb :is(a:first-child, .sep, .exp-crumb-here, .exp-exam-book) { display: none; }      /* 一行只放模組和考試範圍 */
-  #exp-view.is-path .exp-exam-tag { margin-left: 2px; }
-  #exp-view.is-path #exp-title { grid-column: 1; margin: 0; font-size: 20px; line-height: 1.35; }
-  #exp-view.is-path .exp-present { grid-column: 2; grid-row: 1 / span 2; width: 42px; height: 42px; min-height: 0; padding: 0; justify-content: center; }
-  #exp-view.is-path .exp-present span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-
 /* 考題站起來：考卷在左邊，題目和黑板換掉右欄；收起考卷就回到原本那一步 */
 .path-side:has(> .exam) > :not(.exam):not(.sim-control-deck) { display: none; }
 .path-side > .exam + .sim-control-deck, .path-side:has(> .exam) > .sim-control-deck:has(.tour-target) { margin-top: 16px; }
@@ -907,6 +906,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 @media (max-width: 380px) {
   .path-step-n { display: none; }
   .path-step { padding: 0 4px; }
+  .path-step.is-now .path-step-name { text-decoration: underline 2px var(--accent); text-underline-offset: .26em; }
   .path-step.is-done .path-step-name::after { content: "✓"; color: var(--accent); font-size: 11px; }
   .path-tools > summary { padding: 0 6px; }
   .path-tools-box { width: calc(100vw - 24px); }
@@ -944,9 +944,7 @@ body.stage-only .exam-board { font-size: clamp(17px, 1.45vw, 26px); line-height:
 }
 .moment-reading { color: var(--accent); font-variant-numeric: tabular-nums; }
 @media (pointer: coarse) { .moment-jump { min-height: 44px; } }
-@media (max-width: 1150px) { #stage-moments span { display: none; } }
 @media (max-width: 1050px) {
-  .stage-picker-mod,.stage-picker-count { display: none; }
   .moments { padding: 9px; }
   .moment-jump { padding: 7px 10px; gap: 5px; }
 }
@@ -1120,19 +1118,23 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
   .lab-sim.is-path:not(.is-3d,.is-reading,.is-exam):has(.sim-handle:not([hidden])) .path-grip-hint{display:flex;align-items:center;gap:9px;margin-left:auto;font-weight:600;color:var(--text-dim);font-size:.85rem}
   .path-grip-hint:before{content:"";width:11px;height:11px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent)}
 }
-.path-card>.path-shortcuts{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;order:8;margin-top:12px;padding-top:9px;border-top:1px solid var(--border-soft)}
+.path-card>.path-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;order:8;margin-top:12px;padding-top:9px;border-top:1px solid var(--border-soft)}
 .path-shortcuts .path-link{border-radius:11px;min-height:41px;font-size:.91rem;padding:5px 11px;line-height:1.42;display:inline-flex;gap:6px;align-items:center;justify-content:center;background:var(--panel-2);color:var(--text);border:1px solid var(--border-soft);text-decoration:none;flex:1}
 .path-shortcuts .path-link:hover{border-color:var(--accent)}
 .path-shortcuts .path-mission{background:color-mix(in srgb,var(--accent) 8%,var(--panel-solid));color:var(--accent)}
-.path-shortcuts .path-link{min-width:0;text-align:center;line-height:1.3;text-wrap:balance}
+.path-shortcuts .path-link{min-width:0;min-height:44px;text-align:center;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
+.path-shortcuts .path-link:last-child:nth-child(odd){grid-column:1/-1}
 .path-shortcuts .path-mission{flex-direction:column;gap:2px;min-height:52px}
 .path-shortcuts .path-mission small{font-size:.78rem;color:var(--text-dim);font-weight:600}
 .path-shortcuts .path-mission.has-proof{color:var(--ok);border-color:var(--ok)}
 .path-shortcuts .path-explore-entry:after{content:"→"}
 .is-path .path-step,.is-path .path-choices,.is-path .path-choice{letter-spacing:.012em}
 .path-choice{display:flex;gap:10px;align-items:center;line-height:1.5}
-.path-choice:before{content:"";border-radius:50%;width:16px;height:16px;flex:none;border:1.6px solid color-mix(in srgb,var(--text-dim) 58%,transparent)}
-.path-choice.is-on:before{border:4px solid var(--accent);background:var(--panel-solid)}
+.path-choice:before{content:"";box-sizing:border-box;border-radius:50%;width:18px;height:18px;flex:none;border:2px solid var(--text-faint)}
+.path-choice.is-on:before{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px var(--panel-solid)}
+@media (forced-colors:active){
+  .path-choice.is-on:before{border:5px double Highlight}
+}
 .is-path .sim-readouts{font-variant-numeric:tabular-nums}
 .is-path .sim-readouts .readout-value{line-height:1.5;font-weight:700}
 .is-path .sim-readouts .readout-label{font-size:.85rem;font-weight:580}
@@ -1150,8 +1152,7 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
 @media(max-width:580px){
   .path-choice{gap:6px;justify-content:center}
   .is-long .path-choice{justify-content:flex-start}
-  .path-choice:before{width:13px;height:13px}
-  .path-choice.is-on:before{border-width:3px}
+  .path-choice:before{width:15px;height:15px}
   .path-shortcuts .path-link{min-height:44px;padding:4px 7px}
   .path-card>.path-shortcuts{gap:7px}
   .path-side .path-title{font-size:1.06rem;line-height:1.5}
@@ -1325,6 +1326,18 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
    The scale, the image and the primary control keep their native sizes. */
 .view3d-bar button.view3d-menu{display:none}
 @container lab (max-width:759px) {
+  /* 先讀到預測，檢視器材後才出現延伸入口。語音與按鍵仍沿用同一組選項。 */
+  .lab-sim.is-path[data-step="guess"]:not(.is-touring,.is-exam) .path-side{display:contents}
+  .lab-sim.is-path[data-step="guess"] .path-card>:is(.path-title,.path-choices,.path-acts){
+    order:0;margin:0;min-width:0
+  }
+  .lab-sim.is-path[data-step="guess"] .path-card>.path-title{
+    margin-inline:3px;padding-inline-start:10px;border-inline-start:3px solid var(--accent);text-wrap:balance
+  }
+  .lab-sim.is-path[data-step="guess"] .path-choice{background:var(--panel-solid);overflow-wrap:anywhere}
+  .lab-sim.is-path[data-step="guess"] .path-choice.is-on{background:color-mix(in srgb,var(--accent) 11%,var(--panel-solid))}
+  .lab-sim.is-path[data-step="guess"] .path-acts{justify-content:center}
+  .lab-sim.is-path[data-step="guess"] .path-side :is(button,a){scroll-margin-top:calc(var(--topbar-h,65px) + 10px)}
   .lab-sim.is-path.direct-try:not(.is-touring,.is-exam,.is-exploring) .path-side{display:contents}
   .lab-sim.direct-try .path-card>.path-title{
     order:0;line-height:1.45;margin:0 3px;font-size:1.01rem;
@@ -1341,6 +1354,11 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
   .lab-sim.is-path.direct-try .path-card>.path-range{order:3;margin:0}
   .lab-sim.is-path.direct-try .path-side>.sim-transport{order:4;margin:0}
   .lab-sim.is-path.direct-try .path-card>.path-out:empty{display:none}
+  /* 顯示比較紀錄時，讓儀器與控制項一起捲動，避免固定圖面蓋住滑桿。 */
+  .lab-sim.is-path.direct-try.is-tried[data-step="try"]:has(.path-pair) .sim-stage>.sim-visual-panel{position:static}
+  .lab-sim.is-path.direct-try.is-tried[data-step="try"]:has(.path-pair) .path-side :is(button,input,a){
+    scroll-margin-top:calc(var(--topbar-h,65px) + 10px)
+  }
   .lab-sim.is-path.direct-try .path-card>.path-acts,.lab-sim.direct-try .path-shortcuts{margin-top:0}
   .lab-sim.is-path .view3d-bar{flex-wrap:wrap;align-items:center;padding:6px 7px 0;gap:5px 6px}
   .lab-sim.is-path .view3d-seg{order:-2}
@@ -1361,6 +1379,12 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
 /* Additional readings stay live while collapsed. */
 .path-readings{display:none}
 .sim-controls input[type=range]{margin-inline:0}
+/* Extend beyond the thumb on the low desktop track. The 44px touch
+   control already includes the thumb in its own box. */
+.sim-controls input[type=range]:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 6px; }
+@media (pointer: coarse) {
+  .sim-controls input[type=range]:focus-visible { outline-offset: 2px; }
+}
 @container lab (max-width:759px) {
   .lab-sim.is-path.direct-try .sim-controls>.is-key{order:-3}
   .lab-sim.direct-try .path-card>.path-text{order:0;margin:-3px 3px 0;font-size:.96rem;line-height:1.5}
@@ -1390,16 +1414,46 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
   .lab-sim.is-path.direct-try .sim-transport.path-first+.sim-control-deck{order:3}
 }
 @media(max-width:460px) and (max-height:845px){
-  .main:has(#exp-view.is-path .direct-try){padding-top:6px}
-  #exp-view.is-path:has(.direct-try) .exp-crumb{display:none}
-  #exp-view.is-path:has(.direct-try) .exp-header{margin-bottom:4px}
-  .lab-sim.is-path.direct-try,.lab-sim.is-path.direct-try>.sim-stage{gap:7px}
+  .main:has(#exp-view.is-path :is(.direct-try,[data-step="guess"])){padding-top:6px}
+  #exp-view.is-path:has(:is(.direct-try,[data-step="guess"])) .exp-crumb{display:none}
+  #exp-view.is-path:has(:is(.direct-try,[data-step="guess"])) .exp-header{margin-bottom:4px}
+  .lab-sim.is-path:is(.direct-try,[data-step="guess"]),.lab-sim.is-path:is(.direct-try,[data-step="guess"])>.sim-stage{gap:7px}
 }
 @media(max-width:420px) and (max-height:700px){
   .main:has(#exp-view.is-path .direct-try){padding-top:0}
   .lab-sim.is-path.direct-try .sim-visual-panel .sim-readouts{padding-block:3px 5px}
   .lab-sim.is-path.direct-try .sim-readouts .readout{padding-block:0}
-  .lab-sim.is-path.direct-try .path-side>.sim-control-deck{padding-top:6px}
+  .lab-sim.is-path .path-choices:not(.is-long) .path-choice{padding-inline:2px;gap:4px;font-size:.94rem}
+}
+/* 不縮小刻度。矮螢幕上把操作項與即時數字放到器材前面。 */
+@container lab (max-width:759px){
+  .lab-sim.is-path.direct-try.path-control-first:not(.is-touring,.is-exam,.is-exploring) :is(.sim-control-deck,.sim-controls){display:contents}
+  .lab-sim.is-path.direct-try.path-control-first .sim-stage>.sim-visual-panel{order:3}
+  .lab-sim.is-path.direct-try.path-control-first .sim-controls>*,.lab-sim.is-path.direct-try.path-control-first .sim-control-deck>.path-foot{order:4}
+  .lab-sim.is-path.direct-try.path-control-first .sim-controls>:is(.path-first,.is-key),
+  .lab-sim.is-path.direct-try.path-control-first .path-side>.sim-transport.path-first{order:1}
+  .lab-sim.is-path.direct-try.path-control-first .sim-controls>:is(.path-first,.is-key){
+    padding:7px 12px;border:1px solid var(--border-soft);border-radius:14px;background:var(--panel-solid)
+  }
+  .lab-sim.is-path.direct-try.path-control-first .sim-controls>.path-first.sim-presets{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px
+  }
+  .lab-sim.is-path.direct-try.path-control-first .sim-controls>.path-first .sim-presets-label{
+    font-size:.82rem;color:var(--text-dim);text-align:center
+  }
+  .lab-sim.is-path.direct-try.path-control-first .sim-controls>.path-first .sim-preset{
+    min-height:44px;line-height:1.3;padding-inline:4px;font-size:.82rem;
+    white-space:normal;overflow-wrap:anywhere;text-wrap:balance
+  }
+  .lab-sim.is-path.direct-try.path-control-first[data-step="try"]:has(.path-range) .path-card>.path-now{
+    display:flex;order:2;padding:5px 12px;margin:0
+  }
+  .lab-sim.is-path.direct-try.path-control-first .path-cue:not(:empty){display:block;flex:1 0 100%;color:var(--text);font-weight:650}
+  .lab-sim.is-path.direct-try.path-control-first .path-card>.path-range{order:4}
+  .lab-sim.is-path.direct-try.path-control-first.is-tried[data-step="try"]:has(.path-pair) .path-card>:is(.path-out,.path-acts){order:2}
+  .lab-sim.is-path.direct-try.path-control-first[data-step="try"] .path-side :is(.path-first,.is-key) :is(button,input){
+    scroll-margin-top:calc(var(--topbar-h,65px) + 10px)
+  }
 }
 
 /* A selected node already has one explanation and one question. Hide
@@ -1434,31 +1488,21 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big) .sim-visual
   .moments .lesson-model{padding-inline:8px;white-space:nowrap}
   .moments-title{max-width:11vw}
 }
+@media(min-width:901px) and (max-height:500px) and (orientation:landscape){
+  .moments:not(.is-guided) .moments-row{flex-wrap:wrap;column-gap:8px}
+  .moments:not(.is-guided) .moments-steps{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr));
+    flex-basis:100%;overflow:visible
+  }
+}
 @media(min-width:721px) and (max-width:1500px){
   .moments:not(.is-guided) .moments-title{display:none}
-  body.stage-only .stage-bar{gap:6px}
-  body.stage-only .stage-btn{padding-inline:9px}
-}
-@media(min-width:721px) and (max-width:1260px){
-  body.stage-only :is(#stage-full,#stage-chart,#stage-theme,.stage-exit) span{display:none}
-}
-@media(min-width:721px) and (max-width:1020px){
-  body.stage-only :is(#stage-tour,#stage-share,#stage-exam) span{display:none}
 }
 @media(max-width:720px){
   .moments .moments-note:has(.moment-flip){grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
   .moments-note .moment-copy{grid-column:1}
   .moments-note .moment-flip{grid-column:2;grid-row:1/-1}
   .moments-note .moment-reading + .moment-copy{grid-row:2;grid-column:1/-1}
-}
-.stage-btn > small{display:none}
-@media(max-width:510px){
-  body.stage-only .stage-btn:has(small) > span{display:none!important}
-  .stage-btn > small{display:block;font:inherit}
-  body.stage-only .stage-btn{font-size:11px;min-width:32px}
-  body.stage-only .stage-picker{flex-basis:calc(100% - 129px)}
-  body.stage-only .stage-bar{gap:5px 3px}
-  :lang(ja) .stage-btn{letter-spacing:0}
 }
 
 /* Five or six instruments frequently share the dock (e.g. photoelectric
@@ -1510,12 +1554,10 @@ body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 @media(min-width:901px) and (max-width:1150px){
-  body.stage-only .stage-bar{padding-inline:9px;gap:5px}
   .moments button.guide-toggle,.moments .lesson-plan{padding-inline:8px}
   .moments button.guide-toggle:before,.moments .lesson-plan:before{display:none}
   .moments .moment-jump{gap:3px;padding-inline:7px}
 }
-@media(max-width:1930px){body.stage-only .stage-keys{display:none}}
 
 /* The last projected condition stays filled. A short marker shows which
    of the other stops this class has already seen during the current visit. */

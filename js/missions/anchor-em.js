@@ -49,7 +49,7 @@
         W(86,40,"ΔV "+pm(v)+" V",mint,18);
         L(153,39,180,39,ink,2);L(180,30,180,48,blue,2.4);L(192,22,192,56,red,3.5);
         L(192,39,238,39,ink,2);S(238,39,322,39,7,6,ink);W(215,18,"3 V",ink,16);
-        W(282,64,extra+" Ω",ink,16);W(398,40,num(P0*1000,2)+" mW",gold,17);
+        W(282,64,extra+" Ω",ink,16);W(398,40,num(P0*1000,3)+" mW",gold,17);
         P([[322,39],[337,39],[337,81],[x1,81],[x1,109]],gold,2.5);
         P([[19,39],[9,39],[9,111],[32,111]],ink,2.5);
         R(30,103,X(88)-28,16,steel,dim,4);
@@ -77,36 +77,57 @@
     const accel=sign*2*dy/ns**2,velocity=i=>2+i/10,field=j=>4*(j-50);
     // Acceleration in 10^15 m/s², speed in 10^7 m/s, B in µT.
     const bend=(i,j)=>-1.759e-3*velocity(i)*field(j);
-    const poles=list(100,j=>point(354,116,95,(145+2.5*j)*rad));
-    const v=i=>num(velocity(i),1)+"×10⁷ m/s",B=j=>pm(field(j))+" μT",X=i=>56+i*4;
+    // A centre-off winding tap. Each step adds one active turn in
+    // the selected sense at a fixed drive current.
+    const poles=list(100,j=>[271+5.1*min(36,max(0,j-32)),170-4.2*min(32,j,100-j)]);
+    const v=i=>num(velocity(i),1)+"×10⁷ m/s",B=j=>pm(field(j))+" μT",X=i=>93.6+i*3.78;
     const speed=9/goal,needed=accel/(1.759e-3*speed);
     return {
-      ask:(sign>0?"維持上板為正。":"對調極板，改成下板為正。")+"電子仍水平向右飛。拖入射箭頭，讓電子直行時用 "+goal+" ns 飛過 9 cm。再轉磁極盤，讓初始的上下合力最接近零。磁場入紙面為正，每格 4 μT。",
+      ask:(sign>0?"維持上板為正。":"對調極板，改成下板為正。")+"電子仍水平向右飛。拖入射箭頭，讓電子直行時用 "+goal+" ns 飛過 9 cm。沿右圖繞組移動接點，讓初始的上下合力最接近零。中央斷電，往左磁場出紙面，往右入紙面為正，每格 4 μT。",
       hint:"用原偏移的兩倍除以飛行時間平方，求原來的電加速度。磁加速度大小是比荷 1.759×10¹¹ C/kg 乘速率再乘場強。電子帶負電，電力和磁力要反向。",
       axes:[axis("入射速率",40,0,v),axis("垂直磁場",100,50,B)],example:[round((speed-2)*10),50+round(needed/4)],
       draw([i,j],t){
         const x=X(i),b=bend(i,j),plate=sign>0?red:blue;
-        R(22,39,211,10,plate,"none",3);R(22,179,211,10,sign>0?blue:red,"none",3);
-        W(64,20,sign>0?"+ + +":"− − −",plate,17);
+        R(18,39,227,10,plate,"none",3);R(18,179,227,10,sign>0?blue:red,"none",3);
+        W(62,20,sign>0?"+ + +":"− − −",plate,17);
         W(186,20,num(9/velocity(i),3)+" ns",ink,17);
-        if(field(j))for(let n=0;n<5;n++)for(const y of [68,153]){
-          const u=43+42*n;
+        if(field(j))for(let n=0;n<4;n++)for(const y of [68,153]){
+          const u=103+40*n;
           C(u,y,7,"none",steel,1.5);
           if(field(j)>0){L(u-4,y-4,u+4,y+4,dim,1.4);L(u-4,y+4,u+4,y-4,dim,1.4);}
-          else if(field(j)<0)dot(u,y,dim,2);
+          else dot(u,y,dim,2);
         }
-        L(21,113,235,113,steel,1.4,true);
-        A(22,113,x,113,ink,3);port(22,113);
-        A(104,113,104,113-28*accel,blue,4);
-        A(149,113,149,113-28*b,gold,4);
+        L(18,113,245,113,steel,1.4,true);
+        A(18,113,x,113,ink,3);port(18,113);
+        A(43,113,43,113-28*accel,blue,4);
+        if(b)A(69,113,69,113-28*b,gold,4);
         W(124,215,v(i),ink,18);
-        C(354,116,103,"#122a41",steel,3);P(poles,dim,2.5);
-        for(let k=0;k<=100;k+=2)L(...point(354,116,k%10?89:83,(145+k*2.5)*rad),...poles[k],dim,1.6);
-        L(354,116,...poles[j],gold,4);port(354,116);
-        W(354,157,B(j),gold,18);W(354,192,field(j)>0?"⊗":field(j)<0?"⊙":"0",ink,20);
+        P(poles,steel,11);
+        for(const [n,[u,h]] of poles.entries()){
+          const live=j<50?n>=j&&n<50:n<=j&&n>50;
+          const col=live?gold:dim,step=n%5?8:12;
+          if(n<=32)L(u-4,h,u+step,h,col,1.9);
+          else if(n>=68)L(u-step,h,u+4,h,col,1.9);
+          else L(u,h-4,u,h+step,col,1.9);
+        }
+        if(j!==50){
+          const track=poles.slice(min(50,j),max(50,j)+1);
+          P(track,gold,2.6);
+          dot(...track[round(t*(track.length-1))],ink,3);
+        }
+        port(...poles[50],ink);
+        W(363,67,"0",dim,17);
+        for(const [x,s]of [[313,-1],[411,1]]){
+          const col=s*field(j)>0?gold:dim;
+          C(x,105,17,bg,col,2);
+          if(s<0)dot(x,105,col,5);
+          else {L(x-8,97,x+8,113,col,2.6);L(x-8,113,x+8,97,col,2.6);}
+        }
+        W(363,154,B(j),gold,18);
+        W(292,202,"−200",dim,16);W(428,202,"+200",dim,16);
       },
       grips:()=>[rail(0,line(40,X(0),113,X(40),113),ink),rail(1,poles,gold)],
-      live:([i,j])=>v(i)+"    "+B(j)+"    aᵧ = "+pm(accel+bend(i,j),4)+"×10¹⁵ m/s²",
+      live:([i,j])=>v(i)+"    "+B(j)+"    aᵧ\u202f=\u202f"+pm(accel+bend(i,j),4)+"×10¹⁵\u202fm/s²",
       judge([i,j]){
         const correct=equal(speed,velocity(i)),ok=correct&&equal(field(j),needed,2);
         return {ok,note:ok?"直行時，電力和磁力一上一下。只有指定速率能同時滿足飛行時間和選速條件。":
@@ -195,19 +216,34 @@
       axes:[axis("補電時刻",18,0,time),axis("補進電量",16,0,dose)],example:[round(2*delay)-1,q/5],
       draw([i,j],t){
         const x=X(begin(i)),y=Y(high(i,j)),base=Y(high(i,0)),col=y<98-1e-8?red:mint;
+        // Count in equal charge increments along each sloping contour.
+        for(let k=0;k<=16;k+=4){
+          L(X(begin(0)),Y(high(0,k)),X(begin(18)),Y(high(18,k)),steel,1.2,true);
+        }
+        for(let k=0;k<=18;k+=2){
+          const u=X(begin(k));
+          L(u,Y(high(k,0)),u,Y(high(k,16)),steel,1.2,true);
+        }
         L(41,98,441,98,dim,1.5,true);
         P([[x,base],[x,y],[441,Y(end(j))],[441,186]],"none",0,"#183c45",true);
         L(41,98,441,186,steel,2.6,true);
         P([[41,98],[x,base],[x,y],[441,Y(end(j))]],col,3.2);
         L(x,base,x,y,gold,4.5);
+        if(j>0){
+          dot(x,base,mint,4);
+          dot(x,base+t*(y-base),gold,4);
+        }
+        if(y<98-1e-8)L(x,y,x,98,red,4.5);
         L(41,Y(mean(i,j)),441,Y(mean(i,j)),blue,1.7,true);
         strip(41,191,441,191,20,2);
         dot(441,Y(end(j)),gold);
         W(126,218,time(i),gold,18);W(341,218,dose(j),gold,18);
-        W(229,16,"ΔV  "+num(drop,3)+" V",dim,17);
+        W(115,15,"10 mA",ink,16);
+        W(241,15,"ΔV  "+num(drop,3)+" V",dim,16);W(399,15,"10 ms",ink,16);
+        dot(40,98,ink,3.2);dot(41,Y(mean(i,j)),blue,3.5);
       },
       grips:()=>[pad(0,1,board,gold)],
-      live:([i,j])=>time(i)+"    "+dose(j)+"    V₁₀ = "+num(end(j),5)+" V    ⟨V⟩ = "+num(mean(i,j),5)+" V",
+      live:([i,j])=>time(i)+"    "+dose(j)+"    V₁₀\u202f=\u202f"+num(end(j),5)+" V    ⟨V⟩\u202f=\u202f"+num(mean(i,j),5)+" V",
       judge([i,j]){
         const ok=equal(end(j),targets[0],.0004)&&equal(mean(i,j),targets[1],.0004)&&high(i,j)<=peak+1e-8;
         return {ok,note:ok?"末值只看補進多少電荷。平均值還要看電壓被墊高了多久。":
@@ -338,36 +374,41 @@
     const {ys:[lo,hi]}=c.anchor,a=10**(lo/10),b=10**(hi/10);
     const dry=[2.25,2,2.5][c.round],wet=[.6,1.1,1.6][c.round];
     const q=(dry*dry*b-wet*wet)/(b-a),L0=sqrt(q),H0=sqrt(dry*dry-q);
-    const X=i=>37+6.15*i,Y=j=>209-6.15*j,gridXY=grid(30,30,(i,j)=>[X(i),Y(j)]);
+    const X=[64,175],Y=j=>172-4.7*j;
     const input=(i,j)=>hypot(i,j)/10,output=(i,j)=>sqrt(i*i*a+j*j*b)/10;
     const level=i=>num(i/10,1)+" V";
     return {
-      ask:"讓 200 Hz 和 4 kHz 正弦波一起通過原濾波器。長時間量到混合訊號的有效值，輸入端 "+dry+" V、輸出端 "+wet+" V。拖左盤的合成向量，水平找低頻、垂直找高頻，各取最接近的 0.1 V。",
-      hint:"兩個頻率不同，長時間平均後，有效值的平方相加。每一頻段通過濾波器後，平方值要乘 10 的「分貝讀值除以十」次方。沿灰色輸入圓改變比例，觀察紫色等輸出曲線和右方讀值。",
+      ask:"讓 200 Hz 和 4 kHz 正弦波一起通過原濾波器。長時間量到混合訊號的有效值，輸入端 "+dry+" V、輸出端 "+wet+" V。直接拉動兩根頻譜線的頂端，調整各自的輸入有效值，取最接近的 0.1 V。",
+      hint:"兩個頻率不同，長時間平均後，有效值的平方相加。通過濾波器後，各頻段的平方值乘 10 的「分貝讀值除以十」次方。比較各色輸入線和旁邊的紫色輸出線，哪個頻段衰減得多？",
       axes:[axis("200 Hz",30,0,level),axis("4 kHz",30,0,level)],
       example:[round(10*L0),round(10*H0)],
       draw([i,j],t){
-        R(28,16,203,202,"#142b40",steel,5);
-        for(let k=0;k<=30;k+=5){
-          L(X(k),Y(0),X(k),Y(30),steel,1.3);L(X(0),Y(k),X(30),Y(k),steel,1.3);
+        R(15,14,225,174,"#142b40",steel,6);
+        for(let k=0;k<=30;k+=5)L(24,Y(k),229,Y(k),k%10?steel:dim,1.2);
+        for(const [k,n,gain,col]of [[0,i,a,blue],[1,j,b,gold]]){
+          const x=X[k],out=n*sqrt(gain);
+          L(x,Y(0),x,Y(n),col,6);L(x+27,Y(0),x+27,Y(out),violet,6);
+          L(x+19,Y(out),x+35,Y(out),violet,2.8);
+          W(x+10,205,k?"4 kHz":"200 Hz",col,16);
+          W(x+10,227,level(n),ink,17);
         }
-        P(curve(55,u=>[X(10*dry*cos(u*PI/2)),Y(10*dry*sin(u*PI/2))]),dim,2.2);
-        const value=a*i*i+b*j*j;
-        const low=sqrt(max(0,(value-a*900)/b)),high=min(30,sqrt(value/b));
-        if(high>low)P(curve(40,u=>{const n=sweep(low,high,u);return [X(sqrt(max(0,(value-b*n*n)/a))),Y(n)];}),violet,2.2);
-        L(X(0),Y(0),X(i),Y(0),blue,4);L(X(i),Y(0),X(i),Y(j),gold,4);
-        A(X(0),Y(0),X(i),Y(j),mint,3);
-        for(const [row,v,target]of [[0,input(i,j),dry],[1,output(i,j),wet]]){
-          const y=57+87*row;
-          W(353,y-20,(row?"OUT  ":"IN  ")+num(v,3)+" V",row?violet:ink,18);
-          L(270,y+10,448,y+10,steel,12);
-          L(270,y+10,270+40*v,y+10,row?violet:dim,8);
-          L(270+40*target,y-4,270+40*target,y+22,mint,2.3);
+        // A full 200 Hz cycle and twenty cycles at 4 kHz share one sweep.
+        // Input and output meters below use time averages, not this
+        // particular illustrative choice of zero initial phase.
+        R(256,14,210,79,"#142b40",steel,5);
+        L(263,54,459,54,dim,1.6,true);
+        const wave=u=>[263+196*u,54-.56*(i*sin(2*PI*u)+j*sin(40*PI*u))];
+        P(curve(200,wave),mint,1.8);dot(...wave(t),ink,3.1);
+        for(const [k,v,target,col]of [[0,input(i,j),dry,ink],[1,output(i,j),wet,violet]]){
+          const y=137+66*k;
+          W(361,y-22,(k?"OUT  ":"IN  ")+num(v,3)+" V",col,17);
+          L(266,y+4,456,y+4,steel,9);
+          L(266,y+4,266+43*v,y+4,col,6);
+          L(266+43*target,y-5,266+43*target,y+14,mint,2.4);
         }
-        W(354,207,level(i)+" / "+level(j),mint,17);
       },
-      grips:()=>[pad(0,1,gridXY,mint)],
-      live:([i,j])=>"200 Hz   "+level(i)+"    4 kHz   "+level(j)+"    IN   "+num(input(i,j),3)+" V    OUT   "+num(output(i,j),3)+" V",
+      grips:()=>[rail(0,line(30,X[0],Y(0),X[0],Y(30)),blue),rail(1,line(30,X[1],Y(0),X[1],Y(30)),gold)],
+      live:([i,j])=>"200\u202fHz\u202f"+level(i)+"    4\u202fkHz\u202f"+level(j)+"    IN\u202f"+num(input(i,j),3)+" V    OUT\u202f"+num(output(i,j),3)+" V",
       judge([i,j]){
         const ok=equal(i/10,L0,.05)&&equal(j/10,H0,.05);
         return {ok,note:ok?"兩個頻段的平方和由輸入決定。輸出端的高頻成分被削弱，第二只表才有辦法分辨配比。":
@@ -391,11 +432,21 @@
         const end=X(i),q=2*j*V(i,j);
         W(119,25,"Q₀ = "+num(Q)+" nC",ink,18);
         W(354,25,"C₂ = "+receiver(j),gold,18);
+        // Fixed half-plate and movable fan go to different terminals.
+        // Show both return paths, including at zero overlap.
+        const path=[[end,54],[end,51],[232,51],[232,146],[350,146],[350,Y]];
+        P([[29,54],[29,41],[451,41],[451,Y],[438,Y]],blue,2.7);
+        P(path,gold,2.7);
+        if(j){
+          const u=4.999*t,n=min(4,Math.floor(u));
+          dot(...path[n].map((x,k)=>x+(u-n)*(path[n+1][k]-x)),gold,3.3);
+        }
         R(31,59,end-31,96,"#15344c","none",2);
         R(24,54,10,106,blue);R(end-5,54,10,106,gold);
         for(let k=0;k<5;k++)L(38,68+k*19,end-10,68+k*19,dim,1.5,true);
         strip(58,170,202,170,24,4);
-        P([[350,Y],...curve(60,u=>point(350,Y,82,PI*(1+u)))],dim,2,"#1a3850",true);
+        const fixed=curve(60,u=>point(350,Y,88,PI*(1+u)));
+        P(fixed,"none",0,"#1a3850",true);P(fixed,blue,2);
         if(j)P([[350,Y],...curve(45,u=>point(350,Y,82,(180+15*j*u)*rad))],gold,2,"#72552e",true);
         for(let n=0;n<=12;n++)L(...point(350,Y,72,(180+15*n)*rad),...sector(n),dim,1.4);
         L(350,Y,...sector(j),gold,3);port(350,Y);
@@ -405,7 +456,7 @@
         L(441-404*delivered/Q,211,441-404*delivered/Q,231,ink,2.4);
       },
       grips:()=>[rail(0,line(24,X(0),108,X(24),108),gold),rail(1,list(12,sector),mint)],
-      live:([i,j])=>distance(i)+"    "+receiver(j)+"    U = "+num(V(i,j),3)+" V    Q₂ = "+num(2*j*V(i,j),3)+" nC",
+      live:([i,j])=>distance(i)+"    "+receiver(j)+"    U\u202f=\u202f"+num(V(i,j),3)+" V    Q₂\u202f=\u202f"+num(2*j*V(i,j),3)+" nC",
       judge([i,j]){
         const ok=equal(U,V(i,j))&&equal(2*j*V(i,j),delivered);
         return {ok,note:ok?"兩個電容最後共用同一個電壓。把兩邊的電荷加起來，能找回移板前的總量。":
@@ -510,38 +561,43 @@
   kit.consequence.add("transformer","變壓器的同相與正交電流",c=>{
     const primary=c.anchor.ys[0],U=sqrt(72*primary),target=[9,18,9][c.round],ratio=[1,-.5,-2][c.round];
     const chips=[.25,.5,1,2,4],active=s=>chips.reduce((u,z,k)=>u+z*s[k],0),reactive=j=>(j-24)/4;
-    const amount=round(4*target/U),x=k=>45+68*k,Y=j=>210-3.75*j;
+    const amount=round(4*target/U),x=s=>40+16*active(s),Y=j=>216-4*j,key=k=>28+46*k;
     const label=j=>pm(reactive(j))+" A";
     return {
-      ask:"原邊仍接 12 V，副邊改成電子負載。按上排接入同相電流模組，移右側引線調正交分量，超前為正。讓原邊實功率為 "+target+" W，正交電流是同相的 "+pm(ratio)+" 倍。各檔都是有效值。",
+      ask:"原邊仍接 12 V，副邊改成電子負載。點右側開關接入同相電流模組。上下拖左圖合電流箭頭的端點調正交分量，超前為正。讓原邊實功率為 "+target+" W，正交電流是同相的 "+pm(ratio)+" 倍。各檔都是有效值。",
       hint:"先用原來的 6 Ω 負載和量到的原邊電流求副邊電壓。理想變壓器兩側實功率相同，原來是純電阻。改接後只有同相電流消耗實功率，兩個分量的比例不因變壓而改變。",
       axes:[...chips.map(n=>choice(n+" A",["待接","接入"])),axis("正交電流",48,24,label)],
       example:chips.map((_,k)=>amount>>k&1).concat(24+round(amount*ratio)),
       draw(s,t){
-        const a=active(s),b=reactive(s[5]),u=max(a,abs(b));
-        const per=u<=.75?.25:u<=1.5?.5:u<=3?1:2,step=21/per,tip=[100+step*a,154-step*b];
-        for(const [k,n]of chips.entries()){
-          const u=x(k);
-          W(u,20,n+" A",s[k]?blue:dim,16);
-          R(u-25,39,50,30,s[k]?"#21516a":"#152434",s[k]?blue:steel,4);
-          L(u-17,56,u+17,s[k]?56:42,s[k]?blue:dim,3);
+        const a=active(s),b=reactive(s[5]),u=x(s),h=Y(s[5]);
+        // One ampere is 16 px on either axis. The reactive jaw follows
+        // the active tip when a branch is switched, without changing I⊥.
+        R(27,12,152,216,"#14283f",steel,8);
+        for(let n=0;n<9;n++)L(40+16*n,24,40+16*n,216,steel,1.2);
+        for(let n=0;n<=12;n++)L(40,24+16*n,168,24+16*n,steel,1.2);
+        L(40,120,169,120,dim,1.6);L(40,24,40,216,dim,1.6);
+        L(u,24,u,216,gold,1.6,true);
+        L(40,120,u,120,blue,4);L(u,120,u,h,gold,4);
+        if(a||b){
+          A(40,120,u,h,mint,2.5);
+          dot(40+(u-40)*t,120+(h-120)*t,ink,3.3);
         }
-        for(const radius of [21,42,63])C(100,154,radius,"none",steel,1.6);
-        L(26,154,191,154,dim,1.3);L(100,85,100,224,dim,1.3);
-        L(100,154,tip[0],154,blue,3.4);L(tip[0],154,...tip,gold,3.5);
-        if(a||b)A(100,154,...tip,mint,2.8);port(100,154);
-        W(350,163,"◯ "+per+" A",dim,16);
-        W(264,99,"I∥  "+num(a)+" A",blue,17);
-        W(264,146,"I⊥  "+label(s[5]),gold,17);
-        W(264,195,num(U*a,2)+" W",mint,18);
-        strip(439,210,439,30,48,8,10);
-        L(414,210,414,30,steel,7);
-        L(414,120,414,Y(s[5]),gold,5);
-        W(377,23,"+",gold,20);W(377,215,"−",gold,20);
-        W(357,119,"90°",dim,16);
+        port(40,120,ink);
+        W(201,24,"+6",dim,16);W(201,216,"−6",dim,16);
+        for(const [k,n]of chips.entries()){
+          const y=key(k),col=s[k]?blue:dim;
+          W(355,y,n+" A",col,16);
+          R(389,y-16,76,32,s[k]?"#205371":"#142131",s[k]?blue:steel,6);
+          L(403,y,451,y-(s[k]?0:11),col,3.7);
+          port(403,y,col);port(451,y,col);
+        }
+        for(const [k,[name,reading,col]]of [["I∥",num(a)+" A",blue],["I⊥",label(s[5]),gold],["P",num(U*a,2)+" W",mint]].entries()){
+          W(264,35+71*k,name,col,17);
+          W(264,62+71*k,reading,ink,18);
+        }
       },
-      grips:()=>[...chips.map((n,k)=>toggle(k,x(k),55,blue,n+" A")),rail(5,line(48,414,210,414,30),gold)],
-      live:s=>"I∥ = "+active(s)+" A    I⊥ = "+label(s[5])+"    P = "+num(U*active(s),3)+" W",
+      grips:s=>[...chips.map((n,k)=>({...toggle(k,427,key(k),blue,n+" A"),mark:false,radius:33})),rail(5,line(48,x(s),Y(0),x(s),Y(48)),gold)],
+      live:s=>"I∥\u202f=\u202f"+active(s)+" A    I⊥\u202f=\u202f"+label(s[5])+"    P\u202f=\u202f"+num(U*active(s),3)+" W",
       judge(s){
         const a=active(s),b=reactive(s[5]),ok=equal(U*a,target)&&equal(b,ratio*a);
         return {ok,note:ok?"同相電流決定實功率。加入正交分量會增大總電流的有效值，電壓不變時，實功率仍相同。":
@@ -596,37 +652,46 @@
     const time=i=>(i+1)/4,shift=j=>j/4;
     const work=(i,j)=>[I*(x*time(i)-shift(j)),-I*(z*time(i)-shift(j))];
     const T=-(back+front)/(I*(z-x)),sec=i=>time(i)+" s",meters=j=>shift(j)+" m";
-    const shutter=list(31,i=>point(93,107,73,(140+i*8)*rad));
+    const X=d=>26+14.9*d,Y=d=>152+10.5*d;
+    const frontTrack=list(31,i=>[X(gap+z*time(i)),47]);
+    const camera=list(48,j=>[X(shift(j)),110]);
     return {
-      ask:"從量到的間距開始，兩棒維持原速。轉快門盤選經過時間，把取景框拖到相機等速右移的終點。從相機看，磁力對後棒做功 "+pm(back,3)+" J，對前棒做功 "+pm(front,3)+" J。找出這張照片。",
+      ask:"從量到的間距開始，兩棒維持原速。沿上方軌道拖前棒，選定拍照時刻。把相機拖到等速右移的終點。下方是相機所見，虛線是初始棒位。磁力對後棒做功 "+pm(back,3)+" J，對前棒做功 "+pm(front,3)+" J。找出這張照片。",
       hint:"軌距 1 m，場強 1 T。兩棒各受大小為 I 牛頓的力，後棒向右、前棒向左。各棒相對位移要減相機位移。兩份功相加時，相機位移的項會怎麼變？",
       axes:[axis("曝光歷時",31,0,sec),axis("相機右移",48,0,meters)],
       example:[round(T*4)-1,round(4*(x*T-back/I))],
       draw([i,j],t){
-        const seconds=time(i),s=shift(j);
-        C(93,107,79,"#152c43",steel,2);P(shutter,dim,3);
-        for(const [n,q]of shutter.entries())L(...point(93,107,n%4===3?60:67,(140+n*8)*rad),...q,dim,1.5);
-        L(93,107,...shutter[i],gold,3);port(93,107);
-        W(92,204,sec(i),gold,19);
-        const span=seconds*(z-x)+gap;
-        W(324,23,"Δx = "+num(span)+" m",ink,17);
-        // Camera coordinates, with a dotted outline of the initial rods.
-        const k=302,scale=5.55;
-        for(const y of [63,112])L(228,y,k+29*scale,y,steel,4);
-        for(const u of [0,gap])L(k+scale*u,47,k+scale*u,125,dim,2.2,true);
-        for(const [u,col,d]of [[x*seconds,blue,1],[gap+z*seconds,gold,-1]]){
-          const a=k+scale*(u-s);
-          const y=d>0?76:100;
-          R(a-5,54,10,66,col,"none",2);A(a,y,a+d*21,y,col,3);
+        const seconds=time(i),s=shift(j),a=x*seconds,b=gap+z*seconds;
+        W(72,16,sec(i),gold,18); W(315,16,"Δx = "+num(b-a)+" m",ink,17);
+        for(const [f,v,y]of [[X,0,47],[Y,s,180]]){
+          const left=f(f===X?0:-12),right=f(29);
+          for(const h of [y-12,y+12])L(left,h,right,h,steel,4);
+          for(const u of [0,gap])L(f(u),y-20,f(u),y+20,dim,2,true);
+          for(const [u,o,col,dir] of [[a,0,blue,1],[b,gap,gold,-1]]){
+            const after=f(u-v),before=f(o);
+            const h=dir>0?y-19:y+19;
+            R(after-5,y-16,10,32,col,"none",2);
+            if(f===Y){
+              A(after,y,after+dir*22,y,col,2.8);
+              if(abs(after-before)>1) L(before,h,after,h,col,2.6);
+              dot(before+(after-before)*t,h,col);
+            }
+          }
         }
-        const X0=220+4.6*j;
-        R(X0-15,148,30,24,"#1e4854",mint,4);C(X0,160,7,bg,mint,2);
-        L(X0,148,k,125,mint,1.6,true);
-        strip(220,180,220+4.6*48,180,48,8);
-        W(323,208,meters(j)+"    "+num(s/seconds,2)+" m/s",mint,17);
+        const pos=X(s);
+        strip(frontTrack[0][0],69,frontTrack[31][0],69,31,4);
+        strip(X(0),131,X(12),131,48,8);
+        L(X(0),110,pos,110,mint,2.7);
+        L(pos,110,Y(0),160,mint,1.6,true);
+        R(pos-15,98,30,24,"#1e4854",mint,4);
+        P([[pos-8,98],[pos-5,93],[pos+5,93],[pos+8,98]],mint,2);
+        C(pos,110,8,bg,mint,2);
+        W(346,107,meters(j)+"    "+num(s/seconds,2)+" m/s",mint,17);
+        W(119,222,"W₁  "+pm(work(i,j)[0],3)+" J",blue,17);
+        W(354,222,"W₂  "+pm(work(i,j)[1],3)+" J",gold,17);
       },
-      grips:()=>[rail(0,shutter,gold),rail(1,line(48,220,160,220+4.6*48,160),mint)],
-      live:([i,j])=>sec(i)+"    "+meters(j)+"    W₁ / W₂   "+work(i,j).map(x=>pm(x,3)+" J").join("   "),
+      grips:()=>[rail(0,frontTrack,gold),rail(1,camera,mint)],
+      live:([i,j])=>sec(i)+"    "+meters(j)+"    "+work(i,j).map((x,k)=>(k?"W₂":"W₁")+"\u202f"+pm(x,3)+" J").join("   "),
       judge([i,j]){
         const [a,b]=work(i,j),ok=equal(a,back)&&equal(b,front);
         return {ok,note:ok?"換相機會改變各棒的位移與做功。兩力等大反向，總功不受參考系改變，損失的機械能轉為焦耳熱。":
@@ -651,14 +716,22 @@
         R(29,6,152,210,"#142839",steel,5);
         for(let n=0;n<35;n+=5)L(...source(n,0),...source(n,52),steel,1);
         for(let n=0;n<=50;n+=5)L(...source(0,n),...source(34,n),steel,1);
-        const src=source(i,j);
+        const src=source(i,j),travel=t*max(d(i,j,0),d(i,j,1));
         for(const [k,col] of [blue,gold].entries()){
           const q=k?right:left,z=d(i,j,k),Y0=64+108*k;
           L(...src,...q,col,2.4);port(...q,col);
-          dot(sweep(src[0],q[0],t),sweep(src[1],q[1],t),col,3.5);
+          // The pulse travels the same number of wavelengths on both
+          // paths in one frame. Only the nearer station receives it first.
+          const progress=z?min(1,travel/z):1;
+          for(let n=1;n<z;n++){
+            C(sweep(src[0],q[0],n/z),sweep(src[1],q[1],n/z),3,bg,col,1.7);
+          }
+          dot(sweep(src[0],q[0],progress),sweep(src[1],q[1],progress),ink,3);
+          if(progress===1)C(...q,10,"none",col,1.8);
           W(269,Y0-40,(k?"B":"A")+"  "+num(z,3)+" λ",col,17);
           L(221,Y0,455,Y0,steel,1.6);
           P(curve(96,f=>[220+230*f,Y0-20*sin(f*PI*2*z)]),col,2.7);
+          dot(220+230*progress,Y0-20*sin(progress*PI*2*z),ink,3.3);
           W(401,Y0-40,"→ "+(k?b:a)+" λ",ink,17);
         }
         W(left[0],229,"A",blue,16);W(right[0],229,"B",gold,16);
@@ -773,7 +846,7 @@
         const q=readings(i,j);
         for(const [k,goal] of [heat,force].entries()){
           const y=70+k*79;
-          W(240,y-18,(k?"F   ":"P   ")+num(q[k],2),ink,17);
+          W(240,y-18,(k?"F   ":"P   ")+num(q[k],abs(q[k]-(k?force:heat))<=.005+1e-8?3:2),ink,17);
           L(182,y+9,298,y+9,steel,8);
           L(182,y+9,182+116*min(1,q[k]/(1.5*goal)),y+9,k?blue:gold,6);
           L(259.33,y-2,259.33,y+19,mint,2.6);
@@ -797,27 +870,43 @@
     const area=i=>(i+1)/2,depth=j=>j/2,volume=(i,j)=>area(i)*depth(j);
     const lift=(i,j)=>10*volume(i,j)*(bottom+depth(j)/2);
     const allowed=(i,j)=>depth(j)>=required&&lift(i,j)<=supply+1e-8;
-    const X=i=>22.8+i*3.8,Y=j=>193-j*5.4,shape=grid(79,30,(i,j)=>[X(i),Y(j)]);
-    const best=shape.map(p=>p.slice(2)).filter(q=>allowed(...q)).sort(([i,j],[k,l])=>volume(k,l)-volume(i,j))[0];
+    // A sight tube of negligible capacity follows the tank surface.
+    // The float switch moves on its arm. Water depth and source level
+    // use one common 9 px/m scale, including the tank pedestal.
+    const X=i=>19+(i+1)*3.8,Y=j=>193-j*4.5;
+    const float=j=>[454-sqrt(84**2-(Y(j)-125.5)**2),Y(j)];
+    const best=list(79,i=>list(30,j=>[i,j])).flat().filter(q=>allowed(...q)).sort(([i,j],[k,l])=>volume(k,l)-volume(i,j))[0];
     const base=i=>area(i)+" m²",level=j=>depth(j)+" m";
     return {
-      ask:"今天發的電只有一半轉成水的重力位能。空水箱底面比水源高 "+bottom+" m。拖動水面右上角，左右改底面積、上下改水深。蓄水深至少 "+required+" m，在不透支電量下存最多水。每立方公尺水重 10 kN。",
+      ask:"今天發的電只有一半轉成水的重力位能。空水箱底面比水源高 "+bottom+" m。拉動右側箱壁改底面積，扳動右圖浮臂設定停水高度。蓄水深至少 "+required+" m，在不透支電量下存最多水。每立方公尺水重 10 kN。",
       hint:"1 kWh 是 3600 kJ。最後一杯水比第一杯升得高。等截面水箱裡，全部水的平均抬升高度是箱底高度加一半水深。把體積乘每立方公尺重量再乘這個高度。",
       axes:[axis("底面積",79,14,base),axis("水深",30,4,level)],example:best,
       draw([i,j],t){
-        const x=X(i),y=Y(j),need=lift(i,j);
-        R(19,y,x-19,193-y,"#155675","none",0);
-        P([[19,24],[19,193],[x,193],[x,24]],ink,3);
-        L(19,y,x,y,blue,3);L(19,Y(2*required),323,Y(2*required),gold,1.8,true);
-        L(19,(193+y)/2,x,(193+y)/2,mint,2,true);
-        L(13,193,13,193+8*bottom,dim,2.5);L(6,193+8*bottom,90,193+8*bottom,blue,3);
-        W(189,218,base(i),mint,18);
-        W(398,33,level(j),blue,19);W(398,67,num(volume(i,j))+" m³",ink,19);
-        W(398,108,num(need,2)+" kJ",need>supply?red:mint,17);
-        L(335,138,461,138,steel,10);L(335,138,335+126*min(1,need/supply),138,need>supply?red:mint,7);
-        W(398,166,"≤ "+num(supply)+" kJ",dim,17);W(398,208,"h₀ = "+bottom+" m",ink,16);
+        const x=X(i),y=Y(j),need=lift(i,j),source=193+9*bottom,[u,v]=float(j);
+        const paint=need>supply?red:mint;
+        W(73,17,base(i),mint,17);W(182,17,num(volume(i,j))+" m³",ink,17);
+        W(395,13,level(j),blue,18);
+        L(23,35,310,35,steel,7);L(23,35,23+287*min(1,need/supply),35,paint,5);
+        W(390,35,num(need,2)+" kJ",paint,16);
+        R(19,y,x-19,193-y,"#135776","none",0);
+        P([[19,49],[19,193],[x,193],[x,49]],ink,3);
+        L(x-4,49,x+4,49,ink,3);L(x,45,x,195,mint,3.8);
+        L(19,y,x,y,blue,3);
+        L(19,Y(2*required),330,Y(2*required),gold,1.8,true);
+        if(j)L(19,(193+y)/2,x,(193+y)/2,mint,2.3,true);
+        for(let n=0;n<=79;n+=5)L(X(n),184,X(n),193,dim,1.5);
+        L(11,193,11,source,dim,2.5);L(5,source,78,source,blue,3);
+        W(142,219,"h₀ = "+bottom+" m",ink,16);
+        W(374,220,"≤ "+num(supply)+" kJ",dim,17);
+        P([[346,53],[346,193],[425,193],[425,53]],steel,2);
+        for(let m=0;m<=30;m+=2)L(346,Y(m),m%10?352:359,Y(m),dim,1.5);
+        R(348,y,75,193-y,"#145068","none",0);
+        L(x,y,346,y,blue,1.6,true);L(346,y,425,y,blue,2.5);
+        P(curve(30,h=>float(30*h)),dim,1.7);
+        L(454,125.5,u,v,ink,4);C(454,125.5,10,steel,ink,2);port(454,125.5);
+        R(u-17,v-6,34,12,blue,"none",5);
       },
-      grips:()=>[pad(0,1,shape,blue)],
+      grips:()=>[rail(0,line(79,X(0),57,X(79),57),mint),rail(1,list(30,float),blue)],
       live:([i,j])=>base(i)+"    "+level(j)+"    "+num(volume(i,j))+" m³    "+num(lift(i,j))+"\u202f/\u202f"+num(supply)+"\u00a0kJ",
       judge([i,j]){
         const ok=allowed(i,j)&&equal(volume(i,j),volume(...best));

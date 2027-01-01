@@ -10,6 +10,12 @@
   const u=(v,label,d=2)=>val(v,d)+"\u00a0"+label;
   const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
   const near=(a,b,d=1e-8)=>Math.abs(a-b)<=d+1e-9;
+  // Use the same physical band before and after formatting.
+  function digits(x,target,band,places){
+    const inside=near(x,target,band);
+    while(places<8&&near(+x.toFixed(places),target,band)!==inside)places++;
+    return places;
+  }
   const points=(n,f)=>Array.from({length:n+1},(_,i)=>f(i,i/n));
   const mesh=(n,m,f)=>points(n,i=>points(m,j=>[...f(i,j),i,j])).flat();
   const polar=(x,y,r,a)=>[x+r*Math.cos(a),y+r*Math.sin(a)];
@@ -392,12 +398,16 @@
     };
     const target=sample(example).map(q=>val(q,3));
     const live=([i,j])=>[inside(i),outside(j)].map(x=>Math.round(500*x)).join(" ～ ")+" μm";
+    // Read the sample's two speed cutoffs on opposite halves of the
+    // parabola. Two horizontal cuts of that profile give a coaxial annulus.
+    const x=s=>261+180*(1-s*s),y=s=>119-91*s,probe=s=>[x(s),y(s)];
+    const edges=[points(11,k=>probe(inside(k))),points(11,k=>probe(-outside(k)))];
     return {
-      ask:"原管 Re＝"+re+"，取充分發展的層流。拉左側內緣和上方外緣，只取兩圓間的液體，不擾動原流場。每秒取 "+target[0]+" ± 0.015 mL，截面平均速率 "+target[1]+" ± 0.035 m/s。",
+      ask:"原管 Re＝"+re+"，取充分發展的層流。沿右側速率曲線推兩顆探頭。上半部定內緣，下半部定外緣。只取左圖兩圓間的液體，不擾動原流場。每秒取 "+target[0]+" ± 0.015 mL，截面平均速率 "+target[1]+" ± 0.035 m/s。",
       hint:"圓管半徑 500 μm。半徑比例 s 之內流過總量的 2s²−s⁴。取樣量用原流量乘外、內比例之差。再除以環形面積可得平均速率。1 mL/s 除以 1 mm² 就是 1 m/s。",
       axes:[axis("取樣內半徑",11,6,k=>u(500*inside(k),"μm",0)),axis("取樣外半徑",11,0,k=>u(500*outside(k),"μm",0))],
       example,
-      grips:()=>[rail(0,points(11,i=>[119-101*inside(i),117]),gold),rail(1,points(11,j=>[119,117-101*outside(j)]),mint)],
+      grips:()=>[{...rail(0,edges[0],gold),reach:28},{...rail(1,edges[1],mint),reach:28}],
       draw([i,j],t){
         const a=inside(i),b=outside(j);
         C(119,117,101,bg,steel,6);
@@ -405,7 +415,14 @@
         C(119,117,101*a,bg,gold,2.5);
         for(let k=0;k<8;k++)L(...polar(119,117,95,k*pi/4),...polar(119,117,100,k*pi/4),dim,1.5);
         C(119,117,2.5,ink);
-        const x=s=>261+180*(1-s*s),y=s=>118-81*s;
+        for(const s of [-1,1]){
+          L(119,117-101*a*s,261,y(a*s),gold,1.4,true);
+          L(119,117-101*b*s,261,y(b*s),mint,1.4,true);
+          C(119,117-101*a*s,3,gold);
+          C(119,117-101*b*s,3,mint);
+          const speedBand=points(20,(_,z)=>probe((a+(b-a)*z)*s));
+          P([[261,y(a*s)],...speedBand,[261,y(b*s)]],"none",0,"#123946",true);
+        }
         for(const s of [-1,1])L(248,y(s),458,y(s),dim,3);
         for(let k=-9;k<=9;k++){
           const s=k/10,col=Math.abs(s)>=a&&Math.abs(s)<=b?blue:steel;
@@ -417,8 +434,9 @@
           L(261,y(a*s),x(a),y(a*s),gold,2);
           L(261,y(b*s),x(b),y(b*s),mint,2);
         }
-        W(348,17,u(Q,"mL/s",3),blue,17);
-        W(348,222,"2v = "+u(2*v,"m/s"),ink,16);
+        for(const [k,edge] of edges.entries())for(const p of edge)C(...p,2,k?mint:gold);
+        W(382,14,u(Q,"mL/s",3),blue,17);
+        W(382,224,"2v = "+u(2*v,"m/s"),ink,16);
       },
       live,
       judge(a){
@@ -533,7 +551,7 @@
       live,
       judge(a){
         const [T,P]=reading(a),ok=near(T,aim,.2)&&near(P,flux,.4);
-        return liveResult(ok,u(T,"°C",3)+" · "+u(P,"W",3),ok?
+        return liveResult(ok,u(T,"°C",digits(T,aim,.2,3))+" · "+u(P,"W",digits(P,flux,.4,3)),ok?
           "探頭穩定時仍有熱通過。兩片同倍率加深，溫度不變，傳熱卻增加。":
           !near(T,aim,.2)?(T>aim?"偏熱。把右邊的鰭浸深，增加它接觸較冷液體的面積。":"偏冷。多浸左邊，讓熱端的影響變大。"):
           P>flux?"溫度接近，傳熱太快。把架子提高，再維持兩側深度的比例。":"溫度接近，熱流不足。把架子降低，微調兩側的比例。");
@@ -561,7 +579,7 @@
       hint:"原 400 棒在左，用實測功率乘其長度（cm）再除以 4 得左段溫降。兩條新銅帶也用 400、截面 1 cm²。總功率是 320 除以兩段總長。熱橋平衡時兩個接點溫度相同。",
       axes:[axis("接點相對左端向右",58,52,k=>u(X(k),"cm")),axis("接點向下",32,1,k=>u(Y(k),"cm"))],
       example:best,
-      grips:()=>[pad(0,1,mesh(58,32,pt),gold)],
+      grips:()=>[{...pad(0,1,mesh(58,32,pt),gold),reach:28}],
       draw([i,j],t){
         const [x,y]=pt(i,j),[,T]=heat([i,j]),z=120+192*lead/(lead+c.anchor.z);
         for(let n=0;n<=32;n+=4)L(80,76+4*n,312,76+4*n,steel,1.3);
@@ -588,7 +606,7 @@
       live,
       judge(a){
         const [p,T]=heat(a),ok=error(a)<=1+1e-8;
-        return liveResult(ok,"ΔT = "+sign(T-node,3)+"°C · "+u(p,"W",3),ok?
+        return liveResult(ok,"ΔT = "+sign(T-node,digits(T-node,0,1.1,3))+"°C · "+u(p,"W",digits(p,target,.27,3)),ok?
           "兩條路的熱阻比例一樣，橋上就沒有溫差。即使平衡，兩路的總傳熱率仍可以不同。":
           !near(T,node,1.1)?(T>node?"新接點偏熱。增加左段在總長中所占的比例。":"新接點偏冷。讓左段占比縮小。"):
           p>target?"熱橋已接近平衡，支路功率偏高。把銅帶拉長。":"溫差接近，支路功率偏低。縮短兩段總長再配平。");
@@ -698,7 +716,7 @@
       live,
       judge(a){
         const q=read(a),diff=q.map((v,k)=>v-target[k]),ok=diff.every(n=>Math.abs(n)<=.16+1e-8);
-        return liveResult(ok,q.map(z=>val(z,4)).join(" / ")+" mm",ok?
+        return liveResult(ok,q.map((z,k)=>val(z,digits(z,target[k],.16,4))).join(" / ")+" mm",ok?
           "改變中心會讓兩端的相位一起平移，旋轉採樣棒則改變兩端的相位差。原點相消也不代表全線靜止。":
           Math.abs(diff[0])<.16?"藍端已接近。轉棒後把中心移回一些，讓藍端維持在同一條虛線。":
           (q[0]>q[1])!==(target[0]>target[1])?"兩端強弱次序相反。讓採樣棒朝另一邊傾。":"看兩端虛線與包絡的交點。包絡越寬，振幅越大。");
@@ -753,7 +771,7 @@
       live,
       judge(a){
         const q=read(a),diff=q.map((z,k)=>z-demand[k]),ok=diff.every(v=>Math.abs(v)<=.35+1e-8);
-        return liveResult(ok,q.map(v=>val(v,3)).join(" / ")+" dB",ok?
+        return liveResult(ok,q.map((v,k)=>val(v,digits(v,demand[k],.35,3))).join(" / ")+" dB",ok?
           "收窄號筒能加強軸上的聲音，離軸太遠的座位卻會變小聲。轉向和收窄的作用不同。":
           Math.abs(diff[0]-diff[1])>.7?(diff[0]>diff[1]?"上排相對太強，把軸轉低一些。":"下排相對太強，抬高號筒的中心方向。"):
           "兩排的差值已經接近。保持中心方向，改變開口大小，比較聲音是否都更接近指定值。");
@@ -1149,7 +1167,7 @@
       live,
       judge(a){
         const [r,s]=lost(a),ok=pass(a)&&a[0]===example[0];
-        return liveResult(ok,"A "+sign(-r,3)+" mm · B "+sign(-s,3)+" mm",ok?
+        return liveResult(ok,"A "+sign(-r,digits(-r,0,0,3))+" mm · B "+sign(-s,digits(-s,0,0,3))+" mm",ok?
           "眼瞳還容得下兩束光。瞳孔偏心時，最佳眼點也會隨兩束光的方向改變。":
           pass(a)?"兩束光都能通過。試著再開大光圈並微調眼點。":
           "負值表示有光被截掉。先找出兩束光都靠近瞳孔中心的位置，再調物鏡口徑。");
@@ -1218,45 +1236,83 @@
     const P0=c.anchor.ys[0],power=j=>1+.25*j;
     const meridians=[0,90,45],example=[[7,2],[24,8],[13,11]][c.round];
     const scan=([i,j])=>meridians.map(a=>P0+power(j)*Math.sin((a-5*i)*rad)**2);
-    const target=scan(example).map(x=>val(x)),radius=j=>50+4.5*j;
-    const at=(i,j)=>polar(121,120,radius(j),-i*5*rad);
+    const target=scan(example).map(x=>val(x));
+    // Each seat lies on its true optical meridian. Stagger consecutive
+    // holes across three radii to separate fingers on a small display.
+    const pivot=[173,166],slots=points(35,k=>polar(...pivot,94+27*(k%3),-5*k*rad));
+    const stock=points(12,k=>[24+34*k,217]);
+    const lens=k=>u(power(k),"D");
+    function port(card,k){
+      const [x,y]=(card?stock:slots)[k],targets=card?slots:stock;
+      const change=(a,p,q)=>{
+        const u=x+p[0]-q[0],v=y+p[1]-q[1];
+        let best=-1,d=card?18:20;
+        for(let n=0;n<targets.length;n++){
+          const r=Math.hypot(u-targets[n][0],v-targets[n][1]);
+          if(r<d){d=r;best=n}
+        }
+        return best<0?a:card?[best,k]:[k,best];
+      };
+      const name=card?lens(k):5*k+"°";
+      return {...handle([0,1],x,y,change,card?blue:gold,{name,mark:false}),
+        targets,targetRadius:card?10.5:15,portGroup:card?"glass":"axis",
+        portLabel:card?"柱鏡試片":"軸向卡槽"};
+    }
+    const grips=[...stock.map((_,k)=>port(true,k)),...slots.map((_,k)=>port(false,k))];
     const live=([i,j])=>"θ = "+5*i+"° · C = "+u(power(j),"D");
     return {
-      ask:"在原鏡組貼上一片可調正柱鏡。拖鏡軸旋轉，往外拉會加強柱鏡。要求 0°、90°、45° 三方向的總屈光度依序為 "+target.map(x=>sign(x)).join("、")+" D，各容許 0.07 D。",
-      hint:"原鏡組的屈光度在各方向相同。正柱鏡在軸向不加度數，在垂直軸向加 C。方向 φ 的增加量是 C sin²(φ−θ)。兩個垂直方向的增加量合起來是多少？",
+      ask:"從下排把一片正柱鏡拖到上方的軸向孔，也能依序點兩處。孔位從右起逆時針每隔五度，三排交錯。要求 0°、90°、45° 三方向的總屈光度依序為 "+target.map(x=>sign(x)).join("、")+" D，各容許 0.07 D。",
+      hint:"下排標示柱鏡的屈光度，每格相差 0.25 D。原鏡組的屈光度在各方向相同。正柱鏡在軸向不加度數，在垂直軸向加 C。方向 φ 的增加量是 C sin²(φ−θ)。兩個垂直方向的增加量合起來是多少？",
       axes:[axis("柱鏡軸向",35,31,i=>5*i+"°"),axis("柱鏡強度",12,3,j=>u(power(j),"D"))],
       example,
-      grips:()=>[pad(0,1,mesh(35,12,at),gold)],
+      grips:()=>grips,
       draw([i,j],t){
-        const a=-i*5*rad,n=radius(j);
-        C(121,120,107,bg,steel,4);
-        for(let k=0;k<36;k++)L(...polar(121,120,k%3?102:97,-5*k*rad),...polar(121,120,107,-5*k*rad),dim,k%3?1:2);
-        for(const m of meridians)L(...polar(121,120,-97,-m*rad),...polar(121,120,97,-m*rad),steel,1.5,true);
-        C(121,120,n,"none",dim,1.5);
-        for(let k=-4;k<=4;k++){
-          const d=k*n/5,u=Math.sqrt(n*n-d*d);
-          const p=polar(121,120,d,a+pi/2);
-          L(...polar(...p,-u,a),...polar(...p,u,a),k===0?gold:blue,k===0?4:1.6);
+        const a=-i*5*rad;
+        for(const r of [94,121,148])arc(...pivot,r,-pi,0,steel,1.5,80);
+        for(let k=0;k<36;k++){
+          const phi=-k*5*rad;
+          L(...polar(...pivot,79,phi),...slots[k],k%3?steel:dim,1.5);
         }
-        C(121,120,4.2,bg,ink,1.8);
-        W(353,23,"P = "+sign(P0)+" D",ink,17);
-        const X=d=>265+(d-P0)*46;
+        L(...pivot,...slots[i],gold,3.2);
+        for(const [k,p] of slots.entries()){
+          C(...p,8,k===i?gold:bg,k%3?blue:mint,1.8);
+          C(...p,k===i?3.5:1.8,k===i?bg:dim);
+        }
+        for(const k of [0,9,18,27]){
+          const [x,y]=polar(...pivot,61,-5*k*rad);
+          R(x-20,y-11,40,22,bg,"none",3);
+          W(x,y,5*k+"°",ink,16);
+        }
+        const r=27;
+        C(...pivot,r+2,"#183b57",blue,2.4);
+        for(let k=-3;k<=3;k++){
+          const d=7*k,h=Math.sqrt(r*r-d*d),p=polar(...pivot,d,a+pi/2);
+          L(...polar(...p,-h,a),...polar(...p,h,a),k?blue:gold,k?1.8:3.6);
+        }
+        W(400,17,"P = "+sign(P0)+" D",ink,16);
+        const X=d=>338+(d-P0)*31;
         for(const [k,d] of scan([i,j]).entries()){
-          const y=82+k*60;
-          W(278,y-21,meridians[k]+"°",dim,17);
-          W(392,y-21,sign(target[k])+" D",ink,16);
+          const y=60+k*48;
+          W(350,y-20,meridians[k]+"°",dim,16);
+          W(423,y-20,sign(target[k])+" D",ink,16);
           L(X(P0),y,X(P0+4),y,steel,7);
           L(X(P0),y,X(d),y,blue,6);
           C(X(P0+(d-P0)*t),y,3,ink);
           L(X(target[k]),y-8,X(target[k]),y+8,gold,3);
         }
+        W(400,183,"C "+lens(j),blue,16);
+        for(const [k,[x,y]] of stock.entries()){
+          C(x,y,15,k===j?blue:"#193550",k===j?ink:steel,1.6);
+          W(x,y,Math.floor(power(k))+["","¼","½","¾"][k%4],k===j?bg:ink,16);
+        }
+        W(462,217,"D",blue,16);
       },
       live,
       judge(a){
         const p=scan(a),fit=p.map((v,k)=>near(v,target[k],.07)),ok=fit.every(Boolean);
-        return liveResult(ok,p.map(v=>sign(v,3)).join(" / ")+" D",ok?
+        return liveResult(ok,p.map((v,k)=>sign(v,digits(v,target[k],.07,3))).join(" / ")+" D",ok?
           "水平和鉛直方向決定柱鏡強度。斜方向的讀值讓互為鏡像的兩個軸向不再混淆。":
-          !near(p[0]+p[1],target[0]+target[1],.14)?"互相垂直的兩個讀數合計不符。調整柱鏡強度，旋轉無法改變總和。":
+          !near(p[0]+p[1],target[0]+target[1],.14)?"互相垂直的兩個讀數合計不符。換一片柱鏡。轉動同一片不會改變總和。":
           fit[0]&&fit[1]?"水平和鉛直都對了，45° 卻不合。把鏡軸換到鉛直線的另一側試試。":
           "旋轉鏡軸，讓屈光度增加較少的方向更靠近鏡軸。");
       }
@@ -1277,13 +1333,16 @@
     };
     const example=[[7,5],[23,11],[13,14]][c.round],target=lux(example).map(x=>val(x,1));
     const X=x=>39+60*x,Y=y=>170-60*y,tip=(i,j,s)=>[X(point(i,j,s)[0]),Y(point(i,j,s)[1])];
+    // Grip at the end of the rigid 1.1 m normal arm. Its height
+    // determines tilt uniquely. A parallel roll moves the stand.
+    const support=(i,j)=>[X(dist(i))-66*Math.cos(angle(j)*rad),170-66*Math.sin(angle(j)*rad)];
     const live=([i,j])=>"d = "+u(dist(i),"m")+" · θ = "+sign(angle(j))+"°";
     return {
-      ask:"固定原燈高度，假設各方向發光強度相同。拉展板中心改水平距離，拖頂端讓 1.6 m 高的板繞中心轉。要求上、下緣各 "+target.join("、")+" lx，容差 1 lx。正角度讓頂端遠離燈。",
+      ask:"固定原燈高度，假設各方向發光強度相同。拖垂直於展板的綠色支臂。左右推底座，上下扳動讓 1.6 m 高的板繞中心轉。要求上、下緣各 "+target.join("、")+" lx，容差 1 lx。正角度讓頂端遠離燈。",
       hint:"用原照度乘原斜距的三次方再除以 2 m，還原發光強度 I，取到整數 cd。新燈距沿板面法向的正投影為 d cos θ＋燈高 sin θ。各點照度為 I 乘這段長度，除以各點至燈距的三次方。",
       axes:[axis("展板中心水平距離",30,28,i=>u(dist(i),"m")),axis("展板仰角",16,1,j=>sign(angle(j))+"°")],
       example,
-      grips:([i])=>[rail(0,line(30,X(1.5),170,X(4.5),170),mint),rail(1,points(16,j=>tip(i,j,.8)),gold)],
+      grips:()=>[{...pad(0,1,mesh(30,16,support),mint),reach:29}],
       draw([i,j],t){
         const x=X(dist(i)),a=angle(j)*rad,v=lux([i,j]);
         L(39,Y(h),39,170,steel,5);
@@ -1296,8 +1355,13 @@
         }
         C(39,Y(h),13,bg,gold,3);C(39,Y(h),7,gold);
         L(x,170,x,112,dim,1.5,true);
-        A(x,170,x-43*Math.cos(a),170-43*Math.sin(a),mint,2.4);
-        arc(x,170,48,-125*rad,-45*rad,dim,1.8);
+        arc(x,170,66,145*rad,225*rad,dim,1.6);
+        for(let h=0;h<17;h+=2)L(...support(i,h),...polar(x,170,61,(180+angle(h))*rad),dim,1.9);
+        L(x,170,...support(i,j),mint,4);
+        C(...support(i,j),6,steel,mint,2.4);
+        const arm=(u,v)=>[x-u*Math.cos(a)+v*Math.sin(a),170-u*Math.sin(a)-v*Math.cos(a)];
+        P([arm(0,11),arm(11,11),arm(11,0)],mint,1.8);
+        R(x-10,167,20,7,steel,dim,2);
         L(...tip(i,j,.8),...tip(i,j,-.8),ink,7);
         C(...tip(i,j,-.8),6,blue,bg,1.6);
         W(197,24,"h = "+u(h,"m"),ink,17);

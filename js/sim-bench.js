@@ -77,7 +77,7 @@
     "continuity-hydraulic": [["小活塞壓 10 cm，大活塞升", "cm", r => 10 / r, 2]],
     "u-tube-manometer": [["換算成血壓計單位", "mmHg", p => p / 133.3, 1]],
     "phase-change": [["融化後再燒到沸騰要", "s", (m, p) => m * 4186 * 100 / p, 0]],
-    "heat-transfer": [["開 10 小時漏掉的電", "度", (t, r, q) => q / 100, 2]],
+    "heat-transfer": [["10 小時散失的熱能", "kWh", (t, r, q) => q / 100, 2]],
     "heat-conduction": [["1 小時可以熔掉的冰", "g", (t, l, p) => p * 3600 / 334, 0]],
     "thermal-expansion": [["兩端卡死時的熱應力", "MPa", (l, t) => 2.4 * t, 0]],
     "calorimetry-mixing": [["熱水放出的熱（冷水 100 g）", "kJ", (h, c, t) => 0.14 * 4.186 * (h - t), 2]],
@@ -110,7 +110,7 @@
     "lens-combination": [["總屈光度", "D", (p, q) => 100 / p + 100 / q, 2]],
     "photometry-inverse-square": [["剛好 500 lx（閱讀照明）的距離", "m", (r, i) => Math.sqrt(i / 500), 2]],
     "prism-spectrometer": [["對稱光路的入射角", "°", (p, d) => (p + d) / 2, 1]],
-    "fresnel-diffraction": [["中心亮度是入射光的", "倍", (r, z, n) => 4 * Math.pow(Math.sin(PI * n / 2), 2), 2]],
+    "fresnel-diffraction": [["中心亮度是入射光的", "倍", (r, z, n) => 4 * Math.pow(Math.sin(PI * n / 2), 2), 4]],
 
     /* ---------- 電 ---------- */
     "kirchhoff": [["另一支路 I₃（24 Ω）", "A", v => v / 24, 3], ["總電流 I₁ = I₂ + I₃", "A", (v, r) => v / r + v / 24, 3]],

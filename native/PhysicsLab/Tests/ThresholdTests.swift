@@ -7,6 +7,8 @@ final class ClassroomLinkTests: XCTestCase {
         let site = LabSite.bundled()
         for path in ["/#pendulum?teach=3", "/#photoelectric?threshold=dark",
                      "/ja/#photoelectric?threshold=message&teach=1",
+                     "/#photoelectric?threshold=dark&teach=1&ask=zero",
+                     "/ja/#photoelectric?threshold=arrival&teach=1&ask=uv",
                      "/missions.html?view=3d#freefall/teach/board/3",
                      "/missions.html#measurements/apply", "/ja/missions.html#measurements/teach/apply",
                      "/ja/missions.html?view=3d#photoelectric/teach/apply/2",
@@ -51,6 +53,39 @@ private extension MountedSite {
 
 @MainActor
 final class ThresholdTests: XCTestCase {
+    func testSixDiscussionLinksWorkOffline() async throws {
+        let host = try MountedSite()
+        defer { host.close() }
+        let cards = [("dark", "meters", "class-zero-fact"), ("dark", "draw", "class-pencil"),
+                     ("dark", "zero", "pulse"), ("trace", "passes", "clock"),
+                     ("arrival", "rate", "flash-bright"), ("arrival", "uv", "flash-ultraviolet")]
+        for language in ["", "ja/"] {
+            for (mode, question, control) in cards {
+                let query = "photoelectric?threshold=\(mode)&teach=1&ask=\(question)"
+                try await host.visit("/\(language)#" + query,
+                    until: "document.querySelector('.th-step[aria-current=step]')?.hash === '#\(query)' && document.querySelector('[data-th=\(control)]')")
+                try await host.check("""
+                    (() => {
+                      const find = key => document.querySelector('[data-th="' + key + '"]');
+                      const box = document.getElementById("threshold-view");
+                      if (box.dataset.teaching !== "true" || find('\(control)').disabled) return false;
+                      if (box.querySelectorAll(".th-step").length !== 6) return false;
+                      if (("\(question)" === "uv" && find("flash-bright")) ||
+                          ("\(question)" === "rate" && find("flash-ultraviolet"))) return false;
+                      find("class-sheet").click();
+                      const sheet = document.querySelector(".th-class-sheet[open]");
+                      if (!sheet || sheet.querySelector("textarea")) return false;
+                      const ok = sheet.querySelectorAll(".th-class-card").length === 6 &&
+                          sheet.querySelectorAll(".th-empty-track").length === 2 &&
+                          sheet.querySelector(".th-card-link[aria-current=step]")?.hash === location.hash;
+                      sheet.close();
+                      return ok;
+                    })()
+                    """)
+            }
+        }
+    }
+
     func testTeacherNodesAreIsolatedAndExportIsLocal() async throws {
         let host = try MountedSite()
         defer { host.close() }

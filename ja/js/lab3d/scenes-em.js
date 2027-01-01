@@ -122,8 +122,10 @@
   function brush(k, Y, side, z, r) {
     const { P, M, V, world } = k, x0 = side * (r + 2.1), x1 = side * (r + 0.55), len = Math.hypot(x0 - x1, Y - 2), s = P.box(0.18, len, 0.85, M.brass(), 0.04);
     s.position.set((x0 + x1) / 2, 2 + (Y - 2) / 2, z); s.rotation.z = Math.atan2(x0 - x1, Y - 2);
-    const pad = P.at(P.box(0.8, 1.3, 1, M.black(), 0.1), side * (r + 0.42), Y, z), post = P.at(P.post(side > 0), side * (r + 3.2), 2.2, z); world.add(s, pad, post);
-    return V(side * (r + 3.2), 3.4, z);
+    const x = side * (r + 3.2), pad = P.at(P.box(0.8, 1.3, 1, M.black(), 0.1), side * (r + 0.39), Y, z);
+    const lug = P.at(P.box(1.9, 0.16, 0.92, M.brass(), 0.04), x - side * 0.4, 2.18, z);
+    world.add(s, pad, lug, P.at(P.post(side > 0), x, 2.26, z));
+    return V(x, 2.26 + 1.28, z);
   }
   /* 矩形線圈：半寬 a（垂直軸向）、半長 b（沿軸），圓角；回傳中心線的點，沿著它跑電流光點 */
   function loopPath(V, a, b, n) {
@@ -131,8 +133,30 @@
     line(a, -b + c, a, b - c, n); arc(a - c, b - c, 0); line(a - c, b, -a + c, b, n); arc(-a + c, b - c, Math.PI / 2); line(-a, b - c, -a, -b + c, n); arc(-a + c, -b + c, Math.PI); line(-a + c, -b, a - c, -b, n); arc(a - c, -b + c, -Math.PI / 2);
     return pts;
   }
-  const curveOf = pts => new T.CatmullRomCurve3(pts, true, "catmullrom", 0.3);
-  /* 沿封閉曲線跑的電流光點 */
+  // One open conductor. The end runs stay straight, in lanes either side of the
+  // shaft. Only advance to the next lane on a long straight run. The y-z
+  // projection, including the corner radii, is identical on every turn.
+  function winding(k, rot, turns, radius) {
+    const { T, V, M } = k, loop = loopPath(V, GEN.a, GEN.b, 10), n = loop.length;
+    const start = loop.findIndex(p => Math.abs(p.y) < 1e-8 && p.z > 0), pts = [];
+    const lane = u => (u - turns / 2) * 0.76 + (u < turns / 2 ? -0.98 : 0.98);
+    for (let i = 1; i < turns * n; ++i) {
+      const p = loop[(start + i) % n].clone(), u = i / n;
+      const leg = Math.floor(2 * u), z = leg % 2 ? -p.z : p.z;
+      const f = clamp(0.5 - z / (2 * (GEN.b - 0.9)), 0, 1);
+      p.x = (1 - f) * lane(leg / 2) + f * lane((leg + 1) / 2);
+      pts.push(p);
+    }
+    const curve = new T.CatmullRomCurve3(pts, false, "catmullrom", 0.3);
+    curve.arcLengthDivisions = turns * 200;
+    rot.add(new T.Mesh(new T.TubeGeometry(curve, turns * 160, radius, 10, false), M.copper()));
+    const startPost = pts[0], endPost = pts[pts.length - 1];
+    for (const p of [startPost, endPost]) {
+      const contact = k.P.ball(radius + 0.02, M.brass(), 14); contact.position.copy(p); rot.add(contact);
+    }
+    return { curve, start: startPost, end: endPost };
+  }
+  /* 沿著繞組移動的電流光點 */
   function runners(k, parent, curve, n, size) {
     const a = Array.from({ length: n }, () => { const s = k.P.glow(0xffe27a, size, 0.95); s.renderOrder = 7; parent.add(s); return s; }), p = k.V(0, 0, 0);
     return { set(phase, on) { a.forEach((s, i) => { s.visible = on; if (on) { curve.getPointAt((((i / n + phase) % 1) + 1) % 1, p); s.position.copy(p); } }); } };
@@ -223,14 +247,15 @@
    * 平面圖最難看懂的就是「中性面」：線圈平面垂直磁場時磁通量最大，電動勢卻是零。
    * 從正面沿著轉軸看，這一刻線圈剛好豎成一條線；轉到側面，整面都對著磁場。 */
   const GEN = { y: 15.5, a: 5.6, b: 7.2 };
+  const voltageRanges = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100];
   scene("ac-generator", {
     question: "コイルがどの位置に来たとき、電流はちょうど 0 になりますか？",
-    answer: "中性面、つまりコイルの面が磁場に正面を向けたときです。磁束は最大ですが、その瞬間は変化していないので誘導電流は流れません。",
+    answer: "コイルが中性面を通るとき、磁束の絶対値は最大ですが、その瞬間の変化率はゼロなので、誘導電流は流れません。",
     radius: 29,
     views: [
-      { id: "main", label: "全体", az: 30, el: 24, r: 82, at: [1, 10.5, 2] },
+      { id: "main", label: "全体", az: 30, el: 24, r: 82, at: [1, 6.5, 2] },
       { id: "axis", label: "軸にそって見る", say: "軸にそって見ると、試験によく出る図になります。コイルが縦の線に見えるときが中性面で、横になったとき、両側の導線が磁力線をいちばん速く横切ります。", az: 0, el: 2, r: 62, at: [0, 13, 0] },
-      { id: "ring", label: "スリップリングとブラシ", say: "2 つのスリップリングはコイルの両端につながり、いっしょに回ります。ブラシは動かないので、向きが交互に変わる交流が取り出されます。", az: 40, el: 20, r: 36, at: [0, 12.5, 12] },
+      { id: "ring", label: "スリップリングとブラシ", say: "2本の引き出し線は別々のスリップリングにつながり、ブラシは動きません。模型では5巻きで示し、計算には設定した巻き数と1巻きあたりの面積 0.020 m² を使います。", az: 40, el: 20, r: 36, at: [0, 12.5, 12] },
       { id: "top", label: "上から見た図", az: 0, el: 86, r: 84, at: [0, 10, 3] }
     ],
     build(k) {
@@ -239,25 +264,35 @@
       // 轉子：線圈、軸、兩個滑環、搖把
       const rot = new T.Group(); rot.position.y = Y; world.add(rot);
       const ax = cyl(0.42, 34, M.steel(), 24); ax.rotation.x = Math.PI / 2; ax.position.z = 3.5; rot.add(ax);
-      const pts = loopPath(V, GEN.a, GEN.b, 10), curve = curveOf(pts), coil = grp(); rot.add(coil);
-      for (let i = 0; i < 5; i++) { const t = new T.Mesh(new T.TubeGeometry(curveOf(pts), 160, 0.26, 10, true), M.copper()); t.position.x = (i - 2) * 0.56; coil.add(t); }
+      const turns = 5, coil = winding(k, rot, turns, 0.26);
       const flux = new T.Mesh(new T.PlaneGeometry(2 * GEN.b - 0.4, 2 * GEN.a - 0.4), new T.MeshBasicMaterial({ color: 0x3f86e0, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false, toneMapped: false })); flux.rotation.y = Math.PI / 2; flux.userData.shadow = false; flux.renderOrder = 3; rot.add(flux);
       const rings = [11.4, 14.2].map(z => { const r = P.annulus(1.1, 1.75, 1.3, M.brass(), 48); r.rotation.x = Math.PI / 2; r.position.z = z; rot.add(r); const iso = cyl(1.1, 1.6, M.black(), 30); iso.rotation.x = Math.PI / 2; iso.position.z = z; rot.add(iso); return r; });
-      [[1.0, 11.4], [-1.0, 14.2]].forEach(([y, z]) => rot.add(P.tube([V(0, y * GEN.a * 0.16, GEN.b), V(0, y * 0.9, GEN.b + 1.6), V(0, y * 0.9, z - 0.6)], 0.17, M.copper(), 24)));
+      // The second lead runs under the first slip ring inside the insulating sleeve.
+      rot.add(P.tube([coil.end, V(2.31, 1.1, 8.05), V(0.78, 1.23, 9.54), V(0, 1.37, 10.82)], 0.17, M.copper(), 32),
+        P.tube([coil.start, V(-2.31, -1.1, 8.05), V(-0.22, -0.89, 9.4), V(0, -0.78, 10.35),
+          V(0, -0.78, 12.24), V(0, -1.37, 13.62)], 0.17, M.copper(), 44));
       const crank = grp(box(0.9, 7, 0.7, M.iron(), 0.3), at(cyl(0.65, 3.4, M.darkwood(), 24), 0, 3, 1.9)); crank.children[1].rotation.x = Math.PI / 2; crank.position.set(0, 3, -13.4); crank.children[0].position.y = 0; const cg = grp(crank); rot.add(cg); crank.position.y = 2.8; crank.children[1].position.z = -1.9;
       [-10.4, 17.6].forEach(z => bearing(k, Y, z));
       // 電刷不跟著轉：右邊那片貼前面的環，左邊那片貼後面的環
       world.add(at(box(12, 2, 6, M.wood(), 0.3), 0, 1.1, 12.8)); const j1 = brush(k, Y, 1, 11.4, 1.75), j2 = brush(k, Y, -1, 14.2, 1.75);
-      // 外電路：電燈與中央歸零的檢流計
+      // 兩支電刷各接燈座及伏特計的同色端。正半週時右側電刷接到電位較高的一端。
       const lamp = P.bulb({ r: 2.0 }); lamp.position.set(18.5, 0, 14); world.add(lamp);
-      const gal = P.meter({ w: 10, h: 9.4, d: 4.4, center: true, max: 5, unit: "G", labels: 4 }); gal.position.set(-15, 0, 15); gal.rotation.y = 0.2; world.add(gal);
-      world.add(P.cable(j1, V(20.5, 1.2, 14), 0xb3382e, { r: 0.2, da: V(1, 0, 0), db: V(1, 0, 0), out: 2, bow: -1 }), P.cable(j2, V(gal.position.x + 3.6, 1.2, 18), 0x2b2f36, { r: 0.2, da: V(-1, 0, 0), db: V(0.5, 0, 1), out: 1.6, bow: -0.6 }), P.cable(V(16.5, 1.2, 14), V(gal.position.x - 1.6, 1.2, 18.6), 0x2b2f36, { r: 0.2, da: V(-0.2, 0, 1), db: V(-0.2, 0, 1), out: 2.6, bow: -3 }));
+      const volt = P.meter({ w: 10, h: 9.4, d: 4.4, center: true, max: 2, unit: "V", labels: 2 }); volt.position.set(-15, 0, 15); volt.rotation.y = 0.2; world.add(volt);
+      const wire = (device, pole, via) => {
+        const red = pole === "red", end = device.localToWorld(device[pole].clone());
+        world.add(P.tube([red ? j1 : j2, ...via, end], 0.2, M.tint(red ? 0xb3382e : 0x2b2f36, 0.55), 64));
+      };
+      // Keep the two insulated crossings above the table and clear of the bearing.
+      wire(lamp, "red", [V(7.4, 3.4, 10.4), V(9.5, 0.5, 9), V(17.5, 0.4, 9), V(22, 0.4, 11), V(22.6, 1.3, 14.4)]);
+      wire(lamp, "blk", [V(-4.9, 3.3, 16.6), V(-4.4, 0.8, 19.85), V(1, 0.55, 20), V(10, 0.45, 18), V(13.8, 0.57, 16.8)]);
+      wire(volt, "red", [V(5.85, 3.7, 13), V(6.6, 2.6, 16), V(5.6, 1.35, 20), V(0, 0.41, 22.6), V(-8, 0.31, 22.55), V(-10.8, 0.73, 20)]);
+      wire(volt, "blk", [V(-6.8, 3.3, 14.5), V(-8.8, 1.55, 16.9), V(-10, 1.4, 21), V(-15, 0.45, 23), V(-16.64, 0.8, 21)]);
       // 磁力線、法線、切割速度
       const bs = []; for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { const r = P.arrow(0x3f86e0, 0.1); bs.push({ r, y: y * 3.1, z: z * 4 }); world.add(r); } bs.sort((p, q) => Math.abs(p.y) + Math.abs(p.z) - Math.abs(q.y) - Math.abs(q.z));
-      const nv = P.arrow(0x1f9a5e, 0.17), vv = [P.arrow(0xffffff, 0.15), P.arrow(0xffffff, 0.15)]; world.add(nv, ...vv); const flow = runners(k, rot, curve, 16, 1.7);
+      const nv = P.arrow(0x1f9a5e, 0.17), vv = [P.arrow(0xffffff, 0.15), P.arrow(0xffffff, 0.15)]; world.add(nv, ...vv); const flow = runners(k, rot, coil.curve, 16, 1.7);
       const tn = label("法線 n̂", nv.tip, { cls: "is-green is-text", dy: -14 }), tv = label("v", vv[0].tip, { cls: "is-vec" }), t0 = label("中性面：電流は 0", V(0, Y + GEN.a + 3.6, 0), { cls: "is-warn is-text" }); label("磁場 B", V(-4.4, Y - 3.1, 4), { cls: "is-blue is-text", dy: 18,
         axis:[1,(v,s,[x,y,z],start)=>[x+7*(v-start),y,z]] });
-      part("コイル（電機子）", V(0, Y + GEN.a + 0.8, 0)); part("スリップリング", V(0, Y + 1.9, 14.2)); part("ブラシ", V(2.8, Y - 4, 11.4), { side: 1 }); part("ハンドル", V(0, Y + 5, -14)); part("検流計（0 が中央）", V(-15, 10, 15)); part("電球", V(18.5, 8, 14)); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
+      part("コイル（電機子）", V(0, Y + GEN.a + 0.8, 0)); part("スリップリング", V(0, Y + 1.9, 14.2)); part("ブラシ", V(2.8, Y - 4, 11.4), { side: 1 }); part("ハンドル", V(0, Y + 5, -14)); part("電圧計（0 が中央）", V(-15, 10, 15)); part("電球", V(18.5, 8, 14)); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0); let ph = 0;
       return {
         update(s, dt) {
@@ -266,11 +301,12 @@
           const n = clamp(Math.round(2 + s.B * 3.5), 2, 9); bs.forEach((q, i) => { if (i < n) q.r.set(a.set(-6.9, Y + q.y, q.z), b.set(6.9, Y + q.y, q.z)); else q.r.visible = false; });
           nv.set(a.set(0, Y, 0), b.set(c * 5, Y - sn * 5, 0));
           const L = clamp(s.w * 0.62, 0.8, 4.4); vv.forEach((q, i) => { const g = i ? -1 : 1, x = sn * GEN.a * g, y = c * GEN.a * g; q.set(a.set(x, Y + y, GEN.b * 0.5), b.set(x + c * L * g, Y + y - sn * L * g, GEN.b * 0.5)); });
-          const sat = s.E0 / (s.E0 + 3), u = s.E0 ? s.e / s.E0 : 0; gal.set(u * (0.3 + 0.65 * sat)); lamp.set((1 - Math.exp(-s.i * s.i * s.R * 3)) * 0.95);
-          ph += dt * clamp(u * 0.5, -0.5, 0.5); flow.set(ph, Math.abs(u) > 0.06); t0.show(Math.abs(sn) < 0.12); tv.show(vv[0].visible);
+          const range = voltageRanges.find(v => v >= s.E0 - 1e-9) || 100, u = s.E0 ? s.e / s.E0 : 0;
+          volt.set(clamp(s.e / range, -1, 1), range); lamp.set((1 - Math.exp(-s.i * s.i * s.R * 3)) * 0.95);
+          ph += dt * clamp(u * 0.5, -0.5, 0.5) / turns; flow.set(ph, Math.abs(u) > 0.06); t0.show(Math.abs(s.e) < 1e-9); tv.show(vv[0].visible);
         },
         hero: s => ({ label: "瞬間の起電力 e", value: s.e, unit: "V" }),
-        caption: s => { const v = Math.abs(Math.sin(s.th)); return v < 0.35 ? "コイルが磁場に正面を向け、通る磁力線は最多です。でも両側の導線は磁力線にそって動くだけで横切らないので、起電力はほぼ 0 です。" : v > 0.86 ? "コイルの面が磁場と平行で、通る磁力線は最少です。でも両側の導線がまっすぐ横切るので、起電力は最大になります。" : "中性面を通るたびに、導線が磁力線を横切る向きが入れかわり、検流計の針も反対側に振れます。"; }
+        caption: s => { const v = Math.abs(Math.sin(s.th)); return v < 0.35 ? "中性面に近づくほど、両側の導線の動きは磁場と平行に近づき、起電力はゼロに近づきます。" : v > 0.86 ? "コイルの面が磁場と平行になると、磁束はゼロですが、導線が磁力線を横切る速さは最大です。起電力の絶対値は最大になり、正負は針の振れる向きで分かります。" : "中性面を通るたびに、導線が磁力線を横切る向きが入れかわり、電圧計の針も反対側に振れます。"; }
       };
     }
   });
@@ -281,7 +317,7 @@
     answer: "整流子もいっしょに半回転して、電流を入れかえるからです。右側に来た導線には、いつも同じ向きに電流が流れるので、受ける力も変わりません。",
     radius: 29,
     views: [
-      { id: "main", label: "全体", az: 30, el: 24, r: 82, at: [1, 10.5, 1] },
+      { id: "main", label: "全体", az: 30, el: 24, r: 82, at: [1, 6, 1] },
       { id: "axis", label: "軸にそって見る", say: "軸にそって見ると、左の導線は上へ、右の導線は下へ力を受け、2 つの力がいっしょにコイルを回します。", az: 0, el: 2, r: 60, at: [0, 13, 0] },
       { id: "comm", label: "整流子", say: "整流子は半分に切った銅の輪です。すき間がブラシの位置に来ると左右が入れかわり、電流の向きが変わります。", az: 26, el: 26, r: 30, at: [0, 14.6, 10] }
     ],
@@ -289,15 +325,21 @@
       const { P, M, V, world, label, part } = k, { at, grp, box, cyl } = P, Y = GEN.y;
       poles(k, Y, { R: 7.1, W: 4.6, H: 8.6, D: 12 });
       const rot = new T.Group(); rot.position.y = Y; world.add(rot); const ax = cyl(0.42, 33, M.steel(), 24); ax.rotation.x = Math.PI / 2; ax.position.z = -1; rot.add(ax);
-      const pts = loopPath(V, GEN.a, GEN.b, 10), curve = curveOf(pts); for (let i = 0; i < 4; i++) { const t = new T.Mesh(new T.TubeGeometry(curveOf(pts), 160, 0.3, 10, true), M.copper()); t.position.x = (i - 1.5) * 0.64; rot.add(t); }
+      const coil = winding(k, rot, 4, 0.3);
       // 兩邊漆成不同顏色：對調之後才認得出來
-      [0xe8a23a, 0x55a868].forEach((c, i) => { const m = cyl(0.62, 5.4, M.tint(c, 0.45), 20); m.rotation.x = Math.PI / 2; m.position.set(0, (i ? -1 : 1) * GEN.a, 0); m.scale.set(1.9, 1, 1); rot.add(m); });
+      coil.curve.points.forEach((p, i, pts) => {
+        if (Math.abs(p.z) < 1e-6) rot.add(P.rod(pts[i - 2], pts[i + 2], 0.34, M.tint(p.y > 0 ? 0xe8a23a : 0x55a868, 0.45), 16));
+      });
       // 換向器：剖成兩半的銅環
       const half = s => { const g = new T.Mesh(new T.ExtrudeGeometry((() => { const sh = new T.Shape(); sh.absarc(0, 0, 2.1, 0.16, Math.PI - 0.16, false); sh.absarc(0, 0, 1.2, Math.PI - 0.16, 0.16, true); sh.closePath(); return sh; })(), { depth: 3, bevelEnabled: false, curveSegments: 28 }), M.brass()); g.rotation.z = s > 0 ? 0 : Math.PI; g.position.z = 9.6; return g; }; rot.add(half(1), half(-1)); const iso = cyl(1.2, 3.2, M.black(), 30); iso.rotation.x = Math.PI / 2; iso.position.z = 11.1; rot.add(iso);
-      [1, -1].forEach(s => rot.add(P.tube([V(0, s * 1.1, GEN.b), V(0, s * 1.6, GEN.b + 1.2), V(0, s * 1.65, 9.9)], 0.2, M.copper(), 18)));
+      [1, -1].forEach(s => rot.add(P.tube([s > 0 ? coil.end : coil.start,
+        V(s * 1.75, s * 1.35, GEN.b + 1.2), V(0, s * 1.65, 9.9)], 0.2, M.copper(), 18)));
       [-10.4, 15].forEach(z => bearing(k, Y, z)); world.add(at(box(12.6, 2, 4, M.wood(), 0.3), 0, 1.1, 11.1)); const j1 = brush(k, Y, 1, 11.1, 2.1), j2 = brush(k, Y, -1, 11.1, 2.1);
       const ps = P.power({ w: 15, h: 6.2, d: 7.8, chan: [{ name: "電圧", color: "#ffd27a", init: "6.0 V" }, { name: "電流", color: "#86e6ff", init: "2.0 A" }] }); ps.position.set(-16.2, 0, 15); ps.rotation.y = 0.16; world.add(ps);
-      world.add(P.cable(j1, V(-10.6, 7.8, 12.4), 0xb3382e, { r: 0.22, da: V(0.5, 0, 1), db: V(0.6, 0, 1), out: 3, bow: 4 }), P.cable(j2, V(-13, 7.8, 12.4), 0x2b2f36, { r: 0.22, da: V(-1, 0, 0), db: V(0.3, 0, -1), out: 2, bow: 1 }));
+      world.add(P.tube([j1, V(7.1, 3.3, 12.6), V(7.5, 1.2, 15.8), V(3.8, 0.48, 18), V(-5, 0.42, 18.6),
+        V(-7.6, 0.94, 15.8), V(-8, 4.4, 13), V(-9.2, 7.8, 11.6), ps.localToWorld(ps.red.clone())], 0.22, M.tint(0xb3382e, 0.55), 64),
+        P.tube([j2, V(-6.8, 3.3, 10.1), V(-8.1, 1.8, 8), V(-10.5, 1.5, 7.3), V(-13.5, 3.5, 8),
+          V(-14.4, 7.2, 9), ps.localToWorld(ps.blk.clone())], 0.22, M.tint(0x2b2f36, 0.55), 64));
       const tach = P.counter({ w: 11, h: 5.4, d: 6.4, name: "回転計", color: "#8dffb0", init: "0 rpm" }); tach.position.set(15.5, 0, 14.5); tach.rotation.y = -0.16; world.add(tach);
       // 絞盤與負載
       const drum = grp(cyl(2.4, 2.6, M.darkwood(), 40), at(cyl(2.8, 0.4, M.iron(), 40), 0, 1.4, 0), at(cyl(2.8, 0.4, M.iron(), 40), 0, -1.4, 0)); drum.rotation.x = Math.PI / 2; drum.position.z = -15; rot.add(drum); const cord = P.link(0.09, M.tint(0xe9e2d0, 0.8)), load = grp(cyl(1, 1, M.brass(), 40), at(P.torus(0.5, 0.13, M.steel(), 24), 0, 0.85, 0)); world.add(cord, load);
