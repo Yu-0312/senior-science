@@ -233,8 +233,8 @@
     k.view(-19,13,[237,123,0],424);
     k.baseplate(240,220,416,96);
     for(const [i,v] of [a,b].entries()){
-      const x=119+236*i,h=i?4.9:19.6,home=201-7.5*h;
-      const y=201-7.5*max(0,h-4.9*max(0,v)**2/4),hit=y===201;
+      const x=119+236*i,h=i?4.9:19.6,home=201-7.5*h,limit=i?2:4;
+      const y=201-7.5*max(0,h-4.9*max(0,v)**2/4),hit=v===limit,past=v>limit;
       for(const d of [-1,1]){
         const X=x+31*d;
         rod([X,219,-8],[X,home-24,-8],3.1,"steel");
@@ -253,7 +253,7 @@
       for(const j of [14,17])k.hoop([x,home-j,7],11,1,"brass",[0,1,0]);
       ball([x+21,home-24,7],3.5,v<0?"sun":"glow");
       box([x,216,7],73,7,42,"dark");
-      rod([x,213,7],[x,210,7],19,hit?"sun":"brass",16);
+      rod([x,213,7],[x,210,7],19,hit?"sun":past?"steel":"brass",16);
       if(v>0)for(let j=0;j<min(v,i?2:4);j++){
         const py=home+7.5*4.9*j*j/4;
         ball([x,py,7],5,"haze");
@@ -261,6 +261,7 @@
       if(studio&&v>0&&v<=(i?2:4))rod([x,home+7.5*4.9*(v-1)**2/4,7],[x,y,7],3.8,i?"sun":"mint");
       ball([x,y,7],9,i?"sun":"mint");
       if(hit)for(const r of [17,26])k.hoop([x,201,7],r,1,"sun",[0,1,0]);
+      if(past)for(const d of [-1,1])box([x+d*27,211.4,12],13,2.4,6,"chalk");
       if(!studio)mark(i?"低い塔の電磁石":"高い塔の電磁石",[x,home-11,13],v<0?(i?"low":"high"):undefined);
     }
     if(studio){

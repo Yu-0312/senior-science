@@ -173,10 +173,13 @@ final class Observatory {
         guard let value,!value.isUndefined else { throw InstrumentError.computation(fn) }
         return value
     }
-    private func call<T: Decodable>(_ fn:String,_ args:[Any]) throws -> T {
+    private func payload(_ fn:String,_ args:[Any]) throws -> Data {
         let value=try run(fn,args)
         guard value.isString, let data=value.toString().data(using:.utf8) else { throw InstrumentError.invalidSession }
-        return try decoder.decode(T.self,from:data)
+        return data
+    }
+    private func call<T: Decodable>(_ fn:String,_ args:[Any]) throws -> T {
+        try decoder.decode(T.self,from:payload(fn,args))
     }
     func enter(_ lab:LabSpec, variant:Int, rows:[Int], restoring draft:LabProgress? = nil) throws -> LabBrief {
         guard (0..<lab.variants).contains(variant), rows.count <= lab.count,
@@ -188,6 +191,16 @@ final class Observatory {
     }
     func scene(_ cursor:Int, reference:Int?, time:Double = 1, preview:Bool = false) throws -> InstrumentScene {
         try call("instrument",[cursor,reference ?? -1,time,preview])
+    }
+    // The bridge still updates its current instrument for hit testing. Compare the
+    // entire response, including handles, camera and readings, before decoding.
+    func replayScene(_ cursor:Int,reference:Int?,time:Double,preview:Bool,
+                     previous:inout Data?) throws -> InstrumentScene? {
+        let bytes=try payload("instrument",[cursor,reference ?? -1,time,preview])
+        guard bytes != previous else {return nil}
+        let scene=try decoder.decode(InstrumentScene.self,from:bytes)
+        previous=bytes
+        return scene
     }
     func tap(_ cursor:Int, _ key:String) throws -> Int {
         Int(try run("pick",[cursor,key]).toInt32())

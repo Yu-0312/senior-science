@@ -337,12 +337,12 @@
     const rQ = PL.ui.readout(L.readouts, { label: "360° ÷ θ" });
 
     const G = { s: 1, xm: 0, floorY: 0, cx: 0, cy: 0, th: 1, rho: 0 };
-    const hPer = PL.ui.handle(cv, { slider: sD, label: "人（前後に歩く）", toValue: x => (G.xm - x) / G.s });
-    const hTop = PL.ui.handle(cv, { slider: sTop, label: "鏡の上の端", toValue: (x, y) => (G.floorY - y) / G.s });
-    const hBot = PL.ui.handle(cv, { slider: sBot, label: "鏡の下の端", toValue: (x, y) => (G.floorY - y) / G.s });
+    const hPer = PL.ui.handle(cv, { slider: sD, label: "人（前後に歩く）", toValue: x => (G.xm + G.foot - x) / G.s });
+    const hTop = PL.ui.handle(cv, { slider: sTop, vertical: true, label: "鏡の上の端", toValue: (x, y) => (G.floorY - G.lift - y) / G.s });
+    const hBot = PL.ui.handle(cv, { slider: sBot, vertical: true, label: "鏡の下の端", toValue: (x, y) => (G.floorY - y) / G.s });
     const mAng = (x, y) => Math.atan2(G.cy - y, x - G.cx);
     const hB = PL.ui.handle(cv, { slider: sTh, label: "鏡 B（回して角度を変える）", toValue: (x, y) => {
-      let a = mAng(x, y); if (a < -Math.PI / 2) a += TAU; return 2 * (a - Math.PI / 2) / DEG; } });
+      let a = mAng(x, y); if (a < -Math.PI / 2) a += TAU; return 2 * (a - Math.PI / 2 - G.arm) / DEG; } });
     const hO = PL.ui.handle(cv, { slider: sK, label: "物体（2 枚の鏡のあいだで動かす）", toValue: (x, y) => {
       let a = mAng(x, y) - G.rho; while (a < -Math.PI) a += TAU; while (a > Math.PI) a -= TAU; return a / G.th; } });
     const clock = PL.motion.clock(() => draw(), { ambient: true });
@@ -420,7 +420,11 @@
       T(ctx, "鏡の角度 "+sTh.get()+"°", px0 + 10, py0 + 18, { size: 12, color: col("text"), weight: "700" });
       const th = sTh.get() * DEG, rho = Math.PI / 2 - th / 2, Lm = Math.min(pw * 0.42, ph * 0.3);
       const cx = px0 + pw / 2, cy = py0 + ph * 0.56;
-      Object.assign(G, { cx, cy, th, rho });
+      // The object is held at its foot. On a small bench, a short lever
+      // behind B clears the flag without changing either reflecting edge.
+      const zoom = cv.zoom || 1, close = clamp((48 - Lm * zoom / 2) / 18, 0, 1);
+      const armR = Lm + 12 * close / zoom, armBack = 17 * close / zoom;
+      Object.assign(G, { cx, cy, th, rho, arm: Math.atan2(armBack, armR) });
       const S = p => ({ x: cx + p.x * Math.cos(rho) - p.y * Math.sin(rho), y: cy - (p.x * Math.sin(rho) + p.y * Math.cos(rho)) });
       // 鏡中鏡：鏡線本身的像（淡虛線）
       const nRay = Math.floor(TAU / th + 1e-6);
@@ -461,12 +465,21 @@
         ctx.save(); ctx.strokeStyle = "#cfe3ee"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
         ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 3;
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(e.x, e.y); ctx.stroke(); ctx.restore();
-        T(ctx, k ? "鏡 B" : "鏡 A", e.x + (k ? -6 : 6), e.y + 14, { size: 11, align: k ? "right" : "left", color: col("text"), weight: "700" });
-        if (k) hB.place(e.x, e.y);
+        let x = e.x, y = e.y;
+        if (k && close) {
+          x = cx - armR * Math.sin(th / 2) - armBack * Math.cos(th / 2);
+          y = cy - armR * Math.cos(th / 2) + armBack * Math.sin(th / 2);
+          D.line(ctx, e.x, e.y, x, y, col("text-dim"), 3);
+        }
+        T(ctx, k ? "鏡 B" : "鏡 A", k && close ? x : clamp(e.x + (k ? -18 : 18), px0 + 14, W - 19), y + (k && close ? 4 : 14),
+          { size: 11, align: "center", maxWidth: 25 / zoom, color: col("text"), weight: "700" });
+        if (k) hB.place(x, y);
       });
       AP.brassDisc(ctx, cx, cy, 4);
       drawFlag([1, 0, 0, 1], 1, false);
-      const so = S(O); hO.place(so.x, so.y);
+      // Keep enough radius for a small angular drag even at 30°.
+      const so = S({ x: O.x - 9 * close * er.x, y: O.y - 9 * close * er.y });
+      hO.place(so.x, so.y);
       const se = S(E);
       if (curV) {
         const pp = curV.path.map(S);
@@ -481,8 +494,19 @@
       const count=qi&&N===Math.round(q)-1?"360°/θ − 1 = "+N:"360°/θ = "+fmt(q,2);
       T(ctx,count,px0+10,ly+19,{size:11,color:col("text")});
       if(curV) T(ctx,"反射 "+curV.im.seq.length+" 回",px0+10,ly+38,{size:11,color:col("text-dim")});
-      hPer.place(xp + 0.04 * hp, floorY - 8);
-      hTop.place(xm - 3, yTopM); hBot.place(xm - 3, yBotM);
+      // A 40 cm mirror can be shorter on screen than one fingertip. The
+      // upper latch lifts vertically, the lower one projects behind the glass.
+      G.foot = 0.015 * hp;
+      G.lift = clamp(40 / zoom - 40 * s, 0, 16 / zoom);
+      const rear = clamp(41 / zoom - (50 * s - G.foot - 3), 0, 24 / zoom);
+      const gx = xm - 3;
+      for (const [x, y, endY, color] of [[gx, yTopM - G.lift, yTopM, "accent"], [gx + rear, yBotM, yBotM, "accent-2"]]) {
+        if (Math.hypot(gx - x, endY - y) < 3) continue;
+        D.line(ctx, gx, endY, x, y, col(color), 2);
+        AP.brassDisc(ctx, x, y, 3.5);
+      }
+      hPer.place(xp + G.foot, floorY - 8);
+      hTop.place(gx, yTopM - G.lift); hBot.place(gx + rear, yBotM);
       rImg.set(d, 0); rImgH.set(Hc, 0); rNeed.set(Hc / 2, 1);
       rUse.set(Math.max(0, (u2 - u1) / s), 1); rN.set(N, 0); rQ.set(q, 2);
       if (headOK && footOK) vd.set("全身が見える：鏡で使っているのは " + fmt(Hc / 2, 1) + " cm（身長の半分）だけで、近づいても離れても同じ", "ok");
@@ -550,13 +574,16 @@
     const G = { X0: 0, ys: 0, pc: { x: 0, y: 0 } };
     const hLas = PL.ui.handle(cv, { slider: sTh, label: "レーザーポインター（入射角）", toValue: (x, y) => Math.atan2(Math.abs(x - G.X0), Math.max(1e-3, G.ys - y)) / DEG });
     const hPol = PL.ui.handle(cv, { slider: sP, label: "偏光板の取っ手（回す）", toValue: (x, y) => {
-      const a = Math.atan2(x - G.pc.x, G.pc.y - y) / DEG + 90; return ((a % 180) + 180) % 180; } });
+      const dx = G.pc.x - x, dy = G.pc.y - y;
+      return Math.hypot(dx, dy) < 3 ? sP.get() : Math.atan2(Math.max(0, dy), dx) / DEG; } });
     const clock = PL.motion.clock(() => draw(), { ambient: true });
 
     function draw() {
       const { ctx, W, H } = cv; cv.clear(); D.bg(cv);
       const t = clock.t, light = isL();
-      const dock=W<680, benchY = Math.round(H * 0.93), ys = Math.round(H * 0.56), X0 = Math.round(W * 0.42);
+      const dock = W < 680 || H < 394, benchY = Math.round(H * 0.93), X0 = Math.round(W * 0.42);
+      const ys = Math.round(Math.max(H * 0.56, Math.min(170, H - 62)));
+      const radius = H < 240 ? 20 : 24;
       G.X0 = X0; G.ys = ys;
       AP.labRoom(ctx, W, H, benchY);
       const n2 = sN.get(), th = sTh.get() * DEG, phi = sP.get() * DEG, tB = Math.atan(n2);
@@ -577,13 +604,16 @@
         ctx.strokeStyle = "rgba(220,240,250,0.85)"; ctx.lineWidth = 1.5; ctx.strokeRect(bx0 + 0.5, ys + 0.5, bx1 - bx0 - 1, benchY - ys - 1);
       }
       D.line(ctx, bx0, ys, bx1, ys, light ? "rgba(20,80,130,0.9)" : "rgba(200,235,255,0.9)", 1.6);
-      T(ctx, mediumOf(n2) + " n₂ = " + n2.toFixed(2), bx1 - 10, benchY - 12, { size: 12, align: "right", color: col("text"), weight: "600" });
       T(ctx, "空気 n₁ = 1.00", bx1 - 10, 24, { size: 11, align: "right", color: col("text-dim") });
       D.line(ctx, X0, ys - H * 0.36, X0, ys + H * 0.3, PL.theme.pale(0.45), 1, [4, 4]);
 
-      const left=Math.min((ys-(dock?52:24))/Math.cos(th),(X0-15)/Math.sin(th));
-      const right=Math.min((ys-(dock?56:24))/Math.cos(th),(W-X0-42)/Math.sin(th));
-      const Ll=Math.min(left-36,.39*H), reach=Math.min(.57*H,right), Lp=reach-(dock?42:56);
+      const barrel = 30, rearX = X0 - (ys - 32) * Math.tan(th);
+      const laserTop = PL.clamp(146 - rearX, 32, 56);
+      const left = Math.min((ys - laserTop) / Math.cos(th), (X0 - 34) / Math.sin(th));
+      const sensorTop = dock ? Math.min(65, ys - 102) : 24;
+      const right = Math.min((ys - sensorTop) / Math.cos(th), (W - X0 - 42) / Math.sin(th));
+      const Ll = Math.min(left - barrel, 0.42 * H), reach = Math.min(0.57 * H, right);
+      const Lp = Math.max(36, reach - (dock ? 61 : 88));
       const las = { x: X0 - Ll * Math.sin(th), y: ys - Ll * Math.cos(th) }, P0 = { x: X0, y: ys };
       const ur = { x: Math.sin(th), y: -Math.cos(th) }, pc = { x: X0 + ur.x * Lp, y: ys + ur.y * Lp }, det = { x: X0 + ur.x * reach, y: ys + ur.y * reach };
       G.pc = pc;
@@ -599,32 +629,52 @@
       polMarks(ctx, P0, pc, t, v, aS / mx, aP / mx, 0.65 + 0.35 * Math.min(1, R * 5));
       polMarks(ctx, P0, tEnd, t, v / n2, tS / mt, tP / mt, 0.9);
       // 角度：θ₁、θ_t，以及反射光與折射光的夾角
-      arcA(ctx, X0, ys, 34, -Math.PI / 2 - th, -Math.PI / 2, col("text"));
-      T(ctx, "θ₁", X0 - 4 - 48*Math.sin(th), ys - 48*Math.cos(th) - 21, { size: 12, align: "right", color: col("text"), weight: "700" });
+      const incidentR = Math.min(34, Lp - radius - 5);
+      arcA(ctx, X0, ys, incidentR, -Math.PI / 2 - th, -Math.PI / 2, col("text"));
       arcA(ctx, X0, ys, 34, Math.PI / 2 - tt, Math.PI / 2, col("text"));
-      T(ctx, "θ_t", X0+15+55*Math.sin(tt),ys+55*Math.cos(tt)+4, { size: 12, color: col("text"), weight: "700" });
+      const angleLabel = (name, a, side, radius) => {
+        const dx = side * Math.sin(a / 2), dy = side * Math.cos(a / 2);
+        const labelR = side > 0 ? Math.min(61, benchY - ys - 7) : 66;
+        const outside = Math.abs(labelR * dx) < 20;
+        const x = X0 + (outside ? 72 * side : labelR * dx), y = ys + (outside ? 40 * side : labelR * dy);
+        if (outside) D.line(ctx, x - 12 * side, y, X0 + radius * dx, ys + radius * dy, PL.theme.pale(.65), 1, [3,3]);
+        T(ctx, name, x, y + 4, { size: 12, align: "center", color: col("text"), weight: "700" });
+      };
+      angleLabel("θ₁", th, -1, incidentR);
+      angleLabel("θ_t", tt, 1, 34);
+      T(ctx, mediumOf(n2) + " n₂ = " + n2.toFixed(2), bx1 - 10, H - ys < 84 || tEnd.x > bx1 - 124 ? H - 5 : benchY - 12,
+        { size: 12, align: "right", color: col("text"), weight: "600" });
       const angR = -(Math.PI / 2 - th), angT = Math.PI / 2 - tt, between = 180 - (th + tt) / DEG, atB = Math.abs(th-tB)<=.250001*DEG;
+      const exactB = F.Rp === 0;
       if (atB) {
         const k = 14, a = { x: Math.cos(angR) * k, y: Math.sin(angR) * k }, b = { x: Math.cos(angT) * k, y: Math.sin(angT) * k };
         ctx.save(); ctx.strokeStyle = PL.theme.ink(ctx, col("ok"), X0, ys); ctx.lineWidth = 1.6; ctx.beginPath();
         ctx.moveTo(X0 + a.x, ys + a.y); ctx.lineTo(X0 + a.x + b.x, ys + a.y + b.y); ctx.lineTo(X0 + b.x, ys + b.y); ctx.stroke(); ctx.restore();
       } else arcA(ctx, X0, ys, 20, angR, angT, col("warn"));
       const mid = (angR + angT) / 2;
-      T(ctx, atB ? "90°" : fmt(between, 0) + "°", X0 + Math.cos(mid) * 30 + 4, ys + Math.sin(mid) * 30 + 4, { size: 12, color: atB ? col("ok") : col("warn"), weight: "700" });
+      const behindLens = H < 286 && th > 25 * DEG;
+      const readX = behindLens ? Math.max(X0 + 98, pc.x + 48) : X0 + Math.cos(mid) * 30 + 4;
+      const readY = behindLens ? ys + 18 : ys + Math.sin(mid) * 30 + 4;
+      if (behindLens) D.line(ctx, X0 + 22, ys + 6, readX - 5, readY - 4, PL.theme.pale(.65), 1, [3,3]);
+      T(ctx, atB ? (exactB ? "90°" : "≈90°") : fmt(between, 0) + "°", readX, readY, { size: 12, color: atB ? col("ok") : col("warn"), weight: "700" });
       PL.motion.flow(ctx, [[las.x, las.y], [X0, ys]], t * 90, { gap: 18, r: 2, color: "#ffecb3" });
-      AP.laser(ctx,las.x,las.y,Math.atan2(ys-las.y,X0-las.x),{len:35});
+      AP.laser(ctx,las.x,las.y,Math.atan2(ys-las.y,X0-las.x),{len:barrel});
       // 偏光片（正面）與光度計
-      AP.polarizer(ctx, pc.x, pc.y, 24, phi - Math.PI / 2);
+      AP.polarizer(ctx, pc.x, pc.y, radius, phi - Math.PI / 2);
       T(ctx,"検光子の軸 "+sP.get()+"°",bx1-10,45,{size:11.5,align:"right",color:col("text"),weight:"700"});
-      const meter=dock?{x:X0+12,y:24}:det;
+      const percent = v => (v > 0 && v < .0001 ? sci(100 * v, 2) : fmt(100 * v, 2)) + "%";
+      const reading = percent(Iout), extended = reading.length > 6;
+      const face = extended ? Math.min(112, W - 212) : 72;
+      const meterX = H < 240 ? W - 126 - face / 2 : extended ? W / 2 - 7 : Math.min(X0 + 52, W - 150);
+      const meter = dock ? { x: meterX, y: 24 } : det;
       if(dock){
         ctx.save();ctx.translate(det.x,det.y);ctx.rotate(th);
         D.rect(ctx,-10,-4,20,8,{fill:"#363a44",r:2,stroke:"#88909d"});
         D.line(ctx,-7,4,7,4,"#92d3a8",2);
         ctx.restore();
       }
-      D.rect(ctx,meter.x-32,meter.y-15,64,30,{fill:"#363a44",r:4,stroke:"#88909d"});
-      AP.lcd(ctx,meter.x-28,meter.y-11,56,22,fmt(Iout*100,2)+"%",{align:"center",size:12});
+      D.rect(ctx,meter.x-face/2,meter.y-15,face,30,{fill:"#363a44",r:4,stroke:"#88909d"});
+      AP.lcd(ctx,meter.x-face/2+4,meter.y-11,face-8,22,reading,{align:"center",size:12});
       const box = { x: 44, y: ys + 26, w: Math.max(80, bx0 - 64), h: benchY - ys - 60 };
       if(box.h>84&&box.w>133) {
         const gr = PL.graph(cv, box, { x0: 0, x1: 90, y0: 0, y1: 1 });
@@ -640,21 +690,34 @@
         for(const [v,color] of [[F.Rs,sc],[F.Rp,pcl]])
           D.disc(ctx,gr.X(th/DEG),gr.Y(v),3.5,{fill:color,stroke:col("text"),width:1});
       }else{
-        const x=17, w=bx0-30;
+        const stack = bx0 < 132 || (H >= 240 && H - ys < 110);
         const lines=[[F.Rs,"Rs",light?"#1565c0":"#82b1ff"],[F.Rp,"Rp",light?"#2e7d32":"#a5d6a7"]];
         lines.forEach(([v,name,color],i)=>{
-          const y=ys+34+i*42;
-          T(ctx,name+" "+fmt(100*v,2)+"%",x,y,{size:11,color,weight:"700"});
-          D.rect(ctx,x,y+6,w,8,{fill:PL.theme.pale(.2),r:2});
-          if(v>0)D.rect(ctx,x,y+6,w*v,8,{fill:color});
+          const y = ys + (H < 240 ? 14 + i * 27 : stack ? 22 + i * (H - ys < 110 ? 28 : 44) : 34 + i * 42);
+          const x = stack ? 31 : 17, w = bx0 - x - 12, barY = y + (stack ? -8 : 6);
+          const style = {size:11,color,weight:"700"};
+          if (stack) {
+            T(ctx,name,7,y,style);
+            T(ctx,percent(v),7,y+14,style);
+          } else T(ctx,name+" "+percent(v),x,y,style);
+          D.rect(ctx,x,barY,w,8,{fill:PL.theme.pale(.2),r:2});
+          if(v>0)D.rect(ctx,x,barY,w*v,8,{fill:color});
         });
       }
       T(ctx,"θ_B = "+fmt(tB/DEG,1)+"°",12,24,{size:12,color:col("ok"),weight:"700"});
-      hLas.place(las.x, las.y);
-      hPol.place(pc.x + Math.sin(phi - Math.PI / 2) * 30, pc.y - Math.cos(phi - Math.PI / 2) * 30);
+      hLas.place(las.x - (barrel - 1) * Math.sin(th), las.y - (barrel - 1) * Math.cos(th));
+      hPol.place(pc.x + Math.sin(phi - Math.PI / 2) * (radius + 6), pc.y - Math.cos(phi - Math.PI / 2) * (radius + 6));
       const pol = (F.Rs - F.Rp) / (F.Rs + F.Rp);
       rB.set(tB / DEG, 1); rT.set(tt / DEG, 1); rAng.set(between, 1); rR.set(R * 100, 2); rPol.set(pol * 100, 1); rI.set(Iout * 100, 2);
-      if (atB) vd.set("ブリュースター角：反射光は入射面に垂直（水面に平行）な振動だけになり、完全に偏光する。しかも反射光 ⊥ 屈折光" + (Iout < 0.002 ? "。偏光板の透過軸が鉛直なので、まぶしい光は完全にさえぎられる" : ""), "ok");
+      if (atB) {
+        const state = exactB
+          ? "ブリュースター角：反射光は入射面に垂直（水面に平行）な振動だけになり、完全に偏光する。しかも反射光 ⊥ 屈折光"
+          : "入射角がブリュースター角に近く、反射光と屈折光はほぼ直交する。反射光はほぼ完全に偏光し、振動の大部分は入射面に垂直（水面に平行）になる";
+        const glare = sP.get() === 90
+          ? (exactB ? "。偏光板の透過軸が鉛直なので、まぶしい光は完全にさえぎられる" : "。透過軸が鉛直なので、偏光板がまぶしい光をほぼすべて遮る")
+          : Iout < 0.002 ? "。偏光板を通った光の強さは入射光の 0.2% 未満" : "";
+        vd.set(state + glare, "ok");
+      }
       else vd.set("反射光は一部だけ偏光している（偏光度 " + fmt(pol * 100, 0) + "%）：入射角を" + (th < tB ? "もっと大きくして" : "もっと小さくして") + " θ_B = " + fmt(tB / DEG, 1) + "° にすると完全に偏光する", "info");
     }
     cv.onResize(draw); draw();

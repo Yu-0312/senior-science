@@ -347,13 +347,13 @@
       rail(211);
       [a,b].forEach((v,i)=>{
         const x=119+236*i,h=i?4.9:19.6,y=201-7.5*max(0,h-4.9*max(0,v)**2/4);
-        const home=201-7.5*h,c=i?gold:mint;
+        const home=201-7.5*h,c=i?gold:mint,limit=i?2:4,hit=v===limit,past=v>limit;
         R(x-38,home-13,12,224-home,steel,dim,2);
         for(let j=0;j<=h;j+=1)L(x-37,201-7.5*j,x-(j%5?32:27),201-7.5*j,ink,1);
         R(x-41,home-18,54,7,steel,dim,2);
         R(x-9,home-15,18,6,v<0?c:steel);
         L(x-25,home,x+25,home,dim,1,true);
-        R(x-23,209,46,6,y===201?gold:steel,dim,2);
+        R(x-23,209,46,6,hit?gold:past?dim:steel,dim,2);
         if(v<0&&!studio){
           P([[x+8,home-14],[x+44,home-14],[x+44,104],[x+55,104]],dim,1.5);
           C(x+40,104,3,c);
@@ -363,7 +363,8 @@
           L(x,Y(i,v-1),x,y,c,7);C(x,Y(i,v-1),6,"none",c,2);
         }
         C(x,y,9,i?gold:mint);W(x-18,26,h+" m",ink);
-        if(y===201)for(let d of [-1,1])A(x+d*13,199,x+d*36,185,gold);
+        if(hit)for(let d of [-1,1])A(x+d*13,199,x+d*36,185,gold);
+        if(past)for(let d of [-1,1])R(x+(d<0?-23:12),204,11,3,ink);
         const st=[a,b];st[i]=0;
         if(v<0){
           const key=i?"low":"high",label=i?"放開低塔球":"放開高塔球";
@@ -962,7 +963,7 @@
     });
 
   lab("motion-sensor","定位舞台上的演員",
-    "保留紅圈位置作對照。沿上、右兩邊移動接收站，把時窗對準金色實測脈衝，避開紅圈預測的回音。將演員放到兩站都吻合的格點。每格 1 m，聲速 340 m/s。",
+    "紅圈標出上一輪的估計位置。沿舞台上緣和右緣移動接收站，把時窗對準實測脈衝，避開估計位置的預測回音。將演員放到兩站都吻合的格點。每格 1 m，聲速 340 m/s。",
     "兩個候選點在第一站的回音重疊。第二站若也在兩點的中垂線上，移動時窗仍然分不出哪個是真的。",
     [5,1,0],[["receiver",384,16],["scope",246,216],["target",204,52]],([x,y,m,delay],u)=>{
       for(let k=0;k<=8;k++)L(96+k*36,16,96+k*36,196,steel,1);
@@ -2858,7 +2859,7 @@
     });
 
   lab("rolling-motion","三道同步衝線",
-    "三道同時放手。球道長 6 m、高 2 m。薄環也滾 6 m，調高起點。圓柱與球同坡度，移起跑擋片。點球試放，讓最早和最晚抵達的時差小於 0.03 s。",
+    "三道同時放手。球道長 6 m、高 2 m。薄環也滾 6 m，調整坡高。圓柱與球同坡度，移動起跑擋片。點球試放，讓最早和最晚抵達的時差小於 0.03 s。",
     "轉動慣量相對越大，同樣位能中拿去轉動的比例越高，沿坡加速度就越小。",
     [0,0,-1],[["height",20,61],["stop",280,67],["roll"]],(state,u)=>{
       const [a,b,k,mixed]=state;

@@ -843,7 +843,13 @@
       // 讀數：「若全程維持目前設定」的渡河時間與漂移（滑桿一動就即時更新）
       const cross = vy > 0 ? RW / vy : Infinity, drift = vy > 0 ? vx * cross : 0;
       cv.state = { pos, trail, flowPhase };
-      const dock = 184, bankTop = 58, bankBot = H - dock - 42, riverH = bankBot - bankTop;
+      // A landscape phone can leave less than 284 logical pixels. Reserve
+      // room for both banks by reducing the fixed velocity dial first.
+      // Never let the map scale vanish, even during a transient resize.
+      const compact = PL.clamp((370 - H) / 114, 0, 1);
+      const dock = 184 - 62 * compact, bankTop = 58;
+      const riverH = Math.max(1, H - dock - bankTop - (42 - 12 * compact));
+      const bankBot = bankTop + riverH;
       const AP = PL.apparatus, light = PL.theme.isLight();
       // Follow long crossings without changing the aspect ratio in metres.
       const sc=riverH/RW,oy=bankBot,course=pos.x*sc;
@@ -866,34 +872,41 @@
       D.text(ctx,"對岸",8,22,{color:PL.col("text"),size:11,weight:"700"});
       if(ox>=18&&ox<W-121)D.text(ctx,"起點岸（碼頭）",ox+22,bankBot+22,{color:PL.col("text"),size:11,weight:"700"});
       else D.text(ctx,ox<18?"← 碼頭":"碼頭 →",ox<18?10:W-10,bankBot+22,{color:PL.col("text"),align:ox<18?"left":"right",size:12,weight:"700"});
-      const tick=sc>=5.4?10:sc>=2.7?20:40;
-      for(let v=Math.ceil((5-ox)/sc/tick)*tick;v*sc+ox<W-5;v+=tick){
-        const x=ox+v*sc;
+      // At least 54 logical pixels per graduation. Bound the loop by
+      // screen width, not by an advancing projected world coordinate.
+      const tick = sc >= 5.4 ? 10 : sc >= 2.7 ? 20 : 20 * Math.ceil(2.7 / sc);
+      const first = Math.ceil((5 - ox) / (sc * tick));
+      const count = Math.ceil(W / (sc * tick));
+      for (let i = 0; i < count; i++) {
+        const v = (first + i) * tick, x = ox + v * sc;
+        if (x >= W - 5) break;
         D.line(ctx,x,bankTop-5,x,bankTop+4,PL.col("text"),1.4);
         if(x>23&&x<W-24&&Math.abs(x-bx)>36-(by-bankTop))D.text(ctx,v+" m",x,bankTop-9,{color:PL.col("text"),align:"center",size:10,weight:"650"});
       }
       D.line(ctx,ox,bankTop,ox,oy,light?"#1c526b":"#b5d7f3",1.3,[4,5]);
-      const side=W-171,inset=light?"#12334b":"#111f32";
-      D.rect(ctx,side,6,160,27,{fill:inset,r:7});
-      D.text(ctx,"Δx "+PL.fmt(pos.x,1)+" m",side+80,24,{color:"#e0fff5",weight:"700",align:"center",size:12});
+      const badge = PL.clamp(W - 182, 116, 160), side = W - badge - 11;
+      D.rect(ctx,side,6,badge,27,{fill:light?"#12334b":"#111f32",r:7});
+      D.text(ctx,"Δx "+PL.fmt(pos.x,1)+" m",side+badge/2,24,{color:"#e0fff5",weight:"700",align:"center",size:12});
       for (let i = 0; i < 4; i++) {
         const yy = bankBot - riverH * (i + 0.5) / 4;
         if(c>0)D.arrow(ctx, W - 96, yy, W - 96 + c*9, yy, { color: light ? "rgba(255,255,255,0.9)" : "rgba(190,225,250,0.75)", width: 2 });
         else if (i === 1) D.ring(ctx,W-96,yy,5,light?"#163d62":"#cfe8ff",2);
       }
-      D.text(ctx, "水流 " + PL.fmt(c, 1) + " m/s", W - 96, bankTop + 16, { color: light ? "#ffffff" : "#d6ecff", size: 10.5, weight: "700" });
+      const tight = riverH < 86;
+      D.text(ctx, "水流 " + PL.fmt(c, 1) + " m/s", tight ? PL.clamp(W - 282, 78, 98) : W - 96, tight ? 22 : bankTop + 16,
+        { color: tight ? PL.col("text") : light ? "#ffffff" : "#d6ecff", size: 10.5, weight: "700" });
       // 實際走過的路徑（改參數時會在轉折處看得出來）
       ctx.save();
       ctx.strokeStyle = light ? "rgba(255,255,255,0.94)" : "rgba(220,235,255,0.86)"; ctx.lineWidth = 2.5; ctx.setLineDash([7, 4]);
       ctx.beginPath();
       trail.forEach((p, i) => (i ? ctx.lineTo(ox + p[0] * sc, oy - p[1] * sc) : ctx.moveTo(ox + p[0] * sc, oy - p[1] * sc)));
       ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
-      AP.boatTop(ctx, bx, by, 46, -Math.PI / 2 + th, { color: "#e2574c" });
+      AP.boatTop(ctx, bx, by, PL.clamp(riverH * .78, 32, 46), -Math.PI / 2 + th, { color: "#e2574c" });
       if (rp) rp.mark(bx, by);
       // Keep one stationary velocity triangle through the whole crossing.
       // Its origin is the control origin, not the moving boat. This also
       // avoids dragging across the opposite bank on short vector settings.
-      const panel = H - dock, unit = 13, ax = W * .383, ay = H - 34;
+      const panel = H - dock, unit = 13 - 5.8 * compact, ax = W * .383, ay = H - 34 + 4 * compact;
       const hx = ax + b * Math.sin(th) * unit, hy = ay - vy * unit, tx = ax + vx * unit;
       const flowTint = light ? "#164269" : "#b4dafa", boatTint = light ? "#5d31a3" : "#ffe08a";
       const resultTint = light ? "#9f1239" : "#ff9d82";

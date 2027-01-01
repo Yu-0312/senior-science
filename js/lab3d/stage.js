@@ -694,6 +694,8 @@
     const stage = {
       box, canvas, scene, camera, world, deck, labels, views, ui, def, info,
       get viewId() { return viewId; },
+      // Scene annotations need the angle being drawn, including a sketch or tween, not the destination.
+      get viewAzimuth() { return cam.az; },
       setView, setPad, invalidate, label, part, resize, renderMs: 0, grow: startGrow,
       setPaper, sketch, rise() { world.visible = true; labels.style.opacity = ""; startGrow(true); },
       showParts(v) { showParts = !!v; invalidate(); },

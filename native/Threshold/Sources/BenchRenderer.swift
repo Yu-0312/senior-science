@@ -68,28 +68,61 @@ fragment float4 benchColor(Fragment p [[stage_in]], depth2d<float> depth [[textu
     float3 n=normalize(p.n+float3(0,0,0.000001));
     if(dot(n,v)<0)n=-n;
     float3 key=lightDirection();
-    float3 side=normalize(float3(0.76,0.52,-0.49));
+    float3 side=normalize(float3(0.84,0.34,0.10));
     float cosine=saturate(dot(n,key));
     float light=penumbra(depth,p.shadow,cosine);
-    float illumination=0.46+0.5*cosine*(0.23+0.77*light)+0.16*n.y;
     float rim=saturate(dot(n,side));
+    rim*=rim;
     float fresnel=pow(saturate(1-dot(n,v)),3.0);
     float rough=p.finish.x;
     float metal=p.finish.y;
     float3 reflection=reflect(-v,n);
     float width=0.025+rough*0.15;
     float strip=1-smoothstep(width*0.3,width*2,abs(reflection.y-0.46+reflection.x*0.16));
-    float bounce=0.16*(1-smoothstep(0.0,0.32,abs(reflection.y+0.83)));
     float gloss=pow(saturate(dot(n,normalize(key+v))),mix(115.0,9.0,rough));
+    // Tall soft boxes at each side trace posts, rims and bevels. Seen
+    // head-on, a flat panel reflects neither and keeps its dark face.
+    float3 tall=normalize(float3(0.95,clamp(reflection.y,-0.4,0.8),0.05));
+    float sweep=pow(saturate(dot(float3(abs(reflection.x),reflection.yz),tall)),mix(10.0,4.0,rough));
+    float keySide=saturate(0.5-4.0*reflection.x);
+    float ground=1-smoothstep(-0.8,-0.3,reflection.y);
+    float horizon=smoothstep(-0.35,0.75,reflection.y);
+    float reach=0.4+0.6*light;
+    // Bare metal colors its reflections. Paint and plastic reflect white.
+    float conductor=smoothstep(0.4,0.65,metal);
+    float satin=1-smoothstep(0.34,0.54,rough);
+    float coat=0.03+(0.10+1.2*metal*metal)*(1-rough)*(1-rough);
+    float3 specular=mix(float3(1.0),p.tint.rgb*p.tint.rgb,0.9*conductor);
     float3 keyColor=float3(1.0,0.957,0.887);
     float3 sky=float3(0.55,0.85,1.0);
-    float3 specular=mix(keyColor,p.tint.rgb,metal*0.48);
-    float3 rgb=p.tint.rgb*illumination;
-    rgb+=specular*(gloss*0.75*light+strip*metal*0.42+bounce*metal)*(1-rough);
-    rgb+=sky*(0.37*pow(rim,4.0)+0.19*fresnel+0.032);
+    float3 warm=keyColor*keyColor;
+    float3 cool=mix(float3(0.74,0.87,1.0),float3(1.0),0.7*conductor);
+    // Fill light multiplies the tint, so matte plates gain no pale veil.
+    float3 illumination=mix(float3(0.35,0.335,0.315),float3(0.56,0.585,0.61),0.5+0.5*n.y);
+    illumination+=keyColor*(0.5*cosine*(0.23+0.77*light))+cool*(0.2*rim);
+    float3 shine=warm*(2.4*gloss*light+(0.72*satin*strip+0.08*horizon)*reach+0.13*ground);
+    shine+=cool*(0.4*rim+0.25*fresnel)+mix(cool*0.45,warm*(0.4+0.35*light),keySide)*sweep;
+    // Sum reflections in linear light. They shape dark parts and leave
+    // pale ones almost unchanged.
+    // A cool return on silhouettes and a soft panel above the bench
+    // keep the dark instrument supports readable over the blue background.
+    float edgeLight=smoothstep(0.05,0.68,1.0-abs(n.z));
+    float panel=1.0-smoothstep(0.35,0.8,max(p.tint.r,max(p.tint.g,p.tint.b)));
+    illumination+=float3(0.083,0.10,0.117)*(0.85+0.42*n.y)*(0.42+0.58*panel);
+    shine+=float3(0.56,0.8,1.0)*(edgeLight*(0.20+0.54*panel)+panel*(0.123+0.236*light));
+    float face=smoothstep(0.35,0.95,n.z);
+    float fill=face*(1.0-smoothstep(0.32,0.80,n.y))*(0.48+0.52*light);
+    illumination+=float3(0.17,0.158,0.138)*fill*(0.53+0.47*panel);
+    shine+=float3(0.66,0.85,1.0)*panel*fill*0.38;
+    // Feather the low end of the reflector and soften white enamel.
+    float whiteCoat=smoothstep(0.63,0.92,min(p.tint.r,min(p.tint.g,p.tint.b)));
+    illumination-=whiteCoat*float3(0.027,0.028,0.033)*smoothstep(0.78,1.0,cosine);
+    float3 rgb=p.tint.rgb*illumination*(1-0.06*conductor);
+    rgb=sqrt(rgb*rgb+specular*coat*shine);
     float alpha=p.tint.a;
     if(alpha<0.995) {
-        rgb+=sky*(0.15+0.19*strip);
+        // Clear body, bright rim. The opacity below is unchanged.
+        rgb+=sky*(0.08+0.26*fresnel+0.19*strip);
         alpha=min(0.86,alpha+0.48*fresnel+0.22*gloss+0.10*strip);
     }
     return float4(saturate(rgb),alpha);

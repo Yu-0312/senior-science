@@ -67,7 +67,10 @@ struct DetectorView: View {
     private var tubes: some View {
         HStack(alignment: .top,spacing: 18) {
             VStack(spacing: 12) {
-                FlightView(lab:$lab,paused:paused || drawing || compare || checking || inspection != nil || report || entry != nil,camera:$camera)
+                FlightView(lab:$lab,paused:paused,camera:$camera)
+                    .transformEnvironment(\.playbackVisible) {
+                        $0 = $0 && !drawing && !compare && !checking && inspection == nil && !report && entry == nil && !confirm
+                    }
                 instruments
             }
             VStack(alignment:.leading,spacing:12) {

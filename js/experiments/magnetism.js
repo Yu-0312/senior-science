@@ -787,9 +787,9 @@
       } });
 
     PL.ui.note(L.controls,
-      "線圈轉到中性面時，磁通量是最大值，但電動勢剛好是零。" +
-      "山頂的斜率是零，所以磁通量最大的地方沒有電動勢。" +
-      "而且電流每經過中性面一次就換向一次。按「回中性面」把線圈轉回那個位置再看一次。");
+      "線圈每轉半圈就通過一次中性面。磁通量交替到達 +BA 和 −BA。" +
+      "在 Φ–t 圖上，波峰和波谷的斜率都是零，所以這兩處的感應電動勢都是零。" +
+      "按「回中性面」，看電流在哪兩個角度換向。");
 
     const A = 0.02;                 // 線圈面積（m²），固定值
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
@@ -808,9 +808,12 @@
     function model(tt) {
       const n = sN.get(), B = sB.get(), w = sW.get(), R = sR.get();
       const th = w * tt;
-      const phi = B * A * Math.cos(th);
-      const e = n * B * A * w * Math.sin(th);
+      // 只去掉 θ 在整數個四分之一圈附近累積的浮點尾數，不能把小電壓一律當零。
+      const tol = Math.min(1e-12, 2 * Number.EPSILON * Math.abs(th));
+      const c = Math.cos(th), s = Math.sin(th);
       const E0 = n * B * A * w;
+      const phi = Math.abs(c) <= tol ? 0 : B * A * c;
+      const e = Math.abs(s) <= tol ? 0 : E0 * s;
       return { n, B, w, R, th, phi, e, E0, rms: E0 / Math.SQRT2, T: TAU / w, i: e / R };
     }
 
@@ -897,7 +900,7 @@
         const range=[.1,.5,1,2,5,10,20,50,100].find(x=>x>=m.E0-1e-9);
         AP.meter(ctx,mx,my,mr,.5+PL.clamp(m.e/range,-1,1)*.5,"V",{marks:["−","0","+"]});
         D.text(ctx,"±"+PL.fmt(range,1)+" V",mx,post+17,{size:11,color:PL.col("text-dim"),weight:"700",align:"center"});
-        D.text(ctx, "ε = " + PL.fmt(m.e, 2) + " V", mx, my - mr * 1.14 - 10, { color: Math.abs(m.e)<1e-9 ? PL.col("ok") : PL.col("text"), size: 12, align: "center", weight: "700" });
+        D.text(ctx, "ε = " + PL.fmt(m.e, 2) + " V", mx, my - mr * 1.14 - 10, { color: m.e === 0 ? PL.col("ok") : PL.col("text"), size: 12, align: "center", weight: "700" });
         D.text(ctx,"滑環與電刷",cx,y2+34,{color:PL.col("text"),size:11,align:"center",weight:"700"});
       }
 
@@ -939,8 +942,8 @@
         { color: PL.col("text-dim"), size: 11, align: "center" });
 
       if(embedded) drawScope(ctx,W,H,hScope,m);
-      PL.ui.caption(cv, Math.abs(m.e)<1e-9
-        ? "正在通過中性面：線圈平面垂直於 B，磁通量這時最大，但變化率是零，所以 ε = 0，而且電流正要換向。"
+      PL.ui.caption(cv, m.e === 0
+        ? "線圈通過中性面，線圈平面垂直於 B。此時磁通量的絕對值最大，變化率為零，ε = 0，電流正要換向。"
         : "電動勢 ε = NBAω·sin θ 與磁通量 Φ = BA·cos θ 錯開四分之一週期：Φ 的極值正好是 ε 的零點。");
     }
 
@@ -1026,7 +1029,7 @@
       rT.set(m.T, 2); rPhi.set(m.phi, 4);
       rAng.set((m.th * 180 / Math.PI) % 360, 0);
 
-      const nearNeutral=Math.abs(m.e)<1e-9;
+      const nearNeutral=m.e === 0;
       if (nearNeutral) vd.set("過中性面：ε = 0，電流換向", "warn");
       else if (m.e > 0) vd.set("電動勢為正（e = " + PL.fmt(m.e, 2) + " V）", "ok");
       else vd.set("電動勢為負（e = " + PL.fmt(m.e, 2) + " V），電流反向", "ok");

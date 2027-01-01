@@ -145,24 +145,41 @@ struct ContactScale: View {
                 g.fill(line,with:.color(.white))
             }
             let times=reading.times
+            // A lone contact is the one on display, even if Back is still
+            // selected from an earlier pair.
+            let shown=selected.map { min($0,times.count-1) }
             for (i,t) in times.enumerated() {
-                let p=x(t*duration)
+                let instant=t*duration
+                let p=x(instant)
                 let y=mid+(times.count==2 ? (i==0 ? -5.5 : 5.5) : 0)
                 let ink:Color=i==1 || reading == .tangent ? .amber : .sea
-                let active=seen.map { i<$0 } ?? (selected==i)
-                let r=active ? 4.8 : 3.6
+                // Fill is the contact state, shape is the direction. A replay
+                // count decides first, then the clock, then the contact on
+                // display. A pinned record has none of these and is complete.
+                let meets=cursor.map { abs($0-instant)<1e-12 } ?? (seen==nil && shown==i)
+                let passed=cursor.map { $0>instant } ?? shown.map { i<$0 } ?? true
+                let reached=seen.map { i<$0 } ?? (meets || passed)
+                let aligned=reached && meets
                 let stem=Path(CGRect(x:p-0.8,y:min(mid,y),width:1.6,height:abs(mid-y)))
                 g.fill(stem,with:.color(ink))
-                var mark=Path()
-                if reading == .tangent {
-                    mark.addLines([CGPoint(x:p-r-1,y:mid),CGPoint(x:p,y:mid-r-1),
-                                   CGPoint(x:p+r+1,y:mid),CGPoint(x:p,y:mid+r+1)])
-                    mark.closeSubpath()
-                } else {
-                    mark.addEllipse(in:CGRect(x:p-r,y:y-r,width:2*r,height:2*r))
+                func mark(_ r: Double) -> Path {
+                    if reading == .tangent {
+                        let d=r*1.3
+                        return Path { m in
+                            m.addLines([CGPoint(x:p-d,y:y),CGPoint(x:p,y:y-d),
+                                        CGPoint(x:p+d,y:y),CGPoint(x:p,y:y+d)])
+                            m.closeSubpath()
+                        }
+                    }
+                    let box=CGRect(x:p-r,y:y-r,width:2*r,height:2*r)
+                    return i==1 ? Path(roundedRect:box.insetBy(dx:0.4,dy:0.4),cornerRadius:1) : Path(ellipseIn:box)
                 }
-                g.fill(mark,with:.color(i==1 ? .ink : ink))
-                g.stroke(mark,with:.color(ink),lineWidth:1.8)
+                if aligned {
+                    g.fill(mark(6.4),with:.color(.white))
+                    g.fill(mark(5),with:.color(.ink))
+                }
+                g.fill(mark(aligned ? 4 : 4.5),with:.color(ink))
+                if !reached { g.fill(mark(2.6),with:.color(.ink)) }
             }
         }.frame(height:26).accessibilityHidden(true)
     }

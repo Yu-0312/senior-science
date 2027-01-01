@@ -37,16 +37,16 @@ struct Chamber: View {
     }
     @State private var camera = BenchCamera(yaw:-27,elevation:9)
     @State private var start: BenchCamera?
-    @State private var reference = Date()
-    @State private var elapsed = 1.7
+    @State private var clock = PlaybackClock()
+    @Environment(\.playbackVisible) private var visible
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let stopped = !sourceOn || reduced || frozen || phase != .active
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: stopped)) { tick in
+        let stopped = !sourceOn || reduced || frozen || phase != .active || !visible
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: stopped)) { _ in
             GeometryReader { frame in
-                let t = elapsed + (stopped ? 0 : max(0,tick.date.timeIntervalSince(reference)))
+                let t = 1.7 + clock.seconds()
                 EmitterRig(beam:beam,surface:isBlind ? nil : beam.metal,
                            reading:sourceOn ? showElectrons : nil, vertical:false,pose:camera,
                            elapsed:t.truncatingRemainder(dividingBy:100),size:frame.size)
@@ -59,11 +59,10 @@ struct Chamber: View {
                     .help("Drag to turn the lamp and plate together.")
             }
         }
-        .onChange(of: stopped) { _, paused in
-            let now = Date()
-            if paused { elapsed += now.timeIntervalSince(reference) }
-            reference = now
+        .onChange(of:stopped,initial:true) { _,paused in
+            clock.run(!paused)
         }
+        .onDisappear { clock.run(false) }
         .background(RadialGradient(colors: [beam.tint.opacity(0.12), .clear], center: UnitPoint(x: 0.81, y: 0.51), startRadius: 0, endRadius: 300))
         .background(LinearGradient(colors:[Color(rgb:0x14293d),Color(rgb:0x091523)],startPoint:.top,endPoint:.bottom))
         .overlay(alignment:.topTrailing) {

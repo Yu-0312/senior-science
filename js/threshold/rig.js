@@ -187,7 +187,7 @@
     const trim=finish(0xa3afba,.61,.34), railInk=flat(0x93d8ff);
     const violet=finish(0xc19aff,.24,.37), iris=flat(0xe1c7ff), gateLine=flat(0xc69bff);
     const tint = flat(0x55acff), weak = flat(0x55acff,.27), light = flat(0xf2ffff);
-    const dark = flat(0x1b3646), spark=flat(0xc8fffb);
+    const dark = flat(0x1b3646), spark=flat(0xc8fffb), etched=flat(0xa6c0d5);
     const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
     function node(parent,x=0,y=0,z=0) {
       const g = new T.Group();
@@ -214,6 +214,31 @@
       const o=mesh(g,cylinder(r,end,Math.abs(x2-x1),open),m,(x1+x2)/2,y,z);
       o.rotation.z=x1<x2?-PI/2:PI/2;
       return o;
+    }
+    // Turn [x,radius,lean] outlines about the tube axis. Each segment owns
+    // its normals, so machined corners stay crisp after batching. Lean
+    // tilts a flat face's reflection only, never the surface itself.
+    function turned(g,outline,m,n=64) {
+      return mesh(g,geometry(["l",...outline,n].join("|"),()=>{
+        const points=[],normals=[],index=[];
+        for(let i=1;i<outline.length;i++){
+          const a=outline[i-1],b=outline[i],dx=b[0]-a[0],dr=b[1]-a[1],h=Math.hypot(dx,dr);
+          if(!h)continue;
+          for(let j=0;j<=n;j++){
+            const s=Math.sin(j*TAU/n),c=Math.cos(j*TAU/n),k=points.length/3;
+            for(const [x,r,lean=0] of [a,b]){
+              const out=dx?dx/h:lean,v=V(-dr/h,out*s,out*c).normalize();
+              points.push(x,r*s,r*c);normals.push(v.x,v.y,v.z);
+            }
+            if(j<n)index.push(k,k+1,k+2,k+1,k+3,k+2);
+          }
+        }
+        const lathe=new T.BufferGeometry();
+        lathe.setAttribute("position",new T.Float32BufferAttribute(points,3));
+        lathe.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
+        lathe.setIndex(index);
+        return lathe;
+      }),m);
     }
     function bezel(g,x,y,z,r,length,m) {
       const o=mesh(g,cylinder(r,r,length),m,x,y,z);
@@ -460,9 +485,9 @@
       c.fillStyle="#0b1c2a";c.fillRect(0,0,w,h);
       const x=p=>w*(.5+(p-.5)*178/191);
       for(let i=0;i<=16;i++){
-        c.fillStyle=i%4?"#8ea8be":"#eff8ff";
-        const k=i%4?i%2?28:38:52;
-        c.fillRect(x(i/16)-5,11,10,k);
+        // Tone, width and length step together and survive phone mipmaps.
+        const [tone,wide,tall]=i%2?["#9cb5c9",10,28]:i%4?["#c9dcea",12,38]:["#ffffff",17,52];
+        c.fillStyle=tone;c.fillRect(x(i/16)-wide/2,11,wide,tall);
       }
       c.fillStyle="#466070";
       c.beginPath();c.moveTo(x(0),92);c.lineTo(x(1),66);c.lineTo(x(1),98);
@@ -486,10 +511,12 @@
       const knob=node(g);
       box(knob,0,0,4.6,22.5,25.4,5.3,black,2);
       box(knob,0,0,6.9,20.9,24.8,6.3,brass,2.35);
+      // One pale hairline in a dark slot marks the exact setting. The drag
+      // grips flank it, so they cannot be mistaken for the index.
+      box(knob,0,0,10,3.7,21.4,.6,ink,.25);
+      box(knob,0,0,10.25,1.6,19.8,.5,paper);
       const grip=node(knob);
-      for(const x of [-5.2,0,5.2])box(grip,x,-2.3,10.2,1.83,11.8,.64,black,.31);
-      const tick=mesh(knob,new T.ConeGeometry(4.5,6,3),ink,0,8,10.3);
-      tick.rotation.z=PI; tick.rotation.y=PI/2;
+      for(const x of [-6.3,6.3])box(grip,x,0,10.2,1.83,11.8,.64,black,.31);
       return (volts,exposed,control)=>{
         const p=limit((volts||0)/.8,0,1);
         g.visible=volts!=null&&(!exposed||control);
@@ -506,13 +533,19 @@
       // Stand the working faces off their opaque end collars. The wire
       // collector and the emitting face lie exactly at probe 1 and 0.
       for(const side of [-1,1]){
+        // Ceramic spools isolate each electrode from its metal end collar.
         for(const y of [-19,19])for(const z of [-16.5,16.5]){
           rod(g,[side*116,y,z],[side*(GAP+2.6),y,z],1.42,steel);
-          rod(g,[side*115,y,z],[side*109,y,z],2.53,blued);
-          rod(g,[side*(GAP+6),y,z],[side*(GAP+.8),y,z],1.95,chrome);
+          rod(g,[side*115.4,y,z],[side*112,y,z],3.1,blued,16);
+          rod(g,[side*112.6,y,z],[side*105.8,y,z],2.6,ceramic,16);
+          rod(g,[side*(GAP+6.2),y,z],[side*(GAP+1.1),y,z],1.95,blued,16);
         }
-        rim(g,side*(GAP+3.4),0,0,25.4,1.55,steel);
-        rim(g,side*(GAP+1.7),0,0,25.4,.9,black);
+        // A bevelled clamp ring and its dark gasket sit behind the working
+        // plane, clear of the probe's sight ring at either end.
+        const clamp=[[5.2,23.8,-.1],[5.2,25.9,.22],[4.2,26.9],[2.6,26.9],[1.6,25.9,.22],
+          [1.6,23.8,-.1],[5.2,23.8]].map(([depth,r,lean])=>[side*(GAP+depth),r,lean]);
+        turned(g,side<0?clamp:clamp.reverse(),steel);
+        rim(g,side*(GAP+2.4),0,0,23.15,.9,black);
         // Terminate each lead behind its working face, clear of the flight path.
         const lead=side<0?red:blueWire;
         rod(g,[side*(GAP+2.4),-19,16.5],[side*114.8,-20,23.4],1.45,lead);
@@ -525,25 +558,26 @@
       for(const y of [-6.4,0,6.4])rod(rays,[-115,y,0],[-GAP-1.7,y*1.32,0],.79,tint);
       rim(g,-GAP-10,0,0,14.6,.96,trim);
       // Light reaches the back of a thin photocathode. Its emitting face
-      // stays exactly at -GAP even when the camera turns edge-on.
-      shaft(g,-GAP-4,-GAP-1.7,23.8,clear,24.6,0,0,true);
-      rim(g,-GAP-1.1,0,0,24.5,1.04,blued);
-      const plateMat=finish(0xbac6d4,.72,.37);
-      shaft(parent,-GAP-1.7,-GAP,23.9,plateMat);
+      // stays exactly at -GAP even when the camera turns edge-on. Leaning
+      // normals give the flat, bevelled disc a lathe-turned sheen.
+      const plateMat=finish(0xbac6d4,.66,.35);
+      turned(parent,[[-GAP-1.7,0],[-GAP-1.7,22.5,.2],[-GAP-.9,22.5],[-GAP,21.5,.27],
+        [-GAP,15.6,.1],[-GAP,15.6,.2],[-GAP,0]],plateMat);
       const accents={sodium:0xf7cd8e,magnesium:0xdde8f0,zinc:0x91b5ca,copper:0xde8458};
       const meshWire=flat(0x9fbed1,.52);
       rim(g,GAP+1.65,0,0,24.8,1.65,chrome);
       // Five strands remain legible on a narrow phone. The nearest
       // surface touches the collection plane, never the active gap.
+      // Bright strands over blued ties keep two layers in either theme.
       for(let i=-2;i<=2;i++){
         const y=i*8.4,d=Math.sqrt(24.8*24.8-y*y);
         rod(g,[GAP+.73,y,-d],[GAP+.73,y,d],.73,steel,8);
-        rod(g,[GAP+2.13,-d,y],[GAP+2.13,d,y],.67,steel,8);
+        rod(g,[GAP+2.13,-d,y],[GAP+2.13,d,y],.67,blued,8);
       }
       // Fine, suspended fiducials at tenths of the electrode separation.
       for(let j=1;j<10;j++){
         const x=axis(j/10);
-        rod(g,[x,-23,-16],[x,-(j%5?18:14),-16],.84,cold);
+        rod(g,[x,-23,-16],[x,-(j%5?18:14),-16],.84,etched);
       }
       const envelope=shaft(g,-115,115,34.35,clear,34.35,0,0,true);
       envelope.renderOrder=4;
@@ -561,10 +595,13 @@
       arrow.rotation.z=-PI/2;
       const point=node(g);
       ball(point,0,0,0,5.4,amber);
+      // Light and dark rims separate the minus sign from both the sky and the electrode.
       const label=decal([128,128],c=>{
-        c.fillStyle="#ffb447";c.beginPath();c.arc(64,64,62,0,TAU);c.fill();
-        c.fillStyle="#fff5d9";c.beginPath();c.arc(64,64,46,0,TAU);c.fill();
-        c.fillStyle="#392309";c.fillRect(29,54,70,20);
+        c.fillStyle="#f6f8fb";c.beginPath();c.arc(64,64,62,0,TAU);c.fill();
+        c.fillStyle="#18212b";c.beginPath();c.arc(64,64,56,0,TAU);c.fill();
+        c.fillStyle="#ffb447";c.beginPath();c.arc(64,64,47,0,TAU);c.fill();
+        c.fillStyle="#fff5d9";c.beginPath();c.arc(64,64,38,0,TAU);c.fill();
+        c.fillStyle="#392309";c.fillRect(35,53,58,22);
       });
       const symbol=new T.Sprite(paint(new T.SpriteMaterial({
         map:label.map,transparent:true,depthWrite:false,depthTest:false,toneMapped:false
@@ -753,7 +790,7 @@
       camera.projectionMatrix.elements[8]=(xmax+xmin)*z/2-2*pose.panX;
       camera.projectionMatrix.elements[9]=(ymax+ymin)*z/2+2*pose.panY;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-      const size=Math.max(11.8,7.6*2*d/(camera.projectionMatrix.elements[5]*height));
+      const size=Math.max(11.8,9.6*2*d/(camera.projectionMatrix.elements[5]*height));
       for(const symbol of electronSigns)symbol.scale.set(size,size,1);
     }
     return {
@@ -775,6 +812,7 @@
         iris.color.setHex(day?0x643497:0xd7bcff);
         gateLine.color.setHex(day?0x502d7a:0xd9c6ff);
         amber.color.setHex(day?0xa5530a:0xffbd6f);
+        etched.color.setHex(day?0x2f5069:0xa6c0d5);
       },
       draw(){renderer.render(scene,camera);},
       dispose(){

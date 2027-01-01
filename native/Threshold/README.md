@@ -1,4 +1,4 @@
-# Threshold 16
+# Threshold 17
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -81,6 +81,8 @@ After the finding, slide to a new position. The plot gives you a second pair of 
 
 ## Input and accessibility
 
+Tap a recorded reading on an instrument to replay it. You can rotate the instrument during playback. A window that is completely covered pauses the animation. Bring it back into view to continue from the same point. When the two tubes are playing, the shutters and electrons share a clock so that a hidden interval never counts as flight time.
+
 Drag the instruments to turn them, or use the labelled views. **Model** opens an offline guide for the current lab with the assumptions and controls. The app uses text and symbols in addition to color, offers VoiceOver descriptions and respects Reduce Motion. Turn on Keyboard navigation in macOS settings to reach all controls with Tab.
 
 | Key | Action |
@@ -113,6 +115,8 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | E | Open the energy map after opposite readings in Mystery metal |
 | M | Select a midpoint when offered |
 | Command-L | Compare pulses in Dark meter or review measurements in the blind labs |
+
+The split collar marks the measuring plane. Slide it across the tube using the ridged tab. Follow the circle on the way out and the square on the way back. A diamond means the flight touches the plane exactly at the turn. During replay each outline fills when the electron reaches the sensor. At very close contacts, compare the time labels and the two rows of marks.
 
 **Listen** is opt-in. The app generates the sound locally, with no recording or microphone access. Two low taps surround a two-second replay of one flight. A sharper click marks each encounter with the sensor. At the turn there is just one contact. Near the turn two clicks can be too close to hear separately. The count and the exact timeline positions stay visible. Reduce Motion shows the individual contacts without sweeping the playhead across the graph.
 
@@ -166,6 +170,6 @@ The native interface, notebook, gestures, mesh builder, renderer and PDF layout 
 
 ## Authorship and use
 
-This study prototype was developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagrams, icon, interface text and tests, and prepared the project. Claude Code reviewed keyboard input, readouts, the prediction model and classroom images. It also edited the Swift drawing code for the instrument finishes, voltage carriage and part layering. Codex integrated and revised those edits, checked the sleeve and meter states, and tested the projected instrument across camera angles. Antigravity proposed the scoring method for comparing two voltages. WorkBuddy contributed ideas for classroom questions in the companion web lab. It uses system fonts and symbols. No submission has been made to Apple.
+This study prototype was developed with extensive AI assistance. Codex generated the SwiftUI implementation, experiment logic, diagrams, icon, interface text and tests, and prepared the project. Claude Code reviewed keyboard input, readouts, the prediction model and classroom images. It edited the Swift drawing code for the instrument finishes, voltage carriage, part layering, sensor collar and contact markers, and the Metal shader for the instrument library. Codex adjusted the fill light and reflections for dark supports and pale gauge faces, corrected the collar edges at grazing angles, checked the sleeve and meter states, and compared the rendered frames for all 226 instruments. Antigravity proposed the scoring method for comparing two voltages. WorkBuddy contributed ideas for classroom questions in the companion web lab. It uses system fonts and symbols. No submission has been made to Apple.
 
 The [2027 Swift Student Challenge rules](https://developer.apple.com/swift-student-challenge/policy/) require Xcode 27 or later for an Xcode app. The repository's manual workflow tests the archived project on a Mac with Xcode 27 or later. Check its result for the exact commit being considered. An applicant must satisfy the individual-work requirement, make significant personal technical contributions, understand and disclose the use of AI, and write their own responses. Do not represent this prototype as work completed solely by the applicant.

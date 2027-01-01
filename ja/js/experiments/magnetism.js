@@ -787,9 +787,9 @@
       } });
 
     PL.ui.note(L.controls,
-      "コイルが中性面に来たとき、磁束は最大ですが、起電力はちょうど 0 です。" +
-      "山のてっぺんでは傾きが 0 なので、磁束が最大の所では起電力が生じません。" +
-      "さらに、電流は中性面を通るたびに向きが変わります。「中性面にもどす」を押して、コイルをその位置にもどしてもう一度見てください。");
+      "コイルは半回転するごとに中性面を通り、磁束は +BA と −BA に交互に達します。" +
+      "Φ–t グラフは山の頂上でも谷底でも傾きが 0 なので、どちらでも誘導起電力は 0 です。" +
+      "「中性面にもどす」を押し、電流の向きが変わる二つの角度を探してみよう。");
 
     const A = 0.02;                 // 線圈面積（m²），固定值
     const vd = PL.ui.verdict(L.readouts.parentNode || L.readouts, { label: "—" });
@@ -808,9 +808,12 @@
     function model(tt) {
       const n = sN.get(), B = sB.get(), w = sW.get(), R = sR.get();
       const th = w * tt;
-      const phi = B * A * Math.cos(th);
-      const e = n * B * A * w * Math.sin(th);
+      // 只去掉 θ 在整數個四分之一圈附近累積的浮點尾數，不能把小電壓一律當零。
+      const tol = Math.min(1e-12, 2 * Number.EPSILON * Math.abs(th));
+      const c = Math.cos(th), s = Math.sin(th);
       const E0 = n * B * A * w;
+      const phi = Math.abs(c) <= tol ? 0 : B * A * c;
+      const e = Math.abs(s) <= tol ? 0 : E0 * s;
       return { n, B, w, R, th, phi, e, E0, rms: E0 / Math.SQRT2, T: TAU / w, i: e / R };
     }
 
@@ -897,7 +900,7 @@
         const range=[.1,.5,1,2,5,10,20,50,100].find(x=>x>=m.E0-1e-9);
         AP.meter(ctx,mx,my,mr,.5+PL.clamp(m.e/range,-1,1)*.5,"V",{marks:["−","0","+"]});
         D.text(ctx,"±"+PL.fmt(range,1)+" V",mx,post+17,{size:11,color:PL.col("text-dim"),weight:"700",align:"center"});
-        D.text(ctx, "ε = " + PL.fmt(m.e, 2) + " V", mx, my - mr * 1.14 - 10, { color: Math.abs(m.e)<1e-9 ? PL.col("ok") : PL.col("text"), size: 12, align: "center", weight: "700" });
+        D.text(ctx, "ε = " + PL.fmt(m.e, 2) + " V", mx, my - mr * 1.14 - 10, { color: m.e === 0 ? PL.col("ok") : PL.col("text"), size: 12, align: "center", weight: "700" });
         D.text(ctx,"スリップリングとブラシ",cx,y2+34,{color:PL.col("text"),size:11,align:"center",weight:"700"});
       }
 
@@ -939,8 +942,8 @@
         { color: PL.col("text-dim"), size: 11, align: "center" });
 
       if(embedded) drawScope(ctx,W,H,hScope,m);
-      PL.ui.caption(cv, Math.abs(m.e)<1e-9
-        ? "中性面を通っているところ：コイルの面が B に垂直で、磁束はいま最大ですが、変化の速さが 0 なので e = 0 です。電流はここで向きが変わります。"
+      PL.ui.caption(cv, m.e === 0
+        ? "コイルが中性面を通り、コイルの面が B に垂直になりました。磁束の絶対値は最大で、変化率は 0 です。ε = 0 となり、電流の向きが変わります。"
         : "起電力 e = NBAω·sin θ と磁束 Φ = BA·cos θ は 4 分の 1 周期ずれています。Φ の極値がちょうど e の 0 の所です。");
     }
 
@@ -1026,7 +1029,7 @@
       rT.set(m.T, 2); rPhi.set(m.phi, 4);
       rAng.set((m.th * 180 / Math.PI) % 360, 0);
 
-      const nearNeutral=Math.abs(m.e)<1e-9;
+      const nearNeutral=m.e === 0;
       if (nearNeutral) vd.set("中性面を通る：e = 0、電流の向きが変わる", "warn");
       else if (m.e > 0) vd.set("起電力は正（e = " + PL.fmt(m.e, 2) + " V）", "ok");
       else vd.set("起電力は負（e = " + PL.fmt(m.e, 2) + " V）。電流は逆向き", "ok");

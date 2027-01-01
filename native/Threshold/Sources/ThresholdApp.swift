@@ -8,9 +8,96 @@ struct ThresholdApp: App {
             LabView(shelf:shelf,libraryActive:true)
                 .frame(minWidth: 900, minHeight: 610)
                 .preferredColorScheme(.dark)
+                .modifier(WindowPlayback())
         }
         .defaultSize(width: 1180, height: 770)
         .windowResizability(.contentMinSize)
+    }
+}
+
+/// Scoped to the one window that owns this view. Detached previews and printed
+/// views have their own playback policy and never observe other windows.
+private struct PlaybackVisibleKey:EnvironmentKey {
+    static let defaultValue=true
+}
+extension EnvironmentValues {
+    var playbackVisible:Bool {
+        get {self[PlaybackVisibleKey.self]}
+        set {self[PlaybackVisibleKey.self]=newValue}
+    }
+}
+
+private struct WindowPlayback:ViewModifier {
+    @State private var visible=false
+    func body(content: Content) -> some View {
+        content.environment(\.playbackVisible,visible)
+            .background { WindowProbe(visible:$visible).allowsHitTesting(false) }
+    }
+}
+
+private struct WindowProbe:NSViewRepresentable {
+    @Binding var visible:Bool
+
+    final class Probe:NSView {
+        var publish:((Bool)->Void)?
+        private let changes=[NSWindow.didChangeOcclusionStateNotification,
+                             NSWindow.didMiniaturizeNotification,NSWindow.didDeminiaturizeNotification]
+        func stop() {
+            for name in changes {
+                NotificationCenter.default.removeObserver(self,name:name,object:nil)
+            }
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard let window else {return}
+            for name in changes {
+                NotificationCenter.default.addObserver(self,selector:#selector(windowChanged(_:)),name:name,object:window)
+            }
+            refresh()
+        }
+        @objc private func windowChanged(_ notification:Notification) {refresh()}
+        private func refresh() {
+            // Do not mutate SwiftUI state during installation. Read the current
+            // window on delivery so an old window cannot suspend a new one.
+            DispatchQueue.main.async { [weak self] in
+                guard let self,let window=self.window else {return}
+                publish?(window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible))
+            }
+        }
+    }
+    func makeNSView(context:Context)->Probe {
+        let view=Probe()
+        view.publish={ if visible != $0 {visible=$0} }
+        return view
+    }
+    func updateNSView(_ view:Probe,context:Context) {}
+    static func dismantleNSView(_ view:Probe,coordinator:()) {
+        view.publish=nil
+        view.stop()
+    }
+}
+
+/// Monotonic visible time for the bench replay and the two light experiments.
+/// Dropping the start on suspension excludes hidden intervals and system sleep.
+struct PlaybackClock {
+    typealias Instant=SuspendingClock.Instant
+    private var start:Instant?
+    private var accumulated=Duration.zero
+    private(set) var hasStarted=false
+
+    mutating func run(_ running:Bool,at now:Instant = .now) {
+        guard running != (start != nil) else {return}
+        if let start {accumulated += start.duration(to:now)}
+        start=running ? now:nil
+        if running {hasStarted=true}
+    }
+    func seconds(at now:Instant = .now) -> Double {
+        (accumulated + (start?.duration(to:now) ?? .zero)) / .seconds(1)
+    }
+    // FlightPlayback accepts dates for deterministic pulse and shutter tests.
+    func timestamp(at now:Instant = .now) -> Date {
+        Date(timeIntervalSinceReferenceDate:seconds(at:now))
     }
 }
 
@@ -107,7 +194,8 @@ struct LabView: View {
                             pause:{paused.toggle()}, model:{showPhysics=true},restart:{confirmReset=true})
             }
             if mode == .dark {
-                DetectorView(lab: $detector, paused: paused || showPhysics)
+                DetectorView(lab: $detector, paused: paused)
+                    .transformEnvironment(\.playbackVisible) { $0 = $0 && !showPhysics }
             } else if mode == .twins {
                 TwinView(lab: $twins)
             } else if mode == .mystery {
@@ -140,7 +228,7 @@ struct LabView: View {
                 unknownPlate
             } else {
                 VStack(spacing: 16) {
-                    Chamber(beam: displayed, frozen: paused || showPhysics || showBudget)
+                    Chamber(beam: displayed, frozen: paused || showPhysics || showBudget || confirmReset)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .frame(minHeight: 190)
                         .background(Color.black.opacity(0.23))

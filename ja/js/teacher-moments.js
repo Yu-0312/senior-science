@@ -121,6 +121,242 @@
     stop(c);   // stop 同步更新播放狀態和傳輸列時間
   }
 
+  // Keep one unobstructed instrument in a teacher's first view. The complete
+  // lesson and labels stay in the document, in reading and keyboard order.
+  function compactStage(c, spec, visual, box, keys, opts) {
+    const size = matchMedia("(max-width:600px), (orientation:landscape) and (max-width:1024px) and (max-height:500px)");
+    const wrap = visual.querySelector(".sim-canvas-wrap");
+    if (!wrap) return;
+    let strip, back, current, action, jumps, frame, focusFrame, returnRow, heading, resize, fitFrame;
+    // Applying the first manual adjustment clears the selected node. Its
+    // shorter caption must not move a drag target out from under the finger.
+    let reserved;
+    function releaseHeight() {
+      reserved = null;
+      strip.style.removeProperty("min-height");
+    }
+    // The stage picker keeps its full accessible name. If it cannot show it
+    // on one line, also print it beside the return key in the open lesson.
+    // On a very short phone, put the condition below the instrument rather
+    // than covering its lower controls. No clipping or smaller type.
+    function fitStrip() {
+      if (!strip?.offsetHeight) return;
+      const title = document.getElementById("stage-picker-title");
+      heading.hidden = !title || title.scrollWidth <= title.clientWidth + 1;
+      if (!heading.hidden && heading.textContent !== title.textContent) heading.textContent = title.textContent;
+      if (reserved && (reserved.width !== innerWidth || reserved.height !== innerHeight)) releaseHeight();
+      if (reserved?.below) return;
+      const open = action.parentNode;
+      if (current.parentNode !== open) {
+        strip.classList.remove("label-below");
+        open.prepend(current);
+      }
+      if (!wrap.offsetHeight) return;
+      const top = document.getElementById("stage-bar")?.getBoundingClientRect().bottom || 0;
+      const cramped = (innerWidth <= 900 || innerHeight <= 380) &&
+        (strip.offsetHeight + wrap.offsetHeight > innerHeight - top - 8 || innerHeight <= 360);
+      if (reserved ? strip.getBoundingClientRect().height > reserved.pixels + .5 : cramped) {
+        strip.classList.add("label-below");
+        wrap.after(current);
+      }
+    }
+    const tabs = () => box.querySelectorAll(".guide-tab");
+    const guided = () => box.classList.contains("is-guided");
+    // A guide answer can move the focused control a whole screen. Allow the
+    // stage to reflow before checking its live scrollport and the fixed bar.
+    function alignFocus() {
+      cancelAnimationFrame(focusFrame);
+      focusFrame = requestAnimationFrame(() => {
+        const target = document.activeElement;
+        if (!strip?.isConnected || !target?.getClientRects().length) return;
+        if (strip.contains(target)) {
+          // WebKit can restore its old vertical anchor after the canvas has
+          // changed height on rotation, tucking the key behind the toolbar.
+          const top = document.getElementById("stage-bar")?.getBoundingClientRect().bottom || 0;
+          const r = target.getBoundingClientRect();
+          if (r.top < top || r.bottom > innerHeight) {
+            strip.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+          }
+          return;
+        }
+        if (!box.contains(target)) return;
+        const stage = c.root.getBoundingClientRect();
+        if (target.closest(".guide-actions")) {
+          box.scrollIntoView({block:"start", inline:"nearest", behavior:"instant"});
+        }
+        const r = target.getBoundingClientRect();
+        const top = Math.max(stage.top, document.getElementById("stage-bar")?.getBoundingClientRect().bottom || 0);
+        if (r.top < top + 3 || r.bottom > Math.min(innerHeight, stage.bottom) - 3) {
+          target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        }
+      });
+    }
+    function place(top, target) {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!strip?.isConnected || !target?.getClientRects().length) return;
+        target.focus({ preventScroll: true });
+        top.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+        alignFocus();
+      });
+    }
+    function update() {
+      if (!strip) return;
+      strip.hidden = box.hidden;
+      const steps = guided() && tabs();
+      const index = steps ? Array.from(steps).findIndex(b => b.hasAttribute("aria-current")) - 1 :
+        keys.findIndex(b => b.getAttribute("aria-pressed") === "true");
+      const selected = spec.items[index];
+      if (steps || selected || box.hidden) releaseHeight();
+      else if (strip.offsetHeight && jumps.some(b => b.getAttribute("aria-pressed") === "true")) {
+        const pixels = strip.getBoundingClientRect().height;
+        reserved = { width: innerWidth, height: innerHeight, pixels, below: strip.classList.contains("label-below") };
+        strip.style.minHeight = pixels + "px";
+      }
+      jumps.forEach((button, i) => {
+        const label = steps ? steps[i + 1].title : button.textContent + " · " + spec.items[i].label;
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.setAttribute("aria-pressed", String(index === i));
+        button.tabIndex = i === (selected ? index : 0) ? 0 : -1;
+        const seen = keys[i].hasAttribute("data-visited");
+        button.toggleAttribute("data-visited", seen);
+        if (seen) button.setAttribute("aria-description", keys[i].getAttribute("aria-description"));
+        else button.removeAttribute("aria-description");
+      });
+      // A scene name can reveal the answer before the class has discussed it.
+      const label = steps ? steps[index + 1].textContent : selected?.label;
+      const caption = steps ? "解説の手順" + " · " + label :
+        !selected ? spec.title : spec.kind === "compare" ? spec.title + " · " + label : label;
+      if (current.textContent !== caption) {
+        current.textContent = caption;
+        PL.subscripts?.(current);
+      }
+      const first = box.querySelector(".moment-flip")?.textContent === "解説を見る";
+      const link = steps ? "順に解説" : !selected ? "授業の要点" : first ? "発問" : "解説を見る";
+      if (action.textContent !== link) action.textContent = link;
+      fitStrip();
+      if (box.contains(document.activeElement)) alignFocus();
+    }
+    // The advance key belongs above the answer here. Otherwise revealing
+    // a long explanation can push the very next action out of sight.
+    function orderLesson(short) {
+      const row = box.querySelector(".moments-row"), card = box.querySelector(".guide-card");
+      if (short) box.append(row); else box.prepend(row);
+      if (!card) return;
+      const actions = card.querySelector(".guide-actions"), pin = card.querySelector(".guide-pin");
+      if (short) { card.prepend(actions); actions.append(pin); }
+      else { card.append(actions); actions.prepend(pin); }
+    }
+    function layout() {
+      const bar = visual.querySelector(":scope > .view3d-bar"), focused = document.activeElement;
+      if (!size.matches) {
+        if (!strip) return;
+        const move = strip.contains(focused) || back === focused;
+        resize?.disconnect(); releaseHeight();
+        strip.remove(); strip = null; current.remove(); returnRow.remove();
+        orderLesson(false);
+        visual.prepend(box);
+        if (bar) wrap.before(bar);
+        if (move) (box.querySelector('.guide-tab[aria-current="step"],.moment-jump[aria-pressed="true"]') || keys[0]).focus({preventScroll:true});
+        else if (box.contains(focused) || bar?.contains(focused)) focused.focus({preventScroll:true});
+        return;
+      }
+      if (strip) return;
+      strip = el("div", "moment-focus");
+      strip.id = "moment-focus";
+      visual.prepend(strip);
+      if (bar) wrap.after(bar);
+      (bar || wrap).after(box);
+      const slots = el("div", "moment-slots", strip);
+      slots.setAttribute("role", "toolbar");
+      slots.setAttribute("aria-label", "解説ポイント");
+      slots.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight Home End");
+      jumps = keys.map((source, i) => {
+        const b = el("button", "moment-stop", slots);
+        b.type = "button"; b.textContent = String(i + 1);
+        b.addEventListener("click", () => (guided() ? tabs()[i + 1] : source).click(), opts);
+        return b;
+      });
+      slots.addEventListener("keydown", e => {
+        if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+        const i = jumps.indexOf(e.target), n = jumps.length;
+        const to = { Home: 0, End: n - 1, ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n };
+        if (i < 0 || !Object.hasOwn(to, e.key)) return;
+        e.stopPropagation(); e.preventDefault();
+        const b = jumps[to[e.key]];
+        b.focus({ preventScroll: true }); b.click();
+      }, opts);
+      const explain = el("button", "moment-open", strip);
+      explain.type = "button";
+      explain.setAttribute("aria-controls", box.id);
+      explain.addEventListener("click", () => place(box,back), opts);
+      current = el("strong", "moment-condition", explain);
+      current.id = "moment-condition";
+      action = el("span", "moment-link", explain);
+      action.id = "moment-link";
+      explain.setAttribute("aria-labelledby", current.id + " " + action.id);
+      orderLesson(true);
+      returnRow = el("div", "moment-return");
+      back = el("button", "moment-back", returnRow);
+      back.type = "button"; back.textContent = "実験に戻る";
+      back.setAttribute("aria-controls", strip.id);
+      heading = el("strong", "moment-name", returnRow);
+      box.prepend(returnRow);
+      back.addEventListener("click", () => place(strip, jumps.find(b => b.tabIndex === 0)), opts);
+      if (typeof ResizeObserver !== "undefined") {
+        // Moving a label can itself affect the stage's observed height.
+        // Wait until the current canvas resize notification has finished.
+        resize = new ResizeObserver(() => {
+          cancelAnimationFrame(fitFrame);
+          fitFrame = requestAnimationFrame(() => {
+            fitStrip();
+            if (strip?.contains(document.activeElement)) alignFocus();
+          });
+        });
+        resize.observe(wrap);
+        const bar = document.getElementById("stage-bar");
+        if (bar) resize.observe(bar);
+      }
+      update();
+      if (keys.includes(focused)) place(strip, jumps[keys.indexOf(focused)]);
+      else if (box.contains(focused) || bar?.contains(focused)) place(box, focused);
+    }
+    // 3D and 2D controls can mount in either order on the first visit.
+    queueMicrotask(() => { if (visual.isConnected) layout(); });
+    // Touch WebKit focuses the advance key only after the guide has repainted.
+    box.addEventListener("focusin", () => { if (strip) alignFocus(); }, opts);
+    const search = document.getElementById("stage-menu-input");
+    search?.addEventListener("focus", () => {
+      if (!strip || search.value) return;
+      const item = document.querySelector(".stage-menu-list .stage-menu-item.current");
+      if (item) {
+        item.setAttribute("aria-current", "page");
+        item.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      }
+    }, opts);
+    search?.addEventListener("input", () => {
+      // Enter opens the first match. Keep it visible after centring the
+      // previous experiment deep in the unfiltered list.
+      const list = strip && document.getElementById("stage-menu-list");
+      if (list) list.scrollTop = 0;
+    }, opts);
+    size.addEventListener("change", layout, opts);
+    c.dispose(() => {
+      resize?.disconnect();
+      cancelAnimationFrame(frame); cancelAnimationFrame(focusFrame); cancelAnimationFrame(fitFrame);
+      size.removeEventListener("change", layout);
+    });
+    return {
+      update,
+      reveal(button) {
+        if (!strip) return;
+        if (box.hidden) place(wrap,button);
+        else alignFocus();
+      }
+    };
+  }
+
   function mount(c) {
     if (!document.body.classList.contains("stage-only")) return;
     const toggle = document.getElementById("stage-moments");
@@ -158,7 +394,8 @@
       b.addEventListener("click", () => select(i), opts);
       return b;
     });
-    const refit = () => window.dispatchEvent(new Event("resize"));
+    const compact = compactStage(c, spec, visual, box, keys, opts);
+    const refit = () => { window.dispatchEvent(new Event("resize")); compact?.update(); };
     // In a wide classroom layout keep the preceding diagram in view. Copy
     // pixels before the jump, never apply a different state to take a shot.
     // The button is just another route to the original numbered key.
@@ -336,8 +573,10 @@
       if (PL.tour?.open) PL.tour.close();
       if (c.root.classList.contains("stage-chart-big")) document.getElementById("stage-chart").click();
       expand(returning || box.hidden);
-      if (!box.hidden) { if (!guide?.focus()) keys[Math.max(0, active)].focus({ preventScroll: true }); }
-      else toggle.focus({ preventScroll: true });
+      if (!box.hidden) {
+        if (!guide?.focus()) keys[Math.max(0, active)].focus({ preventScroll: true });
+      } else toggle.focus({ preventScroll: true });
+      compact?.reveal(toggle);
     }, opts);
     c.root.addEventListener("input", clear, opts);
     c.root.addEventListener("change", clear, opts);

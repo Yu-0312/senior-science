@@ -117,6 +117,37 @@
 .th-bracket i{z-index:1;box-shadow:0 0 0 2px var(--panel-solid)}
 .th-bracket b{height:14px;top:5px;width:14px;background:var(--accent);border-radius:50%}
 .th-bracket .miss{background:var(--th-amber)}
+/* Two flights, one time ruler. Open marks are still ahead of the hand and
+   filled ones have passed. A mark keeps its own time even when covered. */
+.th-pass-deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px 24px;align-items:start}
+.th-pass-legend{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;
+  font-size:13px;gap:2px 8px;line-height:1.45;margin-bottom:5px;color:var(--text-dim)}
+.th-pass-legend b{color:var(--text)}
+.th-pass-clock{--rule:color-mix(in srgb,var(--text-dim) 66%,var(--panel-solid));isolation:isolate;
+  font-size:.86em;line-height:1;color:var(--text-dim)}
+.th-pass-axis,.th-pass-ends{margin:0 .65em 0 1.5em}
+.th-pass-axis{position:relative;padding-block:.36em .45em}
+.th-pass-axis::after{content:"";position:absolute;inset:auto -.5px 0;height:.45em;
+  background:repeating-linear-gradient(90deg,var(--text-dim) 0 1px,transparent 1px calc(50% - .5px)),
+    repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px calc(10% - .1px)) 0 0/100% 60% no-repeat}
+.th-pass-lane{position:relative;display:flex;align-items:center;height:1.6em}
+.th-pass-lane+.th-pass-lane{height:2.4em}
+.th-pass-lane.double-pass i:first-of-type{top:25%}
+.th-pass-lane.double-pass i:last-of-type{top:75%}
+.th-pass-lane::before{content:"";position:absolute;inset:calc(50% - 1px) 0 auto;height:2px;background:var(--rule)}
+.th-pass-lane b{display:block;margin-left:-1.5em;line-height:1.2;font-weight:760;color:var(--text)}
+.th-pass-hand,.th-pass-mark{left:var(--pass)}
+.th-pass-mark{position:absolute;z-index:2;top:50%;width:.8em;height:.8em;box-sizing:border-box;transform:translate(-50%,-50%);
+  border:2px solid var(--text-dim);border-radius:50%;background:var(--panel-solid);box-shadow:0 0 0 1px var(--panel-solid)}
+.th-pass-lane+.th-pass-lane .th-pass-mark{width:.7em;height:.7em;border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
+/* At the turn B only touches the probe: half a diamond resting on the lane. */
+.th-pass-lane .th-pass-mark.touch{width:.9em;height:.9em;clip-path:polygon(0 0,100% 0,0 100%)}
+.th-pass-mark.done{border-color:var(--th-violet);background:var(--th-violet)}
+.th-pass-hand{position:absolute;z-index:1;inset-block:0;width:2px;margin-left:-1px;color:var(--accent);background:currentColor}
+.th-pass-hand::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+  border-inline:.34em solid transparent;border-top:.42em solid}
+.th-pass-ends{display:flex;justify-content:space-between;margin-top:2px}
+@media(forced-colors:active){.th-pass-lane::before,.th-pass-mark.done,.th-pass-hand{background:CanvasText}}
 .th-footer{margin-top:10px;color:var(--text-dim);font-size:13px;gap:3px 16px}
 .th-footer .th-row{gap:5px 23px;flex-wrap:wrap}
 .th-footer .th-btn,.th-footer a{font-size:13px}

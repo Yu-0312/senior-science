@@ -619,7 +619,26 @@
       const position=ui.probe??s.sensorNote?.position??.35;
       const pinned=s.pinned&&s.pinned.pair.low===pair.low&&s.pinned.pair.high===pair.high?s.pinned:null;
       const time=ui.pairTime??pinned?.time??.25;
-      const stats=row(below,"th-stats");
+      const deck=el("div",below,"th-pass-deck");
+      const recorded=el("div",deck,"th-pass-record");
+      const legend=el("div",recorded,"th-pass-legend");
+      el("b",legend,"","感測時刻 · 共用時鐘");
+      el("span",legend,"","實心表示已觸發");
+      const stats=row(recorded,"th-stats");
+      // Lanes and hand share one box, so equal times line up exactly. The
+      // stats beside it stay the readout for a screen reader.
+      const clock=el("div",deck,"th-pass-clock");
+      clock.setAttribute("aria-hidden","true");
+      const axis=el("div",clock,"th-pass-axis");
+      const lanes=["A","B"].map((name,i)=>{
+        const lane=el("div",axis,"th-pass-lane");
+        el("b",lane,"",name);
+        // A passes once. B passes twice, touches once, or never arrives.
+        return {lane,marks:Array.from({length:i+1},()=>el("i",lane,"th-pass-mark"))};
+      });
+      const hand=el("span",axis,"th-pass-hand");
+      const ends=el("div",clock,"th-pass-ends");
+      el("span",ends,"","0%");el("span",ends,"","100%");
       const cells=[0,1].map(i=>stat(stats,(i?"B　":"A　")+P.volts(i?pair.high:pair.low),""));
       const data=el("div",below,"th-readings"), tip=tell(below,"");
       const fly=P.compare(pair,time);
@@ -628,8 +647,21 @@
         const a=P.compare(pair,t);
         const gate=P.gate(pair,v);
         if(!a||!gate)return;
+        hand.style.setProperty("--pass",a.time*100+"%");
         for(let i=0;i<2;i++) {
           const r=gate.rows[i];
+          const {lane,marks}=lanes[i];
+          lane.classList.toggle("double-pass",r.times.length===2);
+          marks.forEach((mark,n)=>{
+            const at=r.times[n];
+            mark.hidden=at===undefined;
+            if(mark.hidden)return;
+            // Keep close times on the same clock. The return path sits lower.
+            mark.style.setProperty("--pass",at*100+"%");
+            mark.classList.toggle("touch",r.reading.kind==="tangent");
+            // The slack only absorbs rounding, far below one clock step.
+            mark.classList.toggle("done",a.time>=at-1e-9);
+          });
           cells[i].textContent=r.times.length?r.times.map(z=>(z*100).toFixed(gate.places)+"%").join(" · "):"沒有通過";
         }
         tip.textContent="B 折返點"+" "+gate.sensor.turnText+"  ·  "+

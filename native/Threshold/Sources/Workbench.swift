@@ -192,6 +192,7 @@ struct LabTrail:Identifiable {
     private(set) var stage:Int
     private(set) var elapsed:Double=1
     private(set) var playing=false
+    @ObservationIgnored private var lastReplayFrame:Data?
     @ObservationIgnored var onSave:((LabProgress)->Void)?
     var problem:String?
     var hint=false
@@ -268,10 +269,17 @@ struct LabTrail:Identifiable {
         try pose()
     }
     private func pose(_ t:Double=1,quick:Bool=false) throws {
-        let frame=try core.scene(log.cursor,reference:log.reference,time:t,preview:preview)
+        let frame:InstrumentScene?
+        if quick && playing {
+            frame=try core.replayScene(log.cursor,reference:log.reference,time:t,preview:preview,
+                                       previous:&lastReplayFrame)
+        } else {
+            lastReplayFrame=nil
+            frame=try core.scene(log.cursor,reference:log.reference,time:t,preview:preview)
+        }
         if t<1 && timeAnchor==nil {timeAnchor=instrument}
         if t==1 {timeAnchor=nil}
-        instrument=RigMesh(frame,quick:quick)
+        if let frame {instrument=RigMesh(frame,quick:quick)}
         elapsed=t
     }
     private func demonstrate(_ node:Int) throws {
@@ -318,7 +326,9 @@ struct LabTrail:Identifiable {
         if axis==1 && spec.secondary.indices.contains(stop) {choose(log.cursor%nx+nx*stop,quick:quick)}
     }
     func finishMotion(){
-        if instrument.quick {handle{try pose()}}
+        // The same gesture can end a dial drag, release an orbit, or start a replay.
+        guard instrument.quick, !playing else {return}
+        handle{try pose(elapsed)}
     }
     func record() {
         guard canRecord else {return}

@@ -150,19 +150,100 @@ enum SensorGate {
     static func draw(_ context:inout GraphicsContext,view:BenchProjection,size:CGSize,position:Double,tint:Color) {
         let plane=FlightProbe.coordinate(position)
         let dot=view.screen(InstrumentPoint(plane))
-        var gate=Path()
-        for i in 0...80 {
-            let p=view.rim(plane,39,Double(i)*Double.pi/40)
-            if i==0 { gate.move(to:p) } else { gate.addLine(to:p) }
+        // A narrow split collar centred on the 39 unit rim. Every edge is a
+        // projected rim, and the tinted seam lies on the exact sensor plane.
+        let pi=Double.pi,outer=41.5,inner=36.5,back=plane-3.5,front=plane+3.5
+        let limb=view.silhouette(plane,outer)
+        // The rim point facing the camera and its opposite both project onto
+        // the flight axis. Open the metal there by 12 units each way, so that
+        // no edge covers the electron in any view or at either electrode.
+        let near=(limb.top+limb.bottom)/2,far=near+pi,slot=asin(12/inner)
+        let outside=[(limb.top,near-slot),(near+slot,limb.bottom)]
+        let bore=[(limb.bottom,far-slot),(far+slot,limb.top+2*pi)]
+        func arc(_ x:Double,_ radius:Double,_ span:(Double,Double)) -> [CGPoint] {
+            (0...12).map { view.rim(x,radius,span.0+(span.1-span.0)*Double($0)/12) }
         }
-        context.fill(gate,with:.color(tint.opacity(0.08)))
-        context.stroke(gate,with:.color(tint),lineWidth:2)
+        func edge(_ x:Double,_ radius:Double,_ spans:[(Double,Double)]) -> Path {
+            Path { p in
+                for span in spans { p.addLines(arc(x,radius,span)) }
+            }
+        }
+        func band(_ a:Double,_ first:Double,_ b:Double,_ last:Double,_ spans:[(Double,Double)]) -> Path {
+            Path { p in
+                for span in spans {
+                    p.addLines(arc(a,first,span)+arc(b,last,span).reversed())
+                    p.closeSubpath()
+                }
+            }
+        }
+        let top=view.rim(plane,outer,limb.top),bottom=view.rim(plane,outer,limb.bottom)
+        func metal(_ colors:[Color]) -> GraphicsContext.Shading {
+            .linearGradient(Gradient(colors:colors),startPoint:top,endPoint:bottom)
+        }
+        let steel=InstrumentArt.Finish.steel.colors,line=max(1.1,1.8*view.scale)
+
+        // The post and the leader stop at the collar, clear of the flight.
+        let post=Path { p in
+            p.move(to:CGPoint(x:dot.x,y:18))
+            p.addLine(to:view.rim(plane,outer,0))
+        }
+        context.stroke(post,with:.color(steel[2]),lineWidth:3.5)
+        let foot=view.rim(plane,outer,pi).y
         let leader=Path { p in
-            p.move(to:CGPoint(x:dot.x,y:15))
-            p.addLine(to:CGPoint(x:dot.x,y:size.height-13))
+            p.move(to:CGPoint(x:dot.x,y:foot))
+            p.addLine(to:CGPoint(x:dot.x,y:max(foot,size.height-13)))
         }
         context.stroke(leader,with:.color(tint.opacity(0.85)),style:StrokeStyle(lineWidth:1,dash:[3,4]))
-        context.fill(Path(roundedRect:CGRect(x:dot.x-17,y:3,width:34,height:16),cornerRadius:8),with:.color(tint))
+
+        // Paint from the far bore to the near wall. The bore takes its light
+        // from below, so that it reads as hollow.
+        let disc=Path { p in p.addLines(arc(plane,inner,(0,pi))+arc(plane,inner,(pi,2*pi))) }
+        context.fill(disc,with:.color(tint.opacity(0.08)))
+        context.fill(band(back,inner,front,inner,bore),with:metal(InstrumentArt.Finish.shadow.colors.reversed()))
+        context.stroke(edge(plane,inner,bore),with:.color(tint.opacity(0.7)),lineWidth:line)
+        // Seen edge on, the end face simply falls behind the wall.
+        let end=view.towardCamera(front) ? front : back
+        let face=band(end,outer,end,inner,outside+bore)
+        let wall=band(back,outer,front,outer,outside)
+        var outline=face
+        outline.addPath(wall)
+        // At a grazing angle the front and return edges can project almost
+        // parallel. Rounded joins keep the stroke out of the optical slit.
+        context.stroke(outline,with:.color(.ink.opacity(0.8)),style:StrokeStyle(lineWidth:2,lineJoin:.round))
+        context.fill(face,with:.linearGradient(Gradient(colors:[steel[1],steel[3],steel[6]]),
+            startPoint:view.rim(end,outer,-pi/4),endPoint:view.rim(end,outer,3*pi/4)))
+        context.fill(wall,with:metal(steel))
+        let knurl=Path { p in
+            for span in outside {
+                for k in 1...5 {
+                    let angle=span.0+(span.1-span.0)*Double(k)/6
+                    p.move(to:view.rim(back,outer,angle))
+                    p.addLine(to:view.rim(front,outer,angle))
+                }
+            }
+        }
+        context.stroke(knurl,with:.color(.ink.opacity(0.5)),lineWidth:0.8)
+        var chamfer=edge(end,inner,outside+bore)
+        chamfer.addPath(edge(back,outer,outside))
+        chamfer.addPath(edge(front,outer,outside))
+        context.stroke(chamfer,with:.color(.white.opacity(0.45)),lineWidth:0.8)
+        let seam=edge(plane,outer,outside)
+        context.stroke(seam,with:.color(.ink),lineWidth:line+1)
+        // Two lit cut faces look across the opening at the electron.
+        let optics=Path { p in
+            for angle in [near-slot,near+slot] {
+                p.addLines([view.rim(back,outer,angle),view.rim(front,outer,angle),
+                            view.rim(front,inner,angle),view.rim(back,inner,angle)])
+                p.closeSubpath()
+            }
+        }
+        context.fill(optics,with:.color(tint))
+        context.stroke(seam,with:.color(tint),lineWidth:line)
+
+        let handle=Path(roundedRect:CGRect(x:dot.x-17,y:3,width:34,height:16),cornerRadius:8)
+        context.fill(handle,with:.color(tint))
+        context.fill(handle,with:.linearGradient(Gradient(colors:[.white.opacity(0.3),.white.opacity(0),.black.opacity(0.14)]),
+            startPoint:CGPoint(x:dot.x,y:3),endPoint:CGPoint(x:dot.x,y:19)))
         for offset in [-5.0,0,5.0] {
             context.fill(Path(CGRect(x:dot.x+offset-1,y:7,width:2,height:8)),with:.color(.ink))
         }

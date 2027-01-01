@@ -127,6 +127,24 @@ R.section("交流發電機：ε₀ = NBAω");
   R.ok(Math.abs(s.get("轉角 θ（從中性面起）")) < 1e-9, "轉角從中性面起算為 0°");
   R.ok(/中性面/.test(s.verdict()), "判定指出正在通過中性面", s.verdict());
 
+  R.section("交流發電機：半圈的負磁通量、過零和鄰近的小訊號");
+  {
+    const loop = s.ctx.loops[0];
+    const half = Math.PI / 3, epsilon = 1e-7;
+    // The same zero belongs to a falling voltage at 180° and a rising one at 360°.
+    for (const sign of [-1, 1]) {
+      R.ok(s.chip("回中性面"), "可由中性面重試");
+      loop.stepOnce((sign < 0 ? half : 2 * half) - epsilon);
+      R.ok(sign * s.get("瞬時電動勢 ε") < 0, "中性面前仍有非零電動勢");
+      loop.stepOnce(epsilon);
+      R.ok(s.get("瞬時電動勢 ε") === 0 && /中性面/.test(s.verdict()), "中性面讀數正好歸零");
+      R.ok(Math.abs(s.get("磁通量 Φ（單匝）") - sign * 0.01) < 1e-12, "磁通量極值保留正負號");
+      loop.stepOnce(epsilon);
+      R.ok(sign * s.get("瞬時電動勢 ε") > 0, "中性面後電動勢反號");
+    }
+    s.chip("回中性面");
+  }
+
   R.section("交流發電機：轉四分之一週期後 ε 達峰值、Φ 歸零");
   {
     const loop = (s.ctx.loops || [])[0];

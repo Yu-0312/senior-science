@@ -1393,7 +1393,7 @@
       hint:"兩探頭每秒轉過的角度相同。把兩個向心加速度相減，先用已知的半徑差求角速度，再定外探頭位置。",
       why:"同一艙裡不同半徑有不同的向心加速度。若希望兩探頭讀值更接近但外探頭讀數不變，應該怎樣調整？",
       axes:[{label:"外半徑（m）",choices:range(9,4),rail:true,start:2},{label:"角速度（rad/s）",choices:range(14,.5,.1),rail:true,start:4}],
-      gesture:"拉金色內探頭，兩探頭會保持間距沿臂滑動。轉外圈藍點只調轉角，也能抓綠色外探頭一起調整。",action:"轉一秒",
+      gesture:"拉內探頭，兩探頭會保持間距沿臂滑動。沿外圈刻度拖動藍色圓點只調轉角。平面圖上也能抓外探頭，同時調半徑和轉角。",action:"轉一秒",
       aim(x,y,z,g){
         const [u,h]=from(g,x,y),[r,w]=g?.values||z;
         const dist=d=>{const [a,b]=point(d,w);return hypot(a-u,b-h);};

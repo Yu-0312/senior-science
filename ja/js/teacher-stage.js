@@ -221,6 +221,13 @@ window.PhysicsLabStage = function ({ $, el }) {
     const style = getComputedStyle(root);
     const stacked = style.gridTemplateColumns.split(" ").length < 2;
     const flow = stacked || style.overflowY === "auto";
+    // Rotating a phone can split a long list into a scrolling side pane.
+    // Keep the control being edited in that pane. A parameter change alone
+    // must not reset the teacher's scroll position.
+    const viewport = innerWidth + "x" + innerHeight;
+    const focused = flow && viewport !== side._stageViewport && root.querySelector(".moment-focus") &&
+      side.contains(document.activeElement) && document.activeElement.closest(".stage-pane") && document.activeElement;
+    side._stageViewport = viewport;
     stageFitBusy = true;
     try {
       const dock = root.querySelector(":scope > .stage-dock");
@@ -241,21 +248,35 @@ window.PhysicsLabStage = function ({ $, el }) {
         refitCanvas(c);
       });
 
-      if (flow) {
-        // 螢幕轉向後不沿用投影時的高度上限。捲動區的高度由內容
-        // 決定，再反過來量高度壓縮畫布，每次切換都會縮小一點。
-        const main = root.querySelector(".sim-visual-panel .sim-canvas-wrap > canvas.sim-canvas");
-        const wrap = main?.parentNode;
-        if (wrap?._stageMaxH) {
-          wrap._stageMaxH = wrap._stageMinH = 0;
+      // A short landscape phone scrolls inside the fixed stage, while a
+      // portrait phone scrolls the page. Only the former has a stable height.
+      // Measure from the viewport and the actual node strip, never from the
+      // growing lesson below the instrument or from a previous canvas height.
+      const fitPhone = () => {
+        const visual = root.querySelector(".sim-visual-panel");
+        const main = visual?.querySelector(".sim-canvas-wrap > canvas.sim-canvas");
+        if (!main) return;
+        const wrap = main.parentNode;
+        const strip = !stacked && visual.querySelector(".moment-focus");
+        let cap = 0;
+        if (strip?.offsetHeight) {
+          const top = main.getBoundingClientRect().top - visual.getBoundingClientRect().top;
+          const pad = parseFloat(getComputedStyle(wrap).paddingBottom);
+          cap = Math.max(200, Math.floor(root.clientHeight - top - pad - 1));
+        }
+        if ((wrap._stageMaxH || 0) !== cap) {
+          wrap._stageMaxH = cap; wrap._stageMinH = 0;
           refitCanvas(main);
         }
+      };
+      if (flow) {
         root.querySelectorAll(".stage-chart-overlay .sim-chart").forEach(w => {
           w._stageMaxH = w._stageMinH = 0;
           refitCanvas(chartCanvas(w));
         });
       }
       if (stacked) {
+        fitPhone();
         root._teacherMoments?.fitPrevious();
         // 單欄版沿用同一組圖表，依正常文件高度排列，轉向時也保留目前檢視。
         side.classList.remove("is-compact", "is-dense", "is-wide", "is-tight", "is-overflowing", "has-tabs");
@@ -392,12 +413,24 @@ window.PhysicsLabStage = function ({ $, el }) {
         panes.forEach(p => { p.hidden = !p._stageHasContent || !g.includes(p.dataset.pane); });
         setChartCap(cap || 0, chosen.plan.min || 0);
       }
-      if (!flow) fitMain();
+      if (flow) fitPhone();
+      else fitMain();
       selectStageTab(stageTab, false);
       if (!flow) fitBigCharts();
     } finally {
       requestAnimationFrame(() => {
         stageFitBusy = false;
+        if (focused && focused === document.activeElement && focused.getClientRects().length) {
+          const pane = focused.closest(".stage-pane"), r = focused.getBoundingClientRect();
+          const bounds = pane.getBoundingClientRect();
+          const top = Math.max($("#stage-bar").getBoundingClientRect().bottom, bounds.top);
+          const bottom = Math.min(innerHeight, bounds.bottom);
+          if (r.top < top || r.bottom > bottom) {
+            if (getComputedStyle(pane).overflowY === "auto") {
+              pane.scrollTop += r.top < top ? r.top - top - 4 : r.bottom - bottom + 4;
+            } else focused.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          }
+        }
         // 排版期間內容又變了（例如播放中按鈕文字改變）就再排一次
         if (side.isConnected && side.scrollHeight > side.clientHeight + 1) scheduleStageFit(true);
       });

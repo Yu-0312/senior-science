@@ -83,6 +83,42 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const status = () => $('.th-status').innerText();
 const stats = () => $('.th-below .th-stat strong').allInnerTexts();
 const input = async id => Number(await key(id).inputValue());
+// Exercise the clock through normal student controls. A pair can share a
+// screen pixel without being simultaneous. Compare both the precise time
+// and the visible position instead of spreading points to improve spacing.
+async function verifyClock(kind, fraction, expected) {
+  const read = await $('.th-pass-clock').evaluate(clock => {
+    const axis = clock.querySelector('.th-pass-axis').getBoundingClientRect();
+    const inspect = node => {
+      const box = node.getBoundingClientRect();
+      const value = parseFloat(node.style.getPropertyValue('--pass')) / 100;
+      return { value, done: node.classList.contains('done'), touch: node.classList.contains('touch'),
+        visible: box.width > 0 && box.height > 0, top: box.top, bottom: box.bottom,
+        offset: box.x + box.width / 2 - axis.x - axis.width * value };
+    };
+    return { hand: inspect(clock.querySelector('.th-pass-hand')),
+      lanes: Array.from(clock.querySelectorAll('.th-pass-lane'), lane =>
+        Array.from(lane.querySelectorAll('.th-pass-mark:not([hidden])'), inspect)) };
+  });
+  const [a, b] = read.lanes, marks = [...a, ...b];
+  if (!check(a.length === 1 && b.length === expected, 'sensor-contact-count', kind)) return;
+  check(near(read.hand.value, fraction, 1e-9), 'sensor-hand-time', kind);
+  check([read.hand, ...marks].every(m => m.visible && Math.abs(m.offset) < 1.1), 'sensor-clock-shifted', kind);
+  check(marks.every(m => m.done === (fraction >= m.value - 1e-9)), 'sensor-clock-fill', kind);
+  check(!a[0].touch && b.every(m => m.touch === (kind === 'turn')), 'sensor-touch-shape', kind);
+  if (b.length === 2) {
+    check(b[0].value < b[1].value && near(b[0].value + b[1].value, 1), 'sensor-out-and-back', kind + ' ' + JSON.stringify(b.map(m => m.value)));
+    check(b[0].bottom < b[1].top, 'sensor-clock-overlap', kind);
+  }
+  if (kind === 'near') {
+    check(near(a[0].value, 0.0025359, 5e-8) && near(b[0].value, 0.0025361, 5e-8),
+      'sensor-clock-precision', JSON.stringify([a[0].value, b[0].value]));
+  }
+  if (kind === 'return') {
+    check(near(b[1].value, fraction) && b[1].done, 'sensor-exact-return', b[1].value);
+  }
+}
+
 async function shot(name) {
   if (!has('shots')) return;
   if (await $('.th-stage').isVisible() && !(await $('dialog[open]').count())) {
@@ -138,15 +174,19 @@ async function route(mode, teacher = false, expected = mode) {
   const n = String(modeNames.indexOf(expected) + 1).padStart(2, '0');
   await page.waitForFunction(({ mode, teacher, n }) => {
     const p = new URLSearchParams(location.hash.split('?')[1]);
+    // A same-document navigation can update text before WebKit resolves
+    // display on the remounted section. Require an actual layout box and
+    // the new heading, then check Playwright visibility independently.
+    const stage = document.querySelector('#threshold-view');
     return p.get('threshold') === mode && (p.get('teach') === '1') === teacher &&
-      document.querySelector('#threshold-view .th-kicker')?.textContent.includes(n) &&
-      !!document.querySelector('#threshold-view h1')?.textContent;
+      stage?.querySelector('.th-kicker')?.textContent.includes(n) &&
+      !!stage.querySelector('h1')?.textContent && stage.getBoundingClientRect().height > 0;
   }, { mode, teacher, n });
   const hash = new URL(page.url()).hash;
   result.routes.push(hash);
   check(hash === '#photoelectric?threshold=' + mode + (teacher ? '&teach=1' : ''), 'route-leak', hash);
   check(!page.url().includes(tag), 'private-note-in-link');
-  check(await $(root).isVisible(), 'stage-hidden');
+  check(await $(root).isVisible(), 'stage-hidden', hash);
   check((await $(root + ' h1').count()) === 1, 'heading-count');
 }
 async function visit(mode, teacher = false, expected = mode) {
@@ -446,22 +486,29 @@ async function studentStop() {
   await click('next-sensor');
   await route('sensor');
   await setRange('probe', 10);
+  await setRange('flight-time', 0);
+  await verifyClock('near', 0, 2);
   const close = await stats();
   check(close[0]?.includes('0.25359%') && close[1]?.includes('0.25361%'), 'sensor-times-rounded', close);
   await click('tangent');
   const position = (1239.841984 / 460 - 2.30) / 0.40;
+  await setRange('flight-time', 500);
+  await verifyClock('turn', 0.5, 1);
   const tangent = (await key('probe').getAttribute('aria-valuetext')) || '';
   check(tangent.includes((position * 100).toFixed(4)), 'tangent-rounded', tangent);
   check((await stats())[1]?.includes('50.00%'), 'missing-tangent', await stats());
   await key('probe').press('ArrowLeft');
   const left = await input('probe');
+  await verifyClock('before', 0.5, 2);
   await click('tangent');
   await key('probe').press('ArrowRight');
   const right = await input('probe');
+  await verifyClock('beyond', 0.5, 0);
   check(left === Math.floor(position * 1000) && right === Math.ceil(position * 1000), 'vernier-off-grid',
     'expected ' + Math.floor(position * 1000) + '/' + Math.ceil(position * 1000) + ', got ' + left + '/' + right);
   await setRange('flight-time', 627);
   await click('follow-electron');
+  await verifyClock('return', 0.627, 2);
   const times = await stats();
   check(times[1]?.includes('37.30%') && times[1]?.includes('62.70%'), 'wrong-contact-times', times);
   await click('pin-time');

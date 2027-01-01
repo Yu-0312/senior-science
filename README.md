@@ -73,6 +73,8 @@
 
 教師演示版點「探究節點」即可選擇第一筆、對照或解圖。光電效應還有 11 個可直接進入的講解節點，例如[雙向飛行](https://senior-science.vercel.app/#photoelectric?threshold=trace&teach=1)、[移動感測器](https://senior-science.vercel.app/#photoelectric?threshold=sensor&teach=1)和[用光傳畫](https://senior-science.vercel.app/#photoelectric?threshold=message&teach=1)。教師節點帶入事先量過的示範資料，學生的想法和筆記留在原裝置上。[三分鐘引起動機與 11 個教師節點](docs/threshold.md)
 
+在[感測器示範](https://senior-science.vercel.app/#photoelectric?threshold=sensor&teach=1)中，先請學生預測同一個探頭能記到幾個時刻。A 與 B 共用一把時間尺，空心標記會在讀頭經過後變實心。把探頭對準 B 的折返點，再往兩側各挪一格，觀察兩次通過、恰好接觸和未抵達的差別。下方「電子位置」的百分比是極板間的距離比例。
+
 [物理實驗室 App](native/PhysicsLab/) 將同一套繁中與日文教材打包，支援 Mac、iPhone 和 iPad。教室沒有網路時，也能在 App 選「開啟課堂連結」進入已收錄的課堂。網站原始碼更新後，重新建置即可同步 App 內的教材。
 
 ### 同一個概念，換個現場還能用嗎？
@@ -218,7 +220,9 @@
 
 專題可從實驗的分步探索、課堂歸納、關卡操作直接開啟。教師可用 [投影演示](https://senior-science.vercel.app/missions.html#spring/teach) 操作，離開就清除當次紀錄。學生的設定與證據存在目前瀏覽器，切換語言會共用進度。可下載文字紀錄。完成專題不會自動改變原有關卡的分數。
 
-### Threshold 16
+### Threshold 17
+
+在 Mac 上點已量過的讀頭就能重播。可以邊看邊旋轉器材。視窗完全被蓋住時，雙管揭板、電子飛行和實驗回播會停在原處，重新顯示後繼續。
 
 #### 教師投影的六個節點
 
@@ -328,6 +332,8 @@ flowchart LR
 ### 教師演示版：一頁式實驗台
 
 在首頁選「教師演示版」，或在任一實驗按「教師演示」。點畫布上方的節點，實驗會暫停並顯示一句講解。可直接從最後一個節點往回講，按播放或單步就能繼續觀察。
+
+手機直放或橫放時，可以先點數字切換節點，再打開提問與講解。試試[平面鏡](https://senior-science.vercel.app/#plane-mirror?teach=1)的物件與鏡面，或[布魯斯特角](https://senior-science.vercel.app/#brewster-angle?teach=1)的雷射與檢偏器。按住其中一個把手，畫面會留在原位，方便學生跟著觀察。
 
 **[對照自由落體的兩個時刻](https://senior-science.vercel.app/#prepare?pair=freefall.2.3.both)**
 
@@ -773,6 +779,15 @@ node tools/tests/run-all.js --fast   # 略過兩支耗時稽核
 
 ```bash
 node tools/stage-fit-check.js          # 1280×720、1366×768、1920×1080
+```
+
+在專案根目錄啟動本機站台，並先用 `node tools/build-ja.js` 產生日文版。下面的檢查涵蓋手機上的實際可見範圍、拖曳時的畫布位移、光電管的遮罩和共用時鐘上的相鄰時刻。
+
+```bash
+node tools/stage-instrument-check.cjs http://127.0.0.1:8080/ chromium
+node tools/stage-instrument-check.cjs http://127.0.0.1:8080/ webkit
+node tools/threshold-visibility-check.cjs http://127.0.0.1:8080/ 390 dark
+node tools/threshold-ui-test.cjs --base http://127.0.0.1:8080/ --width 320 --core
 ```
 
 應用外殼（路由、存檔、搜尋、離線、鍵盤操作）同樣要真的瀏覽器才驗得到：

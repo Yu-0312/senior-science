@@ -5,6 +5,55 @@ import PDFKit
 @testable import Threshold
 
 final class ThresholdTests: XCTestCase {
+    /// Render just the detector. Its physical mounting may cross the tube
+    /// in projection, but a measured electron must stay visible at the gate.
+    @MainActor
+    func testGateApertureLeavesTheContactVisible() throws {
+        let energy=DarkMeter.beam(.sodium,.blue).maximumEnergy
+        let middle=Flight(energy:energy,barrier:0.80).reach
+        let end=Flight(energy:energy,barrier:0.40).reach
+        let cameras: [BenchCamera] = [.section, .detail, .init(),
+            .init(yaw:-4.3,elevation:6), .init(yaw:4.3,elevation:6),
+            .init(yaw:-42,elevation:-15), .init(yaw:42,elevation:-15),
+            .init(yaw:-42,elevation:24), .init(yaw:42,elevation:24)]
+        for size in [CGSize(width:310,height:94),CGSize(width:748,height:190)] {
+            for camera in cameras {
+                let view=BenchProjection(size,camera)
+                for position in [0.01,0.35,middle,end,1.0] {
+                    try autoreleasepool {
+                        let center=view.screen(InstrumentPoint(FlightProbe.coordinate(position)))
+                        let image=ImageRenderer(content:Canvas { canvas,s in
+                            SensorGate.draw(&canvas,view:view,size:s,position:position,tint:.sea)
+                        }.frame(width:size.width,height:size.height))
+                        image.scale=2
+                        let cg=try XCTUnwrap(image.cgImage)
+                        let w=cg.width,h=cg.height
+                        let alpha=try XCTUnwrap(CGContext(data:nil,width:w,height:h,bitsPerComponent:8,
+                            bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                        alpha.draw(cg,in:CGRect(x:0,y:0,width:w,height:h))
+                        let pixels=try XCTUnwrap(alpha.data).assumingMemoryBound(to:UInt8.self)
+                        let x=Int(2*center.x),y=Int(2*center.y)
+                        let label="\(size), \(camera), \(position)"
+                        let r=max(2,Int(2*view.scale*3.5))
+                        guard x>=r,x+r<w,y>=r,y+r<h,h>22 else {
+                            return XCTFail("Gate projects outside of \(label)")
+                        }
+                        // The drag handle must be opaque. A completely empty
+                        // render cannot pass the transmission check below.
+                        XCTAssertGreaterThan(pixels[4*(22*w+x)+3],220,label)
+                        var peak: UInt8=0
+                        for i in -r...r {
+                            for j in -r...r where i*i+j*j<=r*r {
+                                peak=max(peak,pixels[4*((y+j)*w+x+i)+3])
+                            }
+                        }
+                        XCTAssertLessThan(peak,64,label)
+                    }
+                }
+            }
+        }
+    }
     func testMeterFaceStaysInsideTheBenchAtAllCameraExtremes() {
         let sizes=[CGSize(width:310,height:96),CGSize(width:640,height:106),CGSize(width:758,height:190)]
         for size in sizes {

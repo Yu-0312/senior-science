@@ -42,7 +42,8 @@ struct Investigation: View {
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
             VStack(spacing: 14) {
-                Chamber(beam: lab.beam, frozen: paused, isBlind: !lab.isSolved, pulse: lab.current)
+                Chamber(beam: lab.beam, frozen: paused || revealHistory || showEnergy || reset,
+                        isBlind: !lab.isSolved, pulse: lab.current)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .frame(minHeight: 176)
                     .background(Color.black.opacity(0.23))

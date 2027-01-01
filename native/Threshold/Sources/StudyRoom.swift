@@ -15,6 +15,11 @@ struct StudyRoom:View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
     @Environment(\.benchPrint) private var printing
+    @Environment(\.playbackVisible) private var visible
+    private var advancing:Bool {
+        work.playing && visible && phase == .active && !printing && !confirm && !export &&
+            work.problem == nil && shelf.problem == nil
+    }
     private var lab:LabSpec {work.spec}
     private var next:LabSpec? {
         if let i=shelf.trail {
@@ -181,14 +186,15 @@ struct StudyRoom:View {
             }.padding(compact ? 14:20)
         }.deskBackdrop()
         .font(.system(size:14)).tint(Color.sea).foregroundStyle(Color.white)
-        .task(id:work.playing && phase == .active && !printing) {
-            if work.playing && phase == .active && !printing {
-                let start=Date(),offset=work.elapsed
-                while !Task.isCancelled && work.playing {
-                    do {try await Task.sleep(for:.milliseconds(45))} catch {return}
-                    if !work.playing || Task.isCancelled {return}
-                    work.seek(offset+Date().timeIntervalSince(start)/2.25,continuePlaying:true)
-                }
+        .task(id:advancing) {
+            guard advancing else {return}
+            let offset=work.elapsed
+            var clock=PlaybackClock()
+            clock.run(true)
+            while !Task.isCancelled && work.playing {
+                do {try await Task.sleep(for:.milliseconds(45))} catch {return}
+                guard !Task.isCancelled,advancing else {return}
+                work.seek(offset+clock.seconds()/2.25,continuePlaying:true)
             }
         }
         .onExitCommand{

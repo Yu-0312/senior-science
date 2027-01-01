@@ -22,11 +22,11 @@
 <meta name="theme-color" content="#13171c" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
-<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20270101-1447" />
-<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20270101-1447" />
-<link rel="stylesheet" href="../css/formula.css?v=20270101-1447" />
-<link rel="stylesheet" href="../css/sheet.css?v=20270101-1447" />
-<link rel="stylesheet" href="../css/style.css?v=20270101-1447" />
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg?v=20270101-1629" />
+<link rel="apple-touch-icon" href="../icons/icon-192.png?v=20270101-1629" />
+<link rel="stylesheet" href="../css/formula.css?v=20270101-1629" />
+<link rel="stylesheet" href="../css/sheet.css?v=20270101-1629" />
+<link rel="stylesheet" href="../css/style.css?v=20270101-1629" />
 <script>
 (function () {
   try {
@@ -38,12 +38,12 @@
 })();
 </script>
 
-<script defer src="../js/sheet.js?v=20270101-1447"></script>
+<script defer src="../js/sheet.js?v=20270101-1629"></script>
 
 </head>
 <body class="static-page">
 <header class="license-topbar">
-  <a class="license-home" href="../index.html"><img class="license-home-mark" src="../icons/icon.svg?v=20270101-1447" width="30" height="30" alt="">物理実験室</a>
+  <a class="license-home" href="../index.html"><img class="license-home-mark" src="../icons/icon.svg?v=20270101-1629" width="30" height="30" alt="">物理実験室</a>
   <div class="license-topbar-actions">
     <a class="license-toplink" href="../experiments.html">すべての実験</a>
     <a class="license-toplink" href="../missions.html">立体実習</a>
@@ -52,7 +52,7 @@
 </header>
 <main class="license-page sheet-page">
   <aside class="sheet-bench" data-experiment="ac-generator" data-x="巻き数 N" data-y="最大値 E₀ = NBAω" data-xu="回巻き" data-yu="V">
-    <div class="sheet-preview"><img class="index-art" src="../../icons/benches/ac-generator.webp?v=20270101-1447" width="640" height="320" alt="" loading="eager" decoding="async"></div>
+    <div class="sheet-preview"><img class="index-art" src="../../icons/benches/ac-generator.webp?v=20270101-1629" width="640" height="320" alt="" loading="eager" decoding="async"></div>
     <div class="sheet-resource">
       <div class="sheet-label"><span>実験記録</span><b class="sheet-count"></b></div>
       <p class="sheet-help">まず予想し、実験台で 1 点ずつ測ろう。自分の測定値を直接入力することもできます。</p>
@@ -125,8 +125,8 @@
 
     <section class="sheet-block">
       <h2><span class="sheet-num">6</span>考える</h2>
-      <p>コイルの面が磁場に垂直になったとき、つらぬく磁束は最大です。このときの誘導起電力はいくらですか？</p>
-      <ol class="sheet-options"><li><b>A</b>0。磁束がちょうど最大で、変化率が 0 だから</li><li><b>B</b>最大。磁束が最大だから</li><li><b>C</b>最大値の半分</li><li><b>D</b>回る速さによる</li></ol>
+      <p>磁束が Φ = +BA の位置からコイルが半回転し、再び中性面を通ります。この瞬間の誘導起電力はいくらですか？</p>
+      <ol class="sheet-options"><li><b>A</b>0。磁束のグラフは谷底で傾きが 0 だから</li><li><b>B</b>負のピーク値。磁束が最小だから</li><li><b>C</b>最大値の半分</li><li><b>D</b>回る速さによる</li></ol>
       <p class="sheet-small">ほかの 3 つが違う理由</p><p class="sheet-line"></p><p class="sheet-line"></p>
     </section>
     <section class="sheet-block">
@@ -153,7 +153,7 @@
     <summary>先生用：答え（印刷されません）</summary>
     <div class="worksheet-table-wrap"><table class="worksheet-table"><thead><tr><th>巻き数 N（回巻き）</th><th>最大値 E₀ = NBAω（V）</th></tr></thead><tbody><tr><td>20</td><td>0.60</td></tr><tr><td>40</td><td>1.20</td></tr><tr><td>60</td><td>1.80</td></tr><tr><td>80</td><td>2.40</td></tr><tr><td>100</td><td>3</td></tr><tr><td>120</td><td>3.60</td></tr></tbody></table></div>
     <p><b>きまり</b>　2 倍。比例。</p>
-    <p><b>問 6</b>　A。磁束が最大になる瞬間は、増加から減少に変わるところで変化率が 0 なので、起電力も 0 です。さらに 90° 回ると磁束は 0 ですが、変化がいちばん速く、起電力は最大になります。大きさと変化の速さは別のことです。</p>
+    <p><b>問 6</b>　A。180° では磁束が −BA になり、Φ–t グラフの接線が水平なので ε = 0 です。さらに 90° 回ると Φ は 0 に戻り、グラフの上昇が最も急になって ε は負のピーク値に達します。</p>
     <p><b>問 7</b>　D。ε₀ = NBAω で、速く回るほど磁束の変化が速く、最大値は 2 倍になります。1 回転の時間は半分なので周波数も 2 倍です。発電所が回転の速さを一定に保つのは、周波数を変えないためです。</p>
   </details>
 </main>

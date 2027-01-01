@@ -67,13 +67,19 @@ struct FlightView: View {
     @State private var carriage: BrakeRail.Grip?
     @GestureState private var dragging=false
     @State private var playback = FlightPlayback()
+    @State private var clock = PlaybackClock()
+    @Environment(\.playbackVisible) private var visible
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
-        let input=FlightPlayback.State(lab,playing:!still && !paused && scene == .active)
-        TimelineView(.animation(minimumInterval: 1/30, paused: !input.active)) { clock in
-            let phase = playback.position(input,at:clock.date)
-            let aperture = playback.aperture(input,at:clock.date)
+        let presented=visible && scene == .active
+        // Occlusion freezes the shared time, not the pulse. Changing the pulse's
+        // active flag during a reveal would open both shutters immediately.
+        let input=FlightPlayback.State(lab,playing:!still && !paused && (presented || clock.hasStarted))
+        TimelineView(.animation(minimumInterval: 1/30, paused: !presented || !input.active)) { _ in
+            let now=clock.timestamp()
+            let phase = playback.position(input,at:now)
+            let aperture = playback.aperture(input,at:now)
             VStack(spacing: 12) {
                 channel(.a, phase, aperture)
                 channel(.b, phase, aperture)
@@ -85,8 +91,12 @@ struct FlightView: View {
                 origin=nil; trace=nil; carriage=nil
             }
         }
+        .onChange(of:presented,initial:true) { _,shown in
+            clock.run(shown)
+        }
+        .onDisappear { clock.run(false) }
         .onChange(of:input,initial:true) { _,next in
-            playback.update(next,at:Date())
+            playback.update(next,at:clock.timestamp())
         }
     }
 

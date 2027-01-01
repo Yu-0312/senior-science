@@ -394,11 +394,16 @@
       AP.hand(ctx, mid.x, mid.y + 46 * s + ww * 0.8 + 2, 1, 0.9 * s, { ang: -Math.PI / 2 });
       if (W >= 560) D.text(ctx, "手でおもりを支えている · 再生を押すと手をはなす", mid.x + ww / 2 + 18, plateY + 5, { color: PL.col("text-dim"), size: 11 });
     }
-    // At full span the support is only 60s from the edge. Leave the grab
-    // ring and its label inside, using the same offset for the inverse drag.
-    const rTable = Math.max(0, 60 * s - 26);
-    st.geo = { base: tTop - 2, off: 46 * s + ww * 0.4, max: target * 2.5 + 14 * s, W, s, rTable };
-    if (st.grips) { st.grips[0].place(mid.x, mid.y + 46 * s + ww * 0.4); st.grips[1].place(bx1 + rTable, tTop + 30 * s); }
+    // Grab the wood on the right, not the load. At short spans the outer
+    // end of the board is free. The long-span stop stays inside the canvas.
+    const zoom = k.cv.zoom || 1, inset = Math.max(26, 26 / zoom);
+    const start = W / 2 + Math.max(110 * s - inset, 49 / zoom);
+    const travel = W - inset - start;
+    st.geo = { base: tTop - 2, off: 46 * s + ww * 0.4, max: target * 2.5 + 14 * s, start, travel };
+    if (st.grips) {
+      st.grips[0].place(mid.x, plateY);
+      st.grips[1].place(start + travel * fr(span, cfg.b), tTop + 6 * s);
+    }
     // 砝碼尚由手托住時，標成靜載預測，與播放後的瞬間受力顏色區分。
     const bw = W * .21, bx = W - 20 * s, by = Math.max(18, 32 * s);
     for (const [i, value, col, name] of [[0, fmax, "#d45040", "上弦材"], [1, web, "#337bcb", "斜材"]]) {
@@ -1098,11 +1103,11 @@
             render();
           },
           onRelease: () => { st.grabbed = false; play(); } }),
-        // 右邊的桌子往外拖，橋跨就變大（反解場景裡的 Lb = 100s + (W − 220s)·比例）
+        // 右桌的抓點沿可見桌板移動，拖曳反解同一段行程。
         PL.ui.handle(cv, { slider: b, label: "右の台を動かし橋の支間を調整",
           toValue: x => {
             const g = st.geo, cfg = LABS["truss-bridge"].b; if (!g) return Number(b.el.value);
-            const u = clamp((2 * (x - g.rTable - g.W / 2) - 100 * g.s) / Math.max(1, g.W - 220 * g.s), 0, 1);
+            const u = clamp((x - g.start) / g.travel, 0, 1);
             return cfg[1] + u * (cfg[2] - cfg[1]);
           } })
       ];

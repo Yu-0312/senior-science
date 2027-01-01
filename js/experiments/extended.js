@@ -330,22 +330,22 @@
     fillPill(ctx, 18, 18, "質心位置（距左端）", PL.fmt(xc, 2) + " m", 132, c);
   };
 
-  /* 力感測器與 F–t 圖：小車撞緩衝器 */
-  SC["force-time-profile"] = k => {
-    const {ctx, W, H, a:J, b:dt, s, c, v:Favg} = k;
-    const benchY=H*.885, compact=W<520;
-    AP.labRoom(ctx,W,H,benchY,{});
-    // The vertical axis is the magnitude of the force on the cart.
-    // For a lossless rebound J=2 m v_in. During contact v=v_in cos(πt/Δt)
-    // and compression=v_in Δt sin(πt/Δt)/π. The rig is drawn to fit.
-    const mass=.5, entry=J/(2*mass), Fpk=Math.PI*J/(2*dt);
-    const displayTime=.35+dt*.5, tau=k.once(1.2+displayTime+.8);
-    const u=(tau-1.2)/displayTime;
-    const phase=u<1e-10?0:u>1-1e-10?1:Math.abs(u-.5)<1e-10?.5:u,tc=dt*phase;
-    const inC=phase>0&&phase<1, done=phase===1;
-    const pulse=inC?Math.sin(Math.PI*phase):0, Fnow=Fpk*pulse;
-    const cosine=phase===.5?0:Math.cos(Math.PI*phase);
-    const Jnow=J*(1-cosine)/2,velocity=entry*cosine;
+  // A stopped bench may still have a pending play-button hint. Drop its
+  // sample buffer as soon as this instrument is closed or built again.
+  GRIPS["force-time-profile"] = st => {
+    PL._hooks.current()?.dispose(() => {
+      if(st.pulsePlot)st.pulsePlot.points=null;
+      st.pulsePlot=null;
+    });
+  };
+
+  // Keep a single calibration per sensor. Translated captions, theme colors
+  // and the placement of labels are resolved on every draw.
+  const pulseSteps=[8,6,5,4,3,2.4,2,1.6,1.2,1];
+  function impulseScale({a:J,b:dt,v:Favg,st}){
+    const plot=st.pulsePlot ??= {points:new Float64Array(2*73)};
+    if(plot.J===J && plot.dt===dt && plot.Favg===Favg && plot.fmt===PL.fmt)return plot;
+    const Fpk=Math.PI*J/(2*dt);
     // Couple the horizontal and vertical zooms. At fixed J their product is
     // constant, so stretching a pulse preserves its visible area as well as
     // its integral. The graph is linear. Both drag handles invert the zoom.
@@ -354,10 +354,38 @@
     const T0=dt/width,F0=Fpk/height;
     function lastTick(limit){
       const step=10**Math.floor(Math.log10(limit));
-      const unit=[1,1.2,1.6,2,2.4,3,4,5,6,8].filter(u=>u*step<=limit).at(-1);
-      return +((unit||1)*step).toPrecision(4);
+      for(const unit of pulseSteps)if(unit*step<=limit)return +(unit*step).toPrecision(4);
+      return +step.toPrecision(4);
     }
     const tTick=lastTick(.98*T0),fTick=lastTick(.98*F0);
+    plot.J=J;plot.dt=dt;plot.Favg=Favg;plot.fmt=PL.fmt;
+    plot.Fpk=Fpk;plot.width=width;plot.T0=T0;plot.F0=F0;plot.from=-1;
+    plot.tTick=tTick;plot.fTick=fTick;
+    plot.tMid=PL.fmt(tTick/2,2);plot.tEnd=PL.fmt(tTick,2);
+    plot.fMid=PL.fmt(fTick/2,1);plot.fEnd=PL.fmt(fTick,1);
+    plot.average=PL.fmt(Favg,2);plot.peak=PL.fmt(Fpk,2);
+    plot.total=PL.fmt(J,1);plot.duration=PL.fmt(dt,2);
+    return plot;
+  }
+
+  /* 力感測器與 F–t 圖：小車撞緩衝器 */
+  SC["force-time-profile"] = k => {
+    const {ctx, W, H, a:J, b:dt, s, c, v:Favg} = k;
+    const benchY=H*.885, compact=W<520;
+    AP.labRoom(ctx,W,H,benchY,{});
+    // The vertical axis is the magnitude of the force on the cart.
+    // For a lossless rebound J=2 m v_in. During contact v=v_in cos(πt/Δt)
+    // and compression=v_in Δt sin(πt/Δt)/π. The rig is drawn to fit.
+    const mass=.5, entry=J/(2*mass);
+    const scale=impulseScale(k);
+    const {Fpk,width,T0,F0,tTick,fTick}=scale;
+    const displayTime=.35+dt*.5, tau=k.once(1.2+displayTime+.8);
+    const u=(tau-1.2)/displayTime;
+    const phase=u<1e-10?0:u>1-1e-10?1:Math.abs(u-.5)<1e-10?.5:u,tc=dt*phase;
+    const inC=phase>0&&phase<1, done=phase===1;
+    const pulse=inC?Math.sin(Math.PI*phase):0, Fnow=Fpk*pulse;
+    const cosine=phase===.5?0:Math.cos(Math.PI*phase);
+    const Jnow=J*(1-cosine)/2,velocity=entry*cosine;
     const lw=.526*W,lh=.716*H,lx=Math.max(11,17*s);
     const scr=AP.laptop(ctx,lx,benchY-lh-2,lw,lh);
     const left=scr.x+(F0>=1000?38:32),right=scr.x+scr.w-12;
@@ -378,8 +406,8 @@
       segment(X(a),top,X(a),bottom+3,grid);
       segment(left-3,Y(b),right,Y(b),grid);
       if(!(i%2)){
-        display(PL.fmt(a,2),X(a),bottom+12);
-        display(PL.fmt(b,1),left-5,Y(b),"right");
+        display(i===2?scale.tMid:scale.tEnd,X(a),bottom+12);
+        display(i===2?scale.fMid:scale.fEnd,left-5,Y(b),"right");
       }
     }
     segment(left,top,left,bottom,paper,1.2);
@@ -387,11 +415,23 @@
     display("0",left-3,bottom+11,"right");
     display("F (N)",scr.x+6,scr.y+12,"left",paper,true);
     display("t (s)",scr.x+scr.w-7,scr.y+12,"right",paper,true);
-    display("F̄ = "+PL.fmt(Favg,2)+" N",scr.x+scr.w*.53,scr.y+12,"center",gold,true);
+    display("F̄ = "+scale.average+" N",scr.x+scr.w*.53,scr.y+12,"center",gold,true);
+    // The area and its outline follow the same 73 samples. Keep only the
+    // last segment in screen coordinates, reusable on either side of contact.
     function curve(from,to){
+      const xy=scale.points;
       ctx.beginPath();
+      if(scale.from===from && scale.to===to && scale.left===left && scale.right===right &&
+         scale.top===top && scale.bottom===bottom){
+        ctx.moveTo(xy[0],xy[1]);
+        for(let i=2;i<xy.length;i+=2)ctx.lineTo(xy[i],xy[i+1]);
+        return;
+      }
+      scale.from=from;scale.to=to;scale.left=left;scale.right=right;
+      scale.top=top;scale.bottom=bottom;
       for(let i=0;i<=72;i++){
         const q=from+(to-from)*i/72,x=X(dt*q),y=Y(Fpk*Math.sin(Math.PI*q));
+        xy[2*i]=x;xy[2*i+1]=y;
         i?ctx.lineTo(x,y):ctx.moveTo(x,y);
       }
     }
@@ -416,12 +456,12 @@
     const txt=(text,y,sz=11.5,col=PL.col("text"))=>D.text(ctx,text,mid,y,{color:col,size:sz,align:"center",weight:"700",maxWidth:w-8});
     const panelY=H*.13,panelH=H*.335;
     AP.infoCard(ctx,start,panelY,w,panelH);
-    txt("Fₘₐₓ = "+PL.fmt(Fpk,2)+" N",panelY+panelH*.21,compact?11:14);
-    txt("∫ F dt = "+PL.fmt(Jnow,2)+" / "+PL.fmt(J,1)+" N·s",panelY+panelH*.43,compact?10:12,c);
+    txt("Fₘₐₓ = "+scale.peak+" N",panelY+panelH*.21,compact?11:14);
+    txt("∫ F dt = "+PL.fmt(Jnow,2)+" / "+scale.total+" N·s",panelY+panelH*.43,compact?10:12,c);
     const bar=.81*w;
     ctx.fillStyle=PL.theme.pale(.22);ctx.fillRect(mid-bar/2,panelY+panelH*.535,bar,7*s);
     ctx.fillStyle=c;ctx.fillRect(mid-bar/2,panelY+panelH*.535,bar*Jnow/J,7*s);
-    txt("t = "+PL.fmt(tc,2)+" / "+PL.fmt(dt,2)+" s",panelY+panelH*.81,compact?10:12);
+    txt("t = "+PL.fmt(tc,2)+" / "+scale.duration+" s",panelY+panelH*.81,compact?10:12);
     txt(done?"陰影為累積衝量":inC?"綠線為實測，藍線為預測":"藍虛線為預測",H*.535,compact?10:11.5,PL.col("text-dim"));
     txt("v = "+PL.fmt(velocity,1)+" m/s",H*.622,compact?11:13);
 
@@ -446,7 +486,7 @@
     if(Fnow>.01)D.arrow(ctx,x+cwd*.35,railY-44*s,x+cwd*.35-.3*w*Fnow/F0,railY-44*s,
       {color:PL.col("warn"),width:2.6,head:Math.max(8,9*s)});
     k.cv.state={tc,Fpk,Fnow,Jnow,F0,T0,tTick,fTick,inC,soft,pad,travel,phase,velocity};
-    fillPill(ctx,18,14,"平均力 F̄ = J/Δt",PL.fmt(Favg,2)+" N",134,c);
+    fillPill(ctx,18,14,"平均力 F̄ = J/Δt",scale.average+" N",134,c);
     D.text(ctx,"量程隨設定調整",lx+lw*(compact?.49:.7),H*.106,{color:PL.col("text-dim"),size:11,align:"center",maxWidth:lw-15});
     txt("0.5 kg 小車 · 向右為正",H*.076,compact?10:12);
   };
