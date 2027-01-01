@@ -25,7 +25,7 @@
       await load(lab("consequence"));
       await scripts(applied.map(({id})=>{
         const m=K.cases.get(id);
-        const family=K.two(m)?"anchor":["T","P"].includes(m.kind)?"pair":"consequence";
+        const family=m.kind==="S"?"projection":K.two(m)?"anchor":["T","P"].includes(m.kind)?"pair":"consequence";
         return family+"-"+K.measure.source(id).team;
       }));
     }
@@ -184,7 +184,7 @@
       const item = knownNotebook(key);
       if (item) {
         if (item.type === "map") return "ステージマップ・星・間違えた問題";
-        const label = item.type === "studio" ? "実験ミッション" :
+        const label = item.type === "studio" ? "実験課題" :
           item.type === "meter" ? (item.free ? "自由測定" : "測定値で解く") :
           item.type === "field" ? "応用実験" + " " + (item.index + 1) :
           item.type === "run" ? "解答中" + " · " + (item.lang === "ja" ? "中文" : "繁体字中国語") : "図で解く";
@@ -223,7 +223,7 @@
           ["学習の進み具合と設定", d => !d],
           ["Threshold", d => d?.type === "light"],
           ["自由測定と測定課題", d => d?.type === "meter"],
-          ["実験ミッションと応用", d => d?.type === "studio" || d?.type === "field"],
+          ["実験課題と応用", d => d?.type === "studio" || d?.type === "field"],
           ["作図の課題とノート", d => d?.type === "board"],
           ["ステージマップと解答記録", d => d?.type === "map" || d?.type === "run"]
         ];

@@ -1036,6 +1036,10 @@ nav{min-height:56px}
 .field-link{justify-self:center;text-decoration:underline;text-underline-offset:4px}
 .field-test>.side{scroll-margin-block:12px}
 .field-test>.side h2{font-size:clamp(1rem,1.3vw,1.18rem);text-wrap:pretty;line-height:1.5}
+.meter-forecast{min-width:0;border-block-start:1px solid var(--edge)}
+.meter-forecast>summary{cursor:pointer;min-height:44px;padding-block:12px;color:var(--sea);font-weight:650}
+.meter-forecast>p{margin:0 0 12px;line-height:1.6}
+.meter-forecast>.chip{margin-block:10px;min-height:44px;width:100%}
 .prediction{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .prediction-view{background:#0b1624;border-radius:12px;overflow:hidden;isolation:isolate}
 .prediction-view svg{display:block;width:100%;height:auto;stroke-linejoin:round;stroke-linecap:round;font:600 1rem var(--font)}

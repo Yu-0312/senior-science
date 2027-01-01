@@ -272,6 +272,8 @@
       box.remove();
       if(trigger?.isConnected&&!document.querySelector("dialog[open]"))trigger.focus({preventScroll:true});
     },{once:true});
+    const presenting=document.body.classList.contains("stage-only");
+    box.classList.toggle("is-teaching",presenting);
     const hero=el("div","investigate-preview",box);
     const img=picture(hero,id);
     if(img)img.loading="eager";
@@ -281,7 +283,17 @@
     titles("",true).then(data=>{
       const challenge=data?.get(id);
       if(challenge&&box.isConnected){
-        name.textContent=challenge[0];prompt.textContent=challenge[1];
+        const put=window.PhysicsLabSite?.typesetReading||((node,text)=>{node.textContent=text;});
+        put(name,challenge[0]);put(prompt,challenge[1]);
+        tile(menu.lastElementChild,id,data,"","inquiry");
+        const moment=window.PhysicsBoardPreview?.(id);
+        if(moment){
+          const setup=el("small","board-setup",null,moment.axes);
+          nav.before(setup);
+          [...nav.querySelectorAll("a")].forEach((a,i)=>{
+            window.PhysicsBoardLabel(a,id,i);
+          });
+        }
         const extra=window.PhysicsApplicationIndex?.get(id);
         if(!extra)return;
         const [application,...scenes]=extra;
@@ -293,13 +305,13 @@
         el("strong","",go,application);
         el("span","",go,"→").setAttribute("aria-hidden","true");
         const options=el("details","",strip);
-        el("summary","",options,"この問題を実演");
+        el("summary","",options,"測定結果を使った実演");
         const nodes=el("div","",options);
         scenes.forEach((label,i)=>{
           const step=el("a","",nodes,label);
           bind(step,id,{application,demo:true,node:i+1});
         });
-        options.open=document.body.classList.contains("stage-only");
+        options.open=presenting;
         row.after(strip);
       }
     });
@@ -311,10 +323,11 @@
       el("span","",a,"→").setAttribute("aria-hidden","true");
     }
     destination("自由測定","装置を回し、測定値を一つ固定して比較する",{meter:true});
-    destination("実験ミッション","この装置で課題を解く",{});
+    destination("実験課題","この装置で課題を解く",{});
     destination("図で解く","予想し、測定してから図で解く",{board:true});
-    const row=el("div","investigate-nodes",box);
-    el("b","",row,"授業の場面を選ぶ");
+    const row=el("details","investigate-nodes",box);
+    el("summary","",row,"図を使った実演");
+    row.open=presenting;
     const nav=el("div","",row);
     ["1 回目","比較元","図で解く"].forEach((label,i)=>{
       const node=el("a","",nav);
@@ -324,7 +337,6 @@
     });
     if(id==="photoelectric") {
       const next=el("a","investigate-dark",box,"Threshold · 電流計が両方ともゼロなら、電子はどちらからも出ていない？");
-      const presenting=document.body.classList.contains("stage-only");
       next.href="#photoelectric?threshold=dark"+(presenting?"&teach=1":"");
       const nodes=el("details","investigate-optics",box);
       const heading=el("summary","",nodes,"光電効果の 11 場面を直接実演");

@@ -4,7 +4,7 @@
   "use strict";
   const cases = new Map();
   const kinds = ["B", "D", "P", "E", "T", "S", "R"];
-  const applicationKind = m => !!m && ["B","E","P","T","D","R"].includes(m.kind);
+  const applicationKind = m => !!m && kinds.includes(m.kind);
   const two = m => m.kind === "D" || m.kind === "R";
   const opts = a => a.map(item => Array.isArray(item) ? { n: item[0], text: item[1] } : { n: item, text: String(item) });
   function define(kind, id, title, story, goal, ...spec) {
@@ -104,6 +104,9 @@
     }
     if (m.scenarios) {
       if (rows.length<2) return "few";
+      // The tactile application uses the measured range directly. Older
+      // numerical predictions still use their original grading rubric.
+      if(s.round!==undefined)return new Set(rows).size>=2?"won":"few";
       return testPlan(m.scenarios[v],s.settings)?.ok ? "won" : "revise";
     }
     if (m.kind === "T" || m.kind === "P") {
@@ -141,7 +144,7 @@
     if (m.scenarios) {
       const spec=m.scenarios[s.v];
       if (accepts(spec,raw.settings)) s.settings=raw.settings.slice();
-      if (s.rows.length>=2 && accepts(spec,raw.last) && !testPlan(spec,raw.last).ok)
+      if (s.rows.length>=2 && accepts(spec,raw.last) && (raw.round!==undefined||!testPlan(spec,raw.last).ok))
         s.last=raw.last.slice();
       // Keep the student's completed ranking as a separate piece of evidence.
       // It cannot earn credit for the new physical prediction.

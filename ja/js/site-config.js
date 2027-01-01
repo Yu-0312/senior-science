@@ -7,7 +7,26 @@
 (function () {
   "use strict";
 
+  // Keep the unit with its value (and its uncertainty, if present).
+  // Group existing text, leaving the readings, copied text and grading intact.
+  const measureToken=/[+−-]?\d+(?:\.\d+)?(?:\s*±\s*\d+(?:\.\d+)?)?[ \u00a0]+(?:[fpnµμmkMGTc]?(?:Hz|Pa|mol|cd|rad|lx|lm|eV|dB|Wb|Ω|Ohm|s|m|g|K|J|N|W|V|A|F|H|T|L|C)(?:[²³]|\^\d)?(?:[·/](?:[cmunµμk]?(?:s|m|g|L|K|A|C|V|rad))(?:[²³]|\^\d)?)*|[℃℉%]|°[CF]?|rpm|atm|bar|cal)(?![A-Za-z])[。，、！；？]?/gu;
+  function typeset(target,text){
+    target.textContent=text;
+    if(!document.createTextNode||!text)return;
+    let last=0;
+    for(const match of String(text).matchAll(measureToken)){
+      if(!last)target.replaceChildren();
+      if(match.index>last)target.append(document.createTextNode(text.slice(last,match.index)));
+      const unit=document.createElement("span");
+      unit.className="inquiry-unit";unit.textContent=match[0];
+      target.append(unit);
+      last=match.index+match[0].length;
+    }
+    if(last&&last<text.length)target.append(document.createTextNode(text.slice(last)));
+  }
+
   window.PhysicsLabSite = {
+    typesetReading: typeset,
     /*
      * 部署網址，供 sitemap 與 canonical 使用。
      *
@@ -20,7 +39,7 @@
     siteUrl: "https://senior-science.vercel.app/ja/",
 
     /* 版本號：同時用於快取破壞與 Service Worker */
-    build: "20270101-0433",
+    build: "20270101-1132",
 
     // zh and ja use the same unlabelled, offline-capable camera renders.
     artwork(id, root = "", field = false) {

@@ -730,6 +730,9 @@ var window={ProbeLab:{}};
       const d=(x-px)**2+(y-py)**2;
       if(d<distance){distance=d;index=i;}
     });
+    // A peg or a probe can miss the plate. Keep ordinary tracks unbounded.
+    // Distances are in diagram units, relative to the original grip point.
+    if(Number.isFinite(g.reach)&&distance>g.reach*g.reach)return a;
     const result=a.slice();
     if(g.type==="rail")result[g.indices[0]]=index;
     else{

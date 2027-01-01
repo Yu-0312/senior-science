@@ -180,3 +180,63 @@ body:has(.instrument-dialog[open]){overflow:hidden}
   .investigate-application details>div{grid-template-columns:1fr}
   .investigate-application details a{justify-content:flex-start}
 }
+/* Keep teacher settings close to the matching experiment, even on a phone. */
+.investigate-head{position:sticky;top:-2px;z-index:3;background:var(--panel-solid);padding:4px 0;
+  box-shadow:0 -24px 0 6px var(--panel-solid);margin-bottom:10px}
+.investigate-head button{width:44px;height:44px}
+.investigate-preview{display:flow-root}
+.investigate-preview .workspace-art{float:right;width:32%;margin:1px 0 7px 15px;border-radius:10px;
+  background:radial-gradient(ellipse at 50% 29%,#354d63,#0c2035);object-fit:contain}
+.investigate-activities{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.investigate-activities a{min-height:48px;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto;align-content:center;column-gap:7px;padding:10px 12px;border-radius:12px}
+.investigate-activities a>span:last-child{grid-column:2;grid-row:1/3;align-self:center;font-size:18px}
+.investigate-activities a:last-child{grid-column:1/-1}
+.investigate-activities a:has(.board-invite-image){grid-template-columns:26% minmax(0,1fr) auto;gap:2px 10px}
+.investigate-activities a:has(.board-invite-image)>span:last-child{grid-column:3}
+.investigate-activities .board-invite-image{grid-column:1;grid-row:1/3;width:100%;max-width:132px;
+  align-self:center;justify-self:start;background:#0b192a}
+.investigate-activities :is(strong,small){overflow-wrap:anywhere;text-wrap:pretty}
+.investigate-activities strong{font-size:.94rem}
+.investigate-activities small{font-size:.82rem}
+.investigate-nodes{display:block;padding:0;border:0}
+.investigate-nodes summary,.investigate-application summary{cursor:pointer;min-height:44px;
+  font-size:.89rem;font-weight:620;color:var(--text-dim);padding:11px 0 8px}
+.investigate-nodes[open] summary,.investigate-application details[open] summary{color:var(--accent)}
+.investigate .board-setup{display:block;font-size:.82rem;color:var(--text-dim);margin:0 0 7px}
+.investigate-nodes>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.investigate-nodes a{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;
+  justify-content:start;gap:3px 8px;line-height:1.45;padding:8px 11px;overflow-wrap:anywhere}
+.investigate-nodes .board-setting{grid-column:1/-1;color:var(--text);font-size:.92rem;
+  font-weight:580;line-height:1.45;text-wrap:pretty;font-variant-numeric:tabular-nums}
+.investigate-nodes strong{color:var(--text-dim);font-weight:550}
+.investigate-nodes a:last-child{grid-column:1/-1;grid-template-columns:auto auto minmax(0,1fr);
+  background:color-mix(in srgb,var(--accent) 5%,var(--panel-solid))}
+.investigate-nodes a:last-child .board-setting{grid-column:3;text-align:end}
+.investigate-application{margin-top:4px;padding-top:12px}
+.investigate-nodes[open]+.investigate-application{margin-top:15px}
+.investigate-application details>div{counter-reset:station}
+.investigate-application details a::before{content:counter(station,decimal-leading-zero);counter-increment:station;
+  color:var(--accent);font:640 .8rem var(--font-mono,monospace)}
+.investigate-application details a{min-height:44px;text-align:start;justify-content:flex-start;overflow-wrap:anywhere}
+.investigate .investigate-dark{margin-top:5px}
+.investigate.is-teaching .investigate-activities{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 2px}
+.investigate.is-teaching .investigate-activities a{display:grid;place-items:center;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto;grid-column:auto;min-height:44px;text-align:center;padding:7px 3px}
+.investigate.is-teaching .investigate-activities :is(small,span){display:none}
+.investigate.is-teaching .investigate-activities strong{font-size:.88rem}
+@media(max-width:450px){
+  .investigate{padding:10px 13px 13px}
+  .investigate .investigate-head{margin-bottom:6px}
+  .investigate-activities a:not(:last-child){padding:8px 9px;grid-template-columns:minmax(0,1fr)}
+  .investigate-activities a:not(:last-child)>span{display:none}
+  .investigate-activities a:not(:last-child) small{font-size:.8rem}
+  .investigate.is-teaching .investigate-activities strong{font-size:.84rem}
+  .investigate-nodes a{padding:9px 8px}
+}
+.investigate .inquiry-unit{display:inline-block;max-width:100%;vertical-align:baseline;text-wrap:nowrap}
+.investigate h2{line-break:strict}
+@media(max-width:460px){
+  .investigate h2{font-size:clamp(17px,4.72vw,21px)}
+  .investigate-preview .workspace-art{width:30%;margin-inline-start:10px}
+}

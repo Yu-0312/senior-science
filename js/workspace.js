@@ -272,6 +272,8 @@
       box.remove();
       if(trigger?.isConnected&&!document.querySelector("dialog[open]"))trigger.focus({preventScroll:true});
     },{once:true});
+    const presenting=document.body.classList.contains("stage-only");
+    box.classList.toggle("is-teaching",presenting);
     const hero=el("div","investigate-preview",box);
     const img=picture(hero,id);
     if(img)img.loading="eager";
@@ -281,7 +283,17 @@
     titles("",true).then(data=>{
       const challenge=data?.get(id);
       if(challenge&&box.isConnected){
-        name.textContent=challenge[0];prompt.textContent=challenge[1];
+        const put=window.PhysicsLabSite?.typesetReading||((node,text)=>{node.textContent=text;});
+        put(name,challenge[0]);put(prompt,challenge[1]);
+        tile(menu.lastElementChild,id,data,"","inquiry");
+        const moment=window.PhysicsBoardPreview?.(id);
+        if(moment){
+          const setup=el("small","board-setup",null,moment.axes);
+          nav.before(setup);
+          [...nav.querySelectorAll("a")].forEach((a,i)=>{
+            window.PhysicsBoardLabel(a,id,i);
+          });
+        }
         const extra=window.PhysicsApplicationIndex?.get(id);
         if(!extra)return;
         const [application,...scenes]=extra;
@@ -293,13 +305,13 @@
         el("strong","",go,application);
         el("span","",go,"→").setAttribute("aria-hidden","true");
         const options=el("details","",strip);
-        el("summary","",options,"老師示範這一題");
+        el("summary","",options,"老師示範讀數應用");
         const nodes=el("div","",options);
         scenes.forEach((label,i)=>{
           const step=el("a","",nodes,label);
           bind(step,id,{application,demo:true,node:i+1});
         });
-        options.open=document.body.classList.contains("stage-only");
+        options.open=presenting;
         row.after(strip);
       }
     });
@@ -313,8 +325,9 @@
     destination("自由量測","轉動儀器，固定一筆來比對",{meter:true});
     destination("實作任務","用這組器材解決實際問題",{});
     destination("圖解挑戰","預測、量測，再親手解圖",{board:true});
-    const row=el("div","investigate-nodes",box);
-    el("b","",row,"教師可直接跳到");
+    const row=el("details","investigate-nodes",box);
+    el("summary","",row,"老師示範圖解");
+    row.open=presenting;
     const nav=el("div","",row);
     ["第一筆","對照","解圖"].forEach((label,i)=>{
       const node=el("a","",nav);
@@ -324,7 +337,6 @@
     });
     if(id==="photoelectric") {
       const next=el("a","investigate-dark",box,"Threshold · 兩支電表都指零，兩支管都沒有電子嗎？");
-      const presenting=document.body.classList.contains("stage-only");
       next.href="#photoelectric?threshold=dark"+(presenting?"&teach=1":"");
       const nodes=el("details","investigate-optics",box);
       const heading=el("summary","",nodes,"直接演示光電效應的 11 個節點");

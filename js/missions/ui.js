@@ -207,7 +207,7 @@
   }
   function modes(heading,origin,mode,inquiry=false,trail="") {
     const routes=el("div","modes",heading);
-    const compact={studio:"實作",try:"探索",challenge:"挑戰",transfer:"應用",teach:"演示",demo:"節點"};
+    const compact={studio:"實作",try:"探索",challenge:"挑戰",transfer:"情境",teach:"演示",demo:"節點"};
     for(const [key,t] of [["studio","動手實作"],["try","自由探索"],["challenge","任務挑戰"],["transfer","情境應用"],["teach","課堂演示"],["demo","示範節點"]]){
       const teacher=mode==="teach"||mode==="demo"||mode==="teach-field";
       const part=key==="transfer"&&teacher?"teach-field/1/start":
@@ -224,7 +224,7 @@
   function switcher(shelf,current){
     const tabs=el("div","modes switcher",shelf);
     for(const [key,label,short] of [["list","動手實作","實作"],["measurements","量測任務","量測"],
-      ["field","情境應用","應用"],["parts","器材圖鑑","器材"]]){
+      ["field","情境應用","情境"],["parts","器材圖鑑","器材"]]){
       const a=link(tabs,"",null,"#"+key);
       el("span","full-tab",a,label);
       el("span","brief-tab",a,short);
@@ -351,7 +351,7 @@
   function evidence(id,item,m,studio,terms,application){
     if(!terms.length)return {};
     const spec=kit.studio.labs.get(id);
-    const title=[pad(item.no),item.title,studio?spec?.title:application?.[0]||m.title,studio?spec?.method:m.goal];
+    const title=[pad(item.no),item.title,studio?spec?.title:application?.[0]||m.title,studio?spec?.method:application&&C.jobs.get(id)?.brief||m.goal];
     const hidden=terms.filter(t=>!fold(title.join(" ")).includes(t));
     if(!hidden.length)return {};
     const names=kit.studio.partCaptions?.get(id)||[];
@@ -564,7 +564,7 @@
           const card=el("div","specimen",grid);
           const current=active.get(id),stats=measurements.get(id),complete=solved.has(id);
           const task=applied?(classroom?"teach/apply/1":"challenge"):studio?"studio":classroom?"teach/board/3":stats?.step||challenge(id);
-          const feature=applied?[applications.get(id)[0],m.goal]:classroom||task==="challenge/board"?B.index.get(id):null;
+          const feature=applied?[applications.get(id)[0],C.jobs.get(id)?.brief||m.goal]:classroom||task==="challenge/board"?B.index.get(id):null;
           const target=applied||studio||classroom||complete?task:current?.step||"try";
           card.classList.toggle("recorded",!!current);
           card.classList.toggle("finished",complete);
@@ -633,6 +633,7 @@
             (applied?applications.get(id).slice(1):["第一筆","對照","解圖"]).forEach((label,i)=>{
               const go=link(links,"",label,"#"+id+(applied?"/teach/apply/":"/teach/board/")+(i+1));
               go.setAttribute("aria-label",info.title+" · "+label);
+              if(!applied)window.PhysicsBoardLabel?.(go,id,i);
             });
           }else{
             const links=el("div","card-links meter-links",card);
@@ -684,9 +685,10 @@
       for (const sync of rows) sync();
       old.hidden=!tested;
       if(tested) {
-        verdict.textContent=s.done?"符合條件":"再試一次";
-        note.textContent=(result||prior).note;
-        old.classList.toggle("passed",s.done);
+        const evaluated=result||prior;
+        verdict.textContent=evaluated.ok?"符合條件":"再試一次";
+        note.textContent=evaluated.note;
+        old.classList.toggle("passed",evaluated.ok);
       }
     }
     if(s.done) {
@@ -1055,7 +1057,7 @@
           controls.scrollIntoView({block:"nearest"});
       }
       const follow=board?"":guide&&(s.rows.length===1?guide.first:s.rows.length===2?guide.compare:"");
-      announce(msg+(free?"":" · "+(missingEvidence()||(board?"用這些讀數解題":transfer?"可以預測新情境":"可驗證")))+(follow?" · "+follow:""));
+      announce(msg+(free?"":" · "+(missingEvidence()||(board||transfer&&s.round!==undefined?"用這些讀數解題":transfer?"可以預測新情境":"可驗證")))+(follow?" · "+follow:""));
     }
     function verify() {
       const result=grade(m,s);
@@ -1205,6 +1207,7 @@
       const stages=el("div","",stations);
       ["第一筆","對照","解圖"].forEach((name,i)=>{
         const a=link(stages,"",name,origin+"/teach/board/"+(i+1)+trail);
+        window.PhysicsBoardLabel?.(a,m.id,i,false);
         const at=s.opened?3:s.rows.length>1?2:s.rows.length;
         if(at===i+1)a.setAttribute("aria-current","step");
         if(embedded){
@@ -1471,12 +1474,34 @@
         },"predict");
       }
     }
-    function classicPanel({r,cursor,measured,ready,scenario,proof}){
+    // Keep the earlier numerical forecast as optional practice. The pupil
+    // can take the readings straight to the apparatus without doing both.
+    function extraPrediction(scenario,expanded){
+      const practice=el("details","meter-forecast",side);
+      practice.open=expanded;
+      el("summary","",practice,"選做 · 用數值預測");
+      el("p","",practice,scenario.prompt);
+      prediction(practice,s,scenario,save,announce);
+      const trial=button(practice,"chip",scenario.action,()=>{
+        s.last=s.settings.slice();
+        paint();
+        const panel=side.querySelector(".meter-forecast");
+        const caption=panel.querySelector(".trial-outcome");
+        panel.open=true;
+        panel.querySelector('[data-action="forecast"]').focus({preventScroll:true});
+        announce(caption.textContent);
+        caption.scrollIntoView({block:"nearest"});
+      },"forecast");
+      trial.setAttribute("aria-describedby","trial-result");
+    }
+    function classicPanel({r,cursor,measured,ready,scenario,proof,forecastOpen}){
+      const projecting=scenario&&application&&s.round!==undefined;
       const line=el("div","row",side);
-      el("span","tag",line,s.done?"✓ 已驗證":free?"自由探索":teacher?"課堂演示":ready?"預測新情境":"任務挑戰");
+      el("span","tag",line,s.done?"✓ 已驗證":free?"自由探索":teacher?"課堂演示":ready?projecting?"讀數應用":"預測新情境":"任務挑戰");
       const meter=el("span","serial samples",line,"已測 "+s.rows.length+" 組");
       if(!free&&!s.done&&!ready)el("span","",meter,"至少 "+minimum+" 組");
-      const header=el("h2","",side,application&&s.done?"已完成舊版讀數驗證":s.done?"證據成立":ready?scenario.prompt:m.goal);
+      const header=el("h2","",side,application&&s.done?"已完成舊版讀數驗證":s.done?"證據成立":
+        projecting?C.jobs.get(m.id).brief:ready?scenario.prompt:m.goal);
       if(application){
         const task=el("div","application-goal",side);
         el("span","",task,s.done?"這組讀數還能用在哪裡？":
@@ -1530,7 +1555,7 @@
         } else {
           if(!ready)recentReadings(side);
           if (scenario) {
-            if(ready)prediction(side,s,scenario,save,announce);
+            if(ready){if(!projecting)prediction(side,s,scenario,save,announce);}
             else {
               const box=el("div","selection",side);
               el("p","muted",box,"待測項目");
@@ -1580,6 +1605,7 @@
             el("p","missing-evidence",side,missing).id="missing-evidence";
             check.setAttribute("aria-describedby","missing-evidence");
           }
+          if(projecting&&ready)extraPrediction(scenario,forecastOpen);
         }
         if(msg&&(warn||selectRows)){
           const note=el("p",warn?"warning":"last",side,msg);
@@ -1626,6 +1652,7 @@
         work.classList.toggle("working",!!s.opened);
       }
       prompt.hidden=board||s.done||!!s.certified;
+      if(!prompt.hidden)prompt.textContent=transfer&&s.round!==undefined?C.jobs.get(m.id).brief:m.goal;
       const previous=document.activeElement?.dataset.action;
       const chartScroll=bench.querySelector(".matrix-wrap,.chart");
       const oldChart={left:chartScroll?.scrollLeft||0,top:chartScroll?.scrollTop||0};
@@ -1633,6 +1660,7 @@
       const scroll={left:records?.scrollLeft||0,top:records?.scrollTop||0};
       while(surface.lastElementChild!==notice)surface.lastElementChild.remove();
       adjustments.replaceChildren();adjustments.hidden=!!s.done||!!s.opened||!!s.certified;
+      const forecastOpen=!!side.querySelector(".meter-forecast")?.open;
       out.replaceChildren();side.replaceChildren();bottom.replaceChildren();
       save();
       const proof=s.done||s.certified?proofRows():null;
@@ -1654,7 +1682,7 @@
       if(board&&s.boardVersion===1)
         el("p","muted",side,"這是先前的題目。重新開始時會換成新版，請先下載要保留的紀錄。");
       if(board||s.certified)boardPanel();
-      else classicPanel({r,cursor,measured,ready,scenario,proof});
+      else classicPanel({r,cursor,measured,ready,scenario,proof,forecastOpen});
       if(s.opened)conclude(sheet);
       if (s.order){
         const previous=el("details","trial-prior",side);
@@ -1685,7 +1713,8 @@
         }
         el("p","muted",bottom,"每組設定只記一次。");
       } else {
-        const exportText=[...(board?[m.title,heading,exercise.lead]:[m.title,m.story,m.goal]),...s.rows.map(k=>print(data(k)))];
+        const goal=transfer&&s.round!==undefined?C.jobs.get(m.id).brief:m.goal;
+        const exportText=[...(board?[m.title,heading,exercise.lead]:[m.title,m.story,goal]),...s.rows.map(k=>print(data(k)))];
         if(s.reference!=null){
           exportText.push("基準讀數 · "+print(data(s.reference)));
           for(const k of s.rows)if(k!==s.reference){
@@ -1696,9 +1725,9 @@
         if(blind&&(free||s.done||s.certified)) exportText.push(m.z+" "+m.zs[s.v].text);
         if(s.order) exportText.push("✓ 已完成舊版排序",s.order.map(k=>names(data(k))).join(" → "));
         if(scenario){
-          exportText.push(scenario.prompt);
+          if(s.round===undefined||s.last)exportText.push(scenario.prompt);
           if(s.last)exportText.push("上次試驗",planLabel(scenario,s.last),kit.testPlan(scenario,s.last).note);
-          if(s.done)exportText.push(planLabel(scenario,s.settings),kit.testPlan(scenario,s.settings).note);
+          if(s.done&&s.round===undefined)exportText.push(planLabel(scenario,s.settings),kit.testPlan(scenario,s.settings).note);
         }
         if(s.certified)exportText.push(heading,exercise.lead);
         if((s.done||s.certified)&&!board) exportText.push(m.why);

@@ -42,6 +42,8 @@
 | | |
 | --- | --- |
 | **線上網站** | [https://senior-science.vercel.app/](https://senior-science.vercel.app/) |
+| **動手挑戰** | [選一個實驗，看兩種題目](https://senior-science.vercel.app/experiments.html#challenge) |
+| **教師示範** | [先看器材設定，直接跳到對應的量測、解圖與應用情境](https://senior-science.vercel.app/experiments.html#teach) |
 | **全部實驗索引** | [experiments.html](https://senior-science.vercel.app/experiments.html)（每個實驗都有說明頁與可列印學習單） |
 | **使用授權** | [免費教育使用與推廣授權](https://senior-science.vercel.app/licensing.html) |
 
@@ -55,7 +57,7 @@
 
 打開任一實驗，從「深度探究」選自由量測、實作任務或圖解挑戰。想先試心裡的猜想，可以在第一筆量測前寫下預測。看見數據後，對照原本的想法，還能帶著新問題去另一題實驗。226 題都有自己的提問與延伸路線。[看教師與學生的操作說明](docs/inquiry.md)
 
-[讀數應用](https://senior-science.vercel.app/missions.html#measurements/apply)有 196 題。先用量測辨認未知樣本、確認極值、夾出臨界區間，或調整兩項設定取得合格讀數，再把量測結果用在另一件器材上。例如從自由落體反推重力加速度，再讓接樣車按時接到球，還要控制撞擊速率。老師可以從[示範索引](https://senior-science.vercel.app/missions.html#measurements/teach/apply)或[逐題講解表](docs/reading-applications.md)直接選 588 個情境。
+[讀數應用](https://senior-science.vercel.app/missions.html#measurements/apply)涵蓋全館 226 個實驗。學生先辨認樣本、找出極值、夾出臨界區間、選擇一對觀測，或調整儀器取得合格讀數，再把量測結果用在另一件器材上。例如從自由落體反推重力加速度，再讓接樣車按時接到球，還要控制撞擊速率。老師可以從[示範索引](https://senior-science.vercel.app/missions.html#measurements/teach/apply)或[逐題講解表](docs/reading-applications.md)直接選 678 個示範條件。原有 30 題的數值預測仍可選做，能比較上次預測，學生也能直接用自己的讀數開始操作。
 
 解圖或操作第二台器材時，按一次「驗證我的方法」，再修改設定，就能用「疊圖比較」拖動分隔線，對照前後兩次的圖面與讀數。動態示意可暫停、逐格前後移動或拖到指定進度。兩邊會停在相同的示意進度，實際時間仍以器材讀數為準。通關後也能回看上一次嘗試，不會改動答案。
 

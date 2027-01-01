@@ -41,7 +41,7 @@ function run(file){
   vm.runInContext(fs.readFileSync(path.join(ROOT,"js/missions",file+".js"),"utf8"),ctx,{filename:file});
 }
 ["engine","catalog","mech","wave","em","plot","measure","measure-questions","scene","inquiry","inquiry-index",
-  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","anchor-mech","anchor-wave","anchor-em"].forEach(run);
+  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","anchor-mech","anchor-wave","anchor-em","projection-mech","projection-wave","projection-em"].forEach(run);
 const L=window.ProbeLab;
 // Comparing a candidate frame must not mutate even a single displayed mark.
 {

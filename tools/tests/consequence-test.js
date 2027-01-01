@@ -3,11 +3,27 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const folder=path.resolve(process.argv[2]||process.env.PL_ROOT||path.join(__dirname,"../.."),"js/missions");
 const w={};
 for(const f of ["engine","catalog","mech","wave","em","scene","inquiry","consequence",
-  "consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","anchor-mech","anchor-wave","anchor-em","inquiry-index"]){
+  "consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","anchor-mech","anchor-wave","anchor-em","projection-mech","projection-wave","projection-em","inquiry-index"]){
   new Function("window",fs.readFileSync(path.join(folder,f+".js"),"utf8"))(w);
 }
 const K=w.ProbeLab,B=K.inquiry,C=K.consequence;
-assert.equal(C.jobs.size,196);
+assert.equal(C.jobs.size,226);
+// A captured pointer outside a bounded patch cannot win by snapping to
+// the corner. A grab at the edge of the handle keeps its original offset.
+{
+  const states=[[30,40,0,0],[50,40,1,0],[30,60,0,1],[50,60,1,1]];
+  const plan={axes:[B.axis("x",1,0,String),B.axis("y",1,0,String)],
+    grips:()=>[{...B.pad(0,1,states),reach:12}]};
+  const a=[0,0], [pin]=B.grips(plan,a);
+  assert.equal(pin.reach,12);
+  assert.deepEqual(B.apply(plan,a,pin,[50,60]),[1,1]);
+  assert.deepEqual(B.apply(plan,a,pin,[55,66],[35,46]),[1,1]);
+  assert.deepEqual(B.apply(plan,a,pin,[62,60]),[1,1]);
+  assert.deepEqual(B.apply(plan,a,pin,[62.2,60]),a);
+  assert.deepEqual(B.apply(plan,a,pin,[450,220]),a);
+  assert.deepEqual(B.apply(plan,a,{...pin,reach:undefined},[450,220]),[1,1]);
+  assert.deepEqual(a,[0,0]);
+}
 assert.equal(w.PhysicsApplicationIndex.size,C.jobs.size);
 assert.deepEqual([...w.PhysicsApplicationIndex.keys()],K.catalog.map(row=>row[0]).filter(id=>C.has(K.cases.get(id))));
 let rounds=0,contacts=0,blinds=0;
@@ -27,6 +43,11 @@ for(const [id,m] of K.cases) {
     assert.equal(K.grade(m,s),"apply");
     contacts+=B.grips(p,s.answer).length;
     const old={v,rows:s.rows.slice(),cursor:s.cursor,pick:s.pick.slice(),done:true};
+    if(m.scenarios){
+      const spec=m.scenarios[s.v];
+      old.settings=spec.axes.reduce((list,a)=>list.flatMap(q=>a.steps.map((_,k)=>q.concat(k))),[[]])
+        .find(q=>K.testPlan(spec,q).ok);
+    }
     assert(K.restore(m,old).done,id);
     const applied=C.begin(m,K.restore(m,old),r);
     assert.equal(K.grade(m,applied),"apply",id);
@@ -47,6 +68,21 @@ for(const [id,m] of K.cases) {
     if(m.kind==="B"){
       assert.equal(c.sample,m.zs[v].n);assert.equal(c.anchor,null);
       bad.push({pick:[(s.v+1)%K.variants(m)]});blinds++;
+    }else if(m.kind==="S"){
+      assert(C.jobs.get(id).brief,id+" needs a starting question");
+      assert.equal(c.sample,null);assert.equal(c.anchor,null);
+      assert.equal(c.rows.length,2,id);
+      assert(c.rows[0].ys[0]<c.rows[1].ys[0],id+" order");
+      assert(K.restore(m,{...s,rows:s.rows.slice().reverse()}).done,id+" measurement order");
+      const range={...s,rows:m.xs.map((_,k)=>k)};
+      const p2=C.open(m,range).plan;
+      const sorted=range.rows.sort((a,b)=>+K.read(m,v,a).values[0]-(+K.read(m,v,b).values[0]));
+      assert.deepEqual(p2.keys,[sorted[0],sorted.at(-1)],id);
+      assert.equal(K.restore(m,range).done,B.same(s.evidence,p2.keys),id+" extrema must agree");
+      const earlier=K.restore(m,{...s,last:old.settings});
+      assert.deepEqual(earlier.last,old.settings);
+      assert(earlier.done);
+      assert(!K.restore(m,{...s,last:old.settings,answer:B.start(p)}).done,id+" optional forecast must not certify");
     }else if(m.kind==="P"||m.kind==="T"){
       assert.equal(c.anchor,null);assert.equal(c.sample,null);
       assert.deepEqual(p.keys,s.pick.slice().sort((a,b)=>a-b));

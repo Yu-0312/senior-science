@@ -2322,9 +2322,9 @@
     const target = byId[id];
     if (!target) { location.hash = ""; return; }
     // 老師可直接把某個節點的網址放進講義，普通的實驗連結依舊用自學版開啟。
-    const teach = new URLSearchParams(location.hash.split("?")[1] || "").get("teach");
-    if (/^[1-9]\d?$/.test(teach)) setStageFlag(true);
-    else if (exploreRequested() || questionRequested()) setStageFlag(false);
+    const requested = new URLSearchParams(location.hash.split("?")[1] || "");
+    if (/^[1-9]\d?$/.test(requested.get("teach"))) setStageFlag(true);
+    else if (requested.get("study") === "1" || exploreRequested() || questionRequested()) setStageFlag(false);
     const current = currentId ? byId[currentId] : null;
     if (shouldShowCheckpoint(current && current.mod, target.mod)) {
       quiz().checkpoint(current.mod, target.mod, id);

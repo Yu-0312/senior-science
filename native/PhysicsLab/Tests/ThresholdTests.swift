@@ -11,6 +11,7 @@ final class ClassroomLinkTests: XCTestCase {
                      "/missions.html#measurements/apply", "/ja/missions.html#measurements/teach/apply",
                      "/ja/missions.html?view=3d#photoelectric/teach/apply/2",
                      "/#hw?l=freefall.pendulum&n=%E7%89%A9%E7%90%86",
+                     "/experiments.html#challenge", "/ja/experiments.html#teach",
                      "/ja/duo/#pendulum", "/p/worksheet-photoelectric.html"] {
             let input = "https://" + LabSite.publicHost + path
             let local = try XCTUnwrap(site.lessonLink("  " + input + "\n"))
@@ -180,6 +181,69 @@ final class ThresholdTests: XCTestCase {
         try await dest.visit("/ja/missions.html#freefall/challenge/board",
                              until: "document.querySelector('.idea-write textarea')")
         try await dest.check("document.querySelector('.idea-write textarea').value === '從一公尺落下'")
+    }
+
+    func testOfflineCatalogChoosesAClassroomStepAndStudentTask() async throws {
+        let host = try MountedSite()
+        defer { host.close() }
+        let browser = host.browser
+        let view = browser.view
+        try await host.visit("/ja/experiments.html#teach",
+                             until: "document.querySelector('#catalog-roles a[href=\"#teach\"][aria-current]')")
+        try await host.check("""
+            (() => {
+              const choices = [...document.querySelectorAll('.catalog-branch[data-mode=teach]')];
+              if (choices.length !== 226 || PhysicsBoardMoments.size !== 226) return false;
+              if (!choices.every(c => c.querySelectorAll('.board-setting').length === 3 &&
+                                       c.querySelectorAll('.named a').length === 3)) return false;
+              const field = document.querySelector('#catalog-filter input');
+              field.value = '００２ ' + PhysicsApplicationIndex.get('freefall')[2];
+              field.dispatchEvent(new Event('input', {bubbles:true}));
+              const records = document.querySelectorAll('.catalog-unit li:not([hidden])');
+              if (records.length !== 1 || records[0].dataset.id !== 'freefall') return false;
+              const board = records[0].querySelectorAll('.catalog-jumps:not(.named) a');
+              if (!board[0].textContent.includes('0.5 m') ||
+                  !board[1].textContent.includes('1 m') ||
+                  board[1].hash !== '#freefall/teach/board/2') return false;
+              board[1].click();
+              return true;
+            })()
+            """)
+        try await host.wait("Open the selected observations offline") {
+            guard let url = view.url, url.isFileURL,
+                  url.fragment == "freefall/teach/board/2" else { return false }
+            return (try? await view.evaluateJavaScript("""
+                document.documentElement.lang === 'ja' &&
+                !!document.querySelector('.inquiry-nodes [aria-current=step]') &&
+                !localStorage.getItem(ProbeLab.inquiry.key(ProbeLab.cases.get('freefall')))
+                """) as? Bool) == true
+        }
+        browser.go("experiments.html", fragment: "challenge")
+        try await host.wait("Reload the gallery in the same language") {
+            guard view.url?.fragment == "challenge" else { return false }
+            return (try? await view.evaluateJavaScript("""
+                document.documentElement.lang === 'ja' &&
+                document.querySelectorAll('.catalog-branch[data-mode=challenge]').length === 226 &&
+                document.querySelectorAll('.catalog-direct .catalog-plot').length === 452
+                """) as? Bool) == true
+        }
+        try await host.check("""
+            (() => {
+              const card = document.querySelector('li[data-id=freefall]');
+              const link = card.querySelector('a[href$="#freefall/challenge"]');
+              if (!link) return false;
+              link.click();
+              return true;
+            })()
+            """)
+        try await host.wait("Open a separate student challenge") {
+            guard let url = view.url, url.isFileURL, url.fragment == "freefall/challenge" else { return false }
+            return (try? await view.evaluateJavaScript("""
+                !!document.querySelector('.application-goal') &&
+                document.querySelector('[data-action=verify]')?.disabled === true
+                """) as? Bool) == true
+        }
+        XCTAssertFalse(browser.missing)
     }
 
     func testMeasurementApplicationPersistsAcrossLanguages() async throws {

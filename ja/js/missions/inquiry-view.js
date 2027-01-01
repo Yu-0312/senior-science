@@ -7,23 +7,7 @@
   const clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
   const distance=(p,x,y)=>Math.hypot(p[0]-x,p[1]-y);
   const nameOf=(p,g)=>g.name||g.indices.map(i=>p.axes[i].name).join(" · ");
-  // Keep the unit with its value (and its uncertainty, if present).
-  // Group existing text, leaving the readings, copied text and grading intact.
-  const measureToken=/[+−-]?\d+(?:\.\d+)?(?:\s*±\s*\d+(?:\.\d+)?)?[ \u00a0]+(?:[fpnµμmkMGTc]?(?:Hz|Pa|mol|cd|rad|lx|lm|eV|dB|Wb|Ω|Ohm|s|m|g|K|J|N|W|V|A|F|H|T|L|C)(?:[²³]|\^\d)?(?:[·/](?:[cmunµμk]?(?:s|m|g|L|K|A|C|V|rad))(?:[²³]|\^\d)?)*|[℃℉%]|°[CF]?|rpm|atm|bar|cal)(?![A-Za-z])[。，、！；？]?/gu;
-  function typeset(target,text){
-    target.textContent=text;
-    if(!document.createTextNode||!text)return;
-    let last=0;
-    for(const match of String(text).matchAll(measureToken)){
-      if(!last)target.replaceChildren();
-      if(match.index>last)target.append(document.createTextNode(text.slice(last,match.index)));
-      const unit=document.createElement("span");
-      unit.className="inquiry-unit";unit.textContent=match[0];
-      target.append(unit);
-      last=match.index+match[0].length;
-    }
-    if(last&&last<text.length)target.append(document.createTextNode(text.slice(last)));
-  }
+  const typeset=window.PhysicsLabSite?.typesetReading||((node,text)=>{node.textContent=text;});
   function node(tag,parent,props){
     const e=document.createElementNS(svgNS,tag);
     for(const [key,value] of Object.entries(props))e.setAttribute(key,value);

@@ -114,7 +114,13 @@ async function test(browser, base=url) {
           const goal=spec.axes.reduce((p,a)=>p.flatMap(w=>a.steps.map((_,k)=>w.concat(k))),[[]])
             .find(set=>kit.testPlan(spec,set).ok);
           ok(goal && dom("predict") && !dom("pick-0"),"missing physical task");
-          click("verify");
+          const projection=kit.consequence?.has(m);
+          if(projection){
+            const folded=document.querySelector(".meter-forecast");
+            ok(folded&&!folded.open&&dom("forecast")&&!dom("verify").disabled,"forecast is optional");
+            folded.querySelector("summary").click();
+          }
+          click(projection?"forecast":"verify");
           ok(!state().done && !document.querySelector(".trial-outcome").hidden,"initial trial");
           goal.forEach((k,i)=>{
             const control=dom("trial-"+i);
@@ -124,6 +130,11 @@ async function test(browser, base=url) {
           });
           ok(state().last && !document.querySelector(".trial-prior").hidden,"previous trial");
           ok(document.querySelector(".trial-outcome").hidden,"untried prediction leaked");
+          if(projection){
+            click("forecast");
+            ok(!state().done&&!state().certified&&document.querySelector(".trial-outcome.passed"),"forecast bypassed second instrument");
+            ok(kit.testPlan(spec,state().last).ok,"forecast not retained");
+          }
         }
         if(!["P","T","S"].includes(K)){
           const saved=state().cursor;

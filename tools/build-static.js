@@ -10,7 +10,7 @@
  *
  * 這支腳本在部署前跑一次，產生：
  *   p/<實驗 id>.html   每個實驗一頁，含標題、概念、公式、學習重點（純 HTML）
- *   experiments.html   245 個實驗的總索引，依模組分組
+ *   experiments.html   全部實驗的總索引，依模組分組
  *   sitemap.xml        供搜尋引擎抓取
  *   robots.txt         開放索引
  *
@@ -151,7 +151,8 @@ ${(o.css || []).map(f => `<link rel="stylesheet" href="${o.base}${f}?v=${o.build
   } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
 })();
 </script>
-${o.catalog ? '<script defer src="js/catalog-filter.js?v=' + o.build + '"></script>\n' : ""}
+${o.catalog ? '<script defer src="js/missions/inquiry-index.js?v=' + o.build + '"></script>\n' +
+  '<script defer src="js/catalog-filter.js?v=' + o.build + '"></script>\n' : ""}
 ${o.sheet ? '<script defer src="../js/sheet.js?v=' + o.build + '"></script>\n' : ""}
 ${o.jsonLd ? '<script type="application/ld+json">' + JSON.stringify(o.jsonLd) + "</script>\n" : ""}</head>
 <body class="static-page">
@@ -217,7 +218,7 @@ ${scene.views.filter(v => v.say).map(v => `      <li><strong>${escapeHtml(v.labe
     <span>繁體中文</span>
   </div>
   <div class="experiment-links">
-    <a class="static-cta" href="${escapeHtml(appUrl)}">${"開始自學"}</a>
+    <a class="static-cta" href="${escapeHtml(appUrl)}?study=1">${"開始自學"}</a>
     <a href="${escapeHtml(appUrl)}?teach=1">${"教師演示"}</a>
     <a href="../duo/index.html#${escapeHtml(exp.id)}">${"關卡挑戰"}</a>
   </div>
@@ -452,7 +453,7 @@ function indexPage(modules, site, total) {
           <span>${escapeHtml(copy)}</span>
         </a>
         <div class="entry-actions">
-          <a href="index.html#${id}">${"開始自學"}</a>
+          <a href="index.html#${id}?study=1">${"開始自學"}</a>
           ${art?`<a href="missions.html?view=3d#${id}/studio">${"立體實作 ↗"}</a>`:""}
         </div>
       </li>`;
@@ -469,19 +470,25 @@ ${items}
   const body = `  <p class="license-kicker">全部實驗一覽</p>
   <h1>${total} 個互動物理實驗</h1>
   <p class="license-lead">${"點圖讀實驗說明，或直接進入自學與立體實作。"}</p>
+  <nav id="catalog-roles" aria-label="${"選擇學習方式"}" hidden>
+    <a href="#study">${"自主學習"}</a>
+    <a href="#challenge">${"動手挑戰"}</a>
+    <a href="#teach">${"教師示範"}</a>
+  </nav>
   <div id="catalog-filter" hidden>
     <input type="search" aria-label="${prompt}" placeholder="${prompt}">
     <select aria-label="${"全部單元"}"><option value="">${"全部單元"}</option>${units}</select>
-    <button type="button">${"清除篩選"}</button>
+    <button type="button" aria-label="${"清除篩選"}"><b>${"清除篩選"}</b><i>${"清除"}</i></button>
     <span role="status"></span>
   </div>
+  <p id="catalog-no-match" hidden>${"沒有符合的實驗。請減少關鍵字，或清除篩選後再試。"}</p>
 ${sections}`;
 
   return layout(site, {
     title: "全部實驗一覽｜物理實驗室 · 台灣中學互動物理",
     description: total + " 個對齊 108 課綱的互動物理模擬，涵蓋運動學、力學、波動、光學、電磁與近代物理，全部免費使用。",
     canonical: site.siteUrl + "experiments.html",
-    base: "", build: site.build, catalog: true,
+    base: "", build: site.build, catalog: true, css: ["css/catalog.css"],
     body
   });
 }

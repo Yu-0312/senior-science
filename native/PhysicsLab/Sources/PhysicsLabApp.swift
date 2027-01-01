@@ -108,9 +108,11 @@ private struct Classroom: View {
                         .keyboardShortcut("l", modifiers: .command)
                         Divider()
                         destination("全部實驗", "実験一覧", "square.grid.2x2", "experiments.html")
+                        destination("動手挑戰", "実践問題", "hand.draw", "experiments.html", "challenge")
                         destination("立體專題", "立体プロジェクト", "cube", "missions.html")
                         destination("讀數應用", "測定結果を使う", "ruler", "missions.html", "measurements/apply")
                         Menu {
+                            destination("依實驗選節點", "実験から場面を選ぶ", "list.bullet.rectangle", "experiments.html", "teach")
                             destination("圖解挑戰", "作図に挑戦", "pencil.and.ruler", "missions.html", "measurements/teach")
                             destination("讀數應用", "測定結果を使う", "ruler", "missions.html", "measurements/teach/apply")
                             destination("光電效應 · Threshold", "光電効果 · Threshold", "sun.max",

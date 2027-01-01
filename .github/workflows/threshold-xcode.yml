@@ -1,0 +1,56 @@
+# Manually check the same offline Mac source ZIP a student opens in Xcode.
+# There is no publishing, upload or submission step here.
+name: Threshold on Xcode 27
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Build and run the offline project
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the toolchain
+        run: |
+          xcodebuild -version
+          version="$(xcodebuild -version | awk '/^Xcode/{print $2}')"
+          test "${version%%.*}" -ge 27
+          xcrun --sdk macosx --show-sdk-version
+      - name: Export the tracked project without local settings
+        run: |
+          export TZ=UTC
+          archive="$RUNNER_TEMP/Threshold-Source.zip"
+          git archive --format=zip -0 --prefix=Threshold/ --mtime="$(git show -s --format=%cI HEAD)" \
+            --output="$archive" HEAD:native/Threshold
+          test "$(stat -f %z "$archive")" -le 500000000
+          unzip -tq "$archive"
+          shasum -a 256 "$archive"
+          unzip -q "$archive" -d "$RUNNER_TEMP/Review"
+          diff -qr native/Threshold "$RUNNER_TEMP/Review/Threshold"
+      - name: Build the Mac app
+        run: |
+          cd "$RUNNER_TEMP/Review/Threshold"
+          xcodebuild -project Threshold.xcodeproj -scheme Threshold -configuration Release \
+            -destination 'platform=macOS,arch=arm64' -jobs 3 -disableAutomaticPackageResolution \
+            -derivedDataPath "$RUNNER_TEMP/Build" build
+          app="$RUNNER_TEMP/Build/Build/Products/Release/Threshold.app"
+          test -x "$app/Contents/MacOS/Threshold"
+          diff -qr Sources/Library "$app/Contents/Resources/Library"
+          codesign --verify --deep --strict "$app"
+      - name: Run the app-hosted tests
+        run: |
+          cd "$RUNNER_TEMP/Review/Threshold"
+          xcodebuild -project Threshold.xcodeproj -scheme Threshold -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' -jobs 3 -disableAutomaticPackageResolution \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 600 \
+            -derivedDataPath "$RUNNER_TEMP/Build" -resultBundlePath "$RUNNER_TEMP/Results.xcresult" test

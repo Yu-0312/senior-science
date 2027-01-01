@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20270101-0433";
+const BUILD = "20270101-1132";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -178,7 +178,7 @@ const EXPERIMENT_ASSETS = EXPERIMENTS.map(path => path + "?v=" + BUILD);
  */
 const SUBAPP_PAGES = ["missions.html", "duo/", "duo/embed.html", "lab.html", "experiments.html"];
 const SUBAPP_VERSIONED = [
-  "css/volume.css", "js/catalog-filter.js", "js/sheet.js", "js/missions/work-log.js",
+  "css/volume.css", "css/catalog.css", "js/catalog-filter.js", "js/sheet.js", "js/missions/work-log.js",
   "js/missions/inspector.js", "js/missions/part-notes.js", "js/missions/bench-pins.js",
   "js/missions/mech-solids.js", "js/missions/wave-solids.js", "js/missions/em-solids.js",
   "js/missions/spatial.js", "js/missions/volume.js", "js/missions/hardware.js", "js/missions/focus-solids.js",
@@ -187,6 +187,7 @@ const SUBAPP_VERSIONED = [
   "css/inquiry.css", "js/missions/inquiry.js", "js/missions/inquiry-index.js", "js/missions/inquiry-view.js", "js/missions/inquiry-journal.js",
   "js/missions/pair-mech.js", "js/missions/pair-wave.js", "js/missions/pair-em.js",
   "js/missions/anchor-mech.js", "js/missions/anchor-wave.js", "js/missions/anchor-em.js",
+  "js/missions/projection-mech.js", "js/missions/projection-wave.js", "js/missions/projection-em.js",
   "js/missions/consequence.js", "js/missions/consequence-mech.js", "js/missions/consequence-wave.js", "js/missions/consequence-em.js",
   "js/missions/inquiry-paths.js", "js/missions/inquiry-ideas.js",
   "js/missions/inquiry-mech-kit.js", "js/missions/inquiry-mech-1.js", "js/missions/inquiry-mech-2.js", "js/missions/inquiry-mech-3.js",
@@ -232,7 +233,7 @@ const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(BENCH_IDS.map(id => (PAGE_LANG === "ja" ? "../" : "") + "icons/benches/" + id + ".webp?v=" + BUILD))
   .concat(Array.from({length: Math.ceil(BENCH_IDS.length / 20)}, (_, i) =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/inquiry/set-" + i + ".webp?v=" + BUILD))
-  .concat(Array.from({length: Math.ceil(196 / 20)}, (_, i) =>
+  .concat(Array.from({length: Math.ceil(226 / 20)}, (_, i) =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/applications/set-" + i + ".webp?v=" + BUILD))
   .concat(BENCH_IDS.filter(id => !FIELD_PLANES.includes(id)).map(id =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/field/" + id + ".webp?v=" + BUILD))

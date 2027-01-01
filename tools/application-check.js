@@ -23,6 +23,11 @@ const getPage=(file,hash)=>new URL(file+"#"+hash,base).href;
       return Array.from(PhysicsApplicationIndex,([id,names])=>{
         const m=K.cases.get(id),s=C.demo(m,0),key=K.storeKey(m,false);
         const legacy={v:s.v,cursor:s.cursor,rows:s.rows,pick:s.pick,done:true};
+        if(m.scenarios){
+          const spec=m.scenarios[s.v];
+          legacy.settings=spec.axes.reduce((list,a)=>list.flatMap(q=>a.steps.map((_,k)=>q.concat(k))),[[]])
+            .find(q=>K.testPlan(spec,q).ok);
+        }
         K.inquiry.write(m,legacy,id,"after","Student only "+id);
         if(!K.restore(m,legacy).done)throw Error(id+" legacy");
         const snapshot=JSON.stringify(legacy);
@@ -30,7 +35,7 @@ const getPage=(file,hash)=>new URL(file+"#"+hash,base).href;
         return {id,names,key,snapshot,kind:m.kind};
       });
     });
-    assert.equal(items.length,196);
+    assert.equal(items.length,226);
     const cases=all?items:items.filter((s,i)=>s.id==="photoelectric"||s.id==="freefall"||
       items.findIndex(r=>r.kind===s.kind)===i||i===items.length-1);
     const expected=items.reduce((o,s)=>(o[s.key]=s.snapshot,o),{});
@@ -40,7 +45,8 @@ const getPage=(file,hash)=>new URL(file+"#"+hash,base).href;
       assert(x[0]<=x[1]+1,label+" overflow "+x);
     };
     let visits=0,legacy=0;
-    for(const {id,names,key,snapshot} of cases){
+    const migrated=new Set();
+    for(const {id,names,key,snapshot,kind} of cases){
       const pageUrl=getPage("index.html",id+"?teach=1");
       await p.goto(pageUrl,{waitUntil:"domcontentloaded"});
       await p.locator('#sim-root[data-sim-id="'+id+'"] .lesson-investigate').first().waitFor();
@@ -103,7 +109,8 @@ const getPage=(file,hash)=>new URL(file+"#"+hash,base).href;
       const [lesson,settings]=new URL(p.url()).hash.slice(1).split("?");
       assert.equal(lesson,id,id+" lost lesson");
       assert.equal(new URLSearchParams(settings).get("teach"),"1",id+" lost role");
-      if(!all||legacy<3){
+      if(!all||legacy<3||!migrated.has(kind)){
+        migrated.add(kind);
         await p.goto(getPage("index.html","home"),{waitUntil:"domcontentloaded"});
         await p.waitForFunction(()=>!document.body.classList.contains("stage-only"));
         await p.goto(getPage("index.html",id+"?step=try"),{waitUntil:"domcontentloaded"});
