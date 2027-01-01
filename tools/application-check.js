@@ -30,7 +30,7 @@ const getPage=(file,hash)=>new URL(file+"#"+hash,base).href;
         return {id,names,key,snapshot,kind:m.kind};
       });
     });
-    assert.equal(items.length,63);
+    assert.equal(items.length,129);
     const cases=all?items:items.filter((s,i)=>s.id==="photoelectric"||s.id==="freefall"||
       items.findIndex(r=>r.kind===s.kind)===i||i===items.length-1);
     const expected=items.reduce((o,s)=>(o[s.key]=s.snapshot,o),{});

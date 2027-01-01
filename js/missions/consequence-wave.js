@@ -678,7 +678,7 @@
     return {
       ask:"峰值 "+f+" Hz、倍率 "+gain+"，臺面振幅 "+base+" mm。屋頂有 8 kg 均勻櫃，高 120、寬 20 cm，底不滑。移左右連動的地錨與中央扣環，防向右翻倒。右纜鬆弛，左纜張力至多 28 N，長度至多比最短可行值多 1 cm。",
       hint:"屋頂最大加速度是 (2πf)² 乘屋頂振幅。以右腳為軸，重力與纜線抵抗翻倒。纜線的力臂是扣高乘（錨到中央的距離加半櫃寬）再除以纜長。取 g＝9.8 m/s²。",
-      axes:[axis("地錨到中央",15,2,i=>u(span(i),"cm")),axis("扣環高度",20,5,j=>u(height(j),"cm"))],
+      axes:[axis("地錨到中央",15,0,i=>u(span(i),"cm")),axis("扣環高度",20,5,j=>u(height(j),"cm"))],
       example:best,
       grips:()=>[rail(0,points(15,i=>[X(i),199]),gold),rail(1,points(20,j=>[237,Y(j)]),mint)],
       draw([i,j],t){
@@ -1252,7 +1252,7 @@
     return {
       ask:"以剛找到的 "+theta+"° 從空氣照入水中，水折射率 4/3。把長 1.7 cm 的小鏡移到深 "+depth+" cm 的光路上，轉右盤調傾角。讓反射光從入水點右 "+target+" ± 2 cm 處穿出水面。",
       hint:"先用折射定律求水中與鉛直的夾角 r，再由深度找光線。鏡面右端抬高 α，回程對鉛直的有號角就成了 r−2α。太斜還會全反射。",
-      axes:[axis("小鏡中心位置",26,0,i=>u(mirror(i),"cm")),axis("鏡面向右抬高",21,5,j=>tilt(j)+"°")],
+      axes:[axis("小鏡中心位置",26,0,i=>u(mirror(i),"cm")),axis("鏡面向右抬高",21,9,j=>tilt(j)+"°")],
       example,
       grips:()=>[rail(0,points(26,i=>[X(mirror(i)),Y]),mint),rail(1,points(21,end),gold)],
       draw(a,t){

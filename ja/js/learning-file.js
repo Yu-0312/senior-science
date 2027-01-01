@@ -23,7 +23,10 @@
     const applied=items.filter(d=>d.type==="meter"&&!d.free&&K.applicationKind(K.cases.get(d.id)));
     if(applied.length){
       await load(lab("consequence"));
-      await scripts(applied.map(d=>"consequence-"+K.measure.source(d.id).team));
+      await scripts(applied.map(({id})=>{
+        const family=["T","P"].includes(K.cases.get(id).kind)?"pair":"consequence";
+        return family+"-"+K.measure.source(id).team;
+      }));
     }
     const units=new Map(K.catalog.map(([id,,,unit])=>[id,unit]));
     const fields=[],teams=[],kits=[],pages=[];

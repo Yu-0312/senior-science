@@ -604,6 +604,70 @@ function proposal(B,plan) {
     }
     throw Error("No accepted answer for shown readings");
   }
+  // Revisit the same meter as a teacher and as a pupil. The sample is
+  // genuine and has passed the first rubric. Solve the new problem using
+  // only the visible controls. No answer goes into the initial record.
+  async function application(id) {
+    const K=window.ProbeLab,B=K.inquiry,C=K.consequence,m=K.cases.get(id);
+    const key=K.storeKey(m,false),record=()=>get(key);
+    const [title,...names]=window.PhysicsApplicationIndex.get(id);
+    stage("Take measurements for the new instrument");
+    await route(id+"/challenge",()=>act("measure") && q(".application-goal"));
+    const s=record(),sample=C.demo(m,s.round,s.v);
+    insist(!s.rows.length && !s.done && act("verify").disabled,"Use a fresh meter record");
+    // Read the selected peak last. Pair selections follow the recorded order.
+    const keys=m.kind==="E"?[sample.cursor-1,sample.cursor+1,sample.cursor]:sample.rows;
+    for(const k of keys){
+      const r=K.read(m,s.v,k);
+      click(act("axis-x-"+r.i));
+      if(K.two(m))click(act("axis-z-"+r.j));
+      click(act("measure"));
+      insist(act("measure").disabled,"Repeated measurement accepted");
+    }
+    if(m.kind==="B")click(act("axis-candidate-"+s.v));
+    click(act("verify"));
+    insist(record().certified && !record().done && K.grade(m,record())==="apply","Meter bypassed the application");
+    const original=localStorage.getItem(key);
+    const faces=new Set();
+    for(let r=0;r<3;r++){
+      stage("Classroom instrument "+(r+1));
+      const link="#"+id+"/teach/apply/"+(r+1);
+      await route(link.slice(1),()=>q('.application-nodes [aria-current="step"]')?.hash===link && act("inquiry-check"));
+      insist(txt(q("h1"))===title && txt(q('.application-nodes [aria-current="step"]')).includes(names[r]),"Classroom scene");
+      clean(q("#inquiry-task"),"application brief");
+      const svg=q(".inquiry-frame>svg");
+      insist(shown(svg)&&size(svg)[0]>=160 && all(".inquiry-sources li").length>=2,"Missing example readings");
+      faces.add(txt(q("#inquiry-task"))+" "+txt(q("#inquiry-current"))+" "+txt(q("#inquiry-ink")));
+      click(act("inquiry-check"));
+      insist(shown(q(".inquiry-result.warning")),"Unchanged apparatus passed");
+      insist(localStorage.getItem(key)===original,"Projection wrote a pupil record");
+    }
+    insist(faces.size===3,"Repeated example");
+    row.stations=faces.size;
+    stage("Resume the pupil's application");
+    await route(id+"/challenge",()=>act("inquiry-check") && !q(".application-nodes"));
+    const plan=C.open(m,record()).plan,answer=proposal(B,plan),start=B.start(plan);
+    insist(same(record().answer,start) && !record().tried,"Retained teacher drawing");
+    click(act("inquiry-check"));
+    insist(!record().done && same(record().tried,start) && shown(q(".inquiry-result.warning")),"First attempt accepted");
+    if (!q(".inquiry-fine").open) click(act("inquiry-fine"));
+    answer.forEach((v,i)=>{
+      if(v===start[i])return;
+      const control=act("inquiry-axis-"+i);
+      input(control,v);
+      insist(control.getAttribute("aria-valuetext")===String(plan.axes[i].label(v)),"Axis label disagrees with selection");
+    });
+    insist(!record().done && same(record().answer,answer),"Answer lost or marked complete too early");
+    click(act("inquiry-back"));
+    insist(shown(q(".meter-face")),"Cannot review original meter");
+    click(act("inquiry-open"));
+    click(act("inquiry-check"));
+    const proof=K.restore(m,record());
+    insist(proof.done && proof.certified && same(proof.earlier,start) && K.grade(m,proof)==="won","Result lost on restore");
+    clean(q(".inquiry-result"),"application explanation");
+    fit();
+    row.solved=true;
+  }
   async function inquiry(id, options) {
     const kit=window.ProbeLab, B=kit.inquiry, m=kit.cases.get(id);
     const store=B.key(m), record=()=>get(store);
@@ -940,9 +1004,9 @@ function proposal(B,plan) {
   }
 const entries = {
     student:"index.html", teacher:"index.html", model:"index.html",
-    studio:"missions.html", inquiry:"missions.html", duo:"duo/index.html"
+    studio:"missions.html", inquiry:"missions.html", application:"missions.html", duo:"duo/index.html"
   };
-  const known = () => ({student,teacher,model,studio,inquiry,duo});
+  const known = () => ({student,teacher,model,studio,inquiry,application,duo});
   const shortError = (e) => ({id:row?.id||"", at:step, hash:location.hash.slice(0,120),
     message:String(e?.message||e).slice(0,250),
     source:String(e?.stack||"").split("\n").slice(0,4).map(line=>line.split("/").at(-1)).join(" | ").slice(0,240)});
@@ -961,8 +1025,14 @@ const entries = {
       insist(location.protocol==="file:", "Use loadFileURL for this offline test");
       insist(command==="catalog" || Object.hasOwn(entries,command),"Unknown command");
       if (command !== "catalog") insist(entries[command]===here(),"Load "+entries[command]+" before "+command);
-      const ids = await wait(()=>series().length && series(),"curriculum");
+      let ids = await wait(()=>series().length && series(),"curriculum");
       insist(ids.length===226 && new Set(ids).size===226 && ids.every(id=>/^[a-z0-9-]+$/.test(id)),"Expected 226 unique experiments");
+      if(command==="application"){
+        const names=window.PhysicsApplicationIndex;
+        const K=window.ProbeLab;
+        ids=ids.filter(id=>K.consequence.has(K.cases.get(id)));
+        insist(same(ids,[...names.keys()]) && ids.length===K.consequence.jobs.size,"Incomplete application directory");
+      }
       result.total = ids.length;
       result.build = window.PhysicsLabSite?.build || "";
       if (command==="catalog") {

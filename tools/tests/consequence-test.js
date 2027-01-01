@@ -3,11 +3,11 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const folder=path.resolve(process.argv[2]||process.env.PL_ROOT||path.join(__dirname,"../.."),"js/missions");
 const w={};
 for(const f of ["engine","catalog","mech","wave","em","scene","inquiry","consequence",
-  "consequence-mech","consequence-wave","consequence-em","inquiry-index"]){
+  "consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","inquiry-index"]){
   new Function("window",fs.readFileSync(path.join(folder,f+".js"),"utf8"))(w);
 }
 const K=w.ProbeLab,B=K.inquiry,C=K.consequence;
-assert.equal(C.jobs.size,63);
+assert.equal(C.jobs.size,129);
 assert.equal(w.PhysicsApplicationIndex.size,C.jobs.size);
 assert.deepEqual([...w.PhysicsApplicationIndex.keys()],K.catalog.map(row=>row[0]).filter(id=>C.has(K.cases.get(id))));
 let rounds=0,contacts=0,blinds=0;
@@ -47,6 +47,12 @@ for(const [id,m] of K.cases) {
     if(m.kind==="B"){
       assert.equal(c.sample,m.zs[v].n);assert.equal(c.anchor,null);
       bad.push({pick:[(s.v+1)%K.variants(m)]});blinds++;
+    }else if(m.kind==="P"||m.kind==="T"){
+      assert.equal(c.anchor,null);assert.equal(c.sample,null);
+      assert.deepEqual(p.keys,s.pick.slice().sort((a,b)=>a-b));
+      const back=K.restore(m,{...s,pick:s.pick.slice().reverse(),rows:s.rows.slice().reverse()});
+      assert(back.done,id+" reverse measurement order");
+      bad.push({pick:[s.pick[0]]},{pick:[s.pick[0],s.pick[0]]});
     }else{
       assert.equal(c.anchor.k,s.cursor);assert.equal(c.sample,null);
       bad.push({cursor:0});

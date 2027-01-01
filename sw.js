@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20270101-0316";
+const BUILD = "20270101-0357";
 const PAGE_LANG = "zh-Hant";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -185,6 +185,7 @@ const SUBAPP_VERSIONED = [
   "js/missions/studio.js", "js/missions/mech-studio.js", "js/missions/wave-studio.js", "js/missions/em-studio.js", "js/missions/studio-view.js",
   "css/measure.css", "js/missions/measure.js", "js/missions/measure-questions.js", "js/missions/measure-space.js",
   "css/inquiry.css", "js/missions/inquiry.js", "js/missions/inquiry-index.js", "js/missions/inquiry-view.js", "js/missions/inquiry-journal.js",
+  "js/missions/pair-mech.js", "js/missions/pair-wave.js", "js/missions/pair-em.js",
   "js/missions/consequence.js", "js/missions/consequence-mech.js", "js/missions/consequence-wave.js", "js/missions/consequence-em.js",
   "js/missions/inquiry-paths.js", "js/missions/inquiry-ideas.js",
   "js/missions/inquiry-mech-kit.js", "js/missions/inquiry-mech-1.js", "js/missions/inquiry-mech-2.js", "js/missions/inquiry-mech-3.js",
@@ -230,7 +231,7 @@ const OFFLINE_ASSETS = ASSETS.concat(EXPERIMENT_ASSETS)
   .concat(BENCH_IDS.map(id => (PAGE_LANG === "ja" ? "../" : "") + "icons/benches/" + id + ".webp?v=" + BUILD))
   .concat(Array.from({length: Math.ceil(BENCH_IDS.length / 20)}, (_, i) =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/inquiry/set-" + i + ".webp?v=" + BUILD))
-  .concat(Array.from({length: Math.ceil(63 / 20)}, (_, i) =>
+  .concat(Array.from({length: Math.ceil(129 / 20)}, (_, i) =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/applications/set-" + i + ".webp?v=" + BUILD))
   .concat(BENCH_IDS.filter(id => !FIELD_PLANES.includes(id)).map(id =>
     (PAGE_LANG === "ja" ? "../" : "") + "icons/field/" + id + ".webp?v=" + BUILD))

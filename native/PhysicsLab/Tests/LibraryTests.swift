@@ -10,6 +10,7 @@ final class LibraryTests: XCTestCase {
     @MainActor func testModels() async throws { try await check("model", page: "index.html") }
     @MainActor func testChallenges() async throws { try await check("duo", page: "duo/index.html") }
     @MainActor func testStudio() async throws { try await check("studio", page: "missions.html") }
+    @MainActor func testApplications() async throws { try await check("application", page: "missions.html") }
     @MainActor func testInquiry() async throws { try await check("inquiry", page: "missions.html") }
 
     @MainActor func testColdTeacherNavigation() async throws {
@@ -44,7 +45,7 @@ final class LibraryTests: XCTestCase {
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "site-probe", withExtension: "js"))
         let script = try String(contentsOf: file, encoding: .utf8)
         #if PHYSICS_LAB_WHOLE_LIBRARY
-        let total = 226
+        let total = mode == "application" ? 129 : 226
         #else
         let total = 2
         #endif

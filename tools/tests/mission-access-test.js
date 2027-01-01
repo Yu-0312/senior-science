@@ -41,7 +41,7 @@ function run(file){
   vm.runInContext(fs.readFileSync(path.join(ROOT,"js/missions",file+".js"),"utf8"),ctx,{filename:file});
 }
 ["engine","catalog","mech","wave","em","plot","measure","measure-questions","scene","inquiry","inquiry-index",
-  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em"].forEach(run);
+  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em"].forEach(run);
 const L=window.ProbeLab;
 L.art={scenes:new Set(L.cases.keys()),stop(){},show(){},paint(){}};
 run("ui");
@@ -80,12 +80,27 @@ assert.equal(active(),"pick-0");
 tap("pick-0","pick-10","axis-x-8");
 assert($(".covered"));assert.equal($(".digit").textContent,"—");
 tap("verify");
+function finishApplication(id){
+  const meter=store(id);
+  assert(meter.certified&&!meter.done);
+  const plan=L.consequence.open(L.cases.get(id),meter).plan;
+  tap("inquiry-check");
+  assert(!store(id).done&&store(id).tried);
+  plan.example.forEach((value,i)=>{
+    const at=store(id).answer[i];
+    for(let j=0;j<Math.abs(at-value);j++)tap("inquiry-axis-"+i+(value>at?"-more":"-less"));
+  });
+  tap("inquiry-check");
+  assert(store(id).done&&store(id).earlier);
+}
+finishApplication("projectile");
+tap("inquiry-back");
 const proof=store("projectile");
 assert(proof.done);assert.deepEqual(proof.pick,[0,10]);
 for(let i=0;i<2;i++){
   assert(!$(".covered"));
   assert.equal($(".digit").textContent,L.read(L.cases.get("projectile"),0,0).values[0]);
-  assert.equal($(".side .headline").textContent,L.cases.get("projectile").why);
+  assert.equal($(".application-why").children.at(-1).textContent,L.cases.get("projectile").why);
   assert.equal($(".proof").children.length,2);
   reload();assert.deepEqual(store("projectile"),proof,"review changed saved proof");
 }
@@ -124,17 +139,7 @@ assert(wrong.textContent.includes(L.cases.get("freefall").zs[0].text));
 assert(!wrong.textContent.includes(L.cases.get("freefall").zs[1].text));
 press("axis-candidate-0","ArrowRight");
 assert(!$(".side .warning"));tap("verify");
-const meter=store("freefall");
-assert(meter.certified&&!meter.done);
-const plan=L.consequence.open(L.cases.get("freefall"),meter).plan;
-tap("inquiry-check");
-assert(!store("freefall").done&&store("freefall").tried);
-plan.example.forEach((value,i)=>{
-  const at=store("freefall").answer[i];
-  for(let j=0;j<Math.abs(at-value);j++)tap("inquiry-axis-"+i+(value>at?"-more":"-less"));
-});
-tap("inquiry-check");
-assert(store("freefall").done&&store("freefall").earlier);
+finishApplication("freefall");
 assert.equal($(".field-onward").href,"#freefall/transfer");
 
 open("uniform-accel");

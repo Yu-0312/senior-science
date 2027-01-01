@@ -21,19 +21,23 @@
   function open(m,s){
     if(!has(m)||!valid(s.round)||kit.calibration(m,s)!=="won")return null;
     const blind=m.kind==="B",job=jobs.get(m.id);
-    const keys=blind?s.rows.slice():[s.cursor-1,s.cursor,s.cursor+1];
+    const pair=m.kind==="T"||m.kind==="P",dual=kit.two(m);
+    const keys=blind?s.rows.slice():pair?s.pick.slice().sort((a,b)=>a-b):
+      dual?[s.rows.find(k=>k!==s.cursor),s.cursor]:[s.cursor-1,s.cursor,s.cursor+1];
     const c=B.context(m,s.v,keys);
     if(!c)return null;
     c.round=s.round;
     c.sample=blind?m.zs[s.pick[0]].n:null;
-    c.anchor=blind?null:c.rows[1];
+    c.anchor=blind||pair?null:c.rows[1];
     const plan=job.make(c);
     if(!plan||!plan.ask||!plan.hint||!plan.axes?.length||plan.axes.length>6||
       !["draw","grips","live","judge"].every(k=>typeof plan[k]==="function"))
       throw Error("invalid application "+m.id);
     plan.keys=keys;
     const finding=blind?m.z+" · "+m.zs[s.pick[0]].text:
-      m.x+" "+m.xs[s.cursor].text+"  →  "+m.y[0]+" "+c.anchor.values[0];
+      pair?m.x+" "+keys.map(k=>m.xs[k].text).join(" / ")+"  →  "+m.y[0]+" "+c.rows.map(row=>row.values[0]).join(" / "):
+      (dual?m.x+" "+m.xs[c.anchor.i].text+" · "+m.z+" "+m.zs[c.anchor.j].text:m.x+" "+m.xs[s.cursor].text)+
+      "  →  "+m.y.map((name,i)=>name+" "+c.anchor.values[i]).join(" · ");
     const lead="測定結果"+" · "+finding;
     return {title:job.title,lead,plan,c};
   }
@@ -66,7 +70,17 @@
     if(!has(m)||!valid(round))return null;
     const v=sample??round%kit.variants(m);
     const s=begin(m,kit.fresh(m,v),round);
-    if(m.kind==="E"){
+    if(m.kind==="P"||m.kind==="T"){
+      for(let i=0;i<m.xs.length;i++)for(let j=i+1;j<m.xs.length;j++){
+        s.cursor=j;s.pick=[i,j];s.rows=s.pick.slice();
+        if(certify(m,s))return s;
+      }
+    }else if(kit.two(m)){
+      for(let k=0;k<kit.count(m);k++){
+        s.cursor=k;s.rows=[k?0:1,k];
+        if(certify(m,s))return s;
+      }
+    }else if(m.kind==="E"){
       for(let k=1;k+1<m.xs.length;k++){
         s.cursor=k;s.rows=[k-1,k,k+1];
         if(certify(m,s))return s;

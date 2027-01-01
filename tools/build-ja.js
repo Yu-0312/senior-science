@@ -255,7 +255,7 @@ const JS = listFiles(path.join(ROOT, "js"), /\.js$/).map(rel).filter(f => !f.sta
 const COPY = listFiles(path.join(ROOT, "css"), /\.css$/).map(rel).concat(["duo/duo.css"])
   // Both galleries and the interactive cover use the same unlabelled views.
   .concat(listFiles(path.join(ROOT, "icons"), /\.(png|svg|ico|webp)$/).map(rel)
-    .filter(f => f !== "icons/photoelectric-09.webp" && !/^icons\/(?:benches|field)\//.test(f)));
+    .filter(f => f !== "icons/photoelectric-09.webp" && !/^icons\/(?:benches|field|inquiry|applications)\//.test(f)));
 
 const outputs = [];
 HTML.forEach(f => outputs.push([f, localizeHtml(translateHtml(fs.readFileSync(path.join(ROOT, f), "utf8"), f))]));
