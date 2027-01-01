@@ -509,6 +509,67 @@ function keyOn(element, key, shiftKey=false) {
     }
     row.drags=(row.drags||0)+1;
   }
+  // Use the measurements just earned through the student UI as the oracle.
+  // Only the two cue buttons change the route. Projection is local to the
+  // current node, leaving room for the original timeline checks in a 12-lab class.
+  async function studioPair(spec, saved, markers, previous) {
+    const S=window.ProbeLab.studio, data=spec.evidence, timeline=S.timeline(spec);
+    stage("Predict from the first observation");
+    insist(textOK(data?.ask) && txt(q(".observation>p"))===data.ask,"Missing prediction question");
+    const pair=[data.first,data.second].map(token=>{
+      const {chapter,index,changed}=timeline.seek(token);
+      const entry=saved.steps[index];
+      insist(chapter && !changed && entry && !entry.earlier && timeline.token(index)===token,"Invalid observation "+token);
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      const view=S.frame(spec,entry.state,svg);
+      insist(!view.archive && textOK(view.reading) && svg.childElementCount,"No current observation "+token);
+      return {index,reading:view.reading,drawing:svg.innerHTML};
+    });
+    const [a,b]=pair;
+    insist(a.index<b.index && a.reading!==b.reading,"Expected two distinct observations in order");
+    // Keep the original spacing, including an empty route before the first move.
+    const selected=v=>markers[v.index]?.getAttribute("aria-pressed")==="true" && q("#studio-reading")?.textContent===v.reading;
+    click(act("predict-node"));
+    await wait(()=>shown(q(".observation-baseline")) && selected(a),"first measurement");
+    insist(shown(q(".observation>p")) && q(".observation-reading")?.textContent===a.reading,"Wrong prediction evidence");
+    insist(q(".maker .brief")?.hidden && !q(".maker.solved,.observation .paired,.paired[open],.pair-expand,.pair-open,.pair-projector"),
+      "Prediction exposed the goal or comparison");
+    insist(q("#live")?.textContent===a.reading+" · "+data.ask,"Unexpected prediction announcement");
+    stage("Compare both measured frames");
+    click(act("compare-nodes"));
+    await wait(()=>selected(b) && shown(act("enlarge-0")) && q(".observation .paired[open]"),"paired measurements");
+    const cells=all(".observation .pair-grid>div");
+    insist(cells.length===2 && pair.every((v,i)=>shown(cells[i]) && q(".pair-reading",cells[i])?.textContent===v.reading &&
+      q("svg",cells[i])?.innerHTML===v.drawing),"Wrong comparison image or value");
+    stage("Enlarge, switch and close the comparison");
+    const address=location.href, opener=click(act("enlarge-0"));
+    const panel=await wait(()=>q(".pair-projector[open]"),"enlarged observations");
+    const cards=all(".projection-grid>section",panel);
+    insist(cards.length===2 && txt(q(".projection-body>p",panel))===data.ask,"Wrong enlarged comparison");
+    function inspect(i) {
+      const card=cards[i], image=q("svg",card);
+      insist(shown(image) && !shown(cards[1-i]) && act("project-"+i,panel)?.getAttribute("aria-pressed")==="true",
+        "Wrong projected frame "+i);
+      insist(image.innerHTML===pair[i].drawing && q(".projection-reading",card)?.textContent===pair[i].reading &&
+        txt(q("h3",card))===String(i+1)+txt(q("strong",cells[i])),"Changed observation on enlargement");
+      const r=image.getBoundingClientRect();
+      insist(r.width>size(q("svg",cells[i]))[0] && Math.abs(r.width-2*r.height)<2 && card.scrollWidth<=card.clientWidth+1,
+        "Clipped or undersized enlarged observation");
+      return r;
+    }
+    const first=inspect(0);
+    click(act("project-1",panel));
+    const second=inspect(1);
+    insist(["x","y","width","height"].every(k=>Math.abs(first[k]-second[k])<1),"A/B projection moved");
+    keyOn(act("project-1",panel),"ArrowLeft");
+    inspect(0);
+    click(act("close-projection",panel));
+    await wait(()=>!q(".pair-projector") && document.activeElement===opener,"projection close and focus return");
+    insist(location.href===address && selected(b) && q(".observation .paired[open]"),"Projection changed the teacher node");
+    insist(S.raw(spec.id)===previous && same(S.load(spec).proof,saved.proof),"Observation altered the student's proof");
+    row.pair=[a.index,b.index];
+    row.projection=[Math.round(first.width),Math.round(first.height)];
+  }
   async function studio(id, options) {
     const S=window.ProbeLab.studio, spec=S.labs.get(id);
     stage("Open makerspace");
@@ -521,6 +582,7 @@ function keyOn(element, key, shiftKey=false) {
     row.size=size(board);row.phases=spec.stages.length;
     const load=()=>S.load(spec);
     insist(load().steps.length===1 && !load().proof && !q(".maker.solved"), "Use an empty studio record");
+    insist(!q(".observation,.observation-invite,.pair-projector,.pair-expand"),"Early demonstration in student mode");
     const hint=act("hint");
     click(hint);insist(hint.getAttribute("aria-pressed")==="true","Hint did not open");clean(q("#studio-reason"),"hint");
     click(hint);
@@ -561,7 +623,7 @@ function keyOn(element, key, shiftKey=false) {
         await frames();
       }
     }
-    const proof=load().proof;
+    const saved=load(),proof=saved.proof;
     row.actions=example.length;
     insist(phase+1===row.phases && proof?.length===example.length && q(".maker.solved") && svg.childElementCount,"No verified hands-on result");
     insist(q(".field-onward")?.hash==="#"+id+"/transfer","Missing next scenario");
@@ -573,6 +635,8 @@ function keyOn(element, key, shiftKey=false) {
       const markers=all(".maker [data-node]");
       row.demoNodes=markers.length;
       insist(markers.length===example.length+1 && all(".maker .phase-jump").length===row.phases,"Incomplete demo timeline");
+      await studioPair(spec,saved,markers,previous);
+      stage("Open studio teacher timeline");
       click(act("choose-node"));
       const dialog=q(".demo-map[open]");
       insist(all(".cue-steps button",dialog).length===markers.length,"Incomplete demo map");

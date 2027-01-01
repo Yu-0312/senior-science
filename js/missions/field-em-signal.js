@@ -149,10 +149,25 @@
           C(X,110,6,gold);
         }else C(X,110,5,steel);
         for(const [j,i] of [lo,hi].entries()){
-          const y=142+j*33,c=j?gold:mint;
-          L(288,y-16,457,y-16,steel,1);
+          const y=142+j*33,c=j?gold:mint,measured=tested&&(!j||t>=1);
+          // Keep the moving pointer clear. Each trace shares the same
+          // signed scale, with an open stamp only at a measured null.
+          const h=y-16;
+          L(X-75,h,X+75,h,steel,2.5);
+          L(X,h-5,X,h+5,ink,1.7);
           W(324,y,i+" A",dim,17);
-          W(412,y,tested&&(!j||t>=1)?read(delta(s,i))+" V":"—",c,17);
+          if(!measured){W(412,y,"—",c,17);continue;}
+          const d=delta(s,i),x=X+(zero(d)?0:23*d);
+          if(!zero(d)){
+            L(X,h,x,h,c,2.8);
+            // Even a 25 mV offset can be smaller than one display pixel.
+            // Light the corresponding end without stretching the scale.
+            const edge=X+Math.sign(d)*75;
+            L(edge,h-3,edge,h+3,c,3);
+          }
+          if(j)P([[x,h-5],[x+5,h],[x,h+5],[x-5,h]],c,2,zero(d)?bg:c,true);
+          else C(x,h,4,zero(d)?bg:c,c,2);
+          W(412,y,read(d)+" V",c,17);
         }
       }
     };

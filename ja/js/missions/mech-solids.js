@@ -2198,6 +2198,18 @@
       box([150,y+32,1],38,3,34,"hot");
       rod([196,72,8],[196,100,8],1.5,"chrome");box([214,zero,8],42,5,7,"violet");
       k.slide("物差しのゼロ点",[196,zero,8],"tare",[[196,72,8,177,84],[196,100,8,177,112]]);
+      // Fixed pins reproduce the observed extensions. All reference
+      // teeth are rigidly coupled to the moving zero, 28 units per 100 g.
+      const span=stored&2?56:stored&1?28:0;
+      rod([103,zero-4,12],[103,zero+span+4,12],2,"slate");
+      for(let j=0;j<=2;j++)if(!j||stored&1<<(j-1)){
+        const pin=86+28*j,tooth=zero+28*j;
+        rod([87,pin,-22],[87,pin,12],1.9,"steel");
+        rod([87,pin,12],[114,pin,12],1.8,"blue");
+        rod([103,tooth,14],[114,tooth,14],2.5,"violet");
+        rod([114,pin,15],[114,tooth,15],1.5,"brass");
+        k.ball([114,pin,16],3.6,tooth===pin?"glow":"blue");
+      }
     }
     for(let i=0;i<=16;i++){
       box([220,zero+i*7,-3],i%4?8:12,1.4,1.5,"dark");
@@ -2499,39 +2511,75 @@
       box(handle,19,19,29,"brass",angle);
       disc(k,handle[0],handle[1],19,5,9,"chrome");
       for(const z of [-15,15])rod([153,215,z],[376,215,z],3,"chrome");
-      const [a,b,lift]=k.prior[0],cap=lift*(b-a)/(2*a),radius=cap*2.2/turn;
+      const [a,b,lift]=k.prior[0],bench=(b-a)/a,cap=lift*bench/2,radius=cap*2.2/turn;
+      const len=10*p,off=10*q,rope=hypot(len*cos(angle)-off,65-len*sin(angle));
+      const arm=len*(65*cos(angle)-off*sin(angle))/rope,curF=4800*cos(angle)/arm;
+      const limit=1.5*(240/bench),hiF=max(peak||0,curF),locked=flag===2||curF>limit+1e-7,full=flag===3;
+      const phase=turn*take/cap;
       box([X,209,0],39,18,52,"slate");
       disc(k,X,207,0,radius,49,"steel");
-      disc(k,X,207,29,11,13,flag===1?"mint":flag>1?"red":"blue");
-      k.coil([X,207,-16],[X,207,16],radius,6,1.6,"copper");
-      rod([handle[0],handle[1],24],[X,210,24],1.8,"hot");
+      disc(k,X,207,29,11,13,full?"red":"blue");
+      // A complete revolution takes up cap cm of line. Draw exactly
+      // the arc wound, with the same phase as the right-hand drive.
+      k.hoop([X,207,-16],radius+1,1.3,"brass");
+      k.hoop([X,207,16],radius+1,1.25,"dark");
+      if(phase>.002)k.path(seq(max(2,Math.ceil(phase*6)),u=>[
+        X+(radius+1)*sin(u*phase),207-(radius+1)*cos(u*phase),16
+      ]),1.9,full?"red":"copper");
+      const dx=X-handle[0],dy=210-handle[1],rp=hypot(dx,dy);
+      const ux=dx/rp,uy=dy/rp;
+      rod([handle[0],handle[1],24],[X,210,24],1.8,locked?"red":"hot");
+      if(rp>56)k.arrow([handle[0]+15*ux,handle[1]+15*uy,26],
+        [handle[0]+37*ux,handle[1]+37*uy,26],1.8,locked?"red":"sun");
       // The right-hand drive turns the carriage drum via a sliding shaft.
-      const phase=turn*take/cap;
       rod([X,207,32],[X+10*sin(phase),207-10*cos(phase),32],1.6,"brass");
       rod([153,209,0],[426,209,0],4,"slate");
       box([426,158,0],61,112,38,"slate");
+      box([426,85,0],34,41,16,"slate");
+      box([426,48,10],82,42,12,"dark");
+      // Both brass stops line up. The top rail compares the tension
+      // with the limit, the lower one compares take-up with capacity.
+      const rail=(y,value,bound,high,color)=>{
+        const w=v=>clip(v/bound,0,1.22)*45;
+        const length=w(value);
+        box([432.5,y,16.5],55,8,2,"slate");
+        if(length>.1)box([405+length/2,y,18.5],length,6,3,color);
+        if(high>value+.5)box([405+w(high),y,21],1.7,10,2,"chalk");
+        box([450,y,20],2,12,3,"brass");
+      };
+      k.arrow([395,45,19],[395,33,19],1.5,locked?"red":"sun");
+      rail(39,curF,limit,hiF,locked?"red":"sun");
+      k.hoop([395,57,19],4.4,1.4,full?"red":"mint");
+      rail(57,take,cap,take,full?"red":"mint");
       box([426,195,23],52,30,10,"steel");
       disc(k,426,195,32,10,12,flag?"slate":"mint");
       disc(k,426,120,19,42,11,"dark");
-      k.hoop([426,120,25],40,2,"brass");
+      k.hoop([426,120,25],40,2,full?"red":"brass");
       for(let j=0;j<16;j++){
         const t=j*turn/16;
-        k.ball([426+38*sin(t),120-38*cos(t),26],j%4?1.7:3,t<phase?"mint":"steel");
+        k.ball([426+38*sin(t),120-38*cos(t),26],j%4?1.7:3,t<phase?(full?"red":"mint"):"steel");
       }
       const gx=426+38*sin(phase),gy=120-38*cos(phase);
       disc(k,426,120,29,10,16,"chrome");
       rod([426,120,38],[gx,gy,38],4,"brass");
       disc(k,gx,gy,47,7,22,"rubber");disc(k,gx,gy,58,5,2,"brass");
-      const dx=X-handle[0],dy=210-handle[1];
-      const m=((110-handle[0])*dx+(67-handle[1])*dy)/(dx*dx+dy*dy);
-      rod([110,67,29],[handle[0]+m*dx,handle[1]+m*dy,29],1,"ray");
-      k.slide("ロープ留めを移動",[handle[0],handle[1],24],"clevis",[60,120].map(n=>{
+      const m=((110-handle[0])*dx+(67-handle[1])*dy)/(rp*rp);
+      const fx=handle[0]+m*dx,fy=handle[1]+m*dy;
+      if(m<0||m>1)rod([fx,fy,24],m<0?[handle[0],handle[1],24]:[X,210,24],.85,"steel");
+      const size=m>.5?-8:8,d=hypot(110-fx,67-fy);
+      const ax=8*(110-fx)/d,ay=8*(67-fy)/d;
+      const corner=[fx+ax+size*ux,fy+ay+size*uy,29];
+      rod([110,67,29],[fx,fy,29],1.35,"ray");
+      rod([fx+ax,fy+ay,29],corner,1.3,"ray");
+      rod([fx+size*ux,fy+size*uy,29],corner,1.3,"ray");
+      k.ball([fx,fy,29],2.3,"ray");
+      k.slide("ロープ留め",[handle[0],handle[1],24],"clevis",[60,120].map(n=>{
         const [x,y]=pin(n);return [x,y,24,x-10,y];
       }));
-      k.slide("ウインチを移動",[X,207,31],"winch",[[154,207,31,144,210],[352,207,31,342,210]]);
-      k.pad("巻き取りハンドル",[gx,gy,59],"wind",plane((u,v)=>[386+80*u,80+80*v,59],(u,v)=>[376+80*u,80+80*v]));
+      k.slide("ウインチ",[X,207,31],"winch",[[154,207,31,144,210],[352,207,31,342,210]]);
+      k.pad("ハンドル",[gx,gy,59],"wind",plane((u,v)=>[386+80*u,80+80*v,59],(u,v)=>[376+80*u,80+80*v]));
       mark("ハッチ",[56,y,31]);
-      mark("巻上げテストボタン",[426,195,38],"haul");
+      mark("自動巻き取り",[426,195,38],"haul");
       return;
     }
     k.view(21,18,[238,135,0],468);
@@ -3557,11 +3605,22 @@
         k.path(seq(10,t=>[a+89*t,206-3.3*(J+p*t+(q-p)*t*t/2),22]),1.7,i<2?"sun":"glow");
         J+=(p+q)/2;
       }
+      const [peak,H,T]=k.prior[0];
+      const old=t=>t<peak?t*t*H/(2*peak):H*(T-(T-t)**2/(T-peak))/2;
+      k.path(seq(40,s=>[X(4*s),206-3.3*old(4*s),19.5]),1.1,"steel");
+      // A physical witness at two seconds ties the centre pin to the
+      // partial impulse. The last marker stays put as pins are traded.
+      for(const i of [2,4]){
+        const impulse=i===2?a+F/2:J;
+        k.ball([X(i),206-3.3*impulse,23],3.5,i===2?"sun":"glow");
+      }
       rod([56,Y(5),-20],[412,Y(5),-20],1.7,"red");
       const pins=[1,2,3].map(i=>[X(i),Y(force[i]),27]);
       const stops=pins.map(([x,y,z],i)=>[x,y,z,149+84*i,110-11*force[i+1]]);
       pins.forEach(([x,y,z],i)=>{
+        const previous=Y(H*min((i+1)/peak,(T-i-1)/(T-peak)));
         rod([x,148,20],[x,y,20],2.3,"chrome");
+        rod([x-13,previous,21],[x+13,previous,21],1.45,"chalk");
         disc(k,x,y,z,10,10,force[i+1]>5?"red":i===1?"sun":"mint");
         disc(k,x,y,z+6,4,5,"chrome");
       });
@@ -6297,7 +6356,7 @@
     k.slide("微小角カーソル",[236+11*v,183,92],k.final?"tare":"zero",[[104,183,92,78,188],[368,183,92,402,188]]);
   });
 
-  solid("kepler-orbits",(k,[p,q,deg=90,pencil=90])=>{
+  solid("kepler-orbits",(k,[p,q,deg=90,pen])=>{
     const {rod,ball,mark}=k;
     const a=(p+q)/2,b=sqrt(p*q),sun=k.final?240+19*(p-4):173;
     const center=sun+19*(q-p)/2;
@@ -6328,10 +6387,12 @@
     const x0=k.final?240:deg===-1?220.5:173+9.5*(lo+hi);
     k.view(-8,52,[x0,122,0],k.final?205:deg===-1?267:19*(hi-lo)+35);
     k.path(seq(120,t=>point(turn*t)),1.25,"blue");
+    const exposures=[];
     for(let j=0;j<24;j++){
       const mean=j*turn/24,e=(q-p)/(p+q);
       let E=mean;
       for(let i=0;i<8;i++)E-=(E-e*sin(E)-mean)/(1-e*cos(E));
+      exposures.push(E);
       if(j%12){
         rod(above(point(E),-1.4),above(point(E),.4),2.9,"dark");
         rod(above(point(E),-1.2),above(point(E),1.2),2,"chalk");
@@ -6357,13 +6418,19 @@
       for(const [start,span,c] of [[0,PI/2,"hot"],[PI,rad(deg),"mint"]]){
         const end=point(start+span);
         k.path(seq(40,t=>point(start+t*span)),1.25,c);
-        for(let i=1;i<=8;i++)rod(origin,point(start+i*span/9),.38,c);
+        // Every spoke points to a recorded equal-time dot. Dividing
+        // eccentric anomaly into equal angles would give unequal areas.
+        for(const [j,E] of exposures.entries())if(E>start+1e-8&&E<start+span-1e-8){
+          rod(origin,point(E),j%12===1?1.25:.74,c);
+        }
         rod(origin,end,1.45,c);ball(end,4,c);
       }
       mark("近日点側の終点",point(PI/2));
       k.slide("太陽の焦点",origin,"focus",[[183,123,0,157,120],[240,123,0,232,120]]);
-      k.slide("遠日シャッター",point(PI+rad(deg)),"shutter",seq(44,t=>{
-        const angle=rad(12+132*t);
+      if(pen!=null&&pen<deg)k.hoop(point(PI+rad(pen)),5,1.5,"chalk",[0,h,-9]);
+      k.hoop(far,8.5,1.55,"mint",[0,h,-9]);
+      k.slide("遠日シャッター",far,"shutter",seq(48,t=>{
+        const angle=rad(144*t);
         return [...point(PI+angle),232+100*cos(angle),120-25*b*sin(angle)];
       }));
       const [p0,q0]=k.prior[0];
@@ -6375,7 +6442,7 @@
     }else{
       mark("太陽の焦点",origin);
       if(k.tools.has("string")){
-        const other=[173+38*c,123,0],tip=point(PI+rad(pencil));
+        const other=[173+38*c,123,0],tip=point(PI+rad(pen??90));
         rod(origin,tip,1.4,"brass");rod(tip,other,1.4,"mint");
         rod(above(other,-4),above(other,9),2.8,"chrome");
         ball(above(other,8),5,"violet");

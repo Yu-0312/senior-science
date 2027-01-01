@@ -20,23 +20,7 @@
     }
     flat.splice(cut,2);
   }
-  // Keep quantities, units and their symbols together at ordinary line
-  // breaks. Preserve the original spaces and separators for comparison,
-  // copying and transcripts. Only a long field may wrap within itself.
-  // Preserve both source text and copy/paste. Never split a short
-  // measured value from its unit, even on a narrow projection.
-  function appendQuantities(node,text){
-    const numbers=/[+−-]?\d+(?:\.\d+)?(?:[–±]\d+(?:\.\d+)?)? [a-zA-ZμλΩ°℃%‰][a-zA-ZμλΩ°℃%‰²³⁰¹⁻⁴-⁹₀-₉]*(?:[·/][a-zA-ZμλΩ°℃²³⁰¹⁻⁴-⁹₀-₉]+)*/g;
-    let pos=0;
-    for(const match of text.matchAll(numbers)){
-      const item=document.createElement("span");
-      item.className="quantity";
-      item.textContent=match[0];
-      node.append(text.slice(pos,match.index),item);
-      pos=match.index+match[0].length;
-    }
-    node.append(text.slice(pos));
-  }
+  const {appendQuantities}=kit;
   function measurements(node,reading){
     if(node.textContent===reading)return;
     const fields=reading.split(/( +· +| {3,})/);
@@ -61,6 +45,101 @@
     svg.setAttribute("aria-hidden","true");
     parent.append(svg);
     return svg;
+  }
+  // A shared URL may follow a moved chapter. An observation must identify
+  // the exact, still reproducible reading, never the fallback chapter start.
+  function observationPair(spec,timeline,samples){
+    const data=spec.evidence;
+    if(!data||typeof data.ask!=="string"||!data.ask.trim())return null;
+    timeline??=S.timeline(spec);
+    function resolve(token){
+      if(typeof token!=="string")return -1;
+      const {chapter,index,changed}=timeline.seek(token);
+      return chapter&&!changed&&Number.isInteger(index)&&index>=0&&index<=spec.example.length&&
+        timeline.token(index)===token?index:-1;
+    }
+    const first=resolve(data.first),second=resolve(data.second);
+    if(first<0||second<=first)return null;
+    samples??=S.history(spec,spec.example);
+    if(samples.length!==spec.example.length+1||samples.at(-1).earlier)return null;
+    for(const i of [first,second]){
+      const frame=S.frame(spec,samples[i].state);
+      if(frame.archive||typeof frame.reading!=="string"||!frame.reading.trim())return null;
+    }
+    return {first,second,ask:data.ask.trim()};
+  }
+  // Enlarge just the two published observations. Reuse the still SVG and
+  // its reading, never the live apparatus, student work or a raster image.
+  function projectPair({host,panels,title,ask,trigger,start,el,button,onClose}){
+    const dialog=el("dialog","pair-projector",host);
+    dialog.setAttribute("aria-label","比較を拡大"+" · "+title);
+    const bar=el("div","projection-bar",dialog);
+    el("h2","",bar,title);
+    const choices=el("div","projection-options",bar);
+    choices.setAttribute("role","group");
+    choices.setAttribute("aria-label","比較を拡大");
+    const choicesText=["1","2","並べる"];
+    const buttons=choicesText.map((text,i)=>button(choices,"chip",text,()=>select(i),"project-"+i));
+    button(bar,"chip","閉じる",()=>close(),"close-projection");
+    const body=el("div","projection-body",dialog);
+    // A keyboard user can scroll long readings independently of the toolbar.
+    body.tabIndex=0;
+    body.setAttribute("role","region");
+    body.setAttribute("aria-label",title);
+    const grid=el("div","projection-grid",body);
+    grid.setAttribute("aria-live","polite");
+    const views=panels.map(({image,value,label},i)=>{
+      const card=el("section","",grid);
+      const head=el("h3","",card);
+      el("span","",head,choicesText[i]);
+      head.append(label.textContent);
+      buttons[i].setAttribute("aria-label",choicesText[i]+" · "+label.textContent);
+      el("div","preview",card).append(image.cloneNode(true));
+      measurements(el("div","projection-reading",card),value.textContent);
+      return card;
+    });
+    appendQuantities(el("p","",body),ask);
+    const wide=matchMedia("(min-width:720px), (min-width:560px) and (orientation:landscape)");
+    let mode=start,closed=false;
+    function layout(){
+      const active=mode===2&&!wide.matches?0:mode;
+      buttons[2].hidden=!wide.matches;
+      buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===active)));
+      views.forEach((v,i)=>v.hidden=active!==2&&active!==i);
+      grid.classList.toggle("split",active===2);
+      body.scrollTop=0;
+      return buttons[active];
+    }
+    function select(i){
+      mode=i;
+      layout().focus({preventScroll:true});
+    }
+    function close(restore=true){
+      if(closed)return;
+      closed=true;
+      wide.removeEventListener("change",resize);
+      if(dialog.open)dialog.close();
+      dialog.remove();
+      onClose();
+      if(restore&&trigger.isConnected)trigger.focus({preventScroll:true});
+    }
+    function resize(){
+      const focused=choices.contains(document.activeElement);
+      const active=layout();
+      if(focused)active.focus({preventScroll:true});
+    }
+    dialog.addEventListener("keydown",e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+      if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+      e.preventDefault();
+      select(e.key==="ArrowLeft"?0:1);
+    });
+    dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
+    dialog.addEventListener("close",()=>close());
+    wide.addEventListener("change",resize);
+    layout().autofocus=true;
+    dialog.showModal();
+    return close;
   }
   // One static, lazy preview per visible card. No per-card animation loops.
   function previews(list){
@@ -90,7 +169,9 @@
     const media=matchMedia("(prefers-reduced-motion: reduce)");
     const samples=teacher?S.history(spec,spec.example):[];
     const timeline=teacher?S.timeline(spec):null;
-    let chapterLink=false,menu,copyNode,changedLesson;
+    let pair=teacher?observationPair(spec,timeline,samples):undefined;
+    let observation,question,predict,compare,baseline,initialReading,invitation,closeProjection;
+    let chapterLink=false,menu,copyNode,changedLesson,addressNote;
     document.title=spec.title+" · "+info.title;
     const crumbs=el("div","breadcrumb",root);
     link(crumbs,"back","‹  実習一覧へ","#list");
@@ -148,7 +229,7 @@
     const bar=el("div","row",bench);
     const badge=el("span","tag",bar,teacher?"投影用の実験":"操作パネル");
     const pause=button(bar,"link","動画を一時停止",()=>{paused=!paused;animate();},"motion");
-    const volume=kit.spatial?.mount({root,work,bench,bar,el,button,spec,grab,interact:c=>{
+    const volume=kit.spatial?.mount({root,work,bench,bar,el,button,spec,grab,appendQuantities,interact:c=>{
       if(!ready()||!view.controls.get(c.key)?.apply)return;
       if(c.kind==="drag"){
         volume?.pairViews(true);
@@ -187,6 +268,55 @@
       const value=el("div","pair-reading",p);
       return {label,image,value};
     });
+    const enlarge=[];
+    function projectionControls(visible){
+      if(visible===!!enlarge.length)return;
+      if(!visible){
+        for(const b of enlarge.splice(0))b.remove();
+        return;
+      }
+      function launch(parent,cls,text,index){
+        const b=button(parent,cls,text,()=>{
+          if(!paired.open||paired.parentElement!==observation||demo!==pair.second||closeProjection)return;
+          closeProjection=projectPair({host:wrap,panels,title:spec.title,ask:pair.ask,trigger:b,start:index,
+            el,button,onClose:()=>{closeProjection=null;}});
+        },"enlarge-"+index);
+        b.setAttribute("aria-haspopup","dialog");
+        enlarge.push(b);
+        return b;
+      }
+      paired.insertBefore(launch(null,"link pair-expand","比較を拡大",2),compareBody);
+      panels.forEach(({image,label},i)=>{
+        const b=launch(image.parentElement,"pair-open","",i);
+        b.setAttribute("aria-label","比較を拡大"+" · "+label.textContent);
+      });
+    }
+    if(pair){
+      observation=el("section","observation");
+      line.after(observation);
+      const source=el("div","observation-source",observation);
+      el("strong","",source,"2つの場面で実演");
+      el("span","",source,"手順 "+pair.first+" ↔ "+pair.second);
+      question=el("p","",observation);
+      question.id="observation-ask";
+      observation.setAttribute("aria-label","2つの場面で実演");
+      appendQuantities(question,pair.ask);
+      const options=el("div","observation-options",observation);
+      predict=button(options,"chip","まず予想",()=>replay(pair.first,true,true),"predict-node");
+      compare=button(options,"chip","見比べる",()=>replay(pair.second,true,true),"compare-nodes");
+      baseline=el("div","observation-baseline",observation);
+      baseline.id="observation-before";
+      el("strong","",baseline,"場面1"+" · "+"手順 "+pair.first);
+      initialReading=el("div","observation-reading",baseline);
+      button(baseline,"link","この段階の目標を見る",()=>{
+        replay(pair.first,true);
+        brief.focus({preventScroll:true});
+      },"observation-goal");
+      predict.setAttribute("aria-controls",question.id+" "+baseline.id);
+      paired.id="observation-pair";
+      compare.setAttribute("aria-controls",question.id+" "+paired.id);
+      paired.addEventListener("toggle",markObservation);
+    }
     const tools=el("div","bench-tools",bench);
     const checkpoint=el("div","checkpoint",tools);
     const instruction=el("p","caption",checkpoint);
@@ -327,13 +457,25 @@
         reveal(outcome,keyboard&&result);
       }
     }
-    function comparison(){
+    function markObservation(){
+      predict.setAttribute("aria-pressed",String(!baseline.hidden));
+      compare.setAttribute("aria-pressed",String(demo===pair.second&&paired.open&&paired.parentElement===observation));
+    }
+    function comparison(observe=false){
+      closeProjection?.(false);
       const idx=current.state.prior?.length||0;
       const entered=idx!==lastPhase;
-      if(entered){
+      if(entered||observe){
         help=false;bookmark=null;
         paired.open=false;
         lastPhase=idx;
+      }
+      // Bookmark the same history object, after clearing the old chapter.
+      // Editing can then keep this reference like any other pinned reading.
+      if(observe&&demo===pair.second){
+        bookmark=samples[pair.first];
+        observation.append(paired);
+        paired.open=true;
       }
       const goal=view.archive?.goal||edition?.goals?.[idx]||view.goal||phases[idx].goal;
       if(entered||goal!==lastGoal){
@@ -361,16 +503,36 @@
       const start=steps.findLastIndex(step=>step.action?.[0]==="@next");
       retry.hidden=review||start<=0||start===steps.length-1;
       if(!steps.includes(bookmark)||bookmark===current)bookmark=null;
+      if(observation){
+        // A normal stage goal may describe the outcome being predicted.
+        // Show the measured baseline in its place for this cue only.
+        brief.hidden=observe&&demo===pair.first;
+        baseline.hidden=!brief.hidden;
+        if(!baseline.hidden)measurements(initialReading,view.reading);
+        if(paired.parentElement===observation&&bookmark!==samples[pair.first]){
+          bench.append(paired);
+          paired.open=false;
+        }
+        question.hidden=baseline.hidden&&paired.parentElement!==observation;
+        markObservation();
+      }
       const ref=bookmark||steps[start>0?start-1:0];
       paired.hidden=steps.length===1;
-      if(paired.hidden)return;
+      if(paired.hidden){
+        if(observation)projectionControls(false);
+        if(observation)for(const {image,value} of panels){image.replaceChildren();value.replaceChildren();}
+        return;
+      }
       const number=steps.indexOf(ref);
       const name=bookmark?"記録 "+number:idx?"前の段階":"始点";
       const read=S.frame(spec,ref.state,panels[0].image).reading;
-      panels[0].label.textContent=name;
+      const showing=paired.parentElement===observation;
+      panels[0].label.textContent=showing?"場面1"+" · "+"手順 "+number:name;
+      panels[1].label.textContent=showing&&demo===pair.second?"場面2"+" · "+"手順 "+demo:"いま";
       measurements(panels[0].value,read);
       measurements(panels[1].value,S.frame(spec,current.state,panels[1].image).reading);
-      compareLabel.textContent="並べて比較 · "+name+" ↔ "+"いま";
+      if(observation)projectionControls(showing&&demo===pair.second);
+      compareLabel.textContent=showing?"並べて比較":"並べて比較 · "+name+" ↔ "+"いま";
     }
     function feedback(){
       const full=steps.length>S.limit;
@@ -390,10 +552,24 @@
         reason.textContent=view.stage.carry?"この測定値を記録し、設定を次の段階に引き継ぎます。":"この値を記録すると器具が初期状態に戻ります。次の実験で何が変わるか調べましょう。";
       }
       if(done||help){const text=reason.textContent;reason.replaceChildren();appendQuantities(reason,text);}
-      think.hidden=!reflection.textContent||(!done&&(!teacher||!help&&!view.met));
+      think.hidden=!reflection.textContent||(!done&&(!teacher||!help&&(!view.met||brief.hidden)));
       tip.hidden=done||full||view.met;tip.textContent=help?"ヒントを閉じる":"ヒントを見る";
       tip.setAttribute("aria-pressed",String(help));
       next.hidden=!done||teacher;
+      // Only a completed, verified student run pays for the example replay.
+      // Follow an ordinary first-node link, without copying or editing proof.
+      const earned=!teacher&&!review&&!edition&&!view.archive&&!current.earlier&&!stale&&done&&!!proof;
+      if(earned&&pair===undefined)pair=observationPair(spec);
+      if(earned&&pair&&!invitation){
+        const hash=origin+"/demo/"+spec.evidence.first;
+        invitation=link(status,"observation-invite","最初の場面から予想する",hash);
+        if(embedded){
+          invitation.href="missions.html?view=3d"+hash;
+          invitation.target="_blank";invitation.rel="noopener";
+          invitation.append(" · ","別タブで開く ↗");
+        }
+      }
+      if(invitation)invitation.hidden=!earned;
       if(done&&!embedded&&!onward)onward=fieldOffer(status,id,teacher);
       if(onward)onward.hidden=!done;
       badge.textContent=view.met?"✓ 手がかりを発見":done?"✓ 実習成功":review?"成功時の操作を確認":teacher?"投影用の実験":"操作パネル";
@@ -407,28 +583,56 @@
       }
       leave.hidden=!review;
     }
-    function replay(i,byChapter=false) {
+    function replay(i,byChapter=false,observe=false) {
       if(i<0||i>=samples.length)return;
+      // A normal jump ends a guided comparison. A free adjustment keeps
+      // the pinned reference and updates only the current observation.
+      if(!observe&&paired.parentElement===observation)bookmark=null;
       chapterLink=byChapter;
       if(changedLesson)changedLesson.hidden=true;
-      steps=samples.slice(0,i+1);demo=i;sync();
+      steps=samples.slice(0,i+1);demo=i;sync(false,observe);
     }
-    function nodeURL(){
+    function nodeURL(write=true){
       // Explicit teaching nodes are safe to share. Never encode a student's
       // actions, a custom demonstration or the answer in the student QR.
       if(!teacher)return;
       // Chapter links follow the start of a lesson even if its sample
       // demonstration takes a different number of gestures after an update.
       const href=origin+"/demo"+(chapterLink&&demo>=0?"/"+timeline.token(demo):demo>0?"/"+demo:"");
-      if(location.hash===href)return;
-      try {window.history.replaceState(window.history.state,"",href);}catch{}
+      // When WebKit throttles history writes the address may lag behind the
+      // visible node. Even when we go back to that address, update the link.
       const lang=document.getElementById("language");
-      lang.hash=href;
+      if(lang&&lang.hash!==href)lang.hash=href;
+      const target=new URL(location.href);
+      target.hash=href;
+      if(volume&&location.protocol!=="file:"){
+        const visible=!volume.panel.hidden;
+        if(visible&&target.searchParams.get("view")!=="3d")target.searchParams.set("view","3d");
+        if(!visible&&target.searchParams.get("view")==="3d")target.searchParams.delete("view");
+      }
+      if(write&&target.href!==location.href){
+        const to=target.search===location.search?href:target.href;
+        try{window.history.replaceState(window.history.state,"",to);}
+        catch{ /* Keep the current frame and the independently generated share link. */ }
+      }
+      addressNote.hidden=target.href===location.href||location.protocol==="file:"||window!==parent;
+      if(!addressNote.hidden){
+        const note=copyNode.disabled?"自由操作はリンクに含まれません。実演ステップを選んでください。":"アドレスバーが未更新です。共有には「この手順をコピー」を使ってください。";
+        if(addressNote.textContent!==note)addressNote.textContent=note;
+      }
     }
     if(teacher){
       const demoHead=el("div","row",demoBox);
       el("h3","",demoHead,"実演ステップ");
       const nodes=el("div","nodes",demoBox),index=[];
+      addressNote=el("p","muted",demoBox);
+      addressNote.hidden=true;
+      addressNote.setAttribute("role","status");
+      // The 3D toggle handles its own history writes. Keep its view
+      // query but use the displayed chapter, not the possibly stale hash.
+      if(volume)for(const b of work.querySelectorAll('[data-action="volume"],[data-action="volume-close"]')){
+        b.addEventListener("click",()=>nodeURL(false));
+      }
       const groups=phases.map((_,i)=>{
         const group=el("div","node-group",nodes);
         const header=el("span","node-title",group,(i+1)+" · "+phaseLabel(i));
@@ -670,7 +874,7 @@
       drawStroke(last,current.action?.slice(1),true);
       updateSketch();
     }
-    function sync(changed=false){
+    function sync(changed=false,observe=false){
       const focus=document.activeElement?.dataset.tool;
       hideScope();drag=null;pending=null;ask.hidden=true;
       current=steps.at(-1);
@@ -715,8 +919,10 @@
         }
       }
       select(view.controls.get(selected)?.kind==="drag"&&view.controls.get(selected).apply?selected:firstDrag);
-      comparison();feedback();history();nodeURL();
-      live.textContent=view.reading+(view.won?" · "+explanation():advance?" · "+advance.textContent:"");
+      comparison(observe);feedback();history();nodeURL();
+      live.textContent=observe?demo===pair.first?view.reading+" · "+pair.ask:
+        panels.map(p=>p.label.textContent+" · "+p.value.textContent).join(" · "):
+        view.reading+(view.won?" · "+explanation():advance?" · "+advance.textContent:"");
       if(focus&&focus!=="@next")focusKey(focus);
     }
     function animate(){
@@ -935,9 +1141,9 @@
       }
     };
     media.addEventListener("change",animate);
-    sync();animate();
+    sync(false,!!observation&&chapterLink&&!changedLesson&&demo===pair.first);animate();
     if(!teacher&&S.unavailable())persist();
-    return ()=>{volume?.dispose();cancelAnimationFrame(request);media.removeEventListener("change",animate);};
+    return ()=>{closeProjection?.(false);volume?.dispose();cancelAnimationFrame(request);media.removeEventListener("change",animate);};
   }
   Object.assign(S,{previews,mount});
 })(window.ProbeLab);

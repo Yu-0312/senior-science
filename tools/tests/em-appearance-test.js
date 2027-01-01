@@ -105,7 +105,10 @@ for(const voltage of [0,.4,1.6,5.25,8.64,9.8]){
     safe+=+ok;
     loads.forEach((i,j)=>{
       const x=215+89*(j%3),y=j<3?73:170;
-      meter(m,x,y-14,33,65,2*i/15-1);
+      meter(m,x,y-14,33,65,2*i/24-1);
+      const limit=m.all("box","red").find(b=>near(b.at[2],36.5)&&abs(b.at[1]-y)<33&&abs(b.at[0]-x)<35);
+      assert(limit,"missing 10 A tick");
+      close(Math.atan2(limit.at[0]-x,y-14+65*.64*.31-limit.at[1]),.94*(10/12-1),"10 A");
       const lamp=m.all("rod").find(f=>f.a[0]===x+32&&f.a[1]===y-36);
       assert.equal(lamp.mat,i>10?"laser":i===10?"sun":"glow");
     });

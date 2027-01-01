@@ -439,14 +439,33 @@ ${questions}
 /* ---------------------------------------------------------------------------
    總索引頁
    --------------------------------------------------------------------------- */
+// Read the same named nodes as the live lab, without loading a simulation
+// into the catalogue page or relying on the ordering of individual steps.
+function observationStarts() {
+  const sandbox = vm.createContext({window:{}});
+  for (const file of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","instruments"]) {
+    const source = path.join(ROOT,"js/missions",file+".js");
+    vm.runInContext(fs.readFileSync(source,"utf8"),sandbox,{filename:source});
+  }
+  const S=sandbox.window.ProbeLab.studio, starts=new Map();
+  for (const [id,spec] of S.labs) {
+    const {first}=spec.evidence, t=S.timeline(spec), point=t.seek(first);
+    if (!point.chapter || point.changed || t.token(point.index)!==first) throw Error("Invalid demo: "+id);
+    starts.set(id,first);
+  }
+  return starts;
+}
 function indexPage(modules, site, total) {
+  const starts=observationStarts();
   let number = 0;
   const sections = modules.map(mod => {
     const items = mod.experiments.map(exp => {
       const id=escapeHtml(exp.id), art=imageOf(exp,site);
       const copy=site.instruments.get(exp.id) || (exp.concept || "").slice(0, 74);
       const code=String(++number).padStart(3,"0");
-      return `      <li data-id="${id}" data-no="${code}">
+      const first=starts.get(exp.id);
+      if (!first) throw Error("No paired observation: "+id);
+      return `      <li data-id="${id}" data-no="${code}" data-observation="${escapeHtml(first)}">
         <a class="experiment-entry" href="p/${id}.html">
           ${art}
           <div><b>${code}</b><strong>${escapeHtml(exp.title)}</strong></div>

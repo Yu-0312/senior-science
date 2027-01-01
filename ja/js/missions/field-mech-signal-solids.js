@@ -568,7 +568,7 @@
   });
 
   solid("field-rotation-dynamics",(k,{v,q,sent,t})=>{
-    k.view(18,35,[232,130,5],465);
+    k.view(12,39,[232,130,5],465);
     const inertia=v===1?2:1,start=v===2?1:0,target=[3,2,5.5][v],limit=[2,1,2][v];
     const time=sent?4*t:0;
     let w=start,angle=0,safe=true;
@@ -576,15 +576,23 @@
     k.box([348,163,0],194,33,168,"slate");
     for(const [i,torque] of q.entries()){
       const f=clamp(time-i),x=277+47*i,at=j=>[x,126,29*(2-j)];
+      const before=w;
       angle+=w*f+torque*f*f/(2*inertia);
       w+=torque*f/inertia;
-      if(w<0||w>limit)safe=false;
+      const fault=min(before,w)<0||max(before,w)>limit;
+      if(fault)safe=false;
       k.box([x,145,0],15,7,137,"rubber");
       k.rod([x,136,-70],[x,136,70],2.5,"chrome");
       for(let j=0;j<5;j++)k.box([x+14,146,29*(2-j)],6,2,1.6,"chalk");
       k.box(at(torque+2),27,19,18,torque>0?"blue":torque<0?"hot":"steel");
       k.ball([x,136,-80],4,sent&&time>=i&&time<i+1?"glow":"dark");
-      rail(k,i,["1拍目","2拍目","3拍目","4拍目"][i],5,torque+2,at);
+      // An excursion during a beat still counts if it ends in bounds.
+      k.box([x,146,78],25,7,13,"dark");
+      if(f>0){
+        if(fault)for(const sign of [-1,1])k.rod([x-8,141,78-6*sign],[x+8,141,78+6*sign],2.1,"laser");
+        else k.rod([x-7,141,78],[x+7,141,78],2.4,"glow");
+      }
+      rail(k,i,["第1拍","第2拍","第3拍","第4拍"][i],5,torque+2,at);
     }
     const p=(a,d,h=0)=>[126+d*cos(a),120-h,-d*sin(a)];
     k.rod([126,178,0],[126,164,0],67,"steel");
@@ -592,6 +600,12 @@
     k.rod([126,120+inertia*12,0],[126,120,0],88,"slate");
     k.rod([126,120,0],[126,117,0],58,"ceramic");
     for(let i=0;i<=12;i++)k.rod(p(.5*i,69,1),p(.5*i,85,1),1.6,"steel");
+    // The spindle can cover more than one full turn during a print.
+    // Store the signed angle in concentric tracks under the pointer.
+    for(let n=0;n*turn<abs(angle);n++){
+      const span=Math.sign(angle)*min(turn,abs(angle)-n*turn);
+      if(abs(span)>.001)k.path(arc(max(2,Math.ceil(abs(span)*8)),u=>p(span*u,50-10*n,4)),2.35,span<0?"laser":"glow");
+    }
     const measured=sent&&t===1,ok=safe&&angle===target&&w===0;
     k.rod(p(0,0,7),p(angle,60,7),4,measured?(ok?"glow":"laser"):"blue");
     k.rod(p(0,0,0),p(0,0,12),13,"dark");

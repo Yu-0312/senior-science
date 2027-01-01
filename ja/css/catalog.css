@@ -58,6 +58,10 @@
 .catalog-branch .catalog-direct::after{content:"→";font-size:1.18rem;color:var(--accent);
   grid-row:1 / span 2;grid-column:2;justify-self:end;padding-inline-end:2px}
 .catalog-branch .catalog-direct:hover,.catalog-branch .catalog-direct:focus-visible{color:var(--accent)}
+.catalog-shortcuts{display:flex;flex-wrap:wrap;gap:3px 12px;border-block-start:1px solid var(--border-soft)}
+.catalog-unit .catalog-shortcuts .catalog-direct{border:0;padding-block:7px;flex:1 1 max-content;min-width:0;min-height:46px;gap:5px}
+.catalog-unit .catalog-shortcuts .catalog-direct+.catalog-direct{color:var(--accent)}
+.catalog-unit .catalog-shortcuts .catalog-direct:hover,.catalog-unit .catalog-shortcuts .catalog-direct:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .catalog-jumps{display:flex;gap:6px;margin:4px 0 8px}
 .catalog-jumps.named{display:grid;grid-template-columns:minmax(0,1fr);counter-reset:situation}
 .catalog-unit .catalog-jumps a{min-height:44px;flex:1;display:flex;justify-content:center;align-items:center;

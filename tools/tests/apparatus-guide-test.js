@@ -35,6 +35,8 @@ const lines=[
  "- **情境應用**的提問對應第一個情境。老師從預測開始，學生可接續自己的進度。若要一起試，請學生選情境一。",
  "- **量測器材**的老師畫面先放一筆示範讀數。學生進入自由探索，自己決定下一筆要量什麼。",
  "",
+ "實作台另有「兩幕示範」。先停在第一幕，請學生預測。選「看對照」才會顯示第二幕，兩張平面圖可放大檢查。",
+ "",
  "表內每列的「示範」開啟老師畫面，「自己試」開啟學生畫面。進入實驗後可轉動視角，也可切換為平面圖核對刻度。",
  "",
  units.map((unit,i)=>"["+unit+"](#"+unit+")").join(" · ")
@@ -59,11 +61,16 @@ for(const [i,[id,name,unit]] of K.catalog.entries()){
     assert(!/[|\n<>]/.test(note)&&!note.includes("undefined")&&!prompts.has(note),id+" "+mode);
     prompts.add(note);
     const title=a===0?"**"+number+" "+name+"**<br>":number+" · ";
-    lines.push("| "+title+headings[a]+" | "+note+" | [示範]("+teacher+")<br>[自己試]("+student+") |");
+    let pair="";
+    if(mode==="studio"){
+      const demo=start.replace("view=3d","view=2d")+"demo/"+s.evidence.first;
+      links.add(demo);pair="[兩幕示範]("+demo+")<br>";
+    }
+    lines.push("| "+title+headings[a]+" | "+note+" | "+pair+"[示範]("+teacher+")<br>[自己試]("+student+") |");
   }
 }
 const text=lines.join("\n")+"\n";
-assert.equal(links.size,names.size*6);
+assert.equal(links.size,names.size*7);
 assert.equal(prompts.size,names.size*3);
 if(process.argv.includes("--write"))fs.writeFileSync(file,text);
 assert(fs.readFileSync(file,"utf8")===text,"Refresh docs/apparatus.md with node tools/tests/apparatus-guide-test.js --write");

@@ -58,7 +58,7 @@ details{margin:14px 0}
 #steps li{margin-bottom:.33em}
 [hidden]{display:none!important}
 .switches,#chapters,#angles{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#chapters{margin:14px 0}
+#chapters{margin:0}
 #chapters button,.switches button,#angles button{font-size:.93rem;padding:7px 11px;min-height:40px}
 #chapters button[aria-current=true]{background:#e3f8f4;border-color:#178377;color:#004c45;font-weight:700}
 .switches{margin-bottom:9px}
@@ -112,6 +112,46 @@ button[aria-pressed=true]{color:#fff;background:#0c5362;border-color:#0c5362}
 @media print{.switches,#angles,#chapters,.license{display:none}#solid{break-inside:avoid}}
 @media(max-width:820px){main{grid-template-columns:1fr;gap:12px;margin:12px auto}aside{position:static;padding:12px;display:grid;grid-template-columns:1fr 1fr}#menu{grid-column:1/-1;display:flex}#menu button{min-width:165px}section{padding:14px}.grid{grid-template-columns:1fr}.qr{display:flex;align-items:center;gap:12px}#student{width:auto}#code{width:150px}header{padding:12px 4%;gap:8px}select,input{min-width:0}}
 @media print{header,aside,.row,#nodes,#student,#print,.sub{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}main{display:block;width:100%}body{background:white;font-size:12pt}section{border:none;padding:0}.grid{grid-template-columns:minmax(0,1fr) 160px}#take{break-inside:avoid}}
+#playback,#pair-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#playback{margin:14px 0}
+#pair-mode,#pair-buttons button,#chapters button{min-height:44px}
+#pair-mode{color:#04605c;border-color:#27847d;font-weight:700}
+#pair-mode[aria-pressed=true]{color:#fff;background:#0c5362}
+.quantity{display:inline-block;max-inline-size:100%;overflow-wrap:anywhere}
+#pair-buttons button{font-weight:650}
+#pair-buttons button[aria-pressed=true]{color:white;background:#075559}
+#pair-buttons #cue-b[aria-pressed=true]{color:white;background:#894000;border-color:#894000}
+#pair-notes{overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
+.dial-field{display:inline-block;max-inline-size:100%;overflow-wrap:anywhere}
+.dial-field+.dial-field{margin-inline-start:.6em}
+#pair-notes .dial-field{display:block;margin:0}
+#predict{ text-wrap:pretty }
+@media(max-width:600px){#read .dial-field{display:block;margin:0}}
+#pair-notes>div{border-top:2px solid currentColor;margin:12px 0;padding-top:6px}
+#pair-notes>div b{letter-spacing:.05em}
+#pair-notes p{line-height:1.5;margin:.45em 0;font-variant-numeric:tabular-nums}
+#first-card{color:#055e54}
+#second-card{color:#843b01}
+#predict{color:#42556a}
+.in-pair #goal{font-size:clamp(1.1rem,1.55vw,1.55rem);line-height:1.5;font-weight:690;color:#093f55;overflow-wrap:anywhere}
+.in-pair .control{display:flex;flex-direction:column;gap:4px}
+.in-pair .control .row{order:2}
+@media(max-width:820px){#pair-buttons{flex:1 1 16em}#pair-buttons button{flex:1;text-align:center}}
+@media screen and (min-width:940px) and (min-height:595px){
+ .projecting #playback{grid-column:1;grid-row:2;margin:0}
+ .projecting #chapters{display:contents}
+ .projecting.in-pair .control{grid-row:2/6}
+ .projecting.in-pair .control .row{order:-1}
+ .projecting.in-pair #pair-notes{min-height:0;font-size:clamp(1rem,1.4vw,1.45rem)}
+ .projecting #first-card,.projecting #predict{color:#9aebdf}
+ .projecting #second-card{color:#ffcc8e}
+ .projecting.in-pair #goal{color:#fff}
+ .projecting #pair-mode{color:#a5f1e1;border-color:#4da897}
+ .projecting #pair-mode[aria-pressed=true]{color:#fff;background:#192f45}
+ .projecting #pair-buttons #cue-a[aria-pressed=true]{background:#80ebd4;color:#0b2431}
+ .projecting #pair-buttons #cue-b[aria-pressed=true]{background:#ffcb84;color:#271b10;border-color:#ffcb84}
+}
+@media print{#playback,#predict{display:none}.in-pair .control{break-inside:avoid}#pair-notes{overflow:visible}}
 </style></head><body>
 <header><span>PHYSICS LAB　／　教學</span><h1>動手實作備課索引</h1></header>
 <main>
@@ -124,7 +164,13 @@ button[aria-pressed=true]{color:#fff;background:#0c5362;border-color:#0c5362}
 <div class="row title"><div id="unit"></div><button id="print">列印這題</button>
 <button id="present" aria-pressed="false" title="切換投影顯示（F）">投影顯示</button></div>
 <h2 id="name"></h2>
+<div id="playback">
+<button id="pair-mode" aria-pressed="false" aria-controls="pair-buttons pair-notes">兩幕示範</button>
 <div id="chapters" role="group" aria-label="直接跳至本階段起點"></div>
+<div id="pair-buttons" role="group" aria-label="切換兩次觀察" hidden>
+<button id="cue-a" aria-pressed="false" aria-keyshortcuts="1">1　先預測</button>
+<button id="cue-b" aria-pressed="false" aria-keyshortcuts="2">2　看對照</button>
+</div></div>
 <p id="goal"></p>
 <div class="grid">
 <div id="board"><div class="apparatus">
@@ -141,7 +187,12 @@ button[aria-pressed=true]{color:#fff;background:#0c5362;border-color:#0c5362}
 </div>
 <div id="read" role="status"></div>
 </div>
-<div class="control"><h3>講解節點</h3><div id="nodes"></div>
+<div class="control"><h3 id="node-heading">講解節點</h3>
+<div id="pair-notes" role="region" tabindex="0" aria-label="兩幕讀數" hidden>
+<div id="first-card"><b>第一幕</b><p id="first-value"></p></div>
+<p id="predict">請指出圖上的線索，說出你的預測。</p>
+<div id="second-card" hidden><b>第二幕</b><p id="second-value"></p></div>
+</div><div id="nodes"></div>
 <div class="row"><button id="back">‹ 上一步</button><button id="next">下一步 ›</button>
 <button id="qr-toggle" aria-controls="student-qr" aria-expanded="false">學生碼</button>
 <a id="teacher" class="primary" target="_blank" rel="noopener">在這一步接手 ↗</a></div>
@@ -155,7 +206,7 @@ button[aria-pressed=true]{color:#fff;background:#0c5362;border-color:#0c5362}
 <h3>提問</h3><p id="evidence"></p>
 </div>
 <details id="details"><summary>展開示範操作與結論</summary><ol id="steps"></ol><p id="why"></p></details>
-<p class="sub">電腦按 F 投影，Esc 返回。按 Page Up、Page Down 翻閱講解節點，按 V 切換平面和立體。這份索引可離線使用。接手操作和學生掃碼需連網，學生頁面保留自己的紀錄。</p>
+<p class="sub">電腦按 F 投影，Esc 返回。按 Page Up、Page Down 翻閱講解節點，按 V 切換平面和立體。選「兩幕示範」後按 1、2 對照，或按「所有節點」回到原來的步驟。這份索引可離線使用。接手操作和學生掃碼需連網，學生頁面保留自己的紀錄。</p>
 <details class="license"><summary>繪圖套件授權</summary><pre>${license}</pre></details>
 </section></article>
 </main><script>${sources}
@@ -178,7 +229,7 @@ function bookmark(){
  if(solid)target.searchParams.set('view','3d');
  target.hash=current.id+'/demo/'+S.timeline(current.spec).token(index);
  $('teacher').href=target.href;
- const hash=target.hash+(solid?'/3d':'');
+ const hash=target.hash+(solid?'/3d':'')+(observation.active()?'/pair':'');
  // Keep the file bookmarkable. Coalesce rapid projector key repeats.
  clearTimeout(stamp);
  stamp=setTimeout(()=>{
@@ -186,7 +237,70 @@ function bookmark(){
    try{history.replaceState(null,'',hash)}catch{}
  },120);
 }
-function show(n){
+// The paired demonstration uses the ordinary replay and the existing
+// camera. Never include a solution, final dial or hint on the first card.
+function reading(node,text){
+  node.replaceChildren();
+  const fields=node.id==="goal"?[text]:text.split(/( {3,})/);
+  if(fields.length===1){ProbeLab.appendQuantities(node,text);return;}
+  for(let k=0;k<fields.length;k+=2){
+    const field=fields[k]+(fields[k+1]||'');
+    const line=document.createElement("span");
+    line.className="dial-field";
+    ProbeLab.appendQuantities(line,field);
+    node.append(line);
+  }
+}
+const observation=(()=>{
+  const toggle=$("pair-mode"),a=$("cue-a"),b=$("cue-b");
+  let data=null,steps=[],saved=null;
+  function draw(){
+    const open=Boolean(data);
+    document.body.classList.toggle("in-pair",open);
+    toggle.setAttribute("aria-pressed",String(open));
+    toggle.textContent=open?"所有節點":"兩幕示範";
+    $("pair-buttons").hidden=$("pair-notes").hidden=!open;
+    $("chapters").hidden=$("nodes").hidden=$("prompts").hidden=$("details").hidden=open;
+    $("node-heading").hidden=$("next").hidden=$("back").hidden=open;
+    $("details").open=false;
+    if(!open){
+      $("first-value").textContent=$("second-value").textContent="";
+      return;
+    }
+    const isA=index===steps[0];
+    a.setAttribute("aria-pressed",String(isA));
+    b.setAttribute("aria-pressed",String(!isA));
+    reading($("goal"),data.ask);
+    $("place").textContent=(isA?"第一幕":"第二幕")+"　節點 "+index;
+    reading($("read"),S.frame(current.spec,records[index].state).reading);
+    reading($("first-value"),S.frame(current.spec,records[steps[0]].state).reading);
+    reading($("second-value"),isA?"":$("read").textContent);
+    $("second-card").hidden=isA;
+    $("predict").hidden=!isA;
+    $("pair-notes").scrollTop=0;
+  }
+  function reset(){data=null;saved=null;steps=[];draw();}
+  function open(second=false){
+    if(!current.spec.evidence)return;
+    data=current.spec.evidence;
+    const time=S.timeline(current.spec);
+    steps=[data.first,data.second].map(k=>time.seek(k).index);
+    saved=index;
+    show(steps[second?1:0],true);
+  }
+  function pick(i){if(data)show(steps[i],true);}
+  function leave(){
+    const n=saved??index;
+    reset();
+    show(n);
+  }
+  toggle.onclick=()=>data?leave():open();
+  a.onclick=()=>pick(0);
+  b.onclick=()=>pick(1);
+  return {draw,open,reset,leave,pick,active:()=>!!data};
+})();
+function show(n,comparing=false){
+ if(!comparing&&observation.active())observation.reset();
  const spec=current.spec;
  projection.hideNotes();
  index=n;
@@ -204,12 +318,13 @@ function show(n){
   for(const [k,val] of Object.entries({...attrs,class:'hotspot',stroke:tap?'#ffd27b':'#75efcf',fill:'#0d1b2c77','stroke-width':2.5}))mark.setAttribute(k,val);
   svg.append(mark);
  }
- $('read').textContent=(v.won?'✓ ':'')+v.reading;
+ reading($('read'),(v.won?'✓ ':'')+v.reading);
  $('scene').setAttribute('aria-label',spec.title+' · '+v.reading);
  $('take').textContent=v.won?spec.why:v.met?
    (v.stage.carry?'保留這筆讀數，下一段將沿用實驗中的設定。':'保留這筆讀數，下一段器材會回到起點。'):v.hint;
  $('back').disabled=n===0;$('next').disabled=n===records.length-1;
  Array.from($('nodes').children).forEach((b,k)=>active(b,k===n));
+ if(comparing)observation.draw();
  bookmark();
 }
 function select(r){
@@ -244,7 +359,7 @@ function filter(){
  const found=rows.filter(r=>{
   if(unit&&r.unit!==unit)return false;
   if(!words.length)return true;
-  const base=fold([r.id,r.code,r.topic,r.unit,r.spec.title,r.spec.goal,r.spec.question,r.spec.method,...r.spec.chapters,...r.spec.stages.map(p=>p.goal)].join(' '));
+  const base=fold([r.id,r.code,r.topic,r.unit,r.spec.title,r.spec.goal,r.spec.question,r.spec.evidence?.ask,r.spec.method,...r.spec.chapters,...r.spec.stages.map(p=>p.goal)].join(' '));
   const names=S.partCaptions.get(r.id),notes=S.notes.get(r.id),hits=[];
   for(const word of words){
    if(base.includes(word))continue;
@@ -278,6 +393,13 @@ document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&document.body.classList.contains("projecting")){
   (document.body.classList.contains("show-qr")?$("qr-toggle"):$("present")).click();return;
  }
+ if(observation.active()){
+  const k=e.key.toLowerCase();
+  if(k==='escape'){e.preventDefault();observation.leave();$('pair-mode').focus();return}
+  if(['pageup','pagedown','1','2'].includes(k)){
+   e.preventDefault();if(!e.repeat)observation.pick(k==='1'||k==='pageup'?0:1);return;
+  }
+ }
  const command={PageDown:"next",PageUp:"back",v:"model",V:"model"}[e.key];
  if(!command)return;
  e.preventDefault();
@@ -285,13 +407,16 @@ document.addEventListener("keydown",e=>{
  else $(command).click();
 });
 function openBookmark(){
- const [id,kind,token,view]=location.hash.slice(1).split('/');
+ const [id,kind,token,view,last]=location.hash.slice(1).split('/');
  const row=kind==='demo'&&rows.find(r=>r.id===id);
  if(row)$('q').value=$('filter').value='';
  filter();
  if(!row)return;
  if(current!==row)select(row);
  show(S.timeline(row.spec).seek(token).index);
+ if((view==='pair'||last==='pair')&&[row.spec.evidence?.first,row.spec.evidence?.second].includes(token)){
+   observation.open(token===row.spec.evidence.second);
+ }
  if((view==='3d')!==!$('solid').hidden)$(view==='3d'?'model':'flat').click();
 }
 window.addEventListener('hashchange',openBookmark);

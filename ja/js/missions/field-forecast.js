@@ -969,7 +969,9 @@
     const x=u=>23+5.77*u;
     const mode=(closed,i)=>(1+i*(1+closed))/(1+closed);
     const tone=(l,closed,i)=>c*50*mode(closed,i)/l;
-    const signal=(l,closed,a,i)=>abs(sin(mode(closed,i)*PI*a/l));
+    // All lengths are integer centimetres. An exact whole number of
+    // half wavelengths is a node, including when sin(kπ) has roundoff.
+    const signal=(l,closed,a,i)=>(a*(1+i*(1+closed)))%(l*(1+closed))===0?0:abs(sin(mode(closed,i)*PI*a/l));
     const peak=target===1?"第2":"第3";
     return {
       prompt:"左端は開口。音速 "+c+" m/s。管の基本振動数を "+low+" Hz，"+peak+"共鳴を "+high+" Hz にする。マイクは基本音の音圧振幅を 80% 以上拾い、この高音を全く拾わない位置に置く。各振動の腹を 100% とする。",
@@ -981,8 +983,12 @@
       focus:2,action:"二つの音圧を測る",motion:{ms:4300,labels:["基本音の音圧","共鳴の切り替え","高音の節"]},
       aim(u,w,_,g){
         const [l,m,a]=g.values,cap=abs(g.x-x(l)-13)<=35;
-        if(g.y>=139||g.y>=77&&abs(g.x-x(a))<=13&&(!cap||a<l))return [2,nearest(mic,(u-23)/5.77)];
-        if(g.y>45&&!cap)return null;
+        // Keep the two numerical displays inert. The probe rides on
+        // the lower rail and can be grabbed in either pressure trace.
+        if(g.y>=139&&g.y<=179&&g.x>=12&&g.x<=x(48)+22||
+            g.y>=55&&g.y<=143&&abs(g.x-x(a))<=13&&a<l&&(!cap||g.x<=x(l)-5))
+          return [2,nearest(mic,(u-23)/5.77)];
+        if(g.y>=139||g.x<106||g.x>402||g.y>45&&!cap)return null;
         return [[0,nearest(length,(u-36)/5.77)],[1,w>=62?1:0]];
       },
       judge([l,m,a]){
@@ -994,30 +1000,44 @@
         return [ok,fmt(f)+" / "+fmt(g)+" Hz · "+place+clue];
       },
       draw({R,L,W,P,C,blue,mint,gold,ink,dim,steel,bg},[l,m,a],sent,t=1){
-        const end=x(l),tap=x(a),i=t>=.5?target:0,n=mode(m,i);
-        const sinAt=z=>sin(PI*n*z),phase=cos(8*PI*t);
-        R(23,56,end-23,75,"#10283b",bg,0);
-        for(const y of [56,130])L(23,y,end,y,steel,8);
-        L(23,93,end,93,dim,1,true);
-        if(sent){
-          for(const [j,f] of [1,-1,phase].entries())P(seq(91).map(k=>[23+(end-23)*k/90,93-32*f*sinAt(k/90)]),j===2?mint:steel,j===2?3:1);
-          for(let k=0;k<=n;k++)C(23+(end-23)*k/n,93,3.5,ink,bg);
-        }
-        R(end-4,m?54:6,9,m?78:35,gold,gold,2);
+        const end=x(l),tap=x(a),phase=cos(8*PI*t);
+        // This is one microphone and two successive sweeps. A node in
+        // the second sweep cannot erase either resonant frequency.
+        R(23,54,end-23,78,"#10283b",bg,0);
+        for(const y of [54,132])L(23,y,end,y,steel,6);
+        L(23,93,end,93,steel,1);
+        R(end-4,m?52:6,9,m?82:35,gold,gold,2);
         R(end+5,m?86:18,23,14,gold,bg,4);
         L(end+17,44,end+17,74,gold,2,true);
         for(const p of mic)L(x(p),143,x(p),p%10===0?156:150,dim,1.5);
-        if(a<l)L(tap,159,tap,92,blue,3);
-        C(tap,a<l?93:139,6.5,blue,bg,2);
+        if(a<l)L(tap,159,tap,60,blue,2,true);
+        else C(tap,140,6.5,blue,bg,2);
         R(tap-10,149,20,18,blue,ink,4);
         W(63,23,l+" cm",ink,18);
-        W(109,184,"x = "+a+" cm",blue,17);
-        W(334,184,sent?fmt(tone(l,m,i))+" Hz":"? Hz",mint,16);
-        R(431,32,30,101,bg,dim,6);
-        const amp=sent&&a<l?signal(l,m,a,i):null;
-        if(amp>.002)R(435,129-92*amp,22,92*amp,blue,"none",3);
-        W(446,151,amp===null?"—":round(amp*100)+"%",ink,15);
-        W(446,15,"MIC",blue,15);
+        W(90,184,"x = "+a+" cm",blue,17);
+        W(440,24,"MIC",blue,17);
+        for(const [j,i]of [0,target].entries()){
+          const seen=sent&&(!j||t>=.5),active=j===+(t>=.5),n=mode(m,i),cy=74+38*j;
+          const hue=j?gold:mint,amp=seen&&a<l?signal(l,m,a,i):null;
+          L(23,cy,end,cy,dim,1,true);
+          if(seen){
+            const trace=f=>seq(91).map(k=>[23+(end-23)*k/90,cy-14*f*sin(PI*n*k/90)]);
+            for(const s of [-1,1])P(trace(s),dim,1.2);
+            P(trace(active?phase:1),hue,active?2.7:2);
+            for(let k=0;k<=n;k++)C(23+(end-23)*k/n,cy,2.9,ink,bg,1);
+          }
+          if(a<l){
+            if(amp!==null)L(tap,cy-14*amp,tap,cy+14*amp,blue,4);
+            C(tap,cy,4.6,blue,bg,1.4);
+          }
+          R(405,cy-18,69,36,bg,seen?hue:steel);
+          W(439,cy-5,amp===null?"—":round(amp*1000)/10+"%",ink,16);
+          L(412,cy+9,466,cy+9,steel,5);
+          if(amp>1e-8)L(412,cy+9,412+54*amp,cy+9,hue,5);
+          if(!j)L(455.2,cy+4,455.2,cy+14,ink,1.5);
+          const label=i===0?"①":i===1?"②":"③";
+          W(251+j*148,184,label+" "+(seen?fmt(tone(l,m,i)):"?")+" Hz",hue,16);
+        }
       }
     };
   });

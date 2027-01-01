@@ -198,7 +198,9 @@
   // in the tooltip and the accessible name. A measured value is never cut.
   const compactNames=new Map([
     ["移動左索吊耳","左索吊耳"],["移動右索吊耳","右索吊耳"],
-    ["B · 開一格","B · 一格"],
+    ["A · 連開兩格","A"],["B · 開一格","B"],["C · 快熱三格","C"],
+    ["ON · 啟動接點","ON"],["OFF · 停止接點","OFF"],
+    ["水浴探頭","探頭"],["感測器接座","換探頭"],
     ["發報 ①","①"],["發報 ②","②"],["發報 ③","③"],["發報 ④","④"],["發報 ⑤","⑤"],
     ["入射高度微調","高度微調"],["入射動能","動能"],
     ["第二脈衝發射頭","脈衝二"],
@@ -395,7 +397,7 @@
     }
     icon.style.transform="rotate("+angle+"rad)";
   }
-  function mount({root,work,bench,bar,el,button,spec,interact,grab,custom}){
+  function mount({root,work,bench,bar,el,button,spec,interact,grab,custom,appendQuantities}){
     if(!spec.volume)return null;
     let scene=null,model=null,frame=null,render=0,disposed=false,open=false,locked=false,show=true;
     let az=0,elevation=0,zoom=1,observer=null,gesture=null,reset=true,changed=true,total=0;
@@ -453,6 +455,14 @@
     const compactTip=angles&&el("p","muted compact-instruction",notes,"拖背景旋轉，雙指縮放。");
     const meter=grab?el("div","model-reading",notes):null;
     meter?.setAttribute("aria-hidden","true");
+    // A live 3D reading and its recorded result use the same grouping.
+    // Keep the literal spaces for selection and the original status text.
+    function showReading(text){
+      if(meter.textContent===text)return;
+      if(!appendQuantities){meter.textContent=text;return;}
+      meter.replaceChildren();
+      appendQuantities(meter,text);
+    }
     pointer.id="volume-instruction";
     panel.id="volume-panel";tab.setAttribute("aria-controls",panel.id);
     panel.hidden=true;tab.setAttribute("aria-expanded","false");
@@ -605,7 +615,7 @@
         document.addEventListener("keydown",escapeGrip,true);
         window.addEventListener("blur",cancelGrip);
         feedback.textContent="";
-        if(!custom)meter.textContent=frame.reading||part.label;
+        if(!custom)showReading(frame.reading||part.label);
       },true);
       function trace(e,finish=false){
         if(!grip||e.pointerId!==grip.id)return;
@@ -689,7 +699,7 @@
         if(text!==fullText){
           node.title=part.label;
           node.dataset.short="true";
-          node.setAttribute("aria-label",text+" · "+part.label);
+          node.setAttribute("aria-label",part.label.startsWith(text+" · ")?part.label:text+" · "+part.label);
         }
         custom?.decorate?.(node,i,part);
         // Leave room beyond the label for the entire stroke. This matters
@@ -858,7 +868,7 @@
       refreshLabels(){positions=[];schedule();},
       update(v,readOnly){
         frame=v;changed=true;locked=readOnly;
-        if(grip&&v.reading)meter.textContent=v.reading;
+        if(grip&&v.reading)showReading(v.reading);
         schedule();
       },
       dispose(){disposed=true;detach();}

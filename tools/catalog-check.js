@@ -56,6 +56,12 @@ const width=Number(wide);
             expect.push(...[1,2,3].map(k=>id+"/teach/apply/"+k));
           }else expect.push(id+"/challenge");
         }
+        if(mode==="teach"){
+          const pair=li.querySelector(".catalog-pair"),token=li.dataset.observation;
+          expect.push(id+"/demo/"+token);
+          if(!token||pair?.getAttribute("href")!=="missions.html?view=2d#"+id+"/demo/"+token||
+            pair.getBoundingClientRect().height<44||!pair.textContent.trim()||!pair.getAttribute("aria-label")?.includes(pair.textContent))problems.push(id+" demo");
+        }else if(li.querySelector(".catalog-pair"))problems.push(id+" stale demo");
         if(!expect.every(h=>hashes.includes("#"+h)))problems.push(id);
       }
       return problems;
@@ -92,6 +98,14 @@ const width=Number(wide);
   // A teacher changing experiments keeps the projection, but choosing
   // self-study explicitly must exit it in this same tab.
   await select("teach");
+  const token=await first.getAttribute("data-observation");
+  await first.locator(".catalog-pair").click();
+  await p.locator(".observation #observation-ask").waitFor();
+  assert.equal(new URL(p.url()).hash,"#freefall/demo/"+token);
+  assert.equal(new URL(p.url()).searchParams.get("view"),"2d");
+  assert.equal(await p.locator(".observation .paired[open]").count(),0);
+  await p.goBack({waitUntil:"domcontentloaded"});
+  await nav.locator('[href="#teach"][aria-current]').waitFor();
   await first.locator(".catalog-direct").first().click();
   await p.locator("#sim-root[data-sim-id=freefall] .lesson-investigate").first().waitFor();
   await p.goto(new URL("#projectile",base).href,{waitUntil:"domcontentloaded"});

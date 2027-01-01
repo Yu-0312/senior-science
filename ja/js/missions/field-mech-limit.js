@@ -908,66 +908,94 @@
     const [w,m]=[[12,.25],[18,.375],[10,.5]][v];
     const load=f=>({want:w-.6*f,limit:.8*f*m});
     const pin=(f,o)=>[335-2.88*f+.6*o,38+2.16*f+.8*o];
+    const height=f=>100-2.8*load(f).want,side=[410,460];
     return {
       prompt:"小物体を質点とみなします。斜めの棒で重さ "+w+" N の小片を鉛直な壁に押しつけます。押す力の水平成分は 0.8F、上向き成分は 0.6F、μₛ＝"+m+"。静止できる最小と最大の力を求め、2 つの止め輪を設定してください。",
       hint:"押す力が小さいと摩擦力は上向きで、さらに強く押すと逆向きになります。両方の限界でそのときの垂直抗力を使います。",
       why:"強く押すと上に滑ることもあります。棒が水平に近づくと、どんな条件で押す力の上限がなくなりますか？",
       axes:["最小の力（N）","最大の力（N）"].map((label,i)=>({label,choices:range(12,5,5),rail:true,start:i?8:0})),
-      gesture:"右側で必要な摩擦力を下限から上限までなぞろう。上から下へ引くほど押す力が強くなります。斜めの棒に沿って二つの輪の微調整もできます。",action:"支持を試す",
+      gesture:"棒に沿って止め輪を動かし、左の 2 点を帯の上下の縁に合わせます。右の目盛りの中央をなぞって両端を決め、左右の印で微調整することもできます。",action:"支持を試す",
       aim(x,y,z,g){
         const [u,h]=from(g,x,y),[a,b]=g?.values||z;
-        if(u>=400&&u<=472&&h>=18&&h<=183){
-          // In static equilibrium f_required = W − 0.6 F. Capture the
-          // signed friction limits, then invert to the two rod settings.
+        if(u>=398&&u<=476&&h>=18&&h<=183){
+          // A sweep measures two signed friction demands. Touching just
+          // one edge of the gauge must never erase the other stop.
           const force=p=>tick((w-(100-p)/2.8)/3-1,11);
+          if(abs(u-435)>12){
+            const i=u<435?0:1,p=height(i?b:a);
+            if(abs(h-p)>21)return null;
+            return [i,force(p+y-h)];
+          }
+          if(abs(y-h)<4||y<0||y>200)return [[0,a/5-1],[1,b/5-1]];
           const i=force(h),j=force(y);
           return [[0,min(i,j)],[1,max(i,j)]];
         }
         const d=(f,o)=>{const [x,y]=pin(f,o);return hypot(x-u,y-h);};
         const r=d(a,-10),s=d(b,10);
         if(min(r,s)>24)return null;
-        return [r<s?0:1,tick(((335-x)*.8+(y-38)*.6)/18-1,11)];
+        const i=r<s?0:1,f=i?b:a;
+        return [i,tick(f/5-1+((u-x)*.8+(y-h)*.6)/18,11)];
       },
       judge([a,b]){
         const low=load(a),high=load(b),i=close(low.want,low.limit),ok=i&&close(high.want,-high.limit);
+        const reading=({want,limit})=>(close(want,0)?"":want>0?"↑":"↓")+fmt(abs(want))+"/"+fmt(limit)+" N";
+        const note="必要な摩擦力／限界 · 下限 "+reading(low)+" · 上限 "+reading(high)+"。";
+        if(ok)return [true,note+"両方の輪が下向きと上向きに滑り出す境界に合いました。"];
+        if(a>=b)return [false,note+"小さい力から順に試し、摩擦力の向きにも注目してください。"];
         const {want,limit}=i?high:low;
-        return [ok,(i?"上限":"下限")+"で必要な摩擦力は "+fmt(abs(want))+" N、最大 "+fmt(limit)+" N。"+(ok?"両方の輪が下向きと上向きに滑り出す境界に合いました。":i?"上限では下向きの摩擦力が最大になります。":"まず上向きの摩擦力が最大になる位置を探してください。")];
+        const feedback=want>limit+1e-7?"上向きの成分と最大静止摩擦力を合わせても足りず、小片は下に滑ります。":
+          want< -limit-1e-7?"重力と下向きの最大静止摩擦力を合わせても足りず、小片は上に滑ります。":
+          i?"まだ静止できます。押す力を増やして、下向きの摩擦力が限界になる点を探してください。":
+          "まだ静止できます。押す力を減らして、上向きの摩擦力が限界になる点を探してください。";
+        return [false,note+(i?"上限を確認します。":"下限を確認します。")+feedback];
       },
       motion:{ms:2850,labels:["ゼロから力を増やす","下限の摩擦を確認","上限の摩擦を確認"]},
-      draw({C,L,P,R,W,A,mint,blue,gold,steel,bg,ink,dim},[a,b],tested,phase=1){
+      draw({C,L,P,R,W,A,mint,blue,gold,steel,bg,ink,dim,red},[a,b],tested,phase=1){
         R(379,15,19,169,steel,dim,3);R(335,18,44,40,blue,ink,5);
         L(335,38,162.2,167.6,steel,16);
         for(const k of range(12,5,5))L(...pin(k,-5),...pin(k,5),dim,2);
-        if(!tested){
-          const height=f=>100-2.8*load(f).want;
-          L(435,17,435,182,dim,2);
-          L(404,100,466,100,dim,2,true);
-          for(let i=5;i<=60;i+=5)L(426,height(i),444,height(i),dim,1.5);
-          L(435,height(a),435,height(b),ink,3);
-          for(const [f,c,x]of [[a,mint,420],[b,gold,450]]){
-            L(435,height(f),x,height(f),c,2.5);C(x,height(f),6,c,ink,1.5);
-            const cap=load(f).limit;
-            for(const s of [-1,1])L(x-9,100+s*2.8*cap,x+9,100+s*2.8*cap,c,1.8);
-          }
-        }
-        for(const [f,c,o] of [[a,mint,-10],[b,gold,10]]){
-          const [x,y]=pin(f,o);
+        // The wedge contains all possible static friction forces.
+        // The sloping white segment is the *required* force. Its end can
+        // lie outside the wedge; that is not an actual friction force.
+        const X=f=>29+1.94*f,Y=z=>98-2.28*z,point=f=>[X(f),Y(load(f).want)];
+        const reach=load(60).limit;
+        P([[X(0),Y(0)],[X(60),Y(reach)],[X(60),Y(-reach)]],blue,1.8,"#18384f",true);
+        L(X(0),36,X(0),162,dim,1.4);L(X(0),Y(0),X(60),Y(0),dim,1.4,true);
+        W(14,42,"f",ink,18);W(92,183,"F (N)",ink,17);
+        for(let j=0;j<=60;j+=5)L(X(j),162,X(j),j%10?158:154,dim,1.4);
+        W(40,17,a+" N",mint,18);W(116,17,b+" N",gold,18);
+        const trial=j=>j?a+(b-a)*max(0,2*phase-1):a*min(1,2*phase);
+        const first=tested?trial(0):a,last=tested?(phase<.5?first:trial(1)):b;
+        L(...point(tested?0:first),...point(last),ink,2.4);
+        L(435,19,435,181,dim,2);
+        L(401,100,471,100,dim,1.6,true);
+        for(let i=5;i<=60;i+=5)L(429,height(i),441,height(i),dim,1.5);
+        if(!tested)L(435,height(a),435,height(b),ink,3);
+        for(const [j,f,c] of [[0,a,mint],[1,b,gold]]){
+          const [x,y]=pin(f,j?10:-10);
           C(x,y,8,c,bg,2);
-          if(tested){
-            const z=o<0?421:449;
-            if(o<0||phase>=.5){
-              const effort=o<0?a*min(1,2*phase):a+(b-a)*(2*phase-1);
-              const {want,limit}=load(effort);
-              L(z,100-2.8*limit,z,100+2.8*limit,steel,10);
-              for(const s of [-1,1])L(z-8,100+s*2.8*limit,z+8,100+s*2.8*limit,dim,2);
-              L(z-6,100,z+6,100,ink,2);
-              if(abs(want)>.01)A(z,100,z,100-2.8*want,c,3);
-              C(...pin(effort,0),4,c,ink);
-            }
+          if(tested&&j&&phase<.5)continue;
+          const effort=j?last:first,{want,limit}=load(effort);
+          const z=side[j],target=height(effort),[px,py]=point(effort);
+          L(px,py,px,162,c,1.3,true);
+          if(j)P([[px,py-7],[px+7,py],[px,py+7],[px-7,py]],bg,1.4,c,true);
+          else C(px,py,5.5,c,bg,1.4);
+          const top=100-2.8*limit,end=100+2.8*limit;
+          L(z,top,z,end,steel,9);
+          for(const y of [top,end])L(z-9,y,z+9,y,c,2);
+          if(!tested)L(435,target,z,target,c,2.5);
+          else{
+            // Draw the demand up to the static limit. Beyond it, leave
+            // a gap and a red cross instead of claiming a kinetic force.
+            const hit=max(top,min(end,target));
+            if(abs(hit-100)>.1)A(z,100,z,hit,c,3);
+            C(...pin(effort,0),4,c,ink);
           }
+          if(tested&&abs(want)>limit+1e-7){
+            for(const s of [-1,1])L(z-5,target-s*5,z+5,target+s*5,red,2.6);
+          }else if(!tested)C(z,target,6,c,ink,1.5);
         }
-        W(92,42,a+" N",mint,19);W(92,76,b+" N",gold,19);
-        A(324,46,343,32,ink,3);A(358,63,358,105,gold,3);
+        A(319,50,343,32,ink,3);A(358,63,358,105,gold,3);
         W(336,137,w+" N",gold,19);
       }
     };

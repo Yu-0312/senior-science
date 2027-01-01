@@ -717,14 +717,22 @@
     k.pad("管長與端蓋",plate(len,closed),"a0",corners,{second:1});
     const sensor=m=>[X(m),180,52],x=X(mic);
     k.box(sensor(mic),20,16,31,"blue");
-    k.path([[x,180,52],[x,109,52],[x,109,7]],2.6,"chrome");
-    disc(k,x,109,5,7.5,12,"dark");
-    disc(k,x,109,12,6.5,2,"blue");
+    const probe=mic<len?109:156;
+    k.path([[x,180,52],[x,probe,52],[x,probe,7]],2.6,"chrome");
+    disc(k,x,probe,5,7.5,12,"dark");
+    disc(k,x,probe,12,6.5,2,"blue");
     rail(k,2,"測聲探頭",mic/2-1,seq(24).map(i=>sensor(2*(i+1))));
-    k.box([432,143,4],33,128,25,"slate");
-    k.box([432,143,18],25,116,4,"dark");
-    const h=sent&&mic<len?abs(sin(PI*n*mic/len)):0;
-    for(const j of seq(10))k.box([432,192-10.6*j,21],18,7,3,h>j*.1+.05?"glow":"steel");
+    // A peak-hold meter keeps the first reading when we change the
+    // driving frequency. Engraved stripes count peaks, not harmonics.
+    k.box([432,137,4],51,142,25,"slate");
+    for(const j of [0,1]){
+      const x=421+22*j,i=j?(v===2?2:1):0,mode=(1+i*(1+closed))/(1+closed);
+      const h=sent&&mic<len&&(!j||t>=.5)?abs(sin(PI*mode*mic/len)):0;
+      k.box([x,143,18],19,116,4,"dark");
+      for(let s=0;s<=i;s++)k.box([x+5*s-2.5*i,76,18],3,8,3,"chalk");
+      for(const r of seq(10))k.box([x,192-10.6*r,21],14,7,3,h>r*.1+.05?j?"sun":"glow":"steel");
+      if(!j)k.box([x,112.5,23],19,1.5,1,"chalk");
+    }
     if(sent){
       const at=(u,f)=>[X(u*len),109-28*f*sin(PI*n*u),0];
       for(const f of [-1,1])k.path(along(78,u=>at(u,f)),.94,"steel");

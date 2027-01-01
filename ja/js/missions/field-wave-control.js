@@ -1036,11 +1036,14 @@
     const [a,b,p,q]=[[200,300,160,186],[200,400,42,186],[100,400,500.2,551.2]][v];
     const read=(t,e,w)=>e*(t/100)**4+(1-e)*(w/100)**4;
     return {
-      prompt:"不透明な灰色板を一定温度に保ちます。一様な黒い壁の温度が "+a+"、"+b+" K のとき、カメラの表示は順に "+p+"、"+q+" です。黒体の表示は (T/100)⁴、灰色板の反射率は 1−ε です。板の温度と放射率 ε を復元してください。",
+      prompt:"不透明な灰色板を一定温度に保ちます。一様な黒い壁の温度が "+a+"、"+b+" K のとき、カメラの表示は順に "+p+"、"+q+" です。黒体の表示は (T/100)⁴、反射率は ρ＝1−ε です。板の温度と放射率 ε を求めてください。",
       hint:"カメラの表示は板の温度での黒体の値の ε 倍と、壁の温度での黒体の値の (1−ε) 倍の和です。2 回の差を取るとどの項が消えますか。",
       why:"カメラは測定対象が反射した周囲の放射も受けます。板と壁が同じ温度なら、1 回の測定で表面の放射率の高低を見分けられますか。",
-      axes:[{label:"板の温度（K）",choices:range(200,550,25),start:5,rail:true},{label:"放射率 ε",choices:range(.1,1,.1),start:4,rail:true}],
-      gesture:"左のつまみで温度、灰色板で放射率を変えます。どちらかの測定値の下の青い点を右へ引くと反射率が増し、元の測定値に最も近くなる温度に調整されます。撮影後、もう一方の値を比べます。",
+      // An isothermal reference makes the second exposure invariant to
+      // emissivity. It also keeps one detent of a compensator from
+      // answering the inverse problem on an untouched instrument.
+      axes:[{label:"板の温度（K）",choices:range(200,550,25),start:(b-200)/25,rail:true},{label:"放射率 ε",choices:range(.1,1,.1),start:4,rail:true}],
+      gesture:"最初の板の温度は下段の壁と同じです。左のつまみで温度、灰色板で放射率を変えます。片方の青い点を横に動かすと反射率が変わり、その段の値がなるべく変わらないように温度が調整されます。撮影してもう一方の値を比べます。",
       action:"黒い壁を交換",
       aim(x,y,_,g){
         const [t,e]=g.values;
@@ -1060,7 +1063,13 @@
       },
       judge([t,e]){
         const x=read(t,e,a),y=read(t,e,b),ok=Math.abs(x-p)+Math.abs(y-q)<1e-7;
-        return [ok,"熱画像の値 "+F(x)+"、"+F(y)+"。"+(ok?"2 回の反射の差も板の温度も復元できました。":Math.abs(x-y-p+q)>1e-7?"2 つの値の差が違います。放射率を変えると反射率も変わります。":x<p?"反射率は合っています。板自体の放射が足りません。":"反射率は合っています。板の温度を下げてください。")];
+        const gap=y-x,goal=q-p;
+        const clue=ok?"2 回の反射の差も板の温度も復元できました。":Math.abs(gap-goal)<1e-7?
+          x<p?"反射率は合っています。板自体の放射が足りません。":"反射率は合っています。板の温度を下げてください。":
+          (x-p)*(y-q)<0?"一方は暗すぎ、もう一方は明るすぎます。板の温度だけを変えると、両方とも同じ向きに変化します。":
+          Math.abs(x-p)<Math.abs(y-q)?"上段の方が目標に近いです。上段の青い点を動かして値をほぼ一定に保ち、下段の反射を比べます。":
+          "下段の方が目標に近いです。下段の青い点を動かして値をほぼ一定に保ち、上段の反射を比べます。";
+        return [ok,"熱画像の値 "+F(x)+"、"+F(y)+"。壁を替えたときの増加量は "+F(gap)+"、目標の増加量は "+F(goal)+"。"+clue];
       },
       motion:{ms:3100,labels:["最初の熱画像を露光","放射と反射を見分ける","壁温を変えた値と比較"]},
       draw({L,C,R,P,A,W,blue,gold,red,dim,bg,steel,ink},[t,e],tested,replay=1){
@@ -1072,24 +1081,32 @@
           R(100+i*17,47,15,101,i<e*10?"#101b26":dim);
           if(i<e*10)R(103+i*17,55,9,84,"rgba(255,136,122,"+(.13+.6*(t/550)**4)+")");
         }
-        W(184,21,t+" K",red,18);W(184,176,"ε = "+e,ink,17);
+        W(184,21,t+" K",red,18);
+        W(134,176,"ε "+e,ink,18);W(229,176,"ρ "+F(1-e),blue,18);
+        // Within each trial the two exposures have a common linear
+        // scale. White hairlines stay fixed while the bars accumulate.
+        const warm=e*(t/100)**4,scale=164/Math.max(q,read(t,e,b));
         [a,b].forEach((w,i)=>{
-          const z=36+i*100,s=read(t,e,w),warm=e*(t/100)**4;
-          W(377,z-21,w+" K",dim,17);
-          L(304,z+45,448,z+45,steel,3);
-          for(let j=0;j<10;j++)C(304+16*j,z+45,2,dim);
-          const x=304+160*(1-e);
-          L(304,z+45,x,z+45,blue,3);C(x,z+45,7,blue,ink,1.5);
-          R(302,z-9,151,18,bg,steel);
-          if(tested){
-            const part=clamp(2*replay-i,0,1),k=151*part/Math.max(80,read(t,e,b));
-            R(302,z-9,warm*k,18,red,"none",0);
-            R(302+warm*k,z-9,Math.max(0,(s-warm)*k),18,blue,"none",0);
+          const z=37+i*100,s=read(t,e,w),reflection=(1-e)*(w/100)**4;
+          const part=tested?clamp(2*replay-i,0,1):0,x=304+160*(1-e);
+          W(330,z-23,w+" K",dim,16);
+          W(423,z-23,part===1?"= "+F(s):"—",ink,17);
+          R(296,z-8,164,16,bg,steel);
+          if(part>0){
+            const k=scale*part,goal=296+(i?q:p)*scale;
+            R(296,z-8,warm*k,16,red,"none",0);
+            if(reflection)R(296+warm*k,z-8,reflection*k,16,blue,"none",0);
+            L(goal,z-11,goal,z+11,bg,4);
+            L(goal,z-11,goal,z+11,ink,2);
             if(part===1){
-              W(339,z+21,F(warm),red,17);
-              W(417,z+21,"+"+F(Math.max(0,s-warm)),blue,17);
+              W(333,z+22,F(warm),red,17);
+              W(417,z+22,"+"+F(reflection),blue,17);
             }
           }
+          L(304,z+44,448,z+44,steel,3);
+          L(304,z+44,x,z+44,blue,3);
+          for(let j=0;j<10;j++)C(304+16*j,z+44,2,dim);
+          C(x,z+44,7,blue,ink,1.5);
         });
       }
     };

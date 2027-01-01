@@ -101,6 +101,29 @@ async function check(browser){
       if(!chaptersOnly)for(const [i,b] of [...$("#nodes").children].entries()){
         b.click();verify(i);
       }
+      const previous=$("#teacher").href,canvas=$("#solid canvas");
+      const verifyScene=(b)=>{
+        const data=s.evidence,token=b?data.second:data.first,seq=S.timeline(s).seek(token).index;
+        const lesson=S.frame(s,history[seq].state);
+        if($("#goal").textContent!==data.ask||$("#read").textContent!==lesson.reading||
+           $("#solid").dataset.node!==String(seq)||canvas!==$("#solid canvas")||
+           !$("#teacher").href.endsWith("?view=3d#"+id+"/demo/"+token))throw Error(id+" mismatched observation "+token);
+        if(!$("#nodes").hidden||!$("#details").hidden||!$("#prompts").hidden||
+            $("#second-card").hidden===b||$("#second-value").textContent!==(b?lesson.reading:""))throw Error(id+" premature result");
+        if($(b?"#cue-b":"#cue-a").getAttribute("aria-pressed")!=="true")throw Error(id+" wrong cue");
+        if(document.documentElement.scrollWidth>innerWidth+2)throw Error(id+" comparison width");
+        if(document.body.classList.contains("projecting")&&
+           (document.documentElement.scrollHeight>innerHeight+2||$("#solid").clientHeight<190))throw Error(id+" comparison height");
+      };
+      $("#pair-mode").click();
+      verifyScene(false);
+      const first=$("#first-value").textContent;
+      if(first!==$("#read").textContent)throw Error(id+" missing reference");
+      $("#cue-b").click();verifyScene(true);
+      if(first!==$("#first-value").textContent)throw Error(id+" moved reference");
+      $("#cue-a").click();verifyScene(false);
+      $("#pair-mode").click();
+      if($("#teacher").href!==previous||$("#nodes").hidden||!$("#pair-buttons").hidden||!$("#pair-notes").hidden)throw Error(id+" lost original step");
       return [s.chapters.length,chaptersOnly?0:history.length];
     },{id,chaptersOnly:args.includes("--chapters")});
     chapters+=result[0];nodes+=result[1];labs++;

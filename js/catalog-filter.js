@@ -107,7 +107,12 @@
         }
         section.append(links);panel.append(section);
       };
-      action(panel,"index.html#"+id+"?teach=1","課堂演示",label,"catalog-direct");
+      const shortcuts=document.createElement("div");
+      shortcuts.className="catalog-shortcuts";
+      action(shortcuts,"index.html#"+id+"?teach=1","課堂演示",label,"catalog-direct");
+      const first=item.dataset.observation;
+      if(first)action(shortcuts,"missions.html?view=2d#"+id+"/demo/"+first,"兩幕示範",label,"catalog-direct catalog-pair");
+      panel.append(shortcuts);
       group("圖解挑戰",board[0],["第一筆","對照","解圖"],"board");
       if(app)group("讀數應用",app[0],app.slice(1),"apply");
       if(id==="photoelectric")action(panel,"index.html#photoelectric?threshold=dark&teach=1","Threshold · 光電效應",label,"catalog-direct");

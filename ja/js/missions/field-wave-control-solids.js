@@ -827,7 +827,8 @@
 
   solid("field-heat-transfer",(k,{v,q:[temp,e],sent,t})=>{
     const [a,b]=[[200,300],[200,400],[100,400]][v],warm=e*(temp/100)**4;
-    const reflected=w=>(1-e)*(w/100)**4,scale=120/max(80,warm+reflected(b));
+    const targets=[[160,186],[42,186],[500.2,551.2]][v];
+    const reflected=w=>(1-e)*(w/100)**4,scale=120/max(targets[1],warm+reflected(b));
     const temperature=T=>[54,179-(T-200)*.39,18],setting=n=>[116+145*n,184,7];
     k.view(14,21,[243,120,-2],452);
     k.baseplate(240,218,451,182);
@@ -871,7 +872,8 @@
       if(part>0){
         const l=warm*scale*part,r=reflected(w)*scale*part;
         k.box([x+l/2,y,19],l,19,4,"red");
-        k.box([x+l+r/2,y,19],r,19,4,"blue");
+        if(r)k.box([x+l+r/2,y,19],r,19,4,"blue");
+        k.box([x+targets[i]*scale,y,22],2.2,25,1.5,"chalk");
         if(i===(t<.5?0:1)){
           k.arrow([193,91,-19],[257,91,35],1.3+2*e,"laser");
           if(e<1){

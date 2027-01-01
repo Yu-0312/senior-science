@@ -1856,22 +1856,25 @@ lab("household-circuit","三枠の電力計画",
     // The two rows are independent simulated branches. Each patch chooses
     // both a timer and the supply, so the overload is local to one cell.
     if(u.final&&(m===-1||(!m&&!q.length))){
-      const pos=[0,1,2].map(i=>q[i]??-1),loads=[4,6,3,2,4,7],lit=loads.map(()=>0);
-      const draw=[6,5,3],span=[2,1,3],colors=[gold,blue,violet];
+      const pos=[0,1,2].map(i=>q[i]??-1),fixed=[4,6,3,2,4,7],loads=fixed.slice(),lit=loads.map(()=>0);
+      const profile=[[6,6],[5],[5,2,2]],colors=[gold,blue,violet];
+      const parts=fixed.map(a=>[a,0,0,0]);
       pos.forEach((start,j)=>{
         if(start<0)return;
-        for(let i=0;i<span[j];i++){
+        profile[j].forEach((amps,i)=>{
           const cell=3*Math.floor(start/3)+(start+i)%3;
-          loads[cell]+=j===2?(i?2:5):draw[j];lit[cell]|=1<<j;
-        }
+          loads[cell]+=amps;lit[cell]|=1<<j;
+          parts[cell][j+1]=amps;
+        });
       });
       const occupied=pos.filter(i=>i>=0).length,trip=loads.findIndex(n=>n>10);
       W(85,20,"A + B = "+amps(u.prior[0]?.[0]??3)+" A",red,15);
+      L(149,8,149,24,ink,2);W(176,16,"10 A",ink,15);
       for(let j=0;j<3;j++){
         const label="ABC"[j],y=62+68*j,c=colors[j],v=pos[j];
         R(10,y-25,136,51,bg,steel,8);
-        W(53,y-10,label+" "+(j===2?"5·2·2":draw[j])+" A",c,j===2?15:16);
-        for(let h=0;h<span[j];h++)C(52+(h-(span[j]-1)/2)*13,y+9,4,c);
+        W(53,y-10,label+" "+(j===2?"5·2·2":profile[j][0])+" A",c,j===2?15:16);
+        profile[j].forEach((v,h)=>R(47+(h-(profile[j].length-1)/2)*14,y+19-v*2.5,10,v*2.5,c,"none",1));
         L(87,y,117,y,dim,6);socket(116,y,c);
         if(v>=0){
           L(125,y,142,y,c,3);
@@ -1887,10 +1890,10 @@ lab("household-circuit","三枠の電力計画",
         });
         if(!m){
           u.legacy("a"+j,label,()=>[1<<j],"tap");
-          u.legacy("cam"+j,label+" · "+span[j]+" 目盛り引く",(x,t)=>{
+          u.legacy("cam"+j,label+" · "+profile[j].length+" 目盛り引く",(x,t)=>{
             if(x<214||x>448||Math.abs(t-(55+64*j))>31)return [0];
             const start=rnd((x-252)/76,0,2);
-            const next=[0,1,2].map(h=>(h-start+3)%3<span[j]?1<<j:0);
+            const next=[0,1,2].map(h=>(h-start+3)%3<profile[j].length?1<<j:0);
             while(!next.at(-1))next.pop();
             return [1<<j,...next];
           });
@@ -1904,11 +1907,21 @@ lab("household-circuit","三枠の電力計画",
         const x=245+92*(n%3),y=n<3?74:176,a=loads[n],c=a>10?red:a===10?gold:mint;
         if(!(n%3))W(191,y,n?"II":"I",ink,17);
         R(x-41,y-44,82,88,bg,c,9);
-        W(x,y-25,a+" A",c,18);bar(x-32,y-3,64,a/15,c);
-        L(x+11,y-12,x+11,y+6,ink,2);
+        W(x,y-26,a+" A",c,18);
+        // All six strips have the same 0–24 A range. Even a 7+6+5+5 A
+        // collision fits, and the pale tick stays at 10 A as plugs move.
+        let left=x-36;
+        R(left,y-10,72,14,steel,"none",1);
+        parts[n].forEach((v,j)=>{
+          if(!v)return;
+          R(left,y-10,3*v,14,j?colors[j-1]:dim,"none",0);
+          if(j)L(left,y-10,left,y+4,bg,1);
+          left+=3*v;
+        });
+        L(x-6,y-13,x-6,y+7,bg,4);L(x-6,y-13,x-6,y+7,ink,2);
         for(let j=0;j<3;j++){
           const on=lit[n]&(1<<j),p=x+23*(j-1);
-          C(p,y+24,10,on?colors[j]:steel);
+          C(p,y+24,10,on?colors[j]:steel,pos[j]===n?ink:"none");
           W(p,y+24,"ABC"[j],on?bg:dim,13);
         }
       }
@@ -2493,6 +2506,20 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
       const x=240+z*81;
       C(x,161,3,dim);C(x+12*z,161,2,dim);
     }
+    // The two bits record returns to the same bath, not the entire
+    // curve. A new contact setting clears them in trial() above.
+    if(u.final&&log){
+      const y=184;
+      for(const d of [-1,1]){
+        if(!(log&(d>0?1:2)))continue;
+        const x=240+d*75,c=d>0?red:blue,state=d>0?mint:gold;
+        L(240+d*110,y,x+d*21,y,c,3);
+        R(x-21,y-11,42,22,bg,c,6);
+        W(x,y,d>0?"ON":"OFF",state,15);
+        A(x-d*23,y,240+d*7,y,c,3);
+      }
+      C(240,y,4,bg,ink,2);
+    }
     C(391,52,38,bg,on?mint:steel);
     for(let j=0;j<4;j++)L(391,52,...at(391,52,26,tau*(j/4+(on?u.t:0))),on?mint:dim,11);
     C(391,52,6,bg,on?mint:dim);
@@ -2519,7 +2546,12 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
       }
       return mode?[p,pos,run,record,t,mode,s0,s1]:[p,pos,run,record,t];
     });
-    const read="I = "+f(amps(h))+" mA    "+(on?"ON":"OFF")+
+    // A displayed equality can imply a switch that never occurred. Keep
+    // the usual precision unless rounding changes the indicated contact.
+    const current=amps(h),contact=i=>sign*(i-start)>=0?1:sign*(i-stop)<=0?-1:0;
+    let digits=2,shown=f(current);
+    while(digits<6&&contact(+shown)!==contact(current))shown=f(current,++digits);
+    const read="I = "+shown+" mA    "+(on?"ON":"OFF")+
       (u.final?" · "+(sign>0?"ON ≥ ":"ON ≤ ")+f(start,1)+(sign>0?" · OFF ≤ ":" · OFF ≥ ")+f(stop,1)+" mA · 25°C   ON "+(log&1?"✓":"—")+"   OFF "+(log&2?"✓":"—"):"");
     const hot=sign*(amps(2)-start)>=0,cold=sign*(amps(0)-stop)<=0;
     const inside=sign*(amps(1)-start)<0&&sign*(amps(1)-stop)>0;
@@ -3159,6 +3191,18 @@ lab("lorentz","半円軌道でゲートを通す",
     W(377,24,"mv/|q| = 3.15 T·cm",ink,14);
     if(shot){
       const pts=wall<0?trace:trace.slice(0,wall);
+      if(u.final&&angle!=null&&b&&sign>0&&wall<0){
+        // The visible chord is shorter than a diameter for an oblique
+        // launch. Keep the actual center outside the frame if it lies there.
+        const cx=102-r*Math.sin(alpha),cy=55+dy/2,px=cx+r;
+        L(102,55,102,55+dy,blue,2.5);
+        if(cx>=102){
+          if(cx>102){L(102,cy,cx,cy,ink,1.5,true);L(cx,cy,102,55,ink,1.8);}
+          L(cx,cy,px,cy,ink,1.8);
+          C(cx,cy,3.5,ink);
+        }else L(102,cy,px,cy,ink,1.5,true);
+        W(374,173,"r = "+f(r/10)+" cm",ink,14);
+      }
       P(pts,gold,2);
       C(...orbit(u.t*(pts.length-1)/160),6,mint);
       C(...pts.at(-1),6,pass?mint:red);
@@ -3182,8 +3226,8 @@ lab("lorentz","半円軌道でゲートを通す",
       u.drag("coil","コイルのプラグ · 向き／強さ",323+10*b,s>0?94:149,(x,y)=>
         [y<121?1:-1,rnd((x-323)/10,0,13),a,0,tilt]);
       R(393,188,56,36,bg,gold,8);u.tap("send","逆符号のイオンを発射",421,206,()=>[s,b,a,1,tilt]);
-      const report=!shot?"":!b?" · B = 0":sign<0?" · ↑":wall>=0?" · 壁に衝突":(" · ↓ "+f(dy/10)+" cm"+(pass?"":" · Δ "+f((dy-126)/10)+" cm"));
-      return [shot&&pass,"α "+tilt+"° · B "+(s>0?"⊙ ":"⊗ ")+f(b/10)+" T"+report,
+      const report=!shot||!b?"":sign<0?" · ↑":wall>=0?" · 壁に衝突":(" · ↓ "+f(dy/10)+" cm"+(pass?"":" · Δ "+f((dy-126)/10)+" cm"));
+      return [shot&&pass,"α "+tilt+"° · B "+(b?(s>0?"⊙ ":"⊗ "):"")+f(b/10)+" T"+report,
         !shot?"まず入射方向を比べます。斜め入射でも入口から出口までの距離は直径でしょうか。":
         !b?"磁場が 0 なら磁力は働かず、イオンは入射方向へ直進します。":
         sign<0?"上にそれました。上下の端子の磁場の向きと電荷の符号を比べましょう。":
@@ -4852,16 +4896,31 @@ lab("mutual-induction","一つの電流ピークと二つの誘導電圧",
   "平らな区間でも電流は流れますが、磁束が変化しないので誘導電圧はありません。増加時と減少時の電流変化は逆で、電圧を時間で積分した値は打ち消し合います。相互インダクタンスを大きくすると低いピーク電流でも同じ波形が作れます。",
   [3,3,4],[["plateau",138,127,185,127],["link",356,47]],([d,j,m,end],u)=>{
     const t=d/2,i=j/2,flat=end!=null,awaiting=u.final&&!flat&&d===4&&j===8,N=flat||awaiting?8:6,dx=186/N,e=end??(awaiting?d+2:d);
-    const a=-m*j/d,b=m*j/(N-e),x=45+dx*d,y=205-19.5*j;
+    // Each pair of dots crosses the same value of peak linkage on the
+    // two ramps. A constant current has linkage, but induces no voltage.
+    const a=-m*j/d,b=m*j/(N-e),x=45+dx*d,y=205-19.5*j,sx=386-15*(m-4),phi=m*j/2,bh=11*phi/32;
+    W(353,12,"M·Iₘ = "+f(phi,1)+" mWb",mint,13);
+    R(257,21,192,6,bg,"none",0);R(257,21,6*phi,6,mint,"none",0);
+    for(let k=1;k<16;k++)L(257+12*k,21,257+12*k,27,2*k<=phi?bg:steel,k%4?1:1.6);
+    R(257,21,192,6,"none",steel);W(249,24,"0",dim,11);W(463,24,"32",dim,11);
     R(247,52,216,13,steel,dim);
-    loop(257,58,58,53,6);loop(386-15*(m-4),58,53,53,5,blue);
-    for(const x of [326,356,386,416])C(x,92,3,x===386-15*(m-4)?blue:dim);
+    R(257,58.5-bh/2,sx-231,bh,"#50eed199","none",0);L(257,58.5,sx+26,58.5,mint,1);
+    loop(257,58,58,53,6);loop(sx,58,53,53,5,blue);
+    for(const x of [326,356,386,416])C(x,92,3,x===sx?blue:dim);
     cart(45,43,231,205);W(130,23,"I₁  "+i+" A",gold,15);
     ticks(45,205,45,49,8,2);
     for(let j=1;j<=4;j++)W(24,205-39*j,j,dim,13);
     for(let k=1;k<N;k++)L(45+dx*k,49,45+dx*k,205,steel,1);
+    for(let q=2;q<phi;q+=2){
+      const r=q/phi,yk=205-19.5*j*r;
+      L(45+dx*d*r,yk,231-dx*(N-e)*r,yk,"#50eed166",1);
+    }
     if(u.final)L(45,127,231,127,red,2,true);
     P([[45,205],[x,y],[45+dx*e,y],[231,205]],gold,3);
+    for(let q=2;q<phi;q+=2){
+      const r=q/phi,yk=205-19.5*j*r;
+      C(45+dx*d*r,yk,2,mint);C(231-dx*(N-e)*r,yk,2,mint);
+    }
     if(flat)for(const k of [d,e])C(45+dx*k,y,5,gold,bg);
     W(146,226,"Δt "+f(t)+(flat||awaiting?" / "+f((e-d)/2):"")+" / "+f((N-e)/2)+" s",ink,14);
     const full=Math.max(12,Math.abs(a),Math.abs(b));
@@ -5982,15 +6041,37 @@ lab("cathode-ray-em","速度選別から比電荷へ",
       }
       A(51,h0,128,h0,gold);
       P(path(55,p=>at(128,cy,14.4*radius,(p-.5)*Math.PI)),mint,3);
+      const rx=128+14.4*r,ax=128+14.4*radius;
       L(128,31,128,214,dim,1,true);
-      L(119,cy,137,cy,mint,2.4);
+      L(86,120,128,120,gold,1.4,true);
+      L(106,cy,ax,cy,mint,1.5,true);
+      if(Math.abs(cy-120)>.5){
+        L(96,120,96,cy,mint,2);
+        L(rx,120,rx,cy,gold,1.5,true);
+      }
+      L(86,cy,106,cy,mint,2.6);
+      C(96,120,5.2,bg,gold,1.8);
+      C(96,cy,3.1,mint);
+      C(128,cy,3.2,mint);
       R(128,114,14.4*r,13,bg,gold);
-      ticks(128,120,128+14.4*r,120,2*r,2);socket(128,120,ink,5);
-      L(128,120,128+14.4*r,120,gold,3);
-      L(128+14.4*r,110,128+14.4*r,130,gold,2);
-      W(309,120,f(r,1)+" cm",gold);
+      ticks(128,120,rx,120,2*r,2);socket(128,120,ink,5);
+      L(128,120,rx,120,gold,3);
+      L(rx,110,rx,130,gold,2);
+      if(Math.abs(cy-120)>.5)C(rx,cy,3.2,bg,gold,1.8);
+      W(295,120,f(r,1)+" cm",gold);
       R(274,36,181,45,bg,steel,8);
       W(345,59,Bm+" mT",strong?blue:ink);
+      R(335,85,137,64,bg,steel,8);
+      W(360,99,"mT",ink,13);
+      W(424,99,"Br (mT·cm)",ink,13);
+      W(360,117,"1",violet,14);
+      R(390,113,46,8,bg,dim,3);
+      if(saved)R(390,113,clamp(4.6*r0,0,46),8,violet,violet,3);
+      W(454,117,saved?r0.toFixed(1):"—",saved?violet:dim,14);
+      W(360,135,"1.25",strong?blue:dim,14);
+      R(390,131,46,8,bg,dim,3);
+      if(strong&&aligned)R(390,131,clamp(4.6*Bm*r,0,46),8,mint,mint,3);
+      W(454,135,strong&&aligned?(Bm*r).toFixed(1):"—",strong&&aligned?mint:dim,14);
       W(364,166,"v = "+f(E/B/1e6,1)+" × 10⁶ m/s",ink,15);
       if(saved)W(364,196,"1 mT · 5.0 cm",violet,15);
       u.tap("field","偏向磁場を切り替える",421,58,()=>[j,m,r,h,1-strong,0,saved]);

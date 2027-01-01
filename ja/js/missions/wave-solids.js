@@ -2479,10 +2479,13 @@
     const bend=sample(36,r=>[190-89*cos(PI*r),144+46*sin(PI*r),0]);
     path([[101,26,0],...bend,[279,26,0]],19,"glass");
     path([[101,h,0],...bend,[279,t,0]],15,"water");
-    for(const x of [101,279]){
+    // Side posts hold the glass by its clamp rings, and two braces carry
+    // the sight plate. From the front no support crosses water or oil.
+    for(const [x,s,top] of [[101,-1,55],[279,1,16]]){
       hoop([x,26,0],19,2.3,"chrome",[0,1,0]);
-      k.stand(x,55,-40,214);rod([x,138,-40],[x,138,-18],4,"steel");
+      k.stand(x+26*s,top,0,214);rod([x+26*s,138,0],[x+20*s,138,0],4,"steel");
       hoop([x,138,0],19,2.6,"copper",[0,1,0]);
+      rod([x-21*s,138,4],[190+16*s,157,13],2.6,"steel");
     }
     for(const [x,y,v] of [[101,h,H],[279,t,R]])if(v){
       rod([x,y-4*v,0],[x,y,0],15,"hot");
@@ -2490,7 +2493,8 @@
     }
     // Sight both interfaces against one plane. A front-on view keeps
     // equal levels horizontal and the height difference strictly vertical.
-    box([190,119,15],35,185,6,"dark");
+    // The plate ends above the bend, so the water there stays unbroken.
+    box([190,97,15],35,141,6,"dark");
     for(let j=-6;j<=6;j++)box([197,103+j*10,19],j%2?10:17,1.8,2,"chalk");
     rod([85,103,21],[296,103,21],1.18,"glow");
     for(const [i,y] of [h,t].entries()){
@@ -2506,16 +2510,48 @@
       for(const y of [h,t])k.arrow([182,103,22],[182,y,22],r,"chalk");
     }
     rod([279,20,0],[279,32,0],17,"rubber");
-    path([[279,20,0],[279,10,0],[374,10,0],[374,105,0]],4,"steel");
+    // One continuous air line runs through the stopper to the regulator.
+    // Gasket, cap, gland nuts and elbows close each joint on this side.
+    path([[279,35,0],[279,10,0],[374,10,0],[374,107,0]],4,"steel");
+    rod([279,21,0],[279,24.5,0],19.5,"rubber");rod([279,15,0],[279,21,0],20.5,"steel");
+    rod([279,10,0],[279,15,0],9,"brass");rod([374,98,0],[374,107,0],9,"brass");
+    for(const x of [279,374])k.ball([x,10,0],6,"steel");
+    // The valve lever lies along the pipe: open. A clamp seats the line
+    // on top of the right post.
+    rod([332,10,0],[350,10,0],8.5,"brass");rod([341,3,0],[341,-5,0],3,"chrome");
+    box([341,-6.5,0],32,4,7,"steel");rod([301.5,10,0],[308.5,10,0],7,"copper");
     const range=k.final?(p+1000)/2000:p/1500;
     rod([374,106,0],[374,215,0],22,"slate");gauge(k,374,117,26,41,range,"sun",k.final?10:12);
+    rod([374,160,0],[374,167,0],24,"steel");rod([374,214,0],[374,206,0],29,"dark",26);
     if(k.final){
       const x=101+178*R/amount;
       rod([101,193,40],[279,193,40],11,"glass");rod([101,193,40],[279,193,40],8,"hot");
       rod([x-4,193,40],[x+4,193,40],13,"steel");rod([x,193,50],[x,193,64],5,"brass");
-      for(const x of [101,279])path([[x,193,40],[x,193,72],[x,30,72],[x,30,17]],1.7,"chrome");
+      // The oil lines climb in front of the posts and drop in from above,
+      // which leaves both interfaces clear.
+      for(const [x,s] of [[101,-1],[279,1]]){
+        const u=x+26*s,v=x+7*s;
+        path([[x,193,40],[u,193,40],[u,193,9],[u,12,9],[v,12,11],[v,34,11]],1.7,"chrome");
+      }
       k.slide("油を左右に分ける",[x,193,64],"divide",[[101,193,64,120,216],[279,193,64,290,216]]);
-      k.slide("加圧または減圧",[374-35*cos(PI*range),117-35*sin(PI*range),33],"pump",sample(50,t=>[374-35*cos(t*PI),117-35*sin(t*PI),33,396,216-200*t]));
+      // The gauge is the readout. A reversible pressure regulator has
+      // nearly twice the usable travel of the semicircular hand.
+      const lever=t=>[430,210-200*t,34];
+      for(const x of [350,398])box([x,136,31],12,2.3,1.5,"chalk");
+      box([398,136,31],2.3,12,1.5,"chalk");
+      box([431,110,12],19,208,21,"dark");
+      rod([430,10,25],[430,210,25],2,"chrome");
+      for(let i=0;i<=50;i++)box([432,210-4*i,27],i===25?21:i%5?6:12,i%5?1.15:2,1.2,i===25?"glow":"chalk");
+      path([[374,177,0],[430,177,0],[430,177,4]],3,"steel");
+      // Brass unions join the pump line; a strap ties riser and slide.
+      for(const x of [396,414])rod([x,177,0],[x+7.5,177,0],7.5,"brass");
+      box([399,64,4],50,6,5,"steel");
+      // Only the knob that moves is painted. It rides on the carriage.
+      const grip=lever(range)[1];
+      rod([440,grip,34],[457,grip,34],6.5,"mint");
+      box(lever(range),21,9,12,"brass");
+      box([430,210-200*range,41],21,2,2,"dark");
+      k.slide("加圧または減圧",lever(range),"pump",sample(50,t=>[...lever(t),396,216-200*t]));
     }else{
       rod([52,170,0],[52,42,0],12,"glass");
       if(H)rod([52,170,0],[52,170-9.6*H,0],9,"hot");
@@ -2552,8 +2588,24 @@
       coil([x,168,-9],[x,174-h,-9],42,4,2.5,on?"laser":"copper");
       // A surface probe reads ΔT on identical, unobstructed 0–40 K
       // scales. A short sample still touches the probe at its base.
-      k.path([[x+24,165,15],[x+46,165,30],[x+46,159,51]],3,"steel");
-      thermometer(k,x+46,159,51,121,delta/40,8);
+      const side=live&&i?-1:1,probe=x+side*46,rack=x+side*49;
+      k.path([[x+side*24,165,15],[probe,165,30],[probe,159,51]],3,"steel");
+      // The scale hooks over the rim and stands on the pedestal. A ceramic
+      // bridge on the tie rods holds the metal down without a heat leak.
+      box([rack,51,18],7,8,55,"steel");rod([rack,158,46],[rack,182,46],3.5,"steel");
+      box([x,171.5-h,-9],102,5,8,"ceramic");
+      if(live){
+        // Both probes keep the same 0–40 K graduations. A disconnected
+        // probe has no reading, including after a trial on the other side.
+        box([probe+side*3,98.5,46],18,121,3,"dark");
+        rod([probe,159,51],[probe,38,51],4.7,"glass");
+        if(on)rod([probe,159,51],[probe,159-116*delta/40,51],2.8,"laser");
+        k.ball([probe,159,51],5.5,on?"red":"steel");
+        for(let j=0;j<=8;j++){
+          const y=159-14.5*j;
+          k.beam([probe+4*side,y,51],[probe+(j%2?8:12)*side,y,51],j%2?1.5:2,1,"chalk");
+        }
+      }else thermometer(k,probe,159,51,121,delta/40,8);
       for(const dx of [-49,49])rod([x+dx,55,-9],[x+dx,175,-9],2,"chrome");
       box([x,187,59],66,29,22,"dark");
       rod([x,187,69],[x,187,on?74:79],11,on?"red":"brass");
@@ -2563,18 +2615,66 @@
     if(live){
       const pos=(x,y)=>[125+214*(x-116)/239,145+.88*(y-150),94];
       for(let i=0;i<2;i++){
-        const center=116+239*i,num=i?b:a;
+        const center=116+239*i,num=i?b:a,cx=125+214*i;
         const ring=t=>pos(center-68*cos(PI*t),150+68*sin(PI*t));
-        k.path(sample(14,ring),9,"slate");
+        // The terminals sit on an insulating arc board between steel rails.
+        // Both ends stop below the zero marks of the thermometers.
+        const rim=(r,t,z)=>{
+          const v=PI*(.02+.96*t),[x,y]=pos(center-r*cos(v),150+r*sin(v));
+          return [x,y,z];
+        };
+        for(let j=0;j<7;j++)k.beam(rim(69.5,max(0,(j-.1)/7),95),rim(69.5,min(1,(j+1.1)/7),95),25.5,6,"rubber");
+        for(const r of [55,84])k.path(sample(14,t=>rim(r,t,98)),2.2,"steel");
+        // A bent foot stands on the bench. One lead feeds the heater box.
+        k.path([[cx-61,160,88.5],[cx-61,206.5,88.5],[cx+61,206.5,88.5],[cx+61,160,88.5]],3.5,"steel");
+        k.path([[cx-50,168,93],[cx-46,180,80],[cx-33,184,64]],2.6,"rubber");
         for(let j=1;j<=8;j++){
           const [x,y,z]=ring((j-1)/7);
           rod([x,y,z+4],[x,y,z+11],8,j<=num?i?"sun":"ray":"steel");
           rod([x,y,z+10],[x,y,z+13],4,j===num?"glow":"dark");
         }
       }
-      const pin=pos(236,151);
-      box([pin[0],pin[1]-24,94],28,36,20,"dark");
-      rod([pin[0],pin[1]-10,94],pin,7,"brass");k.ball(pin,10,"sun");
+      const tA=5*a,tB=2.5*b,yA=112-2*tA,yB=112-2*tB,dT=abs(tA-tB);
+      rod([232,122,22],[232,210,22],7,"slate");
+      rod([232,204,22],[232,211,22],18,"slate");
+      box([232,72,20],48,96,8,"dark");
+      box([232,24,22],52,5,12,"slate");
+      box([232,120,22],52,6,12,"slate");
+      k.path([[171,82,46],[188,82,46],[208,82,22]],2.4,a?"ray":"steel");
+      k.path([[293,82,46],[276,82,46],[256,82,22]],2.4,b?"sun":"steel");
+      rod([232,112,25],[232,32,25],1.4,"chrome");
+      for(let h=0;h<=8;h++){
+        const y=112-10*h;
+        box([232,y,25.5],h%2?10:18,h%2?1:1.4,h%2?1.2:1.6,h%2?"steel":"ceramic");
+      }
+      if(a){
+        for(let j=0;j<a;j++)box([218,112-10*(j+.5),26],8,8.4,4,"ray");
+        rod([214,yA,28],[231,yA,28],1.6,"ray");
+      }
+      if(b){
+        for(let j=0;j<b;j++)box([246,112-5*(j+.5),26],8,3.8,4,"sun");
+        rod([233,yB,28],[250,yB,28],1.6,"sun");
+      }
+      if(a&&b){
+        if(dT){
+          box([232,(yA+yB)/2,30.5],5,abs(yA-yB),1.5,"laser");
+          disc(k,[230,yA,32],2.4,"ray");
+          disc(k,[234,yB,32],2.4,"sun");
+        }else{
+          rod([214,yA,29],[250,yA,29],2.2,"glow");
+          disc(k,[232,yA,30],4.2,"glow");
+        }
+      }
+      const pin=pos(236,151),[px,py]=pin;
+      // Grip, ceramic guard and live tip park in an insulating cup on
+      // their own stand. The lead returns to the post of the meter.
+      box([px,py-27,94],28,30,20,"slate");
+      rod([px,py-12,94],[px,py-8,94],10.5,"ceramic");
+      rod([px,py-10,94],pin,7,"brass");k.ball(pin,10,"sun");
+      rod([px,py+8,94],[px,py+15,94],11,"ceramic",8);
+      k.path([[px,py+14,94],[px,py+28,94],[px,py+42,78],[px,208,78]],4.2,"steel");
+      rod([px,210,78],[px,205,78],10,"dark",8);
+      k.path([[px+10,py-30,86],[px+20,py-24,66],[px+17,py+6,44],[234,168,27]],2.6,"rubber");
       k.pad("パルス加熱用の電極",pin,"contact",plateMap(24,126,448,239,pos));
       return;
     }
@@ -3516,6 +3616,8 @@
   solid("sound-intensity",(k,[a,b,mute,recorded,mode=0,u=0,v=0])=>{
     const {box,ball,rod,hoop,mark}=k;
     const survey=k.final&&mode>=0,X=240+34*u,Z=-34*v;
+    const reference=[1/a**2,1/b**2],levelAt=[1/((u+a)**2+v*v),1/((u-b)**2+v*v)];
+    const scale=82/Math.max(...reference,...levelAt);
     if(survey){
       k.view(3,42,[240,153,9],541);
       box([240,205,8],501,16,271,"slate");
@@ -3551,11 +3653,13 @@
         if(mode){
           const points=sample(8,t=>[x+t*(X-x),90,t*Z]);
           for(let j=0;j<8;j+=2)rod(points[j],points[j+1],1.5,i?"glow":"sun");
-          const db=80-10*Math.log10((u-j*d)**2+v*v);
-          const width=3.5*(db-55),centre=240+j*164;
-          box([centre,206,139],94,20,8,"dark");
-          box([centre-44+width/2,206,144],width,7,2,i?"glow":"sun");
         }
+        // The two outer meters are linear. The white witness marks
+        // carry over from the source survey. Only the centre uses dB.
+        const width=scale*levelAt[i],centre=240+j*164;
+        box([centre,206,139],94,20,8,"dark");
+        box([centre-41+width/2,206,144],width,9,2,i?"glow":"sun");
+        box([centre-41+scale*reference[i],206,146],2.3,16,1.5,"chalk");
         continue;
       }
       k.slide(i?"右スピーカーの台座":"左スピーカーの台座",[x,188,50],i?"right":"left",[1,6].map(d=>[240+j*34*d,188,50,240+j*30*d,162]));
@@ -6969,9 +7073,11 @@
       box([370,149,69],102,77,11,"dark");
       for(const [j,a] of [i,held].entries()){
         if(!a)continue;
-        const dx=31*clamp(4*(height*Math.tan(rad(a))-d*Math.tan(Math.asin(4*sin(rad(a))/3))),-1,1);
+        // Two shape-coded lamps show which aperture's image is on
+        // each side. Only the spots in the tank encode displacement.
+        const dx=22*Math.sign(height*Math.tan(rad(a))-d*Math.tan(Math.asin(4*sin(rad(a))/3)));
         const h=j?151:128;
-        rod([333,h,77],[407,h,77],2,"slate");box([370,h,79],2,15,3,"steel");
+        for(const sign of sides)box([370+sign*22,h,77],31,18,3,"slate");
         if(j){
           hoop([370-dx,h,81],5,1.35,"sun");
           path([[365,h-5,81],[375,h-5,81],[375,h+5,81],[365,h+5,81],[365,h-5,81]].map(([x,y,z])=>[x+dx,y,z]),1.4,"uv");

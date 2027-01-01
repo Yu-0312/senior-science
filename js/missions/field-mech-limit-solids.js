@@ -705,26 +705,43 @@
     k.rod(pin(0),pin(63),9,"chrome");disc(k,316,50,0,9,54,"brass");
     k.box([112,211,0],51,13,65,"steel");
     for(let j=0;j<12;j++)k.rod(pin(5+5*j,-7,9),pin(5+5*j,7,9),1.3,"dark");
+    // A signed load diagram, not a second set of controls. Only the
+    // point(s) currently under test leave a trace during playback.
+    const chart=(F,f)=>[70+2.1*F,73-1.94*f,-38];
+    const pt=F=>chart(F,w-.6*F);
+    k.rod([67,86,-47],[67,216,-47],3,"steel");
+    k.box([132,73,-45],150,123,9,"slate");
+    k.rod(chart(0,28),chart(0,-27),1.15,"chrome");
+    k.rod(chart(0,0),chart(60,0),1.15,"steel");
+    for(const s of [-1,1])k.rod(chart(0,0),chart(60,48*s*mu),1.65,"blue");
+    const first=sent?a*clamp(2*t):a,last=sent?(t<.5?first:a+(b-a)*(2*t-1)):b;
+    k.rod(pt(sent?0:first),pt(last),1.6,"chalk");
     for(const i of [0,1]){
-      const h=i?13:-13,c=i?"hot":"mint",p=j=>pin(5+j*5,h,11);
+      const h=i?15:-15,c=i?"hot":"mint",p=j=>pin(5+5*j,h,14),j=q[i]/5-1;
       k.rod(p(0),p(11),2.1,"slate");
-      k.box(p(q[i]/5-1),11,16,20,c,-atan2(3,4));
+      k.box(p(j),12,19,16,c,-atan2(3,4));
+      k.rod(pin(q[i],h,17),pin(q[i],h,25),5.4,c);
+      rail(k,i,i?"高限環":"低限環",12,j,n=>pin(5+5*n,h,25));
       const x=i?443:412;
       k.box([x,114,3],23,204,14,"slate");
-      const at=j=>[x,113-3*(w-3*(j+1)),18];
-      rail(k,i,i?"高限摩擦需求":"低限摩擦需求",12,q[i]/5-1,at);
-      if(!sent){
-        const n=.8*q[i]*mu;
-        k.rod([x,113-3*n,12],[x,113+3*n,12],3.2,"steel");
-        for(const s of [-1,0,1])k.rod([x-9,113+3*n*s,14],[x+9,113+3*n*s,14],1.3,"chalk");
-        k.ball(at(q[i]/5-1),5,c);
+      for(let row=0;row<12;row++){
+        const y=113-3*(w-3*(row+1));
+        k.rod([x-9,y,11],[x-5,y,11],.86,"chrome");
       }
-      if(!sent||t<i/2)continue;
-      const effort=i?a+(b-a)*(2*t-1):a*clamp(2*t),f=w-.6*effort,n=.8*effort*mu;
-      k.rod([x,113-3*n,12],[x,113+3*n,12],4,"steel");
-      for(const p of [-1,0,1])k.rod([x-9,113+3*n*p,14],[x+9,113+3*n*p,14],1.3,"chalk");
-      k.arrow([x,113,18],[x,113-3*f,18],2.5,i?"sun":"glow");
-      k.ball(pin(effort,0,13),4,c);
+      if(sent&&i&&t<.5)continue;
+      const effort=i?last:first,f=w-.6*effort,n=.8*effort*mu;
+      k.ball(pt(effort),4.3,i?"hot":"glow");
+      k.rod([x,113-3*n,12],[x,113+3*n,12],3.2,"steel");
+      for(const s of [-1,0,1])k.rod([x-9,113+3*n*s,14],[x+9,113+3*n*s,14],1.35,"chalk");
+      if(!sent)k.ball([x,113-3*f,18],5,c);
+      else{
+        k.arrow([x,113,18],[x,113-3*max(-n,min(n,f)),18],2.5,i?"sun":"glow");
+        if(abs(f)>n+1e-7){
+          const y=113-3*f;
+          for(const s of [-1,1])k.rod([x-6,y-6*s,20],[x+6,y+6*s,20],1.8,"laser");
+        }
+        k.ball(pin(effort,0,13),4,c);
+      }
     }
     k.arrow([339,76,4],[339,76+w*4,4],2.6,"brass");
   });

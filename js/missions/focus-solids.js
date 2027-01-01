@@ -251,9 +251,11 @@
         for(let j=0;j<4;j++)box([x-12+8*j,187,33.4],5,3,.9,j===t%4?"blue":"steel");
       }
     });
-    box([188,207,32],24,12,24,"dark");
-    rod([188,202,32],[188,199,32],9,"chrome");
-    rod([188,199,32],[188,196,32],7.3,"red");
+    if(!live||k.atlas){
+      box([188,207,32],24,12,24,"dark");
+      rod([188,202,32],[188,199,32],9,"chrome");
+      rod([188,199,32],[188,196,32],7.3,"red");
+    }
     mark("擺錘",bob);mark("懸點",[240,31,10]);
     const notch=(j,r=48,z=23)=>[75+r*sin(tau*j/4),87-r*cos(tau*j/4),z];
     rod([118,78,-17],[118,96,-17],7.7,"brass");
@@ -269,20 +271,32 @@
       for(const x of [115,365])rod([x,213,49],[x,221,75],4,"chrome");
       for(let i=0;i<=16;i++){
         ball([X(i),Y(i),79],3.5,"chalk");
-        if(i)rod([X(i-1),Y(i-1),79],[X(i),Y(i),79],1,"steel");
+        if(i){
+          const crossing=i-i%2;
+          const hue=start<0?null:crossing===start?"sun":crossing===start+gap?"violet":null;
+          rod([X(i-1),Y(i-1),79],[X(i),Y(i),79],hue?2.1:1,hue||"steel");
+        }
       }
       const slot=Math.max(0,start);
       for(let i of [slot,slot+gap]){
         box([X(i),221,84],13,41,3,"glass");
         for(const s of [-1,1])box([X(i)+s*7,221,86],2,41,2,i===slot?"brass":"violet");
-        ball([X(i),221,88],4,i===slot?"sun":"violet");
+        ball([X(i),Y(i),88],4.6,i===slot?"sun":"violet");
+        if(i===slot||start>=0){
+          const grip=[X(i),i===slot?202:240,93];
+          box([grip[0],grip[1],87],18,9,7,"steel");
+          ball(grip,6,i===slot?"sun":"violet");
+        }
       }
       for(let j=1;j<=8;j++)ball(notch(j/2,48,16),5,j===gap?"hot":"steel");
       const at=notch(gap/2);
       rod([75,87,15],at,2.7,"brass");ball(at,7,"sun");
       k.pad("節拍輪",at,"gap",[[17,29],[133,29],[133,145],[17,145]].map(([x,y])=>[x,y,23,x,y]));
-      k.slide("光電閘",[X(slot),221,88],"reader",[[40,221,88,40,204],[240,221,88,240,204]]);
-      mark("清空票券",[188,196,32]);k.atlas?.(0,1,3,4,2);
+      k.slide("光電閘",[X(slot),202,93],"reader",[[40,202,93,40,182],[240,202,93,240,182]]);
+      if(k.atlas)mark("清空票券",[188,196,32]);
+      if(start>=0)k.slide("沿底片移第二讀頭",[X(slot+gap),240,93],"exposure",
+        Array.from({length:8},(_,i)=>[X(slot+i+1),240,93,X(slot+i+1),226]));
+      k.atlas?.(0,1,3,4,2);
       return;
     }
     for(let j=0;j<4;j++){

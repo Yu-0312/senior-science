@@ -833,8 +833,8 @@
         const a=speeds.at(-1),b=a+t/inertia;
         angle+=(a+b)/2;speeds.push(b);
       }
-      const final=speeds[4],safe=min(...speeds)>=0&&max(...speeds)<=limit;
-      return {speeds,final,angle,safe,ok:safe&&angle===target&&final===0};
+      const final=speeds[4],fault=speeds.findIndex(w=>w<0||w>limit);
+      return {speeds,final,angle,fault,ok:fault===-1&&angle===target&&final===0};
     };
     const choices=[-2,-1,0,1,2],X=j=>235+58*j,Y=n=>103-28*n;
     return {
@@ -842,21 +842,42 @@
       hint:"各拍の角速度の変化は、トルクを慣性モーメントで割って秒数をかけた値です。4 区間の平均角速度から全体の回転角を求めます。",
       why:"同じトルクを同じ時間だけ加えると、早い段階で加えた方がその後の角変位に大きく影響します。正と負の 2 拍を入れ替えると、最後の角速度と総回転角はどう変わりますか。",
       axes:range(4,1).map(i=>({label:"第 "+i+" 拍（N·m）",choices,start:2})),
-      action:"印刷を開始",gesture:"右の 4 列にトルクを描きます。中央の線より上が正、下が負です。金色の印が停止位置です。",
-      aim(x,y){
-        if(x<203)return null;
-        return [tick((x-X(0))/58,3),tick((Y(-2)-y)/28,4)];
+      action:"印刷を開始",gesture:"4 拍のトルクを一筆で描きます。1 拍ずつ上下に動かしてもかまいません。回転台の内側で回転角を確認します。逆転や速度超過があった拍には×が付きます。",
+      aim(x,y,values,g){
+        if(x<203||x>446||y<24||y>182){
+          if(g)g.stroke=null;
+          return null;
+        }
+        const i=tick((x-X(0))/58,3),mark=(j,h)=>[j,tick((Y(-2)-h)/28,4)];
+        if(!g)return mark(i,y);
+        // A quick stroke may jump across a whole beat between pointer
+        // events. Sample the centre of each column actually crossed.
+        // Keep the last beat editable until the finger leaves its column.
+        const last=g.stroke;
+        const sample=j=>{
+          const q=last&&last.x!==x?max(0,min(1,(X(j)-last.x)/(x-last.x))):1;
+          const d=abs(X(j)-(last?last.x+q*(x-last.x):x));
+          if(last?.i===j&&last.best.d<d-1e-7)return last.best;
+          return {d,y:last?last.y+q*(y-last.y):y};
+        };
+        g.stroke={x,y,i,best:sample(i)};
+        if(!last||i===last.i)return mark(i,y);
+        const changes=[mark(i,y)],sign=Math.sign(i-last.i);
+        for(let j=last.i;j!==i;j+=sign)changes.push(mark(j,sample(j).y));
+        return changes;
       },
       judge(torques){
-        const {speeds,angle,final,safe,ok}=run(torques);
-        return [ok,"各拍の終わりの角速度は "+speeds.slice(1).join(" / ")+" rad/s、総回転角は "+fmt(angle)+" rad。"+
-          (ok?"印の位置で版が止まりました。":!safe?(min(...speeds)<0?"逆転しました。最初の負のトルクを遅らせるか弱めてください。":"回転速度が上限を超えました。前半の加速を抑えるか、早く減速してください。"):
+        const {speeds,angle,final,fault,ok}=run(torques);
+        const turns=Math.trunc(abs(angle)/(2*PI));
+        const note="各拍の終わりの角速度は "+speeds.slice(1).join(" / ")+" rad/s、総回転角は "+fmt(angle)+" rad。"+
+          (turns?(angle>0?"正方向に少なくとも ":"逆方向に少なくとも ")+turns+" 回転。":"");
+        return [ok,note+(ok?"印の位置で版が止まりました。":fault>0?"第 "+fault+(speeds[fault]<0?" 拍で初めて逆転しました。この拍の開始時にどれだけの角運動量が残っていましたか。":" 拍で初めて速度を超えました。どの拍で加速を抑えるか、早めに減速できますか。"):
           final?"まだ回っています。まずトルクと時間の積の 4 拍分の合計を調整してください。":angle<target?"回転角が足りません。トルクの合計を保ち、正のトルクを 1 拍早めてください。":"回りすぎました。トルクの合計を保ち、負のトルクを 1 拍早めてください。")];
       },
       motion:{ms:3600,labels:["初めの回転速度","最初の 2 拍を比較","印の位置を確認"]},
       draw({P,C,R,L,W,dim,ink,bg,steel,mint,gold,blue,red},torques,tested,phase=1){
         const point=(a,r)=>[100+r*cos(a),94-r*sin(a)];
-        const {angle,ok,speeds}=run(torques);
+        const {ok,speeds}=run(torques);
         C(100,94,72,steel,dim,3);C(100,94,51,bg,dim);
         for(let j=0;j<=12;j++)L(...point(.5*j,61),...point(.5*j,71),ink,1.5);
         P([point(target-.1,82),point(target+.1,82),point(target,67)],gold,2,gold,true);
@@ -867,16 +888,27 @@
           const t=min(1,max(0,time-i));
           return s+speeds[i]*t+z*t*t/(2*inertia);
         },0),c=tested&&phase===1?(ok?mint:red):blue;
+        // Unwrapped signed displacement. A return stroke erases the
+        // sector it traverses; never accumulate the absolute distance.
+        for(let j=0;j*2*PI<abs(direction);j++){
+          const span=Math.sign(direction)*min(2*PI,abs(direction)-j*2*PI);
+          const r=45-8*j,N=max(2,Math.ceil(abs(span)*8));
+          P(range(N+1).map(k=>point(span*k/N,r)),span<0?red:mint,4);
+        }
         L(100,94,...point(direction,57),c,5);C(...point(direction,57),7,c,ink);
         C(100,94,12,bg,dim);C(100,94,5,dim);
-        W(101,181,target+" rad",gold,19);
+        W(100,183,(tested?Number(direction.toFixed(2))+" rad → ":"")+target+" rad",gold,18);
         for(const j of choices)L(205,Y(j),447,Y(j),j===0?ink:steel,1.8);
         for(const [i,t] of torques.entries()){
           const x=X(i),y=Y(t),c=t>0?blue:t<0?gold:dim;
           const active=tested&&time>=i&&time<i+1;
-          const w=speeds[i]+t*min(1,max(0,time-i))/inertia;
+          const w=speeds[i]+t*min(1,max(0,time-i))/inertia,rounded=Number(w.toFixed(2));
+          const error=tested&&time>i&&(min(speeds[i],w)<0||max(speeds[i],w)>limit);
+          const reading=w<0&&!rounded?"<0":w>limit&&rounded===limit?">"+limit:rounded;
           if(active)R(x-26,34,52,138,bg,c,7);
-          W(x,21,tested&&time>=i?Number(w.toFixed(2)):"#"+(i+1),tested&&time>=i?(w<0||w>limit?red:mint):ink,19);
+          const compact=error&&String(reading).length>3;
+          W(error?x-6:x,19,tested&&time>=i?reading:"#"+(i+1),tested&&time>=i?(w<0||w>limit?red:mint):ink,compact?16:18);
+          if(error)for(const d of [-1,1])L(x+19,19-4*d,x+27,19+4*d,red,2.5);
           if(t)R(x-17,min(y,103),34,abs(y-103),steel,c,4);
           R(x-20,y-12,40,24,bg,c,5);W(x,y,t,c,19);
         }

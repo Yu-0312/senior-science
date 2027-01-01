@@ -833,8 +833,8 @@
         const a=speeds.at(-1),b=a+t/inertia;
         angle+=(a+b)/2;speeds.push(b);
       }
-      const final=speeds[4],safe=min(...speeds)>=0&&max(...speeds)<=limit;
-      return {speeds,final,angle,safe,ok:safe&&angle===target&&final===0};
+      const final=speeds[4],fault=speeds.findIndex(w=>w<0||w>limit);
+      return {speeds,final,angle,fault,ok:fault===-1&&angle===target&&final===0};
     };
     const choices=[-2,-1,0,1,2],X=j=>235+58*j,Y=n=>103-28*n;
     return {
@@ -842,21 +842,42 @@
       hint:"每拍角速度改變量等於力矩除以轉動慣量再乘秒數。把四段的平均角速度排出來，就能求總轉角。",
       why:"相同大小的力矩施加相同時間，越早作用，越能改變後續角位移。若把一正一負兩拍交換位置，末速與總轉角各會怎麼變？",
       axes:range(4,1).map(i=>({label:"第 "+i+" 拍（N·m）",choices,start:2})),
-      action:"啟動印花",gesture:"在右側四列塗出力矩。中線以上為正，以下為負。金色缺口是停印位置。",
-      aim(x,y){
-        if(x<203)return null;
-        return [tick((x-X(0))/58,3),tick((Y(-2)-y)/28,4)];
+      action:"啟動印花",gesture:"用一筆畫過四拍力矩，也可單獨上下調整。啟動後看轉盤內圈的轉角，叉號標出曾倒轉或超速的拍子。",
+      aim(x,y,values,g){
+        if(x<203||x>446||y<24||y>182){
+          if(g)g.stroke=null;
+          return null;
+        }
+        const i=tick((x-X(0))/58,3),mark=(j,h)=>[j,tick((Y(-2)-h)/28,4)];
+        if(!g)return mark(i,y);
+        // A quick stroke may jump across a whole beat between pointer
+        // events. Sample the centre of each column actually crossed.
+        // Keep the last beat editable until the finger leaves its column.
+        const last=g.stroke;
+        const sample=j=>{
+          const q=last&&last.x!==x?max(0,min(1,(X(j)-last.x)/(x-last.x))):1;
+          const d=abs(X(j)-(last?last.x+q*(x-last.x):x));
+          if(last?.i===j&&last.best.d<d-1e-7)return last.best;
+          return {d,y:last?last.y+q*(y-last.y):y};
+        };
+        g.stroke={x,y,i,best:sample(i)};
+        if(!last||i===last.i)return mark(i,y);
+        const changes=[mark(i,y)],sign=Math.sign(i-last.i);
+        for(let j=last.i;j!==i;j+=sign)changes.push(mark(j,sample(j).y));
+        return changes;
       },
       judge(torques){
-        const {speeds,angle,final,safe,ok}=run(torques);
-        return [ok,"各拍末角速度 "+speeds.slice(1).join(" / ")+" rad/s，共轉 "+fmt(angle)+" rad。"+
-          (ok?"印模在記號上停住。":!safe?(min(...speeds)<0?"轉盤倒轉了。延後或減少最早的負力矩。":"轉速超限。減少前段加速，或提早煞車。"):
+        const {speeds,angle,final,fault,ok}=run(torques);
+        const turns=Math.trunc(abs(angle)/(2*PI));
+        const note="各拍末角速度 "+speeds.slice(1).join(" / ")+" rad/s，共轉 "+fmt(angle)+" rad。"+
+          (turns?(angle>0?"正向已超過 ":"反向已超過 ")+turns+" 圈。":"");
+        return [ok,note+(ok?"印模在記號上停住。":fault>0?"第 "+fault+(speeds[fault]<0?" 拍先倒轉。檢查這一拍開始時還剩多少角動量。":" 拍先超速。哪一拍可以少加速或提早煞車？"):
           final?"還在轉。先調整四拍合計的角衝量。":angle<target?"停得太早。試把正力矩提早一拍，保持合計力矩。":"轉過頭了。試把負力矩提早一拍，保持合計力矩。")];
       },
       motion:{ms:3600,labels:["記下起轉速度","比較前兩拍","查看停印位置"]},
       draw({P,C,R,L,W,dim,ink,bg,steel,mint,gold,blue,red},torques,tested,phase=1){
         const point=(a,r)=>[100+r*cos(a),94-r*sin(a)];
-        const {angle,ok,speeds}=run(torques);
+        const {ok,speeds}=run(torques);
         C(100,94,72,steel,dim,3);C(100,94,51,bg,dim);
         for(let j=0;j<=12;j++)L(...point(.5*j,61),...point(.5*j,71),ink,1.5);
         P([point(target-.1,82),point(target+.1,82),point(target,67)],gold,2,gold,true);
@@ -867,16 +888,27 @@
           const t=min(1,max(0,time-i));
           return s+speeds[i]*t+z*t*t/(2*inertia);
         },0),c=tested&&phase===1?(ok?mint:red):blue;
+        // Unwrapped signed displacement. A return stroke erases the
+        // sector it traverses; never accumulate the absolute distance.
+        for(let j=0;j*2*PI<abs(direction);j++){
+          const span=Math.sign(direction)*min(2*PI,abs(direction)-j*2*PI);
+          const r=45-8*j,N=max(2,Math.ceil(abs(span)*8));
+          P(range(N+1).map(k=>point(span*k/N,r)),span<0?red:mint,4);
+        }
         L(100,94,...point(direction,57),c,5);C(...point(direction,57),7,c,ink);
         C(100,94,12,bg,dim);C(100,94,5,dim);
-        W(101,181,target+" rad",gold,19);
+        W(100,183,(tested?Number(direction.toFixed(2))+" rad → ":"")+target+" rad",gold,18);
         for(const j of choices)L(205,Y(j),447,Y(j),j===0?ink:steel,1.8);
         for(const [i,t] of torques.entries()){
           const x=X(i),y=Y(t),c=t>0?blue:t<0?gold:dim;
           const active=tested&&time>=i&&time<i+1;
-          const w=speeds[i]+t*min(1,max(0,time-i))/inertia;
+          const w=speeds[i]+t*min(1,max(0,time-i))/inertia,rounded=Number(w.toFixed(2));
+          const error=tested&&time>i&&(min(speeds[i],w)<0||max(speeds[i],w)>limit);
+          const reading=w<0&&!rounded?"<0":w>limit&&rounded===limit?">"+limit:rounded;
           if(active)R(x-26,34,52,138,bg,c,7);
-          W(x,21,tested&&time>=i?Number(w.toFixed(2)):"#"+(i+1),tested&&time>=i?(w<0||w>limit?red:mint):ink,19);
+          const compact=error&&String(reading).length>3;
+          W(error?x-6:x,19,tested&&time>=i?reading:"#"+(i+1),tested&&time>=i?(w<0||w>limit?red:mint):ink,compact?16:18);
+          if(error)for(const d of [-1,1])L(x+19,19-4*d,x+27,19+4*d,red,2.5);
           if(t)R(x-17,min(y,103),34,abs(y-103),steel,c,4);
           R(x-20,y-12,40,24,bg,c,5);W(x,y,t,c,19);
         }

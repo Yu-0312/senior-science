@@ -109,13 +109,24 @@
     const needle=(x,r,z)=>along(342,126,r,PI*(.5-x/8),z);
     k.path(steps(42,t=>needle(6*t-3,80,30)),1.3,"steel");
     for(let n=-6;n<=6;n++)k.rod(needle(n/2,n%2?74:68,31),needle(n/2,81,31),n?1.3:2,n?"chalk":"glow");
+    for(const x of [267,417])k.box([x,123,30],9,2,3,"chalk");
+    k.box([417,123,30.25],2,9,3.5,"chalk");
     if(sent)k.rod(needle(0,0,34),needle(diff(I),77,34),2.1,"sun");
     cap(k,342,126,36,7,8,"brass");
     for(const [a,i] of [lo,hi].entries()){
       const y=166+26*a;
       k.box([342,y,18],151,11,6,"rubber");
       k.box([342,y,22],2,14,2,"chalk");
-      if(sent&&(!a||t>=1))k.box([342+23*diff(i),y,25],5,14,3,a?"sun":"glow");
+      const measured=sent&&(!a||t>=1);
+      if(!measured)continue;
+      const d=diff(i),zero=abs(d)<1e-8,x=342+(zero?0:23*d),c=a?"sun":"glow";
+      if(!zero){
+        k.box([(342+x)/2,y,21.8],abs(x-342),3.6,1.6,c);
+        k.box([342+Math.sign(d)*75,y,22.7],3.5,10,3.4,c);
+      }
+      if(a)k.prism([[x,y-7],[x+7,y],[x,y+7],[x-7,y]],26,4,c);
+      else cap(k,x,y,26,6,4,c);
+      if(zero)cap(k,x,y,29,3.1,2,"rubber");
     }
   });
 

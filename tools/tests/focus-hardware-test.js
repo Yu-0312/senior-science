@@ -27,6 +27,10 @@ function model(id,base,prior=[]){
     if(n%2)assert(beams.every(f=>Math.abs(f.b[2])>=14));
     else assert(beams.every(f=>!f.b[2]));
   }
+  const keyList=d=>Array.from(d.parts.filter(p=>p.key),p=>p.key).sort();
+  const [blank,device0]=model(id,[3,-1,-1,1,1,-1],[[3,1,3]]);
+  assert(!blank.controls.has("exposure"));
+  assert.deepEqual(keyList(device0),["gap","reader"]);
   for(const [a,b] of [[1,3],[3,5],[3,7],[5,9],[1,9]]){
     // Historic stamp recordings have no exposure dial. A live contact
     // sheet includes its spacing and both slots relative to the prior gate.
@@ -37,7 +41,13 @@ function model(id,base,prior=[]){
     assert.equal(f.won,a%4===1&&b-a===4);
     const [fresh,device]=model(id,[b+4,a+4,b+4,b-a,1,a+1],[[3,1,3]]);
     assert.equal(fresh.won,a%4===1&&b-a===4);
-    assert.deepEqual(Array.from(device.parts.filter(p=>p.key),p=>p.key).sort(),["gap","reader"]);
+    assert.deepEqual(keyList(device),["exposure","gap","reader"]);
+    // The second probe is available only after placing the first.
+    for(const [key,slot,y] of [["reader",a+1,202],["exposure",b+1,240]]){
+      assert(fresh.controls.get(key).apply);
+      const head=device.parts.find(p=>p.key===key);
+      assert.deepEqual(Array.from(head.at),[40+25*slot,y,93]);
+    }
   }
 }
 // Locations in millimetres. Recover relative irradiance from the emitted

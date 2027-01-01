@@ -439,7 +439,7 @@ nav{min-height:56px}
 .maker .volume-notes>*{grid-area:1/1;margin:0;padding:0}
 .maker .volume-notes .camera-feedback{pointer-events:none}
 .maker .volume-notes:has(.camera-feedback:not(:empty),.model-reading:not(:empty)) .volume-instruction{visibility:hidden}
-.maker .volume-notes .model-reading{color:var(--sea);font-size:.86rem;font-variant-numeric:tabular-nums;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.maker .volume-notes .model-reading{color:var(--sea);font-size:.86rem;font-variant-numeric:tabular-nums;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .volume-top{padding:10px 16px}
 @media(max-width:980px){
   .featured{gap:0}.featured-copy{max-width:165px}
@@ -1229,6 +1229,169 @@ html:has(.look[open]){overflow:hidden}
 .demonstration>.row{gap:5px 10px;flex-wrap:wrap}
 .demonstration>.row h3{margin-right:auto}
 .demonstration .share:disabled{color:var(--dim);text-decoration:none}
+/* The two teaching cues stay above the changing goal and apparatus. */
+.observation{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 16px;
+  background:var(--card);border:1px solid var(--edge);border-inline-start:4px solid var(--sea);
+  padding:8px 10px 8px 15px;margin:0 0 10px;border-radius:12px;
+}
+.observation-source{align-self:center;color:var(--dim);display:flex;align-items:baseline;gap:14px;font-size:.95rem;font-variant-numeric:tabular-nums}
+.observation-source strong{color:var(--ink)}
+.observation>p{align-self:center;font-size:1.045rem;line-height:1.5;font-weight:630;text-wrap:pretty}
+@media(min-width:651px){.observation:has(>p:not([hidden])) .observation-source{display:none}}
+.observation-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.observation-options .chip{min-height:44px;padding:5px 14px;font-size:.96rem;font-weight:670;gap:.5em}
+.observation-options .chip::before{content:"1";font:650 .82em/1 system-ui;display:grid;place-items:center;
+  border:1px solid;border-radius:50%;inline-size:1.45em;block-size:1.45em}
+.observation-options .chip+.chip::before{content:"2"}
+.observation-options .chip[aria-pressed=true]{color:var(--sea);border-color:currentColor}
+.observation-options .chip[aria-pressed=true]::before{background:var(--sea);border-color:var(--sea);color:var(--bg)}
+.observation .paired,.observation-baseline{grid-column:1/-1;margin:7px 0 0;border-top:1px solid var(--edge)}
+.observation-baseline{display:flex;gap:2px 16px;align-items:center;flex-wrap:wrap;padding-block:3px 0}
+.observation-baseline strong{color:var(--sea);font-size:.91rem}
+.observation-baseline .link{margin-inline-start:auto;min-height:44px;font-size:.9rem}
+.observation-reading{display:flex;align-items:baseline;flex-wrap:wrap;gap:.1em .85em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;clip-path:inset(-.2em 0)}
+.observation .paired summary{min-height:42px}
+.observation .pair-grid{margin-top:0;gap:0 16px}
+.observation .pair-reading{color:var(--ink);font-size:1rem;line-height:1.45}
+.observation .pair-grid>div+div strong{color:var(--hot)}
+/* A longer node number can wrap its caption. Keep the images on one baseline. */
+@supports(grid-template-rows:subgrid){
+  .observation .pair-grid>div{
+    display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;
+    grid-template-rows:subgrid;row-gap:0;align-items:start;
+  }
+  .observation .pair-grid strong{align-self:end;text-wrap:balance}
+  .observation .pair-grid .preview{width:100%}
+}
+.observation .paired{position:relative}
+.observation .paired[open]:has(.pair-expand) summary{margin-inline-end:6.8rem;min-height:44px}
+.observation .pair-expand{
+  position:absolute;inset-block-start:0;inset-inline-end:0;min-height:44px;gap:.55em;
+  background:none;border:0;font-size:.91rem;font-weight:650;padding-inline:.1em;
+}
+.pair-expand::before{
+  content:"+";display:grid;place-content:center;width:1em;height:1em;line-height:1;
+  border:.12em solid;border-radius:50%;font:700 .9em/1 system-ui;
+}
+.pair-expand::after{content:"";position:absolute;inset-inline-start:.98em;top:calc(50% + .5em);width:.44em;border-top:.13em solid;transform:rotate(45deg)}
+.observation .pair-grid button.pair-open{
+  position:absolute;inset:0;padding:0;min-height:0;min-width:0;width:100%;height:100%;border:0;
+  background:transparent;cursor:zoom-in;outline-offset:-4px;
+}
+.observation .pair-expand,.observation .pair-open{-webkit-tap-highlight-color:transparent}
+.observation .pair-open:is(:hover,:active){box-shadow:inset 0 0 0 2px #75efcf}
+.observation .pair-grid button.pair-open:focus-visible{outline:3px solid #ffe69b;outline-offset:-5px}
+@media(max-width:360px){
+  .observation .paired[open]:has(.pair-expand) summary{font-size:.87rem;margin-inline-end:6.05rem}
+  .observation .pair-expand{font-size:.85rem;padding:0}
+}
+/* Keep the two stills aligned when their readings wrap to different lengths. */
+.pair-projector{
+  --gutter:clamp(10px,1.6vw,26px);
+  position:fixed;inset:2vh 0 auto;margin:0 auto;width:min(97vw,2080px);max-width:none;max-height:96vh;max-height:96dvh;
+  color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:0;
+  overflow:hidden;box-shadow:0 25px 85px #02091266;
+}
+.pair-projector[open]{display:flex;flex-direction:column}
+.pair-projector::backdrop{background:#030e20f2}
+html:has(.pair-projector[open]){overflow:hidden}
+.projection-bar,.projection-options,.projection-grid h3{display:flex;gap:10px;align-items:center}
+.projection-bar{flex:none;justify-content:space-between;gap:16px;padding:10px var(--gutter);border-bottom:1px solid var(--edge)}
+.projection-bar h2{font-size:clamp(1.05rem,1.6vw,1.55rem);margin-inline-end:auto}
+.projection-options{gap:5px}
+.projection-bar .chip{min-height:44px;min-width:48px;padding:.3em .8em;font-weight:650;white-space:nowrap;font-size:clamp(1rem,1.3vw,1.2rem)}
+.pair-projector .projection-options button:nth-child(2)[aria-pressed=true]{
+  color:var(--hot);border-color:var(--hot);box-shadow:inset 0 0 0 1px;
+  background:var(--bg);background:color-mix(in srgb,var(--hot) 10%,var(--card));
+}
+.projection-body{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:0;padding:var(--gutter)}
+.projection-body:focus-visible{outline:3px solid var(--sea);outline-offset:-4px}
+.projection-grid{
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:start;
+  width:100%;max-width:134vh;max-width:134dvh;margin:auto;gap:var(--gutter);
+}
+.projection-grid.split{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+.projection-grid h3{
+  color:var(--sea);font-size:clamp(1rem,1.45vw,1.45rem);line-height:1.4;
+  font-variant-numeric:tabular-nums;text-align:start;
+}
+.projection-grid section+section h3{color:var(--hot)}
+.projection-grid h3 span{display:grid;place-items:center;border:1px solid;border-radius:6px;width:1.6em;height:1.6em}
+.projection-grid .preview{margin:10px 0;width:100%}
+.projection-reading{
+  display:flex;align-items:baseline;gap:.14em .9em;flex-wrap:wrap;
+  font:620 clamp(1.06rem,1.72vw,1.8rem)/1.46 var(--font);font-variant-numeric:tabular-nums;
+  clip-path:inset(-.2em 0);
+}
+.projection-body>p{
+  margin:var(--gutter) auto 0;padding-block-start:.7em;border-top:1px solid var(--edge);
+  color:var(--dim);font-size:clamp(1rem,1.48vw,1.4rem);line-height:1.5;text-wrap:pretty;
+}
+@media(max-width:719px),(max-height:480px){
+  .pair-projector{
+    inset:0;margin:0;width:100%;height:100%;height:100dvh;max-height:100%;max-height:100dvh;border:0;border-radius:0;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .projection-bar{padding:6px var(--gutter);gap:9px}
+  .projection-bar h2{display:none}
+  .projection-bar .chip{padding:.2em .6em}
+  .projection-options .chip{min-width:54px}
+  .projection-grid .preview{margin:7px 0}
+}
+@media(max-height:390px) and (orientation:landscape){
+  .projection-bar{padding-block:3px}
+  .projection-body{padding-block:6px}
+  .projection-grid h3{font-size:.94rem}
+  .projection-grid .preview{margin:4px 0}
+}
+@media(forced-colors:active){
+  .pair-projector button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-5px}
+}
+.observation-invite{display:inline-flex;min-height:44px;align-items:center;font-weight:650;text-decoration:underline;text-underline-offset:.28em}
+.maker:has(>.observation) .phase-number{min-width:1em}
+@media(min-width:601px){
+  /* Reserve the longer reveal or return labels so the row cannot wrap
+     when a cue advances by a step or passes a two-digit node number. */
+  .maker:has(>.observation) .demo-stepper .node-switch{min-width:9em}
+  .maker:has(>.observation) .demo-stepper [data-action=next-node]{min-width:7em}
+  .maker:lang(ja):has(>.observation) .demo-stepper [data-action=next-node]{min-width:9em}
+}
+@media(max-width:650px){
+  .observation{container-type:inline-size;grid-template-columns:auto minmax(0,1fr);gap:6px 9px;padding:7px 8px;border-inline-start-width:3px}
+  .observation-source{font-size:.82rem}
+  .observation-source strong{display:none}
+  .observation-options{grid-column:2;grid-row:1;gap:5px}
+  .observation>p{grid-column:1/-1;grid-row:2;font-size:.96rem}
+  .observation-options .chip{font-size:.9rem;padding-inline:3px}
+  .observation .paired,.observation-baseline{margin:0}
+  .observation-baseline,.observation-baseline strong{font-size:.9rem}
+  .observation-reading{order:1;flex-basis:100%}
+  .observation .pair-grid{gap:0 8px;font-size:.84rem}
+  .observation .pair-reading{font-size:.91rem}
+}
+/* Give the cues a whole row when large text no longer fits beside their numbers. */
+@container(max-width:17rem){
+  .observation .observation-source{grid-column:1/-1;justify-content:space-between;gap:6px;font-size:.77rem}
+  .observation .observation-source strong{display:block}
+  .observation .observation-options{grid-column:1/-1;grid-row:2}
+  .observation>p{grid-row:3}
+}
+/* The longer Japanese reveal label must not push the two cues down a line. */
+@media(max-width:600px){
+  .maker:lang(ja):has(>.observation) .milestones{container:demo-cues / inline-size}
+}
+@container demo-cues (max-width:14.5rem){
+  .maker .demo-stepper{gap:4px}
+  .maker .demo-stepper :is(.node-switch,[data-action=next-node]){font-size:.8rem;padding-inline:3px;min-height:44px}
+  .maker .demo-stepper .node-switch{gap:3px}
+}
+@media(max-width:460px){
+  .observation .pair-reading{display:grid;grid-template-columns:minmax(0,1fr)}
+}
+@media(forced-colors:active){
+  .observation-options .chip[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px}
+}
 .demo-map{color:var(--ink);background:var(--card);width:min(735px,95vw);max-width:none;max-height:min(875px,93dvh);padding:0;border:1px solid var(--edge);border-radius:20px;box-shadow:0 24px 80px #05122247;overscroll-behavior:contain}
 .demo-map[open]{display:flex;flex-direction:column}
 .demo-map::backdrop{background:#021022bd;backdrop-filter:blur(5px)}

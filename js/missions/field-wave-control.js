@@ -1036,11 +1036,14 @@
     const [a,b,p,q]=[[200,300,160,186],[200,400,42,186],[100,400,500.2,551.2]][v];
     const read=(t,e,w)=>e*(t/100)**4+(1-e)*(w/100)**4;
     return {
-      prompt:"不透明灰板維持定溫。均勻黑壁溫度 "+a+"、"+b+" K 時，相機各讀 "+p+"、"+q+"。黑體讀數為 (T/100)⁴，灰板反射率＝1−ε。還原板溫和放射率 ε。",
+      prompt:"不透明灰板維持定溫。均勻黑壁溫度 "+a+"、"+b+" K 時，相機各讀 "+p+"、"+q+"。黑體讀數為 (T/100)⁴，反射率 ρ＝1−ε。還原板溫和放射率 ε。",
       hint:"相機收到 ε 倍板溫的黑體讀數，加上 (1−ε) 倍牆溫的黑體讀數。兩次相減，哪一項會消掉？",
       why:"相機也會收到被測物反射的周圍輻射。若板溫恰好等於牆溫，能從一筆讀數判斷表面是高放射率還是低放射率嗎？",
-      axes:[{label:"板溫（K）",choices:range(200,550,25),start:5,rail:true},{label:"放射率 ε",choices:range(.1,1,.1),start:4,rail:true}],
-      gesture:"拖左溫控或點灰板改放射率。橫拖任一讀數下的藍點，向右加大反射率，溫控會自選最接近該筆原讀數的檔位。試拍比對另一筆。",
+      // An isothermal reference makes the second exposure invariant to
+      // emissivity. It also keeps one detent of a compensator from
+      // answering the inverse problem on an untouched instrument.
+      axes:[{label:"板溫（K）",choices:range(200,550,25),start:(b-200)/25,rail:true},{label:"放射率 ε",choices:range(.1,1,.1),start:4,rail:true}],
+      gesture:"起初板溫等於下排壁溫。拖左溫控或點灰板改放射率。橫拖一排的藍點改反射率，溫控會盡量維持該筆讀數。試拍比較另一排。",
       action:"更換黑壁",
       aim(x,y,_,g){
         const [t,e]=g.values;
@@ -1060,7 +1063,13 @@
       },
       judge([t,e]){
         const x=read(t,e,a),y=read(t,e,b),ok=Math.abs(x-p)+Math.abs(y-q)<1e-7;
-        return [ok,"熱像讀數 "+F(x)+"、"+F(y)+"。"+(ok?"兩次反射差和板溫都重建了。":Math.abs(x-y-p+q)>1e-7?"兩筆差值還不對。調放射率會改變反射率。":x<p?"反射率合適，板自身輻射不足。":"反射率合適，板溫要再低一些。")];
+        const gap=y-x,goal=q-p;
+        const clue=ok?"兩次反射差和板溫都重建了。":Math.abs(gap-goal)<1e-7?
+          x<p?"反射率合適，板自身輻射不足。":"反射率合適，板溫要再低一些。":
+          (x-p)*(y-q)<0?"一張偏暗，一張偏亮。只改板溫會讓兩張一起變化。":
+          Math.abs(x-p)<Math.abs(y-q)?"上排較接近。拖上排藍點，試著維持這筆讀數，比較下排的反光。":
+          "下排較接近。拖下排藍點，試著維持這筆讀數，比較上排的反光。";
+        return [ok,"熱像讀數 "+F(x)+"、"+F(y)+"。換壁後增加 "+F(gap)+"，目標增加 "+F(goal)+"。"+clue];
       },
       motion:{ms:3100,labels:["累積第一張熱像","分看自發光與反光","比對換壁後讀數"]},
       draw({L,C,R,P,A,W,blue,gold,red,dim,bg,steel,ink},[t,e],tested,replay=1){
@@ -1072,24 +1081,32 @@
           R(100+i*17,47,15,101,i<e*10?"#101b26":dim);
           if(i<e*10)R(103+i*17,55,9,84,"rgba(255,136,122,"+(.13+.6*(t/550)**4)+")");
         }
-        W(184,21,t+" K",red,18);W(184,176,"ε = "+e,ink,17);
+        W(184,21,t+" K",red,18);
+        W(134,176,"ε "+e,ink,18);W(229,176,"ρ "+F(1-e),blue,18);
+        // Within each trial the two exposures have a common linear
+        // scale. White hairlines stay fixed while the bars accumulate.
+        const warm=e*(t/100)**4,scale=164/Math.max(q,read(t,e,b));
         [a,b].forEach((w,i)=>{
-          const z=36+i*100,s=read(t,e,w),warm=e*(t/100)**4;
-          W(377,z-21,w+" K",dim,17);
-          L(304,z+45,448,z+45,steel,3);
-          for(let j=0;j<10;j++)C(304+16*j,z+45,2,dim);
-          const x=304+160*(1-e);
-          L(304,z+45,x,z+45,blue,3);C(x,z+45,7,blue,ink,1.5);
-          R(302,z-9,151,18,bg,steel);
-          if(tested){
-            const part=clamp(2*replay-i,0,1),k=151*part/Math.max(80,read(t,e,b));
-            R(302,z-9,warm*k,18,red,"none",0);
-            R(302+warm*k,z-9,Math.max(0,(s-warm)*k),18,blue,"none",0);
+          const z=37+i*100,s=read(t,e,w),reflection=(1-e)*(w/100)**4;
+          const part=tested?clamp(2*replay-i,0,1):0,x=304+160*(1-e);
+          W(330,z-23,w+" K",dim,16);
+          W(423,z-23,part===1?"= "+F(s):"—",ink,17);
+          R(296,z-8,164,16,bg,steel);
+          if(part>0){
+            const k=scale*part,goal=296+(i?q:p)*scale;
+            R(296,z-8,warm*k,16,red,"none",0);
+            if(reflection)R(296+warm*k,z-8,reflection*k,16,blue,"none",0);
+            L(goal,z-11,goal,z+11,bg,4);
+            L(goal,z-11,goal,z+11,ink,2);
             if(part===1){
-              W(339,z+21,F(warm),red,17);
-              W(417,z+21,"+"+F(Math.max(0,s-warm)),blue,17);
+              W(333,z+22,F(warm),red,17);
+              W(417,z+22,"+"+F(reflection),blue,17);
             }
           }
+          L(304,z+44,448,z+44,steel,3);
+          L(304,z+44,x,z+44,blue,3);
+          for(let j=0;j<10;j++)C(304+16*j,z+44,2,dim);
+          C(x,z+44,7,blue,ink,1.5);
         });
       }
     };

@@ -131,6 +131,10 @@
 
 [動手實作](https://senior-science.vercel.app/missions.html) 涵蓋 12 單元的 226 個實驗。拖動圖上的圓點、點方點，或先選工具再點圖。也可在立體器材上直接操作有標記的部件。鍵盤可用方向鍵微調，按住 Shift 移動十格，按 Enter 放下。操作時會即時預覽，放手才算一步。窄螢幕上拖動平面圖的細刻度可看放大鏡。若兩件器材重疊，可以先點工具，再點圖面放置。過關之後可繼續嘗試並回放先前的成功紀錄。
 
+想先問再量，可以從[教師示範](https://senior-science.vercel.app/experiments.html#teach)找一題，按「兩幕示範」。226 題各有一個預測問題和兩個指定的實驗時刻。
+
+以[雙塔自由落體](https://senior-science.vercel.app/missions.html?view=2d#freefall/demo/chapter-1-step-3)為例，第一幕只給頭半秒的落距。請大家估算接下來半秒會落多遠，說說看是怎麼想的。等學生提出理由，再按「看對照」。點任一張圖放大，可以在同一位置切換第一幕、第二幕，或用大螢幕並排核對。關閉放大圖，仍可回到第一幕、選其他節點或轉動立體器材。示範不會改寫學生進度。
+
 上課前可在[立體器材備課表](docs/apparatus.md)用編號或單元找實驗。每題有實作台、情境應用、量測器材三個入口，附觀察問題。老師按「示範」選節點，學生按「自己試」操作同一台器材。
 
 在清單搜尋器材名或觀察重點，按「看任務」可先看這題怎麼動手。找到特定部位時，按「看部位」可直接辨認它在立體器材上的位置。
@@ -162,7 +166,7 @@
 | [在兩個喇叭之間掃描](https://senior-science.vercel.app/missions.html?view=3d#sound-interference/studio) | 掃到下一個波節，再回到波腹。調整對稱座位與 U 管，讓兩座一強一弱 |
 | [隔天的讀數](https://senior-science.vercel.app/missions.html#halflife/demo/chapter-2) | 比較兩組都能說明前四筆資料的半衰期模型。先預測，再揭開第 24 小時的讀數 |
 
-老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/chapter-1-step-1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,787 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。將目前的本機檔案網址加入書籤可記下這一幕。「在這一步接手」會在線上教室開啟相同節點與視圖。
+老師可從[示範節點](https://senior-science.vercel.app/missions.html#projectile/demo/chapter-1-step-1)選擇任一步，接著自由操作。網址會跟著所選節點更新，學生 QR 一律指向自己的實作。執行 `node tools/build-studio-guide.js guide.html` 產生單檔離線備課索引，內含 501 個階段、1,787 個講解節點和每一步的模擬讀數。按 `F` 投影顯示，`V` 切換平面和立體，`Page Up`、`Page Down` 逐步翻頁。在「兩幕示範」按 `1`、`2` 可用同一鏡位對照實驗，按「所有節點」會回到先前的步驟。將目前的本機檔案網址加入書籤可記下這一幕。「在這一步接手」會在線上教室開啟相同節點與視圖。
 
 可使用 `node tools/tests/studio-test.js` 驗證所有操作紀錄，以及 `node tools/studio-check.js https://senior-science.vercel.app/ chromium` 在有 Playwright 的環境測試實際控制項。`tools/demo-map-check.js` 檢查節點、連結與師生紀錄隔離。`tools/recorded-workshop-check.js` 檢查舊紀錄接續和重播。執行 `node tools/placement-check.js http://localhost:8000/ chromium --width=320 --drag` 可在本機網站以觸控拖曳重做逐題示範。
 

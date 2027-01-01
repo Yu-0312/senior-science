@@ -7,6 +7,21 @@
     ink:"#ecf7ff",dim:"#90a8c2",steel:"#334d68",bg:"#0b1624"
   };
   const {mint,dim,steel,ink}=palette;
+  // Use a nonbreaking box, not a changed space. Copies and saved evidence
+  // in the projection, live instrument and offline guide stay identical.
+  function appendQuantities(node,text){
+    const numbers=/[+−-]?\d+(?:\.\d+)?(?:[–±]\d+(?:\.\d+)?)? [a-zA-ZμλΩ°℃%‰][a-zA-ZμλΩ°℃%‰²³⁰¹⁻⁴-⁹₀-₉]*(?:[·/][a-zA-ZμλΩ°℃²³⁰¹⁻⁴-⁹₀-₉]+)*/g;
+    let pos=0;
+    for(const match of text.matchAll(numbers)){
+      const item=document.createElement("span");
+      item.className="quantity";
+      item.textContent=match[0];
+      node.append(text.slice(pos,match.index),item);
+      pos=match.index+match[0].length;
+    }
+    node.append(text.slice(pos));
+  }
+  lab.appendQuantities=appendQuantities;
   let target, slot=0, frame=0, inspecting=false, different=false;
   const namespace="http://www.w3.org/2000/svg";
 // One set of paint servers for every animated and static diagram. Palette

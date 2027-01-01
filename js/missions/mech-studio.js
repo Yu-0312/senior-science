@@ -2647,6 +2647,12 @@
     "吊袋讓每次讀值多出固定長度，兩個砝碼之間的刻距卻沒有改變。比較兩次伸長量就能消去袋重。",
     [0,0,100],[["light"],["tare",181,98],["parcel"],["cursor",399,166]],([m,k,v,w,offset],u)=>{
       const bag=offset!=null,y=84+.28*(m+(bag?50:0)),zero=84+.28*(offset??0);
+      // A witness pin remembers each actual extension. The violet comb
+      // follows only the tare slide, not the moving spring. Never mark an
+      // untried mass, or the parcel whose mass is being inferred.
+      const marksAt=[0,100,200].filter((_,j)=>!j||k&1<<(j-1));
+      const errors=bag?marksAt.map(mass=>n((98+.28*mass-zero)/14-.02*mass)):[];
+      const signed=x=>(x>0?"+":"")+x;
       R(40,22,11,201,steel,dim);L(24,223,212,223,dim,4);
       L(49,71,89,28,steel,5);L(47,23,190,23,steel,8);
       C(125,25,5,bg,dim);
@@ -2658,10 +2664,21 @@
       if(bag){
         P([[125,y],[94,y+9],[98,y+33],[152,y+33],[156,y+9],[125,y]],gold,2);
         L(177,84,177,112,steel,4);L(177,zero,216,zero,violet,3);
-        u.drag("tare","刻度尺零點",177,zero,(_,t)=>[m,k,v,w,25*snap((t-84)/7,0,4)]);
+        u.drag("tare","刻度尺零點",177,zero,(_,t)=>[m,k,v,w,25*snap((t-84)/7,0,4)],n((zero-84)/14)+" cm");
         const bare=u.prior[0][0];
-        W(300,121,bare+" g",violet,15);W(398,121,n(.02*bare)+" cm",violet,15);
-        L(283,137,421,137,violet,2);
+        W(372,112,bare+" g  ↔  "+n(.02*bare)+" cm",violet,16);
+        W(371,137,"ε = "+signed(errors[0])+" cm",errors[0]?gold:mint,16);
+        W(19,72,"g",dim,16);
+        L(69,zero,69,zero+.28*marksAt.at(-1),steel,5);
+        for(const mass of marksAt){
+          const pin=98+.28*mass,scale=zero+.28*mass;
+          W(19,pin,mass,ink,15);
+          L(49,pin,87,pin,blue,2);C(84,pin,4,blue,bg,1);
+          L(84,pin,84,scale,gold,2);
+          L(59,scale,77,scale,violet,4);
+          P([[76,scale-5],[84,scale],[76,scale+5]],violet,1,violet,true);
+          if(pin===scale)C(84,pin,6,"none",mint,1.8);
+        }
       }
       for(let i=0;i<=4;i++){
         L(212,zero+28*i,222,zero+28*i,dim);W(249,zero+28*i,i*2+" cm",dim,14);
@@ -2690,16 +2707,18 @@
       L(300,166,444,166,dim,2);
       for(let i=0;i<=16;i++)L(300+9*i,175,300+9*i,i%4?181:187,dim,1);
       const move=x=>[m,k,25*snap((x-300)/9,0,16)];
-      if(u.final)u.drag("cursor","秤盤游標",300+.36*v,166,x=>[...move(x),...(bag?[w,offset]:w==null?[]:[w])]);
+      if(u.final)u.drag("cursor","秤盤游標",300+.36*v,166,x=>[...move(x),...(bag?[w,offset]:w==null?[]:[w])],v+" g");
       else{
-        u.drag("calibrate","秤盤游標",300+.36*v,166,x=>[...move(x),-1]);
+        u.drag("calibrate","秤盤游標",300+.36*v,166,x=>[...move(x),-1],v+" g");
         u.legacy("cursor","秤盤游標",move);
       }
       if(bag){
-        const ok=offset===50;
-        return [m>200&&ok&&m===v,"Δx = "+n((y-zero)/14)+" cm · "+"秤盤游標"+" "+v+" g",
-          m===0?"空袋也有重量。把紫色零線移到下端指針處，或用砝碼的已知伸長量反推。":
-          !ok?"砝碼的刻距正確，零點卻偏了。再點同一件物品就能取下。":
+        const ok=errors.every(error=>error===0);
+        const check=marksAt.map((mass,i)=>mass+" g → "+signed(errors[i])+" cm").join(" · ");
+        return [m>200&&ok&&m===v,"Δx = "+n((y-zero)/14)+" cm · "+"秤盤游標"+" "+v+" g · 刻度偏差 "+check,
+          !ok&&!k?"左圖的藍點記住空袋位置。滑動紫色零線，或再試一個已知砝碼，比較偏差。":
+          !ok?"每個藍點旁的短線都一樣長嗎？如果偏差固定，該改刻度間距，還是移動整把尺？":
+          m<275?"藍點都對準紫刻線了。掛上包裹，沿用前次砝碼的刻距。":
           "紫色讀值是上次測得的質量與伸長量。現在每公分相當於多少公克？"];
       }
       return [k===3&&m===300&&v===m,(u.final?"舊題不用吊袋，用輕重砝碼標定刻距。"+" · ":"")+"游標 "+v+" g · Δx = "+n(.02*m)+" cm",k<3?"先試完兩個已知質量，觀察藍色記號的間距。":"把包裹的伸長量與藍色標記對照。"];
@@ -2969,13 +2988,17 @@
           const limit=t=>load(t)>1.5*force+1e-7?2:wound(t)>cap+1e-7?3:wound(t)>target?4:0;
           let highest=load(0);
           for(let j=0;j<=120;j++){
-            const theta=rad(j/4),trip=limit(theta);
-            if(trip){
+            const theta=rad(j/4);
+            if(limit(theta)){
               let lo=rad(max(0,j-1)/4),hi=theta;
               for(let z=0;z<18;z++){
                 const mid=(lo+hi)/2;
                 if(limit(mid))hi=mid;else lo=mid;
               }
+              // The hand can stop before the drum fills or the force
+              // limit trips inside this same quarter-degree interval.
+              // Report the first crossing, not the far sample's fault.
+              const trip=limit(hi);
               return [p,q,lo,trip===4?0:trip,max(highest,load(lo)),wound(lo)];
             }
             highest=max(highest,load(theta));
@@ -2986,7 +3009,7 @@
         const [X,Y]=pt(len),[l,y]=pt(-20),x=100+2.2*offset;
         const dx=x-X,ddy=210-Y,ratio=((100-X)*dx+(67-Y)*ddy)/(dx*dx+ddy*ddy);
         const xn=X+ratio*dx,yn=Y+ratio*ddy;
-        L(12,209,447,209,dim,5);L(13,209,13,101,steel,5);
+        L(12,209,365,209,dim,5);L(13,209,13,101,steel,5);
         L(90,209,90,101,steel,5);crate(19,140-2.2*dy,65,60,gold);
         L(18,118,88,118,gold,1.5,true);W(51,172-2.2*dy,"240 N",ink,14);
         P([[95,207],[100,67],[121,207]],dim,2,steel,true);
@@ -2996,21 +3019,72 @@
         L(l,y,...pt(120),steel,12);L(l,y,...pt(120),mint,3);
         C(100,67,9,steel,ink);C(l,y,4,gold);
         for(let j=1;j<=12;j++)C(...pt(10*j),j<6?2:4,bg,dim,1);
-        L(X,Y,x,210,gold,3);
-        if(ratio<0||ratio>1)L(xn,yn,ratio<0?X:x,ratio<0?Y:210,dim,1,true);
-        L(100,67,xn,yn,blue,2,true);
-        C(X,Y,9,steel,gold);C(xn,yn,3,blue);
+        const fLim=1.5*force,curF=load(rise),hiF=max(peak,curF),turn=tau*take/cap;
+        // Equality is admissible. Red means already overloaded, or a
+        // physical stop was reached before the requested handle position.
+        const overloaded=curF>fLim+1e-7,locked=flag===2||overloaded,full=flag===3;
+        // Do not turn a small, real residual into a zero indication.
+        const measure=z=>z>0&&n(z)===0?"<0.01":n(z);
+        const fc=locked?red:gold,lc=full?red:mint;
+        L(X,Y,x,210,fc,3);
+        const rp=hypot(dx,ddy),da=hypot(100-xn,67-yn),ux=dx/rp,uy=ddy/rp;
+        if(rp>56)A(X+15*ux,Y+15*uy,X+37*ux,Y+37*uy,fc,2.8);
+        // The foot may lie beyond either end of the rope. Keep the
+        // direction exact when its projection crosses the readout margin.
+        const corner=(x,y,size,w)=>{
+          const ax=(100-xn)/da,ay=(67-yn)/da;
+          const facing=ratio>.5?-size:size;
+          const a=x+facing*ux,b=y+facing*uy,c=x+size*ax,d=y+size*ay;
+          L(a,b,a+c-x,b+d-y,blue,w);L(c,d,a+c-x,b+d-y,blue,w);
+        };
+        const ray=(a,b,color)=>{
+          const cut=trim(yn,35,233),s=yn===cut?1:(cut-b)/(yn-b);
+          L(a,b,a+s*(xn-a),cut,color,1.8,true);
+        };
+        if(ratio<0||ratio>1)ray(ratio<0?X:x,ratio<0?Y:210,dim);
+        ray(100,67,blue);
+        if(yn>=43&&yn<=224){
+          corner(xn,yn,8,1.8);C(xn,yn,3,blue);
+        }
+        C(X,Y,9,steel,fc);
+        // The inset shows the complete projection, including a foot that
+        // is off the main board. Its three sides use one common scale.
+        R(6,30,84,82,bg,dim,5);
+        const inset=(a,b)=>[14+(a-100)*.215,52+.215*b];
+        const [fx,fy]=inset(xn,yn),joint=inset(X,Y),base=inset(100,67);
+        L(...base,...joint,mint,2.6);
+        L(...joint,...inset(x,210),fc,1.8);
+        if(ratio<0||ratio>1)L(...(ratio<0?joint:inset(x,210)),fx,fy,dim,1.6);
+        L(...base,fx,fy,blue,2);
+        corner(fx,fy,4,1.3);C(...base,2.5,ink);C(...joint,2.7,fc);
+        W(48,42,"⊥ "+n(arm(rise),1)+" cm",blue,15);
         for(let j=2;j<=11;j++)L(100+j*22,201,100+j*22,217,dim,1.5);
-        R(x-17,199,34,22,steel,blue,4);disc(x,210,10,blue);
-        W(100,21,len+" cm",gold);W(243,21,offset+" cm",blue);
-        W(390,21,"↑ "+n(dy)+" cm",ink);
-        W(408,43,n(force)+" N × 1.5",flag===2?red:violet,15);
-        W(408,192,n(travel)+" cm ÷ 2",flag===3?red:violet);
-        const wheel=a=>[416+38*sin(a),120-38*cos(a)],turn=tau*take/cap;
-        C(416,120,38,steel,dim);
+        R(x-17,199,34,22,steel,full?red:blue,4);disc(x,210,10,full?red:blue);
+        L(x,210,x+7*sin(turn),210-7*cos(turn),lc,2);
+        W(70,14,"r "+len+" cm",gold,16);W(193,14,"x "+offset+" cm",blue,16);
+        W(307,14,"↑ "+measure(dy)+" cm",ink,16);
+        // Both scales align at 100%. Mark a clipped overflow explicitly.
+        const meter=(y,value,limit,high,color)=>{
+          const pos=q=>min(1.22,q/limit)*72,w=pos(value);
+          R(378,y,88,7,bg,dim,2);
+          if(w>.5)R(378,y,w,7,color,color,min(2,w/2));
+          if(high>value+.5)L(378+pos(high),y-3,378+pos(high),y+10,ink,2.2);
+          L(450,y-3,450,y+10,violet,2.3);
+          if(value>1.22*limit)P([[468,y-1],[474,y+3.5],[468,y+8]],red,2);
+        };
+        W(422,13,n(force)+" N × 1.5",violet,15);
+        W(422,32,"F "+n(curF)+" N",fc,16);
+        W(422,50,"≤ "+n(fLim)+" N",ink,16);
+        meter(63,curF,fLim,hiF,fc);
+        meter(170,take,cap,take,lc);
+        W(422,191,"Δℓ "+measure(take)+" cm",lc,16);
+        W(422,209,"≤ "+n(cap)+" cm",ink,16);
+        W(422,228,n(travel)+" cm ÷ 2",violet,15);
+        const wheel=a=>[416+38*sin(a),120-38*cos(a)];
+        C(416,120,38,steel,full?red:dim);
         for(let j=0;j<16;j++){
           const [x,y]=wheel(j*tau/16);
-          C(x,y,j%4?1.8:3,j*tau/16<turn?mint:dim);
+          C(x,y,j%4?1.8:3,j*tau/16<turn?lc:dim);
         }
         const [gx,gy]=wheel(turn);
         L(416,120,gx,gy,gold,5);
@@ -3032,10 +3106,17 @@
           return haul(target>=cap-.001?Infinity:target);
         });
         u.btn("haul","慢慢收繩",flag?null:haul);
-        return [flag===1,"θ = "+n(rise*180/pi)+"° · "+(flag?"Fmax = ":take?"F = ":"F₀ = ")+n(flag?peak:load(rise))+" N · Δℓ = "+n(take)+" cm",
-          flag===2?"拉力超限。藍色虛線是拉力的力臂，移動絞盤能讓它在卡住的位置變長嗎？":
-          flag===3?"捲筒已滿。試把繩扣往支點移，再檢查起步所需的拉力。":
-          "紫色是上次讀數與換算方式。順轉收繩、逆轉放繩，也可以按「慢慢收繩」。絞盤比支點低 65 cm，移動任一接點會先放回原位。"];
+        const indication=(label,value)=>label+(measure(value)==="<0.01"?" < 0.01":" = "+n(value));
+        const note=indication("θ",rise*180/pi)+"° · "+(flag?"Fmax = ":take?"F = ":"F₀ = ")+n(flag?peak:curF)+" N · "+indication("Δℓ",take)+" cm"+
+          (flag&&abs(peak-curF)>.005?" · F = "+n(curF)+" N":!flag&&peak-curF>.005?" · Fmax = "+n(peak)+" N":"")+
+          " · d⊥ = "+n(arm(rise),1)+" cm · F ≤ "+n(fLim)+" N · Δℓ ≤ "+n(cap)+" cm";
+        return [flag===1,note,
+          flag===3?"捲筒先滿。看下方收繩條，若讓繩扣靠近支點，上方拉力條會怎麼變？":
+          overloaded&&!take?"還沒起轉就需要太大的拉力。移動繩扣或絞盤，怎麼讓藍色力臂變長？":
+          flag===2?"再收繩就會超過拉力上限。比較現在和起點的垂直力臂，在哪裡最費力？":
+          flag===1?"比較峰值與現在的拉力。抬升相同高度時，收繩較少一定比較省力嗎？":
+          take?"把手停在途中。上條是拉力，下條是收繩量。繼續順轉，哪一項可能先到上限？逆轉可退回。":
+          "用上輪讀數換算上限。上條看拉力，下條看收繩量。絞盤低於支點 65 cm。順轉收繩，逆轉放繩。移動接點會復位。"];
       }
       const r=(q-p)/p,d=rise*r,f=240/r,h=112+.8*d;
       const old=!flag&&rise===15;
@@ -4078,30 +4159,48 @@
         L(X(2),18,X(2),201,gold,1,true);
         L(X(0),Y(5),X(4),Y(5),red,1.8,true);
         const [time,force0,width]=u.prior[0];
-        P([[65,110],[X(time),Y(force0)],[X(width),110]],dim,1.5);
+        const prior=t=>force0*(t<time?t/time:(width-t)/(width-time));
+        const impulse=t=>t<time?t*t*force0/(2*time):force0*(width-(width-t)**2/(width-time))/2;
+        // Hatch only the change from the cam the learner actually cut.
+        // The upper trace is force. The lower trace is its time integral.
+        for(let i=0;i<4;i++)for(let j=1;j<12;j++){
+          const t=i+j/12,h=F[i]+(F[i+1]-F[i])*j/12,p=prior(t);
+          if(abs(h-p)>.12)L(X(t),Y(h),X(t),Y(p),h>p?mint:blue,1.35);
+        }
+        P([[65,110],[X(time),Y(force0)],[X(width),110]],ink,1.6);
+        path(42,t=>[X(4*t),Z(impulse(4*t))],dim,1.7);
+        C(X(2),Z(impulse(2)),4.5,bg,ink,1.5);
         W(30,54,"N",gold);W(435,Y(5),"5 N",red);
         W(29,151,"N·s",blue,15);
         for(let i=0;i<4;i++)path(12,t=>[
           X(i+t),Z(J[i]+t*F[i]+t*t*(F[i+1]-F[i])/2)
         ],i<2?gold:blue,3);
-        W(434,Z(12),J[4],blue);W(434,Z(6),J[2],gold);
-        L(X(2),Z(J[2]),409,Z(J[2]),gold,1,true);L(409,Z(J[2]),419,Z(6),gold,1.4);
-        C(X(2),Z(J[2]),5,gold,bg);
+        W(443,Z(12),"J₄ "+J[4],blue);W(443,Z(6),"J₂ "+J[2],gold);
+        L(X(2),Z(J[2]),403,Z(J[2]),gold,1,true);L(403,Z(J[2]),414,Z(6),gold,1.4);
+        C(X(2),Z(J[2]),4.5,gold,bg,1.3);
         for(let i=0;i<3;i++){
-          const h=F[i+1],x=X(i+1);
+          const h=F[i+1],x=X(i+1),key=["early","shear","late"][i];
           W(x,16,h+" N",h>5?red:ink,15);
-          u.drag(["early","shear","late"][i],["前段銷釘","中段銷釘","後段銷釘"][i],x,Y(h),p=>{
+          C(x,Y(h),7,bg,h>5?red:i===1?gold:mint,2.3);
+          u.drag(key,["前段銷釘","中段銷釘","後段銷釘"][i],x,Y(h),p=>{
             const dest=snap((p-X(1))/84,0,2),next=values.slice();
             if(i!==dest&&h>0&&values[dest]<6){next[i]--;next[dest]++}
             return next;
+          },h+" N");
+          // Only a physical pin catches a drop. The integral chart
+          // underneath is a readout, never a force control. Saved
+          // actions and keyboard steps retain their original semantics.
+          u.detents(key,(p,q)=>{
+            const j=snap((p-X(1))/84,0,2),target=force[j+1];
+            return hypot(p-target[0],q-target[1])<=36?target:[x,Y(h)];
           });
         }
         const v=J[2]/2,peak=max(...values);
         return [v>=3.5&&v<=3.75&&peak<=5&&J[4]===12,
-          "v₂ = "+v+" m/s · Fmax = "+peak+" N · J₂ = "+J[2]+" · J₄ = "+J[4]+" N·s",
-          peak>5?"紅線限制最大推力。把超過紅線的銷釘往別處拖，觀察下方衝量曲線的終點。":
+          "F₂ = "+f+" N · J₂ = "+J[2]+" N·s · v₂ = "+v+" m/s · Fmax = "+peak+" N · J₄ = "+J[4]+" N·s · v₄ = "+J[4]/2+" m/s",
+          peak>5?"紅線是推力上限。把過高的銷釘拖到另一根銷釘。比較新舊兩條曲線在第 2 秒和第 4 秒的高度。":
           v<3.5?"小車在中途還太慢。把後段的力移到分界線之前，前兩秒的面積會怎麼變？":
-          "金色面積是前兩秒的衝量。比較移動中段銷釘和前段銷釘的效果。"];
+          "上圖細線是原來的推力，短線標出改變的面積。中段銷釘變低了，為什麼第 2 秒的累積衝量反而增加？"];
       }
       const p=d*f/2,q=a>2?2*f/a:p-f/2*(d-2)**2/(d-a),x=60+72*a,y=195-16*f,e=60+72*d;
       for(let j=0;j<=10;j+=2){
@@ -4112,7 +4211,7 @@
       for(let i=0;i<=5;i++)L(60+72*i,35,60+72*i,195,steel,1);
       marks(60,420,195,5,i=>i+" s");
       P([[60,195],[x,y],[e,195]],mint,3,steel,true);
-      const z=195-16*f*(a>=2?2/a:(d-2)/(d-a));
+      const instant=f*(a>=2?2/a:(d-2)/(d-a)),z=195-16*instant;
       P(a<2?[[60,195],[x,y],[204,z],[204,195]]:[[60,195],[204,z],[204,195]],gold,2);
       L(204,25,204,195,dim,1,true);W(352,19,a+" s · "+f+" N");
       // Cut the two faces of a triangular cam in one stroke. Its
@@ -4129,7 +4228,7 @@
       });
       u.drag("end","推力終點",e,195,x=>[a,f,runout(x)]);
       u.drag("peak","推力峰點",x,y,(x,y)=>[...crown(x,y),d]);
-      return [false,"F("+a+" s) = "+f+" N · v₂ = "+n(q/2)+" m/s · v("+d+" s) = "+n(p/2)+" m/s · J = "+p+" N·s","先調總面積，再把面積往前或往後挪。"];
+      return [false,"F("+a+" s) = "+f+" N · F₂ = "+n(instant)+" N · J₂ = "+n(q)+" N·s · v₂ = "+n(q/2)+" m/s · v("+d+" s) = "+n(p/2)+" m/s · J = "+p+" N·s","先調總面積，再把面積往前或往後挪。"];
     });
 
   lab("rocket-equation","精密交會點火",
@@ -6915,9 +7014,9 @@
     });
 
   lab("kepler-orbits","彗星雙閘門",
-    "鎖住軌道兩端。移動太陽，讓兩端速率差除以速率和的比值變成上輪的兩倍。金閘 A 從近日點開始曝光。拖動綠閘，讓從遠日點起算的曝光時間 B 與 A 相差不超過 8%。",
+    "移動太陽，讓兩端速率差除以速率和的比值變成上輪的兩倍。A 從近日點起拍。從遠日點沿上半圈重拍 B，讓曝光時間與 A 相差不超過 8%。同一筆往回拖不會擦掉曝光。",
     "半長軸決定週期。相同時間內，彗星在近日點附近走過的弧較長，卻和遠日點附近較短的弧掃出相同面積。比較的是連到太陽的扇形。",
-    [1,4],[["focus",182,120],["shutter",306,62]],([p,q,deg=90,pencil=90],u)=>{
+    [1,4],[["focus",182,120],["shutter",330,102,323,85,313,69,306,62]],([p,q,deg=90,pen],u)=>{
       if(u.final){
         // E is eccentric anomaly. Equal swept areas are equal increments
         // of E − e sin E, including for sectors crossing the aphelion.
@@ -6934,6 +7033,20 @@
         for(const [start,span,c,fill] of [[0,pi/2,gold,"#463d2d"],[pi,phi,mint,"#133e43"]]){
           const arc=Array.from({length:41},(_,j)=>point(start+span*j/40));
           P([[f,120],...arc],c,1.5,fill,true);
+          // Constant mean anomaly, not constant polar angle, gives
+          // equal time and equal area. Keep the last fraction unrounded.
+          const elapsed=start===0?M:B;
+          for(let j=1;j*tau/24<elapsed-1e-8;j++){
+            const mean=start+j*tau/24;
+            let E=mean;
+            for(let r=0;r<8;r++)E-=(E-e*sin(E)-mean)/(1-e*cos(E));
+            if(j===1){
+              const edge=Array.from({length:13},(_,i)=>point(start+(E-start)*i/12));
+              P([[f,120],...edge],"none",0,start===0?"#73542a":"#205e5d",true);
+            }
+            L(f,120,...point(E),c,j===1?2.4:1.25);
+            C(...point(E),3.3,ink,bg,1);
+          }
           P(arc,c,5);
         }
         path(96,t=>point(tau*t),blue,1.7);
@@ -6943,29 +7056,56 @@
         const end=point(pi+phi);
         C(...point(pi/2),6,gold,bg);
         C(...end,8,mint,bg);
-        A(132,120,132,120+10*v,gold,3);A(332,120,332,120-10*w,mint,3);
+        // A hollow cursor follows a return stroke. The exposed area
+        // and the filled stop remain at the furthest point on this film.
+        const returned=pen!=null&&pen<deg;
+        if(returned)C(...point(pi+rad(pen)),5.8,bg,ink,2.4);
+        L(118,120,132,120,gold,1.6);L(332,120,346,120,mint,1.6);
+        A(118,120,118,120+10*v,gold,3);A(346,120,346,120-10*w,mint,3);
+        C(332,120,7,bg,mint,2.4);
+        // These are angles at the Sun, not the eccentric anomaly
+        // used internally to parameterize the ellipse.
+        const sweep=[Math.atan2(b,-a*e),Math.atan2(b*sin(phi),a*(cos(phi)+e))];
         for(const [i,X,c] of [[0,63,gold],[1,408,mint]]){
           W(X,50,i?"B":"A",c,20);
           W(X,79,(i?q:p)+" AU",ink,15);
           W(X,108,n(i?w:v)+" AU/yr",c,15);
           W(X,151,area(i?B:M)+" AU²",c,16);
           W(X,182,n(4*(i?B:M)/pi)+" yr",ink,15);
+          W(X,210,"∠ "+n(sweep[i]*180/pi,1)+"°",dim,15);
         }
         u.drag("focus","太陽焦點",f,120,x=>{
           const z=snap((x-132)/6.25,4,16);return [z/4,8-z/4,deg];
+        },"rₚ = "+p+" AU");
+        u.detents("focus",(x,y)=>hypot(x-trim(x,157,232),y-120)<=36?[round(x),120]:[round(f),120]);
+        // An exposure always starts at aphelion. Light already on
+        // the plate cannot be erased by moving backwards. Releasing
+        // and starting another stroke opens a fresh plate.
+        u.trace("shutter","從遠日點曝光",332,120,points=>{
+          let furthest=0,cursor=0;
+          for(let i=1;i<points.length;i++){
+            const [x,y]=points[i];
+            const a=Math.atan2(max(0,120-y)/(25*b),(x-232)/100);
+            const d=3*snap(a*60/pi,4,48),[X,Y]=point(pi+rad(d));
+            // A single terminal point is a complete old recording
+            // and is also how a keyboard can place a stop directly.
+            if(points.length===2||hypot(x-X,y-Y)<=36){
+              cursor=d;furthest=max(furthest,d);
+            }
+          }
+          return cursor<furthest?[p,q,furthest,cursor]:[p,q,furthest||deg];
         });
-        u.drag("shutter","遠日點曝光終點",...end,(x,y)=>{
-          const a=Math.atan2(max(0,120-y)/(25*b),(x-232)/100);
-          return [p,q,3*snap(a*60/pi,4,48)];
-        });
+
         // vₚ rₚ = vₐ rₐ, so the relative speed difference equals c/a.
         // V11's only valid first orbit (3, 5) still gives vₚ/vₐ = 3.
         const prior=(q0-p0)/(q0+p0),contrast=(v-w)/(v+w);
         const match=near(B/M,1,.08),speed=near(contrast,2*prior);
-        return [speed&&match,"上輪"+" Δv/Σv = "+prior+" · vₚ/vₐ = "+n(q/p)+" · A = "+area(M)+" AU² · B = "+area(B)+" AU² · Δt(B) / Δt(A) = "+n(B/M),
+        return [speed&&match,"上輪"+" Δv/Σv = "+prior+" · vₚ/vₐ = "+n(q/p)+" · A = "+area(M)+" AU² · B = "+area(B)+" AU² · Δt(B) / Δt(A) = "+n(B/M,3)+
+          (returned?" · 回拖不會抹去曝光，從右端起筆可重拍。":""),
           !speed?"兩端的距離乘以速率相等。把兩端距離的差除以兩者的和，和速率算出的比值有什麼關係？":
-          B>M?"綠色掃過的面積較大。把綠閘往遠日點收回，觀察白點之間的時間。":
-          "從遠日點沿上半圈延長綠色曝光。每相鄰兩個白點相隔同樣長的時間。"];
+          match?"兩塊亮色小扇形各代表三分之一年。掃過面積相同，為什麼閘門的弧長不同？":
+          B>M?"B 已曝光太久。從右端重新起筆，提早停下。每格是三分之一年，兩端的格數接近嗎？":
+          "沿上半圈延長綠色曝光。每格從太陽連到相鄰的等時白點，都是三分之一年。"];
       }
       const a=(p+q)/2,b=sqrt(p*q),x=156+11*(q-p),T=a**1.5;
       path(90,t=>[x+22*a*cos(tau*t),120+22*b*sin(tau*t)],blue,2);
@@ -6979,7 +7119,7 @@
         u.drag("peri","近日點",156-p*22,120,peri);u.drag("apo","遠日點",156+q*22,120,apo);
       }else{
         u.legacy("peri","近日點",peri);u.legacy("apo","遠日點",apo);
-        const c=(q-p)/2,pin=156+44*c,theta=rad(pencil);
+        const pencil=pen??90,c=(q-p)/2,pin=156+44*c,theta=rad(pencil);
         const px=x+22*a*cos(theta),py=120-22*b*sin(theta);
         const left=n(a+c*cos(theta)),right=n(2*a-left);
         L(156,120,px,py,gold,2.4);L(pin,120,px,py,mint,2.4);
@@ -6990,19 +7130,27 @@
         W(404,141,"2a = "+2*a,gold,16);W(404,170,"2c = "+2*c,violet,16);
         // String length between tacks over the pencil is 2a. Moving
         // a tack alone keeps that length, not the semiminor axis.
+        const last=min(6,Math.floor((a-1)*2));
         u.drag("tack","第二焦點釘",pin,120,X=>{
-          const next=snap((X-156)/22,1,min(6,Math.floor((a-1)*2)))/2;
+          const next=snap((X-156)/22,1,last)/2;
           return [a-next,a+next,90,pencil];
-        });
+        },"2c = "+2*c+" AU");
+        u.detents("tack",(x,y)=>hypot(x-trim(x,178,156+22*last),y-120)<=36?[round(x),120]:[round(pin),120]);
         // The stylus can move along an arc at constant length or draw
         // more cord. Measure both legs, then project onto the snapped
         // ellipse. The short stops at either end keep the tacks clear.
-        u.drag("string","拉緊橢圓繩",px,py,(X,Y)=>{
+        const tension=(X,Y)=>{
           const dx=(X-x)/22,dy=max(0,120-Y)/22;
           const sum=hypot(dx+c,dy)+hypot(dx-c,dy);
           const next=snap(2*sum,4*max(2,c+1),18)/4;
           const angle=Math.atan2(dy/sqrt(next*next-c*c),dx/next);
           return [next-c,next+c,90,3*snap(angle*60/pi,14,46)];
+        };
+        u.drag("string","拉緊橢圓繩",px,py,tension,"2a = "+2*a+" AU");
+        u.detents("string",(X,Y)=>{
+          const [l,r,,d]=tension(X,Y),z=rad(d);
+          const dist=hypot(X-x-11*(l+r)*cos(z),Y-120+22*sqrt(l*r)*sin(z));
+          return dist<=36?[round(X),round(Y)]:[round(px),round(py)];
         });
       }
       return [false,"rₚ = "+p+" AU · rₐ = "+q+" AU · T = "+n(T)+" yr · vₚ / vₐ = "+n(q/p)+" · Δv/Σv = "+n((q-p)/(q+p),3)+lengths,"兩個距離的和影響週期，兩個距離的比則會改變彗星在兩端的速率比。"];
