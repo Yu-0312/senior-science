@@ -1160,7 +1160,11 @@ extension ThresholdTests {
         let report=FieldNote(lab:lab)
         let image=try XCTUnwrap(report.copyImage())
         XCTAssertEqual(image.size.width,600)
-        XCTAssertEqual(image.representations.first?.pixelsWide,1200)
+        XCTAssertEqual(image.representations.map(\.pixelsWide),[1200])
+        let exported=try XCTUnwrap(NSBitmapImageRep(data:XCTUnwrap(image.tiffRepresentation)))
+        XCTAssertEqual(exported.pixelsWide,1200)
+        XCTAssertEqual(CGFloat(exported.pixelsHigh),2*image.size.height)
+        XCTAssertEqual(exported.size.width,600,accuracy:0.1)
         XCTAssertLessThan(image.size.height,1450)
         // NSWindow rounds to integral points. ImageRenderer retains fractional heights.
         let paper = CGSize(width:image.size.width,height:ceil(image.size.height))

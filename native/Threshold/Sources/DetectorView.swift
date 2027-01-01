@@ -711,7 +711,15 @@ struct FieldNote: View {
     @MainActor func copyImage() -> NSImage? {
         let renderer=ImageRenderer(content:self)
         renderer.scale=2
-        return renderer.nsImage
+        // Keep a single, explicit 2x bitmap even on a 1x or headless display.
+        // AppKit can otherwise add a screen-scale representation before it.
+        guard let pixels=renderer.cgImage else { return nil }
+        let bitmap=NSBitmapImageRep(cgImage:pixels)
+        bitmap.size=NSSize(width:CGFloat(pixels.width)/renderer.scale,
+                           height:CGFloat(pixels.height)/renderer.scale)
+        let image=NSImage(size:bitmap.size)
+        image.addRepresentation(bitmap)
+        return image
     }
     var body: some View { ReportGraphic(lab:lab) }
 }
