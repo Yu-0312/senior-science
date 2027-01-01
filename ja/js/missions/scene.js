@@ -7,7 +7,7 @@
     ink:"#ecf7ff",dim:"#90a8c2",steel:"#334d68",bg:"#0b1624"
   };
   const {mint,dim,steel,ink}=palette;
-  let target, slot=0, frame=0;
+  let target, slot=0, frame=0, inspecting=false, different=false;
   const namespace="http://www.w3.org/2000/svg";
 // One set of paint servers for every animated and static diagram. Palette
   // fills only: spectral colors, plot lines and areas retain their exact values.
@@ -39,6 +39,16 @@
     if(tag==="circle"&&attrs.r>=6)attrs.fill=surfaces.get(attrs.fill)?.orb||attrs.fill;
     if(tag==="rect"&&attrs.width>=9&&attrs.height>=7&&attrs.rx>0)attrs.fill=surfaces.get(attrs.fill)?.bar||attrs.fill;
     let e=target.children[slot++];
+    if(inspecting){
+      if(!different){
+        different=e?.localName!==tag || (text!=null && e.textContent!==String(text));
+        if(!different)for(const key in attrs)if(e.getAttribute(key)!==String(attrs[key])){
+          different=true;
+          break;
+        }
+      }
+      return;
+    }
     if(e?.localName!==tag){
       const replacement=document.createElementNS(namespace,tag);
       if(e)e.replaceWith(replacement);else target.append(replacement);
@@ -79,6 +89,17 @@
   const draw=(id,fn)=>{if(scenes.has(id))throw Error(id);scenes.set(id,fn);};
   // Share the SVG primitives with the interactive instruments. During a history
   // replay there is no SVG target, so no DOM elements need to be allocated.
+  // A static diagram can use the very same renderer as an animation.
+  // Inspect a sample frame without replacing a node or disturbing the
+  // geometry on screen. Keep this separate from the painted frame.
+  function differs(svg,renderFrame){
+    if(target||!svg?.children)return false;
+    target=svg;slot=0;inspecting=true;different=false;
+    try {
+      renderFrame();
+      return different||slot!==target.children.length;
+    } finally {target=null;inspecting=false;slot=0;}
+  }
   function paint(svg, renderFrame) {
     prepareMaterials(svg);
     target=svg;slot=0;
@@ -117,5 +138,5 @@
     }
     frame=requestAnimationFrame(tick);
   }
-  lab.art={paint,tools:{...palette,L,A,C,R,P,W,S,wave,draw},scenes,render,show,stop};
+  lab.art={paint,differs,tools:{...palette,L,A,C,R,P,W,S,wave,draw},scenes,render,show,stop};
 })(window.ProbeLab);

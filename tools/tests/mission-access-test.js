@@ -41,8 +41,24 @@ function run(file){
   vm.runInContext(fs.readFileSync(path.join(ROOT,"js/missions",file+".js"),"utf8"),ctx,{filename:file});
 }
 ["engine","catalog","mech","wave","em","plot","measure","measure-questions","scene","inquiry","inquiry-index",
-  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em"].forEach(run);
+  "inquiry-paths","inquiry-ideas","inquiry-view","consequence","consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","anchor-mech","anchor-wave","anchor-em"].forEach(run);
 const L=window.ProbeLab;
+// Comparing a candidate frame must not mutate even a single displayed mark.
+{
+  const {differs,tools:{W,C}}=L.art;
+  const attrs={x:"17",y:"31",fill:"#ecf7ff","font-size":"16","text-anchor":"middle","dominant-baseline":"central"};
+  const mark=Object.freeze({localName:"text",textContent:"0",getAttribute:key=>attrs[key]});
+  const frozen=Object.freeze({children:Object.freeze([mark])});
+  const draw=()=>W(17,31,"0");
+  assert(!differs(frozen,draw));
+  assert(differs(frozen,()=>W(18,31,"0")));
+  assert(differs(frozen,()=>W(17,31,"1")));
+  assert(differs(frozen,()=>C(17,31,7)));
+  assert(differs(frozen,()=>{}));
+  assert(differs(frozen,()=>{draw();draw();}));
+  assert.throws(()=>differs(frozen,()=>{throw Error("skip");}),/skip/);
+  assert(!differs(frozen,draw));
+}
 L.art={scenes:new Set(L.cases.keys()),stop(){},show(){},paint(){}};
 run("ui");
 const $=selector=>nodes.workspace.querySelector(selector);

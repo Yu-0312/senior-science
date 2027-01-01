@@ -4,7 +4,7 @@
   "use strict";
   const cases = new Map();
   const kinds = ["B", "D", "P", "E", "T", "S", "R"];
-  const applicationKind = m => !!m && ["B","E","P","T"].includes(m.kind);
+  const applicationKind = m => !!m && ["B","E","P","T","D","R"].includes(m.kind);
   const two = m => m.kind === "D" || m.kind === "R";
   const opts = a => a.map(item => Array.isArray(item) ? { n: item[0], text: item[1] } : { n: item, text: String(item) });
   function define(kind, id, title, story, goal, ...spec) {

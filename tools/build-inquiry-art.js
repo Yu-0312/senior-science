@@ -12,7 +12,7 @@ const url=new URL("missions.html?view=2d#freefall",args[0]);
     const tab=await browser.newPage({serviceWorkers:"block"});
     await tab.goto(url.href,{waitUntil:"domcontentloaded",timeout:60000});
     const list=await tab.evaluate(app=>Array.from((app?PhysicsApplicationIndex:PhysicsInquiryIndex).keys()),application);
-    if(!partial)assert.equal(list.length,application?129:226);
+    if(!partial)assert.equal(list.length,application?196:226);
     fs.mkdirSync(dir,{recursive:true});
     let bytes=0;
     for(let i=0;i<list.length;i+=20){

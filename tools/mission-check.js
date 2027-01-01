@@ -156,6 +156,22 @@ async function test(browser, base=url) {
           });
           click("inquiry-check");
           ok(kit.grade(m,state())==="won"&&state().earlier,"second apparatus requires both proofs");
+          const proof=JSON.stringify(state());
+          ok(dom("inquiry-wipe")&&!dom("inquiry-wipe").hidden,"comparison lost after solution");
+          click("inquiry-wipe");
+          const slider=dom("inquiry-divider");
+          slider.value=0;
+          slider.dispatchEvent(new Event("input",{bubbles:true}));
+          ok(document.querySelector(".inquiry-frame").style.getPropertyValue("--divide")==="0%","edge");
+          const time=dom("inquiry-time");
+          if(!time.closest("[hidden]")){
+            time.value=31;
+            time.dispatchEvent(new Event("input",{bubbles:true}));
+            click("inquiry-step-next");
+            ok(time.valueAsNumber===36,"advance after solution");
+          }
+          within();click("inquiry-unwipe");
+          ok(JSON.stringify(state())===proof,"replay changed solution");
         }
         ok(state().done&&document.querySelector(".proof"),"no proof");
         ok(document.querySelector(".field-onward")?.hash==="#"+id+"/transfer","next application");

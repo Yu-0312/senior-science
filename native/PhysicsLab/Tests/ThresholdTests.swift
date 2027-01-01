@@ -226,6 +226,27 @@ final class ThresholdTests: XCTestCase {
         let read = "localStorage.getItem(ProbeLab.storeKey(ProbeLab.cases.get('freefall'),false))"
         let before = try await view.evaluateJavaScript(read) as? String
         XCTAssertTrue(before?.contains("一公尺") == true)
+        try await host.check("""
+            (() => {
+              const button = key => document.querySelector('[data-action="inquiry-'+key+'"]');
+              if (!button("wipe") || button("wipe").hidden) return false;
+              button("wipe").click();
+              const bar = button("time"), split = button("divider");
+              if (!bar || bar.closest("[hidden]") || split.closest("[hidden]")) return false;
+              const input = (control,value) => {
+                control.value = value;
+                control.dispatchEvent(new Event("input", { bubbles:true }));
+              };
+              input(bar,47); input(split,63); button("step-next").click();
+              const frame = document.querySelector(".inquiry-frame");
+              if (bar.valueAsNumber !== 52 || frame.style.getPropertyValue("--divide") !== "63%") return false;
+              if (!frame.querySelector(".inquiry-before svg g")?.childElementCount) return false;
+              button("unwipe").click();
+              return !!split.closest("[hidden]");
+            })()
+            """)
+        let reviewed = try await view.evaluateJavaScript(read) as? String
+        XCTAssertEqual(before,reviewed)
         try await host.visit("/#freefall", until: "document.querySelector('#sim-root[data-sim-id=freefall] canvas')")
         try await host.check("document.querySelector('#exp-investigate').click() === undefined")
         try await host.wait("Application choices in the original lesson") {

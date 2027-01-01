@@ -45,7 +45,7 @@ final class LibraryTests: XCTestCase {
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "site-probe", withExtension: "js"))
         let script = try String(contentsOf: file, encoding: .utf8)
         #if PHYSICS_LAB_WHOLE_LIBRARY
-        let total = mode == "application" ? 129 : 226
+        let total = mode == "application" ? 196 : 226
         #else
         let total = 2
         #endif

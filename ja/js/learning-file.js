@@ -24,7 +24,8 @@
     if(applied.length){
       await load(lab("consequence"));
       await scripts(applied.map(({id})=>{
-        const family=["T","P"].includes(K.cases.get(id).kind)?"pair":"consequence";
+        const m=K.cases.get(id);
+        const family=K.two(m)?"anchor":["T","P"].includes(m.kind)?"pair":"consequence";
         return family+"-"+K.measure.source(id).team;
       }));
     }

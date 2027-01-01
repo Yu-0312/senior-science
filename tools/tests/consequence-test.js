@@ -3,11 +3,11 @@ const fs=require("node:fs"),path=require("node:path"),assert=require("node:asser
 const folder=path.resolve(process.argv[2]||process.env.PL_ROOT||path.join(__dirname,"../.."),"js/missions");
 const w={};
 for(const f of ["engine","catalog","mech","wave","em","scene","inquiry","consequence",
-  "consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","inquiry-index"]){
+  "consequence-mech","consequence-wave","consequence-em","pair-mech","pair-wave","pair-em","anchor-mech","anchor-wave","anchor-em","inquiry-index"]){
   new Function("window",fs.readFileSync(path.join(folder,f+".js"),"utf8"))(w);
 }
 const K=w.ProbeLab,B=K.inquiry,C=K.consequence;
-assert.equal(C.jobs.size,129);
+assert.equal(C.jobs.size,196);
 assert.equal(w.PhysicsApplicationIndex.size,C.jobs.size);
 assert.deepEqual([...w.PhysicsApplicationIndex.keys()],K.catalog.map(row=>row[0]).filter(id=>C.has(K.cases.get(id))));
 let rounds=0,contacts=0,blinds=0;
@@ -55,7 +55,20 @@ for(const [id,m] of K.cases) {
       bad.push({pick:[s.pick[0]]},{pick:[s.pick[0],s.pick[0]]});
     }else{
       assert.equal(c.anchor.k,s.cursor);assert.equal(c.sample,null);
-      bad.push({cursor:0});
+      if(K.two(m)){
+        assert.equal(c.rows.length,2,id);
+        assert.equal(c.rows[0].k,s.rows[0],id);
+        assert.equal(c.target,m.kind==="R"?m.rule[v]:null,id);
+        bad.push({cursor:s.rows[0]});
+        const other=s.rows[0];
+        const all=Array.from({length:K.count(m)},(_,i)=>i);
+        const extra=all.find(k=>k!==other&&k!==s.cursor);
+        if(extra!=null){
+          const extended=K.restore(m,{...s,rows:s.rows.concat(extra)});
+          assert(extended.done,id+" unrelated observation");
+          bad.push({rows:[extra,s.cursor]});
+        }
+      }else bad.push({cursor:0});
     }
     for(const edit of bad)assert(!K.restore(m,{...s,...edit}).done,id+" "+JSON.stringify(edit));
     rounds++;

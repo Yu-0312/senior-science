@@ -55,7 +55,9 @@
 
 打開任一實驗，從「深度探究」選自由量測、實作任務或圖解挑戰。想先試心裡的猜想，可以在第一筆量測前寫下預測。看見數據後，對照原本的想法，還能帶著新問題去另一題實驗。226 題都有自己的提問與延伸路線。[看教師與學生的操作說明](docs/inquiry.md)
 
-[讀數應用](https://senior-science.vercel.app/missions.html#measurements/apply)有 129 題。先用量測排除其他可能、確認極值、選擇符合規律的兩筆觀測或夾出臨界區間，再把得到的條件用在另一件器材上。例如從自由落體反推重力加速度，再讓接樣車按時接到球，還要控制撞擊速率。老師可以從[示範索引](https://senior-science.vercel.app/missions.html#measurements/teach/apply)或[逐題講解表](docs/reading-applications.md)直接選 387 個情境。
+[讀數應用](https://senior-science.vercel.app/missions.html#measurements/apply)有 196 題。先用量測辨認未知樣本、確認極值、夾出臨界區間，或調整兩項設定取得合格讀數，再把量測結果用在另一件器材上。例如從自由落體反推重力加速度，再讓接樣車按時接到球，還要控制撞擊速率。老師可以從[示範索引](https://senior-science.vercel.app/missions.html#measurements/teach/apply)或[逐題講解表](docs/reading-applications.md)直接選 588 個情境。
+
+解圖或操作第二台器材時，按一次「驗證我的方法」，再修改設定，就能用「疊圖比較」拖動分隔線，對照前後兩次的圖面與讀數。動態示意可暫停、逐格前後移動或拖到指定進度。兩邊會停在相同的示意進度，實際時間仍以器材讀數為準。通關後也能回看上一次嘗試，不會改動答案。
 
 換裝置時可在首頁選「備份、還原進度」。網頁和物理實驗室 App 可互相搬移學習進度、網頁版 Threshold、量測、圖解、實作、情境任務和關卡紀錄。匯入前可先看分類和數量，選擇保留本機或逐筆取代。預設保留同一筆的本機版本。
 
@@ -108,6 +110,7 @@
 
 - `node tools/tests/field-test.js` 驗證兩種語言的物理條件、圖、講解對照和操作紀錄。
 - 加上 `--rounding` 可用 15 種圖寬與 36 組起點偏移，重現拖曳座標取整後的手勢。
+- `node tools/replay-check.js https://senior-science.vercel.app/ chromium --all --width=360` 檢查每一道圖解挑戰與讀數應用的疊圖、縮放和動態播放，確認示範沒有更改學生存檔。
 - `node tools/explore-pair-check.js https://senior-science.vercel.app/ chromium --all --tiny` 檢查 226 份自學對照圖、分界與疊圖，核對回看前後的儀表與筆記。
 - `node tools/field-diagram-check.js --sweep` 用瀏覽器量測兩種語言的圖面文字與線條。可加 `--webkit`、`--out=檢查資料夾` 或指定實驗 ID 來檢視特定畫面。
 - `node tools/field-archive-check.js https://senior-science.vercel.app/ chromium --all` 用獨立的測試環境重開改版前的學生筆記，核對實測和示範互不干擾。

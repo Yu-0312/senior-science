@@ -7,6 +7,23 @@
   const clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
   const distance=(p,x,y)=>Math.hypot(p[0]-x,p[1]-y);
   const nameOf=(p,g)=>g.name||g.indices.map(i=>p.axes[i].name).join(" · ");
+  // Keep the unit with its value (and its uncertainty, if present).
+  // Group existing text, leaving the readings, copied text and grading intact.
+  const measureToken=/[+−-]?\d+(?:\.\d+)?(?:\s*±\s*\d+(?:\.\d+)?)?[ \u00a0]+(?:[fpnµμmkMGTc]?(?:Hz|Pa|mol|cd|rad|lx|lm|eV|dB|Wb|Ω|Ohm|s|m|g|K|J|N|W|V|A|F|H|T|L|C)(?:[²³]|\^\d)?(?:[·/](?:[cmunµμk]?(?:s|m|g|L|K|A|C|V|rad))(?:[²³]|\^\d)?)*|[℃℉%]|°[CF]?|rpm|atm|bar|cal)(?![A-Za-z])[。，、！；？]?/gu;
+  function typeset(target,text){
+    target.textContent=text;
+    if(!document.createTextNode||!text)return;
+    let last=0;
+    for(const match of String(text).matchAll(measureToken)){
+      if(!last)target.replaceChildren();
+      if(match.index>last)target.append(document.createTextNode(text.slice(last,match.index)));
+      const unit=document.createElement("span");
+      unit.className="inquiry-unit";unit.textContent=match[0];
+      target.append(unit);
+      last=match.index+match[0].length;
+    }
+    if(last&&last<text.length)target.append(document.createTextNode(text.slice(last)));
+  }
   function node(tag,parent,props){
     const e=document.createElementNS(svgNS,tag);
     for(const [key,value] of Object.entries(props))e.setAttribute(key,value);
@@ -75,7 +92,7 @@
     const reduce=matchMedia("(prefers-reduced-motion: reduce)");
     const title=el("div","inquiry-caption",sheet);
     const ask=el("h2","",title,plan.ask);
-    ask.tabIndex=-1;ask.id="inquiry-task";
+    ask.tabIndex=-1;ask.id="inquiry-task";typeset(ask,plan.ask);
     const frame=el("div","inquiry-frame",sheet);
     frame.setAttribute("role","img");frame.setAttribute("aria-labelledby",ask.id);
     const svg=node("svg",frame,{viewBox:"0 0 480 240","aria-hidden":true});
@@ -164,7 +181,7 @@
       rail.tabIndex=0;
       stage.prepend(title);
       main.append(frame,reading);
-      rail.append(nav,...order.filter(n=>![title,frame,reading,nav].includes(n)));
+      rail.append(playback,nav,...order.filter(n=>![title,frame,reading,playback,nav].includes(n)));
       legend();
       paper?.(rail);
       if(share){
@@ -173,7 +190,7 @@
       }
       reading.setAttribute("aria-live","polite");
       stageLabel();
-      stage.oncancel=e=>{e.preventDefault();if(drag)cancel();else collapse();};
+      stage.oncancel=e=>{e.preventDefault();if(drag)cancel();else if(splitting)switchLayer(false);else collapse();};
       stage.showModal();
       screen.focus({preventScroll:true});
     }
@@ -190,6 +207,7 @@
       if(restore)screen.focus({preventScroll:true});
     }
     stageLabel();
+    const playback=el("div","inquiry-watch",sheet);
     const nav=el("div","inquiry-map",sheet);
     nav.hidden=true;
     const map=node("svg",nav,{viewBox:"0 0 480 240","aria-hidden":true});
@@ -208,6 +226,7 @@
       ox=clamp(x-240/zoom,0,480-480/zoom);
       oy=clamp(y-120/zoom,0,240-240/zoom);
       svg.setAttribute("viewBox",[ox,oy,480/zoom,240/zoom].join(" "));
+      if(splitting)oldSvg.setAttribute("viewBox",svg.getAttribute("viewBox"));
       // Only the upper view magnifies. The pupil can keep both the entire
       // setup and exact placement visible while jumping between instruments.
       nav.hidden=zoom===1;
@@ -252,6 +271,8 @@
     node("use",glass,{href:"#inquiry-ink"});
     const reading=el("div","inquiry-note",sheet);
     const gripName=el("strong","",reading);
+    const currentTag=el("span","inquiry-current-label",reading,"這次");
+    currentTag.hidden=true;
     const now=el("p","",reading);
     now.id="inquiry-current";frame.setAttribute("aria-describedby",now.id);
     const fine=el("details","inquiry-fine",sheet);
@@ -264,12 +285,156 @@
       move(history.pop(),true);
     },"inquiry-undo");
     const reset=button(tools,"link","重置圖面",()=>move(B.start(plan)),"inquiry-home");
-    const replayBtn=button(tools,"link","重播",play,"inquiry-play");
+    // Phase is a position in the illustration. It is not a physical
+    // clock, and changing it never mutates the proposal or the notebook.
+    const watch=el("div","inquiry-time",playback);
+    watch.setAttribute("role","group");
+    watch.setAttribute("aria-label","逐格觀察示意圖");
+    const toggle=button(watch,"",null,()=>{
+      if(raf)stop();else play(true);
+    },"inquiry-play");
+    const playIcon=node("svg",toggle,{viewBox:"0 0 24 24",width:20,height:20,"aria-hidden":true});
+    const glyph=node("path",playIcon,{fill:"currentColor"});
+    function named(b,text){b.title=text;b.setAttribute("aria-label",text);}
+    function stepKey(label,key,delta){
+      const b=button(watch,"",null,()=>seek(position+delta),"inquiry-step-"+key);
+      named(b,label);
+      const i=node("svg",b,{viewBox:"0 0 24 24",width:21,height:21,"aria-hidden":true});
+      node("path",i,{d:"M5 5V19M18 5L9 12L18 19Z",stroke:"currentColor","stroke-width":1.9,
+        "stroke-linecap":"round","stroke-linejoin":"round",fill:"none",
+        transform:delta<0?"":"translate(24 0) scale(-1 1)"});
+      return b;
+    }
+    const prevFrame=stepKey("往前一格","back",-0.05);
+    function dial(parent,label,id,value){
+      const bar=el("input","",parent);
+      bar.type="range";bar.min=0;bar.max=100;bar.step=1;bar.value=value;
+      bar.dataset.action=id;bar.setAttribute("aria-label",label);
+      return bar;
+    }
+    const time=dial(watch,"示意進度","inquiry-time",100);
+    time.oninput=()=>seek(time.valueAsNumber/100);
+    const nextFrame=stepKey("往後一格","next",0.05);
+    const progress=el("span","",watch);
+    progress.setAttribute("aria-hidden","true");
+    let position=1,previousDraw=null,splitting=false,hasMotion=false,sliderPointer=null,dividerStart=50;
+    function showAction(on){
+      glyph.setAttribute("d",on?"M6 4H10V20H6ZM14 4H18V20H14Z":"M6 3L21 12L6 21Z");
+      named(toggle,on?"暫停":position>=1?"重播":"播放");
+    }
+    function report(t){
+      const n=Math.round(t*100);
+      if(progress.textContent!==n+"%"){
+        progress.textContent=n+"%";time.value=n;
+        time.setAttribute("aria-valuetext","示意進度"+" "+n+"%");
+        time.style.setProperty("--played",n+"%");
+      }
+      prevFrame.setAttribute("aria-disabled",String(t<=0));
+      nextFrame.setAttribute("aria-disabled",String(t>=1));
+    }
+    // The first drawing and the revised drawing share a viewBox. Clipping
+    // one of them allows a comparison at a common zoom and phase.
+    const maskLayer=el("div","inquiry-before",frame);
+    maskLayer.hidden=true;
+    maskLayer.setAttribute("aria-hidden","true");
+    const oldSvg=node("svg",maskLayer,{viewBox:"0 0 480 240"});
+    const oldInk=node("g",oldSvg,{});
+    const oldDots=node("g",oldSvg,{});
+    const split=el("div","inquiry-wipe",playback);
+    split.hidden=true;
+    const compare=button(tools,"link","疊圖比較",()=>{
+      cancel();switchLayer(!splitting);
+      if(splitting){
+        divider.focus({preventScroll:true});
+        frame.scrollIntoView({block:"nearest"});
+        split.scrollIntoView({block:"nearest"});
+      }
+    },"inquiry-wipe");
+    compare.hidden=true;
+    const strip=el("div","inquiry-partition",split);
+    el("span","",strip,"上次");
+    const divider=dial(strip,"上次試法的顯示範圍","inquiry-divider",50);
+    divider.oninput=()=>divide(divider.valueAsNumber);
+    el("span","",strip,"這次");
+    const leaveCompare=button(strip,"","×",()=>{
+      switchLayer(false);compare.focus({preventScroll:true});
+    },"inquiry-unwipe");
+    named(leaveCompare,"收起對照");
+    const row=el("div","inquiry-prior-reading",split);
+    el("span","",row,"上次");
+    const oldReading=el("p","",row);
+    const seam=el("div","inquiry-seam",frame);
+    seam.setAttribute("aria-hidden","true");
+    seam.hidden=true;
+    function divide(value){
+      const n=Math.round(clamp(value,0,100));
+      frame.style.setProperty("--divide",n+"%");
+      divider.value=n;
+      divider.setAttribute("aria-valuetext","上次"+" "+n+"% · "+"這次"+" "+(100-n)+"%");
+    }
+    function showLayer(show){
+      splitting=show;
+      currentTag.hidden=!show;
+      split.hidden=maskLayer.hidden=seam.hidden=!show;
+      frame.classList.toggle("comparing",show);
+      compare.setAttribute("aria-pressed",String(show));
+      compare.textContent=show?"收起對照":"疊圖比較";
+      playback.hidden=watch.hidden&&!show;
+      if(show){
+        oldSvg.setAttribute("viewBox",svg.getAttribute("viewBox")||"0 0 480 240");
+        divide(divider.valueAsNumber||0);
+        oldDots.replaceChildren();
+        for(const g of B.grips(plan,previousDraw))if(g.mark){
+          node("circle",oldDots,{cx:g.x,cy:g.y,r:9,fill:"#0b1624",stroke:g.color,"stroke-width":3});
+        }
+        typeset(oldReading,plan.live(previousDraw));
+      }else{
+        sliderPointer=null;
+        oldInk.replaceChildren();oldDots.replaceChildren();
+      }
+    }
+    function switchLayer(show){
+      if(!alive||(show&&!previousDraw))return;
+      if(show){picked=null;hover=-1;}
+      showLayer(show);
+      refresh();
+      if(show)announce("上次"+" · "+oldReading.textContent+" · "+"這次"+" · "+plan.live(s.answer));
+    }
+    function slideEdge(e){
+      if(e.pointerId!==sliderPointer)return;
+      const box=maskLayer.getBoundingClientRect();
+      if(box.width>0)divide((e.clientX-box.left)*100/box.width);
+    }
+    maskLayer.onpointerdown=e=>{
+      if(e.button!==0||sliderPointer!==null)return;
+      e.preventDefault();
+      dividerStart=divider.valueAsNumber;
+      sliderPointer=e.pointerId;maskLayer.setPointerCapture(e.pointerId);
+      slideEdge(e);
+    };
+    maskLayer.onpointermove=slideEdge;
+    maskLayer.onpointerup=e=>{
+      if(e.pointerId===sliderPointer){slideEdge(e);sliderPointer=null;}
+    };
+    function cancelSlide(e){
+      if(sliderPointer===null||(e?.pointerId!=null&&e.pointerId!==sliderPointer))return;
+      sliderPointer=null;
+      divide(dividerStart);
+    }
+    maskLayer.onlostpointercapture=maskLayer.onpointercancel=cancelSlide;
+    function inspectAttempt(a){
+      const last=s.done?s.earlier:s.tried;
+      const eligible=last&&!B.same(last,a)&&B.valid(plan,last);
+      if(splitting&&(!eligible||!B.same(previousDraw,last)))showLayer(false);
+      previousDraw=eligible?last:null;
+      compare.hidden=!previousDraw;
+    }
     const hintBtn=button(tools,"link","看一個線索",()=>{
       hint=!hint;setHint(hint);showHint();
       if(hint)announce(plan.hint);
     },"inquiry-hint");
     const clue=el("p","hint",sheet,plan.hint);
+    typeset(clue,plan.hint);
     function showHint(){
       clue.hidden=!hint;
       hintBtn.setAttribute("aria-expanded",String(hint));
@@ -359,26 +524,46 @@
       });
     });
     for(const e of [fine,undo,reset,hintBtn,check])e.hidden=!!s.done;
-    replayBtn.hidden=reduce.matches;
     if(s.done)clue.hidden=true;
-    function draw(a,t=1){
-      kit.art.paint(ink,()=>plan.draw(a,t));
+    function draw(a,t=position){
+      position=clamp(t,0,1);
+      kit.art.paint(ink,()=>plan.draw(a,position));
+      if(splitting)kit.art.paint(oldInk,()=>plan.draw(previousDraw,position));
+      report(position);
+    }
+    function checkMotion(a){
+      // Some answers have no motion until a path is connected. Recheck on
+      // commit, never while moving a handle and never on every video frame.
+      const moving=(g,q)=>!!kit.art.differs&&[.23,.5,.83,0,1].some(t=>kit.art.differs(g,()=>plan.draw(q,t)));
+      hasMotion=moving(ink,a)||(splitting&&moving(oldInk,previousDraw));
+      watch.hidden=!hasMotion;
+      playback.hidden=!hasMotion&&!splitting;
+      if(!hasMotion&&position!==1)draw(a,1);
+      showAction(false);
     }
     function stop(){
       if(raf)cancelAnimationFrame(raf);
-      raf=0;
+      raf=0;showAction(false);
     }
-    function play(){
-      if(reduce.matches||!alive||drag)return;
-      stop();let start;
-      const frame=ms=>{
+    function seek(t){
+      if(!alive||drag||!Number.isFinite(t)||!hasMotion)return;
+      stop();draw(s.answer,Math.round(clamp(t,0,1)*100)/100);showAction(false);
+    }
+    function play(explicit=false){
+      if(!alive||drag||!hasMotion||(!explicit&&reduce.matches))return;
+      stop();
+      const startFrom=explicit&&position<1?position:0;
+      draw(s.answer,startFrom);
+      showAction(true);
+      let start;
+      const run=ms=>{
         if(!alive)return;
         start??=ms;
-        const t=Math.min(1,(ms-start)/1400);
+        const t=Math.min(1,startFrom+(ms-start)/(explicit?3200:1600));
         draw(s.answer,t);
-        raf=t<1?requestAnimationFrame(frame):0;
+        if(t<1)raf=requestAnimationFrame(run);else stop();
       };
-      raf=requestAnimationFrame(frame);
+      raf=requestAnimationFrame(run);
     }
     // A transfer between fixed ports needs separate visual feedback. The
     // endpoints stay put and the path follows the carried object.
@@ -446,12 +631,16 @@
       ports();
     }
     function refresh(a=s.answer){
-      stop();draw(a);
+      stop();
+      if(!drag)inspectAttempt(a);
+      draw(a);
+      if(!drag)checkMotion(a);
       grips=B.grips(plan,a);handles();
       const active=drag?.grip||picked;
       gripName.hidden=!active;
       if(active)gripName.textContent=nameOf(plan,active)+(picked&&!drag?" · "+"請點另一個圓環":"");
-      now.textContent=plan.live(a);
+      const liveText=plan.live(a);
+      if(now.textContent!==liveText)typeset(now,liveText);
       for(const update of inputs)update(a,active);
       undo.disabled=!history.length;
       reset.disabled=B.same(B.start(plan),s.answer);
@@ -533,14 +722,16 @@
     }
     function interrupted(){
       if(!document.hidden)return;
-      cancel();stop();draw(s.answer);
+      cancelSlide();cancel();stop();draw(s.answer);
     }
     function motion(){
-      replayBtn.hidden=reduce.matches;stop();cancel();draw(s.answer);
+      stop();cancel();draw(s.answer);
     }
     function key(e){
       if(e.key!=="Escape"||e.target.closest?.(".inquiry-share"))return;
-      if(drag){e.preventDefault();cancel();}
+      if(sliderPointer!==null){e.preventDefault();cancelSlide();}
+      else if(drag){e.preventDefault();cancel();}
+      else if(splitting&&!stage){e.preventDefault();switchLayer(false);compare.focus({preventScroll:true});}
       else if(picked){e.preventDefault();picked=null;refresh();}
     }
     function leave(){
@@ -552,8 +743,9 @@
       svg.onpointercancel=svg.onlostpointercapture=cancel;
       svg.onpointerleave=leave;svg.classList.add("adjustable");
       window.addEventListener("blur",cancel);
-      window.addEventListener("keydown",key);
     }
+    window.addEventListener("blur",cancelSlide);
+    window.addEventListener("keydown",key);
     document.addEventListener("visibilitychange",interrupted);
     reduce.addEventListener("change",motion);
     refresh();windowAt(240,120);if(replay)play();
@@ -561,6 +753,7 @@
       collapse(false);stop();alive=false;
       if(drag)end();
       window.removeEventListener("blur",cancel);
+      window.removeEventListener("blur",cancelSlide);
       window.removeEventListener("keydown",key);
       document.removeEventListener("visibilitychange",interrupted);
       reduce.removeEventListener("change",motion);
