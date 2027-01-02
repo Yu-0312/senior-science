@@ -108,6 +108,7 @@ async function run(browser){
   page.on("console",m=>{if(m.type()==="error"||m.text().startsWith("3D "))errors.push(m.text().slice(0,220));});
   page.setDefaultTimeout(11000);
   await page.goto(url.href,{waitUntil:"domcontentloaded",timeout:60000});
+  await page.evaluate(()=>ProbeLab.prepareCatalogue());
   const labs=await page.evaluate(()=>Array.from(ProbeLab.studio.labs.values(),m=>[m.id,m.example]));
   assert.equal(labs.length,226);
   if(only){

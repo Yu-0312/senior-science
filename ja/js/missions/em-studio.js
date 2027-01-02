@@ -5898,18 +5898,8 @@ lab("em-spectrum","観測局の二つの周波数窓",
       "先ほどの通過帯域の下限に対応する波長は "+f(observed)+" cm。開放端から最初の電圧の節までは 4 分の 1 波長、短絡端から次の節までは半波長です。"];
   });
 
-// Shared by the shuttered cover experiment and the full measurement.
-const photoEnergies=Object.freeze([18,30,36,33]);
-function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
-function photocurrent(j,v,flux=1){
-  const stop=photoStop(j);
-  return stop?100*flux*Math.max(0,1-v/stop):0;
-}
-// Both views draw the same five sample trajectories. Keep their
-// energies in tenths until the division so a just-stopped track never
-// becomes a collected electron through rounding.
-function photoSample(j,k){return photoStop(j)*(5-k)/5;}
-Object.assign(kit.studio,{photocurrent,photoEnergies,photoStop,photoSample});
+// The cover of the list runs the same tubes, so the formulas live in studio.js.
+const {photocurrent,photoEnergies,photoStop,photoSample}=kit.studio;
 
 // Two neighbouring contacts sample only the voltages the lever visited.
 // The illumination on D is specified before a trial, never its current.

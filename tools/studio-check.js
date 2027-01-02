@@ -12,6 +12,7 @@ async function run(browser){
   if(site.startsWith("file:"))await ctx.setOffline(true);
   const page=await ctx.newPage();page.setDefaultTimeout(25000);
   await page.goto(site,{waitUntil:"domcontentloaded"});
+  await page.evaluate(()=>ProbeLab.prepareCatalogue());
   const ids=await page.evaluate(()=>Array.from(ProbeLab.studio.labs.keys()));
   if(!partial)assert.equal(ids.length,226);
   assert.equal(await page.locator(".ticket").count(),ids.length);

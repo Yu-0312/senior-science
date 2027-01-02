@@ -17,6 +17,7 @@ async function run(browser){
   p.on("pageerror",e=>errors.push(e.message));
   p.setDefaultTimeout(13000);
   await p.goto(url.href,{waitUntil:"domcontentloaded"});
+  await p.evaluate(()=>ProbeLab.prepareCatalogue());
   const jobs=await p.evaluate(records=>{
     const S=ProbeLab.studio,out=[];
     for(const [id,spec] of S.labs){

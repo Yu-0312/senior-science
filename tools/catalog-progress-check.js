@@ -100,6 +100,7 @@ async function check(browser) {
   await go("list");
   assert.equal(await q(".ticket").count(),226);
   // Seed control transcripts, including forged/corrupt and incompatible identifiers.
+  await p.evaluate(()=>ProbeLab.prepareCatalogue());
   await p.evaluate(()=>{
     const S=ProbeLab.studio;
     for(const [id,full] of [["pendulum",true],["projectile",false]]){
