@@ -26,12 +26,12 @@ body:has(.instrument-dialog[open]){overflow:hidden}
   background:radial-gradient(ellipse at 0% 20%,#22506755,transparent 80%),#11263b;
   border:1px solid #446273;color:#f3fbff;line-height:1.35;min-width:0;
 }
-.field-invite:hover,.field-invite:focus-visible{background-color:#14314a;border-color:#6cd6c7;text-decoration:none}
+.field-invite:hover,.field-invite:focus-visible{background-color:#14314a;border-color:#5ccf8b;text-decoration:none}
 .field-invite:focus-visible{outline:3px solid var(--accent,#009887);outline-offset:3px}
 .field-invite-art{width:clamp(58px,28%,136px);height:auto;aspect-ratio:2;object-fit:contain;flex:none}
-.field-invite-copy{display:grid;gap:4px;font-size:.85rem;font-weight:650;color:#80f2d2;min-width:0}
+.field-invite-copy{display:grid;gap:4px;font-size:.85rem;font-weight:650;color:#7be0a3;min-width:0}
 .field-invite-copy strong{color:#f5fbff;font-size:1.02rem;line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}
-.field-invite-arrow{color:#9aedd8;font-size:1.3rem;margin-left:auto}
+.field-invite-arrow{color:#93ebb7;font-size:1.3rem;margin-left:auto}
 .instrument-strip .instrument-status{font-size:.9rem;text-align:center}
 @media(max-width:425px) {
   .instrument-dialog .instrument-strip{gap:6px}
@@ -240,4 +240,9 @@ body:has(.instrument-dialog[open]){overflow:hidden}
 @media(max-width:460px){
   .investigate h2{font-size:clamp(17px,4.72vw,21px)}
   .investigate-preview .workspace-art{width:30%;margin-inline-start:10px}
+}
+/* 淺色主題下的器材縮圖改用與 3D 舞台一致的暖米色底（#14）。 */
+[data-theme="light"] .investigate-preview .workspace-art {
+  background: radial-gradient(115% 95% at 50% 36%, #fdfbf5, #efe9dd 50%, #d8cfbf);
+  box-shadow: inset 0 0 0 1px rgba(50, 44, 34, 0.14);
 }

@@ -78,6 +78,7 @@ node tools/offline-browser-check.js "$BASE"
 
 ## 發布與回報
 
+- 分工、進度和認領以 GitHub issue #11–#14 為準，在 issue 留言。PR 只放來源檔、詞條和測試；`ja/`、`p/`、`experiments.html`、版號和測試紀錄簿由整合者重建。PR 的 CI 會先重建日文版再測，main 則要求產物已提交。
 - 只有在維護者已授權時才發布。核對遠端專案與最新 main，檢查預期檔案、`git diff --cached --check` 和工作樹。若遠端前進，先整合與重測，保留其他提交，避免強制推送。
 - main 更新後，檢查 [Build and test](.github/workflows/deploy.yml) 對應 SHA 的結果。需要驗證 Swift 時，`gh workflow run threshold-xcode.yml --ref main` 會另啟動 Xcode 測試。這兩個結果和 Vercel 部署分開記錄。
 - 確認正式站實際版本、中文與日文連結、代表性實驗、離線重開與瀏覽器錯誤。報告中附上 SHA、站址、測試範圍及待確認現象。區分本機、模擬器與實體裝置。請勿把個人資料、服務憑證、本機診斷及二進位建置目錄放入公開原始碼。

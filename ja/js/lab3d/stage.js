@@ -17,7 +17,7 @@
  * 狀態變了、鏡頭在動、器材正在長出來，才排下一格；停下來就完全不畫。
  * 教室的筆電一整節課開著也不會一直吃電。
  *
- * 單位：1 = 1 公分，y 朝上。學習單（桌上那張紙）的紙面是 y = 0。
+ * 單位：1 = 1 公分，y 朝上。實驗台桌面是 y = 0。
  */
 (function () {
   "use strict";
@@ -306,11 +306,15 @@
     const rim = new T.DirectionalLight(0xbfd4ff, 0.9); rim.position.set(R * 1.4, R * 1.1, -R * 1.6); scene.add(rim);
     const sky = new T.HemisphereLight(0xffffff, 0xb9a98f, 0.5); scene.add(sky);
 
-    // 地面只收影子，底色由 CSS 的漸層給，換主題不必重畫場景
+    // 地面只收影子，底色由 CSS 的漸層給，換主題不必重畫場景。
+    // 預設不畫書本（def.sheet === true 才畫），沒有書本也沒有低於 y = 0 底座（def.sheet === false）的場景，
+    // 接影面貼近桌面 y = -0.08（略低於腳墊 -0.075 與考卷 -0.06），避免器材浮在影子上方。
     const floor = new T.Mesh(new T.PlaneGeometry(R * 14, R * 14), new T.ShadowMaterial({ opacity: 0.22 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; floor.receiveShadow = true; deck.add(floor);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = def.floorY != null ? def.floorY : (def.sheet == null ? -0.08 : -0.62);
+    floor.receiveShadow = true; deck.add(floor);
     let sheet = null, sheetMat = null;
-    if (def.sheet !== false) {
+    if (def.sheet === true) {
       const sw = def.sheetW || R * 2.05, shh = sw * 990 / 1400;
       sheetMat = new T.MeshStandardMaterial({ map: sheetTexture(info), roughness: 0.92, metalness: 0 });
       const cover = new T.MeshStandardMaterial({ color: new T.Color(info.color || "#2f6f5b").multiplyScalar(0.8), roughness: 0.7 });

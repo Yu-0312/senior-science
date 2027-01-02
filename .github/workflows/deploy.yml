@@ -40,6 +40,11 @@ jobs:
         run: node tools/build-static.js
       - name: Verify build
         run: node tools/verify-static.js
+      # PR 不必附日文版，由整合者統一重建（見 AGENTS.md）。先在這裡重建再測，
+      # 失敗才代表改動本身有問題。main 沒有這一步，少了產物一樣會失敗。
+      - name: Rebuild Japanese pages (pull requests only)
+        if: github.event_name == 'pull_request'
+        run: node tools/build-ja.js
       # 完整版（含兩支耗時稽核）。CI 不趕時間，不需要 --fast。
       - name: Run test suite
         run: node tools/tests/run-all.js
@@ -47,9 +52,15 @@ jobs:
       # 代表有人改了課程資料卻沒重新建置就推上來。
       # 這種不同步在 GitHub Pages 時代會被部署流程默默蓋過去，現在要明講。
       - name: Check generated files are committed
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
           if ! git diff --quiet; then
-            echo "::error::建置產物與版控內容不一致，請在本機執行 node tools/build-static.js 後重新提交"
             git diff --stat
+            if [ "$EVENT" = pull_request ]; then
+              echo "::notice::這個 PR 沒有附上重建後的產物，合併時由整合者補上"
+              exit 0
+            fi
+            echo "::error::建置產物與版控內容不一致，請在本機執行 node tools/build-static.js 後重新提交"
             exit 1
           fi

@@ -1857,5 +1857,30 @@ a.nav-btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
 .gallery-pair .gallery-launch span{min-height:2.8em}
 .gallery-study{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--accent);border-top:1px solid var(--border-soft);border-radius:0 0 12px 12px;font-size:.92rem;font-weight:680;text-decoration:none}
 .gallery-study:hover{background:var(--hover)}
+/* 淺色主題下的實驗卡片縮圖改用與 3D 舞台一致的暖米色底（#14）。 */
+[data-theme="light"] .index-art,
+[data-theme="light"] .catalog-art-link,
+[data-theme="light"] .gallery-launch .workspace-art,
+[data-theme="light"] .palette-item.with-model .workspace-art {
+  background: radial-gradient(115% 95% at 50% 36%, #fdfbf5, #efe9dd 50%, #d8cfbf);
+}
+[data-theme="light"] .index-art,
+[data-theme="light"] .gallery-launch .workspace-art,
+[data-theme="light"] .palette-item.with-model .workspace-art {
+  box-shadow: inset 0 0 0 1px rgba(50, 44, 34, 0.14);
+}
+[data-theme="light"] .catalog-art-link {
+  border-color: rgba(50, 44, 34, 0.16);
+}
+[data-theme="light"] .catalog-art-link:hover,
+[data-theme="light"] .catalog-art-link:focus-visible {
+  border-color: var(--accent);
+}
+[data-theme="light"] .catalog-art-link:after {
+  color: #085c35;
+  background: rgba(255, 253, 248, 0.92);
+  border-top: 1px solid rgba(50, 44, 34, 0.16);
+  border-left: 1px solid rgba(50, 44, 34, 0.16);
+}
 
 .catalog-instrument-head a+a{margin-left:0}

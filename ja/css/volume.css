@@ -1,20 +1,126 @@
 /* Interactive view shared by the studio and the custom lab. */
+.volume,
+:root[data-theme=light] .lab-space-dialog .volume{
+  --vol-bg:radial-gradient(110% 85% at 48% 38%,#334a60,#192b3c 53%,#0d1926);
+  --vol-dim:#b3c3d7;
+  --vol-ink:#f1f6fb;
+  --vol-focus:#fbdc85;
+  --mark-bg:#182c42f2;
+  --mark-hover:#223c58f5;
+  --mark-border:#8cb4d8;
+  --mark-ink:#eef6ff;
+  --mark-shadow:0 2px 6px #04132066;
+  --mark-dis-bg:#0f1f30e0;
+  --mark-dis-border:#9cb2c775;
+  --mark-dis-ink:#eef5ff;
+  --mark-dis-shadow:none;
+  --mark-adj-bg:#0c5936f5;
+  --mark-adj-hover:#0f6c42f8;
+  --mark-adj-border:#5ccf8b;
+  --mark-adj-ink:#ffffff;
+  --mark-adj-line:#8fe6b0;
+  --mark-adj-shadow:0 2px 7px #04132088;
+  --mark-adj-dot-bg:#0c5936;
+  --mark-adj-dot-outline:#092e1e;
+  --mark-adj-dot-halo:0 0 0 4px #5ccf8b2e;
+  --mark-line:#d8e6f5;
+  --mark-line-opacity:.88;
+  --mark-line-shadow:0 .5px 1px #0a14239e;
+  --mark-dot-shadow:0 0 0 1px #091520cc,0 0 3px #09152066;
+  --mark-read-bg:#ffcf80;
+  --mark-read-hover:#ffe7bb;
+  --mark-read-border:#ffdeac;
+  --mark-read-ink:#34240b;
+  --mark-read-shadow:0 2px 7px #02142ca6,inset 0 0 0 1px #93590833;
+  --mark-read-line:#ffcc7c;
+  --mark-read-dot-bg:#ffcc7c;
+  --mark-read-dot-border:#251707;
+  --mark-read-dot-shadow:0 0 0 1px #ffce81;
+  --mark-focus:#ffffff;
+  --mark-focus-shadow:none;
+  --guide-shadow:drop-shadow(0 1px 2px #051426ba);
+  --guide-stroke:#93ebb7;
+  --guide-step:#dff5e9;
+  --guide-pad:#5ccf8b26;
+  --guide-stop-fill:#0c2a1c;
+  --guide-stop-stroke:#dff5e9;
+  --guide-dot-fill:#b5f2cd;
+  --guide-dot-stroke:#073a24;
+}
+:root[data-theme=light] .volume{
+  --vol-bg:radial-gradient(115% 95% at 50% 36%,#fdfbf5,#efe9dd 50%,#d8cfbf);
+  --vol-dim:#3a4f61;
+  --vol-ink:#16293b;
+  --vol-focus:#0061ad;
+  --mark-bg:#fffdf8f5;
+  --mark-hover:#f3efe4;
+  --mark-border:#0b4d2e;
+  --mark-ink:#16293b;
+  --mark-shadow:0 2px 6px #2d241524;
+  --mark-dis-bg:#faf6edf0;
+  --mark-dis-border:#0b4d2e99;
+  --mark-dis-ink:#16293b;
+  --mark-dis-shadow:0 1px 4px #2d24151c;
+  --mark-adj-bg:#0b5d37;
+  --mark-adj-hover:#084a2c;
+  --mark-adj-border:#083d24;
+  --mark-adj-ink:#ffffff;
+  --mark-adj-line:#0b4d2e;
+  --mark-adj-shadow:0 2px 6px #2d241533;
+  --mark-adj-dot-bg:#0b5d37;
+  --mark-adj-dot-outline:#fdfbf5;
+  --mark-adj-dot-halo:0 0 0 3.5px #0b4d2e33;
+  --mark-line:#0b4d2e;
+  --mark-line-opacity:.92;
+  --mark-line-shadow:0 0 2px #fdfbf5cc;
+  --mark-dot-shadow:0 0 0 1.5px #fdfbf5d9;
+  --mark-read-bg:#ffcf80;
+  --mark-read-hover:#ffe0a6;
+  --mark-read-border:#8a4b00;
+  --mark-read-ink:#34240b;
+  --mark-read-shadow:0 2px 6px #4a301030,inset 0 0 0 1px #8a4b002e;
+  --mark-read-line:#8a4b00;
+  --mark-read-dot-bg:#8a4b00;
+  --mark-read-dot-border:#fdfbf5;
+  --mark-read-dot-shadow:0 0 0 1.5px #8a4b00;
+  --mark-focus:#0061ad;
+  --mark-focus-shadow:0 0 0 4px #fdfbf5;
+  --guide-shadow:drop-shadow(0 1px 2px #3b2d1838);
+  --guide-stroke:#0b4d2e;
+  --guide-step:#0b4d2e;
+  --guide-pad:#0b4d2e22;
+  --guide-stop-fill:#fdfbf5;
+  --guide-stop-stroke:#0b4d2e;
+  --guide-dot-fill:#0b5d37;
+  --guide-dot-stroke:#fdfbf5;
+}
 .volume{min-width:0;position:sticky;top:12px;border:1px solid #375366;background:#122333;border-radius:18px;overflow:hidden;scroll-margin-top:12px}
 .volume-top,.camera-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .volume-top{justify-content:space-between;gap:6px;padding:13px 16px}
 .volume-top h2{font-size:1rem}
 .camera-tools button{min-height:40px;font-size:.91rem}
-.volume .viewport{position:relative;aspect-ratio:1.52;background:radial-gradient(ellipse at 50% 39%,#284158,#0b1726 82%);overflow:hidden;isolation:isolate}
+:root .volume .viewport{position:relative;aspect-ratio:1.52;background:var(--vol-bg);--dim:var(--vol-dim);--ink:var(--vol-ink);color:var(--ink);overflow:hidden;isolation:isolate}
 .viewport canvas,.marks{position:absolute;inset:0;width:100%;height:100%}
 .viewport canvas{display:block;outline-offset:-3px;touch-action:none;cursor:grab}
 .viewport canvas:active{cursor:grabbing}
-.viewport canvas:focus-visible{outline:3px solid #fbdc85}
+:root .volume .viewport canvas:focus-visible{outline:3px solid var(--vol-focus)}
 .marks{pointer-events:none}
-.marks .instrument-mark{position:absolute;width:max-content;pointer-events:auto;display:flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:4px 10px;border-radius:9px;background:#092931f2;border:1px solid #61dbbe;color:#99ffdf;font-weight:650;font-size:.83rem;line-height:1.25;max-width:52%}
-.marks .instrument-mark:disabled{pointer-events:none;color:#eef5ff;opacity:1;border-color:#9cb2c775;background:#0a1624d9;min-height:27px}
+.marks .instrument-mark{position:absolute;width:max-content;pointer-events:auto;display:flex;align-items:center;justify-content:center;min-width:42px;min-height:36px;padding:4px 10px;border-radius:9px;border:1px solid var(--mark-border);font-weight:650;font-size:.83rem;line-height:1.25;max-width:52%}
+:root .volume .marks .instrument-mark:enabled:not(.adjustable):not([data-tool=read]):not(.pin-picked):not(.pin-miss){background:var(--mark-bg);border-color:var(--mark-border);color:var(--mark-ink);box-shadow:var(--mark-shadow)}
+:root .volume .marks .instrument-mark:enabled:not(.adjustable):not([data-tool=read]):not(.pin-picked):not(.pin-miss):hover{background:var(--mark-hover)}
+:root .volume .marks .instrument-mark:disabled{pointer-events:none;color:var(--mark-dis-ink);opacity:1;border-color:var(--mark-dis-border);background:var(--mark-dis-bg);box-shadow:var(--mark-dis-shadow);min-height:27px}
+:root .volume .marks .instrument-mark[data-tool=read]:enabled{background:var(--mark-read-bg);border-color:var(--mark-read-border);color:var(--mark-read-ink);box-shadow:var(--mark-read-shadow)}
+:root .volume .marks .instrument-mark[data-tool=read]:enabled:hover{background:var(--mark-read-hover)}
+:root .volume .marks .instrument-mark:focus-visible{outline:3px solid var(--mark-focus);outline-offset:2px;box-shadow:var(--mark-focus-shadow)}
 .marks .instrument-mark:after,.marks .instrument-mark:before{content:"";position:absolute;left:var(--mx);pointer-events:none}
-.marks .instrument-mark:before{width:max(0px,calc(var(--stem) - 5px));height:1px;top:var(--sy);left:var(--sx);transform-origin:0 50%;transform:rotate(var(--dir));background:currentColor;box-shadow:0 .5px 1px #0a14239e;opacity:.88}
-.marks .instrument-mark:after{width:10px;height:10px;box-sizing:border-box;top:var(--my);transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid currentColor;background:transparent;box-shadow:0 0 0 1px #091520cc,0 0 3px #09152066}
+.marks .instrument-mark:before{width:max(0px,calc(var(--stem) - 5px));height:1px;top:var(--sy);left:var(--sx);transform-origin:0 50%;transform:rotate(var(--dir));background:var(--mark-line,currentColor);color:var(--mark-line,currentColor);box-shadow:var(--mark-line-shadow);opacity:var(--mark-line-opacity)}
+.marks .instrument-mark:after{width:10px;height:10px;box-sizing:border-box;top:var(--my);transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid var(--mark-line,currentColor);background:transparent;box-shadow:var(--mark-dot-shadow)}
+:root .volume .marks .instrument-mark[data-tool=read]:enabled::before{background:var(--mark-read-line);color:var(--mark-read-line);opacity:1;box-shadow:var(--mark-line-shadow)}
+:root .volume .marks .instrument-mark[data-tool=read]:enabled::after{color:var(--mark-read-line);background:var(--mark-read-dot-bg);border:2px solid var(--mark-read-dot-border);box-shadow:var(--mark-read-dot-shadow)}
+:root .volume .marks .instrument-mark:disabled::before{background:var(--mark-line);color:var(--mark-line);opacity:var(--mark-line-opacity);box-shadow:var(--mark-line-shadow)}
+:root .volume .marks .instrument-mark:disabled::after{border-color:var(--mark-line);background:transparent;box-shadow:var(--mark-dot-shadow)}
+:root[data-theme=light] .volume .marks .instrument-mark.pin-picked::before{background:var(--mark-line);box-shadow:var(--mark-line-shadow)}
+:root[data-theme=light] .volume .marks .instrument-mark.pin-picked::after{background:var(--mark-adj-bg);border-color:#fdfbf5;box-shadow:0 0 0 2px var(--mark-line)}
 .status-volume{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);padding:26px;text-align:center}
 .volume .cameras{padding:13px 16px 4px}
 .camera-feedback{display:block;margin:0 16px;color:var(--sea);font:500 .88rem/1.45 ui-monospace,monospace}
@@ -25,15 +131,20 @@
 
 /* The guide exists only while a part is held. The projected rail moves
    with the camera, and the SVG stays independent of the plotted diagram. */
-.marks .instrument-mark.adjustable{touch-action:none;cursor:grab}
-.marks .instrument-mark.adjustable:after{width:12px;height:12px;border-radius:3px;transform:translate(-50%,-50%) rotate(45deg);border-width:2px;outline:1.5px solid #10473f;box-shadow:0 0 0 4px #79ffe22e}
+:root .volume .marks .instrument-mark.adjustable{touch-action:none;cursor:grab;background:var(--mark-adj-bg);border-color:var(--mark-adj-border);color:var(--mark-adj-ink);box-shadow:var(--mark-adj-shadow)}
+:root .volume .marks .instrument-mark.adjustable:hover{background:var(--mark-adj-hover)}
+:root .volume .marks .instrument-mark.adjustable::before{background:var(--mark-adj-line);color:var(--mark-adj-line);opacity:1;box-shadow:var(--mark-line-shadow)}
+:root .volume .marks .instrument-mark.adjustable::after{width:12px;height:12px;border-radius:3px;transform:translate(-50%,-50%) rotate(45deg);border-width:2px;border-color:var(--mark-adj-line);background:var(--mark-adj-dot-bg);outline:1.5px solid var(--mark-adj-dot-outline);box-shadow:var(--mark-adj-dot-halo)}
 .volume .viewport .grip-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
-.volume .viewport.holding-part .grip-guide{display:block;filter:drop-shadow(0 1px 2px #051426ba)}
+:root .volume .viewport.holding-part .grip-guide{display:block;filter:var(--guide-shadow)}
 .holding-part,.holding-part canvas{cursor:grabbing}
 .holding-part .marks{opacity:0}
-.grip-guide path{fill:none;stroke:#88ffe0;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:4 6}
-.grip-guide path.pad{fill:#73eccb26}
-.grip-guide circle{stroke:#073a39;stroke-width:3;fill:#aaffea}
+:root .volume .grip-guide path{fill:none;stroke:var(--guide-stroke);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:4 6}
+:root .volume .grip-guide path.pad{fill:var(--guide-pad)}
+:root .volume .grip-guide path.stepped{stroke:var(--guide-step)}
+:root .volume .grip-stops rect{fill:var(--guide-stop-fill);stroke:var(--guide-stop-stroke)}
+.grip-guide circle{stroke:var(--guide-dot-stroke);stroke-width:3;fill:var(--guide-dot-fill)}
+:root[data-theme=light] .volume .grip-guide circle{stroke:var(--guide-dot-stroke);stroke-width:2.5;fill:var(--guide-dot-fill)}
 @media(pointer:coarse){.marks .instrument-mark.adjustable{min-height:40px}}
 
 .marks .instrument-mark .move-direction{display:block;flex:none;width:15px;height:15px;margin-left:4px;pointer-events:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
