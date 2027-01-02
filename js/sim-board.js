@@ -157,6 +157,30 @@
       node.setAttribute("aria-haspopup","dialog");
       node.title=desc+" · "+(c.m?"拖動調整，點一下可微調":"點一下選擇");
     }
+    // The setting as printed on the apparatus. `full` follows the part name,
+    // `brief` stands alone on a phone, where the leader shows which part it is.
+    function reading(c,name){
+      const value=c.show(c.s.get());
+      const symbol=(c.label.match(/\s\|?([A-Za-zΑ-Ωα-ω][₀-₉ₐ-ₜ]?)\|?$/)||[])[1];
+      if(!symbol)return {full:value,brief:/[^\d\s.,+−-]/.test(value)?value:""};
+      const brief=symbol+" = "+value,last=name.trim().split(/\s+/).pop();
+      return {full:last[0]===symbol[0]?"= "+value:brief,brief};
+    }
+    // The viewer owns the button's text, so the setting lives in an
+    // attribute of its own element and is drawn by the stylesheet.
+    function print(node,part){
+      const c=controls.get(part.key),on=c?.apply&&c.m&&!node.disabled;
+      const {full="",brief=""}=on?reading(c,part.label):{};
+      let out=node.querySelector(".mark-value");
+      node.classList.toggle("is-brief",!!brief);
+      if(!full){out?.remove();return;}
+      if(!out){
+        out=document.createElement("b");out.className="mark-value";
+        node.insertBefore(out,node.querySelector(".move-direction"));
+      }
+      if(out.dataset.full!==full)out.dataset.full=full;
+      if(out.dataset.brief!==brief)out.dataset.brief=brief;
+    }
     function grab(part,meter){
       const c=controls.get(part.key);
       if(!c?.apply||!c.m||locked())return;
@@ -221,7 +245,7 @@
     }
     root.addEventListener("keydown",nudge);
     ctx.dispose(()=>{close();root.removeEventListener("keydown",nudge);});
-    return {locked,controls,open,close,describe,grab};
+    return {locked,controls,open,close,describe,reading,print,grab};
   }
   PL.lessonParts=lessonParts;
 
@@ -318,7 +342,7 @@
       viewer=B.mount({root,work:wrap,bench:null,bar,el,button,spec,
         grab:part=>axes.grab(part,viewer.panel.querySelector(".model-reading")),
         interact:(tool,part,anchor)=>axes.open(tool,part,anchor),custom:{
-        decorate:(node,i,part)=>axes.describe(node,part),
+        decorate:(node,i,part)=>{axes.describe(node,part);axes.print(node,part);},
         module:"js/lab3d/board-"+team+".js",tab:b3,load:PL.view3d.load,
         moving:live,visibility,failure
       }});
