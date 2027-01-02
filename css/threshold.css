@@ -563,3 +563,19 @@
   .th-empty-track i:after{content:"";position:absolute;left:50%;height:100%;border-left:.5pt dashed #555}
   .th-class-sheet footer{margin-top:3mm;break-inside:avoid}
 }
+
+/* Route the two meter outputs without changing the bias at the plates. */
+.th-stage.th-wires{scroll-margin-block-start:82px}
+@media(max-width:880px){
+  .th-wires+.th-side .th-status{order:-1}
+  .th-wires:has(.th-stamp[data-reading=measured])+.th-side .th-instruction{font-weight:500}
+}
+.th-wire-board{display:block;width:100%;height:auto;border-radius:14px;background:linear-gradient(154deg,#21394e,#0b1929);touch-action:pinch-zoom;user-select:none;-webkit-user-select:none}
+.th-wire-plug{cursor:grab;touch-action:none;outline:0}
+.th-wire-plug:focus-visible circle:first-child{stroke:#fff;stroke-width:3;stroke-dasharray:4 4;r:26}
+.th-wire-board[data-dragging] .th-wire-plug{cursor:grabbing}
+.th-wire-values{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+.th-wire-values td,.th-wire-values th{padding:.45rem .15rem;text-align:center;border-bottom:1px solid var(--th-line);overflow-wrap:anywhere}
+.th-wire-values .th-wire-on{background:var(--th-soft);font-weight:700}
+.th-wire-values .th-wire-on th{box-shadow:inset 3px 0 0 var(--accent)}
+.th-below .th-wire-values+.th-row .th-tip{margin:0;flex:1 1 11rem}

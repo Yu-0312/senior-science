@@ -110,7 +110,9 @@ function start(id) {
 // Matched shunt, electrical length in wavelengths. At the two antiresonant
 // settings the open and short arms interchange their roles.
 {
-  const s = step(start("em-spectrum"), ["high",384,185], ["low",192,185], next, ["high",288,185], ["low",144,185]);
+  const panel = start("em-spectrum");
+  assert.equal(S.act(panel,["high",384,185]),null);
+  const s = step(panel, ["refB",384,210], ["refA",192,210], next, ["high",288,185], ["low",144,185]);
   let choices = 0;
   for (const short of [false,true]) for (let mm4 = 40; mm4 <= 160; mm4++) {
     const length = mm4 / 4;
@@ -187,20 +189,27 @@ function start(id) {
 // Separate measured terminal voltages determine the common Thevenin source.
 // A more sensitive movement can support two scales instead of just one.
 {
-  const s = step(start("meter-loading"), ["meter2"], ["meter1"], next);
-  const ranges = [5,10,15,20,30,50], pass = [];
-  for (const sensitivity of [2,4]) for (const [i,range] of ranges.entries()) {
-    const r = sensitivity * range;
-    const terminal = 9 - 9 * 1.5/(1.5+r);
-    const v = step(s, ["tip",276+34*i,sensitivity===2?153:211], ["source",99,90]);
-    verdict(v, terminal > range/2 && terminal <= range && terminal > 9*.95);
-    if (v.won) pass.push([sensitivity,range]);
+  const startView = start("meter-loading");
+  const spec = startView.spec;
+  const old = S.frame(spec, S.history(spec, [["meter2"]]).at(-1).state);
+  const archived = step(old, ["meter1"], next);
+  const newBench = step(startView, ["cw"], ["cw"], ["cw"], ["wind",304,197],
+    ["ccw"], ["ccw"], ["wind",304,43], next);
+  for (const s of [archived, newBench]) {
+    const ranges = [5,10,15,20,30,50], pass = [];
+    for (const sensitivity of [2,4]) for (const [i,range] of ranges.entries()) {
+      const r = sensitivity * range;
+      const terminal = 9 - 9 * 1.5/(1.5+r);
+      const v = step(s, ["tip",276+34*i,sensitivity===2?153:211], ["source",99,90]);
+      verdict(v, terminal > range/2 && terminal <= range && terminal > 9*.95);
+      if (v.won) pass.push([sensitivity,range]);
+    }
+    assert.deepEqual(pass,[[2,15],[4,10],[4,15]]);
+    const good = step(s, ["tip",344,153]);
+    for (const [x,y] of [[33,90],[55,90],[99,101],[209,35]]) verdict(step(good, ["source",x,y]), false);
+    verdict(step(good, ["source",99,92]), true);
+    verdict(step(good, ["source",99,93]), false);
   }
-  assert.deepEqual(pass,[[2,15],[4,10],[4,15]]);
-  const good = step(s, ["tip",344,153]);
-  for (const [x,y] of [[33,90],[55,90],[99,101],[209,35]]) verdict(step(good, ["source",x,y]), false);
-  verdict(step(good, ["source",99,92]), true);
-  verdict(step(good, ["source",99,93]), false);
 }
 
 // A hot-to-cold or cold-to-hot cycle is evidence. The probe must be the
@@ -315,7 +324,7 @@ function start(id) {
 // The two LED forward voltages change together. The resistor sees the
 // remaining drop. Enumerate both wires and all hot and cold values.
 {
-  const s=step(start("semiconductor-led"),["flat0",228,114],next,["limit",295,201],["flat1",368,114],next);
+  const s=step(start("semiconductor-led"),["sweepLED",366,190,100,190],next,["limit",295,201],["flat1",368,114],next);
   const solutions=[];
   for (const heatFactor of [100,116]) for(let R=20;R<=100;R+=5)for(let U=4600;U<=5500;U+=100) {
     const wire=["wire",70+3*R,heatFactor===100?183:218],supply=["supply",40,45+16*(55-U/100)];
@@ -379,6 +388,21 @@ function start(id) {
 // Check the field at the sensor via a unit direction and dot product.
 // A reflected magnet usually fails. A half turn about the sensor succeeds.
 {
+  // Separate a 25 µT field that is not north from a much weaker field
+  // that is north. The compass mark is not the coil direction.
+  const initial=start("compass-field");
+  const first=step(initial,["pad",357,99]);
+  const middle=step(first,next);
+  const second=step(middle,["pad",303,117]);
+  for(const q of [first,middle]) assert.match(q.reading,/36\.9°.*25 μT.*E 15 \/ N 20 μT/);
+  assert.match(second.reading,/0°.*15 μT.*E 0 \/ N 15 μT/);
+  for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){
+    const E=15+a*5,N=15+b*5,B=Math.hypot(E,N);
+    const v=step(initial,["pad",357+18*a,117-18*b]);
+    assert(v.reading.includes("E "+E+" / N "+N+" μT"),v.reading);
+    assert(Math.abs(Number(v.reading.match(/B = ([\d.]+)/)[1])-B)<=0.011);
+    if(B===0) assert(v.reading.includes("θ = –"));
+  }
   const s=step(start("compass-field"),["pad",357,99],next,["pad",303,117],next,["bearing",74,71]);
   const sites=[];
   for(let x=-4;x<=4;x+=.5)for(let y=-4;y<=4;y+=.5) {
@@ -443,7 +467,15 @@ function start(id) {
 // Independent forward convolution of candidate successes, including the
 // zero-event outcome. Compare the quantitative reading for all 9³ triples.
 {
-  const s=step(start("nuclear-chain-reaction"),["gate0",164,152],["gate1",286,56],next);
+  const initial=start("nuclear-chain-reaction");
+  const legacy=[["gate0",164,152],["gate1",286,56],next];
+  for(const a of legacy.slice(0,2))assert.equal(S.act(initial,a),null);
+  const transcript=S.history(initial.spec,legacy);
+  assert.equal(transcript.length,4);
+  const s=S.frame(initial.spec,transcript.at(-1).state);
+  assert(s.archive); // Edition metadata is checked with instruments.js in em-branch-lattice-test.
+  const paired=step(initial,["tile0",120,140],["tile1",420,38],next);
+  assert(!paired.archive);
   const pass=[];
   const binomial=(n,p)=>{
     let row=[1];
@@ -466,6 +498,11 @@ function start(id) {
     const percent=Number(v.reading.match(/([\d.]+)%$/)[1]);
     assert(Math.abs(percent-100*(1-dist[0]))<.0050001);
     verdict(v,Math.abs(mean-3)<1e-10&&total<=15+1e-10&&1-dist[0]>=.93);
+    // The equal-probability brush still visits every old setting.
+    const twin=step(paired,["twin",134,160-13*i,270,160-13*j,406,160-13*k]);
+    assert.deepEqual([...twin.state.base],[i,j,k,i,j,k]);
+    verdict(twin,v.won);
+    assert.equal(Number(twin.reading.match(/([\d.]+)%$/)[1]),percent);
     if(v.won)pass.push([i,j,k]);
   }
   assert.deepEqual(pass,[[6,4,2]]);

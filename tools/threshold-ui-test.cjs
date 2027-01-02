@@ -440,7 +440,90 @@ async function studentTrace() {
   await click('next-arrival');
   await route('arrival');
 }
+async function studentLeads() {
+  log('signal swap with both brake settings');
+  const before = await book();
+  requireCheck(before.evidence && before.quietMeter, 'lead-test-unavailable');
+  await click('wire-open');
+  await key('wire-plug-0').waitFor();
+  const board = page.locator('svg.th-wire-board');
+  const table = page.locator('.th-wire-values tbody');
+  const crossed = () => table.locator('tr').nth(1).evaluate(t => t.classList.contains('th-wire-on'));
+  await layout('leads-straight');
+  check(!await crossed(), 'premature-swap');
+  // A release away from a socket and Escape must never change a route.
+  const drag = async (dy, cancel = false) => {
+    await board.scrollIntoViewIfNeeded();
+    const p = await board.boundingBox();
+    const x = p.x + p.width * 316 / 436;
+    const y = p.y + p.height * 92 / 262;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + p.height * dy / 262, {steps: 5});
+    if (cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+  };
+  if (engine === 'chromium' && width <= 620) {
+    const cdp = await context.newCDPSession(page);
+    try {
+      const touchWire = async (from, cancel) => {
+        await board.evaluate(e => e.scrollIntoView({behavior: 'instant', block: 'center'}));
+        const b = await board.boundingBox();
+        const point = y => ({x: b.x + b.width * 316 / 436, y: b.y + b.height * y / 262, id: 2});
+        const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts});
+        await send('touchStart', [point(from)]);
+        for (let step = 1; step <= 6; step++)
+          await send('touchMove', [point(from + (from === 92 ? 1 : -1)*19*step)]);
+        check((await board.getAttribute('data-dragging')) !== null, 'wire-touch-lost-before-release');
+        await send(cancel ? 'touchCancel' : 'touchEnd', []);
+        check((await board.getAttribute('data-dragging')) === null, 'wire-touch-still-held');
+      };
+      await touchWire(92, true);
+      check(!await crossed() && !(await book()).leadTests.length, 'touch-cancel-changed-leads');
+      await touchWire(92, false);
+      check(await crossed(), 'touch-cross');
+      await touchWire(206, false);
+      check(!await crossed() && !(await book()).leadTests.length, 'touch-return');
+    } finally { await cdp.detach(); }
+  }
+  await drag(43);
+  check(!await crossed(), 'unseated-plug');
+  await key('wire-plug-0').focus();
+  await drag(114, true);
+  check(!await crossed(), 'cancelled-swap');
+  await drag(114);
+  check(await crossed(), 'physical-swap');
+  check(!(await book()).leadTests.length, 'swap-without-pulse');
+  check(await page.locator('.th-stamp').getAttribute('data-reading') === 'pending', 'unmeasured-leads');
+  await layout('leads-unmeasured');
+  await click('wire-pulse');
+  const dark = await book();
+  check(dark.leadTests.length === 1 && !dark.leadTests[0].a && !dark.leadTests[0].b, 'braked-leads');
+  await click('wire-0');
+  await key('wire-plug-1').press('Enter');
+  check(!await crossed(), 'keyboard-rewire');
+  await key('wire-plug-1').press('Space');
+  check(await crossed(), 'keyboard-swap');
+  await key('wire-pulse').press('Enter');
+  const after = await book(), test = after.leadTests.find(t => t.ticks === 0);
+  requireCheck(after.leadTests.length === 2 && !!test, 'missing-rerouted-signal');
+  check(test.a !== test.b && test[after.quietMeter.toLowerCase()], 'illuminated-wrong-meter');
+  check(same(before.shots, after.shots) && same(before.evidence, after.evidence), 'changed-collector-data');
+  check(!after.checkedBoth && !after.arrivalNote, 'swapping-was-counted-as-uv');
+  check(await table.locator('[aria-current=true]').count() === 1, 'unclear-routing-row');
+  await layout('leads-energized');
+  await shot('switch');
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await route('arrival');
+  check(same(after.leadTests, (await book()).leadTests), 'lost-cross-check');
+  await click('wire-open');
+  await click('wire-0');
+  await click('wire-pulse');
+  check(await crossed() && await page.locator('.th-stamp').getAttribute('data-reading') === 'measured', 'lost-crossed-reading');
+  await click('wire-open');
+}
 async function studentArrival() {
+  await studentLeads();
   log('UV shared clock and unrounded first arrival');
   check(await key('flash-ultraviolet').isEnabled(), 'missing-bright-control');
   await click('flash-bright');

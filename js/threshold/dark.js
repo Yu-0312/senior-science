@@ -504,7 +504,169 @@
       }
       tell(extra,"縱軸是兩板間的位置，橫軸是這次飛行經過的時間。50% 代表時間走到一半，不代表飛過一半距離。");
     }
+    function switchTest(showWires){
+      ui.wires=showWires;paint();
+      const focus=showWires?pane.querySelector(".th-wire-plug"):controls.querySelector("[data-th]");
+      focus?.focus({preventScroll:true});
+      // A short display can leave the first jack under the sticky header
+      // when a link below the tubes replaces a much taller lesson.
+      if(c.stage.getBoundingClientRect().top<74)
+        c.stage.scrollIntoView({block:"start",behavior:"instant"});
+    }
+    function wiring(){
+      c.stage.classList.add("th-wires");
+      const ticks=ui.wireTicks===0?0:80,crossed=!!ui.wireCross,quiet=s.quietMeter;
+      const direct=s.controlPair.find(t=>t.setting.ticks===ticks);
+      const result=s.leadTests.find(t=>t.ticks===ticks),current=crossed?result:direct;
+      const other=ticks===0?80:0,hasOther=s.leadTests.some(t=>t.ticks===other);
+      const state=v=>v===undefined?"未量測":signal(v);
+      const swap=()=>{
+        ui.wireCross=!crossed;
+        paint();
+      };
+      title("電表能收到另一管的訊號嗎？","交換訊號線",
+        "藍光維持 460 nm，光子率固定。選一個煞車電壓，交換電表的訊號線，再照一次。");
+      const zone=c.drawing(true);
+      const m=row(controls,"th-wrap");
+      for(const value of [80,0]){
+        pill(m,P.volts(value),ticks===value,()=>{ui.wireTicks=value;paint();},"wire-"+value);
+      }
+      const svg=(tag,parent,attrs={},text)=>{
+        const v=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [k,t] of Object.entries(attrs))v.setAttribute(k,String(t));
+        if(text!=null)v.textContent=text;
+        parent.append(v);return v;
+      };
+      const board=svg("svg",zone,{"class":"th-wire-board",viewBox:"0 0 436 262",role:"group",
+        "aria-label":crossed?"交叉接線，A 管接 B 表，B 管接 A 表。":"直接接線，A 管接 A 表，B 管接 B 表。"});
+      const marker=(g,x,y,r,fill,stroke,width=2)=>svg("circle",g,{cx:x,cy:y,r,fill,stroke,"stroke-width":width});
+      const text=(x,y,label,size=21,color="#f3f8ff")=>svg("text",board,{x,y,"text-anchor":"middle",
+        "font-size":size,"font-weight":"650",fill:color},label);
+      const colors=["#65ebd1","#ffbf70"],ink="#0e1a29",name=["A","B"],y=[92,206],end=316;
+      text(65,34,"管端輸出",19,"#c2d8eb");text(363,34,"電表",19,"#c2d8eb");
+      text(216,34,P.volts(ticks),21);
+      const lenses=[],cords=[],plugs=[];
+      for(let i=0;i<2;i++){
+        const hue=colors[i],on=current?.[i?"b":"a"];
+        svg("rect",board,{x:58,y:y[i]-25,width:47,height:50,rx:6,fill:"#263e53",stroke:"#95a8b7","stroke-width":1.75});
+        svg("rect",board,{x:59,y:y[i]-18,width:44,height:36,rx:5,fill:"#0a1824"});
+        for(const dy of [-20,20])for(const x of [64,99])marker(board,x,y[i]+dy,2,"#d1dee6","none");
+        marker(board,end,y[i],19,ink,"#bad0df",3);
+        marker(board,end,y[i],8,"#03070c","#57758a");
+        text(31,y[i]+7,name[i],26);
+        text(389,y[i]-34,name[i],20);
+        const dial=marker(board,389,y[i],24,on?"#76f1da":ink,on?"white":"#ccdeed");
+        if(!current)dial.setAttribute("stroke-dasharray","4 4");
+        const value=text(389,y[i]+7,on==null?"…":on?"✓":"0",on?27:22,on?ink:"#effaff");
+        lenses.push([dial,value]);
+      }
+      // A gap at the crossover keeps the two independent conductors legible.
+      for(let i=0;i<2;i++){
+        const q=crossed?1-i:i,hue=colors[i],p=svg("g",board,{"aria-hidden":"true"});
+        const path=(width,color,extra={})=>svg("path",p,{fill:"none",stroke:color,"stroke-width":width,
+          "stroke-linecap":"round",...extra});
+        const lines=[path(21,ink),path(12,hue),path(4,i?"#794410":"#117568",i?{"stroke-dasharray":"8 9"}:{})];
+        marker(p,80,y[i],12,"#243643",hue,3);
+        svg("path",p,{d:"M75 "+(y[i]+5)+" l10 -10",stroke:"#c5d3db","stroke-width":3,"stroke-linecap":"round"});
+        const reset=(x=end,b=y[q])=>{
+          const k=Math.abs(b-y[i])<20?31:9,d=(x-80)*.43;
+          for(const t of lines)t.setAttribute("d","M80 "+y[i]+" C"+(80+d)+" "+(y[i]+k)+" "+(x-d)+" "+(b+k)+" "+x+" "+b);
+        };
+        reset();cords.push({p,reset});
+      }
+      for(let i=0;i<2;i++){
+        const q=crossed?1-i:i,hue=colors[i],plug=svg("g",board,{role:"button",tabindex:"0",
+          "data-th":"wire-plug-"+i,"aria-label":name[i]+" · "+(crossed?"接回同名電表":"接到另一支電表"),
+          "class":"th-wire-plug"});
+        marker(plug,0,0,33,"transparent","none");
+        svg("rect",plug,{x:-35,y:-10,width:36,height:20,rx:5,fill:hue,stroke:ink,"stroke-width":3});
+        for(const x of [-30,-25,-20])svg("path",plug,{d:"M"+x+" -6v12",stroke:ink,"stroke-width":2});
+        marker(plug,0,0,17,hue,"#0a1823",3);
+        marker(plug,0,0,10,ink,hue,2);
+        marker(plug,0,0,4,"white","none");
+        const move=(x=end,b=y[q])=>{
+          plug.setAttribute("transform","translate("+x+" "+b+")");
+          cords[i].reset(x,b);
+        };
+        move();plugs.push(plug);
+        let drag=null;
+        const position=e=>{
+          const m=board.getScreenCTM();
+          return m?new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()):null;
+        };
+        const clear=()=>{
+          drag=null;move();
+          plugs[1-i].setAttribute("transform","translate("+end+" "+y[1-q]+")");cords[1-i].reset();
+          for(const group of lenses)for(const v of group)v.removeAttribute("opacity");
+          board.removeAttribute("data-dragging");
+        };
+        const stop=(e,drop=false)=>{
+          if(drag!==e.pointerId)return;
+          const to=drop&&position(e);
+          clear();
+          if(to&&Math.hypot(to.x-end,to.y-y[1-q])<=38)swap();
+        };
+        plug.onpointerdown=e=>{
+          if(e.button!==0||!e.isPrimary||board.hasAttribute("data-dragging"))return;
+          e.preventDefault();
+          plug.focus({preventScroll:true});
+          drag=e.pointerId;plug.setPointerCapture(drag);
+          board.dataset.dragging=String(i);
+          plugs[1-i].setAttribute("transform","translate("+(end-63)+" "+y[1-q]+")");
+          cords[1-i].reset(end-63,y[1-q]);
+          board.insertBefore(cords[i].p,plugs[0]);
+          for(const group of lenses)for(const v of group)v.setAttribute("opacity",".33");
+        };
+        plug.onpointermove=e=>{
+          if(drag!==e.pointerId)return;
+          const t=position(e);
+          if(t)move(Math.max(137,Math.min(end+8,t.x)),Math.max(55,Math.min(240,t.y)));
+        };
+        plug.onpointerup=e=>stop(e,true);
+        plug.onpointercancel=plug.onlostpointercapture=e=>stop(e);
+        plug.onblur=()=>{if(drag!==null)clear();};
+        plug.onkeydown=e=>{
+          if(e.key==="Escape"&&drag!==null){
+            e.preventDefault();e.stopPropagation();
+            const id=drag;clear();
+            if(plug.hasPointerCapture(id))plug.releasePointerCapture(id);
+            return;
+          }
+          if((e.key==="Enter"||e.key===" ")&&!e.repeat){e.preventDefault();swap();}
+        };
+        // Assistive technology may invoke a graphics button without a pointer.
+        plug.onclick=e=>{if(e.detail===0&&!e.pointerType)swap();};
+      }
+      stamp.dataset.reading=current?"measured":"pending";
+      const table=el("table",below,"th-wire-values");
+      table.setAttribute("aria-label","交換訊號線"+" · "+P.volts(ticks));
+      const tr=el("tr",el("thead",table));
+      for(const t of ["接線","電表 A","電表 B"])el("th",tr,"",t).scope="col";
+      const body=el("tbody",table);
+      for(const [kind,data,active] of [["直接",direct,!crossed],["交叉",result,crossed]]){
+        const row=el("tr",body,active?"th-wire-on":"");
+        if(active)row.setAttribute("aria-current","true");
+        el("th",row,"",kind).scope="row";
+        for(const k of ["a","b"])el("td",row,"",state(data?.[k]));
+      }
+      const wires=bar(below);
+      if(crossed)btn(wires,"接回原來的電表",swap,"","wire-swap");
+      tell(wires,"拖曳任一插頭到另一支電表，兩條線會同時換位。");
+      if(crossed&&!result){
+        main(controls,"讓兩管同時受光","wire-pulse",()=>run("crossLeads",ticks));
+      }else if(!crossed){
+        main(controls,"交換兩個插頭","wire-pulse",swap);
+      }else{
+        btn(controls,hasOther?"比較另一個電壓":"試試另一個電壓",()=>{ui.wireTicks=other;paint();},"","wire-pulse");
+      }
+      if(result?.[quiet.toLowerCase()])reply("電表 "+quiet+" 接到另一管就亮了。原來的零讀數，還能用電表完全失靈來解釋嗎？","good");
+      else if(!crossed&&!result)reply("把煞車調到 0 V 時，電表 "+quiet+" 仍是零。換另一管來測試這支電表。");
+      else if(!result)reply("還沒有這組讀數。電壓不變，這次哪支電表會亮？");
+      else reply("兩種接法都是零。只看這組讀數還不能排除電表故障，請對照 0 V 的結果。");
+      btn(controls,"回到換光源的實驗",()=>switchTest(false),"th-quiet","wire-open");
+    }
     function arrival(){
+      if(ui.wires&&s.quietMeter&&!ask)return wiring();
       const bright=P.lampControl(s,"bright"), uv=P.lampControl(s,"ultraviolet");
       const lamp=ui.lamp||(uv?"ultraviolet":bright?"bright":"blue");
       const start=ui.progress??s.arrivalNote?.percent??100;
@@ -537,6 +699,9 @@
         },"flash-"+key);
         el("span",b,"",a?"A "+signal(a.a)+"　 B "+signal(a.b):"閃光 →");
         b.disabled=key==="ultraviolet"&&!bright&&ask!=="uv";
+      }
+      if(!ask&&s.quietMeter){
+        btn(extra,"不換光源，試著交換訊號線",()=>switchTest(true),"","wire-open");
       }
       if(ask==="rate"){
         if(bright)reply("每秒的光子數不同。只憑這兩組電表讀數，無法算出逸出的電子數量。","good");

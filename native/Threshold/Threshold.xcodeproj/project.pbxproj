@@ -36,6 +36,7 @@
 		EF0102030405060708091D02 /* VacuumTube.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D02 /* VacuumTube.swift */; };
 		EF0102030405060708091D01 /* InstrumentArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0102030405060708091D01 /* InstrumentArt.swift */; };
 		D028B60511F7AA52177F08C1 /* DetectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F1 /* DetectorView.swift */; };
+		D028B60511F7AA52177F09B2 /* MeterWiring.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0023C2 /* MeterWiring.swift */; };
 		D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C09B4528F121B0254B0022F0 /* DarkMeter.swift */; };
 		AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */; };
 		AA2FA35DB8F661C70B7ACAB5 /* ReceiverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */; };
@@ -138,6 +139,7 @@
 		AF0102030405060708091D02 /* VacuumTube.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacuumTube.swift; sourceTree = "<group>"; };
 		AF0102030405060708091D01 /* InstrumentArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentArt.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F1 /* DetectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectorView.swift; sourceTree = "<group>"; };
+		C09B4528F121B0254B0023C2 /* MeterWiring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeterWiring.swift; sourceTree = "<group>"; };
 		C09B4528F121B0254B0022F0 /* DarkMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarkMeter.swift; sourceTree = "<group>"; };
 		AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Beacon.swift; sourceTree = "<group>"; };
 		AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiverView.swift; sourceTree = "<group>"; };
@@ -238,6 +240,7 @@
 				AF0102030405060708091D02 /* VacuumTube.swift */,
 				AF0102030405060708091D01 /* InstrumentArt.swift */,
 				C09B4528F121B0254B0022F1 /* DetectorView.swift */,
+				C09B4528F121B0254B0023C2 /* MeterWiring.swift */,
 				C09B4528F121B0254B0022F0 /* DarkMeter.swift */,
 				AA2FA35DB8F661C70B7ACAE4 /* Beacon.swift */,
 				AA2FA35DB8F661C70B7ACAE5 /* ReceiverView.swift */,
@@ -390,6 +393,7 @@
 				EF0102030405060708091D02 /* VacuumTube.swift in Sources */,
 				EF0102030405060708091D01 /* InstrumentArt.swift in Sources */,
 				D028B60511F7AA52177F08C1 /* DetectorView.swift in Sources */,
+				D028B60511F7AA52177F09B2 /* MeterWiring.swift in Sources */,
 				D028B60511F7AA52177F08C0 /* DarkMeter.swift in Sources */,
 				AA2FA35DB8F661C70B7ACAB4 /* Beacon.swift in Sources */,
 				AA2FA35DB8F661C70B7ACAB5 /* ReceiverView.swift in Sources */,
@@ -526,7 +530,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -547,7 +551,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 17.0;
+				MARKETING_VERSION = 18.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -594,7 +598,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -609,7 +613,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 17.0;
+				MARKETING_VERSION = 18.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

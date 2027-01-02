@@ -68,6 +68,12 @@ function canFinish(m,initial,old){
   // resumed checkpoint, only today's visible controls are allowed. Search
   // short combinations for changed geometry (e.g. an earlier launch angle).
   const controls=Array.from(new Set([...old,...m.example].map(a=>JSON.stringify(a)))).map(s=>JSON.parse(s));
+  // A restored protractor exposes its own release button. The current
+  // jack and the oldest recorded protractor used different keys for it.
+  if(m.id==="incline-friction-coefficient")controls.push(["rough"]);
+  // The earliest lift stored "down". Its visible 390 N key is now
+  // "lighter", while the new drum lesson no longer presses scale keys.
+  if(m.id==="apparent-weight")controls.push(["lighter"]);
   const queue=[initial],seen=new Set([JSON.stringify(initial)]);
   for(const state of queue){
     const v=S.frame(m,state);
@@ -358,7 +364,10 @@ assert(legacy>15);
   // Coarse tests may be too close. Probe OUTSIDE the interval and
   // recover, then use two independent methods to bracket μₛ.
   const lift=a=>["lift",round(40+230*cos(a*PI/180)),round(212-230*sin(a*PI/180))];
-  const closePair=run(start("incline-friction-coefficient"),lift(30),"rough",lift(31),"rough");
+  const spec=S.labs.get("incline-friction-coefficient");
+  const saved=S.history(spec,[lift(30)]);
+  assert.equal(saved.length,2);
+  const closePair=run(read(spec,saved[1].state),"rough",lift(31),"rough");
   assert(!closePair.met);
   const outer=run(closePair,lift(10),"rough");
   assert(outer.met);

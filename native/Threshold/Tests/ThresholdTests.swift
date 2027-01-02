@@ -1227,6 +1227,7 @@ extension ThresholdTests {
         XCTAssertEqual(exported.pixelsWide,1200)
         XCTAssertEqual(CGFloat(exported.pixelsHigh),2*image.size.height)
         XCTAssertEqual(exported.size.width,600,accuracy:0.1)
+        print("Rendered notebook",name,image.size.height)
         XCTAssertLessThan(image.size.height,1450)
         // NSWindow rounds to integral points. ImageRenderer retains fractional heights.
         let paper = CGSize(width:image.size.width,height:ceil(image.size.height))
@@ -3545,7 +3546,12 @@ extension ThresholdTests {
 extension ThresholdTests {
     @MainActor
     func testFullyPinnedReport() throws {
-        var lab=unseal(.b)
+        var lab=DarkMeter(emitter:.b)
+        XCTAssertTrue(lab.recordSketch(70,50))
+        lab.setVoltage(0)
+        XCTAssertTrue(lab.pulse())
+        lab.diagnose(.b)
+        XCTAssertEqual(lab.turnStep,.catchGlow)
         lab.receiver=Beacon(wavelength:410,slots:[2,6])
         lab.inspect(at:25)
         _=lab.swapPass()
@@ -3570,6 +3576,8 @@ extension ThresholdTests {
         lab.thirdLamp=fit
         lab.message.stop = .high
         XCTAssertTrue(lab.pinMessage())
+        _=try XCTUnwrap(lab.crossLeads(at:.off))
+        _=try XCTUnwrap(lab.crossLeads(at:.on))
         try captureReport(lab,"All-evidence")
         let pdf=try printReport(lab,"Flight-full")
         let last=try XCTUnwrap(pdf.page(at:pdf.pageCount-1)?.string)
@@ -4152,5 +4160,137 @@ extension ThresholdTests {
         XCTAssertTrue(text.contains("Ruled out by pulse 2"))
         XCTAssertTrue(text.contains("Fits so far"))
         try captureReport(lab,"Sketch-Evidence")
+    }
+}
+
+// A weak source and an unresponsive meter can both leave a display dark.
+// After the switch, only detector traffic changes destination.
+extension ThresholdTests {
+    func testLeadsRequireTwoRecordedControlsAndAnExplainedTurn() throws {
+        var lab=DarkMeter(emitter:.b)
+        XCTAssertNil(lab.quietMeter)
+        XCTAssertNil(lab.crossLeads(at:.on))
+        lab.setVoltage(0)
+        XCTAssertTrue(lab.pulse())
+        XCTAssertNil(lab.crossLeads(at:.off))
+        lab=unseal()
+        XCTAssertNil(lab.quietMeter)
+        XCTAssertNil(lab.crossLeads(at:.off))
+        XCTAssertTrue(lab.leadTests.isEmpty)
+        XCTAssertNil(lab.leadFinding)
+        XCTAssertFalse(lab.report.contains("Leads crossed"))
+    }
+
+    func testLeadRoutingChangesOnlyWhereCurrentIsRead() throws {
+        for source in DarkMeter.Channel.allCases {
+            for order in [[DarkMeter.LeadTest.Brake.on,.off],[.off,.on]] {
+                var lab=unseal(source,early:true)
+                lab.inspect(at:25)
+                _=lab.replayJump()
+                XCTAssertTrue(lab.identifyChange(.direction))
+                let quiet:DarkMeter.Channel=source == .a ? .b:.a
+                XCTAssertEqual(lab.quietMeter,quiet)
+                let shots=lab.shots,mark=lab.evidence,interval=lab.interval,dial=lab.dial
+                for brake in order {
+                    XCTAssertNil(lab.leadResult(brake))
+                    let reading=try XCTUnwrap(lab.crossLeads(at:brake))
+                    XCTAssertEqual(reading.direct.setting.lamp,.blue)
+                    XCTAssertEqual(reading.direct.setting.ticks,brake.rawValue)
+                    XCTAssertEqual(reading.direct.hit(source),brake == .off)
+                    XCTAssertFalse(reading.direct.hit(quiet))
+                    XCTAssertEqual(reading.hit(quiet),brake == .off)
+                    XCTAssertFalse(reading.hit(source))
+                    XCTAssertEqual(lab.crossLeads(at:brake),reading)
+                    XCTAssertEqual(lab.leadResult(brake),reading)
+                    if lab.leadResult(.off) == nil {
+                        XCTAssertTrue(lab.leadFinding?.contains("cannot rule out") == true)
+                    } else {
+                        XCTAssertTrue(lab.leadFinding?.contains("meter \(quiet.rawValue) after the swap") == true)
+                    }
+                    XCTAssertTrue(lab.report.contains(reading.summary))
+                    XCTAssertTrue(lab.report.contains(try XCTUnwrap(lab.leadFinding)))
+                    XCTAssertEqual(lab.shots,shots)
+                    XCTAssertEqual(lab.evidence,mark)
+                    XCTAssertEqual(lab.interval,interval)
+                    XCTAssertEqual(lab.dial,dial)
+                    XCTAssertFalse(lab.checkedBoth)
+                    XCTAssertNil(lab.lampFinding)
+                }
+                XCTAssertEqual(lab.leadTests.map(\.brake),order)
+                let readings=lab.leadTests
+                _=lab.checkMeters(with:.ultraviolet)
+                _=lab.checkMeters(with:.bright)
+                XCTAssertTrue(lab.checkedBoth)
+                XCTAssertEqual(lab.leadTests,readings)
+                XCTAssertTrue(lab.extendStudy())
+                XCTAssertEqual(lab.leadTests,readings)
+                XCTAssertEqual(lab.report.components(separatedBy:"Leads crossed").count,3)
+                XCTAssertTrue(DarkMeter(emitter:source).leadTests.isEmpty)
+            }
+        }
+    }
+
+    func testMeterSwitchAcceptsOnlyTheOtherSocket() {
+        for width:CGFloat in [316,352,410] {
+            let r=MeterSwitch(size:CGSize(width:width,height:214))
+            for i in 0...1 {
+                let p=r.position(i),q=r.position(1-i)
+                XCTAssertTrue(r.shouldSwap(from:p,to:q))
+                XCTAssertTrue(r.shouldSwap(from:CGPoint(x:p.x+16,y:p.y-6),to:CGPoint(x:q.x-22,y:q.y+6)))
+                XCTAssertFalse(r.shouldSwap(from:p,to:p))
+                XCTAssertFalse(r.shouldSwap(from:.zero,to:q))
+                XCTAssertFalse(r.shouldSwap(from:p,to:CGPoint(x:q.x-50,y:q.y)))
+                XCTAssertFalse(r.shouldSwap(from:p,to:CGPoint(x:q.x,y:107)))
+            }
+        }
+    }
+
+    @MainActor
+    func testCopiedAndPrintedLeadEvidenceTracksTheActualMeter() throws {
+        for source in DarkMeter.Channel.allCases {
+            var lab=unseal(source)
+            lab.inspect(at:25)
+            _=lab.replayJump()
+            XCTAssertTrue(lab.identifyChange(.direction))
+            XCTAssertFalse(lab.report.contains("Leads crossed"))
+            _=try XCTUnwrap(lab.crossLeads(at:.on))
+            let first=try XCTUnwrap(lab.leadFinding)
+            XCTAssertTrue(first.contains("cannot rule out"))
+            XCTAssertFalse(lab.report.contains("Leads crossed · 0.00 V"))
+            if source == .a { try captureReport(lab,"Leads-NoSignal") }
+            let zero=try XCTUnwrap(lab.crossLeads(at:.off))
+            XCTAssertTrue(zero.direct.hit(source))
+            XCTAssertFalse(zero.hit(source))
+            let quiet=try XCTUnwrap(lab.quietMeter)
+            XCTAssertTrue(zero.hit(quiet))
+            let pdf=try printReport(lab,"Leads-Report-\(source.rawValue)")
+            let log=try XCTUnwrap(pdf.string).split(whereSeparator:\.isWhitespace).joined(separator:" ")
+            XCTAssertTrue(log.contains("Leads crossed · 0.80 V"))
+            XCTAssertTrue(log.contains("Leads crossed · 0.00 V"))
+            XCTAssertTrue(log.contains("tube \(source.rawValue) lit meter \(quiet.rawValue)"))
+            XCTAssertFalse(log.contains(first))
+            try captureReport(lab,"Leads-Recorded-\(source.rawValue)")
+        }
+    }
+
+    @MainActor
+    func testMeterSwitchScreens() throws {
+        for source in DarkMeter.Channel.allCases {
+            var lab=unseal(source)
+            lab.inspect(at:25)
+            _=lab.replayJump()
+            XCTAssertTrue(lab.identifyChange(.direction))
+            for (i,brake) in [DarkMeter.LeadTest.Brake.on,.on,.on,.off,.off,.on].enumerated() {
+                if i == 2 || i == 4 { XCTAssertNotNil(lab.crossLeads(at:brake)) }
+                let view=MeterWiring(lab:.constant(lab),announce:{ _ in },brake:brake,crossed:i != 0)
+                let sample=VStack(spacing:16) { view }
+                    .frame(width:754,height:442).padding(24).deskBackdrop()
+                    .font(.system(size:15)).monospacedDigit().foregroundStyle(Color.white)
+                    .preferredColorScheme(.dark).tint(.sea)
+                try capture(sample,size:CGSize(width:802,height:490),name:"Switch-\(source.rawValue)-\(i)")
+            }
+            try capture(LampBench(lab:.constant(lab),announce:{ _ in },wiring:true),
+                        size:CGSize(width:802,height:536),name:"Leads-\(source.rawValue)")
+        }
     }
 }

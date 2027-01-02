@@ -330,11 +330,14 @@ lab("beats",({final,won,go,view,model})=>{
   }
   assert.equal(count,2);
 });
-lab("resonance-tube",({final,won,go,view})=>{
+lab("resonance-tube",({final,won,go,view,spec})=>{
+  // Keep the exhaustive V17 checks on its actual archived controls.
+  const old=S.history(spec,[...spec.example.slice(0,4),["pick0",400,158]]).at(-1).state;
+  eq(old.base[6],1);assert(view(old).controls.has("pick0"));
   const move=(i,j)=>["pick"+i,40+30*j,i?22:158],cap=["mouth"],tone=["fork"];
   let good=0;
   for(let i=0;i<=12;i++)for(let j=0;j<=12;j++){
-    const base=go(final,move(0,i),move(1,j));
+    const base=go(old,move(0,i),move(1,j));
     eq(base.base[2],0);
     const open=go(base,cap),closed=go(base,tone);
     eq(open.base[2],1);eq(closed.base[2],2);
@@ -347,6 +350,19 @@ lab("resonance-tube",({final,won,go,view})=>{
     }
   }
   assert.equal(good,2);
+  let fresh=0;
+  for(const i of [2,10])for(let j=1;j<12;j++)if(j!==i){
+    const socket=["socket",40+30*j,i===2?20:151];
+    const base=go(final,socket,["bridge",367,201]);
+    const open=go(base,["gate"]),closed=go(base,["forkTap"]);
+    eq(open.base[2],1);eq(closed.base[2],2);
+    const a=go(open,["forkTap"],["gate"]),b=go(closed,["forkTap"],["gate"]);
+    const expected=i+j===12;
+    assert.equal(won(a),expected);assert.equal(won(b),expected);
+    assert(!won(go(a,["bridge",443,201])));
+    if(expected){fresh++;eq(go(a,["socket",190,20]).base[2],2);}
+  }
+  assert.equal(fresh,2);
 });
 lab("air-column-resonance",({final,start,go,model,view,won})=>{
   const move=(...lengths)=>["sweep",...lengths.flatMap(j=>[154,Math.round(40+2.2*j)])];

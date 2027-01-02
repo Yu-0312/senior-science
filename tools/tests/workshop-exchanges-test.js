@@ -103,10 +103,17 @@ check("heat-engine-principle",({at,take,frame,build,solved})=>{
   }
   assert.equal(solutions,2);assert(blocked>0&&transfer>0);
 });
-check("seismic-waves",({at,start,take,frame,build,solved})=>{
-  const first=take(start,["sweep",289,153]);
+check("seismic-waves",({spec,at,start,take,frame,build,solved})=>{
+  const tape=S.history(spec,[["sweep",289,153],["sweep",358,153]]);
+  assert.equal(tape.length,3);
+  assert(!frame(tape[1].state).met);
+  assert(frame(tape[2].state).met,"the archived tape still accepts segmented motion");
+  assert.equal(S.act(frame(start),["sweep",358,153]),null);
+  const first=take(start,["seismograph",343,153]);
   assert(!frame(first).met);
-  assert(frame(take(first,["sweep",358,153])).met,"the tape also accepts segmented motion");
+  const all=take(first,["seismograph",443,153]);
+  assert(!frame(all).met,"sweeping alone cannot identify the maximum");
+  assert(frame(take(all,["seismograph",243,24])).met,"a segmented return stroke can pin the peak");
   assert.equal(S.act(frame(start),["shaker",273,153]),null);
   const previous=at(2),braced=at(3);
   assert(!frame(take(previous,["brace",165,120])).met,"unconnected brace");

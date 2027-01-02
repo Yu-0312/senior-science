@@ -305,8 +305,10 @@
       else if(chosen3D){O.paint(pane,frame);set3D(true);}
       else{flat.setAttribute("aria-pressed","true");solid.setAttribute("aria-pressed","false");O.paint(pane,frame);}
     }
-    function drawing() {
+    function drawing(remember=false) {
+      const prefer3D=chosen3D;
       if(frame)set3D(false);
+      if(remember)chosen3D=prefer3D;
       frame=null;views.hidden=true;pane.replaceChildren();return pane;
     }
     function moveQuestion(q) {
@@ -512,6 +514,11 @@
         const e=d.evidence;
         line("同一位置",P.positionText(e.position)+" · "+e.out+"% →   "+e.back+"% ←");
         line("動能相同，速度方向相反",P.energyText(e.kinetic));
+        for(const test of d.leadTests){
+          line("交換訊號線"+" · "+P.volts(test.ticks),
+            "460 nm · 1× · "+"B 光管"+" → "+"電表 A"+" "+(test.a?"有訊號":"0")+" · "+
+            "A 光管"+" → "+"電表 B"+" "+(test.b?"有訊號":"0"));
+        }
         if(d.arrivalNote)line("紫外光時間軸",d.arrivalNote.percent+"% · "+d.arrivalNote.first+" ✓   "+d.arrivalNote.other+" "+P.positionText(d.arrivalNote.distance));
         if(d.pinned)line("飛行對照",P.volts(d.pinned.pair.low)+" / "+P.volts(d.pinned.pair.high)+" · "+P.positionText(d.pinned.time));
         if(d.sensorNote)line("探頭位置",P.positionText(d.sensorNote.position,true)+" · "+d.sensorNote.rows.map(r=>P.volts(r.ticks)+" × "+r.times.length).join(" / "));

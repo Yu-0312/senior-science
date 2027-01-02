@@ -4,7 +4,7 @@
  * 之前的寫法把版本號分別寫死在 index.html 與這份清單裡，兩邊很容易對不起來；
  * 一旦不同步，預先快取的就是永遠不會被請求到的網址，等於白做一次下載。
  */
-const BUILD = "20270101-1753";
+const BUILD = "20270101-2004";
 const PAGE_LANG = "ja";
 const PREFIX = PAGE_LANG === "ja" ? "physics-lab-ja-" : "physics-lab-";
 const CACHE = PREFIX + BUILD;
@@ -135,6 +135,9 @@ const EXPERIMENTS = [
   // 立體器材：第一次打開有立體畫面的實驗才下載
   "../js/vendor/three-lab.min.js",
   "js/lab3d/stage.js",
+  "js/lab3d/light-classroom.js",
+  "js/lab3d/light-workbench.js",
+  "js/lab3d/light-threshold.js",
   "js/lab3d/parts.js",
   "js/lab3d/board-mech.js", "js/lab3d/board-wave.js",
   "js/lab3d/board-em.js", "js/lab3d/board-focus.js",

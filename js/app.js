@@ -2338,7 +2338,11 @@
             if (window.PhysicsLab?.view3d?.load) await window.PhysicsLab.view3d.load(src);
             else await loadScript(versioned(src));
           }
-          await loadScript(versioned("js/threshold/rig.js"));
+          await Promise.all([
+            loadScript(versioned("js/threshold/rig.js")),
+            loadScript(versioned("js/lab3d/light-threshold.js"))
+              .then(()=>window.PhysicsLabLights?.threshold?.ready).catch(()=>null)
+          ]);
           return window.ThresholdRig;
         }
       });

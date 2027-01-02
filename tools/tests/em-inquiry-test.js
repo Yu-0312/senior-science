@@ -265,7 +265,7 @@ const previous=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/studio-2
 }
 
 {
-  const {start}=bench("electrostatic-induction");
+  const {start,restore}=bench("electrostatic-induction");
   const rod=p=>["rod",66,19+16*p],ground=["earth"];
   function inspect(v,dq,link=false){
     close(+v.reading.match(/ΔQₐ ([-+.\d]+)/)[1],dq);
@@ -274,16 +274,23 @@ const previous=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/studio-2
     assert.equal(Math.sign(arrow.b[0]-arrow.a[0]),Math.sign(dq)*(link?1:-1));
   }
   for(const p of [1,2,3])for(const side of [-1,1]){
-    const live=walk(start,rod(p),next,["rod",240+114*side,19+16*p],next,...(side>0?[]:[["swap"]]),rod(p));
-    inspect(live,0);
-    const earth=walk(live,ground);inspect(earth,-side*p);
-    inspect(walk(earth,["swap"]),2*side*p);
-    inspect(walk(earth,rod(0)),side*p);
-    const isolated=walk(earth,ground,rod(0));inspect(isolated,0);
-    const connected=walk(isolated,["lead",322,98]);inspect(connected,side*p,true);
-    check(connected,true);
-    const miss=walk(earth,rod(0),ground,["lead",322,98]);
-    inspect(miss,side*p/2,true);check(miss,false);
+    const y=54+41*p;
+    const calibration=["induce",302,y,418,y,302,y,302,54];
+    const compare=["compare",240-114*side,61,240+114*side,61,240+202*side,side<0?96:26];
+    const old=restore([rod(p),next,["rod",240+114*side,19+16*p],next]);
+    const now=walk(start,calibration,next,compare,next);
+    for(const specimen of [old,now]){
+      const live=walk(specimen,...(side>0?[]:[["swap"]]),rod(p));
+      inspect(live,0);
+      const earth=walk(live,ground);inspect(earth,-side*p);
+      inspect(walk(earth,["swap"]),2*side*p);
+      inspect(walk(earth,rod(0)),side*p);
+      const isolated=walk(earth,ground,rod(0));inspect(isolated,0);
+      const connected=walk(isolated,["lead",322,98]);inspect(connected,side*p,true);
+      check(connected,true);
+      const miss=walk(earth,rod(0),ground,["lead",322,98]);
+      inspect(miss,side*p/2,true);check(miss,false);
+    }
   }
 }
 

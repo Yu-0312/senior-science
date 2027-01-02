@@ -159,7 +159,7 @@
   }
   function prepare(T, renderer) {
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(12,1,1200,3200);
-    const target = environment(T,renderer);
+    const target = window.PhysicsLabLights?.threshold?.create(T) || environment(T,renderer);
     scene.environment = target.texture;
     const key = new T.DirectionalLight(0xfff5e5,2.2);
     key.position.set(-200,420,330);

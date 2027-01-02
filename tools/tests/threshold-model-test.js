@@ -954,6 +954,52 @@ function checkIntegrity() {
   eq(P.restore(bad), null);
   eq(P.restore({ ...bad, parent: null }), null);
 }
+function checkCrossedLeads() {
+  for (const emitter of ['A', 'B']) {
+    const quiet = emitter === 'A' ? 'B' : 'A';
+    for (const order of [[0, 80], [80, 0]]) {
+      const first = create('dark', { emitter });
+      const uncovered = opened(emitter, [39, 40]);
+      for (const locked of [first, flash(first, 0), uncovered]) {
+        eq(locked.quietMeter, null);
+        for (const v of order) eq(step(locked, 'crossLeads', v), locked);
+      }
+      const start = resolved(uncovered);
+      eq(start.quietMeter, quiet);
+      for (const v of [-1, false, 1, 40, 79, 81, '0', null, undefined]) {
+        eq(step(start, 'crossLeads', v), start);
+      }
+      let s = start;
+      for (const v of order) {
+        const count = s.leadTests.length;
+        const direct = s.controlPair.find(r => r.setting.ticks === v);
+        s = step(s, 'crossLeads', v);
+        eq(s.leadTests.length, count + 1);
+        const r = s.leadTests[count];
+        eq(r.a, emitter === 'B' && v === 0);
+        eq(r.b, emitter === 'A' && v === 0);
+        eq(r.a, direct.b);
+        eq(r.b, direct.a);
+        eq(step(s, 'crossLeads', v), s);
+        for (const key of ['shots', 'controlPair', 'dial', 'low', 'high', 'evidence', 'checkedBoth', 'stage']) {
+          same(s[key], start[key]);
+        }
+        const record = json(P.save(s));
+        same(P.restore(record), s);
+        same(record.events.at(-1), ['crossLeads', v]);
+        // Never accept a reading from an untrusted notebook.
+        record.events.at(-1).push({a: true, b: true});
+        eq(P.restore(record), null);
+      }
+      const after = run(s, ['checkMeters', 'bright'], ['checkMeters', 'ultraviolet'], 'extendStudy');
+      ok(after.checkedBoth);
+      same(after.leadTests, s.leadTests);
+      same(P.restore(P.save(after)), after);
+    }
+  }
+}
+
+checkCrossedLeads();
 checkPhysics();
 checkDark();
 checkLinkedClock();

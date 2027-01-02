@@ -48,7 +48,7 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.shadowMap.autoUpdate = true;
-    const env = studioEnvironment(renderer);
+    const env = window.PhysicsLabLights?.classroom?.create(T)?.texture || studioEnvironment(renderer);
     shared = { canvas, renderer, env, lost: false };
     canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); shared.lost = true; if (shared.onLost) shared.onLost(); });
     return shared;
@@ -291,6 +291,10 @@
     // 燈：主光（有影子）、補光、天光
     const key = new T.DirectionalLight(0xffffff, 2.4);
     key.castShadow = true;
+    // A static light-space depth map is independent of the student's camera.
+    // Refresh on a new observation, moving parts, paper or a lesson reveal.
+    key.shadow.autoUpdate = false;
+    key.shadow.needsUpdate = true;
     const R = def.radius || 26;
     key.position.set(-R * 0.9, R * 2.1, R * 1.25);
     key.target.position.set(0, 0, 0);
@@ -587,6 +591,7 @@
     }
     function endGrow() {
       if (!grow) return;
+      key.shadow.needsUpdate = true;
       grow.kids.forEach(k => { k.scale.set(1, 1, 1); k.position.set(0, 0, 0); k.visible = true; });
       grow.late.forEach(k => k.traverse(o => o.layers.enable(0)));
       labels.style.opacity = ""; grow = null;
@@ -597,6 +602,7 @@
      * at 是「圖的中心」離紙中央多遠（占紙寬、紙高的比例）：紙要挪過去，器材才會剛好站在圖上。 */
     let paper = null;
     function setPaper(cv, at) {
+      key.shadow.needsUpdate = true;
       if (paper) { deck.remove(paper); paper.children[0].material.map.dispose(); paper.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); paper = null; world.visible = true; labels.style.opacity = ""; }
       if (sheet) sheet.visible = !cv;
       if (cv) {
@@ -624,6 +630,7 @@
       if (state && api.update) api.update(state, 0, 0);
       renderer.setPixelRatio(1); renderer.setSize(w, h, false);
       camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); aspectK = Math.max(1, 1.5 / camera.aspect);
+      key.shadow.needsUpdate = true;
       applyCamera(); renderer.render(scene, camera);
       const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(canvas, 0, 0, w, h);
       tags.forEach(t => {
@@ -633,6 +640,7 @@
         if (tmp.z < 1 && Math.abs(tmp.x) < 0.95 && Math.abs(tmp.y) < 0.95) names.push([t.node.textContent, (tmp.x * 0.5 + 0.5) * w + t.dx, (-tmp.y * 0.5 + 0.5) * h + t.dy]);
       });
       Object.assign(cam, keep); deck.visible = was[0]; world.visible = was[1];
+      key.shadow.needsUpdate = true;
       W = 0; resize(); frame(performance.now());
       return { canvas: c, names };
     }
@@ -663,9 +671,13 @@
         if (f.az != null) { while (f.az - cam.az > 180) f.az -= 360; while (f.az - cam.az < -180) f.az += 360; }
         if (tween) Object.assign(tween.to, f); else { Object.assign(cam, f); Object.assign(goal, f); }
       }
+      if (stateNew || grow) key.shadow.needsUpdate = true;
       if (stepGrow(now)) busy = true;
       if (state && api.update) { api.update(state, stateNew ? dt : 0, now / 1000); stateNew = false; }
-      if (api.tick && api.tick(now / 1000, dt)) busy = true;
+      if (api.tick && api.tick(now / 1000, dt)) {
+        busy = true;
+        key.shadow.needsUpdate = true;
+      }
       if (ui.onFrame) ui.onFrame(state);
       applyCamera();
       const t0 = performance.now();
@@ -697,7 +709,7 @@
       // Scene annotations need the angle being drawn, including a sketch or tween, not the destination.
       get viewAzimuth() { return cam.az; },
       setView, setPad, invalidate, label, part, resize, renderMs: 0, grow: startGrow,
-      setPaper, sketch, rise() { world.visible = true; labels.style.opacity = ""; startGrow(true); },
+      setPaper, sketch, rise() { key.shadow.needsUpdate = true; world.visible = true; labels.style.opacity = ""; startGrow(true); },
       showParts(v) { showParts = !!v; invalidate(); },
       /* 讀寫鏡頭位置（分享連結用）：[方位角, 仰角, 距離, x, y, z] */
       cameraAt(p) {

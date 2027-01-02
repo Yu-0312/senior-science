@@ -504,7 +504,169 @@
       }
       tell(extra,"縦軸は極板間の位置、横軸は飛行の経過時間。50% は時間の半分で、距離の半分ではない。");
     }
+    function switchTest(showWires){
+      ui.wires=showWires;paint();
+      const focus=showWires?pane.querySelector(".th-wire-plug"):controls.querySelector("[data-th]");
+      focus?.focus({preventScroll:true});
+      // A short display can leave the first jack under the sticky header
+      // when a link below the tubes replaces a much taller lesson.
+      if(c.stage.getBoundingClientRect().top<74)
+        c.stage.scrollIntoView({block:"start",behavior:"instant"});
+    }
+    function wiring(){
+      c.stage.classList.add("th-wires");
+      const ticks=ui.wireTicks===0?0:80,crossed=!!ui.wireCross,quiet=s.quietMeter;
+      const direct=s.controlPair.find(t=>t.setting.ticks===ticks);
+      const result=s.leadTests.find(t=>t.ticks===ticks),current=crossed?result:direct;
+      const other=ticks===0?80:0,hasOther=s.leadTests.some(t=>t.ticks===other);
+      const state=v=>v===undefined?"未測定":signal(v);
+      const swap=()=>{
+        ui.wireCross=!crossed;
+        paint();
+      };
+      title("反対側の管からも信号を受け取れますか？","信号線の入れ替え",
+        "波長 460 nm の青色光で毎秒の光子数を一定に保ちます。逆電圧を選び、電流計の信号線を入れ替えてからもう一度光を当ててください。");
+      const zone=c.drawing(true);
+      const m=row(controls,"th-wrap");
+      for(const value of [80,0]){
+        pill(m,P.volts(value),ticks===value,()=>{ui.wireTicks=value;paint();},"wire-"+value);
+      }
+      const svg=(tag,parent,attrs={},text)=>{
+        const v=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [k,t] of Object.entries(attrs))v.setAttribute(k,String(t));
+        if(text!=null)v.textContent=text;
+        parent.append(v);return v;
+      };
+      const board=svg("svg",zone,{"class":"th-wire-board",viewBox:"0 0 436 262",role:"group",
+        "aria-label":crossed?"交差。管 A は電流計 B、管 B は電流計 A につながります。":"直結。管 A は電流計 A、管 B は電流計 B につながります。"});
+      const marker=(g,x,y,r,fill,stroke,width=2)=>svg("circle",g,{cx:x,cy:y,r,fill,stroke,"stroke-width":width});
+      const text=(x,y,label,size=21,color="#f3f8ff")=>svg("text",board,{x,y,"text-anchor":"middle",
+        "font-size":size,"font-weight":"650",fill:color},label);
+      const colors=["#65ebd1","#ffbf70"],ink="#0e1a29",name=["A","B"],y=[92,206],end=316;
+      text(65,34,"管の出力",19,"#c2d8eb");text(363,34,"電流計",19,"#c2d8eb");
+      text(216,34,P.volts(ticks),21);
+      const lenses=[],cords=[],plugs=[];
+      for(let i=0;i<2;i++){
+        const hue=colors[i],on=current?.[i?"b":"a"];
+        svg("rect",board,{x:58,y:y[i]-25,width:47,height:50,rx:6,fill:"#263e53",stroke:"#95a8b7","stroke-width":1.75});
+        svg("rect",board,{x:59,y:y[i]-18,width:44,height:36,rx:5,fill:"#0a1824"});
+        for(const dy of [-20,20])for(const x of [64,99])marker(board,x,y[i]+dy,2,"#d1dee6","none");
+        marker(board,end,y[i],19,ink,"#bad0df",3);
+        marker(board,end,y[i],8,"#03070c","#57758a");
+        text(31,y[i]+7,name[i],26);
+        text(389,y[i]-34,name[i],20);
+        const dial=marker(board,389,y[i],24,on?"#76f1da":ink,on?"white":"#ccdeed");
+        if(!current)dial.setAttribute("stroke-dasharray","4 4");
+        const value=text(389,y[i]+7,on==null?"…":on?"✓":"0",on?27:22,on?ink:"#effaff");
+        lenses.push([dial,value]);
+      }
+      // A gap at the crossover keeps the two independent conductors legible.
+      for(let i=0;i<2;i++){
+        const q=crossed?1-i:i,hue=colors[i],p=svg("g",board,{"aria-hidden":"true"});
+        const path=(width,color,extra={})=>svg("path",p,{fill:"none",stroke:color,"stroke-width":width,
+          "stroke-linecap":"round",...extra});
+        const lines=[path(21,ink),path(12,hue),path(4,i?"#794410":"#117568",i?{"stroke-dasharray":"8 9"}:{})];
+        marker(p,80,y[i],12,"#243643",hue,3);
+        svg("path",p,{d:"M75 "+(y[i]+5)+" l10 -10",stroke:"#c5d3db","stroke-width":3,"stroke-linecap":"round"});
+        const reset=(x=end,b=y[q])=>{
+          const k=Math.abs(b-y[i])<20?31:9,d=(x-80)*.43;
+          for(const t of lines)t.setAttribute("d","M80 "+y[i]+" C"+(80+d)+" "+(y[i]+k)+" "+(x-d)+" "+(b+k)+" "+x+" "+b);
+        };
+        reset();cords.push({p,reset});
+      }
+      for(let i=0;i<2;i++){
+        const q=crossed?1-i:i,hue=colors[i],plug=svg("g",board,{role:"button",tabindex:"0",
+          "data-th":"wire-plug-"+i,"aria-label":name[i]+" · "+(crossed?"同じ記号の電流計に戻す":"反対側の電流計につなぐ"),
+          "class":"th-wire-plug"});
+        marker(plug,0,0,33,"transparent","none");
+        svg("rect",plug,{x:-35,y:-10,width:36,height:20,rx:5,fill:hue,stroke:ink,"stroke-width":3});
+        for(const x of [-30,-25,-20])svg("path",plug,{d:"M"+x+" -6v12",stroke:ink,"stroke-width":2});
+        marker(plug,0,0,17,hue,"#0a1823",3);
+        marker(plug,0,0,10,ink,hue,2);
+        marker(plug,0,0,4,"white","none");
+        const move=(x=end,b=y[q])=>{
+          plug.setAttribute("transform","translate("+x+" "+b+")");
+          cords[i].reset(x,b);
+        };
+        move();plugs.push(plug);
+        let drag=null;
+        const position=e=>{
+          const m=board.getScreenCTM();
+          return m?new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()):null;
+        };
+        const clear=()=>{
+          drag=null;move();
+          plugs[1-i].setAttribute("transform","translate("+end+" "+y[1-q]+")");cords[1-i].reset();
+          for(const group of lenses)for(const v of group)v.removeAttribute("opacity");
+          board.removeAttribute("data-dragging");
+        };
+        const stop=(e,drop=false)=>{
+          if(drag!==e.pointerId)return;
+          const to=drop&&position(e);
+          clear();
+          if(to&&Math.hypot(to.x-end,to.y-y[1-q])<=38)swap();
+        };
+        plug.onpointerdown=e=>{
+          if(e.button!==0||!e.isPrimary||board.hasAttribute("data-dragging"))return;
+          e.preventDefault();
+          plug.focus({preventScroll:true});
+          drag=e.pointerId;plug.setPointerCapture(drag);
+          board.dataset.dragging=String(i);
+          plugs[1-i].setAttribute("transform","translate("+(end-63)+" "+y[1-q]+")");
+          cords[1-i].reset(end-63,y[1-q]);
+          board.insertBefore(cords[i].p,plugs[0]);
+          for(const group of lenses)for(const v of group)v.setAttribute("opacity",".33");
+        };
+        plug.onpointermove=e=>{
+          if(drag!==e.pointerId)return;
+          const t=position(e);
+          if(t)move(Math.max(137,Math.min(end+8,t.x)),Math.max(55,Math.min(240,t.y)));
+        };
+        plug.onpointerup=e=>stop(e,true);
+        plug.onpointercancel=plug.onlostpointercapture=e=>stop(e);
+        plug.onblur=()=>{if(drag!==null)clear();};
+        plug.onkeydown=e=>{
+          if(e.key==="Escape"&&drag!==null){
+            e.preventDefault();e.stopPropagation();
+            const id=drag;clear();
+            if(plug.hasPointerCapture(id))plug.releasePointerCapture(id);
+            return;
+          }
+          if((e.key==="Enter"||e.key===" ")&&!e.repeat){e.preventDefault();swap();}
+        };
+        // Assistive technology may invoke a graphics button without a pointer.
+        plug.onclick=e=>{if(e.detail===0&&!e.pointerType)swap();};
+      }
+      stamp.dataset.reading=current?"measured":"pending";
+      const table=el("table",below,"th-wire-values");
+      table.setAttribute("aria-label","信号線の入れ替え"+" · "+P.volts(ticks));
+      const tr=el("tr",el("thead",table));
+      for(const t of ["配線","電流計 A","電流計 B"])el("th",tr,"",t).scope="col";
+      const body=el("tbody",table);
+      for(const [kind,data,active] of [["直結",direct,!crossed],["交差",result,crossed]]){
+        const row=el("tr",body,active?"th-wire-on":"");
+        if(active)row.setAttribute("aria-current","true");
+        el("th",row,"",kind).scope="row";
+        for(const k of ["a","b"])el("td",row,"",state(data?.[k]));
+      }
+      const wires=bar(below);
+      if(crossed)btn(wires,"元の電流計に戻す",swap,"","wire-swap");
+      tell(wires,"プラグの片方を反対側の電流計にドラッグすると、両方の接続が入れ替わります。");
+      if(crossed&&!result){
+        main(controls,"両方の管に同時に光を当てる","wire-pulse",()=>run("crossLeads",ticks));
+      }else if(!crossed){
+        main(controls,"プラグを入れ替える","wire-pulse",swap);
+      }else{
+        btn(controls,hasOther?"もう一方の電圧と比較":"もう一方の電圧で試す",()=>{ui.wireTicks=other;paint();},"","wire-pulse");
+      }
+      if(result?.[quiet.toLowerCase()])reply("電流計 "+quiet+" が反対側の管で反応しました。最初のゼロは電流計がまったく反応しないためだと説明できますか？","good");
+      else if(!crossed&&!result)reply("逆電圧を 0 V にしても電流計 "+quiet+" はゼロでした。この電流計を反対側の管で試してください。");
+      else if(!result)reply("まだ測定していません。同じ電圧で今度はどの電流計が反応しますか？");
+      else reply("どちらの接続でもゼロです。これだけでは故障の可能性が残ります。0 V での結果と比べてください。");
+      btn(controls,"光源を替える実験に戻る",()=>switchTest(false),"th-quiet","wire-open");
+    }
     function arrival(){
+      if(ui.wires&&s.quietMeter&&!ask)return wiring();
       const bright=P.lampControl(s,"bright"), uv=P.lampControl(s,"ultraviolet");
       const lamp=ui.lamp||(uv?"ultraviolet":bright?"bright":"blue");
       const start=ui.progress??s.arrivalNote?.percent??100;
@@ -537,6 +699,9 @@
         },"flash-"+key);
         el("span",b,"",a?"A "+signal(a.a)+"　 B "+signal(a.b):"照射 →");
         b.disabled=key==="ultraviolet"&&!bright&&ask!=="uv";
+      }
+      if(!ask&&s.quietMeter){
+        btn(extra,"光源を替えずに信号線を入れ替える",()=>switchTest(true),"","wire-open");
       }
       if(ask==="rate"){
         if(bright)reply("毎秒の光子数が異なる。この二組の表示だけでは、飛び出した電子の個数はわからない。","good");

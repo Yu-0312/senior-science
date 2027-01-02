@@ -836,6 +836,7 @@
         const folder="js/missions/",load=custom?.load||script;
         await Promise.all([
           B.create?null:load((ja?"../":"")+"js/vendor/three-lab.min.js").then(()=>load(folder+"hardware.js")),
+          B.create?null:load("js/lab3d/light-workbench.js").then(()=>window.PhysicsLabLights?.workbench?.ready).catch(()=>null),
           B.models.has(spec.id)?null:load(custom?.module||(folder+spec.volume+"-solids.js"))
         ]);
         if(disposed||round!==total||!open)return;

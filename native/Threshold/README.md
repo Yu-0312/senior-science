@@ -1,4 +1,4 @@
-# Threshold 17
+# Threshold 18
 
 Two meters read zero. Does that prove no electrons escaped? Change one condition, pulse both tubes, then use the readings to explain how two different events could leave a meter dark.
 
@@ -59,7 +59,9 @@ After the finding, slide to a new position. The plot gives you a second pair of 
 
 ## Test the explanation
 
-- **Faulty meter?** keeps the brake at 0.80 V. Compare 5× blue with the original blue pulse. Then test 260 nm light at the original photon rate. Does the quiet meter ever respond? If you already recorded the pulse, **U** recalls it. Pull the time slider back to halfway. Both tubes start together, and 100% marks the end of the longer flight. The meter keeps the recorded outcome while the model shows the moving electron. Can you catch a moment when just one has arrived? Use **Pin frame** to save that model observation with your evidence. The voltage search still uses only 1× blue.
+- Inside **Faulty meter?**, choose **Test with leads**. Which meter should respond if the detector works but the tube emits nothing? Keep blue light fixed at 460 nm and 1×. Drag the plug on the right to the other socket or choose **Swap the leads**, then pulse. Try the same wiring at 0 V. Compare the two rows at each voltage. If the signal moves to the other meter, that meter can respond. Two dark readings alone are inconclusive.
+- The swap tests only the output leads. Each tube keeps its material and voltage. The table compares the crossed reading with the original control at that voltage. A repeated setting recalls the stored reading. The report lists lead tests separately from the original pulses.
+- **Test with light** keeps the brake at 0.80 V. Compare 5× blue with the original blue pulse. Then test 260 nm light at the original photon rate. Does the quiet meter ever respond? If you already recorded the pulse, **U** recalls it. Pull the time slider back to halfway. Both tubes start together, and 100% marks the end of the longer flight. The meter keeps the recorded outcome while the model shows the moving electron. Can you catch a moment when just one has arrived? Use **Pin frame** to save that model observation with your evidence. The voltage search still uses only 1× blue.
 - **Sensor** opens the measured tube. From a traced frame use **G** to put the probe at that exact position. Try the next graduation, or choose **At turn** to test the difference between touching the plane once and crossing it twice.
 
 ## Measure the cutoff and build a receiver
@@ -97,6 +99,7 @@ Drag the instruments to turn them, or use the labelled views. **Model** opens an
 | J | Compare the two passes at this spot. From the turn or a plate, return to the held spot or move inside |
 | D or E | In the replay decision, choose direction or kinetic energy |
 | U | After solving the replay, check the two meters or revisit the result |
+| Command-K | In the meter check, switch between light and lead tests |
 | T | Show the closest approach on a near-threshold flight |
 | V | Switch between the prediction ruler and the dial until a prediction is saved in Receiver |
 | G | In Move sensor, use the traced position. In Receiver, open the scan map |
@@ -149,7 +152,7 @@ Work functions are representative. Real surfaces vary. The ideal detector assume
 | Experiment, DarkMeter, Mystery, Twins, Beacon | Physical model, observations, progression and evidence |
 | InstrumentArt, VacuumTube, EmitterRig, Chamber | Locally drawn perspectives, optical bench, vacuum tubes and plates |
 | FlightView, FlightProbe, SensorTrack, GateComparison, FlightPair, FlightComparison, TubeInspector | Inspection, virtual sensor, optional timed clicks and aligned flight replay |
-| DetectorView, TurnSketch, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic, ReportPDF | Measurements, scope, adjustable scales and export |
+| DetectorView, MeterWiring, TurnSketch, PulseComparison, VoltageWindow, ReceiverView, ReceiverScope, ReportGraphic, ReportPDF | Measurements, scope, adjustable scales and export |
 | LightMessage, MessageView | Pixel editor, shutter, receiver predictions and pinned picture evidence |
 | CutoffFit, ScanMap, PhotonBudget | Slope constraints, measured scan history and rate comparisons |
 | Investigation, EnergyMap, Notebook, TwinView, HypothesisMap, Spectrum | Blind tests, competing predictions and evidence review |

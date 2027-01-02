@@ -289,7 +289,7 @@
     return {
       mode: 'dark', dial, shots: [observe(dial, emitter)], replayCount: 0, corrected: false, source: null,
       prediction: null, scrub: null, passAnchor: null, comparing: null, evidence: null, reconsider: false,
-      exploring: false, traceStart: null, arrivalNote: null, visitedSensor: false, sensorNote: null,
+      exploring: false, traceStart: null, arrivalNote: null, leadTests: [], visitedSensor: false, sensorNote: null,
       pinned: null, recordedPair: null, sketch: null
     };
   }
@@ -438,6 +438,8 @@
     s.current = by(s.shots, r => sameSetting(r.setting, s.dial));
     s.comparison = recorded(s, 'blue', 0);
     s.controlPair = s.comparison ? [s.shots[0], s.comparison] : [];
+    s.quietMeter = s.evidence && s.comparison && s.comparison.a !== s.comparison.b
+      ? (s.comparison.a ? 'B' : 'A') : null;
     let low = 0, high = 80;
     for (const r of s.shots) {
       if (r.setting.lamp !== 'blue') continue;
@@ -576,6 +578,16 @@
       case 'checkMeters':
         if (!s.evidence || !validLamp(v) || lampControl(s, v)) return null;
         return { ...raw, shots: [...s.shots, observe(setting(v, 80), emitter)] };
+      case 'crossLeads': {
+        // Only route the buffered current signals. The plates are still
+        // held at the chosen bias. Keep detector tests out of the shot log.
+        if (!s.quietMeter || (v !== 0 && v !== 80) || s.leadTests.some(r => r.ticks === v)) return null;
+        const original = recorded(s, 'blue', v);
+        if (!original) return null;
+        const collectors = observe(setting('blue', v), emitter);
+        const row = { ticks: v, a: collectors.b, b: collectors.a };
+        return { ...raw, leadTests: [...s.leadTests, row] };
+      }
       case 'pinArrival': {
         const arrivalNote = singleArrival(s, v);
         return arrivalNote ? { ...raw, arrivalNote } : null;
@@ -1203,7 +1215,7 @@
   const signatures = {
     dark: [
       'pulse cancelTrace holdPassHere swapPass replayJump extendStudy midpoint visitSensor finishTrace',
-      'setLamp setVoltage slideBrake replay diagnose inspect previewTrace finishTrace selectPass identifyChange prepareMeasurement predict checkMeters pinArrival pinFlights pinSensor',
+      'setLamp setVoltage slideBrake replay diagnose inspect previewTrace finishTrace selectPass identifyChange prepareMeasurement predict checkMeters crossLeads pinArrival pinFlights pinSensor',
       'pinPulses pinFlights sketchTurns'
     ],
     receiver: ['scan test', 'move inspect showForecast draft predictViolet'],

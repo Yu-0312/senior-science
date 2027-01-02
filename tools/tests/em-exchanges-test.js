@@ -370,7 +370,14 @@ function bench(id){
 }
 
 {
-  const {challenge}=bench("current-field");
+  const {challenge:bridge,resume,prove}=bench("current-field");
+  const old=[["probe",215,120],["@next"],["plug",445,154],["@next"]];
+  prove([...old,["wire",314,170],["wire",346,170],["wire",330,170]]);
+  assert.equal(S.act(bridge,["wire",282,170]),null);
+  // An earlier transcript stopped on the 12 cm graduation. This is
+  // the original carriage, with the same positive and negative stops.
+  const challenge=resume([...old,["wire",282,170]]);
+  assert(challenge.archive?.recent);
   const probe=d=>["probe",90+16*d,120],wire=r=>["wire",90+16*r,170];
   for(let d=3;d<=6;d++){
     const set=walk(challenge,probe(d));
@@ -446,7 +453,12 @@ function bench(id){
     // ²¹Ne sample by itself says nothing about the second aperture.
     let samples=0,broad=0;
     for(let t=1000;t<=1080;t+=2)for(const w of [4,6]){
-      const field=walk(pair,["sector",Math.round(44+4.2*(t-1000)),168],["slit",438,112-10*w]);
+      // The analyser shunt replaces the calibrated field slider. Each
+      // former setting must still pick the very same beams at both cups.
+      const old=resume([...route,["sector",Math.round(44+4.2*(t-1000)),168],["slit",438,112-10*w]]);
+      const field=walk(pair,["shunt",Math.round(384-2100*(1080/t-1)),166],["slit",438,112-10*w]);
+      assert(S.same(field.state,old.state));
+      assert.equal(field.state.base[4],t);
       verdict(field,false);
       const sample=[0,0,0];
       for(let i=0;i<3;i++)for(let j=-w;j<=w;j+=2)

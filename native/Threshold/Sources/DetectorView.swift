@@ -890,6 +890,7 @@ struct LampBench: View {
     @Binding var lab: DarkMeter
     let announce:(String) -> Void
     @State var lamp=DarkMeter.Lamp.bright
+    @State var wiring=false
     @State var replay:Int = 100
     private var frame: DarkMeter.LampPlayback? { lab.lampPlayback(lamp,at:replay) }
     @Environment(\.dismiss) private var dismiss
@@ -902,10 +903,33 @@ struct LampBench: View {
     var body: some View {
         VStack(alignment:.leading,spacing:16) {
             HStack {
-                Text("Could the other meter be broken?").font(.system(size:25,weight:.bold,design:.rounded))
+                Text(lab.quietMeter.map { "Could meter \($0.rawValue) be faulty?" } ?? "Could the other meter be broken?")
+                    .font(.system(size:25,weight:.bold,design:.rounded))
                 Spacer()
+                if lab.quietMeter != nil {
+                    Button {
+                        wiring.toggle()
+                        announce(wiring ? "Blue only. Swap the meter leads." : "Same brake. Compare two lamps.")
+                    } label: {
+                        Label(wiring ? "Test with light" : "Test with leads",
+                              systemImage:wiring ? "lightbulb" : "arrow.left.arrow.right")
+                    }
+                    .keyboardShortcut("k",modifiers:.command)
+                    .help("Switch between lamp and wiring tests. Both keep your readings.")
+                }
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
+            if wiring,lab.quietMeter != nil {
+                MeterWiring(lab:$lab,announce:announce)
+            } else {
+                lampTests
+            }
+        }.padding(24).frame(width:802,height:536).deskBackdrop()
+            .font(.system(size:15)).monospacedDigit().foregroundStyle(Color.white)
+            .preferredColorScheme(.dark).tint(.sea)
+    }
+
+    @ViewBuilder private var lampTests: some View {
             HStack(spacing:12) {
                 Label("Brake   0.80 V",systemImage:"lock.fill").foregroundStyle(Color.secondaryInk)
                 Spacer()
@@ -970,9 +994,6 @@ struct LampBench: View {
                     }
                 }.frame(width:315,alignment:.leading).padding(17).panel(16)
             }
-        }.padding(24).frame(width:802,height:536).deskBackdrop()
-            .font(.system(size:15)).monospacedDigit().foregroundStyle(Color.white)
-            .preferredColorScheme(.dark).tint(.sea)
     }
 
     private var timing: some View {

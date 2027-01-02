@@ -53,6 +53,8 @@ async function generate(){
     const files=fs.readdirSync("js/missions").filter(x=>x.endsWith("-solids.js")&&x.startsWith("field-")===field).sort();
     if(field)files.unshift("mech.js","wave.js","em.js","field.js",...files.map(f=>f.replace("-solids.js",".js")));
     await page.addScriptTag({path:"js/vendor/three-lab.min.js"});
+    await page.addScriptTag({path:"js/lab3d/light-workbench.js"});
+    await page.evaluate(()=>window.PhysicsLabLights.workbench.ready);
     for(const f of ["engine","catalog","scene","studio","mech-studio","wave-studio","em-studio","spatial","hardware"]
       .map(n=>n+".js").concat(files))await page.addScriptTag({path:"js/missions/"+f});
     assert.deepEqual(errors,[]);

@@ -6,7 +6,7 @@ export {
   Shape, Path, CatmullRomCurve3, Curve,
   Vector2, Vector3, Quaternion, Matrix4, Euler, Color, Box3, Raycaster,
   MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, ShadowMaterial, LineBasicMaterial, PointsMaterial, ShaderMaterial, SpriteMaterial,
-  CanvasTexture, DataTexture, SRGBColorSpace, NoColorSpace, RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType,
+  CanvasTexture, DataTexture, CompressedCubeTexture, HalfFloatType, LinearSRGBColorSpace, DataUtils, SRGBColorSpace, NoColorSpace, RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType,
   DirectionalLight, HemisphereLight, SpotLight, PointLight, AmbientLight,
   PMREMGenerator, DoubleSide, BackSide, FrontSide, AdditiveBlending, NormalBlending, DynamicDrawUsage,
   PCFShadowMap, VSMShadowMap, ACESFilmicToneMapping, AgXToneMapping, NeutralToneMapping, MathUtils

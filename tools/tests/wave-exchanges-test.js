@@ -67,9 +67,11 @@ function lab(id,check){
   };
   check({spec,start,final,go,view,won,model:s=>B.build(id,view(s)),diagram});
 }
-lab("resonance",({start,go,won,view})=>{
+lab("resonance",({spec,start,go,won,view})=>{
   for(const d of [-1,1]){
-    const act=["strike",240+75*d,156],trial=go(start,act,act);
+    const act=["strike",240+75*d,156],old=S.history(spec,[act,act]).at(-1).state;
+    assert(view(old).met);eq(old.base[2],2*d);
+    const trial=go(start,["launch",240+75*d,129],[d<0?"back1":"ahead1",240,161]);
     assert(view(trial).met);eq(trial.base[2],2*d);
     const ready=go(trial,next);
     let winners=0;
@@ -111,7 +113,7 @@ lab("bernoulli",({start,go,view,won})=>{
 });
 lab("heat",({start,go,won,model})=>{
   for(const count of [3,4]){
-    const ready=go(start,["pack",123+50*count,208],["contact0",240,73],next,["contact0",240,73],["contact1",240,73],next);
+    const ready=go(start,["pack",123+50*count,208],["hingeQ",60+9*40*count/(1+count),132],next,["contact0",240,73],["contact1",240,73],next);
     let wins=0;
     const visit=(state,rest)=>{
       if(state.base[5]){

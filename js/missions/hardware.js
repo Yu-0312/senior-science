@@ -741,6 +741,24 @@
     };
   }
 
+  function workbenchEnvironment(gpu) {
+    const room=new T.Scene();
+    for(const [x,y,z,w,h,k,tint] of [
+      [-12,60,0,78,100,3.2,0xfffaf3],[-63,8,6,22,108,3.6,0xf9fbff],
+      [49,2,27,13,98,2.85,0xcce5ff],[16,10,-50,88,25,2.65,0xd2e7ff],
+      [-17,-9,55,10,106,1.82,0xfff4e6],[8,-55,0,98,87,.56,0xe5efff]
+    ]){
+      const softbox=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(tint).multiplyScalar(k),side:T.DoubleSide}));
+      softbox.position.set(x,y,z);softbox.lookAt(0,0,0);room.add(softbox);
+    }
+    const pmrem=new T.PMREMGenerator(gpu);
+    try { return pmrem.fromScene(room,.035).texture; }
+    finally {
+      pmrem.dispose();
+      for(const panel of room.children){panel.geometry.dispose();panel.material.dispose();}
+    }
+  }
+
   let shared;
   function create(){
     if(shared)return shared;
@@ -764,19 +782,7 @@
       key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.26;key.shadow.bias=-.00024;
       key.shadow.radius=2.1;
       scene.add(key,rim,new T.HemisphereLight(0xebf4ff,0xb39783,.76));
-      const room=new T.Scene();
-      for(const [x,y,z,w,h,k,tint] of [
-        [-12,60,0,78,100,3.2,0xfffaf3],[-63,8,6,22,108,3.6,0xf9fbff],
-        [49,2,27,13,98,2.85,0xcce5ff],[16,10,-50,88,25,2.65,0xd2e7ff],
-        [-17,-9,55,10,106,1.82,0xfff4e6],[8,-55,0,98,87,.56,0xe5efff]
-      ]){
-        const softbox=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(tint).multiplyScalar(k),side:T.DoubleSide}));
-        softbox.position.set(x,y,z);softbox.lookAt(0,0,0);room.add(softbox);
-      }
-      const pmrem=new T.PMREMGenerator(gpu);
-      scene.environment=pmrem.fromScene(room,.035).texture;
-      pmrem.dispose();
-      for(const panel of room.children){panel.geometry.dispose();panel.material.dispose();}
+      scene.environment=window.PhysicsLabLights?.workbench?.create(T)?.texture || workbenchEnvironment(gpu);
     }
     const pool=assemblyCache();
     let last=null,geometry;

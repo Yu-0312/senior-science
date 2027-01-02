@@ -57,7 +57,7 @@ lab("human-eye",({final,go,won})=>{
 });
 
 lab("fiber-optics",({final,go,won})=>{
-  const beam=go(final,["beam",180,209],["loss",183,48]);
+  const beam=go(final,["aim",218,154],["loss",183,48]);
   assert(!won(beam),"26 degrees leaks through the original cladding");
   assert(won(go(beam,["coat",390,209])),"guide 26 degrees, reject 38 degrees");
   assert(!won(go(beam,["coat",450,209])),"both rays guided");

@@ -73,16 +73,16 @@ struct FieldReportSheet: View {
 struct ReportGraphic: View {
     let lab: DarkMeter
     private var condensed: Bool {
-        let extras=[lab.evidence != nil, lab.sensorNote != nil, lab.recordedPair != nil, lab.messageNote != nil, lab.sketch != nil].filter { $0 }.count
+        let extras=[lab.evidence != nil, lab.sensorNote != nil, lab.recordedPair != nil, lab.messageNote != nil, lab.sketch != nil, !lab.leadTests.isEmpty].filter { $0 }.count
         return extras >= 3 || (lab.receiver.stress?.passed == true && extras >= 2)
     }
 
     var body: some View {
-        VStack(alignment: .leading,spacing:condensed ? 7 : 12) {
+        VStack(alignment: .leading,spacing:fullPage ? 5 : condensed ? 7 : 12) {
             HStack {
                 Label("THRESHOLD    /    DARK METER",systemImage:"waveform.path")
                 Spacer()
-                Text("ALL PULSES  ·  \(lab.shots.count)")
+                Text((lab.leadTests.isEmpty ? "ALL PULSES" : "MAIN PULSES") + "  ·  \(lab.shots.count)")
             }.font(.headline.monospaced()).foregroundStyle(Color.sea)
             HStack(spacing:12) {
                 Text("Two kinds of zero.").font(.system(size:32,weight:.bold,design:.rounded))
@@ -110,6 +110,12 @@ struct ReportGraphic: View {
                 Label(sketch,systemImage:"pencil.and.ruler").font(.callout.monospacedDigit())
                     .fixedSize(horizontal:false,vertical:true)
             }
+            if let finding=lab.leadFinding {
+                if condensed {
+                    Label(swaps,systemImage:"arrow.triangle.swap")
+                        .font(.callout).fixedSize(horizontal:false,vertical:true)
+                } else { wiringCheck(finding) }
+            }
             if let check=lab.lampFinding {
                 Label(check,systemImage:"lightbulb.max").font(.callout).foregroundStyle(Color.sea)
                     .fixedSize(horizontal:false,vertical:true)
@@ -136,7 +142,7 @@ struct ReportGraphic: View {
                         .fixedSize(horizontal:false,vertical:true)
                         .foregroundStyle(Color.sea)
                 }.frame(maxWidth:.infinity,alignment:.leading)
-            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .padding(.horizontal,16).padding(.vertical,fullPage ? 6 : condensed ? 9 : 11)
             .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
             }
             if let pair=lab.pair {
@@ -148,7 +154,7 @@ struct ReportGraphic: View {
                 if let note=lab.messageNote { MessageEvidence(note:note,compact:condensed) }
             }
         }
-        .monospacedDigit().padding(.horizontal,30).padding(.vertical,20).frame(width:600).foregroundStyle(Color.white).background(Color.ink)
+        .monospacedDigit().padding(.horizontal,30).padding(.vertical,fullPage ? 14 : 20).frame(width:600).foregroundStyle(Color.white).background(Color.ink)
     }
 
     private func compactSensor(_ note:GateComparison) -> some View {
@@ -168,6 +174,55 @@ struct ReportGraphic: View {
             .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
             .accessibilityElement(children:.ignore).accessibilityLabel(note.summary)
     }
+    /// The channel columns in the main table identify tubes. Keep the
+    /// wiring check separate so a meter never gets labelled as a metal.
+    private var swaps:String {
+        let parts=DarkMeter.LeadTest.Brake.allCases.compactMap { brake -> String? in
+            guard let r=lab.leadResult(brake) else { return nil }
+            let result=r.a ? "tube B lit meter A" : r.b ? "tube A lit meter B" : "both dark"
+            return brake.label + " " + result
+        }
+        return "Crossed leads  ·  " + parts.joined(separator:"  ·  ")
+    }
+
+    private var fullPage: Bool {
+        condensed && lab.sketch != nil && lab.receiver.stress?.passed == true
+    }
+
+    private func wiringCheck(_ finding:String) -> some View {
+        VStack(alignment:.leading,spacing:condensed ? 3 : 6) {
+            HStack {
+                Label("Lead test  ·  460 nm  ·  1×",systemImage:"arrow.triangle.swap")
+                    .fixedSize()
+                Spacer()
+                Text("Straight").frame(width:126)
+                Text("Crossed").frame(width:126)
+            }.font(.headline).foregroundStyle(Color.secondaryInk)
+            ForEach(DarkMeter.LeadTest.Brake.allCases,id:\.rawValue) { brake in
+                if let reading=lab.leadResult(brake) {
+                    HStack {
+                        Text(brake.label).fontWeight(.semibold)
+                        Spacer()
+                        response(reading.direct.a,reading.direct.b)
+                        response(reading.a,reading.b)
+                    }
+                    .accessibilityElement(children:.ignore)
+                    .accessibilityLabel(reading.summary)
+                }
+            }
+            Text(finding).font(.callout).fixedSize(horizontal:false,vertical:true)
+        }
+        .padding(.horizontal,16).padding(.vertical,condensed ? 8 : 11)
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
+    }
+
+    private func response(_ a:Bool,_ b:Bool) -> some View {
+        let meter=a ? "Meter A lit" : b ? "Meter B lit" : "Both dark"
+        return Label(meter,systemImage:a || b ? "bolt.fill" : "0.circle")
+            .frame(width:126).foregroundStyle(a || b ? Color.sea : Color.secondaryInk)
+    }
+
     private var results: some View {
         let settings=[80,0,lab.low,lab.high].reduce(into:[Int]()) { values,v in
             if !values.contains(v) { values.append(v) }
@@ -200,7 +255,7 @@ struct ReportGraphic: View {
                 Text(lab.interval).font(.title3.bold()).foregroundStyle(Color.sea)
             }.padding(.top,5)
         }.frame(maxWidth:.infinity,alignment:.leading)
-            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .padding(.horizontal,16).padding(.vertical,fullPage ? 6 : condensed ? 9 : 11)
             .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
     }
 
@@ -239,7 +294,7 @@ struct ReportGraphic: View {
                 Text(note.secondPositionText+" of gap")
             }
         }.frame(maxWidth:.infinity,alignment:.leading)
-            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .padding(.horizontal,16).padding(.vertical,fullPage ? 6 : condensed ? 9 : 11)
             .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
     }
 
@@ -293,7 +348,7 @@ struct ReportGraphic: View {
                 }.font(.callout.monospacedDigit())
             }
         }.frame(maxWidth:.infinity,alignment:.leading)
-            .padding(.horizontal,16).padding(.vertical,condensed ? 9 : 11)
+            .padding(.horizontal,16).padding(.vertical,fullPage ? 6 : condensed ? 9 : 11)
             .background(Color.surface,in:RoundedRectangle(cornerRadius:17))
     }
 }

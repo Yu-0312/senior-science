@@ -123,12 +123,12 @@ for(const [id] of B.models){
   const rig=lab("heat");
   for(let n=1;n<=5;n++){
     const T=(60+20*n)/(n+1),forms=rig([n,T,100,T,20,1]);
-    const slices=forms.filter(f=>f.kind==="rod"&&f.a[0]===240&&f.r>=24&&["mint","blue"].includes(f.mat));
+    const slices=forms.filter(f=>f.kind==="rod"&&f.a[0]===400&&f.r>=24&&["mint","blue"].includes(f.mat));
     a.equal(slices.length,n);
     for(const f of slices)eq((f.a[1]-f.b[1])*f.r**2,44*24**2);
-    for(const x of [107,240]){
-      const mercury=forms.find(f=>f.mat==="laser"&&f.kind==="rod"&&f.a[0]===x&&f.a[1]===147);
-      eq((147-mercury.b[1])*100/103,T);
+    for(const x of [138,342]){
+      const mercury=forms.find(f=>f.mat==="laser"&&f.kind==="rod"&&f.a[0]===x&&f.a[1]===96);
+      eq((96-mercury.b[1])*100/80,T);
     }
   }
   const final=lab("heat",-1)([1,30,50,70,50,15,0,2,1,3]);

@@ -57,7 +57,10 @@
     }
     return loaded.get(src);
   }
-  const loadScene = id => Promise.all(FILES.concat("js/lab3d/scenes-" + SCENES[id] + ".js").map(load))
+  const loadScene = id => Promise.all([
+    ...FILES.concat("js/lab3d/scenes-" + SCENES[id] + ".js").map(load),
+    load("js/lab3d/light-classroom.js").then(()=>window.PhysicsLabLights?.classroom?.ready).catch(()=>null)
+  ])
     .then(() => { if (!PL.lab3d || !PL.lab3d.supported() || !PL.lab3d.scenes[id]) throw new Error("沒有可用的立體場景：" + id); return PL.lab3d.scenes[id]; });
 
   /* ---------------- 接到實驗上 ---------------- */

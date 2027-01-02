@@ -136,7 +136,7 @@ lab("fiber-optics",({start,final,go,view})=>{
   for(const [j,n] of [1.48,1.45,1.41,1.36].entries()){
     const coat=go(final,["coat",270+60*j,209]);
     for(let a=10;a<=30;a+=2){
-      const v=view(go(coat,["beam",28+(a-10)*9.5,209]));
+      const v=view(go(coat,["aim",Math.round(110+33/Math.tan(Math.asin(Math.sin(a*Math.PI/180)/1.5))),154]));
       const guide=i=>Math.sin(i*Math.PI/180)**2<1.5**2-n**2;
       assert.equal(v.reading.includes("訊號漏光"),!guide(a));
       assert.equal(v.reading.includes("雜光導入"),guide(a+12));

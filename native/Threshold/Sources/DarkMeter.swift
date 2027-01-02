@@ -470,6 +470,51 @@ struct DarkMeter {
         shots.append(row)
         return row
     }
+    // Both meters read buffered outputs. Exchanging them changes neither
+    // the tube bias nor which collector was reached. A crossed result must
+    // never be counted as a tube observation in the cutoff search.
+    struct LeadTest: Equatable {
+        enum Brake: Int, CaseIterable { case on = 80, off = 0
+            var setting: Setting { Setting(ticks:rawValue) }
+            var label: String { setting.voltage }
+        }
+        let brake: Brake
+        let direct: Observation
+        let a: Bool
+        let b: Bool
+
+        func hit(_ meter:Channel) -> Bool { meter == .a ? a : b }
+        var summary: String {
+            "Leads crossed · \(brake.label), 460 nm, 1× · Tube B → meter A \(a ? "on" : "off"), tube A → meter B \(b ? "on" : "off")."
+        }
+    }
+
+    private(set) var leadTests: [LeadTest] = []
+    var quietMeter: Channel? {
+        guard evidence != nil,let reference=comparison,reference.a != reference.b else { return nil }
+        return reference.a ? .b : .a
+    }
+    func leadResult(_ brake:LeadTest.Brake) -> LeadTest? {
+        leadTests.first { $0.brake == brake }
+    }
+    @discardableResult mutating func crossLeads(at brake:LeadTest.Brake) -> LeadTest? {
+        guard quietMeter != nil,
+              let direct=controlPair.first(where:{ $0.setting == brake.setting }) else { return nil }
+        if let saved=leadResult(brake) { return saved }
+        let collectors=Self.observe(brake.setting,emitter)
+        let reading=LeadTest(brake:brake,direct:direct,a:collectors.b,b:collectors.a)
+        leadTests.append(reading)
+        return reading
+    }
+    var leadFinding: String? {
+        guard let meter=quietMeter,!leadTests.isEmpty else { return nil }
+        if let reading=leadTests.first(where:{ $0.hit(meter) }) {
+            let source=reading.direct.a ? "A" : "B"
+            return "At \(reading.brake.label), tube \(source) lit meter \(meter.rawValue) after the swap. That meter can respond."
+        }
+        return "At 0.80 V, neither connection lit a meter. This test alone cannot rule out a fault."
+    }
+
     var needsBrightControl: Bool {
         dial.lamp == .bright && dial.ticks > 0 && !shots.contains(where: { $0.setting == Setting(lamp:.bright,ticks:0) })
     }
@@ -702,6 +747,8 @@ struct DarkMeter {
             lines.append("Model · " + inference)
             if let evidence { lines.append(evidence.finding) }
             if let lampFinding { lines.append(lampFinding) }
+            for reading in leadTests { lines.append(reading.summary) }
+            if let leadFinding { lines.append(leadFinding) }
             if let arrivalNote { lines.append(arrivalNote.finding) }
             lines.append("A · \(metal(.a)!.rawValue)    B · \(metal(.b)!.rawValue)")
             lines.append("Stopping potential at 460 nm · " + interval)

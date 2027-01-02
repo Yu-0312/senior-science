@@ -1,0 +1,1669 @@
+{
+ "note": "由 tools/tests/ledger.js 維護。只記錄通過；輸入雜湊變了就會重測。",
+ "tests": {
+  "a11y-test.js": {
+   "result": "pass",
+   "hash": "be41aff3121a71483d88331cc049690710d499cd1f3ad9553888752fe9509352",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 12 項，失敗 0 項",
+   "seconds": 5.3
+  },
+  "apparatus-guide-test.js": {
+   "result": "pass",
+   "hash": "be83691f0a544d77dd24fdf57fc12d756ea4bd2a2652e258c52f4f6d0fe93013",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "ask-test.js": {
+   "result": "pass",
+   "hash": "c64729dc4ab48a5bd9724ac74f15688084a064ad17f18459431a105024099388",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 32 項，失敗 0 項",
+   "seconds": 5
+  },
+  "audit-buttons.js": {
+   "result": "pass",
+   "hash": "f465c183cb14f38085d0fed307c3b0dbe088aaf563b97aeb3d44824221a44630",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 2 項，失敗 0 項",
+   "seconds": 17.4
+  },
+  "bank-test.js": {
+   "result": "pass",
+   "hash": "d0e693ae12ef0704718e6efff0cb31fa58cf6c826cf0052713f3c6fe1aa4b06a",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 13 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "beat-envelope-test.js": {
+   "result": "pass",
+   "hash": "f2b6b39bfdfaef2e98804a68a6005c8e2d60c874742ecc210589beee73ac4bf6",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 4.8
+  },
+  "bench-inquiry-test.js": {
+   "result": "pass",
+   "hash": "fb41df5a41791c322a2a229ee53d3ede70588727df471e16c00bed7df945681c",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 4.8
+  },
+  "bench-motion-test.js": {
+   "result": "pass",
+   "hash": "f75214adf5cbb868fe630eaa063c1305c5eaa1e754a1e94eb34cc902d4cbd555",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ opposite waves, angular reflection, projectile constraints and 105 nearby releases",
+   "seconds": 0.2
+  },
+  "bilingual-package-test.js": {
+   "result": "pass",
+   "hash": "112c6927e11670ed02d1b3b654a44fca1b783c953e7810091b52e06b044cdccf",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ Two languages, 904 pages from one build. Incorrect version and changed page fixtures rejected.",
+   "seconds": 0.4
+  },
+  "board-stations-test.js": {
+   "result": "pass",
+   "hash": "4054cb60d5e9b82cde79968ca54f376cbcd903f9d4605abf943974b289ba9191",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "build-consistency.js": {
+   "result": "pass",
+   "hash": "cd590d6f76397f827122155635c8d2aee2a57688418e5e983a71e9c406ffe7a9",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 8 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "calorimeter-test.js": {
+   "result": "pass",
+   "hash": "7f16f60972caf2533359d9b9cd7eba510b9f5ecdb6a6d83795183d916e89e8d3",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "chase-test.js": {
+   "result": "pass",
+   "hash": "61e23edf6eaba758529daa983a38ac1520acd0da94b693c77a85c0ef6a2f4b83",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 19 項，失敗 0 項",
+   "seconds": 0.2
+  },
+  "classroom-language-test.js": {
+   "result": "pass",
+   "hash": "98040c11f579e3f4f09e8f302db4915e8d5939400e9c16da6825a903c3c0adbc",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "consequence-anchor-em-test.js": {
+   "result": "pass",
+   "hash": "2457868d854dc981e78323c5ac3ffe5d4750a97eaaae7a933151575d0ec5d5c8",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.4
+  },
+  "consequence-anchor-mech-test.js": {
+   "result": "pass",
+   "hash": "304958598e4badc86d4027706fe64b685c40b532a0eaeda8b7efa9cd6ae6cd28",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 2
+  },
+  "consequence-anchor-wave-test.js": {
+   "result": "pass",
+   "hash": "ab5e276ea4e85069ed4ae5ca6e7b307959116f95c651cbe01a215f165949c587",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.6
+  },
+  "consequence-em-test.js": {
+   "result": "pass",
+   "hash": "22503baee0231e2b18cf1006cceb43b6c3aa4b39b67ce823e2f0c071fb41a145",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.6
+  },
+  "consequence-identity-em-test.js": {
+   "result": "pass",
+   "hash": "e48012e5bd2eb2aa2bbcc44f8a604ec76b959c419c56f699b5f430f0f30caf17",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "consequence-identity-mech-test.js": {
+   "result": "pass",
+   "hash": "ccdb99be0fed16678c66f0eea9e143d39cb0ba6a2265466cd10d49c9ea850e6f",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "consequence-mech-test.js": {
+   "result": "pass",
+   "hash": "b1198c81a0af71e5e3ec9754fc7061c534279ee4ba835928d5163cbd33bab47f",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "consequence-pair-em-test.js": {
+   "result": "pass",
+   "hash": "d1ec08f8d7e62e2cef98ccd513c4e929c11fa55d568a5005b20bfb02e2b17fba",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "consequence-pair-mech-test.js": {
+   "result": "pass",
+   "hash": "dfbf49e516e60a6cd3b11a51b3a4e41e6c607e6fe28040fd101bb5b3c0013a2c",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "consequence-pair-wave-test.js": {
+   "result": "pass",
+   "hash": "34eaa89a68a9b24e2d9e5e144a49002d688ec357619f46dc1f8e0f444b212fac",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "consequence-projection-em-test.js": {
+   "result": "pass",
+   "hash": "c8b6ed1d88487fdfe4534578eefc31dadd06768dde94d816d08c99a26a2c7d80",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.3
+  },
+  "consequence-projection-mech-test.js": {
+   "result": "pass",
+   "hash": "124567b7490c13375ccd73f5a93178ce7d3937c433c8ee7b8a330d575ec3caba",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 2.2
+  },
+  "consequence-projection-wave-test.js": {
+   "result": "pass",
+   "hash": "151090016c386c7eec8e7bf93eb1fcd7cbb6bfbb437d7638589228c2f8b9e6e5",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.7
+  },
+  "consequence-test.js": {
+   "result": "pass",
+   "hash": "66edd0e28369350c84b183e7d74fb407622882181a14c6b364293099620216f0",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.3
+  },
+  "consequence-wave-identity-test.js": {
+   "result": "pass",
+   "hash": "eb4aae9eea884e90cd26148d6a42bdf4a87caab2b8fd32dd29f3ff9aa714cf09",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1
+  },
+  "consequence-wave-test.js": {
+   "result": "pass",
+   "hash": "9532ef7265aa8b636fdaf204f69f69844b344300883936ad326526f1cc8beef2",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.7
+  },
+  "contrast-test.js": {
+   "result": "pass",
+   "hash": "6d3da4bf46891cbace5b292dc73718676d676eccc6b624e0a957e54cefdada17",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 5 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "control-response-test.js": {
+   "result": "pass",
+   "hash": "1015375b91cee67f01cf7d9d20da67a4dedd7a791836e8812d17b9ae74f3e535",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 7 項，失敗 0 項",
+   "seconds": 12
+  },
+  "counting-statistics-test.js": {
+   "result": "pass",
+   "hash": "e1093e9097a425a367e4befe65253bc73d1c0e9a7125a2266d1a51804c7a87a8",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 6.1
+  },
+  "coupled-travel-test.js": {
+   "result": "pass",
+   "hash": "ed340be88afc7f18685a9b7bfcc2dddfe993756fda7eb93153890150c8aa3611",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "design-audit.js": {
+   "result": "pass",
+   "hash": "f38e64518261d2764c7290671ad32aa0b0834ae7f55f2ddeab6729b01872ac2c",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 10.8
+  },
+  "drag-test.js": {
+   "result": "pass",
+   "hash": "85911305001a61e0ac8c01c9b8695ec49f27b993d41747b8319123a0e99ef50e",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 5 項，失敗 0 項",
+   "seconds": 4.9
+  },
+  "duo-evidence-test.js": {
+   "result": "pass",
+   "hash": "ac30d367f09270351257e3256e819e303d97f6ead129e276e4e55a9734414a76",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 18 項，失敗 0 項",
+   "seconds": 0
+  },
+  "duo-lab-test.js": {
+   "result": "pass",
+   "hash": "aad1e316ff217169fca2e7e10ec1756ca6e1a69ccdbb491956a43f78b5942555",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 19 項，失敗 0 項",
+   "seconds": 6.5
+  },
+  "duo-progress-test.js": {
+   "result": "pass",
+   "hash": "fa6828b85f584230d26a61d4af6895bdda1e87e65d0457909695bea2b10658ab",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 33 項，失敗 0 項",
+   "seconds": 0
+  },
+  "em-appearance-test.js": {
+   "result": "pass",
+   "hash": "fe431587fce81765c1347511b3b61a4e7a771d40b79ba1d8fedfbc4294418344",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "em-branch-lattice-test.js": {
+   "result": "pass",
+   "hash": "e83e7d9071846fffe29ee472bf5dfdf475f974f60f6a48c499429f0a277e83c4",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "em-circuit-evidence-test.js": {
+   "result": "pass",
+   "hash": "5d822f6bde67208377427b86a9b8e5199fc57b985728a249f8597a54c1851d8b",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 6.3
+  },
+  "em-clamp-test.js": {
+   "result": "pass",
+   "hash": "4ff17a942b6cbdbe57846355105995a46546b0d44592fce1b3f6b31756ecb9f0",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "em-compass-test.js": {
+   "result": "pass",
+   "hash": "4ca21c53299f7abbfc105e4f45038c13ecc995f4e3ccb6cef5cf123f7930d51e",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "em-decisions-test.js": {
+   "result": "pass",
+   "hash": "7b352e94cc6958833c284fe024839cb07cd1c5a15ae3c2a8aaaf92cdedf7a041",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 2.2
+  },
+  "em-discovery-test.js": {
+   "result": "pass",
+   "hash": "56fab8e76dd3ea39d369f180cc0c92d749ccc47c87b6f69ff6881af2ca43c229",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "em-edge-test.js": {
+   "result": "pass",
+   "hash": "83d8d47bb0fdc83022d0d2c828c841b48b513b18e9852c98ba503c0c07a94cae",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "em-evidence-test.js": {
+   "result": "pass",
+   "hash": "bb10e09d3fb2ecf6cdf2728d2dc2e30327af017357e3de371c723c0ba3ed1afb",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "em-exchanges-test.js": {
+   "result": "pass",
+   "hash": "ae6c391585ddfde0a189bf4e52c21cceef76ebad5722834976295523bca9e15b",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.9
+  },
+  "em-flight-test.js": {
+   "result": "pass",
+   "hash": "9718de163f5e85744f81ffb4404105fc9e5290469f807421de6f13e48212e720",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "em-geometry-evidence-test.js": {
+   "result": "pass",
+   "hash": "ec474507d670ec0214d098f1b7f0940d15ba54444a7bbebffd22c06ced69ec2b",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.6
+  },
+  "em-geometry-test.js": {
+   "result": "pass",
+   "hash": "086011bf95a832fc5f66e104f185d28df56a0bbd8f2d5a421bbbd7232eda4ea9",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "em-hall-test.js": {
+   "result": "pass",
+   "hash": "044d69bfa220337d8052c4775be5d4c57cf82f06d3d3492cb224dddcb9d93a14",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "em-inquiry-test.js": {
+   "result": "pass",
+   "hash": "bab9ed677a8943abd6422f22974297080f66a10b7fa7028026eb7c142a3b75e8",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1
+  },
+  "em-measure-test.js": {
+   "result": "pass",
+   "hash": "e2ebeaa1fff9ebfc99bac2a16be69e8330dcccbb6f4463f2e995c1729d220e6a",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.1
+  },
+  "em-neon-shunt-test.js": {
+   "result": "pass",
+   "hash": "eac5ffe669c42cd8be4edfdd8103eef19c72479684c1058737f937a7d4bf36cd",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "em-observation-test.js": {
+   "result": "pass",
+   "hash": "24774446c7f6fc7b38b0139f8397eb1a55b1289a6c904ede86cb3f1a2a782bbf",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "em-orientation-test.js": {
+   "result": "pass",
+   "hash": "94df739e02d39ac9010bb4e638dceb2ada7b4f843cd01b759826725daca08a1c",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 6.1
+  },
+  "em-panel-test.js": {
+   "result": "pass",
+   "hash": "8d729463bf8b90aac14ad790936409d05d95518fa8f2d70f658998d8f77683bb",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "em-projection-test.js": {
+   "result": "pass",
+   "hash": "797fc4cd611bc7b74cd883a90b71fbf729bc91516f82b8478302d0164c42a662",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.8
+  },
+  "em-reasoning-test.js": {
+   "result": "pass",
+   "hash": "b953e5bdf881fd631950a2211149bed358d48e504a7a3da520f261a3bc26e742",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1
+  },
+  "em-reference-wave-test.js": {
+   "result": "pass",
+   "hash": "dd8d2edab5dfe50bba97b3b6696a64f5a539a6da3eecb7b5fb76de5c52912070",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.6
+  },
+  "em-spectrum-label-test.js": {
+   "result": "pass",
+   "hash": "7496371f287b46a592b0108b4c13cfa0a229a6f0a19e8fb71c3f3ef538784d91",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "em-test.js": {
+   "result": "pass",
+   "hash": "e531104537107543aa064e45d9eb473b90f9495f3e6acb937c99d6f990854f35",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 35 項，失敗 0 項",
+   "seconds": 0.3
+  },
+  "em-thermal-memory-test.js": {
+   "result": "pass",
+   "hash": "e8a665c8eb3e5232805e2f4e8b0cbe052c90182daadb1a4cd91bdc1291386cf0",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "em-transfer-test.js": {
+   "result": "pass",
+   "hash": "0452eaf7b2a248da1d50f62bf2e0965436bba2fe4a207370ef8bc3f79ebb48d6",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0
+  },
+  "em-witness-test.js": {
+   "result": "pass",
+   "hash": "a42bb9c6383572b68ecd0184b956b224ac9b21cf797691479779e7355ad74636",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "em-zero-field-test.js": {
+   "result": "pass",
+   "hash": "c405e290edcd741a8ca8f63ab768b03638e4490c8281133ee5f4312c17d8d538",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "exam-test.js": {
+   "result": "pass",
+   "hash": "def492f0dd8c8e760cd1cd25f38ebd3650b83e22071291bcf980c8b565a3d5d1",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 9 項，失敗 0 項",
+   "seconds": 3.3
+  },
+  "explore-test.js": {
+   "result": "pass",
+   "hash": "18a434771ed3e17a05db4209670abd34daefdba677ac7cbd1ecd53ae37e44784",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 471 項，失敗 0 項",
+   "seconds": 0.9
+  },
+  "fiber-boundary-test.js": {
+   "result": "pass",
+   "hash": "4380b2037dd692379e1b96658321e7d04275ebeb548c8996efaafcb9b7e3baea",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.5
+  },
+  "field-archive-test.js": {
+   "result": "pass",
+   "hash": "8b950ce1b45fdd40b8f477a0fbb7202a210a1f95777423030fdff82cb1e9087e",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ ja/ 84 read-only histories and 594 retained keys",
+   "seconds": 0
+  },
+  "field-test.js": {
+   "result": "pass",
+   "hash": "a30756bffe5d369d770a63177603835a596300bf567fce80602e51e1123bf56d",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ ja/ 678 cases, 1596 settings axes, 148543 combinations, 4746 frames, 226 models, 18306 rounded gestures",
+   "seconds": 3.5
+  },
+  "focus-hardware-test.js": {
+   "result": "pass",
+   "hash": "ccdfe85e43de705f50437e9869e91a2c8b3d90fb61c179b65b54968cf29e78bb",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ pendulum, phototubes, film, projectile and 828 lens settings",
+   "seconds": 0.2
+  },
+  "force-window-test.js": {
+   "result": "pass",
+   "hash": "369634fc185b933978236c90449b163796b7e4df5192fe286aec12f69d8e05e8",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "formula-text-test.js": {
+   "result": "pass",
+   "hash": "de6321f74a33e7186a3d522fdb52cc2373fd3ff14cd8004af9867182c6134d4a",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 33 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "frame-language-test.js": {
+   "result": "pass",
+   "hash": "3d922744bf8e6ad4f6950fe32659bf453000bc39c8ad2c40944f5d2df7165842",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ 檢查 720 組中日文分鏡的比較量與排序",
+   "seconds": 10.2
+  },
+  "freefall-contact-test.js": {
+   "result": "pass",
+   "hash": "0f995a6edc0c7eda00b86bc839a10ae23a800d2cdc98bb067d1a7f3566e81d6b",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ Dual towers: 40 exposures, two valid trigger choices, 40 resets, six stored positions and the demonstration",
+   "seconds": 0.1
+  },
+  "freight-sampling-test.js": {
+   "result": "pass",
+   "hash": "e133af10d35e119556d6011abd5a17ba99d2787ad6ea5d1830813a1a60d6590f",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "friction-ratchet-test.js": {
+   "result": "pass",
+   "hash": "434f4e8a3a7701a218c1334a7d9cf39a0c0e74af64204d1db13c7bc5ebff499f",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.5
+  },
+  "goal-scale-test.js": {
+   "result": "pass",
+   "hash": "8098459ce86214d854cb642a295b7bcbc4e58e3cb743b20bea69bb0fbfc1fc8b",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 56 項，失敗 0 項",
+   "seconds": 0.2
+  },
+  "graph-ink-test.js": {
+   "result": "pass",
+   "hash": "1950491686f74924c8b7c7c7ad30ba64a3c17af877b5008a634770ce16785b19",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 6 項，失敗 0 項",
+   "seconds": 8.6
+  },
+  "heat-balance-test.js": {
+   "result": "pass",
+   "hash": "adfb9e3f2c01207aa323bebd8939ee27e62b91f39f30f880370cc6f92b2c7d0a",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "homework-test.js": {
+   "result": "pass",
+   "hash": "0d7b18a52a4aa8e2a0af917a17ebea4b93354bc3a1ca136bcb3732e0ea1e5527",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 20 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "impulse-profile-test.js": {
+   "result": "pass",
+   "hash": "c9624bdefef1a1013302b0d567ef8523eb061650ade91ae7880357cc35246b32",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 6.1
+  },
+  "ink-test.js": {
+   "result": "pass",
+   "hash": "c10742d7e053991e3bd3c441acd27a9cec24257fea418d80f90271c7e1257b96",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 19 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "ink-wave-test.js": {
+   "result": "pass",
+   "hash": "de589144f6edc2c16bfcadbcebabec1b1e0a9ffc6f41a0a28125a18e157759b6",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 6.3
+  },
+  "inquiry-coverage-test.js": {
+   "result": "pass",
+   "hash": "2c5b8f1eb01a0ad2f2c8e66473747af00b12add26dfa404dc99f1f2372ac4122",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 2.5
+  },
+  "inquiry-em-revisions-test.js": {
+   "result": "pass",
+   "hash": "fd346fb810fbedaa4e6888dc1a69c421a6152550e7c6469d694382086b7f7568",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 1.3
+  },
+  "inquiry-em-test.js": {
+   "result": "pass",
+   "hash": "8d5675e6747a64f70db1d381f73d20e77cd9c4b5b364ebf5ef3fd9988baebc76",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.8
+  },
+  "inquiry-ideas-test.js": {
+   "result": "pass",
+   "hash": "09956c8b20df632f36862516499231f52b8f85b0f491b7c699a6b70621ee0aa7",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "inquiry-mech-revisions-test.js": {
+   "result": "pass",
+   "hash": "c292b42b2585a62f5fdc78ecebfe9f5c42a00439b3e5a0a67b916e685dc9749e",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "inquiry-mech-test.js": {
+   "result": "pass",
+   "hash": "2f24c59cf3924d5b437c668f0069a95ab08dd46665731f7780350f9b9d96c264",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.5
+  },
+  "inquiry-wave-revised-test.js": {
+   "result": "pass",
+   "hash": "cbf808e21c53f8bc6d9036fb9fb06147f8c302d81978e8b73dd587d8c764e905",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "inquiry-wave-test.js": {
+   "result": "pass",
+   "hash": "56662d46180f0f400ede2e2a3d09c73a38596d71808928e78b9e0b72d2075115",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.7
+  },
+  "insight-test.js": {
+   "result": "pass",
+   "hash": "7b064a48024dcac0c2f453b1b6c7023ea952c53750400e8022ccbc3da79f0003",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 22 項，失敗 0 項",
+   "seconds": 0.3
+  },
+  "ja-test.js": {
+   "result": "pass",
+   "hash": "ae485d8d0c27f90b29a2d55e06625a049c109db6fd0ea887d023282baaa1b37f",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 12 項，失敗 0 項",
+   "seconds": 34.6
+  },
+  "kinematics-stage-test.js": {
+   "result": "pass",
+   "hash": "fb4dd3fab205c5ce2e030c722883d85c1e0d90c5f90639677869b66228667fe8",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ 57 kinematics stage settings, apexes, flashes and shoreline arrivals",
+   "seconds": 6.8
+  },
+  "lab-start-test.js": {
+   "result": "pass",
+   "hash": "fc4d78638fb034700e9700c29b9193c0274b1850598fd102eef6aaaf18a11e65",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 11 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "lab-test.js": {
+   "result": "pass",
+   "hash": "49ad2e0c330eec591dbe72abdc3eab67cf57548430569c0d8b5937914bee11e6",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 40 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "lab3d-parts-test.js": {
+   "result": "pass",
+   "hash": "c2614bca2a31fa3c5a760379f859d2651127c90e91cda84f120dc67b2f3b5cbc",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "lab3d-scale-test.js": {
+   "result": "pass",
+   "hash": "c93a3ab96f6a43fb42f0f012cb0f23afc393575735695ee8ce6c0a3aa3045168",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 6.3
+  },
+  "label-test.js": {
+   "result": "pass",
+   "hash": "3827c9e8ce6b96b249758dd06444111bea3f419ff8772fd6a671f8eda72981ed",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 25 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "launch-test.js": {
+   "result": "pass",
+   "hash": "218380cd0c16a2dbd0bc3d78dd30911cc84c75e2c300d4a1b1f773b262b8db71",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 6 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "layout-test.js": {
+   "result": "pass",
+   "hash": "8e6bc5fc8e0dbf84c9fc04bbcb22c8a2a023361205ee4ed193bd5220f28b100c",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 22 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "led-polarity-test.js": {
+   "result": "pass",
+   "hash": "f070f3261aeb2d54d56b74a4cd228922492fd362d3c5c371ec50c4a8152a6683",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "lesson-board-test.js": {
+   "result": "pass",
+   "hash": "974507c1566cc94747c2be1290ae0376c511d6ca752e11467c52f1ec6425b107",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "✓ 3253 live observations, 666 teacher nodes, 630 full meshes",
+   "seconds": 19.6
+  },
+  "lever-drawing-test.js": {
+   "result": "pass",
+   "hash": "0671489ba0ddfbe7e535e92a2f3c7bb271f7db74952cbcd2b5155dc202111f0f",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "lever-stop-test.js": {
+   "result": "pass",
+   "hash": "7ca853a7964db59f92d4fb701c51956140eaffcda900bbd8f9fac101b9e7a87a",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.7
+  },
+  "lifecycle-test.js": {
+   "result": "pass",
+   "hash": "6867e8b7a827ee30522f102c5f3e3d6a02e9c845d67beb134b46c5f35c90e6af",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 15 項，失敗 0 項",
+   "seconds": 9.4
+  },
+  "lift-drive-test.js": {
+   "result": "pass",
+   "hash": "e53922f1d64d31a7f70c73b02e5ef0cad520ab708b59a6812911f14ce8e3ddb9",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "locale-page-test.js": {
+   "result": "pass",
+   "hash": "40f252d1c3d2ce64f22a1524f88450c086b73927648c5f2c4afe081605bd4014",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 8 項，失敗 0 項",
+   "seconds": 0.5
+  },
+  "loop-test.js": {
+   "result": "pass",
+   "hash": "c9a825d305d7dec80672aaf2990f722f5035dc07cec76fe2484ce6404ca45090",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 32 項，失敗 0 項",
+   "seconds": 0.2
+  },
+  "meaning-audit.js": {
+   "result": "pass",
+   "hash": "b64955fe6256047b784d9efc69ff05490842e7c89e675fe33f42028724dffea0",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 2 項，失敗 0 項",
+   "seconds": 55.3
+  },
+  "mech-appearance-test.js": {
+   "result": "pass",
+   "hash": "72cf55d75849cbc1a3df59ae49ff19d97fe8f606fef19814d77d1d666420efce",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "mech-art-test.js": {
+   "result": "pass",
+   "hash": "8f571ec036dab1fcce3445b7001c4d0cb914ee7f2dbf4880d93c024a5719fd5c",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "通過 52 項，失敗 0 項",
+   "seconds": 0.7
+  },
+  "mech-decisions-test.js": {
+   "result": "pass",
+   "hash": "3fa7be9f403b9149a90264821618986b4ea45ee3c1371a11ee2e7d0d8f08c470",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 2.9
+  },
+  "mech-discovery-test.js": {
+   "result": "pass",
+   "hash": "59a3b3a6b5340908d35f77d9a417a94f7076ddabaf2b4d485ffa42c4bb1b9afa",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "mech-edge-test.js": {
+   "result": "pass",
+   "hash": "bba293e092572a8cf7c008b8afc7b24609c3b0768b13fbd1d1301af78e2af142",
+   "date": "2027-01-02",
+   "commit": "950225026",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "mech-exchanges-test.js": {
+   "result": "pass",
+   "hash": "ea9655aa9819b4d1725ae90101acdc587e357f85167eac9255d526fa28a3ff42",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 2.6
+  },
+  "mech-inquiry-test.js": {
+   "result": "pass",
+   "hash": "28398e971e242a9ff28ff5746d995530375e2ac7b301017448afde687af2cc58",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.8
+  },
+  "mech-measure-test.js": {
+   "result": "pass",
+   "hash": "7db378a841bf01c19a1c9e17f9cb9b3879343da4b83cbaae13571276bc81a27f",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.3
+  },
+  "mech-probe-test.js": {
+   "result": "pass",
+   "hash": "0a358d4d229f10fe7195d119c29a1f8153de490b415070c51c97d182f620cf3b",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.6
+  },
+  "mech-projection-test.js": {
+   "result": "pass",
+   "hash": "dac56f0bec6624fbd1a37cf72af149da1b81791e2004e97ccaa042f6d066f51e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.5
+  },
+  "mech-view-test.js": {
+   "result": "pass",
+   "hash": "0921ce38b7e1133d5d07b2a957dcd29f285c4257d8a2520e6fc013a393b268e2",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "mech-witness-test.js": {
+   "result": "pass",
+   "hash": "123c5b752403ac2724b17194f57e7a6fb3cb7042aa753ecb9a313ccd18455ec2",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.1
+  },
+  "mechanics-explore-test.js": {
+   "result": "pass",
+   "hash": "0129175e1111417a02ffa208ca41706e0824514fe0ef98d0e7eea1a738234903",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 6.4
+  },
+  "meter-angle-check.js": {
+   "result": "pass",
+   "hash": "719b79a1d288a282468f5b48e9d375dd6beafb233098f92da694ea97da51359e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 10.4
+  },
+  "meter-mesh-test.js": {
+   "result": "pass",
+   "hash": "2cc8da17c43636106c020f99b1bc13ac3fe7fb31332d3de747aae4d290ef8bfc",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.8
+  },
+  "metrology-test.js": {
+   "result": "pass",
+   "hash": "76f84998fb4c43f6aec77efb13dc2acf12f6d97074b1470d79ea952ec6f6953f",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 27 項，失敗 0 項",
+   "seconds": 0.2
+  },
+  "minify-test.js": {
+   "result": "pass",
+   "hash": "ea3bdb85135e389e34a08f03fbd11f3884553f236f829c524031736741d5e171",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 41 項，失敗 0 項",
+   "seconds": 2.2
+  },
+  "mission-access-test.js": {
+   "result": "pass",
+   "hash": "85878ea9eafc1a89988da8dcfac7d9cb66ff7d7b99febc6f6601e4c6fa217178",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "mission-test.js": {
+   "result": "pass",
+   "hash": "e2961dfac1b6705fbb6b42696ffb189b219386ec410a381c7f7f7ffa3fd0bee3",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.2
+  },
+  "mode-test.js": {
+   "result": "pass",
+   "hash": "705f45c764544be4459a5b8cb030b0733a59bedc4da4c9808a31d10919662414",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 3 項，失敗 0 項",
+   "seconds": 9.5
+  },
+  "moments-physics-test.js": {
+   "result": "pass",
+   "hash": "f665181bf13fd62f39b8f0a8801e4bfad136af7ad16ee2f35d112062d088b4e0",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 117 項，失敗 0 項",
+   "seconds": 0.3
+  },
+  "notebook-test.js": {
+   "result": "pass",
+   "hash": "40af0a81bfadda9f231a3ae4de48acd5b31a827b97639bc4a5b57874b9957e1b",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.9
+  },
+  "offline-file-test.js": {
+   "result": "pass",
+   "hash": "718c45b3e4c026d1aeef3c98a9b8be9433e7b2e6f7fc8865c290f518e07dc64a",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "✓ file routes, encoded lesson links, share URLs and both embedded challenge maps",
+   "seconds": 0
+  },
+  "offline-replay-test.js": {
+   "result": "pass",
+   "hash": "b45b23a3e6d41f0069e53c8236a802cce8989999a55970b285ac06782302f0f0",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "✓ zh/ja worker and file replay preserve proof, partial progress, retirement and rejection",
+   "seconds": 0.1
+  },
+  "offline-test.js": {
+   "result": "pass",
+   "hash": "5237858f5fcdb58811837adb6d261d1ca8615b9a5ff6117136b90c4389812cba",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 66 項，失敗 0 項",
+   "seconds": 0.2
+  },
+  "optics-stage-test.js": {
+   "result": "pass",
+   "hash": "caa3d78d0069c0381ab3fabf79ab59b68b45f585deef8dba30399fe761f56ab2",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "✓ 28 slit and resonance settings, screen scale, flight times and waterline",
+   "seconds": 6.2
+  },
+  "optics-test.js": {
+   "result": "pass",
+   "hash": "97d1feaee25b3440d1fd2639318ad9a392133cd4771b8b11360d4f56ce8686bd",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "✓ 17 組教案 A/B 與自學物理判斷",
+   "seconds": 6.5
+  },
+  "pair-em-test.js": {
+   "result": "pass",
+   "hash": "3c426ae28bc10164f4b1e50756c18aa790f096cc3406e4a288578c7fb09542e6",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 6.2
+  },
+  "pair-mech-test.js": {
+   "result": "pass",
+   "hash": "19872d7c9d24375c7b45a591e388d195385bc3f5527f51b047f24a632417a890",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 6.2
+  },
+  "pair-wave-test.js": {
+   "result": "pass",
+   "hash": "92650b11da72fc3e6d38e6065f01da83a74420ba2f24ddbcd44baf1da6782707",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "parts-test.js": {
+   "result": "pass",
+   "hash": "54d592ce267f9c618bdac80c01fe52b8a55ba9427560ad42ac11925998e76f65",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "path-test.js": {
+   "result": "pass",
+   "hash": "e34608bdd2e8e692fc5dddd46810d96fb1890ff33bc63deb6a621e791c112f61",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 68 項，失敗 0 項",
+   "seconds": 0.7
+  },
+  "pendulum-heads-test.js": {
+   "result": "pass",
+   "hash": "6006c532c91d33360abcabea597e89ea38b52df83b93c0caaf08b6c201013352",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "perf-test.js": {
+   "result": "pass",
+   "hash": "bb8aec378430f531375de81627719bfc8667b92d6c6da1dc3e13fff75938fbc0",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 23 項，失敗 0 項",
+   "seconds": 7.8
+  },
+  "photoelectric-test.js": {
+   "result": "pass",
+   "hash": "280df4c03b1caf9464cb2b297aac74d434510a900563db355d7117b536ff231c",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "✓ 96 metal, frequency and flux combinations agree across the tube and I–V graph",
+   "seconds": 6.1
+  },
+  "physics-test.js": {
+   "result": "pass",
+   "hash": "25b6a23aeba15774e30b949d769347097ba18aebd51c68298fc324825bf6fd60",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 50 項，失敗 0 項",
+   "seconds": 8.2
+  },
+  "practice-em-test.js": {
+   "result": "pass",
+   "hash": "610b71018bcefcc9bca61a8fbc1770f05102a5dc55fc754729d8db5f04c5462f",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 8.3
+  },
+  "practice-test.js": {
+   "result": "pass",
+   "hash": "46839871f126f0b11d2df7f959463ade1b9e7c326188150d2c2f030b3bfe5fe0",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 43 項，失敗 0 項",
+   "seconds": 13.3
+  },
+  "prediction-test.js": {
+   "result": "pass",
+   "hash": "c788de056dd5f45a23cdd04d21f53da8e0a63867ed2118a008c4a7ce501b4e3d",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.8
+  },
+  "probe-pollution-test.js": {
+   "result": "pass",
+   "hash": "31ff97f596e5c23457a670b18c41bf2bfbf57b2314a34c3436f78eb8d0fda274",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 1 項，失敗 0 項",
+   "seconds": 5.9
+  },
+  "record-test.js": {
+   "result": "pass",
+   "hash": "914831df86be37796055cd282ca0366eb0f414d45c09d594ab6fb893a70c8709",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 41 項，失敗 0 項",
+   "seconds": 0.5
+  },
+  "relation-test.js": {
+   "result": "pass",
+   "hash": "c0f408617f65b17d5859af4ddbedf6aa106ab1887747a562a01d3e33530e2d8e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 10 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "render-test.js": {
+   "result": "pass",
+   "hash": "46f50ef6a235d19d698ad8a444d76339dba627b63d01a6eef271c2d3c0e89348",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 2 項，失敗 0 項",
+   "seconds": 14.4
+  },
+  "rotation-roller-test.js": {
+   "result": "pass",
+   "hash": "f5d3529b55e666008854168f9b686062fb7312b7fd1eda0d7ec39fe53f1bc174",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.4
+  },
+  "safe-test.js": {
+   "result": "pass",
+   "hash": "1c1bf4b0a33a29d6244b0b4be998ee1fdfe9793659c7a3a225b2a12baaf3127c",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 56 項，失敗 0 項",
+   "seconds": 0
+  },
+  "scene-number-test.js": {
+   "result": "pass",
+   "hash": "7ab0fa1ae6d7e49fafc35217330712330ffad69d8b9f8dc0d9e4948d9104f185",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 7 項，失敗 0 項",
+   "seconds": 35.1
+  },
+  "scene3d-test.js": {
+   "result": "pass",
+   "hash": "e6ddc8d83bf7eca6edc898e0719efde94d7af09cbf7ac219fadeb173e562b474",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 14 項，失敗 0 項",
+   "seconds": 4.1
+  },
+  "scope-test.js": {
+   "result": "pass",
+   "hash": "88d20c56c429746046fb9a9adf7d6a2a8e316cbd16a9d4415d4c7d79ad4e3594",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 10 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "search-test.js": {
+   "result": "pass",
+   "hash": "2a78eb118ac1f6d961a7f48610fa854d58fe96df1ad5fbabdc033902ac83a8bb",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 7 項，失敗 0 項",
+   "seconds": 0.2
+  },
+  "seismic-marker-test.js": {
+   "result": "pass",
+   "hash": "69ac13a9aa852756235dab7317859310b5ccf9011a675787a8b976d21d850642",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "share-test.js": {
+   "result": "pass",
+   "hash": "6d768370008bb3578e4a9e37b451c7950123b74253b174ce0a1cc6e6e2eee1f0",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 21 項，失敗 0 項",
+   "seconds": 11.5
+  },
+  "sheet-data-test.js": {
+   "result": "pass",
+   "hash": "9e70e25a6f16b3e3a7364b755eaad81e42d46ba945eface3a58fbc368b74231e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 20 項，失敗 0 項",
+   "seconds": 0
+  },
+  "slide-em-test.js": {
+   "result": "pass",
+   "hash": "94d2ce68a1e2f406f18059fb39aab728aaeb59f52ceb3d90a880598bcb355c9e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 6.6
+  },
+  "slide-mech-test.js": {
+   "result": "pass",
+   "hash": "bdbd63d83d871bbd9ac723f41e94525c7a8e88c592139124e88f1d5221e39c48",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 6.4
+  },
+  "slide-wave-test.js": {
+   "result": "pass",
+   "hash": "c85cb60360b0cb63b056ff0b649322efbe12f65b4b3ed0cce95766441f331d3e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.6
+  },
+  "spatial-test.js": {
+   "result": "pass",
+   "hash": "0a7d9dad4a30360e35e3a117b6ea94023ff7e24959cc49dbfc94017928c9c8dd",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 39.6
+  },
+  "still-test.js": {
+   "result": "pass",
+   "hash": "168b45df56c7fe2d0d149416a80caacb80195fedc7e737413bf34f045f12e73d",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 2 項，失敗 0 項",
+   "seconds": 60.8
+  },
+  "string-touch-test.js": {
+   "result": "pass",
+   "hash": "f63eb791b348ac80a12a88df1a054c08b39af3bfc2159067db4baecb3089e004",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 3.5
+  },
+  "studio-light-test.js": {
+   "result": "pass",
+   "hash": "0714f45c8a8ba06733840e41cd8674ebe774af01a88f116ca5337e7359908a82",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "studio-observation-test.js": {
+   "result": "pass",
+   "hash": "a7be4eb396ff4a79a32637008dbe4b6d388ed047f821bc7f0f4deae959ad4f04",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.3
+  },
+  "studio-test.js": {
+   "result": "pass",
+   "hash": "fa6845c55fb35be72fe7b1ad0de42139a5694c071fc2e5d4af144c06910ef547",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 15.1
+  },
+  "sw-test.js": {
+   "result": "pass",
+   "hash": "145ee3978a2c7eaf5a44e9786851af5f904b9fc5ada507baca80ab2aea261789",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 30 項，失敗 0 項",
+   "seconds": 0.1
+  },
+  "swing-return-test.js": {
+   "result": "pass",
+   "hash": "8dcfc1708781a02b0aeb63600fabea4f58439f2ff52e9cc03ceaa526554ad1e5",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "tape-registration-test.js": {
+   "result": "pass",
+   "hash": "e40d58d6ff404a6194c1c4734dc40f7a4aa8646882c0795c52f685acf8e8a5ec",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "teacher-guide-test.js": {
+   "result": "pass",
+   "hash": "5674d35f527a0c83ff806e8819a14af28a77809b97284fea172af857946e080b",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 583 項，失敗 0 項",
+   "seconds": 0.5
+  },
+  "teacher-moments-test.js": {
+   "result": "pass",
+   "hash": "25053ed12b701942d0fc1990a45bdb83cb0714516f5dd22fdccc60e494963f4e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 239 項，失敗 0 項",
+   "seconds": 5.6
+  },
+  "teacher-presets-test.js": {
+   "result": "pass",
+   "hash": "526d5e1cbb2f96454cb8611ec623d25ff356de5cb5889b891e80016bcf73e676",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 52 項，失敗 0 項",
+   "seconds": 2.4
+  },
+  "teacher-river-test.js": {
+   "result": "pass",
+   "hash": "65e15d489cce1a3251f819c19cecfc5a7bf486f0cbb9ab649ae8fa6a330822ee",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 6.1
+  },
+  "teaching-notes-test.js": {
+   "result": "pass",
+   "hash": "353ff4c6e5c77d3cd4277a0ec830606f50646b864d4e8e743a880490725e1ea1",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 54 項，失敗 0 項",
+   "seconds": 5.8
+  },
+  "theme-audit.js": {
+   "result": "pass",
+   "hash": "521c9942a32402a87d032391286a9b78353ff140831924057388b5b881cedd76",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 8 項，失敗 0 項",
+   "seconds": 11.7
+  },
+  "threshold-library-test.js": {
+   "result": "pass",
+   "hash": "5032e6755578e4d5b4bd99063a36930cf5bfb49f57a4f563eeb71b5a163a869a",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.1
+  },
+  "threshold-model-test.js": {
+   "result": "pass",
+   "hash": "ab82e62aa7d4cd0dfebc5bc7f3e44912d5b223cc63c842eb3835029b4b05583b",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1
+  },
+  "threshold-sketch-test.js": {
+   "result": "pass",
+   "hash": "727a69a32acba9abbd94db8114b199816499a36f1a17522abc0de506bb84699d",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "thrust-shutters-test.js": {
+   "result": "pass",
+   "hash": "72b1adf6b15ece77e7ced205d89e1234fc8074e17809c00ee88e7d95ff84c390",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.1
+  },
+  "tour-test.js": {
+   "result": "pass",
+   "hash": "690434e4a4e6af97927d78d01966bc065345cc1b5ef732487c69f87a753ad307",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 21 項，失敗 0 項",
+   "seconds": 30.9
+  },
+  "transport-test.js": {
+   "result": "pass",
+   "hash": "4882fef264069eb97250c0fa69ce2f5c4cf788ebe47fd52bb6e6f2fc493d2918",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 25 項，失敗 0 項",
+   "seconds": 11.7
+  },
+  "truth-test.js": {
+   "result": "pass",
+   "hash": "473e3f346a8ddfda071f6a063a30305cd498db6aecfa868167348e6698ba8156",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 3 項，失敗 0 項",
+   "seconds": 8.6
+  },
+  "tube-pressure-test.js": {
+   "result": "pass",
+   "hash": "2493d80fbe0046b51ec1f19c9983f70a7d1cba5554c7672599c6f1d5554a4c9b",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.3
+  },
+  "wave-appearance-test.js": {
+   "result": "pass",
+   "hash": "0d24427c4def1dfafb38c1438acf52513328ca690e2d1331b7cb39998e9ebbfc",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.9
+  },
+  "wave-art-test.js": {
+   "result": "pass",
+   "hash": "6f5f678bd79b668a125dc10c6faf50a2b39499da4e2da06fbd4eb19fab80e3d4",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 44 項，失敗 0 項",
+   "seconds": 2.1
+  },
+  "wave-decisions-test.js": {
+   "result": "pass",
+   "hash": "5e68134beb53ab7edda2781f4847407f5d1c46fcb2c4073a06ff3080d94dce43",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 2.2
+  },
+  "wave-discovery-test.js": {
+   "result": "pass",
+   "hash": "56a74bb1a594a5258d28e475a603698a3004ff6167a9aff96dda81e05b0485f1",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.6
+  },
+  "wave-edge-test.js": {
+   "result": "pass",
+   "hash": "ab90358c953abae75e02663b89952b808b9e647c8bc41a160456549c0bb193e9",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.8
+  },
+  "wave-evidence-test.js": {
+   "result": "pass",
+   "hash": "d81c35392ac778196f97381c9f4b2f5384160e4a227c1c00153bf94cad0b221d",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "wave-exchanges-test.js": {
+   "result": "pass",
+   "hash": "30cc49b55c98b2b3ad834380e86486ece80f03f669419797997fdd75052e576e",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 4.5
+  },
+  "wave-geometry-test.js": {
+   "result": "pass",
+   "hash": "83ba2b846696c8c747b8bc25f6c012e20052c3dd962f53ad51528596da7e7846",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 0.2
+  },
+  "wave-inquiry-test.js": {
+   "result": "pass",
+   "hash": "1fa2b0f573143aef6b8faa32499e43d6ddd9cfa7dc0dc3436ffe3d7047b35d11",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 3.7
+  },
+  "wave-measure-test.js": {
+   "result": "pass",
+   "hash": "110c319e17e5b70192800f363d0c6f44c8f3b97be5899bd040de7d71920ef743",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 3.1
+  },
+  "wave-optics-test.js": {
+   "result": "pass",
+   "hash": "12fa62d50f579ae2be53d2172cb0dc9280e726adba04d0a4ff814f7300b7b1d4",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 2.2
+  },
+  "wave-projection-test.js": {
+   "result": "pass",
+   "hash": "049fbae881c359958aabe132c07e495d734bb2c81417a895a256ec898b73264a",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "",
+   "seconds": 1.8
+  },
+  "wording-test.js": {
+   "result": "pass",
+   "hash": "ae1d649f0528bc158fdbe15ca419b4987b1ba8a53989e93aebc8cfc10aa170e7",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 7 項，失敗 0 項",
+   "seconds": 1.1
+  },
+  "worksheet-test.js": {
+   "result": "pass",
+   "hash": "033e0f3a632fb184282011f2ca1dddcad5f5b8b053bbc8478195bc94d74415d5",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 4 項，失敗 0 項",
+   "seconds": 9.5
+  },
+  "workshop-exchanges-test.js": {
+   "result": "pass",
+   "hash": "010b1592f654a40ac8c3b484562200341a3d5814ec3883dd3a91f266f96453ed",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "✓ 5 physical investigations, 17600 checked commands, 18715 model and geometry checks",
+   "seconds": 0.7
+  },
+  "zh-hant-test.js": {
+   "result": "pass",
+   "hash": "60ab07588ccb7c5d1e7569d0e3a34c53da75805fac0773edbaa6f935b37d4ffb",
+   "date": "2027-01-02",
+   "commit": "679bd6992",
+   "summary": "通過 1 項，失敗 0 項",
+   "seconds": 0.6
+  }
+ }
+}

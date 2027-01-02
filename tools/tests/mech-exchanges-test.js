@@ -124,7 +124,7 @@ for(const v of [
   }
 }
 {
-  const id="ticker-tape",a=last(id);
+  const id="ticker-tape",a=replay(id,[["creaseA",96,149],["creaseB",216,149],["@next"]]);
   for(let i=0;i<=28;i++){
     const d=i/10,v=next(a,["spacing",Math.round(88+9.6*i),212]);
     const x=Array.from({length:6},(_,j)=>Number((j+j*(j-1)*d/2).toFixed(2)));
@@ -134,7 +134,7 @@ for(const v of [
       assert.equal(answer.won,i===20&&target===36);
     }
   }
-  const reverse=start(id,["creaseB",216,149],["guess",86,216],["creaseA",96,149],["@next"],["advance",406,20],["spacing",280,212]);
+  const reverse=replay(id,[["creaseB",216,149],["guess",86,216],["creaseA",96,149],["@next"],["advance",406,20],["spacing",280,212]]);
   assert(reverse.won);
   assert(!next(a,["spacing",88,212],["advance",406,20]).won);
 }
@@ -150,9 +150,11 @@ for(const v of [
     if(test.won)wins.push([f,j]);
   }
   assert.deepEqual(wins,[[18,4]]);
-  const second=start(id,["west"],["east"],["@next"],["timer",192,192],["hoist",240,104],["@next"]);
-  const pass=next(second,["cut",96,179],["divide",315,42],["run"]);
-  assert(pass.won&&!next(pass,["cut",108,179]).won);
+  for(const first of [replay(id,[["west"],["east"]]),start(id,["portsL",367,49],["portsR",113,65])]){
+    const second=next(first,["@next"],["timer",192,192],["hoist",240,104],["@next"]);
+    const pass=next(second,["cut",96,179],["divide",315,42],["run"]);
+    assert(pass.won&&!next(pass,["cut",108,179]).won);
+  }
 }
 
 {
@@ -447,7 +449,7 @@ for(const v of [
   const id="power-lab",solutions=[];
   for(const light of [.5,1,1.5]){
     const stop=light+2;
-    const measured=start(id,["small",125+light*80,65],["large",125,125],["sample",125+40*stop,23]);
+    const measured=replay(id,[["small",125+light*80,65],["large",125,125],["sample",125+40*stop,23]]);
     assert(measured.met&&measured.reading.includes("4.9 kW"));
     assert(!next(measured,["sample",125+80*light,23]).met);
     const motor=next(measured,["@next"]);

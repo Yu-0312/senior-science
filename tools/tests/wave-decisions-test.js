@@ -329,7 +329,7 @@ lab("thin-film",({start,go,expect,view})=>{
 lab("fiber-optics",({final,go,expect,view})=>{
   const options=[];
   for(const [j,n] of [1.48,1.45,1.41,1.36].entries())for(let a=10;a<=30;a+=2){
-    const beam=["beam",28+(a-10)*9.5,209],shoe=x=>["sleeve",x,14+20*j];
+    const beam=["aim",round(110+33/Math.tan(Math.asin(Math.sin(rad(a))/1.5))),154],shoe=x=>["sleeve",x,14+20*j];
     const choose=go(final,beam),v=view(go(choose,shoe(244)));
     const guide=i=>Math.sin(rad(i))**2<1.5**2-n*n;
     assert.equal(v.reading.includes("訊號漏光"),!guide(a));
