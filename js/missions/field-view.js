@@ -121,6 +121,12 @@
     wrap.dataset.field=id;wrap.dataset.scenario=v+1;
     const head=el("div","heading",wrap);
     el("h1","",head,lab.title);
+    const infoBtn=button(head,"chip problem-info-toggle",document.documentElement.lang==="ja"?"\u8aac\u660e":"說明",()=>{
+      const open=wrap.classList.toggle("problem-info-open");
+      infoBtn.setAttribute("aria-expanded",String(open));
+    },"problem-info");
+    infoBtn.setAttribute("aria-expanded","false");
+    infoBtn.setAttribute("aria-controls","field-question field-action");
     modes(head,"#"+id,teacher?"teach-field":"transfer");
     const links=head.querySelector(".modes");
     links.id="field-modes";
