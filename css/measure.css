@@ -44,6 +44,13 @@
 }
 .meter-space .marks .instrument-mark[data-tool=read]::before{color:#ffcc7c;opacity:1}
 .meter-space .marks .instrument-mark[data-tool=read]:enabled:hover{background:#ffe7bb}
+.meter-space .marks .instrument-mark[data-tool=variant]:enabled{
+  background:#0c243ef2;color:#d6f1ff;border-color:#6ec8ff;text-align:left
+}
+.meter-space .marks .instrument-mark[data-tool=variant]:enabled:hover{background:#123357f5;border-color:#99dcff}
+.meter-space .marks .instrument-mark[data-tool=variant].adjustable::after{
+  outline-color:#0b2844;box-shadow:0 0 0 4px #6ec8ff38
+}
 .meter-space .marks .instrument-mark:focus-visible{outline:3px solid #fff;outline-offset:1px}
 .meter-space .marks .instrument-mark:enabled{min-height:40px}
 .meter-footer{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;padding:7px 1px 0}

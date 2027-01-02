@@ -674,7 +674,7 @@
         const c=frame.controls.get(part.key),active=c?.apply&&!locked;
         const direct=!!(active&&part.kind&&grab);
         const fullText=custom?.marker?custom.marker(i,part,direct):part.label+(active&&c.kind!=="drag"?" ↗":"");
-        const compact=w<420&&(custom?.compact?.get(part.label)||(!custom?.marker||part.kind)&&compactNames.get(part.label));
+        const compact=w<420&&(part.shortLabel||custom?.compact?.get(part.label)||(!custom?.marker||part.kind)&&compactNames.get(part.label));
         const text=compact&&fullText.startsWith(part.label)?compact+fullText.slice(part.label.length):fullText;
         let node=markers.children[i];
         if(!node)node=button(markers,"instrument-mark",text,()=>{

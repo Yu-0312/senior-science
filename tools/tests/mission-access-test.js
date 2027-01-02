@@ -171,4 +171,19 @@ const drift=i=>L.read(ferry,0,L.key(ferry,2,i)).ys[1];
 assert(drift(3)>0);assert.equal(drift(4),0);assert(drift(5)<0);
 const motor=L.cases.get("dc-motor");
 assert.equal(L.read(motor,0,8).values[0],"0");assert(L.read(motor,0,7).ys[0]>0);
+
+// All 38 identification labs expose "v" in free exploration only, never in challenge mode.
+{
+  const blind=L.catalog.map(r=>L.cases.get(r[0])).filter(m=>m.kind==="B");
+  assert.equal(blind.length,38);
+  for(const m of blind){
+    const d=L.measure.device(m),s=L.fresh(m,0);
+    const hidden=d.frame(s,0,1,false);
+    assert(!hidden.controls.has("v")&&!("v" in hidden.state.base),m.id+" challenge v leak");
+    const freeFrame=d.frame(s,0,1,true);
+    assert.equal(freeFrame.controls.get("v")?.kind,"drag",m.id+" free v control");
+    assert.equal(freeFrame.state.base.v,0);
+    assert.equal(d.selectVariant(0,"v"),1);
+  }
+}
 console.log("PASS measurement controls, accessible verdicts, saved proof and physical zeroes");
