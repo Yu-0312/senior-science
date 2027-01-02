@@ -9,7 +9,7 @@ import SwiftUI
     func testEveryPhysicalStop() throws {
         let library=try LabCollection.bundled.get()
         let core=try Observatory(library)
-        var drags=0, clicks=0, recorders=0
+        var drags=0, taps=0, recorders=0
         let views:[(CGSize,RigOrbit)]=[
             (CGSize(width:536,height:215),RigOrbit()),
             (CGSize(width:808,height:407),RigOrbit(yaw:81,pitch:-11,zoom:1.12))
@@ -50,19 +50,25 @@ import SwiftUI
                                 XCTAssertEqual(hit.cursor,x+n*y,label)
                                 drags+=1
                             }
+                            // A tap on the handle steps to the next stop and wraps.
+                            let rows=lab.zs?.count ?? 1
+                            let next=key=="z" ? nx+n*((ny+1)%rows):(nx+1)%n+n*ny
+                            XCTAssertEqual(try core.tap(cursor,key),next,label)
+                            taps+=1
                         } else {
                             let value=try XCTUnwrap(Int(key.dropFirst()),label)
                             let expected=key.first=="z" ? nx+n*value:value+n*ny
                             XCTAssertEqual(try core.tap(cursor,key),expected,label)
-                            clicks+=1
+                            taps+=1
                         }
                     }
                 }
             }
         }
-        print("Apparatus report",drags,"stops",clicks,"setting buttons",recorders,"recorders")
+        print("Apparatus report",drags,"stops",taps,"taps",recorders,"recorders")
         XCTAssertGreaterThan(drags,2000)
-        XCTAssertGreaterThan(clicks,0)
+        // Every lab offers at least one setting, as a handle or as separate pegs.
+        XCTAssertGreaterThanOrEqual(taps,recorders)
         XCTAssertEqual(recorders,452)
     }
 }
