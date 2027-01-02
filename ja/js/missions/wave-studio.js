@@ -117,8 +117,8 @@ lab("spring","磁気ラッチの解放","おもりを替え、右の留め金を
   return [!!f&&e<=1&&Math.abs(v-1)<.001,m+" kg · "+x+" cm · "+n(e,3)+" J · "+(f?n(v,3)+" m/s":"v = ?"),e>1?"蓄積量が上限を超えた。軽い台車を試そう。":"質量を変えずに伸びを倍にするとどうなるかな。"];
 });
 
-lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ごとに撮影したフィルムだ。金色の読取ヘッドを右向きに中央を通るコマに合わせよう。左のダイヤルか紫のヘッドを動かし、ちょうど1周期後に再び右向きに中央を通るコマを選ぼう。","フィルムはおもりの左端、中央、右端の位置を記録する。中央を通る向きは前後のコマで分かる。半周期後は同じ位置でも向きが逆になる。",
- [0,-1,-1],[["reader",90,203],["gap",75,135]],([k,a,b,gap=1,mode=0,start=-1],u)=>{
+lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ごとに撮影したフィルムだ。金色の読取ヘッドを右向きに中央を通るコマに合わせよう。左のダイヤルか紫のヘッドを動かし、まず半周期だけ離して2枚の矢印を比べ、そのあとちょうど1周期後に再び右向きに中央を通るコマを選ぼう。","フィルムはおもりの左端、中央、右端の位置を記録する。中央を通る向きは前後のコマで分かる。半周期後は同じ位置でも向きが逆になる。",
+ [0,-1,-1],[["reader",90,203],["gap",123,87],["gap",75,135]],([k,a,b,gap=1,mode=0,start=-1,half=0],u)=>{
   const live=u.final&&mode>=0;
   if(u.final&&!live)u.archive?.("左のダイヤルは時計回りに1目盛りで¼ T。中央を右に通る瞬間を1周期差で2回記録しよう。","中央は1周期に2回通る。同じ方向の通過で位相も一致する。");
   const old=(x,y,z)=>u.final?[x,y,z,1,-1]:[x,y,z];
@@ -132,7 +132,9 @@ lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ご�
   };
   const stamp=k%2===0||k===a||k===b?null:()=>a<0?old(k,k,-1):b<0?old(k,a,k):old(k,b,k);
   const clear=()=>old(k,-1,-1);
-  u.legacy("step","¼ T 進む",()=>old(k+1,a,b),"btn");
+  // An archived step must not turn a live exposure that skipped the half-period comparison into a pass.
+  const unproven=live&&!half;
+  u.legacy("step","¼ T 進む",()=>old(k+1,unproven?-1:a,unproven?-1:b),"btn");
   // A learner may turn the wheel again after the second stamp.
   // Start the film at the saved ticket, leaving the old clock intact.
   const shown=live&&start<0?u.prior[0][2]:k;
@@ -142,7 +144,12 @@ lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ご�
   if(shown%2)A(p-38*Math.sin(tau*shown/4),126,p+38*Math.sin(tau*shown/4),126,mint);
   if(live){
     const origin=u.prior[0][2],x=i=>40+25*i,y=i=>204+13*Math.cos(tau*(origin+i)/4);
-    const clock=(s,d)=>[origin+(s<0?0:s+d),s<0?-1:origin+s,s<0?-1:origin+s+d,d,1,s];
+    // A half-period exposure that starts on a rightward crossing must show opposite arrows.
+    // Remember that the learner has compared it, so one lucky one-period setting cannot pass alone.
+    const clock=(s,d)=>{
+      const ta=origin+s,tb=ta+d,seen=half||(s>=0&&d===2&&ta%4===1&&tb%4===3?1:0);
+      return [origin+(s<0?0:s+d),s<0?-1:origin+s,s<0?-1:origin+s+d,d,1,s,seen];
+    };
     if(!mode){
       u.legacyTrace("wind","時計回りに回す",...notch(k),wind);
       u.legacy("stamp","ゲートで記録",stamp,"tap");
@@ -185,10 +192,10 @@ lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ご�
       W(428,78+i*66,t<0?"—":hit(t)?ticket(t):t%4?"R":"L",hit(t)?mint:ink,19);
     });
     u.drag("reader","フィルムで最初のコマを選ぶ",x(slot),182,(p,q)=>
-      p>=23&&p<=256&&q>=157?clock(tick((p-40)/25,0,8),gap):[k,a,b,gap,mode,start],start<0?null:"+"+n(start/4)+" T "+ticket(a));
+      p>=23&&p<=256&&q>=157?clock(tick((p-40)/25,0,8),gap):[k,a,b,gap,mode,start,half],start<0?null:"+"+n(start/4)+" T "+ticket(a));
     u.drag("gap","二重露光の間隔を調整",...pointer(gap),(p,q)=>{
       const d=Math.hypot(p-75,q-87);
-      if(d<28||d>76)return [k,a,b,gap,mode,start];
+      if(d<28||d>76)return [k,a,b,gap,mode,start,half];
       const pos=Math.round(Math.atan2(p-75,87-q)*8/tau);
       return clock(start,(pos+8)%8||8);
     },"Δt "+n(gap/4)+" T");
@@ -196,10 +203,10 @@ lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ご�
     // carriage never advances time or changes the first exposure.
     if(start>=0)u.drag("exposure","フィルム上の第2ヘッドを移動",x(slot+gap),226,(p,q)=>
       q>=163&&p>=x(slot+1)-12&&p<=x(slot+8)+12?clock(slot,tick((p-x(slot))/25,1,8)):
-      [k,a,b,gap,mode,start],"+"+n((slot+gap)/4)+" T "+ticket(b));
+      [k,a,b,gap,mode,start,half],"+"+n((slot+gap)/4)+" T "+ticket(b));
     const phase=hit(a)&&hit(b)?(right(a)===right(b)?" · 同位相":" · 逆位相"):"";
-    return [right(a)&&right(b)&&gap===4,ticket(a)+" / "+ticket(b)+" · Δt "+n(gap/4)+" T"+
-      (start<0?"":" · #"+slot+" → #"+(slot+gap))+phase,
+    return [right(a)&&right(b)&&gap===4&&!!half,ticket(a)+" / "+ticket(b)+" · Δt "+n(gap/4)+" T"+
+      (start<0?"":" · #"+slot+" → #"+(slot+gap))+phase+(half?" · 半周期を比較済み":""),
       start<0?"R は右端、L は左端、中央の線はゲートの位置。左から順に、下から上へ中央の線を横切る点を探そう。":
       !hit(a)||!hit(b)?"端では記録が出ない。両方のヘッドを中心線上の点に合わせよう。":
       !right(a)&&!right(b)?(gap===4?"2枚は同位相で、間隔も合っている。でもどちらも左向きだ。間隔を保ったまま金色のヘッドを動かし、始点を変えよう。":
@@ -207,7 +214,9 @@ lab("pendulum","振り子の二つの通過記録","前の記録から ¼ T ご�
       !right(a)?"まず金色のヘッドを見よう。次のコマでおもりは左端と右端のどちらにある？":
       !right(b)?(gap===2?"どちらも中央を通るが、線の傾きは逆だ。フィルムの先を見て、次に同じ向きで中央を通るのはどのコマかな？":
         "2枚の矢印は逆向きだ。2つのヘッドの間で、すでに一度、右向きに中央を通っていないかな？"):
-      gap>4?"2枚の間にもう1回、右向きに通過している。1周期を測れるよう、隣り合う2回を選ぼう。":"位置と向きが戻った。2つのヘッドの間に、逆向きに何回通過した？"];
+      gap>4?"2枚の間にもう1回、右向きに通過している。1周期を測れるよう、隣り合う2回を選ぼう。":
+      gap===4&&!half?"この間隔では矢印が同じだ。間隔ダイヤルを半周期に回し、右向きに通るコマから2枚の矢印を比べてから、1周期に戻そう。":
+      "位置と向きが戻った。2つのヘッドの間に、逆向きに何回通過した？"];
   }
   [a,b].forEach((v,i)=>{R(41+i*311,186,87,33,steel);W(84+i*311,202,v<0?"—":n(v/4)+" T",ink);if(v>=0)A(84+i*311,166,84+i*311+(v%4===1?25:-25),166,mint)});
   C(75,87,61,bg,steel,3);C(75,87,48,"none",dim,2);

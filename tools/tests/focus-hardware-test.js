@@ -39,8 +39,9 @@ function model(id,base,prior=[]){
     assert.equal(heads.length,2);
     for(const [i,n] of [a,b].entries())assert.equal(Math.sign(heads[i].b[0]-heads[i].a[0]),n%4===1?1:-1);
     assert.equal(f.won,a%4===1&&b-a===4);
-    const [fresh,device]=model(id,[b+4,a+4,b+4,b-a,1,a+1],[[3,1,3]]);
+    const [fresh,device]=model(id,[b+4,a+4,b+4,b-a,1,a+1,1],[[3,1,3]]);
     assert.equal(fresh.won,a%4===1&&b-a===4);
+    assert.equal(model(id,[b+4,a+4,b+4,b-a,1,a+1],[[3,1,3]])[0].won,false,"one period alone does not win");
     assert.deepEqual(keyList(device),["exposure","gap","reader"]);
     // The second probe is available only after placing the first.
     for(const [key,slot,y] of [["reader",a+1,202],["exposure",b+1,240]]){

@@ -26,7 +26,7 @@ const prefixes=[
   lab.stages[0].example,
   [["wind",123,87,75,135,27,87],["stamp"],["wind",75,39,123,87],["stamp"]]
 ];
-const counts={states:0,accepted:0,antiphase:0,long:0,archived:0};
+const counts={states:0,viaHalf:0,accepted:0,antiphase:0,long:0,archived:0};
 for(const head of prefixes){
   const stop=go(lab.initial,...head);
   assert(at(stop).met);
@@ -49,9 +49,16 @@ for(const head of prefixes){
         const reader=["reader",40+25*i,182],p=go(start,reader),expose=["exposure",40+25*(i+d),226],s=go(p,expose);
         assert.deepEqual(s,go(winding,reader));
         assert.deepEqual(s,go(p,dial(d)));
-        assert.deepEqual(s.base,[origin+i+d,origin+i,origin+i+d,d,1,i]);
         const a=origin+i,b=a+d,both=crossing(a)&&crossing(b),same=both&&right(a)===right(b);
-        const win=right(a)&&right(b)&&d===4;
+        // Comparing the half-period pair from a rightward crossing is remembered.
+        assert.deepEqual(s.base,[origin+i+d,origin+i,origin+i+d,d,1,i,d===2&&right(a)?1:0]);
+        // A one-period setting alone never wins. The half-period comparison comes first.
+        const win=false;
+        if(right(a)&&d===4){
+          const proved=go(start,reader,dial(2),dial(4));
+          assert(at(proved).won);assert.equal(proved.base[6],1);counts.viaHalf++;
+          assert(!at(go(start,reader,dial(3),dial(4))).won);
+        }
         segments=[];
         const v=at(s),highlight=segments;segments=null;
         assert.equal(v.won,win);
@@ -92,5 +99,5 @@ for(const suffix of ["","-0353","-1457","-1653"]){
   assert(B.build(id,last).parts.some(p=>p.key==="clear"));
   counts.archived++;
 }
-assert.deepEqual(counts,{states:288,accepted:10,antiphase:40,long:20,archived:4});
+assert.deepEqual(counts,{states:288,viaHalf:10,accepted:0,antiphase:40,long:20,archived:4});
 console.log("Pendulum film",counts);

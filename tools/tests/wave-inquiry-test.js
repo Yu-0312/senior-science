@@ -87,7 +87,12 @@ lab("pendulum",({start,final,go,won,view})=>{
       const [,a,b]=s.base;
       eq(a,origin+i);eq(b-a,d);
       const right=a%4===1,expected=right&&d===4;
-      assert.equal(won(s),expected);if(expected)good++;
+      // One lucky period setting is not enough: the half-period pair has to be compared first.
+      assert.equal(won(s),false,"period setting alone cannot pass");
+      const half=go(base,read,["gap",123,87]);
+      assert.equal(half.base[6],right?1:0,"half-period comparison is recorded only from a rightward crossing");
+      const viaHalf=go(base,read,["gap",123,87],turn);
+      assert.equal(won(viaHalf),expected);if(expected)good++;
       if(d===2&&a%2)assert(view(s).reading.includes(right?"→ / ←":"← / →"));
     }
     assert(good>=2);

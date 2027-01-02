@@ -412,7 +412,7 @@
     ["potential",[6]],
     ["friction-thermal",[7]],
     ["angular-momentum",[6]],
-    ["pendulum",[5,7,5,5,5,5,7]],
+    ["pendulum",[8,5,5,5,5,8]],
     ["shm-energy",[4]],
     ["damped-oscillation",[10]],
     ["resonance",[3,4]],

@@ -117,8 +117,8 @@ lab("spring","磁扣釋放器","換配重，移右側卡榫。用不超過 1 J �
   return [!!f&&e<=1&&Math.abs(v-1)<.001,m+" kg · "+x+" cm · "+n(e,3)+" J · "+(f?n(v,3)+" m/s":"v = ?"),e>1?"磁扣儲能超限，換輕車。":"質量不變時，把伸長加倍會怎樣？"];
 });
 
-lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相隔 ¼ T。把金色讀頭移到向右過中央的影格。轉左輪或移動紫色讀頭，讓下一張也向右過中央，且剛好隔一週期。","底片記下擺錘在左、中央還是右。通過中央時，從前後兩點能辨認方向。相隔半個週期會到同一處，但朝向相反。",
- [0,-1,-1],[["reader",90,203],["gap",75,135]],([k,a,b,gap=1,mode=0,start=-1],u)=>{
+lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相隔 ¼ T。把金色讀頭移到向右過中央的影格。轉左輪或移動紫色讀頭，先隔半個週期比較兩張票的箭頭，再讓下一張也向右過中央，且剛好隔一週期。","底片記下擺錘在左、中央還是右。通過中央時，從前後兩點能辨認方向。相隔半個週期會到同一處，但朝向相反。",
+ [0,-1,-1],[["reader",90,203],["gap",123,87],["gap",75,135]],([k,a,b,gap=1,mode=0,start=-1,half=0],u)=>{
   const live=u.final&&mode>=0;
   if(u.final&&!live)u.archive?.("順時針轉動左側節拍輪，每格經過 ¼ T。擺錘向右通過中央時打卡，兩張票要恰隔一個週期。","中央每週期會經過兩次，同向穿越才是同一相位。");
   const old=(x,y,z)=>u.final?[x,y,z,1,-1]:[x,y,z];
@@ -132,7 +132,9 @@ lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相�
   };
   const stamp=k%2===0||k===a||k===b?null:()=>a<0?old(k,k,-1):b<0?old(k,a,k):old(k,b,k);
   const clear=()=>old(k,-1,-1);
-  u.legacy("step","前進 ¼ T",()=>old(k+1,a,b),"btn");
+  // An archived step must not turn a live exposure that skipped the half-period comparison into a pass.
+  const unproven=live&&!half;
+  u.legacy("step","前進 ¼ T",()=>old(k+1,unproven?-1:a,unproven?-1:b),"btn");
   // A learner may turn the wheel again after the second stamp.
   // Start the film at the saved ticket, leaving the old clock intact.
   const shown=live&&start<0?u.prior[0][2]:k;
@@ -142,7 +144,12 @@ lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相�
   if(shown%2)A(p-38*Math.sin(tau*shown/4),126,p+38*Math.sin(tau*shown/4),126,mint);
   if(live){
     const origin=u.prior[0][2],x=i=>40+25*i,y=i=>204+13*Math.cos(tau*(origin+i)/4);
-    const clock=(s,d)=>[origin+(s<0?0:s+d),s<0?-1:origin+s,s<0?-1:origin+s+d,d,1,s];
+    // A half-period exposure that starts on a rightward crossing must show opposite arrows.
+    // Remember that the learner has compared it, so one lucky one-period setting cannot pass alone.
+    const clock=(s,d)=>{
+      const ta=origin+s,tb=ta+d,seen=half||(s>=0&&d===2&&ta%4===1&&tb%4===3?1:0);
+      return [origin+(s<0?0:s+d),s<0?-1:origin+s,s<0?-1:origin+s+d,d,1,s,seen];
+    };
     if(!mode){
       u.legacyTrace("wind","順時針轉動節拍輪",...notch(k),wind);
       u.legacy("stamp","光閘打卡",stamp,"tap");
@@ -185,10 +192,10 @@ lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相�
       W(428,78+i*66,t<0?"—":hit(t)?ticket(t):t%4?"R":"L",hit(t)?mint:ink,19);
     });
     u.drag("reader","沿底片選第一張票",x(slot),182,(p,q)=>
-      p>=23&&p<=256&&q>=157?clock(tick((p-40)/25,0,8),gap):[k,a,b,gap,mode,start],start<0?null:"+"+n(start/4)+" T "+ticket(a));
+      p>=23&&p<=256&&q>=157?clock(tick((p-40)/25,0,8),gap):[k,a,b,gap,mode,start,half],start<0?null:"+"+n(start/4)+" T "+ticket(a));
     u.drag("gap","轉動雙曝光間隔輪",...pointer(gap),(p,q)=>{
       const d=Math.hypot(p-75,q-87);
-      if(d<28||d>76)return [k,a,b,gap,mode,start];
+      if(d<28||d>76)return [k,a,b,gap,mode,start,half];
       const pos=Math.round(Math.atan2(p-75,87-q)*8/tau);
       return clock(start,(pos+8)%8||8);
     },"Δt "+n(gap/4)+" T");
@@ -196,10 +203,10 @@ lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相�
     // carriage never advances time or changes the first exposure.
     if(start>=0)u.drag("exposure","沿底片移第二讀頭",x(slot+gap),226,(p,q)=>
       q>=163&&p>=x(slot+1)-12&&p<=x(slot+8)+12?clock(slot,tick((p-x(slot))/25,1,8)):
-      [k,a,b,gap,mode,start],"+"+n((slot+gap)/4)+" T "+ticket(b));
+      [k,a,b,gap,mode,start,half],"+"+n((slot+gap)/4)+" T "+ticket(b));
     const phase=hit(a)&&hit(b)?(right(a)===right(b)?" · 同相":" · 反相"):"";
-    return [right(a)&&right(b)&&gap===4,ticket(a)+" / "+ticket(b)+" · Δt "+n(gap/4)+" T"+
-      (start<0?"":" · #"+slot+" → #"+(slot+gap))+phase,
+    return [right(a)&&right(b)&&gap===4&&!!half,ticket(a)+" / "+ticket(b)+" · Δt "+n(gap/4)+" T"+
+      (start<0?"":" · #"+slot+" → #"+(slot+gap))+phase+(half?" · 半週期已對照":""),
       start<0?"R 是右端，L 是左端，中線是過閘。從左讀到右，找由下往上穿越中線的點。":
       !hit(a)||!hit(b)?"端點沒有票。先讓兩個讀頭都碰到中線上的亮點。":
       !right(a)&&!right(b)?(gap===4?"兩張票同相，間隔也對，但都向左。保留間距，移動金色讀頭換個起點。":
@@ -207,7 +214,9 @@ lab("pendulum","擺鐘的兩張門票","底片從上一張票開始，每格相�
       !right(a)?"先看金色讀頭。往後讀一格，擺錘到了左端還是右端？":
       !right(b)?(gap===2?"兩次都經過中央，斜線卻反向。沿底片往後找，下一次同相過閘在哪一格？":
         "兩張票的箭頭相反。看看兩個讀頭之間，是否已經有一次向右過閘？"):
-      gap>4?"兩票中間還有一次向右過閘。要量一個週期，換成相鄰兩次。":"同樣的位置與方向再現了。看看兩讀頭之間略過幾次反向過閘。"];
+      gap>4?"兩票中間還有一次向右過閘。要量一個週期，換成相鄰兩次。":
+      gap===4&&!half?"這組間隔的箭頭一樣。還要把間隔輪轉到半個週期，從向右過閘的影格比較兩張票的箭頭，再回到一個週期。":
+      "同樣的位置與方向再現了。看看兩讀頭之間略過幾次反向過閘。"];
   }
   [a,b].forEach((v,i)=>{R(41+i*311,186,87,33,steel);W(84+i*311,202,v<0?"—":n(v/4)+" T",ink);if(v>=0)A(84+i*311,166,84+i*311+(v%4===1?25:-25),166,mint)});
   C(75,87,61,bg,steel,3);C(75,87,48,"none",dim,2);

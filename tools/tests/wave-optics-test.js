@@ -51,7 +51,9 @@ function lab(id){
    const s=go(root,['exposure',40+25*(slot+d),226]);
    same(s,go(root,['gap',round(75+48*sin(alpha)),round(87-48*cos(alpha))]));
    const time=base.prior[0][2]+slot,win=time%4===1&&d===4;
-   assert.equal(wins(s),win);n++;if(win)w++;
+   // The half-period comparison must come first, so a single exposure never wins.
+   assert.equal(wins(s),false);n++;if(win)w++;
+   if(win)assert(wins(go(root,['gap',round(75+48*sin(PI/2)),round(87-48*cos(PI/2))],['gap',round(75+48*sin(alpha)),round(87-48*cos(alpha))])));
    if(d===2&&time%2)assert.match(at(s).reading,/→ \/ ←|← \/ →/);
    const marks=model(s).parts;
    const post=marks.find(z=>z.key==='exposure');assert(post&&post.kind==='slide');
