@@ -17,8 +17,15 @@ permissions:
   contents: read
 
 jobs:
+  # 全部測試接著跑要十幾分鐘，所以分成四台機器各跑一份。
+  # 一份失敗時其他份照樣跑完，一次就看得到所有失敗。
   check:
+    name: check ${{ matrix.part }}/4
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -47,7 +54,7 @@ jobs:
         run: node tools/build-ja.js
       # 完整版（含兩支耗時稽核）。CI 不趕時間，不需要 --fast。
       - name: Run test suite
-        run: node tools/tests/run-all.js
+        run: node tools/tests/run-all.js --shard=${{ matrix.part }}/4
       # 建置產物有進版控。若 CI 重新建置後和版控裡的不一樣，
       # 代表有人改了課程資料卻沒重新建置就推上來。
       # 這種不同步在 GitHub Pages 時代會被部署流程默默蓋過去，現在要明講。
