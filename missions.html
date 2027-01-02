@@ -3,13 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0c1826">
+  <meta name="theme-color" content="#f4f8fa">
   <script>
-    try {
-      var tone=JSON.parse(localStorage.getItem("pl-theme"));
-      if(tone!=="dark"&&tone!=="light")tone=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
-      document.documentElement.dataset.theme=tone;
-    } catch(e) {}
+    (function () {
+      // 與首頁同一套規則：首次造訪（或讀不到儲存空間）一律淺色，只有手動選過深色才切深色，不跟著作業系統走。
+      var tone = "light";
+      try { if (JSON.parse(localStorage.getItem("pl-theme")) === "dark") tone = "dark"; } catch (e) {}
+      document.documentElement.dataset.theme = tone;
+      if (tone === "dark") {
+        var tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute("content", "#0c1826");
+      }
+    })();
   </script>
   <title>物理實驗室｜立體專題館</title>
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20270102-2017">

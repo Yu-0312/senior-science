@@ -171,4 +171,49 @@ const drift=i=>L.read(ferry,0,L.key(ferry,2,i)).ys[1];
 assert(drift(3)>0);assert.equal(drift(4),0);assert(drift(5)<0);
 const motor=L.cases.get("dc-motor");
 assert.equal(L.read(motor,0,8).values[0],"0");assert(L.read(motor,0,7).ys[0]>0);
+// Initial theme boot follows index.html: default light even under OS dark mode,
+// and switch to dark (with dark theme-color) only when pl-theme is saved as "dark".
+{
+  const htmlSource=fs.readFileSync(path.join(ROOT,"missions.html"),"utf8");
+  const metaMatch=htmlSource.match(/<meta\s+name="theme-color"\s+content="([^"]+)">/);
+  assert(metaMatch,"missions.html must declare theme-color meta");
+  assert.equal(metaMatch[1],"#f4f8fa","default theme-color should be light");
+  const bootMatch=htmlSource.match(/<meta\s+name="theme-color"[^>]*>\s*<script>([\s\S]*?)<\/script>/);
+  assert(bootMatch,"missions.html must include initial theme boot script");
+  assert(!bootMatch[1].includes("prefers-color-scheme"),"boot script must not follow prefers-color-scheme");
+  function runBoot(stored,throwStorage=false){
+    const tc=element("meta");
+    tc.setAttribute("content",metaMatch[1]);
+    const doc={documentElement:element("html"),querySelector:s=>s==='meta[name="theme-color"]'?tc:null};
+    const storage={getItem(){if(throwStorage)throw new Error("denied");return stored;}};
+    vm.runInContext(bootMatch[1],vm.createContext({
+      document:doc,localStorage:storage,
+      matchMedia:()=>({matches:true})
+    }),{filename:"missions.html#theme-boot"});
+    return {theme:doc.documentElement.dataset.theme,themeColor:tc.getAttribute("content")};
+  }
+  assert.deepEqual(runBoot(null),{theme:"light",themeColor:"#f4f8fa"});
+  assert.deepEqual(runBoot('"light"'),{theme:"light",themeColor:"#f4f8fa"});
+  assert.deepEqual(runBoot('"pink"'),{theme:"light",themeColor:"#f4f8fa"});
+  assert.deepEqual(runBoot("{bad"),{theme:"light",themeColor:"#f4f8fa"});
+  assert.deepEqual(runBoot(null,true),{theme:"light",themeColor:"#f4f8fa"});
+  assert.deepEqual(runBoot('"dark"'),{theme:"dark",themeColor:"#0c1826"});
+}
+// Manual toggle in ui.js remembers pl-theme and keeps theme-color synced.
+{
+  const meta=element("meta");
+  const origQuery=document.querySelector;
+  document.querySelector=s=>s==='meta[name="theme-color"]'?meta:origQuery(s);
+  document.documentElement.dataset.theme="light";
+  nodes.tone.onclick();
+  assert.equal(document.documentElement.dataset.theme,"dark");
+  assert.equal(JSON.parse(localStorage.getItem("pl-theme")),"dark");
+  assert.equal(meta.content,"#0c1826");
+  nodes.tone.onclick();
+  assert.equal(document.documentElement.dataset.theme,"light");
+  assert.equal(JSON.parse(localStorage.getItem("pl-theme")),"light");
+  assert.equal(meta.content,"#f4f8fa");
+  document.querySelector=origQuery;
+}
+
 console.log("PASS measurement controls, accessible verdicts, saved proof and physical zeroes");
