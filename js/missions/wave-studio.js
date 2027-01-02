@@ -2269,7 +2269,7 @@ lab("hydrostatic-pressure","拉索控制的洩洪閘",
 
 lab("phase-change","熔化到一半","保留冰水混合物。移動上下兩個接點選一段供熱時間，讓已熔化的總質量變成剛才的兩倍。每格 5 s，藍柱 167 W，金柱 334 W。",
  "達到熔點前的熱量用來升溫。冰水共存時溫度不變，繼續供熱改變的是兩相質量。",
- [0,0,0],[["start",298,112],["stop",400,211],["fire"]],([q,m,e,t=0,f=0,a,b],u)=>{
+ [0,0,0],[["start",298,112],["stop",400,211],["count",384,231],["band"]],([q,m,e,t=0,f=0,a,b,k=0],u)=>{
   const timed=t>0&&b==null;
   a??=1;b??=5;
   const g=clip((q-2100)/334,0,100),T=q<2100?q/210-10:Math.max(0,q-35500)/420;
@@ -2317,16 +2317,22 @@ lab("phase-change","熔化到一半","保留冰水混合物。移動上下兩個
       ticks(X(0),y,X(12),y,12,i?-7:7,4);
       L(X(j),y,X(j),i?187:132,mint,2);R(X(j)-7,y-5,14,10,steel,mint);
     }
-    const set=(start,stop)=>[origin,m,e,5*(stop-start),0,start,stop];
+    // The learner first converts the needed heat into 167 W x 5 s squares. Fire then records that count.
+    const set=(start,stop,guess=k)=>[origin,m,e,5*(stop-start),0,start,stop,guess];
+    const prev=(origin-2100)/334,squares=area(a,b);
+    rail(264,231,192,k/16,16);C(264+12*k,231,6,gold,ink);W(X(13)+6,236,k+" □",k?gold:dim,15);
+    u.drag("count","預估方格數",264+12*k,231,x=>set(a,b,tick((x-264)/12,0,16)));
     u.drag("start","接通加熱器",X(a),112,x=>set(tick((x-264)/17,0,b-1),b));
     u.drag("stop","切斷加熱器",X(b),211,x=>set(a,tick((x-264)/17,a+1,12)));
-    u.btn("fire","按時間帶供熱",!f?()=>[origin+energy,m,e,5*(b-a),1,a,b]:null);
-    const prev=(origin-2100)/334;
-    return [f&&e===1&&g===2*prev,"0°C · "+prev+" g → "+n(g,1)+" g · "+5*(b-a)+" s"+
+    // Archived recordings used "fire" without a predicted square count. They replay, but live input cannot use the old key.
+    u.legacy("fire","按時間帶供熱",!f?()=>[origin+energy,m,e,5*(b-a),1,a,b,squares]:null,"btn");
+    u.btn("band","按時間帶供熱",!f?()=>[origin+energy,m,e,5*(b-a),1,a,b,k]:null);
+    return [f&&e===1&&g===2*prev&&k===squares,"0°C · "+prev+" g → "+n(g,1)+" g · "+5*(b-a)+" s"+
       (f?" · +"+n(value/1000,3)+" kJ":""),
-      !f?"金柱有兩格高。數兩接點之間的面積，每個小方格是 167 W × 5 s。上次從熔點再加了多少熱？":
+      !f?"金柱有兩格高。先把要再加的熱量換成小方格數（每格 167 W × 5 s），拖預估方格數，再數兩接點之間的面積。":
       g>2*prev?"冰熔得太多。改動任一接點可重做，留意金色區每秒多供一倍熱。":
-      g<2*prev?"溫度仍是零度，熔化量卻不夠。拉長時間，或多涵蓋一些金柱。":"用不同的通電時間，也可能覆蓋同樣多的小格。"];
+      g<2*prev?"溫度仍是零度，熔化量卻不夠。拉長時間，或多涵蓋一些金柱。":
+      k!==squares?"熔化量已對。預估的方格數要等於兩接點之間實際涵蓋的方格數，調整後再供熱一次。":"用不同的通電時間，也可能覆蓋同樣多的小格。"];
   }else{
     gauge(292,109,138,g/100);
     const pulse=q-8350*m,x=260+9*pulse/210;

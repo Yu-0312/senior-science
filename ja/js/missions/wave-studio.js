@@ -2269,7 +2269,7 @@ lab("hydrostatic-pressure","ワイヤで制御する放流ゲート",
 
 lab("phase-change","半分だけ溶かす","氷水を残す。上下の接点で加熱区間を選び、溶けた氷の総質量を先ほどの2倍にしよう。1目盛 5 s、青は 167 W、金は 334 W。",
  "融点までは温度が上がる。氷と水が共存する間は温度が変わらず、各相の質量が変わる。",
- [0,0,0],[["start",298,112],["stop",400,211],["fire"]],([q,m,e,t=0,f=0,a,b],u)=>{
+ [0,0,0],[["start",298,112],["stop",400,211],["count",384,231],["band"]],([q,m,e,t=0,f=0,a,b,k=0],u)=>{
   const timed=t>0&&b==null;
   a??=1;b??=5;
   const g=clip((q-2100)/334,0,100),T=q<2100?q/210-10:Math.max(0,q-35500)/420;
@@ -2317,16 +2317,22 @@ lab("phase-change","半分だけ溶かす","氷水を残す。上下の接点で
       ticks(X(0),y,X(12),y,12,i?-7:7,4);
       L(X(j),y,X(j),i?187:132,mint,2);R(X(j)-7,y-5,14,10,steel,mint);
     }
-    const set=(start,stop)=>[origin,m,e,5*(stop-start),0,start,stop];
+    // The learner first converts the needed heat into 167 W x 5 s squares. Fire then records that count.
+    const set=(start,stop,guess=k)=>[origin,m,e,5*(stop-start),0,start,stop,guess];
+    const prev=(origin-2100)/334,squares=area(a,b);
+    rail(264,231,192,k/16,16);C(264+12*k,231,6,gold,ink);W(X(13)+6,236,k+" □",k?gold:dim,15);
+    u.drag("count","予想マス数",264+12*k,231,x=>set(a,b,tick((x-264)/12,0,16)));
     u.drag("start","通電する",X(a),112,x=>set(tick((x-264)/17,0,b-1),b));
     u.drag("stop","ヒーターを切る",X(b),211,x=>set(a,tick((x-264)/17,a+1,12)));
-    u.btn("fire","時間帯に合わせて加熱",!f?()=>[origin+energy,m,e,5*(b-a),1,a,b]:null);
-    const prev=(origin-2100)/334;
-    return [f&&e===1&&g===2*prev,"0°C · "+prev+" g → "+n(g,1)+" g · "+5*(b-a)+" s"+
+    // Archived recordings used "fire" without a predicted square count. They replay, but live input cannot use the old key.
+    u.legacy("fire","時間帯に合わせて加熱",!f?()=>[origin+energy,m,e,5*(b-a),1,a,b,squares]:null,"btn");
+    u.btn("band","時間帯に合わせて加熱",!f?()=>[origin+energy,m,e,5*(b-a),1,a,b,k]:null);
+    return [f&&e===1&&g===2*prev&&k===squares,"0°C · "+prev+" g → "+n(g,1)+" g · "+5*(b-a)+" s"+
       (f?" · +"+n(value/1000,3)+" kJ":""),
-      !f?"金の棒は2マス分。接点の間の面積を数えよう。1マスは 167 W × 5 s。先ほど融点から加えた熱量は？":
+      !f?"金の棒は2マス分。加えたい熱量を小さなマス数（1マス 167 W × 5 s）に換算して予想マス数を合わせ、そのあと2つの接点の間の面積を数えよう。":
       g>2*prev?"氷が溶けすぎた。接点を動かすとやり直せる。金の区間は毎秒の熱量が2倍。":
-      g<2*prev?"温度は零度のまま、溶けた量は足りない。時間を延ばすか、金の棒を多く含めよう。":"通電時間が違っても同じマス数にできることがある。"];
+      g<2*prev?"温度は零度のまま、溶けた量は足りない。時間を延ばすか、金の棒を多く含めよう。":
+      k!==squares?"融けた量は合っている。予想マス数を2つの接点の間で実際に覆うマス数に合わせ、もう一度加熱しよう。":"通電時間が違っても同じマス数にできることがある。"];
   }else{
     gauge(292,109,138,g/100);
     const pulse=q-8350*m,x=260+9*pulse/210;

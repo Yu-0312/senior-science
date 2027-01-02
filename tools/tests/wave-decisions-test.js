@@ -159,18 +159,33 @@ lab("gas-laws",({start,go,expect,view})=>{
   }
 });
 lab("phase-change",({final,go,expect})=>{
+  // Q = m L: melting another 25 g of ice at L = 334 J/g needs 8350 J. The heater gives
+  // 167 W (334 W in cells 4-7) for 5 s per cell, so the window must cover 10 squares of 835 J.
   const power=[167,167,167,167,334,334,334,334,167,167,167,167];
-  let good=0;
+  let good=0,guessed=0;
   for(let a=0;a<12;a++)for(let b=a+1;b<=12;b++){
     const stop=["stop",264+17*b,211],q=go(final,stop,["start",264+17*a,112],stop);
     expect(q,false);
-    const energy=5*power.slice(a,b).reduce((sum,w)=>sum+w,0);
-    const t=go(q,["fire"]);
-    assert.equal(t.base[0]-t.prior[0][0],energy);
-    expect(t,energy===25*334);
-    if(energy===8350)good++;
+    const energy=5*power.slice(a,b).reduce((sum,w)=>sum+w,0),squares=energy/835;
+    // Firing without a prediction, or with the wrong count, never wins even when Q is right.
+    const blind=go(q,["band"]);
+    assert.equal(blind.base[0]-blind.prior[0][0],energy);
+    expect(blind,false);
+    // The archived fire key still decodes old recordings but cannot be used live.
+    assert.equal(final.prior.length,1);
+    for(let k=0;k<=16;k++){
+      const t=go(q,["count",264+12*k,231],["band"]);
+      assert.equal(t.base[7],k);
+      expect(t,energy===25*334&&k===squares);
+      if(energy===8350&&k===squares)good++;
+      else if(k!==squares&&energy===8350)guessed++;
+    }
+    // Moving a contact after the prediction keeps it, but a new exposure is needed.
+    const kept=go(q,["count",264+12*10,231],["stop",264+17*Math.min(12,b+1),211]);
+    assert.equal(kept.base[7],10);expect(kept,false);
   }
   assert.equal(good,5);
+  assert.equal(guessed,5*16);
 });
 lab("viscosity-reynolds",({start,go,expect,model})=>{
   const depth=(j,y)=>["needle",99,round(84+y*j/12)],speed=x=>["speed",115+88*(x-.5),175];

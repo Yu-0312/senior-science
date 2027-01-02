@@ -1843,7 +1843,7 @@
     }
   });
 
-  solid("phase-change",(k,[q,m,e,time=0,f=0,a,b])=>{
+  solid("phase-change",(k,[q,m,e,time=0,f=0,a,b,guess=0])=>{
     const timed=time>0&&b==null;
     a??=1;b??=5;
     const {box,ball,rod,hoop,mark}=k;
@@ -1894,6 +1894,11 @@
         const high=i>=4&&i<8;
         for(let j=0;j<=(high?1:0);j++)box([x(i+.5),149-21*j,22],9,19,6,i>=a&&i<b?high?"sun":"ray":"steel");
       }
+      // Predicted square count: the learner converts the needed heat into 167 W x 5 s squares before heating.
+      rod([286,207,33],[406,207,33],1.6,"chrome");
+      const cx=286+7.5*guess;
+      box([cx,207,35],8,9,7,guess?"sun":"brass");
+      k.slide("預估方格數",[cx,207,35],"count",[[286,207,35,264,231],[406,207,35,456,231]]);
     }else{
     box([345,161,0],108,101,86,"dark");box([345,159,44],94,86,4,"slate");
     const reading=(q-8350*m)/4200;
@@ -1903,7 +1908,7 @@
     k.slide("預熱能量盤",dial(reading),"pulse",sample(40,t=>[...dial(t),260+180*t,216]));
     }
     mark("冰水容器",[141,108,63]);
-    mark("熱源底盤",[156,183,73],timed?"preset":k.final?"fire":"melt");
+    mark("熱源底盤",[156,183,73],timed?"preset":k.final?"band":"melt");
     mark("溫度探針",[214,56,-11]);
   });
 
