@@ -13,7 +13,7 @@
   scene("ripple-tank", {
     question: "白紙上的亮紋，對應到水面的波峰還是波谷？",
     answer: "波峰。波峰的水面像凸透鏡，會把燈光聚在一起，所以紙上比較亮。",
-    radius: 31, sheet: false,
+    radius: 31, sunk: true,
     views: [
       { id: "main", label: "全景", az: 28, el: 24, r: 106, at: [1, 15.5, 0] },
       { id: "top", label: "俯視水面", az: 0, el: 88, r: 70, at: [0, RIP.y, 0] },

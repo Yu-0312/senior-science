@@ -340,7 +340,7 @@
         axis: [0, (v, s, [x, y, z], start) => [x + (v - start) * 0.055, y, z]] });
       label("磁場 B", V(-4.4, Y - 3.1, 0), { cls: "is-blue is-text", dy: 18,
         axis:[1,(v,s,[x,y,z],start)=>[x+7*(v-start),y,z]] });
-      part("コイル（電機子）", V(0, Y + GEN.a + 0.8, 0)); part("スリップリング", V(0, Y + 1.9, 14.2)); part("ブラシ", V(2.8, Y - 4, 11.4), { side: 1 }); part("ハンドル", V(0, Y + 5, -14)); part("電圧計（0 が中央）", V(-15, 10, 15)); part("電球", V(18.5, 8, 14)); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
+      part("コイル（電機子）", V(0, Y + GEN.a + 0.8, 0)); part("スリップリング", V(0, Y + 1.9, 14.2)); part("ブラシ", V(2.8, Y - 4, 11.4), { side: 1 }); part("ハンドル", V(0, Y + 5, -14)); label("回転軸", V(0, Y, 20.2), { cls: "is-text", side: -1, axis: [2, (v, s, [x, y, z], start) => [x + 1.2 * (v - start), y, z]] }); part("電圧計（0 が中央）", V(-15, 10, 15)); part("電球", V(18.5, 8, 14), { axis: [3, (v, s, [x, y, z], start) => [x, y + 0.08 * (v - start), z]] }); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0); let ph = 0;
       return {
         update(s, dt) {
@@ -487,7 +487,7 @@
   scene("electric-potential", {
     question: "試験電荷を負に変えると、山の上へ転がりますか、谷の底へ転がりますか？",
     answer: "やはり谷の底へ転がりますが、山と谷が入れかわります。負の電荷にとって低い所は電位の高い所なので、赤い所へ向かいます。",
-    radius: 32, sheet: false,
+    radius: 32, sunk: true,
     views: [
       { id: "main", label: "全体", az: 22, el: 33, r: 88, at: [0, 9, 1] },
       { id: "top", label: "上から（等電位線の図）", say: "上から見ると、教科書の等電位線の図になります。線が密な所ほど坂が急で、電場も強くなります。", az: 0, el: 88, r: 82, at: [0, 10, 0] },

@@ -230,7 +230,7 @@
   scene("kepler-orbits", {
     question: "靠近太陽的那一塊，跟遠離太陽的那一塊，哪塊比較大？",
     answer: "一樣大。行星和太陽的連線，在相同時間裡掃過的面積都相等。",
-    radius: 29, sheet: false,
+    radius: 29, sunk: true,
     views: [
       { id: "main", label: "全景", az: 16, el: 36, r: s => 40 + 15 * Math.max(s.ra || 2.1, s.aB || 0.8), at: s => [KEP.x - 0.42 * ((s.ra || 2.1) - (s.rp || 0.7)) * KEP.s, 1, 1] },
       { id: "top", label: "俯視", say: "俯視就是課本上的圖：太陽在橢圓的其中一個焦點上，不在正中央。", az: 0, el: 88, r: s => 52 + 15 * Math.max(s.ra || 2.1, s.aB || 0.8), at: s => [KEP.x - 0.42 * ((s.ra || 2.1) - (s.rp || 0.7)) * KEP.s, 1, 0] },

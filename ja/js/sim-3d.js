@@ -113,13 +113,7 @@
     let axes;
     function mount(def) {
       axes ||= PL.lessonParts?.(context,()=>stage?.invalidate());
-      const lesson = PL.lesson(id) || {}, prof = context.profile || {};
-      stage = PL.lab3d.createStage(wrap, def, {
-        axes,
-        title: lesson.title || "", question: def.question || "", points: lesson.points || [],
-        kicker: "物理実験室 · ワークシート", no: prof.moduleNo ? "単元" + prof.moduleNo : "",
-        color: getComputedStyle(document.documentElement).getPropertyValue("--m-color").trim() || "#1f7a5a"
-      });
+      stage = PL.lab3d.createStage(wrap, def, { axes, title: PL.lesson(id)?.title });
       // 主讀數：一個實驗只放大一個數字，其他的留在讀數列
       hero = el("div", "lab3d-hero", stage.box); hero.setAttribute("aria-hidden", "true");
       const hl = el("span", "lab3d-hero-k", hero), hv = el("b", null, hero), hu = el("i", null, hero);

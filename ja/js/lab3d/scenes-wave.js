@@ -13,7 +13,7 @@
   scene("ripple-tank", {
     question: "白い紙に映る明るいしまは、水面の山ですか、谷ですか？",
     answer: "山です。山の水面は凸レンズのように光を集めるので、紙の上では明るくなります。",
-    radius: 31, sheet: false,
+    radius: 31, sunk: true,
     views: [
       { id: "main", label: "全体", az: 28, el: 24, r: 106, at: [1, 15.5, 0] },
       { id: "top", label: "上から水面を見る", az: 0, el: 88, r: 70, at: [0, RIP.y, 0] },
