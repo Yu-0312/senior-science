@@ -2675,7 +2675,7 @@
     k.path([[x,68,6],[x,34-lift,5],[(x+77)/2,12-lift,-3],[77,18-lift,-12],[77,55,-20]],2.3,"rubber");
     // The classroom challenge retains its calibrated rail. The initial
     // experiment also allows raising the probe over intervening baths.
-    if(k.final)k.slide("水浴探頭",[x,82,14],"dip",[[89,82,14,89,160],[391,82,14,391,160]]);
+    if(k.final)k.slide("水浴探頭",[x,82,14],"bathPath",[[89,82,14,89,160],[391,82,14,391,160]]);
     else k.pad("水浴探頭",[x,82,14],"dip",face(48,4,432,96,14,48,82,432,174));
     mark("風扇",[378,58,-11]);
     if(k.final){

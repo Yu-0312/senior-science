@@ -92,7 +92,7 @@ const counts={schedules:0,contacts:0,fanImages:0,dials:0,phases:0};
 {
   const id="resistance-vs-temperature",start=challenge(id),visited=new Set();
   const pin=(key,n)=>[key,Math.round(130+5.5*(n-19)),key==="pullIn"?23:80];
-  const on=n=>pin("pullIn",n),off=n=>pin("dropOut",n),dip=j=>["dip",89+j*151,160];
+  const on=n=>pin("pullIn",n),off=n=>pin("dropOut",n),dip=j=>["bathPath",89+j*151,160];
   const amps=(p,bath)=>p?(10/3)*Math.exp((bath-1)/2):50/(9+bath);
   function verify(view,expected){
     const [probe,bath,running,log,,mode,a,b]=view.state.base;
@@ -144,8 +144,9 @@ const counts={schedules:0,contacts:0,fanImages:0,dials:0,phases:0};
       }
     }
   }
-  const success=act(start,on(47),off(53),["dip",391,160,240,160,89,160,240,160]);
+  const success=act(start,on(47),off(53),["bathPath",391,160,240,160],["bathPath",89,160,240,160]);
   assert(success.won);
+  assert(!act(start,on(47),off(53),["bathPath",391,160,240,160,89,160,240,160]).won);
   // B at 50 °C conducts 5.495737569… mA. Exactly 5.5 mA would
   // engage the high-current contact, so only that boundary needs a digit.
   for(const [rise,reading,running] of [[54,"5.5",1],[55,"5.496",0],[56,"5.5",0]]){

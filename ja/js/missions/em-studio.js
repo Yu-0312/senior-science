@@ -2793,9 +2793,9 @@ lab("wire-resistivity","一回の切断で分流器を作る",
   });
 
 lab("resistance-vs-temperature","冷却ファンの両端試験",
-  "温浴でファンを起動し、氷浴で止めます。センサーは交換できます。ON と OFF の接点を別々に動かします。ON が左なら低電流で、右なら高電流で起動します。どちらの浴から先に戻っても、室温で直前の状態を保ちましょう。",
+  "温浴でファンを起動し、氷浴で止めます。センサーは交換できます。ON と OFF の接点を別々に動かします。ON が左なら低電流で、右なら高電流で起動します。温浴と氷浴からそれぞれ別の一筆で室温に戻り、どちらでも直前の状態を保ちます。順序は問いません。",
   "加熱で電流が減る A では低電流で、増える B では高電流で起動します。どちらも室温の電流を起動と停止のしきい値の間に置くと、同じ電流でも 2 つの状態を保てます。",
-  [0,1,0,0,25],[["pullIn",284,23],["dropOut",317,80],["dip",391,160,240,160,89,160,240,160]],([p,h,on,log,t,mode,s0,s1,origin,...tape],u)=>{
+  [0,1,0,0,25],[["pullIn",284,23],["dropOut",317,80],["bathPath",391,160,240,160],["bathPath",89,160,240,160]],([p,h,on,log,t,mode,s0,s1,origin,...tape],u)=>{
     // B has a different room-temperature resistance as well as the opposite slope.
     const amps=(j,type=p)=>5/(type?1.5*Math.exp(-.5*(j-1)):1+.1*(j-1));
     const sign=mode||1,start=mode?s0/10:t/5+.3,stop=mode?s1/10:t/5-.3,x=j=>89+151*j;
@@ -2888,8 +2888,10 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
     for(let j=0;j<4;j++)L(391,52,...at(391,52,26,tau*(j/4+(on?u.t:0))),on?mint:dim,11);
     C(391,52,6,bg,on?mint:dim);
     R(x(h)-8,114,16,42,steel,p?violet:gold);
-    u.trace("dip","センサーを水槽の中心に通す",x(h),160,points=>{
-      let pos=h,run=on,record=log;
+    // The final stage counts one return per path. The earlier "dip" path,
+    // which could earn both returns in a single stroke, stays replay-only.
+    const sweep=once=>points=>{
+      let pos=h,run=on,record=log,credited=false;
       const samples=tape.slice();
       // Visit disjoint baths in geometric order, even when a single segment
       // spans all three. Leaving the water does not generate a sample.
@@ -2907,15 +2909,21 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
           }
           if(j===1){
             if(!u.final&&run)record=1;
-            if(u.final&&pos===2&&run)record=mode?record|1:1;
-            if(u.final&&pos===0&&!run&&(mode||record===1))record=mode?record|2:3;
+            // With both contacts set, one stroke earns only one return. The
+            // other return must come from a separate path.
+            if(u.final&&pos===2&&run&&!(once&&credited)){record=mode?record|1:1;credited=true;}
+            if(u.final&&pos===0&&!run&&(mode||record===1)&&!(once&&credited)){record=mode?record|2:3;credited=true;}
           }
           pos=j;
         }
       }
       if(!u.final&&samples.length>1)return [p,pos,run,record,t,0,0,0,origin,...samples];
       return mode?[p,pos,run,record,t,mode,s0,s1]:[p,pos,run,record,t];
-    });
+    };
+    if(u.final){
+      u.legacyTrace("dip","センサーを水槽の中心に通す",x(h),160,sweep(false));
+      u.trace("bathPath","センサーを水槽の中心に通す",x(h),160,sweep(true));
+    }else u.trace("dip","センサーを水槽の中心に通す",x(h),160,sweep(false));
     // A displayed equality can imply a switch that never occurred. Keep
     // the usual precision unless rounding changes the indicated contact.
     const current=amps(h),contact=i=>sign*(i-start)>=0?1:sign*(i-stop)<=0?-1:0;
@@ -2933,7 +2941,7 @@ lab("resistance-vs-temperature","冷却ファンの両端試験",
       sign*(amps(2)-amps(0))<0?"両端の浴で電流を比べます。温浴で電流が小さいとき、ON は OFF のどちら側に置きますか。":
       !inside?"室温の電流を起動と停止のしきい値の間に置きます。設定を変えると試運転の記録が消えます。":
       !hot||!cold?"両端の浴を確認してください。温浴では起動、氷浴では停止のしきい値を越える必要があります。":
-      "同じセンサーで中央に戻ったときの電流とファンの動きを 2 回分比べよう。"];
+      "同じセンサーで中央に戻ったときの電流とファンの動きを比べよう。戻り方は別々の一筆にします。"];
   });
 
 lab("equipotential-mapping","プローブで等電位線を描く",

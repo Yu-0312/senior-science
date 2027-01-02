@@ -227,7 +227,7 @@ function start(id) {
   const s = step(start("resistance-vs-temperature"), ["dip",89,160,240,160], next);
   const on = v => ["pullIn", Math.round(130+(v-19)*5.5),23];
   const off = v => ["dropOut", Math.round(130+(v-19)*5.5),80];
-  const hot = ["dip",391,160,240,160], cold = ["dip",89,160,240,160];
+  const hot = ["bathPath",391,160,240,160], cold = ["bathPath",89,160,240,160];
   for (const sensor of [0,1]) for (const i of [20,23,30,34,40,46,47,49,50,51,53,56]) {
     for (const j of [21,26,33,39,45,47,50,52,55,57]) {
       const setup = step(sensor ? step(s, ["plug"]) : s, on(i), off(j));
@@ -236,12 +236,16 @@ function start(id) {
         i/10>=50/11 && i/10<room && j/10>room && j/10<=50/9;
       verdict(step(setup, hot, cold),ok);
       verdict(step(setup, cold, hot),ok);
+      // Hot, room, cold and room in one stroke is one path, so it cannot win
+      // even for a correct setting. The same stroke twice still lacks the other state.
+      verdict(step(setup, ["bathPath",391,160,240,160,89,160,240,160]),false);
+      verdict(step(setup, hot, hot),false);
     }
   }
   const one = step(s,on(47),off(53),hot);
   verdict(step(one,["plug"],cold),false);
   verdict(step(one,off(54),cold),false);
-  verdict(step(one,["dip",89,60,240,160]),false);
+  verdict(step(one,["bathPath",89,60,240,160]),false);
 }
 
 // Compare the measured work with Q²/(2C) at different switch positions.

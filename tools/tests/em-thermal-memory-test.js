@@ -94,21 +94,46 @@ function check(prefix){
    assert.deepEqual(result.value,p);
  }
  const demo=S.history(spec,spec.example);
- assert.equal(demo.length,6);assert(frame(demo.at(-1).state).won);
+ assert.equal(demo.length,7);assert(frame(demo.at(-1).state).won);
  assert.equal(spec.stages[0].example.length,1);
  const first=spec.evidence,seek=t=>frame(demo[S.timeline(spec).seek(t).index].state);
  inspect(seek(first.first),[1]);inspect(seek(first.second),[1,0,1]);
  const final=frame(demo[2].state);
- assert.equal(B.build(id,final).parts.find(p=>p.key==="dip").kind,"slide");
+ assert.equal(B.build(id,final).parts.find(p=>p.key==="bathPath").kind,"slide");
+ assert(!B.build(id,final).parts.some(p=>p.key==="dip"));
  const move=(name,n)=>[name,Math.round(130+5.5*(n-19)),name==="pullIn"?23:80];
  const setup=step(step(step(final,["plug"]),move("pullIn",55)),move("dropOut",28));
- const warm=step(setup,["dip",...bath(2)]);
+ const warm=step(setup,["bathPath",...bath(2)]);
  assert(!warm.state.base[2]);assert(warm.reading.startsWith("I = 5.496 mA"));
+ // Probe A at 5 V: I = 50/(9+j) mA, so 4.545 / 5 / 5.556 mA at 50 / 25 / 0 C.
+ // ON at 4.8 mA lies between hot and room, OFF at 5.2 mA between room and cold.
+ // Both returns show the same 5 mA, but one run of the fan is ON and the other OFF.
+ // One stroke that sweeps hot, room, cold, room is a single path; it proves only one return.
+ const good=step(step(final,move("pullIn",48)),move("dropOut",52));
+ const hotReturn=["bathPath",...bath(2),...bath(1)],coldReturn=["bathPath",...bath(0),...bath(1)];
+ const sweepAll=[...bath(2),...bath(1),...bath(0),...bath(1)];
+ const combined=step(good,["bathPath",...sweepAll]);
+ // The retired path name replays an old recording with its old rule, but is never live input.
+ assert.equal(S.act(good,["dip",...sweepAll]),null);
+ const old=S.history(spec,[...spec.example.slice(0,4),["dip",...sweepAll]]);
+ assert(frame(old.at(-1).state).won);
+ assert(!combined.won);assert(combined.reading.includes("ON ✓")!==combined.reading.includes("OFF ✓"));
+ assert(step(step(good,hotReturn),coldReturn).won);
+ assert(step(step(good,coldReturn),hotReturn).won);
+ assert(!step(step(good,hotReturn),hotReturn).won);
+ // Changing a contact clears the earlier return, and the one-return stroke cannot be reused.
+ assert(!step(step(step(good,hotReturn),move("dropOut",53)),coldReturn).won);
  for(const tag of ["","-0353","-1457","-1653"]){
    const proof=JSON.parse(read("tools/tests/fixtures/studio-20261230"+tag+".json"))[id];
    const saved=S.load(spec,JSON.stringify({actions:proof.slice(0,1),proof}));
-   assert.deepEqual(saved.proof,proof);
-   inspect(frame(saved.steps.at(-1).state),[1,0,1]);
+   // Older proofs used one stroke for both returns. They still replay, but
+   // a single path no longer counts as the completed proof.
+   // Every earlier proof, including those that swept both baths in one
+   // stroke, still replays and still wins through the retired "dip" path.
+   const replay=S.history(spec,proof);
+   assert.equal(replay.length,proof.length+1);
+   assert(frame(replay.at(-1).state).won);
+   assert.deepEqual(saved.proof,proof);   inspect(frame(saved.steps.at(-1).state),[1,0,1]);
  }
  console.log(prefix||"zh",paths,"bath paths,",tally.size,"distinct recorder states, relay boundary and four previous proofs");
 }

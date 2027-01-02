@@ -2793,9 +2793,9 @@ lab("wire-resistivity","一刀剪出分流器",
   });
 
 lab("resistance-vs-temperature","冷熱兩端的風扇試車",
-  "讓熱浴啟動風扇，冰浴關掉風扇。可換探頭。分別移動 ON 和 OFF 接點。ON 放在左邊就由低電流啟動，右邊則由高電流啟動。兩次回到室溫都要保持剛才的狀態，順序不限。",
+  "讓熱浴啟動風扇，冰浴關掉風扇。可換探頭。分別移動 ON 和 OFF 接點。ON 放在左邊就由低電流啟動，右邊則由高電流啟動。熱浴和冰浴各用獨立的一筆路徑回到室溫，都要保持剛才的狀態，順序不限。",
   "A 受熱時電流下降，要用低電流啟動。B 受熱時電流上升，要用高電流啟動。兩者都要讓室溫電流落在啟停門檻之間，這樣同一個電流就能保留兩種狀態。",
-  [0,1,0,0,25],[["pullIn",284,23],["dropOut",317,80],["dip",391,160,240,160,89,160,240,160]],([p,h,on,log,t,mode,s0,s1,origin,...tape],u)=>{
+  [0,1,0,0,25],[["pullIn",284,23],["dropOut",317,80],["bathPath",391,160,240,160],["bathPath",89,160,240,160]],([p,h,on,log,t,mode,s0,s1,origin,...tape],u)=>{
     // B has a different room-temperature resistance as well as the opposite slope.
     const amps=(j,type=p)=>5/(type?1.5*Math.exp(-.5*(j-1)):1+.1*(j-1));
     const sign=mode||1,start=mode?s0/10:t/5+.3,stop=mode?s1/10:t/5-.3,x=j=>89+151*j;
@@ -2888,8 +2888,10 @@ lab("resistance-vs-temperature","冷熱兩端的風扇試車",
     for(let j=0;j<4;j++)L(391,52,...at(391,52,26,tau*(j/4+(on?u.t:0))),on?mint:dim,11);
     C(391,52,6,bg,on?mint:dim);
     R(x(h)-8,114,16,42,steel,p?violet:gold);
-    u.trace("dip","帶探頭穿過水浴中心",x(h),160,points=>{
-      let pos=h,run=on,record=log;
+    // The final stage counts one return per path. The earlier "dip" path,
+    // which could earn both returns in a single stroke, stays replay-only.
+    const sweep=once=>points=>{
+      let pos=h,run=on,record=log,credited=false;
       const samples=tape.slice();
       // Visit disjoint baths in geometric order, even when a single segment
       // spans all three. Leaving the water does not generate a sample.
@@ -2907,15 +2909,21 @@ lab("resistance-vs-temperature","冷熱兩端的風扇試車",
           }
           if(j===1){
             if(!u.final&&run)record=1;
-            if(u.final&&pos===2&&run)record=mode?record|1:1;
-            if(u.final&&pos===0&&!run&&(mode||record===1))record=mode?record|2:3;
+            // With both contacts set, one stroke earns only one return. The
+            // other return must come from a separate path.
+            if(u.final&&pos===2&&run&&!(once&&credited)){record=mode?record|1:1;credited=true;}
+            if(u.final&&pos===0&&!run&&(mode||record===1)&&!(once&&credited)){record=mode?record|2:3;credited=true;}
           }
           pos=j;
         }
       }
       if(!u.final&&samples.length>1)return [p,pos,run,record,t,0,0,0,origin,...samples];
       return mode?[p,pos,run,record,t,mode,s0,s1]:[p,pos,run,record,t];
-    });
+    };
+    if(u.final){
+      u.legacyTrace("dip","帶探頭穿過水浴中心",x(h),160,sweep(false));
+      u.trace("bathPath","帶探頭穿過水浴中心",x(h),160,sweep(true));
+    }else u.trace("dip","帶探頭穿過水浴中心",x(h),160,sweep(false));
     // A displayed equality can imply a switch that never occurred. Keep
     // the usual precision unless rounding changes the indicated contact.
     const current=amps(h),contact=i=>sign*(i-start)>=0?1:sign*(i-stop)<=0?-1:0;
@@ -2933,7 +2941,7 @@ lab("resistance-vs-temperature","冷熱兩端的風扇試車",
       sign*(amps(2)-amps(0))<0?"比較兩端水浴的電流。熱浴的電流較小時，ON 應在 OFF 的哪一側？":
       !inside?"室溫電流要夾在啟動與停止門檻之間。改設定會清除試車紀錄。":
       !hot||!cold?"檢查兩端水浴。熱浴要越過啟動門檻，冰浴要越過停止門檻。":
-      "比對同一支探頭兩次回到中央圈的電流和轉動狀態。"];
+      "比對同一支探頭兩次回到中央圈的電流和轉動狀態。兩次要分成兩筆路徑。"];
   });
 
 lab("equipotential-mapping","探針畫等位弧",
