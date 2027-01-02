@@ -426,7 +426,6 @@
     ["continuity-hydraulic",[3,6]],
     ["heat-engine-principle",[3,5]],
     ["density-lab",[6]],
-    ["metal-specific-heat",[6]],
     ["heat-conduction",[3,3,6]],
     ["newton-cooling",[7,6,6,7]],
     ["doppler",[4,4,5]],
