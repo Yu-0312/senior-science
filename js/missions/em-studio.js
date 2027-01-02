@@ -3609,9 +3609,9 @@ lab("current-field","把磁針放回零場",
   });
 
 lab("lorentz","半圓回旋門",
-  "換成反號離子，動量大小與 |q| 不變。轉動入射槍，將線圈插頭接到合適的磁場方向和強度，讓離子從入口下方 12.6 cm 的狹縫返回。能斜著射入嗎？",
-  "電荷和磁場同時換向，彎曲方向不變。從上次的直徑推算新半徑 r。斜射時入口到出口是弦長 2r cos α，和水平射入相比，磁場可以較弱。",
-  [1,7,0,0],[["gun",59,87],["coil",363,149],["send"]],([s,b,a,shot,angle],u)=>{
+  "換成反號離子，動量大小與 |q| 不變。轉動入射槍，將線圈插頭接到合適的磁場方向和強度，並將回程接收器對準出射角，讓離子從入口下方 12.6 cm 的狹縫返回。能斜著射入嗎？",
+  "電荷和磁場同時換向，彎曲方向不變。從上次的直徑推算新半徑 r。斜射時入口到出口是弦長 2r cos α，和水平射入相比，磁場可以較弱；圓弧對稱，出射角與入射角對稱。",
+  [1,7,0,0],[["gun",59,87],["coil",363,149],["catch",59,149],["launch"]],([s,b,a,shot,angle,aim],u)=>{
     const sign=(u.final?-1:1)*s,r=315/(b||1);
     const tilt=angle??(u.final&&!shot?30:0),alpha=deg(tilt),dy=2*r*sign*Math.cos(alpha);
     // A tilted launch traces the arc up to the next intersection with
@@ -3637,12 +3637,19 @@ lab("lorentz","半圓回旋門",
       L(...muzzle(54),...muzzle(19),dim,10);A(...muzzle(42),102,55,gold,3.5);
       W(338,206,"q < 0",gold);
       if(shot&&pass)A(102,55+dy,102-38*Math.cos(alpha),55+dy+38*Math.sin(alpha),mint,3);
+      const rec=aim??-26,beta=deg(rec),caught=Math.abs(rec-tilt)<=5;
+      const cup=d=>at(102,181,-d,-beta);
+      P(path(20,t=>at(102,181,-54,deg(t*80-40))),steel,5);
+      L(...cup(54),...cup(36),dim,8);
+      C(...cup(36),5,shot&&pass&&(shot>1||caught)?mint:violet);
       if(angle==null){
         u.legacy("field","調整磁場",x=>[s,rnd((x-317)/23+4,4,10),a,0]);
         u.legacy("pole","磁場換向",()=>[-s,b,a,0],"tap");
-        u.legacy("fire","發射離子",()=>[s,b,a,1],"tap");
+        u.legacy("fire","發射離子",()=>[s,b,a,2],"tap");
       }
-      u.drag("gun","旋轉入射槍",...muzzle(54),(x,y)=>[s,b,a,0,rnd(Math.atan2(55-y,Math.max(1,102-x))*360/tau,-40,40)]);
+      u.legacy("send","發射反號離子",()=>[s,b,a,2,tilt,rec],"tap");
+      u.drag("gun","旋轉入射槍",...muzzle(54),(x,y)=>[s,b,a,0,rnd(Math.atan2(55-y,Math.max(1,102-x))*360/tau,-40,40),rec]);
+      u.drag("catch","旋轉接收器",...cup(54),(x,y)=>[s,b,a,0,tilt,rnd(Math.atan2(y-181,Math.max(1,102-x))*360/tau,-40,40)]);
     }else{
       A(26,55,97,55,gold,4);W(33,91,"q > 0",gold);A(92,181,32,181,mint,2);
     }
@@ -3689,17 +3696,19 @@ lab("lorentz","半圓回旋門",
         for(let j=0;j<14;j++)socket(323+10*j,y,j===b&&s===row?gold:dim,4);
       }
       W(390,121,"|B| "+f(b/10)+" T",blue,15);
+      const rec=aim??-26,caught=Math.abs(rec-tilt)<=5;
       u.drag("coil","線圈插頭 · 方向／強度",323+10*b,s>0?94:149,(x,y)=>
-        [y<121?1:-1,rnd((x-323)/10,0,13),a,0,tilt]);
-      R(393,188,56,36,bg,gold,8);u.tap("send","發射反號離子",421,206,()=>[s,b,a,1,tilt]);
+        [y<121?1:-1,rnd((x-323)/10,0,13),a,0,tilt,rec]);
+      R(393,188,56,36,bg,gold,8);u.tap("launch","發射反號離子",421,206,()=>[s,b,a,1,tilt,rec]);
       const report=!shot||!b?"":sign<0?" · ↑":wall>=0?" · 撞壁":(" · ↓ "+f(dy/10)+" cm"+(pass?"":" · Δ "+f((dy-126)/10)+" cm"));
-      return [shot&&pass,"α "+tilt+"° · B "+(b?(s>0?"⊙ ":"⊗ "):"")+f(b/10)+" T"+report,
+      return [shot&&pass&&(shot>1||caught),"α "+tilt+"° · B "+(b?(s>0?"⊙ ":"⊗ "):"")+f(b/10)+" T"+report,
         !shot?"先比較入射方向。斜射時入口和出口之間還是直徑嗎？":
         !b?"零場中沒有磁力，離子沿入射方向直行。":
         sign<0?"往上偏離了。比較兩排插孔的場向和電荷的正負。":
         wall>=0?"離子先撞到腔壁。磁場太弱時，整段圓弧放不進磁區。":
         dy<126?"回到入口這側太早。試著加大半徑，或讓入射更接近水平。":
-        "越過狹縫了。保持磁場，改變入射角可以讓弦比直徑短。"];
+        !pass?"越過狹縫了。保持磁場，改變入射角可以讓弦比直徑短。":
+        "離子已穿過狹縫，但出射角與入射角對稱，旋轉接收器對準出射方向。"];
     }
     u.tap("fire","發射離子",26,55,()=>[s,b,a,1]);
     return [false,shot?"2r = "+f(2*r/10)+" cm    ·    ↓":f(b/10)+" T","磁力與速度垂直，指向圓弧的圓心。"];
