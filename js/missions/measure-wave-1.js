@@ -353,13 +353,14 @@
     }
     assembly(o,q.i,3.6,theta,"brass");
     if(ref)for(const sign of [-1,1])k.hoop(flat([174,209,-29],sign*radii[ref.i]*3.6,0),6,2,"uv",[0,1,0]);
-    for(const [i,name] of ["珠串 A","珠串 B","珠串 C","珠串 D"].entries()){
+    const names=["珠串 A","珠串 B","珠串 C","珠串 D"];
+    for(let i=0;i<4;i++){
       const x=74+109*i,at=[x,196,63];
       k.box([x,214,63],102,14,36,i===q.i?"mint":"slate");
       k.box([x,202,63],15,12,20,"steel");
       assembly(at,i,1.68,0,i===q.i?"hot":"ceramic");
-      k.mark(name,at,"x"+i);
     }
+    pin(k,q,"x",names[q.i],(_,i)=>[74+109*i,196,63]);
     const top=[174,31,-29],h=flat(top,25,q.show?0:.82);
     k.rod(top,h,4,"brass");k.ball(h,9,"hot");
     k.mark("鬆開扭線",h,"read");
@@ -630,12 +631,12 @@
       k.rod([x,top,0],[x,top-8,0],29,q.i===i?"brass":"steel",25);
       k.rod([x,top-8,0],[x,top-20,0],9,"slate");
       k.box([x,top-20,0],31,5,10,q.i===i?"glow":"chrome");
-      k.mark(names[i],[x,top-21,0],"x"+i);
       for(let j=1;j<=N;j++){
         const a=j*2.4+tau*q.t*Math.sqrt(T/300),b=tau*q.t*Math.sqrt(T/300)+j*1.65;
         k.ball([x+20*Math.cos(a),mix(top+6,191,.5+.48*Math.sin(b)),18*Math.sin(a)],2.7,j%3?"ray":"sun");
       }
     }
+    pin(k,q,"x",names[q.i],(_,i)=>[67+i*78,176-[20,40,30,24][i]*3,0]);
     foot(k,391,85,-30);
     dial(k,[391,90,-8],53,q.show?q.ys[0]/200:null,q.reference?q.reference.ys[0]/200:null,10);
     const X=67+q.i*78,Y=177-[20,40,30,24][q.i]*3;
@@ -738,8 +739,8 @@
       const tip=v=>197-Math.sign(v)*(6+.27*Math.abs(v));
       k.arrow([x-11,197,68],[x-11,tip(Q[i]),68],2.1,"laser");
       k.arrow([x+11,197,68],[x+11,tip(W[i]),68],2.1,"sun");
-      k.mark(["操作 A","操作 B","操作 C","操作 D","操作 E"][i],at(i),"x"+i);
     }
+    pin(k,q,"x",["操作 A","操作 B","操作 C","操作 D","操作 E"][q.i],(_,i)=>at(i));
     const x=195+W[q.i]*q.t;
     foot(k,130,96,-32);foot(k,279,96,-32);
     k.rod([126,93,-12],[288,93,-12],56,"glass");
@@ -1065,7 +1066,6 @@
       k.rod([u,83,0],[u,83-3.25*load,0],19,"steel");
       for(let j=1;j<load;j+=2)k.hoop([u,83-3.25*j,0],19,1.05,"dark",[0,1,0]);
       k.hoop([u,103,0],r+2,2,active?"glow":"steel",[0,1,0]);
-      k.mark(names[i],[u,85,19],"x"+i);
       if(active&&q.show){
         // Limit from below: force first balances resistance. This is not
         // an expansion stroke, so the piston is still at its starting stop.
@@ -1073,6 +1073,7 @@
         k.arrow([u,83-3.25*load,23],[u,83,23],2.4,"laser");
       }
     }
+    pin(k,q,"x",names[q.i],(_,i)=>[x(i),85,19]);
     foot(k,405,94,-33);
     k.path([[x(q.i),160,0],[x(q.i),160,-46],[405,160,-46],[405,99,-46]],3.5,"copper");
     dial(k,[405,93,-10],49,q.show?q.ys[0]*q.t/50:null,q.reference?q.reference.ys[0]/50:null,10);
@@ -1100,8 +1101,8 @@
       k.box([x,y+11,2],64,18,51,"dark");
       k.box([x,y+41,-20],70,18,23,"slate");
       rock([x,y-8,4],r(i),i===q.i?"brass":"steel");
-      k.mark(["岩樣 A","岩樣 B","岩樣 C","岩樣 D"][i],[x,y-8,15],"x"+i);
     }
+    pin(k,q,"x",["岩樣 A","岩樣 B","岩樣 C","岩樣 D"][q.i],(_,i)=>[84+94*(i%2),78+100*Math.floor(i/2),15]);
     for(const x of [84,178])foot(k,x,78,-26);
     const y=ml=>216-1.9*ml;
     const R=37,shape=[[.8,0],[1,.12],[.91,.43],[1,.72],[.95,.87],[.63,1]];
