@@ -852,6 +852,12 @@
     const name=el("div","",header);
     const activityTag=el("span","tag",name,board?m.title:labels[m.kind]);
     const boardTitle=el("h1","",name,heading);
+    const infoBtn=button(header,"chip problem-info-toggle",ja?"\u8aac\u660e":"說明",()=>{
+      const open=wrap.classList.toggle("problem-info-open");
+      infoBtn.setAttribute("aria-expanded",String(open));
+    },"problem-info");
+    infoBtn.setAttribute("aria-expanded","false");
+    infoBtn.setAttribute("aria-controls","problem-story problem-goal");
     modes(header,origin,mode,board,trail);
     if(board)wrap.classList.add("investigating");
     const intro=!free&&feature?el("div","inquiry-intro",wrap):wrap;
@@ -864,7 +870,9 @@
     }
     const stations=(board||application)&&teacher?el("div","inquiry-nodes",intro):null;
     const boardStory=el("p","story",intro,board?feature[1]:m.story);
+    boardStory.id="problem-story";
     const prompt=el("p","mobile-goal",wrap,m.goal);
+    prompt.id="problem-goal";
     function applicationNodes(){
       stations.replaceChildren();
       stations.setAttribute("role","group");

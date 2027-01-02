@@ -1471,3 +1471,43 @@ html:has(.demo-map[open]){overflow:hidden}
     color: #005649;
   }
 }
+
+/* Mobile problem header: keep description and goal collapsed under the top-right
+   toggle button so the apparatus starts within the upper 60% of phone viewports. */
+.problem-info-toggle{display:none}
+@media screen and (max-width:760px){
+  :is(.mission,.field-room) .heading{align-items:center}
+  :is(.mission,.field-room) .heading>:first-child{flex:1 1 0;min-width:0}
+  .heading button.problem-info-toggle{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    flex:none;min-height:44px;min-width:44px;padding:.4rem .8rem;
+    font-size:.9rem;font-weight:650;white-space:nowrap;
+    color:var(--ink);border-color:color-mix(in srgb,var(--ink) 40%,var(--edge))
+  }
+  .heading button.problem-info-toggle::after{
+    content:"";width:7px;height:7px;flex:none;
+    border:solid currentColor;border-width:0 2px 2px 0;
+    transform:translateY(-2px) rotate(45deg)
+  }
+  .heading button.problem-info-toggle[aria-expanded=true]{
+    border-color:var(--sea);background:#143f42;color:#9effe5;
+    box-shadow:inset 0 0 0 1px var(--sea)
+  }
+  .heading button.problem-info-toggle[aria-expanded=true]::after{
+    transform:translateY(2px) rotate(225deg)
+  }
+  [data-theme=light] .heading button.problem-info-toggle[aria-expanded=true]{
+    color:#004d40;border-color:#007667;background:#def8ee;
+    box-shadow:inset 0 0 0 1px #007667
+  }
+  .mission:not(.problem-info-open) :is(.story,.brief),
+  .mission:not(.problem-info-open) .mobile-goal:not([hidden]),
+  article.field-room:not(.problem-info-open) .field-task :is(.field-question,.field-gesture){
+    display:none
+  }
+  .mission:not(.problem-info-open) .inquiry-intro{margin:8px 0 10px}
+  .mission:not(.problem-info-open) .inquiry-intro:not(:has(>:not(.story):not([hidden]))){display:none}
+  .mission:not(.problem-info-open):not(.maker) .work{margin-top:8px}
+  .mission:not(.problem-info-open) .inquiry-intro+.mobile-goal+.conflict+.work{margin-top:0}
+  .mission .measuring.has-ideas .meter-face{order:-1}
+}
