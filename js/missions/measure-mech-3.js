@@ -128,8 +128,9 @@
     for(let i=0;i<4;i++){
       const y=56+38*i;
       k.coil([60,y,16],[123,y,16],9,9,1.6+.35*i,"brass");
-      k.box([55,y,16],8,28,25,i===q.i?"mint":"steel");k.mark(labels[i],[86,y,26],"x"+i);
+      k.box([55,y,16],8,28,25,i===q.i?"mint":"steel");
     }
+    bind(k,q,"x",labels[q.i],(_,i)=>[86,56+38*i,26]);
     k.box([360,107,0],80,183,18,"slate");
     for(let n=0;n<=18;n++)k.box([382,D(n/2),10],n%2?11:24,n%2?1:2,2,"chalk");
     k.box([344,111,11],32,164,3,"dark");
@@ -218,8 +219,8 @@
       const u=75+80*j;
       k.box([u,201,51],71,29,6,j===x?"blue":"dark");
       for(let n=0;n<N[j];n++)k.box([u+6*(n-(N[j]-1)/2),208-.075*E[j],56],4,.15*E[j],4,"hot");
-      k.mark(labels[j],[u,201,57],"x"+j);
     }
+    bind(k,q,"x",labels[q.i],(_,j)=>[75+80*j,201,57]);
     disc(k,54,25,13,8,15,"red");k.mark("放開升降捲盤",[54,25,21],"read");
   });
 
@@ -386,8 +387,8 @@
       k.box([a,203,60],61,33,13,j===x?"blue":"dark");
       k.hoop([a-12,202,68],.7*R[j],1.8,"steel");
       k.arrow([a+5,202,68],[a+5+1.45*V[j],202,68],1.5,"ray");
-      k.mark(sites[j],[a,203,69],"x"+j);
     }
+    bind(k,q,"x",sites[q.i],(_,j)=>[76+j*83,203,69]);
     if(r)k.hoop([u,h,7],5.1*R[r.x],1.6,"uv");
   });
 
@@ -605,8 +606,8 @@
       k.box([55,h,13],41,29,7,i===x?"blue":"slate");
       k.hoop([49,h,18],5*R[i],1.4,"chalk");
       k.box([68,h,18],3,2*V[i],3,"sun");
-      k.mark(cards[i],[55,h,21],"x"+i);
     }
+    bind(k,q,"x",cards[q.i],(_,i)=>[55,26+40*i,21]);
     if(show){
       const v=speed(a),T=.2*(v*v/L+9.8*cos(a)),[u,h]=p(a);
       k.arrow([u,h,11],[u+5*v*cos(a),h-5*v*sin(a),11],2,"ray");
