@@ -68,7 +68,7 @@ function reference(r,p,q){
 }
 const point=degrees=>[round(416+38*sin(PI*degrees/180)),round(120-38*cos(PI*degrees/180))];
 const action=degree=>{
- const path=["wind"];
+ const path=["crank"];
  for(let d=90;d<degree;d+=90)path.push(...point(d));
  path.push(...point(degree));
  return path;
@@ -82,13 +82,12 @@ for(const r of [5,6,7])for(let p=6;p<=12;p++)for(let q=2;q<=11;q++){
  const path=[["hatch"],["pivot",80,159],["hand",40*(r+2),63],["@next"],["clevis",100+22*p,67],["winch",100+22*q,210]];
  const f=frame(S,m,path),legacy=old&&frame(old,before,path);
  const {F,wound,cap,limit,stop,reason}=reference(r,p,q);
- const motor=S.act(f,["haul"]),base=motor.base;
+ const motor=S.act(f,turn),base=motor.base;
  assert.equal(base[3],reason,"full "+[r,p,q,base[3],reason]);
  close(base[2],stop);close(base[5],wound(stop));
- same(base,S.act(f,turn).base);
- if(old)same(base,old.act(legacy,["haul"]).base);
  const full=S.frame(m,motor);
- assert.equal(full.won,reason===1);
+ assert.equal(full.won,false);
+ assert.equal(S.frame(m,S.act(full,["latch"])).won,reason===1);
  if(reason===2){
    assert(base[4]>=limit-1e-4);
    if(F(0)>limit)report.over++;else report.blocked++;
@@ -121,12 +120,11 @@ for(const r of [5,6,7])for(let p=6;p<=12;p++)for(let q=2;q<=11;q++){
    }
    if(!flag&&(was&&was.base[3]!==flag||abs(target-stopAmount)<.25)){
      const v=S.frame(m,state);
-     assert(!v.won&&v.controls.get("haul").apply);
-     same(S.act(v,["haul"]).base,base);
+     assert(!v.won&&v.controls.get("crank").apply);
      const saved=S.load(m,JSON.stringify({actions:[...path,cmd],proof:m.example}));
      assert(saved.proof);same(saved.steps.at(-1).state,state);
      // A return stroke to the uppermost stop may cross multiple quadrants.
-     const rev=["wind"];
+     const rev=["crank"];
      for(let j=cmd.length-4;j>0;j-=2)rev.push(cmd[j],cmd[j+1]);
      rev.push(416,82);
      const back=S.act(v,rev).base;
