@@ -7129,10 +7129,10 @@ lab("optical-instruments","讓望遠鏡對焦星點",
 lab("malus-law","把反光壓到一半",
  "保留連桿。把中央的半波片 λ/2 放到任一路的上半圈，沿圈轉片。它讓金色偏振方向對片軸鏡射成紫線。拖藍軸下端轉動兩片檢偏片，讓兩路各通過 50%。",
  "馬呂斯定律看的是進入檢偏片前的偏振方向和檢偏軸的夾角。理想半波片不吸收光，入射方向與片軸差幾度，出射方向就在片軸另一側偏幾度。",
- [0,0,1],[["retarder",405,53],["pairA",93,166]],(s,u)=>{
+ [0,0,1],[["plate",405,53],["joinA",93,166],["confirm"]],(s,u)=>{
   // A half-wave plate with fast axis ψ reflects a linear polarization
   // direction θ to 2ψ−θ (mod 180°), leaving the input intensity intact.
-  const slot=s[3]??-1,axis=s[4]??0,live=u.final&&slot!==-2;
+  const slot=s[3]??-1,axis=s[4]??0,live=u.final&&slot!==-2,sure=s.length===5?1:s[5]??0;
   if(u.final&&slot===-2)u.archive?.("A 入射偏振為 15°，B 為 75°。用連桿或獨立轉動兩片檢偏片，讓兩路各通過 50%。角度都從水平起算。","馬呂斯定律取決於偏振方向和檢偏軸的夾角。兩檢偏片的絕對角度不同，仍可給出相同透光率。",null);
   const input=i=>live&&slot===i?2*axis-(15+60*i):15+60*i;
   const T=s.slice(0,2).map((q,i)=>Math.cos(rad(q-input(i)))**2);
@@ -7160,12 +7160,16 @@ lab("malus-law","把反光壓到一半",
       const left=x-51*Math.cos(a),bottom=111+51*Math.sin(a);
       collar(left,bottom,blue,6);
       u.legacy("AB"[i],"檢偏片"+"AB"[i],old);
-      u.drag("pair"+"AB"[i],i?"從 B 轉連動藍軸":"從 A 轉連動藍軸",left,bottom,(p,r)=>{
+      // Saved wins used "pairA"/"pairB" and "retarder" and ended without a confirmation.
+      // They replay as before (five entries); live turns add a trailing 0 until confirmed.
+      const join=tail=>(p,r)=>{
         const d=Math.hypot(p-x,r-111);
         if(d<21||d>101||p>x+21||r<91)return s;
         const v=5*tick(deg(Math.atan2(r-111,x-p))/5,0,18);
-        return [v,v,1,slot,axis];
-      },"AB"[i]+" "+q+"°");
+        return [v,v,1,slot,axis,...tail];
+      };
+      u.legacy("pair"+"AB"[i],i?"從 B 轉連動藍軸":"從 A 轉連動藍軸",join([]));
+      u.drag("join"+"AB"[i],i?"從 B 轉連動藍軸":"從 A 轉連動藍軸",left,bottom,join([0]),"AB"[i]+" "+q+"°");
     }else u.drag("AB"[i],"檢偏片"+"AB"[i],x+dx,111-dy,old,"AB"[i]+" "+q+"°");
   });
   for(const x of [195,277])R(x-6,103,12,16,dim,steel);
@@ -7180,20 +7184,29 @@ lab("malus-law","把反光壓到一半",
       W(236,46,"λ/2",violet,16);W(236,70,axis+"°",ink,15);
     }
     const x=slot===0?125:347;
-    u.drag("retarder","安裝或轉動半波片",slot<0?236:x+81*Math.cos(rad(axis)),slot<0?48:111-81*Math.sin(rad(axis)),(p,q)=>{
+    // Only after both linked-analyser readings are seen at 50% can the learner
+    // confirm which path the plate matched. Any later turn drops the confirmation.
+    if(slot>=0){
+      const equal=T.every(v=>Math.abs(v-.5)<.001);
+      R(206,156,60,24,sure?mint:steel,equal?violet:dim,2);W(236,168,sure?"已確認":"確認配光",ink,13);
+      u.tap("confirm",slot?"確認 B 路配光":"確認 A 路配光",236,168,()=>equal?[s[0],s[1],s[2],slot,axis,1]:s);
+    }
+    const place=tail=>(p,q)=>{
       const i=p<236?0:1,dx=p-(i?347:125),dy=111-q,r=Math.hypot(dx,dy);
       if(r<36||r>109||dy<-15)return s;
       // The pass axis is a line. A half turn covers its full set of
       // orientations; taking a negative dx to be 90° loses half of them.
       const bearing=deg(Math.atan2(dy,dx));
       const v=5*tick((bearing<0?bearing+180:bearing)/5,0,36);
-      return [s[0],s[1],1,i,v];
-    },slot<0?null:(slot?"B ":"A ")+axis+"°");
+      return [s[0],s[1],1,i,v,...tail];
+    };
+    u.legacy("retarder","安裝或轉動半波片",place([]));
+    u.drag("plate","安裝或轉動半波片",slot<0?236:x+81*Math.cos(rad(axis)),slot<0?48:111-81*Math.sin(rad(axis)),place([0]),slot<0?null:(slot?"B ":"A ")+axis+"°");
   }else u.tap("unlink",s[2]?"解開檢偏片連桿":"接回檢偏片連桿",240,111,link);
   const read="Tᴀ = "+n(100*T[0],1)+"% · Tʙ = "+n(100*T[1],1)+"%";
-  return [(live?slot>=0:!s[2])&&T.every(v=>Math.abs(v-.5)<.001),read+(live&&slot>=0?
+  return [(live?slot>=0&&!!sure:!s[2])&&T.every(v=>Math.abs(v-.5)<.001),read+(live&&slot>=0?
     " · λ/2 "+(slot?"B":"A")+" "+axis+"° · θ′ = "+((input(slot)+180)%180)+"°":""),
-    slot===-2?"看藍色檢偏軸和金色入射偏振方向的夾角。":slot<0?"先轉連動藍軸，試著使其中一路透過一半。另一側可利用半波片改變入射方向。":"半波片只在一路。先看沒有半波片的那一路，再用片軸鏡射修正另一路。"];
+    slot===-2?"看藍色檢偏軸和金色入射偏振方向的夾角。":slot<0?"先轉連動藍軸，試著使其中一路透過一半。另一側可利用半波片改變入射方向。":sure?"半波片只在一路。先看沒有半波片的那一路，再用片軸鏡射修正另一路。":slot>=0&&T.every(v=>Math.abs(v-.5)<.001)?"兩路都是 50%。按下確認，記下是哪一路裝了半波片。":"半波片只在一路。先看沒有半波片的那一路，再用片軸鏡射修正另一路。"];
 
 });
 

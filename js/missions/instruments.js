@@ -436,7 +436,6 @@
     ["seismic-waves",[5,8,8]],
     ["string-harmonic-spectrum",[7,7]],
     ["critical-angle",[7]],
-    ["malus-law",[4]],
     ["rgb-color-mixing",[6]],
     ["fiber-optics",[6]],
     ["prism-spectrometer",[3,6]],

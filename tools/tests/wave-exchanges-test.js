@@ -448,18 +448,18 @@ lab("critical-angle",({start,go,view,won,model})=>{
   const dark=go(ready,incidence(50),sensor(283,85),fill,fill);
   assert(dark.base[8]>90&&dark.base[3]===1&&dark.base[7]===0&&!won(dark),"a bright upper window and dry TIR alone cannot prove correct alignment");
 });
-lab("malus-law",({final,go,won,model})=>{
+lab("malus-law",({final,go,won,model,view})=>{
   let wins=0;
-  assert(S.same(final,go(final,["retarder",125,111])),"cannot mount at the axle");
+  assert(S.same(final,go(final,["plate",125,111])),"cannot mount at the axle");
   // An unoriented axis wraps around at the horizon, never saturates.
-  eq(go(final,["retarder",205,125]).base[4],170);
-  eq(go(final,["retarder",45,125]).base[4],10);
+  eq(go(final,["plate",205,125]).base[4],170);
+  eq(go(final,["plate",45,125]).base[4],10);
   for(const j of [0,1])for(let a=0;a<=180;a+=5){
-    const x=j?347:125,ret=["retarder",Math.round(x+81*Math.cos(rad(a))),Math.round(111-81*Math.sin(rad(a)))];
+    const x=j?347:125,ret=["plate",Math.round(x+81*Math.cos(rad(a))),Math.round(111-81*Math.sin(rad(a)))];
     const plate=go(final,ret);
     eq(plate.base[3],j);eq(plate.base[4],a);
     for(let q=0;q<=90;q+=5){
-      const dial=[j?"pairA":"pairB",Math.round((j?125:347)-63*Math.cos(rad(q))),Math.round(111+63*Math.sin(rad(q)))];
+      const dial=[j?"joinA":"joinB",Math.round((j?125:347)-63*Math.cos(rad(q))),Math.round(111+63*Math.sin(rad(q)))];
       const s=go(plate,dial);eq(s.base[0],q);eq(s.base[1],q);
       const expected=[15,75].map((theta,k)=>{
         const ux=Math.cos(rad(a)),uy=Math.sin(rad(a));
@@ -469,12 +469,33 @@ lab("malus-law",({final,go,won,model})=>{
       });
       const strips=model(s).forms.filter(f=>f.kind==="box"&&f.mat==="glow");
       for(let i=0;i<2;i++)eq((strips.find(f=>(f.at[0]>236)===!!i)?.w||0)/114,expected[i]);
-      assert.equal(won(s),expected.every(x=>Math.abs(x-.5)<1e-7));
-      if(won(s)){assert(won(go(final,dial,ret)));wins++;}
+      const equal=expected.every(x=>Math.abs(x-.5)<1e-7);
+      // Equal readings alone no longer pass; the learner must confirm the matched path.
+      assert.equal(won(s),false);
+      const sure=go(s,["confirm"]);
+      assert.equal(won(sure),equal);
+      assert.equal(S.same(sure,s),!equal,"confirm needs equal readings");
+      if(equal){
+        assert(won(go(final,dial,ret,["confirm"])));wins++;
+        eq(sure.base[5],1);
+        assert(!won(go(sure,["plate",Math.round(x+81*Math.cos(rad(a+5))),Math.round(111-81*Math.sin(rad(a+5)))])),"a later turn voids the confirmation");
+        // Saved five-entry transcripts (retarder/pair keys) keep winning without a confirmation.
+        const old=S.history(S.labs.get("malus-law"),[...S.labs.get("malus-law").example.filter(a=>a[0]==="A"||a[0]==="@next"),["retarder",ret[1],ret[2]],[j?"pairA":"pairB",dial[1],dial[2]]]).at(-1).state;
+        assert.equal(old.base.length,5);assert(won(old));
+      }
     }
   }
   assert.equal(wins,10,"two optical paths and five marked orientations, including equivalent ends of the axis");
-  assert(S.same(final,go(final,["pairA",405,112])),"do not turn the wrong disk from off the rail");
+  // Independent counterexample to the old rule: a plate on B at 90° sends 75° to 2*90-75=105°.
+  // With the linked analysers at 60°, Ta=cos²(60-15)=50% and Tb=cos²(60-105)=50%, so
+  // two drags used to pass. Now the same two drags only set up the readings.
+  const blind=go(final,["plate",347,30],["joinA",Math.round(125-63*Math.cos(rad(60))),Math.round(111+63*Math.sin(rad(60)))]);
+  for(const t of [15,105])assert(Math.abs(Math.cos(rad(60-t))**2-.5)<1e-12);
+  assert.equal(blind.base[3],1);assert.equal(blind.base[4],90);assert.equal(blind.base[0],60);
+  assert(!won(blind),"two drags reach the equal readings without proving which path was matched");
+  assert(won(go(blind,["confirm"])));
+  assert.equal(S.act(view(final),["confirm"]),null,"nothing to confirm before a plate is on a path");
+  assert(S.same(final,go(final,["joinA",405,112])),"do not turn the wrong disk from off the rail");
 });
 lab("fizeau-light-speed",({start,go,view,won,model})=>{
   const gears=[500,750,1000];

@@ -6255,7 +6255,7 @@
         }
         const bottom=[x-51*cos(v),107+51*sin(v),27];
         ball(bottom,6,"blue");
-        k.slide(i?"連動檢偏軸 B":"連動檢偏軸 A",bottom,"pair"+"AB"[i],sample(36,t=>[x-51*cos(PI*t/2),107+51*sin(PI*t/2),27,x-1-51*cos(PI*t/2),111+51*sin(PI*t/2)]));
+        k.slide(i?"連動檢偏軸 B":"連動檢偏軸 A",bottom,"join"+"AB"[i],sample(36,t=>[x-51*cos(PI*t/2),107+51*sin(PI*t/2),27,x-1-51*cos(PI*t/2),111+51*sin(PI*t/2)]));
       }else k.slide(i?"檢偏軸 B":"檢偏軸 A",head,"AB"[i],sample(36,t=>[x+58*cos(PI*t/2),107-58*sin(PI*t/2),27,x-1+63*cos(PI*t/2),111-63*sin(PI*t/2)]));
     }
     for(const x of [191,283]){
@@ -6275,8 +6275,9 @@
         rod([237,44,6],[237,44,32],5,"steel");
       }
       const point=slot<0?[237,44,32]:[(slot?348:126)+81*cos(rad(axis)),107-81*sin(rad(axis)),32];
-      k.pad("半波片快軸",point,"retarder",plateMap(23,12,459,126,(x,y)=>[x+1,y-4,32]));
+      k.pad("半波片快軸",point,"plate",plateMap(23,12,459,126,(x,y)=>[x+1,y-4,32]));
       mark("耦合軸套",[237,107,20]);
+      if(slot>=0)mark("確認配光",[237,142,20],"confirm");
     }else mark("耦合軸套",linked?[237,107,20]:[206,107,20],"unlink");
   });
 
