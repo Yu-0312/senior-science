@@ -3,11 +3,11 @@
  "tests": {
   "a11y-test.js": {
    "result": "pass",
-   "hash": "f5f0a7d874acc7b1a383047d5eefc7aec8d03044f37fc6fb6378363997ec7758",
+   "hash": "dc2d93c4376dd4c047699e0958a1e08658f5199d2888881e0f5c30fb07a56188",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 12 項，失敗 0 項",
-   "seconds": 6.6,
+   "seconds": 7.4,
    "deps": [
     "css/style.css",
     "js/advanced-curriculum.js",
@@ -45,9 +45,9 @@
   },
   "apparatus-guide-test.js": {
    "result": "pass",
-   "hash": "10f7580f91a00e4c85bc133b7b9dc2013cf9673f78053020071f1ef6dbfc3b4e",
+   "hash": "97483c5bb63788547f1e820c734b7c3b43b22e561844c4aed5d9c0a72a4c52f1",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 0.1,
    "deps": [
@@ -59,11 +59,11 @@
   },
   "ask-test.js": {
    "result": "pass",
-   "hash": "49cc033f9e08f672d233d55b6194eef250d58841e65ace8e996abbe07737a0d2",
+   "hash": "f65c65fe77a9d4e20ad9178fb37ccecb5ae65fb81a99a731505e6622eb3622cf",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 32 項，失敗 0 項",
-   "seconds": 8.8,
+   "seconds": 7.7,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -100,11 +100,11 @@
   },
   "audit-buttons.js": {
    "result": "pass",
-   "hash": "bbaa4c953614fe19ae5e08cefef87f7dfd547a98539364a4987e50c0973ed817",
+   "hash": "9322a9289590b46fcfcde2cf797f79985cb50d7c74813af1b22b180c681d4a56",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 2 項，失敗 0 項",
-   "seconds": 30.6,
+   "seconds": 27.6,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -141,11 +141,11 @@
   },
   "bank-test.js": {
    "result": "pass",
-   "hash": "689863edfa1111f9bdabb5a622af21b0276a66dd2480f8e6b6c268040d7c69c9",
+   "hash": "34c4f484e3e387c7977774509b08623af895bc2aaa3d30b01817c7da4c4fc352",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 13 項，失敗 0 項",
-   "seconds": 0.2,
+   "seconds": 0.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -252,11 +252,11 @@
   },
   "bilingual-package-test.js": {
    "result": "pass",
-   "hash": "312a8d63a3f008c6b9a446fc4beb4ab1e456e7522c3bc944b3b006d6672e1609",
+   "hash": "234264829c9295e7d766cf1c51fda2d6635ce0c9743b80fc295902ae63eb23ba",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ Two languages, 904 pages from one build. Incorrect version and changed page fixtures rejected.",
-   "seconds": 2.2,
+   "seconds": 0.4,
    "deps": [
     "duo/embed.html",
     "duo/index.html",
@@ -336,11 +336,11 @@
   },
   "build-consistency.js": {
    "result": "pass",
-   "hash": "36581971e6c3a125f41924a350fd50869dc73802c309440202bf2d79ddd95ca0",
+   "hash": "4f01afba031adcaa648954915d555274c6bf9bb782b99fbbdf3099b32ed12790",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 8 項，失敗 0 項",
-   "seconds": 0.5,
+   "seconds": 0.1,
    "deps": [
     "css/*",
     "duo/*",
@@ -388,9 +388,9 @@
   },
   "chase-test.js": {
    "result": "pass",
-   "hash": "13a05fa9279bff3c6a3d515a05b62f60ba7cb06fe9565d3a7f5b30a223c43455",
+   "hash": "18edb61d16e5a00e550dd63f4188442ef66565481b925d56918b9d070d8e96f5",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 19 項，失敗 0 項",
    "seconds": 0.3,
    "deps": [
@@ -761,12 +761,13 @@
   },
   "contrast-test.js": {
    "result": "pass",
-   "hash": "dc8aaaf075a606e8e9e1a810acf1ccc74f25313aa952f4e249492379289b2f55",
+   "hash": "8ca4387c5ac2abfea43cadc1bcff9dc5644f05d2c8e5bd0d8c0c6347a0801c31",
    "date": "2027-01-02",
-   "commit": "95d79d846",
-   "summary": "通過 5 項，失敗 0 項",
+   "commit": "d454b0352",
+   "summary": "通過 8 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
+    "css/missions.css",
     "css/style.css",
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -803,11 +804,11 @@
   },
   "control-response-test.js": {
    "result": "pass",
-   "hash": "fe0c219e0a3c2e67fb4abcaeb2dbb89314fd47732b66fb0067e86c88fd926e5d",
+   "hash": "3b9805aafecf4e75a039dcdd97347711441541fc43fd2fadf21f795f6228f422",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 7 項，失敗 0 項",
-   "seconds": 15.5,
+   "seconds": 19.8,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -844,11 +845,11 @@
   },
   "counting-statistics-test.js": {
    "result": "pass",
-   "hash": "1e624f75afa5788105c20b0b61337bf888d6bd878d059356a5c1e8f73331bd6a",
+   "hash": "9dbabbfbc7f70b092d3a387838c67d4b3726d42074955db737b4895615205a68",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.2,
+   "seconds": 6.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -906,11 +907,11 @@
   },
   "design-audit.js": {
    "result": "pass",
-   "hash": "9eccbfb6f22b23e2a3a88df6f8084d84bec17e08708aec26a44b660c475738ba",
+   "hash": "a0bdcaaeb6b1a44948f41e2520487f6a2feb0642d3a471f3fdfe6b2c55d026a2",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 13,
+   "seconds": 16.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -947,11 +948,11 @@
   },
   "drag-test.js": {
    "result": "pass",
-   "hash": "7ff4e32d4bffe3f8b3b6c413d306ff19cb7449b978ff81cbeab0ea55408f2b8d",
+   "hash": "9f8249982499fdcb9d25b31a76042ae5249cb2feafff5e2f4c2c8458a0ba94f6",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 5 項，失敗 0 項",
-   "seconds": 9.6,
+   "seconds": 13.4,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -1002,11 +1003,11 @@
   },
   "duo-lab-test.js": {
    "result": "pass",
-   "hash": "e73ecace7473ebe2b1816031ea48ab56890fa941a60b3a7886b8a9853325a6d1",
+   "hash": "4cf8cbc83f4e3671905fc439f4cd3f272b3850fc2b518dc652bf9421827a231d",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 19 項，失敗 0 項",
-   "seconds": 10.5,
+   "seconds": 15.4,
    "deps": [
     "duo/duo.js",
     "duo/embed.html",
@@ -1113,11 +1114,11 @@
   },
   "em-circuit-evidence-test.js": {
    "result": "pass",
-   "hash": "00bfd0c38596b2d055839eac0b4293768e1bbde8bf8808ced253181a0f69a729",
+   "hash": "4d93aae643df3e896f355c5dfdae246ba6078c41e432ba5b0ec49c8eb9f07be3",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.5,
+   "seconds": 6.7,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -1490,9 +1491,9 @@
   },
   "em-orientation-test.js": {
    "result": "pass",
-   "hash": "bedfac928a450ea04d2f1c8976462713c8dc1da6eb35cec9b4e7dc63a986801f",
+   "hash": "831d9eb75c7940712a521b1d0f1baa024fa24721d35c19c41b7fafa379b19da8",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 6.2,
    "deps": [
@@ -1655,11 +1656,11 @@
   },
   "em-test.js": {
    "result": "pass",
-   "hash": "f6c719b794d792d8d6b2d7f1f4ac8b4157e7dcef3ea7f5aa0595502848427707",
+   "hash": "ca93aa41ace27cad382c530b627e576d13293e55f2386f9ec9774b20497c47b7",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 35 項，失敗 0 項",
-   "seconds": 0.4,
+   "seconds": 0.6,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -1804,11 +1805,11 @@
   },
   "exam-test.js": {
    "result": "pass",
-   "hash": "dd78a3f2c28fd691a8962dd651a440381c486e22d1f842e2273d594ef62c13cf",
+   "hash": "81873531969bf85f98677618d50483c9bc76644d622961be71a8bb59ad7fc1e3",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 9 項，失敗 0 項",
-   "seconds": 4.3,
+   "seconds": 4.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -1854,11 +1855,11 @@
   },
   "explore-test.js": {
    "result": "pass",
-   "hash": "bfd2d1154499045049a44f375dbe7ee62f73504e0faf1db74fbd338fc2f609de",
+   "hash": "c5c1d5d17e42a65e366b7e5afd16128b26ef64d24cbc68aea45fa2bccd2bc485",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 471 項，失敗 0 項",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "deps": [
     "ja/js/explore-checks.js",
     "ja/js/teacher-questions.js",
@@ -1942,9 +1943,9 @@
   },
   "field-test.js": {
    "result": "pass",
-   "hash": "8414363b011bef49b6478c7de72cbf6d79107703d6a57aab2ffc213e2bbe3c2d",
+   "hash": "c132945bd8a9933e6f6e24d54e04b34c2d0106b657d875eb03865dba44a264ec",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ ja/ 678 cases, 1596 settings axes, 148543 combinations, 4746 frames, 226 models, 18306 rounded gestures",
    "seconds": 4.2,
    "deps": [
@@ -1999,11 +2000,11 @@
   },
   "formula-text-test.js": {
    "result": "pass",
-   "hash": "a8104e1870bd0a89f2a531ec1f2054eb28d0b711bfca55c8105dc50675e87284",
+   "hash": "9451a3b7db86c872439bc56e86ce909a8f0fa502c186e03d0f4637f107b101f5",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 33 項，失敗 0 項",
-   "seconds": 0.2,
+   "seconds": 0.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2040,11 +2041,11 @@
   },
   "frame-language-test.js": {
    "result": "pass",
-   "hash": "d36ad1e5105ae93b4d663506b3291da6630ea6fa300268d1f276a0f09df287bd",
+   "hash": "9ba77c65a959b424e76893d5bdee200e4489b714a322d1472b38e7f7093e234a",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ 檢查 720 組中日文分鏡的比較量與排序",
-   "seconds": 12.4,
+   "seconds": 15.7,
    "deps": [
     "ja/js/advanced-curriculum.js",
     "ja/js/comprehensive-curriculum.js",
@@ -2181,11 +2182,11 @@
   },
   "goal-scale-test.js": {
    "result": "pass",
-   "hash": "e18aadd2eea25d582b019f83dfdeb8876ce79a955d55cade12f109bddee80a0f",
+   "hash": "63cb8d484031e57f303aa4aeb079e54c3c179febc1c4379b65c85ba55660494f",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 56 項，失敗 0 項",
-   "seconds": 0.3,
+   "seconds": 0.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2222,11 +2223,11 @@
   },
   "graph-ink-test.js": {
    "result": "pass",
-   "hash": "a91e2efd1b134dfa9b8396aa025478f00e5b60b649e91c4c35043da36a43c18b",
+   "hash": "4d677f05c33a496bf125dd06f8d6d6ea7251e4cd5b5356d0898f99e7059f376a",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 6 項，失敗 0 項",
-   "seconds": 11.7,
+   "seconds": 13.1,
    "deps": [
     "css/style.css",
     "js/advanced-curriculum.js",
@@ -2286,9 +2287,9 @@
   },
   "homework-test.js": {
    "result": "pass",
-   "hash": "57a049c0e8ba6e84d9a380030a2d39ff9cb75e0ea02f82681aff15a51298fb19",
+   "hash": "508aee23aa6479608a5de96932909fe5fb8c9a58f6ec6386da2119a6bbd09f53",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 20 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -2328,9 +2329,9 @@
   },
   "impulse-profile-test.js": {
    "result": "pass",
-   "hash": "b071a8a205b8fba3f230550df8435fbb9bfee89efa5087ded9a66581e9f8d224",
+   "hash": "b39f93dccc4d122348a1096eee16c7e1fd6a6c587c8c873ca92cc1e249a3c7f0",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 6.2,
    "deps": [
@@ -2368,9 +2369,9 @@
   },
   "ink-test.js": {
    "result": "pass",
-   "hash": "9c0d1d44be513bfd30157ac1a7f135935579f5ef57c39243f65df14358ad6e1b",
+   "hash": "f09e99dcecad5023df74d4bce51d307ad637ea0109c9528f0b3ddaeabc9a6723",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 19 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -2410,9 +2411,9 @@
   },
   "ink-wave-test.js": {
    "result": "pass",
-   "hash": "92d86d53eac93c1bd87dc3d8fc81ff4b3f4f98285d1fca9130fea384e81c4072",
+   "hash": "f40e115c549f7295ae841672faad0f6ec27925f5238d761e4c6741b05ccb4846",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 6.5,
    "deps": [
@@ -2642,11 +2643,11 @@
   },
   "insight-test.js": {
    "result": "pass",
-   "hash": "865ce7ad8a8fed2edb2e4cec0c72619956a54c0046d8bff26bc5a2e9e48cc64e",
+   "hash": "acdb5105d08b01f4496ec7a35a74b26420b97e9e6492c1adc7605b61eb823f89",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 22 項，失敗 0 項",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2685,11 +2686,11 @@
   },
   "ja-test.js": {
    "result": "pass",
-   "hash": "04b7ed226c676add3512ad1b9a2bb3a6b4548c0e449ab82511a58271062b24e0",
+   "hash": "48ec8d75f224a709aae366cffa4f36c36081957218ba8d1d1fa0733fce0c02b3",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 12 項，失敗 0 項",
-   "seconds": 41,
+   "seconds": 34.4,
    "deps": [
     "css/*",
     "duo/*",
@@ -2735,11 +2736,11 @@
   },
   "kinematics-stage-test.js": {
    "result": "pass",
-   "hash": "e4e3a173707716ff4b6b93a34d59d9956cdbb0b93061f66352cee8b5f7c9a4f7",
+   "hash": "b16edfceda8a9f6f5264cf268f05411504b86cb5d33f5051bf7d24c1b242553e",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ 57 kinematics stage settings, apexes, flashes and shoreline arrivals",
-   "seconds": 7,
+   "seconds": 8.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2775,9 +2776,9 @@
   },
   "lab-start-test.js": {
    "result": "pass",
-   "hash": "c30ebc8d64c70c3651bf21a0f1fe236a4cfb34fa1930bc966fc6b1fadbbca616",
+   "hash": "1a028d7bf0ffdacef502870b10c8a313f24349bfd411702ef3e8f175cfc9787a",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 11 項，失敗 0 項",
    "seconds": 0.2,
    "deps": [
@@ -2837,11 +2838,11 @@
   },
   "lab3d-parts-test.js": {
    "result": "pass",
-   "hash": "56daeda061afcdb064ae65af85821a7e0ac29d5069662956fc1b4766cb0fef93",
+   "hash": "faca66301e961ae70d26a6e9b759ad852d315885998d34023dc223ec63b3184b",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 0.3,
+   "seconds": 0.5,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2884,11 +2885,11 @@
   },
   "lab3d-scale-test.js": {
    "result": "pass",
-   "hash": "1e7be5224e5a19cc3bf3eabba5f542947ea224020643bac89705c33eb6c80645",
+   "hash": "e36519b7360ecbd04aa8eef07335f56097d1bcc88cecbb6702af438053fde8ab",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.5,
+   "seconds": 7,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2931,11 +2932,11 @@
   },
   "label-test.js": {
    "result": "pass",
-   "hash": "2e1d34ea791e3588b435ddb2ea780eb17a26f9f21d0ae8ec54632863279c991f",
+   "hash": "a896cadb26a4b8caf27991d6342e8ab61f84d06b56293a6727f53b6058052e3b",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 25 項，失敗 0 項",
-   "seconds": 0.1,
+   "seconds": 0.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -2972,9 +2973,9 @@
   },
   "launch-test.js": {
    "result": "pass",
-   "hash": "b072022e4c0f1e80a0638b311448eed445bca56d3466563d3cf192e1a909b190",
+   "hash": "c51d48927a5737b6ac37d4894b1b395ef69d11cb6f8c545cdc50975704a713c1",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 6 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -2990,9 +2991,9 @@
   },
   "layout-test.js": {
    "result": "pass",
-   "hash": "d00e3b183170ae6ecb0beb5b284023daf6d0ab901519460c97779198beca2fdc",
+   "hash": "fc6030159086a2c82fdcc5c874098416b5f49d99561f2eee191099654bed54d1",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 22 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -3048,11 +3049,11 @@
   },
   "lesson-board-test.js": {
    "result": "pass",
-   "hash": "b61ae2ea764534f974f489ec7220014b045e15106e5bcd70b955737979c76d94",
+   "hash": "0775ca654874b6af8e771e872fe803866dfd6cf48bb7a58fac7a7c9c1b052321",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ 3253 live observations, 666 teacher nodes, 630 full meshes",
-   "seconds": 22.2,
+   "seconds": 23.6,
    "deps": [
     "ja/js/lab3d/*",
     "ja/js/missions/hardware.js",
@@ -3136,11 +3137,11 @@
   },
   "lifecycle-test.js": {
    "result": "pass",
-   "hash": "a93ac07db7b18b1dd9ce7d23eeea0f3a7690266dd7b1a4a179bdcaa81995dfac",
+   "hash": "6d2b5e901a105c63ae2e011d56b32779eecb62aa2cecc3f866b718a17b909141",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 15 項，失敗 0 項",
-   "seconds": 11.6,
+   "seconds": 14.4,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -3202,11 +3203,11 @@
   },
   "locale-page-test.js": {
    "result": "pass",
-   "hash": "25236a7f6cc2c8c3507d4ae509f560aa7f873bd4fef7087f57cc8ab9483d9d91",
+   "hash": "c78c0c50284d0a7534b04f84db784ce83b444e4a7c6b04c77cde078a2cd597a2",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 8 項，失敗 0 項",
-   "seconds": 0.7,
+   "seconds": 0.9,
    "deps": [
     "experiments.html",
     "index.html",
@@ -3678,11 +3679,11 @@
   },
   "loop-test.js": {
    "result": "pass",
-   "hash": "66dfc4cf0b8927ad3e386f787c6b9db900d66b3dfb5ed24ca605548ccda19d1d",
+   "hash": "380702cbdc5218103212511b64ddec6aca63a5d63c141672d1e8015444e22a5b",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 32 項，失敗 0 項",
-   "seconds": 0.2,
+   "seconds": 0.5,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -3719,11 +3720,11 @@
   },
   "meaning-audit.js": {
    "result": "pass",
-   "hash": "3a4233fa03d4da3cfcb16e96718813d0d8bc345d19ca0442541e810a11d66a01",
+   "hash": "5770c055735ee6630b76e9116b3778e49195be81ad7353013beb92806ec149b9",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 2 項，失敗 0 項",
-   "seconds": 83.7,
+   "seconds": 104.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -3778,11 +3779,11 @@
   },
   "mech-art-test.js": {
    "result": "pass",
-   "hash": "3e6a86fb97f6716f08e04451ad64450d6b9f5882dcc46689bf5ebadf6aa8779e",
+   "hash": "6283f0dec3934004942bb385c24baf7a8108f170c183523fafd3d87531ba9f7f",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 52 項，失敗 0 項",
-   "seconds": 0.8,
+   "seconds": 1.3,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -4015,11 +4016,11 @@
   },
   "mechanics-explore-test.js": {
    "result": "pass",
-   "hash": "5dda5b0a4730c058978dca7e71fd634d64affd104a450d2a38bc086d9fc84711",
+   "hash": "116cb87568a289edad351bef846df879dbda468163d83a4e8c7fdafe0c622d1b",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.6,
+   "seconds": 6.9,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -4126,9 +4127,9 @@
   },
   "metrology-test.js": {
    "result": "pass",
-   "hash": "3a58478659efdb77c261f33cc218bf28d1f6d03a7a9ede77869b84709322e9da",
+   "hash": "2907d27d4504762f960d49201be1e1061d8b726ca5643fc887100f70cc96346a",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 27 項，失敗 0 項",
    "seconds": 0.4,
    "deps": [
@@ -4166,11 +4167,11 @@
   },
   "minify-test.js": {
    "result": "pass",
-   "hash": "681c4a0d5805d5732a299534cbc12b62f229a00af1615527c39b3fbab5005272",
+   "hash": "6e2c5bf7d00bdda17bff092ade46b7456f6d4ef85ba4101fbabcf95beb30fa7c",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 41 項，失敗 0 項",
-   "seconds": 2.6,
+   "seconds": 2.5,
    "deps": [
     "css/*",
     "duo/*",
@@ -4200,9 +4201,9 @@
   },
   "mission-access-test.js": {
    "result": "pass",
-   "hash": "c6219f9ba4bba2fea53f0ac0b3f7f569ad404050cc1f1e70bbf8189a63293774",
+   "hash": "6a78b1f9045a668df255ac6fd6233976324aa7ac7d8c3729366f91da40ded914",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 0.3,
    "deps": [
@@ -4262,6 +4263,7 @@
     "js/site-config.js",
     "js/teaching-cards.js",
     "js/teaching-notes.js",
+    "missions.html",
     "tools/tests/harness.js",
     "tools/tests/mission-access-test.js"
    ]
@@ -4299,11 +4301,11 @@
   },
   "mode-test.js": {
    "result": "pass",
-   "hash": "91f744b6df2510f3e6761295b06b2775624eb5f343684a61cc6e066c0569d5ac",
+   "hash": "b7a005adf48c702286345d3b7ea4c6464530ca07f88cb50875fea5e632e006c5",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 3 項，失敗 0 項",
-   "seconds": 11.8,
+   "seconds": 13.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -4340,9 +4342,9 @@
   },
   "moments-physics-test.js": {
    "result": "pass",
-   "hash": "4243c83c05ecd35aaa0424a344652d2b5108c20f6f22bfb7ae3a08a1e243a678",
+   "hash": "e4da12f6f9682fc3189ba9443cd06d73355451fd643734734a9631e9eca66d94",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 117 項，失敗 0 項",
    "seconds": 0.6,
    "deps": [
@@ -4451,11 +4453,11 @@
   },
   "offline-file-test.js": {
    "result": "pass",
-   "hash": "259a429161bad6c598ea25f53019005903046f1a4cb199a2508645b9a578dd59",
+   "hash": "2ce2ebd3d91f625c4d34bf1d15e239f31d5ebb44901dc4be83b8c567af50a0de",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ file routes, encoded lesson links, share URLs and both embedded challenge maps",
-   "seconds": 0.1,
+   "seconds": 0,
    "deps": [
     "duo/duo.js",
     "duo/embed.html",
@@ -4504,11 +4506,11 @@
   },
   "offline-test.js": {
    "result": "pass",
-   "hash": "c6a97eaccc5221a133de1c3e0f6031cda3b86d15c5ee2ae4e56c646156ff1251",
+   "hash": "895f290a63145ab5614f382b20897edeaab8a9c1d7aac0a82a89c6832fe00395",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 66 項，失敗 0 項",
-   "seconds": 0.3,
+   "seconds": 0.2,
    "deps": [
     "css/*",
     "duo/*",
@@ -4604,9 +4606,9 @@
   },
   "optics-stage-test.js": {
    "result": "pass",
-   "hash": "4637143ae51da19a9419a084719489d6082fdc46a588538ac22be275afc8cbe0",
+   "hash": "e661fd3b6f2b6519a30d4d1dc0d0464b6545029ebc1dde8ac1e0fc51a070c5c6",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ 28 slit and resonance settings, screen scale, flight times and waterline",
    "seconds": 6.2,
    "deps": [
@@ -4644,11 +4646,11 @@
   },
   "optics-test.js": {
    "result": "pass",
-   "hash": "4fe2d9b4f48ec95c16b7a8568f51a084214d85e5e50dbd69ca73c238188930fb",
+   "hash": "f4079b6c03ad7080386a9870d272ef2dbaa28a4657b4d8c736c2843a80350dd0",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ 17 組教案 A/B 與自學物理判斷",
-   "seconds": 6.7,
+   "seconds": 6.8,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -4690,11 +4692,11 @@
   },
   "pair-em-test.js": {
    "result": "pass",
-   "hash": "ffb2b99641ba5b79a57df5e1984f9837d5e37d20e61597f87a7e3493021e0eab",
+   "hash": "a10287c74f43c01321e7075d2911e365e53c162c8e9b8328dba2eada00e0c002",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.2,
+   "seconds": 6.3,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -4732,9 +4734,9 @@
   },
   "pair-mech-test.js": {
    "result": "pass",
-   "hash": "b4e1a4d732ba839af753a01042fa39b406eda9246ec8993d8f80f81b2db4eb97",
+   "hash": "bf368fcb4ed699982b3233f846ec420827a559672239c16045b33391bf6c33cf",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 6.3,
    "deps": [
@@ -4776,9 +4778,9 @@
   },
   "pair-wave-test.js": {
    "result": "pass",
-   "hash": "b144c7b8911b6a198c5a3b186dede2cdc34376c2689e9663d7f4c573f99698bb",
+   "hash": "316d353da5f647f7981de2971857b2a8a1c6b0befd99e948aba1ca4cf1ae828d",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 0.3,
    "deps": [
@@ -4866,11 +4868,11 @@
   },
   "path-test.js": {
    "result": "pass",
-   "hash": "959e01bf23a66b654d2fe4eeefd081b56d455aa6c09cbfdce757609828dd1d33",
+   "hash": "1362fe67416644280eb6ec898925c840c2de46775a2e40f02da6cfa21909234c",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 68 項，失敗 0 項",
-   "seconds": 0.9,
+   "seconds": 1.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -4931,11 +4933,11 @@
   },
   "perf-test.js": {
    "result": "pass",
-   "hash": "af52e65cc8e64840baf29b62ce0cf561ecee52a8e4c8172155eeece0717eb577",
+   "hash": "abf0f30f91c85578858361ef2099448714d4949f9f0ee072ba65f819e4df0c40",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 23 項，失敗 0 項",
-   "seconds": 11.4,
+   "seconds": 12.6,
    "deps": [
     "css/style.css",
     "css/workspace.css",
@@ -4984,11 +4986,11 @@
   },
   "photoelectric-test.js": {
    "result": "pass",
-   "hash": "04861f7bfc4751b566539f81fd32700c1bbdf196e90440e1fd087dcdf1b6be98",
+   "hash": "02901988f0f6f2bc799132ff04e293b1f3d92cabb89a4a647a0b9c4ea5ea7884",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "✓ 96 metal, frequency and flux combinations agree across the tube and I–V graph",
-   "seconds": 6.3,
+   "seconds": 6.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5024,11 +5026,11 @@
   },
   "physics-test.js": {
    "result": "pass",
-   "hash": "f38b9d2db7688b3381c6e2588702cac231b719928a26aba4cf04de4e6ed674da",
+   "hash": "fc6df2f91c3418954e174abbb6364fb9c316d667d15c22cb5d63fe8bd2056452",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 50 項，失敗 0 項",
-   "seconds": 8.1,
+   "seconds": 11.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5065,11 +5067,11 @@
   },
   "practice-em-test.js": {
    "result": "pass",
-   "hash": "f700fcfb834f764c342615c93a589862be2ba35053eb06de829c96de55056d54",
+   "hash": "bab675849b2cbcfa67686cdda8d7f063e97ceea76a02847993340f9e74578d2d",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 8.7,
+   "seconds": 10.5,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5111,11 +5113,11 @@
   },
   "practice-test.js": {
    "result": "pass",
-   "hash": "c4d7a0887a9ee9908bf1ae9ff45658c60d6b1cbf751a23652c7ef37d570a8a98",
+   "hash": "2a70950cd8e5b5ebd6b76818a887642ff60de506f0d16eca4d6ddfc47a79cb82",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 43 項，失敗 0 項",
-   "seconds": 18.5,
+   "seconds": 23.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5174,11 +5176,11 @@
   },
   "probe-pollution-test.js": {
    "result": "pass",
-   "hash": "66c4a7de5b4fd02e1d27cd02514104fc37e24ebe10c4e040788e95d134b8f6cc",
+   "hash": "a1ea20313f0a87d8667c1713fea23ff12dbf610bbdc745cc9505375aee2e597d",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 1 項，失敗 0 項",
-   "seconds": 7,
+   "seconds": 9.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5215,9 +5217,9 @@
   },
   "rail-gap-test.js": {
    "result": "pass",
-   "hash": "52a833c98f56dd4229504873228db86ed778092a5e05b8c81824efeffe319146",
+   "hash": "e3851fbacac3ca88d0157fd0a68546c1eadec393e110697b56cdbf595d1801a0",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 49 項，失敗 0 項",
    "seconds": 0.2,
    "deps": [
@@ -5261,11 +5263,11 @@
   },
   "record-test.js": {
    "result": "pass",
-   "hash": "809fd6d8da2498bcce235def6ac11dd20daf5a50d4e55a759f94617fa629e700",
+   "hash": "cc4954a08c915e04bbacbe9d7b1beba1c73de8f0f6e64204b79637899f789d4c",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 41 項，失敗 0 項",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5303,9 +5305,9 @@
   },
   "relation-test.js": {
    "result": "pass",
-   "hash": "b049b372cf8ff4eea7d1a475a3337c741ada104e7c3ea6ef98fed972e78a5967",
+   "hash": "0eb0bd216e23178e95a93f227c8e4a7048ceb69800cf48079be81324cf63a6fa",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 10 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -5344,11 +5346,11 @@
   },
   "render-test.js": {
    "result": "pass",
-   "hash": "663b3c21a249a4aefe666526a600ec2a4a92fd927d4aab2a70fe81fd53adabaa",
+   "hash": "865124bc0e00b86c8d82a9333dfe1b76404eedc62cad92c042cadde09a8b9fbc",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 2 項，失敗 0 項",
-   "seconds": 17.9,
+   "seconds": 21.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5418,11 +5420,11 @@
   },
   "scene-number-test.js": {
    "result": "pass",
-   "hash": "f76ab068e1f0362dce82db3510f0aa054646c519cceee5a9fea0a50eed3550e8",
+   "hash": "be24470e7c8672bcb2045afad03bc03845b8c5396dce30cd0ff23edd55276282",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 7 項，失敗 0 項",
-   "seconds": 37.3,
+   "seconds": 66,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5459,11 +5461,11 @@
   },
   "scene3d-test.js": {
    "result": "pass",
-   "hash": "932cfa827bae83be7eaebee1eb0d5a61375d2989fa665cfbd91c812190ffc7be",
+   "hash": "f1798409af9245e20ded4f48cc49140f10d30484a5a4559652b34850be241e02",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 14 項，失敗 0 項",
-   "seconds": 4,
+   "seconds": 5.9,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5503,9 +5505,9 @@
   },
   "scope-test.js": {
    "result": "pass",
-   "hash": "6bfabb8b495e388b386ea4a1483c75c83386ab81fac6c7d91ae7dd1489d9f4b8",
+   "hash": "55ba61abc0d5f3f8765ad2723c68793faf01fc8be9e71f9095cc0d1345a58789",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 10 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -5546,9 +5548,9 @@
   },
   "search-test.js": {
    "result": "pass",
-   "hash": "854e839df23662addfba25641488e42124c9e762a8fd3c925c19e6bc604dc16b",
+   "hash": "9b2af664615bd822baaa0d24f911fbc09893d5663ec0aa736aaef7176a9abc68",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 7 項，失敗 0 項",
    "seconds": 0.2,
    "deps": [
@@ -5611,11 +5613,11 @@
   },
   "share-test.js": {
    "result": "pass",
-   "hash": "0a9e5f85f5fea4e7ad01f4d8a5f614a63b57a5e354885fb18e8de8cd51cca967",
+   "hash": "a2eb48378ef4e97331fd711d9a95cafcb5d12d0e9b16c99fff4d9c96c3457ca3",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 21 項，失敗 0 項",
-   "seconds": 12.3,
+   "seconds": 16.8,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5666,11 +5668,11 @@
   },
   "slide-em-test.js": {
    "result": "pass",
-   "hash": "00c0d5923dd4416659c4712152d33296e7133cc27f29c397f0c5081abce7281e",
+   "hash": "5ba05c29423f12c8527057f0752e87e3b67a16091eb19756e17dd98ecc93c66e",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.7,
+   "seconds": 6.9,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5708,11 +5710,11 @@
   },
   "slide-mech-test.js": {
    "result": "pass",
-   "hash": "835222321adbc3457e3f953eca2d5149de38f621224f00351d676d8bea72f6de",
+   "hash": "bae3359f5dc7d97f6d64722721711ee5437f1e1d49fac032d8bcdd09504cf008",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 6.5,
+   "seconds": 6.6,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5750,11 +5752,11 @@
   },
   "slide-wave-test.js": {
    "result": "pass",
-   "hash": "e84b239b9ba7018fa5a6956eb2c6c1c4f447576f836487026c10313f7d2e425d",
+   "hash": "a77639721fc55c835e769818902a63baa80ef19eb1791ced1066b58768f38395",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 1.7,
+   "seconds": 2.1,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5792,11 +5794,11 @@
   },
   "spatial-test.js": {
    "result": "pass",
-   "hash": "2128a0a4e3111b89638b7067a4819e548b3e69a1bc094c2bcac7a750f208ce89",
+   "hash": "b34f01c4cca730ceea471dc3d9b55c568856822353b858f5f92cb160828585c7",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
-   "seconds": 47.4,
+   "seconds": 38.7,
    "deps": [
     "ja/js/missions/*",
     "js/missions/*",
@@ -5806,11 +5808,11 @@
   },
   "still-test.js": {
    "result": "pass",
-   "hash": "715d20908c9ffb37bd9b5c027a48e23f802ba13799e40b009533fda4c788cefb",
+   "hash": "5c18c7b1c09aa1aa02861464c4e9eeed3297362cfd42565f117e02a265b0a5a3",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 2 項，失敗 0 項",
-   "seconds": 65.5,
+   "seconds": 83.4,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -5869,9 +5871,9 @@
   },
   "studio-light-test.js": {
    "result": "pass",
-   "hash": "c00c98c76637d69e57347f843b5015fa4daf05511e499fbad352dacdb501b136",
+   "hash": "c1507472d655a3aadc49235bea258ad411bacddf7fadb11285c9a48fe14e7f0a",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 0.2,
    "deps": [
@@ -5886,9 +5888,9 @@
   },
   "studio-observation-test.js": {
    "result": "pass",
-   "hash": "927fd4783ab8591039d6c3ade26ce95275f43b0d5248d799e4730a30835deadc",
+   "hash": "a66ebc09e66b702d072853c57ab67b806ab393e6c28f03f4cb4b4bd4c634aa85",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 1.7,
    "deps": [
@@ -5943,9 +5945,9 @@
   },
   "sw-test.js": {
    "result": "pass",
-   "hash": "56ed1f282d09059b14509844ed0aee93d8f581f7f4287a9188692f10c4481b69",
+   "hash": "4c378338a0d1a74feb403f9a414463e1f3ac6faf9a021a25a08913d6598d40ad",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 30 項，失敗 0 項",
    "seconds": 0.1,
    "deps": [
@@ -6008,11 +6010,11 @@
   },
   "teacher-guide-test.js": {
    "result": "pass",
-   "hash": "4c9420585e7f8d3bfaf0fc03f9888f2b8e9a5d1be0e1738489f4003c58a5ab09",
+   "hash": "bb7201ab03e1990d37016262ee83f48d9f501b96b9d3abd9e642d9e935f5ce56",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 583 項，失敗 0 項",
-   "seconds": 0.5,
+   "seconds": 0.8,
    "deps": [
     "ja/js/teacher-questions.js",
     "js/advanced-curriculum.js",
@@ -6055,11 +6057,11 @@
   },
   "teacher-moments-test.js": {
    "result": "pass",
-   "hash": "81f4a8d04c0a4d69df2e7bf0f6c196d1c8f897b28878e9833fcbd46fb39d1552",
+   "hash": "59ca6c494ccf10ebc1101c07821c70c66e38f99a9e0c4ae2b8c86bbfd60cfb0f",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 239 項，失敗 0 項",
-   "seconds": 6.7,
+   "seconds": 8.2,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6101,11 +6103,11 @@
   },
   "teacher-presets-test.js": {
    "result": "pass",
-   "hash": "cee9606dad28d339c8790f5eec7cbced01483a02de4d2dbcba9ebcea4c2a892f",
+   "hash": "c45124a921eca7d1222f21e1091063d9a3023b10ede03ba991c2434b795c1d79",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 52 項，失敗 0 項",
-   "seconds": 3.6,
+   "seconds": 3.5,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6144,9 +6146,9 @@
   },
   "teacher-river-test.js": {
    "result": "pass",
-   "hash": "8c21f3aacb84d9387b4459a5b3c33eed50fe9c502bd5932d2980929bc23025ad",
+   "hash": "c519f7dc3e3b4c9aaf477b990b9cccf23ad6922029cfc96161a5ed0f3d6a912d",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "",
    "seconds": 6.1,
    "deps": [
@@ -6184,11 +6186,11 @@
   },
   "teaching-notes-test.js": {
    "result": "pass",
-   "hash": "ed335017a8c4fdec5f71ba867180dd8ac50a5f03902ec7135d9c92fd19dee8c0",
+   "hash": "718d7978a76cac9d7dbd72fcff38c599d6ccc79beb6b10b4247e9b8f0a3eb206",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 54 項，失敗 0 項",
-   "seconds": 5.9,
+   "seconds": 7.9,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6225,11 +6227,11 @@
   },
   "theme-audit.js": {
    "result": "pass",
-   "hash": "da27b21b01c72236d346849323eba2297a5656df23f13afa1a258d01f2fc5bf9",
+   "hash": "3fb30b2c560e0dd1beb3c468da0f24e7ef48d66ea8d0895daec497821b3fb82c",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 8 項，失敗 0 項",
-   "seconds": 12.8,
+   "seconds": 13.8,
    "deps": [
     "css/style.css",
     "js/advanced-curriculum.js",
@@ -6393,11 +6395,11 @@
   },
   "tour-test.js": {
    "result": "pass",
-   "hash": "f35c7770f90a8922df8f61f8a3616e28b83b9e689cf7d5204de0fbb91e1bfaa4",
+   "hash": "3ad1d14da3e075aeec1303bd5cccdcd45279b054ff8903f2e9a252f577dc059b",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 21 項，失敗 0 項",
-   "seconds": 31.9,
+   "seconds": 32.9,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6434,11 +6436,11 @@
   },
   "transport-test.js": {
    "result": "pass",
-   "hash": "345c45c5e11db155940c7e20716c6240b044b805159f797b206a003e3e68d0a4",
+   "hash": "b2ad89d575c08762650d7f492b7308a4edaefe0934055b48adb935975f8b0df5",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 25 項，失敗 0 項",
-   "seconds": 18.1,
+   "seconds": 15.8,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6475,11 +6477,11 @@
   },
   "truth-test.js": {
    "result": "pass",
-   "hash": "c4679087bf4774d12ac38a9517ff58d60721a1eb8a24b1317bf097c62841ee99",
+   "hash": "696e1f052a18bf8590d5e628f9cfc214292f0c969bd9b2ffd94d3c0b0662c6df",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 3 項，失敗 0 項",
-   "seconds": 9.8,
+   "seconds": 14,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6555,11 +6557,11 @@
   },
   "wave-art-test.js": {
    "result": "pass",
-   "hash": "f2abc0d433059ff2b16656f6c7fb303941bf1c51c8ae7704a72907097d1984cc",
+   "hash": "094fe4c76baa28ea27de265b93f62800e507054f17ac6f9ff1a57d31512e33d3",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 44 項，失敗 0 項",
-   "seconds": 0.5,
+   "seconds": 0.9,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -6781,11 +6783,11 @@
   },
   "wording-test.js": {
    "result": "pass",
-   "hash": "99321c3ff2f8084c7235a3334e81d304adcbda64bb35d1461c48977cd50e750a",
+   "hash": "39db8114a402900c1dba744fb2a557a3dd837377bd039484317950e637645501",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 7 項，失敗 0 項",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "deps": [
     "./*",
     ".github/*",
@@ -6849,11 +6851,11 @@
   },
   "worksheet-test.js": {
    "result": "pass",
-   "hash": "5d414ba817ba5550525a4cda804b7b33c8dd12f4cb09baae362788143b0410f9",
+   "hash": "9a2d6a72927c9f50cc76606ccb8ebf8c66ee2a01a2b67640a2bcd538ea8423fa",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 4 項，失敗 0 項",
-   "seconds": 15.1,
+   "seconds": 12.4,
    "deps": [
     "js/advanced-curriculum.js",
     "js/comprehensive-curriculum.js",
@@ -7137,11 +7139,11 @@
   },
   "zh-hant-test.js": {
    "result": "pass",
-   "hash": "5d9742481d329e1294b7e1e4768a2a95934f0e78c8905692c45439b4ce35676c",
+   "hash": "d5a2e2dc255831df14c3b763d87daa78f70c657141471af9922f63e8aa6df986",
    "date": "2027-01-02",
-   "commit": "95d79d846",
+   "commit": "d454b0352",
    "summary": "通過 1 項，失敗 0 項",
-   "seconds": 0.8,
+   "seconds": 0.5,
    "deps": [
     "./*",
     ".github/*",

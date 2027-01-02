@@ -3056,7 +3056,7 @@
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const box = el("div", "confetti", document.body);
     box.setAttribute("aria-hidden", "true");
-    const colors = ["#58cc02", "#1cb0f6", "#ffc800", "#ff4b4b", "#ce82ff", "#ff9600"];
+    const colors = ["#0b6e40", "#1cb0f6", "#ffc800", "#ff4b4b", "#ce82ff", "#ff9600"];
     const n = 30 + stars * 15;
     for (let i = 0; i < n; i++) {
       const c = el("i", null, box);

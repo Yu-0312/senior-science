@@ -360,8 +360,8 @@
       k.box(plate,81,45,33,i===q.i?"blue":"slate");
       k.box([x-17,198,72],26,27,4,["ray","laser","glow","sun"][i]);
       for(let j=0;j<(i===1||i===2?2:1);j++)k.box([x+5+10*j,198,72],6,21,5,"ceramic");
-      k.mark(["光束 A","光束 B","光束 C","光束 D"][i],plate,"x"+i);
     }
+    pin(k,q,"x",["光束 A","光束 B","光束 C","光束 D"][q.i],(_,i)=>[84+102*i,197,54]);
   });
 
   solid("measure-grating",(k,q)=>{
@@ -688,8 +688,8 @@
       const x=70+85*i;
       k.box([x,196,36],73,49,48,i===q.i?"brass":"slate");
       k.box([x,196,62],53,29,5,colour(...s));
-      k.mark(["色見本 A","色見本 B","色見本 C","色見本 D","色見本 E"][i],[x,196,62],"x"+i);
     }
+    pin(k,q,"x",["色見本 A","色見本 B","色見本 C","色見本 D","色見本 E"][q.i],(_,i)=>[70+85*i,196,62]);
     for(const x of [93,364])foot(k,x,79,-36);
     k.box([235,92,-20],375,131,18,"slate");
     k.box([115,91,-5],112,107,14,"rubber");
@@ -1050,8 +1050,8 @@
       k.box([x,196,54],77,21,5,"rubber");
       k.box([x-35+P[i]/2,191,58],P[i],5,3,"sun");
       k.box([x-35+Q[i]/2,201,58],Q[i],5,3,"ray");
-      k.mark(["結像記録 A","結像記録 B","結像記録 C","結像記録 D"][i],[x,196,54],"x"+i);
     }
+    pin(k,q,"x",["結像記録 A","結像記録 B","結像記録 C","結像記録 D"][q.i],(_,i)=>[89+99*i,196,54]);
     ruler(k,[X,163,21],360,36,false,6,11);
     for(const x of [X,lensX,screen])k.box([x,158,25],3.5,18,5,x===lensX?"brass":"steel");
     if(ref)k.box([X+s*(P[ref.i]+ref.ys[0]),150,30],4,24,5,"uv");

@@ -3658,7 +3658,11 @@ lab("lorentz","半円軌道でゲートを通す",
       // diameter is read against the slit rather than a guessed radius.
       const previous=55+630/(u.prior[0]?.[1]??7);
       L(78,previous,167,previous,violet,2,true);
-      W(43,previous,f((previous-55)/10)+" cm",violet,15);
+      // The gun and the receiver sweep the left margin above and below this
+      // gap. Keep the old reading inside it, tied to its witness line.
+      const tag=Math.min(130,Math.max(106,previous));
+      if(tag!==previous)L(58,tag,78,previous,violet,1.2);
+      W(36,tag,f((previous-55)/10)+" cm",violet,15);
       for(let j=0;j<=15;j++)L(77,55+10*j,77-(j%5?4:9),55+10*j,dim,1.6);
     }
     W(377,24,"mv/|q| = 3.15 T·cm",ink,14);

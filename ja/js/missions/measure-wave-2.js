@@ -318,15 +318,15 @@
     axle(k,shutter,16,25,"steel");axle(k,[78,80,16],10,7,"hot");
     k.mark("多重露光",[78,80,16],"read");
     for(let i=0;i<4;i++){
-      const x=79+105*i,c=[x,192,53];
+      const x=79+105*i;
       k.box([x,194,41],87,51,23,i===q.i?"blue":"slate");
       for(const s of [-1,1]){
         const a=[x+s*19,190,56];
         axle(k,a,15,9,"dark");k.hoop(a,14,1.5,"steel");
         k.rod(a,polar(a,12,i===q.i?tau*q.t:0),2.6,"brass");
       }
-      k.mark(["映像 A","映像 B","映像 C","映像 D"][i],c,"x"+i);
     }
+    pin(k,q,"x",["映像 A","映像 B","映像 C","映像 D"][q.i],(_,i)=>[79+105*i,192,53]);
   });
 
   solid("measure-wave-types",(k,q)=>{
@@ -435,8 +435,8 @@
       const x=82+103*j;
       k.box([x,197,41],87,46,14,j===q.i?"blue":"slate");
       k.path(sample(40,u=>[x+(u-.5)*71,197+13*Math.sin(N[j]*pi*u),51]),1.55,"steel");
-      k.mark(["写真 A","写真 B","写真 C","写真 D"][j],[x,197,53],"x"+j);
     }
+    pin(k,q,"x",["写真 A","写真 B","写真 C","写真 D"][q.i],(_,j)=>[82+103*j,197,53]);
     const tongue=[57,52,17];
     axle(k,[57,52,3],13,25,"steel");k.ball(tongue,8,"hot");
     k.mark("振動を再現",tongue,"read");
@@ -598,8 +598,8 @@
         const at=[x+17*(j-(sequence[i].length-1)/2),196,48];
         if(s==="O")k.hoop(at,6,1.9,"chrome");else k.box(at,11,11,6,"brass");
       }
-      k.mark(["経路 A","経路 B","経路 C","経路 D","経路 E"][i],[x,196,46],"x"+i);
     }
+    pin(k,q,"x",["経路 A","経路 B","経路 C","経路 D","経路 E"][q.i],(_,i)=>[83+77*i,196,46]);
     const X=i=>65+step*i;
     let sign=1;
     for(let j=0;j<=route.length;j++){
@@ -1196,8 +1196,8 @@
       const air=[20,5,0,12][i],solid=[2,12,9,3][i];
       k.box([x-13,214-air*.8,76],13,air*1.6,4,"ray");
       k.box([x+13,214-solid*.8,76],13,solid*1.6,4,"sun");
-      k.mark(["記録 A","記録 B","記録 C","記録 D"][i],[x,193,76],"x"+i);
     }
+    pin(k,q,"x",["記録 A","記録 B","記録 C","記録 D"][q.i],(_,i)=>[84+i*104,193,76]);
   });
 
   solid("measure-snell",(k,q)=>{

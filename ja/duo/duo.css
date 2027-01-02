@@ -4,7 +4,7 @@
    顏色語意固定：綠＝正確／前進，紅＝錯誤，藍＝實驗與資訊，金＝已通過。
    ========================================================================= */
 :root {
-  --green: #58cc02; --green-d: #46a302; --green-bg: #d7ffb8; --green-ink: #2b7a00;
+  --green: #0b6e40; --green-d: #074a2a; --green-bg: #e3f7ec; --green-ink: #085832;
   --red: #ff4b4b; --red-d: #ea2b2b; --red-bg: #ffdfe0; --red-ink: #c0272d;
   --blue: #1cb0f6; --blue-d: #1899d6; --blue-bg: #ddf4ff; --blue-ink: #0b6fa8;
   --gold: #ffc800; --gold-d: #e5a400; --gold-ink: #9a6b00;
@@ -175,12 +175,13 @@ main { max-width: 720px; margin: 0 auto; padding: 18px 16px 120px; }
 .node-stars svg.on { fill:var(--gold) }
 .level-apparatus {
   display:grid;place-items:center;width:122px;align-self:center;border-radius:15px;padding:0 5px 6px;text-decoration:none;
-  border:1px solid #476177;box-shadow:0 3px #091931;background:linear-gradient(145deg,#244861,#102b42);
+  border:1px solid #cfc3ac;box-shadow:0 3px #c2b499;background:radial-gradient(115% 95% at 50% 36%,#fdfbf5,#efe9dd 50%,#d8cfbf);
 }
-.level-apparatus:hover { border-color:#19a780;box-shadow:0 3px #106450 }
-.level-invite { display:inline-flex;align-items:center;gap:5px;font-size:.85rem;color:#b0ffe5;font-weight:800;line-height:1.4 }
-.level-invite:before { content:"3D";font:bold .7rem ui-monospace,monospace;border:1px solid #83dabb;border-radius:4px;padding:1px 3px }
-.level-apparatus.cleared .level-invite { color:#ffe79f }
+.level-apparatus:hover { border-color:#0b6e40;box-shadow:0 3px #6ba685 }
+.level-apparatus .bench-view { background:none }
+.level-invite { display:inline-flex;align-items:center;gap:5px;font-size:.85rem;color:#085832;font-weight:800;line-height:1.4 }
+.level-invite:before { content:"3D";font:bold .7rem ui-monospace,monospace;border:1px solid #0b6e40;border-radius:4px;padding:1px 3px }
+.level-apparatus.cleared .level-invite { color:#7a4300 }
 .level-apparatus:not(:has(img)) { min-height:64px;padding:6px }
 @media (min-width:1100px) {
   .unit,.node-wrap { scroll-margin-top:85px }
@@ -195,7 +196,9 @@ main { max-width: 720px; margin: 0 auto; padding: 18px 16px 120px; }
 .btn:hover:not(:disabled) { filter: brightness(1.03); background-color: var(--bg-2); }
 .btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
 .btn:disabled, .btn.primary:disabled, .btn.blue:disabled { cursor: default; background: #e5e5e5; border-color: #e5e5e5; color: #566777; }
-.btn.primary { background: var(--green); border-color: var(--green-d); color: #193d03; }
+.btn.primary { background: var(--green); border-color: var(--green-d); color: #fff; }
+/* On the navy card the same pair as the dark theme keeps the button prominent. */
+.continue-card .btn.primary { background: #5ccf8b; border-color: #2f9e62; color: #092216; }
 .btn.primary:hover:not(:disabled) { background: #61e002; }
 .btn.blue { background: var(--blue); border-color: var(--blue-d); color: #06314c; }
 .btn.blue:hover:not(:disabled) { background: #20bdff; }
@@ -285,7 +288,7 @@ body.in-lesson { overflow: hidden; }
 .choice.selected:not(.right,.wrong) .choice-key {
   border-color: var(--blue-ink); border-radius: 50%; background: var(--blue-ink); color: white;
 }
-.choice.right { border-color: #a5ed6e; border-bottom-color: #79d23a; background: var(--green-bg); color: var(--green-ink); }
+.choice.right { border-color: #7fc79d; border-bottom-color: #4aa474; background: var(--green-bg); color: var(--green-ink); }
 .lesson.answered-good .choice.right { animation: hop .45s cubic-bezier(.2,1.6,.4,1); }
 .choice.wrong { animation: shake .4s; }
 @keyframes hop { 40% { transform: translateY(-6px) scale(1.02); } }
@@ -366,7 +369,7 @@ td+td .reading-factor { color:#0c644d;background:#dff5eb }
 .task { position: relative; overflow: hidden; padding: 16px; padding-top: 52px; border: var(--card-edge); border-bottom: var(--card-base); border-radius: 20px; background: #fff; box-shadow: var(--lift); transition: border-color .2s; }
 .task h3 { position: absolute; inset: 0 0 auto 0; display: flex; align-items: center; gap: 8px; height: 38px; margin: 0; padding: 0 16px; background: var(--blue-bg); color: var(--blue-ink); font-size: 13px; font-weight: 900; letter-spacing: .06em; }
 .task h3 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.task.hit { border-color: #a5ed6e; }
+.task.hit { border-color: #7fc79d; }
 .task.hit h3 { background: var(--green-bg); color: var(--green-ink); }
 .task-goal { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.55; }
 .task-goal b { color: var(--blue-ink); }
@@ -877,7 +880,7 @@ ol.task-goal li + li { margin-top: 6px; }
 .bench-progress strong{margin-right:auto}
 .bench-progress button{min-height:44px;font-weight:800;color:#0a6458;background:#eafaef;border:1px solid #b6e0cd;padding:6px 12px;border-radius:14px;cursor:pointer;font-variant-numeric:tabular-nums}
 .bench-progress button[aria-pressed=true]{background:#145b53;color:white;border-color:#145b53}
-.level-apparatus.building .level-invite{color:#b2e5ff}
+.level-apparatus.building .level-invite{color:#0b4f7a}
 @media(max-width:360px){.bench-progress:not([hidden]){gap:4px;font-size:.82rem}.bench-progress button{padding-inline:6px}}
 
 /* The two glyphs also distinguish a pair when color is unavailable. */

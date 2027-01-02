@@ -960,6 +960,19 @@
       s.cursor=key(m,i,j);msg="";warn=false;paint();
       announce(free||s.rows.includes(s.cursor)?values(data(s.cursor)):errors.unseen);
     };
+    const chooseVariant = i => {
+      if (!blind||!free||s.done||s.certified||s.v===i) return;
+      if (!Number.isInteger(i)||i<0||i>=m.zs.length) return;
+      // Before recording anything the sample is still an adjustable
+      // condition. Once measured, notes stay with the previous sample.
+      const pending=s.rows.length?previousSample?.thoughts:s.thoughts;
+      if(s.rows.length)previousSample=s;
+      const cur=data(s.cursor).i;
+      s=fresh(m,i);s.cursor=cur;msg="";warn=false;
+      if(pending)s.thoughts=pending;
+      paint();
+      announce(values(data(s.cursor)));
+    };
     function save() {
       if (teacher) return;
       const next=JSON.stringify(s);
@@ -1421,7 +1434,7 @@
       bench.dataset.view=view;
       if(view==="3d"){
         if(!device)device=kit.measure.mount({root,stage,tab:three,el,button,m,free,
-          select:choose,read:()=>take(true),announce,fail:fallback});
+          select:choose,selectVariant:blind&&free?chooseVariant:null,read:()=>take(true),announce,fail:fallback});
         device.update(s.certified?{...s,done:true}:s,cursor);
       }else device?.hide();
       if(view==="2d"){
@@ -1451,17 +1464,7 @@
       if (!s.done&&!s.certified) {
         if(board)guidance();else question();
         const controls=el("div","controls",adjustments);
-        if (blind&&free) dial(controls,m.z,m.zs,s.v,"v",i=>{
-          if (s.v===i) return;
-          // Before recording anything the sample is still an adjustable
-          // condition. Once measured, notes stay with the previous sample.
-          const pending=s.rows.length?previousSample?.thoughts:s.thoughts;
-          if(s.rows.length)previousSample=s;
-          s=fresh(m,i);s.cursor=r.i;msg="";warn=false;
-          if(pending)s.thoughts=pending;
-          paint();
-          announce(values(data(s.cursor)));
-        });
+        if (blind&&free) dial(controls,m.z,m.zs,s.v,"v",chooseVariant);
         if(blind&&free)undoChange(controls);
         dial(controls,m.x,m.xs,r.i,"x",i=>choose(i,r.j));
         if (dual) dial(controls,m.z,m.zs,r.j,"z",j=>choose(r.i,j));
