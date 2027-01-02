@@ -150,10 +150,11 @@ function archived(lab){
   for(let a=-40;a<=40;a++){
     const gun=act(lab,start,["gun",Math.round(102-80*Math.cos(deg(a))),Math.round(55-80*Math.sin(deg(a)))]);
     assert.equal(gun.base[4],a);
+    const aimed=act(lab,gun,["catch",Math.round(102-54*Math.cos(deg(a))),Math.round(181+54*Math.sin(deg(a)))]);
     for(let b=0;b<=13;b++)for(const polarity of [-1,1]){
-      const ready=act(lab,gun,["coil",323+10*b,polarity>0?94:149]);
+      const ready=act(lab,aimed,["coil",323+10*b,polarity>0?94:149]);
       assert.deepEqual(ready.base.slice(0,2),[polarity,b]);inspect(ready,a,false);
-      const shot=act(lab,ready,["send"]);inspect(shot,a,true);
+      const shot=act(lab,ready,["launch"]);inspect(shot,a,true);
     }
   }
   const old=archived(lab);

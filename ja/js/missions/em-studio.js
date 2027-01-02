@@ -3609,9 +3609,9 @@ lab("current-field","磁針でゼロ磁場を探す",
   });
 
 lab("lorentz","半円軌道でゲートを通す",
-  "電荷の符号が逆のイオンに替えます。運動量の大きさと |q| は同じです。入射銃を回し、コイルのプラグで磁場の向きと強さを選び、入口の 12.6 cm 下のスリットから戻してください。斜めに入射してもできますか。",
-  "電荷と磁場を同時に反転すると、曲がる向きは変わりません。前回の直径から新しい半径 r を求めます。斜めに入射すると入口から出口までの距離は弦の長さ 2r cos α となり、水平入射より弱い磁場でも戻せます。",
-  [1,7,0,0],[["gun",59,87],["coil",363,149],["send"]],([s,b,a,shot,angle],u)=>{
+  "逆符号のイオンに替え、運動量の大きさと |q| は変えません。入射銃を回転し、コイルプラグを適切な磁場の向きと強さに差し込み、戻り側の検出器を出射角に向けて、イオンが入口から 12.6 cm 下のスリットから戻るようにします。斜めに入射してもよいでしょうか。",
+  "電荷と磁場を同時に反転すると曲がる向きは変わりません。前回の直径から新しい半径 r を求めます。斜め入射では入口から出口までが弦長 2r cos α になり、水平入射より磁場を弱くできます。円弧は対称なので出射角は入射角と対称になります。",
+  [1,7,0,0],[["gun",59,87],["coil",363,149],["catch",59,149],["launch"]],([s,b,a,shot,angle,aim],u)=>{
     const sign=(u.final?-1:1)*s,r=315/(b||1);
     const tilt=angle??(u.final&&!shot?30:0),alpha=deg(tilt),dy=2*r*sign*Math.cos(alpha);
     // A tilted launch traces the arc up to the next intersection with
@@ -3637,12 +3637,19 @@ lab("lorentz","半円軌道でゲートを通す",
       L(...muzzle(54),...muzzle(19),dim,10);A(...muzzle(42),102,55,gold,3.5);
       W(338,206,"q < 0",gold);
       if(shot&&pass)A(102,55+dy,102-38*Math.cos(alpha),55+dy+38*Math.sin(alpha),mint,3);
+      const rec=aim??-26,beta=deg(rec),caught=Math.abs(rec-tilt)<=5;
+      const cup=d=>at(102,181,-d,-beta);
+      P(path(20,t=>at(102,181,-54,deg(t*80-40))),steel,5);
+      L(...cup(54),...cup(36),dim,8);
+      C(...cup(36),5,shot&&pass&&(shot>1||caught)?mint:violet);
       if(angle==null){
         u.legacy("field","磁場の強さ",x=>[s,rnd((x-317)/23+4,4,10),a,0]);
         u.legacy("pole","磁場反転",()=>[-s,b,a,0],"tap");
-        u.legacy("fire","イオンを発射",()=>[s,b,a,1],"tap");
+        u.legacy("fire","イオンを発射",()=>[s,b,a,2],"tap");
       }
-      u.drag("gun","入射銃を回転",...muzzle(54),(x,y)=>[s,b,a,0,rnd(Math.atan2(55-y,Math.max(1,102-x))*360/tau,-40,40)]);
+      u.legacy("send","逆符号のイオンを発射",()=>[s,b,a,2,tilt,rec],"tap");
+      u.drag("gun","入射銃を回転",...muzzle(54),(x,y)=>[s,b,a,0,rnd(Math.atan2(55-y,Math.max(1,102-x))*360/tau,-40,40),rec]);
+      u.drag("catch","検出器を回転",...cup(54),(x,y)=>[s,b,a,0,tilt,rnd(Math.atan2(y-181,Math.max(1,102-x))*360/tau,-40,40)]);
     }else{
       A(26,55,97,55,gold,4);W(33,91,"q > 0",gold);A(92,181,32,181,mint,2);
     }
@@ -3689,17 +3696,19 @@ lab("lorentz","半円軌道でゲートを通す",
         for(let j=0;j<14;j++)socket(323+10*j,y,j===b&&s===row?gold:dim,4);
       }
       W(390,121,"|B| "+f(b/10)+" T",blue,15);
+      const rec=aim??-26,caught=Math.abs(rec-tilt)<=5;
       u.drag("coil","コイルのプラグ · 向き／強さ",323+10*b,s>0?94:149,(x,y)=>
-        [y<121?1:-1,rnd((x-323)/10,0,13),a,0,tilt]);
-      R(393,188,56,36,bg,gold,8);u.tap("send","逆符号のイオンを発射",421,206,()=>[s,b,a,1,tilt]);
+        [y<121?1:-1,rnd((x-323)/10,0,13),a,0,tilt,rec]);
+      R(393,188,56,36,bg,gold,8);u.tap("launch","逆符号のイオンを発射",421,206,()=>[s,b,a,1,tilt,rec]);
       const report=!shot||!b?"":sign<0?" · ↑":wall>=0?" · 壁に衝突":(" · ↓ "+f(dy/10)+" cm"+(pass?"":" · Δ "+f((dy-126)/10)+" cm"));
-      return [shot&&pass,"α "+tilt+"° · B "+(b?(s>0?"⊙ ":"⊗ "):"")+f(b/10)+" T"+report,
+      return [shot&&pass&&(shot>1||caught),"α "+tilt+"° · B "+(b?(s>0?"⊙ ":"⊗ "):"")+f(b/10)+" T"+report,
         !shot?"まず入射方向を比べます。斜め入射でも入口から出口までの距離は直径でしょうか。":
         !b?"磁場が 0 なら磁力は働かず、イオンは入射方向へ直進します。":
         sign<0?"上にそれました。上下の端子の磁場の向きと電荷の符号を比べましょう。":
         wall>=0?"先に壁にぶつかりました。磁場が弱すぎると円弧全体が磁場の領域に収まりません。":
         dy<126?"入口側へ戻るのが早すぎます。半径を大きくするか、水平に近づけましょう。":
-        "スリットを通り過ぎました。磁場を保ったまま入射角を変えると弦を直径より短くできます。"];
+        !pass?"スリットを通り過ぎました。磁場を保ったまま入射角を変えると弦を直径より短くできます。":
+        "イオンはスリットを通過しましたが、出射角は入射角と対称です。検出器を回転させて出射方向に向けてください。"];
     }
     u.tap("fire","イオンを発射",26,55,()=>[s,b,a,1]);
     return [false,shot?"2r = "+f(2*r/10)+" cm    ·    ↓":f(b/10)+" T","磁力は速度に垂直で、円弧の中心を向きます。"];

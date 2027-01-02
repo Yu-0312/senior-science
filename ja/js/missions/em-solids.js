@@ -3231,7 +3231,7 @@
     }else if(k.atlas||k.tools.has("keep"))mark("磁場の印",[x,175,20],"keep");
   });
 
-  solid("lorentz",(k,[s,b,a,shot,angle])=>{
+  solid("lorentz",(k,[s,b,a,shot,angle,aim])=>{
     const {box,rod,mark}=k,sign=(k.final?-1:1)*s,r=315/(b||1);
     k.view(17,12,[232,126,8],451);k.baseplate(235,226,427,115);
     box([202,119,-27],196,213,29,"slate");
@@ -3265,7 +3265,14 @@
     if(!k.final)cap(k,45,52,19,9,15,"red");
     if(!k.final)rod([37,181,0],[94,181,0],16,"steel",6);
     else{
+      const rec=aim??-26,phi=rad(rec),cup=(d,ang=phi)=>along(100,181,-d,-ang,2);
       k.path(steps(24,t=>along(100,181,-63,rad(50-100*t),2)),4,"slate");
+      rod(cup(63),cup(44),6,"dark",3);
+      k.ball(cup(63),7.5,"uv");
+      k.slide("検出器を回転",cup(63),"catch",steps(32,t=>{
+        const ang=rad(t*80-40),p=cup(63,ang),q=along(102,181,-54,-ang,0);
+        return [...p,q[0],q[1]];
+      }));
     }
     rod([37,223,0],[37,193,0],6,"slate");
     k.arrow(k.final?muzzle(37):[57,55,0],[102,55,0],1.75,"sun");
@@ -3344,7 +3351,7 @@
       k.path(lead,2.1,s>0?"red":"blue");
       k.pad("コイルのプラグ · 向き／強さ",[x,y,43],"coil",face(319,91,436,144,43,323,94,453,149));
       cap(k,414,196,19,17,8,"steel");cap(k,414,196,25,12,9,"hot");
-      mark("逆符号のイオンを発射",[414,196,30],"send");
+      mark("逆符号のイオンを発射",[414,196,30],"launch");
     }else{
       const tip=along(102,55,39,a*PI/4,24);
       k.hoop([102,55,22],39,1.2,"steel");
