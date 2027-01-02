@@ -1452,3 +1452,22 @@ html:has(.demo-map[open]){overflow:hidden}
 .pointer-scope path{stroke:#a0ffe0;stroke-width:2.5;fill:none;filter:drop-shadow(0 0 1px #05131c) drop-shadow(0 1px 1px #041520)}
 @media print{.pointer-scope{display:none}}
 .pointer-scope span:not(:empty){display:block;height:25px;color:#a0ffe0;text-align:center;background:#132e41;border-top:1px solid #496575;font-weight:690;font-size:14px;line-height:24px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* 淺色主題下的器材縮圖卡片改用與 3D 舞台一致的暖米色底（#14）。 */
+@media screen {
+  [data-theme="light"] .preview.render,
+  [data-theme="light"] .measure-art,
+  [data-theme="light"] .look-frame {
+    background: radial-gradient(115% 95% at 50% 36%, #fdfbf5, #efe9dd 50%, #d8cfbf);
+    box-shadow: inset 0 0 0 1px rgba(50, 44, 34, 0.14);
+  }
+  [data-theme="light"] :is(.preview.render, .measure-art, .look-frame) .catalog-art {
+    filter: drop-shadow(0 5px 5px rgba(50, 44, 34, 0.22));
+  }
+  [data-theme="light"] .measure-art .meter-channels {
+    color: #253747;
+  }
+  [data-theme="light"] .measure-art .meter-channels strong {
+    color: #005649;
+  }
+}
