@@ -336,5 +336,27 @@
       return {point:scale(p.x,p.y),value:p.value};
     }};
   }
-  kit.spatial={models,solid,build,guide};
+  // A tap on the instrument itself picks the stop under the finger, so a
+  // card, peg or scale mark works like its label. Each stop reaches half
+  // way to its neighbour. Stops too close to aim at in the current view
+  // are left to the label and its enlarged guide.
+  function tapStop(parts,project,width,height,x,y){
+    let best=null;
+    for(const part of parts){
+      if(!Number.isInteger(part.stop)||!part.points?.[part.stop])continue;
+      const at=part.points.map(p=>{
+        const [u,v,,w=1]=project(p);
+        return w>0?[u*width,v*height]:null;
+      });
+      at.forEach((q,i)=>{
+        if(!q)return;
+        const gap=Math.min(...[at[i-1],at[i+1]].filter(Boolean).map(r=>Math.hypot(r[0]-q[0],r[1]-q[1])));
+        const distance=Math.hypot(q[0]-x,q[1]-y);
+        if(gap<14||distance>Math.min(38,gap/2)||best&&best.distance<=distance)return;
+        best={distance,part,index:i,value:[part.points[i][3],part.points[i][4]]};
+      });
+    }
+    return best;
+  }
+  kit.spatial={models,solid,build,guide,tapStop};
 })(window.ProbeLab ||= {});

@@ -516,6 +516,7 @@
       e.preventDefault();e.stopPropagation();announce();
     }
     const fingers=new Map();
+    let tap=null;
     function distance(){
       const [a,b]=fingers.values();
       return Math.hypot(a.x-b.x,a.y-b.y);
@@ -529,12 +530,14 @@
     function start(e){
       if(e.button!==0||fingers.size>=2||!model)return;
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      tap=fingers.size===1?{x:e.clientX,y:e.clientY}:null;
       begin();
       scene.canvas.setPointerCapture(e.pointerId);
     }
     function move(e){
       if(!fingers.has(e.pointerId))return;
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>5)tap=null;
       if(fingers.size===2){
         const d=distance();
         if(gesture.pinch>1&&d>1)magnify(d/gesture.pinch);
@@ -546,6 +549,15 @@
     function end(e){
       if(!fingers.delete(e.pointerId))return;
       begin();schedule();if(!gesture)announce();
+      if(tap&&e.type==="pointerup"&&!gesture)touchPart(e);
+      tap=null;
+    }
+    function touchPart(e){
+      if(!grab||!show||locked||custom?.inspect||!model)return;
+      const r=windowBox.getBoundingClientRect();
+      const ready=model.parts.filter(p=>frame.controls.get(p.key)?.apply);
+      const hit=B.tapStop(ready,scene.project,r.width,r.height,e.clientX-r.left,e.clientY-r.top);
+      if(hit&&hit.index!==hit.part.stop)grab(hit.part)?.commit(hit.value);
     }
 
     // Capture on the viewport. The positions, keys and even number of labels
@@ -656,6 +668,8 @@
       const w=windowBox.clientWidth,h=windowBox.clientHeight;
       if(grab&&!grip){
         const hint=locked?"拖曳背景或按方向鍵旋轉，雙指縮放。":
+          model.parts.some(p=>Number.isInteger(p.stop)&&frame.controls.get(p.key)?.apply)?
+          "直接點器材上的檔位，或順著箭頭拖動標示。拖曳背景或按方向鍵旋轉，雙指縮放。":
           model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
           "順著箭頭拖動標示，點一下可微調。拖曳背景或按方向鍵旋轉，雙指縮放。":
           model.parts.some(p=>frame.controls.get(p.key)?.apply)?
@@ -663,6 +677,8 @@
         if(pointer.textContent!==hint)pointer.textContent=hint;
         if(compactTip){
           const text=locked?"拖背景旋轉，雙指縮放。":
+            model.parts.some(p=>Number.isInteger(p.stop)&&frame.controls.get(p.key)?.apply)?
+            "點檔位或拖菱形標示，拖背景旋轉。":
             model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
             "拖動菱形標示操作，拖背景旋轉。":
             model.parts.some(p=>frame.controls.get(p.key)?.apply)?
