@@ -21,7 +21,7 @@
     ],
     thermal: [
       { id: "heat-transfer", title: "熱傳導、對流與輻射", interactive: I, concept: "熱能可藉傳導、流體對流與電磁輻射傳遞；比較材料、表面與溫差對冷卻速率的影響。", formula: R`\( \dot Q_{cond}=\frac{kA\,\Delta T}{L}=\frac{A\,\Delta T}{R},\quad P_{rad}\propto T^4 \)`, points: ["傳導需要粒子碰撞", "對流依賴流體整體流動", "輻射不需要介質", "保溫減少熱傳遞率"] },
-      { id: "thermal-expansion", title: "熱膨脹與雙金屬片", interactive: I, concept: "升溫會使固體、液體或氣體尺度增加；兩種膨脹係數不同的金屬片受熱會彎曲。", formula: R`\( \Delta L=\alpha L_0\Delta T \)`, points: ["膨脹量與原長和溫差成正比", "不同材料的 α 不同", "鐵軌需預留伸縮縫", "雙金屬片可用於溫控開關"] },
+      { id: "thermal-expansion", title: "熱膨脹與雙金屬片", interactive: I, concept: "升溫會使固體、液體或氣體尺度增加；兩種膨脹係數不同的金屬片受熱會彎曲。", formula: R`\( \Delta L=\alpha L_0\Delta T \)`, points: ["膨脹量與原長和溫差成正比", "不同材料的 α 不同", "鐵軌需預留伸縮縫；縫用完後鋼軌受壓，是否挫曲另看側向約束", "雙金屬片可用於溫控開關"] },
       { id: "viscosity-reynolds", title: "黏滯力與雷諾數", interactive: I, concept: "流體黏滯力阻礙相對運動；雷諾數可用來判斷流動較接近層流或紊流。", formula: R`\( F_d=6\pi\eta rv,\quad Re=\frac{\rho vD}{\eta}=\frac{vD}{\nu} \)`, points: ["黏度大時阻力更大", "低雷諾數常見層流", "高雷諾數容易形成紊流", "可連結血流、管流與空氣阻力"] },
       { id: "continuity-hydraulic", title: "連續方程與液壓機", interactive: I, concept: "不可壓縮流體在管內流動時流量守恆；密閉液體亦可依帕斯卡原理傳遞壓力、放大力。", formula: R`\( A_1v_1=A_2v_2,\quad \frac{F_1}{A_1}=\frac{F_2}{A_2} \)`, points: ["截面縮小則流速增加", "流量在各截面相同", "液壓機能以小力舉重物", "力放大不違反能量守恆"] }
     ],

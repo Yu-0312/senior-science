@@ -9,13 +9,26 @@
     return { kind, a, b, output, unit, calc, status, chart };
   }
 
+  /*
+   * 鋼軌伸縮縫：自由伸長 ΔL = αL₀ΔT。伸長未達縫寬時鋼軌自由；縫閉合後鋼軌受壓、不再伸長，
+   * 軸向壓應力 σ = E(ΔL − 縫寬)/L₀（鋼 E = 200 GPa、α = 1.2×10⁻⁵ /K）。
+   * 挫曲是另一個穩定條件（側向約束與臨界載重），不能只看縫用完就判定。
+   */
+  const RAIL = { gap: 10, alpha: 1.2e-5, E: 200e9 };
+  const railStress = (length, change) => RAIL.E * (change - RAIL.gap) / 1000 / length / 1e6; // MPa
+  const railStatus = (length, dt, change) => {
+    if (change > RAIL.gap + 1e-9) return "伸長 " + PL.fmt(change, 2) + " mm，伸縮縫已閉合：鋼軌受壓 " + PL.fmt(railStress(length, change), 0) + " MPa（是否挫曲看側向約束）";
+    if (change >= RAIL.gap - 1e-9) return "伸長 ΔL = " + PL.fmt(RAIL.gap, 2) + " mm，伸縮縫剛好閉合，鋼軌不受壓";
+    return "伸長 ΔL = " + PL.fmt(change, 2) + " mm，伸縮縫還夠用";
+  };
+
   const LABS = {
     "terminal-velocity": cfg("fall", ["物體質量 m", 0.02, 5, 0.35, "kg"], ["阻力係數 b", 0.01, 2, 0.22, "kg/m"], "終端速度 vₜ", "m/s", (m, b) => Math.sqrt(m * 9.8 / b), (m, b, v) => "阻力 = 重力；以 " + PL.fmt(v, 2) + " m/s 等速下落", (x, b) => Math.sqrt(x * 9.8 / b)),
     "rolling-motion": cfg("rolling", ["轉動慣量係數 β", 0, 1, 0.4, ""], ["斜面角 θ", 3, 40, 19, "°"], "下滑加速度 a", "m/s²", (beta, theta) => 9.8 * Math.sin(deg(theta)) / (1 + beta), (beta, theta, a) => "平動與轉動共同分配能量；a = " + PL.fmt(a, 2) + " m/s²", (x, theta) => 9.8 * Math.sin(deg(theta)) / (1 + x)),
     "multistage-rocket": cfg("rocket", ["排氣速度 vₑ", 1200, 4600, 3100, "m/s"], ["每級質量比", 1.2, 6, 2.8, ""], "兩級 Δv", "m/s", (ve, ratio) => 2 * ve * Math.log(ratio), (ve, ratio, v) => "一級分離後降低結構質量，總增速 " + PL.fmt(v, 1) + " m/s", (x, ratio) => 2 * x * Math.log(ratio)),
     "rotation-dynamics": cfg("rotor", ["施加力矩 τ", 0.2, 20, 7.5, "N·m"], ["轉動慣量 I", 0.1, 8, 2.2, "kg·m²"], "角加速度 α", "rad/s²", (torque, inertia) => torque / inertia, (torque, inertia, a) => "角加速度方向依力矩；α = " + PL.fmt(a, 2), (x, inertia) => x / inertia),
     "heat-transfer": cfg("heat", ["溫差 ΔT", 5, 160, 75, "K"], ["牆的保溫值 R", 0.1, 3, 1.2, "m²·K/W"], "熱流率", "W", (dt, insulation) => 1.2 * dt / insulation, (dt, insulation, q) => "保溫值加倍，漏出去的熱就少一半；目前 " + PL.fmt(q, 1) + " W", (x, insulation) => 1.2 * x / insulation),
-    "thermal-expansion": cfg("expand", ["原長 L₀", 0.1, 12, 2.4, "m"], ["溫差 ΔT", 5, 300, 120, "K"], "伸長 ΔL", "mm", (l, dt) => l * 0.000012 * dt * 1000, (l, dt, change) => change > 10 ? "伸長 " + PL.fmt(change, 2) + " mm，超過 10 mm 伸縮縫：鐵軌會挫曲" : "伸長 ΔL = " + PL.fmt(change, 2) + " mm，伸縮縫還夠用", (x, dt) => x * 0.000012 * dt * 1000),
+    "thermal-expansion": cfg("expand", ["原長 L₀", 0.1, 12, 2.4, "m"], ["溫差 ΔT", 5, 300, 120, "K"], "伸長 ΔL", "mm", (l, dt) => l * RAIL.alpha * dt * 1000, railStatus, (x, dt) => x * RAIL.alpha * dt * 1000),
     "viscosity-reynolds": cfg("viscosity", ["流速 v", 0.05, 6, 1.7, "m/s"], ["動黏度 ν", 0.1, 6, 1.1, "mm²/s"], "雷諾數 Re（管徑 1 mm）", "", (v, nu) => 1000 * v / nu, (v, nu, re) => re < 2300 ? "流況偏向層流" : "流況可能轉為紊流", (x, nu) => 1000 * x / nu),
     "continuity-hydraulic": cfg("hydraulic", ["大活塞面積比", 1, 30, 12, ""], ["小活塞施力 F₁", 10, 600, 120, "N"], "舉升力 F₂", "N", (ratio, force) => ratio * force, (ratio, force, out) => "壓力相同，位移則反比；舉升力 " + PL.fmt(out, 0) + " N", (x, force) => x * force)
   };
@@ -453,25 +466,32 @@
     const bedY=gy+24*s,railY=bedY-10*s;
     D.rect(ctx,0,bedY,W,37*s,{fill:"#6a625a"});
     for(let x=8*s;x<W;x+=38*s)D.rect(ctx,x,bedY-7*s,23*s,14*s,{fill:"#664427",r:2});
-    const gap0 = 10, gapMm = Math.max(0, gap0 - dL), gapPx = gapMm*1.4*s, xj = W * 0.52;
-    const buckle = dL > gap0 ? Math.min(26 * s, (dL - gap0) * 1.2 * s) : 0;
+    const gap0 = RAIL.gap, gapMm = Math.max(0, gap0 - dL), gapPx = gapMm*1.4*s, xj = W * 0.52;
+    // 縫閉合後鋼軌受壓、不再伸長，但保持筆直。挫曲與否是另一個條件，
+    // 要看側向約束和臨界載重，不由「縫用完」自動決定。
+    const pressed = dL > gap0 + 1e-9, stress = pressed ? railStress(L0, dL) : 0;
     const maxSeg = Math.min(xj - 26, 380 * s);
     const segment = length => 60 * s + (maxSeg - 60 * s) * fr(length, cfg.a);
-    const leftOf = length => xj - Math.max(0, gap0 - .012 * length * dT) * .7 * s - segment(length);
+    const leftOf = length => xj - Math.max(0, gap0 - RAIL.alpha * length * dT) * .7 * s - segment(length);
     const seg = segment(L0);
-    const rail = (x0, x1, bend) => {
+    const rail = (x0, x1) => {
       ctx.save(); ctx.lineCap = "butt";
       ctx.strokeStyle = "rgb(120,126,136)"; ctx.lineWidth=13*s; ctx.beginPath();
-      for (let i = 0; i <= 20; i++) { const x = x0 + (x1 - x0) * i / 20, y = railY - bend * Math.sin(Math.PI * i / 20); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.moveTo(x0, railY); ctx.lineTo(x1, railY);
       ctx.stroke(); ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore();
     };
-    rail(Math.max(0, xj - gapPx / 2 - seg), xj - gapPx / 2, buckle);
-    rail(xj + gapPx / 2, W, buckle * 0.6);
-    if (xj - gapPx / 2 - seg > 0) rail(0, xj - gapPx / 2 - seg - 3 * s, 0);
+    rail(Math.max(0, xj - gapPx / 2 - seg), xj - gapPx / 2);
+    rail(xj + gapPx / 2, W);
+    if (xj - gapPx / 2 - seg > 0) rail(0, xj - gapPx / 2 - seg - 3 * s);
     G(k, { leftOf }); pin(k, 0, leftOf(L0), railY);
     for(const j of [-1,1]) AP.brassDisc(ctx,xj+j*(gapPx/2+9*s),railY,3*s);
     AP.heatWaves(ctx, 0, railY - 8 * s, W, 50 * s, t, clamp(dT / 300, 0, 1));
-    D.arrow(ctx, xj - gapPx / 2 - seg, railY - 26 * s, xj - gapPx / 2, railY - 26 * s, { color: PL.col("text"), width: 1.4, head: 6 });
+    if (pressed) {
+      // 兩端頂住：向內的箭頭表示軸向壓力，不是彎曲。
+      for (const j of [-1, 1]) D.arrow(ctx, xj + j * 46 * s, railY - 26 * s, xj + j * 5 * s, railY - 26 * s, { color: PL.col("danger"), width: 1.8, head: 7 });
+    } else {
+      D.arrow(ctx, xj - gapPx / 2 - seg, railY - 26 * s, xj - gapPx / 2, railY - 26 * s, { color: PL.col("text"), width: 1.4, head: 6 });
+    }
     D.text(ctx, "L₀ = " + PL.fmt(L0, 1) + " m", xj - gapPx / 2 - seg / 2, railY - 42 * s, { color: PL.col("text"), size: 11, align: "center", weight: "700" });
     const y=H*.206,px=W*.034,w=W*.59,scale=w/18;
     AP.infoCard(ctx,px,y-42*s,w,116*s);
@@ -492,7 +512,7 @@
     txt("ΔT = "+dT+" K",W*.812,y);
     txt("ΔL = αL₀ΔT",W*.812,y+20);
     txt("ΔL = "+PL.fmt(dL,2)+" mm",W*.812,y+40,c);
-    if(buckle)txt("擠壓挫曲",W*.812,y+60,PL.col("danger"));
+    if(pressed)txt("受壓 "+PL.fmt(stress,0)+" MPa",W*.812,y+60,PL.col("danger"));
   };
 
   /* 雷諾實驗：染料線在層流時筆直，流速變快就開始抖動、散成紊流 */
@@ -629,7 +649,7 @@
     "multistage-rocket": "第一節燃料用完就丟掉空殼，第二節只需推動較輕的質量，總增速是兩節相加",
     "rotation-dynamics": "相同力矩下，配重越往外、轉動慣量越大，飛輪越難轉快：α = τ / I",
     "heat-transfer": "溫差越大，熱流越大；保溫層越厚，熱流越小",
-    "thermal-expansion": "鐵軌受熱伸長 ΔL = αL₀ΔT，所以接縫要預留伸縮縫",
+    "thermal-expansion": "鐵軌受熱伸長 ΔL = αL₀ΔT，所以接縫要預留伸縮縫；接縫閉合後鋼軌受壓、不再伸長，是否挫曲是另一個條件",
     "viscosity-reynolds": "雷諾數 Re = vD/ν 小時是層流（染料線筆直），大時變紊流（染料散開）",
     "continuity-hydraulic": "帕斯卡原理：密閉液體中壓力處處相等，大活塞面積大，舉升力就大"
   };

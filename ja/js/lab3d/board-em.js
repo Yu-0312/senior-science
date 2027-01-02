@@ -337,21 +337,21 @@
   });
 
   solid("lesson:thermal-expansion",(k,{p:[length,dt],r:[mm]})=>{
-    const {box,rod,mark}=k,gap=2.1*max(0,10-mm),rise=min(41,1.6*max(0,mm-10));
+    const {box,rod,mark,arrow}=k,gap=2.1*max(0,10-mm),pressed=mm>10+1e-9;
     const joint=254,L=92+12*length;
     k.view(-19,23,[240,154,3],455);base(k,240,208,448,177);
     for(let j=0;j<11;j++)box([46+39*j,192,0],18,26,150,"wood");
     for(const z of [-44,44])for(const d of [-1,1]){
       const run=d<0?L:196;
-      const p=(u,Y)=>[joint+d*(gap/2+run*u),Y-rise*sin(u*PI)*(d<0?1:.6),z];
-      if(rise){
-        for(let j=0;j<8;j++)k.beam(p(j/8,164),p((j+1)/8,164),27,16,"steel");
-        k.path(steps(16,t=>p(t,150)),6,"chrome");
-      }else{
-        for(const [h,w,a] of [[177,27,4],[165,7,21],[152,20,8]])box(p(.5,h),run,a,w,h===152?"chrome":"steel");
-      }
+      const p=(u,Y)=>[joint+d*(gap/2+run*u),Y,z];
+      // Once the gap closes the rails stay straight under compression.
+      // Buckling is a separate stability condition (lateral restraint and
+      // critical load), not an automatic result of using up the gap.
+      for(const [h,w,a] of [[177,27,4],[165,7,21],[152,20,8]])box(p(.5,h),run,a,w,h===152?"chrome":"steel");
       for(const e of [-1,1])rod([joint+21*d,165,z+e*9],[joint+21*d,165,z+e*15],3.5,"brass");
     }
+    // Axial compression arrows when the joint is closed and loaded.
+    if(pressed)for(const d of [-1,1])arrow([joint+d*52,165,62],[joint+d*7,165,62],2.6,"red");
     // The gap is magnified in this gauge, just as in the lesson close-up.
     for(const d of [-1,1]){
       const x=joint+d*gap/2;
