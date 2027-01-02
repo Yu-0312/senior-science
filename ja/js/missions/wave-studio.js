@@ -638,7 +638,7 @@ lab("resonance","ブランコを押す向き",
 lab("coupled-oscillators","逆相モードだけを残す",
  "連結棒を外した。2台を別々に動かして同時に離そう。重心を静止させ、中央のばねの最短と最長の差を前回の重心の往復幅の3倍にする。",
  "同じ質量の2台が逆向きに同じだけ動くと、重心は動かない。ばねの長さは2台の変位の差で決まり、圧縮端から伸長端までの幅は振幅の2倍。",
- [0,0,0],[["left",105,52],["right",375,52],["release"]],([a,g,f,right,edition],u)=>{
+ [0,0,0],[["clampL",105,52],["clampR",375,52],["release"],["confirm"]],([a,g,f,right,edition,checked=0],u)=>{
   // Older pulls kept the gearing in both chapters. Some interrupted
   // records later resumed on independent clamps. Select by actual
   // commands, never by a version or score supplied in a save file.
@@ -697,10 +697,10 @@ lab("coupled-oscillators","逆相モードだけを残す",
   W(354,219,"ΔL ↔ "+(f?2*Math.abs(stretch):"—")+" cm",gold,17);
   const pull=x=>tick((x-150)/10,-5,5);
   const pair=(a,g)=>[a,g,0,g?-a:a];
-  const resume=values=>edition?[...values,2]:values;
+  const resume=(values,ck=0)=>ck?[...values,edition?2:0,ck]:edition?[...values,2]:values;
   const lever=x=>[...pair(pull(x),g),1],tow=x=>resume(pair(pull(x),g));
-  const left=x=>resume([tick((x-150)/5,-10,10)/2,0,0,b]);
-  const rightStop=x=>resume([a,0,0,tick((x-330)/5,-10,10)/2]);
+  const left=(ck=0)=>x=>resume([tick((x-150)/5,-10,10)/2,0,0,b],ck);
+  const rightStop=(ck=0)=>x=>resume([a,0,0,tick((x-330)/5,-10,10)/2],ck);
   if(!manual){
     u.tap("gear",g?"同方向の連結棒を使う":"逆向き歯車を使う",240,f?53:65,()=>
       linked?[...pair(a,1-g),1]:right==null?[a,1-g,0]:resume(pair(a,1-g)));
@@ -710,22 +710,31 @@ lab("coupled-oscillators","逆相モードだけを残す",
       // the independent clamps. Preserve those transitions only on replay.
       if(!u.final)u.legacy("tow","2台を出発点まで引く",tow);
       else{
-        u.legacy("left","左台車の出発点を固定",left);
-        u.legacy("right","右台車の出発点を固定",rightStop);
+        u.legacy("left","左台車の出発点を固定",left(2));
+        u.legacy("right","右台車の出発点を固定",rightStop(2));
       }
     }else{
       if(right==null)u.legacy("lever","連動する初期位置を調節",lever);
       u.drag("tow","2台を出発点まで引く",150+10*a,f?75:109,tow);
     }
   }else{
-    u.drag("left","左台車の出発点を固定",150+10*a,52,left);
-    u.drag("right","右台車の出発点を固定",330+10*b,52,rightStop);
+    u.drag("clampL","左台車の出発点を固定",150+10*a,52,left(0));
+    u.drag("clampR","右台車の出発点を固定",330+10*b,52,rightStop(0));
+    u.legacy("left","左台車の出発点を固定",left(2));
+    u.legacy("right","右台車の出発点を固定",rightStop(2));
   }
-  u.btn("release","同時に放す",!f&&(a||b)?()=>edition?[a,g,1,b,edition]:[a,g,1,b]:null);
-  const pass=f&&!cm&&(manual?2*Math.abs(stretch)===3*old:stretch===8);
+  u.btn("release","同時に放す",!f&&(a||b)?()=>checked===2?[a,g,1,b,edition||0,2]:edition?[a,g,1,b,edition]:[a,g,1,b]:null);
+  const matched=f&&!cm&&(manual?2*Math.abs(stretch)===3*old:stretch===8);
+  if(manual){
+    R(218,208,44,22,bg,checked===1?(matched?mint:red):gold,6);
+    W(240,219,"照合",checked===1?(matched?mint:red):ink,13);
+    u.tap("confirm","モードを確認",240,219,()=>[a,g,f,b,edition||0,f?1:0]);
+  }
+  const pass=matched&&(!manual||!!checked);
   const note=linked?(g?"台車が近づくか離れるか見よう。中央のばねは縮めずに伸ばす。":"連結棒では2台が同方向に動く。歯車は右側の変位を反転させる。"):
     !f?"2 つの丸印は出発位置を表す。放すと、両端の間の距離が横棒で記録される。":
     cm?"重心も動いている。出発点が目盛のどちら側で、どれだけ離れているか比べよう。変位は打ち消し合う？":
+    manual&&matched&&!checked?"重心が静止し中央ばねの振れ幅が3倍に達した。モードを確認を押して結果を確かめよう。":
     "右の定規の 1 区間は、前回の重心の振動範囲の幅。金色の棒を 3 区間分の長さと比べよう。2 台の出発位置をそれぞれの原点に近づける？　それとも遠ざける？";
   return [pass,(linked&&f?"旧版の記録 · ":"")+"CM₀ = "+cm+" cm · ΔL₀ = "+stretch+" cm"+
     (f?" · CM ↔ "+2*Math.abs(cm)+" cm · ΔL ↔ "+2*Math.abs(stretch)+" cm":"")+

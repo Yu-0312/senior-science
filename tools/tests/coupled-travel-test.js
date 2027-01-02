@@ -20,7 +20,7 @@ const at=(s,t=0)=>{
   const result=drawing;drawing=null;return result;
 };
 const release=["release"],advance=["@next"],tow=x=>["tow",150+10*x,109];
-const stops=(x,y)=>[["left",150+10*x,52],["right",330+10*y,52]];
+const stops=(x,y)=>[["clampL",150+10*x,52],["clampR",330+10*y,52]];
 const full=s=>at(s).L.filter(([x,y,r,t])=>y===182&&y===t).map(([x,y,r])=>r-x);
 const dots=(s,t)=>at(s,t).C.filter(([x,y,r])=>y===182&&r===5).map(([x])=>x);
 const close=(x,y)=>assert(Math.abs(x-y)<1e-8,x+" != "+y);
@@ -55,7 +55,8 @@ for(const direction of [-1,1])for(let d=1;d<=5;d++){
     const valid=u+v===0&&Math.abs(u-v)===3*d;
     if(!i&&!j){assert.equal(S.act(frame(pair),release),null);continue;}
     const trial=take(pair,release);
-    assert.equal(frame(trial).won,valid);
+    assert.equal(frame(trial).won,false);
+    assert.equal(frame(take(trial,["confirm"])).won,valid);
     assert.deepEqual(full(trial),[16*Math.abs(cm),16*Math.abs(stretch)]);
     tried++;solutions+=+valid;
     if(valid||i===-5&&j===5){
@@ -63,8 +64,8 @@ for(const direction of [-1,1])for(let d=1;d<=5;d++){
       assert.deepEqual(compare(trial),[...memory,...[-3,-1,1,3].map(n=>354+n*delta)]);
       assert.deepEqual(compare(pair),memory,"no three-span template without a release");
       const rig=build(pair);
-      assert.deepEqual(rig.parts.find(p=>p.key==="left").at,[150+10*u,83,-28]);
-      assert.deepEqual(rig.parts.find(p=>p.key==="right").at,[330+10*v,83,-28]);
+      assert.deepEqual(rig.parts.find(p=>p.key==="clampL").at,[150+10*u,83,-28]);
+      assert.deepEqual(rig.parts.find(p=>p.key==="clampR").at,[330+10*v,83,-28]);
       assert(!rig.forms.some(q=>q.kind==="box"&&q.at[1]===177&&q.h===4));
       for(const t of [0,.125,.25,.375,.5]){
         const [left,right]=dots(trial,t);
@@ -91,7 +92,7 @@ for(const [commands,revision] of [[legacy,"0353"],[modern,null],[[...legacy.slic
 const hybrid=[...modern.slice(0,3),...legacy.slice(3)];
 assert.equal(S.load(lab,JSON.stringify({actions:hybrid,proof:hybrid})).proof,null,"no switching verdict after a current measurement");
 const nodes=S.timeline(lab),lesson=S.history(lab,lab.example);
-for(const [token,n,widths] of [["chapter-1-end",2,[48,0]],["chapter-2-end",6,[0,144]]]){
+for(const [token,n,widths] of [["chapter-1-end",2,[48,0]],["chapter-2-end",7,[0,144]]]){
   assert.equal(nodes.seek(token).index,n);
   assert.equal(nodes.seek(String(n)).index,n);
   assert.deepEqual(full(lesson[n].state),widths);

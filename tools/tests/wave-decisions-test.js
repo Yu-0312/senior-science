@@ -72,10 +72,11 @@ lab("coupled-oscillators",({start,go,view,expect})=>{
     const q=go(start,["tow",150+10*x,109],["release"],next);
     assert.equal(q.prior[0][0],x);
     for(const a of [-1.5,1.5]){
-      const b=go(q,["left",150+x*a*10,52],["right",330-x*a*10,52]);
+      const b=go(q,["clampL",150+x*a*10,52],["clampR",330-x*a*10,52]);
       expect(b,false);
-      expect(go(b,["release"]),true);
-      expect(go(b,["right",330-x*a*10+5,52],["release"]),false);
+      expect(go(b,["release"]),false);
+      expect(go(b,["release"],["confirm"]),true);
+      expect(go(b,["clampR",330-x*a*10+5,52],["release"],["confirm"]),false);
     }
   }
   assert(!view(go(start,["gear"],["tow",180,109],["release"])).met);

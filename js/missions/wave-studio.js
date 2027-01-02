@@ -638,7 +638,7 @@ lab("resonance","鞦韆的定向推手",
 lab("coupled-oscillators","只留下反相模態",
  "連桿已拆下。分別移兩車，再同步釋放。讓質心靜止，中央彈簧從最短到最長的長度差要是上次質心全行程的 3 倍。",
  "兩台等質量車若等量反向移動，質心不動。彈簧長度取決於兩車位移差，從壓縮到伸長跨過兩倍的振幅。",
- [0,0,0],[["left",105,52],["right",375,52],["release"]],([a,g,f,right,edition],u)=>{
+ [0,0,0],[["clampL",105,52],["clampR",375,52],["release"],["confirm"]],([a,g,f,right,edition,checked=0],u)=>{
   // Older pulls kept the gearing in both chapters. Some interrupted
   // records later resumed on independent clamps. Select by actual
   // commands, never by a version or score supplied in a save file.
@@ -697,10 +697,10 @@ lab("coupled-oscillators","只留下反相模態",
   W(354,219,"ΔL ↔ "+(f?2*Math.abs(stretch):"—")+" cm",gold,17);
   const pull=x=>tick((x-150)/10,-5,5);
   const pair=(a,g)=>[a,g,0,g?-a:a];
-  const resume=values=>edition?[...values,2]:values;
+  const resume=(values,ck=0)=>ck?[...values,edition?2:0,ck]:edition?[...values,2]:values;
   const lever=x=>[...pair(pull(x),g),1],tow=x=>resume(pair(pull(x),g));
-  const left=x=>resume([tick((x-150)/5,-10,10)/2,0,0,b]);
-  const rightStop=x=>resume([a,0,0,tick((x-330)/5,-10,10)/2]);
+  const left=(ck=0)=>x=>resume([tick((x-150)/5,-10,10)/2,0,0,b],ck);
+  const rightStop=(ck=0)=>x=>resume([a,0,0,tick((x-330)/5,-10,10)/2],ck);
   if(!manual){
     u.tap("gear",g?"接上同向連桿":"切換反向齒輪",240,f?53:65,()=>
       linked?[...pair(a,1-g),1]:right==null?[a,1-g,0]:resume(pair(a,1-g)));
@@ -710,22 +710,31 @@ lab("coupled-oscillators","只留下反相模態",
       // the independent clamps. Preserve those transitions only on replay.
       if(!u.final)u.legacy("tow","牽引兩車到起點",tow);
       else{
-        u.legacy("left","固定左車起點",left);
-        u.legacy("right","固定右車起點",rightStop);
+        u.legacy("left","固定左車起點",left(2));
+        u.legacy("right","固定右車起點",rightStop(2));
       }
     }else{
       if(right==null)u.legacy("lever","調連動起點",lever);
       u.drag("tow","牽引兩車到起點",150+10*a,f?75:109,tow);
     }
   }else{
-    u.drag("left","固定左車起點",150+10*a,52,left);
-    u.drag("right","固定右車起點",330+10*b,52,rightStop);
+    u.drag("clampL","固定左車起點",150+10*a,52,left(0));
+    u.drag("clampR","固定右車起點",330+10*b,52,rightStop(0));
+    u.legacy("left","固定左車起點",left(2));
+    u.legacy("right","固定右車起點",rightStop(2));
   }
-  u.btn("release","同步釋放",!f&&(a||b)?()=>edition?[a,g,1,b,edition]:[a,g,1,b]:null);
-  const pass=f&&!cm&&(manual?2*Math.abs(stretch)===3*old:stretch===8);
+  u.btn("release","同步釋放",!f&&(a||b)?()=>checked===2?[a,g,1,b,edition||0,2]:edition?[a,g,1,b,edition]:[a,g,1,b]:null);
+  const matched=f&&!cm&&(manual?2*Math.abs(stretch)===3*old:stretch===8);
+  if(manual){
+    R(218,208,44,22,bg,checked===1?(matched?mint:red):gold,6);
+    W(240,219,"核對",checked===1?(matched?mint:red):ink,13);
+    u.tap("confirm","核對模態",240,219,()=>[a,g,f,b,edition||0,f?1:0]);
+  }
+  const pass=matched&&(!manual||!!checked);
   const note=linked?(g?"看車子是彼此靠近或遠離。中央彈簧要伸長，不能壓縮。":"同向連桿使兩車一起平移。齒輪會把右車的位移反轉。"):
     !f?"兩枚圓點只表示起始位置。放手後，橫條才記下兩端之間的全行程。":
     cm?"質心也在動。比較起點相對刻線的方向和距離，兩車位移能互相抵消嗎？":
+    manual&&matched&&!checked?"質心靜止且中央彈簧行程已達三倍，按下核對模態確認結果。":
     "右尺下方每段都等於上次質心的全行程。比較金色橫條和三段合起來的長度，兩車的起點要再靠近零點，還是離得更遠？";
   return [pass,(linked&&f?"舊版紀錄 · ":"")+"CM₀ = "+cm+" cm · ΔL₀ = "+stretch+" cm"+
     (f?" · CM ↔ "+2*Math.abs(cm)+" cm · ΔL ↔ "+2*Math.abs(stretch)+" cm":"")+

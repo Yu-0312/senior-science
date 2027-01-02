@@ -506,7 +506,7 @@
     if(v)mark("瞬間速度",[240+15*v,100,21]);
   });
 
-  solid("coupled-oscillators",(k,[a,g,f,b,edition])=>{
+  solid("coupled-oscillators",(k,[a,g,f,b,edition,checked=0])=>{
     const {box,ball,rod,hoop,coil,arrow,mark}=k;
     const linked=edition===1,manual=k.final&&!linked,dx=b??(g?-a:a);
     const x=150+10*a,y=330+10*dx,up=f?-27:0;
@@ -590,8 +590,11 @@
       k.slide("左の台車",grip(x).slice(0,3),linked?"lever":"tow",[grip(100),grip(200)]);
     }else{
       // The latches, not the released wheels, retain the initial settings.
-      k.slide("左台車の固定具",[x,83,-28],"left",[[100,83,-28,100,52],[200,83,-28,200,52]]);
-      k.slide("右台車の固定具",[y,83,-28],"right",[[280,83,-28,280,52],[380,83,-28,380,52]]);
+      k.slide("左台車の固定具",[x,83,-28],"clampL",[[100,83,-28,100,52],[200,83,-28,200,52]]);
+      k.slide("右台車の固定具",[y,83,-28],"clampR",[[280,83,-28,280,52],[380,83,-28,380,52]]);
+      box([240,177,42],26,14,8,"slate");
+      box([240,177,47],18,8,4,checked===1?"mint":"sun");
+      mark("モードを確認",[240,177,49],"confirm");
     }
     mark("重心を示す玉",[center,199,52]);
   });
