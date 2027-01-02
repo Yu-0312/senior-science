@@ -185,7 +185,7 @@
     const archived=el("span","kicker",name,"舊版實作紀錄");
     archived.hidden=true;
     const experimentTitle=el("h1","",name,spec.title);
-    const infoBtn=button(heading,"chip problem-info-toggle",document.documentElement.lang==="ja"?"\u8aac\u660e":"說明",()=>{
+    const infoBtn=button(heading,"chip problem-info-toggle","說明",()=>{
       setInfoOpen(!wrap.classList.contains("problem-info-open"));
     },"problem-info");
     function setInfoOpen(open){

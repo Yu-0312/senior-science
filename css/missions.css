@@ -57,7 +57,7 @@ nav a{color:var(--ink);font-size:.93rem;padding:.6em 0}
 .modes{display:flex;background:#172436;padding:4px;border:1px solid var(--edge);border-radius:14px}
 .modes a,.chip,.key,.link,.primary{display:inline-flex;align-items:center;justify-content:center;min-height:42px;line-height:1.4;text-align:center}
 .modes a{color:var(--dim);padding:6px 15px;font-size:.94rem;border-radius:10px}
-.modes a[aria-current]{background:#30445d;color:white;font-weight:650}
+.modes a[aria-current]{background:var(--sea);color:#092216;font-weight:650}
 .story{margin:10px 0 17px;color:#d6e3f3;max-width:82ch}
 .work{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(330px,1fr);gap:16px;align-items:start}
 .side,.controls,.selection,.log{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
@@ -945,10 +945,11 @@ nav{min-height:56px}
 .parts-view .volume .viewport img{width:100%;height:100%;object-fit:contain}
 .parts-view .volume .viewport:before{content:"";position:absolute;inset:0;background:linear-gradient(#adcdec0a 1px,transparent 1px),linear-gradient(90deg,#adcdec0a 1px,transparent 1px);background-size:36px 36px;pointer-events:none}
 .parts-view .marks .instrument-mark{min-width:41px;min-height:41px;padding:0 4px;border-radius:50%;font:700 .98rem ui-monospace,monospace;box-shadow:0 3px 10px #03112250;background:#07182cf5;color:#d9f4ff;border-color:#cadaeaab}
-.parts-view .marks .instrument-mark.pin-picked{background:#8af8d9;color:#04151e;border-color:#b2ffe9;box-shadow:0 0 0 4px #53e9c831,0 3px 12px #061d3596}
+.parts-view .marks .instrument-mark.pin-picked{background:#5ccf8b;color:#092216;border-color:#b5f2cd;box-shadow:0 0 0 4px #5ccf8b31,0 3px 12px #061d3596}
+[data-theme=light] .parts-view .marks .instrument-mark.pin-picked{background:#0b6e40;color:#fff;border-color:#083d24;box-shadow:0 0 0 4px #0b6e4029,0 3px 10px #2d241533}
 .parts-view .marks .instrument-mark.pin-miss{color:#371602;background:#ffc994;border-color:#ffe6b9}
-.parts-view .marks .instrument-mark.pin-picked:after{width:14px;height:14px;background:#93ffdd;border:2px solid #071f23;box-shadow:0 0 0 3px #53e9c888}
-.parts-view .marks .instrument-mark.pin-picked:before{background:#93ffdd;height:2px}
+.parts-view .marks .instrument-mark.pin-picked:after{width:14px;height:14px;background:#93ebb7;border:2px solid #07231a;box-shadow:0 0 0 3px #5ccf8b88}
+.parts-view .marks .instrument-mark.pin-picked:before{background:#93ebb7;height:2px}
 .parts-view .marks .instrument-mark:focus-visible{outline-color:#ffce80;outline-offset:0}
 .parts-view .no-device :is(.camera-tools,.camera-feedback,.status-volume,.volume-instruction){display:none}
 .parts-view .volume [data-action=part-detail]{margin-left:auto;color:var(--sea)}
@@ -1449,9 +1450,9 @@ html:has(.demo-map[open]){overflow:hidden}
 
 .pointer-scope{position:fixed;z-index:30;pointer-events:none;overflow:hidden;background:#0b1827;border-radius:15px;outline:2px solid #72ead4;box-shadow:0 4px 23px #03081260,0 0 0 4px #102639cf}
 .pointer-scope svg{display:block;width:100%;height:100%;font-weight:600;stroke-linejoin:round;stroke-linecap:round}
-.pointer-scope path{stroke:#a0ffe0;stroke-width:2.5;fill:none;filter:drop-shadow(0 0 1px #05131c) drop-shadow(0 1px 1px #041520)}
+.pointer-scope path{stroke:#93ebb7;stroke-width:2.5;fill:none;filter:drop-shadow(0 0 1px #05131c) drop-shadow(0 1px 1px #041520)}
 @media print{.pointer-scope{display:none}}
-.pointer-scope span:not(:empty){display:block;height:25px;color:#a0ffe0;text-align:center;background:#132e41;border-top:1px solid #496575;font-weight:690;font-size:14px;line-height:24px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pointer-scope span:not(:empty){display:block;height:25px;color:#93ebb7;text-align:center;background:#132e41;border-top:1px solid #496575;font-weight:690;font-size:14px;line-height:24px;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* 淺色主題下的器材縮圖卡片改用與 3D 舞台一致的暖米色底（#14）。 */
 @media screen {
@@ -1468,7 +1469,7 @@ html:has(.demo-map[open]){overflow:hidden}
     color: #253747;
   }
   [data-theme="light"] .measure-art .meter-channels strong {
-    color: #005649;
+    color: #085832;
   }
 }
 
@@ -1490,19 +1491,19 @@ html:has(.demo-map[open]){overflow:hidden}
     transform:translateY(-2px) rotate(45deg)
   }
   .heading button.problem-info-toggle[aria-expanded=true]{
-    border-color:var(--sea);background:#143f42;color:#9effe5;
+    border-color:var(--sea);background:#143628;color:#93ebb7;
     box-shadow:inset 0 0 0 1px var(--sea)
   }
   .heading button.problem-info-toggle[aria-expanded=true]::after{
     transform:translateY(2px) rotate(225deg)
   }
   [data-theme=light] .heading button.problem-info-toggle[aria-expanded=true]{
-    color:#004d40;border-color:#007667;background:#def8ee;
-    box-shadow:inset 0 0 0 1px #007667
+    color:#085832;border-color:#0b6e40;background:#e3f7ec;
+    box-shadow:inset 0 0 0 1px #0b6e40
   }
   .mission:not(.problem-info-open) :is(.story,.brief),
   .mission:not(.problem-info-open) .mobile-goal:not([hidden]),
-  article.field-room:not(.problem-info-open) .field-task :is(.field-question,.field-gesture){
+  article.field-room:not(.problem-info-open) .field-task .field-gesture{
     display:none
   }
   .mission:not(.problem-info-open) .inquiry-intro{margin:8px 0 10px}

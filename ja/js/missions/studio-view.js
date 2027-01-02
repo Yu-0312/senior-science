@@ -185,10 +185,20 @@
     const archived=el("span","kicker",name,"以前の実験記録");
     archived.hidden=true;
     const experimentTitle=el("h1","",name,spec.title);
+    const infoBtn=button(heading,"chip problem-info-toggle","説明",()=>{
+      setInfoOpen(!wrap.classList.contains("problem-info-open"));
+    },"problem-info");
+    function setInfoOpen(open){
+      wrap.classList.toggle("problem-info-open",open);
+      infoBtn.setAttribute("aria-expanded",String(open));
+    }
+    infoBtn.setAttribute("aria-expanded","false");
+    infoBtn.setAttribute("aria-controls","problem-brief");
     modes(heading,origin,teacher?"demo":"studio");
     const line=el("div","milestones",wrap);
     const path=el("ol","study-path",line);
     const brief=el("p","story brief",wrap,spec.goal);
+    brief.id="problem-brief";
     brief.tabIndex=-1;
     const phases=spec.stages||[spec];
     let edition=null,lastEdition=null,lastGoal="";
@@ -310,6 +320,7 @@
       initialReading=el("div","observation-reading",baseline);
       button(baseline,"link","この段階の目標を見る",()=>{
         replay(pair.first,true);
+        setInfoOpen(true);
         brief.focus({preventScroll:true});
       },"observation-goal");
       predict.setAttribute("aria-controls",question.id+" "+baseline.id);

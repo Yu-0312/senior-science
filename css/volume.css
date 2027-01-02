@@ -16,13 +16,13 @@
   --mark-dis-shadow:none;
   --mark-adj-bg:#0c5936f5;
   --mark-adj-hover:#0f6c42f8;
-  --mark-adj-border:#68e0ac;
+  --mark-adj-border:#5ccf8b;
   --mark-adj-ink:#ffffff;
-  --mark-adj-line:#7ef2c2;
+  --mark-adj-line:#8fe6b0;
   --mark-adj-shadow:0 2px 7px #04132088;
   --mark-adj-dot-bg:#0c5936;
   --mark-adj-dot-outline:#092e1e;
-  --mark-adj-dot-halo:0 0 0 4px #79ffe22e;
+  --mark-adj-dot-halo:0 0 0 4px #5ccf8b2e;
   --mark-line:#d8e6f5;
   --mark-line-opacity:.88;
   --mark-line-shadow:0 .5px 1px #0a14239e;
@@ -39,13 +39,13 @@
   --mark-focus:#ffffff;
   --mark-focus-shadow:none;
   --guide-shadow:drop-shadow(0 1px 2px #051426ba);
-  --guide-stroke:#88ffe0;
-  --guide-step:#d2fff1;
-  --guide-pad:#73eccb26;
-  --guide-stop-fill:#0c282e;
-  --guide-stop-stroke:#cdfff4;
-  --guide-dot-fill:#aaffea;
-  --guide-dot-stroke:#073a39;
+  --guide-stroke:#93ebb7;
+  --guide-step:#dff5e9;
+  --guide-pad:#5ccf8b26;
+  --guide-stop-fill:#0c2a1c;
+  --guide-stop-stroke:#dff5e9;
+  --guide-dot-fill:#b5f2cd;
+  --guide-dot-stroke:#073a24;
 }
 :root[data-theme=light] .volume{
   --vol-bg:radial-gradient(115% 95% at 50% 36%,#fdfbf5,#efe9dd 50%,#d8cfbf);

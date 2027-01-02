@@ -852,7 +852,7 @@
     const name=el("div","",header);
     const activityTag=el("span","tag",name,board?m.title:labels[m.kind]);
     const boardTitle=el("h1","",name,heading);
-    const infoBtn=button(header,"chip problem-info-toggle",ja?"\u8aac\u660e":"說明",()=>{
+    const infoBtn=button(header,"chip problem-info-toggle","說明",()=>{
       const open=wrap.classList.toggle("problem-info-open");
       infoBtn.setAttribute("aria-expanded",String(open));
     },"problem-info");
