@@ -312,7 +312,7 @@ var window={ProbeLab:{}};
       const tool=tools.get(key);
       if(tool?.kind!=="drag")return mark(label,at);
       const part={label,at,key,kind,points};
-      if(kind==="slide"&&tool.stops)part.stop=key==="z"?base.j:base.i;
+      if(kind==="slide"&&tool.stops)part.stop=key==="z"?base.j:key==="v"?base.v:base.i;
       // A projected pad can address one set of cells, or a pair of
       // calibrated axes. The camera still interpolates in local x/y.
       if(grid)part.grid=grid;
@@ -408,6 +408,40 @@ var window={ProbeLab:{}};
       parts.splice(0,parts.length,...pins);
     };
     models.get(id)(k,base);
+    // Free-exploration sample selector for identification labs (never present in challenge mode).
+    if(tools.get("v")?.kind==="drag"&&base.vs?.length>1&&Number.isInteger(base.v)&&!parts.some(p=>p.key==="v")){
+      const n=base.vs.length;
+      const plate=forms.find(f=>f.kind==="box"&&f.w>=180&&f.h<=24&&f.d>=40&&(f.mat==="dark"||f.mat==="slate"));
+      const cx0=plate?plate.at[0]:camera.at[0];
+      const y=plate?plate.at[1]-plate.h/2:214;
+      const z=plate?plate.at[2]+plate.d/2-7:44;
+      const w=plate?plate.w:320;
+      const span=Math.min(Math.max(56,(n-1)*24),w*.36);
+      const left=cx0-w/2+18+span/2,right=cx0+w/2-18-span/2;
+      const avoid=[];
+      for(const p of parts){
+        if(p.points)for(const pt of p.points)avoid.push(pt);
+        else avoid.push(p.at);
+      }
+      let best=right,bestScore=-1;
+      for(const [cx,bonus] of [[left,12],[(left+right)/2,0],[right,12]]){
+        let minD=Infinity;
+        for(const a of avoid){
+          const d=Math.hypot(cx-a[0],(y-a[1])*1.2,(z-a[2])*.8);
+          if(d<minD)minD=d;
+        }
+        if(minD+bonus>bestScore){bestScore=minD+bonus;best=cx;}
+      }
+      const pts=Array.from({length:n},(_,i)=>[best-span/2+span*i/(n-1),y-5,z,i,0]);
+      const vx=pts[base.v][0];
+      box([best,y-1,z],span+16,2.6,10,"dark");
+      box([best,y-2.5,z],span+11,1.2,6.4,"slate");
+      for(let i=0;i<n;i++)rod([pts[i][0],y-2.8,z],[pts[i][0],y-4,z],1.5,i===base.v?"ray":"chalk");
+      box([vx,y-5.2,z],11,4.8,8.5,"blue");
+      box([vx,y-7.8,z],7.5,1.3,5,"ray");
+      slide(base.vLabel||"",pts[base.v].slice(0,3),"v",pts);
+      if(base.vShort)parts.at(-1).shortLabel=base.vShort;
+    }
     return {id,forms,parts,camera};
   }
   // Invert a projected rail or pad without an invisible mesh. Perspective
@@ -597,18 +631,26 @@ var window={ProbeLab:{}};
 })(window.ProbeLab ||= {});
 
 /* Map a lab's public dial settings to the hardware. The sample selector in
-   an identification problem is private even after taking a measurement. */
+   an identification problem is private even after taking a measurement.
+   Only free exploration exposes the sample selector on the apparatus. */
 (function(kit){
   "use strict";
   function device(m){
-    const twin=kit.two(m),xs=m.xs.map(a=>a.n),zs=twin?m.zs.map(a=>a.n):[];
+    const twin=kit.two(m),blind=m.kind==="B"&&m.zs?.length>1;
+    const xs=m.xs.map(a=>a.n),zs=twin?m.zs.map(a=>a.n):[],vs=blind?m.zs.map(a=>a.n):[];
     const controls=new Map();
-    function bind(key,kind,i){
-      controls.set(key,{key,kind,apply:true,i,stops:kind==="drag"&&key!=="xz"});
+    function bind(key,kind,i,map=controls){
+      map.set(key,{key,kind,apply:true,i,stops:kind==="drag"&&key!=="xz"});
     }
     for(const key of ["x",...(twin?["z","xz"]:[])])bind(key,"drag");
     for(const [key,steps] of [["x",xs],["z",zs]])steps.forEach((_,i)=>bind(key+i,"step",i));
     bind("read","read");
+    const freeControls=blind?new Map(controls):controls;
+    if(blind){
+      bind("v","drag",undefined,freeControls);
+      vs.forEach((_,i)=>bind("v"+i,"step",i,freeControls));
+    }
+    const shortVName=blind&&!/\/\s*[（(][^）)]*[）)]\s*$/.test(m.z)?m.z.replace(/\s*[（(][^）)]*[）)]\s*$/,"").trim():m.z;
     const limit=(u,n)=>Math.max(0,Math.min(n-1,Math.round(u)));
     function from(k){
       const i=k%xs.length,j=twin?Math.floor(k/xs.length):0;
@@ -625,14 +667,30 @@ var window={ProbeLab:{}};
       if(!Number.isFinite(i)||!Number.isFinite(j))return k;
       return kit.key(m,limit(i,xs.length),twin?limit(j,zs.length):0);
     }
+    function selectVariant(v,key,value){
+      if(!blind)return v;
+      const c=freeControls.get(key);
+      if(!c||key[0]!=="v")return v;
+      const point=value?.[0]??c.i;
+      const next=point??((v+1)%vs.length);
+      if(!Number.isFinite(next))return v;
+      return limit(next,vs.length);
+    }
     function frame(s,k,t=1,free=false){
       const show=free||s.rows.includes(k),ref=s.reference;
       const reference=s.rows.includes(ref)?{...from(ref),ys:kit.read(m,s.v,ref).ys.slice()}:null;
       const base={...from(k),xs:xs.slice(),zs:zs.slice(),show,ys:show?kit.read(m,s.v,k).ys.slice():null,t:show?t:0,reference};
-      const reading=m.x+" "+m.xs[base.i].text+(twin?" · "+m.z+" "+m.zs[base.j].text:"");
-      return {state:{base,prior:[]},controls,reading};
+      const reveal=free===true&&blind;
+      if(reveal){
+        base.v=s.v;
+        base.vs=vs.slice();
+        base.vLabel=m.z+" · "+m.zs[s.v].text;
+        base.vShort=shortVName+" "+m.zs[s.v].text;
+      }
+      const reading=m.x+" "+m.xs[base.i].text+(twin?" · "+m.z+" "+m.zs[base.j].text:reveal?" · "+m.z+" "+m.zs[s.v].text:"");
+      return {state:{base,prior:[]},controls:reveal?freeControls:controls,reading};
     }
-    return {frame,select,from,controls};
+    return {frame,select,selectVariant,from,controls};
   }
   kit.measure={device};
 })(window.ProbeLab);
@@ -1127,8 +1185,8 @@ var window={ProbeLab:{}};
       }
       k.box([u,h+28+w/2,0],w,w,w,"wood");
       k.box([u,h+28+w/2,0],w*.17,w+.6,w+1,i===j?"sun":"dark");
-      k.mark(labels[j],[u,h+28+w/2,w/2],"x"+j);
     }
+    bind(k,q,"x",labels[i],(_,j)=>[X(j),29,7]);
     const lock=[425,48,0];
     disc(k,...lock,13,18,"slate");k.rod([425,48,0],[425,48,-31],4,"steel");
     k.path([[416,46,10],[416,58,12],[434,58,12],[434,46,10]],3,"hot");
@@ -1661,8 +1719,8 @@ var window={ProbeLab:{}};
       k.box([X,194,52],65,34,25,j===x?"steel":"dark");
       k.box([X,194,66],55,24,6,colors[j]);
       disc(k,X-18,194,71,5,7,j===x?"glow":"steel");
-      k.mark(labels[j],[X,194,71],"x"+j);
     }
+    bind(k,q,"x",labels[q.i],(_,j)=>[91+j*96,194,71]);
     // Articulate the elbows: the palms stay in contact until release.
     // Mirror the acceleration of the 60 kg partner from the same force.
     let trigger;
@@ -2837,8 +2895,8 @@ var window={ProbeLab:{}};
     for(let n=0;n<3;n++){
       k.rod(at(n,144,122),at(n,144,100),11,n===x?"mint":"steel");
       k.hoop(at(n,144,100),10,2,"brass",[0,1,0]);
-      k.mark(pegs[n],at(n,144,99),"x"+n);
     }
+    bind(k,q,"x",pegs[q.i],(_,n)=>at(n,144,99));
     const pull=f=>at(x,54+5.6*f);
     k.rod(at(x,10),at(x,144),1.9,"ceramic");
     k.coil(at(x,15),pull(z),6,7,1.8,"violet");
@@ -2911,8 +2969,8 @@ var window={ProbeLab:{}};
       k.arrow([b-10,208+11*dir[j],63],[b-10,208-11*dir[j],63],2,"chalk");
       if(acc[j])k.arrow([b+10,208+5*sign(acc[j]),63],[b+10,208-4*acc[j],63],1.7,"sun");
       else k.hoop([b+10,208,63],5,1.5,"sun");
-      k.mark(actions[j],[b,208,64],"x"+j);
     }
+    bind(k,q,"x",actions[q.i],(_,j)=>[65+j*82,208,64]);
     k.stand(354,86,-24,219);
     dial(k,354,85,0,55,show?ys[0]:null,300,600,15,"glow",r?.ys[0]);
     k.box([354,161,0],50,28,34,"slate");disc(k,354,161,21,10,10,"red");
@@ -2937,7 +2995,6 @@ var window={ProbeLab:{}};
       if(j>0)k.rod([u,24,0],[u,59,0],3.5,"steel");
       const tip=j===0?28:59;
       k.box([u,tip,0],j===1?74:33,9,25,x===j?"hot":"steel");
-      k.mark(names[j],[u,tip,13],"x"+j);
       if(j===0){
         const y=59+(x===j?10*gain*t:0);
         k.coil([u,28,0],[u,y,0],10,8,1.8,"mint");
@@ -2951,6 +3008,7 @@ var window={ProbeLab:{}};
       k.box([u,h,0],j===1?75:38,6,22,"steel");
       k.hoop([u,h+6,0],5,1.5,"dark");
     }
+    bind(k,q,"x",names[q.i],(_,j)=>[C[j],j===0?28:59,13]);
     const Y=90+e;
     weight(k,C[x],Y+10,0,19,16);
     k.mark("Hang a 6 N load",[C[x],Y+27,18],"read");
@@ -3060,8 +3118,9 @@ var window={ProbeLab:{}};
     for(let j=0;j<5;j++){
       const u=72+84*j;
       k.box([u,208,54],64,33,4,x===j?"blue":"dark");
-      scene(u,208,58,j,.85);k.mark(labels[j],[u,208,66],"x"+j);
+      scene(u,208,58,j,.85);
     }
+    bind(k,q,"x",labels[q.i],(_,j)=>[72+84*j,208,66]);
     // An odd purchase starts on the moving block. The last overhead
     // sheave redirects the line to a separate right-hand fairlead.
     const u=i=>first+i*2*R,points=[[first,n%2?h+18:24,0]];
@@ -3108,8 +3167,8 @@ var window={ProbeLab:{}};
     for(let i=0;i<3;i++){
       const a=i===2?5:4,b=i===0?5:10,h=47+i*46;
       k.box([73,h,0],5*b,5*a,9,i===q.i?"hot":"steel");
-      k.mark(labels[i],[73,h,6],"x"+i);
     }
+    bind(k,q,"x",labels[q.i],(_,i)=>[73,47+i*46,6]);
     k.box([389,93,-10],34,137,22,"slate");
     const load=f=>[389,42+.37*(f-80),8];
     for(const f of q.zs)k.box(load(f),43,2,13,"steel");
@@ -3456,8 +3515,8 @@ var window={ProbeLab:{}};
       const u=72+j*80,b=52*d[j],v=slope[j];
       k.box([u,208,37],70,31,6,j===x?"blue":"dark");
       k.path([[u-b/2,216,42],[u+b*(v-.5),200,42],[u+b*(.5-v),200,42],[u+b/2,216,42]],1.9,"chalk");
-      k.mark(names[j],[u,208,42],"x"+j);
     }
+    bind(k,q,"x",names[q.i],(_,j)=>[72+j*80,208,42]);
     k.box([57,106,-14],37,93,33,"steel");
     k.box([83,106,-15],20,28,11,"slate");
     k.rod([57,92,2],[53,78+37*t,21],6,"copper");
@@ -4951,8 +5010,9 @@ var window={ProbeLab:{}};
     for(let i=0;i<4;i++){
       const y=56+38*i;
       k.coil([60,y,16],[123,y,16],9,9,1.6+.35*i,"brass");
-      k.box([55,y,16],8,28,25,i===q.i?"mint":"steel");k.mark(labels[i],[86,y,26],"x"+i);
+      k.box([55,y,16],8,28,25,i===q.i?"mint":"steel");
     }
+    bind(k,q,"x",labels[q.i],(_,i)=>[86,56+38*i,26]);
     k.box([360,107,0],80,183,18,"slate");
     for(let n=0;n<=18;n++)k.box([382,D(n/2),10],n%2?11:24,n%2?1:2,2,"chalk");
     k.box([344,111,11],32,164,3,"dark");
@@ -5041,8 +5101,8 @@ var window={ProbeLab:{}};
       const u=75+80*j;
       k.box([u,201,51],71,29,6,j===x?"blue":"dark");
       for(let n=0;n<N[j];n++)k.box([u+6*(n-(N[j]-1)/2),208-.075*E[j],56],4,.15*E[j],4,"hot");
-      k.mark(labels[j],[u,201,57],"x"+j);
     }
+    bind(k,q,"x",labels[q.i],(_,j)=>[75+80*j,201,57]);
     disc(k,54,25,13,8,15,"red");k.mark("Release the hoist drum",[54,25,21],"read");
   });
 
@@ -5209,8 +5269,8 @@ var window={ProbeLab:{}};
       k.box([a,203,60],61,33,13,j===x?"blue":"dark");
       k.hoop([a-12,202,68],.7*R[j],1.8,"steel");
       k.arrow([a+5,202,68],[a+5+1.45*V[j],202,68],1.5,"ray");
-      k.mark(sites[j],[a,203,69],"x"+j);
     }
+    bind(k,q,"x",sites[q.i],(_,j)=>[76+j*83,203,69]);
     if(r)k.hoop([u,h,7],5.1*R[r.x],1.6,"uv");
   });
 
@@ -5428,8 +5488,8 @@ var window={ProbeLab:{}};
       k.box([55,h,13],41,29,7,i===x?"blue":"slate");
       k.hoop([49,h,18],5*R[i],1.4,"chalk");
       k.box([68,h,18],3,2*V[i],3,"sun");
-      k.mark(cards[i],[55,h,21],"x"+i);
     }
+    bind(k,q,"x",cards[q.i],(_,i)=>[55,26+40*i,21]);
     if(show){
       const v=speed(a),T=.2*(v*v/L+9.8*cos(a)),[u,h]=p(a);
       k.arrow([u,h,11],[u+5*v*cos(a),h-5*v*sin(a),11],2,"ray");
@@ -7271,13 +7331,14 @@ var window={ProbeLab:{}};
     }
     assembly(o,q.i,3.6,theta,"brass");
     if(ref)for(const sign of [-1,1])k.hoop(flat([174,209,-29],sign*radii[ref.i]*3.6,0),6,2,"uv",[0,1,0]);
-    for(const [i,name] of ["Beads A","Beads B","Beads C","Beads D"].entries()){
+    const names=["Beads A","Beads B","Beads C","Beads D"];
+    for(let i=0;i<4;i++){
       const x=74+109*i,at=[x,196,63];
       k.box([x,214,63],102,14,36,i===q.i?"mint":"slate");
       k.box([x,202,63],15,12,20,"steel");
       assembly(at,i,1.68,0,i===q.i?"hot":"ceramic");
-      k.mark(name,at,"x"+i);
     }
+    pin(k,q,"x",names[q.i],(_,i)=>[74+109*i,196,63]);
     const top=[174,31,-29],h=flat(top,25,q.show?0:.82);
     k.rod(top,h,4,"brass");k.ball(h,9,"hot");
     k.mark("Release wire",h,"read");
@@ -7548,12 +7609,12 @@ var window={ProbeLab:{}};
       k.rod([x,top,0],[x,top-8,0],29,q.i===i?"brass":"steel",25);
       k.rod([x,top-8,0],[x,top-20,0],9,"slate");
       k.box([x,top-20,0],31,5,10,q.i===i?"glow":"chrome");
-      k.mark(names[i],[x,top-21,0],"x"+i);
       for(let j=1;j<=N;j++){
         const a=j*2.4+tau*q.t*Math.sqrt(T/300),b=tau*q.t*Math.sqrt(T/300)+j*1.65;
         k.ball([x+20*Math.cos(a),mix(top+6,191,.5+.48*Math.sin(b)),18*Math.sin(a)],2.7,j%3?"ray":"sun");
       }
     }
+    pin(k,q,"x",names[q.i],(_,i)=>[67+i*78,176-[20,40,30,24][i]*3,0]);
     foot(k,391,85,-30);
     dial(k,[391,90,-8],53,q.show?q.ys[0]/200:null,q.reference?q.reference.ys[0]/200:null,10);
     const X=67+q.i*78,Y=177-[20,40,30,24][q.i]*3;
@@ -7656,8 +7717,8 @@ var window={ProbeLab:{}};
       const tip=v=>197-Math.sign(v)*(6+.27*Math.abs(v));
       k.arrow([x-11,197,68],[x-11,tip(Q[i]),68],2.1,"laser");
       k.arrow([x+11,197,68],[x+11,tip(W[i]),68],2.1,"sun");
-      k.mark(["Process A","Process B","Process C","Process D","Process E"][i],at(i),"x"+i);
     }
+    pin(k,q,"x",["Process A","Process B","Process C","Process D","Process E"][q.i],(_,i)=>at(i));
     const x=195+W[q.i]*q.t;
     foot(k,130,96,-32);foot(k,279,96,-32);
     k.rod([126,93,-12],[288,93,-12],56,"glass");
@@ -7983,7 +8044,6 @@ var window={ProbeLab:{}};
       k.rod([u,83,0],[u,83-3.25*load,0],19,"steel");
       for(let j=1;j<load;j+=2)k.hoop([u,83-3.25*j,0],19,1.05,"dark",[0,1,0]);
       k.hoop([u,103,0],r+2,2,active?"glow":"steel",[0,1,0]);
-      k.mark(names[i],[u,85,19],"x"+i);
       if(active&&q.show){
         // Limit from below: force first balances resistance. This is not
         // an expansion stroke, so the piston is still at its starting stop.
@@ -7991,6 +8051,7 @@ var window={ProbeLab:{}};
         k.arrow([u,83-3.25*load,23],[u,83,23],2.4,"laser");
       }
     }
+    pin(k,q,"x",names[q.i],(_,i)=>[x(i),85,19]);
     foot(k,405,94,-33);
     k.path([[x(q.i),160,0],[x(q.i),160,-46],[405,160,-46],[405,99,-46]],3.5,"copper");
     dial(k,[405,93,-10],49,q.show?q.ys[0]*q.t/50:null,q.reference?q.reference.ys[0]/50:null,10);
@@ -8018,8 +8079,8 @@ var window={ProbeLab:{}};
       k.box([x,y+11,2],64,18,51,"dark");
       k.box([x,y+41,-20],70,18,23,"slate");
       rock([x,y-8,4],r(i),i===q.i?"brass":"steel");
-      k.mark(["Rock A","Rock B","Rock C","Rock D"][i],[x,y-8,15],"x"+i);
     }
+    pin(k,q,"x",["Rock A","Rock B","Rock C","Rock D"][q.i],(_,i)=>[84+94*(i%2),78+100*Math.floor(i/2),15]);
     for(const x of [84,178])foot(k,x,78,-26);
     const y=ml=>216-1.9*ml;
     const R=37,shape=[[.8,0],[1,.12],[.91,.43],[1,.72],[.95,.87],[.63,1]];
@@ -9744,15 +9805,15 @@ var window={ProbeLab:{}};
     axle(k,shutter,16,25,"steel");axle(k,[78,80,16],10,7,"hot");
     k.mark("Overlay frames",[78,80,16],"read");
     for(let i=0;i<4;i++){
-      const x=79+105*i,c=[x,192,53];
+      const x=79+105*i;
       k.box([x,194,41],87,51,23,i===q.i?"blue":"slate");
       for(const s of [-1,1]){
         const a=[x+s*19,190,56];
         axle(k,a,15,9,"dark");k.hoop(a,14,1.5,"steel");
         k.rod(a,polar(a,12,i===q.i?tau*q.t:0),2.6,"brass");
       }
-      k.mark(["Clip A","Clip B","Clip C","Clip D"][i],c,"x"+i);
     }
+    pin(k,q,"x",["Clip A","Clip B","Clip C","Clip D"][q.i],(_,i)=>[79+105*i,192,53]);
   });
 
   solid("measure-wave-types",(k,q)=>{
@@ -9861,8 +9922,8 @@ var window={ProbeLab:{}};
       const x=82+103*j;
       k.box([x,197,41],87,46,14,j===q.i?"blue":"slate");
       k.path(sample(40,u=>[x+(u-.5)*71,197+13*Math.sin(N[j]*pi*u),51]),1.55,"steel");
-      k.mark(["Photo A","Photo B","Photo C","Photo D"][j],[x,197,53],"x"+j);
     }
+    pin(k,q,"x",["Photo A","Photo B","Photo C","Photo D"][q.i],(_,j)=>[82+103*j,197,53]);
     const tongue=[57,52,17];
     axle(k,[57,52,3],13,25,"steel");k.ball(tongue,8,"hot");
     k.mark("Restore shape",tongue,"read");
@@ -10024,8 +10085,8 @@ var window={ProbeLab:{}};
         const at=[x+17*(j-(sequence[i].length-1)/2),196,48];
         if(s==="O")k.hoop(at,6,1.9,"chrome");else k.box(at,11,11,6,"brass");
       }
-      k.mark(["Path A","Path B","Path C","Path D","Path E"][i],[x,196,46],"x"+i);
     }
+    pin(k,q,"x",["Path A","Path B","Path C","Path D","Path E"][q.i],(_,i)=>[83+77*i,196,46]);
     const X=i=>65+step*i;
     let sign=1;
     for(let j=0;j<=route.length;j++){
@@ -10622,8 +10683,8 @@ var window={ProbeLab:{}};
       const air=[20,5,0,12][i],solid=[2,12,9,3][i];
       k.box([x-13,214-air*.8,76],13,air*1.6,4,"ray");
       k.box([x+13,214-solid*.8,76],13,solid*1.6,4,"sun");
-      k.mark(["Run A","Run B","Run C","Run D"][i],[x,193,76],"x"+i);
     }
+    pin(k,q,"x",["Run A","Run B","Run C","Run D"][q.i],(_,i)=>[84+i*104,193,76]);
   });
 
   solid("measure-snell",(k,q)=>{
@@ -12429,8 +12490,8 @@ var window={ProbeLab:{}};
       k.box(plate,81,45,33,i===q.i?"blue":"slate");
       k.box([x-17,198,72],26,27,4,["ray","laser","glow","sun"][i]);
       for(let j=0;j<(i===1||i===2?2:1);j++)k.box([x+5+10*j,198,72],6,21,5,"ceramic");
-      k.mark(["Beam A","Beam B","Beam C","Beam D"][i],plate,"x"+i);
     }
+    pin(k,q,"x",["Beam A","Beam B","Beam C","Beam D"][q.i],(_,i)=>[84+102*i,197,54]);
   });
 
   solid("measure-grating",(k,q)=>{
@@ -12757,8 +12818,8 @@ var window={ProbeLab:{}};
       const x=70+85*i;
       k.box([x,196,36],73,49,48,i===q.i?"brass":"slate");
       k.box([x,196,62],53,29,5,colour(...s));
-      k.mark(["Card A","Card B","Card C","Card D","Card E"][i],[x,196,62],"x"+i);
     }
+    pin(k,q,"x",["Card A","Card B","Card C","Card D","Card E"][q.i],(_,i)=>[70+85*i,196,62]);
     for(const x of [93,364])foot(k,x,79,-36);
     k.box([235,92,-20],375,131,18,"slate");
     k.box([115,91,-5],112,107,14,"rubber");
@@ -13119,8 +13180,8 @@ var window={ProbeLab:{}};
       k.box([x,196,54],77,21,5,"rubber");
       k.box([x-35+P[i]/2,191,58],P[i],5,3,"sun");
       k.box([x-35+Q[i]/2,201,58],Q[i],5,3,"ray");
-      k.mark(["Image A","Image B","Image C","Image D"][i],[x,196,54],"x"+i);
     }
+    pin(k,q,"x",["Image A","Image B","Image C","Image D"][q.i],(_,i)=>[89+99*i,196,54]);
     ruler(k,[X,163,21],360,36,false,6,11);
     for(const x of [X,lensX,screen])k.box([x,158,25],3.5,18,5,x===lensX?"brass":"steel");
     if(ref)k.box([X+s*(P[ref.i]+ref.ys[0]),150,30],4,24,5,"uv");
