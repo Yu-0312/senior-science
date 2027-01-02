@@ -31,7 +31,7 @@ const width=flag("tiny")?320:flag("phone")?390:1280,touch=width<500;
     assert.equal(await q(results).count(),226);
     assert.equal(await q(open).count(),226);
     const info=await page.evaluate(()=>{
-      const S=ProbeLab.studio,spec=S.labs.get("pendulum");
+      const S=ProbeLab.studio,spec=S.labs.get("pendulum")||S.outline.get("pendulum");
       return {chapter:spec.chapters[1],question:spec.question,term:ProbeLab.catalog.find(c=>c[0]==="pendulum")[1]};
     });
     // Full-width characters, mixed case, arbitrary order, a caption hidden
@@ -73,7 +73,7 @@ const width=flag("tiny")?320:flag("phone")?390:1280,touch=width<500;
     assert.equal(await q(card).count(),1);
     await hit(trigger);await q(ring).waitFor();
     await hit(look+' .look-chapters a[href$="/chapter-2"]');
-    await q(".demo-mode .brief").waitFor();
+    await q(".demo-mode .brief").waitFor({state:"attached"});
     const verify=async()=>page.evaluate(()=>{
       const S=ProbeLab.studio,spec=S.labs.get("pendulum");
       const demo=S.history(spec,spec.example).findIndex(x=>x.state.prior.length===1);
@@ -89,11 +89,11 @@ const width=flag("tiny")?320:flag("phone")?390:1280,touch=width<500;
     assert(await q(trigger).evaluate(e=>e===document.activeElement),"lost focus after returning");
     await hit(trigger);await q(ring).waitFor();
     await hit(look+' .look-chapters a[href$="/chapter-2"]');
-    await q(".demo-mode .brief").waitFor();
+    await q(".demo-mode .brief").waitFor({state:"attached"});
     await page.reload();
-    await q(".demo-mode .brief").waitFor();
+    await q(".demo-mode .brief").waitFor({state:"attached"});
     assert.deepEqual(await verify(),[chapter,true,true,chapter]);
-    await hit("#language");await q(".demo-mode .brief").waitFor();
+    await hit("#language");await q(".demo-mode .brief").waitFor({state:"attached"});
     await page.waitForFunction(ja=>(document.documentElement.lang==="ja")!==ja,ja);
     assert.deepEqual(await verify(),[chapter,true,true,chapter]);
     await page.goto(site.href+"#measurements");await q(".meter-links").first().waitFor();
@@ -116,7 +116,7 @@ const width=flag("tiny")?320:flag("phone")?390:1280,touch=width<500;
       for(const btn of buttons){
         const card=btn.closest(".specimen");
         const id=card.querySelector(".ticket").hash.slice(1).split("/")[0];
-        const spec=S.labs.get(id),names=S.partCaptions.get(id),coordinates=S.photoPins.get(id);
+        const spec=S.labs.get(id)||S.outline.get(id),names=S.partCaptions.get(id),coordinates=S.photoPins.get(id);
         if(!all&&!["freefall","pendulum","photoelectric","lens","wave-types","hydrostatic-pressure","kepler-orbits"].includes(id))continue;
         models++;
         const check=(ok,...msg)=>{if(!ok)issues.push([id,...msg]);};

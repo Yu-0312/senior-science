@@ -245,5 +245,17 @@
     }
     return {starts,token,seek};
   }
-  kit.studio={lab,inquire,previous,labs,timeline,limit,maxTrace,trail,frame,act,pointer,same,history,raw,load,save,transcript,unavailable:()=>blocked};
+  // Three photocells shared by the cover of the list and the full measurement.
+  const photoEnergies=Object.freeze([18,30,36,33]);
+  function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
+  function photocurrent(j,v,flux=1){
+    const stop=photoStop(j);
+    return stop?100*flux*Math.max(0,1-v/stop):0;
+  }
+  // Both views draw the same five sample trajectories. Keep their
+  // energies in tenths until the division so a just-stopped track never
+  // becomes a collected electron through rounding.
+  function photoSample(j,k){return photoStop(j)*(5-k)/5;}
+  kit.studio={lab,inquire,previous,labs,timeline,limit,maxTrace,trail,frame,act,pointer,same,history,raw,load,save,transcript,
+    photocurrent,photoEnergies,photoStop,photoSample,unavailable:()=>blocked};
 })(window.ProbeLab);

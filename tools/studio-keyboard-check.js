@@ -15,6 +15,7 @@ async function run(browser){
   page.setDefaultTimeout(12000);
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto(url,{waitUntil:"domcontentloaded",timeout:45000});
+  await page.evaluate(()=>ProbeLab.prepareCatalogue());
   const cases=await page.evaluate(()=>Array.from(ProbeLab.studio.labs.values(),m=>[m.id,m.example]));
   assert.equal(cases.length,226);
   let actions=0,arrows=0,marks=0;

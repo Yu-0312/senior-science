@@ -131,9 +131,14 @@
       const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
       svg.setAttribute("viewBox","0 0 480 240");
       svg.setAttribute("aria-hidden","true");
-      const spec=kit.studio.labs.get(id);
-      kit.studio.frame(spec,spec.initial,svg);
-      parent.append(svg);
+      const draw=()=>{
+        const spec=kit.studio.labs.get(id);
+        if(!spec||!parent.isConnected)return;
+        kit.studio.frame(spec,spec.initial,svg);
+        parent.append(svg);
+      };
+      if(kit.studio.labs.has(id))draw();
+      else Promise.resolve(prepare(cases.get(id),"studio")).then(draw,()=>{});
     };
     img.src=window.PhysicsLabSite.artwork(id);
   }
@@ -349,12 +354,15 @@
     test("initial");
   }
   const fold=text=>text.normalize("NFKC").trim().toLowerCase();
+  // A list needs the names of a lab, not its instrument. The full
+  // definition takes over as soon as its module has been downloaded.
+  const outline=id=>kit.studio.labs.get(id)||kit.studio.outline?.get(id);
   // Find the piece of evidence behind a match instead of leaving a student
   // wondering why an unrelated looking card appeared. Terms need not be in
   // the same order or field. A part description can supply a missing term.
   function evidence(id,item,m,studio,terms,application){
     if(!terms.length)return {};
-    const spec=kit.studio.labs.get(id);
+    const spec=outline(id);
     const title=[pad(item.no),item.title,studio?spec?.title:application?.[0]||m.title,studio?spec?.method:application&&C.jobs.get(id)?.brief||m.goal];
     const hidden=terms.filter(t=>!fold(title.join(" ")).includes(t));
     if(!hidden.length)return {};
@@ -483,7 +491,17 @@
       (applied?extra:all).setAttribute("aria-current","page");
     }
     const count = el("p","muted results",resultLine); count.setAttribute("role","status");
-    const art=studio&&!guide?button(resultLine,"link preview-style","平面図",()=>{flat=!flat;results();}):null;
+    const art=studio&&!guide?button(resultLine,"link preview-style","平面図",()=>{
+      flat=!flat;
+      // The flat drawings come from the instruments themselves.
+      const wait=flat?prepare(null,"studio"):null;
+      if(!wait){results();return;}
+      art.setAttribute("aria-busy","true");
+      wait.catch(()=>{flat=false;}).then(()=>{
+        art.removeAttribute("aria-busy");
+        if(lists.isConnected)results();
+      });
+    }):null;
     if(!guide){
       if(classroom)tools.classList.add("atlas-tools");
       const role=link(resultLine,"inquiry-role",classroom?"生徒の測定に戻る":applied?"授業の要点":"授業用の図",
@@ -540,7 +558,7 @@
       const clues=new Map();
       const rows = catalog.filter(([id])=>{
         const m=cases.get(id), item=lesson.get(id);
-        const spec=studio?kit.studio.labs.get(id):null;
+        const spec=studio?outline(id):null;
         const visible=todo()==="started"?active.has(id):todo()==="solved"?solved.has(id):todo()==="todo"?!solved.has(id):true;
         if(applied&&!applications?.has(id))return false;
         if(!m||studio&&!spec||unit&&item.unit!==unit||!studio&&!classroom&&!applied&&type&&m.kind!==type||!visible||classroom&&!B.index.has(id))return false;
@@ -564,7 +582,7 @@
         const grid=el("div","deck",section);
         for (const [id] of group) {
           const m=cases.get(id), info=lesson.get(id);
-          const spec=studio?kit.studio.labs.get(id):null;
+          const spec=studio?outline(id):null;
           const card=el("div","specimen",grid);
           const current=active.get(id),stats=measurements.get(id),complete=solved.has(id);
           const task=applied?(classroom?"teach/apply/1":"challenge"):studio?"studio":classroom?"teach/board/3":stats?.step||challenge(id);
@@ -651,7 +669,7 @@
       }
       if(applied)cleanup=B.preview(root);
       else if(classroom)cleanup=B.preview(lists);
-      else if(studio)cleanup=kit.studio.previews(lists);
+      else if(studio)cleanup=kit.studio.previews?.(lists);
     }
     search.onfocus=preloadNotes;
     search.oninput=()=>{if(guide)partFind=search.value;else find=search.value;preloadNotes();results();};
@@ -1797,8 +1815,22 @@
   // never open a lesson, restore progress or save anything until its own
   // instrument has registered. All filenames come from our case table.
   const family={B:"consequence",E:"consequence",P:"pair",T:"pair",D:"anchor",R:"anchor",S:"projection"};
+  // Hands-on progress is replayed by the instrument that produced it.
+  // Without any saved record the list can open from the names alone.
+  function hasStudioRecord(){
+    try{
+      for(let i=0;i<localStorage.length;i++)if(localStorage.key(i).startsWith("probe-studio-v"))return true;
+    }catch{ /* Storage is blocked. This tab's own records are checked below. */ }
+    return Array.from(cases.keys()).some(id=>kit.studio.raw(id)!=null);
+  }
   function pendingModules(m,kind){
     const files=new Set(),S=kit.studio,M=kit.measure;
+    if(kind==="list"&&hasStudioRecord())kind="studio";
+    if(["list","parts","data"].includes(kind)){
+      if(!S.outline&&S.labs.size!==cases.size)files.add("studio-index");
+      if(!S.firstLook)files.add("inspector");
+      if(kind!=="data")return files;
+    }
     const all=kind==="catalogue";
     if(all||kind==="studio"){
       if(S.labs.size!==cases.size)for(const id of cases.keys()){
@@ -1808,7 +1840,7 @@
       if(!S.mount)files.add("studio-view");
       if(!S.inspect)files.add("inspector");
     }
-    if(all||kind==="meter"||kind==="challenge"){
+    if(all||["meter","challenge","data"].includes(kind)){
       if(M.questions?.size!==cases.size)files.add("measure-questions");
       for(const row of m?[m]:cases.values()){
         const id=row.id;
@@ -1833,6 +1865,13 @@
     }).then(()=>{
       const missing=pendingModules(m,kind);
       if(missing.size)throw Error("incomplete lesson modules "+[...missing]);
+    }).catch(e=>{
+      // Offline, a student may have stored the instruments of an earlier
+      // lesson but never the names. The full definitions can replace them.
+      if(!pendingModules(m,kind).has("studio-index"))throw e;
+      return Promise.resolve(prepare(null,"studio")).then(()=>{
+        if(pendingModules(m,kind).size)throw e;
+      });
     });
   }
   kit.measure.prepare=(m,meterOnly)=>prepare(m,meterOnly===true?"meter":"challenge")||Promise.resolve();
@@ -1858,8 +1897,8 @@
     const board=m&&mode!=="try"&&activity==="board"&&B.index.has(id);
     const field=id==="field"||m&&(part==="transfer"||part==="teach-field");
     const studio=m&&["studio","demo","parts"].includes(part);
-    const dependencies=field?null:prepare(m,!m?"catalogue":studio?"studio":
-      board||mode==="try"?"meter":"challenge");
+    const dependencies=field?null:prepare(m,!m?(id==="measurements"?"data":id==="parts"?"parts":"list"):
+      studio?"studio":board||mode==="try"?"meter":"challenge");
     const pending=[];
     if(board&&!B.jobs.has(id))pending.push(m);
     const classroom=id==="measurements"&&part==="teach";

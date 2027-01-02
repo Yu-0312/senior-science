@@ -21,6 +21,7 @@ async function run(browser){
     type,touchPoints:pt?[{...pt,radiusX:7,radiusY:7,id:1}]:[]
   });
   await page.goto(url,{waitUntil:"domcontentloaded",timeout:45000});
+  await page.evaluate(()=>ProbeLab.prepareCatalogue());
   const cases=await page.evaluate(()=>Array.from(ProbeLab.studio.labs.values(),m=>[m.id,m.example]));
   assert.equal(cases.length,226);
   // Release slightly off a major division. Check the actual saved action,

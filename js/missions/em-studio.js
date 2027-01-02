@@ -5898,18 +5898,8 @@ lab("em-spectrum","替觀測站開兩扇頻窗",
       "剛才通帶下限的波長是 "+f(observed)+" cm。開路端到第一個電壓節點是四分之一波長，短路端到下一個節點是半波長。"];
   });
 
-// Shared by the shuttered cover experiment and the full measurement.
-const photoEnergies=Object.freeze([18,30,36,33]);
-function photoStop(j){return Math.max(photoEnergies[j]-21,0);}
-function photocurrent(j,v,flux=1){
-  const stop=photoStop(j);
-  return stop?100*flux*Math.max(0,1-v/stop):0;
-}
-// Both views draw the same five sample trajectories. Keep their
-// energies in tenths until the division so a just-stopped track never
-// becomes a collected electron through rounding.
-function photoSample(j,k){return photoStop(j)*(5-k)/5;}
-Object.assign(kit.studio,{photocurrent,photoEnergies,photoStop,photoSample});
+// The cover of the list runs the same tubes, so the formulas live in studio.js.
+const {photocurrent,photoEnergies,photoStop,photoSample}=kit.studio;
 
 // Two neighbouring contacts sample only the voltages the lever visited.
 // The illumination on D is specified before a trial, never its current.

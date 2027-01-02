@@ -16,6 +16,7 @@ async function run(b){
   p.setDefaultTimeout(5000);
   p.on("pageerror",e=>errors.push(e.message));
   await p.goto(url.href,{waitUntil:"domcontentloaded"});
+  await p.evaluate(()=>ProbeLab.prepareCatalogue());
   const demos=await p.evaluate(()=>Object.fromEntries([...ProbeLab.studio.labs].map(([id,s])=>[id,s.example])));
   const ids=only||Object.keys(demos);
   const cd=touch&&engine==="chromium"&&drag?await ctx.newCDPSession(p):null;

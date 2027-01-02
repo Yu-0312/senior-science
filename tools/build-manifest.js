@@ -190,6 +190,7 @@ window.PhysicsLabBoards = ${JSON.stringify(boards, null, 2)};
 window.PhysicsLabExams = ${JSON.stringify(exams)};
 `;
   fs.writeFileSync(OUT, body, "utf8");
+  require("./build-studio-index.js").build();
 
   const totalIds = Object.keys(map).length;
   const bytes = files.reduce((sum, f) => sum + fs.statSync(path.join(EXP_DIR, f)).size, 0);

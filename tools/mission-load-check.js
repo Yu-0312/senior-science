@@ -39,10 +39,36 @@ async function run(browser){
     try{await task(p,js,ctx);assert.deepEqual(errors,[]);}
     finally{await ctx.close();}
   }
-  await page(async p=>{
+  // Names and pictures only. No instrument, scene or grader is downloaded
+  // until a lesson needs it, or a saved record has to be replayed.
+  const heavy=x=>/-(studio|scene|mech|wave|em)\.js$|^instruments\.js$/.test(x);
+  await page(async(p,js)=>{
     await open(p,"");
-    assert.deepEqual(await inventories(p),full,"incomplete catalogue at DOMContentLoaded");
-    assert.equal(await p.locator(".ticket").count(),226);
+    assert.equal(await p.locator(".ticket").count(),226,"incomplete list at DOMContentLoaded");
+    assert.deepEqual(js.filter(heavy),[],"the list downloaded instruments");
+    assert.deepEqual(await inventories(p),[226,0,0,0,226]);
+    assert.equal(await p.evaluate(()=>ProbeLab.studio.outline.size),226);
+    await move(p,"parts",".atlas-pins");
+    assert.deepEqual(js.filter(heavy),[],"the atlas downloaded instruments");
+    await move(p,"measurements",".ticket");
+    assert.deepEqual(await inventories(p),[226,0,226,226,226],"graders for the measurement list");
+    assert(!js.some(x=>/-studio\.js$|^instruments\.js$/.test(x)),"measurement list downloaded instruments");
+    await move(p,"list",".ticket");
+    await p.locator(".preview-style").click();
+    await p.locator("[data-preview] svg").first().waitFor({state:"attached"});
+    assert.equal(await p.evaluate(()=>ProbeLab.studio.labs.size),226,"flat drawings");
+    assert.equal(new Set(js).size,js.length,"script requested twice");
+  });
+  await page(async(p,js)=>{
+    await open(p,"pendulum/studio",".apparatus");
+    await p.evaluate(()=>{
+      const spec=ProbeLab.studio.labs.get("pendulum");
+      localStorage.setItem("probe-studio-v3-pendulum",JSON.stringify({actions:spec.example.slice(0,-1)}));
+    });
+    js.length=0;
+    await p.goto("about:blank");await open(p,"list",".ticket");
+    assert.equal(await p.locator(".card-status").count(),1,"saved progress");
+    assert(js.includes("mech-studio.js")&&!js.some(x=>/-scene\.js$|^(pair|anchor|consequence|projection)-/.test(x)),"returning student modules");
   });
   for(const [path,selector,extra,absent] of [
     ["freefall","[data-action=measure]","mech-scene","consequence-mech"],
@@ -115,6 +141,7 @@ async function run(browser){
   // following, completed two-stage lesson needs its own grader to be skipped.
   await page(async p=>{
     await open(p,"list",".ticket");
+    await p.evaluate(()=>ProbeLab.prepareCatalogue());
     const key=await p.evaluate(()=>{
       const K=ProbeLab,C=K.consequence;
       const f=K.cases.get("freefall"),a=C.demo(f,0),k=K.storeKey(f,false);
@@ -185,7 +212,7 @@ async function run(browser){
     // existing work. A retry should fetch just the missing file.
     for(const [target,asset,selector,problem] of [
       ["pendulum/challenge","pair-wave",".application-goal","missing"],
-      ["list","em-studio",".ticket","missing"],
+      ["list","inspector",".ticket","missing"],
       ["spring/challenge","consequence-wave",".application-goal","syntax"],
       ["projectile/teach/board/3","inquiry-mech-1",".investigating .inquiry-frame","empty"],
       ["projectile/transfer","field-mech-limit",".field-room","empty"]
@@ -210,8 +237,15 @@ async function run(browser){
       missing=false;
       await p.locator("[data-action=retry-lesson]").click();
       await p.locator(selector).first().waitFor({state:"attached"});
-      if(target==="list")assert.deepEqual(await inventories(p),full);
+      if(target==="list")assert.equal(await p.locator(".ticket").count(),226);
       assert(js.filter(s=>s===asset+".js").length>=2);
+    });
+    // Without the names, a stored set of instruments can still open the list.
+    await page(async(p,js)=>{
+      await p.route("**/studio-index.js?*",r=>r.abort());
+      await open(p,"list",".ticket");
+      assert.equal(await p.locator(".ticket").count(),226);
+      assert(js.includes("wave-studio.js"),"fall back to the instruments");
     });
     // Take two real readings. A lost drawing kit and an in-place retry
     // must not consume the one-time hand-off from free practice.
@@ -251,7 +285,8 @@ async function run(browser){
       await move(p,"pendulum/teach/apply/3",".inquiry-frame");
       await move(p,"pendulum/demo/2",".apparatus");
       await move(p,"list",".ticket");
-      assert.deepEqual(await inventories(p),full);
+      assert.equal(await p.locator(".ticket").count(),226);
+      await open(p,"list",".ticket");
       assert.equal(await p.evaluate(()=>navigator.onLine),false);
     },true);
     console.log("PASS offline re-open using the service worker");
