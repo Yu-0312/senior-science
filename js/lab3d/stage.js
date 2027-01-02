@@ -203,14 +203,8 @@
         if(t.node.disabled===active){t.node.disabled=!active;t.w=0;}
         // Print the setting on the apparatus itself, so the side panel is
         // not needed to read it. Labels that already carry a number stay.
-        const text=t.node.textContent,value=active?c.show(c.s.get()):"";
-        let print="",brief="";
-        if(value&&!/\d/.test(text)){
-          const symbol=(c.label.match(/\s\|?([A-Za-zΑ-Ωα-ω][₀-₉]?)\|?$/)||[])[1],last=text.trim().split(/\s+/).pop();
-          // On a phone "T = 300 K" is enough, the leader shows which part.
-          if(symbol)brief=symbol+" = "+value;
-          print=!symbol?value:last[0]===symbol[0]?"= "+value:brief;
-        }
+        const text=t.node.textContent;
+        const {full:print="",brief=""}=active&&!/\d/.test(text)?axes.reading(c,text):{};
         if((t.node.dataset.value||"")!==print){
           if(print)t.node.dataset.value=print;else delete t.node.dataset.value;
           if(brief)t.node.dataset.brief=brief;else delete t.node.dataset.brief;

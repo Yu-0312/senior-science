@@ -1183,7 +1183,12 @@ body.stage-only #sim-root:not(.is-touring,.is-exam,.stage-chart-big):has(.moment
  .board-bar .view3d-seg button{padding:0 10px;min-height:34px}
  .sim-canvas-wrap .board-volume{inset:5px}
 }
+.board-volume .mark-value{margin-inline-start:.42em;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.board-volume .mark-value::before{content:attr(data-full)}
 @media(max-width:620px){
+ .board-volume .instrument-mark.is-brief{font-size:0}
+ .board-volume .is-brief>.mark-value{margin:0;font-size:.83rem}
+ .board-volume .is-brief>.mark-value::before{content:attr(data-brief)}
  .board-bar{flex-wrap:wrap;overflow:visible}
  .board-bar .view3d-cams{order:1;flex:1 0 100%;justify-content:space-between}
  .board-bar .view3d-cams button{flex:1;padding:3px 4px;min-width:28px}
