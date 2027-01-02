@@ -2168,9 +2168,9 @@ lab("electric-heating","三秒熱印章",
   });
 
 lab("household-circuit","三格用電排班",
-  "兩排迴路各限 10 A，表上已有其他負載。拖插頭到起始格，第三格後接第一格。A 連開兩格，B 一格。C 改用快熱模式，首格 5 A，接著兩格各 2 A，怎麼排才不跳電？",
-  "同一迴路的電流相加。剛才 A、B 合用就超過 10 A。C 平均仍是 3 A，但快熱的第一格要 5 A。先找連續兩格能讓 A 再取 6 A 的迴路，再讓 C 的高峰避開 B。兩種排法都能供電。",
-  [0],[["timerC",337,176],["timerA",429,74],["timerB",245,176]],([m,...q],u)=>{
+  "兩排迴路各限 10 A，表上已有其他負載。拖插頭到起始格，第三格後接第一格。A 連開兩格，B 一格。C 改用快熱模式，首格 5 A，接著兩格各 2 A，怎麼排才不跳電？排好後，點選六格中電流最大的一格。",
+  "同一迴路的電流相加。剛才 A、B 合用就超過 10 A。C 平均仍是 3 A，但快熱的第一格要 5 A。先找連續兩格能讓 A 再取 6 A 的迴路，再讓 C 的高峰避開 B。兩種排法都能供電。每次移動插頭，最大電流的那格都可能換，所以要在排定後再量。",
+  [0],[["plugC",337,176],["plugA",429,74],["plugB",245,176],["read0"]],([m,...q],u)=>{
     let i=0,ok=true;
     const amps=b=>(b&1?6:0)+(b&2?5:0)+(b&4?3:0);
     // The two rows are independent simulated branches. Each patch chooses
@@ -2188,6 +2188,9 @@ lab("household-circuit","三格用電排班",
         });
       });
       const occupied=pos.filter(i=>i>=0).length,trip=loads.findIndex(n=>n>10);
+      // A reading only counts for the schedule it was taken on: any plug move
+      // returns it to 0. It names cell n+1 and must be a largest-current cell.
+      const probe=q[3]??0,peak=Math.max(...loads),read=q.length===3||probe>0&&loads[probe-1]===peak;
       W(85,20,"A + B = "+amps(u.prior[0]?.[0]??3)+" A",red,15);
       L(149,8,149,24,ink,2);W(176,16,"10 A",ink,15);
       for(let j=0;j<3;j++){
@@ -2201,13 +2204,17 @@ lab("household-circuit","三格用電排班",
           W(162,y,(v<3?"I":"II")+"·"+(v%3+1),c,14);
         }
         // Keep the patch lead on its rack so no two grips can overlap.
-        u.drag("timer"+label,["A · 連開兩格","B · 開一格","C · 快熱三格"][j],116,y,(x,z)=>{
+        // Saved schedules moved the plugs with "timer" and had no reading. They
+        // still replay (three slots, no reading needed); live plugs are "plug".
+        const move=old=>(x,z)=>{
           const next=pos.slice();
           if(x<148)next[j]=-1;
           else if(x>199&&z>=28&&z<=224)
             next[j]=rnd((x-245)/92,0,2)+(z<125?0:3);
-          return [-1,...next];
-        });
+          return old?[-1,...next]:[-1,...next,0];
+        };
+        u.drag("plug"+label,["A · 連開兩格","B · 開一格","C · 快熱三格"][j],116,y,move(false));
+        u.legacy("timer"+label,label,move(true));
         if(!m){
           u.legacy("a"+j,label,()=>[1<<j],"tap");
           u.legacy("cam"+j,label+" · "+profile[j].length+" 格",(x,t)=>{
@@ -2228,6 +2235,8 @@ lab("household-circuit","三格用電排班",
         if(!(n%3))W(191,y,n?"II":"I",ink,17);
         R(x-41,y-44,82,88,bg,c,9);
         W(x,y-26,a+" A",c,18);
+        u.tap("read"+n,(n<3?"I":"II")+"·"+(n%3+1)+" 量測",x,y,()=>[-1,...pos,n+1]);
+        if(probe===n+1)C(x+31,y-30,5,ink,"none");
         // All six strips have the same 0–24 A range. Even a 7+6+5+5 A
         // collision fits, and the pale tick stays at 10 A as plugs move.
         let left=x-36;
@@ -2246,8 +2255,12 @@ lab("household-circuit","三格用電排班",
         }
       }
       const note=trip<0?"":" · "+(trip<3?"I":"II")+" · "+(trip%3+1)+" → "+loads[trip]+" A > 10 A";
-      return [occupied===3&&trip<0,
-        "I  "+loads.slice(0,3).join(" / ")+" A  ·  II  "+loads.slice(3).join(" / ")+" A  ·  "+occupied+"/3"+note,
+      return [occupied===3&&trip<0&&read,
+        "I  "+loads.slice(0,3).join(" / ")+" A  ·  II  "+loads.slice(3).join(" / ")+" A  ·  "+occupied+"/3"+note+
+          (probe?" · "+(probe<4?"I":"II")+"·"+((probe-1)%3+1)+" = "+loads[probe-1]+" A":""),
+        occupied===3&&trip<0?read?"這格是六格中電流最大的一格，仍在 10 A 內。":
+          probe?"你量的這格不是最大電流。逐格比較六個讀值，再點最大的那一格。":
+          "排班已安全。點選六格中電流最大的一格，量出它離 10 A 還差多少。":
         trip<0?"上排、下排各有自己的斷路器。橫向看同一排，哪兩格能再加 6 A？拖回左側可拔下插頭。":
         lit[trip]&4?"紅框內有 C。把快熱的第一格移開，或換到另一排，後兩格還各有 2 A 的餘裕嗎？":
         "紅框顯示這一格的預計電流。比較另一排的餘裕，或讓同一排的負載在不同時段運轉。"];

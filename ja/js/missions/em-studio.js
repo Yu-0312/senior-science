@@ -2168,9 +2168,9 @@ lab("electric-heating","三秒の熱スタンプ",
   });
 
 lab("household-circuit","三枠の電力計画",
-  "2 回路の上限は各 10 A。表示値は他の負荷です。プラグを開始枠にドラッグ。3 枠目の次は 1 枠目です。A は連続 2 枠、B は 1 枠。C は急速加熱で最初 5 A、続く 2 枠は各 2 A。どう組めば遮断されませんか。",
-  "同じ回路の電流は加算されます。先ほどの A と B だけで 10 A を超えました。C は平均 3 A でも最初は 5 A。A に 6 A を 2 枠連続で供給できる回路を探し、C のピークと B をずらします。2 通りの組み方があります。",
-  [0],[["timerC",337,176],["timerA",429,74],["timerB",245,176]],([m,...q],u)=>{
+  "2 回路の上限は各 10 A。表示値は他の負荷です。プラグを開始枠にドラッグ。3 枠目の次は 1 枠目です。A は連続 2 枠、B は 1 枠。C は急速加熱で最初 5 A、続く 2 枠は各 2 A。どう組めば遮断されませんか。組めたら、6 枠のうち電流が最大の枠をタップしてください。",
+  "同じ回路の電流は加算されます。先ほどの A と B だけで 10 A を超えました。C は平均 3 A でも最初は 5 A。A に 6 A を 2 枠連続で供給できる回路を探し、C のピークと B をずらします。2 通りの組み方があります。プラグを動かすたびに最大電流の枠は変わるので、組み終えてから測ります。",
+  [0],[["plugC",337,176],["plugA",429,74],["plugB",245,176],["read0"]],([m,...q],u)=>{
     let i=0,ok=true;
     const amps=b=>(b&1?6:0)+(b&2?5:0)+(b&4?3:0);
     // The two rows are independent simulated branches. Each patch chooses
@@ -2188,6 +2188,9 @@ lab("household-circuit","三枠の電力計画",
         });
       });
       const occupied=pos.filter(i=>i>=0).length,trip=loads.findIndex(n=>n>10);
+      // A reading only counts for the schedule it was taken on: any plug move
+      // returns it to 0. It names cell n+1 and must be a largest-current cell.
+      const probe=q[3]??0,peak=Math.max(...loads),read=q.length===3||probe>0&&loads[probe-1]===peak;
       W(85,20,"A + B = "+amps(u.prior[0]?.[0]??3)+" A",red,15);
       L(149,8,149,24,ink,2);W(176,16,"10 A",ink,15);
       for(let j=0;j<3;j++){
@@ -2201,13 +2204,17 @@ lab("household-circuit","三枠の電力計画",
           W(162,y,(v<3?"I":"II")+"·"+(v%3+1),c,14);
         }
         // Keep the patch lead on its rack so no two grips can overlap.
-        u.drag("timer"+label,["A · 2 枠連続","B · 1 枠","C · 急速加熱 3 枠"][j],116,y,(x,z)=>{
+        // Saved schedules moved the plugs with "timer" and had no reading. They
+        // still replay (three slots, no reading needed); live plugs are "plug".
+        const move=old=>(x,z)=>{
           const next=pos.slice();
           if(x<148)next[j]=-1;
           else if(x>199&&z>=28&&z<=224)
             next[j]=rnd((x-245)/92,0,2)+(z<125?0:3);
-          return [-1,...next];
-        });
+          return old?[-1,...next]:[-1,...next,0];
+        };
+        u.drag("plug"+label,["A · 2 枠連続","B · 1 枠","C · 急速加熱 3 枠"][j],116,y,move(false));
+        u.legacy("timer"+label,label,move(true));
         if(!m){
           u.legacy("a"+j,label,()=>[1<<j],"tap");
           u.legacy("cam"+j,label+" · "+profile[j].length+" 目盛り引く",(x,t)=>{
@@ -2228,6 +2235,8 @@ lab("household-circuit","三枠の電力計画",
         if(!(n%3))W(191,y,n?"II":"I",ink,17);
         R(x-41,y-44,82,88,bg,c,9);
         W(x,y-26,a+" A",c,18);
+        u.tap("read"+n,(n<3?"I":"II")+"·"+(n%3+1)+" 測定",x,y,()=>[-1,...pos,n+1]);
+        if(probe===n+1)C(x+31,y-30,5,ink,"none");
         // All six strips have the same 0–24 A range. Even a 7+6+5+5 A
         // collision fits, and the pale tick stays at 10 A as plugs move.
         let left=x-36;
@@ -2246,8 +2255,12 @@ lab("household-circuit","三枠の電力計画",
         }
       }
       const note=trip<0?"":" · "+(trip<3?"I":"II")+" · "+(trip%3+1)+" → "+loads[trip]+" A > 10 A";
-      return [occupied===3&&trip<0,
-        "I  "+loads.slice(0,3).join(" / ")+" A  ·  II  "+loads.slice(3).join(" / ")+" A  ·  "+occupied+"/3"+note,
+      return [occupied===3&&trip<0&&read,
+        "I  "+loads.slice(0,3).join(" / ")+" A  ·  II  "+loads.slice(3).join(" / ")+" A  ·  "+occupied+"/3"+note+
+          (probe?" · "+(probe<4?"I":"II")+"·"+((probe-1)%3+1)+" = "+loads[probe-1]+" A":""),
+        occupied===3&&trip<0?read?"この枠は 6 枠の中で電流が最大ですが、10 A 以内です。":
+          probe?"測った枠は最大電流ではありません。6 つの値を比べて、最大の枠をタップしてください。":
+          "計画は安全です。6 枠のうち電流が最大の枠をタップして、10 A まであとどれだけか測ります。":
         trip<0?"上下の回路には別々の遮断器があります。同じ段で連続して 6 A を足せる枠はどこですか。左に戻すとプラグを抜けます。":
         lit[trip]&4?"赤枠に C があります。急速加熱の開始枠や回路を変えると、後の 2 枠にも各 2 A の余裕がありますか。":
         "赤枠はこの時間帯に流れる予定の電流です。別の回路の余裕と比べたり、同じ回路の使用時間をずらしたりしてください。"];

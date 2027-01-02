@@ -2040,6 +2040,9 @@
           lug(k,x+21*(j-1),y+24,26,live(n,j)?tags[j]:"steel");
           if(live(n,j))cap(k,x+21*(j-1),y+24,41,3,3,tags[j]);
         }
+        // Reading tap on the dial: one slot's current is measured at a time.
+        mark((n<3?"I":"II")+"·"+(n%3+1)+" 測定",[x,y-14,40],"read"+n);
+        if(q[3]===n+1)cap(k,x+31,y-30,42,4,3,"chrome");
       }
       for(let j=0;j<3;j++){
         const y=59+62*j,c=tags[j],tip=[127,y,44];
@@ -2065,7 +2068,7 @@
           cap(k,end[0],end[1],47,6,12,c);
           cap(k,end[0],end[1],54,3,3,"chrome");
         }
-        k.pad(["A · 2 枠連続","B · 1 枠","C · 急速加熱 3 枠"][j],tip,"timer"+"ABC"[j],
+        k.pad(["A · 2 枠連続","B · 1 枠","C · 急速加熱 3 枠"][j],tip,"plug"+"ABC"[j],
           face(127,47,409,207,44,125,47,451,212));
       }
       return;

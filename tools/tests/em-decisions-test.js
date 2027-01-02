@@ -90,7 +90,7 @@ function start(id) {
   const first = start("household-circuit");
   assert(!step(first, ["a0"], ["a2"]).met);
   const s = step(first, ["a1"], ["a0"], next);
-  const patch = (name, slot) => ["timer" + name, 245 + 92 * (slot % 3), slot < 3 ? 74 : 176];
+  const patch = (name, slot) => ["plug" + name, 245 + 92 * (slot % 3), slot < 3 ? 74 : 176];
   const valid = [];
   for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) for (let c = 0; c < 6; c++) {
     const panel = [[4, 6, 3], [2, 4, 7]];
@@ -98,13 +98,22 @@ function start(id) {
     draw(a, [6, 6]); draw(b, [5]); draw(c, [5, 2, 2]);
     const v = step(s, patch("B", b), patch("A", a), patch("C", c));
     for (const row of panel) assert(v.reading.includes(row.join(" / ") + " A"));
-    verdict(v, Math.max(...panel.flat()) <= 10);
-    if (v.won) {
+    const cells = panel.flat(), top = Math.max(...cells), safe = top <= 10;
+    // Placing the plugs never passes alone. Only a reading of a largest cell counts.
+    verdict(v, false);
+    for (let n = 0; n < 6; n++) verdict(step(v, ["read" + n]), safe && cells[n] === top);
+    if (safe) {
       valid.push([a,b,c]);
-      verdict(step(v, ["timerB", 95, 130]), false);
+      const r = step(v, ["read" + cells.indexOf(top)]);
+      verdict(r, true);
+      verdict(step(r, ["plugB", 95, 130]), false);
     }
   }
   assert.deepEqual(valid, [[2,3,4],[3,2,0]]);
+  // A schedule saved before the reading existed still replays, but as history only.
+  const old = [["a0"],["a1"],["@next"],["timerC",337,176],["timerA",429,74],["timerB",245,176]];
+  assert.equal(JSON.stringify(S.load(S.labs.get("household-circuit"), JSON.stringify({ actions: old, proof: old })).proof), JSON.stringify(old));
+  assert.equal(S.act(s, ["timerA", 429, 74]), null);
 }
 
 // Matched shunt, electrical length in wavelengths. At the two antiresonant

@@ -445,7 +445,7 @@
     ["meter-loading",[5]],
     ["diode-rectifier",[4,8]],
     ["semiconductor-led",[6]],
-    ["household-circuit",[3,3,3,6]],
+    ["household-circuit",[3,3,7]],
     ["electrolysis",[4,4,7]],
     ["current-field",[7]],
     ["ac-generator",[4,6]],

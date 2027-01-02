@@ -37,7 +37,7 @@ const counts={schedules:0,contacts:0,fanImages:0,dials:0,phases:0};
 {
   const id="household-circuit",start=challenge(id),allowed=[];
   const slots=[-1,0,1,2,3,4,5];
-  function lead(n,j){return ["timer"+"ABC"[j],n<0?116:245+n%3*92,n<3?74:176]}
+  function lead(n,j){return ["plug"+"ABC"[j],n<0?116:245+n%3*92,n<3?74:176]}
   let peak=0;
   for(const a of slots)for(const b of slots)for(const c of slots){
     const pos=[a,b,c],m=act(start,...pos.map(lead));
@@ -78,7 +78,11 @@ const counts={schedules:0,contacts:0,fanImages:0,dials:0,phases:0};
       }
     }
     const pass=!pos.includes(-1)&&sums.every(n=>n<=10);
-    assert.equal(m.won,pass);
+    // A safe schedule is not enough: the student must also read a cell whose
+    // current equals the largest of the six sums, measured after the last plug move.
+    assert.equal(m.won,false);
+    const top=Math.max(...sums);
+    for(let n=0;n<6;n++)assert.equal(act(m,["read"+n]).won,pass&&sums[n]===top);
     if(pass)allowed.push(pos);
     counts.schedules++;
   }

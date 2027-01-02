@@ -101,7 +101,11 @@ for(const voltage of [0,.4,1.6,5.25,8.64,9.8]){
     const add=(at,v)=>v.forEach((i,j)=>loads[3*Math.floor(at/3)+(at+j)%3]+=i);
     add(a,[6,6]);add(b,[5]);add(c,[5,2,2]);
     const ok=loads.every(i=>i<=10);
+    // Saved schedules (no reading) replay as won; a live one needs a largest cell read.
     assert.equal(m.view.won,ok);
+    const top=Math.max(...loads);
+    assert.equal(build("household-circuit",[-1,a,b,c,0]).view.won,false);
+    loads.forEach((i,j)=>assert.equal(build("household-circuit",[-1,a,b,c,j+1]).view.won,ok&&i===top));
     safe+=+ok;
     loads.forEach((i,j)=>{
       const x=215+89*(j%3),y=j<3?73:170;
