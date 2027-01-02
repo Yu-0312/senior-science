@@ -420,7 +420,6 @@
     ["torsion-pendulum",[6]],
     ["resonance-phase-lag",[5]],
     ["buoyancy",[4]],
-    ["gas-laws",[4]],
     ["heat",[6,8]],
     ["hydrostatic-pressure",[5]],
     ["continuity-hydraulic",[3,6]],

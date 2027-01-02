@@ -132,7 +132,7 @@ lab("buoyancy",({start,go,expect})=>{
   }
 });
 lab("gas-laws",({start,go,expect,view})=>{
-  const X=v=>56+72*v;
+  const X=v=>56+72*v,K=T=>105+(T-300)/2;
   for(let first=1;first<=2;first+=.25){
     const target=400/first;
     let measured;
@@ -142,21 +142,44 @@ lab("gas-laws",({start,go,expect,view})=>{
       if(view(q).met)measured=q;
     }
     const setup=go(measured,next);
-    let solutions=0;
+    let solutions=0,without=0;
     for(let v=.75;v<=4;v+=.25){
-      const free=go(setup,["ram",X(v),60]);
+      const free=go(setup,["pull",X(v),60]);
+      // Restoring pressure at the larger volume needs T = 300 v / v0 (PV = nRT).
+      const need=300*v/first;
       for(const [i,c]of [.2,.5,2].entries())for(let j=1;j<=5;j++){
-        const fixed=go(free,["cell"+i,X(v),20+14*j]),[volume,T]=fixed.base;
+        const fixed=go(free,["heat"+i,X(v),20+14*j]),[volume,T]=fixed.base;
+        // Heating without a forecast never wins, even at the right pressure.
         assert.equal(volume,v);
         assert(Math.abs(750*c*j+300-T*(1+c*j))<1e-9,"thermal balance");
-        assert(!view(fixed).controls.get("ram").apply,"piston locked");
-        const pressure=100*4*T/300/v,ok=v>first&&Math.abs(pressure-target)<=2;
-        expect(fixed,ok);if(ok)solutions++;
-        expect(go(fixed,["cool"]),false);
+        assert(!view(fixed).controls.get("pull").apply,"piston locked");
+        const pressure=100*4*T/300/v,restored=v>first&&Math.abs(pressure-target)<=2;
+        expect(fixed,false);if(restored)without++;
+        // Forecast first, then insert. Only a temperature near the result counts.
+        for(const guess of [need-30,need-10,need,need+10,need+30]){
+          if(guess<300||guess>790||v<=first)continue;
+          const tG=300+10*Math.round((guess-300)/10),q=go(free,["predictT",K(tG),106],["heat"+i,X(v),20+14*j]);
+          assert.equal(q.base[7],tG,"forecast is kept through the cartridge");
+          const ok=restored&&Math.abs(tG-T)<=10;
+          expect(q,ok);if(ok&&guess===need)solutions++;
+          expect(go(q,["cool"]),false);
+          assert.equal(go(q,["cool"]).base[7],0,"a cooled gas needs a new forecast");
+        }
       }
+      // A new volume discards the old forecast.
+      if(v>first)assert.equal(go(go(free,["predictT",K(500),106]),["pull",X(v),60]).base[7],0);
+      else assert(!view(free).controls.has("predictT"),"no forecast before expanding");
     }
-    assert(solutions>=3,"alternatives for every measured volume");
+    assert(without>=3,"restoring pressure alone is not enough");
+    assert(solutions>=2,"alternatives for every measured volume");
   }
+  // A recording made before the forecast keeps its old controls and still wins.
+  const measured=go(start,["forecast",164,168]);
+  const old=S.history(S.labs.get("gas-laws"),[["forecast",164,168],["@next"],["ram",218,60],["cell1",218,34]]).at(-1).state;
+  assert.equal(old.base.length,7);
+  expect(old,true);
+  expect(go(go(measured,next),["pull",218,60],["heat1",218,34]),false);
+  expect(go(go(measured,next),["pull",218,60],["predictT",180,106],["heat1",218,34]),true);
 });
 lab("phase-change",({final,go,expect})=>{
   // Q = m L: melting another 25 g of ice at L = 334 J/g needs 8350 J. The heater gives

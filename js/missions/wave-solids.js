@@ -1417,7 +1417,7 @@
     k.atlas?.(0,1,["左室粒子",site(true,0)],["右室粒子",site(false,0)]);
   });
 
-  solid("gas-laws",(k,[v,T,a,p0,cell,guess=100,pieces=0])=>{
+  solid("gas-laws",(k,[v,T,a,p0,cell,guess=100,pieces=0,forecastT=0])=>{
     const {box,ball,rod,hoop,coil,mark}=k;
     k.view(k.final?-28:-15,k.final?14:13,[236,121,0],439);
     k.baseplate(239,210,427,155);
@@ -1480,8 +1480,15 @@
     if(cell!=null){
       const v1=k.prior[0][0],target=400/v1;
       rod(at(.75,target),at(4,target),1,"uv");ball(at(v1,target),3,"uv");
+      if(v>v1){
+        // The temperature forecast is a rail along the top of the plot.
+        const fx=105+(forecastT?(forecastT-300)/2:0);
+        rod([105,110,91],[351,110,91],1.6,"slate");
+        ball([fx,110,94],4.5,forecastT?"sun":"slate");
+        if(!p0)k.slide("預測平衡溫度",[fx,110,94],"predictT",[[105,110,94,105,106],[351,110,94,351,106]]);
+      }
       if(p0)mark("定容插銷",[x,33,0],"cool");
-      else k.slide("等溫拉動活塞",[x,119,57],"ram",[[110,119,57,110,60],[344,119,57,344,60]]);
+      else k.slide("等溫拉動活塞",[x,119,57],"pull",[[110,119,57,110,60],[344,119,57,344,60]]);
       const names=["C/5","C/2","2C"],lift=y=>36+58*(y-37)/74;
       box([x,56,10],26,62,16,"slate");
       for(let i=0;i<5;i++)box([x,lift(34+14*i),20],23,8,6,i<pieces?"brass":"steel");
@@ -1493,7 +1500,7 @@
           box([p,axis,7],9,25,24,cell===i+1&&j+3<=pieces?"steel":"red");
           rod([p,axis+12,7],[p,axis+18,7],2,"chrome");
         }
-        if(!p0)k.slide("插入熱匣 "+names[i],[412,axis,20],"cell"+i,[
+        if(!p0)k.slide("插入熱匣 "+names[i],[412,axis,20],"heat"+i,[
           [412,axis,20,422,37+74*i],...[23,34,48,62,76,90].map(y=>[x,lift(y),20,x,y])
         ]);
       }

@@ -1703,12 +1703,17 @@ lab("gas","粒子的壓力預算","左室四顆粒子分成兩對。拖 A、B �
 lab("gas-laws","兩站活塞行程",
  "先拉活塞等溫膨脹。選右側熱匣，拖到活塞五格中的一格。插入幾格，就接通幾片 750 K 熱片並鎖住體積。讓平衡後壓力回到上一站（±2 kPa）。",
  "氣體定容熱容量為 C，熱匣標示每片的熱容量。各片彼此隔熱，只有接通的熱片對氣體放熱。要恢復原壓，體積和絕對溫度要放大相同倍數。",
- [4,300,4,0],[["ram",218,60],["cell1",218,34]],([v,T,a,p0,cell,estimate,pieces=0],u)=>{
+ [4,300,4,0],[["pull",218,60],["predictT",180,106],["heat1",218,34]],([v,T,a,p0,cell,estimate,pieces=0,forecastT],u)=>{
   if(!u.final||cell!=null){
     const p=4*T/(3*v),origin=u.prior[0]?.[0]??4,target=400/origin;
     const X=q=>56+72*q,b=X(v),Y=r=>222-.2*r,volume=x=>tick((x-56)/18,3,16)/4;
-    const point=r=>Y(Math.min(550,r)),state=cell==null?[v,T,a,p0]:[v,T,a,p0,cell,estimate,pieces];
-    const change=x=>[volume(x),300,a,0,0,estimate];
+    const point=r=>Y(Math.min(550,r)),state=cell==null?[v,T,a,p0]:[v,T,a,p0,cell,estimate,pieces,...forecastT===undefined?[]:[forecastT]];
+    // Recordings from before the forecast have no eighth element. Their
+    // legacy ram and cartridge commands keep that shape and still replay.
+    // A live pull or cartridge always has the element, so it needs a forecast.
+    // A new volume or a cooled gas needs a fresh temperature forecast.
+    const change=x=>[volume(x),300,a,0,0,estimate,0,0];
+    const forecastX=K=>105+(K-300)/2;
     R(55,32,290,54,bg,dim);R(56,33,b-56,52,steel);
     L(b,60,364,60,dim,6);R(360,47,9,26,steel,gold);
     for(let j=0;j<12;j++)C(68+(b-87)*(j%4)/3,43+15*Math.floor(j/4)+3*Math.sin(j+tau*u.t),3.6,T>300?gold:blue);
@@ -1760,7 +1765,19 @@ lab("gas-laws","兩站活塞行程",
     const caps=[.2,.5,2],labels=["C/5","C/2","2C"];
     for(let i=0;i<5;i++)R(b-10,28+14*i,20,10,i<pieces?gold:steel,dim,1);
     W(210,15,p0?pieces+" × "+labels[cell-1]:"5 × 750 K",gold,15);
-    u.drag("ram","等溫拉動活塞",b,60,p0?null:change,v+" L");
+    u.drag("pull","等溫拉動活塞",b,60,p0?null:change,v+" L");
+    u.legacy("ram","等溫拉動活塞",p0?null:x=>[volume(x),300,a,0,0,estimate]);
+    // The forecast comes before the cartridge is inserted. Its scale is
+    // 10 K per detent, from 300 K to 790 K, at 2 K per drawing unit.
+    if(v>origin){
+      L(105,106,351,106,steel,2);
+      for(let K=300;K<=800;K+=100)L(forecastX(K),102,forecastX(K),110,dim,1.2);
+      C(forecastX(forecastT||300),106,6,forecastT?gold:"none",forecastT?ink:dim,1.6);
+      u.drag("predictT","預測平衡溫度",forecastX(forecastT||300),106,p0?null:(x,y)=>{
+        if(y<96||y>116||forecastT===undefined)return state;
+        return [v,T,a,p0,cell,estimate,pieces,300+10*tick((x-105)/5,0,49)];
+      },forecastT?forecastT+" K":"");
+    }
     for(const [i,c]of caps.entries()){
       const x=422,y=37+74*i;
       R(x-37,y-17,74,36,bg,steel);
@@ -1770,18 +1787,26 @@ lab("gas-laws","兩站活塞行程",
         R(z-5,y-13,10,26,cell===i+1&&j+3<=pieces?steel:red,ink,1);
         L(z,y+13,z,y+17,gold,3);
       }
-      u.drag("cell"+i,"插入熱匣 "+labels[i],x,y,p0?null:(x,y)=>{
+      const insert=(x,y,keep)=>{
         if(Math.abs(x-b)>39||y<26||y>97)return state;
         const count=tick((y-20)/14,1,5),r=c*count;
-        return [v,(300+750*r)/(1+r),v,p,i+1,estimate,count];
-      });
+        const next=[v,(300+750*r)/(1+r),v,p,i+1,estimate,count];
+        return keep?[...next,forecastT]:next;
+      };
+      u.drag("heat"+i,"插入熱匣 "+labels[i],x,y,p0?null:(x,y)=>forecastT===undefined?state:insert(x,y,true));
+      u.legacy("cell"+i,"插入熱匣 "+labels[i],p0?null:(x,y)=>forecastT===undefined?insert(x,y,false):state);
     }
-    u.btn("cool","拔銷冷卻",p0?()=>[v,300,a,0,0,estimate]:null);
-    const hit=!!p0&&v>origin&&Math.abs(p-target)<=2;
-    return [hit,"P₁ = "+n(target,1)+" kPa · "+v+" L · "+T+" K · P = "+n(p,1)+" kPa"+" · Cᵥ = C"+(p0?" · "+pieces+" × "+labels[cell-1]:""),
+    u.btn("cool","拔銷冷卻",p0?()=>forecastT===undefined?[v,300,a,0,0,estimate]:[v,300,a,0,0,estimate,0,0]:null);
+    const restored=!!p0&&v>origin&&Math.abs(p-target)<=2;
+    // A saved route that skips the forecast cannot win. The forecast is the
+    // final temperature, read on the scale at 10 K resolution.
+    const hit=restored&&(forecastT===undefined||forecastT>0&&Math.abs(forecastT-T)<=10);
+    return [hit,"P₁ = "+n(target,1)+" kPa · "+v+" L · "+T+" K · P = "+n(p,1)+" kPa"+" · Cᵥ = C"+(p0?" · "+pieces+" × "+labels[cell-1]:"")+(forecastT>0?" · T? = "+forecastT+" K":""),
       v<=origin?"紫點是等溫膨脹的起點。加熱時活塞會被熱匣卡住，所以得先留下更大的體積。":
+      !p0&&forecastT===0?"先在汽缸下方的溫度尺預測：體積放大後，溫度要升到幾 K，壓力才會回到 P₁。":
       !p0?"氣體定容熱容量為 C。右邊標示每片熱容量，金槽由上往下接通 1 至 5 片。用能量守恆估計平衡溫度。":
       hit?"紫點和金點在同一條水平線。換一個熱匣，活塞該停哪裡？":
+      restored?"實際平衡溫度和你預測的溫度不同。拔銷冷卻後重新預測。":
       p>target?"壓力過高。拔銷冷卻後，試著增加體積或改用熱容量較小的熱匣。":
       "壓力不足。若熱匣不變，體積要往哪邊調？拔銷冷卻後再試。"];
   }
