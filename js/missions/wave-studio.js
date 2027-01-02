@@ -3233,7 +3233,7 @@ lab("u-tube-manometer","讓兩邊的水面復位",
 lab("metal-specific-heat","量熱器的公平比較",
  "換成等質量的新試片。把中央電極拖到左右弧形插座，每格供熱 225 J。讓兩杯溫升相同，都在 10 至 20 K 之間。哪一杯需要較多熱量？",
  "上次供熱相同，B 用較少的質量達到同一溫升。這次兩杯各 100 g，忽略熱損。當溫升也相同時，所需熱量的比就是比熱的比。",
- [150,0,0,0],[["contact",74,203],["contact",397,203]],([m,a,b,k,mode=0],u)=>{
+ [150,0,0,0],[["contact",74,203],["contact",397,203],["compare"]],([m,a,b,k,mode=0],u)=>{
   const live=u.final&&mode>=0,old=(...s)=>u.final?[...s,-1]:s;
   // Keep the original sample masses for replay of the old challenge.
   const previous=(m,a,b,k)=>{
@@ -3330,8 +3330,13 @@ lab("metal-specific-heat","量熱器的公平比較",
       return i?[100,a,j,0,1]:[100,j,b,0,1];
     };
     u.drag("contact","接通加熱脈衝",236,151,tip,(a?225*a:"—")+" / "+(b?225*b:"—")+" J");
-    return [a>=2&&a<=4&&b===2*a,"Q "+225*a+" / "+225*b+" J · ΔT "+(a?tA:"—")+" / "+(b?tB:"—")+" K"+
+    const ready=a>=2&&a<=4&&b===2*a;
+    R(208,203,56,22,bg,k?(ready?mint:red):gold,6);
+    W(236,214,"核對",k?(ready?mint:red):ink,13);
+    u.tap("compare","核對溫升",236,214,()=>[100,a,b,1,1]);
+    return [!!k&&ready,"Q "+225*a+" / "+225*b+" J · ΔT "+(a?tA:"—")+" / "+(b?tB:"—")+" K"+
       (a&&b?" · |A − B| "+n(dT)+" K":""),
+      ready&&!k?"兩杯溫升已相等且落在 10 至 20 K 之間，按下核對溫升確認比熱比。":
       a&&b&&!dT&&tA<10?"兩杯溫升已相等，卻都不到 10 K。怎樣增加兩邊的供熱，才能維持相同的溫升？":
       a&&b&&a===b?"一樣的供熱、一樣的質量，哪一杯溫升比較小？它的比熱比較大還是小？":
       "每條弧從左到右可選一至八次脈衝。每次重接都換同質量的冷試片。比較中央兩柱，一次脈衝各升溫多少？"];

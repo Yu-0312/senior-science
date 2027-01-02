@@ -2922,6 +2922,9 @@
       k.path([[px,py+14,94],[px,py+28,94],[px,py+42,78],[px,208,78]],4.2,"steel");
       rod([px,210,78],[px,205,78],10,"dark",8);
       k.path([[px+10,py-30,86],[px+20,py-24,66],[px+17,py+6,44],[234,168,27]],2.6,"rubber");
+      box([232,134,27],28,12,8,"slate");
+      box([232,134,32],20,8,4,choice?"mint":"sun");
+      mark("核對溫升",[232,134,34],"compare");
       k.pad("脈衝加熱接頭",pin,"contact",plateMap(24,126,448,239,pos));
       return;
     }

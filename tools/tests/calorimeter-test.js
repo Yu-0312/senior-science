@@ -28,7 +28,7 @@ for(let a=0;a<=8;a++)for(let b=0;b<=8;b++){
  const bars=(x)=>find('rect',e=>+e.x===x&&+e.width===11);
  const delta=[a*225/(.1*450),b*225/(.1*900)],complete=!!(a&&b),diff=Math.abs(delta[0]-delta[1]);
  const hit=complete&&diff===0&&delta[0]>=10&&delta[0]<=20;
- assert.equal(v.won,hit);if(hit)successes.push([a,b]);
+ assert.equal(v.won,false);assert.equal(at(S.act(v,["compare"])).won,hit);if(hit)successes.push([a,b]);
  const form=model.forms,typed=(kind,match)=>form.filter(g=>g.kind===kind&&match(g));
  const fd=find('text',e=>e.textContent.includes('|A − B|'));
  assert.equal(fd.length,Number(complete));assert.equal(v.reading.includes('|A − B|'),complete);

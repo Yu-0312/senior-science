@@ -274,8 +274,10 @@ lab("metal-specific-heat",({final,go,view,won})=>{
     assert(S.same(s,go(final,socket(1,b),socket(0,a))));
     const x=a*225/(100*.45),y=b*225/(100*.9);
     assert(view(s).reading.includes(x+" / "+y+" K"));
-    assert.equal(won(s),x===y&&x>=10&&x<=20);
-    if(won(s))count.push(x);
+    assert.equal(won(s),false);
+    const done=go(s,["compare"]);
+    assert.equal(won(done),x===y&&x>=10&&x<=20);
+    if(won(done))count.push(x);
   }
   assert.deepEqual(count,[10,15,20]);
 });
