@@ -62,6 +62,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 | `safe-test.js` | 外部輸入的防線（`js/safe.js`）：壞掉的網址片段、`#constructor` 這類查到原型的 id、形狀不對的 localStorage、學習計劃與匯入存檔的逐筆檢查，都不能讓網站停在空白頁 |
 | `lifecycle-test.js` | 離開實驗（`api.stop`）或在同一個 root 上重建之後，root 上不留監聽器、沒有還在跑的 `setInterval`、`ResizeObserver` 全部 disconnect、動畫迴圈都停了；上一個實驗留下的旗標會清掉；過期的建置不會再把記錄表插進畫面。新增掛在 root 上的監聽器請用 `context.signal`，計時器與觀察器用 `context.dispose` 登記 |
 | `minify-test.js` | 部署時拿掉註解與縮排的工具（`tools/minify.js`）：除號／正規表示式／註解的斜線分得清、字串與樣板字串裡長得像註解的內容原樣保留、行數不變、看不懂就放棄；全站會送出去的檔案都處理得了；本機不會誤把原始碼改掉 |
+| `ledger-test.js` | 測試紀錄簿（`ledger.js`、`track.js`、`run-all.js`）：搭一個小專案實跑，改了哪個檔就只重跑用到它的測試，子程序讀到的檔也算；失敗與途中被改過的不記錄；CI 一律全測、不寫紀錄簿 |
 | `label-test.js` | 畫布上的標籤：任何底色上對比都夠、撞在一起會讓開、快被切掉會拉回來、寫在卡片裡的不跑出去、`v_max` 畫成真的下標；畫布放大與縮小的規則 |
 | `scene3d-test.js` | 立體器材：把 three.js 的繪圖器換成空殼，16 個場景真的搭起來，每個鏡位擺一次、每根滑桿推到兩端、每個選項切一次，位置與角度都要是有限的數字，解說與大讀數不能出現 undefined；收掉之後不留監聽器 |
 | `tour-test.js` | 帶我做一遍：226 個實驗都排得出步驟、句子完整；每一句「成正比」「和平方成反比」都把滑桿拉大再量一次，倍數對得上才算數；整套走完滑桿回到原位 |
@@ -100,6 +101,7 @@ node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要�
 
 | 症狀 | 原因 |
 |---|---|
+| 改壞 `sw.js`，本機的 `run-all.js` 卻印 `≡` 略過 `sw-test.js` | 舊紀錄簿只比對固定清單，`sw.js`、`duo/`、`ja/` 都不在裡面；現在由 `track.js` 記下每支測試實際用到的檔案 |
 | 稽核回報 0 筆問題 | 變數注入沒生效，`col()` 一路回傳 fallback |
 | 淺色主題回報兩萬多筆假黑洞 | 用 `indexOf("@media print")` 切範圍，把淺色變數整段砍掉 |
 | 把青綠、橘色算成白塊 | 只看亮度；刺眼的是「灰白」，必須同時看彩度 |

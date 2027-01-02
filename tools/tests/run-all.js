@@ -26,7 +26,7 @@ const SLOW = new Set(["meaning-audit.js", "theme-audit.js"]);
 const dir = path.join(__dirname);
 const files = fs.readdirSync(dir)
   .filter(f => f.endsWith(".js"))
-  .filter(f => !["harness.js", "_lib.js", "run-all.js", "ledger.js"].includes(f))
+  .filter(f => !["harness.js", "_lib.js", "run-all.js", "ledger.js", "track.js"].includes(f))
   .sort();
 
 let pass = 0, fail = 0, skipped = 0, cached = 0;
@@ -37,6 +37,7 @@ files.forEach(f => {
   if (fast && SLOW.has(f)) { skipped += 1; console.log("－ " + f.padEnd(24) + "（--fast 略過）"); return; }
   const hit = force ? null : ledger.lookup(path.join(dir, f));
   if (hit) { cached += 1; console.log("≡ " + f.padEnd(24) + "已測過且內容未變（" + hit.date + " @" + hit.commit + "）" + (hit.summary ? " " + hit.summary : "")); return; }
+  const watch = inCI ? null : ledger.watch();
   const t0 = Date.now();
   try {
     /*
@@ -45,12 +46,14 @@ files.forEach(f => {
      * 任何一點新增都會讓它 OOM。給子行程 4 GB 的上限，讓測試量的是「滑桿有沒有作用」而不是記憶體運氣。
      */
     const out = execFileSync(process.execPath, ["--max-old-space-size=4096", path.join(dir, f)],
-      { cwd: process.cwd(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30 * 60 * 1000 });
+      { cwd: process.cwd(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30 * 60 * 1000, env: watch ? watch.env : process.env });
     const line = (out.match(/通過 \d+ 項，失敗 \d+ 項/g) || []).pop() ||
                  (out.match(/✓[^\n]*/g) || []).slice(-1)[0] || "";
-    console.log("✓ " + f.padEnd(24) + line + "  (" + ((Date.now() - t0) / 1000).toFixed(1) + "s)");
+    const seconds = +((Date.now() - t0) / 1000).toFixed(1);
+    console.log("✓ " + f.padEnd(24) + line + "  (" + seconds.toFixed(1) + "s)");
     pass += 1;
-    if (!inCI) ledger.recordPass(path.join(dir, f), line, +((Date.now() - t0) / 1000).toFixed(1));
+    const unrecorded = watch && ledger.recordPass(path.join(dir, f), { trace: watch.trace, started: t0, summary: line, seconds });
+    if (unrecorded) console.log("     通過，但沒有寫進紀錄簿：" + unrecorded);
   } catch (e) {
     const out = String(e.stdout || "") + String(e.stderr || "");
     console.log("✗ " + f.padEnd(24) + "失敗");

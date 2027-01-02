@@ -70,9 +70,9 @@ node tools/offline-browser-check.js "$BASE"
 
 **測試過的內容要做紀錄。除非那個內容又被修改，否則不要重測。**
 
-- 紀錄放在 [docs/test-ledger.json](docs/test-ledger.json)，由 `tools/tests/ledger.js` 維護。每支測試通過時，存下「測試檔加上它讀取的來源檔」的雜湊、日期與提交。`node tools/tests/run-all.js` 預設略過雜湊沒變的已通過測試，輸出 `≡`。
-- 只記錄通過。失敗不會被快取，修好後一定重跑。要強制全測（例如發布前、換 Node 版本）才加 `--force`，並在交接紀錄寫明原因。GitHub Actions（`CI` 環境變數）一律全測且不寫紀錄簿，避免「產物未提交」檢查被紀錄簿的變動觸發。
-- 測試只依賴少數來源時，在測試檔前 40 行寫 `// ledger-deps: js/missions/wave-*.js, i18n/ja.json`，縮小重測範圍。不確定就不要寫，預設依賴是全站來源，寧可多測不可漏測。
+- 紀錄放在 [docs/test-ledger.json](docs/test-ledger.json)，由 `tools/tests/ledger.js` 維護。每支測試通過時，自動存下它實際用到的檔案、雜湊、日期與提交。`node tools/tests/run-all.js` 預設略過雜湊沒變的已通過測試，輸出 `≡`。提交後面有 `+` 表示當時還有未提交的修改。
+- 只記錄通過。失敗不會被快取，修好後一定重跑。換 Node 主版本會自動重測。要強制全測（例如發布前）才加 `--force`，並在交接紀錄寫明原因。GitHub Actions（`CI` 環境變數）一律全測且不寫紀錄簿，避免「產物未提交」檢查被紀錄簿的變動觸發。
+- 用到哪些檔案由 `tools/tests/track.js` 自動記錄，包含子程序讀到的檔案和列過的資料夾，不用手寫清單。測試進行中檔案被別人改過，那一次不記錄。
 - 瀏覽器、Xcode、正式站等不在 `run-all.js` 內的檢查，通過後在 [docs/test-log.md](docs/test-log.md) 加一列：日期、提交或網站版本、範圍（語言、寬度、瀏覽器）、結果、未測條件。相同提交與相同條件已有通過紀錄就引用，不再重跑；改過相關檔案才重測，並註明改了什麼。
 - 各測試的結果不能互相代替：網站測試、GitHub 工作流程、App 套件和正式站實測分開記。沒有紀錄的視為沒測過。
 
