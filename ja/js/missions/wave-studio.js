@@ -7129,10 +7129,10 @@ lab("optical-instruments","望遠鏡で星に焦点を合わせる",
 lab("malus-law","反射光を半分に",
  "連結は外さない。中央の半波長板 λ/2 を片方の上半円に置き、縁に沿って回そう。金色の偏光を板の軸に対して反転したのが紫の線だ。青い軸の下端を動かして検光子を回し、両方とも透過率を50%にしよう。",
  "マリュスの法則に使うのは、検光子に入る直前の偏光方向と検光子の軸との角度だ。理想的な半波長板は光を吸収せず、入射方向と出射方向は板の軸に対して対称になる。",
- [0,0,1],[["retarder",405,53],["pairA",93,166]],(s,u)=>{
+ [0,0,1],[["plate",405,53],["joinA",93,166],["confirm"]],(s,u)=>{
   // A half-wave plate with fast axis ψ reflects a linear polarization
   // direction θ to 2ψ−θ (mod 180°), leaving the input intensity intact.
-  const slot=s[3]??-1,axis=s[4]??0,live=u.final&&slot!==-2;
+  const slot=s[3]??-1,axis=s[4]??0,live=u.final&&slot!==-2,sure=s.length===5?1:s[5]??0;
   if(u.final&&slot===-2)u.archive?.("A の偏光方向は 15°、B は 75°。連結棒を使うか、検光子を別々に回して両方の透過率を 50% にしよう。角度は水平から測る。","マリュスの法則では偏光方向と検光軸の角度差が効く。二枚の検光子の絶対角が違っても透過率をそろえられる。",null);
   const input=i=>live&&slot===i?2*axis-(15+60*i):15+60*i;
   const T=s.slice(0,2).map((q,i)=>Math.cos(rad(q-input(i)))**2);
@@ -7160,12 +7160,16 @@ lab("malus-law","反射光を半分に",
       const left=x-51*Math.cos(a),bottom=111+51*Math.sin(a);
       collar(left,bottom,blue,6);
       u.legacy("AB"[i],"検光子"+"AB"[i],old);
-      u.drag("pair"+"AB"[i],i?"B で連動する青い軸を回す":"A で連動する青い軸を回す",left,bottom,(p,r)=>{
+      // Saved wins used "pairA"/"pairB" and "retarder" and ended without a confirmation.
+      // They replay as before (five entries); live turns add a trailing 0 until confirmed.
+      const join=tail=>(p,r)=>{
         const d=Math.hypot(p-x,r-111);
         if(d<21||d>101||p>x+21||r<91)return s;
         const v=5*tick(deg(Math.atan2(r-111,x-p))/5,0,18);
-        return [v,v,1,slot,axis];
-      },"AB"[i]+" "+q+"°");
+        return [v,v,1,slot,axis,...tail];
+      };
+      u.legacy("pair"+"AB"[i],i?"B で連動する青い軸を回す":"A で連動する青い軸を回す",join([]));
+      u.drag("join"+"AB"[i],i?"B で連動する青い軸を回す":"A で連動する青い軸を回す",left,bottom,join([0]),"AB"[i]+" "+q+"°");
     }else u.drag("AB"[i],"検光子"+"AB"[i],x+dx,111-dy,old,"AB"[i]+" "+q+"°");
   });
   for(const x of [195,277])R(x-6,103,12,16,dim,steel);
@@ -7180,20 +7184,29 @@ lab("malus-law","反射光を半分に",
       W(236,46,"λ/2",violet,16);W(236,70,axis+"°",ink,15);
     }
     const x=slot===0?125:347;
-    u.drag("retarder","半波長板を置く・回す",slot<0?236:x+81*Math.cos(rad(axis)),slot<0?48:111-81*Math.sin(rad(axis)),(p,q)=>{
+    // Only after both linked-analyser readings are seen at 50% can the learner
+    // confirm which path the plate matched. Any later turn drops the confirmation.
+    if(slot>=0){
+      const equal=T.every(v=>Math.abs(v-.5)<.001);
+      R(206,156,60,24,sure?mint:steel,equal?violet:dim,2);W(236,168,sure?"確認済み":"配光を確認",ink,13);
+      u.tap("confirm",slot?"B 側の配光を確認":"A 側の配光を確認",236,168,()=>equal?[s[0],s[1],s[2],slot,axis,1]:s);
+    }
+    const place=tail=>(p,q)=>{
       const i=p<236?0:1,dx=p-(i?347:125),dy=111-q,r=Math.hypot(dx,dy);
       if(r<36||r>109||dy<-15)return s;
       // The pass axis is a line. A half turn covers its full set of
       // orientations; taking a negative dx to be 90° loses half of them.
       const bearing=deg(Math.atan2(dy,dx));
       const v=5*tick((bearing<0?bearing+180:bearing)/5,0,36);
-      return [s[0],s[1],1,i,v];
-    },slot<0?null:(slot?"B ":"A ")+axis+"°");
+      return [s[0],s[1],1,i,v,...tail];
+    };
+    u.legacy("retarder","半波長板を置く・回す",place([]));
+    u.drag("plate","半波長板を置く・回す",slot<0?236:x+81*Math.cos(rad(axis)),slot<0?48:111-81*Math.sin(rad(axis)),place([0]),slot<0?null:(slot?"B ":"A ")+axis+"°");
   }else u.tap("unlink",s[2]?"検光子の連結を解除":"検光子を再連結",240,111,link);
   const read="Tᴀ = "+n(100*T[0],1)+"% · Tʙ = "+n(100*T[1],1)+"%";
-  return [(live?slot>=0:!s[2])&&T.every(v=>Math.abs(v-.5)<.001),read+(live&&slot>=0?
+  return [(live?slot>=0&&!!sure:!s[2])&&T.every(v=>Math.abs(v-.5)<.001),read+(live&&slot>=0?
     " · λ/2 "+(slot?"B":"A")+" "+axis+"° · θ′ = "+((input(slot)+180)%180)+"°":""),
-    slot===-2?"青い検光軸と入射偏光を示す金線の角度差を見よう。":slot<0?"まず青い軸を連動させて片方の透過率を半分にしてみよう。他方の入射方向は半波長板で変えられる。":"半波長板は片方にだけ入る。板のない側から調節し、もう一方は板の軸を中心とする対称性を使って調節しよう。"];
+    slot===-2?"青い検光軸と入射偏光を示す金線の角度差を見よう。":slot<0?"まず青い軸を連動させて片方の透過率を半分にしてみよう。他方の入射方向は半波長板で変えられる。":sure?"半波長板は片方にだけ入る。板のない側から調節し、もう一方は板の軸を中心とする対称性を使って調節しよう。":slot>=0&&T.every(v=>Math.abs(v-.5)<.001)?"どちらも 50%。確認を押して、半波長板を付けたのがどちらの光路か記録しよう。":"半波長板は片方にだけ入る。板のない側から調節し、もう一方は板の軸を中心とする対称性を使って調節しよう。"];
 
 });
 
