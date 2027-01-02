@@ -261,6 +261,18 @@
         const key="p"+t.axis[0],c=axes.controls.get(key);
         const active=!!c?.apply&&!locked;
         if(t.node.disabled===active){t.node.disabled=!active;t.w=0;}
+        // Print the setting on the apparatus itself, so the side panel is
+        // not needed to read it. Labels that already carry a number stay.
+        const text=t.node.textContent,value=active?c.show(c.s.get()):"";
+        let print="";
+        if(value&&!/\d/.test(text)){
+          const symbol=(c.label.match(/\s([A-Za-zΑ-Ωα-ω][₀-₉]?)$/)||[])[1],last=text.trim().split(/\s+/).pop();
+          print=!symbol?value:last[0]===symbol[0]?"= "+value:symbol+" = "+value;
+        }
+        if((t.node.dataset.value||"")!==print){
+          if(print)t.node.dataset.value=print;else delete t.node.dataset.value;
+          t.w=0;
+        }
         axes.describe(t.node,{key,label:c?.label||t.node.textContent});
         if(locked&&hand)end();
       },

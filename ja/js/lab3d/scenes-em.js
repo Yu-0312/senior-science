@@ -190,7 +190,12 @@
       // 三個指南針：兩端與管子外側
       const comp = [-1, 0, 1].map(() => { const g = grp(P.compass(1.75), at(cyl(0.3, Y - 1, M.steel(), 14), 0, -(Y - 1) / 2 - 0.1, 0), at(cyl(1.7, 0.6, M.dark(), 30), 0, -Y + 0.7, 0)); world.add(g); return g; });
       const tN = label("N", V(0, 0, 0), { cls: "is-red is-text" }), tS = label("S", V(0, 0, 0), { cls: "is-blue is-text" });
-      const tag = part("コイル", V(0, Y + 3, 0)); label("ホール素子のプローブ", tip, { cls:"is-text", dy: 26,axis:[5,v=>[v,Y,0]] }); part("テスラメーター", V(14, 6.4, 12)); part("直流電源", V(-14, 7.4, 12)); part("方位磁針（白い側が S）", comp[1], { dy: 26 });
+      const tag = part("コイル", V(0, Y - 3, 0), { dy: 20 });
+      label("電流 I", V(-14, 6.4, 12), { cls: "is-text", dy: -16, side: -1, axis: [0, (v, s, [x, y, z], start) => [x + 3.5 * (v - start), y, z]] });
+      const tNcnt = label("巻き数 N", V(0, Y - 3, 0), { cls: "is-text", dy: 30, axis: [1, (v, s, [x, y, z], start) => [x + (v - start) * 0.024, y, z]] });
+      const tL = label("長さ L", V(15.45, Y, 0), { cls: "is-text", dy: 12, side: 1, axis: [2, v => [v / 2 + 0.45, Y, 0]] });
+      const tR = label("半径 R", V(0, Y + 3, 0), { cls: "is-text", dy: -22, axis: [3, (v, s) => [-s.L * 0.24, Y + v, 0]] });
+      label("ホール素子のプローブ", tip, { cls: "is-text", dy: 26, axis: [5, v => [v, Y, 0]] }); part("テスラメーター", V(14, 6.4, 12)); part("直流電源", V(-14, 2.2, 15.8), { dy: 18 }); part("方位磁針（白い側が S）", comp[1], { dy: 26 });
       const run = []; for (let i = 0; i < 34; i++) { const s = P.glow(0xffe27a, 1.05, 0.95); s.renderOrder = 7; world.add(s); run.push(s); }
       const m4 = new T.Matrix4(), q = new T.Quaternion(), up = V(0, 1, 0), a = V(0, 0, 0), b = V(0, 0, 0), one = V(1, 1, 1); let flow = 0, bore = false;
       function wind(s) {
@@ -201,7 +206,10 @@
         former = cyl(s.R - r - 0.02, s.L + 0.6, M.glass(), 40, null, true); former.rotation.z = Math.PI / 2; former.renderOrder = 4; cg.add(coil, former);
         caps.forEach((c, i) => { c.position.x = (i ? 1 : -1) * (s.L / 2 + 0.45); c.geometry.dispose(); const g = P.annulus(s.R - r - 0.1, s.R + 1.1, 0.5, M.copper(), 60); c.geometry = g.geometry; });
         feet.forEach((f, i) => { f.position.set((i ? 1 : -1) * (s.L / 2 + 0.45), 0.6, 0); f.children[1].scale.y = (Y - s.R - 1.1) / (Y - 1); f.children[1].position.y = (Y - s.R - 1.1) / 2; });
-        tag.move(V(-s.L * 0.22, Y + s.R + 0.8, 0));
+        tag.move(V(-s.L * 0.24, Y - s.R - 0.8, 0));
+        tNcnt.move(V(s.L * 0.18, Y - s.R, 0));
+        tL.move(V(s.L / 2 + 0.45, Y, 0));
+        tR.move(V(-s.L * 0.24, Y + s.R, 0));
       }
       /* 平面圖只追管內出發的線；這裡再從管外追兩條回程的，才看得到磁力線繞一圈回來 */
       function returns(s) {
@@ -327,7 +335,10 @@
       const nv = P.arrow(0x1f9a5e, 0.17), vv = [P.arrow(0xffffff, 0.15), P.arrow(0xffffff, 0.15)]; world.add(nv, ...vv); const flow = runners(k, rot, coil.curve, 16, 1.7);
       armatureOutline(vv, 0x303f53, 1.4);
       const r = GEN.a - 0.95, placeV = armatureGuides(k, rot, coil, r, GEN.b - 1.35);
-      const tn = label("法線 n̂", nv.tip, { cls: "is-green is-text", dy: -14 }), tv = label("v", vv[0].tip, { cls: "is-vec" }), t0 = label("中性面：電流は 0", V(0, Y + GEN.a + 3.6, 0), { cls: "is-warn is-text" }); label("磁場 B", V(-4.4, Y - 3.1, 0), { cls: "is-blue is-text", dy: 18,
+      const tn = label("法線 n̂", nv.tip, { cls: "is-green is-text", dy: -14 }), tv = label("v", vv[0].tip, { cls: "is-vec" }), t0 = label("中性面：電流は 0", V(0, Y + GEN.a + 3.6, 0), { cls: "is-warn is-text" });
+      label("巻き数 N", V(0, Y + GEN.a + 0.3, -4.2), { cls: "is-text", dy: -26, side: 1,
+        axis: [0, (v, s, [x, y, z], start) => [x + (v - start) * 0.055, y, z]] });
+      label("磁場 B", V(-4.4, Y - 3.1, 0), { cls: "is-blue is-text", dy: 18,
         axis:[1,(v,s,[x,y,z],start)=>[x+7*(v-start),y,z]] });
       part("コイル（電機子）", V(0, Y + GEN.a + 0.8, 0)); part("スリップリング", V(0, Y + 1.9, 14.2)); part("ブラシ", V(2.8, Y - 4, 11.4), { side: 1 }); part("ハンドル", V(0, Y + 5, -14)); part("電圧計（0 が中央）", V(-15, 10, 15)); part("電球", V(18.5, 8, 14)); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0); let ph = 0;
@@ -390,7 +401,9 @@
       armatureOutline(F, 0xfff0cb, 1.28);
       const r = GEN.a - 0.95, reach = GEN.b + 0.95, placeF = armatureGuides(k, rot, coil, r, reach);
       const tF = F.map(f => label("F", f.tip, { cls: "is-vec is-red", dy: 0, side: 1 })), tI = label("I", I[0].tip, { cls: "is-vec is-warn", dy: -12 }), t0 = label("ブラシがすき間に来た：電流の向きが変わるところ", V(0, Y + 4.4, 11), { cls: "is-warn is-text" }); label("磁場 B", V(-3, Y - 3.1, -4), { cls: "is-blue is-text", dy: 16 });
-      part("整流子（2 つの半円の輪）", V(0, Y + 2.2, 11.1)); part("ブラシ", V(3, Y - 4, 11.1), { side: 1 }); part("コイル", V(0, Y + 1, -GEN.b), { dy: -30 }); label("負荷", load, { cls:"is-text", dy: 30,axis:[1,(v,s,[x,y,z],start)=>[x,y-25*(v-start),z]] }); part("ウインチ", V(0, Y + 2.8, -15)); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
+      part("整流子（2 つの半円の輪）", V(0, Y + 2.2, 11.1)); part("ブラシ", V(3, Y - 4, 11.1), { side: 1 }); part("コイル", V(0, Y + 1, -GEN.b), { dy: -30 });
+      label("電源電圧 V", V(-16.2, 6.4, 15), { cls: "is-text", dy: -16, axis: [0, (v, s, [x, y, z], start) => [x, y + (v - start) * 0.9, z]] });
+      label("負荷", load, { cls:"is-text", dy: 30,axis:[1,(v,s,[x,y,z],start)=>[x,y-25*(v-start),z]] }); part("ウインチ", V(0, Y + 2.8, -15)); part("磁石の N 極", V(-9.6, Y + 4.6, 3)); part("磁石の S 極", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0);
       return {
         update(s) {
@@ -443,7 +456,9 @@
       const bs = [-3.4, 0, 3.4].map(z => { const r = P.arrow(0x3f86e0, 0.12); r.set(V(-9.6, Y - 3.4, z), V(9.6, Y - 3.4, z)); world.add(r); return r; });
       const fB = P.arrow(0x3f86e0, 0.22), fI = P.arrow(0xffc93a, 0.22), fF = P.arrow(0xe0483a, 0.32); world.add(fB, fI, fF); fI.traverse(o => { o.renderOrder = 8; if (o.material) { o.material = o.material.clone(); o.material.depthTest = false; } });
       const run = Array.from({ length: 14 }, () => { const s = P.glow(0xffe27a, 1.9, 0.95); world.add(s); return s; });
-      const tF = label("F", fF.tip, { cls: "is-vec is-red", dy: -14 }), tI = label("I", fI.tip, { cls: "is-vec is-warn", dy: -14 }); label("B", fB.tip, { cls: "is-vec is-blue", dy: -14 }); const tA = label("θ", V(0, 0, 0), { cls: "is-text",
+      const tF = label("F", fF.tip, { cls: "is-vec is-red", dy: -14 }), tI = label("I", fI.tip, { cls: "is-vec is-warn", dy: -14 }); label("B", fB.tip, { cls: "is-vec is-blue", dy: -14 });
+      label("電流 I", V(21, 6.4, 14), { cls: "is-text", dy: -32, side: 1, axis: [0, (v, s, [x, y, z], start) => [x, y + (v - start) * 1.0, z]] });
+      const tA = label("θ", V(0, 0, 0), { cls: "is-text",
         axis:[1,v=>[4.4*Math.cos(v*DEG/2),Y,-4.4*Math.sin(v*DEG/2)]] });
       part("銅の棒", V(0, Y, 0), { dy: 28 }); part("角度目盛りつきの回転台", V(-7, top + 0.8, 4)); part("電子てんびん", V(10, 1.7, 7.6), { dy: 24 }); part("磁石の N 極", V(-13.2, 19, 2)); part("磁石の S 極", V(13.2, 19, 2));
       const a = V(0, 0, 0), b = V(0, 0, 0), o = V(0, Y, 0);
@@ -502,7 +517,10 @@
       const plane = new T.Mesh(new T.PlaneGeometry(W, D), new T.MeshBasicMaterial({ color: 0x35c6b4, transparent: true, opacity: 0.17, side: T.DoubleSide, depthWrite: false, toneMapped: false })); plane.rotation.x = -Math.PI / 2; plane.userData.shadow = false; plane.userData.free = true; plane.renderOrder = 4; world.add(plane);
       const p1 = P.path(60, 0.12, M.flat(0xf2f2f2)), p2 = P.path(60, 0.12, M.flat(0xb06be0)), flag = grp(at(cyl(0.12, 4, M.steel(), 10), 0, 2, 0), at(box(1.9, 1.2, 0.1, M.red(), 0), 1, 3.3, 0)); world.add(p1, p2, flag);
       const tQ = S.map((b,i) => label("", b, { cls: "is-text", dy: -34,
-        axis:[i,(v,s,[x,y,z],start)=>[x,y+1.8*(v-start),z]] })), tK = label("K", V(0, 0, 0), { cls: "is-green is-text", side: 1 }), tE = label("全エネルギーの高さ U + K", V(-W / 2 + 6, 0, D / 2), { cls: "is-text" }), tB = label("B", flag, { cls: "is-text" }); flag.userData.tag = V(0, 4.4, 0); label("試験電荷", puck, { cls: "is-warn is-text", dy: 24 });
+        axis:[i,(v,s,[x,y,z],start)=>[x,y+1.8*(v-start),z]] })), tD = label("2 つの球の距離 d", V(0, H0 + 1.2, 0), { cls: "is-text", dy: 22,
+        axis: [2, (v, s, [x, y, z]) => [X(s.S[0].x + v / 200), y, z]] }), tX = label("はなす位置 x", V(0, H0 + 0.7, 0), { cls: "is-text", dy: -20, side: 1,
+        axis: [4, (v, s) => [X(v / 100), tall(s.q * s.at(v / 100, s.A.y)) + 0.7, Z(s.A.y)]] }), tY = label("はなす位置 y", V(0, H0 + 0.7, 0), { cls: "is-text", dy: 24, side: -1,
+        axis: [5, (v, s) => [X(s.A.x), tall(s.q * s.at(s.A.x, v / 100)) + 0.7, Z(v / 100)]] }), tK = label("K", V(0, 0, 0), { cls: "is-green is-text", side: 1 }), tE = label("全エネルギーの高さ U + K", V(-W / 2 + 6, 0, D / 2), { cls: "is-text" }), tB = label("B", flag, { cls: "is-text" }); flag.userData.tag = V(0, 4.4, 0); const tPuck = label("試験電荷", puck, { cls: "is-warn is-text", dy: 24 });
       part("色：赤＝電位が高い、青＝電位が低い", V(-14, H0 + 1, D / 2), { dy: 26 }); part("緑の線：電位が 0", V(0, H0, -D / 2)); part("黒い線：等電位線", V(14, H0 + 1, D / 2), { dy: 26 });
       let key = ""; const X = x => (x - 0.6) * POT.k, Z = y => (y - 0.3) * POT.k, a = V(0, 0, 0), b = V(0, 0, 0); let st = null;
       const hAt = (x, y) => tall(st.q * st.at(x, y));
@@ -516,6 +534,11 @@
             rim.forEach((r, i) => { wp.setXYZ(i * 2, A[r * 3], A[r * 3 + 1], A[r * 3 + 2]); wp.setXYZ(i * 2 + 1, A[r * 3], 1.1, A[r * 3 + 2]); }); wp.needsUpdate = true; wg.computeVertexNormals();
           }
           s.S.forEach((c, i) => { const up = c.q * s.q; S[i].position.set(X(c.x), up === 0 ? H0 + 1.2 : up > 0 ? H0 + POT.h + 0.5 : H0 - POT.h + 1.3, Z(c.y)); S[i].material.color.setHex(c.q > 0 ? 0xd8553f : c.q < 0 ? 0x3f6fd0 : 0xaab2bc); tQ[i].set((i ? "Q₂ = " : "Q₁ = ") + (c.q > 0 ? "+" : "") + fmt(c.q * 1e6, 1) + " μC"); });
+          const mxS = (s.S[0].x + s.S[1].x) / 2;
+          tD.move(V(X(mxS), hAt(mxS, s.S[0].y) + 1.2, Z(s.S[0].y)));
+          const aPos = V(X(s.A.x), hAt(s.A.x, s.A.y) + 0.7, Z(s.A.y));
+          tX.move(aPos); tY.move(aPos);
+          tPuck.show(s.moving || s.stuck);
           const y = hAt(s.x, s.y); puck.position.set(X(s.x), y + 0.7, Z(s.y));
           const m = Math.hypot(s.fx, s.fy); if (m > 1 && !s.stuck) { const L = clamp(1.6 + 1.5 * Math.log10(1 + m / 2e3), 2, 7); f.set(a.set(X(s.x), y + 0.8, Z(s.y)), b.set(X(s.x) + s.fx / m * L, y + 0.8, Z(s.y) + s.fy / m * L)); } else f.visible = false;
           const T0 = s.trail, n = Math.min(200, T0.length); trail.set(n > 1 ? Array.from({ length: n }, (_, i) => { const p = T0[Math.round(i / (n - 1) * (T0.length - 1))]; return V(X(p[0]), hAt(p[0], p[1]) + 0.25, Z(p[1])); }) : []);

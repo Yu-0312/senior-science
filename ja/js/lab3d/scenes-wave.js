@@ -48,7 +48,12 @@
       const rays = [P.arrow(0xffd23f, 0.2), P.arrow(0xffd23f, 0.2)], nrm = P.dash(16, 0.07, M.flat(0xffffff)); world.add(...rays, nrm);
       const nodes = []; for (let i = 0; i < 22; i++) { const p = P.path(26, 0.09, M.flat(0xffe08a, 0.95)); nodes.push(p); world.add(p); }
       const ps = P.power({ w: 11.5, h: 5.6, d: 7, chan: [{ name: "起振器の振動数", color: "#ffd27a", init: "10.0 Hz" }] }); ps.position.set(W / 2 + 10, 0, 9); ps.rotation.y = -0.25; world.add(ps);
-      const l1 = label("", V(0, 0, 0), { cls: "is-text" }), l2 = label("", V(0, 0, 0), { cls: "is-text" }), lw = label("", V(0, 0, 0), { cls: "is-warn is-text" });
+      const l1 = label("", V(0, 0, 0), { cls: "is-text" }), l2 = label("", V(0, 0, 0), { cls: "is-text" });
+      const lAl = label("", V(0, 0, 0), { cls: "is-text", axis: [2, (v, s) => { const a = v * DEG, r = s.high * 0.54; return [-Math.cos(a) * r, Y + 1.6, -s.high * 0.18 + Math.sin(a) * r]; }, 24] }).show(false);
+      const lBe = label("", V(0, 0, 0), { cls: "is-text", axis: [3, (v, s) => { const a = v * DEG, r = s.high * 0.36; return [Math.cos(a) * r, Y + 1.2, -Math.sin(a) * r]; }, 24] }).show(false);
+      const lRa = label("", V(0, 0, 0), { cls: "is-warn is-text", axis: [4, (v, s, [x, y, z], start) => [x + 16 * (v - start), y, z]] }).show(false);
+      const lW = label("", V(0, 0, 0), { cls: "is-warn is-text", axis: [5, (v, s) => [v / 2, Y + 2, s.high * 0.05]] }).show(false);
+      const lD = label("", V(0, 0, 0), { cls: "is-warn is-text", axis: [6, (v, s) => [v / 2, Y + 3.2, s.high / 2 - 3]] }).show(false);
       const pLamp = part("ストロボ", V(0, lampY, 0), { dy: -26 }), pWater = part("水面（波の高さは 5 倍に拡大）", V(-12, Y + 1, 4)), pPaper = part("白い紙に映った影", V(-12, 0, 8)); label("起振器", motor, { cls:"is-text",dy:-24,axis:[1,(v,s,[x,y,z],start)=>[x+1.1*(v-start),y,z]] });
       let D = 0, key = "", ctex = null, src = null;
       const a = V(0, 0, 0), b = V(0, 0, 0);
@@ -71,7 +76,7 @@
         bar.visible = !dbl; dips.forEach((q, i) => { q.visible = dbl; q.position.x = (i ? 1 : -1) * s.d / 2; }); beam.visible = true; beam.scale.x = dbl ? s.d + 2 : 10; beam.position.set(0, Y + 5.2, zs); motor.position.set(0, Y + 7, zs);
         props.forEach((q, i) => { q.position.set((i ? 1 : -1) * (dbl ? 0 : 4), Y + 2.7, zs); q.visible = !dbl; });
         wall.forEach(q => { q.visible = false; }); shoal.visible = rfr; rays.forEach(q => { q.visible = false; }); nrm.visible = ref || rfr; nodes.forEach(q => { q.visible = false; });
-        [l1, l2, lw].forEach(q => q.show(false));
+        [l1, l2, lAl, lBe, lRa, lW, lD].forEach(q => q.show(false));
         const yy = Y + 1.3;
         if (ref || rfr) {
           const an = (ref ? s.al : s.be) * DEG, cz = Z(D * (ref ? 0.32 : 0.5)), tx = Math.cos(an), tz = -Math.sin(an), nx = Math.sin(an), nz = Math.cos(an), c = chord(0, cz, tx, tz), R = D * 0.4;
@@ -88,10 +93,17 @@
           nrm.set(a.set(rfr ? -nx * R * 0.7 : 0, yy, cz - (rfr ? nz * R * 0.7 : 0)), b.set(nx * R * 0.8, yy, cz + nz * R * 0.8));
           l1.move(V(0, yy, cz + R * 0.95)).set(ref ? "入射角 " + fmt(s.al, 0) + "°" : "θ₁ = " + fmt(s.be, 0) + "°").show(true);
           l2.move(V(dx * R, yy, cz + dz * R)).set(ref ? "反射角 " + fmt(s.al, 0) + "°" : "θ₂ = " + fmt(s.t2, 1) + "°").show(true);
-          if (rfr) lw.move(V(-nx * R * 0.5 - tx * W * 0.28, Y, cz - nz * R * 0.5 - tz * W * 0.28)).set("浅い所（下にガラス板）").show(true);
+          if (ref) {
+            const rb = D * 0.54;
+            lAl.move(V(-tx * rb, Y + 1.6, cz - tz * rb)).set("傾角" + " " + fmt(s.al, 0) + "°").show(true);
+          } else {
+            const rb = D * 0.36;
+            lBe.move(V(tx * rb, Y + 1.2, cz + tz * rb)).set("境界の傾き" + " " + fmt(s.be, 0) + "°").show(true);
+            lRa.move(V(-nx * R * 0.62 - tx * W * 0.34, Y + 0.8, cz - nz * R * 0.62 - tz * W * 0.34)).set("v₂/v₁ = " + fmt(s.ra, 2)).show(true);
+          }
         } else if (slit) {
           const z = Z(D * 0.55); plank(wall[0], -W / 2, z, -s.w / 2, z); plank(wall[1], s.w / 2, z, W / 2, z);
-          lw.move(V(0, Y + 2, z)).set(s.compareSlit ? "λ / w = " + (s.la/s.w).toFixed(2) : "すき間の幅 " + fmt(s.w, 1) + " cm").show(true);
+          lW.move(V(s.w / 2, Y + 2, z)).set(s.compareSlit ? "λ / w = " + (s.la / s.w).toFixed(2) : "すき間の幅 " + fmt(s.w, 1) + " cm").show(true);
         } else {
           const c = s.d / 2, nm = s.lines / 2; let q = 0;
           for (let n = 1; n <= nm; n++) for (const sg of [-1, 1]) {
@@ -100,7 +112,7 @@
             for (let i = 0; i < 26; i++) { const u = i / 25 * Math.asinh((D - 3.2) / Math.max(0.05, bh)), x = sg * ah * Math.cosh(u); if (Math.abs(x) > W / 2) break; pts.push(V(x, Y + 0.75, zs - bh * Math.sinh(u))); }
             nodes[q++].set(pts);
           }
-          lw.move(V(0, Y + 4.4, zs)).set("間隔 d = " + fmt(s.d, 1) + " cm").show(true);
+          lD.move(V(s.d / 2, Y + 3.2, zs)).set("間隔 d = " + fmt(s.d, 1) + " cm").show(true);
         }
       }
       return {
@@ -306,6 +318,9 @@
       const NP = 320, ph = new T.InstancedMesh(new T.SphereGeometry(0.34, 12, 8), new T.MeshBasicMaterial({ toneMapped: false }), NP); ph.frustumCulled = false; ph.userData.shadow = false; ph.userData.free = true; ph.renderOrder = 5; world.add(ph);
       const halo = Array.from({ length: 6 }, () => { const g = P.glow(0xffffff, 2.6, 0.9); g.renderOrder = 5; world.add(g); return g; });
       const tD = label("", V(0, 0, 0), { cls: "is-warn is-text", dy: 20 }), tE = label("検出器：光子がどちらのスリットを通ったか調べる", V(XS, Y + 7, 0), { cls: "is-red is-text" }), bl = P.link(0.12, M.flat(0xffc34d)), bt = [0, 1].map(() => P.link(0.12, M.flat(0xffc34d))); world.add(bl, ...bt);
+      const tSlitD = label("", V(XS, Y + 4.4, 2), { cls: "is-text", axis: [1, (v, s, [x, y, z], start) => [x, y, z + 14 * (v - start)]] });
+      const tSlitA = label("", V(XS, Y - 5, -2), { cls: "is-text", dy: 16, axis: [2, (v, s, [x, y, z], start) => [x, y, z + 45 * (v - start)]] });
+      const tRate = label("", V(-21.5, Y - 2.4, 0), { cls: "is-text", dy: 16, axis: [5, (v, s, [x, y, z], start) => [x + (v - start) * 0.025, y, z]] });
       part("レーザー", V(-25, Y + 2.4, 0),{axis:[0,(v,s,[x,y,z],start)=>[x,y+(v-start)*.034,z]]}); part("スリットの板（すき間は拡大）", V(XS, Y + 6.2, 0)); label("スクリーンとミリ目盛り", scr, {cls:"is-text",axis:[3,(v,s,[x,y,z])=>[dsX(v),y,z]]}).at.userData.tag = V(0, SH / 2 + 1, 0); part("光学台", V(8, RY, 3), { dy: 22 });
       const m4 = new T.Matrix4(), a = V(0, 0, 0), b = V(0, 0, 0), col = new T.Color(); let last = 0, tt = 0;
       return {
@@ -318,6 +333,9 @@
           slits.forEach((q, i) => { q.visible = !single || i === 0; q.position.z = single ? 0 : (i ? 1 : -1) * dv / 2; q.scale.z = wv; q.material.color.copy(col); });
           const gap = single ? 0 : dv - wv, edge = (single ? wv : dv + wv) / 2, w = 5.5 - edge; strips[0].scale.z = strips[1].scale.z = w; strips[0].position.z = -(edge + w / 2); strips[1].position.z = edge + w / 2; strips[2].visible = !single; strips[2].scale.z = Math.max(0.02, gap); strips[2].position.z = 0;
           eyes.forEach((q, i) => { q.visible = s.detect && !single; q.position.set(-1.2, 3.6, (i ? 1 : -1) * (dv / 2 + 0.4)); }); tE.show(s.detect && !single);
+          tSlitD.show(!single).move(V(XS, Y + 4.4, dv / 2)).set("d = " + fmt(s.d, 2) + " mm");
+          tSlitA.move(V(XS, Y - 5, single ? 0 : -dv / 2)).set("a = " + fmt(s.a, 2) + " mm");
+          tRate.set(fmt(s.rate, 0) + " " + "個/s");
           // 條紋間距 dz（畫面上的公分）＝ λ′D / d′ → 反推畫面上的波長 λ′
           const dz = s.dx * mm, lv = dz * dv / D; U.k.value = TAU / Math.max(0.28, lv); U.d.value = dv; U.D.value = D; U.env.value = Math.PI * s.a * 1e-3 / (s.lam * 1e-9 * s.L) * 1e-3 / mm; U.mode.value = single ? 2 : s.mode === "sum" || s.detect ? 1 : 0; U.col.value.copy(col); wave.scale.set(D, 28, 1); wave.position.set(XS + D / 2, Y, 0);
           U.amp.value = 0.95; beam.material.color.copy(col); beam.material.opacity = 0.12 + Math.min(0.6, s.rate / 400); lglow.material.color.copy(col); ph.material.color.copy(col);
@@ -370,7 +388,7 @@
       const seg = () => { const b = cyl(1.7, 1, new T.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, side: T.DoubleSide }), 36, null, true); b.rotation.z = Math.PI / 2; b.userData.shadow = false; b.userData.free = true; b.renderOrder = 2; world.add(b); b.set = (x0, x1, o) => { b.position.set((x0 + x1) / 2, Y, 0); b.scale.y = x1 - x0; b.material.opacity = o; b.visible = o > 0.005; }; return b; };
       const b0 = seg(), b1 = seg(), b2 = seg(), w0 = P.fieldWave(0xe0661a, 56, 0.07), w1 = P.fieldWave(0xe0661a, 70, 0.07), w2 = P.fieldWave(0xe0661a, 70, 0.07); world.add(w0, w1, w2);
       const e1 = P.arrow(0xe0661a, 0.17), e2 = P.arrow(0x1f9a5e, 0.2), drop = P.dash(9, 0.06, M.flat(0x1f9a5e, 0.9)); world.add(e1, e2, drop); [e1, e2].forEach(g => g.traverse(o => { o.renderOrder = 8; }));
-      const t1 = label("E₁", e1.tip, { cls: "is-vec" }), t2 = label("E₁cosθ", e2.tip, { cls: "is-vec is-green", side: 1 }); label("透過軸を θ 回した", A.inner, { cls: "is-warn is-text",axis:[0,(v,s,[x])=>[x,Y+(R+2.4)*Math.cos(v*DEG),(R+2.4)*Math.sin(v*DEG)],30] }).at.userData.tag = V(0, 0, 0); label("縦の振動だけが残る", V((X1 + X2) / 2, Y + 7.6, 0), { cls: "is-text" }); label("偏光していない光", V((-19.6 + X1) / 2, Y + 7.6, 0), { cls: "is-text" });
+      const t1 = label("E₁", e1.tip, { cls: "is-vec" }), t2 = label("E₁cosθ", e2.tip, { cls: "is-vec is-green", side: 1 }), tI0 = label("", V(-26, Y + 4.4, 0), { cls: "is-warn is-text", axis: [1, (v, s, [x, y, z], start) => [x, y + (v - start) * 0.1, z]] }); label("透過軸を θ 回した", A.inner, { cls: "is-warn is-text",axis:[0,(v,s,[x])=>[x,Y+(R+2.4)*Math.cos(v*DEG),(R+2.4)*Math.sin(v*DEG)],30] }).at.userData.tag = V(0, 0, 0); label("縦の振動だけが残る", V((X1 + X2) / 2, Y + 7.6, 0), { cls: "is-text" }); label("偏光していない光", V((-19.6 + X1) / 2, Y + 7.6, 0), { cls: "is-text" });
       part("光源", V(-26, Y + 4, 0)); part("偏光子", V(X1, Y - 7.6, 0), { dy: 16 }); part("検光子（回せる）", V(X2, Y - 7.6, 0), { dy: 16 }); part("光度計の受光部", V(XS, Y + 3.6, 0));
       const QS = [0, Math.PI / 3, -Math.PI / 6, -Math.PI / 3, Math.PI / 6, Math.PI / 2.4, -Math.PI / 2.4], a = V(0, 0, 0), b = V(0, 0, 0), kw = TAU / 5.2;
       return {
@@ -378,6 +396,7 @@
         view(id) { [det, wire, cnt].forEach(o => { o.visible = id !== "axis"; }); },
         update(s) {
           const th = s.a * DEG, i0 = s.b / 100, E1 = 4.3 * Math.sqrt(i0), E2 = E1 * PL.cosd(s.a), ph = kw * 9 * s.t;
+          tI0.set("I₀ = " + fmt(s.b, 0));
           A.inner.rotation.x = th; A.inner.userData.tag.set(0, Math.cos(th) * (R + 2.4), Math.sin(th) * (R + 2.4));
           b0.set(-19.6, X1, 0.16 + 0.3 * i0); b1.set(X1, X2, 0.05 + 0.26 * i0); b2.set(X2, XS - 2.2, 0.32 * s.v / 100);
           w0.set(-19, X1 - 1, Y, E1 * 1.1, x => { const n = Math.floor((x - 9 * s.t) / 4.2); return QS[((n * 5) % 7 + 7) % 7]; }, kw, ph, false); w1.set(X1 + 1, X2 - 1, Y, E1, () => 0, kw, ph); w2.set(X2 + 1, XS - 2.4, Y, Math.abs(E2), () => th, kw, ph);
