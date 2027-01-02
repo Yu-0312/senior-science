@@ -792,9 +792,127 @@ lab("physical-pendulum","可倒轉的擺尺",
   return [m===3&&Math.abs(a-b)>=30&&Math.abs(ts[0]-ts[1])<1e-5,"T₁, T₂ = "+ts.map((v,i)=>m&(1<<i)?n(v,3)+" s":"—").join(" / "),!live?"金色刀口是支點。各量五次擺動取平均，調過哪端就要重測該端。":m!==3?"金色刀口是剛量過的支點。配重若移動，兩端都得重測。":Math.abs(a-b)<30?"兩端都靠近配重時可能一樣快。試把一端移到配重內側、另一端移到外側。":"比較兩刀口距離的乘積和配重半徑的平方。哪一組能讓波峰一直對齊？"];
 });
 
-lab("torsion-pendulum","扭擺配平盤","把兩錘半徑都增到原來的兩倍以上，仍須配平。移動右側線夾，縮短有效扭絲，使週期與前次相差不超過 0.01 s。",
- "質心平衡看質量乘半徑，扭擺慣量看質量乘半徑平方。同一根扭絲的扭轉常數和有效長度成反比。兩錘一起外移時，要縮短多少才能保持原週期？",
- [15,15,0],[["r0",180,116],["r1",360,116],["jaw",454,166]],([a,b,k,len],u)=>{
+// The two removable masses sit on opposite halves of a horizontal rotor.
+// Their radial distances alone fix the inertia. Balancing the shaft also
+// requires the transverse components of the two mass moments to cancel.
+function torsionPoint(i,r,d){
+  const a=rad(30*d),rho=(i?1:-1)*3.25*r;
+  return [119+rho*Math.cos(a),111-rho*Math.sin(a)];
+}
+const torsionSeats=[0,1].map(i=>{
+  const slots=[];
+  for(let r=5;r<=30;r+=5)for(let d=-2;d<=2;d++){
+    if(r===5&&d)continue;
+    slots.push([r,d,...torsionPoint(i,r,d)]);
+  }
+  return slots;
+});
+function torsionTrial([a,b,,L,p,q],old){
+  const angle=d=>rad(30*d),moment=f=>(b*f(angle(q))-2*a*f(angle(p)))/3;
+  const x=moment(Math.cos),y=moment(Math.sin),balanced=2*a===b&&p===q;
+  const I=(2*a*a+b*b)/1e4,K=.54/L,T=tau*Math.sqrt(I/K);
+  const T1=tau*Math.sqrt((2*old[0]**2+old[1]**2)/150);
+  // Start both clocks at a positive-going zero crossing. Count later
+  // crossings in (0,4T1], snapping only a floating-point endpoint tie.
+  const raw=4*T1/T,j=Math.round(raw),cycles=Math.abs(raw-j)<1e-10?j:raw;
+  const passes=Math.floor(cycles),phase=tau*(cycles-passes),delay=4*(T-T1);
+  const spread=a>=2*old[0]&&b>=2*old[1];
+  return {x,y,balanced,I,K,T,T1,cycles,passes,phase,delay,spread,met:balanced&&spread&&Math.abs(delay)<=.04};
+}
+Object.assign(kit.studio,{torsionPoint,torsionSeats,torsionTrial});
+
+function torsionClock(s,u){
+  const [a,b,,len,p,q,mode]=s,old=u.prior[0];
+  const {x,y,balanced,I,K,T,T1,cycles,passes,phase,delay,spread,met}=torsionTrial(s,old);
+  if(mode===1){
+    // A first old command following the chapter break used the former
+    // reset pose. Once either rig moves, only that rig remains active.
+    u.legacy("r0","重配重",v=>[5*tick((240-v)/30,1,6),15,0]);
+    u.legacy("r1","輕配重",v=>[15,5*tick((v-240)/30,1,6),0]);
+    u.legacy("wire","更換扭絲",()=>[15,15,1],"tap");
+    u.legacy("jaw","改變扭絲有效長度",(_,v)=>[15,15,0,tick((207-v)/4.5,4,36)]);
+  }
+
+  C(119,111,103,bg,dim);
+  for(let j=1;j<=6;j++)C(119,111,16.25*j,"none",steel,1.5);
+  for(let d=-2;d<=2;d++)L(...torsionPoint(0,30,d),...torsionPoint(1,30,d),dim,d?1:1.7);
+  for(const side of torsionSeats)for(const [,,h,v] of side)C(h,v,3.3,bg,ink,1.4);
+  for(const [i,r] of [a,b].entries()){
+    const d=i?q:p,[h,v]=torsionPoint(i,r,d),tint=i?blue:gold;
+    L(119,111,h,v,tint,3);
+    C(h,v,i?9:11,steel,tint,2.5);
+    if(!i)C(h,v,7,"none",gold,1.5);
+    C(h,v,3,tint);
+    W(i?178:61,226,(2-i)+" kg · "+r+" cm",tint);
+    u.drag(i?"seatB":"seatA",i?"輕配重":"重配重",h,v,(X,Y)=>{
+      let chosen=null,near=17;
+      for(const slot of torsionSeats[i]){
+        const gap=Math.hypot(X-slot[2],Y-slot[3]);
+        if(gap<near){chosen=slot;near=gap;}
+      }
+      if(!chosen||chosen[0]===r&&chosen[1]===d)return s;
+      const next=s.slice();next[i]=chosen[0];next[i+4]=chosen[1];next[6]=2;
+      return next;
+    });
+  }
+  C(119,111,6,bg,ink,1.6);
+  const cx=119+3.25*x,cy=111-3.25*y;
+  if(!balanced)L(119,111,cx,cy,red,2.3,true);
+  C(cx,cy,4.4,red,bg,1.1);
+
+  // Same sweep length and time base for the two event traces. A row
+  // starts at zero but the release itself never adds a mark.
+  R(229,7,194,226,bg,steel,8);
+  W(326,23,"4T₁ = "+n(4*T1)+" s",ink,17);
+  for(const h of [255,409])L(h,40,h,119,dim,1.4,true);
+  for(const i of [0,1]){
+    const rate=i?cycles:4,v=i?110:66,tint=i?gold:mint;
+    W(242,v-9,i?"Ⅱ":"Ⅰ",tint);
+    L(255,v,414,v,dim,1.8);
+    C(255,v,3.1,bg,dim,1.6);
+    for(let j=1;j<=Math.floor(rate);j++){
+      const h=255+154*j/rate;
+      L(h,v,h,v-19,tint,2.7);
+      if(i)C(h,v-19,3.5,tint);
+      else R(h-3.8,v-22.8,7.6,7.6,tint,"none",.5);
+    }
+  }
+  W(326,135,"N₂ = "+n(cycles,3),gold,17);
+  C(273,187,33,bg,dim);
+  rim(273,187,33,0,tau,12,dim,3);
+  L(273,149,273,165,mint,8);
+  A(273,187,273+32*Math.sin(phase),187-32*Math.cos(phase),gold,3.4);
+  C(273,187,4,steel,ink,1.6);
+  W(364,174,"Δt₄ / s",ink);
+  W(364,201,(delay>1e-8?"+":"")+n(delay,3),met?mint:gold,18);
+
+  const jaw=207-4.5*len;
+  L(454,40,454,207,dim,2);L(454,jaw,454,207,gold,4);
+  R(440,205,28,10,steel,dim,2);
+  ticks(459,45,459,189,32,-8,4);
+  R(442,jaw-7,24,14,steel,gold);bolt(454,jaw);
+  W(452,22,len+" cm",gold);
+  u.drag("clip","改變扭絲有效長度",454,jaw,(h,v)=>{
+    const l=tick((207-v)/4.5,4,36);
+    return h>=428&&v>=30&&v<=204&&l!==len?[a,b,0,l,p,q,2]:s;
+  });
+
+  const hint=!balanced?"紅點是質心。把兩錘移到同一直徑上、軸的兩側，並比較質量乘半徑。":
+    !spread?"用前次的半徑作比較。即使兩列記號重合，兩錘都已經移得夠遠了嗎？":
+    met?"兩列的過零記號逐一對齊。配重移遠後，扭絲有效長度怎麼補償慣量的變化？":
+    !phase?"指針重合，第二列的記號卻不是四個。相位繞回起點幾次？再比較四個週期的總時間。":
+    delay>0?"第二列的過零記號較疏。從線夾量到轉盤，怎麼改變這段長度來縮短週期？":
+    "第二列的過零記號較密。固定配重，試著讓每次振盪花更久。";
+  return [met,"CM = ("+n(x)+", "+n(y)+") cm · I = "+n(I,4)+" kg·m² · L = "+len+" cm · κ = "+n(K,5)+
+    " N·m/rad · T₂ = "+n(T,3)+" s · "+passes+" 次同向過零 · Δt₄ = "+n(delay,3)+" s",hint];
+}
+
+lab("torsion-pendulum","扭擺配平盤","把兩錘往外換孔，讓半徑各至少加倍並保持配平。移線夾，讓新舊各四個週期的總時間相差不超過 0.04 s。兩列只記起動後同方向通過零度的時刻。",
+ "兩盤同時從零度朝同方向起擺。上排原盤振盪四次時，下排新盤振盪 N₂ 次。指針只顯示一個週期內的進度。配平要看兩錘相對於軸的方向和質量乘半徑的大小，慣量則是質量乘半徑平方的總和。夾點越靠近轉盤，扭絲越短，扭轉常數越大。",
+ [15,15,0],[["seatA",91,127],["seatB",175,79],["clip",454,166]],(s,u)=>{
+  if(u.final&&s[6])return torsionClock(s,u);
+  if(u.final)u.archive?.();
+  const [a,b,k,len]=s;
   const L0=len??(36/2**k),jaw=207-4.5*L0;
   const old=u.prior[0],initial=old?tau*Math.sqrt((2*old[0]**2+old[1]**2)/150):0;
   const I=(2*a*a+b*b)/1e4;
@@ -8794,7 +8912,8 @@ inquire("physical-pendulum",
 inquire("torsion-pendulum",
   ["先用 κ = 0.015 N·m/rad 的扭絲。移動配重，使質心在軸上且轉動慣量小於 0.020 kg·m²，留意週期。忽略盤重。",
    "兩邊要有相同的質量乘力臂。先找平衡，再等比例內縮。",
-   [["r0",210,116],["r1",300,116]],([a,b,k])=>!k&&b===2*a&&2*a*a+b*b<200]);
+   [["r0",210,116],["r1",300,116]],([a,b,k])=>!k&&b===2*a&&2*a*a+b*b<200,
+   ([a,b,k])=>[a,b,k,36,0,0,1]]);
 inquire("resonance-phase-lag",
   ["藍線是位移，金線是驅動力。把力調到超前位移 ¼ T。在位移最大的起點取樣，檢查此時的力。",
    "目標向量必須垂直於位移且位在上半平面。",

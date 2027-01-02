@@ -17,7 +17,9 @@ const fs = require("fs");
 const path = require("path");
 
 const fast = process.argv.indexOf("--fast") >= 0;
-const force = process.argv.indexOf("--force") >= 0;
+// CI 是乾淨環境：一律全測，也不寫紀錄簿（紀錄簿只代表本機已測過的內容）
+const inCI = !!process.env.CI;
+const force = inCI || process.argv.indexOf("--force") >= 0;
 const ledger = require("./ledger");
 const SLOW = new Set(["meaning-audit.js", "theme-audit.js"]);
 
@@ -28,7 +30,7 @@ const files = fs.readdirSync(dir)
   .sort();
 
 let pass = 0, fail = 0, skipped = 0, cached = 0;
-ledger.prune(files);
+if (!inCI) ledger.prune(files);
 const failed = [];
 
 files.forEach(f => {
@@ -48,7 +50,7 @@ files.forEach(f => {
                  (out.match(/✓[^\n]*/g) || []).slice(-1)[0] || "";
     console.log("✓ " + f.padEnd(24) + line + "  (" + ((Date.now() - t0) / 1000).toFixed(1) + "s)");
     pass += 1;
-    ledger.recordPass(path.join(dir, f), line, +((Date.now() - t0) / 1000).toFixed(1));
+    if (!inCI) ledger.recordPass(path.join(dir, f), line, +((Date.now() - t0) / 1000).toFixed(1));
   } catch (e) {
     const out = String(e.stdout || "") + String(e.stderr || "");
     console.log("✗ " + f.padEnd(24) + "失敗");

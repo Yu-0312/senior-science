@@ -792,9 +792,127 @@ lab("physical-pendulum","可逆振り子",
   return [m===3&&Math.abs(a-b)>=30&&Math.abs(ts[0]-ts[1])<1e-5,"T₁, T₂ = "+ts.map((v,i)=>m&(1<<i)?n(v,3)+" s":"—").join(" / "),!live?"金色の刃が支点。5 周期の平均を表示する。動かした側は再測定しよう。":m!==3?"金色が直前に測った支点。おもりを動かしたら両方とも測り直そう。":Math.abs(a-b)<30?"両側ともおもりの近くなら同じ周期になることもある。片方をおもりの内側、もう片方を外側に置いてみよう。":"支点の距離の積とおもりの半径の2乗を比べよう。どの組み合わせなら山がずっとそろう？"];
 });
 
-lab("torsion-pendulum","ねじり振り子の釣り合い","両おもりの半径を元の2倍以上にし、つり合わせる。右のクランプで有効な線の長さを短くし、前回との周期差を 0.01 s 以内にしよう。",
- "重心のつり合いは質量と半径の積、慣性モーメントは質量と半径の二乗の積で決まる。同じ線のねじり定数は有効長に反比例する。両方を外へ動かしたら、周期を保つにはどれだけ短くする？",
- [15,15,0],[["r0",180,116],["r1",360,116],["jaw",454,166]],([a,b,k,len],u)=>{
+// The two removable masses sit on opposite halves of a horizontal rotor.
+// Their radial distances alone fix the inertia. Balancing the shaft also
+// requires the transverse components of the two mass moments to cancel.
+function torsionPoint(i,r,d){
+  const a=rad(30*d),rho=(i?1:-1)*3.25*r;
+  return [119+rho*Math.cos(a),111-rho*Math.sin(a)];
+}
+const torsionSeats=[0,1].map(i=>{
+  const slots=[];
+  for(let r=5;r<=30;r+=5)for(let d=-2;d<=2;d++){
+    if(r===5&&d)continue;
+    slots.push([r,d,...torsionPoint(i,r,d)]);
+  }
+  return slots;
+});
+function torsionTrial([a,b,,L,p,q],old){
+  const angle=d=>rad(30*d),moment=f=>(b*f(angle(q))-2*a*f(angle(p)))/3;
+  const x=moment(Math.cos),y=moment(Math.sin),balanced=2*a===b&&p===q;
+  const I=(2*a*a+b*b)/1e4,K=.54/L,T=tau*Math.sqrt(I/K);
+  const T1=tau*Math.sqrt((2*old[0]**2+old[1]**2)/150);
+  // Start both clocks at a positive-going zero crossing. Count later
+  // crossings in (0,4T1], snapping only a floating-point endpoint tie.
+  const raw=4*T1/T,j=Math.round(raw),cycles=Math.abs(raw-j)<1e-10?j:raw;
+  const passes=Math.floor(cycles),phase=tau*(cycles-passes),delay=4*(T-T1);
+  const spread=a>=2*old[0]&&b>=2*old[1];
+  return {x,y,balanced,I,K,T,T1,cycles,passes,phase,delay,spread,met:balanced&&spread&&Math.abs(delay)<=.04};
+}
+Object.assign(kit.studio,{torsionPoint,torsionSeats,torsionTrial});
+
+function torsionClock(s,u){
+  const [a,b,,len,p,q,mode]=s,old=u.prior[0];
+  const {x,y,balanced,I,K,T,T1,cycles,passes,phase,delay,spread,met}=torsionTrial(s,old);
+  if(mode===1){
+    // A first old command following the chapter break used the former
+    // reset pose. Once either rig moves, only that rig remains active.
+    u.legacy("r0","重い重り",v=>[5*tick((240-v)/30,1,6),15,0]);
+    u.legacy("r1","軽い重り",v=>[15,5*tick((v-240)/30,1,6),0]);
+    u.legacy("wire","ねじり線を交換",()=>[15,15,1],"tap");
+    u.legacy("jaw","線の有効長を変える",(_,v)=>[15,15,0,tick((207-v)/4.5,4,36)]);
+  }
+
+  C(119,111,103,bg,dim);
+  for(let j=1;j<=6;j++)C(119,111,16.25*j,"none",steel,1.5);
+  for(let d=-2;d<=2;d++)L(...torsionPoint(0,30,d),...torsionPoint(1,30,d),dim,d?1:1.7);
+  for(const side of torsionSeats)for(const [,,h,v] of side)C(h,v,3.3,bg,ink,1.4);
+  for(const [i,r] of [a,b].entries()){
+    const d=i?q:p,[h,v]=torsionPoint(i,r,d),tint=i?blue:gold;
+    L(119,111,h,v,tint,3);
+    C(h,v,i?9:11,steel,tint,2.5);
+    if(!i)C(h,v,7,"none",gold,1.5);
+    C(h,v,3,tint);
+    W(i?178:61,226,(2-i)+" kg · "+r+" cm",tint);
+    u.drag(i?"seatB":"seatA",i?"軽い重り":"重い重り",h,v,(X,Y)=>{
+      let chosen=null,near=17;
+      for(const slot of torsionSeats[i]){
+        const gap=Math.hypot(X-slot[2],Y-slot[3]);
+        if(gap<near){chosen=slot;near=gap;}
+      }
+      if(!chosen||chosen[0]===r&&chosen[1]===d)return s;
+      const next=s.slice();next[i]=chosen[0];next[i+4]=chosen[1];next[6]=2;
+      return next;
+    });
+  }
+  C(119,111,6,bg,ink,1.6);
+  const cx=119+3.25*x,cy=111-3.25*y;
+  if(!balanced)L(119,111,cx,cy,red,2.3,true);
+  C(cx,cy,4.4,red,bg,1.1);
+
+  // Same sweep length and time base for the two event traces. A row
+  // starts at zero but the release itself never adds a mark.
+  R(229,7,194,226,bg,steel,8);
+  W(326,23,"4T₁ = "+n(4*T1)+" s",ink,17);
+  for(const h of [255,409])L(h,40,h,119,dim,1.4,true);
+  for(const i of [0,1]){
+    const rate=i?cycles:4,v=i?110:66,tint=i?gold:mint;
+    W(242,v-9,i?"Ⅱ":"Ⅰ",tint);
+    L(255,v,414,v,dim,1.8);
+    C(255,v,3.1,bg,dim,1.6);
+    for(let j=1;j<=Math.floor(rate);j++){
+      const h=255+154*j/rate;
+      L(h,v,h,v-19,tint,2.7);
+      if(i)C(h,v-19,3.5,tint);
+      else R(h-3.8,v-22.8,7.6,7.6,tint,"none",.5);
+    }
+  }
+  W(326,135,"N₂ = "+n(cycles,3),gold,17);
+  C(273,187,33,bg,dim);
+  rim(273,187,33,0,tau,12,dim,3);
+  L(273,149,273,165,mint,8);
+  A(273,187,273+32*Math.sin(phase),187-32*Math.cos(phase),gold,3.4);
+  C(273,187,4,steel,ink,1.6);
+  W(364,174,"Δt₄ / s",ink);
+  W(364,201,(delay>1e-8?"+":"")+n(delay,3),met?mint:gold,18);
+
+  const jaw=207-4.5*len;
+  L(454,40,454,207,dim,2);L(454,jaw,454,207,gold,4);
+  R(440,205,28,10,steel,dim,2);
+  ticks(459,45,459,189,32,-8,4);
+  R(442,jaw-7,24,14,steel,gold);bolt(454,jaw);
+  W(452,22,len+" cm",gold);
+  u.drag("clip","線の有効長を変える",454,jaw,(h,v)=>{
+    const l=tick((207-v)/4.5,4,36);
+    return h>=428&&v>=30&&v<=204&&l!==len?[a,b,0,l,p,q,2]:s;
+  });
+
+  const hint=!balanced?"赤い点が重心。2個の重りを同じ直径上で軸を挟んで置き、質量と半径の積を比べよう。":
+    !spread?"前の半径と比べよう。上下の印がそろっていても、両方の重りを十分に外へ移したかな？":
+    met?"上下の印が一つずつそろった。重りを遠ざけて慣性モーメントが変わった分を、ねじり線の有効長でどう補ったかな？":
+    !phase?"針は重なったのに下段の印は4個ではない。位相は何周した？ 4周期分の時間をもう一度比べよう。":
+    delay>0?"下段の印の間隔が広い。周期を短くするには、留め具から円盤までの長さをどう変えればいい？":
+    "下段の印の間隔が狭い。重りの位置は変えずに、1回の振動にかかる時間を長くしてみよう。";
+  return [met,"CM = ("+n(x)+", "+n(y)+") cm · I = "+n(I,4)+" kg·m² · L = "+len+" cm · κ = "+n(K,5)+
+    " N·m/rad · T₂ = "+n(T,3)+" s · "+passes+" 回同じ向きに零度を通過 · Δt₄ = "+n(delay,3)+" s",hint];
+}
+
+lab("torsion-pendulum","ねじり振り子の釣り合い","2個の重りを外側の穴に移し、それぞれ半径を2倍以上にして釣り合わせよう。留め具を動かし、変更前後の4周期分の時間差を 0.04 s 以内にする。上下の印は、開始後に最初と同じ向きに零度を通過した時刻を示す。",
+ "両方の円盤が 0° から同時に同じ向きに振動を始める。上段の元の円盤が4回振動する間に、下段の新しい円盤は N₂ 回振動する。針が示すのは1周期内の位相だけ。釣り合いには軸から見た重りの方向と質量と半径の積が関わり、慣性モーメントは質量に半径の2乗を掛けて足したもの。留め具を円盤に近づけると線の有効長が短くなり、ねじり定数が大きくなる。",
+ [15,15,0],[["seatA",91,127],["seatB",175,79],["clip",454,166]],(s,u)=>{
+  if(u.final&&s[6])return torsionClock(s,u);
+  if(u.final)u.archive?.();
+  const [a,b,k,len]=s;
   const L0=len??(36/2**k),jaw=207-4.5*L0;
   const old=u.prior[0],initial=old?tau*Math.sqrt((2*old[0]**2+old[1]**2)/150):0;
   const I=(2*a*a+b*b)/1e4;
@@ -8794,7 +8912,8 @@ inquire("physical-pendulum",
 inquire("torsion-pendulum",
   ["まず κ = 0.015 N·m/rad の線で、重心を軸上、慣性モーメントを 0.020 kg·m² 未満にし、周期に注目しよう。円盤の質量は無視する。",
    "左右の質量と腕の長さの積をそろえ、比を保って内側に寄せよう。",
-   [["r0",210,116],["r1",300,116]],([a,b,k])=>!k&&b===2*a&&2*a*a+b*b<200]);
+   [["r0",210,116],["r1",300,116]],([a,b,k])=>!k&&b===2*a&&2*a*a+b*b<200,
+   ([a,b,k])=>[a,b,k,36,0,0,1]]);
 inquire("resonance-phase-lag",
   ["青は変位、金色は駆動力。力の位相を変位より¼ T進め、変位が最大の時刻ゼロで力を測ろう。",
    "力のベクトルは変位と直交し、上向きになる。",

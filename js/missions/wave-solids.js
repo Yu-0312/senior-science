@@ -642,7 +642,92 @@
     mark("五週期計時鍵",[side?345:123,166,23],"time");
   });
 
-  solid("torsion-pendulum",(k,[a,b,n,len])=>{
+  function torsionRig(k,s){
+    const {box,rod,hoop}=k,{torsionPoint:point,torsionSeats:seats,torsionTrial}=kit.studio;
+    const [a,b,,L,p,q]=s,{cycles,phase,x,y}=torsionTrial(s,k.prior[0]);
+    k.view(4,42,[241,115,0],484);
+    k.baseplate(243,200,466,222);
+    // The vertical spindle keeps the rotor horizontal. The active wire
+    // ends at the ferrule. One centimetre spans 3.25 units along both the
+    // vertical wire and a radial line of holes.
+    const clamp=l=>120-3.25*l,top=clamp(L);
+    rod([119,199,0],[119,155,0],8,"steel");
+    rod([119,195,0],[119,201,0],28,"brass");
+    rod([119,156,0],[119,120,0],5,"chrome");
+    rod([119,120,0],[119,126,0],7,"brass");
+    rod([119,-1,0],[119,top,0],1.5,"steel");
+    rod([119,top,0],[119,120,0],2,"copper");
+    box([244,99,0],17,204,14,"steel");
+    box([244,55,8],16,114,3,"dark");
+    for(let l=4;l<=36;l++)box([244,clamp(l),10],l%4?7:14,l%4?1:1.7,1,"chalk");
+    box([179,top,0],131,7,10,"brass");
+    rod([119,top-5,0],[119,top+5,0],6,"chrome");
+    // Put the thumbscrew beyond the outermost mass, including at 4 cm.
+    box([249,top,0],25,10,18,"brass");
+    rod([258,top,7],[258,top,14],6,"chrome");
+    k.prism([[263,top-4],[263,top+4],[247,top]],15,2,"sun");
+    k.slide("改變扭絲有效長度",[258,top,16],"clip",[36,4].map(l=>[258,clamp(l),16,454,207-4.5*l]));
+
+    rod([119,155,0],[119,162,0],104,"slate");
+    hoop([119,157,0],105,3,"chrome",[0,1,0]);
+    for(let j=1;j<=6;j++)hoop([119,154.5,0],16.25*j,.72,"steel",[0,1,0]);
+    for(let d=-2;d<=2;d++){
+      const pos=i=>{const [x,v]=point(i,30,d);return [x,153.7,v-111];};
+      rod(pos(0),pos(1),1.2,"chrome");
+    }
+    for(const side of seats)for(const [,,h,v] of side)rod([h,154,v-111],[h,151,v-111],3.3,"dark");
+    for(const [i,r] of [a,b].entries()){
+      const [h,v]=point(i,r,i?q:p),z=v-111,cap=i?140:129;
+      rod([h,153,z],[h,cap,z],9.8,i?"blue":"brass");
+      if(!i)hoop([h,141,z],10,1.2,"dark",[0,1,0]);
+      hoop([h,cap+1,z],10,1.1,"chrome",[0,1,0]);
+      rod([h,cap,z],[h,cap-5,z],5,i?"ray":"sun");
+      const mount=(x,y)=>[x,cap-5,y-111];
+      k.pad(i?"輕配重":"重配重",mount(h,v),i?"seatB":"seatA",
+        plateMap(i?126:16,21,i?222:112,201,mount));
+    }
+
+    // A common paper speed lets the marks be compared even when both
+    // phase hands finish at 12 o'clock. The lower target shows the CM.
+    const angle=rad(28),c=cos(angle),t=sin(angle);
+    const face=(x,v,z=0)=>[x+12,106+v*c-z*t,-16+v*t+z*c];
+    const normal=[0,-t,c];
+    for(const h of [271,444])rod([h+12,199,-27],face(h,32,-12),6,"steel");
+    box(face(358,0,-7),206,194,14,"steel",0,0,-angle);
+    box(face(358,-39,1),195,94,3,"dark",0,0,-angle);
+    for(const h of [275,442])rod(face(h,-78,4),face(h,-2,4),1.1,"steel");
+    for(const i of [0,1]){
+      const rate=i?cycles:4,v=i?-10:-52,tint=i?"sun":"mint";
+      rod(face(269,v,5),face(448,v,5),1.35,"chrome");
+      for(let j=1;j<=Math.floor(rate);j++){
+        const h=275+167*j/rate;
+        rod(face(h,v,6),face(h,v-21,6),1.85,tint);
+        if(i)rod(face(h,v-21,6),face(h,v-21,9),3.7,tint);
+        else box(face(h,v-21,7),8,8,4,tint,0,0,-angle);
+      }
+    }
+    rod(face(308,51,0),face(308,51,3),37,"dark");
+    hoop(face(308,51,4),36,2,"chrome",normal);
+    for(let j=0;j<12;j++){
+      const a=tau*j/12,pos=r=>face(308+r*sin(a),51-r*cos(a),5);
+      rod(pos(34),pos(j?29:20),j?1.25:4,j?"steel":"mint");
+    }
+    k.arrow(face(308,51,8),face(308+31*sin(phase),51-31*cos(phase),8),2.6,"sun");
+    box(face(407,51,2),83,79,4,"dark",0,0,-angle);
+    for(const sign of sides){
+      rod(face(407,51,5),face(407+sign*34,51,5),1.2,"steel");
+      rod(face(407,51,5),face(407,51+sign*34,5),1.2,"steel");
+    }
+    hoop(face(407,51,6),8,1.5,"chalk",normal);
+    const center=face(407+1.25*x,51-1.25*y,8);
+    // The atlas still names the original balance indicator. A second
+    // callout here would sit over the timing pulses on a narrow screen.
+    k.ball(center,5.5,"laser");
+  }
+
+  solid("torsion-pendulum",(k,s)=>{
+    if(k.final&&s[6])return torsionRig(k,s);
+    const [a,b,n,len]=s;
     const {box,ball,rod,hoop,mark}=k;
     k.view(17,24,[236,137,0],410);
     k.baseplate(240,212,380,207);

@@ -80,10 +80,14 @@ lab("coupled-oscillators",({start,go,view,expect})=>{
   }
   assert(!view(go(start,["gear"],["tow",180,109],["release"])).met);
 });
-lab("torsion-pendulum",({final,go,expect})=>{
+lab("torsion-pendulum",({go,expect})=>{
+  const spec=S.labs.get("torsion-pendulum");
   let good=0;
   for(let i=1;i<=3;i++)for(let j=1;j<=6;j++){
-    const a=go(final,["r0",240-i*30,116],["r1",240+j*30,116]);
+    // Enter the former one-diameter apparatus through an archived action.
+    const old=S.history(spec,[...prior["torsion-pendulum"].slice(0,3),["r0",240-i*30,116]]);
+    assert.equal(old.length,5);
+    const a=go(old.at(-1).state,["r1",240+j*30,116]);
     for(let l=4;l<=36;l++){
       const ok=i>=2&&j===2*i&&i*i*l===36;
       expect(go(a,["jaw",454,round(207-4.5*l)]),ok);
