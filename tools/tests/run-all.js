@@ -5,6 +5,9 @@
  * 用法：node tools/tests/run-all.js        （在專案根目錄執行）
  *      node tools/tests/run-all.js --fast  （略過耗時的稽核）
  *
+ * 測試紀錄簿：測過的內容不重測（詳見 ledger.js）。
+ *      --force  忽略紀錄簿、全部重跑
+ *
  * 慢的兩支（meaning-audit、theme-audit）要對 226 個實驗各建置數百次，
  * 合計數分鐘。日常開發用 --fast，發佈前一定要跑完整版。
  */
@@ -14,19 +17,24 @@ const fs = require("fs");
 const path = require("path");
 
 const fast = process.argv.indexOf("--fast") >= 0;
+const force = process.argv.indexOf("--force") >= 0;
+const ledger = require("./ledger");
 const SLOW = new Set(["meaning-audit.js", "theme-audit.js"]);
 
 const dir = path.join(__dirname);
 const files = fs.readdirSync(dir)
   .filter(f => f.endsWith(".js"))
-  .filter(f => !["harness.js", "_lib.js", "run-all.js"].includes(f))
+  .filter(f => !["harness.js", "_lib.js", "run-all.js", "ledger.js"].includes(f))
   .sort();
 
-let pass = 0, fail = 0, skipped = 0;
+let pass = 0, fail = 0, skipped = 0, cached = 0;
+ledger.prune(files);
 const failed = [];
 
 files.forEach(f => {
   if (fast && SLOW.has(f)) { skipped += 1; console.log("－ " + f.padEnd(24) + "（--fast 略過）"); return; }
+  const hit = force ? null : ledger.lookup(path.join(dir, f));
+  if (hit) { cached += 1; console.log("≡ " + f.padEnd(24) + "已測過且內容未變（" + hit.date + " @" + hit.commit + "）" + (hit.summary ? " " + hit.summary : "")); return; }
   const t0 = Date.now();
   try {
     /*
@@ -40,6 +48,7 @@ files.forEach(f => {
                  (out.match(/✓[^\n]*/g) || []).slice(-1)[0] || "";
     console.log("✓ " + f.padEnd(24) + line + "  (" + ((Date.now() - t0) / 1000).toFixed(1) + "s)");
     pass += 1;
+    ledger.recordPass(path.join(dir, f), line, +((Date.now() - t0) / 1000).toFixed(1));
   } catch (e) {
     const out = String(e.stdout || "") + String(e.stderr || "");
     console.log("✗ " + f.padEnd(24) + "失敗");
@@ -52,6 +61,6 @@ files.forEach(f => {
   }
 });
 
-console.log("\n通過 " + pass + " 支，失敗 " + fail + " 支" + (skipped ? "，略過 " + skipped + " 支" : ""));
+console.log("\n通過 " + pass + " 支，失敗 " + fail + " 支" + (cached ? "，沿用紀錄 " + cached + " 支" : "") + (skipped ? "，略過 " + skipped + " 支" : ""));
 if (failed.length) console.log("失敗：" + failed.join("、"));
 process.exit(fail ? 1 : 0);
