@@ -99,7 +99,10 @@
 .volume-top{justify-content:space-between;gap:6px;padding:13px 16px}
 .volume-top h2{font-size:1rem}
 .camera-tools button{min-height:40px;font-size:.91rem}
-:root .volume .viewport{position:relative;aspect-ratio:1.52;background:var(--vol-bg);--dim:var(--vol-dim);--ink:var(--vol-ink);color:var(--ink);overflow:hidden;isolation:isolate}
+/* Keep the box at low weight: lessons, challenges and phones each set their
+   own size. Only the colours need to win over the host page. */
+.volume .viewport{position:relative;aspect-ratio:1.52;overflow:hidden;isolation:isolate}
+:root .volume .viewport{background:var(--vol-bg);--dim:var(--vol-dim);--ink:var(--vol-ink);color:var(--ink)}
 .viewport canvas,.marks{position:absolute;inset:0;width:100%;height:100%}
 .viewport canvas{display:block;outline-offset:-3px;touch-action:none;cursor:grab}
 .viewport canvas:active{cursor:grabbing}

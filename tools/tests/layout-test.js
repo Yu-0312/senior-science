@@ -84,6 +84,22 @@ const tools = fs.readFileSync("js/sim-tools.js", "utf8");
 R.ok(/host\.style\.left\s*=\s*\(cv\.canvas\.offsetLeft/.test(tools),
   "改由畫布實際 offset 定位");
 
+R.section("3D 畫面填滿各頁自己的外框");
+/* 自學頁、關卡和手機版各自決定 3D 畫面多大。共用的 volume.css 若把排版規則寫得更重，
+   會蓋掉它們：手機上畫面填不滿，露出一塊深藍色外框；電腦上器材底部被裁掉。 */
+const shared = fs.readFileSync("css/volume.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const heavy = [];
+for (const [, sels, body] of shared.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (!/(?:^|;)\s*(?:position|inset|width|height|aspect-ratio)\s*:/.test(body)) continue;
+  for (const sel of sels.split(",").map(s => s.trim())) {
+    const weight = (sel.match(/\.[\w-]+|\[[^\]]+\]|(?<!:):[\w-]+/g) || []).length;
+    if (/\.viewport$/.test(sel) && weight > 2) heavy.push(sel);
+  }
+}
+R.ok(heavy.length === 0, "共用樣式不搶各頁的 3D 畫面大小", heavy.join(" / "));
+R.ok(decl(".board-volume .viewport", "position") === "absolute" && decl(".board-volume .viewport", "inset") === "0",
+  "自學頁的 3D 畫面填滿外框");
+
 R.section("新加的教學元件都有樣式");
 [".sim-verdict", ".sim-derived", ".sim-presets", ".sim-chart-tabs",
  ".sim-magnifier", ".sim-causality", ".sim-procedure-card", ".sim-rule"]

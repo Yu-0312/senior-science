@@ -230,7 +230,7 @@
   scene("kepler-orbits", {
     question: "太陽に近い扇形と遠い扇形では、どちらが大きいですか？",
     answer: "同じ大きさです。惑星と太陽を結ぶ線が同じ時間に通る面積は、いつも等しくなります。",
-    radius: 29, sheet: false,
+    radius: 29, sunk: true,
     views: [
       { id: "main", label: "全体", az: 16, el: 36, r: s => 40 + 15 * Math.max(s.ra || 2.1, s.aB || 0.8), at: s => [KEP.x - 0.42 * ((s.ra || 2.1) - (s.rp || 0.7)) * KEP.s, 1, 1] },
       { id: "top", label: "上から見た図", say: "上から見ると教科書の図になります。太陽はだ円の中央ではなく、焦点の 1 つにあります。", az: 0, el: 88, r: s => 52 + 15 * Math.max(s.ra || 2.1, s.aB || 0.8), at: s => [KEP.x - 0.42 * ((s.ra || 2.1) - (s.rp || 0.7)) * KEP.s, 1, 0] },

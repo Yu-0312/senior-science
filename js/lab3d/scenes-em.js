@@ -340,7 +340,7 @@
         axis: [0, (v, s, [x, y, z], start) => [x + (v - start) * 0.055, y, z]] });
       label("磁場 B", V(-4.4, Y - 3.1, 0), { cls: "is-blue is-text", dy: 18,
         axis:[1,(v,s,[x,y,z],start)=>[x+7*(v-start),y,z]] });
-      part("線圈（電樞）", V(0, Y + GEN.a + 0.8, 0)); part("滑環", V(0, Y + 1.9, 14.2)); part("電刷", V(2.8, Y - 4, 11.4), { side: 1 }); part("搖把", V(0, Y + 5, -14)); part("伏特計（零在中間）", V(-15, 10, 15)); part("燈泡", V(18.5, 8, 14)); part("磁極 N", V(-9.6, Y + 4.6, 3)); part("磁極 S", V(9.6, Y + 4.6, 3));
+      part("線圈（電樞）", V(0, Y + GEN.a + 0.8, 0)); part("滑環", V(0, Y + 1.9, 14.2)); part("電刷", V(2.8, Y - 4, 11.4), { side: 1 }); part("搖把", V(0, Y + 5, -14)); label("轉軸", V(0, Y, 20.2), { cls: "is-text", side: -1, axis: [2, (v, s, [x, y, z], start) => [x + 1.2 * (v - start), y, z]] }); part("伏特計（零在中間）", V(-15, 10, 15)); part("燈泡", V(18.5, 8, 14), { axis: [3, (v, s, [x, y, z], start) => [x, y + 0.08 * (v - start), z]] }); part("磁極 N", V(-9.6, Y + 4.6, 3)); part("磁極 S", V(9.6, Y + 4.6, 3));
       const a = V(0, 0, 0), b = V(0, 0, 0); let ph = 0;
       return {
         update(s, dt) {
@@ -487,7 +487,7 @@
   scene("electric-potential", {
     question: "換成負的試驗電荷，它會往山上滾還是往谷底滾？",
     answer: "還是往谷底滾，但山和谷對調了。負電荷的低處在電位高的地方，所以它會往紅色區跑。",
-    radius: 32, sheet: false,
+    radius: 32, sunk: true,
     views: [
       { id: "main", label: "全景", az: 22, el: 33, r: 88, at: [0, 9, 1] },
       { id: "top", label: "俯視（等位線圖）", say: "俯視就是課本的等位線圖：線越密的地方坡越陡，電場也越強。", az: 0, el: 88, r: 82, at: [0, 10, 0] },

@@ -79,66 +79,6 @@
     return tex;
   }
 
-  /* ---------------------------------------------------------------
-     桌上那張學習單
-     器材是從學習單「長出來」的：標題、要回答的問題、重點與作圖方格都是這個實驗自己的內容，
-     和網站提供列印的學習單同一套資料。畫在 canvas 上當貼圖，不另外下載圖片。
-     --------------------------------------------------------------- */
-  function sheetTexture(info, light) {
-    const W = 1400, H = 990, c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    const x = c.getContext("2d");
-    const ink = "#2b3138", soft = "#65707b", line = "#aeb5b0", accent = info.color || "#1f7a5a";
-    x.fillStyle = "#faf7ef"; x.fillRect(0, 0, W, H);
-    // 對頁：左邊文字、右邊作圖方格
-    x.fillStyle = "rgba(60,48,30,0.05)"; x.fillRect(W / 2 - 26, 0, 52, H);
-    x.fillStyle = "rgba(60,48,30,0.10)"; x.fillRect(W / 2 - 1.5, 0, 3, H);
-    const serif = "'Noto Serif TC','Songti TC','PMingLiU',serif", sans = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',system-ui,sans-serif";
-    const text = (s, px, py, size, o) => {
-      o = o || {}; x.fillStyle = o.color || ink; x.font = (o.weight || 400) + " " + size + "px " + (o.serif ? serif : sans);
-      x.textAlign = o.align || "left"; x.fillText(s, px, py);
-    };
-    const wrap = (s, px, py, max, size, lh, o) => {
-      x.font = ((o && o.weight) || 400) + " " + size + "px " + (o && o.serif ? serif : sans);
-      let row = "", y = py;
-      for (const ch of Array.from(String(s || ""))) {
-        if (x.measureText(row + ch).width > max) { text(row, px, y, size, o); row = ch; y += lh; } else row += ch;
-      }
-      if (row) { text(row, px, y, size, o); y += lh; }
-      return y;
-    };
-    x.fillStyle = accent; x.fillRect(64, 62, 8, 34);
-    text(info.kicker || "物理實驗室 · 學習單", 84, 88, 24, { color: soft, weight: 600 });
-    let y = wrap(info.title || "", 64, 160, W / 2 - 128, 46, 58, { weight: 900, serif: true });
-    if (info.question) {
-      y += 6;
-      x.fillStyle = "rgba(31,122,90,0.09)"; x.fillRect(64, y - 30, W / 2 - 128, 96);
-      x.fillStyle = accent; x.fillRect(64, y - 30, 5, 96);
-      wrap(info.question, 88, y + 6, W / 2 - 176, 26, 38, { weight: 600 });
-      y += 104;
-    }
-    (info.points || []).slice(0, 4).forEach((p, i) => {
-      x.beginPath(); x.arc(78, y - 8, 13, 0, Math.PI * 2); x.strokeStyle = accent; x.lineWidth = 2; x.stroke();
-      text(String(i + 1), 78, y - 1, 18, { align: "center", color: accent, weight: 700 });
-      y = wrap(p, 104, y, W / 2 - 172, 23, 34, { color: "#48515a" }) + 12;
-    });
-    // 記錄表
-    const ty = Math.min(H - 230, Math.max(y + 20, 640)), tw = W / 2 - 128;
-    x.strokeStyle = line; x.lineWidth = 2;
-    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(64, ty + i * 42); x.lineTo(64 + tw, ty + i * 42); x.stroke(); }
-    for (let i = 0; i <= 5; i++) { x.beginPath(); x.moveTo(64 + tw * i / 5, ty); x.lineTo(64 + tw * i / 5, ty + 168); x.stroke(); }
-    ["次數", "1", "2", "3", "4"].forEach((s, i) => text(s, 64 + tw * (i + 0.5) / 5, ty + 29, 20, { align: "center", color: soft, weight: 600 }));
-    // 右頁作圖方格
-    const gx = W / 2 + 76, gy = 120, gs = 36, nx = 15, ny = 20;
-    text("作圖區", gx, 92, 24, { color: soft, weight: 600 });
-    for (let i = 0; i <= nx; i++) { x.strokeStyle = i % 5 ? "#d2d7cf" : "#aab3aa"; x.lineWidth = i % 5 ? 1.5 : 2.2; x.beginPath(); x.moveTo(gx + i * gs, gy); x.lineTo(gx + i * gs, gy + ny * gs); x.stroke(); }
-    for (let i = 0; i <= ny; i++) { x.strokeStyle = i % 5 ? "#d2d7cf" : "#aab3aa"; x.lineWidth = i % 5 ? 1.5 : 2.2; x.beginPath(); x.moveTo(gx, gy + i * gs); x.lineTo(gx + nx * gs, gy + i * gs); x.stroke(); }
-    if (info.no) text(info.no, W - 70, H - 46, 22, { align: "right", color: soft });
-    const tex = new T.CanvasTexture(c);
-    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    return tex;
-  }
-
   /* ===============================================================
      一座實驗台
      host   要蓋上去的容器（.sim-canvas-wrap）
@@ -264,13 +204,16 @@
         // Print the setting on the apparatus itself, so the side panel is
         // not needed to read it. Labels that already carry a number stay.
         const text=t.node.textContent,value=active?c.show(c.s.get()):"";
-        let print="";
+        let print="",brief="";
         if(value&&!/\d/.test(text)){
-          const symbol=(c.label.match(/\s([A-Za-zΑ-Ωα-ω][₀-₉]?)$/)||[])[1],last=text.trim().split(/\s+/).pop();
-          print=!symbol?value:last[0]===symbol[0]?"= "+value:symbol+" = "+value;
+          const symbol=(c.label.match(/\s\|?([A-Za-zΑ-Ωα-ω][₀-₉]?)\|?$/)||[])[1],last=text.trim().split(/\s+/).pop();
+          // On a phone "T = 300 K" is enough, the leader shows which part.
+          if(symbol)brief=symbol+" = "+value;
+          print=!symbol?value:last[0]===symbol[0]?"= "+value:brief;
         }
         if((t.node.dataset.value||"")!==print){
           if(print)t.node.dataset.value=print;else delete t.node.dataset.value;
+          if(brief)t.node.dataset.brief=brief;else delete t.node.dataset.brief;
           t.w=0;
         }
         axes.describe(t.node,{key,label:c?.label||t.node.textContent});
@@ -319,25 +262,12 @@
     const sky = new T.HemisphereLight(0xffffff, 0xb9a98f, 0.5); scene.add(sky);
 
     // 地面只收影子，底色由 CSS 的漸層給，換主題不必重畫場景。
-    // 預設不畫書本（def.sheet === true 才畫），沒有書本也沒有低於 y = 0 底座（def.sheet === false）的場景，
     // 接影面貼近桌面 y = -0.08（略低於腳墊 -0.075 與考卷 -0.06），避免器材浮在影子上方。
+    // 有底座低於 y = 0 的場景（def.sunk）把接影面放低。
     const floor = new T.Mesh(new T.PlaneGeometry(R * 14, R * 14), new T.ShadowMaterial({ opacity: 0.22 }));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = def.floorY != null ? def.floorY : (def.sheet == null ? -0.08 : -0.62);
+    floor.position.y = def.floorY != null ? def.floorY : (def.sunk ? -0.62 : -0.08);
     floor.receiveShadow = true; deck.add(floor);
-    let sheet = null, sheetMat = null;
-    if (def.sheet === true) {
-      const sw = def.sheetW || R * 2.05, shh = sw * 990 / 1400;
-      sheetMat = new T.MeshStandardMaterial({ map: sheetTexture(info), roughness: 0.92, metalness: 0 });
-      const cover = new T.MeshStandardMaterial({ color: new T.Color(info.color || "#2f6f5b").multiplyScalar(0.8), roughness: 0.7 });
-      const pages = new T.Mesh(new T.BoxGeometry(sw, 0.5, shh), [cover, cover, sheetMat, cover, cover, cover]);
-      pages.position.y = -0.25; pages.receiveShadow = true; pages.castShadow = true;
-      const back = new T.Mesh(new T.BoxGeometry(sw * 1.018, 0.12, shh * 1.026), cover);
-      back.position.y = -0.55; back.castShadow = true; back.receiveShadow = true;
-      sheet = new T.Group(); sheet.add(pages, back);
-      sheet.position.set(def.sheetX || 0, 0, def.sheetZ || 0); sheet.rotation.y = (def.sheetYaw == null ? -4 : def.sheetYaw) * RAD;
-      deck.add(sheet);
-    }
 
     /* ---------------- 主題 ---------------- */
     function applyTheme() {
@@ -349,8 +279,6 @@
       rim.intensity = L ? 0.7 : 1.7; rim.color.set(L ? 0xdbe7ff : 0x8fb4ff);
       sky.intensity = 0.2;      // table bounce now comes from the environment
       floor.material.opacity = L ? 0.24 : 0.5;
-      // Keep lit paper below clipping so ink, grid and shadows survive; slightly cool against the cream backdrop.
-      if (sheetMat) { if (L) sheetMat.color.setRGB(0.77, 0.79, 0.83); else sheetMat.color.setScalar(0.5); }
       if (api && api.theme) api.theme(L);
       invalidate();
     }
@@ -381,7 +309,8 @@
       return rec;
     }
     // 器材名稱：平常收起來，按「標示器材」才出現
-    const part = (name, at, o) => label(name, at, Object.assign({ part: true, cls: "is-part" }, o));
+    // 能調的零件一直顯示，不然得先按「標示」才知道可以拖。
+    const part = (name, at, o) => label(name, at, Object.assign(o && o.axis ? { cls: "is-text" } : { part: true, cls: "is-part" }, o));
     let showParts = false;
     function placeTags(W, H) {
       const live = [], pins = [];
@@ -620,7 +549,6 @@
     function setPaper(cv, at) {
       key.shadow.needsUpdate = true;
       if (paper) { deck.remove(paper); paper.children[0].material.map.dispose(); paper.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); paper = null; world.visible = true; labels.style.opacity = ""; }
-      if (sheet) sheet.visible = !cv;
       if (cv) {
         const h = R * 1.7, w = h * cv.width / cv.height, tex = new T.CanvasTexture(cv);
         tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;

@@ -1695,6 +1695,8 @@ body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
 }
 @media(max-width:620px){
   .lab3d button.lab3d-tag[data-axis]{padding:4px 7px;font-size:.82rem}
+  .lab3d button.lab3d-tag[data-brief]{font-size:0}
+  .lab3d button.lab3d-tag[data-brief]::after{content:attr(data-brief);font-size:.82rem;margin-inline-start:0}
 }
 
 /* Both renderers use the same compact view controls, including at 320px. */
