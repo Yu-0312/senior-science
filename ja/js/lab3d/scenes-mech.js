@@ -54,7 +54,8 @@
       world.add(P.cable(V(14.5, 3.6, 4.2), V(0.6, 3.4, -5.2), 0x2b2f36, { r: 0.17, da: V(0, 0, -1), db: V(0, 0, -1), out: 3 }));
       const mg = P.arrow(0xe0483a, 0.17); world.add(mg);
       const tL = label("L", V(0, 0, 0), { cls: "is-text", side: 1,
-        axis:[0,(v,s)=>[.62*Math.sin(s.th)*PEN.k*v,PY-.3*.38-.62*Math.cos(s.th)*PEN.k*v,0]] }), tG = label("mg", mg.tip, { cls: "is-vec is-red", dy: 14 }), tA = label("θ₀", V(0, 0, 0), { cls: "is-text", dy: -22,
+        axis:[0,(v,s)=>[.62*Math.sin(s.th)*PEN.k*v,PY-.3*.38-.62*Math.cos(s.th)*PEN.k*v,0]] }), tG = label("mg", mg.tip, { cls: "is-text is-red", dy: 18,
+        axis:[1,(v,s,[x,y,z],start)=>[x,y-(v-start)*.36,z]] }), tA = label("θ₀", V(0, 0, 0), { cls: "is-text", dy: -22,
         axis:[2,(v,s)=>[PEN.k*s.L*Math.sin(v*DEG),PY-PEN.k*s.L*Math.cos(v*DEG),0]] });
       part("分度器", V(6.2, PY - 10, -1.3)); part("おもり", bob, { dy: -30 }); part("フォトゲート", gate.children[1], { side:-1 }); part("クランプとつるした点", V(0, PY + 1.4, 0)); part("スタンド", V(-17, 26, 0)); part("フォトゲートタイマー", V(14.5, 3.2, 10.8));
       const a = V(0, PY - 0.3, 0), b = V(0, 0, 0), c = V(0, 0, 0), mid = V(0, 0, 0), q = V(0, 0, 0); let key = "";
@@ -79,7 +80,7 @@
           diode.visible=!!s.gatePulse;
           led.material.opacity=diode.visible?1:0;
           beam.material.opacity=diode.visible ? .98 : .38;
-          cnt.set(fmt(s.T, 2) + " s"); tG.show(mg.visible);
+          cnt.set(fmt(s.T, 2) + " s"); tG.set("mg · g = " + fmt(s.g, 1) + " m/s²").show(mg.visible);
         },
         hero: s => ({ label: "周期 T", value: s.T, unit: "s" }),
         caption: s => s.g < 2.6 ? "月の上のようです。重力が小さいと、おもりはゆっくりゆれて周期が長くなります。おもりをどんな重さに変えても同じです。"
@@ -119,7 +120,13 @@
       const ar = P.arrow(0x2f78d6, 0.2), ag = P.arrow(0xe0483a, 0.2), af = P.arrow(0x1f9a5e, 0.24), rad = P.dash(14, 0.05, M.flat(0x1f9a5e, 0.8)); world.add(ar, ag, af, rad);
       const ps = P.power({ w: 13, h: 6.4, d: 8.6, chan: [{ name: "回転の速さ", color: "#ffd27a", init: "43 rpm" }] }); ps.position.set(20, 0, 11); ps.rotation.y = -0.18; world.add(ps);
       const wire = P.cable(V(20.6, 7, 7.6), V(27, 43, -4.7), 0x2b2f36, { r: 0.2, out: 1.6, da: V(0, 0, -1), db: V(0, 0, -1), y: 0.3, bow: 0.4 }); world.add(wire);
-      const tT = label("T", ar.tip, { cls: "is-vec is-blue", side: 1 }), tG = label("mg", ag.tip, { cls: "is-vec is-red", dy: 14 }), tF = label("合力", af.tip, { cls: "is-green", dy: -18 }), tH = label("θ", V(0, PY - 5, 0), { cls: "is-warn", side: -1, dx: -6 }), t2 = label("L₂ = 1.3 L", B.bob, { cls: "is-text", dy: -34 });
+      const tT = label("T", ar.tip, { cls: "is-vec is-blue", side: 1 }), tG = label("mg", ag.tip, { cls: "is-text is-red", dy: 18,
+        axis:[2,(v,s,[x,y,z],start)=>{
+          const e=k.stage.camera.matrixWorld.elements;
+          if(Math.abs(e[9])>.85){const d=8*(v-start);return [x+e[0]*d,y+e[1]*d,z+e[2]*d];}
+          const base=Math.min(9.5,s.l*Math.cos(s.th)*K*.92)*.65;
+          return [x,y-base*(Math.sqrt(v)-Math.sqrt(start)),z];
+        }] }), tF = label("合力", af.tip, { cls: "is-green", dy: -18 }), tH = label("θ", V(0, PY - 5, 0), { cls: "is-warn", side: -1, dx: -6 }), t2 = label("L₂ = 1.3 L", B.bob, { cls: "is-text", dy: -34 });
       part("モーターと軸", V(0, PY + 5.4, 0)); label("おもり", A.bob, { cls:"is-text",dy:34,axis:[1,(v,s)=>[v*K*Math.sin(s.th)*Math.cos(s.phi),PY-v*K*Math.cos(s.th),v*K*Math.sin(s.th)*Math.sin(s.phi)]] }); part("門形の支え", V(-27, 30, -4)); part("回転の速さの調節器", V(20, 8, 11),{axis:[0,(v,s,[x,y,z],start)=>[x+1.4*(v-start),y,z]]});
       const o = V(0, PY - 0.8, 0), p = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0);
       function put(S, l, th, ph, br) {
@@ -137,13 +144,13 @@
           B.show(!!s.two); t2.show(!!s.two); if (s.two) { B.key = ""; put(B, s.two.l, s.two.th, s.phi + Math.PI, 1.5); }
           const br = 0.95 + 1.25 * Math.sqrt(s.m), q = put(A, s.l, s.th, s.phi, br), y = PY - q.h;
           axis.set(o, c.set(0, Math.min(y, PY - 8) - 3, 0));
-          // 力箭頭以 mg 為單位；一起縮放，三角形永遠閉合
-          const u = Math.min(7.5, q.h * 0.92), L = Math.hypot(q.r, q.h);
+          // 力箭頭隨質量縮放，三支箭頭同比例，三角形永遠閉合
+          const u = Math.min(9.5, q.h * 0.92) * (0.35 + 0.65 * Math.sqrt(s.m));
           ag.set(a.copy(p), b.set(p.x, y - u, p.z));
           ar.set(a.copy(p), b.copy(p).addScaledVector(c.copy(o).sub(p).normalize(), u / Math.cos(s.th)));
           const f = u * Math.tan(s.th); af.visible = false;
           if (f > 0.5 && q.r > 0.5) { af.set(a.copy(p), b.set(p.x * (1 - f / q.r), y, p.z * (1 - f / q.r))); rad.set(a.set(0, y, 0), p); }
-          rad.visible = q.r > 0.5; tF.show(af.visible); tH.set("θ = " + fmt(s.th / DEG, 1) + "°").show(s.th > 0.03);
+          rad.visible = q.r > 0.5; tF.show(af.visible); tG.set("mg · m = " + fmt(s.m, 2) + " kg"); tH.set("θ = " + fmt(s.th / DEG, 1) + "°").show(s.th > 0.03);
           ps.disp[0].set(fmt(s.w * 60 / TAU, 0) + " rpm"); ps.knob[0].set((s.w - 1) / 8);
         },
         hero: s => ({ label: "開く角 θ", value: s.th / DEG, unit: "°", digits: 1 }),
@@ -255,10 +262,11 @@
       const pin = () => cyl(0.09, 1, M.brass(), 10);
       const A = grp(P.mesh(new T.SphereGeometry(1.15, 36, 24), new T.MeshStandardMaterial({ map: planetTexture("#c8693f", "#6d2f18", "#f1e2d6"), roughness: 0.8 }))), B = grp(P.mesh(new T.SphereGeometry(1.05, 36, 24), new T.MeshStandardMaterial({ map: planetTexture("#3d7fd0", "#3f8a55", "#f4f8ff"), roughness: 0.65 }))), pa = pin(), pb = pin(); world.add(A, B, pa, pb);
       const va = P.arrow(0x54e0c4, 0.2), rl = P.link(0.07, M.flat(0xffd9a0, 0.9)); world.add(va, rl);
-      const tA = label("A", A, { cls: "is-text", dy: -26 }), tB = label("B", B, { cls: "is-text", dy: -24 }), tP = label("近日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22,axis:[0,(v,s)=>[X0+(1-v)*s.a*S,Y+TH,0]] }), tQ = label("遠日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22,axis:[1,(v,s)=>[X0-(1+s.e)*v*S,Y+TH,0]] });
+      const PH = Y + 3.2;
+      const tA = label("A", A, { cls: "is-text", dy: -26 }), tB = label("B", B, { cls: "is-text", dy: -24,
+        axis:[2,(v,s)=>[X0+v*S*Math.cos(s.thB),PH,-v*S*Math.sin(s.thB)]] }), tP = label("近日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22,axis:[0,(v,s)=>[X0+(1-v)*s.a*S,Y+TH,0]] }), tQ = label("遠日点", V(0, 0, 0), { cls: "is-warn is-text", dy: 22,axis:[1,(v,s)=>[X0-(1+s.e)*v*S,Y+TH,0]] });
       part("太陽（焦点の上）", V(X0, Y + 5, 0)); part("同じ時間の扇形（厚さは同じ）", V(X0 - 9, Y + 1.6, 7)); part("惑星 B の円軌道", V(X0, Y, 8));
       const a = V(0, 0, 0), b = V(0, 0, 0); let key = "", kb = "";
-      const PH = Y + 3.2;
       return {
         update(s) {
           const bb = s.a * Math.sqrt(1 - s.e * s.e), pt = E => [X0 + s.a * (Math.cos(E) - s.e) * S, -bb * Math.sin(E) * S], nk = s.e + "|" + s.a;
@@ -275,7 +283,7 @@
           A.position.set(p[0], PH, p[1]); A.children[0].rotation.y += 0.02; pa.position.set(p[0], (PH + Y) / 2, p[1]); pa.scale.y = PH - Y;
           va.set(a.set(p[0], PH, p[1]), b.set(p[0] + dx / dl * vl, PH, p[1] + dz / dl * vl)); rl.set(a.set(X0, PH, 0), b.set(p[0], PH, p[1]));
           const bx = X0 + s.aB * S * Math.cos(s.thB), bz = -s.aB * S * Math.sin(s.thB); B.position.set(bx, PH, bz); pb.position.set(bx, (PH + Y) / 2, bz); pb.scale.y = PH - Y;
-          tA.set("A　" + fmt(s.v, 1) + " km/s");
+          tA.set("A　" + fmt(s.v, 1) + " km/s"); tB.set("B　" + fmt(s.aB, 2) + " AU");
         },
         hero: s => ({ label: "惑星 A の速さ v", value: s.v, unit: "km/s", digits: 1 }),
         caption: s => s.e < 0.03 ? "軌道はほぼ円で、12 個の扇形はどれも同じ形です。惑星もずっと同じ速さで回ります。"
@@ -320,7 +328,8 @@
       const m4 = new T.Matrix4(), q0 = new T.Quaternion(), p = V(0, 0, 0), sc = V(1, 1, 1), c = new T.Color(), ramp = [0x2f7dff, 0x35c6b4, 0xffd23f, 0xff5a24].map(h => new T.Color(h)), cold = ramp[0], hit = new T.Color(0xffffff);
       const tone = u => { u = clamp(u, 0, 2.999); const i = Math.floor(u); return c.copy(ramp[i]).lerp(ramp[i + 1], u - i); };
       for (let i = 0; i < NM; i++) inst.setColorAt(i, cold);
-      pis.userData.tag = V(1, H / 2 + 1, 0); label("ピストン", pis, { cls: "is-text",axis:[2,(v,s,[x,y,z])=>[X0+v*W/5+1,y,z]] }); part("ガラスの容器", V(X0 + 6, Y0 + H + 1, D / 2)); part("ホットプレート", V(X0 + W * 0.45, 3.6, D / 2 + 2), { dy: 24 }); part("温度計", V(X0 - 3.6, Y0 + H, 1.6),{axis:[1,(v,s,[x,y,z],start)=>[x,y+(v-start)*H/800,z]]}); part("圧力計", V(19.5, 6.6, 9.5));
+      pis.userData.tag = V(1, H / 2 + 1, 0); label("ピストン", pis, { cls: "is-text",axis:[2,(v,s,[x,y,z])=>[X0+v*W/5+1,y,z]] }); const tN = label("N", V(X0 + 3, Y0 + H * 0.48, D / 2 + 0.2), { cls: "is-text", side: -1,
+        axis:[0,(v,s,[x,y,z],start)=>[x,y+(v-start)*.055,z]] }); part("ガラスの容器", V(X0 + 6, Y0 + H + 1, D / 2)); part("ホットプレート", V(X0 + W * 0.45, 3.6, D / 2 + 2), { dy: 24 }); part("温度計", V(X0 - 3.6, Y0 + H, 1.6),{axis:[1,(v,s,[x,y,z],start)=>[x,y+(v-start)*H/800,z]]}); part("圧力計", V(19.5, 6.6, 9.5));
       let glowP = 0, smooth = 0;
       return {
         update(s, dt) {
@@ -334,7 +343,7 @@
           inst.count = n; inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
           pis.position.x = X0 + s.x * W; glowP += (Math.min(1, f / 5) - glowP) * 0.3; flash.material.opacity = glowP * 0.5;
           const u = (s.T - 100) / 800; hot.emissiveIntensity = u * u * 3.2 + u * 0.3; glow.material.opacity = u * 0.55; td.set(s.T + " K"); const L = 1.5 + u * (H - 4); mer.scale.y = L; mer.position.y = L / 2;
-          smooth = s.P; cnt.set(smooth ? fmt(smooth, 0) + " kPa" : "測定中");
+          smooth = s.P; cnt.set(smooth ? fmt(smooth, 0) + " kPa" : "測定中"); tN.set("N = " + s.ps.length);
         },
         hero: s => ({ label: "圧力（衝突を数えて測定）", value: s.P ? fmt(s.P, 0) : "再生を押す", unit: s.P ? "kPa" : "" }),
         caption: s => s.x < 0.4 ? "ピストンを押しこんでも分子は速くなりません。でも 1 秒間にピストンにぶつかる回数が増えるので、圧力が大きくなります。"

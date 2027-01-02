@@ -5,6 +5,7 @@
 ```bash
 node tools/tests/run-all.js          # 全部（約 4 分鐘）
 node tools/tests/run-all.js --fast   # 略過兩支耗時稽核（約 2 分鐘）
+node tools/tests/run-all.js --shard=2/4  # 分成四份，只跑第二份（CI 用四台機器各跑一份）
 node tools/tests/render-test.js      # 單獨跑某一支
 node --max-old-space-size=4096 tools/tests/meaning-audit.js   # 這支單跑要給大一點的堆積（約 2.4 GB）
 ```

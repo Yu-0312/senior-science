@@ -218,8 +218,8 @@
       }
       k.box([u,h+28+w/2,0],w,w,w,"wood");
       k.box([u,h+28+w/2,0],w*.17,w+.6,w+1,i===j?"sun":"dark");
-      k.mark(labels[j],[u,h+28+w/2,w/2],"x"+j);
     }
+    bind(k,q,"x",labels[i],(_,j)=>[X(j),29,7]);
     const lock=[425,48,0];
     disc(k,...lock,13,18,"slate");k.rod([425,48,0],[425,48,-31],4,"steel");
     k.path([[416,46,10],[416,58,12],[434,58,12],[434,46,10]],3,"hot");
@@ -752,8 +752,8 @@
       k.box([X,194,52],65,34,25,j===x?"steel":"dark");
       k.box([X,194,66],55,24,6,colors[j]);
       disc(k,X-18,194,71,5,7,j===x?"glow":"steel");
-      k.mark(labels[j],[X,194,71],"x"+j);
     }
+    bind(k,q,"x",labels[q.i],(_,j)=>[91+j*96,194,71]);
     // Articulate the elbows: the palms stay in contact until release.
     // Mirror the acceleration of the 60 kg partner from the same force.
     let trigger;

@@ -632,9 +632,9 @@ assert(legacy>15);
 {
   // Ideal lever work is invariant. Make three different first-stage
   // measurements; both the drum capacity and the force limit must follow.
-  const top=start("lever-machine"),wind=["wind",454,120,416,158,378,120,416,82];
+  const top=start("lever-machine"),wind=["crank",454,120,416,158,378,120,416,82];
   const meter=run(top,"hatch",["pivot",80,159]);
-  const counts=[],manual=["wind",454,120];
+  const counts=[],manual=["crank",454,120];
   for(let r=1;r<=9;r++){
     const first=run(meter,["hand",40*(r+2),63]);
     assert.equal(first.met,240/r<=48&&15*r<=110);
@@ -643,15 +643,15 @@ assert(legacy>15);
     const drum=run(first,"@next"),cap=15*r/2,force=360/r;
     for(let p=6;p<=12;p++)for(let q=2;q<=11;q++){
       const v=run(drum,["clevis",100+22*p,67],["winch",100+22*q,210]);
-      const motor=run(v,"haul"),hand=run(v,wind),quarter=run(v,manual);
-      assert(S.same(motor.state,hand.state));
+      const hand=run(v,wind),quarter=run(v,manual);
       const rope=t=>hypot(10*(p*cos(t)-q),65-10*p*sin(t)),wound=t=>rope(0)-rope(t);
       // Check tension from differential work, not the game's moment arm.
       const F=t=>240*20*cos(t)*.000002/(rope(t-.000001)-rope(t+.000001));
       let maxF=0;
       for(let j=0;j<=360;j++)maxF=Math.max(maxF,F(PI*j/2160));
       const fits=maxF<=force&&wound(PI/6)<=cap;
-      outcome(motor,fits);
+      outcome(hand,false);
+      outcome(run(hand,"latch"),fits);
       const [, ,angle,reason,peak,take]=hand.state.base;
       assert(abs(take-wound(angle))<1e-6);
       if(fits){
@@ -662,11 +662,11 @@ assert(legacy>15);
         const [, ,stop,flag,,draw]=quarter.state.base;
         assert.equal(flag,0);
         assert(stop>0&&stop<PI/6&&abs(draw-cap/4)<.00001);
-        const back=run(quarter,["wind",416,82]);
+        const back=run(quarter,["crank",416,82]);
         close(back.state.base[2],0);
-        outcome(run(quarter,["wind",416,158,378,120,416,82]),true);
-        outcome(run(quarter,"haul"),true);
-        const chord=run(v,["wind",416,158]);
+        outcome(run(quarter,["crank",416,158,378,120,416,82]),false);
+        outcome(run(quarter,["crank",416,158,378,120,416,82],"latch"),true);
+        const chord=run(v,["crank",416,158]);
         assert(S.same(chord.state,v.state));
       }else if(reason===2){
         if(F(0)<force)stall++;

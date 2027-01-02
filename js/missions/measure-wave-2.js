@@ -318,15 +318,15 @@
     axle(k,shutter,16,25,"steel");axle(k,[78,80,16],10,7,"hot");
     k.mark("疊合曝光",[78,80,16],"read");
     for(let i=0;i<4;i++){
-      const x=79+105*i,c=[x,192,53];
+      const x=79+105*i;
       k.box([x,194,41],87,51,23,i===q.i?"blue":"slate");
       for(const s of [-1,1]){
         const a=[x+s*19,190,56];
         axle(k,a,15,9,"dark");k.hoop(a,14,1.5,"steel");
         k.rod(a,polar(a,12,i===q.i?tau*q.t:0),2.6,"brass");
       }
-      k.mark(["影片 A","影片 B","影片 C","影片 D"][i],c,"x"+i);
     }
+    pin(k,q,"x",["影片 A","影片 B","影片 C","影片 D"][q.i],(_,i)=>[79+105*i,192,53]);
   });
 
   solid("measure-wave-types",(k,q)=>{
@@ -435,8 +435,8 @@
       const x=82+103*j;
       k.box([x,197,41],87,46,14,j===q.i?"blue":"slate");
       k.path(sample(40,u=>[x+(u-.5)*71,197+13*Math.sin(N[j]*pi*u),51]),1.55,"steel");
-      k.mark(["照片 A","照片 B","照片 C","照片 D"][j],[x,197,53],"x"+j);
     }
+    pin(k,q,"x",["照片 A","照片 B","照片 C","照片 D"][q.i],(_,j)=>[82+103*j,197,53]);
     const tongue=[57,52,17];
     axle(k,[57,52,3],13,25,"steel");k.ball(tongue,8,"hot");
     k.mark("還原振形",tongue,"read");
@@ -598,8 +598,8 @@
         const at=[x+17*(j-(sequence[i].length-1)/2),196,48];
         if(s==="O")k.hoop(at,6,1.9,"chrome");else k.box(at,11,11,6,"brass");
       }
-      k.mark(["路徑 A","路徑 B","路徑 C","路徑 D","路徑 E"][i],[x,196,46],"x"+i);
     }
+    pin(k,q,"x",["路徑 A","路徑 B","路徑 C","路徑 D","路徑 E"][q.i],(_,i)=>[83+77*i,196,46]);
     const X=i=>65+step*i;
     let sign=1;
     for(let j=0;j<=route.length;j++){
@@ -1196,8 +1196,8 @@
       const air=[20,5,0,12][i],solid=[2,12,9,3][i];
       k.box([x-13,214-air*.8,76],13,air*1.6,4,"ray");
       k.box([x+13,214-solid*.8,76],13,solid*1.6,4,"sun");
-      k.mark(["紀錄 A","紀錄 B","紀錄 C","紀錄 D"][i],[x,193,76],"x"+i);
     }
+    pin(k,q,"x",["紀錄 A","紀錄 B","紀錄 C","紀錄 D"][q.i],(_,i)=>[84+i*104,193,76]);
   });
 
   solid("measure-snell",(k,q)=>{

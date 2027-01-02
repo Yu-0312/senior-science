@@ -73,5 +73,16 @@ r = runAll({ CI: "true" });
 expectRun("紀錄簿全部有效，CI 仍然每支都跑", r, "child maybe one pages", "");
 R.ok(fs.readFileSync(at("docs/test-ledger.json"), "utf8") === before, "CI 不改紀錄簿，不會卡在「建置產物與版控一致」那一步");
 
+R.section("分份跑：合起來剛好每支一次");
+for (const parts of [1, 3, 6]) {
+  const ran = [];
+  for (let i = 1; i <= parts; i++) { const one = runAll({ CI: "true" }, ["--shard=" + i + "/" + parts]); ran.push(...one.ran.split(" ").filter(Boolean)); R.ok(one.status === 0, "第 " + i + "／" + parts + " 份結束代碼是 0"); }
+  R.ok(ran.sort().join(" ") === "child maybe one pages", "分成 " + parts + " 份，不漏也不重複", ran.join(" "));
+}
+for (const bad of ["--shard", "--shard=0/4", "--shard=5/4", "--shard=a/b"]) {
+  const one = runAll({ CI: "true" }, [bad]);
+  R.ok(one.status === 2 && !one.ran, "寫錯的 " + bad + " 直接失敗，不會一支都沒跑卻顯示通過");
+}
+
 fs.rmSync(base, { recursive: true, force: true });
 R.done();

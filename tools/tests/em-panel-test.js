@@ -16,7 +16,7 @@ function enter(id){
 }
 const magnet=enter("lorentz"),inductor=enter("mutual-induction");
 for(const sign of [-1,1])for(let b=0;b<=13;b++){
-  const {forms,parts}=magnet(["coil",323+10*b,sign>0?94:149],["send"]);
+  const {forms,parts}=magnet(["coil",323+10*b,sign>0?94:149],["launch"]);
   const x=319+9*b,y=sign>0?91:144,plug=parts.find(q=>q.key==="coil");
   assert.deepEqual(plug.at,[x,y,43]);
   const lead=forms.find(q=>q.kind==="path"&&q.points[0][0]===321&&q.points[0][1]===197);

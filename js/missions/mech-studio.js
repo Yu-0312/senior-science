@@ -3336,7 +3336,7 @@
   lab("lever-machine","斜拉艙蓋",
     "改用絞盤抬同一塊 240 N 的艙蓋，左臂長 20 cm。拉力上限是上次手施力的 1.5 倍，一圈可收上次手位移的一半。移動繩扣和絞盤，順時針轉手柄，把艙蓋抬高 10 cm。",
     "直壓時手的力與位移互相補償。改成斜拉，支點到繩子作用線的垂直距離會隨桿轉動而改變。途中拉力過大或捲筒先滿，都無法完成。",
-    [4,8,10],[["clevis",342,67],["winch",210,210],["wind",454,120,416,158,378,120,416,82]],([p,q,rise,flag=0,peak=0,take=0],u)=>{
+    [4,8,10],[["clevis",342,67],["winch",210,210],["crank",454,120,416,158,378,120,416,82],["latch"]],([p,q,rise,flag=0,peak=0,take=0,latched=0],u)=>{
       if(u.final){
         // Lengths in cm, tension in N. The load hangs vertically from a
         // freely sliding pin. The line to the fixed winch changes direction.
@@ -3347,8 +3347,8 @@
         const force=240/bench,travel=bench*stroke,cap=travel/2;
         // One revolution is the physical drum capacity. A traced partial
         // turn can be inspected or unwound. The motor runs the same model.
-        function haul(target=Infinity){
-          if(target<=0)return [p,q,0,0,0,0];
+        function haul(target=Infinity,done=0){
+          if(target<=0)return [p,q,0,0,0,0,0];
           const limit=t=>load(t)>1.5*force+1e-7?2:wound(t)>cap+1e-7?3:wound(t)>target?4:0;
           let highest=load(0);
           for(let j=0;j<=120;j++){
@@ -3363,11 +3363,11 @@
               // limit trips inside this same quarter-degree interval.
               // Report the first crossing, not the far sample's fault.
               const trip=limit(hi);
-              return [p,q,lo,trip===4?0:trip,max(highest,load(lo)),wound(lo)];
+              return [p,q,lo,trip===4?0:trip,max(highest,load(lo)),wound(lo),done];
             }
             highest=max(highest,load(theta));
           }
-          return [p,q,pi/6,1,highest,wound(pi/6)];
+          return [p,q,pi/6,1,highest,wound(pi/6),done];
         }
         const c=cos(rise),s=sin(rise),dy=20*s,pt=l=>[100+2.2*l*c,67+2.2*l*s];
         const [X,Y]=pt(len),[l,y]=pt(-20),x=100+2.2*offset;
@@ -3454,9 +3454,9 @@
         L(416,120,gx,gy,gold,5);
         C(416,120,8,bg,gold);C(gx,gy,7,gold,ink);
         A(447,96,454,111,mint,2);
-        u.drag("clevis","移動繩扣",X,Y,(a,b)=>[snap(((a-100)*c+(b-67)*s)/22,6,12),q,0,0,0,0]);
-        u.drag("winch","移動絞盤",x,210,a=>[p,snap((a-100)/22,2,11),0,0,0,0]);
-        u.trace("wind","轉動收繩手柄",gx,gy,points=>{
+        u.drag("clevis","移動繩扣",X,Y,(a,b)=>[snap(((a-100)*c+(b-67)*s)/22,6,12),q,0,0,0,0,0]);
+        u.drag("winch","移動絞盤",x,210,a=>[p,snap((a-100)/22,2,11),0,0,0,0,0]);
+        const spin=done=>points=>{
           let theta=0;
           for(let i=1;i<points.length;i++){
             const a=points[i-1][0]-416,b=points[i-1][1]-120;
@@ -3466,18 +3466,24 @@
             if(min(hypot(a,b),hypot(c,d))>=10&&abs(arc)<.9*pi)theta+=arc;
           }
           const target=take+theta*cap/tau;
-          if(abs(theta)<.0001)return [p,q,rise,flag,peak,take];
-          return haul(target>=cap-.001?Infinity:target);
-        });
-        u.btn("haul","慢慢收繩",flag?null:haul);
+          if(abs(theta)<.0001)return [p,q,rise,flag,peak,take,0];
+          return haul(target>=cap-.001?Infinity:target,done);
+        };
+        u.trace("crank","轉動收繩手柄",gx,gy,spin(0));
+        u.legacyTrace("wind","轉動收繩手柄",gx,gy,spin(1));
+        u.legacy("haul","慢慢收繩",flag?null:()=>haul(Infinity,1),"btn");
+        R(32,114,44,22,bg,latched?(flag===1?mint:red):gold,6);
+        W(54,125,"艙鎖",latched?(flag===1?mint:red):ink,13);
+        u.tap("latch","扣上艙鎖",54,125,()=>[p,q,rise,flag,peak,take,1]);
         const indication=(label,value)=>label+(measure(value)==="<0.01"?" < 0.01":" = "+n(value));
         const note=indication("θ",rise*180/pi)+"° · "+(flag?"Fmax = ":take?"F = ":"F₀ = ")+n(flag?peak:curF)+" N · "+indication("Δℓ",take)+" cm"+
           (flag&&abs(peak-curF)>.005?" · F = "+n(curF)+" N":!flag&&peak-curF>.005?" · Fmax = "+n(peak)+" N":"")+
           " · d⊥ = "+n(arm(rise),1)+" cm · F ≤ "+n(fLim)+" N · Δℓ ≤ "+n(cap)+" cm";
-        return [flag===1,note,
+        return [flag===1&&!!latched,note,
           flag===3?"捲筒先滿。看下方收繩條，若讓繩扣靠近支點，上方拉力條會怎麼變？":
           overloaded&&!take?"還沒起轉就需要太大的拉力。移動繩扣或絞盤，怎麼讓藍色力臂變長？":
           flag===2?"再收繩就會超過拉力上限。比較現在和起點的垂直力臂，在哪裡最費力？":
+          flag===1&&!latched?"艙蓋已抬高 10 cm，按下扣上艙鎖固定位置並確認結果。":
           flag===1?"比較峰值與現在的拉力。抬升相同高度時，收繩較少一定比較省力嗎？":
           take?"把手停在途中。上條是拉力，下條是收繩量。繼續順轉，哪一項可能先到上限？逆轉可退回。":
           "用上輪讀數換算上限。上條看拉力，下條看收繩量。絞盤低於支點 65 cm。順轉收繩，逆轉放繩。移動接點會復位。"];

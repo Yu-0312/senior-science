@@ -3336,7 +3336,7 @@
   lab("lever-machine","斜めに引いてハッチを開く",
     "同じ 240 N のふたを、左腕の長さが 20 cm の巻上げ装置で動かします。張力の上限は前回の手の力の 1.5 倍、1 回転で巻ける長さは手の移動距離の半分。留め具とドラムを動かし、ハンドルを時計回りに回してふたを 10 cm 上げます。",
     "真下に押すときは手の力が小さいほど移動距離が長くなります。斜めに引くと、支点からロープの作用線までの垂直距離が回転とともに変わります。途中で張力か巻取り量が上限を超えると止まります。",
-    [4,8,10],[["clevis",342,67],["winch",210,210],["wind",454,120,416,158,378,120,416,82]],([p,q,rise,flag=0,peak=0,take=0],u)=>{
+    [4,8,10],[["clevis",342,67],["winch",210,210],["crank",454,120,416,158,378,120,416,82],["latch"]],([p,q,rise,flag=0,peak=0,take=0,latched=0],u)=>{
       if(u.final){
         // Lengths in cm, tension in N. The load hangs vertically from a
         // freely sliding pin. The line to the fixed winch changes direction.
@@ -3347,8 +3347,8 @@
         const force=240/bench,travel=bench*stroke,cap=travel/2;
         // One revolution is the physical drum capacity. A traced partial
         // turn can be inspected or unwound. The motor runs the same model.
-        function haul(target=Infinity){
-          if(target<=0)return [p,q,0,0,0,0];
+        function haul(target=Infinity,done=0){
+          if(target<=0)return [p,q,0,0,0,0,0];
           const limit=t=>load(t)>1.5*force+1e-7?2:wound(t)>cap+1e-7?3:wound(t)>target?4:0;
           let highest=load(0);
           for(let j=0;j<=120;j++){
@@ -3363,11 +3363,11 @@
               // limit trips inside this same quarter-degree interval.
               // Report the first crossing, not the far sample's fault.
               const trip=limit(hi);
-              return [p,q,lo,trip===4?0:trip,max(highest,load(lo)),wound(lo)];
+              return [p,q,lo,trip===4?0:trip,max(highest,load(lo)),wound(lo),done];
             }
             highest=max(highest,load(theta));
           }
-          return [p,q,pi/6,1,highest,wound(pi/6)];
+          return [p,q,pi/6,1,highest,wound(pi/6),done];
         }
         const c=cos(rise),s=sin(rise),dy=20*s,pt=l=>[100+2.2*l*c,67+2.2*l*s];
         const [X,Y]=pt(len),[l,y]=pt(-20),x=100+2.2*offset;
@@ -3454,9 +3454,9 @@
         L(416,120,gx,gy,gold,5);
         C(416,120,8,bg,gold);C(gx,gy,7,gold,ink);
         A(447,96,454,111,mint,2);
-        u.drag("clevis","ロープ留めを移動",X,Y,(a,b)=>[snap(((a-100)*c+(b-67)*s)/22,6,12),q,0,0,0,0]);
-        u.drag("winch","ウインチを移動",x,210,a=>[p,snap((a-100)/22,2,11),0,0,0,0]);
-        u.trace("wind","巻上げハンドルを回す",gx,gy,points=>{
+        u.drag("clevis","ロープ留めを移動",X,Y,(a,b)=>[snap(((a-100)*c+(b-67)*s)/22,6,12),q,0,0,0,0,0]);
+        u.drag("winch","ウインチを移動",x,210,a=>[p,snap((a-100)/22,2,11),0,0,0,0,0]);
+        const spin=done=>points=>{
           let theta=0;
           for(let i=1;i<points.length;i++){
             const a=points[i-1][0]-416,b=points[i-1][1]-120;
@@ -3466,18 +3466,24 @@
             if(min(hypot(a,b),hypot(c,d))>=10&&abs(arc)<.9*pi)theta+=arc;
           }
           const target=take+theta*cap/tau;
-          if(abs(theta)<.0001)return [p,q,rise,flag,peak,take];
-          return haul(target>=cap-.001?Infinity:target);
-        });
-        u.btn("haul","ゆっくり巻き取る",flag?null:haul);
+          if(abs(theta)<.0001)return [p,q,rise,flag,peak,take,0];
+          return haul(target>=cap-.001?Infinity:target,done);
+        };
+        u.trace("crank","巻上げハンドルを回す",gx,gy,spin(0));
+        u.legacyTrace("wind","巻上げハンドルを回す",gx,gy,spin(1));
+        u.legacy("haul","ゆっくり巻き取る",flag?null:()=>haul(Infinity,1),"btn");
+        R(32,114,44,22,bg,latched?(flag===1?mint:red):gold,6);
+        W(54,125,"ロック",latched?(flag===1?mint:red):ink,13);
+        u.tap("latch","ハッチを固定",54,125,()=>[p,q,rise,flag,peak,take,1]);
         const indication=(label,value)=>label+(measure(value)==="<0.01"?" < 0.01":" = "+n(value));
         const note=indication("θ",rise*180/pi)+"° · "+(flag?"Fmax = ":take?"F = ":"F₀ = ")+n(flag?peak:curF)+" N · "+indication("Δℓ",take)+" cm"+
           (flag&&abs(peak-curF)>.005?" · F = "+n(curF)+" N":!flag&&peak-curF>.005?" · Fmax = "+n(peak)+" N":"")+
           " · d⊥ = "+n(arm(rise),1)+" cm · F ≤ "+n(fLim)+" N · Δℓ ≤ "+n(cap)+" cm";
-        return [flag===1,note,
+        return [flag===1&&!!latched,note,
           flag===3?"先にドラムがいっぱいになりました。下の巻き取り量を見ましょう。ロープ留めを支点に近づけると、上の張力の目盛りはどう変わりますか？":
           overloaded&&!take?"動かす前から必要な張力が上限を超えています。留め具やウインチをどう動かせば、青い線で示した力の腕が長くなりますか？":
           flag===2?"これ以上巻くと張力が上限を超えます。今と巻き始めで力の腕を比べてみましょう。どこで最も大きな力が必要ですか？":
+          flag===1&&!latched?"ハッチが10 cm上がった。ハッチを固定を押して位置を固定し確かめよう。":
           flag===1?"最大の張力と今の張力を比べましょう。同じ高さまで上げるなら、巻き取る長さが短いほど小さな力ですみますか？":
           take?"ハンドルは途中で止まっています。上は張力、下は巻き取り量です。右に回すと、どちらが先に上限に届きそうですか？左に回すと戻せます。":
           "前回の値から上限を求めます。上は張力、下は巻き取り量です。ドラムは支点の65 cm下です。右回りで巻き、左回りで戻します。接続位置を動かすと初めに戻ります。"];

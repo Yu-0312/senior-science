@@ -95,7 +95,7 @@ function verify(state){
 for(const r of [5,6,7])for(let p=6;p<=12;p++)for(let q=2;q<=11;q++){
  const state={base:[p,q,0,0,0,0],prior:[[1,r+1,15,1]]},v=S.frame(m,state);
  verify(state);
- for(const cmd of [["wind",454,120],["wind",454,120,416,158],["haul"]])verify(S.act(v,cmd));
+ for(const cmd of [["crank",454,120],["crank",454,120,416,158],["crank",454,120,416,158,378,120,416,82]])verify(S.act(v,cmd));
 }
 verify({base:[6,10,0,0,0,0],prior:[[2,10,10]]});
 assert(note.equal>0&&note.offboard>0&&note.overloaded>0&&note.arcs>0);

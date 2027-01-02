@@ -10,7 +10,7 @@
     ["吊起月亮","月亮"],["吊起城堡","城堡"],["吊起森林","森林"],["吊起雲朵","雲朵"],["吊起海浪","海浪"],
     ["向下收繩","下拉"],["調整試驗車配重","配重"],["調節緩衝閥時長","緩衝時間"],["啟動等減速臺","啟動減速臺"]
   ]);
-  M.mount=function({root,stage,tab,el,button,m,free,select,read,announce,fail}){
+  M.mount=function({root,stage,tab,el,button,m,free,select,selectVariant,read,announce,fail}){
     const d=M.device(m),files=M.source(m.id),id="measure-"+m.id;
     const still=matchMedia("(prefers-reduced-motion: reduce)");
     const dock=el("div","meter-dock",stage);
@@ -45,6 +45,23 @@
             const name=node.dataset.short?node.textContent+" · "+part.label:part.label;
             node.setAttribute("aria-label",name+" · "+action);
             node.title=part.label+" · "+action;
+          }else if(key==="v"&&free&&selectVariant){
+            node.dataset.tool="variant";
+            node.setAttribute("aria-label",part.label);
+            node.title=part.label;
+            if(!node.dataset.vKeys){
+              node.dataset.vKeys="1";
+              node.addEventListener("keydown",e=>{
+                if(e.altKey||e.ctrlKey||e.metaKey||!free||!selectVariant||!task||task.done||node.dataset.key!=="v")return;
+                const n=m.zs.length;
+                const next=e.key==="Home"?0:e.key==="End"?n-1:
+                  /Arrow(Left|Up)/.test(e.key)?(task.v+n-1)%n:
+                  /Arrow(Right|Down)/.test(e.key)?(task.v+1)%n:null;
+                if(next==null)return;
+                e.preventDefault();e.stopPropagation();
+                chooseV(next);
+              });
+            }
           }else{
             delete node.dataset.tool;
             if(!node.dataset.short)node.setAttribute("aria-label",part.label);
@@ -70,9 +87,10 @@
     const label=model.label;
     // Camera choices do not move the lab cursor or invalidate a reading.
     label.title="顯示或隱藏操作標示";
-    function redraw(k=cursor,q=t){
+    function redraw(k=cursor,q=t,v=task?.v){
       if(disposed||!open||!task)return;
-      const frame=d.frame(task,k,q,free),p=frame.state.base;
+      const snap=free&&Number.isInteger(v)&&v!==task.v?{...task,v,rows:[],reference:undefined}:task;
+      const frame=d.frame(snap,k,q,free),p=frame.state.base;
       model.update(frame,!!task.done);
       const wording=frame.reading+(p.show?"":" · 尚未量測");
       if(current.textContent!==wording)current.textContent=wording;
@@ -83,27 +101,43 @@
       if(k!==cursor){const {i,j}=d.from(k);select(i,j);}
       else refresh();
     }
+    function chooseV(v){
+      if(disposed||!open||!free||!selectVariant||task.done)return;
+      stop();t=1;
+      if(v!==task.v)selectVariant(v);
+      else refresh();
+    }
     function interact(c,part){
       if(!open||!c||!part||disposed||task.done)return;
       if(c.key==="read"){
         if(task.rows.includes(cursor)){start(0);return;}
         stop();
         read();
+      }else if(c.key[0]==="v"){
+        if(free&&selectVariant)chooseV(d.selectVariant(task.v,c.key));
       }else choose(d.select(cursor,c.key));
     }
     function grab(part){
       if(!open||disposed||task.done)return;
-      const old=cursor,state=task;
-      const at=p=>d.select(old,part.key,p);
-      const valid=()=>open&&!disposed&&old===cursor&&state===task&&!state.done;
+      const old=cursor,oldV=task.v,state=task;
+      const isV=part.key[0]==="v";
+      if(isV&&(!free||!selectVariant))return;
+      const at=p=>isV?d.selectVariant(oldV,part.key,p):d.select(old,part.key,p);
+      const valid=()=>open&&!disposed&&old===cursor&&oldV===task.v&&state===task&&!state.done;
       stop();dragging=true;
       return {
         preview:p=>{
-          if(valid())redraw(at(p),1);
+          if(valid()){
+            if(isV)redraw(old,1,at(p));
+            else redraw(at(p),1);
+          }
         },
         commit(p){
           dragging=false;
-          if(valid())choose(at(p));else refresh();
+          if(valid()){
+            if(isV)chooseV(at(p));
+            else choose(at(p));
+          }else refresh();
         },
         cancel(){dragging=false;refresh();}
       };

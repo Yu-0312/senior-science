@@ -21,7 +21,7 @@
       const tool=tools.get(key);
       if(tool?.kind!=="drag")return mark(label,at);
       const part={label,at,key,kind,points};
-      if(kind==="slide"&&tool.stops)part.stop=key==="z"?base.j:base.i;
+      if(kind==="slide"&&tool.stops)part.stop=key==="z"?base.j:key==="v"?base.v:base.i;
       // A projected pad can address one set of cells, or a pair of
       // calibrated axes. The camera still interpolates in local x/y.
       if(grid)part.grid=grid;
@@ -117,6 +117,40 @@
       parts.splice(0,parts.length,...pins);
     };
     models.get(id)(k,base);
+    // Free-exploration sample selector for identification labs (never present in challenge mode).
+    if(tools.get("v")?.kind==="drag"&&base.vs?.length>1&&Number.isInteger(base.v)&&!parts.some(p=>p.key==="v")){
+      const n=base.vs.length;
+      const plate=forms.find(f=>f.kind==="box"&&f.w>=180&&f.h<=24&&f.d>=40&&(f.mat==="dark"||f.mat==="slate"));
+      const cx0=plate?plate.at[0]:camera.at[0];
+      const y=plate?plate.at[1]-plate.h/2:214;
+      const z=plate?plate.at[2]+plate.d/2-7:44;
+      const w=plate?plate.w:320;
+      const span=Math.min(Math.max(56,(n-1)*24),w*.36);
+      const left=cx0-w/2+18+span/2,right=cx0+w/2-18-span/2;
+      const avoid=[];
+      for(const p of parts){
+        if(p.points)for(const pt of p.points)avoid.push(pt);
+        else avoid.push(p.at);
+      }
+      let best=right,bestScore=-1;
+      for(const [cx,bonus] of [[left,12],[(left+right)/2,0],[right,12]]){
+        let minD=Infinity;
+        for(const a of avoid){
+          const d=Math.hypot(cx-a[0],(y-a[1])*1.2,(z-a[2])*.8);
+          if(d<minD)minD=d;
+        }
+        if(minD+bonus>bestScore){bestScore=minD+bonus;best=cx;}
+      }
+      const pts=Array.from({length:n},(_,i)=>[best-span/2+span*i/(n-1),y-5,z,i,0]);
+      const vx=pts[base.v][0];
+      box([best,y-1,z],span+16,2.6,10,"dark");
+      box([best,y-2.5,z],span+11,1.2,6.4,"slate");
+      for(let i=0;i<n;i++)rod([pts[i][0],y-2.8,z],[pts[i][0],y-4,z],1.5,i===base.v?"ray":"chalk");
+      box([vx,y-5.2,z],11,4.8,8.5,"blue");
+      box([vx,y-7.8,z],7.5,1.3,5,"ray");
+      slide(base.vLabel||"",pts[base.v].slice(0,3),"v",pts);
+      if(base.vShort)parts.at(-1).shortLabel=base.vShort;
+    }
     return {id,forms,parts,camera};
   }
   // Invert a projected rail or pad without an invisible mesh. Perspective
@@ -302,5 +336,27 @@
       return {point:scale(p.x,p.y),value:p.value};
     }};
   }
-  kit.spatial={models,solid,build,guide};
+  // A tap on the instrument itself picks the stop under the finger, so a
+  // card, peg or scale mark works like its label. Each stop reaches half
+  // way to its neighbour. Stops too close to aim at in the current view
+  // are left to the label and its enlarged guide.
+  function tapStop(parts,project,width,height,x,y){
+    let best=null;
+    for(const part of parts){
+      if(!Number.isInteger(part.stop)||!part.points?.[part.stop])continue;
+      const at=part.points.map(p=>{
+        const [u,v,,w=1]=project(p);
+        return w>0?[u*width,v*height]:null;
+      });
+      at.forEach((q,i)=>{
+        if(!q)return;
+        const gap=Math.min(...[at[i-1],at[i+1]].filter(Boolean).map(r=>Math.hypot(r[0]-q[0],r[1]-q[1])));
+        const distance=Math.hypot(q[0]-x,q[1]-y);
+        if(gap<14||distance>Math.min(38,gap/2)||best&&best.distance<=distance)return;
+        best={distance,part,index:i,value:[part.points[i][3],part.points[i][4]]};
+      });
+    }
+    return best;
+  }
+  kit.spatial={models,solid,build,guide,tapStop};
 })(window.ProbeLab ||= {});

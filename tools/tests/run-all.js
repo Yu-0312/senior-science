@@ -7,6 +7,7 @@
  *
  * 測試紀錄簿：測過的內容不重測（詳見 ledger.js）。
  *      --force  忽略紀錄簿、全部重跑
+ *      --shard=2/4  分成四份，只跑第二份（CI 用四台機器各跑一份）
  *
  * 慢的兩支（meaning-audit、theme-audit）要對 226 個實驗各建置數百次，
  * 合計數分鐘。日常開發用 --fast，發佈前一定要跑完整版。
@@ -24,13 +25,33 @@ const ledger = require("./ledger");
 const SLOW = new Set(["meaning-audit.js", "theme-audit.js"]);
 
 const dir = path.join(__dirname);
-const files = fs.readdirSync(dir)
+const all = fs.readdirSync(dir)
   .filter(f => f.endsWith(".js"))
   .filter(f => !["harness.js", "_lib.js", "run-all.js", "ledger.js", "track.js"].includes(f))
   .sort();
 
+/*
+ * 分份：依紀錄簿裡的秒數由長到短，依序放進目前最輕的一份，讓每份差不多久。
+ * 每台機器看到的檔案和紀錄簿都一樣，所以不必溝通也不會漏跑或重跑。
+ * 寫錯格式就直接失敗，免得 CI 一支都沒跑卻顯示通過。
+ */
+const shardArg = process.argv.find(a => a.startsWith("--shard"));
+let files = all;
+if (shardArg) {
+  const m = shardArg.match(/^--shard=(\d+)\/(\d+)$/), part = m && +m[1], parts = m && +m[2];
+  if (!m || part < 1 || part > parts) { console.error("--shard 要寫成 第幾份/共幾份，例如 --shard=2/4"); process.exit(2); }
+  const cost = ledger.seconds(), bins = Array.from({ length: parts }, () => ({ sum: 0, list: [] }));
+  const weight = f => cost[f] || 5;
+  all.slice().sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1)).forEach(f => {
+    const bin = bins.reduce((x, y) => y.sum < x.sum ? y : x);
+    bin.sum += weight(f); bin.list.push(f);
+  });
+  files = bins[part - 1].list.sort();
+  console.log("第 " + part + "／" + parts + " 份：" + files.length + " 支（全部 " + all.length + " 支）");
+}
+
 let pass = 0, fail = 0, skipped = 0, cached = 0;
-if (!inCI) ledger.prune(files);
+if (!inCI) ledger.prune(all);
 const failed = [];
 
 files.forEach(f => {

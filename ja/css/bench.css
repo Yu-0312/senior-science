@@ -408,7 +408,8 @@ body.stage-only .lab3d-canvas, :fullscreen .lab3d-canvas { touch-action: none; }
 .lab3d-tag.is-blue { color: #fff; background: #2f6fc4; border-color: transparent; }
 .lab3d-tag.is-warn { color: #2b1d02; background: #ffc34d; border-color: transparent; }
 .lab3d-tag.is-red { color: #fff; background: #bf3b30; border-color: transparent; }
-.lab3d-tag.is-green { color: #fff; background: #1f7a5a; border-color: transparent; }
+.lab3d-tag.is-green { color: #0b6e40; background: #e3f7ec; border-color: #0b6e40; }
+[data-theme="dark"] .lab3d-tag.is-green { color: #a9ecc5; background: #143628; border-color: #5ccf8b; }
 .lab3d-tag.is-text { font-family: inherit; font-style: normal; font-size: 13px; }
 .lab3d-hero {
   position: absolute; right: 12px; top: 12px; text-align: right; pointer-events: none; color: var(--lab-ink); font-variant-numeric: tabular-nums;
@@ -1680,14 +1681,17 @@ body.stage-only .stage-dock .sim-readout-panel{container-type:inline-size}
 .lab3d .lab3d-tag:disabled{opacity:1;pointer-events:none}
 .lab3d button.lab3d-tag[data-axis] {
   touch-action:none;pointer-events:auto;cursor:grab;
-  border:1px solid #78ddc2;border-radius:9px;background:#0e393e;
-  color:#beffed;min-height:36px;padding:4px 9px;min-width:42px;
+  border:1px solid #083d24;border-radius:9px;background:#0b5d37;
+  color:#fff;min-height:36px;padding:4px 9px;min-width:42px;
   font:650 .85rem/1.2 var(--font-sans,system-ui);box-shadow:0 2px 6px #00172630;
 }
-.lab3d button.lab3d-tag[data-axis]:hover {background:#16545a}
+.lab3d button.lab3d-tag[data-axis]:hover {background:#084a2c}
+[data-theme="dark"] .lab3d button.lab3d-tag[data-axis]{border-color:#5ccf8b;background:#0c5936}
+[data-theme="dark"] .lab3d button.lab3d-tag[data-axis]:hover{background:#0f6c42}
+.lab3d button.lab3d-tag[data-value]::after{content:attr(data-value);margin-inline-start:.38em;font-variant-numeric:tabular-nums}
 .lab3d button.lab3d-tag[data-axis]::before {
   content:"";display:inline-block;box-sizing:border-box;width:9px;height:9px;vertical-align:1px;
-  border:2px solid #97ffe2;margin-right:6px;border-radius:2px;transform:rotate(45deg)
+  border:2px solid #b5f2cd;margin-right:6px;border-radius:2px;transform:rotate(45deg)
 }
 @media(max-width:620px){
   .lab3d button.lab3d-tag[data-axis]{padding:4px 7px;font-size:.82rem}

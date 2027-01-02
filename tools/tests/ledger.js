@@ -102,6 +102,12 @@ module.exports = {
     return { trace, env: Object.assign({}, process.env, {
       LEDGER_ROOT: ROOT, LEDGER_TRACE: trace, NODE_OPTIONS: [process.env.NODE_OPTIONS, option].filter(Boolean).join(" ") }) };
   },
+  /** 每支測試上次花的秒數，只用來把測試平均分份 */
+  seconds() {
+    const out = {};
+    Object.entries(load().tests).forEach(([name, rec]) => { if (rec && rec.seconds > 0) out[name] = rec.seconds; });
+    return out;
+  },
   /** 回傳上次通過的紀錄，用到的檔案都沒變才有值 */
   lookup(testFile) {
     const rec = load().tests[path.basename(testFile)];

@@ -117,6 +117,7 @@
 
 .lesson .lesson-caption{align-items:center;gap:6px 10px}
 .lesson-thumbnail{display:block;object-fit:contain;border-radius:9px;background:radial-gradient(#34516b,#132437);padding:3px}
+[data-theme="light"] .lesson-thumbnail{background:radial-gradient(115% 95% at 50% 36%,#fdfbf5,#efe9dd 50%,#d8cfbf)}
 @media(max-width:570px){
   .lesson .lesson-caption{gap:6px}
   .lesson-thumbnail{width:60px;height:41px}

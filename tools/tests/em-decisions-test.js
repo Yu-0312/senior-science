@@ -266,13 +266,16 @@ function start(id) {
   for (const b of [0,1,3,4,5,6,7,13]) for (const dir of [1,-1]) for (let u=-40;u<=40;u+=4) {
     const a = u*Math.PI/180;
     const v = step(s, ["gun",Math.round(102-54*Math.cos(a)),Math.round(55-54*Math.sin(a))],
-      ["coil",323+b*10,dir===1?94:149],["send"]);
+      ["coil",323+b*10,dir===1?94:149],
+      ["catch",Math.round(102-54*Math.cos(a)),Math.round(181+54*Math.sin(a))],["launch"]);
     const r = b ? 315/b : 0, angle = v.state.base[4]*Math.PI/180;
     const chord = 2*Math.sqrt(r*r-(r*Math.sin(angle))**2);
     verdict(v, dir<0 && Math.abs(chord-126)<7);
     hits+=+v.won;
   }
   assert(hits>3);
+  // Misaligned return collector does not win even when the ion clears the slit.
+  verdict(step(s, ["gun",59,87], ["coil",363,149], ["launch"]), false);
 }
 
 // A continuous path and distinct legs have identical crossings. Backtracking

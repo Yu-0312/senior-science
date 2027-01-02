@@ -53,8 +53,8 @@
     for(let n=0;n<3;n++){
       k.rod(at(n,144,122),at(n,144,100),11,n===x?"mint":"steel");
       k.hoop(at(n,144,100),10,2,"brass",[0,1,0]);
-      k.mark(pegs[n],at(n,144,99),"x"+n);
     }
+    bind(k,q,"x",pegs[q.i],(_,n)=>at(n,144,99));
     const pull=f=>at(x,54+5.6*f);
     k.rod(at(x,10),at(x,144),1.9,"ceramic");
     k.coil(at(x,15),pull(z),6,7,1.8,"violet");
@@ -127,8 +127,8 @@
       k.arrow([b-10,208+11*dir[j],63],[b-10,208-11*dir[j],63],2,"chalk");
       if(acc[j])k.arrow([b+10,208+5*sign(acc[j]),63],[b+10,208-4*acc[j],63],1.7,"sun");
       else k.hoop([b+10,208,63],5,1.5,"sun");
-      k.mark(actions[j],[b,208,64],"x"+j);
     }
+    bind(k,q,"x",actions[q.i],(_,j)=>[65+j*82,208,64]);
     k.stand(354,86,-24,219);
     dial(k,354,85,0,55,show?ys[0]:null,300,600,15,"glow",r?.ys[0]);
     k.box([354,161,0],50,28,34,"slate");disc(k,354,161,21,10,10,"red");
@@ -153,7 +153,6 @@
       if(j>0)k.rod([u,24,0],[u,59,0],3.5,"steel");
       const tip=j===0?28:59;
       k.box([u,tip,0],j===1?74:33,9,25,x===j?"hot":"steel");
-      k.mark(names[j],[u,tip,13],"x"+j);
       if(j===0){
         const y=59+(x===j?10*gain*t:0);
         k.coil([u,28,0],[u,y,0],10,8,1.8,"mint");
@@ -167,6 +166,7 @@
       k.box([u,h,0],j===1?75:38,6,22,"steel");
       k.hoop([u,h+6,0],5,1.5,"dark");
     }
+    bind(k,q,"x",names[q.i],(_,j)=>[C[j],j===0?28:59,13]);
     const Y=90+e;
     weight(k,C[x],Y+10,0,19,16);
     k.mark("6 Nの荷重を掛ける",[C[x],Y+27,18],"read");
@@ -276,8 +276,9 @@
     for(let j=0;j<5;j++){
       const u=72+84*j;
       k.box([u,208,54],64,33,4,x===j?"blue":"dark");
-      scene(u,208,58,j,.85);k.mark(labels[j],[u,208,66],"x"+j);
+      scene(u,208,58,j,.85);
     }
+    bind(k,q,"x",labels[q.i],(_,j)=>[72+84*j,208,66]);
     // An odd purchase starts on the moving block. The last overhead
     // sheave redirects the line to a separate right-hand fairlead.
     const u=i=>first+i*2*R,points=[[first,n%2?h+18:24,0]];
@@ -324,8 +325,8 @@
     for(let i=0;i<3;i++){
       const a=i===2?5:4,b=i===0?5:10,h=47+i*46;
       k.box([73,h,0],5*b,5*a,9,i===q.i?"hot":"steel");
-      k.mark(labels[i],[73,h,6],"x"+i);
     }
+    bind(k,q,"x",labels[q.i],(_,i)=>[73,47+i*46,6]);
     k.box([389,93,-10],34,137,22,"slate");
     const load=f=>[389,42+.37*(f-80),8];
     for(const f of q.zs)k.box(load(f),43,2,13,"steel");
@@ -672,8 +673,8 @@
       const u=72+j*80,b=52*d[j],v=slope[j];
       k.box([u,208,37],70,31,6,j===x?"blue":"dark");
       k.path([[u-b/2,216,42],[u+b*(v-.5),200,42],[u+b*(.5-v),200,42],[u+b/2,216,42]],1.9,"chalk");
-      k.mark(names[j],[u,208,42],"x"+j);
     }
+    bind(k,q,"x",names[q.i],(_,j)=>[72+j*80,208,42]);
     k.box([57,106,-14],37,93,33,"steel");
     k.box([83,106,-15],20,28,11,"slate");
     k.rod([57,92,2],[53,78+37*t,21],6,"copper");

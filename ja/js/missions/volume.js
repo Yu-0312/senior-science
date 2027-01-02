@@ -516,6 +516,7 @@
       e.preventDefault();e.stopPropagation();announce();
     }
     const fingers=new Map();
+    let tap=null;
     function distance(){
       const [a,b]=fingers.values();
       return Math.hypot(a.x-b.x,a.y-b.y);
@@ -529,12 +530,14 @@
     function start(e){
       if(e.button!==0||fingers.size>=2||!model)return;
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      tap=fingers.size===1?{x:e.clientX,y:e.clientY}:null;
       begin();
       scene.canvas.setPointerCapture(e.pointerId);
     }
     function move(e){
       if(!fingers.has(e.pointerId))return;
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>5)tap=null;
       if(fingers.size===2){
         const d=distance();
         if(gesture.pinch>1&&d>1)magnify(d/gesture.pinch);
@@ -546,6 +549,15 @@
     function end(e){
       if(!fingers.delete(e.pointerId))return;
       begin();schedule();if(!gesture)announce();
+      if(tap&&e.type==="pointerup"&&!gesture)touchPart(e);
+      tap=null;
+    }
+    function touchPart(e){
+      if(!grab||!show||locked||custom?.inspect||!model)return;
+      const r=windowBox.getBoundingClientRect();
+      const ready=model.parts.filter(p=>frame.controls.get(p.key)?.apply);
+      const hit=B.tapStop(ready,scene.project,r.width,r.height,e.clientX-r.left,e.clientY-r.top);
+      if(hit&&hit.index!==hit.part.stop)grab(hit.part)?.commit(hit.value);
     }
 
     // Capture on the viewport. The positions, keys and even number of labels
@@ -656,6 +668,8 @@
       const w=windowBox.clientWidth,h=windowBox.clientHeight;
       if(grab&&!grip){
         const hint=locked?"背景のドラッグか矢印キーで回転、2 本指で拡大縮小。":
+          model.parts.some(p=>Number.isInteger(p.stop)&&frame.controls.get(p.key)?.apply)?
+          "装置の目盛りや札を直接タップするか、矢印に沿ってラベルをドラッグ。背景のドラッグか矢印キーで回転、2 本指で拡大縮小。":
           model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
           "矢印に沿ってラベルをドラッグし、タップで微調整。背景のドラッグか矢印キーで回転、2 本指で拡大縮小。":
           model.parts.some(p=>frame.controls.get(p.key)?.apply)?
@@ -663,6 +677,8 @@
         if(pointer.textContent!==hint)pointer.textContent=hint;
         if(compactTip){
           const text=locked?"背景で回転、ピンチで拡大縮小。":
+            model.parts.some(p=>Number.isInteger(p.stop)&&frame.controls.get(p.key)?.apply)?
+            "目盛りをタップするか、ひし形をドラッグ。背景で回転。":
             model.parts.some(p=>p.kind&&frame.controls.get(p.key)?.apply)?
             "ひし形をドラッグ。背景で回転。":
             model.parts.some(p=>frame.controls.get(p.key)?.apply)?
@@ -674,7 +690,7 @@
         const c=frame.controls.get(part.key),active=c?.apply&&!locked;
         const direct=!!(active&&part.kind&&grab);
         const fullText=custom?.marker?custom.marker(i,part,direct):part.label+(active&&c.kind!=="drag"?" ↗":"");
-        const compact=w<420&&(custom?.compact?.get(part.label)||(!custom?.marker||part.kind)&&compactNames.get(part.label));
+        const compact=w<420&&(part.shortLabel||custom?.compact?.get(part.label)||(!custom?.marker||part.kind)&&compactNames.get(part.label));
         const text=compact&&fullText.startsWith(part.label)?compact+fullText.slice(part.label.length):fullText;
         let node=markers.children[i];
         if(!node)node=button(markers,"instrument-mark",text,()=>{

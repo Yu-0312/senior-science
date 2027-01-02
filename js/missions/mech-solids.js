@@ -2737,7 +2737,7 @@
     }
   });
 
-  solid("lever-machine",(k,[p,q,stroke,flag=0,peak,take=0])=>{
+  solid("lever-machine",(k,[p,q,stroke,flag=0,peak,take=0,latched=0])=>{
     const {box,rod,mark}=k;
     if(k.final){
       k.view(-14,14,[244,130,0],476);
@@ -2752,6 +2752,9 @@
       for(const z of [-26,26])rod([45,219,z],[45,89,z],2.9,"chrome");
       block(k,[56,y+32,0],69,62,56,"wood");
       box([56,y,0],72,6,63,"brass");
+      // The latch sits on the hatch, where the diagram shows it.
+      box([56,y+22,30],34,16,5,"steel");
+      disc(k,56,y+22,34,6.5,6,latched?(flag===1?"mint":"red"):"sun");
       rod(left,[left[0],y,0],2.7,"steel");
       k.beam(left,pin(120),12,22,"wood");
       disc(k,110,67,0,8,73,"brass");disc(k,left[0],left[1],0,5,31,"steel");
@@ -2799,8 +2802,6 @@
       rail(39,curF,limit,hiF,locked?"red":"sun");
       k.hoop([395,57,19],4.4,1.4,full?"red":"mint");
       rail(57,take,cap,take,full?"red":"mint");
-      box([426,195,23],52,30,10,"steel");
-      disc(k,426,195,32,10,12,flag?"slate":"mint");
       disc(k,426,120,19,42,11,"dark");
       k.hoop([426,120,25],40,2,full?"red":"brass");
       for(let j=0;j<16;j++){
@@ -2825,9 +2826,9 @@
         const [x,y]=pin(n);return [x,y,24,x-10,y];
       }));
       k.slide("絞盤",[X,207,31],"winch",[[154,207,31,144,210],[352,207,31,342,210]]);
-      k.pad("搖柄",[gx,gy,59],"wind",plane((u,v)=>[386+80*u,80+80*v,59],(u,v)=>[376+80*u,80+80*v]));
+      k.pad("搖柄",[gx,gy,59],"crank",plane((u,v)=>[386+80*u,80+80*v,59],(u,v)=>[376+80*u,80+80*v]));
       mark("艙蓋",[56,y,31]);
-      mark("自動收繩",[426,195,38],"haul");
+      mark("扣上艙鎖",[56,y+22,38],"latch");
       return;
     }
     k.view(21,18,[238,135,0],468);
