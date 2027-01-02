@@ -78,4 +78,47 @@ R.section("模組色當文字");
   });
   R.ok(bad.length === 0, "每個模組的 --m-ink 在兩種主題都達 " + AA_TEXT + ":1", bad.slice(0, 6).join("\n      "));
 }
+
+/*
+ * 立體專題館（missions.css）：--sea 與首頁 --accent 統一為同一組綠色，
+ * 且深淺主題的文字與底色對比皆達 WCAG AA（>= 4.5:1）。
+ */
+R.section("立體專題館（missions.css）");
+{
+  const mCss = fs.readFileSync("css/missions.css", "utf8");
+  const parseBlock = re => {
+    const m = mCss.match(re);
+    const out = {};
+    if (!m) return out;
+    Array.from(m[1].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;}]+)/gi)).forEach(x => { out[x[1]] = x[2].trim(); });
+    return out;
+  };
+  const mDark = parseBlock(/:root\s*\{([^}]+)\}/);
+  const mLight = parseBlock(/:root\[data-theme=light\]\s*\{([^}]+)\}/);
+  R.ok(mDark["--sea"] === V.dark["--accent"], "深色 --sea 與首頁 --accent 一致（" + mDark["--sea"] + "）");
+  R.ok(mLight["--sea"] === V.light["--accent"], "淺色 --sea 與首頁 --accent 一致（" + mLight["--sea"] + "）");
+
+  const L = c => colorMetrics(c).lum;
+  const checkPairs = [
+    ["深色 --sea / --bg", mDark["--sea"], mDark["--bg"]],
+    ["深色 --sea / --card", mDark["--sea"], mDark["--card"]],
+    ["深色按鈕文字 / --sea", "#092216", mDark["--sea"]],
+    ["深色 --bg 文字 / --sea", mDark["--bg"], mDark["--sea"]],
+    ["深色 --sea / 選取列", mDark["--sea"], "#153628"],
+    ["深色選中按鈕文字 / 底色", "#93ebb7", "#143628"],
+    ["淺色 --sea / --bg", mLight["--sea"], mLight["--bg"]],
+    ["淺色 --sea / --card", mLight["--sea"], mLight["--card"]],
+    ["淺色按鈕白字 / --sea", "#ffffff", mLight["--sea"]],
+    ["淺色 --bg 文字 / --sea", mLight["--bg"], mLight["--sea"]],
+    ["淺色 --sea / 選取列", mLight["--sea"], "#dff5e9"],
+    ["淺色選中按鈕文字 / 底色", "#085832", "#e3f7ec"],
+    ["淺色提示文字 / 底色", "#08522f", "#e5f7ee"]
+  ];
+  const bad = [];
+  checkPairs.forEach(([name, fg, bg]) => {
+    const r = contrastRatio(L(fg), L(bg));
+    if (r < AA_TEXT) bad.push(name + " " + fg + " / " + bg + " = " + r.toFixed(2) + "（需 " + AA_TEXT + "）");
+  });
+  R.ok(bad.length === 0, "立體專題館 " + checkPairs.length + " 組綠色彩配對皆達 " + AA_TEXT + ":1", bad.join("\n      "));
+}
 R.done();
